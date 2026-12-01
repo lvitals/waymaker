@@ -17,8 +17,6 @@ following the project below.
 | Source | Version analysed | Role in Waymaker |
 |---|---|---|
 | `wmaker-git` (Window Maker, `wmaker-crm`) | 0.96.0, commit `558e67f3` | **Base of the window manager**: its logic (frames, menus, dock, clip, workspaces, placement, focus, key bindings), WINGs, wrlib, WPrefs and utilities, rewritten in C99 without X11 |
-| `grim` | `grim/` in the workspace | **Base of wmshot's capture**: wlr-screencopy, the monitors turned and scaled into one image, rewritten in C99 on libwings' Wayland wire |
-| `swappy` | `swappy/` in the workspace | **Base of wmshot's editor**: its paints (brush, text, shapes, arrow, blur, crop), keys and settings, rewritten in C99 on libwings without GTK or cairo |
 
 The Wayland layer is Waymaker's own, written in C99 on wlroots 0.20: scene
 graph, decoration rendering, outputs, input and protocols. Waymaker has no
