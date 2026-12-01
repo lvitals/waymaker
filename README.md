@@ -1,11 +1,10 @@
 # Waymaker
 
 **Waymaker** is a window manager for **Wayland** **rewritten from scratch in
-C99**: a **stacking** (floating) compositor based on Window Maker
-(`wmaker-git`) — its design, behaviour and look: dock, clip, appicons,
-miniwindows, menus with a title, workspaces, textures, themes and WPrefs —
-modernized for current desktops (`.desktop` applications, menus with
-icons, icon themes, SVG, HiDPI, UTF-8, installed fonts).
+C99**: a **stacking** (floating) compositor based on Window Maker — its design,
+behaviour and look: dock, clip, appicons, miniwindows, menus with a title,
+workspaces, textures, themes and WPrefs — modernized for current desktops
+(`.desktop` applications, menus with icons, icon themes, SVG, HiDPI, UTF-8, installed fonts).
 
 It is not a tiling compositor. It has no taskbar.
 
@@ -13,10 +12,6 @@ It is not a tiling compositor. It has no taskbar.
 
 Nothing is copied as it is: every file is written anew in ISO C99 and POSIX,
 following the project below.
-
-| Source | Version analysed | Role in Waymaker |
-|---|---|---|
-| `wmaker-git` (Window Maker, `wmaker-crm`) | 0.96.0, commit `558e67f3` | **Base of the window manager**: its logic (frames, menus, dock, clip, workspaces, placement, focus, key bindings), WINGs, wrlib, WPrefs and utilities, rewritten in C99 without X11 |
 
 The Wayland layer is Waymaker's own, written in C99 on wlroots 0.20: scene
 graph, decoration rendering, outputs, input and protocols. Waymaker has no
