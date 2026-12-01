@@ -1,0 +1,10 @@
+# binary
+/wmpowerd
+
+# tests
+/tests/test_wmpowerd
+/tests/test_service
+/tests/fakesysctl
+/tests/root.tmp/
+/tests/sysctl.tmp/
+/tests/service.tmp/

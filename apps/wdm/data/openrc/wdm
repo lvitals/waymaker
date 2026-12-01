@@ -1,0 +1,18 @@
+#!/sbin/openrc-run
+# wdm, the login manager of Waymaker, under OpenRC (Linux without systemd:
+# Alpine, Gentoo, Artix...). Enable: rc-update add wdm default
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+description="wdm, the login manager of Waymaker"
+command="@SBINDIR@/wdm"
+command_args="--syslog"
+command_background="yes"
+pidfile="/run/wdm.pid"
+retry="TERM/10/KILL/5"
+
+depend() {
+	need localmount
+	use dbus elogind seatd
+	after bootmisc consolefont keymaps modules netmount elogind seatd dbus
+	provide display-manager
+}

@@ -1,0 +1,25 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: de\n"
+
+msgid "usage: %s [FOLDER|FILE|URI]...\n\nWaymaker's file manager: a window for each folder (the home without one).\n"
+msgstr "Aufruf: %s [ORDNER|DATEI|URI]...\n\nDer Dateimanager von Waymaker: ein Fenster für jeden Ordner (ohne einen: der persönliche Ordner).\n"
+
+msgid "Folder names"
+msgstr "Ordnernamen"
+
+msgid "The language changed. Rename your folders to it?"
+msgstr "Die Sprache wurde geändert. Ihre Ordner entsprechend umbenennen?"
+
+msgid "Rename"
+msgstr "Umbenennen"
+
+msgid "Keep Names"
+msgstr "Namen behalten"
+
+msgid "Ask Later"
+msgstr "Später fragen"
+
+msgid "These folders could not be renamed and stay as they are:"
+msgstr "Diese Ordner konnten nicht umbenannt werden und bleiben, wie sie sind:"

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Authentication Agent
+Name[pt_BR]=Agente de autenticação
+Comment=Asks for a password when a program needs an administrator's permission
+Comment[pt_BR]=Pede a senha quando um programa precisa da permissão de um administrador
+Exec=wmpolkit
+NoDisplay=true

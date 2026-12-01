@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<style id="current-color-scheme" type="text/css">.ColorScheme-Text{color:#2e3436;}</style>
+<path class="ColorScheme-Text" fill="currentColor" d="M1.4 1.85L5.8 1.85A0.75 0.75 0 0 1 5.8 3.35L1.4 3.35A0.75 0.75 0 0 1 1.4 1.85ZM6.33 2.07L7.93 3.67A0.75 0.75 0 0 1 6.87 4.73L5.27 3.13A0.75 0.75 0 0 1 6.33 2.07ZM7.4 3.45L14.6 3.45A0.75 0.75 0 0 1 14.6 4.95L7.4 4.95A0.75 0.75 0 0 1 7.4 3.45ZM15.35 4.2L15.35 13.6A0.75 0.75 0 0 1 13.85 13.6L13.85 4.2A0.75 0.75 0 0 1 15.35 4.2ZM14.6 14.35L1.4 14.35A0.75 0.75 0 0 1 1.4 12.85L14.6 12.85A0.75 0.75 0 0 1 14.6 14.35ZM0.65 13.6L0.65 2.6A0.75 0.75 0 0 1 2.15 2.6L2.15 13.6A0.75 0.75 0 0 1 0.65 13.6Z"/>
+<g transform="matrix(0.5 0 0 0.5 4 5)"><g transform="matrix(1 0 0 1 8 8)"><path class="ColorScheme-Text" fill="currentColor" d="M-4.7 3.6A2.1 2.1 0 1 1 -0.5 3.6A2.1 2.1 0 1 1 -4.7 3.6Z"/></g></g>
+<g transform="matrix(0.5 0 0 0.5 4 5)"><g transform="matrix(1 0 0 1 8 8)"><path class="ColorScheme-Text" fill="currentColor" d="M1.9 2.4A2.1 2.1 0 1 1 6.1 2.4A2.1 2.1 0 1 1 1.9 2.4Z"/></g></g>
+<g transform="matrix(0.5 0 0 0.5 4 5)"><g transform="matrix(1 0 0 1 8 8)"><path class="ColorScheme-Text" fill="currentColor" d="M-2.05 3.4L-2.05 -4.2A0.75 0.75 0 0 1 -0.55 -4.2L-0.55 3.4A0.75 0.75 0 0 1 -2.05 3.4ZM-1.43 -4.94L5.17 -6.14A0.75 0.75 0 0 1 5.43 -4.66L-1.17 -3.46A0.75 0.75 0 0 1 -1.43 -4.94ZM6.05 -5.4L6.05 2.2A0.75 0.75 0 0 1 4.55 2.2L4.55 -5.4A0.75 0.75 0 0 1 6.05 -5.4Z"/></g></g>
+<g transform="matrix(0.5 0 0 0.5 4 5)"><g transform="matrix(1 0 0 1 8 8)"><path class="ColorScheme-Text" fill="currentColor" d="M-1.43 -2.74L5.17 -3.94A0.75 0.75 0 0 1 5.43 -2.46L-1.17 -1.26A0.75 0.75 0 0 1 -1.43 -2.74Z"/></g></g>
+</svg>

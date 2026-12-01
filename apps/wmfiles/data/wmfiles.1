@@ -1,0 +1,293 @@
+.\" wmfiles.1 -- the manual of wmfiles
+.\" SPDX-License-Identifier: GPL-3.0-or-later
+.TH WMFILES 1 2026-11-28 "Waymaker" "User Commands"
+.SH NAME
+wmfiles \- the file manager of Waymaker
+.SH SYNOPSIS
+.B wmfiles
+.RI [ FOLDER | FILE | URI ]...
+.br
+.B wmfiles \-\-service
+.br
+.B wmfiles \-\-help
+.SH DESCRIPTION
+.B wmfiles
+shows folders in windows: as a list, a grid of icons or columns, with the
+places at the left (the home, the user folders, the Trash, the disks, the
+servers, the bookmarks), a preview at the right, tabs and two panes side
+by side. It copies, moves, renames, compresses and extracts files, sends
+them to the Trash and back, searches, and opens each file with the
+program of its type.
+.PP
+A folder given opens in a window; a file opens its folder with the file
+chosen; a
+.B file://
+URI is the same. Without one, the home opens. One process has every
+window: a second
+.B wmfiles
+hands what it was given to the first one and leaves. The last window
+closed ends it.
+.PP
+It needs no library of a desktop: the types of the files, their
+programs, their icons, the Trash, the thumbnails, the recent files and the
+bookmarks are read from the files the freedesktop.org specifications
+describe, as other file managers read and write them.
+.SH OPTIONS
+.TP
+.B \-\-service
+Started by the session bus for a call of
+.B org.waymaker.Files
+or
+.BR org.freedesktop.FileManager1 :
+it waits for that call, and leaves when none comes.
+.TP
+.B \-\-user\-folders
+Run by the session at login and when the language changes: the folders of
+the person (Documents, Downloads...) are made the first time, and when they
+are named in another language whether to rename them is asked. Then it leaves.
+.TP
+.BR \-h ", " \-\-help
+What it is given, and leaves.
+.SH THE VIEWS
+.TP
+.B List
+A row each, with the size, the type and the date. The titles sort it (the
+arrow of the order shows over the title under the pointer); their borders
+are dragged to make a column wider, a double click fits it.
+.TP
+.B Grid
+Icons, or thumbnails from 48 pixels.
+.TP
+.B Columns
+A column for each folder of the path.
+.PP
+The view stays the same from folder to folder; a new window has the last
+one chosen. Each folder keeps how it was last shown (its sort, groups, the
+size of its icons, the hidden files). The menu of the view sorts, groups and
+zooms. Typing in a folder narrows it to the names that hold what is typed;
+Backspace takes a letter back, Escape gives the folder back. A drag from
+an empty place draws a rectangle that chooses what it touches.
+.PP
+The path at the top is a button for each folder; after them a click (or
+Ctrl+L) types a location. The status line says what the folder holds and
+its free space, or what is chosen.
+.SH WORKING WITH FILES
+What takes time (copying, moving, sending to the Trash, deleting,
+compressing, mounting a server) runs as a job in the background: the File
+Operations window shows each one, how much is done and how long is left,
+with Pause and Cancel. An item that would go over another one asks what to
+do: replace (the old one to the Trash), skip, keep both, or merge two
+folders, once for all when asked. Every operation can be undone and done
+again (Ctrl+Z, Ctrl+Shift+Z); what was made goes to the Trash when undone.
+.PP
+Files dragged on a folder, a pane, a window or a place are moved with
+Shift, copied with Control, linked with both; without them a menu asks.
+Cut and copy are understood by the other file managers, and theirs by it.
+.PP
+The menu of the right button opens, opens with another program, makes new
+folders, files and documents from the templates folder
+.RB ( $XDG_TEMPLATES_DIR ),
+links, renames one or many (find and replace, numbering), compresses
+(tar.gz, tar.xz, tar.zst, zip, by the tools installed) and extracts,
+opens a terminal (the
+.B Terminal
+default), runs the person's actions, and shows the properties: the
+permissions, the group and the program of the type can be changed there.
+.SH SEARCH
+Ctrl+F looks in the folder and in those inside it, the results shown as
+they are found. The words must all be in the name (the case does not
+count); these narrow it further:
+.TP
+.BI type: TEXT
+a type that holds the text
+.RB ( type:image ", " type:pdf ).
+.TP
+.BI size:> N "\fR, \fPsize:<" N
+larger, smaller than N bytes (with k, M, G).
+.TP
+.BI after: YYYY-MM-DD "\fR, \fPbefore:" YYYY-MM-DD
+changed after, before that day.
+.TP
+.BI content: TEXT
+a text file that holds the text.
+.PP
+Escape or Back go back to the folder.
+.SH PLACES
+.TP
+.B Recent
+The files the programs used last
+.RB ( recently-used.xbel ).
+.TP
+.B Trash
+What was sent there, with where it came from and when (the status line,
+Properties); Restore puts it back. Empty Trash, in the tool bar while it is
+shown, empties every Trash of the mounted disks.
+.TP
+.B Devices
+The disks UDisks2 knows that are not of the system: a click mounts one and
+goes into it; Unmount, Eject and Power Off with the right button. Their free
+space shows beside them.
+.TP
+.B Network
+Servers mounted by the FUSE tools installed
+.RB ( sshfs ,
+.BR rclone ):
+.BI sftp:// user@host/folder\fR,\fP
+.BI smb:// host/share\fR,\fP
+.BI dav:// host/folder\fR,\fP
+.BI davs:// host/folder\fR,\fP
+.BI ftp:// host/folder
+or
+.BI ftps:// host/folder\fR.\fP
+The Network place shows, in the window, the servers remembered and those
+the local network announces (multicast DNS), and at the bottom one line to
+connect: the kind of server, its name and port, the gear and Connect. The
+gear opens upwards the user and password, the folder (SMB: the share), for
+SSH the gateway gone through
+.RB ( "ssh \-J" )
+and the options of ssh, the name, what is remembered. A whole address or a
+command pasted in Server (ssh, sftp, smbclient...) fills in the fields.
+What is missing or went wrong is said under them. An SSH server is reached
+with the keys first, then with the password kept in the keyring or typed;
+the identity of one not known yet is shown to be accepted.
+Open Terminal on the Server, in the menu of a folder of an SSH server
+(under Open Terminal Here, which stays on this computer; only there) and of
+a server of the places, opens the terminal connected to the
+server by ssh, in the folder viewed.
+An address typed in the location bar opens it there. The
+password is never written to a file nor put on a command line; it can be
+kept by the keyring of the session (the freedesktop Secret Service:
+.BR wmsecrets (1),
+opened by the login).
+.IP
+Rename, in the menu of a server of the places or of the list of the Network
+page, changes what it is called (nothing typed: its own name), connected or
+not; the Name under the gear does the same when connecting.
+.IP
+The right button on a server of the list, or of the places, opens or
+connects to it, disconnects it, opens a terminal on it, edits it (in the
+fields; Connect is Save meanwhile, Escape leaves them as they were), renames it or forgets it.
+.IP
+A folder of a server is read from it each time it is gone into, in the
+background: the window never waits for the network. The items of its
+folders, the types only the contents tell and the free space come after.
+Where the server has
+.BR inotifywait (1)
+(inotify-tools) and lets commands be run, the folder viewed follows its
+changes as they happen, and the status line says so (live). It is optional:
+without it, or with access to the files only, everything else works the
+same, and nothing is installed on the server. One ssh connection serves
+all of it and ends a minute after the last use.
+.TP
+.B Bookmarks
+A folder dropped on the empty part of the places is bookmarked.
+.SH KEYS
+.TP
+.B Ctrl+L
+the location.
+.TP
+.B Ctrl+F
+search.
+.TP
+.BR Ctrl+T ", " Ctrl+W
+a new tab, the tab closed (the last one: the window).
+.TP
+.BR Ctrl+Tab ", " Ctrl+Shift+Tab ", " Ctrl+Page\ Down ", " Ctrl+Page\ Up
+the next tab, the one before.
+.TP
+.BR Ctrl+1 ", " Ctrl+2 ", " Ctrl+3
+the list, the grid, the columns.
+.TP
+.BR Ctrl+plus ", " Ctrl+minus ", " Ctrl+0 ", " Ctrl+wheel
+the icons larger, smaller, of the normal size.
+.TP
+.B Ctrl+H
+the hidden files shown or not.
+.TP
+.BR Alt+Left ", " Alt+Up ", " Backspace
+back: the folder above.
+.TP
+.B Alt+Right
+forward.
+.TP
+.B Alt+Home
+the home.
+.TP
+.B F5
+read again.
+.TP
+.B F3
+two panes side by side, or one again.
+.TP
+.B F9
+the places shown or hidden.
+.TP
+.B F11
+the preview shown or hidden.
+.TP
+.BR Ctrl+X ", " Ctrl+C ", " Ctrl+V
+cut, copy, paste.
+.TP
+.B Ctrl+Alt+C
+copy location: where the files chosen are (the folder when none is), as
+text; on a server, its address.
+.TP
+.BR Ctrl+Z ", " Ctrl+Shift+Z
+undo, redo.
+.TP
+.B Ctrl+A
+everything chosen.
+.TP
+.B Ctrl+Shift+N
+a new folder.
+.TP
+.B F2
+rename (several chosen: rename many).
+.TP
+.B Delete
+to the Trash (in the Trash: deleted for good).
+.TP
+.B Shift+Delete
+deleted for good.
+.TP
+.B Alt+Return
+properties.
+.TP
+.BR Shift+F10 ", " Menu
+the menu of the right button.
+.TP
+.B Escape
+the folder whole again (after typing), out of a search or the recent files.
+.SH FILES
+.TP
+.I ~/.local/share/waymaker/wmfiles/bookmarks
+the bookmarks, a
+.B file://
+URI and a name a line (begun with those of
+.I ~/.config/gtk-3.0/bookmarks
+the first time).
+.TP
+.I ~/.local/share/waymaker/wmfiles/servers
+the servers remembered, an address and a name a line.
+.TP
+.I ~/.local/share/waymaker/wmfiles/actions/
+the person's actions: programs run with the paths chosen.
+.TP
+.I $XDG_STATE_HOME/libwings/folder-views
+how each folder was shown.
+.TP
+.I $XDG_DATA_HOME/Trash
+the Trash (and
+.I .Trash-$UID
+at the top of the other disks).
+.TP
+.I $XDG_CACHE_HOME/thumbnails
+the thumbnails, shared with the other programs.
+.TP
+.I $XDG_DATA_HOME/recently-used.xbel
+the recent files.
+.SH SEE ALSO
+.BR waymaker (1),
+.BR wmshot (1),
+.BR sshfs (1),
+.BR rclone (1)

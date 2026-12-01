@@ -1,0 +1,243 @@
+'\" t
+.\" wmshot.1 -- the manual of wmshot
+.\" SPDX-License-Identifier: GPL-3.0-or-later
+.TH WMSHOT 1 2026-11-24 "Waymaker" "User Commands"
+.SH NAME
+wmshot \- the screenshots of Waymaker: capture, draw on, save, copy, record
+.SH SYNOPSIS
+.B wmshot
+.RI [ what ]
+.RI [ options ]
+.br
+.B wmshot \-\-file
+.I FILE
+.RI [ options ]
+.br
+.B wmshot \-\-record
+.I FILE
+.RI [ what ]
+.RB [ \-\-fps
+.IR N ]
+.RB [ \-\-duration
+.IR SECONDS ]
+.SH DESCRIPTION
+.B wmshot
+captures the screen of a Wayland compositor, as
+.BR grim (1)
+does, and opens the picture in an editor to draw on it, as
+.BR swappy (1)
+does: brush, text, rectangle, ellipse, arrow, line, blur, crop,
+highlighter, numbered steps and pixelate, each paint moved, changed or
+deleted afterwards. The picture is then saved, copied to the clipboard,
+pinned over the windows, given to a command, or its text read.
+.PP
+Whole monitors and parts of the layout are taken through
+.B wlr\-screencopy
+(else
+.BR ext\-image\-copy\-capture ),
+on any compositor that offers one of them. On Waymaker, the compositor
+is also asked (on the session bus) for what Wayland does not tell a
+client: the rectangle dragged with the mouse, the window clicked, the
+focused window, the list of windows; a window is then captured alone,
+even covered or on another workspace, and left where it is.
+.PP
+Without a
+.I what
+and without
+.BR \-\-file ,
+a panel asks what to capture, the delay, the pointer, and whether to open
+the editor.
+.SH WHAT
+.TP
+.BR \-s ", " \-\-screen
+Every monitor, in one picture at the scale of the sharpest of them.
+.TP
+.BR \-m ", " \-\-monitor " [\fINAME\fR]"
+One monitor: the one named (see
+.BR \-\-list\-outputs ),
+else the one under the pointer.
+.TP
+.BR \-a ", " \-\-active
+The window that has the keyboard.
+.TP
+.BR \-w ", " \-\-window
+The window clicked next (Escape gives up).
+.TP
+.BR \-r ", " \-\-area
+A rectangle dragged with the mouse, its size shown beside it; once let
+go, its handles move and resize it until Return, Space or a double click
+inside takes it. A click without a drag takes the window under it.
+.TP
+.BR \-W ", " \-\-window\-id " \fIID\fR"
+That window of
+.BR \-\-list\-windows ,
+even covered or on another workspace.
+.TP
+.BR \-g ", " \-\-geometry " \(dq\fIX\fR,\fIY\fR \fIW\fRx\fIH\fR\(dq"
+That part of the layout, in the format
+.BR slurp (1)
+prints.
+.TP
+.BR \-f ", " \-\-file " \fIFILE\fR"
+An image to draw on;
+.B \-
+reads a PNG from the standard input.
+.TP
+.BR \-p ", " \-\-panel
+The panel.
+.SH OPTIONS
+.TP
+.BR \-d ", " \-\-delay " \fISECONDS\fR"
+Wait before capturing; on Waymaker the seconds are counted down on the
+screen.
+.TP
+.BR \-c ", " \-\-cursor
+The pointer in the picture.
+.TP
+.BR \-F ", " \-\-no\-frame
+A window without its title bar and borders.
+.TP
+.BR \-S ", " \-\-save
+No editor: the picture saved at once, its file printed.
+.TP
+.BR \-C ", " \-\-copy
+No editor: the picture on the clipboard.
+.TP
+.BR \-o ", " \-\-output\-file " \fIFILE\fR"
+Where to save;
+.B \-
+is the standard output.
+.TP
+.BR \-t ", " \-\-type " png|jpeg|ppm"
+The format, else the file's extension says, else PNG.
+.TP
+.BR \-q ", " \-\-quality " \fI1\-100\fR"
+The quality of a JPEG (90).
+.TP
+.BR \-D ", " \-\-no\-decorations
+The editor without its rows of buttons (Ctrl+B shows them).
+.TP
+.BR \-P ", " \-\-pin
+No editor: the picture in a window of its own, which Waymaker keeps over
+the others.
+.TP
+.BR \-T ", " \-\-ocr
+No editor: the text of the picture, read by
+.BR tesseract (1),
+printed and copied.
+.TP
+.BR \-U ", " \-\-share
+Saved, then given to
+.BR ShareCommand .
+.TP
+.BR \-R ", " \-\-record " \fIFILE\fR"
+A recording of a monitor, a part of one, or a window alone, until
+.B \-\-duration
+or Ctrl+C (SIGINT, SIGTERM). With
+.BR ffmpeg (1)
+the format follows the file's extension; else, or for a
+.B .y4m
+file, YUV4MPEG2 is written.
+.TP
+.BI \-\-fps " N"
+The frames a second of a recording (30).
+.TP
+.BI \-\-duration " SECONDS"
+The length of a recording.
+.TP
+.BR \-l ", " \-\-list\-outputs
+The monitors: name, place and size in the layout, scale, description.
+.TP
+.BR \-L ", " \-\-list\-windows
+Waymaker's windows: id, frame, app_id, title.
+.TP
+.BR \-h ", " \-\-help
+The options, and the keys of the editor.
+.TP
+.BR \-v ", " \-\-version
+The version.
+.SH THE EDITOR
+.TS
+l l.
+b, t e, r s	brush, text, rectangle
+o, a, l	ellipse, arrow, line
+d, c, h	blur, crop, highlighter
+n, p, v	numbered step, pixelate, select
+R G B C	red, green, blue, the color of one's own
+\- + =	thinner, thicker, the default size
+f T	filled shapes, translucent paints
+O F	outlined texts, the font
+x k	every paint gone
+Ctrl+Z, Ctrl+Y	undo, redo
+Ctrl+S, Ctrl+Shift+S	save, save as
+Ctrl+C, Ctrl+T	copy the picture, copy its text
+Ctrl+P, Ctrl+U	pin it, share it
+Ctrl+B	the buttons hidden or shown
+Ctrl and the wheel	zoom around the pointer
+Ctrl+0, Ctrl+1	fitted to the window, the logical size
+the wheel, the middle button	scroll the zoomed picture
+Escape, q, Ctrl+W	quit
+.TE
+.PP
+While drawing, Shift makes a square or a circle and Ctrl draws from the
+middle. While typing a text, Return starts a new line and Escape ends it.
+With a paint selected, Delete removes it, the arrows move it, and a
+double click on a text types it again.
+.SH SETTINGS
+.I $XDG_CONFIG_HOME/waymaker/WMShot
+is a property list, every key optional:
+.PP
+.nf
+.RS
+{
+  SaveDirectory = "~/Pictures/Screenshots";
+  FileNameFormat = "Screenshot from %Y\-%m\-%d %H\-%M\-%S.png";
+  LineSize = 5;  TextSize = 20;  PaintMode = brush;
+  EarlyExit = NO;  FillShape = NO;  AutoSave = NO;
+  CustomColor = "#c17d11";  Transparent = NO;  Transparency = 50;
+  CaptureCursor = NO;  Notify = YES;
+  ImageFormat = png;  JpegQuality = 90;
+  TextFont = "Sans:bold";  TextOutline = YES;  ShowPanel = YES;
+  ShareCommand = "curl \-F file=@%f https://example.org";
+  OcrLanguages = "eng+por";
+}
+.RE
+.fi
+.PP
+The keys are swappy's, by Waymaker's names. They are also set in WPrefs,
+in its Screenshots section.
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/waymaker/WMShot
+The settings.
+.TP
+.I $XDG_STATE_HOME/waymaker/WMShotPanel
+The last choice of the panel.
+.SH ENVIRONMENT
+.TP
+.B WAYLAND_DISPLAY
+The compositor captured.
+.TP
+.B WMSHOT_CAPTURE
+.B ext
+takes the monitors through ext\-image\-copy\-capture even when
+wlr\-screencopy is there.
+.SH EXAMPLES
+.TP
+.B wmshot \-\-area
+A rectangle dragged, then the editor.
+.TP
+.B wmshot \-\-active \-\-no\-frame \-\-copy
+The focused window, without its frame, on the clipboard.
+.TP
+.B grim \- | wmshot \-\-file \-
+grim's picture drawn on.
+.TP
+.B wmshot \-\-monitor DP\-1 \-\-record talk.mp4
+That monitor recorded until Ctrl+C.
+.SH SEE ALSO
+.BR grim (1),
+.BR slurp (1),
+.BR swappy (1),
+.BR tesseract (1),
+.BR ffmpeg (1)

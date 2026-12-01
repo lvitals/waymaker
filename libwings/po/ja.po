@@ -1,0 +1,2078 @@
+# Japanese translation of libwings.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: libwings\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Sound & Video"
+msgstr "サウンドとビデオ"
+
+msgid "Programming"
+msgstr "プログラミング"
+
+msgid "Education"
+msgstr "教育"
+
+msgid "Games"
+msgstr "ゲーム"
+
+msgid "Graphics"
+msgstr "グラフィックス"
+
+msgid "Internet"
+msgstr "インターネット"
+
+msgid "Office"
+msgstr "オフィス"
+
+msgid "Science"
+msgstr "科学"
+
+msgid "Settings"
+msgstr "設定"
+
+msgid "System"
+msgstr "システム"
+
+msgid "Accessories"
+msgstr "アクセサリ"
+
+msgid "Other"
+msgstr "その他"
+
+msgid "Could not load %s: %s"
+msgstr "%s を読み込めませんでした: %s"
+
+msgid "Error"
+msgstr "エラー"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Gray scale"
+msgstr "グレースケール"
+
+msgid "RGB"
+msgstr "RGB"
+
+msgid "CMYK"
+msgstr "CMYK"
+
+msgid "Hue, saturation, brightness"
+msgstr "色相、彩度、明度"
+
+msgid "Custom palette"
+msgstr "カスタムパレット"
+
+msgid "Named colors"
+msgstr "名前付きの色"
+
+msgid "Color wheel"
+msgstr "カラーホイール"
+
+msgid "Colors"
+msgstr "色"
+
+msgid "Pick a color from the screen"
+msgstr "画面から色を取得"
+
+msgid "Hex"
+msgstr "16進"
+
+msgid "Brightness"
+msgstr "明度"
+
+msgid "Red"
+msgstr "赤"
+
+msgid "Green"
+msgstr "緑"
+
+msgid "Blue"
+msgstr "青"
+
+msgid "Cyan"
+msgstr "シアン"
+
+msgid "Magenta"
+msgstr "マゼンタ"
+
+msgid "Yellow"
+msgstr "黄"
+
+msgid "Black"
+msgstr "黒"
+
+msgid "Hue"
+msgstr "色相"
+
+msgid "Saturation"
+msgstr "彩度"
+
+msgid "Load Image..."
+msgstr "画像を読み込む..."
+
+msgid "Opacity"
+msgstr "不透明度"
+
+msgid "Create Directory"
+msgstr "フォルダーを作成"
+
+msgid "Enter directory name"
+msgstr "フォルダー名を入力"
+
+msgid "Cancel"
+msgstr "キャンセル"
+
+msgid "Can not create %s: %s"
+msgstr "%s を作成できません: %s"
+
+msgid "Delete %s?"
+msgstr "%s を削除しますか?"
+
+msgid "Warning"
+msgstr "警告"
+
+msgid "Can not delete %s: %s"
+msgstr "%s を削除できません: %s"
+
+msgid "Home"
+msgstr "ホーム"
+
+msgid "Create directory"
+msgstr "フォルダーを作成"
+
+msgid "Delete file"
+msgstr "ファイルを削除"
+
+msgid "Open"
+msgstr "開く"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Regular"
+msgstr "標準"
+
+msgid "Bold"
+msgstr "太字"
+
+msgid "Italic"
+msgstr "斜体"
+
+msgid "Bold Italic"
+msgstr "太字斜体"
+
+msgid "Font Panel"
+msgstr "フォント"
+
+msgid "The quick brown fox jumps over the lazy dog"
+msgstr "いろはにほへと ちりぬるを わかよたれそ つねならむ"
+
+msgid "Family"
+msgstr "ファミリー"
+
+msgid "Typeface"
+msgstr "スタイル"
+
+msgid "Size"
+msgstr "サイズ"
+
+msgid "Revert"
+msgstr "元に戻す"
+
+msgid "Set"
+msgstr "適用"
+
+msgid "Icon"
+msgstr "アイコン"
+
+msgid "Icon Chooser"
+msgstr "アイコンの選択"
+
+msgid "Categories"
+msgstr "カテゴリー"
+
+msgid "All"
+msgstr "すべて"
+
+msgid "Icons"
+msgstr "アイコン"
+
+msgid "Preview"
+msgstr "プレビュー"
+
+msgid "File Name:"
+msgstr "ファイル名:"
+
+msgid "Browse..."
+msgstr "参照..."
+
+msgid "(empty)"
+msgstr "(空)"
+
+msgid "Name:"
+msgstr "名前:"
+
+msgid "Headset"
+msgstr "ヘッドセット"
+
+msgid "Headphones"
+msgstr "ヘッドホン"
+
+msgid "Speaker"
+msgstr "スピーカー"
+
+msgid "Mouse"
+msgstr "マウス"
+
+msgid "Keyboard"
+msgstr "キーボード"
+
+msgid "Game controller"
+msgstr "ゲームコントローラー"
+
+msgid "Tablet"
+msgstr "タブレット"
+
+msgid "Phone"
+msgstr "電話"
+
+msgid "Computer"
+msgstr "コンピューター"
+
+msgid "Display"
+msgstr "ディスプレイ"
+
+msgid "Printer"
+msgstr "プリンター"
+
+msgid "Camera"
+msgstr "カメラ"
+
+msgid "Network"
+msgstr "ネットワーク"
+
+msgid "Modem"
+msgstr "モデム"
+
+msgid "Device"
+msgstr "デバイス"
+
+msgid "Wait: %s"
+msgstr "お待ちください: %s"
+
+msgid "bluetoothctl could not be run"
+msgstr "bluetoothctl を実行できませんでした"
+
+msgid "Done"
+msgstr "完了"
+
+msgid "It did not work: %s"
+msgstr "失敗しました: %s"
+
+msgid "%sTurning Bluetooth on"
+msgstr "%sBluetooth をオンにしています"
+
+msgid "%sTurning Bluetooth off"
+msgstr "%sBluetooth をオフにしています"
+
+msgid "%sMaking it visible"
+msgstr "%s表示可能にしています"
+
+msgid "%sHiding it"
+msgstr "%s非表示にしています"
+
+msgid "Search stopped"
+msgstr "検索を停止しました"
+
+msgid "Searching for devices..."
+msgstr "デバイスを検索中..."
+
+msgid "Connected to %s"
+msgstr "%s に接続しました"
+
+msgid "Could not connect: %s"
+msgstr "接続できませんでした: %s"
+
+msgid "Connecting to %s"
+msgstr "%s に接続中"
+
+msgid "Disconnecting %s"
+msgstr "%s を切断中"
+
+msgid "Removing %s"
+msgstr "%s を削除中"
+
+msgid "Remove \"%s\"? It will have to be set up again to be used."
+msgstr "\"%s\" を削除しますか? 使うには再設定が必要です。"
+
+msgid "Remove Device"
+msgstr "デバイスを削除"
+
+msgid "Remove"
+msgstr "削除"
+
+msgid "Connected   %d%%"
+msgstr "接続済み   %d%%"
+
+msgid "Connected"
+msgstr "接続済み"
+
+msgid "Not connected"
+msgstr "未接続"
+
+msgid "Not set up"
+msgstr "未設定"
+
+msgid "No devices yet. Put the device in pairing mode, then Search."
+msgstr "デバイスはまだありません。デバイスをペアリングモードにしてから「検索」を押してください。"
+
+msgid "     Battery  %d%%"
+msgstr "     バッテリー  %d%%"
+
+msgid "%s  (%s)\nAddress  %s%s\n%s%s%s"
+msgstr "%s  (%s)\nアドレス  %s%s\n%s%s%s"
+
+msgid "Paired"
+msgstr "ペアリング済み"
+
+msgid "Not paired"
+msgstr "未ペアリング"
+
+msgid ", trusted"
+msgstr "、信頼済み"
+
+msgid ", blocked"
+msgstr "、ブロック中"
+
+msgid "No Bluetooth adapter (or bluetoothd not running)"
+msgstr "Bluetooth アダプターがありません (または bluetoothd が動作していません)"
+
+msgid "bluetoothctl is not installed (BlueZ)"
+msgstr "bluetoothctl がインストールされていません (BlueZ)"
+
+msgid "Visible"
+msgstr "表示可能"
+
+msgid "Visible as \"%s\""
+msgstr "\"%s\" として表示可能"
+
+msgid "Off (blocked by a key or airplane mode)"
+msgstr "オフ (キーまたは機内モードでブロック)"
+
+msgid "Off"
+msgstr "オフ"
+
+msgid "On"
+msgstr "オン"
+
+msgid "Connect"
+msgstr "接続"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Search"
+msgstr "検索"
+
+msgid "Bluetooth Settings"
+msgstr "Bluetooth の設定"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Other devices can find this computer while it is on"
+msgstr "オンの間、ほかのデバイスからこのコンピューターが見えます"
+
+msgid "Devices"
+msgstr "デバイス"
+
+msgid "Disconnect"
+msgstr "切断"
+
+msgid "Look for devices in pairing mode for %s seconds"
+msgstr "ペアリングモードのデバイスを %s 秒間検索"
+
+msgid "Close"
+msgstr "閉じる"
+
+msgid "Clock"
+msgstr "時計"
+
+msgid "A dial and the time in large digits; a click changes what it shows."
+msgstr "文字盤と大きな数字の時刻。クリックで表示が変わります。"
+
+msgid "Calendar"
+msgstr "カレンダー"
+
+msgid "The day and the month; a click opens the month."
+msgstr "日付と月。クリックで月を開きます。"
+
+msgid "Processor"
+msgstr "プロセッサー"
+
+msgid "The use of the processor and of each core; a click opens the programs using the most."
+msgstr "プロセッサーと各コアの使用率。クリックで最も使っているプログラムを開きます。"
+
+msgid "Memory"
+msgstr "メモリー"
+
+msgid "The memory and the swap in use; a click opens every part and the programs holding the most."
+msgstr "使用中のメモリーとスワップ。クリックで各部分と最も使っているプログラムを開きます。"
+
+msgid "What is received and sent; a click opens the interfaces, the middle button the Network Settings."
+msgstr "送受信量。クリックでインターフェイス、中ボタンでネットワーク設定を開きます。"
+
+msgid "Battery"
+msgstr "バッテリー"
+
+msgid "The charge, charging or not, and the time left."
+msgstr "充電量、充電中かどうか、残り時間。"
+
+msgid "Sound"
+msgstr "サウンド"
+
+msgid "The volume of the output and the input; a click opens the mixer."
+msgstr "出力と入力の音量。クリックでミキサーを開きます。"
+
+msgid "Bluetooth on or off and the device connected; a click opens the Bluetooth Settings."
+msgstr "Bluetooth のオン/オフと接続中のデバイス。クリックで Bluetooth 設定を開きます。"
+
+msgid "Eyes"
+msgstr "目"
+
+msgid "Two eyes that follow the pointer across the screen."
+msgstr "画面上のポインターを追いかける二つの目。"
+
+msgid "Matrix"
+msgstr "Matrix"
+
+msgid "A rain of glyphs; a double click fills the screen with it."
+msgstr "グリフの雨。ダブルクリックで画面いっぱいに広がります。"
+
+msgid "Not installed"
+msgstr "未インストール"
+
+msgid "Needs Linux's /proc (not read on this system yet)"
+msgstr "Linux の /proc が必要です (このシステムではまだ読み取れません)"
+
+msgid "This computer has no battery"
+msgstr "このコンピューターにはバッテリーがありません"
+
+msgid "Needs pactl (PulseAudio or PipeWire)"
+msgstr "pactl (PulseAudio または PipeWire) が必要です"
+
+msgid "Needs bluetoothctl (BlueZ)"
+msgstr "bluetoothctl (BlueZ) が必要です"
+
+msgid "This computer has no Bluetooth adapter"
+msgstr "このコンピューターには Bluetooth アダプターがありません"
+
+msgid "Disconnected"
+msgstr "切断"
+
+msgid "Unavailable"
+msgstr "利用不可"
+
+msgid "Not managed by NetworkManager"
+msgstr "NetworkManager の管理外"
+
+msgid "Disconnecting"
+msgstr "切断中"
+
+msgid "Connecting"
+msgstr "接続中"
+
+msgid "Connected (externally)"
+msgstr "接続済み (外部)"
+
+msgid "Connected (no Internet)"
+msgstr "接続済み (インターネットなし)"
+
+msgid "Connected (local only)"
+msgstr "接続済み (ローカルのみ)"
+
+msgid "Cable unplugged"
+msgstr "ケーブルが抜けています"
+
+msgid "it did not work"
+msgstr "失敗しました"
+
+msgid "%s asks for its password"
+msgstr "%s がパスワードを求めています"
+
+msgid "Could not save the password: %s"
+msgstr "パスワードを保存できませんでした: %s"
+
+msgid "Cancelled"
+msgstr "キャンセルしました"
+
+msgid "Passwords or encryption keys are required to access the Wi-Fi network \"%s\"."
+msgstr "Wi-Fi ネットワーク \"%s\" にはパスワードまたは暗号化キーが必要です。"
+
+msgid "Wi-Fi Network Authentication"
+msgstr "Wi-Fi ネットワークの認証"
+
+msgid "Enterprise Network"
+msgstr "エンタープライズネットワーク"
+
+msgid "This network needs a user name and a certificate (WPA 802.1X). Set it up in the connection editor."
+msgstr "このネットワークにはユーザー名と証明書 (WPA 802.1X) が必要です。接続エディターで設定してください。"
+
+msgid "Open Editor"
+msgstr "エディターを開く"
+
+msgid "Forgetting %s"
+msgstr "%s を削除中"
+
+msgid "Forget \"%s\"? Its password and settings are removed; it will not connect by itself any more."
+msgstr "\"%s\" を削除しますか? パスワードと設定が消え、自動では接続しなくなります。"
+
+msgid "Forget Network"
+msgstr "ネットワークを削除"
+
+msgid "Forget"
+msgstr "削除"
+
+msgid "The password of \"%s\" (empty for an open network)."
+msgstr "\"%s\" のパスワード (オープンネットワークなら空)。"
+
+msgid "Hidden Network"
+msgstr "非公開ネットワーク"
+
+msgid "The name (SSID) of the hidden network:"
+msgstr "非公開ネットワークの名前 (SSID):"
+
+msgid "Next"
+msgstr "次へ"
+
+msgid "Looking for networks..."
+msgstr "ネットワークを検索中..."
+
+msgid "%sScanning"
+msgstr "%s検索中"
+
+msgid "%sTurning Wi-Fi on"
+msgstr "%sWi-Fi をオンにしています"
+
+msgid "%sTurning Wi-Fi off"
+msgstr "%sWi-Fi をオフにしています"
+
+msgid "Connecting %s"
+msgstr "%s を接続中"
+
+msgid "Could not keep the password for nmcli"
+msgstr "nmcli 用にパスワードを保持できませんでした"
+
+msgid "The VPN \"%s\" asks for its password."
+msgstr "VPN \"%s\" がパスワードを求めています。"
+
+msgid "VPN Authentication"
+msgstr "VPN の認証"
+
+msgid "Import VPN"
+msgstr "VPN をインポート"
+
+msgid "Importing %s"
+msgstr "%s をインポート中"
+
+msgid "Remove the VPN \"%s\" and its settings?"
+msgstr "VPN \"%s\" とその設定を削除しますか?"
+
+msgid "Remove VPN"
+msgstr "VPN を削除"
+
+msgid "Saved"
+msgstr "保存済み"
+
+msgid "Enterprise"
+msgstr "エンタープライズ"
+
+msgid "IPv4 address"
+msgstr "IPv4 アドレス"
+
+msgid "Gateway"
+msgstr "ゲートウェイ"
+
+msgid "DNS"
+msgstr "DNS"
+
+msgid "IPv6 address"
+msgstr "IPv6 アドレス"
+
+msgid "Hardware address"
+msgstr "ハードウェアアドレス"
+
+msgid "Speed"
+msgstr "速度"
+
+msgid "No Wi-Fi adapter"
+msgstr "Wi-Fi アダプターがありません"
+
+msgid "Wi-Fi is off"
+msgstr "Wi-Fi はオフです"
+
+msgid "No wired adapter"
+msgstr "有線アダプターがありません"
+
+msgid "No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or make one in Advanced."
+msgstr "VPN はまだありません。OpenVPN (.ovpn) か WireGuard (.conf) のファイルをインポートするか、「詳細」で作成してください。"
+
+msgid "NetworkManager is not running (nmcli did not answer)"
+msgstr "NetworkManager が動作していません (nmcli が応答しません)"
+
+msgid "Networking is turned off"
+msgstr "ネットワークはオフです"
+
+msgid "Network Settings"
+msgstr "ネットワークの設定"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Hidden..."
+msgstr "非公開..."
+
+msgid "Rescan"
+msgstr "再検索"
+
+msgid "Ethernet"
+msgstr "イーサネット"
+
+msgid "Import..."
+msgstr "インポート..."
+
+msgid "Advanced..."
+msgstr "詳細..."
+
+msgid "Every setting of every connection (nm-connection-editor)"
+msgstr "すべての接続のすべての設定 (nm-connection-editor)"
+
+msgid "This folder is empty"
+msgstr "このフォルダーは空です"
+
+msgid "Click to type a location (Ctrl+L)"
+msgstr "クリックして場所を入力 (Ctrl+L)"
+
+msgid "List view"
+msgstr "リスト表示"
+
+msgid "Grid view"
+msgstr "グリッド表示"
+
+msgid "The location \"%s\" does not exist."
+msgstr "場所 \"%s\" は存在しません。"
+
+msgid "Location not found"
+msgstr "場所が見つかりません"
+
+msgid "Can not open %s: %s"
+msgstr "%s を開けません: %s"
+
+msgid "The folders go too deep"
+msgstr "フォルダーの階層が深すぎます"
+
+msgid "Only files, folders and links can be copied"
+msgstr "コピーできるのはファイル、フォルダー、リンクだけです"
+
+msgid "An item with that name already exists"
+msgstr "その名前の項目は既に存在します"
+
+msgid "A folder cannot be copied into itself"
+msgstr "フォルダーをそれ自身の中にコピーすることはできません"
+
+msgid "A folder cannot be moved into itself"
+msgstr "フォルダーをそれ自身の中に移動することはできません"
+
+msgid "Copied, but the original could not be removed completely"
+msgstr "コピーしましたが、元の項目を完全には削除できませんでした"
+
+msgid "copy"
+msgstr "コピー"
+
+msgid "This item cannot be moved to the Trash"
+msgstr "この項目はゴミ箱に移動できません"
+
+msgid "There is no Trash on the disk of this item"
+msgstr "この項目のディスクにはゴミ箱がありません"
+
+msgid "It is already in the Trash"
+msgstr "既にゴミ箱にあります"
+
+msgid "The Trash cannot be made"
+msgstr "ゴミ箱を作成できません"
+
+msgid "No name is free in the Trash"
+msgstr "ゴミ箱に空いている名前がありません"
+
+msgid "An item named \"%s\" already exists in this folder."
+msgstr "このフォルダーには \"%s\" という名前の項目が既にあります。"
+
+msgid "Item exists"
+msgstr "項目が存在します"
+
+msgid "Keep Both"
+msgstr "両方を残す"
+
+msgid "Skip"
+msgstr "スキップ"
+
+msgid "Replace"
+msgstr "置き換える"
+
+msgid "Can not replace %s: %s"
+msgstr "%s を置き換えられません: %s"
+
+msgid "It contains the item"
+msgstr "その中に項目が含まれています"
+
+msgid "Can not move %s: %s"
+msgstr "%s を移動できません: %s"
+
+msgid "Can not copy %s: %s"
+msgstr "%s をコピーできません: %s"
+
+msgid "Move To"
+msgstr "移動先"
+
+msgid "Copy To"
+msgstr "コピー先"
+
+msgid "Select"
+msgstr "選択"
+
+msgid "A name cannot contain \"/\", nor be \".\" or \"..\"."
+msgstr "名前に \"/\" は使えず、\".\" や \"..\" にもできません。"
+
+msgid "New Folder"
+msgstr "新しいフォルダー"
+
+msgid "New File"
+msgstr "新しいファイル"
+
+msgid "Name of the new folder:"
+msgstr "新しいフォルダーの名前:"
+
+msgid "Name of the new file:"
+msgstr "新しいファイルの名前:"
+
+msgid "Rename"
+msgstr "名前の変更"
+
+msgid "New name:"
+msgstr "新しい名前:"
+
+msgid "Can not rename %s: %s"
+msgstr "%s の名前を変更できません: %s"
+
+msgid "Can not move %s to the Trash: %s"
+msgstr "%s をゴミ箱に移動できません: %s"
+
+msgid "Permanently delete \"%s\"?"
+msgstr "\"%s\" を完全に削除しますか?"
+
+msgid "Permanently delete the %d selected items?"
+msgstr "選択した %d 個の項目を完全に削除しますか?"
+
+msgid "Delete Permanently"
+msgstr "完全に削除"
+
+msgid "Delete"
+msgstr "削除"
+
+msgid "%.0f bytes"
+msgstr "%.0f バイト"
+
+msgid "bytes"
+msgstr "バイト"
+
+msgid "Broken link"
+msgstr "壊れたリンク"
+
+msgid "Link to a folder"
+msgstr "フォルダーへのリンク"
+
+msgid "Folder"
+msgstr "フォルダー"
+
+msgid "Special file"
+msgstr "特殊ファイル"
+
+msgid "Image"
+msgstr "画像"
+
+msgid "Audio"
+msgstr "オーディオ"
+
+msgid "Video"
+msgstr "動画"
+
+msgid "Archive"
+msgstr "アーカイブ"
+
+msgid "Script"
+msgstr "スクリプト"
+
+msgid "Document"
+msgstr "文書"
+
+msgid "Link to a file"
+msgstr "ファイルへのリンク"
+
+msgid "File"
+msgstr "ファイル"
+
+msgid "Type:"
+msgstr "種類:"
+
+msgid "Location:"
+msgstr "場所:"
+
+msgid "Link to:"
+msgstr "リンク先:"
+
+msgid "Contents:"
+msgstr "内容:"
+
+msgid "%s%ld items (%ld folders, %ld files), %s"
+msgstr "%s%ld 個の項目 (フォルダー %ld、ファイル %ld)、%s"
+
+msgid "at least "
+msgstr "少なくとも "
+
+msgid "Size:"
+msgstr "サイズ:"
+
+msgid "Modified:"
+msgstr "更新日時:"
+
+msgid "Accessed:"
+msgstr "アクセス日時:"
+
+msgid "Permissions:"
+msgstr "アクセス権:"
+
+msgid "Owner:"
+msgstr "所有者:"
+
+msgid "Group:"
+msgstr "グループ:"
+
+msgid "Properties"
+msgstr "プロパティ"
+
+msgid "Cut"
+msgstr "切り取り"
+
+msgid "Copy"
+msgstr "コピー"
+
+msgid "Paste"
+msgstr "貼り付け"
+
+msgid "Copy To..."
+msgstr "コピー先..."
+
+msgid "Move To..."
+msgstr "移動先..."
+
+msgid "New Folder..."
+msgstr "新しいフォルダー..."
+
+msgid "New File..."
+msgstr "新しいファイル..."
+
+msgid "Rename..."
+msgstr "名前の変更..."
+
+msgid "Move to Trash"
+msgstr "ゴミ箱へ移動"
+
+msgid "Files"
+msgstr "ファイル"
+
+msgid "Show Hidden Files"
+msgstr "隠しファイルを表示"
+
+
+
+
+msgid "Back: the folder above (Alt+Left)"
+msgstr "戻る: 親フォルダー (Alt+←)"
+
+msgid "Forward: the folder opened before (Alt+Right)"
+msgstr "進む: 前に開いたフォルダー (Alt+→)"
+
+msgid "Name"
+msgstr "名前"
+
+msgid "Type"
+msgstr "種類"
+
+msgid "Modified"
+msgstr "更新日時"
+
+msgid "1 item"
+msgstr "1 個の項目"
+
+msgid "%ld items"
+msgstr "%ld 個の項目"
+
+msgid "Column view"
+msgstr "カラム表示"
+
+msgid "Pairing with %s"
+msgstr "%s とペアリング中"
+
+msgid "Could not pair: %s"
+msgstr "ペアリングできませんでした: %s"
+
+msgid "there was no answer in time"
+msgstr "時間内に応答がありませんでした"
+
+msgid "Device Connected"
+msgstr "デバイスを接続しました"
+
+msgid "\"%s\" is connected and ready to use."
+msgstr "\"%s\" は接続され、使用できます。"
+
+msgid "Could Not Connect"
+msgstr "接続できませんでした"
+
+msgid "\"%s\" was paired, but could not connect: %s"
+msgstr "\"%s\" はペアリングされましたが、接続できませんでした: %s"
+
+msgid "Could Not Pair"
+msgstr "ペアリングできませんでした"
+
+msgid "\"%s\" could not be paired: %s"
+msgstr "\"%s\" をペアリングできませんでした: %s"
+
+msgid "Paired with %s"
+msgstr "%s とペアリングしました"
+
+msgid "\"%s\" wants to connect to this computer. Allow it?"
+msgstr "\"%s\" がこのコンピューターへの接続を求めています。許可しますか?"
+
+msgid "Allow"
+msgstr "許可"
+
+msgid "Deny"
+msgstr "拒否"
+
+msgid "Does \"%s\" show the number %06lu?"
+msgstr "\"%s\" に %06lu と表示されていますか?"
+
+msgid "Pair Device"
+msgstr "デバイスのペアリング"
+
+msgid "Pair"
+msgstr "ペアリング"
+
+msgid "Type the PIN code of \"%s\" (often 0000 or 1234):"
+msgstr "\"%s\" の PIN コードを入力してください (多くは 0000 か 1234):"
+
+msgid "Type the number \"%s\" shows:"
+msgstr "\"%s\" に表示された数字を入力してください:"
+
+msgid "Type %s on \"%s\", then Enter"
+msgstr "%s を \"%s\" で入力し、Enter を押してください"
+
+msgid "Enter"
+msgstr "Enter"
+
+msgid "Type this code on the keyboard"
+msgstr "このコードをキーボードで入力してください"
+
+msgid "To pair \"%s\", type these numbers on it, then press Enter."
+msgstr "\"%s\" をペアリングするには、この数字を入力して Enter を押してください。"
+
+msgid "Now press Enter on the keyboard."
+msgstr "キーボードの Enter を押してください。"
+
+msgid "Waiting for the keyboard: %d seconds left"
+msgstr "キーボードを待っています: 残り %d 秒"
+
+msgid "Waiting for the keyboard..."
+msgstr "キーボードを待っています..."
+
+msgid "To pair \"%s\", type these numbers on it, then press Enter. The keyboard may not show anything while they are typed."
+msgstr "\"%s\" をペアリングするには、この数字を入力して Enter を押してください。入力中、キーボードには何も表示されないことがあります。"
+
+msgid "Keep typing..."
+msgstr "入力を続けてください..."
+
+msgid "Share the Screen"
+msgstr "画面を共有"
+
+msgid "%s wants to share your screen. Choose what to share:"
+msgstr "%s が画面の共有を求めています。共有するものを選んでください:"
+
+msgid "Choose what to share:"
+msgstr "共有するものを選んでください:"
+
+msgid "A monitor"
+msgstr "モニター"
+
+msgid "A window"
+msgstr "ウィンドウ"
+
+msgid "Include the pointer"
+msgstr "ポインターを含める"
+
+msgid "Share"
+msgstr "共有"
+
+msgid "%s could not be started."
+msgstr "%s を起動できませんでした。"
+
+msgid "Open With..."
+msgstr "アプリケーションで開く..."
+
+msgid "Open With"
+msgstr "アプリケーションで開く"
+
+msgid "Open \"%s\" with:"
+msgstr "\"%s\" を開くアプリケーション:"
+
+msgid "Open %d files with:"
+msgstr "%d 個のファイルを開くアプリケーション:"
+
+msgid "Show every program"
+msgstr "すべてのプログラムを表示"
+
+msgid "Always use it for files of type %s"
+msgstr "種類 %s のファイルに常に使用"
+
+msgid "Always use it for files of this type"
+msgstr "この種類のファイルに常に使用"
+
+msgid "The program could not be made the default: the settings were not written."
+msgstr "既定のプログラムにできませんでした: 設定を書き込めませんでした。"
+
+msgid "\"%s\" is a launcher of %s. Run it?"
+msgstr "\"%s\" は %s のランチャーです。実行しますか?"
+
+msgid "Run Launcher"
+msgstr "ランチャーを実行"
+
+msgid "Run"
+msgstr "実行"
+
+msgid "\"%s\" is an executable text file. Run it, or display its contents?"
+msgstr "\"%s\" は実行可能なテキストファイルです。実行しますか、それとも内容を表示しますか?"
+
+msgid "Run or Display"
+msgstr "実行または表示"
+
+msgid "\"%s\" is a program. Run it?"
+msgstr "\"%s\" はプログラムです。実行しますか?"
+
+msgid "Run Program"
+msgstr "プログラムを実行"
+
+msgid "Show Contents"
+msgstr "内容を表示"
+
+msgid "Folders"
+msgstr "フォルダー"
+
+msgid "Empty"
+msgstr "空"
+
+msgid "Tiny (under 10 kB)"
+msgstr "極小 (10 kB 未満)"
+
+msgid "Small (under 1 MB)"
+msgstr "小 (1 MB 未満)"
+
+msgid "Medium (under 100 MB)"
+msgstr "中 (100 MB 未満)"
+
+msgid "Large (under 1 GB)"
+msgstr "大 (1 GB 未満)"
+
+msgid "Huge (1 GB or more)"
+msgstr "特大 (1 GB 以上)"
+
+msgid "Today"
+msgstr "今日"
+
+msgid "Yesterday"
+msgstr "昨日"
+
+msgid "Earlier this week"
+msgstr "今週"
+
+msgid "Earlier this month"
+msgstr "今月"
+
+msgid "Earlier this year"
+msgstr "今年"
+
+msgid "%s free"
+msgstr "空き %s"
+
+msgid "%d items"
+msgstr "%d 項目"
+
+msgid "1 chosen"
+msgstr "1 個を選択"
+
+msgid "%d chosen"
+msgstr "%d 個を選択"
+
+msgid "1 folder"
+msgstr "1 フォルダー"
+
+msgid "%d folders"
+msgstr "%d フォルダー"
+
+msgid "1 file"
+msgstr "1 ファイル"
+
+msgid "%d files"
+msgstr "%d ファイル"
+
+msgid "Zoom In"
+msgstr "拡大"
+
+msgid "Zoom Out"
+msgstr "縮小"
+
+msgid "Normal Size"
+msgstr "標準サイズ"
+
+msgid "Ascending"
+msgstr "昇順"
+
+msgid "Descending"
+msgstr "降順"
+
+msgid "Folders First"
+msgstr "フォルダーを先に"
+
+msgid "Sort By"
+msgstr "並べ替え"
+
+msgid "Group By"
+msgstr "グループ化"
+
+msgid "None"
+msgstr "なし"
+
+msgid "Reload"
+msgstr "再読み込み"
+
+msgid "Home (Alt+Home)"
+msgstr "ホーム (Alt+Home)"
+
+msgid "New folder (Ctrl+Shift+N)"
+msgstr "新しいフォルダー (Ctrl+Shift+N)"
+
+msgid "View: zoom, sort, group, hidden files"
+msgstr "表示: ズーム、並べ替え、グループ、隠しファイル"
+
+msgid "Icon size (Ctrl+wheel)"
+msgstr "アイコンのサイズ (Ctrl+ホイール)"
+
+
+
+
+msgid "Move Here"
+msgstr "ここに移動"
+
+msgid "Copy Here"
+msgstr "ここにコピー"
+
+msgid "Split: two folders side by side, files dragged between them (F3)"
+msgstr "分割: 2 つのフォルダーを並べてファイルをドラッグ (F3)"
+
+msgid "Link Here"
+msgstr "ここにリンク"
+
+msgid "Move to New Folder..."
+msgstr "新しいフォルダーへ移動..."
+
+msgid "Move to New Folder"
+msgstr "新しいフォルダーへ移動"
+
+msgid "List view: click for the grid (Ctrl+1, Ctrl+2, Ctrl+3)"
+msgstr "リスト: クリックでグリッド (Ctrl+1, Ctrl+2, Ctrl+3)"
+
+msgid "Grid view: click for the columns (Ctrl+1, Ctrl+2, Ctrl+3)"
+msgstr "グリッド: クリックでカラム (Ctrl+1, Ctrl+2, Ctrl+3)"
+
+msgid "Column view: click for the list (Ctrl+1, Ctrl+2, Ctrl+3)"
+msgstr "カラム: クリックでリスト (Ctrl+1, Ctrl+2, Ctrl+3)"
+
+msgid "Places"
+msgstr "場所"
+
+msgid "Trash"
+msgstr "ゴミ箱"
+
+msgid "File System"
+msgstr "ファイルシステム"
+
+msgid "Bookmarks"
+msgstr "ブックマーク"
+
+msgid "Remove from Bookmarks"
+msgstr "ブックマークから削除"
+
+msgid "Show Places"
+msgstr "場所を表示"
+
+msgid "Empty Trash"
+msgstr "ごみ箱を空にする"
+
+msgid "Delete everything in the Trash for good"
+msgstr "ごみ箱の中身をすべて完全に削除します"
+
+msgid "The item in the Trash will be deleted for good."
+msgstr "ごみ箱の項目は完全に削除されます。"
+
+msgid "The %d items in the Trash will be deleted for good."
+msgstr "ごみ箱の %d 個の項目は完全に削除されます。"
+
+msgid "Can not empty %s: %s"
+msgstr "%s を空にできません: %s"
+
+msgid "check box"
+msgstr "チェックボックス"
+
+msgid "checked"
+msgstr "チェックあり"
+
+msgid "not checked"
+msgstr "チェックなし"
+
+msgid "radio button"
+msgstr "ラジオボタン"
+
+msgid "selected"
+msgstr "選択"
+
+msgid "not selected"
+msgstr "未選択"
+
+msgid "toggle button"
+msgstr "トグルボタン"
+
+msgid "on"
+msgstr "オン"
+
+msgid "off"
+msgstr "オフ"
+
+msgid "button"
+msgstr "ボタン"
+
+msgid "unavailable"
+msgstr "使用不可"
+
+msgid "secure text field"
+msgstr "安全なテキストフィールド"
+
+msgid "text field"
+msgstr "テキストフィールド"
+
+msgid "pop-up button"
+msgstr "ポップアップボタン"
+
+msgid "list"
+msgstr "リスト"
+
+msgid "slider"
+msgstr "スライダー"
+
+msgid "The accounts service could not be asked."
+msgstr "アカウントサービスに問い合わせできませんでした。"
+
+msgid "The system bus is gone."
+msgstr "システムバスがなくなりました。"
+
+msgid "The accounts service refused it."
+msgstr "アカウントサービスが拒否しました。"
+
+msgid "There is no system bus."
+msgstr "システムバスがありません。"
+
+msgid "A name cannot hold a colon or a new line."
+msgstr "名前にコロンや改行を含めることはできません。"
+
+msgid "No terminal for passwd."
+msgstr "passwd 用の端末がありません。"
+
+msgid "passwd could not be run."
+msgstr "passwd を実行できませんでした。"
+
+msgid "passwd did not answer."
+msgstr "passwd が応答しませんでした。"
+
+msgid "The current password is wrong."
+msgstr "現在のパスワードが違います。"
+
+msgid "The new password was refused."
+msgstr "新しいパスワードは拒否されました。"
+
+msgid "The password was not changed."
+msgstr "パスワードは変更されませんでした。"
+
+msgid "A login name: small letters, digits, _ and -, a letter first."
+msgstr "ログイン名: 小文字、数字、_ と -、先頭は英字。"
+
+msgid "The account was made, but its password could not be set (no crypt)."
+msgstr "アカウントは作成されましたが、パスワードを設定できませんでした (crypt なし)。"
+
+msgid "Type a password."
+msgstr "パスワードを入力してください。"
+
+msgid "The password could not be set (no crypt)."
+msgstr "パスワードを設定できませんでした (crypt なし)。"
+
+msgid "no Wayland compositor to capture (WAYLAND_DISPLAY)"
+msgstr "キャプチャする Wayland コンポジターがありません (WAYLAND_DISPLAY)"
+
+msgid "the compositor closed the connection"
+msgstr "コンポジターが接続を閉じました"
+
+msgid "the compositor does not let programs capture the screen (wlr-screencopy, ext-image-copy-capture)"
+msgstr "コンポジターはプログラムによる画面キャプチャを許可していません (wlr-screencopy, ext-image-copy-capture)"
+
+msgid "no monitor"
+msgstr "モニターがありません"
+
+msgid "no monitor shows that part of the screen"
+msgstr "画面のその部分を表示しているモニターはありません"
+
+msgid "out of memory"
+msgstr "メモリ不足です"
+
+msgid "the compositor could not copy a monitor"
+msgstr "コンポジターはモニターをコピーできませんでした"
+
+msgid "the compositor does not capture a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr "コンポジターは単独のウィンドウをキャプチャしません (ext-foreign-toplevel-image-capture-source)"
+
+msgid "that window is not in the list of the compositor"
+msgstr "そのウィンドウはコンポジターの一覧にありません"
+
+msgid "the compositor could not copy the window"
+msgstr "コンポジターはウィンドウをコピーできませんでした"
+
+msgid "the compositor does not record the screen (ext-image-copy-capture)"
+msgstr "コンポジターは画面を録画しません (ext-image-copy-capture)"
+
+msgid "no monitor of that name"
+msgstr "その名前のモニターはありません"
+
+msgid "the compositor does not record a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr "コンポジターは単独のウィンドウを録画しません (ext-foreign-toplevel-image-capture-source)"
+
+msgid "the compositor stopped the recording (the source is gone)"
+msgstr "コンポジターが録画を停止しました (ソースがなくなりました)"
+
+msgid "the compositor could not copy a frame"
+msgstr "コンポジターはフレームをコピーできませんでした"
+
+msgid "a recording is of one monitor (or a part of it)"
+msgstr "録画は 1 台のモニター (またはその一部) が対象です"
+
+msgid "Volume"
+msgstr "ボリューム"
+
+msgid "%.0f %s Volume"
+msgstr "%.0f %s のボリューム"
+
+msgid "It was refused"
+msgstr "拒否されました"
+
+msgid "There is no system bus"
+msgstr "システムバスがありません"
+
+msgid "UDisks2 could not be asked"
+msgstr "UDisks2 に問い合わせできませんでした"
+
+msgid "no session bus: Waymaker cannot be asked"
+msgstr "セッションバスがありません: Waymaker に問い合わせできません"
+
+msgid "the session bus refused the call"
+msgstr "セッションバスが呼び出しを拒否しました"
+
+msgid "the session bus is gone"
+msgstr "セッションバスがなくなりました"
+
+msgid "Waymaker gave an answer that cannot be read"
+msgstr "Waymaker から読み取れない応答がありました"
+
+msgid "A folder named \"%s\" already exists there. Merge them (what is in both asked again), replace it, skip this one or keep both?"
+msgstr "\"%s\" という名前のフォルダーがすでにあります。統合しますか (両方にあるものは再度確認します)、置き換えますか、これをスキップしますか、両方残しますか?"
+
+msgid "Do the same for the rest"
+msgstr "残りも同じにする"
+
+msgid "Merge"
+msgstr "統合"
+
+msgid "It is not a file nor a folder"
+msgstr "ファイルでもフォルダーでもありません"
+
+msgid "A folder can not go into itself"
+msgstr "フォルダーを自分自身の中に入れることはできません"
+
+msgid "Can not run %s: %s"
+msgstr "%s を実行できません: %s"
+
+msgid "%s ended with an error"
+msgstr "%s はエラーで終了しました"
+
+msgid "%d s left"
+msgstr "残り %d 秒"
+
+msgid "%d min left"
+msgstr "残り %d 分"
+
+msgid "%d h left"
+msgstr "残り %d 時間"
+
+msgid "Paused"
+msgstr "一時停止中"
+
+msgid "Working…"
+msgstr "処理中…"
+
+msgid "Waiting for an answer"
+msgstr "応答を待っています"
+
+msgid "Counting… %ld items"
+msgstr "数えています… %ld 項目"
+
+msgid "%ld of %ld items, %s of %s%s%s%s"
+msgstr "%ld / %ld 項目、%s / %s%s%s%s"
+
+msgid " (paused)"
+msgstr " (一時停止中)"
+
+msgid "Resume"
+msgstr "再開"
+
+msgid "Pause"
+msgstr "一時停止"
+
+msgid "Waiting"
+msgstr "待機中"
+
+msgid "File Operations"
+msgstr "ファイル操作"
+
+msgid "It is not in the Trash"
+msgstr "ごみ箱にありません"
+
+msgid "The Trash does not say where it was"
+msgstr "ごみ箱に元の場所の情報がありません"
+
+msgid "Link"
+msgstr "リンク"
+
+msgid "Recent"
+msgstr "最近使用"
+
+msgid "Search: %s"
+msgstr "検索: %s"
+
+msgid "Searching… %d found"
+msgstr "検索中… %d 件"
+
+msgid "1 found"
+msgstr "1 件"
+
+msgid "%d found"
+msgstr "%d 件"
+
+msgid "1 recent file"
+msgstr "最近のファイル 1 件"
+
+msgid "%d recent files"
+msgstr "最近のファイル %d 件"
+
+msgid "Can not undo for %s: %s"
+msgstr "%s を元に戻せません: %s"
+
+msgid "Can not redo for %s: %s"
+msgstr "%s をやり直せません: %s"
+
+msgid "%s (and %d more)"
+msgstr "%s (ほか %d 件)"
+
+msgid "Move"
+msgstr "移動"
+
+msgid "Two of them would have the same name, or a name of another item"
+msgstr "2 つが同じ名前、または他の項目の名前になります"
+
+msgid "Find:"
+msgstr "検索:"
+
+msgid "Replace with:"
+msgstr "置換後:"
+
+msgid "First number:"
+msgstr "最初の番号:"
+
+msgid "Number them"
+msgstr "番号を付ける"
+
+msgid "Restore"
+msgstr "元に戻す"
+
+msgid "Can not restore %s: %s"
+msgstr "%s を復元できません: %s"
+
+msgid "from %s, deleted %s"
+msgstr "%s から、%s に削除"
+
+msgid "from %s"
+msgstr "%s から"
+
+msgid "Can not change the permissions of %s: %s"
+msgstr "%s の権限を変更できません: %s"
+
+msgid "Can not change the group of %s: %s"
+msgstr "%s のグループを変更できません: %s"
+
+msgid "No program"
+msgstr "プログラムなし"
+
+msgid "Owner may:"
+msgstr "所有者:"
+
+msgid "Group may:"
+msgstr "グループ:"
+
+msgid "Others may:"
+msgstr "その他:"
+
+msgid "Read"
+msgstr "読み取り"
+
+msgid "Write"
+msgstr "書き込み"
+
+msgid "Change group:"
+msgstr "グループの変更:"
+
+msgid "Opens with:"
+msgstr "開くプログラム:"
+
+msgid "Change..."
+msgstr "変更..."
+
+msgid "Original location:"
+msgstr "元の場所:"
+
+msgid "Deleted:"
+msgstr "削除日時:"
+
+msgid "Can not extract %s: %s"
+msgstr "%s を展開できません: %s"
+
+msgid "The program for it is not installed"
+msgstr "そのためのプログラムがインストールされていません"
+
+msgid "It is not an archive"
+msgstr "アーカイブではありません"
+
+msgid "Extract"
+msgstr "展開"
+
+msgid "Can not compress %s: %s"
+msgstr "%s を圧縮できません: %s"
+
+msgid "No program for it is installed (tar, zip)"
+msgstr "そのためのプログラムがインストールされていません (tar, zip)"
+
+msgid "Format:"
+msgstr "形式:"
+
+msgid "Compress"
+msgstr "圧縮"
+
+msgid "New Document"
+msgstr "新しいドキュメント"
+
+msgid "Create Link"
+msgstr "リンクを作成"
+
+msgid "Link to %s"
+msgstr "%s へのリンク"
+
+msgid "It could not be started"
+msgstr "起動できませんでした"
+
+msgid "Actions"
+msgstr "アクション"
+
+msgid "Can not open a terminal in %s: %s"
+msgstr "%s で端末を開けません: %s"
+
+msgid "The terminal could not be started"
+msgstr "端末を起動できませんでした"
+
+msgid "Undo %s"
+msgstr "%s を元に戻す"
+
+msgid "Redo %s"
+msgstr "%s をやり直す"
+
+msgid "Open in New Tab"
+msgstr "新しいタブで開く"
+
+msgid "Create Links"
+msgstr "リンクを作成"
+
+msgid "Extract Here"
+msgstr "ここに展開"
+
+msgid "Compress..."
+msgstr "圧縮..."
+
+msgid "Open Terminal Here"
+msgstr "ここで端末を開く"
+
+msgid "Names with “%s” (Escape: all)"
+msgstr "「%s」を含む名前 (Esc: すべて)"
+
+msgid "Can not mount the device%s: %s"
+msgstr "デバイス%sをマウントできません: %s"
+
+msgid "Can not do it to the device%s: %s"
+msgstr "デバイス%sに対して実行できません: %s"
+
+msgid "Connect to Server..."
+msgstr "サーバーへ接続..."
+
+msgid "Can not connect to %s: %s"
+msgstr "%s に接続できません: %s"
+
+msgid "It could not be mounted"
+msgstr "マウントできませんでした"
+
+msgid "Give an address as sftp://user@host/folder, smb://host/share or davs://host/folder"
+msgstr "sftp://user@host/folder、smb://host/share、davs://host/folder のようなアドレスを入力してください"
+
+msgid "No program for it is installed (sshfs, rclone)"
+msgstr "そのためのプログラムがインストールされていません (sshfs, rclone)"
+
+msgid "Address:"
+msgstr "アドレス:"
+
+msgid "Password:"
+msgstr "パスワード:"
+
+msgid "Connect to Server"
+msgstr "サーバーへ接続"
+
+msgid "sftp://user@host/folder, smb://host/share, davs://host/folder"
+msgstr "sftp://user@host/folder, smb://host/share, davs://host/folder"
+
+msgid "Remember this server (not its password)"
+msgstr "このサーバーを記憶する (パスワードは記憶しない)"
+
+msgid "Can not disconnect %s: %s"
+msgstr "%s を切断できません: %s"
+
+msgid "fusermount is not installed"
+msgstr "fusermount がインストールされていません"
+
+msgid "Unmount"
+msgstr "マウント解除"
+
+msgid "Mount"
+msgstr "マウント"
+
+msgid "Eject"
+msgstr "取り出す"
+
+msgid "Power Off"
+msgstr "電源を切る"
+
+msgid "Choose one item to see it here"
+msgstr "ここに表示する項目を 1 つ選んでください"
+
+msgid "Show Preview"
+msgstr "プレビューを表示"
+
+msgid "A folder of the path: click to go there; after them, to type a location (Ctrl+L)"
+msgstr "パスのフォルダー: クリックで移動。その後ろをクリックで場所を入力 (Ctrl+L)"
+
+msgid "Copy Location"
+msgstr "場所をコピー"
+
+msgid "Remote"
+msgstr "リモート"
+
+msgid "Servers"
+msgstr "サーバー"
+
+msgid "Server:"
+msgstr "サーバー:"
+
+msgid "Port:"
+msgstr "ポート:"
+
+msgid "User:"
+msgstr "ユーザー:"
+
+msgid "Folder:"
+msgstr "フォルダー:"
+
+msgid "Remembered"
+msgstr "記憶済み"
+
+msgid "On this network"
+msgstr "このネットワーク上"
+
+msgid "SSH (SFTP)"
+msgstr "SSH (SFTP)"
+
+msgid "Windows Share (SMB)"
+msgstr "Windows 共有 (SMB)"
+
+msgid "WebDAV"
+msgstr "WebDAV"
+
+msgid "WebDAV over HTTPS"
+msgstr "WebDAV (HTTPS)"
+
+msgid "FTP"
+msgstr "FTP"
+
+msgid "FTP over TLS"
+msgstr "FTP (TLS)"
+
+msgid "Remember (not the password)"
+msgstr "記憶する (パスワードは除く)"
+
+msgid "Address: %s"
+msgstr "アドレス: %s"
+
+msgid "Type the name or the address of the server, or choose one above"
+msgstr "サーバーの名前かアドレスを入力するか、上から選んでください"
+
+msgid "Connecting to %s…"
+msgstr "%s に接続中…"
+
+msgid "1 server"
+msgstr "1 台のサーバー"
+
+msgid "%d servers"
+msgstr "%d 台のサーバー"
+
+msgid "Connect to %s"
+msgstr "%s に接続"
+
+msgid "Can not reach %s: %s"
+msgstr "%s に到達できません: %s"
+
+msgid "The server does not answer"
+msgstr "サーバーが応答しません"
+
+msgid "No server has this name"
+msgstr "この名前のサーバーはありません"
+
+msgid "Looking for %s…"
+msgstr "%s を探しています…"
+
+msgid "Searching this network…"
+msgstr "このネットワークを検索中…"
+
+msgid "No servers yet: none remembered, none found on this network"
+msgstr "サーバーはまだありません: 記憶済みも、このネットワーク上にもありません"
+
+msgid "Remember this server in the places (its password is never kept)"
+msgstr "このサーバーを場所に記憶する (パスワードは保存しません)"
+
+msgid "The password of %s was not kept: %s"
+msgstr "%s のパスワードを保存できませんでした: %s"
+
+msgid "%s answered: looking for its password in the keyring…"
+msgstr "%s が応答しました: キーリングでパスワードを探しています…"
+
+msgid "Remember this server in the places"
+msgstr "このサーバーを場所に記憶する"
+
+msgid "Keep the password in the keyring"
+msgstr "パスワードをキーリングに保存"
+
+
+msgid "The keyring does not answer"
+msgstr "キーリングが応答しません"
+
+msgid "The keyring could not be asked"
+msgstr "キーリングに問い合わせできませんでした"
+
+
+msgid "The keyring refused it"
+msgstr "キーリングが拒否しました"
+
+msgid "The keyring gave nothing"
+msgstr "キーリングは何も返しませんでした"
+
+msgid "The keyring has no default collection to keep it in"
+msgstr "キーリングに保存先の既定コレクションがありません"
+
+msgid "The session bus is gone"
+msgstr "セッションバスがなくなりました"
+
+msgid "There is no session bus"
+msgstr "セッションバスがありません"
+
+msgid "No keyring serves the session (wmsecrets)"
+msgstr "セッションにキーリングがありません (wmsecrets)"
+
+msgid "Kept by the keyring of the session (wmsecrets), opened by your login"
+msgstr "セッションのキーリング (wmsecrets) が保存し、ログインで開きます"
+
+msgid "%s/s"
+msgstr "%s/秒"
+
+msgid "%s finished with errors"
+msgstr "%s: エラーがありました"
+
+msgid "Copy finished"
+msgstr "コピーが完了しました"
+
+msgid "%ld items copied to %s"
+msgstr "%ld 個の項目を %s にコピーしました"
+
+msgid "Move finished"
+msgstr "移動が完了しました"
+
+msgid "%ld items moved to %s"
+msgstr "%ld 個の項目を %s に移動しました"
+
+msgid "Move to Trash finished"
+msgstr "ゴミ箱への移動が完了しました"
+
+msgid "%ld items moved to the Trash"
+msgstr "%ld 個の項目をゴミ箱に移動しました"
+
+msgid "Delete finished"
+msgstr "削除が完了しました"
+
+msgid "%ld items deleted"
+msgstr "%ld 個の項目を削除しました"
+
+msgid "%s finished"
+msgstr "%s: 完了しました"
+
+msgid "Show the password"
+msgstr "パスワードを表示"
+
+msgid "Hide the password"
+msgstr "パスワードを隠す"
+
+msgid "Options:"
+msgstr "オプション:"
+
+msgid "Given to ssh as typed after it: -i a key, -o any option of ssh_config"
+msgstr "ssh の後に書くとおりに渡されます: -i 鍵、-o ssh_config の任意のオプション"
+
+msgid "The connection ended. Press Return to close."
+msgstr "接続が終了しました。Enter キーで閉じます。"
+
+msgid "The identity of %s is not known yet"
+msgstr "%s の識別情報はまだ知られていません"
+
+msgid "The identity of the server is not the one known before (known_hosts): it was reinstalled, or another computer answers in its place"
+msgstr "サーバーの識別情報が以前のもの (known_hosts) と異なります: 再インストールされたか、別のコンピューターが応答しています"
+
+msgid "%s was refused: wrong user or password, or no SSH key of yours is accepted there"
+msgstr "%s は拒否されました: ユーザーかパスワードが違うか、SSH 鍵が受け付けられません"
+
+msgid "The gateway refused %s: check its user, and that your SSH key is accepted there"
+msgstr "ゲートウェイが %s を拒否しました: ユーザーと、SSH 鍵が受け付けられるかを確認してください"
+
+msgid "No computer has the name %s: check how it is written, and the network or VPN"
+msgstr "%s という名前のコンピューターはありません: 綴りとネットワークまたは VPN を確認してください"
+
+msgid "The gateway was reached, but it can not reach %s: %s"
+msgstr "ゲートウェイには届きましたが、そこから %s に届きません: %s"
+
+msgid "The server let you in, but it does not offer its files (no SFTP there)"
+msgstr "サーバーに入れましたが、ファイルが提供されていません (SFTP なし)"
+
+msgid "No answer: check the server, the port, and the network or VPN (%s)"
+msgstr "応答がありません: サーバー、ポート、ネットワークまたは VPN を確認してください (%s)"
+
+msgid "Open Terminal on the Server"
+msgstr "サーバーで端末を開く"
+
+msgid "ssh is not installed"
+msgstr "ssh がインストールされていません"
+
+msgid "It is in use"
+msgstr "使用中です"
+
+msgid "Name or address"
+msgstr "名前またはアドレス"
+
+msgid "%s, through %s"
+msgstr "%s、%s 経由"
+
+msgid "Server is missing: type its name or address, or choose one in the list"
+msgstr "サーバーがありません: 名前かアドレスを入力するか、一覧から選んでください"
+
+msgid "Server is not understood: type only its name or address, and the rest in the other fields"
+msgstr "サーバーを解釈できません: 名前かアドレスだけを入力し、残りは他の欄に入力してください"
+
+msgid "Port is wrong: a number from 1 to 65535, or empty for the usual one"
+msgstr "ポートが正しくありません: 1 から 65535 の数、空なら通常のポート"
+
+msgid "Share is missing: type the name of the folder the server shares"
+msgstr "共有がありません: サーバーが共有するフォルダーの名前を入力してください"
+
+msgid "Ready to connect to %s"
+msgstr "%s に接続できます"
+
+msgid "The fields were filled in from what was pasted: check them, then Connect"
+msgstr "貼り付けた内容で欄を埋めました: 確認してから接続してください"
+
+msgid "As root"
+msgstr "例: root"
+
+msgid "Empty: guest"
+msgstr "空: ゲスト"
+
+msgid "If asked for"
+msgstr "求められた場合"
+
+msgid "Empty: your SSH key"
+msgstr "空: SSH 鍵"
+
+msgid "Share:"
+msgstr "共有:"
+
+msgid "Required, as documents"
+msgstr "必須、例: documents"
+
+msgid "Empty: all of it"
+msgstr "空: すべて"
+
+msgid "Mounting the folder of %s…"
+msgstr "%s のフォルダーをマウントしています…"
+
+msgid "This is the first connection to %s. Its identity is:\n\n%s\n\nConnect only if it is the one you expect."
+msgstr "%s への最初の接続です。識別情報:\n\n%s\n\n想定どおりの場合だけ接続してください。"
+
+msgid "Unknown server"
+msgstr "不明なサーバー"
+
+msgid "Trust and Connect"
+msgstr "信頼して接続"
+
+msgid "Not connected: the identity of the server was not accepted"
+msgstr "接続していません: サーバーの識別情報が承認されませんでした"
+
+msgid "The server asks for a password: looking for it in the keyring…"
+msgstr "パスワードが必要です: キーリングを探しています…"
+
+msgid "The server did not accept an SSH key of yours: type the password, then Connect"
+msgstr "SSH 鍵が受け付けられませんでした: パスワードを入力して接続してください"
+
+msgid "The server did not accept an SSH key of yours: type the user and the password, then Connect"
+msgstr "SSH 鍵が受け付けられませんでした: ユーザーとパスワードを入力して接続してください"
+
+msgid "This server is being connected already"
+msgstr "このサーバーにはすでに接続中です"
+
+msgid "Gateway:"
+msgstr "ゲートウェイ:"
+
+msgid "The name or address of the server. A whole address or a command pasted here (ssh, sftp, smbclient...) fills in the fields"
+msgstr "サーバーの名前またはアドレス。完全なアドレスやコマンド (ssh, sftp, smbclient...) を貼り付けると各欄が埋まります"
+
+msgid "Empty: the usual port of this kind of server"
+msgstr "空: この種類のサーバーの通常のポート"
+
+msgid "Optional"
+msgstr "任意"
+
+msgid "The computer gone through to get to the server (ssh -J), as user@gateway.example:2222; several: with commas"
+msgstr "サーバーへの経由コンピューター (ssh -J)、例: user@gateway.example:2222、複数はコンマ区切り"
+
+msgid "In the places"
+msgstr "場所での名前"
+
+msgid "-i key -o Name=value"
+msgstr "-i 鍵 -o 名前=値"
+
+msgid "More options"
+msgstr "詳細オプション"
+
+msgid "live"
+msgstr "リアルタイム"
+
+msgid "Opening %s…"
+msgstr "%s を開いています…"
+
+msgid "The server does not give it"
+msgstr "サーバーから取得できません"
+
+msgid "Edit..."
+msgstr "編集..."
+
+msgid "This server is connected: disconnect it to change more than its name"
+msgstr "このサーバーは接続中です: 名前以外を変えるには切断してください"
+
+msgid "%s was saved"
+msgstr "%s を保存しました"
+
+msgid "Editing %s: Save keeps the changes, Esc leaves them"
+msgstr "%s を編集中: 保存で変更を保持、Esc で破棄"
+
+msgid "Not edited: nothing was changed"
+msgstr "編集を中止しました: 変更はありません"
+
+msgid "Waymaker does not answer"
+msgstr "Waymaker が応答しません"
+
+msgid "Desktop"
+msgstr "デスクトップ"
+
+msgid "Downloads"
+msgstr "ダウンロード"
+
+msgid "Templates"
+msgstr "テンプレート"
+
+msgid "Public"
+msgstr "公開"
+
+msgid "Documents"
+msgstr "ドキュメント"
+
+msgid "Music"
+msgstr "音楽"
+
+msgid "Pictures"
+msgstr "画像"
+
+msgid "Videos"
+msgstr "ビデオ"
+
+msgid "The gateway was reached, but it does not let through to %s: the server may not exist any more"
+msgstr "ゲートウェイには届きましたが、%s への接続は許可されません: サーバーはもう存在しない可能性があります"
+
+msgid "%s can not be reached.\n\n%s.\n\nDisconnecting loses what was not sent to it yet. Forget also takes it, and its password, off the servers remembered."
+msgstr "%s に届きません。\n\n%s。\n\n切断すると、まだ送られていない内容は失われます。「忘れる」は、記憶したサーバーからパスワードとともに取り除きます。"
+
+msgid "Server not reached"
+msgstr "サーバーに届きません"

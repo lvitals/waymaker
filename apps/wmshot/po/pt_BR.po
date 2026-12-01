@@ -1,0 +1,459 @@
+# Portuguese (Brazil) translation of wmshot.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: wmshot\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Usage: wmshot [WHAT] [OPTIONS]\nThe screenshots of Waymaker: capture, draw on, save, copy.\n\nWhat (none: a panel to choose):\n  -s, --screen             every monitor\n  -m, --monitor [NAME]     one monitor (the one under the pointer)\n  -a, --active             the focused window\n  -w, --window             a window chosen with a click\n  -r, --area               a part dragged with the mouse (a click: the window under it)\n  -W, --window-id ID       that window of --list-windows, even covered or elsewhere\n  -g, --geometry 'X,Y WxH' that part of the screen (slurp's format)\n  -f, --file FILE          draw on an image ('-': PNG on the standard input)\n  -p, --panel              the panel\n\nOptions:\n  -d, --delay SECONDS      wait before capturing\n  -c, --cursor             the pointer in the picture\n  -F, --no-frame           a window without its title bar and borders\n  -S, --save               no editor: saved at once (in SaveDirectory, or -o)\n  -C, --copy               no editor: put on the clipboard\n  -o, --output-file FILE   where to save ('-': the standard output)\n  -t, --type png|jpeg|ppm  the format (else the file's extension, else png)\n  -q, --quality 1-100      the quality of a JPEG (90)\n  -D, --no-decorations     the editor without its buttons (Ctrl+B shows them)\n  -P, --pin                no editor: the picture in a window kept over the others\n  -R, --record FILE        a recording (ffmpeg: by the extension; else .y4m), Ctrl+C ends it\n      --fps N              its frames a second (30)\n      --duration SECONDS   its length (else until stopped)\n  -T, --ocr                no editor: the text of the picture printed and copied (tesseract)\n  -U, --share              saved, then given to ShareCommand\n  -l, --list-outputs       the monitors, and quit\n  -L, --list-windows       the windows, and quit\n  -h, --help               this help\n  -v, --version            the version\n\nIn the editor: b brush, t text, r rectangle, o ellipse, a arrow, l line,\nd blur, c crop, h highlighter, n numbered step, p pixelate, v select;\nR G B C colors; - + = size; f fill; T translucent; O outlined text; F font;\nx clear; Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save, Ctrl+Shift+S save as,\nCtrl+C copy, Ctrl+B the buttons; Ctrl and the wheel zoom, Ctrl+0 fits;\nEscape or q quits. Settings: $XDG_CONFIG_HOME/waymaker/WMShot.\n"
+msgstr "Uso: wmshot [O QUÊ] [OPÇÕES]\nAs capturas de tela do Waymaker: capturar, desenhar, salvar, copiar.\n\nO quê (nada: um painel para escolher):\n  -s, --screen             todos os monitores\n  -m, --monitor [NOME]     um monitor (o que está sob o ponteiro)\n  -a, --active             a janela com o foco\n  -w, --window             uma janela escolhida com um clique\n  -r, --area               uma parte arrastada com o mouse (um clique: a janela sob ele)\n  -W, --window-id ID       aquela janela de --list-windows, mesmo coberta ou em outro lugar\n  -g, --geometry 'X,Y LxA' aquela parte da tela (o formato do slurp)\n  -f, --file ARQUIVO       desenhar numa imagem ('-': PNG na entrada padrão)\n  -p, --panel              o painel\n\nOpções:\n  -d, --delay SEGUNDOS     esperar antes de capturar\n  -c, --cursor             o ponteiro na imagem\n  -F, --no-frame           uma janela sem a barra de título e as bordas\n  -S, --save               sem editor: salva na hora (em SaveDirectory, ou -o)\n  -C, --copy               sem editor: põe na área de transferência\n  -o, --output-file ARQ    onde salvar ('-': a saída padrão)\n  -t, --type png|jpeg|ppm  o formato (senão a extensão do arquivo, senão png)\n  -q, --quality 1-100      a qualidade de um JPEG (90)\n  -D, --no-decorations     o editor sem os botões (Ctrl+B os mostra)\n  -P, --pin                sem editor: a imagem numa janela mantida sobre as outras\n  -R, --record ARQUIVO     uma gravação (ffmpeg: pela extensão; senão .y4m), Ctrl+C termina\n      --fps N              seus quadros por segundo (30)\n      --duration SEGUNDOS  sua duração (senão até ser parada)\n  -T, --ocr                sem editor: o texto da imagem impresso e copiado (tesseract)\n  -U, --share              salva, e entrega ao ShareCommand\n  -l, --list-outputs       os monitores, e sai\n  -L, --list-windows       as janelas, e sai\n  -h, --help               esta ajuda\n  -v, --version            a versão\n\nNo editor: b pincel, t texto, r retângulo, o elipse, a seta, l linha,\nd desfocar, c recortar, h marca-texto, n passo numerado, p pixelar, v selecionar;\nR G B C cores; - + = tamanho; f preencher; T translúcido; O texto com contorno; F fonte;\nx limpar; Ctrl+Z desfazer, Ctrl+Y refazer, Ctrl+S salvar, Ctrl+Shift+S salvar como,\nCtrl+C copiar, Ctrl+B os botões; Ctrl e a roda: zoom, Ctrl+0 ajusta;\nEscape ou q sai. Configurações: $XDG_CONFIG_HOME/waymaker/WMShot.\n"
+
+msgid "no monitor of that name (wmshot --list-outputs)"
+msgstr "nenhum monitor com esse nome (wmshot --list-outputs)"
+
+msgid "the geometry is 'X,Y WxH', as slurp prints it"
+msgstr "a geometria é 'X,Y LxA', como o slurp a imprime"
+
+msgid "nothing to capture"
+msgstr "nada para capturar"
+
+msgid "that part is on no monitor"
+msgstr "essa parte não está em nenhum monitor"
+
+msgid "the standard input is not a PNG image"
+msgstr "a entrada padrão não é uma imagem PNG"
+
+msgid "no text"
+msgstr "nenhum texto"
+
+msgid "wmshot: the text not copied: %s\n"
+msgstr "wmshot: o texto não foi copiado: %s\n"
+
+msgid "wmshot: not copied: %s\n"
+msgstr "wmshot: não copiado: %s\n"
+
+msgid "wmshot: %s not written: %s\n"
+msgstr "wmshot: %s não gravado: %s\n"
+
+msgid "wmshot: not shared: %s\n"
+msgstr "wmshot: não compartilhado: %s\n"
+
+msgid "not captured"
+msgstr "não capturado"
+
+msgid "Take a Screenshot"
+msgstr "Capturar a Tela"
+
+msgid "Every monitor"
+msgstr "Todos os monitores"
+
+msgid "The monitor"
+msgstr "O monitor"
+
+msgid "The active window"
+msgstr "A janela ativa"
+
+msgid "The window"
+msgstr "A janela"
+
+msgid "A window chosen with a click"
+msgstr "Uma janela escolhida com um clique"
+
+msgid "A part dragged with the mouse"
+msgstr "Uma parte arrastada com o mouse"
+
+msgid "Delay"
+msgstr "Atraso"
+
+msgid "None"
+msgstr "Nenhum"
+
+msgid "%d s"
+msgstr "%d s"
+
+msgid "Include the pointer"
+msgstr "Incluir o ponteiro"
+
+msgid "Open the editor (else saved at once)"
+msgstr "Abrir o editor (senão, salva na hora)"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Take Screenshot"
+msgstr "Capturar"
+
+msgid "wmshot: %s not written\n"
+msgstr "wmshot: %s não gravado\n"
+
+msgid "wmshot: recording %dx%d at %d frames a second into %s (Ctrl+C ends it)\n"
+msgstr "wmshot: gravando %dx%d a %d quadros por segundo em %s (Ctrl+C termina)\n"
+
+msgid "wmshot: no monitor of that name (wmshot --list-outputs)\n"
+msgstr "wmshot: nenhum monitor com esse nome (wmshot --list-outputs)\n"
+
+msgid "wmshot: the geometry is 'X,Y WxH'\n"
+msgstr "wmshot: a geometria é 'X,Y LxA'\n"
+
+msgid "wmshot: nothing to record\n"
+msgstr "wmshot: nada para gravar\n"
+
+msgid "not recorded"
+msgstr "não gravado"
+
+msgid "nothing recorded"
+msgstr "nada gravado"
+
+msgid "wmshot: %s: the formats are png, jpeg and ppm\n"
+msgstr "wmshot: %s: os formatos são png, jpeg e ppm\n"
+
+msgid "wmshot: the quality is from 1 to 100\n"
+msgstr "wmshot: a qualidade vai de 1 a 100\n"
+
+msgid "wmshot: --fps is from 1 to 240\n"
+msgstr "wmshot: --fps vai de 1 a 240\n"
+
+msgid "no Waymaker"
+msgstr "sem Waymaker"
+
+msgid "wmshot: %s: %s\n"
+msgstr "wmshot: %s: %s\n"
+
+msgid "wmshot: no window %u (wmshot --list-windows)\n"
+msgstr "wmshot: nenhuma janela %u (wmshot --list-windows)\n"
+
+msgid "wmshot: no Wayland display to open a window on\n"
+msgstr "wmshot: nenhum display Wayland para abrir uma janela\n"
+
+msgid "Brush"
+msgstr "Pincel"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Rectangle"
+msgstr "Retângulo"
+
+msgid "Ellipse"
+msgstr "Elipse"
+
+msgid "Arrow"
+msgstr "Seta"
+
+msgid "Line"
+msgstr "Linha"
+
+msgid "Blur"
+msgstr "Desfocar"
+
+msgid "Crop"
+msgstr "Recortar"
+
+msgid "Highlight"
+msgstr "Marca-texto"
+
+msgid "Step"
+msgstr "Passo"
+
+msgid "Pixelate"
+msgstr "Pixelar"
+
+msgid "Select"
+msgstr "Selecionar"
+
+msgid "not saved"
+msgstr "não salvo"
+
+msgid " (changed)"
+msgstr " (alterado)"
+
+msgid "not saved: %s"
+msgstr "não salvo: %s"
+
+msgid "no image"
+msgstr "sem imagem"
+
+msgid "saved: %s"
+msgstr "salvo: %s"
+
+msgid "Save Screenshot As"
+msgstr "Salvar Captura Como"
+
+msgid "not copied: %s"
+msgstr "não copiado: %s"
+
+msgid "copied (paste it before closing wmshot)"
+msgstr "copiado (cole antes de fechar o wmshot)"
+
+msgid "copied to the clipboard"
+msgstr "copiado para a área de transferência"
+
+msgid "no text: %s"
+msgstr "sem texto: %s"
+
+msgid "text copied: %zu characters"
+msgstr "texto copiado: %zu caracteres"
+
+msgid "pinned over the windows"
+msgstr "fixado sobre as janelas"
+
+msgid "not pinned"
+msgstr "não fixado"
+
+msgid "not shared: %s"
+msgstr "não compartilhado: %s"
+
+msgid "given to the share command"
+msgstr "entregue ao comando de compartilhar"
+
+msgid "Brush (b)"
+msgstr "Pincel (b)"
+
+msgid "Text (t, e)"
+msgstr "Texto (t, e)"
+
+msgid "Rectangle (r, s)"
+msgstr "Retângulo (r, s)"
+
+msgid "Ellipse (o)"
+msgstr "Elipse (o)"
+
+msgid "Arrow (a)"
+msgstr "Seta (a)"
+
+msgid "Line (l)"
+msgstr "Linha (l)"
+
+msgid "Blur (d)"
+msgstr "Desfocar (d)"
+
+msgid "Crop (c)"
+msgstr "Recortar (c)"
+
+msgid "Highlighter: marks a text, never covers it (h)"
+msgstr "Marca-texto: destaca um texto sem cobri-lo (h)"
+
+msgid "Numbered steps: 1, 2, 3... (n)"
+msgstr "Passos numerados: 1, 2, 3... (n)"
+
+msgid "Pixelate (p)"
+msgstr "Pixelar (p)"
+
+msgid "Select a paint to move, change or delete it; a double click types a text again (v)"
+msgstr "Selecionar uma pintura para mover, mudar ou apagar; um clique duplo edita um texto de novo (v)"
+
+msgid "Red (R)"
+msgstr "Vermelho (R)"
+
+msgid "Green (G)"
+msgstr "Verde (G)"
+
+msgid "Blue (B)"
+msgstr "Azul (B)"
+
+msgid "Your color (C): click to choose it"
+msgstr "Sua cor (C): clique para escolhê-la"
+
+msgid "Thinner, smaller text (-)"
+msgstr "Mais fino, texto menor (-)"
+
+msgid "Thicker, larger text (+; = resets)"
+msgstr "Mais grosso, texto maior (+; = volta ao padrão)"
+
+msgid "Fill"
+msgstr "Preencher"
+
+msgid "Filled rectangles and ellipses (f)"
+msgstr "Retângulos e elipses preenchidos (f)"
+
+msgid "Translucent"
+msgstr "Translúcido"
+
+msgid "See-through paints (T)"
+msgstr "Pinturas transparentes (T)"
+
+msgid "Outline"
+msgstr "Contorno"
+
+msgid "Texts edged in a contrasting color, readable on any picture (O)"
+msgstr "Textos com borda de cor contrastante, legíveis sobre qualquer imagem (O)"
+
+msgid "Font…"
+msgstr "Fonte…"
+
+msgid "The font of the texts and steps (F)"
+msgstr "A fonte dos textos e dos passos (F)"
+
+msgid "Undo"
+msgstr "Desfazer"
+
+msgid "Undo (Ctrl+Z)"
+msgstr "Desfazer (Ctrl+Z)"
+
+msgid "Redo"
+msgstr "Refazer"
+
+msgid "Redo (Ctrl+Shift+Z, Ctrl+Y)"
+msgstr "Refazer (Ctrl+Shift+Z, Ctrl+Y)"
+
+msgid "Clear"
+msgstr "Limpar"
+
+msgid "Every paint gone (x, k)"
+msgstr "Todas as pinturas removidas (x, k)"
+
+msgid "Copy Text"
+msgstr "Copiar Texto"
+
+msgid "The text in the picture on the clipboard, read by tesseract (Ctrl+T)"
+msgstr "O texto da imagem na área de transferência, lido pelo tesseract (Ctrl+T)"
+
+msgid "Pin"
+msgstr "Fixar"
+
+msgid "The picture in a window kept over the others (Ctrl+P)"
+msgstr "A imagem numa janela mantida sobre as outras (Ctrl+P)"
+
+msgid "Share"
+msgstr "Compartilhar"
+
+msgid "Saved, then given to ShareCommand (Ctrl+U)"
+msgstr "Salva e entregue ao ShareCommand (Ctrl+U)"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Copy to the clipboard (Ctrl+C)"
+msgstr "Copiar para a área de transferência (Ctrl+C)"
+
+msgid "Save"
+msgstr "Salvar"
+
+msgid "Save (Ctrl+S)"
+msgstr "Salvar (Ctrl+S)"
+
+msgid "Save As…"
+msgstr "Salvar Como…"
+
+msgid "Save as (Ctrl+Shift+S)"
+msgstr "Salvar como (Ctrl+Shift+S)"
+
+msgid "Screenshot"
+msgstr "Captura de tela"
+
+msgid "the image cannot be encoded"
+msgstr "a imagem não pode ser codificada"
+
+msgid "the standard output cannot be written"
+msgstr "a saída padrão não pode ser gravada"
+
+msgid "the file cannot be written"
+msgstr "o arquivo não pode ser gravado"
+
+msgid "no wl-copy, nor Waymaker, to keep it on the clipboard"
+msgstr "sem wl-copy nem Waymaker para mantê-lo na área de transferência"
+
+msgid "out of memory"
+msgstr "memória esgotada"
+
+msgid "tesseract is not installed"
+msgstr "o tesseract não está instalado"
+
+msgid "the picture cannot be written for tesseract"
+msgstr "a imagem não pode ser gravada para o tesseract"
+
+msgid "no pipe"
+msgstr "sem pipe"
+
+msgid "tesseract cannot be run"
+msgstr "o tesseract não pode ser executado"
+
+msgid "no text found in the picture"
+msgstr "nenhum texto encontrado na imagem"
+
+msgid "no ShareCommand in the settings"
+msgstr "nenhum ShareCommand nas configurações"
+
+msgid "the command cannot be run"
+msgstr "o comando não pode ser executado"
+
+msgid "the picture cannot be written"
+msgstr "a imagem não pode ser gravada"
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Show in Folder"
+msgstr "Mostrar na Pasta"
+
+msgid "Screenshot saved"
+msgstr "Captura de tela salva"
+
+msgid "no Wayland compositor to capture (WAYLAND_DISPLAY)"
+msgstr "nenhum compositor Wayland para capturar (WAYLAND_DISPLAY)"
+
+msgid "the compositor closed the connection"
+msgstr "o compositor fechou a conexão"
+
+msgid "the compositor does not let programs capture the screen (wlr-screencopy, ext-image-copy-capture)"
+msgstr "o compositor não deixa os programas capturarem a tela (wlr-screencopy, ext-image-copy-capture)"
+
+msgid "no monitor"
+msgstr "nenhum monitor"
+
+msgid "no monitor shows that part of the screen"
+msgstr "nenhum monitor mostra essa parte da tela"
+
+msgid "the compositor could not copy a monitor"
+msgstr "o compositor não conseguiu copiar um monitor"
+
+msgid "the compositor does not capture a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr "o compositor não captura uma janela sozinha (ext-foreign-toplevel-image-capture-source)"
+
+msgid "that window is not in the list of the compositor"
+msgstr "essa janela não está na lista do compositor"
+
+msgid "the compositor could not copy the window"
+msgstr "o compositor não conseguiu copiar a janela"
+
+msgid "the compositor stopped the recording (the source is gone)"
+msgstr "o compositor parou a gravação (a fonte sumiu)"
+
+msgid "the compositor could not copy a frame"
+msgstr "o compositor não conseguiu copiar um quadro"
+
+msgid "the compositor does not record the screen (ext-image-copy-capture)"
+msgstr "o compositor não grava a tela (ext-image-copy-capture)"
+
+msgid "a recording is of one monitor (or a part of it)"
+msgstr "uma gravação é de um monitor (ou de uma parte dele)"
+
+msgid "the compositor does not record a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr "o compositor não grava uma janela sozinha (ext-foreign-toplevel-image-capture-source)"
+
+msgid "no session bus: Waymaker cannot be asked"
+msgstr "sem barramento de sessão: o Waymaker não pode ser consultado"
+
+msgid "the session bus refused the call"
+msgstr "o barramento de sessão recusou a chamada"
+
+msgid "the session bus is gone"
+msgstr "o barramento de sessão sumiu"
+
+msgid "Waymaker gave an answer that cannot be read"
+msgstr "o Waymaker deu uma resposta que não pode ser lida"
+
+msgid "Pinned Screenshot"
+msgstr "Captura Fixada"
+
+msgid "nothing to record"
+msgstr "nada para gravar"
+
+msgid "ffmpeg cannot be started"
+msgstr "o ffmpeg não pode ser iniciado"

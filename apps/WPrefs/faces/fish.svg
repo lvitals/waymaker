@@ -1,0 +1,38 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'>
+<defs>
+<linearGradient id='b' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#3cc6dc'/><stop offset='1' stop-color='#127891'/></linearGradient>
+<linearGradient id='f' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ffc43d'/><stop offset='1' stop-color='#f27a24'/></linearGradient>
+<linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#3a3f4a'/><stop offset='1' stop-color='#0e1014'/></linearGradient>
+</defs>
+<rect width='96' height='96' fill='url(#b)'/>
+<!-- the sand, the weed swaying -->
+<path d='M0 86C20 82 40 84 60 82C76 80 88 84 96 82V96H0Z' fill='#e9d39a'/>
+<path d='M80 86C76 74 86 66 80 52M86 86C88 76 82 70 88 60' stroke='#2e9a5a' stroke-width='3' fill='none' stroke-linecap='round'/>
+<!-- the bubbles he blows -->
+<circle cx='22' cy='26' r='6' fill='#bfefff' fill-opacity='0.35' stroke='#e6fbff' stroke-width='1.6'/>
+<circle cx='20' cy='24' r='1.6' fill='#ffffff'/>
+<circle cx='30' cy='12' r='3' fill='none' stroke='#e6fbff' stroke-width='1.4'/>
+<!-- the tail and the fins -->
+<path d='M70 52L90 34C92 44 92 60 90 70Z' fill='#f27a24'/>
+<path d='M76 50L88 40M76 54L89 54M76 58L88 66' stroke='#c95a14' stroke-width='1.4' stroke-linecap='round'/>
+<path d='M40 30C46 18 60 18 64 30Z' fill='#f27a24'/>
+<path d='M44 74C48 82 56 82 58 74Z' fill='#f27a24'/>
+<!-- the body, round and proud -->
+<ellipse cx='46' cy='52' rx='28' ry='23' fill='url(#f)'/>
+<g stroke='#e0661a' stroke-width='1.4' fill='none' stroke-linecap='round' stroke-opacity='0.8'>
+<path d='M54 40C57 42 57 46 54 48M54 50C57 52 57 56 54 58M54 60C57 62 57 66 54 68'/>
+<path d='M61 45C64 47 64 51 61 53M61 55C64 57 64 61 61 63'/>
+<path d='M47 34C50 36 50 40 47 42M47 64C50 66 50 70 47 72'/>
+</g>
+<path d='M30 38C36 32 46 31 52 33' stroke='#ffe8a0' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-opacity='0.8'/>
+<!-- the sunglasses -->
+<path d='M22 44H50' stroke='#0e1014' stroke-width='2.4' stroke-linecap='round'/>
+<path d='M23 44H35C35 52 32 55 28.5 55C25 55 23 52 23 44Z' fill='url(#g)'/>
+<path d='M38 44H50C50 52 47.5 55 44 55C40.5 55 38 52 38 44Z' fill='url(#g)'/>
+<path d='M50 44L58 41' stroke='#0e1014' stroke-width='2.4' stroke-linecap='round'/>
+<path d='M25 46.5L28 46.5M40 46.5L43.5 46.5' stroke='#ffffff' stroke-width='1.4' stroke-linecap='round' stroke-opacity='0.8'/>
+<!-- the smirk, toward the bubbles -->
+<path d='M22 62C26 64 31 63 34 59' stroke='#7a3510' stroke-width='2' fill='none' stroke-linecap='round'/>
+<path d='M21 61.2C20 62.4 20.4 63.6 21.6 63.8' stroke='#7a3510' stroke-width='1.6' fill='none' stroke-linecap='round'/>
+<ellipse cx='37' cy='61' rx='3' ry='1.6' fill='#ff8f6a' fill-opacity='0.7'/>
+</svg>

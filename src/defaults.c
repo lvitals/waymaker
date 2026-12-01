@@ -1,0 +1,425 @@
+/*
+ * defaults.c -- the preferences of Waymaker: its Waymaker domain
+ *
+ * $XDG_CONFIG_HOME/waymaker/Waymaker (what Window Maker kept in
+ * ~/GNUstep/Defaults/WindowMaker), a property list dictionary with the
+ * same keys and values, so WPrefs (F9) edits it as it edits Window
+ * Maker's. Changes are seen without a restart: the file is read again
+ * when it changed, at most once a second.
+ *
+ * Keys known so far (default in parentheses):
+ *   NoWindowOverDock (YES: maximized and placed windows leave the dock's column free,
+ *     and a strip along the side the Clip is fixed to where its icons make
+ *     a line with it along that side (not when free, nor with Float on
+ *     Top); Window Maker's
+ *     default is NO), NoWindowOverIcons (NO: maximized windows cover the
+ *     appicons), DontConfirmKill (NO),
+ *   WorkspaceNameDisplayPosition (center; none, top, bottom, topleft,
+ *     topright, bottomleft, bottomright),
+ *   RootMenuKey (F12), WindowListKey (F11), WindowMenuKey (Control+Escape),
+ *   NextWorkspaceKey (Mod+Control+Right), PrevWorkspaceKey (Mod+Control+Left),
+ *   Workspace1Key ... Workspace10Key (Mod+1 ... Mod+0),
+ *   MoveToWorkspace1Key ... (Mod+Shift+1 ...), MoveToNextWorkspaceKey
+ *   (Mod+Control+Shift+Right), MoveToPrevWorkspaceKey (Mod+Control+Shift+Left),
+ *   WorkspaceMapKey (Mod+W), WindowListEntries (Name; Title, NameAndTitle),
+ *   WindowListEntryLength (40),
+ *   MiniaturizeKey (Mod+M), HideKey (Mod+H), MaximizeKey, ShadeKey,
+ *   CloseWindowKey (Mod+Shift+Q), MoveResizeKey, SelectKey (None),
+ *   KeyboardLayout, KeyboardVariant, KeyboardModel, KeyboardOptions
+ *     (empty: XKB_DEFAULT_LAYOUT... or the system's; XKB names such as
+ *     "us,br", "abnt2", "pc105", "grp:alt_shift_toggle"),
+ *   KeyboardRepeatRate (25 a second), KeyboardRepeatDelay (600 ms),
+ *   CustomShortcuts (empty: an array of { Name; Key; Action; Command; },
+ *     Action SHEXEC when missing; src/rootmenu.c),
+ *   FocusMode (manual; sloppy), RaiseDelay (0), IgnoreFocusClick (NO),
+ *     AutoFocus (YES), CirculateRaise (NO),
+ *   the rest of Window Maker's key shortcuts (RaiseKey ... PartialCaptureKey,
+ *     FullScreenCaptureKey, PickWindowCaptureKey, ScreenshotPanelKey,
+ *     ScreenRecordKey):
+ *     listed with their defaults in src/keys.c,
+ *   ScreenCaptureCommand, WindowCaptureCommand, PartialCaptureCommand,
+ *     FullScreenCaptureCommand, PickWindowCaptureCommand,
+ *     ScreenshotPanelCommand (wmshot --monitor, --active, --area, --screen,
+ *     --window, --panel: what each capture key runs; empty or builtin: the
+ *     compositor captures by itself; src/keys.c),
+ *   ScreenshotProgram (wmshot.desktop: the desktop file ID of the program
+ *     the capture keys left with their own commands start; src/keys.c),
+ *   ScreenRecordCommand (wmshot --area --record: ScreenRecordKey runs it
+ *     with the file of the recording last, then stops it; src/keys.c),
+ *   WindowSnapping (YES: windows dragged to the edges and corners take
+ *     halves, quarters, the whole screen; snap.c), WindowSnapGap (4: the
+ *     pixels between tiled windows, 0 to 64), WindowPlacement (cascade;
+ *     center, random), ShadeSpeed (fast; ultrafast, medium, slow, ultraslow),
+ *   ShadeStyle (Roll; Blind: view.c), TitleBarDoubleClick (Maximize; Shade,
+ *     FullScreen, None; not set: DbClickFullScreen YES is FullScreen; input.c).
+ *   PowerButtonAction (Interactive: a panel asks; System: logind's own,
+ *     Suspend, Hibernate, PowerOff, Nothing; powerkey.c),
+ *   AllowVolumeAbove100 (NO: the volume keys stop at 100%, YES: at 150%;
+ *     mediakeys.c),
+ *   ScreenBlankDelay (300 seconds; 0 never), IdleDimScreen (YES),
+ *     AutoSuspendOnBattery (900 seconds; 0 never), AutoSuspendOnAC (0),
+ *     PowerSaverOnLowBattery (YES): when nobody uses the computer (idle.c).
+ *
+ * Keys are written as Window Maker writes them: modifiers and a key name
+ * joined by '+' (Shift, Control, Mod1 or Alt, Mod4 or Super, and Mod for
+ * the modifier of the session: Super on a TTY, Alt nested), or None.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "waymaker.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <time.h>
+
+#include <WINGs/WINGs.h>
+
+#define WATCH_MS 1000
+
+static struct {
+	struct wm_server *server;
+	WMUserDefaults *db;
+	time_t checked;
+	char path[1024];
+	long long mtime;	/* of the file when last applied (nanoseconds: two saves in a second both seen) */
+	char globalPath[1024];	/* WMGLOBAL: every program's (the language, the system fonts, the colors) */
+	long long globalMtime;
+	struct wl_event_source *watch;
+	WMPropList *fixed;	/* --greeter: values over the file's, whatever it says */
+} defaults;
+
+static long long mtime_of(const char *path)
+{
+	struct stat st;
+
+	return stat(path, &st) == 0 ? (long long)st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec : 0;
+}
+
+static long long file_mtime(void)
+{
+	return mtime_of(defaults.path);
+}
+
+/*
+ * Saved by WPrefs: read again and applied at once (the background, the
+ * fonts, the mouse, the dock), what is read when used needs nothing more.
+ */
+static int watch(void *data)
+{
+	long long m = file_mtime(), g = mtime_of(defaults.globalPath);
+
+	(void)data;
+	/* WMGLOBAL too: another language or other system fonts (WMReloadWidgetPalette, from here) */
+	if (m != defaults.mtime || g != defaults.globalMtime) {
+		defaults.mtime = m;
+		defaults.globalMtime = g;
+		if (defaults.db)
+			WMSynchronizeUserDefaults(defaults.db);
+		defaults.checked = time(NULL);
+		preferences_apply(defaults.server);
+	}
+	wl_event_source_timer_update(defaults.watch, WATCH_MS);
+	return 0;
+}
+
+/* the value of a key as a property list (WorkspaceBack is an array) */
+
+
+void defaults_init(struct wm_server *server)
+{
+	const char *xdg = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
+	defaults.server = server;
+	if (xdg && *xdg)
+		snprintf(defaults.path, sizeof(defaults.path), "%s/waymaker/Waymaker", xdg);
+	else
+		snprintf(defaults.path, sizeof(defaults.path), "%s/.config/waymaker/Waymaker", home ? home : ".");
+	snprintf(defaults.globalPath, sizeof(defaults.globalPath), "%.*s/WMGLOBAL",
+		 (int)(strrchr(defaults.path, '/') - defaults.path), defaults.path);
+	defaults.globalMtime = mtime_of(defaults.globalPath);
+	defaults.db = WMGetDefaultsFromPath(defaults.path);
+	defaults.checked = time(NULL);
+	defaults.mtime = file_mtime();
+	defaults.watch = wl_event_loop_add_timer(wl_display_get_event_loop(server->display), watch, NULL);
+	wl_event_source_timer_update(defaults.watch, WATCH_MS);
+}
+
+static WMPropList *get(const char *key)
+{
+	time_t now = time(NULL);
+
+	if (defaults.fixed) {
+		WMPropList *k = WMCreatePLString(key), *v = WMGetFromPLDictionary(defaults.fixed, k);
+
+		WMReleasePropList(k);
+		if (v)
+			return v;
+	}
+	if (defaults.db == NULL)
+		return NULL;
+	if (now != defaults.checked) {
+		/* read again if the file changed (WPrefs saved it) */
+		defaults.checked = now;
+		WMSynchronizeUserDefaults(defaults.db);
+	}
+	return WMGetUDObjectForKey(defaults.db, key);
+}
+
+/*
+ * Waymaker under the login screen (--greeter): what a desktop has and a
+ * login screen must not, off whatever the greeter user's preferences say.
+ * No Dock, no Clip, no hot corners, no menus or actions on the workspace,
+ * no gestures, no sounds, no animations, no notifications, no keyboard of
+ * its own on the screen (the login screen has one), the power button to
+ * the system unless the login manager hands what it does
+ * (WAYMAKER_POWER_BUTTON: the PowerButtonAction of the one who logged in
+ * last); the workspace black under the login screen (unless the login
+ * manager hands the background it shows first: WAYMAKER_BACKGROUND).
+ */
+static const char greeter_defaults[] =
+	"{"
+	"WorkspaceCount = 1; DisableDock = YES; DisableClip = YES; HotCorners = NO; DisableWSMouseActions = YES;"
+	"MouseWheelAction = None; MouseWheelTiltAction = None;"
+	"TouchpadSwipe3Horizontal = None; TouchpadSwipe3Up = None; TouchpadSwipe3Down = None;"
+	"TouchpadSwipe4Horizontal = None; TouchpadPinchIn = None; TouchpadPinchOut = None;"
+	"DisableSound = YES; DisableAnimations = YES; WindowBirthZoom = NO;"
+	"DisableNotifications = YES; DisableSystemNotifications = YES;"
+	"VirtualKeyboard = Never; PowerButtonAction = System;"
+	"WorkspaceNameDisplayPosition = none; SaveSessionOnExit = NO; RestoreLastWorkspace = NO;"
+	"WindowPlacement = center; AutoFocus = YES; WindowSnapping = NO;"
+	"WorkspaceBack = (solid, black);"
+	"}";
+
+void defaults_greeter(void)
+{
+	const char *displays = getenv("WAYMAKER_DISPLAYS");
+
+	if (defaults.fixed == NULL)
+		defaults.fixed = WMCreatePropListFromDescription(greeter_defaults);
+	/*
+	 * The background the login screen shows first (the last person's
+	 * desktop, or the settings'): ours too, instead of black, so the
+	 * monitors come on with it and the login screen's window appears over
+	 * the very same picture
+	 */
+	{
+		const char *back = getenv("WAYMAKER_BACKGROUND");
+		WMPropList *texture = back && *back ? WMCreatePropListFromDescription(back) : NULL;
+
+		if (defaults.fixed && texture) {
+			WMPropList *k = WMCreatePLString("WorkspaceBack");
+
+			WMPutInPLDictionary(defaults.fixed, k, texture);
+			WMReleasePropList(k);
+		}
+		if (texture)
+			WMReleasePropList(texture);
+		unsetenv("WAYMAKER_BACKGROUND");
+	}
+	/* the power button as the last person's Waymaker has it (Interactive: the login screen asks) */
+	{
+		static const char *const actions[] = { "System", "Interactive", "Suspend", "Hibernate", "PowerOff", "Nothing" };
+		const char *action = getenv("WAYMAKER_POWER_BUTTON");
+		size_t i;
+
+		for (i = 0; defaults.fixed && action && i < sizeof(actions) / sizeof(actions[0]); i++)
+			if (strcasecmp(action, actions[i]) == 0) {
+				WMPropList *k = WMCreatePLString("PowerButtonAction"), *v = WMCreatePLString(actions[i]);
+
+				WMPutInPLDictionary(defaults.fixed, k, v);
+				WMReleasePropList(k);
+				WMReleasePropList(v);
+			}
+		unsetenv("WAYMAKER_POWER_BUTTON");
+	}
+	/* the monitors as the login manager hands them (the last person's), over the greeter user's */
+	if (defaults.fixed && displays && *displays) {
+		WMPropList *d = WMReadPropListFromFile(displays);
+
+		if (d && WMIsPLDictionary(d)) {
+			WMPropList *k = WMCreatePLString("Displays");
+
+			WMPutInPLDictionary(defaults.fixed, k, d);
+			WMReleasePropList(k);
+		}
+		if (d)
+			WMReleasePropList(d);
+	}
+}
+
+WMPropList *defaults_get(const char *key)
+{
+	return get(key);
+}
+
+const char *defaults_string(const char *key, const char *fallback)
+{
+	WMPropList *v = get(key);
+
+	return v && WMIsPLString(v) ? WMGetFromPLString(v) : fallback;
+}
+
+bool defaults_bool(const char *key, bool fallback)
+{
+	const char *s = defaults_string(key, NULL);
+
+	if (s == NULL)
+		return fallback;
+	return strcasecmp(s, "YES") == 0 || strcasecmp(s, "Y") == 0 || strcasecmp(s, "TRUE") == 0 ||
+		strcmp(s, "1") == 0;
+}
+
+/*
+ * "Mod1+Control+x" into modifiers and a keysym; false for None or an
+ * unknown name. "Mod" is the modifier of the session.
+ */
+bool defaults_parse_key(struct wm_server *server, const char *text, uint32_t *mods, xkb_keysym_t *sym)
+{
+	char buf[128], *part, *next;
+
+	*mods = 0;
+	*sym = XKB_KEY_NoSymbol;
+	if (text == NULL || *text == 0 || strcasecmp(text, "None") == 0 || strlen(text) >= sizeof(buf))
+		return false;
+	strcpy(buf, text);
+	for (part = buf; part; part = next) {
+		next = strchr(part, '+');
+		/* "Mod1++" would be the plus key: a '+' at the end is the key */
+		if (next && next[1] == 0 && next == part) {
+			next = NULL;
+		} else if (next) {
+			*next++ = 0;
+		}
+		if (next == NULL) {
+			*sym = xkb_keysym_from_name(part, XKB_KEYSYM_NO_FLAGS);
+			if (*sym == XKB_KEY_NoSymbol)
+				*sym = xkb_keysym_from_name(part, XKB_KEYSYM_CASE_INSENSITIVE);
+			return *sym != XKB_KEY_NoSymbol;
+		}
+		if (strcasecmp(part, "Shift") == 0)
+			*mods |= WLR_MODIFIER_SHIFT;
+		else if (strcasecmp(part, "Control") == 0 || strcasecmp(part, "Ctrl") == 0)
+			*mods |= WLR_MODIFIER_CTRL;
+		else if (strcasecmp(part, "Mod1") == 0 || strcasecmp(part, "Alt") == 0 || strcasecmp(part, "Meta") == 0)
+			*mods |= WLR_MODIFIER_ALT;
+		else if (strcasecmp(part, "Mod4") == 0 || strcasecmp(part, "Super") == 0)
+			*mods |= WLR_MODIFIER_LOGO;
+		else if (strcasecmp(part, "Mod2") == 0)
+			*mods |= WLR_MODIFIER_MOD2;
+		else if (strcasecmp(part, "Mod3") == 0)
+			*mods |= WLR_MODIFIER_MOD3;
+		else if (strcasecmp(part, "Mod5") == 0)
+			*mods |= WLR_MODIFIER_MOD5;
+		else if (strcasecmp(part, "Mod") == 0)
+			*mods |= server->modifier;
+		else
+			return false;
+	}
+	return false;
+}
+
+/* a key pressed against a binding text: the modifiers exactly (Caps and Num Lock aside) */
+bool defaults_key_matches(struct wm_server *server, const char *text, uint32_t mods, xkb_keysym_t sym)
+{
+	uint32_t want;
+	xkb_keysym_t key;
+
+	if (!defaults_parse_key(server, text, &want, &key))
+		return false;
+	mods &= ~(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
+	want &= ~WLR_MODIFIER_MOD2;
+	if (mods != want)
+		return false;
+	/* Shift+1 arrives as '!': the binding names the key, so compare keys without Shift's effect */
+	return xkb_keysym_to_lower(sym) == xkb_keysym_to_lower(key);
+}
+
+/* a binding by its key in the domain, its default when not set */
+bool defaults_binding(struct wm_server *server, const char *name, const char *fallback, uint32_t mods,
+		      xkb_keysym_t sym)
+{
+	return defaults_key_matches(server, defaults_string(name, fallback), mods, sym);
+}
+
+/* a binding as menus show it: "Mod" becomes the modifier of the session (Super or Alt) */
+void defaults_key_label(struct wm_server *server, const char *text, char *buf, size_t size)
+{
+	const char *mod = server->modifier == WLR_MODIFIER_ALT ? "Alt" : "Super";
+	size_t k = 0;
+
+	while (*text && k + 1 < size) {
+		if (strncmp(text, "Mod", 3) == 0 && (text[3] == '+' || text[3] == 0)) {
+			size_t n = strlen(mod);
+
+			if (k + n >= size)
+				break;
+			memcpy(buf + k, mod, n);
+			k += n;
+			text += 3;
+			continue;
+		}
+		buf[k++] = *text++;
+	}
+	buf[k] = 0;
+}
+
+int defaults_int(const char *key, int fallback)
+{
+	const char *s = defaults_string(key, NULL);
+
+	return s && *s ? atoi(s) : fallback;
+}
+
+/* a choice made in a menu of ours (the dock's, the Clip's): saved, and applied as WPrefs' are */
+void defaults_set(const char *key, const char *value)
+{
+	WMPropList *v;
+
+	if (defaults.db == NULL)
+		return;
+	v = WMCreatePLString(value);
+	defaults_set_plist(key, v);
+	WMReleasePropList(v);
+}
+
+/* the same, a property list (ClipBehaviors: an array) */
+void defaults_set_plist(const char *key, WMPropList *value)
+{
+	if (defaults.db == NULL || value == NULL)
+		return;
+	WMSynchronizeUserDefaults(defaults.db);	/* what WPrefs saved a moment ago stays */
+	WMSetUDObjectForKey(defaults.db, value, key);
+	WMSaveUserDefaults(defaults.db);
+	defaults.mtime = file_mtime();
+	preferences_apply(defaults.server);
+}
+
+/* a value the compositor keeps up to date for WPrefs (WorkspaceCount): written, nothing applied */
+void defaults_store(const char *key, const char *value)
+{
+	WMPropList *v;
+	bool seen;
+
+	if (defaults.db == NULL)
+		return;
+	seen = file_mtime() == defaults.mtime;	/* else another's change, which watch() has still to apply */
+	WMSynchronizeUserDefaults(defaults.db);
+	v = WMCreatePLString(value);
+	WMSetUDObjectForKey(defaults.db, v, key);
+	WMReleasePropList(v);
+	WMSaveUserDefaults(defaults.db);
+	if (seen)
+		defaults.mtime = file_mtime();
+}
+
+/* waymaker --reload: the preferences read again and applied now */
+void defaults_reload(void)
+{
+	if (defaults.db)
+		WMSynchronizeUserDefaults(defaults.db);
+	defaults.mtime = file_mtime();
+	defaults.checked = time(NULL);
+	preferences_apply(defaults.server);
+}

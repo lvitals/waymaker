@@ -1,0 +1,11 @@
+{
+  /* The settings of the login screen (wdm(8)); the automatic login of a person: WPrefs › System › Users. */
+  DefaultSession = waymaker;
+  WaylandEnable = YES;
+  XorgEnable = YES;
+  AutomaticLoginEnable = NO;
+  TimedLoginEnable = NO;
+  /* the bar and the login: on the primary monitor (Primary), or on the one the pointer goes to (Pointer) */
+  LoginMonitor = Primary;
+  ScreenKeyboard = Touch;
+}

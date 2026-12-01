@@ -1,0 +1,2779 @@
+# French translation of WPrefs.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: WPrefs\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Disabled"
+msgstr "Désactivé"
+
+msgid "Center"
+msgstr "Centre"
+
+msgid "Top"
+msgstr "Haut"
+
+msgid "Bottom"
+msgstr "Bas"
+
+msgid "Top/Left"
+msgstr "Haut/gauche"
+
+msgid "Top/Right"
+msgstr "Haut/droite"
+
+msgid "Bottom/Left"
+msgstr "Bas/gauche"
+
+msgid "Bottom/Right"
+msgstr "Bas/droite"
+
+msgid "Ultra slow"
+msgstr "Très lente"
+
+msgid "Slow"
+msgstr "Lente"
+
+msgid "Medium"
+msgstr "Moyenne"
+
+msgid "Fast"
+msgstr "Rapide"
+
+msgid "Ultra fast"
+msgstr "Très rapide"
+
+msgid "Explode (the pieces fall)"
+msgstr "Exploser (les morceaux tombent)"
+
+msgid "Spread (the pieces flee in four directions)"
+msgstr "Disperser (les morceaux fuient dans quatre directions)"
+
+msgid "Bounce (the pieces bounce off the bottom)"
+msgstr "Rebondir (les morceaux rebondissent en bas)"
+
+msgid "Dissolve (the pieces fade out one by one)"
+msgstr "Dissoudre (les morceaux s’effacent un à un)"
+
+msgid "Zoom (the icon shrinks to its middle)"
+msgstr "Zoom (l’icône rétrécit vers son centre)"
+
+msgid "Fall (the icon falls off the screen)"
+msgstr "Chute (l’icône tombe de l’écran)"
+
+msgid "Fade (the icon fades out)"
+msgstr "Fondu (l’icône s’efface)"
+
+msgid "Twist (the icon turns half a turn as it shrinks)"
+msgstr "Torsion (l’icône fait un demi-tour en rétrécissant)"
+
+msgid "The primary one"
+msgstr "L’écran principal"
+
+msgid "All (goes where the pointer rests)"
+msgstr "Tous (va là où le pointeur s’arrête)"
+
+msgid "Every one (shown on each)"
+msgstr "Chacun (affiché sur chacun)"
+
+msgid "Where the pointer is"
+msgstr "Là où est le pointeur"
+
+msgid "Only with the pointer over the dock"
+msgstr "Seulement avec le pointeur sur le dock"
+
+msgid "Always"
+msgstr "Toujours"
+
+msgid "Slide in and out"
+msgstr "Glisser à l’entrée et à la sortie"
+
+msgid "Fade in and out"
+msgstr "Fondu à l’entrée et à la sortie"
+
+msgid "Fade in and pulse"
+msgstr "Fondu et pulsation"
+
+msgid "Fade in and nudge"
+msgstr "Fondu et petit coup"
+
+msgid "None"
+msgstr "Aucun"
+
+msgid "Always on top"
+msgstr "Toujours au premier plan"
+
+msgid "Raised under the pointer"
+msgstr "Monte sous le pointeur"
+
+msgid "Hidden until the pointer rests at the edge"
+msgstr "Masqué jusqu’à ce que le pointeur s’arrête au bord"
+
+msgid "Hidden when a window covers it"
+msgstr "Masqué quand une fenêtre le couvre"
+
+msgid "Floating on top (windows may go under it)"
+msgstr "Flottant au premier plan (les fenêtres peuvent passer dessous)"
+
+msgid "Applications menu"
+msgstr "Menu des applications"
+
+msgid "Window list menu"
+msgstr "Menu de la liste des fenêtres"
+
+msgid "Select windows"
+msgstr "Sélectionner des fenêtres"
+
+msgid "Previous workspace"
+msgstr "Espace de travail précédent"
+
+msgid "Next workspace"
+msgstr "Espace de travail suivant"
+
+msgid "Previous window"
+msgstr "Fenêtre précédente"
+
+msgid "Next window"
+msgstr "Fenêtre suivante"
+
+msgid "Faster when moved faster (adaptive)"
+msgstr "Plus rapide quand on bouge plus vite (adaptative)"
+
+msgid "Always the same (flat)"
+msgstr "Toujours pareille (plate)"
+
+msgid "Two fingers"
+msgstr "Deux doigts"
+
+msgid "One finger along the right or bottom edge"
+msgstr "Un doigt le long du bord droit ou du bas"
+
+msgid "No scrolling"
+msgstr "Pas de défilement"
+
+msgid "The bottom right of the pad"
+msgstr "Le coin inférieur droit du pavé"
+
+msgid "Two fingers (three: the middle)"
+msgstr "Deux doigts (trois : celui du milieu)"
+
+msgid "Nothing (the program gets it)"
+msgstr "Rien (le programme le reçoit)"
+
+msgid "Switch workspaces"
+msgstr "Changer d’espace de travail"
+
+msgid "Switch windows"
+msgstr "Changer de fenêtre"
+
+msgid "Show the workspace map"
+msgstr "Afficher la carte des espaces de travail"
+
+msgid "Open the applications menu"
+msgstr "Ouvrir le menu des applications"
+
+msgid "Open the window list"
+msgstr "Ouvrir la liste des fenêtres"
+
+msgid "When the screen is touched"
+msgstr "Quand l’écran est touché"
+
+msgid "Whenever text is typed"
+msgstr "Chaque fois que l’on saisit du texte"
+
+msgid "Never"
+msgstr "Jamais"
+
+msgid "Clear of the text typed"
+msgstr "À l’écart du texte saisi"
+
+msgid "At the bottom"
+msgstr "En bas"
+
+msgid "At the top"
+msgstr "En haut"
+
+msgid "In the middle"
+msgstr "Au milieu"
+
+msgid "From where it is"
+msgstr "Depuis sa place"
+
+msgid "Sliding up"
+msgstr "En glissant vers le haut"
+
+msgid "Sliding down"
+msgstr "En glissant vers le bas"
+
+msgid "Fading in and out"
+msgstr "En fondu"
+
+msgid "At once"
+msgstr "Immédiatement"
+
+msgid "As the keyboard's layout"
+msgstr "Comme la disposition du clavier"
+
+msgid "English (US)"
+msgstr "Anglais (États-Unis)"
+
+msgid "Portuguese (Brazil, with ç)"
+msgstr "Portugais (Brésil, avec ç)"
+
+msgid "The session's (Super or Alt)"
+msgstr "Celle de la session (Super ou Alt)"
+
+msgid "Alt"
+msgstr "Alt"
+
+msgid "Super"
+msgstr "Super"
+
+msgid "Control"
+msgstr "Ctrl"
+
+msgid "Left side: top"
+msgstr "Côté gauche : haut"
+
+msgid "Left side: center"
+msgstr "Côté gauche : centre"
+
+msgid "Left side: bottom"
+msgstr "Côté gauche : bas"
+
+msgid "Right side: top"
+msgstr "Côté droit : haut"
+
+msgid "Right side: center"
+msgstr "Côté droit : centre"
+
+msgid "Right side: bottom"
+msgstr "Côté droit : bas"
+
+msgid "Top: left"
+msgstr "Haut : gauche"
+
+msgid "Top: center"
+msgstr "Haut : centre"
+
+msgid "Top: right"
+msgstr "Haut : droite"
+
+msgid "Bottom: left"
+msgstr "Bas : gauche"
+
+msgid "Bottom: center"
+msgstr "Bas : centre"
+
+msgid "Bottom: right"
+msgstr "Bas : droite"
+
+msgid "Automatic (smart, else cascade)"
+msgstr "Automatique (intelligent, sinon en cascade)"
+
+msgid "Cascade"
+msgstr "Cascade"
+
+msgid "Smart (where it covers nothing)"
+msgstr "Intelligent (là où il ne couvre rien)"
+
+msgid "Random"
+msgstr "Aléatoire"
+
+msgid "Manual (it follows the pointer)"
+msgstr "Manuel (il suit le pointeur)"
+
+msgid "Center of the screen"
+msgstr "Centre de l’écran"
+
+msgid "Top left corner"
+msgstr "Coin supérieur gauche"
+
+msgid "Middle of the window"
+msgstr "Milieu de la fenêtre"
+
+msgid "Middle of the window (lines)"
+msgstr "Milieu de la fenêtre (lignes)"
+
+msgid "Off"
+msgstr "Désactivé"
+
+msgid "10 pixels"
+msgstr "10 pixels"
+
+msgid "20 pixels"
+msgstr "20 pixels"
+
+msgid "30 pixels"
+msgstr "30 pixels"
+
+msgid "40 pixels"
+msgstr "40 pixels"
+
+msgid "60 pixels"
+msgstr "60 pixels"
+
+msgid "1 pixel"
+msgstr "1 pixel"
+
+msgid "4 pixels"
+msgstr "4 pixels"
+
+msgid "8 pixels"
+msgstr "8 pixels"
+
+msgid "16 pixels"
+msgstr "16 pixels"
+
+msgid "32 pixels"
+msgstr "32 pixels"
+
+msgid "...restores its unmaximized geometry"
+msgstr "...rétablit sa géométrie non agrandie"
+
+msgid "...changes its position"
+msgstr "...change sa position"
+
+msgid "...considers the window now unmaximized"
+msgstr "...considère la fenêtre comme non agrandie"
+
+msgid "...does not move the window"
+msgstr "...ne déplace pas la fenêtre"
+
+msgid "2 pixels"
+msgstr "2 pixels"
+
+msgid "6 pixels"
+msgstr "6 pixels"
+
+msgid "12 pixels"
+msgstr "12 pixels"
+
+msgid "Application name"
+msgstr "Nom de l’application"
+
+msgid "Window title"
+msgstr "Titre de la fenêtre"
+
+msgid "Name and title"
+msgstr "Nom et titre"
+
+msgid "Zoom (a trail of outlines)"
+msgstr "Zoom (une traînée de contours)"
+
+msgid "Twist (turning)"
+msgstr "Torsion (en tournant)"
+
+msgid "Flip (tilting over)"
+msgstr "Basculer (en se renversant)"
+
+msgid "100 ms"
+msgstr "100 ms"
+
+msgid "150 ms"
+msgstr "150 ms"
+
+msgid "250 ms"
+msgstr "250 ms"
+
+msgid "500 ms"
+msgstr "500 ms"
+
+msgid "750 ms"
+msgstr "750 ms"
+
+msgid "1 second"
+msgstr "1 seconde"
+
+msgid "5 pixels"
+msgstr "5 pixels"
+
+msgid "Every monitor"
+msgstr "Tous les écrans"
+
+msgid "The primary monitor only"
+msgstr "L’écran principal seulement"
+
+msgid "The outer corners of the whole desktop"
+msgstr "Les coins extérieurs de tout le bureau"
+
+msgid "600 ms"
+msgstr "600 ms"
+
+msgid "1.5 seconds"
+msgstr "1,5 seconde"
+
+msgid "2 seconds"
+msgstr "2 secondes"
+
+msgid "Left and right"
+msgstr "Gauche et droite"
+
+msgid "Top and bottom"
+msgstr "Haut et bas"
+
+msgid "All sides"
+msgstr "Tous les côtés"
+
+msgid "An eighth of the screen"
+msgstr "Un huitième de l’écran"
+
+msgid "48 pixels"
+msgstr "48 pixels"
+
+msgid "100 pixels"
+msgstr "100 pixels"
+
+msgid "Line (under the icon)"
+msgstr "Ligne (sous l’icône)"
+
+msgid "Outline (around the icon)"
+msgstr "Contour (autour de l’icône)"
+
+msgid "Dot (bottom left)"
+msgstr "Point (en bas à gauche)"
+
+msgid "Manual: click to focus"
+msgstr "Manuel : cliquer pour activer"
+
+msgid "Auto: focus follows the pointer"
+msgstr "Auto : le focus suit le pointeur"
+
+msgid "10 ms"
+msgstr "10 ms"
+
+msgid "350 ms"
+msgstr "350 ms"
+
+msgid "800 ms"
+msgstr "800 ms"
+
+msgid "Classic (Window Maker's paper clip)"
+msgstr "Classique (le trombone de Window Maker)"
+
+msgid "Grid (the workspaces as squares)"
+msgstr "Grille (les espaces en carrés)"
+
+msgid "Natural: the content follows the fingers"
+msgstr "Naturel : le contenu suit les doigts"
+
+msgid "Traditional: the other way, as a mouse wheel"
+msgstr "Traditionnel : dans l’autre sens, comme une molette"
+
+msgid "At once (no hold)"
+msgstr "Immédiatement (sans maintenir)"
+
+msgid "As the system (LANG)"
+msgstr "Comme le système (LANG)"
+
+msgid "freedesktop"
+msgstr "freedesktop"
+
+msgid "The top left corner"
+msgstr "Le coin supérieur gauche"
+
+msgid "Right of the Clip"
+msgstr "À droite du Clip"
+
+msgid "Under the Clip"
+msgstr "Sous le Clip"
+
+msgid "Diagonal from the Clip"
+msgstr "En diagonale du Clip"
+
+msgid "Two tiles to the right"
+msgstr "Deux cases à droite"
+
+msgid "Two tiles down"
+msgstr "Deux cases plus bas"
+
+msgid "Window Handling Preferences"
+msgstr "Préférences de gestion des fenêtres"
+
+msgid "Maximizing, snapping and moving windows."
+msgstr "Agrandir, aimanter et déplacer les fenêtres."
+
+msgid "Window Focus Preferences"
+msgstr "Préférences du focus des fenêtres"
+
+msgid "How windows get the keyboard focus."
+msgstr "Comment les fenêtres reçoivent le focus clavier."
+
+msgid "Workspace Preferences"
+msgstr "Préférences des espaces de travail"
+
+msgid "Workspace options: where the name of a workspace shows."
+msgstr "Options des espaces de travail : où s’affiche le nom d’un espace."
+
+msgid "Hot Corner Shortcut Preferences"
+msgstr "Préférences des coins actifs"
+
+msgid "Actions when the pointer rests in a corner."
+msgstr "Actions quand le pointeur reste dans un coin."
+
+msgid "Menu Preferences"
+msgstr "Préférences des menus"
+
+msgid "The window list, submenus and scrolling of menus."
+msgstr "Liste des fenêtres, sous-menus et défilement."
+
+msgid "Applications Menu Definition"
+msgstr "Définition du menu des applications"
+
+msgid "Dock Preferences"
+msgstr "Préférences du Dock"
+
+msgid "The Dock and the Clip, and how they show."
+msgstr "Le Dock et le Clip, et leur affichage."
+
+msgid "Icon Preferences"
+msgstr "Préférences des icônes"
+
+msgid "Where the appicons of applications not in the dock line up."
+msgstr "Où s’alignent les icônes des applications absentes du dock."
+
+msgid "Displays"
+msgstr "Écrans"
+
+msgid "Arrange the monitors, their resolution and scale."
+msgstr "Disposition, résolution et échelle des écrans."
+
+msgid "Appearance Preferences"
+msgstr "Préférences d’apparence"
+
+msgid "Textures and Colors"
+msgstr "Textures et couleurs"
+
+msgid "Textures and colors of title bars, menus and icons."
+msgstr "Textures et couleurs des titres, menus et icônes."
+
+msgid "Themes"
+msgstr "Thèmes"
+
+msgid "Font Preferences"
+msgstr "Préférences des polices"
+
+msgid "The fonts of titles, menus and the rest."
+msgstr "Les polices des titres, des menus et du reste."
+
+msgid "Mouse Preferences"
+msgstr "Préférences de la souris"
+
+msgid "Pointer speed, buttons and the wheel."
+msgstr "Vitesse du pointeur, boutons et molette."
+
+msgid "Touchpad and Gestures"
+msgstr "Pavé tactile et gestes"
+
+msgid "Tapping, scrolling and gestures."
+msgstr "Tapotement, défilement et gestes."
+
+msgid "Touchscreen Preferences"
+msgstr "Préférences de l’écran tactile"
+
+msgid "Scrolling and the on-screen keyboard."
+msgstr "Défilement et clavier à l'écran."
+
+msgid "Keyboard Preferences"
+msgstr "Préférences du clavier"
+
+msgid "Layouts, switching between them and key repeat."
+msgstr "Dispositions, changement et répétition des touches."
+
+msgid "Other Configurations"
+msgstr "Autres configurations"
+
+msgid "Keyboard Shortcut Preferences"
+msgstr "Préférences des raccourcis clavier"
+
+msgid "Keys for the actions and your own commands."
+msgstr "Touches des actions et de vos commandes."
+
+msgid "Search Path Preferences"
+msgstr "Préférences des chemins de recherche"
+
+msgid "Extra folders for icons and pictures."
+msgstr "Dossiers supplémentaires d'icônes et d'images."
+
+msgid "Expert User Preferences"
+msgstr "Préférences pour utilisateurs avancés"
+
+msgid "Options for people who know what they are doing."
+msgstr "Des options pour qui sait ce qu’il fait."
+
+msgid "Window Handling"
+msgstr "Fenêtres"
+
+msgid "Window Focus"
+msgstr "Focus"
+
+msgid "Workspace"
+msgstr "Espaces de travail"
+
+msgid "Hot Corner Shortcut"
+msgstr "Coins actifs"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Dock"
+msgstr "Dock"
+
+msgid "Icon"
+msgstr "Icône"
+
+msgid "Appearance"
+msgstr "Apparence"
+
+msgid "Font"
+msgstr "Polices"
+
+msgid "Mouse"
+msgstr "Souris"
+
+msgid "Touchscreen"
+msgstr "Écran tactile"
+
+msgid "Keyboard"
+msgstr "Clavier"
+
+msgid "Keyboard Shortcut"
+msgstr "Raccourcis clavier"
+
+msgid "Search Path"
+msgstr "Chemins de recherche"
+
+msgid "Expert User"
+msgstr "Avancé"
+
+msgid "Language (every program shows it when saved)"
+msgstr "Langue (chaque programme l’affiche à l’enregistrement)"
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "...do not cover the dock"
+msgstr "...ne couvrent pas le dock"
+
+msgid "When maximizing"
+msgstr "En agrandissant"
+
+msgid "...do not cover the icons"
+msgstr "...ne couvrent pas les icônes"
+
+msgid "Snap to the edges: halves, corners: quarters, top: maximized"
+msgstr "Aimanter aux bords : moitiés ; coins : quarts ; haut : agrandie"
+
+msgid "When dragging"
+msgstr "En déplaçant"
+
+msgid "Space between snapped windows"
+msgstr "Espace entre les fenêtres aimantées"
+
+msgid "Place new windows"
+msgstr "Placer les nouvelles fenêtres"
+
+msgid "New windows"
+msgstr "Nouvelles fenêtres"
+
+msgid "Placing starts at"
+msgstr "Le placement commence à"
+
+msgid "Open them on the monitor"
+msgstr "Les ouvrir sur l’écran"
+
+msgid "Position of the workspace name"
+msgstr "Position du nom de l’espace de travail"
+
+msgid "Workspace Name Display"
+msgstr "Affichage du nom de l’espace"
+
+msgid "The window list shows"
+msgstr "La liste des fenêtres montre"
+
+msgid "Window List"
+msgstr "Liste des fenêtres"
+
+msgid "Longest entry"
+msgstr "Entrée la plus longue"
+
+msgid "Mark the docked applications that run"
+msgstr "Marquer les applications du dock en cours d’exécution"
+
+msgid "Docked applications"
+msgstr "Applications du dock"
+
+msgid "Show the arrows of icons out of sight"
+msgstr "Afficher les flèches des icônes hors de vue"
+
+msgid "How the arrows show"
+msgstr "Comment s’affichent les flèches"
+
+msgid "Animations (windows to their icons, icons sliding, pieces flying)"
+msgstr "Animations (fenêtres vers leurs icônes, icônes qui glissent, morceaux qui volent)"
+
+msgid "Animations"
+msgstr "Animations"
+
+msgid "Superfluous (an icon removed from the dock explodes)"
+msgstr "Superflu (une icône retirée du dock explose)"
+
+msgid "An icon removed from the dock (with Superfluous)"
+msgstr "Une icône retirée du dock (avec Superflu)"
+
+msgid "Icon speed (sliding, docks in and out, windows to icons)"
+msgstr "Vitesse des icônes (glissement, docks qui entrent et sortent, fenêtres en icônes)"
+
+msgid "Shade speed (a window rolled up)"
+msgstr "Vitesse d’enroulement (une fenêtre enroulée)"
+
+msgid "Wrap to the first workspace after the last one"
+msgstr "Revenir au premier espace après le dernier"
+
+msgid "Workspaces"
+msgstr "Espaces de travail"
+
+msgid "Make a new workspace past the last one"
+msgstr "Créer un nouvel espace après le dernier"
+
+msgid "Do not change workspace dragging windows to the edge"
+msgstr "Ne pas changer d’espace en déplaçant des fenêtres au bord"
+
+msgid "Start on the workspace last left (otherwise on the first)"
+msgstr "Démarrer sur le dernier espace de travail quitté (sinon sur le premier)"
+
+msgid "Applications dock"
+msgstr "Dock des applications"
+
+msgid "Showing"
+msgstr "Affichage"
+
+msgid "Workspaces dock (the Clip)"
+msgstr "Dock des espaces de travail (le Clip)"
+
+msgid "A hidden dock shows after"
+msgstr "Un dock masqué apparaît après"
+
+msgid "and hides again after"
+msgstr "et se masque de nouveau après"
+
+msgid "Applications dock on the monitor"
+msgstr "Dock des applications sur l’écran"
+
+msgid "Monitor"
+msgstr "Écran"
+
+msgid "Workspaces dock on the monitor"
+msgstr "Dock des espaces sur l’écran"
+
+msgid "No workspaces dock (the Clip)"
+msgstr "Pas de dock des espaces de travail (le Clip)"
+
+msgid "Workspaces dock"
+msgstr "Dock des espaces de travail"
+
+msgid "A dark line around the application icons (light themes)"
+msgstr "Une ligne sombre autour des icônes des applications (thèmes clairs)"
+
+msgid "An icon bounces when its application starts"
+msgstr "Une icône rebondit quand son application démarre"
+
+msgid "Its icon"
+msgstr "Son icône"
+
+msgid "Show the workspace name on it"
+msgstr "Y afficher le nom de l’espace"
+
+msgid "Dynamic workspaces (made and removed as needed)"
+msgstr "Espaces dynamiques (créés et retirés selon le besoin)"
+
+msgid "Miniaturizing: a window goes to its icon as"
+msgstr "Réduire : une fenêtre va vers son icône en"
+
+msgid "New windows grow from their middle"
+msgstr "Les nouvelles fenêtres grandissent depuis leur centre"
+
+msgid "Size of the icons"
+msgstr "Taille des icônes"
+
+msgid "Icon yard"
+msgstr "Zone des icônes"
+
+msgid "No sounds"
+msgstr "Pas de sons"
+
+msgid "Sounds"
+msgstr "Sons"
+
+msgid "Sound theme"
+msgstr "Thème sonore"
+
+msgid "Open programs (not in a dock) line up from the"
+msgstr "Les programmes ouverts (hors dock) s’alignent depuis"
+
+msgid "Workspace background"
+msgstr "Fond de l’espace de travail"
+
+msgid "Interface (every program)"
+msgstr "Interface (tous les programmes)"
+
+msgid "System fonts"
+msgstr "Polices du système"
+
+msgid "Interface, bold (titles of panels)"
+msgstr "Interface, gras (titres des panneaux)"
+
+msgid "Monospace (terminals)"
+msgstr "Chasse fixe (terminaux)"
+
+msgid "Window titles"
+msgstr "Titres des fenêtres"
+
+msgid "Fonts"
+msgstr "Polices"
+
+msgid "Main menu titles"
+msgstr "Titres du menu principal"
+
+msgid "Main menu entries"
+msgstr "Entrées du menu principal"
+
+msgid "Other menu titles (docks, windows)"
+msgstr "Titres des autres menus (docks, fenêtres)"
+
+msgid "Other menu entries (docks, windows)"
+msgstr "Entrées des autres menus (docks, fenêtres)"
+
+msgid "Workspace name (when it changes)"
+msgstr "Nom de l’espace (quand il change)"
+
+msgid "Other elements"
+msgstr "Autres éléments"
+
+msgid "Window switcher (Alt+Tab) title"
+msgstr "Titre du sélecteur de fenêtres (Alt+Tab)"
+
+msgid "Workspace map names"
+msgstr "Noms sur la carte des espaces"
+
+msgid "Position and size while moving"
+msgstr "Position et taille pendant le déplacement"
+
+msgid "Speed (2 the usual)"
+msgstr "Vitesse (2 l’habituelle)"
+
+msgid "Pointer"
+msgstr "Pointeur"
+
+msgid "Acceleration"
+msgstr "Accélération"
+
+msgid "Double click"
+msgstr "Double clic"
+
+msgid "Left handed (the buttons swapped)"
+msgstr "Gaucher (boutons inversés)"
+
+msgid "Natural scrolling (the content follows the wheel)"
+msgstr "Défilement naturel (le contenu suit la molette)"
+
+msgid "Both buttons together are the middle one"
+msgstr "Les deux boutons ensemble font le milieu"
+
+msgid "Key held to move windows with the mouse (Mod)"
+msgstr "Touche maintenue pour déplacer les fenêtres à la souris (Mod)"
+
+msgid "Moving windows"
+msgstr "Déplacer les fenêtres"
+
+msgid "Left button"
+msgstr "Bouton gauche"
+
+msgid "Buttons on the desktop"
+msgstr "Boutons sur le bureau"
+
+msgid "Middle button"
+msgstr "Bouton du milieu"
+
+msgid "Right button"
+msgstr "Bouton droit"
+
+msgid "Backward button"
+msgstr "Bouton précédent"
+
+msgid "Forward button"
+msgstr "Bouton suivant"
+
+msgid "The buttons and the wheel do nothing on the desktop"
+msgstr "Les boutons et la molette ne font rien sur le bureau"
+
+msgid "Wheel"
+msgstr "Molette"
+
+msgid "Wheel on the desktop"
+msgstr "Molette sur le bureau"
+
+msgid "Wheel tilted"
+msgstr "Molette inclinée"
+
+msgid "Touchpad"
+msgstr "Pavé tactile"
+
+msgid "Tap to click (two fingers: right, three: middle)"
+msgstr "Taper pour cliquer (deux doigts : droit, trois : milieu)"
+
+msgid "Tap, then touch again and move to drag"
+msgstr "Taper, puis toucher à nouveau et bouger pour glisser"
+
+msgid "Lifting the finger while dragging does not drop"
+msgstr "Lever le doigt pendant le glisser ne lâche pas"
+
+msgid "Off while typing"
+msgstr "Désactivé pendant la saisie"
+
+msgid "Natural scrolling (the content follows the fingers)"
+msgstr "Défilement naturel (le contenu suit les doigts)"
+
+msgid "Scrolling and clicking"
+msgstr "Défilement et clic"
+
+msgid "Scroll with"
+msgstr "Défiler avec"
+
+msgid "Right click by pressing"
+msgstr "Clic droit en appuyant"
+
+msgid "Three fingers sideways"
+msgstr "Trois doigts sur le côté"
+
+msgid "Gestures"
+msgstr "Gestes"
+
+msgid "Three fingers up"
+msgstr "Trois doigts vers le haut"
+
+msgid "Three fingers down"
+msgstr "Trois doigts vers le bas"
+
+msgid "Four fingers sideways"
+msgstr "Quatre doigts sur le côté"
+
+msgid "Pinch in"
+msgstr "Pincer"
+
+msgid "Pinch out"
+msgstr "Écarter"
+
+msgid "Dragging and two fingers scroll"
+msgstr "Glisser et deux doigts font défiler"
+
+msgid "Scrolling"
+msgstr "Défilement"
+
+msgid "Hold a dock or its icons before they move"
+msgstr "Maintenir un dock ou ses icônes avant qu’ils bougent"
+
+msgid "Docks"
+msgstr "Docks"
+
+msgid "Show the virtual keyboard"
+msgstr "Afficher le clavier virtuel"
+
+msgid "Virtual keyboard"
+msgstr "Clavier virtuel"
+
+msgid "Where it shows"
+msgstr "Où il s’affiche"
+
+msgid "How it comes and goes"
+msgstr "Comment il arrive et part"
+
+msgid "Its keys"
+msgstr "Ses touches"
+
+msgid "Layouts"
+msgstr "Dispositions"
+
+msgid "Layout"
+msgstr "Disposition"
+
+msgid "Variants"
+msgstr "Variantes"
+
+msgid "Model"
+msgstr "Modèle"
+
+msgid "Options"
+msgstr "Options"
+
+msgid "Delay before repeating"
+msgstr "Délai avant répétition"
+
+msgid "Key repeat"
+msgstr "Répétition des touches"
+
+msgid "Repeats a second"
+msgstr "Répétitions par seconde"
+
+msgid "Do not confirm killing applications"
+msgstr "Ne pas confirmer la fermeture forcée des applications"
+
+msgid "Expert options"
+msgstr "Options avancées"
+
+msgid "Open applications menu"
+msgstr "Ouvrir le menu des applications"
+
+msgid "Open window list menu"
+msgstr "Ouvrir le menu de la liste des fenêtres"
+
+msgid "Open window commands menu"
+msgstr "Ouvrir le menu des commandes de fenêtre"
+
+msgid "Miniaturize active window"
+msgstr "Réduire la fenêtre active"
+
+msgid "Hide active application"
+msgstr "Masquer l’application active"
+
+msgid "Maximize active window"
+msgstr "Agrandir la fenêtre active"
+
+msgid "Shade active window"
+msgstr "Enrouler la fenêtre active"
+
+msgid "Close active window"
+msgstr "Fermer la fenêtre active"
+
+msgid "Move/Resize active window"
+msgstr "Déplacer/redimensionner la fenêtre active"
+
+msgid "Select active window"
+msgstr "Sélectionner la fenêtre active"
+
+msgid "Open the workspace map"
+msgstr "Ouvrir la carte des espaces de travail"
+
+msgid "Switch to next workspace"
+msgstr "Aller à l’espace de travail suivant"
+
+msgid "Switch to previous workspace"
+msgstr "Aller à l’espace de travail précédent"
+
+msgid "Move window to next workspace"
+msgstr "Déplacer la fenêtre vers l’espace suivant"
+
+msgid "Move window to previous workspace"
+msgstr "Déplacer la fenêtre vers l’espace précédent"
+
+msgid "Switch to workspace 1"
+msgstr "Aller à l’espace de travail 1"
+
+msgid "Switch to workspace 2"
+msgstr "Aller à l’espace de travail 2"
+
+msgid "Switch to workspace 3"
+msgstr "Aller à l’espace de travail 3"
+
+msgid "Switch to workspace 4"
+msgstr "Aller à l’espace de travail 4"
+
+msgid "Switch to workspace 5"
+msgstr "Aller à l’espace de travail 5"
+
+msgid "Switch to workspace 6"
+msgstr "Aller à l’espace de travail 6"
+
+msgid "Switch to workspace 7"
+msgstr "Aller à l’espace de travail 7"
+
+msgid "Switch to workspace 8"
+msgstr "Aller à l’espace de travail 8"
+
+msgid "Switch to workspace 9"
+msgstr "Aller à l’espace de travail 9"
+
+msgid "Switch to workspace 10"
+msgstr "Aller à l’espace de travail 10"
+
+msgid "Move window to workspace 1"
+msgstr "Déplacer la fenêtre vers l’espace 1"
+
+msgid "Move window to workspace 2"
+msgstr "Déplacer la fenêtre vers l’espace 2"
+
+msgid "Move window to workspace 3"
+msgstr "Déplacer la fenêtre vers l’espace 3"
+
+msgid "Move window to workspace 4"
+msgstr "Déplacer la fenêtre vers l’espace 4"
+
+msgid "Move window to workspace 5"
+msgstr "Déplacer la fenêtre vers l’espace 5"
+
+msgid "Move window to workspace 6"
+msgstr "Déplacer la fenêtre vers l’espace 6"
+
+msgid "Move window to workspace 7"
+msgstr "Déplacer la fenêtre vers l’espace 7"
+
+msgid "Move window to workspace 8"
+msgstr "Déplacer la fenêtre vers l’espace 8"
+
+msgid "Move window to workspace 9"
+msgstr "Déplacer la fenêtre vers l’espace 9"
+
+msgid "Move window to workspace 10"
+msgstr "Déplacer la fenêtre vers l’espace 10"
+
+msgid "The icon yard"
+msgstr "La zone des icônes"
+
+msgid "The workspace map shows what the windows show"
+msgstr "La carte des espaces montre le contenu des fenêtres"
+
+msgid "Frame every window, even those that draw their own title bar"
+msgstr "Encadrer toutes les fenêtres, même celles qui dessinent leur barre de titre"
+
+msgid "Raise active window"
+msgstr "Mettre la fenêtre active au premier plan"
+
+msgid "Lower active window"
+msgstr "Mettre la fenêtre active en arrière-plan"
+
+msgid "Raise/Lower active window"
+msgstr "Monter/descendre la fenêtre active"
+
+msgid "Keep active window on top"
+msgstr "Garder la fenêtre active au premier plan"
+
+msgid "Keep active window at bottom"
+msgstr "Garder la fenêtre active en arrière-plan"
+
+msgid "Make active window omnipresent"
+msgstr "Rendre la fenêtre active omniprésente"
+
+msgid "Focus next window"
+msgstr "Activer la fenêtre suivante"
+
+msgid "Focus previous window"
+msgstr "Activer la fenêtre précédente"
+
+msgid "Focus the window to the left"
+msgstr "Activer la fenêtre de gauche"
+
+msgid "Focus the window to the right"
+msgstr "Activer la fenêtre de droite"
+
+msgid "Focus the window above"
+msgstr "Activer la fenêtre du dessus"
+
+msgid "Focus the window below"
+msgstr "Activer la fenêtre du dessous"
+
+msgid "Maximize active window horizontally"
+msgstr "Agrandir horizontalement la fenêtre active"
+
+msgid "Maximize active window vertically"
+msgstr "Agrandir verticalement la fenêtre active"
+
+msgid "Maximize active window left half"
+msgstr "Agrandir la fenêtre active sur la moitié gauche"
+
+msgid "Maximize active window right half"
+msgstr "Agrandir la fenêtre active sur la moitié droite"
+
+msgid "Maximize active window top half"
+msgstr "Agrandir la fenêtre active sur la moitié haute"
+
+msgid "Maximize active window bottom half"
+msgstr "Agrandir la fenêtre active sur la moitié basse"
+
+msgid "Maximize active window top left corner"
+msgstr "Agrandir la fenêtre active dans le coin supérieur gauche"
+
+msgid "Maximize active window top right corner"
+msgstr "Agrandir la fenêtre active dans le coin supérieur droit"
+
+msgid "Maximize active window bottom left corner"
+msgstr "Agrandir la fenêtre active dans le coin inférieur gauche"
+
+msgid "Maximize active window bottom right corner"
+msgstr "Agrandir la fenêtre active dans le coin inférieur droit"
+
+msgid "Maximus: tiled maximization"
+msgstr "Maximus : agrandissement en mosaïque"
+
+msgid "Center active window"
+msgstr "Centrer la fenêtre active"
+
+msgid "Hide other applications"
+msgstr "Masquer les autres applications"
+
+msgid "Miniaturize all windows"
+msgstr "Réduire toutes les fenêtres"
+
+msgid "Launch new instance of application"
+msgstr "Lancer une nouvelle instance de l’application"
+
+msgid "Switch to last used workspace"
+msgstr "Aller au dernier espace utilisé"
+
+msgid "Move window to last used workspace"
+msgstr "Déplacer la fenêtre vers le dernier espace utilisé"
+
+msgid "Move window to the next monitor"
+msgstr "Déplacer la fenêtre vers l’écran suivant"
+
+msgid "Move window to the previous monitor"
+msgstr "Déplacer la fenêtre vers l’écran précédent"
+
+msgid "Switch to the next monitor"
+msgstr "Aller à l’écran suivant"
+
+msgid "Raise/Lower the Dock"
+msgstr "Monter/descendre le Dock"
+
+msgid "Raise/Lower the Clip"
+msgstr "Monter/descendre le Clip"
+
+msgid "Shortcut for window 1"
+msgstr "Raccourci de la fenêtre 1"
+
+msgid "Shortcut for window 2"
+msgstr "Raccourci de la fenêtre 2"
+
+msgid "Shortcut for window 3"
+msgstr "Raccourci de la fenêtre 3"
+
+msgid "Shortcut for window 4"
+msgstr "Raccourci de la fenêtre 4"
+
+msgid "Shortcut for window 5"
+msgstr "Raccourci de la fenêtre 5"
+
+msgid "Shortcut for window 6"
+msgstr "Raccourci de la fenêtre 6"
+
+msgid "Shortcut for window 7"
+msgstr "Raccourci de la fenêtre 7"
+
+msgid "Shortcut for window 8"
+msgstr "Raccourci de la fenêtre 8"
+
+msgid "Shortcut for window 9"
+msgstr "Raccourci de la fenêtre 9"
+
+msgid "Shortcut for window 10"
+msgstr "Raccourci de la fenêtre 10"
+
+msgid "Mark the window (then its key)"
+msgstr "Marquer la fenêtre (puis sa touche)"
+
+msgid "Unmark the window"
+msgstr "Retirer la marque de la fenêtre"
+
+msgid "Jump to a marked window"
+msgstr "Aller à une fenêtre marquée"
+
+msgid "Bring a marked window here"
+msgstr "Amener ici une fenêtre marquée"
+
+msgid "Swap with a marked window"
+msgstr "Échanger avec une fenêtre marquée"
+
+msgid "Run a command"
+msgstr "Exécuter une commande"
+
+msgid "Exit Waymaker"
+msgstr "Quitter Waymaker"
+
+msgid "Switch to the next keyboard layout"
+msgstr "Passer à la disposition de clavier suivante"
+
+msgid "Capture the screen"
+msgstr "Capturer l’écran"
+
+msgid "Capture the active window"
+msgstr "Capturer la fenêtre active"
+
+msgid "Capture a part of the screen"
+msgstr "Capturer une partie de l’écran"
+
+msgid "Input focus"
+msgstr "Focus de saisie"
+
+msgid "Input Focus Mode"
+msgstr "Mode du focus de saisie"
+
+msgid "Raise the window the pointer focused after"
+msgstr "Mettre au premier plan la fenêtre activée par le pointeur après"
+
+msgid "Automatic Window Raise Delay"
+msgstr "Délai de mise au premier plan"
+
+msgid "Do not let applications receive the click used to focus windows"
+msgstr "Ne pas transmettre aux applications le clic qui active les fenêtres"
+
+msgid "Focus"
+msgstr "Focus"
+
+msgid "Automatically focus new windows"
+msgstr "Activer automatiquement les nouvelles fenêtres"
+
+msgid "Raise window when switching focus with keyboard"
+msgstr "Mettre la fenêtre au premier plan en changeant le focus au clavier"
+
+msgid "Move the window itself (else an outline)"
+msgstr "Déplacer la fenêtre elle-même (sinon un contour)"
+
+msgid "Opaque Move/Resize"
+msgstr "Déplacement/redimensionnement opaque"
+
+msgid "Resize the window itself (else an outline)"
+msgstr "Redimensionner la fenêtre elle-même (sinon un contour)"
+
+msgid "...also by keyboard"
+msgstr "...aussi au clavier"
+
+msgid "Position shown while moving"
+msgstr "Position affichée pendant le déplacement"
+
+msgid "Size shown while resizing"
+msgstr "Taille affichée pendant le redimensionnement"
+
+msgid "Edge resistance"
+msgstr "Résistance des bords"
+
+msgid "Edge Resistance"
+msgstr "Résistance des bords"
+
+msgid "Attract to the edges instead of resisting"
+msgstr "Attirer vers les bords au lieu de résister"
+
+msgid "Mod+Wheel resizes the window by"
+msgstr "Mod+molette redimensionne la fenêtre de"
+
+msgid "Mod+Wheel"
+msgstr "Mod+molette"
+
+msgid "Dragging a maximized window"
+msgstr "Déplacer une fenêtre agrandie"
+
+msgid "Enable Hot Corners"
+msgstr "Activer les coins actifs"
+
+msgid "Hot Corners"
+msgstr "Coins actifs"
+
+msgid "The pointer rests in the corner"
+msgstr "Le pointeur reste dans le coin"
+
+msgid "The corner is"
+msgstr "Le coin fait"
+
+msgid "The corners of"
+msgstr "Les coins de"
+
+msgid "Actions"
+msgstr "Actions"
+
+msgid "Hot Corner Actions"
+msgstr "Actions des coins actifs"
+
+msgid "No applications dock"
+msgstr "Pas de dock des applications"
+
+msgid "Autocollapse: its icons hide after the pointer left"
+msgstr "Repli automatique : ses icônes se masquent après le départ du pointeur"
+
+msgid "Workspaces dock delays"
+msgstr "Délais du dock des espaces"
+
+msgid "Autocollapse: they show after the pointer rests"
+msgstr "Repli automatique : elles s’affichent quand le pointeur s’arrête"
+
+msgid "Raised under the pointer: after"
+msgstr "Monte sous le pointeur : après"
+
+msgid "Lowered after the pointer left"
+msgstr "Descend après le départ du pointeur"
+
+msgid "Speed"
+msgstr "Vitesse"
+
+msgid "Menu Scrolling"
+msgstr "Défilement des menus"
+
+msgid "Scroll off-screen menus when the pointer is moved over them"
+msgstr "Faire défiler les menus hors écran quand le pointeur passe dessus"
+
+msgid "Always open submenus inside the screen, instead of scrolling"
+msgstr "Toujours ouvrir les sous-menus dans l’écran, au lieu de défiler"
+
+msgid "Line up a submenu with the top of its menu (else with its entry)"
+msgstr "Aligner un sous-menu sur le haut de son menu (sinon sur son entrée)"
+
+msgid "Submenu Alignment"
+msgstr "Alignement des sous-menus"
+
+msgid "Use h/j/k/l keys to select menu options"
+msgstr "Utiliser les touches h/j/k/l dans les menus"
+
+msgid "Keyboard and mouse"
+msgstr "Clavier et souris"
+
+msgid "A left or right click on the workspace closes the root menu"
+msgstr "Un clic gauche ou droit sur le bureau ferme le menu principal"
+
+msgid "A single click starts a docked application (else a double click)"
+msgstr "Un simple clic lance une application du dock (sinon un double clic)"
+
+msgid "Docked icons"
+msgstr "Icônes du dock"
+
+msgid "Show a balloon with the whole title of a narrow title bar"
+msgstr "Afficher une bulle avec le titre entier d’une barre de titre étroite"
+
+msgid "Balloons"
+msgstr "Bulles"
+
+msgid "Show a balloon with the name of an application over its icon"
+msgstr "Afficher une bulle avec le nom de l’application sur son icône"
+
+msgid "Show balloons with help over the Dock and the Clip"
+msgstr "Afficher des bulles d’aide sur le Dock et le Clip"
+
+msgid "Bounce the icon of an application asking for attention"
+msgstr "Faire rebondir l’icône d’une application qui demande l’attention"
+
+msgid "Icon bouncing"
+msgstr "Icônes qui rebondissent"
+
+msgid "Raise a lowered Dock while its icons bounce"
+msgstr "Remonter un Dock abaissé pendant que ses icônes rebondissent"
+
+msgid "Keep free a border along"
+msgstr "Garder libre une bordure le long de"
+
+msgid "Workspace border"
+msgstr "Bordure de l’espace de travail"
+
+msgid "Its width"
+msgstr "Sa largeur"
+
+msgid "Cycle all windows from all workspaces"
+msgstr "Parcourir les fenêtres de tous les espaces"
+
+msgid "Switching windows"
+msgstr "Changement de fenêtre"
+
+msgid "Ignore minimized windows when cycling"
+msgstr "Ignorer les fenêtres réduites en parcourant"
+
+msgid "Cycle windows only on the monitor under the pointer"
+msgstr "Parcourir seulement les fenêtres de l’écran sous le pointeur"
+
+msgid "Show the switch panel when cycling windows"
+msgstr "Afficher le panneau de changement en parcourant"
+
+msgid "The wheel over a window gives it the focus"
+msgstr "La molette sur une fenêtre l’active"
+
+msgid "Distance from an edge to begin window snap"
+msgstr "Distance au bord pour commencer l’aimantation"
+
+msgid "Snapping"
+msgstr "Aimantation"
+
+msgid "Distance from a corner to begin window snap"
+msgstr "Distance au coin pour commencer l’aimantation"
+
+msgid "Snapping to the top makes the window full screen"
+msgstr "L’aimantation en haut met la fenêtre en plein écran"
+
+msgid "Move half-maximized windows between monitors"
+msgstr "Déplacer les fenêtres à demi agrandies entre écrans"
+
+msgid "Half-maximized windows"
+msgstr "Fenêtres à demi agrandies"
+
+msgid "The opposite half key restores the window"
+msgstr "La touche de la moitié opposée rétablit la fenêtre"
+
+msgid "Move the pointer with half-maximized windows"
+msgstr "Déplacer le pointeur avec les fenêtres à demi agrandies"
+
+
+msgid "Windows"
+msgstr "Fenêtres"
+
+msgid "Open dialogs in the workspace of their window"
+msgstr "Ouvrir les dialogues dans l’espace de leur fenêtre"
+
+msgid "Show the applications' icons in the window list"
+msgstr "Afficher les icônes des applications dans la liste des fenêtres"
+
+msgid "The marks of the applications"
+msgstr "Les marques des applications"
+
+msgid "Running applications"
+msgstr "Applications en cours"
+
+msgid "Glow (0: off)"
+msgstr "Lueur (0 : désactivée)"
+
+msgid "Wrap the Dock's icons around the screen edges"
+msgstr "Replier les icônes du Dock autour des bords"
+
+msgid "Save the session (the running applications) when quitting"
+msgstr "Enregistrer la session (les applications en cours) en quittant"
+
+msgid "Session"
+msgstr "Session"
+
+msgid "Icon search paths"
+msgstr "Chemins de recherche des icônes"
+
+msgid "Icon Search Paths"
+msgstr "Chemins de recherche des icônes"
+
+msgid "Pixmap search paths"
+msgstr "Chemins de recherche des images"
+
+msgid "Pixmap Search Paths"
+msgstr "Chemins de recherche des images"
+
+msgid "Custom shortcuts"
+msgstr "Raccourcis personnalisés"
+
+msgid "Theme font"
+msgstr "Police du thème"
+
+msgid "pixels"
+msgstr "pixels"
+
+msgid "a second"
+msgstr "par seconde"
+
+msgid "Default"
+msgstr "Par défaut"
+
+msgid "Left"
+msgstr "Gauche"
+
+msgid "Middle"
+msgstr "Milieu"
+
+msgid "Right"
+msgstr "Droite"
+
+msgid "Back"
+msgstr "Précédent"
+
+msgid "Forward"
+msgstr "Suivant"
+
+msgid "Double tap"
+msgstr "Double tape"
+
+msgid "Left button pressed"
+msgstr "Bouton gauche enfoncé"
+
+msgid "Middle button pressed"
+msgstr "Bouton du milieu enfoncé"
+
+msgid "Right button pressed"
+msgstr "Bouton droit enfoncé"
+
+msgid "Back button pressed"
+msgstr "Bouton précédent enfoncé"
+
+msgid "Forward button pressed"
+msgstr "Bouton suivant enfoncé"
+
+msgid "A button pressed"
+msgstr "Un bouton enfoncé"
+
+msgid "Wheel up"
+msgstr "Molette vers le haut"
+
+msgid "Wheel down"
+msgstr "Molette vers le bas"
+
+msgid "Wheel left"
+msgstr "Molette vers la gauche"
+
+msgid "Wheel right"
+msgstr "Molette vers la droite"
+
+msgid "Scrolling up"
+msgstr "Défilement vers le haut"
+
+msgid "Scrolling down"
+msgstr "Défilement vers le bas"
+
+msgid "Scrolling left"
+msgstr "Défilement vers la gauche"
+
+msgid "Scrolling right"
+msgstr "Défilement vers la droite"
+
+msgid "Double tap on the target (within %ld ms)"
+msgstr "Double tape sur la cible (en %ld ms)"
+
+msgid "Double tap (within %ld ms)"
+msgstr "Double tape (en %ld ms)"
+
+msgid "Double click on the target (within %ld ms)"
+msgstr "Double clic sur la cible (en %ld ms)"
+
+msgid "Double click (within %ld ms)"
+msgstr "Double clic (en %ld ms)"
+
+msgid "Tap"
+msgstr "Tape"
+
+msgid "Try it"
+msgstr "Essayez"
+
+msgid "Click, double click, turn the wheel in the box."
+msgstr "Cliquez, double-cliquez, tournez la molette dans la zone."
+
+msgid "Tap, double tap, scroll with the fingers in the box."
+msgstr "Tapez, double-tapez, faites défiler avec les doigts dans la zone."
+
+msgid "Tap and double tap the box; touch the field to type."
+msgstr "Tapez et double-tapez la zone ; touchez le champ pour écrire."
+
+msgid "Show the Keyboard"
+msgstr "Afficher le clavier"
+
+msgid "Top right corner"
+msgstr "Coin supérieur droit"
+
+msgid "Bottom left corner"
+msgstr "Coin inférieur gauche"
+
+msgid "Bottom right corner"
+msgstr "Coin inférieur droit"
+
+msgid "Nothing"
+msgstr "Rien"
+
+msgid "Workspace map"
+msgstr "Carte des espaces de travail"
+
+msgid "Window list"
+msgstr "Liste des fenêtres"
+
+msgid "Workspaces menu"
+msgstr "Menu des espaces de travail"
+
+msgid "Show all windows"
+msgstr "Afficher toutes les fenêtres"
+
+msgid "Hide the other applications"
+msgstr "Masquer les autres applications"
+
+msgid "Run a command..."
+msgstr "Exécuter une commande..."
+
+msgid "Add"
+msgstr "Ajouter"
+
+msgid "Remove"
+msgstr "Retirer"
+
+msgid "Title bar of the focused window"
+msgstr "Barre de titre de la fenêtre active"
+
+msgid "Title bar of the other windows"
+msgstr "Barre de titre des autres fenêtres"
+
+msgid "Title bar of the window of a focused dialog"
+msgstr "Barre de titre de la fenêtre d’un dialogue actif"
+
+msgid "Resize bar"
+msgstr "Barre de redimensionnement"
+
+msgid "Title of the menus"
+msgstr "Titre des menus"
+
+msgid "Entries of the menus"
+msgstr "Entrées des menus"
+
+msgid "Icons (the Dock, the yard)"
+msgstr "Icônes (le Dock, la zone)"
+
+msgid "The theme's"
+msgstr "Celle du thème"
+
+msgid "Solid"
+msgstr "Unie"
+
+msgid "Horizontal gradient"
+msgstr "Dégradé horizontal"
+
+msgid "Vertical gradient"
+msgstr "Dégradé vertical"
+
+msgid "Diagonal gradient"
+msgstr "Dégradé diagonal"
+
+msgid "Image, scaled"
+msgstr "Image, mise à l’échelle"
+
+msgid "Image, tiled"
+msgstr "Image, en mosaïque"
+
+msgid "Title of the focused window"
+msgstr "Titre de la fenêtre active"
+
+msgid "Title of the other windows"
+msgstr "Titre des autres fenêtres"
+
+msgid "Title of the window of a focused dialog"
+msgstr "Titre de la fenêtre d’un dialogue actif"
+
+msgid "Entries that cannot be chosen"
+msgstr "Entrées non sélectionnables"
+
+msgid "The chosen entry"
+msgstr "L’entrée choisie"
+
+msgid "Text of the chosen entry"
+msgstr "Texte de l’entrée choisie"
+
+msgid "Line around the frames"
+msgstr "Ligne autour des cadres"
+
+msgid "...of the focused window"
+msgstr "...de la fenêtre active"
+
+msgid "...of the selected windows"
+msgstr "...des fenêtres sélectionnées"
+
+msgid "A texture of the theme of another kind: kept until changed"
+msgstr "Une texture du thème d’un autre type : gardée jusqu’à modification"
+
+msgid "Texture Image"
+msgstr "Image de la texture"
+
+msgid "Textures"
+msgstr "Textures"
+
+msgid "Element"
+msgstr "Élément"
+
+msgid "Texture"
+msgstr "Texture"
+
+msgid "Colors"
+msgstr "Couleurs"
+
+msgid "Image"
+msgstr "Image"
+
+msgid "Browse..."
+msgstr "Parcourir..."
+
+msgid "Menus"
+msgstr "Menus"
+
+msgid "Each entry its texture"
+msgstr "Chaque entrée sa texture"
+
+msgid "One texture for all"
+msgstr "Une texture pour toutes"
+
+msgid "Flat"
+msgstr "Plat"
+
+msgid "Your layouts (the first one at the start)"
+msgstr "Vos dispositions (la première au démarrage)"
+
+msgid "Move Up"
+msgstr "Monter"
+
+msgid "Variant"
+msgstr "Variante"
+
+msgid "Add a layout"
+msgstr "Ajouter une disposition"
+
+msgid "The system's"
+msgstr "Celui du système"
+
+msgid "Switch layouts with"
+msgstr "Changer de disposition avec"
+
+msgid "Compose key"
+msgstr "Touche de composition"
+
+msgid "Open the workspaces menu"
+msgstr "Ouvrir le menu des espaces de travail"
+
+msgid "Show all"
+msgstr "Tout afficher"
+
+msgid "Suspend"
+msgstr "Mettre en veille"
+
+msgid "Hibernate"
+msgstr "Hiberner"
+
+msgid "Reboot"
+msgstr "Redémarrer"
+
+msgid "Power off"
+msgstr "Éteindre"
+
+msgid "All shortcuts"
+msgstr "Tous les raccourcis"
+
+msgid "Windows: focus, stacking, state"
+msgstr "Fenêtres : focus, empilement, état"
+
+msgid "Windows: maximize and place"
+msgstr "Fenêtres : agrandir et placer"
+
+msgid "Window shortcuts and marks"
+msgstr "Raccourcis et marques de fenêtres"
+
+msgid "Applications, docks and session"
+msgstr "Applications, docks et session"
+
+msgid "Custom shortcut"
+msgstr "Raccourci personnalisé"
+
+msgid "Also the key of \"%s\": only one of them runs."
+msgstr "Aussi la touche de \"%s\" : un seul des deux s’exécute."
+
+msgid "Capture"
+msgstr "Capturer"
+
+msgid "Cancel"
+msgstr "Annuler"
+
+msgid "Press the key..."
+msgstr "Appuyez sur la touche..."
+
+msgid "New shortcut"
+msgstr "Nouveau raccourci"
+
+msgid "Shortcut"
+msgstr "Raccourci"
+
+msgid "Clear"
+msgstr "Effacer"
+
+msgid "Name (custom shortcuts)"
+msgstr "Nom (raccourcis personnalisés)"
+
+msgid "Action"
+msgstr "Action"
+
+msgid "Command"
+msgstr "Commande"
+
+msgid "Capture, then press the key (Waymaker's own keys too). Mod is the modifier of the session: Super, or Alt in another desktop. None: no key. Default puts back the key it came with. A sign before a shortcut: another has its key too. Add makes a shortcut of your own: a command, or one of Waymaker's actions."
+msgstr "Capturer, puis appuyez sur la touche (celles de Waymaker aussi). Mod est le modificateur de la session : Super, ou Alt dans un autre bureau. None : aucune touche. Ajouter crée votre propre raccourci : une commande ou une action de Waymaker. Par défaut remet la touche d'origine. Un signe devant un raccourci : un autre a aussi sa touche."
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Stretch"
+msgstr "Étirer"
+
+msgid "Tile"
+msgstr "Mosaïque"
+
+msgid "Fit"
+msgstr "Ajuster"
+
+msgid "(cannot be read)"
+msgstr "(illisible)"
+
+msgid "Add Picture"
+msgstr "Ajouter une image"
+
+msgid "Style"
+msgstr "Style"
+
+msgid "Dark"
+msgstr "Sombre"
+
+msgid "Background"
+msgstr "Fond"
+
+msgid "Add Picture..."
+msgstr "Ajouter une image..."
+
+msgid "Color"
+msgstr "Couleur"
+
+msgid "Icon Chooser"
+msgstr "Choisir une icône"
+
+msgid "Click to choose another icon"
+msgstr "Cliquez pour choisir une autre icône"
+
+msgid "Applications"
+msgstr "Applications"
+
+msgid "Terminal"
+msgstr "Terminal"
+
+msgid "Exit"
+msgstr "Quitter"
+
+msgid "Power Off"
+msgstr "Éteindre"
+
+msgid "New Submenu"
+msgstr "Nouveau sous-menu"
+
+msgid "New Entry"
+msgstr "Nouvelle entrée"
+
+msgid "Applications Menu"
+msgstr "Menu des applications"
+
+msgid "The change could not be written (see the files in ~/.config/menus and ~/.local/share)."
+msgstr "La modification n’a pas pu être écrite (voir les fichiers dans ~/.config/menus et ~/.local/share)."
+
+msgid "OK"
+msgstr "OK"
+
+msgid "New Menu"
+msgstr "Nouveau menu"
+
+msgid "New Item"
+msgstr "Nouvel élément"
+
+msgid "Delete \"%s\"? The menu goes with what is in it."
+msgstr "Supprimer \"%s\" ? Le menu part avec son contenu."
+
+msgid "Delete \"%s\"? It goes from every menu (Restore System Configuration brings it back)."
+msgstr "Supprimer \"%s\" ? Il quitte tous les menus (Restaurer la configuration du système le rétablit)."
+
+msgid "Delete"
+msgstr "Supprimer"
+
+msgid "Restore System Configuration"
+msgstr "Restaurer la configuration du système"
+
+msgid "Every change to the applications menu, by WPrefs, alacarte or menulibre, is undone."
+msgstr "Toute modification du menu des applications, par WPrefs, alacarte ou menulibre, est annulée."
+
+msgid "Restore"
+msgstr "Restaurer"
+
+msgid "Application"
+msgstr "Application"
+
+msgid "Show in the menu"
+msgstr "Afficher dans le menu"
+
+msgid "Name"
+msgstr "Nom"
+
+msgid "Browse"
+msgstr "Parcourir"
+
+msgid "Comment"
+msgstr "Commentaire"
+
+msgid "Launch in a terminal"
+msgstr "Lancer dans un terminal"
+
+msgid "In menu"
+msgstr "Dans le menu"
+
+msgid "Revert"
+msgstr "Rétablir"
+
+msgid "Apply"
+msgstr "Appliquer"
+
+msgid "The applications menu: written at once to ~/.config/menus, shared with alacarte and menulibre."
+msgstr "Le menu des applications : écrit aussitôt dans ~/.config/menus, partagé avec alacarte et menulibre."
+
+msgid "Separator"
+msgstr "Séparateur"
+
+msgid "Restore Applications"
+msgstr "Restaurer les applications"
+
+msgid "Entry"
+msgstr "Entrée"
+
+msgid "Title"
+msgstr "Titre"
+
+msgid "Parameter"
+msgstr "Paramètre"
+
+msgid "The root menu: saved to WMRootMenu with Save. Drag entries to move them."
+msgstr "Le menu principal : enregistré dans WMRootMenu avec Enregistrer. Faites glisser les entrées pour les déplacer."
+
+msgid "Following the desktop"
+msgstr "Suivant le bureau"
+
+msgid "GTK themes"
+msgstr "Thèmes GTK"
+
+msgid "KDE color schemes"
+msgstr "Jeux de couleurs KDE"
+
+msgid "Window Maker themes"
+msgstr "Thèmes de Window Maker"
+
+msgid "In use"
+msgstr "Utilisé"
+
+msgid "Focused Window"
+msgstr "Fenêtre active"
+
+msgid "Unfocused Window"
+msgstr "Fenêtre inactive"
+
+msgid "Landscape"
+msgstr "Paysage"
+
+msgid "Portrait Left"
+msgstr "Portrait gauche"
+
+msgid "Landscape (Flipped)"
+msgstr "Paysage (retourné)"
+
+msgid "Portrait Right"
+msgstr "Portrait droit"
+
+msgid "%s (not connected)"
+msgstr "%s (non connecté)"
+
+msgid "No monitors to show: Waymaker does not run here"
+msgstr "Aucun écran à afficher : Waymaker ne tourne pas ici"
+
+msgid "As the window it is in"
+msgstr "Comme la fenêtre qui le contient"
+
+msgid "Settings changes will revert in %d seconds."
+msgstr "Les modifications seront annulées dans %d secondes."
+
+msgid "Keep these display settings?"
+msgstr "Garder ces réglages d’affichage ?"
+
+msgid "Keep Changes"
+msgstr "Garder les modifications"
+
+msgid "Revert Settings"
+msgstr "Annuler les réglages"
+
+msgid "Display"
+msgstr "Écran"
+
+msgid "Use this display"
+msgstr "Utiliser cet écran"
+
+msgid "Primary display (the Dock, fullscreen games)"
+msgstr "Écran principal (le Dock, les jeux en plein écran)"
+
+msgid "Orientation"
+msgstr "Orientation"
+
+msgid "Resolution"
+msgstr "Résolution"
+
+msgid "Refresh Rate"
+msgstr "Fréquence de rafraîchissement"
+
+msgid "Scale"
+msgstr "Échelle"
+
+msgid "Waymaker Preferences"
+msgstr "Préférences de Waymaker"
+
+msgid "Balloon Help"
+msgstr "Bulles d’aide"
+
+msgid "Revert Page"
+msgstr "Rétablir la page"
+
+msgid "Revert All"
+msgstr "Tout rétablir"
+
+msgid "Save"
+msgstr "Enregistrer"
+
+msgid "Close"
+msgstr "Fermer"
+
+msgid "Light or dark style and the desktop background."
+msgstr "Style clair ou sombre et fond du bureau."
+
+msgid "Choose and apply a theme."
+msgstr "Choisir et appliquer un thème."
+
+msgid "Style and Background"
+msgstr "Style et fond"
+
+msgid "The color of the background around the picture, or the whole of it without one: click to choose it."
+msgstr "La couleur du fond autour de l'image, ou de tout le fond sans image : cliquez pour la choisir."
+
+msgid "Desktop"
+msgstr "Bureau"
+
+msgid "Behavior"
+msgstr "Comportement"
+
+msgid "Switching Windows"
+msgstr "Changement de fenêtre"
+
+msgid "Alt+Tab: which windows and how they show."
+msgstr "Alt+Tab : quelles fenêtres et leur affichage."
+
+msgid "alt tab cycle switch panel minimized monitor expert advanced"
+msgstr "alt tab alterner changer panneau minimisées moniteur expert avancé"
+
+msgid "Session Preferences"
+msgstr "Préférences de la session"
+
+
+
+
+
+msgid "System"
+msgstr "Système"
+
+msgid "Title bar and frame"
+msgstr "Barre de titre et cadre"
+
+msgid "Devices"
+msgstr "Périphériques"
+
+msgid "Volume, devices and the sounds of the session."
+msgstr "Volume, périphériques et sons de la session."
+
+msgid "audio sound theme events beep mute volume output input speakers headphones microphone device balance level profile configuration test over-amplification applications programs"
+msgstr "audio son thème événements bip muet volume sortie entrée haut-parleurs casque microphone périphérique balance niveau profil configuration test suramplification applications programmes"
+
+
+
+msgid "Over-amplification: the volume up to 150% (the sound may distort)"
+msgstr "Suramplification : le volume jusqu'à 150 % (le son peut saturer)"
+
+msgid "When the power button is pressed"
+msgstr "Quand on appuie sur le bouton d'alimentation"
+
+msgid "Power button"
+msgstr "Bouton d'alimentation"
+
+msgid "Ask: power off or reboot"
+msgstr "Demander : éteindre ou redémarrer"
+
+msgid "What the system is set to do"
+msgstr "Ce que le système est réglé pour faire"
+
+msgid "No output device"
+msgstr "Aucun périphérique de sortie"
+
+msgid "No input device"
+msgstr "Aucun périphérique d'entrée"
+
+msgid "Output"
+msgstr "Sortie"
+
+msgid "Input"
+msgstr "Entrée"
+
+msgid "Output device"
+msgstr "Périphérique de sortie"
+
+msgid "Input device"
+msgstr "Périphérique d'entrée"
+
+msgid "Configuration"
+msgstr "Configuration"
+
+msgid "Volume"
+msgstr "Volume"
+
+msgid "Mute"
+msgstr "Muet"
+
+msgid "Test"
+msgstr "Tester"
+
+msgid "Each speaker says where it is, one after the other."
+msgstr "Chaque haut-parleur dit où il est, l'un après l'autre."
+
+msgid "Balance"
+msgstr "Balance"
+
+msgid "Input level"
+msgstr "Niveau d'entrée"
+
+msgid "No sound server answers: pactl (of PulseAudio or PipeWire) is needed."
+msgstr "Aucun serveur de son ne répond : pactl (de PulseAudio ou PipeWire) est nécessaire."
+
+msgid "Volume Levels"
+msgstr "Niveaux de volume"
+
+msgid "No program is playing sound."
+msgstr "Aucun programme ne joue de son."
+
+msgid "What happens when the session ends."
+msgstr "Ce qui se passe à la fin de la session."
+
+msgid "session save quit logout exit kill confirm restore applications system"
+msgstr "session enregistrer quitter déconnexion tuer confirmer restaurer applications système"
+
+msgid "%d%%, charging"
+msgstr "%d %%, en charge"
+
+msgid "%d%%, charging: %s until full"
+msgstr "%d %%, en charge : %s avant la charge complète"
+
+msgid "%d%%, fully charged"
+msgstr "%d %%, chargée"
+
+msgid "%d%%, on battery"
+msgstr "%d %%, sur batterie"
+
+msgid "%d%%, plugged in, not charging"
+msgstr "%d %%, branché, ne charge pas"
+
+msgid "%d%%: %s left"
+msgstr "%d %% : %s restantes"
+
+msgid "%s can run on this computer: Start puts it in the Dock."
+msgstr "%s peut fonctionner sur cet ordinateur : Démarrer le met dans le Dock."
+
+msgid "%s cannot run here: %s."
+msgstr "%s ne peut pas fonctionner ici : %s."
+
+msgid "%s is running. Stop ends it; its tile stays in the Dock."
+msgstr "%s fonctionne. Arrêter le ferme ; sa tuile reste dans le Dock."
+
+msgid "1 hour"
+msgstr "1 heure"
+
+msgid "1 minute"
+msgstr "1 minute"
+
+msgid "10 minutes"
+msgstr "10 minutes"
+
+msgid "12 minutes"
+msgstr "12 minutes"
+
+msgid "15 minutes"
+msgstr "15 minutes"
+
+msgid "2 hours"
+msgstr "2 heures"
+
+msgid "2 minutes"
+msgstr "2 minutes"
+
+msgid "20 minutes"
+msgstr "20 minutes"
+
+msgid "25 minutes"
+msgstr "25 minutes"
+
+msgid "3 minutes"
+msgstr "3 minutes"
+
+msgid "30 minutes"
+msgstr "30 minutes"
+
+msgid "4 minutes"
+msgstr "4 minutes"
+
+msgid "45 minutes"
+msgstr "45 minutes"
+
+msgid "5 minutes"
+msgstr "5 minutes"
+
+msgid "8 minutes"
+msgstr "8 minutes"
+
+msgid "90 minutes"
+msgstr "90 minutes"
+
+msgid "A dockapp kept in the docks (%s)"
+msgstr "Un dockapp gardé dans les docks (%s)"
+
+msgid "Balanced"
+msgstr "Équilibré"
+
+msgid "Battery"
+msgstr "Batterie"
+
+msgid "Battery %d"
+msgstr "Batterie %d"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Bluetooth Settings"
+msgstr "Paramètres Bluetooth"
+
+msgid "Bluetooth and the paired devices."
+msgstr "Bluetooth et les appareils associés."
+
+msgid "Cannot run here"
+msgstr "Ne fonctionne pas ici"
+
+msgid "Choose a dockapp to start or stop it. A dockapp started goes into the Dock and comes back with the session."
+msgstr "Choisissez un dockapp pour le démarrer ou l'arrêter. Un dockapp démarré va dans le Dock et revient avec la session."
+
+msgid "Dim the screen when inactive"
+msgstr "Assombrir l'écran en cas d'inactivité"
+
+msgid "Dockapps"
+msgstr "Dockapps"
+
+msgid "High performance and power use."
+msgstr "Hautes performances et consommation élevée."
+
+msgid "Network"
+msgstr "Réseau"
+
+
+msgid "Not installed"
+msgstr "Non installé"
+
+msgid "Not running"
+msgstr "Arrêté"
+
+msgid "On battery power"
+msgstr "Sur batterie"
+
+msgid "Performance"
+msgstr "Performances"
+
+msgid "Plugged in"
+msgstr "Branché"
+
+msgid "Power"
+msgstr "Énergie"
+
+msgid "Power Mode"
+msgstr "Mode d'énergie"
+
+msgid "Power Saver"
+msgstr "Économie d'énergie"
+
+msgid "Power Saving"
+msgstr "Économie d'énergie"
+
+msgid "Power Settings"
+msgstr "Paramètres d'énergie"
+
+msgid "Power saver mode when the battery is low (20%)"
+msgstr "Mode économie quand la batterie est faible (20 %)"
+
+msgid "Reduced performance and power use."
+msgstr "Performances et consommation réduites."
+
+msgid "Running"
+msgstr "En marche"
+
+msgid "Standard performance and power use."
+msgstr "Performances et consommation standard."
+
+msgid "Start"
+msgstr "Démarrer"
+
+msgid "Stop"
+msgstr "Arrêter"
+
+msgid "Suspend when inactive for"
+msgstr "Mettre en veille après une inactivité de"
+
+msgid "Suspend when inactive on battery for"
+msgstr "Mettre en veille sur batterie après une inactivité de"
+
+msgid "Suspend when inactive plugged in for"
+msgstr "Mettre en veille sur secteur après une inactivité de"
+
+msgid "Brightness, battery, suspend and the power button."
+msgstr "Luminosité, batterie, veille et bouton d'alimentation."
+
+msgid "The small programs of the Dock."
+msgstr "Les petits programmes du Dock."
+
+msgid "Turn the screen off when inactive for"
+msgstr "Éteindre l'écran après une inactivité de"
+
+
+msgid "bluetooth wireless headset headphones mouse keyboard speaker pair device search visible"
+msgstr "bluetooth sans fil casque écouteurs souris clavier haut-parleur associer appareil rechercher visible"
+
+msgid "dockapp dock applet clock calendar battery cpu memory network sound bluetooth eyes matrix start stop running installed"
+msgstr "dockapp dock applet horloge calendrier batterie cpu mémoire réseau son bluetooth yeux matrix démarrer arrêter en marche installé"
+
+
+msgid "power energy battery charge saving saver performance balanced mode suspend sleep hibernate screen blank dim idle inactive button shutdown brightness backlight keyboard light lid laptop"
+msgstr "énergie batterie charge économie performances équilibré mode veille sommeil hiberner écran éteindre assombrir inactif bouton arrêter luminosité rétroéclairage clavier lumière capot portable"
+
+msgid "Brightness"
+msgstr "Luminosité"
+
+msgid "Keyboard light"
+msgstr "Éclairage du clavier"
+
+msgid "Screen"
+msgstr "Écran"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Wi-Fi Settings"
+msgstr "Réglages Wi-Fi"
+
+msgid "The Wi-Fi radio and the networks in reach."
+msgstr "Le Wi-Fi et les réseaux à portée."
+
+msgid "network wifi wireless internet hidden password connect forget rescan networkmanager"
+msgstr "réseau wifi sans fil internet masqué mot de passe connecter oublier rechercher networkmanager"
+
+msgid "Ethernet"
+msgstr "Ethernet"
+
+msgid "Ethernet Settings"
+msgstr "Réglages Ethernet"
+
+msgid "The Ethernet connections and their addresses."
+msgstr "Les connexions Ethernet et leurs adresses."
+
+msgid "network wired ethernet cable internet address connect networkmanager"
+msgstr "réseau filaire ethernet câble internet adresse connecter networkmanager"
+
+msgid "VPN"
+msgstr "VPN"
+
+msgid "VPN Settings"
+msgstr "Réglages VPN"
+
+msgid "Connect, import and remove VPNs."
+msgstr "Connecter, importer et supprimer des VPN."
+
+msgid "network vpn wireguard openvpn tunnel import connect networkmanager"
+msgstr "réseau vpn wireguard openvpn tunnel importer connecter networkmanager"
+
+msgid "Number of workspaces"
+msgstr "Nombre d’espaces de travail"
+
+msgid "How many workspaces (without dynamic ones)"
+msgstr "Combien d’espaces de travail (sans les dynamiques)"
+
+msgid "Switching workspaces"
+msgstr "Changer d’espace de travail"
+
+msgid "How many workspaces and how to switch between them."
+msgstr "Combien d'espaces de travail et comment en changer."
+
+msgid "Size and place of the icons of open programs."
+msgstr "Taille et position des icônes des programmes ouverts."
+
+msgid "Workspaces (without dynamic ones)"
+msgstr "Espaces de travail (sans les dynamiques)"
+
+msgid "Destroy Last"
+msgstr "Détruire le dernier"
+
+msgid "New Workspace"
+msgstr "Nouvel espace"
+
+msgid "The workspaces: one square each, the current one filled."
+msgstr "Les espaces de travail : un carré chacun, l’actuel rempli."
+
+msgid "Removes the last workspace; its windows go to the one before it."
+msgstr "Retire le dernier espace de travail ; ses fenêtres vont sur le précédent."
+
+msgid "The workspace stays"
+msgstr "L’espace de travail reste"
+
+msgid "The last workspace has icons stuck to the Workspaces Dock. Move them to another workspace or take them off, then destroy it."
+msgstr "Le dernier espace de travail a des icônes fixées au dock des espaces. Déplacez-les vers un autre espace ou retirez-les, puis détruisez-le."
+
+msgid "Workspaces dock (the Clip): workspace"
+msgstr "Dock des espaces de travail (le Clip) : espace"
+
+msgid "Workspaces dock on that workspace"
+msgstr "Dock des espaces de travail sur cet espace"
+
+msgid "Workspaces dock on each workspace"
+msgstr "Dock des espaces de travail sur chaque espace"
+
+msgid "Workspace %d"
+msgstr "Espace de travail %d"
+
+msgid "The mouse wheel over a running application switches between its windows"
+msgstr "La molette de la souris sur une application en cours alterne entre ses fenêtres"
+
+msgid "When the lid is closed"
+msgstr "Quand le capot est fermé"
+
+msgid "Lid"
+msgstr "Capot"
+
+msgid "Turn the screen off"
+msgstr "Éteindre l'écran"
+
+msgid "Capture every monitor"
+msgstr "Capturer tous les écrans"
+
+msgid "Capture a window chosen with a click"
+msgstr "Capturer une fenêtre choisie d’un clic"
+
+msgid "Open the screenshot panel"
+msgstr "Ouvrir le panneau de capture d’écran"
+
+msgid "Start or stop recording the screen"
+msgstr "Démarrer ou arrêter l’enregistrement de l’écran"
+
+msgid "%s is already the key of \"%s\". Take it from that one (it is left without a key), keep it on both (only one of them runs), or put back %s?"
+msgstr "%s est déjà la touche de \"%s\". La lui retirer (il reste sans touche), la garder pour les deux (un seul s'exécute) ou remettre %s ?"
+
+msgid "Key already in use"
+msgstr "Touche déjà utilisée"
+
+msgid "Take It"
+msgstr "La retirer"
+
+msgid "Keep Both"
+msgstr "Garder les deux"
+
+msgid "Back to the key it has when Waymaker is installed."
+msgstr "Revient à la touche qu'il a à l'installation de Waymaker."
+
+msgid "License"
+msgstr "Licence"
+
+msgid "Copyright © 2026 Waymaker contributors. Waymaker is free software distributed under the terms of the GNU General Public License, version 3 or later (GPL-3.0-or-later). It comes WITHOUT ANY WARRANTY."
+msgstr "Copyright © 2026 les contributeurs de Waymaker. Waymaker est un logiciel libre distribué selon les termes de la Licence Publique Générale GNU, version 3 ou ultérieure (GPL-3.0-or-later). Il est fourni SANS AUCUNE GARANTIE."
+
+msgid "Window Maker (square buttons)"
+msgstr "Window Maker (boutons carrés)"
+
+msgid "macOS (round colored buttons)"
+msgstr "macOS (boutons ronds colorés)"
+
+msgid "Buttons"
+msgstr "Boutons"
+
+msgid "Drag the buttons to place them at the left or at the right of the title."
+msgstr "Faites glisser les boutons pour les placer à gauche ou à droite du titre."
+
+msgid "Window Title"
+msgstr "Titre de la fenêtre"
+
+msgid "Size of the round buttons (macOS)"
+msgstr "Taille des boutons ronds (macOS)"
+
+msgid "Small (12 pixels)"
+msgstr "Petit (12 pixels)"
+
+msgid "Medium (14 pixels)"
+msgstr "Moyen (14 pixels)"
+
+msgid "Large (16 pixels)"
+msgstr "Grand (16 pixels)"
+
+msgid "Larger, for touch (18 pixels)"
+msgstr "Plus grand, pour le tactile (18 pixels)"
+
+msgid "Largest, for touch (20 pixels)"
+msgstr "Le plus grand, pour le tactile (20 pixels)"
+
+msgid "Default Page"
+msgstr "Valeurs par défaut"
+
+msgid "A double click on the title bar"
+msgstr "Un double clic sur la barre de titre"
+
+msgid "Maximizes the window"
+msgstr "Maximise la fenêtre"
+
+msgid "Shades it: only the title bar left"
+msgstr "L'enroule : seule la barre de titre reste"
+
+msgid "Makes it full screen"
+msgstr "La met en plein écran"
+
+msgid "Does nothing"
+msgstr "Ne fait rien"
+
+msgid "Shading a window"
+msgstr "Enrouler une fenêtre"
+
+msgid "Rolls it up under the title bar"
+msgstr "L'enroule sous la barre de titre"
+
+msgid "Pulls it up from the bottom, as a blind"
+msgstr "La remonte par le bas, comme un store"
+
+msgid "The menu goes back to the one Waymaker is installed with (written with Save), and the applications menu to the system's: every change to it, by WPrefs, alacarte or menulibre, is undone now."
+msgstr "Le menu revient à celui installé avec Waymaker (écrit avec Enregistrer), et le menu des applications à celui du système : toute modification faite par WPrefs, alacarte ou menulibre est annulée maintenant."
+
+msgid "The language of the session's programs."
+msgstr "La langue des programmes de la session."
+
+msgid "Where and how wmshot saves, edits and shares."
+msgstr "Où et comment wmshot enregistre, modifie et partage."
+
+msgid "Your account and the other accounts of this computer."
+msgstr "Votre compte et les autres comptes de cet ordinateur."
+
+msgid "Animations, balloons and bouncing icons."
+msgstr "Animations, bulles et icônes qui rebondissent."
+
+msgid "The entries of the applications menu: add, edit, move."
+msgstr "Les entrées du menu des applications : ajouter, modifier, déplacer."
+
+msgid "Remove this picture"
+msgstr "Retirer cette image"
+
+msgid "Remove Picture"
+msgstr "Retirer l'image"
+
+msgid "Remove the picture \"%s\" from the backgrounds?"
+msgstr "Retirer l'image « %s » des fonds ?"
+
+msgid "The picture of the background"
+msgstr "L'image du fond"
+
+msgid "Default Applications"
+msgstr "Applications par défaut"
+
+msgid "The applications that open links, files and folders."
+msgstr "Les applications qui ouvrent les liens, les fichiers et les dossiers."
+
+msgid "default applications programs web browser mail music video photos terminal files screenshot open with mime type association category"
+msgstr "défaut applications programmes web navigateur courriel musique vidéo photos terminal fichiers capture ouvrir avec mime type catégorie"
+
+msgid "The default application could not be saved."
+msgstr "L'application par défaut n'a pas pu être enregistrée."
+
+msgid "Choose"
+msgstr "Choisir"
+
+msgid "Application for %s"
+msgstr "Application pour %s"
+
+msgid "The category needs a name."
+msgstr "La catégorie doit avoir un nom."
+
+msgid "\"%s\" is not a known file type."
+msgstr "« %s » n'est pas un type de fichier connu."
+
+msgid "The category needs at least one file type."
+msgstr "La catégorie doit avoir au moins un type de fichier."
+
+msgid "The categories could not be saved."
+msgstr "Les catégories n'ont pas pu être enregistrées."
+
+msgid "Edit Category"
+msgstr "Modifier la catégorie"
+
+msgid "Add Category"
+msgstr "Ajouter une catégorie"
+
+msgid "Add Category..."
+msgstr "Ajouter une catégorie..."
+
+msgid "Remove Category"
+msgstr "Supprimer la catégorie"
+
+msgid "Remove the category %s? The applications stay as they are."
+msgstr "Supprimer la catégorie %s ? Les applications restent telles quelles."
+
+msgid "The categories go back to those Waymaker is installed with, and the applications of Waymaker become the default of theirs (the others stay as they are)."
+msgstr "Les catégories reviennent à celles installées avec Waymaker, et ses applications deviennent celles par défaut des leurs (les autres restent telles quelles)."
+
+msgid "None chosen"
+msgstr "Aucune choisie"
+
+msgid "None installed"
+msgstr "Aucune installée"
+
+msgid "Other Application..."
+msgstr "Autre application..."
+
+msgid "All images"
+msgstr "Toutes les images"
+
+msgid "All audio"
+msgstr "Tous les sons"
+
+msgid "All videos"
+msgstr "Toutes les vidéos"
+
+msgid "All texts"
+msgstr "Tous les textes"
+
+msgid "All fonts"
+msgstr "Toutes les polices"
+
+msgid "Links %s:"
+msgstr "Liens %s:"
+
+msgid "%s already belongs to the category %s: take it out of there first."
+msgstr "%s appartient déjà à la catégorie %s : retirez-le d'abord de là."
+
+msgid "Opened by: %s%s"
+msgstr "Ouvert par : %s%s"
+
+msgid "No application installed says it opens this type."
+msgstr "Aucune application installée ne déclare ouvrir ce type."
+
+msgid "Choose a type in the list first."
+msgstr "Choisissez d'abord un type dans la liste."
+
+msgid "The category already has this type."
+msgstr "La catégorie a déjà ce type."
+
+msgid "There is already a category of this name."
+msgstr "Il existe déjà une catégorie de ce nom."
+
+msgid "Types of this category"
+msgstr "Types de cette catégorie"
+
+msgid "Types to add"
+msgstr "Types à ajouter"
+
+msgid "Search: a name, pdf, application/pdf, mailto:"
+msgstr "Rechercher : un nom, pdf, application/pdf, mailto:"
+
+msgid "Opened by the applications"
+msgstr "Ouverts par les applications"
+
+msgid "All the system knows"
+msgstr "Tous ceux du système"
+
+msgid "Links"
+msgstr "Liens"
+
+msgid "Automatic"
+msgstr "Automatique"
+
+msgid "A type the category comes with: it cannot be removed."
+msgstr "Un type d'origine de la catégorie : il ne peut pas être retiré."
+
+msgid "No picture"
+msgstr "Aucune image"
+
+msgid "No picture: the color alone"
+msgstr "Aucune image : la couleur seule"

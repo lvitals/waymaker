@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=WTerm
+GenericName=Terminal
+GenericName[pt_BR]=Terminal
+Comment=Terminal emulator of Waymaker
+Comment[pt_BR]=Emulador de terminal do Waymaker
+Exec=wterm
+Icon=wterm
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;commandline;console;cmd;
+StartupNotify=true
+StartupWMClass=wterm

@@ -1,0 +1,459 @@
+# Japanese translation of wmshot.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: wmshot\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Usage: wmshot [WHAT] [OPTIONS]\nThe screenshots of Waymaker: capture, draw on, save, copy.\n\nWhat (none: a panel to choose):\n  -s, --screen             every monitor\n  -m, --monitor [NAME]     one monitor (the one under the pointer)\n  -a, --active             the focused window\n  -w, --window             a window chosen with a click\n  -r, --area               a part dragged with the mouse (a click: the window under it)\n  -W, --window-id ID       that window of --list-windows, even covered or elsewhere\n  -g, --geometry 'X,Y WxH' that part of the screen (slurp's format)\n  -f, --file FILE          draw on an image ('-': PNG on the standard input)\n  -p, --panel              the panel\n\nOptions:\n  -d, --delay SECONDS      wait before capturing\n  -c, --cursor             the pointer in the picture\n  -F, --no-frame           a window without its title bar and borders\n  -S, --save               no editor: saved at once (in SaveDirectory, or -o)\n  -C, --copy               no editor: put on the clipboard\n  -o, --output-file FILE   where to save ('-': the standard output)\n  -t, --type png|jpeg|ppm  the format (else the file's extension, else png)\n  -q, --quality 1-100      the quality of a JPEG (90)\n  -D, --no-decorations     the editor without its buttons (Ctrl+B shows them)\n  -P, --pin                no editor: the picture in a window kept over the others\n  -R, --record FILE        a recording (ffmpeg: by the extension; else .y4m), Ctrl+C ends it\n      --fps N              its frames a second (30)\n      --duration SECONDS   its length (else until stopped)\n  -T, --ocr                no editor: the text of the picture printed and copied (tesseract)\n  -U, --share              saved, then given to ShareCommand\n  -l, --list-outputs       the monitors, and quit\n  -L, --list-windows       the windows, and quit\n  -h, --help               this help\n  -v, --version            the version\n\nIn the editor: b brush, t text, r rectangle, o ellipse, a arrow, l line,\nd blur, c crop, h highlighter, n numbered step, p pixelate, v select;\nR G B C colors; - + = size; f fill; T translucent; O outlined text; F font;\nx clear; Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save, Ctrl+Shift+S save as,\nCtrl+C copy, Ctrl+B the buttons; Ctrl and the wheel zoom, Ctrl+0 fits;\nEscape or q quits. Settings: $XDG_CONFIG_HOME/waymaker/WMShot.\n"
+msgstr "使い方: wmshot [対象] [オプション]\nWaymaker のスクリーンショット: 撮る、描き込む、保存する、コピーする。\n\n対象 (なし: 選ぶためのパネル):\n  -s, --screen             すべてのモニター\n  -m, --monitor [名前]     1 台のモニター (ポインターの下のもの)\n  -a, --active             フォーカスのあるウィンドウ\n  -w, --window             クリックで選んだウィンドウ\n  -r, --area               マウスで囲んだ範囲 (クリック: その下のウィンドウ)\n  -W, --window-id ID       --list-windows のそのウィンドウ (隠れていても、ほかの場所でも)\n  -g, --geometry 'X,Y WxH' 画面のその部分 (slurp の形式)\n  -f, --file ファイル      画像に描き込む ('-': 標準入力の PNG)\n  -p, --panel              パネル\n\nオプション:\n  -d, --delay 秒           撮る前に待つ\n  -c, --cursor             ポインターを画像に含める\n  -F, --no-frame           タイトルバーと枠のないウィンドウ\n  -S, --save               エディターなし: すぐ保存 (SaveDirectory または -o)\n  -C, --copy               エディターなし: クリップボードへ\n  -o, --output-file ファイル 保存先 ('-': 標準出力)\n  -t, --type png|jpeg|ppm  形式 (なければファイルの拡張子、それもなければ png)\n  -q, --quality 1-100      JPEG の品質 (90)\n  -D, --no-decorations     ボタンなしのエディター (Ctrl+B で表示)\n  -P, --pin                エディターなし: ほかのウィンドウの上に置いたウィンドウで表示\n  -R, --record ファイル    録画 (ffmpeg: 拡張子で形式を決定、なければ .y4m)、Ctrl+C で終了\n      --fps N              毎秒のフレーム数 (30)\n      --duration 秒        長さ (なければ止めるまで)\n  -T, --ocr                エディターなし: 画像の文字を表示してコピー (tesseract)\n  -U, --share              保存して ShareCommand に渡す\n  -l, --list-outputs       モニターを表示して終了\n  -L, --list-windows       ウィンドウを表示して終了\n  -h, --help               このヘルプ\n  -v, --version            バージョン\n\nエディター: b ブラシ、t テキスト、r 四角形、o 楕円、a 矢印、l 直線、\nd ぼかし、c 切り抜き、h マーカー、n 番号、p モザイク、v 選択;\nR G B C 色; - + = 太さ; f 塗りつぶし; T 半透明; O 縁取り文字; F フォント;\nx 消去; Ctrl+Z 元に戻す、Ctrl+Y やり直す、Ctrl+S 保存、Ctrl+Shift+S 名前を付けて保存、\nCtrl+C コピー、Ctrl+B ボタン; Ctrl とホイールで拡大縮小、Ctrl+0 で合わせる;\nEscape か q で終了。設定: $XDG_CONFIG_HOME/waymaker/WMShot。\n"
+
+msgid "no monitor of that name (wmshot --list-outputs)"
+msgstr "その名前のモニターはありません (wmshot --list-outputs)"
+
+msgid "the geometry is 'X,Y WxH', as slurp prints it"
+msgstr "ジオメトリーは slurp と同じ 'X,Y 幅x高さ' です"
+
+msgid "nothing to capture"
+msgstr "キャプチャーするものがありません"
+
+msgid "that part is on no monitor"
+msgstr "その部分はどのモニターにもありません"
+
+msgid "the standard input is not a PNG image"
+msgstr "標準入力が PNG 画像ではありません"
+
+msgid "no text"
+msgstr "テキストがありません"
+
+msgid "wmshot: the text not copied: %s\n"
+msgstr "wmshot: テキストをコピーできませんでした: %s\n"
+
+msgid "wmshot: not copied: %s\n"
+msgstr "wmshot: コピーできませんでした: %s\n"
+
+msgid "wmshot: %s not written: %s\n"
+msgstr "wmshot: %s を書き込めませんでした: %s\n"
+
+msgid "wmshot: not shared: %s\n"
+msgstr "wmshot: 共有できませんでした: %s\n"
+
+msgid "not captured"
+msgstr "キャプチャーできませんでした"
+
+msgid "Take a Screenshot"
+msgstr "スクリーンショットを撮る"
+
+msgid "Every monitor"
+msgstr "すべてのモニター"
+
+msgid "The monitor"
+msgstr "モニター"
+
+msgid "The active window"
+msgstr "アクティブなウィンドウ"
+
+msgid "The window"
+msgstr "ウィンドウ"
+
+msgid "A window chosen with a click"
+msgstr "クリックで選んだウィンドウ"
+
+msgid "A part dragged with the mouse"
+msgstr "マウスで囲んだ範囲"
+
+msgid "Delay"
+msgstr "遅延"
+
+msgid "None"
+msgstr "なし"
+
+msgid "%d s"
+msgstr "%d 秒"
+
+msgid "Include the pointer"
+msgstr "ポインターを含める"
+
+msgid "Open the editor (else saved at once)"
+msgstr "エディターを開く (開かなければすぐ保存)"
+
+msgid "Cancel"
+msgstr "キャンセル"
+
+msgid "Take Screenshot"
+msgstr "撮影"
+
+msgid "wmshot: %s not written\n"
+msgstr "wmshot: %s を書き込めませんでした\n"
+
+msgid "wmshot: recording %dx%d at %d frames a second into %s (Ctrl+C ends it)\n"
+msgstr "wmshot: %dx%d を毎秒 %d フレームで %s に録画中 (Ctrl+C で終了)\n"
+
+msgid "wmshot: no monitor of that name (wmshot --list-outputs)\n"
+msgstr "wmshot: その名前のモニターはありません (wmshot --list-outputs)\n"
+
+msgid "wmshot: the geometry is 'X,Y WxH'\n"
+msgstr "wmshot: ジオメトリーは 'X,Y 幅x高さ' です\n"
+
+msgid "wmshot: nothing to record\n"
+msgstr "wmshot: 録画するものがありません\n"
+
+msgid "not recorded"
+msgstr "録画できませんでした"
+
+msgid "nothing recorded"
+msgstr "何も録画されていません"
+
+msgid "wmshot: %s: the formats are png, jpeg and ppm\n"
+msgstr "wmshot: %s: 形式は png、jpeg、ppm です\n"
+
+msgid "wmshot: the quality is from 1 to 100\n"
+msgstr "wmshot: 品質は 1 から 100 です\n"
+
+msgid "wmshot: --fps is from 1 to 240\n"
+msgstr "wmshot: --fps は 1 から 240 です\n"
+
+msgid "no Waymaker"
+msgstr "Waymaker がありません"
+
+msgid "wmshot: %s: %s\n"
+msgstr "wmshot: %s: %s\n"
+
+msgid "wmshot: no window %u (wmshot --list-windows)\n"
+msgstr "wmshot: ウィンドウ %u はありません (wmshot --list-windows)\n"
+
+msgid "wmshot: no Wayland display to open a window on\n"
+msgstr "wmshot: ウィンドウを開く Wayland ディスプレイがありません\n"
+
+msgid "Brush"
+msgstr "ブラシ"
+
+msgid "Text"
+msgstr "テキスト"
+
+msgid "Rectangle"
+msgstr "四角形"
+
+msgid "Ellipse"
+msgstr "楕円"
+
+msgid "Arrow"
+msgstr "矢印"
+
+msgid "Line"
+msgstr "直線"
+
+msgid "Blur"
+msgstr "ぼかし"
+
+msgid "Crop"
+msgstr "切り抜き"
+
+msgid "Highlight"
+msgstr "マーカー"
+
+msgid "Step"
+msgstr "番号"
+
+msgid "Pixelate"
+msgstr "モザイク"
+
+msgid "Select"
+msgstr "選択"
+
+msgid "not saved"
+msgstr "未保存"
+
+msgid " (changed)"
+msgstr " (変更あり)"
+
+msgid "not saved: %s"
+msgstr "保存できませんでした: %s"
+
+msgid "no image"
+msgstr "画像がありません"
+
+msgid "saved: %s"
+msgstr "保存しました: %s"
+
+msgid "Save Screenshot As"
+msgstr "スクリーンショットに名前を付けて保存"
+
+msgid "not copied: %s"
+msgstr "コピーできませんでした: %s"
+
+msgid "copied (paste it before closing wmshot)"
+msgstr "コピーしました (wmshot を閉じる前に貼り付けてください)"
+
+msgid "copied to the clipboard"
+msgstr "クリップボードにコピーしました"
+
+msgid "no text: %s"
+msgstr "テキストがありません: %s"
+
+msgid "text copied: %zu characters"
+msgstr "テキストをコピーしました: %zu 文字"
+
+msgid "pinned over the windows"
+msgstr "ウィンドウの上に固定しました"
+
+msgid "not pinned"
+msgstr "固定できませんでした"
+
+msgid "not shared: %s"
+msgstr "共有できませんでした: %s"
+
+msgid "given to the share command"
+msgstr "共有コマンドに渡しました"
+
+msgid "Brush (b)"
+msgstr "ブラシ (b)"
+
+msgid "Text (t, e)"
+msgstr "テキスト (t, e)"
+
+msgid "Rectangle (r, s)"
+msgstr "四角形 (r, s)"
+
+msgid "Ellipse (o)"
+msgstr "楕円 (o)"
+
+msgid "Arrow (a)"
+msgstr "矢印 (a)"
+
+msgid "Line (l)"
+msgstr "直線 (l)"
+
+msgid "Blur (d)"
+msgstr "ぼかし (d)"
+
+msgid "Crop (c)"
+msgstr "切り抜き (c)"
+
+msgid "Highlighter: marks a text, never covers it (h)"
+msgstr "マーカー: 文字を隠さずに目立たせます (h)"
+
+msgid "Numbered steps: 1, 2, 3... (n)"
+msgstr "番号付きの手順: 1, 2, 3... (n)"
+
+msgid "Pixelate (p)"
+msgstr "モザイク (p)"
+
+msgid "Select a paint to move, change or delete it; a double click types a text again (v)"
+msgstr "描いたものを選んで移動・変更・削除します。ダブルクリックでテキストを再編集 (v)"
+
+msgid "Red (R)"
+msgstr "赤 (R)"
+
+msgid "Green (G)"
+msgstr "緑 (G)"
+
+msgid "Blue (B)"
+msgstr "青 (B)"
+
+msgid "Your color (C): click to choose it"
+msgstr "自分の色 (C): クリックで選択"
+
+msgid "Thinner, smaller text (-)"
+msgstr "細く、文字を小さく (-)"
+
+msgid "Thicker, larger text (+; = resets)"
+msgstr "太く、文字を大きく (+、= で元に戻す)"
+
+msgid "Fill"
+msgstr "塗りつぶし"
+
+msgid "Filled rectangles and ellipses (f)"
+msgstr "塗りつぶした四角形と楕円 (f)"
+
+msgid "Translucent"
+msgstr "半透明"
+
+msgid "See-through paints (T)"
+msgstr "透けて見える描画 (T)"
+
+msgid "Outline"
+msgstr "縁取り"
+
+msgid "Texts edged in a contrasting color, readable on any picture (O)"
+msgstr "対照的な色で縁取った文字。どんな画像の上でも読めます (O)"
+
+msgid "Font…"
+msgstr "フォント…"
+
+msgid "The font of the texts and steps (F)"
+msgstr "テキストと番号のフォント (F)"
+
+msgid "Undo"
+msgstr "元に戻す"
+
+msgid "Undo (Ctrl+Z)"
+msgstr "元に戻す (Ctrl+Z)"
+
+msgid "Redo"
+msgstr "やり直す"
+
+msgid "Redo (Ctrl+Shift+Z, Ctrl+Y)"
+msgstr "やり直す (Ctrl+Shift+Z、Ctrl+Y)"
+
+msgid "Clear"
+msgstr "消去"
+
+msgid "Every paint gone (x, k)"
+msgstr "描いたものをすべて消去 (x, k)"
+
+msgid "Copy Text"
+msgstr "テキストをコピー"
+
+msgid "The text in the picture on the clipboard, read by tesseract (Ctrl+T)"
+msgstr "画像の中の文字を tesseract で読み取りクリップボードへ (Ctrl+T)"
+
+msgid "Pin"
+msgstr "固定"
+
+msgid "The picture in a window kept over the others (Ctrl+P)"
+msgstr "ほかのウィンドウの上に置いたウィンドウで画像を表示 (Ctrl+P)"
+
+msgid "Share"
+msgstr "共有"
+
+msgid "Saved, then given to ShareCommand (Ctrl+U)"
+msgstr "保存して ShareCommand に渡します (Ctrl+U)"
+
+msgid "Copy"
+msgstr "コピー"
+
+msgid "Copy to the clipboard (Ctrl+C)"
+msgstr "クリップボードにコピー (Ctrl+C)"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Save (Ctrl+S)"
+msgstr "保存 (Ctrl+S)"
+
+msgid "Save As…"
+msgstr "名前を付けて保存…"
+
+msgid "Save as (Ctrl+Shift+S)"
+msgstr "名前を付けて保存 (Ctrl+Shift+S)"
+
+msgid "Screenshot"
+msgstr "スクリーンショット"
+
+msgid "the image cannot be encoded"
+msgstr "画像をエンコードできません"
+
+msgid "the standard output cannot be written"
+msgstr "標準出力に書き込めません"
+
+msgid "the file cannot be written"
+msgstr "ファイルに書き込めません"
+
+msgid "no wl-copy, nor Waymaker, to keep it on the clipboard"
+msgstr "クリップボードに残すための wl-copy も Waymaker もありません"
+
+msgid "out of memory"
+msgstr "メモリーが足りません"
+
+msgid "tesseract is not installed"
+msgstr "tesseract がインストールされていません"
+
+msgid "the picture cannot be written for tesseract"
+msgstr "tesseract 用に画像を書き込めません"
+
+msgid "no pipe"
+msgstr "パイプがありません"
+
+msgid "tesseract cannot be run"
+msgstr "tesseract を実行できません"
+
+msgid "no text found in the picture"
+msgstr "画像に文字が見つかりません"
+
+msgid "no ShareCommand in the settings"
+msgstr "設定に ShareCommand がありません"
+
+msgid "the command cannot be run"
+msgstr "コマンドを実行できません"
+
+msgid "the picture cannot be written"
+msgstr "画像を書き込めません"
+
+msgid "Open"
+msgstr "開く"
+
+msgid "Edit"
+msgstr "編集"
+
+msgid "Show in Folder"
+msgstr "フォルダーに表示"
+
+msgid "Screenshot saved"
+msgstr "スクリーンショットを保存しました"
+
+msgid "no Wayland compositor to capture (WAYLAND_DISPLAY)"
+msgstr "キャプチャーする Wayland コンポジターがありません (WAYLAND_DISPLAY)"
+
+msgid "the compositor closed the connection"
+msgstr "コンポジターが接続を閉じました"
+
+msgid "the compositor does not let programs capture the screen (wlr-screencopy, ext-image-copy-capture)"
+msgstr "コンポジターがプログラムによる画面キャプチャーを許可していません (wlr-screencopy、ext-image-copy-capture)"
+
+msgid "no monitor"
+msgstr "モニターがありません"
+
+msgid "no monitor shows that part of the screen"
+msgstr "画面のその部分を表示しているモニターがありません"
+
+msgid "the compositor could not copy a monitor"
+msgstr "コンポジターがモニターをコピーできませんでした"
+
+msgid "the compositor does not capture a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr "コンポジターはウィンドウ単体をキャプチャーしません (ext-foreign-toplevel-image-capture-source)"
+
+msgid "that window is not in the list of the compositor"
+msgstr "そのウィンドウはコンポジターの一覧にありません"
+
+msgid "the compositor could not copy the window"
+msgstr "コンポジターがウィンドウをコピーできませんでした"
+
+msgid "the compositor stopped the recording (the source is gone)"
+msgstr "コンポジターが録画を止めました (ソースがなくなりました)"
+
+msgid "the compositor could not copy a frame"
+msgstr "コンポジターがフレームをコピーできませんでした"
+
+msgid "the compositor does not record the screen (ext-image-copy-capture)"
+msgstr "コンポジターは画面を録画しません (ext-image-copy-capture)"
+
+msgid "a recording is of one monitor (or a part of it)"
+msgstr "録画できるのは 1 台のモニター (またはその一部) です"
+
+msgid "the compositor does not record a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr "コンポジターはウィンドウ単体を録画しません (ext-foreign-toplevel-image-capture-source)"
+
+msgid "no session bus: Waymaker cannot be asked"
+msgstr "セッションバスがありません: Waymaker に問い合わせできません"
+
+msgid "the session bus refused the call"
+msgstr "セッションバスが呼び出しを拒否しました"
+
+msgid "the session bus is gone"
+msgstr "セッションバスがなくなりました"
+
+msgid "Waymaker gave an answer that cannot be read"
+msgstr "Waymaker の応答を読み取れません"
+
+msgid "Pinned Screenshot"
+msgstr "固定したスクリーンショット"
+
+msgid "nothing to record"
+msgstr "録画するものがありません"
+
+msgid "ffmpeg cannot be started"
+msgstr "ffmpeg を起動できません"

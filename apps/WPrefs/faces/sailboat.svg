@@ -1,0 +1,7 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'><defs><linearGradient id='b' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ffb470'/><stop offset='1' stop-color='#ff8a5c'/></linearGradient></defs><rect width='96' height='96' fill='url(#b)'/>
+<circle cx='48' cy='58' r='22' fill='#ffd36b'/>
+<path d='M48 16V66' stroke='#5a3b22' stroke-width='3'/>
+<path d='M50 18L74 62H50Z' fill='#ffffff'/><path d='M46 26L26 62H46Z' fill='#f2f2f2'/>
+<path d='M22 66H76L68 76H30Z' fill='#b0462e'/>
+<rect y='76' width='96' height='20' fill='#2f7fb8'/>
+<path d='M8 84C16 80 24 88 32 84C40 80 48 88 56 84C64 80 72 88 80 84' stroke='#8fd0f2' stroke-width='2.5' fill='none'/></svg>

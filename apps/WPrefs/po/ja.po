@@ -1,0 +1,2779 @@
+# Japanese translation of WPrefs.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: WPrefs\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Disabled"
+msgstr "無効"
+
+msgid "Center"
+msgstr "中央"
+
+msgid "Top"
+msgstr "上"
+
+msgid "Bottom"
+msgstr "下"
+
+msgid "Top/Left"
+msgstr "左上"
+
+msgid "Top/Right"
+msgstr "右上"
+
+msgid "Bottom/Left"
+msgstr "左下"
+
+msgid "Bottom/Right"
+msgstr "右下"
+
+msgid "Ultra slow"
+msgstr "とても遅い"
+
+msgid "Slow"
+msgstr "遅い"
+
+msgid "Medium"
+msgstr "普通"
+
+msgid "Fast"
+msgstr "速い"
+
+msgid "Ultra fast"
+msgstr "とても速い"
+
+msgid "Explode (the pieces fall)"
+msgstr "爆発 (破片が落ちる)"
+
+msgid "Spread (the pieces flee in four directions)"
+msgstr "拡散 (破片が四方へ飛ぶ)"
+
+msgid "Bounce (the pieces bounce off the bottom)"
+msgstr "バウンド (破片が下で跳ねる)"
+
+msgid "Dissolve (the pieces fade out one by one)"
+msgstr "溶解 (破片が一つずつ消える)"
+
+msgid "Zoom (the icon shrinks to its middle)"
+msgstr "ズーム (アイコンが中央へ縮む)"
+
+msgid "Fall (the icon falls off the screen)"
+msgstr "落下 (アイコンが画面外へ落ちる)"
+
+msgid "Fade (the icon fades out)"
+msgstr "フェード (アイコンが消えていく)"
+
+msgid "Twist (the icon turns half a turn as it shrinks)"
+msgstr "ツイスト (縮みながら半回転)"
+
+msgid "The primary one"
+msgstr "プライマリ"
+
+msgid "All (goes where the pointer rests)"
+msgstr "すべて (ポインターが止まった所へ移動)"
+
+msgid "Every one (shown on each)"
+msgstr "各モニター (それぞれに表示)"
+
+msgid "Where the pointer is"
+msgstr "ポインターのある場所"
+
+msgid "Only with the pointer over the dock"
+msgstr "ポインターがドック上にあるときのみ"
+
+msgid "Always"
+msgstr "常に"
+
+msgid "Slide in and out"
+msgstr "スライドで出入り"
+
+msgid "Fade in and out"
+msgstr "フェードで出入り"
+
+msgid "Fade in and pulse"
+msgstr "フェードして脈動"
+
+msgid "Fade in and nudge"
+msgstr "フェードして小突く"
+
+msgid "None"
+msgstr "なし"
+
+msgid "Always on top"
+msgstr "常に手前"
+
+msgid "Raised under the pointer"
+msgstr "ポインター下で前面へ"
+
+msgid "Hidden until the pointer rests at the edge"
+msgstr "ポインターが端で止まるまで隠す"
+
+msgid "Hidden when a window covers it"
+msgstr "ウィンドウに覆われたら隠す"
+
+msgid "Floating on top (windows may go under it)"
+msgstr "手前に浮かぶ (ウィンドウは下に入れる)"
+
+msgid "Applications menu"
+msgstr "アプリケーションメニュー"
+
+msgid "Window list menu"
+msgstr "ウィンドウ一覧メニュー"
+
+msgid "Select windows"
+msgstr "ウィンドウを選択"
+
+msgid "Previous workspace"
+msgstr "前のワークスペース"
+
+msgid "Next workspace"
+msgstr "次のワークスペース"
+
+msgid "Previous window"
+msgstr "前のウィンドウ"
+
+msgid "Next window"
+msgstr "次のウィンドウ"
+
+msgid "Faster when moved faster (adaptive)"
+msgstr "速く動かすと速くなる (適応)"
+
+msgid "Always the same (flat)"
+msgstr "常に同じ (フラット)"
+
+msgid "Two fingers"
+msgstr "2本指"
+
+msgid "One finger along the right or bottom edge"
+msgstr "右端または下端に沿って1本指"
+
+msgid "No scrolling"
+msgstr "スクロールなし"
+
+msgid "The bottom right of the pad"
+msgstr "パッドの右下"
+
+msgid "Two fingers (three: the middle)"
+msgstr "2本指 (3本: 中ボタン)"
+
+msgid "Nothing (the program gets it)"
+msgstr "何もしない (プログラムが受け取る)"
+
+msgid "Switch workspaces"
+msgstr "ワークスペースを切り替え"
+
+msgid "Switch windows"
+msgstr "ウィンドウを切り替え"
+
+msgid "Show the workspace map"
+msgstr "ワークスペースマップを表示"
+
+msgid "Open the applications menu"
+msgstr "アプリケーションメニューを開く"
+
+msgid "Open the window list"
+msgstr "ウィンドウ一覧を開く"
+
+msgid "When the screen is touched"
+msgstr "画面に触れたとき"
+
+msgid "Whenever text is typed"
+msgstr "文字入力のたび"
+
+msgid "Never"
+msgstr "表示しない"
+
+msgid "Clear of the text typed"
+msgstr "入力中の文字を避ける"
+
+msgid "At the bottom"
+msgstr "下"
+
+msgid "At the top"
+msgstr "上"
+
+msgid "In the middle"
+msgstr "中央"
+
+msgid "From where it is"
+msgstr "その位置から"
+
+msgid "Sliding up"
+msgstr "上へスライド"
+
+msgid "Sliding down"
+msgstr "下へスライド"
+
+msgid "Fading in and out"
+msgstr "フェード"
+
+msgid "At once"
+msgstr "即座に"
+
+msgid "As the keyboard's layout"
+msgstr "キーボード配列に合わせる"
+
+msgid "English (US)"
+msgstr "英語 (米国)"
+
+msgid "Portuguese (Brazil, with ç)"
+msgstr "ポルトガル語 (ブラジル、ç付き)"
+
+msgid "The session's (Super or Alt)"
+msgstr "セッションのキー (Super または Alt)"
+
+msgid "Alt"
+msgstr "Alt"
+
+msgid "Super"
+msgstr "Super"
+
+msgid "Control"
+msgstr "Ctrl"
+
+msgid "Left side: top"
+msgstr "左側: 上"
+
+msgid "Left side: center"
+msgstr "左側: 中央"
+
+msgid "Left side: bottom"
+msgstr "左側: 下"
+
+msgid "Right side: top"
+msgstr "右側: 上"
+
+msgid "Right side: center"
+msgstr "右側: 中央"
+
+msgid "Right side: bottom"
+msgstr "右側: 下"
+
+msgid "Top: left"
+msgstr "上: 左"
+
+msgid "Top: center"
+msgstr "上: 中央"
+
+msgid "Top: right"
+msgstr "上: 右"
+
+msgid "Bottom: left"
+msgstr "下: 左"
+
+msgid "Bottom: center"
+msgstr "下: 中央"
+
+msgid "Bottom: right"
+msgstr "下: 右"
+
+msgid "Automatic (smart, else cascade)"
+msgstr "自動 (スマート、だめならカスケード)"
+
+msgid "Cascade"
+msgstr "カスケード"
+
+msgid "Smart (where it covers nothing)"
+msgstr "スマート (何も覆わない場所)"
+
+msgid "Random"
+msgstr "ランダム"
+
+msgid "Manual (it follows the pointer)"
+msgstr "手動 (ポインターに追従)"
+
+msgid "Center of the screen"
+msgstr "画面中央"
+
+msgid "Top left corner"
+msgstr "左上隅"
+
+msgid "Middle of the window"
+msgstr "ウィンドウ中央"
+
+msgid "Middle of the window (lines)"
+msgstr "ウィンドウ中央 (線)"
+
+msgid "Off"
+msgstr "オフ"
+
+msgid "10 pixels"
+msgstr "10 ピクセル"
+
+msgid "20 pixels"
+msgstr "20 ピクセル"
+
+msgid "30 pixels"
+msgstr "30 ピクセル"
+
+msgid "40 pixels"
+msgstr "40 ピクセル"
+
+msgid "60 pixels"
+msgstr "60 ピクセル"
+
+msgid "1 pixel"
+msgstr "1 ピクセル"
+
+msgid "4 pixels"
+msgstr "4 ピクセル"
+
+msgid "8 pixels"
+msgstr "8 ピクセル"
+
+msgid "16 pixels"
+msgstr "16 ピクセル"
+
+msgid "32 pixels"
+msgstr "32 ピクセル"
+
+msgid "...restores its unmaximized geometry"
+msgstr "...最大化前の位置とサイズに戻す"
+
+msgid "...changes its position"
+msgstr "...位置を変える"
+
+msgid "...considers the window now unmaximized"
+msgstr "...最大化を解除したとみなす"
+
+msgid "...does not move the window"
+msgstr "...ウィンドウを動かさない"
+
+msgid "2 pixels"
+msgstr "2 ピクセル"
+
+msgid "6 pixels"
+msgstr "6 ピクセル"
+
+msgid "12 pixels"
+msgstr "12 ピクセル"
+
+msgid "Application name"
+msgstr "アプリケーション名"
+
+msgid "Window title"
+msgstr "ウィンドウのタイトル"
+
+msgid "Name and title"
+msgstr "名前とタイトル"
+
+msgid "Zoom (a trail of outlines)"
+msgstr "ズーム (輪郭の軌跡)"
+
+msgid "Twist (turning)"
+msgstr "ツイスト (回転)"
+
+msgid "Flip (tilting over)"
+msgstr "フリップ (倒れ込む)"
+
+msgid "100 ms"
+msgstr "100 ミリ秒"
+
+msgid "150 ms"
+msgstr "150 ミリ秒"
+
+msgid "250 ms"
+msgstr "250 ミリ秒"
+
+msgid "500 ms"
+msgstr "500 ミリ秒"
+
+msgid "750 ms"
+msgstr "750 ミリ秒"
+
+msgid "1 second"
+msgstr "1 秒"
+
+msgid "5 pixels"
+msgstr "5 ピクセル"
+
+msgid "Every monitor"
+msgstr "すべてのモニター"
+
+msgid "The primary monitor only"
+msgstr "プライマリモニターのみ"
+
+msgid "The outer corners of the whole desktop"
+msgstr "デスクトップ全体の外側の隅"
+
+msgid "600 ms"
+msgstr "600 ミリ秒"
+
+msgid "1.5 seconds"
+msgstr "1.5 秒"
+
+msgid "2 seconds"
+msgstr "2 秒"
+
+msgid "Left and right"
+msgstr "左右"
+
+msgid "Top and bottom"
+msgstr "上下"
+
+msgid "All sides"
+msgstr "すべての辺"
+
+msgid "An eighth of the screen"
+msgstr "画面の 8 分の 1"
+
+msgid "48 pixels"
+msgstr "48 ピクセル"
+
+msgid "100 pixels"
+msgstr "100 ピクセル"
+
+msgid "Line (under the icon)"
+msgstr "線 (アイコンの下)"
+
+msgid "Outline (around the icon)"
+msgstr "輪郭 (アイコンの周り)"
+
+msgid "Dot (bottom left)"
+msgstr "点 (左下)"
+
+msgid "Manual: click to focus"
+msgstr "手動: クリックでフォーカス"
+
+msgid "Auto: focus follows the pointer"
+msgstr "自動: フォーカスがポインターに追従"
+
+msgid "10 ms"
+msgstr "10 ミリ秒"
+
+msgid "350 ms"
+msgstr "350 ミリ秒"
+
+msgid "800 ms"
+msgstr "800 ミリ秒"
+
+msgid "Classic (Window Maker's paper clip)"
+msgstr "クラシック (Window Maker のクリップ)"
+
+msgid "Grid (the workspaces as squares)"
+msgstr "グリッド (ワークスペースを四角で)"
+
+msgid "Natural: the content follows the fingers"
+msgstr "ナチュラル: 内容が指に追従"
+
+msgid "Traditional: the other way, as a mouse wheel"
+msgstr "従来: 逆方向、マウスホイールと同じ"
+
+msgid "At once (no hold)"
+msgstr "すぐに (長押し不要)"
+
+msgid "As the system (LANG)"
+msgstr "システムに従う (LANG)"
+
+msgid "freedesktop"
+msgstr "freedesktop"
+
+msgid "The top left corner"
+msgstr "左上隅"
+
+msgid "Right of the Clip"
+msgstr "Clip の右"
+
+msgid "Under the Clip"
+msgstr "Clip の下"
+
+msgid "Diagonal from the Clip"
+msgstr "Clip の斜め"
+
+msgid "Two tiles to the right"
+msgstr "右へ 2 タイル"
+
+msgid "Two tiles down"
+msgstr "下へ 2 タイル"
+
+msgid "Window Handling Preferences"
+msgstr "ウィンドウ操作の設定"
+
+msgid "Maximizing, snapping and moving windows."
+msgstr "ウィンドウの最大化・スナップ・移動。"
+
+msgid "Window Focus Preferences"
+msgstr "ウィンドウフォーカスの設定"
+
+msgid "How windows get the keyboard focus."
+msgstr "ウィンドウがキーボードフォーカスを得る方法。"
+
+msgid "Workspace Preferences"
+msgstr "ワークスペースの設定"
+
+msgid "Workspace options: where the name of a workspace shows."
+msgstr "ワークスペースの設定: ワークスペース名の表示位置。"
+
+msgid "Hot Corner Shortcut Preferences"
+msgstr "ホットコーナーの設定"
+
+msgid "Actions when the pointer rests in a corner."
+msgstr "ポインターを隅に置いたときの動作。"
+
+msgid "Menu Preferences"
+msgstr "メニューの設定"
+
+msgid "The window list, submenus and scrolling of menus."
+msgstr "ウィンドウ一覧、サブメニュー、スクロール。"
+
+msgid "Applications Menu Definition"
+msgstr "アプリケーションメニューの定義"
+
+msgid "Dock Preferences"
+msgstr "ドックの設定"
+
+msgid "The Dock and the Clip, and how they show."
+msgstr "Dock と Clip の表示。"
+
+msgid "Icon Preferences"
+msgstr "アイコンの設定"
+
+msgid "Where the appicons of applications not in the dock line up."
+msgstr "ドックにないアプリケーションのアイコンが並ぶ場所。"
+
+msgid "Displays"
+msgstr "ディスプレイ"
+
+msgid "Arrange the monitors, their resolution and scale."
+msgstr "モニターの配置、解像度、スケール。"
+
+msgid "Appearance Preferences"
+msgstr "外観の設定"
+
+msgid "Textures and Colors"
+msgstr "テクスチャと色"
+
+msgid "Textures and colors of title bars, menus and icons."
+msgstr "タイトルバー・メニュー・アイコンのテクスチャと色。"
+
+msgid "Themes"
+msgstr "テーマ"
+
+msgid "Font Preferences"
+msgstr "フォントの設定"
+
+msgid "The fonts of titles, menus and the rest."
+msgstr "タイトル、メニューなどのフォント。"
+
+msgid "Mouse Preferences"
+msgstr "マウスの設定"
+
+msgid "Pointer speed, buttons and the wheel."
+msgstr "ポインターの速度、ボタン、ホイール。"
+
+msgid "Touchpad and Gestures"
+msgstr "タッチパッドとジェスチャー"
+
+msgid "Tapping, scrolling and gestures."
+msgstr "タップ、スクロール、ジェスチャー。"
+
+msgid "Touchscreen Preferences"
+msgstr "タッチスクリーンの設定"
+
+msgid "Scrolling and the on-screen keyboard."
+msgstr "スクロールとスクリーンキーボード。"
+
+msgid "Keyboard Preferences"
+msgstr "キーボードの設定"
+
+msgid "Layouts, switching between them and key repeat."
+msgstr "配列、切り替え、キーリピート。"
+
+msgid "Other Configurations"
+msgstr "その他の設定"
+
+msgid "Keyboard Shortcut Preferences"
+msgstr "キーボードショートカットの設定"
+
+msgid "Keys for the actions and your own commands."
+msgstr "操作と独自コマンドのキー。"
+
+msgid "Search Path Preferences"
+msgstr "検索パスの設定"
+
+msgid "Extra folders for icons and pictures."
+msgstr "アイコンと画像を探す追加のフォルダー。"
+
+msgid "Expert User Preferences"
+msgstr "上級ユーザーの設定"
+
+msgid "Options for people who know what they are doing."
+msgstr "内容を理解している人向けのオプション。"
+
+msgid "Window Handling"
+msgstr "ウィンドウ操作"
+
+msgid "Window Focus"
+msgstr "フォーカス"
+
+msgid "Workspace"
+msgstr "ワークスペース"
+
+msgid "Hot Corner Shortcut"
+msgstr "ホットコーナー"
+
+msgid "Menu"
+msgstr "メニュー"
+
+msgid "Dock"
+msgstr "ドック"
+
+msgid "Icon"
+msgstr "アイコン"
+
+msgid "Appearance"
+msgstr "外観"
+
+msgid "Font"
+msgstr "フォント"
+
+msgid "Mouse"
+msgstr "マウス"
+
+msgid "Touchscreen"
+msgstr "タッチスクリーン"
+
+msgid "Keyboard"
+msgstr "キーボード"
+
+msgid "Keyboard Shortcut"
+msgstr "ショートカット"
+
+msgid "Search Path"
+msgstr "検索パス"
+
+msgid "Expert User"
+msgstr "上級"
+
+msgid "Language (every program shows it when saved)"
+msgstr "言語 (保存すると全プログラムに反映)"
+
+msgid "Language"
+msgstr "言語"
+
+msgid "...do not cover the dock"
+msgstr "...ドックを覆わない"
+
+msgid "When maximizing"
+msgstr "最大化するとき"
+
+msgid "...do not cover the icons"
+msgstr "...アイコンを覆わない"
+
+msgid "Snap to the edges: halves, corners: quarters, top: maximized"
+msgstr "端に吸着: 半分、隅: 4 分の 1、上: 最大化"
+
+msgid "When dragging"
+msgstr "ドラッグするとき"
+
+msgid "Space between snapped windows"
+msgstr "吸着したウィンドウの間隔"
+
+msgid "Place new windows"
+msgstr "新しいウィンドウの配置"
+
+msgid "New windows"
+msgstr "新しいウィンドウ"
+
+msgid "Placing starts at"
+msgstr "配置の開始位置"
+
+msgid "Open them on the monitor"
+msgstr "表示するモニター"
+
+msgid "Position of the workspace name"
+msgstr "ワークスペース名の位置"
+
+msgid "Workspace Name Display"
+msgstr "ワークスペース名の表示"
+
+msgid "The window list shows"
+msgstr "ウィンドウ一覧の表示内容"
+
+msgid "Window List"
+msgstr "ウィンドウ一覧"
+
+msgid "Longest entry"
+msgstr "項目の最大長"
+
+msgid "Mark the docked applications that run"
+msgstr "実行中のドックアプリに印を付ける"
+
+msgid "Docked applications"
+msgstr "ドックのアプリケーション"
+
+msgid "Show the arrows of icons out of sight"
+msgstr "見えないアイコンの矢印を表示"
+
+msgid "How the arrows show"
+msgstr "矢印の表示方法"
+
+msgid "Animations (windows to their icons, icons sliding, pieces flying)"
+msgstr "アニメーション (ウィンドウからアイコンへ、アイコンのスライド、破片)"
+
+msgid "Animations"
+msgstr "アニメーション"
+
+msgid "Superfluous (an icon removed from the dock explodes)"
+msgstr "余計な演出 (ドックから外したアイコンが爆発)"
+
+msgid "An icon removed from the dock (with Superfluous)"
+msgstr "ドックから外したアイコン (余計な演出時)"
+
+msgid "Icon speed (sliding, docks in and out, windows to icons)"
+msgstr "アイコンの速度 (スライド、ドックの出入り、ウィンドウからアイコン)"
+
+msgid "Shade speed (a window rolled up)"
+msgstr "シェードの速度 (ウィンドウを巻き上げる)"
+
+msgid "Wrap to the first workspace after the last one"
+msgstr "最後の次は最初のワークスペースへ"
+
+msgid "Workspaces"
+msgstr "ワークスペース"
+
+msgid "Make a new workspace past the last one"
+msgstr "最後の先に新しいワークスペースを作る"
+
+msgid "Do not change workspace dragging windows to the edge"
+msgstr "ウィンドウを端へドラッグしてもワークスペースを変えない"
+
+msgid "Start on the workspace last left (otherwise on the first)"
+msgstr "最後に使ったワークスペースで開始する（オフなら最初のワークスペース）"
+
+msgid "Applications dock"
+msgstr "アプリケーションドック"
+
+msgid "Showing"
+msgstr "表示"
+
+msgid "Workspaces dock (the Clip)"
+msgstr "ワークスペースドック (Clip)"
+
+msgid "A hidden dock shows after"
+msgstr "隠れたドックが現れるまで"
+
+msgid "and hides again after"
+msgstr "再び隠れるまで"
+
+msgid "Applications dock on the monitor"
+msgstr "アプリケーションドックのモニター"
+
+msgid "Monitor"
+msgstr "モニター"
+
+msgid "Workspaces dock on the monitor"
+msgstr "ワークスペースドックのモニター"
+
+msgid "No workspaces dock (the Clip)"
+msgstr "ワークスペースドック (Clip) なし"
+
+msgid "Workspaces dock"
+msgstr "ワークスペースドック"
+
+msgid "A dark line around the application icons (light themes)"
+msgstr "アプリアイコンの周りに暗い線 (明るいテーマ)"
+
+msgid "An icon bounces when its application starts"
+msgstr "アプリケーション起動時にアイコンが跳ねる"
+
+msgid "Its icon"
+msgstr "アイコン"
+
+msgid "Show the workspace name on it"
+msgstr "ワークスペース名を表示"
+
+msgid "Dynamic workspaces (made and removed as needed)"
+msgstr "動的ワークスペース (必要に応じて作成・削除)"
+
+msgid "Miniaturizing: a window goes to its icon as"
+msgstr "最小化: ウィンドウがアイコンになる演出"
+
+msgid "New windows grow from their middle"
+msgstr "新しいウィンドウを中央から広げる"
+
+msgid "Size of the icons"
+msgstr "アイコンのサイズ"
+
+msgid "Icon yard"
+msgstr "アイコン置き場"
+
+msgid "No sounds"
+msgstr "サウンドなし"
+
+msgid "Sounds"
+msgstr "サウンド"
+
+msgid "Sound theme"
+msgstr "サウンドテーマ"
+
+msgid "Open programs (not in a dock) line up from the"
+msgstr "開いているプログラム (ドック外) の並び始め"
+
+msgid "Workspace background"
+msgstr "ワークスペースの背景"
+
+msgid "Interface (every program)"
+msgstr "インターフェース (すべてのプログラム)"
+
+msgid "System fonts"
+msgstr "システムフォント"
+
+msgid "Interface, bold (titles of panels)"
+msgstr "インターフェース太字 (パネルのタイトル)"
+
+msgid "Monospace (terminals)"
+msgstr "等幅 (端末)"
+
+msgid "Window titles"
+msgstr "ウィンドウのタイトル"
+
+msgid "Fonts"
+msgstr "フォント"
+
+msgid "Main menu titles"
+msgstr "メインメニューのタイトル"
+
+msgid "Main menu entries"
+msgstr "メインメニューの項目"
+
+msgid "Other menu titles (docks, windows)"
+msgstr "ほかのメニューのタイトル (ドック、ウィンドウ)"
+
+msgid "Other menu entries (docks, windows)"
+msgstr "ほかのメニューの項目 (ドック、ウィンドウ)"
+
+msgid "Workspace name (when it changes)"
+msgstr "ワークスペース名 (切り替え時)"
+
+msgid "Other elements"
+msgstr "その他の要素"
+
+msgid "Window switcher (Alt+Tab) title"
+msgstr "ウィンドウ切り替え (Alt+Tab) のタイトル"
+
+msgid "Workspace map names"
+msgstr "ワークスペースマップの名前"
+
+msgid "Position and size while moving"
+msgstr "移動中の位置とサイズ"
+
+msgid "Speed (2 the usual)"
+msgstr "速度 (2 が標準)"
+
+msgid "Pointer"
+msgstr "ポインター"
+
+msgid "Acceleration"
+msgstr "加速"
+
+msgid "Double click"
+msgstr "ダブルクリック"
+
+msgid "Left handed (the buttons swapped)"
+msgstr "左利き (ボタンを入れ替え)"
+
+msgid "Natural scrolling (the content follows the wheel)"
+msgstr "ナチュラルスクロール (内容がホイールに追従)"
+
+msgid "Both buttons together are the middle one"
+msgstr "両ボタン同時押しで中ボタン"
+
+msgid "Key held to move windows with the mouse (Mod)"
+msgstr "マウスでウィンドウを動かすときに押すキー (Mod)"
+
+msgid "Moving windows"
+msgstr "ウィンドウの移動"
+
+msgid "Left button"
+msgstr "左ボタン"
+
+msgid "Buttons on the desktop"
+msgstr "デスクトップ上のボタン"
+
+msgid "Middle button"
+msgstr "中ボタン"
+
+msgid "Right button"
+msgstr "右ボタン"
+
+msgid "Backward button"
+msgstr "戻るボタン"
+
+msgid "Forward button"
+msgstr "進むボタン"
+
+msgid "The buttons and the wheel do nothing on the desktop"
+msgstr "デスクトップ上ではボタンとホイールは何もしない"
+
+msgid "Wheel"
+msgstr "ホイール"
+
+msgid "Wheel on the desktop"
+msgstr "デスクトップ上のホイール"
+
+msgid "Wheel tilted"
+msgstr "ホイールの傾き"
+
+msgid "Touchpad"
+msgstr "タッチパッド"
+
+msgid "Tap to click (two fingers: right, three: middle)"
+msgstr "タップでクリック (2本指: 右、3本: 中)"
+
+msgid "Tap, then touch again and move to drag"
+msgstr "タップしてもう一度触れて動かすとドラッグ"
+
+msgid "Lifting the finger while dragging does not drop"
+msgstr "ドラッグ中に指を離してもドロップしない"
+
+msgid "Off while typing"
+msgstr "入力中は無効"
+
+msgid "Natural scrolling (the content follows the fingers)"
+msgstr "ナチュラルスクロール (内容が指に追従)"
+
+msgid "Scrolling and clicking"
+msgstr "スクロールとクリック"
+
+msgid "Scroll with"
+msgstr "スクロール方法"
+
+msgid "Right click by pressing"
+msgstr "右クリックの方法"
+
+msgid "Three fingers sideways"
+msgstr "3本指で左右"
+
+msgid "Gestures"
+msgstr "ジェスチャー"
+
+msgid "Three fingers up"
+msgstr "3本指で上"
+
+msgid "Three fingers down"
+msgstr "3本指で下"
+
+msgid "Four fingers sideways"
+msgstr "4本指で左右"
+
+msgid "Pinch in"
+msgstr "ピンチイン"
+
+msgid "Pinch out"
+msgstr "ピンチアウト"
+
+msgid "Dragging and two fingers scroll"
+msgstr "ドラッグと2本指のスクロール"
+
+msgid "Scrolling"
+msgstr "スクロール"
+
+msgid "Hold a dock or its icons before they move"
+msgstr "ドックやアイコンを動かす前の長押し"
+
+msgid "Docks"
+msgstr "ドック"
+
+msgid "Show the virtual keyboard"
+msgstr "仮想キーボードを表示"
+
+msgid "Virtual keyboard"
+msgstr "仮想キーボード"
+
+msgid "Where it shows"
+msgstr "表示位置"
+
+msgid "How it comes and goes"
+msgstr "出入りの方法"
+
+msgid "Its keys"
+msgstr "キー配列"
+
+msgid "Layouts"
+msgstr "配列"
+
+msgid "Layout"
+msgstr "配列"
+
+msgid "Variants"
+msgstr "バリアント"
+
+msgid "Model"
+msgstr "モデル"
+
+msgid "Options"
+msgstr "オプション"
+
+msgid "Delay before repeating"
+msgstr "リピートまでの遅延"
+
+msgid "Key repeat"
+msgstr "キーリピート"
+
+msgid "Repeats a second"
+msgstr "1秒あたりのリピート数"
+
+msgid "Do not confirm killing applications"
+msgstr "アプリケーションの強制終了を確認しない"
+
+msgid "Expert options"
+msgstr "上級オプション"
+
+msgid "Open applications menu"
+msgstr "アプリケーションメニューを開く"
+
+msgid "Open window list menu"
+msgstr "ウィンドウ一覧メニューを開く"
+
+msgid "Open window commands menu"
+msgstr "ウィンドウ操作メニューを開く"
+
+msgid "Miniaturize active window"
+msgstr "アクティブウィンドウを最小化"
+
+msgid "Hide active application"
+msgstr "アクティブなアプリケーションを隠す"
+
+msgid "Maximize active window"
+msgstr "アクティブウィンドウを最大化"
+
+msgid "Shade active window"
+msgstr "アクティブウィンドウをシェード"
+
+msgid "Close active window"
+msgstr "アクティブウィンドウを閉じる"
+
+msgid "Move/Resize active window"
+msgstr "アクティブウィンドウを移動/サイズ変更"
+
+msgid "Select active window"
+msgstr "アクティブウィンドウを選択"
+
+msgid "Open the workspace map"
+msgstr "ワークスペースマップを開く"
+
+msgid "Switch to next workspace"
+msgstr "次のワークスペースへ"
+
+msgid "Switch to previous workspace"
+msgstr "前のワークスペースへ"
+
+msgid "Move window to next workspace"
+msgstr "ウィンドウを次のワークスペースへ移動"
+
+msgid "Move window to previous workspace"
+msgstr "ウィンドウを前のワークスペースへ移動"
+
+msgid "Switch to workspace 1"
+msgstr "ワークスペース 1 へ切り替え"
+
+msgid "Switch to workspace 2"
+msgstr "ワークスペース 2 へ切り替え"
+
+msgid "Switch to workspace 3"
+msgstr "ワークスペース 3 へ切り替え"
+
+msgid "Switch to workspace 4"
+msgstr "ワークスペース 4 へ切り替え"
+
+msgid "Switch to workspace 5"
+msgstr "ワークスペース 5 へ切り替え"
+
+msgid "Switch to workspace 6"
+msgstr "ワークスペース 6 へ切り替え"
+
+msgid "Switch to workspace 7"
+msgstr "ワークスペース 7 へ切り替え"
+
+msgid "Switch to workspace 8"
+msgstr "ワークスペース 8 へ切り替え"
+
+msgid "Switch to workspace 9"
+msgstr "ワークスペース 9 へ切り替え"
+
+msgid "Switch to workspace 10"
+msgstr "ワークスペース 10 へ切り替え"
+
+msgid "Move window to workspace 1"
+msgstr "ウィンドウをワークスペース 1 へ移動"
+
+msgid "Move window to workspace 2"
+msgstr "ウィンドウをワークスペース 2 へ移動"
+
+msgid "Move window to workspace 3"
+msgstr "ウィンドウをワークスペース 3 へ移動"
+
+msgid "Move window to workspace 4"
+msgstr "ウィンドウをワークスペース 4 へ移動"
+
+msgid "Move window to workspace 5"
+msgstr "ウィンドウをワークスペース 5 へ移動"
+
+msgid "Move window to workspace 6"
+msgstr "ウィンドウをワークスペース 6 へ移動"
+
+msgid "Move window to workspace 7"
+msgstr "ウィンドウをワークスペース 7 へ移動"
+
+msgid "Move window to workspace 8"
+msgstr "ウィンドウをワークスペース 8 へ移動"
+
+msgid "Move window to workspace 9"
+msgstr "ウィンドウをワークスペース 9 へ移動"
+
+msgid "Move window to workspace 10"
+msgstr "ウィンドウをワークスペース 10 へ移動"
+
+msgid "The icon yard"
+msgstr "アイコン置き場"
+
+msgid "The workspace map shows what the windows show"
+msgstr "ワークスペースマップにウィンドウの内容を表示"
+
+msgid "Frame every window, even those that draw their own title bar"
+msgstr "独自のタイトルバーを描くウィンドウも含めて枠を付ける"
+
+msgid "Raise active window"
+msgstr "アクティブウィンドウを前面へ"
+
+msgid "Lower active window"
+msgstr "アクティブウィンドウを背面へ"
+
+msgid "Raise/Lower active window"
+msgstr "アクティブウィンドウを前面/背面へ"
+
+msgid "Keep active window on top"
+msgstr "アクティブウィンドウを常に手前"
+
+msgid "Keep active window at bottom"
+msgstr "アクティブウィンドウを常に奥"
+
+msgid "Make active window omnipresent"
+msgstr "アクティブウィンドウを全ワークスペースに表示"
+
+msgid "Focus next window"
+msgstr "次のウィンドウにフォーカス"
+
+msgid "Focus previous window"
+msgstr "前のウィンドウにフォーカス"
+
+msgid "Focus the window to the left"
+msgstr "左のウィンドウにフォーカス"
+
+msgid "Focus the window to the right"
+msgstr "右のウィンドウにフォーカス"
+
+msgid "Focus the window above"
+msgstr "上のウィンドウにフォーカス"
+
+msgid "Focus the window below"
+msgstr "下のウィンドウにフォーカス"
+
+msgid "Maximize active window horizontally"
+msgstr "アクティブウィンドウを横に最大化"
+
+msgid "Maximize active window vertically"
+msgstr "アクティブウィンドウを縦に最大化"
+
+msgid "Maximize active window left half"
+msgstr "アクティブウィンドウを左半分に最大化"
+
+msgid "Maximize active window right half"
+msgstr "アクティブウィンドウを右半分に最大化"
+
+msgid "Maximize active window top half"
+msgstr "アクティブウィンドウを上半分に最大化"
+
+msgid "Maximize active window bottom half"
+msgstr "アクティブウィンドウを下半分に最大化"
+
+msgid "Maximize active window top left corner"
+msgstr "アクティブウィンドウを左上に最大化"
+
+msgid "Maximize active window top right corner"
+msgstr "アクティブウィンドウを右上に最大化"
+
+msgid "Maximize active window bottom left corner"
+msgstr "アクティブウィンドウを左下に最大化"
+
+msgid "Maximize active window bottom right corner"
+msgstr "アクティブウィンドウを右下に最大化"
+
+msgid "Maximus: tiled maximization"
+msgstr "Maximus: タイル状の最大化"
+
+msgid "Center active window"
+msgstr "アクティブウィンドウを中央へ"
+
+msgid "Hide other applications"
+msgstr "ほかのアプリケーションを隠す"
+
+msgid "Miniaturize all windows"
+msgstr "すべてのウィンドウを最小化"
+
+msgid "Launch new instance of application"
+msgstr "アプリケーションの新しいインスタンスを起動"
+
+msgid "Switch to last used workspace"
+msgstr "最後に使ったワークスペースへ"
+
+msgid "Move window to last used workspace"
+msgstr "ウィンドウを最後に使ったワークスペースへ移動"
+
+msgid "Move window to the next monitor"
+msgstr "ウィンドウを次のモニターへ移動"
+
+msgid "Move window to the previous monitor"
+msgstr "ウィンドウを前のモニターへ移動"
+
+msgid "Switch to the next monitor"
+msgstr "次のモニターへ切り替え"
+
+msgid "Raise/Lower the Dock"
+msgstr "ドックを前面/背面へ"
+
+msgid "Raise/Lower the Clip"
+msgstr "Clip を前面/背面へ"
+
+msgid "Shortcut for window 1"
+msgstr "ウィンドウ 1 のショートカット"
+
+msgid "Shortcut for window 2"
+msgstr "ウィンドウ 2 のショートカット"
+
+msgid "Shortcut for window 3"
+msgstr "ウィンドウ 3 のショートカット"
+
+msgid "Shortcut for window 4"
+msgstr "ウィンドウ 4 のショートカット"
+
+msgid "Shortcut for window 5"
+msgstr "ウィンドウ 5 のショートカット"
+
+msgid "Shortcut for window 6"
+msgstr "ウィンドウ 6 のショートカット"
+
+msgid "Shortcut for window 7"
+msgstr "ウィンドウ 7 のショートカット"
+
+msgid "Shortcut for window 8"
+msgstr "ウィンドウ 8 のショートカット"
+
+msgid "Shortcut for window 9"
+msgstr "ウィンドウ 9 のショートカット"
+
+msgid "Shortcut for window 10"
+msgstr "ウィンドウ 10 のショートカット"
+
+msgid "Mark the window (then its key)"
+msgstr "ウィンドウに印を付ける (続けてキー)"
+
+msgid "Unmark the window"
+msgstr "ウィンドウの印を外す"
+
+msgid "Jump to a marked window"
+msgstr "印を付けたウィンドウへ移動"
+
+msgid "Bring a marked window here"
+msgstr "印を付けたウィンドウをここへ"
+
+msgid "Swap with a marked window"
+msgstr "印を付けたウィンドウと入れ替え"
+
+msgid "Run a command"
+msgstr "コマンドを実行"
+
+msgid "Exit Waymaker"
+msgstr "Waymaker を終了"
+
+msgid "Switch to the next keyboard layout"
+msgstr "次のキーボード配列へ切り替え"
+
+msgid "Capture the screen"
+msgstr "画面をキャプチャ"
+
+msgid "Capture the active window"
+msgstr "アクティブウィンドウをキャプチャ"
+
+msgid "Capture a part of the screen"
+msgstr "画面の一部をキャプチャ"
+
+msgid "Input focus"
+msgstr "入力フォーカス"
+
+msgid "Input Focus Mode"
+msgstr "入力フォーカスのモード"
+
+msgid "Raise the window the pointer focused after"
+msgstr "ポインターでフォーカスしたウィンドウを前面へ出すまで"
+
+msgid "Automatic Window Raise Delay"
+msgstr "自動で前面へ出す遅延"
+
+msgid "Do not let applications receive the click used to focus windows"
+msgstr "フォーカス用のクリックをアプリケーションに渡さない"
+
+msgid "Focus"
+msgstr "フォーカス"
+
+msgid "Automatically focus new windows"
+msgstr "新しいウィンドウに自動でフォーカス"
+
+msgid "Raise window when switching focus with keyboard"
+msgstr "キーボードでフォーカスを移したら前面へ"
+
+msgid "Move the window itself (else an outline)"
+msgstr "ウィンドウ自体を移動 (でなければ輪郭)"
+
+msgid "Opaque Move/Resize"
+msgstr "不透明な移動/サイズ変更"
+
+msgid "Resize the window itself (else an outline)"
+msgstr "ウィンドウ自体をサイズ変更 (でなければ輪郭)"
+
+msgid "...also by keyboard"
+msgstr "...キーボードでも"
+
+msgid "Position shown while moving"
+msgstr "移動中に位置を表示"
+
+msgid "Size shown while resizing"
+msgstr "サイズ変更中にサイズを表示"
+
+msgid "Edge resistance"
+msgstr "端の抵抗"
+
+msgid "Edge Resistance"
+msgstr "端の抵抗"
+
+msgid "Attract to the edges instead of resisting"
+msgstr "抵抗せずに端へ引き寄せる"
+
+msgid "Mod+Wheel resizes the window by"
+msgstr "Mod+ホイールでのサイズ変更量"
+
+msgid "Mod+Wheel"
+msgstr "Mod+ホイール"
+
+msgid "Dragging a maximized window"
+msgstr "最大化したウィンドウのドラッグ"
+
+msgid "Enable Hot Corners"
+msgstr "ホットコーナーを有効にする"
+
+msgid "Hot Corners"
+msgstr "ホットコーナー"
+
+msgid "The pointer rests in the corner"
+msgstr "ポインターが隅で止まる時間"
+
+msgid "The corner is"
+msgstr "隅の大きさ"
+
+msgid "The corners of"
+msgstr "対象の隅"
+
+msgid "Actions"
+msgstr "動作"
+
+msgid "Hot Corner Actions"
+msgstr "ホットコーナーの動作"
+
+msgid "No applications dock"
+msgstr "アプリケーションドックなし"
+
+msgid "Autocollapse: its icons hide after the pointer left"
+msgstr "自動折りたたみ: ポインターが離れたらアイコンを隠す"
+
+msgid "Workspaces dock delays"
+msgstr "ワークスペースドックの遅延"
+
+msgid "Autocollapse: they show after the pointer rests"
+msgstr "自動折りたたみ: ポインターが止まると表示"
+
+msgid "Raised under the pointer: after"
+msgstr "ポインター下で前面へ: 遅延"
+
+msgid "Lowered after the pointer left"
+msgstr "ポインターが離れたら背面へ"
+
+msgid "Speed"
+msgstr "速度"
+
+msgid "Menu Scrolling"
+msgstr "メニューのスクロール"
+
+msgid "Scroll off-screen menus when the pointer is moved over them"
+msgstr "画面外のメニューをポインターでスクロール"
+
+msgid "Always open submenus inside the screen, instead of scrolling"
+msgstr "サブメニューをスクロールせず常に画面内に開く"
+
+msgid "Line up a submenu with the top of its menu (else with its entry)"
+msgstr "サブメニューをメニューの上端に揃える (でなければ項目に)"
+
+msgid "Submenu Alignment"
+msgstr "サブメニューの配置"
+
+msgid "Use h/j/k/l keys to select menu options"
+msgstr "h/j/k/l キーでメニューを選択"
+
+msgid "Keyboard and mouse"
+msgstr "キーボードとマウス"
+
+msgid "A left or right click on the workspace closes the root menu"
+msgstr "デスクトップの左右クリックでルートメニューを閉じる"
+
+msgid "A single click starts a docked application (else a double click)"
+msgstr "シングルクリックでドックのアプリを起動 (でなければダブルクリック)"
+
+msgid "Docked icons"
+msgstr "ドックのアイコン"
+
+msgid "Show a balloon with the whole title of a narrow title bar"
+msgstr "狭いタイトルバーの完全なタイトルを吹き出しで表示"
+
+msgid "Balloons"
+msgstr "吹き出し"
+
+msgid "Show a balloon with the name of an application over its icon"
+msgstr "アイコン上にアプリケーション名の吹き出しを表示"
+
+msgid "Show balloons with help over the Dock and the Clip"
+msgstr "ドックと Clip にヘルプの吹き出しを表示"
+
+msgid "Bounce the icon of an application asking for attention"
+msgstr "注意を求めるアプリのアイコンを跳ねさせる"
+
+msgid "Icon bouncing"
+msgstr "アイコンのバウンド"
+
+msgid "Raise a lowered Dock while its icons bounce"
+msgstr "アイコンが跳ねている間は背面のドックを前面へ"
+
+msgid "Keep free a border along"
+msgstr "空けておく境界"
+
+msgid "Workspace border"
+msgstr "ワークスペースの境界"
+
+msgid "Its width"
+msgstr "幅"
+
+msgid "Cycle all windows from all workspaces"
+msgstr "全ワークスペースのウィンドウを巡回"
+
+msgid "Switching windows"
+msgstr "ウィンドウの切り替え"
+
+msgid "Ignore minimized windows when cycling"
+msgstr "巡回時に最小化ウィンドウを無視"
+
+msgid "Cycle windows only on the monitor under the pointer"
+msgstr "ポインター下のモニターのウィンドウだけ巡回"
+
+msgid "Show the switch panel when cycling windows"
+msgstr "巡回時に切り替えパネルを表示"
+
+msgid "The wheel over a window gives it the focus"
+msgstr "ウィンドウ上のホイールでフォーカス"
+
+msgid "Distance from an edge to begin window snap"
+msgstr "吸着が始まる端からの距離"
+
+msgid "Snapping"
+msgstr "吸着"
+
+msgid "Distance from a corner to begin window snap"
+msgstr "吸着が始まる隅からの距離"
+
+msgid "Snapping to the top makes the window full screen"
+msgstr "上に吸着すると全画面"
+
+msgid "Move half-maximized windows between monitors"
+msgstr "半分最大化したウィンドウをモニター間で移動"
+
+msgid "Half-maximized windows"
+msgstr "半分最大化したウィンドウ"
+
+msgid "The opposite half key restores the window"
+msgstr "反対側の半分のキーで元に戻す"
+
+msgid "Move the pointer with half-maximized windows"
+msgstr "半分最大化したウィンドウとともにポインターを移動"
+
+
+msgid "Windows"
+msgstr "ウィンドウ"
+
+msgid "Open dialogs in the workspace of their window"
+msgstr "ダイアログを親ウィンドウのワークスペースに開く"
+
+msgid "Show the applications' icons in the window list"
+msgstr "ウィンドウ一覧にアプリのアイコンを表示"
+
+msgid "The marks of the applications"
+msgstr "アプリケーションの印"
+
+msgid "Running applications"
+msgstr "実行中のアプリケーション"
+
+msgid "Glow (0: off)"
+msgstr "グロー (0: オフ)"
+
+msgid "Wrap the Dock's icons around the screen edges"
+msgstr "ドックのアイコンを画面端で折り返す"
+
+msgid "Save the session (the running applications) when quitting"
+msgstr "終了時にセッション (実行中のアプリ) を保存"
+
+msgid "Session"
+msgstr "セッション"
+
+msgid "Icon search paths"
+msgstr "アイコンの検索パス"
+
+msgid "Icon Search Paths"
+msgstr "アイコンの検索パス"
+
+msgid "Pixmap search paths"
+msgstr "画像の検索パス"
+
+msgid "Pixmap Search Paths"
+msgstr "画像の検索パス"
+
+msgid "Custom shortcuts"
+msgstr "カスタムショートカット"
+
+msgid "Theme font"
+msgstr "テーマのフォント"
+
+msgid "pixels"
+msgstr "ピクセル"
+
+msgid "a second"
+msgstr "回/秒"
+
+msgid "Default"
+msgstr "既定"
+
+msgid "Left"
+msgstr "左"
+
+msgid "Middle"
+msgstr "中"
+
+msgid "Right"
+msgstr "右"
+
+msgid "Back"
+msgstr "戻る"
+
+msgid "Forward"
+msgstr "進む"
+
+msgid "Double tap"
+msgstr "ダブルタップ"
+
+msgid "Left button pressed"
+msgstr "左ボタンを押した"
+
+msgid "Middle button pressed"
+msgstr "中ボタンを押した"
+
+msgid "Right button pressed"
+msgstr "右ボタンを押した"
+
+msgid "Back button pressed"
+msgstr "戻るボタンを押した"
+
+msgid "Forward button pressed"
+msgstr "進むボタンを押した"
+
+msgid "A button pressed"
+msgstr "ボタンを押した"
+
+msgid "Wheel up"
+msgstr "ホイール上"
+
+msgid "Wheel down"
+msgstr "ホイール下"
+
+msgid "Wheel left"
+msgstr "ホイール左"
+
+msgid "Wheel right"
+msgstr "ホイール右"
+
+msgid "Scrolling up"
+msgstr "上へスクロール"
+
+msgid "Scrolling down"
+msgstr "下へスクロール"
+
+msgid "Scrolling left"
+msgstr "左へスクロール"
+
+msgid "Scrolling right"
+msgstr "右へスクロール"
+
+msgid "Double tap on the target (within %ld ms)"
+msgstr "ターゲット上でダブルタップ (%ld ミリ秒以内)"
+
+msgid "Double tap (within %ld ms)"
+msgstr "ダブルタップ (%ld ミリ秒以内)"
+
+msgid "Double click on the target (within %ld ms)"
+msgstr "ターゲット上でダブルクリック (%ld ミリ秒以内)"
+
+msgid "Double click (within %ld ms)"
+msgstr "ダブルクリック (%ld ミリ秒以内)"
+
+msgid "Tap"
+msgstr "タップ"
+
+msgid "Try it"
+msgstr "試す"
+
+msgid "Click, double click, turn the wheel in the box."
+msgstr "枠内でクリック、ダブルクリック、ホイールを回してください。"
+
+msgid "Tap, double tap, scroll with the fingers in the box."
+msgstr "枠内でタップ、ダブルタップ、指でスクロールしてください。"
+
+msgid "Tap and double tap the box; touch the field to type."
+msgstr "枠をタップ、ダブルタップ。入力欄に触れると入力できます。"
+
+msgid "Show the Keyboard"
+msgstr "キーボードを表示"
+
+msgid "Top right corner"
+msgstr "右上隅"
+
+msgid "Bottom left corner"
+msgstr "左下隅"
+
+msgid "Bottom right corner"
+msgstr "右下隅"
+
+msgid "Nothing"
+msgstr "何もしない"
+
+msgid "Workspace map"
+msgstr "ワークスペースマップ"
+
+msgid "Window list"
+msgstr "ウィンドウ一覧"
+
+msgid "Workspaces menu"
+msgstr "ワークスペースメニュー"
+
+msgid "Show all windows"
+msgstr "すべてのウィンドウを表示"
+
+msgid "Hide the other applications"
+msgstr "ほかのアプリケーションを隠す"
+
+msgid "Run a command..."
+msgstr "コマンドを実行..."
+
+msgid "Add"
+msgstr "追加"
+
+msgid "Remove"
+msgstr "削除"
+
+msgid "Title bar of the focused window"
+msgstr "フォーカスウィンドウのタイトルバー"
+
+msgid "Title bar of the other windows"
+msgstr "ほかのウィンドウのタイトルバー"
+
+msgid "Title bar of the window of a focused dialog"
+msgstr "フォーカス中のダイアログの親ウィンドウのタイトルバー"
+
+msgid "Resize bar"
+msgstr "サイズ変更バー"
+
+msgid "Title of the menus"
+msgstr "メニューのタイトル"
+
+msgid "Entries of the menus"
+msgstr "メニューの項目"
+
+msgid "Icons (the Dock, the yard)"
+msgstr "アイコン (ドック、置き場)"
+
+msgid "The theme's"
+msgstr "テーマのもの"
+
+msgid "Solid"
+msgstr "単色"
+
+msgid "Horizontal gradient"
+msgstr "水平グラデーション"
+
+msgid "Vertical gradient"
+msgstr "垂直グラデーション"
+
+msgid "Diagonal gradient"
+msgstr "斜めグラデーション"
+
+msgid "Image, scaled"
+msgstr "画像 (拡大縮小)"
+
+msgid "Image, tiled"
+msgstr "画像 (タイル)"
+
+msgid "Title of the focused window"
+msgstr "フォーカスウィンドウのタイトル"
+
+msgid "Title of the other windows"
+msgstr "ほかのウィンドウのタイトル"
+
+msgid "Title of the window of a focused dialog"
+msgstr "フォーカス中のダイアログの親ウィンドウのタイトル"
+
+msgid "Entries that cannot be chosen"
+msgstr "選択できない項目"
+
+msgid "The chosen entry"
+msgstr "選択中の項目"
+
+msgid "Text of the chosen entry"
+msgstr "選択中の項目の文字"
+
+msgid "Line around the frames"
+msgstr "枠の周りの線"
+
+msgid "...of the focused window"
+msgstr "...フォーカスウィンドウ"
+
+msgid "...of the selected windows"
+msgstr "...選択したウィンドウ"
+
+msgid "A texture of the theme of another kind: kept until changed"
+msgstr "別種類のテーマのテクスチャ: 変更するまで保持"
+
+msgid "Texture Image"
+msgstr "テクスチャ画像"
+
+msgid "Textures"
+msgstr "テクスチャ"
+
+msgid "Element"
+msgstr "要素"
+
+msgid "Texture"
+msgstr "テクスチャ"
+
+msgid "Colors"
+msgstr "色"
+
+msgid "Image"
+msgstr "画像"
+
+msgid "Browse..."
+msgstr "参照..."
+
+msgid "Menus"
+msgstr "メニュー"
+
+msgid "Each entry its texture"
+msgstr "項目ごとにテクスチャ"
+
+msgid "One texture for all"
+msgstr "全体で一つのテクスチャ"
+
+msgid "Flat"
+msgstr "フラット"
+
+msgid "Your layouts (the first one at the start)"
+msgstr "使用する配列 (先頭が起動時)"
+
+msgid "Move Up"
+msgstr "上へ"
+
+msgid "Variant"
+msgstr "バリアント"
+
+msgid "Add a layout"
+msgstr "配列を追加"
+
+msgid "The system's"
+msgstr "システムのもの"
+
+msgid "Switch layouts with"
+msgstr "配列の切り替え"
+
+msgid "Compose key"
+msgstr "コンポーズキー"
+
+msgid "Open the workspaces menu"
+msgstr "ワークスペースメニューを開く"
+
+msgid "Show all"
+msgstr "すべて表示"
+
+msgid "Suspend"
+msgstr "サスペンド"
+
+msgid "Hibernate"
+msgstr "ハイバネート"
+
+msgid "Reboot"
+msgstr "再起動"
+
+msgid "Power off"
+msgstr "電源を切る"
+
+msgid "All shortcuts"
+msgstr "すべてのショートカット"
+
+msgid "Windows: focus, stacking, state"
+msgstr "ウィンドウ: フォーカス、重なり、状態"
+
+msgid "Windows: maximize and place"
+msgstr "ウィンドウ: 最大化と配置"
+
+msgid "Window shortcuts and marks"
+msgstr "ウィンドウのショートカットと印"
+
+msgid "Applications, docks and session"
+msgstr "アプリケーション、ドック、セッション"
+
+msgid "Custom shortcut"
+msgstr "カスタムショートカット"
+
+msgid "Also the key of \"%s\": only one of them runs."
+msgstr "\"%s\" のキーでもあります: どちらか一方だけが実行されます。"
+
+msgid "Capture"
+msgstr "取得"
+
+msgid "Cancel"
+msgstr "キャンセル"
+
+msgid "Press the key..."
+msgstr "キーを押してください..."
+
+msgid "New shortcut"
+msgstr "新しいショートカット"
+
+msgid "Shortcut"
+msgstr "ショートカット"
+
+msgid "Clear"
+msgstr "クリア"
+
+msgid "Name (custom shortcuts)"
+msgstr "名前 (カスタムショートカット)"
+
+msgid "Action"
+msgstr "動作"
+
+msgid "Command"
+msgstr "コマンド"
+
+msgid "Capture, then press the key (Waymaker's own keys too). Mod is the modifier of the session: Super, or Alt in another desktop. None: no key. Default puts back the key it came with. A sign before a shortcut: another has its key too. Add makes a shortcut of your own: a command, or one of Waymaker's actions."
+msgstr "「取得」を押してからキーを押します (Waymaker 自身のキーも可)。Mod はセッションの修飾キー: Super、ほかのデスクトップ内では Alt。None: キーなし。「追加」で独自のショートカット (コマンドまたは Waymaker の動作) を作れます。「デフォルト」で元のキーに戻ります。ショートカットの前の記号は、ほかのショートカットも同じキーを使っていることを示します。"
+
+msgid "Zoom"
+msgstr "拡大"
+
+msgid "Stretch"
+msgstr "引き伸ばし"
+
+msgid "Tile"
+msgstr "タイル"
+
+msgid "Fit"
+msgstr "合わせる"
+
+msgid "(cannot be read)"
+msgstr "(読み込めません)"
+
+msgid "Add Picture"
+msgstr "画像を追加"
+
+msgid "Style"
+msgstr "スタイル"
+
+msgid "Dark"
+msgstr "ダーク"
+
+msgid "Background"
+msgstr "背景"
+
+msgid "Add Picture..."
+msgstr "画像を追加..."
+
+msgid "Color"
+msgstr "色"
+
+msgid "Icon Chooser"
+msgstr "アイコンの選択"
+
+msgid "Click to choose another icon"
+msgstr "クリックして別のアイコンを選択"
+
+msgid "Applications"
+msgstr "アプリケーション"
+
+msgid "Terminal"
+msgstr "端末"
+
+msgid "Exit"
+msgstr "終了"
+
+msgid "Power Off"
+msgstr "電源を切る"
+
+msgid "New Submenu"
+msgstr "新しいサブメニュー"
+
+msgid "New Entry"
+msgstr "新しい項目"
+
+msgid "Applications Menu"
+msgstr "アプリケーションメニュー"
+
+msgid "The change could not be written (see the files in ~/.config/menus and ~/.local/share)."
+msgstr "変更を書き込めませんでした (~/.config/menus と ~/.local/share のファイルを確認してください)。"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "New Menu"
+msgstr "新しいメニュー"
+
+msgid "New Item"
+msgstr "新しい項目"
+
+msgid "Delete \"%s\"? The menu goes with what is in it."
+msgstr "\"%s\" を削除しますか? メニューは中身ごと削除されます。"
+
+msgid "Delete \"%s\"? It goes from every menu (Restore System Configuration brings it back)."
+msgstr "\"%s\" を削除しますか? すべてのメニューから消えます (システム設定の復元で戻せます)。"
+
+msgid "Delete"
+msgstr "削除"
+
+msgid "Restore System Configuration"
+msgstr "システム設定の復元"
+
+msgid "Every change to the applications menu, by WPrefs, alacarte or menulibre, is undone."
+msgstr "WPrefs、alacarte、menulibre によるアプリケーションメニューの変更をすべて取り消します。"
+
+msgid "Restore"
+msgstr "復元"
+
+msgid "Application"
+msgstr "アプリケーション"
+
+msgid "Show in the menu"
+msgstr "メニューに表示"
+
+msgid "Name"
+msgstr "名前"
+
+msgid "Browse"
+msgstr "参照"
+
+msgid "Comment"
+msgstr "コメント"
+
+msgid "Launch in a terminal"
+msgstr "端末で起動"
+
+msgid "In menu"
+msgstr "メニュー内"
+
+msgid "Revert"
+msgstr "元に戻す"
+
+msgid "Apply"
+msgstr "適用"
+
+msgid "The applications menu: written at once to ~/.config/menus, shared with alacarte and menulibre."
+msgstr "アプリケーションメニュー: ~/.config/menus に即座に書き込まれ、alacarte や menulibre と共有されます。"
+
+msgid "Separator"
+msgstr "区切り"
+
+msgid "Restore Applications"
+msgstr "アプリケーションを復元"
+
+msgid "Entry"
+msgstr "項目"
+
+msgid "Title"
+msgstr "タイトル"
+
+msgid "Parameter"
+msgstr "パラメーター"
+
+msgid "The root menu: saved to WMRootMenu with Save. Drag entries to move them."
+msgstr "ルートメニュー: 保存で WMRootMenu に保存されます。項目はドラッグで移動できます。"
+
+msgid "Following the desktop"
+msgstr "デスクトップに従う"
+
+msgid "GTK themes"
+msgstr "GTK テーマ"
+
+msgid "KDE color schemes"
+msgstr "KDE 配色"
+
+msgid "Window Maker themes"
+msgstr "Window Maker テーマ"
+
+msgid "In use"
+msgstr "使用中"
+
+msgid "Focused Window"
+msgstr "フォーカスウィンドウ"
+
+msgid "Unfocused Window"
+msgstr "非フォーカスウィンドウ"
+
+msgid "Landscape"
+msgstr "横向き"
+
+msgid "Portrait Left"
+msgstr "縦向き (左)"
+
+msgid "Landscape (Flipped)"
+msgstr "横向き (反転)"
+
+msgid "Portrait Right"
+msgstr "縦向き (右)"
+
+msgid "%s (not connected)"
+msgstr "%s (未接続)"
+
+msgid "No monitors to show: Waymaker does not run here"
+msgstr "表示するモニターがありません: Waymaker がここで動作していません"
+
+msgid "As the window it is in"
+msgstr "表示中のウィンドウと同じ"
+
+msgid "Settings changes will revert in %d seconds."
+msgstr "%d 秒後に設定が元に戻ります。"
+
+msgid "Keep these display settings?"
+msgstr "このディスプレイ設定を維持しますか?"
+
+msgid "Keep Changes"
+msgstr "変更を維持"
+
+msgid "Revert Settings"
+msgstr "設定を元に戻す"
+
+msgid "Display"
+msgstr "ディスプレイ"
+
+msgid "Use this display"
+msgstr "このディスプレイを使用"
+
+msgid "Primary display (the Dock, fullscreen games)"
+msgstr "プライマリディスプレイ (ドック、全画面ゲーム)"
+
+msgid "Orientation"
+msgstr "向き"
+
+msgid "Resolution"
+msgstr "解像度"
+
+msgid "Refresh Rate"
+msgstr "リフレッシュレート"
+
+msgid "Scale"
+msgstr "拡大率"
+
+msgid "Waymaker Preferences"
+msgstr "Waymaker の設定"
+
+msgid "Balloon Help"
+msgstr "吹き出しヘルプ"
+
+msgid "Revert Page"
+msgstr "ページを元に戻す"
+
+msgid "Revert All"
+msgstr "すべて元に戻す"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Close"
+msgstr "閉じる"
+
+msgid "Light or dark style and the desktop background."
+msgstr "ライト/ダークのスタイルとデスクトップの背景。"
+
+msgid "Choose and apply a theme."
+msgstr "テーマを選んで適用。"
+
+msgid "Style and Background"
+msgstr "スタイルと背景"
+
+msgid "The color of the background around the picture, or the whole of it without one: click to choose it."
+msgstr "画像の周りの背景色、画像がないときは背景全体の色：クリックして選びます。"
+
+msgid "Desktop"
+msgstr "デスクトップ"
+
+msgid "Behavior"
+msgstr "動作"
+
+msgid "Switching Windows"
+msgstr "ウィンドウの切り替え"
+
+msgid "Alt+Tab: which windows and how they show."
+msgstr "Alt+Tab：対象のウィンドウと表示方法。"
+
+msgid "alt tab cycle switch panel minimized monitor expert advanced"
+msgstr "alt tab 切り替え パネル 最小化 モニター エキスパート 詳細"
+
+msgid "Session Preferences"
+msgstr "セッションの設定"
+
+
+
+
+
+msgid "System"
+msgstr "システム"
+
+msgid "Title bar and frame"
+msgstr "タイトルバーと枠"
+
+msgid "Devices"
+msgstr "デバイス"
+
+msgid "Volume, devices and the sounds of the session."
+msgstr "音量、デバイス、セッションのサウンド。"
+
+msgid "audio sound theme events beep mute volume output input speakers headphones microphone device balance level profile configuration test over-amplification applications programs"
+msgstr "オーディオ サウンド テーマ イベント ビープ ミュート 音量 出力 入力 スピーカー ヘッドホン マイク デバイス バランス レベル プロファイル 設定 テスト 過増幅 アプリケーション プログラム"
+
+
+
+msgid "Over-amplification: the volume up to 150% (the sound may distort)"
+msgstr "過増幅: 音量を 150% まで (音が歪むことがあります)"
+
+msgid "When the power button is pressed"
+msgstr "電源ボタンを押したとき"
+
+msgid "Power button"
+msgstr "電源ボタン"
+
+msgid "Ask: power off or reboot"
+msgstr "確認する: 電源オフまたは再起動"
+
+msgid "What the system is set to do"
+msgstr "システムの設定に従う"
+
+msgid "No output device"
+msgstr "出力デバイスがありません"
+
+msgid "No input device"
+msgstr "入力デバイスがありません"
+
+msgid "Output"
+msgstr "出力"
+
+msgid "Input"
+msgstr "入力"
+
+msgid "Output device"
+msgstr "出力デバイス"
+
+msgid "Input device"
+msgstr "入力デバイス"
+
+msgid "Configuration"
+msgstr "設定"
+
+msgid "Volume"
+msgstr "音量"
+
+msgid "Mute"
+msgstr "ミュート"
+
+msgid "Test"
+msgstr "テスト"
+
+msgid "Each speaker says where it is, one after the other."
+msgstr "各スピーカーが順に自分の位置を話します。"
+
+msgid "Balance"
+msgstr "バランス"
+
+msgid "Input level"
+msgstr "入力レベル"
+
+msgid "No sound server answers: pactl (of PulseAudio or PipeWire) is needed."
+msgstr "サウンドサーバーが応答しません: pactl (PulseAudio または PipeWire) が必要です。"
+
+msgid "Volume Levels"
+msgstr "音量レベル"
+
+msgid "No program is playing sound."
+msgstr "サウンドを再生しているプログラムはありません。"
+
+msgid "What happens when the session ends."
+msgstr "セッション終了時の動作。"
+
+msgid "session save quit logout exit kill confirm restore applications system"
+msgstr "セッション 保存 終了 ログアウト 強制終了 確認 復元 アプリケーション システム"
+
+msgid "%d%%, charging"
+msgstr "%d%%、充電中"
+
+msgid "%d%%, charging: %s until full"
+msgstr "%d%%、充電中: 満充電まで %s"
+
+msgid "%d%%, fully charged"
+msgstr "%d%%、充電完了"
+
+msgid "%d%%, on battery"
+msgstr "%d%%、バッテリー駆動"
+
+msgid "%d%%, plugged in, not charging"
+msgstr "%d%%、接続中、充電していません"
+
+msgid "%d%%: %s left"
+msgstr "%d%%: 残り %s"
+
+msgid "%s can run on this computer: Start puts it in the Dock."
+msgstr "%s はこのコンピューターで実行できます: 開始で Dock に入ります。"
+
+msgid "%s cannot run here: %s."
+msgstr "%s はここでは実行できません: %s。"
+
+msgid "%s is running. Stop ends it; its tile stays in the Dock."
+msgstr "%s は実行中です。停止で終了します。タイルは Dock に残ります。"
+
+msgid "1 hour"
+msgstr "1 時間"
+
+msgid "1 minute"
+msgstr "1 分"
+
+msgid "10 minutes"
+msgstr "10 分"
+
+msgid "12 minutes"
+msgstr "12 分"
+
+msgid "15 minutes"
+msgstr "15 分"
+
+msgid "2 hours"
+msgstr "2 時間"
+
+msgid "2 minutes"
+msgstr "2 分"
+
+msgid "20 minutes"
+msgstr "20 分"
+
+msgid "25 minutes"
+msgstr "25 分"
+
+msgid "3 minutes"
+msgstr "3 分"
+
+msgid "30 minutes"
+msgstr "30 分"
+
+msgid "4 minutes"
+msgstr "4 分"
+
+msgid "45 minutes"
+msgstr "45 分"
+
+msgid "5 minutes"
+msgstr "5 分"
+
+msgid "8 minutes"
+msgstr "8 分"
+
+msgid "90 minutes"
+msgstr "90 分"
+
+msgid "A dockapp kept in the docks (%s)"
+msgstr "Dock に保持されている Dockapp (%s)"
+
+msgid "Balanced"
+msgstr "バランス"
+
+msgid "Battery"
+msgstr "バッテリー"
+
+msgid "Battery %d"
+msgstr "バッテリー %d"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Bluetooth Settings"
+msgstr "Bluetooth 設定"
+
+msgid "Bluetooth and the paired devices."
+msgstr "Bluetooth とペアリング済みデバイス。"
+
+msgid "Cannot run here"
+msgstr "ここでは実行不可"
+
+msgid "Choose a dockapp to start or stop it. A dockapp started goes into the Dock and comes back with the session."
+msgstr "Dockapp を選んで開始または停止します。開始した Dockapp は Dock に入り、セッションとともに戻ります。"
+
+msgid "Dim the screen when inactive"
+msgstr "操作がないときに画面を暗くする"
+
+msgid "Dockapps"
+msgstr "Dockapps"
+
+msgid "High performance and power use."
+msgstr "高パフォーマンス、高消費電力。"
+
+msgid "Network"
+msgstr "ネットワーク"
+
+
+msgid "Not installed"
+msgstr "未インストール"
+
+msgid "Not running"
+msgstr "停止中"
+
+msgid "On battery power"
+msgstr "バッテリー駆動"
+
+msgid "Performance"
+msgstr "パフォーマンス"
+
+msgid "Plugged in"
+msgstr "電源接続中"
+
+msgid "Power"
+msgstr "電源"
+
+msgid "Power Mode"
+msgstr "電源モード"
+
+msgid "Power Saver"
+msgstr "省電力"
+
+msgid "Power Saving"
+msgstr "省電力"
+
+msgid "Power Settings"
+msgstr "電源設定"
+
+msgid "Power saver mode when the battery is low (20%)"
+msgstr "バッテリー残量が少ないとき (20%) に省電力モード"
+
+msgid "Reduced performance and power use."
+msgstr "パフォーマンスと消費電力を抑えます。"
+
+msgid "Running"
+msgstr "実行中"
+
+msgid "Standard performance and power use."
+msgstr "標準のパフォーマンスと消費電力。"
+
+msgid "Start"
+msgstr "開始"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Suspend when inactive for"
+msgstr "操作がないときにサスペンドするまで"
+
+msgid "Suspend when inactive on battery for"
+msgstr "バッテリー駆動時、操作がないときにサスペンドするまで"
+
+msgid "Suspend when inactive plugged in for"
+msgstr "電源接続時、操作がないときにサスペンドするまで"
+
+msgid "Brightness, battery, suspend and the power button."
+msgstr "明るさ、バッテリー、サスペンド、電源ボタン。"
+
+msgid "The small programs of the Dock."
+msgstr "Dock の小さなプログラム。"
+
+msgid "Turn the screen off when inactive for"
+msgstr "操作がないときに画面をオフにするまで"
+
+
+msgid "bluetooth wireless headset headphones mouse keyboard speaker pair device search visible"
+msgstr "bluetooth ワイヤレス ヘッドセット ヘッドホン マウス キーボード スピーカー ペアリング デバイス 検索 表示"
+
+msgid "dockapp dock applet clock calendar battery cpu memory network sound bluetooth eyes matrix start stop running installed"
+msgstr "dockapp dock アプレット 時計 カレンダー バッテリー cpu メモリー ネットワーク サウンド bluetooth 目 matrix 開始 停止 実行中 インストール"
+
+
+msgid "power energy battery charge saving saver performance balanced mode suspend sleep hibernate screen blank dim idle inactive button shutdown brightness backlight keyboard light lid laptop"
+msgstr "電源 エネルギー バッテリー 充電 省電力 パフォーマンス バランス モード サスペンド スリープ ハイバネート 画面 オフ 暗く 操作なし アイドル ボタン シャットダウン 明るさ バックライト キーボード ライト 蓋 ノートパソコン"
+
+msgid "Brightness"
+msgstr "明るさ"
+
+msgid "Keyboard light"
+msgstr "キーボードのライト"
+
+msgid "Screen"
+msgstr "画面"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Wi-Fi Settings"
+msgstr "Wi-Fi の設定"
+
+msgid "The Wi-Fi radio and the networks in reach."
+msgstr "Wi-Fi と近くのネットワーク。"
+
+msgid "network wifi wireless internet hidden password connect forget rescan networkmanager"
+msgstr "ネットワーク wifi 無線 インターネット 非公開 パスワード 接続 削除 再検索 networkmanager"
+
+msgid "Ethernet"
+msgstr "イーサネット"
+
+msgid "Ethernet Settings"
+msgstr "イーサネットの設定"
+
+msgid "The Ethernet connections and their addresses."
+msgstr "イーサネット接続とアドレス。"
+
+msgid "network wired ethernet cable internet address connect networkmanager"
+msgstr "ネットワーク 有線 イーサネット ケーブル インターネット アドレス 接続 networkmanager"
+
+msgid "VPN"
+msgstr "VPN"
+
+msgid "VPN Settings"
+msgstr "VPN の設定"
+
+msgid "Connect, import and remove VPNs."
+msgstr "VPN の接続・インポート・削除。"
+
+msgid "network vpn wireguard openvpn tunnel import connect networkmanager"
+msgstr "ネットワーク vpn wireguard openvpn トンネル 読み込み 接続 networkmanager"
+
+msgid "Number of workspaces"
+msgstr "ワークスペースの数"
+
+msgid "How many workspaces (without dynamic ones)"
+msgstr "ワークスペースの数 (動的でない場合)"
+
+msgid "Switching workspaces"
+msgstr "ワークスペースの切り替え"
+
+msgid "How many workspaces and how to switch between them."
+msgstr "ワークスペースの数と切り替え方。"
+
+msgid "Size and place of the icons of open programs."
+msgstr "開いているプログラムのアイコンのサイズと位置。"
+
+msgid "Workspaces (without dynamic ones)"
+msgstr "ワークスペース (動的でない場合)"
+
+msgid "Destroy Last"
+msgstr "最後を削除"
+
+msgid "New Workspace"
+msgstr "新規ワークスペース"
+
+msgid "The workspaces: one square each, the current one filled."
+msgstr "ワークスペース: 1つにつき1つの四角、現在のものは塗りつぶし。"
+
+msgid "Removes the last workspace; its windows go to the one before it."
+msgstr "最後のワークスペースを削除します。そのウィンドウは1つ前に移ります。"
+
+msgid "The workspace stays"
+msgstr "ワークスペースは残ります"
+
+msgid "The last workspace has icons stuck to the Workspaces Dock. Move them to another workspace or take them off, then destroy it."
+msgstr "最後のワークスペースにはワークスペースドックに固定されたアイコンがあります。別のワークスペースに移すか外してから削除してください。"
+
+msgid "Workspaces dock (the Clip): workspace"
+msgstr "ワークスペースドック (Clip): ワークスペース"
+
+msgid "Workspaces dock on that workspace"
+msgstr "そのワークスペースでのワークスペースドック"
+
+msgid "Workspaces dock on each workspace"
+msgstr "各ワークスペースのワークスペースドック"
+
+msgid "Workspace %d"
+msgstr "ワークスペース %d"
+
+msgid "The mouse wheel over a running application switches between its windows"
+msgstr "実行中のアプリケーションの上でマウスホイールを回すとそのウィンドウを切り替える"
+
+msgid "When the lid is closed"
+msgstr "蓋を閉じたとき"
+
+msgid "Lid"
+msgstr "蓋"
+
+msgid "Turn the screen off"
+msgstr "画面をオフにする"
+
+msgid "Capture every monitor"
+msgstr "すべてのモニターをキャプチャ"
+
+msgid "Capture a window chosen with a click"
+msgstr "クリックで選んだウィンドウをキャプチャ"
+
+msgid "Open the screenshot panel"
+msgstr "スクリーンショットパネルを開く"
+
+msgid "Start or stop recording the screen"
+msgstr "画面の録画を開始/停止"
+
+msgid "%s is already the key of \"%s\". Take it from that one (it is left without a key), keep it on both (only one of them runs), or put back %s?"
+msgstr "%s はすでに「%s」のキーです。そちらから外しますか（キーなしになります）、両方に残しますか（片方だけが実行されます）、それとも %s に戻しますか？"
+
+msgid "Key already in use"
+msgstr "キーは使用中です"
+
+msgid "Take It"
+msgstr "取り上げる"
+
+msgid "Keep Both"
+msgstr "両方に残す"
+
+msgid "Back to the key it has when Waymaker is installed."
+msgstr "Waymaker をインストールしたときのキーに戻します。"
+
+msgid "License"
+msgstr "ライセンス"
+
+msgid "Copyright © 2026 Waymaker contributors. Waymaker is free software distributed under the terms of the GNU General Public License, version 3 or later (GPL-3.0-or-later). It comes WITHOUT ANY WARRANTY."
+msgstr "Copyright © 2026 Waymaker 貢献者。Waymaker は GNU General Public License バージョン 3 以降 (GPL-3.0-or-later) の条件の下で配布されるフリーソフトウェアです。いかなる保証もありません。"
+
+msgid "Window Maker (square buttons)"
+msgstr "Window Maker (四角いボタン)"
+
+msgid "macOS (round colored buttons)"
+msgstr "macOS (丸い色付きボタン)"
+
+msgid "Buttons"
+msgstr "ボタン"
+
+msgid "Drag the buttons to place them at the left or at the right of the title."
+msgstr "ボタンをドラッグして、タイトルの左または右に配置します。"
+
+msgid "Window Title"
+msgstr "ウィンドウのタイトル"
+
+msgid "Size of the round buttons (macOS)"
+msgstr "丸いボタンの大きさ (macOS)"
+
+msgid "Small (12 pixels)"
+msgstr "小 (12 ピクセル)"
+
+msgid "Medium (14 pixels)"
+msgstr "中 (14 ピクセル)"
+
+msgid "Large (16 pixels)"
+msgstr "大 (16 ピクセル)"
+
+msgid "Larger, for touch (18 pixels)"
+msgstr "より大きく、タッチ向け (18 ピクセル)"
+
+msgid "Largest, for touch (20 pixels)"
+msgstr "最大、タッチ向け (20 ピクセル)"
+
+msgid "Default Page"
+msgstr "ページを既定値に"
+
+msgid "A double click on the title bar"
+msgstr "タイトルバーのダブルクリック"
+
+msgid "Maximizes the window"
+msgstr "ウィンドウを最大化"
+
+msgid "Shades it: only the title bar left"
+msgstr "シェード: タイトルバーだけ残す"
+
+msgid "Makes it full screen"
+msgstr "全画面にする"
+
+msgid "Does nothing"
+msgstr "何もしない"
+
+msgid "Shading a window"
+msgstr "ウィンドウのシェード"
+
+msgid "Rolls it up under the title bar"
+msgstr "タイトルバーの下に巻き上げる"
+
+msgid "Pulls it up from the bottom, as a blind"
+msgstr "ブラインドのように下から引き上げる"
+
+msgid "The menu goes back to the one Waymaker is installed with (written with Save), and the applications menu to the system's: every change to it, by WPrefs, alacarte or menulibre, is undone now."
+msgstr "メニューは Waymaker のインストール時のもの（保存で書き込まれます）に、アプリケーションメニューはシステムのものに戻ります。WPrefs、alacarte、menulibre による変更はすべて今すぐ元に戻されます。"
+
+msgid "The language of the session's programs."
+msgstr "セッションのプログラムの言語。"
+
+msgid "Where and how wmshot saves, edits and shares."
+msgstr "wmshot の保存・編集・共有の方法。"
+
+msgid "Your account and the other accounts of this computer."
+msgstr "あなたのアカウントとこのコンピューターの他のアカウント。"
+
+msgid "Animations, balloons and bouncing icons."
+msgstr "アニメーション、バルーン、アイコンの跳ね。"
+
+msgid "The entries of the applications menu: add, edit, move."
+msgstr "アプリケーションメニューの項目：追加・編集・移動。"
+
+msgid "Remove this picture"
+msgstr "この画像を削除"
+
+msgid "Remove Picture"
+msgstr "画像を削除"
+
+msgid "Remove the picture \"%s\" from the backgrounds?"
+msgstr "画像「%s」を背景から削除しますか？"
+
+msgid "The picture of the background"
+msgstr "背景の画像"
+
+msgid "Default Applications"
+msgstr "デフォルトのアプリケーション"
+
+msgid "The applications that open links, files and folders."
+msgstr "リンク、ファイル、フォルダーを開くアプリケーション。"
+
+msgid "default applications programs web browser mail music video photos terminal files screenshot open with mime type association category"
+msgstr "デフォルト アプリケーション ウェブ ブラウザー メール 音楽 ビデオ 写真 端末 ファイル スクリーンショット カテゴリー"
+
+msgid "The default application could not be saved."
+msgstr "デフォルトのアプリケーションを保存できませんでした。"
+
+msgid "Choose"
+msgstr "選択"
+
+msgid "Application for %s"
+msgstr "%s のアプリケーション"
+
+msgid "The category needs a name."
+msgstr "カテゴリーには名前が必要です。"
+
+msgid "\"%s\" is not a known file type."
+msgstr "「%s」は未知のファイルタイプです。"
+
+msgid "The category needs at least one file type."
+msgstr "カテゴリーには少なくとも 1 つのファイルタイプが必要です。"
+
+msgid "The categories could not be saved."
+msgstr "カテゴリーを保存できませんでした。"
+
+msgid "Edit Category"
+msgstr "カテゴリーを編集"
+
+msgid "Add Category"
+msgstr "カテゴリーを追加"
+
+msgid "Add Category..."
+msgstr "カテゴリーを追加..."
+
+msgid "Remove Category"
+msgstr "カテゴリーを削除"
+
+msgid "Remove the category %s? The applications stay as they are."
+msgstr "カテゴリー %s を削除しますか? アプリケーションはそのままです。"
+
+msgid "The categories go back to those Waymaker is installed with, and the applications of Waymaker become the default of theirs (the others stay as they are)."
+msgstr "カテゴリーは Waymaker のインストール時のものに戻り、Waymaker のアプリケーションがそれぞれのデフォルトになります (ほかはそのままです)。"
+
+msgid "None chosen"
+msgstr "未選択"
+
+msgid "None installed"
+msgstr "未インストール"
+
+msgid "Other Application..."
+msgstr "ほかのアプリケーション..."
+
+msgid "All images"
+msgstr "すべての画像"
+
+msgid "All audio"
+msgstr "すべての音声"
+
+msgid "All videos"
+msgstr "すべてのビデオ"
+
+msgid "All texts"
+msgstr "すべてのテキスト"
+
+msgid "All fonts"
+msgstr "すべてのフォント"
+
+msgid "Links %s:"
+msgstr "リンク %s:"
+
+msgid "%s already belongs to the category %s: take it out of there first."
+msgstr "%s はすでにカテゴリー %s に属しています。先にそこから外してください。"
+
+msgid "Opened by: %s%s"
+msgstr "開くアプリケーション: %s%s"
+
+msgid "No application installed says it opens this type."
+msgstr "このタイプを開くアプリケーションはインストールされていません。"
+
+msgid "Choose a type in the list first."
+msgstr "先にリストからタイプを選択してください。"
+
+msgid "The category already has this type."
+msgstr "カテゴリーにはすでにこのタイプがあります。"
+
+msgid "There is already a category of this name."
+msgstr "この名前のカテゴリーはすでにあります。"
+
+msgid "Types of this category"
+msgstr "このカテゴリーのタイプ"
+
+msgid "Types to add"
+msgstr "追加するタイプ"
+
+msgid "Search: a name, pdf, application/pdf, mailto:"
+msgstr "検索: 名前、pdf、application/pdf、mailto:"
+
+msgid "Opened by the applications"
+msgstr "アプリケーションが開くもの"
+
+msgid "All the system knows"
+msgstr "システムが知るすべて"
+
+msgid "Links"
+msgstr "リンク"
+
+msgid "Automatic"
+msgstr "自動"
+
+msgid "A type the category comes with: it cannot be removed."
+msgstr "カテゴリに最初から含まれる種類です。取り除けません。"
+
+msgid "No picture"
+msgstr "画像なし"
+
+msgid "No picture: the color alone"
+msgstr "画像なし: 色だけ"

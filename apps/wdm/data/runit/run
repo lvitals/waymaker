@@ -1,0 +1,5 @@
+#!/bin/sh
+# wdm, the login manager of Waymaker, under runit (Void...). Enable:
+# ln -s /etc/sv/wdm /var/service/
+# SPDX-License-Identifier: GPL-3.0-or-later
+exec @SBINDIR@/wdm 2>&1

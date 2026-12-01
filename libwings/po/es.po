@@ -1,0 +1,2078 @@
+# Spanish translation of libwings.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: libwings\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Sound & Video"
+msgstr "Sonido y vídeo"
+
+msgid "Programming"
+msgstr "Programación"
+
+msgid "Education"
+msgstr "Educación"
+
+msgid "Games"
+msgstr "Juegos"
+
+msgid "Graphics"
+msgstr "Gráficos"
+
+msgid "Internet"
+msgstr "Internet"
+
+msgid "Office"
+msgstr "Oficina"
+
+msgid "Science"
+msgstr "Ciencia"
+
+msgid "Settings"
+msgstr "Configuración"
+
+msgid "System"
+msgstr "Sistema"
+
+msgid "Accessories"
+msgstr "Accesorios"
+
+msgid "Other"
+msgstr "Otros"
+
+msgid "Could not load %s: %s"
+msgstr "No se pudo cargar %s: %s"
+
+msgid "Error"
+msgstr "Error"
+
+msgid "OK"
+msgstr "Aceptar"
+
+msgid "Gray scale"
+msgstr "Escala de grises"
+
+msgid "RGB"
+msgstr "RGB"
+
+msgid "CMYK"
+msgstr "CMYK"
+
+msgid "Hue, saturation, brightness"
+msgstr "Tono, saturación, brillo"
+
+msgid "Custom palette"
+msgstr "Paleta personalizada"
+
+msgid "Named colors"
+msgstr "Colores con nombre"
+
+msgid "Color wheel"
+msgstr "Rueda de colores"
+
+msgid "Colors"
+msgstr "Colores"
+
+msgid "Pick a color from the screen"
+msgstr "Tomar un color de la pantalla"
+
+msgid "Hex"
+msgstr "Hex"
+
+msgid "Brightness"
+msgstr "Brillo"
+
+msgid "Red"
+msgstr "Rojo"
+
+msgid "Green"
+msgstr "Verde"
+
+msgid "Blue"
+msgstr "Azul"
+
+msgid "Cyan"
+msgstr "Cian"
+
+msgid "Magenta"
+msgstr "Magenta"
+
+msgid "Yellow"
+msgstr "Amarillo"
+
+msgid "Black"
+msgstr "Negro"
+
+msgid "Hue"
+msgstr "Tono"
+
+msgid "Saturation"
+msgstr "Saturación"
+
+msgid "Load Image..."
+msgstr "Cargar imagen..."
+
+msgid "Opacity"
+msgstr "Opacidad"
+
+msgid "Create Directory"
+msgstr "Crear carpeta"
+
+msgid "Enter directory name"
+msgstr "Escriba el nombre de la carpeta"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Can not create %s: %s"
+msgstr "No se puede crear %s: %s"
+
+msgid "Delete %s?"
+msgstr "¿Eliminar %s?"
+
+msgid "Warning"
+msgstr "Advertencia"
+
+msgid "Can not delete %s: %s"
+msgstr "No se puede eliminar %s: %s"
+
+msgid "Home"
+msgstr "Carpeta personal"
+
+msgid "Create directory"
+msgstr "Crear carpeta"
+
+msgid "Delete file"
+msgstr "Eliminar archivo"
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Save"
+msgstr "Guardar"
+
+msgid "Regular"
+msgstr "Normal"
+
+msgid "Bold"
+msgstr "Negrita"
+
+msgid "Italic"
+msgstr "Cursiva"
+
+msgid "Bold Italic"
+msgstr "Negrita cursiva"
+
+msgid "Font Panel"
+msgstr "Tipos de letra"
+
+msgid "The quick brown fox jumps over the lazy dog"
+msgstr "El veloz murciélago hindú comía feliz cardillo y kiwi"
+
+msgid "Family"
+msgstr "Familia"
+
+msgid "Typeface"
+msgstr "Estilo"
+
+msgid "Size"
+msgstr "Tamaño"
+
+msgid "Revert"
+msgstr "Revertir"
+
+msgid "Set"
+msgstr "Aplicar"
+
+msgid "Icon"
+msgstr "Icono"
+
+msgid "Icon Chooser"
+msgstr "Elegir icono"
+
+msgid "Categories"
+msgstr "Categorías"
+
+msgid "All"
+msgstr "Todos"
+
+msgid "Icons"
+msgstr "Iconos"
+
+msgid "Preview"
+msgstr "Vista previa"
+
+msgid "File Name:"
+msgstr "Nombre del archivo:"
+
+msgid "Browse..."
+msgstr "Examinar..."
+
+msgid "(empty)"
+msgstr "(vacío)"
+
+msgid "Name:"
+msgstr "Nombre:"
+
+msgid "Headset"
+msgstr "Auriculares con micrófono"
+
+msgid "Headphones"
+msgstr "Auriculares"
+
+msgid "Speaker"
+msgstr "Altavoz"
+
+msgid "Mouse"
+msgstr "Ratón"
+
+msgid "Keyboard"
+msgstr "Teclado"
+
+msgid "Game controller"
+msgstr "Mando de juego"
+
+msgid "Tablet"
+msgstr "Tableta"
+
+msgid "Phone"
+msgstr "Teléfono"
+
+msgid "Computer"
+msgstr "Equipo"
+
+msgid "Display"
+msgstr "Pantalla"
+
+msgid "Printer"
+msgstr "Impresora"
+
+msgid "Camera"
+msgstr "Cámara"
+
+msgid "Network"
+msgstr "Red"
+
+msgid "Modem"
+msgstr "Módem"
+
+msgid "Device"
+msgstr "Dispositivo"
+
+msgid "Wait: %s"
+msgstr "Espere: %s"
+
+msgid "bluetoothctl could not be run"
+msgstr "no se pudo ejecutar bluetoothctl"
+
+msgid "Done"
+msgstr "Hecho"
+
+msgid "It did not work: %s"
+msgstr "No funcionó: %s"
+
+msgid "%sTurning Bluetooth on"
+msgstr "%sEncendiendo el Bluetooth"
+
+msgid "%sTurning Bluetooth off"
+msgstr "%sApagando el Bluetooth"
+
+msgid "%sMaking it visible"
+msgstr "%sHaciéndolo visible"
+
+msgid "%sHiding it"
+msgstr "%sOcultándolo"
+
+msgid "Search stopped"
+msgstr "Búsqueda detenida"
+
+msgid "Searching for devices..."
+msgstr "Buscando dispositivos..."
+
+msgid "Connected to %s"
+msgstr "Conectado a %s"
+
+msgid "Could not connect: %s"
+msgstr "No se pudo conectar: %s"
+
+msgid "Connecting to %s"
+msgstr "Conectando a %s"
+
+msgid "Disconnecting %s"
+msgstr "Desconectando %s"
+
+msgid "Removing %s"
+msgstr "Quitando %s"
+
+msgid "Remove \"%s\"? It will have to be set up again to be used."
+msgstr "¿Quitar \"%s\"? Habrá que configurarlo de nuevo para usarlo."
+
+msgid "Remove Device"
+msgstr "Quitar dispositivo"
+
+msgid "Remove"
+msgstr "Quitar"
+
+msgid "Connected   %d%%"
+msgstr "Conectado   %d%%"
+
+msgid "Connected"
+msgstr "Conectado"
+
+msgid "Not connected"
+msgstr "No conectado"
+
+msgid "Not set up"
+msgstr "Sin configurar"
+
+msgid "No devices yet. Put the device in pairing mode, then Search."
+msgstr "Aún no hay dispositivos. Ponga el dispositivo en modo de emparejamiento y pulse Buscar."
+
+msgid "     Battery  %d%%"
+msgstr "     Batería  %d%%"
+
+msgid "%s  (%s)\nAddress  %s%s\n%s%s%s"
+msgstr "%s  (%s)\nDirección  %s%s\n%s%s%s"
+
+msgid "Paired"
+msgstr "Emparejado"
+
+msgid "Not paired"
+msgstr "No emparejado"
+
+msgid ", trusted"
+msgstr ", de confianza"
+
+msgid ", blocked"
+msgstr ", bloqueado"
+
+msgid "No Bluetooth adapter (or bluetoothd not running)"
+msgstr "Ningún adaptador Bluetooth (o bluetoothd no se ejecuta)"
+
+msgid "bluetoothctl is not installed (BlueZ)"
+msgstr "bluetoothctl no está instalado (BlueZ)"
+
+msgid "Visible"
+msgstr "Visible"
+
+msgid "Visible as \"%s\""
+msgstr "Visible como \"%s\""
+
+msgid "Off (blocked by a key or airplane mode)"
+msgstr "Apagado (bloqueado por una tecla o el modo avión)"
+
+msgid "Off"
+msgstr "Apagado"
+
+msgid "On"
+msgstr "Encendido"
+
+msgid "Connect"
+msgstr "Conectar"
+
+msgid "Stop"
+msgstr "Detener"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Bluetooth Settings"
+msgstr "Configuración de Bluetooth"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Other devices can find this computer while it is on"
+msgstr "Otros dispositivos pueden encontrar este equipo mientras esté activado"
+
+msgid "Devices"
+msgstr "Dispositivos"
+
+msgid "Disconnect"
+msgstr "Desconectar"
+
+msgid "Look for devices in pairing mode for %s seconds"
+msgstr "Buscar dispositivos en modo de emparejamiento durante %s segundos"
+
+msgid "Close"
+msgstr "Cerrar"
+
+msgid "Clock"
+msgstr "Reloj"
+
+msgid "A dial and the time in large digits; a click changes what it shows."
+msgstr "Una esfera y la hora en dígitos grandes; un clic cambia lo que muestra."
+
+msgid "Calendar"
+msgstr "Calendario"
+
+msgid "The day and the month; a click opens the month."
+msgstr "El día y el mes; un clic abre el mes."
+
+msgid "Processor"
+msgstr "Procesador"
+
+msgid "The use of the processor and of each core; a click opens the programs using the most."
+msgstr "El uso del procesador y de cada núcleo; un clic abre los programas que más usan."
+
+msgid "Memory"
+msgstr "Memoria"
+
+msgid "The memory and the swap in use; a click opens every part and the programs holding the most."
+msgstr "La memoria y la swap en uso; un clic abre cada parte y los programas que más ocupan."
+
+msgid "What is received and sent; a click opens the interfaces, the middle button the Network Settings."
+msgstr "Lo que se recibe y envía; un clic abre las interfaces, el botón central la Configuración de red."
+
+msgid "Battery"
+msgstr "Batería"
+
+msgid "The charge, charging or not, and the time left."
+msgstr "La carga, cargando o no, y el tiempo restante."
+
+msgid "Sound"
+msgstr "Sonido"
+
+msgid "The volume of the output and the input; a click opens the mixer."
+msgstr "El volumen de la salida y la entrada; un clic abre el mezclador."
+
+msgid "Bluetooth on or off and the device connected; a click opens the Bluetooth Settings."
+msgstr "Bluetooth encendido o apagado y el dispositivo conectado; un clic abre la Configuración de Bluetooth."
+
+msgid "Eyes"
+msgstr "Ojos"
+
+msgid "Two eyes that follow the pointer across the screen."
+msgstr "Dos ojos que siguen al puntero por la pantalla."
+
+msgid "Matrix"
+msgstr "Matrix"
+
+msgid "A rain of glyphs; a double click fills the screen with it."
+msgstr "Una lluvia de glifos; un doble clic llena la pantalla con ella."
+
+msgid "Not installed"
+msgstr "No instalado"
+
+msgid "Needs Linux's /proc (not read on this system yet)"
+msgstr "Necesita /proc de Linux (aún no se lee en este sistema)"
+
+msgid "This computer has no battery"
+msgstr "Este equipo no tiene batería"
+
+msgid "Needs pactl (PulseAudio or PipeWire)"
+msgstr "Necesita pactl (PulseAudio o PipeWire)"
+
+msgid "Needs bluetoothctl (BlueZ)"
+msgstr "Necesita bluetoothctl (BlueZ)"
+
+msgid "This computer has no Bluetooth adapter"
+msgstr "Este equipo no tiene adaptador Bluetooth"
+
+msgid "Disconnected"
+msgstr "Desconectado"
+
+msgid "Unavailable"
+msgstr "No disponible"
+
+msgid "Not managed by NetworkManager"
+msgstr "No gestionado por NetworkManager"
+
+msgid "Disconnecting"
+msgstr "Desconectando"
+
+msgid "Connecting"
+msgstr "Conectando"
+
+msgid "Connected (externally)"
+msgstr "Conectado (externamente)"
+
+msgid "Connected (no Internet)"
+msgstr "Conectado (sin Internet)"
+
+msgid "Connected (local only)"
+msgstr "Conectado (solo local)"
+
+msgid "Cable unplugged"
+msgstr "Cable desconectado"
+
+msgid "it did not work"
+msgstr "no funcionó"
+
+msgid "%s asks for its password"
+msgstr "%s pide su contraseña"
+
+msgid "Could not save the password: %s"
+msgstr "No se pudo guardar la contraseña: %s"
+
+msgid "Cancelled"
+msgstr "Cancelado"
+
+msgid "Passwords or encryption keys are required to access the Wi-Fi network \"%s\"."
+msgstr "Se necesitan contraseñas o claves de cifrado para acceder a la red Wi-Fi \"%s\"."
+
+msgid "Wi-Fi Network Authentication"
+msgstr "Autenticación de red Wi-Fi"
+
+msgid "Enterprise Network"
+msgstr "Red empresarial"
+
+msgid "This network needs a user name and a certificate (WPA 802.1X). Set it up in the connection editor."
+msgstr "Esta red necesita un nombre de usuario y un certificado (WPA 802.1X). Configúrela en el editor de conexiones."
+
+msgid "Open Editor"
+msgstr "Abrir editor"
+
+msgid "Forgetting %s"
+msgstr "Olvidando %s"
+
+msgid "Forget \"%s\"? Its password and settings are removed; it will not connect by itself any more."
+msgstr "¿Olvidar \"%s\"? Se quitan su contraseña y su configuración; ya no se conectará sola."
+
+msgid "Forget Network"
+msgstr "Olvidar red"
+
+msgid "Forget"
+msgstr "Olvidar"
+
+msgid "The password of \"%s\" (empty for an open network)."
+msgstr "La contraseña de \"%s\" (vacía para una red abierta)."
+
+msgid "Hidden Network"
+msgstr "Red oculta"
+
+msgid "The name (SSID) of the hidden network:"
+msgstr "El nombre (SSID) de la red oculta:"
+
+msgid "Next"
+msgstr "Siguiente"
+
+msgid "Looking for networks..."
+msgstr "Buscando redes..."
+
+msgid "%sScanning"
+msgstr "%sBuscando"
+
+msgid "%sTurning Wi-Fi on"
+msgstr "%sEncendiendo el Wi-Fi"
+
+msgid "%sTurning Wi-Fi off"
+msgstr "%sApagando el Wi-Fi"
+
+msgid "Connecting %s"
+msgstr "Conectando %s"
+
+msgid "Could not keep the password for nmcli"
+msgstr "No se pudo guardar la contraseña para nmcli"
+
+msgid "The VPN \"%s\" asks for its password."
+msgstr "La VPN \"%s\" pide su contraseña."
+
+msgid "VPN Authentication"
+msgstr "Autenticación de VPN"
+
+msgid "Import VPN"
+msgstr "Importar VPN"
+
+msgid "Importing %s"
+msgstr "Importando %s"
+
+msgid "Remove the VPN \"%s\" and its settings?"
+msgstr "¿Quitar la VPN \"%s\" y su configuración?"
+
+msgid "Remove VPN"
+msgstr "Quitar VPN"
+
+msgid "Saved"
+msgstr "Guardada"
+
+msgid "Enterprise"
+msgstr "Empresarial"
+
+msgid "IPv4 address"
+msgstr "Dirección IPv4"
+
+msgid "Gateway"
+msgstr "Puerta de enlace"
+
+msgid "DNS"
+msgstr "DNS"
+
+msgid "IPv6 address"
+msgstr "Dirección IPv6"
+
+msgid "Hardware address"
+msgstr "Dirección física"
+
+msgid "Speed"
+msgstr "Velocidad"
+
+msgid "No Wi-Fi adapter"
+msgstr "Ningún adaptador Wi-Fi"
+
+msgid "Wi-Fi is off"
+msgstr "El Wi-Fi está apagado"
+
+msgid "No wired adapter"
+msgstr "Ningún adaptador de cable"
+
+msgid "No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or make one in Advanced."
+msgstr "Aún no hay VPN. Importe un archivo OpenVPN (.ovpn) o WireGuard (.conf), o cree una en Avanzado."
+
+msgid "NetworkManager is not running (nmcli did not answer)"
+msgstr "NetworkManager no se está ejecutando (nmcli no respondió)"
+
+msgid "Networking is turned off"
+msgstr "La red está desactivada"
+
+msgid "Network Settings"
+msgstr "Configuración de red"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Hidden..."
+msgstr "Oculta..."
+
+msgid "Rescan"
+msgstr "Volver a buscar"
+
+msgid "Ethernet"
+msgstr "Ethernet"
+
+msgid "Import..."
+msgstr "Importar..."
+
+msgid "Advanced..."
+msgstr "Avanzado..."
+
+msgid "Every setting of every connection (nm-connection-editor)"
+msgstr "Toda la configuración de cada conexión (nm-connection-editor)"
+
+msgid "This folder is empty"
+msgstr "Esta carpeta está vacía"
+
+msgid "Click to type a location (Ctrl+L)"
+msgstr "Pulse para escribir una ubicación (Ctrl+L)"
+
+msgid "List view"
+msgstr "Vista de lista"
+
+msgid "Grid view"
+msgstr "Vista de cuadrícula"
+
+msgid "The location \"%s\" does not exist."
+msgstr "La ubicación \"%s\" no existe."
+
+msgid "Location not found"
+msgstr "Ubicación no encontrada"
+
+msgid "Can not open %s: %s"
+msgstr "No se puede abrir %s: %s"
+
+msgid "The folders go too deep"
+msgstr "Las carpetas son demasiado profundas"
+
+msgid "Only files, folders and links can be copied"
+msgstr "Solo se pueden copiar archivos, carpetas y enlaces"
+
+msgid "An item with that name already exists"
+msgstr "Ya existe un elemento con ese nombre"
+
+msgid "A folder cannot be copied into itself"
+msgstr "Una carpeta no se puede copiar dentro de sí misma"
+
+msgid "A folder cannot be moved into itself"
+msgstr "Una carpeta no se puede mover dentro de sí misma"
+
+msgid "Copied, but the original could not be removed completely"
+msgstr "Copiado, pero el original no se pudo eliminar por completo"
+
+msgid "copy"
+msgstr "copia"
+
+msgid "This item cannot be moved to the Trash"
+msgstr "Este elemento no se puede mover a la papelera"
+
+msgid "There is no Trash on the disk of this item"
+msgstr "No hay papelera en el disco de este elemento"
+
+msgid "It is already in the Trash"
+msgstr "Ya está en la papelera"
+
+msgid "The Trash cannot be made"
+msgstr "No se puede crear la papelera"
+
+msgid "No name is free in the Trash"
+msgstr "No hay ningún nombre libre en la papelera"
+
+msgid "An item named \"%s\" already exists in this folder."
+msgstr "Ya existe un elemento llamado \"%s\" en esta carpeta."
+
+msgid "Item exists"
+msgstr "El elemento existe"
+
+msgid "Keep Both"
+msgstr "Conservar ambos"
+
+msgid "Skip"
+msgstr "Omitir"
+
+msgid "Replace"
+msgstr "Reemplazar"
+
+msgid "Can not replace %s: %s"
+msgstr "No se puede reemplazar %s: %s"
+
+msgid "It contains the item"
+msgstr "Contiene el elemento"
+
+msgid "Can not move %s: %s"
+msgstr "No se puede mover %s: %s"
+
+msgid "Can not copy %s: %s"
+msgstr "No se puede copiar %s: %s"
+
+msgid "Move To"
+msgstr "Mover a"
+
+msgid "Copy To"
+msgstr "Copiar a"
+
+msgid "Select"
+msgstr "Seleccionar"
+
+msgid "A name cannot contain \"/\", nor be \".\" or \"..\"."
+msgstr "Un nombre no puede contener \"/\", ni ser \".\" o \"..\"."
+
+msgid "New Folder"
+msgstr "Carpeta nueva"
+
+msgid "New File"
+msgstr "Archivo nuevo"
+
+msgid "Name of the new folder:"
+msgstr "Nombre de la carpeta nueva:"
+
+msgid "Name of the new file:"
+msgstr "Nombre del archivo nuevo:"
+
+msgid "Rename"
+msgstr "Renombrar"
+
+msgid "New name:"
+msgstr "Nombre nuevo:"
+
+msgid "Can not rename %s: %s"
+msgstr "No se puede renombrar %s: %s"
+
+msgid "Can not move %s to the Trash: %s"
+msgstr "No se puede mover %s a la papelera: %s"
+
+msgid "Permanently delete \"%s\"?"
+msgstr "¿Eliminar \"%s\" permanentemente?"
+
+msgid "Permanently delete the %d selected items?"
+msgstr "¿Eliminar permanentemente los %d elementos seleccionados?"
+
+msgid "Delete Permanently"
+msgstr "Eliminar permanentemente"
+
+msgid "Delete"
+msgstr "Eliminar"
+
+msgid "%.0f bytes"
+msgstr "%.0f bytes"
+
+msgid "bytes"
+msgstr "bytes"
+
+msgid "Broken link"
+msgstr "Enlace roto"
+
+msgid "Link to a folder"
+msgstr "Enlace a una carpeta"
+
+msgid "Folder"
+msgstr "Carpeta"
+
+msgid "Special file"
+msgstr "Archivo especial"
+
+msgid "Image"
+msgstr "Imagen"
+
+msgid "Audio"
+msgstr "Audio"
+
+msgid "Video"
+msgstr "Vídeo"
+
+msgid "Archive"
+msgstr "Archivo comprimido"
+
+msgid "Script"
+msgstr "Script"
+
+msgid "Document"
+msgstr "Documento"
+
+msgid "Link to a file"
+msgstr "Enlace a un archivo"
+
+msgid "File"
+msgstr "Archivo"
+
+msgid "Type:"
+msgstr "Tipo:"
+
+msgid "Location:"
+msgstr "Ubicación:"
+
+msgid "Link to:"
+msgstr "Enlace a:"
+
+msgid "Contents:"
+msgstr "Contenido:"
+
+msgid "%s%ld items (%ld folders, %ld files), %s"
+msgstr "%s%ld elementos (%ld carpetas, %ld archivos), %s"
+
+msgid "at least "
+msgstr "al menos "
+
+msgid "Size:"
+msgstr "Tamaño:"
+
+msgid "Modified:"
+msgstr "Modificado:"
+
+msgid "Accessed:"
+msgstr "Accedido:"
+
+msgid "Permissions:"
+msgstr "Permisos:"
+
+msgid "Owner:"
+msgstr "Propietario:"
+
+msgid "Group:"
+msgstr "Grupo:"
+
+msgid "Properties"
+msgstr "Propiedades"
+
+msgid "Cut"
+msgstr "Cortar"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Paste"
+msgstr "Pegar"
+
+msgid "Copy To..."
+msgstr "Copiar a..."
+
+msgid "Move To..."
+msgstr "Mover a..."
+
+msgid "New Folder..."
+msgstr "Carpeta nueva..."
+
+msgid "New File..."
+msgstr "Archivo nuevo..."
+
+msgid "Rename..."
+msgstr "Renombrar..."
+
+msgid "Move to Trash"
+msgstr "Mover a la papelera"
+
+msgid "Files"
+msgstr "Archivos"
+
+msgid "Show Hidden Files"
+msgstr "Mostrar archivos ocultos"
+
+
+
+
+msgid "Back: the folder above (Alt+Left)"
+msgstr "Atrás: la carpeta superior (Alt+Izquierda)"
+
+msgid "Forward: the folder opened before (Alt+Right)"
+msgstr "Adelante: la carpeta abierta antes (Alt+Derecha)"
+
+msgid "Name"
+msgstr "Nombre"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Modified"
+msgstr "Modificado"
+
+msgid "1 item"
+msgstr "1 elemento"
+
+msgid "%ld items"
+msgstr "%ld elementos"
+
+msgid "Column view"
+msgstr "Vista de columnas"
+
+msgid "Pairing with %s"
+msgstr "Emparejando con %s"
+
+msgid "Could not pair: %s"
+msgstr "No se pudo emparejar: %s"
+
+msgid "there was no answer in time"
+msgstr "no hubo respuesta a tiempo"
+
+msgid "Device Connected"
+msgstr "Dispositivo conectado"
+
+msgid "\"%s\" is connected and ready to use."
+msgstr "\"%s\" está conectado y listo para usar."
+
+msgid "Could Not Connect"
+msgstr "No se pudo conectar"
+
+msgid "\"%s\" was paired, but could not connect: %s"
+msgstr "\"%s\" se vinculó, pero no se pudo conectar: %s"
+
+msgid "Could Not Pair"
+msgstr "No se pudo vincular"
+
+msgid "\"%s\" could not be paired: %s"
+msgstr "No se pudo vincular \"%s\": %s"
+
+msgid "Paired with %s"
+msgstr "Vinculado con %s"
+
+msgid "\"%s\" wants to connect to this computer. Allow it?"
+msgstr "\"%s\" quiere conectarse a este equipo. ¿Permitirlo?"
+
+msgid "Allow"
+msgstr "Permitir"
+
+msgid "Deny"
+msgstr "Denegar"
+
+msgid "Does \"%s\" show the number %06lu?"
+msgstr "¿\"%s\" muestra el número %06lu?"
+
+msgid "Pair Device"
+msgstr "Emparejar dispositivo"
+
+msgid "Pair"
+msgstr "Emparejar"
+
+msgid "Type the PIN code of \"%s\" (often 0000 or 1234):"
+msgstr "Escriba el código PIN de \"%s\" (a menudo 0000 o 1234):"
+
+msgid "Type the number \"%s\" shows:"
+msgstr "Escriba el número que muestra \"%s\":"
+
+msgid "Type %s on \"%s\", then Enter"
+msgstr "Escriba %s en \"%s\" y pulse Intro"
+
+msgid "Enter"
+msgstr "Intro"
+
+msgid "Type this code on the keyboard"
+msgstr "Escriba este código en el teclado"
+
+msgid "To pair \"%s\", type these numbers on it, then press Enter."
+msgstr "Para vincular \"%s\", escriba estos números en él y pulse Intro."
+
+msgid "Now press Enter on the keyboard."
+msgstr "Ahora pulse Intro en el teclado."
+
+msgid "Waiting for the keyboard: %d seconds left"
+msgstr "Esperando al teclado: quedan %d segundos"
+
+msgid "Waiting for the keyboard..."
+msgstr "Esperando al teclado..."
+
+msgid "To pair \"%s\", type these numbers on it, then press Enter. The keyboard may not show anything while they are typed."
+msgstr "Para vincular \"%s\", escriba estos números en él y pulse Intro. Puede que el teclado no muestre nada mientras se escriben."
+
+msgid "Keep typing..."
+msgstr "Siga escribiendo..."
+
+msgid "Share the Screen"
+msgstr "Compartir la pantalla"
+
+msgid "%s wants to share your screen. Choose what to share:"
+msgstr "%s quiere compartir su pantalla. Elija qué compartir:"
+
+msgid "Choose what to share:"
+msgstr "Elija qué compartir:"
+
+msgid "A monitor"
+msgstr "Un monitor"
+
+msgid "A window"
+msgstr "Una ventana"
+
+msgid "Include the pointer"
+msgstr "Incluir el puntero"
+
+msgid "Share"
+msgstr "Compartir"
+
+msgid "%s could not be started."
+msgstr "No se pudo iniciar %s."
+
+msgid "Open With..."
+msgstr "Abrir con..."
+
+msgid "Open With"
+msgstr "Abrir con"
+
+msgid "Open \"%s\" with:"
+msgstr "Abrir \"%s\" con:"
+
+msgid "Open %d files with:"
+msgstr "Abrir %d archivos con:"
+
+msgid "Show every program"
+msgstr "Mostrar todos los programas"
+
+msgid "Always use it for files of type %s"
+msgstr "Usar siempre para archivos de tipo %s"
+
+msgid "Always use it for files of this type"
+msgstr "Usar siempre para archivos de este tipo"
+
+msgid "The program could not be made the default: the settings were not written."
+msgstr "No se pudo establecer el programa como predeterminado: la configuración no se guardó."
+
+msgid "\"%s\" is a launcher of %s. Run it?"
+msgstr "\"%s\" es un lanzador de %s. ¿Ejecutarlo?"
+
+msgid "Run Launcher"
+msgstr "Ejecutar lanzador"
+
+msgid "Run"
+msgstr "Ejecutar"
+
+msgid "\"%s\" is an executable text file. Run it, or display its contents?"
+msgstr "\"%s\" es un archivo de texto ejecutable. ¿Ejecutarlo o mostrar su contenido?"
+
+msgid "Run or Display"
+msgstr "Ejecutar o mostrar"
+
+msgid "\"%s\" is a program. Run it?"
+msgstr "\"%s\" es un programa. ¿Ejecutarlo?"
+
+msgid "Run Program"
+msgstr "Ejecutar programa"
+
+msgid "Show Contents"
+msgstr "Mostrar contenido"
+
+msgid "Folders"
+msgstr "Carpetas"
+
+msgid "Empty"
+msgstr "Vacíos"
+
+msgid "Tiny (under 10 kB)"
+msgstr "Diminutos (menos de 10 kB)"
+
+msgid "Small (under 1 MB)"
+msgstr "Pequeños (menos de 1 MB)"
+
+msgid "Medium (under 100 MB)"
+msgstr "Medianos (menos de 100 MB)"
+
+msgid "Large (under 1 GB)"
+msgstr "Grandes (menos de 1 GB)"
+
+msgid "Huge (1 GB or more)"
+msgstr "Enormes (1 GB o más)"
+
+msgid "Today"
+msgstr "Hoy"
+
+msgid "Yesterday"
+msgstr "Ayer"
+
+msgid "Earlier this week"
+msgstr "A principios de esta semana"
+
+msgid "Earlier this month"
+msgstr "A principios de este mes"
+
+msgid "Earlier this year"
+msgstr "A principios de este año"
+
+msgid "%s free"
+msgstr "%s libres"
+
+msgid "%d items"
+msgstr "%d elementos"
+
+msgid "1 chosen"
+msgstr "1 seleccionado"
+
+msgid "%d chosen"
+msgstr "%d seleccionados"
+
+msgid "1 folder"
+msgstr "1 carpeta"
+
+msgid "%d folders"
+msgstr "%d carpetas"
+
+msgid "1 file"
+msgstr "1 archivo"
+
+msgid "%d files"
+msgstr "%d archivos"
+
+msgid "Zoom In"
+msgstr "Ampliar"
+
+msgid "Zoom Out"
+msgstr "Reducir"
+
+msgid "Normal Size"
+msgstr "Tamaño normal"
+
+msgid "Ascending"
+msgstr "Ascendente"
+
+msgid "Descending"
+msgstr "Descendente"
+
+msgid "Folders First"
+msgstr "Carpetas primero"
+
+msgid "Sort By"
+msgstr "Ordenar por"
+
+msgid "Group By"
+msgstr "Agrupar por"
+
+msgid "None"
+msgstr "Ninguno"
+
+msgid "Reload"
+msgstr "Recargar"
+
+msgid "Home (Alt+Home)"
+msgstr "Carpeta personal (Alt+Inicio)"
+
+msgid "New folder (Ctrl+Shift+N)"
+msgstr "Carpeta nueva (Ctrl+Mayús+N)"
+
+msgid "View: zoom, sort, group, hidden files"
+msgstr "Vista: zoom, orden, grupos, archivos ocultos"
+
+msgid "Icon size (Ctrl+wheel)"
+msgstr "Tamaño de los iconos (Ctrl+rueda)"
+
+
+
+
+msgid "Move Here"
+msgstr "Mover aquí"
+
+msgid "Copy Here"
+msgstr "Copiar aquí"
+
+msgid "Split: two folders side by side, files dragged between them (F3)"
+msgstr "Dividir: dos carpetas lado a lado, archivos arrastrados entre ellas (F3)"
+
+msgid "Link Here"
+msgstr "Enlazar aquí"
+
+msgid "Move to New Folder..."
+msgstr "Mover a una carpeta nueva..."
+
+msgid "Move to New Folder"
+msgstr "Mover a una carpeta nueva"
+
+msgid "List view: click for the grid (Ctrl+1, Ctrl+2, Ctrl+3)"
+msgstr "Lista: clic para la cuadrícula (Ctrl+1, Ctrl+2, Ctrl+3)"
+
+msgid "Grid view: click for the columns (Ctrl+1, Ctrl+2, Ctrl+3)"
+msgstr "Cuadrícula: clic para las columnas (Ctrl+1, Ctrl+2, Ctrl+3)"
+
+msgid "Column view: click for the list (Ctrl+1, Ctrl+2, Ctrl+3)"
+msgstr "Columnas: clic para la lista (Ctrl+1, Ctrl+2, Ctrl+3)"
+
+msgid "Places"
+msgstr "Lugares"
+
+msgid "Trash"
+msgstr "Papelera"
+
+msgid "File System"
+msgstr "Sistema de archivos"
+
+msgid "Bookmarks"
+msgstr "Marcadores"
+
+msgid "Remove from Bookmarks"
+msgstr "Quitar de marcadores"
+
+msgid "Show Places"
+msgstr "Mostrar lugares"
+
+msgid "Empty Trash"
+msgstr "Vaciar papelera"
+
+msgid "Delete everything in the Trash for good"
+msgstr "Eliminar definitivamente todo lo que hay en la papelera"
+
+msgid "The item in the Trash will be deleted for good."
+msgstr "El elemento de la papelera se eliminará definitivamente."
+
+msgid "The %d items in the Trash will be deleted for good."
+msgstr "Los %d elementos de la papelera se eliminarán definitivamente."
+
+msgid "Can not empty %s: %s"
+msgstr "No se puede vaciar %s: %s"
+
+msgid "check box"
+msgstr "casilla de verificación"
+
+msgid "checked"
+msgstr "marcada"
+
+msgid "not checked"
+msgstr "sin marcar"
+
+msgid "radio button"
+msgstr "botón de opción"
+
+msgid "selected"
+msgstr "seleccionado"
+
+msgid "not selected"
+msgstr "no seleccionado"
+
+msgid "toggle button"
+msgstr "botón de alternancia"
+
+msgid "on"
+msgstr "activado"
+
+msgid "off"
+msgstr "desactivado"
+
+msgid "button"
+msgstr "botón"
+
+msgid "unavailable"
+msgstr "no disponible"
+
+msgid "secure text field"
+msgstr "campo de texto seguro"
+
+msgid "text field"
+msgstr "campo de texto"
+
+msgid "pop-up button"
+msgstr "botón desplegable"
+
+msgid "list"
+msgstr "lista"
+
+msgid "slider"
+msgstr "deslizador"
+
+msgid "The accounts service could not be asked."
+msgstr "No se pudo consultar el servicio de cuentas."
+
+msgid "The system bus is gone."
+msgstr "El bus del sistema desapareció."
+
+msgid "The accounts service refused it."
+msgstr "El servicio de cuentas lo rechazó."
+
+msgid "There is no system bus."
+msgstr "No hay bus del sistema."
+
+msgid "A name cannot hold a colon or a new line."
+msgstr "Un nombre no puede contener dos puntos ni saltos de línea."
+
+msgid "No terminal for passwd."
+msgstr "No hay terminal para passwd."
+
+msgid "passwd could not be run."
+msgstr "No se pudo ejecutar passwd."
+
+msgid "passwd did not answer."
+msgstr "passwd no respondió."
+
+msgid "The current password is wrong."
+msgstr "La contraseña actual es incorrecta."
+
+msgid "The new password was refused."
+msgstr "La nueva contraseña fue rechazada."
+
+msgid "The password was not changed."
+msgstr "La contraseña no se cambió."
+
+msgid "A login name: small letters, digits, _ and -, a letter first."
+msgstr "Un nombre de usuario: minúsculas, dígitos, _ y -, empezando por una letra."
+
+msgid "The account was made, but its password could not be set (no crypt)."
+msgstr "La cuenta se creó, pero no se pudo poner su contraseña (sin crypt)."
+
+msgid "Type a password."
+msgstr "Escriba una contraseña."
+
+msgid "The password could not be set (no crypt)."
+msgstr "No se pudo poner la contraseña (sin crypt)."
+
+msgid "no Wayland compositor to capture (WAYLAND_DISPLAY)"
+msgstr "no hay compositor Wayland que capturar (WAYLAND_DISPLAY)"
+
+msgid "the compositor closed the connection"
+msgstr "el compositor cerró la conexión"
+
+msgid "the compositor does not let programs capture the screen (wlr-screencopy, ext-image-copy-capture)"
+msgstr "el compositor no deja que los programas capturen la pantalla (wlr-screencopy, ext-image-copy-capture)"
+
+msgid "no monitor"
+msgstr "ningún monitor"
+
+msgid "no monitor shows that part of the screen"
+msgstr "ningún monitor muestra esa parte de la pantalla"
+
+msgid "out of memory"
+msgstr "memoria insuficiente"
+
+msgid "the compositor could not copy a monitor"
+msgstr "el compositor no pudo copiar un monitor"
+
+msgid "the compositor does not capture a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr "el compositor no captura una ventana sola (ext-foreign-toplevel-image-capture-source)"
+
+msgid "that window is not in the list of the compositor"
+msgstr "esa ventana no está en la lista del compositor"
+
+msgid "the compositor could not copy the window"
+msgstr "el compositor no pudo copiar la ventana"
+
+msgid "the compositor does not record the screen (ext-image-copy-capture)"
+msgstr "el compositor no graba la pantalla (ext-image-copy-capture)"
+
+msgid "no monitor of that name"
+msgstr "ningún monitor con ese nombre"
+
+msgid "the compositor does not record a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr "el compositor no graba una ventana sola (ext-foreign-toplevel-image-capture-source)"
+
+msgid "the compositor stopped the recording (the source is gone)"
+msgstr "el compositor detuvo la grabación (la fuente desapareció)"
+
+msgid "the compositor could not copy a frame"
+msgstr "el compositor no pudo copiar un fotograma"
+
+msgid "a recording is of one monitor (or a part of it)"
+msgstr "una grabación es de un monitor (o de una parte)"
+
+msgid "Volume"
+msgstr "Volumen"
+
+msgid "%.0f %s Volume"
+msgstr "Volumen de %.0f %s"
+
+msgid "It was refused"
+msgstr "Fue rechazado"
+
+msgid "There is no system bus"
+msgstr "No hay bus del sistema"
+
+msgid "UDisks2 could not be asked"
+msgstr "No se pudo consultar a UDisks2"
+
+msgid "no session bus: Waymaker cannot be asked"
+msgstr "sin bus de sesión: no se puede consultar a Waymaker"
+
+msgid "the session bus refused the call"
+msgstr "el bus de sesión rechazó la llamada"
+
+msgid "the session bus is gone"
+msgstr "el bus de sesión desapareció"
+
+msgid "Waymaker gave an answer that cannot be read"
+msgstr "Waymaker dio una respuesta que no se puede leer"
+
+msgid "A folder named \"%s\" already exists there. Merge them (what is in both asked again), replace it, skip this one or keep both?"
+msgstr "Ya existe allí una carpeta llamada \"%s\". ¿Combinarlas (lo que esté en ambas se preguntará otra vez), reemplazarla, omitir esta o conservar ambas?"
+
+msgid "Do the same for the rest"
+msgstr "Hacer lo mismo con el resto"
+
+msgid "Merge"
+msgstr "Combinar"
+
+msgid "It is not a file nor a folder"
+msgstr "No es un archivo ni una carpeta"
+
+msgid "A folder can not go into itself"
+msgstr "Una carpeta no puede ir dentro de sí misma"
+
+msgid "Can not run %s: %s"
+msgstr "No se puede ejecutar %s: %s"
+
+msgid "%s ended with an error"
+msgstr "%s terminó con un error"
+
+msgid "%d s left"
+msgstr "quedan %d s"
+
+msgid "%d min left"
+msgstr "quedan %d min"
+
+msgid "%d h left"
+msgstr "quedan %d h"
+
+msgid "Paused"
+msgstr "En pausa"
+
+msgid "Working…"
+msgstr "Trabajando…"
+
+msgid "Waiting for an answer"
+msgstr "Esperando una respuesta"
+
+msgid "Counting… %ld items"
+msgstr "Contando… %ld elementos"
+
+msgid "%ld of %ld items, %s of %s%s%s%s"
+msgstr "%ld de %ld elementos, %s de %s%s%s%s"
+
+msgid " (paused)"
+msgstr " (en pausa)"
+
+msgid "Resume"
+msgstr "Reanudar"
+
+msgid "Pause"
+msgstr "Pausar"
+
+msgid "Waiting"
+msgstr "En espera"
+
+msgid "File Operations"
+msgstr "Operaciones con archivos"
+
+msgid "It is not in the Trash"
+msgstr "No está en la papelera"
+
+msgid "The Trash does not say where it was"
+msgstr "La papelera no dice dónde estaba"
+
+msgid "Link"
+msgstr "Enlace"
+
+msgid "Recent"
+msgstr "Recientes"
+
+msgid "Search: %s"
+msgstr "Búsqueda: %s"
+
+msgid "Searching… %d found"
+msgstr "Buscando… %d encontrados"
+
+msgid "1 found"
+msgstr "1 encontrado"
+
+msgid "%d found"
+msgstr "%d encontrados"
+
+msgid "1 recent file"
+msgstr "1 archivo reciente"
+
+msgid "%d recent files"
+msgstr "%d archivos recientes"
+
+msgid "Can not undo for %s: %s"
+msgstr "No se puede deshacer para %s: %s"
+
+msgid "Can not redo for %s: %s"
+msgstr "No se puede rehacer para %s: %s"
+
+msgid "%s (and %d more)"
+msgstr "%s (y %d más)"
+
+msgid "Move"
+msgstr "Mover"
+
+msgid "Two of them would have the same name, or a name of another item"
+msgstr "Dos tendrían el mismo nombre, o el nombre de otro elemento"
+
+msgid "Find:"
+msgstr "Buscar:"
+
+msgid "Replace with:"
+msgstr "Reemplazar con:"
+
+msgid "First number:"
+msgstr "Primer número:"
+
+msgid "Number them"
+msgstr "Numerarlos"
+
+msgid "Restore"
+msgstr "Restaurar"
+
+msgid "Can not restore %s: %s"
+msgstr "No se puede restaurar %s: %s"
+
+msgid "from %s, deleted %s"
+msgstr "de %s, eliminado el %s"
+
+msgid "from %s"
+msgstr "de %s"
+
+msgid "Can not change the permissions of %s: %s"
+msgstr "No se pueden cambiar los permisos de %s: %s"
+
+msgid "Can not change the group of %s: %s"
+msgstr "No se puede cambiar el grupo de %s: %s"
+
+msgid "No program"
+msgstr "Ningún programa"
+
+msgid "Owner may:"
+msgstr "El propietario puede:"
+
+msgid "Group may:"
+msgstr "El grupo puede:"
+
+msgid "Others may:"
+msgstr "Los demás pueden:"
+
+msgid "Read"
+msgstr "Leer"
+
+msgid "Write"
+msgstr "Escribir"
+
+msgid "Change group:"
+msgstr "Cambiar grupo:"
+
+msgid "Opens with:"
+msgstr "Se abre con:"
+
+msgid "Change..."
+msgstr "Cambiar..."
+
+msgid "Original location:"
+msgstr "Ubicación original:"
+
+msgid "Deleted:"
+msgstr "Eliminado:"
+
+msgid "Can not extract %s: %s"
+msgstr "No se puede extraer %s: %s"
+
+msgid "The program for it is not installed"
+msgstr "El programa para ello no está instalado"
+
+msgid "It is not an archive"
+msgstr "No es un archivo comprimido"
+
+msgid "Extract"
+msgstr "Extraer"
+
+msgid "Can not compress %s: %s"
+msgstr "No se puede comprimir %s: %s"
+
+msgid "No program for it is installed (tar, zip)"
+msgstr "No hay ningún programa instalado para ello (tar, zip)"
+
+msgid "Format:"
+msgstr "Formato:"
+
+msgid "Compress"
+msgstr "Comprimir"
+
+msgid "New Document"
+msgstr "Nuevo documento"
+
+msgid "Create Link"
+msgstr "Crear enlace"
+
+msgid "Link to %s"
+msgstr "Enlace a %s"
+
+msgid "It could not be started"
+msgstr "No se pudo iniciar"
+
+msgid "Actions"
+msgstr "Acciones"
+
+msgid "Can not open a terminal in %s: %s"
+msgstr "No se puede abrir un terminal en %s: %s"
+
+msgid "The terminal could not be started"
+msgstr "No se pudo iniciar el terminal"
+
+msgid "Undo %s"
+msgstr "Deshacer %s"
+
+msgid "Redo %s"
+msgstr "Rehacer %s"
+
+msgid "Open in New Tab"
+msgstr "Abrir en una pestaña nueva"
+
+msgid "Create Links"
+msgstr "Crear enlaces"
+
+msgid "Extract Here"
+msgstr "Extraer aquí"
+
+msgid "Compress..."
+msgstr "Comprimir..."
+
+msgid "Open Terminal Here"
+msgstr "Abrir terminal aquí"
+
+msgid "Names with “%s” (Escape: all)"
+msgstr "Nombres con «%s» (Esc: todos)"
+
+msgid "Can not mount the device%s: %s"
+msgstr "No se puede montar el dispositivo%s: %s"
+
+msgid "Can not do it to the device%s: %s"
+msgstr "No se puede hacer con el dispositivo%s: %s"
+
+msgid "Connect to Server..."
+msgstr "Conectar con un servidor..."
+
+msgid "Can not connect to %s: %s"
+msgstr "No se puede conectar con %s: %s"
+
+msgid "It could not be mounted"
+msgstr "No se pudo montar"
+
+msgid "Give an address as sftp://user@host/folder, smb://host/share or davs://host/folder"
+msgstr "Indique una dirección como sftp://usuario@host/carpeta, smb://host/recurso o davs://host/carpeta"
+
+msgid "No program for it is installed (sshfs, rclone)"
+msgstr "No hay ningún programa instalado para ello (sshfs, rclone)"
+
+msgid "Address:"
+msgstr "Dirección:"
+
+msgid "Password:"
+msgstr "Contraseña:"
+
+msgid "Connect to Server"
+msgstr "Conectar con un servidor"
+
+msgid "sftp://user@host/folder, smb://host/share, davs://host/folder"
+msgstr "sftp://usuario@host/carpeta, smb://host/recurso, davs://host/carpeta"
+
+msgid "Remember this server (not its password)"
+msgstr "Recordar este servidor (no su contraseña)"
+
+msgid "Can not disconnect %s: %s"
+msgstr "No se puede desconectar %s: %s"
+
+msgid "fusermount is not installed"
+msgstr "fusermount no está instalado"
+
+msgid "Unmount"
+msgstr "Desmontar"
+
+msgid "Mount"
+msgstr "Montar"
+
+msgid "Eject"
+msgstr "Expulsar"
+
+msgid "Power Off"
+msgstr "Apagar"
+
+msgid "Choose one item to see it here"
+msgstr "Elija un elemento para verlo aquí"
+
+msgid "Show Preview"
+msgstr "Mostrar vista previa"
+
+msgid "A folder of the path: click to go there; after them, to type a location (Ctrl+L)"
+msgstr "Una carpeta de la ruta: pulse para ir allí; después de ellas, para escribir una ubicación (Ctrl+L)"
+
+msgid "Copy Location"
+msgstr "Copiar ubicación"
+
+msgid "Remote"
+msgstr "Remoto"
+
+msgid "Servers"
+msgstr "Servidores"
+
+msgid "Server:"
+msgstr "Servidor:"
+
+msgid "Port:"
+msgstr "Puerto:"
+
+msgid "User:"
+msgstr "Usuario:"
+
+msgid "Folder:"
+msgstr "Carpeta:"
+
+msgid "Remembered"
+msgstr "Recordado"
+
+msgid "On this network"
+msgstr "En esta red"
+
+msgid "SSH (SFTP)"
+msgstr "SSH (SFTP)"
+
+msgid "Windows Share (SMB)"
+msgstr "Recurso compartido de Windows (SMB)"
+
+msgid "WebDAV"
+msgstr "WebDAV"
+
+msgid "WebDAV over HTTPS"
+msgstr "WebDAV sobre HTTPS"
+
+msgid "FTP"
+msgstr "FTP"
+
+msgid "FTP over TLS"
+msgstr "FTP sobre TLS"
+
+msgid "Remember (not the password)"
+msgstr "Recordar (sin la contraseña)"
+
+msgid "Address: %s"
+msgstr "Dirección: %s"
+
+msgid "Type the name or the address of the server, or choose one above"
+msgstr "Escriba el nombre o la dirección del servidor, o elija uno arriba"
+
+msgid "Connecting to %s…"
+msgstr "Conectando a %s…"
+
+msgid "1 server"
+msgstr "1 servidor"
+
+msgid "%d servers"
+msgstr "%d servidores"
+
+msgid "Connect to %s"
+msgstr "Conectar a %s"
+
+msgid "Can not reach %s: %s"
+msgstr "No se puede alcanzar %s: %s"
+
+msgid "The server does not answer"
+msgstr "El servidor no responde"
+
+msgid "No server has this name"
+msgstr "Ningún servidor tiene este nombre"
+
+msgid "Looking for %s…"
+msgstr "Buscando %s…"
+
+msgid "Searching this network…"
+msgstr "Buscando en esta red…"
+
+msgid "No servers yet: none remembered, none found on this network"
+msgstr "Aún no hay servidores: ninguno recordado, ninguno encontrado en esta red"
+
+msgid "Remember this server in the places (its password is never kept)"
+msgstr "Recordar este servidor en los lugares (su contraseña nunca se guarda)"
+
+msgid "The password of %s was not kept: %s"
+msgstr "La contraseña de %s no se guardó: %s"
+
+msgid "%s answered: looking for its password in the keyring…"
+msgstr "%s respondió: buscando su contraseña en el depósito de claves…"
+
+msgid "Remember this server in the places"
+msgstr "Recordar este servidor en los lugares"
+
+msgid "Keep the password in the keyring"
+msgstr "Guardar la contraseña en el depósito de claves"
+
+
+msgid "The keyring does not answer"
+msgstr "El depósito de claves no responde"
+
+msgid "The keyring could not be asked"
+msgstr "No se pudo consultar el depósito de claves"
+
+
+msgid "The keyring refused it"
+msgstr "El depósito de claves lo rechazó"
+
+msgid "The keyring gave nothing"
+msgstr "El depósito de claves no devolvió nada"
+
+msgid "The keyring has no default collection to keep it in"
+msgstr "El depósito de claves no tiene colección predeterminada donde guardarla"
+
+msgid "The session bus is gone"
+msgstr "El bus de la sesión ya no está"
+
+msgid "There is no session bus"
+msgstr "No hay bus de sesión"
+
+msgid "No keyring serves the session (wmsecrets)"
+msgstr "Ningún depósito de claves atiende la sesión (wmsecrets)"
+
+msgid "Kept by the keyring of the session (wmsecrets), opened by your login"
+msgstr "Guardada por el depósito de claves de la sesión (wmsecrets), abierto por su inicio de sesión"
+
+msgid "%s/s"
+msgstr "%s/s"
+
+msgid "%s finished with errors"
+msgstr "%s: terminado con errores"
+
+msgid "Copy finished"
+msgstr "Copia terminada"
+
+msgid "%ld items copied to %s"
+msgstr "%ld elementos copiados a %s"
+
+msgid "Move finished"
+msgstr "Movimiento terminado"
+
+msgid "%ld items moved to %s"
+msgstr "%ld elementos movidos a %s"
+
+msgid "Move to Trash finished"
+msgstr "Envío a la Papelera terminado"
+
+msgid "%ld items moved to the Trash"
+msgstr "%ld elementos movidos a la Papelera"
+
+msgid "Delete finished"
+msgstr "Eliminación terminada"
+
+msgid "%ld items deleted"
+msgstr "%ld elementos eliminados"
+
+msgid "%s finished"
+msgstr "%s: terminado"
+
+msgid "Show the password"
+msgstr "Mostrar la contraseña"
+
+msgid "Hide the password"
+msgstr "Ocultar la contraseña"
+
+msgid "Options:"
+msgstr "Opciones:"
+
+msgid "Given to ssh as typed after it: -i a key, -o any option of ssh_config"
+msgstr "Dadas a ssh tal como se escriben tras él: -i una clave, -o cualquier opción de ssh_config"
+
+msgid "The connection ended. Press Return to close."
+msgstr "La conexión terminó. Pulse Intro para cerrar."
+
+msgid "The identity of %s is not known yet"
+msgstr "La identidad de %s aún no se conoce"
+
+msgid "The identity of the server is not the one known before (known_hosts): it was reinstalled, or another computer answers in its place"
+msgstr "La identidad del servidor no es la conocida (known_hosts): se reinstaló, u otro equipo responde en su lugar"
+
+msgid "%s was refused: wrong user or password, or no SSH key of yours is accepted there"
+msgstr "%s fue rechazado: usuario o contraseña incorrectos, o ninguna clave SSH suya se acepta allí"
+
+msgid "The gateway refused %s: check its user, and that your SSH key is accepted there"
+msgstr "La pasarela rechazó %s: compruebe su usuario y que su clave SSH se acepte allí"
+
+msgid "No computer has the name %s: check how it is written, and the network or VPN"
+msgstr "Ningún equipo tiene el nombre %s: compruebe cómo está escrito y la red o VPN"
+
+msgid "The gateway was reached, but it can not reach %s: %s"
+msgstr "La pasarela respondió, pero no alcanza %s: %s"
+
+msgid "The server let you in, but it does not offer its files (no SFTP there)"
+msgstr "El servidor aceptó el acceso, pero no ofrece sus archivos (no tiene SFTP)"
+
+msgid "No answer: check the server, the port, and the network or VPN (%s)"
+msgstr "Sin respuesta: compruebe el servidor, el puerto y la red o VPN (%s)"
+
+msgid "Open Terminal on the Server"
+msgstr "Abrir terminal en el servidor"
+
+msgid "ssh is not installed"
+msgstr "ssh no está instalado"
+
+msgid "It is in use"
+msgstr "Está en uso"
+
+msgid "Name or address"
+msgstr "Nombre o dirección"
+
+msgid "%s, through %s"
+msgstr "%s, a través de %s"
+
+msgid "Server is missing: type its name or address, or choose one in the list"
+msgstr "Falta el servidor: escriba su nombre o dirección, o elija uno de la lista"
+
+msgid "Server is not understood: type only its name or address, and the rest in the other fields"
+msgstr "No se entiende el servidor: escriba solo su nombre o dirección, y el resto en los otros campos"
+
+msgid "Port is wrong: a number from 1 to 65535, or empty for the usual one"
+msgstr "Puerto incorrecto: un número de 1 a 65535, o vacío para el habitual"
+
+msgid "Share is missing: type the name of the folder the server shares"
+msgstr "Falta el recurso: escriba el nombre de la carpeta que comparte el servidor"
+
+msgid "Ready to connect to %s"
+msgstr "Listo para conectar con %s"
+
+msgid "The fields were filled in from what was pasted: check them, then Connect"
+msgstr "Los campos se rellenaron con lo pegado: compruébelos y pulse Conectar"
+
+msgid "As root"
+msgstr "Ej.: root"
+
+msgid "Empty: guest"
+msgstr "Vacío: invitado"
+
+msgid "If asked for"
+msgstr "Si se pide"
+
+msgid "Empty: your SSH key"
+msgstr "Vacía: clave SSH"
+
+msgid "Share:"
+msgstr "Recurso:"
+
+msgid "Required, as documents"
+msgstr "Obligatorio, ej.: documentos"
+
+msgid "Empty: all of it"
+msgstr "Vacía: todo"
+
+msgid "Mounting the folder of %s…"
+msgstr "Montando la carpeta de %s…"
+
+msgid "This is the first connection to %s. Its identity is:\n\n%s\n\nConnect only if it is the one you expect."
+msgstr "Es la primera conexión con %s. Su identidad es:\n\n%s\n\nConecte solo si es la que espera."
+
+msgid "Unknown server"
+msgstr "Servidor desconocido"
+
+msgid "Trust and Connect"
+msgstr "Confiar y conectar"
+
+msgid "Not connected: the identity of the server was not accepted"
+msgstr "No conectado: no se aceptó la identidad del servidor"
+
+msgid "The server asks for a password: looking for it in the keyring…"
+msgstr "El servidor pide una contraseña: buscándola en el llavero…"
+
+msgid "The server did not accept an SSH key of yours: type the password, then Connect"
+msgstr "El servidor no aceptó ninguna clave SSH suya: escriba la contraseña y pulse Conectar"
+
+msgid "The server did not accept an SSH key of yours: type the user and the password, then Connect"
+msgstr "El servidor no aceptó ninguna clave SSH suya: escriba el usuario y la contraseña y pulse Conectar"
+
+msgid "This server is being connected already"
+msgstr "Este servidor ya se está conectando"
+
+msgid "Gateway:"
+msgstr "Pasarela:"
+
+msgid "The name or address of the server. A whole address or a command pasted here (ssh, sftp, smbclient...) fills in the fields"
+msgstr "El nombre o la dirección del servidor. Una dirección completa o una orden pegada aquí (ssh, sftp, smbclient...) rellena los campos"
+
+msgid "Empty: the usual port of this kind of server"
+msgstr "Vacío: el puerto habitual de este tipo de servidor"
+
+msgid "Optional"
+msgstr "Opcional"
+
+msgid "The computer gone through to get to the server (ssh -J), as user@gateway.example:2222; several: with commas"
+msgstr "El equipo por el que se pasa para llegar al servidor (ssh -J), como usuario@pasarela.example:2222; varios: con comas"
+
+msgid "In the places"
+msgstr "En los lugares"
+
+msgid "-i key -o Name=value"
+msgstr "-i clave -o Nombre=valor"
+
+msgid "More options"
+msgstr "Más opciones"
+
+msgid "live"
+msgstr "en vivo"
+
+msgid "Opening %s…"
+msgstr "Abriendo %s…"
+
+msgid "The server does not give it"
+msgstr "El servidor no la entrega"
+
+msgid "Edit..."
+msgstr "Editar..."
+
+msgid "This server is connected: disconnect it to change more than its name"
+msgstr "Este servidor está conectado: desconéctelo para cambiar algo más que el nombre"
+
+msgid "%s was saved"
+msgstr "%s se guardó"
+
+msgid "Editing %s: Save keeps the changes, Esc leaves them"
+msgstr "Editando %s: Guardar conserva los cambios, Esc sale sin guardar"
+
+msgid "Not edited: nothing was changed"
+msgstr "Edición cancelada: no se cambió nada"
+
+msgid "Waymaker does not answer"
+msgstr "Waymaker no responde"
+
+msgid "Desktop"
+msgstr "Escritorio"
+
+msgid "Downloads"
+msgstr "Descargas"
+
+msgid "Templates"
+msgstr "Plantillas"
+
+msgid "Public"
+msgstr "Público"
+
+msgid "Documents"
+msgstr "Documentos"
+
+msgid "Music"
+msgstr "Música"
+
+msgid "Pictures"
+msgstr "Imágenes"
+
+msgid "Videos"
+msgstr "Vídeos"
+
+msgid "The gateway was reached, but it does not let through to %s: the server may not exist any more"
+msgstr "La pasarela respondió, pero no permite llegar a %s: puede que el servidor ya no exista"
+
+msgid "%s can not be reached.\n\n%s.\n\nDisconnecting loses what was not sent to it yet. Forget also takes it, and its password, off the servers remembered."
+msgstr "No se puede alcanzar %s.\n\n%s.\n\nAl desconectar se pierde lo que aún no se le envió. Olvidar también lo quita, con su contraseña, de los servidores recordados."
+
+msgid "Server not reached"
+msgstr "Servidor no alcanzado"

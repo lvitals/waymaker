@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Waymaker
+Comment=A Wayland window manager after Window Maker
+Exec=waymaker
+Type=Application
+DesktopNames=Waymaker

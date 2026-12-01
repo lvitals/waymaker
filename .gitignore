@@ -1,0 +1,75 @@
+*.o
+*.a
+
+# compositor
+src/waymaker
+src/tests/test_frames
+src/tests/test_session
+src/tests/wlglobals
+src/catalog.c
+
+# terminal
+apps/wterm/wterm
+apps/wterm/catalog.c
+apps/wterm/tests/test_vt
+apps/wterm/tests/test_termview
+
+# preferences
+apps/WPrefs/WPrefs
+apps/WPrefs/catalog.c
+
+# file chooser (xdg-desktop-portal backend)
+apps/portal/xdg-desktop-portal-waymaker
+apps/wmcast/xdg-desktop-portal-wmcast
+apps/portal/catalog.c
+apps/portal/run/
+
+# dockapps
+apps/dockapps/catalog.c
+apps/dockapps/wayclock
+apps/dockapps/wayeyes
+apps/dockapps/waycpugraph
+apps/dockapps/waymemgraph
+apps/dockapps/waynetwork
+apps/dockapps/waynetgraph
+apps/dockapps/waybattery
+apps/dockapps/waycalendar
+apps/dockapps/waymatrix
+apps/dockapps/wayaudio
+apps/dockapps/waybluetooth
+apps/dockapps/tests/test_canvas
+apps/dockapps/tests/test_sysmon
+apps/dockapps/tests/test_power
+apps/dockapps/tests/test_calendar
+apps/dockapps/tests/test_audio
+apps/dockapps/tests/test_netconf
+apps/dockapps/tests/test_btconf
+apps/dockapps/tests/test_graph
+apps/dockapps/tests/test_stats
+
+# libwings: see libwings/.gitignore
+
+# screenshots
+apps/wmshot/wmshot
+apps/wmshot/catalog.c
+apps/wmshot/tests/test_capture
+apps/wmshot/tests/test_paint
+apps/wmshot/tests/test_editor
+apps/wmshot/tests/fakebus
+apps/wmshot/tests/*.png
+apps/wmshot/tests/*.out
+apps/wmshot/tests/*.ppm
+apps/wmshot/tests/bus.log
+apps/wmshot/tests/bin/
+apps/wmshot/tests/state/
+apps/wmshot/tests/config/
+apps/wmshot/tests/config-notify/
+apps/wmshot/tests/config-share/
+
+# file manager
+apps/wmfiles/wmfiles
+apps/wmfiles/catalog.c
+apps/wmfiles/run/
+
+# themes
+themes/tests/test_icons

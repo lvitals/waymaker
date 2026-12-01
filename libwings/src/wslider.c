@@ -1,0 +1,367 @@
+/*
+ * wslider.c -- WMSlider
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "WINGsP.h"
+
+#define GRIP_MIN_KNOB 10	/* a knob this thick or more shows its grip lines */
+#define KEY_STEPS 20	/* the arrow keys move a twentieth of the range */
+#define DEFAULT_MAX 100
+#define DEFAULT_KNOB 20
+#define DEFAULT_LENGTH 100	/* until it is placed */
+#define DEFAULT_THICKNESS 16
+
+#include <math.h>
+
+typedef struct W_Slider {
+	W_Class widgetClass;
+	W_View *view;
+
+	int minValue, maxValue, value;
+	int knobThickness;
+	WMAction *action;
+	void *clientData;
+	WMPixmap *backPixmap;
+	struct {
+		unsigned int continuous:1;
+		unsigned int vertical:1;
+		unsigned int dragging:1;
+	} flags;
+} Slider;
+
+enum { KNOB_PART, DECR_PART, INCR_PART };
+
+static int range(Slider *sPtr)
+{
+	return sPtr->maxValue > sPtr->minValue ? sPtr->maxValue - sPtr->minValue : 1;
+}
+
+static uint32_t mixPixel(uint32_t a, uint32_t b, double t)
+{
+	uint32_t out = 0;
+	int shift;
+
+	t = t < 0 ? 0 : t > 1 ? 1 : t;
+	for (shift = 0; shift < 32; shift += 8) {
+		double ca = (a >> shift) & 0xff, cb = (b >> shift) & 0xff;
+
+		out |= (uint32_t)(ca + (cb - ca) * t + 0.5) << shift;
+	}
+	return out;
+}
+
+typedef struct {
+	uint32_t top, bottom, light, dark, outline;
+	double w, h;
+	Bool vertical, grip;
+} KnobInk;
+
+/*
+ * The knob as WINGs': raised, its grip a pair of grooves across the middle;
+ * lit from the top, its edges on whole pixels.
+ */
+static uint32_t shadeKnob(double u, double v, void *data)
+{
+	const KnobInk *k = data;
+	double along = k->vertical ? v : u, across = k->vertical ? u : v;
+	double len = k->vertical ? k->h : k->w, thick = k->vertical ? k->w : k->h, mid = len / 2;
+
+	if (u >= k->w - 1 || v >= k->h - 1)
+		return k->outline;
+	if (u < 1 || v < 1)
+		return k->light;
+	if (u >= k->w - 2 || v >= k->h - 2)
+		return k->dark;
+	if (k->grip && across >= 3 && across < thick - 4) {
+		if ((along >= mid - 3 && along < mid - 2) || (along >= mid + 1 && along < mid + 2))
+			return k->dark;
+		if ((along >= mid - 2 && along < mid - 1) || (along >= mid + 2 && along < mid + 3))
+			return k->light;
+	}
+	return mixPixel(k->top, k->bottom, (v - 1) / WMAX(1.0, k->h - 3));
+}
+
+static void paintKnob(Slider *sPtr, WMPainter *p, int x0, int y0)
+{
+	WMScreen *scr = sPtr->view->screen;
+	Bool themed = !WMIsColorEqualToColor(scr->control, scr->gray);
+	uint32_t face = W_ColorToPixel(themed ? scr->knob : scr->gray);
+	KnobInk k;
+
+	if (sPtr->flags.vertical) {
+		k.w = (int)sPtr->view->size.width - 2;
+		k.h = sPtr->knobThickness;
+	} else {
+		k.w = sPtr->knobThickness;
+		k.h = (int)sPtr->view->size.height - 2;
+	}
+	k.vertical = sPtr->flags.vertical;
+	k.grip = sPtr->knobThickness >= GRIP_MIN_KNOB;
+	k.top = mixPixel(face, 0xffffffffu, 0.35);
+	k.bottom = mixPixel(face, 0xff000000u, 0.06);
+	k.light = mixPixel(face, 0xffffffffu, 0.75);
+	k.dark = mixPixel(face, 0xff000000u, 0.4);
+	k.outline = mixPixel(face, 0xff000000u, 0.72);
+	W_PaintSmoothShader(p, x0, y0, (int)k.w, (int)k.h, shadeKnob, &k);
+}
+
+typedef struct {
+	uint32_t base;
+} TrackInk;
+
+/* sunken: shaded from the top and left edges */
+static uint32_t shadeTrack(double u, double v, void *data)
+{
+	const TrackInk *t = data;
+
+	return mixPixel(t->base, 0xff000000u, 0.3 * exp(-v / 1.8) + 0.15 * exp(-u / 1.6));
+}
+
+static void paintSlider(WMView *view, WMPainter *p, void *data)
+{
+	Slider *sPtr = data;
+	WMScreen *scr = view->screen;
+	int w = (int)view->size.width, h = (int)view->size.height, pos;
+
+	if (sPtr->backPixmap) {
+		WMPaintPixmap(p, sPtr->backPixmap, 1, 1);
+	} else {
+		TrackInk t;
+		uint32_t face = W_ColorToPixel(scr->gray);
+
+		/* a theme's edges are no gray: the face a shade toward the text shows on light and dark */
+		t.base = WMIsColorEqualToColor(scr->control, scr->gray) ?
+			mixPixel(face, W_ColorToPixel(scr->darkGray), 0.25) :
+			mixPixel(face, W_ColorToPixel(scr->text), 0.12);
+		W_PaintSmoothShader(p, 0, 0, w, h, shadeTrack, &t);
+	}
+
+	if (sPtr->flags.vertical) {
+		pos = (h - 2 - sPtr->knobThickness) * (sPtr->value - sPtr->minValue) / range(sPtr) + 1;
+		paintKnob(sPtr, p, 1, pos);
+	} else {
+		pos = (w - 2 - sPtr->knobThickness) * (sPtr->value - sPtr->minValue) / range(sPtr) + 1;
+		paintKnob(sPtr, p, pos, 1);
+	}
+	WMPaintRelief(p, 0, 0, (unsigned)w, (unsigned)h, WRSunken);
+}
+
+static int getSliderPart(Slider *sPtr, int x, int y)
+{
+	WMSize size = sPtr->view->size;
+	int p, pos;
+
+	if (sPtr->flags.vertical) {
+		p = y;
+		pos = ((int)size.height - 2 - sPtr->knobThickness) * (sPtr->value - sPtr->minValue) / range(sPtr);
+		if (p < pos)
+			return INCR_PART;
+		if (p > pos + sPtr->knobThickness)
+			return DECR_PART;
+	} else {
+		p = x;
+		pos = ((int)size.width - 2 - sPtr->knobThickness) * (sPtr->value - sPtr->minValue) / range(sPtr);
+		if (p < pos)
+			return DECR_PART;
+		if (p > pos + sPtr->knobThickness)
+			return INCR_PART;
+	}
+	return KNOB_PART;
+}
+
+static int valueForMousePoint(Slider *sPtr, int x, int y)
+{
+	WMSize size = sPtr->view->size;
+	int f, span;
+
+	if (sPtr->flags.vertical) {
+		span = (int)size.height - 2 - sPtr->knobThickness;
+		f = span > 0 ? (y - sPtr->knobThickness / 2) * (sPtr->maxValue - sPtr->minValue) / span : 0;
+	} else {
+		span = (int)size.width - 2 - sPtr->knobThickness;
+		f = span > 0 ? (x - sPtr->knobThickness / 2) * (sPtr->maxValue - sPtr->minValue) / span : 0;
+	}
+	return W_CLAMP(f + sPtr->minValue, sPtr->minValue, sPtr->maxValue);
+}
+
+static void setValue(Slider *sPtr, int value, Bool notify)
+{
+	value = W_CLAMP(value, sPtr->minValue, sPtr->maxValue);
+	if (value == sPtr->value)
+		return;
+	sPtr->value = value;
+	W_InvalidateView(sPtr->view);
+	if (notify && sPtr->action)
+		sPtr->action(sPtr, sPtr->clientData);
+}
+
+static void handleActionEvents(WMEvent *event, void *data)
+{
+	Slider *sPtr = data;
+	int step = WMAX(1, range(sPtr) / KEY_STEPS);
+
+	switch (event->type) {
+	case ButtonPress:
+		if (event->button == Button4 || event->button == Button5) {
+			int dir = event->button == Button4 ? 1 : -1;
+
+			setValue(sPtr, sPtr->value + (sPtr->flags.vertical ? -dir : dir) * step, True);
+			break;
+		}
+		if (event->button != Button1)
+			break;
+		if (getSliderPart(sPtr, event->x, event->y) == KNOB_PART) {
+			sPtr->flags.dragging = 1;
+		} else {
+			/* jump to the pointer, as WINGs does */
+			setValue(sPtr, valueForMousePoint(sPtr, event->x, event->y), True);
+			sPtr->flags.dragging = 1;
+		}
+		break;
+	case ButtonRelease:
+		if (sPtr->flags.dragging && !sPtr->flags.continuous && sPtr->action)
+			sPtr->action(sPtr, sPtr->clientData);
+		sPtr->flags.dragging = 0;
+		break;
+	case MotionNotify:
+		if (sPtr->flags.dragging)
+			setValue(sPtr, valueForMousePoint(sPtr, event->x, event->y),
+				 sPtr->flags.continuous);
+		break;
+	case KeyPress:
+		switch (event->keysym) {
+		case WK_Left:
+		case WK_Down:
+			setValue(sPtr, sPtr->value - step, True);
+			break;
+		case WK_Right:
+		case WK_Up:
+			setValue(sPtr, sPtr->value + step, True);
+			break;
+		case WK_Home:
+			setValue(sPtr, sPtr->minValue, True);
+			break;
+		case WK_End:
+			setValue(sPtr, sPtr->maxValue, True);
+			break;
+		default:
+			WMRelayToNextResponder(sPtr->view, event);
+			break;
+		}
+		break;
+	}
+}
+
+static void willResize(W_ViewDelegate *self, WMView *view, unsigned *width, unsigned *height)
+{
+	Slider *sPtr = view->self;
+
+	(void)self;
+	sPtr->flags.vertical = *width < *height;
+}
+
+static W_ViewDelegate sliderDelegate = { NULL, NULL, NULL, NULL, willResize };
+
+static void handleEvents(WMEvent *event, void *data)
+{
+	Slider *sPtr = data;
+
+	if (event->type == DestroyNotify) {
+		WMReleasePixmap(sPtr->backPixmap);
+		wfree(sPtr);
+	}
+}
+
+WMSlider *WMCreateSlider(WMWidget *parent)
+{
+	Slider *sPtr = wmalloc(sizeof(Slider));
+
+	sPtr->widgetClass = WC_Slider;
+	sPtr->view = W_CreateView(W_VIEW(parent));
+	sPtr->view->self = sPtr;
+	sPtr->view->delegate = &sliderDelegate;
+	sPtr->view->flags.acceptsFocus = 1;
+	sPtr->minValue = 0;
+	sPtr->maxValue = DEFAULT_MAX;
+	sPtr->value = DEFAULT_MAX / 2;
+	sPtr->knobThickness = DEFAULT_KNOB;
+	sPtr->flags.continuous = 1;
+	WMSetViewPaintProc(sPtr->view, paintSlider, sPtr);
+	WMCreateEventHandler(sPtr->view, StructureNotifyMask, handleEvents, sPtr);
+	WMCreateEventHandler(sPtr->view, ButtonPressMask | ButtonReleaseMask | ButtonMotionMask |
+			     KeyPressMask, handleActionEvents, sPtr);
+	W_ResizeView(sPtr->view, DEFAULT_LENGTH, DEFAULT_THICKNESS);
+	return sPtr;
+}
+
+int WMGetSliderMinValue(WMSlider *sPtr)
+{
+	return sPtr->minValue;
+}
+
+int WMGetSliderMaxValue(WMSlider *sPtr)
+{
+	return sPtr->maxValue;
+}
+
+int WMGetSliderValue(WMSlider *sPtr)
+{
+	return sPtr->value;
+}
+
+void WMSetSliderMinValue(WMSlider *sPtr, int value)
+{
+	sPtr->minValue = value;
+	if (sPtr->value < value)
+		sPtr->value = value;
+	W_InvalidateView(sPtr->view);
+}
+
+void WMSetSliderMaxValue(WMSlider *sPtr, int value)
+{
+	sPtr->maxValue = value;
+	if (sPtr->value > value)
+		sPtr->value = value;
+	W_InvalidateView(sPtr->view);
+}
+
+void WMSetSliderValue(WMSlider *sPtr, int value)
+{
+	setValue(sPtr, value, False);
+}
+
+void WMSetSliderContinuous(WMSlider *sPtr, Bool flag)
+{
+	sPtr->flags.continuous = flag ? 1 : 0;
+}
+
+void WMSetSliderAction(WMSlider *sPtr, WMAction *action, void *data)
+{
+	sPtr->action = action;
+	sPtr->clientData = data;
+}
+
+void WMSetSliderKnobThickness(WMSlider *sPtr, int thickness)
+{
+	sPtr->knobThickness = thickness > 0 ? thickness : 1;
+	W_InvalidateView(sPtr->view);
+}
+
+void WMSetSliderImage(WMSlider *sPtr, WMPixmap *pixmap)
+{
+	WMRetainPixmap(pixmap);
+	WMReleasePixmap(sPtr->backPixmap);
+	sPtr->backPixmap = pixmap;
+	W_InvalidateView(sPtr->view);
+}
+
+WMSize W_SliderPreferredSize(WMWidget *w)
+{
+	Slider *sPtr = (Slider *)w;
+	WMSize size;
+
+	size.width = sPtr->flags.vertical ? WMSliderThickness : WMSliderLength;
+	size.height = sPtr->flags.vertical ? WMSliderLength : WMSliderThickness;
+	return size;
+}

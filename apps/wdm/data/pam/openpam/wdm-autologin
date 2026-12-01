@@ -1,0 +1,6 @@
+# wdm: automatic and timed login (only the user named in the settings; the daemon checks)
+
+auth		required	pam_permit.so
+account		include		system
+session		include		system
+password	required	pam_deny.so

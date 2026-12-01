@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="waymaker_dockapp_pointer_v1">
+  <copyright>
+    SPDX-License-Identifier: GPL-3.0-or-later
+  </copyright>
+
+  <description summary="the position of the pointer, for dockapps">
+    A dockapp that follows the pointer (eyes, magnifiers) is told where the
+    pointer is wherever it goes, as X tells every client with XQueryPointer.
+    Only a surface that is a toplevel icon of zwlmaker_icon_manager_v1 and
+    is shown in the Dock or the Clip is told; any other surface never gets
+    an event. Waymaker implements it in src/iconmgr.c, libwings binds it
+    when the compositor offers it.
+  </description>
+
+  <interface name="zwaymaker_dockapp_pointer_manager_v1" version="1">
+    <request name="destroy" type="destructor"/>
+    <request name="get_pointer">
+      <description summary="follow the pointer for an icon surface"/>
+      <arg name="id" type="new_id" interface="zwaymaker_dockapp_pointer_v1"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+    </request>
+  </interface>
+
+  <interface name="zwaymaker_dockapp_pointer_v1" version="1">
+    <request name="destroy" type="destructor"/>
+    <event name="motion">
+      <description summary="the pointer moved">
+        The position of the pointer in the surface's coordinates; outside
+        the surface it is negative or beyond its size. Sent when the
+        pointer moves and the surface is visible on a tile.
+      </description>
+      <arg name="x" type="fixed"/>
+      <arg name="y" type="fixed"/>
+    </event>
+  </interface>
+</protocol>

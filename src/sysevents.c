@@ -1,0 +1,327 @@
+/*
+ * sysevents.c -- what the system has to say: the notifications of its events
+ *
+ * Read on timers (no daemon asked, nothing linked), told by notify.c:
+ *
+ *   the battery: low (BatteryLowLevel, 10 %) then critical
+ *     (BatteryCriticalLevel, 5 %) while it runs on it, the critical one
+ *     staying until the charger is plugged in; charged (full) while
+ *     plugged in. The batteries of the computer only, not those of the
+ *     mouse or the headphones; read every 30 s.
+ *   the mains power: the charger plugged in or out (with the charge, and
+ *     the time left on the battery when it is known).
+ *   the disks: the system's and the home folder's, little room left
+ *     (under DiskLowPercent, 5 %, or under 1 GiB free), said once until
+ *     there is room again; read every 10 min.
+ *   the monitors: one connected or disconnected (output.c).
+ *
+ * DisableSystemNotifications = YES says none of them.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "waymaker.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <time.h>
+#include <wlr/types/wlr_output.h>
+
+#include <WINGs/WINGs.h>
+#include <WINGs/WPowerSupply.h>
+
+#define BATTERY_POLL_MS 30000
+#define DISK_POLL_MS (10 * 60 * 1000)
+#define DISK_FIRST_MS 60000	/* the first look, once the session has settled */
+#define QUIET_SECONDS 5	/* the monitors found at the start are not news */
+#define GIB (1024.0 * 1024.0 * 1024.0)
+
+enum { LEVEL_OK, LEVEL_LOW, LEVEL_CRITICAL };
+
+static struct {
+	struct wm_server *server;
+	PowerSupply *ps;
+	struct wl_event_source *batteryTimer, *diskTimer;
+	bool read;	/* the battery read once: what changes after that is news */
+	bool onBattery, charged;
+	int level;	/* LEVEL_* said while on the battery */
+	struct {
+		dev_t dev;
+		bool low;	/* said */
+	} disks[2];
+} se;
+
+static bool quiet(void)
+{
+	return defaults_bool("DisableSystemNotifications", false);
+}
+
+/* --- the battery and the mains power ----------------------------------------------------- */
+
+/* the charge of every battery together (percent, -1 unknown), and the time left of the only one */
+static int battery_percent(int *minutes)
+{
+	uint64_t now = 0, full = 0, sum = 0;
+	size_t i, known = 0;
+
+	*minutes = se.ps->nbatteries == 1 ? se.ps->batteries[0].remaining_min : -1;
+	for (i = 0; i < se.ps->nbatteries; i++) {
+		const Battery *b = &se.ps->batteries[i];
+
+		if (b->full > 0 && b->now <= b->full * 2) {
+			now += b->now;
+			full += b->full;
+		}
+		if (b->capacity != UINT64_MAX) {
+			sum += b->capacity;
+			known++;
+		}
+	}
+	if (full > 0 && known == se.ps->nbatteries)
+		return (int)(now * 100 / full > 100 ? 100 : now * 100 / full);
+	return known ? (int)(sum / known) : -1;
+}
+
+/* on the battery: the adapter says so, else what the batteries do */
+static bool on_battery(void)
+{
+	AdapterStatus a = power_supply_status(se.ps);
+	size_t i;
+
+	if (a != ADAPTER_UNKNOWN)
+		return a == ADAPTER_OFFLINE;
+	for (i = 0; i < se.ps->nbatteries; i++)
+		if (se.ps->batteries[i].status == BATTERY_DISCHARGING)
+			return true;
+	return false;
+}
+
+static bool all_full(int percent)
+{
+	size_t i;
+
+	for (i = 0; i < se.ps->nbatteries; i++)
+		if (se.ps->batteries[i].status != BATTERY_FULL)
+			return percent >= 100;
+	return se.ps->nbatteries > 0;
+}
+
+/* "45 %, about 1 h 20 min left" */
+static void charge_text(char *buf, size_t size, int percent, int minutes, bool left)
+{
+	if (percent < 0)
+		snprintf(buf, size, "%s", "");
+	else if (left && minutes > 0 && minutes >= 60)
+		snprintf(buf, size, _("%d %%, about %d h %02d min left"), percent, minutes / 60, minutes % 60);
+	else if (left && minutes > 0)
+		snprintf(buf, size, _("%d %%, about %d min left"), percent, minutes);
+	else
+		snprintf(buf, size, _("%d %%"), percent);
+}
+
+static const char *battery_icon(int percent, bool charging)
+{
+	if (charging)
+		return percent >= 90 ? "battery-full-charging" : "battery-good-charging";
+	if (percent <= 10)
+		return "battery-caution";
+	return percent <= 30 ? "battery-low" : "battery-good";
+}
+
+static void battery_check(void)
+{
+	int minutes, percent, low = defaults_int("BatteryLowLevel", 10);
+	int critical = defaults_int("BatteryCriticalLevel", 5), level;
+	bool battery, full;
+	char text[160];
+
+	power_supply_read(se.ps);
+	percent = battery_percent(&minutes);
+	battery = on_battery();
+	full = !battery && all_full(percent);
+	if (critical > low)
+		critical = low;
+	level = !battery || percent < 0 ? LEVEL_OK : percent <= critical ? LEVEL_CRITICAL :
+						     percent <= low ? LEVEL_LOW : LEVEL_OK;
+	if (quiet()) {
+		se.read = true;
+		se.onBattery = battery;
+		se.level = level;
+		se.charged = full;
+		return;
+	}
+	/* the charger plugged in or out */
+	if (se.read && battery != se.onBattery) {
+		charge_text(text, sizeof(text), percent, minutes, battery);
+		if (battery)
+			notify_system(NOTE_POWER, NOTE_LOW, battery_icon(percent, false), _("Running on battery"), text);
+		else {
+			notify_withdraw(NOTE_BATTERY);
+			notify_system(NOTE_POWER, NOTE_LOW, battery_icon(percent, true), _("Charger connected"),
+				      text);
+		}
+	}
+	/* low, then critical: each said once while on the battery */
+	if (level > se.level) {
+		charge_text(text, sizeof(text), percent, minutes, true);
+		if (level == LEVEL_CRITICAL) {
+			char body[256];
+
+			snprintf(body, sizeof(body), _("%s. Connect the charger now or save your work."), text);
+			notify_system(NOTE_BATTERY, NOTE_CRITICAL, "battery-empty", _("Battery critically low"), body);
+		} else {
+			char body[256];
+
+			snprintf(body, sizeof(body), _("%s. Connect the charger."), text);
+			notify_system(NOTE_BATTERY, NOTE_NORMAL, "battery-caution", _("Battery low"), body);
+		}
+	}
+	if (level == LEVEL_OK && se.level != LEVEL_OK)
+		notify_withdraw(NOTE_BATTERY);
+	/* charged, while plugged in (not said at the start) */
+	if (se.read && full && !se.charged)
+		notify_system(NOTE_BATTERY, NOTE_LOW, "battery-full-charged", _("Battery charged"),
+			      _("You can unplug the charger."));
+	se.read = true;
+	se.onBattery = battery;
+	se.level = level;
+	se.charged = full;
+}
+
+static int battery_tick(void *data)
+{
+	(void)data;
+	battery_check();
+	wl_event_source_timer_update(se.batteryTimer, BATTERY_POLL_MS);
+	return 0;
+}
+
+/* --- the disks ------------------------------------------------------------------------- */
+
+static void disk_check(int i, const char *path, const char *where)
+{
+	struct statvfs fs;
+	struct stat st;
+	double total, avail;
+	int percent = defaults_int("DiskLowPercent", 5);
+	bool low;
+	char body[256];
+
+	if (path == NULL || stat(path, &st) != 0 || statvfs(path, &fs) != 0 || fs.f_blocks == 0)
+		return;
+	if (i > 0 && st.st_dev == se.disks[0].dev)
+		return;	/* the home folder on the system's disk: told once */
+	se.disks[i].dev = st.st_dev;
+	total = (double)fs.f_blocks * (double)fs.f_frsize;
+	avail = (double)fs.f_bavail * (double)fs.f_frsize;
+	/* a few percent of a large disk is still a lot: the percentage counts under 20 GiB free */
+	low = avail < 1.0 * GIB || (avail * 100.0 < total * percent && avail < 20.0 * GIB);
+	if (low && !se.disks[i].low && !quiet()) {
+		if (avail >= GIB)
+			snprintf(body, sizeof(body), _("Only %.1f GB free on %s."), avail / GIB, where);
+		else
+			snprintf(body, sizeof(body), _("Only %.0f MB free on %s."), avail / (1024.0 * 1024.0), where);
+		notify_system(NOTE_DISK, NOTE_NORMAL, "drive-harddisk", _("Low disk space"), body);
+	}
+	/* room again (a margin, so it does not come and go): said again the next time */
+	if (!low && avail > 1.5 * GIB && avail * 100.0 >= total * percent * 1.2)
+		se.disks[i].low = false;
+	else if (low)
+		se.disks[i].low = true;
+}
+
+static int disk_tick(void *data)
+{
+	(void)data;
+	disk_check(0, "/", _("the system disk"));
+	disk_check(1, getenv("HOME"), _("your home folder"));
+	if (!se.disks[0].low && !se.disks[1].low)
+		notify_withdraw(NOTE_DISK);
+	wl_event_source_timer_update(se.diskTimer, DISK_POLL_MS);
+	return 0;
+}
+
+/* --- the monitors ------------------------------------------------------------------------ */
+
+static bool monitors_news(void)
+{
+	struct timespec now;
+
+	if (se.server == NULL || se.server->nested || quiet())
+		return false;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return now.tv_sec - se.server->started.tv_sec >= QUIET_SECONDS;
+}
+
+static void monitor_name(struct wlr_output *o, char *buf, size_t size)
+{
+	if (o->make || o->model)
+		snprintf(buf, size, "%s%s%s (%s)", o->make ? o->make : "", o->make && o->model ? " " : "",
+			 o->model ? o->model : "", o->name);
+	else
+		snprintf(buf, size, "%s", o->name);
+}
+
+void notify_output_added(struct wlr_output *output)
+{
+	char name[256];
+
+	notify_outputs_changed();
+	if (!monitors_news())
+		return;
+	monitor_name(output, name, sizeof(name));
+	notify_system(NOTE_DISPLAY, NOTE_LOW, "video-display", _("Monitor connected"), name);
+}
+
+void notify_output_removed(struct wlr_output *output)
+{
+	char name[256];
+
+	notify_outputs_changed();
+	if (!monitors_news())
+		return;
+	monitor_name(output, name, sizeof(name));
+	notify_system(NOTE_DISPLAY, NOTE_LOW, "video-display", _("Monitor disconnected"), name);
+}
+
+/* --- the start and the end ------------------------------------------------------------------ */
+
+void sysevents_init(struct wm_server *server)
+{
+	struct wl_event_loop *loop = wl_display_get_event_loop(server->display);
+
+	se.server = server;
+	if (!server->nested) {
+		se.ps = power_supply_create(POWER_SUPPLY_DIR);
+		if (se.ps == NULL)
+			se.ps = power_supply_create_apm();
+		if (se.ps && se.ps->nbatteries == 0) {
+			power_supply_destroy(se.ps);
+			se.ps = NULL;	/* a desktop computer: no battery to watch */
+		}
+		if (se.ps) {
+			se.batteryTimer = wl_event_loop_add_timer(loop, battery_tick, NULL);
+			if (se.batteryTimer)
+				battery_tick(NULL);	/* low already at the start: said now */
+		}
+	}
+	se.diskTimer = wl_event_loop_add_timer(loop, disk_tick, NULL);
+	if (se.diskTimer)
+		wl_event_source_timer_update(se.diskTimer, DISK_FIRST_MS);
+}
+
+void sysevents_finish(void)
+{
+	if (se.batteryTimer)
+		wl_event_source_remove(se.batteryTimer);
+	if (se.diskTimer)
+		wl_event_source_remove(se.diskTimer);
+	se.batteryTimer = se.diskTimer = NULL;
+	if (se.ps)
+		power_supply_destroy(se.ps);
+	se.ps = NULL;
+	se.server = NULL;
+}

@@ -1,0 +1,230 @@
+# wdm -- the login manager of Waymaker, on libwings
+#
+# Plain POSIX make; needs only a C99 compiler and libc (and libwings, built
+# from ../../libwings). PAM is opened at run time (dlopen): its header,
+# <security/pam_appl.h>, is all the build reads of it; nothing is linked.
+# OpenBSD has no PAM: BSD Authentication, in its libc. The BSDs' libutil
+# (setusercontext, login) is part of their base system.
+#
+#   make            wdm, wdm-greeter, wdm-config (builds ../../libwings first)
+#   make check      run the tests (also: make test)
+#   make nested     wdm --nested: the login screen in a window of this desktop,
+#                   then wterm as you (make run at the top runs Waymaker)
+#   make pot        po/wdm.pot from the texts marked _() and N_()
+#   make install PREFIX=/usr/local
+#                   the programs, and the service of this system: systemd,
+#                   OpenRC or runit on Linux; rc.d on FreeBSD, DragonFly, NetBSD
+#                   and OpenBSD (INIT=systemd|openrc|runit|freebsd|netbsd|openbsd
+#                   to choose); the user wdm made when missing
+#   make uninstall PREFIX=/usr/local
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+.POSIX:
+.SUFFIXES:
+.SUFFIXES: .c .o
+
+CC = cc
+CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
+LDFLAGS =
+LIBS = -lm
+# dlopen: in libc on glibc 2.34 and later, musl and the BSDs; older glibc wants -ldl
+DL_LIBS =
+PREFIX = /usr/local
+SYSCONFDIR = /etc
+LIBEXECDIR = $(PREFIX)/libexec
+SBINDIR = $(PREFIX)/sbin
+PAMDIR = $(SYSCONFDIR)/pam.d
+WINGS = ../../libwings
+# the service manager: empty, the one this system runs
+INIT =
+# the login screen's user, as the settings name it (GreeterUser)
+GREETER_USER = wdm
+GREETER_COMMENT = Waymaker login screen
+
+DIRS = -DWDM_LIBEXEC_DIR=\"$(LIBEXECDIR)\"
+CPPFLAGS_ALL = -I$(WINGS)/include -I$(WINGS)/src -I$(WINGS)/tests $(DIRS) $(CPPFLAGS)
+
+COMMON_OBJS = config.o sessions.o proto.o keyboard.o
+DAEMON_OBJS = daemon.o auth.o worker.o vt.o $(COMMON_OBJS)
+GREETER_OBJS = greeter.o catalog.o $(COMMON_OBJS)
+CONFIG_OBJS = wdm-config.o config.o proto.o
+SOURCES = greeter.c daemon.c
+PO_FILES = po/pt_BR.po
+TESTS = tests/test_wdm tests/test_greeter
+PAM_FILES = wdm-password wdm-fingerprint wdm-smartcard wdm-autologin wdm-greeter
+
+all: wdm wdm-greeter wdm-config
+
+# the BSDs' setusercontext, login and logout are in their libutil
+wdm: $(DAEMON_OBJS) $(WINGS)/libwings.a
+	$(CC) $(LDFLAGS) -o $@ $(DAEMON_OBJS) $(WINGS)/libwings.a $(LIBS) $(DL_LIBS) \
+		`case "\`uname -s\`" in *BSD|DragonFly) echo -lutil ;; esac`
+
+wdm-greeter: $(GREETER_OBJS) $(WINGS)/libwings.a
+	$(CC) $(LDFLAGS) -o $@ $(GREETER_OBJS) $(WINGS)/libwings.a $(LIBS)
+
+wdm-config: $(CONFIG_OBJS) $(WINGS)/libwings.a
+	$(CC) $(LDFLAGS) -o $@ $(CONFIG_OBJS) $(WINGS)/libwings.a $(LIBS)
+
+catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
+	$(WINGS)/tools/po2c WDMCatalogs $@ $(PO_FILES)
+
+$(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
+	cd $(WINGS) && $(MAKE) tools/po2c
+
+pot: $(WINGS)/tools/po2c
+	$(WINGS)/tools/po2c -x po/wdm.pot $(SOURCES)
+
+$(WINGS)/libwings.a: FORCE
+	cd $(WINGS) && $(MAKE)
+
+FORCE:
+
+.c.o:
+	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<
+
+$(DAEMON_OBJS) $(GREETER_OBJS) wdm-config.o: wdm.h
+
+# --- tests ---------------------------------------------------------------
+
+tests/test_wdm.o tests/test_greeter.o: wdm.h $(WINGS)/tests/test.h
+
+tests/test_wdm: tests/test_wdm.o $(COMMON_OBJS) $(WINGS)/libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_wdm.o $(COMMON_OBJS) $(WINGS)/libwings.a $(LIBS)
+
+# the login screen drawn off screen by ./wdm-greeter
+tests/test_greeter: tests/test_greeter.o wdm-greeter $(WINGS)/libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_greeter.o $(WINGS)/libwings.a $(LIBS)
+
+test: check
+
+check: $(TESTS) wdm wdm-config
+	@failed=0; for t in $(TESTS); do ./$$t || failed=1; done; \
+	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
+
+# the login screen in a window of this desktop, your password, then wterm
+nested: all
+	WDM_GREETER="$$PWD/wdm-greeter" ./wdm --nested -- $${WDM_NESTED_COMMAND:-wterm}
+
+# --- install -------------------------------------------------------------
+
+install: all install-programs install-service
+
+install-programs: all
+	mkdir -p $(DESTDIR)$(SBINDIR) $(DESTDIR)$(LIBEXECDIR) \
+		$(DESTDIR)$(PREFIX)/share/polkit-1/actions $(DESTDIR)$(PREFIX)/share/polkit-1/rules.d \
+		$(DESTDIR)$(PREFIX)/share/man/man8 $(DESTDIR)$(SYSCONFDIR)/xdg/waymaker
+	# put beside them, then renamed over them: those being run are replaced too, and go on as they were
+	cp wdm $(DESTDIR)$(SBINDIR)/wdm.new
+	cp wdm-greeter $(DESTDIR)$(LIBEXECDIR)/wdm-greeter.new
+	cp wdm-config $(DESTDIR)$(LIBEXECDIR)/wdm-config.new
+	chmod 755 $(DESTDIR)$(SBINDIR)/wdm.new $(DESTDIR)$(LIBEXECDIR)/wdm-greeter.new $(DESTDIR)$(LIBEXECDIR)/wdm-config.new
+	mv -f $(DESTDIR)$(SBINDIR)/wdm.new $(DESTDIR)$(SBINDIR)/wdm
+	mv -f $(DESTDIR)$(LIBEXECDIR)/wdm-greeter.new $(DESTDIR)$(LIBEXECDIR)/wdm-greeter
+	mv -f $(DESTDIR)$(LIBEXECDIR)/wdm-config.new $(DESTDIR)$(LIBEXECDIR)/wdm-config
+	sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g' data/org.waymaker.wdm.policy > \
+		$(DESTDIR)$(PREFIX)/share/polkit-1/actions/org.waymaker.wdm.policy
+	cp data/wdm.rules $(DESTDIR)$(PREFIX)/share/polkit-1/rules.d/50-wdm.rules
+	cp data/wdm.8 $(DESTDIR)$(PREFIX)/share/man/man8/wdm.8
+	[ -f $(DESTDIR)$(SYSCONFDIR)/xdg/waymaker/WDM ] || cp data/WDM $(DESTDIR)$(SYSCONFDIR)/xdg/waymaker/WDM
+
+# the service manager of this system (or INIT)
+install-service:
+	@init="$(INIT)"; \
+	if [ -z "$$init" ]; then \
+		case "`uname -s`" in \
+		FreeBSD|DragonFly) init=freebsd ;; \
+		NetBSD) init=netbsd ;; \
+		OpenBSD) init=openbsd ;; \
+		Linux) if [ -d /run/systemd/system ] || command -v systemctl >/dev/null 2>&1; then init=systemd; \
+		       elif command -v openrc-run >/dev/null 2>&1; then init=openrc; \
+		       elif command -v runsv >/dev/null 2>&1; then init=runit; fi ;; \
+		esac; \
+	fi; \
+	if [ -z "$$init" ]; then \
+		echo "wdm: no service manager known here: start $(SBINDIR)/wdm --syslog at boot"; \
+	else \
+		$(MAKE) install-$$init PREFIX="$(PREFIX)" DESTDIR="$(DESTDIR)" SYSCONFDIR="$(SYSCONFDIR)"; \
+	fi
+
+# PAM's files, kept when they are there (the administrator's)
+install-pam-linux:
+	mkdir -p $(DESTDIR)$(PAMDIR)
+	for f in $(PAM_FILES); do \
+		[ -f $(DESTDIR)$(PAMDIR)/$$f ] || cp data/pam/linux/$$f $(DESTDIR)$(PAMDIR)/$$f; done
+
+install-pam-openpam:
+	mkdir -p $(DESTDIR)$(PAMDIR)
+	for f in $(PAM_FILES); do \
+		[ -f $(DESTDIR)$(PAMDIR)/$$f ] || cp data/pam/openpam/$$f $(DESTDIR)$(PAMDIR)/$$f; done
+
+install-systemd: install-pam-linux
+	mkdir -p $(DESTDIR)$(PREFIX)/lib/systemd/system $(DESTDIR)$(PREFIX)/lib/sysusers.d
+	sed -e 's|@SBINDIR@|$(SBINDIR)|g' data/systemd/wdm.service > $(DESTDIR)$(PREFIX)/lib/systemd/system/wdm.service
+	cp data/systemd/wdm.sysusers $(DESTDIR)$(PREFIX)/lib/sysusers.d/wdm.conf
+	if [ -z "$(DESTDIR)" ] && [ "`id -u`" = 0 ]; then systemd-sysusers; fi
+	@echo "wdm: systemctl disable display-manager; systemctl enable wdm"
+
+install-openrc: install-pam-linux
+	mkdir -p $(DESTDIR)$(SYSCONFDIR)/init.d
+	sed -e 's|@SBINDIR@|$(SBINDIR)|g' data/openrc/wdm > $(DESTDIR)$(SYSCONFDIR)/init.d/wdm
+	chmod 755 $(DESTDIR)$(SYSCONFDIR)/init.d/wdm
+	$(MAKE) install-user-linux DESTDIR="$(DESTDIR)"
+	@echo "wdm: rc-update add wdm default"
+
+install-runit: install-pam-linux
+	mkdir -p $(DESTDIR)$(SYSCONFDIR)/sv/wdm
+	sed -e 's|@SBINDIR@|$(SBINDIR)|g' data/runit/run > $(DESTDIR)$(SYSCONFDIR)/sv/wdm/run
+	chmod 755 $(DESTDIR)$(SYSCONFDIR)/sv/wdm/run
+	$(MAKE) install-user-linux DESTDIR="$(DESTDIR)"
+	@echo "wdm: ln -s $(SYSCONFDIR)/sv/wdm /var/service/"
+
+install-user-linux:
+	if [ -z "$(DESTDIR)" ] && [ "`id -u`" = 0 ] && ! id $(GREETER_USER) >/dev/null 2>&1; then \
+		useradd -r -d /var/lib/wdm -s /sbin/nologin -c "$(GREETER_COMMENT)" $(GREETER_USER); \
+		for g in video seat; do getent group $$g >/dev/null && usermod -a -G $$g $(GREETER_USER); done; true; fi
+
+# FreeBSD and DragonFly: rc.d of the packages' prefix; seatd's group video
+install-freebsd: install-pam-openpam
+	mkdir -p $(DESTDIR)$(PREFIX)/etc/rc.d
+	sed -e 's|@SBINDIR@|$(SBINDIR)|g' data/rc.d/freebsd > $(DESTDIR)$(PREFIX)/etc/rc.d/wdm
+	chmod 755 $(DESTDIR)$(PREFIX)/etc/rc.d/wdm
+	if [ -z "$(DESTDIR)" ] && [ "`id -u`" = 0 ] && ! id $(GREETER_USER) >/dev/null 2>&1; then \
+		pw useradd $(GREETER_USER) -d /var/db/wdm -s /usr/sbin/nologin -c "$(GREETER_COMMENT)"; \
+		pw groupshow video >/dev/null 2>&1 && pw groupmod video -m $(GREETER_USER); true; fi
+	@echo "wdm: sysrc wdm_enable=YES seatd_enable=YES dbus_enable=YES"
+
+install-netbsd: install-pam-openpam
+	mkdir -p $(DESTDIR)$(SYSCONFDIR)/rc.d
+	sed -e 's|@SBINDIR@|$(SBINDIR)|g' data/rc.d/netbsd > $(DESTDIR)$(SYSCONFDIR)/rc.d/wdm
+	chmod 755 $(DESTDIR)$(SYSCONFDIR)/rc.d/wdm
+	if [ -z "$(DESTDIR)" ] && [ "`id -u`" = 0 ] && ! id $(GREETER_USER) >/dev/null 2>&1; then \
+		useradd -d /var/db/wdm -s /sbin/nologin -c "$(GREETER_COMMENT)" $(GREETER_USER); fi
+	@echo "wdm: echo wdm=YES >> /etc/rc.conf"
+
+# OpenBSD: BSD Authentication, no PAM files
+install-openbsd:
+	mkdir -p $(DESTDIR)$(SYSCONFDIR)/rc.d
+	sed -e 's|@SBINDIR@|$(SBINDIR)|g' data/rc.d/openbsd > $(DESTDIR)$(SYSCONFDIR)/rc.d/wdm
+	chmod 555 $(DESTDIR)$(SYSCONFDIR)/rc.d/wdm
+	if [ -z "$(DESTDIR)" ] && [ "`id -u`" = 0 ] && ! id $(GREETER_USER) >/dev/null 2>&1; then \
+		useradd -d /var/db/wdm -s /sbin/nologin -c "$(GREETER_COMMENT)" -L daemon $(GREETER_USER); fi
+	@echo "wdm: rcctl enable wdm"
+
+# the PAM files, the settings and the user stay: the administrator's
+uninstall:
+	rm -f $(DESTDIR)$(SBINDIR)/wdm $(DESTDIR)$(LIBEXECDIR)/wdm-greeter $(DESTDIR)$(LIBEXECDIR)/wdm-config \
+		$(DESTDIR)$(PREFIX)/share/polkit-1/actions/org.waymaker.wdm.policy \
+		$(DESTDIR)$(PREFIX)/share/polkit-1/rules.d/50-wdm.rules $(DESTDIR)$(PREFIX)/share/man/man8/wdm.8 \
+		$(DESTDIR)$(PREFIX)/lib/systemd/system/wdm.service $(DESTDIR)$(PREFIX)/lib/sysusers.d/wdm.conf \
+		$(DESTDIR)$(SYSCONFDIR)/init.d/wdm $(DESTDIR)$(SYSCONFDIR)/sv/wdm/run \
+		$(DESTDIR)$(PREFIX)/etc/rc.d/wdm $(DESTDIR)$(SYSCONFDIR)/rc.d/wdm
+
+clean:
+	rm -f wdm wdm-greeter wdm-config *.o catalog.c $(TESTS) tests/*.o tests/*.png
+	rm -f tests/state/WDM tests/state/LastUser tests/state/passwd tests/state/users/ana/State
+
+.PHONY: all test check nested pot install install-programs install-service install-pam-linux install-pam-openpam \
+	install-systemd install-openrc install-runit install-user-linux install-freebsd install-netbsd install-openbsd \
+	uninstall clean FORCE

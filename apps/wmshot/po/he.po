@@ -1,0 +1,459 @@
+# Hebrew translation of wmshot.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: wmshot\n"
+"Language: he\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Usage: wmshot [WHAT] [OPTIONS]\nThe screenshots of Waymaker: capture, draw on, save, copy.\n\nWhat (none: a panel to choose):\n  -s, --screen             every monitor\n  -m, --monitor [NAME]     one monitor (the one under the pointer)\n  -a, --active             the focused window\n  -w, --window             a window chosen with a click\n  -r, --area               a part dragged with the mouse (a click: the window under it)\n  -W, --window-id ID       that window of --list-windows, even covered or elsewhere\n  -g, --geometry 'X,Y WxH' that part of the screen (slurp's format)\n  -f, --file FILE          draw on an image ('-': PNG on the standard input)\n  -p, --panel              the panel\n\nOptions:\n  -d, --delay SECONDS      wait before capturing\n  -c, --cursor             the pointer in the picture\n  -F, --no-frame           a window without its title bar and borders\n  -S, --save               no editor: saved at once (in SaveDirectory, or -o)\n  -C, --copy               no editor: put on the clipboard\n  -o, --output-file FILE   where to save ('-': the standard output)\n  -t, --type png|jpeg|ppm  the format (else the file's extension, else png)\n  -q, --quality 1-100      the quality of a JPEG (90)\n  -D, --no-decorations     the editor without its buttons (Ctrl+B shows them)\n  -P, --pin                no editor: the picture in a window kept over the others\n  -R, --record FILE        a recording (ffmpeg: by the extension; else .y4m), Ctrl+C ends it\n      --fps N              its frames a second (30)\n      --duration SECONDS   its length (else until stopped)\n  -T, --ocr                no editor: the text of the picture printed and copied (tesseract)\n  -U, --share              saved, then given to ShareCommand\n  -l, --list-outputs       the monitors, and quit\n  -L, --list-windows       the windows, and quit\n  -h, --help               this help\n  -v, --version            the version\n\nIn the editor: b brush, t text, r rectangle, o ellipse, a arrow, l line,\nd blur, c crop, h highlighter, n numbered step, p pixelate, v select;\nR G B C colors; - + = size; f fill; T translucent; O outlined text; F font;\nx clear; Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save, Ctrl+Shift+S save as,\nCtrl+C copy, Ctrl+B the buttons; Ctrl and the wheel zoom, Ctrl+0 fits;\nEscape or q quits. Settings: $XDG_CONFIG_HOME/waymaker/WMShot.\n"
+msgstr "שימוש: wmshot [מה] [אפשרויות]\nצילומי המסך של Waymaker: ללכוד, לצייר עליהם, לשמור, להעתיק.\n\nמה (כלום: חלון לבחירה):\n  -s, --screen             כל הצגים\n  -m, --monitor [שם]       צג אחד (זה שמתחת לסמן)\n  -a, --active             החלון שבמוקד\n  -w, --window             חלון שנבחר בלחיצה\n  -r, --area               חלק שנגרר בעכבר (לחיצה: החלון שמתחתיה)\n  -W, --window-id ID       החלון הזה מתוך --list-windows, גם אם הוא מכוסה או במקום אחר\n  -g, --geometry 'X,Y WxH' החלק הזה של המסך (התבנית של slurp)\n  -f, --file קובץ          ציור על תמונה ('-': PNG בקלט התקני)\n  -p, --panel              חלון הבחירה\n\nאפשרויות:\n  -d, --delay שניות        המתנה לפני הלכידה\n  -c, --cursor             הסמן בתמונה\n  -F, --no-frame           חלון בלי שורת הכותרת והשוליים\n  -S, --save               בלי עורך: נשמר מיד (ב-SaveDirectory, או -o)\n  -C, --copy               בלי עורך: ללוח הגזירים\n  -o, --output-file קובץ   היכן לשמור ('-': הפלט התקני)\n  -t, --type png|jpeg|ppm  התבנית (אחרת סיומת הקובץ, אחרת png)\n  -q, --quality 1-100      האיכות של JPEG ‏(90)\n  -D, --no-decorations     העורך בלי הכפתורים (Ctrl+B מציג אותם)\n  -P, --pin                בלי עורך: התמונה בחלון שנשאר מעל האחרים\n  -R, --record קובץ        הקלטה (ffmpeg: לפי הסיומת; אחרת ‎.y4m), ‏Ctrl+C מסיים\n      --fps N              תמונות לשנייה (30)\n      --duration שניות     האורך (אחרת עד שתיעצר)\n  -T, --ocr                בלי עורך: הטקסט שבתמונה מודפס ומועתק (tesseract)\n  -U, --share              נשמר ואז נמסר ל-ShareCommand\n  -l, --list-outputs       הצגים, ויציאה\n  -L, --list-windows       החלונות, ויציאה\n  -h, --help               העזרה הזאת\n  -v, --version            הגרסה\n\nבעורך: b מברשת, t טקסט, r מלבן, o אליפסה, a חץ, l קו,\nd טשטוש, c חיתוך, h הדגשה, n שלב ממוספר, p פיקסול, v בחירה;\nR G B C צבעים; - + = גודל; f מילוי; T שקוף למחצה; O טקסט עם מתאר; F גופן;\nx ניקוי; Ctrl+Z ביטול, Ctrl+Y ביצוע חוזר, Ctrl+S שמירה, Ctrl+Shift+S שמירה בשם,\nCtrl+C העתקה, Ctrl+B הכפתורים; Ctrl והגלגלת: הגדלה, Ctrl+0 התאמה;\nEscape או q יוצאים. הגדרות: $XDG_CONFIG_HOME/waymaker/WMShot.\n"
+
+msgid "no monitor of that name (wmshot --list-outputs)"
+msgstr "אין צג בשם הזה (wmshot --list-outputs)"
+
+msgid "the geometry is 'X,Y WxH', as slurp prints it"
+msgstr "הגאומטריה היא 'X,Y WxH', כפי ש-slurp מדפיס אותה"
+
+msgid "nothing to capture"
+msgstr "אין מה ללכוד"
+
+msgid "that part is on no monitor"
+msgstr "החלק הזה אינו על אף צג"
+
+msgid "the standard input is not a PNG image"
+msgstr "הקלט התקני אינו תמונת PNG"
+
+msgid "no text"
+msgstr "אין טקסט"
+
+msgid "wmshot: the text not copied: %s\n"
+msgstr "wmshot: הטקסט לא הועתק: %s\n"
+
+msgid "wmshot: not copied: %s\n"
+msgstr "wmshot: לא הועתק: %s\n"
+
+msgid "wmshot: %s not written: %s\n"
+msgstr "wmshot: %s לא נכתב: %s\n"
+
+msgid "wmshot: not shared: %s\n"
+msgstr "wmshot: לא שותף: %s\n"
+
+msgid "not captured"
+msgstr "לא נלכד"
+
+msgid "Take a Screenshot"
+msgstr "צילום מסך"
+
+msgid "Every monitor"
+msgstr "כל הצגים"
+
+msgid "The monitor"
+msgstr "הצג"
+
+msgid "The active window"
+msgstr "החלון הפעיל"
+
+msgid "The window"
+msgstr "החלון"
+
+msgid "A window chosen with a click"
+msgstr "חלון שנבחר בלחיצה"
+
+msgid "A part dragged with the mouse"
+msgstr "חלק שנגרר בעכבר"
+
+msgid "Delay"
+msgstr "השהיה"
+
+msgid "None"
+msgstr "ללא"
+
+msgid "%d s"
+msgstr "%d ש׳"
+
+msgid "Include the pointer"
+msgstr "לכלול את הסמן"
+
+msgid "Open the editor (else saved at once)"
+msgstr "לפתוח את העורך (אחרת נשמר מיד)"
+
+msgid "Cancel"
+msgstr "ביטול"
+
+msgid "Take Screenshot"
+msgstr "צילום"
+
+msgid "wmshot: %s not written\n"
+msgstr "wmshot: %s לא נכתב\n"
+
+msgid "wmshot: recording %dx%d at %d frames a second into %s (Ctrl+C ends it)\n"
+msgstr "wmshot: מקליט %dx%d ב-%d תמונות לשנייה אל %s (Ctrl+C מסיים)\n"
+
+msgid "wmshot: no monitor of that name (wmshot --list-outputs)\n"
+msgstr "wmshot: אין צג בשם הזה (wmshot --list-outputs)\n"
+
+msgid "wmshot: the geometry is 'X,Y WxH'\n"
+msgstr "wmshot: הגאומטריה היא 'X,Y WxH'\n"
+
+msgid "wmshot: nothing to record\n"
+msgstr "wmshot: אין מה להקליט\n"
+
+msgid "not recorded"
+msgstr "לא הוקלט"
+
+msgid "nothing recorded"
+msgstr "לא הוקלט דבר"
+
+msgid "wmshot: %s: the formats are png, jpeg and ppm\n"
+msgstr "wmshot: %s: התבניות הן png,‏ jpeg ו-ppm\n"
+
+msgid "wmshot: the quality is from 1 to 100\n"
+msgstr "wmshot: האיכות היא מ-1 עד 100\n"
+
+msgid "wmshot: --fps is from 1 to 240\n"
+msgstr "wmshot: ‏--fps הוא מ-1 עד 240\n"
+
+msgid "no Waymaker"
+msgstr "אין Waymaker"
+
+msgid "wmshot: %s: %s\n"
+msgstr "wmshot: %s: %s\n"
+
+msgid "wmshot: no window %u (wmshot --list-windows)\n"
+msgstr "wmshot: אין חלון %u (wmshot --list-windows)\n"
+
+msgid "wmshot: no Wayland display to open a window on\n"
+msgstr "wmshot: אין תצוגת Wayland לפתוח בה חלון\n"
+
+msgid "Brush"
+msgstr "מברשת"
+
+msgid "Text"
+msgstr "טקסט"
+
+msgid "Rectangle"
+msgstr "מלבן"
+
+msgid "Ellipse"
+msgstr "אליפסה"
+
+msgid "Arrow"
+msgstr "חץ"
+
+msgid "Line"
+msgstr "קו"
+
+msgid "Blur"
+msgstr "טשטוש"
+
+msgid "Crop"
+msgstr "חיתוך"
+
+msgid "Highlight"
+msgstr "הדגשה"
+
+msgid "Step"
+msgstr "שלב"
+
+msgid "Pixelate"
+msgstr "פיקסול"
+
+msgid "Select"
+msgstr "בחירה"
+
+msgid "not saved"
+msgstr "לא נשמר"
+
+msgid " (changed)"
+msgstr " (שונה)"
+
+msgid "not saved: %s"
+msgstr "לא נשמר: %s"
+
+msgid "no image"
+msgstr "אין תמונה"
+
+msgid "saved: %s"
+msgstr "נשמר: %s"
+
+msgid "Save Screenshot As"
+msgstr "שמירת צילום המסך בשם"
+
+msgid "not copied: %s"
+msgstr "לא הועתק: %s"
+
+msgid "copied (paste it before closing wmshot)"
+msgstr "הועתק (יש להדביק לפני סגירת wmshot)"
+
+msgid "copied to the clipboard"
+msgstr "הועתק ללוח הגזירים"
+
+msgid "no text: %s"
+msgstr "אין טקסט: %s"
+
+msgid "text copied: %zu characters"
+msgstr "הטקסט הועתק: %zu תווים"
+
+msgid "pinned over the windows"
+msgstr "הוצמד מעל החלונות"
+
+msgid "not pinned"
+msgstr "לא הוצמד"
+
+msgid "not shared: %s"
+msgstr "לא שותף: %s"
+
+msgid "given to the share command"
+msgstr "נמסר לפקודת השיתוף"
+
+msgid "Brush (b)"
+msgstr "מברשת (b)"
+
+msgid "Text (t, e)"
+msgstr "טקסט (t, e)"
+
+msgid "Rectangle (r, s)"
+msgstr "מלבן (r, s)"
+
+msgid "Ellipse (o)"
+msgstr "אליפסה (o)"
+
+msgid "Arrow (a)"
+msgstr "חץ (a)"
+
+msgid "Line (l)"
+msgstr "קו (l)"
+
+msgid "Blur (d)"
+msgstr "טשטוש (d)"
+
+msgid "Crop (c)"
+msgstr "חיתוך (c)"
+
+msgid "Highlighter: marks a text, never covers it (h)"
+msgstr "מדגש: מסמן טקסט בלי לכסות אותו (h)"
+
+msgid "Numbered steps: 1, 2, 3... (n)"
+msgstr "שלבים ממוספרים: 1, 2, 3... (n)"
+
+msgid "Pixelate (p)"
+msgstr "פיקסול (p)"
+
+msgid "Select a paint to move, change or delete it; a double click types a text again (v)"
+msgstr "בחירת ציור כדי להזיז, לשנות או למחוק אותו; לחיצה כפולה עורכת טקסט מחדש (v)"
+
+msgid "Red (R)"
+msgstr "אדום (R)"
+
+msgid "Green (G)"
+msgstr "ירוק (G)"
+
+msgid "Blue (B)"
+msgstr "כחול (B)"
+
+msgid "Your color (C): click to choose it"
+msgstr "הצבע שלך (C): לחיצה לבחירה"
+
+msgid "Thinner, smaller text (-)"
+msgstr "דק יותר, טקסט קטן יותר (-)"
+
+msgid "Thicker, larger text (+; = resets)"
+msgstr "עבה יותר, טקסט גדול יותר (+; = איפוס)"
+
+msgid "Fill"
+msgstr "מילוי"
+
+msgid "Filled rectangles and ellipses (f)"
+msgstr "מלבנים ואליפסות מלאים (f)"
+
+msgid "Translucent"
+msgstr "שקוף למחצה"
+
+msgid "See-through paints (T)"
+msgstr "ציורים שקופים (T)"
+
+msgid "Outline"
+msgstr "קו מתאר"
+
+msgid "Texts edged in a contrasting color, readable on any picture (O)"
+msgstr "טקסטים עם שוליים בצבע מנוגד, קריאים על כל תמונה (O)"
+
+msgid "Font…"
+msgstr "גופן…"
+
+msgid "The font of the texts and steps (F)"
+msgstr "הגופן של הטקסטים והשלבים (F)"
+
+msgid "Undo"
+msgstr "ביטול פעולה"
+
+msgid "Undo (Ctrl+Z)"
+msgstr "ביטול פעולה (Ctrl+Z)"
+
+msgid "Redo"
+msgstr "ביצוע חוזר"
+
+msgid "Redo (Ctrl+Shift+Z, Ctrl+Y)"
+msgstr "ביצוע חוזר (Ctrl+Shift+Z, Ctrl+Y)"
+
+msgid "Clear"
+msgstr "ניקוי"
+
+msgid "Every paint gone (x, k)"
+msgstr "כל הציורים נמחקו (x, k)"
+
+msgid "Copy Text"
+msgstr "העתקת טקסט"
+
+msgid "The text in the picture on the clipboard, read by tesseract (Ctrl+T)"
+msgstr "הטקסט שבתמונה ללוח הגזירים, כפי ש-tesseract קורא אותו (Ctrl+T)"
+
+msgid "Pin"
+msgstr "הצמדה"
+
+msgid "The picture in a window kept over the others (Ctrl+P)"
+msgstr "התמונה בחלון שנשאר מעל האחרים (Ctrl+P)"
+
+msgid "Share"
+msgstr "שיתוף"
+
+msgid "Saved, then given to ShareCommand (Ctrl+U)"
+msgstr "נשמר ואז נמסר ל-ShareCommand ‏(Ctrl+U)"
+
+msgid "Copy"
+msgstr "העתקה"
+
+msgid "Copy to the clipboard (Ctrl+C)"
+msgstr "העתקה ללוח הגזירים (Ctrl+C)"
+
+msgid "Save"
+msgstr "שמירה"
+
+msgid "Save (Ctrl+S)"
+msgstr "שמירה (Ctrl+S)"
+
+msgid "Save As…"
+msgstr "שמירה בשם…"
+
+msgid "Save as (Ctrl+Shift+S)"
+msgstr "שמירה בשם (Ctrl+Shift+S)"
+
+msgid "Screenshot"
+msgstr "צילום מסך"
+
+msgid "the image cannot be encoded"
+msgstr "לא ניתן לקודד את התמונה"
+
+msgid "the standard output cannot be written"
+msgstr "לא ניתן לכתוב לפלט התקני"
+
+msgid "the file cannot be written"
+msgstr "לא ניתן לכתוב את הקובץ"
+
+msgid "no wl-copy, nor Waymaker, to keep it on the clipboard"
+msgstr "אין wl-copy ולא Waymaker כדי לשמור אותו בלוח הגזירים"
+
+msgid "out of memory"
+msgstr "אין די זיכרון"
+
+msgid "tesseract is not installed"
+msgstr "tesseract אינו מותקן"
+
+msgid "the picture cannot be written for tesseract"
+msgstr "לא ניתן לכתוב את התמונה עבור tesseract"
+
+msgid "no pipe"
+msgstr "אין צינור"
+
+msgid "tesseract cannot be run"
+msgstr "לא ניתן להריץ את tesseract"
+
+msgid "no text found in the picture"
+msgstr "לא נמצא טקסט בתמונה"
+
+msgid "no ShareCommand in the settings"
+msgstr "אין ShareCommand בהגדרות"
+
+msgid "the command cannot be run"
+msgstr "לא ניתן להריץ את הפקודה"
+
+msgid "the picture cannot be written"
+msgstr "לא ניתן לכתוב את התמונה"
+
+msgid "Open"
+msgstr "פתיחה"
+
+msgid "Edit"
+msgstr "עריכה"
+
+msgid "Show in Folder"
+msgstr "הצגה בתיקייה"
+
+msgid "Screenshot saved"
+msgstr "צילום המסך נשמר"
+
+msgid "no Wayland compositor to capture (WAYLAND_DISPLAY)"
+msgstr "אין מנהל תצוגה של Wayland ללכידה (WAYLAND_DISPLAY)"
+
+msgid "the compositor closed the connection"
+msgstr "מנהל התצוגה סגר את החיבור"
+
+msgid "the compositor does not let programs capture the screen (wlr-screencopy, ext-image-copy-capture)"
+msgstr "מנהל התצוגה אינו מאפשר לתוכניות ללכוד את המסך (wlr-screencopy,‏ ext-image-copy-capture)"
+
+msgid "no monitor"
+msgstr "אין צג"
+
+msgid "no monitor shows that part of the screen"
+msgstr "אף צג אינו מציג את החלק הזה של המסך"
+
+msgid "the compositor could not copy a monitor"
+msgstr "מנהל התצוגה לא הצליח להעתיק צג"
+
+msgid "the compositor does not capture a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr "מנהל התצוגה אינו לוכד חלון לבדו (ext-foreign-toplevel-image-capture-source)"
+
+msgid "that window is not in the list of the compositor"
+msgstr "החלון הזה אינו ברשימה של מנהל התצוגה"
+
+msgid "the compositor could not copy the window"
+msgstr "מנהל התצוגה לא הצליח להעתיק את החלון"
+
+msgid "the compositor stopped the recording (the source is gone)"
+msgstr "מנהל התצוגה עצר את ההקלטה (המקור נעלם)"
+
+msgid "the compositor could not copy a frame"
+msgstr "מנהל התצוגה לא הצליח להעתיק תמונה"
+
+msgid "the compositor does not record the screen (ext-image-copy-capture)"
+msgstr "מנהל התצוגה אינו מקליט את המסך (ext-image-copy-capture)"
+
+msgid "a recording is of one monitor (or a part of it)"
+msgstr "הקלטה היא של צג אחד (או של חלק ממנו)"
+
+msgid "the compositor does not record a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr "מנהל התצוגה אינו מקליט חלון לבדו (ext-foreign-toplevel-image-capture-source)"
+
+msgid "no session bus: Waymaker cannot be asked"
+msgstr "אין אפיק הפעלה: לא ניתן לשאול את Waymaker"
+
+msgid "the session bus refused the call"
+msgstr "אפיק ההפעלה דחה את הקריאה"
+
+msgid "the session bus is gone"
+msgstr "אפיק ההפעלה נעלם"
+
+msgid "Waymaker gave an answer that cannot be read"
+msgstr "Waymaker נתן תשובה שלא ניתן לקרוא"
+
+msgid "Pinned Screenshot"
+msgstr "צילום מסך מוצמד"
+
+msgid "nothing to record"
+msgstr "אין מה להקליט"
+
+msgid "ffmpeg cannot be started"
+msgstr "לא ניתן להפעיל את ffmpeg"

@@ -1,0 +1,1330 @@
+/*
+ * test_session.c -- the compositor driven by --script, with wterm windows
+ *
+ * Alt+Tab chooses the window used before (letting Alt go activates it,
+ * Escape changes nothing), Mod+drag moves a window, and a window that
+ * asked to be maximized before mapping opens on the output, not cascaded;
+ * the root menu (right button on the workspace) starts a terminal, the
+ * dock starts its application once and then brings its window forward,
+ * maximized windows leave the dock's column free; the window menu shades,
+ * keeps on top and miniaturizes, the window list brings a window back;
+ * windows dragged to the edges and corners snap to halves and quarters;
+ * autostart and exitscript run, the pointer protocols are offered, and
+ * WindowPlacement center and random place new windows; fullscreen fills
+ * the monitor of the window and goes under the window chosen with Alt+Tab,
+ * and the primary monitor takes the Dock.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#define _POSIX_C_SOURCE 200809L
+#include "../../libwings/tests/test.h"
+
+#include <dirent.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#define MAX_LINES 64
+
+static char out[MAX_LINES][512];
+static int lines;
+
+/* the configuration directory of the runs: none, the defaults (a test may give one) */
+/*
+ * The configuration of the runs: the defaults, but the Workspaces Dock over
+ * the windows, its corner not kept free of them (the places below are
+ * counted from the corner of the screen). Read only: nothing is kept from
+ * one run to the next.
+ */
+static char plainHome[128];
+static const char *configHome = plainHome;
+/* more arguments of the runs (--outputs 2) */
+static const char *extraArgs = "";
+
+/* runs a script; its "windows" lines in out[] */
+static int run(const char *script)
+{
+	char path[256], rt[256], cmd[1024];
+	FILE *fp;
+	int status;
+
+	snprintf(path, sizeof(path), "/tmp/waymaker-test-%ld.wm", (long)getpid());
+	snprintf(rt, sizeof(rt), "/tmp/waymaker-test-%ld", (long)getpid());
+	mkdir(rt, 0700);
+	fp = fopen(path, "w");
+	if (fp == NULL)
+		return -1;
+	fputs(script, fp);
+	fclose(fp);
+	/* the default settings, English and a runtime directory of our own: nothing of the user's session */
+	snprintf(cmd, sizeof(cmd),
+		 "LC_ALL=C PATH=../apps/wterm:$PATH XDG_CONFIG_HOME=%s XDG_RUNTIME_DIR=%s ./waymaker --size 1024x700 %s --script %s 2>/dev/null",
+		 configHome, rt, extraArgs, path);
+	fp = popen(cmd, "r");
+	lines = 0;
+	while (fp && lines < MAX_LINES && fgets(out[lines], sizeof(out[0]), fp))
+		if (strncmp(out[lines], "window ", 7) == 0 || strncmp(out[lines], "windows ", 8) == 0 ||
+		    strncmp(out[lines], "---", 3) == 0)
+			lines++;
+	status = fp ? pclose(fp) : -1;
+	unlink(path);
+	rmdir(rt);
+	return status;
+}
+
+/* the line of the n-th "windows" listing whose stacking index is i */
+static const char *window_line(int listing, int i)
+{
+	int l, seen = 0;
+	char want[16];
+
+	snprintf(want, sizeof(want), "window %d ", i);
+	for (l = 0; l < lines; l++) {
+		if (strncmp(out[l], "---", 3) == 0) {
+			seen++;
+			continue;
+		}
+		if (seen == listing && strncmp(out[l], want, strlen(want)) == 0)
+			return out[l];
+	}
+	return "";
+}
+
+static int field(const char *line, const char *name)
+{
+	const char *p = strstr(line, name);
+
+	return p ? atoi(p + strlen(name)) : -1;
+}
+
+static void makePlainHome(void)
+{
+	char dir[200], file[256];
+	FILE *fp;
+
+	snprintf(plainHome, sizeof(plainHome), "/tmp/waymaker-test-home-%ld", (long)getpid());
+	snprintf(dir, sizeof(dir), "%s/waymaker", plainHome);
+	snprintf(file, sizeof(file), "%s/Waymaker", dir);
+	mkdir(plainHome, 0700);
+	mkdir(dir, 0700);
+	fp = fopen(file, "w");
+	if (fp) {
+		fputs("{ ClipBehaviors = (FloatOnTop); }\n", fp);
+		fclose(fp);
+	}
+	chmod(file, 0400);
+	chmod(dir, 0500);
+}
+
+static void removePlainHome(void)
+{
+	char dir[200], file[256];
+
+	snprintf(dir, sizeof(dir), "%s/waymaker", plainHome);
+	snprintf(file, sizeof(file), "%s/Waymaker", dir);
+	chmod(dir, 0700);
+	unlink(file);
+	rmdir(dir);
+	rmdir(plainHome);
+}
+
+#define TWO_TERMINALS \
+	"spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\n" \
+	"wait 900\n" \
+	"spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\n" \
+	"wait 900\n" \
+	"echo ---\n" \
+	"windows\n"
+
+static void testAltTab(void)
+{
+	CHECK_INT(run(TWO_TERMINALS
+		      "keydown Alt_L\nkey Tab\nwait 100\nkeyup Alt_L\nwait 200\necho ---\nwindows\n"
+		      "keydown Alt_L\nkey Tab\nkey Escape\nkeyup Alt_L\nwait 200\necho ---\nwindows\n"), 0);
+	/* before: the second terminal (6 rows) in front and focused */
+	CHECK(strstr(window_line(1, 0), "focused") != NULL);
+	{
+		int frontW = field(window_line(1, 0), " w="), backW = field(window_line(1, 1), " w=");
+
+		CHECK(frontW > 0 && backW > frontW);
+		/* Alt+Tab: the first one comes forward with the focus */
+		CHECK_INT(field(window_line(2, 0), " w="), backW);
+		CHECK(strstr(window_line(2, 0), "focused") != NULL);
+		/* Alt+Tab then Escape: no change */
+		CHECK_INT(field(window_line(3, 0), " w="), backW);
+		CHECK(strstr(window_line(3, 0), "focused") != NULL);
+	}
+}
+
+static void testModDrag(void)
+{
+	/* the modifier off screen is Super: Super+button 1 drags from inside the window */
+	CHECK_INT(run(TWO_TERMINALS
+		      "move 150 150\nkeydown Super_L\npress\nmove 200 170\nmove 350 260\nrelease\nkeyup Super_L\n"
+		      "wait 100\necho ---\nwindows\n"), 0);
+	{
+		int x0 = field(window_line(1, 0), " x="), y0 = field(window_line(1, 0), " y=");
+
+		CHECK(x0 >= 0 && y0 >= 0);
+		CHECK_INT(field(window_line(2, 0), " x="), x0 + 200);
+		CHECK_INT(field(window_line(2, 0), " y="), y0 + 110);
+	}
+}
+
+static void testRootMenu(void)
+{
+	/* the menu opens under the pointer, its title at 290: Applications, Terminal */
+	CHECK_INT(run("move 400 300\nclick right\nwait 200\nmove 440 340\nwait 100\nclick\nwait 1200\necho ---\nwindows\n"), 0);
+	CHECK(strstr(window_line(1, 0), "app_id=wterm") != NULL);
+}
+
+/*
+ * The window menu (right button on the title): Shade, then Options > Keep
+ * on Top, then Miniaturize; the window list (middle button on the
+ * workspace) brings the miniaturized window back, unshaded and focused.
+ * The front terminal's title is at y 56..80, its menu under it: 23 pixels
+ * an entry (15 pixel fonts) (Maximize, Miniaturize, Shade, ..., Options the 10th).
+ */
+static void testWindowMenuAndList(void)
+{
+	CHECK_INT(run(TWO_TERMINALS
+		      "move 150 68\nclick right\nwait 200\nmove 140 137\nwait 100\nclick\nwait 400\necho ---\nwindows\n"
+		      "move 150 68\nclick right\nwait 200\nmove 140 298\nwait 300\nmove 300 300\nwait 300\nclick\nwait 400\n"
+		      "echo ---\nwindows\n"
+		      "move 150 68\nclick right\nwait 200\nmove 140 114\nwait 100\nclick\nwait 400\necho ---\nwindows\n"
+		      "move 600 400\nclick middle\nwait 300\nmove 600 442\nwait 100\nclick\nwait 400\necho ---\nwindows\n"), 0);
+	CHECK(strstr(window_line(2, 0), " shaded") != NULL);
+	CHECK(strstr(window_line(3, 0), " ontop") != NULL);
+	CHECK(strstr(window_line(4, 1), " minimized") != NULL);
+	CHECK(strstr(window_line(5, 0), " focused") != NULL);
+	CHECK(strstr(window_line(5, 0), " minimized") == NULL);
+	CHECK(strstr(window_line(5, 0), " shaded") == NULL);
+	CHECK(strstr(window_line(5, 0), " ontop") != NULL);
+}
+
+static void testDock(void)
+{
+	/* the fourth tile of the dock (after WPrefs and wmfiles), at the right edge: the terminal (not running: started) */
+	CHECK_INT(run("move 992 224\nclick\nwait 1200\necho ---\nwindows\nclick\nwait 500\necho ---\nwindows\n"
+		      "move 200 44\nclick\nwait 60\nclick\nwait 400\necho ---\nwindows\n"), 0);
+	CHECK(strstr(window_line(1, 0), "app_id=wterm") != NULL);
+	/* running: a click brings it forward, no second terminal */
+	CHECK(strstr(window_line(2, 0), "app_id=wterm") != NULL);
+	CHECK(strstr(window_line(2, 1), "window") == NULL);
+	/* maximized by a double click on its title: the dock column stays free */
+	CHECK(strstr(window_line(3, 0), "maximized") != NULL);
+	CHECK_INT(field(window_line(3, 0), " w="), 1024 - 64);
+}
+
+static void usePrefs(const char *text);
+static void endPrefs(void);
+
+/*
+ * DockWheelCyclesWindows: two terminals, the wheel over the terminal's tile
+ * brings the one at the back forward, the other way the front one back; a
+ * high resolution wheel goes a window only after a whole notch. Off (the
+ * default): the wheel there changes nothing.
+ */
+static void testDockWheel(void)
+{
+	static const char *script = "spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+		"spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\necho ---\nwindows\n"
+		"move 992 224\nwait 100\nwheel 1\nwait 300\necho ---\nwindows\n"
+		"wheel -1\nwait 300\necho ---\nwindows\n"
+		"wheel 0.25\nwheel 0.25\nwheel 0.25\nwait 300\necho ---\nwindows\n"
+		"wheel 0.25\nwait 300\necho ---\nwindows\n"
+		"wheel 1\nwait 50\nwheel 1\nwait 300\necho ---\nwindows\n";
+	int w0, w1;
+
+	usePrefs("{ ClipBehaviors = (FloatOnTop); DockWheelCyclesWindows = YES; }\n");
+	CHECK_INT(run(script), 0);
+	endPrefs();
+	w0 = field(window_line(1, 0), " w=");
+	w1 = field(window_line(2, 0), " w=");
+	CHECK(w0 > 0);
+	CHECK(w1 > 0 && w1 != w0);	/* the other one in front */
+	CHECK(strstr(window_line(2, 0), "focused") != NULL);
+	CHECK_INT(field(window_line(3, 0), " w="), w0);	/* and back */
+	CHECK_INT(field(window_line(4, 0), " w="), w0);	/* three quarters of a notch: nothing yet */
+	CHECK_INT(field(window_line(5, 0), " w="), w1);	/* the whole notch */
+	CHECK_INT(field(window_line(6, 0), " w="), w1);	/* two notches of two windows: around to the same */
+	CHECK_INT(run(script), 0);
+	CHECK_INT(field(window_line(2, 0), " w="), field(window_line(1, 0), " w="));
+}
+
+/*
+ * The first turn over the tile in parts (a high resolution wheel, the
+ * fingers on a touchpad): a window once they make a notch, not before.
+ */
+static void testDockWheelParts(void)
+{
+	int w0;
+
+	usePrefs("{ ClipBehaviors = (FloatOnTop); DockWheelCyclesWindows = YES; }\n");
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\necho ---\nwindows\n"
+		      "move 992 224\nwait 100\nwheel 0.5\nwait 300\necho ---\nwindows\n"
+		      "wheel 0.5\nwait 300\necho ---\nwindows\n"
+		      "swipe 30\nwait 300\necho ---\nwindows\nswipe 30\nwait 300\necho ---\nwindows\n"), 0);
+	endPrefs();
+	w0 = field(window_line(1, 0), " w=");
+	CHECK(w0 > 0);
+	CHECK_INT(field(window_line(2, 0), " w="), w0);	/* half a notch: nothing yet */
+	CHECK(field(window_line(3, 0), " w=") != w0);	/* the whole notch */
+	CHECK(field(window_line(4, 0), " w=") != w0);	/* fingers, not far enough */
+	CHECK_INT(field(window_line(5, 0), " w="), w0);	/* far enough: back */
+}
+
+/*
+ * Three terminals on two workspaces: each notch the next one, wherever it
+ * is (its workspace shown), all three in turn and around, the other way
+ * back the same way.
+ */
+static void testDockWheelWorkspaces(void)
+{
+	int i, w[7], ws[7];
+
+	usePrefs("{ ClipBehaviors = (FloatOnTop); DockWheelCyclesWindows = YES; }\n");
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+		      "keydown Super_L\nkey 2\nkeyup Super_L\nwait 100\n"
+		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\n"
+		      "spawn ../apps/wterm/wterm -geometry 50x10 -e sleep 30\nwait 900\necho ---\nwindows\n"
+		      "move 992 224\nwait 100\n"
+		      "wheel 1\nwait 400\necho ---\nwindows\nwheel 1\nwait 400\necho ---\nwindows\n"
+		      "wheel 1\nwait 400\necho ---\nwindows\n"
+		      "wheel -1\nwait 400\necho ---\nwindows\nwheel -1\nwait 400\necho ---\nwindows\n"
+		      "wheel -1\nwait 400\necho ---\nwindows\n"), 0);
+	endPrefs();
+	for (i = 0; i < 7; i++) {
+		const char *focused = "";
+		int k;
+
+		/* the focused one of each listing */
+		for (k = 0; k < 4; k++)
+			if (strstr(window_line(i + 1, k), "focused")) {
+				focused = window_line(i + 1, k);
+				break;
+			}
+		w[i] = field(focused, " w=");
+		ws[i] = field(focused, " ws=");
+	}
+	CHECK(w[0] > 0 && w[1] > 0 && w[2] > 0);
+	CHECK(w[1] != w[0] && w[2] != w[0] && w[2] != w[1]);	/* each notch another one */
+	CHECK_INT(w[3], w[0]);	/* around */
+	CHECK(ws[1] == 0 || ws[2] == 0);	/* one of them on the first workspace */
+	CHECK_INT(w[4], w[2]);	/* back the same way */
+	CHECK_INT(w[5], w[1]);
+	CHECK_INT(w[6], w[0]);
+}
+
+/*
+ * A finger that slides off a docked icon before it was held (DockTouchHoldDelay,
+ * 250 ms) neither moves it nor starts it; a tap starts it.
+ */
+static void testDockTouch(void)
+{
+	CHECK_INT(run("touchdown 0 992 224\nwait 40\ntouchmove 0 992 268\nwait 40\ntouchmove 0 992 308\nwait 40\ntouchup 0\n"
+		      "wait 1200\necho ---\nwindows\n"
+		      "tap 992 224\nwait 1200\necho ---\nwindows\n"), 0);
+	CHECK(strstr(window_line(1, 0), "app_id=wterm") == NULL);
+	CHECK(strstr(window_line(2, 0), "app_id=wterm") != NULL);
+}
+
+/*
+ * Workspaces: Mod+2 makes the second one and shows only its windows, Mod+1
+ * comes back; Mod+Shift+2 sends the focused window there. Kill asks
+ * first: Escape keeps the window, Return kills it. Resize/Move from the
+ * window menu moves the window with the arrows (the menu at its 15 pixel fonts).
+ */
+static void testWorkspacesAndKill(void)
+{
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+		      "keydown Super_L\nkey 2\nkeyup Super_L\nwait 100\n"
+		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\necho ---\nwindows\n"
+		      "keydown Super_L\nkey 1\nkeyup Super_L\nwait 100\n"
+		      "keydown Super_L\nkeydown Shift_L\nkey 2\nkeyup Shift_L\nkeyup Super_L\nwait 100\necho ---\nwindows\n"
+		      "keydown Super_L\nkey 2\nkeyup Super_L\nwait 100\n"
+		      "move 150 44\nclick right\nwait 200\nmove 140 344\nwait 100\nclick\nwait 500\nkey Escape\nwait 300\n"
+		      "echo ---\nwindows\n"
+		      "move 150 44\nclick right\nwait 200\nmove 140 206\nwait 100\nclick\nwait 300\n"
+		      "key Right\nkey Right\nkey Down\nkey Return\nwait 100\necho ---\nwindows\n"
+		      "move 150 44\nclick right\nwait 200\nmove 140 344\nwait 100\nclick\nwait 500\nkey Return\nwait 500\n"
+		      "echo ---\nwindows\n"), 0);
+	/* on the second workspace, the first window waits on the first */
+	CHECK(strstr(window_line(1, 0), " ws=1") != NULL);
+	CHECK(strstr(window_line(1, 1), " ws=0") != NULL);
+	/* the first window sent to the second workspace */
+	CHECK(strstr(window_line(2, 0), " ws=1") != NULL);
+	CHECK(strstr(window_line(2, 1), " ws=1") != NULL);
+	/* Kill, then Escape: both still there */
+	CHECK(strstr(window_line(3, 1), "window 1") != NULL);
+	{
+		int x0 = field(window_line(3, 0), " x="), y0 = field(window_line(3, 0), " y=");
+
+		CHECK_INT(field(window_line(4, 0), " x="), x0 + 20);
+		CHECK_INT(field(window_line(4, 0), " y="), y0 + 10);
+	}
+	/* Kill, then Return: one left */
+	CHECK(strstr(window_line(5, 1), "window") == NULL);
+	CHECK(strstr(window_line(5, 0), "window 0") != NULL);
+}
+
+/*
+ * A window dragged by its title bar to the left edge takes the left half
+ * (the dock's column left free), dragged away it gets its size back; to a
+ * corner a quarter, to the top edge maximized, and a maximized window
+ * dragged down is restored under the pointer.
+ */
+static void testSnap(void)
+{
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\necho ---\nwindows\n"
+		      /* 1: the left half */
+		      "move 250 42\npress\nmove 200 100\nmove 0 350\nwait 300\nrelease\nwait 300\necho ---\nwindows\n"
+		      /* 2: out of it */
+		      "move 200 10\npress\nmove 300 200\nmove 400 300\nrelease\nwait 300\necho ---\nwindows\n"
+		      /* 3: the top left quarter */
+		      "move 450 300\npress\nmove 300 150\nmove 0 20\nwait 300\nrelease\nwait 300\necho ---\nwindows\n"
+		      /* 4: the bottom right quarter */
+		      "move 200 10\npress\nmove 500 400\nmove 1023 699\nwait 300\nrelease\nwait 300\necho ---\nwindows\n"
+		      /* 5: the top edge */
+		      "move 700 360\npress\nmove 600 200\nmove 500 0\nwait 300\nrelease\nwait 300\necho ---\nwindows\n"
+		      /* 6: dragged down */
+		      "move 500 10\npress\nmove 500 20\nmove 520 300\nrelease\nwait 300\necho ---\nwindows\n"), 0);
+	{
+		int w0 = field(window_line(1, 0), " w="), h0 = field(window_line(1, 0), " h=");
+
+		CHECK(w0 > 0 && w0 < 480);
+		CHECK_INT(field(window_line(2, 0), " fx="), 0);
+		CHECK_INT(field(window_line(2, 0), " y="), 0);
+		CHECK_INT(field(window_line(2, 0), " fw="), 478);	/* half of 960, less half of the gap */
+		CHECK(field(window_line(2, 0), " h=") > 600);
+		CHECK_INT(field(window_line(3, 0), " w="), w0);
+		CHECK_INT(field(window_line(3, 0), " h="), h0);
+		CHECK_INT(field(window_line(4, 0), " fx="), 0);
+		CHECK_INT(field(window_line(4, 0), " y="), 0);
+		CHECK_INT(field(window_line(4, 0), " fw="), 478);
+		CHECK(field(window_line(4, 0), " h=") < 350);
+		CHECK_INT(field(window_line(5, 0), " fx="), 482);
+		CHECK_INT(field(window_line(5, 0), " y="), 352);
+		CHECK_INT(field(window_line(5, 0), " fw="), 478);
+		CHECK(strstr(window_line(6, 0), "maximized") != NULL);
+		CHECK(strstr(window_line(7, 0), "maximized") == NULL);
+		CHECK_INT(field(window_line(7, 0), " w="), w0);
+		/* under the pointer, held where it was in the title bar */
+		CHECK_INT(field(window_line(7, 0), " y="), 290);
+	}
+}
+
+/* two terminals snapped to the halves: a gap between them shows the workspace */
+static void testSnapGap(void)
+{
+	CHECK_INT(run(TWO_TERMINALS
+		      "move 250 66\npress\nmove 600 200\nmove 1023 350\nwait 300\nrelease\nwait 300\n"
+		      "move 300 42\npress\nmove 200 200\nmove 0 350\nwait 300\nrelease\nwait 300\n"
+		      "echo ---\nwindows\n"), 0);
+	{
+		const char *left = window_line(2, 0), *right = window_line(2, 1);
+
+		CHECK_INT(field(left, " fx="), 0);
+		CHECK_INT(field(right, " fx=") - (field(left, " fx=") + field(left, " fw=")), 4);
+		CHECK_INT(field(right, " fx=") + field(right, " fw="), 960);	/* to the dock's column */
+	}
+}
+
+/*
+ * Two monitors side by side: a window dragged against the edge between them
+ * stops there and snaps to the right half of the left one; pushed on, it
+ * goes over to the next monitor, not snapped.
+ */
+static void testSnapBetweenMonitors(void)
+{
+	extraArgs = "--outputs 2";
+	CHECK_INT(run(TWO_TERMINALS
+		      "move 250 66\npress\nmove 600 200\nmove 1000 300\nrmove 60 0\nwait 300\nrelease\nwait 300\n"
+		      "echo ---\nwindows\n"
+		      "move 800 12\npress\nmove 800 200\nmove 1000 300\nrmove 300 0\nwait 300\n"
+		      "release\nwait 300\necho ---\nwindows\n"), 0);
+	extraArgs = "";
+	{
+		const char *half = window_line(2, 0), *moved = window_line(3, 0);
+
+		CHECK(strstr(half, "app_id=wterm") != NULL);
+		/* the right half of the left monitor, to the dock's column (at the edge between them) */
+		CHECK_INT(field(half, " fx=") + field(half, " fw="), 960);
+		CHECK_INT(field(half, " y="), 0);
+		CHECK(field(half, " h=") > 600);
+		/* pushed through: on the right monitor, as it was dragged */
+		CHECK(field(moved, " x=") > 1024);
+		CHECK(field(moved, " h=") < 300);	/* its size back */
+	}
+}
+
+/*
+ * The Workspaces Dock on another monitor than the Dock (ClipMonitor): an
+ * icon dragged from the Dock beside it sticks to it there. Its cells were
+ * once checked against the Dock's monitor, so none was free.
+ * Off screen, HEADLESS-1 is the right one.
+ */
+static void writeScript(const char *path, const char *text);
+
+static void testClipOnOtherMonitor(void)
+{
+	char dir[256], sub[300], prefs[320], state[320], text[4096];
+	size_t n = 0;
+	FILE *f;
+
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-clip-%ld", (long)getpid());
+	snprintf(sub, sizeof(sub), "%s/waymaker", dir);
+	snprintf(prefs, sizeof(prefs), "%s/Waymaker", sub);
+	snprintf(state, sizeof(state), "%s/WMState", sub);
+	mkdir(dir, 0700);
+	mkdir(sub, 0700);
+	writeScript(prefs, "{ ClipBehaviors = (FloatOnTop); ClipMonitor = \"HEADLESS-1\"; }\n");
+	configHome = dir;
+	extraArgs = "--outputs 2";
+	/* the third tile of the Dock (right edge of the left monitor) to below the Clip
+	 * (top left corner of the right monitor) */
+	CHECK_INT(run("wait 500\nmove 992 160\npress\nmove 900 200\nmove 1100 120\nmove 1056 96\nwait 300\n"
+		      "release\nwait 500\n"), 0);
+	configHome = plainHome;
+	extraArgs = "";
+	text[0] = 0;
+	if ((f = fopen(state, "r")) != NULL) {
+		n = fread(text, 1, sizeof(text) - 1, f);
+		fclose(f);
+	}
+	text[n] = 0;
+	{
+		const char *clip = strstr(text, "Clip = {");
+
+		CHECK(clip != NULL);
+		CHECK(clip && strstr(clip, "Position = \"0,1\"") != NULL);
+	}
+	unlink(prefs);
+	unlink(state);
+	rmdir(sub);
+	rmdir(dir);
+}
+
+/*
+ * Fullscreen fills the monitor the window is on, not the first one: a
+ * terminal dragged to the right monitor goes fullscreen there (window menu).
+ */
+static void testFullscreenOnItsMonitor(void)
+{
+	extraArgs = "--outputs 2";
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+		      "move 200 40\npress\nmove 600 200\nmove 1300 200\nrmove 10 0\nwait 300\nrelease\nwait 300\n"
+		      "echo ---\nwindows\n"
+		      "move 1300 200\nclick right\nwait 200\nmove 1290 292\nwait 100\nclick\nwait 400\n"
+		      "echo ---\nwindows\n"), 0);
+	extraArgs = "";
+	CHECK(field(window_line(1, 0), " x=") > 1024);
+	CHECK(strstr(window_line(2, 0), " fullscreen") != NULL);
+	CHECK_INT(field(window_line(2, 0), " x="), 1024);
+	CHECK_INT(field(window_line(2, 0), " w="), 1024);
+}
+
+/*
+ * A fullscreen window left with Alt+Tab goes under the window chosen: a
+ * click on that one keeps the focus there. Back with Alt+Tab, it is over
+ * everything again: the same click goes to it.
+ */
+static void testFullscreenAltTab(void)
+{
+	CHECK_INT(run(TWO_TERMINALS
+		      "move 420 40\nclick right\nwait 200\nmove 410 132\nwait 100\nclick\nwait 400\n"
+		      "echo ---\nwindows\n"
+		      "keydown Alt_L\nkey Tab\nwait 100\nkeyup Alt_L\nwait 300\nmove 257 120\nclick\nwait 200\n"
+		      "echo ---\nwindows\n"
+		      "keydown Alt_L\nkey Tab\nwait 100\nkeyup Alt_L\nwait 300\nmove 257 120\nclick\nwait 200\n"
+		      "echo ---\nwindows\n"), 0);
+	/* the first terminal fullscreen, from the top left corner */
+	CHECK(strstr(window_line(2, 0), " fullscreen") != NULL);
+	CHECK_INT(field(window_line(2, 0), " y="), 0);
+	CHECK_INT(field(window_line(2, 0), " h="), 700);
+	/* Alt+Tab: the other terminal, in front of it */
+	CHECK(strstr(window_line(3, 0), " fullscreen") == NULL);
+	CHECK(strstr(window_line(3, 0), " focused") != NULL);
+	/* Alt+Tab back: fullscreen over it */
+	CHECK(strstr(window_line(4, 0), " fullscreen") != NULL);
+	CHECK(strstr(window_line(4, 0), " focused") != NULL);
+}
+
+/*
+ * The primary monitor (Displays: Primary = YES) takes the Dock: maximized
+ * on the other one, a window has the whole width. Off screen, HEADLESS-1
+ * is the right one.
+ */
+static void testPrimaryMonitor(void)
+{
+	char dir[256], sub[300], prefs[320];
+
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-primary-%ld", (long)getpid());
+	snprintf(sub, sizeof(sub), "%s/waymaker", dir);
+	snprintf(prefs, sizeof(prefs), "%s/Waymaker", sub);
+	mkdir(dir, 0700);
+	mkdir(sub, 0700);
+	writeScript(prefs, "{ ClipBehaviors = (FloatOnTop); Displays = { \"HEADLESS-1\" = { Primary = YES; }; }; }\n");
+	configHome = dir;
+	extraArgs = "--outputs 2";
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+		      "move 200 44\nclick\nwait 60\nclick\nwait 400\necho ---\nwindows\n"), 0);
+	configHome = plainHome;
+	extraArgs = "";
+	CHECK(strstr(window_line(1, 0), "maximized") != NULL);
+	CHECK_INT(field(window_line(1, 0), " x="), 0);
+	CHECK_INT(field(window_line(1, 0), " w="), 1024);
+	unlink(prefs);
+	rmdir(sub);
+	rmdir(dir);
+}
+
+/*
+ * The clipboard between two terminals: Ctrl+Shift+A selects the scrollback
+ * and the screen, Ctrl+Shift+C copies, Ctrl+Shift+V pastes in the other
+ * one, whose program answers each line with twice as much output. A long
+ * paste once hung wterm and the program on each other (a blocking write
+ * to the pty while its output was not read): every line must arrive.
+ */
+static void testClipboardPaste(void)
+{
+	char file[256], script[1600], line[64];
+	FILE *f;
+	int n = 0;
+
+	snprintf(file, sizeof(file), "/tmp/waymaker-test-paste-%ld", (long)getpid());
+	unlink(file);
+	snprintf(script, sizeof(script),
+		 "spawn ../apps/wterm/wterm -sl 4000 -geometry 40x8 -e sh -c 'seq 1 3000; sleep 30'\nwait 1500\n"
+		 "key ctrl+shift+a\nwait 200\nkey ctrl+shift+c\nwait 200\n"
+		 "spawn ../apps/wterm/wterm -geometry 40x8 -e sh -c 'stty -echo; while IFS= read -r l; do "
+		 "printf \"%%s\\n%%s\\n\" \"$l\" \"$l\"; echo \"$l\" >> %s; done'\nwait 1200\n"
+		 "key ctrl+shift+v\nwait 4000\nkey Return\nwait 500\n", file);
+	CHECK_INT(run(script), 0);
+	f = fopen(file, "r");
+	CHECK(f != NULL);
+	while (f && fgets(line, sizeof(line), f))
+		n++;
+	if (f)
+		fclose(f);
+	unlink(file);
+	CHECK_INT(n, 3000);
+}
+
+/*
+ * The menu of wterm's right button: Escape closes it and is not typed in
+ * the terminal (the keys go to the open menu, not to the window that has
+ * the keyboard); the focus going to another window closes it too.
+ */
+static void testTerminalMenuEscape(void)
+{
+	char file[256], script[1200], text[128] = "";
+	FILE *f;
+
+	snprintf(file, sizeof(file), "/tmp/waymaker-test-menu-%ld", (long)getpid());
+	unlink(file);
+	snprintf(script, sizeof(script),
+		 "spawn ../apps/wterm/wterm -geometry 40x8 -e sh -c 'IFS= read -r l; printf \"%%s\" \"$l\" > %s'\nwait 1200\n"
+		 "move 200 120\nclick right\nwait 400\nkey Escape\nwait 300\n"
+		 "type ok\nkey Return\nwait 500\n", file);
+	CHECK_INT(run(script), 0);
+	f = fopen(file, "r");
+	CHECK(f != NULL);
+	if (f) {
+		if (fgets(text, sizeof(text), f) == NULL)
+			text[0] = 0;
+		fclose(f);
+	}
+	unlink(file);
+	CHECK_STR(text, "ok");
+}
+
+/* autostart runs inside Waymaker once it is up (its terminal shows), exitscript when it quits */
+static void writeScript(const char *path, const char *text)
+{
+	FILE *f = fopen(path, "w");
+
+	if (f) {
+		fputs(text, f);
+		fclose(f);
+	}
+	chmod(path, 0755);
+}
+
+static void testSessionScripts(void)
+{
+	char dir[256], sub[300], autostart[320], exitscript[320], ended[320], text[600];
+	FILE *f;
+
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-config-%ld", (long)getpid());
+	snprintf(sub, sizeof(sub), "%s/waymaker", dir);
+	snprintf(autostart, sizeof(autostart), "%s/autostart", sub);
+	snprintf(exitscript, sizeof(exitscript), "%s/exitscript", sub);
+	snprintf(ended, sizeof(ended), "%s/ended", dir);
+	mkdir(dir, 0700);
+	mkdir(sub, 0700);
+	writeScript(autostart, "#!/bin/sh\nexec ../apps/wterm/wterm -geometry 40x8 -e sleep 30\n");
+	snprintf(text, sizeof(text), "#!/bin/sh\necho \"$WAYLAND_DISPLAY\" > '%s'\n", ended);
+	writeScript(exitscript, text);
+	configHome = dir;
+	CHECK_INT(run("wait 1200\necho ---\nwindows\n"), 0);
+	configHome = plainHome;
+	CHECK(strstr(window_line(1, 0), "app_id=wterm") != NULL);
+	/* exitscript ran, inside the session */
+	f = fopen(ended, "r");
+	CHECK(f != NULL);
+	if (f) {
+		CHECK(fgets(text, sizeof(text), f) != NULL && strncmp(text, "wayland-", 8) == 0);
+		fclose(f);
+	}
+	unlink(autostart);
+	unlink(exitscript);
+	unlink(ended);
+	rmdir(sub);
+	rmdir(dir);
+}
+
+/* a CustomShortcuts entry of WPrefs runs its command when its key is pressed */
+static void testCustomShortcut(void)
+{
+	char dir[256], sub[300], prefs[320], done[320];
+	FILE *f;
+
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-custom-%ld", (long)getpid());
+	snprintf(sub, sizeof(sub), "%s/waymaker", dir);
+	snprintf(prefs, sizeof(prefs), "%s/Waymaker", sub);
+	snprintf(done, sizeof(done), "%s/done", dir);
+	mkdir(dir, 0700);
+	mkdir(sub, 0700);
+	f = fopen(prefs, "w");
+	CHECK(f != NULL);
+	if (f == NULL)
+		return;
+	fprintf(f, "{ ClipBehaviors = (FloatOnTop); CustomShortcuts = ({ Name = \"Touch\"; Key = \"Control+Shift+F8\"; Action = SHEXEC;"
+		   " Command = \"touch '%s'\"; }); }\n", done);
+	fclose(f);
+	configHome = dir;
+	CHECK_INT(run("wait 600\nkey ctrl+shift+F8\nwait 800\n"), 0);
+	configHome = plainHome;
+	CHECK(access(done, F_OK) == 0);
+	unlink(done);
+	unlink(prefs);
+	rmdir(sub);
+	rmdir(dir);
+}
+
+/*
+ * Window Maker's other keys (keys.c): THMaximizeKey puts the window on the
+ * top half and back, CenterKey centers it, ScreenCaptureKey writes a PNG
+ * into $XDG_PICTURES_DIR/Screenshots.
+ */
+static void testWindowMakerKeys(void)
+{
+	char dir[256], sub[300], prefs[320], dirs[320], shots[320], text[512];
+	FILE *f;
+	DIR *d;
+	struct dirent *de;
+	int pngs = 0;
+
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-keys-%ld", (long)getpid());
+	snprintf(sub, sizeof(sub), "%s/waymaker", dir);
+	snprintf(prefs, sizeof(prefs), "%s/Waymaker", sub);
+	snprintf(dirs, sizeof(dirs), "%s/user-dirs.dirs", dir);
+	snprintf(shots, sizeof(shots), "%s/pics/Screenshots", dir);
+	mkdir(dir, 0700);
+	mkdir(sub, 0700);
+	f = fopen(prefs, "w");
+	CHECK(f != NULL);
+	if (f == NULL)
+		return;
+	fputs("{ ClipBehaviors = (FloatOnTop); THMaximizeKey = \"Control+Shift+F9\"; CenterKey = \"Control+Shift+F10\";"
+	      " ScreenCaptureKey = \"Control+Shift+F11\"; ScreenCaptureCommand = builtin; }\n", f);
+	fclose(f);
+	f = fopen(dirs, "w");
+	if (f) {
+		fprintf(f, "XDG_PICTURES_DIR=\"%s/pics\"\n", dir);
+		fclose(f);
+	}
+	configHome = dir;
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+		      "echo ---\nwindows\n"
+		      "key ctrl+shift+F9\nwait 300\necho ---\nwindows\n"
+		      "key ctrl+shift+F9\nwait 300\necho ---\nwindows\n"
+		      "key ctrl+shift+F10\nwait 300\necho ---\nwindows\n"
+		      "key ctrl+shift+F11\nwait 600\n"), 0);
+	configHome = plainHome;
+	{
+		const char *before = window_line(1, 0), *top = window_line(2, 0), *back = window_line(3, 0);
+		const char *centered = window_line(4, 0);
+		int w = field(centered, " w=");
+
+		/* the top half: from the top left, as wide as the screen left of the dock */
+		CHECK_INT(field(top, " fx="), 0);
+		CHECK_INT(field(top, " y="), 0);
+		CHECK_INT(field(top, " fw="), 960);
+		CHECK(field(top, " h=") < 350);
+		/* pressed again: as it was */
+		CHECK_INT(field(back, " x="), field(before, " x="));
+		CHECK_INT(field(back, " w="), field(before, " w="));
+		/* centered in the 960 pixels the dock leaves */
+		CHECK(w > 0 && abs(field(centered, " x=") - (960 - w) / 2) <= 1);
+	}
+	d = opendir(shots);
+	CHECK(d != NULL);
+	while (d && (de = readdir(d)) != NULL) {
+		size_t n = strlen(de->d_name);
+
+		if (n > 4 && strcmp(de->d_name + n - 4, ".png") == 0) {
+			pngs++;
+			snprintf(text, sizeof(text), "%s/%s", shots, de->d_name);
+			unlink(text);
+		}
+	}
+	if (d)
+		closedir(d);
+	CHECK_INT(pngs, 1);
+	rmdir(shots);
+	snprintf(text, sizeof(text), "%s/pics", dir);
+	rmdir(text);
+	unlink(dirs);
+	unlink(prefs);
+	rmdir(sub);
+	rmdir(dir);
+}
+
+/* the runs after this one read these preferences (a Waymaker file of their own) until endPrefs() */
+static char prefsDir[256], prefsSub[300], prefsFile[320];
+
+static void usePrefs(const char *text)
+{
+	FILE *f;
+
+	snprintf(prefsDir, sizeof(prefsDir), "/tmp/waymaker-test-prefs-%ld", (long)getpid());
+	snprintf(prefsSub, sizeof(prefsSub), "%s/waymaker", prefsDir);
+	snprintf(prefsFile, sizeof(prefsFile), "%s/Waymaker", prefsSub);
+	mkdir(prefsDir, 0700);
+	mkdir(prefsSub, 0700);
+	f = fopen(prefsFile, "w");
+	if (f) {
+		fputs(text, f);
+		fclose(f);
+	}
+	configHome = prefsDir;
+}
+
+static void endPrefs(void)
+{
+	configHome = plainHome;
+	unlink(prefsFile);
+	/* the workspaces and the docks of this run: the next one begins without them */
+	snprintf(prefsFile, sizeof(prefsFile), "%s/WMState", prefsSub);
+	unlink(prefsFile);
+	rmdir(prefsSub);
+	rmdir(prefsDir);
+}
+
+/*
+ * FocusMode sloppy: the pointer over the window behind gives it the
+ * keyboard without raising it; RaiseDelay raises it after a while.
+ */
+static void testSloppyFocus(void)
+{
+	int bx, by, bw, fx, fy;
+	char script[1200];
+
+	CHECK_INT(run(TWO_TERMINALS), 0);
+	/* the window behind (wider): a point of it right of the one in front */
+	bx = field(window_line(1, 1), " x=");
+	by = field(window_line(1, 1), " y=");
+	bw = field(window_line(1, 1), " w=");
+	fx = field(window_line(1, 0), " x=") + field(window_line(1, 0), " w=");
+	fy = field(window_line(1, 0), " y=");
+	CHECK(bx + bw - 6 > fx || by + 30 < fy);
+	snprintf(script, sizeof(script), TWO_TERMINALS "move %d %d\nwait 300\necho ---\nwindows\nwait 700\necho ---\nwindows\n",
+		 bx + bw - 6 > fx ? bx + bw - 6 : bx + 20, bx + bw - 6 > fx ? by + 60 : by + 22);
+	usePrefs("{ ClipBehaviors = (FloatOnTop); FocusMode = sloppy; RaiseDelay = 500; }\n");
+	CHECK_INT(run(script), 0);
+	endPrefs();
+	/* focused where it is: still second in the stack */
+	CHECK_INT(field(window_line(2, 1), " w="), bw);
+	CHECK(strstr(window_line(2, 1), "focused") != NULL);
+	/* after RaiseDelay: on top */
+	CHECK_INT(field(window_line(3, 0), " w="), bw);
+	CHECK(strstr(window_line(3, 0), "focused") != NULL);
+}
+
+/*
+ * Window Handling: OpaqueMove NO moves an outline, the window goes there
+ * at the release; EdgeResistance holds it at the left edge of the screen;
+ * WindowPlacement smart puts the second window clear of the first.
+ */
+static void testWindowHandling(void)
+{
+	char script[1600];
+	int x0, y0, px, py;
+
+	usePrefs("{ ClipBehaviors = (FloatOnTop); OpaqueMove = NO; EdgeResistance = 40; WindowPlacement = smart; }\n");
+	CHECK_INT(run(TWO_TERMINALS), 0);
+	{
+		const char *first = window_line(1, 1), *second = window_line(1, 0);
+
+		/* smart: the second one clear of the first */
+		CHECK(field(second, " x=") >= field(first, " x=") + field(first, " w=") ||
+		      field(second, " y=") >= field(first, " y=") + field(first, " h="));
+		x0 = field(second, " x=");
+		y0 = field(second, " y=");
+	}
+	px = x0 + 40;
+	py = y0 + 60;
+	snprintf(script, sizeof(script), TWO_TERMINALS
+		 "move %d %d\nkeydown Super_L\npress\nmove %d %d\nmove %d %d\nwait 100\necho ---\nwindows\n"
+		 "release\nkeyup Super_L\nwait 100\necho ---\nwindows\n"
+		 "keydown Super_L\npress\nmove %d %d\nmove %d %d\nrelease\nkeyup Super_L\nwait 100\necho ---\nwindows\n",
+		 px, py, px - 50, py + 20, px - 100, py + 80, px - 100 - 50, py + 80, px - 100 - x0 - 30, py + 80);
+	CHECK_INT(run(script), 0);
+	endPrefs();
+	/* while dragging: where it was */
+	CHECK_INT(field(window_line(2, 0), " x="), x0);
+	CHECK_INT(field(window_line(2, 0), " y="), y0);
+	/* let go: where the outline was */
+	CHECK_INT(field(window_line(3, 0), " x="), x0 - 100);
+	CHECK_INT(field(window_line(3, 0), " y="), y0 + 80);
+	/* pushed 30 pixels past the left edge (less than 40): held at it */
+	CHECK_INT(field(window_line(4, 0), " fx="), 0);
+}
+
+/* HotCorners: the pointer resting in the top left corner runs its action, once */
+/*
+ * --greeter: the login screen's compositor. Its one program in the middle,
+ * Mod+drag moving nothing, a right click on the workspace opening no menu
+ * (no window comes from it); and when that program ends, Waymaker ends
+ * too, long before the script would have.
+ */
+static void testGreeter(void)
+{
+	const char *saved = extraArgs;
+	time_t start;
+	int x0, y0;
+
+	extraArgs = "--greeter '../apps/wterm/wterm -geometry 40x8 -e sleep 30'";
+	CHECK_INT(run("wait 900\necho ---\nwindows\n"
+		      "move 512 350\nkeydown Super_L\npress\nmove 560 380\nmove 700 450\nrelease\nkeyup Super_L\n"
+		      "move 20 680\nclick right\nwait 300\nkey super+Return\nwait 600\necho ---\nwindows\n"), 0);
+	x0 = field(window_line(1, 0), " x=");
+	y0 = field(window_line(1, 0), " y=");
+	CHECK(x0 > 0 && y0 > 0);
+	CHECK_INT(field(window_line(2, 0), " x="), x0);
+	CHECK_INT(field(window_line(2, 0), " y="), y0);
+	CHECK(*window_line(2, 1) == 0);	/* nothing else opened: no menu, no terminal */
+
+	extraArgs = "--greeter true";
+	start = time(NULL);
+	CHECK_INT(run("wait 8000\n"), 0);
+	CHECK(time(NULL) - start < 6);
+	extraArgs = saved;
+}
+
+static void testHotCorners(void)
+{
+	char text[700], done[300];
+	FILE *f;
+	int lines = 0;
+
+	snprintf(done, sizeof(done), "/tmp/waymaker-test-corner-%ld", (long)getpid());
+	snprintf(text, sizeof(text), "{ ClipBehaviors = (FloatOnTop); HotCorners = YES; HotCornerDelay = 200; HotCornerActions = "
+		 "(\"echo x >> '%s'\", None, None, None); }\n", done);
+	usePrefs(text);
+	CHECK_INT(run("move 500 300\nwait 300\nmove 1 1\nmove 0 0\nwait 600\nmove 2 1\nwait 400\n"
+		      "move 500 300\nwait 100\n"), 0);
+	endPrefs();
+	f = fopen(done, "r");
+	CHECK(f != NULL);
+	while (f && fgets(text, sizeof(text), f))
+		lines++;
+	if (f)
+		fclose(f);
+	CHECK_INT(lines, 1);	/* once while it stayed in the corner */
+	unlink(done);
+}
+
+/*
+ * Two monitors, HotCornerMonitors = Every: the corners on the edge between
+ * them run their action too, the pointer flicked at them from any side (it
+ * is held there), straight or aslant; and the outer ones of the second.
+ */
+static void testHotCornersMonitors(void)
+{
+	static const struct { const char *moves, *corners; } flicks[] = {
+		{ "move 1300 1\nrmove -600 0\n", "0" },
+		{ "move 1200 170\nrmove -600 -600\n", "0" },
+		{ "move 1200 520\nrmove -600 600\n", "2" },
+		{ "move 800 170\nrmove 600 -600\n", "1" },
+		{ "move 800 520\nrmove 600 600\n", "3" },
+		{ "move 1900 100\nrmove 600 -600\n", "1" },
+		{ "move 1900 600\nrmove 600 600\n", "3" },
+		/* the same corner of both monitors, one right after the other */
+		{ "move 1 1\nwait 500\nmove 1025 1\n", "00" },
+		/* its action ran: pushed on it goes over */
+		{ "move 1300 1\nrmove -600 0\nwait 500\nrmove -300 0\nwait 100\nrmove -300 0\n", "0" },
+		/* away from the corners: straight over, none */
+		{ "move 1300 350\nrmove -600 0\n", "" },
+	};
+	char text[1200], script[300], done[200];
+	size_t i, n;
+	FILE *f;
+
+	snprintf(done, sizeof(done), "/tmp/waymaker-test-corners-%ld", (long)getpid());
+	snprintf(text, sizeof(text), "{ ClipBehaviors = (FloatOnTop); HotCornerDelay = 200; HotCornerMonitors = Every; "
+		 "HotCornerActions = (\"printf 0 >> '%s'\", \"printf 1 >> '%s'\", \"printf 2 >> '%s'\", \"printf 3 >> '%s'\"); }\n",
+		 done, done, done, done);
+	extraArgs = "--outputs 2";
+	for (i = 0; i < sizeof(flicks) / sizeof(flicks[0]); i++) {
+		char ran[32] = "";
+
+		usePrefs(text);
+		snprintf(script, sizeof(script), "move 500 350\nwait 200\n%swait 600\n", flicks[i].moves);
+		CHECK_INT(run(script), 0);
+		endPrefs();
+		if ((f = fopen(done, "r")) != NULL) {
+			n = fread(ran, 1, sizeof(ran) - 1, f);
+			ran[n] = 0;
+			fclose(f);
+		}
+		unlink(done);
+		CHECK_STR(ran, flicks[i].corners);
+	}
+	extraArgs = "";
+}
+
+/*
+ * A window dragged by its title bar to the top left corner (the workspace
+ * map there by default) and let go over the second workspace of the map:
+ * it goes there, back where it was. Then its miniature carried back to the
+ * first workspace from the map, opened again from the corner.
+ */
+static void testDragToWorkspaceMap(void)
+{
+	/* with WindowSnapping the corners are the window's: the map opens for one only without it (hotcorners.c) */
+	usePrefs("{ ClipBehaviors = (FloatOnTop); HotCornerDelay = 200; WindowSnapping = NO; WorkspaceCount = 2; }\n");
+	/* to the second of two workspaces and back; the map, 1024x700, two cells: the second at
+	 * x 519..699, y about 277..400 */
+	CHECK_INT(run("keydown Super_L\nkey 2\nkeyup Super_L\nwait 100\nkeydown Super_L\nkey 1\nkeyup Super_L\n"
+		      "spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\necho ---\nwindows\n"
+		      "move 250 42\npress\nmove 200 100\nmove 1 1\nmove 0 0\nwait 500\n"
+		      "move 400 300\nmove 600 330\nwait 100\nrelease\nwait 300\necho ---\nwindows\n"
+		      /* the map still open: the window's miniature in the second cell, to the first */
+		      "move 560 295\npress\nmove 530 295\nmove 400 300\nwait 100\nrelease\nwait 300\n"
+		      "key Escape\nwait 100\necho ---\nwindows\n"), 0);
+	endPrefs();
+	{
+		const char *before = window_line(1, 0), *after = window_line(2, 0), *back = window_line(3, 0);
+
+		CHECK_INT(field(before, " ws="), 0);
+		CHECK_INT(field(after, " ws="), 1);
+		CHECK_INT(field(after, " x="), field(before, " x="));
+		CHECK_INT(field(after, " y="), field(before, " y="));
+		CHECK_INT(field(back, " ws="), 0);
+	}
+}
+
+/* WorkspaceBorder: a maximized window leaves the border free */
+static void testWorkspaceBorder(void)
+{
+	usePrefs("{ ClipBehaviors = (FloatOnTop); WorkspaceBorder = AllDirections; WorkspaceBorderSize = 20; MaximizeKey = \"Control+Shift+F3\"; }\n");
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\nkey ctrl+shift+F3\nwait 300\n"
+		      "echo ---\nwindows\n"), 0);
+	endPrefs();
+	CHECK(strstr(window_line(1, 0), "maximized") != NULL);
+	CHECK_INT(field(window_line(1, 0), " x="), 20);
+	CHECK_INT(field(window_line(1, 0), " y="), 20);
+}
+
+/* SaveSessionOnExit: the applications that run are written down when Waymaker quits */
+static void testSaveSession(void)
+{
+	char path[400], text[512] = "";
+	FILE *f;
+
+	usePrefs("{ ClipBehaviors = (FloatOnTop); SaveSessionOnExit = YES; }\n");
+	snprintf(path, sizeof(path), "%s/waymaker/session", prefsDir);
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"), 0);
+	f = fopen(path, "r");
+	CHECK(f != NULL);
+	if (f) {
+		size_t n = fread(text, 1, sizeof(text) - 1, f);
+
+		text[n] = 0;
+		fclose(f);
+	}
+	CHECK(strstr(text, "wterm") != NULL);
+	unlink(path);
+	endPrefs();
+}
+
+/*
+ * Waymaker nested in Waymaker: its window closed with the X of its title
+ * bar (moved from under the Clip first), it quits instead of running on
+ * with nothing on the screen.
+ */
+static void testNestedWindowClosed(void)
+{
+	char pidFile[256], outFile[256], script[1600], text[32] = "";
+	FILE *f;
+
+	snprintf(pidFile, sizeof(pidFile), "/tmp/waymaker-test-nested-%ld.pid", (long)getpid());
+	snprintf(outFile, sizeof(outFile), "/tmp/waymaker-test-nested-%ld.out", (long)getpid());
+	snprintf(script, sizeof(script),
+		 "spawn sh -c 'echo $$ > %s; exec ./waymaker -s \"sleep 30\" > /dev/null 2>&1'\n"
+		 "wait 2500\n"
+		 "move 400 12\nwait 200\npress\nmove 400 100\nmove 420 212\nwait 200\nrelease\nwait 300\n"
+		 "move 12 212\nwait 300\npress\nwait 200\nrelease\nwait 2000\n"
+		 "spawn sh -c 'if kill -0 $(cat %s) 2>/dev/null; then echo alive > %s; else echo gone > %s; fi'\n"
+		 "wait 500\n", pidFile, pidFile, outFile, outFile);
+	CHECK_INT(run(script), 0);
+	f = fopen(outFile, "r");
+	if (f) {
+		if (fgets(text, sizeof(text), f) == NULL)
+			text[0] = 0;
+		fclose(f);
+	}
+	CHECK(strncmp(text, "gone", 4) == 0);
+	f = fopen(pidFile, "r");
+	if (f) {
+		long pid = 0;
+
+		if (fscanf(f, "%ld", &pid) == 1 && pid > 0 && kill((pid_t)pid, 0) == 0)
+			kill((pid_t)pid, SIGTERM);	/* this test's own instance only, by its pid */
+		fclose(f);
+	}
+	unlink(pidFile);
+	unlink(outFile);
+}
+
+/* MarkSetKey then a key names the window; FocusPrevKey sends it under; MarkJumpKey and the key bring it back */
+static void testMarksAndFocus(void)
+{
+	char dir[256], sub[300], prefs[320];
+	FILE *f;
+
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-marks-%ld", (long)getpid());
+	snprintf(sub, sizeof(sub), "%s/waymaker", dir);
+	snprintf(prefs, sizeof(prefs), "%s/Waymaker", sub);
+	mkdir(dir, 0700);
+	mkdir(sub, 0700);
+	f = fopen(prefs, "w");
+	CHECK(f != NULL);
+	if (f == NULL)
+		return;
+	fputs("{ ClipBehaviors = (FloatOnTop); MarkSetKey = \"Control+Shift+F5\"; FocusPrevKey = \"Control+Shift+F6\";"
+	      " MarkJumpKey = \"Control+Shift+F7\"; KeepOnTopKey = \"Control+Shift+F4\";"
+	      " CirculateRaise = YES; }\n", f);
+	fclose(f);
+	configHome = dir;
+	CHECK_INT(run(TWO_TERMINALS
+		      "key ctrl+shift+F5\nkey m\nkey ctrl+shift+F6\nwait 300\necho ---\nwindows\n"
+		      "key ctrl+shift+F7\nkey m\nwait 300\necho ---\nwindows\n"
+		      "key ctrl+shift+F4\nwait 200\necho ---\nwindows\n"), 0);
+	configHome = plainHome;
+	{
+		int small = field(window_line(1, 0), " w=");
+
+		/* FocusPrev: the other one in front with the focus */
+		CHECK(field(window_line(2, 0), " w=") != small);
+		CHECK(strstr(window_line(2, 0), "focused") != NULL);
+		/* the mark m: the first one back in front */
+		CHECK_INT(field(window_line(3, 0), " w="), small);
+		CHECK(strstr(window_line(3, 0), "focused") != NULL);
+		/* KeepOnTop */
+		CHECK(strstr(window_line(4, 0), "ontop") != NULL);
+	}
+	unlink(prefs);
+	rmdir(sub);
+	rmdir(dir);
+}
+
+/* the protocols Waymaker serves, as a client sees them (tests/wlglobals) */
+static void testGlobals(void)
+{
+	char file[256], script[400], text[4096];
+	size_t n = 0;
+	FILE *f;
+
+	snprintf(file, sizeof(file), "/tmp/waymaker-test-globals-%ld", (long)getpid());
+	snprintf(script, sizeof(script), "spawn ./tests/wlglobals > %s\nwait 800\n", file);
+	CHECK_INT(run(script), 0);
+	f = fopen(file, "r");
+	CHECK(f != NULL);
+	if (f) {
+		n = fread(text, 1, sizeof(text) - 1, f);
+		fclose(f);
+	}
+	text[n] = 0;
+	unlink(file);
+	CHECK(strstr(text, "xdg_wm_base ") != NULL);
+	CHECK(strstr(text, "zwp_pointer_constraints_v1 ") != NULL);
+	CHECK(strstr(text, "zwp_relative_pointer_manager_v1 ") != NULL);
+	CHECK(strstr(text, "zwlr_layer_shell_v1 ") != NULL);
+	CHECK(strstr(text, "zwlr_screencopy_manager_v1 ") != NULL);
+	CHECK(strstr(text, "ext_image_copy_capture_manager_v1 ") != NULL);
+	CHECK(strstr(text, "zxdg_output_manager_v1 ") != NULL);
+	CHECK(strstr(text, "zwp_keyboard_shortcuts_inhibit_manager_v1 ") != NULL);
+}
+
+/* WindowPlacement: center puts a new window in the middle of the usable area, random anywhere inside it */
+static void testPlacement(void)
+{
+	char dir[256], sub[300], file[320];
+	const char *modes[2] = { "center", "random" };
+	int i;
+
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-place-%ld", (long)getpid());
+	snprintf(sub, sizeof(sub), "%s/waymaker", dir);
+	snprintf(file, sizeof(file), "%s/Waymaker", sub);
+	mkdir(dir, 0700);
+	mkdir(sub, 0700);
+	for (i = 0; i < 2; i++) {
+		char text[128];
+		const char *w;
+		int x, y, width;
+
+		snprintf(text, sizeof(text), "{ ClipBehaviors = (FloatOnTop); WindowPlacement = %s; }\n", modes[i]);
+		writeScript(file, text);
+		configHome = dir;
+		CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\necho ---\nwindows\n"), 0);
+		configHome = plainHome;
+		w = window_line(1, 0);
+		x = field(w, " x=");
+		y = field(w, " y=");
+		width = field(w, " w=");
+		CHECK(width > 0);
+		/* 1024 wide, less the dock's column of 64 */
+		if (i == 0)
+			CHECK_INT(x, (960 - width) / 2);
+		CHECK(x >= 0 && x + width <= 960 && y >= 0 && y < 700);
+	}
+	unlink(file);
+	rmdir(sub);
+	rmdir(dir);
+}
+
+/*
+ * The Workspaces Dock fixed to a side, Always on Top: a strip along each
+ * side it is against is kept free, both in a corner, with icons or not.
+ * Float on Top (the Dock and the Clip): none, the Dock's column neither. A window placed in the center goes to the middle of what is left.
+ */
+static void testClipKeepsPlace(void)
+{
+	static const struct {
+		const char *prefs, *clip, *apps;
+		int left, top, right;
+	} cases[6] = {
+		{ "ClipBehaviors = (OnTop);", "Position = \"0,0\"; Edge = Left;", "\"1,0\"", 64, 64, 64 },
+		{ "ClipBehaviors = (OnTop);", "Position = \"400,0\"; Edge = Top;", "\"0,3\"", 0, 64, 64 },
+		{ "ClipBehaviors = (OnTop);", "Position = \"400,0\"; Edge = Top;", "\"1,0\"", 0, 64, 64 },
+		/* Float on Top, both docks: over the windows, nothing kept free */
+		{ "ClipBehaviors = (FloatOnTop); DockBehavior = FloatOnTop;", "Position = \"0,0\"; Edge = Left;", "\"1,0\"",
+		  0, 0, 0 },
+		/* nothing said: Always on Top in the corner, the strips along both its sides */
+		{ "", "Position = \"0,0\"; Edge = Left;", NULL, 64, 64, 64 },
+		{ "", "", NULL, 64, 64, 64 },
+	};
+	char dir[256], sub[300], prefs[320], state[320];
+	int i;
+
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-clipplace-%ld", (long)getpid());
+	snprintf(sub, sizeof(sub), "%s/waymaker", dir);
+	snprintf(prefs, sizeof(prefs), "%s/Waymaker", sub);
+	snprintf(state, sizeof(state), "%s/WMState", sub);
+	mkdir(dir, 0700);
+	mkdir(sub, 0700);
+	for (i = 0; i < 6; i++) {
+		char text[1024];
+		const char *w;
+		int x, y, width, height, top = cases[i].top;
+
+		/* every case: a column of two under it, the third icon where the case puts it */
+		snprintf(text, sizeof(text),
+			 "{ Clip = { %s Collapsed = NO; Applications = (\n"
+			 "  { Name = one; Command = true; Workspace = 0; Position = \"0,1\"; },\n"
+			 "  { Name = two; Command = true; Workspace = 0; Position = \"0,2\"; },\n"
+			 "  { Name = three; Command = true; Workspace = 0; Position = %s; }\n"
+			 "); }; }\n", cases[i].clip, cases[i].apps ? cases[i].apps : "\"0,1\"");
+		if (cases[i].apps == NULL)
+			snprintf(text, sizeof(text), "{ Clip = { %s }; }\n", cases[i].clip);
+		writeScript(state, text);
+		snprintf(text, sizeof(text), "{ WindowPlacement = center; %s }\n", cases[i].prefs);
+		writeScript(prefs, text);
+		configHome = dir;
+		CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\necho ---\nwindows\n"), 0);
+		configHome = plainHome;
+		w = window_line(1, 0);
+		x = field(w, " x=");
+		y = field(w, " y=");
+		width = field(w, " w=");
+		height = field(w, " h=");
+		CHECK(width > 0 && height > 0);
+		/* 1024 wide less the Dock's column on the right and the strip on the left;
+		 * 700 high less the strip on top (y is the frame's, h the client's: its title
+		 * bar, under a tile high, between) */
+		CHECK_INT(x, cases[i].left + (1024 - cases[i].right - cases[i].left - width) / 2);
+		CHECK(y >= top + (700 - top - height - 64) / 2 && y <= top + (700 - top - height) / 2);
+	}
+	unlink(prefs);
+	unlink(state);
+	rmdir(sub);
+	rmdir(dir);
+}
+
+int main(void)
+{
+	if (access("./waymaker", X_OK) != 0 || access("../apps/wterm/wterm", X_OK) != 0) {
+		printf("tests/test_session.c: waymaker or wterm not built, skipped\n");
+		return 0;
+	}
+	/* the menus at the places the clicks below know: the built-in fonts, whatever is installed */
+	setenv("WINGS_FONTS", "builtin", 1);
+	makePlainHome();
+	RUN(testAltTab);
+	RUN(testGreeter);
+	RUN(testModDrag);
+	RUN(testRootMenu);
+	RUN(testDock);
+	RUN(testDockWheel);
+	RUN(testDockWheelParts);
+	RUN(testDockWheelWorkspaces);
+	RUN(testDockTouch);
+	RUN(testWindowMenuAndList);
+	RUN(testWorkspacesAndKill);
+	RUN(testSnap);
+	RUN(testSnapGap);
+	RUN(testSnapBetweenMonitors);
+	RUN(testClipOnOtherMonitor);
+	RUN(testSessionScripts);
+	RUN(testCustomShortcut);
+	RUN(testWindowMakerKeys);
+	RUN(testMarksAndFocus);
+	RUN(testSloppyFocus);
+	RUN(testWindowHandling);
+	RUN(testHotCorners);
+	RUN(testHotCornersMonitors);
+	RUN(testDragToWorkspaceMap);
+	RUN(testWorkspaceBorder);
+	RUN(testSaveSession);
+	RUN(testNestedWindowClosed);
+	RUN(testGlobals);
+	RUN(testPlacement);
+	RUN(testClipKeepsPlace);
+	RUN(testFullscreenOnItsMonitor);
+	RUN(testFullscreenAltTab);
+	RUN(testPrimaryMonitor);
+	RUN(testClipboardPaste);
+	RUN(testTerminalMenuEscape);
+	removePlainHome();
+	return testsDone();
+}

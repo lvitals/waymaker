@@ -1,0 +1,33 @@
+{
+  IconTheme = Adwaita;
+  ThemePair = "Adwaita";
+  ThemeDark = YES;
+  Group = GTK;
+  Requires = ("themes/Adwaita-dark/gtk-3.0");
+  Covers = ("themes/Adwaita-dark");
+  FTitleBack = (solid, "#2e2e32");
+  UTitleBack = (solid, "#222226");
+  PTitleBack = (solid, "#303034");
+  FTitleColor = "#ffffff";
+  UTitleColor = "#8b8b8f";
+  PTitleColor = "#ffffff";
+  ResizebarBack = (solid, "#2e2e32");
+  TitleJustify = center;
+  MenuTitleBack = (solid, "#2e2e32");
+  MenuTitleColor = "#ffffff";
+  MenuTextBack = (solid, "#36363a");
+  MenuTextColor = "#ffffff";
+  MenuDisabledColor = "#77777b";
+  HighlightColor = "#3584e4";
+  HighlightTextColor = "#ffffff";
+  MenuStyle = flat;
+  IconBack = (solid, "#36363a");
+  ClipTitleColor = "#ffffff";
+  CClipTitleColor = "#8b8b8f";
+  WidgetBackColor = "#222226";
+  WidgetTextColor = "#ffffff";
+  WidgetBaseColor = "#1d1d20";
+  WidgetSelectedColor = "#3584e4";
+  WidgetSelectedTextColor = "#ffffff";
+  WidgetAccentColor = "#3584e4";
+}

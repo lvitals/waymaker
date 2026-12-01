@@ -1,0 +1,344 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Workspaces dock: its arrows change the workspace, a double click hides its icons, the right button its menu"
+msgstr ""
+
+msgid "Workspaces Dock"
+msgstr ""
+
+msgid "Workspaces"
+msgstr ""
+
+msgid "Rename Workspace"
+msgstr ""
+
+msgid "Workspace Map"
+msgstr ""
+
+msgid "Show Icons"
+msgstr ""
+
+msgid "Hide Icons"
+msgstr ""
+
+msgid "Stop Autocollapsing"
+msgstr ""
+
+msgid "Autocollapse"
+msgstr ""
+
+msgid "Separate from the Dock"
+msgstr ""
+
+msgid "Join the Dock"
+msgstr ""
+
+msgid "Icon"
+msgstr ""
+
+msgid "Classic"
+msgstr ""
+
+msgid "Workspace Grid"
+msgstr ""
+
+msgid "Dynamic Workspaces"
+msgstr ""
+
+msgid "Show Workspace Name"
+msgstr ""
+
+msgid "Always on Top"
+msgstr ""
+
+msgid "Auto Raise & Lower"
+msgstr ""
+
+msgid "Auto Hide"
+msgstr ""
+
+msgid "Hide When Covered"
+msgstr ""
+
+msgid "Float on Top"
+msgstr ""
+
+msgid "Dock Preferences..."
+msgstr ""
+
+msgid "Left"
+msgstr ""
+
+msgid "Top"
+msgstr ""
+
+msgid "Center"
+msgstr ""
+
+msgid "Bottom"
+msgstr ""
+
+msgid "Right"
+msgstr ""
+
+msgid "Open Programs"
+msgstr ""
+
+msgid "Default (Bottom Left)"
+msgstr ""
+
+msgid "Monitor"
+msgstr ""
+
+msgid "Primary Monitor"
+msgstr ""
+
+msgid "All Monitors (follows the pointer)"
+msgstr ""
+
+msgid "Every Monitor (shown on each)"
+msgstr ""
+
+msgid "New Windows On"
+msgstr ""
+
+msgid "As the Preferences Say"
+msgstr ""
+
+msgid "Where the Pointer Is"
+msgstr ""
+
+msgid "Free"
+msgstr ""
+
+msgid "Position"
+msgstr ""
+
+msgid "Waymaker: a click opens the preferences, a double click hides the docked icons"
+msgstr ""
+
+msgid "Dock"
+msgstr ""
+
+msgid "Separate the Workspaces Dock"
+msgstr ""
+
+msgid "Join the Workspaces Dock"
+msgstr ""
+
+msgid "Launch another"
+msgstr ""
+
+msgid "Launch"
+msgstr ""
+
+msgid "Remove from Dock"
+msgstr ""
+
+msgid "Keep in Dock"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Run"
+msgstr ""
+
+msgid "Type the command to run:"
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "System"
+msgstr ""
+
+msgid "Power Off"
+msgstr ""
+
+msgid "Power off the computer?\nUnsaved work in open windows is lost."
+msgstr ""
+
+msgid "Reboot"
+msgstr ""
+
+msgid "Waymaker is free software: you can redistribute it and/or modify it\nunder the terms of the GNU General Public License, version 3 or later.\nIt comes WITHOUT ANY WARRANTY. Parts come from Window Maker (GPL 2 or later)."
+msgstr ""
+
+msgid "Legal"
+msgstr ""
+
+msgid "Reboot the computer?\nUnsaved work in open windows is lost."
+msgstr ""
+
+msgid "Exit"
+msgstr ""
+
+msgid "Exit Waymaker?\nUnsaved work in open windows is lost."
+msgstr ""
+
+msgid "Applications"
+msgstr ""
+
+msgid "Terminal"
+msgstr ""
+
+msgid "Windows"
+msgstr ""
+
+msgid "Exit Waymaker"
+msgstr ""
+
+msgid "Suspend"
+msgstr ""
+
+msgid "Hibernate"
+msgstr ""
+
+msgid "%d %%, about %d h %02d min left"
+msgstr ""
+
+msgid "%d %%, about %d min left"
+msgstr ""
+
+msgid "%d %%"
+msgstr ""
+
+msgid "Running on battery"
+msgstr ""
+
+msgid "Charger connected"
+msgstr ""
+
+msgid "%s. Connect the charger now or save your work."
+msgstr ""
+
+msgid "Battery critically low"
+msgstr ""
+
+msgid "%s. Connect the charger."
+msgstr ""
+
+msgid "Battery low"
+msgstr ""
+
+msgid "Battery charged"
+msgstr ""
+
+msgid "You can unplug the charger."
+msgstr ""
+
+msgid "Only %.1f GB free on %s."
+msgstr ""
+
+msgid "Only %.0f MB free on %s."
+msgstr ""
+
+msgid "Low disk space"
+msgstr ""
+
+msgid "the system disk"
+msgstr ""
+
+msgid "your home folder"
+msgstr ""
+
+msgid "Monitor connected"
+msgstr ""
+
+msgid "Monitor disconnected"
+msgstr ""
+
+msgid "Window List"
+msgstr ""
+
+msgid "Kill Application"
+msgstr ""
+
+msgid "This will kill the application.\nAny unsaved changes will be lost.\nPlease confirm."
+msgstr ""
+
+msgid "Yes"
+msgstr ""
+
+msgid "No"
+msgstr ""
+
+msgid "Maximize"
+msgstr ""
+
+msgid "Miniaturize"
+msgstr ""
+
+msgid "Shade"
+msgstr ""
+
+msgid "Fullscreen"
+msgstr ""
+
+msgid "Hide"
+msgstr ""
+
+msgid "Hide Others"
+msgstr ""
+
+msgid "Resize/Move"
+msgstr ""
+
+msgid "Select"
+msgstr ""
+
+msgid "Move To"
+msgstr ""
+
+msgid "Options"
+msgstr ""
+
+msgid "Kill"
+msgstr ""
+
+msgid "Keep on Top"
+msgstr ""
+
+msgid "Keep at Bottom"
+msgstr ""
+
+msgid "Omnipresent"
+msgstr ""
+
+msgid "Unmaximize"
+msgstr ""
+
+msgid "Unshade"
+msgstr ""
+
+msgid "Leave Fullscreen"
+msgstr ""
+
+msgid "Deselect"
+msgstr ""
+
+msgid "No windows"
+msgstr ""
+
+msgid "Workspace %d"
+msgstr ""
+
+msgid "New"
+msgstr ""
+
+msgid "Destroy Last"
+msgstr ""
+
+msgid "Rename..."
+msgstr ""
+
+msgid "Map"
+msgstr ""
+
+msgid "The name of workspace %d:"
+msgstr ""

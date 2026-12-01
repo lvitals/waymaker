@@ -1,0 +1,35 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'>
+<defs>
+<linearGradient id='b' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#f8c6dc'/><stop offset='1' stop-color='#e27aab'/></linearGradient>
+<linearGradient id='u' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#9b6cf0'/><stop offset='1' stop-color='#5b34b8'/></linearGradient>
+<linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#5cc0ff'/><stop offset='1' stop-color='#2f7fd6'/></linearGradient>
+</defs>
+<rect width='96' height='96' fill='url(#b)'/>
+<circle cx='14' cy='16' r='2' fill='#ffffff' fill-opacity='0.8'/><circle cx='82' cy='84' r='2.4' fill='#ffffff' fill-opacity='0.8'/>
+<path d='M80 14L81.5 18L85.5 19.5L81.5 21L80 25L78.5 21L74.5 19.5L78.5 18Z' fill='#ffffff' fill-opacity='0.9'/>
+<!-- the wings, open -->
+<path d='M44 44C34 14 6 12 8 32C9 46 28 52 44 50Z' fill='url(#u)'/>
+<path d='M52 44C62 14 90 12 88 32C87 46 68 52 52 50Z' fill='url(#u)'/>
+<path d='M44 52C26 54 14 74 24 82C32 88 44 72 46 56Z' fill='url(#l)'/>
+<path d='M52 52C70 54 82 74 72 82C64 88 52 72 50 56Z' fill='url(#l)'/>
+<circle cx='22' cy='30' r='6' fill='#ffd447'/><circle cx='74' cy='30' r='6' fill='#ffd447'/>
+<circle cx='22' cy='30' r='2.6' fill='#ff8fb8'/><circle cx='74' cy='30' r='2.6' fill='#ff8fb8'/>
+<circle cx='32' cy='70' r='3.6' fill='#ffffff' fill-opacity='0.8'/><circle cx='64' cy='70' r='3.6' fill='#ffffff' fill-opacity='0.8'/>
+<!-- the body -->
+<ellipse cx='48' cy='62' rx='6' ry='18' fill='#3b2a5c'/>
+<path d='M43 58H53M43 64H53M44 70H52' stroke='#5a4585' stroke-width='1.6' stroke-linecap='round'/>
+<!-- the head, the antennae curled -->
+<path d='M44 28C42 18 36 14 32 16C29 18 31 22 34 21M52 28C54 18 60 14 64 16C67 18 65 22 62 21' stroke='#3b2a5c' stroke-width='2.2' fill='none' stroke-linecap='round'/>
+<circle cx='48' cy='36' r='12' fill='#4a3672'/>
+<!-- eyes closed, smiling: dreaming -->
+<path d='M40.5 35C42 32.5 45 32.5 46.5 35M49.5 35C51 32.5 54 32.5 55.5 35' stroke='#ffffff' stroke-width='1.8' fill='none' stroke-linecap='round'/>
+<path d='M40 33L39 31.4M55.8 33L57 31.4' stroke='#ffffff' stroke-width='1.2' stroke-linecap='round'/>
+<ellipse cx='40' cy='40' rx='2.6' ry='1.6' fill='#ff8fb8' fill-opacity='0.85'/><ellipse cx='56' cy='40' rx='2.6' ry='1.6' fill='#ff8fb8' fill-opacity='0.85'/>
+<path d='M44.5 41C46.5 44 49.5 44 51.5 41' stroke='#ffffff' stroke-width='1.6' fill='none' stroke-linecap='round'/>
+<!-- a little flower in her hands -->
+<path d='M48 60V72' stroke='#3e8f48' stroke-width='1.8'/>
+<path d='M48 68C51 66 53 67 54 68C52 70 50 70 48 68Z' fill='#3e8f48'/>
+<g fill='#ffffff'><circle cx='48' cy='54' r='2.6'/><circle cx='51.4' cy='56.4' r='2.6'/><circle cx='50' cy='60' r='2.6'/><circle cx='46' cy='60' r='2.6'/><circle cx='44.6' cy='56.4' r='2.6'/></g>
+<circle cx='48' cy='57.4' r='2' fill='#ffcc22'/>
+<path d='M42 62C44 60 46 59.6 47 60M54 62C52 60 50 59.6 49 60' stroke='#3b2a5c' stroke-width='2.4' fill='none' stroke-linecap='round'/>
+</svg>

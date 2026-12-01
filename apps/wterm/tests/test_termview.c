@@ -1,0 +1,432 @@
+/*
+ * test_termview.c -- the terminal widget on the headless backend
+ *
+ * Runs real programs on a pty and checks what the widget shows and what
+ * it sends back for keys and the mouse. Set WTERM_SNAPSHOT=file.png to
+ * save the screen of the first test.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "../termview.h"
+#include "../vt.h"
+#include "../../../libwings/tests/testui.h"
+
+#include <stdlib.h>
+
+static WMWindow *win;
+
+/* as main.c: a zoom changes only the size hints, never the window */
+static void zoomed(TermView *tv, unsigned width, unsigned height, void *data)
+{
+	(void)tv;
+	(void)width;
+	(void)height;
+	(void)data;
+}
+
+static const char *testZoomReset = "Ctrl+0 Super+r";	/* a binding as the configuration file gives it */
+
+static Bool autoHide;
+static Bool overlay;
+
+static TermView *start(char **cmd, int cols, int rows)
+{
+	TermConfig cfg;
+	TermView *tv;
+	unsigned w, h;
+
+	memset(&cfg, 0, sizeof(cfg));
+	cfg.cols = cols;
+	cfg.rows = rows;
+	cfg.saveLines = 100;
+	cfg.scrollBar = True;
+	cfg.border = 2;
+	cfg.hold = True;
+	cfg.scrollBarAutoHide = autoHide;
+	cfg.scrollBarPinned = !overlay;
+	cfg.scrollBarRight = overlay;
+	cfg.scrollBarFadeTime = 40;
+	cfg.scrollBarHideDelay = 300;
+	cfg.boldIsBright = True;
+	cfg.keys[TV_ZOOM_RESET] = testZoomReset;
+	cfg.command = cmd;
+	cfg.termName = "xterm-256color";
+	win = WMCreateWindow(tScreen, "wterm");
+	tv = TVCreate(win, &cfg);
+	TVSetResizeAction(tv, zoomed, win);
+	TVSizeForCells(tv, cols, rows, &w, &h);
+	WMResizeWidget(win, w, h);
+	WMSetViewExpandsToParent(TVView(tv), 0, 0, 0, 0);
+	WMRealizeWidget(win);
+	WMMapView(TVView(tv));
+	WMMapWidget(win);
+	WMSetFocusToView(TVView(tv));
+	if (!TVStart(tv))
+		return NULL;
+	return tv;
+}
+
+/* the text of a row of the emulator, trailing blanks cut */
+static const char *rowText(TermView *tv, int r)
+{
+	static char buf[512];
+	VTLine *l = vt_line(TVTerminal(tv), r);
+	int x, n = 0;
+
+	for (x = 0; l && x < l->width && n < 500; x++) {
+		if (l->cells[x].attr & VT_WIDE_CONT)
+			continue;
+		n += wutf8_encode(l->cells[x].ch ? l->cells[x].ch : ' ', buf + n);
+	}
+	while (n > 0 && buf[n - 1] == ' ')
+		n--;
+	buf[n] = 0;
+	return buf;
+}
+
+/* runs the loop until row r shows `text` or three seconds pass */
+static Bool waitFor(TermView *tv, int r, const char *text)
+{
+	int i;
+
+	for (i = 0; i < 300; i++) {
+		WMProcessEvents(tScreen, 10);
+		if (strcmp(rowText(tv, r), text) == 0)
+			return True;
+	}
+	fprintf(stderr, "row %d is \"%s\", wanted \"%s\"\n", r, rowText(tv, r), text);
+	return False;
+}
+
+static void key(unsigned keysym, const char *text, unsigned state)
+{
+	WMEvent ev;
+
+	memset(&ev, 0, sizeof(ev));
+	ev.type = KeyPress;
+	ev.keysym = keysym;
+	ev.state = state;
+	strcpy(ev.text, text);
+	WMHeadlessQueueEvent(WMScreenBackend(tScreen), &ev);
+	WMProcessEvents(tScreen, 0);
+}
+
+static unsigned long pixelAt(TermView *tv, int x, int y)
+{
+	WMSurface *s = W_ViewSurface(WMGetViewTopLevel(TVView(tv)));
+
+	WMFlushScreen(tScreen);
+	return (unsigned long)(WMHeadlessPixel(s, x, y) & 0xffffff);
+}
+
+static void testOutput(void)
+{
+	char *cmd[] = { "/bin/sh", "-c",
+		"printf 'hello\\n\\033[1;31mred\\033[0m \\303\\247\\303\\243 \\347\\225\\214 "
+		"\\342\\224\\214\\342\\224\\200\\342\\224\\220\\n\\033[42m  \\033[0m\\n'; "
+		"echo \"$TERM\"", NULL };
+	TermView *tv = start(cmd, 40, 8);
+	int cw, ch;
+	const char *snap = getenv("WTERM_SNAPSHOT");
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	TVCellSize(tv, &cw, &ch);
+	CHECK(waitFor(tv, 3, "xterm-256color"));
+	CHECK_STR(rowText(tv, 0), "hello");
+	CHECK_STR(rowText(tv, 1), "red çã 界 ┌─┐");
+	/* default colors: light gray on black; the green cells; the red text */
+	CHECK_INT(pixelAt(tv, 20 + 2 + 30 * cw, 2 + ch / 2), BLACK);
+	CHECK_INT(pixelAt(tv, 20 + 2 + cw / 2, 2 + 2 * ch + ch / 2), 0x00cd00);
+	{
+		int x, y, red = 0;
+
+		for (y = 2 + ch; y < 2 + 2 * ch; y++)
+			for (x = 22; x < 22 + 3 * cw; x++)
+				if (pixelAt(tv, x, y) == 0xff0000)	/* bold red is bright */
+					red++;
+		CHECK(red > 10);
+	}
+	/* the box drawing line joins across the cell */
+	{
+		int x0 = 22 + 11 * cw, y = 2 + ch + ch / 2, x, ink = 0;
+
+		for (x = x0; x < x0 + cw; x++)
+			if (pixelAt(tv, x, y) != BLACK)
+				ink++;
+		CHECK_INT(ink, cw);
+	}
+	if (snap)
+		tSnapshot(tScreen, snap);
+	WMDestroyWidget(win);
+}
+
+static void testKeys(void)
+{
+	/* od shows the bytes the keys send */
+	char *cmd[] = { "/bin/sh", "-c", "stty raw -echo; head -c 22 | od -An -c | tr -d '\\n' | tr -s ' '", NULL };
+	TermView *tv = start(cmd, 80, 6);
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	WMProcessEvents(tScreen, 100);
+	key('a', "a", 0);
+	key(WK_Up, "", 0);	/* ESC [ A */
+	key(WK_Up, "", ControlMask);	/* ESC [ 1 ; 5 A */
+	key(WK_BackSpace, "\b", 0);	/* DEL */
+	key('x', "x", Mod1Mask);	/* ESC x */
+	key(WK_F1 + 4, "", 0);	/* ESC [ 1 5 ~ */
+	key(WK_Tab, "\t", ShiftMask);	/* ESC [ Z */
+	key('c', "\003", ControlMask);	/* ^C, raw */
+	CHECK(waitFor(tv, 0, " a 033 [ A 033 [ 1 ; 5 A 177 033 x 033 [ 1 5 ~ 033 [ Z 003"));
+	WMDestroyWidget(win);
+}
+
+static void testScrollback(void)
+{
+	char *cmd[] = { "/bin/sh", "-c", "seq 1 30", NULL };
+	TermView *tv = start(cmd, 20, 5);
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	CHECK(waitFor(tv, 3, "30"));
+	CHECK(vt_scrollback_count(TVTerminal(tv)) >= 26);
+	CHECK_STR(rowText(tv, -1), "26");
+	/* Shift+Page_Up scrolls the view back (no input reaches the program) */
+	key(WK_Page_Up, "", ShiftMask);
+	WMDestroyWidget(win);
+}
+
+static void testUnicodeZoomAndScale(void)
+{
+	/* decomposed é, Greek, Cyrillic, arrows, braille; italic */
+	char *cmd[] = { "/bin/sh", "-c",
+		"printf 'e\\314\\201 \\316\\273 \\320\\226 \\342\\207\\222 \\342\\243\\277 \\033[3mit\\033[0m\\n'", NULL };
+	TermView *tv = start(cmd, 30, 4);
+	WMSurface *s;
+	VTLine *l;
+	unsigned w0, h0;
+	int size0, cw0, ch0, cw, ch;
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	CHECK(waitFor(tv, 0, "e λ Ж ⇒ ⣿ it"));
+	l = vt_line(TVTerminal(tv), 0);
+	CHECK_INT(l->cells[0].ch, 'e');
+	CHECK_INT(l->cells[0].comb, 0x301);
+	CHECK(l->cells[10].attr & VT_ITALIC);
+
+	/* Ctrl + grows the font: the window keeps its size, fewer cells fit; Ctrl 0 goes back */
+	size0 = TVFontSize(tv);
+	TVCellSize(tv, &cw0, &ch0);
+	w0 = WMWidgetWidth(win);
+	h0 = WMWidgetHeight(win);
+	key('+', "+", ControlMask | ShiftMask);
+	key('=', "=", ControlMask);
+	CHECK(TVFontSize(tv) > size0 + 1);
+	TVCellSize(tv, &cw, &ch);
+	CHECK(cw > cw0 && ch > ch0);
+	CHECK_INT(WMWidgetWidth(win), w0);
+	CHECK_INT(WMWidgetHeight(win), h0);
+	CHECK(vt_cols(TVTerminal(tv)) < 30);
+	CHECK(vt_rows(TVTerminal(tv)) < 4);
+	key('0', "0", ControlMask);
+	CHECK_INT(TVFontSize(tv), size0);
+	CHECK_INT(vt_cols(TVTerminal(tv)), 30);
+	CHECK_INT(vt_rows(TVTerminal(tv)), 4);
+	CHECK_INT(WMWidgetWidth(win), w0);
+	CHECK_INT(WMWidgetHeight(win), h0);
+	key('-', "-", ControlMask);
+	CHECK(TVFontSize(tv) < size0);
+	/* the configured binding resets too */
+	key('r', "r", Mod4Mask);
+	CHECK_INT(TVFontSize(tv), size0);
+	key('-', "-", ControlMask);
+	CHECK(vt_cols(TVTerminal(tv)) > 30);
+	CHECK_INT(WMWidgetWidth(win), w0);
+	key('0', "0", ControlMask);
+
+	/* HiDPI: twice the device pixels, same logical layout */
+	WMHeadlessSetScale(WMScreenBackend(tScreen), 2.0);
+	WMFlushScreen(tScreen);
+	s = W_ViewSurface(TVView(tv));
+	CHECK_INT(s->pixelWidth, 2 * w0);
+	CHECK_INT(s->pixelHeight, 2 * h0);
+	CHECK_INT(vt_cols(TVTerminal(tv)), 30);
+	{
+		/* the λ cell has ink in device pixels at 2x */
+		int x, y, ink = 0;
+
+		TVCellSize(tv, &cw, &ch);
+		for (y = 2 * 2; y < 2 * (2 + ch); y++)
+			for (x = 2 * (22 + 2 * cw); x < 2 * (22 + 3 * cw); x++)
+				if ((s->pixels[(size_t)y * s->stride + (size_t)x] & 0xffffff) != 0)
+					ink++;
+		CHECK(ink > 20);
+	}
+	if (getenv("WTERM_SNAPSHOT2")) {
+		RImage *img = WMHeadlessSnapshotSurface(s);
+
+		RSaveImage(img, getenv("WTERM_SNAPSHOT2"), "PNG");
+		RReleaseImage(img);
+	}
+	WMHeadlessSetScale(WMScreenBackend(tScreen), 1.0);
+	WMDestroyWidget(win);
+}
+
+
+/* the scroller column: black when hidden, the NeXTSTEP gray when shown */
+static Bool scrollerVisible(TermView *tv)
+{
+	return pixelAt(tv, 10, 20) != BLACK;
+}
+
+static void testScrollerAutoHide(void)
+{
+	/* lines into the scrollback, then a full screen program, then back */
+	char *cmd[] = { "/bin/sh", "-c",
+		"sleep 0.3; seq 1 20; sleep 0.3; printf '\\033[?1049h\\033[HEDITOR'; sleep 0.3; printf '\\033[?1049l'; "
+		"echo done; sleep 2", NULL };
+	TermView *tv;
+	int i;
+
+	autoHide = True;
+	tv = start(cmd, 20, 5);
+	autoHide = False;
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	WMProcessEvents(tScreen, 100);
+	CHECK(!scrollerVisible(tv));	/* nothing to scroll yet */
+	CHECK(waitFor(tv, 3, "20"));
+	CHECK(scrollerVisible(tv));
+	CHECK(waitFor(tv, 0, "EDITOR"));
+	CHECK(!scrollerVisible(tv));	/* the editor gets no scroll bar */
+	CHECK(waitFor(tv, 3, "done"));
+	CHECK(scrollerVisible(tv));
+	for (i = 0; i < 5; i++)
+		WMProcessEvents(tScreen, 10);
+	WMDestroyWidget(win);
+}
+
+
+/* pixels of the right edge strip that are not the black background */
+static int stripInk(TermView *tv, int w)
+{
+	int x, y, n = 0, h = (int)WMGetViewSize(WMWidgetView(win)).height;
+
+	for (y = 1; y < h - 1; y++)
+		for (x = w - 9; x < w - 1; x++)
+			if (pixelAt(tv, x, y) != BLACK)
+				n++;
+	return n;
+}
+
+static void testOverlayScrollBar(void)
+{
+	/* the scroll bar over the text: no column taken, hidden until needed */
+	char *cmd[] = { "/bin/sh", "-c", "seq 1 30; sleep 3", NULL };
+	TermView *tv;
+	int cw, ch, i;
+	unsigned w, h;
+
+	overlay = True;
+	tv = start(cmd, 20, 5);
+	overlay = False;
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	TVCellSize(tv, &cw, &ch);
+	TVSizeForCells(tv, 20, 5, &w, &h);
+	CHECK_INT(w, (unsigned)(20 * cw + 4));	/* only the border: no scroll bar column */
+	CHECK(waitFor(tv, 3, "30"));
+	/* the right edge shows text background while hidden */
+	CHECK_INT(stripInk(tv, (int)w), 0);
+	/* scrolling back shows its thin line, not the whole bar, then it fades out */
+	key(WK_Page_Up, "", ShiftMask);
+	for (i = 0; i < 40; i++)
+		WMProcessEvents(tScreen, 5);
+	i = stripInk(tv, (int)w);
+	CHECK(i > 0 && i < 4 * 39);	/* the line: the slot and the knob would fill the strip */
+	if (getenv("WTERM_SNAPSHOT3"))
+		tSnapshot(tScreen, getenv("WTERM_SNAPSHOT3"));
+	for (i = 0; i < 300; i++)
+		WMProcessEvents(tScreen, 5);
+	CHECK_INT(stripInk(tv, (int)w), 0);
+	WMDestroyWidget(win);
+}
+
+static void motion(int x, int y)
+{
+	WMEvent ev;
+
+	memset(&ev, 0, sizeof(ev));
+	ev.type = MotionNotify;
+	ev.window = WMWidgetView(win);
+	ev.x = x;
+	ev.y = y;
+	WMHandleEvent(&ev);
+	WMProcessEvents(tScreen, 0);
+}
+
+static void testHoverReports(void)
+{
+	/* menus of full screen programs (cedit, mc) follow the pointer with mode 1003 */
+	char *cmd[] = { "/bin/sh", "-c",
+		"stty raw -echo; printf '\\033[?1003h\\033[?1006h'; head -c 20 | od -An -c | tr -d '\\n' | tr -s ' '",
+		NULL };
+	TermView *tv = start(cmd, 60, 4);
+	int cw, ch, i;
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	for (i = 0; i < 30; i++)
+		WMProcessEvents(tScreen, 10);
+	CHECK_INT(vt_mouse_mode(TVTerminal(tv)), VT_MOUSE_ANY);
+	TVCellSize(tv, &cw, &ch);
+	/* no button held: reported, once per cell */
+	motion(22 + 2 * cw + 1, 2 + ch + 1);
+	motion(22 + 2 * cw + 2, 2 + ch + 2);
+	motion(22 + 5 * cw + 1, 2 + ch + 1);
+	CHECK(waitFor(tv, 0, " 033 [ < 3 5 ; 3 ; 2 M 033 [ < 3 5 ; 6 ; 2 M"));
+	WMDestroyWidget(win);
+}
+
+static void testPasteImage(void)
+{
+	char *cmd[] = { "/bin/sh", "-c",
+		"stty -echo; echo ready; read f; echo \"${f##*.}\"; cat \"$f\"; echo; cat", NULL };
+	TermView *tv = start(cmd, 60, 6);
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	CHECK(waitFor(tv, 0, "ready"));
+	/* no PNG: the next type offered; a path pasted, the file holds the image */
+	WMHeadlessSetExternalSelection(WMScreenBackend(tScreen), WMSelectionClipboard, "image/jpeg", "pixels");
+	key('V', "", ControlMask | ShiftMask);
+	key(WK_Return, "\r", 0);
+	CHECK(waitFor(tv, 1, "jpg"));
+	CHECK(waitFor(tv, 2, "pixels"));
+	WMDestroyWidget(win);
+}
+
+int main(void)
+{
+	tOpenScreen();
+	RUN(testOutput);
+	RUN(testKeys);
+	RUN(testPasteImage);
+	RUN(testHoverReports);
+	RUN(testScrollback);
+	RUN(testUnicodeZoomAndScale);
+	RUN(testScrollerAutoHide);
+	RUN(testOverlayScrollBar);
+	tCloseScreen();
+	return testsDone();
+}

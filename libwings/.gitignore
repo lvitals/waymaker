@@ -1,0 +1,61 @@
+libwings.a
+*.o
+
+# tests
+tests/test_wutil
+tests/test_proplist
+tests/test_raster
+tests/test_core
+tests/test_widgets
+tests/test_text
+tests/test_panels
+tests/test_fonts
+tests/test_desktop
+tests/test_effects
+tests/test_dock
+tests/*.png
+tests/test_bidi
+tests/test_canvas
+tests/test_language
+tests/test_layout
+tests/test_touch
+tests/test_vkeyboard
+tests/test_access
+tests/test_accounts
+tests/test_mime
+tests/test_secrets
+tests/fakepasswd
+tests/accounts.tmp/
+tests/sessions.tmp/
+
+# examples
+examples/gallery
+examples/colorpick
+examples/fontl
+examples/puzzle
+examples/wmquery
+examples/wmfile
+examples/mywidget
+examples/wmapps
+examples/calc
+examples/wmalert
+examples/basics
+examples/containers
+examples/fontpanel
+examples/textview
+examples/imageview
+examples/dockapp
+examples/layout
+
+# maintainer tools
+tools/genfont
+tools/genrgb
+tools/genkeysyms
+tools/mkfonts
+tools/po2c
+
+# made from po/*.po
+src/catalog.c
+
+# make gallery
+gallery/

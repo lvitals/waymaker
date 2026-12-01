@@ -1,0 +1,498 @@
+/*
+ * main.c -- wterm, the terminal emulator of Waymaker
+ *
+ * Command line options follow rxvt-unicode. Defaults come from the
+ * "WTerm" domain of the user defaults ($XDG_CONFIG_HOME/waymaker/WTerm),
+ * a property list such as:
+ *
+ *   {
+ *     font = "Mono:pixelsize=15";
+ *     foreground = "#d0d0d0";
+ *     background = "#1c1c1c";
+ *     color4 = "#5f87d7";
+ *     saveLines = 5000;
+ *     scrollBar = YES;
+ *   }
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "termview.h"
+
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#define VERSION "0.1"
+
+static Bool printOnly;	/* -print-config */
+
+static void usage(FILE *out)
+{
+	fputs(_("usage: wterm [options] [-e command [args...]]\n"
+	      "  -geometry COLSxROWS   size in characters, default 100x30 (also -g)\n"
+	      "  -fn FONT              font, e.g. \"Adwaita Mono:pixelsize=15\" or \"monospace:size=11\"\n"
+	      "                        (default: the system monospace font, 15 px)\n"
+	      "  -fg COLOR, -bg COLOR  foreground and background colors\n"
+	      "  -cr COLOR             cursor color\n"
+	      "  -color0..15 COLOR     palette entries\n"
+	      "  -sl LINES             scrollback lines (default 1000)\n"
+	      "  -sb / +sb             show / hide the scroll bar\n"
+	      "  -sr / +sr             scroll bar on the right / left\n"
+	      "  -sp / +sp             scroll bar pinned in its own column / over the text (default)\n"
+	      "  -ss STYLE             scroll bar style: nextstep (default) or macos\n"
+	      "  -si / +si             (do not) scroll to the bottom on output\n"
+	      "  -sk / +sk             (do not) scroll to the bottom on a key press\n"
+	      "  -b PIXELS             internal border width\n"
+	      "  -T, -title TEXT       window title\n"
+	      "  -name NAME            application name\n"
+	      "  -tn TERM              value of TERM (default xterm-256color)\n"
+	      "  -cd DIR               working directory\n"
+	      "  -ls / +ls             (do not) start a login shell\n"
+	      "  -hold / +hold         (do not) keep the window after the program exits\n"
+	      "  -vb / +vb             visual / audible bell\n"
+	      "  -bc / +bc             blinking / steady cursor\n"
+	      "  -e COMMAND [ARGS]     run COMMAND instead of the shell (must be last)\n"
+	      "  -print-config         print every setting as a WTerm configuration file\n"
+	      "  -help, -version\n"), out);
+}
+
+static Bool parseGeometry(const char *s, int *cols, int *rows)
+{
+	int c, r;
+	char x;
+
+	if (sscanf(s, "%d%c%d", &c, &x, &r) != 3 || (x != 'x' && x != 'X') || c < 2 || r < 1)
+		return False;
+	*cols = c;
+	*rows = r;
+	return True;
+}
+
+static char *defString(WMUserDefaults *ud, const char *key)
+{
+	return ud ? WMGetUDStringForKey(ud, key) : NULL;
+}
+
+static void defBool(WMUserDefaults *ud, const char *key, Bool *value)
+{
+	if (ud && WMGetUDObjectForKey(ud, key))
+		*value = WMGetUDBoolForKey(ud, key);
+}
+
+static void defInt(WMUserDefaults *ud, const char *key, int *value)
+{
+	if (ud && WMGetUDObjectForKey(ud, key))
+		*value = WMGetUDIntegerForKey(ud, key);
+}
+
+static int parseCursorShape(const char *s)
+{
+	if (strcasecmp(s, "underline") == 0)
+		return 1;
+	if (strcasecmp(s, "bar") == 0 || strcasecmp(s, "beam") == 0)
+		return 2;
+	return 0;
+}
+
+/* shell = "/usr/bin/fish"; or shell = ("/bin/bash", "--norc"); */
+static char **defCommand(WMUserDefaults *ud, const char *key)
+{
+	WMPropList *pl = WMGetUDObjectForKey(ud, key);
+	static char **argv;	/* lives as long as the program, as the database strings */
+	int i, n;
+
+	if (pl == NULL)
+		return NULL;
+	if (WMIsPLString(pl)) {
+		argv = wrealloc(argv, 2 * sizeof(char *));
+		argv[1] = NULL;
+		argv[0] = WMGetFromPLString(pl);
+		return argv;
+	}
+	if (!WMIsPLArray(pl) || (n = WMGetPropListItemCount(pl)) == 0)
+		return NULL;
+	argv = wrealloc(argv, (size_t)(n + 1) * sizeof(char *));
+	argv[n] = NULL;
+	for (i = 0; i < n; i++) {
+		WMPropList *item = WMGetFromPLArray(pl, i);
+
+		argv[i] = WMIsPLString(item) ? WMGetFromPLString(item) : "";
+	}
+	return argv;
+}
+
+static void loadDefaults(TermConfig *cfg, const char **title)
+{
+	WMUserDefaults *ud = WMGetStandardUserDefaults();
+	char key[16];
+	char *s;
+	int i, fontSize = 0;
+
+	if (ud == NULL)
+		return;
+	/* the strings stay owned by the database, which lives until exit */
+	if ((s = defString(ud, "font")) != NULL)
+		cfg->font = s;
+	defInt(ud, "fontSize", &fontSize);
+	if ((s = defString(ud, "foreground")) != NULL)
+		cfg->foreground = s;
+	if ((s = defString(ud, "background")) != NULL)
+		cfg->background = s;
+	if ((s = defString(ud, "cursorColor")) != NULL)
+		cfg->cursorColor = s;
+	if ((s = defString(ud, "troughColor")) != NULL)
+		cfg->troughColor = s;
+	if ((s = defString(ud, "scrollColor")) != NULL)
+		cfg->scrollColor = s;
+	if ((s = defString(ud, "highlightColor")) != NULL)
+		cfg->highlightColor = s;
+	if ((s = defString(ud, "highlightTextColor")) != NULL)
+		cfg->highlightTextColor = s;
+	if ((s = defString(ud, "cursorShape")) != NULL)
+		cfg->cursorShape = parseCursorShape(s);
+	if ((s = defString(ud, "termName")) != NULL)
+		cfg->termName = s;
+	if ((s = defString(ud, "title")) != NULL)
+		*title = s;
+	if ((s = defString(ud, "geometry")) != NULL)
+		parseGeometry(s, &cfg->cols, &cfg->rows);
+	if ((s = defString(ud, "scrollStyle")) != NULL)
+		cfg->scrollStyle = s;
+	if ((s = defString(ud, "cutchars")) != NULL)
+		cfg->cutChars = s;
+	if ((s = defString(ud, "workingDirectory")) != NULL)
+		cfg->cwd = s;
+	cfg->command = defCommand(ud, "shell");
+	for (i = 0; i < 16; i++) {
+		snprintf(key, sizeof(key), "color%d", i);
+		if ((s = defString(ud, key)) != NULL)
+			cfg->colors[i] = s;
+	}
+	for (i = 0; i < TV_ACTION_COUNT; i++)
+		if ((s = defString(ud, TVActionNames[i])) != NULL)
+			cfg->keys[i] = s;
+	defInt(ud, "saveLines", &cfg->saveLines);
+	defInt(ud, "internalBorder", &cfg->border);
+	defInt(ud, "cursorBlinkTime", &cfg->cursorBlinkTime);
+	defInt(ud, "wheelScrollLines", &cfg->wheelScrollLines);
+	defBool(ud, "scrollBar", &cfg->scrollBar);
+	defBool(ud, "scrollBar_right", &cfg->scrollBarRight);
+	defBool(ud, "scrollBarAutoHide", &cfg->scrollBarAutoHide);
+	defBool(ud, "scrollBarPinned", &cfg->scrollBarPinned);
+	defInt(ud, "scrollBarWidth", &cfg->scrollBarWidth);
+	defInt(ud, "scrollBarFadeTime", &cfg->scrollBarFadeTime);
+	defInt(ud, "scrollBarHideDelay", &cfg->scrollBarHideDelay);
+	defBool(ud, "scrollTtyOutput", &cfg->scrollTtyOutput);
+	defBool(ud, "scrollTtyKeypress", &cfg->scrollTtyKeypress);
+	defBool(ud, "visualBell", &cfg->visualBell);
+	defBool(ud, "cursorBlink", &cfg->cursorBlink);
+	defBool(ud, "boldIsBright", &cfg->boldIsBright);
+	defBool(ud, "strongQuotes", &cfg->strongQuotes);
+	defBool(ud, "loginShell", &cfg->loginShell);
+	defBool(ud, "hold", &cfg->hold);
+	if (fontSize > 0) {
+		/* fontSize goes with the family of font (or the system monospace) */
+		static char name[256];
+		char *p;
+
+		wstrlcpy(name, cfg->font ? cfg->font : "monospace", sizeof(name));
+		/* fontSize replaces a size given in font */
+		while ((p = strstr(name, ":pixelsize=")) != NULL || (p = strstr(name, ":size=")) != NULL) {
+			char *end = strchr(p + 1, ':');
+
+			memmove(p, end ? end : p + strlen(p), strlen(end ? end : p + strlen(p)) + 1);
+		}
+		snprintf(name + strlen(name), sizeof(name) - strlen(name), ":pixelsize=%d", fontSize);
+		cfg->font = name;
+	}
+}
+
+/* -print-config: every key with its current value, a complete WTerm file */
+static void printConfig(const TermConfig *cfg, const char *title)
+{
+	static const char *const shapes[] = { "block", "underline", "bar" };
+	int i;
+
+	printf("/* ~/.config/waymaker/WTerm -- every setting of wterm (wterm -print-config) */\n{\n");
+	printf("  font = \"%s\";\n", cfg->font ? cfg->font : "monospace:pixelsize=15");
+	printf("  geometry = \"%dx%d\";\n", cfg->cols, cfg->rows);
+	printf("  title = \"%s\";\n", title ? title : "wterm");
+	printf("  termName = \"%s\";\n", cfg->termName ? cfg->termName : "xterm-256color");
+	printf("  /* shell = \"/bin/bash\";  or  shell = (\"/bin/bash\", \"--norc\"); default: $SHELL */\n");
+	printf("  /* workingDirectory = \"~\"; default: the current directory */\n");
+	printf("  loginShell = %s;\n  hold = %s;\n", cfg->loginShell ? "YES" : "NO", cfg->hold ? "YES" : "NO");
+	printf("  foreground = \"%s\";\n  background = \"%s\";\n", cfg->foreground ? cfg->foreground : "#e5e5e5",
+	       cfg->background ? cfg->background : "black");
+	printf("  cursorColor = \"%s\";\n", cfg->cursorColor ? cfg->cursorColor : "#e5e5e5");
+	printf("  /* highlightColor = \"#3465a4\"; highlightTextColor = \"white\"; default: reverse video */\n");
+	for (i = 0; i < 16; i++)
+		printf("  color%d = \"%s\";\n", i, cfg->colors[i] ? cfg->colors[i] : TVDefaultColors[i]);
+	printf("  boldIsBright = %s;\n", cfg->boldIsBright ? "YES" : "NO");
+	printf("  strongQuotes = %s;   /* \" two pixels wide, 5 px long at 15 px, in any font */\n", cfg->strongQuotes ? "YES" : "NO");
+	printf("  cursorShape = %s;\n", shapes[cfg->cursorShape % 3]);
+	printf("  cursorBlink = %s;\n  cursorBlinkTime = %d;\n", cfg->cursorBlink ? "YES" : "NO",
+	       cfg->cursorBlinkTime > 0 ? cfg->cursorBlinkTime : 500);
+	printf("  visualBell = %s;\n", cfg->visualBell ? "YES" : "NO");
+	printf("  saveLines = %d;\n", cfg->saveLines);
+	printf("  scrollBar = %s;\n  scrollBar_right = %s;\n", cfg->scrollBar ? "YES" : "NO",
+	       cfg->scrollBarRight ? "YES" : "NO");
+	printf("  scrollBarPinned = %s;   /* NO: over the text, faded in at the edge; YES: its own column */\n",
+	       cfg->scrollBarPinned ? "YES" : "NO");
+	printf("  troughColor = \"%s\";   /* behind the knob */\n", cfg->troughColor ? cfg->troughColor : "#555555");
+	printf("  /* scrollColor = \"#aeaaae\";  the knob; default: the NeXTSTEP gray */\n");
+	printf("  scrollBarWidth = %d;   /* at least 14 in the nextstep style */\n", cfg->scrollBarWidth > 0 ? cfg->scrollBarWidth :
+	       cfg->scrollBarPinned ? 20 : cfg->scrollStyle && strcmp(cfg->scrollStyle, "macos") == 0 ? 10 : 14);
+	printf("  scrollBarFadeTime = %d;   /* ms */\n", cfg->scrollBarFadeTime > 0 ? cfg->scrollBarFadeTime : 150);
+	printf("  scrollBarHideDelay = %d;  /* ms */\n", cfg->scrollBarHideDelay > 0 ? cfg->scrollBarHideDelay : 800);
+	printf("  scrollBarAutoHide = %s;   /* pinned: only when there is scrollback */\n",
+	       cfg->scrollBarAutoHide ? "YES" : "NO");
+	printf("  scrollStyle = %s;\n", cfg->scrollStyle ? cfg->scrollStyle : "nextstep");
+	printf("  scrollTtyOutput = %s;\n  scrollTtyKeypress = %s;\n", cfg->scrollTtyOutput ? "YES" : "NO",
+	       cfg->scrollTtyKeypress ? "YES" : "NO");
+	printf("  wheelScrollLines = %d;\n", cfg->wheelScrollLines > 0 ? cfg->wheelScrollLines : 3);
+	printf("  internalBorder = %d;\n", cfg->border);
+	printf("  cutchars = \"");
+	for (i = 0; (cfg->cutChars ? cfg->cutChars : TV_DEFAULT_CUTCHARS)[i]; i++) {
+		char c = (cfg->cutChars ? cfg->cutChars : TV_DEFAULT_CUTCHARS)[i];
+
+		if (c == '"' || c == '\\')
+			putchar('\\');
+		putchar(c);
+	}
+	printf("\";\n");
+	for (i = 0; i < TV_ACTION_COUNT; i++)
+		printf("  %s = \"%s\";\n", TVActionNames[i], cfg->keys[i] ? cfg->keys[i] : TVDefaultKeys[i]);
+	printf("  /* the title bar, also in WMGLOBAL for every application */\n");
+	printf("  TitleBarStyle = nextstep;\n  TitleBarButtons = \"close:minimize,maximize\";\n");
+	printf("  TitleBarFont = \"Sans:bold\";\n  TitleBarFontSize = 14;\n  TitleBarHeight = 25;\n}\n");
+}
+
+static const char *needArg(int argc, char **argv, int i)
+{
+	if (i + 1 >= argc) {
+		fprintf(stderr, _("wterm: option %s needs an argument\n"), argv[i]);
+		exit(2);
+	}
+	return argv[i + 1];
+}
+
+static void parseArgs(int argc, char **argv, TermConfig *cfg, const char **title)
+{
+	int i;
+
+	for (i = 1; i < argc; i++) {
+		const char *a = argv[i];
+		Bool on = a[0] == '-';
+		const char *o = a + 1;
+
+		if (a[0] != '-' && a[0] != '+') {
+			fprintf(stderr, _("wterm: unknown argument %s\n"), a);
+			usage(stderr);
+			exit(2);
+		}
+		if (o[0] == '-')	/* --option works too */
+			o++;
+		if (strcmp(o, "e") == 0 && on) {
+			if (i + 1 >= argc) {
+				fputs(_("wterm: -e needs a command\n"), stderr);
+				exit(2);
+			}
+			cfg->command = argv + i + 1;
+			if (*title == NULL)
+				*title = argv[i + 1];
+			return;
+		} else if (strcmp(o, "help") == 0 || strcmp(o, "h") == 0) {
+			usage(stdout);
+			exit(0);
+		} else if (strcmp(o, "print-config") == 0) {
+			printOnly = True;
+		} else if (strcmp(o, "version") == 0) {
+			puts("wterm " VERSION);
+			exit(0);
+		} else if (strcmp(o, "sb") == 0) {
+			cfg->scrollBar = on;
+		} else if (strcmp(o, "sr") == 0) {
+			cfg->scrollBarRight = on;
+		} else if (strcmp(o, "sp") == 0) {
+			cfg->scrollBarPinned = on;
+		} else if (strcmp(o, "si") == 0) {
+			cfg->scrollTtyOutput = !on;
+		} else if (strcmp(o, "sk") == 0) {
+			cfg->scrollTtyKeypress = on;
+		} else if (strcmp(o, "ls") == 0) {
+			cfg->loginShell = on;
+		} else if (strcmp(o, "hold") == 0) {
+			cfg->hold = on;
+		} else if (strcmp(o, "vb") == 0) {
+			cfg->visualBell = on;
+		} else if (strcmp(o, "bc") == 0) {
+			cfg->cursorBlink = on;
+		} else if (!on) {
+			fprintf(stderr, _("wterm: unknown option %s\n"), a);
+			exit(2);
+		} else if (strcmp(o, "geometry") == 0 || strcmp(o, "g") == 0) {
+			if (!parseGeometry(needArg(argc, argv, i), &cfg->cols, &cfg->rows)) {
+				fprintf(stderr, _("wterm: bad geometry %s\n"), argv[i + 1]);
+				exit(2);
+			}
+			i++;
+		} else if (strcmp(o, "fn") == 0) {
+			const char *f = needArg(argc, argv, i++);
+
+			if (strncmp(f, "xft:", 4) == 0)	/* rxvt-unicode spelling */
+				f += 4;
+			cfg->font = f;
+		} else if (strcmp(o, "fg") == 0) {
+			cfg->foreground = needArg(argc, argv, i++);
+		} else if (strcmp(o, "bg") == 0) {
+			cfg->background = needArg(argc, argv, i++);
+		} else if (strcmp(o, "cr") == 0) {
+			cfg->cursorColor = needArg(argc, argv, i++);
+		} else if (strncmp(o, "color", 5) == 0 && o[5] >= '0' && o[5] <= '9') {
+			int n = atoi(o + 5);
+
+			if (n > 15) {
+				fprintf(stderr, _("wterm: unknown option %s\n"), a);
+				exit(2);
+			}
+			cfg->colors[n] = needArg(argc, argv, i++);
+		} else if (strcmp(o, "ss") == 0) {
+			cfg->scrollStyle = needArg(argc, argv, i++);
+			if (strcmp(cfg->scrollStyle, "macos") != 0 && strcmp(cfg->scrollStyle, "nextstep") != 0) {
+				fprintf(stderr, _("wterm: -ss takes nextstep or macos\n"));
+				exit(2);
+			}
+		} else if (strcmp(o, "sl") == 0) {
+			cfg->saveLines = atoi(needArg(argc, argv, i++));
+		} else if (strcmp(o, "b") == 0) {
+			cfg->border = atoi(needArg(argc, argv, i++));
+		} else if (strcmp(o, "T") == 0 || strcmp(o, "title") == 0) {
+			*title = needArg(argc, argv, i++);
+		} else if (strcmp(o, "name") == 0) {
+			WMSetApplicationName(needArg(argc, argv, i++));
+		} else if (strcmp(o, "tn") == 0) {
+			cfg->termName = needArg(argc, argv, i++);
+		} else if (strcmp(o, "cd") == 0) {
+			cfg->cwd = needArg(argc, argv, i++);
+		} else {
+			fprintf(stderr, _("wterm: unknown option %s\n"), a);
+			usage(stderr);
+			exit(2);
+		}
+	}
+}
+
+static void closeWindow(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	exit(0);
+}
+
+/* the resize increments follow the cell size */
+static void setGeometryHints(TermView *tv, WMWindow *win)
+{
+	unsigned w, h, w1, h1;
+	int cw, ch;
+
+	TVCellSize(tv, &cw, &ch);
+	TVSizeForCells(tv, 1, 1, &w1, &h1);
+	TVSizeForCells(tv, 2, 1, &w, &h);
+	WMSetWindowBaseSize(win, w1 - (unsigned)cw, h1 - (unsigned)ch);
+	WMSetWindowResizeIncrements(win, (unsigned)cw, (unsigned)ch);
+	WMSetWindowMinSize(win, w, h);
+}
+
+/* after a zoom only the hints change: the window keeps its size */
+static void zoomed(TermView *tv, unsigned width, unsigned height, void *data)
+{
+	(void)width;
+	(void)height;
+	setGeometryHints(tv, data);
+}
+
+static void titleChanged(TermView *tv, const char *title, void *data)
+{
+	WMWindow *win = data;
+
+	(void)tv;
+	WMSetWindowTitle(win, title && *title ? title : "wterm");
+	WMSetWindowMiniwindowTitle(win, title && *title ? title : "wterm");
+}
+
+extern const WMCatalog WTermCatalogs[];
+
+int main(int argc, char **argv)
+{
+	TermConfig cfg;
+	const char *title = NULL;
+	WMScreen *scr;
+	WMWindow *win;
+	TermView *tv;
+	unsigned w, h;
+
+	WMAddCatalogs(WTermCatalogs);	/* the texts in the language of the session */
+	memset(&cfg, 0, sizeof(cfg));
+	cfg.cols = 100;
+	cfg.rows = 30;
+	cfg.saveLines = 1000;
+	cfg.scrollBar = True;
+	cfg.scrollTtyOutput = False;
+	cfg.scrollTtyKeypress = True;
+	cfg.border = 2;
+	cfg.boldIsBright = True;
+	cfg.strongQuotes = True;
+	cfg.scrollBarAutoHide = True;
+	cfg.scrollBarRight = True;	/* as GNOME terminals */
+
+	WMInitializeApplication("WTerm", &argc, argv);
+	/* the app_id: the name of wterm.desktop, so desktops show its icon and stop the busy cursor */
+	WMSetApplicationID("wterm");
+	loadDefaults(&cfg, &title);
+	parseArgs(argc, argv, &cfg, &title);
+	if (printOnly) {
+		printConfig(&cfg, title);
+		return 0;
+	}
+	if (cfg.cwd && cfg.cwd[0] == '~' && getenv("HOME")) {
+		static char dir[4096];
+
+		snprintf(dir, sizeof(dir), "%s%s", getenv("HOME"), cfg.cwd + 1);
+		cfg.cwd = dir;
+	}
+	if (cfg.saveLines < 0)
+		cfg.saveLines = 0;
+	if (cfg.border < 0)
+		cfg.border = 0;
+
+	signal(SIGPIPE, SIG_IGN);
+	scr = WMOpenScreen(NULL);
+	if (scr == NULL) {
+		fputs(_("wterm: cannot open the display\n"), stderr);
+		return 1;
+	}
+
+	win = WMCreateWindow(scr, "wterm");
+	WMSetWindowCloseAction(win, closeWindow, NULL);
+	tv = TVCreate(win, &cfg);
+	TVSizeForCells(tv, cfg.cols, cfg.rows, &w, &h);
+	WMResizeWidget(win, w, h);
+	WMSetViewExpandsToParent(TVView(tv), 0, 0, 0, 0);
+	setGeometryHints(tv, win);
+	TVSetResizeAction(tv, zoomed, win);
+	titleChanged(tv, title, win);
+	TVSetTitleAction(tv, titleChanged, win);
+
+	if (!TVStart(tv)) {
+		fputs(_("wterm: cannot create a pseudo terminal\n"), stderr);
+		return 1;
+	}
+	WMRealizeWidget(win);
+	WMMapView(TVView(tv));
+	WMMapWidget(win);
+	WMSetFocusToView(TVView(tv));
+	WMScreenMainLoop(scr);
+	return 0;
+}

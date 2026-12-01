@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- wterm application icon. SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="case" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5e5c64"/>
+      <stop offset="1" stop-color="#3d3846"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2730"/>
+      <stop offset="1" stop-color="#0f0e12"/>
+    </linearGradient>
+  </defs>
+  <!-- depth of the case -->
+  <rect x="12" y="22" width="104" height="94" rx="16" fill="#241f31"/>
+  <!-- case -->
+  <rect x="12" y="14" width="104" height="94" rx="16" fill="url(#case)"/>
+  <rect x="12.5" y="14.5" width="103" height="93" rx="15.5" fill="none" stroke="#ffffff" stroke-opacity="0.12"/>
+  <!-- screen -->
+  <rect x="20" y="22" width="88" height="78" rx="8" fill="url(#screen)"/>
+  <!-- prompt: chevron and cursor -->
+  <path d="M35 46 L50 58 L35 70" fill="none" stroke="#f6f5f4" stroke-width="7"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="56" y="65" width="26" height="7" rx="3.5" fill="#f6f5f4"/>
+</svg>

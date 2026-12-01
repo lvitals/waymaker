@@ -1,0 +1,283 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: pt_BR\n"
+
+msgid "High Contrast"
+msgstr "Alto contraste"
+
+msgid "Large Text"
+msgstr "Texto grande"
+
+msgid "Screen Reader"
+msgstr "Leitor de tela"
+
+msgid "Screen Keyboard"
+msgstr "Teclado na tela"
+
+msgid "Visual Alerts"
+msgstr "Alertas visuais"
+
+msgid "Sticky Keys"
+msgstr "Teclas de aderência"
+
+msgid "Slow Keys"
+msgstr "Teclas lentas"
+
+msgid "Bounce Keys"
+msgstr "Teclas de repercussão"
+
+msgid "Password"
+msgstr "Senha"
+
+msgid "Fingerprint"
+msgstr "Impressão digital"
+
+msgid "Smart Card"
+msgstr "Cartão inteligente"
+
+msgid "Password:"
+msgstr "Senha:"
+
+msgid "Username:"
+msgstr "Nome de usuário:"
+
+msgid "Authentication failure"
+msgstr "Falha de autenticação"
+
+msgid "Caps Lock is on."
+msgstr "Caps Lock está ativado."
+
+msgid "Starting the session…"
+msgstr "Iniciando a sessão…"
+
+msgid "Sign-in failed. Try again."
+msgstr "Falha ao entrar. Tente novamente."
+
+msgid "Signing in…"
+msgstr "Entrando…"
+
+msgid "%s will be signed in automatically in %d seconds."
+msgstr "%s entrará automaticamente em %d segundos."
+
+msgid "Restart"
+msgstr "Reiniciar"
+
+msgid "Power Off"
+msgstr "Desligar"
+
+msgid "Restart the computer?"
+msgstr "Reiniciar o computador?"
+
+msgid "Power off the computer?"
+msgstr "Desligar o computador?"
+
+msgid "Screen reader on"
+msgstr "Leitor de tela ativado"
+
+msgid "Language of the system"
+msgstr "Idioma do sistema"
+
+msgid "Welcome"
+msgstr "Bem-vindo"
+
+msgid "Not listed?"
+msgstr "Não está na lista?"
+
+msgid "Sign In"
+msgstr "Entrar"
+
+msgid "Password shown"
+msgstr "Senha visível"
+
+msgid "Password hidden"
+msgstr "Senha oculta"
+
+msgid "Accessibility"
+msgstr "Acessibilidade"
+
+msgid "Power"
+msgstr "Energia"
+
+msgid "Users"
+msgstr "Usuários"
+
+msgid "Keyboard layout"
+msgstr "Layout do teclado"
+
+msgid "Session"
+msgstr "Sessão"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Way of signing in"
+msgstr "Forma de entrar"
+
+msgid "Suspend"
+msgstr "Suspender"
+
+msgid "Hibernate"
+msgstr "Hibernar"
+
+msgid "Suspend…"
+msgstr "Suspender…"
+
+msgid "Hibernate…"
+msgstr "Hibernar…"
+
+msgid "Suspend the computer?"
+msgstr "Suspender o computador?"
+
+msgid "Hibernate the computer?"
+msgstr "Hibernar o computador?"
+
+msgid "Restart…"
+msgstr "Reiniciar…"
+
+msgid "Power Off…"
+msgstr "Desligar…"
+
+msgid "Login"
+msgstr "Entrar"
+
+msgid "Battery: %d%%"
+msgstr "Bateria: %d%%"
+
+msgid "Battery: %d%%, charging"
+msgstr "Bateria: %d%%, carregando"
+
+msgid "Login:"
+msgstr "Usuário:"
+
+msgid "Current password:"
+msgstr "Senha atual:"
+
+msgid "New password:"
+msgstr "Nova senha:"
+
+msgid "Retype new password:"
+msgstr "Repita a nova senha:"
+
+msgid "Unknown user"
+msgstr "Usuário desconhecido"
+
+msgid "Authentication is not available"
+msgstr "A autenticação não está disponível"
+
+msgid "Only you can sign in in a nested test"
+msgstr "Só você pode entrar num teste aninhado"
+
+msgid "User not known to the underlying authentication module"
+msgstr "Usuário desconhecido"
+
+msgid "Maximum number of tries exceeded"
+msgstr "Número máximo de tentativas excedido"
+
+msgid "Authentication token expired"
+msgstr "A senha expirou"
+
+msgid "Have exhausted maximum number of retries for service"
+msgstr "Número máximo de tentativas excedido"
+
+msgid "You are required to change your password immediately (administrator enforced)."
+msgstr "Você precisa trocar sua senha agora (exigido pelo administrador)."
+
+msgid "You are required to change your password immediately (password expired)."
+msgstr "Você precisa trocar sua senha agora (a senha expirou)."
+
+msgid "Your account has expired; please contact your system administrator."
+msgstr "Sua conta expirou; fale com o administrador do sistema."
+
+msgid "Sorry, passwords do not match."
+msgstr "As senhas não coincidem."
+
+msgid "Password unchanged"
+msgstr "Senha não alterada"
+
+msgid "Permission denied"
+msgstr "Permissão negada"
+
+msgid "Authentication service cannot retrieve authentication info"
+msgstr "O serviço de autenticação não conseguiu obter as informações de autenticação"
+
+msgid "Insufficient credentials to access authentication data"
+msgstr "Credenciais insuficientes para acessar os dados de autenticação"
+
+msgid "Authentication token is no longer valid; new one required"
+msgstr "A senha não é mais válida; é necessária uma nova"
+
+msgid "User account has expired"
+msgstr "A conta do usuário expirou"
+
+msgid "Cannot make/remove an entry for the specified session"
+msgstr "Não foi possível registrar ou encerrar a sessão"
+
+msgid "Authentication service cannot retrieve user credentials"
+msgstr "O serviço de autenticação não conseguiu obter as credenciais do usuário"
+
+msgid "User credentials expired"
+msgstr "As credenciais do usuário expiraram"
+
+msgid "Failure setting user credentials"
+msgstr "Falha ao definir as credenciais do usuário"
+
+msgid "No module specific data is present"
+msgstr "Não há dados específicos do módulo"
+
+msgid "Conversation error"
+msgstr "Erro de comunicação na autenticação"
+
+msgid "Authentication token manipulation error"
+msgstr "Erro ao alterar a senha"
+
+msgid "Authentication information cannot be recovered"
+msgstr "Não foi possível recuperar as informações de autenticação"
+
+msgid "Authentication token lock busy"
+msgstr "Os dados da senha estão em uso; tente novamente"
+
+msgid "Authentication token aging disabled"
+msgstr "A expiração da senha está desativada"
+
+msgid "Failed preliminary check by password service"
+msgstr "Falha na verificação preliminar do serviço de senhas"
+
+msgid "Failed to load module"
+msgstr "Falha ao carregar o módulo de autenticação"
+
+msgid "Symbol not found"
+msgstr "Símbolo não encontrado"
+
+msgid "Error in service module"
+msgstr "Erro no módulo de autenticação"
+
+msgid "System error"
+msgstr "Erro do sistema"
+
+msgid "Memory buffer error"
+msgstr "Erro de memória"
+
+msgid "Critical error - immediate abort"
+msgstr "Erro crítico: a autenticação foi interrompida"
+
+msgid "Module is unknown"
+msgstr "Módulo de autenticação desconhecido"
+
+msgid "Unknown PAM error"
+msgstr "Erro de autenticação desconhecido"
+
+msgid "Bad item passed to pam_*_item()"
+msgstr "Item de autenticação inválido"
+
+msgid "The return value should be ignored by PAM dispatch"
+msgstr "O resultado da autenticação deve ser ignorado"
+
+msgid "Conversation is waiting for event"
+msgstr "A autenticação está aguardando um evento"
+
+msgid "Application needs to call libpam again"
+msgstr "A autenticação precisa ser chamada novamente"
+
+msgid "Password change has been aborted."
+msgstr "A troca da senha foi cancelada."

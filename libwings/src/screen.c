@@ -1,0 +1,761 @@
+/*
+ * screen.c -- application, screen and the event loops
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "WINGsP.h"
+#include <WINGs/WDesktop.h>
+#include <WINGs/WAccessibility.h>
+
+#include <stddef.h>
+
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <unistd.h>
+
+static WMScreen *defaultScreen = NULL;
+static char *resourcePath = NULL;
+
+WMScreen *W_DefaultScreen(void)
+{
+	return defaultScreen;
+}
+
+/* --- the palette -------------------------------------------------------- */
+
+/*
+ * From the defaults (the application domain, then WMGLOBAL, where WPrefs
+ * writes them with the theme):
+ *   WidgetBackColor          the face of windows and widgets; without it
+ *                            the NeXT gray and its black and white edges
+ *   WidgetTextColor          (black or white, whichever reads on the face)
+ *   WidgetBaseColor          text fields (white; a shade under a dark face)
+ *   WidgetSelectedColor      chosen rows (the accent; white on the NeXT gray)
+ *   WidgetSelectedTextColor  (white; on the NeXT gray the one that reads)
+ *   WidgetAccentColor        (#3584e4)
+ * The edges of the reliefs come from the face: softer than NeXT's, and
+ * lighter than the face rather than white on a dark one.
+ *
+ *   WidgetColors = gtk | qt | desktop
+ *                            the six colors above taken from the GTK or
+ *                            the Qt theme of the desktop instead
+ *                            (desktopcolors.c), followed as it changes;
+ *                            only the colors, the shapes stay WINGs'
+ */
+#define HIGH_CONTRAST_DIM 0.4f	/* high contrast: dimmed text, between the ink and the face */
+
+static WMDesktopColors desktopColors;
+static Bool useDesktopColors;
+
+static Bool paletteColor(WMUserDefaults *ud, const char *key, RColor *c)
+{
+	static const struct {
+		const char *key;
+		size_t offset;
+	} fromDesktop[] = {
+		{ "WidgetBackColor", offsetof(WMDesktopColors, window) },
+		{ "WidgetTextColor", offsetof(WMDesktopColors, windowText) },
+		{ "WidgetBaseColor", offsetof(WMDesktopColors, base) },
+		{ "WidgetSelectedColor", offsetof(WMDesktopColors, selected) },
+		{ "WidgetSelectedTextColor", offsetof(WMDesktopColors, selectedText) },
+		{ "WidgetAccentColor", offsetof(WMDesktopColors, accent) },
+	};
+	const char *v = NULL;
+	size_t i;
+
+	if (useDesktopColors)
+		for (i = 0; i < sizeof(fromDesktop) / sizeof(fromDesktop[0]); i++)
+			if (strcmp(fromDesktop[i].key, key) == 0)
+				v = (const char *)&desktopColors + fromDesktop[i].offset;
+	if (v == NULL)
+		v = ud ? WMGetUDStringForKey(ud, key) : NULL;
+	return v && *v && RParseColor(v, c);
+}
+
+/* WidgetColors: the colors of the GTK or Qt theme, read again at each reload */
+static void readDesktopColors(WMUserDefaults *ud)
+{
+	const char *v = ud ? WMGetUDStringForKey(ud, "WidgetColors") : NULL;
+
+	useDesktopColors = v && (strcasecmp(v, "gtk") == 0 || strcasecmp(v, "qt") == 0 ||
+				 strcasecmp(v, "desktop") == 0 || strcasecmp(v, "auto") == 0) &&
+			   WMGetDesktopColors(v, &desktopColors);
+}
+
+static RColor mixRGB(RColor a, RColor b, float t)
+{
+	RColor c;
+
+	c.red = (unsigned char)(a.red + (b.red - a.red) * t + 0.5f);
+	c.green = (unsigned char)(a.green + (b.green - a.green) * t + 0.5f);
+	c.blue = (unsigned char)(a.blue + (b.blue - a.blue) * t + 0.5f);
+	c.alpha = 255;
+	return c;
+}
+
+static void setPaletteColor(WMScreen *scr, WMColor **slot, RColor c)
+{
+	if (*slot == NULL) {
+		*slot = WMCreateRGBColor(scr, (unsigned short)(c.red * 257), (unsigned short)(c.green * 257),
+					 (unsigned short)(c.blue * 257), True);
+		return;
+	}
+	(*slot)->red = (unsigned short)(c.red * 257);
+	(*slot)->green = (unsigned short)(c.green * 257);
+	(*slot)->blue = (unsigned short)(c.blue * 257);
+	(*slot)->alpha = 0xffff;
+}
+
+/* True when the colors changed */
+static Bool loadPalette(WMScreen *scr)
+{
+	WMUserDefaults *ud = WMGetStandardUserDefaults();
+	const RColor W = { 255, 255, 255, 255 }, B = { 0, 0, 0, 255 };
+	RColor back, text, base, sel, selText, accent, light, dark, shadow, dim, control, mark, knob, separator, sidebar;
+	char *key;
+
+	readDesktopColors(ud);
+	if (scr->nextWhite == NULL) {
+		setPaletteColor(scr, &scr->nextWhite, W);
+		setPaletteColor(scr, &scr->nextDarkGray, (RColor){ 0x51, 0x55, 0x51, 255 });
+		setPaletteColor(scr, &scr->nextBlack, B);
+	}
+	if (!paletteColor(ud, "WidgetAccentColor", &accent))
+		accent = (RColor){ 0x35, 0x84, 0xe4, 255 };
+	if (!paletteColor(ud, "WidgetBackColor", &back)) {
+		/* WINGs' own */
+		scr->themed = False;
+		back = (RColor){ 0xae, 0xaa, 0xae, 255 };
+		light = base = sel = W;
+		shadow = text = selText = B;
+		/* a style of that look may choose the color of the chosen rows */
+		if (paletteColor(ud, "WidgetSelectedColor", &sel))
+			selText = sel.red * 299 + sel.green * 587 + sel.blue * 114 < 128 * 1000 ? W : B;
+		paletteColor(ud, "WidgetSelectedTextColor", &selText);
+		dark = dim = (RColor){ 0x51, 0x55, 0x51, 255 };
+		control = back;
+		mark = B;
+		knob = back;
+		separator = mixRGB(back, dark, 0.33f);
+		sidebar = mixRGB(back, dark, 0.11f);
+	} else {
+		Bool isDark = back.red * 299 + back.green * 587 + back.blue * 114 < 128 * 1000;
+
+		scr->themed = True;
+
+		if (!paletteColor(ud, "WidgetTextColor", &text))
+			text = isDark ? W : B;
+		if (!paletteColor(ud, "WidgetBaseColor", &base))
+			base = isDark ? mixRGB(back, B, 0.2f) : W;
+		if (!paletteColor(ud, "WidgetSelectedColor", &sel))
+			sel = accent;
+		if (!paletteColor(ud, "WidgetSelectedTextColor", &selText))
+			selText = W;
+		/* edges that show: a light edge lighter than the buttons, which stand a shade apart */
+		control = isDark ? mixRGB(back, W, 0.09f) : mixRGB(back, B, 0.06f);
+		light = isDark ? mixRGB(back, W, 0.25f) : W;
+		dark = mixRGB(back, B, isDark ? 0.25f : 0.28f);
+		shadow = mixRGB(back, B, isDark ? 0.55f : 0.5f);
+		dim = mixRGB(text, back, 0.55f);
+		mark = isDark ? mixRGB(control, W, 0.75f) : mixRGB(control, B, 0.7f);
+		/* the knob stands out as NeXT's on its stippled slot: a lighter gray on a dark theme, a darker one on a light theme */
+		knob = isDark ? mixRGB(back, W, 0.35f) : mixRGB(back, B, 0.22f);
+		/* toward the text: it shows on a light face and on a dark one */
+		separator = mixRGB(back, text, 0.22f);
+		sidebar = mixRGB(back, shadow, isDark ? 0.25f : 0.08f);
+	}
+	/*
+	 * High contrast (WMSetHighContrast): black on white, every edge black,
+	 * the choices in black; the shapes stay. Flashing (WMFlashScreen): the
+	 * same turned around for a moment.
+	 */
+	if (scr->highContrast || scr->flashing) {
+		RColor face = scr->flashing ? B : W, ink = scr->flashing ? W : B;
+
+		scr->themed = True;
+		back = base = light = control = selText = face;
+		text = sel = accent = dark = shadow = mark = knob = separator = ink;
+		dim = mixRGB(ink, face, HIGH_CONTRAST_DIM);
+		sidebar = face;
+	}
+	key = wstrprintf("%s%s%02x%02x%02x %02x%02x%02x %02x%02x%02x %02x%02x%02x %02x%02x%02x %02x%02x%02x",
+			 scr->highContrast ? "hc " : "", scr->flashing ? "flash " : "", back.red, back.green, back.blue, text.red, text.green, text.blue, base.red, base.green,
+			 base.blue, sel.red, sel.green, sel.blue, selText.red, selText.green, selText.blue,
+			 accent.red, accent.green, accent.blue);
+	if (scr->paletteKey && strcmp(scr->paletteKey, key) == 0) {
+		wfree(key);
+		return False;
+	}
+	wfree(scr->paletteKey);
+	scr->paletteKey = key;
+	setPaletteColor(scr, &scr->gray, back);
+	setPaletteColor(scr, &scr->white, light);
+	setPaletteColor(scr, &scr->darkGray, dark);
+	setPaletteColor(scr, &scr->black, shadow);
+	setPaletteColor(scr, &scr->text, text);
+	setPaletteColor(scr, &scr->disabledText, dim);
+	setPaletteColor(scr, &scr->base, base);
+	setPaletteColor(scr, &scr->selected, sel);
+	setPaletteColor(scr, &scr->selectedText, selText);
+	setPaletteColor(scr, &scr->accent, accent);
+	setPaletteColor(scr, &scr->control, control);
+	setPaletteColor(scr, &scr->mark, mark);
+	setPaletteColor(scr, &scr->knob, knob);
+	setPaletteColor(scr, &scr->separator, separator);
+	setPaletteColor(scr, &scr->sidebar, sidebar);
+	setPaletteColor(scr, &scr->secondaryText, mixRGB(text, back, 0.35f));
+	return True;
+}
+
+const char *WMLanguageDidChangeNotification = "WMLanguageDidChangeNotification";
+const char *WMSystemFontsDidChangeNotification = "WMSystemFontsDidChangeNotification";
+const char *WMPaletteDidChangeNotification = "WMPaletteDidChangeNotification";
+const char *WMApplicationIconDidChangeNotification = "WMApplicationIconDidChangeNotification";
+
+/* icons on the disk watched (Wayland programs), what they changed waiting to be drawn */
+static WMHandlerID iconsTimer, iconsHandler;
+
+static void reloadLook(WMScreen *scr, Bool withLanguage)
+{
+	WMUserDefaults *ud = WMGetStandardUserDefaults();
+	W_View *top;
+	WMArrayIterator iter;
+	Bool colors, language, fonts;
+
+	if (ud)
+		W_ReloadGlobalDefaults(ud);
+	colors = loadPalette(scr);
+	/* another icon theme (a dark palette's dark icons): the icons made again as for new colors */
+	if (W_ReloadIconThemeName()) {
+		colors = True;
+		if (iconsHandler)
+			WMWatchIconFolders();	/* the new theme's */
+	}
+	language = withLanguage && WMReloadLanguage();
+	fonts = W_RefreshFonts(scr);	/* the language too: the families of its letters */
+	if (!colors && !language && !fonts)
+		return;
+	if (colors) {
+		W_RecolorSystemPixmaps(scr);
+		W_ReleaseFileIcons(scr);
+		WMPostNotificationName(WMPaletteDidChangeNotification, scr, NULL);
+	}
+	/* the texts first: the program sets them again in the new language, sized for its fonts */
+	if (language)
+		WMPostNotificationName(WMLanguageDidChangeNotification, scr, NULL);
+	if (fonts)
+		WMPostNotificationName(WMSystemFontsDidChangeNotification, scr, NULL);
+	WM_ITERATE_ARRAY(scr->topLevels, top, iter) {
+		W_RedisplayView(top);
+	}
+}
+
+void WMReloadWidgetPalette(WMScreen *scr)
+{
+	reloadLook(scr, True);
+}
+
+/* the colors and the fonts read again (WMSetUDGlobalOverrides), the language left as the program set it */
+void WMReloadWidgetTheme(WMScreen *scr)
+{
+	reloadLook(scr, False);
+}
+
+/* the palette made again now (high contrast, a flash): the windows repainted in it */
+void W_ApplyPalette(WMScreen *scr)
+{
+	W_View *top;
+	WMArrayIterator iter;
+
+	if (!loadPalette(scr))
+		return;
+	W_RecolorSystemPixmaps(scr);
+	W_ReleaseFileIcons(scr);
+	WMPostNotificationName(WMPaletteDidChangeNotification, scr, NULL);
+	WM_ITERATE_ARRAY(scr->topLevels, top, iter) {
+		W_RedisplayView(top);
+	}
+}
+
+void WMReloadIcons(WMScreen *scr)
+{
+	W_View *top;
+	WMArrayIterator iter;
+
+	WMForgetIconThemes();
+	W_RecolorSystemPixmaps(scr);
+	W_ReleaseFileIcons(scr);
+	WMPostNotificationName(WMPaletteDidChangeNotification, scr, NULL);
+	WM_ITERATE_ARRAY(scr->topLevels, top, iter) {
+		W_RedisplayView(top);
+	}
+}
+
+/* icons installed or replaced: drawn again when the files have stopped changing */
+
+static void iconsSettled(void *data)
+{
+	iconsTimer = NULL;
+	WMReloadIcons(data);
+	WMWatchIconFolders();	/* the folders made meanwhile */
+}
+
+static void iconsChanged(int fd, int mask, void *data)
+{
+	(void)fd;
+	(void)mask;
+	if (!WMReadIconChanges())
+		return;
+	if (iconsTimer)
+		WMDeleteTimerHandler(iconsTimer);
+	iconsTimer = WMAddTimerHandler(WM_ICONS_SETTLE_MS, iconsSettled, data);
+}
+
+/* running programs follow a theme, fonts or a language chosen in WPrefs: WMGLOBAL looked at every 2 s */
+static void watchPalette(void *data)
+{
+	WMReloadWidgetPalette(data);
+}
+
+/* --- application ------------------------------------------------------- */
+
+void WMInitializeApplication(const char *applicationName, int *argc, char **argv)
+{
+	int i;
+
+	if (applicationName == NULL && argv && argv[0]) {
+		const char *slash = strrchr(argv[0], '/');
+
+		applicationName = slash ? slash + 1 : argv[0];
+	}
+	WMSetApplicationName(applicationName ? applicationName : "WINGsApplication");
+
+	/* the only option the toolkit itself understands */
+	if (argc && argv) {
+		for (i = 1; i < *argc; i++) {
+			if (strcmp(argv[i], "--wings-resource-path") == 0 && i + 1 < *argc) {
+				int k;
+
+				WMSetResourcePath(argv[i + 1]);
+				for (k = i; k + 2 <= *argc; k++)
+					argv[k] = argv[k + 2];
+				*argc -= 2;
+				i--;
+			}
+		}
+	}
+}
+
+void WMReleaseApplication(void)
+{
+	if (defaultScreen)
+		WMDestroyScreen(defaultScreen);
+	W_ReleaseHandlers();
+	W_ReleaseNotificationCenter();
+	wfree(resourcePath);
+	resourcePath = NULL;
+	WMSetApplicationName(NULL);
+}
+
+void WMSetResourcePath(const char *path)
+{
+	wfree(resourcePath);
+	resourcePath = path ? wstrdup(path) : NULL;
+}
+
+char *WMGetApplicationName(void)
+{
+	return (char *)WMApplicationName();
+}
+
+/*
+ * Looks for <resource>.<ext> in: the resource path, the application's
+ * data directory ($XDG_DATA_HOME/waymaker/<App>) and the system data
+ * directories ($XDG_DATA_DIRS/waymaker/<App>).
+ */
+char *WMPathForResourceOfType(const char *resource, const char *ext)
+{
+	char *name, *found = NULL, *dir;
+	const char *app = WMApplicationName();
+
+	name = ext && *ext ? wstrprintf("%s.%s", resource, ext) : wstrdup(resource);
+	if (resourcePath)
+		found = wfindfile(resourcePath, name);
+	if (found == NULL && app) {
+		dir = wstrprintf("%s/%s", wuserdatapath(), app);
+		found = wfindfile(dir, name);
+		wfree(dir);
+	}
+	if (found == NULL && app) {
+		/* the system's data folders (the user's is wuserdatapath's, above) */
+		char *sub = wstrprintf("waymaker/%s", app);
+		WMArray *dirs = wxdgsearchpath(WXDGData, sub);
+		int i;
+
+		for (i = 1; i < (int)WMGetArrayItemCount(dirs) && found == NULL; i++)
+			found = wfindfile(WMGetFromArray(dirs, i), name);
+		WMFreeArray(dirs);
+		wfree(sub);
+	}
+	wfree(name);
+	return found;
+}
+
+/* --- screen ---------------------------------------------------------- */
+
+typedef struct W_Cleanup {
+	W_CleanupProc *proc;
+	void *data;
+} W_Cleanup;
+
+void W_AddScreenCleanup(WMScreen *scr, W_CleanupProc *proc, void *data)
+{
+	W_Cleanup *c = wmalloc(sizeof(W_Cleanup));
+
+	c->proc = proc;
+	c->data = data;
+	WMAddToArray(scr->cleanups, c);
+}
+
+void W_RemoveScreenCleanup(WMScreen *scr, void *data)
+{
+	int i;
+
+	if (scr->cleanups == NULL)
+		return;
+	for (i = 0; i < WMGetArrayItemCount(scr->cleanups); i++) {
+		W_Cleanup *c = WMGetFromArray(scr->cleanups, i);
+
+		if (c->data == data) {
+			WMDeleteFromArray(scr->cleanups, i);
+			wfree(c);
+			return;
+		}
+	}
+}
+
+WMScreen *WMCreateScreen(WMBackend *backend)
+{
+	WMScreen *scr;
+
+	if (backend == NULL)
+		return NULL;
+	if (WMApplicationName() == NULL)
+		WMSetApplicationName("WINGsApplication");
+
+	scr = wmalloc(sizeof(W_Screen));
+	scr->backend = backend;
+	backend->screen = scr;
+	scr->tabViewType = WTTopTabsBevelBorder;	/* NeXT's */
+	backend->ops->getScreenSize(backend, &scr->width, &scr->height);
+
+	/* the colors of WINGs/widgets.c, or of the theme */
+	loadPalette(scr);
+	if (backend->ops->name && strcmp(backend->ops->name, "wayland") == 0)
+		scr->paletteWatch = WMAddPersistentTimerHandler(2000, watchPalette, scr);
+	if (scr->paletteWatch && iconsHandler == NULL) {
+		int fd = WMWatchIconFolders();
+
+		if (fd >= 0)
+			iconsHandler = WMAddInputHandler(fd, WIReadMask, iconsChanged, scr);
+	}
+
+	scr->topLevels = WMCreateArray(8);
+	scr->cleanups = WMCreateArray(4);
+	W_InitFonts(scr);
+	{
+		/* ScrollerStyle = nextstep | macos (WMGLOBAL or the application domain) */
+		WMUserDefaults *ud = WMGetStandardUserDefaults();
+		const char *style = ud ? WMGetUDStringForKey(ud, "ScrollerStyle") : NULL;
+
+		scr->scrollerStyle = style && strcasecmp(style, "macos") == 0 ? WSMacStyle : WSNeXTStepStyle;
+		/* UIZoom = 1.25; the zoom of new windows, and of Ctrl 0 */
+		scr->defaultZoom = ud && WMGetUDObjectForKey(ud, "UIZoom") ? WMGetUDFloatForKey(ud, "UIZoom") : 1.0;
+		if (scr->defaultZoom < 0.5 || scr->defaultZoom > 4.0)
+			scr->defaultZoom = 1.0;
+	}
+	W_InitSystemPixmaps(scr);
+	W_InitBalloons(scr);
+
+	if (defaultScreen == NULL)
+		defaultScreen = scr;
+	return scr;
+}
+
+WMScreen *WMCreateSimpleApplicationScreen(WMBackend *backend)
+{
+	return WMCreateScreen(backend);
+}
+
+void WMDestroyScreen(WMScreen *scr)
+{
+	if (scr == NULL)
+		return;
+	/* shared panels and other registered objects, newest first */
+	while (WMGetArrayItemCount(scr->cleanups) > 0) {
+		W_Cleanup *c = WMPopFromArray(scr->cleanups);
+
+		c->proc(c->data);
+		wfree(c);
+	}
+	WMFreeArray(scr->cleanups);
+	scr->cleanups = NULL;
+
+	/* destroy the remaining windows, newest first */
+	while (WMGetArrayItemCount(scr->topLevels) > 0) {
+		W_View *top = WMGetFromArray(scr->topLevels, WMGetArrayItemCount(scr->topLevels) - 1);
+
+		if (top->self)
+			WMDestroyWidget(top->self);
+		else
+			W_DestroyView(top);
+		if (WMGetArrayItemCount(scr->topLevels) > 0 &&
+		    WMGetFromArray(scr->topLevels, WMGetArrayItemCount(scr->topLevels) - 1) == top)
+			WMRemoveFromArray(scr->topLevels, top);
+	}
+	W_ReleaseDrag(scr);
+	W_ReleaseBalloons(scr);
+	{
+		int i;
+
+		for (i = 0; i < 2; i++)
+			wfree(scr->selection[i].fixedText);
+	}
+	W_ReleaseSystemPixmaps(scr);
+	W_ReleaseDecorations(scr);
+	W_ReleaseFonts(scr);
+	WMReleasePixmap(scr->applicationIconPixmap);
+	RReleaseImage(scr->applicationIconImage);
+	WMReleaseColor(scr->white);
+	WMReleaseColor(scr->black);
+	WMReleaseColor(scr->gray);
+	WMReleaseColor(scr->darkGray);
+	WMReleaseColor(scr->text);
+	WMReleaseColor(scr->disabledText);
+	WMReleaseColor(scr->base);
+	WMReleaseColor(scr->selected);
+	WMReleaseColor(scr->selectedText);
+	WMReleaseColor(scr->accent);
+	WMReleaseColor(scr->control);
+	WMReleaseColor(scr->mark);
+	WMReleaseColor(scr->knob);
+	WMReleaseColor(scr->separator);
+	WMReleaseColor(scr->sidebar);
+	WMReleaseColor(scr->secondaryText);
+	WMReleaseColor(scr->nextWhite);
+	WMReleaseColor(scr->nextDarkGray);
+	WMReleaseColor(scr->nextBlack);
+	if (scr->menuTitleFont)
+		WMReleaseFont(scr->menuTitleFont);
+	if (scr->menuFont)
+		WMReleaseFont(scr->menuFont);
+	wfree(scr->paletteKey);
+	if (scr->paletteWatch)
+		WMDeleteTimerHandler(scr->paletteWatch);
+	WMFreeArray(scr->topLevels);
+	if (scr->backend) {
+		scr->backend->screen = NULL;
+		if (scr->backend->ops->destroy)
+			scr->backend->ops->destroy(scr->backend);
+	}
+	if (defaultScreen == scr)
+		defaultScreen = NULL;
+	wfree(scr);
+}
+
+WMBackend *WMScreenBackend(WMScreen *scr)
+{
+	return scr->backend;
+}
+
+unsigned int WMScreenWidth(WMScreen *scr)
+{
+	return scr->width;
+}
+
+unsigned int WMScreenHeight(WMScreen *scr)
+{
+	return scr->height;
+}
+
+int WMScreenOutputCount(WMScreen *scr)
+{
+	WMBackend *b = WMScreenBackend(scr);
+
+	return b && b->ops->outputCount ? b->ops->outputCount(b) : 1;
+}
+
+WMRect WMGetScreenAreaAt(WMScreen *scr, int x, int y)
+{
+	WMBackend *b = WMScreenBackend(scr);
+	WMRect area;
+
+	if (b && b->ops->outputArea && b->ops->outputArea(b, x, y, &area) && area.size.width > 0 &&
+	    area.size.height > 0)
+		return area;
+	area.pos.x = area.pos.y = 0;
+	area.size.width = scr->width;
+	area.size.height = scr->height;
+	return area;
+}
+
+int WMScreenDepth(WMScreen *scr)
+{
+	(void)scr;
+	return 32;
+}
+
+void WMBell(WMScreen *scr)
+{
+	if (scr->visualBell)
+		WMFlashScreen(scr);
+	if (scr->backend->ops->bell)
+		scr->backend->ops->bell(scr->backend);
+}
+
+/* --- application icon -------------------------------------------------- */
+
+void WMSetApplicationIconImage(WMScreen *scr, RImage *image)
+{
+	RRetainImage(image);
+	RReleaseImage(scr->applicationIconImage);
+	scr->applicationIconImage = image;
+	WMReleasePixmap(scr->applicationIconPixmap);
+	scr->applicationIconPixmap = image ? WMCreatePixmapFromRImage(scr, image, 0) : NULL;
+	WMSetPixmapOutlined(scr->applicationIconPixmap, True);
+	WMPostNotificationName(WMApplicationIconDidChangeNotification, scr, NULL);
+}
+
+RImage *WMGetApplicationIconImage(WMScreen *scr)
+{
+	return scr->applicationIconImage;
+}
+
+void WMSetApplicationIconPixmap(WMScreen *scr, WMPixmap *icon)
+{
+	WMRetainPixmap(icon);
+	WMReleasePixmap(scr->applicationIconPixmap);
+	scr->applicationIconPixmap = icon;
+	RReleaseImage(scr->applicationIconImage);
+	scr->applicationIconImage = icon ? RRetainImage(icon->image) : NULL;
+	WMPostNotificationName(WMApplicationIconDidChangeNotification, scr, NULL);
+}
+
+WMPixmap *WMGetApplicationIconPixmap(WMScreen *scr)
+{
+	return scr->applicationIconPixmap ? scr->applicationIconPixmap : scr->defaultObjectIcon;
+}
+
+WMPixmap *WMCreateApplicationIconBlendedPixmap(WMScreen *scr, const RColor *color)
+{
+	RImage *image = scr->applicationIconImage;
+	RColor gray = { 0xae, 0xaa, 0xae, 255 };
+
+	if (image == NULL)
+		image = scr->defaultObjectIcon ? scr->defaultObjectIcon->image : NULL;
+	if (image == NULL)
+		return NULL;
+	return WMCreateBlendedPixmapFromRImage(scr, image, color ? color : &gray);
+}
+
+/* --- loops ------------------------------------------------------------- */
+
+void WMFlushScreen(WMScreen *scr)
+{
+	W_View *top;
+	WMArrayIterator iter;
+
+	if (scr == NULL)
+		return;
+	WM_ITERATE_ARRAY(scr->topLevels, top, iter) {
+		W_FlushTopLevel(top);
+	}
+}
+
+Bool WMScreenPending(WMScreen *scr)
+{
+	if (scr->backend->ops->pendingEvents)
+		return scr->backend->ops->pendingEvents(scr->backend) > 0;
+	return False;
+}
+
+Bool WMProcessEvents(WMScreen *scr, int timeout_ms)
+{
+	Bool did = False;
+	int wait = timeout_ms;
+
+	WMFlushScreen(scr);
+	if (W_HaveTimerHandlers()) {
+		int next = W_MillisecondsToNextTimer();
+
+		if (wait < 0 || (next >= 0 && next < wait))
+			wait = next;
+	}
+	if (scr->backend->ops->dispatch && scr->backend->ops->dispatch(scr->backend, 0))
+		did = True;
+	if (!did) {
+		/* timers, idle handlers and file descriptors (where a real
+		 * backend registers its connection) */
+		if (WHandleEvents(wait))
+			did = True;
+	} else {
+		WHandleEvents(0);
+	}
+	WMFlushScreen(scr);
+	return did;
+}
+
+/* True when the backend says no input can ever arrive (see pendingEvents). */
+static Bool starved(WMScreen *scr)
+{
+	return scr->backend->ops->pendingEvents != NULL &&
+		scr->backend->ops->pendingEvents(scr->backend) == 0;
+}
+
+void WMScreenMainLoop(WMScreen *scr)
+{
+	scr->mainLoop = True;
+	while (scr->mainLoop) {
+		if (!WMProcessEvents(scr, -1) && starved(scr) && !W_HaveTimerHandlers())
+			break;
+	}
+}
+
+void WMBreakMainLoop(WMScreen *scr)
+{
+	scr->mainLoop = False;
+}
+
+void WMRunModalLoop(WMScreen *scr, WMView *view)
+{
+	WMView *oldModal = scr->modalView;
+	Bool oldLoop = scr->modalLoop;
+
+	scr->modalView = view;
+	scr->modalLoop = True;
+	scr->modalDepth++;
+	W_RetainView(view);
+	while (scr->modalLoop) {
+		if (!WMProcessEvents(scr, -1) && starved(scr)) {
+			wwarning("modal loop has no event source left; leaving it");
+			break;
+		}
+	}
+	W_ReleaseView(view);
+	scr->modalDepth--;
+	scr->modalView = oldModal;
+	scr->modalLoop = oldLoop;
+	WMFlushScreen(scr);
+}
+
+void WMBreakModalLoop(WMScreen *scr)
+{
+	scr->modalLoop = False;
+}
+
+void WMScreenSizeChanged(WMScreen *scr)
+{
+	if (scr && scr->backend && scr->backend->ops->getScreenSize)
+		scr->backend->ops->getScreenSize(scr->backend, &scr->width, &scr->height);
+}

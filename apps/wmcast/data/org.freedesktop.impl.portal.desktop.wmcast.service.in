@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.wmcast
+Exec=@LIBEXECDIR@/xdg-desktop-portal-wmcast

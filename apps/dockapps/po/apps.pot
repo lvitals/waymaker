@@ -1,0 +1,563 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "NONE"
+msgstr ""
+
+msgid "AUDIO MIXER"
+msgstr ""
+
+msgid "NO SOUND SERVER"
+msgstr ""
+
+msgid "OUTPUT"
+msgstr ""
+
+msgid "INPUT"
+msgstr ""
+
+msgid "PLAYING"
+msgstr ""
+
+msgid "RECORDING"
+msgstr ""
+
+msgid "Headset"
+msgstr ""
+
+msgid "Headphones"
+msgstr ""
+
+msgid "Speaker"
+msgstr ""
+
+msgid "Mouse"
+msgstr ""
+
+msgid "Keyboard"
+msgstr ""
+
+msgid "Game controller"
+msgstr ""
+
+msgid "Tablet"
+msgstr ""
+
+msgid "Phone"
+msgstr ""
+
+msgid "Computer"
+msgstr ""
+
+msgid "Display"
+msgstr ""
+
+msgid "Printer"
+msgstr ""
+
+msgid "Camera"
+msgstr ""
+
+msgid "Network"
+msgstr ""
+
+msgid "Modem"
+msgstr ""
+
+msgid "Device"
+msgstr ""
+
+msgid "Wait: %s"
+msgstr ""
+
+msgid "bluetoothctl could not be run"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "It did not work: %s"
+msgstr ""
+
+msgid "%sTurning Bluetooth on"
+msgstr ""
+
+msgid "%sTurning Bluetooth off"
+msgstr ""
+
+msgid "%sMaking it visible"
+msgstr ""
+
+msgid "%sHiding it"
+msgstr ""
+
+msgid "Search stopped"
+msgstr ""
+
+msgid "Searching for devices..."
+msgstr ""
+
+msgid "Connected to %s"
+msgstr ""
+
+msgid "Could not connect: %s"
+msgstr ""
+
+msgid "Connecting to %s"
+msgstr ""
+
+msgid "Could not set it up: %s"
+msgstr ""
+
+msgid "Setting up %s"
+msgstr ""
+
+msgid "Disconnecting %s"
+msgstr ""
+
+msgid "Removing %s"
+msgstr ""
+
+msgid "Remove \"%s\"? It will have to be set up again to be used."
+msgstr ""
+
+msgid "Remove Device"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Connected   %d%%"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Not connected"
+msgstr ""
+
+msgid "Not set up"
+msgstr ""
+
+msgid "No devices yet. Put the device in pairing mode, then Search."
+msgstr ""
+
+msgid "     Battery  %d%%"
+msgstr ""
+
+msgid "%s  (%s)\nAddress  %s%s\n%s%s%s"
+msgstr ""
+
+msgid "Paired"
+msgstr ""
+
+msgid "Not paired"
+msgstr ""
+
+msgid ", trusted"
+msgstr ""
+
+msgid ", blocked"
+msgstr ""
+
+msgid "No Bluetooth adapter (or bluetoothd not running)"
+msgstr ""
+
+msgid "bluetoothctl is not installed (BlueZ)"
+msgstr ""
+
+msgid "Visible"
+msgstr ""
+
+msgid "Visible as \"%s\""
+msgstr ""
+
+msgid "Off (blocked by a key or airplane mode)"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "On"
+msgstr ""
+
+msgid "Set Up"
+msgstr ""
+
+msgid "Connect"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
+msgid "Bluetooth Settings"
+msgstr ""
+
+msgid "Bluetooth"
+msgstr ""
+
+msgid "Other devices can find this computer while it is on"
+msgstr ""
+
+msgid "Devices"
+msgstr ""
+
+msgid "Disconnect"
+msgstr ""
+
+msgid "Look for devices in pairing mode for %s seconds"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "CPU"
+msgstr ""
+
+msgid "The CPU in the Dock: the total use a while back, a bar for each core, the\ntotal in digits (amber from 60%, red from 85%). A click opens the CPU's\nwindow: its model, load, tasks, uptime and temperature, every core with its\nuse and clock, and the programs that use the most CPU."
+msgstr ""
+
+msgid "Memory"
+msgstr ""
+
+msgid "Memory in the Dock: RAM (used, buffers, cache) and swap as bars, used of\nall, the use in digits. A click opens the memory's window: every part of\nit, swap, the use a while back, and the programs that hold the most."
+msgstr ""
+
+msgid "The network in the Dock: received (cyan) and sent (amber) on the interface\nof the default route, their rates, its name. A click opens the network's\nwindow: every interface (state, Wi-Fi network and signal, address, link\nspeed, traffic now and since boot) and the programs with connections open.\nThe middle button opens the Network Settings (Wi-Fi, wired, VPN through\nNetworkManager's nmcli); --settings [wired|vpn] opens them alone."
+msgstr ""
+
+msgid "NOT PERMITTED: ANOTHER USER OWNS IT"
+msgstr ""
+
+msgid "Usage: %s [--interval SECS]\n%s\nIn the window Up and Down (or a click) choose a program, K kills it\n(SIGKILL to all its processes, asked first).\n  --interval SECS  how often it reads (1)\n"
+msgstr ""
+
+msgid "%s: cannot read /proc (this system has no Linux /proc)\n"
+msgstr ""
+
+msgid "PROGRAM"
+msgstr ""
+
+msgid "LISTEN"
+msgstr ""
+
+msgid "PROC"
+msgstr ""
+
+msgid "NO OPEN CONNECTIONS"
+msgstr ""
+
+msgid "LOAD %.2f %.2f %.2f"
+msgstr ""
+
+msgid "TASKS %d/%d"
+msgstr ""
+
+msgid "UP %s"
+msgstr ""
+
+msgid "TOTAL %.0f%%"
+msgstr ""
+
+msgid "USED"
+msgstr ""
+
+msgid "BUFFERS"
+msgstr ""
+
+msgid "CACHE"
+msgstr ""
+
+msgid "FREE"
+msgstr ""
+
+msgid "AVAILABLE"
+msgstr ""
+
+msgid "SHARED"
+msgstr ""
+
+msgid "MEMORY %s"
+msgstr ""
+
+msgid "USED %.0f%%"
+msgstr ""
+
+msgid "NETWORK"
+msgstr ""
+
+msgid "ROUTE"
+msgstr ""
+
+msgid "NO ADDRESS"
+msgstr ""
+
+msgid "LINK %dM"
+msgstr ""
+
+msgid "TOTAL %s/%s"
+msgstr ""
+
+msgid "NO NETWORK INTERFACES"
+msgstr ""
+
+msgid "YES"
+msgstr ""
+
+msgid "NO"
+msgstr ""
+
+msgid "SEND SIGNAL: "
+msgstr ""
+
+msgid "TO PID: "
+msgstr ""
+
+msgid "Disconnected"
+msgstr ""
+
+msgid "Unavailable"
+msgstr ""
+
+msgid "Not managed by NetworkManager"
+msgstr ""
+
+msgid "Disconnecting"
+msgstr ""
+
+msgid "Connecting"
+msgstr ""
+
+msgid "Connected (externally)"
+msgstr ""
+
+msgid "Connected (no Internet)"
+msgstr ""
+
+msgid "Connected (local only)"
+msgstr ""
+
+msgid "Cable unplugged"
+msgstr ""
+
+msgid "it did not work"
+msgstr ""
+
+msgid "%s asks for its password"
+msgstr ""
+
+msgid "Could not save the password: %s"
+msgstr ""
+
+msgid "Cancelled"
+msgstr ""
+
+msgid "Passwords or encryption keys are required to access the Wi-Fi network \"%s\"."
+msgstr ""
+
+msgid "Wi-Fi Network Authentication"
+msgstr ""
+
+msgid "Enterprise Network"
+msgstr ""
+
+msgid "This network needs a user name and a certificate (WPA 802.1X). Set it up in the connection editor."
+msgstr ""
+
+msgid "Open Editor"
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "Forgetting %s"
+msgstr ""
+
+msgid "Forget \"%s\"? Its password and settings are removed; it will not connect by itself any more."
+msgstr ""
+
+msgid "Forget Network"
+msgstr ""
+
+msgid "Forget"
+msgstr ""
+
+msgid "The password of \"%s\" (empty for an open network)."
+msgstr ""
+
+msgid "Hidden Network"
+msgstr ""
+
+msgid "The name (SSID) of the hidden network:"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "Looking for networks..."
+msgstr ""
+
+msgid "%sScanning"
+msgstr ""
+
+msgid "%sTurning Wi-Fi on"
+msgstr ""
+
+msgid "%sTurning Wi-Fi off"
+msgstr ""
+
+msgid "Connecting %s"
+msgstr ""
+
+msgid "Could not keep the password for nmcli"
+msgstr ""
+
+msgid "The VPN \"%s\" asks for its password."
+msgstr ""
+
+msgid "VPN Authentication"
+msgstr ""
+
+msgid "Import VPN"
+msgstr ""
+
+msgid "Importing %s"
+msgstr ""
+
+msgid "Remove the VPN \"%s\" and its settings?"
+msgstr ""
+
+msgid "Remove VPN"
+msgstr ""
+
+msgid "Saved"
+msgstr ""
+
+msgid "Enterprise"
+msgstr ""
+
+msgid "Open"
+msgstr ""
+
+msgid "IPv4 address"
+msgstr ""
+
+msgid "Gateway"
+msgstr ""
+
+msgid "DNS"
+msgstr ""
+
+msgid "IPv6 address"
+msgstr ""
+
+msgid "Hardware address"
+msgstr ""
+
+msgid "Speed"
+msgstr ""
+
+msgid "No Wi-Fi adapter"
+msgstr ""
+
+msgid "Wi-Fi is off"
+msgstr ""
+
+msgid "No wired adapter"
+msgstr ""
+
+msgid "No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or make one in Advanced."
+msgstr ""
+
+msgid "NetworkManager is not running (nmcli did not answer)"
+msgstr ""
+
+msgid "Networking is turned off"
+msgstr ""
+
+msgid "Network Settings"
+msgstr ""
+
+msgid "Wi-Fi"
+msgstr ""
+
+msgid "Hidden..."
+msgstr ""
+
+msgid "Rescan"
+msgstr ""
+
+msgid "Wired"
+msgstr ""
+
+msgid "Import..."
+msgstr ""
+
+msgid "Advanced..."
+msgstr ""
+
+msgid "Every setting of every connection (nm-connection-editor)"
+msgstr ""
+
+msgid "Audio Mixer"
+msgstr ""
+
+msgid "Usage: %s\nThe volume in the Dock: the wheel turns the output up and down, the\nmiddle button mutes it, a click opens the mixer (outputs and inputs,\nthe default of each, the programs playing and recording, their volume,\nmute and device). Needs pactl (PulseAudio, or PipeWire's pulse server).\n"
+msgstr ""
+
+msgid "Audio"
+msgstr ""
+
+msgid "Usage: %s\nShows the charge of the battery, whether it charges, the time\nleft until it is full or empty, and whether mains power is on (AC).\nA click shows the time left in the large display instead, negative\nuntil the battery is empty (kept: ShowTime in WayBattery).\n"
+msgstr ""
+
+msgid "Battery"
+msgstr ""
+
+msgid "Usage: waybluetooth [--settings]\nBluetooth in the Dock: the rune (dim when off, amber while searching), the\ndevice connected, its battery or the state. A click opens the Bluetooth\nSettings (on/off, visible, the devices: set up, connect, disconnect,\nremove, search); the middle button turns Bluetooth on or off.\n  --settings  the settings alone, without a tile\nNeeds BlueZ's bluetoothctl.\n"
+msgstr ""
+
+msgid "Calendar"
+msgstr ""
+
+msgid "Usage: %s [--monday]\nThe day, its weekday, the month and the year in the Dock; a click\nopens the month: << < > >> or the arrow keys and Page Up / Page Down\ngo through months and years, the month's name or Home back to today.\n  --monday  weeks start on Monday (on Sunday otherwise)\n"
+msgstr ""
+
+msgid "waycalendar: unknown argument '%s'\n"
+msgstr ""
+
+msgid "Usage: %s [--seconds | --no-seconds]\nA clock dockapp: a dial and the time as HH:MM, or HH:MM:SS.\n  --seconds     show the seconds too (kept: ShowSeconds in WayClock)\n  --no-seconds  hours and minutes only\nA click on the dial shows it alone, and a click shows both again.\nClicks on the digits: the seconds, the digits alone, the digits alone\nwith the seconds, then both again without the seconds.\n"
+msgstr ""
+
+msgid "Clock"
+msgstr ""
+
+msgid "wayeyes: %s must be 1-32767, not '%s'\n"
+msgstr ""
+
+msgid "Usage: %s [--window [--width N] [--height N]]\nTwo eyes in the Dock that follow the pointer across the screen.\n  --window    in a window of their own instead\n  --width N   width of that window (default 512)\n  --height N  height of that window (default 384)\n"
+msgstr ""
+
+msgid "wayeyes: unknown argument '%s'\n"
+msgstr ""
+
+msgid "Eyes"
+msgstr ""
+
+msgid "ESC TO EXIT"
+msgstr ""
+
+msgid "Matrix"
+msgstr ""
+
+msgid "Usage: %s [-a] [-k] [-c cmd] [-cr cmd] [-sml | -med | -lrg]\ncmatrix's rain of \"The Matrix\" in wayclock's glyphs.\nA double click fills the screen with it; Escape leaves it.\n  -a       columns at their own speeds (cmatrix -a)\n  -k       characters change while they fall (cmatrix -k)\n  -c cmd   a command run on a double click instead\n  -cr cmd  command run on a double click of the right button\n  -sml     small glyphs\n  -med     medium glyphs (the default)\n  -lrg     large glyphs\n"
+msgstr ""
+
+msgid "waymatrix: no command given to %s\n"
+msgstr ""

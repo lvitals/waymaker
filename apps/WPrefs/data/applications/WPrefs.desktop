@@ -1,0 +1,51 @@
+[Desktop Entry]
+Type=Application
+Name=Waymaker Preferences
+Name[de]=Waymaker-Einstellungen
+Name[es]=Preferencias de Waymaker
+Name[fr]=Préférences de Waymaker
+Name[ja]=Waymaker の設定
+Name[pt_BR]=Preferências do Waymaker
+Comment=The preferences of Waymaker: windows, workspaces, menus, dock, keys
+Comment[de]=Die Einstellungen von Waymaker: Fenster, Arbeitsflächen, Menüs, Dock, Tasten
+Comment[es]=Las preferencias de Waymaker: ventanas, espacios de trabajo, menús, dock, teclas
+Comment[fr]=Les préférences de Waymaker : fenêtres, espaces de travail, menus, dock, touches
+Comment[ja]=Waymaker の設定: ウィンドウ、ワークスペース、メニュー、ドック、キー
+Comment[pt_BR]=As preferências do Waymaker: janelas, áreas de trabalho, menus, dock, teclas
+Exec=WPrefs
+Icon=WPrefs
+Categories=Settings;DesktopSettings;
+StartupWMClass=WPrefs
+Keywords=preferences;settings;appearance;theme;dock;workspaces;display;monitor;mouse;touchpad;touchscreen;keyboard;shortcuts;sound;language;about;
+Keywords[pt_BR]=preferências;configurações;aparência;tema;dock;áreas de trabalho;monitor;mouse;touchpad;tela de toque;teclado;atalhos;som;idioma;sobre;
+Actions=appearance;display;mouse;keyboard;shortcuts;about;
+
+[Desktop Action appearance]
+Name=Appearance
+Name[pt_BR]=Aparência
+Exec=WPrefs appearance
+
+[Desktop Action display]
+Name=Displays
+Name[pt_BR]=Monitores
+Exec=WPrefs display
+
+[Desktop Action mouse]
+Name=Mouse
+Name[pt_BR]=Mouse
+Exec=WPrefs mouse
+
+[Desktop Action keyboard]
+Name=Keyboard
+Name[pt_BR]=Teclado
+Exec=WPrefs keyboard
+
+[Desktop Action shortcuts]
+Name=Keyboard Shortcuts
+Name[pt_BR]=Atalhos de teclado
+Exec=WPrefs shortcuts
+
+[Desktop Action about]
+Name=About Waymaker
+Name[pt_BR]=Sobre o Waymaker
+Exec=WPrefs about

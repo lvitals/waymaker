@@ -1,0 +1,46 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: pt_BR\n"
+
+msgid "The authentication failed."
+msgstr "A autenticação falhou."
+
+msgid "The authentication was cancelled."
+msgstr "A autenticação foi cancelada."
+
+msgid "Sorry, that didn’t work. Please try again."
+msgstr "Desculpe, não funcionou. Tente novamente."
+
+msgid "The authentication could not be done."
+msgstr "Não foi possível fazer a autenticação."
+
+msgid "polkit's helper is not there: the authentication cannot be done."
+msgstr "O auxiliar do polkit não está instalado: não é possível autenticar."
+
+msgid "Checking…"
+msgstr "Verificando…"
+
+msgid "Authentication Required"
+msgstr "Autenticação necessária"
+
+msgid "Who authenticates"
+msgstr "Quem autentica"
+
+msgid "Authenticate"
+msgstr "Autenticar"
+
+msgid "Administrator"
+msgstr "Administrador"
+
+msgid "No one may authenticate for this."
+msgstr "Ninguém pode autenticar para isto."
+
+msgid "An application wants to do something that needs an administrator's permission."
+msgstr "Um programa quer fazer algo que precisa da permissão de um administrador."
+
+msgid "Too many authentications at once."
+msgstr "Autenticações demais ao mesmo tempo."
+
+msgid "Authenticating as"
+msgstr "Autenticando como"

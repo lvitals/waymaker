@@ -1,0 +1,663 @@
+/*
+ * load.c -- image file formats: detection, PNM/PAM, XPM and dispatch (JPEG in
+ * jpeg.c, lossless JPEG XL in jxl.c, lossy JPEG XL, WebP and others through
+ * convert.c)
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "rasterP.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+/* JPEG and lossless JPEG XL read here, the others through djxl or ImageMagick (convert.c) */
+static char *supportedFormats[] = { "PNG", "JPEG", "SVG", "PPM", "PGM", "PBM", "PAM", "XPM",
+				    "JXL", "WEBP", "AVIF", "HEIC", "GIF", "BMP", "TIFF", NULL };
+
+static int converted(const char *format)
+{
+	return strcmp(format, "JXL") == 0 || strcmp(format, "WEBP") == 0 || strcmp(format, "AVIF") == 0 ||
+		strcmp(format, "HEIC") == 0 || strcmp(format, "GIF") == 0 || strcmp(format, "BMP") == 0 ||
+		strcmp(format, "TIFF") == 0;
+}
+
+char **RSupportedFileFormats(void)
+{
+	return supportedFormats;
+}
+
+char *RGetImageFileFormat(const char *file)
+{
+	unsigned char buf[1024];
+	FILE *f = fopen(file, "rb");
+	size_t n;
+
+	if (f == NULL)
+		return NULL;
+	n = fread(buf, 1, sizeof(buf) - 1, f);
+	fclose(f);
+	buf[n] = 0;
+	if (n >= 8 && memcmp(buf, "\211PNG\r\n\032\n", 8) == 0)
+		return "PNG";
+	if (n >= 2 && buf[0] == 'P' && buf[1] >= '1' && buf[1] <= '7') {
+		switch (buf[1]) {
+		case '1': case '4': return "PBM";
+		case '2': case '5': return "PGM";
+		case '7': return "PAM";
+		default: return "PPM";
+		}
+	}
+	if (n >= 9 && memcmp(buf, "/* XPM */", 9) == 0)
+		return "XPM";
+	if (n >= 3 && buf[0] == 0xFF && buf[1] == 0xD8 && buf[2] == 0xFF)
+		return "JPEG";
+	if ((n >= 2 && buf[0] == 0xFF && buf[1] == 0x0A) ||
+	    (n >= 12 && memcmp(buf, "\0\0\0\x0CJXL \r\n\x87\n", 12) == 0))
+		return "JXL";
+	if (n >= 12 && memcmp(buf, "RIFF", 4) == 0 && memcmp(buf + 8, "WEBP", 4) == 0)
+		return "WEBP";
+	if (n >= 12 && memcmp(buf + 4, "ftyp", 4) == 0) {
+		if (memcmp(buf + 8, "avif", 4) == 0 || memcmp(buf + 8, "avis", 4) == 0)
+			return "AVIF";
+		if (memcmp(buf + 8, "heic", 4) == 0 || memcmp(buf + 8, "heix", 4) == 0 || memcmp(buf + 8, "mif1", 4) == 0)
+			return "HEIC";
+	}
+	if (n >= 6 && (memcmp(buf, "GIF87a", 6) == 0 || memcmp(buf, "GIF89a", 6) == 0))
+		return "GIF";
+	if (n >= 2 && buf[0] == 'B' && buf[1] == 'M')
+		return "BMP";
+	if (n >= 4 && (memcmp(buf, "II*\0", 4) == 0 || memcmp(buf, "MM\0*", 4) == 0))
+		return "TIFF";
+	{
+		/* SVG: XML (maybe after a BOM, a declaration and comments) whose root is svg */
+		const char *s = (const char *)buf;
+
+		if (n >= 3 && buf[0] == 0xEF && buf[1] == 0xBB && buf[2] == 0xBF)
+			s += 3;
+		while (*s && isspace((unsigned char)*s))
+			s++;
+		if (*s == '<' && strstr(s, "<svg"))
+			return "SVG";
+	}
+	return NULL;
+}
+
+RImage *RLoadImage(const char *file, int index)
+{
+	char *format;
+
+	if (index > 0) {
+		RErrorCode = RERR_BADINDEX;
+		return NULL;
+	}
+	format = RGetImageFileFormat(file);
+	if (format == NULL) {
+		FILE *f = fopen(file, "rb");
+
+		if (f == NULL) {
+			RErrorCode = RERR_OPEN;
+		} else {
+			fclose(f);
+			RErrorCode = RERR_BADFORMAT;
+		}
+		return NULL;
+	}
+	if (strcmp(format, "PNG") == 0)
+		return R_LoadPNG(file);
+	if (strcmp(format, "JPEG") == 0)
+		return R_LoadJPEG(file, 0, 0);
+	if (strcmp(format, "JXL") == 0) {
+		RImage *image = R_LoadJXL(file);
+
+		if (image || RErrorCode != RERR_BADFORMAT)
+			return image;
+	}
+	if (converted(format))
+		return R_LoadConverted(file, format);
+	if (strcmp(format, "SVG") == 0)
+		return RLoadSVG(file, 0, 0);
+	if (strcmp(format, "XPM") == 0)
+		return R_LoadXPM(file);
+	return R_LoadPNM(file);
+}
+
+RImage *RLoadImageAtSize(const char *file, int width, int height)
+{
+	return RLoadIconAtSize(file, width, height, NULL);
+}
+
+RImage *RLoadIconAtSize(const char *file, int width, int height, const RIconColors *colors)
+{
+	char *format = RGetImageFileFormat(file);
+
+	if (format && strcmp(format, "SVG") == 0)
+		return RLoadSVGWithColors(file, width, height, colors);
+	if (format && strcmp(format, "JPEG") == 0)
+		return R_LoadJPEG(file, width, height);	/* an eighth of it when that is enough */
+	return RLoadImage(file, 0);
+}
+
+int RSaveJPEG(RImage *image, const char *filename, int quality)
+{
+	return R_SaveJPEG(image, filename, quality);
+}
+
+int RSaveImage(RImage *image, const char *filename, const char *format)
+{
+	if (format == NULL || strcasecmp(format, "PNG") == 0)
+		return R_SavePNG(image, filename);
+	if (strcasecmp(format, "PPM") == 0 || strcasecmp(format, "PAM") == 0)
+		return R_SavePNM(image, filename);
+	if (strcasecmp(format, "XPM") == 0)
+		return R_SaveXPM(image, filename);
+	if (strcasecmp(format, "JPEG") == 0 || strcasecmp(format, "JPG") == 0)
+		return R_SaveJPEG(image, filename, 90);
+	RErrorCode = RERR_BADFORMAT;
+	return 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* PNM / PAM                                                          */
+/* ------------------------------------------------------------------ */
+
+static int pnmSkip(FILE *f)
+{
+	int c;
+
+	for (;;) {
+		c = fgetc(f);
+		if (c == '#') {
+			while (c != '\n' && c != EOF)
+				c = fgetc(f);
+		} else if (!isspace(c)) {
+			return c;
+		}
+	}
+}
+
+static int pnmInt(FILE *f, unsigned *value)
+{
+	int c = pnmSkip(f);
+	unsigned v = 0;
+
+	if (!isdigit(c))
+		return 0;
+	while (isdigit(c)) {
+		v = v * 10 + (unsigned)(c - '0');
+		if (v > 1000000)
+			return 0;
+		c = fgetc(f);
+	}
+	*value = v;
+	return 1;
+}
+
+static RImage *loadPAM(FILE *f)
+{
+	char line[128];
+	unsigned w = 0, h = 0, depth = 0, maxval = 255, x, y, k;
+	RImage *img;
+
+	while (fgets(line, sizeof(line), f)) {
+		if (line[0] == '#')
+			continue;
+		if (strncmp(line, "ENDHDR", 6) == 0)
+			break;
+		sscanf(line, "WIDTH %u", &w);
+		sscanf(line, "HEIGHT %u", &h);
+		sscanf(line, "DEPTH %u", &depth);
+		sscanf(line, "MAXVAL %u", &maxval);
+	}
+	if (w == 0 || h == 0 || depth < 1 || depth > 4 || maxval == 0 || maxval > 65535) {
+		RErrorCode = RERR_BADIMAGEFILE;
+		return NULL;
+	}
+	img = RCreateImage(w, h, depth == 2 || depth == 4);
+	if (img == NULL)
+		return NULL;
+	{
+		/* a row at a time; samples of two bytes (big-endian) past 255, as djxl writes them */
+		unsigned bytes = maxval > 255 ? 2 : 1, bpp = depth == 2 || depth == 4 ? 4 : 3;
+		size_t rowBytes = (size_t)w * depth * bytes;
+		unsigned char *row = malloc(rowBytes);
+
+		if (row == NULL) {
+			RReleaseImage(img);
+			RErrorCode = RERR_NOMEMORY;
+			return NULL;
+		}
+		for (y = 0; y < h; y++) {
+			unsigned char *out = img->data + (size_t)y * w * bpp;
+
+			if (fread(row, 1, rowBytes, f) != rowBytes) {
+				free(row);
+				RReleaseImage(img);
+				RErrorCode = RERR_READ;
+				return NULL;
+			}
+			for (x = 0; x < w; x++) {
+				unsigned s[4] = { 0, 0, 0, 255 };
+
+				for (k = 0; k < depth; k++) {
+					const unsigned char *p = row + ((size_t)x * depth + k) * bytes;
+					unsigned v = bytes == 2 ? (unsigned)(p[0] << 8 | p[1]) : p[0];
+
+					s[k] = maxval == 255 ? v : (v * 255u + maxval / 2) / maxval;
+				}
+				if (depth <= 2) {
+					out[0] = out[1] = out[2] = (unsigned char)s[0];
+					if (bpp == 4)
+						out[3] = (unsigned char)(depth == 2 ? s[1] : 255);
+				} else {
+					out[0] = (unsigned char)s[0];
+					out[1] = (unsigned char)s[1];
+					out[2] = (unsigned char)s[2];
+					if (bpp == 4)
+						out[3] = (unsigned char)(depth == 4 ? s[3] : 255);
+				}
+				out += bpp;
+			}
+		}
+		free(row);
+	}
+	return img;
+}
+
+RImage *R_LoadPNM(const char *file)
+{
+	FILE *f = fopen(file, "rb");
+	unsigned w, h, maxval = 1, x, y;
+	int kind;
+	RImage *img = NULL;
+
+	if (f == NULL) {
+		RErrorCode = RERR_OPEN;
+		return NULL;
+	}
+	if (fgetc(f) != 'P') {
+		fclose(f);
+		RErrorCode = RERR_BADFORMAT;
+		return NULL;
+	}
+	kind = fgetc(f) - '0';
+	if (kind == 7) {
+		img = loadPAM(f);
+		fclose(f);
+		return img;
+	}
+	if (kind < 1 || kind > 6 || !pnmInt(f, &w) || !pnmInt(f, &h) ||
+	    (kind != 1 && kind != 4 && (!pnmInt(f, &maxval) || maxval == 0 || maxval > 65535))) {
+		fclose(f);
+		RErrorCode = RERR_BADIMAGEFILE;
+		return NULL;
+	}
+	img = RCreateImage(w, h, 0);
+	if (img == NULL) {
+		fclose(f);
+		return NULL;
+	}
+
+	for (y = 0; y < h; y++) {
+		int bitBuf = 0, bits = 0;
+
+		for (x = 0; x < w; x++) {
+			unsigned v[3] = { 0, 0, 0 };
+			int k, n = (kind == 3 || kind == 6) ? 3 : 1;
+			RColor c;
+
+			for (k = 0; k < n; k++) {
+				if (kind == 4) {
+					if (bits == 0) {
+						bitBuf = fgetc(f);
+						bits = 8;
+					}
+					bits--;
+					v[k] = ((bitBuf >> bits) & 1) ? 0 : 255;
+				} else if (kind == 1) {
+					int ch = pnmSkip(f);
+
+					v[k] = ch == '1' ? 0 : 255;
+				} else if (kind <= 3) {
+					if (!pnmInt(f, &v[k]))
+						goto fail;
+					v[k] = v[k] * 255u / maxval;
+				} else if (maxval > 255) {
+					int hi = fgetc(f), lo = fgetc(f);
+
+					if (lo == EOF)
+						goto fail;
+					v[k] = (((unsigned)hi << 8) | (unsigned)lo) * 255u / maxval;
+				} else {
+					int ch = fgetc(f);
+
+					if (ch == EOF)
+						goto fail;
+					v[k] = (unsigned)ch * 255u / maxval;
+				}
+			}
+			if (n == 1)
+				v[1] = v[2] = v[0];
+			c.red = (unsigned char)v[0];
+			c.green = (unsigned char)v[1];
+			c.blue = (unsigned char)v[2];
+			c.alpha = 255;
+			ROperatePixel(img, RClearOperation, (int)x, (int)y, &c);
+		}
+	}
+	fclose(f);
+	return img;
+
+fail:
+	fclose(f);
+	RReleaseImage(img);
+	RErrorCode = RERR_READ;
+	return NULL;
+}
+
+int R_SavePNM(RImage *image, const char *file)
+{
+	FILE *f = fopen(file, "wb");
+	int ok = 1, x, y;
+
+	if (f == NULL) {
+		RErrorCode = RERR_OPEN;
+		return 0;
+	}
+	if (image->format == RRGBAFormat)
+		fprintf(f, "P7\nWIDTH %d\nHEIGHT %d\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n",
+			image->width, image->height);
+	else
+		fprintf(f, "P6\n%d %d\n255\n", image->width, image->height);
+	for (y = 0; y < image->height && ok; y++)
+		for (x = 0; x < image->width && ok; x++) {
+			RColor c;
+			unsigned char px[4];
+
+			RGetPixel(image, x, y, &c);
+			px[0] = c.red;
+			px[1] = c.green;
+			px[2] = c.blue;
+			px[3] = c.alpha;
+			if (fwrite(px, 1, (size_t)R_BPP(image), f) != (size_t)R_BPP(image))
+				ok = 0;
+		}
+	if (fclose(f) != 0)
+		ok = 0;
+	if (!ok)
+		RErrorCode = RERR_WRITE;
+	return ok;
+}
+
+/* ------------------------------------------------------------------ */
+/* XPM                                                                */
+/* ------------------------------------------------------------------ */
+
+typedef struct {
+	char *chars;
+	RColor color;
+} XPMColor;
+
+static int parseXPMColor(const char *spec, RColor *color)
+{
+	/* spec: "<key> <value> [<key> <value> ...]"; prefer the "c" key */
+	const char *keys[] = { "c", "g", "g4", "m", "s" };
+	char *copy = malloc(strlen(spec) + 1), *tok, *tokens[64];
+	int ntok = 0, k, i, ok = 0;
+
+	if (copy == NULL)
+		return 0;
+	strcpy(copy, spec);
+	for (tok = strtok(copy, " \t"); tok && ntok < 64; tok = strtok(NULL, " \t"))
+		tokens[ntok++] = tok;
+
+	for (k = 0; k < 5 && !ok; k++) {
+		for (i = 0; i + 1 < ntok; i++) {
+			if (strcmp(tokens[i], keys[k]) == 0) {
+				/* the value may be several words ("dark slate gray") */
+				char value[128];
+				int j;
+
+				value[0] = 0;
+				for (j = i + 1; j < ntok; j++) {
+					int isKey = strcmp(tokens[j], "c") == 0 || strcmp(tokens[j], "m") == 0 ||
+						strcmp(tokens[j], "g") == 0 || strcmp(tokens[j], "g4") == 0 ||
+						strcmp(tokens[j], "s") == 0;
+
+					if (isKey && j > i + 1)
+						break;
+					if (value[0])
+						strncat(value, " ", sizeof(value) - strlen(value) - 1);
+					strncat(value, tokens[j], sizeof(value) - strlen(value) - 1);
+				}
+				if (strcasecmp(value, "None") == 0 || strcasecmp(value, "transparent") == 0) {
+					color->red = color->green = color->blue = 0;
+					color->alpha = 0;
+					ok = 1;
+				} else if (RParseColor(value, color)) {
+					ok = 1;
+				}
+				break;
+			}
+		}
+	}
+	free(copy);
+	return ok;
+}
+
+static RImage *xpmFromLines(char **lines, int nlines)
+{
+	int w, h, ncolors, cpp, i, x, y;
+	XPMColor *colors;
+	RImage *img;
+
+	if (nlines < 1 || sscanf(lines[0], "%d %d %d %d", &w, &h, &ncolors, &cpp) != 4 ||
+	    w <= 0 || h <= 0 || ncolors <= 0 || cpp <= 0 || cpp > 8 || nlines < 1 + ncolors + h) {
+		RErrorCode = RERR_BADIMAGEFILE;
+		return NULL;
+	}
+	colors = calloc((size_t)ncolors, sizeof(XPMColor));
+	if (colors == NULL) {
+		RErrorCode = RERR_NOMEMORY;
+		return NULL;
+	}
+	for (i = 0; i < ncolors; i++) {
+		const char *line = lines[1 + i];
+
+		if ((int)strlen(line) < cpp || !parseXPMColor(line + cpp, &colors[i].color)) {
+			int k;
+
+			for (k = 0; k < i; k++)
+				free(colors[k].chars);
+			free(colors);
+			RErrorCode = RERR_BADIMAGEFILE;
+			return NULL;
+		}
+		colors[i].chars = malloc((size_t)cpp + 1);
+		memcpy(colors[i].chars, line, (size_t)cpp);
+		colors[i].chars[cpp] = 0;
+	}
+
+	img = RCreateImage((unsigned)w, (unsigned)h, 1);
+	if (img != NULL) {
+		for (y = 0; y < h; y++) {
+			const char *row = lines[1 + ncolors + y];
+			size_t rowLen = strlen(row);
+
+			for (x = 0; x < w; x++) {
+				const RColor *c = NULL;
+
+				if ((size_t)((x + 1) * cpp) <= rowLen) {
+					for (i = 0; i < ncolors; i++) {
+						if (memcmp(colors[i].chars, row + x * cpp, (size_t)cpp) == 0) {
+							c = &colors[i].color;
+							break;
+						}
+					}
+				}
+				if (c)
+					ROperatePixel(img, RClearOperation, x, y, c);
+			}
+		}
+	}
+	for (i = 0; i < ncolors; i++)
+		free(colors[i].chars);
+	free(colors);
+	return img;
+}
+
+RImage *RCreateImageFromXPMData(char **xpmData)
+{
+	int n = 0, w, h, ncolors, cpp;
+
+	if (xpmData == NULL || xpmData[0] == NULL ||
+	    sscanf(xpmData[0], "%d %d %d %d", &w, &h, &ncolors, &cpp) != 4) {
+		RErrorCode = RERR_BADIMAGEFILE;
+		return NULL;
+	}
+	n = 1 + ncolors + h;
+	return xpmFromLines(xpmData, n);
+}
+
+RImage *R_LoadXPM(const char *file)
+{
+	FILE *f = fopen(file, "rb");
+	char **lines = NULL, *buf = NULL;
+	int nlines = 0, cap = 0, i;
+	size_t blen = 0, bcap = 0;
+	int c, inString = 0, inComment = 0, prev = 0;
+	RImage *img;
+
+	if (f == NULL) {
+		RErrorCode = RERR_OPEN;
+		return NULL;
+	}
+	/* collect the C string literals of the file */
+	while ((c = fgetc(f)) != EOF) {
+		if (inComment) {
+			if (prev == '*' && c == '/')
+				inComment = 0;
+			prev = c;
+			continue;
+		}
+		if (!inString) {
+			if (prev == '/' && c == '*') {
+				inComment = 1;
+				prev = 0;
+				continue;
+			}
+			if (c == '"') {
+				inString = 1;
+				blen = 0;
+			}
+			prev = c;
+			continue;
+		}
+		if (c == '\\') {
+			c = fgetc(f);
+			if (c == EOF)
+				break;
+		} else if (c == '"') {
+			inString = 0;
+			if (nlines == cap) {
+				cap = cap ? cap * 2 : 64;
+				lines = realloc(lines, sizeof(char *) * (size_t)cap);
+			}
+			lines[nlines] = malloc(blen + 1);
+			memcpy(lines[nlines], buf ? buf : "", blen);
+			lines[nlines][blen] = 0;
+			nlines++;
+			prev = 0;
+			continue;
+		}
+		if (blen + 1 >= bcap) {
+			bcap = bcap ? bcap * 2 : 256;
+			buf = realloc(buf, bcap);
+		}
+		buf[blen++] = (char)c;
+	}
+	fclose(f);
+	free(buf);
+	img = xpmFromLines(lines, nlines);
+	for (i = 0; i < nlines; i++)
+		free(lines[i]);
+	free(lines);
+	return img;
+}
+
+int R_SaveXPM(RImage *image, const char *file)
+{
+	/* one character pair per distinct color, up to 92*92 colors */
+	static const char digits[] =
+		" .XoO+@#$%&*=-;:>,<1234567890qwertyuipasdfghjklzxcvbnmMNBVCZASDFGHJKLPIUYTREWQ!~^/()_`'][{}|";
+	int ndig = (int)strlen(digits);
+	unsigned long *palette = NULL;
+	int ncolors = 0, cap = 0, x, y, i, ok = 1;
+	FILE *f;
+
+	for (y = 0; y < image->height; y++)
+		for (x = 0; x < image->width; x++) {
+			RColor c;
+			unsigned long key;
+
+			RGetPixel(image, x, y, &c);
+			key = c.alpha < 128 ? 0xff000000UL :
+				((unsigned long)c.red << 16) | ((unsigned long)c.green << 8) | c.blue;
+			for (i = 0; i < ncolors; i++)
+				if (palette[i] == key)
+					break;
+			if (i == ncolors) {
+				if (ncolors >= ndig * ndig) {
+					free(palette);
+					RErrorCode = RERR_BADFORMAT;
+					return 0;
+				}
+				if (ncolors == cap) {
+					cap = cap ? cap * 2 : 64;
+					palette = realloc(palette, sizeof(unsigned long) * (size_t)cap);
+				}
+				palette[ncolors++] = key;
+			}
+		}
+
+	f = fopen(file, "w");
+	if (f == NULL) {
+		free(palette);
+		RErrorCode = RERR_OPEN;
+		return 0;
+	}
+	fprintf(f, "/* XPM */\nstatic char *image[] = {\n\"%d %d %d 2\",\n", image->width,
+		image->height, ncolors);
+	for (i = 0; i < ncolors; i++) {
+		if (palette[i] == 0xff000000UL)
+			fprintf(f, "\"%c%c c None\",\n", digits[i / ndig], digits[i % ndig]);
+		else
+			fprintf(f, "\"%c%c c #%06lx\",\n", digits[i / ndig], digits[i % ndig], palette[i]);
+	}
+	for (y = 0; y < image->height; y++) {
+		fputc('"', f);
+		for (x = 0; x < image->width; x++) {
+			RColor c;
+			unsigned long key;
+
+			RGetPixel(image, x, y, &c);
+			key = c.alpha < 128 ? 0xff000000UL :
+				((unsigned long)c.red << 16) | ((unsigned long)c.green << 8) | c.blue;
+			for (i = 0; i < ncolors; i++)
+				if (palette[i] == key)
+					break;
+			fputc(digits[i / ndig], f);
+			fputc(digits[i % ndig], f);
+		}
+		fprintf(f, "\"%s\n", y == image->height - 1 ? "" : ",");
+	}
+	fprintf(f, "};\n");
+	if (fclose(f) != 0)
+		ok = 0;
+	free(palette);
+	if (!ok)
+		RErrorCode = RERR_WRITE;
+	return ok;
+}

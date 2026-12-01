@@ -1,0 +1,57 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'>
+<defs>
+<linearGradient id='b' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#241c3e'/><stop offset='1' stop-color='#0d0a18'/></linearGradient>
+<linearGradient id='l' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ffffff' stop-opacity='0.22'/><stop offset='1' stop-color='#ffffff' stop-opacity='0'/></linearGradient>
+<linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#ff4d5a'/><stop offset='0.55' stop-color='#d0142c'/><stop offset='1' stop-color='#7d0a1a'/></linearGradient>
+<linearGradient id='n' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#3a2418'/><stop offset='1' stop-color='#1c110a'/></linearGradient>
+<linearGradient id='c' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#f4f6fa'/><stop offset='1' stop-color='#8d94a3'/></linearGradient>
+</defs>
+<rect width='96' height='96' fill='url(#b)'/>
+<!-- the stage lights -->
+<path d='M10 0L22 0L54 96L26 96Z' fill='url(#l)'/>
+<path d='M74 0L86 0L80 96L52 96Z' fill='url(#l)'/>
+<rect y='88' width='96' height='8' fill='#1a1430'/>
+<g transform='translate(38 45) rotate(30) scale(0.72) translate(-48 -40)'>
+<!-- the V: two wings, white binding -->
+<path d='M44 48L52 48L72 94C73 97 69 99 67 96L48 74L29 96C27 99 23 97 24 94Z' fill='url(#g)' stroke='#ffffff' stroke-width='1.6' stroke-linejoin='round'/>
+<path d='M45 51L28 91' stroke='#ffffff' stroke-width='1.6' stroke-opacity='0.45' stroke-linecap='round'/>
+<!-- the neck, its frets and inlays, the pointed head -->
+<rect x='44.5' y='2' width='7' height='52' fill='url(#n)'/>
+<path d='M44.5 9H51.5M44.5 16H51.5M44.5 23H51.5M44.5 30H51.5M44.5 37H51.5M44.5 44H51.5' stroke='#b9bec8' stroke-width='0.7'/>
+<circle cx='48' cy='19.5' r='0.9' fill='#f4f6fa'/><circle cx='48' cy='33.5' r='0.9' fill='#f4f6fa'/>
+<circle cx='48' cy='40.5' r='0.9' fill='#f4f6fa'/>
+<path d='M44 2L41 -14L48 -20L55 -14L52 2Z' fill='#141418' stroke='#ffffff' stroke-width='1' stroke-linejoin='round'/>
+<g fill='url(#c)'><circle cx='42' cy='-10' r='1.6'/><circle cx='42.6' cy='-4' r='1.6'/><circle cx='43.2' cy='1' r='1.4'/>
+<circle cx='54' cy='-10' r='1.6'/><circle cx='53.4' cy='-4' r='1.6'/><circle cx='52.8' cy='1' r='1.4'/></g>
+<!-- the pickups, the bridge, the tailpiece -->
+<rect x='42' y='55' width='12' height='5.5' rx='1' fill='#141418' stroke='url(#c)' stroke-width='0.8'/>
+<rect x='42' y='63' width='12' height='5.5' rx='1' fill='#141418' stroke='url(#c)' stroke-width='0.8'/>
+<g fill='#c9ced8'><circle cx='44.5' cy='57.7' r='0.6'/><circle cx='48' cy='57.7' r='0.6'/><circle cx='51.5' cy='57.7' r='0.6'/>
+<circle cx='44.5' cy='65.7' r='0.6'/><circle cx='48' cy='65.7' r='0.6'/><circle cx='51.5' cy='65.7' r='0.6'/></g>
+<rect x='42.5' y='70.5' width='11' height='2.4' rx='1' fill='url(#c)'/>
+<path d='M46 -12V72M48 -12V72M50 -12V72' stroke='#eef1f6' stroke-width='0.45'/>
+<!-- the knobs and the switch on the lower wing -->
+<g fill='url(#c)'><circle cx='61' cy='82' r='2'/><circle cx='65' cy='88' r='2'/><circle cx='57' cy='87' r='2'/></g>
+<path d='M33 78L30 74' stroke='url(#c)' stroke-width='1.6' stroke-linecap='round'/><circle cx='29.6' cy='73.4' r='1.2' fill='#f4f6fa'/>
+</g>
+<!-- the amplifier: a cabinet, its panel and knobs, the speaker behind the cloth -->
+<g>
+<rect x='56' y='50' width='36' height='40' rx='3' fill='#1b1b20'/>
+<rect x='56' y='50' width='36' height='40' rx='3' fill='none' stroke='#3a3a44' stroke-width='1'/>
+<rect x='59' y='53' width='30' height='8' rx='1.2' fill='#d9b45a'/>
+<g fill='#141418'><circle cx='63' cy='57' r='1.8'/><circle cx='68' cy='57' r='1.8'/><circle cx='73' cy='57' r='1.8'/><circle cx='78' cy='57' r='1.8'/></g>
+<circle cx='85' cy='57' r='1.3' fill='#ff3b3b'/>
+<rect x='59' y='63' width='30' height='24' rx='1.5' fill='#3b3530'/>
+<g stroke='#2a2521' stroke-width='0.7'><path d='M59 66H89M59 69H89M59 72H89M59 75H89M59 78H89M59 81H89M59 84H89'/></g>
+<circle cx='74' cy='75' r='9' fill='#1e1b18' fill-opacity='0.55'/>
+<circle cx='74' cy='75' r='3.4' fill='#141210' fill-opacity='0.7'/>
+<path d='M56 53V50H59M92 53V50H89M56 87V90H59M92 87V90H89' stroke='url(#c)' stroke-width='2' fill='none'/>
+<path d='M66 49C66 46 82 46 82 49' stroke='#141418' stroke-width='2' fill='none'/>
+</g>
+<!-- the cable, coiled, from the guitar to the amplifier -->
+<path d='M30 84C30 92 40 93 46 91C50 89.6 48 86.6 45.6 87.6C43.4 88.6 45 92 50 92C53 92 55 90 56 88' stroke='#141418' stroke-width='2' fill='none' stroke-linecap='round'/>
+<path d='M30 84C30 92 40 93 46 91' stroke='#4a4a56' stroke-width='0.6' fill='none' stroke-linecap='round'/>
+<rect x='54.6' y='86.6' width='2.6' height='2' rx='0.6' fill='url(#c)'/>
+<!-- a glint -->
+<path d='M78 14L79.4 18L83.4 19.4L79.4 20.8L78 24.8L76.6 20.8L72.6 19.4L76.6 18Z' fill='#ffffff' fill-opacity='0.9'/>
+</svg>

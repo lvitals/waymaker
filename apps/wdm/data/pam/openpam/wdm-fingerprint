@@ -1,0 +1,6 @@
+# wdm: signing in with a fingerprint (fprintd from the ports/pkgsrc)
+
+auth		required	pam_fprintd.so
+account		include		system
+session		include		system
+password	required	pam_deny.so

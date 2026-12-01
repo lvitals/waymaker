@@ -1,0 +1,49 @@
+{
+  MenuTitleBack = (mvgradient, "#18191f", "#474967", "#413b6d");
+  FTitleColor = "#ffffff";
+  MenuDisabledColor = "#999999";
+  IconTitleBack = "#18191f";
+  FTitleBack = (
+    mdgradient,
+    "#18191f",
+    "#939abd",
+    "#616185",
+    "#616185",
+    "#5f5f83",
+    "#555575",
+    "#59597a",
+    "#555575",
+    "#939abd"
+  );
+  ClipTitleColor = white;
+  HighlightColor = "#8089b2";
+  MenuTextBack = (mhgradient, "#384246", "#707080", "#4a4a61");
+  CClipTitleColor = gray60;
+  MenuStyle = flat;
+  ResizebarBack = (solid, "#989aa6");
+  IconTitleColor = white;
+  TitleJustify = center;
+  MenuTextColor = "#ffffff";
+  MenuTextExtendSpace = 0;
+  IconBack = (
+    mdgradient,
+    gray40,
+    "#6d6aa4",
+    "#564e8c",
+    "#41436c",
+    "#464771",
+    "#595090"
+  );
+  PTitleBack = (mhgradient, "#5a5c66", "rgb:70/72/7e", "rgb:45/47/4e");
+  MenuTitleColor = "#e8fd00";
+  UTitleColor = "#333333";
+  UTitleBack = (mhgradient, "#989aa6", "#9fa1b5", "#86879b");
+  WindowTitleExtendSpace = 0;
+  NormalCursor = (builtin, left_ptr);
+  PTitleColor = "#ffffff";
+  MenuTitleExtendSpace = 0;
+  WorkspaceBack = (solid, "#505075");
+  HighlightTextColor = "#000000";
+  WidgetSelectedColor = "#596292";
+  WidgetSelectedTextColor = "#ffffff";
+}

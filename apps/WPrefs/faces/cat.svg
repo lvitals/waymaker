@@ -1,0 +1,41 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'>
+<defs>
+<linearGradient id='b' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#8fd67a'/><stop offset='1' stop-color='#4fa648'/></linearGradient>
+<linearGradient id='f' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#3a3d45'/><stop offset='1' stop-color='#16171b'/></linearGradient>
+<linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ffffff'/><stop offset='1' stop-color='#e3e8ee'/></linearGradient>
+<linearGradient id='m' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#ff9a3c'/><stop offset='1' stop-color='#e8661c'/></linearGradient>
+<linearGradient id='e' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#f6e05a'/><stop offset='1' stop-color='#b8d83a'/></linearGradient>
+</defs>
+<rect width='96' height='96' fill='url(#b)'/>
+<!-- the shirt: shoulders, short sleeves open at the bottom -->
+<path d='M14 96V78C14 66 26 58 48 58C70 58 82 66 82 78V96Z' fill='url(#s)'/>
+<path d='M14 78C14 70 18 66 24 64L30 82H16Z' fill='#f1f4f7'/>
+<path d='M82 78C82 70 78 66 72 64L66 82H80Z' fill='#f1f4f7'/>
+<path d='M16 82H30M66 82H80' stroke='#c9d1db' stroke-width='1.6' stroke-linecap='round'/>
+<!-- the head, low on the shoulders -->
+<path d='M24 12L37 24L28 31Z' fill='url(#f)'/><path d='M72 12L59 24L68 31Z' fill='url(#f)'/>
+<path d='M27 17L34 25L30 28Z' fill='#7a5560'/><path d='M69 17L62 25L66 28Z' fill='#7a5560'/>
+<ellipse cx='48' cy='40' rx='25' ry='21' fill='url(#f)'/>
+<path d='M38 58C42 61 54 61 58 58' fill='none' stroke='#c9d1db' stroke-width='2'/>
+<!-- eyes narrowed, the lids slanting down to the nose: cold, piercing, up to something -->
+<path d='M31 38.5C33 36.5 42 37 45.5 40.5C42 43.5 34 43.5 31 38.5Z' fill='url(#e)'/>
+<path d='M65 38.5C63 36.5 54 37 50.5 40.5C54 43.5 62 43.5 65 38.5Z' fill='url(#e)'/>
+<ellipse cx='39' cy='40.6' rx='0.9' ry='2.6' fill='#0c0d10'/><ellipse cx='57' cy='40.6' rx='0.9' ry='2.6' fill='#0c0d10'/>
+<path d='M30 36.5L46.5 39.5L46.5 33H30Z' fill='url(#f)'/>
+<path d='M66 36.5L49.5 39.5L49.5 33H66Z' fill='url(#f)'/>
+<path d='M30 36.6L46.6 39.8M66 36.6L49.4 39.8' stroke='#0a0a0c' stroke-width='1.8' stroke-linecap='round'/>
+<path d='M31.5 42.4C35 44 41 44 45 41.4M64.5 42.4C61 44 55 44 51 41.4' stroke='#0a0a0c' stroke-width='1' fill='none' stroke-linecap='round'/>
+<circle cx='40.2' cy='39.8' r='0.6' fill='#ffffff'/><circle cx='58.2' cy='39.8' r='0.6' fill='#ffffff'/>
+<path d='M45.6 47H50.4L48 49.8Z' fill='#d98a9c'/>
+<path d='M48 49.8V51.2M48 51.2C46.6 52.4 45.4 52.4 44.6 51.8M48 51.2C50.4 53.4 53.6 53 55.4 50.6' stroke='#6b6f78' stroke-width='1.3' fill='none' stroke-linecap='round'/>
+<path d='M33 47H21M33 50H22M63 47H75M63 50H74' stroke='#9aa0aa' stroke-width='1.2' stroke-linecap='round'/>
+<!-- the mug, its steam -->
+<path d='M42 64C40 67 44 68 42 71M48 63C46 66 50 67 48 70' stroke='#9aa6b4' stroke-width='1.8' fill='none' stroke-linecap='round'/>
+<path d='M58 76C66 76 66 87 58 87' fill='none' stroke='#e8661c' stroke-width='3.5'/>
+<path d='M36 73H60L58 91C58 93 38 93 38 91Z' fill='url(#m)'/>
+<ellipse cx='48' cy='73' rx='12' ry='2.6' fill='#6b3f1d'/>
+<!-- the arms, up from under the sleeves to the mug -->
+<path d='M19 82C20 90 30 90 38 84' stroke='url(#f)' stroke-width='8' fill='none' stroke-linecap='round'/>
+<path d='M77 82C76 90 66 90 60 85' stroke='url(#f)' stroke-width='8' fill='none' stroke-linecap='round'/>
+<ellipse cx='38.5' cy='82' rx='5' ry='4.5' fill='#26282e'/><ellipse cx='59' cy='83' rx='4.5' ry='4.2' fill='#26282e'/>
+</svg>

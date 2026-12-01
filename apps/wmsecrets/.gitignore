@@ -1,0 +1,9 @@
+# binary
+/wmsecrets
+
+# generated translation catalog
+/catalog.c
+
+# tests
+/tests/test_store
+/tests/test_service

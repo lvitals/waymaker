@@ -1,0 +1,116 @@
+# The categories of WPrefs' Default Applications, a group each, in this order.
+# WPrefs copies this file to $XDG_CONFIG_HOME/waymaker/WMDefaultApps when a
+# category is added, changed or removed.
+# The categories here are never removed, nor are their types: those the user
+# adds to them, and the categories the user makes, are.
+#
+#   Name         shown, Name[pt_BR]... in other languages
+#   Icon         of the icon theme: the first of the list it has
+#                (none of them: the icon of its type, Main or the first MimeType)
+#   MimeType     what the program chosen becomes the default of: types and
+#                x-scheme-handler/..., always; image/*, those it says it opens
+#   Main         the type whose default is shown as the category's program
+#   Categories   only programs of one of these are listed
+#   Keywords     programs with one of these are listed (without MimeType)
+#   Kind         Terminal (xdg-terminals.list), Screenshot (the capture keys)
+#   Default      the program of Waymaker, for Default Page
+
+[web]
+Name=Web
+Name[de]=Web
+Name[es]=Web
+Name[fr]=Web
+Name[he]=אינטרנט
+Name[ja]=ウェブ
+Icon=web-browser
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;application/xhtml+xml;x-scheme-handler/about;x-scheme-handler/unknown;
+Main=x-scheme-handler/http
+Categories=WebBrowser;
+
+[mail]
+Name=Mail
+Name[de]=E-Mail
+Name[es]=Correo
+Name[fr]=Courriel
+Name[he]=דואר
+Name[ja]=メール
+Name[pt_BR]=Correio
+Icon=internet-mail;emblem-mail;mail-unread;message-rfc822;mail-mark-unread;
+MimeType=x-scheme-handler/mailto;message/rfc822;
+Main=x-scheme-handler/mailto
+Categories=Email;
+
+[music]
+Name=Music
+Name[de]=Musik
+Name[es]=Música
+Name[fr]=Musique
+Name[he]=מוזיקה
+Name[ja]=音楽
+Name[pt_BR]=Música
+Icon=multimedia-audio-player;audio-x-generic;
+MimeType=audio/*;
+Main=audio/mpeg
+Categories=Audio;AudioVideo;Music;Player;
+
+[video]
+Name=Video
+Name[de]=Video
+Name[es]=Vídeo
+Name[fr]=Vidéo
+Name[he]=וידאו
+Name[ja]=ビデオ
+Name[pt_BR]=Vídeo
+Icon=multimedia-video-player;video-x-generic;
+MimeType=video/*;
+Main=video/mp4
+Categories=Video;AudioVideo;Player;TV;
+
+[photos]
+Name=Photos
+Name[de]=Fotos
+Name[es]=Fotos
+Name[fr]=Photos
+Name[he]=תמונות
+Name[ja]=写真
+Name[pt_BR]=Fotos
+Icon=multimedia-photo-viewer;image-x-generic;
+MimeType=image/*;
+Main=image/jpeg
+Categories=Graphics;Photography;Viewer;
+
+[terminal]
+Name=Terminal
+Name[he]=מסוף
+Name[ja]=端末
+Icon=utilities-terminal
+Kind=Terminal
+Categories=TerminalEmulator;
+Default=wterm.desktop
+
+[files]
+Name=Files
+Name[de]=Dateien
+Name[es]=Archivos
+Name[fr]=Fichiers
+Name[he]=קבצים
+Name[ja]=ファイル
+Name[pt_BR]=Arquivos
+Icon=system-file-manager
+MimeType=inode/directory;
+Main=inode/directory
+Categories=FileManager;
+Default=wmfiles.desktop
+
+[screenshot]
+Name=Screenshot
+Name[de]=Bildschirmfoto
+Name[es]=Captura de pantalla
+Name[fr]=Capture d'écran
+Name[he]=צילום מסך
+Name[ja]=スクリーンショット
+Name[pt_BR]=Captura de tela
+Icon=applets-screenshooter
+Kind=Screenshot
+Keywords=screenshot;
+Default=wmshot.desktop

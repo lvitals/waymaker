@@ -1,0 +1,570 @@
+# Hebrew translation of apps.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: apps\n"
+"Language: he\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "NONE"
+msgstr ""
+
+msgid "AUDIO MIXER"
+msgstr ""
+
+msgid "NO SOUND SERVER"
+msgstr ""
+
+msgid "OUTPUT"
+msgstr ""
+
+msgid "INPUT"
+msgstr ""
+
+msgid "PLAYING"
+msgstr ""
+
+msgid "RECORDING"
+msgstr ""
+
+msgid "Headset"
+msgstr "אוזניות עם מיקרופון"
+
+msgid "Headphones"
+msgstr "אוזניות"
+
+msgid "Speaker"
+msgstr "רמקול"
+
+msgid "Mouse"
+msgstr "עכבר"
+
+msgid "Keyboard"
+msgstr "מקלדת"
+
+msgid "Game controller"
+msgstr "בקר משחק"
+
+msgid "Tablet"
+msgstr "לוח ציור"
+
+msgid "Phone"
+msgstr "טלפון"
+
+msgid "Computer"
+msgstr "מחשב"
+
+msgid "Display"
+msgstr "צג"
+
+msgid "Printer"
+msgstr "מדפסת"
+
+msgid "Camera"
+msgstr "מצלמה"
+
+msgid "Network"
+msgstr "רשת"
+
+msgid "Modem"
+msgstr "מודם"
+
+msgid "Device"
+msgstr "התקן"
+
+msgid "Wait: %s"
+msgstr "המתנה: %s"
+
+msgid "bluetoothctl could not be run"
+msgstr "לא ניתן היה להריץ את bluetoothctl"
+
+msgid "Done"
+msgstr "בוצע"
+
+msgid "It did not work: %s"
+msgstr "זה לא עבד: %s"
+
+msgid "%sTurning Bluetooth on"
+msgstr "%sהפעלת Bluetooth"
+
+msgid "%sTurning Bluetooth off"
+msgstr "%sכיבוי Bluetooth"
+
+msgid "%sMaking it visible"
+msgstr "%sהפיכה לגלוי"
+
+msgid "%sHiding it"
+msgstr "%sהסתרה"
+
+msgid "Search stopped"
+msgstr "החיפוש הופסק"
+
+msgid "Searching for devices..."
+msgstr "מחפש התקנים..."
+
+msgid "Connected to %s"
+msgstr "מחובר אל %s"
+
+msgid "Could not connect: %s"
+msgstr "לא ניתן היה להתחבר: %s"
+
+msgid "Connecting to %s"
+msgstr "מתחבר אל %s"
+
+msgid "Could not set it up: %s"
+msgstr "לא ניתן היה להגדיר: %s"
+
+msgid "Setting up %s"
+msgstr "מגדיר את %s"
+
+msgid "Disconnecting %s"
+msgstr "מנתק את %s"
+
+msgid "Removing %s"
+msgstr "מסיר את %s"
+
+msgid "Remove \"%s\"? It will have to be set up again to be used."
+msgstr "להסיר את \"%s\"? יהיה צורך להגדיר אותו שוב כדי להשתמש בו."
+
+msgid "Remove Device"
+msgstr "הסרת התקן"
+
+msgid "Remove"
+msgstr "הסרה"
+
+msgid "Cancel"
+msgstr "ביטול"
+
+msgid "Connected   %d%%"
+msgstr "מחובר   %d%%"
+
+msgid "Connected"
+msgstr "מחובר"
+
+msgid "Not connected"
+msgstr "לא מחובר"
+
+msgid "Not set up"
+msgstr "לא מוגדר"
+
+msgid "No devices yet. Put the device in pairing mode, then Search."
+msgstr "עדיין אין התקנים. יש להעביר את ההתקן למצב צימוד, ואז ללחוץ על חיפוש."
+
+msgid "     Battery  %d%%"
+msgstr "     סוללה  %d%%"
+
+msgid "%s  (%s)\nAddress  %s%s\n%s%s%s"
+msgstr "%s  (%s)\nכתובת  %s%s\n%s%s%s"
+
+msgid "Paired"
+msgstr "מצומד"
+
+msgid "Not paired"
+msgstr "לא מצומד"
+
+msgid ", trusted"
+msgstr ", מהימן"
+
+msgid ", blocked"
+msgstr ", חסום"
+
+msgid "No Bluetooth adapter (or bluetoothd not running)"
+msgstr "אין מתאם Bluetooth (או ש־bluetoothd אינו פועל)"
+
+msgid "bluetoothctl is not installed (BlueZ)"
+msgstr "bluetoothctl אינו מותקן (BlueZ)"
+
+msgid "Visible"
+msgstr "גלוי"
+
+msgid "Visible as \"%s\""
+msgstr "גלוי בשם \"%s\""
+
+msgid "Off (blocked by a key or airplane mode)"
+msgstr "כבוי (חסום על ידי מקש או מצב טיסה)"
+
+msgid "Off"
+msgstr "כבוי"
+
+msgid "On"
+msgstr "פועל"
+
+msgid "Set Up"
+msgstr "הגדרה"
+
+msgid "Connect"
+msgstr "התחברות"
+
+msgid "Stop"
+msgstr "עצירה"
+
+msgid "Search"
+msgstr "חיפוש"
+
+msgid "Bluetooth Settings"
+msgstr "הגדרות Bluetooth"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Other devices can find this computer while it is on"
+msgstr "התקנים אחרים יכולים למצוא את המחשב הזה כל עוד זה פועל"
+
+msgid "Devices"
+msgstr "התקנים"
+
+msgid "Disconnect"
+msgstr "ניתוק"
+
+msgid "Look for devices in pairing mode for %s seconds"
+msgstr "חיפוש התקנים במצב צימוד במשך %s שניות"
+
+msgid "Close"
+msgstr "סגירה"
+
+msgid "CPU"
+msgstr "מעבד"
+
+msgid "The CPU in the Dock: the total use a while back, a bar for each core, the\ntotal in digits (amber from 60%, red from 85%). A click opens the CPU's\nwindow: its model, load, tasks, uptime and temperature, every core with its\nuse and clock, and the programs that use the most CPU."
+msgstr "המעבד במעגן: השימוש הכולל לאורך זמן, פס לכל ליבה, והסך\nבספרות (ענבר מ־60%, אדום מ־85%). לחיצה פותחת את חלון\nהמעבד: הדגם, העומס, המשימות, זמן הפעולה והטמפרטורה, כל ליבה עם\nהשימוש והתדר שלה, והתוכניות שמשתמשות הכי הרבה במעבד."
+
+msgid "Memory"
+msgstr "זיכרון"
+
+msgid "Memory in the Dock: RAM (used, buffers, cache) and swap as bars, used of\nall, the use in digits. A click opens the memory's window: every part of\nit, swap, the use a while back, and the programs that hold the most."
+msgstr "הזיכרון במעגן: RAM (בשימוש, מאגרים, מטמון) ו־swap כפסים, השימוש מתוך\nהכול, והשימוש בספרות. לחיצה פותחת את חלון הזיכרון: כל חלק\nשלו, ה־swap, השימוש לאורך זמן, והתוכניות שמחזיקות הכי הרבה."
+
+msgid "The network in the Dock: received (cyan) and sent (amber) on the interface\nof the default route, their rates, its name. A click opens the network's\nwindow: every interface (state, Wi-Fi network and signal, address, link\nspeed, traffic now and since boot) and the programs with connections open.\nThe middle button opens the Network Settings (Wi-Fi, wired, VPN through\nNetworkManager's nmcli); --settings [wired|vpn] opens them alone."
+msgstr "הרשת במעגן: התקבל (ציאן) ונשלח (ענבר) בממשק\nשל נתיב ברירת המחדל, הקצבים שלהם, ושמו. לחיצה פותחת את חלון\nהרשת: כל ממשק (מצב, רשת Wi-Fi ואות, כתובת, מהירות\nקישור, תעבורה כעת ומאז האתחול) והתוכניות עם חיבורים פתוחים.\nהכפתור האמצעי פותח את הגדרות הרשת (Wi-Fi, קווית, VPN דרך\nnmcli של NetworkManager); ‏--settings [wired|vpn] פותח אותן בלבד."
+
+msgid "NOT PERMITTED: ANOTHER USER OWNS IT"
+msgstr ""
+
+msgid "Usage: %s [--interval SECS]\n%s\nIn the window Up and Down (or a click) choose a program, K kills it\n(SIGKILL to all its processes, asked first).\n  --interval SECS  how often it reads (1)\n"
+msgstr "שימוש: %s [--interval SECS]\n%s\nבחלון, למעלה ולמטה (או לחיצה) בוחרים תוכנית, K הורג אותה\n(SIGKILL לכל התהליכים שלה, אחרי שאלה).\n  --interval SECS  כל כמה זמן לקרוא (1)\n"
+
+msgid "%s: cannot read /proc (this system has no Linux /proc)\n"
+msgstr "%s: לא ניתן לקרוא את ‎/proc (אין במערכת זו ‎/proc של Linux)\n"
+
+msgid "PROGRAM"
+msgstr ""
+
+msgid "LISTEN"
+msgstr ""
+
+msgid "PROC"
+msgstr ""
+
+msgid "NO OPEN CONNECTIONS"
+msgstr ""
+
+msgid "LOAD %.2f %.2f %.2f"
+msgstr ""
+
+msgid "TASKS %d/%d"
+msgstr ""
+
+msgid "UP %s"
+msgstr ""
+
+msgid "TOTAL %.0f%%"
+msgstr ""
+
+msgid "USED"
+msgstr ""
+
+msgid "BUFFERS"
+msgstr ""
+
+msgid "CACHE"
+msgstr ""
+
+msgid "FREE"
+msgstr ""
+
+msgid "AVAILABLE"
+msgstr ""
+
+msgid "SHARED"
+msgstr ""
+
+msgid "MEMORY %s"
+msgstr ""
+
+msgid "USED %.0f%%"
+msgstr ""
+
+msgid "NETWORK"
+msgstr ""
+
+msgid "ROUTE"
+msgstr ""
+
+msgid "NO ADDRESS"
+msgstr ""
+
+msgid "LINK %dM"
+msgstr ""
+
+msgid "TOTAL %s/%s"
+msgstr ""
+
+msgid "NO NETWORK INTERFACES"
+msgstr ""
+
+msgid "YES"
+msgstr ""
+
+msgid "NO"
+msgstr ""
+
+msgid "SEND SIGNAL: "
+msgstr ""
+
+msgid "TO PID: "
+msgstr ""
+
+msgid "Disconnected"
+msgstr "מנותק"
+
+msgid "Unavailable"
+msgstr "לא זמין"
+
+msgid "Not managed by NetworkManager"
+msgstr "לא מנוהל על ידי NetworkManager"
+
+msgid "Disconnecting"
+msgstr "מתנתק"
+
+msgid "Connecting"
+msgstr "מתחבר"
+
+msgid "Connected (externally)"
+msgstr "מחובר (מבחוץ)"
+
+msgid "Connected (no Internet)"
+msgstr "מחובר (ללא אינטרנט)"
+
+msgid "Connected (local only)"
+msgstr "מחובר (מקומי בלבד)"
+
+msgid "Cable unplugged"
+msgstr "הכבל מנותק"
+
+msgid "it did not work"
+msgstr "זה לא עבד"
+
+msgid "%s asks for its password"
+msgstr "%s מבקשת את הסיסמה שלה"
+
+msgid "Could not save the password: %s"
+msgstr "לא ניתן היה לשמור את הסיסמה: %s"
+
+msgid "Cancelled"
+msgstr "בוטל"
+
+msgid "Passwords or encryption keys are required to access the Wi-Fi network \"%s\"."
+msgstr "נדרשות סיסמאות או מפתחות הצפנה כדי לגשת לרשת ה־Wi-Fi \"%s\"."
+
+msgid "Wi-Fi Network Authentication"
+msgstr "אימות רשת Wi-Fi"
+
+msgid "Enterprise Network"
+msgstr "רשת ארגונית"
+
+msgid "This network needs a user name and a certificate (WPA 802.1X). Set it up in the connection editor."
+msgstr "רשת זו דורשת שם משתמש ותעודה (WPA 802.1X). יש להגדיר אותה בעורך החיבורים."
+
+msgid "Open Editor"
+msgstr "פתיחת העורך"
+
+msgid "OK"
+msgstr "אישור"
+
+msgid "Forgetting %s"
+msgstr "שוכח את %s"
+
+msgid "Forget \"%s\"? Its password and settings are removed; it will not connect by itself any more."
+msgstr "לשכוח את \"%s\"? הסיסמה וההגדרות שלה יוסרו; היא לא תתחבר עוד מעצמה."
+
+msgid "Forget Network"
+msgstr "שכחת רשת"
+
+msgid "Forget"
+msgstr "שכחה"
+
+msgid "The password of \"%s\" (empty for an open network)."
+msgstr "הסיסמה של \"%s\" (ריקה עבור רשת פתוחה)."
+
+msgid "Hidden Network"
+msgstr "רשת מוסתרת"
+
+msgid "The name (SSID) of the hidden network:"
+msgstr "השם (SSID) של הרשת המוסתרת:"
+
+msgid "Next"
+msgstr "הבא"
+
+msgid "Looking for networks..."
+msgstr "מחפש רשתות..."
+
+msgid "%sScanning"
+msgstr "%sסריקה"
+
+msgid "%sTurning Wi-Fi on"
+msgstr "%sהפעלת Wi-Fi"
+
+msgid "%sTurning Wi-Fi off"
+msgstr "%sכיבוי Wi-Fi"
+
+msgid "Connecting %s"
+msgstr "מתחבר אל %s"
+
+msgid "Could not keep the password for nmcli"
+msgstr "לא ניתן היה לשמור את הסיסמה עבור nmcli"
+
+msgid "The VPN \"%s\" asks for its password."
+msgstr "ה־VPN \"%s\" מבקש את הסיסמה שלו."
+
+msgid "VPN Authentication"
+msgstr "אימות VPN"
+
+msgid "Import VPN"
+msgstr "ייבוא VPN"
+
+msgid "Importing %s"
+msgstr "מייבא את %s"
+
+msgid "Remove the VPN \"%s\" and its settings?"
+msgstr "להסיר את ה־VPN \"%s\" ואת ההגדרות שלו?"
+
+msgid "Remove VPN"
+msgstr "הסרת VPN"
+
+msgid "Saved"
+msgstr "שמורה"
+
+msgid "Enterprise"
+msgstr "ארגונית"
+
+msgid "Open"
+msgstr "פתוחה"
+
+msgid "IPv4 address"
+msgstr "כתובת IPv4"
+
+msgid "Gateway"
+msgstr "שער"
+
+msgid "DNS"
+msgstr "DNS"
+
+msgid "IPv6 address"
+msgstr "כתובת IPv6"
+
+msgid "Hardware address"
+msgstr "כתובת חומרה"
+
+msgid "Speed"
+msgstr "מהירות"
+
+msgid "No Wi-Fi adapter"
+msgstr "אין מתאם Wi-Fi"
+
+msgid "Wi-Fi is off"
+msgstr "ה־Wi-Fi כבוי"
+
+msgid "No wired adapter"
+msgstr "אין מתאם קווי"
+
+msgid "No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or make one in Advanced."
+msgstr "עדיין אין VPN. אפשר לייבא קובץ OpenVPN ‏(.ovpn) או WireGuard ‏(.conf), או ליצור אחד במתקדם."
+
+msgid "NetworkManager is not running (nmcli did not answer)"
+msgstr "NetworkManager אינו פועל (nmcli לא ענה)"
+
+msgid "Networking is turned off"
+msgstr "הרשת כבויה"
+
+msgid "Network Settings"
+msgstr "הגדרות רשת"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Hidden..."
+msgstr "מוסתרת..."
+
+msgid "Rescan"
+msgstr "סריקה מחדש"
+
+msgid "Wired"
+msgstr "קווית"
+
+msgid "Import..."
+msgstr "ייבוא..."
+
+msgid "Advanced..."
+msgstr "מתקדם..."
+
+msgid "Every setting of every connection (nm-connection-editor)"
+msgstr "כל הגדרה של כל חיבור (nm-connection-editor)"
+
+msgid "Audio Mixer"
+msgstr "מערבל שמע"
+
+msgid "Usage: %s\nThe volume in the Dock: the wheel turns the output up and down, the\nmiddle button mutes it, a click opens the mixer (outputs and inputs,\nthe default of each, the programs playing and recording, their volume,\nmute and device). Needs pactl (PulseAudio, or PipeWire's pulse server).\n"
+msgstr "שימוש: %s\nעוצמת הקול במעגן: הגלגלת מגבירה ומנמיכה את הפלט, הכפתור\nהאמצעי משתיק אותו, לחיצה פותחת את המערבל (פלטים וקלטים,\nברירת המחדל של כל אחד, התוכניות שמנגנות ומקליטות, עוצמתן,\nהשתקה והתקן). דורש pactl ‏(PulseAudio, או שרת ה־pulse של PipeWire).\n"
+
+msgid "Audio"
+msgstr "שמע"
+
+msgid "Usage: %s\nShows the charge of the battery, whether it charges, the time\nleft until it is full or empty, and whether mains power is on (AC).\nA click shows the time left in the large display instead, negative\nuntil the battery is empty (kept: ShowTime in WayBattery).\n"
+msgstr "שימוש: %s\nמציג את טעינת הסוללה, האם היא נטענת, הזמן\nשנותר עד שתתמלא או תתרוקן, והאם החשמל מחובר (AC).\nלחיצה מציגה במקום זאת את הזמן שנותר בתצוגה הגדולה, שלילי\nעד שהסוללה מתרוקנת (נשמר: ShowTime ב־WayBattery).\n"
+
+msgid "Battery"
+msgstr "סוללה"
+
+msgid "Usage: waybluetooth [--settings]\nBluetooth in the Dock: the rune (dim when off, amber while searching), the\ndevice shown, its battery or the state; the wheel goes from one device\nconnected to the next. A click opens the Bluetooth Settings (on/off,\nvisible, the devices: set up, connect, disconnect, remove, search); the\nmiddle button turns Bluetooth on or off.\n  --settings  the settings alone, without a tile\nNeeds BlueZ's bluetoothctl.\n"
+msgstr "שימוש: waybluetooth [--settings]\nBluetooth במעגן: הרונה (עמומה כשכבוי, ענבר בזמן חיפוש), ההתקן המוצג,\nהסוללה שלו או המצב; הגלגלת עוברת מהתקן מחובר אחד לבא. לחיצה פותחת את\nהגדרות ה־Bluetooth (הפעלה/כיבוי, גלוי, ההתקנים: הגדרה, חיבור, ניתוק,\nהסרה, חיפוש); הכפתור האמצעי מפעיל או מכבה את ה־Bluetooth.\n  --settings  ההגדרות בלבד, בלי אריח\nדורש את bluetoothctl של BlueZ.\n"
+
+msgid "Calendar"
+msgstr "לוח שנה"
+
+msgid "Usage: %s [--monday]\nThe day, its weekday, the month and the year in the Dock; a click\nopens the month: << < > >> or the arrow keys and Page Up / Page Down\ngo through months and years, the month's name or Home back to today.\n  --monday  weeks start on Monday (on Sunday otherwise)\n"
+msgstr "שימוש: %s [--monday]\nהיום, היום בשבוע, החודש והשנה במעגן; לחיצה\nפותחת את החודש: << < > >> או מקשי החצים ו־Page Up / Page Down\nעוברים בין חודשים ושנים, שם החודש או Home חוזרים להיום.\n  --monday  השבועות מתחילים ביום שני (אחרת ביום ראשון)\n"
+
+msgid "waycalendar: unknown argument '%s'\n"
+msgstr "waycalendar: ארגומנט לא מוכר '%s'\n"
+
+msgid "Usage: %s [--seconds | --no-seconds]\nA clock dockapp: a dial and the time as HH:MM, or HH:MM:SS.\n  --seconds     show the seconds too (kept: ShowSeconds in WayClock)\n  --no-seconds  hours and minutes only\nA click on the dial shows it alone, and a click shows both again.\nClicks on the digits: the seconds, the digits alone, the digits alone\nwith the seconds, then both again without the seconds.\n"
+msgstr "שימוש: %s [--seconds | --no-seconds]\nשעון במעגן: חוגה והשעה כ־HH:MM, או HH:MM:SS.\n  --seconds     הצגת השניות גם כן (נשמר: ShowSeconds ב־WayClock)\n  --no-seconds  שעות ודקות בלבד\nלחיצה על החוגה מציגה אותה לבדה, ולחיצה נוספת מציגה את שתיהן שוב.\nלחיצות על הספרות: השניות, הספרות לבדן, הספרות לבדן\nעם השניות, ואז שתיהן שוב בלי השניות.\n"
+
+msgid "Clock"
+msgstr "שעון"
+
+msgid "wayeyes: %s must be 1-32767, not '%s'\n"
+msgstr "wayeyes: ‏%s חייב להיות 1-32767, לא '%s'\n"
+
+msgid "Usage: %s [--window [--width N] [--height N]]\nTwo eyes in the Dock that follow the pointer across the screen.\n  --window    in a window of their own instead\n  --width N   width of that window (default 512)\n  --height N  height of that window (default 384)\n"
+msgstr "שימוש: %s [--window [--width N] [--height N]]\nשתי עיניים במעגן שעוקבות אחרי הסמן על פני המסך.\n  --window    בחלון משלהן במקום זאת\n  --width N   רוחב החלון (ברירת מחדל 512)\n  --height N  גובה החלון (ברירת מחדל 384)\n"
+
+msgid "wayeyes: unknown argument '%s'\n"
+msgstr "wayeyes: ארגומנט לא מוכר '%s'\n"
+
+msgid "Eyes"
+msgstr "עיניים"
+
+msgid "ESC TO EXIT"
+msgstr ""
+
+msgid "Matrix"
+msgstr "מטריקס"
+
+msgid "Usage: %s [-a] [-k] [-c cmd] [-cr cmd] [-sml | -med | -lrg]\ncmatrix's rain of \"The Matrix\" in wayclock's glyphs.\nA double click fills the screen with it; Escape leaves it.\n  -a       columns at their own speeds (cmatrix -a)\n  -k       characters change while they fall (cmatrix -k)\n  -c cmd   a command run on a double click instead\n  -cr cmd  command run on a double click of the right button\n  -sml     small glyphs\n  -med     medium glyphs (the default)\n  -lrg     large glyphs\n"
+msgstr "שימוש: %s [-a] [-k] [-c cmd] [-cr cmd] [-sml | -med | -lrg]\nגשם \"המטריקס\" של cmatrix בגליפים של wayclock.\nלחיצה כפולה ממלאת בו את המסך; Escape יוצא ממנו.\n  -a       עמודות במהירויות משלהן (cmatrix -a)\n  -k       התווים משתנים בזמן שהם נופלים (cmatrix -k)\n  -c cmd   פקודה שתורץ בלחיצה כפולה במקום זאת\n  -cr cmd  פקודה שתורץ בלחיצה כפולה על הכפתור הימני\n  -sml     גליפים קטנים\n  -med     גליפים בינוניים (ברירת המחדל)\n  -lrg     גליפים גדולים\n"
+
+msgid "waymatrix: no command given to %s\n"
+msgstr "waymatrix: לא ניתנה פקודה ל־%s\n"

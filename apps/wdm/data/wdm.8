@@ -1,0 +1,62 @@
+.TH WDM 8 2026-11 Waymaker "System Administration"
+.SH NAME
+wdm \- the login manager of Waymaker
+.SH SYNOPSIS
+.B wdm
+.RB [ \-\-debug ]
+.br
+.B wdm \-\-switch
+.br
+.B wdm \-\-nested
+.RB [ \-\- \fICOMMAND\fR...]
+.SH DESCRIPTION
+.B wdm
+shows the login screen on the first virtual terminal, authenticates through
+PAM and starts the session chosen (Waymaker or any session of
+.I /usr/share/wayland-sessions
+or, with xinit,
+.IR /usr/share/xsessions ).
+Once someone is signed in, the login screen and its compositor end; what stays
+is the daemon and the process that holds the PAM session until the logout,
+when the login screen comes back.
+.PP
+The login screen,
+.BR wdm-greeter ,
+is a libwings program run as the user
+.B wdm
+in a session of its own. It lists the people of the computer with their
+pictures, asks the password (a fingerprint or a smart card when enabled),
+offers the session, the language and the keyboard layout, the power menu and
+the accessibility menu: high contrast, large text, screen reader, screen
+keyboard, visual alerts, sticky, slow and bounce keys. Touchscreens work
+everywhere, and the screen keyboard comes when the screen is touched.
+.SH OPTIONS
+.TP
+.B \-\-switch
+Another login screen on a free virtual terminal (switching user).
+.TP
+.B \-\-nested
+A test inside the current desktop, as the user running it: the login screen
+in a window, the user's own password checked, then
+.I COMMAND
+(else the session chosen); wdm ends with it.
+.TP
+.B \-\-debug
+More messages in the journal.
+.TP
+.B \-\-syslog
+The messages to syslog (the rc scripts of the BSDs and OpenRC).
+.SH FILES
+.TP
+.I /etc/xdg/waymaker/WDM
+The settings (the automatic login of a person: WPrefs \(rs System \(rs Users).
+.TP
+.I /etc/pam.d/wdm-password, wdm-fingerprint, wdm-smartcard, wdm-autologin, wdm-greeter
+The PAM services.
+.TP
+.I /var/lib/wdm/users/NAME, /var/db/wdm/users/NAME
+What each person chose last and the background of their desktop.
+.SH SEE ALSO
+.BR waymaker (1),
+.BR WPrefs (1),
+.BR pam (8)

@@ -1,0 +1,31 @@
+{
+  ThemePair = "Waymaker";
+  ThemeDark = YES;
+  IconTheme = "Waymaker-Dark";
+  Covers = ("themes/Waymaker-Dark", "color-schemes/WaymakerDark.colors");
+  FTitleBack = (solid, "#3a4250");
+  UTitleBack = (solid, "#262b34");
+  PTitleBack = (solid, "#303744");
+  FTitleColor = "#f4f6f9";
+  UTitleColor = "#858d9b";
+  PTitleColor = "#f4f6f9";
+  ResizebarBack = (solid, "#303744");
+  TitleJustify = center;
+  MenuTitleBack = (solid, "#303744");
+  MenuTitleColor = "#f4f6f9";
+  MenuTextBack = (solid, "#2b313c");
+  MenuTextColor = "#f4f6f9";
+  MenuDisabledColor = "#737b89";
+  HighlightColor = "#3584e4";
+  HighlightTextColor = "#ffffff";
+  MenuStyle = flat;
+  IconBack = (solid, "#303744");
+  ClipTitleColor = "#f4f6f9";
+  CClipTitleColor = "#858d9b";
+  WidgetBackColor = "#262b34";
+  WidgetTextColor = "#f4f6f9";
+  WidgetBaseColor = "#1c2027";
+  WidgetSelectedColor = "#3584e4";
+  WidgetSelectedTextColor = "#ffffff";
+  WidgetAccentColor = "#3584e4";
+}

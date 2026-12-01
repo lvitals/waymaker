@@ -1,0 +1,236 @@
+/*
+ * test_audio.c -- the sound (WAudio.h of libwings): pactl's JSON read, the
+ * balance and the level; wayaudio: the tile and the mixer drawn,
+ * where the mixer's clicks go
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include <WINGs/WAudio.h>
+#include "../audioface.h"
+#include "../clockface.h"
+#include "../../../libwings/tests/test.h"
+
+static const char info[] = "{\"server_name\":\"PulseAudio (on PipeWire 1.6.11)\","
+	"\"default_sink_name\":\"usb.out\",\"default_source_name\":\"usb.in\"}";
+
+/* volumes in pactl's units (65536 = 100%), ports with their own "name" to be skipped */
+static const char sinks[] = "[{\"index\":76,\"name\":\"pci.out\",\"description\":\"\\u00c1udio interno Est\\u00e9reo\","
+	"\"mute\":false,\"volume\":{\"front-left\":{\"value\":27480,\"value_percent\":\"42%\"},"
+	"\"front-right\":{\"value\":26214,\"value_percent\":\"40%\"}},\"balance\":0.00,"
+	"\"ports\":[{\"name\":\"analog-output-speaker\"}],\"properties\":{\"alsa.card\":\"1\"}},"
+	"{\"index\":80,\"name\":\"usb.out\",\"description\":\"USB Audio\",\"mute\":true,"
+	"\"volume\":{\"mono\":{\"value\":65536}},\"ports\":[]}]";
+
+static const char sources[] = "[{\"index\":77,\"name\":\"pci.out.monitor\",\"description\":\"Monitor\",\"mute\":false,"
+	"\"volume\":{\"mono\":{\"value\":65536}}},"
+	"{\"index\":78,\"name\":\"pci.in\",\"description\":\"Microfone\",\"mute\":false,\"volume\":{\"mono\":{\"value\":32768}}},"
+	"{\"index\":81,\"name\":\"usb.in\",\"description\":\"USB Mic\",\"mute\":false,\"volume\":{\"mono\":{\"value\":45875}}}]";
+
+static const char playing[] = "[{\"index\":120,\"sink\":76,\"mute\":false,\"volume\":{\"front-left\":{\"value\":65536},"
+	"\"front-right\":{\"value\":65536}},\"properties\":{\"application.name\":\"Firefox\",\"media.name\":\"AudioStream\"}},"
+	"{\"index\":121,\"sink\":80,\"mute\":true,\"volume\":{\"mono\":{\"value\":19661}},"
+	"\"properties\":{\"application.process.binary\":\"mpv\",\"media.name\":\"m\\u00fasica.mp3\"}},"
+	"{\"index\":122,\"sink\":80,\"mute\":false,\"volume\":{\"mono\":{\"value\":65536}},"
+	"\"properties\":{\"application.name\":\"PulseAudio Volume Control\",\"media.name\":\"Peak detect\"}}]";
+
+static const char recording[] = "[{\"index\":130,\"source\":81,\"mute\":false,\"volume\":{\"mono\":{\"value\":65536}},"
+	"\"properties\":{\"application.name\":\"OBS\"}}]";
+
+static void testParse(void)
+{
+	static AudioState s;
+	const AudioDevice *d;
+
+	audio_parse(&s, info, sinks, sources, playing, recording);
+	CHECK(s.ok);
+	CHECK_INT(s.nsinks, 2);
+	CHECK_INT(s.sinks[0].index, 76);
+	CHECK(strcmp(s.sinks[0].name, "pci.out") == 0);
+	CHECK(strcmp(s.sinks[0].desc, "\xc3\x81udio interno Est\xc3\xa9reo") == 0);	/* UTF-8 as it came */
+	CHECK_INT(s.sinks[0].volume, 42);	/* the louder channel */
+	CHECK(!s.sinks[0].mute && !s.sinks[0].isDefault);
+	CHECK(s.sinks[1].mute && s.sinks[1].isDefault);
+	CHECK_INT(s.sinks[1].volume, 100);
+	/* the monitor of an output is not an input */
+	CHECK_INT(s.nsources, 2);
+	CHECK(strcmp(s.sources[0].name, "pci.in") == 0);
+	CHECK_INT(s.sources[0].volume, 50);
+	d = audio_default(&s, AUDIO_INPUT);
+	CHECK(d != NULL && strcmp(d->name, "usb.in") == 0);
+	d = audio_default(&s, AUDIO_OUTPUT);
+	CHECK(d != NULL && d->index == 80);
+	/* the programs, the level meter of a mixer left out */
+	CHECK_INT(s.nplays, 2);
+	CHECK(strcmp(s.plays[0].app, "Firefox") == 0);
+	CHECK_INT(s.plays[0].device, 76);
+	CHECK(strcmp(s.plays[1].app, "mpv") == 0);
+	CHECK(strcmp(s.plays[1].media, "m\xc3\xbasica.mp3") == 0);
+	CHECK(s.plays[1].mute);
+	CHECK_INT(s.plays[1].volume, 30);
+	CHECK_INT(s.nrecs, 1);
+	CHECK_INT(s.recs[0].device, 81);
+	/* no server: nothing, not ok */
+	audio_parse(&s, NULL, NULL, NULL, NULL, NULL);
+	CHECK(!s.ok && s.nsinks == 0 && audio_default(&s, AUDIO_OUTPUT) == NULL);
+	/* broken JSON does not crash */
+	audio_parse(&s, "{\"default_sink_name\":", "[{\"name\":\"x\",", "[", "nul", "]");
+	CHECK_INT(s.nplays, 0);
+}
+
+/* the balance read, the card of a device and its profiles */
+static void testCards(void)
+{
+	static AudioState s;
+	static const char balanced[] = "[{\"index\":5,\"name\":\"out\",\"description\":\"Out\",\"mute\":false,"
+		"\"channel_map\":\"front-left,front-right\",\"balance\":-0.25,"
+		"\"volume\":{\"front-left\":{\"value\":65536},\"front-right\":{\"value\":49152}},"
+		"\"properties\":{\"device.id\":\"48\"}}]";
+	static const char cards[] = "[{\"index\":54,\"name\":\"alsa_card.pci\",\"active_profile\":\"HiFi\","
+		"\"properties\":{\"object.id\":\"48\",\"device.description\":\"Built-in Audio\"},"
+		"\"profiles\":{\"off\":{\"description\":\"Off\",\"sinks\":0,\"sources\":0,\"available\":true},"
+		"\"HiFi\":{\"description\":\"Play HiFi\",\"sinks\":5,\"sources\":2,\"available\":true},"
+		"\"pro-audio\":{\"description\":\"Pro Audio\",\"sinks\":1,\"sources\":1,\"available\":false}}}]";
+	const AudioCard *c;
+
+	audio_parse(&s, info, balanced, NULL, NULL, NULL);
+	audio_parse_cards(&s, cards);
+	CHECK_INT(s.sinks[0].balance, -25);
+	CHECK(strcmp(s.sinks[0].channelMap, "front-left,front-right") == 0);
+	CHECK_INT(s.sinks[0].card, 48);
+	CHECK_INT(s.ncards, 1);
+	c = audio_card_of(&s, &s.sinks[0]);
+	CHECK(c != NULL && strcmp(c->desc, "Built-in Audio") == 0 && strcmp(c->active, "HiFi") == 0);
+	CHECK(c != NULL && c->nprofiles == 3);
+	CHECK_INT(audio_profile_index(c, "HiFi"), 1);
+	CHECK(c != NULL && !c->profiles[2].available && c->profiles[1].sinks == 5);
+	CHECK_INT(audio_profile_index(c, "nope"), -1);
+	audio_parse_cards(&s, NULL);
+	CHECK(s.ncards == 0 && audio_card_of(&s, &s.sinks[0]) == NULL);
+}
+
+/* the channels of a balance, the level of samples */
+static void testBalanceAndLevel(void)
+{
+	char v[8][12];
+	unsigned char quiet[4] = { 128, 129, 127, 128 }, loud[3] = { 128, 0, 200 };
+
+	CHECK_INT(audio_channel_volumes("front-left,front-right", 80, 0, v, 8), 2);
+	CHECK(strcmp(v[0], "80%") == 0 && strcmp(v[1], "80%") == 0);
+	audio_channel_volumes("front-left,front-right", 80, -50, v, 8);
+	CHECK(strcmp(v[0], "80%") == 0 && strcmp(v[1], "40%") == 0);
+	audio_channel_volumes("front-left,front-right", 80, 100, v, 8);
+	CHECK(strcmp(v[0], "0%") == 0 && strcmp(v[1], "80%") == 0);
+	/* the center and the bass stay */
+	CHECK_INT(audio_channel_volumes("front-left,front-right,front-center,lfe,rear-left,rear-right", 60, 50, v, 8), 6);
+	CHECK(strcmp(v[0], "30%") == 0 && strcmp(v[2], "60%") == 0 && strcmp(v[3], "60%") == 0 && strcmp(v[4], "30%") == 0 &&
+	      strcmp(v[5], "60%") == 0);
+	CHECK_INT(audio_channel_volumes("mono", 70, 40, v, 8), 1);
+	CHECK(strcmp(v[0], "70%") == 0);
+	CHECK_INT(audio_meter_level(quiet, sizeof(quiet)), 0);
+	CHECK_INT(audio_meter_level(loud, sizeof(loud)), 100);
+	CHECK_INT(audio_meter_level(loud + 2, 1), 56);
+}
+
+static void testAscii(void)
+{
+	char b[32];
+
+	audio_ascii(b, sizeof(b), "\xc3\x81udio \xc3\xa7\xc3\xa3o");
+	CHECK(strcmp(b, "Audio cao") == 0);
+	audio_ascii(b, sizeof(b), "\xe2\x99\xab x");
+	CHECK(strcmp(b, "? x") == 0);
+	audio_ascii(b, 4, "abcdef");
+	CHECK(strcmp(b, "abc") == 0);
+}
+
+static int bright(const Canvas *cv, int x0, int y0, int x1, int y1)
+{
+	int x, y, n = 0;
+
+	for (y = y0; y < y1; y++)
+		for (x = x0; x < x1; x++)
+			if ((canvas_get(cv, x, y) & 0xff) >= 0x90)
+				n++;
+	return n;
+}
+
+static void testPictures(void)
+{
+	static AudioState s;
+	static AudioHits hits;
+	Canvas *tile = canvas_create(56, 56), *win;
+	const AudioHit *h;
+	int i, found = 0;
+
+	audio_parse(&s, info, sinks, sources, playing, recording);
+	/* the default output is muted: MUTE in red in the display */
+	audioface_tile(tile, &s);
+	CHECK(bright(tile, 2, 37, 54, 54) == 0);
+	for (i = 0; i < 56 * 20; i++)
+		if (canvas_get(tile, i % 56, 36 + i / 56) == 0xffff5040u)
+			found++;
+	CHECK(found > 20);
+	s.sinks[1].mute = 0;
+	audioface_tile(tile, &s);
+	CHECK(bright(tile, 2, 37, 54, 54) > 20);	/* 100% */
+
+	win = canvas_create(AUDIO_WINDOW_WIDTH, audioface_height(&s));
+	audioface_window(win, &s, &hits);
+	CHECK(hits.n > 10);
+	/* every bar, mute box and dot can be found again where it was drawn */
+	for (i = 0; i < hits.n; i++) {
+		h = audioface_hit(&hits, hits.hit[i].x + hits.hit[i].w / 2, hits.hit[i].y + hits.hit[i].h / 2);
+		CHECK(h == &hits.hit[i]);
+	}
+	/* the first output's bar: its right end is its loudest */
+	for (i = 0; i < hits.n; i++)
+		if (hits.hit[i].kind == AUDIO_HIT_VOLUME && !hits.hit[i].stream && hits.hit[i].dir == AUDIO_OUTPUT &&
+		    hits.hit[i].item == 0)
+			break;
+	CHECK(i < hits.n);
+	/* every program can be moved: two outputs, two inputs */
+	found = 0;
+	for (i = 0; i < hits.n; i++)
+		found += hits.hit[i].kind == AUDIO_HIT_MOVE;
+	CHECK_INT(found, 3);
+	CHECK(audioface_hit(&hits, 2, 2) == NULL);
+	canvas_destroy(win);
+	canvas_destroy(tile);
+}
+
+/* Ctrl + up to its largest: the text larger, every row and control still in the window (never scrolled) */
+static void testZoomFits(void)
+{
+	static AudioState s;
+	static AudioHits hits;
+	static const unsigned sizes[][2] = { { AUDIO_WINDOW_WIDTH, 0 }, { 1366, 768 }, { 3840, 2160 } };
+	size_t i;
+	int j;
+
+	audio_parse(&s, info, sinks, sources, playing, recording);
+	for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+		unsigned w = sizes[i][0], h = sizes[i][1] ? sizes[i][1] : audioface_height(&s);
+		double max = audioface_max_zoom(&s, w, h);
+		Canvas *cv = canvas_create(w, h);
+
+		CHECK(max >= 1.0);
+		cv->zoom = max;
+		audioface_window(cv, &s, &hits);
+		CHECK(hits.n > 10);
+		for (j = 0; j < hits.n; j++)
+			CHECK(hits.hit[j].x >= 0 && hits.hit[j].x + hits.hit[j].w <= w + 0.5 &&
+			      hits.hit[j].y >= 0 && hits.hit[j].y + hits.hit[j].h <= h + 0.5);
+		canvas_destroy(cv);
+	}
+}
+
+int main(void)
+{
+	RUN(testParse);
+	RUN(testCards);
+	RUN(testBalanceAndLevel);
+	RUN(testAscii);
+	RUN(testPictures);
+	RUN(testZoomFits);
+	return testsDone();
+}

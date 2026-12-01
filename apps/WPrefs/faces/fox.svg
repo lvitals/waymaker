@@ -1,0 +1,36 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'>
+<defs>
+<linearGradient id='b' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#4cc3b4'/><stop offset='1' stop-color='#23877c'/></linearGradient>
+<linearGradient id='f' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#ff9440'/><stop offset='1' stop-color='#d95a14'/></linearGradient>
+<linearGradient id='e' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ffd84a'/><stop offset='1' stop-color='#f0a020'/></linearGradient>
+</defs>
+<rect width='96' height='96' fill='url(#b)'/>
+<!-- the body, a sweater -->
+<path d='M16 96V80C16 68 28 62 48 62C68 62 80 68 80 80V96Z' fill='#3d4f7a'/>
+<!-- the ears -->
+<path d='M20 8L40 30L24 38Z' fill='url(#f)'/><path d='M76 8L56 30L72 38Z' fill='url(#f)'/>
+<path d='M24 15L35 29L27 34Z' fill='#3a1d0c'/><path d='M72 15L61 29L69 34Z' fill='#3a1d0c'/>
+<!-- the head: a wide muzzle, white cheeks -->
+<path d='M48 22C66 22 76 32 78 44C79 52 70 62 48 70C26 62 17 52 18 44C20 32 30 22 48 22Z' fill='url(#f)'/>
+<path d='M18 44C22 52 34 54 42 58L48 70C30 64 20 56 18 44Z' fill='#fdf1e4'/>
+<path d='M78 44C74 52 62 54 54 58L48 70C66 64 76 56 78 44Z' fill='#fdf1e4'/>
+<!-- the eyes: looking aside, half closed, one brow up: something is planned -->
+<path d='M30 42C32 38.5 40 38 43 41C40 45 33 45.5 30 42Z' fill='url(#e)'/>
+<path d='M53 41C56 38 64 38.5 66 42C63 45.5 56 45 53 41Z' fill='url(#e)'/>
+<ellipse cx='40' cy='41.8' rx='1.2' ry='2.6' fill='#1a0c05'/><ellipse cx='63' cy='41.8' rx='1.2' ry='2.6' fill='#1a0c05'/>
+<path d='M29 39.5C33 38.6 39 38.6 44 40.4L44 34H29Z' fill='url(#f)'/>
+<path d='M52 41C56 37.4 62 37.6 67 40L67 34H52Z' fill='url(#f)'/>
+<path d='M29 39.6C33 38.6 39 38.6 44 40.6' stroke='#3a1d0c' stroke-width='1.6' fill='none' stroke-linecap='round'/>
+<path d='M52 41.2C56 37.6 62 37.6 67 40' stroke='#3a1d0c' stroke-width='1.6' fill='none' stroke-linecap='round'/>
+<path d='M30 35C34 33 39 33.4 42 35M54 32.6C58 30.4 63 31 66 33.4' stroke='#7a3510' stroke-width='1.6' fill='none' stroke-linecap='round'/>
+<circle cx='40.8' cy='41' r='0.6' fill='#ffffff'/><circle cx='63.8' cy='41' r='0.6' fill='#ffffff'/>
+<!-- the nose, a crooked grin and a tooth -->
+<path d='M44.5 55.5C44.5 53.5 51.5 53.5 51.5 55.5C51.5 57.5 48 58.5 48 58.5C48 58.5 44.5 57.5 44.5 55.5Z' fill='#1a0c05'/>
+<path d='M48 58.5V60.4M48 60.4C46.4 61.6 44.8 61.4 44 60.6M48 60.4C51 63.2 55.4 62.6 58 58.6' stroke='#3a1d0c' stroke-width='1.3' fill='none' stroke-linecap='round'/>
+<path d='M52.4 61.6L53.6 64.4L54.8 61.3Z' fill='#ffffff'/>
+<!-- the scarf, striped, its end hanging -->
+<path d='M26 66C34 72 62 72 70 66L72 74C62 80 34 80 24 74Z' fill='#f4c430'/>
+<path d='M32 69.5L30 76.6M42 71.5L41 78.8M54 71.5L55 78.8M64 69.5L66 76.6' stroke='#d0412e' stroke-width='3'/>
+<path d='M58 76L66 76L68 94L58 94Z' fill='#f4c430'/>
+<path d='M58 82H67M58 88H67.6' stroke='#d0412e' stroke-width='3'/>
+</svg>

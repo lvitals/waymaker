@@ -1,0 +1,570 @@
+# Japanese translation of Waymaker dockapps.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: Waymaker dockapps\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "NONE"
+msgstr ""
+
+msgid "AUDIO MIXER"
+msgstr ""
+
+msgid "NO SOUND SERVER"
+msgstr ""
+
+msgid "OUTPUT"
+msgstr ""
+
+msgid "INPUT"
+msgstr ""
+
+msgid "PLAYING"
+msgstr ""
+
+msgid "RECORDING"
+msgstr ""
+
+msgid "Headset"
+msgstr "ヘッドセット"
+
+msgid "Headphones"
+msgstr "ヘッドホン"
+
+msgid "Speaker"
+msgstr "スピーカー"
+
+msgid "Mouse"
+msgstr "マウス"
+
+msgid "Keyboard"
+msgstr "キーボード"
+
+msgid "Game controller"
+msgstr "ゲームコントローラー"
+
+msgid "Tablet"
+msgstr "タブレット"
+
+msgid "Phone"
+msgstr "電話"
+
+msgid "Computer"
+msgstr "コンピューター"
+
+msgid "Display"
+msgstr "ディスプレイ"
+
+msgid "Printer"
+msgstr "プリンター"
+
+msgid "Camera"
+msgstr "カメラ"
+
+msgid "Network"
+msgstr "ネットワーク"
+
+msgid "Modem"
+msgstr "モデム"
+
+msgid "Device"
+msgstr "デバイス"
+
+msgid "Wait: %s"
+msgstr "お待ちください: %s"
+
+msgid "bluetoothctl could not be run"
+msgstr "bluetoothctl を実行できませんでした"
+
+msgid "Done"
+msgstr "完了"
+
+msgid "It did not work: %s"
+msgstr "失敗しました: %s"
+
+msgid "%sTurning Bluetooth on"
+msgstr "%sBluetooth をオンにしています"
+
+msgid "%sTurning Bluetooth off"
+msgstr "%sBluetooth をオフにしています"
+
+msgid "%sMaking it visible"
+msgstr "%s表示可能にしています"
+
+msgid "%sHiding it"
+msgstr "%s非表示にしています"
+
+msgid "Search stopped"
+msgstr "検索を停止しました"
+
+msgid "Searching for devices..."
+msgstr "デバイスを検索中..."
+
+msgid "Connected to %s"
+msgstr "%s に接続しました"
+
+msgid "Could not connect: %s"
+msgstr "接続できませんでした: %s"
+
+msgid "Connecting to %s"
+msgstr "%s に接続中"
+
+msgid "Could not set it up: %s"
+msgstr "設定できませんでした: %s"
+
+msgid "Setting up %s"
+msgstr "%s を設定中"
+
+msgid "Disconnecting %s"
+msgstr "%s を切断中"
+
+msgid "Removing %s"
+msgstr "%s を削除中"
+
+msgid "Remove \"%s\"? It will have to be set up again to be used."
+msgstr "\"%s\" を削除しますか? 使うには再設定が必要です。"
+
+msgid "Remove Device"
+msgstr "デバイスを削除"
+
+msgid "Remove"
+msgstr "削除"
+
+msgid "Cancel"
+msgstr "キャンセル"
+
+msgid "Connected   %d%%"
+msgstr "接続済み   %d%%"
+
+msgid "Connected"
+msgstr "接続済み"
+
+msgid "Not connected"
+msgstr "未接続"
+
+msgid "Not set up"
+msgstr "未設定"
+
+msgid "No devices yet. Put the device in pairing mode, then Search."
+msgstr "デバイスはまだありません。デバイスをペアリングモードにしてから「検索」を押してください。"
+
+msgid "     Battery  %d%%"
+msgstr "     バッテリー  %d%%"
+
+msgid "%s  (%s)\nAddress  %s%s\n%s%s%s"
+msgstr "%s  (%s)\nアドレス  %s%s\n%s%s%s"
+
+msgid "Paired"
+msgstr "ペアリング済み"
+
+msgid "Not paired"
+msgstr "未ペアリング"
+
+msgid ", trusted"
+msgstr "、信頼済み"
+
+msgid ", blocked"
+msgstr "、ブロック中"
+
+msgid "No Bluetooth adapter (or bluetoothd not running)"
+msgstr "Bluetooth アダプターがありません (または bluetoothd が動作していません)"
+
+msgid "bluetoothctl is not installed (BlueZ)"
+msgstr "bluetoothctl がインストールされていません (BlueZ)"
+
+msgid "Visible"
+msgstr "表示可能"
+
+msgid "Visible as \"%s\""
+msgstr "\"%s\" として表示可能"
+
+msgid "Off (blocked by a key or airplane mode)"
+msgstr "オフ (キーまたは機内モードでブロック)"
+
+msgid "Off"
+msgstr "オフ"
+
+msgid "On"
+msgstr "オン"
+
+msgid "Set Up"
+msgstr "設定"
+
+msgid "Connect"
+msgstr "接続"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Search"
+msgstr "検索"
+
+msgid "Bluetooth Settings"
+msgstr "Bluetooth の設定"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Other devices can find this computer while it is on"
+msgstr "オンの間、ほかのデバイスからこのコンピューターが見えます"
+
+msgid "Devices"
+msgstr "デバイス"
+
+msgid "Disconnect"
+msgstr "切断"
+
+msgid "Look for devices in pairing mode for %s seconds"
+msgstr "ペアリングモードのデバイスを %s 秒間検索"
+
+msgid "Close"
+msgstr "閉じる"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "The CPU in the Dock: the total use a while back, a bar for each core, the\ntotal in digits (amber from 60%, red from 85%). A click opens the CPU's\nwindow: its model, load, tasks, uptime and temperature, every core with its\nuse and clock, and the programs that use the most CPU."
+msgstr "ドックの CPU: 少し前からの全体の使用率、コアごとのバー、\n全体の数値 (60% から琥珀色、85% から赤)。クリックで CPU のウィンドウ:\nモデル、負荷、タスク、稼働時間、温度、各コアの使用率とクロック、\nCPU を多く使うプログラム。"
+
+msgid "Memory"
+msgstr "メモリー"
+
+msgid "Memory in the Dock: RAM (used, buffers, cache) and swap as bars, used of\nall, the use in digits. A click opens the memory's window: every part of\nit, swap, the use a while back, and the programs that hold the most."
+msgstr "ドックのメモリー: RAM (使用、バッファー、キャッシュ) とスワップのバー、\n使用率の数値。クリックでメモリーのウィンドウ: 各部分、スワップ、\n少し前からの使用率、多く使うプログラム。"
+
+msgid "The network in the Dock: received (cyan) and sent (amber) on the interface\nof the default route, their rates, its name. A click opens the network's\nwindow: every interface (state, Wi-Fi network and signal, address, link\nspeed, traffic now and since boot) and the programs with connections open.\nThe middle button opens the Network Settings (Wi-Fi, wired, VPN through\nNetworkManager's nmcli); --settings [wired|vpn] opens them alone."
+msgstr "ドックのネットワーク: 既定ルートのインターフェースの受信 (シアン) と\n送信 (琥珀色)、その速度と名前。クリックでネットワークのウィンドウ:\n各インターフェース (状態、Wi-Fi と電波、アドレス、リンク速度、現在と起動\n以来の通信量) と接続中のプログラム。中ボタンでネットワーク設定 (Wi-Fi、\n有線、NetworkManager の nmcli による VPN); --settings [wired|vpn] で単独表示。"
+
+msgid "NOT PERMITTED: ANOTHER USER OWNS IT"
+msgstr ""
+
+msgid "Usage: %s [--interval SECS]\n%s\nIn the window Up and Down (or a click) choose a program, K kills it\n(SIGKILL to all its processes, asked first).\n  --interval SECS  how often it reads (1)\n"
+msgstr "使い方: %s [--interval 秒]\n%s\nウィンドウでは上下キー (またはクリック) でプログラムを選び、K で強制終了\n(全プロセスに SIGKILL、確認あり)。\n  --interval 秒  読み取り間隔 (1)\n"
+
+msgid "%s: cannot read /proc (this system has no Linux /proc)\n"
+msgstr "%s: /proc を読めません (このシステムには Linux の /proc がありません)\n"
+
+msgid "PROGRAM"
+msgstr ""
+
+msgid "LISTEN"
+msgstr ""
+
+msgid "PROC"
+msgstr ""
+
+msgid "NO OPEN CONNECTIONS"
+msgstr ""
+
+msgid "LOAD %.2f %.2f %.2f"
+msgstr ""
+
+msgid "TASKS %d/%d"
+msgstr ""
+
+msgid "UP %s"
+msgstr ""
+
+msgid "TOTAL %.0f%%"
+msgstr ""
+
+msgid "USED"
+msgstr ""
+
+msgid "BUFFERS"
+msgstr ""
+
+msgid "CACHE"
+msgstr ""
+
+msgid "FREE"
+msgstr ""
+
+msgid "AVAILABLE"
+msgstr ""
+
+msgid "SHARED"
+msgstr ""
+
+msgid "MEMORY %s"
+msgstr ""
+
+msgid "USED %.0f%%"
+msgstr ""
+
+msgid "NETWORK"
+msgstr ""
+
+msgid "ROUTE"
+msgstr ""
+
+msgid "NO ADDRESS"
+msgstr ""
+
+msgid "LINK %dM"
+msgstr ""
+
+msgid "TOTAL %s/%s"
+msgstr ""
+
+msgid "NO NETWORK INTERFACES"
+msgstr ""
+
+msgid "YES"
+msgstr ""
+
+msgid "NO"
+msgstr ""
+
+msgid "SEND SIGNAL: "
+msgstr ""
+
+msgid "TO PID: "
+msgstr ""
+
+msgid "Disconnected"
+msgstr "切断"
+
+msgid "Unavailable"
+msgstr "利用不可"
+
+msgid "Not managed by NetworkManager"
+msgstr "NetworkManager の管理外"
+
+msgid "Disconnecting"
+msgstr "切断中"
+
+msgid "Connecting"
+msgstr "接続中"
+
+msgid "Connected (externally)"
+msgstr "接続済み (外部)"
+
+msgid "Connected (no Internet)"
+msgstr "接続済み (インターネットなし)"
+
+msgid "Connected (local only)"
+msgstr "接続済み (ローカルのみ)"
+
+msgid "Cable unplugged"
+msgstr "ケーブルが抜けています"
+
+msgid "it did not work"
+msgstr "失敗しました"
+
+msgid "%s asks for its password"
+msgstr "%s がパスワードを求めています"
+
+msgid "Could not save the password: %s"
+msgstr "パスワードを保存できませんでした: %s"
+
+msgid "Cancelled"
+msgstr "キャンセルしました"
+
+msgid "Passwords or encryption keys are required to access the Wi-Fi network \"%s\"."
+msgstr "Wi-Fi ネットワーク \"%s\" にはパスワードまたは暗号化キーが必要です。"
+
+msgid "Wi-Fi Network Authentication"
+msgstr "Wi-Fi ネットワークの認証"
+
+msgid "Enterprise Network"
+msgstr "エンタープライズネットワーク"
+
+msgid "This network needs a user name and a certificate (WPA 802.1X). Set it up in the connection editor."
+msgstr "このネットワークにはユーザー名と証明書 (WPA 802.1X) が必要です。接続エディターで設定してください。"
+
+msgid "Open Editor"
+msgstr "エディターを開く"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Forgetting %s"
+msgstr "%s を削除中"
+
+msgid "Forget \"%s\"? Its password and settings are removed; it will not connect by itself any more."
+msgstr "\"%s\" を削除しますか? パスワードと設定が消え、自動では接続しなくなります。"
+
+msgid "Forget Network"
+msgstr "ネットワークを削除"
+
+msgid "Forget"
+msgstr "削除"
+
+msgid "The password of \"%s\" (empty for an open network)."
+msgstr "\"%s\" のパスワード (オープンネットワークなら空)。"
+
+msgid "Hidden Network"
+msgstr "非公開ネットワーク"
+
+msgid "The name (SSID) of the hidden network:"
+msgstr "非公開ネットワークの名前 (SSID):"
+
+msgid "Next"
+msgstr "次へ"
+
+msgid "Looking for networks..."
+msgstr "ネットワークを検索中..."
+
+msgid "%sScanning"
+msgstr "%s検索中"
+
+msgid "%sTurning Wi-Fi on"
+msgstr "%sWi-Fi をオンにしています"
+
+msgid "%sTurning Wi-Fi off"
+msgstr "%sWi-Fi をオフにしています"
+
+msgid "Connecting %s"
+msgstr "%s を接続中"
+
+msgid "Could not keep the password for nmcli"
+msgstr "nmcli 用にパスワードを保持できませんでした"
+
+msgid "The VPN \"%s\" asks for its password."
+msgstr "VPN \"%s\" がパスワードを求めています。"
+
+msgid "VPN Authentication"
+msgstr "VPN の認証"
+
+msgid "Import VPN"
+msgstr "VPN をインポート"
+
+msgid "Importing %s"
+msgstr "%s をインポート中"
+
+msgid "Remove the VPN \"%s\" and its settings?"
+msgstr "VPN \"%s\" とその設定を削除しますか?"
+
+msgid "Remove VPN"
+msgstr "VPN を削除"
+
+msgid "Saved"
+msgstr "保存済み"
+
+msgid "Enterprise"
+msgstr "エンタープライズ"
+
+msgid "Open"
+msgstr "オープン"
+
+msgid "IPv4 address"
+msgstr "IPv4 アドレス"
+
+msgid "Gateway"
+msgstr "ゲートウェイ"
+
+msgid "DNS"
+msgstr "DNS"
+
+msgid "IPv6 address"
+msgstr "IPv6 アドレス"
+
+msgid "Hardware address"
+msgstr "ハードウェアアドレス"
+
+msgid "Speed"
+msgstr "速度"
+
+msgid "No Wi-Fi adapter"
+msgstr "Wi-Fi アダプターがありません"
+
+msgid "Wi-Fi is off"
+msgstr "Wi-Fi はオフです"
+
+msgid "No wired adapter"
+msgstr "有線アダプターがありません"
+
+msgid "No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or make one in Advanced."
+msgstr "VPN はまだありません。OpenVPN (.ovpn) か WireGuard (.conf) のファイルをインポートするか、「詳細」で作成してください。"
+
+msgid "NetworkManager is not running (nmcli did not answer)"
+msgstr "NetworkManager が動作していません (nmcli が応答しません)"
+
+msgid "Networking is turned off"
+msgstr "ネットワークはオフです"
+
+msgid "Network Settings"
+msgstr "ネットワークの設定"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Hidden..."
+msgstr "非公開..."
+
+msgid "Rescan"
+msgstr "再検索"
+
+msgid "Wired"
+msgstr "有線"
+
+msgid "Import..."
+msgstr "インポート..."
+
+msgid "Advanced..."
+msgstr "詳細..."
+
+msgid "Every setting of every connection (nm-connection-editor)"
+msgstr "すべての接続のすべての設定 (nm-connection-editor)"
+
+msgid "Audio Mixer"
+msgstr "オーディオミキサー"
+
+msgid "Usage: %s\nThe volume in the Dock: the wheel turns the output up and down, the\nmiddle button mutes it, a click opens the mixer (outputs and inputs,\nthe default of each, the programs playing and recording, their volume,\nmute and device). Needs pactl (PulseAudio, or PipeWire's pulse server).\n"
+msgstr "使い方: %s\nドックの音量: ホイールで出力を上下、中ボタンでミュート、クリックでミキサー\n(出力と入力、それぞれの既定、再生中と録音中のプログラム、音量、ミュート、\nデバイス)。pactl が必要です (PulseAudio または PipeWire の pulse サーバー)。\n"
+
+msgid "Audio"
+msgstr "オーディオ"
+
+msgid "Usage: %s\nShows the charge of the battery, whether it charges, the time\nleft until it is full or empty, and whether mains power is on (AC).\nA click shows the time left in the large display instead, negative\nuntil the battery is empty (kept: ShowTime in WayBattery).\n"
+msgstr "使い方: %s\nバッテリーの残量、充電中かどうか、満充電または空までの時間、\n電源 (AC) の有無を表示します。\nクリックで残り時間を大きく表示 (空になるまで負の値、\n保存: WayBattery の ShowTime)。\n"
+
+msgid "Battery"
+msgstr "バッテリー"
+
+msgid "Usage: waybluetooth [--settings]\nBluetooth in the Dock: the rune (dim when off, amber while searching), the\ndevice shown, its battery or the state; the wheel goes from one device\nconnected to the next. A click opens the Bluetooth Settings (on/off,\nvisible, the devices: set up, connect, disconnect, remove, search); the\nmiddle button turns Bluetooth on or off.\n  --settings  the settings alone, without a tile\nNeeds BlueZ's bluetoothctl.\n"
+msgstr "使い方: waybluetooth [--settings]\nDock の Bluetooth: ルーン（オフで暗く、検索中は琥珀色）、表示中のデバイス、\nそのバッテリーまたは状態。ホイールで接続中のデバイスを順に切り替えます。\nクリックで Bluetooth 設定（オン/オフ、表示、デバイス: 設定、接続、切断、\n削除、検索）を開き、中ボタンで Bluetooth をオン/オフします。\n  --settings  タイルなしで設定のみ\nBlueZ の bluetoothctl が必要です。\n"
+
+msgid "Calendar"
+msgstr "カレンダー"
+
+msgid "Usage: %s [--monday]\nThe day, its weekday, the month and the year in the Dock; a click\nopens the month: << < > >> or the arrow keys and Page Up / Page Down\ngo through months and years, the month's name or Home back to today.\n  --monday  weeks start on Monday (on Sunday otherwise)\n"
+msgstr "使い方: %s [--monday]\nドックに日、曜日、月、年を表示。クリックで月表示:\n<< < > >> または矢印キーと Page Up / Page Down で月と年を移動、\n月の名前または Home で今日に戻ります。\n  --monday  週を月曜始まりにする (既定は日曜)\n"
+
+msgid "waycalendar: unknown argument '%s'\n"
+msgstr "waycalendar: 不明な引数 '%s'\n"
+
+msgid "Usage: %s [--seconds | --no-seconds]\nA clock dockapp: a dial and the time as HH:MM, or HH:MM:SS.\n  --seconds     show the seconds too (kept: ShowSeconds in WayClock)\n  --no-seconds  hours and minutes only\nA click on the dial shows it alone, and a click shows both again.\nClicks on the digits: the seconds, the digits alone, the digits alone\nwith the seconds, then both again without the seconds.\n"
+msgstr "使い方: %s [--seconds | --no-seconds]\nドックの時計: 文字盤と HH:MM または HH:MM:SS の時刻。\n  --seconds     秒も表示 (保存: WayClock の ShowSeconds)\n  --no-seconds  時と分のみ\n文字盤をクリックすると文字盤だけ、もう一度で両方を表示。\n数字をクリック: 秒、数字のみ、秒付きの数字のみ、秒なしで両方。\n"
+
+msgid "Clock"
+msgstr "時計"
+
+msgid "wayeyes: %s must be 1-32767, not '%s'\n"
+msgstr "wayeyes: %s は 1-32767 でなければなりません ('%s' ではなく)\n"
+
+msgid "Usage: %s [--window [--width N] [--height N]]\nTwo eyes in the Dock that follow the pointer across the screen.\n  --window    in a window of their own instead\n  --width N   width of that window (default 512)\n  --height N  height of that window (default 384)\n"
+msgstr "使い方: %s [--window [--width N] [--height N]]\n画面上のポインターを追うドックの二つの目。\n  --window    専用のウィンドウで表示\n  --width N   そのウィンドウの幅 (既定 512)\n  --height N  そのウィンドウの高さ (既定 384)\n"
+
+msgid "wayeyes: unknown argument '%s'\n"
+msgstr "wayeyes: 不明な引数 '%s'\n"
+
+msgid "Eyes"
+msgstr "目"
+
+msgid "ESC TO EXIT"
+msgstr ""
+
+msgid "Matrix"
+msgstr "Matrix"
+
+msgid "Usage: %s [-a] [-k] [-c cmd] [-cr cmd] [-sml | -med | -lrg]\ncmatrix's rain of \"The Matrix\" in wayclock's glyphs.\nA double click fills the screen with it; Escape leaves it.\n  -a       columns at their own speeds (cmatrix -a)\n  -k       characters change while they fall (cmatrix -k)\n  -c cmd   a command run on a double click instead\n  -cr cmd  command run on a double click of the right button\n  -sml     small glyphs\n  -med     medium glyphs (the default)\n  -lrg     large glyphs\n"
+msgstr "使い方: %s [-a] [-k] [-c cmd] [-cr cmd] [-sml | -med | -lrg]\ncmatrix の「マトリックス」の雨を wayclock の字形で。\nダブルクリックで全画面、Escape で終了。\n  -a       列ごとに異なる速度 (cmatrix -a)\n  -k       落ちながら文字が変わる (cmatrix -k)\n  -c cmd   ダブルクリックで代わりに実行するコマンド\n  -cr cmd  右ボタンのダブルクリックで実行するコマンド\n  -sml     小さい字形\n  -med     中くらいの字形 (既定)\n  -lrg     大きい字形\n"
+
+msgid "waymatrix: no command given to %s\n"
+msgstr "waymatrix: %s にコマンドが指定されていません\n"

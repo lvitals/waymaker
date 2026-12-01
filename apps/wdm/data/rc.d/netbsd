@@ -1,0 +1,20 @@
+#!/bin/sh
+#
+# wdm, the login manager of Waymaker, on NetBSD.
+# Enable: wdm=YES in /etc/rc.conf (and seatd, dbus)
+#
+# PROVIDE: wdm
+# REQUIRE: DAEMON LOGIN wscons dbus seatd
+# KEYWORD: shutdown
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+$_rc_subr_loaded . /etc/rc.subr
+
+name="wdm"
+rcvar=$name
+command="@SBINDIR@/wdm"
+command_args="--syslog </dev/null >/dev/null 2>&1 &"
+
+load_rc_config $name
+run_rc_command "$1"

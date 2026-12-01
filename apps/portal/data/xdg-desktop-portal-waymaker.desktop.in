@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=File Chooser
+Name[pt_BR]=Seletor de arquivos
+Comment=Opens and saves files for other programs
+Comment[pt_BR]=Abre e salva arquivos para outros programas
+Exec=@LIBEXECDIR@/xdg-desktop-portal-waymaker
+Icon=wmfiles
+NoDisplay=true
+Terminal=false

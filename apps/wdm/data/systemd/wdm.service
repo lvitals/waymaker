@@ -1,0 +1,18 @@
+[Unit]
+Description=wdm, the login manager of Waymaker
+Documentation=man:wdm(8)
+Conflicts=getty@tty1.service
+After=getty@tty1.service systemd-user-sessions.service plymouth-quit-wait.service systemd-logind.service
+OnFailure=plymouth-quit.service
+
+[Service]
+ExecStart=@SBINDIR@/wdm
+Restart=always
+RestartSec=1s
+IgnoreSIGPIPE=no
+KeyringMode=shared
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+Alias=display-manager.service

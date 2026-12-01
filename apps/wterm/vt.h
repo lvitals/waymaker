@@ -1,0 +1,112 @@
+/*
+ * vt.h -- terminal emulation core of wterm
+ *
+ * A screen of cells, a scrollback ring, the alternate screen and an
+ * xterm compatible escape sequence parser (the dialect rxvt-unicode and
+ * xterm share: VT100/VT220 controls, ISO 6429 CSI, DEC private modes,
+ * SGR with 16, 256 and direct colors, OSC titles, OSC 52 clipboard
+ * writes, bracketed paste and * mouse reporting). No user interface code: the view reads the cells and
+ * the emulator talks back through callbacks.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#ifndef WTERM_VT_H
+#define WTERM_VT_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+/* colors: 0-255 palette, or one of these */
+#define VT_DEFAULT_FG 256u
+#define VT_DEFAULT_BG 257u
+#define VT_RGB(r, g, b) (0x1000000u | ((uint32_t)(r) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(b))
+#define VT_IS_RGB(c) (((c) & 0x1000000u) != 0)
+
+enum {
+	VT_BOLD = 1 << 0,
+	VT_DIM = 1 << 1,
+	VT_ITALIC = 1 << 2,
+	VT_UNDERLINE = 1 << 3,
+	VT_BLINK = 1 << 4,
+	VT_REVERSE = 1 << 5,
+	VT_INVISIBLE = 1 << 6,
+	VT_STRIKE = 1 << 7,
+	VT_WIDE = 1 << 8,	/* first half of a double width character */
+	VT_WIDE_CONT = 1 << 9	/* second half: draw nothing */
+};
+
+typedef struct {
+	uint32_t ch;	/* Unicode code point; 0 = empty */
+	uint32_t fg, bg;
+	uint16_t attr;
+	uint32_t comb;	/* a combining mark drawn over ch; 0 = none */
+} VTCell;
+
+typedef struct {
+	VTCell *cells;
+	int width;	/* cells allocated (scrollback lines keep their width) */
+	int wrapped;	/* continues on the next line: the width it was cut at; 0 if not */
+	int mark;	/* a line editor began to read at column mark - 1; 0: none */
+	int dirty;
+} VTLine;
+
+/* mouse reporting modes */
+enum { VT_MOUSE_NONE, VT_MOUSE_X10 = 9, VT_MOUSE_NORMAL = 1000, VT_MOUSE_BUTTON = 1002, VT_MOUSE_ANY = 1003 };
+
+typedef struct VT VT;
+
+typedef struct {
+	void *data;
+	void (*write)(void *data, const char *bytes, size_t len);	/* answers to the program */
+	void (*title)(void *data, const char *title);
+	void (*iconTitle)(void *data, const char *title);
+	void (*bell)(void *data);
+	/*
+	 * OSC 52: the program sets a selection, 'c' the clipboard, 'p' the
+	 * primary; text decoded from base64, len bytes (a NUL after them).
+	 * Reading the selections back ('?') is never answered.
+	 */
+	void (*clipboard)(void *data, char which, const char *text, size_t len);
+} VTCallbacks;
+
+VT *vt_new(int cols, int rows, int saveLines, const VTCallbacks *cb);
+void vt_free(VT *vt);
+void vt_resize(VT *vt, int cols, int rows);
+/*
+ * The user typed or pasted: what comes after is no prompt. A line editor
+ * whose text follows the mark it reads from without any input is one that
+ * writes its prompt after it.
+ */
+void vt_user_input(VT *vt);
+void vt_write(VT *vt, const char *data, size_t len);	/* output of the program */
+void vt_reset(VT *vt);
+
+int vt_cols(VT *vt);
+int vt_rows(VT *vt);
+/* row 0..rows-1 of the screen; negative rows reach into the scrollback */
+VTLine *vt_line(VT *vt, int row);
+int vt_scrollback_count(VT *vt);	/* lines available above the screen */
+void vt_cursor(VT *vt, int *x, int *y, int *visible);
+
+/* modes the view needs */
+int vt_app_cursor(VT *vt);
+int vt_app_keypad(VT *vt);
+int vt_alt_screen(VT *vt);
+int vt_bracketed_paste(VT *vt);
+int vt_mouse_mode(VT *vt);
+int vt_mouse_sgr(VT *vt);
+int vt_focus_events(VT *vt);
+int vt_reverse_video(VT *vt);
+int vt_cursor_blink(VT *vt);
+int vt_cursor_style(VT *vt);	/* DECSCUSR: 0/1/2 block, 3/4 underline, 5/6 bar */
+const char *vt_title(VT *vt);
+
+/* drops the dirty marks after a repaint; vt_any_dirty() tells if one is needed */
+void vt_clear_dirty(VT *vt);
+int vt_any_dirty(VT *vt);
+void vt_mark_all_dirty(VT *vt);
+
+/* width of a code point in cells: 0, 1 or 2 (wcwidth.c) */
+int vt_wcwidth(uint32_t cp);
+
+#endif

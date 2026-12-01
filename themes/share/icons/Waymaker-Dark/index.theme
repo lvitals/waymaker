@@ -1,0 +1,15 @@
+[Icon Theme]
+Name=Waymaker Dark
+Comment=The icons of Waymaker, for dark themes
+Comment[pt_BR]=Os ícones do Waymaker, para temas escuros
+Example=folder
+Inherits=Waymaker,hicolor
+FollowsColorScheme=true
+Directories=scalable/devices
+
+[scalable/devices]
+Context=Devices
+Size=48
+MinSize=21
+MaxSize=512
+Type=Scalable

@@ -1,0 +1,570 @@
+# Portuguese (Brazil) translation of Waymaker dockapps.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: Waymaker dockapps\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "NONE"
+msgstr "NENHUM"
+
+msgid "AUDIO MIXER"
+msgstr "MIXER DE AUDIO"
+
+msgid "NO SOUND SERVER"
+msgstr "SEM SERVIDOR DE SOM"
+
+msgid "OUTPUT"
+msgstr "SAIDA"
+
+msgid "INPUT"
+msgstr "ENTRADA"
+
+msgid "PLAYING"
+msgstr "TOCANDO"
+
+msgid "RECORDING"
+msgstr "GRAVANDO"
+
+msgid "Headset"
+msgstr "Headset"
+
+msgid "Headphones"
+msgstr "Fones de ouvido"
+
+msgid "Speaker"
+msgstr "Alto-falante"
+
+msgid "Mouse"
+msgstr "Mouse"
+
+msgid "Keyboard"
+msgstr "Teclado"
+
+msgid "Game controller"
+msgstr "Controle de jogo"
+
+msgid "Tablet"
+msgstr "Mesa digitalizadora"
+
+msgid "Phone"
+msgstr "Telefone"
+
+msgid "Computer"
+msgstr "Computador"
+
+msgid "Display"
+msgstr "Monitor"
+
+msgid "Printer"
+msgstr "Impressora"
+
+msgid "Camera"
+msgstr "Câmera"
+
+msgid "Network"
+msgstr "Rede"
+
+msgid "Modem"
+msgstr "Modem"
+
+msgid "Device"
+msgstr "Dispositivo"
+
+msgid "Wait: %s"
+msgstr "Aguarde: %s"
+
+msgid "bluetoothctl could not be run"
+msgstr "não foi possível executar o bluetoothctl"
+
+msgid "Done"
+msgstr "Feito"
+
+msgid "It did not work: %s"
+msgstr "Não funcionou: %s"
+
+msgid "%sTurning Bluetooth on"
+msgstr "%sLigando o Bluetooth"
+
+msgid "%sTurning Bluetooth off"
+msgstr "%sDesligando o Bluetooth"
+
+msgid "%sMaking it visible"
+msgstr "%sTornando visível"
+
+msgid "%sHiding it"
+msgstr "%sOcultando"
+
+msgid "Search stopped"
+msgstr "Busca parada"
+
+msgid "Searching for devices..."
+msgstr "Procurando dispositivos..."
+
+msgid "Connected to %s"
+msgstr "Conectado a %s"
+
+msgid "Could not connect: %s"
+msgstr "Não foi possível conectar: %s"
+
+msgid "Connecting to %s"
+msgstr "Conectando a %s"
+
+msgid "Could not set it up: %s"
+msgstr "Não foi possível configurar: %s"
+
+msgid "Setting up %s"
+msgstr "Configurando %s"
+
+msgid "Disconnecting %s"
+msgstr "Desconectando %s"
+
+msgid "Removing %s"
+msgstr "Removendo %s"
+
+msgid "Remove \"%s\"? It will have to be set up again to be used."
+msgstr "Remover \"%s\"? Será preciso configurá-lo de novo para usar."
+
+msgid "Remove Device"
+msgstr "Remover dispositivo"
+
+msgid "Remove"
+msgstr "Remover"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Connected   %d%%"
+msgstr "Conectado   %d%%"
+
+msgid "Connected"
+msgstr "Conectado"
+
+msgid "Not connected"
+msgstr "Não conectado"
+
+msgid "Not set up"
+msgstr "Não configurado"
+
+msgid "No devices yet. Put the device in pairing mode, then Search."
+msgstr "Nenhum dispositivo ainda. Coloque o dispositivo em modo de pareamento e clique em Procurar."
+
+msgid "     Battery  %d%%"
+msgstr "     Bateria  %d%%"
+
+msgid "%s  (%s)\nAddress  %s%s\n%s%s%s"
+msgstr "%s  (%s)\nEndereço  %s%s\n%s%s%s"
+
+msgid "Paired"
+msgstr "Pareado"
+
+msgid "Not paired"
+msgstr "Não pareado"
+
+msgid ", trusted"
+msgstr ", confiável"
+
+msgid ", blocked"
+msgstr ", bloqueado"
+
+msgid "No Bluetooth adapter (or bluetoothd not running)"
+msgstr "Nenhum adaptador Bluetooth (ou o bluetoothd não está rodando)"
+
+msgid "bluetoothctl is not installed (BlueZ)"
+msgstr "o bluetoothctl não está instalado (BlueZ)"
+
+msgid "Visible"
+msgstr "Visível"
+
+msgid "Visible as \"%s\""
+msgstr "Visível como \"%s\""
+
+msgid "Off (blocked by a key or airplane mode)"
+msgstr "Desligado (bloqueado por uma tecla ou modo avião)"
+
+msgid "Off"
+msgstr "Desligado"
+
+msgid "On"
+msgstr "Ligado"
+
+msgid "Set Up"
+msgstr "Configurar"
+
+msgid "Connect"
+msgstr "Conectar"
+
+msgid "Stop"
+msgstr "Parar"
+
+msgid "Search"
+msgstr "Procurar"
+
+msgid "Bluetooth Settings"
+msgstr "Configurações do Bluetooth"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Other devices can find this computer while it is on"
+msgstr "Outros dispositivos podem encontrar este computador enquanto estiver ligado"
+
+msgid "Devices"
+msgstr "Dispositivos"
+
+msgid "Disconnect"
+msgstr "Desconectar"
+
+msgid "Look for devices in pairing mode for %s seconds"
+msgstr "Procurar dispositivos em modo de pareamento por %s segundos"
+
+msgid "Close"
+msgstr "Fechar"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "The CPU in the Dock: the total use a while back, a bar for each core, the\ntotal in digits (amber from 60%, red from 85%). A click opens the CPU's\nwindow: its model, load, tasks, uptime and temperature, every core with its\nuse and clock, and the programs that use the most CPU."
+msgstr "A CPU no Dock: o uso total recente, uma barra por núcleo, o total\nem dígitos (âmbar a partir de 60%, vermelho a partir de 85%). Um clique abre a\njanela da CPU: modelo, carga, tarefas, tempo ligado e temperatura, cada núcleo\ncom seu uso e clock, e os programas que mais usam a CPU."
+
+msgid "Memory"
+msgstr "Memória"
+
+msgid "Memory in the Dock: RAM (used, buffers, cache) and swap as bars, used of\nall, the use in digits. A click opens the memory's window: every part of\nit, swap, the use a while back, and the programs that hold the most."
+msgstr "A memória no Dock: RAM (usada, buffers, cache) e swap em barras, o uso\nem dígitos. Um clique abre a janela da memória: cada parte dela, a swap,\no uso recente e os programas que mais ocupam."
+
+msgid "The network in the Dock: received (cyan) and sent (amber) on the interface\nof the default route, their rates, its name. A click opens the network's\nwindow: every interface (state, Wi-Fi network and signal, address, link\nspeed, traffic now and since boot) and the programs with connections open.\nThe middle button opens the Network Settings (Wi-Fi, wired, VPN through\nNetworkManager's nmcli); --settings [wired|vpn] opens them alone."
+msgstr "A rede no Dock: recebido (ciano) e enviado (âmbar) na interface da rota\npadrão, suas taxas, seu nome. Um clique abre a janela da rede: cada interface\n(estado, rede Wi-Fi e sinal, endereço, velocidade do link, tráfego agora e\ndesde o boot) e os programas com conexões abertas.\nO botão do meio abre as Configurações de rede (Wi-Fi, cabo, VPN pelo nmcli\ndo NetworkManager); --settings [wired|vpn] as abre sozinhas."
+
+msgid "NOT PERMITTED: ANOTHER USER OWNS IT"
+msgstr "NAO PERMITIDO: PERTENCE A OUTRO USUARIO"
+
+msgid "Usage: %s [--interval SECS]\n%s\nIn the window Up and Down (or a click) choose a program, K kills it\n(SIGKILL to all its processes, asked first).\n  --interval SECS  how often it reads (1)\n"
+msgstr "Uso: %s [--interval SEGS]\n%s\nNa janela, Cima e Baixo (ou um clique) escolhem um programa, K o mata\n(SIGKILL a todos os seus processos, perguntando antes).\n  --interval SEGS  intervalo entre leituras (1)\n"
+
+msgid "%s: cannot read /proc (this system has no Linux /proc)\n"
+msgstr "%s: não é possível ler /proc (este sistema não tem o /proc do Linux)\n"
+
+msgid "PROGRAM"
+msgstr "PROGRAMA"
+
+msgid "LISTEN"
+msgstr "ESCUTA"
+
+msgid "PROC"
+msgstr "PROC"
+
+msgid "NO OPEN CONNECTIONS"
+msgstr "NENHUMA CONEXAO ABERTA"
+
+msgid "LOAD %.2f %.2f %.2f"
+msgstr "CARGA %.2f %.2f %.2f"
+
+msgid "TASKS %d/%d"
+msgstr "TAREFAS %d/%d"
+
+msgid "UP %s"
+msgstr "LIGADO %s"
+
+msgid "TOTAL %.0f%%"
+msgstr "TOTAL %.0f%%"
+
+msgid "USED"
+msgstr "USADA"
+
+msgid "BUFFERS"
+msgstr "BUFFERS"
+
+msgid "CACHE"
+msgstr "CACHE"
+
+msgid "FREE"
+msgstr "LIVRE"
+
+msgid "AVAILABLE"
+msgstr "DISPONIVEL"
+
+msgid "SHARED"
+msgstr "COMPARTILHADA"
+
+msgid "MEMORY %s"
+msgstr "MEMORIA %s"
+
+msgid "USED %.0f%%"
+msgstr "USADA %.0f%%"
+
+msgid "NETWORK"
+msgstr "REDE"
+
+msgid "ROUTE"
+msgstr "ROTA"
+
+msgid "NO ADDRESS"
+msgstr "SEM ENDERECO"
+
+msgid "LINK %dM"
+msgstr "LINK %dM"
+
+msgid "TOTAL %s/%s"
+msgstr "TOTAL %s/%s"
+
+msgid "NO NETWORK INTERFACES"
+msgstr "NENHUMA INTERFACE DE REDE"
+
+msgid "YES"
+msgstr "SIM"
+
+msgid "NO"
+msgstr "NAO"
+
+msgid "SEND SIGNAL: "
+msgstr "ENVIAR SINAL: "
+
+msgid "TO PID: "
+msgstr "AO PID: "
+
+msgid "Disconnected"
+msgstr "Desconectado"
+
+msgid "Unavailable"
+msgstr "Indisponível"
+
+msgid "Not managed by NetworkManager"
+msgstr "Não gerenciado pelo NetworkManager"
+
+msgid "Disconnecting"
+msgstr "Desconectando"
+
+msgid "Connecting"
+msgstr "Conectando"
+
+msgid "Connected (externally)"
+msgstr "Conectado (externamente)"
+
+msgid "Connected (no Internet)"
+msgstr "Conectado (sem internet)"
+
+msgid "Connected (local only)"
+msgstr "Conectado (só local)"
+
+msgid "Cable unplugged"
+msgstr "Cabo desconectado"
+
+msgid "it did not work"
+msgstr "não funcionou"
+
+msgid "%s asks for its password"
+msgstr "%s pede a senha"
+
+msgid "Could not save the password: %s"
+msgstr "Não foi possível salvar a senha: %s"
+
+msgid "Cancelled"
+msgstr "Cancelado"
+
+msgid "Passwords or encryption keys are required to access the Wi-Fi network \"%s\"."
+msgstr "São necessárias senhas ou chaves de criptografia para acessar a rede Wi-Fi \"%s\"."
+
+msgid "Wi-Fi Network Authentication"
+msgstr "Autenticação da rede Wi-Fi"
+
+msgid "Enterprise Network"
+msgstr "Rede corporativa"
+
+msgid "This network needs a user name and a certificate (WPA 802.1X). Set it up in the connection editor."
+msgstr "Esta rede precisa de um nome de usuário e um certificado (WPA 802.1X). Configure-a no editor de conexões."
+
+msgid "Open Editor"
+msgstr "Abrir editor"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Forgetting %s"
+msgstr "Esquecendo %s"
+
+msgid "Forget \"%s\"? Its password and settings are removed; it will not connect by itself any more."
+msgstr "Esquecer \"%s\"? A senha e as configurações serão removidas; ela não vai mais se conectar sozinha."
+
+msgid "Forget Network"
+msgstr "Esquecer rede"
+
+msgid "Forget"
+msgstr "Esquecer"
+
+msgid "The password of \"%s\" (empty for an open network)."
+msgstr "A senha de \"%s\" (vazia para uma rede aberta)."
+
+msgid "Hidden Network"
+msgstr "Rede oculta"
+
+msgid "The name (SSID) of the hidden network:"
+msgstr "O nome (SSID) da rede oculta:"
+
+msgid "Next"
+msgstr "Avançar"
+
+msgid "Looking for networks..."
+msgstr "Procurando redes..."
+
+msgid "%sScanning"
+msgstr "%sProcurando"
+
+msgid "%sTurning Wi-Fi on"
+msgstr "%sLigando o Wi-Fi"
+
+msgid "%sTurning Wi-Fi off"
+msgstr "%sDesligando o Wi-Fi"
+
+msgid "Connecting %s"
+msgstr "Conectando %s"
+
+msgid "Could not keep the password for nmcli"
+msgstr "Não foi possível guardar a senha para o nmcli"
+
+msgid "The VPN \"%s\" asks for its password."
+msgstr "A VPN \"%s\" pede a senha."
+
+msgid "VPN Authentication"
+msgstr "Autenticação da VPN"
+
+msgid "Import VPN"
+msgstr "Importar VPN"
+
+msgid "Importing %s"
+msgstr "Importando %s"
+
+msgid "Remove the VPN \"%s\" and its settings?"
+msgstr "Remover a VPN \"%s\" e suas configurações?"
+
+msgid "Remove VPN"
+msgstr "Remover VPN"
+
+msgid "Saved"
+msgstr "Salva"
+
+msgid "Enterprise"
+msgstr "Corporativa"
+
+msgid "Open"
+msgstr "Aberta"
+
+msgid "IPv4 address"
+msgstr "Endereço IPv4"
+
+msgid "Gateway"
+msgstr "Gateway"
+
+msgid "DNS"
+msgstr "DNS"
+
+msgid "IPv6 address"
+msgstr "Endereço IPv6"
+
+msgid "Hardware address"
+msgstr "Endereço físico"
+
+msgid "Speed"
+msgstr "Velocidade"
+
+msgid "No Wi-Fi adapter"
+msgstr "Nenhum adaptador Wi-Fi"
+
+msgid "Wi-Fi is off"
+msgstr "O Wi-Fi está desligado"
+
+msgid "No wired adapter"
+msgstr "Nenhum adaptador de cabo"
+
+msgid "No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or make one in Advanced."
+msgstr "Nenhuma VPN ainda. Importe um arquivo OpenVPN (.ovpn) ou WireGuard (.conf), ou crie uma em Avançado."
+
+msgid "NetworkManager is not running (nmcli did not answer)"
+msgstr "O NetworkManager não está rodando (o nmcli não respondeu)"
+
+msgid "Networking is turned off"
+msgstr "A rede está desligada"
+
+msgid "Network Settings"
+msgstr "Configurações de rede"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Hidden..."
+msgstr "Oculta..."
+
+msgid "Rescan"
+msgstr "Procurar de novo"
+
+msgid "Wired"
+msgstr "Cabo"
+
+msgid "Import..."
+msgstr "Importar..."
+
+msgid "Advanced..."
+msgstr "Avançado..."
+
+msgid "Every setting of every connection (nm-connection-editor)"
+msgstr "Todas as configurações de todas as conexões (nm-connection-editor)"
+
+msgid "Audio Mixer"
+msgstr "Mixer de áudio"
+
+msgid "Usage: %s\nThe volume in the Dock: the wheel turns the output up and down, the\nmiddle button mutes it, a click opens the mixer (outputs and inputs,\nthe default of each, the programs playing and recording, their volume,\nmute and device). Needs pactl (PulseAudio, or PipeWire's pulse server).\n"
+msgstr "Uso: %s\nO volume no Dock: a roda aumenta e diminui a saída, o botão do meio\na silencia, um clique abre o mixer (saídas e entradas, a padrão de cada,\nos programas tocando e gravando, seu volume, mudo e dispositivo).\nPrecisa do pactl (PulseAudio, ou o servidor pulse do PipeWire).\n"
+
+msgid "Audio"
+msgstr "Áudio"
+
+msgid "Usage: %s\nShows the charge of the battery, whether it charges, the time\nleft until it is full or empty, and whether mains power is on (AC).\nA click shows the time left in the large display instead, negative\nuntil the battery is empty (kept: ShowTime in WayBattery).\n"
+msgstr "Uso: %s\nMostra a carga da bateria, se está carregando, o tempo até ficar\ncheia ou vazia, e se há energia da tomada (AC).\nUm clique mostra o tempo restante no visor grande, negativo até\na bateria esvaziar (guardado: ShowTime em WayBattery).\n"
+
+msgid "Battery"
+msgstr "Bateria"
+
+msgid "Usage: waybluetooth [--settings]\nBluetooth in the Dock: the rune (dim when off, amber while searching), the\ndevice shown, its battery or the state; the wheel goes from one device\nconnected to the next. A click opens the Bluetooth Settings (on/off,\nvisible, the devices: set up, connect, disconnect, remove, search); the\nmiddle button turns Bluetooth on or off.\n  --settings  the settings alone, without a tile\nNeeds BlueZ's bluetoothctl.\n"
+msgstr "Uso: waybluetooth [--settings]\nO Bluetooth no Dock: a runa (apagada quando desligado, âmbar procurando), o\ndispositivo mostrado, sua bateria ou o estado; a roda do mouse passa de um\ndispositivo conectado para o próximo. Um clique abre as Configurações do\nBluetooth (liga/desliga, visível, os dispositivos: configurar, conectar,\ndesconectar, remover, procurar); o botão do meio liga ou desliga o Bluetooth.\n  --settings  só as configurações, sem o bloco\nPrecisa do bluetoothctl do BlueZ.\n"
+
+msgid "Calendar"
+msgstr "Calendário"
+
+msgid "Usage: %s [--monday]\nThe day, its weekday, the month and the year in the Dock; a click\nopens the month: << < > >> or the arrow keys and Page Up / Page Down\ngo through months and years, the month's name or Home back to today.\n  --monday  weeks start on Monday (on Sunday otherwise)\n"
+msgstr "Uso: %s [--monday]\nO dia, o dia da semana, o mês e o ano no Dock; um clique abre o mês:\n<< < > >> ou as setas e Page Up / Page Down percorrem meses e anos,\no nome do mês ou Home volta a hoje.\n  --monday  semanas começam na segunda (senão no domingo)\n"
+
+msgid "waycalendar: unknown argument '%s'\n"
+msgstr "waycalendar: argumento desconhecido '%s'\n"
+
+msgid "Usage: %s [--seconds | --no-seconds]\nA clock dockapp: a dial and the time as HH:MM, or HH:MM:SS.\n  --seconds     show the seconds too (kept: ShowSeconds in WayClock)\n  --no-seconds  hours and minutes only\nA click on the dial shows it alone, and a click shows both again.\nClicks on the digits: the seconds, the digits alone, the digits alone\nwith the seconds, then both again without the seconds.\n"
+msgstr "Uso: %s [--seconds | --no-seconds]\nUm relógio no Dock: um mostrador e a hora em HH:MM, ou HH:MM:SS.\n  --seconds     mostra também os segundos (guardado: ShowSeconds em WayClock)\n  --no-seconds  só horas e minutos\nUm clique no mostrador o mostra sozinho, e outro clique mostra ambos de novo.\nCliques nos dígitos: os segundos, só os dígitos, só os dígitos com os\nsegundos, e depois ambos de novo sem os segundos.\n"
+
+msgid "Clock"
+msgstr "Relógio"
+
+msgid "wayeyes: %s must be 1-32767, not '%s'\n"
+msgstr "wayeyes: %s deve ser de 1 a 32767, não '%s'\n"
+
+msgid "Usage: %s [--window [--width N] [--height N]]\nTwo eyes in the Dock that follow the pointer across the screen.\n  --window    in a window of their own instead\n  --width N   width of that window (default 512)\n  --height N  height of that window (default 384)\n"
+msgstr "Uso: %s [--window [--width N] [--height N]]\nDois olhos no Dock que seguem o ponteiro pela tela.\n  --window    numa janela própria\n  --width N   largura dessa janela (padrão 512)\n  --height N  altura dessa janela (padrão 384)\n"
+
+msgid "wayeyes: unknown argument '%s'\n"
+msgstr "wayeyes: argumento desconhecido '%s'\n"
+
+msgid "Eyes"
+msgstr "Olhos"
+
+msgid "ESC TO EXIT"
+msgstr "ESC PARA SAIR"
+
+msgid "Matrix"
+msgstr "Matrix"
+
+msgid "Usage: %s [-a] [-k] [-c cmd] [-cr cmd] [-sml | -med | -lrg]\ncmatrix's rain of \"The Matrix\" in wayclock's glyphs.\nA double click fills the screen with it; Escape leaves it.\n  -a       columns at their own speeds (cmatrix -a)\n  -k       characters change while they fall (cmatrix -k)\n  -c cmd   a command run on a double click instead\n  -cr cmd  command run on a double click of the right button\n  -sml     small glyphs\n  -med     medium glyphs (the default)\n  -lrg     large glyphs\n"
+msgstr "Uso: %s [-a] [-k] [-c cmd] [-cr cmd] [-sml | -med | -lrg]\nA chuva de \"Matrix\" do cmatrix nos glifos do wayclock.\nUm clique duplo enche a tela com ela; Escape sai.\n  -a       colunas em velocidades próprias (cmatrix -a)\n  -k       caracteres mudam enquanto caem (cmatrix -k)\n  -c cmd   um comando executado no clique duplo em vez disso\n  -cr cmd  comando executado no clique duplo do botão direito\n  -sml     glifos pequenos\n  -med     glifos médios (o padrão)\n  -lrg     glifos grandes\n"
+
+msgid "waymatrix: no command given to %s\n"
+msgstr "waymatrix: nenhum comando dado a %s\n"

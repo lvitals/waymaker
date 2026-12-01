@@ -1,0 +1,38 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "usage: wterm [options] [-e command [args...]]\n  -geometry COLSxROWS   size in characters, default 100x30 (also -g)\n  -fn FONT              font, e.g. \"Adwaita Mono:pixelsize=15\" or \"monospace:size=11\"\n                        (default: the system monospace font, 15 px)\n  -fg COLOR, -bg COLOR  foreground and background colors\n  -cr COLOR             cursor color\n  -color0..15 COLOR     palette entries\n  -sl LINES             scrollback lines (default 1000)\n  -sb / +sb             show / hide the scroll bar\n  -sr / +sr             scroll bar on the right / left\n  -sp / +sp             scroll bar pinned in its own column / over the text (default)\n  -ss STYLE             scroll bar style: nextstep (default) or macos\n  -si / +si             (do not) scroll to the bottom on output\n  -sk / +sk             (do not) scroll to the bottom on a key press\n  -b PIXELS             internal border width\n  -T, -title TEXT       window title\n  -name NAME            application name\n  -tn TERM              value of TERM (default xterm-256color)\n  -cd DIR               working directory\n  -ls / +ls             (do not) start a login shell\n  -hold / +hold         (do not) keep the window after the program exits\n  -vb / +vb             visual / audible bell\n  -bc / +bc             blinking / steady cursor\n  -e COMMAND [ARGS]     run COMMAND instead of the shell (must be last)\n  -print-config         print every setting as a WTerm configuration file\n  -help, -version\n"
+msgstr ""
+
+msgid "wterm: option %s needs an argument\n"
+msgstr ""
+
+msgid "wterm: unknown argument %s\n"
+msgstr ""
+
+msgid "wterm: -e needs a command\n"
+msgstr ""
+
+msgid "wterm: unknown option %s\n"
+msgstr ""
+
+msgid "wterm: bad geometry %s\n"
+msgstr ""
+
+msgid "wterm: -ss takes nextstep or macos\n"
+msgstr ""
+
+msgid "wterm: cannot open the display\n"
+msgstr ""
+
+msgid "wterm: cannot create a pseudo terminal\n"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Paste"
+msgstr ""
+
+msgid "Select All"
+msgstr ""

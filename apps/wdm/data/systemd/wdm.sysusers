@@ -1,0 +1,2 @@
+# the user the login screen runs as (never root)
+u wdm - "Waymaker Display Manager" /var/lib/wdm /usr/bin/nologin

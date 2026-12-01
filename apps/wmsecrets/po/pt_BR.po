@@ -1,0 +1,51 @@
+# Portuguese (Brazil) translation of wmsecrets.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: wmsecrets\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Choose a password for the keyring."
+msgstr "Escolha uma senha para o cofre de senhas."
+
+msgid "The two passwords are not the same."
+msgstr "As duas senhas não são iguais."
+
+msgid "Unlocking…"
+msgstr "Desbloqueando…"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "New Keyring"
+msgstr "Novo cofre de senhas"
+
+msgid "A program wants to keep a password. Choose the password of the keyring that will keep them; it is asked when the keyring is locked."
+msgstr "Um programa quer guardar uma senha. Escolha a senha do cofre que vai guardá-las; ela é pedida quando o cofre estiver bloqueado."
+
+msgid "Password"
+msgstr "Senha"
+
+msgid "The same password again"
+msgstr "A mesma senha de novo"
+
+msgid "Create"
+msgstr "Criar"
+
+msgid "Unlock Keyring"
+msgstr "Desbloquear cofre de senhas"
+
+msgid "The keyring is still locked with your former password. Type it once: the keyring is then locked with the password of your login."
+msgstr "O cofre ainda está bloqueado com sua senha antiga. Digite-a uma vez: depois o cofre passa a usar a senha do seu login."
+
+msgid "A program wants a password kept in the keyring. Type the password of the keyring."
+msgstr "Um programa quer uma senha guardada no cofre. Digite a senha do cofre de senhas."
+
+msgid "Unlock"
+msgstr "Desbloquear"
+
+msgid "The password is not right."
+msgstr "A senha não está correta."

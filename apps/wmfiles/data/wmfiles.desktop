@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Name[pt_BR]=Arquivos
+GenericName=File Manager
+GenericName[pt_BR]=Gerenciador de arquivos
+Comment=Browse and organize your files and folders
+Comment[pt_BR]=Navegue e organize seus arquivos e pastas
+Exec=wmfiles %U
+X-Waymaker-FileManager=org.waymaker.Files
+Icon=wmfiles
+Terminal=false
+StartupNotify=false
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+Keywords=folder;files;manager;explorer;
+Keywords[pt_BR]=pasta;arquivos;gerenciador;explorador;

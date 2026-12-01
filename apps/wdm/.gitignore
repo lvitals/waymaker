@@ -1,0 +1,13 @@
+# binaries
+/wdm
+/wdm-greeter
+/wdm-config
+
+# generated translation catalog
+/catalog.c
+
+# tests
+/tests/test_greeter
+/tests/test_wdm
+/tests/greeter-*.png
+/tests/state/

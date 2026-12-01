@@ -1,0 +1,16 @@
+// The login screen's user may suspend, restart and power off from the
+// login screen (its session is the active one at the console).
+polkit.addRule(function(action, subject) {
+    if (subject.user !== "wdm" || !subject.local || !subject.active)
+        return undefined;
+    if (action.id == "org.freedesktop.login1.power-off" ||
+        action.id == "org.freedesktop.login1.power-off-multiple-sessions" ||
+        action.id == "org.freedesktop.login1.reboot" ||
+        action.id == "org.freedesktop.login1.reboot-multiple-sessions" ||
+        action.id == "org.freedesktop.login1.suspend" ||
+        action.id == "org.freedesktop.login1.suspend-multiple-sessions" ||
+        action.id == "org.freedesktop.login1.hibernate" ||
+        action.id == "org.freedesktop.login1.hibernate-multiple-sessions")
+        return polkit.Result.YES;
+    return undefined;
+});

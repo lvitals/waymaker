@@ -1,0 +1,346 @@
+/*
+ * texture.c -- Window Maker's textures (texture.c of Window Maker)
+ *
+ * The textures of the styles and themes, as property lists:
+ *   (solid, color)
+ *   (hgradient | vgradient | dgradient, from, to)
+ *   (mhgradient | mvgradient | mdgradient, color1, color2, ...)
+ *   (igradient, from1, to1, thickness1, from2, to2, thickness2)
+ *   (thgradient | tvgradient | tdgradient, file, opacity, from, to)
+ *   (tpixmap | spixmap | cpixmap | mpixmap | fpixmap, file, color): tiled, scaled,
+ *     centered, as large as it fits, or filling the area cut at its edges
+ * or a color alone. Images are looked up as given, then in the directory
+ * of the style that named them (WMSetTextureDirectory) and the PixmapPath
+ * of the defaults. "function" and "builtin" textures (Window Maker's
+ * plugins) give nothing.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "WINGsP.h"
+
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+static const char *item(WMPropList *pl, int i)
+{
+	WMPropList *v = WMIsPLArray(pl) && i < WMGetPropListItemCount(pl) ? WMGetFromPLArray(pl, i) : NULL;
+
+	return v && WMIsPLString(v) ? WMGetFromPLString(v) : NULL;
+}
+
+static RColor colorOf(const char *spec, RColor fallback)
+{
+	RColor c = fallback;
+
+	if (spec == NULL || !RParseColor(spec, &c))
+		c = fallback;
+	c.alpha = 255;
+	return c;
+}
+
+/* an image of a texture: as given (~ and $VAR too), in PixmapPath */
+static char *findImage(const char *name)
+{
+	WMUserDefaults *ud = WMGetStandardUserDefaults();
+	WMPropList *path = ud ? WMGetUDObjectForKey(ud, "PixmapPath") : NULL;
+	char *full = wexpandpath(name);
+	int i;
+
+	if (full && access(full, R_OK) == 0)
+		return full;
+	wfree(full);
+	for (i = 0; path && WMIsPLArray(path) && i < WMGetPropListItemCount(path); i++) {
+		const char *dir = item(path, i);
+		char *d = dir ? wexpandpath(dir) : NULL, *f;
+
+		if (d == NULL)
+			continue;
+		f = wstrprintf("%s/%s", d, name);
+		wfree(d);
+		if (access(f, R_OK) == 0)
+			return f;
+		wfree(f);
+	}
+	{
+		/* where the themes put their images: ours (the configuration, then the data
+		 * folders' waymaker/, the user's first), then Window Maker's own folders */
+		static const char *const wmaker[] = { "~/GNUstep/Library/WindowMaker", "/usr/share/WindowMaker",
+			"/usr/local/share/WindowMaker" };
+		static const char *const subs[] = { "Backgrounds", "Pixmaps" };
+		WMArray *places = wxdgsearchpath(WXDGData, "waymaker");
+		char *found = NULL;
+		size_t w;
+		int i, k;
+
+		WMInsertInArray(places, 0, wstrdup(wuserconfigpath()));
+		for (w = 0; w < sizeof(wmaker) / sizeof(wmaker[0]); w++)
+			WMAddToArray(places, wexpandpath(wmaker[w]));
+		for (i = 0; i < (int)WMGetArrayItemCount(places) && found == NULL; i++)
+			for (k = 0; k < 2 && found == NULL; k++) {
+				char *f = wstrprintf("%s/%s/%s", (char *)WMGetFromArray(places, i), subs[k], name);
+
+				if (access(f, R_OK) == 0)
+					found = f;
+				else
+					wfree(f);
+			}
+		WMFreeArray(places);
+		return found;
+	}
+}
+
+char *WMFindTextureImage(const char *name)
+{
+	return name && *name ? findImage(name) : NULL;
+}
+
+const char *WMTextureImageName(WMPropList *texture)
+{
+	const char *type = texture && WMIsPLArray(texture) ? item(texture, 0) : NULL;
+	size_t n = type ? strlen(type) : 0;
+
+	if (n == 7 && strcasecmp(type + 1, "pixmap") == 0)
+		return item(texture, 1);
+	if (n == 10 && (type[0] == 't' || type[0] == 'T') && strcasecmp(type + 2, "gradient") == 0)
+		return item(texture, 1);
+	return NULL;
+}
+
+/* width: for a drawing (SVG), as wide as that, its proportions kept; 0 its own size */
+static RImage *loadImageAt(const char *name, unsigned width)
+{
+	char *file = name ? findImage(name) : NULL;
+	RImage *img = file ? (width ? RLoadImageAtSize(file, (int)width, 0) : RLoadImage(file, 0)) : NULL;
+
+	wfree(file);
+	return img;
+}
+
+static RImage *loadImage(const char *name)
+{
+	return loadImageAt(name, 0);
+}
+
+static int gradientStyle(char c)
+{
+	return c == 'h' ? RHorizontalGradient : c == 'v' ? RVerticalGradient : RDiagonalGradient;
+}
+
+static RImage *solid(RColor c, unsigned w, unsigned h)
+{
+	RImage *img = RCreateImage(w, h, 0);
+
+	if (img)
+		RFillImage(img, &c);
+	return img;
+}
+
+RImage *WMRenderTexture(WMPropList *texture, unsigned w, unsigned h)
+{
+	RColor gray = { 0xae, 0xaa, 0xae, 255 }, black = { 0, 0, 0, 255 };
+	const char *type;
+	size_t n;
+
+	if (texture == NULL || w == 0 || h == 0)
+		return NULL;
+	if (WMIsPLString(texture))	/* a color alone */
+		return solid(colorOf(WMGetFromPLString(texture), gray), w, h);
+	type = item(texture, 0);
+	if (type == NULL)
+		return NULL;
+	n = strlen(type);
+	if (strcasecmp(type, "solid") == 0)
+		return solid(colorOf(item(texture, 1), gray), w, h);
+	if (n == 9 && strcasecmp(type + 1, "gradient") == 0 && strchr("hvd", type[0])) {
+		RColor from = colorOf(item(texture, 1), gray), to = colorOf(item(texture, 2), black);
+
+		return RRenderGradient(w, h, &from, &to, gradientStyle(type[0]));
+	}
+	if (n == 10 && type[0] == 'm' && strcasecmp(type + 2, "gradient") == 0) {
+		int count = WMGetPropListItemCount(texture) - 1, i;
+		RColor *colors, **list;
+		RImage *img;
+
+		if (count < 2)
+			return NULL;
+		colors = wmalloc(sizeof(RColor) * (size_t)count);
+		list = wmalloc(sizeof(RColor *) * (size_t)(count + 1));
+		for (i = 0; i < count; i++) {
+			colors[i] = colorOf(item(texture, i + 1), gray);
+			list[i] = &colors[i];
+		}
+		list[count] = NULL;
+		img = RRenderMultiGradient(w, h, list, gradientStyle(type[1]));
+		wfree(list);
+		wfree(colors);
+		return img;
+	}
+	if (strcasecmp(type, "igradient") == 0) {
+		RColor c1[2], c2[2];
+		const char *t1 = item(texture, 3), *t2 = item(texture, 6);
+
+		c1[0] = colorOf(item(texture, 1), gray);
+		c1[1] = colorOf(item(texture, 2), black);
+		c2[0] = colorOf(item(texture, 4), gray);
+		c2[1] = colorOf(item(texture, 5), black);
+		return RRenderInterwovenGradient(w, h, c1, t1 ? atoi(t1) : 1, c2, t2 ? atoi(t2) : 1);
+	}
+	if (n == 10 && type[0] == 't' && strcasecmp(type + 2, "gradient") == 0) {
+		/* an image tiled over a gradient, at an opacity */
+		RColor from = colorOf(item(texture, 3), gray), to = colorOf(item(texture, 4), black);
+		RImage *img = RRenderGradient(w, h, &from, &to, gradientStyle(type[1]));
+		RImage *tile = loadImage(item(texture, 1)), *tiled;
+		const char *op = item(texture, 2);
+
+		if (img && tile && (tiled = RMakeTiledImage(tile, w, h)) != NULL) {
+			RCombineAreaWithOpaqueness(img, tiled, 0, 0, w, h, 0, 0, op ? atoi(op) : 128);
+			RReleaseImage(tiled);
+		}
+		if (tile)
+			RReleaseImage(tile);
+		return img;
+	}
+	if (n == 7 && strcasecmp(type + 1, "pixmap") == 0) {
+		/* scaled ones: a drawing made as large as the area, not enlarged after */
+		RImage *file = loadImageAt(item(texture, 1), strchr("sSfFmM", type[0]) ? w : 0), *img = NULL;
+		RColor under = colorOf(item(texture, 2), black);
+
+		if (file == NULL)
+			return solid(under, w, h);
+		switch (type[0]) {
+		case 't':
+		case 'T':
+			img = RMakeTiledImage(file, w, h);
+			break;
+		case 's':
+		case 'S':
+			img = RSmoothScaleImage(file, w, h);
+			break;
+		case 'f':
+		case 'F': {
+			/* filled, its proportions kept: what passes the edges is cut (GNOME's zoom) */
+			double sx = (double)w / file->width, sy = (double)h / file->height, s = sx > sy ? sx : sy;
+			unsigned fw = (unsigned)(file->width * s + 0.5), fh = (unsigned)(file->height * s + 0.5);
+			RImage *scaled = RSmoothScaleImage(file, fw < w ? w : fw, fh < h ? h : fh);
+
+			if (scaled) {
+				img = RCreateImage(w, h, 0);
+				if (img)
+					RCopyArea(img, scaled, (int)(scaled->width - w) / 2, (int)(scaled->height - h) / 2, w, h, 0, 0);
+				RReleaseImage(scaled);
+			}
+			break;
+		}
+		case 'm':
+		case 'M': {
+			/* as large as it fits, its proportions kept, centered */
+			double sx = (double)w / file->width, sy = (double)h / file->height, s = sx < sy ? sx : sy;
+			RImage *scaled = RSmoothScaleImage(file, (unsigned)(file->width * s + 0.5),
+							   (unsigned)(file->height * s + 0.5));
+
+			if (scaled) {
+				img = RMakeCenteredImage(scaled, w, h, &under);
+				RReleaseImage(scaled);
+			}
+			break;
+		}
+		default:
+			img = RMakeCenteredImage(file, w, h, &under);
+			break;
+		}
+		RReleaseImage(file);
+		return img;
+	}
+	return NULL;	/* function, builtin, parent: not here */
+}
+
+/*
+ * A key of the style (Window Maker's: MenuTitleBack, HighlightColor,
+ * MenuStyle...): the program's defaults and WMGLOBAL first, then the
+ * session's own domain ($XDG_CONFIG_HOME/waymaker/Waymaker), where WPrefs
+ * puts the theme. So the menus and title bars of every libwings program
+ * wear the style of the compositor's. Read again when the file changes.
+ */
+WMPropList *W_GetStyleObject(const char *key)
+{
+	static WMPropList *session;
+	static char *path;
+	static struct timespec mtime;
+	WMUserDefaults *ud = WMGetStandardUserDefaults();
+	WMPropList *v = ud ? WMGetUDObjectForKey(ud, key) : NULL;
+	WMPropList *k;
+	struct stat st;
+
+	if (v)
+		return v;
+	if (path == NULL)
+		path = wdefaultspathfordomain("Waymaker");
+	if (stat(path, &st) != 0) {
+		if (session)
+			WMReleasePropList(session);
+		session = NULL;
+		mtime.tv_sec = 0;
+		return NULL;
+	}
+	if (session == NULL || st.st_mtim.tv_sec != mtime.tv_sec || st.st_mtim.tv_nsec != mtime.tv_nsec) {
+		if (session)
+			WMReleasePropList(session);
+		session = WMReadPropListFromFile(path);
+		if (session && !WMIsPLDictionary(session)) {
+			WMReleasePropList(session);
+			session = NULL;
+		}
+		mtime = st.st_mtim;
+	}
+	if (session == NULL)
+		return NULL;
+	k = WMCreatePLString(key);
+	v = WMGetFromPLDictionary(session, k);
+	WMReleasePropList(k);
+	return v;
+}
+
+/* the texture of a key of the defaults, NULL when it has none */
+RImage *WMRenderDefaultsTexture(const char *key, unsigned w, unsigned h)
+{
+	WMPropList *t = W_GetStyleObject(key);
+
+	return t ? WMRenderTexture(t, w, h) : NULL;
+}
+
+/* a color of the defaults (FTitleColor...), the fallback when it has none */
+/*
+ * The color a texture of the defaults is made of, for what is drawn on it:
+ * that of (solid, c), the first of the gradients, that of the pixmaps
+ * ((spixmap, file, c)): its first element that is a color.
+ */
+WMColor *WMCreateDefaultsTextureColor(WMScreen *scr, const char *key, WMColor *fallback)
+{
+	WMPropList *v = W_GetStyleObject(key);
+	RColor c;
+	int i;
+
+	for (i = 1; v && WMIsPLArray(v) && i < WMGetPropListItemCount(v); i++) {
+		WMPropList *e = WMGetFromPLArray(v, i);
+
+		if (WMIsPLString(e) && RParseColor(WMGetFromPLString(e), &c))
+			return WMCreateRGBColor(scr, (unsigned short)(c.red * 257), (unsigned short)(c.green * 257),
+						(unsigned short)(c.blue * 257), True);
+	}
+	return WMRetainColor(fallback);
+}
+
+WMColor *WMCreateDefaultsColor(WMScreen *scr, const char *key, WMColor *fallback)
+{
+	WMPropList *v = W_GetStyleObject(key);
+	RColor c;
+
+	if (v && WMIsPLString(v) && RParseColor(WMGetFromPLString(v), &c))
+		return WMCreateRGBColor(scr, (unsigned short)(c.red * 257), (unsigned short)(c.green * 257),
+					(unsigned short)(c.blue * 257), True);
+	return WMRetainColor(fallback);
+}

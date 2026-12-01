@@ -1,0 +1,33 @@
+{
+  IconTheme = "breeze-dark";
+  ThemePair = "Breeze";
+  ThemeDark = YES;
+  Group = Qt;
+  Requires = ("color-schemes/BreezeDark.colors");
+  Covers = ("color-schemes/BreezeDark.colors", "themes/Breeze-Dark");
+  FTitleBack = (solid, "#31363b");
+  UTitleBack = (solid, "#2a2e32");
+  PTitleBack = (solid, "#31363b");
+  FTitleColor = "#fcfcfc";
+  UTitleColor = "#7f8c8d";
+  PTitleColor = "#fcfcfc";
+  ResizebarBack = (solid, "#31363b");
+  TitleJustify = center;
+  MenuTitleBack = (solid, "#31363b");
+  MenuTitleColor = "#fcfcfc";
+  MenuTextBack = (solid, "#232629");
+  MenuTextColor = "#fcfcfc";
+  MenuDisabledColor = "#6e7175";
+  HighlightColor = "#3daee9";
+  HighlightTextColor = "#ffffff";
+  MenuStyle = flat;
+  IconBack = (solid, "#2a2e32");
+  ClipTitleColor = "#fcfcfc";
+  CClipTitleColor = "#7f8c8d";
+  WidgetBackColor = "#31363b";
+  WidgetTextColor = "#fcfcfc";
+  WidgetBaseColor = "#232629";
+  WidgetSelectedColor = "#3daee9";
+  WidgetSelectedTextColor = "#ffffff";
+  WidgetAccentColor = "#3daee9";
+}

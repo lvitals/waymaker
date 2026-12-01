@@ -1,0 +1,1890 @@
+/*
+ * termview.c -- the terminal widget of wterm
+ *
+ * A libwings widget made of a NeXT style scroller and the text area. It
+ * paints the cells of the emulator with the built-in monospace font,
+ * draws box drawing and block characters itself so they join across
+ * cells, and turns keys, mouse and selections into what the program on
+ * the pty expects (xterm encodings, as rxvt-unicode also sends them).
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "termview.h"
+#include "vt.h"
+#include "pty.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#define SCROLLER_WIDTH 20
+#define RGB_CACHE 64
+#define BLINK_TIME 500
+
+struct TermView {
+	int widgetClass;	/* the first two members of every widget */
+	WMView *view;
+
+	WMScreen *scr;
+	WMView *textView;
+	WMScroller *scroller;
+	VT *vt;
+	TermConfig cfg;
+
+	WMFont *baseFont;	/* as configured */
+	WMFont *fonts[4];	/* regular, bold, italic, bold italic at the current size */
+	int fontSize, defaultFontSize;
+	void (*resizeAction)(TermView *, unsigned, unsigned, void *);
+	struct {
+		unsigned mods, keysym;
+	} keys[TV_ACTION_COUNT][TV_MAX_KEYS];
+	int nKeys[TV_ACTION_COUNT];
+	WMColor *hlBg, *hlFg;	/* selection colors, NULL: reverse video */
+	void *resizeData;
+	int cw, ch, ascent;
+	WMColor *palette[256];
+	WMColor *fg, *bg, *cursorColor;
+	struct {
+		uint32_t rgb;
+		WMColor *color;
+	} rgbCache[RGB_CACHE];
+	int rgbNext;
+
+	int pty;
+	pid_t child;
+	WMHandlerID ptyHandler;
+	WMHandlerID writeHandler;	/* what is queued for the program goes when the pty takes it */
+	char *outBuf;
+	size_t outLen, outOff, outCap;
+	int viewOffset;	/* lines scrolled back */
+
+	/* selection, in vt_line() rows */
+	Bool selecting, hasSelection;
+	int selAnchorRow, selAnchorCol, selRow, selCol;
+	int selMode;	/* 1 char, 2 word, 3 line */
+	unsigned long lastClickTime;
+	int clickCount;
+	char *selectionText;
+	WMArray *pastedFiles;	/* the images pasted: files removed with the terminal */
+	WMMenu *menu;	/* the right button's: Copy (with a selection), Paste, Select All */
+
+	Bool focused, cursorOn, visualFlash;
+	Bool scrollerShown;
+	WMHandlerID blinkTimer, flashTimer;
+	unsigned lastMouseButton;
+	int lastMouseRow, lastMouseCol;	/* last motion reported */
+
+	void (*titleAction)(TermView *, const char *, void *);
+	void *titleData;
+};
+
+static int termClass = 0;
+
+/*
+ * What goes to the program is queued when the pty takes no more (a long
+ * paste into a program that answers with as much output): written as it
+ * takes it (a write handler), while what it prints is still read. A
+ * blocking write here once hung wterm and the program on each other.
+ */
+static void ptyFlush(TermView *tv);
+
+static void ptyWritable(int fd, int mask, void *data)
+{
+	(void)fd;
+	if (mask & WIWriteMask)
+		ptyFlush(data);
+}
+
+static void ptyFlush(TermView *tv)
+{
+	while (tv->outLen > tv->outOff && tv->pty >= 0) {
+		ssize_t n = write(tv->pty, tv->outBuf + tv->outOff, tv->outLen - tv->outOff);
+
+		if (n < 0 && errno == EINTR)
+			continue;
+		if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+			if (tv->writeHandler == NULL)
+				tv->writeHandler = WMAddInputHandler(tv->pty, WIWriteMask, ptyWritable, tv);
+			return;
+		}
+		if (n <= 0)
+			break;	/* the program is gone: what is left is dropped */
+		tv->outOff += (size_t)n;
+	}
+	tv->outLen = tv->outOff = 0;
+	if (tv->writeHandler) {
+		WMDeleteInputHandler(tv->writeHandler);
+		tv->writeHandler = NULL;
+	}
+}
+
+static void ptyWrite(TermView *tv, const char *s, size_t len)
+{
+	if (tv->pty < 0 || len == 0)
+		return;
+	if (tv->outOff > 0 && tv->outOff == tv->outLen)
+		tv->outLen = tv->outOff = 0;
+	if (tv->outLen + len > tv->outCap) {
+		size_t cap = tv->outCap ? tv->outCap : 4096;
+
+		/* what was written already goes first */
+		if (tv->outOff > 0) {
+			memmove(tv->outBuf, tv->outBuf + tv->outOff, tv->outLen - tv->outOff);
+			tv->outLen -= tv->outOff;
+			tv->outOff = 0;
+		}
+		while (cap < tv->outLen + len)
+			cap *= 2;
+		if (cap != tv->outCap) {
+			tv->outBuf = wrealloc(tv->outBuf, cap);
+			tv->outCap = cap;
+		}
+	}
+	memcpy(tv->outBuf + tv->outLen, s, len);
+	tv->outLen += len;
+	if (tv->writeHandler == NULL)	/* else it goes when the pty takes it */
+		ptyFlush(tv);
+}
+
+static void ptyWriteStr(TermView *tv, const char *s)
+{
+	vt_user_input(tv->vt);
+	ptyWrite(tv, s, strlen(s));
+}
+
+/* ------------------------------------------------------------------ */
+/* Colors                                                             */
+/* ------------------------------------------------------------------ */
+
+const char *const TVDefaultColors[16] = {
+	/* the rxvt-unicode palette */
+	"#000000", "#cd0000", "#00cd00", "#cdcd00", "#0000cd", "#cd00cd", "#00cdcd", "#faebd7",
+	"#404040", "#ff0000", "#00ff00", "#ffff00", "#0000ff", "#ff00ff", "#00ffff", "#ffffff"
+};
+
+static WMColor *namedColor(WMScreen *scr, const char *name, const char *fallback)
+{
+	WMColor *c = name ? WMCreateNamedColor(scr, name, True) : NULL;
+
+	if (c == NULL)
+		c = WMCreateNamedColor(scr, fallback, True);
+	return c;
+}
+
+static void makePalette(TermView *tv)
+{
+	WMScreen *scr = tv->scr;
+	int i;
+
+	for (i = 0; i < 16; i++)
+		tv->palette[i] = namedColor(scr, tv->cfg.colors[i], TVDefaultColors[i]);
+	/* the xterm 6x6x6 cube and gray ramp */
+	for (i = 16; i < 232; i++) {
+		static const int level[6] = { 0, 95, 135, 175, 215, 255 };
+		int n = i - 16;
+
+		tv->palette[i] = WMCreateRGBColor(scr, (unsigned short)(level[n / 36] * 257),
+						  (unsigned short)(level[(n / 6) % 6] * 257),
+						  (unsigned short)(level[n % 6] * 257), True);
+	}
+	for (i = 232; i < 256; i++) {
+		int v = 8 + (i - 232) * 10;
+
+		tv->palette[i] = WMCreateRGBColor(scr, (unsigned short)(v * 257), (unsigned short)(v * 257),
+						  (unsigned short)(v * 257), True);
+	}
+	tv->fg = namedColor(scr, tv->cfg.foreground, "#e5e5e5");
+	tv->bg = namedColor(scr, tv->cfg.background, "black");
+	tv->cursorColor = tv->cfg.cursorColor ? namedColor(scr, tv->cfg.cursorColor, "#e5e5e5") : NULL;
+}
+
+static WMColor *colorOf(TermView *tv, uint32_t c, Bool isFg)
+{
+	int i;
+
+	if (c == VT_DEFAULT_FG)
+		return vt_reverse_video(tv->vt) ? tv->bg : tv->fg;
+	if (c == VT_DEFAULT_BG)
+		return vt_reverse_video(tv->vt) ? tv->fg : tv->bg;
+	if (c < 256)
+		return tv->palette[c];
+	for (i = 0; i < RGB_CACHE; i++)
+		if (tv->rgbCache[i].color && tv->rgbCache[i].rgb == c)
+			return tv->rgbCache[i].color;
+	i = tv->rgbNext;
+	tv->rgbNext = (tv->rgbNext + 1) % RGB_CACHE;
+	WMReleaseColor(tv->rgbCache[i].color);
+	tv->rgbCache[i].rgb = c;
+	tv->rgbCache[i].color = WMCreateRGBColor(tv->scr, (unsigned short)(((c >> 16) & 0xff) * 257),
+						 (unsigned short)(((c >> 8) & 0xff) * 257),
+						 (unsigned short)((c & 0xff) * 257), True);
+	(void)isFg;
+	return tv->rgbCache[i].color;
+}
+
+/* ------------------------------------------------------------------ */
+/* Geometry                                                           */
+/* ------------------------------------------------------------------ */
+
+static int textX(TermView *tv)
+{
+	return tv->cfg.border;
+}
+
+static void cellAt(TermView *tv, int px, int py, int *row, int *col)
+{
+	int c = (px - textX(tv)) / tv->cw, r = (py - tv->cfg.border) / tv->ch;
+
+	if (px < textX(tv))
+		c = 0;
+	if (py < tv->cfg.border)
+		r = py < 0 ? -1 : 0;
+	if (c >= vt_cols(tv->vt))
+		c = vt_cols(tv->vt) - 1;
+	*col = c < 0 ? 0 : c;
+	*row = r;
+}
+
+void TVCellSize(TermView *tv, int *width, int *height)
+{
+	*width = tv->cw;
+	*height = tv->ch;
+}
+
+/* the scroll bar's width; it takes space from the text only when pinned */
+static int scrollBarWidth(TermView *tv)
+{
+	if (tv->cfg.scrollBarWidth > 0)
+		return tv->cfg.scrollBarWidth;
+	if (tv->cfg.scrollBarPinned)
+		return SCROLLER_WIDTH;
+	/* over the text: the thinnest NeXTSTEP knob that keeps its shape */
+	return tv->cfg.scrollStyle && strcmp(tv->cfg.scrollStyle, "macos") == 0 ? 10 : 14;
+}
+
+static int reservedWidth(TermView *tv)
+{
+	return tv->cfg.scrollBar && tv->cfg.scrollBarPinned ? scrollBarWidth(tv) : 0;
+}
+
+void TVSizeForCells(TermView *tv, int cols, int rows, unsigned *width, unsigned *height)
+{
+	*width = (unsigned)(cols * tv->cw + 2 * tv->cfg.border + reservedWidth(tv));
+	*height = (unsigned)(rows * tv->ch + 2 * tv->cfg.border);
+}
+
+WMView *TVView(TermView *tv)
+{
+	return tv->view;
+}
+
+static void updateScroller(TermView *tv)
+{
+	int sb = vt_scrollback_count(tv->vt), rows = vt_rows(tv->vt);
+
+	if (tv->scroller == NULL)
+		return;
+	/* only when there is something to scroll: never for full screen programs
+	 * (editors, pagers: the alternate screen has no scrollback) */
+	if (tv->cfg.scrollBarPinned && tv->cfg.scrollBarAutoHide) {
+		Bool show = sb > 0;
+
+		if (show != tv->scrollerShown) {
+			tv->scrollerShown = show;
+			if (show)
+				WMMapWidget(tv->scroller);
+			else
+				WMUnmapWidget(tv->scroller);
+			WMRedisplayView(tv->view);
+		}
+	}
+	if (sb == 0)
+		WMSetScrollerParameters(tv->scroller, 0, 1);
+	else
+		WMSetScrollerParameters(tv->scroller, (float)(sb - tv->viewOffset) / (float)sb,
+					(float)rows / (float)(rows + sb));
+}
+
+static void redrawAll(TermView *tv)
+{
+	vt_mark_all_dirty(tv->vt);
+	WMRedisplayView(tv->textView);
+}
+
+/* repaints the rows the emulator marked */
+static void redrawDirty(TermView *tv)
+{
+	int r, rows = vt_rows(tv->vt);
+
+	if (tv->viewOffset != 0) {
+		/* scrolled back: rows move as output comes; repaint all */
+		if (vt_any_dirty(tv->vt))
+			WMRedisplayView(tv->textView);
+		return;
+	}
+	for (r = 0; r < rows; r++) {
+		VTLine *l = vt_line(tv->vt, r);
+
+		if (l && l->dirty)
+			WMRedisplayViewRect(tv->textView, 0, tv->cfg.border + r * tv->ch,
+					    WMGetViewSize(tv->textView).width, (unsigned)tv->ch);
+	}
+}
+
+static void scrollView(TermView *tv, int offset)
+{
+	int max = vt_scrollback_count(tv->vt);
+
+	if (offset < 0)
+		offset = 0;
+	if (offset > max)
+		offset = max;
+	if (offset == tv->viewOffset)
+		return;
+	tv->viewOffset = offset;
+	updateScroller(tv);
+	if (tv->scroller && !tv->cfg.scrollBarPinned)
+		WMFlashScroller(tv->scroller);	/* the overlay shows where the view is */
+	redrawAll(tv);
+}
+
+/* ------------------------------------------------------------------ */
+/* Painting                                                           */
+/* ------------------------------------------------------------------ */
+
+static Bool selected(TermView *tv, int row, int col)
+{
+	int r0, c0, r1, c1;
+
+	if (!tv->hasSelection)
+		return False;
+	if (tv->selAnchorRow < tv->selRow || (tv->selAnchorRow == tv->selRow && tv->selAnchorCol <= tv->selCol)) {
+		r0 = tv->selAnchorRow;
+		c0 = tv->selAnchorCol;
+		r1 = tv->selRow;
+		c1 = tv->selCol;
+	} else {
+		r0 = tv->selRow;
+		c0 = tv->selCol;
+		r1 = tv->selAnchorRow;
+		c1 = tv->selAnchorCol;
+	}
+	if (row < r0 || row > r1)
+		return False;
+	if (row == r0 && col < c0)
+		return False;
+	if (row == r1 && col > c1)
+		return False;
+	return True;
+}
+
+/*
+ * Box drawing (U+2500-257F) and block elements (U+2580-259F), drawn with
+ * lines and rectangles so neighbouring cells join without gaps.
+ */
+static Bool paintBoxChar(TermView *tv, WMPainter *p, WMColor *c, uint32_t ch, int x, int y)
+{
+	int w = tv->cw, h = tv->ch, mx = x + w / 2, my = y + h / 2;
+	int l = 0, r = 0, u = 0, d = 0;	/* line weights: 1 light, 2 heavy, 3 double */
+
+	if (ch >= 0x2580 && ch <= 0x259f) {
+		switch (ch) {
+		case 0x2580: WMPaintFillRect(p, c, x, y, (unsigned)w, (unsigned)(h / 2)); return True;
+		case 0x2584: WMPaintFillRect(p, c, x, my, (unsigned)w, (unsigned)(h - h / 2)); return True;
+		case 0x2588: WMPaintFillRect(p, c, x, y, (unsigned)w, (unsigned)h); return True;
+		case 0x258c: WMPaintFillRect(p, c, x, y, (unsigned)(w / 2), (unsigned)h); return True;
+		case 0x2590: WMPaintFillRect(p, c, mx, y, (unsigned)(w - w / 2), (unsigned)h); return True;
+		case 0x2591:
+		case 0x2592:
+		case 0x2593: {
+			int i, j, step = ch == 0x2591 ? 4 : ch == 0x2592 ? 2 : 1;
+
+			for (j = 0; j < h; j++)
+				for (i = 0; i < w; i++)
+					if (ch == 0x2593 ? ((i + j) % 4 != 0) : ((i + j) % step == 0 && (step != 4 || j % 2 == 0)))
+						WMPaintPoint(p, c, x + i, y + j);
+			return True;
+		}
+		default:
+			if (ch >= 0x2581 && ch <= 0x2587) {	/* lower eighths */
+				int eh = h * (int)(ch - 0x2580) / 8;
+
+				WMPaintFillRect(p, c, x, y + h - eh, (unsigned)w, (unsigned)eh);
+				return True;
+			}
+			if (ch >= 0x2589 && ch <= 0x258f) {	/* left eighths */
+				int ew = w * (int)(0x2590 - ch) / 8;
+
+				WMPaintFillRect(p, c, x, y, (unsigned)ew, (unsigned)h);
+				return True;
+			}
+			return False;
+		}
+	}
+	if (ch < 0x2500 || ch > 0x257f)
+		return False;
+	switch (ch) {
+	case 0x2500: l = r = 1; break;
+	case 0x2501: l = r = 2; break;
+	case 0x2502: u = d = 1; break;
+	case 0x2503: u = d = 2; break;
+	case 0x250c: r = d = 1; break;
+	case 0x250f: r = d = 2; break;
+	case 0x2510: l = d = 1; break;
+	case 0x2513: l = d = 2; break;
+	case 0x2514: r = u = 1; break;
+	case 0x2517: r = u = 2; break;
+	case 0x2518: l = u = 1; break;
+	case 0x251b: l = u = 2; break;
+	case 0x251c: u = d = r = 1; break;
+	case 0x2523: u = d = r = 2; break;
+	case 0x2524: u = d = l = 1; break;
+	case 0x252b: u = d = l = 2; break;
+	case 0x252c: l = r = d = 1; break;
+	case 0x2533: l = r = d = 2; break;
+	case 0x2534: l = r = u = 1; break;
+	case 0x253b: l = r = u = 2; break;
+	case 0x253c: l = r = u = d = 1; break;
+	case 0x254b: l = r = u = d = 2; break;
+	case 0x2550: l = r = 3; break;
+	case 0x2551: u = d = 3; break;
+	case 0x2554: r = d = 3; break;
+	case 0x2557: l = d = 3; break;
+	case 0x255a: r = u = 3; break;
+	case 0x255d: l = u = 3; break;
+	case 0x2560: u = d = r = 3; break;
+	case 0x2563: u = d = l = 3; break;
+	case 0x2566: l = r = d = 3; break;
+	case 0x2569: l = r = u = 3; break;
+	case 0x256c: l = r = u = d = 3; break;
+	case 0x256d: r = d = 1; break;	/* rounded corners drawn square */
+	case 0x256e: l = d = 1; break;
+	case 0x256f: l = u = 1; break;
+	case 0x2570: r = u = 1; break;
+	case 0x2574: l = 1; break;
+	case 0x2575: u = 1; break;
+	case 0x2576: r = 1; break;
+	case 0x2577: d = 1; break;
+	default:
+		return False;
+	}
+#define HLINE(x0, x1, wgt) \
+	do { \
+		if ((wgt) == 3) { \
+			WMPaintLine(p, c, (x0), my - 1, (x1), my - 1); \
+			WMPaintLine(p, c, (x0), my + 1, (x1), my + 1); \
+		} else { \
+			WMPaintLine(p, c, (x0), my, (x1), my); \
+			if ((wgt) == 2) \
+				WMPaintLine(p, c, (x0), my + 1, (x1), my + 1); \
+		} \
+	} while (0)
+#define VLINE(y0, y1, wgt) \
+	do { \
+		if ((wgt) == 3) { \
+			WMPaintLine(p, c, mx - 1, (y0), mx - 1, (y1)); \
+			WMPaintLine(p, c, mx + 1, (y0), mx + 1, (y1)); \
+		} else { \
+			WMPaintLine(p, c, mx, (y0), mx, (y1)); \
+			if ((wgt) == 2) \
+				WMPaintLine(p, c, mx + 1, (y0), mx + 1, (y1)); \
+		} \
+	} while (0)
+	if (l)
+		HLINE(x, mx + (l == 3 ? 1 : 0), l);
+	if (r)
+		HLINE(mx - (r == 3 ? 1 : 0), x + w - 1, r);
+	if (u)
+		VLINE(y, my + (u == 3 ? 1 : 0), u);
+	if (d)
+		VLINE(my - (d == 3 ? 1 : 0), y + h - 1, d);
+#undef HLINE
+#undef VLINE
+	return True;
+}
+
+/* the program's cursor style (DECSCUSR), or cursorShape when it set none */
+static int cursorStyle(TermView *tv)
+{
+	int s = vt_cursor_style(tv->vt);
+
+	if (s != 0)
+		return s;
+	return tv->cfg.cursorShape == 1 ? 4 : tv->cfg.cursorShape == 2 ? 6 : 2;
+}
+
+static void paintCell(TermView *tv, WMPainter *p, VTCell *cell, int row, int col, int x, int y,
+		      Bool isCursor)
+{
+	WMColor *fgc, *bgc;
+	uint32_t fg = cell->fg, bg = cell->bg;
+	int width = (cell->attr & VT_WIDE) ? 2 : 1;
+	Bool reverse = (cell->attr & VT_REVERSE) != 0;
+
+	if ((cell->attr & VT_BOLD) && fg < 8 && tv->cfg.boldIsBright)
+		fg += 8;	/* bold brightens the first 8 colors, as xterm */
+	fgc = colorOf(tv, fg, True);
+	bgc = colorOf(tv, bg, False);
+	if (selected(tv, row, col)) {
+		if (tv->hlBg) {	/* highlightColor, highlightTextColor */
+			bgc = tv->hlBg;
+			if (tv->hlFg)
+				fgc = tv->hlFg;
+		} else {
+			reverse = !reverse;
+		}
+	}
+	if (tv->visualFlash)
+		reverse = !reverse;
+	if (reverse) {
+		WMColor *t = fgc;
+
+		fgc = bgc;
+		bgc = t;
+	}
+	if (isCursor && tv->focused && tv->cursorOn && cursorStyle(tv) <= 2) {
+		/* block cursor */
+		bgc = tv->cursorColor ? tv->cursorColor : fgc;
+		fgc = reverse ? colorOf(tv, VT_DEFAULT_FG, True) : colorOf(tv, bg, False);
+		if (fgc == bgc)
+			fgc = tv->bg;
+	}
+	WMPaintFillRect(p, bgc, x, y, (unsigned)(tv->cw * width), (unsigned)tv->ch);
+	if (cell->ch && cell->ch != ' ' && !(cell->attr & VT_INVISIBLE)) {
+		if (!paintBoxChar(tv, p, fgc, cell->ch, x, y)) {
+			char buf[8];
+			int n = wutf8_encode(cell->ch, buf);
+			WMFont *f = tv->fonts[((cell->attr & VT_BOLD) ? 1 : 0) | ((cell->attr & VT_ITALIC) ? 2 : 0)];
+
+			if (cell->attr & VT_DIM) {
+				RColor rc = WMGetRColorFromColor(fgc), rb = WMGetRColorFromColor(bgc);
+				WMColor *dim;
+
+				rc.red = (unsigned char)((rc.red + rb.red) / 2);
+				rc.green = (unsigned char)((rc.green + rb.green) / 2);
+				rc.blue = (unsigned char)((rc.blue + rb.blue) / 2);
+				dim = WMCreateColorWithRColor(tv->scr, &rc);
+				WMPaintString(p, f, dim, x, y, buf, n);
+				WMReleaseColor(dim);
+			} else {
+				WMPaintString(p, f, fgc, x, y, buf, n);
+			}
+			if (cell->comb && WMFontHasGlyph(f, cell->comb)) {
+				/* combining marks have no advance: drawn over the base */
+				n = wutf8_encode(cell->comb, buf);
+				WMPaintString(p, f, fgc, x + tv->cw * width, y, buf, n);
+			}
+		}
+	}
+	if (cell->attr & VT_UNDERLINE)
+		WMPaintLine(p, fgc, x, y + tv->ascent + 1, x + tv->cw * width - 1, y + tv->ascent + 1);
+	if (cell->attr & VT_STRIKE)
+		WMPaintLine(p, fgc, x, y + tv->ch / 2, x + tv->cw * width - 1, y + tv->ch / 2);
+	if (isCursor && tv->cursorOn) {
+		WMColor *cc = tv->cursorColor ? tv->cursorColor : colorOf(tv, VT_DEFAULT_FG, True);
+		int style = cursorStyle(tv);
+
+		if (!tv->focused)
+			WMPaintRect(p, cc, x, y, (unsigned)(tv->cw * width), (unsigned)tv->ch);
+		else if (style == 3 || style == 4)
+			WMPaintFillRect(p, cc, x, y + tv->ch - 2, (unsigned)(tv->cw * width), 2);
+		else if (style == 5 || style == 6)
+			WMPaintFillRect(p, cc, x, y, 2, (unsigned)tv->ch);
+	}
+}
+
+/* the widget behind the text and the scroller: the terminal background */
+static void paintBackground(WMView *view, WMPainter *p, void *data)
+{
+	TermView *tv = data;
+	WMSize size = WMGetViewSize(view);
+
+	WMPaintFillRect(p, colorOf(tv, VT_DEFAULT_BG, False), 0, 0, size.width, size.height);
+}
+
+static void paintText(WMView *view, WMPainter *p, void *data)
+{
+	TermView *tv = data;
+	WMRect clip = WMPainterGetClip(p);
+	WMSize size = WMGetViewSize(view);
+	int rows = vt_rows(tv->vt), cols = vt_cols(tv->vt), r, c;
+	int cx, cy, cvis;
+	int firstRow = (clip.pos.y - tv->cfg.border) / tv->ch;
+	int lastRow = (clip.pos.y + (int)clip.size.height - tv->cfg.border) / tv->ch;
+
+	vt_cursor(tv->vt, &cx, &cy, &cvis);
+	/* the borders and the area below the last row */
+	WMPaintFillRect(p, colorOf(tv, VT_DEFAULT_BG, False), 0, 0, size.width, (unsigned)tv->cfg.border);
+	WMPaintFillRect(p, colorOf(tv, VT_DEFAULT_BG, False), 0, tv->cfg.border + rows * tv->ch, size.width,
+			size.height);
+	WMPaintFillRect(p, colorOf(tv, VT_DEFAULT_BG, False), 0, 0, (unsigned)tv->cfg.border, size.height);
+	WMPaintFillRect(p, colorOf(tv, VT_DEFAULT_BG, False), textX(tv) + cols * tv->cw, 0, size.width,
+			size.height);
+
+	if (firstRow < 0)
+		firstRow = 0;
+	for (r = firstRow; r < rows && r <= lastRow; r++) {
+		int lineRow = r - tv->viewOffset;
+		VTLine *l = vt_line(tv->vt, lineRow);
+		int y = tv->cfg.border + r * tv->ch;
+
+		if (l == NULL) {
+			WMPaintFillRect(p, colorOf(tv, VT_DEFAULT_BG, False), textX(tv), y,
+					(unsigned)(cols * tv->cw), (unsigned)tv->ch);
+			continue;
+		}
+		for (c = 0; c < cols; c++) {
+			VTCell blank = { 0, VT_DEFAULT_FG, VT_DEFAULT_BG, 0, 0 };
+			VTCell *cell = c < l->width ? &l->cells[c] : &blank;
+
+			if (cell->attr & VT_WIDE_CONT)
+				continue;
+			paintCell(tv, p, cell, lineRow, c, textX(tv) + c * tv->cw, y,
+				  cvis && tv->viewOffset == 0 && r == cy && c == cx);
+		}
+		l->dirty = 0;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Selection                                                          */
+/* ------------------------------------------------------------------ */
+
+/* the characters that end a word: cutchars, as in rxvt-unicode */
+static Bool isWordChar(TermView *tv, uint32_t c)
+{
+	return c != 0 && c != ' ' && !(c < 0x80 && strchr(tv->cfg.cutChars, (int)c));
+}
+
+static void extendToWords(TermView *tv, int *r0, int *c0, int *r1, int *c1)
+{
+	VTLine *l = vt_line(tv->vt, *r0);
+
+	while (l && *c0 > 0 && isWordChar(tv, l->cells[*c0 - 1].ch) && isWordChar(tv, l->cells[*c0].ch))
+		(*c0)--;
+	l = vt_line(tv->vt, *r1);
+	while (l && *c1 < vt_cols(tv->vt) - 1 && isWordChar(tv, l->cells[*c1 + 1].ch) && isWordChar(tv, l->cells[*c1].ch))
+		(*c1)++;
+}
+
+static void normalizeSelection(TermView *tv)
+{
+	int r0 = tv->selAnchorRow, c0 = tv->selAnchorCol, r1 = tv->selRow, c1 = tv->selCol;
+
+	if (r0 > r1 || (r0 == r1 && c0 > c1)) {
+		int t;
+
+		t = r0, r0 = r1, r1 = t;
+		t = c0, c0 = c1, c1 = t;
+	}
+	if (tv->selMode == 2) {
+		extendToWords(tv, &r0, &c0, &r1, &c1);
+	} else if (tv->selMode == 3) {
+		c0 = 0;
+		c1 = vt_cols(tv->vt) - 1;
+	}
+	tv->selAnchorRow = r0;
+	tv->selAnchorCol = c0;
+	tv->selRow = r1;
+	tv->selCol = c1;
+}
+
+static char *selectionString(TermView *tv)
+{
+	WMData *out = WMCreateDataWithCapacity(256);
+	int r, c;
+	char zero = 0, *s;
+
+	for (r = tv->selAnchorRow; r <= tv->selRow; r++) {
+		VTLine *l = vt_line(tv->vt, r);
+		int from = r == tv->selAnchorRow ? tv->selAnchorCol : 0;
+		int to = r == tv->selRow ? tv->selCol : vt_cols(tv->vt) - 1;
+		unsigned lineStart = WMGetDataLength(out), end;
+
+		if (l == NULL)
+			continue;
+		for (c = from; c <= to && c < l->width; c++) {
+			char buf[8];
+			int n;
+
+			if (l->cells[c].attr & VT_WIDE_CONT)
+				continue;
+			n = wutf8_encode(l->cells[c].ch ? l->cells[c].ch : ' ', buf);
+			WMAppendDataBytes(out, buf, (unsigned)n);
+			if (l->cells[c].comb) {
+				n = wutf8_encode(l->cells[c].comb, buf);
+				WMAppendDataBytes(out, buf, (unsigned)n);
+			}
+		}
+		/* no trailing blanks; a line break unless the line wrapped */
+		end = WMGetDataLength(out);
+		while (end > lineStart && ((const char *)WMDataBytes(out))[end - 1] == ' ')
+			end--;
+		WMSetDataLength(out, end);
+		if (r < tv->selRow && !(l->wrapped && to == vt_cols(tv->vt) - 1))
+			WMAppendDataBytes(out, "\n", 1);
+	}
+	WMAppendDataBytes(out, &zero, 1);
+	s = wstrdup(WMDataBytes(out));
+	WMReleaseData(out);
+	return s;
+}
+
+static WMData *convertSelection(WMView *view, WMSelectionType sel, const char *mime, void *cdata)
+{
+	TermView *tv = cdata;
+
+	(void)view;
+	(void)sel;
+	(void)mime;
+	if (tv->selectionText == NULL)
+		return NULL;
+	return WMCreateDataWithBytes(tv->selectionText, (unsigned)strlen(tv->selectionText));
+}
+
+static void lostSelection(WMView *view, WMSelectionType sel, void *cdata)
+{
+	TermView *tv = cdata;
+
+	(void)view;
+	if (sel == WMSelectionPrimary && tv->hasSelection) {
+		tv->hasSelection = False;
+		redrawAll(tv);
+	}
+}
+
+static WMSelectionProcs selectionProcs = { convertSelection, lostSelection, NULL };
+
+static void ownSelection(TermView *tv)
+{
+	wfree(tv->selectionText);
+	tv->selectionText = selectionString(tv);
+	if (*tv->selectionText)
+		WMCreateSelectionHandler(tv->view, WMSelectionPrimary, &selectionProcs, tv);
+}
+
+static void pasteText(TermView *tv, char *s)
+{
+	size_t i;
+
+	for (i = 0; s[i]; i++)
+		if (s[i] == '\n')
+			s[i] = '\r';
+	if (vt_bracketed_paste(tv->vt))
+		ptyWriteStr(tv, "\033[200~");
+	ptyWriteStr(tv, s);
+	if (vt_bracketed_paste(tv->vt))
+		ptyWriteStr(tv, "\033[201~");
+}
+
+/*
+ * A terminal takes only text: an image on the clipboard (a screenshot) is
+ * put in a file of the session's runtime directory and its path pasted, as
+ * a file copied in the file manager is. The types in order of preference.
+ */
+static const struct {
+	const char *mime, *extension;
+} imageTypes[] = {
+	{ "image/png", "png" }, { "image/jpeg", "jpg" }, { "image/webp", "webp" },
+	{ "image/gif", "gif" }, { "image/bmp", "bmp" }
+};
+
+#define IMAGE_TYPES (sizeof(imageTypes) / sizeof(imageTypes[0]))
+
+/* the image in a file only its user reads: its path (new), NULL when it cannot be written */
+static char *imageFile(WMData *data, const char *extension)
+{
+	const char *runtime = getenv("XDG_RUNTIME_DIR"), *p = WMDataBytes(data);
+	char *path = wstrprintf("%s/wterm-XXXXXX", runtime && *runtime ? runtime : "/tmp"), *named;
+	size_t left = WMGetDataLength(data);
+	int fd = mkstemp(path);
+
+	if (fd < 0) {
+		wfree(path);
+		return NULL;
+	}
+	while (left > 0) {
+		ssize_t n = write(fd, p, left);
+
+		if (n < 0 && errno == EINTR)
+			continue;
+		if (n <= 0)
+			break;
+		p += n;
+		left -= (size_t)n;
+	}
+	/* programs know an image by its extension */
+	named = wstrprintf("%s.%s", path, extension);
+	if (close(fd) != 0 || left > 0 || rename(path, named) != 0) {
+		unlink(path);
+		wfree(named);
+		named = NULL;
+	}
+	wfree(path);
+	return named;
+}
+
+/* not of this type: the next one asked (a type not offered answers at once) */
+static void pasteImage(WMView *view, WMSelectionType sel, const char *mime, WMData *data, void *cdata)
+{
+	TermView *tv = cdata;
+	size_t i;
+	char *path;
+
+	for (i = 0; i < IMAGE_TYPES && strcmp(imageTypes[i].mime, mime) != 0; i++)
+		;
+	if (i == IMAGE_TYPES)
+		return;
+	if (data == NULL) {
+		if (i + 1 < IMAGE_TYPES)
+			WMRequestSelection(view, sel, imageTypes[i + 1].mime, pasteImage, tv);
+		return;
+	}
+	path = imageFile(data, imageTypes[i].extension);
+	if (path == NULL) {
+		WMBell(tv->scr);
+		return;
+	}
+	if (tv->pastedFiles == NULL)
+		tv->pastedFiles = WMCreateArrayWithDestructor(4, wfree);
+	WMAddToArray(tv->pastedFiles, path);
+	pasteText(tv, path);
+}
+
+static void pasteData(WMView *view, WMSelectionType sel, const char *mime, WMData *data, void *cdata)
+{
+	TermView *tv = cdata;
+	char *s;
+
+	(void)mime;
+	if (data == NULL) {
+		if (sel == WMSelectionClipboard)
+			WMRequestSelection(view, sel, imageTypes[0].mime, pasteImage, tv);
+		return;
+	}
+	s = wstrndup(WMDataBytes(data), WMGetDataLength(data));
+	pasteText(tv, s);
+	wfree(s);
+}
+
+static void paste(TermView *tv, WMSelectionType sel)
+{
+	WMRequestSelection(tv->view, sel, "text/plain;charset=utf-8", pasteData, tv);
+}
+
+/* ------------------------------------------------------------------ */
+/* Mouse                                                              */
+/* ------------------------------------------------------------------ */
+
+static void reportMouse(TermView *tv, int button, Bool release, Bool motion, unsigned state,
+			int row, int col)
+{
+	char buf[64];
+	int code = button;
+
+	if (state & ShiftMask)
+		code += 4;
+	if (state & Mod1Mask)
+		code += 8;
+	if (state & ControlMask)
+		code += 16;
+	if (motion)
+		code += 32;
+	if (vt_mouse_sgr(tv->vt)) {
+		snprintf(buf, sizeof(buf), "\033[<%d;%d;%d%c", code, col + 1, row + 1, release ? 'm' : 'M');
+	} else {
+		if (release)
+			code = (code & ~3) | 3;
+		if (col > 222 || row > 222)
+			return;
+		snprintf(buf, sizeof(buf), "\033[M%c%c%c", 32 + code, 32 + col + 1, 32 + row + 1);
+	}
+	ptyWriteStr(tv, buf);
+}
+
+static int mouseButtonCode(unsigned button)
+{
+	switch (button) {
+	case Button1: return 0;
+	case Button2: return 1;
+	case Button3: return 2;
+	case Button4: return 64;
+	case Button5: return 65;
+	case Button6: return 66;
+	case Button7: return 67;
+	default: return 3;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Select All and the menu of the right button                        */
+/* ------------------------------------------------------------------ */
+
+static Bool lineBlank(VTLine *l)
+{
+	int c;
+
+	for (c = 0; l && c < l->width; c++)
+		if (l->cells[c].ch != 0 && l->cells[c].ch != ' ')
+			return False;
+	return True;
+}
+
+/* the scrollback and the screen, down to the last line with text */
+static void selectAll(TermView *tv)
+{
+	int top = -vt_scrollback_count(tv->vt), last = vt_rows(tv->vt) - 1;
+
+	while (last > top && lineBlank(vt_line(tv->vt, last)))
+		last--;
+	tv->selAnchorRow = top;
+	tv->selAnchorCol = 0;
+	tv->selRow = last;
+	tv->selCol = vt_cols(tv->vt) - 1;
+	tv->selMode = 1;
+	tv->selecting = False;
+	tv->hasSelection = True;
+	ownSelection(tv);
+	redrawAll(tv);
+}
+
+static void runAction(TermView *tv, int action);
+
+static void menuCopy(WMWidget *self, void *data)
+{
+	(void)self;
+	runAction(data, TV_COPY);
+}
+
+static void menuPaste(WMWidget *self, void *data)
+{
+	(void)self;
+	runAction(data, TV_PASTE);
+}
+
+static void menuSelectAll(WMWidget *self, void *data)
+{
+	(void)self;
+	selectAll(data);
+}
+
+/* made each time it opens: Copy only with text selected */
+static void fillMenu(WMMenu *menu, void *data)
+{
+	TermView *tv = data;
+	WMMenuItem *item;
+
+	WMRemoveAllMenuItems(menu);
+	if (tv->hasSelection && tv->selectionText && *tv->selectionText) {
+		item = WMAddMenuItem(menu, _("Copy"), menuCopy, tv);
+		WMSetMenuItemIconName(menu, item, "edit-copy");
+	}
+	item = WMAddMenuItem(menu, _("Paste"), menuPaste, tv);
+	WMSetMenuItemIconName(menu, item, "edit-paste");
+	item = WMAddMenuItem(menu, _("Select All"), menuSelectAll, tv);
+	WMSetMenuItemIconName(menu, item, "edit-select-all");
+}
+
+/* at the pointer, x and y in the text view */
+static void showMenu(TermView *tv, int x, int y)
+{
+	WMPoint at = WMGetViewScreenPosition(tv->textView);
+
+	if (tv->menu == NULL) {
+		tv->menu = WMCreateMenu(tv->scr, NULL);
+		WMSetMenuFillAction(tv->menu, fillMenu, tv);
+	}
+	WMPopUpMenuFromView(tv->menu, tv->textView, at.x + x, at.y + y);
+}
+
+static void handleMouse(WMEvent *ev, void *data)
+{
+	TermView *tv = data;
+	int row, col, mode = vt_mouse_mode(tv->vt);
+	Bool report = mode != VT_MOUSE_NONE && !(ev->state & ShiftMask);
+
+	cellAt(tv, ev->x, ev->y, &row, &col);
+	switch (ev->type) {
+	case ButtonPress:
+		WMSetFocusToView(tv->view);
+		if (report) {
+			if (row >= 0 && row < vt_rows(tv->vt))
+				reportMouse(tv, mouseButtonCode(ev->button), False, False, ev->state, row, col);
+			tv->lastMouseButton = ev->button;
+			break;
+		}
+		if (ev->button == Button4 || ev->button == Button5) {
+			if (vt_alt_screen(tv->vt)) {
+				/* full screen programs scroll with the arrow keys */
+				const char *key = ev->button == Button4 ?
+					(vt_app_cursor(tv->vt) ? "\033OA" : "\033[A") :
+					(vt_app_cursor(tv->vt) ? "\033OB" : "\033[B");
+				int i;
+
+				for (i = 0; i < tv->cfg.wheelScrollLines; i++)
+					ptyWriteStr(tv, key);
+			} else {
+				int step = (ev->state & ShiftMask) ? vt_rows(tv->vt) - 1 :
+					(ev->state & ControlMask) ? 1 : tv->cfg.wheelScrollLines;
+
+				scrollView(tv, tv->viewOffset + (ev->button == Button4 ? step : -step));
+			}
+			break;
+		}
+		if (ev->button == Button2) {
+			paste(tv, WMSelectionPrimary);
+			break;
+		}
+		if (ev->button == Button1) {
+			int lineRow = row - tv->viewOffset;
+
+			if (ev->time - tv->lastClickTime < 300)
+				tv->clickCount = tv->clickCount % 3 + 1;
+			else
+				tv->clickCount = 1;
+			tv->lastClickTime = ev->time;
+			if ((ev->state & ShiftMask) && tv->hasSelection && !report) {
+				/* extend the selection, as rxvt-unicode with the right button */
+				tv->selRow = lineRow;
+				tv->selCol = col;
+			} else {
+				tv->selAnchorRow = tv->selRow = lineRow;
+				tv->selAnchorCol = tv->selCol = col;
+			}
+			tv->selMode = tv->clickCount;
+			tv->hasSelection = tv->clickCount > 1;
+			tv->selecting = True;
+			if (tv->hasSelection) {
+				normalizeSelection(tv);
+				ownSelection(tv);
+			}
+			redrawAll(tv);
+		} else if (ev->button == Button3 && !((ev->state & ShiftMask) && tv->hasSelection &&
+						       mode == VT_MOUSE_NONE)) {
+			/* the menu (with Shift too when the program takes the mouse) */
+			showMenu(tv, ev->x, ev->y);
+		} else if (ev->button == Button3) {
+			/* Shift: the selection extended to here, as rxvt-unicode's right button */
+			tv->selRow = row - tv->viewOffset;
+			tv->selCol = col;
+			normalizeSelection(tv);
+			ownSelection(tv);
+			redrawAll(tv);
+		}
+		break;
+
+	case MotionNotify:
+		if (report && ((mode == VT_MOUSE_BUTTON && (ev->state & (Button1Mask | Button2Mask | Button3Mask))) ||
+			       mode == VT_MOUSE_ANY)) {
+			int b = (ev->state & Button1Mask) ? 0 : (ev->state & Button2Mask) ? 1 :
+				(ev->state & Button3Mask) ? 2 : 3;
+
+			if (row >= 0 && row < vt_rows(tv->vt) &&
+			    (row != tv->lastMouseRow || col != tv->lastMouseCol)) {
+				/* once per cell, as xterm */
+				tv->lastMouseRow = row;
+				tv->lastMouseCol = col;
+				reportMouse(tv, b, False, True, ev->state, row, col);
+			}
+			break;
+		}
+		if (tv->selecting && (ev->state & Button1Mask)) {
+			/* dragging past the edges scrolls back or forward */
+			if (ev->y < 0)
+				scrollView(tv, tv->viewOffset + 1);
+			else if (ev->y > (int)WMGetViewSize(tv->textView).height)
+				scrollView(tv, tv->viewOffset - 1);
+			if (row < 0)
+				row = 0;
+			if (row >= vt_rows(tv->vt))
+				row = vt_rows(tv->vt) - 1;
+			tv->selRow = row - tv->viewOffset;
+			tv->selCol = col;
+			tv->hasSelection = True;
+			if (tv->selMode > 1) {
+				int ar = tv->selAnchorRow, ac = tv->selAnchorCol;
+
+				normalizeSelection(tv);
+				tv->selAnchorRow = ar;
+				tv->selAnchorCol = ac;
+			}
+			redrawAll(tv);
+		}
+		break;
+
+	case ButtonRelease:
+		if (report && mode != VT_MOUSE_X10) {
+			if (ev->button != Button4 && ev->button != Button5 && row >= 0 && row < vt_rows(tv->vt))
+				reportMouse(tv, mouseButtonCode(ev->button), True, False, ev->state, row, col);
+			break;
+		}
+		if (ev->button == Button1 && tv->selecting) {
+			tv->selecting = False;
+			if (tv->hasSelection) {
+				normalizeSelection(tv);
+				ownSelection(tv);
+				redrawAll(tv);
+			}
+		}
+		break;
+	}
+}
+
+static void scrollerAction(WMWidget *w, void *data)
+{
+	TermView *tv = data;
+	int sb = vt_scrollback_count(tv->vt), rows = vt_rows(tv->vt);
+
+	switch (WMGetScrollerHitPart(w)) {
+	case WSDecrementLine: scrollView(tv, tv->viewOffset + 1); break;
+	case WSIncrementLine: scrollView(tv, tv->viewOffset - 1); break;
+	case WSDecrementPage: scrollView(tv, tv->viewOffset + rows - 1); break;
+	case WSIncrementPage: scrollView(tv, tv->viewOffset - rows + 1); break;
+	case WSDecrementWheel: scrollView(tv, tv->viewOffset + tv->cfg.wheelScrollLines); break;
+	case WSIncrementWheel: scrollView(tv, tv->viewOffset - tv->cfg.wheelScrollLines); break;
+	case WSKnob:
+		tv->viewOffset = sb - (int)(WMGetScrollerValue(w) * (float)sb + 0.5f);
+		redrawAll(tv);
+		break;
+	default:
+		break;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Keyboard                                                           */
+/* ------------------------------------------------------------------ */
+
+/* xterm modifier parameter: 1 + shift + 2*alt + 4*ctrl */
+static int modParam(unsigned state)
+{
+	int m = 1;
+
+	if (state & ShiftMask)
+		m += 1;
+	if (state & Mod1Mask)
+		m += 2;
+	if (state & ControlMask)
+		m += 4;
+	return m;
+}
+
+static Bool specialKey(TermView *tv, unsigned keysym, unsigned state)
+{
+	char buf[32];
+	int mod = modParam(state);
+	Bool app = vt_app_cursor(tv->vt);
+	const char *seq = NULL;
+	char letter = 0;
+	int tilde = 0;
+
+	switch (keysym) {
+	case WK_Up: case WK_KP_Up: letter = 'A'; break;
+	case WK_Down: case WK_KP_Down: letter = 'B'; break;
+	case WK_Right: case WK_KP_Right: letter = 'C'; break;
+	case WK_Left: case WK_KP_Left: letter = 'D'; break;
+	case WK_Home: case WK_KP_Home: letter = 'H'; break;
+	case WK_End: case WK_KP_End: letter = 'F'; break;
+	case WK_Insert: tilde = 2; break;
+	case WK_Delete: case WK_KP_Delete: tilde = 3; break;
+	case WK_Page_Up: case WK_KP_Page_Up: tilde = 5; break;
+	case WK_Page_Down: case WK_KP_Page_Down: tilde = 6; break;
+	case WK_F1: letter = 'P'; break;
+	case WK_F1 + 1: letter = 'Q'; break;
+	case WK_F1 + 2: letter = 'R'; break;
+	case WK_F1 + 3: letter = 'S'; break;
+	case WK_F1 + 4: tilde = 15; break;
+	case WK_F1 + 5: tilde = 17; break;
+	case WK_F1 + 6: tilde = 18; break;
+	case WK_F1 + 7: tilde = 19; break;
+	case WK_F1 + 8: tilde = 20; break;
+	case WK_F1 + 9: tilde = 21; break;
+	case WK_F1 + 10: tilde = 23; break;
+	case WK_F1 + 11: tilde = 24; break;
+	case WK_BackSpace:
+		seq = (state & ControlMask) ? "\010" : "\177";
+		if (state & Mod1Mask)
+			ptyWriteStr(tv, "\033");
+		break;
+	case WK_Tab:
+		seq = (state & ShiftMask) ? "\033[Z" : "\t";
+		break;
+	case WK_ISO_Left_Tab: seq = "\033[Z"; break;
+	case WK_Return:
+	case WK_KP_Enter:
+		if (state & Mod1Mask)
+			ptyWriteStr(tv, "\033");
+		seq = "\r";
+		break;
+	case WK_Escape: seq = "\033"; break;
+	default:
+		return False;
+	}
+	if (seq) {
+		ptyWriteStr(tv, seq);
+		return True;
+	}
+	if (letter) {
+		Bool fkey = letter >= 'P' && letter <= 'S';
+
+		if (mod > 1)
+			snprintf(buf, sizeof(buf), "\033[1;%d%c", mod, letter);
+		else if (app || fkey)
+			snprintf(buf, sizeof(buf), "\033O%c", letter);
+		else
+			snprintf(buf, sizeof(buf), "\033[%c", letter);
+	} else {
+		if (mod > 1)
+			snprintf(buf, sizeof(buf), "\033[%d;%d~", tilde, mod);
+		else
+			snprintf(buf, sizeof(buf), "\033[%d~", tilde);
+	}
+	ptyWriteStr(tv, buf);
+	return True;
+}
+
+/* ------------------------------------------------------------------ */
+/* Key bindings                                                       */
+/* ------------------------------------------------------------------ */
+
+const char *const TVActionNames[TV_ACTION_COUNT] = {
+	"keyCopy", "keyPaste", "keyPastePrimary", "keyZoomIn", "keyZoomOut", "keyZoomReset",
+	"keyScrollPageUp", "keyScrollPageDown", "keyScrollLineUp", "keyScrollLineDown", "keySelectAll"
+};
+
+const char *const TVDefaultKeys[TV_ACTION_COUNT] = {
+	"Ctrl+Shift+C Ctrl+Alt+C",
+	"Ctrl+Shift+V Ctrl+Alt+V",
+	"Shift+Insert",
+	"Ctrl+plus Ctrl+equal Ctrl+KP_Add",
+	"Ctrl+minus Ctrl+underscore Ctrl+KP_Subtract",
+	"Ctrl+0 Ctrl+KP_0 Ctrl+KP_Insert",
+	"Shift+Page_Up",
+	"Shift+Page_Down",
+	"Shift+Up",
+	"Shift+Down",
+	"Ctrl+Shift+A"
+};
+
+#define BIND_MODS (ShiftMask | ControlMask | Mod1Mask | Mod4Mask)
+
+static unsigned foldKey(unsigned ks)
+{
+	return ks >= 'A' && ks <= 'Z' ? ks + 32 : ks;
+}
+
+/* "Ctrl+Shift+C Ctrl+Alt+C": bindings separated by spaces */
+static void parseBindings(TermView *tv, int action, const char *spec)
+{
+	char *copy = wstrdup(spec), *save = NULL, *tok;
+
+	tv->nKeys[action] = 0;
+	for (tok = strtok_r(copy, " \t,", &save); tok && tv->nKeys[action] < TV_MAX_KEYS;
+	     tok = strtok_r(NULL, " \t,", &save)) {
+		unsigned mods = 0, ks = 0;
+		char *part = tok, *plus;
+
+		for (;;) {
+			/* a trailing "+" is the plus key: "Ctrl++" */
+			plus = strchr(part, '+');
+			if (plus == NULL || plus[1] == 0) {
+				ks = WMKeysymForName(part);
+				break;
+			}
+			*plus = 0;
+			if (strcasecmp(part, "Ctrl") == 0 || strcasecmp(part, "Control") == 0)
+				mods |= ControlMask;
+			else if (strcasecmp(part, "Shift") == 0)
+				mods |= ShiftMask;
+			else if (strcasecmp(part, "Alt") == 0 || strcasecmp(part, "Meta") == 0 ||
+				 strcasecmp(part, "Mod1") == 0)
+				mods |= Mod1Mask;
+			else if (strcasecmp(part, "Super") == 0 || strcasecmp(part, "Mod4") == 0)
+				mods |= Mod4Mask;
+			else
+				fprintf(stderr, "wterm: unknown modifier \"%s\" in %s\n", part, TVActionNames[action]);
+			part = plus + 1;
+		}
+		if (ks == 0) {
+			fprintf(stderr, "wterm: unknown key \"%s\" in %s\n", part, TVActionNames[action]);
+			continue;
+		}
+		tv->keys[action][tv->nKeys[action]].mods = mods;
+		tv->keys[action][tv->nKeys[action]].keysym = foldKey(ks);
+		tv->nKeys[action]++;
+	}
+	wfree(copy);
+}
+
+/* the action bound to a key event, or -1 */
+static int boundAction(TermView *tv, unsigned ks, unsigned state)
+{
+	unsigned mods = state & BIND_MODS;
+	int a, i;
+
+	ks = foldKey(ks);
+	for (a = 0; a < TV_ACTION_COUNT; a++)
+		for (i = 0; i < tv->nKeys[a]; i++) {
+			unsigned want = tv->keys[a][i].mods;
+			/* symbols typed with Shift ("plus") match without naming it */
+			unsigned have = (!(want & ShiftMask) && ks >= 0x20 && ks < 0x7f && !(ks >= 'a' && ks <= 'z')) ?
+				(mods & ~(unsigned)ShiftMask) : mods;
+
+			if (tv->keys[a][i].keysym == ks && have == want)
+				return a;
+		}
+	return -1;
+}
+
+static void zoom(TermView *tv, int direction);
+
+static void runAction(TermView *tv, int action)
+{
+	int rows = vt_rows(tv->vt);
+
+	switch (action) {
+	case TV_COPY:
+		if (tv->hasSelection && tv->selectionText)
+			WMSetSelectionText(tv->view, WMSelectionClipboard, tv->selectionText);
+		break;
+	case TV_PASTE:
+		paste(tv, WMSelectionClipboard);
+		break;
+	case TV_PASTE_PRIMARY:
+		paste(tv, WMSelectionPrimary);
+		break;
+	case TV_ZOOM_IN:
+		zoom(tv, 1);
+		break;
+	case TV_ZOOM_OUT:
+		zoom(tv, -1);
+		break;
+	case TV_ZOOM_RESET:
+		zoom(tv, 0);
+		break;
+	case TV_SCROLL_PAGE_UP:
+		scrollView(tv, tv->viewOffset + rows - 1);
+		break;
+	case TV_SCROLL_PAGE_DOWN:
+		scrollView(tv, tv->viewOffset - rows + 1);
+		break;
+	case TV_SCROLL_LINE_UP:
+		scrollView(tv, tv->viewOffset + 1);
+		break;
+	case TV_SELECT_ALL:
+		selectAll(tv);
+		break;
+	default:
+		scrollView(tv, tv->viewOffset - 1);
+		break;
+	}
+}
+
+static void handleKey(WMEvent *ev, void *data)
+{
+	TermView *tv = data;
+	unsigned ks = ev->keysym, st = ev->state;
+	Bool ctrl = (st & ControlMask) != 0, alt = (st & Mod1Mask) != 0;
+
+	if (ev->type != KeyPress)
+		return;
+	if (ks == WK_Shift_L || ks == WK_Shift_R || ks == WK_Control_L || ks == WK_Control_R ||
+	    ks == WK_Alt_L || ks == WK_Alt_R || ks == WK_Super_L || ks == 0xffe5 /* Caps_Lock */ ||
+	    ks == 0xfe03 /* ISO_Level3_Shift */)
+		return;
+
+	/* the configurable bindings (keyCopy, keyZoomIn...) come first */
+	{
+		int action = boundAction(tv, ks, st);
+
+		if (action >= 0) {
+			runAction(tv, action);
+			return;
+		}
+	}
+
+	if (tv->cfg.scrollTtyKeypress)
+		scrollView(tv, 0);
+	if (specialKey(tv, ks, st))
+		return;
+
+	if (ev->text[0]) {
+		/* control characters and Alt as an ESC prefix (meta8 off) */
+		if (alt)
+			ptyWriteStr(tv, "\033");
+		ptyWriteStr(tv, ev->text);
+	} else if (ctrl && ks < 0x80) {
+		char c = 0;
+
+		if (ks == ' ' || ks == '2' || ks == '@')
+			c = 0;
+		else if (ks >= '3' && ks <= '7')
+			c = (char)(0x1b + (ks - '3'));
+		else if (ks == '8' || ks == '?')
+			c = 0x7f;
+		else if (ks == '/')
+			c = 0x1f;
+		else
+			return;
+		if (alt)
+			ptyWriteStr(tv, "\033");
+		vt_user_input(tv->vt);
+		ptyWrite(tv, &c, 1);
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Focus, blinking, bell                                              */
+/* ------------------------------------------------------------------ */
+
+static void redrawCursor(TermView *tv)
+{
+	int x, y, vis;
+
+	vt_cursor(tv->vt, &x, &y, &vis);
+	WMRedisplayViewRect(tv->textView, textX(tv) + x * tv->cw, tv->cfg.border + y * tv->ch,
+			    (unsigned)(2 * tv->cw), (unsigned)tv->ch);
+}
+
+static void blink(void *data)
+{
+	TermView *tv = data;
+
+	tv->blinkTimer = NULL;
+	tv->cursorOn = !tv->cursorOn;
+	redrawCursor(tv);
+	if (tv->focused && (tv->cfg.cursorBlink || vt_cursor_blink(tv->vt) ||
+			    (cursorStyle(tv) & 1)))
+		tv->blinkTimer = WMAddTimerHandler(tv->cfg.cursorBlinkTime, blink, tv);
+	else
+		tv->cursorOn = True;
+}
+
+static void restartBlink(TermView *tv)
+{
+	if (tv->blinkTimer)
+		WMDeleteTimerHandler(tv->blinkTimer);
+	tv->blinkTimer = NULL;
+	tv->cursorOn = True;
+	if (tv->focused && (tv->cfg.cursorBlink || vt_cursor_blink(tv->vt) || (cursorStyle(tv) & 1)))
+		tv->blinkTimer = WMAddTimerHandler(tv->cfg.cursorBlinkTime, blink, tv);
+	redrawCursor(tv);
+}
+
+static void handleFocus(WMEvent *ev, void *data)
+{
+	TermView *tv = data;
+
+	if (ev->type == FocusIn) {
+		tv->focused = True;
+		if (vt_focus_events(tv->vt))
+			ptyWriteStr(tv, "\033[I");
+	} else if (ev->type == FocusOut) {
+		tv->focused = False;
+		if (vt_focus_events(tv->vt))
+			ptyWriteStr(tv, "\033[O");
+	}
+	restartBlink(tv);
+}
+
+static void endFlash(void *data)
+{
+	TermView *tv = data;
+
+	tv->flashTimer = NULL;
+	tv->visualFlash = False;
+	redrawAll(tv);
+}
+
+static void onBell(void *data)
+{
+	TermView *tv = data;
+
+	if (tv->cfg.visualBell) {
+		if (tv->flashTimer == NULL) {
+			tv->visualFlash = True;
+			redrawAll(tv);
+			tv->flashTimer = WMAddTimerHandler(80, endFlash, tv);
+		}
+	} else {
+		WMBell(tv->scr);
+	}
+}
+
+static void onTitle(void *data, const char *title)
+{
+	TermView *tv = data;
+
+	if (tv->titleAction)
+		tv->titleAction(tv, title, tv->titleData);
+}
+
+/* OSC 52: what the program copied, put where it asked (the text up to a NUL) */
+static void onClipboard(void *data, char which, const char *text, size_t len)
+{
+	TermView *tv = data;
+
+	(void)len;
+	WMSetSelectionText(tv->view, which == 'p' ? WMSelectionPrimary : WMSelectionClipboard, text);
+}
+
+static void onAnswer(void *data, const char *bytes, size_t len)
+{
+	ptyWrite(data, bytes, len);
+}
+
+void TVSetTitleAction(TermView *tv, void (*action)(TermView *, const char *, void *), void *data)
+{
+	tv->titleAction = action;
+	tv->titleData = data;
+}
+
+/* ------------------------------------------------------------------ */
+/* The pty                                                            */
+/* ------------------------------------------------------------------ */
+
+static void childExited(TermView *tv)
+{
+	int status;
+
+	if (tv->ptyHandler)
+		WMDeleteInputHandler(tv->ptyHandler);
+	tv->ptyHandler = NULL;
+	if (tv->writeHandler)
+		WMDeleteInputHandler(tv->writeHandler);
+	tv->writeHandler = NULL;
+	tv->outLen = tv->outOff = 0;
+	close(tv->pty);
+	tv->pty = -1;
+	if (tv->child > 0)
+		waitpid(tv->child, &status, 0);
+	tv->child = -1;
+	if (!tv->cfg.hold)
+		exit(0);
+}
+
+static void ptyInput(int fd, int mask, void *data)
+{
+	TermView *tv = data;
+	char buf[65536];
+	ssize_t n;
+
+	(void)mask;
+	n = read(fd, buf, sizeof(buf));
+	if (n < 0 && (errno == EINTR || errno == EAGAIN))
+		return;
+	if (n <= 0) {	/* EIO when the slave side is closed */
+		childExited(tv);
+		return;
+	}
+	{
+		int before = vt_scrollback_count(tv->vt), wasAlt = vt_alt_screen(tv->vt);
+
+		vt_write(tv->vt, buf, (size_t)n);
+		if (tv->viewOffset > 0) {
+			if (tv->cfg.scrollTtyOutput) {
+				tv->viewOffset = 0;
+				vt_mark_all_dirty(tv->vt);
+			} else {
+				/* stay on the same text while new lines arrive */
+				tv->viewOffset += vt_scrollback_count(tv->vt) - before;
+				if (tv->viewOffset > vt_scrollback_count(tv->vt))
+					tv->viewOffset = vt_scrollback_count(tv->vt);
+			}
+		}
+		if (vt_scrollback_count(tv->vt) != before || vt_alt_screen(tv->vt) != wasAlt)
+			updateScroller(tv);
+	}
+	tv->cursorOn = True;
+	redrawDirty(tv);
+}
+
+Bool TVStart(TermView *tv)
+{
+	tv->pty = pty_spawn(tv->cfg.command, tv->cfg.termName ? tv->cfg.termName : "xterm-256color",
+			    tv->cfg.cwd, tv->cfg.loginShell, vt_cols(tv->vt), vt_rows(tv->vt), &tv->child);
+	if (tv->pty < 0)
+		return False;
+	/* never blocks: a long paste is queued (ptyWrite) while the output is read */
+	fcntl(tv->pty, F_SETFL, fcntl(tv->pty, F_GETFL) | O_NONBLOCK);
+	tv->ptyHandler = WMAddInputHandler(tv->pty, WIReadMask, ptyInput, tv);
+	return True;
+}
+
+/* ------------------------------------------------------------------ */
+/* Construction and layout                                            */
+/* ------------------------------------------------------------------ */
+
+/* the four faces at a pixel size; the cell is the advance of "M" by the line height */
+static void setFonts(TermView *tv, int size)
+{
+	static const WMFontStyle styles[4] = { 0, WFBold, WFItalic, WFBold | WFItalic };
+	WMFont *base = WMCopyFontWithSize(tv->scr, tv->baseFont, size);
+	int i;
+
+	if (base == NULL)
+		return;
+	for (i = 0; i < 4; i++) {
+		WMReleaseFont(tv->fonts[i]);
+		tv->fonts[i] = i == 0 ? WMRetainFont(base) : WMCopyFontWithStyle(tv->scr, base, styles[i]);
+		if (tv->fonts[i] == NULL)
+			tv->fonts[i] = WMRetainFont(base);
+	}
+	WMReleaseFont(base);
+	tv->fontSize = size;
+	tv->cw = WMWidthOfString(tv->fonts[0], "M", 1);
+	tv->ch = (int)WMFontHeight(tv->fonts[0]);
+	tv->ascent = WMFontAscent(tv->fonts[0]);
+	if (tv->cw < 1)
+		tv->cw = 1;
+}
+
+static void layout(TermView *tv);
+
+void TVSetFontSize(TermView *tv, int size)
+{
+	unsigned w, h;
+
+	if (size < 6)
+		size = 6;
+	if (size > 96)
+		size = 96;
+	if (size == tv->fontSize)
+		return;
+	setFonts(tv, size);
+	/* the window keeps its size: the same area holds more or fewer cells */
+	TVSizeForCells(tv, vt_cols(tv->vt), vt_rows(tv->vt), &w, &h);
+	if (tv->resizeAction)
+		tv->resizeAction(tv, w, h, tv->resizeData);
+	layout(tv);
+}
+
+int TVFontSize(TermView *tv)
+{
+	return tv->fontSize;
+}
+
+/* Ctrl + / Ctrl - / Ctrl 0: the usual steps of terminal zoom */
+static void zoom(TermView *tv, int direction)
+{
+	static const int steps[] = { 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 26, 28, 32,
+		36, 40, 44, 48, 56, 64, 72, 80, 96 };
+	int n = (int)(sizeof(steps) / sizeof(steps[0])), i, size = tv->fontSize;
+
+	if (direction == 0) {
+		size = tv->defaultFontSize;
+	} else if (direction > 0) {
+		for (i = 0; i < n && steps[i] <= tv->fontSize; i++)
+			;
+		size = i < n ? steps[i] : steps[n - 1];
+	} else {
+		for (i = n - 1; i >= 0 && steps[i] >= tv->fontSize; i--)
+			;
+		size = i >= 0 ? steps[i] : steps[0];
+	}
+	TVSetFontSize(tv, size);
+}
+
+void TVSetResizeAction(TermView *tv, void (*action)(TermView *tv, unsigned width, unsigned height,
+						    void *data), void *data)
+{
+	tv->resizeAction = action;
+	tv->resizeData = data;
+}
+
+static void layout(TermView *tv)
+{
+	WMSize size = WMGetViewSize(tv->view);
+	int sw = reservedWidth(tv), bw = scrollBarWidth(tv);
+	int tw = (int)size.width - sw, cols, rows;
+
+	if (tv->scroller) {
+		/* pinned beside the text, or over its edge */
+		WMMoveWidget(tv->scroller, tv->cfg.scrollBarRight ? (int)size.width - bw : 0, 0);
+		WMResizeWidget(tv->scroller, (unsigned)bw, size.height);
+	}
+	WMMoveView(tv->textView, tv->cfg.scrollBarRight ? 0 : sw, 0);
+	WMResizeView(tv->textView, (unsigned)(tw > 1 ? tw : 1), size.height);
+	cols = (tw - 2 * tv->cfg.border) / tv->cw;
+	rows = ((int)size.height - 2 * tv->cfg.border) / tv->ch;
+	if (cols < 2)
+		cols = 2;
+	if (rows < 1)
+		rows = 1;
+	if (cols != vt_cols(tv->vt) || rows != vt_rows(tv->vt)) {
+		vt_resize(tv->vt, cols, rows);
+		if (tv->pty >= 0)
+			pty_set_size(tv->pty, cols, rows, cols * tv->cw, rows * tv->ch);
+		if (tv->viewOffset > vt_scrollback_count(tv->vt))
+			tv->viewOffset = vt_scrollback_count(tv->vt);
+		updateScroller(tv);
+	}
+	redrawAll(tv);
+}
+
+static void didResize(void *self, WMNotification *notif)
+{
+	(void)notif;
+	layout(self);
+}
+
+static void handleDestroy(WMEvent *ev, void *data)
+{
+	TermView *tv = data;
+	int i;
+
+	if (ev->type != DestroyNotify)
+		return;
+	if (tv->ptyHandler)
+		WMDeleteInputHandler(tv->ptyHandler);
+	if (tv->writeHandler)
+		WMDeleteInputHandler(tv->writeHandler);
+	wfree(tv->outBuf);
+	if (tv->pty >= 0)
+		close(tv->pty);
+	if (tv->child > 0)
+		kill(tv->child, SIGHUP);
+	if (tv->blinkTimer)
+		WMDeleteTimerHandler(tv->blinkTimer);
+	if (tv->flashTimer)
+		WMDeleteTimerHandler(tv->flashTimer);
+	WMRemoveNotificationObserver(tv);
+	vt_free(tv->vt);
+	for (i = 0; i < 256; i++)
+		WMReleaseColor(tv->palette[i]);
+	for (i = 0; i < RGB_CACHE; i++)
+		WMReleaseColor(tv->rgbCache[i].color);
+	WMReleaseColor(tv->fg);
+	WMReleaseColor(tv->bg);
+	WMReleaseColor(tv->cursorColor);
+	WMReleaseColor(tv->hlBg);
+	WMReleaseColor(tv->hlFg);
+	for (i = 0; i < 4; i++)
+		WMReleaseFont(tv->fonts[i]);
+	WMReleaseFont(tv->baseFont);
+	if (tv->menu)
+		WMDestroyMenu(tv->menu);
+	wfree(tv->selectionText);
+	if (tv->pastedFiles) {
+		for (i = 0; i < WMGetArrayItemCount(tv->pastedFiles); i++)
+			unlink(WMGetFromArray(tv->pastedFiles, i));
+		WMFreeArray(tv->pastedFiles);
+	}
+	free(tv);
+}
+
+TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
+{
+	TermView *tv = calloc(1, sizeof(TermView));
+	WMScreen *scr = WMWidgetScreen(parent);
+	VTCallbacks cb;
+	unsigned w, h;
+
+	if (termClass == 0)
+		termClass = W_RegisterUserWidget();
+	tv->widgetClass = termClass;
+	tv->scr = scr;
+	/* the quote marks readable in whatever font the terminal shows (before its fonts draw) */
+	WMSetStrongQuotes(scr, cfg->strongQuotes ? WMStrongQuotesAll : WMStrongQuotesOff);
+	tv->cfg = *cfg;
+	if (tv->cfg.wheelScrollLines <= 0)
+		tv->cfg.wheelScrollLines = 3;
+	if (tv->cfg.cursorBlinkTime <= 0)
+		tv->cfg.cursorBlinkTime = BLINK_TIME;
+	if (tv->cfg.cutChars == NULL)
+		tv->cfg.cutChars = TV_DEFAULT_CUTCHARS;
+	{
+		int a;
+
+		for (a = 0; a < TV_ACTION_COUNT; a++)
+			parseBindings(tv, a, cfg->keys[a] ? cfg->keys[a] : TVDefaultKeys[a]);
+	}
+	tv->pty = -1;
+	tv->cursorOn = True;
+
+	/* the system monospace font (the built-in FreeMono when none is installed) */
+	tv->baseFont = WMCreateFont(scr, cfg->font ? cfg->font : "monospace:pixelsize=15");
+	if (tv->baseFont == NULL)
+		tv->baseFont = WMMonospaceFontOfSize(scr, 14);
+	tv->defaultFontSize = WMFontPixelSize(tv->baseFont);
+	setFonts(tv, tv->defaultFontSize);
+
+	memset(&cb, 0, sizeof(cb));
+	cb.data = tv;
+	cb.write = onAnswer;
+	cb.title = onTitle;
+	cb.bell = onBell;
+	cb.clipboard = onClipboard;
+	tv->vt = vt_new(cfg->cols > 0 ? cfg->cols : 80, cfg->rows > 0 ? cfg->rows : 24, cfg->saveLines, &cb);
+	makePalette(tv);
+	if (cfg->highlightColor)
+		tv->hlBg = WMCreateNamedColor(scr, cfg->highlightColor, True);
+	if (cfg->highlightTextColor)
+		tv->hlFg = WMCreateNamedColor(scr, cfg->highlightTextColor, True);
+
+	tv->view = WMCreateView(WMWidgetView(parent), tv);
+	WMSetViewAcceptsFocus(tv->view, True);
+	WMSetViewHandlesTab(tv->view, True);
+	/* Ctrl + / Ctrl - / Ctrl 0 change the font size, not the window zoom */
+	WMSetViewHandlesZoomKeys(tv->view, True);
+	WMSetViewTransparent(tv->view, True);
+	WMSetViewPaintProc(tv->view, paintBackground, tv);	/* under a hidden scroller */
+	tv->textView = WMCreateView(tv->view, NULL);
+	WMSetViewPaintProc(tv->textView, paintText, tv);
+	WMSetViewTransparent(tv->textView, True);
+	WMSetWidgetCursor(tv, WCText);
+	WMMapView(tv->textView);
+	if (cfg->scrollBar) {
+		tv->scroller = WMCreateScroller(tv);
+		WMSetScrollerArrowsPosition(tv->scroller, WSAMinEnd);
+		if (cfg->scrollStyle)
+			WMSetScrollerStyle(tv->scroller, strcmp(cfg->scrollStyle, "macos") == 0 ? WSMacStyle :
+					   WSNeXTStepStyle);
+		WMSetScrollerAction(tv->scroller, scrollerAction, tv);
+		WMSetScrollerThickness(tv->scroller, scrollBarWidth(tv));
+		{
+			/* a dark trough so the knob stands out; both configurable */
+			WMColor *trough = namedColor(scr, cfg->troughColor, "#555555");
+			WMColor *knob = cfg->scrollColor ? WMCreateNamedColor(scr, cfg->scrollColor, True) : NULL;
+
+			WMSetScrollerColors(tv->scroller, trough, knob);
+			WMReleaseColor(trough);
+			WMReleaseColor(knob);
+		}
+		if (!cfg->scrollBarPinned) {
+			/* over the text, hidden until the pointer reaches the edge or the text scrolls */
+			WMSetScrollerOverlay(tv->scroller, True);
+			WMSetScrollerFadeTimes(tv->scroller, cfg->scrollBarFadeTime > 0 ? cfg->scrollBarFadeTime : 150,
+					       cfg->scrollBarHideDelay > 0 ? cfg->scrollBarHideDelay : 800);
+			WMMapWidget(tv->scroller);
+			tv->scrollerShown = True;
+		} else if (!cfg->scrollBarAutoHide) {
+			/* pinned; with scrollBarAutoHide it appears with the first scrollback line */
+			WMMapWidget(tv->scroller);
+			tv->scrollerShown = True;
+		}
+	}
+	WMCreateEventHandler(tv->view, KeyPressMask, handleKey, tv);
+	WMCreateEventHandler(tv->view, FocusChangeMask, handleFocus, tv);
+	WMCreateEventHandler(tv->view, StructureNotifyMask, handleDestroy, tv);
+	WMCreateEventHandler(tv->textView, ButtonPressMask | ButtonReleaseMask | ButtonMotionMask | PointerMotionMask,
+			     handleMouse, tv);
+	WMSetViewNotifySizeChanges(tv->view, True);
+	WMAddNotificationObserver(didResize, tv, WMViewSizeDidChangeNotification, tv->view);
+
+	TVSizeForCells(tv, vt_cols(tv->vt), vt_rows(tv->vt), &w, &h);
+	WMResizeView(tv->view, w, h);
+	layout(tv);
+	return tv;
+}
+
+struct VT *TVTerminal(TermView *tv)
+{
+	return tv->vt;
+}

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- wmpowerd: the person of the active session may change the power profile and hold one -->
+<policyconfig>
+  <vendor>Waymaker</vendor>
+  <icon_name>power-profile-balanced-symbolic</icon_name>
+
+  <action id="org.waymaker.powerprofiles.switch-profile">
+    <description>Switch the power profile</description>
+    <description xml:lang="pt_BR">Mudar o perfil de energia</description>
+    <description xml:lang="es">Cambiar el perfil de energía</description>
+    <description xml:lang="fr">Changer le profil d’énergie</description>
+    <description xml:lang="de">Das Energieprofil wechseln</description>
+    <message>Authentication is required to switch the power profile.</message>
+    <message xml:lang="pt_BR">É preciso se autenticar para mudar o perfil de energia.</message>
+    <message xml:lang="es">Se necesita autenticación para cambiar el perfil de energía.</message>
+    <message xml:lang="fr">Une authentification est nécessaire pour changer le profil d’énergie.</message>
+    <message xml:lang="de">Zum Wechseln des Energieprofils ist eine Legitimierung erforderlich.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.waymaker.powerprofiles.hold-profile">
+    <description>Hold a power profile</description>
+    <description xml:lang="pt_BR">Manter um perfil de energia</description>
+    <description xml:lang="es">Mantener un perfil de energía</description>
+    <description xml:lang="fr">Maintenir un profil d’énergie</description>
+    <description xml:lang="de">Ein Energieprofil festhalten</description>
+    <message>Authentication is required to hold a power profile.</message>
+    <message xml:lang="pt_BR">É preciso se autenticar para manter um perfil de energia.</message>
+    <message xml:lang="es">Se necesita autenticación para mantener un perfil de energía.</message>
+    <message xml:lang="fr">Une authentification est nécessaire pour maintenir un profil d’énergie.</message>
+    <message xml:lang="de">Zum Festhalten eines Energieprofils ist eine Legitimierung erforderlich.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

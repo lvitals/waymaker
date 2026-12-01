@@ -1,0 +1,25 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: he\n"
+
+msgid "usage: %s [FOLDER|FILE|URI]...\n\nWaymaker's file manager: a window for each folder (the home without one).\n"
+msgstr "שימוש: %s [תיקייה|קובץ|URI]...\n\nמנהל הקבצים של Waymaker: חלון לכל תיקייה (ללא תיקייה: תיקיית הבית).\n"
+
+msgid "Folder names"
+msgstr "שמות התיקיות"
+
+msgid "The language changed. Rename your folders to it?"
+msgstr "השפה השתנתה. לשנות את שמות התיקיות בהתאם?"
+
+msgid "Rename"
+msgstr "שינוי שם"
+
+msgid "Keep Names"
+msgstr "השארת השמות"
+
+msgid "Ask Later"
+msgstr "לשאול מאוחר יותר"
+
+msgid "These folders could not be renamed and stay as they are:"
+msgstr "לא ניתן היה לשנות את שמות התיקיות האלה והן נשארות כפי שהן:"

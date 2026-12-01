@@ -1,0 +1,1979 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "check box"
+msgstr ""
+
+msgid "checked"
+msgstr ""
+
+msgid "not checked"
+msgstr ""
+
+msgid "radio button"
+msgstr ""
+
+msgid "selected"
+msgstr ""
+
+msgid "not selected"
+msgstr ""
+
+msgid "toggle button"
+msgstr ""
+
+msgid "on"
+msgstr ""
+
+msgid "off"
+msgstr ""
+
+msgid "button"
+msgstr ""
+
+msgid "unavailable"
+msgstr ""
+
+msgid "secure text field"
+msgstr ""
+
+msgid "text field"
+msgstr ""
+
+msgid "pop-up button"
+msgstr ""
+
+msgid "list"
+msgstr ""
+
+msgid "slider"
+msgstr ""
+
+msgid "The accounts service could not be asked."
+msgstr ""
+
+msgid "The system bus is gone."
+msgstr ""
+
+msgid "The accounts service refused it."
+msgstr ""
+
+msgid "There is no system bus."
+msgstr ""
+
+msgid "A name cannot hold a colon or a new line."
+msgstr ""
+
+msgid "No terminal for passwd."
+msgstr ""
+
+msgid "passwd could not be run."
+msgstr ""
+
+msgid "passwd did not answer."
+msgstr ""
+
+msgid "The current password is wrong."
+msgstr ""
+
+msgid "The new password was refused."
+msgstr ""
+
+msgid "The password was not changed."
+msgstr ""
+
+msgid "A login name: small letters, digits, _ and -, a letter first."
+msgstr ""
+
+msgid "The account was made, but its password could not be set (no crypt)."
+msgstr ""
+
+msgid "Type a password."
+msgstr ""
+
+msgid "The password could not be set (no crypt)."
+msgstr ""
+
+msgid "Headset"
+msgstr ""
+
+msgid "Headphones"
+msgstr ""
+
+msgid "Speaker"
+msgstr ""
+
+msgid "Mouse"
+msgstr ""
+
+msgid "Keyboard"
+msgstr ""
+
+msgid "Game controller"
+msgstr ""
+
+msgid "Tablet"
+msgstr ""
+
+msgid "Phone"
+msgstr ""
+
+msgid "Computer"
+msgstr ""
+
+msgid "Display"
+msgstr ""
+
+msgid "Printer"
+msgstr ""
+
+msgid "Camera"
+msgstr ""
+
+msgid "Network"
+msgstr ""
+
+msgid "Modem"
+msgstr ""
+
+msgid "Device"
+msgstr ""
+
+msgid "there was no answer in time"
+msgstr ""
+
+msgid "Wait: %s"
+msgstr ""
+
+msgid "bluetoothctl could not be run"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "It did not work: %s"
+msgstr ""
+
+msgid "%sTurning Bluetooth on"
+msgstr ""
+
+msgid "%sTurning Bluetooth off"
+msgstr ""
+
+msgid "%sMaking it visible"
+msgstr ""
+
+msgid "%sHiding it"
+msgstr ""
+
+msgid "Search stopped"
+msgstr ""
+
+msgid "Searching for devices..."
+msgstr ""
+
+msgid "Enter"
+msgstr ""
+
+msgid "Pair Device"
+msgstr ""
+
+msgid "Type this code on the keyboard"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Now press Enter on the keyboard."
+msgstr ""
+
+msgid "Keep typing..."
+msgstr ""
+
+msgid "Waiting for the keyboard: %d seconds left"
+msgstr ""
+
+msgid "Waiting for the keyboard..."
+msgstr ""
+
+msgid "To pair \"%s\", type these numbers on it, then press Enter."
+msgstr ""
+
+msgid "To pair \"%s\", type these numbers on it, then press Enter. The keyboard may not show anything while they are typed."
+msgstr ""
+
+msgid "\"%s\" wants to connect to this computer. Allow it?"
+msgstr ""
+
+msgid "Bluetooth"
+msgstr ""
+
+msgid "Allow"
+msgstr ""
+
+msgid "Deny"
+msgstr ""
+
+msgid "Does \"%s\" show the number %06lu?"
+msgstr ""
+
+msgid "Pair"
+msgstr ""
+
+msgid "Type the PIN code of \"%s\" (often 0000 or 1234):"
+msgstr ""
+
+msgid "Type the number \"%s\" shows:"
+msgstr ""
+
+msgid "Type %s on \"%s\", then Enter"
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "Connected to %s"
+msgstr ""
+
+msgid "Device Connected"
+msgstr ""
+
+msgid "\"%s\" is connected and ready to use."
+msgstr ""
+
+msgid "Could not connect: %s"
+msgstr ""
+
+msgid "Could Not Connect"
+msgstr ""
+
+msgid "\"%s\" was paired, but could not connect: %s"
+msgstr ""
+
+msgid "Connecting to %s"
+msgstr ""
+
+msgid "Could not pair: %s"
+msgstr ""
+
+msgid "Could Not Pair"
+msgstr ""
+
+msgid "\"%s\" could not be paired: %s"
+msgstr ""
+
+msgid "Paired with %s"
+msgstr ""
+
+msgid "Pairing with %s"
+msgstr ""
+
+msgid "Disconnecting %s"
+msgstr ""
+
+msgid "Removing %s"
+msgstr ""
+
+msgid "Remove \"%s\"? It will have to be set up again to be used."
+msgstr ""
+
+msgid "Remove Device"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Connected   %d%%"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Not connected"
+msgstr ""
+
+msgid "Not set up"
+msgstr ""
+
+msgid "No devices yet. Put the device in pairing mode, then Search."
+msgstr ""
+
+msgid "     Battery  %d%%"
+msgstr ""
+
+msgid "%s  (%s)\nAddress  %s%s\n%s%s%s"
+msgstr ""
+
+msgid "Paired"
+msgstr ""
+
+msgid "Not paired"
+msgstr ""
+
+msgid ", trusted"
+msgstr ""
+
+msgid ", blocked"
+msgstr ""
+
+msgid "No Bluetooth adapter (or bluetoothd not running)"
+msgstr ""
+
+msgid "bluetoothctl is not installed (BlueZ)"
+msgstr ""
+
+msgid "Visible"
+msgstr ""
+
+msgid "Visible as \"%s\""
+msgstr ""
+
+msgid "Off (blocked by a key or airplane mode)"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "On"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
+msgid "Bluetooth Settings"
+msgstr ""
+
+msgid "Other devices can find this computer while it is on"
+msgstr ""
+
+msgid "Devices"
+msgstr ""
+
+msgid "Connect"
+msgstr ""
+
+msgid "Disconnect"
+msgstr ""
+
+msgid "Look for devices in pairing mode for %s seconds"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "no Wayland compositor to capture (WAYLAND_DISPLAY)"
+msgstr ""
+
+msgid "the compositor closed the connection"
+msgstr ""
+
+msgid "the compositor does not let programs capture the screen (wlr-screencopy, ext-image-copy-capture)"
+msgstr ""
+
+msgid "no monitor"
+msgstr ""
+
+msgid "no monitor shows that part of the screen"
+msgstr ""
+
+msgid "out of memory"
+msgstr ""
+
+msgid "the compositor could not copy a monitor"
+msgstr ""
+
+msgid "the compositor does not capture a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr ""
+
+msgid "that window is not in the list of the compositor"
+msgstr ""
+
+msgid "the compositor could not copy the window"
+msgstr ""
+
+msgid "the compositor does not record the screen (ext-image-copy-capture)"
+msgstr ""
+
+msgid "no monitor of that name"
+msgstr ""
+
+msgid "the compositor does not record a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr ""
+
+msgid "the compositor stopped the recording (the source is gone)"
+msgstr ""
+
+msgid "the compositor could not copy a frame"
+msgstr ""
+
+msgid "a recording is of one monitor (or a part of it)"
+msgstr ""
+
+msgid "Sound & Video"
+msgstr ""
+
+msgid "Programming"
+msgstr ""
+
+msgid "Education"
+msgstr ""
+
+msgid "Games"
+msgstr ""
+
+msgid "Graphics"
+msgstr ""
+
+msgid "Internet"
+msgstr ""
+
+msgid "Office"
+msgstr ""
+
+msgid "Science"
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "System"
+msgstr ""
+
+msgid "Accessories"
+msgstr ""
+
+msgid "Other"
+msgstr ""
+
+msgid "Volume"
+msgstr ""
+
+msgid "%.0f %s Volume"
+msgstr ""
+
+msgid "It was refused"
+msgstr ""
+
+msgid "There is no system bus"
+msgstr ""
+
+msgid "UDisks2 could not be asked"
+msgstr ""
+
+msgid "Clock"
+msgstr ""
+
+msgid "A dial and the time in large digits; a click changes what it shows."
+msgstr ""
+
+msgid "Calendar"
+msgstr ""
+
+msgid "The day and the month; a click opens the month."
+msgstr ""
+
+msgid "Processor"
+msgstr ""
+
+msgid "The use of the processor and of each core; a click opens the programs using the most."
+msgstr ""
+
+msgid "Memory"
+msgstr ""
+
+msgid "The memory and the swap in use; a click opens every part and the programs holding the most."
+msgstr ""
+
+msgid "What is received and sent; a click opens the interfaces, the middle button the Network Settings."
+msgstr ""
+
+msgid "Battery"
+msgstr ""
+
+msgid "The charge, charging or not, and the time left."
+msgstr ""
+
+msgid "Sound"
+msgstr ""
+
+msgid "The volume of the output and the input; a click opens the mixer."
+msgstr ""
+
+msgid "Bluetooth on or off and the device connected; a click opens the Bluetooth Settings."
+msgstr ""
+
+msgid "Eyes"
+msgstr ""
+
+msgid "Two eyes that follow the pointer across the screen."
+msgstr ""
+
+msgid "Matrix"
+msgstr ""
+
+msgid "A rain of glyphs; a double click fills the screen with it."
+msgstr ""
+
+msgid "Not installed"
+msgstr ""
+
+msgid "Needs Linux's /proc (not read on this system yet)"
+msgstr ""
+
+msgid "This computer has no battery"
+msgstr ""
+
+msgid "Needs pactl (PulseAudio or PipeWire)"
+msgstr ""
+
+msgid "Needs bluetoothctl (BlueZ)"
+msgstr ""
+
+msgid "This computer has no Bluetooth adapter"
+msgstr ""
+
+msgid "Disconnected"
+msgstr ""
+
+msgid "Unavailable"
+msgstr ""
+
+msgid "Not managed by NetworkManager"
+msgstr ""
+
+msgid "Disconnecting"
+msgstr ""
+
+msgid "Connecting"
+msgstr ""
+
+msgid "Connected (externally)"
+msgstr ""
+
+msgid "Connected (no Internet)"
+msgstr ""
+
+msgid "Connected (local only)"
+msgstr ""
+
+msgid "Cable unplugged"
+msgstr ""
+
+msgid "it did not work"
+msgstr ""
+
+msgid "%s asks for its password"
+msgstr ""
+
+msgid "Could not save the password: %s"
+msgstr ""
+
+msgid "Cancelled"
+msgstr ""
+
+msgid "Passwords or encryption keys are required to access the Wi-Fi network \"%s\"."
+msgstr ""
+
+msgid "Wi-Fi Network Authentication"
+msgstr ""
+
+msgid "Enterprise Network"
+msgstr ""
+
+msgid "This network needs a user name and a certificate (WPA 802.1X). Set it up in the connection editor."
+msgstr ""
+
+msgid "Open Editor"
+msgstr ""
+
+msgid "Forgetting %s"
+msgstr ""
+
+msgid "Forget \"%s\"? Its password and settings are removed; it will not connect by itself any more."
+msgstr ""
+
+msgid "Forget Network"
+msgstr ""
+
+msgid "Forget"
+msgstr ""
+
+msgid "The password of \"%s\" (empty for an open network)."
+msgstr ""
+
+msgid "Hidden Network"
+msgstr ""
+
+msgid "The name (SSID) of the hidden network:"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "Looking for networks..."
+msgstr ""
+
+msgid "%sScanning"
+msgstr ""
+
+msgid "%sTurning Wi-Fi on"
+msgstr ""
+
+msgid "%sTurning Wi-Fi off"
+msgstr ""
+
+msgid "Connecting %s"
+msgstr ""
+
+msgid "Could not keep the password for nmcli"
+msgstr ""
+
+msgid "The VPN \"%s\" asks for its password."
+msgstr ""
+
+msgid "VPN Authentication"
+msgstr ""
+
+msgid "Import VPN"
+msgstr ""
+
+msgid "Importing %s"
+msgstr ""
+
+msgid "Remove the VPN \"%s\" and its settings?"
+msgstr ""
+
+msgid "Remove VPN"
+msgstr ""
+
+msgid "Saved"
+msgstr ""
+
+msgid "Enterprise"
+msgstr ""
+
+msgid "Open"
+msgstr ""
+
+msgid "IPv4 address"
+msgstr ""
+
+msgid "Gateway"
+msgstr ""
+
+msgid "DNS"
+msgstr ""
+
+msgid "IPv6 address"
+msgstr ""
+
+msgid "Hardware address"
+msgstr ""
+
+msgid "Speed"
+msgstr ""
+
+msgid "No Wi-Fi adapter"
+msgstr ""
+
+msgid "Wi-Fi is off"
+msgstr ""
+
+msgid "No wired adapter"
+msgstr ""
+
+msgid "No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or make one in Advanced."
+msgstr ""
+
+msgid "NetworkManager is not running (nmcli did not answer)"
+msgstr ""
+
+msgid "Networking is turned off"
+msgstr ""
+
+msgid "Network Settings"
+msgstr ""
+
+msgid "Wi-Fi"
+msgstr ""
+
+msgid "Hidden..."
+msgstr ""
+
+msgid "Rescan"
+msgstr ""
+
+msgid "Ethernet"
+msgstr ""
+
+msgid "Import..."
+msgstr ""
+
+msgid "Advanced..."
+msgstr ""
+
+msgid "Every setting of every connection (nm-connection-editor)"
+msgstr ""
+
+msgid "The connection ended. Press Return to close."
+msgstr ""
+
+msgid "The identity of %s is not known yet"
+msgstr ""
+
+msgid "The identity of the server is not the one known before (known_hosts): it was reinstalled, or another computer answers in its place"
+msgstr ""
+
+msgid "%s was refused: wrong user or password, or no SSH key of yours is accepted there"
+msgstr ""
+
+msgid "The gateway refused %s: check its user, and that your SSH key is accepted there"
+msgstr ""
+
+msgid "No computer has the name %s: check how it is written, and the network or VPN"
+msgstr ""
+
+msgid "The gateway was reached, but it does not let through to %s: the server may not exist any more"
+msgstr ""
+
+msgid "The gateway was reached, but it can not reach %s: %s"
+msgstr ""
+
+msgid "The server let you in, but it does not offer its files (no SFTP there)"
+msgstr ""
+
+msgid "No answer: check the server, the port, and the network or VPN (%s)"
+msgstr ""
+
+msgid "The server does not answer"
+msgstr ""
+
+msgid "No server has this name"
+msgstr ""
+
+msgid "The keyring does not answer"
+msgstr ""
+
+msgid "The keyring could not be asked"
+msgstr ""
+
+msgid "No keyring serves the session (wmsecrets)"
+msgstr ""
+
+msgid "The keyring refused it"
+msgstr ""
+
+msgid "The keyring gave nothing"
+msgstr ""
+
+msgid "The keyring has no default collection to keep it in"
+msgstr ""
+
+msgid "The session bus is gone"
+msgstr ""
+
+msgid "There is no session bus"
+msgstr ""
+
+msgid "Desktop"
+msgstr ""
+
+msgid "Downloads"
+msgstr ""
+
+msgid "Templates"
+msgstr ""
+
+msgid "Public"
+msgstr ""
+
+msgid "Documents"
+msgstr ""
+
+msgid "Music"
+msgstr ""
+
+msgid "Pictures"
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
+msgid "no session bus: Waymaker cannot be asked"
+msgstr ""
+
+msgid "the session bus refused the call"
+msgstr ""
+
+msgid "Waymaker does not answer"
+msgstr ""
+
+msgid "the session bus is gone"
+msgstr ""
+
+msgid "Waymaker gave an answer that cannot be read"
+msgstr ""
+
+msgid "Could not load %s: %s"
+msgstr ""
+
+msgid "Error"
+msgstr ""
+
+msgid "Red"
+msgstr ""
+
+msgid "Green"
+msgstr ""
+
+msgid "Blue"
+msgstr ""
+
+msgid "Cyan"
+msgstr ""
+
+msgid "Magenta"
+msgstr ""
+
+msgid "Yellow"
+msgstr ""
+
+msgid "Black"
+msgstr ""
+
+msgid "Hue"
+msgstr ""
+
+msgid "Saturation"
+msgstr ""
+
+msgid "Brightness"
+msgstr ""
+
+msgid "Gray scale"
+msgstr ""
+
+msgid "RGB"
+msgstr ""
+
+msgid "CMYK"
+msgstr ""
+
+msgid "Hue, saturation, brightness"
+msgstr ""
+
+msgid "Custom palette"
+msgstr ""
+
+msgid "Named colors"
+msgstr ""
+
+msgid "Color wheel"
+msgstr ""
+
+msgid "Colors"
+msgstr ""
+
+msgid "Pick a color from the screen"
+msgstr ""
+
+msgid "Hex"
+msgstr ""
+
+msgid "Load Image..."
+msgstr ""
+
+msgid "Opacity"
+msgstr ""
+
+msgid "Item exists"
+msgstr ""
+
+msgid "A folder named \"%s\" already exists there. Merge them (what is in both asked again), replace it, skip this one or keep both?"
+msgstr ""
+
+msgid "An item named \"%s\" already exists in this folder."
+msgstr ""
+
+msgid "Do the same for the rest"
+msgstr ""
+
+msgid "Skip"
+msgstr ""
+
+msgid "Replace"
+msgstr ""
+
+msgid "Merge"
+msgstr ""
+
+msgid "Keep Both"
+msgstr ""
+
+msgid "Can not replace %s: %s"
+msgstr ""
+
+msgid "Can not copy %s: %s"
+msgstr ""
+
+msgid "It is not a file nor a folder"
+msgstr ""
+
+msgid "Can not move %s: %s"
+msgstr ""
+
+msgid "Can not move %s to the Trash: %s"
+msgstr ""
+
+msgid "Can not delete %s: %s"
+msgstr ""
+
+msgid "A folder can not go into itself"
+msgstr ""
+
+msgid "It contains the item"
+msgstr ""
+
+msgid "Can not run %s: %s"
+msgstr ""
+
+msgid "%s ended with an error"
+msgstr ""
+
+msgid "%s finished with errors"
+msgstr ""
+
+msgid "Copy finished"
+msgstr ""
+
+msgid "%ld items copied to %s"
+msgstr ""
+
+msgid "Move finished"
+msgstr ""
+
+msgid "%ld items moved to %s"
+msgstr ""
+
+msgid "Move to Trash finished"
+msgstr ""
+
+msgid "%ld items moved to the Trash"
+msgstr ""
+
+msgid "Delete finished"
+msgstr ""
+
+msgid "%ld items deleted"
+msgstr ""
+
+msgid "%s finished"
+msgstr ""
+
+msgid "%d s left"
+msgstr ""
+
+msgid "%d min left"
+msgstr ""
+
+msgid "%d h left"
+msgstr ""
+
+msgid "Paused"
+msgstr ""
+
+msgid "Working…"
+msgstr ""
+
+msgid "Waiting for an answer"
+msgstr ""
+
+msgid "Counting… %ld items"
+msgstr ""
+
+msgid "%s/s"
+msgstr ""
+
+msgid "%ld of %ld items, %s of %s%s%s%s"
+msgstr ""
+
+msgid " (paused)"
+msgstr ""
+
+msgid "Resume"
+msgstr ""
+
+msgid "Pause"
+msgstr ""
+
+msgid "Waiting"
+msgstr ""
+
+msgid "File Operations"
+msgstr ""
+
+msgid "The folders go too deep"
+msgstr ""
+
+msgid "Only files, folders and links can be copied"
+msgstr ""
+
+msgid "An item with that name already exists"
+msgstr ""
+
+msgid "A folder cannot be copied into itself"
+msgstr ""
+
+msgid "A folder cannot be moved into itself"
+msgstr ""
+
+msgid "Copied, but the original could not be removed completely"
+msgstr ""
+
+msgid "copy"
+msgstr ""
+
+msgid "This item cannot be moved to the Trash"
+msgstr ""
+
+msgid "There is no Trash on the disk of this item"
+msgstr ""
+
+msgid "It is already in the Trash"
+msgstr ""
+
+msgid "The Trash cannot be made"
+msgstr ""
+
+msgid "No name is free in the Trash"
+msgstr ""
+
+msgid "It is not in the Trash"
+msgstr ""
+
+msgid "The Trash does not say where it was"
+msgstr ""
+
+msgid "File"
+msgstr ""
+
+msgid "Folder"
+msgstr ""
+
+msgid "1 item"
+msgstr ""
+
+msgid "%d items"
+msgstr ""
+
+msgid "Link"
+msgstr ""
+
+msgid "Can not create %s: %s"
+msgstr ""
+
+msgid "New Folder"
+msgstr ""
+
+msgid "Move to New Folder"
+msgstr ""
+
+msgid "Name of the new folder:"
+msgstr ""
+
+msgid "Move Here"
+msgstr ""
+
+msgid "Copy Here"
+msgstr ""
+
+msgid "Link Here"
+msgstr ""
+
+msgid "Move to New Folder..."
+msgstr ""
+
+msgid "Folders"
+msgstr ""
+
+msgid "Empty"
+msgstr ""
+
+msgid "Tiny (under 10 kB)"
+msgstr ""
+
+msgid "Small (under 1 MB)"
+msgstr ""
+
+msgid "Medium (under 100 MB)"
+msgstr ""
+
+msgid "Large (under 1 GB)"
+msgstr ""
+
+msgid "Huge (1 GB or more)"
+msgstr ""
+
+msgid "Today"
+msgstr ""
+
+msgid "Yesterday"
+msgstr ""
+
+msgid "Earlier this week"
+msgstr ""
+
+msgid "Earlier this month"
+msgstr ""
+
+msgid "Earlier this year"
+msgstr ""
+
+msgid "%.0f bytes"
+msgstr ""
+
+msgid "%ld items"
+msgstr ""
+
+msgid "This folder is empty"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Size"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "Modified"
+msgstr ""
+
+msgid "%s can not be reached.\n\n%s.\n\nDisconnecting loses what was not sent to it yet. Forget also takes it, and its password, off the servers remembered."
+msgstr ""
+
+msgid "Server not reached"
+msgstr ""
+
+msgid "Can not open %s: %s"
+msgstr ""
+
+msgid "The server does not give it"
+msgstr ""
+
+msgid "List view: click for the grid (Ctrl+1, Ctrl+2, Ctrl+3)"
+msgstr ""
+
+msgid "Grid view: click for the columns (Ctrl+1, Ctrl+2, Ctrl+3)"
+msgstr ""
+
+msgid "Column view: click for the list (Ctrl+1, Ctrl+2, Ctrl+3)"
+msgstr ""
+
+msgid "The location \"%s\" does not exist."
+msgstr ""
+
+msgid "Location not found"
+msgstr ""
+
+msgid "Home"
+msgstr ""
+
+msgid "Recent"
+msgstr ""
+
+msgid "Search: %s"
+msgstr ""
+
+msgid "Searching… %d found"
+msgstr ""
+
+msgid "1 found"
+msgstr ""
+
+msgid "%d found"
+msgstr ""
+
+msgid "1 server"
+msgstr ""
+
+msgid "%d servers"
+msgstr ""
+
+msgid "1 recent file"
+msgstr ""
+
+msgid "%d recent files"
+msgstr ""
+
+msgid "Can not undo for %s: %s"
+msgstr ""
+
+msgid "Can not redo for %s: %s"
+msgstr ""
+
+msgid "%s (and %d more)"
+msgstr ""
+
+msgid "Move"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Move To"
+msgstr ""
+
+msgid "Copy To"
+msgstr ""
+
+msgid "Select"
+msgstr ""
+
+msgid "A name cannot contain \"/\", nor be \".\" or \"..\"."
+msgstr ""
+
+msgid "New File"
+msgstr ""
+
+msgid "Name of the new file:"
+msgstr ""
+
+msgid "Rename"
+msgstr ""
+
+msgid "New name:"
+msgstr ""
+
+msgid "Can not rename %s: %s"
+msgstr ""
+
+msgid "Two of them would have the same name, or a name of another item"
+msgstr ""
+
+msgid "Find:"
+msgstr ""
+
+msgid "Replace with:"
+msgstr ""
+
+msgid "Name:"
+msgstr ""
+
+msgid "First number:"
+msgstr ""
+
+msgid "Number them"
+msgstr ""
+
+msgid "The item in the Trash will be deleted for good."
+msgstr ""
+
+msgid "The %d items in the Trash will be deleted for good."
+msgstr ""
+
+msgid "Empty Trash"
+msgstr ""
+
+msgid "Can not empty %s: %s"
+msgstr ""
+
+msgid "Move to Trash"
+msgstr ""
+
+msgid "Permanently delete \"%s\"?"
+msgstr ""
+
+msgid "Permanently delete the %d selected items?"
+msgstr ""
+
+msgid "Delete Permanently"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Restore"
+msgstr ""
+
+msgid "Can not restore %s: %s"
+msgstr ""
+
+msgid "from %s, deleted %s"
+msgstr ""
+
+msgid "from %s"
+msgstr ""
+
+msgid "bytes"
+msgstr ""
+
+msgid "Broken link"
+msgstr ""
+
+msgid "Link to a folder"
+msgstr ""
+
+msgid "Can not change the permissions of %s: %s"
+msgstr ""
+
+msgid "Can not change the group of %s: %s"
+msgstr ""
+
+msgid "No program"
+msgstr ""
+
+msgid "Owner may:"
+msgstr ""
+
+msgid "Group may:"
+msgstr ""
+
+msgid "Others may:"
+msgstr ""
+
+msgid "Read"
+msgstr ""
+
+msgid "Write"
+msgstr ""
+
+msgid "Run"
+msgstr ""
+
+msgid "Change group:"
+msgstr ""
+
+msgid "Opens with:"
+msgstr ""
+
+msgid "Change..."
+msgstr ""
+
+msgid "Type:"
+msgstr ""
+
+msgid "Location:"
+msgstr ""
+
+msgid "Link to:"
+msgstr ""
+
+msgid "Contents:"
+msgstr ""
+
+msgid "%s%ld items (%ld folders, %ld files), %s"
+msgstr ""
+
+msgid "at least "
+msgstr ""
+
+msgid "Size:"
+msgstr ""
+
+msgid "Original location:"
+msgstr ""
+
+msgid "Deleted:"
+msgstr ""
+
+msgid "Modified:"
+msgstr ""
+
+msgid "Accessed:"
+msgstr ""
+
+msgid "Permissions:"
+msgstr ""
+
+msgid "Owner:"
+msgstr ""
+
+msgid "Group:"
+msgstr ""
+
+msgid "Properties"
+msgstr ""
+
+msgid "Can not extract %s: %s"
+msgstr ""
+
+msgid "The program for it is not installed"
+msgstr ""
+
+msgid "It is not an archive"
+msgstr ""
+
+msgid "Extract"
+msgstr ""
+
+msgid "Can not compress %s: %s"
+msgstr ""
+
+msgid "No program for it is installed (tar, zip)"
+msgstr ""
+
+msgid "Archive"
+msgstr ""
+
+msgid "Format:"
+msgstr ""
+
+msgid "Compress"
+msgstr ""
+
+msgid "New Document"
+msgstr ""
+
+msgid "Create Link"
+msgstr ""
+
+msgid "Link to %s"
+msgstr ""
+
+msgid "It could not be started"
+msgstr ""
+
+msgid "Actions"
+msgstr ""
+
+msgid "Can not open a terminal in %s: %s"
+msgstr ""
+
+msgid "The terminal could not be started"
+msgstr ""
+
+msgid "Undo %s"
+msgstr ""
+
+msgid "Redo %s"
+msgstr ""
+
+msgid "Open in New Tab"
+msgstr ""
+
+msgid "Open With..."
+msgstr ""
+
+msgid "New Folder..."
+msgstr ""
+
+msgid "New File..."
+msgstr ""
+
+msgid "Cut"
+msgstr ""
+
+msgid "Copy Location"
+msgstr ""
+
+msgid "Paste"
+msgstr ""
+
+msgid "Copy To..."
+msgstr ""
+
+msgid "Move To..."
+msgstr ""
+
+msgid "Rename..."
+msgstr ""
+
+msgid "Create Links"
+msgstr ""
+
+msgid "Open Terminal Here"
+msgstr ""
+
+msgid "Open Terminal on the Server"
+msgstr ""
+
+msgid "Extract Here"
+msgstr ""
+
+msgid "Compress..."
+msgstr ""
+
+msgid "Show Hidden Files"
+msgstr ""
+
+msgid "%s free"
+msgstr ""
+
+msgid "1 chosen"
+msgstr ""
+
+msgid "%d chosen"
+msgstr ""
+
+msgid "1 folder"
+msgstr ""
+
+msgid "%d folders"
+msgstr ""
+
+msgid "1 file"
+msgstr ""
+
+msgid "%d files"
+msgstr ""
+
+msgid "live"
+msgstr ""
+
+msgid "Names with “%s” (Escape: all)"
+msgstr ""
+
+msgid "Opening %s…"
+msgstr ""
+
+msgid "Can not mount the device%s: %s"
+msgstr ""
+
+msgid "Can not do it to the device%s: %s"
+msgstr ""
+
+msgid "Remote"
+msgstr ""
+
+msgid "ssh is not installed"
+msgstr ""
+
+msgid "The password of %s was not kept: %s"
+msgstr ""
+
+msgid "Can not connect to %s: %s"
+msgstr ""
+
+msgid "It could not be mounted"
+msgstr ""
+
+msgid "Give an address as sftp://user@host/folder, smb://host/share or davs://host/folder"
+msgstr ""
+
+msgid "No program for it is installed (sshfs, rclone)"
+msgstr ""
+
+msgid "Can not disconnect %s: %s"
+msgstr ""
+
+msgid "It is in use"
+msgstr ""
+
+msgid "fusermount is not installed"
+msgstr ""
+
+msgid "SSH"
+msgstr ""
+
+msgid "Name or address"
+msgstr ""
+
+msgid "Windows (SMB)"
+msgstr ""
+
+msgid "WebDAV"
+msgstr ""
+
+msgid "WebDAV (HTTPS)"
+msgstr ""
+
+msgid "FTP"
+msgstr ""
+
+msgid "FTP (TLS)"
+msgstr ""
+
+msgid "%s, through %s"
+msgstr ""
+
+msgid "Server is missing: type its name or address, or choose one in the list"
+msgstr ""
+
+msgid "Server is not understood: type only its name or address, and the rest in the other fields"
+msgstr ""
+
+msgid "Port is wrong: a number from 1 to 65535, or empty for the usual one"
+msgstr ""
+
+msgid "Share is missing: type the name of the folder the server shares"
+msgstr ""
+
+msgid "Editing %s: Save keeps the changes, Esc leaves them"
+msgstr ""
+
+msgid "Ready to connect to %s"
+msgstr ""
+
+msgid "Hide the password"
+msgstr ""
+
+msgid "Show the password"
+msgstr ""
+
+msgid "The name or address of the server. A whole address or a command pasted here (ssh, sftp, smbclient...) fills in the fields"
+msgstr ""
+
+msgid "The fields were filled in from what was pasted: check them, then Connect"
+msgstr ""
+
+msgid "As root"
+msgstr ""
+
+msgid "Empty: guest"
+msgstr ""
+
+msgid "If asked for"
+msgstr ""
+
+msgid "Empty: your SSH key"
+msgstr ""
+
+msgid "Share:"
+msgstr ""
+
+msgid "Folder:"
+msgstr ""
+
+msgid "Required, as documents"
+msgstr ""
+
+msgid "Empty: all of it"
+msgstr ""
+
+msgid "Mounting the folder of %s…"
+msgstr ""
+
+msgid "This is the first connection to %s. Its identity is:\n\n%s\n\nConnect only if it is the one you expect."
+msgstr ""
+
+msgid "Unknown server"
+msgstr ""
+
+msgid "Trust and Connect"
+msgstr ""
+
+msgid "Not connected: the identity of the server was not accepted"
+msgstr ""
+
+msgid "The server asks for a password: looking for it in the keyring…"
+msgstr ""
+
+msgid "Connecting to %s…"
+msgstr ""
+
+msgid "The server did not accept an SSH key of yours: type the password, then Connect"
+msgstr ""
+
+msgid "The server did not accept an SSH key of yours: type the user and the password, then Connect"
+msgstr ""
+
+msgid "Can not reach %s: %s"
+msgstr ""
+
+msgid "%s answered: looking for its password in the keyring…"
+msgstr ""
+
+msgid "This server is being connected already"
+msgstr ""
+
+msgid "Looking for %s…"
+msgstr ""
+
+msgid "Not edited: nothing was changed"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "This server is connected: disconnect it to change more than its name"
+msgstr ""
+
+msgid "%s was saved"
+msgstr ""
+
+msgid "Edit..."
+msgstr ""
+
+msgid "Remembered"
+msgstr ""
+
+msgid "On this network"
+msgstr ""
+
+msgid "Searching this network…"
+msgstr ""
+
+msgid "No servers yet: none remembered, none found on this network"
+msgstr ""
+
+msgid "Servers"
+msgstr ""
+
+msgid "User:"
+msgstr ""
+
+msgid "Password:"
+msgstr ""
+
+msgid "Gateway:"
+msgstr ""
+
+msgid "Options:"
+msgstr ""
+
+msgid "Optional"
+msgstr ""
+
+msgid "The computer gone through to get to the server (ssh -J), as user@gateway.example:2222; several: with commas"
+msgstr ""
+
+msgid "In the places"
+msgstr ""
+
+msgid "-i key -o Name=value"
+msgstr ""
+
+msgid "Given to ssh as typed after it: -i a key, -o any option of ssh_config"
+msgstr ""
+
+msgid "Remember this server in the places"
+msgstr ""
+
+msgid "Keep the password in the keyring"
+msgstr ""
+
+msgid "Kept by the keyring of the session (wmsecrets), opened by your login"
+msgstr ""
+
+msgid "Server:"
+msgstr ""
+
+msgid "Port:"
+msgstr ""
+
+msgid "Empty: the usual port of this kind of server"
+msgstr ""
+
+msgid "More options"
+msgstr ""
+
+msgid "Places"
+msgstr ""
+
+msgid "Trash"
+msgstr ""
+
+msgid "File System"
+msgstr ""
+
+msgid "Bookmarks"
+msgstr ""
+
+msgid "Unmount"
+msgstr ""
+
+msgid "Mount"
+msgstr ""
+
+msgid "Eject"
+msgstr ""
+
+msgid "Power Off"
+msgstr ""
+
+msgid "Remove from Bookmarks"
+msgstr ""
+
+msgid "Choose one item to see it here"
+msgstr ""
+
+msgid "None"
+msgstr ""
+
+msgid "Zoom In"
+msgstr ""
+
+msgid "Zoom Out"
+msgstr ""
+
+msgid "Normal Size"
+msgstr ""
+
+msgid "Ascending"
+msgstr ""
+
+msgid "Descending"
+msgstr ""
+
+msgid "Folders First"
+msgstr ""
+
+msgid "Sort By"
+msgstr ""
+
+msgid "Group By"
+msgstr ""
+
+msgid "Show Places"
+msgstr ""
+
+msgid "Show Preview"
+msgstr ""
+
+msgid "Reload"
+msgstr ""
+
+msgid "Home (Alt+Home)"
+msgstr ""
+
+msgid "Delete everything in the Trash for good"
+msgstr ""
+
+msgid "View: zoom, sort, group, hidden files"
+msgstr ""
+
+msgid "Icon size (Ctrl+wheel)"
+msgstr ""
+
+msgid "Split: two folders side by side, files dragged between them (F3)"
+msgstr ""
+
+msgid "Back: the folder above (Alt+Left)"
+msgstr ""
+
+msgid "Forward: the folder opened before (Alt+Right)"
+msgstr ""
+
+msgid "A folder of the path: click to go there; after them, to type a location (Ctrl+L)"
+msgstr ""
+
+msgid "Files"
+msgstr ""
+
+msgid "Regular"
+msgstr ""
+
+msgid "Bold"
+msgstr ""
+
+msgid "Italic"
+msgstr ""
+
+msgid "Bold Italic"
+msgstr ""
+
+msgid "Font Panel"
+msgstr ""
+
+msgid "The quick brown fox jumps over the lazy dog"
+msgstr ""
+
+msgid "Family"
+msgstr ""
+
+msgid "Typeface"
+msgstr ""
+
+msgid "Revert"
+msgstr ""
+
+msgid "Set"
+msgstr ""
+
+msgid "Icon"
+msgstr ""
+
+msgid "Icon Chooser"
+msgstr ""
+
+msgid "Categories"
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "Icons"
+msgstr ""
+
+msgid "Preview"
+msgstr ""
+
+msgid "File Name:"
+msgstr ""
+
+msgid "Browse..."
+msgstr ""
+
+msgid "(empty)"
+msgstr ""
+
+msgid "%s could not be started."
+msgstr ""
+
+msgid "Open With"
+msgstr ""
+
+msgid "The program could not be made the default: the settings were not written."
+msgstr ""
+
+msgid "Open \"%s\" with:"
+msgstr ""
+
+msgid "Open %d files with:"
+msgstr ""
+
+msgid "Show every program"
+msgstr ""
+
+msgid "Always use it for files of type %s"
+msgstr ""
+
+msgid "Always use it for files of this type"
+msgstr ""
+
+msgid "\"%s\" is a launcher of %s. Run it?"
+msgstr ""
+
+msgid "Run Launcher"
+msgstr ""
+
+msgid "\"%s\" is an executable text file. Run it, or display its contents?"
+msgstr ""
+
+msgid "Run or Display"
+msgstr ""
+
+msgid "Show Contents"
+msgstr ""
+
+msgid "\"%s\" is a program. Run it?"
+msgstr ""
+
+msgid "Run Program"
+msgstr ""
+
+msgid "Share the Screen"
+msgstr ""
+
+msgid "%s wants to share your screen. Choose what to share:"
+msgstr ""
+
+msgid "Choose what to share:"
+msgstr ""
+
+msgid "A monitor"
+msgstr ""
+
+msgid "A window"
+msgstr ""
+
+msgid "Include the pointer"
+msgstr ""
+
+msgid "Share"
+msgstr ""

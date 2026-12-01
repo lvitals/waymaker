@@ -1,0 +1,45 @@
+# French translation of wterm.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: wterm\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "usage: wterm [options] [-e command [args...]]\n  -geometry COLSxROWS   size in characters, default 100x30 (also -g)\n  -fn FONT              font, e.g. \"Adwaita Mono:pixelsize=15\" or \"monospace:size=11\"\n                        (default: the system monospace font, 15 px)\n  -fg COLOR, -bg COLOR  foreground and background colors\n  -cr COLOR             cursor color\n  -color0..15 COLOR     palette entries\n  -sl LINES             scrollback lines (default 1000)\n  -sb / +sb             show / hide the scroll bar\n  -sr / +sr             scroll bar on the right / left\n  -sp / +sp             scroll bar pinned in its own column / over the text (default)\n  -ss STYLE             scroll bar style: nextstep (default) or macos\n  -si / +si             (do not) scroll to the bottom on output\n  -sk / +sk             (do not) scroll to the bottom on a key press\n  -b PIXELS             internal border width\n  -T, -title TEXT       window title\n  -name NAME            application name\n  -tn TERM              value of TERM (default xterm-256color)\n  -cd DIR               working directory\n  -ls / +ls             (do not) start a login shell\n  -hold / +hold         (do not) keep the window after the program exits\n  -vb / +vb             visual / audible bell\n  -bc / +bc             blinking / steady cursor\n  -e COMMAND [ARGS]     run COMMAND instead of the shell (must be last)\n  -print-config         print every setting as a WTerm configuration file\n  -help, -version\n"
+msgstr "utilisation : wterm [options] [-e commande [args...]]\n  -geometry COLSxROWS   taille en caractères, 100x30 par défaut (aussi -g)\n  -fn FONT              police, p. ex. \"Adwaita Mono:pixelsize=15\" ou \"monospace:size=11\"\n                        (par défaut : la police à chasse fixe du système, 15 px)\n  -fg COLOR, -bg COLOR  couleurs du texte et du fond\n  -cr COLOR             couleur du curseur\n  -color0..15 COLOR     entrées de la palette\n  -sl LINES             lignes d’historique (1000 par défaut)\n  -sb / +sb             affiche / masque la barre de défilement\n  -sr / +sr             barre à droite / à gauche\n  -sp / +sp             barre dans sa propre colonne / sur le texte (par défaut)\n  -ss STYLE             style de la barre : nextstep (par défaut) ou macos\n  -si / +si             (ne pas) défiler en bas à chaque sortie\n  -sk / +sk             (ne pas) défiler en bas à chaque touche\n  -b PIXELS             largeur de la bordure interne\n  -T, -title TEXT       titre de la fenêtre\n  -name NAME            nom de l’application\n  -tn TERM              valeur de TERM (xterm-256color par défaut)\n  -cd DIR               dossier de travail\n  -ls / +ls             (ne pas) lancer un shell de connexion\n  -hold / +hold         (ne pas) garder la fenêtre à la fin du programme\n  -vb / +vb             cloche visuelle / sonore\n  -bc / +bc             curseur clignotant / fixe\n  -e COMMAND [ARGS]     lance COMMAND au lieu du shell (doit être le dernier)\n  -print-config         affiche tous les réglages comme un fichier de configuration WTerm\n  -help, -version\n"
+
+msgid "wterm: option %s needs an argument\n"
+msgstr "wterm : l’option %s demande un argument\n"
+
+msgid "wterm: unknown argument %s\n"
+msgstr "wterm : argument inconnu %s\n"
+
+msgid "wterm: -e needs a command\n"
+msgstr "wterm : -e demande une commande\n"
+
+msgid "wterm: unknown option %s\n"
+msgstr "wterm : option inconnue %s\n"
+
+msgid "wterm: bad geometry %s\n"
+msgstr "wterm : géométrie invalide %s\n"
+
+msgid "wterm: -ss takes nextstep or macos\n"
+msgstr "wterm : -ss accepte nextstep ou macos\n"
+
+msgid "wterm: cannot open the display\n"
+msgstr "wterm : impossible d’ouvrir l’affichage\n"
+
+msgid "wterm: cannot create a pseudo terminal\n"
+msgstr "wterm : impossible de créer un pseudo-terminal\n"
+
+msgid "Copy"
+msgstr "Copier"
+
+msgid "Paste"
+msgstr "Coller"
+
+msgid "Select All"
+msgstr "Tout sélectionner"

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<style id="current-color-scheme" type="text/css">.ColorScheme-Text{color:#2e3436;}</style>
+<path class="ColorScheme-Text" fill="currentColor" d="M2.2 7.85H13.8A1.75 1.75 0 0 1 15.55 9.6V13A1.75 1.75 0 0 1 13.8 14.75H2.2A1.75 1.75 0 0 1 0.45 13V9.6A1.75 1.75 0 0 1 2.2 7.85ZM2.2 9.35A0.25 0.25 0 0 0 1.95 9.6V13A0.25 0.25 0 0 0 2.2 13.25H13.8A0.25 0.25 0 0 0 14.05 13V9.6A0.25 0.25 0 0 0 13.8 9.35Z"/>
+<path class="ColorScheme-Text" fill="currentColor" d="M5 11.4L11 11.4A0.6 0.6 0 0 1 11 12.6L5 12.6A0.6 0.6 0 0 1 5 11.4Z"/>
+<path class="ColorScheme-Text" fill="currentColor" d="M3.5 10.4A0.7 0.7 0 1 1 4.9 10.4A0.7 0.7 0 1 1 3.5 10.4Z"/>
+<path class="ColorScheme-Text" fill="currentColor" d="M7.3 10.4A0.7 0.7 0 1 1 8.7 10.4A0.7 0.7 0 1 1 7.3 10.4Z"/>
+<path class="ColorScheme-Text" fill="currentColor" d="M11.1 10.4A0.7 0.7 0 1 1 12.5 10.4A0.7 0.7 0 1 1 11.1 10.4Z"/>
+<path class="ColorScheme-Text" fill="currentColor" d="M8.75 1.4L8.75 5A0.75 0.75 0 0 1 7.25 5L7.25 1.4A0.75 0.75 0 0 1 8.75 1.4Z"/>
+<path class="ColorScheme-Text" fill="currentColor" d="M3.59 2.54L5.59 5.14A0.75 0.75 0 0 1 4.41 6.06L2.41 3.46A0.75 0.75 0 0 1 3.59 2.54Z"/>
+<path class="ColorScheme-Text" fill="currentColor" d="M13.59 3.46L11.59 6.06A0.75 0.75 0 0 1 10.41 5.14L12.41 2.54A0.75 0.75 0 0 1 13.59 3.46Z"/>
+</svg>

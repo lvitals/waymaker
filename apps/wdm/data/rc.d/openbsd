@@ -1,0 +1,16 @@
+#!/bin/ksh
+#
+# wdm, the login manager of Waymaker, on OpenBSD.
+# Enable: rcctl enable wdm (and seatd, messagebus)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+daemon="@SBINDIR@/wdm"
+daemon_flags="--syslog"
+
+. /etc/rc.d/rc.subr
+
+rc_bg=YES
+rc_reload=NO
+
+rc_cmd $1

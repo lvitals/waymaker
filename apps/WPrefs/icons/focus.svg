@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Window Focus: the window behind dimmed, the one in front with the focus (a blue title) under the pointer.
+     The tile takes the theme's colors (current-color-scheme).
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <defs>
+    <style id="current-color-scheme" type="text/css">
+      .ColorScheme-Background { color:#fcfcfc; }
+      .ColorScheme-Text { color:#232629; }
+    </style>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#78aeed"/><stop offset="1" stop-color="#3584e4"/></linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ff0a4"/><stop offset="1" stop-color="#33d17a"/></linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f9f06b"/><stop offset="1" stop-color="#f6d32d"/></linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffbe6f"/><stop offset="1" stop-color="#ff7800"/></linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f66151"/><stop offset="1" stop-color="#e01b24"/></linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#deddda"/></linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d0cfcc"/><stop offset="1" stop-color="#9a9996"/></linearGradient>
+    <linearGradient id="dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5e5c64"/><stop offset="1" stop-color="#3d3846"/></linearGradient>
+    <linearGradient id="lcd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c1f"/><stop offset="1" stop-color="#0b0b0d"/></linearGradient>
+  </defs>
+  <rect x="3" y="4.5" width="42" height="42" rx="8" fill="#000000" fill-opacity="0.18"/>
+  <rect x="3" y="3" width="42" height="42" rx="8" class="ColorScheme-Background" fill="currentColor"/>
+  <rect x="3" y="3" width="42" height="42" rx="8" fill="url(#sheen)"/>
+  <rect x="3.5" y="3.5" width="41" height="41" rx="7.5" class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-opacity="0.22"/>
+  <path d="M10 4.5H38" stroke="#ffffff" stroke-opacity="0.5" stroke-linecap="round"/>
+  <g opacity="0.55"><rect x="8" y="8" width="22" height="18" rx="2" fill="url(#paper)" stroke="#77767b" stroke-width="1"/><path d="M8 14V10Q8 8 10 8H28Q30 8 30 10V14Z" fill="url(#dark)" stroke="#241f31"/><circle cx="26.5" cy="11.0" r="1.32" fill="#ffffff" fill-opacity="0.9"/></g><rect x="16" y="16" width="24" height="20" rx="2" fill="url(#paper)" stroke="#77767b" stroke-width="1"/><path d="M16 22V18Q16 16 18 16H38Q40 16 40 18V22Z" fill="url(#blue)" stroke="#1a5fb4"/><circle cx="36.5" cy="19.0" r="1.32" fill="#ffffff" fill-opacity="0.9"/><path transform="translate(26 24) scale(1.0)" d="M0 0V14L3.6 10.6L6.4 16.4L9 15.2L6.2 9.6H11Z" fill="#ffffff" stroke="#241f31" stroke-width="1.1" stroke-linejoin="round"/>
+</svg>

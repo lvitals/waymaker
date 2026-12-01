@@ -1,0 +1,45 @@
+# Portuguese (Brazil) translation of wterm.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: wterm\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "usage: wterm [options] [-e command [args...]]\n  -geometry COLSxROWS   size in characters, default 100x30 (also -g)\n  -fn FONT              font, e.g. \"Adwaita Mono:pixelsize=15\" or \"monospace:size=11\"\n                        (default: the system monospace font, 15 px)\n  -fg COLOR, -bg COLOR  foreground and background colors\n  -cr COLOR             cursor color\n  -color0..15 COLOR     palette entries\n  -sl LINES             scrollback lines (default 1000)\n  -sb / +sb             show / hide the scroll bar\n  -sr / +sr             scroll bar on the right / left\n  -sp / +sp             scroll bar pinned in its own column / over the text (default)\n  -ss STYLE             scroll bar style: nextstep (default) or macos\n  -si / +si             (do not) scroll to the bottom on output\n  -sk / +sk             (do not) scroll to the bottom on a key press\n  -b PIXELS             internal border width\n  -T, -title TEXT       window title\n  -name NAME            application name\n  -tn TERM              value of TERM (default xterm-256color)\n  -cd DIR               working directory\n  -ls / +ls             (do not) start a login shell\n  -hold / +hold         (do not) keep the window after the program exits\n  -vb / +vb             visual / audible bell\n  -bc / +bc             blinking / steady cursor\n  -e COMMAND [ARGS]     run COMMAND instead of the shell (must be last)\n  -print-config         print every setting as a WTerm configuration file\n  -help, -version\n"
+msgstr "uso: wterm [opções] [-e comando [args...]]\n  -geometry COLSxROWS   tamanho em caracteres, padrão 100x30 (também -g)\n  -fn FONT              fonte, p. ex. \"Adwaita Mono:pixelsize=15\" ou \"monospace:size=11\"\n                        (padrão: a fonte monoespaçada do sistema, 15 px)\n  -fg COLOR, -bg COLOR  cores do texto e do fundo\n  -cr COLOR             cor do cursor\n  -color0..15 COLOR     cores da paleta\n  -sl LINES             linhas de histórico (padrão 1000)\n  -sb / +sb             mostra / esconde a barra de rolagem\n  -sr / +sr             barra de rolagem à direita / esquerda\n  -sp / +sp             barra fixa na própria coluna / sobre o texto (padrão)\n  -ss STYLE             estilo da barra: nextstep (padrão) ou macos\n  -si / +si             (não) rola até o fim quando há saída\n  -sk / +sk             (não) rola até o fim ao pressionar tecla\n  -b PIXELS             largura da borda interna\n  -T, -title TEXT       título da janela\n  -name NAME            nome do aplicativo\n  -tn TERM              valor de TERM (padrão xterm-256color)\n  -cd DIR               pasta de trabalho\n  -ls / +ls             (não) inicia um shell de login\n  -hold / +hold         (não) mantém a janela quando o programa termina\n  -vb / +vb             campainha visual / sonora\n  -bc / +bc             cursor piscante / fixo\n  -e COMMAND [ARGS]     executa COMMAND em vez do shell (deve ser o último)\n  -print-config         imprime todas as configurações como arquivo de configuração do WTerm\n  -help, -version\n"
+
+msgid "wterm: option %s needs an argument\n"
+msgstr "wterm: a opção %s precisa de um argumento\n"
+
+msgid "wterm: unknown argument %s\n"
+msgstr "wterm: argumento desconhecido %s\n"
+
+msgid "wterm: -e needs a command\n"
+msgstr "wterm: -e precisa de um comando\n"
+
+msgid "wterm: unknown option %s\n"
+msgstr "wterm: opção desconhecida %s\n"
+
+msgid "wterm: bad geometry %s\n"
+msgstr "wterm: geometria inválida %s\n"
+
+msgid "wterm: -ss takes nextstep or macos\n"
+msgstr "wterm: -ss aceita nextstep ou macos\n"
+
+msgid "wterm: cannot open the display\n"
+msgstr "wterm: não é possível abrir a tela\n"
+
+msgid "wterm: cannot create a pseudo terminal\n"
+msgstr "wterm: não é possível criar um pseudoterminal\n"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Paste"
+msgstr "Colar"
+
+msgid "Select All"
+msgstr "Selecionar tudo"

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot
+Name[pt_BR]=Captura de tela
+GenericName=Screenshot Tool
+Comment=Capture the screen, a monitor, a window or a part of it, and draw on it
+Exec=wmshot
+Icon=wmshot
+Terminal=false
+Categories=Graphics;Utility;
+Keywords=screenshot;capture;print;screen;annotate;

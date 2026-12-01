@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Waymaker Dark
+Comment=The colors of Waymaker
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Waymaker-Dark
+IconTheme=Waymaker-Dark

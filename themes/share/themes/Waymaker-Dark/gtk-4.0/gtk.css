@@ -1,0 +1,31 @@
+/* the colors of Waymaker over the widgets the toolkit has inside itself
+ * SPDX-License-Identifier: GPL-3.0-or-later */
+@import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");
+
+@define-color theme_bg_color #262b34;
+@define-color theme_fg_color #f4f6f9;
+@define-color theme_base_color #1c2027;
+@define-color theme_text_color #f4f6f9;
+@define-color theme_selected_bg_color #3584e4;
+@define-color theme_selected_fg_color #ffffff;
+@define-color insensitive_bg_color #262b34;
+@define-color insensitive_fg_color #737b89;
+@define-color insensitive_base_color #262b34;
+@define-color theme_unfocused_bg_color #262b34;
+@define-color theme_unfocused_fg_color #f4f6f9;
+@define-color theme_unfocused_base_color #1c2027;
+@define-color theme_unfocused_text_color #f4f6f9;
+@define-color theme_unfocused_selected_bg_color #3584e4;
+@define-color theme_unfocused_selected_fg_color #ffffff;
+@define-color headerbar_bg_color #3a4250;
+@define-color headerbar_fg_color #f4f6f9;
+@define-color borders #737b89;
+@define-color warning_color #e66100;
+@define-color error_color #e01b24;
+@define-color success_color #26a269;
+
+window, dialog, .background { background-color: @theme_bg_color; color: @theme_fg_color; }
+headerbar, .titlebar { background-image: none; background-color: @headerbar_bg_color; color: @headerbar_fg_color; }
+.view, textview text, iconview, treeview.view, entry, list { background-color: @theme_base_color; color: @theme_text_color; }
+menu, .menu, popover.background, popover > contents { background-color: @theme_base_color; color: @theme_text_color; }
+selection, *:selected, menuitem:hover, modelbutton:hover { background-color: @theme_selected_bg_color; color: @theme_selected_fg_color; }

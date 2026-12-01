@@ -1,0 +1,2078 @@
+# Hebrew translation of libwings.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: libwings\n"
+"Language: he\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Sound & Video"
+msgstr "קול ווידאו"
+
+msgid "Programming"
+msgstr "תכנות"
+
+msgid "Education"
+msgstr "חינוך"
+
+msgid "Games"
+msgstr "משחקים"
+
+msgid "Graphics"
+msgstr "גרפיקה"
+
+msgid "Internet"
+msgstr "אינטרנט"
+
+msgid "Office"
+msgstr "משרד"
+
+msgid "Science"
+msgstr "מדע"
+
+msgid "Settings"
+msgstr "הגדרות"
+
+msgid "System"
+msgstr "מערכת"
+
+msgid "Accessories"
+msgstr "עזרים"
+
+msgid "Other"
+msgstr "אחר"
+
+msgid "Could not load %s: %s"
+msgstr "לא ניתן לטעון את %s: %s"
+
+msgid "Error"
+msgstr "שגיאה"
+
+msgid "OK"
+msgstr "אישור"
+
+msgid "Red"
+msgstr "אדום"
+
+msgid "Green"
+msgstr "ירוק"
+
+msgid "Blue"
+msgstr "כחול"
+
+msgid "Cyan"
+msgstr "ציאן"
+
+msgid "Magenta"
+msgstr "מגנטה"
+
+msgid "Yellow"
+msgstr "צהוב"
+
+msgid "Black"
+msgstr "שחור"
+
+msgid "Hue"
+msgstr "גוון"
+
+msgid "Saturation"
+msgstr "רוויה"
+
+msgid "Brightness"
+msgstr "בהירות"
+
+msgid "Gray scale"
+msgstr "גווני אפור"
+
+msgid "RGB"
+msgstr "RGB"
+
+msgid "CMYK"
+msgstr "CMYK"
+
+msgid "Hue, saturation, brightness"
+msgstr "גוון, רוויה, בהירות"
+
+msgid "Custom palette"
+msgstr "לוח צבעים מותאם"
+
+msgid "Named colors"
+msgstr "צבעים בעלי שם"
+
+msgid "Color wheel"
+msgstr "גלגל צבעים"
+
+msgid "Colors"
+msgstr "צבעים"
+
+msgid "Pick a color from the screen"
+msgstr "בחירת צבע מהמסך"
+
+msgid "Hex"
+msgstr "הקס"
+
+msgid "Load Image..."
+msgstr "טעינת תמונה..."
+
+msgid "Opacity"
+msgstr "אטימות"
+
+msgid "Create Directory"
+msgstr "יצירת תיקייה"
+
+msgid "Enter directory name"
+msgstr "נא להזין את שם התיקייה"
+
+msgid "Cancel"
+msgstr "ביטול"
+
+msgid "Can not create %s: %s"
+msgstr "לא ניתן ליצור את %s: %s"
+
+msgid "Delete %s?"
+msgstr "למחוק את %s?"
+
+msgid "Warning"
+msgstr "אזהרה"
+
+msgid "Can not delete %s: %s"
+msgstr "לא ניתן למחוק את %s: %s"
+
+msgid "Name:"
+msgstr "שם:"
+
+msgid "Home"
+msgstr "תיקיית הבית"
+
+msgid "Create directory"
+msgstr "יצירת תיקייה"
+
+msgid "Delete file"
+msgstr "מחיקת קובץ"
+
+msgid "Save"
+msgstr "שמירה"
+
+msgid "Open"
+msgstr "פתיחה"
+
+msgid "Regular"
+msgstr "רגיל"
+
+msgid "Bold"
+msgstr "מודגש"
+
+msgid "Italic"
+msgstr "נטוי"
+
+msgid "Bold Italic"
+msgstr "מודגש נטוי"
+
+msgid "Font Panel"
+msgstr "גופנים"
+
+msgid "The quick brown fox jumps over the lazy dog"
+msgstr "דג סקרן שט בים מאוכזב ולפתע מצא חברה"
+
+msgid "Family"
+msgstr "משפחה"
+
+msgid "Typeface"
+msgstr "סגנון"
+
+msgid "Size"
+msgstr "גודל"
+
+msgid "Revert"
+msgstr "שחזור"
+
+msgid "Set"
+msgstr "החלה"
+
+msgid "Icon"
+msgstr "סמל"
+
+msgid "Icon Chooser"
+msgstr "בחירת סמל"
+
+msgid "Categories"
+msgstr "קטגוריות"
+
+msgid "All"
+msgstr "הכול"
+
+msgid "Icons"
+msgstr "סמלים"
+
+msgid "Preview"
+msgstr "תצוגה מקדימה"
+
+msgid "File Name:"
+msgstr "שם הקובץ:"
+
+msgid "Browse..."
+msgstr "עיון..."
+
+msgid "(empty)"
+msgstr "(ריק)"
+
+msgid "Headset"
+msgstr "אוזניות עם מיקרופון"
+
+msgid "Headphones"
+msgstr "אוזניות"
+
+msgid "Speaker"
+msgstr "רמקול"
+
+msgid "Mouse"
+msgstr "עכבר"
+
+msgid "Keyboard"
+msgstr "מקלדת"
+
+msgid "Game controller"
+msgstr "בקר משחק"
+
+msgid "Tablet"
+msgstr "לוח ציור"
+
+msgid "Phone"
+msgstr "טלפון"
+
+msgid "Computer"
+msgstr "מחשב"
+
+msgid "Display"
+msgstr "צג"
+
+msgid "Printer"
+msgstr "מדפסת"
+
+msgid "Camera"
+msgstr "מצלמה"
+
+msgid "Network"
+msgstr "רשת"
+
+msgid "Modem"
+msgstr "מודם"
+
+msgid "Device"
+msgstr "התקן"
+
+msgid "Wait: %s"
+msgstr "המתנה: %s"
+
+msgid "bluetoothctl could not be run"
+msgstr "לא ניתן היה להריץ את bluetoothctl"
+
+msgid "Done"
+msgstr "בוצע"
+
+msgid "It did not work: %s"
+msgstr "זה לא עבד: %s"
+
+msgid "%sTurning Bluetooth on"
+msgstr "%sהפעלת Bluetooth"
+
+msgid "%sTurning Bluetooth off"
+msgstr "%sכיבוי Bluetooth"
+
+msgid "%sMaking it visible"
+msgstr "%sהפיכה לגלוי"
+
+msgid "%sHiding it"
+msgstr "%sהסתרה"
+
+msgid "Search stopped"
+msgstr "החיפוש הופסק"
+
+msgid "Searching for devices..."
+msgstr "מחפש התקנים..."
+
+msgid "Connected to %s"
+msgstr "מחובר אל %s"
+
+msgid "Could not connect: %s"
+msgstr "לא ניתן היה להתחבר: %s"
+
+msgid "Connecting to %s"
+msgstr "מתחבר אל %s"
+
+msgid "Disconnecting %s"
+msgstr "מנתק את %s"
+
+msgid "Removing %s"
+msgstr "מסיר את %s"
+
+msgid "Remove \"%s\"? It will have to be set up again to be used."
+msgstr "להסיר את \"%s\"? יהיה צורך להגדיר אותו שוב כדי להשתמש בו."
+
+msgid "Remove Device"
+msgstr "הסרת התקן"
+
+msgid "Remove"
+msgstr "הסרה"
+
+msgid "Connected   %d%%"
+msgstr "מחובר   %d%%"
+
+msgid "Connected"
+msgstr "מחובר"
+
+msgid "Not connected"
+msgstr "לא מחובר"
+
+msgid "Not set up"
+msgstr "לא מוגדר"
+
+msgid "No devices yet. Put the device in pairing mode, then Search."
+msgstr "עדיין אין התקנים. יש להעביר את ההתקן למצב צימוד, ואז ללחוץ על חיפוש."
+
+msgid "     Battery  %d%%"
+msgstr "     סוללה  %d%%"
+
+msgid "%s  (%s)\nAddress  %s%s\n%s%s%s"
+msgstr "%s  (%s)\nכתובת  %s%s\n%s%s%s"
+
+msgid "Paired"
+msgstr "מצומד"
+
+msgid "Not paired"
+msgstr "לא מצומד"
+
+msgid ", trusted"
+msgstr ", מהימן"
+
+msgid ", blocked"
+msgstr ", חסום"
+
+msgid "No Bluetooth adapter (or bluetoothd not running)"
+msgstr "אין מתאם Bluetooth (או ש־bluetoothd אינו פועל)"
+
+msgid "bluetoothctl is not installed (BlueZ)"
+msgstr "bluetoothctl אינו מותקן (BlueZ)"
+
+msgid "Visible"
+msgstr "גלוי"
+
+msgid "Visible as \"%s\""
+msgstr "גלוי בשם \"%s\""
+
+msgid "Off (blocked by a key or airplane mode)"
+msgstr "כבוי (חסום על ידי מקש או מצב טיסה)"
+
+msgid "Off"
+msgstr "כבוי"
+
+msgid "On"
+msgstr "פועל"
+
+msgid "Connect"
+msgstr "התחברות"
+
+msgid "Stop"
+msgstr "עצירה"
+
+msgid "Search"
+msgstr "חיפוש"
+
+msgid "Bluetooth Settings"
+msgstr "הגדרות Bluetooth"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Other devices can find this computer while it is on"
+msgstr "התקנים אחרים יכולים למצוא את המחשב הזה כל עוד זה פועל"
+
+msgid "Devices"
+msgstr "התקנים"
+
+msgid "Disconnect"
+msgstr "ניתוק"
+
+msgid "Look for devices in pairing mode for %s seconds"
+msgstr "חיפוש התקנים במצב צימוד במשך %s שניות"
+
+msgid "Close"
+msgstr "סגירה"
+
+msgid "Clock"
+msgstr "שעון"
+
+msgid "A dial and the time in large digits; a click changes what it shows."
+msgstr "חוגה והשעה בספרות גדולות; לחיצה משנה את התצוגה."
+
+msgid "Calendar"
+msgstr "לוח שנה"
+
+msgid "The day and the month; a click opens the month."
+msgstr "היום והחודש; לחיצה פותחת את החודש."
+
+msgid "Processor"
+msgstr "מעבד"
+
+msgid "The use of the processor and of each core; a click opens the programs using the most."
+msgstr "השימוש במעבד ובכל ליבה; לחיצה פותחת את התוכניות שמשתמשות הכי הרבה."
+
+msgid "Memory"
+msgstr "זיכרון"
+
+msgid "The memory and the swap in use; a click opens every part and the programs holding the most."
+msgstr "הזיכרון וההחלפה בשימוש; לחיצה פותחת כל חלק ואת התוכניות שתופסות הכי הרבה."
+
+msgid "What is received and sent; a click opens the interfaces, the middle button the Network Settings."
+msgstr "מה שמתקבל ונשלח; לחיצה פותחת את הממשקים, הלחצן האמצעי את הגדרות הרשת."
+
+msgid "Battery"
+msgstr "סוללה"
+
+msgid "The charge, charging or not, and the time left."
+msgstr "הטעינה, בטעינה או לא, והזמן שנותר."
+
+msgid "Sound"
+msgstr "צליל"
+
+msgid "The volume of the output and the input; a click opens the mixer."
+msgstr "עוצמת הפלט והקלט; לחיצה פותחת את המערבל."
+
+msgid "Bluetooth on or off and the device connected; a click opens the Bluetooth Settings."
+msgstr "Bluetooth פועל או כבוי וההתקן המחובר; לחיצה פותחת את הגדרות Bluetooth."
+
+msgid "Eyes"
+msgstr "עיניים"
+
+msgid "Two eyes that follow the pointer across the screen."
+msgstr "שתי עיניים שעוקבות אחרי הסמן על המסך."
+
+msgid "Matrix"
+msgstr "מטריקס"
+
+msgid "A rain of glyphs; a double click fills the screen with it."
+msgstr "גשם של גליפים; לחיצה כפולה ממלאת בו את המסך."
+
+msgid "Not installed"
+msgstr "לא מותקן"
+
+msgid "Needs Linux's /proc (not read on this system yet)"
+msgstr "דורש את /proc של Linux (עדיין לא נקרא במערכת זו)"
+
+msgid "This computer has no battery"
+msgstr "למחשב זה אין סוללה"
+
+msgid "Needs pactl (PulseAudio or PipeWire)"
+msgstr "דורש pactl (PulseAudio או PipeWire)"
+
+msgid "Needs bluetoothctl (BlueZ)"
+msgstr "דורש bluetoothctl (BlueZ)"
+
+msgid "This computer has no Bluetooth adapter"
+msgstr "למחשב זה אין מתאם Bluetooth"
+
+msgid "Disconnected"
+msgstr "מנותק"
+
+msgid "Unavailable"
+msgstr "לא זמין"
+
+msgid "Not managed by NetworkManager"
+msgstr "לא מנוהל על ידי NetworkManager"
+
+msgid "Disconnecting"
+msgstr "מתנתק"
+
+msgid "Connecting"
+msgstr "מתחבר"
+
+msgid "Connected (externally)"
+msgstr "מחובר (מבחוץ)"
+
+msgid "Connected (no Internet)"
+msgstr "מחובר (ללא אינטרנט)"
+
+msgid "Connected (local only)"
+msgstr "מחובר (מקומי בלבד)"
+
+msgid "Cable unplugged"
+msgstr "הכבל מנותק"
+
+msgid "it did not work"
+msgstr "זה לא עבד"
+
+msgid "%s asks for its password"
+msgstr "%s מבקשת את הסיסמה שלה"
+
+msgid "Could not save the password: %s"
+msgstr "לא ניתן היה לשמור את הסיסמה: %s"
+
+msgid "Cancelled"
+msgstr "בוטל"
+
+msgid "Passwords or encryption keys are required to access the Wi-Fi network \"%s\"."
+msgstr "נדרשות סיסמאות או מפתחות הצפנה כדי לגשת לרשת ה־Wi-Fi \"%s\"."
+
+msgid "Wi-Fi Network Authentication"
+msgstr "אימות רשת Wi-Fi"
+
+msgid "Enterprise Network"
+msgstr "רשת ארגונית"
+
+msgid "This network needs a user name and a certificate (WPA 802.1X). Set it up in the connection editor."
+msgstr "רשת זו דורשת שם משתמש ותעודה (WPA 802.1X). יש להגדיר אותה בעורך החיבורים."
+
+msgid "Open Editor"
+msgstr "פתיחת העורך"
+
+msgid "Forgetting %s"
+msgstr "שוכח את %s"
+
+msgid "Forget \"%s\"? Its password and settings are removed; it will not connect by itself any more."
+msgstr "לשכוח את \"%s\"? הסיסמה וההגדרות שלה יוסרו; היא לא תתחבר עוד מעצמה."
+
+msgid "Forget Network"
+msgstr "שכחת רשת"
+
+msgid "Forget"
+msgstr "שכחה"
+
+msgid "The password of \"%s\" (empty for an open network)."
+msgstr "הסיסמה של \"%s\" (ריקה עבור רשת פתוחה)."
+
+msgid "Hidden Network"
+msgstr "רשת מוסתרת"
+
+msgid "The name (SSID) of the hidden network:"
+msgstr "השם (SSID) של הרשת המוסתרת:"
+
+msgid "Next"
+msgstr "הבא"
+
+msgid "Looking for networks..."
+msgstr "מחפש רשתות..."
+
+msgid "%sScanning"
+msgstr "%sסריקה"
+
+msgid "%sTurning Wi-Fi on"
+msgstr "%sהפעלת Wi-Fi"
+
+msgid "%sTurning Wi-Fi off"
+msgstr "%sכיבוי Wi-Fi"
+
+msgid "Connecting %s"
+msgstr "מתחבר אל %s"
+
+msgid "Could not keep the password for nmcli"
+msgstr "לא ניתן היה לשמור את הסיסמה עבור nmcli"
+
+msgid "The VPN \"%s\" asks for its password."
+msgstr "ה־VPN \"%s\" מבקש את הסיסמה שלו."
+
+msgid "VPN Authentication"
+msgstr "אימות VPN"
+
+msgid "Import VPN"
+msgstr "ייבוא VPN"
+
+msgid "Importing %s"
+msgstr "מייבא את %s"
+
+msgid "Remove the VPN \"%s\" and its settings?"
+msgstr "להסיר את ה־VPN \"%s\" ואת ההגדרות שלו?"
+
+msgid "Remove VPN"
+msgstr "הסרת VPN"
+
+msgid "Saved"
+msgstr "שמורה"
+
+msgid "Enterprise"
+msgstr "ארגונית"
+
+msgid "IPv4 address"
+msgstr "כתובת IPv4"
+
+msgid "Gateway"
+msgstr "שער"
+
+msgid "DNS"
+msgstr "DNS"
+
+msgid "IPv6 address"
+msgstr "כתובת IPv6"
+
+msgid "Hardware address"
+msgstr "כתובת חומרה"
+
+msgid "Speed"
+msgstr "מהירות"
+
+msgid "No Wi-Fi adapter"
+msgstr "אין מתאם Wi-Fi"
+
+msgid "Wi-Fi is off"
+msgstr "ה־Wi-Fi כבוי"
+
+msgid "No wired adapter"
+msgstr "אין מתאם קווי"
+
+msgid "No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or make one in Advanced."
+msgstr "עדיין אין VPN. אפשר לייבא קובץ OpenVPN ‏(.ovpn) או WireGuard ‏(.conf), או ליצור אחד במתקדם."
+
+msgid "NetworkManager is not running (nmcli did not answer)"
+msgstr "NetworkManager אינו פועל (nmcli לא ענה)"
+
+msgid "Networking is turned off"
+msgstr "הרשת כבויה"
+
+msgid "Network Settings"
+msgstr "הגדרות רשת"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Hidden..."
+msgstr "מוסתרת..."
+
+msgid "Rescan"
+msgstr "סריקה מחדש"
+
+msgid "Ethernet"
+msgstr "Ethernet"
+
+msgid "Import..."
+msgstr "ייבוא..."
+
+msgid "Advanced..."
+msgstr "מתקדם..."
+
+msgid "Every setting of every connection (nm-connection-editor)"
+msgstr "כל הגדרה של כל חיבור (nm-connection-editor)"
+
+msgid "This folder is empty"
+msgstr "תיקייה זו ריקה"
+
+msgid "Click to type a location (Ctrl+L)"
+msgstr "יש ללחוץ כדי להקליד מיקום (Ctrl+L)"
+
+msgid "List view"
+msgstr "תצוגת רשימה"
+
+msgid "Grid view"
+msgstr "תצוגת רשת"
+
+msgid "The location \"%s\" does not exist."
+msgstr "המיקום \"%s\" אינו קיים."
+
+msgid "Location not found"
+msgstr "המיקום לא נמצא"
+
+msgid "Can not open %s: %s"
+msgstr "לא ניתן לפתוח את %s: %s"
+
+msgid "The folders go too deep"
+msgstr "התיקיות עמוקות מדי"
+
+msgid "Only files, folders and links can be copied"
+msgstr "ניתן להעתיק רק קבצים, תיקיות וקישורים"
+
+msgid "An item with that name already exists"
+msgstr "כבר קיים פריט בשם זה"
+
+msgid "A folder cannot be copied into itself"
+msgstr "לא ניתן להעתיק תיקייה לתוך עצמה"
+
+msgid "A folder cannot be moved into itself"
+msgstr "לא ניתן להעביר תיקייה לתוך עצמה"
+
+msgid "Copied, but the original could not be removed completely"
+msgstr "הועתק, אך לא ניתן היה להסיר את המקור במלואו"
+
+msgid "copy"
+msgstr "עותק"
+
+msgid "This item cannot be moved to the Trash"
+msgstr "לא ניתן להעביר פריט זה לאשפה"
+
+msgid "There is no Trash on the disk of this item"
+msgstr "אין אשפה בכונן של פריט זה"
+
+msgid "It is already in the Trash"
+msgstr "הפריט כבר נמצא באשפה"
+
+msgid "The Trash cannot be made"
+msgstr "לא ניתן ליצור את האשפה"
+
+msgid "No name is free in the Trash"
+msgstr "אין שם פנוי באשפה"
+
+msgid "An item named \"%s\" already exists in this folder."
+msgstr "כבר קיים פריט בשם \"%s\" בתיקייה זו."
+
+msgid "Item exists"
+msgstr "הפריט קיים"
+
+msgid "Keep Both"
+msgstr "שמור את שניהם"
+
+msgid "Skip"
+msgstr "דלג"
+
+msgid "Replace"
+msgstr "החלף"
+
+msgid "Can not replace %s: %s"
+msgstr "לא ניתן להחליף את %s: %s"
+
+msgid "It contains the item"
+msgstr "הוא מכיל את הפריט"
+
+msgid "Can not move %s: %s"
+msgstr "לא ניתן להעביר את %s: %s"
+
+msgid "Can not copy %s: %s"
+msgstr "לא ניתן להעתיק את %s: %s"
+
+msgid "Move To"
+msgstr "העבר אל"
+
+msgid "Copy To"
+msgstr "העתק אל"
+
+msgid "Select"
+msgstr "בחר"
+
+msgid "A name cannot contain \"/\", nor be \".\" or \"..\"."
+msgstr "שם אינו יכול להכיל \"/\", וגם לא להיות \".\" או \"..\"."
+
+msgid "New Folder"
+msgstr "תיקייה חדשה"
+
+msgid "New File"
+msgstr "קובץ חדש"
+
+msgid "Name of the new folder:"
+msgstr "שם התיקייה החדשה:"
+
+msgid "Name of the new file:"
+msgstr "שם הקובץ החדש:"
+
+msgid "Rename"
+msgstr "שינוי שם"
+
+msgid "New name:"
+msgstr "שם חדש:"
+
+msgid "Can not rename %s: %s"
+msgstr "לא ניתן לשנות את השם של %s: %s"
+
+msgid "Can not move %s to the Trash: %s"
+msgstr "לא ניתן להעביר את %s לאשפה: %s"
+
+msgid "Permanently delete \"%s\"?"
+msgstr "למחוק את \"%s\" לצמיתות?"
+
+msgid "Permanently delete the %d selected items?"
+msgstr "למחוק לצמיתות את %d הפריטים שנבחרו?"
+
+msgid "Delete Permanently"
+msgstr "מחק לצמיתות"
+
+msgid "Delete"
+msgstr "מחק"
+
+msgid "%.0f bytes"
+msgstr "%.0f בתים"
+
+msgid "bytes"
+msgstr "בתים"
+
+msgid "Broken link"
+msgstr "קישור שבור"
+
+msgid "Link to a folder"
+msgstr "קישור לתיקייה"
+
+msgid "Folder"
+msgstr "תיקייה"
+
+msgid "Special file"
+msgstr "קובץ מיוחד"
+
+msgid "Image"
+msgstr "תמונה"
+
+msgid "Audio"
+msgstr "שמע"
+
+msgid "Video"
+msgstr "וידאו"
+
+msgid "Archive"
+msgstr "ארכיון"
+
+msgid "Script"
+msgstr "סקריפט"
+
+msgid "Document"
+msgstr "מסמך"
+
+msgid "Link to a file"
+msgstr "קישור לקובץ"
+
+msgid "File"
+msgstr "קובץ"
+
+msgid "Type:"
+msgstr "סוג:"
+
+msgid "Location:"
+msgstr "מיקום:"
+
+msgid "Link to:"
+msgstr "קישור אל:"
+
+msgid "Contents:"
+msgstr "תוכן:"
+
+msgid "%s%ld items (%ld folders, %ld files), %s"
+msgstr "%s%ld פריטים (%ld תיקיות, %ld קבצים), %s"
+
+msgid "at least "
+msgstr "לפחות "
+
+msgid "Size:"
+msgstr "גודל:"
+
+msgid "Modified:"
+msgstr "שונה:"
+
+msgid "Accessed:"
+msgstr "נגישה אחרונה:"
+
+msgid "Permissions:"
+msgstr "הרשאות:"
+
+msgid "Owner:"
+msgstr "בעלים:"
+
+msgid "Group:"
+msgstr "קבוצה:"
+
+msgid "Properties"
+msgstr "מאפיינים"
+
+msgid "Cut"
+msgstr "גזור"
+
+msgid "Copy"
+msgstr "העתק"
+
+msgid "Paste"
+msgstr "הדבק"
+
+msgid "Copy To..."
+msgstr "העתק אל..."
+
+msgid "Move To..."
+msgstr "העבר אל..."
+
+msgid "New Folder..."
+msgstr "תיקייה חדשה..."
+
+msgid "New File..."
+msgstr "קובץ חדש..."
+
+msgid "Rename..."
+msgstr "שינוי שם..."
+
+msgid "Move to Trash"
+msgstr "העבר לאשפה"
+
+msgid "Files"
+msgstr "קבצים"
+
+msgid "Show Hidden Files"
+msgstr "הצג קבצים מוסתרים"
+
+
+
+
+msgid "Back: the folder above (Alt+Left)"
+msgstr "אחורה: התיקייה שמעל (Alt+שמאלה)"
+
+msgid "Forward: the folder opened before (Alt+Right)"
+msgstr "קדימה: התיקייה שנפתחה קודם (Alt+ימינה)"
+
+msgid "Name"
+msgstr "שם"
+
+msgid "Type"
+msgstr "סוג"
+
+msgid "Modified"
+msgstr "שונה"
+
+msgid "1 item"
+msgstr "פריט אחד"
+
+msgid "%ld items"
+msgstr "%ld פריטים"
+
+msgid "Column view"
+msgstr "תצוגת עמודות"
+
+msgid "Pairing with %s"
+msgstr "מצמיד עם %s"
+
+msgid "Could not pair: %s"
+msgstr "ההצמדה נכשלה: %s"
+
+msgid "there was no answer in time"
+msgstr "לא התקבלה תשובה בזמן"
+
+msgid "Device Connected"
+msgstr "ההתקן מחובר"
+
+msgid "\"%s\" is connected and ready to use."
+msgstr "\"%s\" מחובר ומוכן לשימוש."
+
+msgid "Could Not Connect"
+msgstr "לא ניתן להתחבר"
+
+msgid "\"%s\" was paired, but could not connect: %s"
+msgstr "\"%s\" צומד, אך לא ניתן היה להתחבר: %s"
+
+msgid "Could Not Pair"
+msgstr "לא ניתן לצמד"
+
+msgid "\"%s\" could not be paired: %s"
+msgstr "לא ניתן היה לצמד את \"%s\": %s"
+
+msgid "Paired with %s"
+msgstr "צומד עם %s"
+
+msgid "\"%s\" wants to connect to this computer. Allow it?"
+msgstr "\"%s\" רוצה להתחבר למחשב הזה. לאפשר?"
+
+msgid "Allow"
+msgstr "אפשר"
+
+msgid "Deny"
+msgstr "דחה"
+
+msgid "Does \"%s\" show the number %06lu?"
+msgstr "האם \"%s\" מציג את המספר %06lu?"
+
+msgid "Pair Device"
+msgstr "הצמדת התקן"
+
+msgid "Pair"
+msgstr "הצמד"
+
+msgid "Type the PIN code of \"%s\" (often 0000 or 1234):"
+msgstr "הקלד את קוד ה-PIN של \"%s\" (לרוב 0000 או 1234):"
+
+msgid "Type the number \"%s\" shows:"
+msgstr "הקלד את המספר ש-\"%s\" מציג:"
+
+msgid "Type %s on \"%s\", then Enter"
+msgstr "הקלד %s ב-\"%s\" ואז Enter"
+
+msgid "Enter"
+msgstr "Enter"
+
+msgid "Type this code on the keyboard"
+msgstr "הקלד את הקוד הזה במקלדת"
+
+msgid "To pair \"%s\", type these numbers on it, then press Enter."
+msgstr "כדי לצמד את \"%s\", הקלד בו את המספרים האלה ולחץ Enter."
+
+msgid "Now press Enter on the keyboard."
+msgstr "עכשיו לחץ Enter במקלדת."
+
+msgid "Waiting for the keyboard: %d seconds left"
+msgstr "ממתין למקלדת: נותרו %d שניות"
+
+msgid "Waiting for the keyboard..."
+msgstr "ממתין למקלדת..."
+
+msgid "To pair \"%s\", type these numbers on it, then press Enter. The keyboard may not show anything while they are typed."
+msgstr "כדי לצמד את \"%s\", הקלד עליו את המספרים האלה ולחץ Enter. ייתכן שהמקלדת לא תציג דבר בזמן ההקלדה."
+
+msgid "Keep typing..."
+msgstr "המשך להקליד..."
+
+msgid "Share the Screen"
+msgstr "שיתוף המסך"
+
+msgid "%s wants to share your screen. Choose what to share:"
+msgstr "%s מבקש לשתף את המסך שלך. בחר מה לשתף:"
+
+msgid "Choose what to share:"
+msgstr "בחר מה לשתף:"
+
+msgid "A monitor"
+msgstr "צג"
+
+msgid "A window"
+msgstr "חלון"
+
+msgid "Include the pointer"
+msgstr "לכלול את הסמן"
+
+msgid "Share"
+msgstr "שיתוף"
+
+msgid "%s could not be started."
+msgstr "לא ניתן היה להפעיל את %s."
+
+msgid "Open With..."
+msgstr "פתיחה באמצעות..."
+
+msgid "Open With"
+msgstr "פתיחה באמצעות"
+
+msgid "Open \"%s\" with:"
+msgstr "פתיחת \"%s\" באמצעות:"
+
+msgid "Open %d files with:"
+msgstr "פתיחת %d קבצים באמצעות:"
+
+msgid "Show every program"
+msgstr "הצגת כל התוכניות"
+
+msgid "Always use it for files of type %s"
+msgstr "להשתמש תמיד עבור קבצים מסוג %s"
+
+msgid "Always use it for files of this type"
+msgstr "להשתמש תמיד עבור קבצים מסוג זה"
+
+msgid "The program could not be made the default: the settings were not written."
+msgstr "לא ניתן היה להגדיר את התוכנית כברירת מחדל: ההגדרות לא נשמרו."
+
+msgid "\"%s\" is a launcher of %s. Run it?"
+msgstr "\"%s\" הוא משגר של %s. להפעיל אותו?"
+
+msgid "Run Launcher"
+msgstr "הפעלת משגר"
+
+msgid "Run"
+msgstr "הפעלה"
+
+msgid "\"%s\" is an executable text file. Run it, or display its contents?"
+msgstr "\"%s\" הוא קובץ טקסט בר-הפעלה. להפעיל אותו או להציג את תוכנו?"
+
+msgid "Run or Display"
+msgstr "הפעלה או הצגה"
+
+msgid "\"%s\" is a program. Run it?"
+msgstr "\"%s\" היא תוכנית. להפעיל אותה?"
+
+msgid "Run Program"
+msgstr "הפעלת תוכנית"
+
+msgid "Show Contents"
+msgstr "הצגת התוכן"
+
+msgid "Folders"
+msgstr "תיקיות"
+
+msgid "Empty"
+msgstr "ריקים"
+
+msgid "Tiny (under 10 kB)"
+msgstr "זעירים (פחות מ־10 kB)"
+
+msgid "Small (under 1 MB)"
+msgstr "קטנים (פחות מ־1 MB)"
+
+msgid "Medium (under 100 MB)"
+msgstr "בינוניים (פחות מ־100 MB)"
+
+msgid "Large (under 1 GB)"
+msgstr "גדולים (פחות מ־1 GB)"
+
+msgid "Huge (1 GB or more)"
+msgstr "ענקיים (1 GB ומעלה)"
+
+msgid "Today"
+msgstr "היום"
+
+msgid "Yesterday"
+msgstr "אתמול"
+
+msgid "Earlier this week"
+msgstr "מוקדם יותר השבוע"
+
+msgid "Earlier this month"
+msgstr "מוקדם יותר החודש"
+
+msgid "Earlier this year"
+msgstr "מוקדם יותר השנה"
+
+msgid "%s free"
+msgstr "%s פנויים"
+
+msgid "%d items"
+msgstr "%d פריטים"
+
+msgid "1 chosen"
+msgstr "1 נבחר"
+
+msgid "%d chosen"
+msgstr "%d נבחרו"
+
+msgid "1 folder"
+msgstr "תיקייה 1"
+
+msgid "%d folders"
+msgstr "%d תיקיות"
+
+msgid "1 file"
+msgstr "קובץ 1"
+
+msgid "%d files"
+msgstr "%d קבצים"
+
+msgid "Zoom In"
+msgstr "הגדלה"
+
+msgid "Zoom Out"
+msgstr "הקטנה"
+
+msgid "Normal Size"
+msgstr "גודל רגיל"
+
+msgid "Ascending"
+msgstr "סדר עולה"
+
+msgid "Descending"
+msgstr "סדר יורד"
+
+msgid "Folders First"
+msgstr "תיקיות תחילה"
+
+msgid "Sort By"
+msgstr "מיון לפי"
+
+msgid "Group By"
+msgstr "קיבוץ לפי"
+
+msgid "None"
+msgstr "ללא"
+
+msgid "Reload"
+msgstr "רענון"
+
+msgid "Home (Alt+Home)"
+msgstr "תיקיית הבית (Alt+Home)"
+
+msgid "New folder (Ctrl+Shift+N)"
+msgstr "תיקייה חדשה (Ctrl+Shift+N)"
+
+msgid "View: zoom, sort, group, hidden files"
+msgstr "תצוגה: זום, מיון, קיבוץ, קבצים מוסתרים"
+
+msgid "Icon size (Ctrl+wheel)"
+msgstr "גודל הסמלים (Ctrl+גלגלת)"
+
+
+
+
+msgid "Move Here"
+msgstr "העברה לכאן"
+
+msgid "Copy Here"
+msgstr "העתקה לכאן"
+
+msgid "Split: two folders side by side, files dragged between them (F3)"
+msgstr "פיצול: שתי תיקיות זו לצד זו, גרירת קבצים ביניהן (F3)"
+
+msgid "Link Here"
+msgstr "קישור לכאן"
+
+msgid "Move to New Folder..."
+msgstr "העברה לתיקייה חדשה..."
+
+msgid "Move to New Folder"
+msgstr "העברה לתיקייה חדשה"
+
+msgid "List view: click for the grid (Ctrl+1, Ctrl+2, Ctrl+3)"
+msgstr "רשימה: לחיצה לרשת (Ctrl+1, Ctrl+2, Ctrl+3)"
+
+msgid "Grid view: click for the columns (Ctrl+1, Ctrl+2, Ctrl+3)"
+msgstr "רשת: לחיצה לעמודות (Ctrl+1, Ctrl+2, Ctrl+3)"
+
+msgid "Column view: click for the list (Ctrl+1, Ctrl+2, Ctrl+3)"
+msgstr "עמודות: לחיצה לרשימה (Ctrl+1, Ctrl+2, Ctrl+3)"
+
+msgid "Places"
+msgstr "מקומות"
+
+msgid "Trash"
+msgstr "אשפה"
+
+msgid "File System"
+msgstr "מערכת הקבצים"
+
+msgid "Bookmarks"
+msgstr "סימניות"
+
+msgid "Remove from Bookmarks"
+msgstr "הסרה מהסימניות"
+
+msgid "Show Places"
+msgstr "הצגת מקומות"
+
+msgid "Empty Trash"
+msgstr "ריקון האשפה"
+
+msgid "Delete everything in the Trash for good"
+msgstr "מחיקה לצמיתות של כל מה שבאשפה"
+
+msgid "The item in the Trash will be deleted for good."
+msgstr "הפריט שבאשפה יימחק לצמיתות."
+
+msgid "The %d items in the Trash will be deleted for good."
+msgstr "%d הפריטים שבאשפה יימחקו לצמיתות."
+
+msgid "Can not empty %s: %s"
+msgstr "לא ניתן לרוקן את %s: %s"
+
+msgid "check box"
+msgstr "תיבת סימון"
+
+msgid "checked"
+msgstr "מסומן"
+
+msgid "not checked"
+msgstr "לא מסומן"
+
+msgid "radio button"
+msgstr "לחצן בחירה"
+
+msgid "selected"
+msgstr "נבחר"
+
+msgid "not selected"
+msgstr "לא נבחר"
+
+msgid "toggle button"
+msgstr "לחצן מתג"
+
+msgid "on"
+msgstr "פעיל"
+
+msgid "off"
+msgstr "כבוי"
+
+msgid "button"
+msgstr "לחצן"
+
+msgid "unavailable"
+msgstr "לא זמין"
+
+msgid "secure text field"
+msgstr "שדה טקסט מאובטח"
+
+msgid "text field"
+msgstr "שדה טקסט"
+
+msgid "pop-up button"
+msgstr "לחצן נפתח"
+
+msgid "list"
+msgstr "רשימה"
+
+msgid "slider"
+msgstr "מחוון"
+
+msgid "The accounts service could not be asked."
+msgstr "לא ניתן היה לפנות לשירות החשבונות."
+
+msgid "The system bus is gone."
+msgstr "אפיק המערכת נעלם."
+
+msgid "The accounts service refused it."
+msgstr "שירות החשבונות דחה זאת."
+
+msgid "There is no system bus."
+msgstr "אין אפיק מערכת."
+
+msgid "A name cannot hold a colon or a new line."
+msgstr "שם אינו יכול להכיל נקודתיים או שורה חדשה."
+
+msgid "No terminal for passwd."
+msgstr "אין מסוף עבור passwd."
+
+msgid "passwd could not be run."
+msgstr "לא ניתן היה להריץ את passwd."
+
+msgid "passwd did not answer."
+msgstr "passwd לא ענה."
+
+msgid "The current password is wrong."
+msgstr "הסיסמה הנוכחית שגויה."
+
+msgid "The new password was refused."
+msgstr "הסיסמה החדשה נדחתה."
+
+msgid "The password was not changed."
+msgstr "הסיסמה לא שונתה."
+
+msgid "A login name: small letters, digits, _ and -, a letter first."
+msgstr "שם כניסה: אותיות קטנות, ספרות, _ ו-, אות בהתחלה."
+
+msgid "The account was made, but its password could not be set (no crypt)."
+msgstr "החשבון נוצר, אך לא ניתן היה לקבוע את סיסמתו (אין crypt)."
+
+msgid "Type a password."
+msgstr "יש להקליד סיסמה."
+
+msgid "The password could not be set (no crypt)."
+msgstr "לא ניתן היה לקבוע את הסיסמה (אין crypt)."
+
+msgid "no Wayland compositor to capture (WAYLAND_DISPLAY)"
+msgstr "אין מרכיב Wayland ללכידה (WAYLAND_DISPLAY)"
+
+msgid "the compositor closed the connection"
+msgstr "המרכיב סגר את החיבור"
+
+msgid "the compositor does not let programs capture the screen (wlr-screencopy, ext-image-copy-capture)"
+msgstr "המרכיב אינו מאפשר לתוכניות ללכוד את המסך (wlr-screencopy, ext-image-copy-capture)"
+
+msgid "no monitor"
+msgstr "אין צג"
+
+msgid "no monitor shows that part of the screen"
+msgstr "אף צג אינו מציג חלק זה של המסך"
+
+msgid "out of memory"
+msgstr "אין די זיכרון"
+
+msgid "the compositor could not copy a monitor"
+msgstr "המרכיב לא הצליח להעתיק צג"
+
+msgid "the compositor does not capture a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr "המרכיב אינו לוכד חלון בודד (ext-foreign-toplevel-image-capture-source)"
+
+msgid "that window is not in the list of the compositor"
+msgstr "חלון זה אינו ברשימת המרכיב"
+
+msgid "the compositor could not copy the window"
+msgstr "המרכיב לא הצליח להעתיק את החלון"
+
+msgid "the compositor does not record the screen (ext-image-copy-capture)"
+msgstr "המרכיב אינו מקליט את המסך (ext-image-copy-capture)"
+
+msgid "no monitor of that name"
+msgstr "אין צג בשם זה"
+
+msgid "the compositor does not record a window alone (ext-foreign-toplevel-image-capture-source)"
+msgstr "המרכיב אינו מקליט חלון בודד (ext-foreign-toplevel-image-capture-source)"
+
+msgid "the compositor stopped the recording (the source is gone)"
+msgstr "המרכיב עצר את ההקלטה (המקור נעלם)"
+
+msgid "the compositor could not copy a frame"
+msgstr "המרכיב לא הצליח להעתיק פריים"
+
+msgid "a recording is of one monitor (or a part of it)"
+msgstr "הקלטה היא של צג אחד (או חלק ממנו)"
+
+msgid "Volume"
+msgstr "כרך"
+
+msgid "%.0f %s Volume"
+msgstr "כרך של %.0f %s"
+
+msgid "It was refused"
+msgstr "הבקשה נדחתה"
+
+msgid "There is no system bus"
+msgstr "אין אפיק מערכת"
+
+msgid "UDisks2 could not be asked"
+msgstr "לא ניתן לפנות ל-UDisks2"
+
+msgid "no session bus: Waymaker cannot be asked"
+msgstr "אין אפיק הפעלה: לא ניתן לפנות ל-Waymaker"
+
+msgid "the session bus refused the call"
+msgstr "אפיק ההפעלה דחה את הקריאה"
+
+msgid "the session bus is gone"
+msgstr "אפיק ההפעלה נעלם"
+
+msgid "Waymaker gave an answer that cannot be read"
+msgstr "Waymaker החזיר תשובה שלא ניתן לקרוא"
+
+msgid "A folder named \"%s\" already exists there. Merge them (what is in both asked again), replace it, skip this one or keep both?"
+msgstr "כבר קיימת שם תיקייה בשם \"%s\". למזג אותן (מה שנמצא בשתיהן יישאל שוב), להחליף אותה, לדלג על זו או לשמור את שתיהן?"
+
+msgid "Do the same for the rest"
+msgstr "לעשות אותו דבר לשאר"
+
+msgid "Merge"
+msgstr "מיזוג"
+
+msgid "It is not a file nor a folder"
+msgstr "זה אינו קובץ ואינו תיקייה"
+
+msgid "A folder can not go into itself"
+msgstr "תיקייה אינה יכולה להיכנס לתוך עצמה"
+
+msgid "Can not run %s: %s"
+msgstr "לא ניתן להריץ את %s: %s"
+
+msgid "%s ended with an error"
+msgstr "%s הסתיים בשגיאה"
+
+msgid "%d s left"
+msgstr "נותרו %d שניות"
+
+msgid "%d min left"
+msgstr "נותרו %d דקות"
+
+msgid "%d h left"
+msgstr "נותרו %d שעות"
+
+msgid "Paused"
+msgstr "מושהה"
+
+msgid "Working…"
+msgstr "עובד…"
+
+msgid "Waiting for an answer"
+msgstr "ממתין לתשובה"
+
+msgid "Counting… %ld items"
+msgstr "סופר… %ld פריטים"
+
+msgid "%ld of %ld items, %s of %s%s%s%s"
+msgstr "%ld מתוך %ld פריטים, %s מתוך %s%s%s%s"
+
+msgid " (paused)"
+msgstr " (מושהה)"
+
+msgid "Resume"
+msgstr "המשך"
+
+msgid "Pause"
+msgstr "השהיה"
+
+msgid "Waiting"
+msgstr "ממתין"
+
+msgid "File Operations"
+msgstr "פעולות קבצים"
+
+msgid "It is not in the Trash"
+msgstr "זה אינו באשפה"
+
+msgid "The Trash does not say where it was"
+msgstr "האשפה אינה מציינת היכן זה היה"
+
+msgid "Link"
+msgstr "קישור"
+
+msgid "Recent"
+msgstr "אחרונים"
+
+msgid "Search: %s"
+msgstr "חיפוש: %s"
+
+msgid "Searching… %d found"
+msgstr "מחפש… נמצאו %d"
+
+msgid "1 found"
+msgstr "נמצא 1"
+
+msgid "%d found"
+msgstr "נמצאו %d"
+
+msgid "1 recent file"
+msgstr "קובץ אחרון 1"
+
+msgid "%d recent files"
+msgstr "%d קבצים אחרונים"
+
+msgid "Can not undo for %s: %s"
+msgstr "לא ניתן לבטל עבור %s: %s"
+
+msgid "Can not redo for %s: %s"
+msgstr "לא ניתן לבצע שוב עבור %s: %s"
+
+msgid "%s (and %d more)"
+msgstr "%s (ועוד %d)"
+
+msgid "Move"
+msgstr "העברה"
+
+msgid "Two of them would have the same name, or a name of another item"
+msgstr "לשניים מהם יהיה אותו שם, או שם של פריט אחר"
+
+msgid "Find:"
+msgstr "חיפוש:"
+
+msgid "Replace with:"
+msgstr "החלפה ב:"
+
+msgid "First number:"
+msgstr "מספר ראשון:"
+
+msgid "Number them"
+msgstr "מספור"
+
+msgid "Restore"
+msgstr "שחזור"
+
+msgid "Can not restore %s: %s"
+msgstr "לא ניתן לשחזר את %s: %s"
+
+msgid "from %s, deleted %s"
+msgstr "מתוך %s, נמחק ב-%s"
+
+msgid "from %s"
+msgstr "מתוך %s"
+
+msgid "Can not change the permissions of %s: %s"
+msgstr "לא ניתן לשנות את ההרשאות של %s: %s"
+
+msgid "Can not change the group of %s: %s"
+msgstr "לא ניתן לשנות את הקבוצה של %s: %s"
+
+msgid "No program"
+msgstr "אין תוכנית"
+
+msgid "Owner may:"
+msgstr "הבעלים רשאי:"
+
+msgid "Group may:"
+msgstr "הקבוצה רשאית:"
+
+msgid "Others may:"
+msgstr "אחרים רשאים:"
+
+msgid "Read"
+msgstr "קריאה"
+
+msgid "Write"
+msgstr "כתיבה"
+
+msgid "Change group:"
+msgstr "שינוי קבוצה:"
+
+msgid "Opens with:"
+msgstr "נפתח באמצעות:"
+
+msgid "Change..."
+msgstr "שינוי..."
+
+msgid "Original location:"
+msgstr "מיקום מקורי:"
+
+msgid "Deleted:"
+msgstr "נמחק:"
+
+msgid "Can not extract %s: %s"
+msgstr "לא ניתן לחלץ את %s: %s"
+
+msgid "The program for it is not installed"
+msgstr "התוכנית לכך אינה מותקנת"
+
+msgid "It is not an archive"
+msgstr "זה אינו ארכיון"
+
+msgid "Extract"
+msgstr "חילוץ"
+
+msgid "Can not compress %s: %s"
+msgstr "לא ניתן לדחוס את %s: %s"
+
+msgid "No program for it is installed (tar, zip)"
+msgstr "לא מותקנת תוכנית לכך (tar, zip)"
+
+msgid "Format:"
+msgstr "תבנית:"
+
+msgid "Compress"
+msgstr "דחיסה"
+
+msgid "New Document"
+msgstr "מסמך חדש"
+
+msgid "Create Link"
+msgstr "יצירת קישור"
+
+msgid "Link to %s"
+msgstr "קישור אל %s"
+
+msgid "It could not be started"
+msgstr "לא ניתן היה להפעיל אותו"
+
+msgid "Actions"
+msgstr "פעולות"
+
+msgid "Can not open a terminal in %s: %s"
+msgstr "לא ניתן לפתוח מסוף ב-%s: %s"
+
+msgid "The terminal could not be started"
+msgstr "לא ניתן היה להפעיל את המסוף"
+
+msgid "Undo %s"
+msgstr "ביטול %s"
+
+msgid "Redo %s"
+msgstr "ביצוע חוזר של %s"
+
+msgid "Open in New Tab"
+msgstr "פתיחה בלשונית חדשה"
+
+msgid "Create Links"
+msgstr "יצירת קישורים"
+
+msgid "Extract Here"
+msgstr "חילוץ לכאן"
+
+msgid "Compress..."
+msgstr "דחיסה..."
+
+msgid "Open Terminal Here"
+msgstr "פתיחת מסוף כאן"
+
+msgid "Names with “%s” (Escape: all)"
+msgstr "שמות עם „%s“ (Esc: הכול)"
+
+msgid "Can not mount the device%s: %s"
+msgstr "לא ניתן לעגן את ההתקן%s: %s"
+
+msgid "Can not do it to the device%s: %s"
+msgstr "לא ניתן לבצע זאת בהתקן%s: %s"
+
+msgid "Connect to Server..."
+msgstr "התחברות לשרת..."
+
+msgid "Can not connect to %s: %s"
+msgstr "לא ניתן להתחבר אל %s: %s"
+
+msgid "It could not be mounted"
+msgstr "לא ניתן היה לעגן אותו"
+
+msgid "Give an address as sftp://user@host/folder, smb://host/share or davs://host/folder"
+msgstr "יש לתת כתובת כמו sftp://user@host/folder, smb://host/share או davs://host/folder"
+
+msgid "No program for it is installed (sshfs, rclone)"
+msgstr "לא מותקנת תוכנית לכך (sshfs, rclone)"
+
+msgid "Address:"
+msgstr "כתובת:"
+
+msgid "Password:"
+msgstr "סיסמה:"
+
+msgid "Connect to Server"
+msgstr "התחברות לשרת"
+
+msgid "sftp://user@host/folder, smb://host/share, davs://host/folder"
+msgstr "sftp://user@host/folder, smb://host/share, davs://host/folder"
+
+msgid "Remember this server (not its password)"
+msgstr "לזכור שרת זה (לא את הסיסמה)"
+
+msgid "Can not disconnect %s: %s"
+msgstr "לא ניתן לנתק את %s: %s"
+
+msgid "fusermount is not installed"
+msgstr "fusermount אינו מותקן"
+
+msgid "Unmount"
+msgstr "ניתוק עיגון"
+
+msgid "Mount"
+msgstr "עיגון"
+
+msgid "Eject"
+msgstr "שליפה"
+
+msgid "Power Off"
+msgstr "כיבוי"
+
+msgid "Choose one item to see it here"
+msgstr "יש לבחור פריט אחד כדי לראות אותו כאן"
+
+msgid "Show Preview"
+msgstr "הצגת תצוגה מקדימה"
+
+msgid "A folder of the path: click to go there; after them, to type a location (Ctrl+L)"
+msgstr "תיקייה בנתיב: לחיצה עוברת אליה; אחריהן, להקלדת מיקום (Ctrl+L)"
+
+msgid "Copy Location"
+msgstr "העתק מיקום"
+
+msgid "Remote"
+msgstr "מרוחק"
+
+msgid "Servers"
+msgstr "שרתים"
+
+msgid "Server:"
+msgstr "שרת:"
+
+msgid "Port:"
+msgstr "פתחה:"
+
+msgid "User:"
+msgstr "משתמש:"
+
+msgid "Folder:"
+msgstr "תיקייה:"
+
+msgid "Remembered"
+msgstr "שמור"
+
+msgid "On this network"
+msgstr "ברשת זו"
+
+msgid "SSH (SFTP)"
+msgstr "SSH (SFTP)"
+
+msgid "Windows Share (SMB)"
+msgstr "שיתוף Windows (SMB)"
+
+msgid "WebDAV"
+msgstr "WebDAV"
+
+msgid "WebDAV over HTTPS"
+msgstr "WebDAV על גבי HTTPS"
+
+msgid "FTP"
+msgstr "FTP"
+
+msgid "FTP over TLS"
+msgstr "FTP על גבי TLS"
+
+msgid "Remember (not the password)"
+msgstr "זכור (ללא הסיסמה)"
+
+msgid "Address: %s"
+msgstr "כתובת: %s"
+
+msgid "Type the name or the address of the server, or choose one above"
+msgstr "הקלד את שם השרת או כתובתו, או בחר אחד למעלה"
+
+msgid "Connecting to %s…"
+msgstr "מתחבר אל %s…"
+
+msgid "1 server"
+msgstr "שרת אחד"
+
+msgid "%d servers"
+msgstr "%d שרתים"
+
+msgid "Connect to %s"
+msgstr "התחבר אל %s"
+
+msgid "Can not reach %s: %s"
+msgstr "לא ניתן להגיע אל %s: %s"
+
+msgid "The server does not answer"
+msgstr "השרת אינו עונה"
+
+msgid "No server has this name"
+msgstr "אין שרת בשם זה"
+
+msgid "Looking for %s…"
+msgstr "מחפש את %s…"
+
+msgid "Searching this network…"
+msgstr "מחפש ברשת זו…"
+
+msgid "No servers yet: none remembered, none found on this network"
+msgstr "אין עדיין שרתים: אף אחד לא שמור ולא נמצא ברשת זו"
+
+msgid "Remember this server in the places (its password is never kept)"
+msgstr "זכור שרת זה במקומות (הסיסמה לעולם אינה נשמרת)"
+
+msgid "The password of %s was not kept: %s"
+msgstr "הסיסמה של %s לא נשמרה: %s"
+
+msgid "%s answered: looking for its password in the keyring…"
+msgstr "%s ענה: מחפש את הסיסמה במחזיק המפתחות…"
+
+msgid "Remember this server in the places"
+msgstr "זכור שרת זה במקומות"
+
+msgid "Keep the password in the keyring"
+msgstr "שמור את הסיסמה במחזיק המפתחות"
+
+
+msgid "The keyring does not answer"
+msgstr "מחזיק המפתחות אינו עונה"
+
+msgid "The keyring could not be asked"
+msgstr "לא ניתן לפנות למחזיק המפתחות"
+
+
+msgid "The keyring refused it"
+msgstr "מחזיק המפתחות סירב"
+
+msgid "The keyring gave nothing"
+msgstr "מחזיק המפתחות לא החזיר דבר"
+
+msgid "The keyring has no default collection to keep it in"
+msgstr "למחזיק המפתחות אין אוסף ברירת מחדל לשמירה"
+
+msgid "The session bus is gone"
+msgstr "אפיק ההפעלה נעלם"
+
+msgid "There is no session bus"
+msgstr "אין אפיק הפעלה"
+
+msgid "No keyring serves the session (wmsecrets)"
+msgstr "אין מחזיק מפתחות שמשרת את ההפעלה (wmsecrets)"
+
+msgid "Kept by the keyring of the session (wmsecrets), opened by your login"
+msgstr "נשמרת במחזיק המפתחות של ההפעלה (wmsecrets), שנפתח בכניסה שלך"
+
+msgid "%s/s"
+msgstr "%s/שנ׳"
+
+msgid "%s finished with errors"
+msgstr "%s: הסתיים עם שגיאות"
+
+msgid "Copy finished"
+msgstr "ההעתקה הסתיימה"
+
+msgid "%ld items copied to %s"
+msgstr "%ld פריטים הועתקו אל %s"
+
+msgid "Move finished"
+msgstr "ההעברה הסתיימה"
+
+msgid "%ld items moved to %s"
+msgstr "%ld פריטים הועברו אל %s"
+
+msgid "Move to Trash finished"
+msgstr "ההעברה לאשפה הסתיימה"
+
+msgid "%ld items moved to the Trash"
+msgstr "%ld פריטים הועברו לאשפה"
+
+msgid "Delete finished"
+msgstr "המחיקה הסתיימה"
+
+msgid "%ld items deleted"
+msgstr "%ld פריטים נמחקו"
+
+msgid "%s finished"
+msgstr "%s: הסתיים"
+
+msgid "Show the password"
+msgstr "הצגת הסיסמה"
+
+msgid "Hide the password"
+msgstr "הסתרת הסיסמה"
+
+msgid "Options:"
+msgstr "אפשרויות:"
+
+msgid "Given to ssh as typed after it: -i a key, -o any option of ssh_config"
+msgstr "מועברות ל־ssh כפי שהוקלדו אחריו: ‎-i מפתח, ‎-o כל אפשרות של ssh_config"
+
+msgid "The connection ended. Press Return to close."
+msgstr "החיבור הסתיים. לחצו Enter לסגירה."
+
+msgid "The identity of %s is not known yet"
+msgstr "הזהות של %s עדיין אינה מוכרת"
+
+msgid "The identity of the server is not the one known before (known_hosts): it was reinstalled, or another computer answers in its place"
+msgstr "זהות השרת אינה זו שהייתה מוכרת (known_hosts): הוא הותקן מחדש, או שמחשב אחר עונה במקומו"
+
+msgid "%s was refused: wrong user or password, or no SSH key of yours is accepted there"
+msgstr "%s נדחה: משתמש או סיסמה שגויים, או שאף מפתח SSH שלכם אינו מתקבל שם"
+
+msgid "The gateway refused %s: check its user, and that your SSH key is accepted there"
+msgstr "השער דחה את %s: בדקו את המשתמש שלו ושמפתח ה-SSH שלכם מתקבל שם"
+
+msgid "No computer has the name %s: check how it is written, and the network or VPN"
+msgstr "אין מחשב בשם %s: בדקו את הכתיב ואת הרשת או ה-VPN"
+
+msgid "The gateway was reached, but it can not reach %s: %s"
+msgstr "השער השיב, אך אינו מגיע אל %s: %s"
+
+msgid "The server let you in, but it does not offer its files (no SFTP there)"
+msgstr "השרת אישר את הגישה, אך אינו מציע את קבציו (אין SFTP)"
+
+msgid "No answer: check the server, the port, and the network or VPN (%s)"
+msgstr "אין מענה: בדקו את השרת, את הפורט ואת הרשת או ה-VPN (%s)"
+
+msgid "Open Terminal on the Server"
+msgstr "פתיחת מסוף בשרת"
+
+msgid "ssh is not installed"
+msgstr "ssh אינו מותקן"
+
+msgid "It is in use"
+msgstr "הוא בשימוש"
+
+msgid "Name or address"
+msgstr "שם או כתובת"
+
+msgid "%s, through %s"
+msgstr "%s, דרך %s"
+
+msgid "Server is missing: type its name or address, or choose one in the list"
+msgstr "חסר שרת: הקלידו שם או כתובת, או בחרו מהרשימה"
+
+msgid "Server is not understood: type only its name or address, and the rest in the other fields"
+msgstr "השרת אינו מובן: הקלידו רק שם או כתובת, ואת השאר בשדות האחרים"
+
+msgid "Port is wrong: a number from 1 to 65535, or empty for the usual one"
+msgstr "הפורט שגוי: מספר מ-1 עד 65535, או ריק לפורט הרגיל"
+
+msgid "Share is missing: type the name of the folder the server shares"
+msgstr "חסר שיתוף: הקלידו את שם התיקייה שהשרת משתף"
+
+msgid "Ready to connect to %s"
+msgstr "מוכן להתחברות אל %s"
+
+msgid "The fields were filled in from what was pasted: check them, then Connect"
+msgstr "השדות מולאו ממה שהודבק: בדקו אותם והתחברו"
+
+msgid "As root"
+msgstr "למשל root"
+
+msgid "Empty: guest"
+msgstr "ריק: אורח"
+
+msgid "If asked for"
+msgstr "אם נדרש"
+
+msgid "Empty: your SSH key"
+msgstr "ריק: מפתח SSH"
+
+msgid "Share:"
+msgstr "שיתוף:"
+
+msgid "Required, as documents"
+msgstr "חובה, למשל documents"
+
+msgid "Empty: all of it"
+msgstr "ריק: הכול"
+
+msgid "Mounting the folder of %s…"
+msgstr "מעגן את התיקייה של %s…"
+
+msgid "This is the first connection to %s. Its identity is:\n\n%s\n\nConnect only if it is the one you expect."
+msgstr "זהו החיבור הראשון אל %s. זהותו:\n\n%s\n\nהתחברו רק אם זו הזהות הצפויה."
+
+msgid "Unknown server"
+msgstr "שרת לא מוכר"
+
+msgid "Trust and Connect"
+msgstr "לסמוך ולהתחבר"
+
+msgid "Not connected: the identity of the server was not accepted"
+msgstr "לא מחובר: זהות השרת לא אושרה"
+
+msgid "The server asks for a password: looking for it in the keyring…"
+msgstr "השרת מבקש סיסמה: מחפש אותה במחזיק המפתחות…"
+
+msgid "The server did not accept an SSH key of yours: type the password, then Connect"
+msgstr "השרת לא קיבל מפתח SSH שלכם: הקלידו סיסמה והתחברו"
+
+msgid "The server did not accept an SSH key of yours: type the user and the password, then Connect"
+msgstr "השרת לא קיבל מפתח SSH שלכם: הקלידו משתמש וסיסמה והתחברו"
+
+msgid "This server is being connected already"
+msgstr "השרת הזה כבר בתהליך חיבור"
+
+msgid "Gateway:"
+msgstr "שער:"
+
+msgid "The name or address of the server. A whole address or a command pasted here (ssh, sftp, smbclient...) fills in the fields"
+msgstr "שם השרת או כתובתו. כתובת שלמה או פקודה שמודבקת כאן (ssh, sftp, smbclient...) ממלאת את השדות"
+
+msgid "Empty: the usual port of this kind of server"
+msgstr "ריק: הפורט הרגיל של סוג שרת זה"
+
+msgid "Optional"
+msgstr "רשות"
+
+msgid "The computer gone through to get to the server (ssh -J), as user@gateway.example:2222; several: with commas"
+msgstr "המחשב שדרכו מגיעים לשרת (ssh -J), כמו user@gateway.example:2222; כמה: בפסיקים"
+
+msgid "In the places"
+msgstr "במקומות"
+
+msgid "-i key -o Name=value"
+msgstr "-i key -o Name=value"
+
+msgid "More options"
+msgstr "אפשרויות נוספות"
+
+msgid "live"
+msgstr "בזמן אמת"
+
+msgid "Opening %s…"
+msgstr "פותח את %s…"
+
+msgid "The server does not give it"
+msgstr "השרת אינו מספק אותה"
+
+msgid "Edit..."
+msgstr "עריכה..."
+
+msgid "This server is connected: disconnect it to change more than its name"
+msgstr "השרת מחובר: נתקו אותו כדי לשנות יותר מהשם"
+
+msgid "%s was saved"
+msgstr "%s נשמר"
+
+msgid "Editing %s: Save keeps the changes, Esc leaves them"
+msgstr "עריכת %s: שמירה שומרת את השינויים, Esc יוצא בלי לשמור"
+
+msgid "Not edited: nothing was changed"
+msgstr "העריכה בוטלה: דבר לא השתנה"
+
+msgid "Waymaker does not answer"
+msgstr "Waymaker אינו משיב"
+
+msgid "Desktop"
+msgstr "שולחן עבודה"
+
+msgid "Downloads"
+msgstr "הורדות"
+
+msgid "Templates"
+msgstr "תבניות"
+
+msgid "Public"
+msgstr "ציבורי"
+
+msgid "Documents"
+msgstr "מסמכים"
+
+msgid "Music"
+msgstr "מוסיקה"
+
+msgid "Pictures"
+msgstr "תמונות"
+
+msgid "Videos"
+msgstr "וידאו"
+
+msgid "The gateway was reached, but it does not let through to %s: the server may not exist any more"
+msgstr "השער השיב, אך אינו מאפשר להגיע אל %s: ייתכן שהשרת כבר אינו קיים"
+
+msgid "%s can not be reached.\n\n%s.\n\nDisconnecting loses what was not sent to it yet. Forget also takes it, and its password, off the servers remembered."
+msgstr "לא ניתן להגיע אל %s.\n\n%s.\n\nניתוק יאבד את מה שטרם נשלח אליו. שכחה גם מסירה אותו, עם הסיסמה שלו, מהשרתים הזכורים."
+
+msgid "Server not reached"
+msgstr "אין גישה לשרת"

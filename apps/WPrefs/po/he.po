@@ -1,0 +1,2779 @@
+# Hebrew translation of WPrefs.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: WPrefs\n"
+"Language: he\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Disabled"
+msgstr "מושבת"
+
+msgid "Center"
+msgstr "מרכז"
+
+msgid "Top"
+msgstr "למעלה"
+
+msgid "Bottom"
+msgstr "למטה"
+
+msgid "Top/Left"
+msgstr "למעלה/משמאל"
+
+msgid "Top/Right"
+msgstr "למעלה/מימין"
+
+msgid "Bottom/Left"
+msgstr "למטה/משמאל"
+
+msgid "Bottom/Right"
+msgstr "למטה/מימין"
+
+msgid "Ultra slow"
+msgstr "איטי מאוד"
+
+msgid "Slow"
+msgstr "איטי"
+
+msgid "Medium"
+msgstr "בינוני"
+
+msgid "Fast"
+msgstr "מהיר"
+
+msgid "Ultra fast"
+msgstr "מהיר מאוד"
+
+msgid "Explode (the pieces fall)"
+msgstr "פיצוץ (החלקים נופלים)"
+
+msgid "Spread (the pieces flee in four directions)"
+msgstr "פיזור (החלקים בורחים לארבעה כיוונים)"
+
+msgid "Bounce (the pieces bounce off the bottom)"
+msgstr "קפיצה (החלקים מקפצים מהתחתית)"
+
+msgid "Dissolve (the pieces fade out one by one)"
+msgstr "התמוססות (החלקים דוהים אחד אחד)"
+
+msgid "Zoom (the icon shrinks to its middle)"
+msgstr "זום (הסמל מתכווץ אל מרכזו)"
+
+msgid "Fall (the icon falls off the screen)"
+msgstr "נפילה (הסמל נופל מהמסך)"
+
+msgid "Fade (the icon fades out)"
+msgstr "דהייה (הסמל דוהה)"
+
+msgid "Twist (the icon turns half a turn as it shrinks)"
+msgstr "סיבוב (הסמל מסתובב חצי סיבוב בזמן שהוא מתכווץ)"
+
+msgid "The primary one"
+msgstr "הראשי"
+
+msgid "All (goes where the pointer rests)"
+msgstr "כולם (עובר להיכן שהסמן נח)"
+
+msgid "Every one (shown on each)"
+msgstr "כל אחד (מוצג בכל אחד)"
+
+msgid "Where the pointer is"
+msgstr "היכן שהסמן נמצא"
+
+msgid "Only with the pointer over the dock"
+msgstr "רק כשהסמן מעל המעגן"
+
+msgid "Always"
+msgstr "תמיד"
+
+msgid "Slide in and out"
+msgstr "החלקה פנימה והחוצה"
+
+msgid "Fade in and out"
+msgstr "דהייה פנימה והחוצה"
+
+msgid "Fade in and pulse"
+msgstr "דהייה פנימה ופעימה"
+
+msgid "Fade in and nudge"
+msgstr "דהייה פנימה ודחיפה קלה"
+
+msgid "None"
+msgstr "ללא"
+
+msgid "Always on top"
+msgstr "תמיד למעלה"
+
+msgid "Raised under the pointer"
+msgstr "מורם מתחת לסמן"
+
+msgid "Hidden until the pointer rests at the edge"
+msgstr "מוסתר עד שהסמן נח בקצה"
+
+msgid "Hidden when a window covers it"
+msgstr "מוסתר כשחלון מכסה אותו"
+
+msgid "Floating on top (windows may go under it)"
+msgstr "צף למעלה (חלונות יכולים לעבור מתחתיו)"
+
+msgid "Applications menu"
+msgstr "תפריט היישומים"
+
+msgid "Window list menu"
+msgstr "תפריט רשימת החלונות"
+
+msgid "Select windows"
+msgstr "בחירת חלונות"
+
+msgid "Previous workspace"
+msgstr "סביבת העבודה הקודמת"
+
+msgid "Next workspace"
+msgstr "סביבת העבודה הבאה"
+
+msgid "Previous window"
+msgstr "החלון הקודם"
+
+msgid "Next window"
+msgstr "החלון הבא"
+
+msgid "Faster when moved faster (adaptive)"
+msgstr "מהיר יותר כשמזיזים מהר יותר (מסתגל)"
+
+msgid "Always the same (flat)"
+msgstr "תמיד אותו דבר (שטוח)"
+
+msgid "Two fingers"
+msgstr "שתי אצבעות"
+
+msgid "One finger along the right or bottom edge"
+msgstr "אצבע אחת לאורך הקצה הימני או התחתון"
+
+msgid "No scrolling"
+msgstr "ללא גלילה"
+
+msgid "The bottom right of the pad"
+msgstr "הפינה הימנית התחתונה של המשטח"
+
+msgid "Two fingers (three: the middle)"
+msgstr "שתי אצבעות (שלוש: האמצעי)"
+
+msgid "Nothing (the program gets it)"
+msgstr "כלום (התוכנית מקבלת זאת)"
+
+msgid "Switch workspaces"
+msgstr "החלפת סביבות עבודה"
+
+msgid "Switch windows"
+msgstr "החלפת חלונות"
+
+msgid "Show the workspace map"
+msgstr "הצגת מפת סביבות העבודה"
+
+msgid "Open the applications menu"
+msgstr "פתיחת תפריט היישומים"
+
+msgid "Open the window list"
+msgstr "פתיחת רשימת החלונות"
+
+msgid "When the screen is touched"
+msgstr "כשנוגעים במסך"
+
+msgid "Whenever text is typed"
+msgstr "בכל פעם שמקלידים טקסט"
+
+msgid "Never"
+msgstr "אף פעם"
+
+msgid "Clear of the text typed"
+msgstr "הרחק מהטקסט המוקלד"
+
+msgid "At the bottom"
+msgstr "למטה"
+
+msgid "At the top"
+msgstr "למעלה"
+
+msgid "In the middle"
+msgstr "באמצע"
+
+msgid "From where it is"
+msgstr "מהמקום שבו הוא נמצא"
+
+msgid "Sliding up"
+msgstr "החלקה למעלה"
+
+msgid "Sliding down"
+msgstr "החלקה למטה"
+
+msgid "Fading in and out"
+msgstr "דהייה פנימה והחוצה"
+
+msgid "At once"
+msgstr "מיד"
+
+msgid "As the keyboard's layout"
+msgstr "לפי פריסת המקלדת"
+
+msgid "English (US)"
+msgstr "אנגלית (ארה״ב)"
+
+msgid "Portuguese (Brazil, with ç)"
+msgstr "פורטוגזית (ברזיל, עם ç)"
+
+msgid "The session's (Super or Alt)"
+msgstr "של ההפעלה (Super או Alt)"
+
+msgid "Alt"
+msgstr "Alt"
+
+msgid "Super"
+msgstr "Super"
+
+msgid "Control"
+msgstr "Control"
+
+msgid "Left side: top"
+msgstr "צד שמאל: למעלה"
+
+msgid "Left side: center"
+msgstr "צד שמאל: מרכז"
+
+msgid "Left side: bottom"
+msgstr "צד שמאל: למטה"
+
+msgid "Right side: top"
+msgstr "צד ימין: למעלה"
+
+msgid "Right side: center"
+msgstr "צד ימין: מרכז"
+
+msgid "Right side: bottom"
+msgstr "צד ימין: למטה"
+
+msgid "Top: left"
+msgstr "למעלה: שמאל"
+
+msgid "Top: center"
+msgstr "למעלה: מרכז"
+
+msgid "Top: right"
+msgstr "למעלה: ימין"
+
+msgid "Bottom: left"
+msgstr "למטה: שמאל"
+
+msgid "Bottom: center"
+msgstr "למטה: מרכז"
+
+msgid "Bottom: right"
+msgstr "למטה: ימין"
+
+msgid "Automatic (smart, else cascade)"
+msgstr "אוטומטי (חכם, אחרת מדורג)"
+
+msgid "Cascade"
+msgstr "מדורג"
+
+msgid "Smart (where it covers nothing)"
+msgstr "חכם (היכן שאינו מכסה דבר)"
+
+msgid "Random"
+msgstr "אקראי"
+
+msgid "Manual (it follows the pointer)"
+msgstr "ידני (עוקב אחרי הסמן)"
+
+msgid "Center of the screen"
+msgstr "מרכז המסך"
+
+msgid "Top left corner"
+msgstr "הפינה השמאלית העליונה"
+
+msgid "Middle of the window"
+msgstr "אמצע החלון"
+
+msgid "Middle of the window (lines)"
+msgstr "אמצע החלון (קווים)"
+
+msgid "Off"
+msgstr "כבוי"
+
+msgid "10 pixels"
+msgstr "10 פיקסלים"
+
+msgid "20 pixels"
+msgstr "20 פיקסלים"
+
+msgid "30 pixels"
+msgstr "30 פיקסלים"
+
+msgid "40 pixels"
+msgstr "40 פיקסלים"
+
+msgid "60 pixels"
+msgstr "60 פיקסלים"
+
+msgid "1 pixel"
+msgstr "פיקסל אחד"
+
+msgid "4 pixels"
+msgstr "4 פיקסלים"
+
+msgid "8 pixels"
+msgstr "8 פיקסלים"
+
+msgid "16 pixels"
+msgstr "16 פיקסלים"
+
+msgid "32 pixels"
+msgstr "32 פיקסלים"
+
+msgid "...restores its unmaximized geometry"
+msgstr "...משחזרת את הגאומטריה שלפני ההגדלה"
+
+msgid "...changes its position"
+msgstr "...משנה את מיקומו"
+
+msgid "...considers the window now unmaximized"
+msgstr "...מחשיבה את החלון כלא מוגדל מעתה"
+
+msgid "...does not move the window"
+msgstr "...אינה מזיזה את החלון"
+
+msgid "2 pixels"
+msgstr "2 פיקסלים"
+
+msgid "6 pixels"
+msgstr "6 פיקסלים"
+
+msgid "12 pixels"
+msgstr "12 פיקסלים"
+
+msgid "Application name"
+msgstr "שם היישום"
+
+msgid "Window title"
+msgstr "כותרת החלון"
+
+msgid "Name and title"
+msgstr "שם וכותרת"
+
+msgid "Zoom (a trail of outlines)"
+msgstr "זום (שובל של קווי מתאר)"
+
+msgid "Twist (turning)"
+msgstr "סיבוב (מסתובב)"
+
+msgid "Flip (tilting over)"
+msgstr "היפוך (נוטה ומתהפך)"
+
+msgid "100 ms"
+msgstr "100 מ״ש"
+
+msgid "250 ms"
+msgstr "250 מ״ש"
+
+msgid "500 ms"
+msgstr "500 מ״ש"
+
+msgid "750 ms"
+msgstr "750 מ״ש"
+
+msgid "1 second"
+msgstr "שנייה אחת"
+
+msgid "5 pixels"
+msgstr "5 פיקסלים"
+
+msgid "Every monitor"
+msgstr "כל צג"
+
+msgid "The primary monitor only"
+msgstr "הצג הראשי בלבד"
+
+msgid "The outer corners of the whole desktop"
+msgstr "הפינות החיצוניות של שולחן העבודה כולו"
+
+msgid "600 ms"
+msgstr "600 מ״ש"
+
+msgid "1.5 seconds"
+msgstr "1.5 שניות"
+
+msgid "2 seconds"
+msgstr "2 שניות"
+
+msgid "Left and right"
+msgstr "שמאל וימין"
+
+msgid "Top and bottom"
+msgstr "למעלה ולמטה"
+
+msgid "All sides"
+msgstr "כל הצדדים"
+
+msgid "An eighth of the screen"
+msgstr "שמינית מהמסך"
+
+msgid "48 pixels"
+msgstr "48 פיקסלים"
+
+msgid "100 pixels"
+msgstr "100 פיקסלים"
+
+msgid "Line (under the icon)"
+msgstr "קו (מתחת לסמל)"
+
+msgid "Outline (around the icon)"
+msgstr "מתאר (מסביב לסמל)"
+
+msgid "Dot (bottom left)"
+msgstr "נקודה (למטה משמאל)"
+
+msgid "Manual: click to focus"
+msgstr "ידני: לחיצה כדי למקד"
+
+msgid "Auto: focus follows the pointer"
+msgstr "אוטומטי: המיקוד עוקב אחרי הסמן"
+
+msgid "10 ms"
+msgstr "10 מ״ש"
+
+msgid "350 ms"
+msgstr "350 מ״ש"
+
+msgid "800 ms"
+msgstr "800 מ״ש"
+
+msgid "Classic (Window Maker's paper clip)"
+msgstr "קלאסי (מהדק הנייר של Window Maker)"
+
+msgid "Grid (the workspaces as squares)"
+msgstr "רשת (סביבות העבודה כריבועים)"
+
+msgid "Natural: the content follows the fingers"
+msgstr "טבעי: התוכן עוקב אחרי האצבעות"
+
+msgid "Traditional: the other way, as a mouse wheel"
+msgstr "מסורתי: בכיוון ההפוך, כמו גלגלת עכבר"
+
+msgid "At once (no hold)"
+msgstr "מיד (ללא החזקה)"
+
+msgid "150 ms"
+msgstr "150 מ״ש"
+
+msgid "As the system (LANG)"
+msgstr "כמו המערכת (LANG)"
+
+msgid "freedesktop"
+msgstr "freedesktop"
+
+msgid "The top left corner"
+msgstr "הפינה השמאלית העליונה"
+
+msgid "Right of the Clip"
+msgstr "מימין ל־Clip"
+
+msgid "Under the Clip"
+msgstr "מתחת ל־Clip"
+
+msgid "Diagonal from the Clip"
+msgstr "באלכסון מה־Clip"
+
+msgid "Two tiles to the right"
+msgstr "שני אריחים ימינה"
+
+msgid "Two tiles down"
+msgstr "שני אריחים למטה"
+
+msgid "Window Handling Preferences"
+msgstr "העדפות טיפול בחלונות"
+
+msgid "Maximizing, snapping and moving windows."
+msgstr "הגדלה, הצמדה והזזה של חלונות."
+
+msgid "Window Focus Preferences"
+msgstr "העדפות מיקוד חלונות"
+
+msgid "How windows get the keyboard focus."
+msgstr "כיצד חלונות מקבלים את מיקוד המקלדת."
+
+msgid "Workspace Preferences"
+msgstr "העדפות סביבות עבודה"
+
+msgid "Workspace options: where the name of a workspace shows."
+msgstr "אפשרויות סביבות העבודה: היכן מוצג שם סביבת העבודה."
+
+msgid "Hot Corner Shortcut Preferences"
+msgstr "העדפות קיצורי הפינות החמות"
+
+msgid "Actions when the pointer rests in a corner."
+msgstr "פעולות כשהמצביע נח בפינה."
+
+msgid "Menu Preferences"
+msgstr "העדפות תפריטים"
+
+msgid "The window list, submenus and scrolling of menus."
+msgstr "רשימת חלונות, תפריטי משנה וגלילה."
+
+msgid "Applications Menu Definition"
+msgstr "הגדרת תפריט היישומים"
+
+msgid "Dock Preferences"
+msgstr "העדפות המעגן"
+
+msgid "The Dock and the Clip, and how they show."
+msgstr "ה-Dock וה-Clip ואופן הצגתם."
+
+msgid "Icon Preferences"
+msgstr "העדפות סמלים"
+
+msgid "Where the appicons of applications not in the dock line up."
+msgstr "היכן מסתדרים סמלי היישומים שאינם במעגן."
+
+msgid "Displays"
+msgstr "צגים"
+
+msgid "Arrange the monitors, their resolution and scale."
+msgstr "סידור המסכים, הרזולוציה וקנה המידה."
+
+msgid "Appearance Preferences"
+msgstr "העדפות מראה"
+
+msgid "Textures and Colors"
+msgstr "מרקמים וצבעים"
+
+msgid "Textures and colors of title bars, menus and icons."
+msgstr "טקסטורות וצבעים של כותרות, תפריטים וסמלים."
+
+msgid "Themes"
+msgstr "ערכות נושא"
+
+msgid "Font Preferences"
+msgstr "העדפות גופנים"
+
+msgid "The fonts of titles, menus and the rest."
+msgstr "הגופנים של כותרות, תפריטים ושאר הממשק."
+
+msgid "Mouse Preferences"
+msgstr "העדפות עכבר"
+
+msgid "Pointer speed, buttons and the wheel."
+msgstr "מהירות המצביע, הלחצנים והגלגלת."
+
+msgid "Touchpad and Gestures"
+msgstr "משטח מגע ומחוות"
+
+msgid "Tapping, scrolling and gestures."
+msgstr "הקשה, גלילה ומחוות."
+
+msgid "Touchscreen Preferences"
+msgstr "העדפות מסך מגע"
+
+msgid "Scrolling and the on-screen keyboard."
+msgstr "גלילה ומקלדת על המסך."
+
+msgid "Keyboard Preferences"
+msgstr "העדפות מקלדת"
+
+msgid "Layouts, switching between them and key repeat."
+msgstr "פריסות, מעבר ביניהן וחזרת מקשים."
+
+msgid "Other Configurations"
+msgstr "תצורות אחרות"
+
+msgid "Keyboard Shortcut Preferences"
+msgstr "העדפות קיצורי מקלדת"
+
+msgid "Keys for the actions and your own commands."
+msgstr "מקשים לפעולות ולפקודות שלך."
+
+msgid "Search Path Preferences"
+msgstr "העדפות נתיבי חיפוש"
+
+msgid "Extra folders for icons and pictures."
+msgstr "תיקיות נוספות לסמלים ולתמונות."
+
+msgid "Expert User Preferences"
+msgstr "העדפות משתמש מומחה"
+
+msgid "Options for people who know what they are doing."
+msgstr "אפשרויות לאנשים שיודעים מה הם עושים."
+
+msgid "Window Handling"
+msgstr "טיפול בחלונות"
+
+msgid "Window Focus"
+msgstr "מיקוד חלונות"
+
+msgid "Workspace"
+msgstr "סביבת עבודה"
+
+msgid "Hot Corner Shortcut"
+msgstr "פינות חמות"
+
+msgid "Menu"
+msgstr "תפריט"
+
+msgid "Dock"
+msgstr "מעגן"
+
+msgid "Icon"
+msgstr "סמל"
+
+msgid "Appearance"
+msgstr "מראה"
+
+msgid "Font"
+msgstr "גופנים"
+
+msgid "Mouse"
+msgstr "עכבר"
+
+msgid "Touchscreen"
+msgstr "מסך מגע"
+
+msgid "Keyboard"
+msgstr "מקלדת"
+
+msgid "Keyboard Shortcut"
+msgstr "קיצורי מקלדת"
+
+msgid "Search Path"
+msgstr "נתיבי חיפוש"
+
+msgid "Expert User"
+msgstr "משתמש מומחה"
+
+msgid "Language (every program shows it when saved)"
+msgstr "שפה (כל תוכנית מציגה אותה עם השמירה)"
+
+msgid "Language"
+msgstr "שפה"
+
+msgid "...do not cover the dock"
+msgstr "...לא לכסות את המעגן"
+
+msgid "When maximizing"
+msgstr "בעת הגדלה"
+
+msgid "...do not cover the icons"
+msgstr "...לא לכסות את הסמלים"
+
+msgid "Snap to the edges: halves, corners: quarters, top: maximized"
+msgstr "הצמדה לקצוות: חצאים, פינות: רבעים, למעלה: מוגדל"
+
+msgid "When dragging"
+msgstr "בעת גרירה"
+
+msgid "Space between snapped windows"
+msgstr "רווח בין חלונות מוצמדים"
+
+msgid "Place new windows"
+msgstr "מיקום חלונות חדשים"
+
+msgid "New windows"
+msgstr "חלונות חדשים"
+
+msgid "Placing starts at"
+msgstr "המיקום מתחיל ב־"
+
+msgid "Open them on the monitor"
+msgstr "לפתוח אותם בצג"
+
+msgid "Position of the workspace name"
+msgstr "מיקום שם סביבת העבודה"
+
+msgid "Workspace Name Display"
+msgstr "הצגת שם סביבת העבודה"
+
+msgid "The window list shows"
+msgstr "רשימת החלונות מציגה"
+
+msgid "Window List"
+msgstr "רשימת החלונות"
+
+msgid "Longest entry"
+msgstr "הרשומה הארוכה ביותר"
+
+msgid "Mark the docked applications that run"
+msgstr "סימון היישומים המעוגנים שפועלים"
+
+msgid "Docked applications"
+msgstr "יישומים מעוגנים"
+
+msgid "Show the arrows of icons out of sight"
+msgstr "הצגת החצים של סמלים שמחוץ לתצוגה"
+
+msgid "How the arrows show"
+msgstr "איך החצים מוצגים"
+
+msgid "Animations (windows to their icons, icons sliding, pieces flying)"
+msgstr "הנפשות (חלונות אל הסמלים שלהם, סמלים מחליקים, חלקים עפים)"
+
+msgid "Animations"
+msgstr "הנפשות"
+
+msgid "Superfluous (an icon removed from the dock explodes)"
+msgstr "מיותר (סמל שמוסר מהמעגן מתפוצץ)"
+
+msgid "An icon removed from the dock (with Superfluous)"
+msgstr "סמל שמוסר מהמעגן (עם מיותר)"
+
+msgid "Icon speed (sliding, docks in and out, windows to icons)"
+msgstr "מהירות הסמלים (החלקה, מעגנים נכנסים ויוצאים, חלונות לסמלים)"
+
+msgid "Shade speed (a window rolled up)"
+msgstr "מהירות הגלילה למעלה (חלון מגולגל)"
+
+msgid "Wrap to the first workspace after the last one"
+msgstr "חזרה לסביבת העבודה הראשונה אחרי האחרונה"
+
+msgid "Workspaces"
+msgstr "סביבות עבודה"
+
+msgid "Make a new workspace past the last one"
+msgstr "יצירת סביבת עבודה חדשה אחרי האחרונה"
+
+msgid "Do not change workspace dragging windows to the edge"
+msgstr "לא להחליף סביבת עבודה בגרירת חלונות לקצה"
+
+msgid "Start on the workspace last left (otherwise on the first)"
+msgstr "להתחיל בסביבת העבודה האחרונה (אחרת בראשונה)"
+
+msgid "Applications dock"
+msgstr "מעגן היישומים"
+
+msgid "Showing"
+msgstr "תצוגה"
+
+msgid "Workspaces dock (the Clip)"
+msgstr "מעגן סביבות העבודה (ה־Clip)"
+
+msgid "A hidden dock shows after"
+msgstr "מעגן מוסתר מופיע אחרי"
+
+msgid "and hides again after"
+msgstr "ומוסתר שוב אחרי"
+
+msgid "Applications dock on the monitor"
+msgstr "מעגן היישומים בצג"
+
+msgid "Monitor"
+msgstr "צג"
+
+msgid "Workspaces dock on the monitor"
+msgstr "מעגן סביבות העבודה בצג"
+
+msgid "No workspaces dock (the Clip)"
+msgstr "ללא מעגן סביבות עבודה (ה־Clip)"
+
+msgid "Workspaces dock"
+msgstr "מעגן סביבות העבודה"
+
+msgid "A dark line around the application icons (light themes)"
+msgstr "קו כהה סביב סמלי היישומים (ערכות נושא בהירות)"
+
+msgid "An icon bounces when its application starts"
+msgstr "סמל קופץ כשהיישום שלו מופעל"
+
+msgid "Its icon"
+msgstr "הסמל שלו"
+
+msgid "Show the workspace name on it"
+msgstr "הצגת שם סביבת העבודה עליו"
+
+msgid "Dynamic workspaces (made and removed as needed)"
+msgstr "סביבות עבודה דינמיות (נוצרות ומוסרות לפי הצורך)"
+
+msgid "Miniaturizing: a window goes to its icon as"
+msgstr "מזעור: חלון הולך אל הסמל שלו כ־"
+
+msgid "New windows grow from their middle"
+msgstr "חלונות חדשים גדלים מהמרכז שלהם"
+
+msgid "Size of the icons"
+msgstr "גודל הסמלים"
+
+msgid "Icon yard"
+msgstr "חצר הסמלים"
+
+msgid "No sounds"
+msgstr "ללא צלילים"
+
+msgid "Sounds"
+msgstr "צלילים"
+
+msgid "Sound theme"
+msgstr "ערכת צלילים"
+
+msgid "Open programs (not in a dock) line up from the"
+msgstr "תוכניות פתוחות (שלא במעגן) מסתדרות מ־"
+
+msgid "Workspace background"
+msgstr "רקע סביבת העבודה"
+
+msgid "Interface (every program)"
+msgstr "ממשק (כל תוכנית)"
+
+msgid "System fonts"
+msgstr "גופני המערכת"
+
+msgid "Interface, bold (titles of panels)"
+msgstr "ממשק, מודגש (כותרות של חלוניות)"
+
+msgid "Monospace (terminals)"
+msgstr "רוחב קבוע (מסופים)"
+
+msgid "Window titles"
+msgstr "כותרות חלונות"
+
+msgid "Fonts"
+msgstr "גופנים"
+
+msgid "Main menu titles"
+msgstr "כותרות התפריט הראשי"
+
+msgid "Main menu entries"
+msgstr "רשומות התפריט הראשי"
+
+msgid "Other menu titles (docks, windows)"
+msgstr "כותרות תפריטים אחרים (מעגנים, חלונות)"
+
+msgid "Other menu entries (docks, windows)"
+msgstr "רשומות תפריטים אחרים (מעגנים, חלונות)"
+
+msgid "Workspace name (when it changes)"
+msgstr "שם סביבת העבודה (כשהיא מתחלפת)"
+
+msgid "Other elements"
+msgstr "רכיבים אחרים"
+
+msgid "Window switcher (Alt+Tab) title"
+msgstr "כותרת מחליף החלונות (Alt+Tab)"
+
+msgid "Workspace map names"
+msgstr "שמות במפת סביבות העבודה"
+
+msgid "Position and size while moving"
+msgstr "מיקום וגודל בזמן הזזה"
+
+msgid "Speed (2 the usual)"
+msgstr "מהירות (2 הרגילה)"
+
+msgid "Pointer"
+msgstr "סמן"
+
+msgid "Acceleration"
+msgstr "האצה"
+
+msgid "Double click"
+msgstr "לחיצה כפולה"
+
+msgid "Left handed (the buttons swapped)"
+msgstr "שמאלי (הכפתורים מוחלפים)"
+
+msgid "Natural scrolling (the content follows the wheel)"
+msgstr "גלילה טבעית (התוכן עוקב אחרי הגלגלת)"
+
+msgid "Both buttons together are the middle one"
+msgstr "שני הכפתורים יחד הם האמצעי"
+
+msgid "Key held to move windows with the mouse (Mod)"
+msgstr "מקש מוחזק להזזת חלונות עם העכבר (Mod)"
+
+msgid "Moving windows"
+msgstr "הזזת חלונות"
+
+msgid "Left button"
+msgstr "הכפתור השמאלי"
+
+msgid "Buttons on the desktop"
+msgstr "כפתורים על שולחן העבודה"
+
+msgid "Middle button"
+msgstr "הכפתור האמצעי"
+
+msgid "Right button"
+msgstr "הכפתור הימני"
+
+msgid "Backward button"
+msgstr "כפתור אחורה"
+
+msgid "Forward button"
+msgstr "כפתור קדימה"
+
+msgid "The buttons and the wheel do nothing on the desktop"
+msgstr "הכפתורים והגלגלת לא עושים דבר על שולחן העבודה"
+
+msgid "Wheel"
+msgstr "גלגלת"
+
+msgid "Wheel on the desktop"
+msgstr "הגלגלת על שולחן העבודה"
+
+msgid "Wheel tilted"
+msgstr "הטיית הגלגלת"
+
+msgid "Touchpad"
+msgstr "משטח מגע"
+
+msgid "Tap to click (two fingers: right, three: middle)"
+msgstr "הקשה כלחיצה (שתי אצבעות: ימני, שלוש: אמצעי)"
+
+msgid "Tap, then touch again and move to drag"
+msgstr "הקשה, ואז נגיעה נוספת והזזה כדי לגרור"
+
+msgid "Lifting the finger while dragging does not drop"
+msgstr "הרמת האצבע בזמן גרירה לא משחררת"
+
+msgid "Off while typing"
+msgstr "כבוי בזמן הקלדה"
+
+msgid "Natural scrolling (the content follows the fingers)"
+msgstr "גלילה טבעית (התוכן עוקב אחרי האצבעות)"
+
+msgid "Scrolling and clicking"
+msgstr "גלילה ולחיצה"
+
+msgid "Scroll with"
+msgstr "גלילה עם"
+
+msgid "Right click by pressing"
+msgstr "לחיצה ימנית בלחיצה על"
+
+msgid "Three fingers sideways"
+msgstr "שלוש אצבעות הצידה"
+
+msgid "Gestures"
+msgstr "מחוות"
+
+msgid "Three fingers up"
+msgstr "שלוש אצבעות למעלה"
+
+msgid "Three fingers down"
+msgstr "שלוש אצבעות למטה"
+
+msgid "Four fingers sideways"
+msgstr "ארבע אצבעות הצידה"
+
+msgid "Pinch in"
+msgstr "צביטה פנימה"
+
+msgid "Pinch out"
+msgstr "צביטה החוצה"
+
+msgid "Dragging and two fingers scroll"
+msgstr "גרירה ושתי אצבעות גוללות"
+
+msgid "Scrolling"
+msgstr "גלילה"
+
+msgid "Hold a dock or its icons before they move"
+msgstr "להחזיק מעגן או את סמליו לפני שהם זזים"
+
+msgid "Docks"
+msgstr "מעגנים"
+
+msgid "Show the virtual keyboard"
+msgstr "הצגת המקלדת הווירטואלית"
+
+msgid "Virtual keyboard"
+msgstr "מקלדת וירטואלית"
+
+msgid "Where it shows"
+msgstr "היכן היא מוצגת"
+
+msgid "How it comes and goes"
+msgstr "איך היא מופיעה ונעלמת"
+
+msgid "Its keys"
+msgstr "המקשים שלה"
+
+msgid "Layouts"
+msgstr "פריסות"
+
+msgid "Layout"
+msgstr "פריסה"
+
+msgid "Variants"
+msgstr "גרסאות"
+
+msgid "Model"
+msgstr "דגם"
+
+msgid "Options"
+msgstr "אפשרויות"
+
+msgid "Delay before repeating"
+msgstr "השהיה לפני חזרה"
+
+msgid "Key repeat"
+msgstr "חזרת מקשים"
+
+msgid "Repeats a second"
+msgstr "חזרות בשנייה"
+
+msgid "Do not confirm killing applications"
+msgstr "לא לבקש אישור להריגת יישומים"
+
+msgid "Expert options"
+msgstr "אפשרויות מומחה"
+
+msgid "Open applications menu"
+msgstr "פתיחת תפריט היישומים"
+
+msgid "Open window list menu"
+msgstr "פתיחת תפריט רשימת החלונות"
+
+msgid "Open window commands menu"
+msgstr "פתיחת תפריט פקודות החלון"
+
+msgid "Miniaturize active window"
+msgstr "מזעור החלון הפעיל"
+
+msgid "Hide active application"
+msgstr "הסתרת היישום הפעיל"
+
+msgid "Maximize active window"
+msgstr "הגדלת החלון הפעיל"
+
+msgid "Shade active window"
+msgstr "גלילת החלון הפעיל למעלה"
+
+msgid "Close active window"
+msgstr "סגירת החלון הפעיל"
+
+msgid "Move/Resize active window"
+msgstr "הזזה/שינוי גודל של החלון הפעיל"
+
+msgid "Select active window"
+msgstr "בחירת החלון הפעיל"
+
+msgid "Open the workspace map"
+msgstr "פתיחת מפת סביבות העבודה"
+
+msgid "Switch to next workspace"
+msgstr "מעבר לסביבת העבודה הבאה"
+
+msgid "Switch to previous workspace"
+msgstr "מעבר לסביבת העבודה הקודמת"
+
+msgid "Move window to next workspace"
+msgstr "העברת החלון לסביבת העבודה הבאה"
+
+msgid "Move window to previous workspace"
+msgstr "העברת החלון לסביבת העבודה הקודמת"
+
+msgid "Switch to workspace 1"
+msgstr "מעבר לסביבת עבודה 1"
+
+msgid "Switch to workspace 2"
+msgstr "מעבר לסביבת עבודה 2"
+
+msgid "Switch to workspace 3"
+msgstr "מעבר לסביבת עבודה 3"
+
+msgid "Switch to workspace 4"
+msgstr "מעבר לסביבת עבודה 4"
+
+msgid "Switch to workspace 5"
+msgstr "מעבר לסביבת עבודה 5"
+
+msgid "Switch to workspace 6"
+msgstr "מעבר לסביבת עבודה 6"
+
+msgid "Switch to workspace 7"
+msgstr "מעבר לסביבת עבודה 7"
+
+msgid "Switch to workspace 8"
+msgstr "מעבר לסביבת עבודה 8"
+
+msgid "Switch to workspace 9"
+msgstr "מעבר לסביבת עבודה 9"
+
+msgid "Switch to workspace 10"
+msgstr "מעבר לסביבת עבודה 10"
+
+msgid "Move window to workspace 1"
+msgstr "העברת החלון לסביבת עבודה 1"
+
+msgid "Move window to workspace 2"
+msgstr "העברת החלון לסביבת עבודה 2"
+
+msgid "Move window to workspace 3"
+msgstr "העברת החלון לסביבת עבודה 3"
+
+msgid "Move window to workspace 4"
+msgstr "העברת החלון לסביבת עבודה 4"
+
+msgid "Move window to workspace 5"
+msgstr "העברת החלון לסביבת עבודה 5"
+
+msgid "Move window to workspace 6"
+msgstr "העברת החלון לסביבת עבודה 6"
+
+msgid "Move window to workspace 7"
+msgstr "העברת החלון לסביבת עבודה 7"
+
+msgid "Move window to workspace 8"
+msgstr "העברת החלון לסביבת עבודה 8"
+
+msgid "Move window to workspace 9"
+msgstr "העברת החלון לסביבת עבודה 9"
+
+msgid "Move window to workspace 10"
+msgstr "העברת החלון לסביבת עבודה 10"
+
+msgid "The icon yard"
+msgstr "חצר הסמלים"
+
+msgid "The workspace map shows what the windows show"
+msgstr "מפת סביבות העבודה מציגה את מה שהחלונות מציגים"
+
+msgid "Frame every window, even those that draw their own title bar"
+msgstr "מסגרת לכל חלון, גם לאלה שמציירים פס כותרת משלהם"
+
+msgid "Raise active window"
+msgstr "הרמת החלון הפעיל"
+
+msgid "Lower active window"
+msgstr "הורדת החלון הפעיל"
+
+msgid "Raise/Lower active window"
+msgstr "הרמה/הורדה של החלון הפעיל"
+
+msgid "Keep active window on top"
+msgstr "החלון הפעיל תמיד למעלה"
+
+msgid "Keep active window at bottom"
+msgstr "החלון הפעיל תמיד למטה"
+
+msgid "Make active window omnipresent"
+msgstr "החלון הפעיל בכל סביבות העבודה"
+
+msgid "Focus next window"
+msgstr "מיקוד החלון הבא"
+
+msgid "Focus previous window"
+msgstr "מיקוד החלון הקודם"
+
+msgid "Focus the window to the left"
+msgstr "מיקוד החלון שמשמאל"
+
+msgid "Focus the window to the right"
+msgstr "מיקוד החלון שמימין"
+
+msgid "Focus the window above"
+msgstr "מיקוד החלון שמעל"
+
+msgid "Focus the window below"
+msgstr "מיקוד החלון שמתחת"
+
+msgid "Maximize active window horizontally"
+msgstr "הגדלת החלון הפעיל לרוחב"
+
+msgid "Maximize active window vertically"
+msgstr "הגדלת החלון הפעיל לגובה"
+
+msgid "Maximize active window left half"
+msgstr "הגדלת החלון הפעיל לחצי השמאלי"
+
+msgid "Maximize active window right half"
+msgstr "הגדלת החלון הפעיל לחצי הימני"
+
+msgid "Maximize active window top half"
+msgstr "הגדלת החלון הפעיל לחצי העליון"
+
+msgid "Maximize active window bottom half"
+msgstr "הגדלת החלון הפעיל לחצי התחתון"
+
+msgid "Maximize active window top left corner"
+msgstr "הגדלת החלון הפעיל לפינה השמאלית העליונה"
+
+msgid "Maximize active window top right corner"
+msgstr "הגדלת החלון הפעיל לפינה הימנית העליונה"
+
+msgid "Maximize active window bottom left corner"
+msgstr "הגדלת החלון הפעיל לפינה השמאלית התחתונה"
+
+msgid "Maximize active window bottom right corner"
+msgstr "הגדלת החלון הפעיל לפינה הימנית התחתונה"
+
+msgid "Maximus: tiled maximization"
+msgstr "Maximus: הגדלה בריצוף"
+
+msgid "Center active window"
+msgstr "מרכוז החלון הפעיל"
+
+msgid "Hide other applications"
+msgstr "הסתרת יישומים אחרים"
+
+msgid "Miniaturize all windows"
+msgstr "מזעור כל החלונות"
+
+msgid "Launch new instance of application"
+msgstr "הפעלת מופע חדש של היישום"
+
+msgid "Switch to last used workspace"
+msgstr "מעבר לסביבת העבודה האחרונה שבשימוש"
+
+msgid "Move window to last used workspace"
+msgstr "העברת החלון לסביבת העבודה האחרונה שבשימוש"
+
+msgid "Move window to the next monitor"
+msgstr "העברת החלון לצג הבא"
+
+msgid "Move window to the previous monitor"
+msgstr "העברת החלון לצג הקודם"
+
+msgid "Switch to the next monitor"
+msgstr "מעבר לצג הבא"
+
+msgid "Raise/Lower the Dock"
+msgstr "הרמה/הורדה של המעגן"
+
+msgid "Raise/Lower the Clip"
+msgstr "הרמה/הורדה של ה־Clip"
+
+msgid "Shortcut for window 1"
+msgstr "קיצור לחלון 1"
+
+msgid "Shortcut for window 2"
+msgstr "קיצור לחלון 2"
+
+msgid "Shortcut for window 3"
+msgstr "קיצור לחלון 3"
+
+msgid "Shortcut for window 4"
+msgstr "קיצור לחלון 4"
+
+msgid "Shortcut for window 5"
+msgstr "קיצור לחלון 5"
+
+msgid "Shortcut for window 6"
+msgstr "קיצור לחלון 6"
+
+msgid "Shortcut for window 7"
+msgstr "קיצור לחלון 7"
+
+msgid "Shortcut for window 8"
+msgstr "קיצור לחלון 8"
+
+msgid "Shortcut for window 9"
+msgstr "קיצור לחלון 9"
+
+msgid "Shortcut for window 10"
+msgstr "קיצור לחלון 10"
+
+msgid "Mark the window (then its key)"
+msgstr "סימון החלון (ואז המקש שלו)"
+
+msgid "Unmark the window"
+msgstr "ביטול סימון החלון"
+
+msgid "Jump to a marked window"
+msgstr "קפיצה לחלון מסומן"
+
+msgid "Bring a marked window here"
+msgstr "הבאת חלון מסומן לכאן"
+
+msgid "Swap with a marked window"
+msgstr "החלפה עם חלון מסומן"
+
+msgid "Run a command"
+msgstr "הרצת פקודה"
+
+msgid "Exit Waymaker"
+msgstr "יציאה מ־Waymaker"
+
+msgid "Switch to the next keyboard layout"
+msgstr "מעבר לפריסת המקלדת הבאה"
+
+msgid "Capture the screen"
+msgstr "צילום המסך"
+
+msgid "Capture the active window"
+msgstr "צילום החלון הפעיל"
+
+msgid "Capture a part of the screen"
+msgstr "צילום חלק מהמסך"
+
+msgid "Input focus"
+msgstr "מיקוד קלט"
+
+msgid "Input Focus Mode"
+msgstr "מצב מיקוד הקלט"
+
+msgid "Raise the window the pointer focused after"
+msgstr "הרמת החלון שהסמן מיקד אחרי"
+
+msgid "Automatic Window Raise Delay"
+msgstr "השהיית ההרמה האוטומטית של חלונות"
+
+msgid "Do not let applications receive the click used to focus windows"
+msgstr "לא לאפשר ליישומים לקבל את הלחיצה שמשמשת למיקוד חלונות"
+
+msgid "Focus"
+msgstr "מיקוד"
+
+msgid "Automatically focus new windows"
+msgstr "מיקוד אוטומטי של חלונות חדשים"
+
+msgid "Raise window when switching focus with keyboard"
+msgstr "הרמת החלון בעת החלפת מיקוד במקלדת"
+
+msgid "Move the window itself (else an outline)"
+msgstr "הזזת החלון עצמו (אחרת קו מתאר)"
+
+msgid "Opaque Move/Resize"
+msgstr "הזזה/שינוי גודל אטומים"
+
+msgid "Resize the window itself (else an outline)"
+msgstr "שינוי גודל החלון עצמו (אחרת קו מתאר)"
+
+msgid "...also by keyboard"
+msgstr "...גם במקלדת"
+
+msgid "Position shown while moving"
+msgstr "המיקום מוצג בזמן הזזה"
+
+msgid "Size shown while resizing"
+msgstr "הגודל מוצג בזמן שינוי גודל"
+
+msgid "Edge resistance"
+msgstr "התנגדות קצוות"
+
+msgid "Edge Resistance"
+msgstr "התנגדות קצוות"
+
+msgid "Attract to the edges instead of resisting"
+msgstr "משיכה אל הקצוות במקום התנגדות"
+
+msgid "Mod+Wheel resizes the window by"
+msgstr "Mod+גלגלת משנה את גודל החלון ב־"
+
+msgid "Mod+Wheel"
+msgstr "Mod+גלגלת"
+
+msgid "Dragging a maximized window"
+msgstr "גרירת חלון מוגדל"
+
+msgid "Enable Hot Corners"
+msgstr "הפעלת פינות חמות"
+
+msgid "Hot Corners"
+msgstr "פינות חמות"
+
+msgid "The pointer rests in the corner"
+msgstr "הסמן נח בפינה"
+
+msgid "The corner is"
+msgstr "הפינה היא"
+
+msgid "The corners of"
+msgstr "הפינות של"
+
+msgid "Actions"
+msgstr "פעולות"
+
+msgid "Hot Corner Actions"
+msgstr "פעולות הפינות החמות"
+
+msgid "No applications dock"
+msgstr "ללא מעגן יישומים"
+
+msgid "Autocollapse: its icons hide after the pointer left"
+msgstr "קיפול אוטומטי: הסמלים שלו מוסתרים אחרי שהסמן עזב"
+
+msgid "Workspaces dock delays"
+msgstr "השהיות מעגן סביבות העבודה"
+
+msgid "Autocollapse: they show after the pointer rests"
+msgstr "קיפול אוטומטי: הם מוצגים אחרי שהסמן נח"
+
+msgid "Raised under the pointer: after"
+msgstr "מורם מתחת לסמן: אחרי"
+
+msgid "Lowered after the pointer left"
+msgstr "מורד אחרי שהסמן עזב"
+
+msgid "Speed"
+msgstr "מהירות"
+
+msgid "Menu Scrolling"
+msgstr "גלילת תפריטים"
+
+msgid "Scroll off-screen menus when the pointer is moved over them"
+msgstr "גלילת תפריטים שמחוץ למסך כשהסמן עובר מעליהם"
+
+msgid "Always open submenus inside the screen, instead of scrolling"
+msgstr "לפתוח תמיד תפריטי משנה בתוך המסך, במקום לגלול"
+
+msgid "Line up a submenu with the top of its menu (else with its entry)"
+msgstr "יישור תפריט משנה לראש התפריט שלו (אחרת לרשומה שלו)"
+
+msgid "Submenu Alignment"
+msgstr "יישור תפריטי משנה"
+
+msgid "Use h/j/k/l keys to select menu options"
+msgstr "שימוש במקשים h/j/k/l לבחירת אפשרויות בתפריט"
+
+msgid "Keyboard and mouse"
+msgstr "מקלדת ועכבר"
+
+msgid "A left or right click on the workspace closes the root menu"
+msgstr "לחיצה שמאלית או ימנית על סביבת העבודה סוגרת את התפריט הראשי"
+
+msgid "A single click starts a docked application (else a double click)"
+msgstr "לחיצה אחת מפעילה יישום מעוגן (אחרת לחיצה כפולה)"
+
+msgid "Docked icons"
+msgstr "סמלים מעוגנים"
+
+msgid "Show a balloon with the whole title of a narrow title bar"
+msgstr "הצגת בועה עם הכותרת המלאה של פס כותרת צר"
+
+msgid "Balloons"
+msgstr "בועות"
+
+msgid "Show a balloon with the name of an application over its icon"
+msgstr "הצגת בועה עם שם היישום מעל הסמל שלו"
+
+msgid "Show balloons with help over the Dock and the Clip"
+msgstr "הצגת בועות עזרה מעל המעגן וה־Clip"
+
+msgid "Bounce the icon of an application asking for attention"
+msgstr "הקפצת הסמל של יישום שמבקש תשומת לב"
+
+msgid "Icon bouncing"
+msgstr "הקפצת סמלים"
+
+msgid "Raise a lowered Dock while its icons bounce"
+msgstr "הרמת מעגן מורד בזמן שהסמלים שלו קופצים"
+
+msgid "Keep free a border along"
+msgstr "השארת שוליים פנויים לאורך"
+
+msgid "Workspace border"
+msgstr "שולי סביבת העבודה"
+
+msgid "Its width"
+msgstr "הרוחב שלהם"
+
+msgid "Cycle all windows from all workspaces"
+msgstr "מעבר בין כל החלונות מכל סביבות העבודה"
+
+msgid "Switching windows"
+msgstr "החלפת חלונות"
+
+msgid "Ignore minimized windows when cycling"
+msgstr "התעלמות מחלונות ממוזערים במעבר"
+
+msgid "Cycle windows only on the monitor under the pointer"
+msgstr "מעבר בין חלונות רק בצג שמתחת לסמן"
+
+msgid "Show the switch panel when cycling windows"
+msgstr "הצגת חלונית ההחלפה בעת מעבר בין חלונות"
+
+msgid "The wheel over a window gives it the focus"
+msgstr "הגלגלת מעל חלון נותנת לו את המיקוד"
+
+msgid "Distance from an edge to begin window snap"
+msgstr "המרחק מקצה שבו מתחילה הצמדת חלון"
+
+msgid "Snapping"
+msgstr "הצמדה"
+
+msgid "Distance from a corner to begin window snap"
+msgstr "המרחק מפינה שבו מתחילה הצמדת חלון"
+
+msgid "Snapping to the top makes the window full screen"
+msgstr "הצמדה למעלה הופכת את החלון למסך מלא"
+
+msgid "Move half-maximized windows between monitors"
+msgstr "הזזת חלונות מוגדלים לחצי בין צגים"
+
+msgid "Half-maximized windows"
+msgstr "חלונות מוגדלים לחצי"
+
+msgid "The opposite half key restores the window"
+msgstr "מקש החצי הנגדי משחזר את החלון"
+
+msgid "Move the pointer with half-maximized windows"
+msgstr "הזזת הסמן יחד עם חלונות מוגדלים לחצי"
+
+
+msgid "Windows"
+msgstr "חלונות"
+
+msgid "Open dialogs in the workspace of their window"
+msgstr "פתיחת דו־שיח בסביבת העבודה של החלון שלהם"
+
+msgid "Show the applications' icons in the window list"
+msgstr "הצגת סמלי היישומים ברשימת החלונות"
+
+msgid "The marks of the applications"
+msgstr "הסימנים של היישומים"
+
+msgid "Running applications"
+msgstr "יישומים פועלים"
+
+msgid "Glow (0: off)"
+msgstr "זוהר (0: כבוי)"
+
+msgid "Wrap the Dock's icons around the screen edges"
+msgstr "גלישת הסמלים של המעגן סביב קצוות המסך"
+
+msgid "Save the session (the running applications) when quitting"
+msgstr "שמירת ההפעלה (היישומים הפועלים) ביציאה"
+
+msgid "Session"
+msgstr "הפעלה"
+
+msgid "Icon search paths"
+msgstr "נתיבי חיפוש סמלים"
+
+msgid "Icon Search Paths"
+msgstr "נתיבי חיפוש סמלים"
+
+msgid "Pixmap search paths"
+msgstr "נתיבי חיפוש תמונות"
+
+msgid "Pixmap Search Paths"
+msgstr "נתיבי חיפוש תמונות"
+
+msgid "Custom shortcuts"
+msgstr "קיצורים מותאמים"
+
+msgid "Theme font"
+msgstr "הגופן של ערכת הנושא"
+
+msgid "pixels"
+msgstr "פיקסלים"
+
+msgid "a second"
+msgstr "בשנייה"
+
+msgid "Default"
+msgstr "ברירת מחדל"
+
+msgid "Left"
+msgstr "שמאלי"
+
+msgid "Middle"
+msgstr "אמצעי"
+
+msgid "Right"
+msgstr "ימני"
+
+msgid "Back"
+msgstr "אחורה"
+
+msgid "Forward"
+msgstr "קדימה"
+
+msgid "Double tap"
+msgstr "הקשה כפולה"
+
+msgid "Left button pressed"
+msgstr "לחיצה על הכפתור השמאלי"
+
+msgid "Middle button pressed"
+msgstr "לחיצה על הכפתור האמצעי"
+
+msgid "Right button pressed"
+msgstr "לחיצה על הכפתור הימני"
+
+msgid "Back button pressed"
+msgstr "לחיצה על כפתור אחורה"
+
+msgid "Forward button pressed"
+msgstr "לחיצה על כפתור קדימה"
+
+msgid "A button pressed"
+msgstr "לחיצה על כפתור"
+
+msgid "Wheel up"
+msgstr "גלגלת למעלה"
+
+msgid "Wheel down"
+msgstr "גלגלת למטה"
+
+msgid "Wheel left"
+msgstr "גלגלת שמאלה"
+
+msgid "Wheel right"
+msgstr "גלגלת ימינה"
+
+msgid "Scrolling up"
+msgstr "גלילה למעלה"
+
+msgid "Scrolling down"
+msgstr "גלילה למטה"
+
+msgid "Scrolling left"
+msgstr "גלילה שמאלה"
+
+msgid "Scrolling right"
+msgstr "גלילה ימינה"
+
+msgid "Double tap on the target (within %ld ms)"
+msgstr "הקשה כפולה על המטרה (בתוך %ld מ״ש)"
+
+msgid "Double tap (within %ld ms)"
+msgstr "הקשה כפולה (בתוך %ld מ״ש)"
+
+msgid "Double click on the target (within %ld ms)"
+msgstr "לחיצה כפולה על המטרה (בתוך %ld מ״ש)"
+
+msgid "Double click (within %ld ms)"
+msgstr "לחיצה כפולה (בתוך %ld מ״ש)"
+
+msgid "Tap"
+msgstr "הקשה"
+
+msgid "Try it"
+msgstr "נסו זאת"
+
+msgid "Click, double click, turn the wheel in the box."
+msgstr "לחיצה, לחיצה כפולה, סיבוב הגלגלת בתיבה."
+
+msgid "Tap, double tap, scroll with the fingers in the box."
+msgstr "הקשה, הקשה כפולה, גלילה באצבעות בתיבה."
+
+msgid "Tap and double tap the box; touch the field to type."
+msgstr "הקשה והקשה כפולה על התיבה; נגיעה בשדה כדי להקליד."
+
+msgid "Show the Keyboard"
+msgstr "הצגת המקלדת"
+
+msgid "Top right corner"
+msgstr "הפינה הימנית העליונה"
+
+msgid "Bottom left corner"
+msgstr "הפינה השמאלית התחתונה"
+
+msgid "Bottom right corner"
+msgstr "הפינה הימנית התחתונה"
+
+msgid "Nothing"
+msgstr "כלום"
+
+msgid "Workspace map"
+msgstr "מפת סביבות העבודה"
+
+msgid "Window list"
+msgstr "רשימת החלונות"
+
+msgid "Workspaces menu"
+msgstr "תפריט סביבות העבודה"
+
+msgid "Show all windows"
+msgstr "הצגת כל החלונות"
+
+msgid "Hide the other applications"
+msgstr "הסתרת היישומים האחרים"
+
+msgid "Run a command..."
+msgstr "הרצת פקודה..."
+
+msgid "Add"
+msgstr "הוספה"
+
+msgid "Remove"
+msgstr "הסרה"
+
+msgid "Title bar of the focused window"
+msgstr "פס הכותרת של החלון הממוקד"
+
+msgid "Title bar of the other windows"
+msgstr "פס הכותרת של החלונות האחרים"
+
+msgid "Title bar of the window of a focused dialog"
+msgstr "פס הכותרת של חלון של דו־שיח ממוקד"
+
+msgid "Resize bar"
+msgstr "פס שינוי הגודל"
+
+msgid "Title of the menus"
+msgstr "כותרת התפריטים"
+
+msgid "Entries of the menus"
+msgstr "רשומות התפריטים"
+
+msgid "Icons (the Dock, the yard)"
+msgstr "סמלים (המעגן, החצר)"
+
+msgid "The theme's"
+msgstr "של ערכת הנושא"
+
+msgid "Solid"
+msgstr "אחיד"
+
+msgid "Horizontal gradient"
+msgstr "מדרג אופקי"
+
+msgid "Vertical gradient"
+msgstr "מדרג אנכי"
+
+msgid "Diagonal gradient"
+msgstr "מדרג אלכסוני"
+
+msgid "Image, scaled"
+msgstr "תמונה, מותאמת"
+
+msgid "Image, tiled"
+msgstr "תמונה, פרוסה"
+
+msgid "Title of the focused window"
+msgstr "כותרת החלון הממוקד"
+
+msgid "Title of the other windows"
+msgstr "כותרת החלונות האחרים"
+
+msgid "Title of the window of a focused dialog"
+msgstr "כותרת חלון של דו־שיח ממוקד"
+
+msgid "Entries that cannot be chosen"
+msgstr "רשומות שאי אפשר לבחור"
+
+msgid "The chosen entry"
+msgstr "הרשומה הנבחרת"
+
+msgid "Text of the chosen entry"
+msgstr "טקסט הרשומה הנבחרת"
+
+msgid "Line around the frames"
+msgstr "קו סביב המסגרות"
+
+msgid "...of the focused window"
+msgstr "...של החלון הממוקד"
+
+msgid "...of the selected windows"
+msgstr "...של החלונות הנבחרים"
+
+msgid "A texture of the theme of another kind: kept until changed"
+msgstr "מרקם של ערכת הנושא מסוג אחר: נשמר עד שישונה"
+
+msgid "Texture Image"
+msgstr "תמונת מרקם"
+
+msgid "Textures"
+msgstr "מרקמים"
+
+msgid "Element"
+msgstr "רכיב"
+
+msgid "Texture"
+msgstr "מרקם"
+
+msgid "Colors"
+msgstr "צבעים"
+
+msgid "Image"
+msgstr "תמונה"
+
+msgid "Browse..."
+msgstr "עיון..."
+
+msgid "Menus"
+msgstr "תפריטים"
+
+msgid "Each entry its texture"
+msgstr "לכל רשומה מרקם משלה"
+
+msgid "One texture for all"
+msgstr "מרקם אחד לכולן"
+
+msgid "Flat"
+msgstr "שטוח"
+
+msgid "Your layouts (the first one at the start)"
+msgstr "הפריסות שלך (הראשונה בהתחלה)"
+
+msgid "Move Up"
+msgstr "הזזה למעלה"
+
+msgid "Variant"
+msgstr "גרסה"
+
+msgid "Add a layout"
+msgstr "הוספת פריסה"
+
+msgid "The system's"
+msgstr "של המערכת"
+
+msgid "Switch layouts with"
+msgstr "החלפת פריסות עם"
+
+msgid "Compose key"
+msgstr "מקש Compose"
+
+msgid "Open the workspaces menu"
+msgstr "פתיחת תפריט סביבות העבודה"
+
+msgid "Show all"
+msgstr "הצגת הכול"
+
+msgid "Suspend"
+msgstr "השהיה"
+
+msgid "Hibernate"
+msgstr "תרדמה"
+
+msgid "Reboot"
+msgstr "הפעלה מחדש"
+
+msgid "Power off"
+msgstr "כיבוי"
+
+msgid "All shortcuts"
+msgstr "כל הקיצורים"
+
+msgid "Windows: focus, stacking, state"
+msgstr "חלונות: מיקוד, ערימה, מצב"
+
+msgid "Windows: maximize and place"
+msgstr "חלונות: הגדלה ומיקום"
+
+msgid "Window shortcuts and marks"
+msgstr "קיצורי חלונות וסימונים"
+
+msgid "Applications, docks and session"
+msgstr "יישומים, מעגנים והפעלה"
+
+msgid "Custom shortcut"
+msgstr "קיצור מותאם"
+
+msgid "Also the key of \"%s\": only one of them runs."
+msgstr "גם המקש של \"%s\": רק אחד מהם יפעל."
+
+msgid "Capture"
+msgstr "לכידה"
+
+msgid "Cancel"
+msgstr "ביטול"
+
+msgid "Press the key..."
+msgstr "לחצו על המקש..."
+
+msgid "New shortcut"
+msgstr "קיצור חדש"
+
+msgid "Shortcut"
+msgstr "קיצור"
+
+msgid "Clear"
+msgstr "ניקוי"
+
+msgid "Name (custom shortcuts)"
+msgstr "שם (קיצורים מותאמים)"
+
+msgid "Action"
+msgstr "פעולה"
+
+msgid "Command"
+msgstr "פקודה"
+
+msgid "Capture, then press the key (Waymaker's own keys too). Mod is the modifier of the session: Super, or Alt in another desktop. None: no key. Default puts back the key it came with. A sign before a shortcut: another has its key too. Add makes a shortcut of your own: a command, or one of Waymaker's actions."
+msgstr "יש ללחוץ על לכידה ואז על המקש (גם המקשים של Waymaker עצמו). Mod הוא מקש השינוי של ההפעלה: Super, או Alt בשולחן עבודה אחר. ללא: אין מקש. הוספה יוצרת קיצור משלך: פקודה, או אחת מהפעולות של Waymaker. ברירת מחדל מחזירה את המקש המקורי. סימן לפני קיצור: לקיצור אחר יש אותו מקש."
+
+msgid "Zoom"
+msgstr "זום"
+
+msgid "Stretch"
+msgstr "מתיחה"
+
+msgid "Tile"
+msgstr "פריסה"
+
+msgid "Fit"
+msgstr "התאמה"
+
+msgid "(cannot be read)"
+msgstr "(לא ניתן לקריאה)"
+
+msgid "Add Picture"
+msgstr "הוספת תמונה"
+
+msgid "Style"
+msgstr "סגנון"
+
+msgid "Dark"
+msgstr "כהה"
+
+msgid "Background"
+msgstr "רקע"
+
+msgid "Add Picture..."
+msgstr "הוספת תמונה..."
+
+msgid "Color"
+msgstr "צבע"
+
+msgid "Icon Chooser"
+msgstr "בחירת סמל"
+
+msgid "Click to choose another icon"
+msgstr "לחיצה לבחירת סמל אחר"
+
+msgid "Applications"
+msgstr "יישומים"
+
+msgid "Terminal"
+msgstr "מסוף"
+
+msgid "Exit"
+msgstr "יציאה"
+
+msgid "Power Off"
+msgstr "כיבוי"
+
+msgid "New Submenu"
+msgstr "תפריט משנה חדש"
+
+msgid "New Entry"
+msgstr "רשומה חדשה"
+
+msgid "Applications Menu"
+msgstr "תפריט היישומים"
+
+msgid "The change could not be written (see the files in ~/.config/menus and ~/.local/share)."
+msgstr "לא ניתן היה לכתוב את השינוי (ראו את הקבצים ב־‎~/.config/menus וב־‎~/.local/share)."
+
+msgid "OK"
+msgstr "אישור"
+
+msgid "New Menu"
+msgstr "תפריט חדש"
+
+msgid "New Item"
+msgstr "פריט חדש"
+
+msgid "Delete \"%s\"? The menu goes with what is in it."
+msgstr "למחוק את \"%s\"? התפריט נמחק עם כל מה שבתוכו."
+
+msgid "Delete \"%s\"? It goes from every menu (Restore System Configuration brings it back)."
+msgstr "למחוק את \"%s\"? הוא יוסר מכל תפריט (שחזור תצורת המערכת מחזיר אותו)."
+
+msgid "Delete"
+msgstr "מחיקה"
+
+msgid "Restore System Configuration"
+msgstr "שחזור תצורת המערכת"
+
+msgid "Every change to the applications menu, by WPrefs, alacarte or menulibre, is undone."
+msgstr "כל שינוי בתפריט היישומים, על ידי WPrefs,‏ alacarte או menulibre, יבוטל."
+
+msgid "Restore"
+msgstr "שחזור"
+
+msgid "Application"
+msgstr "יישום"
+
+msgid "Show in the menu"
+msgstr "הצגה בתפריט"
+
+msgid "Name"
+msgstr "שם"
+
+msgid "Browse"
+msgstr "עיון"
+
+msgid "Comment"
+msgstr "הערה"
+
+msgid "Launch in a terminal"
+msgstr "הפעלה במסוף"
+
+msgid "In menu"
+msgstr "בתפריט"
+
+msgid "Revert"
+msgstr "שחזור"
+
+msgid "Apply"
+msgstr "החלה"
+
+msgid "The applications menu: written at once to ~/.config/menus, shared with alacarte and menulibre."
+msgstr "תפריט היישומים: נכתב מיד אל ‎~/.config/menus, משותף עם alacarte ו־menulibre."
+
+msgid "Separator"
+msgstr "מפריד"
+
+msgid "Restore Applications"
+msgstr "שחזור היישומים"
+
+msgid "Entry"
+msgstr "רשומה"
+
+msgid "Title"
+msgstr "כותרת"
+
+msgid "Parameter"
+msgstr "פרמטר"
+
+msgid "The root menu: saved to WMRootMenu with Save. Drag entries to move them."
+msgstr "התפריט הראשי: נשמר ל־WMRootMenu בלחיצה על שמירה. גררו רשומות כדי להזיז אותן."
+
+msgid "Following the desktop"
+msgstr "לפי שולחן העבודה"
+
+msgid "GTK themes"
+msgstr "ערכות GTK"
+
+msgid "KDE color schemes"
+msgstr "ערכות צבעים של KDE"
+
+msgid "Window Maker themes"
+msgstr "ערכות Window Maker"
+
+msgid "In use"
+msgstr "בשימוש"
+
+msgid "Focused Window"
+msgstr "חלון ממוקד"
+
+msgid "Unfocused Window"
+msgstr "חלון לא ממוקד"
+
+msgid "Landscape"
+msgstr "לרוחב"
+
+msgid "Portrait Left"
+msgstr "לאורך שמאלה"
+
+msgid "Landscape (Flipped)"
+msgstr "לרוחב (הפוך)"
+
+msgid "Portrait Right"
+msgstr "לאורך ימינה"
+
+msgid "%s (not connected)"
+msgstr "%s (לא מחובר)"
+
+msgid "No monitors to show: Waymaker does not run here"
+msgstr "אין צגים להצגה: Waymaker אינו פועל כאן"
+
+msgid "As the window it is in"
+msgstr "כמו החלון שבו הוא נמצא"
+
+msgid "Settings changes will revert in %d seconds."
+msgstr "שינויי ההגדרות יבוטלו בעוד %d שניות."
+
+msgid "Keep these display settings?"
+msgstr "לשמור את הגדרות התצוגה האלה?"
+
+msgid "Keep Changes"
+msgstr "שמירת השינויים"
+
+msgid "Revert Settings"
+msgstr "ביטול ההגדרות"
+
+msgid "Display"
+msgstr "תצוגה"
+
+msgid "Use this display"
+msgstr "שימוש בתצוגה זו"
+
+msgid "Primary display (the Dock, fullscreen games)"
+msgstr "תצוגה ראשית (המעגן, משחקים במסך מלא)"
+
+msgid "Orientation"
+msgstr "כיוון"
+
+msgid "Resolution"
+msgstr "רזולוציה"
+
+msgid "Refresh Rate"
+msgstr "קצב רענון"
+
+msgid "Scale"
+msgstr "קנה מידה"
+
+msgid "Waymaker Preferences"
+msgstr "העדפות Waymaker"
+
+msgid "Balloon Help"
+msgstr "בועות עזרה"
+
+msgid "Revert Page"
+msgstr "שחזור העמוד"
+
+msgid "Revert All"
+msgstr "שחזור הכול"
+
+msgid "Save"
+msgstr "שמירה"
+
+msgid "Close"
+msgstr "סגירה"
+
+msgid "Light or dark style and the desktop background."
+msgstr "סגנון בהיר או כהה ורקע שולחן העבודה."
+
+msgid "Choose and apply a theme."
+msgstr "בחירת ערכת נושא והחלתה."
+
+msgid "Style and Background"
+msgstr "סגנון ורקע"
+
+msgid "The color of the background around the picture, or the whole of it without one: click to choose it."
+msgstr "צבע הרקע סביב התמונה, או של כולו בלי תמונה: לחצו כדי לבחור."
+
+msgid "Desktop"
+msgstr "שולחן עבודה"
+
+msgid "Behavior"
+msgstr "התנהגות"
+
+msgid "Switching Windows"
+msgstr "מעבר בין חלונות"
+
+msgid "Alt+Tab: which windows and how they show."
+msgstr "Alt+Tab: אילו חלונות וכיצד הם מוצגים."
+
+msgid "alt tab cycle switch panel minimized monitor expert advanced"
+msgstr "alt tab מעבר החלפה לוח ממוזערים צג מומחה מתקדם"
+
+msgid "Session Preferences"
+msgstr "העדפות הפעלה"
+
+
+
+
+
+msgid "System"
+msgstr "מערכת"
+
+msgid "Title bar and frame"
+msgstr "שורת כותרת ומסגרת"
+
+msgid "Devices"
+msgstr "התקנים"
+
+msgid "Volume, devices and the sounds of the session."
+msgstr "עוצמה, התקנים וצלילי ההפעלה."
+
+msgid "audio sound theme events beep mute volume output input speakers headphones microphone device balance level profile configuration test over-amplification applications programs"
+msgstr "שמע צליל ערכת אירועים צפצוף השתקה עוצמה פלט קלט רמקולים אוזניות מיקרופון התקן איזון רמה פרופיל תצורה בדיקה הגברת־יתר יישומים תוכניות"
+
+
+
+msgid "Over-amplification: the volume up to 150% (the sound may distort)"
+msgstr "הגברת־יתר: עוצמה עד 150% (הצליל עלול להתעוות)"
+
+msgid "When the power button is pressed"
+msgstr "בלחיצה על לחצן ההפעלה"
+
+msgid "Power button"
+msgstr "לחצן ההפעלה"
+
+msgid "Ask: power off or reboot"
+msgstr "לשאול: כיבוי או הפעלה מחדש"
+
+msgid "What the system is set to do"
+msgstr "מה שהמערכת מוגדרת לעשות"
+
+msgid "No output device"
+msgstr "אין התקן פלט"
+
+msgid "No input device"
+msgstr "אין התקן קלט"
+
+msgid "Output"
+msgstr "פלט"
+
+msgid "Input"
+msgstr "קלט"
+
+msgid "Output device"
+msgstr "התקן פלט"
+
+msgid "Input device"
+msgstr "התקן קלט"
+
+msgid "Configuration"
+msgstr "תצורה"
+
+msgid "Volume"
+msgstr "עוצמה"
+
+msgid "Mute"
+msgstr "השתקה"
+
+msgid "Test"
+msgstr "בדיקה"
+
+msgid "Each speaker says where it is, one after the other."
+msgstr "כל רמקול אומר היכן הוא, אחד אחרי השני."
+
+msgid "Balance"
+msgstr "איזון"
+
+msgid "Input level"
+msgstr "רמת קלט"
+
+msgid "No sound server answers: pactl (of PulseAudio or PipeWire) is needed."
+msgstr "אף שרת צליל אינו עונה: נדרש pactl (של PulseAudio או PipeWire)."
+
+msgid "Volume Levels"
+msgstr "רמות עוצמה"
+
+msgid "No program is playing sound."
+msgstr "אף תוכנית אינה משמיעה צליל."
+
+msgid "What happens when the session ends."
+msgstr "מה קורה כשההפעלה מסתיימת."
+
+msgid "session save quit logout exit kill confirm restore applications system"
+msgstr "הפעלה שמירה יציאה התנתקות סגירה אישור שחזור יישומים מערכת"
+
+msgid "%d%%, charging"
+msgstr "%d%%, בטעינה"
+
+msgid "%d%%, charging: %s until full"
+msgstr "%d%%, בטעינה: %s עד מלא"
+
+msgid "%d%%, fully charged"
+msgstr "%d%%, טעונה במלואה"
+
+msgid "%d%%, on battery"
+msgstr "%d%%, על סוללה"
+
+msgid "%d%%, plugged in, not charging"
+msgstr "%d%%, מחובר, לא בטעינה"
+
+msgid "%d%%: %s left"
+msgstr "%d%%: נותרו %s"
+
+msgid "%s can run on this computer: Start puts it in the Dock."
+msgstr "%s יכול לרוץ במחשב זה: הפעלה מכניסה אותו לרציף."
+
+msgid "%s cannot run here: %s."
+msgstr "%s אינו יכול לרוץ כאן: %s."
+
+msgid "%s is running. Stop ends it; its tile stays in the Dock."
+msgstr "%s פועל. עצירה מסיימת אותו; האריח שלו נשאר ברציף."
+
+msgid "1 hour"
+msgstr "שעה"
+
+msgid "1 minute"
+msgstr "דקה"
+
+msgid "10 minutes"
+msgstr "10 דקות"
+
+msgid "12 minutes"
+msgstr "12 דקות"
+
+msgid "15 minutes"
+msgstr "15 דקות"
+
+msgid "2 hours"
+msgstr "שעתיים"
+
+msgid "2 minutes"
+msgstr "2 דקות"
+
+msgid "20 minutes"
+msgstr "20 דקות"
+
+msgid "25 minutes"
+msgstr "25 דקות"
+
+msgid "3 minutes"
+msgstr "3 דקות"
+
+msgid "30 minutes"
+msgstr "30 דקות"
+
+msgid "4 minutes"
+msgstr "4 דקות"
+
+msgid "45 minutes"
+msgstr "45 דקות"
+
+msgid "5 minutes"
+msgstr "5 דקות"
+
+msgid "8 minutes"
+msgstr "8 דקות"
+
+msgid "90 minutes"
+msgstr "90 דקות"
+
+msgid "A dockapp kept in the docks (%s)"
+msgstr "Dockapp שנשמר ברציפים (%s)"
+
+msgid "Balanced"
+msgstr "מאוזן"
+
+msgid "Battery"
+msgstr "סוללה"
+
+msgid "Battery %d"
+msgstr "סוללה %d"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Bluetooth Settings"
+msgstr "הגדרות Bluetooth"
+
+msgid "Bluetooth and the paired devices."
+msgstr "Bluetooth וההתקנים המצומדים."
+
+msgid "Cannot run here"
+msgstr "לא רץ כאן"
+
+msgid "Choose a dockapp to start or stop it. A dockapp started goes into the Dock and comes back with the session."
+msgstr "בחרו dockapp כדי להפעיל או לעצור אותו. dockapp שהופעל נכנס לרציף וחוזר עם ההפעלה."
+
+msgid "Dim the screen when inactive"
+msgstr "עמעום המסך בזמן חוסר פעילות"
+
+msgid "Dockapps"
+msgstr "Dockapps"
+
+msgid "High performance and power use."
+msgstr "ביצועים וצריכת חשמל גבוהים."
+
+msgid "Network"
+msgstr "רשת"
+
+
+msgid "Not installed"
+msgstr "לא מותקן"
+
+msgid "Not running"
+msgstr "לא פועל"
+
+msgid "On battery power"
+msgstr "על סוללה"
+
+msgid "Performance"
+msgstr "ביצועים"
+
+msgid "Plugged in"
+msgstr "מחובר לחשמל"
+
+msgid "Power"
+msgstr "חשמל"
+
+msgid "Power Mode"
+msgstr "מצב צריכת חשמל"
+
+msgid "Power Saver"
+msgstr "חיסכון בחשמל"
+
+msgid "Power Saving"
+msgstr "חיסכון בחשמל"
+
+msgid "Power Settings"
+msgstr "הגדרות חשמל"
+
+msgid "Power saver mode when the battery is low (20%)"
+msgstr "מצב חיסכון כשהסוללה חלשה (20%)"
+
+msgid "Reduced performance and power use."
+msgstr "ביצועים וצריכת חשמל מופחתים."
+
+msgid "Running"
+msgstr "פועל"
+
+msgid "Standard performance and power use."
+msgstr "ביצועים וצריכת חשמל רגילים."
+
+msgid "Start"
+msgstr "הפעלה"
+
+msgid "Stop"
+msgstr "עצירה"
+
+msgid "Suspend when inactive for"
+msgstr "השהיה לאחר חוסר פעילות של"
+
+msgid "Suspend when inactive on battery for"
+msgstr "השהיה על סוללה לאחר חוסר פעילות של"
+
+msgid "Suspend when inactive plugged in for"
+msgstr "השהיה בחיבור לחשמל לאחר חוסר פעילות של"
+
+msgid "Brightness, battery, suspend and the power button."
+msgstr "בהירות, סוללה, השהיה ולחצן ההפעלה."
+
+msgid "The small programs of the Dock."
+msgstr "התוכניות הקטנות של ה-Dock."
+
+msgid "Turn the screen off when inactive for"
+msgstr "כיבוי המסך לאחר חוסר פעילות של"
+
+
+msgid "bluetooth wireless headset headphones mouse keyboard speaker pair device search visible"
+msgstr "bluetooth אלחוטי אוזניות עכבר מקלדת רמקול צימוד התקן חיפוש גלוי"
+
+msgid "dockapp dock applet clock calendar battery cpu memory network sound bluetooth eyes matrix start stop running installed"
+msgstr "dockapp רציף יישומון שעון לוח שנה סוללה מעבד זיכרון רשת צליל bluetooth עיניים matrix הפעלה עצירה פועל מותקן"
+
+
+msgid "power energy battery charge saving saver performance balanced mode suspend sleep hibernate screen blank dim idle inactive button shutdown brightness backlight keyboard light lid laptop"
+msgstr "חשמל סוללה טעינה חיסכון ביצועים מאוזן מצב השהיה שינה תרדמה מסך כיבוי עמעום חוסר פעילות לחצן כיבוי בהירות תאורה מקלדת מכסה מחשב נייד"
+
+msgid "Brightness"
+msgstr "בהירות"
+
+msgid "Keyboard light"
+msgstr "תאורת מקלדת"
+
+msgid "Screen"
+msgstr "מסך"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Wi-Fi Settings"
+msgstr "הגדרות Wi-Fi"
+
+msgid "The Wi-Fi radio and the networks in reach."
+msgstr "רדיו ה-Wi-Fi והרשתות בטווח."
+
+msgid "network wifi wireless internet hidden password connect forget rescan networkmanager"
+msgstr "רשת wifi אלחוטי אינטרנט מוסתרת סיסמה התחברות שכחה סריקה networkmanager"
+
+msgid "Ethernet"
+msgstr "Ethernet"
+
+msgid "Ethernet Settings"
+msgstr "הגדרות Ethernet"
+
+msgid "The Ethernet connections and their addresses."
+msgstr "חיבורי Ethernet והכתובות שלהם."
+
+msgid "network wired ethernet cable internet address connect networkmanager"
+msgstr "רשת קווית ethernet כבל אינטרנט כתובת התחברות networkmanager"
+
+msgid "VPN"
+msgstr "VPN"
+
+msgid "VPN Settings"
+msgstr "הגדרות VPN"
+
+msgid "Connect, import and remove VPNs."
+msgstr "התחברות, ייבוא והסרה של VPN."
+
+msgid "network vpn wireguard openvpn tunnel import connect networkmanager"
+msgstr "רשת vpn wireguard openvpn מנהרה ייבוא התחברות networkmanager"
+
+msgid "Number of workspaces"
+msgstr "מספר סביבות העבודה"
+
+msgid "How many workspaces (without dynamic ones)"
+msgstr "כמה סביבות עבודה (ללא דינמיות)"
+
+msgid "Switching workspaces"
+msgstr "מעבר בין סביבות עבודה"
+
+msgid "How many workspaces and how to switch between them."
+msgstr "כמה מרחבי עבודה וכיצד לעבור ביניהם."
+
+msgid "Size and place of the icons of open programs."
+msgstr "גודל ומיקום הסמלים של תוכניות פתוחות."
+
+msgid "Workspaces (without dynamic ones)"
+msgstr "סביבות עבודה (ללא דינמיות)"
+
+msgid "Destroy Last"
+msgstr "הריסת האחרונה"
+
+msgid "New Workspace"
+msgstr "סביבה חדשה"
+
+msgid "The workspaces: one square each, the current one filled."
+msgstr "סביבות העבודה: ריבוע לכל אחת, הנוכחית מלאה."
+
+msgid "Removes the last workspace; its windows go to the one before it."
+msgstr "מסיר את סביבת העבודה האחרונה; החלונות שלה עוברים לקודמת."
+
+msgid "The workspace stays"
+msgstr "סביבת העבודה נשארת"
+
+msgid "The last workspace has icons stuck to the Workspaces Dock. Move them to another workspace or take them off, then destroy it."
+msgstr "לסביבת העבודה האחרונה יש סמלים מוצמדים למעגן סביבות העבודה. העבירו אותם לסביבה אחרת או הסירו אותם, ואז הרסו אותה."
+
+msgid "Workspaces dock (the Clip): workspace"
+msgstr "מעגן סביבות העבודה (ה־Clip): סביבה"
+
+msgid "Workspaces dock on that workspace"
+msgstr "מעגן סביבות העבודה בסביבה זו"
+
+msgid "Workspaces dock on each workspace"
+msgstr "מעגן סביבות העבודה בכל סביבת עבודה"
+
+msgid "Workspace %d"
+msgstr "סביבת עבודה %d"
+
+msgid "The mouse wheel over a running application switches between its windows"
+msgstr "גלגלת העכבר מעל יישום פועל עוברת בין החלונות שלו"
+
+msgid "When the lid is closed"
+msgstr "כאשר המכסה נסגר"
+
+msgid "Lid"
+msgstr "מכסה"
+
+msgid "Turn the screen off"
+msgstr "כיבוי המסך"
+
+msgid "Capture every monitor"
+msgstr "צילום כל המסכים"
+
+msgid "Capture a window chosen with a click"
+msgstr "צילום חלון שנבחר בלחיצה"
+
+msgid "Open the screenshot panel"
+msgstr "פתיחת לוח צילומי המסך"
+
+msgid "Start or stop recording the screen"
+msgstr "התחלה או עצירה של הקלטת המסך"
+
+msgid "%s is already the key of \"%s\". Take it from that one (it is left without a key), keep it on both (only one of them runs), or put back %s?"
+msgstr "%s כבר המקש של \"%s\". לקחת אותו ממנו (יישאר בלי מקש), להשאיר בשניהם (רק אחד יפעל) או להחזיר את %s?"
+
+msgid "Key already in use"
+msgstr "המקש כבר בשימוש"
+
+msgid "Take It"
+msgstr "לקחת"
+
+msgid "Keep Both"
+msgstr "להשאיר בשניהם"
+
+msgid "Back to the key it has when Waymaker is installed."
+msgstr "חזרה למקש שיש לו בהתקנת Waymaker."
+
+msgid "License"
+msgstr "רישיון"
+
+msgid "Copyright © 2026 Waymaker contributors. Waymaker is free software distributed under the terms of the GNU General Public License, version 3 or later (GPL-3.0-or-later). It comes WITHOUT ANY WARRANTY."
+msgstr "Copyright © 2026 תורמי Waymaker. Waymaker הוא תוכנה חופשית המופצת לפי תנאי הרישיון הציבורי הכללי של GNU, גרסה 3 או מאוחרת יותר (GPL-3.0-or-later). היא מסופקת ללא כל אחריות."
+
+msgid "Window Maker (square buttons)"
+msgstr "Window Maker (כפתורים מרובעים)"
+
+msgid "macOS (round colored buttons)"
+msgstr "macOS (כפתורים עגולים צבעוניים)"
+
+msgid "Buttons"
+msgstr "כפתורים"
+
+msgid "Drag the buttons to place them at the left or at the right of the title."
+msgstr "גררו את הכפתורים כדי למקם אותם משמאל או מימין לכותרת."
+
+msgid "Window Title"
+msgstr "כותרת החלון"
+
+msgid "Size of the round buttons (macOS)"
+msgstr "גודל הכפתורים העגולים (macOS)"
+
+msgid "Small (12 pixels)"
+msgstr "קטן (12 פיקסלים)"
+
+msgid "Medium (14 pixels)"
+msgstr "בינוני (14 פיקסלים)"
+
+msgid "Large (16 pixels)"
+msgstr "גדול (16 פיקסלים)"
+
+msgid "Larger, for touch (18 pixels)"
+msgstr "גדול יותר, למגע (18 פיקסלים)"
+
+msgid "Largest, for touch (20 pixels)"
+msgstr "הגדול ביותר, למגע (20 פיקסלים)"
+
+msgid "Default Page"
+msgstr "ברירות מחדל לעמוד"
+
+msgid "A double click on the title bar"
+msgstr "לחיצה כפולה על שורת הכותרת"
+
+msgid "Maximizes the window"
+msgstr "מגדילה את החלון"
+
+msgid "Shades it: only the title bar left"
+msgstr "מגלגלת אותו: נשארת רק שורת הכותרת"
+
+msgid "Makes it full screen"
+msgstr "מעבירה אותו למסך מלא"
+
+msgid "Does nothing"
+msgstr "לא עושה דבר"
+
+msgid "Shading a window"
+msgstr "גלילת חלון"
+
+msgid "Rolls it up under the title bar"
+msgstr "מגלגל אותו אל מתחת לשורת הכותרת"
+
+msgid "Pulls it up from the bottom, as a blind"
+msgstr "מרים אותו מלמטה, כמו תריס"
+
+msgid "The menu goes back to the one Waymaker is installed with (written with Save), and the applications menu to the system's: every change to it, by WPrefs, alacarte or menulibre, is undone now."
+msgstr "התפריט חוזר לזה שמותקן עם Waymaker (נכתב בשמירה), ותפריט היישומים לזה של המערכת: כל שינוי בו, על ידי WPrefs, alacarte או menulibre, מבוטל כעת."
+
+msgid "The language of the session's programs."
+msgstr "השפה של התוכניות בהפעלה."
+
+msgid "Where and how wmshot saves, edits and shares."
+msgstr "היכן ואיך wmshot שומר, עורך ומשתף."
+
+msgid "Your account and the other accounts of this computer."
+msgstr "החשבון שלך והחשבונות האחרים במחשב זה."
+
+msgid "Animations, balloons and bouncing icons."
+msgstr "הנפשות, בועות וסמלים קופצים."
+
+msgid "The entries of the applications menu: add, edit, move."
+msgstr "הפריטים של תפריט היישומים: הוספה, עריכה, הזזה."
+
+msgid "Remove this picture"
+msgstr "הסר תמונה זו"
+
+msgid "Remove Picture"
+msgstr "הסרת תמונה"
+
+msgid "Remove the picture \"%s\" from the backgrounds?"
+msgstr "להסיר את התמונה \"%s\" מהרקעים?"
+
+msgid "The picture of the background"
+msgstr "תמונת הרקע"
+
+msgid "Default Applications"
+msgstr "יישומי ברירת מחדל"
+
+msgid "The applications that open links, files and folders."
+msgstr "היישומים שפותחים קישורים, קבצים ותיקיות."
+
+msgid "default applications programs web browser mail music video photos terminal files screenshot open with mime type association category"
+msgstr "ברירת מחדל יישומים תוכניות דפדפן דואר מוזיקה וידאו תמונות מסוף קבצים צילום מסך קטגוריה"
+
+msgid "The default application could not be saved."
+msgstr "לא ניתן לשמור את יישום ברירת המחדל."
+
+msgid "Choose"
+msgstr "בחירה"
+
+msgid "Application for %s"
+msgstr "יישום עבור %s"
+
+msgid "The category needs a name."
+msgstr "לקטגוריה דרוש שם."
+
+msgid "\"%s\" is not a known file type."
+msgstr "%s אינו סוג קובץ מוכר."
+
+msgid "The category needs at least one file type."
+msgstr "לקטגוריה דרוש לפחות סוג קובץ אחד."
+
+msgid "The categories could not be saved."
+msgstr "לא ניתן לשמור את הקטגוריות."
+
+msgid "Edit Category"
+msgstr "עריכת קטגוריה"
+
+msgid "Add Category"
+msgstr "הוספת קטגוריה"
+
+msgid "Add Category..."
+msgstr "הוספת קטגוריה..."
+
+msgid "Remove Category"
+msgstr "הסרת קטגוריה"
+
+msgid "Remove the category %s? The applications stay as they are."
+msgstr "להסיר את הקטגוריה %s? היישומים יישארו כפי שהם."
+
+msgid "The categories go back to those Waymaker is installed with, and the applications of Waymaker become the default of theirs (the others stay as they are)."
+msgstr "הקטגוריות חוזרות לאלה שהותקנו עם Waymaker, ויישומי Waymaker הופכים לברירת המחדל שלהן (האחרות נשארות כפי שהן)."
+
+msgid "None chosen"
+msgstr "לא נבחר"
+
+msgid "None installed"
+msgstr "לא מותקן"
+
+msgid "Other Application..."
+msgstr "יישום אחר..."
+
+msgid "All images"
+msgstr "כל התמונות"
+
+msgid "All audio"
+msgstr "כל קובצי השמע"
+
+msgid "All videos"
+msgstr "כל הסרטונים"
+
+msgid "All texts"
+msgstr "כל הטקסטים"
+
+msgid "All fonts"
+msgstr "כל הגופנים"
+
+msgid "Links %s:"
+msgstr "קישורי %s:"
+
+msgid "%s already belongs to the category %s: take it out of there first."
+msgstr "%s כבר שייך לקטגוריה %s: יש להסיר אותו משם תחילה."
+
+msgid "Opened by: %s%s"
+msgstr "נפתח על ידי: %s%s"
+
+msgid "No application installed says it opens this type."
+msgstr "אף יישום מותקן אינו מצהיר שהוא פותח סוג זה."
+
+msgid "Choose a type in the list first."
+msgstr "יש לבחור תחילה סוג ברשימה."
+
+msgid "The category already has this type."
+msgstr "בקטגוריה כבר יש סוג זה."
+
+msgid "There is already a category of this name."
+msgstr "כבר קיימת קטגוריה בשם זה."
+
+msgid "Types of this category"
+msgstr "הסוגים בקטגוריה זו"
+
+msgid "Types to add"
+msgstr "סוגים להוספה"
+
+msgid "Search: a name, pdf, application/pdf, mailto:"
+msgstr "חיפוש: שם, pdf, application/pdf, mailto:"
+
+msgid "Opened by the applications"
+msgstr "נפתחים על ידי היישומים"
+
+msgid "All the system knows"
+msgstr "כל מה שהמערכת מכירה"
+
+msgid "Links"
+msgstr "קישורים"
+
+msgid "Automatic"
+msgstr "אוטומטי"
+
+msgid "A type the category comes with: it cannot be removed."
+msgstr "סוג שמגיע עם הקטגוריה: לא ניתן להסיר אותו."
+
+msgid "No picture"
+msgstr "ללא תמונה"
+
+msgid "No picture: the color alone"
+msgstr "ללא תמונה: הצבע בלבד"

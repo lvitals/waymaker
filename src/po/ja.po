@@ -1,0 +1,354 @@
+# Japanese translation of Waymaker.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: Waymaker\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Workspaces dock: its arrows change the workspace, a double click hides its icons, the right button its menu"
+msgstr "ワークスペースドック: 矢印でワークスペースを切り替え、ダブルクリックでアイコンを隠し、右ボタンでメニュー"
+
+msgid "Workspaces Dock"
+msgstr "ワークスペースドック"
+
+msgid "Workspaces"
+msgstr "ワークスペース"
+
+msgid "Rename Workspace"
+msgstr "ワークスペース名の変更"
+
+msgid "Workspace Map"
+msgstr "ワークスペースマップ"
+
+msgid "Show Icons"
+msgstr "アイコンを表示"
+
+msgid "Hide Icons"
+msgstr "アイコンを隠す"
+
+msgid "Stop Autocollapsing"
+msgstr "自動折りたたみを止める"
+
+msgid "Autocollapse"
+msgstr "自動的に折りたたむ"
+
+msgid "Separate from the Dock"
+msgstr "ドックから切り離す"
+
+msgid "Join the Dock"
+msgstr "ドックにつなげる"
+
+msgid "Icon"
+msgstr "アイコン"
+
+msgid "Classic"
+msgstr "クラシック"
+
+msgid "Workspace Grid"
+msgstr "ワークスペースのグリッド"
+
+msgid "Dynamic Workspaces"
+msgstr "動的ワークスペース"
+
+msgid "Show Workspace Name"
+msgstr "ワークスペース名を表示"
+
+msgid "Always on Top"
+msgstr "常に手前に表示"
+
+msgid "Auto Raise & Lower"
+msgstr "自動的に前面/背面へ"
+
+msgid "Auto Hide"
+msgstr "自動的に隠す"
+
+msgid "Hide When Covered"
+msgstr "覆われたら隠す"
+
+msgid "Float on Top"
+msgstr "手前に浮かべる"
+
+msgid "Dock Preferences..."
+msgstr "ドックの設定..."
+
+msgid "Left"
+msgstr "左"
+
+msgid "Top"
+msgstr "上"
+
+msgid "Center"
+msgstr "中央"
+
+msgid "Bottom"
+msgstr "下"
+
+msgid "Right"
+msgstr "右"
+
+msgid "Open Programs"
+msgstr "開いているプログラム"
+
+msgid "Default (Bottom Left)"
+msgstr "既定 (左下)"
+
+msgid "Monitor"
+msgstr "モニター"
+
+msgid "Primary Monitor"
+msgstr "プライマリモニター"
+
+msgid "All Monitors (follows the pointer)"
+msgstr "すべてのモニター (ポインターに追従)"
+
+msgid "Every Monitor (shown on each)"
+msgstr "各モニター (それぞれに表示)"
+
+msgid "New Windows On"
+msgstr "新しいウィンドウの表示先"
+
+msgid "As the Preferences Say"
+msgstr "設定に従う"
+
+msgid "Where the Pointer Is"
+msgstr "ポインターのある場所"
+
+msgid "Free"
+msgstr "自由"
+
+msgid "Position"
+msgstr "位置"
+
+msgid "Waymaker: a click opens the preferences, a double click hides the docked icons"
+msgstr "Waymaker: クリックで設定を開き、ダブルクリックでドックのアイコンを隠す"
+
+msgid "Dock"
+msgstr "ドック"
+
+msgid "Separate the Workspaces Dock"
+msgstr "ワークスペースドックを切り離す"
+
+msgid "Join the Workspaces Dock"
+msgstr "ワークスペースドックをつなげる"
+
+msgid "Launch another"
+msgstr "もう一つ起動"
+
+msgid "Launch"
+msgstr "起動"
+
+msgid "Remove from Dock"
+msgstr "ドックから削除"
+
+msgid "Keep in Dock"
+msgstr "ドックに固定"
+
+msgid "Close"
+msgstr "閉じる"
+
+msgid "Run"
+msgstr "実行"
+
+msgid "Type the command to run:"
+msgstr "実行するコマンドを入力:"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Cancel"
+msgstr "キャンセル"
+
+msgid "Waymaker: a Wayland compositor in the spirit of Window Maker,\nwith its own toolkit, libwings, in C99.\nWindow Maker by Alfredo K. Kojima, Dan Pascu and many others."
+msgstr "Waymaker: Window Maker の精神を受け継ぐ Wayland コンポジター。\n独自のツールキット libwings を持ち、C99 で書かれています。\nWindow Maker の作者は Alfredo K. Kojima、Dan Pascu ほか多数。"
+
+msgid "Waymaker is free software: you can redistribute it and/or modify it\nunder the terms of the GNU General Public License, version 3 or later.\nIt comes WITHOUT ANY WARRANTY. Parts come from Window Maker (GPL 2 or later)."
+msgstr "Waymaker はフリーソフトウェアです。GNU General Public License\nバージョン 3 以降の条件のもとで再配布や改変ができます。\n一切の保証はありません。一部は Window Maker (GPL 2 以降) に由来します。"
+
+msgid "Legal"
+msgstr "ライセンス"
+
+msgid "Info"
+msgstr "情報"
+
+msgid "Power off the computer?\nUnsaved work in open windows is lost."
+msgstr "コンピューターの電源を切りますか?\n開いているウィンドウの未保存の作業は失われます。"
+
+msgid "Power Off"
+msgstr "電源を切る"
+
+msgid "Reboot the computer?\nUnsaved work in open windows is lost."
+msgstr "コンピューターを再起動しますか?\n開いているウィンドウの未保存の作業は失われます。"
+
+msgid "Reboot"
+msgstr "再起動"
+
+msgid "Exit"
+msgstr "終了"
+
+msgid "Exit Waymaker?\nUnsaved work in open windows is lost."
+msgstr "Waymaker を終了しますか?\n開いているウィンドウの未保存の作業は失われます。"
+
+msgid "Applications"
+msgstr "アプリケーション"
+
+msgid "Terminal"
+msgstr "端末"
+
+msgid "Windows"
+msgstr "ウィンドウ"
+
+msgid "Exit Waymaker"
+msgstr "Waymaker を終了"
+
+msgid "Suspend"
+msgstr "サスペンド"
+
+msgid "Hibernate"
+msgstr "ハイバネート"
+
+msgid "Window List"
+msgstr "ウィンドウ一覧"
+
+msgid "Kill Application"
+msgstr "アプリケーションを強制終了"
+
+msgid "This will kill the application.\nAny unsaved changes will be lost.\nPlease confirm."
+msgstr "アプリケーションを強制終了します。\n保存していない変更は失われます。\n確認してください。"
+
+msgid "Yes"
+msgstr "はい"
+
+msgid "No"
+msgstr "いいえ"
+
+msgid "Keep on Top"
+msgstr "常に手前"
+
+msgid "Keep at Bottom"
+msgstr "常に奥"
+
+msgid "Omnipresent"
+msgstr "全ワークスペースに表示"
+
+msgid "Maximize"
+msgstr "最大化"
+
+msgid "Miniaturize"
+msgstr "最小化"
+
+msgid "Shade"
+msgstr "シェード"
+
+msgid "Fullscreen"
+msgstr "全画面"
+
+msgid "Hide"
+msgstr "隠す"
+
+msgid "Hide Others"
+msgstr "ほかを隠す"
+
+msgid "Resize/Move"
+msgstr "サイズ変更/移動"
+
+msgid "Select"
+msgstr "選択"
+
+msgid "Move To"
+msgstr "移動先"
+
+msgid "Options"
+msgstr "オプション"
+
+msgid "Kill"
+msgstr "強制終了"
+
+msgid "Unmaximize"
+msgstr "最大化を解除"
+
+msgid "Unshade"
+msgstr "シェードを解除"
+
+msgid "Leave Fullscreen"
+msgstr "全画面を終了"
+
+msgid "Deselect"
+msgstr "選択を解除"
+
+msgid "No windows"
+msgstr "ウィンドウはありません"
+
+msgid "Workspace %d"
+msgstr "ワークスペース %d"
+
+msgid "New"
+msgstr "新規"
+
+msgid "Destroy Last"
+msgstr "最後を削除"
+
+msgid "Rename..."
+msgstr "名前の変更..."
+
+msgid "Map"
+msgstr "マップ"
+
+msgid "The name of workspace %d:"
+msgstr "ワークスペース %d の名前:"
+
+msgid "System"
+msgstr "システム"
+
+msgid "%d %%, about %d h %02d min left"
+msgstr "%d %%、残り約 %d 時間 %02d 分"
+
+msgid "%d %%, about %d min left"
+msgstr "%d %%、残り約 %d 分"
+
+msgid "Running on battery"
+msgstr "バッテリーで動作中"
+
+msgid "Charger connected"
+msgstr "充電器が接続されました"
+
+msgid "%s. Connect the charger now or save your work."
+msgstr "%s。今すぐ充電器を接続するか、作業を保存してください。"
+
+msgid "Battery critically low"
+msgstr "バッテリー残量が危険な状態です"
+
+msgid "%s. Connect the charger."
+msgstr "%s。充電器を接続してください。"
+
+msgid "Battery low"
+msgstr "バッテリー残量が少なくなっています"
+
+msgid "Battery charged"
+msgstr "充電が完了しました"
+
+msgid "You can unplug the charger."
+msgstr "充電器を外しても大丈夫です。"
+
+msgid "Only %.1f GB free on %s."
+msgstr "空き容量は %.1f GB だけです（%s）。"
+
+msgid "Only %.0f MB free on %s."
+msgstr "空き容量は %.0f MB だけです（%s）。"
+
+msgid "Low disk space"
+msgstr "ディスクの空き容量が不足しています"
+
+msgid "the system disk"
+msgstr "システムディスク"
+
+msgid "your home folder"
+msgstr "ホームフォルダー"
+
+msgid "Monitor connected"
+msgstr "モニターが接続されました"
+
+msgid "Monitor disconnected"
+msgstr "モニターが切断されました"

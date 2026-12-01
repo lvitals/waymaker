@@ -1,0 +1,31 @@
+{
+  CClipTitleColor = "#8b8e8e";
+  ClipTitleColor = "#2e3436";
+  FrameBorderColor = "#b6b6b3";
+  FrameFocusedBorderColor = "#b6b6b3";
+  FrameSelectedBorderColor = "#ffffff";
+  FTitleBack = (solid, "#e8e8e7");
+  FTitleColor = "#2e3436";
+  HighlightColor = "#3972ac";
+  HighlightTextColor = "#ffffff";
+  WidgetSelectedColor = "#3972ac";
+  WidgetSelectedTextColor = "#ffffff";
+  IconBack = (solid, "#e8e8e7");
+  IconTitleBack = "#e8e8e7";
+  IconTitleColor = "#2e3436";
+  MenuDisabledColor = "#8b8e8e";
+  MenuStyle = flat;
+  MenuTextBack = (solid, "#ffffff");
+  MenuTextColor = "#2e3436";
+  MenuTextExtendSpace = 0;
+  MenuTitleBack = (solid, "#e8e8e7");
+  MenuTitleColor = "#2e3436";
+  MenuTitleExtendSpace = 0;
+  PTitleBack = (solid, "#e8e8e7");
+  PTitleColor = "#8b8e8e";
+  ResizebarBack = (solid, "#e8e8e7");
+  TitleJustify = center;
+  UTitleBack = (solid, "#e8e8e7");
+  UTitleColor = "#8b8e8e";
+  WindowTitleExtendSpace = 0;
+}

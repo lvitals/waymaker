@@ -1,0 +1,1777 @@
+/*
+ * vt.c -- terminal emulation core of wterm
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "vt.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_PARAMS 32
+#define OSC_START 4096
+#define MAX_OSC (1u << 20)	/* the clipboard's base64: some 768 KiB of text */
+
+enum {
+	ST_GROUND,
+	ST_ESC,
+	ST_ESC_INTER,	/* ESC followed by an intermediate ( ) * + # % */
+	ST_CSI,
+	ST_OSC,
+	ST_STRING,	/* DCS, SOS, PM, APC: ignored up to ST */
+	ST_STRING_ESC,
+	ST_OSC_ESC
+};
+
+typedef struct {
+	int x, y;
+	uint32_t fg, bg;
+	uint16_t attr;
+	int origin;
+	int wrapNext;
+	char g[4];
+	int gl;
+} SavedCursor;
+
+struct VT {
+	int cols, rows;
+	VTLine *mainScreen, *altScreen;	/* arrays of rows lines */
+	VTLine *screen;	/* the one in use */
+	int altActive;
+
+	VTLine *sb;	/* scrollback ring */
+	int sbCap, sbCount, sbHead;
+
+	int x, y, wrapNext;
+	uint32_t fg, bg;
+	uint16_t attr;
+	int top, bottom;
+	unsigned char *tabs;
+	char g[4];	/* designated charsets: 'B' ASCII, '0' DEC graphics */
+	int gl;	/* 0 = G0, 1 = G1 */
+	SavedCursor saved[2];	/* main, alternate */
+
+	struct {
+		int insert, autowrap, origin, appCursor, appKeypad, cursorVisible;
+		int bracketed, mouse, mouseSgr, focusEvents, reverse, lnm;
+		int cursorBlink, cursorStyle;
+	} m;
+
+	int state;
+	int params[MAX_PARAMS];
+	unsigned char colon[MAX_PARAMS];	/* the parameter followed a ':' */
+	int nparams;
+	char priv;	/* ? > < = */
+	char inter;	/* intermediate byte */
+	char *osc;
+	size_t oscLen, oscCap;
+	int oscOverflow;	/* longer than MAX_OSC: cut, a clipboard dropped */
+
+	/* a line editor reads (bracketed paste on): where it began, and whether its prompt came after it */
+	int promptPending, prompted;
+	int redrawing;	/* resized while it reads: it writes its prompt again */
+
+	uint32_t utf8;
+	int utf8Left;
+	uint32_t lastChar;
+	char *title;
+	VTCallbacks cb;
+};
+
+static void *xmalloc(size_t n)
+{
+	void *p = calloc(1, n ? n : 1);
+
+	if (p == NULL) {
+		fputs("wterm: out of memory\n", stderr);
+		abort();
+	}
+	return p;
+}
+
+/* ------------------------------------------------------------------ */
+/* Lines                                                              */
+/* ------------------------------------------------------------------ */
+
+static void blankCells(VTCell *c, int n, uint32_t bg)
+{
+	int i;
+
+	for (i = 0; i < n; i++) {
+		c[i].ch = 0;
+		c[i].fg = VT_DEFAULT_FG;
+		c[i].bg = bg;
+		c[i].attr = 0;
+		c[i].comb = 0;
+	}
+}
+
+static void initLine(VTLine *l, int cols)
+{
+	l->cells = xmalloc(sizeof(VTCell) * (size_t)cols);
+	l->width = cols;
+	l->wrapped = 0;
+	l->mark = 0;
+	l->dirty = 1;
+	blankCells(l->cells, cols, VT_DEFAULT_BG);
+}
+
+static void resizeLine(VTLine *l, int cols)
+{
+	if (cols > l->width) {
+		VTCell *c = realloc(l->cells, sizeof(VTCell) * (size_t)cols);
+
+		if (c == NULL)
+			abort();
+		blankCells(c + l->width, cols - l->width, VT_DEFAULT_BG);
+		l->cells = c;
+		l->width = cols;
+	}
+	l->dirty = 1;
+}
+
+static VTLine *newScreen(int cols, int rows)
+{
+	VTLine *s = xmalloc(sizeof(VTLine) * (size_t)rows);
+	int i;
+
+	for (i = 0; i < rows; i++)
+		initLine(&s[i], cols);
+	return s;
+}
+
+static void freeScreen(VTLine *s, int rows)
+{
+	int i;
+
+	if (s == NULL)
+		return;
+	for (i = 0; i < rows; i++)
+		free(s[i].cells);
+	free(s);
+}
+
+static VTLine *L(VT *vt, int y)
+{
+	return &vt->screen[y];
+}
+
+static void dirty(VT *vt, int y)
+{
+	if (y >= 0 && y < vt->rows)
+		vt->screen[y].dirty = 1;
+}
+
+/* pushes a copy of a screen line into the scrollback */
+static void pushScrollback(VT *vt, VTLine *line)
+{
+	VTLine *slot;
+
+	if (vt->sbCap == 0)
+		return;
+	if (vt->sbCount < vt->sbCap) {
+		slot = &vt->sb[(vt->sbHead + vt->sbCount) % vt->sbCap];
+		vt->sbCount++;
+	} else {
+		slot = &vt->sb[vt->sbHead];
+		vt->sbHead = (vt->sbHead + 1) % vt->sbCap;
+	}
+	if (slot->cells == NULL || slot->width < line->width) {
+		free(slot->cells);
+		slot->cells = xmalloc(sizeof(VTCell) * (size_t)line->width);
+		slot->width = line->width;
+	}
+	memcpy(slot->cells, line->cells, sizeof(VTCell) * (size_t)vt->cols);
+	if (slot->width > vt->cols)
+		blankCells(slot->cells + vt->cols, slot->width - vt->cols, VT_DEFAULT_BG);
+	slot->wrapped = line->wrapped;
+	slot->mark = line->mark;
+}
+
+/* scroll lines [top, bottom] up by n, the scrolled out lines may be saved */
+static void scrollUp(VT *vt, int top, int bottom, int n)
+{
+	int i;
+
+	if (n <= 0)
+		return;
+	if (n > bottom - top + 1)
+		n = bottom - top + 1;
+	for (i = 0; i < n; i++) {
+		VTLine tmp;
+		int k;
+
+		if (!vt->altActive && top == 0)
+			pushScrollback(vt, &vt->screen[top]);
+		tmp = vt->screen[top];
+		for (k = top; k < bottom; k++)
+			vt->screen[k] = vt->screen[k + 1];
+		vt->screen[bottom] = tmp;
+		blankCells(tmp.cells, tmp.width, vt->bg);
+		vt->screen[bottom].wrapped = 0;
+		vt->screen[bottom].mark = 0;
+	}
+	for (i = top; i <= bottom; i++)
+		dirty(vt, i);
+}
+
+static void scrollDown(VT *vt, int top, int bottom, int n)
+{
+	int i;
+
+	if (n <= 0)
+		return;
+	if (n > bottom - top + 1)
+		n = bottom - top + 1;
+	for (i = 0; i < n; i++) {
+		VTLine tmp = vt->screen[bottom];
+		int k;
+
+		for (k = bottom; k > top; k--)
+			vt->screen[k] = vt->screen[k - 1];
+		vt->screen[top] = tmp;
+		blankCells(tmp.cells, tmp.width, vt->bg);
+		vt->screen[top].wrapped = 0;
+		vt->screen[top].mark = 0;
+	}
+	for (i = top; i <= bottom; i++)
+		dirty(vt, i);
+}
+
+/* ------------------------------------------------------------------ */
+/* Creation                                                           */
+/* ------------------------------------------------------------------ */
+
+static void resetTabs(VT *vt)
+{
+	int i;
+
+	for (i = 0; i < vt->cols; i++)
+		vt->tabs[i] = (i % 8 == 0 && i > 0);
+}
+
+void vt_reset(VT *vt)
+{
+	int i;
+
+	vt->fg = VT_DEFAULT_FG;
+	vt->bg = VT_DEFAULT_BG;
+	vt->attr = 0;
+	vt->x = vt->y = vt->wrapNext = 0;
+	vt->top = 0;
+	vt->bottom = vt->rows - 1;
+	memset(&vt->m, 0, sizeof(vt->m));
+	vt->m.autowrap = 1;
+	vt->m.cursorVisible = 1;
+	vt->g[0] = vt->g[1] = vt->g[2] = vt->g[3] = 'B';
+	vt->gl = 0;
+	vt->promptPending = vt->prompted = vt->redrawing = 0;
+	resetTabs(vt);
+	if (vt->altActive) {
+		vt->screen = vt->mainScreen;
+		vt->altActive = 0;
+	}
+	for (i = 0; i < vt->rows; i++) {
+		blankCells(vt->mainScreen[i].cells, vt->mainScreen[i].width, VT_DEFAULT_BG);
+		blankCells(vt->altScreen[i].cells, vt->altScreen[i].width, VT_DEFAULT_BG);
+		vt->mainScreen[i].wrapped = vt->altScreen[i].wrapped = 0;
+		vt->mainScreen[i].mark = vt->altScreen[i].mark = 0;
+	}
+	memset(vt->saved, 0, sizeof(vt->saved));
+	for (i = 0; i < 2; i++) {
+		vt->saved[i].fg = VT_DEFAULT_FG;
+		vt->saved[i].bg = VT_DEFAULT_BG;
+		memcpy(vt->saved[i].g, vt->g, 4);
+	}
+	vt->state = ST_GROUND;
+	vt_mark_all_dirty(vt);
+}
+
+VT *vt_new(int cols, int rows, int saveLines, const VTCallbacks *cb)
+{
+	VT *vt = xmalloc(sizeof(VT));
+
+	if (cols < 2)
+		cols = 2;
+	if (rows < 1)
+		rows = 1;
+	vt->cols = cols;
+	vt->rows = rows;
+	vt->mainScreen = newScreen(cols, rows);
+	vt->altScreen = newScreen(cols, rows);
+	vt->screen = vt->mainScreen;
+	vt->tabs = xmalloc((size_t)cols);
+	vt->sbCap = saveLines > 0 ? saveLines : 0;
+	vt->sb = vt->sbCap ? xmalloc(sizeof(VTLine) * (size_t)vt->sbCap) : NULL;
+	vt->oscCap = OSC_START;
+	vt->osc = xmalloc(vt->oscCap + 1);
+	if (cb)
+		vt->cb = *cb;
+	vt_reset(vt);
+	return vt;
+}
+
+void vt_free(VT *vt)
+{
+	int i;
+
+	if (vt == NULL)
+		return;
+	freeScreen(vt->mainScreen, vt->rows);
+	freeScreen(vt->altScreen, vt->rows);
+	for (i = 0; i < vt->sbCap; i++)
+		free(vt->sb[i].cells);
+	free(vt->sb);
+	free(vt->tabs);
+	free(vt->osc);
+	free(vt->title);
+	free(vt);
+}
+
+static VTLine *resizeScreen(VTLine *s, int oldRows, int cols, int rows)
+{
+	VTLine *n = xmalloc(sizeof(VTLine) * (size_t)rows);
+	int i;
+
+	for (i = 0; i < rows; i++) {
+		if (i < oldRows) {
+			n[i] = s[i];
+			resizeLine(&n[i], cols);
+		} else {
+			initLine(&n[i], cols);
+		}
+	}
+	for (i = rows; i < oldRows; i++)
+		free(s[i].cells);
+	free(s);
+	return n;
+}
+
+/* what every resize ends with: the new size, tabs, margins, cursors in range */
+static void finishResize(VT *vt, int cols, int rows)
+{
+	int i;
+
+	vt->screen = vt->altActive ? vt->altScreen : vt->mainScreen;
+	free(vt->tabs);
+	vt->cols = cols;
+	vt->rows = rows;
+	vt->tabs = xmalloc((size_t)cols);
+	resetTabs(vt);
+	vt->top = 0;
+	vt->bottom = rows - 1;
+	if (vt->x >= cols)
+		vt->x = cols - 1;
+	if (vt->y >= rows)
+		vt->y = rows - 1;
+	for (i = 0; i < 2; i++) {
+		if (vt->saved[i].x >= cols)
+			vt->saved[i].x = cols - 1;
+		if (vt->saved[i].y >= rows)
+			vt->saved[i].y = rows - 1;
+	}
+	vt->wrapNext = 0;
+	vt_mark_all_dirty(vt);
+}
+
+/* ------------------------------------------------------------------ */
+/* Reflow                                                             */
+/* ------------------------------------------------------------------ */
+
+/* cells of a line that hold something: text, a colored background, attributes */
+static int lineUsed(const VTLine *l, int n)
+{
+	int i;
+
+	if (n > l->width)
+		n = l->width;
+	for (i = n - 1; i >= 0; i--)
+		if (l->cells[i].ch || l->cells[i].attr || l->cells[i].bg != VT_DEFAULT_BG)
+			return i + 1;
+	return 0;
+}
+
+typedef struct {
+	VTCell *cells;
+	int len, cap;
+} Logical;
+
+static void appendCells(Logical *lg, const VTCell *c, int n)
+{
+	if (n <= 0)
+		return;
+	if (lg->len + n > lg->cap) {
+		lg->cap = (lg->len + n) * 2 + 16;
+		lg->cells = realloc(lg->cells, sizeof(VTCell) * (size_t)lg->cap);
+		if (lg->cells == NULL)
+			abort();
+	}
+	memcpy(lg->cells + lg->len, c, sizeof(VTCell) * (size_t)n);
+	lg->len += n;
+}
+
+typedef struct {
+	VTLine *rows;
+	int count, cap;
+} RowList;
+
+static VTLine *addRow(RowList *rl, int cols)
+{
+	if (rl->count == rl->cap) {
+		rl->cap = rl->cap * 2 + 64;
+		rl->rows = realloc(rl->rows, sizeof(VTLine) * (size_t)rl->cap);
+		if (rl->rows == NULL)
+			abort();
+	}
+	initLine(&rl->rows[rl->count], cols);
+	return &rl->rows[rl->count++];
+}
+
+/*
+ * Main screen resize with reflow: the scrollback and the screen are
+ * joined into logical lines (rows marked as wrapped continue on the next
+ * one), cut again at the new width, and the cursor stays on the same
+ * character. Rows above the screen go back to the scrollback.
+ *
+ * A line editor (the shell's) reading writes its prompt and its line again
+ * when told of the new size, and counts on the rows they had before: from
+ * the cursor's it clears them upwards (or only that one), knowing nothing
+ * of the reflow. So they are not reflowed: they are left empty, as many as
+ * they were, the cursor on the last one, on rows of their own (an output
+ * without a line break at its end was on the same row, and would go).
+ */
+typedef struct {
+	int from, col;	/* where the line editor's text begins: the row (the scrollback's counted), the column */
+	int to;	/* its last row */
+	int rows;	/* the rows it was told to have */
+} Prompt;
+
+static VTLine *lineAt(VT *vt, int i)
+{
+	return i < vt->sbCount ? &vt->sb[(vt->sbHead + i) % vt->sbCap] : &vt->mainScreen[i - vt->sbCount];
+}
+
+/* the text of the line editor around the cursor; 0: none reads */
+static int findPrompt(VT *vt, int rows, Prompt *p)
+{
+	int cur = vt->sbCount + vt->y, last = vt->sbCount + vt->rows - 1, i;
+
+	if (!vt->prompted || vt->altActive)
+		return 0;
+	p->from = cur;
+	if (vt->redrawing)
+		/* where it was put by the last resize, whatever it wrote since */
+		while (p->from > 0 && !lineAt(vt, p->from)->mark)
+			p->from--;
+	if (!vt->redrawing || !lineAt(vt, p->from)->mark)
+		for (p->from = cur; p->from > 0 && !lineAt(vt, p->from)->mark && lineAt(vt, p->from - 1)->wrapped; )
+			p->from--;
+	p->col = lineAt(vt, p->from)->mark ? lineAt(vt, p->from)->mark - 1 : 0;
+	if (p->col > vt->cols || (p->from == cur && vt->x + vt->wrapNext < p->col))
+		return 0;
+	for (p->to = cur; p->to < last && lineAt(vt, p->to)->wrapped; )
+		p->to++;
+	if (p->col > 0) {
+		/* it thinks it began at the left side */
+		p->rows = ((cur - p->from) * vt->cols + vt->x - p->col) / vt->cols + 1;
+	} else {
+		/* empty rows over it: it wrote lower than it might; all empty: not written again yet */
+		for (i = p->from; i <= cur && lineUsed(lineAt(vt, i), vt->cols) == 0; )
+			i++;
+		p->rows = cur - (i > cur ? p->from : i) + 1;
+	}
+	if (p->rows > rows)
+		p->rows = rows;
+	return 1;
+}
+
+static void reflowMain(VT *vt, int cols, int rows)
+{
+	Logical *lines = NULL;
+	int nLines = 0, capLines = 0, keep, i, prevWrapped = 0;
+	int curLine = 0, curOff = 0, curRow = 0, curCol = 0, curWrapNext = 0, start;
+	RowList out = { NULL, 0, 0 };
+	Prompt prompt;
+	int editing = findPrompt(vt, rows, &prompt), markLine = -1;
+
+	/* the rows below the cursor that hold nothing are not content */
+	keep = vt->y + 1;
+	for (i = vt->rows - 1; i > vt->y; i--)
+		if (lineUsed(&vt->mainScreen[i], vt->cols) || vt->mainScreen[i].wrapped) {
+			keep = i + 1;
+			break;
+		}
+	for (i = 0; i < vt->sbCount + keep; i++) {
+		int onScreen = i >= vt->sbCount;
+		VTLine *l = onScreen ? &vt->mainScreen[i - vt->sbCount] : &vt->sb[(vt->sbHead + i) % vt->sbCap];
+		int n = l->wrapped ? (l->wrapped < l->width ? l->wrapped : l->width) : lineUsed(l, l->width);
+
+		if (editing && i >= prompt.from && i <= prompt.to) {
+			int k;
+
+			if (i > prompt.from)
+				continue;
+			/* what was before it on its row, then its rows, empty */
+			if (prompt.col > 0 && prevWrapped && nLines > 0)
+				appendCells(&lines[nLines - 1], l->cells, prompt.col);
+			lines = realloc(lines, sizeof(Logical) * (size_t)(nLines + prompt.rows + 1));
+			if (lines == NULL)
+				abort();
+			capLines = nLines + prompt.rows + 1;
+			if (prompt.col > 0 && !(prevWrapped && nLines > 0)) {
+				memset(&lines[nLines++], 0, sizeof(Logical));
+				appendCells(&lines[nLines - 1], l->cells, prompt.col);
+			}
+			markLine = nLines;
+			for (k = 0; k < prompt.rows; k++)
+				memset(&lines[nLines++], 0, sizeof(Logical));
+			curLine = nLines - 1;
+			curOff = 0;
+			prevWrapped = 0;
+			continue;
+		}
+		if (nLines == 0 || !prevWrapped) {
+			if (nLines == capLines) {
+				capLines = capLines * 2 + 64;
+				lines = realloc(lines, sizeof(Logical) * (size_t)capLines);
+				if (lines == NULL)
+					abort();
+			}
+			memset(&lines[nLines++], 0, sizeof(Logical));
+		}
+		if (onScreen && i - vt->sbCount == vt->y) {
+			curLine = nLines - 1;
+			curOff = lines[curLine].len + vt->x + (vt->wrapNext ? 1 : 0);
+		}
+		appendCells(&lines[nLines - 1], l->cells, n);
+		prevWrapped = l->wrapped;
+	}
+
+	/* cut every logical line at the new width */
+	for (i = 0; i < nLines; i++) {
+		Logical *lg = &lines[i];
+		int pos = 0, c = 0;
+		VTLine *row = addRow(&out, cols);
+
+		if (i == markLine)
+			row->mark = 1;
+		while (pos < lg->len) {
+			VTCell *cell = &lg->cells[pos];
+			int w = (cell->attr & VT_WIDE) ? 2 : 1;
+
+			if (cell->attr & VT_WIDE_CONT) {	/* half of a character cut before */
+				pos++;
+				continue;
+			}
+			if (c + w > cols) {
+				row->wrapped = c;	/* a wide character may leave the last cell empty */
+				row = addRow(&out, cols);
+				c = 0;
+			}
+			if (i == curLine && pos == curOff) {
+				curRow = out.count - 1;
+				curCol = c;
+			}
+			row->cells[c] = *cell;
+			if (w == 2 && pos + 1 < lg->len)
+				row->cells[c + 1] = lg->cells[pos + 1];
+			c += w;
+			pos += w;
+		}
+		if (i == curLine && curOff >= lg->len) {
+			/* the cursor after the text: same distance from its end */
+			int col = c + (curOff - lg->len);
+
+			curRow = out.count - 1;
+			while (col > cols) {
+				row->wrapped = cols;
+				row = addRow(&out, cols);
+				curRow = out.count - 1;
+				col -= cols;
+			}
+			if (col == cols) {
+				col = cols - 1;
+				curWrapNext = 1;
+			}
+			curCol = col;
+		}
+		free(lg->cells);
+	}
+	free(lines);
+
+	/* the last rows go on the screen, with the cursor on it */
+	start = out.count > rows ? out.count - rows : 0;
+	if (curRow < start)
+		start = curRow;
+	for (i = 0; i < vt->sbCap; i++) {
+		free(vt->sb[i].cells);
+		vt->sb[i].cells = NULL;
+		vt->sb[i].width = 0;
+	}
+	vt->sbHead = 0;
+	vt->sbCount = 0;
+	for (i = (start > vt->sbCap ? start - vt->sbCap : 0); i < start; i++) {
+		vt->sb[vt->sbCount++] = out.rows[i];
+		out.rows[i].cells = NULL;
+	}
+	for (i = 0; i < vt->rows; i++)
+		free(vt->mainScreen[i].cells);
+	free(vt->mainScreen);
+	vt->mainScreen = xmalloc(sizeof(VTLine) * (size_t)rows);
+	for (i = 0; i < rows; i++) {
+		if (start + i < out.count && start + i < curRow + rows) {
+			vt->mainScreen[i] = out.rows[start + i];
+			out.rows[start + i].cells = NULL;
+		} else {
+			initLine(&vt->mainScreen[i], cols);
+		}
+	}
+	for (i = 0; i < out.count; i++)
+		free(out.rows[i].cells);
+	free(out.rows);
+	vt->x = curCol;
+	vt->y = curRow - start;
+	vt->wrapNext = curWrapNext;
+	vt->redrawing = editing;
+}
+
+/* the row a line editor writing its prompt again keeps under: the text above is not its */
+static int promptTop(VT *vt)
+{
+	int y;
+
+	if (vt->redrawing && !vt->altActive)
+		for (y = vt->y; y >= 0; y--)
+			if (vt->mainScreen[y].mark)
+				return y;
+	return -1;
+}
+
+/*
+ * A line editor writing its prompt again may clear the whole screen when
+ * its rows were more than it could tell: the text above goes to the
+ * scrollback instead, and what was left there of the prompt goes.
+ */
+static void clearForPrompt(VT *vt)
+{
+	int y, i;
+
+	for (y = vt->rows - 1; y >= 0 && !vt->mainScreen[y].mark; y--)
+		;
+	if (y > 0) {
+		scrollUp(vt, 0, vt->rows - 1, y);
+	} else if (y < 0) {
+		for (i = vt->sbCount - 1; i >= 0 && !lineAt(vt, i)->mark; i--)
+			;
+		if (i >= 0)
+			vt->sbCount = i;
+	}
+}
+
+void vt_user_input(VT *vt)
+{
+	vt->promptPending = 0;
+	vt->redrawing = 0;
+}
+
+void vt_resize(VT *vt, int cols, int rows)
+{
+	int shift;
+
+	if (cols < 2)
+		cols = 2;
+	if (rows < 1)
+		rows = 1;
+	if (cols == vt->cols && rows == vt->rows)
+		return;
+
+	if (!vt->altActive) {
+		int wrapNext;
+
+		reflowMain(vt, cols, rows);
+		wrapNext = vt->wrapNext;
+		vt->altScreen = resizeScreen(vt->altScreen, vt->rows, cols, rows);
+		finishResize(vt, cols, rows);
+		vt->wrapNext = wrapNext;
+		return;
+	}
+
+	/* the main screen under the alternate one, with the cursor it will have back */
+	{
+		int x = vt->x, y = vt->y, wrapNext = vt->wrapNext;
+
+		vt->x = vt->saved[0].x;
+		vt->y = vt->saved[0].y;
+		vt->wrapNext = vt->saved[0].wrapNext;
+		reflowMain(vt, cols, rows);
+		vt->saved[0].x = vt->x;
+		vt->saved[0].y = vt->y;
+		vt->saved[0].wrapNext = vt->wrapNext;
+		vt->x = x;
+		vt->y = y;
+		vt->wrapNext = wrapNext;
+	}
+	/* the alternate one is not reflowed: its program draws it again */
+	if (vt->y >= rows) {
+		shift = vt->y - rows + 1;
+		scrollUp(vt, 0, vt->rows - 1, shift);
+		vt->y -= shift;
+	}
+	vt->altScreen = resizeScreen(vt->altScreen, vt->rows, cols, rows);
+	finishResize(vt, cols, rows);
+}
+
+/* ------------------------------------------------------------------ */
+/* Queries                                                            */
+/* ------------------------------------------------------------------ */
+
+int vt_cols(VT *vt) { return vt->cols; }
+int vt_rows(VT *vt) { return vt->rows; }
+int vt_app_cursor(VT *vt) { return vt->m.appCursor; }
+int vt_app_keypad(VT *vt) { return vt->m.appKeypad; }
+int vt_alt_screen(VT *vt) { return vt->altActive; }
+int vt_bracketed_paste(VT *vt) { return vt->m.bracketed; }
+int vt_mouse_mode(VT *vt) { return vt->m.mouse; }
+int vt_mouse_sgr(VT *vt) { return vt->m.mouseSgr; }
+int vt_focus_events(VT *vt) { return vt->m.focusEvents; }
+int vt_reverse_video(VT *vt) { return vt->m.reverse; }
+int vt_cursor_blink(VT *vt) { return vt->m.cursorBlink; }
+int vt_cursor_style(VT *vt) { return vt->m.cursorStyle; }
+const char *vt_title(VT *vt) { return vt->title; }
+
+int vt_scrollback_count(VT *vt)
+{
+	return vt->altActive ? 0 : vt->sbCount;
+}
+
+VTLine *vt_line(VT *vt, int row)
+{
+	if (row >= 0)
+		return row < vt->rows ? &vt->screen[row] : NULL;
+	if (vt->altActive || -row > vt->sbCount)
+		return NULL;
+	return &vt->sb[(vt->sbHead + vt->sbCount + row) % vt->sbCap];
+}
+
+void vt_cursor(VT *vt, int *x, int *y, int *visible)
+{
+	*x = vt->x;
+	*y = vt->y;
+	*visible = vt->m.cursorVisible;
+}
+
+void vt_clear_dirty(VT *vt)
+{
+	int i;
+
+	for (i = 0; i < vt->rows; i++)
+		vt->screen[i].dirty = 0;
+}
+
+int vt_any_dirty(VT *vt)
+{
+	int i;
+
+	for (i = 0; i < vt->rows; i++)
+		if (vt->screen[i].dirty)
+			return 1;
+	return 0;
+}
+
+void vt_mark_all_dirty(VT *vt)
+{
+	int i;
+
+	for (i = 0; i < vt->rows; i++)
+		vt->screen[i].dirty = 1;
+}
+
+/* ------------------------------------------------------------------ */
+/* Output helpers                                                     */
+/* ------------------------------------------------------------------ */
+
+static void reply(VT *vt, const char *s)
+{
+	if (vt->cb.write)
+		vt->cb.write(vt->cb.data, s, strlen(s));
+}
+
+static void moveTo(VT *vt, int x, int y)
+{
+	int minY = vt->m.origin ? vt->top : 0, maxY = vt->m.origin ? vt->bottom : vt->rows - 1;
+
+	dirty(vt, vt->y);
+	vt->x = x < 0 ? 0 : (x >= vt->cols ? vt->cols - 1 : x);
+	vt->y = y < minY ? minY : (y > maxY ? maxY : y);
+	vt->wrapNext = 0;
+	dirty(vt, vt->y);
+}
+
+/* absolute position honouring origin mode */
+static void moveToOrigin(VT *vt, int x, int y)
+{
+	moveTo(vt, x, vt->m.origin ? y + vt->top : y);
+}
+
+static void lineFeed(VT *vt)
+{
+	dirty(vt, vt->y);
+	if (vt->y == vt->bottom)
+		scrollUp(vt, vt->top, vt->bottom, 1);
+	else if (vt->y < vt->rows - 1)
+		vt->y++;
+	vt->wrapNext = 0;
+	dirty(vt, vt->y);
+}
+
+static void reverseIndex(VT *vt)
+{
+	dirty(vt, vt->y);
+	if (vt->y == vt->top)
+		scrollDown(vt, vt->top, vt->bottom, 1);
+	else if (vt->y > 0)
+		vt->y--;
+	vt->wrapNext = 0;
+	dirty(vt, vt->y);
+}
+
+static void eraseCells(VT *vt, int y, int x0, int x1)
+{
+	VTLine *l = L(vt, y);
+	int x;
+
+	if (x0 < 0)
+		x0 = 0;
+	if (x1 > vt->cols)
+		x1 = vt->cols;
+	for (x = x0; x < x1; x++) {
+		l->cells[x].ch = 0;
+		l->cells[x].fg = VT_DEFAULT_FG;
+		l->cells[x].bg = vt->bg;
+		l->cells[x].attr = 0;
+		l->cells[x].comb = 0;
+	}
+	/* half of a wide character left at the edges */
+	if (x0 > 0 && (l->cells[x0 - 1].attr & VT_WIDE))
+		l->cells[x0 - 1].ch = 0, l->cells[x0 - 1].attr &= (uint16_t)~VT_WIDE;
+	if (x1 < vt->cols && (l->cells[x1].attr & VT_WIDE_CONT))
+		l->cells[x1].ch = 0, l->cells[x1].attr &= (uint16_t)~VT_WIDE_CONT;
+	l->dirty = 1;
+}
+
+static uint32_t decGraphics(uint32_t c)
+{
+	static const uint16_t table[32] = {
+		0x25c6, 0x2592, 0x2409, 0x240c, 0x240d, 0x240a, 0x00b0, 0x00b1,	/* ` a b c d e f g */
+		0x2424, 0x240b, 0x2518, 0x2510, 0x250c, 0x2514, 0x253c, 0x23ba,	/* h i j k l m n o */
+		0x23bb, 0x2500, 0x23bc, 0x23bd, 0x251c, 0x2524, 0x2534, 0x252c,	/* p q r s t u v w */
+		0x2502, 0x2264, 0x2265, 0x03c0, 0x2260, 0x00a3, 0x00b7, 0x0020	/* x y z { | } ~ DEL */
+	};
+
+	if (c >= 0x60 && c <= 0x7e)
+		return table[c - 0x60];
+	if (c == 0x5f)
+		return ' ';
+	return c;
+}
+
+static void putChar(VT *vt, uint32_t c)
+{
+	int w;
+	VTLine *l;
+
+	if (vt->g[vt->gl] == '0' && c < 0x80)
+		c = decGraphics(c);
+	w = vt_wcwidth(c);
+	if (w == 0) {
+		/* a combining mark goes over the character before the cursor */
+		int px = vt->wrapNext ? vt->x : vt->x - 1;
+
+		l = L(vt, vt->y);
+		if (px > 0 && (l->cells[px].attr & VT_WIDE_CONT))
+			px--;
+		if (px >= 0 && l->cells[px].ch && l->cells[px].comb == 0 && c >= 0x300) {
+			l->cells[px].comb = c;
+			l->dirty = 1;
+		}
+		return;
+	}
+	if (w < 0)
+		return;
+	if (vt->wrapNext && vt->m.autowrap) {
+		L(vt, vt->y)->wrapped = vt->cols;
+		vt->x = 0;
+		lineFeed(vt);
+	}
+	vt->wrapNext = 0;
+	if (w == 2 && vt->x == vt->cols - 1) {
+		if (!vt->m.autowrap)
+			return;
+		eraseCells(vt, vt->y, vt->x, vt->cols);
+		L(vt, vt->y)->wrapped = vt->cols - 1;	/* its last cell is not text */
+		vt->x = 0;
+		lineFeed(vt);
+	}
+	l = L(vt, vt->y);
+	if (vt->promptPending && !vt->altActive) {
+		vt->promptPending = 0;
+		vt->prompted = 1;
+	}
+	if (vt->m.insert) {
+		memmove(&l->cells[vt->x + w], &l->cells[vt->x],
+			sizeof(VTCell) * (size_t)(vt->cols - vt->x - w));
+	}
+	/* overwriting half of a wide character clears the other half */
+	if ((l->cells[vt->x].attr & VT_WIDE_CONT) && vt->x > 0)
+		l->cells[vt->x - 1].ch = 0, l->cells[vt->x - 1].attr &= (uint16_t)~VT_WIDE;
+	if ((l->cells[vt->x + w - 1].attr & VT_WIDE) && vt->x + w < vt->cols)
+		l->cells[vt->x + w].ch = 0, l->cells[vt->x + w].attr &= (uint16_t)~VT_WIDE_CONT;
+
+	l->cells[vt->x].ch = c;
+	l->cells[vt->x].fg = vt->fg;
+	l->cells[vt->x].bg = vt->bg;
+	l->cells[vt->x].attr = (uint16_t)(vt->attr | (w == 2 ? VT_WIDE : 0));
+	l->cells[vt->x].comb = 0;
+	if (w == 2) {
+		l->cells[vt->x + 1].ch = 0;
+		l->cells[vt->x + 1].fg = vt->fg;
+		l->cells[vt->x + 1].bg = vt->bg;
+		l->cells[vt->x + 1].attr = (uint16_t)(vt->attr | VT_WIDE_CONT);
+		l->cells[vt->x + 1].comb = 0;
+	}
+	l->dirty = 1;
+	vt->lastChar = c;
+	vt->x += w;
+	if (vt->x >= vt->cols) {
+		vt->x = vt->cols - 1;
+		vt->wrapNext = vt->m.autowrap;
+	}
+}
+
+static void saveCursor(VT *vt)
+{
+	SavedCursor *s = &vt->saved[vt->altActive];
+
+	s->x = vt->x;
+	s->y = vt->y;
+	s->fg = vt->fg;
+	s->bg = vt->bg;
+	s->attr = vt->attr;
+	s->origin = vt->m.origin;
+	s->wrapNext = vt->wrapNext;
+	memcpy(s->g, vt->g, 4);
+	s->gl = vt->gl;
+}
+
+static void restoreCursor(VT *vt)
+{
+	SavedCursor *s = &vt->saved[vt->altActive];
+
+	vt->fg = s->fg;
+	vt->bg = s->bg;
+	vt->attr = s->attr;
+	vt->m.origin = s->origin;
+	memcpy(vt->g, s->g, 4);
+	vt->gl = s->gl;
+	moveTo(vt, s->x, s->y);
+	vt->wrapNext = s->wrapNext;
+}
+
+static void setAltScreen(VT *vt, int on, int clear)
+{
+	if (on == vt->altActive)
+		return;
+	vt->altActive = on;
+	vt->screen = on ? vt->altScreen : vt->mainScreen;
+	if (on && clear) {
+		int y;
+
+		for (y = 0; y < vt->rows; y++) {
+			blankCells(vt->altScreen[y].cells, vt->altScreen[y].width, vt->bg);
+			vt->altScreen[y].wrapped = 0;
+		}
+	}
+	vt_mark_all_dirty(vt);
+}
+
+/* ------------------------------------------------------------------ */
+/* CSI                                                                */
+/* ------------------------------------------------------------------ */
+
+static int param(VT *vt, int i, int def)
+{
+	if (i >= vt->nparams || vt->params[i] <= 0)
+		return def;
+	return vt->params[i];
+}
+
+static uint32_t extendedColor(VT *vt, int *i)
+{
+	int k = *i + 1;
+
+	if (k >= vt->nparams)
+		return VT_DEFAULT_FG;
+	if (vt->params[k] == 5 && k + 1 < vt->nparams) {
+		*i = k + 1;
+		return (uint32_t)(vt->params[k + 1] & 0xff);
+	}
+	if (vt->params[k] == 2) {
+		/* 38;2;r;g;b or 38:2:cs:r:g:b */
+		int start = k + 1;
+
+		if (vt->colon[k + 1 < MAX_PARAMS ? k + 1 : k] && k + 4 < vt->nparams && vt->colon[k + 4])
+			start = k + 2;
+		if (start + 2 < vt->nparams) {
+			*i = start + 2;
+			return VT_RGB(vt->params[start] & 0xff, vt->params[start + 1] & 0xff,
+				      vt->params[start + 2] & 0xff);
+		}
+		*i = vt->nparams;
+	}
+	return VT_DEFAULT_FG;
+}
+
+static void sgr(VT *vt)
+{
+	int i;
+
+	if (vt->nparams == 0) {
+		vt->fg = VT_DEFAULT_FG;
+		vt->bg = VT_DEFAULT_BG;
+		vt->attr = 0;
+		return;
+	}
+	for (i = 0; i < vt->nparams; i++) {
+		int p = vt->params[i] < 0 ? 0 : vt->params[i];
+
+		switch (p) {
+		case 0:
+			vt->fg = VT_DEFAULT_FG;
+			vt->bg = VT_DEFAULT_BG;
+			vt->attr = 0;
+			break;
+		case 1: vt->attr |= VT_BOLD; break;
+		case 2: vt->attr |= VT_DIM; break;
+		case 3: vt->attr |= VT_ITALIC; break;
+		case 4:
+			/* 4:0 turns underline off */
+			if (i + 1 < vt->nparams && vt->colon[i + 1]) {
+				if (vt->params[++i] == 0)
+					vt->attr &= (uint16_t)~VT_UNDERLINE;
+				else
+					vt->attr |= VT_UNDERLINE;
+			} else {
+				vt->attr |= VT_UNDERLINE;
+			}
+			break;
+		case 5:
+		case 6: vt->attr |= VT_BLINK; break;
+		case 7: vt->attr |= VT_REVERSE; break;
+		case 8: vt->attr |= VT_INVISIBLE; break;
+		case 9: vt->attr |= VT_STRIKE; break;
+		case 21: vt->attr |= VT_UNDERLINE; break;
+		case 22: vt->attr &= (uint16_t)~(VT_BOLD | VT_DIM); break;
+		case 23: vt->attr &= (uint16_t)~VT_ITALIC; break;
+		case 24: vt->attr &= (uint16_t)~VT_UNDERLINE; break;
+		case 25: vt->attr &= (uint16_t)~VT_BLINK; break;
+		case 27: vt->attr &= (uint16_t)~VT_REVERSE; break;
+		case 28: vt->attr &= (uint16_t)~VT_INVISIBLE; break;
+		case 29: vt->attr &= (uint16_t)~VT_STRIKE; break;
+		case 38: vt->fg = extendedColor(vt, &i); break;
+		case 39: vt->fg = VT_DEFAULT_FG; break;
+		case 48: {
+			uint32_t c = extendedColor(vt, &i);
+
+			vt->bg = c == VT_DEFAULT_FG ? VT_DEFAULT_BG : c;
+			break;
+		}
+		case 49: vt->bg = VT_DEFAULT_BG; break;
+		default:
+			if (p >= 30 && p <= 37)
+				vt->fg = (uint32_t)(p - 30);
+			else if (p >= 40 && p <= 47)
+				vt->bg = (uint32_t)(p - 40);
+			else if (p >= 90 && p <= 97)
+				vt->fg = (uint32_t)(p - 90 + 8);
+			else if (p >= 100 && p <= 107)
+				vt->bg = (uint32_t)(p - 100 + 8);
+			break;
+		}
+	}
+}
+
+static void setMode(VT *vt, int on)
+{
+	int i;
+
+	for (i = 0; i < vt->nparams; i++) {
+		int p = vt->params[i];
+
+		if (vt->priv == '?') {
+			switch (p) {
+			case 1: vt->m.appCursor = on; break;
+			case 5:
+				vt->m.reverse = on;
+				vt_mark_all_dirty(vt);
+				break;
+			case 6:
+				vt->m.origin = on;
+				moveToOrigin(vt, 0, 0);
+				break;
+			case 7: vt->m.autowrap = on; break;
+			case 12: vt->m.cursorBlink = on; break;
+			case 25:
+				vt->m.cursorVisible = on;
+				dirty(vt, vt->y);
+				break;
+			case 9:
+			case 1000:
+			case 1002:
+			case 1003: vt->m.mouse = on ? p : VT_MOUSE_NONE; break;
+			case 1004: vt->m.focusEvents = on; break;
+			case 1006: vt->m.mouseSgr = on; break;
+			case 66: vt->m.appKeypad = on; break;
+			case 47:
+			case 1047:
+				if (!on && p == 1047 && vt->altActive) {
+					int y;
+
+					for (y = 0; y < vt->rows; y++)
+						blankCells(vt->altScreen[y].cells, vt->altScreen[y].width, VT_DEFAULT_BG);
+				}
+				setAltScreen(vt, on, 0);
+				break;
+			case 1048:
+				if (on)
+					saveCursor(vt);
+				else
+					restoreCursor(vt);
+				break;
+			case 1049:
+				if (on) {
+					saveCursor(vt);
+					setAltScreen(vt, 1, 1);
+					/* the alternate screen starts with the saved position */
+					vt->saved[1] = vt->saved[0];
+				} else {
+					setAltScreen(vt, 0, 0);
+					restoreCursor(vt);
+				}
+				break;
+			case 2004:
+				vt->m.bracketed = on;
+				vt->prompted = vt->redrawing = 0;
+				vt->promptPending = on && !vt->altActive;
+				if (on && !vt->altActive)
+					L(vt, vt->y)->mark = vt->x + 1 + (vt->wrapNext ? 1 : 0);
+				break;
+			default: break;
+			}
+		} else if (vt->priv == 0) {
+			if (p == 4)
+				vt->m.insert = on;
+			else if (p == 20)
+				vt->m.lnm = on;
+		}
+	}
+}
+
+static void deviceStatus(VT *vt)
+{
+	char buf[64];
+
+	if (vt->priv != 0 && vt->priv != '?')
+		return;
+	switch (param(vt, 0, 0)) {
+	case 5:
+		reply(vt, "\033[0n");
+		break;
+	case 6:
+		snprintf(buf, sizeof(buf), "\033[%s%d;%dR", vt->priv == '?' ? "?" : "",
+			 (vt->m.origin ? vt->y - vt->top : vt->y) + 1, vt->x + 1);
+		reply(vt, buf);
+		break;
+	default:
+		break;
+	}
+}
+
+static void csiDispatch(VT *vt, char final)
+{
+	int n = param(vt, 0, 1), y;
+	VTLine *l = L(vt, vt->y);
+
+	if (vt->inter == ' ' && final == 'q') {	/* DECSCUSR */
+		vt->m.cursorStyle = param(vt, 0, 0);
+		dirty(vt, vt->y);
+		return;
+	}
+	if (vt->inter == '!' && final == 'p') {	/* DECSTR soft reset */
+		vt->m.insert = vt->m.origin = vt->m.appCursor = vt->m.appKeypad = 0;
+		vt->m.autowrap = vt->m.cursorVisible = 1;
+		vt->top = 0;
+		vt->bottom = vt->rows - 1;
+		vt->fg = VT_DEFAULT_FG;
+		vt->bg = VT_DEFAULT_BG;
+		vt->attr = 0;
+		return;
+	}
+	if (vt->inter != 0)
+		return;
+
+	switch (final) {
+	case '@':	/* ICH */
+		if (n > vt->cols - vt->x)
+			n = vt->cols - vt->x;
+		memmove(&l->cells[vt->x + n], &l->cells[vt->x], sizeof(VTCell) * (size_t)(vt->cols - vt->x - n));
+		eraseCells(vt, vt->y, vt->x, vt->x + n);
+		break;
+	case 'A': {
+		int top = promptTop(vt), to = vt->y - n;
+
+		if (to < vt->top && vt->y >= vt->top)
+			to = vt->top;
+		moveTo(vt, vt->x, to < top ? top : to);
+		break;
+	}
+	case 'B':
+	case 'e': moveTo(vt, vt->x, vt->y + n > vt->bottom && vt->y <= vt->bottom ? vt->bottom : vt->y + n); break;
+	case 'C':
+	case 'a': moveTo(vt, vt->x + n, vt->y); break;
+	case 'D': moveTo(vt, vt->x - n, vt->y); break;
+	case 'E': moveTo(vt, 0, vt->y + n > vt->bottom && vt->y <= vt->bottom ? vt->bottom : vt->y + n); break;
+	case 'F': moveTo(vt, 0, vt->y - n < vt->top && vt->y >= vt->top ? vt->top : vt->y - n); break;
+	case 'G':
+	case '`': moveTo(vt, n - 1, vt->y); break;
+	case 'H':
+	case 'f': moveToOrigin(vt, param(vt, 1, 1) - 1, param(vt, 0, 1) - 1); break;
+	case 'I':	/* CHT */
+		while (n-- > 0) {
+			int x = vt->x + 1;
+
+			while (x < vt->cols - 1 && !vt->tabs[x])
+				x++;
+			moveTo(vt, x, vt->y);
+		}
+		break;
+	case 'Z':	/* CBT */
+		while (n-- > 0) {
+			int x = vt->x - 1;
+
+			while (x > 0 && !vt->tabs[x])
+				x--;
+			moveTo(vt, x, vt->y);
+		}
+		break;
+	case 'J':
+		switch (param(vt, 0, 0)) {
+		case 0:
+			eraseCells(vt, vt->y, vt->x, vt->cols);
+			l->wrapped = 0;
+			for (y = vt->y + 1; y < vt->rows; y++) {
+				eraseCells(vt, y, 0, vt->cols);
+				L(vt, y)->wrapped = L(vt, y)->mark = 0;
+			}
+			break;
+		case 1:
+			eraseCells(vt, vt->y, 0, vt->x + 1);
+			for (y = 0; y < vt->y; y++)
+				eraseCells(vt, y, 0, vt->cols);
+			break;
+		case 2:
+			if (vt->redrawing && !vt->altActive)
+				clearForPrompt(vt);
+			for (y = 0; y < vt->rows; y++) {
+				eraseCells(vt, y, 0, vt->cols);
+				L(vt, y)->wrapped = L(vt, y)->mark = 0;
+			}
+			if (vt->redrawing && !vt->altActive)
+				L(vt, 0)->mark = 1;
+			break;
+		case 3:
+			vt->sbCount = 0;
+			vt_mark_all_dirty(vt);
+			break;
+		}
+		break;
+	case 'K':
+		switch (param(vt, 0, 0)) {
+		case 0: eraseCells(vt, vt->y, vt->x, vt->cols); break;
+		case 1: eraseCells(vt, vt->y, 0, vt->x + 1); break;
+		case 2: eraseCells(vt, vt->y, 0, vt->cols); break;
+		}
+		if (param(vt, 0, 0) != 1)
+			l->wrapped = 0;	/* its end is gone: it goes on no more */
+		break;
+	case 'L':	/* IL */
+		if (vt->y >= vt->top && vt->y <= vt->bottom) {
+			scrollDown(vt, vt->y, vt->bottom, n);
+			vt->x = 0;
+		}
+		break;
+	case 'M':	/* DL */
+		if (vt->y >= vt->top && vt->y <= vt->bottom) {
+			int saveAlt = vt->altActive;
+
+			/* deleted lines never go to the scrollback */
+			vt->altActive = 1;
+			scrollUp(vt, vt->y, vt->bottom, n);
+			vt->altActive = saveAlt;
+			vt->x = 0;
+		}
+		break;
+	case 'P':	/* DCH */
+		if (n > vt->cols - vt->x)
+			n = vt->cols - vt->x;
+		memmove(&l->cells[vt->x], &l->cells[vt->x + n], sizeof(VTCell) * (size_t)(vt->cols - vt->x - n));
+		eraseCells(vt, vt->y, vt->cols - n, vt->cols);
+		break;
+	case 'S': scrollUp(vt, vt->top, vt->bottom, n); break;
+	case 'T':
+		if (vt->priv == 0)
+			scrollDown(vt, vt->top, vt->bottom, n);
+		break;
+	case 'X': eraseCells(vt, vt->y, vt->x, vt->x + n); break;
+	case 'b':	/* REP */
+		if (vt->lastChar)
+			while (n-- > 0)
+				putChar(vt, vt->lastChar);
+		break;
+	case 'c':
+		if (vt->priv == '>')
+			reply(vt, "\033[>85;95;0c");	/* as rxvt-unicode */
+		else if (vt->priv == 0)
+			reply(vt, "\033[?1;2c");
+		break;
+	case 'd': moveToOrigin(vt, vt->x, n - 1); break;
+	case 'g':
+		if (param(vt, 0, 0) == 0)
+			vt->tabs[vt->x] = 0;
+		else if (param(vt, 0, 0) == 3)
+			memset(vt->tabs, 0, (size_t)vt->cols);
+		break;
+	case 'h': setMode(vt, 1); break;
+	case 'l': setMode(vt, 0); break;
+	case 'm':
+		if (vt->priv == 0)
+			sgr(vt);
+		break;
+	case 'n': deviceStatus(vt); break;
+	case 'r':
+		if (vt->priv == 0) {
+			int top = param(vt, 0, 1) - 1, bottom = param(vt, 1, vt->rows) - 1;
+
+			if (bottom >= vt->rows)
+				bottom = vt->rows - 1;
+			if (top < bottom) {
+				vt->top = top;
+				vt->bottom = bottom;
+				moveToOrigin(vt, 0, 0);
+			}
+		}
+		break;
+	case 's':
+		if (vt->priv == 0)
+			saveCursor(vt);
+		break;
+	case 'u':
+		if (vt->priv == 0)
+			restoreCursor(vt);
+		break;
+	default:
+		break;	/* t (window ops) and the rest: ignored */
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* OSC                                                                */
+/* ------------------------------------------------------------------ */
+
+static void oscPut(VT *vt, char c)
+{
+	if (vt->oscLen == vt->oscCap) {
+		char *bigger;
+
+		if (vt->oscCap >= MAX_OSC) {
+			vt->oscOverflow = 1;
+			return;
+		}
+		bigger = realloc(vt->osc, vt->oscCap * 2 + 1);
+		if (bigger == NULL) {
+			vt->oscOverflow = 1;
+			return;
+		}
+		vt->osc = bigger;
+		vt->oscCap *= 2;
+	}
+	vt->osc[vt->oscLen++] = c;
+}
+
+static int base64Value(unsigned char c)
+{
+	if (c >= 'A' && c <= 'Z')
+		return c - 'A';
+	if (c >= 'a' && c <= 'z')
+		return c - 'a' + 26;
+	if (c >= '0' && c <= '9')
+		return c - '0' + 52;
+	if (c == '+')
+		return 62;
+	if (c == '/')
+		return 63;
+	return -1;
+}
+
+/* decoded in place (the text is never longer than its base64); -1: not base64 */
+static long base64Decode(char *s)
+{
+	unsigned long bits = 0;
+	int nbits = 0;
+	long n = 0;
+	char *in;
+
+	for (in = s; *in && *in != '='; in++) {
+		int v = base64Value((unsigned char)*in);
+
+		if (v < 0)
+			return -1;
+		bits = (bits << 6) | (unsigned)v;
+		nbits += 6;
+		if (nbits >= 8) {
+			nbits -= 8;
+			s[n++] = (char)((bits >> nbits) & 0xff);
+		}
+	}
+	for (; *in == '='; in++)
+		;
+	if (*in)
+		return -1;
+	s[n] = 0;
+	return n;
+}
+
+/*
+ * OSC 52 ; <selections> ; <base64>: c the clipboard, p the primary, s
+ * (and none named) the clipboard as well; the others (cut buffers 0-7, q)
+ * do not exist here. "?" would read them back to the program: refused, as
+ * any program in the terminal could read what was copied elsewhere.
+ */
+static void oscClipboard(VT *vt, char *s)
+{
+	char *data = strchr(s, ';'), *w;
+	int clip = 0, primary = 0;
+	long len;
+
+	if (data == NULL || vt->cb.clipboard == NULL || vt->oscOverflow)
+		return;
+	*data++ = 0;
+	if (strcmp(data, "?") == 0)
+		return;
+	for (w = s; *w; w++) {
+		if (*w == 'c' || *w == 's')
+			clip = 1;
+		else if (*w == 'p')
+			primary = 1;
+	}
+	if (*s == 0)
+		clip = 1;
+	if ((!clip && !primary) || (len = base64Decode(data)) <= 0)
+		return;
+	if (clip)
+		vt->cb.clipboard(vt->cb.data, 'c', data, (size_t)len);
+	if (primary)
+		vt->cb.clipboard(vt->cb.data, 'p', data, (size_t)len);
+}
+
+static void oscDispatch(VT *vt)
+{
+	char *s = vt->osc, *semi;
+	int code;
+
+	s[vt->oscLen] = 0;
+	semi = strchr(s, ';');
+	if (semi == NULL)
+		return;
+	*semi = 0;
+	code = atoi(s);
+	s = semi + 1;
+	if (code == 52) {
+		oscClipboard(vt, s);
+		return;
+	}
+	/* a title as long as before the clipboard needed more */
+	if (strlen(s) > OSC_START)
+		s[OSC_START] = 0;
+	if (code == 0 || code == 2) {
+		free(vt->title);
+		vt->title = xmalloc(strlen(s) + 1);
+		strcpy(vt->title, s);
+		if (vt->cb.title)
+			vt->cb.title(vt->cb.data, s);
+	}
+	if ((code == 0 || code == 1) && vt->cb.iconTitle)
+		vt->cb.iconTitle(vt->cb.data, s);
+}
+
+/* ------------------------------------------------------------------ */
+/* ESC                                                                */
+/* ------------------------------------------------------------------ */
+
+static void escDispatch(VT *vt, unsigned char c)
+{
+	switch (c) {
+	case '[':
+		vt->state = ST_CSI;
+		vt->nparams = 0;
+		vt->priv = 0;
+		vt->inter = 0;
+		memset(vt->params, 0, sizeof(vt->params));
+		memset(vt->colon, 0, sizeof(vt->colon));
+		vt->params[0] = -1;
+		return;
+	case ']':
+		vt->state = ST_OSC;
+		vt->oscLen = 0;
+		vt->oscOverflow = 0;
+		if (vt->oscCap > OSC_START) {	/* back to its size after a long clipboard */
+			char *smaller = realloc(vt->osc, OSC_START + 1);
+
+			if (smaller) {
+				vt->osc = smaller;
+				vt->oscCap = OSC_START;
+			}
+		}
+		return;
+	case 'P':
+	case 'X':
+	case '^':
+	case '_':
+		vt->state = ST_STRING;
+		return;
+	case '(':
+	case ')':
+	case '*':
+	case '+':
+	case '#':
+	case '%':
+		vt->inter = (char)c;
+		vt->state = ST_ESC_INTER;
+		return;
+	case '7': saveCursor(vt); break;
+	case '8': restoreCursor(vt); break;
+	case 'D': lineFeed(vt); break;
+	case 'E':
+		vt->x = 0;
+		lineFeed(vt);
+		break;
+	case 'H': vt->tabs[vt->x] = 1; break;
+	case 'M': reverseIndex(vt); break;
+	case 'c': vt_reset(vt); break;
+	case '=': vt->m.appKeypad = 1; break;
+	case '>': vt->m.appKeypad = 0; break;
+	case 'Z': reply(vt, "\033[?1;2c"); break;
+	default: break;
+	}
+	vt->state = ST_GROUND;
+}
+
+static void escInterDispatch(VT *vt, unsigned char c)
+{
+	switch (vt->inter) {
+	case '(': vt->g[0] = (char)c; break;
+	case ')': vt->g[1] = (char)c; break;
+	case '*': vt->g[2] = (char)c; break;
+	case '+': vt->g[3] = (char)c; break;
+	case '#':
+		if (c == '8') {	/* DECALN: fill with E */
+			int x, y;
+
+			for (y = 0; y < vt->rows; y++)
+				for (x = 0; x < vt->cols; x++) {
+					VTCell *cell = &vt->screen[y].cells[x];
+
+					cell->ch = 'E';
+					cell->fg = VT_DEFAULT_FG;
+					cell->bg = VT_DEFAULT_BG;
+					cell->attr = 0;
+					cell->comb = 0;
+				}
+			vt_mark_all_dirty(vt);
+		}
+		break;
+	default:
+		break;
+	}
+	vt->state = ST_GROUND;
+}
+
+/* ------------------------------------------------------------------ */
+/* The parser                                                         */
+/* ------------------------------------------------------------------ */
+
+static void control(VT *vt, unsigned char c)
+{
+	switch (c) {
+	case 7:
+		if (vt->cb.bell)
+			vt->cb.bell(vt->cb.data);
+		break;
+	case 8:
+		if (vt->x > 0)
+			moveTo(vt, vt->x - 1, vt->y);
+		else
+			vt->wrapNext = 0;
+		break;
+	case 9: {
+		int x = vt->x + 1;
+
+		while (x < vt->cols - 1 && !vt->tabs[x])
+			x++;
+		moveTo(vt, x, vt->y);
+		break;
+	}
+	case 10:
+	case 11:
+	case 12:
+		if (vt->m.lnm)
+			vt->x = 0;
+		lineFeed(vt);
+		break;
+	case 13:
+		moveTo(vt, 0, vt->y);
+		break;
+	case 14: vt->gl = 1; break;
+	case 15: vt->gl = 0; break;
+	default: break;
+	}
+}
+
+static void ground(VT *vt, unsigned char c)
+{
+	if (vt->utf8Left > 0) {
+		if ((c & 0xc0) == 0x80) {
+			vt->utf8 = (vt->utf8 << 6) | (c & 0x3f);
+			if (--vt->utf8Left == 0)
+				putChar(vt, vt->utf8 > 0x10ffff ? 0xfffd : vt->utf8);
+			return;
+		}
+		vt->utf8Left = 0;
+		putChar(vt, 0xfffd);
+	}
+	if (c < 0x80) {
+		putChar(vt, c);
+	} else if ((c & 0xe0) == 0xc0) {
+		vt->utf8 = c & 0x1f;
+		vt->utf8Left = 1;
+	} else if ((c & 0xf0) == 0xe0) {
+		vt->utf8 = c & 0x0f;
+		vt->utf8Left = 2;
+	} else if ((c & 0xf8) == 0xf0) {
+		vt->utf8 = c & 0x07;
+		vt->utf8Left = 3;
+	} else {
+		putChar(vt, 0xfffd);
+	}
+}
+
+void vt_write(VT *vt, const char *data, size_t len)
+{
+	size_t i;
+
+	for (i = 0; i < len; i++) {
+		unsigned char c = (unsigned char)data[i];
+
+		/* strings end with BEL or ST and see no controls */
+		if (vt->state == ST_OSC) {
+			if (c == 7) {
+				oscDispatch(vt);
+				vt->state = ST_GROUND;
+			} else if (c == 27) {
+				vt->state = ST_OSC_ESC;
+			} else {
+				oscPut(vt, (char)c);
+			}
+			continue;
+		}
+		if (vt->state == ST_OSC_ESC) {
+			oscDispatch(vt);
+			vt->state = ST_GROUND;
+			if (c != '\\') {
+				vt->state = ST_ESC;
+				escDispatch(vt, c);
+			}
+			continue;
+		}
+		if (vt->state == ST_STRING) {
+			if (c == 27)
+				vt->state = ST_STRING_ESC;
+			else if (c == 7)
+				vt->state = ST_GROUND;
+			continue;
+		}
+		if (vt->state == ST_STRING_ESC) {
+			vt->state = c == '\\' ? ST_GROUND : ST_STRING;
+			continue;
+		}
+
+		if (c == 27) {
+			vt->utf8Left = 0;
+			vt->state = ST_ESC;
+			continue;
+		}
+		if (c == 24 || c == 26) {	/* CAN, SUB cancel a sequence */
+			vt->state = ST_GROUND;
+			continue;
+		}
+		if (c < 0x20 || c == 0x7f) {
+			if (c != 0x7f)
+				control(vt, c);
+			continue;
+		}
+
+		switch (vt->state) {
+		case ST_GROUND:
+			ground(vt, c);
+			break;
+		case ST_ESC:
+			escDispatch(vt, c);
+			break;
+		case ST_ESC_INTER:
+			escInterDispatch(vt, c);
+			break;
+		case ST_CSI:
+			if (c >= '0' && c <= '9') {
+				if (vt->nparams == 0)
+					vt->nparams = 1;
+				if (vt->params[vt->nparams - 1] < 0)
+					vt->params[vt->nparams - 1] = 0;
+				if (vt->params[vt->nparams - 1] < 100000)
+					vt->params[vt->nparams - 1] = vt->params[vt->nparams - 1] * 10 + (c - '0');
+			} else if (c == ';' || c == ':') {
+				if (vt->nparams == 0)
+					vt->nparams = 1;
+				if (vt->nparams < MAX_PARAMS) {
+					vt->params[vt->nparams] = -1;
+					vt->colon[vt->nparams] = c == ':';
+					vt->nparams++;
+				}
+			} else if (c >= '<' && c <= '?') {
+				vt->priv = (char)c;
+			} else if (c >= 0x20 && c <= 0x2f) {
+				vt->inter = (char)c;
+			} else if (c >= 0x40 && c <= 0x7e) {
+				if (vt->nparams == 1 && vt->params[0] < 0)
+					vt->nparams = 0;
+				csiDispatch(vt, (char)c);
+				vt->state = ST_GROUND;
+			} else {
+				vt->state = ST_GROUND;
+			}
+			break;
+		default:
+			vt->state = ST_GROUND;
+			break;
+		}
+	}
+}

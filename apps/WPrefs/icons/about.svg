@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- About: the logo of Window Maker's dock, the one of Waymaker, on its tile.
+     The tile takes the theme's colors (current-color-scheme).
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <defs>
+    <style id="current-color-scheme" type="text/css">
+      .ColorScheme-Background { color:#fcfcfc; }
+      .ColorScheme-Text { color:#232629; }
+    </style>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#78aeed"/><stop offset="1" stop-color="#3584e4"/></linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ff0a4"/><stop offset="1" stop-color="#33d17a"/></linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f9f06b"/><stop offset="1" stop-color="#f6d32d"/></linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffbe6f"/><stop offset="1" stop-color="#ff7800"/></linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f66151"/><stop offset="1" stop-color="#e01b24"/></linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#deddda"/></linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d0cfcc"/><stop offset="1" stop-color="#9a9996"/></linearGradient>
+    <linearGradient id="dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5e5c64"/><stop offset="1" stop-color="#3d3846"/></linearGradient>
+    <linearGradient id="lcd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c1f"/><stop offset="1" stop-color="#0b0b0d"/></linearGradient>
+    <clipPath id="inner"><circle cx="22.5" cy="23" r="20.8"/></clipPath>
+  </defs>
+  <rect x="3" y="4.5" width="42" height="42" rx="8" fill="#000000" fill-opacity="0.18"/>
+  <rect x="3" y="3" width="42" height="42" rx="8" class="ColorScheme-Background" fill="currentColor"/>
+  <rect x="3" y="3" width="42" height="42" rx="8" fill="url(#sheen)"/>
+  <rect x="3.5" y="3.5" width="41" height="41" rx="7.5" class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-opacity="0.22"/>
+  <path d="M10 4.5H38" stroke="#ffffff" stroke-opacity="0.5" stroke-linecap="round"/>
+  <g transform="translate(10.5 10.5) scale(0.6)"><g fill="#ffffff" fill-opacity="0.35" stroke="#ffffff" stroke-opacity="0.35" stroke-width="3"><circle cx="22.5" cy="23" r="21.6"/><rect x="30.9" y="7.8" width="14.1" height="37.2"/><rect x="0" y="37.8" width="45" height="7.2"/></g><g fill="#000000" stroke="#555555" stroke-width="1.4"><circle cx="22.5" cy="23" r="21.6"/><rect x="30.9" y="7.8" width="14.1" height="37.2"/><rect x="0" y="37.8" width="45" height="7.2"/></g><g fill="#000000"><circle cx="22.5" cy="23" r="21.6"/><rect x="30.9" y="7.8" width="14.1" height="37.2"/><rect x="0" y="37.8" width="45" height="7.2"/></g><g clip-path="url(#inner)"><path d="M30 8 H46 V46 H-1 V37 H15 V23 H30 Z" fill="#555555"/><path d="M31 9 H46 V46 H-1 V38 H16 V24 H31 Z" fill="#ffffff"/></g></g>
+</svg>

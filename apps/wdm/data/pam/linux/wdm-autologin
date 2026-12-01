@@ -1,0 +1,15 @@
+#%PAM-1.0
+# wdm: automatic and timed login (only the user named in the settings; the daemon checks)
+
+auth       required                    pam_shells.so
+auth       requisite                   pam_nologin.so
+auth       optional                    pam_permit.so
+auth       required                    pam_env.so
+-auth      optional                    pam_gnome_keyring.so
+
+account    include                     system-local-login
+
+password   required                    pam_deny.so
+
+session    include                     system-local-login
+-session   optional                    pam_gnome_keyring.so auto_start

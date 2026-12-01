@@ -1,0 +1,24 @@
+#!/bin/sh
+#
+# wdm, the login manager of Waymaker, on FreeBSD and DragonFly.
+# Enable: sysrc wdm_enable=YES (and seatd_enable=YES, dbus_enable=YES)
+#
+# PROVIDE: wdm
+# REQUIRE: LOGIN dbus seatd
+# KEYWORD: shutdown
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+. /etc/rc.subr
+
+name="wdm"
+rcvar="wdm_enable"
+load_rc_config $name
+: ${wdm_enable:="NO"}
+
+pidfile="/var/run/${name}.pid"
+procname="@SBINDIR@/wdm"
+command="/usr/sbin/daemon"
+command_args="-p ${pidfile} ${procname} --syslog"
+
+run_rc_command "$1"

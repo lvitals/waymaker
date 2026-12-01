@@ -1,0 +1,110 @@
+# waymaker -- the compositor
+#
+# Plain POSIX make. The compositor is the one part with external libraries
+# (wlroots 0.20, wayland-server, xkbcommon: ADR-10); their flags are make
+# variables, no pkg-config call, so any prefix works:
+#
+#   make
+#   make WLR_CFLAGS="-DWLR_USE_UNSTABLE -I/usr/local/include/wlroots-0.20 -I/usr/local/include \
+#        -I/usr/local/include/pixman-1" WLR_LIBS="-L/usr/local/lib -lwlroots-0.20 \
+#        -lwayland-server -lxkbcommon"                                 (the BSDs)
+#   make pot      po/waymaker.pot from the texts marked _() and N_()
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+.POSIX:
+.SUFFIXES:
+.SUFFIXES: .c .o
+
+CC = cc
+CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wno-unused-parameter
+LDFLAGS =
+PREFIX = /usr/local
+DATADIR = $(PREFIX)/share
+# the applications menu goes where XDG_CONFIG_DIRS looks first (/etc/xdg)
+SYSCONFDIR = /etc
+WLR_CFLAGS = -DWLR_USE_UNSTABLE -I/usr/include/wlroots-0.20 -I/usr/include/pixman-1 \
+	-I/usr/include/libdrm
+WLR_LIBS = -lwlroots-0.20 -lwayland-server -lwayland-client -lxkbcommon -linput -ldrm -lxcb
+WINGS = ../libwings
+
+CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -I. -I$(WINGS)/include $(WLR_CFLAGS) $(CPPFLAGS)
+
+OBJS = main.o newuser.o output.o view.o input.o frame.o script.o nested.o switcher.o embed.o rootmenu.o winmenu.o workspace.o defaults.o kbdmove.o selection.o background.o prefs.o clip.o sound.o dock.o hider.o snap.o constraint.o iconmgr.o reopen.o layer.o effects.o keys.o moveresize.o hotcorners.o balloons.o session.o touch.o osk.o catalog.o osd.o mediakeys.o powerkey.o idle.o lid.o screensaver.o notify.o filemanager.o shot.o sysevents.o xwayland.o
+
+# the translations (po/<language>.po), a table made by libwings' po2c
+PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
+
+all: waymaker
+
+waymaker: $(OBJS) $(WINGS)/libwings.a
+	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS)/libwings.a $(WLR_LIBS) -lm
+
+$(WINGS)/libwings.a: FORCE
+	cd $(WINGS) && $(MAKE)
+
+FORCE:
+
+catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
+	$(WINGS)/tools/po2c WaymakerCatalogs $@ $(PO_FILES)
+
+$(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
+	cd $(WINGS) && $(MAKE) tools/po2c
+
+pot: $(WINGS)/tools/po2c
+	$(WINGS)/tools/po2c -x po/waymaker.pot *.c
+
+WINGS_HEADERS = $(WINGS)/include/WINGs/WINGs.h $(WINGS)/include/WINGs/WBackend.h $(WINGS)/include/WINGs/WUtil.h \
+	$(WINGS)/include/WINGs/WDesktop.h $(WINGS)/include/WINGs/WDock.h $(WINGS)/include/WINGs/WEffects.h
+
+$(OBJS): waymaker.h $(WINGS_HEADERS)
+
+tests/test_session: tests/test_session.o $(WINGS)/libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_session.o $(WINGS)/libwings.a -lm
+
+tests/test_session.o: tests/test_session.c
+	$(CC) $(CFLAGS) -I$(WINGS)/include -c -o $@ tests/test_session.c
+
+tests/test_frames: tests/test_frames.o $(WINGS)/libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_frames.o $(WINGS)/libwings.a -lm
+
+tests/test_frames.o: tests/test_frames.c
+	$(CC) $(CFLAGS) -I$(WINGS)/include -c -o $@ tests/test_frames.c
+
+test: check
+
+tests/wlglobals: tests/wlglobals.c
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ tests/wlglobals.c
+
+check: waymaker tests/test_frames tests/test_session tests/wlglobals
+	./tests/test_frames
+	./tests/test_session
+
+.c.o:
+	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<
+
+install: waymaker
+	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(DATADIR)/wayland-sessions \
+		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps
+	rm -f $(DESTDIR)$(PREFIX)/bin/waymaker
+	cp waymaker $(DESTDIR)$(PREFIX)/bin/
+	cp waymaker.desktop $(DESTDIR)$(DATADIR)/wayland-sessions/
+	cp data/icons/hicolor/scalable/apps/waymaker.svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/
+	mkdir -p $(DESTDIR)$(DATADIR)/waymaker/Backgrounds
+	cp data/waymaker/Backgrounds/* $(DESTDIR)$(DATADIR)/waymaker/Backgrounds/
+	mkdir -p $(DESTDIR)$(SYSCONFDIR)/xdg/menus
+	cp data/waymaker-applications.menu $(DESTDIR)$(SYSCONFDIR)/xdg/menus/
+	mkdir -p $(DESTDIR)$(DATADIR)/xdg-desktop-portal
+	cp data/xdg-desktop-portal/waymaker-portals.conf $(DESTDIR)$(DATADIR)/xdg-desktop-portal/
+
+uninstall:
+	rm -f $(DESTDIR)$(PREFIX)/bin/waymaker $(DESTDIR)$(DATADIR)/wayland-sessions/waymaker.desktop \
+		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/waymaker.svg
+	rm -rf $(DESTDIR)$(DATADIR)/waymaker/Backgrounds
+	rm -f $(DESTDIR)$(SYSCONFDIR)/xdg/menus/waymaker-applications.menu
+	rm -f $(DESTDIR)$(DATADIR)/xdg-desktop-portal/waymaker-portals.conf
+
+clean:
+	rm -f waymaker $(OBJS) catalog.c tests/test_frames tests/test_frames.o tests/test_session tests/test_session.o tests/wlglobals
+
+.PHONY: all test check pot install uninstall clean FORCE

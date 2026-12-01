@@ -1,0 +1,511 @@
+/*
+ * test_vt.c -- the terminal emulation core
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "../vt.h"
+#include "../../../libwings/tests/test.h"
+
+#include <stdlib.h>
+
+static char answer[256];
+static char titleSeen[256];
+static int bells;
+static char clipSeen[256];
+static char clipWhich[8];
+static size_t clipLen;
+
+static void onWrite(void *d, const char *bytes, size_t len)
+{
+	(void)d;
+	strncat(answer, bytes, len < sizeof(answer) - strlen(answer) - 1 ? len : 0);
+}
+
+static void onTitle(void *d, const char *t)
+{
+	(void)d;
+	strncpy(titleSeen, t, sizeof(titleSeen) - 1);
+}
+
+static void onBell(void *d)
+{
+	(void)d;
+	bells++;
+}
+
+static void onClipboard(void *d, char which, const char *text, size_t len)
+{
+	size_t n = strlen(clipWhich);
+
+	(void)d;
+	if (n < sizeof(clipWhich) - 1)
+		clipWhich[n] = which;
+	strncpy(clipSeen, text, sizeof(clipSeen) - 1);
+	clipLen = len;
+}
+
+static VT *make(int cols, int rows)
+{
+	VTCallbacks cb;
+
+	memset(&cb, 0, sizeof(cb));
+	cb.write = onWrite;
+	cb.title = onTitle;
+	cb.bell = onBell;
+	cb.clipboard = onClipboard;
+	answer[0] = 0;
+	return vt_new(cols, rows, 100, &cb);
+}
+
+static void feed(VT *vt, const char *s)
+{
+	vt_write(vt, s, strlen(s));
+}
+
+/* the text of a row, empty cells as spaces, trailing spaces cut */
+static const char *row(VT *vt, int r)
+{
+	static char buf[512];
+	VTLine *l = vt_line(vt, r);
+	int x, n = 0;
+
+	for (x = 0; l && x < vt_cols(vt) && n < 500; x++) {
+		uint32_t c = l->cells[x].ch;
+
+		if (l->cells[x].attr & VT_WIDE_CONT)
+			continue;
+		if (c == 0)
+			c = ' ';
+		if (c < 0x80) {
+			buf[n++] = (char)c;
+		} else if (c < 0x800) {
+			buf[n++] = (char)(0xc0 | (c >> 6));
+			buf[n++] = (char)(0x80 | (c & 0x3f));
+		} else if (c < 0x10000) {
+			buf[n++] = (char)(0xe0 | (c >> 12));
+			buf[n++] = (char)(0x80 | ((c >> 6) & 0x3f));
+			buf[n++] = (char)(0x80 | (c & 0x3f));
+		} else {
+			buf[n++] = (char)(0xf0 | (c >> 18));
+			buf[n++] = (char)(0x80 | ((c >> 12) & 0x3f));
+			buf[n++] = (char)(0x80 | ((c >> 6) & 0x3f));
+			buf[n++] = (char)(0x80 | (c & 0x3f));
+		}
+	}
+	while (n > 0 && buf[n - 1] == ' ')
+		n--;
+	buf[n] = 0;
+	return buf;
+}
+
+static void testText(void)
+{
+	VT *vt = make(10, 3);
+	int x, y, vis;
+
+	feed(vt, "hello\r\nação");
+	CHECK_STR(row(vt, 0), "hello");
+	CHECK_STR(row(vt, 1), "ação");
+	vt_cursor(vt, &x, &y, &vis);
+	CHECK_INT(x, 4);
+	CHECK_INT(y, 1);
+	/* autowrap */
+	feed(vt, "\r\n0123456789AB");
+	CHECK_STR(row(vt, 1), "0123456789");
+	CHECK_STR(row(vt, 2), "AB");
+	CHECK_STR(row(vt, 0), "ação");
+	CHECK(vt_line(vt, 1)->wrapped);
+	/* scrolled into the scrollback */
+	CHECK_INT(vt_scrollback_count(vt), 1);
+	CHECK_STR(row(vt, -1), "hello");
+	vt_free(vt);
+}
+
+static void testCursorAndErase(void)
+{
+	VT *vt = make(10, 5);
+
+	feed(vt, "\033[2J\033[3;4HX\033[1;1HA\033[5;10HZ");
+	CHECK_STR(row(vt, 2), "   X");
+	CHECK_STR(row(vt, 0), "A");
+	CHECK_STR(row(vt, 4), "         Z");
+	feed(vt, "\033[3;1Habcdefghij\033[3;5H\033[K");
+	CHECK_STR(row(vt, 2), "abcd");
+	feed(vt, "\033[3;3H\033[1K");
+	CHECK_STR(row(vt, 2), "   d");
+	feed(vt, "\033[3;1H123\033[1;1H\033[2P");
+	CHECK_STR(row(vt, 0), "");
+	feed(vt, "\033[3;1H\033[2@");
+	CHECK_STR(row(vt, 2), "  123d");
+	feed(vt, "\033[3;1H\033[3X");
+	CHECK_STR(row(vt, 2), "   23d");
+	vt_free(vt);
+}
+
+static void testScrollRegion(void)
+{
+	VT *vt = make(5, 5);
+
+	feed(vt, "1\r\n2\r\n3\r\n4\r\n5");
+	feed(vt, "\033[2;4r\033[4;1H\n");
+	CHECK_STR(row(vt, 0), "1");
+	CHECK_STR(row(vt, 1), "3");
+	CHECK_STR(row(vt, 2), "4");
+	CHECK_STR(row(vt, 3), "");
+	CHECK_STR(row(vt, 4), "5");
+	/* inside a region nothing goes to the scrollback */
+	CHECK_INT(vt_scrollback_count(vt), 0);
+	feed(vt, "\033[2;1H\033M");
+	CHECK_STR(row(vt, 1), "");
+	CHECK_STR(row(vt, 2), "3");
+	feed(vt, "\033[r\033[1;1H\033[L");
+	CHECK_STR(row(vt, 0), "");
+	CHECK_STR(row(vt, 1), "1");
+	feed(vt, "\033[M");
+	CHECK_STR(row(vt, 0), "1");
+	vt_free(vt);
+}
+
+static void testSGR(void)
+{
+	VT *vt = make(20, 2);
+	VTCell *c;
+
+	feed(vt, "\033[1;31;44mA\033[0m\033[38;5;200mB\033[38;2;10;20;30;48:2::1:2:3mC\033[7;4mD\033[mE");
+	c = vt_line(vt, 0)->cells;
+	CHECK(c[0].attr & VT_BOLD);
+	CHECK_INT(c[0].fg, 1);
+	CHECK_INT(c[0].bg, 4);
+	CHECK_INT(c[1].fg, 200);
+	CHECK_INT(c[1].attr, 0);
+	CHECK_INT(c[2].fg, VT_RGB(10, 20, 30));
+	CHECK_INT(c[2].bg, VT_RGB(1, 2, 3));
+	CHECK(c[3].attr & VT_REVERSE);
+	CHECK(c[3].attr & VT_UNDERLINE);
+	CHECK_INT(c[4].attr, 0);
+	CHECK_INT(c[4].fg, VT_DEFAULT_FG);
+	feed(vt, "\033[92;103mF");
+	CHECK_INT(c[5].fg, 10);
+	CHECK_INT(c[5].bg, 11);
+	vt_free(vt);
+}
+
+static void testAltScreenAndModes(void)
+{
+	VT *vt = make(10, 3);
+
+	feed(vt, "main");
+	feed(vt, "\033[?1049h");
+	CHECK(vt_alt_screen(vt));
+	CHECK_STR(row(vt, 0), "");
+	feed(vt, "alt");
+	feed(vt, "\033[?1049l");
+	CHECK(!vt_alt_screen(vt));
+	CHECK_STR(row(vt, 0), "main");
+	feed(vt, "\033[?1h\033[?2004h\033[?1002h\033[?1006h\033[?25l");
+	CHECK(vt_app_cursor(vt));
+	CHECK(vt_bracketed_paste(vt));
+	CHECK_INT(vt_mouse_mode(vt), VT_MOUSE_BUTTON);
+	CHECK(vt_mouse_sgr(vt));
+	{
+		int x, y, vis;
+
+		vt_cursor(vt, &x, &y, &vis);
+		CHECK(!vis);
+	}
+	feed(vt, "\033[4 q");
+	CHECK_INT(vt_cursor_style(vt), 4);
+	vt_free(vt);
+}
+
+static void testReplies(void)
+{
+	VT *vt = make(10, 5);
+
+	feed(vt, "\033[3;4H\033[6n");
+	CHECK_STR(answer, "\033[3;4R");
+	answer[0] = 0;
+	feed(vt, "\033[c");
+	CHECK_STR(answer, "\033[?1;2c");
+	answer[0] = 0;
+	feed(vt, "\033]2;my title\007\033]0;other\033\\");
+	CHECK_STR(titleSeen, "other");
+	CHECK_STR(vt_title(vt), "other");
+	feed(vt, "\007");
+	CHECK_INT(bells, 1);
+	vt_free(vt);
+}
+
+static void clipReset(void)
+{
+	clipSeen[0] = 0;
+	clipWhich[0] = 0;
+	clipLen = 0;
+}
+
+static void testClipboard(void)
+{
+	VT *vt = make(10, 5);
+	char *big;
+	size_t i, n;
+
+	clipReset();
+	feed(vt, "\033]52;c;aGVsbG8gd29ybGQ=\007");	/* "hello world", BEL */
+	CHECK_STR(clipSeen, "hello world");
+	CHECK_STR(clipWhich, "c");
+	CHECK_INT((int)clipLen, 11);
+
+	clipReset();
+	feed(vt, "\033]52;p;w6k=\033\\");	/* UTF-8 "é", ST */
+	CHECK_STR(clipSeen, "\xc3\xa9");
+	CHECK_STR(clipWhich, "p");
+
+	clipReset();
+	feed(vt, "\033]52;;YQ\007");	/* no selection named, no padding */
+	CHECK_STR(clipSeen, "a");
+	CHECK_STR(clipWhich, "c");
+
+	clipReset();
+	feed(vt, "\033]52;pc;Yg==\007");	/* both */
+	CHECK_STR(clipWhich, "cp");
+
+	clipReset();
+	feed(vt, "\033]52;c;?\007");	/* a read: never answered */
+	feed(vt, "\033]52;c;not base64!\007");
+	feed(vt, "\033]52;0;YQ==\007");	/* a cut buffer */
+	CHECK_STR(clipWhich, "");
+	CHECK_STR(answer, "");
+	CHECK_STR(row(vt, 0), "");
+
+	/* longer than the titles' 4096 bytes */
+	n = 100000;
+	big = malloc(n + 32);
+	strcpy(big, "\033]52;c;");
+	for (i = strlen(big); i < n; i++)
+		big[i] = 'Q';	/* QQQQ: three bytes 0x41 'A'... */
+	big[n] = 7;
+	clipReset();
+	vt_write(vt, big, n + 1);
+	CHECK_INT((int)clipLen, (int)((n - 7) / 4 * 3));
+	CHECK_INT(clipSeen[0], 'A');
+
+	/* too long: dropped, not cut */
+	clipReset();
+	free(big);
+	n = (1u << 20) + 100;
+	big = malloc(n + 1);
+	strcpy(big, "\033]52;c;");
+	for (i = strlen(big); i < n; i++)
+		big[i] = 'Q';
+	big[n] = 7;
+	vt_write(vt, big, n + 1);
+	free(big);
+	CHECK_STR(clipWhich, "");
+
+	/* titles after it as before */
+	feed(vt, "\033]2;after\007");
+	CHECK_STR(titleSeen, "after");
+	feed(vt, "ok");
+	CHECK_STR(row(vt, 0), "ok");
+	vt_free(vt);
+}
+
+static void testCharsetsAndWide(void)
+{
+	VT *vt = make(10, 2);
+
+	feed(vt, "\033(0lqk\033(B");
+	CHECK_STR(row(vt, 0), "┌─┐");
+	feed(vt, "\r\n界a");
+	CHECK(vt_line(vt, 1)->cells[0].attr & VT_WIDE);
+	CHECK(vt_line(vt, 1)->cells[1].attr & VT_WIDE_CONT);
+	CHECK_INT(vt_line(vt, 1)->cells[2].ch, 'a');
+	/* a wide character at the last column wraps */
+	feed(vt, "\033[2;10H界");
+	CHECK_INT(vt_line(vt, 1)->cells[9].ch, 0);
+	/* combining marks keep the base character */
+	feed(vt, "\033[1;1He\xcc\x81x");
+	CHECK_INT(vt_line(vt, 0)->cells[0].comb, 0x301);
+	/* the wrap above scrolled "界a" to row 0; e and x replace the wide char */
+	CHECK_STR(row(vt, 0), "exa");
+	CHECK_INT(vt_wcwidth(0x301), 0);
+	CHECK_INT(vt_wcwidth(0x754c), 2);
+	vt_free(vt);
+}
+
+static void testResize(void)
+{
+	VT *vt = make(10, 4);
+	int x, y, vis;
+
+	feed(vt, "a\r\nb\r\nc\r\nd");
+	vt_resize(vt, 5, 2);
+	CHECK_STR(row(vt, 0), "c");
+	CHECK_STR(row(vt, 1), "d");
+	CHECK_INT(vt_scrollback_count(vt), 2);
+	vt_cursor(vt, &x, &y, &vis);
+	CHECK_INT(y, 1);
+	/* growing brings the lines back */
+	vt_resize(vt, 20, 4);
+	CHECK_STR(row(vt, 0), "a");
+	CHECK_STR(row(vt, 3), "d");
+	CHECK_INT(vt_scrollback_count(vt), 0);
+	feed(vt, "\033[4;1H0123456789012345678");
+	CHECK_STR(row(vt, 3), "0123456789012345678");
+	vt_free(vt);
+}
+
+static void testReflow(void)
+{
+	VT *vt = make(10, 4);
+	int x, y, vis;
+
+	/* a 15 column line wraps at 10 */
+	feed(vt, "$ 0123456789ABC");
+	CHECK_STR(row(vt, 0), "$ 01234567");
+	CHECK_STR(row(vt, 1), "89ABC");
+	/* wider: one line again, the cursor right after it */
+	vt_resize(vt, 20, 4);
+	CHECK_STR(row(vt, 0), "$ 0123456789ABC");
+	CHECK_STR(row(vt, 1), "");
+	vt_cursor(vt, &x, &y, &vis);
+	CHECK_INT(x, 15);
+	CHECK_INT(y, 0);
+	/* narrower: three rows of 6 */
+	vt_resize(vt, 6, 4);
+	CHECK_STR(row(vt, 0), "$ 0123");
+	CHECK_STR(row(vt, 1), "456789");
+	CHECK_STR(row(vt, 2), "ABC");
+	vt_cursor(vt, &x, &y, &vis);
+	CHECK_INT(x, 3);
+	CHECK_INT(y, 2);
+	/* typing continues the same line; a real line break stays a break */
+	feed(vt, "D\r\nnext");
+	vt_resize(vt, 30, 4);
+	CHECK_STR(row(vt, 0), "$ 0123456789ABCD");
+	CHECK_STR(row(vt, 1), "next");
+	/* a wide character does not split at the edge */
+	feed(vt, "\r\n1234\xe7\x95\x8c");	/* 1234界 */
+	vt_resize(vt, 5, 6);
+	CHECK_STR(row(vt, 4), "1234");
+	CHECK_STR(row(vt, 5), "界");
+	vt_free(vt);
+}
+
+static void testReflowScrollback(void)
+{
+	VT *vt = make(8, 2);
+	int i;
+
+	/* long lines pushed into the scrollback come back joined */
+	for (i = 0; i < 3; i++)
+		feed(vt, "abcdefghijkl\r\n");
+	feed(vt, "$");
+	vt_resize(vt, 12, 2);
+	CHECK_STR(row(vt, -1), "abcdefghijkl");
+	CHECK_STR(row(vt, 0), "abcdefghijkl");
+	CHECK_STR(row(vt, 1), "$");
+	CHECK_INT(vt_scrollback_count(vt), 2);
+	vt_free(vt);
+}
+
+/* what a line editor does once told of the new size: its row cleared, the prompt written again */
+static void promptAgain(VT *vt)
+{
+	feed(vt, "\r\033[K[me@host dir]$ ");
+}
+
+/* a file without a line break at its end, then the prompt; narrow and wide again: all of the text stays */
+static void testReflowPrompt(void)
+{
+	static const int widths[] = { 12, 5, 2, 3, 9, 14, 7, 20, 40 };
+	VT *vt = make(40, 6);
+	unsigned i;
+
+	feed(vt, "first line of the file\r\nthe end of it");
+	feed(vt, "\033[?2004h");
+	feed(vt, "[me@host dir]$ ");
+	for (i = 0; i < sizeof(widths) / sizeof(widths[0]); i++) {
+		vt_resize(vt, widths[i], 6);
+		promptAgain(vt);
+	}
+	CHECK_INT(vt_scrollback_count(vt), 0);
+	CHECK_STR(row(vt, 0), "first line of the file");
+	CHECK_STR(row(vt, 1), "the end of it");
+	CHECK_STR(row(vt, 2), "[me@host dir]$");
+	CHECK_STR(row(vt, 3), "");
+	vt_free(vt);
+
+	/* one that marks after its prompt, then reads, is left alone */
+	vt = make(20, 4);
+	feed(vt, "host% \033[?2004h");
+	vt_user_input(vt);
+	feed(vt, "echo one two");
+	vt_resize(vt, 9, 4);
+	vt_resize(vt, 20, 4);
+	CHECK_STR(row(vt, 0), "host% echo one two");
+	vt_free(vt);
+
+	/* the main screen keeps its text while a program has the alternate one */
+	vt = make(10, 4);
+	feed(vt, "0123456789abc\r\nx\r\ny\033[?1049h");
+	vt_resize(vt, 4, 2);
+	vt_resize(vt, 20, 4);
+	feed(vt, "\033[?1049l");
+	CHECK_STR(row(vt, 0), "0123456789abc");
+	CHECK_STR(row(vt, 1), "x");
+	CHECK_STR(row(vt, 2), "y");
+	vt_free(vt);
+
+	/* wide characters cut at an odd width get no space between them */
+	vt = make(8, 4);
+	feed(vt, "\xe7\x95\x8c\xe7\x95\x8c\xe7\x95\x8c");
+	vt_resize(vt, 3, 4);
+	vt_resize(vt, 5, 4);
+	vt_resize(vt, 8, 4);
+	CHECK_STR(row(vt, 0), "\xe7\x95\x8c\xe7\x95\x8c\xe7\x95\x8c");
+	vt_free(vt);
+}
+
+static void testGarbage(void)
+{
+	VT *vt = make(30, 10);
+	unsigned seed = 12345;
+	int i;
+	char buf[4096];
+
+	/* random bytes must never crash or corrupt the state */
+	for (i = 0; i < 200; i++) {
+		size_t k;
+
+		for (k = 0; k < sizeof(buf); k++) {
+			seed = seed * 1103515245u + 12345u;
+			buf[k] = (char)(seed >> 16);
+		}
+		vt_write(vt, buf, sizeof(buf));
+		if (i % 50 == 0)
+			vt_resize(vt, 10 + i % 40, 3 + i % 20);
+	}
+	feed(vt, "\033c");
+	feed(vt, "ok");
+	CHECK_STR(row(vt, 0), "ok");
+	vt_free(vt);
+}
+
+int main(void)
+{
+	RUN(testText);
+	RUN(testCursorAndErase);
+	RUN(testScrollRegion);
+	RUN(testSGR);
+	RUN(testAltScreenAndModes);
+	RUN(testReplies);
+	RUN(testClipboard);
+	RUN(testCharsetsAndWide);
+	RUN(testResize);
+	RUN(testReflow);
+	RUN(testReflowScrollback);
+	RUN(testReflowPrompt);
+	RUN(testGarbage);
+	return testsDone();
+}

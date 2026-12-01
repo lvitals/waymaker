@@ -1,0 +1,354 @@
+# Hebrew translation of waymaker.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: waymaker\n"
+"Language: he\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Workspaces dock: its arrows change the workspace, a double click hides its icons, the right button its menu"
+msgstr "מעגן סביבות העבודה: החיצים שלו מחליפים סביבת עבודה, לחיצה כפולה מסתירה את הסמלים שלו, הכפתור הימני פותח את התפריט שלו"
+
+msgid "Workspaces Dock"
+msgstr "מעגן סביבות העבודה"
+
+msgid "Workspaces"
+msgstr "סביבות עבודה"
+
+msgid "Rename Workspace"
+msgstr "שינוי שם סביבת העבודה"
+
+msgid "Workspace Map"
+msgstr "מפת סביבות העבודה"
+
+msgid "Show Icons"
+msgstr "הצגת סמלים"
+
+msgid "Hide Icons"
+msgstr "הסתרת סמלים"
+
+msgid "Stop Autocollapsing"
+msgstr "הפסקת קיפול אוטומטי"
+
+msgid "Autocollapse"
+msgstr "קיפול אוטומטי"
+
+msgid "Separate from the Dock"
+msgstr "הפרדה מהמעגן"
+
+msgid "Join the Dock"
+msgstr "צירוף למעגן"
+
+msgid "Icon"
+msgstr "סמל"
+
+msgid "Classic"
+msgstr "קלאסי"
+
+msgid "Workspace Grid"
+msgstr "רשת סביבות עבודה"
+
+msgid "Dynamic Workspaces"
+msgstr "סביבות עבודה דינמיות"
+
+msgid "Show Workspace Name"
+msgstr "הצגת שם סביבת העבודה"
+
+msgid "Always on Top"
+msgstr "תמיד למעלה"
+
+msgid "Auto Raise & Lower"
+msgstr "הרמה והורדה אוטומטית"
+
+msgid "Auto Hide"
+msgstr "הסתרה אוטומטית"
+
+msgid "Hide When Covered"
+msgstr "הסתרה כשמכוסה"
+
+msgid "Float on Top"
+msgstr "ציפה למעלה"
+
+msgid "Dock Preferences..."
+msgstr "העדפות המעגן..."
+
+msgid "Left"
+msgstr "שמאל"
+
+msgid "Top"
+msgstr "למעלה"
+
+msgid "Center"
+msgstr "מרכז"
+
+msgid "Bottom"
+msgstr "למטה"
+
+msgid "Right"
+msgstr "ימין"
+
+msgid "Open Programs"
+msgstr "תוכניות פתוחות"
+
+msgid "Default (Bottom Left)"
+msgstr "ברירת מחדל (למטה משמאל)"
+
+msgid "Monitor"
+msgstr "צג"
+
+msgid "Primary Monitor"
+msgstr "הצג הראשי"
+
+msgid "All Monitors (follows the pointer)"
+msgstr "כל הצגים (בעקבות הסמן)"
+
+msgid "Every Monitor (shown on each)"
+msgstr "כל צג (מוצג בכל אחד)"
+
+msgid "New Windows On"
+msgstr "חלונות חדשים ב־"
+
+msgid "As the Preferences Say"
+msgstr "לפי ההעדפות"
+
+msgid "Where the Pointer Is"
+msgstr "היכן שהסמן נמצא"
+
+msgid "Free"
+msgstr "חופשי"
+
+msgid "Position"
+msgstr "מיקום"
+
+msgid "Waymaker: a click opens the preferences, a double click hides the docked icons"
+msgstr "Waymaker: לחיצה פותחת את ההעדפות, לחיצה כפולה מסתירה את הסמלים שבמעגן"
+
+msgid "Dock"
+msgstr "מעגן"
+
+msgid "Separate the Workspaces Dock"
+msgstr "הפרדת מעגן סביבות העבודה"
+
+msgid "Join the Workspaces Dock"
+msgstr "צירוף מעגן סביבות העבודה"
+
+msgid "Launch another"
+msgstr "הפעלת מופע נוסף"
+
+msgid "Launch"
+msgstr "הפעלה"
+
+msgid "Remove from Dock"
+msgstr "הסרה מהמעגן"
+
+msgid "Keep in Dock"
+msgstr "השארה במעגן"
+
+msgid "Close"
+msgstr "סגירה"
+
+msgid "Run"
+msgstr "הרצה"
+
+msgid "Type the command to run:"
+msgstr "נא להקליד את הפקודה להרצה:"
+
+msgid "OK"
+msgstr "אישור"
+
+msgid "Cancel"
+msgstr "ביטול"
+
+msgid "Waymaker: a Wayland compositor in the spirit of Window Maker,\nwith its own toolkit, libwings, in C99.\nWindow Maker by Alfredo K. Kojima, Dan Pascu and many others."
+msgstr "Waymaker: מנהל תצוגה מרכיב ל־Wayland ברוח Window Maker,\nעם ערכת כלים משלו, libwings, ב־C99.\nWindow Maker מאת Alfredo K. Kojima,‏ Dan Pascu ורבים אחרים."
+
+msgid "Waymaker is free software: you can redistribute it and/or modify it\nunder the terms of the GNU General Public License, version 3 or later.\nIt comes WITHOUT ANY WARRANTY. Parts come from Window Maker (GPL 2 or later)."
+msgstr "Waymaker הוא תוכנה חופשית: מותר להפיץ ו/או לשנות אותו\nבתנאי הרישיון הציבורי הכללי של GNU, גרסה 3 ואילך.\nהוא מסופק ללא כל אחריות. חלקים ממנו באים מ־Window Maker ‏(GPL 2 ואילך)."
+
+msgid "Legal"
+msgstr "מידע משפטי"
+
+msgid "Info"
+msgstr "מידע"
+
+msgid "Power off the computer?\nUnsaved work in open windows is lost."
+msgstr "לכבות את המחשב?\nעבודה שלא נשמרה בחלונות הפתוחים תאבד."
+
+msgid "Power Off"
+msgstr "כיבוי"
+
+msgid "Reboot the computer?\nUnsaved work in open windows is lost."
+msgstr "להפעיל מחדש את המחשב?\nעבודה שלא נשמרה בחלונות הפתוחים תאבד."
+
+msgid "Reboot"
+msgstr "הפעלה מחדש"
+
+msgid "Exit"
+msgstr "יציאה"
+
+msgid "Exit Waymaker?\nUnsaved work in open windows is lost."
+msgstr "לצאת מ־Waymaker?\nעבודה שלא נשמרה בחלונות הפתוחים תאבד."
+
+msgid "Applications"
+msgstr "יישומים"
+
+msgid "Terminal"
+msgstr "מסוף"
+
+msgid "Windows"
+msgstr "חלונות"
+
+msgid "Exit Waymaker"
+msgstr "יציאה מ־Waymaker"
+
+msgid "Suspend"
+msgstr "השהיה"
+
+msgid "Hibernate"
+msgstr "תרדמה"
+
+msgid "Window List"
+msgstr "רשימת החלונות"
+
+msgid "Kill Application"
+msgstr "הריגת היישום"
+
+msgid "This will kill the application.\nAny unsaved changes will be lost.\nPlease confirm."
+msgstr "פעולה זו תהרוג את היישום.\nכל השינויים שלא נשמרו יאבדו.\nנא לאשר."
+
+msgid "Yes"
+msgstr "כן"
+
+msgid "No"
+msgstr "לא"
+
+msgid "Maximize"
+msgstr "הגדלה"
+
+msgid "Miniaturize"
+msgstr "מזעור"
+
+msgid "Shade"
+msgstr "גלילה למעלה"
+
+msgid "Fullscreen"
+msgstr "מסך מלא"
+
+msgid "Hide"
+msgstr "הסתרה"
+
+msgid "Hide Others"
+msgstr "הסתרת האחרים"
+
+msgid "Resize/Move"
+msgstr "שינוי גודל/הזזה"
+
+msgid "Select"
+msgstr "בחירה"
+
+msgid "Move To"
+msgstr "העברה אל"
+
+msgid "Options"
+msgstr "אפשרויות"
+
+msgid "Kill"
+msgstr "הריגה"
+
+msgid "Keep on Top"
+msgstr "תמיד למעלה"
+
+msgid "Keep at Bottom"
+msgstr "תמיד למטה"
+
+msgid "Omnipresent"
+msgstr "בכל סביבות העבודה"
+
+msgid "Unmaximize"
+msgstr "ביטול הגדלה"
+
+msgid "Unshade"
+msgstr "גלילה למטה"
+
+msgid "Leave Fullscreen"
+msgstr "יציאה ממסך מלא"
+
+msgid "Deselect"
+msgstr "ביטול בחירה"
+
+msgid "No windows"
+msgstr "אין חלונות"
+
+msgid "Workspace %d"
+msgstr "סביבת עבודה %d"
+
+msgid "New"
+msgstr "חדשה"
+
+msgid "Destroy Last"
+msgstr "הריסת האחרונה"
+
+msgid "Rename..."
+msgstr "שינוי שם..."
+
+msgid "Map"
+msgstr "מפה"
+
+msgid "The name of workspace %d:"
+msgstr "השם של סביבת עבודה %d:"
+
+msgid "System"
+msgstr "מערכת"
+
+msgid "%d %%, about %d h %02d min left"
+msgstr "%d %%, נותרו כ־%d שע׳ %02d דק׳"
+
+msgid "%d %%, about %d min left"
+msgstr "%d %%, נותרו כ־%d דק׳"
+
+msgid "Running on battery"
+msgstr "פועל על סוללה"
+
+msgid "Charger connected"
+msgstr "המטען חובר"
+
+msgid "%s. Connect the charger now or save your work."
+msgstr "%s. חברו את המטען עכשיו או שמרו את העבודה."
+
+msgid "Battery critically low"
+msgstr "הסוללה חלשה באופן קריטי"
+
+msgid "%s. Connect the charger."
+msgstr "%s. חברו את המטען."
+
+msgid "Battery low"
+msgstr "הסוללה חלשה"
+
+msgid "Battery charged"
+msgstr "הסוללה טעונה"
+
+msgid "You can unplug the charger."
+msgstr "אפשר לנתק את המטען."
+
+msgid "Only %.1f GB free on %s."
+msgstr "נותרו רק %.1f GB פנויים ב%s."
+
+msgid "Only %.0f MB free on %s."
+msgstr "נותרו רק %.0f MB פנויים ב%s."
+
+msgid "Low disk space"
+msgstr "מעט מקום פנוי בדיסק"
+
+msgid "the system disk"
+msgstr "דיסק המערכת"
+
+msgid "your home folder"
+msgstr "תיקיית הבית"
+
+msgid "Monitor connected"
+msgstr "צג חובר"
+
+msgid "Monitor disconnected"
+msgstr "צג נותק"

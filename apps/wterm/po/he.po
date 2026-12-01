@@ -1,0 +1,45 @@
+# Hebrew translation of wterm.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: wterm\n"
+"Language: he\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "usage: wterm [options] [-e command [args...]]\n  -geometry COLSxROWS   size in characters, default 100x30 (also -g)\n  -fn FONT              font, e.g. \"Adwaita Mono:pixelsize=15\" or \"monospace:size=11\"\n                        (default: the system monospace font, 15 px)\n  -fg COLOR, -bg COLOR  foreground and background colors\n  -cr COLOR             cursor color\n  -color0..15 COLOR     palette entries\n  -sl LINES             scrollback lines (default 1000)\n  -sb / +sb             show / hide the scroll bar\n  -sr / +sr             scroll bar on the right / left\n  -sp / +sp             scroll bar pinned in its own column / over the text (default)\n  -ss STYLE             scroll bar style: nextstep (default) or macos\n  -si / +si             (do not) scroll to the bottom on output\n  -sk / +sk             (do not) scroll to the bottom on a key press\n  -b PIXELS             internal border width\n  -T, -title TEXT       window title\n  -name NAME            application name\n  -tn TERM              value of TERM (default xterm-256color)\n  -cd DIR               working directory\n  -ls / +ls             (do not) start a login shell\n  -hold / +hold         (do not) keep the window after the program exits\n  -vb / +vb             visual / audible bell\n  -bc / +bc             blinking / steady cursor\n  -e COMMAND [ARGS]     run COMMAND instead of the shell (must be last)\n  -print-config         print every setting as a WTerm configuration file\n  -help, -version\n"
+msgstr "שימוש: wterm [אפשרויות] [-e פקודה [ארגומנטים...]]\n  -geometry COLSxROWS   גודל בתווים, ברירת מחדל 100x30 (גם -g)\n  -fn FONT              גופן, למשל \"Adwaita Mono:pixelsize=15\" או \"monospace:size=11\"\n                        (ברירת מחדל: הגופן ברוחב קבוע של המערכת, 15 פיקסלים)\n  -fg COLOR, -bg COLOR  צבעי החזית והרקע\n  -cr COLOR             צבע הסמן\n  -color0..15 COLOR     רשומות בלוח הצבעים\n  -sl LINES             שורות היסטוריית הגלילה (ברירת מחדל 1000)\n  -sb / +sb             הצגה / הסתרה של פס הגלילה\n  -sr / +sr             פס הגלילה מימין / משמאל\n  -sp / +sp             פס הגלילה בעמודה משלו / מעל הטקסט (ברירת מחדל)\n  -ss STYLE             סגנון פס הגלילה: nextstep (ברירת מחדל) או macos\n  -si / +si             (לא) לגלול לתחתית בעת פלט\n  -sk / +sk             (לא) לגלול לתחתית בלחיצת מקש\n  -b PIXELS             רוחב השוליים הפנימיים\n  -T, -title TEXT       כותרת החלון\n  -name NAME            שם היישום\n  -tn TERM              הערך של TERM (ברירת מחדל xterm-256color)\n  -cd DIR               תיקיית העבודה\n  -ls / +ls             (לא) להפעיל מעטפת כניסה\n  -hold / +hold         (לא) להשאיר את החלון אחרי שהתוכנית מסתיימת\n  -vb / +vb             צלצול חזותי / קולי\n  -bc / +bc             סמן מהבהב / קבוע\n  -e COMMAND [ARGS]     הרצת COMMAND במקום המעטפת (חייב להיות אחרון)\n  -print-config         הדפסת כל ההגדרות כקובץ תצורה של WTerm\n  -help, -version\n"
+
+msgid "wterm: option %s needs an argument\n"
+msgstr "wterm: האפשרות %s דורשת ארגומנט\n"
+
+msgid "wterm: unknown argument %s\n"
+msgstr "wterm: ארגומנט לא מוכר %s\n"
+
+msgid "wterm: -e needs a command\n"
+msgstr "wterm: ‏-e דורש פקודה\n"
+
+msgid "wterm: unknown option %s\n"
+msgstr "wterm: אפשרות לא מוכרת %s\n"
+
+msgid "wterm: bad geometry %s\n"
+msgstr "wterm: גאומטריה שגויה %s\n"
+
+msgid "wterm: -ss takes nextstep or macos\n"
+msgstr "wterm: ‏-ss מקבל nextstep או macos\n"
+
+msgid "wterm: cannot open the display\n"
+msgstr "wterm: לא ניתן לפתוח את התצוגה\n"
+
+msgid "wterm: cannot create a pseudo terminal\n"
+msgstr "wterm: לא ניתן ליצור מסוף מדומה\n"
+
+msgid "Copy"
+msgstr "העתקה"
+
+msgid "Paste"
+msgstr "הדבקה"
+
+msgid "Select All"
+msgstr "בחירת הכול"

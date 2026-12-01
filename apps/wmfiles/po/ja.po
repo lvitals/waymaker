@@ -1,0 +1,25 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ja\n"
+
+msgid "usage: %s [FOLDER|FILE|URI]...\n\nWaymaker's file manager: a window for each folder (the home without one).\n"
+msgstr "使い方: %s [フォルダー|ファイル|URI]...\n\nWaymaker のファイルマネージャー: フォルダーごとに 1 つのウィンドウ (指定なしならホーム)。\n"
+
+msgid "Folder names"
+msgstr "フォルダーの名前"
+
+msgid "The language changed. Rename your folders to it?"
+msgstr "言語が変更されました。フォルダーの名前をその言語に変更しますか?"
+
+msgid "Rename"
+msgstr "名前を変更"
+
+msgid "Keep Names"
+msgstr "名前を維持"
+
+msgid "Ask Later"
+msgstr "後で確認"
+
+msgid "These folders could not be renamed and stay as they are:"
+msgstr "次のフォルダーは名前を変更できず、そのままです:"

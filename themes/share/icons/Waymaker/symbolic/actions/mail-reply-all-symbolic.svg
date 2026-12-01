@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<style id="current-color-scheme" type="text/css">.ColorScheme-Text{color:#2e3436;}</style>
+<path class="ColorScheme-Text" fill="currentColor" d="M8.76 3.5L5.16 7.5A0.75 0.75 0 0 1 4.04 6.5L7.64 2.5A0.75 0.75 0 0 1 8.76 3.5ZM5.16 6.5L8.76 10.5A0.75 0.75 0 0 1 7.64 11.5L4.04 7.5A0.75 0.75 0 0 1 5.16 6.5Z"/>
+<path class="ColorScheme-Text" fill="currentColor" d="M5.37 3.49L1.97 7.49A0.75 0.75 0 0 1 0.83 6.51L4.23 2.51A0.75 0.75 0 0 1 5.37 3.49ZM1.97 6.51L5.37 10.51A0.75 0.75 0 0 1 4.23 11.49L0.83 7.49A0.75 0.75 0 0 1 1.97 6.51Z"/>
+<path class="ColorScheme-Text" fill="currentColor" d="M5 6.25L10 6.25A0.75 0.75 0 0 1 10 7.75L5 7.75A0.75 0.75 0 0 1 5 6.25Z"/>
+<path class="ColorScheme-Text" fill="currentColor" d="M10 6.25A5.15 5.15 0 0 1 15.15 11.4A0.75 0.75 0 0 1 13.65 11.4A3.65 3.65 0 0 0 10 7.75A0.75 0.75 0 0 1 10 6.25Z"/>
+<path class="ColorScheme-Text" fill="currentColor" d="M15.15 11.4L15.15 13A0.75 0.75 0 0 1 13.65 13L13.65 11.4A0.75 0.75 0 0 1 15.15 11.4Z"/>
+</svg>

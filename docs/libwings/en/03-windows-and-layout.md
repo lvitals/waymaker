@@ -1,0 +1,270 @@
+# 3. Windows and layout
+
+## Creating windows
+
+```c
+WMWindow *WMCreateWindow(WMScreen *screen, const char *name);
+WMWindow *WMCreateWindowWithStyle(WMScreen *screen, const char *name, int style);
+WMWindow *WMCreatePanelForWindow(WMWindow *owner, const char *name);
+WMWindow *WMCreatePanelWithStyleForWindow(WMWindow *owner, const char *name, int style);
+```
+
+- `name` identifies the window kind inside the program (it is not shown).
+- A **panel** is a window that belongs to another (a dialog): the compositor
+  keeps it over its owner and places it there. `WMChangePanelOwner` moves it
+  to another owner.
+- `style` combines `WMTitledWindowMask` (a title bar), `WMClosableWindowMask`
+  (a close button), `WMMiniaturizableWindowMask`, `WMResizableWindowMask`;
+  `WMBorderlessWindowMask` is none. `WMCreateWindow` uses all four.
+
+### Window functions
+
+| Function | Purpose |
+|---|---|
+| `WMSetWindowTitle`, `WMGetWindowTitle` | the title |
+| `WMSetWindowCloseAction(win, action, data)` | called when the person closes it (the close button, the compositor's window menu or keys); without it the window is only hidden |
+| `WMCloseWindow(win)` | as the person closing it: runs the close action, or unmaps |
+| `WMSetWindowLevel(win, level)` | `WMNormalWindowLevel`, `WMFloatingWindowLevel`, `WMModalPanelWindowLevel`... |
+| `WMSetWindowMinSize`, `WMSetWindowMaxSize` | limits, in logical pixels |
+| `WMSetWindowFixedSize(win, True)` | one size: that of its content (see below) |
+| `WMSetWindowAspectRatio`, `WMSetWindowBaseSize`, `WMSetWindowResizeIncrements` | size hints |
+| `WMSetWindowInitialPosition`, `WMSetWindowUserPosition` | a wish; the compositor places windows |
+| `WMSetWindowFullscreen(win, True)` | the whole screen, no frame (before realizing) |
+| `WMSetWindowFullscreenOutput(win, n)` | fullscreen on monitor `n` (1 .. `WMScreenOutputCount`) |
+| `WMSetWindowDocumentEdited(win, True)` | unsaved changes (a mark in the title bar) |
+| `WMSetWindowMiniwindowTitle`, `WMSetWindowMiniwindowImage`, `WMSetWindowMiniwindowPixmap` | title and picture when miniaturized |
+| `WMSetWindowRefusesKeyboard(win, True)` | never takes the keyboard (a picture shown on another monitor) |
+| `WMSetWindowInhibitsShortcuts(win, True)` | the compositor's own key bindings reach the window (capturing a key) |
+| `WMSetWindowForeignParent(win, handle)` | the dialog of a window of another program (xdg-foreign handle) |
+| `WMSetNextWindowActivationToken(scr, token)` | the next window shown is raised with a token another program gave |
+| `WMIsWindowSizeImposed(win)` | maximized, fullscreen or tiled: do not save that size |
+| `WMGetWindowBounds(win, &w, &h)` | the most room the compositor has (screen less docks and panels) |
+| `WMGetWindowStyle` | the style it was made with |
+
+### Saving and restoring a window's size
+
+```c
+/* at close */
+if (!WMIsWindowSizeImposed(win)) {
+	WMSetUDIntegerForKey(ud, WMWidgetWidth(win), "WindowWidth");
+	WMSetUDIntegerForKey(ud, WMWidgetHeight(win), "WindowHeight");
+}
+/* at start, after realizing: never below what the content needs */
+WMResizeWidget(win, WMGetUDIntegerForKey(ud, "WindowWidth"), WMGetUDIntegerForKey(ud, "WindowHeight"));
+```
+
+## Layout: rows and columns
+
+A window is built from **boxes**. A box lays out its children along one
+direction, each at the size it needs, and the window never gets smaller than
+its content. Never compute coordinates for widgets of a window.
+
+```c
+WMBox *WMCreateWindowBox(WMWindow *win);   /* a column filling the window, margins, spacing */
+WMBox *WMCreateRowBox(WMWidget *parent);   /* horizontal, WMDefaultSpacing */
+WMBox *WMCreateColumnBox(WMWidget *parent);/* vertical, WMDefaultSpacing */
+
+void WMAddBoxWidget(WMBox *box, WMWidget *widget, Bool expand, Bool fill);
+void WMAddBoxWidgetAtEnd(WMBox *box, WMWidget *widget, Bool expand, Bool fill);
+void WMAddBoxSpace(WMBox *box, int size, Bool expand);
+```
+
+- **`expand`**: the widget takes the room left along the box (a text field in
+  a row, a list in a column). Several expanding children share it.
+- **`fill`**: the widget takes the whole thickness of the box across (a row
+  added to a column with `fill` spans the window's width).
+- **`WMAddBoxSpace(box, 0, True)`** is a spring: what follows goes to the far
+  end. `WMAddBoxSpace(box, n, False)` is a fixed gap.
+- **`WMAddBoxWidgetAtEnd`** packs from the far end (the right of a row, the
+  bottom of a column).
+
+The usual shapes:
+
+```c
+/* a label and its field */
+row = WMCreateRowBox(content);
+WMAddBoxWidget(row, label, False, False);
+WMAddBoxWidget(row, field, True, True);
+WMAddBoxWidget(content, row, False, True);
+
+/* a list that takes the room of the window */
+WMAddBoxWidget(content, list, True, True);
+
+/* the buttons at the bottom right */
+WMAddBoxSpace(content, 0, True);
+row = WMCreateRowBox(content);
+WMAddBoxSpace(row, 0, True);
+WMAddBoxWidget(row, cancel, False, False);
+WMAddBoxWidget(row, ok, False, False);
+WMAddBoxWidget(content, row, False, True);
+```
+
+### Lining up the labels of a form
+
+Labels of different lengths are made as wide as the widest:
+
+```c
+unsigned widest = 0;
+for (i = 0; i < n; i++)
+	widest = WMAX(widest, WMGetWidgetPreferredSize(labels[i]).width);
+for (i = 0; i < n; i++)
+	WMSetWidgetPreferredSize(labels[i], widest, 0);   /* 0: height measured */
+```
+
+### Sizes
+
+| Function | Purpose |
+|---|---|
+| `WMGetWidgetPreferredSize(w)` | what the widget needs for what it shows |
+| `WMSetWidgetPreferredSize(w, width, height)` | a size of one's own; 0 for a side keeps it measured |
+| `WMGetWidgetHeightForWidth(w, width)` | how tall it needs to be at a width (wrapped texts) |
+| `WMLettersWidth(font, n)` | the width of `n` letters: a measure for fields, lists, wrapped labels |
+| `WMSetBoxSpacing(box, n)`, `WMSetBoxBorderWidth(box, n)` | gaps between children and around them |
+| `WMSetBoxHorizontal(box, flag)` | the direction of a box made with `WMCreateBox` |
+| `WMSetBoxSubviewSize(box, view, expand, size)` | change a child already in the box (`WMBoxNaturalSize`: measured) |
+| `WMRemoveBoxSubview(box, view)` | take a child out |
+| `WMAddBoxSubview(box, view, expand, fill, minSize, maxSize, space)` | add a view (not a widget) with limits |
+| `WMCreateDrawingArea(parent)` | a view to paint in that boxes lay out ([chapter 6](06-drawing.md)) |
+
+Use sizes in letters, not pixels, for things that hold text:
+
+```c
+WMSetWidgetPreferredSize(field, (unsigned)WMLettersWidth(font, WMFieldLetters), 0);
+WMSetWidgetPreferredSize(message, (unsigned)WMLettersWidth(font, WMWrapMeasureLetters), 0);
+WMSetLabelWraps(message, True);
+```
+
+### The named metrics
+
+Windows use these instead of numbers of their own, so every program of the
+session looks alike:
+
+| Name | Value | Use |
+|---|---|---|
+| `WMTightSpacing` | 2 | a title over what it names |
+| `WMSmallSpacing` | 4 | toolbar buttons, rows of a list of fields |
+| `WMCompactSpacing` | 6 | crowded panels |
+| `WMDefaultSpacing` | 8 | between widgets of a row or column |
+| `WMLargeSpacing` | 12 | between groups |
+| `WMDefaultMargin` | 14 | around the content of a window |
+| `WMPanelMargin` | 10 | inside a frame |
+| `WMControlPadding` | 10 | a button's line of text and this much |
+| `WMFieldPadding` | 8 | a text field's line of text and this much |
+| `WMButtonTextMargin` | 12 | a push button's text clear of each side |
+| `WMMinButtonWidth` | 80 | the buttons of a panel, all alike |
+| `WMWrapMeasureLetters` | 50 | letters per line of a wrapped text |
+| `WMFieldLetters` | 20 | letters of a text field |
+| `WMListLetters` | 20 | letters of a list |
+| `WMListVisibleRows` | 5 | rows a list asks for |
+| `WMSliderLength`, `WMSliderThickness` | 140, 18 | a slider |
+| `WMPanelIconSize` | 64 | the icon of an alert |
+| `WMPanelTitlePixels` | 24 | the bold title of a panel |
+| `WMConnectionListHeight` | 210 | the lists of the connection panels |
+
+The buttons of a dialog are made alike:
+
+```c
+WMSetWidgetPreferredSize(ok, (unsigned)WMAX(WMMinButtonWidth, (int)WMGetButtonPreferredWidth(ok)), 0);
+```
+
+### When the content changes
+
+The window measures its content when it is realized and when told:
+
+```c
+void WMRelayoutWindow(WMWindow *win);   /* measured again: the minimum, the size if smaller */
+void WMRelayoutBox(WMBox *box);         /* one box and the boxes in it */
+void WMFitWindow(WMWindow *win);        /* the window at its content's size, smaller too */
+```
+
+Call `WMRelayoutWindow` after changing texts that change sizes (a label that
+wraps, the items of a pop-up button, a widget shown or hidden). A window
+only grows by itself; `WMFitWindow` makes it exactly as large as the
+content, smaller too — before showing a reused dialog with a shorter text.
+
+Hidden widgets (`WMUnmapWidget`) take no room: showing or hiding a part of a
+dialog (an error line, an advanced section) is mapping and unmapping it and
+calling `WMRelayoutWindow`.
+
+### Laying out by hand
+
+A parent that is not a box (a frame, a tab page, a plain view) places its
+children by coordinates: `WMMoveWidget`, `WMResizeWidget`, and
+`WMSetViewExpandsToParent(view, top, left, right, bottom)` to follow the
+parent's size with margins. Prefer a box inside it:
+
+```c
+WMBox *box = WMCreateColumnBox(frame);
+WMSetViewExpandsToParent(WMWidgetView(box), 0, 0, 0, 0);
+```
+
+## Windows of one size
+
+```c
+void WMSetWindowFixedSize(WMWindow *win, Bool flag);
+```
+
+A window of one size is exactly as large as its content: it is fitted again
+when the content changes (shrinking too, so no empty room is left), the
+compositor is told its smallest and largest sizes are the same, and it
+offers neither resizing nor maximizing (no maximize button, a thin border
+instead of the resize bar). It grows and shrinks with its zoom.
+
+**Use it only for popups looked at briefly**, however much they show: an
+alert, a password asked, the progress of a job, a text to read that scrolls.
+Never for a window people work in for a long time, resize or keep moving:
+there more room and maximizing are theirs to choose.
+
+```c
+dialog = WMCreatePanelForWindow(owner, "askName");
+content = WMCreateWindowBox(dialog);
+/* ... */
+WMSetWindowMinSize(dialog, (unsigned)WMLettersWidth(font, 40), 0);  /* a width of its own, optional */
+WMSetWindowFixedSize(dialog, True);   /* WMCreateWindowBox already set the layout */
+WMRealizeWidget(dialog);
+```
+
+In a fixed size dialog, give a wrapped message a preferred width of 1
+(`WMSetWidgetPreferredSize(label, 1, 0)`) so that it wraps at the window's
+width and makes the window taller instead of wider.
+
+## Zoom
+
+Every window zooms with **Ctrl +**, **Ctrl −** and **Ctrl 0**, from 50% to
+400%, sharp at every step. By default the window keeps its size and the
+content is laid out again in the room it has (the file manager shows fewer,
+wider columns). Windows of one size grow and shrink instead, never past the
+room of the screen.
+
+| Function | Purpose |
+|---|---|
+| `WMSetWindowZoom(win, z)`, `WMGetWindowZoom(win)` | the zoom (0.5 to 4) |
+| `WMSetWindowZoomEnabled(win, False)` | the keys do nothing |
+| `WMSetWindowZoomResizesWindow(win, True)` | the window grows instead of laying out again |
+| `WMSetViewHandlesZoomKeys(view, True)` | a focused view takes the keys for itself (a terminal's font size) |
+| `WMNextZoomStep(z, direction)`, `WMZoomKeyDirection(event)` | the steps, for a zoom of one's own |
+
+`UIZoom` in `WMGLOBAL` is the zoom new windows start with (and Ctrl 0 goes
+back to). `WMWindowZoomDidChangeNotification` tells the change.
+
+## Scale (HiDPI)
+
+Coordinates are logical pixels everywhere. Each surface has a scale (from the
+output: 1, 1.25, 1.5, 2...) and the painter renders text, icons and SVG at
+device resolution. Nothing is needed from the program, except for pictures it
+makes itself: use `WMCreatePixmapWithRenderer`, `WMCreateScalableIconPixmap`
+or `WMPaintDeviceARGB` with `WMPainterDeviceScale` so they stay sharp
+([chapter 6](06-drawing.md)).
+
+## Checklist for a window
+
+- Built with `WMCreateWindowBox` and rows/columns; no coordinates.
+- Texts in `_()`; sizes in letters (`WMLettersWidth`) where text decides.
+- Buttons of a dialog alike (`WMMinButtonWidth`), the default one with
+  `WMSetButtonImageDefault` (Return), the cancel one with
+  `WMSetButtonKeyEquivalent(cancel, WK_Escape, 0)`.
+- A close action (`WMSetWindowCloseAction`).
+- `WMRelayoutWindow` after texts change; observe
+  `WMLanguageDidChangeNotification` and `WMSystemFontsDidChangeNotification`
+  when the window lives long.
+- Tested at zoom 200% and with a long translation: nothing cut.

@@ -1,0 +1,354 @@
+# Portuguese (Brazil) translation of Waymaker.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: Waymaker\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Workspaces dock: its arrows change the workspace, a double click hides its icons, the right button its menu"
+msgstr "Dock de áreas de trabalho: as setas trocam de área, um clique duplo esconde os ícones, o botão direito abre o menu"
+
+msgid "Workspaces Dock"
+msgstr "Dock de áreas de trabalho"
+
+msgid "Workspaces"
+msgstr "Áreas de trabalho"
+
+msgid "Rename Workspace"
+msgstr "Renomear área de trabalho"
+
+msgid "Workspace Map"
+msgstr "Mapa das áreas de trabalho"
+
+msgid "Show Icons"
+msgstr "Mostrar ícones"
+
+msgid "Hide Icons"
+msgstr "Esconder ícones"
+
+msgid "Stop Autocollapsing"
+msgstr "Parar de recolher sozinho"
+
+msgid "Autocollapse"
+msgstr "Recolher sozinho"
+
+msgid "Separate from the Dock"
+msgstr "Separar do Dock"
+
+msgid "Join the Dock"
+msgstr "Juntar ao Dock"
+
+msgid "Icon"
+msgstr "Ícone"
+
+msgid "Classic"
+msgstr "Clássico"
+
+msgid "Workspace Grid"
+msgstr "Grade de áreas de trabalho"
+
+msgid "Dynamic Workspaces"
+msgstr "Áreas de trabalho dinâmicas"
+
+msgid "Show Workspace Name"
+msgstr "Mostrar nome da área de trabalho"
+
+msgid "Always on Top"
+msgstr "Sempre por cima"
+
+msgid "Auto Raise & Lower"
+msgstr "Subir e descer sozinho"
+
+msgid "Auto Hide"
+msgstr "Esconder sozinho"
+
+msgid "Hide When Covered"
+msgstr "Esconder quando coberto"
+
+msgid "Float on Top"
+msgstr "Flutuar por cima"
+
+msgid "Dock Preferences..."
+msgstr "Preferências do Dock..."
+
+msgid "Left"
+msgstr "Esquerda"
+
+msgid "Top"
+msgstr "Topo"
+
+msgid "Center"
+msgstr "Centro"
+
+msgid "Bottom"
+msgstr "Base"
+
+msgid "Right"
+msgstr "Direita"
+
+msgid "Open Programs"
+msgstr "Programas abertos"
+
+msgid "Default (Bottom Left)"
+msgstr "Padrão (embaixo à esquerda)"
+
+msgid "Monitor"
+msgstr "Monitor"
+
+msgid "Primary Monitor"
+msgstr "Monitor principal"
+
+msgid "All Monitors (follows the pointer)"
+msgstr "Todos os monitores (segue o ponteiro)"
+
+msgid "Every Monitor (shown on each)"
+msgstr "Cada monitor (mostrado em cada um)"
+
+msgid "New Windows On"
+msgstr "Novas janelas em"
+
+msgid "As the Preferences Say"
+msgstr "Como dizem as preferências"
+
+msgid "Where the Pointer Is"
+msgstr "Onde está o ponteiro"
+
+msgid "Free"
+msgstr "Livre"
+
+msgid "Position"
+msgstr "Posição"
+
+msgid "Waymaker: a click opens the preferences, a double click hides the docked icons"
+msgstr "Waymaker: um clique abre as preferências, um clique duplo esconde os ícones do Dock"
+
+msgid "Dock"
+msgstr "Dock"
+
+msgid "Separate the Workspaces Dock"
+msgstr "Separar o Dock de áreas de trabalho"
+
+msgid "Join the Workspaces Dock"
+msgstr "Juntar o Dock de áreas de trabalho"
+
+msgid "Launch another"
+msgstr "Abrir outro"
+
+msgid "Launch"
+msgstr "Abrir"
+
+msgid "Remove from Dock"
+msgstr "Remover do Dock"
+
+msgid "Keep in Dock"
+msgstr "Manter no Dock"
+
+msgid "Close"
+msgstr "Fechar"
+
+msgid "Run"
+msgstr "Executar"
+
+msgid "Type the command to run:"
+msgstr "Digite o comando a executar:"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Waymaker: a Wayland compositor in the spirit of Window Maker,\nwith its own toolkit, libwings, in C99.\nWindow Maker by Alfredo K. Kojima, Dan Pascu and many others."
+msgstr "Waymaker: um compositor Wayland no espírito do Window Maker,\ncom seu próprio toolkit, libwings, em C99.\nWindow Maker por Alfredo K. Kojima, Dan Pascu e muitos outros."
+
+msgid "Waymaker is free software: you can redistribute it and/or modify it\nunder the terms of the GNU General Public License, version 3 or later.\nIt comes WITHOUT ANY WARRANTY. Parts come from Window Maker (GPL 2 or later)."
+msgstr "Waymaker é software livre: você pode redistribuí-lo e/ou modificá-lo\nsob os termos da GNU General Public License, versão 3 ou posterior.\nVem SEM NENHUMA GARANTIA. Partes vêm do Window Maker (GPL 2 ou posterior)."
+
+msgid "Legal"
+msgstr "Licença"
+
+msgid "Info"
+msgstr "Sobre"
+
+msgid "Power off the computer?\nUnsaved work in open windows is lost."
+msgstr "Desligar o computador?\nO trabalho não salvo nas janelas abertas será perdido."
+
+msgid "Power Off"
+msgstr "Desligar"
+
+msgid "Reboot the computer?\nUnsaved work in open windows is lost."
+msgstr "Reiniciar o computador?\nO trabalho não salvo nas janelas abertas será perdido."
+
+msgid "Reboot"
+msgstr "Reiniciar"
+
+msgid "Exit"
+msgstr "Sair"
+
+msgid "Exit Waymaker?\nUnsaved work in open windows is lost."
+msgstr "Sair do Waymaker?\nO trabalho não salvo nas janelas abertas será perdido."
+
+msgid "Applications"
+msgstr "Aplicativos"
+
+msgid "Terminal"
+msgstr "Terminal"
+
+msgid "Windows"
+msgstr "Janelas"
+
+msgid "Exit Waymaker"
+msgstr "Sair do Waymaker"
+
+msgid "Suspend"
+msgstr "Suspender"
+
+msgid "Hibernate"
+msgstr "Hibernar"
+
+msgid "Window List"
+msgstr "Lista de janelas"
+
+msgid "Kill Application"
+msgstr "Matar aplicativo"
+
+msgid "This will kill the application.\nAny unsaved changes will be lost.\nPlease confirm."
+msgstr "Isto vai matar o aplicativo.\nAs alterações não salvas serão perdidas.\nConfirme, por favor."
+
+msgid "Yes"
+msgstr "Sim"
+
+msgid "No"
+msgstr "Não"
+
+msgid "Keep on Top"
+msgstr "Manter por cima"
+
+msgid "Keep at Bottom"
+msgstr "Manter por baixo"
+
+msgid "Omnipresent"
+msgstr "Onipresente"
+
+msgid "Maximize"
+msgstr "Maximizar"
+
+msgid "Miniaturize"
+msgstr "Miniaturizar"
+
+msgid "Shade"
+msgstr "Enrolar"
+
+msgid "Fullscreen"
+msgstr "Tela cheia"
+
+msgid "Hide"
+msgstr "Esconder"
+
+msgid "Hide Others"
+msgstr "Esconder os outros"
+
+msgid "Resize/Move"
+msgstr "Redimensionar/mover"
+
+msgid "Select"
+msgstr "Selecionar"
+
+msgid "Move To"
+msgstr "Mover para"
+
+msgid "Options"
+msgstr "Opções"
+
+msgid "Kill"
+msgstr "Matar"
+
+msgid "Unmaximize"
+msgstr "Desmaximizar"
+
+msgid "Unshade"
+msgstr "Desenrolar"
+
+msgid "Leave Fullscreen"
+msgstr "Sair da tela cheia"
+
+msgid "Deselect"
+msgstr "Desmarcar"
+
+msgid "No windows"
+msgstr "Nenhuma janela"
+
+msgid "Workspace %d"
+msgstr "Área de trabalho %d"
+
+msgid "New"
+msgstr "Nova"
+
+msgid "Destroy Last"
+msgstr "Destruir a última"
+
+msgid "Rename..."
+msgstr "Renomear..."
+
+msgid "Map"
+msgstr "Mapa"
+
+msgid "The name of workspace %d:"
+msgstr "O nome da área de trabalho %d:"
+
+msgid "System"
+msgstr "Sistema"
+
+msgid "%d %%, about %d h %02d min left"
+msgstr "%d %%, cerca de %d h %02d min restantes"
+
+msgid "%d %%, about %d min left"
+msgstr "%d %%, cerca de %d min restantes"
+
+msgid "Running on battery"
+msgstr "Usando a bateria"
+
+msgid "Charger connected"
+msgstr "Carregador conectado"
+
+msgid "%s. Connect the charger now or save your work."
+msgstr "%s. Conecte o carregador agora ou salve seu trabalho."
+
+msgid "Battery critically low"
+msgstr "Bateria criticamente baixa"
+
+msgid "%s. Connect the charger."
+msgstr "%s. Conecte o carregador."
+
+msgid "Battery low"
+msgstr "Bateria fraca"
+
+msgid "Battery charged"
+msgstr "Bateria carregada"
+
+msgid "You can unplug the charger."
+msgstr "Você pode desconectar o carregador."
+
+msgid "Only %.1f GB free on %s."
+msgstr "Restam apenas %.1f GB livres em %s."
+
+msgid "Only %.0f MB free on %s."
+msgstr "Restam apenas %.0f MB livres em %s."
+
+msgid "Low disk space"
+msgstr "Pouco espaço em disco"
+
+msgid "the system disk"
+msgstr "o disco do sistema"
+
+msgid "your home folder"
+msgstr "sua pasta pessoal"
+
+msgid "Monitor connected"
+msgstr "Monitor conectado"
+
+msgid "Monitor disconnected"
+msgstr "Monitor desconectado"
