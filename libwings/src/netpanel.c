@@ -282,7 +282,11 @@ static void connect_with_password(const char *ssid, const char *uuid, const char
 	const char *args[16];
 	int n = 0;
 
-	copy(np.pendingName, sizeof(np.pendingName), ssid);
+	/* ssid may be np.pendingSsid, emptied below: nmcli was given "" for the name
+	 * ("No network with SSID '' found") */
+	if (ssid != np.pendingName)
+		copy(np.pendingName, sizeof(np.pendingName), ssid);
+	ssid = np.pendingName;
 	np.pendingSsid[0] = 0;	/* asked once: a wrong one is said, not asked again at once */
 	if (uuid && *uuid) {
 		/* saved: its password changed, kept in the connection (it is not asked again) */
