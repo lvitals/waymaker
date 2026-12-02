@@ -25,6 +25,9 @@
 #include <string.h>
 #include <strings.h>
 #include <wlr/interfaces/wlr_buffer.h>
+#include <wlr/render/drm_format_set.h>
+#include <wlr/render/swapchain.h>
+#include <wlr/render/pass.h>
 #include <wlr/render/wlr_texture.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_server_decoration.h>
@@ -97,12 +100,14 @@ static struct pixel_buffer *pixbuf_create(int width, int height)
 /* --- frames ---------------------------------------------------------------- */
 
 static WMScreen *paintScreen;	/* fonts, colors and settings of libwings */
+static struct wm_server *frameServer;	/* its renderer draws the miniatures of the windows */
 
 void frame_init(struct wm_server *server)
 {
 	/* libwings draws the frames and shows its menus and panels through the
 	 * embedded backend: its surfaces are buffers of our scene */
 	WMInitializeApplication("Waymaker", NULL, NULL);
+	frameServer = server;
 	paintScreen = embed_create_screen(server);
 }
 
@@ -804,58 +809,147 @@ struct wlr_buffer *frame_switcher_buffer(struct wm_view **views, int count, int 
 }
 
 /*
- * The contents of a window as an image of w x h: the pixels of its
- * surface's texture (its window geometry only), scaled down. NULL when it
- * has none (not drawn yet, or the renderer cannot read them back).
+ * The contents of a window as an image of w x h: its surface and its
+ * subsurfaces (a program may draw what it shows in one of them), drawn by
+ * the renderer at that size into a buffer of ours (its window geometry
+ * only, over white where they are translucent) and read back. NULL when
+ * it has nothing drawn yet or the renderer cannot read the buffer back.
  */
-static RImage *surface_preview(struct wlr_surface *surface, const struct wlr_box *src, int w, int h)
+struct preview_draw {
+	struct wlr_render_pass *pass;
+	struct wlr_box src;	/* the window geometry, in the root surface's coordinates */
+	double sx, sy;	/* its scale into the buffer */
+};
+
+static void preview_surface(struct wlr_surface *surface, int x, int y, void *data)
 {
-	struct wlr_texture *texture = surface && surface->buffer ? surface->buffer->texture : NULL;
-	struct wlr_box box = *src;
-	uint32_t *pixels;
-	RImage *img, *scaled;
+	struct preview_draw *d = data;
+	struct wlr_texture *texture = wlr_surface_get_texture(surface);
+	struct wlr_fbox source;
+	struct wlr_box dst;
+
+	if (texture == NULL || surface->current.width <= 0 || surface->current.height <= 0)
+		return;
+	wlr_surface_get_buffer_source_box(surface, &source);
+	dst.x = (int)lround((x - d->src.x) * d->sx);
+	dst.y = (int)lround((y - d->src.y) * d->sy);
+	dst.width = (int)lround((x - d->src.x + surface->current.width) * d->sx) - dst.x;
+	dst.height = (int)lround((y - d->src.y + surface->current.height) * d->sy) - dst.y;
+	if (dst.width <= 0 || dst.height <= 0)
+		return;
+	wlr_render_pass_add_texture(d->pass, &(struct wlr_render_texture_options){
+		.texture = texture,
+		.src_box = source,
+		.dst_box = dst,
+		.transform = surface->current.transform,
+		.filter_mode = WLR_SCALE_FILTER_BILINEAR,
+	});
+}
+
+/* the pixels of a buffer the renderer drew, as an opaque image */
+static RImage *buffer_image(struct wlr_renderer *renderer, struct wlr_buffer *buffer, int w, int h)
+{
+	struct wlr_texture *texture = wlr_texture_from_buffer(renderer, buffer);
+	uint32_t format, *pixels;
+	RImage *img = NULL;
+	bool bgr;
 	int x, y;
 
-	if (texture == NULL || w < 2 || h < 2)
+	if (texture == NULL)
 		return NULL;
-	if (box.width <= 0 || box.height <= 0 || box.x + box.width > (int)texture->width ||
-	    box.y + box.height > (int)texture->height) {
-		box.x = box.y = 0;
-		box.width = (int)texture->width;
-		box.height = (int)texture->height;
-	}
-	pixels = malloc((size_t)box.width * (size_t)box.height * 4);
-	if (pixels == NULL)
-		return NULL;
-	{
+	/* the format the renderer reads fastest, if it is one of the 32-bit ones */
+	format = wlr_texture_preferred_read_format(texture);
+	if (format != DRM_FORMAT_ARGB8888 && format != DRM_FORMAT_XRGB8888 && format != DRM_FORMAT_ABGR8888 &&
+	    format != DRM_FORMAT_XBGR8888)
+		format = DRM_FORMAT_ARGB8888;
+	pixels = malloc((size_t)w * (size_t)h * 4);
+	if (pixels) {
 		struct wlr_texture_read_pixels_options options = {
-			.data = pixels, .format = DRM_FORMAT_ARGB8888, .stride = (uint32_t)box.width * 4,
-			.src_box = box,
+			.data = pixels, .format = format, .stride = (uint32_t)w * 4,
+			.src_box = { 0, 0, w, h },
 		};
 
-		if (!wlr_texture_read_pixels(texture, &options)) {
-			free(pixels);
-			return NULL;
-		}
+		if (wlr_texture_read_pixels(texture, &options))
+			img = RCreateImage((unsigned)w, (unsigned)h, 0);
 	}
-	img = RCreateImage((unsigned)box.width, (unsigned)box.height, 0);
+	bgr = format == DRM_FORMAT_ABGR8888 || format == DRM_FORMAT_XBGR8888;
 	if (img) {
-		for (y = 0; y < box.height; y++)
-			for (x = 0; x < box.width; x++) {
-				uint32_t p = pixels[(size_t)y * (size_t)box.width + (size_t)x];
-				unsigned char *d = img->data + ((size_t)y * (size_t)box.width + (size_t)x) * 3;
+		for (y = 0; y < h; y++)
+			for (x = 0; x < w; x++) {
+				uint32_t p = pixels[(size_t)y * (size_t)w + (size_t)x];
+				unsigned char *d = img->data + ((size_t)y * (size_t)w + (size_t)x) * 3;
+				unsigned char r = (p >> 16) & 0xff, g = (p >> 8) & 0xff, b = p & 0xff;
 
-				/* opaque on the map: the contents over white where they are translucent */
-				unsigned a = p >> 24;
-
-				d[0] = (unsigned char)(((p >> 16) & 0xff) + (255 - a));
-				d[1] = (unsigned char)(((p >> 8) & 0xff) + (255 - a));
-				d[2] = (unsigned char)((p & 0xff) + (255 - a));
+				d[0] = bgr ? b : r;
+				d[1] = g;
+				d[2] = bgr ? r : b;
 			}
 	}
 	free(pixels);
-	if (img == NULL)
+	wlr_texture_destroy(texture);
+	return img;
+}
+
+/*
+ * A format the renderer draws into: the one of a monitor's buffers (with
+ * the modifiers chosen for it), else 32-bit pixels with the buffer's own
+ * layout.
+ */
+static const struct wlr_drm_format *preview_format(void)
+{
+	static uint64_t implicit[] = { DRM_FORMAT_MOD_INVALID };
+	static const struct wlr_drm_format fallback = {
+		.format = DRM_FORMAT_ARGB8888, .len = 1, .capacity = 1, .modifiers = implicit,
+	};
+	struct wm_output *o;
+
+	wl_list_for_each(o, &frameServer->outputs, link)
+		if (o->wlr_output->enabled && o->wlr_output->swapchain && o->wlr_output->swapchain->allocator)
+			return &o->wlr_output->swapchain->format;
+	return &fallback;
+}
+
+static RImage *surface_preview(struct wlr_surface *surface, const struct wlr_box *src, int w, int h)
+{
+	struct wlr_renderer *renderer = frameServer ? frameServer->renderer : NULL;
+	struct wlr_allocator *allocator = frameServer ? frameServer->allocator : NULL;
+	const struct wlr_drm_format *format;
+	struct preview_draw d;
+	struct wlr_buffer *buffer;
+	RImage *img, *scaled;
+	int bw, bh;
+
+	if (surface == NULL || renderer == NULL || allocator == NULL || w < 2 || h < 2 ||
+	    wlr_surface_get_texture(surface) == NULL)
 		return NULL;
+	d.src = *src;
+	if (d.src.width <= 0 || d.src.height <= 0)
+		d.src = (struct wlr_box){ 0, 0, surface->current.width, surface->current.height };
+	if (d.src.width <= 0 || d.src.height <= 0)
+		return NULL;
+	/* drawn at twice the size asked (not past the window's), then scaled down smoothly */
+	bw = WMIN(2 * w, WMAX(w, d.src.width));
+	bh = WMIN(2 * h, WMAX(h, d.src.height));
+	format = preview_format();
+	if (format == NULL || (buffer = wlr_allocator_create_buffer(allocator, bw, bh, format)) == NULL)
+		return NULL;
+	d.pass = wlr_renderer_begin_buffer_pass(renderer, buffer, NULL);
+	if (d.pass == NULL) {
+		wlr_buffer_drop(buffer);
+		return NULL;
+	}
+	d.sx = (double)bw / d.src.width;
+	d.sy = (double)bh / d.src.height;
+	wlr_render_pass_add_rect(d.pass, &(struct wlr_render_rect_options){
+		.box = { 0, 0, bw, bh },
+		.color = { 1, 1, 1, 1 },
+		.blend_mode = WLR_RENDER_BLEND_MODE_NONE,
+	});
+	wlr_surface_for_each_surface(surface, preview_surface, &d);
+	img = wlr_render_pass_submit(d.pass) ? buffer_image(renderer, buffer, bw, bh) : NULL;
+	wlr_buffer_drop(buffer);
+	if (img == NULL || (bw == w && bh == h))
+		return img;
 	scaled = RSmoothScaleImage(img, (unsigned)w, (unsigned)h);
 	RReleaseImage(img);
 	return scaled;

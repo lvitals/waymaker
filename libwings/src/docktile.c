@@ -805,18 +805,31 @@ void WMPaintClipTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, c
 		fill_triangle(p, pushed == 1 ? black : title, size - 6, 5, as, True);
 		fill_triangle(p, pushed == 2 ? black : title, 5, size - 6, as, False);
 	}
-	/* the number of the workspace in the top left corner, its name along the bottom */
+	/*
+	 * the number of the workspace in the top left corner, its name along the
+	 * bottom: the font and their places as on a tile of 64 pixels, scaled
+	 * with the tile
+	 */
 	font = clip->font ? WMRetainFont(clip->font) : WMBoldSystemFontOfSize(scr, 10);
+	if (font && size != 64) {
+		int px = (WMFontPixelSize(font) * size + 32) / 64;
+		WMFont *scaled = WMCopyFontWithSize(scr, font, px > 1 ? px : 1);
+
+		if (scaled) {
+			WMReleaseFont(font);
+			font = scaled;
+		}
+	}
 	snprintf(num, sizeof(num), "%d", clip->workspace + 1);
 	if (font) {
-		WMPaintString(p, font, title, 6, 5, num, -1);
+		WMPaintString(p, font, title, (6 * size + 32) / 64, (5 * size + 32) / 64, num, -1);
 		if (clip->showName && clip->name && *clip->name) {
 			int room = size - pt - 2;
 			char *shown = short_name(font, clip->name, room);
 
 			WMPainterPushClip(p, pt, 0, (unsigned)room, (unsigned)size);
-			WMPaintString(p, font, title, pt, size - (int)WMFontHeight(font) - 3, shown ? shown : clip->name,
-				      -1);
+			WMPaintString(p, font, title, pt, size - (int)WMFontHeight(font) - (3 * size + 32) / 64,
+				      shown ? shown : clip->name, -1);
 			WMPainterPopClip(p);
 			free(shown);
 		}
