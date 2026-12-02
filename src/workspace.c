@@ -19,6 +19,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <wlr/types/wlr_compositor.h>
+#include <wlr/types/wlr_subcompositor.h>
 
 #include <WINGs/WINGs.h>
 #include <xkbcommon/xkbcommon.h>
@@ -757,8 +759,10 @@ void workspace_rename(struct wm_server *server, int n)
 
 /*
  * It follows the session while it is open: the windows where they are
- * now, what they show (WorkspaceMapPreviews), drawn again a few times a
- * second and at once as a window is dragged. A window dragged by its
+ * now, what they show (WorkspaceMapPreviews), drawn again as they change:
+ * a window or one of its subsurfaces drawing something new (its commit),
+ * a window shown or gone, a window dragged; what comes in at once drawn
+ * once, when the event loop is idle. A window dragged by its
  * title bar to the corner that opens it (HotCornerActions) and let go over
  * a workspace goes to that workspace, back where it was before the drag;
  * the workspace under it is lit while it is carried. A window of the map
@@ -770,7 +774,6 @@ void workspace_rename(struct wm_server *server, int n)
  * screen with the windows on it: a window can be taken from any of them,
  * and let go on another screen's map it goes to that screen.
  */
-#define MAP_LIVE_MS 120	/* what the windows show, drawn again */
 #define MAP_DRAG_DISTANCE 5	/* a press on a miniature: a drag past this, else a click */
 #define MAP_PANELS 16
 
@@ -787,8 +790,8 @@ static struct {
 	struct wm_server *server;
 	struct map_panel panels[MAP_PANELS];
 	int npanels;
-	struct wl_event_source *timer;
-	bool soon;	/* drawn again in a moment (a window moved) */
+	struct wl_event_source *idle;	/* drawn again once the events that came in are handled */
+	struct wl_list watches;	/* struct map_watch: the surfaces of the windows, while it is open */
 	int hover;	/* the workspace under what is carried, -1: none */
 	int hoverPanel;	/* the map it is over */
 	struct wm_view *carried;	/* a miniature pressed on, carried once dragged */
@@ -798,6 +801,17 @@ static struct {
 	int carriedW, carriedH;
 	struct wlr_scene_buffer *ghost;	/* the miniature under the pointer */
 } map = { .hover = -1, .hoverPanel = -1 };
+
+/* a surface of a window (its own or a subsurface): what it draws changes the map */
+struct map_watch {
+	struct wl_list link;
+	struct wlr_surface *surface;
+	struct wl_listener commit;
+	struct wl_listener new_subsurface;
+	struct wl_listener destroy;
+};
+
+static void map_soon(void);
 
 bool workspace_map_active(void)
 {
@@ -935,25 +949,103 @@ static void map_paint(struct wm_server *server)
 		wlr_scene_node_raise_to_top(&map.ghost->node);
 }
 
-/* the windows keep changing: drawn again now and then while it is open */
-static int map_tick(void *data)
+static void map_idle(void *data)
 {
 	(void)data;
-	map.soon = false;
-	if (!map.active || map.server == NULL)
-		return 0;
-	map_paint(map.server);
-	wl_event_source_timer_update(map.timer, MAP_LIVE_MS);
-	return 0;
+	map.idle = NULL;
+	if (map.active && map.server)
+		map_paint(map.server);
 }
 
-/* something moved: drawn again at the next frame, not at every motion */
+/* something changed: drawn again once the events that came in with it are handled */
 static void map_soon(void)
 {
-	if (!map.active || map.soon || map.timer == NULL)
+	if (!map.active || map.idle || map.server == NULL)
 		return;
-	map.soon = true;
-	wl_event_source_timer_update(map.timer, 16);
+	map.idle = wl_event_loop_add_idle(wl_display_get_event_loop(map.server->display), map_idle, NULL);
+}
+
+static void watch_surface(struct wlr_surface *surface);
+
+static void unwatch(struct map_watch *w)
+{
+	wl_list_remove(&w->link);
+	wl_list_remove(&w->commit.link);
+	wl_list_remove(&w->new_subsurface.link);
+	wl_list_remove(&w->destroy.link);
+	free(w);
+}
+
+static void watch_commit(struct wl_listener *listener, void *data)
+{
+	(void)listener;
+	(void)data;
+	map_soon();
+}
+
+static void watch_new_subsurface(struct wl_listener *listener, void *data)
+{
+	struct wlr_subsurface *sub = data;
+
+	(void)listener;
+	watch_surface(sub->surface);
+	map_soon();
+}
+
+static void watch_destroy(struct wl_listener *listener, void *data)
+{
+	struct map_watch *w = wl_container_of(listener, w, destroy);
+
+	(void)data;
+	unwatch(w);
+	map_soon();
+}
+
+/* a surface and its subsurfaces, each once */
+static void watch_surface(struct wlr_surface *surface)
+{
+	struct wlr_subsurface *sub;
+	struct map_watch *w;
+
+	if (surface == NULL)
+		return;
+	wl_list_for_each(w, &map.watches, link)
+		if (w->surface == surface)
+			return;
+	w = calloc(1, sizeof(*w));
+	if (w == NULL)
+		return;
+	w->surface = surface;
+	w->commit.notify = watch_commit;
+	wl_signal_add(&surface->events.commit, &w->commit);
+	w->new_subsurface.notify = watch_new_subsurface;
+	wl_signal_add(&surface->events.new_subsurface, &w->new_subsurface);
+	w->destroy.notify = watch_destroy;
+	wl_signal_add(&surface->events.destroy, &w->destroy);
+	wl_list_insert(&map.watches, &w->link);
+	wl_list_for_each(sub, &surface->current.subsurfaces_below, current.link)
+		watch_surface(sub->surface);
+	wl_list_for_each(sub, &surface->current.subsurfaces_above, current.link)
+		watch_surface(sub->surface);
+}
+
+static void unwatch_all(void)
+{
+	struct map_watch *w, *tmp;
+
+	if (map.watches.next == NULL)
+		return;
+	wl_list_for_each_safe(w, tmp, &map.watches, link)
+		unwatch(w);
+}
+
+/* a window shown while the map is open: what it draws followed too */
+void workspace_map_view_shown(struct wm_view *view)
+{
+	if (!map.active)
+		return;
+	watch_surface(view_surface(view));
+	map_soon();
 }
 
 static void ghost_drop(void)
@@ -967,14 +1059,16 @@ static void ghost_drop(void)
 static void map_close(void)
 {
 	map.active = false;
-	map.soon = false;
 	map.hover = -1;
 	map.hoverPanel = -1;
 	map.carried = NULL;
 	map.dragging = false;
 	ghost_drop();
-	if (map.timer)
-		wl_event_source_timer_update(map.timer, 0);
+	unwatch_all();
+	if (map.idle) {
+		wl_event_source_remove(map.idle);
+		map.idle = NULL;
+	}
 	for (int i = 0; i < map.npanels; i++) {
 		if (map.panels[i].node) {
 			wlr_scene_node_destroy(&map.panels[i].node->node);
@@ -1051,10 +1145,15 @@ void workspace_map_open(struct wm_server *server)
 	map.hover = -1;
 	map.hoverPanel = -1;
 	map.active = true;
-	if (map.timer == NULL)
-		map.timer = wl_event_loop_add_timer(wl_display_get_event_loop(server->display), map_tick, NULL);
+	wl_list_init(&map.watches);
+	{
+		struct wm_view *v;
+
+		wl_list_for_each(v, &server->views, link)
+			if (v->mapped)
+				watch_surface(view_surface(v));
+	}
 	map_paint(server);
-	wl_event_source_timer_update(map.timer, MAP_LIVE_MS);
 }
 
 bool workspace_map_key(struct wm_server *server, xkb_keysym_t sym)
@@ -1218,6 +1317,7 @@ bool workspace_map_motion(struct wm_server *server)
 /* a window gone (closed, unmapped): not carried any more */
 void workspace_map_view_gone(struct wm_view *view)
 {
+	map_soon();	/* no longer drawn */
 	if (map.carried != view)
 		return;
 	map.carried = NULL;

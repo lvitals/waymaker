@@ -1446,6 +1446,7 @@ void view_mapped(struct wm_view *view)
 		view_begin_interactive(view, CURSOR_MOVE, 0);
 	winmenu_windows_changed(view->server);
 	shot_view_mapped(view);
+	workspace_map_view_shown(view);
 }
 
 static void toplevel_map(struct wl_listener *listener, void *data)

@@ -653,6 +653,7 @@ bool workspace_map_motion(struct wm_server *server);	/* a window of the map carr
 void workspace_map_window_moved(struct wm_server *server);	/* a window dragged with the map open */
 bool workspace_map_window_drop(struct wm_server *server);	/* let go with the map open: true when it took it */
 void workspace_map_view_gone(struct wm_view *view);
+void workspace_map_view_shown(struct wm_view *view);	/* mapped with the map open: followed too */
 void workspace_rename(struct wm_server *server, int n);
 
 /* winmenu.c: the window menu and the window list */
