@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#define _XOPEN_SOURCE 700	/* posix_openpt, grantpt, unlockpt, ptsname: pactl subscribe on a terminal */
 #include "WINGs/WAudio.h"
 
 #include <ctype.h>
@@ -14,6 +15,7 @@
 #include <string.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <unistd.h>
 
 /* --- JSON, as much as pactl writes ----------------------------------------- */
@@ -664,38 +666,102 @@ int audio_move_stream(AudioKind kind, int index, int deviceIndex)
 
 static pid_t subscriber = -1;
 static int subscriberFd = -1;
+static char subscriberLine[256];	/* what came of the line being written */
+static size_t subscriberLen;
 
+/*
+ * pactl subscribe writes on a terminal of its own (a pseudo-terminal): on a
+ * pipe its lines would wait in its buffer, 4 KB of them, before coming
+ */
 int audio_subscribe(void)
 {
 	char *argv[] = { "pactl", "subscribe", NULL };
-	int fd[2];
+	const char *slave;
+	int master;
 
 	if (subscriber > 0)
 		return subscriberFd;
-	if (pipe(fd) != 0)
+	master = posix_openpt(O_RDWR | O_NOCTTY);
+	if (master < 0)
 		return -1;
+	if (grantpt(master) != 0 || unlockpt(master) != 0 || (slave = ptsname(master)) == NULL) {
+		close(master);
+		return -1;
+	}
 	subscriber = fork();
 	if (subscriber < 0) {
-		close(fd[0]);
-		close(fd[1]);
+		close(master);
 		return -1;
 	}
 	if (subscriber == 0) {
-		int null = open("/dev/null", O_WRONLY);
+		int null = open("/dev/null", O_WRONLY), fd;
+		struct termios t;
 
-		dup2(fd[1], 1);
+		setsid();
+		fd = open(slave, O_RDWR);
+		if (fd < 0)
+			_exit(127);
+		/* the lines as written: no carriage return added, nothing echoed */
+		if (tcgetattr(fd, &t) == 0) {
+			t.c_oflag &= ~(tcflag_t)OPOST;
+			t.c_lflag &= ~(tcflag_t)(ECHO | ICANON);
+			tcsetattr(fd, TCSANOW, &t);
+		}
+		dup2(fd, 1);
 		if (null >= 0)
 			dup2(null, 2);
-		close(fd[0]);
-		close(fd[1]);
+		close(fd);
+		close(master);
 		child_env();
 		execvp("pactl", argv);
 		_exit(127);
 	}
-	close(fd[1]);
-	fcntl(fd[0], F_SETFL, fcntl(fd[0], F_GETFL) | O_NONBLOCK);
-	subscriberFd = fd[0];
+	fcntl(master, F_SETFL, fcntl(master, F_GETFL) | O_NONBLOCK);
+	fcntl(master, F_SETFD, FD_CLOEXEC);
+	subscriberFd = master;
+	subscriberLen = 0;
 	return subscriberFd;
+}
+
+int audio_event_shown(const char *line)
+{
+	static const char *const shown[] = { "sink", "source", "sink-input", "source-output", "card", "server" };
+	const char *on = line ? strstr(line, " on ") : NULL;
+	size_t i, n;
+
+	if (on == NULL)
+		return 0;
+	on += 4;
+	n = strcspn(on, " \r\n");
+	for (i = 0; i < sizeof(shown) / sizeof(shown[0]); i++)
+		if (strlen(shown[i]) == n && strncmp(on, shown[i], n) == 0)
+			return 1;
+	return 0;
+}
+
+int audio_subscribe_read(void)
+{
+	char buf[4096];
+	ssize_t r, i;
+	int shown = 0;
+
+	if (subscriberFd < 0)
+		return -1;
+	while ((r = read(subscriberFd, buf, sizeof(buf))) > 0)
+		for (i = 0; i < r; i++) {
+			if (buf[i] != '\n') {
+				if (subscriberLen < sizeof(subscriberLine) - 1)
+					subscriberLine[subscriberLen++] = buf[i];
+				continue;
+			}
+			subscriberLine[subscriberLen] = 0;
+			shown |= audio_event_shown(subscriberLine);
+			subscriberLen = 0;
+		}
+	/* the end of pactl: nothing more (a terminal says it with EIO) */
+	if (r == 0 || (r < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR))
+		return -1;
+	return shown;
 }
 
 void audio_subscribe_stop(void)
@@ -708,6 +774,7 @@ void audio_subscribe_stop(void)
 		close(subscriberFd);
 	subscriber = -1;
 	subscriberFd = -1;
+	subscriberLen = 0;
 }
 
 /* --- the level of an input: parec ----------------------------------------------- */

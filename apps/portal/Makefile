@@ -34,6 +34,9 @@ PREFIX = /usr/local
 LIBEXECDIR = $(PREFIX)/libexec
 DATADIR = $(PREFIX)/share
 WINGS = ../../libwings
+# the programs link libwings.so (one copy in memory for them all), found beside them:
+# PREFIX/lib once installed, ../lib in this tree (made with it); the tests libwings.a
+WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,'$$ORIGIN/../lib'
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
 
@@ -44,11 +47,16 @@ PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 
 all: $(PROGRAM) run/dbus-1/services/$(SERVICE)
 
-$(PROGRAM): $(PROGRAM).o catalog.o $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ $(PROGRAM).o catalog.o $(WINGS)/libwings.a $(LIBS)
+$(PROGRAM): $(PROGRAM).o catalog.o $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(PROGRAM).o catalog.o $(WINGS_LINK) $(LIBS)
 
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE) libwings.a
+
+# the library and, beside the programs, ../lib: where they look for it (as installed)
+$(WINGS)/libwings.so: FORCE
+	cd $(WINGS) && $(MAKE) libwings.so
+	ln -sfn ../libwings ../lib
 
 FORCE:
 
@@ -76,6 +84,8 @@ check: $(PROGRAM)
 	./$(PROGRAM) --help >/dev/null && echo "all tests passed"
 
 install: $(PROGRAM)
+	# first the library it loads, its version (libwings.so.<sum>)
+	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(LIBEXECDIR) $(DESTDIR)$(DATADIR)/dbus-1/services \
 		$(DESTDIR)$(DATADIR)/xdg-desktop-portal/portals $(DESTDIR)$(DATADIR)/applications
 	rm -f $(DESTDIR)$(LIBEXECDIR)/$(PROGRAM)

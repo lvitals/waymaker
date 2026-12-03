@@ -21,6 +21,9 @@ LIBS = -lm
 PREFIX = /usr/local
 DATADIR = $(PREFIX)/share
 WINGS = ../../libwings
+# the programs link libwings.so (one copy in memory for them all), found beside them:
+# PREFIX/lib once installed, ../lib in this tree (made with it); the tests libwings.a
+WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,'$$ORIGIN/../lib'
 # the icons of the pages: a square tile as the Dock's, in the theme's colors, a sign on it
 ICONS = icons/windows.svg icons/focus.svg icons/workspaces.svg icons/hot-corners.svg icons/menu.svg \
 	icons/applications-menu.svg icons/dock.svg icons/icons.svg icons/display.svg icons/appearance.svg \
@@ -45,11 +48,16 @@ PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 
 all: WPrefs
 
-WPrefs: $(OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS)/libwings.a $(LIBS)
+WPrefs: $(OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(LIBS)
 
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
+
+# the library and, beside the programs, ../lib: where they look for it (as installed)
+$(WINGS)/libwings.so: FORCE
+	cd $(WINGS) && $(MAKE) libwings.so
+	ln -sfn ../libwings ../lib
 
 catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 	$(WINGS)/tools/po2c WPrefsCatalogs $@ $(PO_FILES)
@@ -85,6 +93,8 @@ check: WPrefs
 	 ! ./WPrefs --find zzqqx >/dev/null && echo "WPrefs: the search finds the pages"
 
 install: WPrefs
+	# first the library it loads, its version (libwings.so.<sum>)
+	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(DATADIR)/WPrefs $(DESTDIR)$(DATADIR)/applications \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps
 	# put beside it, then renamed over it: one being run is replaced too, and goes on as it was

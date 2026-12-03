@@ -87,24 +87,27 @@ static void settled(void *data)
 	refresh();
 }
 
-/* pactl subscribe wrote: read it all, refresh once the burst is over */
+/*
+ * pactl subscribe wrote: refresh once the burst is over, when it was about
+ * what is shown (the pactl runs of a reading are clients coming and going:
+ * refreshed on those, it would read again for ever)
+ */
 static void subscribed(int fd, int mask, void *data)
 {
-	char buf[4096];
-	ssize_t r;
+	int shown = audio_subscribe_read();
 
+	(void)fd;
 	(void)mask;
 	(void)data;
-	while ((r = read(fd, buf, sizeof(buf))) > 0)
-		;
-	if (r == 0) {
+	if (shown < 0) {
 		/* it ended: the server went away; polled until it is back */
 		WMDeleteInputHandler(au.input);
 		au.input = NULL;
 		audio_subscribe_stop();
 		au.subscribed = 0;
+		shown = 1;	/* read now what the end may have hidden */
 	}
-	if (au.settle == NULL)
+	if (shown && au.settle == NULL)
 		au.settle = WMAddTimerHandler(SETTLE_MS, settled, NULL);
 }
 

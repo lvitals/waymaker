@@ -53,9 +53,21 @@ Window Maker is GPL-2.0-or-later; Waymaker, which derives from it, is
 distributed as GPL-3.0-or-later, as the "or later" allows.
 
 ### ADR-9: the toolkit is named libwings
-Directory `libwings/`, archive `libwings.a`, headers `<WINGs/WINGs.h>`,
-`<WINGs/WUtil.h>`, `<WINGs/WBackend.h>`, `<wraster.h>`. (Earlier drafts
-called it "libwwings".)
+Directory `libwings/`, shared library `libwings.so` and archive
+`libwings.a`, headers `<WINGs/WINGs.h>`, `<WINGs/WUtil.h>`,
+`<WINGs/WBackend.h>`, `<wraster.h>`. (Earlier drafts called it "libwwings".)
+
+The programs of Waymaker link `libwings.so`: one copy of the toolkit (its
+compiled in fonts among it) in memory for all of them, where each carried its
+own (measured: ~1.6 MB resident per program, ~22 MB for a session). Its name
+carries a sum of what it is made of, `libwings.so.<sum>`, so that a program
+loads the very library it was linked with; an installation puts the new one
+beside the old ones before the programs, renames each program over the one
+installed (those being run go on as they were), and removes the versions no
+program installed names any more. The programs find it beside them
+(`RUNPATH $ORIGIN/../lib`: `PREFIX/lib` installed; `lib` and `apps/lib` in the
+tree, made by the build). The tests, `wmpowerd` and `wdm-config`, which use
+little of it, link `libwings.a`.
 
 ### ADR-10: no external dependencies in the libraries
 libwings uses only libc and libm. Consequences: fonts are compiled in outlines

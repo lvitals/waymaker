@@ -36,6 +36,9 @@ LIBEXECDIR = $(PREFIX)/libexec
 SBINDIR = $(PREFIX)/sbin
 PAMDIR = $(SYSCONFDIR)/pam.d
 WINGS = ../../libwings
+# the programs link libwings.so (one copy in memory for them all), found beside them:
+# PREFIX/lib once installed, ../lib in this tree (made with it); the tests libwings.a
+WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,'$$ORIGIN/../lib'
 # the service manager: empty, the one this system runs
 INIT =
 # the login screen's user, as the settings name it (GreeterUser)
@@ -57,12 +60,12 @@ PAM_FILES = wdm-password wdm-fingerprint wdm-smartcard wdm-autologin wdm-greeter
 all: wdm wdm-greeter wdm-config
 
 # the BSDs' setusercontext, login and logout are in their libutil
-wdm: $(DAEMON_OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ $(DAEMON_OBJS) $(WINGS)/libwings.a $(LIBS) $(DL_LIBS) \
+wdm: $(DAEMON_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(DAEMON_OBJS) $(WINGS_LINK) $(LIBS) $(DL_LIBS) \
 		`case "\`uname -s\`" in *BSD|DragonFly) echo -lutil ;; esac`
 
-wdm-greeter: $(GREETER_OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ $(GREETER_OBJS) $(WINGS)/libwings.a $(LIBS)
+wdm-greeter: $(GREETER_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(GREETER_OBJS) $(WINGS_LINK) $(LIBS)
 
 wdm-config: $(CONFIG_OBJS) $(WINGS)/libwings.a
 	$(CC) $(LDFLAGS) -o $@ $(CONFIG_OBJS) $(WINGS)/libwings.a $(LIBS)
@@ -78,6 +81,11 @@ pot: $(WINGS)/tools/po2c
 
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
+
+# the library and, beside the programs, ../lib: where they look for it (as installed)
+$(WINGS)/libwings.so: FORCE
+	cd $(WINGS) && $(MAKE) libwings.so
+	ln -sfn ../libwings ../lib
 
 FORCE:
 
@@ -112,6 +120,8 @@ nested: all
 install: all install-programs install-service
 
 install-programs: all
+	# first the library they load, its version (libwings.so.<sum>)
+	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(SBINDIR) $(DESTDIR)$(LIBEXECDIR) \
 		$(DESTDIR)$(PREFIX)/share/polkit-1/actions $(DESTDIR)$(PREFIX)/share/polkit-1/rules.d \
 		$(DESTDIR)$(PREFIX)/share/man/man8 $(DESTDIR)$(SYSCONFDIR)/xdg/waymaker

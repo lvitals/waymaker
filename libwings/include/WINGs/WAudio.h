@@ -120,11 +120,22 @@ int audio_set_volume_balance(AudioKind kind, const AudioDevice *d, int percent, 
 void audio_ascii(char *out, size_t size, const char *in);
 
 /*
- * pactl subscribe, to know when something changed: its output to read
- * (a line an event); -1 when it cannot start. audio_subscribe_stop ends it.
+ * pactl subscribe, to know when something changed: the descriptor to wait on
+ * (readable when it wrote, a line an event); -1 when it cannot start.
+ * audio_subscribe_read reads what came: 1 when a line of it is about what the
+ * mixer shows (audio_event_shown), 0 when none is, -1 when pactl ended (the
+ * server went away). audio_subscribe_stop ends it.
  */
 int audio_subscribe(void);
+int audio_subscribe_read(void);
 void audio_subscribe_stop(void);
+/*
+ * A line of pactl subscribe ("Event 'change' on sink #53") about what the
+ * mixer shows: a device, a card, a program playing or recording, the server
+ * (its defaults). Not a client coming or going: every pactl run is one, the
+ * reading after an event among them.
+ */
+int audio_event_shown(const char *line);
 
 /*
  * The level of an input: parec records it (8 bit, one channel, 100 times

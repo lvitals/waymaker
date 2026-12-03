@@ -44,6 +44,9 @@ static const char *const extensions[] = { "png", "svg", "xpm", NULL };
 static WMArray *baseDirs;	/* char*: where themes are */
 static WMHashTable *themes;	/* name -> Theme* */
 static WMHashTable *listings;	/* directory path -> WMHashTable of file names (or a marker) */
+/* "theme/name/size/scale" -> the file found by findOne, or notFound: asked again, not looked for again */
+static WMHashTable *found;
+static char notFound[] = "";
 static char *themeName;	/* chosen theme */
 static char *forcedTheme;	/* WMSetIconThemeName */
 
@@ -415,7 +418,26 @@ void WMSetIconThemeName(const char *theme)
 	forcedTheme = theme ? wstrdup(theme) : NULL;
 }
 
+static char *lookOne(const char *name, int size, int scale);
+
+/* the file of name in the themes (a new string; NULL: none), once looked for, remembered */
 static char *findOne(const char *name, int size, int scale)
+{
+	char *key = wstrprintf("%s/%s/%d/%d", WMGetIconThemeName(), name, size, scale), *f;
+
+	if (found == NULL)
+		found = WMCreateHashTable(WMStringPointerHashCallbacks);
+	f = WMHashGet(found, key);
+	if (f != NULL) {
+		wfree(key);
+		return f == notFound ? NULL : wstrdup(f);
+	}
+	f = lookOne(name, size, scale);
+	WMHashInsert(found, key, f ? wstrdup(f) : notFound);
+	return f;
+}
+
+static char *lookOne(const char *name, int size, int scale)
 {
 	WMHashTable *visited = WMCreateHashTable(WMStringPointerHashCallbacks);
 	char *f = lookupWithParents(WMGetIconThemeName(), name, size, scale, 0, visited);
@@ -530,6 +552,16 @@ void WMForgetIconThemes(void)
 
 	if (baseDirs == NULL)
 		return;
+	if (found) {
+		en = WMEnumerateHashTable(found);
+		while (WMNextHashEnumeratorItemAndKey(&en, &item, &key)) {
+			if (item != notFound)
+				wfree(item);
+			wfree(key);
+		}
+		WMFreeHashTable(found);
+		found = NULL;
+	}
 	en = WMEnumerateHashTable(listings);
 	while (WMNextHashEnumeratorItemAndKey(&en, &item, &key)) {
 		in = WMEnumerateHashTable(item);

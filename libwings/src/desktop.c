@@ -34,13 +34,15 @@ typedef struct {
 	char *value;	/* raw: escapes are resolved on reading */
 } KeyValue;
 
-typedef struct {
+typedef struct Group {
 	char *name;
 	WMArray *pairs;	/* KeyValue* */
+	struct Group *next;	/* the next group of the same name, further down the file */
 } Group;
 
 struct W_KeyFile {
 	WMArray *groups;	/* Group* */
+	WMHashTable *byName;	/* name -> its first Group: a value found without reading every group */
 	WMArray *names;	/* char*, owned by the groups */
 	WMHashTable *unescaped;	/* raw value -> unescaped copy */
 };
@@ -88,6 +90,7 @@ WMKeyFile *WMReadKeyFile(const char *path)
 	kf = wmalloc(sizeof(WMKeyFile));
 	kf->groups = WMCreateArrayWithDestructor(4, freeGroup);
 	kf->names = WMCreateArray(4);
+	kf->byName = WMCreateHashTable(WMStringPointerHashCallbacks);
 	kf->unescaped = WMCreateHashTable(WMStringPointerHashCallbacks);
 	/* lines of any length: the Directories of hicolor's index.theme go past 50 KB */
 	while (getline(&line, &cap, fp) != -1) {
@@ -104,8 +107,20 @@ WMKeyFile *WMReadKeyFile(const char *path)
 			group = wmalloc(sizeof(Group));
 			group->name = wstrdup(s + 1);
 			group->pairs = WMCreateArrayWithDestructor(16, freePair);
+			group->next = NULL;
 			WMAddToArray(kf->groups, group);
 			WMAddToArray(kf->names, group->name);
+			{
+				Group *first = WMHashGet(kf->byName, group->name);
+
+				if (first == NULL) {
+					WMHashInsert(kf->byName, group->name, group);
+				} else {
+					while (first->next)
+						first = first->next;
+					first->next = group;
+				}
+			}
 			continue;
 		}
 		eq = strchr(s, '=');
@@ -140,6 +155,7 @@ void WMFreeKeyFile(WMKeyFile *kf)
 	if (kf == NULL)
 		return;
 	freeUnescaped(kf->unescaped);
+	WMFreeHashTable(kf->byName);	/* its keys are the groups' names */
 	WMFreeArray(kf->names);
 	WMFreeArray(kf->groups);
 	wfree(kf);
@@ -152,13 +168,10 @@ WMArray *WMKeyFileGroups(WMKeyFile *kf)
 
 static const char *rawValue(WMKeyFile *kf, const char *group, const char *key)
 {
-	int i, j;
+	Group *g;
+	int j;
 
-	for (i = 0; i < WMGetArrayItemCount(kf->groups); i++) {
-		Group *g = WMGetFromArray(kf->groups, i);
-
-		if (strcmp(g->name, group) != 0)
-			continue;
+	for (g = WMHashGet(kf->byName, group); g; g = g->next) {
 		/* the last one wins, as a later line overrides */
 		for (j = WMGetArrayItemCount(g->pairs) - 1; j >= 0; j--) {
 			KeyValue *kv = WMGetFromArray(g->pairs, j);

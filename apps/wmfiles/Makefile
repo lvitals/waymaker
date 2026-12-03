@@ -28,6 +28,9 @@ PREFIX = /usr/local
 BINDIR = $(PREFIX)/bin
 DATADIR = $(PREFIX)/share
 WINGS = ../../libwings
+# the programs link libwings.so (one copy in memory for them all), found beside them:
+# PREFIX/lib once installed, ../lib in this tree (made with it); the tests libwings.a
+WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,'$$ORIGIN/../lib'
 SERVICE = org.waymaker.Files.service
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
@@ -37,8 +40,8 @@ PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 
 all: wmfiles run/applications/wmfiles.desktop
 
-wmfiles: $(OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS)/libwings.a $(LIBS)
+wmfiles: $(OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(LIBS)
 
 catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 	$(WINGS)/tools/po2c WMFilesCatalogs $@ $(PO_FILES)
@@ -51,6 +54,11 @@ pot: $(WINGS)/tools/po2c
 
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE) libwings.a
+
+# the library and, beside the programs, ../lib: where they look for it (as installed)
+$(WINGS)/libwings.so: FORCE
+	cd $(WINGS) && $(MAKE) libwings.so
+	ln -sfn ../libwings ../lib
 
 FORCE:
 
@@ -70,6 +78,8 @@ check: wmfiles
 	./wmfiles --help >/dev/null && echo "all tests passed"
 
 install: wmfiles
+	# first the library it loads, its version (libwings.so.<sum>)
+	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(BINDIR) $(DESTDIR)$(DATADIR)/applications \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps $(DESTDIR)$(DATADIR)/dbus-1/services \
 		$(DESTDIR)$(DATADIR)/man/man1

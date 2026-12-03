@@ -1,5 +1,11 @@
 *.o
 *.a
+*.so
+*.so.[0-9]*
+libwings/libwings.soname
+# beside the programs of this tree, where they look for libwings.so (as installed)
+/lib
+/apps/lib
 
 # compositor
 src/waymaker

@@ -361,6 +361,33 @@ static void testIconTheme(void)
 	CHECK(f && strstr(f, "painter.svg"));
 	free(f);
 	CHECK(WMFindIconFile("no-such-icon", 16, 1) == NULL);
+	/* an answer is remembered until the icons are forgotten (their folders changed): then found again */
+	writeFile("share/icons/hicolor/scalable/no-such-icon.svg",
+		  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'><rect width='4' height='4'/></svg>");
+	CHECK(WMFindIconFile("no-such-icon", 16, 1) == NULL);
+	WMForgetIconThemes();
+	WMSetIconThemeName("testtheme");
+	f = WMFindIconFile("no-such-icon", 16, 1);
+	CHECK(f && strstr(f, "hicolor/scalable/no-such-icon.svg"));
+	free(f);
+	{
+		char gone[512];
+
+		snprintf(gone, sizeof(gone), "%s/share/icons/hicolor/scalable/no-such-icon.svg", root);
+		unlink(gone);
+		WMForgetIconThemes();
+		WMSetIconThemeName("testtheme");
+		CHECK(WMFindIconFile("no-such-icon", 16, 1) == NULL);
+	}
+	/* another theme: its own answer, not the one remembered for this one */
+	WMSetIconThemeName("hicolor");
+	f = WMFindIconFile("accessories-text-editor", 16, 1);
+	CHECK(f == NULL || strstr(f, "testtheme") == NULL);
+	free(f);
+	WMSetIconThemeName("testtheme");
+	f = WMFindIconFile("accessories-text-editor", 16, 1);
+	CHECK(f && strstr(f, "testtheme/16x16/accessories-text-editor.png"));
+	free(f);
 	/* the icons there are, for the icon chooser: by the Context of their directories, each once */
 	{
 		WMArray *a = WMListIconContexts();

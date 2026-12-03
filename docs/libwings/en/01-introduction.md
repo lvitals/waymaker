@@ -16,7 +16,8 @@ dependencies:
 - **ISO C99 and POSIX.1-2008 only.** No GTK, no Qt, no cairo, no FreeType,
   no libwayland, no libpng, no D-Bus library. libwings speaks the Wayland
   wire protocol, reads PNG, JPEG, SVG and fonts, and talks D-Bus by itself.
-- **One static library**, `libwings.a`, linked with `-lm`.
+- **One library**, `libwings.a` (static) or `libwings.so` (shared: the programs
+  of Waymaker load one copy), linked with `-lm`.
 - **Responsive by default.** Windows are built from rows and columns; every
   widget knows the size its content needs, so a longer translation, a larger
   font or a zoom moves the widgets instead of cutting them.
@@ -53,7 +54,7 @@ Most programs include only `WINGs/WINGs.h` (it includes `WUtil.h` and
 
 ```sh
 cd libwings
-make            # libwings.a
+make            # libwings.a and libwings.so
 make check      # the unit tests (headless: no display needed)
 make examples   # the programs of libwings/examples
 make install PREFIX=/usr/local   # optional: headers, library, libwings.pc

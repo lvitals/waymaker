@@ -23,6 +23,9 @@ LIBS = -lsodium -lm
 PREFIX = /usr/local
 SYSCONFDIR = /etc
 WINGS = ../../libwings
+# the programs link libwings.so (one copy in memory for them all), found beside them:
+# PREFIX/lib once installed, ../lib in this tree (made with it); the tests libwings.a
+WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,'$$ORIGIN/../lib'
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
 
@@ -33,8 +36,8 @@ TESTS = tests/test_store tests/test_service
 
 all: wmsecrets
 
-wmsecrets: $(OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS)/libwings.a $(LIBS)
+wmsecrets: $(OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(LIBS)
 
 $(OBJS): $(HEADERS)
 
@@ -49,6 +52,11 @@ pot: $(WINGS)/tools/po2c
 
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
+
+# the library and, beside the programs, ../lib: where they look for it (as installed)
+$(WINGS)/libwings.so: FORCE
+	cd $(WINGS) && $(MAKE) libwings.so
+	ln -sfn ../libwings ../lib
 
 FORCE:
 
@@ -74,6 +82,8 @@ check: wmsecrets $(TESTS)
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
 install: wmsecrets
+	# first the library it loads, its version (libwings.so.<sum>)
+	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(SYSCONFDIR)/xdg/autostart $(DESTDIR)$(PREFIX)/lib/systemd/user \
 		$(DESTDIR)$(PREFIX)/share/man/man1
 	# put beside it, then renamed over it: one being run is replaced too, and goes on as it was

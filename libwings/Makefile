@@ -2,7 +2,7 @@
 #
 # Plain POSIX make; needs only a C99 compiler and libc.
 #
-#   make                 build libwings.a
+#   make                 build libwings.a and libwings.so
 #   make check           build and run the test suite
 #   make examples        build the example programs
 #   make tools           build the maintainer tools (font and color generators)
@@ -25,10 +25,12 @@
 CC = cc
 AR = ar
 CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
+PIC = -fPIC
 CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -Iinclude -Isrc $(CPPFLAGS)
 LDFLAGS =
 LIBS = -lm
 PREFIX = /usr/local
+LIBDIR = $(PREFIX)/lib
 
 UTIL_OBJS = src/memory.o src/string.o src/error.o src/findfile.o src/array.o \
 	src/hashtable.o src/data.o src/notification.o src/handlers.o \
@@ -82,11 +84,25 @@ EXAMPLE_OBJS = examples/gallery.o examples/colorpick.o examples/fontl.o examples
 
 TEST_HEADERS = tests/test.h tests/testui.h
 
-all: libwings.a
+all: libwings.a libwings.so
 
 libwings.a: $(OBJS)
 	rm -f $@
 	$(AR) rcs $@ $(OBJS)
+
+# The programs of Waymaker link libwings.so: one copy in memory for all of
+# them. Its name carries a sum of what it is made of (libwings.so.<sum>, in
+# libwings.soname): a program loads the very library it was linked with,
+# also while an installation replaces the programs one by one. The programs
+# find it beside them (RUNPATH $ORIGIN/../lib): PREFIX/lib once installed,
+# ../lib in this tree, which the programs' Makefiles make (the tests and
+# wmpowerd link libwings.a).
+libwings.so: $(OBJS)
+	sum=`cat $(OBJS) | cksum | cut -d' ' -f1`; \
+	rm -f libwings.so.[0-9]*; \
+	$(CC) $(LDFLAGS) -shared -Wl,-soname,libwings.so.$$sum -o libwings.so.$$sum $(OBJS) $(LIBS) && \
+	echo libwings.so.$$sum > libwings.soname && \
+	rm -f $@ && ln -s libwings.so.$$sum $@
 
 $(OBJS): $(PUBLIC_HEADERS) $(PRIVATE_HEADERS)
 
@@ -103,7 +119,7 @@ src/sysimages.o: data/Images.xpm data/defaultIcon.xpm
 src/docktile.o: examples/logo.xpm
 
 .c.o:
-	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<
+	$(CC) $(CFLAGS) $(PIC) $(CPPFLAGS_ALL) -c -o $@ $<
 
 # --- tests ---------------------------------------------------------------
 
@@ -266,9 +282,12 @@ keysyms: tools/genkeysyms
 
 # --- install -------------------------------------------------------------
 
-install: libwings.a
-	mkdir -p $(DESTDIR)$(PREFIX)/lib/pkgconfig $(DESTDIR)$(PREFIX)/include/WINGs
-	cp libwings.a $(DESTDIR)$(PREFIX)/lib/
+install: libwings.a install-so
+	mkdir -p $(DESTDIR)$(LIBDIR)/pkgconfig $(DESTDIR)$(PREFIX)/include/WINGs
+	cp libwings.a $(DESTDIR)$(LIBDIR)/
+	# -lwings: this one (the programs name their own version, libwings.so.<sum>)
+	ln -s `cat libwings.soname` $(DESTDIR)$(LIBDIR)/libwings.so.new && \
+		mv -f $(DESTDIR)$(LIBDIR)/libwings.so.new $(DESTDIR)$(LIBDIR)/libwings.so
 	# the system fonts (Noto Sans, Adwaita Mono): found in $XDG_DATA_DIRS/fonts
 	mkdir -p $(DESTDIR)$(PREFIX)/share/fonts/waymaker
 	# renamed over those there: the programs open have them mapped, one written over would end them
@@ -283,7 +302,16 @@ install: libwings.a
 	printf 'prefix=%s\nName: libwings\nDescription: The widget toolkit of Waymaker\nVersion: 0.1\nLibs: -L$${prefix}/lib -lwings -lm\nCflags: -I$${prefix}/include\n' '$(PREFIX)' \
 		> $(DESTDIR)$(PREFIX)/lib/pkgconfig/libwings.pc
 
+# the library the programs load, put beside the one installed and renamed over it (the
+# programs' installations do it too: a program installed alone finds its version)
+install-so: libwings.so
+	mkdir -p $(DESTDIR)$(LIBDIR)
+	so=`cat libwings.soname`; [ -f $(DESTDIR)$(LIBDIR)/$$so ] || { \
+		cp $$so $(DESTDIR)$(LIBDIR)/$$so.new && chmod 755 $(DESTDIR)$(LIBDIR)/$$so.new && \
+		mv -f $(DESTDIR)$(LIBDIR)/$$so.new $(DESTDIR)$(LIBDIR)/$$so; }
+
 uninstall:
+	rm -f $(DESTDIR)$(LIBDIR)/libwings.so $(DESTDIR)$(LIBDIR)/libwings.so.[0-9]*
 	rm -f $(DESTDIR)$(PREFIX)/lib/libwings.a $(DESTDIR)$(PREFIX)/lib/pkgconfig/libwings.pc \
 		$(DESTDIR)$(PREFIX)/include/wraster.h $(DESTDIR)$(PREFIX)/include/WINGs/WUtil.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WINGs.h $(DESTDIR)$(PREFIX)/include/WINGs/WBackend.h \
@@ -294,8 +322,8 @@ uninstall:
 	-rmdir $(DESTDIR)$(PREFIX)/include/WINGs 2>/dev/null
 
 clean:
-	rm -f libwings.a $(OBJS) $(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genkeysyms tools/mkfonts tools/po2c src/catalog.c \
+	rm -f libwings.a libwings.so libwings.so.[0-9]* libwings.soname $(OBJS) $(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genkeysyms tools/mkfonts tools/po2c src/catalog.c \
 		$(EXAMPLES) $(EXAMPLE_OBJS) tests/*.png
 	rm -rf tests/accounts.tmp tests/sessions.tmp
 
-.PHONY: all test check keysyms tools fontdata rgbtable bidiclass fonts pot install uninstall clean examples
+.PHONY: all test check keysyms tools fontdata rgbtable bidiclass fonts pot install install-so uninstall clean examples

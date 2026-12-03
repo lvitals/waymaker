@@ -21,6 +21,9 @@ LDFLAGS =
 LIBS = -lm
 PREFIX = /usr/local
 WINGS = ../../libwings
+# the programs link libwings.so (one copy in memory for them all), found beside them:
+# PREFIX/lib once installed, ../lib in this tree (made with it); the tests libwings.a
+WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,'$$ORIGIN/../lib'
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
 
@@ -43,42 +46,47 @@ all: $(APPS) waynetgraph
 waynetgraph: waynetwork
 	ln -sf waynetwork $@
 
-wayclock: wayclock.o $(DRAW_OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ wayclock.o $(DRAW_OBJS) $(WINGS)/libwings.a $(LIBS)
+wayclock: wayclock.o $(DRAW_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ wayclock.o $(DRAW_OBJS) $(WINGS_LINK) $(LIBS)
 
-wayeyes: wayeyes.o $(DRAW_OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ wayeyes.o $(DRAW_OBJS) $(WINGS)/libwings.a $(LIBS)
+wayeyes: wayeyes.o $(DRAW_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ wayeyes.o $(DRAW_OBJS) $(WINGS_LINK) $(LIBS)
 
 MON_OBJS = monapp.o monface.o sysmon.o $(DRAW_OBJS)
 
-waycpugraph: waycpugraph.o $(MON_OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ waycpugraph.o $(MON_OBJS) $(WINGS)/libwings.a $(LIBS)
+waycpugraph: waycpugraph.o $(MON_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ waycpugraph.o $(MON_OBJS) $(WINGS_LINK) $(LIBS)
 
-waymemgraph: waymemgraph.o $(MON_OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ waymemgraph.o $(MON_OBJS) $(WINGS)/libwings.a $(LIBS)
+waymemgraph: waymemgraph.o $(MON_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ waymemgraph.o $(MON_OBJS) $(WINGS_LINK) $(LIBS)
 
-waynetwork: waynetwork.o $(MON_OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ waynetwork.o $(MON_OBJS) $(WINGS)/libwings.a $(LIBS)
+waynetwork: waynetwork.o $(MON_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ waynetwork.o $(MON_OBJS) $(WINGS_LINK) $(LIBS)
 
-waybluetooth: waybluetooth.o monface.o sysmon.o $(DRAW_OBJS) $(WINGS)/libwings.a
+waybluetooth: waybluetooth.o monface.o sysmon.o $(DRAW_OBJS) $(WINGS)/libwings.so
 	$(CC) $(LDFLAGS) -o $@ waybluetooth.o monface.o sysmon.o $(DRAW_OBJS) \
-		$(WINGS)/libwings.a $(LIBS)
+		$(WINGS_LINK) $(LIBS)
 
-wayaudio: wayaudio.o audioface.o monface.o sysmon.o $(DRAW_OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ wayaudio.o audioface.o monface.o sysmon.o $(DRAW_OBJS) $(WINGS)/libwings.a $(LIBS)
+wayaudio: wayaudio.o audioface.o monface.o sysmon.o $(DRAW_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ wayaudio.o audioface.o monface.o sysmon.o $(DRAW_OBJS) $(WINGS_LINK) $(LIBS)
 
-waybattery: waybattery.o batteryface.o batterytext.o $(DRAW_OBJS) $(WINGS)/libwings.a
+waybattery: waybattery.o batteryface.o batterytext.o $(DRAW_OBJS) $(WINGS)/libwings.so
 	$(CC) $(LDFLAGS) -o $@ waybattery.o batteryface.o batterytext.o $(DRAW_OBJS) \
-		$(WINGS)/libwings.a $(LIBS)
+		$(WINGS_LINK) $(LIBS)
 
-waycalendar: waycalendar.o calface.o $(DRAW_OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ waycalendar.o calface.o $(DRAW_OBJS) $(WINGS)/libwings.a $(LIBS)
+waycalendar: waycalendar.o calface.o $(DRAW_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ waycalendar.o calface.o $(DRAW_OBJS) $(WINGS_LINK) $(LIBS)
 
-waymatrix: waymatrix.o matrixrain.o $(DRAW_OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ waymatrix.o matrixrain.o $(DRAW_OBJS) $(WINGS)/libwings.a $(LIBS)
+waymatrix: waymatrix.o matrixrain.o $(DRAW_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ waymatrix.o matrixrain.o $(DRAW_OBJS) $(WINGS_LINK) $(LIBS)
 
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
+
+# the library and, beside the programs, ../lib: where they look for it (as installed)
+$(WINGS)/libwings.so: FORCE
+	cd $(WINGS) && $(MAKE) libwings.so
+	ln -sfn ../libwings ../lib
 
 FORCE:
 
@@ -131,6 +139,8 @@ check: $(TESTS)
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
 install: $(APPS)
+	# first the library it loads, its version (libwings.so.<sum>)
+	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps
 	# put beside them, then renamed over them: those in the Dock are replaced too, and go on as they were
 	for a in $(APPS); do b=$(DESTDIR)$(PREFIX)/bin/$$a; \

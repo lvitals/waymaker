@@ -6110,20 +6110,17 @@ static void soundSubscribeStop(void)
 
 static void soundEvent(int fd, int mask, void *data)
 {
-	char buf[1024];
-	ssize_t n;
-	Bool changed = False;
+	int shown = audio_subscribe_read();
 
+	(void)fd;
 	(void)mask;
 	(void)data;
-	while ((n = read(fd, buf, sizeof(buf))) > 0)
-		changed = True;
-	if (n == 0) {
+	if (shown < 0) {
 		soundSubscribeStop();
 		return;
 	}
-	/* the parec of the meter comes and goes: those events are ours, reading again is harmless */
-	if (changed)
+	/* about what the page shows; not the clients of our own pactl runs, read again for ever */
+	if (shown)
 		soundRefreshSoon();
 }
 

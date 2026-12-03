@@ -154,6 +154,24 @@ static int bright(const Canvas *cv, int x0, int y0, int x1, int y1)
 	return n;
 }
 
+/* what the mixer shows changes on these; the pactl runs of a reading are clients and do not */
+static void testEventShown(void)
+{
+	CHECK(audio_event_shown("Event 'change' on sink #53"));
+	CHECK(audio_event_shown("Event 'new' on sink-input #120"));
+	CHECK(audio_event_shown("Event 'remove' on source-output #7\r"));
+	CHECK(audio_event_shown("Event 'change' on card #2"));
+	CHECK(audio_event_shown("Event 'change' on server #4294967295"));
+	CHECK(audio_event_shown("Event 'change' on source #1"));
+	CHECK(!audio_event_shown("Event 'new' on client #881"));
+	CHECK(!audio_event_shown("Event 'remove' on client #881"));
+	CHECK(!audio_event_shown("Event 'change' on client #880"));
+	CHECK(!audio_event_shown("Event 'new' on module #31"));
+	CHECK(!audio_event_shown("Event 'change' on sink-inputs #1"));
+	CHECK(!audio_event_shown(""));
+	CHECK(!audio_event_shown(NULL));
+}
+
 static void testPictures(void)
 {
 	static AudioState s;
@@ -230,6 +248,7 @@ int main(void)
 	RUN(testCards);
 	RUN(testBalanceAndLevel);
 	RUN(testAscii);
+	RUN(testEventShown);
 	RUN(testPictures);
 	RUN(testZoomFits);
 	return testsDone();
