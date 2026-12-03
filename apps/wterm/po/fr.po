@@ -59,12 +59,6 @@ msgstr "Police"
 msgid "Default"
 msgstr "Par défaut"
 
-msgid "Bold text in bright colors"
-msgstr "Texte gras en couleurs vives"
-
-msgid "Thick quotation marks"
-msgstr "Guillemets épais"
-
 msgid "Colors"
 msgstr "Couleurs"
 
@@ -125,8 +119,8 @@ msgstr "Aller en bas à chaque sortie"
 msgid "Scroll to the bottom on a key press"
 msgstr "Aller en bas à chaque touche"
 
-msgid "Unlimited scrollback"
-msgstr "Historique illimité"
+msgid "Unlimited"
+msgstr "Illimité"
 
 msgid "Scrollback lines"
 msgstr "Lignes d'historique"

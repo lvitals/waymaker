@@ -78,8 +78,9 @@ struct TermView {
 	void *prefsData;
 
 	Bool focused, cursorOn, visualFlash;
+	Bool textShown;	/* the blinking text's phase: off hides it */
 	Bool scrollerShown;
-	WMHandlerID blinkTimer, flashTimer;
+	WMHandlerID blinkTimer, flashTimer, textBlinkTimer;
 	unsigned lastMouseButton;
 	int lastMouseRow, lastMouseCol;	/* last motion reported */
 
@@ -548,6 +549,7 @@ static void paintCell(TermView *tv, WMPainter *p, VTCell *cell, int row, int col
 	uint32_t fg = cell->fg, bg = cell->bg;
 	int width = (cell->attr & VT_WIDE) ? 2 : 1;
 	Bool reverse = (cell->attr & VT_REVERSE) != 0;
+	Bool hidden = (cell->attr & VT_INVISIBLE) || ((cell->attr & VT_BLINK) && !tv->textShown);
 
 	if ((cell->attr & VT_BOLD) && fg < 8 && tv->cfg.boldIsBright)
 		fg += 8;	/* bold brightens the first 8 colors, as xterm */
@@ -578,7 +580,7 @@ static void paintCell(TermView *tv, WMPainter *p, VTCell *cell, int row, int col
 			fgc = tv->bg;
 	}
 	WMPaintFillRect(p, bgc, x, y, (unsigned)(tv->cw * width), (unsigned)tv->ch);
-	if (cell->ch && cell->ch != ' ' && !(cell->attr & VT_INVISIBLE)) {
+	if (cell->ch && cell->ch != ' ' && !hidden) {
 		if (!paintBoxChar(tv, p, fgc, cell->ch, x, y)) {
 			char buf[8];
 			int n = wutf8_encode(cell->ch, buf);
@@ -604,9 +606,9 @@ static void paintCell(TermView *tv, WMPainter *p, VTCell *cell, int row, int col
 			}
 		}
 	}
-	if (cell->attr & VT_UNDERLINE)
+	if ((cell->attr & VT_UNDERLINE) && !hidden)
 		WMPaintLine(p, fgc, x, y + tv->ascent + 1, x + tv->cw * width - 1, y + tv->ascent + 1);
-	if (cell->attr & VT_STRIKE)
+	if ((cell->attr & VT_STRIKE) && !hidden)
 		WMPaintLine(p, fgc, x, y + tv->ch / 2, x + tv->cw * width - 1, y + tv->ch / 2);
 	if (isCursor && tv->cursorOn) {
 		WMColor *cc = tv->cursorColor ? tv->cursorColor : colorOf(tv, VT_DEFAULT_FG, True);
@@ -622,6 +624,8 @@ static void paintCell(TermView *tv, WMPainter *p, VTCell *cell, int row, int col
 }
 
 /* the widget behind the text and the scroller: the terminal background */
+static void startTextBlink(TermView *tv);
+
 static void paintBackground(WMView *view, WMPainter *p, void *data)
 {
 	TermView *tv = data;
@@ -637,6 +641,7 @@ static void paintText(WMView *view, WMPainter *p, void *data)
 	WMSize size = WMGetViewSize(view);
 	int rows = vt_rows(tv->vt), cols = vt_cols(tv->vt), r, c;
 	int cx, cy, cvis;
+	Bool blinking = False;
 	int firstRow = (clip.pos.y - tv->cfg.border) / tv->ch;
 	int lastRow = (clip.pos.y + (int)clip.size.height - tv->cfg.border) / tv->ch;
 
@@ -667,11 +672,15 @@ static void paintText(WMView *view, WMPainter *p, void *data)
 
 			if (cell->attr & VT_WIDE_CONT)
 				continue;
+			if (cell->attr & VT_BLINK)
+				blinking = True;
 			paintCell(tv, p, cell, lineRow, c, textX(tv) + c * tv->cw, y,
 				  cvis && tv->viewOffset == 0 && r == cy && c == cx);
 		}
 		l->dirty = 0;
 	}
+	if (blinking)
+		startTextBlink(tv);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1508,6 +1517,43 @@ static void blink(void *data)
 		tv->cursorOn = True;
 }
 
+/*
+ * Text with SGR 5 (blink) shows and hides at the cursor's period. The
+ * timer runs only while such text is on the screen: painting it starts
+ * the timer, and a tick that finds none left stops it, the text shown.
+ */
+static void textBlink(void *data)
+{
+	TermView *tv = data;
+	int r, c, rows = vt_rows(tv->vt);
+	Bool any = False;
+
+	tv->textBlinkTimer = NULL;
+	tv->textShown = !tv->textShown;
+	for (r = 0; r < rows; r++) {
+		VTLine *l = vt_line(tv->vt, r - tv->viewOffset);
+
+		for (c = 0; l && c < l->width; c++)
+			if (l->cells[c].attr & VT_BLINK)
+				break;
+		if (l == NULL || c == l->width)
+			continue;
+		any = True;
+		WMRedisplayViewRect(tv->textView, 0, tv->cfg.border + r * tv->ch,
+				    WMGetViewSize(tv->textView).width, (unsigned)tv->ch);
+	}
+	if (any)
+		tv->textBlinkTimer = WMAddTimerHandler(tv->cfg.cursorBlinkTime, textBlink, tv);
+	else
+		tv->textShown = True;
+}
+
+static void startTextBlink(TermView *tv)
+{
+	if (tv->textBlinkTimer == NULL)
+		tv->textBlinkTimer = WMAddTimerHandler(tv->cfg.cursorBlinkTime, textBlink, tv);
+}
+
 static void restartBlink(TermView *tv)
 {
 	if (tv->blinkTimer)
@@ -1796,6 +1842,8 @@ static void handleDestroy(WMEvent *ev, void *data)
 		WMDeleteTimerHandler(tv->blinkTimer);
 	if (tv->flashTimer)
 		WMDeleteTimerHandler(tv->flashTimer);
+	if (tv->textBlinkTimer)
+		WMDeleteTimerHandler(tv->textBlinkTimer);
 	WMRemoveNotificationObserver(tv);
 	vt_free(tv->vt);
 	releasePalette(tv);
@@ -1871,7 +1919,6 @@ void TVApplyConfig(TermView *tv, const TermConfig *cfg)
 	unsigned w, h;
 
 	tv->cfg.boldIsBright = cfg->boldIsBright;
-	tv->cfg.strongQuotes = cfg->strongQuotes;
 	tv->cfg.cursorShape = cfg->cursorShape;
 	tv->cfg.cursorBlink = cfg->cursorBlink;
 	tv->cfg.cursorBlinkTime = cfg->cursorBlinkTime > 0 ? cfg->cursorBlinkTime : BLINK_TIME;
@@ -1891,7 +1938,6 @@ void TVApplyConfig(TermView *tv, const TermConfig *cfg)
 		old.scrollBarAutoHide != tv->cfg.scrollBarAutoHide || old.scrollBarWidth != tv->cfg.scrollBarWidth ||
 		!sameString(old.scrollStyle, tv->cfg.scrollStyle);
 
-	WMSetStrongQuotes(tv->scr, cfg->strongQuotes ? WMStrongQuotesAll : WMStrongQuotesOff);
 	releasePalette(tv);
 	makePalette(tv, cfg);
 
@@ -1908,7 +1954,7 @@ void TVApplyConfig(TermView *tv, const TermConfig *cfg)
 		tv->fontName = cfg->font ? wstrdup(cfg->font) : NULL;
 	}
 	/* a font of its own makes the zoom start again from its size */
-	if (fontChanged || old.border != tv->cfg.border || old.strongQuotes != tv->cfg.strongQuotes)
+	if (fontChanged || old.border != tv->cfg.border)
 		setFonts(tv, fontChanged ? tv->defaultFontSize : tv->fontSize);
 
 	if (scrollerChanged && tv->scroller) {
@@ -1938,8 +1984,6 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 		termClass = W_RegisterUserWidget();
 	tv->widgetClass = termClass;
 	tv->scr = scr;
-	/* the quote marks readable in whatever font the terminal shows (before its fonts draw) */
-	WMSetStrongQuotes(scr, cfg->strongQuotes ? WMStrongQuotesAll : WMStrongQuotesOff);
 	tv->cfg = *cfg;
 	tv->cfg.scrollStyle = cfg->scrollStyle && strcmp(cfg->scrollStyle, "macos") == 0 ? "macos" : cfg->scrollStyle ? "nextstep" : NULL;
 	if (tv->cfg.wheelScrollLines <= 0)
@@ -1956,6 +2000,7 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	}
 	tv->pty = -1;
 	tv->cursorOn = True;
+	tv->textShown = True;
 
 	/* the system monospace font (the built-in FreeMono when none is installed) */
 	tv->baseFont = WMCreateFont(scr, cfg->font ? cfg->font : "monospace:pixelsize=15");

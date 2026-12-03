@@ -191,7 +191,6 @@ static void loadDefaults(TermConfig *cfg, const char **title)
 	defBool(ud, "visualBell", &cfg->visualBell);
 	defBool(ud, "cursorBlink", &cfg->cursorBlink);
 	defBool(ud, "boldIsBright", &cfg->boldIsBright);
-	defBool(ud, "strongQuotes", &cfg->strongQuotes);
 	defBool(ud, "loginShell", &cfg->loginShell);
 	defBool(ud, "hold", &cfg->hold);
 	if (fontSize > 0) {
@@ -232,7 +231,6 @@ static void printConfig(const TermConfig *cfg, const char *title)
 	for (i = 0; i < 16; i++)
 		printf("  color%d = \"%s\";\n", i, cfg->colors[i] ? cfg->colors[i] : TVDefaultColors[i]);
 	printf("  boldIsBright = %s;\n", cfg->boldIsBright ? "YES" : "NO");
-	printf("  strongQuotes = %s;   /* \" two pixels wide, 5 px long at 15 px, in any font */\n", cfg->strongQuotes ? "YES" : "NO");
 	printf("  cursorShape = %s;\n", shapes[cfg->cursorShape % 3]);
 	printf("  cursorBlink = %s;\n  cursorBlinkTime = %d;\n", cfg->cursorBlink ? "YES" : "NO",
 	       cfg->cursorBlinkTime > 0 ? cfg->cursorBlinkTime : 500);
@@ -455,7 +453,6 @@ int main(int argc, char **argv)
 	config.scrollTtyKeypress = True;
 	config.border = 2;
 	config.boldIsBright = True;
-	config.strongQuotes = True;
 	config.scrollBarAutoHide = True;
 	config.scrollBarRight = True;	/* as GNOME terminals */
 

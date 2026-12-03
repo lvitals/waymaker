@@ -55,12 +55,6 @@ msgstr ""
 msgid "Default"
 msgstr ""
 
-msgid "Bold text in bright colors"
-msgstr ""
-
-msgid "Thick quotation marks"
-msgstr ""
-
 msgid "Cursor"
 msgstr ""
 
@@ -94,10 +88,10 @@ msgstr ""
 msgid "Scroll to the bottom on a key press"
 msgstr ""
 
-msgid "Unlimited scrollback"
+msgid "Scrollback lines"
 msgstr ""
 
-msgid "Scrollback lines"
+msgid "Unlimited"
 msgstr ""
 
 msgid "Colors"

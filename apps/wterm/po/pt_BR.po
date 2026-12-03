@@ -59,12 +59,6 @@ msgstr "Fonte"
 msgid "Default"
 msgstr "Padrão"
 
-msgid "Bold text in bright colors"
-msgstr "Texto em negrito com cores brilhantes"
-
-msgid "Thick quotation marks"
-msgstr "Aspas grossas"
-
 msgid "Colors"
 msgstr "Cores"
 
@@ -125,8 +119,8 @@ msgstr "Rolar até o fim quando houver saída"
 msgid "Scroll to the bottom on a key press"
 msgstr "Rolar até o fim ao pressionar uma tecla"
 
-msgid "Unlimited scrollback"
-msgstr "Rolagem ilimitada"
+msgid "Unlimited"
+msgstr "Ilimitado"
 
 msgid "Scrollback lines"
 msgstr "Rolagem de linhas"

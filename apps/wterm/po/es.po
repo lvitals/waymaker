@@ -59,12 +59,6 @@ msgstr "Fuente"
 msgid "Default"
 msgstr "Predeterminada"
 
-msgid "Bold text in bright colors"
-msgstr "Texto en negrita con colores brillantes"
-
-msgid "Thick quotation marks"
-msgstr "Comillas gruesas"
-
 msgid "Colors"
 msgstr "Colores"
 
@@ -125,8 +119,8 @@ msgstr "Ir al final con la salida"
 msgid "Scroll to the bottom on a key press"
 msgstr "Ir al final al pulsar una tecla"
 
-msgid "Unlimited scrollback"
-msgstr "Historial ilimitado"
+msgid "Unlimited"
+msgstr "Ilimitado"
 
 msgid "Scrollback lines"
 msgstr "Líneas de historial"

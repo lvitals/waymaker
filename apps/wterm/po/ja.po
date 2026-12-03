@@ -59,12 +59,6 @@ msgstr "フォント"
 msgid "Default"
 msgstr "デフォルト"
 
-msgid "Bold text in bright colors"
-msgstr "太字を明るい色で表示"
-
-msgid "Thick quotation marks"
-msgstr "太い引用符"
-
 msgid "Colors"
 msgstr "色"
 
@@ -125,8 +119,8 @@ msgstr "出力時に末尾へスクロール"
 msgid "Scroll to the bottom on a key press"
 msgstr "キー入力時に末尾へスクロール"
 
-msgid "Unlimited scrollback"
-msgstr "無制限のスクロールバック"
+msgid "Unlimited"
+msgstr "無制限"
 
 msgid "Scrollback lines"
 msgstr "スクロールバック行数"

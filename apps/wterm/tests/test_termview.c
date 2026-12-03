@@ -452,6 +452,42 @@ static void testApplyConfig(void)
 	WMDestroyWidget(win);
 }
 
+/* text with SGR 5 shows and hides; the text next to it stays */
+static void testBlinkingText(void)
+{
+	char *cmd[] = { "/bin/sh", "-c", "printf '\\033[5mX\\033[0m Y\\nend\\n'", NULL };
+	TermView *tv = start(cmd, 20, 4);
+	int cw, ch, i, shown = 0, hidden = 0, yAlways = 1;
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	TVCellSize(tv, &cw, &ch);
+	CHECK(waitFor(tv, 1, "end"));
+	for (i = 0; i < 30; i++) {
+		int x, y, inkX = 0, inkY = 0;
+
+		WMProcessEvents(tScreen, 50);
+		for (y = 2; y < 2 + ch; y++)
+			for (x = 0; x < cw; x++) {
+				if (pixelAt(tv, 22 + x, y) != BLACK)
+					inkX++;
+				if (pixelAt(tv, 22 + 2 * cw + x, y) != BLACK)
+					inkY++;
+			}
+		if (inkX)
+			shown++;
+		else
+			hidden++;
+		if (!inkY)
+			yAlways = 0;
+	}
+	CHECK(shown > 0);
+	CHECK(hidden > 0);
+	CHECK(yAlways);
+	WMDestroyWidget(win);
+}
+
 int main(void)
 {
 	tOpenScreen();
@@ -464,6 +500,7 @@ int main(void)
 	RUN(testScrollerAutoHide);
 	RUN(testOverlayScrollBar);
 	RUN(testApplyConfig);
+	RUN(testBlinkingText);
 	tCloseScreen();
 	return testsDone();
 }

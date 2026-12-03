@@ -38,7 +38,7 @@ for the font, the colors (text, background, cursor, the 16 of the palette),
 the cursor, the bell and the scroll bar. Each change shows at once in the
 terminal and is written to the WTerm file below, so the next windows start
 with it; Default takes the key out of the file. The scrollback length
-(or Unlimited scrollback) counts for the next windows only. Writing the file drops its comments.
+(or Unlimited) counts for the next windows only. Writing the file drops its comments.
 
 Everything is set in `$XDG_CONFIG_HOME/waymaker/WTerm` (default
 `~/.config/waymaker/WTerm`), then `/etc/xdg/waymaker/WTerm`, in the property
@@ -64,7 +64,6 @@ wterm -print-config > ~/.config/waymaker/WTerm
 | `highlightColor`, `highlightTextColor` | reverse video | selection colors |
 | `color0` … `color15` | rxvt-unicode palette | |
 | `boldIsBright` | `YES` | bold text in colors 0–7 uses 8–15 |
-| `strongQuotes` | `YES` | `"` drawn two pixels wide and 5 px long at 15 px (as GNOME's console), on the pixel grid, in any font (other glyphs as the font draws them) |
 | `cursorShape` | `block` | `block`, `underline` or `bar` (programs may change it) |
 | `cursorBlink`, `cursorBlinkTime` | `NO`, `500` | blinking and its period in ms |
 | `visualBell` | `NO` | flash instead of beeping |

@@ -49,7 +49,6 @@ typedef struct {
 	int cursorShape;	/* 0 block, 1 underline, 2 bar */
 	int cursorBlinkTime;	/* milliseconds */
 	Bool boldIsBright;	/* bold text in colors 0-7 uses 8-15 */
-	Bool strongQuotes;	/* " drawn readable in any font (WMSetStrongQuotes) */
 	int wheelScrollLines;
 	const char *cutChars;	/* characters that end a word for double click selection */
 	const char *highlightColor, *highlightTextColor;	/* selection; NULL: reverse video */
