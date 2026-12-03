@@ -1211,6 +1211,18 @@ WMScreen *frame_screen(void)
 	return paintScreen;
 }
 
+/* a buffer for the scene to be filled with premultiplied ARGB32 pixels: they and their stride (bytes) */
+struct wlr_buffer *frame_buffer_new(int width, int height, uint32_t **pixels, size_t *stride)
+{
+	struct pixel_buffer *pb = pixbuf_create(width > 0 ? width : 1, height > 0 ? height : 1);
+
+	if (pb == NULL)
+		return NULL;
+	*pixels = pb->data;
+	*stride = pb->stride;
+	return &pb->base;
+}
+
 /* a copy of premultiplied ARGB32 pixels as a buffer for the scene */
 struct wlr_buffer *frame_buffer_from_pixels(const uint32_t *pixels, int width, int height, size_t stride)
 {

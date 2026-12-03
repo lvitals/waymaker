@@ -84,24 +84,28 @@ static RColor color_of(const char *spec, int r, int g, int b)
 	return c;
 }
 
-/* an RImage as premultiplied ARGB for the scene */
+/* an RImage as premultiplied ARGB for the scene, written into the buffer itself */
 static struct wlr_buffer *buffer_of(RImage *img)
 {
-	uint32_t *pixels = malloc((size_t)img->width * img->height * 4);
+	int x, y, bpp = img->format == RRGBAFormat ? 4 : 3;
 	struct wlr_buffer *buffer;
-	unsigned i, n = img->width * img->height, bpp = img->format == RRGBAFormat ? 4 : 3;
+	uint32_t *pixels;
+	size_t stride;
 
-	if (pixels == NULL)
+	buffer = frame_buffer_new((int)img->width, (int)img->height, &pixels, &stride);
+	if (buffer == NULL)
 		return NULL;
-	for (i = 0; i < n; i++) {
-		const unsigned char *p = img->data + (size_t)i * bpp;
-		unsigned a = bpp == 4 ? p[3] : 255;
+	for (y = 0; y < img->height; y++) {
+		const unsigned char *p = img->data + (size_t)y * img->width * bpp;
+		uint32_t *row = (uint32_t *)((unsigned char *)pixels + (size_t)y * stride);
 
-		pixels[i] = (uint32_t)a << 24 | (uint32_t)(p[0] * a / 255) << 16 | (uint32_t)(p[1] * a / 255) << 8 |
-			(uint32_t)(p[2] * a / 255);
+		for (x = 0; x < img->width; x++, p += bpp) {
+			unsigned a = bpp == 4 ? p[3] : 255u;
+
+			row[x] = (uint32_t)a << 24 | (uint32_t)(p[0] * a / 255) << 16 | (uint32_t)(p[1] * a / 255) << 8 |
+				 (uint32_t)(p[2] * a / 255);
+		}
 	}
-	buffer = frame_buffer_from_pixels(pixels, (int)img->width, (int)img->height, (size_t)img->width * 4);
-	free(pixels);
 	return buffer;
 }
 

@@ -308,6 +308,7 @@ bool frame_repaints_on_hover(void);
 struct wlr_buffer *frame_switcher_buffer(struct wm_view **views, int count, int selected, int max_width,
 					 int *width, int *height);
 struct W_Screen *frame_screen(void);
+struct wlr_buffer *frame_buffer_new(int width, int height, uint32_t **pixels, size_t *stride);
 struct wlr_buffer *frame_buffer_from_pixels(const uint32_t *pixels, int width, int height, size_t stride);
 struct wlr_buffer *frame_tile_buffer(const char *icon, int flags);
 /* a picture drawn by libwings: width x height, painted by paint (the virtual keyboard) */
