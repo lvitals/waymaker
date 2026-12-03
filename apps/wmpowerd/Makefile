@@ -13,7 +13,8 @@
 #
 # Installed: the program in $(LIBEXECDIR); the D-Bus activation of both
 # names of the interface ($(DATADIR)/dbus-1/system-services), the bus'
-# policy that lets root own them ($(DATADIR)/dbus-1/system.d), polkit's
+# policy that lets root own them ($(SYSCONFDIR)/dbus-1/system.d: the
+# system bus reads no policy from under PREFIX), polkit's
 # actions ($(DATADIR)/polkit-1/actions) and the systemd unit
 # ($(PREFIX)/lib/systemd/system). Where systemd does not run, the bus
 # starts the program itself when it is first asked.
@@ -34,6 +35,7 @@ LIBS = -lm
 PREFIX = /usr/local
 LIBEXECDIR = $(PREFIX)/libexec
 DATADIR = $(PREFIX)/share
+SYSCONFDIR = /etc
 SYSTEMDDIR = $(PREFIX)/lib/systemd/system
 STATEDIR = /var/lib/wmpowerd
 VERSION = 0.1
@@ -101,19 +103,19 @@ install: wmpowerd
 		done; \
 	done
 	mkdir -p $(DESTDIR)$(LIBEXECDIR) $(DESTDIR)$(DATADIR)/dbus-1/system-services \
-		$(DESTDIR)$(DATADIR)/dbus-1/system.d $(DESTDIR)$(DATADIR)/polkit-1/actions $(DESTDIR)$(SYSTEMDDIR)
+		$(DESTDIR)$(SYSCONFDIR)/dbus-1/system.d $(DESTDIR)$(DATADIR)/polkit-1/actions $(DESTDIR)$(SYSTEMDDIR)
 	rm -f $(DESTDIR)$(LIBEXECDIR)/wmpowerd
 	cp wmpowerd $(DESTDIR)$(LIBEXECDIR)/wmpowerd
 	chmod 755 $(DESTDIR)$(LIBEXECDIR)/wmpowerd
 	for s in $(SERVICES); do \
 		sed 's|@LIBEXECDIR@|$(LIBEXECDIR)|' data/$$s.in > $(DESTDIR)$(DATADIR)/dbus-1/system-services/$$s; \
 	done
-	cp data/$(BUS_POLICY) $(DESTDIR)$(DATADIR)/dbus-1/system.d/$(BUS_POLICY)
+	cp data/$(BUS_POLICY) $(DESTDIR)$(SYSCONFDIR)/dbus-1/system.d/$(BUS_POLICY)
 	cp data/$(POLKIT_POLICY) $(DESTDIR)$(DATADIR)/polkit-1/actions/$(POLKIT_POLICY)
 	sed 's|@LIBEXECDIR@|$(LIBEXECDIR)|' data/wmpowerd.service.in > $(DESTDIR)$(SYSTEMDDIR)/wmpowerd.service
 
 uninstall:
-	rm -f $(DESTDIR)$(LIBEXECDIR)/wmpowerd $(DESTDIR)$(DATADIR)/dbus-1/system.d/$(BUS_POLICY) \
+	rm -f $(DESTDIR)$(LIBEXECDIR)/wmpowerd $(DESTDIR)$(SYSCONFDIR)/dbus-1/system.d/$(BUS_POLICY) \
 		$(DESTDIR)$(DATADIR)/polkit-1/actions/$(POLKIT_POLICY) $(DESTDIR)$(SYSTEMDDIR)/wmpowerd.service
 	for s in $(SERVICES); do rm -f $(DESTDIR)$(DATADIR)/dbus-1/system-services/$$s; done
 

@@ -1095,7 +1095,12 @@ static Bool ownNames(void)
 
 	for (s = 0; s < SERVICE_COUNT; s++)
 		if (!WMDBusRequestName(d.bus, services[s].name)) {
-			syslog(LOG_ERR, "%s is served already (power-profiles-daemon or tlp-pd?)", services[s].name);
+			const char *error = WMDBusRequestNameError(d.bus);
+
+			if (error)
+				syslog(LOG_ERR, "the bus refused %s: %s", services[s].name, error);
+			else
+				syslog(LOG_ERR, "%s is owned by another connection", services[s].name);
 			return False;
 		}
 	return True;

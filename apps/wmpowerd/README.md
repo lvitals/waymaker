@@ -85,7 +85,8 @@ which would change the speed under it.
 
 Installed: `$(PREFIX)/libexec/wmpowerd`; the D-Bus activation files of both
 names (`share/dbus-1/system-services`), the bus' policy that lets root own
-them (`share/dbus-1/system.d/org.waymaker.PowerProfiles.conf`), polkit's
+them (`$(SYSCONFDIR)/dbus-1/system.d/org.waymaker.PowerProfiles.conf`,
+`/etc` by default: the system bus reads no policy from under `PREFIX`), polkit's
 actions (`share/polkit-1/actions/org.waymaker.powerprofiles.policy`) and the
 systemd unit (`lib/systemd/system/wmpowerd.service`, which conflicts with
 `power-profiles-daemon.service` and `tlp-pd.service`).

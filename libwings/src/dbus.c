@@ -1071,6 +1071,7 @@ struct W_DBus {
 	 */
 	Message *kept;
 	int keptCount, keptCap;
+	char *requestError;	/* why the last RequestName was turned down by the bus; NULL: none */
 };
 
 struct W_DBusMessage {
@@ -1112,6 +1113,7 @@ void WMDBusClose(WMDBus *bus)
 	for (int i = 0; i < bus->keptCount; i++)
 		freeMessage(&bus->kept[i]);
 	wfree(bus->kept);
+	wfree(bus->requestError);
 	wfree(bus);
 }
 
@@ -1135,6 +1137,8 @@ Bool WMDBusRequestName(WMDBus *bus, const char *name)
 
 	if (bus == NULL || name == NULL)
 		return False;
+	wfree(bus->requestError);
+	bus->requestError = NULL;
 	serial = ++bus->serial;
 	begin(&o, METHOD_CALL, 0, serial, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
 	      "RequestName", "su");
@@ -1163,9 +1167,16 @@ Bool WMDBusRequestName(WMDBus *bus, const char *name)
 		In in = { reply.data, reply.len, reply.body, reply.big, False };
 
 		result = getU32(&in);
+	} else if (reply.type == ERROR) {
+		bus->requestError = wstrdup(reply.errorName ? reply.errorName : "org.freedesktop.DBus.Error.Failed");
 	}
 	freeMessage(&reply);
 	return result == 1 || result == 4;	/* the primary owner, or already it */
+}
+
+const char *WMDBusRequestNameError(WMDBus *bus)
+{
+	return bus ? bus->requestError : NULL;
 }
 
 WMDBusMessage *WMDBusRead(WMDBus *bus)

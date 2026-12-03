@@ -21,8 +21,12 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #ifdef __linux__
-#include <sys/ioctl.h>
-#include <linux/wireless.h>
+#include <stdint.h>
+#include <net/if.h>
+#include <sys/time.h>
+#include <linux/netlink.h>
+#include <linux/genetlink.h>
+#include <linux/nl80211.h>
 #endif
 
 static FILE *open_at(const char *root, const char *path)
@@ -290,6 +294,160 @@ static void net_wireless(SysNet *n, const char *root)
 	fclose(fp);
 }
 
+#ifdef __linux__
+/* the answers of generic netlink, aligned for their headers */
+typedef union {
+	struct nlmsghdr h;
+	unsigned char b[32768];	/* the most the kernel puts in one read of a dump */
+} GenlAnswer;
+
+/* one request to a generic netlink family, with one attribute; False: not sent */
+static int genl_send(int fd, uint16_t family, uint16_t flags, uint8_t cmd, uint16_t type, const void *val,
+		     int vlen, uint32_t seq)
+{
+	struct {
+		struct nlmsghdr h;
+		struct genlmsghdr g;
+		unsigned char attrs[64];
+	} req;
+	struct nlattr *attr = (struct nlattr *)req.attrs;
+
+	if (vlen < 0 || vlen > (int)sizeof(req.attrs) - NLA_HDRLEN)
+		return 0;
+	memset(&req, 0, sizeof(req));
+	attr->nla_type = type;
+	attr->nla_len = (uint16_t)(NLA_HDRLEN + vlen);
+	memcpy(req.attrs + NLA_HDRLEN, val, (size_t)vlen);
+	req.h.nlmsg_len = NLMSG_LENGTH(GENL_HDRLEN + NLA_ALIGN(attr->nla_len));
+	req.h.nlmsg_type = family;
+	req.h.nlmsg_flags = NLM_F_REQUEST | flags;
+	req.h.nlmsg_seq = seq;
+	req.g.cmd = cmd;
+	req.g.version = 1;
+	return send(fd, &req, req.h.nlmsg_len, 0) >= 0;
+}
+
+/* an attribute among those from p to end: its value and length; NULL: not there */
+static const unsigned char *nl_attr(const unsigned char *p, const unsigned char *end, uint16_t type, int *len)
+{
+	while (p + NLA_HDRLEN <= end) {
+		const struct nlattr *attr = (const struct nlattr *)p;
+
+		if (attr->nla_len < NLA_HDRLEN || p + attr->nla_len > end)
+			break;
+		if ((attr->nla_type & NLA_TYPE_MASK) == type) {
+			*len = attr->nla_len - NLA_HDRLEN;
+			return p + NLA_HDRLEN;
+		}
+		p += NLA_ALIGN(attr->nla_len);
+	}
+	return NULL;
+}
+
+/* the attributes of a generic netlink message: where they start and end */
+static const unsigned char *genl_attrs(const struct nlmsghdr *h, const unsigned char **end)
+{
+	*end = (const unsigned char *)h + h->nlmsg_len;
+	return (const unsigned char *)NLMSG_DATA(h) + GENL_HDRLEN;
+}
+
+/* nl80211's family number; 0: no Wi-Fi in the kernel */
+static uint16_t nl80211_family(int fd, GenlAnswer *ans)
+{
+	const unsigned char *p, *end, *v;
+	uint16_t family = 0;
+	ssize_t got;
+	int len;
+
+	if (!genl_send(fd, GENL_ID_CTRL, 0, CTRL_CMD_GETFAMILY, CTRL_ATTR_FAMILY_NAME, NL80211_GENL_NAME,
+		       (int)sizeof(NL80211_GENL_NAME), 1))
+		return 0;
+	got = recv(fd, ans->b, sizeof(ans->b), 0);
+	if (got <= 0 || !NLMSG_OK(&ans->h, (unsigned)got) || ans->h.nlmsg_type == NLMSG_ERROR)
+		return 0;
+	p = genl_attrs(&ans->h, &end);
+	if ((v = nl_attr(p, end, CTRL_ATTR_FAMILY_ID, &len)) && len == (int)sizeof(family))
+		memcpy(&family, v, sizeof(family));
+	return family;
+}
+
+/* the name of the network the interface is associated with, from its scan list (as iw's link) */
+static void nl80211_ssid(int fd, uint16_t family, uint32_t index, uint32_t seq, GenlAnswer *ans, SysNetIf *nif)
+{
+	int done = 0;
+
+	if (!genl_send(fd, family, NLM_F_DUMP, NL80211_CMD_GET_SCAN, NL80211_ATTR_IFINDEX, &index,
+		       (int)sizeof(index), seq))
+		return;
+	while (!done) {
+		ssize_t got = recv(fd, ans->b, sizeof(ans->b), 0);
+		const struct nlmsghdr *h = &ans->h;
+		unsigned left = got > 0 ? (unsigned)got : 0;
+
+		if (got <= 0)
+			return;
+		for (; NLMSG_OK(h, left); h = NLMSG_NEXT(h, left)) {
+			const unsigned char *p, *end, *bss, *v, *ie;
+			uint32_t status;
+			int len, bssLen, ieLen;
+
+			if (h->nlmsg_seq != seq)
+				continue;
+			if (h->nlmsg_type == NLMSG_DONE || h->nlmsg_type == NLMSG_ERROR) {
+				done = 1;
+				break;
+			}
+			p = genl_attrs(h, &end);
+			if (nif->ssid[0] || !(bss = nl_attr(p, end, NL80211_ATTR_BSS, &bssLen)))
+				continue;
+			v = nl_attr(bss, bss + bssLen, NL80211_BSS_STATUS, &len);
+			if (v == NULL || len != (int)sizeof(status))
+				continue;
+			memcpy(&status, v, sizeof(status));
+			if (status != NL80211_BSS_STATUS_ASSOCIATED)
+				continue;
+			ie = nl_attr(bss, bss + bssLen, NL80211_BSS_INFORMATION_ELEMENTS, &ieLen);
+			/* the elements: id, length, value; the network's name is element 0 */
+			while (ie && ieLen >= 2 && 2 + ie[1] <= ieLen) {
+				if (ie[0] == 0) {
+					int n = ie[1] < (int)sizeof(nif->ssid) - 1 ? ie[1] : (int)sizeof(nif->ssid) - 1;
+
+					memcpy(nif->ssid, ie + 2, (size_t)n);
+					nif->ssid[n] = 0;
+					break;
+				}
+				ieLen -= 2 + ie[1];
+				ie += 2 + ie[1];
+			}
+		}
+	}
+}
+
+/* the Wi-Fi networks' names, from nl80211; empty while an interface is not connected */
+static void net_ssids(SysNet *n)
+{
+	static GenlAnswer ans;
+	struct timeval wait = { 1, 0 };
+	uint16_t family;
+	int fd, i;
+
+	for (i = 0; i < n->n; i++)
+		n->ifs[i].ssid[0] = 0;
+	fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_GENERIC);
+	if (fd < 0)
+		return;
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof(wait));
+	family = nl80211_family(fd, &ans);
+	for (i = 0; family && i < n->n; i++) {
+		uint32_t index = if_nametoindex(n->ifs[i].name);
+
+		if (n->ifs[i].wireless && index != 0)
+			nl80211_ssid(fd, family, index, (uint32_t)(2 + i), &ans, &n->ifs[i]);
+	}
+	close(fd);
+}
+#endif
+
 /* the system's own: the Wi-Fi network's name and the addresses */
 static void net_live(SysNet *n)
 {
@@ -297,24 +455,7 @@ static void net_live(SysNet *n)
 	int i;
 
 #ifdef __linux__
-	int fd = socket(AF_INET, SOCK_DGRAM, 0);
-
-	for (i = 0; fd >= 0 && i < n->n; i++) {
-		struct iwreq req;
-		char essid[IW_ESSID_MAX_SIZE + 1];
-
-		if (!n->ifs[i].wireless)
-			continue;
-		memset(&req, 0, sizeof(req));
-		memset(essid, 0, sizeof(essid));
-		snprintf(req.ifr_name, sizeof(req.ifr_name), "%s", n->ifs[i].name);
-		req.u.essid.pointer = essid;
-		req.u.essid.length = IW_ESSID_MAX_SIZE;
-		if (ioctl(fd, SIOCGIWESSID, &req) == 0)
-			snprintf(n->ifs[i].ssid, sizeof(n->ifs[i].ssid), "%s", essid);
-	}
-	if (fd >= 0)
-		close(fd);
+	net_ssids(n);
 #endif
 	for (i = 0; i < n->n; i++)
 		n->ifs[i].addr[0] = 0;

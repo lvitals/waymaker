@@ -2116,6 +2116,9 @@ void WMDBusClose(WMDBus *bus);
 int WMDBusFD(WMDBus *bus);
 int WMDBusQueued(WMDBus *bus);	/* calls already read, for WMDBusRead without waiting on the fd */
 Bool WMDBusRequestName(WMDBus *bus, const char *name);	/* True: ours */
+/* why the last WMDBusRequestName failed: the bus' error (AccessDenied: no policy lets this user
+ * own the name); NULL when the bus answered and another connection owns the name */
+const char *WMDBusRequestNameError(WMDBus *bus);
 WMDBusMessage *WMDBusRead(WMDBus *bus);	/* the next message, waited for however long; NULL: the bus is gone */
 void WMDBusFreeMessage(WMDBusMessage *msg);
 Bool WMDBusMessageIsCall(WMDBusMessage *msg);
