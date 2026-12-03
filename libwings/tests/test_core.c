@@ -885,42 +885,6 @@ static void testSessionPower(void)
 	CHECK(system(cmd) == 0);
 }
 
-/* the session's icons libwings draws, by their exact names, for a theme without them */
-static void testBuiltinIcons(void)
-{
-	static const char *const names[] = { "system-log-out", "system-shutdown", "system-suspend",
-					     "system-hibernate", "system-reboot", "document-revert" };
-	size_t i;
-
-	for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
-		RImage *im = WMRenderBuiltinIcon(names[i], 32);
-		WMPixmap *pix = WMCreatePixmapFromIconName(tScreen, names[i], 16);
-
-		CHECK(WMHasBuiltinIcon(names[i]));
-		CHECK(im != NULL);
-		if (im) {
-			CHECK_INT(im->width, 32);
-			CHECK_INT(im->height, 32);
-			/* a shape of its own: enough of it drawn, no plate filling the square, clear in the corner */
-			CHECK_INT(im->format, RRGBAFormat);
-			if (im->format == RRGBAFormat) {
-				int k, solid = 0;
-
-				for (k = 0; k < 32 * 32; k++)
-					solid += im->data[k * 4 + 3] == 255;
-				CHECK(solid > 32 * 32 / 8 && solid < 32 * 32 * 4 / 5);
-				CHECK(im->data[3] == 0);
-			}
-			RReleaseImage(im);
-		}
-		/* in the theme or not, the menu has an icon of that name */
-		CHECK(pix != NULL);
-		WMReleasePixmap(pix);
-	}
-	/* never another name's: no look-alikes */
-	CHECK(!WMHasBuiltinIcon("system-suspend-hibernate"));
-	CHECK(WMRenderBuiltinIcon("view-refresh", 16) == NULL);
-}
 /*
  * Dead keys as the system's Compose file: on the international and
  * Brazilian layouts " and ' are dead keys, so the space bar after them
@@ -981,7 +945,6 @@ int main(void)
 	RUN(testDeviceARGB);
 	RUN(testLines);
 	RUN(testSessionPower);
-	RUN(testBuiltinIcons);
 	RUN(testDeadKeys);
 	tCloseScreen();
 	{

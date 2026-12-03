@@ -990,7 +990,7 @@ static int inkPixels(WMWidget *w, double zoom, unsigned long *extreme, Bool ligh
 
 static void testSymbolicIcon(void)
 {
-	WMPixmap *pix = WMCreateSymbolicIconPixmap(tScreen, "input-keyboard-symbolic", 20);
+	WMPixmap *pix = WMCreateSymbolicIconPixmap(tScreen, tThemeIcon("symbolic/devices/input-keyboard-symbolic.svg"), 20);
 	WMLabel *l;
 	WMPropList *theme;
 	unsigned long ink;

@@ -1,15 +1,14 @@
 /*
  * scalableicons.c -- icons drawn where they are painted
  *
- * An icon of the theme (or libwings' own) made again at the resolution of
+ * An icon of the theme made again at the resolution of
  * the device it is painted on, the output scale times the zoom of the
  * window: sharp at any scale and with large text, never an image of 20
  * pixels stretched. A symbolic one is its shape alone, in the ink of the
  * text of the palette at the moment it is painted: on a dark theme light,
  * on a light one dark, and again when the theme changes, whatever color the
  * theme's file has (GTK recolors its symbolic icons the same way). The
- * image of the pixmap (size x size) stays for what measures it. A symbolic
- * icon libwings draws itself is its own, the same in every theme.
+ * image of the pixmap (size x size) stays for what measures it.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -30,17 +29,6 @@ typedef struct {
 	uint32_t *pixels;	/* premultiplied ARGB */
 	int width, height;
 } ScalableIcon;
-
-/*
- * The picture: a symbolic one libwings draws itself under that name is its
- * own (the same in every theme, a set drawn together), else the theme's
- */
-static RImage *renderIcon(const char *name, int size, Bool symbolic, const RIconColors *colors)
-{
-	if (symbolic && WMHasBuiltinIcon(name))
-		return WMRenderBuiltinIconInColors(name, size, colors);
-	return W_RenderIconNamed(name, size, colors);
-}
 
 static void colorsOf(WMScreen *scr, Bool dimmed, RIconColors *colors)
 {
@@ -99,7 +87,7 @@ static void drawScalable(WMPainter *p, int x, int y, void *data)
 	colorsOf(icon->scr, icon->dimmed, &colors);
 	key = keyOf(&colors);
 	if (icon->pixels == NULL || icon->scale != s || icon->key != key) {
-		RImage *img = renderIcon(icon->name, d > 0 ? d : 1, icon->symbolic, &colors);
+		RImage *img = W_RenderIconNamed(icon->name, d > 0 ? d : 1, &colors);
 
 		wfree(icon->pixels);
 		icon->pixels = NULL;
@@ -134,7 +122,7 @@ static WMPixmap *createScalable(WMScreen *scr, const char *name, int size, Bool 
 	if (scr == NULL || name == NULL || size <= 0)
 		return NULL;
 	colorsOf(scr, dimmed, &colors);
-	img = renderIcon(name, size, symbolic, &colors);
+	img = W_RenderIconNamed(name, size, &colors);
 	if (img == NULL)
 		return NULL;
 	{

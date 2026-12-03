@@ -387,11 +387,13 @@ static void wifi_connect(WMWidget *self, void *data)
 	}
 	if (netconf_is_enterprise(ap->security)) {
 		/* a user name, a certificate: the connection editor asks them */
-		WMShowAlertPanel(np.scr, np.owner, _("Enterprise Network"),
-				 _("This network needs a user name and a certificate (WPA 802.1X). "
-				 "Set it up in the connection editor."),
-				 cmd_have("nm-connection-editor") ? _("Open Editor") : _("OK"),
-				 cmd_have("nm-connection-editor") ? _("Cancel") : NULL, NULL, advanced_answer, NULL);
+		WMSetAlertPanelIconName(WMShowAlertPanel(np.scr, np.owner, _("Enterprise Network"),
+							 _("This network needs a user name and a certificate (WPA 802.1X). "
+							 "Set it up in the connection editor."),
+							 cmd_have("nm-connection-editor") ? _("Open Editor") : _("OK"),
+							 cmd_have("nm-connection-editor") ? _("Cancel") : NULL, NULL,
+							 advanced_answer, NULL),
+					"network-wireless-enterprise");	/* the waves and a certificate */
 		return;
 	}
 	if (ap->security[0] == 0) {
@@ -451,7 +453,9 @@ static void wifi_forget(WMWidget *self, void *data)
 	copy(np.pendingName, sizeof(np.pendingName), ap->ssid);
 	snprintf(msg, sizeof(msg), _("Forget \"%s\"? Its password and settings are removed; "
 		   "it will not connect by itself any more."), ap->ssid);
-	WMShowAlertPanel(np.scr, np.owner, _("Forget Network"), msg, _("Forget"), _("Cancel"), NULL, forget_answer, NULL);
+	/* the waves, their key and the red minus (the Waymaker icons have it) */
+	WMSetAlertPanelIconName(WMShowAlertPanel(np.scr, np.owner, _("Forget Network"), msg, _("Forget"), _("Cancel"), NULL,
+						 forget_answer, NULL), "network-wireless-forget");
 }
 
 static void hidden_name_done(WMInputPanel *panel, const char *text, void *data)
@@ -664,7 +668,8 @@ static void vpn_remove(WMWidget *self, void *data)
 	copy(np.pendingUuid, sizeof(np.pendingUuid), c->uuid);
 	copy(np.pendingName, sizeof(np.pendingName), c->name);
 	snprintf(msg, sizeof(msg), _("Remove the VPN \"%s\" and its settings?"), c->name);
-	WMShowAlertPanel(np.scr, np.owner, _("Remove VPN"), msg, _("Remove"), _("Cancel"), NULL, vpn_remove_answer, NULL);
+	WMSetAlertPanelIconName(WMShowAlertPanel(np.scr, np.owner, _("Remove VPN"), msg, _("Remove"), _("Cancel"), NULL,
+						 vpn_remove_answer, NULL), "network-vpn-remove");	/* the shield and the red minus */
 }
 
 /* --- the lists drawn ------------------------------------------------------------- */

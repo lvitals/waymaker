@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- wdm: someone not known yet (a name typed at the login screen): a person's outline,
+     light on a gray square, as the pictures of the people are squares.
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="48">
+      <stop offset="0" stop-color="#a4a9b0"/>
+      <stop offset="1" stop-color="#7b818a"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" fill="url(#a)"/>
+  <circle cx="24" cy="18.5" r="8.5" fill="#f4f5f6"/>
+  <path d="M8 48C8 36 15 30.5 24 30.5C33 30.5 40 36 40 48Z" fill="#f4f5f6"/>
+</svg>

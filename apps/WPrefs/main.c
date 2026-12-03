@@ -8001,7 +8001,7 @@ static void removeOther(WMWidget *w, void *data)
 	/* Delete Files (default), Keep Files (alternate), Cancel (other: Escape pushes it) */
 	panel = WMShowAlertPanel(wp.scr, wp.win, _("Remove User"), text, _("Delete Files"), _("Keep Files"), _("Cancel"),
 				 removeAnswered, a);
-	WMSetAlertPanelIconName(panel, "list-remove-user");	/* a person and a minus, libwings' own when the theme lacks it */
+	WMSetAlertPanelIconName(panel, "list-remove-user");	/* a person and a minus (the Waymaker icons have it) */
 	wfree(text);
 }
 
@@ -12212,7 +12212,7 @@ static void removeWallpaper(int i)
 	msg = wstrprintf(_("Remove the picture \"%s\" from the backgrounds?"), w->name);
 	panel = WMShowAlertPanel(wp.scr, wp.win, _("Remove Picture"), msg, _("Remove"), _("Cancel"), NULL,
 				 pictureRemoveAnswered, (void *)(intptr_t)i);
-	WMSetAlertPanelIconName(panel, "image-remove");	/* a picture and the red bin, libwings' own */
+	WMSetAlertPanelIconName(panel, "image-remove");	/* a picture and the red bin (the Waymaker icons have it) */
 	wfree(msg);
 }
 
@@ -13714,22 +13714,10 @@ static void appRestoreConfirmed(WMAlertPanel *panel, int result, void *data)
 	loadApps(NULL);
 }
 
-/* libwings' own revert picture (drawn from its SVG), not WPrefs' icon: the changes turned back */
+/* the revert picture of the icons, not WPrefs' icon: the changes turned back */
 static void revertIcon(WMAlertPanel *panel)
 {
-	RImage *icon = panel ? WMRenderBuiltinIcon("document-revert", 64) : NULL;
-
-	if (icon) {
-		WMPixmap *pix = WMCreatePixmapFromRImage(wp.scr, icon, 0);
-
-		WMSetPixmapOutlined(pix, True);
-
-		RReleaseImage(icon);
-		if (pix) {
-			WMSetLabelImage(panel->iLbl, pix);
-			WMReleasePixmap(pix);
-		}
-	}
+	WMSetAlertPanelIconName(panel, "document-revert");
 }
 
 static void appRestore(WMWidget *w, void *data)

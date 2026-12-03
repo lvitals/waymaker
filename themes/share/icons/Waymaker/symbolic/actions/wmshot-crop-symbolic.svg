@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- wmshot: two corners crossing.
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="-1 -1 18 18">
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text{color:#2e3436;}</style>
+  <g class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.2 1.2V11.8H14.8M1.2 4.2H11.8V14.8"/>
+  </g>
+</svg>

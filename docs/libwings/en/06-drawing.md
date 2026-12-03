@@ -178,7 +178,7 @@ WMReleasePixmap(icon);
 
 | Function | Gives |
 |---|---|
-| `WMCreatePixmapFromIconName(scr, name, size)` | a theme icon (SVG included); libwings' own drawing when the theme lacks one of its names |
+| `WMCreatePixmapFromIconName(scr, name, size)` | a theme icon (SVG included); the Waymaker icons' when the theme lacks one of its names |
 | `WMCreatePixmapFromIconNameInColors` | the same with the ink and back colors given |
 | `WMCreateScalableIconPixmap` | an icon rendered again at the device's resolution where it is painted (sharp at any zoom) |
 | `WMCreateSymbolicIconPixmap` | a symbolic icon in the ink of the text, following light/dark themes and disabled state |
@@ -189,7 +189,6 @@ WMReleasePixmap(icon);
 | `WMCreatePixmap(scr, w, h, depth, masked)` | an empty one |
 | `WMGetSystemPixmap(scr, WSIReturnArrow ...)` | WINGs' system images (arrows, check marks, switches) |
 | `WMCreatePixmapForApplication(scr, entry, size)`, `WMCreatePixmapForAppId(scr, appId, size)` | a program's icon |
-| `WMHasBuiltinIcon`, `WMRenderBuiltinIcon`, `WMRenderBuiltinIconInColors` | the icons libwings draws itself |
 | `WMGetPixmapSize`, `WMGetPixmapRImage` | reading |
 | `WMSetPixmapOutlined(pixmap, flag)` | the outline over something light (below) |
 | `WMRetainPixmap`, `WMReleasePixmap` | references |

@@ -233,15 +233,16 @@ static void launch(OpenWith *ow)
 	if (WMLaunchDesktopEntry(entry, files, n) < 0) {
 		char *msg = wstrprintf(_("%s could not be started."), WMDesktopEntryName(entry));
 
-		WMRunAlertPanel(ow->scr, ow->win, _("Open With"), msg, _("OK"), NULL, NULL);
+		WMRunAlertPanelWithIconName(ow->scr, ow->win, "application-start-error", _("Open With"), msg, _("OK"), NULL,
+					    NULL);
 		wfree(msg);
 	} else {
 		ow->launched = True;
 		if (ow->type && WMGetButtonSelected(ow->always) &&
 		    !WMSetDefaultApplicationForMimeType(ow->type, WMDesktopEntryID(entry)))
-			WMRunAlertPanel(ow->scr, ow->win, _("Open With"),
-					_("The program could not be made the default: the settings were not written."),
-					_("OK"), NULL, NULL);
+			WMRunAlertPanelWithIconName(ow->scr, ow->win, "default-application-error", _("Open With"),
+						    _("The program could not be made the default: the settings were not written."),
+						    _("OK"), NULL, NULL);
 		ow->done = True;
 		WMBreakModalLoop(ow->scr);
 	}
@@ -396,7 +397,7 @@ static void cannotStart(WMScreen *scr, WMWindow *owner, const char *name)
 {
 	char *msg = wstrprintf(_("%s could not be started."), name);
 
-	WMRunAlertPanel(scr, owner, _("Open"), msg, _("OK"), NULL, NULL);
+	WMRunAlertPanelWithIconName(scr, owner, "application-start-error", _("Open"), msg, _("OK"), NULL, NULL);
 	wfree(msg);
 }
 
@@ -411,7 +412,8 @@ static Bool openLauncher(WMScreen *scr, WMWindow *owner, const char *path)
 		char *msg = wstrprintf(_("\"%s\" is a launcher of %s. Run it?"), baseName(path), WMDesktopEntryName(e));
 
 		handled = True;
-		if (WMRunAlertPanel(scr, owner, _("Run Launcher"), msg, _("Run"), _("Cancel"), NULL) == WAPRDefault &&
+		if (WMRunAlertPanelWithIconName(scr, owner, "application-run", _("Run Launcher"), msg, _("Run"), _("Cancel"),
+						NULL) == WAPRDefault &&
 		    WMLaunchDesktopEntry(e, NULL, 0) < 0)
 			cannotStart(scr, owner, WMDesktopEntryName(e));
 		wfree(msg);
@@ -447,13 +449,15 @@ static Bool openExecutable(WMScreen *scr, WMWindow *owner, const char *path, con
 		return False;
 	if (WMMimeTypeIsA(type, "text/plain")) {
 		msg = wstrprintf(_("\"%s\" is an executable text file. Run it, or display its contents?"), baseName(path));
-		answer = WMRunAlertPanel(scr, owner, _("Run or Display"), msg, _("Run"), _("Show Contents"), _("Cancel"));
+		answer = WMRunAlertPanelWithIconName(scr, owner, "text-x-script-run", _("Run or Display"), msg, _("Run"),
+						     _("Show Contents"), _("Cancel"));
 		wfree(msg);
 		if (answer == WAPRAlternate)
 			return False;	/* displayed: opened by the program of its type */
 	} else {
 		msg = wstrprintf(_("\"%s\" is a program. Run it?"), baseName(path));
-		answer = WMRunAlertPanel(scr, owner, _("Run Program"), msg, _("Run"), _("Cancel"), NULL);
+		answer = WMRunAlertPanelWithIconName(scr, owner, "application-run", _("Run Program"), msg, _("Run"),
+						     _("Cancel"), NULL);
 		wfree(msg);
 	}
 	if (answer == WAPRDefault) {

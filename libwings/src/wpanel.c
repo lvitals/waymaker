@@ -313,10 +313,18 @@ WMAlertPanel *WMShowAlertPanel(WMScreen *scr, WMWindow *owner, const char *title
 int WMRunAlertPanel(WMScreen *scr, WMWindow *owner, const char *title, const char *msg,
 		    const char *defaultButton, const char *alternateButton, const char *otherButton)
 {
+	return WMRunAlertPanelWithIconName(scr, owner, NULL, title, msg, defaultButton, alternateButton, otherButton);
+}
+
+int WMRunAlertPanelWithIconName(WMScreen *scr, WMWindow *owner, const char *iconName, const char *title,
+				const char *msg, const char *defaultButton, const char *alternateButton,
+				const char *otherButton)
+{
 	WMAlertPanel *panel = WMCreateAlertPanel(scr, owner, title, msg, defaultButton,
 						 alternateButton, otherButton);
 	int tmp;
 
+	WMSetAlertPanelIconName(panel, iconName);
 	panel->result = WAPRError;
 	WMMapWidget(panel->win);
 	WMRunModalLoop(scr, WMWidgetView(panel->win));

@@ -2094,9 +2094,9 @@ WMPixmap *WMCreatePixmapFromIconName(WMScreen *scr, const char *name, int size)
  */
 /*
  * The icon of that name at size x size (fitted inside, its proportions kept):
- * libwings' own under that very name before a shorter one of the theme
- * ("list-remove-user" is a person, not "list-remove"'s bare minus), else the
- * theme's, else libwings' own; drawn in the colors given. NULL: none.
+ * that very name in any theme (the Waymaker icons last) before a shorter one
+ * ("list-remove-user" is a person, not "list-remove"'s bare minus); drawn in
+ * the colors given. NULL: none.
  */
 RImage *W_RenderIconNamed(const char *name, int size, const RIconColors *colors)
 {
@@ -2105,14 +2105,11 @@ RImage *W_RenderIconNamed(const char *name, int size, const RIconColors *colors)
 
 	if (name == NULL || *name == 0 || size <= 0)
 		return NULL;
-	file = WMHasBuiltinIcon(name) ? WMFindExactIconFile(name, size, 1) : WMFindIconFile(name, size, 1);
-	if (file == NULL) {
-		/* not in the theme: libwings' own under that very name (in these colors), else none */
-		img = WMRenderBuiltinIconInColors(name, size, colors);
-	} else {
-		img = RLoadIconAtSize(file, size, size, colors);
-		wfree(file);
-	}
+	file = WMFindIconFile(name, size, 1);
+	if (file == NULL)
+		return NULL;
+	img = RLoadIconAtSize(file, size, size, colors);
+	wfree(file);
 	if (img == NULL)
 		return NULL;
 	if (img->width != size || img->height != size) {

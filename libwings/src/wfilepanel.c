@@ -3473,8 +3473,8 @@ static void openChecked(const char *why, int kind, void *data)
 	openingFailed(panel);
 	msg = wstrprintf(_("%s can not be reached.\n\n%s.\n\nDisconnecting loses what was not sent to it yet. Forget also "
 			   "takes it, and its password, off the servers remembered."), label ? label : uri, why);
-	answer = WMRunAlertPanel(WMWidgetScreen(panel->win), panel->win, _("Server not reached"), msg, _("Disconnect"),
-				 _("Cancel"), _("Forget"));
+	answer = WMRunAlertPanelWithIconName(WMWidgetScreen(panel->win), panel->win, "network-server-unreachable",
+					     _("Server not reached"), msg, _("Disconnect"), _("Cancel"), _("Forget"));
 	wfree(msg);
 	if ((answer == WAPRDefault || answer == WAPROther) && livePanel(panel)) {
 		disconnectServer(panel, mount, True);
@@ -4248,9 +4248,10 @@ void WMFilePanelEditLocation(WMFilePanel *panel)
 	wfree(dir);
 }
 
-static void pathError(WMFilePanel *panel, const char *title, const char *msg)
+/* icon: the name of the picture of what went wrong */
+static void pathError(WMFilePanel *panel, const char *icon, const char *title, const char *msg)
 {
-	WMRunAlertPanel(WMWidgetScreen(panel->win), panel->win, title, msg, _("OK"), NULL, NULL);
+	WMRunAlertPanelWithIconName(WMWidgetScreen(panel->win), panel->win, icon, title, msg, _("OK"), NULL, NULL);
 	/* back to the text, as it was, to correct it */
 	WMSetFocusToWidget(panel->pathField);
 }
@@ -4287,16 +4288,16 @@ static void goToTypedPath(WMFilePanel *panel)
 
 		if (err == ENOENT || err == ENOTDIR) {
 			msg = wstrprintf(_("The location \"%s\" does not exist."), path);
-			pathError(panel, _("Location not found"), msg);
+			pathError(panel, "folder-not-found", _("Location not found"), msg);
 		} else {
 			msg = wstrprintf(_("Can not open %s: %s"), path, strerror(err));
-			pathError(panel, _("Error"), msg);
+			pathError(panel, "folder-error", _("Error"), msg);
 		}
 		wfree(msg);
 	} else if (S_ISDIR(st.st_mode)) {
 		if (access(path, R_OK | X_OK) != 0) {
 			msg = wstrprintf(_("Can not open %s: %s"), path, strerror(errno));
-			pathError(panel, _("Error"), msg);
+			pathError(panel, "folder-error", _("Error"), msg);
 			wfree(msg);
 		} else {
 			endPathEditing(panel);
@@ -5687,7 +5688,8 @@ static void errorAlert(WMFilePanel *panel, const char *fmt, const char *path, co
 {
 	char *shown = displayName(path), *msg = wstrprintf(fmt, shown, why);
 
-	WMRunAlertPanel(WMWidgetScreen(panel->win), panel->win, _("Error"), msg, _("OK"), NULL, NULL);
+	WMRunAlertPanelWithIconName(WMWidgetScreen(panel->win), panel->win, "document-error", _("Error"), msg, _("OK"),
+				    NULL, NULL);
 	wfree(msg);
 	wfree(shown);
 }
@@ -5962,7 +5964,8 @@ static void jobDone(W_FileJob *job, void *data)
 		char *more = W_FileJobErrors(job) > 1 ? wstrprintf(_("%s (and %d more)"), W_FileJobFirstError(job),
 								  W_FileJobErrors(job) - 1) : wstrdup(W_FileJobFirstError(job));
 
-		WMRunAlertPanel(WMWidgetScreen(panel->win), panel->win, _("Error"), more, _("OK"), NULL, NULL);
+		WMRunAlertPanelWithIconName(WMWidgetScreen(panel->win), panel->win, "document-error", _("Error"), more,
+					    _("OK"), NULL, NULL);
 		wfree(more);
 	}
 	reloadPanels();
@@ -6187,8 +6190,8 @@ static char *askName(WMFilePanel *panel, const char *title, const char *prompt, 
 
 	if (name && (*name == 0 || strchr(name, '/') || strcmp(name, ".") == 0 || strcmp(name, "..") == 0)) {
 		if (*name)
-			WMRunAlertPanel(scr, panel->win, _("Error"), _("A name cannot contain \"/\", nor be \".\" or \"..\"."),
-					_("OK"), NULL, NULL);
+			WMRunAlertPanelWithIconName(scr, panel->win, "document-name-invalid", _("Error"),
+						    _("A name cannot contain \"/\", nor be \".\" or \"..\"."), _("OK"), NULL, NULL);
 		wfree(name);
 		return NULL;
 	}
@@ -6652,8 +6655,8 @@ static void emptyTrash(WMFilePanel *panel)
 		return;
 	msg = n == 1 ? wstrdup(_("The item in the Trash will be deleted for good.")) :
 		       wstrprintf(_("The %d items in the Trash will be deleted for good."), n);
-	if (WMRunAlertPanel(WMWidgetScreen(panel->win), panel->win, _("Empty Trash"), msg, _("Empty Trash"),
-			    _("Cancel"), NULL) == WAPRDefault && (all = W_FileTrashes()) != NULL) {
+	if (WMRunAlertPanelWithIconName(WMWidgetScreen(panel->win), panel->win, "user-trash-empty", _("Empty Trash"), msg,
+					_("Empty Trash"), _("Cancel"), NULL) == WAPRDefault && (all = W_FileTrashes()) != NULL) {
 		WM_ITERATE_ARRAY(all, trash, iter) {
 			const char *why = W_FileEmptyTrash(trash);
 
@@ -6728,8 +6731,8 @@ static void deleteChosen(WMFilePanel *panel)
 	} else {
 		msg = wstrprintf(_("Permanently delete the %d selected items?"), n);
 	}
-	if (WMRunAlertPanel(WMWidgetScreen(panel->win), panel->win, _("Delete Permanently"), msg,
-			    _("Delete"), _("Cancel"), NULL) != WAPRDefault) {
+	if (WMRunAlertPanelWithIconName(WMWidgetScreen(panel->win), panel->win, "edit-delete-permanently",
+					_("Delete Permanently"), msg, _("Delete"), _("Cancel"), NULL) != WAPRDefault) {
 		/* kept */
 	} else if (!viewingTrash(panel)) {
 		/* in the background when it takes time */
@@ -10748,8 +10751,9 @@ static void netChecked(W_FileJob *job, void *data)
 						 "the one you expect."), host, print);
 
 			netSay(panel, why);
-			if (WMRunAlertPanel(WMWidgetScreen(panel->win), panel->win, _("Unknown server"), msg, _("Trust and Connect"),
-					    _("Cancel"), NULL) == WAPRDefault) {
+			if (WMRunAlertPanelWithIconName(WMWidgetScreen(panel->win), panel->win, "network-server-identity",
+							_("Unknown server"), msg, _("Trust and Connect"), _("Cancel"),
+							NULL) == WAPRDefault) {
 				if (livePanel(panel) && panel->networkShown && panel->netSerial == c->serial)
 					netCheck(panel, c->uri, c->password, print, c->fromKeyring, c->lookedUp);
 			} else if (livePanel(panel) && panel->networkShown) {

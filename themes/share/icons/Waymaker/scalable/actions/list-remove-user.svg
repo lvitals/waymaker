@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A person and a red minus over the corner: an account removed (WPrefs' Remove User).
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="44">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d4d4d4"/>
+    </linearGradient>
+    <linearGradient id="r" gradientUnits="userSpaceOnUse" x1="0" y1="26" x2="0" y2="44">
+      <stop offset="0" stop-color="#e35d5b"/>
+      <stop offset="1" stop-color="#b42a28"/>
+    </linearGradient>
+  </defs>
+  <rect x="5.5" y="2.5" width="37" height="43" rx="4" fill="url(#p)" stroke="#8a8a8a"/>
+  <rect x="6.5" y="3.5" width="35" height="41" rx="3" fill="none" stroke="#ffffff" stroke-opacity="0.8"/>
+  <circle cx="21" cy="16.5" r="6.5" fill="#3c3c3c"/>
+  <path d="M9.5 38C9.5 29.5 14.5 25.5 21 25.5C27.5 25.5 32.5 29.5 32.5 38Z" fill="#3c3c3c"/>
+  <circle cx="33" cy="34" r="8.5" fill="url(#r)" stroke="#ffffff" stroke-width="1.6"/>
+  <path d="M28.5 34H37.5" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+</svg>

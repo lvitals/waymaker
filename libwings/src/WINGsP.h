@@ -757,8 +757,8 @@ void W_ReleaseSystemPixmaps(WMScreen *scr);
 Bool W_ReloadIconThemeName(void);	/* the icon theme read again: True when it is another */
 void W_ReleaseFileIcons(WMScreen *scr);	/* the file panel's icons made again at their next paint */
 WMPixmap *W_SysPixmap(WMScreen *scr, int which);	/* not retained */
-/* the icon of a name at size (libwings' own of that exact name, the theme's, libwings' own) in
- * the colors given, fitted inside size x size; NULL: none */
+/* the icon of a name at size (WMFindIconFile: the exact name in every theme before a shorter one)
+ * in the colors given, fitted inside size x size; NULL: none */
 RImage *W_RenderIconNamed(const char *name, int size, const RIconColors *colors);
 /* a pixmap drawn at paint time (WMCreateScalableIconPixmap...) dimmed for a control disabled;
  * NULL: not one of those (the image dimmed instead) */

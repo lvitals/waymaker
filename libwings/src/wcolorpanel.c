@@ -664,7 +664,8 @@ static void loadPalette(WMWidget *w, void *data)
 		} else {
 			char *msg = wstrprintf(_("Could not load %s: %s"), path, RMessageForError(RErrorCode));
 
-			WMRunAlertPanel(WMWidgetScreen(panel->win), panel->win, _("Error"), msg, _("OK"), NULL, NULL);
+			WMRunAlertPanelWithIconName(WMWidgetScreen(panel->win), panel->win, "image-load-error", _("Error"),
+						    msg, _("OK"), NULL, NULL);
 			wfree(msg);
 		}
 		wfree(path);

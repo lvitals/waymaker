@@ -1548,17 +1548,9 @@ void WMPerformMenuItem(WMMenuItem *item);
 /* the applications of the system (.desktop files) by category, with their icons;
  * an entry launches its application */
 WMMenu *WMCreateApplicationsMenu(WMScreen *scr, const char *title);
-/* the icons libwings draws itself (system-log-out, system-shutdown, system-suspend, document-revert,
- * system-hibernate, system-reboot), for the names a theme lacks: by the exact name */
-Bool WMHasBuiltinIcon(const char *name);
-RImage *WMRenderBuiltinIcon(const char *name, int size);	/* NULL: none of that name */
-/* the same, its symbolic ones (view-reveal-symbolic, view-conceal-symbolic, user-desktop-symbolic,
- * preferences-desktop-locale-symbolic, preferences-desktop-accessibility-symbolic,
- * input-keyboard-symbolic, system-shutdown-symbolic) in the colors given; avatar-default: someone
- * not known */
-RImage *WMRenderBuiltinIconInColors(const char *name, int size, const RIconColors *colors);
-/* an icon of the icon theme (or a file) as a pixmap of size x size, SVG included; the
- * theme without that name: libwings' own of the same name (WMRenderBuiltinIcon) */
+/* an icon of the icon theme (or a file) as a pixmap of size x size, SVG included: the theme's,
+ * else hicolor's, else the Waymaker icons' (what the others lack: the session's, the questions
+ * of the panels...), the exact name before a shorter one */
 WMPixmap *WMCreatePixmapFromIconName(WMScreen *scr, const char *name, int size);
 WMPixmap *WMCreatePixmapFromIconNameInColors(WMScreen *scr, const char *name, int size, WMColor *ink, WMColor *back);
 /* the same, made again where it is painted: at the device's resolution (the output scale times the
@@ -1566,8 +1558,8 @@ WMPixmap *WMCreatePixmapFromIconNameInColors(WMScreen *scr, const char *name, in
 WMPixmap *WMCreateScalableIconPixmap(WMScreen *scr, const char *name, int size);
 /* a symbolic icon (its shape alone) in the ink of the text of the palette at the moment it is
  * painted: light on a dark theme, dark on a light one, again when the theme changes; dimmed in
- * the ink of disabled text on a button disabled; at the device's resolution; libwings' own drawing
- * of that name when it has one (the same in every theme), else the theme's */
+ * the ink of disabled text on a button disabled; at the device's resolution; found as
+ * WMCreatePixmapFromIconName finds it */
 WMPixmap *WMCreateSymbolicIconPixmap(WMScreen *scr, const char *name, int size);
 
 /* Window Maker's textures (solid, gradients, multi and interwoven gradients, images) */
@@ -1919,6 +1911,10 @@ typedef struct WMGenericPanel {
 int WMRunAlertPanel(WMScreen *app, WMWindow *owner, const char *title, const char *msg,
 		    const char *defaultButton, const char *alternateButton,
 		    const char *otherButton);
+/* WMRunAlertPanel with the picture of what it asks or says (as WMSetAlertPanelIconName) */
+int WMRunAlertPanelWithIconName(WMScreen *app, WMWindow *owner, const char *iconName, const char *title,
+				const char *msg, const char *defaultButton, const char *alternateButton,
+				const char *otherButton);
 char *WMRunInputPanel(WMScreen *app, WMWindow *owner, const char *title, const char *msg,
 		      const char *defaultText, const char *okButton, const char *cancelButton);
 WMAlertPanel *WMCreateAlertPanel(WMScreen *app, WMWindow *owner, const char *title,
@@ -1936,8 +1932,9 @@ WMInputPanel *WMCreateScaledInputPanel(WMScreen *app, WMWindow *owner, const cha
 				       const char *msg, const char *defaultText,
 				       const char *okButton, const char *cancelButton);
 void WMDestroyAlertPanel(WMAlertPanel *panel);
-/* the picture of what it asks, by its freedesktop name (system-shutdown...): the theme's, else
- * the one libwings draws; the application's icon stays when there is neither */
+/* the picture of what it asks, by its name (system-shutdown, network-wireless-forget...): the
+ * theme's, else the Waymaker icons' (WMCreatePixmapFromIconName); the application's icon stays
+ * when there is none */
 void WMSetAlertPanelIconName(WMAlertPanel *panel, const char *name);
 /* without a modal loop (a compositor cannot stop for it): shown, and when a button is
  * pushed (Return the default one, Escape the other) done gets the result (WAPR*)

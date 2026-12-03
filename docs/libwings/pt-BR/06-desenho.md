@@ -179,7 +179,7 @@ WMReleasePixmap(icon);
 
 | Função | Dá |
 |---|---|
-| `WMCreatePixmapFromIconName(scr, nome, tamanho)` | um ícone do tema (SVG incluído); o desenho próprio da libwings quando falta no tema um dos nomes dela |
+| `WMCreatePixmapFromIconName(scr, nome, tamanho)` | um ícone do tema (SVG incluído); o dos ícones do Waymaker quando falta no tema |
 | `WMCreatePixmapFromIconNameInColors` | o mesmo com as cores de tinta e fundo dadas |
 | `WMCreateScalableIconPixmap` | um ícone renderizado de novo na resolução do dispositivo onde é pintado (nítido em qualquer zoom) |
 | `WMCreateSymbolicIconPixmap` | um ícone simbólico na cor do texto, acompanhando temas claros/escuros e o estado desabilitado |
@@ -190,7 +190,6 @@ WMReleasePixmap(icon);
 | `WMCreatePixmap(scr, w, h, profundidade, máscara)` | um vazio |
 | `WMGetSystemPixmap(scr, WSIReturnArrow ...)` | as imagens de sistema do WINGs (setas, marcas, caixas de seleção) |
 | `WMCreatePixmapForApplication(scr, entrada, tamanho)`, `WMCreatePixmapForAppId(scr, appId, tamanho)` | o ícone de um programa |
-| `WMHasBuiltinIcon`, `WMRenderBuiltinIcon`, `WMRenderBuiltinIconInColors` | os ícones que a libwings desenha sozinha |
 | `WMGetPixmapSize`, `WMGetPixmapRImage` | leitura |
 | `WMSetPixmapOutlined(pixmap, flag)` | o contorno sobre algo claro (abaixo) |
 | `WMRetainPixmap`, `WMReleasePixmap` | referências |

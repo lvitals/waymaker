@@ -222,6 +222,7 @@ void winmenu_kill(struct wm_view *v)
 	wm.killPanel = WMShowAlertPanel(frame_screen(), NULL, _("Kill Application"),
 					_("This will kill the application.\nAny unsaved changes will be lost.\nPlease confirm."),
 					_("Yes"), _("No"), NULL, kill_answer, v);
+	WMSetAlertPanelIconName(wm.killPanel, "application-kill");	/* its window and a stop sign */
 	embed_run();
 }
 

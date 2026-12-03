@@ -1779,7 +1779,7 @@ static void layoutChanged(WMWidget *w, void *data)
 /*
  * The eye at the end of the password: open, a click shows what is typed;
  * struck through, a click hides it again. Drawn in the field's ink (the
- * theme's symbolic icon, else libwings' own). Not there when what is
+ * theme's symbolic icon, else the Waymaker icons'). Not there when what is
  * asked is not secret.
  */
 static void eyeClicked(WMWidget *w, void *data);
@@ -2910,13 +2910,9 @@ static void makeAuthPanel(void)
 	g.name = d.title;
 	g.backBtn = d.cancel;
 	{
-		/* someone typing a name ("Not listed?"): a person's outline, libwings' own drawing */
-		RImage *img = WMRenderBuiltinIcon("avatar-default", AVATAR_LARGE);
-
-		if (img) {
-			g.unknownAvatar = WMCreatePixmapFromRImage(g.scr, img, 0);
-			RReleaseImage(img);
-		}
+		/* someone typing a name ("Not listed?"): a person's outline on a gray square, as the
+		 * pictures of the people are (the Waymaker icons have it) */
+		g.unknownAvatar = WMCreatePixmapFromIconName(g.scr, "wdm-avatar-unknown", AVATAR_LARGE);
 	}
 	g.prompt = dialogText(&d);	/* PAM's question */
 	g.field = WMCreateTextField(d.info);

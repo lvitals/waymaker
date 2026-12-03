@@ -417,8 +417,9 @@ static int choose(int kind, const char *parent, const char *title, WMPropList *o
 				const char *base = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;
 				char *msg = wstrprintf(_("A file named \"%s\" already exists. Replace it?"), base);
 
-				if (WMRunAlertPanel(scr, WMGetFilePanelWindow(panel), _("Replace File"), msg, _("Replace"),
-						    _("Cancel"), NULL) != WAPRDefault) {
+				if (WMRunAlertPanelWithIconName(scr, WMGetFilePanelWindow(panel), "document-replace",
+								_("Replace File"), msg, _("Replace"), _("Cancel"),
+								NULL) != WAPRDefault) {
 					/* back to the panel, where it was */
 					wfree(folder);
 					folder = directoryOf(path);

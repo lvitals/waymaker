@@ -117,7 +117,8 @@ static void namesAnswered(WMAlertPanel *panel, int result, void *data)
 			msg = more;
 		}
 		askingNames = True;
-		WMShowAlertPanel(scr, NULL, _("Folder names"), msg, _("OK"), NULL, NULL, failureRead, NULL);
+		WMSetAlertPanelIconName(WMShowAlertPanel(scr, NULL, _("Folder names"), msg, _("OK"), NULL, NULL, failureRead,
+							 NULL), "folder-error");
 		wfree(msg);
 	}
 	if (failed)
@@ -162,8 +163,8 @@ static void checkUserFolders(WMWindow *owner, Bool again)
 		msg = more;
 	}
 	askingNames = True;
-	WMShowAlertPanel(scr, owner, _("Folder names"), msg, _("Rename"), _("Keep Names"), _("Ask Later"),
-			 namesAnswered, wstrdup(WMGetLanguage()));
+	WMSetAlertPanelIconName(WMShowAlertPanel(scr, owner, _("Folder names"), msg, _("Rename"), _("Keep Names"),
+						 _("Ask Later"), namesAnswered, wstrdup(WMGetLanguage())), "folder-rename");
 	wfree(msg);
 }
 
@@ -473,7 +474,7 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	{
-		/* the theme's, else libwings' own folder */
+		/* the theme's, else hicolor's (installed with wmfiles) */
 		WMPixmap *icon = WMCreatePixmapFromIconName(scr, "wmfiles", APP_ICON);
 
 		if (icon) {

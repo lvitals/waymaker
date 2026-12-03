@@ -268,7 +268,8 @@ static void legal_panel(void)
 		  "under the terms of the GNU General Public License, version 3 or later.\n"
 		  "It comes WITHOUT ANY WARRANTY. Parts come from Window Maker (GPL 2 or later).");
 
-	WMShowAlertPanel(frame_screen(), NULL, _("Legal"), legal_text, _("OK"), NULL, NULL, info_closed, NULL);
+	WMSetAlertPanelIconName(WMShowAlertPanel(frame_screen(), NULL, _("Legal"), legal_text, _("OK"), NULL, NULL,
+						 info_closed, NULL), "document-license");
 	embed_run();
 }
 

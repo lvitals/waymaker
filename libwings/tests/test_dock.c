@@ -151,8 +151,9 @@ static void testPaintedOutline(void)
 			}
 	{
 		/* the icons have it as they are made; the symbolic ones do not */
-		WMPixmap *icon = WMCreatePixmapFromIconName(tScreen, "system-shutdown", 16);
-		WMPixmap *sym = WMCreateSymbolicIconPixmap(tScreen, "system-shutdown-symbolic", 16);
+		WMPixmap *icon = WMCreatePixmapFromIconName(tScreen, tThemeIcon("scalable/actions/system-shutdown.svg"), 16);
+		WMPixmap *sym = WMCreateSymbolicIconPixmap(tScreen, tThemeIcon("symbolic/actions/system-shutdown-symbolic.svg"),
+							   16);
 
 		CHECK(icon && hasLine(icon));
 		CHECK(sym && !hasLine(sym));

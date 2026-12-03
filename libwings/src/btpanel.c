@@ -327,6 +327,19 @@ static void device_name(const char *path, char *name, size_t size)
 	copy(name, size, addr);
 }
 
+/* the picture of the device at that path (freedesktop name), "" when not known */
+static const char *device_icon(const char *path)
+{
+	char addr[20];
+	int i;
+
+	device_addr(path, addr, sizeof(addr));
+	for (i = 0; i < bp.st.ndev; i++)
+		if (strcasecmp(bp.st.dev[i].addr, addr) == 0)
+			return bp.st.dev[i].icon;
+	return "";
+}
+
 /* the one being paired from here: what it asks was asked for */
 static int pairing_this(const char *path)
 {
@@ -390,9 +403,13 @@ static void alert_answered(WMAlertPanel *panel, int result, void *data)
 	answer(result == WAPRDefault ? NULL : AGENT_REJECTED, NULL, NULL);
 }
 
-static void ask(const char *title, const char *msg, const char *yes, const char *no)
+static void device_picture(WMAlertPanel *panel, const char *icon);
+
+/* asked about the device: its picture on the question, as on the others about it */
+static void ask(const char *title, const char *msg, const char *yes, const char *no, const char *icon)
 {
 	bp.questionAlert = WMShowAlertPanel(bp.scr, bp.owner, title, msg, yes, no, NULL, alert_answered, NULL);
+	device_picture(bp.questionAlert, icon);
 }
 
 static void pin_typed(WMInputPanel *panel, const char *text, void *data)
@@ -722,12 +739,12 @@ static void agent_call(WMDBusMessage *call)
 			answer(NULL, NULL, NULL);
 		} else {
 			snprintf(msg, sizeof(msg), _("\"%s\" wants to connect to this computer. Allow it?"), name);
-			ask(_("Bluetooth"), msg, _("Allow"), _("Deny"));
+			ask(_("Bluetooth"), msg, _("Allow"), _("Deny"), device_icon(arg_string(args, 0)));
 		}
 	} else if (strcmp(member, "RequestConfirmation") == 0) {
 		snprintf(msg, sizeof(msg), _("Does \"%s\" show the number %06lu?"), name,
 			 strtoul(arg_string(args, 1), NULL, 10));
-		ask(_("Pair Device"), msg, _("Pair"), _("Cancel"));
+		ask(_("Pair Device"), msg, _("Pair"), _("Cancel"), device_icon(arg_string(args, 0)));
 	} else if (strcmp(member, "RequestPinCode") == 0) {
 		snprintf(msg, sizeof(msg), _("Type the PIN code of \"%s\" (often 0000 or 1234):"), name);
 		bp.questionInput = WMShowInputPanel(bp.scr, bp.owner, _("Pair Device"), msg, "", _("Pair"), _("Cancel"),

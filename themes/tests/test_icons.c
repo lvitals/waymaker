@@ -55,6 +55,31 @@ int main(int argc, char **argv)
 		}
 		WMFreeArray(names);
 	}
-	printf("themes/tests/test_icons.c: %d icons, %d not drawn\n", total, bad);
+	/*
+	 * What the session and the panels of libwings ask by name, found in the
+	 * Waymaker icons under a theme without them: by the exact name, before a
+	 * shorter one ("list-remove-user" a person, not the bare minus of "list-remove")
+	 */
+	{
+		static const char *const asked[] = { "system-log-out", "system-shutdown", "system-suspend",
+						     "system-hibernate", "system-reboot", "document-revert",
+						     "list-remove-user", "image-remove", "wdm-avatar-unknown",
+						     "network-wireless-forget", "network-vpn-remove", "document-error",
+						     "view-reveal-symbolic", "wmshot-crop-symbolic" };
+
+		WMSetIconThemeName("hicolor");
+		for (i = 0; i < (int)(sizeof(asked) / sizeof(asked[0])); i++) {
+			char *file = WMFindIconFile(asked[i], 48, 1);
+			const char *base = file ? strrchr(file, '/') : NULL;
+
+			if (base == NULL || strncmp(base + 1, asked[i], strlen(asked[i])) != 0 ||
+			    strcmp(base + 1 + strlen(asked[i]), ".svg") != 0) {
+				fprintf(stderr, "%s: found as %s\n", asked[i], file ? file : "nothing");
+				bad++;
+			}
+			wfree(file);
+		}
+	}
+	printf("themes/tests/test_icons.c: %d icons, %d not drawn or not found\n", total, bad);
 	return bad || total < 1000;
 }

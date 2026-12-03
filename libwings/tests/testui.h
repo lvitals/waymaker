@@ -11,7 +11,9 @@
 
 #include "test.h"
 
+#include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 static WMScreen *tScreen;
 
@@ -30,6 +32,19 @@ static inline WMScreen *tOpenScreen(void)
 	tScreen = WMCreateScreen(WMCreateHeadlessBackend(800, 600));
 	WMSetBalloonEnabled(tScreen, False);
 	return tScreen;
+}
+
+/* an icon of the Waymaker icons of this tree (../themes), by its path there: the tests read
+ * nothing installed */
+static inline const char *tThemeIcon(const char *path)
+{
+	static char file[4096];
+	char cwd[2048];
+
+	if (getcwd(cwd, sizeof(cwd)) == NULL)
+		return path;
+	snprintf(file, sizeof(file), "%s/../themes/share/icons/Waymaker/%s", cwd, path);
+	return file;
 }
 
 static inline void tCloseScreen(void)

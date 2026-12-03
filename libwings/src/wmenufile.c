@@ -112,8 +112,8 @@ static const char *programIcon(const char *command, char *buf, size_t size)
 }
 
 /*
- * The icon of a command, by its freedesktop name: the theme's, else the one
- * libwings draws under that name (builtinicons.c: the session's).
+ * The icon of a command, by its freedesktop name: the theme's, else the
+ * Waymaker icons' (the session's).
  */
 static const char *commandIcon(const char *command)
 {
