@@ -23,6 +23,10 @@
     <linearGradient id="lcd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c1f"/><stop offset="1" stop-color="#0b0b0d"/></linearGradient>
   </defs>
   <rect x="3" y="4.5" width="42" height="42" rx="8" fill="#000000" fill-opacity="0.18"/>
+  <rect x="3" y="3" width="42" height="42" rx="8" class="ColorScheme-Background" fill="currentColor"/>
+  <rect x="3" y="3" width="42" height="42" rx="8" fill="url(#sheen)"/>
+  <rect x="3.5" y="3.5" width="41" height="41" rx="7.5" class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-opacity="0.22"/>
+  <path d="M10 4.5H38" stroke="#ffffff" stroke-opacity="0.5" stroke-linecap="round"/>
   <circle cx="24" cy="18" r="7.5" fill="url(#blue)" stroke="#1a5fb4" stroke-width="1"/>
   <path d="M10.5 39C10.5 30.5 16.5 27 24 27S37.5 30.5 37.5 39Z" fill="url(#blue)" stroke="#1a5fb4" stroke-width="1" stroke-linejoin="round"/>
   <circle cx="37" cy="37" r="9" fill="url(#orange)" stroke="#c64600" stroke-width="1"/>

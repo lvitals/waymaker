@@ -1,21 +1,55 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- A person and a red minus over the corner: an account removed (WPrefs' Remove User).
+<!-- An account removed (WPrefs' Remove User): the person of the Users page and the red minus.
+     The tile takes the theme's colors (current-color-scheme), as WPrefs' dialogs.
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
   <defs>
-    <linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="44">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#d4d4d4"/>
+    <style id="current-color-scheme" type="text/css">.ColorScheme-Background{color:#fcfcfc;}.ColorScheme-Text{color:#232629;}</style>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.12"/>
     </linearGradient>
-    <linearGradient id="r" gradientUnits="userSpaceOnUse" x1="0" y1="26" x2="0" y2="44">
-      <stop offset="0" stop-color="#e35d5b"/>
-      <stop offset="1" stop-color="#b42a28"/>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#78aeed"/>
+      <stop offset="1" stop-color="#3584e4"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f9f06b"/>
+      <stop offset="1" stop-color="#f6d32d"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f66151"/>
+      <stop offset="1" stop-color="#e01b24"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#deddda"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8ff0a4"/>
+      <stop offset="1" stop-color="#33d17a"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffbe6f"/>
+      <stop offset="1" stop-color="#ff7800"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d0cfcc"/>
+      <stop offset="1" stop-color="#9a9996"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5e5c64"/>
+      <stop offset="1" stop-color="#3d3846"/>
     </linearGradient>
   </defs>
-  <rect x="5.5" y="2.5" width="37" height="43" rx="4" fill="url(#p)" stroke="#8a8a8a"/>
-  <rect x="6.5" y="3.5" width="35" height="41" rx="3" fill="none" stroke="#ffffff" stroke-opacity="0.8"/>
-  <circle cx="21" cy="16.5" r="6.5" fill="#3c3c3c"/>
-  <path d="M9.5 38C9.5 29.5 14.5 25.5 21 25.5C27.5 25.5 32.5 29.5 32.5 38Z" fill="#3c3c3c"/>
-  <circle cx="33" cy="34" r="8.5" fill="url(#r)" stroke="#ffffff" stroke-width="1.6"/>
-  <path d="M28.5 34H37.5" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+  <rect x="3" y="4.5" width="42" height="42" rx="8" fill="#000000" fill-opacity="0.18"/>
+  <rect x="3" y="3" width="42" height="42" rx="8" class="ColorScheme-Background" fill="currentColor"/>
+  <rect x="3" y="3" width="42" height="42" rx="8" fill="url(#sheen)"/>
+  <rect x="3.5" y="3.5" width="41" height="41" rx="7.5" class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-opacity="0.22"/>
+  <path d="M10 4.5H38" stroke="#ffffff" stroke-opacity="0.5" stroke-linecap="round"/>
+  <circle cx="24" cy="18" r="7.5" fill="url(#blue)" stroke="#1a5fb4" stroke-width="1"/>
+  <path d="M10.5 39C10.5 30.5 16.5 27 24 27S37.5 30.5 37.5 39Z" fill="url(#blue)" stroke="#1a5fb4" stroke-width="1" stroke-linejoin="round"/>
+  <circle cx="37" cy="37" r="9" fill="url(#red)" stroke="#a51d2d"/>
+  <path d="M32 37H42" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
 </svg>
