@@ -29,8 +29,7 @@ sudo make uninstall PREFIX=/usr
 `make install` puts `waymaker` and its session file
 (`share/wayland-sessions/waymaker.desktop`), `wterm` with its `.desktop` file
 and icons, and libwings — the widget toolkit of Waymaker — as `libwings.so`
-(one copy in memory for every program; versioned per build, `libwings.so.<sum>`)
-and `libwings.a`, its headers (`WINGs/WINGs.h`, `WUtil.h`, `WDesktop.h`, `WBackend.h`,
+(one copy in memory for every program) and `libwings.a`, its headers (`WINGs/WINGs.h`, `WUtil.h`, `WDesktop.h`, `WBackend.h`,
 `wraster.h`) and `libwings.pc`. `make uninstall` removes all of it.
 
 To update, `make` and `sudo make install` again: nothing needs to be closed.
@@ -38,10 +37,8 @@ Each program is put beside the one installed and renamed over it, so those
 being run (the compositor, wdm, the dockapps) are replaced and go on as they
 were until they are opened again. The Dock opens the dockapps again by itself
 as soon as their program is replaced (one with a window open, once it is
-closed); `waymaker --reload` looks at them all too. The library they load,
-`libwings.so.<sum>`, is put in first, under a name of its own: each program
-loads the version it was built with, and the versions no program installed
-names any more are removed at the end. The end of the installation, and `make
+closed); `waymaker --reload` looks at them all too. The library they load is
+put in first, the same way. The end of the installation, and `make
 outdated` later (with sudo: those of root too), say which ones they are and
 how each is renewed.
 

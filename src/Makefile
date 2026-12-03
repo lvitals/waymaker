@@ -27,9 +27,11 @@ WLR_CFLAGS = -DWLR_USE_UNSTABLE -I/usr/include/wlroots-0.20 -I/usr/include/pixma
 	-I/usr/include/libdrm
 WLR_LIBS = -lwlroots-0.20 -lwayland-server -lwayland-client -lxkbcommon -linput -ldrm -lxcb
 WINGS = ../libwings
-# the programs link libwings.so (one copy in memory for them all), found beside them:
-# PREFIX/lib once installed, ../lib in this tree (made with it); the tests libwings.a
-WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,'$$ORIGIN/../lib'
+# the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
+# here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
+LIBDIR = $(PREFIX)/lib
+WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
+WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
 CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -I. -I$(WINGS)/include $(WLR_CFLAGS) $(CPPFLAGS)
 
@@ -46,10 +48,8 @@ waymaker: $(OBJS) $(WINGS)/libwings.so
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
 
-# the library and, beside the programs, ../lib: where they look for it (as installed)
 $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
-	ln -sfn libwings ../lib
 
 FORCE:
 
@@ -92,12 +92,12 @@ check: waymaker tests/test_frames tests/test_session tests/wlglobals
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<
 
 install: waymaker
-	# first the library it loads, its version (libwings.so.<sum>)
+	# first the library it loads
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(DATADIR)/wayland-sessions \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps
 	rm -f $(DESTDIR)$(PREFIX)/bin/waymaker
-	cp waymaker $(DESTDIR)$(PREFIX)/bin/
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/waymaker $(OBJS) $(WINGS_LINK_INSTALLED) $(WLR_LIBS) -lm
 	cp waymaker.desktop $(DESTDIR)$(DATADIR)/wayland-sessions/
 	cp data/icons/hicolor/scalable/apps/waymaker.svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/
 	mkdir -p $(DESTDIR)$(DATADIR)/waymaker/Backgrounds

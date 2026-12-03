@@ -21,9 +21,11 @@ LIBS = -lm
 PREFIX = /usr/local
 DATADIR = $(PREFIX)/share
 WINGS = ../../libwings
-# the programs link libwings.so (one copy in memory for them all), found beside them:
-# PREFIX/lib once installed, ../lib in this tree (made with it); the tests libwings.a
-WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,'$$ORIGIN/../lib'
+# the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
+# here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
+LIBDIR = $(PREFIX)/lib
+WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
+WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
 
@@ -42,10 +44,8 @@ wterm: $(OBJS) $(WINGS)/libwings.so
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
 
-# the library and, beside the programs, ../lib: where they look for it (as installed)
 $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
-	ln -sfn ../libwings ../lib
 
 catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 	$(WINGS)/tools/po2c WTermCatalogs $@ $(PO_FILES)
@@ -77,13 +77,13 @@ check: $(TESTS)
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
 install: wterm
-	# first the library it loads, its version (libwings.so.<sum>)
+	# first the library it loads
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(DATADIR)/applications \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/symbolic/apps
 	# put beside it, then renamed over it: one being run is replaced too, and goes on as it was
-	cp wterm $(DESTDIR)$(PREFIX)/bin/wterm.new
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/wterm.new $(OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
 	chmod 755 $(DESTDIR)$(PREFIX)/bin/wterm.new
 	mv -f $(DESTDIR)$(PREFIX)/bin/wterm.new $(DESTDIR)$(PREFIX)/bin/wterm
 	cp data/wterm.desktop $(DESTDIR)$(DATADIR)/applications/

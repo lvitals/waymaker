@@ -22,9 +22,11 @@ LIBS = -lm
 PREFIX = /usr/local
 SYSCONFDIR = /etc
 WINGS = ../../libwings
-# the programs link libwings.so (one copy in memory for them all), found beside them:
-# PREFIX/lib once installed, ../lib in this tree (made with it); the tests libwings.a
-WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,'$$ORIGIN/../lib'
+# the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
+# here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
+LIBDIR = $(PREFIX)/lib
+WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
+WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
 
@@ -48,10 +50,8 @@ pot: $(WINGS)/tools/po2c
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
 
-# the library and, beside the programs, ../lib: where they look for it (as installed)
 $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
-	ln -sfn ../libwings ../lib
 
 FORCE:
 
@@ -63,11 +63,11 @@ test: check
 check: wmpolkit
 
 install: wmpolkit
-	# first the library it loads, its version (libwings.so.<sum>)
+	# first the library it loads
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(SYSCONFDIR)/xdg/autostart $(DESTDIR)$(PREFIX)/lib/systemd/user
 	# put beside it, then renamed over it: one being run is replaced too, and goes on as it was
-	cp wmpolkit $(DESTDIR)$(PREFIX)/bin/wmpolkit.new
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/wmpolkit.new $(OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
 	chmod 755 $(DESTDIR)$(PREFIX)/bin/wmpolkit.new
 	mv -f $(DESTDIR)$(PREFIX)/bin/wmpolkit.new $(DESTDIR)$(PREFIX)/bin/wmpolkit
 	cp data/wmpolkit.desktop $(DESTDIR)$(SYSCONFDIR)/xdg/autostart/wmpolkit.desktop

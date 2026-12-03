@@ -21,9 +21,11 @@ LDFLAGS =
 LIBS = -lm
 PREFIX = /usr/local
 WINGS = ../../libwings
-# the programs link libwings.so (one copy in memory for them all), found beside them:
-# PREFIX/lib once installed, ../lib in this tree (made with it); the tests libwings.a
-WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,'$$ORIGIN/../lib'
+# the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
+# here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
+LIBDIR = $(PREFIX)/lib
+WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
+WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
 
@@ -46,47 +48,53 @@ all: $(APPS) waynetgraph
 waynetgraph: waynetwork
 	ln -sf waynetwork $@
 
-wayclock: wayclock.o $(DRAW_OBJS) $(WINGS)/libwings.so
-	$(CC) $(LDFLAGS) -o $@ wayclock.o $(DRAW_OBJS) $(WINGS_LINK) $(LIBS)
+WAYCLOCK_OBJS = wayclock.o $(DRAW_OBJS)
+wayclock: $(WAYCLOCK_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(WAYCLOCK_OBJS) $(WINGS_LINK) $(LIBS)
 
-wayeyes: wayeyes.o $(DRAW_OBJS) $(WINGS)/libwings.so
-	$(CC) $(LDFLAGS) -o $@ wayeyes.o $(DRAW_OBJS) $(WINGS_LINK) $(LIBS)
+WAYEYES_OBJS = wayeyes.o $(DRAW_OBJS)
+wayeyes: $(WAYEYES_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(WAYEYES_OBJS) $(WINGS_LINK) $(LIBS)
 
 MON_OBJS = monapp.o monface.o sysmon.o $(DRAW_OBJS)
 
-waycpugraph: waycpugraph.o $(MON_OBJS) $(WINGS)/libwings.so
-	$(CC) $(LDFLAGS) -o $@ waycpugraph.o $(MON_OBJS) $(WINGS_LINK) $(LIBS)
+WAYCPUGRAPH_OBJS = waycpugraph.o $(MON_OBJS)
+waycpugraph: $(WAYCPUGRAPH_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(WAYCPUGRAPH_OBJS) $(WINGS_LINK) $(LIBS)
 
-waymemgraph: waymemgraph.o $(MON_OBJS) $(WINGS)/libwings.so
-	$(CC) $(LDFLAGS) -o $@ waymemgraph.o $(MON_OBJS) $(WINGS_LINK) $(LIBS)
+WAYMEMGRAPH_OBJS = waymemgraph.o $(MON_OBJS)
+waymemgraph: $(WAYMEMGRAPH_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(WAYMEMGRAPH_OBJS) $(WINGS_LINK) $(LIBS)
 
-waynetwork: waynetwork.o $(MON_OBJS) $(WINGS)/libwings.so
-	$(CC) $(LDFLAGS) -o $@ waynetwork.o $(MON_OBJS) $(WINGS_LINK) $(LIBS)
+WAYNETWORK_OBJS = waynetwork.o $(MON_OBJS)
+waynetwork: $(WAYNETWORK_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(WAYNETWORK_OBJS) $(WINGS_LINK) $(LIBS)
 
-waybluetooth: waybluetooth.o monface.o sysmon.o $(DRAW_OBJS) $(WINGS)/libwings.so
-	$(CC) $(LDFLAGS) -o $@ waybluetooth.o monface.o sysmon.o $(DRAW_OBJS) \
-		$(WINGS_LINK) $(LIBS)
+WAYBLUETOOTH_OBJS = waybluetooth.o monface.o sysmon.o $(DRAW_OBJS)
+waybluetooth: $(WAYBLUETOOTH_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(WAYBLUETOOTH_OBJS) $(WINGS_LINK) $(LIBS)
 
-wayaudio: wayaudio.o audioface.o monface.o sysmon.o $(DRAW_OBJS) $(WINGS)/libwings.so
-	$(CC) $(LDFLAGS) -o $@ wayaudio.o audioface.o monface.o sysmon.o $(DRAW_OBJS) $(WINGS_LINK) $(LIBS)
+WAYAUDIO_OBJS = wayaudio.o audioface.o monface.o sysmon.o $(DRAW_OBJS)
+wayaudio: $(WAYAUDIO_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(WAYAUDIO_OBJS) $(WINGS_LINK) $(LIBS)
 
-waybattery: waybattery.o batteryface.o batterytext.o $(DRAW_OBJS) $(WINGS)/libwings.so
-	$(CC) $(LDFLAGS) -o $@ waybattery.o batteryface.o batterytext.o $(DRAW_OBJS) \
-		$(WINGS_LINK) $(LIBS)
+WAYBATTERY_OBJS = waybattery.o batteryface.o batterytext.o $(DRAW_OBJS)
+waybattery: $(WAYBATTERY_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(WAYBATTERY_OBJS) $(WINGS_LINK) $(LIBS)
 
-waycalendar: waycalendar.o calface.o $(DRAW_OBJS) $(WINGS)/libwings.so
-	$(CC) $(LDFLAGS) -o $@ waycalendar.o calface.o $(DRAW_OBJS) $(WINGS_LINK) $(LIBS)
+WAYCALENDAR_OBJS = waycalendar.o calface.o $(DRAW_OBJS)
+waycalendar: $(WAYCALENDAR_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(WAYCALENDAR_OBJS) $(WINGS_LINK) $(LIBS)
 
-waymatrix: waymatrix.o matrixrain.o $(DRAW_OBJS) $(WINGS)/libwings.so
-	$(CC) $(LDFLAGS) -o $@ waymatrix.o matrixrain.o $(DRAW_OBJS) $(WINGS_LINK) $(LIBS)
+WAYMATRIX_OBJS = waymatrix.o matrixrain.o $(DRAW_OBJS)
+waymatrix: $(WAYMATRIX_OBJS) $(WINGS)/libwings.so
+	$(CC) $(LDFLAGS) -o $@ $(WAYMATRIX_OBJS) $(WINGS_LINK) $(LIBS)
 
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
 
-# the library and, beside the programs, ../lib: where they look for it (as installed)
 $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
-	ln -sfn ../libwings ../lib
 
 FORCE:
 
@@ -139,12 +147,22 @@ check: $(TESTS)
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
 install: $(APPS)
-	# first the library it loads, its version (libwings.so.<sum>)
+	# first the library it loads
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps
 	# put beside them, then renamed over them: those in the Dock are replaced too, and go on as they were
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/wayclock.new $(WAYCLOCK_OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/wayeyes.new $(WAYEYES_OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/waycpugraph.new $(WAYCPUGRAPH_OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/waymemgraph.new $(WAYMEMGRAPH_OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/waynetwork.new $(WAYNETWORK_OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/waybluetooth.new $(WAYBLUETOOTH_OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/wayaudio.new $(WAYAUDIO_OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/waybattery.new $(WAYBATTERY_OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/waycalendar.new $(WAYCALENDAR_OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/waymatrix.new $(WAYMATRIX_OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
 	for a in $(APPS); do b=$(DESTDIR)$(PREFIX)/bin/$$a; \
-		cp $$a $$b.new && chmod 755 $$b.new && mv -f $$b.new $$b && \
+		chmod 755 $$b.new && mv -f $$b.new $$b && \
 		cp data/icons/hicolor/scalable/apps/$$a.svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/ || \
 		exit 1; done
 	# waynetwork was waynetgraph: Docks that keep the old command still start it

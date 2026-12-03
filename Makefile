@@ -88,20 +88,9 @@ install:
 	cd apps/wmfiles && $(MAKE) install PREFIX=$(PREFIX)
 	cd src && $(MAKE) install PREFIX=$(PREFIX)
 	cd themes && $(MAKE) install PREFIX=$(PREFIX)
-	@$(MAKE) -s prune PREFIX=$(PREFIX)
 	@if [ -z "$(DESTDIR)" ]; then $(MAKE) -s outdated PREFIX=$(PREFIX); fi
 	# the last: where another power profiles service is in the way, it says so and all the rest is installed
 	cd apps/wmpowerd && $(MAKE) install PREFIX=$(PREFIX)
-
-# The versions of libwings.so no program installed in PREFIX names any more: removed (those
-# of Waymaker and the others built with libwings, as the dockapps of other projects; the
-# programs being run keep theirs open, a file removed stays for them until they end)
-prune:
-	@so=`cat libwings/libwings.soname`; \
-	for f in $(DESTDIR)$(PREFIX)/lib/libwings.so.[0-9]*; do \
-		[ -f "$$f" ] || continue; n=$${f##*/}; [ "$$n" != "$$so" ] || continue; \
-		grep -rlsqF "$$n" $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/sbin \
-			$(DESTDIR)$(PREFIX)/libexec $(DESTDIR)$(PREFIX)/games || rm -f "$$f"; done
 
 # the programs of Waymaker being run that were replaced since they began (Linux: /proc tells), how each is renewed
 outdated:
@@ -154,6 +143,5 @@ clean:
 	cd apps/wmpowerd && $(MAKE) clean
 	cd src && $(MAKE) clean
 	cd themes && $(MAKE) clean
-	rm -f lib apps/lib
 
-.PHONY: all test check run debug install prune outdated uninstall clean
+.PHONY: all test check run debug install outdated uninstall clean

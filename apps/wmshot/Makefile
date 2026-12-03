@@ -22,9 +22,11 @@ LDFLAGS =
 LIBS = -lm
 PREFIX = /usr/local
 WINGS = ../../libwings
-# the programs link libwings.so (one copy in memory for them all), found beside them:
-# PREFIX/lib once installed, ../lib in this tree (made with it); the tests libwings.a
-WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,'$$ORIGIN/../lib'
+# the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
+# here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
+LIBDIR = $(PREFIX)/lib
+WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
+WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
 # the tests read libwings' private headers (its Wayland wire)
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I$(WINGS)/src $(CPPFLAGS)
@@ -53,10 +55,8 @@ pot: $(WINGS)/tools/po2c
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
 
-# the library and, beside the programs, ../lib: where they look for it (as installed)
 $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
-	ln -sfn ../libwings ../lib
 
 FORCE:
 
@@ -94,12 +94,12 @@ check-headless: wmshot
 	sh tests/headless.sh
 
 install: wmshot
-	# first the library it loads, its version (libwings.so.<sum>)
+	# first the library it loads
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/share/applications $(DESTDIR)$(PREFIX)/share/man/man1 \
 		$(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps
 	rm -f $(DESTDIR)$(PREFIX)/bin/wmshot
-	cp wmshot $(DESTDIR)$(PREFIX)/bin/wmshot
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/wmshot $(OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
 	chmod 755 $(DESTDIR)$(PREFIX)/bin/wmshot
 	cp data/wmshot.desktop $(DESTDIR)$(PREFIX)/share/applications/wmshot.desktop
 	cp data/wmshot.1 $(DESTDIR)$(PREFIX)/share/man/man1/wmshot.1

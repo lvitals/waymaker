@@ -36,9 +36,11 @@ LIBEXECDIR = $(PREFIX)/libexec
 SBINDIR = $(PREFIX)/sbin
 PAMDIR = $(SYSCONFDIR)/pam.d
 WINGS = ../../libwings
-# the programs link libwings.so (one copy in memory for them all), found beside them:
-# PREFIX/lib once installed, ../lib in this tree (made with it); the tests libwings.a
-WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,'$$ORIGIN/../lib'
+# the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
+# here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
+LIBDIR = $(PREFIX)/lib
+WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
+WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 # the service manager: empty, the one this system runs
 INIT =
 # the login screen's user, as the settings name it (GreeterUser)
@@ -82,10 +84,8 @@ pot: $(WINGS)/tools/po2c
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
 
-# the library and, beside the programs, ../lib: where they look for it (as installed)
 $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
-	ln -sfn ../libwings ../lib
 
 FORCE:
 
@@ -120,14 +120,15 @@ nested: all
 install: all install-programs install-service
 
 install-programs: all
-	# first the library they load, its version (libwings.so.<sum>)
+	# first the library they load
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(SBINDIR) $(DESTDIR)$(LIBEXECDIR) \
 		$(DESTDIR)$(PREFIX)/share/polkit-1/actions $(DESTDIR)$(PREFIX)/share/polkit-1/rules.d \
 		$(DESTDIR)$(PREFIX)/share/man/man8 $(DESTDIR)$(SYSCONFDIR)/xdg/waymaker
 	# put beside them, then renamed over them: those being run are replaced too, and go on as they were
-	cp wdm $(DESTDIR)$(SBINDIR)/wdm.new
-	cp wdm-greeter $(DESTDIR)$(LIBEXECDIR)/wdm-greeter.new
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(SBINDIR)/wdm.new $(DAEMON_OBJS) $(WINGS_LINK_INSTALLED) $(LIBS) $(DL_LIBS) \
+		`case "\`uname -s\`" in *BSD|DragonFly) echo -lutil ;; esac`
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(LIBEXECDIR)/wdm-greeter.new $(GREETER_OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
 	cp wdm-config $(DESTDIR)$(LIBEXECDIR)/wdm-config.new
 	chmod 755 $(DESTDIR)$(SBINDIR)/wdm.new $(DESTDIR)$(LIBEXECDIR)/wdm-greeter.new $(DESTDIR)$(LIBEXECDIR)/wdm-config.new
 	mv -f $(DESTDIR)$(SBINDIR)/wdm.new $(DESTDIR)$(SBINDIR)/wdm

@@ -59,15 +59,16 @@ Directory `libwings/`, shared library `libwings.so` and archive
 
 The programs of Waymaker link `libwings.so`: one copy of the toolkit (its
 compiled in fonts among it) in memory for all of them, where each carried its
-own (measured: ~1.6 MB resident per program, ~22 MB for a session). Its name
-carries a sum of what it is made of, `libwings.so.<sum>`, so that a program
-loads the very library it was linked with; an installation puts the new one
-beside the old ones before the programs, renames each program over the one
-installed (those being run go on as they were), and removes the versions no
-program installed names any more. The programs find it beside them
-(`RUNPATH $ORIGIN/../lib`: `PREFIX/lib` installed; `lib` and `apps/lib` in the
-tree, made by the build). The tests, `wmpowerd` and `wdm-config`, which use
-little of it, link `libwings.a`.
+own (measured: ~1.6 MB resident per program, ~22 MB for a session). It is
+`libwings.so.VERSION`, loaded as `libwings.so.SOVERSION` (libwings/Makefile):
+SOVERSION goes up when a program built with the library before would not
+work with the new one. The programs find it by their RUNPATH: in the tree the
+libwings built there, so they run from it as they are; `make install` links
+them again with `RUNPATH LIBDIR` (`PREFIX/lib`), and `libwings.pc` gives the
+same to the programs of other projects. An installation puts the library in
+before the programs, each file beside the one installed and renamed over it:
+the programs being run keep what they loaded. The tests, `wmpowerd` and
+`wdm-config`, which use little of it, link `libwings.a`.
 
 ### ADR-10: no external dependencies in the libraries
 libwings uses only libc and libm. Consequences: fonts are compiled in outlines
