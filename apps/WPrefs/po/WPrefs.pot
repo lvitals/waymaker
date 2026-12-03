@@ -2596,19 +2596,22 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
-msgid "That account is not there any more."
+msgid "A login name: small letters, digits, _ and -, a letter first."
+msgstr ""
+
+msgid "Type a password, or let it be chosen at the first login."
+msgstr ""
+
+msgid "Type the password again."
 msgstr ""
 
 msgid "The passwords are not the same."
 msgstr ""
 
+msgid "That account is not there any more."
+msgstr ""
+
 msgid "The account was not changed."
-msgstr ""
-
-msgid "A login name: small letters, digits, _ and -, a letter first."
-msgstr ""
-
-msgid "Type a password, or let it be chosen at the first login."
 msgstr ""
 
 msgid "The account was made, but its picture was not set."

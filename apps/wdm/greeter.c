@@ -255,6 +255,8 @@ static struct {
 	char typedUser[MAX_TEXT];
 	Bool asking, secret, authenticated, starting;
 	Bool answerPending;	/* Return before the question came: answered when it comes */
+	Bool asked;	/* PAM asked or said something in this attempt (a fingerprint reader only says) */
+	Bool refused;	/* the attempt failed before asking anything: tried again with Sign In, not at once */
 	char promptText[MAX_TEXT];	/* PAM's question, on the line over the field */
 	char questionText[MAX_TEXT];	/* what PAM asks after the password (a new one...): in the place of promptText */
 	Bool askedSecret;	/* the password of this attempt was asked: what follows takes the place of its question */
@@ -1547,6 +1549,8 @@ static void begin(Bool fresh)
 	const char *user = g.person >= 0 ? personName(g.person) : "";
 
 	g.asking = False;
+	g.asked = False;
+	g.refused = False;
 	g.authenticated = False;
 	g.askedSecret = False;
 	g.questionText[0] = 0;
@@ -1730,6 +1734,8 @@ static void submit(WMWidget *w, void *data)
 	(void)data;
 	if (g.authenticated || g.starting)
 		goto done;
+	if (g.refused)
+		begin(False);	/* again, the text typed meanwhile answering its first question */
 	if (!g.asking) {
 		/* PAM has not asked yet: the answer goes when it does, the text stays meanwhile */
 		g.answerPending = True;
@@ -1887,6 +1893,7 @@ static void handleLine(char **f, int n)
 	if ((strcmp(f[0], WDM_MSG_SECRET) == 0 || strcmp(f[0], WDM_MSG_PROMPT) == 0) && n >= 2) {
 		g.secret = strcmp(f[0], WDM_MSG_SECRET) == 0;
 		g.asking = True;
+		g.asked = True;
 		setQuestion(pamText(f[1]));
 		WMSetWidgetAccessibleName(g.field, pamText(f[1]));
 		showEye();
@@ -1897,6 +1904,7 @@ static void handleLine(char **f, int n)
 		if (g.answerPending)
 			submit(NULL, NULL);	/* Return came first: the answer typed before the question */
 	} else if ((strcmp(f[0], WDM_MSG_INFO) == 0 || strcmp(f[0], WDM_MSG_ERROR) == 0) && n >= 2) {
+		g.asked = True;
 		setMessage(pamText(f[1]), strcmp(f[0], WDM_MSG_ERROR) == 0);
 	} else if (strcmp(f[0], WDM_MSG_OK) == 0 && n >= 2) {
 		g.authenticated = True;
@@ -1907,15 +1915,28 @@ static void handleLine(char **f, int n)
 		if (g.mode != MODE_SNAPSHOT)
 			leaveForSession();
 	} else if (strcmp(f[0], WDM_MSG_FAILED) == 0) {
+		/* PAM's words in English (its generic failure: ours), in the language chosen when known */
+		const char *why = n >= 2 && *f[1] && strcmp(f[1], "Authentication failure") != 0 ? pamText(f[1])
+										 : _("Sign-in failed. Try again.");
+
+		if (!g.asked) {
+			/*
+			 * Refused before PAM asked or said anything (a nested test, another
+			 * person): at once again it would be refused again and again
+			 * until the list came back. Said; again with Sign In.
+			 */
+			setMessage(why, True);
+			setWaiting(False);
+			g.refused = True;
+			return;
+		}
 		g.failures++;
 		if (g.failures >= wdm_int("AllowedFailures") && !wdm_bool("DisableUserList")) {
 			showList();
 			setMessage("", False);
 			return;
 		}
-		/* PAM's words in English (its generic failure: ours), in the language chosen when known */
-		setMessage(n >= 2 && *f[1] && strcmp(f[1], "Authentication failure") != 0 ? pamText(f[1])
-							 : _("Sign-in failed. Try again."), True);
+		setMessage(why, True);
 		begin(False);
 	}
 }

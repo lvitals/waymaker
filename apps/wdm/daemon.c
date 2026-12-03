@@ -91,6 +91,7 @@
 #define GREETER_PROGRAM "wdm-greeter"
 #define GREETER_PLACEHOLDER "%g"
 #define NESTED_SERVICE_FALLBACK "login"
+#define NESTED_ONLY_YOU "In a nested test only you can sign in. Other accounts sign in at the real login screen."	/* translated by the login screen */
 #define PAM_DIR "/etc/pam.d"
 
 int wdm_debugging;
@@ -603,6 +604,15 @@ static void runWorker(Display *dp, int fd, const char *service, const char *user
 	signal(SIGHUP, SIG_IGN);
 	signal(SIGCHLD, SIG_DFL);
 	snprintf(tty, sizeof(tty), "tty%d", dp->vt);
+	/*
+	 * A nested test runs as you: PAM cannot check nor change another
+	 * one's password (its password chosen at the first login, too),
+	 * refused before it is asked, not with an error of PAM's.
+	 */
+	if (d.nested && user && *user && getpwnam(user) && getpwnam(user)->pw_uid != getuid()) {
+		wdm_send(fd, WDM_MSG_FAILED, NESTED_ONLY_YOU, NULL);
+		_exit(1);
+	}
 	auth = wdm_auth_begin(service, user, d.nested ? NULL : tty, workerAsk, workerTell, &c);
 	if (auth == NULL) {
 		wdm_send(fd, WDM_MSG_FAILED, "Authentication is not available", NULL);
@@ -620,7 +630,7 @@ static void runWorker(Display *dp, int fd, const char *service, const char *user
 		_exit(1);
 	}
 	if (d.nested && getpwnam(who) && getpwnam(who)->pw_uid != getuid()) {
-		wdm_send(fd, WDM_MSG_FAILED, "Only you can sign in in a nested test", NULL);
+		wdm_send(fd, WDM_MSG_FAILED, NESTED_ONLY_YOU, NULL);
 		wdm_auth_end(auth);
 		_exit(1);
 	}

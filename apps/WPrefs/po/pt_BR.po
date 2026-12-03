@@ -3084,6 +3084,9 @@ msgstr "Digite uma senha, ou deixe que seja escolhida no primeiro login."
 msgid "The passwords are not the same."
 msgstr "As senhas não são iguais."
 
+msgid "Type the password again."
+msgstr "Digite a senha novamente."
+
 msgid "The account was not made."
 msgstr "A conta não foi criada."
 

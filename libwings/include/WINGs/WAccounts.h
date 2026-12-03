@@ -114,6 +114,12 @@ Bool WMCreateAccount(const char *name, const char *realName, Bool administrator,
 Bool WMDeleteAccount(long uid, Bool removeFiles, char *error, size_t size);
 /* a login name the system takes: small letters, digits, _ and -, a letter first, at most 32 */
 Bool WMIsValidAccountName(const char *name);
+/*
+ * A login name for a full name: its first word in small letters, the
+ * accents left out ("Álvaro Vital": "alvaro"), what a login cannot hold
+ * dropped. Empty when nothing is left; freed with wfree.
+ */
+char *WMSuggestAccountName(const char *realName);
 
 /*
  * One's own password changed: the system's passwd program asked through a

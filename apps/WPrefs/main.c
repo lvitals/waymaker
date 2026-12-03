@@ -7015,6 +7015,7 @@ static struct {
 	char *addFile;	/* the picture chosen for the new account; NULL: none (the initials) */
 	Bool addPictureChanged;	/* editing: a picture (or none) chosen, else the account's own kept */
 	char *editLogin;	/* the panel edits this account; NULL: it adds one */
+	Bool addLoginFollows;	/* adding: the login name follows the full name, until one of its own is typed */
 	WMButton *addOk;
 	WMLabel *addLoginLabel, *addPwLabel;
 } us;
@@ -7591,13 +7592,89 @@ static void addNoPicture(WMWidget *w, void *data)
 	setAddPicture(NULL);
 }
 
-/* the name typed: the initials shown follow it while no picture is chosen */
+/*
+ * What the account still needs, said under the fields, Add (Save) enabled
+ * only without it: a login name the system takes, and a password typed
+ * twice the same, unless it is chosen at the first login. Editing, an
+ * empty password keeps the one it has.
+ */
+static void addCheck(void)
+{
+	char *login = WMGetTextFieldText(us.addLogin), *pw = WMGetTextFieldText(us.addPw);
+	char *again = WMGetTextFieldText(us.addAgain);
+	Bool later = us.editLogin == NULL && WMGetButtonSelected(us.addLater), typed = (pw && *pw) || (again && *again);
+	const char *missing = NULL;
+	Bool ok = True;
+
+	if (us.editLogin == NULL && !WMIsValidAccountName(login)) {
+		ok = False;
+		if (login && *login)
+			missing = _("A login name: small letters, digits, _ and -, a letter first.");
+	}
+	if (missing == NULL && !later && (us.editLogin == NULL || typed)) {
+		if (pw == NULL || *pw == 0) {
+			ok = False;
+			missing = _("Type a password, or let it be chosen at the first login.");
+		} else if (again == NULL || *again == 0) {
+			ok = False;
+			missing = _("Type the password again.");
+		} else if (strcmp(pw, again) != 0) {
+			ok = False;
+			missing = _("The passwords are not the same.");
+		}
+	}
+	WMSetButtonEnabled(us.addOk, ok);
+	if (!missing)
+		missing = "";
+	if (strcmp(missing, WMGetLabelText(us.addInfo) ? WMGetLabelText(us.addInfo) : "") != 0) {
+		WMSetLabelText(us.addInfo, missing);	/* the window fits another text, not each key */
+		WMRelayoutWindow(us.addWin);
+	}
+	if (pw)
+		memset(pw, 0, strlen(pw));
+	if (again)
+		memset(again, 0, strlen(again));
+	wfree(login);
+	wfree(pw);
+	wfree(again);
+}
+
+/*
+ * The name typed: the initials shown follow it while no picture is chosen.
+ * Adding, the login name follows the full name ("Leandro Vital":
+ * "leandro") until another is typed; emptied, it follows again.
+ */
 static void addNameChanged(void *self, WMNotification *notif)
 {
 	(void)self;
-	(void)notif;
-	if (us.addFile == NULL && us.addWin)
+	if (us.addWin == NULL)
+		return;
+	if (us.editLogin == NULL) {
+		char *name = WMGetTextFieldText(us.addName), *suggested = WMSuggestAccountName(name);
+
+		if (WMGetNotificationObject(notif) == us.addName) {
+			if (us.addLoginFollows)
+				WMSetTextFieldText(us.addLogin, suggested);
+		} else {
+			char *login = WMGetTextFieldText(us.addLogin);
+
+			us.addLoginFollows = login == NULL || *login == 0 || strcmp(login, suggested) == 0;
+			wfree(login);
+		}
+		wfree(suggested);
+		wfree(name);
+	}
+	if (us.addFile == NULL)
 		showAddPicture();
+	addCheck();
+}
+
+static void addPasswordChanged(void *self, WMNotification *notif)
+{
+	(void)self;
+	(void)notif;
+	if (us.addWin)
+		addCheck();
 }
 
 static void addCancel(WMWidget *w, void *data)
@@ -7617,8 +7694,13 @@ static void addLaterChanged(WMWidget *w, void *data)
 
 	(void)w;
 	(void)data;
+	if (later) {	/* not kept where it cannot be seen nor changed */
+		wipeField(us.addPw);
+		wipeField(us.addAgain);
+	}
 	WMSetTextFieldEditable(us.addPw, !later);
 	WMSetTextFieldEditable(us.addAgain, !later);
+	addCheck();
 }
 
 /*
@@ -7779,6 +7861,8 @@ static void openUserPanel(const WMUserAccount *a)
 		us.addPw = panelField(box, _("Password"), True);
 		us.addPwLabel = panelFieldLabel;
 		us.addAgain = panelField(box, _("The password again"), True);
+		WMAddNotificationObserver(addPasswordChanged, NULL, WMTextDidChangeNotification, us.addPw);
+		WMAddNotificationObserver(addPasswordChanged, NULL, WMTextDidChangeNotification, us.addAgain);
 		us.addInfo = WMCreateLabel(box);
 		WMSetLabelWraps(us.addInfo, True);
 		WMAddBoxWidget(box, us.addInfo, False, True);
@@ -7800,6 +7884,7 @@ static void openUserPanel(const WMUserAccount *a)
 	panelHeading(userHeader, a ? "users-edit.svg" : "users-add.svg", a ? _("Edit User") : _("Add User"));
 	WMSetTextFieldText(us.addName, a ? a->realName : "");
 	WMSetTextFieldText(us.addLogin, a ? a->name : "");
+	us.addLoginFollows = a == NULL;
 	WMSetTextFieldEditable(us.addLogin, a == NULL);	/* a login name stays what it is */
 	WMSetLabelText(us.addLoginLabel, a ? _("Login name (kept)") : _("Login name"));
 	WMSetLabelText(us.addPwLabel, a ? _("New password (empty: the password is kept)") : _("Password"));
@@ -7818,6 +7903,7 @@ static void openUserPanel(const WMUserAccount *a)
 	us.addPictureChanged = False;	/* editing: the account's own picture shown until another is chosen */
 	showAddPicture();
 	WMSetLabelText(us.addInfo, "");
+	addCheck();	/* what is still missing said from the start, Add enabled once it is not */
 	WMFitWindow(us.addWin);	/* as small as it is again: the last error said gone */
 	WMMapWidget(us.addWin);
 	WMSetFocusToWidget(us.addName);

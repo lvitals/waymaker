@@ -180,9 +180,36 @@ static void testPassword(void)
 	W_SetPasswdProgram(NULL);
 }
 
+static void testSuggest(void)
+{
+	static const struct {
+		const char *name, *login;
+	} cases[] = {
+		{ "Leandro Vital", "leandro" },
+		{ "  \xc3\x81lvaro Concei\xc3\xa7\xc3\xa3o", "alvaro" },	/* Álvaro Conceição */
+		{ "Jo\xc3\xa3o", "joao" },
+		{ "\xc5\xa0imon", "simon" },	/* Š, out of Latin-1 */
+		{ "D'\xc3\x81vila", "davila" },	/* D'Ávila */
+		{ "Mary-Jane Doe", "mary-jane" },
+		{ "42 Anna2", "anna2" },	/* a letter first */
+		{ "\xce\x91\xce\xbb\xce\xad\xce\xbe\xce\xb7\xcf\x82", "" },	/* Greek: no Latin letter */
+		{ "", "" },
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		char *login = WMSuggestAccountName(cases[i].name);
+
+		CHECK_STR(login, cases[i].login);
+		CHECK(*login == 0 || WMIsValidAccountName(login));
+		wfree(login);
+	}
+}
+
 int main(void)
 {
 	RUN(testList);
+	RUN(testSuggest);
 	RUN(testPassword);
 	RUN(testSetPicture);
 	RUN(testService);

@@ -19,6 +19,7 @@
 #define _XOPEN_SOURCE 700
 #include "WINGsP.h"
 #include <WINGs/WAccounts.h>
+#include "xkbmap.h"
 
 #include <ctype.h>
 #include <dlfcn.h>
@@ -30,6 +31,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <termios.h>
@@ -375,6 +377,67 @@ Bool WMIsValidAccountName(const char *name)
 		    !((name[i] >= 'a' && name[i] <= 'z') || (name[i] >= '0' && name[i] <= '9') || name[i] == '_' || name[i] == '-'))
 			return False;
 	return True;
+}
+
+/*
+ * The ASCII letter a Latin letter is written on, from X's keysym names: an
+ * accented letter is named after it (aacute, Ccedilla, scaron, oslash),
+ * and it is a letter when another name of its other case exists (Aacute).
+ * 0: not a Latin letter (a sign, another script, whose names have a _).
+ */
+static int latinBase(unsigned int ucs)
+{
+	unsigned long sym = 0;
+	int i, j;
+
+	if (ucs < 0x80)
+		return isalpha((int)ucs) ? tolower((int)ucs) : 0;
+	if (ucs <= 0xff) {
+		sym = ucs;
+	} else {
+		for (i = 0; i < W_KeysymUcsCount && sym == 0; i++)
+			if (W_KeysymUcsTable[i].ucs == ucs)
+				sym = W_KeysymUcsTable[i].sym;
+		if (sym == 0)
+			return 0;
+	}
+	for (i = 0; i < W_KeysymNameCount; i++) {
+		const char *name = W_KeysymNames[i].name;
+
+		if (W_KeysymNames[i].sym != sym || strchr(name, '_') || !isalpha((unsigned char)name[0]) || name[1] == 0)
+			continue;
+		for (j = 0; j < W_KeysymNameCount; j++)
+			if (strcasecmp(W_KeysymNames[j].name, name) == 0 && strcmp(W_KeysymNames[j].name, name) != 0)
+				return tolower((unsigned char)name[0]);
+	}
+	return 0;
+}
+
+char *WMSuggestAccountName(const char *realName)
+{
+	char *login = wmalloc(MAX_ACCOUNT_NAME + 1);
+	size_t len = realName ? strlen(realName) : 0, at = 0, n = 0;
+
+	while (at < len && n < MAX_ACCOUNT_NAME) {
+		unsigned int ucs;
+		int bytes = wutf8_decode(realName + at, len - at, &ucs), c;
+
+		if (bytes <= 0)
+			break;
+		at += (size_t)bytes;
+		if (ucs == ' ' || ucs == '\t' || ucs == 0xa0) {
+			if (n > 0)
+				break;	/* the first word only */
+			continue;
+		}
+		c = latinBase(ucs);
+		if (c == 0 && n > 0 && ((ucs >= '0' && ucs <= '9') || ucs == '_' || ucs == '-'))
+			c = (int)ucs;	/* after a letter: a login's first is one */
+		if (c)
+			login[n++] = (char)c;
+	}
+	login[n] = 0;
+	return login;
 }
 
 /* the system's crypt, opened at run time (libxcrypt or libcrypt); NULL: none */
