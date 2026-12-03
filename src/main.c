@@ -30,6 +30,8 @@
 #include <wlr/types/wlr_data_device.h>
 #include <wlr/types/wlr_fractional_scale_v1.h>
 #include <wlr/types/wlr_keyboard.h>
+#include <wlr/types/wlr_data_control_v1.h>
+#include <wlr/types/wlr_ext_data_control_v1.h>
 #include <wlr/types/wlr_primary_selection_v1.h>
 #include <wlr/types/wlr_screencopy_v1.h>
 #include <wlr/types/wlr_presentation_time.h>
@@ -984,6 +986,16 @@ int main(int argc, char **argv)
 		wlr_screencopy_manager_v1_create(server.display);
 		wlr_ext_image_copy_capture_manager_v1_create(server.display, 1);
 		wlr_ext_output_image_capture_source_manager_v1_create(server.display, 1);
+	}
+	/*
+	 * The clipboard for programs without a window (wl-copy, wl-paste,
+	 * clipboard managers): without it they open one for a moment to be
+	 * given the focus, and its icon comes and goes in the Dock. Never
+	 * under a login screen.
+	 */
+	if (!server.greeter) {
+		wlr_ext_data_control_manager_v1_create(server.display, 1);
+		wlr_data_control_manager_v1_create(server.display);
 	}
 
 	server.output_layout = wlr_output_layout_create(server.display);
