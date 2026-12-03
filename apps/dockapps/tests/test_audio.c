@@ -75,6 +75,13 @@ static void testParse(void)
 	/* broken JSON does not crash */
 	audio_parse(&s, "{\"default_sink_name\":", "[{\"name\":\"x\",", "[", "nul", "]");
 	CHECK_INT(s.nplays, 0);
+	audio_parse(&s, info, "[{\"name\":\"x\\", NULL, NULL, NULL);	/* cut inside an escape */
+	/* quotes and backslashes escaped inside a string */
+	audio_parse(&s, info, "[{\"index\":1,\"name\":\"q\",\"description\":\"a \\\"b\\\" \\\\c\","
+		"\"volume\":{\"mono\":{\"value\":65536}}}]", NULL, NULL, NULL);
+	CHECK_INT(s.nsinks, 1);
+	CHECK(strcmp(s.sinks[0].desc, "a \"b\" \\c") == 0);
+	CHECK_INT(s.sinks[0].volume, 100);
 }
 
 /* the balance read, the card of a device and its profiles */

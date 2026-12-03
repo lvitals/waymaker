@@ -70,9 +70,13 @@ static void put_utf8(char **o, unsigned c)
 
 static char *j_string(JParser *p)
 {
-	const char *s = p->s + 1;
-	char *out = malloc(strlen(s) + 1), *o = out;
+	const char *s = p->s + 1, *end = s;
+	char *out, *o;
 
+	/* to the closing quote: decoded, the string is never longer than written */
+	while (*end && *end != '"')
+		end += end[0] == '\\' && end[1] ? 2 : 1;
+	out = o = malloc((size_t)(end - s) + 1);
 	if (out == NULL)
 		return NULL;
 	while (*s && *s != '"') {
