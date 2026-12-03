@@ -467,6 +467,27 @@ static void testReflowPrompt(void)
 	vt_free(vt);
 }
 
+/* unlimited: every line kept past the first room, the oldest first, through a reflow too */
+static void testUnlimitedScrollback(void)
+{
+	VT *vt = vt_new(20, 4, -1, NULL);
+	char line[32];
+	int i;
+
+	for (i = 0; i < 5000; i++) {
+		snprintf(line, sizeof(line), "line %d\r\n", i);
+		feed(vt, line);
+	}
+	CHECK_INT(vt_scrollback_count(vt), 5000 - 3);
+	CHECK_STR(row(vt, -vt_scrollback_count(vt)), "line 0");
+	CHECK_STR(row(vt, -1), "line 4996");
+	vt_resize(vt, 30, 4);
+	CHECK_STR(row(vt, -vt_scrollback_count(vt)), "line 0");
+	feed(vt, "more\r\n");
+	CHECK_STR(row(vt, -vt_scrollback_count(vt)), "line 0");
+	vt_free(vt);
+}
+
 static void testGarbage(void)
 {
 	VT *vt = make(30, 10);
@@ -507,5 +528,6 @@ int main(void)
 	RUN(testReflowScrollback);
 	RUN(testReflowPrompt);
 	RUN(testGarbage);
+	RUN(testUnlimitedScrollback);
 	return testsDone();
 }

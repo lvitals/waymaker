@@ -43,3 +43,93 @@ msgstr "貼り付け"
 
 msgid "Select All"
 msgstr "すべて選択"
+
+msgid "Preferences..."
+msgstr "設定..."
+
+msgid "WTerm Preferences"
+msgstr "WTerm の設定"
+
+msgid "Text"
+msgstr "テキスト"
+
+msgid "Font"
+msgstr "フォント"
+
+msgid "Default"
+msgstr "デフォルト"
+
+msgid "Bold text in bright colors"
+msgstr "太字を明るい色で表示"
+
+msgid "Thick quotation marks"
+msgstr "太い引用符"
+
+msgid "Colors"
+msgstr "色"
+
+msgid "Background"
+msgstr "背景"
+
+msgid "Cursor"
+msgstr "カーソル"
+
+msgid "Palette"
+msgstr "パレット"
+
+msgid "Default Colors"
+msgstr "デフォルトの色"
+
+msgid "Shape"
+msgstr "形"
+
+msgid "Block"
+msgstr "ブロック"
+
+msgid "Underline"
+msgstr "下線"
+
+msgid "Bar"
+msgstr "バー"
+
+msgid "Blinking"
+msgstr "点滅"
+
+msgid "Flash the window instead of beeping"
+msgstr "ビープ音の代わりにウィンドウを点滅"
+
+msgid "Scrolling"
+msgstr "スクロール"
+
+msgid "Scroll bar"
+msgstr "スクロールバー"
+
+msgid "Position"
+msgstr "位置"
+
+msgid "Right"
+msgstr "右"
+
+msgid "Left"
+msgstr "左"
+
+msgid "Style"
+msgstr "スタイル"
+
+msgid "In its own column (else over the text)"
+msgstr "専用の列に表示 (オフ: テキストの上)"
+
+msgid "Scroll to the bottom on output"
+msgstr "出力時に末尾へスクロール"
+
+msgid "Scroll to the bottom on a key press"
+msgstr "キー入力時に末尾へスクロール"
+
+msgid "Unlimited scrollback"
+msgstr "無制限のスクロールバック"
+
+msgid "Scrollback lines"
+msgstr "スクロールバック行数"
+
+msgid "Close"
+msgstr "閉じる"

@@ -416,6 +416,42 @@ static void testPasteImage(void)
 	WMDestroyWidget(win);
 }
 
+/* the Preferences window: another font, colors and no scroll bar while it runs, the window as large */
+static void testApplyConfig(void)
+{
+	char *cmd[] = { "/bin/sh", "-c", "echo applied", NULL };
+	TermView *tv = start(cmd, 40, 6);
+	TermConfig cfg;
+	int cw0, ch0, cw, ch;
+	unsigned w0, h0;
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	CHECK(waitFor(tv, 0, "applied"));
+	TVCellSize(tv, &cw0, &ch0);
+	w0 = WMWidgetWidth(win);
+	h0 = WMWidgetHeight(win);
+	memset(&cfg, 0, sizeof(cfg));
+	cfg.font = "monospace:pixelsize=22";
+	cfg.background = "#102030";
+	cfg.scrollBar = False;
+	cfg.border = 2;
+	cfg.boldIsBright = True;
+	TVApplyConfig(tv, &cfg);
+	WMProcessEvents(tScreen, 10);
+	TVCellSize(tv, &cw, &ch);
+	CHECK(cw > cw0);
+	CHECK(ch > ch0);
+	CHECK_INT(WMWidgetWidth(win), w0);
+	CHECK_INT(WMWidgetHeight(win), h0);
+	CHECK_STR(rowText(tv, 0), "applied");
+	/* no scroll bar: the text starts at the left edge, the new background behind it */
+	CHECK_INT(pixelAt(tv, 1, (int)h0 - 2), 0x102030);
+	CHECK_INT(pixelAt(tv, (int)w0 - 2, (int)h0 - 2), 0x102030);
+	WMDestroyWidget(win);
+}
+
 int main(void)
 {
 	tOpenScreen();
@@ -427,6 +463,7 @@ int main(void)
 	RUN(testUnicodeZoomAndScale);
 	RUN(testScrollerAutoHide);
 	RUN(testOverlayScrollBar);
+	RUN(testApplyConfig);
 	tCloseScreen();
 	return testsDone();
 }

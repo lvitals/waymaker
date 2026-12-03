@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#include "prefs.h"
 #include "termview.h"
 
 #include <signal.h>
@@ -174,6 +175,7 @@ static void loadDefaults(TermConfig *cfg, const char **title)
 		if ((s = defString(ud, TVActionNames[i])) != NULL)
 			cfg->keys[i] = s;
 	defInt(ud, "saveLines", &cfg->saveLines);
+	defBool(ud, "unlimitedScrollback", &cfg->unlimitedScrollback);
 	defInt(ud, "internalBorder", &cfg->border);
 	defInt(ud, "cursorBlinkTime", &cfg->cursorBlinkTime);
 	defInt(ud, "wheelScrollLines", &cfg->wheelScrollLines);
@@ -236,6 +238,8 @@ static void printConfig(const TermConfig *cfg, const char *title)
 	       cfg->cursorBlinkTime > 0 ? cfg->cursorBlinkTime : 500);
 	printf("  visualBell = %s;\n", cfg->visualBell ? "YES" : "NO");
 	printf("  saveLines = %d;\n", cfg->saveLines);
+	printf("  unlimitedScrollback = %s;   /* YES: every line kept, saveLines ignored */\n",
+	       cfg->unlimitedScrollback ? "YES" : "NO");
 	printf("  scrollBar = %s;\n  scrollBar_right = %s;\n", cfg->scrollBar ? "YES" : "NO",
 	       cfg->scrollBarRight ? "YES" : "NO");
 	printf("  scrollBarPinned = %s;   /* NO: over the text, faded in at the edge; YES: its own column */\n",
@@ -366,6 +370,7 @@ static void parseArgs(int argc, char **argv, TermConfig *cfg, const char **title
 			}
 		} else if (strcmp(o, "sl") == 0) {
 			cfg->saveLines = atoi(needArg(argc, argv, i++));
+			cfg->unlimitedScrollback = False;	/* a length given wins */
 		} else if (strcmp(o, "b") == 0) {
 			cfg->border = atoi(needArg(argc, argv, i++));
 		} else if (strcmp(o, "T") == 0 || strcmp(o, "title") == 0) {
@@ -422,11 +427,18 @@ static void titleChanged(TermView *tv, const char *title, void *data)
 	WMSetWindowMiniwindowTitle(win, title && *title ? title : "wterm");
 }
 
+/* Preferences... in the menu: the configuration this window started with, edited */
+static TermConfig config;
+
+static void openPreferences(TermView *tv, void *data)
+{
+	PrefsShow(data, tv, &config);
+}
+
 extern const WMCatalog WTermCatalogs[];
 
 int main(int argc, char **argv)
 {
-	TermConfig cfg;
 	const char *title = NULL;
 	WMScreen *scr;
 	WMWindow *win;
@@ -434,38 +446,38 @@ int main(int argc, char **argv)
 	unsigned w, h;
 
 	WMAddCatalogs(WTermCatalogs);	/* the texts in the language of the session */
-	memset(&cfg, 0, sizeof(cfg));
-	cfg.cols = 100;
-	cfg.rows = 30;
-	cfg.saveLines = 1000;
-	cfg.scrollBar = True;
-	cfg.scrollTtyOutput = False;
-	cfg.scrollTtyKeypress = True;
-	cfg.border = 2;
-	cfg.boldIsBright = True;
-	cfg.strongQuotes = True;
-	cfg.scrollBarAutoHide = True;
-	cfg.scrollBarRight = True;	/* as GNOME terminals */
+	memset(&config, 0, sizeof(config));
+	config.cols = 100;
+	config.rows = 30;
+	config.saveLines = 1000;
+	config.scrollBar = True;
+	config.scrollTtyOutput = False;
+	config.scrollTtyKeypress = True;
+	config.border = 2;
+	config.boldIsBright = True;
+	config.strongQuotes = True;
+	config.scrollBarAutoHide = True;
+	config.scrollBarRight = True;	/* as GNOME terminals */
 
 	WMInitializeApplication("WTerm", &argc, argv);
 	/* the app_id: the name of wterm.desktop, so desktops show its icon and stop the busy cursor */
 	WMSetApplicationID("wterm");
-	loadDefaults(&cfg, &title);
-	parseArgs(argc, argv, &cfg, &title);
+	loadDefaults(&config, &title);
+	parseArgs(argc, argv, &config, &title);
 	if (printOnly) {
-		printConfig(&cfg, title);
+		printConfig(&config, title);
 		return 0;
 	}
-	if (cfg.cwd && cfg.cwd[0] == '~' && getenv("HOME")) {
+	if (config.cwd && config.cwd[0] == '~' && getenv("HOME")) {
 		static char dir[4096];
 
-		snprintf(dir, sizeof(dir), "%s%s", getenv("HOME"), cfg.cwd + 1);
-		cfg.cwd = dir;
+		snprintf(dir, sizeof(dir), "%s%s", getenv("HOME"), config.cwd + 1);
+		config.cwd = dir;
 	}
-	if (cfg.saveLines < 0)
-		cfg.saveLines = 0;
-	if (cfg.border < 0)
-		cfg.border = 0;
+	if (config.saveLines < 0)
+		config.saveLines = 0;
+	if (config.border < 0)
+		config.border = 0;
 
 	signal(SIGPIPE, SIG_IGN);
 	scr = WMOpenScreen(NULL);
@@ -476,8 +488,8 @@ int main(int argc, char **argv)
 
 	win = WMCreateWindow(scr, "wterm");
 	WMSetWindowCloseAction(win, closeWindow, NULL);
-	tv = TVCreate(win, &cfg);
-	TVSizeForCells(tv, cfg.cols, cfg.rows, &w, &h);
+	tv = TVCreate(win, &config);
+	TVSizeForCells(tv, config.cols, config.rows, &w, &h);
 	WMResizeWidget(win, w, h);
 	WMSetViewExpandsToParent(TVView(tv), 0, 0, 0, 0);
 	setGeometryHints(tv, win);
@@ -493,6 +505,7 @@ int main(int argc, char **argv)
 	WMMapView(TVView(tv));
 	WMMapWidget(win);
 	WMSetFocusToView(TVView(tv));
+	TVSetPreferencesAction(tv, openPreferences, scr);
 	WMScreenMainLoop(scr);
 	return 0;
 }

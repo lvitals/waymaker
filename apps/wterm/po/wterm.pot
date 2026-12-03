@@ -28,6 +28,93 @@ msgstr ""
 msgid "wterm: cannot create a pseudo terminal\n"
 msgstr ""
 
+msgid "Block"
+msgstr ""
+
+msgid "Underline"
+msgstr ""
+
+msgid "Bar"
+msgstr ""
+
+msgid "Right"
+msgstr ""
+
+msgid "Left"
+msgstr ""
+
+msgid "WTerm Preferences"
+msgstr ""
+
+msgid "Text"
+msgstr ""
+
+msgid "Font"
+msgstr ""
+
+msgid "Default"
+msgstr ""
+
+msgid "Bold text in bright colors"
+msgstr ""
+
+msgid "Thick quotation marks"
+msgstr ""
+
+msgid "Cursor"
+msgstr ""
+
+msgid "Shape"
+msgstr ""
+
+msgid "Blinking"
+msgstr ""
+
+msgid "Flash the window instead of beeping"
+msgstr ""
+
+msgid "Scrolling"
+msgstr ""
+
+msgid "Scroll bar"
+msgstr ""
+
+msgid "Position"
+msgstr ""
+
+msgid "Style"
+msgstr ""
+
+msgid "In its own column (else over the text)"
+msgstr ""
+
+msgid "Scroll to the bottom on output"
+msgstr ""
+
+msgid "Scroll to the bottom on a key press"
+msgstr ""
+
+msgid "Unlimited scrollback"
+msgstr ""
+
+msgid "Scrollback lines"
+msgstr ""
+
+msgid "Colors"
+msgstr ""
+
+msgid "Background"
+msgstr ""
+
+msgid "Palette"
+msgstr ""
+
+msgid "Default Colors"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
 msgid "Copy"
 msgstr ""
 
@@ -35,4 +122,7 @@ msgid "Paste"
 msgstr ""
 
 msgid "Select All"
+msgstr ""
+
+msgid "Preferences..."
 msgstr ""

@@ -43,3 +43,93 @@ msgstr "Pegar"
 
 msgid "Select All"
 msgstr "Seleccionar todo"
+
+msgid "Preferences..."
+msgstr "Preferencias..."
+
+msgid "WTerm Preferences"
+msgstr "Preferencias de WTerm"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Font"
+msgstr "Fuente"
+
+msgid "Default"
+msgstr "Predeterminada"
+
+msgid "Bold text in bright colors"
+msgstr "Texto en negrita con colores brillantes"
+
+msgid "Thick quotation marks"
+msgstr "Comillas gruesas"
+
+msgid "Colors"
+msgstr "Colores"
+
+msgid "Background"
+msgstr "Fondo"
+
+msgid "Cursor"
+msgstr "Cursor"
+
+msgid "Palette"
+msgstr "Paleta"
+
+msgid "Default Colors"
+msgstr "Colores predeterminados"
+
+msgid "Shape"
+msgstr "Forma"
+
+msgid "Block"
+msgstr "Bloque"
+
+msgid "Underline"
+msgstr "Subrayado"
+
+msgid "Bar"
+msgstr "Barra"
+
+msgid "Blinking"
+msgstr "Parpadeante"
+
+msgid "Flash the window instead of beeping"
+msgstr "Destellar la ventana en lugar de pitar"
+
+msgid "Scrolling"
+msgstr "Desplazamiento"
+
+msgid "Scroll bar"
+msgstr "Barra de desplazamiento"
+
+msgid "Position"
+msgstr "Posición"
+
+msgid "Right"
+msgstr "Derecha"
+
+msgid "Left"
+msgstr "Izquierda"
+
+msgid "Style"
+msgstr "Estilo"
+
+msgid "In its own column (else over the text)"
+msgstr "En su propia columna (si no, sobre el texto)"
+
+msgid "Scroll to the bottom on output"
+msgstr "Ir al final con la salida"
+
+msgid "Scroll to the bottom on a key press"
+msgstr "Ir al final al pulsar una tecla"
+
+msgid "Unlimited scrollback"
+msgstr "Historial ilimitado"
+
+msgid "Scrollback lines"
+msgstr "Líneas de historial"
+
+msgid "Close"
+msgstr "Cerrar"

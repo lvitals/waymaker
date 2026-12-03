@@ -33,6 +33,13 @@ accepted), `-fg`, `-bg`, `-cr`, `-color0`…`-color15`, `-sl`, `-sb/+sb`,
 
 ## Configuration
 
+Preferences... at the end of the menu of the right button opens a window
+for the font, the colors (text, background, cursor, the 16 of the palette),
+the cursor, the bell and the scroll bar. Each change shows at once in the
+terminal and is written to the WTerm file below, so the next windows start
+with it; Default takes the key out of the file. The scrollback length
+(or Unlimited scrollback) counts for the next windows only. Writing the file drops its comments.
+
 Everything is set in `$XDG_CONFIG_HOME/waymaker/WTerm` (default
 `~/.config/waymaker/WTerm`), then `/etc/xdg/waymaker/WTerm`, in the property
 list format of Window Maker (`/* comments */` allowed). Start from the
@@ -62,6 +69,7 @@ wterm -print-config > ~/.config/waymaker/WTerm
 | `cursorBlink`, `cursorBlinkTime` | `NO`, `500` | blinking and its period in ms |
 | `visualBell` | `NO` | flash instead of beeping |
 | `saveLines` | `1000` | scrollback lines |
+| `unlimitedScrollback` | `NO` | keep every line (`saveLines` ignored) |
 | `scrollBar`, `scrollBar_right` | `YES`, `YES` | have one; on the right |
 | `scrollBarPinned` | `NO` | `NO`: drawn over the text without taking space, hidden, faded in when the pointer reaches the edge, faded out after; a thin line shows the position as the pointer moves over the text or it scrolls; `YES`: its own column, as rxvt-unicode |
 | `scrollBarWidth` | `14` (`10` macos, `20` pinned) | pixels; the NeXTSTEP knob needs at least 14 to keep its shape |
@@ -113,7 +121,7 @@ The title bar buttons are shared by every libwings application; see
 | Action | Binding |
 |---|---|
 | select | drag with button 1; double click: word; triple click: line |
-| menu: Copy (with text selected), Paste, Select All | button 3 (Shift+button 3 when a program takes the mouse) |
+| menu: Copy (with text selected), Paste, Select All, Preferences... | button 3 (Shift+button 3 when a program takes the mouse) |
 | extend the selection | Shift+button 1, Shift+button 3 |
 | select all | Ctrl+Shift+A, or the menu |
 | paste PRIMARY | button 2, Shift+Insert |
@@ -139,6 +147,7 @@ copied elsewhere.
 
 ```
 main.c        options and defaults, the window
+prefs.c       the Preferences window
 termview.c    the widget: painting, keys, mouse, selections, scrollback
 vt.c, vt.h    the emulator (no toolkit code; tested alone)
 wcwidth.c     character widths (Unicode 15 wide and zero width ranges)

@@ -43,3 +43,93 @@ msgstr "Coller"
 
 msgid "Select All"
 msgstr "Tout sélectionner"
+
+msgid "Preferences..."
+msgstr "Préférences..."
+
+msgid "WTerm Preferences"
+msgstr "Préférences de WTerm"
+
+msgid "Text"
+msgstr "Texte"
+
+msgid "Font"
+msgstr "Police"
+
+msgid "Default"
+msgstr "Par défaut"
+
+msgid "Bold text in bright colors"
+msgstr "Texte gras en couleurs vives"
+
+msgid "Thick quotation marks"
+msgstr "Guillemets épais"
+
+msgid "Colors"
+msgstr "Couleurs"
+
+msgid "Background"
+msgstr "Fond"
+
+msgid "Cursor"
+msgstr "Curseur"
+
+msgid "Palette"
+msgstr "Palette"
+
+msgid "Default Colors"
+msgstr "Couleurs par défaut"
+
+msgid "Shape"
+msgstr "Forme"
+
+msgid "Block"
+msgstr "Bloc"
+
+msgid "Underline"
+msgstr "Soulignement"
+
+msgid "Bar"
+msgstr "Barre"
+
+msgid "Blinking"
+msgstr "Clignotant"
+
+msgid "Flash the window instead of beeping"
+msgstr "Faire clignoter la fenêtre au lieu de biper"
+
+msgid "Scrolling"
+msgstr "Défilement"
+
+msgid "Scroll bar"
+msgstr "Barre de défilement"
+
+msgid "Position"
+msgstr "Position"
+
+msgid "Right"
+msgstr "Droite"
+
+msgid "Left"
+msgstr "Gauche"
+
+msgid "Style"
+msgstr "Style"
+
+msgid "In its own column (else over the text)"
+msgstr "Dans sa propre colonne (sinon sur le texte)"
+
+msgid "Scroll to the bottom on output"
+msgstr "Aller en bas à chaque sortie"
+
+msgid "Scroll to the bottom on a key press"
+msgstr "Aller en bas à chaque touche"
+
+msgid "Unlimited scrollback"
+msgstr "Historique illimité"
+
+msgid "Scrollback lines"
+msgstr "Lignes d'historique"
+
+msgid "Close"
+msgstr "Fermer"

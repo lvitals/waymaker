@@ -28,6 +28,7 @@ typedef struct {
 	const char *colors[16];	/* palette 0-15 */
 	const char *foreground, *background, *cursorColor;
 	int saveLines;
+	Bool unlimitedScrollback;	/* saveLines ignored: every line kept */
 	Bool scrollBar, scrollBarRight;
 	Bool scrollBarAutoHide;	/* pinned: shown only when there is scrollback to scroll */
 	Bool scrollBarPinned;	/* takes its own space; otherwise drawn over the text, faded in */
@@ -70,6 +71,10 @@ void TVSetResizeAction(TermView *tv, void (*action)(TermView *tv, unsigned width
 /* receives title changes */
 void TVSetTitleAction(TermView *tv, void (*action)(TermView *tv, const char *title, void *data),
 		      void *data);
+/* another configuration while it runs: font, colors, cursor, bell, scroll bar (the window keeps its size) */
+void TVApplyConfig(TermView *tv, const TermConfig *cfg);
+/* adds Preferences... at the end of the right button's menu, after a separator */
+void TVSetPreferencesAction(TermView *tv, void (*action)(TermView *tv, void *data), void *data);
 WMView *TVView(TermView *tv);
 /* the emulator (for inspection) */
 struct VT *TVTerminal(TermView *tv);

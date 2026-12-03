@@ -38,6 +38,7 @@ struct TermView {
 	TermConfig cfg;
 
 	WMFont *baseFont;	/* as configured */
+	char *fontName;	/* its name in the configuration (NULL: the system monospace) */
 	WMFont *fonts[4];	/* regular, bold, italic, bold italic at the current size */
 	int fontSize, defaultFontSize;
 	void (*resizeAction)(TermView *, unsigned, unsigned, void *);
@@ -72,7 +73,9 @@ struct TermView {
 	int clickCount;
 	char *selectionText;
 	WMArray *pastedFiles;	/* the images pasted: files removed with the terminal */
-	WMMenu *menu;	/* the right button's: Copy (with a selection), Paste, Select All */
+	WMMenu *menu;	/* the right button's: Copy (with a selection), Paste, Select All, Preferences */
+	void (*prefsAction)(TermView *, void *);
+	void *prefsData;
 
 	Bool focused, cursorOn, visualFlash;
 	Bool scrollerShown;
@@ -177,13 +180,14 @@ static WMColor *namedColor(WMScreen *scr, const char *name, const char *fallback
 	return c;
 }
 
-static void makePalette(TermView *tv)
+/* the colors of a configuration; the strings are read here, never kept */
+static void makePalette(TermView *tv, const TermConfig *cfg)
 {
 	WMScreen *scr = tv->scr;
 	int i;
 
 	for (i = 0; i < 16; i++)
-		tv->palette[i] = namedColor(scr, tv->cfg.colors[i], TVDefaultColors[i]);
+		tv->palette[i] = namedColor(scr, cfg->colors[i], TVDefaultColors[i]);
 	/* the xterm 6x6x6 cube and gray ramp */
 	for (i = 16; i < 232; i++) {
 		static const int level[6] = { 0, 95, 135, 175, 215, 255 };
@@ -199,9 +203,27 @@ static void makePalette(TermView *tv)
 		tv->palette[i] = WMCreateRGBColor(scr, (unsigned short)(v * 257), (unsigned short)(v * 257),
 						  (unsigned short)(v * 257), True);
 	}
-	tv->fg = namedColor(scr, tv->cfg.foreground, "#e5e5e5");
-	tv->bg = namedColor(scr, tv->cfg.background, "black");
-	tv->cursorColor = tv->cfg.cursorColor ? namedColor(scr, tv->cfg.cursorColor, "#e5e5e5") : NULL;
+	tv->fg = namedColor(scr, cfg->foreground, "#e5e5e5");
+	tv->bg = namedColor(scr, cfg->background, "black");
+	tv->cursorColor = cfg->cursorColor ? namedColor(scr, cfg->cursorColor, "#e5e5e5") : NULL;
+	tv->hlBg = cfg->highlightColor ? WMCreateNamedColor(scr, cfg->highlightColor, True) : NULL;
+	tv->hlFg = cfg->highlightTextColor ? WMCreateNamedColor(scr, cfg->highlightTextColor, True) : NULL;
+}
+
+static void releasePalette(TermView *tv)
+{
+	int i;
+
+	for (i = 0; i < 256; i++) {
+		WMReleaseColor(tv->palette[i]);
+		tv->palette[i] = NULL;
+	}
+	WMReleaseColor(tv->fg);
+	WMReleaseColor(tv->bg);
+	WMReleaseColor(tv->cursorColor);
+	WMReleaseColor(tv->hlBg);
+	WMReleaseColor(tv->hlFg);
+	tv->fg = tv->bg = tv->cursorColor = tv->hlBg = tv->hlFg = NULL;
 }
 
 static WMColor *colorOf(TermView *tv, uint32_t c, Bool isFg)
@@ -974,6 +996,21 @@ static void menuSelectAll(WMWidget *self, void *data)
 	selectAll(data);
 }
 
+static void menuPreferences(WMWidget *self, void *data)
+{
+	TermView *tv = data;
+
+	(void)self;
+	if (tv->prefsAction)
+		tv->prefsAction(tv, tv->prefsData);
+}
+
+void TVSetPreferencesAction(TermView *tv, void (*action)(TermView *tv, void *data), void *data)
+{
+	tv->prefsAction = action;
+	tv->prefsData = data;
+}
+
 /* made each time it opens: Copy only with text selected */
 static void fillMenu(WMMenu *menu, void *data)
 {
@@ -989,6 +1026,11 @@ static void fillMenu(WMMenu *menu, void *data)
 	WMSetMenuItemIconName(menu, item, "edit-paste");
 	item = WMAddMenuItem(menu, _("Select All"), menuSelectAll, tv);
 	WMSetMenuItemIconName(menu, item, "edit-select-all");
+	if (tv->prefsAction) {
+		WMAddMenuSeparator(menu);
+		item = WMAddMenuItem(menu, _("Preferences..."), menuPreferences, tv);
+		WMSetMenuItemIconName(menu, item, "preferences-system");
+	}
 }
 
 /* at the pointer, x and y in the text view */
@@ -1756,18 +1798,13 @@ static void handleDestroy(WMEvent *ev, void *data)
 		WMDeleteTimerHandler(tv->flashTimer);
 	WMRemoveNotificationObserver(tv);
 	vt_free(tv->vt);
-	for (i = 0; i < 256; i++)
-		WMReleaseColor(tv->palette[i]);
+	releasePalette(tv);
 	for (i = 0; i < RGB_CACHE; i++)
 		WMReleaseColor(tv->rgbCache[i].color);
-	WMReleaseColor(tv->fg);
-	WMReleaseColor(tv->bg);
-	WMReleaseColor(tv->cursorColor);
-	WMReleaseColor(tv->hlBg);
-	WMReleaseColor(tv->hlFg);
 	for (i = 0; i < 4; i++)
 		WMReleaseFont(tv->fonts[i]);
 	WMReleaseFont(tv->baseFont);
+	wfree(tv->fontName);
 	if (tv->menu)
 		WMDestroyMenu(tv->menu);
 	wfree(tv->selectionText);
@@ -1777,6 +1814,117 @@ static void handleDestroy(WMEvent *ev, void *data)
 		WMFreeArray(tv->pastedFiles);
 	}
 	free(tv);
+}
+
+/* the scroll bar as configured (none without scrollBar) */
+static void makeScroller(TermView *tv)
+{
+	WMScreen *scr = tv->scr;
+	WMColor *trough, *knob;
+
+	tv->scrollerShown = False;
+	if (!tv->cfg.scrollBar)
+		return;
+	tv->scroller = WMCreateScroller(tv);
+	WMSetScrollerArrowsPosition(tv->scroller, WSAMinEnd);
+	if (tv->cfg.scrollStyle)
+		WMSetScrollerStyle(tv->scroller, strcmp(tv->cfg.scrollStyle, "macos") == 0 ? WSMacStyle : WSNeXTStepStyle);
+	WMSetScrollerAction(tv->scroller, scrollerAction, tv);
+	WMSetScrollerThickness(tv->scroller, scrollBarWidth(tv));
+	/* a dark trough so the knob stands out; both configurable */
+	trough = namedColor(scr, tv->cfg.troughColor, "#555555");
+	knob = tv->cfg.scrollColor ? WMCreateNamedColor(scr, tv->cfg.scrollColor, True) : NULL;
+	WMSetScrollerColors(tv->scroller, trough, knob);
+	WMReleaseColor(trough);
+	WMReleaseColor(knob);
+	if (!tv->cfg.scrollBarPinned) {
+		/* over the text, hidden until the pointer reaches the edge or the text scrolls */
+		WMSetScrollerOverlay(tv->scroller, True);
+		WMSetScrollerFadeTimes(tv->scroller, tv->cfg.scrollBarFadeTime > 0 ? tv->cfg.scrollBarFadeTime : 150,
+				       tv->cfg.scrollBarHideDelay > 0 ? tv->cfg.scrollBarHideDelay : 800);
+		WMMapWidget(tv->scroller);
+		tv->scrollerShown = True;
+	} else if (!tv->cfg.scrollBarAutoHide) {
+		/* pinned; with scrollBarAutoHide it appears with the first scrollback line */
+		WMMapWidget(tv->scroller);
+		tv->scrollerShown = True;
+	}
+}
+
+static Bool sameString(const char *a, const char *b)
+{
+	return a == b || (a && b && strcmp(a, b) == 0);
+}
+
+/*
+ * Another configuration for a terminal that runs (the Preferences panel):
+ * the font, the colors, the cursor, the bell and the scroll bar change at
+ * once; the window keeps its size and holds more or fewer cells. What only
+ * matters at the start (the program, the size in cells, the scrollback
+ * length) stays. No string of cfg is kept but the scroll bar's colors.
+ */
+void TVApplyConfig(TermView *tv, const TermConfig *cfg)
+{
+	TermConfig old = tv->cfg;
+	Bool fontChanged = !sameString(cfg->font, tv->fontName);
+	Bool scrollerChanged;
+	unsigned w, h;
+
+	tv->cfg.boldIsBright = cfg->boldIsBright;
+	tv->cfg.strongQuotes = cfg->strongQuotes;
+	tv->cfg.cursorShape = cfg->cursorShape;
+	tv->cfg.cursorBlink = cfg->cursorBlink;
+	tv->cfg.cursorBlinkTime = cfg->cursorBlinkTime > 0 ? cfg->cursorBlinkTime : BLINK_TIME;
+	tv->cfg.visualBell = cfg->visualBell;
+	tv->cfg.scrollTtyOutput = cfg->scrollTtyOutput;
+	tv->cfg.scrollTtyKeypress = cfg->scrollTtyKeypress;
+	tv->cfg.wheelScrollLines = cfg->wheelScrollLines > 0 ? cfg->wheelScrollLines : 3;
+	tv->cfg.border = cfg->border >= 0 ? cfg->border : 0;
+	tv->cfg.scrollBar = cfg->scrollBar;
+	tv->cfg.scrollBarRight = cfg->scrollBarRight;
+	tv->cfg.scrollBarPinned = cfg->scrollBarPinned;
+	tv->cfg.scrollBarAutoHide = cfg->scrollBarAutoHide;
+	tv->cfg.scrollBarWidth = cfg->scrollBarWidth;
+	tv->cfg.scrollStyle = cfg->scrollStyle && strcmp(cfg->scrollStyle, "macos") == 0 ? "macos" :
+		cfg->scrollStyle ? "nextstep" : NULL;
+	scrollerChanged = old.scrollBar != tv->cfg.scrollBar || old.scrollBarPinned != tv->cfg.scrollBarPinned ||
+		old.scrollBarAutoHide != tv->cfg.scrollBarAutoHide || old.scrollBarWidth != tv->cfg.scrollBarWidth ||
+		!sameString(old.scrollStyle, tv->cfg.scrollStyle);
+
+	WMSetStrongQuotes(tv->scr, cfg->strongQuotes ? WMStrongQuotesAll : WMStrongQuotesOff);
+	releasePalette(tv);
+	makePalette(tv, cfg);
+
+	if (fontChanged) {
+		WMFont *base = WMCreateFont(tv->scr, cfg->font ? cfg->font : "monospace:pixelsize=15");
+
+		if (base) {
+			WMReleaseFont(tv->baseFont);
+			tv->baseFont = base;
+			tv->defaultFontSize = WMFontPixelSize(base);
+			tv->fontSize = 0;
+		}
+		wfree(tv->fontName);
+		tv->fontName = cfg->font ? wstrdup(cfg->font) : NULL;
+	}
+	/* a font of its own makes the zoom start again from its size */
+	if (fontChanged || old.border != tv->cfg.border || old.strongQuotes != tv->cfg.strongQuotes)
+		setFonts(tv, fontChanged ? tv->defaultFontSize : tv->fontSize);
+
+	if (scrollerChanged && tv->scroller) {
+		WMDestroyWidget(tv->scroller);
+		tv->scroller = NULL;
+	}
+	if (scrollerChanged)
+		makeScroller(tv);
+	/* the size hints follow the cells; the window keeps its size */
+	TVSizeForCells(tv, vt_cols(tv->vt), vt_rows(tv->vt), &w, &h);
+	if (tv->resizeAction)
+		tv->resizeAction(tv, w, h, tv->resizeData);
+	layout(tv);
+	updateScroller(tv);
+	restartBlink(tv);
+	WMRedisplayView(tv->view);
 }
 
 TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
@@ -1793,6 +1941,7 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	/* the quote marks readable in whatever font the terminal shows (before its fonts draw) */
 	WMSetStrongQuotes(scr, cfg->strongQuotes ? WMStrongQuotesAll : WMStrongQuotesOff);
 	tv->cfg = *cfg;
+	tv->cfg.scrollStyle = cfg->scrollStyle && strcmp(cfg->scrollStyle, "macos") == 0 ? "macos" : cfg->scrollStyle ? "nextstep" : NULL;
 	if (tv->cfg.wheelScrollLines <= 0)
 		tv->cfg.wheelScrollLines = 3;
 	if (tv->cfg.cursorBlinkTime <= 0)
@@ -1810,6 +1959,8 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 
 	/* the system monospace font (the built-in FreeMono when none is installed) */
 	tv->baseFont = WMCreateFont(scr, cfg->font ? cfg->font : "monospace:pixelsize=15");
+	tv->fontName = cfg->font ? wstrdup(cfg->font) : NULL;
+	tv->cfg.font = NULL;	/* fontName is kept instead */
 	if (tv->baseFont == NULL)
 		tv->baseFont = WMMonospaceFontOfSize(scr, 14);
 	tv->defaultFontSize = WMFontPixelSize(tv->baseFont);
@@ -1821,12 +1972,9 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	cb.title = onTitle;
 	cb.bell = onBell;
 	cb.clipboard = onClipboard;
-	tv->vt = vt_new(cfg->cols > 0 ? cfg->cols : 80, cfg->rows > 0 ? cfg->rows : 24, cfg->saveLines, &cb);
-	makePalette(tv);
-	if (cfg->highlightColor)
-		tv->hlBg = WMCreateNamedColor(scr, cfg->highlightColor, True);
-	if (cfg->highlightTextColor)
-		tv->hlFg = WMCreateNamedColor(scr, cfg->highlightTextColor, True);
+	tv->vt = vt_new(cfg->cols > 0 ? cfg->cols : 80, cfg->rows > 0 ? cfg->rows : 24,
+			 cfg->unlimitedScrollback ? -1 : cfg->saveLines, &cb);
+	makePalette(tv, cfg);
 
 	tv->view = WMCreateView(WMWidgetView(parent), tv);
 	WMSetViewAcceptsFocus(tv->view, True);
@@ -1840,36 +1988,7 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	WMSetViewTransparent(tv->textView, True);
 	WMSetWidgetCursor(tv, WCText);
 	WMMapView(tv->textView);
-	if (cfg->scrollBar) {
-		tv->scroller = WMCreateScroller(tv);
-		WMSetScrollerArrowsPosition(tv->scroller, WSAMinEnd);
-		if (cfg->scrollStyle)
-			WMSetScrollerStyle(tv->scroller, strcmp(cfg->scrollStyle, "macos") == 0 ? WSMacStyle :
-					   WSNeXTStepStyle);
-		WMSetScrollerAction(tv->scroller, scrollerAction, tv);
-		WMSetScrollerThickness(tv->scroller, scrollBarWidth(tv));
-		{
-			/* a dark trough so the knob stands out; both configurable */
-			WMColor *trough = namedColor(scr, cfg->troughColor, "#555555");
-			WMColor *knob = cfg->scrollColor ? WMCreateNamedColor(scr, cfg->scrollColor, True) : NULL;
-
-			WMSetScrollerColors(tv->scroller, trough, knob);
-			WMReleaseColor(trough);
-			WMReleaseColor(knob);
-		}
-		if (!cfg->scrollBarPinned) {
-			/* over the text, hidden until the pointer reaches the edge or the text scrolls */
-			WMSetScrollerOverlay(tv->scroller, True);
-			WMSetScrollerFadeTimes(tv->scroller, cfg->scrollBarFadeTime > 0 ? cfg->scrollBarFadeTime : 150,
-					       cfg->scrollBarHideDelay > 0 ? cfg->scrollBarHideDelay : 800);
-			WMMapWidget(tv->scroller);
-			tv->scrollerShown = True;
-		} else if (!cfg->scrollBarAutoHide) {
-			/* pinned; with scrollBarAutoHide it appears with the first scrollback line */
-			WMMapWidget(tv->scroller);
-			tv->scrollerShown = True;
-		}
-	}
+	makeScroller(tv);
 	WMCreateEventHandler(tv->view, KeyPressMask, handleKey, tv);
 	WMCreateEventHandler(tv->view, FocusChangeMask, handleFocus, tv);
 	WMCreateEventHandler(tv->view, StructureNotifyMask, handleDestroy, tv);

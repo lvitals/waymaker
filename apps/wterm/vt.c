@@ -5,12 +5,14 @@
  */
 #include "vt.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define MAX_PARAMS 32
 #define OSC_START 4096
+#define SB_START 1024	/* the first room of an unlimited scrollback, doubled as it fills */
 #define MAX_OSC (1u << 20)	/* the clipboard's base64: some 768 KiB of text */
 
 enum {
@@ -42,6 +44,7 @@ struct VT {
 
 	VTLine *sb;	/* scrollback ring */
 	int sbCap, sbCount, sbHead;
+	int sbUnlimited;	/* grows instead of dropping its oldest line (sbHead stays 0) */
 
 	int x, y, wrapNext;
 	uint32_t fg, bg;
@@ -163,11 +166,32 @@ static void dirty(VT *vt, int y)
 		vt->screen[y].dirty = 1;
 }
 
+/* unlimited: room for at least need lines, the oldest first (sbHead 0) */
+static void growScrollback(VT *vt, int need)
+{
+	VTLine *sb;
+	int cap = vt->sbCap > 0 ? vt->sbCap : SB_START, i;
+
+	if (need <= vt->sbCap)
+		return;
+	while (cap < need)
+		cap = cap > INT_MAX / 2 ? INT_MAX : cap * 2;
+	sb = xmalloc(sizeof(VTLine) * (size_t)cap);
+	for (i = 0; i < vt->sbCount; i++)
+		sb[i] = vt->sb[(vt->sbHead + i) % vt->sbCap];
+	free(vt->sb);
+	vt->sb = sb;
+	vt->sbCap = cap;
+	vt->sbHead = 0;
+}
+
 /* pushes a copy of a screen line into the scrollback */
 static void pushScrollback(VT *vt, VTLine *line)
 {
 	VTLine *slot;
 
+	if (vt->sbUnlimited && vt->sbCount == vt->sbCap && vt->sbCount < INT_MAX)
+		growScrollback(vt, vt->sbCount + 1);
 	if (vt->sbCap == 0)
 		return;
 	if (vt->sbCount < vt->sbCap) {
@@ -302,7 +326,8 @@ VT *vt_new(int cols, int rows, int saveLines, const VTCallbacks *cb)
 	vt->altScreen = newScreen(cols, rows);
 	vt->screen = vt->mainScreen;
 	vt->tabs = xmalloc((size_t)cols);
-	vt->sbCap = saveLines > 0 ? saveLines : 0;
+	vt->sbUnlimited = saveLines < 0;
+	vt->sbCap = saveLines > 0 ? saveLines : vt->sbUnlimited ? SB_START : 0;
 	vt->sb = vt->sbCap ? xmalloc(sizeof(VTLine) * (size_t)vt->sbCap) : NULL;
 	vt->oscCap = OSC_START;
 	vt->osc = xmalloc(vt->oscCap + 1);
@@ -611,6 +636,8 @@ static void reflowMain(VT *vt, int cols, int rows)
 	}
 	vt->sbHead = 0;
 	vt->sbCount = 0;
+	if (vt->sbUnlimited)
+		growScrollback(vt, start);
 	for (i = (start > vt->sbCap ? start - vt->sbCap : 0); i < start; i++) {
 		vt->sb[vt->sbCount++] = out.rows[i];
 		out.rows[i].cells = NULL;

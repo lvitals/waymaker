@@ -69,6 +69,7 @@ typedef struct {
 	void (*clipboard)(void *data, char which, const char *text, size_t len);
 } VTCallbacks;
 
+/* saveLines: the scrollback's length; 0 none, negative unlimited (it grows as long as memory lasts) */
 VT *vt_new(int cols, int rows, int saveLines, const VTCallbacks *cb);
 void vt_free(VT *vt);
 void vt_resize(VT *vt, int cols, int rows);

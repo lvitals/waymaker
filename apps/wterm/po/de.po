@@ -43,3 +43,93 @@ msgstr "Einfügen"
 
 msgid "Select All"
 msgstr "Alles auswählen"
+
+msgid "Preferences..."
+msgstr "Einstellungen..."
+
+msgid "WTerm Preferences"
+msgstr "WTerm-Einstellungen"
+
+msgid "Text"
+msgstr "Text"
+
+msgid "Font"
+msgstr "Schrift"
+
+msgid "Default"
+msgstr "Standard"
+
+msgid "Bold text in bright colors"
+msgstr "Fetter Text in hellen Farben"
+
+msgid "Thick quotation marks"
+msgstr "Dicke Anführungszeichen"
+
+msgid "Colors"
+msgstr "Farben"
+
+msgid "Background"
+msgstr "Hintergrund"
+
+msgid "Cursor"
+msgstr "Cursor"
+
+msgid "Palette"
+msgstr "Palette"
+
+msgid "Default Colors"
+msgstr "Standardfarben"
+
+msgid "Shape"
+msgstr "Form"
+
+msgid "Block"
+msgstr "Block"
+
+msgid "Underline"
+msgstr "Unterstrich"
+
+msgid "Bar"
+msgstr "Balken"
+
+msgid "Blinking"
+msgstr "Blinkend"
+
+msgid "Flash the window instead of beeping"
+msgstr "Fenster aufblitzen statt Signalton"
+
+msgid "Scrolling"
+msgstr "Bildlauf"
+
+msgid "Scroll bar"
+msgstr "Bildlaufleiste"
+
+msgid "Position"
+msgstr "Position"
+
+msgid "Right"
+msgstr "Rechts"
+
+msgid "Left"
+msgstr "Links"
+
+msgid "Style"
+msgstr "Stil"
+
+msgid "In its own column (else over the text)"
+msgstr "In eigener Spalte (sonst über dem Text)"
+
+msgid "Scroll to the bottom on output"
+msgstr "Bei Ausgabe nach unten springen"
+
+msgid "Scroll to the bottom on a key press"
+msgstr "Bei Tastendruck nach unten springen"
+
+msgid "Unlimited scrollback"
+msgstr "Unbegrenzter Verlauf"
+
+msgid "Scrollback lines"
+msgstr "Zeilen im Verlauf"
+
+msgid "Close"
+msgstr "Schließen"

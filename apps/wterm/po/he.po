@@ -43,3 +43,93 @@ msgstr "הדבקה"
 
 msgid "Select All"
 msgstr "בחירת הכול"
+
+msgid "Preferences..."
+msgstr "העדפות..."
+
+msgid "WTerm Preferences"
+msgstr "העדפות WTerm"
+
+msgid "Text"
+msgstr "טקסט"
+
+msgid "Font"
+msgstr "גופן"
+
+msgid "Default"
+msgstr "ברירת מחדל"
+
+msgid "Bold text in bright colors"
+msgstr "טקסט מודגש בצבעים בהירים"
+
+msgid "Thick quotation marks"
+msgstr "מירכאות עבות"
+
+msgid "Colors"
+msgstr "צבעים"
+
+msgid "Background"
+msgstr "רקע"
+
+msgid "Cursor"
+msgstr "סמן"
+
+msgid "Palette"
+msgstr "לוח צבעים"
+
+msgid "Default Colors"
+msgstr "צבעי ברירת מחדל"
+
+msgid "Shape"
+msgstr "צורה"
+
+msgid "Block"
+msgstr "בלוק"
+
+msgid "Underline"
+msgstr "קו תחתון"
+
+msgid "Bar"
+msgstr "פס"
+
+msgid "Blinking"
+msgstr "מהבהב"
+
+msgid "Flash the window instead of beeping"
+msgstr "הבהוב החלון במקום צפצוף"
+
+msgid "Scrolling"
+msgstr "גלילה"
+
+msgid "Scroll bar"
+msgstr "פס גלילה"
+
+msgid "Position"
+msgstr "מיקום"
+
+msgid "Right"
+msgstr "ימין"
+
+msgid "Left"
+msgstr "שמאל"
+
+msgid "Style"
+msgstr "סגנון"
+
+msgid "In its own column (else over the text)"
+msgstr "בעמודה משלו (אחרת מעל הטקסט)"
+
+msgid "Scroll to the bottom on output"
+msgstr "גלילה לסוף בעת פלט"
+
+msgid "Scroll to the bottom on a key press"
+msgstr "גלילה לסוף בלחיצת מקש"
+
+msgid "Unlimited scrollback"
+msgstr "היסטוריה ללא הגבלה"
+
+msgid "Scrollback lines"
+msgstr "שורות היסטוריה"
+
+msgid "Close"
+msgstr "סגירה"

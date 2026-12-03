@@ -43,3 +43,93 @@ msgstr "Colar"
 
 msgid "Select All"
 msgstr "Selecionar tudo"
+
+msgid "Preferences..."
+msgstr "Preferências..."
+
+msgid "WTerm Preferences"
+msgstr "Preferências do WTerm"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Font"
+msgstr "Fonte"
+
+msgid "Default"
+msgstr "Padrão"
+
+msgid "Bold text in bright colors"
+msgstr "Texto em negrito com cores brilhantes"
+
+msgid "Thick quotation marks"
+msgstr "Aspas grossas"
+
+msgid "Colors"
+msgstr "Cores"
+
+msgid "Background"
+msgstr "Fundo"
+
+msgid "Cursor"
+msgstr "Cursor"
+
+msgid "Palette"
+msgstr "Paleta"
+
+msgid "Default Colors"
+msgstr "Cores Padrão"
+
+msgid "Shape"
+msgstr "Formato"
+
+msgid "Block"
+msgstr "Bloco"
+
+msgid "Underline"
+msgstr "Sublinhado"
+
+msgid "Bar"
+msgstr "Barra"
+
+msgid "Blinking"
+msgstr "Piscante"
+
+msgid "Flash the window instead of beeping"
+msgstr "Piscar a janela em vez de tocar o alerta"
+
+msgid "Scrolling"
+msgstr "Rolagem"
+
+msgid "Scroll bar"
+msgstr "Barra de rolagem"
+
+msgid "Position"
+msgstr "Posição"
+
+msgid "Right"
+msgstr "Direita"
+
+msgid "Left"
+msgstr "Esquerda"
+
+msgid "Style"
+msgstr "Estilo"
+
+msgid "In its own column (else over the text)"
+msgstr "Na própria coluna (senão sobre o texto)"
+
+msgid "Scroll to the bottom on output"
+msgstr "Rolar até o fim quando houver saída"
+
+msgid "Scroll to the bottom on a key press"
+msgstr "Rolar até o fim ao pressionar uma tecla"
+
+msgid "Unlimited scrollback"
+msgstr "Rolagem ilimitada"
+
+msgid "Scrollback lines"
+msgstr "Rolagem de linhas"
+
+msgid "Close"
+msgstr "Fechar"
