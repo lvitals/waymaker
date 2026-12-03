@@ -58,6 +58,7 @@ typedef struct W_Scroller {
 		unsigned int macStyle:1;
 		unsigned int overlay:1;
 		unsigned int hover:1;
+		unsigned int ownStyle:1;	/* WMSetScrollerStyle: the program's, not the system's */
 	} flags;
 } Scroller;
 
@@ -299,21 +300,33 @@ static void paintMacScroller(Scroller *sPtr, WMPainter *p)
 	double r = active ? MAC_KNOB_ACTIVE : MAC_KNOB_IDLE, across;
 	uint32_t knob = active ? 0xff7f7f7fu : 0xffc1c1c1u;
 	uint32_t track = sPtr->troughColor ? W_ColorToPixel(sPtr->troughColor) : 0xfffafafau;
+	uint32_t edge = 0xffe4e4e4u, hoverTrack = sPtr->troughColor ? track : 0xe0dbdbdbu;
+	/* a theme, light or dark, and no colors of the program's: the track in the window's color, the knob
+	 * between it and the text, as macOS draws them in either appearance */
+	Bool themeColors = themed(view->screen) && sPtr->knobColor == NULL;
 
-	if (sPtr->knobColor)
+	if (themeColors) {
+		uint32_t back = W_ColorToPixel(view->screen->gray), ink = W_ColorToPixel(view->screen->text);
+
+		track = back;
+		edge = mixPixel(back, ink, 0.12);
+		knob = mixPixel(back, ink, active ? 0.6 : 0.35);
+		hoverTrack = (mixPixel(back, ink, 0.06) & 0x00ffffffu) | 0xe0000000u;
+	} else if (sPtr->knobColor) {
 		knob = W_ColorToPixel(active ? sPtr->knobLight : sPtr->knobColor);
+	}
 
 	if (!sPtr->flags.overlay) {
 		W_PaintSetRect(p, 0, 0, (unsigned)w, (unsigned)h, track);
-		if (sPtr->troughColor)
+		if (sPtr->troughColor && !themeColors)
 			;	/* a flat track of that color */
 		else if (sPtr->flags.horizontal)
-			W_PaintSetRect(p, 0, 0, (unsigned)w, 1, 0xffe4e4e4u);
+			W_PaintSetRect(p, 0, 0, (unsigned)w, 1, edge);
 		else
-			W_PaintSetRect(p, 0, 0, 1, (unsigned)h, 0xffe4e4e4u);
+			W_PaintSetRect(p, 0, 0, 1, (unsigned)h, edge);
 	} else if (active) {
 		/* an overlay shows its track only under the pointer */
-		W_PaintBlendRect(p, 0, 0, (unsigned)w, (unsigned)h, sPtr->troughColor ? track : 0xe0dbdbdbu);
+		W_PaintBlendRect(p, 0, 0, (unsigned)w, (unsigned)h, hoverTrack);
 	}
 	if (sPtr->flags.documentFullyVisible)
 		return;
@@ -982,12 +995,70 @@ void WMSetScrollerAction(WMScroller *sPtr, WMAction *action, void *clientData)
 	sPtr->clientData = clientData;
 }
 
-void WMSetScrollerStyle(WMScroller *sPtr, WMScrollerStyle style)
+static void setStyle(Scroller *sPtr, WMScrollerStyle style)
 {
 	sPtr->flags.macStyle = style == WSMacStyle;
 	if (!sPtr->flags.macStyle && sPtr->thickness < MIN_NEXTSTEP_THICKNESS)
 		WMSetScrollerThickness(sPtr, MIN_NEXTSTEP_THICKNESS);
 	W_InvalidateView(sPtr->view);
+}
+
+void WMSetScrollerStyle(WMScroller *sPtr, WMScrollerStyle style)
+{
+	sPtr->flags.ownStyle = 1;
+	setStyle(sPtr, style);
+}
+
+/*
+ * A widget's scroller as the system shows them (ScrollerVisibility): thin
+ * over the content, faded in under the pointer (overlay), or in its own
+ * column at the usual width.
+ */
+void W_SetScrollerShown(WMScroller *sPtr, Bool overlay, int thin)
+{
+	if (overlay) {
+		WMColor *trough = WMCreateNamedColor(sPtr->view->screen, "#555555", True);
+
+		if (!sPtr->flags.overlay)
+			WMSetScrollerOverlay(sPtr, True);
+		WMSetScrollerThickness(sPtr, thin);
+		WMSetScrollerFadeTimes(sPtr, WMScrollerFadeTime, WMScrollerHideDelay);
+		WMSetScrollerColors(sPtr, trough, NULL);
+		WMReleaseColor(trough);
+		W_RaiseView(sPtr->view);
+	} else if (sPtr->flags.overlay) {
+		WMSetScrollerOverlay(sPtr, False);
+		WMSetScrollerThickness(sPtr, SCROLLER_WIDTH);
+		WMSetScrollerColors(sPtr, NULL, NULL);
+	}
+}
+
+/* the scrollers under view that follow the system's style, in the screen's now */
+static void restyle(W_View *view, WMScrollerStyle style)
+{
+	W_View *child;
+	WMArrayIterator iter;
+
+	if (view->paintProc == paintScroller && view->paintData) {
+		Scroller *sPtr = view->paintData;
+
+		if (!sPtr->flags.ownStyle && (sPtr->flags.macStyle != 0) != (style == WSMacStyle))
+			setStyle(sPtr, style);
+	}
+	if (view->children)
+		WM_ITERATE_ARRAY(view->children, child, iter) {
+			restyle(child, style);
+		}
+}
+
+void W_RestyleScrollers(WMScreen *scr)
+{
+	W_View *top;
+	WMArrayIterator iter;
+
+	WM_ITERATE_ARRAY(scr->topLevels, top, iter) {
+		restyle(top, (WMScrollerStyle)scr->scrollerStyle);
+	}
 }
 
 WMScrollerStyle WMGetScrollerStyle(WMScroller *sPtr)
@@ -998,4 +1069,19 @@ WMScrollerStyle WMGetScrollerStyle(WMScroller *sPtr)
 void WMSetDefaultScrollerStyle(WMScreen *scr, WMScrollerStyle style)
 {
 	scr->scrollerStyle = (int)style;
+}
+
+WMScrollerStyle WMGetDefaultScrollerStyle(WMScreen *scr)
+{
+	return (WMScrollerStyle)scr->scrollerStyle;
+}
+
+Bool WMDefaultScrollersOnLeft(WMScreen *scr)
+{
+	return scr->scrollersLeft;
+}
+
+Bool WMDefaultScrollersAlwaysShown(WMScreen *scr)
+{
+	return scr->scrollersAlways;
 }

@@ -494,8 +494,8 @@ msgstr "Dois blocos abaixo"
 msgid "Window Handling Preferences"
 msgstr "Preferências de manipulação de janelas"
 
-msgid "Maximizing, snapping and moving windows."
-msgstr "Maximizar, encaixar e mover janelas."
+msgid "Maximizing, snapping and moving windows, and their scroll bars."
+msgstr "Maximizar, encaixar e mover janelas, e suas barras de rolagem."
 
 msgid "Window Focus Preferences"
 msgstr "Preferências de foco das janelas"
@@ -2115,8 +2115,8 @@ msgstr "Salvar"
 msgid "Close"
 msgstr "Fechar"
 
-msgid "maximize snap tile placement move resize drag edge resistance attraction title bar buttons close minimize macos"
-msgstr "maximizar encaixar lado a lado posicionamento mover redimensionar arrastar borda resistência atração barra de título botões fechar minimizar macos"
+msgid "maximize snap tile placement move resize drag edge resistance attraction title bar buttons close minimize macos scroll bar scrollbar scroller nextstep"
+msgstr "maximizar encaixar lado a lado posicionamento mover redimensionar arrastar borda resistência atração barra de título botões fechar minimizar macos rolagem barra de rolagem nextstep"
 
 msgid "click to focus sloppy follow pointer raise active window"
 msgstr "clique para focar foco segue o ponteiro elevar janela ativa"
@@ -3380,3 +3380,30 @@ msgstr "Sem imagem"
 
 msgid "No picture: the color alone"
 msgstr "Sem imagem: apenas a cor"
+
+msgid "Scroll bars"
+msgstr "Barras de rolagem"
+
+msgid "Position"
+msgstr "Posição"
+
+msgid "Show them"
+msgstr "Mostrá-las"
+
+msgid "NeXTSTEP (arrows, a raised knob)"
+msgstr "NeXTSTEP (setas, botão em relevo)"
+
+msgid "macOS (no arrows, a round knob)"
+msgstr "macOS (sem setas, botão redondo)"
+
+msgid "At the right"
+msgstr "À direita"
+
+msgid "At the left"
+msgstr "À esquerda"
+
+msgid "When scrolling (over the content)"
+msgstr "Ao rolar (sobre o conteúdo)"
+
+msgid "Always (in their own column)"
+msgstr "Sempre (na própria coluna)"

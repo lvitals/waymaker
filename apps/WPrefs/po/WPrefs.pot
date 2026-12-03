@@ -637,16 +637,34 @@ msgstr ""
 msgid "Largest, for touch (20 pixels)"
 msgstr ""
 
+msgid "NeXTSTEP (arrows, a raised knob)"
+msgstr ""
+
+msgid "macOS (no arrows, a round knob)"
+msgstr ""
+
+msgid "At the right"
+msgstr ""
+
+msgid "At the left"
+msgstr ""
+
+msgid "When scrolling (over the content)"
+msgstr ""
+
+msgid "Always (in their own column)"
+msgstr ""
+
 msgid "Window Handling"
 msgstr ""
 
 msgid "Window Handling Preferences"
 msgstr ""
 
-msgid "Maximizing, snapping and moving windows."
+msgid "Maximizing, snapping and moving windows, and their scroll bars."
 msgstr ""
 
-msgid "maximize snap tile placement move resize drag edge resistance attraction title bar buttons close minimize macos"
+msgid "maximize snap tile placement move resize drag edge resistance attraction title bar buttons close minimize macos scroll bar scrollbar scroller nextstep"
 msgstr ""
 
 msgid "Window Focus"
@@ -1088,6 +1106,18 @@ msgid "Size of the round buttons (macOS)"
 msgstr ""
 
 msgid "Drag the buttons to place them at the left or at the right of the title."
+msgstr ""
+
+msgid "Style"
+msgstr ""
+
+msgid "Scroll bars"
+msgstr ""
+
+msgid "Position"
+msgstr ""
+
+msgid "Show them"
 msgstr ""
 
 msgid "Dynamic workspaces (made and removed as needed)"
@@ -2978,9 +3008,6 @@ msgid "Remove Picture"
 msgstr ""
 
 msgid "Add Picture"
-msgstr ""
-
-msgid "Style"
 msgstr ""
 
 msgid "Background"

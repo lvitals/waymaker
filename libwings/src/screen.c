@@ -212,6 +212,23 @@ const char *WMLanguageDidChangeNotification = "WMLanguageDidChangeNotification";
 const char *WMSystemFontsDidChangeNotification = "WMSystemFontsDidChangeNotification";
 const char *WMPaletteDidChangeNotification = "WMPaletteDidChangeNotification";
 const char *WMApplicationIconDidChangeNotification = "WMApplicationIconDidChangeNotification";
+const char *WMScrollerDefaultsDidChangeNotification = "WMScrollerDefaultsDidChangeNotification";
+
+/* ScrollerStyle, ScrollerPosition, ScrollerVisibility (WMGLOBAL or the application domain): True when they changed */
+static Bool loadScrollerDefaults(WMScreen *scr)
+{
+	WMUserDefaults *ud = WMGetStandardUserDefaults();
+	const char *style = ud ? WMGetUDStringForKey(ud, "ScrollerStyle") : NULL;
+	const char *side = ud ? WMGetUDStringForKey(ud, "ScrollerPosition") : NULL;
+	const char *shown = ud ? WMGetUDStringForKey(ud, "ScrollerVisibility") : NULL;
+	int oldStyle = scr->scrollerStyle;
+	Bool oldLeft = scr->scrollersLeft, oldAlways = scr->scrollersAlways;
+
+	scr->scrollerStyle = style && strcasecmp(style, "macos") == 0 ? WSMacStyle : WSNeXTStepStyle;
+	scr->scrollersLeft = side && strcasecmp(side, "left") == 0;
+	scr->scrollersAlways = shown && strcasecmp(shown, "always") == 0;
+	return scr->scrollerStyle != oldStyle || scr->scrollersLeft != oldLeft || scr->scrollersAlways != oldAlways;
+}
 
 /* icons on the disk watched (Wayland programs), what they changed waiting to be drawn */
 static WMHandlerID iconsTimer, iconsHandler;
@@ -225,6 +242,10 @@ static void reloadLook(WMScreen *scr, Bool withLanguage)
 
 	if (ud)
 		W_ReloadGlobalDefaults(ud);
+	if (loadScrollerDefaults(scr)) {
+		W_RestyleScrollers(scr);	/* every window's in the new style, not only the next ones */
+		WMPostNotificationName(WMScrollerDefaultsDidChangeNotification, scr, NULL);
+	}
 	colors = loadPalette(scr);
 	/* another icon theme (a dark palette's dark icons): the icons made again as for new colors */
 	if (W_ReloadIconThemeName()) {
@@ -465,11 +486,9 @@ WMScreen *WMCreateScreen(WMBackend *backend)
 	scr->cleanups = WMCreateArray(4);
 	W_InitFonts(scr);
 	{
-		/* ScrollerStyle = nextstep | macos (WMGLOBAL or the application domain) */
 		WMUserDefaults *ud = WMGetStandardUserDefaults();
-		const char *style = ud ? WMGetUDStringForKey(ud, "ScrollerStyle") : NULL;
 
-		scr->scrollerStyle = style && strcasecmp(style, "macos") == 0 ? WSMacStyle : WSNeXTStepStyle;
+		loadScrollerDefaults(scr);
 		/* UIZoom = 1.25; the zoom of new windows, and of Ctrl 0 */
 		scr->defaultZoom = ud && WMGetUDObjectForKey(ud, "UIZoom") ? WMGetUDFloatForKey(ud, "UIZoom") : 1.0;
 		if (scr->defaultZoom < 0.5 || scr->defaultZoom > 4.0)

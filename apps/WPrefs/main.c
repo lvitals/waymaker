@@ -443,6 +443,16 @@ static const char *const titleButtonSizes[] = { "12", "14", "16", "18", "20", NU
 static const char *const titleButtonSizeTitles[] = { N_("Small (12 pixels)"), N_("Medium (14 pixels)"),
 	N_("Large (16 pixels)"), N_("Larger, for touch (18 pixels)"), N_("Largest, for touch (20 pixels)"), NULL };
 
+/* ScrollerStyle, ScrollerPosition, ScrollerVisibility (WMGLOBAL): the scroll bars of every program */
+static const char *const scrollerStyles[] = { "nextstep", "macos", NULL };
+static const char *const scrollerStyleTitles[] = { N_("NeXTSTEP (arrows, a raised knob)"), N_("macOS (no arrows, a round knob)"),
+	NULL };
+static const char *const scrollerPositions[] = { "right", "left", NULL };
+static const char *const scrollerPositionTitles[] = { N_("At the right"), N_("At the left"), NULL };
+static const char *const scrollerVisibilities[] = { "automatic", "always", NULL };
+static const char *const scrollerVisibilityTitles[] = { N_("When scrolling (over the content)"),
+	N_("Always (in their own column)"), NULL };
+
 enum { S_WINDOWS, S_FOCUS, S_WORKSPACE, S_HOTCORNERS, S_MENU, S_MENUEDIT, S_DOCK, S_ICONS, S_DISPLAYS, S_APPEARANCE,
        S_TEXTURES, S_THEMES, S_FONTS, S_MOUSE, S_TOUCHPAD, S_TOUCH, S_KEYBOARD, S_CONFIG, S_KEYS, S_PATHS, S_SWITCHING,
        S_LANGUAGE, S_SOUND, S_SESSION, S_ABOUT, S_NETWORK, S_BLUETOOTH, S_POWER, S_DOCKAPPS, S_WIRED, S_VPN,
@@ -459,9 +469,9 @@ static const struct {
 	const char *id, *title, *name, *icon, *description, *keywords;
 } sections[S_COUNT] = {
 	{ "windows", N_("Window Handling"), N_("Window Handling Preferences"), "windows.svg",
-	  N_("Maximizing, snapping and moving windows."),
+	  N_("Maximizing, snapping and moving windows, and their scroll bars."),
 	  N_("maximize snap tile placement move resize drag edge resistance attraction title bar buttons close "
-	     "minimize macos") },
+	     "minimize macos scroll bar scrollbar scroller nextstep") },
 	{ "focus", N_("Window Focus"), N_("Window Focus Preferences"), "focus.svg",
 	  N_("How windows get the keyboard focus."),
 	  N_("click to focus sloppy follow pointer raise active window") },
@@ -702,6 +712,12 @@ static Option options[] = {
 	  titleButtonSizeTitles, N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "TitleBarButtons", N_("Drag the buttons to place them at the left or at the right of the title."),
 	  "close:minimize,maximize", CUSTOM, NULL, NULL, N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
+	{ S_WINDOWS, "ScrollerStyle", N_("Style"), "nextstep", CHOICE, scrollerStyles, scrollerStyleTitles,
+	  N_("Scroll bars"), NULL, NULL, NULL, NULL, 0 },
+	{ S_WINDOWS, "ScrollerPosition", N_("Position"), "right", CHOICE, scrollerPositions, scrollerPositionTitles,
+	  N_("Scroll bars"), NULL, NULL, NULL, NULL, 0 },
+	{ S_WINDOWS, "ScrollerVisibility", N_("Show them"), "automatic", CHOICE, scrollerVisibilities,
+	  scrollerVisibilityTitles, N_("Scroll bars"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WORKSPACE, "DynamicWorkspaces", N_("Dynamic workspaces (made and removed as needed)"), "NO", SWITCH, NULL, NULL,
 	  N_("Number of workspaces"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WORKSPACE, "WorkspaceCount", N_("Workspaces (without dynamic ones)"), "3", COUNTER, NULL,
@@ -1288,12 +1304,15 @@ static void syncTabs(void);
 
 /* --- the values ------------------------------------------------------------------- */
 
-/* the system fonts and the touchscreen's scrolling are every program's (WMGLOBAL); the rest is Waymaker's */
+/* the system fonts, the scroll bars and the touchscreen's scrolling are every program's (WMGLOBAL); the rest is Waymaker's */
 static Bool isGlobalKey(const char *key)
 {
 	return strcmp(key, "SystemFont") == 0 || strcmp(key, "BoldSystemFont") == 0 || strcmp(key, "MonospaceFont") == 0 ||
 		strcmp(key, "TouchscreenNaturalScrolling") == 0 ||	/* libwings' and the compositor's touch scrolling */
 		strcmp(key, "Language") == 0 ||	/* the language of every program */
+		/* the scroll bars of every program */
+		strcmp(key, "ScrollerStyle") == 0 || strcmp(key, "ScrollerPosition") == 0 ||
+		strcmp(key, "ScrollerVisibility") == 0 ||
 		/* the title bars: the compositor's and those programs draw themselves */
 		strcmp(key, "TitleBarStyle") == 0 || strcmp(key, "TitleBarButtons") == 0 ||
 		strcmp(key, "TitleBarButtonSize") == 0;
@@ -3588,9 +3607,40 @@ static void tryAnimate(TryArea *t)
 }
 
 /* an option of the page changed: what the drawing shows of it (the gestures, the click areas) */
+/*
+ * The scroll bars are every program's (WMGLOBAL): written as they are
+ * chosen, so the open windows (WPrefs' own, the terminals) show them at
+ * once; Revert writes back what was saved.
+ */
+static void applyScrollers(void)
+{
+	static const char *const keys[] = { "ScrollerStyle", "ScrollerPosition", "ScrollerVisibility", NULL };
+	Bool changed = False;
+	int i;
+
+	if (wp.headless || wp.global == NULL)
+		return;
+	for (i = 0; keys[i]; i++) {
+		Option *o = optionByKey(keys[i]);
+		const char *v = stored(keys[i]);
+
+		if (o == NULL || strcmp(v ? v : o->fallback, o->value) == 0)
+			continue;
+		WMSetUDStringForKey(wp.global, o->value, keys[i]);
+		changed = True;
+	}
+	if (!changed)
+		return;
+	WMSaveUserDefaults(wp.global);
+	WMReloadWidgetPalette(wp.scr);
+}
+
 static void tryOptionChanged(const Option *o)
 {
 	int i;
+
+	if (strncmp(o->key, "Scroller", 8) == 0)
+		applyScrollers();
 
 	for (i = 0; i < ntryAreas; i++)
 		if (tryAreas[i].section == o->section && tryAreas[i].area)
@@ -4871,7 +4921,6 @@ static void createPaths(void)
 		box = pathBoxes[k] = frameBox(pe->frame, 6);
 		row = WMCreateRowBox(box);
 		pe->list = WMCreateList(row);
-		WMSetListOverlayScroller(pe->list, True);
 		WMSetWidgetPreferredSize(pe->list, 160, 96);
 		WMAddBoxWidget(row, pe->list, True, True);
 		col = WMCreateColumnBox(row);
@@ -5709,7 +5758,6 @@ static void createKeyboard(void)
 	row = WMCreateRowBox(kb.box);
 	WMSetBoxSpacing(row, 10);
 	kb.mine = WMCreateList(row);
-	WMSetListOverlayScroller(kb.mine, True);
 	WMSetListAction(kb.mine, mineSelected, NULL);
 	WMSetWidgetPreferredSize(kb.mine, 160, 96);
 	WMAddBoxWidget(row, kb.mine, True, True);
@@ -5732,7 +5780,6 @@ static void createKeyboard(void)
 	row = WMCreateRowBox(kb.box);
 	WMSetBoxSpacing(row, 10);
 	kb.all = WMCreateList(row);
-	WMSetListOverlayScroller(kb.all, True);
 	wfree(kb.sorted);	/* made again with the page (another language) */
 	kb.sorted = wmalloc(sizeof(int) * (size_t)(kb.nlayouts > 0 ? kb.nlayouts : 1));
 	for (i = 0; i < kb.nlayouts; i++)
@@ -9474,7 +9521,6 @@ static void dfaMakeEdit(void)
 	WMAddBoxWidget(types, l, False, True);
 	row = WMCreateRowBox(types);
 	dfa.editTypesL = WMCreateList(row);
-	WMSetListOverlayScroller(dfa.editTypesL, True);
 	WMSetListAllowEmptySelection(dfa.editTypesL, True);
 	WMSetListAction(dfa.editTypesL, dfaOwnSelected, NULL);
 	WMSetListDoubleAction(dfa.editTypesL, dfaTakeChosen, NULL);
@@ -9509,7 +9555,6 @@ static void dfaMakeEdit(void)
 	WMAddBoxWidget(types, row, False, True);
 	row = WMCreateRowBox(types);
 	dfa.editAllL = WMCreateList(row);
-	WMSetListOverlayScroller(dfa.editAllL, True);
 	WMSetListAllowEmptySelection(dfa.editAllL, True);
 	WMSetListAction(dfa.editAllL, dfaKnownSelected, NULL);
 	WMSetListDoubleAction(dfa.editAllL, dfaAddChosen, NULL);
@@ -10486,7 +10531,6 @@ static void createDockApps(void)
 	WMSetListUserDrawItemHeight(da.list, DOCKAPP_ROW_H);
 	WMSetListAction(da.list, daSelectedRow, NULL);
 	WMSetListDoubleAction(da.list, daStart, NULL);
-	WMSetListOverlayScroller(da.list, True);
 	da.start = WMCreateButton(panel, WBTMomentaryPush);
 	WMSetButtonText(da.start, _("Start"));
 	WMSetButtonAction(da.start, daStart, NULL);
@@ -11319,7 +11363,6 @@ static void createKeys(void)
 	WMAddBoxWidget(left, cs.group, False, True);
 
 	wp.keyList = WMCreateList(left);
-	WMSetListOverlayScroller(wp.keyList, True);
 	WMSetListAction(wp.keyList, keySelected, NULL);
 	WMSetWidgetPreferredSize(wp.keyList, 160, 120);	/* the least: it takes the room there is */
 	WMAddBoxWidget(left, wp.keyList, True, True);
@@ -15777,7 +15820,6 @@ static void createThemes(void)
 	WMFrame *panel = wp.panels[S_THEMES];
 
 	th.list = WMCreateList(panel);
-	WMSetListOverlayScroller(th.list, True);
 	WMSetListUserDrawProc(th.list, drawThemeRow);
 	WMSetListUserDrawItemHeight(th.list, 28);
 	WMSetListAction(th.list, themeClicked, NULL);
@@ -17743,6 +17785,7 @@ static void revertPage(WMWidget *w, void *data)
 	for (i = 0; i < NOPTIONS; i++)
 		if (options[i].section == wp.current)
 			setValue(&options[i], options[i].saved);
+	applyScrollers();
 	revertShown(wp.current);
 }
 
@@ -17820,6 +17863,7 @@ static void revertAll(WMWidget *w, void *data)
 	(void)data;
 	for (i = 0; i < NOPTIONS; i++)
 		setValue(&options[i], options[i].saved);
+	applyScrollers();
 	/* the menu and the monitors as saved too, whichever page shows */
 	if (wp.current != S_MENUEDIT)
 		revertMenu();
@@ -18470,7 +18514,6 @@ static void createContents(void)
 	}
 	fillSidebar();
 	WMSetListAction(wp.sidebar, sectionClicked, NULL);
-	WMSetListOverlayScroller(wp.sidebar, True);	/* flat, its scroller at the right, shown under the pointer */
 	WMSetListFlat(wp.sidebar, True);
 	/* the faint line between the sidebar and the page */
 	wp.sideLine = WMCreateFrame(wp.win);
@@ -18506,7 +18549,6 @@ static void createContents(void)
 		WMSetScrollViewHasVerticalScroller(wp.scrolls[i], True);
 		WMSetScrollViewHasHorizontalScroller(wp.scrolls[i], False);
 		WMSetScrollViewRelief(wp.scrolls[i], WRFlat);
-		WMSetScrollViewOverlayScrollers(wp.scrolls[i], True);	/* as wterm's */
 		wp.pages[i] = WMCreateFrame(wp.win);
 		WMSetFrameRelief(wp.pages[i], WRFlat);
 		wp.panels[i] = WMCreateFrame(wp.pages[i]);

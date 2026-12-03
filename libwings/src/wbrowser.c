@@ -43,7 +43,7 @@ typedef struct W_Browser {
 		unsigned int allowMultipleSelection:1;
 		unsigned int allowEmptySelection:1;
 		unsigned int hasScroller:1;
-		unsigned int overlay:1;	/* the columns' scrollers over their items, and its own over the columns */
+		unsigned int overlay:1;	/* its scroller over the columns (ScrollerVisibility automatic), as the columns' */
 		unsigned int loadingColumn:1;
 	} flags;
 } Browser;
@@ -371,6 +371,7 @@ static void handleEvents(WMEvent *event, void *data)
 	if (event->type == DestroyNotify) {
 		int i;
 
+		WMRemoveNotificationObserver(bPtr);
 		for (i = 0; i < bPtr->columnCount; i++)
 			wfree(bPtr->titles[i]);
 		wfree(bPtr->titles);
@@ -419,6 +420,9 @@ static void relayKeys(WMEvent *event, void *data)
 	}
 }
 
+static void followSystemScroller(Browser *bPtr);
+static void scrollersChanged(void *observer, WMNotification *n);
+
 WMBrowser *WMCreateBrowser(WMWidget *parent)
 {
 	Browser *bPtr = wmalloc(sizeof(Browser));
@@ -451,7 +455,8 @@ WMBrowser *WMCreateBrowser(WMWidget *parent)
 	for (i = 0; i < bPtr->maxVisibleColumns; i++)
 		WMAddBrowserColumn(bPtr);
 	bPtr->usedColumnCount = 0;
-	layout(bPtr);
+	followSystemScroller(bPtr);
+	WMAddNotificationObserver(scrollersChanged, bPtr, WMScrollerDefaultsDidChangeNotification, bPtr->view->screen);
 	return bPtr;
 }
 
@@ -474,8 +479,6 @@ int WMAddBrowserColumn(WMBrowser *bPtr)
 	WMSetListAction(list, listCallback, bPtr);
 	WMSetListDoubleAction(list, listDoubleCallback, bPtr);
 	WMSetListUserDrawProc(list, paintItem);
-	if (bPtr->flags.overlay)
-		WMSetListOverlayScroller(list, True);
 	WMResizeWidget(list, bPtr->columnSize.width, bPtr->columnSize.height);
 	WMSetViewNextResponder(WMWidgetView(list), bPtr->view);
 	bPtr->columns[index] = list;
@@ -768,23 +771,21 @@ void WMSetBrowserTitleFont(WMBrowser *bPtr, WMFont *font)
 	layout(bPtr);
 }
 
-void WMSetBrowserOverlayScrollers(WMBrowser *bPtr, Bool flag)
+/* its scroller as the system shows them (ScrollerVisibility); the columns, lists, follow it by themselves */
+static void followSystemScroller(Browser *bPtr)
 {
-	int i;
-
-	bPtr->flags.overlay = flag ? 1 : 0;
-	for (i = 0; i < bPtr->columnCount; i++)
-		WMSetListOverlayScroller(bPtr->columns[i], flag);
-	WMSetScrollerOverlay(bPtr->scroller, flag);
-	WMSetScrollerThickness(bPtr->scroller, flag ? OVERLAY_WIDTH : SCROLLER_WIDTH);
-	if (flag) {
-		WMColor *trough = WMCreateNamedColor(bPtr->view->screen, "#555555", True);
-
-		WMSetScrollerFadeTimes(bPtr->scroller, WMScrollerFadeTime, WMScrollerHideDelay);
-		WMSetScrollerColors(bPtr->scroller, trough, NULL);
-		WMReleaseColor(trough);
-	}
+	bPtr->flags.overlay = W_SCROLLERS_OVERLAY(bPtr->view->screen);
+	W_SetScrollerShown(bPtr->scroller, bPtr->flags.overlay, OVERLAY_WIDTH);
+	if (!bPtr->flags.overlay && bPtr->flags.hasScroller)
+		WMMapWidget(bPtr->scroller);
 	layout(bPtr);
+	W_InvalidateView(bPtr->view);
+}
+
+static void scrollersChanged(void *observer, WMNotification *n)
+{
+	(void)n;
+	followSystemScroller(observer);
 }
 
 void WMSetBrowserHasScroller(WMBrowser *bPtr, int hasScroller)

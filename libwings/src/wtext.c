@@ -26,6 +26,7 @@
 #define DEFAULT_WIDTH 250
 #define DEFAULT_HEIGHT 200
 #define SCROLLER_WIDTH 20
+#define OVERLAY_WIDTH 14	/* a scroller over the text: the thinnest NeXTSTEP knob */
 #define RULER_OFFSET 22	/* ruler coordinate of the document's left edge */
 #define DOC_MARGIN 4	/* pixels between the view border and the text */
 #define TOP_MARGIN 2
@@ -102,6 +103,8 @@ typedef struct W_Text {
 	WMHandlerID timerID;
 
 	struct {
+		unsigned int scrollersOverlay:1;	/* thin, over the text (ScrollerVisibility automatic) */
+		unsigned int scrollersLeft:1;	/* the vertical one at the left (ScrollerPosition) */
 		unsigned int editable:1;
 		unsigned int monoFont:1;
 		unsigned int ignoresNewline:1;
@@ -1685,20 +1688,40 @@ static void layoutWidget(Text *tPtr)
 			WMUnmapWidget(tPtr->ruler);
 		}
 	}
-	if (tPtr->vScroller) {
-		WMMoveWidget(tPtr->vScroller, x, y);
-		WMResizeWidget(tPtr->vScroller, SCROLLER_WIDTH,
-			       (unsigned)WMAX(1, h - (tPtr->hScroller ? SCROLLER_WIDTH + 1 : 0)));
-		x += SCROLLER_WIDTH + 1;
-		w -= SCROLLER_WIDTH + 1;
-	}
-	if (tPtr->hScroller) {
-		WMMoveWidget(tPtr->hScroller, x, y + h - SCROLLER_WIDTH);
-		WMResizeWidget(tPtr->hScroller, (unsigned)WMAX(1, w), SCROLLER_WIDTH);
-		h -= SCROLLER_WIDTH + 1;
+	if (tPtr->flags.scrollersOverlay) {
+		/* over the text, at its side and bottom, shown under the pointer: the text keeps its room */
+		int t = OVERLAY_WIDTH;
+
+		if (tPtr->vScroller) {
+			WMMoveWidget(tPtr->vScroller, tPtr->flags.scrollersLeft ? x : x + w - t, y);
+			WMResizeWidget(tPtr->vScroller, (unsigned)t, (unsigned)WMAX(1, h - (tPtr->hScroller ? t : 0)));
+		}
+		if (tPtr->hScroller) {
+			WMMoveWidget(tPtr->hScroller, tPtr->flags.scrollersLeft && tPtr->vScroller ? x + t : x, y + h - t);
+			WMResizeWidget(tPtr->hScroller, (unsigned)WMAX(1, w - (tPtr->vScroller ? t : 0)), (unsigned)t);
+		}
+	} else {
+		if (tPtr->vScroller) {
+			WMMoveWidget(tPtr->vScroller, tPtr->flags.scrollersLeft ? x : x + w - SCROLLER_WIDTH, y);
+			WMResizeWidget(tPtr->vScroller, SCROLLER_WIDTH,
+				       (unsigned)WMAX(1, h - (tPtr->hScroller ? SCROLLER_WIDTH + 1 : 0)));
+			if (tPtr->flags.scrollersLeft)
+				x += SCROLLER_WIDTH + 1;
+			w -= SCROLLER_WIDTH + 1;
+		}
+		if (tPtr->hScroller) {
+			WMMoveWidget(tPtr->hScroller, x, y + h - SCROLLER_WIDTH);
+			WMResizeWidget(tPtr->hScroller, (unsigned)WMAX(1, w), SCROLLER_WIDTH);
+			h -= SCROLLER_WIDTH + 1;
+		}
 	}
 	W_MoveView(tPtr->docView, x, y);
 	W_ResizeView(tPtr->docView, (unsigned)WMAX(1, w), (unsigned)WMAX(1, h));
+	/* the scrollers over the text it was just placed under */
+	if (tPtr->flags.scrollersOverlay && tPtr->vScroller)
+		W_RaiseView(WMWidgetView(tPtr->vScroller));
+	if (tPtr->flags.scrollersOverlay && tPtr->hScroller)
+		W_RaiseView(WMWidgetView(tPtr->hScroller));
 	relayout(tPtr);
 	if (caretY >= 0 && (int)tPtr->docView->size.height != oldH) {
 		positionToPoint(tPtr, tPtr->insert, &cx, &cy, &ch);
@@ -1715,6 +1738,26 @@ static void didResize(W_ViewDelegate *self, WMView *view)
 }
 
 static W_ViewDelegate textDelegate = { NULL, NULL, didResize, NULL, NULL };
+
+/* the scrollers where and as the system shows them (ScrollerPosition, ScrollerVisibility) */
+static void followSystemScrollers(Text *tPtr)
+{
+	WMScreen *scr = tPtr->view->screen;
+
+	tPtr->flags.scrollersOverlay = W_SCROLLERS_OVERLAY(scr);
+	tPtr->flags.scrollersLeft = W_SCROLLERS_LEFT(scr);
+	if (tPtr->vScroller)
+		W_SetScrollerShown(tPtr->vScroller, tPtr->flags.scrollersOverlay, OVERLAY_WIDTH);
+	if (tPtr->hScroller)
+		W_SetScrollerShown(tPtr->hScroller, tPtr->flags.scrollersOverlay, OVERLAY_WIDTH);
+	layoutWidget(tPtr);
+}
+
+static void scrollersChanged(void *observer, WMNotification *n)
+{
+	(void)n;
+	followSystemScrollers(observer);
+}
 
 static void scrollerAction(WMWidget *w, void *data)
 {
@@ -1812,6 +1855,7 @@ static void handleEvents(WMEvent *ev, void *data)
 		int i;
 
 		stopBlink(tPtr);
+		WMRemoveNotificationObserver(tPtr);
 		for (i = 0; i < nBlocks(tPtr); i++)
 			freeBlock(blockAt(tPtr, i));
 		WMFreeArray(tPtr->blocks);
@@ -1871,6 +1915,9 @@ WMText *WMCreateTextForDocumentType(WMWidget *parent, WMAction *parser, WMAction
 	tPtr->docView->scrollData = tPtr;
 	WMCreateEventHandler(tPtr->docView, ButtonPressMask | ButtonReleaseMask | ButtonMotionMask,
 			     handleDocEvents, tPtr);
+	tPtr->flags.scrollersOverlay = W_SCROLLERS_OVERLAY(scr);
+	tPtr->flags.scrollersLeft = W_SCROLLERS_LEFT(scr);
+	WMAddNotificationObserver(scrollersChanged, tPtr, WMScrollerDefaultsDidChangeNotification, scr);
 	W_ResizeView(tPtr->view, DEFAULT_WIDTH, DEFAULT_HEIGHT);
 	return tPtr;
 }
@@ -1913,6 +1960,7 @@ void WMSetTextHasHorizontalScroller(WMText *tPtr, Bool shouldhave)
 		WMResizeWidget(tPtr->hScroller, DEFAULT_WIDTH, SCROLLER_WIDTH);
 		WMSetScrollerArrowsPosition(tPtr->hScroller, WSAMaxEnd);
 		WMSetScrollerAction(tPtr->hScroller, scrollerAction, tPtr);
+		W_SetScrollerShown(tPtr->hScroller, tPtr->flags.scrollersOverlay, OVERLAY_WIDTH);
 		WMMapWidget(tPtr->hScroller);
 	} else if (!shouldhave && tPtr->hScroller) {
 		WMDestroyWidget(tPtr->hScroller);
@@ -1928,6 +1976,7 @@ void WMSetTextHasVerticalScroller(WMText *tPtr, Bool shouldhave)
 		tPtr->vScroller = WMCreateScroller(tPtr);
 		WMSetScrollerArrowsPosition(tPtr->vScroller, WSAMaxEnd);
 		WMSetScrollerAction(tPtr->vScroller, scrollerAction, tPtr);
+		W_SetScrollerShown(tPtr->vScroller, tPtr->flags.scrollersOverlay, OVERLAY_WIDTH);
 		WMMapWidget(tPtr->vScroller);
 	} else if (!shouldhave && tPtr->vScroller) {
 		WMDestroyWidget(tPtr->vScroller);

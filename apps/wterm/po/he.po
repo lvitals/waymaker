@@ -110,9 +110,6 @@ msgstr "שמאל"
 msgid "Style"
 msgstr "סגנון"
 
-msgid "In its own column (else over the text)"
-msgstr "בעמודה משלו (אחרת מעל הטקסט)"
-
 msgid "Scroll to the bottom on output"
 msgstr "גלילה לסוף בעת פלט"
 
@@ -127,3 +124,15 @@ msgstr "שורות היסטוריה"
 
 msgid "Close"
 msgstr "סגירה"
+
+msgid "As the system's (Windows in WPrefs)"
+msgstr "כמו של המערכת (חלונות ב-WPrefs)"
+
+msgid "Show it"
+msgstr "הצגה"
+
+msgid "When scrolling, over the text"
+msgstr "בעת גלילה, מעל הטקסט"
+
+msgid "Always, in its own column"
+msgstr "תמיד, בעמודה משלו"

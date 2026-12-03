@@ -536,7 +536,8 @@ typedef enum { COL_CPU, COL_MEM, COL_NET } Column;
 static void to_pixels(const Canvas *cv, double x, double y, double *px, double *py);
 
 static int programsFirst;	/* the first program listed: the list scrolled */
-static double programsRoom;	/* pixels of the canvas its scroller takes at the right */
+static double programsRoom;	/* pixels of the canvas its scroller takes at its side */
+static int programsRoomLeft;	/* that side is the left */
 static MonList programsShown;
 static char programChosen[32];
 /* the rows drawn, in pixels of the canvas: their left and right, the top of the first, the height of one */
@@ -566,9 +567,10 @@ void monface_programs_scroll(int first)
 	programsFirst = first < 0 ? 0 : first;
 }
 
-void monface_programs_room(double pixels)
+void monface_programs_room(double pixels, int left)
 {
 	programsRoom = pixels > 0 ? pixels : 0;
+	programsRoomLeft = left;
 }
 
 const MonList *monface_programs(void)
@@ -581,7 +583,7 @@ static void programs(Canvas *cv, double y, const SysProcs *p, Column first, doub
 {
 	if (memTotalKb <= 0)
 		memTotalKb = (double)p->memTotal;
-	double w = window_width(cv), x = MARGIN + 8, right, column, panel_h, top = y, room;
+	double w = window_width(cv), x = MARGIN + 8, right, column, panel_h, top = y, room, lroom;
 	int i, rows, total, chars;
 
 	/* the panel takes the rest of the window: a taller one lists more */
@@ -599,8 +601,12 @@ static void programs(Canvas *cv, double y, const SysProcs *p, Column first, doub
 			;
 	if (programsFirst > total - rows)
 		programsFirst = total - rows > 0 ? total - rows : 0;
-	/* the columns end before the scroller when there is one */
+	/* the columns keep out of the scroller when there is one: they end before it, or start after it */
 	room = total > rows ? programsRoom / (cv->scale > 0 ? cv->scale : 1) : 0;
+	lroom = programsRoomLeft ? room : 0;
+	if (programsRoomLeft)
+		room = 0;
+	x += lroom;
 	right = w - MARGIN - (room > 8 ? room : 8);
 	/* the name up to the first column (TCP or PROC), a space before it: 30 characters at most */
 	column = first == COL_NET ? right - 160 - 3 * BODY_ADV : right - 176 - 4 * BODY_ADV;
@@ -628,7 +634,7 @@ static void programs(Canvas *cv, double y, const SysProcs *p, Column first, doub
 		text_right(cv, BODY, right, y, BODY_ADV, DIM, "MEM%");
 	}
 	/* a row from 12 above its baseline to 3 below: the rows touch */
-	to_pixels(cv, MARGIN + 3, y + 3, &rowsX0, &rowsY0);
+	to_pixels(cv, MARGIN + 3 + lroom, y + 3, &rowsX0, &rowsY0);
 	to_pixels(cv, right + 5, y + 3 + LINE, &rowsX1, &rowsHeight);
 	rowsHeight -= rowsY0;
 	rowsShown = 0;
@@ -639,7 +645,7 @@ static void programs(Canvas *cv, double y, const SysProcs *p, Column first, doub
 		uint32_t color = CLOCK_COLOR_LED;
 
 		if (programChosen[0] && strcmp(programChosen, g->name) == 0)
-			canvas_fill_rect(cv, MARGIN + 3, ly - 12, right + 2 - MARGIN, LINE, CHOSEN_BACK);
+			canvas_fill_rect(cv, MARGIN + 3 + lroom, ly - 12, right + 2 - MARGIN - lroom, LINE, CHOSEN_BACK);
 		cut(name, sizeof(name), g->name, chars);
 		if (first == COL_NET) {
 			mon_text(cv, BODY, x, ly, BODY_ADV, color, name);

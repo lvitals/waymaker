@@ -1217,6 +1217,19 @@ void WMSetScrollerStyle(WMScroller *sPtr, WMScrollerStyle style);
 WMScrollerStyle WMGetScrollerStyle(WMScroller *sPtr);
 /* the style new scrollers take */
 void WMSetDefaultScrollerStyle(WMScreen *scr, WMScrollerStyle style);
+/*
+ * The scroll bars of every program (WMGLOBAL, set in WPrefs): ScrollerStyle
+ * (nextstep, macos), ScrollerPosition (right, left) and ScrollerVisibility
+ * (automatic: over the content, shown while it scrolls or the pointer reaches
+ * them; always: in their own column). Lists, scroll views, texts and browsers
+ * place theirs so and again when they change; a program that places its own
+ * scroll bars asks for them, and WMScrollerDefaultsDidChangeNotification
+ * (object: the screen) tells when WMReloadWidgetPalette found them changed.
+ */
+WMScrollerStyle WMGetDefaultScrollerStyle(WMScreen *scr);
+Bool WMDefaultScrollersOnLeft(WMScreen *scr);
+Bool WMDefaultScrollersAlwaysShown(WMScreen *scr);
+extern const char *WMScrollerDefaultsDidChangeNotification;
 /* overlay: the scroller is drawn over the content without taking space, hidden
  * until the pointer reaches it, then faded in and out. As the pointer moves over
  * its parent, or WMFlashScroller() is called, only a thin line shows where the
@@ -1248,9 +1261,6 @@ WMScroller *WMGetScrollViewHorizontalScroller(WMScrollView *sPtr);
 WMScroller *WMGetScrollViewVerticalScroller(WMScrollView *sPtr);
 void WMSetScrollViewLineScroll(WMScrollView *sPtr, int amount);
 void WMSetScrollViewPageScroll(WMScrollView *sPtr, int amount);
-/* the scrollers of wterm: thin, over the content at its right and bottom, faded in
- * when the pointer reaches them or the content scrolls */
-void WMSetScrollViewOverlayScrollers(WMScrollView *sPtr, Bool flag);
 
 /* ------------------------------------------------------------------ */
 /* List                                                               */
@@ -1281,8 +1291,6 @@ void WMSetListUserDrawItemHeight(WMList *lPtr, unsigned short height);
  * what is in the row. The text in that state (WLDSSelected, WLDSDisabled):
  */
 WMColor *WMListItemTextColor(WMScreen *scr, int state);
-/* the scroller of wterm over the items at the right, shown under the pointer */
-void WMSetListOverlayScroller(WMList *lPtr, Bool flag);
 /* without the sunken border, the items from edge to edge (a sidebar) */
 void WMSetListFlat(WMList *lPtr, Bool flag);
 /*
@@ -1347,9 +1355,6 @@ void WMSetBrowserDelegate(WMBrowser *bPtr, WMBrowserDelegate *delegate);
 Bool WMBrowserAllowsMultipleSelection(WMBrowser *bPtr);
 Bool WMBrowserAllowsEmptySelection(WMBrowser *bPtr);
 void WMSetBrowserHasScroller(WMBrowser *bPtr, int hasScroller);
-/* each column's scroller over its items at the right, as WMSetListOverlayScroller, and the browser's own
- * over the columns at the bottom, hidden until needed; set once, after it is made */
-void WMSetBrowserOverlayScrollers(WMBrowser *bPtr, Bool flag);
 void WMScrollBrowserToColumn(WMBrowser *bPtr, int column, Bool updateScroller);
 
 /* ------------------------------------------------------------------ */

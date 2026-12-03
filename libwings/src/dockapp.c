@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <WINGs/WDockApp.h>
+#include "WINGsP.h"	/* W_SetScrollerShown */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,8 @@ void dockapp_redraw(DockApp *app)
 
 /* the title of a spec: English (N_), shown in the language of the session */
 static void windowLanguageChanged(void *observer, WMNotification *n);
+static void windowScrollersChanged(void *observer, WMNotification *n);
+static void listScrollerShown(DockWindow *w);
 
 static const char *titleOf(const char *title, const char *name)
 {
@@ -416,18 +419,16 @@ void dockwindow_set_list(DockWindow *w, double x, double y, double width, double
 		return;
 	}
 	if (w->list.scroller == NULL) {
-		/* over the list, hidden until the pointer reaches it or the list moves, as wterm's */
+		/* at the list's side, over it or always shown, as the system's */
 		s = w->list.scroller = WMCreateScroller(w->win);
 		WMSetScrollerArrowsPosition(s, WSAMinEnd);
-		WMSetScrollerThickness(s, LIST_SCROLLER_WIDTH);
-		WMSetScrollerOverlay(s, True);
-		WMSetScrollerFadeTimes(s, WMScrollerFadeTime, WMScrollerHideDelay);
+		listScrollerShown(w);
 		WMSetScrollerAction(s, list_action, w);
 		WMRealizeWidget(s);
 	}
 	s = w->list.scroller;
-	/* inside the panel's bezel, its right edge; only what changed, as this runs while painting */
-	sx = (int)((x + width) / k) - LIST_SCROLLER_WIDTH - BEZEL_INSET;
+	/* inside the panel's bezel, at its side; only what changed, as this runs while painting */
+	sx = dockwindow_list_left(w) ? (int)(x / k) + BEZEL_INSET : (int)((x + width) / k) - LIST_SCROLLER_WIDTH - BEZEL_INSET;
 	sy = (int)(y / k) + BEZEL_INSET;
 	sh = (int)(height / k) - 2 * BEZEL_INSET;
 	if (sh < 2 * LIST_SCROLLER_WIDTH)
@@ -450,6 +451,11 @@ void dockwindow_set_list(DockWindow *w, double x, double y, double width, double
 		WMMapWidget(s);
 		w->list.shown = 1;
 	}
+}
+
+int dockwindow_list_left(DockWindow *w)
+{
+	return WMDefaultScrollersOnLeft(WMWidgetScreen(w->win));
 }
 
 double dockwindow_list_room(DockWindow *w)
@@ -553,6 +559,7 @@ static DockWindow *create_window(DockApp *app, const DockWindowSpec *spec, int o
 	}
 	WMSetWindowTitle(w->win, titleOf(spec->title, spec->name));
 	WMAddNotificationObserver(windowLanguageChanged, w, WMLanguageDidChangeNotification, NULL);
+	WMAddNotificationObserver(windowScrollersChanged, w, WMScrollerDefaultsDidChangeNotification, app->screen);
 	WMSetWindowCloseAction(w->win, window_close, w);
 	WMResizeWidget(w->win, spec->width, spec->height);
 	/* one that scrolls may be made smaller than it was made for */
@@ -626,6 +633,27 @@ static void windowLanguageChanged(void *observer, WMNotification *n)
 
 	(void)n;
 	WMSetWindowTitle(w->win, titleOf(w->spec->title, w->spec->name));
+	dockwindow_redraw(w);
+}
+
+/* the list's scroller as the system shows them (ScrollerVisibility), as thin either way: the room is the same */
+static void listScrollerShown(DockWindow *w)
+{
+	Bool overlay = !WMDefaultScrollersAlwaysShown(WMWidgetScreen(w->win));
+
+	W_SetScrollerShown(w->list.scroller, overlay, LIST_SCROLLER_WIDTH);
+	if (!overlay)
+		WMSetScrollerThickness(w->list.scroller, LIST_SCROLLER_WIDTH);
+}
+
+/* ScrollerPosition, ScrollerVisibility changed (WPrefs): the scroller so, the drawing's room at its side */
+static void windowScrollersChanged(void *observer, WMNotification *n)
+{
+	DockWindow *w = observer;
+
+	(void)n;
+	if (w->list.scroller)
+		listScrollerShown(w);
 	dockwindow_redraw(w);
 }
 

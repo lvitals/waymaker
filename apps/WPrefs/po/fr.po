@@ -494,8 +494,8 @@ msgstr "Deux cases plus bas"
 msgid "Window Handling Preferences"
 msgstr "Préférences de gestion des fenêtres"
 
-msgid "Maximizing, snapping and moving windows."
-msgstr "Agrandir, aimanter et déplacer les fenêtres."
+msgid "Maximizing, snapping and moving windows, and their scroll bars."
+msgstr "Maximiser, aimanter et déplacer les fenêtres, et leurs barres de défilement."
 
 msgid "Window Focus Preferences"
 msgstr "Préférences du focus des fenêtres"
@@ -2777,3 +2777,30 @@ msgstr "Aucune image"
 
 msgid "No picture: the color alone"
 msgstr "Aucune image : la couleur seule"
+
+msgid "Scroll bars"
+msgstr "Barres de défilement"
+
+msgid "Position"
+msgstr "Position"
+
+msgid "Show them"
+msgstr "Les afficher"
+
+msgid "NeXTSTEP (arrows, a raised knob)"
+msgstr "NeXTSTEP (flèches, curseur en relief)"
+
+msgid "macOS (no arrows, a round knob)"
+msgstr "macOS (sans flèches, curseur rond)"
+
+msgid "At the right"
+msgstr "À droite"
+
+msgid "At the left"
+msgstr "À gauche"
+
+msgid "When scrolling (over the content)"
+msgstr "En défilant (sur le contenu)"
+
+msgid "Always (in their own column)"
+msgstr "Toujours (dans leur propre colonne)"

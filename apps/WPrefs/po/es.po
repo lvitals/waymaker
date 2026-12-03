@@ -494,8 +494,8 @@ msgstr "Dos casillas abajo"
 msgid "Window Handling Preferences"
 msgstr "Preferencias de manejo de ventanas"
 
-msgid "Maximizing, snapping and moving windows."
-msgstr "Maximizar, ajustar y mover ventanas."
+msgid "Maximizing, snapping and moving windows, and their scroll bars."
+msgstr "Maximizar, ajustar y mover ventanas, y sus barras de desplazamiento."
 
 msgid "Window Focus Preferences"
 msgstr "Preferencias de foco de ventanas"
@@ -2777,3 +2777,30 @@ msgstr "Sin imagen"
 
 msgid "No picture: the color alone"
 msgstr "Sin imagen: solo el color"
+
+msgid "Scroll bars"
+msgstr "Barras de desplazamiento"
+
+msgid "Position"
+msgstr "Posición"
+
+msgid "Show them"
+msgstr "Mostrarlas"
+
+msgid "NeXTSTEP (arrows, a raised knob)"
+msgstr "NeXTSTEP (flechas, botón en relieve)"
+
+msgid "macOS (no arrows, a round knob)"
+msgstr "macOS (sin flechas, botón redondo)"
+
+msgid "At the right"
+msgstr "A la derecha"
+
+msgid "At the left"
+msgstr "A la izquierda"
+
+msgid "When scrolling (over the content)"
+msgstr "Al desplazar (sobre el contenido)"
+
+msgid "Always (in their own column)"
+msgstr "Siempre (en su propia columna)"

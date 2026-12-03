@@ -43,6 +43,12 @@ msgstr ""
 msgid "Left"
 msgstr ""
 
+msgid "When scrolling, over the text"
+msgstr ""
+
+msgid "Always, in its own column"
+msgstr ""
+
 msgid "WTerm Preferences"
 msgstr ""
 
@@ -73,13 +79,16 @@ msgstr ""
 msgid "Scroll bar"
 msgstr ""
 
+msgid "As the system's (Appearance in WPrefs)"
+msgstr ""
+
 msgid "Position"
 msgstr ""
 
 msgid "Style"
 msgstr ""
 
-msgid "In its own column (else over the text)"
+msgid "Show it"
 msgstr ""
 
 msgid "Scroll to the bottom on output"
@@ -97,13 +106,13 @@ msgstr ""
 msgid "Colors"
 msgstr ""
 
+msgid "Default Colors"
+msgstr ""
+
 msgid "Background"
 msgstr ""
 
 msgid "Palette"
-msgstr ""
-
-msgid "Default Colors"
 msgstr ""
 
 msgid "Close"

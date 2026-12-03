@@ -26,12 +26,12 @@ typedef struct W_ScrollView {
 		WMReliefType relief;
 		unsigned int hasVScroller:1;
 		unsigned int hasHScroller:1;
-		unsigned int overlay:1;	/* thin scrollers over the content, at its right and bottom */
+		unsigned int overlay:1;	/* thin scrollers over the content (ScrollerVisibility automatic) */
+		unsigned int left:1;	/* the vertical one at the left (ScrollerPosition) */
 	} flags;
 } ScrollView;
 
 static void applyPosition(ScrollView *sPtr);
-static void setOverlay(ScrollView *sPtr, WMScroller *s);
 
 static void reorganize(ScrollView *sPtr)
 {
@@ -44,25 +44,26 @@ static void reorganize(ScrollView *sPtr)
 		ch -= 2;
 	}
 	if (sPtr->flags.overlay) {
-		/* as wterm's: over the content, at its right edge, shown under the pointer */
+		/* over the content, at its side, shown under the pointer */
 		int t = OVERLAY_WIDTH;
 
 		if (sPtr->flags.hasVScroller) {
-			WMMoveWidget(sPtr->vScroller, cx + cw - t, cy);
+			WMMoveWidget(sPtr->vScroller, sPtr->flags.left ? cx : cx + cw - t, cy);
 			WMResizeWidget(sPtr->vScroller, (unsigned)t,
 				       (unsigned)WMAX(1, ch - (sPtr->flags.hasHScroller ? t : 0)));
 			W_RaiseView(WMWidgetView(sPtr->vScroller));
 		}
 		if (sPtr->flags.hasHScroller) {
-			WMMoveWidget(sPtr->hScroller, cx, cy + ch - t);
+			WMMoveWidget(sPtr->hScroller, sPtr->flags.left && sPtr->flags.hasVScroller ? cx + t : cx, cy + ch - t);
 			WMResizeWidget(sPtr->hScroller, (unsigned)WMAX(1, cw - (sPtr->flags.hasVScroller ? t : 0)), (unsigned)t);
 			W_RaiseView(WMWidgetView(sPtr->hScroller));
 		}
 	} else if (sPtr->flags.hasVScroller) {
-		WMMoveWidget(sPtr->vScroller, cx, cy);
+		WMMoveWidget(sPtr->vScroller, sPtr->flags.left ? cx : cx + cw - SCROLLER_WIDTH, cy);
 		WMResizeWidget(sPtr->vScroller, SCROLLER_WIDTH,
 			       (unsigned)WMAX(1, ch - (sPtr->flags.hasHScroller ? SCROLLER_WIDTH + 1 : 0)));
-		cx += SCROLLER_WIDTH + 1;
+		if (sPtr->flags.left)
+			cx += SCROLLER_WIDTH + 1;
 		cw -= SCROLLER_WIDTH + 1;
 	}
 	if (sPtr->flags.hasHScroller && !sPtr->flags.overlay) {
@@ -227,6 +228,8 @@ static void contentResized(void *self, WMNotification *notif)
 	applyPosition(self);
 }
 
+static void scrollersChanged(void *observer, WMNotification *n);
+
 WMScrollView *WMCreateScrollView(WMWidget *parent)
 {
 	ScrollView *sPtr = wmalloc(sizeof(ScrollView));
@@ -247,6 +250,9 @@ WMScrollView *WMCreateScrollView(WMWidget *parent)
 	WMCreateEventHandler(sPtr->view, StructureNotifyMask, handleEvents, sPtr);
 	WMCreateEventHandler(sPtr->viewport, ButtonPressMask, handleWheel, sPtr);
 	W_ResizeView(sPtr->view, DEFAULT_WIDTH, DEFAULT_HEIGHT);
+	sPtr->flags.overlay = W_SCROLLERS_OVERLAY(sPtr->view->screen);
+	sPtr->flags.left = W_SCROLLERS_LEFT(sPtr->view->screen);
+	WMAddNotificationObserver(scrollersChanged, sPtr, WMScrollerDefaultsDidChangeNotification, sPtr->view->screen);
 	return sPtr;
 }
 
@@ -266,8 +272,7 @@ void WMSetScrollViewHasHorizontalScroller(WMScrollView *sPtr, Bool flag)
 		WMSetScrollerArrowsPosition(sPtr->hScroller, WSAMaxEnd);
 		WMResizeWidget(sPtr->hScroller, DEFAULT_HEIGHT, SCROLLER_WIDTH);
 		WMSetScrollerAction(sPtr->hScroller, scrollerAction, sPtr);
-		if (sPtr->flags.overlay)
-			setOverlay(sPtr, sPtr->hScroller);
+		W_SetScrollerShown(sPtr->hScroller, sPtr->flags.overlay, OVERLAY_WIDTH);
 		WMMapWidget(sPtr->hScroller);
 	} else if (!flag && sPtr->hScroller) {
 		WMDestroyWidget(sPtr->hScroller);
@@ -283,8 +288,7 @@ void WMSetScrollViewHasVerticalScroller(WMScrollView *sPtr, Bool flag)
 		sPtr->vScroller = WMCreateScroller(sPtr);
 		WMSetScrollerArrowsPosition(sPtr->vScroller, WSAMaxEnd);
 		WMSetScrollerAction(sPtr->vScroller, scrollerAction, sPtr);
-		if (sPtr->flags.overlay)
-			setOverlay(sPtr, sPtr->vScroller);
+		W_SetScrollerShown(sPtr->vScroller, sPtr->flags.overlay, OVERLAY_WIDTH);
 		WMMapWidget(sPtr->vScroller);
 	} else if (!flag && sPtr->vScroller) {
 		WMDestroyWidget(sPtr->vScroller);
@@ -353,27 +357,22 @@ void WMSetScrollViewPageScroll(WMScrollView *sPtr, int amount)
 	sPtr->pageScroll = (short)amount;
 }
 
-/* scrollers as wterm's: thin, over the content at its right (and bottom), faded in under the pointer */
-static void setOverlay(ScrollView *sPtr, WMScroller *s)
+/* the scrollers where and as the system shows them (ScrollerPosition, ScrollerVisibility) */
+static void followSystemScrollers(ScrollView *sPtr)
 {
-	WMColor *trough;
+	WMScreen *scr = sPtr->view->screen;
 
-	if (s == NULL)
-		return;
-	WMSetScrollerOverlay(s, True);
-	WMSetScrollerThickness(s, OVERLAY_WIDTH);
-	WMSetScrollerFadeTimes(s, WMScrollerFadeTime, WMScrollerHideDelay);
-	trough = WMCreateNamedColor(sPtr->view->screen, "#555555", True);
-	WMSetScrollerColors(s, trough, NULL);
-	WMReleaseColor(trough);
+	sPtr->flags.overlay = W_SCROLLERS_OVERLAY(scr);
+	sPtr->flags.left = W_SCROLLERS_LEFT(scr);
+	if (sPtr->vScroller)
+		W_SetScrollerShown(sPtr->vScroller, sPtr->flags.overlay, OVERLAY_WIDTH);
+	if (sPtr->hScroller)
+		W_SetScrollerShown(sPtr->hScroller, sPtr->flags.overlay, OVERLAY_WIDTH);
+	reorganize(sPtr);
 }
 
-void WMSetScrollViewOverlayScrollers(WMScrollView *sPtr, Bool flag)
+static void scrollersChanged(void *observer, WMNotification *n)
 {
-	sPtr->flags.overlay = flag ? 1 : 0;
-	if (flag) {
-		setOverlay(sPtr, sPtr->vScroller);
-		setOverlay(sPtr, sPtr->hScroller);
-	}
-	reorganize(sPtr);
+	(void)n;
+	followSystemScrollers(observer);
 }

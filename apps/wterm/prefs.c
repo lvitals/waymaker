@@ -37,8 +37,8 @@ static struct {
 	WMColorWell *fg, *bg, *cursor, *colors[16];
 	WMPopUpButton *shape;
 	WMButton *blink, *visualBell;
-	WMButton *scrollBar, *pinned, *ttyOutput, *ttyKeypress, *unlimited;
-	WMPopUpButton *side, *style;
+	WMButton *scrollBar, *system, *ttyOutput, *ttyKeypress, *unlimited;
+	WMPopUpButton *side, *style, *shown;
 	WMTextField *saveLines;
 	WMFontPanel *fontPanel;
 
@@ -262,6 +262,36 @@ static WMColorWell *namedWell(WMBox *row, const char *text, int slot)
 
 /* --- switches, choices, the scrollback ------------------------------------------- */
 
+/*
+ * The bar's side, style and showing: the system's (Windows in WPrefs),
+ * shown but not to be changed here, or the terminal's own; none of them
+ * without the bar.
+ */
+static void showScrollBar(void)
+{
+	TermConfig *c = pr.cfg;
+	Bool sys = c->scrollBarSystem;
+	Bool own = c->scrollBar && !sys;
+
+	WMSetPopUpButtonSelectedItem(pr.side, (sys ? !WMDefaultScrollersOnLeft(pr.scr) : c->scrollBarRight) ? 0 : 1);
+	WMSetPopUpButtonSelectedItem(pr.style, sys ? WMGetDefaultScrollerStyle(pr.scr) == WSMacStyle :
+				     c->scrollStyle && strcmp(c->scrollStyle, "macos") == 0);
+	WMSetPopUpButtonSelectedItem(pr.shown, (sys ? WMDefaultScrollersAlwaysShown(pr.scr) : c->scrollBarPinned) ? 1 : 0);
+	WMSetButtonEnabled(pr.system, c->scrollBar);
+	WMSetPopUpButtonEnabled(pr.side, own);
+	WMSetPopUpButtonEnabled(pr.style, own);
+	WMSetPopUpButtonEnabled(pr.shown, own);
+}
+
+/* changed in WPrefs: the system's shown (the terminal follows them by itself) */
+static void systemScrollersChanged(void *observer, WMNotification *n)
+{
+	(void)observer;
+	(void)n;
+	if (pr.cfg->scrollBarSystem)
+		showScrollBar();
+}
+
 static void switched(WMWidget *self, void *data)
 {
 	const char *key = data;
@@ -274,8 +304,8 @@ static void switched(WMWidget *self, void *data)
 		c->visualBell = on;
 	else if (strcmp(key, "scrollBar") == 0)
 		c->scrollBar = on;
-	else if (strcmp(key, "scrollBarPinned") == 0)
-		c->scrollBarPinned = on;
+	else if (strcmp(key, "scrollBarSystem") == 0)
+		c->scrollBarSystem = on;
 	else if (strcmp(key, "scrollTtyOutput") == 0)
 		c->scrollTtyOutput = on;
 	else if (strcmp(key, "scrollTtyKeypress") == 0)
@@ -289,12 +319,8 @@ static void switched(WMWidget *self, void *data)
 		save();
 		return;
 	}
-	if (strcmp(key, "scrollBar") == 0) {
-		/* the bar's own settings matter only with it */
-		WMSetPopUpButtonEnabled(pr.side, on);
-		WMSetPopUpButtonEnabled(pr.style, on);
-		WMSetButtonEnabled(pr.pinned, on);
-	}
+	if (strcmp(key, "scrollBar") == 0 || strcmp(key, "scrollBarSystem") == 0)
+		showScrollBar();
 	apply();
 }
 
@@ -338,6 +364,14 @@ static void styleChosen(WMWidget *self, void *data)
 	(void)data;
 	setOwned(&pr.cfg->scrollStyle, S_STYLE, style);
 	putString("scrollStyle", style);
+	apply();
+}
+
+static void shownChosen(WMWidget *self, void *data)
+{
+	(void)data;
+	pr.cfg->scrollBarPinned = WMGetPopUpButtonSelectedItem((WMPopUpButton *)self) == 1;
+	putBool("scrollBarPinned", pr.cfg->scrollBarPinned);
 	apply();
 }
 
@@ -494,6 +528,7 @@ static void makeWindow(void)
 	const char *shapes[] = { _("Block"), _("Underline"), _("Bar") };
 	const char *sides[] = { _("Right"), _("Left") };
 	const char *styles[] = { "NeXTSTEP", "macOS" };
+	const char *showings[] = { _("When scrolling, over the text"), _("Always, in its own column") };
 	WMBox *outer, *bottom, *col, *row, *wells;
 	WMFrame *line;
 	WMButton *b;
@@ -514,7 +549,6 @@ static void makeWindow(void)
 	WMSetScrollViewRelief(pr.scroll, WRFlat);
 	WMSetScrollViewHasVerticalScroller(pr.scroll, True);
 	WMSetScrollViewHasHorizontalScroller(pr.scroll, True);
-	WMSetScrollViewOverlayScrollers(pr.scroll, True);
 	WMSetWidgetPreferredSize(pr.scroll, 240, 160);	/* the smallest: the rest scrolls */
 	WMAddBoxWidget(outer, pr.scroll, True, True);
 	pr.page = WMCreateFrame(pr.win);
@@ -545,14 +579,15 @@ static void makeWindow(void)
 	/* scrolling */
 	heading(col, _("Scrolling"), False);
 	pr.scrollBar = toggle(col, _("Scroll bar"), "scrollBar", pr.cfg->scrollBar);
+	pr.system = toggle(col, _("As the system's (Windows in WPrefs)"), "scrollBarSystem", pr.cfg->scrollBarSystem);
 	row = labeledRow(col, _("Position"));
-	pr.side = choice(row, sides, 2, pr.cfg->scrollBarRight ? 0 : 1, sideChosen);
+	pr.side = choice(row, sides, 2, 0, sideChosen);
 	inlineLabel(row, _("Style"));
-	pr.style = choice(row, styles, 2, pr.cfg->scrollStyle && strcmp(pr.cfg->scrollStyle, "macos") == 0, styleChosen);
-	pr.pinned = toggle(col, _("In its own column (else over the text)"), "scrollBarPinned", pr.cfg->scrollBarPinned);
-	WMSetPopUpButtonEnabled(pr.side, pr.cfg->scrollBar);
-	WMSetPopUpButtonEnabled(pr.style, pr.cfg->scrollBar);
-	WMSetButtonEnabled(pr.pinned, pr.cfg->scrollBar);
+	pr.style = choice(row, styles, 2, 0, styleChosen);
+	row = labeledRow(col, _("Show it"));
+	pr.shown = choice(row, showings, 2, 0, shownChosen);
+	showScrollBar();
+	WMAddNotificationObserver(systemScrollersChanged, NULL, WMScrollerDefaultsDidChangeNotification, pr.scr);
 	pr.ttyOutput = toggle(col, _("Scroll to the bottom on output"), "scrollTtyOutput", pr.cfg->scrollTtyOutput);
 	pr.ttyKeypress = toggle(col, _("Scroll to the bottom on a key press"), "scrollTtyKeypress",
 				pr.cfg->scrollTtyKeypress);

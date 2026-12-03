@@ -494,8 +494,8 @@ msgstr "下へ 2 タイル"
 msgid "Window Handling Preferences"
 msgstr "ウィンドウ操作の設定"
 
-msgid "Maximizing, snapping and moving windows."
-msgstr "ウィンドウの最大化・スナップ・移動。"
+msgid "Maximizing, snapping and moving windows, and their scroll bars."
+msgstr "ウィンドウの最大化、スナップ、移動、スクロールバー。"
 
 msgid "Window Focus Preferences"
 msgstr "ウィンドウフォーカスの設定"
@@ -2777,3 +2777,30 @@ msgstr "画像なし"
 
 msgid "No picture: the color alone"
 msgstr "画像なし: 色だけ"
+
+msgid "Scroll bars"
+msgstr "スクロールバー"
+
+msgid "Position"
+msgstr "位置"
+
+msgid "Show them"
+msgstr "表示"
+
+msgid "NeXTSTEP (arrows, a raised knob)"
+msgstr "NeXTSTEP (矢印あり、立体的なつまみ)"
+
+msgid "macOS (no arrows, a round knob)"
+msgstr "macOS (矢印なし、丸いつまみ)"
+
+msgid "At the right"
+msgstr "右"
+
+msgid "At the left"
+msgstr "左"
+
+msgid "When scrolling (over the content)"
+msgstr "スクロール時 (内容の上に表示)"
+
+msgid "Always (in their own column)"
+msgstr "常に (専用の列に表示)"

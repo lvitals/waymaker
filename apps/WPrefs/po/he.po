@@ -494,8 +494,8 @@ msgstr "שני אריחים למטה"
 msgid "Window Handling Preferences"
 msgstr "העדפות טיפול בחלונות"
 
-msgid "Maximizing, snapping and moving windows."
-msgstr "הגדלה, הצמדה והזזה של חלונות."
+msgid "Maximizing, snapping and moving windows, and their scroll bars."
+msgstr "הגדלה, הצמדה והזזה של חלונות, ופסי הגלילה שלהם."
 
 msgid "Window Focus Preferences"
 msgstr "העדפות מיקוד חלונות"
@@ -2777,3 +2777,30 @@ msgstr "ללא תמונה"
 
 msgid "No picture: the color alone"
 msgstr "ללא תמונה: הצבע בלבד"
+
+msgid "Scroll bars"
+msgstr "פסי גלילה"
+
+msgid "Position"
+msgstr "מיקום"
+
+msgid "Show them"
+msgstr "הצגה"
+
+msgid "NeXTSTEP (arrows, a raised knob)"
+msgstr "NeXTSTEP (חצים, ידית בולטת)"
+
+msgid "macOS (no arrows, a round knob)"
+msgstr "macOS (ללא חצים, ידית עגולה)"
+
+msgid "At the right"
+msgstr "מימין"
+
+msgid "At the left"
+msgstr "משמאל"
+
+msgid "When scrolling (over the content)"
+msgstr "בעת גלילה (מעל התוכן)"
+
+msgid "Always (in their own column)"
+msgstr "תמיד (בעמודה משלהם)"

@@ -602,7 +602,8 @@ void wdm_utmp(const char *user, int vt, pid_t pid, int login)
 /* the keys of WMGLOBAL that make the look of a libwings program */
 static const char *const themeKeys[] = {
 	"WidgetBackColor", "WidgetTextColor", "WidgetBaseColor", "WidgetSelectedColor", "WidgetSelectedTextColor",
-	"WidgetAccentColor", "SystemFont", "BoldSystemFont", "MonospaceFont", "DefaultFontSize", "ScrollerStyle", NULL,
+	"WidgetAccentColor", "SystemFont", "BoldSystemFont", "MonospaceFont", "DefaultFontSize", "ScrollerStyle",
+	"ScrollerPosition", "ScrollerVisibility", NULL,
 };
 
 static void sendSection(int out, const char *name, const char *data, size_t len)

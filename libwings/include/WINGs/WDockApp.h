@@ -112,16 +112,19 @@ void dockwindow_size(DockWindow *w, unsigned *width, unsigned *height);
 double dockwindow_zoom(DockWindow *w);
 /*
  * A list in the picture that shows visible of its total rows from first on:
- * a scroller over the right edge of its panel (x, y, width, height in pixels
- * of the canvas), hidden until the pointer comes near or the list moves (as
- * wterm's), and the wheel over the panel moves it (spec->list_scroll). Called
- * from the drawing; all rows visible: no scroller.
+ * a scroller at the side of its panel the system's (ScrollerPosition) is on
+ * (x, y, width, height in pixels of the canvas), over it and hidden until the
+ * pointer comes near or the list moves, or always shown (ScrollerVisibility),
+ * and the wheel over the panel moves it (spec->list_scroll). Called from the
+ * drawing, drawn again when those change; all rows visible: no scroller.
  */
 void dockwindow_set_list(DockWindow *w, double x, double y, double width, double height, int first, int visible,
 			 int total);
-/* the room at the right of the list's panel its scroller takes, a gap before the text included
- * (pixels of the canvas): the text ends before it when the list scrolls */
+/* the room at the side of the list's panel its scroller takes, a gap before the text included
+ * (pixels of the canvas): the text keeps out of it when the list scrolls */
 double dockwindow_list_room(DockWindow *w);
+/* that side is the left (else the right) */
+int dockwindow_list_left(DockWindow *w);
 /* what Ctrl C copies in it (and the primary selection); NULL: nothing */
 void dockwindow_set_selection(DockWindow *w, const char *text);
 

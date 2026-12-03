@@ -40,6 +40,12 @@ terminal and is written to the WTerm file below, so the next windows start
 with it; Default takes the key out of the file. The scrollback length
 (or Unlimited) counts for the next windows only. Writing the file drops its comments.
 
+The scroll bar's side, style and showing are the system's at first: those
+of Windows › Behavior in WPrefs (`ScrollerPosition`, `ScrollerStyle`,
+`ScrollerVisibility` in WMGLOBAL), followed as they change there. As the
+system's (`scrollBarSystem`) turned off lets the terminal have its own;
+`-sr`, `-sp` and `-ss` on the command line do the same.
+
 Everything is set in `$XDG_CONFIG_HOME/waymaker/WTerm` (default
 `~/.config/waymaker/WTerm`), then `/etc/xdg/waymaker/WTerm`, in the property
 list format of Window Maker (`/* comments */` allowed). Start from the
@@ -69,6 +75,7 @@ wterm -print-config > ~/.config/waymaker/WTerm
 | `visualBell` | `NO` | flash instead of beeping |
 | `saveLines` | `1000` | scrollback lines |
 | `unlimitedScrollback` | `NO` | keep every line (`saveLines` ignored) |
+| `scrollBarSystem` | `YES` | the side, style and showing of the system's (WPrefs); `scrollBar_right`, `scrollBarPinned` and `scrollStyle` ignored |
 | `scrollBar`, `scrollBar_right` | `YES`, `YES` | have one; on the right |
 | `scrollBarPinned` | `NO` | `NO`: drawn over the text without taking space, hidden, faded in when the pointer reaches the edge, faded out after; a thin line shows the position as the pointer moves over the text or it scrolls; `YES`: its own column, as rxvt-unicode |
 | `scrollBarWidth` | `14` (`10` macos, `20` pinned) | pixels; the NeXTSTEP knob needs at least 14 to keep its shape |

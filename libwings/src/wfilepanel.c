@@ -289,7 +289,7 @@ struct W_FilePanel {
 	WMPixmap *previewImage;	/* an image, fitted */
 	char *previewText;	/* the first lines of a text, the entries of a folder */
 	WMWidget *placesArea;	/* the sidebar: the places, the bookmarks */
-	WMScroller *placesScroller;	/* over them, at their right: hidden until needed */
+	WMScroller *placesScroller;	/* at their side, over them or in its column, as the system's (ScrollerVisibility) */
 	struct Place *places;
 	int placeCount;
 	int placeTarget;	/* the place a drag is over (-1: none) */
@@ -11457,7 +11457,6 @@ static void makeNetPage(WMFilePanel *panel)
 	WMAddBoxWidget(row, panel->netCount, True, True);
 	WMAddBoxWidget(page, row, False, True);
 	panel->netList = WMCreateList(page);
-	WMSetListOverlayScroller(panel->netList, panel->flags.manager);
 	WMHangData(panel->netList, panel);
 	WMSetListUserDrawProc(panel->netList, paintNetServer);
 	WMSetListUserDrawItemHeight(panel->netList, (unsigned short)WMAX(NET_ICON + 2 * WMControlPadding,
@@ -11911,8 +11910,13 @@ static void paintPlaces(WMView *view, WMPainter *p, void *data)
 	WMFont *font = panelFont(scr), *bold = WMBoldSystemFontOfSize(scr, scr->normalFont->pixelSize);
 	char *current = panel->gridDir && panel->flags.grid ? wstrdup(panel->gridDir) : currentDirectory(panel);
 	int i, y = -panel->placesScroll, w = (int)view->size.width, fh = (int)WMFontHeight(font);
+	/* the scroller in its own column: the places beside it */
+	int column = WMGetScrollerOverlay(panel->placesScroller) ? 0 : (int)WMWidgetWidth(panel->placesScroller);
 
 	WMPaintFillRect(p, scr->sidebar ? scr->sidebar : view->backColor, 0, 0, view->size.width, view->size.height);
+	w -= column;
+	if (column && W_SCROLLERS_LEFT(scr))
+		W_PainterSetOrigin(p, p->ox + column, p->oy);
 	for (i = 0; i < panel->placeCount; i++) {
 		struct Place *pl = &panel->places[i];
 		int h = placeHeight(scr, pl);
@@ -11962,6 +11966,8 @@ static void paintPlaces(WMView *view, WMPainter *p, void *data)
 		}
 		y += h;
 	}
+	if (column && W_SCROLLERS_LEFT(scr))
+		W_PainterSetOrigin(p, p->ox - column, p->oy);
 	if (bold)
 		WMReleaseFont(bold);
 	wfree(current);
@@ -12118,11 +12124,24 @@ static void placesResized(void *self, WMNotification *notif)
 	WMFilePanel *panel = self;
 	WMSize size = WMGetViewSize(WMWidgetView(panel->placesArea));
 
+	unsigned t;
+
 	(void)notif;
-	WMMoveWidget(panel->placesScroller, (int)size.width - PLACES_SCROLLER_W, 0);
 	/* never wider than tall: it would lie down */
-	WMResizeWidget(panel->placesScroller, PLACES_SCROLLER_W, WMAX(size.height, PLACES_SCROLLER_W));
+	WMResizeWidget(panel->placesScroller, 0, WMAX(size.height, PLACES_SCROLLER_W));
+	t = WMWidgetWidth(panel->placesScroller);	/* its thickness */
+	WMMoveWidget(panel->placesScroller, W_SCROLLERS_LEFT(WMWidgetScreen(panel->placesArea)) ? 0 : (int)(size.width - t), 0);
 	updatePlacesScroller(panel);
+}
+
+/* the places' scroller where and as the system shows them (ScrollerPosition, ScrollerVisibility) */
+static void placesScrollerChanged(void *self, WMNotification *notif)
+{
+	WMFilePanel *panel = self;
+
+	(void)notif;
+	W_SetScrollerShown(panel->placesScroller, W_SCROLLERS_OVERLAY(WMWidgetScreen(panel->placesArea)), PLACES_SCROLLER_W);
+	placesResized(panel, NULL);
 }
 
 static void showRecent(WMFilePanel *panel);
@@ -13289,14 +13308,10 @@ static WMFilePanel *makePanel(WMScreen *scr, const char *name, const char *title
 	WMWidgetView(panel->placesArea)->scrollBy = touchPlaces;
 	WMWidgetView(panel->placesArea)->scrollData = panel;
 	{
-		WMColor *trough = WMCreateNamedColor(scr, "#555555", True);	/* as the lists' */
-
 		panel->placesScroller = WMCreateScroller(panel->placesArea);
-		WMSetScrollerOverlay(panel->placesScroller, True);
-		WMSetScrollerThickness(panel->placesScroller, PLACES_SCROLLER_W);
-		WMSetScrollerColors(panel->placesScroller, trough, NULL);
-		WMReleaseColor(trough);
+		W_SetScrollerShown(panel->placesScroller, W_SCROLLERS_OVERLAY(scr), PLACES_SCROLLER_W);
 		WMSetScrollerAction(panel->placesScroller, placesScrolled, panel);
+		WMAddNotificationObserver(placesScrollerChanged, panel, WMScrollerDefaultsDidChangeNotification, scr);
 		WMMapWidget(panel->placesScroller);
 		WMSetViewNotifySizeChanges(WMWidgetView(panel->placesArea), True);
 		WMAddNotificationObserver(placesResized, panel, WMViewSizeDidChangeNotification,
@@ -14010,9 +14025,6 @@ static void makeManager(WMFilePanel *panel, WMFilePanelOpenProc *open, void *dat
 	panel->flags.canChooseDirectories = 1;
 	panel->openProc = open;
 	panel->openData = data;
-	/* scrollers over the files at their right, hidden until needed */
-	WMSetScrollViewOverlayScrollers(panel->gridScroll, True);
-	WMSetBrowserOverlayScrollers(panel->browser, True);
 	/* the files take their place */
 	WMRemoveBoxSubview(panel->content, WMWidgetView(panel->nameRow));
 	WMUnmapWidget(panel->nameRow);

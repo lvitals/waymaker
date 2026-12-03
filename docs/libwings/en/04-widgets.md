@@ -181,7 +181,6 @@ WMAddBoxWidget(content, list, True, True);
 | `WMSetListPosition`, `WMSetListBottomPosition`, `WMGetListPosition`, `WMGetListRowAtY`, `WMGetListItemHeight` | scrolling |
 | `WMSetListUserDrawProc`, `WMSetListUserDrawItemHeight`, `WMListItemTextColor` | rows drawn by the program |
 | `WMSetListFlat` | no border, rows edge to edge (a sidebar) |
-| `WMSetListOverlayScroller` | a thin scroller over the rows |
 | `WMSetListReorderable(list, proc, data, allowInto)` | rows moved by dragging |
 
 Rows drawn by the program get their background (and the selection) already
@@ -247,10 +246,14 @@ WMAddBoxWidget(content, sv, True, True);
 
 Also `WMResizeScrollViewContent`, `WMGetScrollViewVisibleRect`,
 `WMScrollViewScrollPoint`, `WMSetScrollViewLineScroll`,
-`WMSetScrollViewPageScroll`, `WMSetScrollViewOverlayScrollers` (thin
-scrollers over the content, shown when the pointer comes or the content
-scrolls), `WMGetScrollViewHorizontalScroller`,
+`WMSetScrollViewPageScroll`, `WMGetScrollViewHorizontalScroller`,
 `WMGetScrollViewVerticalScroller`.
+
+The scrollers of lists, scroll views, texts and browsers are placed as
+the system's (WPrefs, Windows): at the right or the left
+(`ScrollerPosition`), thin over the content and shown when the pointer
+comes or the content scrolls, or always in their own column
+(`ScrollerVisibility`); they move as soon as these change.
 
 `WMScroller` alone: `WMSetScrollerParameters(s, value, knobProportion)`,
 `WMGetScrollerValue`, `WMGetScrollerKnobProportion`, `WMGetScrollerHitPart`,
@@ -258,6 +261,9 @@ scrolls), `WMGetScrollViewHorizontalScroller`,
 (`WSNeXTStepStyle` or `WSMacStyle`), `WMSetDefaultScrollerStyle`,
 `WMSetScrollerOverlay`, `WMFlashScroller`, `WMSetScrollerFadeTimes`,
 `WMSetScrollerThickness`, `WMSetScrollerColors`. `WMScrollerWidth` is 20.
+The system's scroll bars (WPrefs): `WMGetDefaultScrollerStyle`,
+`WMDefaultScrollersOnLeft`, `WMDefaultScrollersAlwaysShown`, and
+`WMScrollerDefaultsDidChangeNotification` when they change.
 
 ## Slider and progress indicator
 

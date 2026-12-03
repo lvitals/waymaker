@@ -2868,7 +2868,6 @@ static void makeListPanel(void)
 	g.list = WMCreateList(g.listBox);
 	WMSetListUserDrawProc(g.list, paintPerson);
 	WMSetListUserDrawItemHeight(g.list, ROW_HEIGHT);
-	WMSetListOverlayScroller(g.list, True);
 	/* Return or a double click: the password; a click on the row highlighted too (listClicked) */
 	WMSetListDoubleAction(g.list, personChosen, NULL);
 	WMCreateEventHandler(WMWidgetView(g.list), ButtonReleaseMask, listClicked, NULL);

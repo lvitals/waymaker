@@ -180,6 +180,7 @@ static void loadDefaults(TermConfig *cfg, const char **title)
 	defInt(ud, "cursorBlinkTime", &cfg->cursorBlinkTime);
 	defInt(ud, "wheelScrollLines", &cfg->wheelScrollLines);
 	defBool(ud, "scrollBar", &cfg->scrollBar);
+	defBool(ud, "scrollBarSystem", &cfg->scrollBarSystem);
 	defBool(ud, "scrollBar_right", &cfg->scrollBarRight);
 	defBool(ud, "scrollBarAutoHide", &cfg->scrollBarAutoHide);
 	defBool(ud, "scrollBarPinned", &cfg->scrollBarPinned);
@@ -238,8 +239,10 @@ static void printConfig(const TermConfig *cfg, const char *title)
 	printf("  saveLines = %d;\n", cfg->saveLines);
 	printf("  unlimitedScrollback = %s;   /* YES: every line kept, saveLines ignored */\n",
 	       cfg->unlimitedScrollback ? "YES" : "NO");
-	printf("  scrollBar = %s;\n  scrollBar_right = %s;\n", cfg->scrollBar ? "YES" : "NO",
-	       cfg->scrollBarRight ? "YES" : "NO");
+	printf("  scrollBar = %s;\n", cfg->scrollBar ? "YES" : "NO");
+	printf("  scrollBarSystem = %s;   /* YES: the side, style and showing of WPrefs (WMGLOBAL), the three below ignored */\n",
+	       cfg->scrollBarSystem ? "YES" : "NO");
+	printf("  scrollBar_right = %s;\n", cfg->scrollBarRight ? "YES" : "NO");
 	printf("  scrollBarPinned = %s;   /* NO: over the text, faded in at the edge; YES: its own column */\n",
 	       cfg->scrollBarPinned ? "YES" : "NO");
 	printf("  troughColor = \"%s\";   /* behind the knob */\n", cfg->troughColor ? cfg->troughColor : "#555555");
@@ -317,8 +320,10 @@ static void parseArgs(int argc, char **argv, TermConfig *cfg, const char **title
 			cfg->scrollBar = on;
 		} else if (strcmp(o, "sr") == 0) {
 			cfg->scrollBarRight = on;
+			cfg->scrollBarSystem = False;	/* given here: the system's no longer */
 		} else if (strcmp(o, "sp") == 0) {
 			cfg->scrollBarPinned = on;
+			cfg->scrollBarSystem = False;
 		} else if (strcmp(o, "si") == 0) {
 			cfg->scrollTtyOutput = !on;
 		} else if (strcmp(o, "sk") == 0) {
@@ -366,6 +371,7 @@ static void parseArgs(int argc, char **argv, TermConfig *cfg, const char **title
 				fprintf(stderr, _("wterm: -ss takes nextstep or macos\n"));
 				exit(2);
 			}
+			cfg->scrollBarSystem = False;
 		} else if (strcmp(o, "sl") == 0) {
 			cfg->saveLines = atoi(needArg(argc, argv, i++));
 			cfg->unlimitedScrollback = False;	/* a length given wins */
@@ -433,6 +439,14 @@ static void openPreferences(TermView *tv, void *data)
 	PrefsShow(data, tv, &config);
 }
 
+/* the system's scroll bars changed in WPrefs: followed when they are the ones used */
+static void scrollersChanged(void *observer, WMNotification *n)
+{
+	(void)n;
+	if (config.scrollBarSystem)
+		TVApplyConfig(observer, &config);
+}
+
 extern const WMCatalog WTermCatalogs[];
 
 int main(int argc, char **argv)
@@ -454,7 +468,8 @@ int main(int argc, char **argv)
 	config.border = 2;
 	config.boldIsBright = True;
 	config.scrollBarAutoHide = True;
-	config.scrollBarRight = True;	/* as GNOME terminals */
+	config.scrollBarRight = True;	/* with the system's not used */
+	config.scrollBarSystem = True;
 
 	WMInitializeApplication("WTerm", &argc, argv);
 	/* the app_id: the name of wterm.desktop, so desktops show its icon and stop the busy cursor */
@@ -503,6 +518,7 @@ int main(int argc, char **argv)
 	WMMapWidget(win);
 	WMSetFocusToView(TVView(tv));
 	TVSetPreferencesAction(tv, openPreferences, scr);
+	WMAddNotificationObserver(scrollersChanged, tv, WMScrollerDefaultsDidChangeNotification, scr);
 	WMScreenMainLoop(scr);
 	return 0;
 }

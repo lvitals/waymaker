@@ -98,16 +98,16 @@ static void closeFrom(MenuEditor *e, int level)
 		e->selMenu = -1;
 }
 
-/* the scrollers: shown (faded in under the pointer) when the menus do not fit */
+/* the scrollers when the menus do not fit: at the system's side, over them (faded in under the pointer) or always shown */
 static void updateScrollers(MenuEditor *e)
 {
 	int W = (int)e->view->size.width, H = (int)e->view->size.height;
-	Bool needH = e->contentW > W, needV = e->contentH > H;
+	Bool needH = e->contentW > W, needV = e->contentH > H, left = W_SCROLLERS_LEFT(e->view->screen);
 
 	if (e->vs == NULL || e->hs == NULL)
 		return;	/* not made yet */
 	if (needV) {
-		W_MoveView(W_VIEW(e->vs), W - SCROLLER_W, 0);
+		W_MoveView(W_VIEW(e->vs), left ? 0 : W - SCROLLER_W, 0);
 		W_ResizeView(W_VIEW(e->vs), SCROLLER_W, (unsigned)(H - (needH ? SCROLLER_W : 0)));
 		WMSetScrollerParameters(e->vs, (float)e->sy / (float)(e->contentH - H), (float)H / (float)e->contentH);
 		W_MapView(W_VIEW(e->vs));
@@ -116,7 +116,7 @@ static void updateScrollers(MenuEditor *e)
 		W_UnmapView(W_VIEW(e->vs));
 	}
 	if (needH) {
-		W_MoveView(W_VIEW(e->hs), 0, H - SCROLLER_W);
+		W_MoveView(W_VIEW(e->hs), left && needV ? SCROLLER_W : 0, H - SCROLLER_W);
 		W_ResizeView(W_VIEW(e->hs), (unsigned)(W - (needV ? SCROLLER_W : 0)), SCROLLER_W);
 		WMSetScrollerParameters(e->hs, (float)e->sx / (float)(e->contentW - W), (float)W / (float)e->contentW);
 		W_MapView(W_VIEW(e->hs));
@@ -723,6 +723,7 @@ static void editorEvents(WMEvent *ev, void *data)
 	MenuEditor *e = data;
 
 	if (ev->type == DestroyNotify) {
+		WMRemoveNotificationObserver(e);
 		stopSpring(e);
 		e->ghost = NULL;	/* a child: destroyed with the editor */
 		closeFrom(e, 0);
@@ -732,19 +733,35 @@ static void editorEvents(WMEvent *ev, void *data)
 
 /* --- the API --------------------------------------------------------------------- */
 
-static WMScroller *overlayScroller(MenuEditor *e, unsigned w, unsigned h)
+/* as the system shows them (ScrollerVisibility), as thin either way */
+static void scrollerShown(MenuEditor *e, WMScroller *s)
+{
+	Bool overlay = W_SCROLLERS_OVERLAY(e->view->screen);
+
+	W_SetScrollerShown(s, overlay, SCROLLER_W);
+	if (!overlay)
+		WMSetScrollerThickness(s, SCROLLER_W);
+}
+
+static WMScroller *editorScroller(MenuEditor *e, unsigned w, unsigned h)
 {
 	WMScroller *s = WMCreateScroller(e);
-	WMColor *trough = WMCreateNamedColor(e->view->screen, "#555555", True);
 
 	W_ResizeView(W_VIEW(s), w, h);	/* its orientation: the longer side */
-	WMSetScrollerOverlay(s, True);
-	WMSetScrollerThickness(s, SCROLLER_W);
-	WMSetScrollerFadeTimes(s, WMScrollerFadeTime, WMScrollerHideDelay);
-	WMSetScrollerColors(s, trough, NULL);
-	WMReleaseColor(trough);
+	scrollerShown(e, s);
 	WMSetScrollerAction(s, scrolled, e);
 	return s;
+}
+
+/* ScrollerPosition, ScrollerVisibility changed (WPrefs) */
+static void scrollersChanged(void *observer, WMNotification *n)
+{
+	MenuEditor *e = observer;
+
+	(void)n;
+	scrollerShown(e, e->vs);
+	scrollerShown(e, e->hs);
+	updateScrollers(e);
 }
 
 /* the wheel between the menus */
@@ -771,8 +788,9 @@ WMMenuEditor *WMCreateMenuEditor(WMWidget *parent)
 	e->view->scrollBy = touchScroll;
 	e->view->scrollData = e;
 	W_ResizeView(e->view, DEFAULT_SIZE, DEFAULT_SIZE);
-	e->vs = overlayScroller(e, SCROLLER_W, DEFAULT_SIZE);
-	e->hs = overlayScroller(e, DEFAULT_SIZE, SCROLLER_W);
+	e->vs = editorScroller(e, SCROLLER_W, DEFAULT_SIZE);
+	e->hs = editorScroller(e, DEFAULT_SIZE, SCROLLER_W);
+	WMAddNotificationObserver(scrollersChanged, e, WMScrollerDefaultsDidChangeNotification, e->view->screen);
 	return e;
 }
 

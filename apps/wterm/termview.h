@@ -30,6 +30,8 @@ typedef struct {
 	int saveLines;
 	Bool unlimitedScrollback;	/* saveLines ignored: every line kept */
 	Bool scrollBar, scrollBarRight;
+	Bool scrollBarSystem;	/* the side, style and showing of the system's (WPrefs): scrollBarRight, scrollBarPinned
+				 * and scrollStyle ignored */
 	Bool scrollBarAutoHide;	/* pinned: shown only when there is scrollback to scroll */
 	Bool scrollBarPinned;	/* takes its own space; otherwise drawn over the text, faded in */
 	int scrollBarWidth;	/* pixels; 0: 14 over the text (10 macos), 20 pinned; nextstep needs 14 */

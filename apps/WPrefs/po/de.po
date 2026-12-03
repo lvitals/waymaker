@@ -494,8 +494,8 @@ msgstr "Zwei Kacheln tiefer"
 msgid "Window Handling Preferences"
 msgstr "Einstellungen zur Fensterbehandlung"
 
-msgid "Maximizing, snapping and moving windows."
-msgstr "Maximieren, Einrasten und Verschieben von Fenstern."
+msgid "Maximizing, snapping and moving windows, and their scroll bars."
+msgstr "Fenster maximieren, einrasten und verschieben, und ihre Bildlaufleisten."
 
 msgid "Window Focus Preferences"
 msgstr "Einstellungen zum Fensterfokus"
@@ -2777,3 +2777,30 @@ msgstr "Kein Bild"
 
 msgid "No picture: the color alone"
 msgstr "Kein Bild: nur die Farbe"
+
+msgid "Scroll bars"
+msgstr "Bildlaufleisten"
+
+msgid "Position"
+msgstr "Position"
+
+msgid "Show them"
+msgstr "Anzeigen"
+
+msgid "NeXTSTEP (arrows, a raised knob)"
+msgstr "NeXTSTEP (Pfeile, erhabener Regler)"
+
+msgid "macOS (no arrows, a round knob)"
+msgstr "macOS (keine Pfeile, runder Regler)"
+
+msgid "At the right"
+msgstr "Rechts"
+
+msgid "At the left"
+msgstr "Links"
+
+msgid "When scrolling (over the content)"
+msgstr "Beim Blättern (über dem Inhalt)"
+
+msgid "Always (in their own column)"
+msgstr "Immer (in eigener Spalte)"

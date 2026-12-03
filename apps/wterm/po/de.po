@@ -110,9 +110,6 @@ msgstr "Links"
 msgid "Style"
 msgstr "Stil"
 
-msgid "In its own column (else over the text)"
-msgstr "In eigener Spalte (sonst über dem Text)"
-
 msgid "Scroll to the bottom on output"
 msgstr "Bei Ausgabe nach unten springen"
 
@@ -127,3 +124,15 @@ msgstr "Zeilen im Verlauf"
 
 msgid "Close"
 msgstr "Schließen"
+
+msgid "As the system's (Windows in WPrefs)"
+msgstr "Wie die des Systems (Fenster in WPrefs)"
+
+msgid "Show it"
+msgstr "Anzeigen"
+
+msgid "When scrolling, over the text"
+msgstr "Beim Blättern, über dem Text"
+
+msgid "Always, in its own column"
+msgstr "Immer, in eigener Spalte"

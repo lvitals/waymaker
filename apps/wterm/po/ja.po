@@ -110,9 +110,6 @@ msgstr "左"
 msgid "Style"
 msgstr "スタイル"
 
-msgid "In its own column (else over the text)"
-msgstr "専用の列に表示 (オフ: テキストの上)"
-
 msgid "Scroll to the bottom on output"
 msgstr "出力時に末尾へスクロール"
 
@@ -127,3 +124,15 @@ msgstr "スクロールバック行数"
 
 msgid "Close"
 msgstr "閉じる"
+
+msgid "As the system's (Windows in WPrefs)"
+msgstr "システムの設定に従う (WPrefs のウィンドウ)"
+
+msgid "Show it"
+msgstr "表示"
+
+msgid "When scrolling, over the text"
+msgstr "スクロール時、テキストの上"
+
+msgid "Always, in its own column"
+msgstr "常に、専用の列に表示"

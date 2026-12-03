@@ -181,7 +181,6 @@ WMAddBoxWidget(content, list, True, True);
 | `WMSetListPosition`, `WMSetListBottomPosition`, `WMGetListPosition`, `WMGetListRowAtY`, `WMGetListItemHeight` | rolagem |
 | `WMSetListUserDrawProc`, `WMSetListUserDrawItemHeight`, `WMListItemTextColor` | linhas desenhadas pelo programa |
 | `WMSetListFlat` | sem borda, linhas de ponta a ponta (uma barra lateral) |
-| `WMSetListOverlayScroller` | um scroller fino sobre as linhas |
 | `WMSetListReorderable(lista, proc, data, allowInto)` | linhas movidas arrastando |
 
 Linhas desenhadas pelo programa recebem o fundo (e a seleção) já pintados; o
@@ -248,9 +247,14 @@ WMAddBoxWidget(content, sv, True, True);
 
 Também `WMResizeScrollViewContent`, `WMGetScrollViewVisibleRect`,
 `WMScrollViewScrollPoint`, `WMSetScrollViewLineScroll`,
-`WMSetScrollViewPageScroll`, `WMSetScrollViewOverlayScrollers` (barras finas
-sobre o conteúdo, que aparecem quando o ponteiro chega ou o conteúdo rola),
-`WMGetScrollViewHorizontalScroller`, `WMGetScrollViewVerticalScroller`.
+`WMSetScrollViewPageScroll`, `WMGetScrollViewHorizontalScroller`,
+`WMGetScrollViewVerticalScroller`.
+
+As barras de listas, scroll views, textos e browsers ficam como as do
+sistema (WPrefs, Janelas): à direita ou à esquerda (`ScrollerPosition`),
+finas sobre o conteúdo e mostradas quando o ponteiro chega ou o conteúdo
+rola, ou sempre na própria coluna (`ScrollerVisibility`); mudam assim que
+essas opções mudam.
 
 `WMScroller` sozinho: `WMSetScrollerParameters(s, valor, proporçãoDoKnob)`,
 `WMGetScrollerValue`, `WMGetScrollerKnobProportion`, `WMGetScrollerHitPart`,
@@ -258,6 +262,9 @@ sobre o conteúdo, que aparecem quando o ponteiro chega ou o conteúdo rola),
 (`WSNeXTStepStyle` ou `WSMacStyle`), `WMSetDefaultScrollerStyle`,
 `WMSetScrollerOverlay`, `WMFlashScroller`, `WMSetScrollerFadeTimes`,
 `WMSetScrollerThickness`, `WMSetScrollerColors`. `WMScrollerWidth` vale 20.
+As barras de rolagem do sistema (WPrefs): `WMGetDefaultScrollerStyle`,
+`WMDefaultScrollersOnLeft`, `WMDefaultScrollersAlwaysShown`, e
+`WMScrollerDefaultsDidChangeNotification` quando mudam.
 
 ## Slider e indicador de progresso
 

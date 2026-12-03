@@ -63,7 +63,7 @@ const MonList *monface_programs(void);
 void monface_programs_scroll(int first);
 /* the room its scroller takes at the right, in pixels of the canvas: the columns end before it
  * when the list scrolls */
-void monface_programs_room(double pixels);
+void monface_programs_room(double pixels, int left);	/* the scroller's room, at the left or the right */
 /* the program chosen in the list, by name (the list is sorted again at every read); "" or NULL: none */
 void monface_programs_choose(const char *name);
 const char *monface_programs_chosen(void);

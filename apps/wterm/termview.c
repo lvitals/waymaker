@@ -1911,6 +1911,16 @@ static Bool sameString(const char *a, const char *b)
  * matters at the start (the program, the size in cells, the scrollback
  * length) stays. No string of cfg is kept but the scroll bar's colors.
  */
+/* the system's scroll bars (WMGLOBAL, WPrefs) in place of the terminal's own: their side, style and showing */
+static void systemScrollBar(TermView *tv)
+{
+	if (!tv->cfg.scrollBarSystem)
+		return;
+	tv->cfg.scrollBarRight = !WMDefaultScrollersOnLeft(tv->scr);
+	tv->cfg.scrollStyle = WMGetDefaultScrollerStyle(tv->scr) == WSMacStyle ? "macos" : "nextstep";
+	tv->cfg.scrollBarPinned = WMDefaultScrollersAlwaysShown(tv->scr);
+}
+
 void TVApplyConfig(TermView *tv, const TermConfig *cfg)
 {
 	TermConfig old = tv->cfg;
@@ -1934,6 +1944,8 @@ void TVApplyConfig(TermView *tv, const TermConfig *cfg)
 	tv->cfg.scrollBarWidth = cfg->scrollBarWidth;
 	tv->cfg.scrollStyle = cfg->scrollStyle && strcmp(cfg->scrollStyle, "macos") == 0 ? "macos" :
 		cfg->scrollStyle ? "nextstep" : NULL;
+	tv->cfg.scrollBarSystem = cfg->scrollBarSystem;
+	systemScrollBar(tv);
 	scrollerChanged = old.scrollBar != tv->cfg.scrollBar || old.scrollBarPinned != tv->cfg.scrollBarPinned ||
 		old.scrollBarAutoHide != tv->cfg.scrollBarAutoHide || old.scrollBarWidth != tv->cfg.scrollBarWidth ||
 		!sameString(old.scrollStyle, tv->cfg.scrollStyle);
@@ -1986,6 +1998,7 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	tv->scr = scr;
 	tv->cfg = *cfg;
 	tv->cfg.scrollStyle = cfg->scrollStyle && strcmp(cfg->scrollStyle, "macos") == 0 ? "macos" : cfg->scrollStyle ? "nextstep" : NULL;
+	systemScrollBar(tv);
 	if (tv->cfg.wheelScrollLines <= 0)
 		tv->cfg.wheelScrollLines = 3;
 	if (tv->cfg.cursorBlinkTime <= 0)

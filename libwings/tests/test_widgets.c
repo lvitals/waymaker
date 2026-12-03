@@ -194,7 +194,6 @@ static void testListUserDrawnBackground(void)
 	WMMoveWidget(flat, 200, 10);
 	WMResizeWidget(flat, 150, 150);
 	WMSetListFlat(flat, True);
-	WMSetListOverlayScroller(flat, True);
 	for (i = 0; i < 4; i++) {
 		WMAddListItem(l, "row");
 		WMAddListItem(flat, "row");
@@ -1212,7 +1211,6 @@ static void testBrowserOverlay(void)
 	WMResizeWidget(b, 380, 250);
 	WMSetBrowserMaxVisibleColumns(b, 2);
 	WMSetBrowserDelegate(b, &delegate);
-	WMSetBrowserOverlayScrollers(b, True);
 	showWindow();
 	WMLoadBrowserColumnZero(b);
 	list = WMGetBrowserListInColumn(b, 0);
@@ -1257,6 +1255,79 @@ static void testBrowserOverlay(void)
 	waitMs(400);
 	CHECK_INT(tPixel(b, 100, 236), hidden);
 	closeWindow();
+}
+
+static int scrollerNotes;
+
+static void scrollerNoted(void *observer, WMNotification *n)
+{
+	(void)observer;
+	(void)n;
+	scrollerNotes++;
+}
+
+/* ScrollerStyle changed in WMGLOBAL: the open scrollers take it, but not one the program styled itself */
+static void testSystemScrollerStyle(void)
+{
+	WMUserDefaults *ud = WMGetStandardUserDefaults();
+	WMWindow *win = WMCreateWindow(tScreen, "scrollers");
+	WMScrollView *view;
+	WMScroller *alone, *own;
+
+	CHECK(ud != NULL);
+	if (ud == NULL)
+		return;
+	WMResizeWidget(win, 200, 200);
+	view = WMCreateScrollView(win);
+	WMResizeWidget(view, 150, 150);
+	WMSetScrollViewHasVerticalScroller(view, True);
+	alone = WMCreateScroller(win);
+	own = WMCreateScroller(win);
+	WMSetScrollerStyle(own, WSNeXTStepStyle);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSNeXTStepStyle);
+	CHECK(WMGetScrollerStyle(alone) == WSNeXTStepStyle);
+	CHECK(WMGetScrollerStyle(WMGetScrollViewVerticalScroller(view)) == WSNeXTStepStyle);
+
+	WMAddNotificationObserver(scrollerNoted, &scrollerNotes, WMScrollerDefaultsDidChangeNotification, tScreen);
+	WMSetUDStringForKey(ud, "macos", "ScrollerStyle");
+	WMReloadWidgetTheme(tScreen);
+	CHECK_INT(scrollerNotes, 1);
+	CHECK(WMGetScrollerStyle(alone) == WSMacStyle);
+	CHECK(WMGetScrollerStyle(WMGetScrollViewVerticalScroller(view)) == WSMacStyle);	/* inside a widget */
+	CHECK(WMGetScrollerStyle(own) == WSNeXTStepStyle);
+	WMReloadWidgetTheme(tScreen);
+	CHECK_INT(scrollerNotes, 1);	/* nothing changed: no notification */
+
+	/* the side and the showing: a scroll view's in its column at the left, then over the content at the right */
+	{
+		WMScroller *vs = WMGetScrollViewVerticalScroller(view);
+
+		CHECK(WMGetScrollerOverlay(vs));
+		CHECK(WMGetViewPosition(WMWidgetView(vs)).x > 75);
+		WMSetUDStringForKey(ud, "left", "ScrollerPosition");
+		WMSetUDStringForKey(ud, "always", "ScrollerVisibility");
+		WMReloadWidgetTheme(tScreen);
+		CHECK_INT(scrollerNotes, 2);
+		CHECK(!WMGetScrollerOverlay(vs));
+		CHECK(WMGetViewPosition(WMWidgetView(vs)).x < 5);
+		CHECK_INT(WMWidgetWidth(vs), 20);
+		WMRemoveUDObjectForKey(ud, "ScrollerPosition");
+		WMRemoveUDObjectForKey(ud, "ScrollerVisibility");
+		WMReloadWidgetTheme(tScreen);
+		CHECK_INT(scrollerNotes, 3);
+		CHECK(WMGetScrollerOverlay(vs));
+		CHECK(WMGetViewPosition(WMWidgetView(vs)).x > 75);
+	}
+
+	WMRemoveUDObjectForKey(ud, "ScrollerStyle");
+	WMReloadWidgetTheme(tScreen);
+	CHECK_INT(scrollerNotes, 4);
+	CHECK(WMGetScrollerStyle(alone) == WSNeXTStepStyle);
+	WMRemoveNotificationObserver(&scrollerNotes);
+	WMDestroyWidget(win);
 }
 
 static void testOverlayScroller(void)
@@ -1577,6 +1648,7 @@ int main(void)
 	RUN(testBrowser);
 	RUN(testBrowserOverlay);
 	RUN(testOverlayScroller);
+	RUN(testSystemScrollerStyle);
 	RUN(testZoom);
 	RUN(testZoomConstrained);
 	RUN(testFixedSizeWindow);

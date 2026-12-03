@@ -452,6 +452,80 @@ static void testApplyConfig(void)
 	WMDestroyWidget(win);
 }
 
+static int scrollerNotes;
+
+static void scrollerNoted(void *observer, WMNotification *n)
+{
+	(void)observer;
+	(void)n;
+	scrollerNotes++;
+}
+
+/* scrollBarSystem: the side, style and showing of WMGLOBAL's, not the terminal's own; followed when they change */
+static void testSystemScrollBar(void)
+{
+	char *cmd[] = { "/bin/sh", "-c", "echo system", NULL };
+	WMUserDefaults *ud = WMGetStandardUserDefaults();
+	TermView *tv = start(cmd, 40, 6);
+	TermConfig cfg;
+	unsigned w0, h0;
+
+	CHECK(tv != NULL && ud != NULL);
+	if (tv == NULL || ud == NULL)
+		return;
+	CHECK(waitFor(tv, 0, "system"));
+	w0 = WMWidgetWidth(win);
+	h0 = WMWidgetHeight(win);
+	CHECK(!WMDefaultScrollersOnLeft(tScreen));
+	CHECK(!WMDefaultScrollersAlwaysShown(tScreen));
+	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSNeXTStepStyle);
+
+	/* the system's: over the text at the right; the terminal's own (pinned at the left) ignored */
+	memset(&cfg, 0, sizeof(cfg));
+	cfg.background = "#102030";
+	cfg.scrollBar = True;
+	cfg.scrollBarSystem = True;
+	cfg.scrollBarPinned = True;
+	cfg.scrollBarRight = False;
+	cfg.border = 2;
+	TVApplyConfig(tv, &cfg);
+	WMProcessEvents(tScreen, 10);
+	CHECK_INT(pixelAt(tv, 1, (int)h0 - 2), 0x102030);
+
+	/* WPrefs sets them always shown at the left: a notification, the bar in its column at the left */
+	WMAddNotificationObserver(scrollerNoted, &scrollerNotes, WMScrollerDefaultsDidChangeNotification, tScreen);
+	WMSetUDStringForKey(ud, "left", "ScrollerPosition");
+	WMSetUDStringForKey(ud, "always", "ScrollerVisibility");
+	WMSetUDStringForKey(ud, "macos", "ScrollerStyle");
+	WMReloadWidgetTheme(tScreen);
+	CHECK_INT(scrollerNotes, 1);
+	CHECK(WMDefaultScrollersOnLeft(tScreen));
+	CHECK(WMDefaultScrollersAlwaysShown(tScreen));
+	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSMacStyle);
+	WMReloadWidgetTheme(tScreen);
+	CHECK_INT(scrollerNotes, 1);	/* nothing changed: no notification */
+	TVApplyConfig(tv, &cfg);
+	WMProcessEvents(tScreen, 10);
+	CHECK(pixelAt(tv, 1, (int)h0 - 2) != 0x102030);
+	CHECK_INT(pixelAt(tv, (int)w0 - 2, (int)h0 - 2), 0x102030);
+
+	/* the terminal's own again: pinned at the left as cfg says, whatever the system's */
+	cfg.scrollBarSystem = False;
+	cfg.scrollBarRight = True;
+	TVApplyConfig(tv, &cfg);
+	WMProcessEvents(tScreen, 10);
+	CHECK_INT(pixelAt(tv, 1, (int)h0 - 2), 0x102030);
+	CHECK(pixelAt(tv, (int)w0 - 2, (int)h0 - 2) != 0x102030);
+
+	WMRemoveNotificationObserver(&scrollerNotes);
+	WMRemoveUDObjectForKey(ud, "ScrollerPosition");
+	WMRemoveUDObjectForKey(ud, "ScrollerVisibility");
+	WMRemoveUDObjectForKey(ud, "ScrollerStyle");
+	WMReloadWidgetTheme(tScreen);
+	CHECK(!WMDefaultScrollersOnLeft(tScreen));
+	WMDestroyWidget(win);
+}
+
 /* text with SGR 5 shows and hides; the text next to it stays */
 static void testBlinkingText(void)
 {
@@ -500,6 +574,7 @@ int main(void)
 	RUN(testScrollerAutoHide);
 	RUN(testOverlayScrollBar);
 	RUN(testApplyConfig);
+	RUN(testSystemScrollBar);
 	RUN(testBlinkingText);
 	tCloseScreen();
 	return testsDone();

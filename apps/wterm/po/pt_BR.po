@@ -110,9 +110,6 @@ msgstr "Esquerda"
 msgid "Style"
 msgstr "Estilo"
 
-msgid "In its own column (else over the text)"
-msgstr "Na própria coluna (senão sobre o texto)"
-
 msgid "Scroll to the bottom on output"
 msgstr "Rolar até o fim quando houver saída"
 
@@ -127,3 +124,15 @@ msgstr "Rolagem de linhas"
 
 msgid "Close"
 msgstr "Fechar"
+
+msgid "As the system's (Windows in WPrefs)"
+msgstr "Como a do sistema (Janelas no WPrefs)"
+
+msgid "Show it"
+msgstr "Mostrá-la"
+
+msgid "When scrolling, over the text"
+msgstr "Ao rolar, sobre o texto"
+
+msgid "Always, in its own column"
+msgstr "Sempre, na própria coluna"

@@ -199,7 +199,8 @@ Use `WMGetUDObjectForKey` para distinguir "ausente" de "0" ou "NO".
 | `UIZoom` | o zoom com que as janelas novas começam |
 | `WidgetColors` | `gtk`, `qt` ou `desktop`: cores do tema do desktop |
 | `WidgetBackColor`, `WidgetTextColor`, `WidgetBaseColor`, `WidgetSelectedColor`, `WidgetSelectedTextColor`, `WidgetAccentColor` | cores do tema (o WPrefs as grava); sem `WidgetBackColor`, o cinza NeXT, cujas linhas escolhidas `WidgetSelectedColor` ainda colore |
-| `ScrollerStyle` | `nextstep` ou `macos` |
+| `ScrollerStyle` | `nextstep` (padrão) ou `macos` |
+| `ScrollerPosition`, `ScrollerVisibility` | `right` (padrão) ou `left`; `automatic` (padrão: sobre o conteúdo, mostradas ao rolar) ou `always` (na própria coluna): toda lista, scroll view, texto e browser; um programa que posiciona as suas pergunta a `WMDefaultScrollersOnLeft`, `WMDefaultScrollersAlwaysShown` |
 | `StrongQuotes` | `YES` (monoespaçadas), `All`, `NO` |
 | `Language` | o idioma da sessão |
 | `IconTheme` | o tema de ícones |

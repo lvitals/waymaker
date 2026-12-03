@@ -301,6 +301,7 @@ typedef struct W_Screen {
 	WMHashTable *fontCache;	/* name -> WMFont */
 	int strongQuotes;	/* WMStrongQuotes: which fonts draw " and ' readable (wfont.c) */
 	int scrollerStyle;	/* WMScrollerStyle of new scrollers */
+	Bool scrollersLeft, scrollersAlways;	/* ScrollerPosition left, ScrollerVisibility always (WMGLOBAL) */
 	double defaultZoom;	/* zoom of new windows and of Ctrl 0 (WMGLOBAL UIZoom) */
 	W_DecoConfig deco;
 
@@ -742,6 +743,12 @@ Bool W_KeyEquivalentMatches(unsigned keysym, unsigned state, unsigned wantSym,
 WMScreen *W_DefaultScreen(void);
 void W_InitSystemPixmaps(WMScreen *scr);
 void W_RecolorSystemPixmaps(WMScreen *scr);	/* drawn again in the colors of the palette */
+void W_RestyleScrollers(WMScreen *scr);	/* the open scrollers not styled by the program, in ScrollerStyle */
+/* ScrollerVisibility: overlay (thin, over the content, thin pixels) or in its own column; WMList, WMScrollView,
+ * WMText place them so, at the side of ScrollerPosition, again on WMScrollerDefaultsDidChangeNotification */
+void W_SetScrollerShown(WMScroller *sPtr, Bool overlay, int thin);
+#define W_SCROLLERS_OVERLAY(scr) (!(scr)->scrollersAlways)
+#define W_SCROLLERS_LEFT(scr) ((scr)->scrollersLeft)
 void W_ApplyPalette(WMScreen *scr);	/* the palette made again (accessibility.c), the windows repainted */
 Bool W_TextFieldIsSecure(WMTextField *tPtr);
 WMButtonType W_ButtonType(WMButton *bPtr);

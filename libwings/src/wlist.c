@@ -71,7 +71,8 @@ typedef struct W_List {
 		unsigned int dontFitAll:1;
 		unsigned int buttonPressed:1;
 		unsigned int focusHighlight:1;
-		unsigned int overlay:1;	/* flat, the scroller over the items at the right (a sidebar) */
+		unsigned int overlay:1;	/* the scroller over the items (ScrollerVisibility automatic), else in its column */
+		unsigned int left:1;	/* the scroller at the left (ScrollerPosition) */
 		unsigned int flat:1;	/* no sunken border: the items from edge to edge */
 		unsigned int allowInto:1;
 		unsigned int dragArmed:1;	/* pressed on a row: a drag if it moves */
@@ -88,7 +89,7 @@ static void updateScroller(List *lPtr);
 /* what the line of an overlay scroller takes at the right of the rows: no mark under it */
 int W_ListLineRoom(WMList *lPtr)
 {
-	return lPtr->flags.overlay ? OVERLAY_LINE : 0;
+	return lPtr->flags.overlay && !lPtr->flags.left ? OVERLAY_LINE : 0;
 }
 
 /* where the items start: inside the sunken border and after the scroller, or at the edge */
@@ -99,7 +100,7 @@ static int inset(List *lPtr)
 
 static int itemX(List *lPtr)
 {
-	return lPtr->flags.overlay ? inset(lPtr) : SCROLLER_SPACE;
+	return lPtr->flags.overlay ? inset(lPtr) : lPtr->flags.left ? SCROLLER_SPACE : LIST_EDGE;
 }
 
 /*
@@ -1030,7 +1031,8 @@ static void handleActionEvents(WMEvent *event, void *data)
 		break;
 
 	case ButtonPress:
-		if (!lPtr->flags.overlay && event->x <= (int)WMWidgetWidth(lPtr->vScroller))
+		if (!lPtr->flags.overlay && (lPtr->flags.left ? event->x <= (int)WMWidgetWidth(lPtr->vScroller) :
+					     event->x >= WMWidgetView(lPtr->vScroller)->pos.x))
 			break;
 		if (event->button == Button4 || event->button == Button5) {
 			int amount;
@@ -1135,10 +1137,11 @@ static void didResizeList(W_ViewDelegate *self, WMView *view)
 	if (lPtr->flags.overlay) {
 		int in = inset(lPtr);
 
-		WMMoveWidget(lPtr->vScroller, (int)view->size.width - in - OVERLAY_WIDTH, in);
+		WMMoveWidget(lPtr->vScroller, lPtr->flags.left ? in : (int)view->size.width - in - OVERLAY_WIDTH, in);
 		WMResizeWidget(lPtr->vScroller, OVERLAY_WIDTH, view->size.height - 2 * (unsigned)in);
 	} else {
 		WMResizeWidget(lPtr->vScroller, 1, view->size.height - 2);
+		WMMoveWidget(lPtr->vScroller, lPtr->flags.left ? 1 : (int)view->size.width - 1 - (int)WMWidgetWidth(lPtr->vScroller), 1);
 	}
 	updateGeometry(lPtr);
 }
@@ -1153,10 +1156,29 @@ static void handleEvents(WMEvent *event, void *data)
 		stopSelectTimer(lPtr);
 		if (lPtr->typeaheadID)
 			WMDeleteTimerHandler(lPtr->typeaheadID);
+		WMRemoveNotificationObserver(lPtr);
 		WMFreeArray(lPtr->selectedItems);
 		WMFreeArray(lPtr->items);
 		wfree(lPtr);
 	}
+}
+
+/* the scroller where and as the system shows them (ScrollerPosition, ScrollerVisibility) */
+static void followSystemScroller(List *lPtr)
+{
+	WMScreen *scr = lPtr->view->screen;
+
+	lPtr->flags.overlay = W_SCROLLERS_OVERLAY(scr);
+	lPtr->flags.left = W_SCROLLERS_LEFT(scr);
+	W_SetScrollerShown(lPtr->vScroller, lPtr->flags.overlay, OVERLAY_WIDTH);
+	didResizeList(NULL, lPtr->view);
+	redisplay(lPtr);
+}
+
+static void scrollersChanged(void *observer, WMNotification *n)
+{
+	(void)n;
+	followSystemScroller(observer);
 }
 
 WMList *WMCreateList(WMWidget *parent)
@@ -1192,6 +1214,8 @@ WMList *WMCreateList(WMWidget *parent)
 	WMMapWidget(lPtr->vScroller);
 
 	W_ResizeView(lPtr->view, DEFAULT_WIDTH, DEFAULT_HEIGHT);
+	followSystemScroller(lPtr);
+	WMAddNotificationObserver(scrollersChanged, lPtr, WMScrollerDefaultsDidChangeNotification, scr);
 	return lPtr;
 }
 
@@ -1203,24 +1227,6 @@ void WMSetListFlat(WMList *lPtr, Bool flag)
 	redisplay(lPtr);
 }
 
-/* the scroller of wterm over the items at the right, faded in when the pointer reaches it, a
- * thin line as the pointer moves over the list or it scrolls */
-void WMSetListOverlayScroller(WMList *lPtr, Bool flag)
-{
-	lPtr->flags.overlay = flag ? 1 : 0;
-	if (flag) {
-		WMColor *trough = WMCreateNamedColor(lPtr->view->screen, "#555555", True);
-
-		WMSetScrollerOverlay(lPtr->vScroller, True);
-		WMSetScrollerThickness(lPtr->vScroller, OVERLAY_WIDTH);
-		WMSetScrollerFadeTimes(lPtr->vScroller, WMScrollerFadeTime, WMScrollerHideDelay);
-		WMSetScrollerColors(lPtr->vScroller, trough, NULL);
-		WMReleaseColor(trough);
-		W_RaiseView(WMWidgetView(lPtr->vScroller));
-	}
-	didResizeList(NULL, lPtr->view);
-	redisplay(lPtr);
-}
 
 /* its longest item (up to about twenty letters, then it scrolls sideways no more: it cuts) beside its
  * scroller, five rows tall: a list usually expands with its column */
