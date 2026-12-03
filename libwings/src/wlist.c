@@ -227,47 +227,67 @@ static void redisplay(List *lPtr)
 
 /* --- geometry and scrolling ------------------------------------------- */
 
+/* the height the rows are seen in */
+static int rowsHeight(List *lPtr)
+{
+	return (int)lPtr->view->size.height - 2 * inset(lPtr);
+}
+
+/* how far the rows scroll, in pixels: the last one at the bottom, the row above it cut when they do not fit */
+static int scrollMax(List *lPtr)
+{
+	int max = WMGetArrayItemCount(lPtr->items) * lPtr->itemHeight - rowsHeight(lPtr);
+
+	return max > 0 ? max : 0;
+}
+
+static int scrollPos(List *lPtr)
+{
+	return lPtr->topItem * lPtr->itemHeight + lPtr->topOffset;
+}
+
+/* scrolled to pos pixels, inside 0 .. scrollMax */
+static void setScrollPos(List *lPtr, int pos)
+{
+	int max = scrollMax(lPtr);
+
+	if (pos > max)
+		pos = max;
+	if (pos < 0 || lPtr->itemHeight <= 0)
+		pos = 0;
+	lPtr->topItem = lPtr->itemHeight > 0 ? pos / lPtr->itemHeight : 0;
+	lPtr->topOffset = lPtr->itemHeight > 0 ? pos % lPtr->itemHeight : 0;
+}
+
 static void updateGeometry(List *lPtr)
 {
-	int h = (int)lPtr->view->size.height - 2 * inset(lPtr), count = WMGetArrayItemCount(lPtr->items);
+	int h = rowsHeight(lPtr);
 
 	lPtr->fullFitLines = h / lPtr->itemHeight;
 	lPtr->flags.dontFitAll = lPtr->fullFitLines * lPtr->itemHeight < h;
-	if (count - lPtr->topItem <= lPtr->fullFitLines) {
-		lPtr->topOffset = 0;
-		lPtr->topItem = count - lPtr->fullFitLines;
-		if (lPtr->topItem < 0)
-			lPtr->topItem = 0;
-	}
+	setScrollPos(lPtr, scrollPos(lPtr));	/* taller: no room left under the last row */
 	updateScroller(lPtr);
 }
 
 static void updateScroller(List *lPtr)
 {
-	int count = WMGetArrayItemCount(lPtr->items);
+	int count = WMGetArrayItemCount(lPtr->items), max = scrollMax(lPtr);
 
 	redisplay(lPtr);
-	if (count == 0 || count <= lPtr->fullFitLines)
+	if (count == 0 || max == 0)
 		WMSetScrollerParameters(lPtr->vScroller, 0, 1);
 	else
-		WMSetScrollerParameters(lPtr->vScroller,
-					((float)lPtr->topItem + (float)lPtr->topOffset / (float)lPtr->itemHeight) /
-					(float)(count - lPtr->fullFitLines),
-					(float)lPtr->fullFitLines / (float)count);
+		WMSetScrollerParameters(lPtr->vScroller, (float)scrollPos(lPtr) / (float)max,
+					(float)rowsHeight(lPtr) / (float)(count * lPtr->itemHeight));
 }
 
 static void scrollByAmount(List *lPtr, int amount)
 {
-	int count = WMGetArrayItemCount(lPtr->items);
+	int pos = scrollPos(lPtr);
 
-	if ((amount < 0 && lPtr->topItem > 0) ||
-	    (amount > 0 && lPtr->topItem + lPtr->fullFitLines < count)) {
-		lPtr->topOffset = 0;
-		lPtr->topItem += amount;
-		if (lPtr->topItem + lPtr->fullFitLines > count)
-			lPtr->topItem = count - lPtr->fullFitLines;
-		if (lPtr->topItem < 0)
-			lPtr->topItem = 0;
+	if ((amount < 0 && pos > 0) || (amount > 0 && pos < scrollMax(lPtr))) {
+		/* a row cut at the top: going up shows it whole first */
+		setScrollPos(lPtr, (lPtr->topItem + amount + (amount < 0 && lPtr->topOffset > 0)) * lPtr->itemHeight);
 		updateScroller(lPtr);
 		if (lPtr->flags.overlay)
 			WMFlashScroller(lPtr->vScroller);
@@ -281,13 +301,9 @@ static void scrollByAmount(List *lPtr, int amount)
 static Bool touchScroll(W_View *view, int dx, int dy)
 {
 	List *lPtr = view->scrollData;
-	int h = lPtr->itemHeight, count = WMGetArrayItemCount(lPtr->items);
-	int pos = lPtr->topItem * h + lPtr->topOffset;
-	int max = count * h - ((int)view->size.height - 2 * inset(lPtr)), to;
+	int h = lPtr->itemHeight, pos = scrollPos(lPtr), max = scrollMax(lPtr), to;
 
 	(void)dx;
-	if (max < 0)
-		max = 0;
 	if (dy == 0 || h <= 0 || (dy > 0 && pos >= max) || (dy < 0 && pos <= 0))
 		return False;
 	to = pos + dy;
@@ -304,7 +320,7 @@ static Bool touchScroll(W_View *view, int dx, int dy)
 static void vScrollCallBack(WMWidget *scroller, void *self)
 {
 	List *lPtr = self;
-	int oldTop = lPtr->topItem, count = WMGetArrayItemCount(lPtr->items);
+	int oldPos = scrollPos(lPtr);
 
 	switch (WMGetScrollerHitPart(scroller)) {
 	case WSDecrementLine:
@@ -326,36 +342,28 @@ static void vScrollCallBack(WMWidget *scroller, void *self)
 		scrollByAmount(lPtr, WMAX(1, lPtr->fullFitLines / PAGE_FRACTION));
 		break;
 	case WSKnob:
-		lPtr->topOffset = 0;
-		lPtr->topItem = (int)(WMGetScrollerValue(scroller) * (float)(count - lPtr->fullFitLines));
-		if (lPtr->topItem < 0)
-			lPtr->topItem = 0;
-		if (oldTop != lPtr->topItem)
+		setScrollPos(lPtr, (int)(WMGetScrollerValue(scroller) * (float)scrollMax(lPtr) + 0.5f));
+		if (oldPos != scrollPos(lPtr))
 			redisplay(lPtr);
 		break;
 	default:
 		break;
 	}
-	if (lPtr->topItem != oldTop)
+	if (scrollPos(lPtr) != oldPos)
 		WMPostNotificationName(WMListDidScrollNotification, lPtr, NULL);
 }
 
+/* the row whole in sight: at the top when it was above, at the bottom when it was below */
 static void makeRowVisible(List *lPtr, int row)
 {
-	int count = WMGetArrayItemCount(lPtr->items);
+	int pos = scrollPos(lPtr), top = row * lPtr->itemHeight, bottom = top + lPtr->itemHeight;
 
-	if (row < lPtr->topItem) {
-		lPtr->topItem = row;
-	} else if (row > lPtr->topItem + lPtr->fullFitLines - 1) {
-		lPtr->topItem = row - lPtr->fullFitLines + 1;
-		if (lPtr->topItem + lPtr->fullFitLines > count)
-			lPtr->topItem = count - lPtr->fullFitLines;
-	} else {
+	if (top < pos)
+		setScrollPos(lPtr, top);
+	else if (bottom > pos + rowsHeight(lPtr))
+		setScrollPos(lPtr, bottom - rowsHeight(lPtr));
+	else
 		return;
-	}
-	lPtr->topOffset = 0;
-	if (lPtr->topItem < 0)
-		lPtr->topItem = 0;
 	updateScroller(lPtr);
 }
 
@@ -536,20 +544,15 @@ WMListItem *WMInsertListItem(WMList *lPtr, int row, const char *text)
 void WMRemoveListItem(WMList *lPtr, int row)
 {
 	WMListItem *item = WMGetFromArray(lPtr->items, row);
-	int count;
 
 	if (item == NULL)
 		return;
 	if (item->selected)
 		WMRemoveFromArray(lPtr->selectedItems, item);
 	WMDeleteFromArray(lPtr->items, row);
-	count = WMGetArrayItemCount(lPtr->items);
 	if (row < lPtr->topItem)
 		lPtr->topItem--;
-	if (lPtr->topItem + lPtr->fullFitLines > count) {
-		lPtr->topItem = WMAX(0, count - lPtr->fullFitLines);
-		lPtr->topOffset = 0;
-	}
+	setScrollPos(lPtr, scrollPos(lPtr));
 	if (lPtr->lastClicked == row)
 		lPtr->lastClicked = -1;
 	else if (lPtr->lastClicked > row)
@@ -667,18 +670,15 @@ void WMSetListDoubleAction(WMList *lPtr, WMAction *action, void *clientData)
 
 void WMSetListPosition(WMList *lPtr, int row)
 {
-	int count = WMGetArrayItemCount(lPtr->items);
-
-	if (row + lPtr->fullFitLines > count)
-		row = count - lPtr->fullFitLines;
-	lPtr->topItem = row < 0 ? 0 : row;
-	lPtr->topOffset = 0;
+	setScrollPos(lPtr, row * lPtr->itemHeight);
 	updateScroller(lPtr);
 }
 
+/* the row whole at the bottom, the one above it cut when the rows do not fit */
 void WMSetListBottomPosition(WMList *lPtr, int row)
 {
-	WMSetListPosition(lPtr, row - lPtr->fullFitLines + 1);
+	setScrollPos(lPtr, (row + 1) * lPtr->itemHeight - rowsHeight(lPtr));
+	updateScroller(lPtr);
 }
 
 int WMGetListPosition(WMList *lPtr)
@@ -738,16 +738,14 @@ static void scrollSelecting(List *lPtr, int direction)
 	int count = WMGetArrayItemCount(lPtr->items), row;
 
 	if (direction > 0) {
-		if (lPtr->topItem + lPtr->fullFitLines >= count)
+		if (scrollPos(lPtr) >= scrollMax(lPtr))
 			return;
-		lPtr->topItem++;
-		lPtr->topOffset = 0;
-		row = WMIN(count - 1, lPtr->topItem + lPtr->fullFitLines - 1);
+		setScrollPos(lPtr, (lPtr->topItem + 1) * lPtr->itemHeight);
+		row = WMIN(count - 1, (scrollPos(lPtr) + rowsHeight(lPtr) - 1) / lPtr->itemHeight);
 	} else {
-		if (lPtr->topItem <= 0)
+		if (scrollPos(lPtr) <= 0)
 			return;
-		lPtr->topItem--;
-		lPtr->topOffset = 0;
+		setScrollPos(lPtr, (lPtr->topItem - (lPtr->topOffset == 0)) * lPtr->itemHeight);
 		row = lPtr->topItem;
 	}
 	if (lPtr->flags.allowMultipleSelection) {

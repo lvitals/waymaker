@@ -113,8 +113,9 @@
 #define BATTERY_TIP 2	/* its tip, at the right */
 #define BOLT_W 7	/* the lightning of a battery charging, at its left */
 #define BATTERY_LOW 15	/* at or under this percent: drawn red */
-#define LIST_MIN_ROWS 2	/* the list always at least this many rows high, also for one person; more scroll */
 #define ROW_PADDING 6
+#define ROW_HEIGHT (AVATAR_SIZE + 2 * ROW_PADDING)
+#define LIST_ROWS 1	/* the list at most this many rows high, and half of the next one: the others scroll */
 #define CLOCK_INTERVAL 1000
 #define BATTERY_INTERVAL 30000
 #define TIMED_INTERVAL 1000
@@ -1214,6 +1215,43 @@ static void fitPanel(WMFrame *panel, WMBox *box, unsigned width)
 	WMRelayoutBox(box);	/* also when only what is inside changed */
 }
 
+/*
+ * The list as many rows high as there are people (one at least), at most
+ * LIST_ROWS and half of the next, the row cut showing that the list goes
+ * on; at most what leaves its panel inside maxHeight. The rest scroll, the
+ * scroller over the rows at the right shown only under the pointer.
+ */
+static void sizeList(unsigned width, unsigned maxHeight)
+{
+	int people = WMGetArrayItemCount(g.people), height, fit, others;
+
+	/* the panel without the rows: at one row, less that row */
+	WMSetWidgetPreferredSize(g.list, 0, (unsigned)(ROW_HEIGHT + WMSmallSpacing));
+	others = (int)WMGetWidgetHeightForWidth(g.listBox, width - 2 * WMDefaultMargin) + 2 * WMDefaultMargin -
+		 ROW_HEIGHT;
+	height = people > LIST_ROWS ? LIST_ROWS * ROW_HEIGHT + ROW_HEIGHT / 2 : people * ROW_HEIGHT;
+	fit = (int)maxHeight - others;
+	if (height > fit)
+		height = fit;
+	if (height < ROW_HEIGHT)
+		height = ROW_HEIGHT;
+	WMSetWidgetPreferredSize(g.list, 0, (unsigned)(height + WMSmallSpacing));
+}
+
+/* the person highlighted whole in the list, also once it is lower: not in the row cut at the bottom */
+static void showChosenRow(void)
+{
+	int row = WMGetListSelectedItemRow(g.list), top = WMGetListPosition(g.list);
+	int whole = (int)WMWidgetHeight(g.list) / ROW_HEIGHT;
+
+	if (row < 0)
+		return;
+	if (row < top)
+		WMSetListPosition(g.list, row);
+	else if (whole > 0 && row >= top + whole)
+		WMSetListBottomPosition(g.list, row);
+}
+
 /* two widgets one over the other, as wide as each other: the wider one's width, at least min */
 static void sameWidth(WMWidget *a, WMWidget *b, unsigned min)
 {
@@ -1293,7 +1331,9 @@ static void relayout(void)
 	if (panelW > w - 2 * WMDefaultMargin)
 		panelW = w - 2 * WMDefaultMargin;
 	fitPanel(g.authPanel, g.authBox, panelW);
+	sizeList(panelW, h - barH - 2 * WMDefaultMargin);
 	fitPanel(g.listPanel, g.listBox, panelW);
+	showChosenRow();
 	fitPanel(g.powerPanel, g.powerBox, panelW);
 	g.barH = barH;
 	g.panelW = panelW;
@@ -2776,9 +2816,7 @@ static void makeListPanel(void)
 {
 	char *banner = bannerText();
 	const char *logo = wdm_string("Logo");
-	WMBox *room;
-	int k, rows;
-	Bool few;
+	int k;
 
 	g.listBox = makePanel(&g.listPanel);
 	g.personFont = WMBoldSystemFontOfSize(g.scr, PERSON_PIXELS);
@@ -2806,34 +2844,18 @@ static void makeListPanel(void)
 		WMAddBoxWidget(g.listBox, g.banner, False, True);
 		wfree(banner);
 	}
-	room = WMCreateColumnBox(g.listBox);
-	g.list = WMCreateList(room);
+	g.list = WMCreateList(g.listBox);
 	WMSetListUserDrawProc(g.list, paintPerson);
-	WMSetListUserDrawItemHeight(g.list, AVATAR_SIZE + 2 * ROW_PADDING);
+	WMSetListUserDrawItemHeight(g.list, ROW_HEIGHT);
 	WMSetListOverlayScroller(g.list, True);
 	/* Return or a double click: the password; a click on the row highlighted too (listClicked) */
 	WMSetListDoubleAction(g.list, personChosen, NULL);
 	WMCreateEventHandler(WMWidgetView(g.list), ButtonReleaseMask, listClicked, NULL);
 	for (k = 0; k < WMGetArrayItemCount(g.people); k++)
 		WMAddListItem(g.list, ((Person *)WMGetFromArray(g.people, k))->account->realName);
-	/*
-	 * Its room always the height of LIST_MIN_ROWS, whoever can sign in.
-	 * Fewer people: the list only as high as their rows, in the middle of
-	 * that room.
-	 */
-	rows = WMGetArrayItemCount(g.people) > 0 ? WMGetArrayItemCount(g.people) : 1;
-	few = rows < LIST_MIN_ROWS;
-	if (few)
-		WMAddBoxSpace(room, 0, True);
-	else
-		rows = LIST_MIN_ROWS;
-	WMSetWidgetPreferredSize(g.list, 0, (unsigned)(rows * (AVATAR_SIZE + 2 * ROW_PADDING) + WMSmallSpacing));
-	WMAddBoxWidget(room, g.list, !few, True);
-	if (few)
-		WMAddBoxSpace(room, 0, True);
-	WMSetWidgetPreferredSize(room, 0, (unsigned)(LIST_MIN_ROWS * (AVATAR_SIZE + 2 * ROW_PADDING) + WMSmallSpacing));
-	WMAddBoxWidget(g.listBox, room, True, True);
-	WMMapSubwidgets(room);
+	/* as high as the rows that fit on the screen (sizeList) */
+	WMSetWidgetPreferredSize(g.list, 0, (unsigned)(ROW_HEIGHT + WMSmallSpacing));
+	WMAddBoxWidget(g.listBox, g.list, True, True);
 	g.timedLabel = wrappedLabel(g.listBox);
 	WMAddBoxWidget(g.listBox, g.timedLabel, False, True);
 	{
