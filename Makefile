@@ -93,17 +93,15 @@ install:
 	# the last: where another power profiles service is in the way, it says so and all the rest is installed
 	cd apps/wmpowerd && $(MAKE) install PREFIX=$(PREFIX)
 
-# The versions of libwings.so no program of Waymaker installed names any more: removed (the
+# The versions of libwings.so no program installed in PREFIX names any more: removed (those
+# of Waymaker and the others built with libwings, as the dockapps of other projects; the
 # programs being run keep theirs open, a file removed stays for them until they end)
 prune:
 	@so=`cat libwings/libwings.soname`; \
 	for f in $(DESTDIR)$(PREFIX)/lib/libwings.so.[0-9]*; do \
-		[ -f "$$f" ] || continue; n=$${f##*/}; [ "$$n" != "$$so" ] || continue; used=; \
-		for p in src/waymaker apps/*/*; do \
-			[ -f "$$p" ] && [ -x "$$p" ] || continue; b=$${p##*/}; \
-			for d in bin sbin libexec; do \
-				! grep -qsF "$$n" "$(DESTDIR)$(PREFIX)/$$d/$$b" || used=1; done; done; \
-		[ -n "$$used" ] || rm -f "$$f"; done
+		[ -f "$$f" ] || continue; n=$${f##*/}; [ "$$n" != "$$so" ] || continue; \
+		grep -rlsqF "$$n" $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/sbin \
+			$(DESTDIR)$(PREFIX)/libexec $(DESTDIR)$(PREFIX)/games || rm -f "$$f"; done
 
 # the programs of Waymaker being run that were replaced since they began (Linux: /proc tells), how each is renewed
 outdated:

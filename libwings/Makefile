@@ -298,8 +298,9 @@ install: libwings.a install-so
 	cp include/WINGs/WUtil.h include/WINGs/WINGs.h include/WINGs/WBackend.h include/WINGs/WDesktop.h include/WINGs/WEffects.h include/WINGs/WDock.h include/WINGs/WVirtualKeyboard.h include/WINGs/WAccessibility.h include/WINGs/WAccounts.h \
 		include/WINGs/WCanvas.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/
-	# for those who use pkg-config (the build here does not need it)
-	printf 'prefix=%s\nName: libwings\nDescription: The widget toolkit of Waymaker\nVersion: 0.1\nLibs: -L$${prefix}/lib -lwings -lm\nCflags: -I$${prefix}/include\n' '$(PREFIX)' \
+	# for those who use pkg-config (the build here does not need it): -lwings is the shared
+	# library, found where it is installed (PREFIX/lib, where the loader may not look)
+	printf 'prefix=%s\nName: libwings\nDescription: The widget toolkit of Waymaker\nVersion: 0.1\nLibs: -L$${prefix}/lib -Wl,-rpath,$${prefix}/lib -lwings -lm\nCflags: -I$${prefix}/include\n' '$(PREFIX)' \
 		> $(DESTDIR)$(PREFIX)/lib/pkgconfig/libwings.pc
 
 # the library the programs load, put beside the one installed and renamed over it (the
