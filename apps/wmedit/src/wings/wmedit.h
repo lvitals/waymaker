@@ -27,6 +27,8 @@ void app_update(void);
 void app_update_now(void);
 /* the theme and the font of the settings, applied */
 void app_apply_settings(void);
+/* the text's size in pixels when the settings give none (the Explorer's too) */
+int app_text_px(void);
 /* the editor's colours as the theme of the settings says them */
 void app_palette(struct palette *pal);
 /* work to do while idle (the lines counted, the finder's): started */

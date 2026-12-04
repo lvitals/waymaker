@@ -95,6 +95,19 @@ void app_palette(struct palette *pal)
 
 /* the font of the settings: a family (or a file), at the size of the
  * settings; the system's monospaced one when none */
+/* the size of the text and of the Explorer when none is set: the system's
+ * font a quarter larger (two steps of the zoom), the menus and the bars
+ * at the system's own */
+int app_text_px(void)
+{
+	WMFont *system = WMDefaultSystemFont(scr);
+	int px = system ? WMFontPixelSize(system) : 13;
+
+	if (system)
+		WMReleaseFont(system);
+	return (px * 5 + 2) / 4;
+}
+
 static WMFont *settingsFont(void)
 {
 	const char *name = settings_font();
@@ -102,12 +115,8 @@ static WMFont *settingsFont(void)
 	WMFont *font = NULL;
 	char spec[PATH_MAX_ + 32];
 
-	if (px <= 0) {	/* that of the system's font */
-		WMFont *system = WMDefaultSystemFont(scr);
-
-		px = WMFontPixelSize(system);
-		WMReleaseFont(system);
-	}
+	if (px <= 0)
+		px = app_text_px();
 	if (name[0]) {
 		snprintf(spec, sizeof(spec), "%s:pixelsize=%d", name, px);
 		font = WMCreateFont(scr, spec);

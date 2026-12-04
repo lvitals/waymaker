@@ -93,21 +93,13 @@ static void fontChosen(WMWidget *self, void *data)
 static void fontClicked(WMWidget *self, void *data)
 {
 	char spec[300];
-	WMFont *font;
 
 	(void)self;
 	(void)data;
 	if (P.fontPanel == NULL && (P.fontPanel = WMGetFontPanel(scr)) == NULL)
 		return;
-	if (settings_font()[0]) {
-		snprintf(spec, sizeof spec, "%s:pixelsize=%d", settings_font(),
-			 settings_font_size() > 0 ? settings_font_size() : 15);
-	} else {
-		font = WMMonospaceFontOfSize(scr, settings_font_size());
-		snprintf(spec, sizeof spec, "Monospace:pixelsize=%d", font ? WMFontPixelSize(font) : 15);
-		if (font)
-			WMReleaseFont(font);
-	}
+	snprintf(spec, sizeof spec, "%s:pixelsize=%d", settings_font()[0] ? settings_font() : "Monospace",
+		 settings_font_size() > 0 ? settings_font_size() : app_text_px());
 	WMSetFontPanelFont(P.fontPanel, spec);
 	WMSetFontPanelAction(P.fontPanel, fontChosen, NULL);
 	WMShowFontPanel(P.fontPanel);

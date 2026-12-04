@@ -960,16 +960,16 @@ WMWidget *sidebar_create(WMWidget *parent)
 	S.box = WMCreateColumnBox(parent);
 	WMSetBoxBorderWidth(S.box, 0);
 	WMSetBoxSpacing(S.box, 0);
-	S.font = WMDefaultSystemFont(scr);
+	S.font = WMSystemFontOfSize(scr, app_text_px());	/* as the text's: larger than the menus' */
 	fh = (int)WMFontHeight(S.font);
-	S.bold = WMBoldSystemFontOfSize(scr, 0);
+	S.bold = WMBoldSystemFontOfSize(scr, app_text_px());
 	/* the heading and the search, a margin around them; the rows from edge to edge */
 	head = WMCreateColumnBox(S.box);
 	WMSetBoxBorderWidth(head, 6);
 	WMSetBoxSpacing(head, 4);
 	WMAddBoxWidget(S.box, head, False, True);
 	S.title = WMCreateLabel(head);	/* the heading, small and dim, as an editor's side bar has it */
-	px = WMFontPixelSize(S.font) * 4 / 5;
+	px = app_text_px() * 2 / 3;	/* the heading: smaller than the rows */
 	S.small = WMSystemFontOfSize(scr, px < 9 ? 9 : px);
 	WMSetLabelFont(S.title, S.small);
 	WMSetLabelText(S.title, _("EXPLORER"));
@@ -979,6 +979,7 @@ WMWidget *sidebar_create(WMWidget *parent)
 	WMAddBoxWidget(head, S.title, False, True);
 	S.search = WMCreateTextField(head);
 	WMSetTextFieldPlaceholder(S.search, _("Search files"));
+	WMSetTextFieldFont(S.search, S.font);
 	WMSetTextFieldDelegate(S.search, &searchDelegate);
 	WMCreateEventHandler(WMWidgetView(S.search), KeyPressMask, searchKey, NULL);
 	WMAddBoxWidget(head, S.search, False, True);
