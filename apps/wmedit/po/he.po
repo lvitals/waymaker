@@ -116,6 +116,9 @@ msgstr "%d מתוך %d קבצים"
 msgid "%d lines"
 msgstr "%d שורות"
 
+msgid "Search the open files by name"
+msgstr "חיפוש קבצים פתוחים לפי שם"
+
 msgid "Search files by name"
 msgstr "חיפוש קבצים לפי שם"
 

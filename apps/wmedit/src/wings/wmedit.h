@@ -87,11 +87,12 @@ void show_errors(void);		/* the errors of the text layer, if any */
 /* the panels asking now (NULL: none), for the tests */
 WMInputPanel *dialogs_input(void);	/* Go to Line, Filter Through Command */
 WMAlertPanel *dialogs_alert(void);	/* File Changed, Error */
-WMList *dialogs_choice(void);	/* Encoding, Go to File */
+WMList *dialogs_choice(void);	/* Encoding */
 
 
-/* finder.c: Open File in Project, Search in Project */
-void finder_show(int mode);	/* FINDER_FILES, FINDER_TEXT */
+/* finder.c: Open File in Project, Search in Project, Go to File */
+#define FINDER_DOCS	(FINDER_TEXT + 1)	/* the open documents (Go to File) */
+void finder_show(int mode);	/* FINDER_FILES, FINDER_TEXT, FINDER_DOCS */
 void finder_idle(void);		/* its work, while the program is idle */
 Bool finder_shown(void);
 /* the quick open docked at the top: its parts (NULL: not shown), for the tests */

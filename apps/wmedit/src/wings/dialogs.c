@@ -2,7 +2,7 @@
  * dialogs.c -- what wmedit asks with libwings' panels: the file panels
  * (Open, Save As, Open Project Folder), the input panels (Go to Line,
  * Filter), the alerts (the file changed on the disk, the errors), a list
- * to choose from (the encodings, the open documents)
+ * to choose from (the encodings)
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -341,28 +341,15 @@ void ask_encoding(void)
 	       encodingChosen);
 }
 
-/* Go to File: the open documents, the active one first */
-static void fileChosen(int row, int button)
-{
-	struct doc *d = doc_nth(row);
-
-	(void)button;
-	if (d)
-		doc_activate(d);
-}
-
-/* the list of the panel choosing (Encoding, Go to File), NULL: none */
+/* the list of the panel choosing (Encoding), NULL: none */
 WMList *dialogs_choice(void)
 {
 	return chooser.list;
 }
 
+/* Go to File: the open documents, in the quick open docked over the
+ * editor (finder.c) */
 void ask_gotofile(void)
 {
-	const char *names[256];
-	int n;
-
-	for (n = 0; n < ndocs && n < 256; n++)
-		names[n] = doc_nth(n)->name;
-	choose(_("Go to File"), names, n, n > 1 ? 1 : 0, _("Go"), NULL, fileChosen);
+	finder_show(FINDER_DOCS);
 }

@@ -116,6 +116,9 @@ msgstr "%d / %d ファイル"
 msgid "%d lines"
 msgstr "%d 行"
 
+msgid "Search the open files by name"
+msgstr "名前で開いているファイルを検索"
+
 msgid "Search files by name"
 msgstr "名前でファイルを検索"
 

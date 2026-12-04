@@ -848,7 +848,8 @@ static void testDialogs(void)
 	}
 	CHECK(dialogs_choice() == NULL);
 
-	/* Go to File: the next document chosen, the one after the active */
+	/* Go to File: docked over the editor as Open File in Project, the
+	 * next document chosen, the one after the active; typed, what matches */
 	closeAll();
 	CHECK(doc_open(a));
 	CHECK(doc_open(b));
@@ -856,15 +857,27 @@ static void testDialogs(void)
 	first = D;
 	app_action(A_GOTOFILE);
 	settle();
-	list = dialogs_choice();
-	CHECK(list != NULL);
-	CHECK_INT(list ? WMGetListSelectedItemRow(list) : -1, 1);
-	if (list) {
-		tKey((WMWidget *)list, WK_Return, "\r", 0);
-		settle();
-	}
-	CHECK(D != first);
 	CHECK(dialogs_choice() == NULL);
+	CHECK(finder_shown());
+	CHECK(WMGetViewParent(WMWidgetView(finder_frame())) == WMWidgetView(win));
+	CHECK(WMGetFocusedView(win) == WMWidgetView(finder_query_field()));
+	CHECK_INT(WMGetListNumberOfRows(finder_list()), 2);
+	CHECK(strcmp(WMGetLabelText(finder_count_label()), "2 of 2 files") == 0);
+	CHECK_INT(WMGetListSelectedItemRow(finder_list()), 1);
+	tKey(win, WK_Return, "\r", 0);
+	settle();
+	CHECK(!finder_shown());
+	CHECK(D != first);
+	CHECK(WMGetFocusedView(win) == EVView(editor));
+	app_action(A_GOTOFILE);
+	settle();
+	tType(win, path_last(first->path));
+	settle();
+	CHECK_INT(WMGetListNumberOfRows(finder_list()), 1);
+	CHECK(strcmp(WMGetLabelText(finder_count_label()), "1 of 2 files") == 0);
+	tKey(win, WK_Return, "\r", 0);
+	settle();
+	CHECK(D == first);
 	closeAll();
 }
 

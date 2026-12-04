@@ -109,6 +109,9 @@ msgstr ""
 msgid "%d lines"
 msgstr ""
 
+msgid "Search the open files by name"
+msgstr ""
+
 msgid "Search files by name"
 msgstr ""
 

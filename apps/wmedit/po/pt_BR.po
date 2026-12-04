@@ -116,6 +116,9 @@ msgstr "%d de %d arquivos"
 msgid "%d lines"
 msgstr "%d linhas"
 
+msgid "Search the open files by name"
+msgstr "Buscar arquivos abertos pelo nome"
+
 msgid "Search files by name"
 msgstr "Buscar arquivos pelo nome"
 

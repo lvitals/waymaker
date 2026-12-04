@@ -1,5 +1,6 @@
 /*
- * finder.c -- Open File in Project and Search in Project in wmedit: the
+ * finder.c -- Open File in Project, Search in Project and Go to File in
+ * wmedit: the
  * quick open, docked at the top of the window over the editor (not a
  * window of its own), as wide as the window allows and as tall as its
  * results: the query with the count beside it, the results (the
@@ -8,7 +9,8 @@
  * shows the line chosen under them.  It follows the window as it is
  * resized or zoomed, and closes when the focus leaves it.  The work (the
  * walk, the match, the search) is the text layer's finder, done while the
- * program is idle.
+ * program is idle; Go to File lists the open documents instead, the
+ * active one first, matched as the project's files are.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -38,6 +40,10 @@ static struct {
 	int listed;		/* the results in the list */
 	Bool stale;		/* the list to fill again */
 	Bool closing;		/* closed when the program is idle (the focus left it) */
+	/* Go to File: the documents matching the query, the best first */
+	struct doc *doc[SHOWN];
+	int ndoc;
+	char root[PATH_MAX_];	/* the project's, its documents shown from it */
 } f;
 
 static void layout(void);
@@ -46,6 +52,66 @@ static void closeSoon(void);
 /* ------------------------------------------------------------------ */
 /* The results                                                        */
 /* ------------------------------------------------------------------ */
+
+/* the documents' part: still open (one may have been closed since) */
+static Bool docOpen(const struct doc *d)
+{
+	int i;
+
+	for (i = 0; i < ndocs; i++)
+		if (doc_nth(i) == d)
+			return True;
+	return False;
+}
+
+/* a document's path as shown and matched: from the project's root when
+ * it is in it, else whole; an untitled one, its name */
+static const char *docShown(const struct doc *d)
+{
+	size_t n = strlen(f.root);
+
+	if (d->path == NULL)
+		return d->name;
+	if (n > 0 && fs_within(d->path, f.root)) {
+		const char *s = d->path + n;
+
+		while (issep(*s))
+			s++;
+		return s;
+	}
+	return d->path;
+}
+
+/* the documents matching the query: the best first, else in their order
+ * (the active one, then the one before it...) */
+static void matchDocs(const char *query)
+{
+	int score[SHOWN], i, j, sc, all = !fz_set(query);
+	struct doc *d;
+
+	f.ndoc = 0;
+	for (i = 0; i < ndocs && f.ndoc < SHOWN; i++) {
+		const char *s;
+
+		d = doc_nth(i);
+		s = docShown(d);
+		sc = all ? 0 : fz_score(s, (int)strlen(s));
+		if (sc < 0)
+			continue;
+		for (j = f.ndoc; j > 0 && score[j - 1] < sc; j--) {
+			score[j] = score[j - 1];
+			f.doc[j] = f.doc[j - 1];
+		}
+		score[j] = sc;
+		f.doc[j] = d;
+		f.ndoc++;
+	}
+}
+
+static int resultCount(void)
+{
+	return f.mode == FINDER_DOCS ? f.ndoc : finder_count();
+}
 
 static void showPreview(void)
 {
@@ -78,10 +144,17 @@ static void drawRow(WMList *l, int index, WMPainter *p, char *text, int state, W
 
 	(void)l;
 	(void)text;
-	if (index < 0 || index >= finder_count())
+	if (index < 0 || index >= resultCount())
 		return;
-	r = finder_result(index);
-	rel = walk_path(r->file);
+	if (f.mode == FINDER_DOCS) {
+		if (!docOpen(f.doc[index]))
+			return;
+		r = NULL;
+		rel = docShown(f.doc[index]);
+	} else {
+		r = finder_result(index);
+		rel = walk_path(r->file);
+	}
 	name = path_last(rel);
 	if ((icon = icons_pixmap(name, 0, 0, ICON)) != NULL)
 		WMPaintPixmap(p, icon, x, rect->pos.y + (h - ICON) / 2);
@@ -102,18 +175,23 @@ static void drawRow(WMList *l, int index, WMPainter *p, char *text, int state, W
 static void fillList(void)
 {
 	char text[96];
-	int n = finder_count(), i, keep = WMGetListSelectedItemRow(f.list);
+	int n = resultCount(), i, keep = WMGetListSelectedItemRow(f.list);
 
 	if (n > SHOWN)
 		n = SHOWN;
 	WMClearList(f.list);
-	for (i = 0; i < n; i++)
-		WMAddListItem(f.list, path_last(walk_path(finder_result(i)->file)));	/* typed to: its name */
+	for (i = 0; i < n; i++)	/* typed to: its name */
+		WMAddListItem(f.list, path_last(f.mode == FINDER_DOCS ? docShown(f.doc[i]) :
+						walk_path(finder_result(i)->file)));
+	if (f.mode == FINDER_DOCS)	/* the best */
+		keep = 0;
 	if (n > 0)
 		WMSelectListItem(f.list, keep >= 0 && keep < n ? keep : 0);
 	f.listed = n;
 	f.stale = False;
-	if (finder_bad())
+	if (f.mode == FINDER_DOCS)
+		snprintf(text, sizeof(text), _("%d of %d files"), f.ndoc, ndocs);
+	else if (finder_bad())
 		snprintf(text, sizeof text, "%s", finder_bad());
 	else if (f.mode == FINDER_FILES)
 		snprintf(text, sizeof(text), _("%d of %d files"), finder_count(), walk_count());
@@ -139,7 +217,14 @@ void finder_idle(void)
 		closePanel();
 		return;
 	}
-	if (f.frame == NULL || finder_mode() == FINDER_NONE)
+	if (f.frame == NULL)
+		return;
+	if (f.mode == FINDER_DOCS) {
+		if (f.stale)
+			fillList();
+		return;
+	}
+	if (finder_mode() == FINDER_NONE)
 		return;
 	if (finder_busy())
 		finder_work(keyWaits);
@@ -265,7 +350,11 @@ static void openSelected(void)
 
 	if (row < 0 || f.closing)
 		return;
-	finder_open_result(row);	/* an error is said */
+	if (f.mode == FINDER_DOCS) {
+		if (row < f.ndoc && docOpen(f.doc[row]))
+			doc_activate(f.doc[row]);
+	} else
+		finder_open_result(row);	/* an error is said */
 	closeSoon();
 	WMSetFocusToView(EVView(editor));
 	app_update();
@@ -277,7 +366,10 @@ static void queryChanged(WMTextFieldDelegate *self, WMNotification *notif)
 
 	(void)self;
 	(void)notif;
-	finder_query(text ? text : "");
+	if (f.mode == FINDER_DOCS)
+		matchDocs(text ? text : "");
+	else
+		finder_query(text ? text : "");
 	free(text);
 	f.stale = True;
 	app_work();
@@ -366,6 +458,7 @@ void finder_show(int mode)
 	WMSetFrameRelief(f.frame, WRRaised);
 	f.query = WMCreateTextField(f.frame);
 	WMSetTextFieldPlaceholder(f.query, mode == FINDER_FILES ? _("Search files by name") :
+				  mode == FINDER_DOCS ? _("Search the open files by name") :
 				  _("Search the text of the project (a regular expression)"));
 	WMSetTextFieldDelegate(f.query, &delegate);
 	WMCreateEventHandler(WMWidgetView(f.query), KeyPressMask, queryKey, NULL);
@@ -392,9 +485,17 @@ void finder_show(int mode)
 	WMAddNotificationObserver(windowResized, &f, WMViewSizeDidChangeNotification, WMWidgetView(win));
 	WMAddNotificationObserver(focusChanged, &f, WMViewFocusDidChangeNotification, NULL);
 	WMSetFocusToWidget(f.query);
-	finder_start(mode);
-	finder_query("");
-	f.stale = True;
+	if (mode == FINDER_DOCS) {
+		project_root(f.root, sizeof f.root);
+		matchDocs("");
+		fillList();
+		if (f.listed > 1)	/* the one before the active */
+			WMSelectListItem(f.list, 1);
+	} else {
+		finder_start(mode);
+		finder_query("");
+		f.stale = True;
+	}
 	app_work();
 }
 
