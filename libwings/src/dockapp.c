@@ -613,6 +613,10 @@ void dockwindow_show(DockWindow *w)
 void dockwindow_hide(DockWindow *w)
 {
 	WMUnmapWidget(w->win);
+	/* its pixels (a fullscreen one, 8 MB at 1080p) are not kept while it is
+	 * hidden: dockwindow_show draws it again, at the size it is shown */
+	canvas_destroy(w->canvas);
+	w->canvas = NULL;
 }
 
 int dockwindow_visible(DockWindow *w)

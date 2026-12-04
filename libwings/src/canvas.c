@@ -8,6 +8,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -15,6 +16,11 @@
 
 #define SUBSAMPLES 16	/* sub-scanlines per pixel row */
 #define ELLIPSE_SEGMENTS 96
+
+static size_t pixels_size(const Canvas *cv)
+{
+	return (size_t)cv->width * cv->height * sizeof(uint32_t);
+}
 
 Canvas *canvas_create(unsigned width, unsigned height)
 {
@@ -27,7 +33,13 @@ Canvas *canvas_create(unsigned width, unsigned height)
 		return NULL;
 	cv->width = width;
 	cv->height = height;
-	cv->pixels = calloc((size_t)width * height, sizeof(uint32_t));
+	/* mapped on their own, zeroed by the kernel: a window's pixels go back to
+	 * the system when it is destroyed (freed by malloc, the larger of them
+	 * stayed in the heap, which raises its mmap threshold to the largest
+	 * block freed) */
+	cv->pixels = mmap(NULL, pixels_size(cv), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	if (cv->pixels == MAP_FAILED)
+		cv->pixels = NULL;
 	cv->coverage = calloc((size_t)width + 1, sizeof(float));
 	if (cv->pixels == NULL || cv->coverage == NULL) {
 		canvas_destroy(cv);
@@ -40,7 +52,8 @@ void canvas_destroy(Canvas *cv)
 {
 	if (cv == NULL)
 		return;
-	free(cv->pixels);
+	if (cv->pixels)
+		munmap(cv->pixels, pixels_size(cv));
 	free(cv->coverage);
 	free(cv->edges);
 	free(cv);

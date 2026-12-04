@@ -12,6 +12,7 @@
 #include "../../../libwings/tests/test.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -162,6 +163,41 @@ static void testEyes(void)
 	canvas_destroy(cv);
 }
 
+static long rssAnonKB(void)
+{
+	char line[256];
+	long kb = -1;
+	FILE *f = fopen("/proc/self/status", "r");
+
+	if (f == NULL)
+		return -1;
+	while (fgets(line, sizeof(line), f))
+		if (strncmp(line, "RssAnon:", 8) == 0)
+			kb = atol(line + 8);
+	fclose(f);
+	return kb;
+}
+
+/* a window's pixels go back to the system when its canvas goes, every time
+ * (from the heap, the second 1080p canvas stayed: the mmap threshold rises
+ * to the largest block freed) */
+static void testCanvasReturnsPixels(void)
+{
+	long before = rssAnonKB();
+	int i;
+
+	for (i = 0; i < 3; i++) {
+		Canvas *cv = canvas_create(1920, 1080);
+
+		CHECK(cv != NULL);
+		canvas_fill_rect(cv, 0, 0, 1920, 1080, 0xff00ff00u);
+		CHECK(rssAnonKB() - before > 7000);
+		CHECK_INT(cv->pixels[1920 * 1080 - 1], 0xff00ff00u);
+		canvas_destroy(cv);
+		CHECK(rssAnonKB() - before < 1024);
+	}
+}
+
 int main(void)
 {
 	RUN(testSegmentEncoding);
@@ -169,5 +205,6 @@ int main(void)
 	RUN(testClockFace);
 	RUN(testBatteryFace);
 	RUN(testEyes);
+	RUN(testCanvasReturnsPixels);
 	return testsDone();
 }
