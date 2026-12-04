@@ -136,3 +136,111 @@ msgstr "בעת גלילה, מעל הטקסט"
 
 msgid "Always, in its own column"
 msgstr "תמיד, בעמודה משלו"
+
+msgid "The font of the terminal's text."
+msgstr "הגופן של טקסט המסוף."
+
+msgid "Choose the font and its size in the font panel."
+msgstr "בחירת הגופן וגודלו בחלון הגופנים."
+
+msgid "Go back to the system's font for terminals."
+msgstr "חזרה לגופן המערכת למסופים."
+
+msgid "How the cursor is drawn: a block, a line under the letter or a bar before it."
+msgstr "צורת הסמן: מלבן, קו מתחת לאות או פס לפניה."
+
+msgid "The cursor blinks while the window has the keyboard."
+msgstr "הסמן מהבהב כל עוד החלון מקבל את המקלדת."
+
+msgid "When a program rings the bell, the window flashes instead of a sound."
+msgstr "כשתוכנית משמיעה צלצול, החלון מהבהב במקום צליל."
+
+msgid "A scroll bar at the side of the text, to go back through the scrollback."
+msgstr "פס גלילה לצד הטקסט, לחזרה לשורות קודמות."
+
+msgid "The side, style and showing of the bar follow the system's, set in WPrefs. Turn it off to choose them here."
+msgstr "הצד, הסגנון והתצוגה של הפס תואמים את המערכת, כפי שהוגדרו ב־WPrefs. יש לבטל כדי לבחור אותם כאן."
+
+msgid "The side of the window the scroll bar is on."
+msgstr "הצד של החלון שבו נמצא פס הגלילה."
+
+msgid "NeXTSTEP: the arrows together at one end. macOS: a thin bar without arrows."
+msgstr "NeXTSTEP: החצים יחד בקצה אחד. macOS: פס דק ללא חצים."
+
+msgid "Over the text only while scrolling, or always in a column of its own."
+msgstr "מעל הטקסט רק בזמן גלילה, או תמיד בעמודה משלו."
+
+msgid "Reading back through the scrollback, new text from the program brings you to the bottom."
+msgstr "בזמן קריאת שורות קודמות, טקסט חדש מהתוכנית מחזיר לסוף."
+
+msgid "Reading back through the scrollback, typing brings you to the bottom."
+msgstr "בזמן קריאת שורות קודמות, הקלדה מחזירה לסוף."
+
+msgid "How many lines that went off the top are kept, to scroll back to. For the next windows."
+msgstr "כמה שורות שיצאו מלמעלה נשמרות לגלילה חזרה. לחלונות הבאים."
+
+msgid "Keep every line, however many: a long output takes memory."
+msgstr "שמירת כל השורות, כמה שיהיו: פלט ארוך תופס זיכרון."
+
+msgid "Go back to the default colors: the text, the background, the cursor and the palette."
+msgstr "חזרה לצבעי ברירת המחדל: הטקסט, הרקע, הסמן והפלטה."
+
+msgid "The color of the text. Click to change it."
+msgstr "צבע הטקסט. יש ללחוץ כדי לשנות."
+
+msgid "The color behind the text. Click to change it."
+msgstr "הצבע שמאחורי הטקסט. יש ללחוץ כדי לשנות."
+
+msgid "The color of the cursor. Click to change it."
+msgstr "צבע הסמן. יש ללחוץ כדי לשנות."
+
+msgid "The 16 colors programs choose from: the eight usual ones, then their bright ones."
+msgstr "16 הצבעים שהתוכניות בוחרות מהם: שמונת הרגילים, ואחריהם הבהירים."
+
+msgid "Black (color 0)"
+msgstr "שחור (צבע 0)"
+
+msgid "Red (color 1)"
+msgstr "אדום (צבע 1)"
+
+msgid "Green (color 2)"
+msgstr "ירוק (צבע 2)"
+
+msgid "Yellow (color 3)"
+msgstr "צהוב (צבע 3)"
+
+msgid "Blue (color 4)"
+msgstr "כחול (צבע 4)"
+
+msgid "Magenta (color 5)"
+msgstr "מג'נטה (צבע 5)"
+
+msgid "Cyan (color 6)"
+msgstr "ציאן (צבע 6)"
+
+msgid "White (color 7)"
+msgstr "לבן (צבע 7)"
+
+msgid "Bright black (color 8)"
+msgstr "שחור בהיר (צבע 8)"
+
+msgid "Bright red (color 9)"
+msgstr "אדום בהיר (צבע 9)"
+
+msgid "Bright green (color 10)"
+msgstr "ירוק בהיר (צבע 10)"
+
+msgid "Bright yellow (color 11)"
+msgstr "צהוב בהיר (צבע 11)"
+
+msgid "Bright blue (color 12)"
+msgstr "כחול בהיר (צבע 12)"
+
+msgid "Bright magenta (color 13)"
+msgstr "מג'נטה בהיר (צבע 13)"
+
+msgid "Bright cyan (color 14)"
+msgstr "ציאן בהיר (צבע 14)"
+
+msgid "Bright white (color 15)"
+msgstr "לבן בהיר (צבע 15)"

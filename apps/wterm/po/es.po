@@ -136,3 +136,111 @@ msgstr "Al desplazar, sobre el texto"
 
 msgid "Always, in its own column"
 msgstr "Siempre, en su propia columna"
+
+msgid "The font of the terminal's text."
+msgstr "La fuente del texto del terminal."
+
+msgid "Choose the font and its size in the font panel."
+msgstr "Elija la fuente y su tamaño en el panel de fuentes."
+
+msgid "Go back to the system's font for terminals."
+msgstr "Vuelve a la fuente del sistema para terminales."
+
+msgid "How the cursor is drawn: a block, a line under the letter or a bar before it."
+msgstr "Cómo se dibuja el cursor: un bloque, una línea bajo la letra o una barra delante de ella."
+
+msgid "The cursor blinks while the window has the keyboard."
+msgstr "El cursor parpadea mientras la ventana tiene el teclado."
+
+msgid "When a program rings the bell, the window flashes instead of a sound."
+msgstr "Cuando un programa hace sonar la campana, la ventana destella en lugar de sonar."
+
+msgid "A scroll bar at the side of the text, to go back through the scrollback."
+msgstr "Una barra de desplazamiento junto al texto, para volver a las líneas anteriores."
+
+msgid "The side, style and showing of the bar follow the system's, set in WPrefs. Turn it off to choose them here."
+msgstr "El lado, el estilo y la visualización de la barra siguen los del sistema, definidos en WPrefs. Desmárquelo para elegirlos aquí."
+
+msgid "The side of the window the scroll bar is on."
+msgstr "El lado de la ventana donde está la barra de desplazamiento."
+
+msgid "NeXTSTEP: the arrows together at one end. macOS: a thin bar without arrows."
+msgstr "NeXTSTEP: las flechas juntas en un extremo. macOS: una barra fina sin flechas."
+
+msgid "Over the text only while scrolling, or always in a column of its own."
+msgstr "Sobre el texto solo al desplazarse, o siempre en su propia columna."
+
+msgid "Reading back through the scrollback, new text from the program brings you to the bottom."
+msgstr "Al leer líneas anteriores, el texto nuevo del programa le lleva al final."
+
+msgid "Reading back through the scrollback, typing brings you to the bottom."
+msgstr "Al leer líneas anteriores, escribir le lleva al final."
+
+msgid "How many lines that went off the top are kept, to scroll back to. For the next windows."
+msgstr "Cuántas líneas que salieron por arriba se guardan para volver a ellas. Para las próximas ventanas."
+
+msgid "Keep every line, however many: a long output takes memory."
+msgstr "Guarda todas las líneas, sean cuantas sean: una salida larga ocupa memoria."
+
+msgid "Go back to the default colors: the text, the background, the cursor and the palette."
+msgstr "Vuelve a los colores predeterminados: del texto, el fondo, el cursor y la paleta."
+
+msgid "The color of the text. Click to change it."
+msgstr "El color del texto. Haga clic para cambiarlo."
+
+msgid "The color behind the text. Click to change it."
+msgstr "El color detrás del texto. Haga clic para cambiarlo."
+
+msgid "The color of the cursor. Click to change it."
+msgstr "El color del cursor. Haga clic para cambiarlo."
+
+msgid "The 16 colors programs choose from: the eight usual ones, then their bright ones."
+msgstr "Los 16 colores que usan los programas: los ocho habituales y luego sus versiones brillantes."
+
+msgid "Black (color 0)"
+msgstr "Negro (color 0)"
+
+msgid "Red (color 1)"
+msgstr "Rojo (color 1)"
+
+msgid "Green (color 2)"
+msgstr "Verde (color 2)"
+
+msgid "Yellow (color 3)"
+msgstr "Amarillo (color 3)"
+
+msgid "Blue (color 4)"
+msgstr "Azul (color 4)"
+
+msgid "Magenta (color 5)"
+msgstr "Magenta (color 5)"
+
+msgid "Cyan (color 6)"
+msgstr "Cian (color 6)"
+
+msgid "White (color 7)"
+msgstr "Blanco (color 7)"
+
+msgid "Bright black (color 8)"
+msgstr "Negro brillante (color 8)"
+
+msgid "Bright red (color 9)"
+msgstr "Rojo brillante (color 9)"
+
+msgid "Bright green (color 10)"
+msgstr "Verde brillante (color 10)"
+
+msgid "Bright yellow (color 11)"
+msgstr "Amarillo brillante (color 11)"
+
+msgid "Bright blue (color 12)"
+msgstr "Azul brillante (color 12)"
+
+msgid "Bright magenta (color 13)"
+msgstr "Magenta brillante (color 13)"
+
+msgid "Bright cyan (color 14)"
+msgstr "Cian brillante (color 14)"
+
+msgid "Bright white (color 15)"
+msgstr "Blanco brillante (color 15)"

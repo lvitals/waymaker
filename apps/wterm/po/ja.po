@@ -136,3 +136,111 @@ msgstr "スクロール時、テキストの上"
 
 msgid "Always, in its own column"
 msgstr "常に、専用の列に表示"
+
+msgid "The font of the terminal's text."
+msgstr "端末のテキストのフォント。"
+
+msgid "Choose the font and its size in the font panel."
+msgstr "フォントパネルでフォントとサイズを選びます。"
+
+msgid "Go back to the system's font for terminals."
+msgstr "システムの端末用フォントに戻します。"
+
+msgid "How the cursor is drawn: a block, a line under the letter or a bar before it."
+msgstr "カーソルの形: ブロック、文字の下の線、または文字の前の縦棒。"
+
+msgid "The cursor blinks while the window has the keyboard."
+msgstr "ウィンドウにキーボード入力があるあいだ、カーソルが点滅します。"
+
+msgid "When a program rings the bell, the window flashes instead of a sound."
+msgstr "プログラムがベルを鳴らすと、音の代わりにウィンドウが点滅します。"
+
+msgid "A scroll bar at the side of the text, to go back through the scrollback."
+msgstr "テキストの横のスクロールバー。前の行に戻るためのものです。"
+
+msgid "The side, style and showing of the bar follow the system's, set in WPrefs. Turn it off to choose them here."
+msgstr "バーの位置、スタイル、表示方法は WPrefs で設定したシステムの設定に従います。ここで選ぶにはオフにします。"
+
+msgid "The side of the window the scroll bar is on."
+msgstr "スクロールバーを置くウィンドウの側。"
+
+msgid "NeXTSTEP: the arrows together at one end. macOS: a thin bar without arrows."
+msgstr "NeXTSTEP: 矢印を片端にまとめて表示。macOS: 矢印のない細いバー。"
+
+msgid "Over the text only while scrolling, or always in a column of its own."
+msgstr "スクロール中だけテキストの上に表示するか、常に専用の列に表示するか。"
+
+msgid "Reading back through the scrollback, new text from the program brings you to the bottom."
+msgstr "前の行を読んでいるとき、プログラムの新しい出力で末尾に戻ります。"
+
+msgid "Reading back through the scrollback, typing brings you to the bottom."
+msgstr "前の行を読んでいるとき、キー入力で末尾に戻ります。"
+
+msgid "How many lines that went off the top are kept, to scroll back to. For the next windows."
+msgstr "上に流れた行をいくつ残して戻れるようにするか。次に開くウィンドウから有効です。"
+
+msgid "Keep every line, however many: a long output takes memory."
+msgstr "すべての行を残します。長い出力はメモリを使います。"
+
+msgid "Go back to the default colors: the text, the background, the cursor and the palette."
+msgstr "既定の色に戻します: テキスト、背景、カーソル、パレット。"
+
+msgid "The color of the text. Click to change it."
+msgstr "テキストの色。クリックして変更します。"
+
+msgid "The color behind the text. Click to change it."
+msgstr "テキストの背後の色。クリックして変更します。"
+
+msgid "The color of the cursor. Click to change it."
+msgstr "カーソルの色。クリックして変更します。"
+
+msgid "The 16 colors programs choose from: the eight usual ones, then their bright ones."
+msgstr "プログラムが使う16色: 通常の8色と、その明るい8色。"
+
+msgid "Black (color 0)"
+msgstr "黒 (色 0)"
+
+msgid "Red (color 1)"
+msgstr "赤 (色 1)"
+
+msgid "Green (color 2)"
+msgstr "緑 (色 2)"
+
+msgid "Yellow (color 3)"
+msgstr "黄 (色 3)"
+
+msgid "Blue (color 4)"
+msgstr "青 (色 4)"
+
+msgid "Magenta (color 5)"
+msgstr "マゼンタ (色 5)"
+
+msgid "Cyan (color 6)"
+msgstr "シアン (色 6)"
+
+msgid "White (color 7)"
+msgstr "白 (色 7)"
+
+msgid "Bright black (color 8)"
+msgstr "明るい黒 (色 8)"
+
+msgid "Bright red (color 9)"
+msgstr "明るい赤 (色 9)"
+
+msgid "Bright green (color 10)"
+msgstr "明るい緑 (色 10)"
+
+msgid "Bright yellow (color 11)"
+msgstr "明るい黄 (色 11)"
+
+msgid "Bright blue (color 12)"
+msgstr "明るい青 (色 12)"
+
+msgid "Bright magenta (color 13)"
+msgstr "明るいマゼンタ (色 13)"
+
+msgid "Bright cyan (color 14)"
+msgstr "明るいシアン (色 14)"
+
+msgid "Bright white (color 15)"
+msgstr "明るい白 (色 15)"

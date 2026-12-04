@@ -237,6 +237,12 @@ static void colorsDefault(WMWidget *self, void *data)
 	apply();
 }
 
+/* what a control does, in a balloon when the pointer rests on it */
+static void help(void *widget, const char *text)
+{
+	WMSetBalloonTextForView(text, WMWidgetView(widget));
+}
+
 static WMColorWell *well(WMBox *row, int slot)
 {
 	WMColorWell *w = WMCreateColorWell(row);
@@ -248,16 +254,20 @@ static WMColorWell *well(WMBox *row, int slot)
 }
 
 /* a name and its well together, the name close to it */
-static WMColorWell *namedWell(WMBox *row, const char *text, int slot)
+static WMColorWell *namedWell(WMBox *row, const char *text, int slot, const char *balloon)
 {
 	WMBox *pair = WMCreateRowBox(row);
 	WMLabel *l = WMCreateLabel(pair);
+	WMColorWell *w;
 
 	WMSetBoxSpacing(pair, WMSmallSpacing);
 	WMSetLabelText(l, text);
 	WMAddBoxWidget(pair, l, False, False);
 	WMAddBoxWidget(row, pair, False, False);
-	return well(pair, slot);
+	w = well(pair, slot);
+	help(l, balloon);
+	help(w, balloon);
+	return w;
 }
 
 /* --- switches, choices, the scrollback ------------------------------------------- */
@@ -325,10 +335,11 @@ static void switched(WMWidget *self, void *data)
 }
 
 /* a switch: at the left edge under the title of its section, or after a row's control */
-static WMButton *toggle(WMBox *box, const char *text, const char *key, Bool value)
+static WMButton *toggle(WMBox *box, const char *text, const char *key, Bool value, const char *balloon)
 {
 	WMButton *b = WMCreateButton(box, WBTSwitch);
 
+	help(b, balloon);
 	WMSetButtonText(b, text);
 	WMSetButtonSelected(b, value);
 	WMSetButtonAction(b, switched, (void *)key);
@@ -398,7 +409,11 @@ static void saveLinesEdited(void *observer, WMNotification *n)
 
 /* --- the window ------------------------------------------------------------------ */
 
-/* a section: its title a little larger and bold, a groove across the column under it */
+/*
+ * A section: its title a little larger and bold, a groove across the
+ * column right under it, its rows close after; a little more room above,
+ * apart from the section before.
+ */
 static void heading(WMBox *box, const char *text, Bool first)
 {
 	WMLabel *l = WMCreateLabel(box);
@@ -407,22 +422,23 @@ static void heading(WMBox *box, const char *text, Bool first)
 	WMFrame *line;
 
 	if (!first)
-		WMAddBoxSpace(box, WMLargeSpacing, False);
+		WMAddBoxSpace(box, WMDefaultSpacing, False);
 	WMSetLabelText(l, text);
 	if (bold)
 		WMSetLabelFont(l, bold);
 	WMReleaseFont(bold);
 	WMReleaseFont(sys);
+	WMSetWidgetPreferredSize(l, 0, 0);
+	WMSetWidgetPreferredSize(l, 0, WMGetWidgetPreferredSize(l).height);	/* no taller than its letters */
 	WMAddBoxWidget(box, l, False, False);
 	line = WMCreateFrame(box);
 	WMSetFrameRelief(line, WRGroove);
 	WMSetWidgetPreferredSize(line, 1, 2);
 	WMAddBoxWidget(box, line, False, True);
-	WMAddBoxSpace(box, WMSmallSpacing, False);
 }
 
-/* a row of a section: its name at the left edge, as the title, what it sets after */
-static WMBox *labeledRow(WMBox *box, const char *text)
+/* a row of a section: its name at the left edge, as the title, what it sets after; the name says what it is */
+static WMBox *labeledRow(WMBox *box, const char *text, const char *balloon)
 {
 	WMBox *row = WMCreateRowBox(box);
 	WMLabel *l = WMCreateLabel(row);
@@ -431,6 +447,7 @@ static WMBox *labeledRow(WMBox *box, const char *text)
 	WMSetLabelText(l, text);
 	WMSetLabelTextAlignment(l, WALeft);
 	WMAddBoxWidget(row, l, False, False);
+	help(l, balloon);
 	if (pr.nlabels < MAX_LABELS)
 		pr.labels[pr.nlabels++] = l;
 	WMAddBoxWidget(box, row, False, True);
@@ -529,6 +546,13 @@ static void makeWindow(void)
 	const char *sides[] = { _("Right"), _("Left") };
 	const char *styles[] = { "NeXTSTEP", "macOS" };
 	const char *showings[] = { _("When scrolling, over the text"), _("Always, in its own column") };
+	static const char *const paletteNames[] = {
+		N_("Black (color 0)"), N_("Red (color 1)"), N_("Green (color 2)"), N_("Yellow (color 3)"),
+		N_("Blue (color 4)"), N_("Magenta (color 5)"), N_("Cyan (color 6)"), N_("White (color 7)"),
+		N_("Bright black (color 8)"), N_("Bright red (color 9)"), N_("Bright green (color 10)"),
+		N_("Bright yellow (color 11)"), N_("Bright blue (color 12)"), N_("Bright magenta (color 13)"),
+		N_("Bright cyan (color 14)"), N_("Bright white (color 15)"),
+	};
 	WMBox *outer, *bottom, *col, *row, *wells;
 	WMFrame *line;
 	WMButton *b;
@@ -554,44 +578,58 @@ static void makeWindow(void)
 	pr.page = WMCreateFrame(pr.win);
 	WMSetFrameRelief(pr.page, WRFlat);
 	pr.column = col = WMCreateColumnBox(pr.page);
-	WMSetBoxSpacing(col, WMCompactSpacing);
+	WMSetBoxSpacing(col, WMSmallSpacing);
 	WMMapWidget(col);
 
 	/* the text */
 	heading(col, _("Text"), True);
-	row = labeledRow(col, _("Font"));
+	row = labeledRow(col, _("Font"), _("The font of the terminal's text."));
 	pr.fontB = WMCreateButton(row, WBTMomentaryPush);
 	WMSetButtonAction(pr.fontB, fontClicked, NULL);
+	help(pr.fontB, _("Choose the font and its size in the font panel."));
 	WMAddBoxWidget(row, pr.fontB, True, True);
 	showFont();
 	b = WMCreateButton(row, WBTMomentaryPush);
 	WMSetButtonText(b, _("Default"));
 	WMSetButtonAction(b, fontDefault, NULL);
+	help(b, _("Go back to the system's font for terminals."));
 	WMAddBoxWidget(row, b, False, False);
 
 	/* the cursor and the bell */
 	heading(col, _("Cursor"), False);
-	row = labeledRow(col, _("Shape"));
+	row = labeledRow(col, _("Shape"), _("How the cursor is drawn: a block, a line under the letter or a bar before it."));
 	pr.shape = choice(row, shapes, 3, pr.cfg->cursorShape % 3, shapeChosen);
-	pr.blink = toggle(row, _("Blinking"), "cursorBlink", pr.cfg->cursorBlink);
-	pr.visualBell = toggle(col, _("Flash the window instead of beeping"), "visualBell", pr.cfg->visualBell);
+	help(pr.shape, _("How the cursor is drawn: a block, a line under the letter or a bar before it."));
+	pr.blink = toggle(row, _("Blinking"), "cursorBlink", pr.cfg->cursorBlink,
+			  _("The cursor blinks while the window has the keyboard."));
+	pr.visualBell = toggle(col, _("Flash the window instead of beeping"), "visualBell", pr.cfg->visualBell,
+			       _("When a program rings the bell, the window flashes instead of a sound."));
 
 	/* scrolling */
 	heading(col, _("Scrolling"), False);
-	pr.scrollBar = toggle(col, _("Scroll bar"), "scrollBar", pr.cfg->scrollBar);
-	pr.system = toggle(col, _("As the system's (Windows in WPrefs)"), "scrollBarSystem", pr.cfg->scrollBarSystem);
-	row = labeledRow(col, _("Position"));
+	pr.scrollBar = toggle(col, _("Scroll bar"), "scrollBar", pr.cfg->scrollBar,
+			      _("A scroll bar at the side of the text, to go back through the scrollback."));
+	pr.system = toggle(col, _("As the system's (Windows in WPrefs)"), "scrollBarSystem", pr.cfg->scrollBarSystem,
+			   _("The side, style and showing of the bar follow the system's, set in WPrefs. "
+			     "Turn it off to choose them here."));
+	row = labeledRow(col, _("Position"), _("The side of the window the scroll bar is on."));
 	pr.side = choice(row, sides, 2, 0, sideChosen);
+	help(pr.side, _("The side of the window the scroll bar is on."));
 	inlineLabel(row, _("Style"));
 	pr.style = choice(row, styles, 2, 0, styleChosen);
-	row = labeledRow(col, _("Show it"));
+	help(pr.style, _("NeXTSTEP: the arrows together at one end. macOS: a thin bar without arrows."));
+	row = labeledRow(col, _("Show it"), _("Over the text only while scrolling, or always in a column of its own."));
 	pr.shown = choice(row, showings, 2, 0, shownChosen);
+	help(pr.shown, _("Over the text only while scrolling, or always in a column of its own."));
 	showScrollBar();
 	WMAddNotificationObserver(systemScrollersChanged, NULL, WMScrollerDefaultsDidChangeNotification, pr.scr);
-	pr.ttyOutput = toggle(col, _("Scroll to the bottom on output"), "scrollTtyOutput", pr.cfg->scrollTtyOutput);
+	pr.ttyOutput = toggle(col, _("Scroll to the bottom on output"), "scrollTtyOutput", pr.cfg->scrollTtyOutput,
+			      _("Reading back through the scrollback, new text from the program brings you to the bottom."));
 	pr.ttyKeypress = toggle(col, _("Scroll to the bottom on a key press"), "scrollTtyKeypress",
-				pr.cfg->scrollTtyKeypress);
-	row = labeledRow(col, _("Scrollback lines"));
+				pr.cfg->scrollTtyKeypress,
+				_("Reading back through the scrollback, typing brings you to the bottom."));
+	row = labeledRow(col, _("Scrollback lines"),
+			 _("How many lines that went off the top are kept, to scroll back to. For the next windows."));
 	pr.saveLines = WMCreateTextField(row);
 	snprintf(text, sizeof(text), "%d", pr.cfg->saveLines);
 	WMSetTextFieldText(pr.saveLines, text);
@@ -600,7 +638,9 @@ static void makeWindow(void)
 	WMSetWidgetPreferredSize(pr.saveLines, (unsigned)WMLettersWidth(font, 8), 0);
 	WMReleaseFont(font);
 	WMAddBoxWidget(row, pr.saveLines, False, False);
-	pr.unlimited = toggle(row, _("Unlimited"), "unlimitedScrollback", pr.cfg->unlimitedScrollback);
+	help(pr.saveLines, _("How many lines that went off the top are kept, to scroll back to. For the next windows."));
+	pr.unlimited = toggle(row, _("Unlimited"), "unlimitedScrollback", pr.cfg->unlimitedScrollback,
+			      _("Keep every line, however many: a long output takes memory."));
 	WMSetTextFieldEditable(pr.saveLines, !pr.cfg->unlimitedScrollback);
 	WMAddNotificationObserver(saveLinesEdited, NULL, WMTextDidEndEditingNotification, pr.saveLines);
 
@@ -617,17 +657,17 @@ static void makeWindow(void)
 	b = WMCreateButton(row, WBTMomentaryPush);
 	WMSetButtonText(b, _("Default Colors"));
 	WMSetButtonAction(b, colorsDefault, NULL);
+	help(b, _("Go back to the default colors: the text, the background, the cursor and the palette."));
 	WMAddBoxSpace(row, (int)WMGetWidgetPreferredSize(b).width, False);
 	WMAddBoxSpace(row, 0, True);
-	pr.fg = namedWell(row, _("Text"), S_FG);
-	pr.bg = namedWell(row, _("Background"), S_BG);
-	pr.cursor = namedWell(row, _("Cursor"), S_CURSOR);
+	pr.fg = namedWell(row, _("Text"), S_FG, _("The color of the text. Click to change it."));
+	pr.bg = namedWell(row, _("Background"), S_BG, _("The color behind the text. Click to change it."));
+	pr.cursor = namedWell(row, _("Cursor"), S_CURSOR, _("The color of the cursor. Click to change it."));
 	WMAddBoxSpace(row, 0, True);
 	WMAddBoxWidget(row, b, False, False);
-	font = WMDefaultSystemFont(pr.scr);
-	WMAddBoxSpace(col, (int)WMFontHeight(font), False);
-	WMReleaseFont(font);
-	row = labeledRow(col, _("Palette"));
+	WMAddBoxSpace(col, WMSmallSpacing, False);
+	row = labeledRow(col, _("Palette"),
+			 _("The 16 colors programs choose from: the eight usual ones, then their bright ones."));
 	wells = WMCreateColumnBox(row);
 	WMSetBoxSpacing(wells, WMSmallSpacing);
 	WMAddBoxWidget(row, wells, False, False);
@@ -640,6 +680,7 @@ static void makeWindow(void)
 			row = r;
 		}
 		pr.colors[i] = well(row, S_COLOR0 + i);
+		help(pr.colors[i], _(paletteNames[i]));
 	}
 	showColors();
 	alignLabels();

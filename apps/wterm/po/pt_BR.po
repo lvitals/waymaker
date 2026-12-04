@@ -120,7 +120,7 @@ msgid "Unlimited"
 msgstr "Ilimitado"
 
 msgid "Scrollback lines"
-msgstr "Rolagem de linhas"
+msgstr "Linhas no histórico"
 
 msgid "Close"
 msgstr "Fechar"
@@ -136,3 +136,111 @@ msgstr "Ao rolar, sobre o texto"
 
 msgid "Always, in its own column"
 msgstr "Sempre, na própria coluna"
+
+msgid "The font of the terminal's text."
+msgstr "A fonte do texto do terminal."
+
+msgid "Choose the font and its size in the font panel."
+msgstr "Escolha a fonte e o tamanho no painel de fontes."
+
+msgid "Go back to the system's font for terminals."
+msgstr "Volta à fonte do sistema para terminais."
+
+msgid "How the cursor is drawn: a block, a line under the letter or a bar before it."
+msgstr "Como o cursor é desenhado: um bloco, uma linha sob a letra ou uma barra antes dela."
+
+msgid "The cursor blinks while the window has the keyboard."
+msgstr "O cursor pisca enquanto a janela tem o teclado."
+
+msgid "When a program rings the bell, the window flashes instead of a sound."
+msgstr "Quando um programa toca o alerta, a janela pisca em vez de emitir um som."
+
+msgid "A scroll bar at the side of the text, to go back through the scrollback."
+msgstr "Uma barra de rolagem ao lado do texto, para voltar pelas linhas anteriores."
+
+msgid "The side, style and showing of the bar follow the system's, set in WPrefs. Turn it off to choose them here."
+msgstr "O lado, o estilo e a exibição da barra seguem os do sistema, definidos no WPrefs. Desmarque para escolhê-los aqui."
+
+msgid "The side of the window the scroll bar is on."
+msgstr "O lado da janela em que fica a barra de rolagem."
+
+msgid "NeXTSTEP: the arrows together at one end. macOS: a thin bar without arrows."
+msgstr "NeXTSTEP: as setas juntas em uma ponta. macOS: uma barra fina sem setas."
+
+msgid "Over the text only while scrolling, or always in a column of its own."
+msgstr "Sobre o texto só durante a rolagem, ou sempre em uma coluna própria."
+
+msgid "Reading back through the scrollback, new text from the program brings you to the bottom."
+msgstr "Ao ler linhas anteriores, um texto novo do programa leva você ao fim."
+
+msgid "Reading back through the scrollback, typing brings you to the bottom."
+msgstr "Ao ler linhas anteriores, digitar leva você ao fim."
+
+msgid "How many lines that went off the top are kept, to scroll back to. For the next windows."
+msgstr "Quantas linhas que saíram pelo topo são guardadas para voltar a elas. Vale para as próximas janelas."
+
+msgid "Keep every line, however many: a long output takes memory."
+msgstr "Guarda todas as linhas, quantas forem: uma saída longa ocupa memória."
+
+msgid "Go back to the default colors: the text, the background, the cursor and the palette."
+msgstr "Volta às cores padrão: do texto, do fundo, do cursor e da paleta."
+
+msgid "The color of the text. Click to change it."
+msgstr "A cor do texto. Clique para mudá-la."
+
+msgid "The color behind the text. Click to change it."
+msgstr "A cor por trás do texto. Clique para mudá-la."
+
+msgid "The color of the cursor. Click to change it."
+msgstr "A cor do cursor. Clique para mudá-la."
+
+msgid "The 16 colors programs choose from: the eight usual ones, then their bright ones."
+msgstr "As 16 cores que os programas usam: as oito comuns, depois as versões claras."
+
+msgid "Black (color 0)"
+msgstr "Preto (cor 0)"
+
+msgid "Red (color 1)"
+msgstr "Vermelho (cor 1)"
+
+msgid "Green (color 2)"
+msgstr "Verde (cor 2)"
+
+msgid "Yellow (color 3)"
+msgstr "Amarelo (cor 3)"
+
+msgid "Blue (color 4)"
+msgstr "Azul (cor 4)"
+
+msgid "Magenta (color 5)"
+msgstr "Magenta (cor 5)"
+
+msgid "Cyan (color 6)"
+msgstr "Ciano (cor 6)"
+
+msgid "White (color 7)"
+msgstr "Branco (cor 7)"
+
+msgid "Bright black (color 8)"
+msgstr "Cinza escuro (cor 8)"
+
+msgid "Bright red (color 9)"
+msgstr "Vermelho claro (cor 9)"
+
+msgid "Bright green (color 10)"
+msgstr "Verde claro (cor 10)"
+
+msgid "Bright yellow (color 11)"
+msgstr "Amarelo claro (cor 11)"
+
+msgid "Bright blue (color 12)"
+msgstr "Azul claro (cor 12)"
+
+msgid "Bright magenta (color 13)"
+msgstr "Magenta claro (cor 13)"
+
+msgid "Bright cyan (color 14)"
+msgstr "Ciano claro (cor 14)"
+
+msgid "Bright white (color 15)"
+msgstr "Branco claro (cor 15)"

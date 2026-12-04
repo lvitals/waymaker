@@ -49,6 +49,54 @@ msgstr ""
 msgid "Always, in its own column"
 msgstr ""
 
+msgid "Black (color 0)"
+msgstr ""
+
+msgid "Red (color 1)"
+msgstr ""
+
+msgid "Green (color 2)"
+msgstr ""
+
+msgid "Yellow (color 3)"
+msgstr ""
+
+msgid "Blue (color 4)"
+msgstr ""
+
+msgid "Magenta (color 5)"
+msgstr ""
+
+msgid "Cyan (color 6)"
+msgstr ""
+
+msgid "White (color 7)"
+msgstr ""
+
+msgid "Bright black (color 8)"
+msgstr ""
+
+msgid "Bright red (color 9)"
+msgstr ""
+
+msgid "Bright green (color 10)"
+msgstr ""
+
+msgid "Bright yellow (color 11)"
+msgstr ""
+
+msgid "Bright blue (color 12)"
+msgstr ""
+
+msgid "Bright magenta (color 13)"
+msgstr ""
+
+msgid "Bright cyan (color 14)"
+msgstr ""
+
+msgid "Bright white (color 15)"
+msgstr ""
+
 msgid "WTerm Preferences"
 msgstr ""
 
@@ -58,7 +106,16 @@ msgstr ""
 msgid "Font"
 msgstr ""
 
+msgid "The font of the terminal's text."
+msgstr ""
+
+msgid "Choose the font and its size in the font panel."
+msgstr ""
+
 msgid "Default"
+msgstr ""
+
+msgid "Go back to the system's font for terminals."
 msgstr ""
 
 msgid "Cursor"
@@ -67,10 +124,19 @@ msgstr ""
 msgid "Shape"
 msgstr ""
 
+msgid "How the cursor is drawn: a block, a line under the letter or a bar before it."
+msgstr ""
+
 msgid "Blinking"
 msgstr ""
 
+msgid "The cursor blinks while the window has the keyboard."
+msgstr ""
+
 msgid "Flash the window instead of beeping"
+msgstr ""
+
+msgid "When a program rings the bell, the window flashes instead of a sound."
 msgstr ""
 
 msgid "Scrolling"
@@ -79,28 +145,55 @@ msgstr ""
 msgid "Scroll bar"
 msgstr ""
 
-msgid "As the system's (Appearance in WPrefs)"
+msgid "A scroll bar at the side of the text, to go back through the scrollback."
+msgstr ""
+
+msgid "As the system's (Windows in WPrefs)"
+msgstr ""
+
+msgid "The side, style and showing of the bar follow the system's, set in WPrefs. Turn it off to choose them here."
 msgstr ""
 
 msgid "Position"
 msgstr ""
 
+msgid "The side of the window the scroll bar is on."
+msgstr ""
+
 msgid "Style"
+msgstr ""
+
+msgid "NeXTSTEP: the arrows together at one end. macOS: a thin bar without arrows."
 msgstr ""
 
 msgid "Show it"
 msgstr ""
 
+msgid "Over the text only while scrolling, or always in a column of its own."
+msgstr ""
+
 msgid "Scroll to the bottom on output"
+msgstr ""
+
+msgid "Reading back through the scrollback, new text from the program brings you to the bottom."
 msgstr ""
 
 msgid "Scroll to the bottom on a key press"
 msgstr ""
 
+msgid "Reading back through the scrollback, typing brings you to the bottom."
+msgstr ""
+
 msgid "Scrollback lines"
 msgstr ""
 
+msgid "How many lines that went off the top are kept, to scroll back to. For the next windows."
+msgstr ""
+
 msgid "Unlimited"
+msgstr ""
+
+msgid "Keep every line, however many: a long output takes memory."
 msgstr ""
 
 msgid "Colors"
@@ -109,10 +202,25 @@ msgstr ""
 msgid "Default Colors"
 msgstr ""
 
+msgid "Go back to the default colors: the text, the background, the cursor and the palette."
+msgstr ""
+
+msgid "The color of the text. Click to change it."
+msgstr ""
+
 msgid "Background"
 msgstr ""
 
+msgid "The color behind the text. Click to change it."
+msgstr ""
+
+msgid "The color of the cursor. Click to change it."
+msgstr ""
+
 msgid "Palette"
+msgstr ""
+
+msgid "The 16 colors programs choose from: the eight usual ones, then their bright ones."
 msgstr ""
 
 msgid "Close"
