@@ -121,6 +121,114 @@ static void testApplyCrop(void)
 		RReleaseImage(back);
 }
 
+/* the columns of the picture in the middle row of a snapshot: where it is not the dark back */
+static int pictureWidth(RImage *img)
+{
+	int x, n = 0;
+
+	for (x = 0; x < img->width; x++) {
+		RColor c;
+
+		RGetPixel(img, x, img->height / 2, &c);
+		n += c.red + c.green + c.blue > 3 * 90;
+	}
+	return n;
+}
+
+/*
+ * The crop's handles: its left edge dragged to the middle of the picture,
+ * then the crop moved to its left edge: applied, the left half shown.
+ */
+static void testCropHandles(void)
+{
+	RImage *plain, *cut, *marked;
+
+	CHECK_INT(system("./wmshot --file tests/in.png --snapshot tests/plain.png"), 0);
+	CHECK_INT(system("WMSHOT_TEST_CROP=handles ./wmshot --file tests/in.png --snapshot tests/handles.png"), 0);
+	CHECK_INT(system("WMSHOT_TEST_CROP=marked ./wmshot --file tests/in.png --snapshot tests/marked.png"), 0);
+	plain = RLoadImage("tests/plain.png", 0);
+	cut = RLoadImage("tests/handles.png", 0);
+	marked = RLoadImage("tests/marked.png", 0);
+	CHECK(plain && cut && marked);
+	if (plain && cut) {
+		RColor c;
+		int all = pictureWidth(plain), half = pictureWidth(cut);
+
+		CHECK(all > 300);
+		CHECK(half > all / 2 - 8 && half < all / 2 + 8);	/* half of it */
+		RGetPixel(cut, cut->width / 2, cut->height / 2, &c);
+		CHECK(c.red < 110);	/* the left half: less red than the middle of the whole */
+	}
+	if (plain && marked)
+		CHECK(differ(plain, marked) > 1000);	/* the mark and its handles */
+	if (plain)
+		RReleaseImage(plain);
+	if (cut)
+		RReleaseImage(cut);
+	if (marked)
+		RReleaseImage(marked);
+}
+
+/* a crop applied, the crop tool again: the whole picture, the crop to adjust; adjusted, cut again */
+static void testCropReopened(void)
+{
+	RImage *plain, *reopen, *readjust;
+
+	CHECK_INT(system("WMSHOT_TEST_CROP=reopen ./wmshot --file tests/in.png --snapshot tests/reopen.png"), 0);
+	CHECK_INT(system("WMSHOT_TEST_CROP=readjust ./wmshot --file tests/in.png --snapshot tests/readjust.png"), 0);
+	plain = RLoadImage("tests/plain.png", 0);
+	reopen = RLoadImage("tests/reopen.png", 0);
+	readjust = RLoadImage("tests/readjust.png", 0);
+	CHECK(plain && reopen && readjust);
+	if (plain && reopen) {
+		RColor c;
+
+		/* as wide as the whole picture, its left part darkened */
+		RGetPixel(plain, plain->width / 2 - 100, plain->height / 2, &c);
+		CHECK(c.red + c.green + c.blue > 3 * 90);
+		CHECK(differ(plain, reopen) > 1000);
+		RGetPixel(reopen, reopen->width / 2 + 160, reopen->height / 2, &c);
+		CHECK(c.red > 180);	/* the crop, not darkened */
+	}
+	if (plain && readjust) {
+		int all = pictureWidth(plain), half = pictureWidth(readjust);
+
+		CHECK(half > all / 2 - 8 && half < all / 2 + 8);
+	}
+	if (plain)
+		RReleaseImage(plain);
+	if (reopen)
+		RReleaseImage(reopen);
+	if (readjust)
+		RReleaseImage(readjust);
+}
+
+/* the size typed over its number: taken, within its limits; not a number, left as it was */
+static void testTypedSize(void)
+{
+	FILE *f;
+	int v = 0;
+
+	CHECK_INT(system("WMSHOT_TEST_SIZE=17:tests/size.out ./wmshot --file tests/in.png --snapshot tests/size.png"), 0);
+	f = fopen("tests/size.out", "r");
+	CHECK(f && fscanf(f, "%d", &v) == 1);
+	CHECK_INT(v, 17);
+	if (f)
+		fclose(f);
+	CHECK_INT(system("WMSHOT_TEST_SIZE=900:tests/size.out ./wmshot --file tests/in.png --snapshot tests/size.png"), 0);
+	f = fopen("tests/size.out", "r");
+	CHECK(f && fscanf(f, "%d", &v) == 1);
+	CHECK_INT(v, 50);
+	if (f)
+		fclose(f);
+	CHECK_INT(system("WMSHOT_TEST_SIZE=abc:tests/size.out ./wmshot --file tests/in.png --snapshot tests/size.png"), 0);
+	f = fopen("tests/size.out", "r");
+	CHECK(f && fscanf(f, "%d", &v) == 1);
+	CHECK(v != 0 && v < 50);	/* the size it had */
+	if (f)
+		fclose(f);
+}
+
 static int fileHas(const char *path, const char *text)
 {
 	char line[1024];
@@ -264,6 +372,9 @@ int main(void)
 	RUN(testFormats);
 	RUN(testZoomAndPanel);
 	RUN(testApplyCrop);
+	RUN(testCropHandles);
+	RUN(testCropReopened);
+	RUN(testTypedSize);
 	RUN(testPanelRemembers);
 	RUN(testNotificationButtons);
 	RUN(testOcrAndShare);

@@ -83,6 +83,10 @@ RImage *shot_editor_snapshot(void);
 void shot_editor_key(unsigned keysym, const char *text, unsigned state);
 /* a drag on the image from (x0, y0) to (x1, y1), in pixels of the image (tests) */
 void shot_editor_drag(PaintTool tool, double x0, double y0, double x1, double y1);
+/* the size typed over its number, then Return unless open (tests) */
+void shot_editor_type_size(const char *text, int open);
+/* the size of the line or the text now (tests) */
+int shot_editor_size(void);
 /* the wheel over the image at (x, y), pixels of the image, with the modifiers (tests) */
 void shot_editor_wheel(int up, double x, double y, unsigned state);
 

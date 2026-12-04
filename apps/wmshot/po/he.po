@@ -457,3 +457,6 @@ msgstr "אין מה להקליט"
 
 msgid "ffmpeg cannot be started"
 msgstr "לא ניתן להפעיל את ffmpeg"
+
+msgid "The size: click the number to type another"
+msgstr "הגודל: יש ללחוץ על המספר כדי להקליד אחר"

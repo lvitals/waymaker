@@ -56,6 +56,8 @@
 #define IMAGE_MIN_H 160
 #define MAX_ZOOM 32.0
 #define DOUBLE_CLICK_MS 400
+#define HANDLE_SIZE 8	/* the squares at the corners and the edges of a crop, pixels of the view */
+enum { GRAB_LEFT = 1, GRAB_RIGHT = 2, GRAB_TOP = 4, GRAB_BOTTOM = 8, GRAB_MOVE = 16, GRAB_NEW = 32 };	/* what of a crop is dragged */
 
 typedef struct ImageView {
 	/* these two fields must come first, in this order */
@@ -88,7 +90,13 @@ static struct {
 	WMButton *colors[COLOR_COUNT - 1];
 	WMColorWell *custom;
 	WMButton *minus, *plus, *fill, *translucent, *outline, *fontB;
-	WMLabel *sizeLabel;
+	WMLabel *sizeLabel;	/* the size; clicked, typed over in place */
+	Bool editingSize;	/* the keys go to the number, not to the tools */
+	Bool sizeFresh;	/* the next digit replaces the number, as when it was all chosen */
+	char sizeTyped[8];	/* what was typed of it */
+	Bool caretOn, pointerOnSize;	/* the caret's blink; the pointer over the number */
+	WMHandlerID caretTimer;
+	WMColor *sizeBack;	/* the number's own back, put back after */
 	WMButton *undo, *redo, *clear, *copy, *save, *saveAs, *copyText, *pinB, *shareB;
 	WMColor *back, *dim, *cropEdge, *caret, *shadow;
 	WMFont *font;
@@ -97,6 +105,7 @@ static struct {
 	ShotEditorOptions opt;
 	PaintDoc *doc;
 	PaintTool tool;
+	PaintTool toolBeforeCrop;	/* back to it when the crop is done (Return) */
 	int color;	/* COLOR_* */
 	uint32_t colors_[COLOR_COUNT];	/* straight ARGB, opaque */
 	int lineSize, textSize;	/* logical pixels */
@@ -120,6 +129,9 @@ static struct {
 	double userZoom;	/* 0: fitted to the view; else the zoom chosen */
 	double panX, panY;	/* where the image starts in the view when zoomed */
 	int frameX, frameY, frameW, frameH;	/* the part of the image shown: the applied crop, or all */
+	Paint *cropEdit;	/* the crop marked, its edges or itself being dragged (a copy) */
+	int cropIndex, cropGrab;	/* its index in the document; the GRAB_ flags held */
+	double grabX, grabY;	/* where the pointer was, pixels of the image */
 	int offX, offY;	/* where the image starts in the view */
 	Bool panning;
 	int panFromX, panFromY;
@@ -218,24 +230,49 @@ static void showSize(void)
 	char n[16];
 
 	snprintf(n, sizeof(n), "%d", textSized(sizedTool()) ? ed.textSize : ed.lineSize);
-	WMSetLabelText(ed.sizeLabel, n);
+	if (!ed.editingSize)
+		WMSetLabelText(ed.sizeLabel, n);
 }
 
 /* --- the image in the view ---------------------------------------------------------------- */
 
-static void changed(void)
+/*
+ * The crop the crop tool adjusts: the one marked, or the one applied
+ * (the picture shown whole around it meanwhile); -1: none.
+ */
+static int editableCrop(void)
 {
-	int x, y, w, h;
+	int i = ed.tool == TOOL_CROP ? paint_doc_last_crop(ed.doc) : -1;
 
-	paint_doc_frame(ed.doc, &x, &y, &w, &h);
+	return i;
+}
+
+/*
+ * The part of the picture shown: cut to the crop applied, or, while the
+ * crop tool adjusts that crop, the part it was made in. Fitted to the
+ * window again when it changes.
+ */
+static void refreshFrame(void)
+{
+	int x, y, w, h, i = editableCrop();
+
+	if (i >= 0 && ed.doc->paints[i]->applied)
+		paint_doc_frame_before(ed.doc, i, &x, &y, &w, &h);
+	else
+		paint_doc_frame(ed.doc, &x, &y, &w, &h);
 	if (x != ed.frameX || y != ed.frameY || w != ed.frameW || h != ed.frameH) {
-		/* cut, or back to what it was: the new part fitted to the window */
 		ed.frameX = x;
 		ed.frameY = y;
 		ed.frameW = w;
 		ed.frameH = h;
 		ed.userZoom = 0;
+		ed.generation++;
 	}
+}
+
+static void changed(void)
+{
+	refreshFrame();
 	ed.generation++;
 	ed.dirty = True;
 	WMRedisplayView(ed.image.view);
@@ -278,13 +315,16 @@ static void refont(Paint *p)
 	p->outline = ed.outlined;
 }
 
-static void changeSize(int delta, Bool reset)
+/* the size of the line or the text: delta more, or reset, or (to > 0) that one */
+static void setSize(int delta, Bool reset, int to)
 {
 	Bool text = textSized(sizedTool());
 	int *size = text ? &ed.textSize : &ed.lineSize;
 	int lo = text ? 10 : 1, hi = 50;
 
-	if (reset)
+	if (to > 0)
+		*size = to;
+	else if (reset)
 		*size = text ? ed.cfg.textSize : ed.cfg.lineSize;
 	else
 		*size += delta;
@@ -298,6 +338,124 @@ static void changeSize(int delta, Bool reset)
 	}
 	changeSelected(resize);
 	showSize();
+}
+
+static void endSizeEdit(Bool take);
+
+static void changeSize(int delta, Bool reset)
+{
+	endSizeEdit(True);
+	setSize(delta, reset, 0);
+}
+
+/*
+ * The size typed over its number, in place: a click on it makes it a
+ * small field as large as its place, sunken, in the color of the fields,
+ * with a blinking caret. The digits (the first replaces it), Backspace;
+ * Return takes it, as a click elsewhere does; Escape leaves it as it was.
+ */
+#define CARET_BLINK_MS 530
+
+static void showSizeTyped(void)
+{
+	char text[sizeof(ed.sizeTyped) + 2];
+
+	/* the caret after the digits, gone when it blinks off: left aligned, the digits keep still */
+	snprintf(text, sizeof(text), "%s%s", ed.sizeTyped, ed.caretOn ? "|" : "");
+	WMSetLabelText(ed.sizeLabel, text);
+}
+
+static void blinkCaret(void *data)
+{
+	(void)data;
+	ed.caretOn = !ed.caretOn;
+	showSizeTyped();
+	ed.caretTimer = WMAddTimerHandler(CARET_BLINK_MS, blinkCaret, NULL);
+}
+
+static void startSizeEdit(void)
+{
+	if (ed.editingSize)
+		return;
+	ed.editingSize = True;
+	ed.sizeFresh = True;
+	ed.caretOn = True;
+	snprintf(ed.sizeTyped, sizeof(ed.sizeTyped), "%d", textSized(sizedTool()) ? ed.textSize : ed.lineSize);
+	WMReleaseColor(ed.sizeBack);
+	ed.sizeBack = WMRetainColor(WMGetWidgetBackgroundColor(ed.sizeLabel));
+	WMSetWidgetBackgroundColor(ed.sizeLabel, WMBaseColor(ed.scr));
+	WMSetLabelRelief(ed.sizeLabel, WRSunken);
+	WMSetLabelTextAlignment(ed.sizeLabel, WALeft);	/* as in a field: the caret moves, the digits stay */
+	WMSetLabelTextColor(ed.sizeLabel, WMTextColor(ed.scr));
+	showSizeTyped();
+	ed.caretTimer = WMAddTimerHandler(CARET_BLINK_MS, blinkCaret, NULL);
+}
+
+static void endSizeEdit(Bool take)
+{
+	int v = atoi(ed.sizeTyped);
+
+	if (!ed.editingSize)
+		return;
+	ed.editingSize = False;
+	if (ed.caretTimer)
+		WMDeleteTimerHandler(ed.caretTimer);
+	ed.caretTimer = NULL;
+	if (ed.sizeBack)
+		WMSetWidgetBackgroundColor(ed.sizeLabel, ed.sizeBack);
+	WMSetLabelRelief(ed.sizeLabel, WRFlat);
+	WMSetLabelTextAlignment(ed.sizeLabel, WACenter);
+	WMSetLabelTextColor(ed.sizeLabel, NULL);
+	if (take && v > 0)
+		setSize(0, False, WMIN(v, 1000));
+	showSize();
+}
+
+/* a key while the size is typed: all of them its own */
+static void sizeKey(unsigned keysym, const char *text)
+{
+	size_t n = strlen(ed.sizeTyped);
+
+	if (keysym == WK_Return || keysym == WK_KP_Enter) {
+		endSizeEdit(True);
+		return;
+	}
+	if (keysym == WK_Escape) {
+		endSizeEdit(False);
+		return;
+	}
+	if (keysym == WK_BackSpace) {
+		if (ed.sizeFresh)
+			ed.sizeTyped[0] = '\0';
+		else if (n > 0)
+			ed.sizeTyped[n - 1] = '\0';
+	} else if (text && text[0] >= '0' && text[0] <= '9' && !text[1]) {
+		if (ed.sizeFresh)
+			ed.sizeTyped[n = 0] = '\0';
+		if (n < 3) {
+			ed.sizeTyped[n] = text[0];
+			ed.sizeTyped[n + 1] = '\0';
+		}
+	} else {
+		return;
+	}
+	ed.sizeFresh = False;
+	ed.caretOn = True;	/* seen at once after a key, as in a field */
+	if (ed.caretTimer)
+		WMDeleteTimerHandler(ed.caretTimer);
+	ed.caretTimer = WMAddTimerHandler(CARET_BLINK_MS, blinkCaret, NULL);
+	showSizeTyped();
+}
+
+static void sizeClicked(WMEvent *ev, void *data)
+{
+	(void)data;
+	if (ev->type == EnterNotify)
+		ed.pointerOnSize = True;
+	else if (ev->type == LeaveNotify)
+		ed.pointerOnSize = False;
+	else if (ev->type == ButtonPress && ev->button == Button1)
+		startSizeEdit();
 }
 
 static void setCursor(WMCursorShape shape)
@@ -320,7 +478,10 @@ static void unselect(void)
 
 static void setTool(PaintTool tool)
 {
+	if (tool == TOOL_CROP && ed.tool != TOOL_CROP)
+		ed.toolBeforeCrop = ed.tool;
 	ed.tool = tool;
+	refreshFrame();	/* the crop applied, shown whole around it to adjust, or cut again */
 	if (tool != TOOL_SELECT)
 		unselect();
 	WMSetButtonSelected(ed.tools[tool], True);
@@ -540,7 +701,7 @@ static void paintCrop(WMPainter *p, const Paint *crop)
 	int ix1 = viewX(ed.frameX + ed.frameW), iy1 = viewY(ed.frameY + ed.frameH);
 	int x0, y0, x1, y1;
 
-	if (crop->applied)
+	if (crop->applied && ed.tool != TOOL_CROP)
 		return;	/* the image is cut to it already */
 	x0 = (int)fmax(ix0, viewX(fmin(crop->x0, crop->x1)));
 	y0 = (int)fmax(iy0, viewY(fmin(crop->y0, crop->y1)));
@@ -555,6 +716,18 @@ static void paintCrop(WMPainter *p, const Paint *crop)
 	/* white, dark just outside: seen on any picture */
 	WMPaintRect(p, ed.shadow, x0 - 1, y0 - 1, (unsigned)(x1 - x0 + 2), (unsigned)(y1 - y0 + 2));
 	WMPaintRect(p, ed.cropEdge, x0, y0, (unsigned)(x1 - x0), (unsigned)(y1 - y0));
+	if (ed.tool == TOOL_CROP && ed.drawing == NULL) {
+		/* the handles: the corners and the middles of the edges, to drag */
+		int xs[3] = { x0, (x0 + x1) / 2, x1 }, ys[3] = { y0, (y0 + y1) / 2, y1 }, i, j, r = HANDLE_SIZE / 2;
+
+		for (j = 0; j < 3; j++)
+			for (i = 0; i < 3; i++) {
+				if (i == 1 && j == 1)
+					continue;
+				WMPaintFillRect(p, ed.shadow, xs[i] - r - 1, ys[j] - r - 1, HANDLE_SIZE + 2, HANDLE_SIZE + 2);
+				WMPaintFillRect(p, ed.cropEdge, xs[i] - r, ys[j] - r, HANDLE_SIZE, HANDLE_SIZE);
+			}
+	}
 }
 
 /* where the next letter goes */
@@ -651,6 +824,8 @@ static void paintImage(WMView *view, WMPainter *p, void *data)
 	}
 	if (live && live->tool == TOOL_CROP)
 		crop = live;
+	if (ed.cropEdit)
+		crop = ed.cropEdit;
 	for (i = ed.doc->count - 1; crop == NULL && i >= 0; i--)
 		if (ed.doc->paints[i]->tool == TOOL_CROP)
 			crop = ed.doc->paints[i];
@@ -800,11 +975,159 @@ static void finishMove(void)
 	}
 }
 
+/*
+ * The crop, with the crop tool (marked or applied): its handles and edges
+ * (GRAB_ edges) or inside it (GRAB_MOVE) under (ix, iy); 0: none.
+ */
+static int cropGrabAt(double ix, double iy, int *index)
+{
+	int i = editableCrop(), g = 0;
+	double slack = (HANDLE_SIZE / 2 + 3) / ed.zoom, x0, y0, x1, y1;
+	const Paint *c;
+
+	if (i < 0)
+		return 0;
+	c = ed.doc->paints[i];
+	x0 = fmax(ed.frameX, fmin(c->x0, c->x1));
+	y0 = fmax(ed.frameY, fmin(c->y0, c->y1));
+	x1 = fmin(ed.frameX + ed.frameW, fmax(c->x0, c->x1));
+	y1 = fmin(ed.frameY + ed.frameH, fmax(c->y0, c->y1));
+	if (ix < x0 - slack || ix > x1 + slack || iy < y0 - slack || iy > y1 + slack)
+		return 0;
+	if (fabs(ix - x0) <= slack)
+		g |= GRAB_LEFT;
+	else if (fabs(ix - x1) <= slack)
+		g |= GRAB_RIGHT;
+	if (fabs(iy - y0) <= slack)
+		g |= GRAB_TOP;
+	else if (fabs(iy - y1) <= slack)
+		g |= GRAB_BOTTOM;
+	if (g == 0)
+		g = GRAB_MOVE;
+	*index = i;
+	return g;
+}
+
+static WMCursorShape cropCursor(int g)
+{
+	if (g == GRAB_LEFT || g == GRAB_RIGHT)
+		return WCResizeH;
+	if (g == GRAB_TOP || g == GRAB_BOTTOM)
+		return WCResizeV;
+	return g ? WCMove : WCCrosshair;
+}
+
+/* a copy of the crop marked, its corners in order, within the part shown, to drag */
+static Bool startCropEdit(double ix, double iy)
+{
+	int index, g = cropGrabAt(ix, iy, &index);
+	const Paint *c;
+	Paint *e;
+
+	if (g == 0) {
+		/* outside it: drawn again from here, in its place (one crop at a time) */
+		if ((index = editableCrop()) < 0)
+			return False;
+		g = GRAB_NEW;
+	}
+	c = ed.doc->paints[index];
+	e = paint_copy(c);
+	if (g == GRAB_NEW) {
+		e->x0 = e->x1 = fmin(ed.frameX + ed.frameW, fmax(ed.frameX, ix));
+		e->y0 = e->y1 = fmin(ed.frameY + ed.frameH, fmax(ed.frameY, iy));
+	} else {
+		e->x0 = fmax(ed.frameX, fmin(c->x0, c->x1));
+		e->y0 = fmax(ed.frameY, fmin(c->y0, c->y1));
+		e->x1 = fmin(ed.frameX + ed.frameW, fmax(c->x0, c->x1));
+		e->y1 = fmin(ed.frameY + ed.frameH, fmax(c->y0, c->y1));
+	}
+	ed.cropEdit = e;
+	ed.cropIndex = index;
+	ed.cropGrab = g;
+	ed.grabX = ix;
+	ed.grabY = iy;
+	setCursor(cropCursor(g));
+	return True;
+}
+
+static void dragCrop(double ix, double iy)
+{
+	Paint *e = ed.cropEdit;
+	double fx0 = ed.frameX, fy0 = ed.frameY, fx1 = ed.frameX + ed.frameW, fy1 = ed.frameY + ed.frameH;
+
+	ix = fmin(fx1, fmax(fx0, ix));
+	iy = fmin(fy1, fmax(fy0, iy));
+	if (ed.cropGrab == GRAB_NEW) {
+		e->x1 = ix;
+		e->y1 = iy;
+		return;
+	}
+	if (ed.cropGrab == GRAB_MOVE) {
+		/* the whole of it, kept inside the picture */
+		double dx = ix - ed.grabX, dy = iy - ed.grabY;
+
+		dx = fmin(fx1 - e->x1, fmax(fx0 - e->x0, dx));
+		dy = fmin(fy1 - e->y1, fmax(fy0 - e->y0, dy));
+		e->x0 += dx;
+		e->x1 += dx;
+		e->y0 += dy;
+		e->y1 += dy;
+		ed.grabX += dx;
+		ed.grabY += dy;
+		return;
+	}
+	/* an edge or a corner: never past the other edge */
+	if (ed.cropGrab & GRAB_LEFT)
+		e->x0 = fmin(ix, e->x1 - 1);
+	if (ed.cropGrab & GRAB_RIGHT)
+		e->x1 = fmax(ix, e->x0 + 1);
+	if (ed.cropGrab & GRAB_TOP)
+		e->y0 = fmin(iy, e->y1 - 1);
+	if (ed.cropGrab & GRAB_BOTTOM)
+		e->y1 = fmax(iy, e->y0 + 1);
+}
+
+/* the crop adjusted: a change undone like any, or nothing when it did not move */
+static void finishCropEdit(void)
+{
+	Paint *e = ed.cropEdit;
+	const Paint *c = ed.doc->paints[ed.cropIndex];
+	double x0 = fmin(e->x0, e->x1), y0 = fmin(e->y0, e->y1), x1 = fmax(e->x0, e->x1), y1 = fmax(e->y0, e->y1);
+
+	ed.cropEdit = NULL;
+	if (x1 - x0 < 1 || y1 - y0 < 1) {
+		paint_free(e);	/* a click outside it: left as it was */
+		WMRedisplayView(ed.image.view);
+		return;
+	}
+	if (e->applied) {
+		/* in whole pixels, as a crop is applied */
+		x0 = floor(x0);
+		y0 = floor(y0);
+		x1 = ceil(x1);
+		y1 = ceil(y1);
+	}
+	e->x0 = x0;
+	e->y0 = y0;
+	e->x1 = x1;
+	e->y1 = y1;
+	if (fabs(e->x0 - fmin(c->x0, c->x1)) < 0.01 && fabs(e->y0 - fmin(c->y0, c->y1)) < 0.01 &&
+	    fabs(e->x1 - fmax(c->x0, c->x1)) < 0.01 && fabs(e->y1 - fmax(c->y0, c->y1)) < 0.01) {
+		paint_free(e);
+		WMRedisplayView(ed.image.view);
+		return;
+	}
+	paint_doc_replace(ed.doc, ed.cropIndex, e);
+	changed();
+}
+
 static void startPaint(double ix, double iy, unsigned long when)
 {
 	endTyping();
 	ed.startX = ix;
 	ed.startY = iy;
+	if (ed.tool == TOOL_CROP && startCropEdit(ix, iy))
+		return;
 	if (ed.tool == TOOL_SELECT) {
 		selectAt(ix, iy, when);
 		return;
@@ -826,7 +1149,9 @@ static void startPaint(double ix, double iy, unsigned long when)
 
 static void moveTo(double ix, double iy, unsigned state)
 {
-	if (ed.moving) {
+	if (ed.cropEdit) {
+		dragCrop(ix, iy);
+	} else if (ed.moving) {
 		paint_move(ed.moving, ix - ed.lastX, iy - ed.lastY);
 		ed.lastX = ix;
 		ed.lastY = iy;
@@ -839,6 +1164,10 @@ static void finishPaint(void)
 {
 	Paint *d = ed.drawing;
 
+	if (ed.cropEdit) {
+		finishCropEdit();
+		return;
+	}
 	if (ed.moving) {
 		finishMove();
 		return;
@@ -883,6 +1212,7 @@ static void imageEvents(WMEvent *ev, void *data)
 	(void)data;
 	switch (ev->type) {
 	case ButtonPress:
+		endSizeEdit(True);	/* the size typed, taken */
 		if (ev->button == Button1) {
 			imageX(ev->x, ev->y, &ix, &iy);
 			startPaint(ix, iy, ev->time);
@@ -904,19 +1234,24 @@ static void imageEvents(WMEvent *ev, void *data)
 			scrollBy(ev->x - ed.panFromX, ev->y - ed.panFromY);
 			ed.panFromX = ev->x;
 			ed.panFromY = ev->y;
-		} else if ((ev->state & Button1Mask) && (ed.drawing || ed.moving)) {
+		} else if ((ev->state & Button1Mask) && (ed.drawing || ed.moving || ed.cropEdit)) {
 			imageX(ev->x, ev->y, &ix, &iy);
 			moveTo(ix, iy, ev->state);
 			WMRedisplayView(ed.image.view);
 		} else if (ed.tool == TOOL_SELECT) {
 			imageX(ev->x, ev->y, &ix, &iy);
 			setCursor(paint_doc_hit(ed.doc, ed.scr, ix, iy, 4 / ed.zoom) >= 0 ? WCMove : WCDefault);
+		} else if (ed.tool == TOOL_CROP && !(ev->state & Button1Mask)) {
+			int index;
+
+			imageX(ev->x, ev->y, &ix, &iy);
+			setCursor(cropCursor(cropGrabAt(ix, iy, &index)));
 		} else if (ringShown()) {
 			WMRedisplayView(ed.image.view);
 		}
 		break;
 	case ButtonRelease:
-		if (ev->button == Button1 && (ed.drawing || ed.moving)) {
+		if (ev->button == Button1 && (ed.drawing || ed.moving || ed.cropEdit)) {
 			imageX(ev->x, ev->y, &ix, &iy);
 			moveTo(ix, iy, ev->state);
 			finishPaint();
@@ -940,13 +1275,30 @@ void shot_editor_drag(PaintTool tool, double x0, double y0, double x1, double y1
 	fit();	/* the zoom the slack of the select tool is measured by */
 	ed.tool = tool;
 	startPaint(x0, y0, 0);
-	if (ed.drawing || ed.moving) {
+	if (ed.drawing || ed.moving || ed.cropEdit) {
 		for (i = 1; i <= 8; i++)
 			moveTo(x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8, 0);
 		finishPaint();
 	}
 	if (tool != TOOL_SELECT)
 		ed.tool = before;	/* the selection stays chosen, for the keys that follow */
+}
+
+void shot_editor_type_size(const char *text, int open)
+{
+	startSizeEdit();
+	for (; *text; text++) {
+		char c[2] = { *text, 0 };
+
+		sizeKey((unsigned char)*text, c);
+	}
+	if (!open)
+		sizeKey(WK_Return, "\r");
+}
+
+int shot_editor_size(void)
+{
+	return textSized(sizedTool()) ? ed.textSize : ed.lineSize;
 }
 
 void shot_editor_wheel(int up, double x, double y, unsigned state)
@@ -1178,10 +1530,21 @@ static void clearAll(void)
 /* Return: the crop marked applied, the image shown cut to it */
 static Bool applyCrop(void)
 {
-	if (ed.drawing || ed.moving || !paint_doc_apply_crop(ed.doc))
+	int i = paint_doc_last_crop(ed.doc);
+
+	if (ed.drawing || ed.moving || ed.cropEdit || i < 0)
 		return False;
-	ed.selected = -1;
-	changed();
+	if (!ed.doc->paints[i]->applied) {
+		if (!paint_doc_apply_crop(ed.doc))
+			return False;
+		ed.selected = -1;
+		changed();
+	} else if (ed.tool != TOOL_CROP) {
+		return False;
+	}
+	/* done with it: the tool before, the picture cut */
+	if (ed.tool == TOOL_CROP)
+		setTool(ed.toolBeforeCrop);
 	return True;
 }
 
@@ -1504,6 +1867,14 @@ void shot_editor_key(unsigned keysym, const char *text, unsigned state)
 /* the keys of the editor before the widgets see them */
 static int hook(WMEvent *ev)
 {
+	if (ed.win && ev->window == WMWidgetView(ed.win) && ev->type == KeyPress && ed.editingSize) {
+		sizeKey(ev->keysym, ev->text);
+		return 1;
+	}
+	/* a click anywhere but on the number, or the window left: the size typed is taken */
+	if (ed.editingSize && ((ev->type == ButtonPress && !ed.pointerOnSize) ||
+			       (ev->type == FocusOut && ed.win && ev->window == WMWidgetView(ed.win))))
+		endSizeEdit(True);
 	if (ed.win && ev->window == WMWidgetView(ed.win) && ev->type == KeyPress &&
 	    editorKey(ev->keysym, ev->text, ev->state))
 		return 1;
@@ -1779,9 +2150,13 @@ static void build(void)
 	box = cellBox();
 	ed.minus = makeButton(box, WBTMomentaryPush, "\xe2\x88\x92", _("Thinner, smaller text (-)"));
 	addPart(box, ed.minus, SWATCH_CELL);
+	/* the number itself typed over: a click on it, the digits, Return (Escape leaves it as it was) */
 	ed.sizeLabel = WMCreateLabel(box);
 	WMSetLabelFont(ed.sizeLabel, ed.font);
 	WMSetLabelTextAlignment(ed.sizeLabel, WACenter);
+	WMSetBalloonTextForView(_("The size: click the number to type another"), WMWidgetView(ed.sizeLabel));
+	WMCreateEventHandler(WMWidgetView(ed.sizeLabel), ButtonPressMask | EnterWindowMask | LeaveWindowMask, sizeClicked,
+			     NULL);
 	addPart(box, ed.sizeLabel, SWATCH_CELL);
 	ed.plus = makeButton(box, WBTMomentaryPush, "+", _("Thicker, larger text (+; = resets)"));
 	addPart(box, ed.plus, SWATCH_CELL);

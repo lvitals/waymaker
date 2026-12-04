@@ -457,3 +457,6 @@ msgstr "録画するものがありません"
 
 msgid "ffmpeg cannot be started"
 msgstr "ffmpeg を起動できません"
+
+msgid "The size: click the number to type another"
+msgstr "サイズ: 数字をクリックして別の値を入力します"

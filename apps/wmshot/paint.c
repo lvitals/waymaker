@@ -336,9 +336,24 @@ int paint_doc_next_step(const PaintDoc *doc)
 
 void paint_doc_frame(PaintDoc *doc, int *x, int *y, int *w, int *h)
 {
+	paint_doc_frame_before(doc, doc->count, x, y, w, h);
+}
+
+int paint_doc_last_crop(const PaintDoc *doc)
+{
 	int i;
 
 	for (i = doc->count - 1; i >= 0; i--)
+		if (doc->paints[i]->tool == TOOL_CROP)
+			return i;
+	return -1;
+}
+
+void paint_doc_frame_before(PaintDoc *doc, int upto, int *x, int *y, int *w, int *h)
+{
+	int i;
+
+	for (i = WMIN(upto, doc->count) - 1; i >= 0; i--)
 		if (doc->paints[i]->tool == TOOL_CROP && doc->paints[i]->applied) {
 			const Paint *p = doc->paints[i];	/* within the image: made so when applied */
 
@@ -384,13 +399,13 @@ int paint_doc_crop(PaintDoc *doc, int *x, int *y, int *w, int *h)
 {
 	int i, fx, fy, fw, fh;
 
-	paint_doc_frame(doc, &fx, &fy, &fw, &fh);
 	for (i = doc->count - 1; i >= 0; i--) {
 		const Paint *p = doc->paints[i];
 		double x0, y0, x1, y1;
 
 		if (p->tool != TOOL_CROP)
 			continue;
+		paint_doc_frame_before(doc, i, &fx, &fy, &fw, &fh);	/* within the crops before it */
 		x0 = fmax(fx, fmin(p->x0, p->x1));
 		y0 = fmax(fy, fmin(p->y0, p->y1));
 		x1 = fmin(fx + fw, fmax(p->x0, p->x1));

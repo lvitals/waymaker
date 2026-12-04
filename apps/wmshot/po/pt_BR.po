@@ -457,3 +457,6 @@ msgstr "nada para gravar"
 
 msgid "ffmpeg cannot be started"
 msgstr "o ffmpeg não pode ser iniciado"
+
+msgid "The size: click the number to type another"
+msgstr "O tamanho: clique no número para digitar outro"

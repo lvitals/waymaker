@@ -97,6 +97,10 @@ void paint_doc_hide(PaintDoc *doc, int index);
 int paint_doc_crop(PaintDoc *doc, int *x, int *y, int *w, int *h);
 /* the part of the image shown: the last applied crop, or all of it */
 void paint_doc_frame(PaintDoc *doc, int *x, int *y, int *w, int *h);
+/* the same of the paints before upto: the part a crop at upto is made in */
+void paint_doc_frame_before(PaintDoc *doc, int upto, int *x, int *y, int *w, int *h);
+/* the last crop, marked or applied: its index; -1: none */
+int paint_doc_last_crop(const PaintDoc *doc);
 /* the last crop, if only marked: index in doc->paints; -1: none */
 int paint_doc_pending_crop(const PaintDoc *doc);
 /* that crop applied, as an edit undone like any: False when there is none to apply */

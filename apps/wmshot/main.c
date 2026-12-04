@@ -907,15 +907,51 @@ static int snapshot(const char *png, RImage *img, int demo)
 			shot_editor_wheel(1, 0, 0, ControlMask);
 	}
 	if (getenv("WMSHOT_TEST_CROP")) {
-		/* the right quarter marked and applied (Return); "undo": then undone twice, back to all of it */
+		/*
+		 * The right quarter marked. "handles": its left edge dragged to the
+		 * middle, then all of it moved to the left edge. "marked": left so,
+		 * with its handles. Else applied (Return); "undo": then undone twice;
+		 * "reopen": the crop tool chosen again; "readjust": its left edge
+		 * then dragged to the middle, and Return.
+		 */
+		const char *how = getenv("WMSHOT_TEST_CROP");
 		int w = img->width, h = img->height;
 
 		shot_editor_drag(TOOL_CROP, w * 0.75, 0, w, h);
-		shot_editor_key(WK_Return, "\r", 0);
-		if (strcmp(getenv("WMSHOT_TEST_CROP"), "undo") == 0) {
+		if (strcmp(how, "handles") == 0) {
+			shot_editor_drag(TOOL_CROP, w * 0.75, h * 0.5, w * 0.5, h * 0.5);
+			shot_editor_drag(TOOL_CROP, w * 0.7, h * 0.5, w * 0.1, h * 0.5);
+		}
+		if (strcmp(how, "marked") != 0)
+			shot_editor_key(WK_Return, "\r", 0);
+		else
+			shot_editor_key('c', "c", 0);	/* the crop tool chosen: the handles shown */
+		if (strcmp(how, "reopen") == 0 || strcmp(how, "readjust") == 0) {
+			/* applied, then the crop tool again: the whole picture, the crop on it to adjust */
+			shot_editor_key('c', "c", 0);
+			if (strcmp(how, "readjust") == 0) {
+				shot_editor_drag(TOOL_CROP, w * 0.75, h * 0.5, w * 0.5, h * 0.5);
+				shot_editor_key(WK_Return, "\r", 0);	/* done: cut to the half again */
+			}
+		}
+		if (strcmp(how, "undo") == 0) {
 			shot_editor_key('z', "z", ControlMask);
 			shot_editor_key('z', "z", ControlMask);
 		}
+	}
+	if (getenv("WMSHOT_TEST_SIZE")) {
+		/* the size typed over its number; written to the file the variable names after a colon */
+		char *v = wstrdup(getenv("WMSHOT_TEST_SIZE")), *out = strchr(v, ':');
+		FILE *f;
+
+		if (out)
+			*out++ = '\0';
+		shot_editor_type_size(v, getenv("WMSHOT_TEST_SIZE_OPEN") != NULL);	/* open: still being typed */
+		if (out && (f = fopen(out, "w")) != NULL) {
+			fprintf(f, "%d\n", shot_editor_size());
+			fclose(f);
+		}
+		wfree(v);
 	}
 	if (getenv("WMSHOT_TEST_NO_PANEL"))
 		shot_editor_key('b', "b", ControlMask);

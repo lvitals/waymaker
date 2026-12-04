@@ -82,7 +82,9 @@ takes a paint back to move it, change it or delete it.
 | `-` `+` `=` | thinner, thicker, the default size (the text's with the text tool) |
 | `f` `T` `O` `F` | filled shapes, translucent paints, outlined texts, the font |
 | `x` `k` | every paint gone (one undo brings them back) |
-| `Return` | with a crop marked: the picture cut to it, shown alone |
+| `Return` | with a crop marked: the picture cut to it, shown alone, and the tool before |
+| the crop's handles | with the crop tool: its corners and edges dragged, the crop moved from inside, drawn again from outside; an applied crop too, the whole picture shown around it meanwhile |
+| a click on the size | a small field in its place, a blinking caret: Return or a click elsewhere takes it, Escape leaves it |
 | `Ctrl+Z`, `Ctrl+Shift+Z` `Ctrl+Y` | undo, redo: every change, a crop applied too, back to the screenshot as taken |
 | `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+C` | save, save as, copy |
 | `Ctrl+B` | the buttons hidden or shown |

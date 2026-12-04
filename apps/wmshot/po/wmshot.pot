@@ -253,28 +253,19 @@ msgstr ""
 msgid "Thinner, smaller text (-)"
 msgstr ""
 
-msgid "Thicker, larger text (+; = resets)"
+msgid "The size: click the number to type another"
 msgstr ""
 
-msgid "Fill"
+msgid "Thicker, larger text (+; = resets)"
 msgstr ""
 
 msgid "Filled rectangles and ellipses (f)"
 msgstr ""
 
-msgid "Translucent"
-msgstr ""
-
 msgid "See-through paints (T)"
 msgstr ""
 
-msgid "Outline"
-msgstr ""
-
 msgid "Texts edged in a contrasting color, readable on any picture (O)"
-msgstr ""
-
-msgid "Font…"
 msgstr ""
 
 msgid "The font of the texts and steps (F)"
@@ -298,19 +289,13 @@ msgstr ""
 msgid "Every paint gone (x, k)"
 msgstr ""
 
-msgid "Copy Text"
-msgstr ""
-
-msgid "The text in the picture on the clipboard, read by tesseract (Ctrl+T)"
-msgstr ""
-
 msgid "Pin"
 msgstr ""
 
 msgid "The picture in a window kept over the others (Ctrl+P)"
 msgstr ""
 
-msgid "Share"
+msgid "The text in the picture on the clipboard, read by tesseract (Ctrl+T)"
 msgstr ""
 
 msgid "Saved, then given to ShareCommand (Ctrl+U)"
@@ -386,60 +371,6 @@ msgid "Show in Folder"
 msgstr ""
 
 msgid "Screenshot saved"
-msgstr ""
-
-msgid "no Wayland compositor to capture (WAYLAND_DISPLAY)"
-msgstr ""
-
-msgid "the compositor closed the connection"
-msgstr ""
-
-msgid "the compositor does not let programs capture the screen (wlr-screencopy, ext-image-copy-capture)"
-msgstr ""
-
-msgid "no monitor"
-msgstr ""
-
-msgid "no monitor shows that part of the screen"
-msgstr ""
-
-msgid "the compositor could not copy a monitor"
-msgstr ""
-
-msgid "the compositor does not capture a window alone (ext-foreign-toplevel-image-capture-source)"
-msgstr ""
-
-msgid "that window is not in the list of the compositor"
-msgstr ""
-
-msgid "the compositor could not copy the window"
-msgstr ""
-
-msgid "the compositor stopped the recording (the source is gone)"
-msgstr ""
-
-msgid "the compositor could not copy a frame"
-msgstr ""
-
-msgid "the compositor does not record the screen (ext-image-copy-capture)"
-msgstr ""
-
-msgid "a recording is of one monitor (or a part of it)"
-msgstr ""
-
-msgid "the compositor does not record a window alone (ext-foreign-toplevel-image-capture-source)"
-msgstr ""
-
-msgid "no session bus: Waymaker cannot be asked"
-msgstr ""
-
-msgid "the session bus refused the call"
-msgstr ""
-
-msgid "the session bus is gone"
-msgstr ""
-
-msgid "Waymaker gave an answer that cannot be read"
 msgstr ""
 
 msgid "Pinned Screenshot"
