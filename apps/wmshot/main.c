@@ -906,6 +906,17 @@ static int snapshot(const char *png, RImage *img, int demo)
 		for (k = 0; k < 6; k++)
 			shot_editor_wheel(1, 0, 0, ControlMask);
 	}
+	if (getenv("WMSHOT_TEST_CROP")) {
+		/* the right quarter marked and applied (Return); "undo": then undone twice, back to all of it */
+		int w = img->width, h = img->height;
+
+		shot_editor_drag(TOOL_CROP, w * 0.75, 0, w, h);
+		shot_editor_key(WK_Return, "\r", 0);
+		if (strcmp(getenv("WMSHOT_TEST_CROP"), "undo") == 0) {
+			shot_editor_key('z', "z", ControlMask);
+			shot_editor_key('z', "z", ControlMask);
+		}
+	}
 	if (getenv("WMSHOT_TEST_NO_PANEL"))
 		shot_editor_key('b', "b", ControlMask);
 	shot = shot_editor_snapshot();

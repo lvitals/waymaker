@@ -291,6 +291,94 @@ static void testPixelate(void)
 }
 
 /* the highlighter multiplies: white turns its color, black stays black */
+/* a crop marked, applied with Return, a smaller one applied inside it: undone back to the screenshot */
+static void testApplyCrop(void)
+{
+	PaintDoc *doc = whiteDoc(100, 80);
+	Paint *line = paint_new(TOOL_LINE, RED, 1, 0, 0, 0), *c;
+	RImage *img;
+	int x, y, w, h;
+
+	line->x1 = 99;
+	line->y1 = 79;
+	paint_doc_commit(doc, line);
+	CHECK(!paint_doc_apply_crop(doc));	/* no crop to apply */
+	c = paint_new(TOOL_CROP, 0, 1, 0, 90, 70);
+	c->x1 = 10;
+	c->y1 = 10;
+	paint_doc_commit(doc, c);
+	paint_doc_frame(doc, &x, &y, &w, &h);
+	CHECK(x == 0 && y == 0 && w == 100 && h == 80);	/* only marked: all of it shown */
+	CHECK_INT(paint_doc_pending_crop(doc), 1);
+	CHECK(paint_doc_apply_crop(doc));
+	paint_doc_frame(doc, &x, &y, &w, &h);
+	CHECK(x == 10 && y == 10 && w == 80 && h == 60);
+	CHECK_INT(paint_doc_pending_crop(doc), -1);
+	CHECK(!paint_doc_apply_crop(doc));	/* applied already */
+	/* another one, partly outside: cut within the first */
+	c = paint_new(TOOL_CROP, 0, 1, 0, 0, 0);
+	c->x1 = 50;
+	c->y1 = 40;
+	paint_doc_commit(doc, c);
+	CHECK(paint_doc_apply_crop(doc));
+	paint_doc_frame(doc, &x, &y, &w, &h);
+	CHECK(x == 10 && y == 10 && w == 40 && h == 30);
+	img = paint_doc_image(doc, NULL);
+	CHECK(img && img->width == 40 && img->height == 30);
+	if (img)
+		RReleaseImage(img);
+	/* undone one step at a time, to the screenshot as it was taken */
+	CHECK(paint_doc_undo(doc));	/* the second applied: marked again */
+	paint_doc_frame(doc, &x, &y, &w, &h);
+	CHECK(x == 10 && y == 10 && w == 80 && h == 60);
+	CHECK(paint_doc_undo(doc));	/* the second crop gone */
+	CHECK(paint_doc_undo(doc));	/* the first back to marked */
+	paint_doc_frame(doc, &x, &y, &w, &h);
+	CHECK(x == 0 && y == 0 && w == 100 && h == 80);
+	CHECK(paint_doc_undo(doc));	/* the first crop gone */
+	CHECK(paint_doc_undo(doc));	/* the line gone */
+	CHECK(!paint_doc_undo(doc));
+	CHECK_INT(doc->count, 0);
+	img = paint_doc_image(doc, NULL);
+	CHECK(img && img->width == 100 && img->height == 80);
+	if (img)
+		RReleaseImage(img);
+	/* and all of it again */
+	while (paint_doc_redo(doc))
+		;
+	paint_doc_frame(doc, &x, &y, &w, &h);
+	CHECK(x == 10 && y == 10 && w == 40 && h == 30);
+	paint_doc_free(doc);
+}
+
+/* Clear: every paint gone at once, and back at once */
+static void testEraseUndone(void)
+{
+	PaintDoc *doc = whiteDoc(20, 20);
+	int i;
+
+	for (i = 0; i < 3; i++) {
+		Paint *p = paint_new(TOOL_RECTANGLE, RED, 1, 1, i * 6, 0);
+
+		p->x1 = i * 6 + 5;
+		p->y1 = 19;
+		paint_doc_commit(doc, p);
+	}
+	CHECK(paint_doc_erase(doc));
+	CHECK_INT(doc->count, 0);
+	CHECK(isWhite(pixel(doc, 1, 10)));
+	CHECK(!paint_doc_erase(doc));
+	CHECK(paint_doc_undo(doc));	/* the three back in one step */
+	CHECK_INT(doc->count, 3);
+	CHECK(isRed(pixel(doc, 1, 10)));
+	CHECK(paint_doc_redo(doc));
+	CHECK_INT(doc->count, 0);
+	CHECK(paint_doc_undo(doc));
+	CHECK(paint_doc_undo(doc));
+	CHECK_INT(doc->count, 2);
+	paint_doc_free(doc);
+}
+
 static void testHighlight(void)
 {
 	RImage *img = RCreateImage(40, 20, 1);
@@ -321,6 +409,8 @@ int main(void)
 	RUN(testBlur);
 	RUN(testUndoRedoClear);
 	RUN(testCrop);
+	RUN(testApplyCrop);
+	RUN(testEraseUndone);
 	RUN(testText);
 	RUN(testEmpty);
 	RUN(testEditHistory);

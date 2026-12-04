@@ -38,12 +38,14 @@ typedef struct Paint {
 	char *font;	/* text, step: a font's name ("Serif:bold"); NULL: the bold system font */
 	int outline;	/* text: a contrasting edge around the letters, readable on any background */
 	int number;	/* step: its number, given by the order of the steps (paint_doc_render) */
+	int applied;	/* crop: the image cut to it (Enter), shown alone; else only marked */
 	int refs;	/* the document and its history share paints */
 } Paint;
 
 /* one change of the document, undone and redone: added, replaced or removed at index */
 typedef struct PaintEdit {
 	int index;
+	int group;	/* the edits of one action (a clear) share it: undone and redone together */
 	Paint *before;	/* NULL: added */
 	Paint *after;	/* NULL: removed */
 } PaintEdit;
@@ -53,7 +55,7 @@ typedef struct PaintDoc {
 	Paint **paints;	/* drawn, in order */
 	int count, cap;
 	PaintEdit *history;	/* every change; the first `done` are in effect, the others undone */
-	int nhistory, done, historyCap;
+	int nhistory, done, historyCap, groups;
 	Canvas *rendered;	/* base and paints, kept until they change */
 	int hide;	/* a paint left out of the render (being moved or typed again); -1: none */
 } PaintDoc;
@@ -82,7 +84,8 @@ void paint_doc_replace(PaintDoc *doc, int index, Paint *p);
 void paint_doc_remove(PaintDoc *doc, int index);
 int paint_doc_undo(PaintDoc *doc);	/* False: nothing to undo */
 int paint_doc_redo(PaintDoc *doc);
-void paint_doc_clear(PaintDoc *doc);	/* every paint gone, as swappy: no undo */
+void paint_doc_clear(PaintDoc *doc);	/* every paint gone, and the history: no undo */
+int paint_doc_erase(PaintDoc *doc);	/* every paint gone, one action undone at once; False: none */
 /* the topmost paint under (x, y), within slack pixels of the image; -1: none */
 int paint_doc_hit(PaintDoc *doc, WMScreen *scr, double x, double y, double slack);
 /* the number the next step takes */
@@ -90,8 +93,14 @@ int paint_doc_next_step(const PaintDoc *doc);
 /* the paint at index left out of the render (-1: none), while it is moved or typed again */
 void paint_doc_hide(PaintDoc *doc, int index);
 
-/* the crop in effect (the last crop paint): False when none */
+/* the crop in effect (the last crop paint, within the applied one): False when none */
 int paint_doc_crop(PaintDoc *doc, int *x, int *y, int *w, int *h);
+/* the part of the image shown: the last applied crop, or all of it */
+void paint_doc_frame(PaintDoc *doc, int *x, int *y, int *w, int *h);
+/* the last crop, if only marked: index in doc->paints; -1: none */
+int paint_doc_pending_crop(const PaintDoc *doc);
+/* that crop applied, as an edit undone like any: False when there is none to apply */
+int paint_doc_apply_crop(PaintDoc *doc);
 
 /*
  * The screenshot with its paints at its own size (the crop not applied):

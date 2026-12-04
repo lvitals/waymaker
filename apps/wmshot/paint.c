@@ -227,7 +227,7 @@ static void apply(PaintDoc *doc, const PaintEdit *e, int forward)
 }
 
 /* an edit done: on top of those in effect, the undone ones forgotten (takes before and after) */
-static void record(PaintDoc *doc, int index, Paint *before, Paint *after)
+static void recordIn(PaintDoc *doc, int group, int index, Paint *before, Paint *after)
 {
 	PaintEdit *e;
 
@@ -237,11 +237,18 @@ static void record(PaintDoc *doc, int index, Paint *before, Paint *after)
 		doc->history = wrealloc(doc->history, (size_t)doc->historyCap * sizeof(PaintEdit));
 	}
 	e = &doc->history[doc->nhistory++];
+	e->group = group;
 	e->index = index;
 	e->before = before;
 	e->after = after;
 	doc->done = doc->nhistory;
 	apply(doc, e, 1);
+}
+
+/* an edit of its own: undone alone */
+static void record(PaintDoc *doc, int index, Paint *before, Paint *after)
+{
+	recordIn(doc, ++doc->groups, index, before, after);
 }
 
 void paint_doc_commit(PaintDoc *doc, Paint *p)
@@ -266,17 +273,39 @@ void paint_doc_remove(PaintDoc *doc, int index)
 
 int paint_doc_undo(PaintDoc *doc)
 {
+	int group;
+
 	if (doc->done == 0)
 		return 0;
-	apply(doc, &doc->history[--doc->done], 0);
+	group = doc->history[doc->done - 1].group;
+	while (doc->done > 0 && doc->history[doc->done - 1].group == group)
+		apply(doc, &doc->history[--doc->done], 0);
 	return 1;
 }
 
 int paint_doc_redo(PaintDoc *doc)
 {
+	int group;
+
 	if (doc->done == doc->nhistory)
 		return 0;
-	apply(doc, &doc->history[doc->done++], 1);
+	group = doc->history[doc->done].group;
+	while (doc->done < doc->nhistory && doc->history[doc->done].group == group)
+		apply(doc, &doc->history[doc->done++], 1);
+	return 1;
+}
+
+int paint_doc_erase(PaintDoc *doc)
+{
+	int group = ++doc->groups;
+
+	if (doc->count == 0)
+		return 0;
+	while (doc->count > 0) {
+		int i = doc->count - 1;
+
+		recordIn(doc, group, i, paint_retain(doc->paints[i]), NULL);
+	}
 	return 1;
 }
 
@@ -305,20 +334,67 @@ int paint_doc_next_step(const PaintDoc *doc)
 	return n;
 }
 
-int paint_doc_crop(PaintDoc *doc, int *x, int *y, int *w, int *h)
+void paint_doc_frame(PaintDoc *doc, int *x, int *y, int *w, int *h)
 {
 	int i;
 
+	for (i = doc->count - 1; i >= 0; i--)
+		if (doc->paints[i]->tool == TOOL_CROP && doc->paints[i]->applied) {
+			const Paint *p = doc->paints[i];	/* within the image: made so when applied */
+
+			*x = (int)p->x0;
+			*y = (int)p->y0;
+			*w = (int)p->x1 - *x;
+			*h = (int)p->y1 - *y;
+			return;
+		}
+	*x = *y = 0;
+	*w = doc->base->width;
+	*h = doc->base->height;
+}
+
+int paint_doc_pending_crop(const PaintDoc *doc)
+{
+	int i;
+
+	for (i = doc->count - 1; i >= 0; i--)
+		if (doc->paints[i]->tool == TOOL_CROP)
+			return doc->paints[i]->applied ? -1 : i;
+	return -1;
+}
+
+int paint_doc_apply_crop(PaintDoc *doc)
+{
+	int i = paint_doc_pending_crop(doc), x, y, w, h;
+	Paint *c;
+
+	if (i < 0 || !paint_doc_crop(doc, &x, &y, &w, &h))
+		return 0;
+	c = paint_copy(doc->paints[i]);
+	c->x0 = x;
+	c->y0 = y;
+	c->x1 = x + w;
+	c->y1 = y + h;
+	c->applied = 1;
+	paint_doc_replace(doc, i, c);
+	return 1;
+}
+
+int paint_doc_crop(PaintDoc *doc, int *x, int *y, int *w, int *h)
+{
+	int i, fx, fy, fw, fh;
+
+	paint_doc_frame(doc, &fx, &fy, &fw, &fh);
 	for (i = doc->count - 1; i >= 0; i--) {
 		const Paint *p = doc->paints[i];
 		double x0, y0, x1, y1;
 
 		if (p->tool != TOOL_CROP)
 			continue;
-		x0 = fmax(0, fmin(p->x0, p->x1));
-		y0 = fmax(0, fmin(p->y0, p->y1));
-		x1 = fmin(doc->base->width, fmax(p->x0, p->x1));
-		y1 = fmin(doc->base->height, fmax(p->y0, p->y1));
+		x0 = fmax(fx, fmin(p->x0, p->x1));
+		y0 = fmax(fy, fmin(p->y0, p->y1));
+		x1 = fmin(fx + fw, fmax(p->x0, p->x1));
+		y1 = fmin(fy + fh, fmax(p->y0, p->y1));
 		if (x1 - x0 < 1 || y1 - y0 < 1)
 			continue;
 		*x = (int)floor(x0);

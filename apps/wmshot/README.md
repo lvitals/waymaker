@@ -81,8 +81,9 @@ takes a paint back to move it, change it or delete it.
 | `R` `G` `B` `C` | red, green, blue, your color |
 | `-` `+` `=` | thinner, thicker, the default size (the text's with the text tool) |
 | `f` `T` `O` `F` | filled shapes, translucent paints, outlined texts, the font |
-| `x` `k` | every paint gone |
-| `Ctrl+Z`, `Ctrl+Shift+Z` `Ctrl+Y` | undo, redo |
+| `x` `k` | every paint gone (one undo brings them back) |
+| `Return` | with a crop marked: the picture cut to it, shown alone |
+| `Ctrl+Z`, `Ctrl+Shift+Z` `Ctrl+Y` | undo, redo: every change, a crop applied too, back to the screenshot as taken |
 | `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+C` | save, save as, copy |
 | `Ctrl+B` | the buttons hidden or shown |
 | `Ctrl+T`, `Ctrl+P`, `Ctrl+U` | copy the text of the picture (tesseract), pin it, share it |
@@ -143,7 +144,8 @@ program lets the user choose, else every monitor at once.
   (a translucent stroke crossing itself is laid once), texts by a painter
   on the same pixels (outlined, in a font of one's choice), blurs as three
   box blurs, pixelation, the highlighter multiplied; numbered steps; undo
-  and redo of every edit (added, moved, changed, removed), crop.
+  and redo of every edit (added, moved, changed, removed, cleared), crop
+  marked or applied (Return).
 - `editor.c`: the window, its zoom and scroll; `files.c`: the settings,
   PNG, JPEG (libwings' `RSaveJPEG`) and PPM, the clipboard (`wl-copy`
   when there is one, else kept by Waymaker, so the image stays after

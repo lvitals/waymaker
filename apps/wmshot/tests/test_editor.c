@@ -90,6 +90,37 @@ static void testZoomAndPanel(void)
 		RReleaseImage(bare);
 }
 
+/* a crop applied with Return: the view shows the part alone; undone twice, the screenshot as taken */
+static void testApplyCrop(void)
+{
+	RImage *plain, *cut, *back;
+
+	CHECK_INT(system("./wmshot --file tests/in.png --snapshot tests/plain.png"), 0);
+	CHECK_INT(system("WMSHOT_TEST_CROP=apply ./wmshot --file tests/in.png --snapshot tests/cut.png"), 0);
+	CHECK_INT(system("WMSHOT_TEST_CROP=undo ./wmshot --file tests/in.png --snapshot tests/back.png"), 0);
+	plain = RLoadImage("tests/plain.png", 0);
+	cut = RLoadImage("tests/cut.png", 0);
+	back = RLoadImage("tests/back.png", 0);
+	CHECK(plain && cut && back);
+	if (plain && cut) {
+		RColor a, b;
+
+		/* the middle of the view: the middle of the picture, then of its right quarter (redder) */
+		RGetPixel(plain, plain->width / 2, plain->height / 2, &a);
+		RGetPixel(cut, cut->width / 2, cut->height / 2, &b);
+		CHECK(a.red > 100 && a.red < 160);
+		CHECK(b.red > 200);
+	}
+	if (plain && back)
+		CHECK_INT(differ(plain, back), 0);
+	if (plain)
+		RReleaseImage(plain);
+	if (cut)
+		RReleaseImage(cut);
+	if (back)
+		RReleaseImage(back);
+}
+
 static int fileHas(const char *path, const char *text)
 {
 	char line[1024];
@@ -232,6 +263,7 @@ int main(void)
 	RUN(testPanelMinimum);
 	RUN(testFormats);
 	RUN(testZoomAndPanel);
+	RUN(testApplyCrop);
 	RUN(testPanelRemembers);
 	RUN(testNotificationButtons);
 	RUN(testOcrAndShare);

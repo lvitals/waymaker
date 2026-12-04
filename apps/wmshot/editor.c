@@ -12,7 +12,7 @@
  * The keys are swappy's:
  *   b brush, e t text, r s rectangle, o ellipse, a arrow, l line,
  *   d blur, c crop; R G B the colors, C the user's; - + = the size;
- *   f filled shapes; T translucent; x k clear;
+ *   f filled shapes; T translucent; x k clear (undone as one action);
  *   Ctrl+z undo, Ctrl+Shift+z Ctrl+y redo, Ctrl+s save, Ctrl+Shift+s save as,
  *   Ctrl+c copy, Ctrl+b the buttons hidden or shown; Escape q Ctrl+w quit.
  *   While drawing: Shift a square or a circle, Ctrl from the middle.
@@ -23,7 +23,9 @@
  *   O outlined texts, F the font; Ctrl and the wheel, Ctrl+= Ctrl+- zoom,
  *   Ctrl+0 fits the window, Ctrl+1 the logical size; the wheel and the
  *   middle button scroll; Ctrl+T the text in the picture copied (tesseract),
- *   Ctrl+P the picture pinned over the windows, Ctrl+U shared (ShareCommand).
+ *   Ctrl+P the picture pinned over the windows, Ctrl+U shared (ShareCommand);
+ *   Return the crop marked applied: the image shown cut to it, undone
+ *   like any change, back to the screenshot as it was taken.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -117,6 +119,7 @@ static struct {
 	double zoom;	/* logical units of the view per pixel of the image */
 	double userZoom;	/* 0: fitted to the view; else the zoom chosen */
 	double panX, panY;	/* where the image starts in the view when zoomed */
+	int frameX, frameY, frameW, frameH;	/* the part of the image shown: the applied crop, or all */
 	int offX, offY;	/* where the image starts in the view */
 	Bool panning;
 	int panFromX, panFromY;
@@ -196,7 +199,7 @@ static double paintSize(PaintTool tool)
 static void showStatus(const char *message)
 {
 	char text[512], zoom[32] = "";
-	int w = ed.doc->base->width, h = ed.doc->base->height, cx, cy, cw, ch;
+	int w = ed.frameW, h = ed.frameH, cx, cy, cw, ch;
 
 	if (paint_doc_crop(ed.doc, &cx, &cy, &cw, &ch)) {
 		w = cw;
@@ -222,6 +225,17 @@ static void showSize(void)
 
 static void changed(void)
 {
+	int x, y, w, h;
+
+	paint_doc_frame(ed.doc, &x, &y, &w, &h);
+	if (x != ed.frameX || y != ed.frameY || w != ed.frameW || h != ed.frameH) {
+		/* cut, or back to what it was: the new part fitted to the window */
+		ed.frameX = x;
+		ed.frameY = y;
+		ed.frameW = w;
+		ed.frameH = h;
+		ed.userZoom = 0;
+	}
 	ed.generation++;
 	ed.dirty = True;
 	WMRedisplayView(ed.image.view);
@@ -337,7 +351,7 @@ static void setColor(int color)
 static double fitZoom(void)
 {
 	WMSize size = WMGetViewSize(ed.image.view);
-	int iw = ed.doc->base->width, ih = ed.doc->base->height;
+	int iw = ed.frameW, ih = ed.frameH;
 	double z = 1.0 / (ed.opt.scale > 0 ? ed.opt.scale : 1);
 
 	if (iw <= 0 || ih <= 0)
@@ -350,23 +364,26 @@ static double fitZoom(void)
 static void fit(void)
 {
 	WMSize size = WMGetViewSize(ed.image.view);
-	double iw = ed.doc->base->width, ih = ed.doc->base->height;
+	double iw = ed.frameW, ih = ed.frameH, fx, fy;
 
+	/* the image keeps its coordinates: the part shown (a crop applied) is what is placed */
 	if (ed.userZoom <= 0) {
 		ed.zoom = fitZoom();
-		ed.offX = ((int)size.width - (int)(iw * ed.zoom + 0.5)) / 2;
-		ed.offY = ((int)size.height - (int)(ih * ed.zoom + 0.5)) / 2;
+		ed.offX = ((int)size.width - (int)(iw * ed.zoom + 0.5)) / 2 - (int)floor(ed.frameX * ed.zoom + 0.5);
+		ed.offY = ((int)size.height - (int)(ih * ed.zoom + 0.5)) / 2 - (int)floor(ed.frameY * ed.zoom + 0.5);
 		return;
 	}
 	ed.zoom = ed.userZoom;
+	fx = ed.frameX * ed.zoom;
+	fy = ed.frameY * ed.zoom;
 	if (iw * ed.zoom <= size.width)
-		ed.panX = (size.width - iw * ed.zoom) / 2;
+		ed.panX = (size.width - iw * ed.zoom) / 2 - fx;
 	else
-		ed.panX = fmin(0, fmax(size.width - iw * ed.zoom, ed.panX));
+		ed.panX = fmin(-fx, fmax(size.width - iw * ed.zoom - fx, ed.panX));
 	if (ih * ed.zoom <= size.height)
-		ed.panY = (size.height - ih * ed.zoom) / 2;
+		ed.panY = (size.height - ih * ed.zoom) / 2 - fy;
 	else
-		ed.panY = fmin(0, fmax(size.height - ih * ed.zoom, ed.panY));
+		ed.panY = fmin(-fy, fmax(size.height - ih * ed.zoom - fy, ed.panY));
 	ed.offX = (int)floor(ed.panX + 0.5);
 	ed.offY = (int)floor(ed.panY + 0.5);
 }
@@ -457,16 +474,17 @@ static RImage *imagePart(const Canvas *cv, int x0, int y0, int x1, int y1)
 static Canvas *shownImage(double ds)
 {
 	WMSize size = WMGetViewSize(ed.image.view);
-	int iw = ed.doc->base->width, ih = ed.doc->base->height, x0, y0, x1, y1;
+	int fx0 = ed.frameX, fy0 = ed.frameY, fx1 = ed.frameX + ed.frameW, fy1 = ed.frameY + ed.frameH;
+	int x0, y0, x1, y1;
 	double z = ed.zoom;
 	unsigned dw, dh;
 	Canvas *full;
 	RImage *part, *scaled;
 
-	x0 = (int)fmax(0, floor((0 - ed.offX) / z));
-	y0 = (int)fmax(0, floor((0 - ed.offY) / z));
-	x1 = (int)fmin(iw, ceil(((int)size.width - ed.offX) / z));
-	y1 = (int)fmin(ih, ceil(((int)size.height - ed.offY) / z));
+	x0 = (int)fmax(fx0, floor((0 - ed.offX) / z));
+	y0 = (int)fmax(fy0, floor((0 - ed.offY) / z));
+	x1 = (int)fmin(fx1, ceil(((int)size.width - ed.offX) / z));
+	y1 = (int)fmin(fy1, ceil(((int)size.height - ed.offY) / z));
 	if (x1 <= x0 || y1 <= y0)
 		return NULL;
 	dw = (unsigned)fmax(1, (x1 - x0) * z * ds + 0.5);
@@ -518,9 +536,12 @@ static int viewY(double iy)
 /* the crop shown: what is outside it darkened */
 static void paintCrop(WMPainter *p, const Paint *crop)
 {
-	int ix0 = viewX(0), iy0 = viewY(0), ix1 = viewX(ed.doc->base->width), iy1 = viewY(ed.doc->base->height);
+	int ix0 = viewX(ed.frameX), iy0 = viewY(ed.frameY);
+	int ix1 = viewX(ed.frameX + ed.frameW), iy1 = viewY(ed.frameY + ed.frameH);
 	int x0, y0, x1, y1;
 
+	if (crop->applied)
+		return;	/* the image is cut to it already */
 	x0 = (int)fmax(ix0, viewX(fmin(crop->x0, crop->x1)));
 	y0 = (int)fmax(iy0, viewY(fmin(crop->y0, crop->y1)));
 	x1 = (int)fmin(ix1, viewX(fmax(crop->x0, crop->x1)));
@@ -1150,8 +1171,18 @@ static void clearAll(void)
 {
 	cancelTyping();
 	ed.selected = -1;
-	paint_doc_clear(ed.doc);
+	if (paint_doc_erase(ed.doc))
+		changed();
+}
+
+/* Return: the crop marked applied, the image shown cut to it */
+static Bool applyCrop(void)
+{
+	if (ed.drawing || ed.moving || !paint_doc_apply_crop(ed.doc))
+		return False;
+	ed.selected = -1;
 	changed();
+	return True;
 }
 
 static void deleteSelected(void)
@@ -1400,6 +1431,8 @@ static Bool editorKey(unsigned keysym, const char *text, unsigned state)
 	if (state & (Mod1Mask | Mod4Mask))
 		return False;
 	if (selectedPaint() && selectionKey(keysym, shift ? 10 : 1))
+		return True;
+	if ((keysym == WK_Return || keysym == WK_KP_Enter) && applyCrop())
 		return True;
 	if (keysym == WK_Escape || c == 'q') {
 		quit();
@@ -1820,6 +1853,7 @@ void shot_editor_open(WMScreen *scr, RImage *img, const ShotConfig *cfg, const S
 	if (ed.opt.scale <= 0)
 		ed.opt.scale = 1;
 	ed.doc = paint_doc_new(img);
+	paint_doc_frame(ed.doc, &ed.frameX, &ed.frameY, &ed.frameW, &ed.frameH);
 	ed.selected = -1;
 	ed.retyped = -1;
 	ed.lastClicked = -1;
