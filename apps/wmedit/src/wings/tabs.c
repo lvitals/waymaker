@@ -5,8 +5,9 @@
  * they were last used in): a document opened, a tab at the end; closed,
  * its tab taken out; a tab dragged stays where it was put.  Each: the
  * icon of its kind, its name, the end of the folder it is in when
- * another one open has that name (as much as tells them apart), a dot while it has unsaved changes.  A click on one
- * shows it; its close button (or the middle button) closes it, asked
+ * another one open has that name (as much as tells them apart), a dot
+ * while it has unsaved changes, its whole path in a balloon while the
+ * pointer rests on it (the home as ~).  A click on one shows it; its close button (or the middle button) closes it, asked
  * first when it has changes.  No document: no tabs.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -15,6 +16,7 @@
 #include "../core/path.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define ICON 16
@@ -95,6 +97,23 @@ static void folderOf(const struct doc *d, char *out, size_t max)
 	snprintf(out, max, "%s%.*s", all ? "" : "\xe2\x80\xa6/", (int)partLen(mine), mine);
 }
 
+/* a path as its tab's balloon says it: in the home, from ~ */
+static const char *tipOf(const char *path, char *out, size_t max)
+{
+	const char *home = getenv("HOME");
+	size_t n;
+
+	if (path == NULL || home == NULL || home[0] == 0 || !fs_within(path, home))
+		return path;
+	n = strlen(home);
+	while (n > 1 && issep(home[n - 1]))
+		n--;
+	if (n == 1 && issep(home[0]))	/* the home is the root: as it is */
+		return path;
+	snprintf(out, max, "~%s", path + n);
+	return out;
+}
+
 static Bool nameShared(const struct doc *d)
 {
 	int i;
@@ -152,7 +171,7 @@ WMTabBar *tabs_bar(void)
 
 void tabs_update(void)
 {
-	char folder[PATH_MAX_];
+	char folder[PATH_MAX_], tip[PATH_MAX_ + 2];
 	struct doc *d;
 	int i;
 
@@ -175,6 +194,8 @@ void tabs_update(void)
 			folderOf(d, folder, sizeof folder);
 		WMSetTabBarItemDetail(bar, i, folder);
 		WMSetTabBarItemModified(bar, i, buf_dirty(DBUF(d)));
+		/* its whole path, in a balloon (untitled: none) */
+		WMSetTabBarItemToolTip(bar, i, tipOf(d->path, tip, sizeof tip));
 	}
 	WMSelectTabBarItem(bar, docs ? WMFindTabBarItemWithData(bar, D) : -1);
 	if ((ndocs > 0) != (WMWidgetIsMapped(bar) != 0)) {

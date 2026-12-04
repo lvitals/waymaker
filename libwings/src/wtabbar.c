@@ -9,7 +9,9 @@
  * apart by thin lines.  A click selects a tab, the close button (or the
  * middle button) asks to close it, a tab dragged along the row moves in
  * it.  Too many for the width: the row scrolls (the wheel), the one
- * selected kept in sight, a thin bar under them saying where it is.
+ * selected kept in sight, a thin bar under them saying where it is.  A
+ * tab may have a tip of its own, shown in a balloon while the pointer
+ * rests on it (a document's whole path).
  *
  * The bar does not close a tab itself: the program is asked (it may have
  * to save first) and removes it.
@@ -32,7 +34,7 @@
 #define SCROLL_H 3	/* the bar saying where the row is scrolled */
 
 typedef struct {
-	char *title, *detail;
+	char *title, *detail, *tip;
 	WMPixmap *icon;
 	void *data;
 	Bool modified;
@@ -272,8 +274,26 @@ static void paintBar(WMView *view, WMPainter *p, void *data)
 	}
 }
 
+/* the balloon of the tab under the pointer (none: no balloon), shown
+ * after the delay of balloons when it changes */
+static void setTip(TabBar *bar, int index)
+{
+	TabItem *it = itemAt(bar, index);
+	const char *tip = it && bar->dragging < 0 ? it->tip : NULL;
+	const char *was = bar->view->balloonText;
+
+	if ((tip == NULL && was == NULL) || (tip && was && strcmp(tip, was) == 0))
+		return;
+	W_BalloonHandleLeaveView(bar->view);
+	WMSetBalloonTextForView(tip, bar->view);
+	if (tip)
+		W_BalloonHandleEnterView(bar->view);
+}
+
 static void setHover(TabBar *bar, int index, Bool onClose)
 {
+	if (index != bar->hover)
+		setTip(bar, index);
 	if (index == bar->hover && onClose == bar->hoverClose)
 		return;
 	bar->hover = index;
@@ -324,6 +344,7 @@ static void handleActionEvents(WMEvent *event, void *data)
 			break;
 		}
 		i = itemAtPoint(bar, event->x, event->y, &onClose);
+		W_BalloonHandleLeaveView(bar->view);	/* a click: the balloon goes */
 		if (i < 0)
 			break;
 		if (event->button == Button2) {
@@ -386,6 +407,7 @@ static void freeItem(TabItem *it)
 {
 	wfree(it->title);
 	wfree(it->detail);
+	wfree(it->tip);
 	if (it->icon)
 		WMReleasePixmap(it->icon);
 	wfree(it);
@@ -495,6 +517,7 @@ void WMRemoveTabBarItem(WMTabBar *bar, int index)
 		bar->selected--;
 	bar->hover = bar->pressed = bar->dragging = -1;
 	bar->armed = False;
+	setTip(bar, -1);
 	layoutItems(bar);
 	W_InvalidateView(bar->view);
 }
@@ -573,6 +596,33 @@ const char *WMGetTabBarItemDetail(WMTabBar *bar, int index)
 	TabItem *it = itemAt(bar, index);
 
 	return it ? it->detail : NULL;
+}
+
+void WMSetTabBarItemToolTip(WMTabBar *bar, int index, const char *tip)
+{
+	TabItem *it = itemAt(bar, index);
+
+	if (it == NULL)
+		return;
+	if (tip && *tip == 0)
+		tip = NULL;
+	if ((it->tip == NULL && tip == NULL) || (it->tip && tip && strcmp(it->tip, tip) == 0))
+		return;
+	wfree(it->tip);
+	it->tip = tip ? wstrdup(tip) : NULL;
+	if (index == bar->hover) {	/* the pointer on it: the balloon says it */
+		bar->hover = -1;
+		setTip(bar, -1);
+		bar->hover = index;
+		setTip(bar, index);
+	}
+}
+
+const char *WMGetTabBarItemToolTip(WMTabBar *bar, int index)
+{
+	TabItem *it = itemAt(bar, index);
+
+	return it ? it->tip : NULL;
 }
 
 void WMSetTabBarItemImage(WMTabBar *bar, int index, WMPixmap *image)

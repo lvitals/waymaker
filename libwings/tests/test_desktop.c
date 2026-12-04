@@ -1363,6 +1363,22 @@ static void testTabBar(void)
 	CHECK_INT(tabTo, 1);
 	CHECK(strcmp(WMGetTabBarItemTitle(bar, 1), "LICENSE") == 0);
 	CHECK_INT(WMGetTabBarSelectedItem(bar), 1);
+	/* a tab's tip: in a balloon while the pointer rests on it; none on a tab without one */
+	WMSetBalloonEnabled(tScreen, True);
+	WMSetBalloonDelay(tScreen, 5);
+	WMSetTabBarItemToolTip(bar, 0, "/home/someone/Makefile");
+	CHECK(strcmp(WMGetTabBarItemToolTip(bar, 0), "/home/someone/Makefile") == 0);
+	r0 = WMGetTabBarItemRect(bar, 0);
+	r1 = WMGetTabBarItemRect(bar, 2);
+	tMotion(bar, r0.pos.x + 12, y, 0);
+	waitTimers(100);
+	CHECK(WMIsBalloonVisible(tScreen));
+	tMotion(bar, r1.pos.x + 12, y, 0);
+	WMFlushScreen(tScreen);
+	CHECK(!WMIsBalloonVisible(tScreen));
+	waitTimers(100);
+	CHECK(!WMIsBalloonVisible(tScreen));
+	WMSetBalloonEnabled(tScreen, False);
 	/* removed: the others move down */
 	WMRemoveTabBarItem(bar, 0);
 	CHECK_INT(WMGetTabBarSelectedItem(bar), 0);

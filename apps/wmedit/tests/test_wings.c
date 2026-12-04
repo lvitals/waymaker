@@ -980,6 +980,24 @@ static void testTabs(void)
 	CHECK(WMGetTabBarItemDetail(bar, 0) != NULL);
 	CHECK(WMGetTabBarItemDetail(bar, 1) == NULL);
 	CHECK(WMGetTabBarItemDetail(bar, 2) && strstr(WMGetTabBarItemDetail(bar, 2), "tabsub"));
+	/* the whole path: the tab's tip; in the home, from ~ */
+	CHECK(WMGetTabBarItemToolTip(bar, 1) && strcmp(WMGetTabBarItemToolTip(bar, 1), b) == 0);
+	{
+		char *home = getenv("HOME") ? strdup(getenv("HOME")) : NULL;
+		char want[128];
+
+		setenv("HOME", dir, 1);
+		app_update_now();
+		snprintf(want, sizeof want, "~/%s", path_last(b));
+		CHECK(WMGetTabBarItemToolTip(bar, 1) && strcmp(WMGetTabBarItemToolTip(bar, 1), want) == 0);
+		if (home) {
+			setenv("HOME", home, 1);
+			free(home);
+		} else {
+			unsetenv("HOME");
+		}
+		app_update_now();
+	}
 	/* over the text, under the menu bar, beside the Explorer */
 	CHECK(WMGetViewScreenPosition(WMWidgetView(bar)).y + (int)WMWidgetHeight(bar) <=
 	      WMGetViewScreenPosition(EVView(editor)).y);

@@ -1524,6 +1524,9 @@ void WMSetTabBarItemTitle(WMTabBar *bar, int index, const char *title);
 const char *WMGetTabBarItemTitle(WMTabBar *bar, int index);
 void WMSetTabBarItemDetail(WMTabBar *bar, int index, const char *detail);	/* NULL: none */
 const char *WMGetTabBarItemDetail(WMTabBar *bar, int index);
+/* shown in a balloon while the pointer rests on the tab (NULL: none) */
+void WMSetTabBarItemToolTip(WMTabBar *bar, int index, const char *tip);
+const char *WMGetTabBarItemToolTip(WMTabBar *bar, int index);
 void WMSetTabBarItemImage(WMTabBar *bar, int index, WMPixmap *image);	/* retained; 16 points */
 void WMSetTabBarItemModified(WMTabBar *bar, int index, Bool flag);
 Bool WMGetTabBarItemModified(WMTabBar *bar, int index);
