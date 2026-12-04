@@ -515,10 +515,12 @@ static void load(void)
 			}
 		}
 	} else {
-		/* the first time: the preferences, the file manager and the terminal (they come with
-		 * Waymaker: docked even before they are installed), and the person's web browser */
+		/* the first time: the preferences, the file manager, the text editor and the terminal
+		 * (they come with Waymaker: docked even before they are installed), and the person's
+		 * web browser */
 		add_own("WPrefs");
 		add_own("wmfiles");
+		add_own("wmedit");
 		add_own("wterm");
 		add_default_for("x-scheme-handler/https");
 	}

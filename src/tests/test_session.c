@@ -209,8 +209,8 @@ static void testWindowMenuAndList(void)
 
 static void testDock(void)
 {
-	/* the fourth tile of the dock (after WPrefs and wmfiles), at the right edge: the terminal (not running: started) */
-	CHECK_INT(run("move 992 224\nclick\nwait 1200\necho ---\nwindows\nclick\nwait 500\necho ---\nwindows\n"
+	/* the fifth tile of the dock (after WPrefs, wmfiles and wmedit), at the right edge: the terminal (not running: started) */
+	CHECK_INT(run("move 992 288\nclick\nwait 1200\necho ---\nwindows\nclick\nwait 500\necho ---\nwindows\n"
 		      "move 200 44\nclick\nwait 60\nclick\nwait 400\necho ---\nwindows\n"), 0);
 	CHECK(strstr(window_line(1, 0), "app_id=wterm") != NULL);
 	/* running: a click brings it forward, no second terminal */
@@ -234,7 +234,7 @@ static void testDockWheel(void)
 {
 	static const char *script = "spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
 		"spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\necho ---\nwindows\n"
-		"move 992 224\nwait 100\nwheel 1\nwait 300\necho ---\nwindows\n"
+		"move 992 288\nwait 100\nwheel 1\nwait 300\necho ---\nwindows\n"
 		"wheel -1\nwait 300\necho ---\nwindows\n"
 		"wheel 0.25\nwheel 0.25\nwheel 0.25\nwait 300\necho ---\nwindows\n"
 		"wheel 0.25\nwait 300\necho ---\nwindows\n"
@@ -268,7 +268,7 @@ static void testDockWheelParts(void)
 	usePrefs("{ ClipBehaviors = (FloatOnTop); DockWheelCyclesWindows = YES; }\n");
 	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
 		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\necho ---\nwindows\n"
-		      "move 992 224\nwait 100\nwheel 0.5\nwait 300\necho ---\nwindows\n"
+		      "move 992 288\nwait 100\nwheel 0.5\nwait 300\necho ---\nwindows\n"
 		      "wheel 0.5\nwait 300\necho ---\nwindows\n"
 		      "swipe 30\nwait 300\necho ---\nwindows\nswipe 30\nwait 300\necho ---\nwindows\n"), 0);
 	endPrefs();
@@ -294,7 +294,7 @@ static void testDockWheelWorkspaces(void)
 		      "keydown Super_L\nkey 2\nkeyup Super_L\nwait 100\n"
 		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\n"
 		      "spawn ../apps/wterm/wterm -geometry 50x10 -e sleep 30\nwait 900\necho ---\nwindows\n"
-		      "move 992 224\nwait 100\n"
+		      "move 992 288\nwait 100\n"
 		      "wheel 1\nwait 400\necho ---\nwindows\nwheel 1\nwait 400\necho ---\nwindows\n"
 		      "wheel 1\nwait 400\necho ---\nwindows\n"
 		      "wheel -1\nwait 400\necho ---\nwindows\nwheel -1\nwait 400\necho ---\nwindows\n"
@@ -328,9 +328,9 @@ static void testDockWheelWorkspaces(void)
  */
 static void testDockTouch(void)
 {
-	CHECK_INT(run("touchdown 0 992 224\nwait 40\ntouchmove 0 992 268\nwait 40\ntouchmove 0 992 308\nwait 40\ntouchup 0\n"
+	CHECK_INT(run("touchdown 0 992 288\nwait 40\ntouchmove 0 992 332\nwait 40\ntouchmove 0 992 372\nwait 40\ntouchup 0\n"
 		      "wait 1200\necho ---\nwindows\n"
-		      "tap 992 224\nwait 1200\necho ---\nwindows\n"), 0);
+		      "tap 992 288\nwait 1200\necho ---\nwindows\n"), 0);
 	CHECK(strstr(window_line(1, 0), "app_id=wterm") == NULL);
 	CHECK(strstr(window_line(2, 0), "app_id=wterm") != NULL);
 }
