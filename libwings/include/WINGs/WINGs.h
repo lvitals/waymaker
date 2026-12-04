@@ -1618,6 +1618,16 @@ void WMSetSliderContinuous(WMSlider *slider, Bool flag);
 void WMSetSliderAction(WMSlider *slider, WMAction *action, void *data);
 void WMSetSliderKnobThickness(WMSlider *sPtr, int thickness);
 void WMSetSliderImage(WMSlider *sPtr, WMPixmap *pixmap);
+/*
+ * Marks along the track, evenly from the least value to the most (count >= 2;
+ * 0: none): a slider of a few values (min..max) shows each with count =
+ * max - min + 1. With tick mark values only, the knob goes to the mark nearest
+ * the pointer and the value is the one there; the arrow keys go mark to mark.
+ */
+#define WM_SLIDER_TICK_MARKS 1	/* these two are there (programs built with an older libwings) */
+void WMSetSliderNumberOfTickMarks(WMSlider *sPtr, int count);
+int WMGetSliderNumberOfTickMarks(WMSlider *sPtr);
+void WMSetSliderAllowsTickMarkValuesOnly(WMSlider *sPtr, Bool flag);
 
 WMColorWell *WMCreateColorWell(WMWidget *parent);
 void WMSetColorWellColor(WMColorWell *cPtr, WMColor *color);

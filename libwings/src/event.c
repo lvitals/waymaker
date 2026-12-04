@@ -646,6 +646,17 @@ static void handlePointer(WMScreen *scr, WMEvent *event)
 
 	if (event->type == MotionNotify) {
 		scr->pointerWindow = top;
+		/*
+		 * The buttons held no more, their release never came here (let go
+		 * over another window): the view that took the press lets the
+		 * pointer go, and the clicks go where they are again.
+		 */
+		if ((scr->buttonState & (Button1Mask | Button2Mask | Button3Mask)) &&
+		    !(event->state & (Button1Mask | Button2Mask | Button3Mask))) {
+			scr->buttonState &= ~(unsigned)(Button1Mask | Button2Mask | Button3Mask);
+			scr->grabView = NULL;
+			target = W_ViewAtPoint(top, event->x, event->y);
+		}
 		if (scr->grabView) {
 			/* X still reports crossings of the grab window during a grab */
 			W_View *g = scr->grabView, *gtop = W_TopLevelOfView(g);

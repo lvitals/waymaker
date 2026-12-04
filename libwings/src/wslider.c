@@ -20,6 +20,7 @@ typedef struct W_Slider {
 
 	int minValue, maxValue, value;
 	int knobThickness;
+	int tickMarks;	/* marks along the track; 0: none */
 	WMAction *action;
 	void *clientData;
 	WMPixmap *backPixmap;
@@ -27,6 +28,7 @@ typedef struct W_Slider {
 		unsigned int continuous:1;
 		unsigned int vertical:1;
 		unsigned int dragging:1;
+		unsigned int ticksOnly:1;	/* the values of the marks only */
 	} flags;
 } Slider;
 
@@ -35,6 +37,28 @@ enum { KNOB_PART, DECR_PART, INCR_PART };
 static int range(Slider *sPtr)
 {
 	return sPtr->maxValue > sPtr->minValue ? sPtr->maxValue - sPtr->minValue : 1;
+}
+
+/* the value of mark i */
+static int tickValue(Slider *sPtr, int i)
+{
+	return sPtr->minValue + (int)lround((double)i * range(sPtr) / (sPtr->tickMarks - 1));
+}
+
+/* with the values of the marks only: the one of the mark nearest value */
+static int snapToTick(Slider *sPtr, int value)
+{
+	if (!sPtr->flags.ticksOnly || sPtr->tickMarks < 2)
+		return value;
+	return tickValue(sPtr, (int)lround((double)(value - sPtr->minValue) * (sPtr->tickMarks - 1) / range(sPtr)));
+}
+
+/* the place of the knob's start for a value, pixels along the track (from its edge) */
+static int knobPos(Slider *sPtr, int value)
+{
+	int len = sPtr->flags.vertical ? (int)sPtr->view->size.height : (int)sPtr->view->size.width;
+
+	return (int)lround((double)(len - 2 - sPtr->knobThickness) * (value - sPtr->minValue) / range(sPtr));
 }
 
 static uint32_t mixPixel(uint32_t a, uint32_t b, double t)
@@ -137,13 +161,29 @@ static void paintSlider(WMView *view, WMPainter *p, void *data)
 		W_PaintSmoothShader(p, 0, 0, w, h, shadeTrack, &t);
 	}
 
-	if (sPtr->flags.vertical) {
-		pos = (h - 2 - sPtr->knobThickness) * (sPtr->value - sPtr->minValue) / range(sPtr) + 1;
-		paintKnob(sPtr, p, 1, pos);
-	} else {
-		pos = (w - 2 - sPtr->knobThickness) * (sPtr->value - sPtr->minValue) / range(sPtr) + 1;
-		paintKnob(sPtr, p, pos, 1);
+	if (sPtr->tickMarks >= 2) {
+		/*
+		 * A short line up from the bottom of the track (from the right, a
+		 * vertical one), where the middle of the knob is at that value;
+		 * a shade of the track, not a line across it.
+		 */
+		WMColor *ink = WMIsColorEqualToColor(scr->control, scr->gray) ? scr->darkGray : scr->text;
+		int i, mark = WMAX(3, ((sPtr->flags.vertical ? w : h) - 2) / 3);
+
+		for (i = 0; i < sPtr->tickMarks; i++) {
+			int c = knobPos(sPtr, tickValue(sPtr, i)) + 1 + sPtr->knobThickness / 2;
+
+			if (sPtr->flags.vertical)
+				WMPaintFillRect(p, ink, w - 1 - mark, c, (unsigned)mark, 1);
+			else
+				WMPaintFillRect(p, ink, c, h - 1 - mark, 1, (unsigned)mark);
+		}
 	}
+	pos = knobPos(sPtr, sPtr->value) + 1;
+	if (sPtr->flags.vertical)
+		paintKnob(sPtr, p, 1, pos);
+	else
+		paintKnob(sPtr, p, pos, 1);
 	WMPaintRelief(p, 0, 0, (unsigned)w, (unsigned)h, WRSunken);
 }
 
@@ -152,16 +192,16 @@ static int getSliderPart(Slider *sPtr, int x, int y)
 	WMSize size = sPtr->view->size;
 	int p, pos;
 
+	(void)size;
+	pos = knobPos(sPtr, sPtr->value);
 	if (sPtr->flags.vertical) {
 		p = y;
-		pos = ((int)size.height - 2 - sPtr->knobThickness) * (sPtr->value - sPtr->minValue) / range(sPtr);
 		if (p < pos)
 			return INCR_PART;
 		if (p > pos + sPtr->knobThickness)
 			return DECR_PART;
 	} else {
 		p = x;
-		pos = ((int)size.width - 2 - sPtr->knobThickness) * (sPtr->value - sPtr->minValue) / range(sPtr);
 		if (p < pos)
 			return DECR_PART;
 		if (p > pos + sPtr->knobThickness)
@@ -170,24 +210,31 @@ static int getSliderPart(Slider *sPtr, int x, int y)
 	return KNOB_PART;
 }
 
+/*
+ * The value under the pointer, the middle of the knob on it: the nearest
+ * (rounded, not cut down: a value is reached as soon as the pointer is
+ * nearer to it than to the one before, not only once past it).
+ */
 static int valueForMousePoint(Slider *sPtr, int x, int y)
 {
 	WMSize size = sPtr->view->size;
-	int f, span;
+	int span, at;
+	double f;
 
 	if (sPtr->flags.vertical) {
 		span = (int)size.height - 2 - sPtr->knobThickness;
-		f = span > 0 ? (y - sPtr->knobThickness / 2) * (sPtr->maxValue - sPtr->minValue) / span : 0;
+		at = y - 1 - sPtr->knobThickness / 2;
 	} else {
 		span = (int)size.width - 2 - sPtr->knobThickness;
-		f = span > 0 ? (x - sPtr->knobThickness / 2) * (sPtr->maxValue - sPtr->minValue) / span : 0;
+		at = x - 1 - sPtr->knobThickness / 2;
 	}
-	return W_CLAMP(f + sPtr->minValue, sPtr->minValue, sPtr->maxValue);
+	f = span > 0 ? (double)at * (sPtr->maxValue - sPtr->minValue) / span : 0;
+	return W_CLAMP((int)lround(f) + sPtr->minValue, sPtr->minValue, sPtr->maxValue);
 }
 
 static void setValue(Slider *sPtr, int value, Bool notify)
 {
-	value = W_CLAMP(value, sPtr->minValue, sPtr->maxValue);
+	value = snapToTick(sPtr, W_CLAMP(value, sPtr->minValue, sPtr->maxValue));
 	if (value == sPtr->value)
 		return;
 	sPtr->value = value;
@@ -199,7 +246,9 @@ static void setValue(Slider *sPtr, int value, Bool notify)
 static void handleActionEvents(WMEvent *event, void *data)
 {
 	Slider *sPtr = data;
-	int step = WMAX(1, range(sPtr) / KEY_STEPS);
+	/* mark to mark, with the values of the marks only */
+	int step = sPtr->flags.ticksOnly && sPtr->tickMarks >= 2 ?
+		WMAX(1, (int)lround((double)range(sPtr) / (sPtr->tickMarks - 1))) : WMAX(1, range(sPtr) / KEY_STEPS);
 
 	switch (event->type) {
 	case ButtonPress:
@@ -225,6 +274,13 @@ static void handleActionEvents(WMEvent *event, void *data)
 		sPtr->flags.dragging = 0;
 		break;
 	case MotionNotify:
+		/* the button no longer held: its release went elsewhere */
+		if (sPtr->flags.dragging && !(event->state & Button1Mask)) {
+			sPtr->flags.dragging = 0;
+			if (!sPtr->flags.continuous && sPtr->action)
+				sPtr->action(sPtr, sPtr->clientData);
+			break;
+		}
 		if (sPtr->flags.dragging)
 			setValue(sPtr, valueForMousePoint(sPtr, event->x, event->y),
 				 sPtr->flags.continuous);
@@ -345,6 +401,25 @@ void WMSetSliderAction(WMSlider *sPtr, WMAction *action, void *data)
 void WMSetSliderKnobThickness(WMSlider *sPtr, int thickness)
 {
 	sPtr->knobThickness = thickness > 0 ? thickness : 1;
+	W_InvalidateView(sPtr->view);
+}
+
+void WMSetSliderNumberOfTickMarks(WMSlider *sPtr, int count)
+{
+	sPtr->tickMarks = count >= 2 ? count : 0;
+	sPtr->value = snapToTick(sPtr, sPtr->value);
+	W_InvalidateView(sPtr->view);
+}
+
+int WMGetSliderNumberOfTickMarks(WMSlider *sPtr)
+{
+	return sPtr->tickMarks;
+}
+
+void WMSetSliderAllowsTickMarkValuesOnly(WMSlider *sPtr, Bool flag)
+{
+	sPtr->flags.ticksOnly = flag ? 1 : 0;
+	sPtr->value = snapToTick(sPtr, sPtr->value);
 	W_InvalidateView(sPtr->view);
 }
 

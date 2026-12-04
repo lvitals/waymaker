@@ -668,6 +668,107 @@ static void testSliderAndProgress(void)
 	closeWindow();
 }
 
+/*
+ * A slider of five values (gamma 0..4), a mark for each: the knob goes to
+ * the mark nearest the pointer, so a value comes once the pointer is past
+ * half the way to it; the arrow keys go mark to mark; the marks are drawn.
+ */
+static void testSliderTickMarks(void)
+{
+	WMSlider *s;
+	int x, span = 202 - 2 - 20, step = span / 4;
+	uint32_t onMark, offMark;
+
+	newWindow(300, 100);
+	s = WMCreateSlider(win);
+	WMMoveWidget(s, 10, 10);
+	WMResizeWidget(s, 202, 16);
+	WMSetSliderMinValue(s, 0);
+	WMSetSliderMaxValue(s, 4);
+	WMSetSliderNumberOfTickMarks(s, 5);
+	WMSetSliderAllowsTickMarkValuesOnly(s, True);
+	CHECK_INT(WMGetSliderNumberOfTickMarks(s), 5);
+	WMSetSliderValue(s, 0);
+	showWindow();
+
+	/* a little more than half way to mark 1: already 1; a little less: still 0 */
+	x = 1 + 10 + step / 2;
+	tDrag(s, 11, 8, x + 3, 8);
+	CHECK_INT(WMGetSliderValue(s), 1);
+	tDrag(s, x + 3, 8, x - 3, 8);
+	CHECK_INT(WMGetSliderValue(s), 0);
+	/* on mark 3 */
+	tClick(s, 1 + 10 + 3 * step, 8);
+	CHECK_INT(WMGetSliderValue(s), 3);
+	WMSetFocusToWidget(s);
+	tKey(win, WK_Right, NULL, 0);
+	CHECK_INT(WMGetSliderValue(s), 4);
+	tKey(win, WK_Left, NULL, 0);
+	tKey(win, WK_Left, NULL, 0);
+	CHECK_INT(WMGetSliderValue(s), 2);
+	/* the value set is that of the nearest mark */
+	WMSetSliderMaxValue(s, 100);
+	WMSetSliderValue(s, 30);
+	CHECK_INT(WMGetSliderValue(s), 25);
+	WMSetSliderMaxValue(s, 4);
+	WMSetSliderValue(s, 4);
+	/* mark 1 is drawn at the edge of the track, where the knob is not; between two marks, nothing */
+	/* drawn up from the bottom of the track only, not down from its top */
+	onMark = tPixel(s, 1 + 10 + step, 13);
+	offMark = tPixel(s, 1 + 10 + step + step / 2, 13);
+	CHECK(onMark != offMark);
+	CHECK(tPixel(s, 1 + 10 + step, 3) == tPixel(s, 1 + 10 + step + step / 2, 3));
+	closeWindow();
+}
+
+/*
+ * A drag whose release came to none of our windows (let go outside): the
+ * next motion, no button held, ends it. The knob stays where it was, and a
+ * click elsewhere goes there, not to the slider.
+ */
+static int otherClicks;
+
+static void otherClicked(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	otherClicks++;
+}
+
+static void testSliderReleaseLost(void)
+{
+	WMSlider *s;
+	WMButton *other;
+
+	newWindow(300, 100);
+	s = WMCreateSlider(win);
+	WMMoveWidget(s, 10, 10);
+	WMResizeWidget(s, 202, 16);
+	WMSetSliderMinValue(s, 0);
+	WMSetSliderMaxValue(s, 4);
+	WMSetSliderNumberOfTickMarks(s, 5);
+	WMSetSliderAllowsTickMarkValuesOnly(s, True);
+	WMSetSliderValue(s, 0);
+	other = WMCreateButton(win, WBTMomentaryPush);
+	WMMoveWidget(other, 10, 50);
+	WMResizeWidget(other, 80, 24);
+	WMSetButtonAction(other, otherClicked, NULL);
+	showWindow();
+
+	tPress(s, 150, 8, Button1);
+	tMotion(s, 180, 8, Button1Mask);
+	CHECK_INT(WMGetSliderValue(s), 4);
+	/* no release: the pointer moves, no button held */
+	tMotion(s, 20, 8, 0);
+	tMotion(s, 30, 8, 0);
+	CHECK_INT(WMGetSliderValue(s), 4);
+	otherClicks = 0;
+	tClick(other, 20, 10);
+	CHECK_INT(otherClicks, 1);
+	CHECK_INT(WMGetSliderValue(s), 4);
+	closeWindow();
+}
+
 static void testColorWell(void)
 {
 	WMColorWell *a, *b;
@@ -1640,6 +1741,8 @@ int main(void)
 	RUN(testSymbolicIcon);
 	RUN(testBox);
 	RUN(testSliderAndProgress);
+	RUN(testSliderTickMarks);
+	RUN(testSliderReleaseLost);
 	RUN(testColorWell);
 	RUN(testScrollView);
 	RUN(testSplitView);

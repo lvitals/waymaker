@@ -2252,7 +2252,21 @@ static void pointerHandler(void *data, uint32_t id, unsigned opcode, WLArgs *arg
 	case 1:	/* leave(serial, surface) */
 		if (wb->pointerFocus) {
 			WMEvent ev;
+			unsigned b;
 
+			/*
+			 * Buttons held as the pointer goes: their release would come
+			 * to no window of ours, and the view that took the press would
+			 * hold the pointer (a slider dragged on by every motion, the
+			 * clicks going to it). Released here, where the pointer was.
+			 */
+			for (b = 1; b <= 5; b++) {
+				if (!(wb->buttons & (Button1Mask << (b - 1))))
+					continue;
+				if (wb->pointerFocus->pressedButton == 0)
+					sendPointer(wb, ButtonRelease, b, W_CurrentTime());
+				wb->buttons &= ~(Button1Mask << (b - 1));
+			}
 			setButtonHover(wb->pointerFocus, 0);
 			memset(&ev, 0, sizeof(ev));
 			ev.type = LeaveNotify;
@@ -2289,6 +2303,8 @@ static void pointerHandler(void *data, uint32_t id, unsigned opcode, WLArgs *arg
 		wb->lastSerial = serial;
 		if (state)
 			wb->buttonSerial = wb->pressSerial = serial;
+		if (!state && b >= 1 && b <= 5)
+			wb->buttons &= ~(Button1Mask << (b - 1));	/* (also one released on none of ours) */
 		if (ws == NULL || b == 0)
 			break;
 		/* a click on one of our windows outside the open menus closes them, and only that */
