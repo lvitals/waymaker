@@ -75,6 +75,8 @@ static struct {
 	struct wm_server *server;
 	WMDBus *bus;
 	struct wl_event_source *source;
+	struct wl_event_source *retry;	/* the connection lost: made again at its time */
+	int retry_ms;
 	bool owned;	/* the name is ours: the programs' notifications come here */
 	uint32_t lastId;
 	struct wl_list notes;
@@ -143,15 +145,30 @@ static void signal_closed(uint32_t id, int reason)
 	WMReleasePropList(pb);
 }
 
+/*
+ * A button clicked: first a token of the click (ActivationToken, the
+ * specification's 1.2), so that what the program opens for it (a folder, a
+ * file) comes forward as the person asked, also a window of a program that
+ * runs already; then the action.
+ */
 static void signal_action(uint32_t id, const char *key)
 {
-	char a[16];
+	char a[16], *token;
 	WMPropList *pa, *pb, *args;
 
 	if (!nt.owned)
 		return;
 	snprintf(a, sizeof(a), "%u", (unsigned)id);
 	pa = WMCreatePLString(a);
+	if ((token = view_launch_token()) != NULL) {
+		WMPropList *pt = WMCreatePLString(token);
+
+		args = WMCreatePLArray(pa, pt, NULL);
+		WMDBusSignal(nt.bus, PATH, NAME, "ActivationToken", "us", args);
+		WMReleasePropList(args);
+		WMReleasePropList(pt);
+		free(token);
+	}
 	pb = WMCreatePLString(key);
 	args = WMCreatePLArray(pa, pb, NULL);
 	WMDBusSignal(nt.bus, PATH, NAME, "ActionInvoked", "us", args);
@@ -783,6 +800,41 @@ static void stop(void)
 	nt.owned = false;
 }
 
+#define RETRY_FIRST_MS 1000
+#define RETRY_MOST_MS 30000
+
+static bool connect_bus(void);
+
+static int reconnect(void *data)
+{
+	(void)data;
+	if (nt.bus == NULL && !connect_bus()) {
+		/* the bus not there yet (restarted): later, less often */
+		nt.retry_ms = nt.retry_ms * 2 > RETRY_MOST_MS ? RETRY_MOST_MS : nt.retry_ms * 2;
+		wl_event_source_timer_update(nt.retry, nt.retry_ms);
+	}
+	return 0;
+}
+
+/*
+ * The connection lost (a message it could not read, the bus restarted):
+ * made again, the name asked again. Given up, the name would be nobody's
+ * and every program's notification lost, or, held by another program, it
+ * would wait for an answer that never comes.
+ */
+static void lost(void)
+{
+	wlr_log(WLR_ERROR, "notify: the session bus is gone, connecting again");
+	stop();
+	if (nt.server == NULL)
+		return;
+	if (nt.retry == NULL)
+		nt.retry = wl_event_loop_add_timer(wl_display_get_event_loop(nt.server->display), reconnect, NULL);
+	nt.retry_ms = RETRY_FIRST_MS;
+	if (nt.retry)
+		wl_event_source_timer_update(nt.retry, nt.retry_ms);
+}
+
 static int readable(int fd, uint32_t mask, void *data)
 {
 	(void)fd;
@@ -793,39 +845,45 @@ static int readable(int fd, uint32_t mask, void *data)
 		WMDBusMessage *msg;
 
 		if (!(mask & WL_EVENT_READABLE) && WMDBusQueued(nt.bus) == 0) {
-			wlr_log(WLR_ERROR, "notify: the session bus is gone");
-			stop();
+			lost();
 			return 0;
 		}
 		msg = WMDBusRead(nt.bus);
 		if (msg == NULL) {
-			wlr_log(WLR_ERROR, "notify: the session bus is gone");
-			stop();
+			lost();
 			return 0;
 		}
 		dispatch(msg);
 		WMDBusFreeMessage(msg);
 		mask = 0;
-	} while (WMDBusQueued(nt.bus) > 0);
+	} while (nt.bus && WMDBusQueued(nt.bus) > 0);
 	return 0;
+}
+
+static bool connect_bus(void)
+{
+	nt.bus = WMDBusOpenSession();
+	if (nt.bus == NULL)
+		return false;
+	nt.owned = WMDBusRequestName(nt.bus, NAME);
+	if (!nt.owned)
+		wlr_log(WLR_INFO, "notify: %s belongs to another program, the system's events go to it", NAME);
+	nt.source = wl_event_loop_add_fd(wl_display_get_event_loop(nt.server->display), WMDBusFD(nt.bus),
+					 WL_EVENT_READABLE, readable, NULL);
+	/* the system's cards shown by the other daemon: ids of a connection gone */
+	for (int k = 0; k < NOTE_KINDS; k++)
+		nt.sys[k].serial = 0;
+	if (WMDBusQueued(nt.bus) > 0)
+		readable(WMDBusFD(nt.bus), WL_EVENT_READABLE, NULL);
+	return true;
 }
 
 void notify_init(struct wm_server *server)
 {
 	nt.server = server;
 	wl_list_init(&nt.notes);
-	nt.bus = WMDBusOpenSession();
-	if (nt.bus == NULL) {
+	if (!connect_bus())
 		wlr_log(WLR_INFO, "notify: no session bus, only the system's events show");
-		return;
-	}
-	nt.owned = WMDBusRequestName(nt.bus, NAME);
-	if (!nt.owned)
-		wlr_log(WLR_INFO, "notify: %s belongs to another program, the system's events go to it", NAME);
-	nt.source = wl_event_loop_add_fd(wl_display_get_event_loop(server->display), WMDBusFD(nt.bus),
-					 WL_EVENT_READABLE, readable, NULL);
-	if (WMDBusQueued(nt.bus) > 0)
-		readable(WMDBusFD(nt.bus), WL_EVENT_READABLE, NULL);
 }
 
 void notify_finish(void)
@@ -839,5 +897,8 @@ void notify_finish(void)
 	}
 	if (nt.bus)
 		stop();
+	if (nt.retry)
+		wl_event_source_remove(nt.retry);
+	nt.retry = NULL;
 	nt.server = NULL;
 }

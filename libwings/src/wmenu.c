@@ -1995,6 +1995,18 @@ static void ensureView(WMMenu *m)
 	m->view->delegate = &m->moveDelegate;
 }
 
+/*
+ * The monitors are known here (else the compositor places the popup,
+ * xdg_positioner: a window does not know where it is on the screen, nor
+ * the monitor it is on, and what WMGetScreenAreaAt answers is not it).
+ */
+static Bool knowsMonitors(WMScreen *scr)
+{
+	WMBackend *b = WMScreenBackend(scr);
+
+	return b && b->ops->outputArea;
+}
+
 static void popUp(WMMenu *m, WMView *owner, int x, int y, Bool filled)
 {
 	WMScreen *scr = m->screen;
@@ -2011,18 +2023,28 @@ static void popUp(WMMenu *m, WMView *owner, int x, int y, Bool filled)
 	adoptOwner(m, owner);
 	w = screenWidth(m);
 	h = screenHeight(m);
-	/* keep it on the monitor it opens on (the one of the point asked) */
-	area = WMGetScreenAreaAt(scr, x, y);
-	ar = area.pos.x + (int)area.size.width;
-	ab = area.pos.y + (int)area.size.height;
-	if (x + w > ar)
-		x = ar - w;
-	if (y + h > ab)
-		y = ab - h;
-	if (x < area.pos.x)
-		x = area.pos.x;
-	if (y < area.pos.y)
-		y = area.pos.y;
+	/*
+	 * Kept on the monitor it opens on (the one of the point asked). A menu
+	 * opened low (a click at the foot of a window) opens over the point,
+	 * its foot at the pointer, as the compositor flips it: moved up only
+	 * until it fits, its top would be far from the pointer. Where the
+	 * compositor places it, the point is given as it is: it does that.
+	 */
+	if (knowsMonitors(scr)) {
+		area = WMGetScreenAreaAt(scr, x, y);
+		ar = area.pos.x + (int)area.size.width;
+		ab = area.pos.y + (int)area.size.height;
+		if (m->parent == NULL && y + h > ab && y - h >= area.pos.y)
+			y -= h;
+		if (x + w > ar)
+			x = ar - w;
+		if (y + h > ab)
+			y = ab - h;
+		if (x < area.pos.x)
+			x = area.pos.x;
+		if (y < area.pos.y)
+			y = area.pos.y;
+	}
 	W_MoveView(m->view, x, y);
 	m->highlighted = -1;
 	m->armed = False;
@@ -2062,6 +2084,11 @@ void WMPopUpMenuAtPoint(WMMenu *m, WMView *owner, int x, int y)
 	h = screenHeight(m);
 	mx = x - w / 2;
 	my = y;
+	if (!knowsMonitors(m->screen)) {
+		/* the compositor keeps it on the monitor (xdg_positioner) */
+		popUp(m, owner, mx, my, True);
+		return;
+	}
 	if (mx + w > ar)
 		mx = ar - w;
 	if (mx < area.pos.x)

@@ -338,9 +338,16 @@ static void busReadable(int fd, int mask, void *data)
 		WMDBusMessage *msg = WMDBusRead(bus);
 
 		if (msg == NULL) {
-			/* the bus is gone: the windows stay, alone */
+			/*
+			 * The bus is gone, or what came could not be read: the windows
+			 * stay, alone. The connection closed, its names with it: held,
+			 * the calls to them would wait for answers that never come, and
+			 * the next wmfiles hands its folders to us in vain.
+			 */
 			WMDeleteInputHandler(busHandler);
 			busHandler = NULL;
+			WMDBusClose(bus);
+			bus = NULL;
 			return;
 		}
 		answer(msg);

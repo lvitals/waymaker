@@ -804,6 +804,18 @@ static void testMenuZoomChanged(void)
 	WMFlushScreen(tScreen);
 	if (s)
 		CHECK(WMGetViewScreenPosition(WMGetMenuView(menu)).x + (int)s->width <= 800);
+
+	/* opened low (a click at the foot of a window): over the point, its foot at the pointer, not
+	 * moved up only until it fits (its top far from the pointer) */
+	{
+		WMRect area = WMGetScreenAreaAt(tScreen, 100, 100);
+		int low = area.pos.y + (int)area.size.height - 5;
+
+		WMPopUpMenu(menu, win, 100, low);
+		WMFlushScreen(tScreen);
+		if (s)
+			CHECK_INT(WMGetViewScreenPosition(WMGetMenuView(menu)).y + (int)s->height, low);
+	}
 	WMDestroyMenu(menu);
 	WMDestroyWidget(win);
 }

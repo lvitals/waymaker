@@ -124,6 +124,8 @@ static void testNotificationButtons(void)
 	CHECK(fileHas("tests/bus.log", "Notify Screenshot saved: saved.png"));
 	CHECK(fileHas("tests/bus.log", "ShowItems file://"));
 	CHECK(fileHas("tests/bus.log", "/tests/saved.png"));
+	/* the folder comes forward with the click's token, also in a file manager that runs already */
+	CHECK(fileHas("tests/bus.log", "StartupId fake-token"));
 }
 
 /*

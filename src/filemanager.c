@@ -38,8 +38,11 @@
 #define MAX_PENDING 16
 
 static struct {
+	struct wm_server *server;
 	WMDBus *bus;
 	struct wl_event_source *source;
+	struct wl_event_source *retry;	/* the connection lost: made again at its time */
+	int retry_ms;
 	unsigned listing;	/* the serial of ListActivatableNames, its reply not read yet */
 	bool owned;
 	WMPropList *names;	/* the names the bus can start */
@@ -253,6 +256,35 @@ static void stop(void)
 	fm.listing = 0;
 }
 
+#define RETRY_FIRST_MS 1000
+#define RETRY_MOST_MS 30000
+
+static bool connect_bus(void);
+
+static int reconnect(void *data)
+{
+	(void)data;
+	if (fm.bus == NULL && !connect_bus()) {
+		fm.retry_ms = fm.retry_ms * 2 > RETRY_MOST_MS ? RETRY_MOST_MS : fm.retry_ms * 2;
+		wl_event_source_timer_update(fm.retry, fm.retry_ms);
+	}
+	return 0;
+}
+
+/* the connection lost: made again, the name asked again (given up, "show in folder" would open nothing) */
+static void lost(void)
+{
+	wlr_log(WLR_ERROR, "filemanager: the session bus is gone, connecting again");
+	stop();
+	if (fm.server == NULL)
+		return;
+	if (fm.retry == NULL)
+		fm.retry = wl_event_loop_add_timer(wl_display_get_event_loop(fm.server->display), reconnect, NULL);
+	fm.retry_ms = RETRY_FIRST_MS;
+	if (fm.retry)
+		wl_event_source_timer_update(fm.retry, fm.retry_ms);
+}
+
 static int readable(int fd, uint32_t mask, void *data)
 {
 	(void)fd;
@@ -263,40 +295,49 @@ static int readable(int fd, uint32_t mask, void *data)
 		WMDBusMessage *msg;
 
 		if (!(mask & WL_EVENT_READABLE) && WMDBusQueued(fm.bus) == 0) {
-			wlr_log(WLR_ERROR, "filemanager: the session bus is gone");
-			stop();
+			lost();
 			return 0;
 		}
 		msg = WMDBusRead(fm.bus);
 		if (msg == NULL) {
-			wlr_log(WLR_ERROR, "filemanager: the session bus is gone");
-			stop();
+			lost();
 			return 0;
 		}
 		dispatch(msg);
 		WMDBusFreeMessage(msg);
 		mask = 0;
-	} while (WMDBusQueued(fm.bus) > 0);
+	} while (fm.bus && WMDBusQueued(fm.bus) > 0);
 	return 0;
 }
 
-void filemanager_init(struct wm_server *server)
+static bool connect_bus(void)
 {
 	fm.bus = WMDBusOpenSession();
 	if (fm.bus == NULL)
-		return;
+		return false;
 	fm.listing = WMDBusCall(fm.bus, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
 				"ListActivatableNames", "", NULL);
 	if (fm.listing == 0) {
 		stop();
-		return;
+		return false;
 	}
-	fm.source = wl_event_loop_add_fd(wl_display_get_event_loop(server->display), WMDBusFD(fm.bus),
+	fm.source = wl_event_loop_add_fd(wl_display_get_event_loop(fm.server->display), WMDBusFD(fm.bus),
 					 WL_EVENT_READABLE, readable, NULL);
+	return true;
+}
+
+void filemanager_init(struct wm_server *server)
+{
+	fm.server = server;
+	connect_bus();
 }
 
 void filemanager_finish(void)
 {
 	if (fm.bus)
 		stop();
+	if (fm.retry)
+		wl_event_source_remove(fm.retry);
+	fm.retry = NULL;
+	fm.server = NULL;
 }

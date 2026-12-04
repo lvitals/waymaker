@@ -648,13 +648,20 @@ static void addString(WMPropList *array, const char *text)
 	WMReleasePropList(s);
 }
 
-/* a program run apart, not waited for (its child is reaped by init) */
-static void runApart(const char *const argv[])
+/*
+ * A program run apart, not waited for (its child is reaped by init); token
+ * (NULL: none): of the click that asked for it, its window comes forward.
+ */
+static void runApart(const char *const argv[], const char *token)
 {
 	pid_t pid = fork();
 
 	if (pid == 0) {
 		if (fork() == 0) {
+			if (token && *token) {
+				setenv("XDG_ACTIVATION_TOKEN", token, 1);
+				setenv("DESKTOP_STARTUP_ID", token, 1);
+			}
 			execvp(argv[0], (char *const *)argv);
 			_exit(127);
 		}
@@ -713,11 +720,16 @@ static WMDBusMessage *replyTo(WMDBus *bus, unsigned serial)
 	return NULL;
 }
 
-/* the file manager shows the folder with the file chosen (FileManager1), else the folder opens */
-static void showInFolder(WMDBus *bus, const char *path)
+/*
+ * The file manager shows the folder with the file chosen (FileManager1),
+ * else the folder opens. A window of its own each time, also when it runs
+ * already, brought forward by the token of the click.
+ */
+static void showInFolder(WMDBus *bus, const char *path, const char *token)
 {
 	char *uri = fileURI(path), *dir = wstrdup(path), *slash = strrchr(dir, '/');
-	WMPropList *u = WMCreatePLString(uri), *uris = WMCreatePLArray(u, NULL), *startup = WMCreatePLString("");
+	WMPropList *u = WMCreatePLString(uri), *uris = WMCreatePLArray(u, NULL);
+	WMPropList *startup = WMCreatePLString(token ? token : "");
 	WMPropList *args = WMCreatePLArray(uris, startup, NULL);
 	unsigned serial = WMDBusCall(bus, "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
 				     "org.freedesktop.FileManager1", "ShowItems", "ass", args);
@@ -731,7 +743,7 @@ static void showInFolder(WMDBus *bus, const char *path)
 
 		if (slash && slash != dir)
 			*slash = 0;
-		runApart(argv);
+		runApart(argv, token);
 	}
 	WMReleasePropList(args);
 	WMReleasePropList(uris);
@@ -741,19 +753,19 @@ static void showInFolder(WMDBus *bus, const char *path)
 	wfree(dir);
 }
 
-static void actionInvoked(WMDBus *bus, const char *key, const char *path)
+static void actionInvoked(WMDBus *bus, const char *key, const char *path, const char *token)
 {
 	if (strcmp(key, "default") == 0 || strcmp(key, "open") == 0) {
 		const char *argv[] = { "xdg-open", path, NULL };
 
-		runApart(argv);
+		runApart(argv, token);
 	} else if (strcmp(key, "edit") == 0) {
 		/* drawn on again, saved over itself */
 		const char *argv[] = { selfPath, "--file", path, "-o", path, NULL };
 
-		runApart(argv);
+		runApart(argv, token);
 	} else if (strcmp(key, "folder") == 0) {
-		showInFolder(bus, path);
+		showInFolder(bus, path, token);
 	}
 }
 
@@ -776,42 +788,51 @@ static unsigned notificationId(WMDBus *bus, unsigned serial)
 	return id;
 }
 
-/* the buttons of the card answered until it closes, a minute at most */
+/*
+ * The buttons of the card answered until it closes, a minute at most. The
+ * server sends the token of the click (ActivationToken) before the action:
+ * what the action opens comes forward with it.
+ */
 static void waitForAction(WMDBus *bus, unsigned id, const char *path)
 {
 	time_t end = time(NULL) + 60;
+	char *token = NULL;
 
 	while (time(NULL) < end) {
 		struct pollfd pfd = { WMDBusFD(bus), POLLIN, 0 };
 		WMDBusMessage *m;
 		WMPropList *args;
 		const char *member;
+		Bool done = False;
 
 		if (WMDBusQueued(bus) == 0 && poll(&pfd, 1, 1000) <= 0)
 			continue;
 		if ((m = WMDBusRead(bus)) == NULL)
-			return;
+			break;
 		member = WMDBusMessageMember(m);
 		args = WMDBusMessageIsSignal(m) ? WMDBusMessageArguments(m) : NULL;
 		if (args && WMGetPropListItemCount(args) >= 1 && WMIsPLString(WMGetFromPLArray(args, 0)) &&
-		    (unsigned)strtoul(WMGetFromPLString(WMGetFromPLArray(args, 0)), NULL, 10) == id) {
-			if (member && strcmp(member, "ActionInvoked") == 0 && WMGetPropListItemCount(args) >= 2 &&
-			    WMIsPLString(WMGetFromPLArray(args, 1))) {
-				actionInvoked(bus, WMGetFromPLString(WMGetFromPLArray(args, 1)), path);
-				WMReleasePropList(args);
-				WMDBusFreeMessage(m);
-				return;
-			}
-			if (member && strcmp(member, "NotificationClosed") == 0) {
-				WMReleasePropList(args);
-				WMDBusFreeMessage(m);
-				return;
+		    (unsigned)strtoul(WMGetFromPLString(WMGetFromPLArray(args, 0)), NULL, 10) == id && member) {
+			const char *second = WMGetPropListItemCount(args) >= 2 && WMIsPLString(WMGetFromPLArray(args, 1)) ?
+					     WMGetFromPLString(WMGetFromPLArray(args, 1)) : NULL;
+
+			if (strcmp(member, "ActivationToken") == 0 && second) {
+				wfree(token);
+				token = wstrdup(second);
+			} else if (strcmp(member, "ActionInvoked") == 0 && second) {
+				actionInvoked(bus, second, path, token);
+				done = True;
+			} else if (strcmp(member, "NotificationClosed") == 0) {
+				done = True;
 			}
 		}
 		if (args)
 			WMReleasePropList(args);
 		WMDBusFreeMessage(m);
+		if (done)
+			break;
 	}
+	wfree(token);
 }
 
 /*

@@ -45,7 +45,13 @@
 #include <unistd.h>
 
 #define CALL_TIMEOUT_MS 1000
-#define MAX_MESSAGE (1u << 20)	/* replies larger are not ours to read */
+/*
+ * As large as the bus lets a message be (the specification's 128 MiB). One
+ * read larger than ours would be cut from the stream half read, and the
+ * connection lost with it: a notification with its picture in it
+ * (image-data) is megabytes.
+ */
+#define MAX_MESSAGE (1u << 27)
 
 enum { METHOD_CALL = 1, METHOD_RETURN = 2, ERROR = 3, SIGNAL = 4 };
 enum { F_PATH = 1, F_INTERFACE = 2, F_MEMBER = 3, F_ERROR_NAME = 4, F_REPLY_SERIAL = 5, F_DESTINATION = 6,
@@ -569,7 +575,9 @@ static int connectAddress(const char *address)
 					memcpy(addr.sun_path, path, strlen(path));
 					alen = (socklen_t)sizeof(addr);
 				}
-				fd = socket(AF_UNIX, SOCK_STREAM, 0);
+				/* not handed down to the programs started after: one of them would keep
+				 * the connection, and the names it owns, after we closed it */
+				fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
 				if (fd >= 0 && connect(fd, (struct sockaddr *)&addr, alen) == 0)
 					return fd;
 				if (fd >= 0)

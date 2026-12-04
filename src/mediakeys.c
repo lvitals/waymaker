@@ -246,6 +246,8 @@ static void job_start_next(void)
 		sigemptyset(&none);
 		sigprocmask(SIG_SETMASK, &none, NULL);
 		close(pipefd[0]);
+		/* pactl and busctl get nothing of ours but the pipe */
+		child_close_fds(pipefd[1]);
 		job_child(&jobs.queue[jobs.head], pipefd[1]);
 	}
 	close(pipefd[1]);

@@ -934,6 +934,7 @@ void script_start(struct wm_server *server);
 void script_finish(void);
 
 /* main.c */
+void child_close_fds(int keep);	/* in a child before exec: ours closed, but 0-2 and keep */
 pid_t spawn(const char *command);	/* the session it runs in (its process group); -1: none */
 /* the command of the session's terminal: --terminal, else the one chosen (WPrefs, Default Applications) */
 const char *session_terminal(struct wm_server *server);

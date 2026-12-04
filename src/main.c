@@ -14,6 +14,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#define _DEFAULT_SOURCE	/* syscall() */
 #include "waymaker.h"
 
 #include <dirent.h>
@@ -23,6 +24,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <wlr/types/wlr_ext_image_capture_source_v1.h>
@@ -177,6 +179,30 @@ static char *launch_token(void *data)
 	return copy;
 }
 
+/*
+ * In a child, before it runs a program: what we have open closed, but its
+ * standard ones and keep (-1: none). The program would hold them as long
+ * as it runs: the devices of the screen, the sockets of the clients, the
+ * connections to the session bus (a name of ours, notifications, stays
+ * held by it when we let it go: nobody answers there). Between fork and
+ * exec: no malloc, close_range or close only.
+ */
+void child_close_fds(int keep)
+{
+#ifdef SYS_close_range
+	if (keep < 3) {
+		if (syscall(SYS_close_range, 3u, ~0u, 0u) == 0)
+			return;
+	} else if (syscall(SYS_close_range, (unsigned)keep + 1, ~0u, 0u) == 0) {
+		if (keep == 3 || syscall(SYS_close_range, 3u, (unsigned)keep - 1, 0u) == 0)
+			return;
+	}
+#endif
+	for (int fd = 3; fd < 65536; fd++)
+		if (fd != keep)
+			close(fd);
+}
+
 pid_t spawn(const char *command)
 {
 	char *token;
@@ -195,6 +221,7 @@ pid_t spawn(const char *command)
 				setenv("XDG_ACTIVATION_TOKEN", token, 1);
 				setenv("DESKTOP_STARTUP_ID", token, 1);
 			}
+			child_close_fds(-1);
 			execl("/bin/sh", "/bin/sh", "-c", command, (char *)NULL);
 			_exit(127);
 		}
@@ -245,6 +272,7 @@ static void greeter_start(struct wm_server *server, const char *command)
 
 	if (pid == 0) {
 		unblock_signals();
+		child_close_fds(-1);
 		execl("/bin/sh", "/bin/sh", "-c", command, (char *)NULL);
 		_exit(127);
 	}
@@ -360,6 +388,7 @@ static pid_t run_script(const char *path, bool detached)
 		/* detached: twice, as spawn(), so it is not our child (no zombies) */
 		if (detached && fork() != 0)
 			_exit(0);
+		child_close_fds(-1);
 		execl(path, path, (char *)NULL);
 		_exit(127);
 	}

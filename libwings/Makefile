@@ -74,9 +74,9 @@ PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/WINGsP.h src/fontdata.h src/otf
 	src/sysimages.h src/bidi.h src/wlwire.h src/xkbmap.h src/xmlP.h
 
 TESTS = tests/test_wutil tests/test_proplist tests/test_raster tests/test_core \
-	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets
+	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus
 TEST_OBJS = tests/test_wutil.o tests/test_proplist.o tests/test_raster.o tests/test_core.o \
-	tests/test_widgets.o tests/test_text.o tests/test_panels.o tests/test_fonts.o tests/test_desktop.o tests/test_effects.o tests/test_dock.o tests/test_canvas.o tests/test_vkeyboard.o tests/test_touch.o tests/test_bidi.o tests/test_language.o tests/test_layout.o tests/test_access.o tests/test_accounts.o tests/test_mime.o tests/test_secrets.o
+	tests/test_widgets.o tests/test_text.o tests/test_panels.o tests/test_fonts.o tests/test_desktop.o tests/test_effects.o tests/test_dock.o tests/test_canvas.o tests/test_vkeyboard.o tests/test_touch.o tests/test_bidi.o tests/test_language.o tests/test_layout.o tests/test_access.o tests/test_accounts.o tests/test_mime.o tests/test_secrets.o tests/test_dbus.o
 
 EXAMPLES = examples/gallery examples/colorpick examples/fontl examples/puzzle \
 	examples/wmquery examples/wmfile examples/mywidget examples/wmapps examples/calc \
@@ -142,6 +142,9 @@ tests/test_mime: tests/test_mime.o libwings.a
 
 tests/test_secrets: tests/test_secrets.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_secrets.o libwings.a $(LIBS)
+
+tests/test_dbus: tests/test_dbus.o libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_dbus.o libwings.a $(LIBS)
 
 tests/test_fonts: tests/test_fonts.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_fonts.o libwings.a $(LIBS)

@@ -5,8 +5,10 @@
  *
  * Owns org.freedesktop.Notifications and org.freedesktop.FileManager1:
  * Notify is answered with the id 7, its summary and body written to LOG,
- * then the button ACTION is pressed (ActionInvoked 7 ACTION); ShowItems
- * writes its first URI to LOG and ends it. Ends by itself after 5 s.
+ * then the button ACTION is pressed: the token of the click first
+ * (ActivationToken 7 fake-token), then ActionInvoked 7 ACTION; ShowItems
+ * writes its first URI and its startup id to LOG and ends it. Ends by
+ * itself after 5 s.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -59,12 +61,17 @@ int main(int argc, char **argv)
 		if (strcmp(member, "Notify") == 0) {
 			WMPropList *id = WMCreatePLString("7"), *out = WMCreatePLArray(id, NULL);
 			WMPropList *key = WMCreatePLString(argv[1]), *signal = WMCreatePLArray(id, key, NULL);
+			WMPropList *token = WMCreatePLString("fake-token"), *tokenSignal = WMCreatePLArray(id, token, NULL);
 
 			fprintf(log, "Notify %s: %s\n", argString(args, 3), argString(args, 4));
 			fflush(log);
 			WMDBusReply(bus, m, "u", out);
+			WMDBusSignal(bus, "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "ActivationToken",
+				     "us", tokenSignal);
 			WMDBusSignal(bus, "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "ActionInvoked",
 				     "us", signal);
+			WMReleasePropList(tokenSignal);
+			WMReleasePropList(token);
 			WMReleasePropList(signal);
 			WMReleasePropList(key);
 			WMReleasePropList(out);
@@ -73,6 +80,7 @@ int main(int argc, char **argv)
 			WMPropList *uris = args && WMGetPropListItemCount(args) > 0 ? WMGetFromPLArray(args, 0) : NULL;
 
 			fprintf(log, "ShowItems %s\n", uris && WMIsPLArray(uris) ? argString(uris, 0) : "?");
+			fprintf(log, "StartupId %s\n", argString(args, 1));
 			fflush(log);
 			WMDBusReply(bus, m, "", NULL);
 			if (args)
