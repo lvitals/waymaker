@@ -1,5 +1,7 @@
 /* The menu bar: File, Edit, View; Alt and the
- * letter of a menu, or F10, opens it.  The menus themselves are menus.c. */
+ * letter of a menu, or F10, opens it; one that needs a document is greyed
+ * without one (the bar keeps its shape, as the window's).  The menus
+ * themselves are menus.c. */
 #include <string.h>
 #include "console.h"
 
@@ -20,6 +22,8 @@ open_menu(int m)
 	st.mitem = 0;
 	st.mtop = 0;
 	st.mdrag = 0;
+	st.msub = st.msitem = -1;
+	st.msfocus = 0;
 	ui_steal(ID_MENU);
 	ui_again = 1;
 }
@@ -28,6 +32,8 @@ void
 close_menu(void)
 {
 	st.menu = -1;
+	st.msub = st.msitem = -1;
+	st.msfocus = 0;
 	if(ui_focus == ID_MENU)
 		ui_focus = ID_NONE;
 	ui_again = 1;
@@ -67,13 +73,16 @@ draw_menubar(void)
 	if(st.menu >= 0 && (ui_focus != ID_MENU || !menu_shown(st.menu)))
 		st.menu = -1;
 	for(m = 0; m < NMENUS; m++) {
-		if(!menu_shown(m))
-			continue;
 		menu_x[m] = x;
-		a = st.menu == m ? S_FOCUS : S_BAR;
+		a = st.menu == m ? S_FOCUS : menu_shown(m) ? S_BAR : S_BAR | F_GREY;
 		scr_put(x, 0, ' ', a);
 		x = ui_accel(x + 1, 0, menu_titles[m], menu_accels[m], a, scr_cols);
 		scr_put(x++, 0, ' ', a);
+		if(!menu_shown(m)) {	/* greyed: not opened (a click on it is nothing) */
+			if(ui_mouse(menu_x[m], 0, x - 1))
+				ui_key = 0;
+			continue;
+		}
 		if(ui_mouse(menu_x[m], 0, x - 1)) {
 			ui_key = 0;
 			if(st.menu == m)

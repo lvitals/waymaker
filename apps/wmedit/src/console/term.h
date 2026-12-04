@@ -45,6 +45,7 @@ enum {
 #define F_REV		0x40	/* reversed: a focused button */
 #define F_DIM		0x80	/* behind a modal; on a float, its text greyed */
 #define F_HOVER		0x100	/* the mouse over it: a button, focused or not */
+#define F_GREY		0x200	/* its text greyed, its background kept (a title of the bar that does not apply) */
 #define STYLE(a)	((a) & 0x1F)
 typedef unsigned short attr_t;	/* the looks of a cell: a style and flags */
 

@@ -38,6 +38,8 @@ struct state {
 	char mdrag;	/* a button held since the menu opened */
 	int menu, mitem;	/* the open menu (-1 none), its focused item */
 	int mtop;		/* its first item shown, when not all fit */
+	int msub, msitem;	/* the submenu open (a group, -1 none), its focused item (-1 none) */
+	char msfocus;		/* the keys go to the submenu */
 
 	char wants_save, wants_close, wants_exit, wants_goto;
 	char wants_gotofile, wants_indent, wants_status, wants_filter;

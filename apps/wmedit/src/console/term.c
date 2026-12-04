@@ -226,6 +226,8 @@ style(int at)
 		if(STYLE(at) != S_FLOAT)
 			bg = colour_blend(bg, pal[BG], 1, 2);
 	}
+	if(at & F_GREY)
+		fg = colour_blend(fg, bg, 1, 2);
 	if(at & F_REV) {
 		t = fg;
 		fg = bg;

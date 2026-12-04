@@ -375,6 +375,19 @@ extern const char *const menu_titles[MENU_BAR];
 extern const char menu_accels[MENU_BAR];
 extern const char menu_docs[MENU_BAR];	/* shown only with a document */
 int menu_item_is_line(const struct menu_item *it);
+/* the commands not reached for so often, in a submenu of their menu
+ * (made where its first item is), as the window groups them: the menus
+ * fit on a screen and the main ones stand out */
+struct menu_group {
+	int menu;		/* MENU_* */
+	const char *title;
+	char accel;
+	unsigned char actions[6];	/* ended by A_NONE */
+};
+extern const struct menu_group menu_groups[];
+extern const int menu_ngroups;
+int menu_group_of(int m, int a);	/* the group of item a of menu m: -1, none */
+int menu_item_is_option(int a);	/* checked or not (a check column) */
 /* "Ctrl+Shift+S", at out (24 bytes): its length, 0 for no key */
 int key_text(int mods, unsigned long key, char *out);
 int command_of_key(int mods, unsigned long key);	/* A_*: A_NONE, none */

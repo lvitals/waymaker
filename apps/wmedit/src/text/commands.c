@@ -115,6 +115,35 @@ const char *const menu_titles[MENU_BAR] = { N_("File"), N_("Edit"), N_("View") }
 const char menu_accels[MENU_BAR] = { 'F', 'E', 'V' };
 const char menu_docs[MENU_BAR] = { 0, 1, 1 };
 
+const struct menu_group menu_groups[] = {
+	{ MENU_EDIT, N_("Selection"), 'S', { A_EXPAND, A_SHRINK, A_MCNEXT, A_MCUP, A_MCDOWN, A_NONE } },
+	{ MENU_EDIT, N_("Delete"), 'D', { A_DELHEAD, A_DELTAIL, A_NONE } },
+	{ MENU_EDIT, N_("Mark"), 'M', { A_MARK, A_JUMPMARK, A_NONE } },
+	{ MENU_EDIT, N_("Indentation"), 'I', { A_AUTOINDENT, A_BSINDENT, A_NONE } },
+	{ MENU_VIEW, N_("Show"), 'H', { A_SHOWTABS, A_GUIDES, A_SHOWEOL, A_SHOWEOF, A_NONE } },
+	{ MENU_VIEW, N_("Highlight"), 'L', { A_SYNTAX, A_CURLINE, A_MATCHBR, A_NONE } },
+	{ MENU_VIEW, N_("Theme"), 'T', { A_THEMESYS, A_THEMELIGHT, A_THEMEDARK, A_NONE } },
+};
+const int menu_ngroups = (int)(sizeof menu_groups / sizeof menu_groups[0]);
+
+int
+menu_group_of(int m, int a)
+{
+	int g, i;
+
+	for(g = 0; g < menu_ngroups; g++)
+		for(i = 0; menu_groups[g].menu == m && menu_groups[g].actions[i] != A_NONE; i++)
+			if(menu_groups[g].actions[i] == a)
+				return g;
+	return -1;
+}
+
+int
+menu_item_is_option(int a)
+{
+	return command_option(a) >= 0 || (a >= A_THEMESYS && a <= A_THEMEDARK);
+}
+
 /* the shortcuts no item shows: other keys for the same commands */
 static const struct {
 	unsigned char mods;
