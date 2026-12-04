@@ -137,7 +137,7 @@ set_left(long left)
 
 	if(left > most)
 		left = most;
-	D->left = left > 0 ? (int)left : 0;
+	D->left = left > 0 ? left : 0;
 }
 
 /* the mouse on the text: a click puts the cursor, a drag selects (and
@@ -323,7 +323,8 @@ draw_editor(int y, int h)
 	struct rowsig *g;
 	char stale;
 	int k, from, to;
-	int row, col, x, w, nd, at, focus, sel, h0, rcol, mk;
+	int row, x, w, nd, at, focus, sel, h0, mk;
+	long col, rcol, gk;	/* columns: billions in a line of gigabytes */
 	rune c;
 
 	focus = ui_focus == ID_EDITOR;
@@ -524,7 +525,7 @@ draw_editor(int y, int h)
 			re = g->re + edit_delta;	/* moved by the edit */
 			nx = g->nx == POS_NONE ? POS_NONE : g->nx + edit_delta;
 		} else if(rs != POS_NONE)
-			re = row_end(rs, &nx);
+			re = row_end_shown(rs, &nx);	/* a long line: its end looked for when idle */
 		else if(!rows_stale && row >= blank0 && blank0 < SIGMAX)
 			break;	/* the rows past the text: as they were */
 		else if(sig_blank > row)
@@ -553,7 +554,7 @@ draw_editor(int y, int h)
 					margin_num(y + row, line, nd);
 				}
 				if(focus && rs != POS_NONE && D->cur >= rs && (nx == POS_NONE || D->cur < nx)) {
-					ui_cx = margin + col_of(rs, D->cur) - D->left;
+					ui_cx = (int)(margin + col_of(rs, D->cur) - D->left);
 					ui_cy = y + row;
 					if(ui_cx >= margin + view_cols || ui_cx < margin)
 						ui_cx = -1;
@@ -599,9 +600,9 @@ draw_editor(int y, int h)
 			long lc;
 
 			i = seek_col(rs, re, D->left, &lc);
-			col = (int)lc;
+			col = lc;
 		}
-		x = margin - D->left + col;
+		x = (int)(margin - D->left + col);
 		if(hl)
 			hl_line(buf_linestart(rs), hs, i);
 		for(; i < re && x < margin + view_cols; i = buf_next(i)) {
@@ -664,16 +665,17 @@ draw_editor(int y, int h)
 		if(x < margin + view_cols)
 			scr_fill(x, y + row, margin + view_cols - 1, y + row, ' ', at);
 		/* the column marked, past the end of the line */
-		k = margin - D->left + rcol;
-		if(rcol >= 0 && k >= x && k < margin + view_cols && at == S_TEXT)
-			scr_put(k, y + row, ' ', S_CURLINE);
+		gk = margin - D->left + rcol;
+		if(rcol >= 0 && gk >= x && gk < margin + view_cols && at == S_TEXT)
+			scr_put((int)gk, y + row, ' ', S_CURLINE);
 		/* a blank line in a block: its guides past its end */
-		for(k = (x - margin + D->left + B->tabsize - 1) / B->tabsize * B->tabsize; k < gind;
-		    k += B->tabsize)
-			if(margin - D->left + k >= x && margin - D->left + k < margin + view_cols)
-				scr_put(margin - D->left + k, y + row, G_GUIDE, hl_style(HL_COMMENT, cl || k == rcol));
+		for(gk = (x - margin + D->left + B->tabsize - 1) / B->tabsize * B->tabsize; gk < gind;
+		    gk += B->tabsize)
+			if(margin - D->left + gk >= x && margin - D->left + gk < margin + view_cols)
+				scr_put((int)(margin - D->left + gk), y + row, G_GUIDE,
+				    hl_style(HL_COMMENT, cl || gk == rcol));
 		if(focus && D->cur >= rs && (nx == POS_NONE || D->cur < nx)) {
-			ui_cx = margin + col_of(rs, D->cur) - D->left;
+			ui_cx = (int)(margin + col_of(rs, D->cur) - D->left);
 			ui_cy = y + row;
 			if(ui_cx >= margin + view_cols || ui_cx < margin)
 				ui_cx = -1;
@@ -719,7 +721,7 @@ found:	/* the cursor in a row not drawn: looked for */
 	if(focus && ui_cy < 0)
 		for(row = 0, g = sig; row < h && row < SIGMAX && g->rs != POS_NONE; row++, g++)
 			if(D->cur >= g->rs && (g->nx == POS_NONE || D->cur < g->nx)) {
-				ui_cx = margin + col_of(g->rs, D->cur) - D->left;
+				ui_cx = (int)(margin + col_of(g->rs, D->cur) - D->left);
 				ui_cy = y + row;
 				if(ui_cx >= margin + view_cols || ui_cx < margin)
 					ui_cx = -1;

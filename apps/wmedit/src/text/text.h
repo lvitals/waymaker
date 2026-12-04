@@ -78,7 +78,8 @@ struct doc {
 	pos_t cur, anchor;	/* anchor POS_NONE: no selection */
 	pos_t mark;		/* the saved cursor position (Alt+M, Alt+J) */
 	pos_t top;		/* the start of the first row shown */
-	int left, pref;		/* the first column shown; the column of Up and Down */
+	long left, pref;	/* the first column shown; the column of Up and Down
+				   (long: a line of gigabytes has billions) */
 	char wrap, overtype, autoindent, showtabs, showeol, showeof;
 	char linenums;		/* the line numbers shown, and counted */
 	char relnums;		/* relative to the line of the cursor */
@@ -145,17 +146,24 @@ int text_start(int argc, char **argv);
 /* --- the view: rows and columns (rows.c) --------------------------------- */
 
 extern int view_cols, view_rows;	/* of the text shown */
-int charw(pos_t i, int col);	/* the columns of the character at i, at column col */
+int charw(pos_t i, long col);	/* the columns of the character at i, at column col */
 /* the end of the row from rs (its text), and the start of the next */
 pos_t row_end(pos_t rs, pos_t *next);
+/* as shown: a line's end looked for in a bounded scan (POS_NONE: not yet,
+ * rows_partial its line, rows_step goes on looking when idle: 1 while not
+ * done, rows_stale set when done) */
+pos_t row_end_shown(pos_t rs, pos_t *next);
+pos_t line_end_shown(pos_t ls);
+extern pos_t rows_partial;
+int rows_step(void);
 pos_t row_start(pos_t off);
 pos_t row_prev(pos_t rs);	/* POS_NONE: none */
 pos_t row_next(pos_t rs);
-int col_of(pos_t rs, pos_t off);	/* the column of off in the row from rs */
+long col_of(pos_t rs, pos_t off);	/* the column of off in the row from rs */
 /* the first character of the line from ls that ends past column x: its
  * column at *col (without Word Wrap) */
 pos_t seek_col(pos_t ls, pos_t re, long x, long *col);
-pos_t at_col(pos_t rs, int x);	/* the offset at column x of the row from rs */
+pos_t at_col(pos_t rs, long x);	/* the offset at column x of the row from rs */
 void rows_forget(void);		/* the checkpoints of a long line: all go */
 void rows_cut(pos_t off);	/* those after off: an edit there */
 void cursor_visible(void);	/* the view moved to show the cursor */

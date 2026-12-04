@@ -469,6 +469,14 @@ invalidate(pos_t off)
 		else if(off < B->ls_hi)
 			B->ls_hi = off;	/* no newline still before off */
 	}
+	if(B->le_hi != POS_NONE) {
+		if(off < B->le_lo)
+			B->le_hi = POS_NONE;
+		else if(off <= B->le_hi) {
+			B->le_hi = off;	/* its end not known now */
+			B->le_end = 0;
+		}
+	}
 }
 
 void
@@ -478,6 +486,7 @@ buf_init(void)
 	B->crlf = (char)file_crlf;
 	B->tabsize = 4;
 	B->ls_hi = POS_NONE;
+	B->le_hi = POS_NONE;
 	B->ln_off = POS_NONE;
 }
 
@@ -652,7 +661,9 @@ detect(void)
 					hist[sp / 2 - 2]++;
 			}
 		}
-		i = buf_lineend(i) + 1;
+		if((i = buf_lineend_near(i, len - i)) == POS_NONE)
+			break;	/* a line past the sample: not read to its end */
+		i++;
 		lines++;
 	}
 	if(tabl + spl == 0)
@@ -1222,6 +1233,14 @@ buf_linestart(pos_t off)
 
 	if(off > B->len)
 		off = B->len;
+	/* no newline back to le_lo (the end of the line known): from there */
+	if(B->le_hi != POS_NONE && off > B->le_lo && off <= B->le_hi &&
+	   !(B->ls_hi != POS_NONE && off >= B->ls_lo && off <= B->ls_hi)) {
+		p = buf_linestart(B->le_lo);
+		if(B->ls_lo == p && B->ls_hi != POS_NONE && B->ls_hi < off)
+			B->ls_hi = off;
+		return p;
+	}
 	if(B->ls_hi != POS_NONE && off >= B->ls_lo) {
 		if(off <= B->ls_hi)
 			return B->ls_lo;
@@ -1236,18 +1255,83 @@ buf_linestart(pos_t off)
 	return p;
 }
 
+/* the end of a long line is kept too, as its start: a line of gigabytes
+ * is read to its end once, not at each row painted */
 pos_t
 buf_lineend(pos_t off)
 {
-	const char *p, *q;
-	pos_t n;
+	return buf_lineend_upto(off, POS_NONE);
+}
 
-	while((n = span(off, &p)) > 0) {
+/* the end of the line of off, looked for in at most max bytes more than
+ * known: POS_NONE when not found yet (how far it was looked is kept, the
+ * next call goes on from there) */
+pos_t
+buf_lineend_upto(pos_t off, pos_t max)
+{
+	const char *p, *q;
+	pos_t n, from = off, e = B->len, stop;
+
+	if(B->le_hi != POS_NONE && off >= B->le_lo && off <= B->le_hi) {
+		if(B->le_end)
+			return B->le_hi;
+		from = B->le_lo;
+		off = B->le_hi;
+	}
+	stop = max == POS_NONE || B->len - off <= max ? B->len : off + max;
+	while(off < stop && (n = span(off, &p)) > 0) {
+		if(n > stop - off)
+			n = stop - off;
+		if((q = memchr(p, '\n', (size_t)n)) != 0) {
+			e = off + (pos_t)(q - p);
+			break;
+		}
+		off += n;
+	}
+	if(e == B->len && stop < B->len) {	/* not yet */
+		B->le_lo = from;
+		B->le_hi = off;
+		B->le_end = 0;
+		return POS_NONE;
+	}
+	B->le_lo = from;
+	B->le_hi = e;
+	B->le_end = 1;
+	/* the start known before from: no newline up to the end either */
+	if(B->ls_hi != POS_NONE && from >= B->ls_lo && from <= B->ls_hi && e > B->ls_hi)
+		B->ls_hi = e;
+	return e;
+}
+
+/* the start (end) of the line of off when it is at most max bytes away;
+ * POS_NONE when farther: a long line is not read to its ends */
+pos_t
+buf_linestart_near(pos_t off, pos_t max)
+{
+	pos_t lim, p;
+
+	if(off > B->len)
+		off = B->len;
+	lim = off > max ? off - max : 0;
+	if((p = scan_back(off, lim)) != POS_NONE)
+		return p;
+	return lim == 0 ? 0 : POS_NONE;
+}
+
+pos_t
+buf_lineend_near(pos_t off, pos_t max)
+{
+	const char *p, *q;
+	pos_t n, end = B->len - off > max ? off + max : B->len;
+
+	while(off < end && (n = span(off, &p)) > 0) {
+		if(n > end - off)
+			n = end - off;
 		if((q = memchr(p, '\n', (size_t)n)) != 0)
 			return off + (pos_t)(q - p);
 		off += n;
 	}
-	return B->len;
+	return end == B->len ? B->len : POS_NONE;
 }
 
 pos_t

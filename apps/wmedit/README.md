@@ -40,8 +40,12 @@ wmed main.c                 # in the terminal
 
 ## What it does
 
-- Text of any size: a piece table (undo by pieces); a large file is mapped,
-  not read, its lines counted when idle.
+- Text of any size: a piece tree (a balanced tree of pieces, each node with
+  the bytes and newlines under it; undo by pieces); a large file is mapped,
+  not read, its lines counted when idle; only the rows on the screen are
+  laid out. A line of gigabytes too (a file with no newline): its end is
+  looked for in steps when idle, a column far in it is its byte, Word Wrap
+  breaks it in 64 KB blocks.
 - 158 languages highlighted; line numbers (relative too), the current
   line, matching brackets, indent guides, tabs, line ends, a ruler, word
   wrap.

@@ -113,7 +113,7 @@ match_update(void)
 	struct mdef defs[80];
 	const struct syn *sy = syns[D->lang < nsyns ? D->lang : 0];
 	const char *const *b;
-	pos_t lo, hi, len = buf_len(), n, i, ls;
+	pos_t lo, hi, len = buf_len(), n, i, ls, e;
 	int nd = 0, ntk = 0, k, j, d, st, nocase = (sy->flags & F_NOCASE) != 0, me = -1, wl, lex;
 	struct mtok *t, *u;
 	char *nt;
@@ -147,10 +147,17 @@ match_update(void)
 		}
 	}
 	/* the text around the cursor, lexed from a line start (state 0) */
-	lo = buf_linestart(D->cur > MATCH_SPAN ? D->cur - MATCH_SPAN : 0);
-	hi = buf_lineend(len - D->cur > MATCH_SPAN ? D->cur + MATCH_SPAN : len);
-	if(hi < len)
-		hi++;
+	lo = D->cur > MATCH_SPAN ? D->cur - MATCH_SPAN : 0;
+	hi = len - D->cur > MATCH_SPAN ? D->cur + MATCH_SPAN : len;
+	/* to the starts and ends of their lines, unless a line is long: then
+	 * the window alone (a line of gigabytes is not read whole) */
+	if(lo > 0 && (e = buf_linestart_near(lo, MATCH_SPAN)) != POS_NONE)
+		lo = e;
+	if(hi < len && (e = buf_lineend_near(hi, MATCH_SPAN)) != POS_NONE) {
+		hi = e;
+		if(hi < len)
+			hi++;
+	}
 	n = hi - lo;
 	if(n == 0)
 		return;

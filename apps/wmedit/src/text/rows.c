@@ -9,22 +9,76 @@ int view_cols = 80, view_rows = 20;	/* of the text shown, as the mode laid it ou
 
 /* the columns of the character at i, at column col */
 int
-charw(pos_t i, int col)
+charw(pos_t i, long col)
 {
 	rune c = buf_char(i);
 
 	if(c == '\t')
-		return B->tabsize - col % B->tabsize;
+		return (int)(B->tabsize - col % B->tabsize);
 	if(c < ' ' || c == 127)
 		return 1;
 	return cwidth(c);
+}
+
+/* With Word Wrap, a line longer than WRAP_BLOCK wraps in blocks of it:
+ * a row starts at each, so the rows near any place of a line of gigabytes
+ * are found from the block it is in, not from the start of the line */
+#define WRAP_BLOCK	((pos_t)65536)
+
+/* What is shown looks for the end of a line in SHOWN_SCAN bytes at most:
+ * a line longer is shown from its first SHOWN_SCAN bytes (as much as fits)
+ * while its end is looked for in steps when idle (rows_partial, rows_step):
+ * a file of one line of gigabytes is not read whole before it is shown */
+#define SHOWN_SCAN	((pos_t)1 << 20)
+#define STEP_SCAN	((pos_t)16 << 20)	/* a step: short, the keys answered between */
+pos_t rows_partial = POS_NONE;
+
+pos_t
+line_end_shown(pos_t ls)
+{
+	pos_t e = buf_lineend_upto(ls, SHOWN_SCAN);
+
+	if(e == POS_NONE)
+		rows_partial = ls;
+	return e;
+}
+
+int
+rows_step(void)
+{
+	pos_t ls = rows_partial;
+
+	if(ls == POS_NONE || !docs || ls > buf_len()) {
+		rows_partial = POS_NONE;
+		return 0;
+	}
+	if(buf_lineend_upto(ls, STEP_SCAN) == POS_NONE)
+		return 1;
+	rows_partial = POS_NONE;
+	rows_stale = 1;
+	return 0;
+}
+
+pos_t
+row_end_shown(pos_t rs, pos_t *next)
+{
+	pos_t e, len = buf_len();
+
+	if(D->wrap)
+		return row_end(rs, next);
+	if((e = line_end_shown(rs)) == POS_NONE) {
+		*next = POS_NONE;	/* the rows after it: when its end is known */
+		return len - rs > SHOWN_SCAN ? rs + SHOWN_SCAN : len;
+	}
+	*next = e < len ? e + 1 : POS_NONE;
+	return e;
 }
 
 /* the end of the row from rs (its text), and the start of the next */
 pos_t
 row_end(pos_t rs, pos_t *next)
 {
-	pos_t i = rs, len = buf_len(), brk = POS_NONE;
+	pos_t i = rs, len = buf_len(), brk = POS_NONE, ls, lim;
 	int col = 0, w, c;
 
 	if(!D->wrap) {
@@ -32,7 +86,13 @@ row_end(pos_t rs, pos_t *next)
 		*next = i < len ? i + 1 : POS_NONE;
 		return i;
 	}
+	ls = buf_linestart(rs);
+	lim = ls + ((rs - ls) / WRAP_BLOCK + 1) * WRAP_BLOCK;
 	while(i < len) {
+		if(i >= lim) {	/* a row starts at each block of a long line */
+			*next = i;
+			return i;
+		}
 		c = BCH(i);
 		if(c == '\n') {
 			*next = i + 1;
@@ -60,6 +120,22 @@ row_end(pos_t rs, pos_t *next)
  * start of the line: moving along a line of any length is fast.  An edit
  * cuts those after it; an undo all of them. */
 #define CKSTEP		((pos_t)16384)
+/* farther than COUNT_FAR from a checkpoint, a line's columns are its bytes
+ * (as row_width has them): a column of a line of gigabytes is not counted
+ * from its start; the last CKSTEP before the place are counted */
+#define COUNT_FAR	((pos_t)16 << 20)
+
+/* a jump by bytes, from i (at column *col) toward off: to a character's start */
+static void
+ck_jump(pos_t *i, long *col, pos_t off)
+{
+	pos_t j = off - CKSTEP;
+
+	while(j > *i && (BCH(j) & 0xC0) == 0x80)
+		j--;
+	*col += (long)(j - *i);
+	*i = j;
+}
 static struct {
 	struct buf *b;
 	pos_t ls;
@@ -155,13 +231,16 @@ ck_find(int by, pos_t v, pos_t *off, long *col)
 pos_t
 row_start(pos_t off)
 {
-	pos_t rs = buf_linestart(off), nx;
+	pos_t rs = buf_linestart(off), nx, b;
 	long c;
 
 	if(!D->wrap)
 		return rs;
 	ck_line(rs);
+	b = rs + (off - rs) / WRAP_BLOCK * WRAP_BLOCK;	/* a row starts there */
 	ck_find(0, off, &rs, &c);
+	if(b > rs)
+		rs = b;
 	for(;;) {
 		row_end(rs, &nx);
 		if(nx == POS_NONE || off < nx)
@@ -186,7 +265,7 @@ row_next(pos_t rs)
 	return nx;
 }
 
-int
+long
 col_of(pos_t rs, pos_t off)
 {
 	pos_t i = rs, n;
@@ -198,8 +277,14 @@ col_of(pos_t rs, pos_t off)
 		ck_line(rs);
 		ck_find(0, off, &i, &col);
 	}
+	if(off - i > COUNT_FAR) {
+		ck_jump(&i, &col, off);
+		if(!D->wrap)
+			ck_add(i, col);
+	}
 	while(i < off) {
-		if((n = buf_plain(i, off)) > 0) {	/* a column a byte */
+		/* a column a byte; in steps, a checkpoint after each */
+		if((n = buf_plain(i, off - i > CKSTEP ? i + CKSTEP : off)) > 0) {
 			i += n;
 			col += (long)n;
 		} else {
@@ -209,7 +294,7 @@ col_of(pos_t rs, pos_t off)
 		if(!D->wrap)
 			ck_add(i, col);
 	}
-	return (int)col;
+	return col;
 }
 
 /* the first character of the line from ls that ends past column x: its
@@ -222,8 +307,12 @@ seek_col(pos_t ls, pos_t re, long x, long *col)
 
 	ck_line(ls);
 	ck_find(1, (pos_t)x, &i, col);
+	if(x - *col > (long)COUNT_FAR && re - i > COUNT_FAR) {
+		ck_jump(&i, col, re - i > (pos_t)(x - *col) ? i + (pos_t)(x - *col) : re);
+		ck_add(i, *col);
+	}
 	while(i < re) {
-		if((n = buf_plain(i, re)) > 0) {
+		if((n = buf_plain(i, re - i > CKSTEP ? i + CKSTEP : re)) > 0) {
 			if(*col + (long)n > x)
 				n = (pos_t)(x - *col);
 			i += n;
@@ -244,7 +333,7 @@ seek_col(pos_t ls, pos_t re, long x, long *col)
 
 /* the offset at column x of the row from rs */
 pos_t
-at_col(pos_t rs, int x)
+at_col(pos_t rs, long x)
 {
 	pos_t re, nx, i;
 	int col = 0, w;
@@ -270,7 +359,8 @@ void
 cursor_visible(void)
 {
 	pos_t rs = row_start(D->cur), r, p, d;
-	int n, col;
+	long col;
+	int n;
 
 	if(rs < D->top)
 		D->top = rs;
@@ -341,7 +431,10 @@ widest_row(int n)
 	int k;
 
 	for(k = 0; k < n && rs <= len; k++) {
-		re = buf_lineend(rs);
+		if((re = line_end_shown(rs)) == POS_NONE) {	/* long: its bytes so far */
+			w = (long)(B->le_hi - rs) + 1;
+			return w > max ? w : max;
+		}
 		if((w = row_width(rs, re) + 1) > max)
 			max = w;
 		if(re >= len)
@@ -363,7 +456,7 @@ bar_lines(void)
 void
 bar_measure(pos_t *pos, pos_t *total, pos_t *shown)
 {
-	pos_t e;
+	pos_t e, re, nx;
 	int k;
 
 	if(bar_lines()) {
@@ -374,8 +467,13 @@ bar_measure(pos_t *pos, pos_t *total, pos_t *shown)
 	}
 	*pos = D->top;
 	*total = buf_len();
-	for(e = D->top, k = 0; k < view_rows && e != POS_NONE && e < buf_len(); k++)
-		e = row_next(e);	/* the bytes of the rows shown */
+	for(e = D->top, k = 0; k < view_rows && e != POS_NONE && e < buf_len(); k++) {
+		re = row_end_shown(e, &nx);	/* the bytes of the rows shown */
+		if((e = nx) == POS_NONE)
+			e = re;		/* the last, or a long line's shown part */
+		if(nx == POS_NONE)
+			break;
+	}
 	*shown = (e == POS_NONE || e > buf_len() ? buf_len() : e) - D->top;
 	if(*shown == 0)
 		*shown = 1;

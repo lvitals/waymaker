@@ -39,6 +39,7 @@ struct EditView {
 
 	Bool focused, cursorOn;
 	WMHandlerID blinkTimer, dragTimer;
+	WMHandlerID stepping;	/* a long line's end looked for, a step each idle */
 	unsigned long lastClick;
 	int clicks, clickX, clickY;
 	Bool dragging;
@@ -224,7 +225,7 @@ static void setLeft(EditView *ev, long left)
 
 	if (left > most)
 		left = most;
-	D->left = left > 0 ? (int)left : 0;
+	D->left = left > 0 ? left : 0;
 	EVUpdate(ev);
 }
 
@@ -299,7 +300,7 @@ static void paintRowText(Row *r, int pass, pos_t from, long col0)
 
 	for (i = from; i < r->re && (x = colX(ev, col)) < r->width; i = buf_next(i)) {
 		c = buf_char(i);
-		w = charw(i, (int)col);
+		w = charw(i, col);
 		mk = D->nmc ? mc_at(i) : 0;
 		sel = (i >= r->s1 && i < r->s2) || mk == 1;
 		bg = sel ? (ev->focused ? ev->selection : ev->selblur) : in_match(i) ? ev->selblur : NULL;
@@ -430,6 +431,8 @@ static void paintRow(Row *r, pos_t line)
 		paintCursor(r, D->cur, True);
 }
 
+static void stepRows(void *data);
+
 static void paintArea(WMView *view, WMPainter *p, void *data)
 {
 	EditView *ev = data;
@@ -469,7 +472,7 @@ static void paintArea(WMView *view, WMPainter *p, void *data)
 	line = nm.known ? nm.top : 0;
 	for (row = 0; row <= view_rows && rs != POS_NONE; row++) {
 		r.rs = rs;
-		r.re = row_end(rs, &r.nx);
+		r.re = row_end_shown(rs, &r.nx);
 		r.y = row * ev->ch;
 		r.curline = D->curline && buf_linestart(rs) == buf_linestart(D->cur);
 		paintRow(&r, line);
@@ -479,6 +482,21 @@ static void paintArea(WMView *view, WMPainter *p, void *data)
 	}
 	rows_stale = 0;
 	edit_low = POS_NONE;
+	if (rows_partial != POS_NONE && ev->stepping == NULL)
+		ev->stepping = WMAddIdleHandler(stepRows, ev);
+}
+
+/* the end of a long line shown, looked for a step at a time: the rows
+ * after it and the horizontal scroller when found */
+static void stepRows(void *data)
+{
+	EditView *ev = data;
+
+	ev->stepping = NULL;
+	if (rows_step())
+		ev->stepping = WMAddIdleHandler(stepRows, ev);
+	else
+		EVUpdate(ev);
 }
 
 static void paintBackground(WMView *view, WMPainter *p, void *data)
@@ -596,7 +614,7 @@ static pos_t offsetAt(EditView *ev, int x, int y)
 	col = (x - ev->textX + ev->cw / 2) / ev->cw + D->left;
 	if (x < ev->textX)
 		col = D->left;
-	return at_col(rs, col < 0 ? 0 : (int)col);
+	return at_col(rs, col < 0 ? 0 : col);
 }
 
 /* the selection dragged on past an edge: the text scrolls under it */
@@ -871,6 +889,8 @@ static void handleDestroy(WMEvent *e, void *data)
 		return;
 	if (ev->blinkTimer)
 		WMDeleteTimerHandler(ev->blinkTimer);
+	if (ev->stepping)
+		WMDeleteIdleHandler(ev->stepping);
 	if (ev->dragTimer)
 		WMDeleteTimerHandler(ev->dragTimer);
 	WMRemoveNotificationObserver(ev);

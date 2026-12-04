@@ -643,6 +643,75 @@ static void testTreeIgnored(const char *dir)
 	tree_free(&t);
 }
 
+/* a file of one line of 40 MB (no newline): its ends found in bounded
+ * steps, the columns far in it, the rows with Word Wrap from the block a
+ * place is in, the brackets around the cursor: none reads the line whole */
+static void testLongLine(const char *dir)
+{
+	char path[PATH_MAX_];
+	pos_t len = (pos_t)40 << 20, e, nx, rs;
+	FILE *f;
+	char *chunk;
+	int i, steps;
+
+	path_join(path, dir, "long.txt");
+	if ((f = fopen(path, "w")) == NULL || (chunk = malloc(1 << 20)) == NULL)
+		return;
+	for (i = 0; i < 1 << 20; i++)
+		chunk[i] = (char)('a' + i % 26);
+	chunk[100] = '(';
+	for (i = 0; i < 40; i++)
+		fwrite(chunk, 1, 1 << 20, f);
+	fclose(f);
+	free(chunk);
+	while (docs)
+		doc_close();
+	CHECK(doc_open(path));
+	CHECK(buf_len() == len);
+	D->wrap = 0;
+	/* bounded: not found within 1 MB */
+	CHECK(buf_lineend_near(0, (pos_t)1 << 20) == POS_NONE);
+	CHECK(buf_linestart_near(len, (pos_t)1 << 20) == POS_NONE);
+	/* as shown: its first part, its end looked for in steps */
+	rows_partial = POS_NONE;
+	e = row_end_shown(0, &nx);
+	CHECK(nx == POS_NONE && e > 0 && e < len);
+	CHECK(rows_partial == 0);
+	rows_stale = 0;
+	for (steps = 0; rows_step(); steps++)
+		;
+	CHECK(rows_partial == POS_NONE && rows_stale);
+	CHECK(steps < 10);
+	CHECK(buf_lineend(0) == len);
+	CHECK(buf_linestart(len) == 0);	/* learnt from the end found */
+	/* the column at its end: its bytes (all ASCII here: exact) */
+	CHECK(col_of(0, len) == (int)len);
+	CHECK(col_of(0, len - 7) == (int)(len - 7));
+	/* an edit far in it: its end known again by the step after it */
+	D->cur = len - 3;
+	text_type('x');
+	CHECK(buf_len() == len + 1);
+	CHECK(buf_lineend(0) == len + 1);
+	cmd_undo(0);
+	CHECK(buf_len() == len);
+	/* brackets: the window around the cursor alone */
+	D->cur = 100;
+	match_update();
+	D->cur = len / 2;
+	match_update();
+	/* Word Wrap: a row starts at each 64 KB block of it */
+	D->wrap = 1;
+	view_cols = 80;
+	rs = row_start(len - 10);
+	CHECK(rs >= len - 65536 && rs <= len - 10);
+	rs = row_start((pos_t)3 * 65536 + 5);
+	CHECK(rs == (pos_t)3 * 65536);
+	CHECK(row_start((pos_t)3 * 65536 - 1) < (pos_t)3 * 65536);
+	D->wrap = 0;
+	doc_close();
+	unlink(path);
+}
+
 int main(void)
 {
 	char dir[] = "/tmp/wmedit-text-XXXXXX", cfg[64];
@@ -667,6 +736,7 @@ int main(void)
 	testTree(dir);
 	testProjectFolder(dir);
 	testTreeIgnored(dir);
+	testLongLine(dir);
 	printf("%-30s %d checks, %d failed\n", __FILE__, checks, failed);
 	return failed != 0;
 }

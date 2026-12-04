@@ -207,7 +207,7 @@ void
 mc_vertical(int dir)
 {
 	pos_t rs, r;
-	int col;
+	long col;
 
 	if(docs == 0)
 		return;

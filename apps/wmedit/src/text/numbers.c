@@ -74,6 +74,8 @@ line_number(pos_t n, char *t)
 	return udec(t, (pos_t)(d < 0 ? -d : d));
 }
 
+#define COUNT_MAX	((pos_t)16 << 20)	/* the characters counted at most for a column */
+
 int
 cursor_place(char *out)
 {
@@ -85,8 +87,11 @@ cursor_place(char *out)
 
 	/* the column, in characters: from where it was last on the same
 	   line, if the text did not change */
-	if(cb == B && cls == ls && cgen == edit_gen)
+	if(cb == B && cls == ls && cgen == edit_gen &&
+	   (D->cur >= coff ? D->cur - coff : coff - D->cur) < D->cur - ls)
 		col = D->cur >= coff ? ccol + buf_chars(coff, D->cur) : ccol - buf_chars(D->cur, coff);
+	else if(D->cur - ls > COUNT_MAX)
+		col = D->cur - ls;	/* far in a line of gigabytes: its bytes (not counted) */
 	else
 		col = buf_chars(ls, D->cur);
 	cb = B;

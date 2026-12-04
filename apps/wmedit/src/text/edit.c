@@ -212,7 +212,7 @@ indent(int dir)
 
 	if(dir > 0 && buf_linestart(s1) == buf_linestart(s2)) {
 		ls = buf_linestart(s1);
-		cc = col_of(ls, s1);
+		cc = (int)(col_of(ls, s1) % B->tabsize);	/* where in its tab stop (a column may be billions) */
 		n = B->tabs ? (s[0] = '\t', 1) : make_indent(cc, B->tabsize - cc % B->tabsize, s, 16);
 		write_text(s, n, 0);
 		return;

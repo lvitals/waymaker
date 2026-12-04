@@ -57,9 +57,9 @@ lex(pos_t a, pos_t b, int st, int keep)
 static int
 lex_line_state(pos_t ls, int st)
 {
-	pos_t e = buf_lineend(ls);
+	pos_t e = buf_lineend_near(ls, LEX_MAX);
 
-	return lex(ls, e - ls > LEX_MAX ? ls + LEX_MAX : e, st, 0);
+	return lex(ls, e == POS_NONE ? ls + LEX_MAX : e, st, 0);
 }
 
 /* the states of the lines shown, from a window of text before the top:
@@ -94,7 +94,9 @@ hl_prepare(int h)
 		if(ls >= len)
 			break;
 		st = lex_line_state(ls, st);
-		ls = buf_lineend(ls) + 1;
+		if((a = line_end_shown(ls)) == POS_NONE)
+			break;	/* a long line: the rows after it not shown yet */
+		ls = a + 1;
 	}
 	hls.n = k + 1;
 	return 1;
@@ -125,11 +127,11 @@ hl_line(pos_t ls, int st, pos_t i)
 	if(lx.buf == B && lx.gen == edit_gen && lx.lang == D->lang && lx.ls == ls &&
 	   lx.st == st && i >= lx.a && (i < lx.b || lx.b == lx.a))
 		return;
-	e = buf_lineend(ls);
+	e = buf_lineend_near(ls, LEX_MAX);
 	a = ls;
-	if(e - ls > LEX_MAX) {	/* a long line: a window of it */
+	if(e == POS_NONE) {	/* a long line: a window of it (its end not read) */
 		a = i - ls > 4096 ? i - 4096 : ls;
-		if(e - a > LEX_MAX)
+		if((e = buf_lineend_near(a, LEX_MAX)) == POS_NONE)
 			e = a + LEX_MAX;
 	}
 	lex(a, e, st, 1);

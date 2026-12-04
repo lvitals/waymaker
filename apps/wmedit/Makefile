@@ -111,7 +111,7 @@ WINGS_OBJS = src/wings/actions.o src/wings/app.o src/wings/complete.o \
 	src/wings/finder.o src/wings/icons.o src/wings/menus.o \
 	src/wings/prefs.o src/wings/previewview.o src/wings/sidebar.o src/wings/statusbar.o
 WINGS_HEADERS = src/wings/wmedit.h src/wings/editview.h src/wings/previewview.h \
-	src/text/text.h src/text/project.h
+	src/text/text.h src/text/project.h src/core/buf.h src/core/utf8.h src/lang/lang.h
 
 # the translations (po/<language>.po), a table made by libwings' po2c
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po

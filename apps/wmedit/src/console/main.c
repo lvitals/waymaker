@@ -340,6 +340,17 @@ main(int argc, char **argv)
 				continue;
 			}
 		}
+		/* idle: the end of a long line shown looked for a step at a
+		   time, then the rows after it drawn */
+		if(rows_partial != POS_NONE) {
+			while(!term_keyready() && rows_step())
+				;
+			if(!term_keyready()) {
+				ui_again = 1;
+				key = K_NONE;
+				continue;
+			}
+		}
 		/* idle: the lines counted a slice at a time; drawn again every
 		   so often (the numbers, the progress), and when all are */
 		if(docs && D->linenums && !buf_lines_known()) {

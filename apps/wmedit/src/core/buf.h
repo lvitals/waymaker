@@ -52,6 +52,10 @@ struct buf {
 	pos_t cs, cl;		/* bytes, where it starts, its length */
 	pos_t ls_lo, ls_hi;	/* a line start, and how far no newline
 				   follows it (ls_hi POS_NONE: none known) */
+	pos_t le_lo, le_hi;	/* no newline in [le_lo, le_hi) (le_hi
+				   POS_NONE: none known), and le_hi the end
+				   of that line when le_end */
+	char le_end;
 	pos_t ln_off, ln_no;	/* a known line: its start, its number */
 	long dlines;		/* the newlines the last edit added; DL_MANY:
 				   too many to count */
@@ -112,6 +116,12 @@ pos_t buf_word(pos_t off, int dir);	/* Ctrl+Left/Right */
 
 pos_t buf_linestart(pos_t off);
 pos_t buf_lineend(pos_t off);	/* at its newline */
+/* the same within max bytes of off, else POS_NONE (a long line not read whole) */
+pos_t buf_linestart_near(pos_t off, pos_t max);
+pos_t buf_lineend_near(pos_t off, pos_t max);
+/* the line end looked for in max bytes more than known before: POS_NONE
+ * when not yet (call again to go on: a long line read in steps) */
+pos_t buf_lineend_upto(pos_t off, pos_t max);
 /* the newlines of [a, b), up to max: what is read is only that range */
 pos_t buf_count(pos_t a, pos_t b, pos_t max);
 /* The line numbers: counted (once) from the start of the text */
