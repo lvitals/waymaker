@@ -91,7 +91,12 @@
 #define GREETER_PROGRAM "wdm-greeter"
 #define GREETER_PLACEHOLDER "%g"
 #define NESTED_SERVICE_FALLBACK "login"
-#define NESTED_ONLY_YOU "In a nested test only you can sign in. Other accounts sign in at the real login screen."	/* translated by the login screen */
+/*
+ * wdm --nested (make run) runs as you, not root: PAM checks no other
+ * account's password, and no session starts as another user. Said so,
+ * not as if the account were wrong: it signs in at the real screen.
+ */
+#define NESTED_ONLY_YOU "This test login screen runs without administrator rights: only your account signs in here. The system's other accounts sign in at the computer's login screen."	/* translated by the login screen */
 #define PAM_DIR "/etc/pam.d"
 
 int wdm_debugging;

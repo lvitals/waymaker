@@ -93,6 +93,8 @@
 #define FRAME_MS 16	/* a frame of the animations */
 #define OTHERS_LATE_MS 2000	/* the other monitors' backgrounds at the latest after this */
 #define PANEL_FADE_MS 240	/* the list and the password: one fades into the other */
+#define BACK_FADE_MS 450	/* another person's background: it fades in over the one before */
+#define THEME_FADE_MS 360	/* another person's theme: the panels fade out, and in again in its colors */
 #define PANEL_RISE 18	/* the panel coming rises this much as it appears */
 #define KEYBOARD_SLIDE_MS 260	/* the screen keyboard slides up from the bottom, and down */
 #define AVATAR_SIZE 56	/* in the list */
@@ -173,15 +175,27 @@ static const char *const methodKeys[] = { "EnablePasswordAuthentication", "Enabl
 static const char *const methodTitles[] = { N_("Password"), N_("Fingerprint"), N_("Smart Card") };
 #define NMETHODS ((int)(sizeof(methods) / sizeof(methods[0])))
 
+/* a window of the background (the login's, another monitor's): its picture at its size */
+typedef struct {
+	WMFrame *frame;
+	WMPixmap *now;	/* of backTexture */
+	WMPixmap *before;	/* of the person before, fading out under now (backT < 1) */
+	unsigned w, h;
+	unsigned gen;	/* the backGen now was made for */
+} Back;
+
 static struct {
 	Mode mode;
 	WMScreen *scr;
 	WMWindow *win;
 	WMFrame *back;
-	WMPixmap *backPixmap;
 	WMPropList *backTexture;
-	unsigned backW, backH;
+	unsigned backGen;	/* backTexture's: made again in each window when it changes */
+	double backT;	/* the fade from the background before to backTexture's: 0 ... 1 done */
 	WMPropList *theme;	/* the person's (users/NAME/Theme), worn over our own WMGLOBAL; NULL: ours */
+	WMPropList *nextTheme;	/* fading to it: worn when the panels are out of sight */
+	Bool themeWaits;	/* nextTheme is to be worn (it may be NULL: ours) */
+	double themeOut;	/* how far the panels and the bar faded out for another theme: 0 ... 1 */
 
 	/* the top bar */
 	WMFrame *bar;
@@ -233,6 +247,8 @@ static struct {
 #define MAX_OTHERS 16
 	WMWindow *others[MAX_OTHERS];
 	int otherOutput[MAX_OTHERS], nothers, loginOutput;
+	Back backs[1 + MAX_OTHERS];	/* [0]: the login's, then the other monitors' */
+	int nbacks;
 	double keyboardT;	/* how much of the keyboard is up: 0 hidden ... 1 all of it */
 	double keyboardFrom, keyboardTo;
 	WMFrame *current, *leaving;	/* the panel shown, the one fading out */
@@ -454,6 +470,9 @@ static WMPropList *userShared(const char *user, const char *file)
 	return pl;
 }
 
+static void fadeBackground(void);
+static void fadeTheme(WMPropList *theme);
+
 static WMPropList *userBackground(const char *user)
 {
 	return userShared(user, WDM_USER_BACKGROUND);
@@ -483,9 +502,8 @@ static void chooseBackground(const char *user)
 	if (g.backTexture)
 		WMReleasePropList(g.backTexture);
 	g.backTexture = texture;
-	g.backW = g.backH = 0;	/* drawn again */
-	if (g.back)
-		WMRedisplayWidget(g.back);
+	g.backGen++;
+	fadeBackground();
 }
 
 /*
@@ -520,6 +538,33 @@ static WMPropList *largerText(WMPropList *theme)
  * who logged in last. Someone without a theme of their own: the default
  * one, as their desktop has it.
  */
+/* the theme worn now (taken: released with the next one), its colors and fonts on every widget */
+static void wearTheme(WMPropList *theme)
+{
+	WMPropList *larger;
+
+	if (g.theme)
+		WMReleasePropList(g.theme);
+	g.theme = theme;
+	larger = largerText(theme);
+	WMSetUDGlobalOverrides(WMGetStandardUserDefaults(), larger);
+	WMReleasePropList(larger);
+	if (g.scr)
+		WMReloadWidgetTheme(g.scr);	/* the colors, the fonts; the language chosen here stays */
+	if (g.field)
+		showEye();	/* the eye in the new ink */
+}
+
+static Bool sameTheme(WMPropList *a, WMPropList *b)
+{
+	return a == b || (a && b && WMIsPropListEqualTo(a, b));
+}
+
+/*
+ * Another person's theme: the panels fade out in the colors they have and
+ * in again in the new ones, the theme worn while they are out of sight.
+ * The first one (before anything is drawn) at once.
+ */
 static void chooseTheme(const char *user)
 {
 	static Bool worn;	/* a theme worn already (the first: ours, its text larger) */
@@ -535,25 +580,17 @@ static void chooseTheme(const char *user)
 		WMReleasePropList(theme);
 		theme = NULL;
 	}
-	if (worn && (theme == g.theme || (theme && g.theme && WMIsPropListEqualTo(theme, g.theme)))) {
+	if (!worn) {
+		worn = True;
+		wearTheme(theme);
+		return;
+	}
+	if (sameTheme(theme, g.themeWaits ? g.nextTheme : g.theme)) {
 		if (theme)
 			WMReleasePropList(theme);
 		return;
 	}
-	worn = True;
-	if (g.theme)
-		WMReleasePropList(g.theme);
-	g.theme = theme;
-	{
-		WMPropList *worn = largerText(theme);
-
-		WMSetUDGlobalOverrides(WMGetStandardUserDefaults(), worn);
-		WMReleasePropList(worn);
-	}
-	if (g.scr)
-		WMReloadWidgetTheme(g.scr);	/* the colors, the fonts; the language chosen here stays */
-	if (g.field)
-		showEye();	/* the eye in the new ink */
+	fadeTheme(theme);
 }
 
 /* the person's background, theme and keyboard: the screen as their desktop looks, the keys as they type */
@@ -668,26 +705,52 @@ static RImage *renderBackground(WMPropList *texture, unsigned w, unsigned h)
 	return img;
 }
 
+/*
+ * The picture of a window of the background made, when backTexture changed
+ * or its size did. Another person's: the one before kept (before) while it
+ * fades out under the new one, made before the fade starts (a picture of
+ * megapixels takes its time: not in the time of the fade).
+ */
+static void makeBack(Back *b, unsigned width, unsigned height)
+{
+	RImage *img;
+
+	if (g.backTexture == NULL || (b->now && b->gen == g.backGen && b->w == width && b->h == height))
+		return;
+	if (b->gen != g.backGen && b->now && g.backT < 1) {
+		if (b->before)
+			WMReleasePixmap(b->before);
+		b->before = b->now;
+	} else if (b->now) {
+		WMReleasePixmap(b->now);
+	}
+	b->now = NULL;
+	img = renderBackground(g.backTexture, width, height);
+	b->now = img ? WMCreatePixmapFromRImage(g.scr, img, 0) : NULL;
+	if (img)
+		RReleaseImage(img);
+	b->w = width;
+	b->h = height;
+	b->gen = g.backGen;
+}
+
 static void paintBack(WMView *view, WMPainter *p, void *data)
 {
+	Back *b = data;
 	WMSize size = WMGetViewSize(view);
+	float opacity = WMPainterGetOpacity(p);
 
-	(void)data;
-	if (g.backTexture && (size.width != g.backW || size.height != g.backH || g.backPixmap == NULL)) {
-		RImage *img = renderBackground(g.backTexture, size.width, size.height);
-
-		if (g.backPixmap)
-			WMReleasePixmap(g.backPixmap);
-		g.backPixmap = img ? WMCreatePixmapFromRImage(g.scr, img, 0) : NULL;
-		if (img)
-			RReleaseImage(img);
-		g.backW = size.width;
-		g.backH = size.height;
+	makeBack(b, size.width, size.height);
+	/* the one before under it, the new one over it as opaque as the fade got */
+	if (b->before && g.backT < 1) {
+		WMPaintPixmap(p, b->before, 0, 0);
+		WMPainterSetOpacity(p, opacity * (float)g.backT);
 	}
-	if (g.backPixmap)
-		WMPaintPixmap(p, g.backPixmap, 0, 0);
+	if (b->now)
+		WMPaintPixmap(p, b->now, 0, 0);
 	else
 		WMPaintFillRect(p, WMDarkGrayColor(g.scr), 0, 0, size.width, size.height);
+	WMPainterSetOpacity(p, opacity);
 }
 
 /* --- the people ----------------------------------------------------------------------- */
@@ -1141,6 +1204,121 @@ static void animationStart(Animation *a, int duration, void (*step)(double), voi
 	animationTick(a);
 }
 
+/* --- another person's look: the background and the theme fade ---------------------------- */
+
+static Animation backAnim, themeAnim;
+
+static void backStep(double t)
+{
+	int i;
+
+	g.backT = t;
+	for (i = 0; i < g.nbacks; i++)
+		if (g.backs[i].frame)
+			WMRedisplayWidget(g.backs[i].frame);
+}
+
+static void backDone(void)
+{
+	int i;
+
+	g.backT = 1;
+	for (i = 0; i < g.nbacks; i++)
+		if (g.backs[i].before) {
+			WMReleasePixmap(g.backs[i].before);
+			g.backs[i].before = NULL;
+		}
+}
+
+/*
+ * backTexture changed: in each window of the background the new picture
+ * fades in over the one before. A window that showed nothing yet, or no
+ * window at all yet: at once.
+ */
+static void fadeBackground(void)
+{
+	Bool shown = False;
+	int i;
+
+	animationFinish(&backAnim);
+	for (i = 0; i < g.nbacks; i++)
+		shown = shown || g.backs[i].now;
+	if (!shown) {
+		g.backT = 1;
+		for (i = 0; i < g.nbacks; i++)
+			if (g.backs[i].frame)
+				WMRedisplayWidget(g.backs[i].frame);
+		return;
+	}
+	g.backT = 0;
+	for (i = 0; i < g.nbacks; i++)
+		if (g.backs[i].frame && g.backs[i].now) {
+			WMView *v = WMWidgetView(g.backs[i].frame);
+
+			makeBack(&g.backs[i], WMGetViewSize(v).width, WMGetViewSize(v).height);
+		}
+	animationStart(&backAnim, BACK_FADE_MS, backStep, backDone);
+}
+
+/*
+ * The opacity of the panels and the bar, of the two fades at once: the
+ * panel coming in (panelT) and the one going (1 - panelT), both times what
+ * the fade of another theme leaves (1 - themeOut). Neither ends the other:
+ * a click on a person changes the panel and the theme together.
+ */
+static void showOpacities(void)
+{
+	float look = (float)(1 - g.themeOut);
+
+	if (g.current)
+		WMSetViewOpacity(WMWidgetView(g.current), look * (float)g.panelT);
+	if (g.leaving)
+		WMSetViewOpacity(WMWidgetView(g.leaving), look * (float)(1 - g.panelT));
+	if (g.bar)
+		WMSetViewOpacity(WMWidgetView(g.bar), look);
+}
+
+/* out over the first half, the theme worn there, in again over the second */
+static void themeStep(double t)
+{
+	if (t >= 0.5 && g.themeWaits) {
+		g.themeWaits = False;
+		wearTheme(g.nextTheme);
+		g.nextTheme = NULL;
+	}
+	g.themeOut = t < 0.5 ? 2 * t : 2 - 2 * t;
+	showOpacities();
+}
+
+static void themeDone(void)
+{
+	g.themeOut = 0;
+	showOpacities();
+}
+
+/*
+ * Another person's theme (taken). The panels still going out: the new one
+ * takes the place of the one that was to come, the fade goes on (going
+ * down the list, only the last one is worn); else a fade of its own.
+ */
+static void fadeTheme(WMPropList *theme)
+{
+	if (themeAnim.timer && g.themeWaits) {
+		if (g.nextTheme)
+			WMReleasePropList(g.nextTheme);
+		g.nextTheme = theme;
+		return;
+	}
+	animationFinish(&themeAnim);
+	if (g.current == NULL || !WMWidgetIsMapped(g.current)) {
+		wearTheme(theme);
+		return;
+	}
+	g.nextTheme = theme;
+	g.themeWaits = True;
+	animationStart(&themeAnim, THEME_FADE_MS, themeStep, themeDone);
+}
+
 /* a panel in the middle of what is between the bar and bottom, lower by what it has still to rise */
 static void placePanel(WMFrame *panel, int bottom, int rise)
 {
@@ -1176,9 +1354,7 @@ static void place(void)
 static void panelStep(double t)
 {
 	g.panelT = t;
-	WMSetViewOpacity(WMWidgetView(g.current), (float)t);
-	if (g.leaving)
-		WMSetViewOpacity(WMWidgetView(g.leaving), (float)(1 - t));
+	showOpacities();
 	place();
 }
 
@@ -1189,7 +1365,8 @@ static void panelDone(void)
 		WMSetViewOpacity(WMWidgetView(g.leaving), 1);
 		g.leaving = NULL;
 	}
-	WMSetViewOpacity(WMWidgetView(g.current), 1);
+	g.panelT = 1;
+	showOpacities();
 }
 
 /* the list or the password: the other fades out where it is while this one fades in, rising a little */
@@ -1881,6 +2058,8 @@ static void leaveDone(void)
  */
 static void leaveForSession(void)
 {
+	animationFinish(&themeAnim);
+	animationFinish(&backAnim);
 	animationFinish(&panelAnim);
 	showKeyboard(False);
 	animationStart(&leaveAnim, PANEL_FADE_MS, leaveStep, leaveDone);
@@ -2992,7 +3171,9 @@ static void makeScreen(Bool fullscreen)
 	g.back = WMCreateFrame(g.win);
 	WMSetFrameRelief(g.back, WRFlat);
 	WMSetViewExpandsToParent(WMWidgetView(g.back), 0, 0, 0, 0);
-	WMSetViewPaintProc(WMWidgetView(g.back), paintBack, NULL);
+	g.backs[0].frame = g.back;
+	g.nbacks = 1;
+	WMSetViewPaintProc(WMWidgetView(g.back), paintBack, &g.backs[0]);
 	makeBar();
 	makeListPanel();
 	makeAuthPanel();
@@ -3060,7 +3241,8 @@ static void makeOtherScreens(void)
 		WMSetWindowRefusesKeyboard(w, True);	/* the keys stay on the login, wherever one clicks */
 		f = WMCreateFrame(w);
 		WMSetViewExpandsToParent(WMWidgetView(f), 0, 0, 0, 0);
-		WMSetViewPaintProc(WMWidgetView(f), paintBack, NULL);
+		g.backs[g.nbacks].frame = f;
+		WMSetViewPaintProc(WMWidgetView(f), paintBack, &g.backs[g.nbacks++]);
 		WMRealizeWidget(w);
 		WMMapSubwidgets(w);
 		WMMapWidget(w);

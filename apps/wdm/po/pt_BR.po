@@ -165,8 +165,8 @@ msgstr "Usuário desconhecido"
 msgid "Authentication is not available"
 msgstr "A autenticação não está disponível"
 
-msgid "In a nested test only you can sign in. Other accounts sign in at the real login screen."
-msgstr "Num teste aninhado só você pode entrar. As outras contas entram na tela de login de verdade."
+msgid "This test login screen runs without administrator rights: only your account signs in here. The system's other accounts sign in at the computer's login screen."
+msgstr "Esta tela de login de teste roda sem permissões de administrador: só a sua conta entra aqui. As demais contas do sistema entram pela tela de login do computador."
 
 msgid "User not known to the underlying authentication module"
 msgstr "Usuário desconhecido"
