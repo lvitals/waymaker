@@ -1291,6 +1291,222 @@ static void keyTo(WMMenu *m, unsigned keysym, const char *text)
 	WMFlushScreen(tScreen);
 }
 
+/* WMMenuBar: a click opens a title's menu (again: closes it), the pointer
+ * moving to another title with one open opens that one; Alt and the marked
+ * letter, F10, Left and Right from the keyboard */
+static void testMenuBar(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "menubar");
+	WMMenuBar *bar;
+	WMMenu *file = WMCreateMenu(tScreen, NULL), *edit = WMCreateMenu(tScreen, NULL), *view = WMCreateMenu(tScreen, NULL);
+	WMSize size;
+	WMEvent ev;
+	int editX;
+
+	WMResizeWidget(win, 400, 200);
+	bar = WMCreateMenuBar(win);
+	WMAddMenuItem(file, "Open", pickAction, (void *)(intptr_t)1);
+	WMAddMenuItem(edit, "Undo", pickAction, (void *)(intptr_t)2);
+	WMAddMenuItem(view, "Zoom", pickAction, (void *)(intptr_t)3);
+	WMAddMenuBarMenu(bar, "&File", file);
+	WMAddMenuBarMenu(bar, "&Edit", edit);
+	WMAddMenuBarMenu(bar, "&View", view);
+	size = WMGetWidgetPreferredSize(bar);
+	CHECK(size.width > 0 && size.height > 0);
+	WMResizeWidget(bar, 400, size.height);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	WMFlushScreen(tScreen);
+	CHECK_INT(WMGetMenuBarMenuCount(bar), 3);
+	CHECK(WMGetMenuBarMenuAt(bar, 1) == edit);
+
+	/* the click on the first title: its menu under the bar */
+	tPress(bar, 5, 5, Button1);
+	WMFlushScreen(tScreen);
+	CHECK(WMIsMenuVisible(file));
+	CHECK_INT(WMGetMenuBarOpenMenu(bar), 0);
+	CHECK(WMGetViewScreenPosition(WMGetMenuView(file)).y >=
+	      WMGetViewScreenPosition(WMWidgetView(bar)).y + (int)size.height);
+	/* the pointer moved onto the next title: that menu instead */
+	editX = (int)size.width / 2;
+	tMotion(bar, editX, 5, 0);
+	WMFlushScreen(tScreen);
+	CHECK(!WMIsMenuVisible(file));
+	CHECK(WMIsMenuVisible(edit));
+	CHECK_INT(WMGetMenuBarOpenMenu(bar), 1);
+	/* a click on it again: closed */
+	tPress(bar, editX, 5, Button1);
+	WMFlushScreen(tScreen);
+	CHECK(!WMIsMenuVisible(edit));
+	CHECK_INT(WMGetMenuBarOpenMenu(bar), -1);
+
+	/* the window zoomed: the menu under the bar still, at the bar's height on the screen */
+	WMSetWindowZoom(win, 2.0);
+	WMFlushScreen(tScreen);
+	tPress(bar, 5, 5, Button1);
+	WMFlushScreen(tScreen);
+	CHECK(WMIsMenuVisible(file));
+	CHECK_INT(WMGetViewScreenPosition(WMGetMenuView(file)).y,
+		  WMGetViewScreenPosition(WMWidgetView(bar)).y + 2 * (int)WMWidgetHeight(bar));
+	tPress(bar, 5, 5, Button1);
+	WMFlushScreen(tScreen);
+	CHECK(!WMIsMenuVisible(file));
+	/* a menu opened over a point (a status bar's): its foot there, at any zoom */
+	{
+		WMPoint at = WMGetViewScreenPosition(WMWidgetView(bar));
+
+		at.y += 150;
+		WMPopUpMenuAbove(view, WMWidgetView(bar), at.x, at.y);
+		WMFlushScreen(tScreen);
+		CHECK(WMIsMenuVisible(view));
+		CHECK_INT(WMGetViewScreenPosition(WMGetMenuView(view)).y +
+			  (int)(WMGetMenuSize(view).height * 2), at.y);
+		WMCloseMenu(view);
+		WMSetWindowZoom(win, 1.0);
+		WMPopUpMenuAbove(view, WMWidgetView(bar), at.x, at.y);
+		WMFlushScreen(tScreen);
+		CHECK_INT(WMGetViewScreenPosition(WMGetMenuView(view)).y + (int)WMGetMenuSize(view).height, at.y);
+		WMCloseMenu(view);
+		WMFlushScreen(tScreen);
+	}
+
+	/* Alt+V: View, Right goes round to File, Left back to View */
+	memset(&ev, 0, sizeof(ev));
+	ev.type = KeyPress;
+	ev.keysym = 'v';
+	ev.state = Mod1Mask;
+	CHECK(WMMenuBarHandleKey(bar, &ev));
+	WMFlushScreen(tScreen);
+	CHECK(WMIsMenuVisible(view));
+	keyTo(view, WK_Right, NULL);
+	CHECK(!WMIsMenuVisible(view));
+	CHECK(WMIsMenuVisible(file));
+	keyTo(file, WK_Left, NULL);
+	CHECK(WMIsMenuVisible(view));
+	/* Escape: closed, no title open */
+	keyTo(view, WK_Escape, NULL);
+	CHECK(!WMIsMenuVisible(view));
+	CHECK_INT(WMGetMenuBarOpenMenu(bar), -1);
+	/* a letter with no Alt is not the bar's; F10 opens the first, Enter runs its entry */
+	ev.state = 0;
+	CHECK(!WMMenuBarHandleKey(bar, &ev));
+	ev.keysym = WK_F10;
+	CHECK(WMMenuBarHandleKey(bar, &ev));
+	WMFlushScreen(tScreen);
+	CHECK(WMIsMenuVisible(file));
+	picked = 0;
+	keyTo(file, WK_Return, NULL);
+	waitTimers(400);
+	CHECK_INT(picked, 1);
+	CHECK(!WMIsMenuVisible(file));
+	CHECK_INT(WMGetMenuBarOpenMenu(bar), -1);
+	/* a title turned off: skipped by the keys, not opened by a click */
+	WMSetMenuBarMenuEnabled(bar, 1, False);
+	tPress(bar, editX, 5, Button1);
+	WMFlushScreen(tScreen);
+	CHECK(!WMIsMenuVisible(edit));
+	CHECK(WMMenuBarHandleKey(bar, &ev));
+	keyTo(file, WK_Right, NULL);
+	CHECK(WMIsMenuVisible(view));
+	keyTo(view, WK_Escape, NULL);
+
+	WMDestroyWidget(win);
+	WMDestroyMenu(file);
+	WMDestroyMenu(edit);
+	WMDestroyMenu(view);
+}
+
+/* the dark pixels of a menu shown (its text), closed again */
+static int menuInk(WMMenu *menu, WMWindow *win)
+{
+	WMSurface *s;
+	WMSize size;
+	int x, y, n = 0;
+
+	WMPopUpMenuForKeyboard(menu, WMWidgetView(win), 10, 10);
+	WMFlushScreen(tScreen);
+	s = W_ViewSurface(WMGetMenuView(menu));
+	size = WMGetMenuSize(menu);
+	for (y = 0; y < (int)size.height; y++)
+		for (x = 0; x < (int)size.width; x++)
+			if ((WMHeadlessPixel(s, x, y) & 0xffffff) < 0x404040)
+				n++;
+	WMCloseMenu(menu);
+	WMFlushScreen(tScreen);
+	return n;
+}
+
+/* the letter of an entry (WMSetMenuItemMnemonic): underlined, and with the
+ * menu open that key chooses the entry; a letter of none still goes to the
+ * next entry that starts with it */
+static void testMenuMnemonic(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "mnemonic");
+	WMMenu *menu = WMCreateMenu(tScreen, NULL);
+	WMMenuItem *save, *saveAs, *off;
+
+	WMResizeWidget(win, 300, 200);
+	save = WMAddMenuItem(menu, "Save", pickAction, (void *)(intptr_t)1);
+	saveAs = WMAddMenuItem(menu, "Save As", pickAction, (void *)(intptr_t)2);
+	off = WMAddMenuItem(menu, "Close", pickAction, (void *)(intptr_t)3);
+	WMSetMenuItemMnemonic(save, 0);
+	WMSetMenuItemMnemonic(saveAs, 5);	/* the A */
+	WMSetMenuItemMnemonic(off, 0);
+	WMSetMenuItemEnabled(off, False);
+	CHECK_INT(WMGetMenuItemMnemonic(saveAs), 5);
+	WMSetMenuItemMnemonic(off, 40);	/* past its title: none */
+	CHECK_INT(WMGetMenuItemMnemonic(off), -1);
+	WMSetMenuItemMnemonic(off, 0);
+	WMRealizeWidget(win);
+	WMMapWidget(win);
+
+	/* the A of Save As underlined: more of the text's ink than without it */
+	{
+		int with, without;
+
+		without = (WMSetMenuItemMnemonic(saveAs, -1), menuInk(menu, win));
+		with = (WMSetMenuItemMnemonic(saveAs, 5), menuInk(menu, win));
+		CHECK(with > without);
+	}
+	WMPopUpMenuForKeyboard(menu, WMWidgetView(win), 10, 10);
+	WMFlushScreen(tScreen);
+	CHECK(WMIsMenuVisible(menu));
+	/* A: Save As chosen, not Save */
+	picked = 0;
+	keyTo(menu, 'a', "a");
+	waitTimers(400);
+	CHECK_INT(picked, 2);
+	CHECK(!WMIsMenuVisible(menu));
+	/* an entry turned off: its letter does nothing */
+	WMPopUpMenuForKeyboard(menu, WMWidgetView(win), 10, 10);
+	WMFlushScreen(tScreen);
+	picked = 0;
+	keyTo(menu, 'c', "c");
+	waitTimers(400);
+	CHECK_INT(picked, 0);
+	CHECK(WMIsMenuVisible(menu));
+	/* with Control it is not the entry's */
+	{
+		WMEvent ev;
+
+		memset(&ev, 0, sizeof(ev));
+		ev.type = KeyPress;
+		ev.window = WMGetMenuView(menu);
+		ev.keysym = 's';
+		ev.state = ControlMask;
+		strcpy(ev.text, "s");
+		WMHandleEvent(&ev);
+		waitTimers(400);
+		CHECK_INT(picked, 0);
+	}
+	keyTo(menu, 's', "s");
+	waitTimers(400);
+	CHECK_INT(picked, 1);
+	WMDestroyWidget(win);
+	WMDestroyMenu(menu);
+}
+
 /* Window Maker's behaviour: submenus to the left at the edge, the keyboard,
  * torn off menus saved and restored, shading */
 /* Window Maker's Menu Preferences: AlignSubmenus, ViKeyMenus (WMSetMenuBehaviour) */
@@ -2969,6 +3185,8 @@ int main(void)
 	RUN(testMenuZoomed);
 	RUN(testMenuBehaviour);
 	RUN(testMenuPreferences);
+	RUN(testMenuBar);
+	RUN(testMenuMnemonic);
 	RUN(testMenuChanges);
 	RUN(testMenuFile);
 	RUN(testMenuOverlapAndTitleClick);

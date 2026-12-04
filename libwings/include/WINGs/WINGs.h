@@ -138,6 +138,9 @@ extern "C" {
 #define WK_KP_Page_Down		0xff9b
 #define WK_KP_End		0xff9c
 #define WK_KP_Delete		0xff9f
+#define WK_KP_Add		0xffab
+#define WK_KP_Subtract		0xffad
+#define WK_KP_0			0xffb0
 #define WK_F1			0xffbe
 #define WK_F10			0xffc7
 #define WK_F11			0xffc8
@@ -1239,6 +1242,12 @@ Bool WMGetScrollerOverlay(WMScroller *sPtr);
 #define WMScrollerFadeTime 150	/* ms: an overlay scroller fading, by default */
 #define WMScrollerHideDelay 800	/* ms: still before it fades */
 void WMSetScrollerFadeTimes(WMScroller *sPtr, int fadeMs, int hideDelayMs);
+/* as the system's lists and scroll views show theirs: over the content
+ * (WMDefaultScrollersAlwaysShown False), WMScrollerOverlayWidth thin, their
+ * trough and fade times; else in a column of W_GetScrollerWidth(). For a
+ * program that places its own: the same again changes nothing */
+#define WMScrollerOverlayWidth 14
+void WMSetScrollerShownAsSystem(WMScroller *sPtr, Bool overlay);
 void WMFlashScroller(WMScroller *sPtr);	/* show its line for a moment (the content scrolled) */
 /* width of a vertical scroller, height of a horizontal one (default 20; at least 14 in
  * the NeXTSTEP style, so the knob keeps its shape) */
@@ -1371,6 +1380,10 @@ char *WMGetMenuItemShortcut(WMMenuItem *item);
 unsigned WMGetMenuItemShortcutModifierMask(WMMenuItem *item);
 void WMSetMenuItemShortcut(WMMenuItem *item, const char *shortcut);
 void WMSetMenuItemShortcutModifierMask(WMMenuItem *item, unsigned mask);
+/* the letter of its title at byte index (-1: none): underlined, and with the
+ * menu open that key chooses the entry, as a click does */
+void WMSetMenuItemMnemonic(WMMenuItem *item, int index);
+int WMGetMenuItemMnemonic(WMMenuItem *item);	/* -1: none (or past its title) */
 void *WMGetMenuItemRepresentedObject(WMMenuItem *item);
 void WMSetMenuItemRepresentedObject(WMMenuItem *item, void *object);
 void WMSetMenuItemAction(WMMenuItem *item, WMAction *action, void *data);
@@ -1457,10 +1470,33 @@ WMPropList *WMGetTornOffMenusState(void);
 void WMRestoreTornOffMenus(WMMenu *root, WMPropList *state);
 /* opened from the keyboard: the first entry selected */
 void WMPopUpMenuForKeyboard(WMMenu *menu, WMView *owner, int x, int y);
+/* opened over x, y (screen coordinates): its bottom left corner there, its height
+ * at the zoom of the owner's window (a status bar's menu) */
+void WMPopUpMenuAbove(WMMenu *menu, WMView *owner, int x, int y);
 /* opened by a click at x, y: centered under it, whole on the monitor of the click */
 void WMPopUpMenuAtPoint(WMMenu *menu, WMView *owner, int x, int y);
 /* its size on the screen, before it is shown */
 WMSize WMGetMenuSize(WMMenu *menu);
+
+/*
+ * WMMenuBar: the titles of a window's menus in a row, each opening its
+ * WMMenu under it. A click opens one (again: closes it); with one open, the
+ * pointer moving onto another title opens that one. A title marks a letter
+ * with '&' ("&File"): Alt and that letter opens its menu from the keyboard,
+ * F10 the first, their first entry chosen; Left and Right go on to the
+ * menus beside. The window gives its keys to WMMenuBarHandleKey first.
+ */
+typedef struct W_MenuBar WMMenuBar;
+WMMenuBar *WMCreateMenuBar(WMWidget *parent);
+/* the bar takes the menu's close and edge actions (WMSetMenuCloseAction, WMSetMenuEdgeAction) */
+void WMAddMenuBarMenu(WMMenuBar *bar, const char *title, WMMenu *menu);
+int WMGetMenuBarMenuCount(WMMenuBar *bar);
+WMMenu *WMGetMenuBarMenuAt(WMMenuBar *bar, int index);
+void WMSetMenuBarMenuEnabled(WMMenuBar *bar, int index, Bool flag);
+void WMOpenMenuBarMenu(WMMenuBar *bar, int index, Bool keyboard);
+int WMGetMenuBarOpenMenu(WMMenuBar *bar);	/* -1: none */
+/* Alt and a title's letter, F10: its menu opened, True; any other key, False */
+Bool WMMenuBarHandleKey(WMMenuBar *bar, WMEvent *event);
 
 /*
  * WMMenuEditor: menus edited where they are drawn, as Window Maker's
@@ -1502,6 +1538,12 @@ const char *WMMenuEntryIconName(const char *icon, const char *command, const cha
 char *WMRunIconChooserPanel(WMScreen *scr, WMWindow *owner, const char *title, const char *icon);
 Bool WMIsMenuTornOff(WMMenu *menu);
 void WMSetMenuCloseAction(WMMenu *menu, void (*action)(WMMenu *menu, void *data), void *data);
+/*
+ * Left on the menu opened first (no submenu of another), or Right on an
+ * entry with no submenu: the keys go past the menu's edges, and action is
+ * told (direction -1 or 1), as a menu bar opens the menu beside.
+ */
+void WMSetMenuEdgeAction(WMMenu *menu, void (*action)(WMMenu *menu, int direction, void *data), void *data);
 /* run before the menu shows each time: to make its entries then */
 void WMSetMenuFillAction(WMMenu *menu, void (*action)(WMMenu *menu, void *data), void *data);
 /*
@@ -1649,9 +1691,16 @@ void WMRemoveSplitViewSubview(WMSplitView *sPtr, WMView *view);
 void WMRemoveSplitViewSubviewAt(WMSplitView *sPtr, int index);
 void WMAddSplitViewSubview(WMSplitView *sPtr, WMView *subview);
 void WMAdjustSplitViewSubviews(WMSplitView *sPtr);
+/* the length of a subview (its width side by side), the others sharing the rest; a side
+ * bar keeps its width as the window is resized by setting it again in a resize proc */
+void WMSetSplitViewSubviewSize(WMSplitView *sPtr, int index, int size);
+int WMGetSplitViewSubviewSize(WMSplitView *sPtr, int index);
 void WMSetSplitViewConstrainProc(WMSplitView *sPtr, WMSplitViewConstrainProc *proc);
 void WMSetSplitViewResizeSubviewsProc(WMSplitView *sPtr, WMSplitViewResizeSubviewsProc *proc);
 int WMGetSplitViewDividerThickness(WMSplitView *sPtr);
+/* the dividers a thin line in a narrow grip, no dimple (wmfiles' look); the pointer
+ * over one shows the resize cursor either way */
+void WMSetSplitViewThinDividers(WMSplitView *sPtr, Bool flag);
 
 WMTabView *WMCreateTabView(WMWidget *parent);
 /*

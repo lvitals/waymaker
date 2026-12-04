@@ -8,7 +8,7 @@
 #                   (apps/wmshot/), the screen shared by the programs (apps/wmcast/), the login
 #                   manager (apps/wdm/), the authentication agent (apps/wmpolkit/), the keyring
 #                   (apps/wmsecrets/: also libsodium), the file
-#                   manager (apps/wmfiles/), the power profiles service (apps/wmpowerd/) and
+#                   manager (apps/wmfiles/), the text editor (apps/wmedit/), the power profiles service (apps/wmpowerd/) and
 #                   the compositor; every program of Waymaker lives in apps/
 #   make test       run every test suite (also: make check)
 #   make run        the login screen (wdm --nested: your own password), then
@@ -43,6 +43,7 @@ all:
 	cd apps/wmpolkit && $(MAKE)
 	cd apps/wmsecrets && $(MAKE)
 	cd apps/wmfiles && $(MAKE)
+	cd apps/wmedit && $(MAKE)
 	cd apps/wmpowerd && $(MAKE)
 	cd src && $(MAKE)
 
@@ -60,17 +61,18 @@ check:
 	cd apps/wmpolkit && $(MAKE) check
 	cd apps/wmsecrets && $(MAKE) check
 	cd apps/wmfiles && $(MAKE) check
+	cd apps/wmedit && $(MAKE) check
 	cd apps/wmpowerd && $(MAKE) check
 	cd src && $(MAKE) check
 	cd themes && $(MAKE) check
 
 run: all
-	cd src && PATH="$$PWD/../apps/wterm:$$PWD/../apps/wmfiles:$$PWD/../apps/WPrefs:$$PWD/../apps/dockapps:$$PWD/../apps/wmshot:$$PWD/../apps/wmpolkit:$$PWD/../apps/wmsecrets:$$PWD/../libwings/examples:$$PATH" \
+	cd src && PATH="$$PWD/../apps/wterm:$$PWD/../apps/wmfiles:$$PWD/../apps/wmedit:$$PWD/../apps/WPrefs:$$PWD/../apps/dockapps:$$PWD/../apps/wmshot:$$PWD/../apps/wmpolkit:$$PWD/../apps/wmsecrets:$$PWD/../libwings/examples:$$PATH" \
 		XDG_DATA_DIRS="$$PWD/../themes/share:$$PWD/data:$$PWD/../apps/portal/run:$$PWD/../apps/wmfiles/run:$$PWD/../apps/WPrefs/data:$$PWD/../apps/dockapps/data:$${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 		WDM_GREETER="$$PWD/../apps/wdm/wdm-greeter" ../apps/wdm/wdm --nested -- ./waymaker $(WAYMAKER_ARGS) -s wterm
 
 debug: all
-	cd src && PATH="$$PWD/../apps/wterm:$$PWD/../apps/wmfiles:$$PWD/../apps/WPrefs:$$PWD/../apps/dockapps:$$PWD/../apps/wmshot:$$PWD/../apps/wmpolkit:$$PWD/../apps/wmsecrets:$$PWD/../libwings/examples:$$PATH" WAYMAKER_DEBUG=1 \
+	cd src && PATH="$$PWD/../apps/wterm:$$PWD/../apps/wmfiles:$$PWD/../apps/wmedit:$$PWD/../apps/WPrefs:$$PWD/../apps/dockapps:$$PWD/../apps/wmshot:$$PWD/../apps/wmpolkit:$$PWD/../apps/wmsecrets:$$PWD/../libwings/examples:$$PATH" WAYMAKER_DEBUG=1 \
 		XDG_DATA_DIRS="$$PWD/../themes/share:$$PWD/data:$$PWD/../apps/portal/run:$$PWD/../apps/wmfiles/run:$$PWD/../apps/WPrefs/data:$$PWD/../apps/dockapps/data:$${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 		$(GDB) -ex run --args ./waymaker --debug $(WAYMAKER_ARGS) -s wterm
 
@@ -86,6 +88,7 @@ install:
 	cd apps/wmpolkit && $(MAKE) install PREFIX=$(PREFIX)
 	cd apps/wmsecrets && $(MAKE) install PREFIX=$(PREFIX)
 	cd apps/wmfiles && $(MAKE) install PREFIX=$(PREFIX)
+	cd apps/wmedit && $(MAKE) install PREFIX=$(PREFIX)
 	cd src && $(MAKE) install PREFIX=$(PREFIX)
 	cd themes && $(MAKE) install PREFIX=$(PREFIX)
 	@if [ -z "$(DESTDIR)" ]; then $(MAKE) -s outdated PREFIX=$(PREFIX); fi

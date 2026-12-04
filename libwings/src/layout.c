@@ -36,6 +36,7 @@ Bool W_WidgetMeasures(WMWidget *w)
 	case WC_Slider:
 	case WC_List:
 	case WC_Box:
+	case WC_MenuBar:
 		return True;
 	case WC_Frame:
 		return frameContent(view) != NULL;	/* a frame filled by a box: the box and its edges */
@@ -66,6 +67,9 @@ WMSize WMGetWidgetPreferredSize(WMWidget *w)
 		break;
 	case WC_Slider:
 		size = W_SliderPreferredSize(w);
+		break;
+	case WC_MenuBar:
+		size = W_MenuBarPreferredSize(w);
 		break;
 	case WC_List:
 		size = W_ListPreferredSize(w);

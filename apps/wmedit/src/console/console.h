@@ -1,0 +1,155 @@
+/* The console mode (wmed): the state of the screen, and what each part of
+ * it draws.  The documents are the text layer's (text.h). */
+#ifndef CONSOLE_H
+#define CONSOLE_H
+
+#include "../text/text.h"
+#include "ui.h"
+#include "../text/project.h"
+
+#define DOTS		"\xe2\x80\xa6"	/* … */
+
+/* the widgets that take the focus */
+enum {
+	ID_NONE, ID_EDITOR, ID_MENU,
+	ID_FIND, ID_REPLACE, ID_CASE, ID_WORD, ID_REGEX, ID_REPLALL, ID_CLOSE,
+	ID_ST_NL, ID_ST_ENC, ID_ST_INDENT, ID_ST_PROJECT, ID_ST_FILE, ID_ST_OVR,
+	ID_IND_TYPE, ID_IND_WIDTH, ID_ENC_CONVERT, ID_ENC_REOPEN,
+	ID_OK, ID_YES, ID_NO, ID_CANCEL, ID_GOTO, ID_LIST, ID_G_CLOSE,
+	ID_P_NAME, ID_P_LIST, ID_P_SUGGEST, ID_P_HIDDEN, ID_P_FOLDER, ID_P_NEWDIR, ID_P_TRASH, ID_P_SAVE, ID_P_OPEN, ID_P_CLOSE, ID_FILTER, ID_FINDER,
+	ID_ENC_FIND, ID_ENC_LIST, ID_X_COLLAPSE, ID_X_PROJECT, ID_X_NEWFILE
+};
+
+enum { SEARCH_HIDDEN, SEARCH_FIND, SEARCH_REPLACE };
+enum { PICK_NONE, PICK_OPEN, PICK_SAVEAS, PICK_FOLDER };
+enum { ENCD_NONE, ENCD_REOPEN, ENCD_CONVERT };	/* st.enc_dialog */
+
+struct state {
+	int search, search_focus;
+	struct edl needle, repl;	/* the fields of the Find bar */
+
+	int picker;
+	char pdir[PATH_MAX_];	/* the folder the file picker shows */
+	struct edl pname;
+	char *overwrite;	/* the file the warning is about */
+	char *trash;		/* the folder to move to the Trash, if Yes */
+
+	int mx, my;	/* where the context menu opens */
+	char mdrag;	/* a button held since the menu opened */
+	int menu, mitem;	/* the open menu (-1 none), its focused item */
+	int mtop;		/* its first item shown, when not all fit */
+
+	char wants_save, wants_close, wants_exit, wants_goto;
+	char wants_gotofile, wants_indent, wants_status, wants_filter;
+	char wants_enc;		/* the popup of the encoding is open */
+	char enc_dialog;	/* the list of the encodings: ENCD_REOPEN, ENCD_CONVERT */
+	struct edl enc_needle;	/* what it is narrowed to (Find:) */
+	char finder;		/* the project finder: FINDER_FILES, FINDER_TEXT */
+	char explorer;		/* File > Explorer is open */
+	char wants_reload;	/* the file changed on the disk: read it again? */
+	struct edl gototarget;
+	char goto_invalid;
+
+	char exit;
+};
+
+extern struct state st;
+
+/* main.c */
+void app_action(int a);
+/* the key k as the text layer tells keys: its modifiers (KM_*) and its
+ * character or KC_* key; 0 if it is none of them */
+int key_split(kcode k, int *mods, unsigned long *key);
+/* start.c */
+int app_start(int argc, char **argv, int *cols, int *rows);
+
+
+/* view.c: the text area */
+extern char drawing;	/* the pass shows the text */
+void draw_editor(int y, int h);
+void editor_key(void);		/* the keys of the editor, if it has the focus */
+
+/* findbar.c */
+void draw_search(int y);
+
+/* wordlist.c: the list of Complete Word (Ctrl+Space) */
+void complete_key(void);	/* before the editor: the keys of the list */
+void draw_complete(void);	/* after it: the list, at the cursor */
+
+/* filterbox.c: Filter Through Command (Alt+|) */
+void draw_filter(void);
+
+/* finder.c: the files of the project (Alt+P), the lines of their text
+ * (Alt+/), with a preview */
+void finder_open(int mode);
+void finder_close(void);
+void draw_finder(void);
+/* the preview of a file, as the finder has it, from (x1, y1) to (x2, y2);
+ * *scroll: lines the wheel moved it */
+void preview_file(const char *path, int x1, int y1, int x2, int y2, long *scroll);
+
+/* explorer.c: File > Explorer (Ctrl+E), a file manager */
+void explorer_open(void);
+void explorer_close(void);
+void draw_explorer(void);
+void explorer_changed(void);	/* what it shows changed: read again */
+int explorer_busy(void);	/* its search walks the folders: while idle */
+void explorer_work(void);	/* some of it, until a key waits */
+
+/* menu.c */
+#define NMENUS		MENU_BAR
+#define CTX_MENU	MENU_CONTEXT	/* the context menu (the right button) */
+extern int menu_x[NMENUS];	/* where each title is */
+void draw_menubar(void);
+int menu_shortcut(void);	/* Alt+letter and F10 */
+int menu_shown(int m);
+void open_menu(int m);
+void close_menu(void);
+
+/* menus.c */
+void draw_menus(void);
+
+/* view.c: the style of a class of the syntax (HL_*), on the line of the
+ * cursor or not */
+int hl_style(int cls, int curline);
+
+/* status.c */
+void draw_statusbar(int y);
+void draw_indent_picker(int y);
+void draw_enc_picker(int y);
+void draw_enc_dialog(void);
+
+/* dialogs.c */
+int wrap_text(int x, int y, int w, const char *s, int at);
+int buttons(int x0, int y, int w, const char *const *text, const char *accel,
+    const int *ids, int n, int at);
+int dialog_width(int want);
+/* a modal of lines and a set of buttons: the one pressed (the last for
+ * ESC), -1 none */
+enum { MB_OK, MB_SAVE, MB_YESNO };
+int msgbox(const char *title, const char *const *line, int n, int set, int at);
+void draw_goto(void);
+void draw_unsaved(void);
+void draw_errors(void);
+void draw_overwrite(void);
+void draw_trash(void);
+void draw_gotofile(void);
+void draw_exit(void);
+void draw_save(void);
+void draw_reload(void);
+
+/* picker.c */
+void draw_picker(void);
+/* pickfile.c */
+#define ENT_MAX		8192
+#define NAMES_MAX	262144
+extern char *pk_names;
+extern unsigned *pk_ents;
+extern int pk_n, pk_loaded, pk_sel, pk_top;
+extern char pk_making;	/* picker.c: the field asks for a new folder's name */
+void picker_open(int kind);
+void close_picker(void);
+void picker_finish(const char *path);
+void picker_trash(const char *path);	/* picker.c: Yes to draw_trash */
+
+#endif

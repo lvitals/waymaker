@@ -1,0 +1,26 @@
+[Desktop Entry]
+Type=Application
+Name=WMEdit
+GenericName=Text Editor
+GenericName[de]=Texteditor
+GenericName[es]=Editor de texto
+GenericName[fr]=Éditeur de texte
+GenericName[he]=עורך טקסט
+GenericName[ja]=テキストエディター
+GenericName[pt_BR]=Editor de texto
+Comment=Edit text files and the source of programs
+Comment[de]=Textdateien und Quelltexte bearbeiten
+Comment[es]=Edite archivos de texto y código fuente
+Comment[fr]=Modifier des fichiers texte et des sources de programmes
+Comment[he]=עריכת קובצי טקסט וקוד מקור
+Comment[ja]=テキストファイルやプログラムのソースを編集
+Comment[pt_BR]=Edite arquivos de texto e código-fonte
+Exec=wmedit %F
+Icon=wmedit
+Terminal=false
+StartupNotify=true
+StartupWMClass=wmedit
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/x-csrc;text/x-chdr;text/x-c++src;text/x-c++hdr;text/x-python;text/x-shellscript;application/x-shellscript;text/x-makefile;text/markdown;text/x-markdown;text/x-java;text/javascript;application/javascript;application/json;text/x-rust;text/x-go;text/x-lua;text/x-perl;text/x-ruby;text/x-php;text/css;text/html;text/xml;application/xml;text/x-yaml;application/x-yaml;application/toml;text/x-diff;text/x-patch;text/x-tex;text/x-log;text/x-csharp;text/x-sql;
+Keywords=text;editor;code;source;programming;plain;
+Keywords[pt_BR]=texto;editor;código;programação;

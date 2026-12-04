@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<!-- image: wmedit's Explorer, drawn by hand: a glyph, as the icons of an editor's side bar -->
+<rect x="4" y="6" width="24" height="20" rx="3" stroke="#a074c4" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="12" cy="13" r="2.6" fill="#a074c4"/>
+<path d="M6 24l7-7 5 5 3-3 6 6" stroke="#a074c4" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

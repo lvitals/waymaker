@@ -10,6 +10,7 @@ typedef struct W_MenuItem {
 	WMPixmap *image;
 	char *shortcutKey;
 	unsigned shortcutModifierMask;
+	int mnemonic;	/* the byte of title of its letter, -1: none */
 	WMAction *action;
 	void *data;
 	struct W_Menu *submenu;
@@ -33,6 +34,7 @@ WMMenuItem *WMCreateMenuItem(void)
 	MenuItem *item = wmalloc(sizeof(MenuItem));
 
 	item->flags.enabled = 1;
+	item->mnemonic = -1;
 	return item;
 }
 
@@ -72,6 +74,18 @@ Bool WMGetMenuItemEnabled(WMMenuItem *item)
 void WMSetMenuItemEnabled(WMMenuItem *item, Bool flag)
 {
 	item->flags.enabled = flag ? 1 : 0;
+}
+
+void WMSetMenuItemMnemonic(WMMenuItem *item, int index)
+{
+	item->mnemonic = index;
+}
+
+int WMGetMenuItemMnemonic(WMMenuItem *item)
+{
+	int n = item->title ? (int)strlen(item->title) : 0;
+
+	return item->mnemonic >= 0 && item->mnemonic < n ? item->mnemonic : -1;
 }
 
 char *WMGetMenuItemShortcut(WMMenuItem *item)

@@ -46,6 +46,7 @@ enum {
 	WC_Box,
 	WC_Balloon,
 	WC_MenuEditor,
+	WC_MenuBar,
 	WC_UserWidget = 128
 };
 
@@ -619,6 +620,7 @@ WMSize W_ButtonPreferredSize(WMWidget *button);
 WMSize W_PopUpButtonPreferredSize(WMWidget *button);
 WMSize W_TextFieldPreferredSize(WMWidget *field);
 WMSize W_SliderPreferredSize(WMWidget *slider);
+WMSize W_MenuBarPreferredSize(WMWidget *bar);
 WMSize W_ListPreferredSize(WMWidget *list);
 WMSize W_BoxPreferredSize(WMWidget *box);
 /* the height at this width of what wraps (a label's text); -1: the preferred one */

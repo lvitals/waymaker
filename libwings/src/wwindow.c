@@ -219,11 +219,29 @@ static void relayout(_Window *win);
 static void takeSurfaceSize(_Window *win, unsigned sw, unsigned sh);
 static void willResize(W_ViewDelegate *self, WMView *view, unsigned *width, unsigned *height);
 
+/* the owner zoomed while the panel is open: the panel too */
+static void ownerZoomed(void *self, WMNotification *notif)
+{
+	_Window *win = self;
+
+	(void)notif;
+	if (win->owner)
+		WMSetWindowZoom(win, win->owner->wantedZoom > 0 ? win->owner->wantedZoom : 1.0);
+}
+
 static void realizeObserver(void *self, WMNotification *notif)
 {
 	_Window *win = self;
 
 	(void)notif;
+	/*
+	 * A panel opens at the zoom of its owner (view.c gave it that one): the
+	 * zoom it keeps when it is resized, as if asked for, and the one it follows.
+	 */
+	if (win->owner && W_TopLevelOfView(win->owner->view)) {
+		win->wantedZoom = win->owner->wantedZoom > 0 ? win->owner->wantedZoom : W_ViewZoom(win->view);
+		WMAddNotificationObserver(ownerZoomed, win, WMWindowZoomDidChangeNotification, win->owner);
+	}
 	if (win->layout)
 		relayout(win);	/* the texts and fonts are known by now */
 	updateHints(win);

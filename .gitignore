@@ -75,3 +75,13 @@ apps/wmfiles/run/
 
 # themes
 themes/tests/test_icons
+
+# text editor
+apps/wmedit/wmed
+apps/wmedit/wmedit
+apps/wmedit/tools/mkicons
+apps/wmedit/data/icons/langs/
+apps/wmedit/tests/test_core
+apps/wmedit/tests/test_text
+apps/wmedit/tests/test_wings
+apps/wmedit/src/wings/catalog.c

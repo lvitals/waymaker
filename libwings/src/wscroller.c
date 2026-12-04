@@ -864,6 +864,9 @@ void WMFlashScroller(WMScroller *sPtr)
 
 void WMSetScrollerOverlay(WMScroller *sPtr, Bool overlay)
 {
+	/* the same again: as it is (shown, fading, its line), not hidden anew */
+	if ((overlay ? 1 : 0) == sPtr->flags.overlay)
+		return;
 	sPtr->flags.overlay = overlay ? 1 : 0;
 	sPtr->view->flags.overlayScroller = sPtr->flags.overlay;
 	stopOverlayTimers(sPtr);
@@ -1031,6 +1034,11 @@ void W_SetScrollerShown(WMScroller *sPtr, Bool overlay, int thin)
 		WMSetScrollerThickness(sPtr, SCROLLER_WIDTH);
 		WMSetScrollerColors(sPtr, NULL, NULL);
 	}
+}
+
+void WMSetScrollerShownAsSystem(WMScroller *sPtr, Bool overlay)
+{
+	W_SetScrollerShown(sPtr, overlay, WMScrollerOverlayWidth);
 }
 
 /* the scrollers under view that follow the system's style, in the screen's now */

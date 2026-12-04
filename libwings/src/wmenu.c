@@ -125,11 +125,23 @@ struct W_Menu {
 	void *closeData;
 	void (*tearAction)(WMMenu *menu, Bool torn, void *data);	/* its copy torn off, or gone */
 	void *tearData;
+	void (*edgeAction)(WMMenu *menu, int direction, void *data);	/* Left, Right past its edges */
+	void *edgeData;
 	Bool editing;	/* drawn by a menu editor (W_MenuAttachView): disabled entries and separators can be chosen */
 };
 
 static void closeChain(WMMenu *menu);
 static void ensureView(WMMenu *m);
+
+/* Left on the menu opened first, Right on an entry with no submenu: told to
+ * the first menu's edge action (a menu bar goes to the menu beside) */
+static void edge(WMMenu *m, int direction)
+{
+	while (m->parent && m->parent->openSub == m)
+		m = m->parent;
+	if (m->edgeAction)
+		m->edgeAction(m, direction, m->edgeData);
+}
 
 /* --- geometry ------------------------------------------------------------ */
 
@@ -443,9 +455,15 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			}
 			x += m->iconSize + PAD;
 		}
-		if (t)
-			WMPaintString(p, m->font, !WMGetMenuItemEnabled(it) ? disabledColor : hi ? hiTextColor : textColor, x,
-				      y + (h - (int)WMFontHeight(m->font)) / 2, t, -1);
+		if (t) {
+			WMColor *ink = !WMGetMenuItemEnabled(it) ? disabledColor : hi ? hiTextColor : textColor;
+			int ty = y + (h - (int)WMFontHeight(m->font)) / 2, k = WMGetMenuItemMnemonic(it);
+
+			WMPaintString(p, m->font, ink, x, ty, t, -1);
+			if (k >= 0)	/* its letter underlined */
+				WMPaintFillRect(p, ink, x + WMWidthOfString(m->font, t, k), ty + WMFontAscent(m->font) + 1,
+						(unsigned)WMWidthOfString(m->font, t + k, 1), 1);
+		}
 		if (WMGetMenuItemShortcut(it)) {
 			const char *key = WMGetMenuItemShortcut(it);
 
@@ -1541,6 +1559,8 @@ static void handleMenuEvents(WMEvent *ev, void *data)
 			if (target->openSub) {
 				target->openSub->highlighted = -1;
 				highlight(target->openSub, step(target->openSub, -1, 1));
+			} else {
+				edge(target, 1);
 			}
 			break;
 		case WK_Left:
@@ -1550,6 +1570,8 @@ static void handleMenuEvents(WMEvent *ev, void *data)
 
 				closeChain(target);
 				parent->openSub = NULL;
+			} else {
+				edge(target, -1);
 			}
 			break;
 		case WK_Return:
@@ -1564,9 +1586,26 @@ static void handleMenuEvents(WMEvent *ev, void *data)
 			WMCloseMenu(m);
 			break;
 		default:
-			/* a letter: the next entry that starts with it (Window Maker's check_key) */
-			if (ev->text[0] && !(ev->text[0] & 0x80) && ev->text[0] != ' ') {
+			/* the letter of an entry (its mnemonic): chosen; another letter: the next
+			 * entry that starts with it (Window Maker's check_key) */
+			if (ev->text[0] && !(ev->text[0] & 0x80) && ev->text[0] != ' ' &&
+			    !(ev->state & (ControlMask | Mod1Mask))) {
 				int n = WMGetArrayItemCount(target->items), k;
+
+				for (k = 0; k < n; k++) {
+					WMMenuItem *it = WMGetFromArray(target->items, k);
+					char *t = WMGetMenuItemTitle(it);
+					int at = WMGetMenuItemMnemonic(it);
+
+					if (at >= 0 && selectable(it) &&
+					    tolower((unsigned char)t[at]) == tolower((unsigned char)ev->text[0])) {
+						target->armed = True;
+						activate(target, k);
+						break;
+					}
+				}
+				if (k < n)
+					break;
 
 				for (k = 1; k <= n; k++) {
 					int i = ((target->highlighted < 0 ? -1 : target->highlighted) + k + n) % n;
@@ -1921,6 +1960,12 @@ void W_MenuAdopt(WMMenu *m, void *memory)
 	WMAddToArray(m->adopted, memory);
 }
 
+void WMSetMenuEdgeAction(WMMenu *m, void (*action)(WMMenu *, int, void *), void *data)
+{
+	m->edgeAction = action;
+	m->edgeData = data;
+}
+
 void WMSetMenuCloseAction(WMMenu *m, void (*action)(WMMenu *, void *), void *data)
 {
 	m->closeAction = action;
@@ -2098,6 +2143,22 @@ void WMPopUpMenuAtPoint(WMMenu *m, WMView *owner, int x, int y)
 	if (my < area.pos.y)
 		my = area.pos.y;
 	popUp(m, owner, mx, my, True);
+}
+
+/*
+ * Opened over a point, its foot there (a menu of a status bar, at the foot
+ * of a window): its height as it is on the screen, at the zoom of the
+ * window it opens from; moved in to stay whole on the monitor.
+ */
+void WMPopUpMenuAbove(WMMenu *m, WMView *owner, int x, int y)
+{
+	m->parent = NULL;
+	fillMenu(m);
+	steadyWidth(m);
+	ensureView(m);
+	layoutMenu(m);
+	adoptOwner(m, owner);
+	popUp(m, owner, x, y - screenHeight(m), True);
 }
 
 void WMPopUpMenu(WMMenu *m, WMWidget *owner, int x, int y)

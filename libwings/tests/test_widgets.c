@@ -860,6 +860,28 @@ static void testSplitView(void)
 	CHECK_INT(WMWidgetWidth(a) + WMWidgetWidth(b) + 8, 300);
 	WMResizeWidget(sp, 400, 200);
 	CHECK_INT(WMWidgetWidth(a) + WMWidgetWidth(b) + 8, 400);
+	/* a side bar's width: set, the other takes the rest */
+	WMSetSplitViewSubviewSize(sp, 0, 120);
+	CHECK_INT((int)WMWidgetWidth(a), 120);
+	CHECK_INT(WMGetSplitViewSubviewSize(sp, 0), 120);
+	CHECK_INT((int)WMWidgetWidth(b), 400 - 120 - 8);
+	WMSetSplitViewSubviewSize(sp, 1, 100);	/* the second one: at the right */
+	CHECK_INT((int)WMWidgetWidth(b), 100);
+	CHECK_INT((int)WMWidgetWidth(a), 400 - 100 - 8);
+	WMSetSplitViewSubviewSize(sp, 0, 1000);	/* too wide: the other keeps a little */
+	CHECK((int)WMWidgetWidth(b) >= 1);
+	CHECK_INT(WMWidgetWidth(a) + WMWidgetWidth(b) + 8, 400);
+	/* thin dividers: a line in a grip of 5; the pointer over it: the resize cursor */
+	WMSetSplitViewThinDividers(sp, True);
+	CHECK_INT(WMGetSplitViewDividerThickness(sp), 5);
+	WMSetSplitViewSubviewSize(sp, 0, 150);
+	CHECK_INT(WMWidgetWidth(a) + WMWidgetWidth(b) + 5, 400);
+	tMotion(sp, 152, 100, 0);
+	CHECK(WMHeadlessCursor(WMScreenBackend(tScreen)) == WCResizeH);
+	tMotion(b, 20, 100, 0);
+	CHECK(WMHeadlessCursor(WMScreenBackend(tScreen)) != WCResizeH);
+	tDrag(sp, 152, 100, 182, 100);
+	CHECK_INT((int)WMWidgetWidth(a), 180);
 	closeWindow();
 }
 
@@ -1128,6 +1150,41 @@ static void testSymbolicIcon(void)
 	CHECK(at2 > 3 * at1);
 	CHECK(ink == 0);
 	closeWindow();
+}
+
+/* a panel at the zoom of its window: kept when it is resized, followed when the window zooms */
+static void testPanelZoom(void)
+{
+	WMWindow *owner = WMCreateWindow(tScreen, "owner"), *panel;
+	WMEvent ev;
+
+	WMResizeWidget(owner, 400, 300);
+	WMRealizeWidget(owner);
+	WMMapWidget(owner);
+	WMSetWindowZoom(owner, 1.5);
+	panel = WMCreatePanelForWindow(owner, "panel");
+	WMResizeWidget(panel, 200, 100);
+	WMRealizeWidget(panel);
+	WMMapWidget(panel);
+	WMFlushScreen(tScreen);
+	CHECK(WMGetWindowZoom(panel) > 1.49 && WMGetWindowZoom(panel) < 1.51);
+	/* the compositor resized it (its edge dragged): the zoom stays */
+	memset(&ev, 0, sizeof(ev));
+	ev.type = ConfigureNotify;
+	ev.window = WMWidgetView(panel);
+	ev.width = 450;
+	ev.height = 240;
+	WMHandleEvent(&ev);
+	WMFlushScreen(tScreen);
+	CHECK(WMGetWindowZoom(panel) > 1.49 && WMGetWindowZoom(panel) < 1.51);
+	CHECK_INT((int)WMWidgetWidth(panel), 300);
+	/* the window zoomed again: the panel with it */
+	WMSetWindowZoom(owner, 2.0);
+	WMFlushScreen(tScreen);
+	CHECK(WMGetWindowZoom(panel) > 1.99 && WMGetWindowZoom(panel) < 2.01);
+	WMDestroyWidget(panel);
+	WMDestroyWidget(owner);
+	WMFlushScreen(tScreen);
 }
 
 static void testZoom(void)
@@ -1462,6 +1519,10 @@ static void testOverlayScroller(void)
 	CHECK(tPixel(s, 0, 0) != GRAY && tPixel(s, 0, 0) != BLACK);	/* half way */
 	waitMs(60);
 	CHECK_INT(tPixel(s, 0, 0), BLACK);	/* the NeXTSTEP border, opaque */
+	/* its owner laying it out again (a click scrolled): still shown */
+	WMSetScrollerOverlay(s, True);
+	waitMs(5);
+	CHECK_INT(tPixel(s, 0, 0), BLACK);
 	/* leaving: it stays a moment, then fades out */
 	tSend(s, LeaveNotify, 5, 50, 0, 0);
 	waitMs(30);
@@ -1488,6 +1549,21 @@ static void testOverlayScroller(void)
 	tSend(s, EnterNotify, 5, 50, 0, 0);
 	waitMs(80);
 	CHECK_INT(tPixel(s, 0, 0), GRAY);
+	/* as the system's lists show theirs: thin; shown, it stays shown when set again */
+	WMSetScrollerParameters(s, 0.5f, 0.25f);
+	WMSetScrollerShownAsSystem(s, True);
+	CHECK(WMGetScrollerOverlay(s));
+	CHECK_INT(WMWidgetWidth(s), WMScrollerOverlayWidth);
+	tSend(s, LeaveNotify, 5, 50, 0, 0);	/* the pointer was left over it */
+	tSend(s, EnterNotify, 5, 50, 0, 0);
+	waitMs(200);
+	CHECK(tPixel(s, 0, 0) != GRAY);
+	WMSetScrollerShownAsSystem(s, True);
+	waitMs(5);
+	CHECK(tPixel(s, 0, 0) != GRAY);
+	WMSetScrollerShownAsSystem(s, False);	/* in a column */
+	CHECK(!WMGetScrollerOverlay(s));
+	CHECK_INT(WMWidgetWidth(s), W_GetScrollerWidth());
 	WMDestroyWidget(win);
 }
 
@@ -1753,6 +1829,7 @@ int main(void)
 	RUN(testOverlayScroller);
 	RUN(testSystemScrollerStyle);
 	RUN(testZoom);
+	RUN(testPanelZoom);
 	RUN(testZoomConstrained);
 	RUN(testFixedSizeWindow);
 	RUN(testSelectableLabel);

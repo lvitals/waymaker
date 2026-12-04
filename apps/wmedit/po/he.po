@@ -1,0 +1,579 @@
+# Hebrew translation of wmedit.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: wmedit\n"
+"Language: he\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Unsaved Changes"
+msgstr "שינויים שלא נשמרו"
+
+msgid "Do you want to save the changes you made?"
+msgstr "לשמור את השינויים שביצעת?"
+
+msgid "Save"
+msgstr "שמירה"
+
+msgid "Don't Save"
+msgstr "לא לשמור"
+
+msgid "Cancel"
+msgstr "ביטול"
+
+msgid "Replace File"
+msgstr "החלפת קובץ"
+
+msgid "A file with that name already exists. Replace it?"
+msgstr "כבר קיים קובץ בשם זה. להחליף אותו?"
+
+msgid "Replace"
+msgstr "החלפה"
+
+msgid "Go to Line"
+msgstr "מעבר לשורה"
+
+msgid "Line, or line:column:"
+msgstr "שורה, או שורה:עמודה:"
+
+msgid "Go"
+msgstr "מעבר"
+
+msgid "Filter Through Command"
+msgstr "סינון דרך פקודה"
+
+msgid "The selection is given to the command and replaced by what it writes; with none, what it writes is put in at the cursor:"
+msgstr "הבחירה מועברת לפקודה ומוחלפת במה שהיא כותבת; ללא בחירה, מה שהיא כותבת מוכנס במיקום הסמן:"
+
+msgid "Filter"
+msgstr "סינון"
+
+msgid "%s was changed by another program. Do you want to reload it?"
+msgstr "%s שונה על ידי תוכנה אחרת. לטעון אותו מחדש?"
+
+msgid "File Changed"
+msgstr "הקובץ השתנה"
+
+msgid "Reload"
+msgstr "טעינה מחדש"
+
+msgid "Keep"
+msgstr "השארה"
+
+msgid "Error"
+msgstr "שגיאה"
+
+msgid "OK"
+msgstr "אישור"
+
+msgid "Encoding"
+msgstr "קידוד"
+
+msgid "Reopen"
+msgstr "פתיחה מחדש"
+
+msgid "Convert"
+msgstr "המרה"
+
+msgid "Go to File"
+msgstr "מעבר לקובץ"
+
+msgid "Not found, or not an expression"
+msgstr "לא נמצא, או שאינו ביטוי"
+
+msgid "Not found"
+msgstr "לא נמצא"
+
+msgid "Find:"
+msgstr "חיפוש:"
+
+msgid "Replace:"
+msgstr "החלפה:"
+
+msgid "Find Next"
+msgstr "חיפוש הבא"
+
+msgid "Close"
+msgstr "סגירה"
+
+msgid "Replace All"
+msgstr "החלפת הכול"
+
+msgid "Match Case"
+msgstr "התאמת רישיות"
+
+msgid "Whole Word"
+msgstr "מילה שלמה"
+
+msgid "Use Regex"
+msgstr "ביטוי רגולרי"
+
+msgid "%d of %d files"
+msgstr "%d מתוך %d קבצים"
+
+msgid "%d lines"
+msgstr "%d שורות"
+
+msgid "Search files by name"
+msgstr "חיפוש קבצים לפי שם"
+
+msgid "Search the text of the project (a regular expression)"
+msgstr "חיפוש בטקסט של הפרויקט (ביטוי רגולרי)"
+
+msgid "Zoom In"
+msgstr "הגדלה"
+
+msgid "Zoom Out"
+msgstr "הקטנה"
+
+msgid "Actual Size"
+msgstr "גודל אמיתי"
+
+msgid "Explorer"
+msgstr "סייר"
+
+msgid "Selection"
+msgstr "בחירה"
+
+msgid "Delete"
+msgstr "מחיקה"
+
+msgid "Mark"
+msgstr "סימון"
+
+msgid "Indentation"
+msgstr "הזחה"
+
+msgid "Show"
+msgstr "הצגה"
+
+msgid "Highlight"
+msgstr "הדגשה"
+
+msgid "Theme"
+msgstr "ערכת נושא"
+
+msgid "Word wrap"
+msgstr "גלישת שורות"
+
+msgid "Line numbers"
+msgstr "מספרי שורות"
+
+msgid "Relative line numbers"
+msgstr "מספרי שורות יחסיים"
+
+msgid "Highlight the current line"
+msgstr "הדגשת השורה הנוכחית"
+
+msgid "Highlight matching brackets"
+msgstr "הדגשת סוגריים תואמים"
+
+msgid "Syntax highlighting"
+msgstr "הדגשת תחביר"
+
+msgid "Indent guides"
+msgstr "קווי הזחה"
+
+msgid "Show tabs"
+msgstr "הצגת טאבים"
+
+msgid "Show line ends"
+msgstr "הצגת סופי שורות"
+
+msgid "Show the end of the file"
+msgstr "הצגת סוף הקובץ"
+
+msgid "Auto indent"
+msgstr "הזחה אוטומטית"
+
+msgid "Backspace removes a whole indent"
+msgstr "Backspace מוחק הזחה שלמה"
+
+msgid "Monospace"
+msgstr "ברוחב קבוע"
+
+msgid "System"
+msgstr "מערכת"
+
+msgid "Light"
+msgstr "בהיר"
+
+msgid "Dark"
+msgstr "כהה"
+
+msgid "Left"
+msgstr "שמאל"
+
+msgid "Right"
+msgstr "ימין"
+
+msgid "Preferences"
+msgstr "העדפות"
+
+msgid "Appearance"
+msgstr "מראה"
+
+msgid "Font"
+msgstr "גופן"
+
+msgid "Default"
+msgstr "ברירת מחדל"
+
+msgid "Ruler at column"
+msgstr "סרגל בעמודה"
+
+msgid "Tab width"
+msgstr "רוחב טאב"
+
+msgid "Insert spaces"
+msgstr "הוספת רווחים"
+
+msgid "Text"
+msgstr "טקסט"
+
+msgid "Side"
+msgstr "צד"
+
+msgid "Shown"
+msgstr "מוצג"
+
+msgid "Settings File"
+msgstr "קובץ הגדרות"
+
+msgid "Binary file"
+msgstr "קובץ בינארי"
+
+msgid "Cannot read the file"
+msgstr "לא ניתן לקרוא את הקובץ"
+
+msgid "Cut or copy a file or a folder first (Ctrl+X, Ctrl+C)"
+msgstr "יש לגזור או להעתיק קובץ או תיקייה קודם (Ctrl+X, Ctrl+C)"
+
+msgid "It is no longer there: "
+msgstr "כבר לא נמצא שם: "
+
+msgid "No name is free for a copy of "
+msgstr "אין שם פנוי לעותק של "
+
+msgid "Paste"
+msgstr "הדבקה"
+
+msgid "A copy named:"
+msgstr "עותק בשם:"
+
+msgid "Cannot make the folder"
+msgstr "לא ניתן ליצור את התיקייה"
+
+msgid "Cannot delete"
+msgstr "לא ניתן למחוק"
+
+msgid "Cannot move to the Trash"
+msgstr "לא ניתן להעביר לאשפה"
+
+msgid "Choose a file or a folder in the tree"
+msgstr "יש לבחור קובץ או תיקייה בעץ"
+
+msgid "Delete \"%s\" for good? It does not go to the Trash: it cannot be undone."
+msgstr "למחוק את \"%s\" לצמיתות? הוא לא עובר לאשפה: לא ניתן לבטל."
+
+msgid "Move \"%s\" to the Trash?"
+msgstr "להעביר את \"%s\" לאשפה?"
+
+msgid "Delete Permanently"
+msgstr "מחיקה לצמיתות"
+
+msgid "Move to Trash"
+msgstr "העברה לאשפה"
+
+msgid "Cannot read: "
+msgstr "לא ניתן לקרוא: "
+
+msgid "Name"
+msgstr "שם"
+
+msgid "Kind"
+msgstr "סוג"
+
+msgid "Link to a folder"
+msgstr "קישור לתיקייה"
+
+msgid "Folder"
+msgstr "תיקייה"
+
+msgid "Link to a file"
+msgstr "קישור לקובץ"
+
+msgid "File"
+msgstr "קובץ"
+
+msgid "Other"
+msgstr "אחר"
+
+msgid "Location"
+msgstr "מיקום"
+
+msgid "Points to"
+msgstr "מצביע אל"
+
+msgid "Size"
+msgstr "גודל"
+
+msgid "files"
+msgstr "קבצים"
+
+msgid "folders"
+msgstr "תיקיות"
+
+msgid "Modified"
+msgstr "שונה"
+
+msgid "Permissions"
+msgstr "הרשאות"
+
+msgid "Owner"
+msgstr "בעלים"
+
+msgid "Properties"
+msgstr "מאפיינים"
+
+msgid "New File"
+msgstr "קובץ חדש"
+
+msgid "The name of the file:"
+msgstr "שם הקובץ:"
+
+msgid "Create"
+msgstr "יצירה"
+
+msgid "New Folder"
+msgstr "תיקייה חדשה"
+
+msgid "The name of the folder:"
+msgstr "שם התיקייה:"
+
+msgid "Rename"
+msgstr "שינוי שם"
+
+msgid "The new name:"
+msgstr "השם החדש:"
+
+msgid "Copy To"
+msgstr "העתקה אל"
+
+msgid "Move To"
+msgstr "העברה אל"
+
+msgid "To the folder (or the new path), from the folder it is in:"
+msgstr "אל התיקייה (או הנתיב החדש), מהתיקייה שבה הוא נמצא:"
+
+msgid "Copy"
+msgstr "העתקה"
+
+msgid "Move"
+msgstr "העברה"
+
+msgid "Open"
+msgstr "פתיחה"
+
+msgid "New File..."
+msgstr "קובץ חדש..."
+
+msgid "New Folder..."
+msgstr "תיקייה חדשה..."
+
+msgid "Cut"
+msgstr "גזירה"
+
+msgid "Copy Path"
+msgstr "העתקת נתיב"
+
+msgid "Copy Relative Path"
+msgstr "העתקת נתיב יחסי"
+
+msgid "Rename..."
+msgstr "שינוי שם..."
+
+msgid "Copy To..."
+msgstr "העתקה אל..."
+
+msgid "Move To..."
+msgstr "העברה אל..."
+
+msgid "Set as Project Folder"
+msgstr "הגדרה כתיקיית הפרויקט"
+
+msgid "Reveal Active File"
+msgstr "הצגת הקובץ הפעיל"
+
+msgid "Collapse All"
+msgstr "כיווץ הכול"
+
+msgid "Show Hidden Files"
+msgstr "הצגת קבצים מוסתרים"
+
+msgid "Explorer at the Right"
+msgstr "הסייר בצד ימין"
+
+msgid "EXPLORER"
+msgstr "סייר"
+
+msgid "Search files"
+msgstr "חיפוש קבצים"
+
+msgid "Tabs: %d"
+msgstr "טאבים: %d"
+
+msgid "Spaces: %d"
+msgstr "רווחים: %d"
+
+msgid "Indent Using Tabs"
+msgstr "הזחה בטאבים"
+
+msgid "Indent Using Spaces"
+msgstr "הזחה ברווחים"
+
+msgid "Width: %d"
+msgstr "רוחב: %d"
+
+msgid "Open File…"
+msgstr "פתיחת קובץ…"
+
+msgid "Open Project Folder…"
+msgstr "פתיחת תיקיית פרויקט…"
+
+msgid "Open File in Project…"
+msgstr "פתיחת קובץ בפרויקט…"
+
+msgid "Explorer…"
+msgstr "סייר…"
+
+msgid "Save As…"
+msgstr "שמירה בשם…"
+
+msgid "Encoding…"
+msgstr "קידוד…"
+
+msgid "Close File"
+msgstr "סגירת קובץ"
+
+msgid "Exit"
+msgstr "יציאה"
+
+msgid "Undo"
+msgstr "ביטול פעולה"
+
+msgid "Redo"
+msgstr "ביצוע חוזר"
+
+msgid "Select All"
+msgstr "בחירת הכול"
+
+msgid "Expand Selection"
+msgstr "הרחבת הבחירה"
+
+msgid "Shrink Selection"
+msgstr "צמצום הבחירה"
+
+msgid "Add Next Occurrence"
+msgstr "הוספת המופע הבא"
+
+msgid "Add Cursor Above"
+msgstr "הוספת סמן מעל"
+
+msgid "Add Cursor Below"
+msgstr "הוספת סמן מתחת"
+
+msgid "Complete Word"
+msgstr "השלמת מילה"
+
+msgid "Filter Through Command…"
+msgstr "סינון דרך פקודה…"
+
+msgid "Find"
+msgstr "חיפוש"
+
+msgid "Search in Project…"
+msgstr "חיפוש בפרויקט…"
+
+msgid "Delete to Line Start"
+msgstr "מחיקה עד תחילת השורה"
+
+msgid "Delete to Line End"
+msgstr "מחיקה עד סוף השורה"
+
+msgid "Set Mark"
+msgstr "הצבת סימון"
+
+msgid "Jump to Mark"
+msgstr "מעבר לסימון"
+
+msgid "Auto Indent"
+msgstr "הזחה אוטומטית"
+
+msgid "Backspace Removes a Whole Indent"
+msgstr "Backspace מוחק הזחה שלמה"
+
+msgid "Go to File…"
+msgstr "מעבר לקובץ…"
+
+msgid "Go to Line:Column…"
+msgstr "מעבר לשורה:עמודה…"
+
+msgid "Go to Matching Bracket"
+msgstr "מעבר לסוגר התואם"
+
+msgid "Go Back"
+msgstr "חזרה"
+
+msgid "Go Forward"
+msgstr "קדימה"
+
+msgid "Focus Statusbar"
+msgstr "מיקוד בשורת המצב"
+
+msgid "Word Wrap"
+msgstr "גלישת שורות"
+
+msgid "Show Tabs"
+msgstr "הצגת טאבים"
+
+msgid "Show Indent Guides"
+msgstr "הצגת קווי הזחה"
+
+msgid "Show Line Ends"
+msgstr "הצגת סופי שורות"
+
+msgid "Show End of File"
+msgstr "הצגת סוף הקובץ"
+
+msgid "Line Numbers"
+msgstr "מספרי שורות"
+
+msgid "Relative Line Numbers"
+msgstr "מספרי שורות יחסיים"
+
+msgid "Syntax Highlighting"
+msgstr "הדגשת תחביר"
+
+msgid "Highlight Current Line"
+msgstr "הדגשת השורה הנוכחית"
+
+msgid "Highlight Matching Brackets"
+msgstr "הדגשת סוגריים תואמים"
+
+msgid "System Theme"
+msgstr "ערכת הנושא של המערכת"
+
+msgid "Light Theme"
+msgstr "ערכת נושא בהירה"
+
+msgid "Dark Theme"
+msgstr "ערכת נושא כהה"
+
+msgid "Edit"
+msgstr "עריכה"
+
+msgid "View"
+msgstr "תצוגה"

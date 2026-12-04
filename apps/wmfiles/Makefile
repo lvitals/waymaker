@@ -87,7 +87,7 @@ install: wmfiles
 	$(CC) $(LDFLAGS) -o $(DESTDIR)$(BINDIR)/wmfiles.new $(OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
 	chmod 755 $(DESTDIR)$(BINDIR)/wmfiles.new
 	mv -f $(DESTDIR)$(BINDIR)/wmfiles.new $(DESTDIR)$(BINDIR)/wmfiles
-	# folders opened by wmfiles in Waymaker, until the user chooses another
+	# Waymaker's defaults, until the user chooses another: folders opened by wmfiles, texts by wmedit
 	cp data/wmfiles.desktop data/waymaker-mimeapps.list $(DESTDIR)$(DATADIR)/applications/
 	cp data/wmfiles.svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/
 	sed 's|@BINDIR@|$(BINDIR)|' data/$(SERVICE).in > $(DESTDIR)$(DATADIR)/dbus-1/services/$(SERVICE)

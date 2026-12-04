@@ -1,0 +1,579 @@
+# Japanese translation of wmedit.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: wmedit\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Unsaved Changes"
+msgstr "未保存の変更"
+
+msgid "Do you want to save the changes you made?"
+msgstr "変更を保存しますか?"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Don't Save"
+msgstr "保存しない"
+
+msgid "Cancel"
+msgstr "キャンセル"
+
+msgid "Replace File"
+msgstr "ファイルを置換"
+
+msgid "A file with that name already exists. Replace it?"
+msgstr "同じ名前のファイルがあります。置き換えますか?"
+
+msgid "Replace"
+msgstr "置換"
+
+msgid "Go to Line"
+msgstr "行へ移動"
+
+msgid "Line, or line:column:"
+msgstr "行、または 行:列:"
+
+msgid "Go"
+msgstr "移動"
+
+msgid "Filter Through Command"
+msgstr "コマンドでフィルタ"
+
+msgid "The selection is given to the command and replaced by what it writes; with none, what it writes is put in at the cursor:"
+msgstr "選択範囲をコマンドに渡し、その出力で置き換えます。選択がなければ出力をカーソル位置に挿入します:"
+
+msgid "Filter"
+msgstr "フィルタ"
+
+msgid "%s was changed by another program. Do you want to reload it?"
+msgstr "%s は別のプログラムによって変更されました。再読み込みしますか?"
+
+msgid "File Changed"
+msgstr "ファイルが変更されました"
+
+msgid "Reload"
+msgstr "再読み込み"
+
+msgid "Keep"
+msgstr "保持"
+
+msgid "Error"
+msgstr "エラー"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Encoding"
+msgstr "エンコーディング"
+
+msgid "Reopen"
+msgstr "開き直す"
+
+msgid "Convert"
+msgstr "変換"
+
+msgid "Go to File"
+msgstr "ファイルへ移動"
+
+msgid "Not found, or not an expression"
+msgstr "見つからないか、正しい式ではありません"
+
+msgid "Not found"
+msgstr "見つかりません"
+
+msgid "Find:"
+msgstr "検索:"
+
+msgid "Replace:"
+msgstr "置換:"
+
+msgid "Find Next"
+msgstr "次を検索"
+
+msgid "Close"
+msgstr "閉じる"
+
+msgid "Replace All"
+msgstr "すべて置換"
+
+msgid "Match Case"
+msgstr "大文字と小文字を区別"
+
+msgid "Whole Word"
+msgstr "単語単位"
+
+msgid "Use Regex"
+msgstr "正規表現"
+
+msgid "%d of %d files"
+msgstr "%d / %d ファイル"
+
+msgid "%d lines"
+msgstr "%d 行"
+
+msgid "Search files by name"
+msgstr "名前でファイルを検索"
+
+msgid "Search the text of the project (a regular expression)"
+msgstr "プロジェクトのテキストを検索 (正規表現)"
+
+msgid "Zoom In"
+msgstr "拡大"
+
+msgid "Zoom Out"
+msgstr "縮小"
+
+msgid "Actual Size"
+msgstr "実際のサイズ"
+
+msgid "Explorer"
+msgstr "エクスプローラー"
+
+msgid "Selection"
+msgstr "選択"
+
+msgid "Delete"
+msgstr "削除"
+
+msgid "Mark"
+msgstr "マーク"
+
+msgid "Indentation"
+msgstr "インデント"
+
+msgid "Show"
+msgstr "表示"
+
+msgid "Highlight"
+msgstr "ハイライト"
+
+msgid "Theme"
+msgstr "テーマ"
+
+msgid "Word wrap"
+msgstr "折り返し"
+
+msgid "Line numbers"
+msgstr "行番号"
+
+msgid "Relative line numbers"
+msgstr "相対行番号"
+
+msgid "Highlight the current line"
+msgstr "現在の行をハイライト"
+
+msgid "Highlight matching brackets"
+msgstr "対応する括弧をハイライト"
+
+msgid "Syntax highlighting"
+msgstr "構文ハイライト"
+
+msgid "Indent guides"
+msgstr "インデントガイド"
+
+msgid "Show tabs"
+msgstr "タブを表示"
+
+msgid "Show line ends"
+msgstr "改行を表示"
+
+msgid "Show the end of the file"
+msgstr "ファイルの終わりを表示"
+
+msgid "Auto indent"
+msgstr "自動インデント"
+
+msgid "Backspace removes a whole indent"
+msgstr "Backspace でインデント単位で削除"
+
+msgid "Monospace"
+msgstr "等幅"
+
+msgid "System"
+msgstr "システム"
+
+msgid "Light"
+msgstr "ライト"
+
+msgid "Dark"
+msgstr "ダーク"
+
+msgid "Left"
+msgstr "左"
+
+msgid "Right"
+msgstr "右"
+
+msgid "Preferences"
+msgstr "設定"
+
+msgid "Appearance"
+msgstr "外観"
+
+msgid "Font"
+msgstr "フォント"
+
+msgid "Default"
+msgstr "デフォルト"
+
+msgid "Ruler at column"
+msgstr "ルーラーの列"
+
+msgid "Tab width"
+msgstr "タブ幅"
+
+msgid "Insert spaces"
+msgstr "スペースを挿入"
+
+msgid "Text"
+msgstr "テキスト"
+
+msgid "Side"
+msgstr "位置"
+
+msgid "Shown"
+msgstr "表示"
+
+msgid "Settings File"
+msgstr "設定ファイル"
+
+msgid "Binary file"
+msgstr "バイナリファイル"
+
+msgid "Cannot read the file"
+msgstr "ファイルを読めません"
+
+msgid "Cut or copy a file or a folder first (Ctrl+X, Ctrl+C)"
+msgstr "先にファイルかフォルダを切り取りまたはコピーしてください (Ctrl+X, Ctrl+C)"
+
+msgid "It is no longer there: "
+msgstr "もう存在しません: "
+
+msgid "No name is free for a copy of "
+msgstr "コピーに使える名前がありません: "
+
+msgid "Paste"
+msgstr "貼り付け"
+
+msgid "A copy named:"
+msgstr "コピーの名前:"
+
+msgid "Cannot make the folder"
+msgstr "フォルダを作成できません"
+
+msgid "Cannot delete"
+msgstr "削除できません"
+
+msgid "Cannot move to the Trash"
+msgstr "ゴミ箱に移動できません"
+
+msgid "Choose a file or a folder in the tree"
+msgstr "ツリーでファイルかフォルダを選んでください"
+
+msgid "Delete \"%s\" for good? It does not go to the Trash: it cannot be undone."
+msgstr "\"%s\" を完全に削除しますか? ゴミ箱には入らず、元に戻せません。"
+
+msgid "Move \"%s\" to the Trash?"
+msgstr "\"%s\" をゴミ箱に移動しますか?"
+
+msgid "Delete Permanently"
+msgstr "完全に削除"
+
+msgid "Move to Trash"
+msgstr "ゴミ箱に移動"
+
+msgid "Cannot read: "
+msgstr "読めません: "
+
+msgid "Name"
+msgstr "名前"
+
+msgid "Kind"
+msgstr "種類"
+
+msgid "Link to a folder"
+msgstr "フォルダへのリンク"
+
+msgid "Folder"
+msgstr "フォルダ"
+
+msgid "Link to a file"
+msgstr "ファイルへのリンク"
+
+msgid "File"
+msgstr "ファイル"
+
+msgid "Other"
+msgstr "その他"
+
+msgid "Location"
+msgstr "場所"
+
+msgid "Points to"
+msgstr "リンク先"
+
+msgid "Size"
+msgstr "サイズ"
+
+msgid "files"
+msgstr "ファイル"
+
+msgid "folders"
+msgstr "フォルダ"
+
+msgid "Modified"
+msgstr "更新日時"
+
+msgid "Permissions"
+msgstr "アクセス権"
+
+msgid "Owner"
+msgstr "所有者"
+
+msgid "Properties"
+msgstr "プロパティ"
+
+msgid "New File"
+msgstr "新規ファイル"
+
+msgid "The name of the file:"
+msgstr "ファイル名:"
+
+msgid "Create"
+msgstr "作成"
+
+msgid "New Folder"
+msgstr "新規フォルダ"
+
+msgid "The name of the folder:"
+msgstr "フォルダ名:"
+
+msgid "Rename"
+msgstr "名前を変更"
+
+msgid "The new name:"
+msgstr "新しい名前:"
+
+msgid "Copy To"
+msgstr "コピー先"
+
+msgid "Move To"
+msgstr "移動先"
+
+msgid "To the folder (or the new path), from the folder it is in:"
+msgstr "移動先のフォルダ (または新しいパス)、現在のフォルダからの相対:"
+
+msgid "Copy"
+msgstr "コピー"
+
+msgid "Move"
+msgstr "移動"
+
+msgid "Open"
+msgstr "開く"
+
+msgid "New File..."
+msgstr "新規ファイル..."
+
+msgid "New Folder..."
+msgstr "新規フォルダ..."
+
+msgid "Cut"
+msgstr "切り取り"
+
+msgid "Copy Path"
+msgstr "パスをコピー"
+
+msgid "Copy Relative Path"
+msgstr "相対パスをコピー"
+
+msgid "Rename..."
+msgstr "名前を変更..."
+
+msgid "Copy To..."
+msgstr "コピー先..."
+
+msgid "Move To..."
+msgstr "移動先..."
+
+msgid "Set as Project Folder"
+msgstr "プロジェクトフォルダに設定"
+
+msgid "Reveal Active File"
+msgstr "アクティブなファイルを表示"
+
+msgid "Collapse All"
+msgstr "すべて折りたたむ"
+
+msgid "Show Hidden Files"
+msgstr "隠しファイルを表示"
+
+msgid "Explorer at the Right"
+msgstr "エクスプローラーを右に"
+
+msgid "EXPLORER"
+msgstr "エクスプローラー"
+
+msgid "Search files"
+msgstr "ファイルを検索"
+
+msgid "Tabs: %d"
+msgstr "タブ: %d"
+
+msgid "Spaces: %d"
+msgstr "スペース: %d"
+
+msgid "Indent Using Tabs"
+msgstr "タブでインデント"
+
+msgid "Indent Using Spaces"
+msgstr "スペースでインデント"
+
+msgid "Width: %d"
+msgstr "幅: %d"
+
+msgid "Open File…"
+msgstr "ファイルを開く…"
+
+msgid "Open Project Folder…"
+msgstr "プロジェクトフォルダを開く…"
+
+msgid "Open File in Project…"
+msgstr "プロジェクトのファイルを開く…"
+
+msgid "Explorer…"
+msgstr "エクスプローラー…"
+
+msgid "Save As…"
+msgstr "名前を付けて保存…"
+
+msgid "Encoding…"
+msgstr "エンコーディング…"
+
+msgid "Close File"
+msgstr "ファイルを閉じる"
+
+msgid "Exit"
+msgstr "終了"
+
+msgid "Undo"
+msgstr "元に戻す"
+
+msgid "Redo"
+msgstr "やり直す"
+
+msgid "Select All"
+msgstr "すべて選択"
+
+msgid "Expand Selection"
+msgstr "選択範囲を拡張"
+
+msgid "Shrink Selection"
+msgstr "選択範囲を縮小"
+
+msgid "Add Next Occurrence"
+msgstr "次の出現箇所を追加"
+
+msgid "Add Cursor Above"
+msgstr "上にカーソルを追加"
+
+msgid "Add Cursor Below"
+msgstr "下にカーソルを追加"
+
+msgid "Complete Word"
+msgstr "単語を補完"
+
+msgid "Filter Through Command…"
+msgstr "コマンドでフィルタ…"
+
+msgid "Find"
+msgstr "検索"
+
+msgid "Search in Project…"
+msgstr "プロジェクト内を検索…"
+
+msgid "Delete to Line Start"
+msgstr "行頭まで削除"
+
+msgid "Delete to Line End"
+msgstr "行末まで削除"
+
+msgid "Set Mark"
+msgstr "マークを設定"
+
+msgid "Jump to Mark"
+msgstr "マークへ移動"
+
+msgid "Auto Indent"
+msgstr "自動インデント"
+
+msgid "Backspace Removes a Whole Indent"
+msgstr "Backspace でインデント単位で削除"
+
+msgid "Go to File…"
+msgstr "ファイルへ移動…"
+
+msgid "Go to Line:Column…"
+msgstr "行:列へ移動…"
+
+msgid "Go to Matching Bracket"
+msgstr "対応する括弧へ移動"
+
+msgid "Go Back"
+msgstr "戻る"
+
+msgid "Go Forward"
+msgstr "進む"
+
+msgid "Focus Statusbar"
+msgstr "ステータスバーにフォーカス"
+
+msgid "Word Wrap"
+msgstr "折り返し"
+
+msgid "Show Tabs"
+msgstr "タブを表示"
+
+msgid "Show Indent Guides"
+msgstr "インデントガイドを表示"
+
+msgid "Show Line Ends"
+msgstr "改行を表示"
+
+msgid "Show End of File"
+msgstr "ファイルの終わりを表示"
+
+msgid "Line Numbers"
+msgstr "行番号"
+
+msgid "Relative Line Numbers"
+msgstr "相対行番号"
+
+msgid "Syntax Highlighting"
+msgstr "構文ハイライト"
+
+msgid "Highlight Current Line"
+msgstr "現在の行をハイライト"
+
+msgid "Highlight Matching Brackets"
+msgstr "対応する括弧をハイライト"
+
+msgid "System Theme"
+msgstr "システムのテーマ"
+
+msgid "Light Theme"
+msgstr "ライトテーマ"
+
+msgid "Dark Theme"
+msgstr "ダークテーマ"
+
+msgid "Edit"
+msgstr "編集"
+
+msgid "View"
+msgstr "表示"

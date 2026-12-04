@@ -55,7 +55,7 @@ CORE_OBJS = src/fontdata.o src/effects.o src/docktile.o src/fontraster.o src/otf
 
 WIDGET_OBJS = src/wwindow.o src/wframe.o src/decoration.o src/wlabel.o src/wbutton.o src/wscroller.o \
 	src/wlist.o src/wtextfield.o src/wmenuitem.o src/wpopupbutton.o src/wmenu.o src/wmenueditor.o src/wmenufile.o src/texture.o src/wbox.o \
-	src/wprogressindicator.o src/wslider.o src/wcolorwell.o src/wscrollview.o \
+	src/wprogressindicator.o src/wslider.o src/wmenubar.o src/wcolorwell.o src/wscrollview.o \
 	src/wsplitview.o src/wtabview.o src/wbrowser.o src/wruler.o src/wtext.o src/layout.o \
 	src/wosd.o src/wpanel.o src/wfilepanel.o src/wopenwith.o src/wfileops.o src/wfilewatch.o src/wfilejobs.o src/thumbnails.o src/devices.o src/remote.o src/secrets.o src/wfontpanel.o src/wcolorpanel.o src/wiconpanel.o \
 	src/wscreenmap.o

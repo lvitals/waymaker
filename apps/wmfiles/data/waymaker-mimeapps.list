@@ -1,2 +1,14 @@
 [Default Applications]
 inode/directory=wmfiles.desktop;
+text/plain=wmedit.desktop;
+text/x-csrc=wmedit.desktop;
+text/x-chdr=wmedit.desktop;
+text/x-c++src=wmedit.desktop;
+text/x-c++hdr=wmedit.desktop;
+text/x-python=wmedit.desktop;
+text/x-shellscript=wmedit.desktop;
+application/x-shellscript=wmedit.desktop;
+text/x-makefile=wmedit.desktop;
+text/markdown=wmedit.desktop;
+application/json=wmedit.desktop;
+text/x-log=wmedit.desktop;

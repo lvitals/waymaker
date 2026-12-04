@@ -83,7 +83,7 @@ typedef struct W_List {
 
 static void updateScroller(List *lPtr);
 
-#define OVERLAY_WIDTH 14
+#define OVERLAY_WIDTH WMScrollerOverlayWidth
 #define OVERLAY_LINE 6	/* the thin line it shows, and its gap from the edge */
 
 /* what the line of an overlay scroller takes at the right of the rows: no mark under it */

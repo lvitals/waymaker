@@ -9,6 +9,7 @@
 #include "WINGsP.h"
 
 #define DIVIDER_THICKNESS 8
+#define THIN_THICKNESS 5	/* a line in a grip, as the file manager's */
 #define MIN_SUBVIEW_SIZE 4
 #define DEFAULT_SIZE 100	/* until it is placed */
 
@@ -31,7 +32,13 @@ typedef struct W_SplitView {
 	int dragging;	/* divider index being dragged, -1 */
 	int dragOffset;
 	unsigned int vertical:1;
+	unsigned int thin:1;	/* a line, not a dimple */
 } SplitView;
+
+static int thickness(SplitView *sPtr)
+{
+	return sPtr->thin ? THIN_THICKNESS : DIVIDER_THICKNESS;
+}
 
 static int extent(SplitView *sPtr)
 {
@@ -69,7 +76,7 @@ static void applyLayout(SplitView *sPtr)
 			W_MoveView(s->view, 0, pos);
 			W_ResizeView(s->view, (unsigned)crossExtent(sPtr), (unsigned)WMAX(1, s->size));
 		}
-		pos += s->size + DIVIDER_THICKNESS;
+		pos += s->size + thickness(sPtr);
 	}
 	W_InvalidateView(sPtr->view);
 }
@@ -81,7 +88,7 @@ static void distribute(SplitView *sPtr)
 
 	if (count == 0)
 		return;
-	avail = extent(sPtr) - (count - 1) * DIVIDER_THICKNESS;
+	avail = extent(sPtr) - (count - 1) * thickness(sPtr);
 	for (i = 0; i < count; i++) {
 		SubviewItem *s = WMGetFromArray(sPtr->subviews, i);
 
@@ -117,14 +124,19 @@ static void paintSplitView(WMView *view, WMPainter *p, void *data)
 
 	for (i = 0; i < count - 1; i++) {
 		SubviewItem *s = WMGetFromArray(sPtr->subviews, i);
-		int pos = s->pos + s->size;
+		int pos = s->pos + s->size, mid = pos + thickness(sPtr) / 2;
+		WMColor *line = scr->separator ? scr->separator : scr->darkGray;
 
-		if (sPtr->vertical)
-			W_PaintDimple(scr, p, pos + (DIVIDER_THICKNESS - (int)ds.width) / 2,
+		if (sPtr->thin && sPtr->vertical)
+			WMPaintFillRect(p, line, mid, 0, 1, view->size.height);
+		else if (sPtr->thin)
+			WMPaintFillRect(p, line, 0, mid, view->size.width, 1);
+		else if (sPtr->vertical)
+			W_PaintDimple(scr, p, pos + (thickness(sPtr) - (int)ds.width) / 2,
 				      ((int)view->size.height - (int)ds.height) / 2);
 		else
 			W_PaintDimple(scr, p, ((int)view->size.width - (int)ds.width) / 2,
-				      pos + (DIVIDER_THICKNESS - (int)ds.height) / 2);
+				      pos + (thickness(sPtr) - (int)ds.height) / 2);
 	}
 }
 
@@ -136,7 +148,7 @@ static int dividerAt(SplitView *sPtr, int x, int y)
 		SubviewItem *s = WMGetFromArray(sPtr->subviews, i);
 		int pos = s->pos + s->size;
 
-		if (c >= pos && c < pos + DIVIDER_THICKNESS)
+		if (c >= pos && c < pos + thickness(sPtr))
 			return i;
 	}
 	return -1;
@@ -265,7 +277,7 @@ void WMAddSplitViewSubview(WMSplitView *sPtr, WMView *subview)
 
 	s->view = subview;
 	/* a new subview gets an equal share */
-	s->size = count > 0 ? (extent(sPtr) - count * DIVIDER_THICKNESS) / (count + 1) : extent(sPtr);
+	s->size = count > 0 ? (extent(sPtr) - count * thickness(sPtr)) / (count + 1) : extent(sPtr);
 	if (subview->parent != sPtr->view)
 		W_ReparentView(subview, sPtr->view, 0, 0);
 	WMAddToArray(sPtr->subviews, s);
@@ -300,6 +312,57 @@ void WMAdjustSplitViewSubviews(WMSplitView *sPtr)
 	distribute(sPtr);
 }
 
+int WMGetSplitViewSubviewSize(WMSplitView *sPtr, int index)
+{
+	SubviewItem *s = WMGetFromArray(sPtr->subviews, index);
+
+	return s ? s->size : 0;
+}
+
+/* subview index this long (within its constraints), the others sharing
+ * the rest as they did; a size kept as the split view is resized: its
+ * resize proc sets it again */
+void WMSetSplitViewSubviewSize(WMSplitView *sPtr, int index, int size)
+{
+	int count = WMGetArrayItemCount(sPtr->subviews), i, total = 0, avail, used = 0, last = -1;
+	int minSize, maxSize;
+	SubviewItem *s = WMGetFromArray(sPtr->subviews, index);
+
+	if (s == NULL)
+		return;
+	getConstraints(sPtr, index, &minSize, &maxSize);
+	if (size < minSize)
+		size = minSize;
+	if (maxSize > 0 && size > maxSize)
+		size = maxSize;
+	avail = extent(sPtr) - (count - 1) * thickness(sPtr);
+	if (count > 1 && size > avail - (count - 1) * MIN_SUBVIEW_SIZE)
+		size = avail - (count - 1) * MIN_SUBVIEW_SIZE;
+	if (size < 1)
+		size = 1;
+	s->size = size;
+	avail -= size;
+	for (i = 0; i < count; i++)
+		if (i != index) {
+			total += WMAX(((SubviewItem *)WMGetFromArray(sPtr->subviews, i))->size, 0);
+			last = i;
+		}
+	for (i = 0; i < count; i++) {
+		SubviewItem *o = WMGetFromArray(sPtr->subviews, i);
+
+		if (i == index)
+			continue;
+		if (i == last)
+			o->size = avail - used;
+		else
+			o->size = total > 0 ? (int)((long)avail * WMAX(o->size, 0) / total) : avail / (count - 1);
+		if (o->size < 1)
+			o->size = 1;
+		used += o->size;
+	}
+	applyLayout(sPtr);
+}
+
 void WMSetSplitViewConstrainProc(WMSplitView *sPtr, WMSplitViewConstrainProc *proc)
 {
 	sPtr->constrainProc = proc;
@@ -312,6 +375,12 @@ void WMSetSplitViewResizeSubviewsProc(WMSplitView *sPtr, WMSplitViewResizeSubvie
 
 int WMGetSplitViewDividerThickness(WMSplitView *sPtr)
 {
-	(void)sPtr;
-	return DIVIDER_THICKNESS;
+	return thickness(sPtr);
+}
+
+/* the dividers a thin line (the file manager's) instead of a dimple in a gap */
+void WMSetSplitViewThinDividers(WMSplitView *sPtr, Bool flag)
+{
+	sPtr->thin = flag ? 1 : 0;
+	distribute(sPtr);
 }

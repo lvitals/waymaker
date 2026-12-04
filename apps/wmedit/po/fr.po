@@ -1,0 +1,579 @@
+# French translation of wmedit.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: wmedit\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Unsaved Changes"
+msgstr "Modifications non enregistrées"
+
+msgid "Do you want to save the changes you made?"
+msgstr "Voulez-vous enregistrer les modifications ?"
+
+msgid "Save"
+msgstr "Enregistrer"
+
+msgid "Don't Save"
+msgstr "Ne pas enregistrer"
+
+msgid "Cancel"
+msgstr "Annuler"
+
+msgid "Replace File"
+msgstr "Remplacer le fichier"
+
+msgid "A file with that name already exists. Replace it?"
+msgstr "Un fichier de ce nom existe déjà. Le remplacer ?"
+
+msgid "Replace"
+msgstr "Remplacer"
+
+msgid "Go to Line"
+msgstr "Aller à la ligne"
+
+msgid "Line, or line:column:"
+msgstr "Ligne, ou ligne:colonne :"
+
+msgid "Go"
+msgstr "Aller"
+
+msgid "Filter Through Command"
+msgstr "Filtrer par une commande"
+
+msgid "The selection is given to the command and replaced by what it writes; with none, what it writes is put in at the cursor:"
+msgstr "La sélection est passée à la commande et remplacée par ce qu'elle écrit ; sans sélection, ce qu'elle écrit est inséré au curseur :"
+
+msgid "Filter"
+msgstr "Filtrer"
+
+msgid "%s was changed by another program. Do you want to reload it?"
+msgstr "%s a été modifié par un autre programme. Voulez-vous le recharger ?"
+
+msgid "File Changed"
+msgstr "Fichier modifié"
+
+msgid "Reload"
+msgstr "Recharger"
+
+msgid "Keep"
+msgstr "Conserver"
+
+msgid "Error"
+msgstr "Erreur"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Encoding"
+msgstr "Encodage"
+
+msgid "Reopen"
+msgstr "Rouvrir"
+
+msgid "Convert"
+msgstr "Convertir"
+
+msgid "Go to File"
+msgstr "Aller au fichier"
+
+msgid "Not found, or not an expression"
+msgstr "Introuvable, ou expression invalide"
+
+msgid "Not found"
+msgstr "Introuvable"
+
+msgid "Find:"
+msgstr "Rechercher :"
+
+msgid "Replace:"
+msgstr "Remplacer :"
+
+msgid "Find Next"
+msgstr "Suivant"
+
+msgid "Close"
+msgstr "Fermer"
+
+msgid "Replace All"
+msgstr "Tout remplacer"
+
+msgid "Match Case"
+msgstr "Respecter la casse"
+
+msgid "Whole Word"
+msgstr "Mot entier"
+
+msgid "Use Regex"
+msgstr "Expression régulière"
+
+msgid "%d of %d files"
+msgstr "%d sur %d fichiers"
+
+msgid "%d lines"
+msgstr "%d lignes"
+
+msgid "Search files by name"
+msgstr "Rechercher des fichiers par nom"
+
+msgid "Search the text of the project (a regular expression)"
+msgstr "Rechercher dans le texte du projet (expression régulière)"
+
+msgid "Zoom In"
+msgstr "Zoom avant"
+
+msgid "Zoom Out"
+msgstr "Zoom arrière"
+
+msgid "Actual Size"
+msgstr "Taille réelle"
+
+msgid "Explorer"
+msgstr "Explorateur"
+
+msgid "Selection"
+msgstr "Sélection"
+
+msgid "Delete"
+msgstr "Supprimer"
+
+msgid "Mark"
+msgstr "Marque"
+
+msgid "Indentation"
+msgstr "Indentation"
+
+msgid "Show"
+msgstr "Afficher"
+
+msgid "Highlight"
+msgstr "Surligner"
+
+msgid "Theme"
+msgstr "Thème"
+
+msgid "Word wrap"
+msgstr "Retour à la ligne"
+
+msgid "Line numbers"
+msgstr "Numéros de ligne"
+
+msgid "Relative line numbers"
+msgstr "Numéros de ligne relatifs"
+
+msgid "Highlight the current line"
+msgstr "Surligner la ligne courante"
+
+msgid "Highlight matching brackets"
+msgstr "Surligner les parenthèses correspondantes"
+
+msgid "Syntax highlighting"
+msgstr "Coloration syntaxique"
+
+msgid "Indent guides"
+msgstr "Guides d'indentation"
+
+msgid "Show tabs"
+msgstr "Afficher les tabulations"
+
+msgid "Show line ends"
+msgstr "Afficher les fins de ligne"
+
+msgid "Show the end of the file"
+msgstr "Afficher la fin du fichier"
+
+msgid "Auto indent"
+msgstr "Indentation automatique"
+
+msgid "Backspace removes a whole indent"
+msgstr "Retour arrière supprime toute une indentation"
+
+msgid "Monospace"
+msgstr "Chasse fixe"
+
+msgid "System"
+msgstr "Système"
+
+msgid "Light"
+msgstr "Clair"
+
+msgid "Dark"
+msgstr "Sombre"
+
+msgid "Left"
+msgstr "Gauche"
+
+msgid "Right"
+msgstr "Droite"
+
+msgid "Preferences"
+msgstr "Préférences"
+
+msgid "Appearance"
+msgstr "Apparence"
+
+msgid "Font"
+msgstr "Police"
+
+msgid "Default"
+msgstr "Par défaut"
+
+msgid "Ruler at column"
+msgstr "Règle à la colonne"
+
+msgid "Tab width"
+msgstr "Largeur de tabulation"
+
+msgid "Insert spaces"
+msgstr "Insérer des espaces"
+
+msgid "Text"
+msgstr "Texte"
+
+msgid "Side"
+msgstr "Côté"
+
+msgid "Shown"
+msgstr "Affiché"
+
+msgid "Settings File"
+msgstr "Fichier de réglages"
+
+msgid "Binary file"
+msgstr "Fichier binaire"
+
+msgid "Cannot read the file"
+msgstr "Impossible de lire le fichier"
+
+msgid "Cut or copy a file or a folder first (Ctrl+X, Ctrl+C)"
+msgstr "Coupez ou copiez d'abord un fichier ou un dossier (Ctrl+X, Ctrl+C)"
+
+msgid "It is no longer there: "
+msgstr "Il n'est plus là : "
+
+msgid "No name is free for a copy of "
+msgstr "Aucun nom libre pour une copie de "
+
+msgid "Paste"
+msgstr "Coller"
+
+msgid "A copy named:"
+msgstr "Une copie nommée :"
+
+msgid "Cannot make the folder"
+msgstr "Impossible de créer le dossier"
+
+msgid "Cannot delete"
+msgstr "Suppression impossible"
+
+msgid "Cannot move to the Trash"
+msgstr "Impossible de mettre à la corbeille"
+
+msgid "Choose a file or a folder in the tree"
+msgstr "Choisissez un fichier ou un dossier dans l'arbre"
+
+msgid "Delete \"%s\" for good? It does not go to the Trash: it cannot be undone."
+msgstr "Supprimer « %s » définitivement ? Il ne va pas à la corbeille : c'est irréversible."
+
+msgid "Move \"%s\" to the Trash?"
+msgstr "Mettre « %s » à la corbeille ?"
+
+msgid "Delete Permanently"
+msgstr "Supprimer définitivement"
+
+msgid "Move to Trash"
+msgstr "Mettre à la corbeille"
+
+msgid "Cannot read: "
+msgstr "Lecture impossible : "
+
+msgid "Name"
+msgstr "Nom"
+
+msgid "Kind"
+msgstr "Type"
+
+msgid "Link to a folder"
+msgstr "Lien vers un dossier"
+
+msgid "Folder"
+msgstr "Dossier"
+
+msgid "Link to a file"
+msgstr "Lien vers un fichier"
+
+msgid "File"
+msgstr "Fichier"
+
+msgid "Other"
+msgstr "Autre"
+
+msgid "Location"
+msgstr "Emplacement"
+
+msgid "Points to"
+msgstr "Pointe vers"
+
+msgid "Size"
+msgstr "Taille"
+
+msgid "files"
+msgstr "fichiers"
+
+msgid "folders"
+msgstr "dossiers"
+
+msgid "Modified"
+msgstr "Modifié"
+
+msgid "Permissions"
+msgstr "Permissions"
+
+msgid "Owner"
+msgstr "Propriétaire"
+
+msgid "Properties"
+msgstr "Propriétés"
+
+msgid "New File"
+msgstr "Nouveau fichier"
+
+msgid "The name of the file:"
+msgstr "Le nom du fichier :"
+
+msgid "Create"
+msgstr "Créer"
+
+msgid "New Folder"
+msgstr "Nouveau dossier"
+
+msgid "The name of the folder:"
+msgstr "Le nom du dossier :"
+
+msgid "Rename"
+msgstr "Renommer"
+
+msgid "The new name:"
+msgstr "Le nouveau nom :"
+
+msgid "Copy To"
+msgstr "Copier vers"
+
+msgid "Move To"
+msgstr "Déplacer vers"
+
+msgid "To the folder (or the new path), from the folder it is in:"
+msgstr "Vers le dossier (ou le nouveau chemin), depuis son dossier :"
+
+msgid "Copy"
+msgstr "Copier"
+
+msgid "Move"
+msgstr "Déplacer"
+
+msgid "Open"
+msgstr "Ouvrir"
+
+msgid "New File..."
+msgstr "Nouveau fichier..."
+
+msgid "New Folder..."
+msgstr "Nouveau dossier..."
+
+msgid "Cut"
+msgstr "Couper"
+
+msgid "Copy Path"
+msgstr "Copier le chemin"
+
+msgid "Copy Relative Path"
+msgstr "Copier le chemin relatif"
+
+msgid "Rename..."
+msgstr "Renommer..."
+
+msgid "Copy To..."
+msgstr "Copier vers..."
+
+msgid "Move To..."
+msgstr "Déplacer vers..."
+
+msgid "Set as Project Folder"
+msgstr "Définir comme dossier du projet"
+
+msgid "Reveal Active File"
+msgstr "Révéler le fichier actif"
+
+msgid "Collapse All"
+msgstr "Tout replier"
+
+msgid "Show Hidden Files"
+msgstr "Afficher les fichiers cachés"
+
+msgid "Explorer at the Right"
+msgstr "Explorateur à droite"
+
+msgid "EXPLORER"
+msgstr "EXPLORATEUR"
+
+msgid "Search files"
+msgstr "Rechercher des fichiers"
+
+msgid "Tabs: %d"
+msgstr "Tabulations : %d"
+
+msgid "Spaces: %d"
+msgstr "Espaces : %d"
+
+msgid "Indent Using Tabs"
+msgstr "Indenter avec des tabulations"
+
+msgid "Indent Using Spaces"
+msgstr "Indenter avec des espaces"
+
+msgid "Width: %d"
+msgstr "Largeur : %d"
+
+msgid "Open File…"
+msgstr "Ouvrir un fichier…"
+
+msgid "Open Project Folder…"
+msgstr "Ouvrir un dossier de projet…"
+
+msgid "Open File in Project…"
+msgstr "Ouvrir un fichier du projet…"
+
+msgid "Explorer…"
+msgstr "Explorateur…"
+
+msgid "Save As…"
+msgstr "Enregistrer sous…"
+
+msgid "Encoding…"
+msgstr "Encodage…"
+
+msgid "Close File"
+msgstr "Fermer le fichier"
+
+msgid "Exit"
+msgstr "Quitter"
+
+msgid "Undo"
+msgstr "Annuler"
+
+msgid "Redo"
+msgstr "Rétablir"
+
+msgid "Select All"
+msgstr "Tout sélectionner"
+
+msgid "Expand Selection"
+msgstr "Étendre la sélection"
+
+msgid "Shrink Selection"
+msgstr "Réduire la sélection"
+
+msgid "Add Next Occurrence"
+msgstr "Ajouter l'occurrence suivante"
+
+msgid "Add Cursor Above"
+msgstr "Ajouter un curseur au-dessus"
+
+msgid "Add Cursor Below"
+msgstr "Ajouter un curseur en dessous"
+
+msgid "Complete Word"
+msgstr "Compléter le mot"
+
+msgid "Filter Through Command…"
+msgstr "Filtrer par une commande…"
+
+msgid "Find"
+msgstr "Rechercher"
+
+msgid "Search in Project…"
+msgstr "Rechercher dans le projet…"
+
+msgid "Delete to Line Start"
+msgstr "Supprimer jusqu'au début de ligne"
+
+msgid "Delete to Line End"
+msgstr "Supprimer jusqu'à la fin de ligne"
+
+msgid "Set Mark"
+msgstr "Poser une marque"
+
+msgid "Jump to Mark"
+msgstr "Aller à la marque"
+
+msgid "Auto Indent"
+msgstr "Indentation automatique"
+
+msgid "Backspace Removes a Whole Indent"
+msgstr "Retour arrière supprime toute une indentation"
+
+msgid "Go to File…"
+msgstr "Aller au fichier…"
+
+msgid "Go to Line:Column…"
+msgstr "Aller à ligne:colonne…"
+
+msgid "Go to Matching Bracket"
+msgstr "Aller à la parenthèse correspondante"
+
+msgid "Go Back"
+msgstr "Précédent"
+
+msgid "Go Forward"
+msgstr "Suivant"
+
+msgid "Focus Statusbar"
+msgstr "Activer la barre d'état"
+
+msgid "Word Wrap"
+msgstr "Retour à la ligne"
+
+msgid "Show Tabs"
+msgstr "Afficher les tabulations"
+
+msgid "Show Indent Guides"
+msgstr "Afficher les guides d'indentation"
+
+msgid "Show Line Ends"
+msgstr "Afficher les fins de ligne"
+
+msgid "Show End of File"
+msgstr "Afficher la fin du fichier"
+
+msgid "Line Numbers"
+msgstr "Numéros de ligne"
+
+msgid "Relative Line Numbers"
+msgstr "Numéros de ligne relatifs"
+
+msgid "Syntax Highlighting"
+msgstr "Coloration syntaxique"
+
+msgid "Highlight Current Line"
+msgstr "Surligner la ligne courante"
+
+msgid "Highlight Matching Brackets"
+msgstr "Surligner les parenthèses correspondantes"
+
+msgid "System Theme"
+msgstr "Thème du système"
+
+msgid "Light Theme"
+msgstr "Thème clair"
+
+msgid "Dark Theme"
+msgstr "Thème sombre"
+
+msgid "Edit"
+msgstr "Édition"
+
+msgid "View"
+msgstr "Affichage"
