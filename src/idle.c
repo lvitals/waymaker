@@ -58,7 +58,7 @@ static struct {
 	long last;	/* ms of the last activity */
 	enum stage stage;
 	bool suspended;	/* suspended since the last activity */
-	int dimmedFrom;	/* the backlight before it was dimmed, -1: not dimmed */
+	bool dimmed;	/* the backlight lowered, what it was kept (mediakeys.c) */
 	PowerSupply *power;
 	bool saving;	/* power-saver put on by us */
 	WMPowerProfile profileBefore;
@@ -66,7 +66,7 @@ static struct {
 	int sleepHolds;	/* only suspending held back through D-Bus */
 	bool notifiedInhibited;	/* what ext-idle-notify was last told */
 	bool active;
-} idle = { .dimmedFrom = -1 };
+} idle;
 
 static long now_ms(void)
 {
@@ -98,11 +98,12 @@ static void blank(bool off)
 	}
 }
 
+/* back as it was; after the monitors are on: a panel off may not keep what it is asked */
 static void undim(void)
 {
-	if (idle.dimmedFrom >= 0)
-		mediakeys_screen_set_percent(idle.dimmedFrom);
-	idle.dimmedFrom = -1;
+	if (idle.dimmed)
+		mediakeys_screen_restore();
+	idle.dimmed = false;
 }
 
 /* --- the countdowns ------------------------------------------------------------ */
@@ -190,8 +191,8 @@ static int check(void *data)
 	if (dimAt > 0 && idleMs >= dimAt && idle.stage == ACTIVE) {
 		int pct = mediakeys_screen_percent();
 
-		if (pct > 0) {
-			idle.dimmedFrom = pct;
+		if (pct > 0 && mediakeys_screen_keep()) {
+			idle.dimmed = true;
 			mediakeys_screen_set_percent(pct * 30 / 100 > 0 ? pct * 30 / 100 : 1);
 		}
 		idle.stage = DIMMED;
@@ -237,9 +238,9 @@ void idle_activity(void)
 		wlr_idle_notifier_v1_notify_activity(idle.notifier, idle.server->seat);
 	if (idle.stage == ACTIVE)
 		return;
-	undim();
 	if (idle.stage == BLANKED)
 		blank(false);
+	undim();
 	idle.stage = ACTIVE;
 	check(NULL);
 }

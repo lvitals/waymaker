@@ -611,6 +611,8 @@ bool output_lid_closed(void);
 void mediakeys_init(struct wm_server *server);
 int mediakeys_screen_percent(void);
 void mediakeys_screen_set_percent(int percent);
+bool mediakeys_screen_keep(void);	/* idle.c: the light before dimming kept, exactly */
+void mediakeys_screen_restore(void);	/* and back */
 
 /* idle.c: the screen dimmed and turned off, the computer suspended, when nobody uses it */
 void idle_init(struct wm_server *server);

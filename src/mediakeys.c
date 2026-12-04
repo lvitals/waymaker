@@ -433,6 +433,39 @@ void mediakeys_screen_set_percent(int percent)
 }
 
 /*
+ * idle.c: the light before dimming, exactly (a percent rounds a fine one),
+ * and back. Written again even when it reads as there already: a driver
+ * may tell what it was last asked rather than what shows, and a panel off
+ * may not have taken what it was asked.
+ */
+static struct {
+	bool kept;
+	int value;	/* /sys's, else a percent (the BSDs' programs) */
+} kept_screen;
+
+bool mediakeys_screen_keep(void)
+{
+	if (find_screen())
+		kept_screen.value = light_now(&screen);
+	else
+		kept_screen.value = WMLightGet(WMLightScreen);
+	kept_screen.kept = kept_screen.value > 0;
+	return kept_screen.kept;
+}
+
+void mediakeys_screen_restore(void)
+{
+	if (!kept_screen.kept)
+		return;
+	kept_screen.kept = false;
+	if (!find_screen()) {
+		WMLightSet(WMLightScreen, kept_screen.value);
+		return;
+	}
+	light_set(&screen, kept_screen.value > screen.max ? screen.max : kept_screen.value);
+}
+
+/*
  * Without /sys (the BSDs): the system's own programs set it (backlight(8),
  * wsconsctl(8): WBacklight.h), in percent; false when none answers.
  */
