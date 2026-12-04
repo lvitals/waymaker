@@ -651,6 +651,72 @@ static void testExplorer(void)
 	CHECK(exists(path));
 	CHECK(sidebar_row_of(path) > 0);
 
+	/* the buttons on the project's row: shown while the pointer is over the
+	 * Explorer; Collapse closes the folders, New Folder makes one where the
+	 * row chosen is, Refresh shows what another program made */
+	tMotion((WMWidget *)editor, 60, 40, 0);
+	settle();
+	CHECK(!sidebar_tools_shown());
+	tMotion((WMWidget *)sidebar_list(), 40, rowY(1), 0);
+	settle();
+	CHECK(sidebar_tools_shown());
+	/* on the project's row, at its right */
+	CHECK(WMGetViewScreenPosition(WMWidgetView(sidebar_tool(0))).y >= WMGetViewScreenPosition(list).y);
+	CHECK(WMGetViewScreenPosition(WMWidgetView(sidebar_tool(3))).y + (int)WMWidgetHeight(sidebar_tool(3)) <=
+	      WMGetViewScreenPosition(list).y + WMGetListItemHeight(sidebar_list()));
+	CHECK(WMGetViewScreenPosition(WMWidgetView(sidebar_tool(3))).x + (int)WMWidgetWidth(sidebar_tool(3)) <=
+	      WMGetViewScreenPosition(list).x + (int)WMWidgetWidth(sidebar_list()));
+	if (getenv("WMEDIT_EXPLORER_SNAPSHOT"))
+		tSnapshot(tScreen, getenv("WMEDIT_EXPLORER_SNAPSHOT"));
+	/* a narrower column: the buttons at its right still, the name cut before them */
+	{
+		int was = settings_explorer_width();
+
+		settings_set_explorer_width(170);
+		app_set_explorer_side(0);
+		settle();
+		CHECK(WMWidgetIsMapped(sidebar_tool(0)));
+		CHECK(WMGetViewPosition(WMWidgetView(sidebar_tool(3))).x + (int)WMWidgetWidth(sidebar_tool(3)) <=
+		      (int)WMWidgetWidth(sidebar_list()));
+		/* at the narrowest the column can be: still there, after the chevron */
+		settings_set_explorer_width(120);
+		app_set_explorer_side(0);
+		settle();
+		CHECK(WMWidgetIsMapped(sidebar_tool(0)));
+		CHECK(WMGetViewPosition(WMWidgetView(sidebar_tool(0))).x >= 6 + 16);
+		CHECK(WMGetViewPosition(WMWidgetView(sidebar_tool(3))).x + (int)WMWidgetWidth(sidebar_tool(3)) <=
+		      (int)WMWidgetWidth(sidebar_list()));
+		if (getenv("WMEDIT_NARROW_SNAPSHOT"))
+			tSnapshot(tScreen, getenv("WMEDIT_NARROW_SNAPSHOT"));
+		settings_set_explorer_width(was);
+		app_set_explorer_side(0);
+		settle();
+		CHECK(WMWidgetIsMapped(sidebar_tool(0)));
+		tMotion((WMWidget *)sidebar_list(), 40, rowY(1), 0);
+		settle();
+	}
+	tClick(sidebar_tool(3), 11, 11);
+	settle();
+	CHECK_INT(WMGetListNumberOfRows(sidebar_list()), 5);
+	WMSelectListItem(sidebar_list(), 1);
+	tClick(sidebar_tool(1), 11, 11);
+	settle();
+	answer("made");
+	snprintf(path, sizeof path, "%s/made", src);
+	CHECK(exists(path));
+	rmdir(path);
+	snprintf(path, sizeof path, "%s/fresh.txt", proj);
+	writeFile(path, "");
+	tClick(sidebar_tool(2), 11, 11);
+	settle();
+	CHECK(sidebar_row_of(path) > 0);
+	unlink(path);
+	tClick(sidebar_tool(2), 11, 11);
+	settle();
+	tMotion((WMWidget *)editor, 60, 40, 0);
+	settle();
+	CHECK(!sidebar_tools_shown());
+
 	/* at the right: the editor at the left of it; the width kept as the window grows */
 	rowMenu(0, "Explorer at the Right");
 	CHECK_INT(settings_explorer_side(), 1);

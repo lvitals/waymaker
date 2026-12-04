@@ -403,6 +403,12 @@ msgstr ""
 msgid "Reveal Active File"
 msgstr ""
 
+msgid "Refresh Explorer"
+msgstr ""
+
+msgid "Collapse Folders in Explorer"
+msgstr ""
+
 msgid "Collapse All"
 msgstr ""
 

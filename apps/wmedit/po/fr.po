@@ -410,6 +410,12 @@ msgstr "Définir comme dossier du projet"
 msgid "Reveal Active File"
 msgstr "Révéler le fichier actif"
 
+msgid "Refresh Explorer"
+msgstr "Actualiser l'explorateur"
+
+msgid "Collapse Folders in Explorer"
+msgstr "Replier les dossiers dans l'explorateur"
+
 msgid "Collapse All"
 msgstr "Tout replier"
 

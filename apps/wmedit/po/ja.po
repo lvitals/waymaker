@@ -410,6 +410,12 @@ msgstr "プロジェクトフォルダに設定"
 msgid "Reveal Active File"
 msgstr "アクティブなファイルを表示"
 
+msgid "Refresh Explorer"
+msgstr "エクスプローラーを最新の情報に更新"
+
+msgid "Collapse Folders in Explorer"
+msgstr "エクスプローラーのフォルダーを折りたたむ"
+
 msgid "Collapse All"
 msgstr "すべて折りたたむ"
 

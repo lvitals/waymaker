@@ -410,6 +410,12 @@ msgstr "Definir como pasta do projeto"
 msgid "Reveal Active File"
 msgstr "Mostrar o arquivo ativo"
 
+msgid "Refresh Explorer"
+msgstr "Atualizar o Explorador"
+
+msgid "Collapse Folders in Explorer"
+msgstr "Recolher pastas no Explorador"
+
 msgid "Collapse All"
 msgstr "Recolher tudo"
 

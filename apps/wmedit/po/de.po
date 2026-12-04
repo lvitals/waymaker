@@ -410,6 +410,12 @@ msgstr "Als Projektordner festlegen"
 msgid "Reveal Active File"
 msgstr "Aktive Datei zeigen"
 
+msgid "Refresh Explorer"
+msgstr "Explorer aktualisieren"
+
+msgid "Collapse Folders in Explorer"
+msgstr "Ordner im Explorer einklappen"
+
 msgid "Collapse All"
 msgstr "Alle einklappen"
 

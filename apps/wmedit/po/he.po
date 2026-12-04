@@ -410,6 +410,12 @@ msgstr "הגדרה כתיקיית הפרויקט"
 msgid "Reveal Active File"
 msgstr "הצגת הקובץ הפעיל"
 
+msgid "Refresh Explorer"
+msgstr "רענון הסייר"
+
+msgid "Collapse Folders in Explorer"
+msgstr "כיווץ תיקיות בסייר"
+
 msgid "Collapse All"
 msgstr "כיווץ הכול"
 

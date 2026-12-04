@@ -410,6 +410,12 @@ msgstr "Establecer como carpeta del proyecto"
 msgid "Reveal Active File"
 msgstr "Mostrar el archivo activo"
 
+msgid "Refresh Explorer"
+msgstr "Actualizar el explorador"
+
+msgid "Collapse Folders in Explorer"
+msgstr "Contraer carpetas en el explorador"
+
 msgid "Collapse All"
 msgstr "Contraer todo"
 

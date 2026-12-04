@@ -118,6 +118,9 @@ void sidebar_idle(void);
 void sidebar_focus(void);
 int sidebar_key(WMEvent *event);	/* its keys, before the window's: 1 if one */
 WMList *sidebar_list(void);
+/* the buttons on the project's row (0 New File... 3 Collapse), shown while the pointer is over it */
+WMWidget *sidebar_tool(int i);
+Bool sidebar_tools_shown(void);
 WMTextField *sidebar_search(void);
 WMMenu *sidebar_menu(void);
 int sidebar_row_of(const char *path);	/* -1: not shown */

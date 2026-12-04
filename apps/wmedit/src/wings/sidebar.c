@@ -5,7 +5,10 @@
  * editor; a search of the names under the project's folder; the actions
  * of wmed's Explorer in its menu (the right button, the Menu key) and on
  * its keys; each file with its icon (icons.c).  At the left or the right,
- * as wide as it was dragged (the settings keep both).
+ * as wide as it was dragged (the settings keep both).  On the project's
+ * row, at its right, shown while the pointer is over the Explorer, the
+ * buttons of an editor's side bar: New File, New Folder, Refresh,
+ * Collapse Folders.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -13,10 +16,15 @@
 #include "../core/path.h"
 #include "../platform/platform.h"
 
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 
 #define INDENT 12	/* a level of the tree */
 #define ICON 16		/* a file's icon, a folder's chevron: in the same place */
@@ -56,6 +64,9 @@ static struct {
 	char pending[PATH_MAX_ + 2];	/* what a panel acts on */
 	WMInputPanel *input;	/* the panel that asks, while it does */
 	WMAlertPanel *alert;
+	WMWidget *tool[4];	/* the buttons on the project's row */
+	int toolHover;		/* the one under the pointer, -1: none */
+	Bool toolsShown;	/* the pointer over the Explorer */
 } S;
 
 /* ------------------------------------------------------------------ */
@@ -166,6 +177,9 @@ static void selectRow(int r)
 
 /* the rows made again; the list again only if they changed; the chosen
  * one kept (by its path) */
+static void placeTools(void);
+static int toolsLeft(void);
+
 static void fill(void)
 {
 	int r, top;
@@ -194,6 +208,7 @@ static void fill(void)
 		selectRow(r);
 	else if (S.query[0] && S.listed > 0)
 		selectRow(0);	/* the best match */
+	placeTools();
 }
 
 /* read again from the disk, path (if any) shown and chosen */
@@ -233,6 +248,32 @@ static void setRoot(void)
 /* Drawn                                                              */
 /* ------------------------------------------------------------------ */
 
+/* s from x, in w at most: cut, an ellipsis at its end, when it is longer */
+static void paintFitting(WMPainter *p, WMFont *font, WMColor *ink, int x, int y, int w, const char *s)
+{
+	static const char ellipsis[] = "\xe2\x80\xa6";
+	int len = (int)strlen(s), fit, ew;
+	char line[sizeof project_name + 4];
+
+	if (w <= 0)
+		return;
+	if (WMWidthOfString(font, s, len) <= w) {
+		WMPaintString(p, font, ink, x, y, s, len);
+		return;
+	}
+	ew = WMWidthOfString(font, ellipsis, 3);
+	if (ew > w)	/* not even the ellipsis: nothing */
+		return;
+	for (fit = len; fit > 0; fit--)	/* the most of it that fits, at the start of a character */
+		if (((unsigned char)s[fit] & 0xc0) != 0x80 && WMWidthOfString(font, s, fit) + ew <= w)
+			break;
+	if (fit > (int)sizeof line - 4)
+		fit = (int)sizeof line - 4;
+	memcpy(line, s, (size_t)fit);
+	memcpy(line + fit, ellipsis, 4);
+	WMPaintString(p, font, ink, x, y, line, fit + 3);
+}
+
 /* a folder's chevron in a box ICON wide at x: pointing down when open */
 static void chevron(WMPainter *p, WMColor *ink, int x, int cy, Bool open)
 {
@@ -266,10 +307,13 @@ static void drawRow(WMList *l, int index, WMPainter *p, char *text, int state, W
 
 	(void)l;
 	(void)text;
-	if (!S.query[0] && index == 0) {	/* the project */
+	if (!S.query[0] && index == 0) {	/* the project: its name up to the buttons, if shown */
+		int nx = x + ICON + 2, right = S.toolsShown && toolsLeft() > 0 ? toolsLeft() - GAP :
+			rect->pos.x + (int)rect->size.width - GAP;
+
 		chevron(p, ink, x, cy, !S.rootClosed);
-		WMPaintString(p, S.bold, ink, x + ICON + 2, rect->pos.y + (h - (int)WMFontHeight(S.bold)) / 2,
-			      project_name, (int)strlen(project_name));
+		paintFitting(p, S.bold, ink, nx, rect->pos.y + (h - (int)WMFontHeight(S.bold)) / 2, right - nx,
+			     project_name);
 		return;
 	}
 	if (n == NULL)
@@ -952,6 +996,225 @@ static void searchKey(WMEvent *e, void *data)
 /* The side bar                                                       */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* The buttons on the project's row                                   */
+/* ------------------------------------------------------------------ */
+
+#define TOOL 22		/* a button's square */
+#define TOOL_RIGHT 8	/* the last one from the right edge (the scroller over it) */
+#define TOOL_LINE 0.6	/* half the width of the lines drawn */
+
+static const struct {
+	int action;
+	const char *tip;
+} tools[4] = {
+	{ SB_NEWFILE, N_("New File...") },
+	{ SB_NEWFOLDER, N_("New Folder...") },
+	{ -1, N_("Refresh Explorer") },
+	{ SB_COLLAPSE, N_("Collapse Folders in Explorer") },
+};
+
+static void toolLine(WMPainter *p, WMColor *ink, double ox, double oy, double x0, double y0, double x1, double y1)
+{
+	WMPaintCapsule(p, ink, ox + x0, oy + y0, ox + x1, oy + y1, TOOL_LINE);
+}
+
+/* the pictures, lines in a square of 16 at (ox, oy) */
+static void paintTool(WMView *view, WMPainter *p, void *data)
+{
+	int i = (int)(intptr_t)data, k;
+	WMSize size = WMGetViewSize(view);
+	double ox = ((int)size.width - 16) / 2.0, oy = ((int)size.height - 16) / 2.0;
+	WMColor *ink = WMTextColor(scr);
+
+	if (!S.toolsShown)
+		return;
+	if (i == S.toolHover) {	/* under the pointer: a soft square behind it */
+		WMColor *c = WMCreateRGBAColor(scr, WMRedComponentOfColor(ink), WMGreenComponentOfColor(ink),
+					       WMBlueComponentOfColor(ink), 0x1c00, False);
+
+		WMPaintCapsule(p, c, 4.5, 4.5, size.width - 4.5, size.height - 4.5, 4.5);
+		WMPaintCapsule(p, c, 4.5, size.height - 4.5, size.width - 4.5, 4.5, 4.5);
+		WMReleaseColor(c);
+	}
+	switch (i) {
+	case 0:	/* a page, its corner folded, a plus */
+		toolLine(p, ink, ox, oy, 3, 1.5, 8.5, 1.5);
+		toolLine(p, ink, ox, oy, 8.5, 1.5, 12, 5);
+		toolLine(p, ink, ox, oy, 12, 5, 12, 8);
+		toolLine(p, ink, ox, oy, 8.5, 1.5, 8.5, 5);
+		toolLine(p, ink, ox, oy, 8.5, 5, 12, 5);
+		toolLine(p, ink, ox, oy, 3, 1.5, 3, 14.5);
+		toolLine(p, ink, ox, oy, 3, 14.5, 8, 14.5);
+		toolLine(p, ink, ox, oy, 9.5, 12, 15, 12);
+		toolLine(p, ink, ox, oy, 12.25, 9.25, 12.25, 14.75);
+		break;
+	case 1:	/* a folder, a plus */
+		toolLine(p, ink, ox, oy, 1.5, 3, 6, 3);
+		toolLine(p, ink, ox, oy, 6, 3, 7.5, 4.75);
+		toolLine(p, ink, ox, oy, 7.5, 4.75, 14.5, 4.75);
+		toolLine(p, ink, ox, oy, 14.5, 4.75, 14.5, 8);
+		toolLine(p, ink, ox, oy, 1.5, 3, 1.5, 13.5);
+		toolLine(p, ink, ox, oy, 1.5, 13.5, 8, 13.5);
+		toolLine(p, ink, ox, oy, 9.5, 12, 15, 12);
+		toolLine(p, ink, ox, oy, 12.25, 9.25, 12.25, 14.75);
+		break;
+	case 2: {	/* a circle open at its top right, an arrow at its top */
+		double cx = 8, cy = 8.5, r = 5.5, a0 = -M_PI / 5, a1 = 1.5 * M_PI, a, b;
+
+		for (k = 0; k < 24; k++) {
+			a = a0 + (a1 - a0) * k / 24;
+			b = a0 + (a1 - a0) * (k + 1) / 24;
+			toolLine(p, ink, ox, oy, cx + r * cos(a), cy + r * sin(a), cx + r * cos(b), cy + r * sin(b));
+		}
+		toolLine(p, ink, ox, oy, cx + 1, cy - r, cx - 2, cy - r - 3);
+		toolLine(p, ink, ox, oy, cx + 1, cy - r, cx - 2, cy - r + 3);
+		break;
+	}
+	case 3:	/* a square with a minus, another behind it */
+		toolLine(p, ink, ox, oy, 4.5, 4.5, 14.5, 4.5);
+		toolLine(p, ink, ox, oy, 14.5, 4.5, 14.5, 14.5);
+		toolLine(p, ink, ox, oy, 14.5, 14.5, 4.5, 14.5);
+		toolLine(p, ink, ox, oy, 4.5, 14.5, 4.5, 4.5);
+		toolLine(p, ink, ox, oy, 7, 9.5, 12, 9.5);
+		toolLine(p, ink, ox, oy, 1.5, 11.5, 1.5, 1.5);
+		toolLine(p, ink, ox, oy, 1.5, 1.5, 11.5, 1.5);
+		break;
+	}
+}
+
+static void toolDone(int i)
+{
+	int r = WMGetListSelectedItemRow(S.list);
+
+	if (tools[i].action >= 0)
+		perform(tools[i].action, r < 0 ? 0 : r);
+	else {
+		refreshTo(NULL);
+		app_update();
+	}
+}
+
+static void toolEvents(WMEvent *e, void *data)
+{
+	int i = (int)(intptr_t)data;
+
+	switch (e->type) {
+	case EnterNotify:
+		S.toolHover = i;
+		WMRedisplayWidget(S.tool[i]);
+		break;
+	case LeaveNotify:
+		if (S.toolHover == i)
+			S.toolHover = -1;
+		WMRedisplayWidget(S.tool[i]);
+		break;
+	case ButtonRelease:	/* released on it: done */
+		if (e->button == Button1 && S.toolsShown && e->x >= 0 && e->y >= 0 &&
+		    e->x < (int)WMWidgetWidth(S.tool[i]) && e->y < (int)WMWidgetHeight(S.tool[i]))
+			toolDone(i);
+		break;
+	}
+}
+
+/* the buttons shown while the pointer is over the Explorer (any of it) */
+static void showTools(Bool shown)
+{
+	int i;
+
+	if (S.toolsShown == shown)
+		return;
+	S.toolsShown = shown;
+	for (i = 0; i < 4; i++) {
+		WMSetBalloonTextForView(shown ? _(tools[i].tip) : NULL, WMWidgetView(S.tool[i]));
+		WMRedisplayWidget(S.tool[i]);
+	}
+	WMRedisplayWidget(S.list);	/* the project's name: cut where they begin, or whole */
+}
+
+static void boxCrossed(WMEvent *e, void *data)
+{
+	(void)data;
+	if (e->type == EnterNotify)
+		showTools(True);
+	else if (e->type == LeaveNotify)
+		showTools(False);
+}
+
+/* where the buttons start in the list; 0: not shown */
+static int toolsLeft(void)
+{
+	int x = (int)WMWidgetWidth(S.list) - TOOL_RIGHT - 4 * TOOL;
+
+	return S.tool[0] && WMWidgetIsMapped(S.tool[0]) ? x : 0;
+}
+
+/* at the right of the project's row, over the list: while that row is
+ * the first seen (not in a search, the list not scrolled); the project's
+ * name cut before them, as far as it must (at the narrowest, its chevron
+ * alone); not over the chevron */
+static void placeTools(void)
+{
+	int i, h, x, y;
+	Bool shown;
+
+	if (S.tool[0] == NULL)
+		return;
+	h = WMGetListItemHeight(S.list);
+	x = (int)WMWidgetWidth(S.list) - TOOL_RIGHT - 4 * TOOL;
+	shown = !S.query[0] && WMGetListNumberOfRows(S.list) > 0 && WMGetListPosition(S.list) == 0 &&
+		x >= LEFT + ICON;
+	y = (h - TOOL) / 2;
+	for (i = 0; i < 4; i++) {
+		WMMoveWidget(S.tool[i], x + i * TOOL, y);
+		if (shown != (WMWidgetIsMapped(S.tool[i]) != 0)) {
+			if (shown)
+				WMMapWidget(S.tool[i]);
+			else
+				WMUnmapWidget(S.tool[i]);
+		}
+	}
+	WMRedisplayWidget(S.list);	/* the project's name, as far as they leave it */
+}
+
+static void listMoved(void *self, WMNotification *notif)
+{
+	(void)self;
+	(void)notif;
+	placeTools();
+}
+
+static void makeTools(void)
+{
+	int i;
+
+	for (i = 0; i < 4; i++) {
+		S.tool[i] = WMCreateDrawingArea((WMWidget *)S.list);
+		WMSetViewTransparent(WMWidgetView(S.tool[i]), True);
+		WMSetViewPaintProc(WMWidgetView(S.tool[i]), paintTool, (void *)(intptr_t)i);
+		WMCreateEventHandler(WMWidgetView(S.tool[i]), EnterWindowMask | LeaveWindowMask | ButtonPressMask |
+				     ButtonReleaseMask, toolEvents, (void *)(intptr_t)i);
+		WMResizeWidget(S.tool[i], TOOL, TOOL);
+		WMRealizeWidget(S.tool[i]);
+	}
+	S.toolHover = -1;
+	WMSetViewNotifySizeChanges(WMWidgetView(S.list), True);
+	WMAddNotificationObserver(listMoved, &S, WMViewSizeDidChangeNotification, WMWidgetView(S.list));
+	WMAddNotificationObserver(listMoved, &S, WMListDidScrollNotification, S.list);
+	placeTools();
+}
+
+/* for the tests: a button on the project's row (0 New File... 3 Collapse), shown or not */
+WMWidget *sidebar_tool(int i)
+{
+	return i >= 0 && i < 4 ? S.tool[i] : NULL;
+}
+
+Bool sidebar_tools_shown(void)
+{
+	return S.toolsShown;
+}
+
 WMWidget *sidebar_create(WMWidget *parent)
 {
 	WMBox *head;
@@ -992,6 +1255,8 @@ WMWidget *sidebar_create(WMWidget *parent)
 	WMCreateEventHandler(WMWidgetView(S.list), ButtonPressMask, listButton, NULL);
 	WMAddBoxWidget(S.box, S.list, True, True);
 	WMMapSubwidgets(S.box);
+	makeTools();
+	WMCreateEventHandler(WMWidgetView(S.box), EnterWindowMask | LeaveWindowMask, boxCrossed, NULL);
 	S.menu = makeMenu();
 	S.menuRow = -1;
 	S.gen = project_gen - 1;	/* the root read at the first update */
