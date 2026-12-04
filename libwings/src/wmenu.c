@@ -45,7 +45,8 @@
 
 #define PAD 6
 #define ARROW_W 14
-#define SEPARATOR_H 3
+#define SEPARATOR_H 7	/* room around its line */
+#define SEPARATOR_INSET 4	/* its line apart from the edges */
 #define MIN_WIDTH 110
 #define ROW_PAD 6	/* an entry, the title: a line of their font and this much */
 #define ICON_PAD 4	/* an entry with an icon: at least the icon and this much */
@@ -412,7 +413,7 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 		if (hi) {
 			WMPaintFillRect(p, hiColor, 0, y, (unsigned)w, (unsigned)h);
 		} else if (!single) {
-			texture = WMMenuItemIsSeparator(it) ? NULL : WMRenderDefaultsTexture("MenuTextBack", (unsigned)w, (unsigned)h);
+			texture = WMRenderDefaultsTexture("MenuTextBack", (unsigned)w, (unsigned)h);
 			if (texture) {
 				WMPaintRImage(p, texture, 0, y);
 				RReleaseImage(texture);
@@ -421,9 +422,10 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			}
 		}
 		if (WMMenuItemIsSeparator(it)) {
-			/* a flat dark band between the raised entries: no bevel of its own,
-			 * which would double the lines of the entries around it */
-			WMPaintFillRect(p, scr->darkGray, 0, y, (unsigned)w, (unsigned)h);
+			/* one thin line, soft, in the menu's background between the entries
+			 * (a dark band read as a thick rule) */
+			WMPaintFillRect(p, scr->separator ? scr->separator : scr->darkGray, SEPARATOR_INSET, y + h / 2,
+					(unsigned)WMAX(w - 2 * SEPARATOR_INSET, 1), 1);
 			if (m->editing && i == m->highlighted)	/* chosen in an editor */
 				WMPaintFillRect(p, hiColor, 0, y, (unsigned)w, (unsigned)h);
 			y += h;

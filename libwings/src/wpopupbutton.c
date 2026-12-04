@@ -119,7 +119,8 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 
 		if (WMMenuItemIsSeparator(item)) {
 			WMPaintRelief(p, 0, y, (unsigned)width, (unsigned)itemHeight, WRRaised);
-			WMPaintRelief(p, INDICATOR_EDGE, y + itemHeight / 2 - 1, (unsigned)(width - 2 * INDICATOR_EDGE), 2, WRGroove);
+			WMPaintFillRect(p, scr->separator ? scr->separator : scr->darkGray, INDICATOR_EDGE, y + itemHeight / 2,
+					(unsigned)(width - 2 * INDICATOR_EDGE), 1);	/* one thin line */
 			continue;
 		}
 		if (hl)
