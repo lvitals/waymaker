@@ -2,8 +2,8 @@
  * app.c -- the window of wmedit, the graphical mode of Waymaker's text
  * editor
  *
- * The window: the menu bar, the find bar (when open), the text and the
- * status bar, in a column. The documents are the text layer's; what it
+ * The window: the menu bar, the find bar (when open), the tabs over the
+ * text (the Explorer beside them) and the status bar, in a column. The documents are the text layer's; what it
  * asks of a mode (face_*) is answered here: the clipboard of the
  * desktop, the theme and the font of the settings.
  *
@@ -279,6 +279,7 @@ void app_update_now(void)
 		updating = NULL;
 	}
 	EVUpdate(editor);
+	tabs_update();
 	sidebar_update();
 	statusbar_update();
 	menus_update();
@@ -373,6 +374,7 @@ static void checkFiles(void *data)
 
 static WMSplitView *split;
 static WMWidget *side;
+static WMBox *pane;	/* the tabs and the text, in a column */
 static WMHandlerID keepWidth;
 
 #define SIDE_MIN 120
@@ -430,12 +432,12 @@ static void placeSide(void)
 	if (settings_explorer()) {
 		if (sideIndex() == 0)
 			WMAddSplitViewSubview(split, WMWidgetView(side));
-		WMAddSplitViewSubview(split, EVView(editor));
+		WMAddSplitViewSubview(split, WMWidgetView(pane));
 		if (sideIndex() == 1)
 			WMAddSplitViewSubview(split, WMWidgetView(side));
 		WMSetSplitViewSubviewSize(split, sideIndex(), settings_explorer_width());
 	} else {
-		WMAddSplitViewSubview(split, EVView(editor));
+		WMAddSplitViewSubview(split, WMWidgetView(pane));
 	}
 	sidebar_update();
 }
@@ -504,7 +506,12 @@ void app_create(WMScreen *screen, void (*quit)(void))
 	WMSetSplitViewThinDividers(split, True);	/* a line, the resize cursor over it */
 	WMAddBoxWidget(box, split, True, True);
 	side = sidebar_create(split);
-	editor = EVCreate(split);
+	pane = WMCreateColumnBox(split);
+	WMSetBoxBorderWidth(pane, 0);
+	WMSetBoxSpacing(pane, 0);
+	WMAddBoxWidget(pane, tabs_create(pane), False, True);
+	editor = EVCreate((WMWidget *)pane);
+	WMAddBoxWidget(pane, editor, True, True);
 	WMSetSplitViewConstrainProc(split, constrainSplit);
 	WMSetSplitViewResizeSubviewsProc(split, splitResized);
 	WMAddNotificationObserver(dividerMoved, NULL, WMSplitViewDidResizeSubviewsNotification, split);
@@ -526,6 +533,8 @@ void app_create(WMScreen *screen, void (*quit)(void))
 	placeSide();
 	WMRealizeWidget(win);
 	WMMapSubwidgets(box);
+	WMMapSubwidgets(pane);
+	WMMapWidget(pane);
 	WMUnmapWidget(w);	/* the find bar: when asked for */
 	WMMapWidget(box);	/* the box itself: else the window shows empty */
 	WMMapWidget(win);

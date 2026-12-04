@@ -881,6 +881,82 @@ static void testDialogs(void)
 	closeAll();
 }
 
+/* the tabs: one for each document, the first opened first, the active
+ * one selected; two of one name told apart by their folder; a click shows
+ * a document, the close button closes it (asked when it has changes); no
+ * document, no tabs */
+static void testTabs(void)
+{
+	char a[96], b[96], sub[96], c[128];
+	WMTabBar *bar = tabs_bar();
+	WMRect r;
+	int y;
+
+	closeAll();
+	snprintf(a, sizeof a, "%s/tab-a.c", dir);
+	snprintf(b, sizeof b, "%s/tab-b.md", dir);
+	snprintf(sub, sizeof sub, "%s/tabsub", dir);
+	mkdir(sub, 0700);
+	snprintf(c, sizeof c, "%s/tab-a.c", sub);
+	writeFile(a, "int a;\n");
+	writeFile(b, "# b\n");
+	writeFile(c, "int c;\n");
+	CHECK(doc_open(a));
+	CHECK(doc_open(b));
+	CHECK(doc_open(c));
+	app_update_now();
+	settle();
+	CHECK(WMWidgetIsMapped(bar));
+	CHECK_INT(WMGetTabBarItemCount(bar), 3);
+	CHECK(strcmp(WMGetTabBarItemTitle(bar, 0), "tab-a.c") == 0);
+	CHECK(strcmp(WMGetTabBarItemTitle(bar, 1), "tab-b.md") == 0);
+	CHECK_INT(WMGetTabBarSelectedItem(bar), 2);
+	CHECK(WMGetTabBarItemDetail(bar, 0) != NULL);
+	CHECK(WMGetTabBarItemDetail(bar, 1) == NULL);
+	CHECK(WMGetTabBarItemDetail(bar, 2) && strstr(WMGetTabBarItemDetail(bar, 2), "tabsub"));
+	/* over the text, under the menu bar, beside the Explorer */
+	CHECK(WMGetViewScreenPosition(WMWidgetView(bar)).y + (int)WMWidgetHeight(bar) <=
+	      WMGetViewScreenPosition(EVView(editor)).y);
+	if (getenv("WMEDIT_TABS_SNAPSHOT"))
+		tSnapshot(tScreen, getenv("WMEDIT_TABS_SNAPSHOT"));
+	/* a click on the first: shown, its tab selected, the order kept */
+	y = (int)WMWidgetHeight(bar) / 2;
+	r = WMGetTabBarItemRect(bar, 0);
+	tPress((WMWidget *)bar, r.pos.x + 12, y, Button1);
+	tRelease((WMWidget *)bar, r.pos.x + 12, y, Button1);
+	settle();
+	CHECK(D->path && strcmp(D->path, a) == 0);
+	CHECK_INT(WMGetTabBarSelectedItem(bar), 0);
+	CHECK(strcmp(WMGetTabBarItemTitle(bar, 1), "tab-b.md") == 0);
+	/* changed: a dot; its close button asks, Cancel keeps it */
+	tType(NULL, "x");
+	settle();
+	CHECK(WMGetTabBarItemModified(bar, 0));
+	r = WMGetTabBarItemRect(bar, 0);
+	tPress((WMWidget *)bar, r.pos.x + (int)r.size.width - 16, y, Button1);
+	tRelease((WMWidget *)bar, r.pos.x + (int)r.size.width - 16, y, Button1);
+	settle();
+	key(WK_Escape, NULL, 0);
+	settle();
+	CHECK_INT(ndocs, 3);
+	/* the middle button on the second: closed (no changes), its tab out */
+	r = WMGetTabBarItemRect(bar, 1);
+	tPress((WMWidget *)bar, r.pos.x + 12, y, Button2);
+	tRelease((WMWidget *)bar, r.pos.x + 12, y, Button2);
+	settle();
+	CHECK_INT(ndocs, 2);
+	CHECK_INT(WMGetTabBarItemCount(bar), 2);
+	CHECK(WMGetTabBarItemDetail(bar, 0) != NULL);
+	closeAll();
+	settle();
+	CHECK_INT(WMGetTabBarItemCount(bar), 0);
+	CHECK(!WMWidgetIsMapped(bar));
+	unlink(a);
+	unlink(b);
+	unlink(c);
+	rmdir(sub);
+}
+
 /* Open File in Project: docked at the top of the window, over the editor
  * (not a window), the count shown beside the query, a click opening */
 static void testQuickOpen(void)
@@ -971,6 +1047,7 @@ int main(void)
 	RUN(testMenus);
 	RUN(testFind);
 	RUN(testClose);
+	RUN(testTabs);
 	RUN(testOpen);
 	RUN(testMenuGroups);
 	RUN(testZoom);

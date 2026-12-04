@@ -109,7 +109,7 @@ WINGS_CPPFLAGS = $(CPPFLAGS_ALL) -I$(WINGS)/include
 WINGS_OBJS = src/wings/actions.o src/wings/app.o src/wings/complete.o \
 	src/wings/dialogs.o src/wings/editview.o src/wings/findbar.o \
 	src/wings/finder.o src/wings/icons.o src/wings/menus.o \
-	src/wings/prefs.o src/wings/previewview.o src/wings/sidebar.o src/wings/statusbar.o
+	src/wings/prefs.o src/wings/previewview.o src/wings/sidebar.o src/wings/statusbar.o src/wings/tabs.o
 WINGS_HEADERS = src/wings/wmedit.h src/wings/editview.h src/wings/previewview.h \
 	src/text/text.h src/text/project.h src/core/buf.h src/core/utf8.h src/lang/lang.h
 
@@ -180,6 +180,8 @@ src/wings/sidebar.o: src/wings/sidebar.c $(WINGS_HEADERS)
 	$(CC) $(CFLAGS) $(WINGS_CPPFLAGS) -c -o $@ src/wings/sidebar.c
 src/wings/statusbar.o: src/wings/statusbar.c $(WINGS_HEADERS)
 	$(CC) $(CFLAGS) $(WINGS_CPPFLAGS) -c -o $@ src/wings/statusbar.c
+src/wings/tabs.o: src/wings/tabs.c $(WINGS_HEADERS)
+	$(CC) $(CFLAGS) $(WINGS_CPPFLAGS) -c -o $@ src/wings/tabs.c
 
 .c.o:
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<

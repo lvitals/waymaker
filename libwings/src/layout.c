@@ -37,6 +37,7 @@ Bool W_WidgetMeasures(WMWidget *w)
 	case WC_List:
 	case WC_Box:
 	case WC_MenuBar:
+	case WC_TabBar:
 		return True;
 	case WC_Frame:
 		return frameContent(view) != NULL;	/* a frame filled by a box: the box and its edges */
@@ -70,6 +71,9 @@ WMSize WMGetWidgetPreferredSize(WMWidget *w)
 		break;
 	case WC_MenuBar:
 		size = W_MenuBarPreferredSize(w);
+		break;
+	case WC_TabBar:
+		size = W_TabBarPreferredSize(w);
 		break;
 	case WC_List:
 		size = W_ListPreferredSize(w);

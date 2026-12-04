@@ -68,6 +68,11 @@ enum { SB_LANGUAGE, SB_NEWLINES, SB_ENCODING, SB_INDENT, SB_PLACE, SB_OVERTYPE, 
 WMWidget *statusbar_widget(int which);	/* SB_*: a label or a button */
 WMMenu *statusbar_indent_menu(void);	/* Tabs, Spaces and the widths */
 
+/* tabs.c: the open documents in tabs over the text */
+WMWidget *tabs_create(WMBox *parent);
+void tabs_update(void);		/* the documents opened, closed, changed */
+WMTabBar *tabs_bar(void);
+
 /* findbar.c: Find and Replace */
 WMWidget *findbar_create(WMWidget *parent);
 void findbar_show(Bool replace);

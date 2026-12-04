@@ -1499,6 +1499,45 @@ int WMGetMenuBarOpenMenu(WMMenuBar *bar);	/* -1: none */
 Bool WMMenuBarHandleKey(WMMenuBar *bar, WMEvent *event);
 
 /*
+ * WMTabBar: the tabs of the documents a window has open, in a row over
+ * them: each its icon, its title (a detail after it, dimmer: what tells
+ * two of one name apart) and a close button; a changed one shows a dot
+ * there. A click selects a tab (the action is called), the close button
+ * or the middle button asks to close it (the close action: the program
+ * removes it, after asking to save if it must), a tab dragged moves in
+ * the row (the move action). Too many for the width: the row scrolls
+ * with the wheel, the selected tab kept in sight. Its height is the
+ * font's and the icons' (WMGetWidgetPreferredSize).
+ */
+typedef struct W_TabBar WMTabBar;
+typedef void WMTabBarAction(WMTabBar *bar, int index, void *data);
+typedef void WMTabBarMoveAction(WMTabBar *bar, int from, int to, void *data);
+WMTabBar *WMCreateTabBar(WMWidget *parent);
+void WMSetTabBarFont(WMTabBar *bar, WMFont *font);	/* NULL: the system's */
+int WMAddTabBarItem(WMTabBar *bar, const char *title);	/* its index */
+int WMInsertTabBarItem(WMTabBar *bar, int index, const char *title);
+void WMRemoveTabBarItem(WMTabBar *bar, int index);
+void WMRemoveAllTabBarItems(WMTabBar *bar);
+void WMMoveTabBarItem(WMTabBar *bar, int from, int to);
+int WMGetTabBarItemCount(WMTabBar *bar);
+void WMSetTabBarItemTitle(WMTabBar *bar, int index, const char *title);
+const char *WMGetTabBarItemTitle(WMTabBar *bar, int index);
+void WMSetTabBarItemDetail(WMTabBar *bar, int index, const char *detail);	/* NULL: none */
+const char *WMGetTabBarItemDetail(WMTabBar *bar, int index);
+void WMSetTabBarItemImage(WMTabBar *bar, int index, WMPixmap *image);	/* retained; 16 points */
+void WMSetTabBarItemModified(WMTabBar *bar, int index, Bool flag);
+Bool WMGetTabBarItemModified(WMTabBar *bar, int index);
+void WMSetTabBarItemData(WMTabBar *bar, int index, void *data);
+void *WMGetTabBarItemData(WMTabBar *bar, int index);
+int WMFindTabBarItemWithData(WMTabBar *bar, void *data);	/* -1: none */
+void WMSelectTabBarItem(WMTabBar *bar, int index);	/* -1: none; scrolled into sight */
+int WMGetTabBarSelectedItem(WMTabBar *bar);	/* -1: none */
+WMRect WMGetTabBarItemRect(WMTabBar *bar, int index);	/* in the bar, as scrolled */
+void WMSetTabBarAction(WMTabBar *bar, WMTabBarAction *action, void *data);	/* selected by the user */
+void WMSetTabBarCloseAction(WMTabBar *bar, WMTabBarAction *action, void *data);
+void WMSetTabBarMoveAction(WMTabBar *bar, WMTabBarMoveAction *action, void *data);	/* dragged */
+
+/*
  * WMMenuEditor: menus edited where they are drawn, as Window Maker's
  * WPrefs.app edits its menu (editmenu.c): drawn as on the screen (the
  * theme's look), the open submenus cascaded to the right. A click chooses

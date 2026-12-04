@@ -1291,6 +1291,85 @@ static void keyTo(WMMenu *m, unsigned keysym, const char *text)
 	WMFlushScreen(tScreen);
 }
 
+/* WMTabBar: a click selects a tab, the close button asks to close it, a
+ * tab dragged past the middle of the next moves after it */
+static int tabPicked = -1, tabClosed = -1, tabFrom = -1, tabTo = -1;
+
+static void tabPick(WMTabBar *bar, int i, void *data)
+{
+	(void)bar;
+	(void)data;
+	tabPicked = i;
+}
+
+static void tabClose(WMTabBar *bar, int i, void *data)
+{
+	(void)bar;
+	(void)data;
+	tabClosed = i;
+}
+
+static void tabMove(WMTabBar *bar, int from, int to, void *data)
+{
+	(void)bar;
+	(void)data;
+	tabFrom = from;
+	tabTo = to;
+}
+
+static void testTabBar(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "tabbar");
+	WMTabBar *bar;
+	WMRect r0, r1;
+	int y;
+
+	WMResizeWidget(win, 600, 200);
+	bar = WMCreateTabBar(win);
+	WMAddTabBarItem(bar, "LICENSE");
+	WMAddTabBarItem(bar, "Makefile");
+	WMAddTabBarItem(bar, "README.md");
+	WMSetTabBarItemData(bar, 2, win);
+	WMSelectTabBarItem(bar, 2);
+	WMSetTabBarAction(bar, tabPick, NULL);
+	WMSetTabBarCloseAction(bar, tabClose, NULL);
+	WMSetTabBarMoveAction(bar, tabMove, NULL);
+	WMResizeWidget(bar, 600, WMGetWidgetPreferredSize(bar).height);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	WMFlushScreen(tScreen);
+	CHECK_INT(WMGetTabBarItemCount(bar), 3);
+	CHECK_INT(WMFindTabBarItemWithData(bar, win), 2);
+	y = (int)WMWidgetHeight(bar) / 2;
+	r0 = WMGetTabBarItemRect(bar, 0);
+	r1 = WMGetTabBarItemRect(bar, 1);
+	/* a click: selected */
+	tPress(bar, r0.pos.x + 12, y, Button1);
+	tRelease(bar, r0.pos.x + 12, y, Button1);
+	CHECK_INT(tabPicked, 0);
+	CHECK_INT(WMGetTabBarSelectedItem(bar), 0);
+	/* its close button: asked, not removed */
+	tPress(bar, r0.pos.x + (int)r0.size.width - 16, y, Button1);
+	tRelease(bar, r0.pos.x + (int)r0.size.width - 16, y, Button1);
+	CHECK_INT(tabClosed, 0);
+	CHECK_INT(WMGetTabBarItemCount(bar), 3);
+	/* dragged past the middle of the next: after it, still selected */
+	tPress(bar, r0.pos.x + 12, y, Button1);
+	tMotion(bar, r0.pos.x + 30, y, Button1Mask);
+	tMotion(bar, r1.pos.x + (int)r1.size.width - 4, y, Button1Mask);
+	tRelease(bar, r1.pos.x + (int)r1.size.width - 4, y, Button1);
+	CHECK_INT(tabFrom, 0);
+	CHECK_INT(tabTo, 1);
+	CHECK(strcmp(WMGetTabBarItemTitle(bar, 1), "LICENSE") == 0);
+	CHECK_INT(WMGetTabBarSelectedItem(bar), 1);
+	/* removed: the others move down */
+	WMRemoveTabBarItem(bar, 0);
+	CHECK_INT(WMGetTabBarSelectedItem(bar), 0);
+	CHECK_INT(WMFindTabBarItemWithData(bar, win), 1);
+	WMDestroyWidget(win);
+}
+
 /* WMMenuBar: a click opens a title's menu (again: closes it), the pointer
  * moving to another title with one open opens that one; Alt and the marked
  * letter, F10, Left and Right from the keyboard */
@@ -3186,6 +3265,7 @@ int main(void)
 	RUN(testMenuBehaviour);
 	RUN(testMenuPreferences);
 	RUN(testMenuBar);
+	RUN(testTabBar);
 	RUN(testMenuMnemonic);
 	RUN(testMenuChanges);
 	RUN(testMenuFile);
