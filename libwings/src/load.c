@@ -219,6 +219,17 @@ static RImage *loadPAM(FILE *f)
 	img = RCreateImage(w, h, depth == 2 || depth == 4);
 	if (img == NULL)
 		return NULL;
+	/* RGB or RGBA of a byte a sample (the backgrounds kept in the cache): the file is the image's layout */
+	if (maxval == 255 && (depth == 3 || depth == 4)) {
+		size_t len = (size_t)w * h * depth;
+
+		if (fread(img->data, 1, len, f) != len) {
+			RReleaseImage(img);
+			RErrorCode = RERR_READ;
+			return NULL;
+		}
+		return img;
+	}
 	{
 		/* a row at a time; samples of two bytes (big-endian) past 255, as djxl writes them */
 		unsigned bytes = maxval > 255 ? 2 : 1, bpp = depth == 2 || depth == 4 ? 4 : 3;
@@ -299,6 +310,39 @@ RImage *R_LoadPNM(const char *file)
 	if (img == NULL) {
 		fclose(f);
 		return NULL;
+	}
+	/*
+	 * Binary, a byte a sample (the pictures saved here, the backgrounds
+	 * among them): read a row at a time, not a sample at a time
+	 */
+	if ((kind == 5 || kind == 6) && maxval <= 255) {
+		size_t rowLen = (size_t)w * (kind == 6 ? 3 : 1);
+		unsigned char *row = kind == 6 && maxval == 255 ? NULL : malloc(rowLen);
+
+		if (row == NULL && !(kind == 6 && maxval == 255))
+			goto fail;
+		for (y = 0; y < h; y++) {
+			unsigned char *out = img->data + (size_t)y * w * 3, *in = row ? row : out;
+
+			if (fread(in, 1, rowLen, f) != rowLen) {
+				free(row);
+				goto fail;
+			}
+			if (row == NULL)
+				continue;	/* RGB of 0 to 255: as it is */
+			for (x = 0; x < w; x++) {
+				if (kind == 6) {
+					out[3 * x] = (unsigned char)(row[3 * x] * 255u / maxval);
+					out[3 * x + 1] = (unsigned char)(row[3 * x + 1] * 255u / maxval);
+					out[3 * x + 2] = (unsigned char)(row[3 * x + 2] * 255u / maxval);
+				} else {
+					out[3 * x] = out[3 * x + 1] = out[3 * x + 2] = (unsigned char)(row[x] * 255u / maxval);
+				}
+			}
+		}
+		free(row);
+		fclose(f);
+		return img;
 	}
 
 	for (y = 0; y < h; y++) {

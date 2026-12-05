@@ -174,6 +174,7 @@ void W_InvalidateView(W_View *view)
 	if (!top->damaged) {
 		top->damage = r;
 		top->damaged = True;
+		W_WakeEventLoop();	/* painted at the next run */
 	} else {
 		int x1 = WMIN(top->damage.pos.x, r.pos.x), y1 = WMIN(top->damage.pos.y, r.pos.y);
 		int x2 = WMAX(top->damage.pos.x + (int)top->damage.size.width, r.pos.x + (int)r.size.width);
@@ -202,6 +203,7 @@ void WMRedisplayViewRect(WMView *view, int x, int y, unsigned width, unsigned he
 	if (!top->damaged) {
 		top->damage = r;
 		top->damaged = True;
+		W_WakeEventLoop();	/* painted at the next run */
 	} else {
 		int x1 = WMIN(top->damage.pos.x, r.pos.x), y1 = WMIN(top->damage.pos.y, r.pos.y);
 		int x2 = WMAX(top->damage.pos.x + (int)top->damage.size.width, r.pos.x + (int)r.size.width);

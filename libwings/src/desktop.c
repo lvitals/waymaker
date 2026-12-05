@@ -237,6 +237,17 @@ const char *WMKeyFileString(WMKeyFile *kf, const char *group, const char *key)
  * LC_ALL, LC_MESSAGES, LANG) as lang, COUNTRY and the @MODIFIER of the
  * locale when it is that language
  */
+/* the language alone of a language name (pt of pt_BR.UTF-8@euro) */
+static void plainLangOf(const char *language, char *lang, size_t size)
+{
+	size_t k = 0;
+
+	for (; language && language[k] && k + 1 < size && language[k] != '_' && language[k] != '@' &&
+	       language[k] != '.'; k++)
+		lang[k] = language[k];
+	lang[k] = 0;
+}
+
 static void userLocale(char *lang, char *country, char *modifier, size_t size)
 {
 	const char *env = getenv("LC_ALL"), *chosen = WMGetLanguage();
@@ -371,6 +382,42 @@ struct W_DesktopEntry {
 
 static char *const noStrings[] = { NULL };
 
+/*
+ * Only the session's language kept of the translations (Name[de]=,
+ * Comment[ja]=...): an application's file has them in dozens of
+ * languages, which every program reading all of them would keep, and go
+ * through at each lookup. Its countries and variants too (pt and pt_BR);
+ * none in English.
+ */
+static void keepLanguage(WMKeyFile *kf)
+{
+	const char *lang = WMGetLanguage();
+	char want[32];
+	size_t n;
+	int i, j;
+
+	plainLangOf(lang, want, sizeof(want));
+	n = strlen(want);
+	for (i = 0; i < WMGetArrayItemCount(kf->groups); i++) {
+		Group *g = WMGetFromArray(kf->groups, i);
+		int k = 0, count = WMGetArrayItemCount(g->pairs);
+
+		/* the ones kept moved down in their order, in one pass */
+		for (j = 0; j < count; j++) {
+			KeyValue *kv = WMGetFromArray(g->pairs, j);
+			const char *at = strchr(kv->key, '[');
+
+			if (at == NULL || (n > 0 && strncmp(at + 1, want, n) == 0 &&
+					   (at[1 + n] == ']' || at[1 + n] == '_' || at[1 + n] == '@')))
+				WMReplaceInArray(g->pairs, k++, kv);
+			else
+				freePair(kv);
+		}
+		while (WMGetArrayItemCount(g->pairs) > k)
+			WMPopFromArray(g->pairs);
+	}
+}
+
 WMDesktopEntry *WMReadDesktopEntry(const char *path, const char *id)
 {
 	WMKeyFile *kf = WMReadKeyFile(path);
@@ -383,6 +430,7 @@ WMDesktopEntry *WMReadDesktopEntry(const char *path, const char *id)
 		WMFreeKeyFile(kf);
 		return NULL;
 	}
+	keepLanguage(kf);
 	e = wmalloc(sizeof(WMDesktopEntry));
 	e->kf = kf;
 	e->path = wstrdup(path);
@@ -900,6 +948,7 @@ pid_t WMLaunchDesktopEntry(WMDesktopEntry *e, char *const *files, int nfiles)
 /* ------------------------------------------------------------------ */
 
 static WMArray *applications;	/* WMDesktopEntry* */
+static char applicationsLanguage[32];	/* the language they were read in (keepLanguage) */
 static WMHashTable *byID;	/* id -> entry */
 static WMArray *categories;	/* WMAppCategory* */
 
@@ -975,6 +1024,7 @@ void WMRescanApplications(void)
 	if (applications)
 		WMFreeArray(applications);
 	applications = WMCreateArrayWithDestructor(128, freeEntry);
+	wstrlcpy(applicationsLanguage, WMGetLanguage(), sizeof(applicationsLanguage));
 	byID = WMCreateHashTable(WMStringPointerHashCallbacks);
 	/* the user's first: an entry hides those of the same ID after it */
 	for (i = 0; i < (int)WMGetArrayItemCount(dirs); i++)
@@ -984,7 +1034,8 @@ void WMRescanApplications(void)
 
 WMArray *WMGetApplications(void)
 {
-	if (applications == NULL)
+	/* read in another language: their names in this one */
+	if (applications == NULL || strcmp(applicationsLanguage, WMGetLanguage()) != 0)
 		WMRescanApplications();
 	return applications;
 }

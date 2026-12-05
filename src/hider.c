@@ -38,6 +38,11 @@
 #include <WINGs/WEffects.h>
 
 #define SLIDE_MS 16
+#define COVER_MS 250	/* dodging: a change on the screen looked at so soon after (once for many) */
+#define MAX_HIDERS 4
+
+static struct hider *hiders[MAX_HIDERS];	/* every dock's, for hiders_scene_changed */
+static int nhiders;
 
 /* a behavior by its name (OnTop, AutoRaiseLower...); fallback for none or one unknown */
 int dock_behavior_named(const char *s, int fallback)
@@ -250,16 +255,34 @@ static int raise_now(void *data)
 	return 0;
 }
 
-/* dodging: the windows move all the time; looked at a few times a second */
+/* dodging: something changed on the screen a moment ago, a window over its place or not */
 static int watch(void *data)
 {
 	struct hider *h = data;
 
-	if (h->behavior != DOCK_DODGE)
-		return 0;
-	update(h);
-	wl_event_source_timer_update(h->coverTimer, 250);
+	h->coverPending = false;
+	if (h->behavior == DOCK_DODGE)
+		update(h);
 	return 0;
+}
+
+/*
+ * The scene drew something new (output.c, at a frame): a window may have
+ * come over a dodging dock's place or left it. Nothing changes on the
+ * screen, nothing to look at: no time spent while all is still.
+ */
+void hiders_scene_changed(void)
+{
+	int i;
+
+	for (i = 0; i < nhiders; i++) {
+		struct hider *h = hiders[i];
+
+		if (h->behavior == DOCK_DODGE && !h->coverPending) {
+			h->coverPending = true;
+			wl_event_source_timer_update(h->coverTimer, COVER_MS);
+		}
+	}
 }
 
 void hider_init(struct hider *h, struct wm_server *server, void (*changed)(void), void (*moved)(void),
@@ -280,6 +303,8 @@ void hider_init(struct hider *h, struct wm_server *server, void (*changed)(void)
 	h->hideTimer = wl_event_loop_add_timer(loop, leave, h);
 	h->coverTimer = wl_event_loop_add_timer(loop, watch, h);
 	h->raiseTimer = wl_event_loop_add_timer(loop, raise_now, h);
+	if (nhiders < MAX_HIDERS)
+		hiders[nhiders++] = h;
 }
 
 /* the behavior read again: true when it changed */
@@ -294,7 +319,6 @@ bool hider_set_behavior(struct hider *h, int behavior)
 	h->target = h->offset = behavior == DOCK_AUTO_HIDE ? h->distance : 0;
 	if (behavior == DOCK_DODGE) {
 		h->offset = h->target = h->covered && h->covered() ? h->distance : 0;
-		wl_event_source_timer_update(h->coverTimer, 250);
 	}
 	h->changed();
 	return true;

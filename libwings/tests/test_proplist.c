@@ -234,6 +234,59 @@ static void testUserDefaults(void)
 	WMReleaseUserDefaults(ud);
 }
 
+/* many keys (an index kept): found by any case, in order, after removals and a subtraction */
+static void testLargeDictionary(void)
+{
+	WMPropList *d = WMCreatePLDictionary(NULL, NULL), *k, *v;
+	char name[32];
+	int i;
+
+	for (i = 0; i < 200; i++) {
+		snprintf(name, sizeof(name), "Key%d", i);
+		k = WMCreatePLString(name);
+		v = WMCreatePLString(name + 3);
+		WMPutInPLDictionary(d, k, v);
+		WMReleasePropList(k);
+		WMReleasePropList(v);
+	}
+	CHECK_INT(WMGetPropListItemCount(d), 200);
+	k = WMCreatePLString("KEY150");
+	v = WMGetFromPLDictionary(d, k);
+	CHECK(v && strcmp(WMGetFromPLString(v), "150") == 0);
+	/* the same key in another case replaces its value, keeps its place */
+	v = WMCreatePLString("again");
+	WMPutInPLDictionary(d, k, v);
+	WMReleasePropList(v);
+	CHECK_INT(WMGetPropListItemCount(d), 200);
+	WMReleasePropList(k);
+	for (i = 0; i < 200; i += 2) {
+		snprintf(name, sizeof(name), "key%d", i);
+		k = WMCreatePLString(name);
+		WMRemoveFromPLDictionary(d, k);
+		WMReleasePropList(k);
+	}
+	CHECK_INT(WMGetPropListItemCount(d), 100);
+	for (i = 0; i < 200; i++) {
+		snprintf(name, sizeof(name), "Key%d", i);
+		k = WMCreatePLString(name);
+		v = WMGetFromPLDictionary(d, k);
+		CHECK((v != NULL) == (i % 2 == 1));
+		if (i == 151)
+			CHECK(v && strcmp(WMGetFromPLString(v), "151") == 0);
+		WMReleasePropList(k);
+	}
+	k = WMGetPLDictionaryKeys(d);
+	CHECK(strcmp(WMGetFromPLString(WMGetFromPLArray(k, 0)), "Key1") == 0);
+	CHECK(strcmp(WMGetFromPLString(WMGetFromPLArray(k, 99)), "Key199") == 0);
+	WMReleasePropList(k);
+	WMSubtractPLDictionaries(d, d, False);
+	CHECK_INT(WMGetPropListItemCount(d), 0);
+	k = WMCreatePLString("Key1");
+	CHECK(WMGetFromPLDictionary(d, k) == NULL);
+	WMReleasePropList(k);
+	WMReleasePropList(d);
+}
+
 int main(void)
 {
 	snprintf(tmpdir, sizeof(tmpdir), "/tmp/wings-test-%ld", (long)getpid());
@@ -245,6 +298,7 @@ int main(void)
 	RUN(testSyntaxErrors);
 	RUN(testRoundTrip);
 	RUN(testBuildAndMerge);
+	RUN(testLargeDictionary);
 	RUN(testQuoting);
 	RUN(testFiles);
 	RUN(testUserDefaults);

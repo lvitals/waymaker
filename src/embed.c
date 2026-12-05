@@ -9,7 +9,8 @@
  * would give them, so a click outside reaches the menu and closes it, as
  * libwings expects; other surfaces (torn off menus) get the pointer when
  * it is over them. libwings' timers and idle handlers run from the event
- * loop of the compositor.
+ * loop of the compositor, when due: libwings wakes it when work comes (a
+ * timer, a view to paint again), nothing runs in between.
  *
  * Windows (the panels that confirm Kill, Reboot, Power Off) get the
  * title bar of the frames above them: dragged, it moves them. They open
@@ -26,7 +27,6 @@
 #include <WINGs/WINGs.h>
 #include <WINGs/WBackend.h>
 
-#define TICK_MS 30	/* libwings timers while something of ours is on the screen */
 
 struct embed_surface {
 	struct wl_list link;	/* embed.surfaces, most recently mapped first */
@@ -42,7 +42,9 @@ static struct {
 	struct wm_server *server;
 	WMScreen *screen;
 	struct wl_list surfaces;
-	struct wl_event_source *tick;
+	struct wl_event_source *tick;	/* libwings' next timer */
+	struct wl_event_source *idle;	/* libwings woke us: a run as soon as the loop is idle */
+	int running;	/* embed_run deep (it is called again from what libwings runs) */
 	struct embed_surface *pointer_over;	/* for crossing events */
 	struct embed_surface *pressed;	/* implicit grab: a button went down on it */
 	struct embed_surface *moving;	/* beginMove: follows the pointer until the release */
@@ -51,6 +53,8 @@ static struct {
 	int move_dx, move_dy;
 	unsigned buttons;	/* Button1Mask... held */
 } embed;
+
+static void wake(void *data);
 
 static struct embed_surface *ES(WMSurface *s)
 {
@@ -270,11 +274,12 @@ static void eMoveSurface(WMBackend *b, WMSurface *s, int x, int y)
 		wlr_scene_node_set_position(&es->title->node, x, y - es->title_h);
 }
 
+/* libwings' next timer, or its idle work at once; nothing due: no timer */
 static void tick_update(void)
 {
-	bool any = !wl_list_empty(&embed.surfaces);
+	int ms = WMEventLoopDelay();
 
-	wl_event_source_timer_update(embed.tick, any ? TICK_MS : 0);
+	wl_event_source_timer_update(embed.tick, ms < 0 ? 0 : ms > 0 ? ms : 1);
 }
 
 static void eMapSurface(WMBackend *b, WMSurface *s, Bool mapped)
@@ -295,7 +300,7 @@ static void eMapSurface(WMBackend *b, WMSurface *s, Bool mapped)
 	wlr_scene_node_set_enabled(&es->node->node, mapped);
 	if (es->title)
 		wlr_scene_node_set_enabled(&es->title->node, mapped && es->title_h > 0);
-	tick_update();
+	wake(NULL);	/* painted at once */
 }
 
 static void eRaiseSurface(WMBackend *b, WMSurface *s)
@@ -415,16 +420,35 @@ static const WMBackendOps embedOps = {
 /* timers, idle handlers, pending repaints of libwings */
 void embed_run(void)
 {
-	if (embed.screen)
-		WMProcessEvents(embed.screen, 0);
+	if (embed.screen == NULL)
+		return;
+	embed.running++;
+	WMProcessEvents(embed.screen, 0);
+	if (--embed.running == 0)
+		tick_update();
 }
 
 static int tick(void *data)
 {
 	(void)data;
 	embed_run();
-	tick_update();
 	return 0;
+}
+
+static void run_idle(void *data)
+{
+	(void)data;
+	embed.idle = NULL;	/* an idle source runs once */
+	embed_run();
+}
+
+/* libwings has work: a run once the events at hand are handled (what it did meanwhile in one go) */
+static void wake(void *data)
+{
+	(void)data;
+	if (embed.running || embed.idle || embed.server == NULL)
+		return;
+	embed.idle = wl_event_loop_add_idle(wl_display_get_event_loop(embed.server->display), run_idle, NULL);
 }
 
 WMScreen *embed_create_screen(struct wm_server *server)
@@ -436,6 +460,8 @@ WMScreen *embed_create_screen(struct wm_server *server)
 	b->ops = &embedOps;
 	embed.screen = WMCreateScreen(b);
 	embed.tick = wl_event_loop_add_timer(wl_display_get_event_loop(server->display), tick, NULL);
+	WMSetEventLoopWakeup(wake, NULL);
+	wake(NULL);	/* what creating the screen left to do */
 	return embed.screen;
 }
 

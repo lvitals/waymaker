@@ -373,40 +373,53 @@ static void give_focus(struct wm_view *view, bool raise)
 }
 
 /* the window whose surfaces are under a point; NULL over frames and the background */
-struct wm_view *view_at(struct wm_server *server, double lx, double ly, struct wlr_surface **surface,
-			double *sx, double *sy)
+/*
+ * What is under a point, in one look at the scene: the window whose
+ * surface it is (its surface and the point on it), or else, in framed, the
+ * window whose title bar or resize bar it is
+ */
+struct wm_view *view_hit(struct wm_server *server, double lx, double ly, struct wlr_surface **surface,
+			 double *sx, double *sy, struct wm_view **framed)
 {
 	struct wlr_scene_node *node = wlr_scene_node_at(&server->scene->tree.node, lx, ly, sx, sy);
-	struct wlr_scene_buffer *buffer;
 	struct wlr_scene_surface *scene_surface;
 	struct wlr_scene_tree *tree;
+	struct wm_view *view;
 
+	if (framed)
+		*framed = NULL;
 	if (node == NULL || node->type != WLR_SCENE_NODE_BUFFER)
 		return NULL;
-	buffer = wlr_scene_buffer_from_node(node);
-	scene_surface = wlr_scene_surface_try_from_buffer(buffer);
-	if (scene_surface == NULL)
-		return NULL;
-	*surface = scene_surface->surface;
 	tree = node->parent;
 	while (tree != NULL && tree->node.data == NULL)
 		tree = tree->node.parent;
-	return tree ? tree->node.data : NULL;
+	view = tree ? tree->node.data : NULL;
+	scene_surface = wlr_scene_surface_try_from_buffer(wlr_scene_buffer_from_node(node));
+	if (scene_surface) {
+		*surface = scene_surface->surface;
+		return view;
+	}
+	if (framed && view && ((view->title && node == &view->title->node) ||
+			       (view->resizebar && node == &view->resizebar->node)))
+		*framed = view;
+	return NULL;
+}
+
+struct wm_view *view_at(struct wm_server *server, double lx, double ly, struct wlr_surface **surface,
+			double *sx, double *sy)
+{
+	return view_hit(server, lx, ly, surface, sx, sy, NULL);
 }
 
 /* the window whose frame (title bar or resize bar) is under a point */
 struct wm_view *view_frame_at(struct wm_server *server, double lx, double ly)
 {
+	struct wlr_surface *surface = NULL;
+	struct wm_view *framed;
 	double sx, sy;
-	struct wlr_scene_node *node = wlr_scene_node_at(&server->scene->tree.node, lx, ly, &sx, &sy);
-	struct wm_view *view;
 
-	if (node == NULL || node->type != WLR_SCENE_NODE_BUFFER)
-		return NULL;
-	wl_list_for_each(view, &server->views, link)
-		if ((view->title && node == &view->title->node) || (view->resizebar && node == &view->resizebar->node))
-			return view;
-	return NULL;
+	view_hit(server, lx, ly, &surface, &sx, &sy, &framed);
+	return framed;
 }
 
 static void set_tile_state(struct wm_view *view, enum snap_zone zone);

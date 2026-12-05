@@ -251,10 +251,12 @@ void WMEnqueueCoalesceNotification(WMNotificationQueue *q, WMNotification *n,
 		break;
 	case WMPostASAP:
 		WMAddToArray(q->asapQueue, n);
+		W_WakeEventLoop();
 		break;
 	case WMPostWhenIdle:
 	default:
 		WMAddToArray(q->idleQueue, n);
+		W_WakeEventLoop();
 		break;
 	}
 }

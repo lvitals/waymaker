@@ -34,7 +34,12 @@ typedef struct {
 	WMPropList **values;
 	int count;
 	int capacity;
+	int *slots;	/* the positions (+ 1, 0 empty) by the hash of their keys; NULL while small */
+	int nslots;	/* a power of two, over twice count */
 } PLDict;
+
+/* up to so many keys a dictionary is searched in order, with no index to keep */
+#define DICT_INDEXED 8
 
 struct W_PropList {
 	WPLType type;
@@ -181,6 +186,7 @@ void WMReleasePropList(WMPropList *plist)
 		}
 		wfree(plist->d.dict.keys);
 		wfree(plist->d.dict.values);
+		wfree(plist->d.dict.slots);
 		break;
 	}
 	plist->type = 0;
@@ -189,10 +195,68 @@ void WMReleasePropList(WMPropList *plist)
 
 /* --- dictionary storage --------------------------------------------- */
 
+/*
+ * Keys compare as strcasecmp does: the hash folds the ASCII letters and
+ * leaves out the other bytes, so keys equal in any locale hash the same.
+ */
+static unsigned keyHash(WMPropList *key)
+{
+	const unsigned char *c;
+	unsigned h = 2166136261u;	/* FNV-1a */
+
+	if (key->type != WPLString)
+		return 0;
+	for (c = (const unsigned char *)key->d.string; *c; c++)
+		if (*c < 128)
+			h = (h ^ (unsigned)(*c >= 'A' && *c <= 'Z' ? *c + 32 : *c)) * 16777619u;
+	return h;
+}
+
+static void slotPut(PLDict *dict, int i)
+{
+	unsigned m = (unsigned)dict->nslots - 1, s = keyHash(dict->keys[i]) & m;
+
+	while (dict->slots[s])
+		s = (s + 1) & m;
+	dict->slots[s] = i + 1;
+}
+
+/* the index made again for the keys there are now (none for a small dictionary) */
+static void dictReindex(PLDict *dict)
+{
+	int i, n = 16;
+
+	if (dict->count <= DICT_INDEXED) {
+		wfree(dict->slots);
+		dict->slots = NULL;
+		dict->nslots = 0;
+		return;
+	}
+	while (n <= dict->count * 2)
+		n *= 2;
+	if (n != dict->nslots) {
+		wfree(dict->slots);
+		dict->slots = wmalloc(sizeof(int) * (size_t)n);
+		dict->nslots = n;
+	} else {
+		memset(dict->slots, 0, sizeof(int) * (size_t)n);
+	}
+	for (i = 0; i < dict->count; i++)
+		slotPut(dict, i);
+}
+
 static int dictFind(PLDict *dict, WMPropList *key)
 {
 	int i;
 
+	if (dict->slots) {
+		unsigned m = (unsigned)dict->nslots - 1, s = keyHash(key) & m;
+
+		for (; dict->slots[s]; s = (s + 1) & m)
+			if (WMIsPropListEqualTo(dict->keys[dict->slots[s] - 1], key))
+				return dict->slots[s] - 1;
+		return -1;
+	}
 	for (i = 0; i < dict->count; i++)
 		if (WMIsPropListEqualTo(dict->keys[i], key))
 			return i;
@@ -217,6 +281,10 @@ static void dictPut(PLDict *dict, WMPropList *key, WMPropList *value)
 	dict->keys[dict->count] = WMRetainPropList(key);
 	dict->values[dict->count] = value;
 	dict->count++;
+	if (dict->slots && dict->count * 2 < dict->nslots)
+		slotPut(dict, dict->count - 1);
+	else if (dict->count > DICT_INDEXED)
+		dictReindex(dict);
 }
 
 static void dictRemoveAt(PLDict *dict, int i)
@@ -227,6 +295,20 @@ static void dictRemoveAt(PLDict *dict, int i)
 	memmove(dict->values + i, dict->values + i + 1,
 		sizeof(WMPropList *) * (size_t)(dict->count - i - 1));
 	dict->count--;
+	if (dict->slots)
+		dictReindex(dict);	/* the positions after it moved */
+}
+
+static void dictClear(PLDict *dict)
+{
+	int i;
+
+	for (i = 0; i < dict->count; i++) {
+		WMReleasePropList(dict->keys[i]);
+		WMReleasePropList(dict->values[i]);
+	}
+	dict->count = 0;
+	dictReindex(dict);
 }
 
 /* --- mutation --------------------------------------------------------- */
@@ -323,8 +405,7 @@ WMPropList *WMSubtractPLDictionaries(WMPropList *dest, WMPropList *source, Bool 
 	    source->type != WPLDictionary)
 		return dest;
 	if (dest == source) {
-		while (dest->d.dict.count > 0)
-			dictRemoveAt(&dest->d.dict, 0);
+		dictClear(&dest->d.dict);
 		return dest;
 	}
 	for (i = 0; i < source->d.dict.count; i++) {

@@ -867,41 +867,59 @@ double WMEaseOut(double t)
 void WMDrawCornerRipple(uint32_t *pixels, int size, size_t stride, WMCorner corner, double t, uint32_t color)
 {
 	static const double starts[3] = { 0.0, 0.18, 0.36 };	/* each ring a little after the one before */
-	double cx = (corner == WMCornerTopRight || corner == WMCornerBottomRight) ? size : 0;
-	double cy = (corner == WMCornerBottomLeft || corner == WMCornerBottomRight) ? size : 0;
+	Bool right = corner == WMCornerTopRight || corner == WMCornerBottomRight;
+	Bool bottom = corner == WMCornerBottomLeft || corner == WMCornerBottomRight;
 	unsigned r = (color >> 16) & 0xff, g = (color >> 8) & 0xff, b = color & 0xff;
-	int x, y, k;
+	/* a ring of its own time: it grows out with an ease out, thinner and fainter (the same for every pixel) */
+	struct {
+		Bool on;
+		double p, radius, width, fade;
+	} ring[3];
+	int i, j, k;
 
-	for (y = 0; y < size; y++) {
-		uint32_t *row = (uint32_t *)((char *)pixels + (size_t)y * stride);
+	for (k = 0; k < 3; k++) {
+		double p = (t - starts[k]) / (1.0 - starts[k]);
 
-		for (x = 0; x < size; x++) {
-			double d = sqrt((x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy)), a = 0;
+		ring[k].on = p > 0 && p < 1;
+		p = 1 - (1 - p) * (1 - p);
+		ring[k].p = p;
+		ring[k].radius = p * size * 0.92;
+		ring[k].width = 7.0 * (1 - p) + 2.5;
+		ring[k].fade = 1 - p * 0.7;
+	}
+	/*
+	 * By the distance from the corner: the same on both sides of its
+	 * diagonal, each such pair worked out once (i, j: pixels away from it)
+	 */
+	for (j = 0; j < size; j++)
+		for (i = j; i < size; i++) {
+			double d = sqrt((i + 0.5) * (i + 0.5) + (j + 0.5) * (j + 0.5)), a = 0;
+			uint32_t px;
+			unsigned A;
 
 			for (k = 0; k < 3; k++) {
-				/* a ring of its own time: it grows out with an ease out, thinner and fainter */
-				double p = (t - starts[k]) / (1.0 - starts[k]), radius, width, near, alpha;
+				double near, alpha;
 
-				if (p <= 0 || p >= 1)
+				if (!ring[k].on)
 					continue;
-				p = 1 - (1 - p) * (1 - p);
-				radius = p * size * 0.92;
-				width = 7.0 * (1 - p) + 2.5;
-				near = 1 - fabs(d - radius) / width;
-				alpha = near > 0 ? near * (1 - p * 0.7) * (k == 0 ? 1.0 : 0.75) : 0;
+				near = 1 - fabs(d - ring[k].radius) / ring[k].width;
+				alpha = near > 0 ? near * ring[k].fade * (k == 0 ? 1.0 : 0.75) : 0;
 				/* the inside of the first ring, lightly lit */
-				if (k == 0 && d < radius && alpha < 0.3 * (1 - p))
-					alpha = 0.3 * (1 - p);
+				if (k == 0 && d < ring[k].radius && alpha < 0.3 * (1 - ring[k].p))
+					alpha = 0.3 * (1 - ring[k].p);
 				if (alpha > a)
 					a = alpha;
 			}
 			if (a > 1)
 				a = 1;
+			A = (unsigned)(a * 255 + 0.5);
+			px = ((uint32_t)A << 24) | ((r * A / 255) << 16) | ((g * A / 255) << 8) | (b * A / 255);
 			{
-				unsigned A = (unsigned)(a * 255 + 0.5);
+				int x = right ? size - 1 - i : i, y = bottom ? size - 1 - j : j;
+				int xm = right ? size - 1 - j : j, ym = bottom ? size - 1 - i : i;
 
-				row[x] = ((uint32_t)A << 24) | ((r * A / 255) << 16) | ((g * A / 255) << 8) | (b * A / 255);
+				((uint32_t *)((char *)pixels + (size_t)y * stride))[x] = px;
+				((uint32_t *)((char *)pixels + (size_t)ym * stride))[xm] = px;
 			}
 		}
-	}
 }

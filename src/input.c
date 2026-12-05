@@ -1245,13 +1245,16 @@ static void process_cursor_motion(struct wm_server *server, uint32_t time)
 			return;
 		}
 	}
-	view = view_at(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
-	if (view == NULL) {
-		struct wm_view *framed = view_frame_at(server, server->cursor->x, server->cursor->y);
+	{
+		struct wm_view *framed;
 
-		frame_motion(server, framed, true);
-		sloppy_focus(server, framed);
-	} else {
+		view = view_hit(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy, &framed);
+		if (view == NULL) {
+			frame_motion(server, framed, true);
+			sloppy_focus(server, framed);
+		}
+	}
+	if (view) {
 		if (frame_repaints_on_hover())
 			frame_motion(server, NULL, false);
 		sloppy_focus(server, view);
@@ -1684,6 +1687,17 @@ static void cursor_button(struct wl_listener *listener, void *data)
 	wlr_seat_pointer_notify_button(server->seat, event->time_msec, event->button, event->state);
 }
 
+/* nothing of a window under the pointer: neither a surface nor a frame */
+static bool over_workspace(struct wm_server *server)
+{
+	struct wlr_surface *surface = NULL;
+	struct wm_view *framed;
+	double sx, sy;
+
+	return view_hit(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy, &framed) == NULL &&
+	       framed == NULL;
+}
+
 static void cursor_axis(struct wl_listener *listener, void *data)
 {
 	struct wm_server *server = wl_container_of(listener, server, cursor_axis);
@@ -1714,10 +1728,11 @@ static void cursor_axis(struct wl_listener *listener, void *data)
 	/* Mod+wheel over a window: ResizeIncrement (moveresize.c) */
 	if (event->orientation == WL_POINTER_AXIS_VERTICAL_SCROLL && event->delta != 0 && !embed_has_grab()) {
 		struct wlr_keyboard *kb = wlr_seat_get_keyboard(server->seat);
-		struct wm_view *over = view_at(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
+		struct wm_view *framed, *over = view_hit(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy,
+							 &framed);
 
 		if (over == NULL)
-			over = view_frame_at(server, server->cursor->x, server->cursor->y);
+			over = framed;
 		if (kb && (wlr_keyboard_get_modifiers(kb) & server->mouse_modifier) && moveresize_wheel(over, event->delta))
 			return;
 	}
@@ -1725,8 +1740,7 @@ static void cursor_axis(struct wl_listener *listener, void *data)
 	 * The wheel on the workspace: MouseWheelAction (None; SwitchWorkspaces, SwitchWindows), its
 	 * tilt MouseWheelTiltAction (None; the same); DisableWSMouseActions: nothing
 	 */
-	if (event->delta != 0 && view_at(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy) == NULL &&
-	    view_frame_at(server, server->cursor->x, server->cursor->y) == NULL && !embed_has_grab() &&
+	if (event->delta != 0 && !embed_has_grab() && over_workspace(server) &&
 	    !defaults_bool("DisableWSMouseActions", false)) {
 		bool vertical = event->orientation == WL_POINTER_AXIS_VERTICAL_SCROLL;
 		const char *action = defaults_string(vertical ? "MouseWheelAction" : "MouseWheelTiltAction", "None");

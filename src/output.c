@@ -143,6 +143,7 @@ static void output_frame(struct wl_listener *listener, void *data)
 	(void)data;
 	dock_mirror_sync();	/* the copies of the Dock on the other monitors (DockMonitor = Every) */
 	xwayland_sync(output->server);	/* X windows where their frames went */
+	hiders_scene_changed();	/* DodgeWindows: a window over a dock's place, or gone from it */
 	wlr_scene_output_commit(scene_output, NULL);
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	wlr_scene_output_send_frame_done(scene_output, &now);

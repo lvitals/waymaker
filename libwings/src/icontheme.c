@@ -30,6 +30,7 @@ typedef struct {
 	char *path;	/* subdirectory, "48x48/apps" */
 	char *context;	/* "Applications", "Places"...: what its icons are for; may be NULL */
 	int size, scale, minSize, maxSize, threshold, type;
+	WMHashTable **listed;	/* by base directory, its listing there once read (NULL: not yet) */
 } IconDir;
 
 typedef struct {
@@ -124,21 +125,52 @@ static WMHashTable *listing(const char *dir)
 	return names;
 }
 
+/* name.png, name.svg or name.xpm in a listing: its file name in file */
+static Bool fileListed(WMHashTable *names, const char *name, char *file, size_t size)
+{
+	size_t n = strlen(name);
+	int i;
+
+	if (WMCountHashTable(names) == 0 || n + 5 > size)
+		return False;
+	memcpy(file, name, n);
+	file[n] = '.';
+	for (i = 0; extensions[i]; i++) {
+		strcpy(file + n + 1, extensions[i]);
+		if (WMHashGet(names, file))
+			return True;
+	}
+	return False;
+}
+
 /* name.png, name.svg or name.xpm in dir, as a new path */
 static char *fileIn(const char *dir, const char *name)
 {
-	WMHashTable *names = listing(dir);
 	char file[512];
-	int i;
 
-	if (WMCountHashTable(names) == 0)
-		return NULL;
-	for (i = 0; extensions[i]; i++) {
-		snprintf(file, sizeof(file), "%s.%s", name, extensions[i]);
-		if (WMHashGet(names, file))
-			return wstrprintf("%s/%s", dir, file);
+	return fileListed(listing(dir), name, file, sizeof(file)) ? wstrprintf("%s/%s", dir, file) : NULL;
+}
+
+/*
+ * The same in a directory of a theme under one of the bases: its listing
+ * kept with the directory, so that looking for an icon goes through the
+ * theme's directories without making each one's path again
+ */
+static char *fileInTheme(Theme *t, IconDir *d, int base, const char *name)
+{
+	char file[512];
+
+	if (d->listed == NULL)
+		d->listed = wmalloc(sizeof(WMHashTable *) * (size_t)WMGetArrayItemCount(baseDirs));
+	if (d->listed[base] == NULL) {
+		char *dir = wstrprintf("%s/%s/%s", (char *)WMGetFromArray(baseDirs, base), t->name, d->path);
+
+		d->listed[base] = listing(dir);
+		wfree(dir);
 	}
-	return NULL;
+	if (!fileListed(d->listed[base], name, file, sizeof(file)))
+		return NULL;
+	return wstrprintf("%s/%s/%s/%s", (char *)WMGetFromArray(baseDirs, base), t->name, d->path, file);
 }
 
 /*
@@ -294,10 +326,8 @@ static char *lookupInTheme(Theme *t, const char *name, int size, int scale)
 		if (!dirMatchesSize(&t->dirs[i], size, scale))
 			continue;
 		for (j = 0; j < WMGetArrayItemCount(baseDirs); j++) {
-			char *dir = wstrprintf("%s/%s/%s", (char *)WMGetFromArray(baseDirs, j), t->name, t->dirs[i].path);
-			char *f = fileIn(dir, name);
+			char *f = fileInTheme(t, &t->dirs[i], j, name);
 
-			wfree(dir);
 			if (f)
 				return f;
 		}
@@ -308,10 +338,8 @@ static char *lookupInTheme(Theme *t, const char *name, int size, int scale)
 		if (d >= best)
 			continue;
 		for (j = 0; j < WMGetArrayItemCount(baseDirs); j++) {
-			char *dir = wstrprintf("%s/%s/%s", (char *)WMGetFromArray(baseDirs, j), t->name, t->dirs[i].path);
-			char *f = fileIn(dir, name);
+			char *f = fileInTheme(t, &t->dirs[i], j, name);
 
-			wfree(dir);
 			if (f) {
 				wfree(found);
 				found = f;
@@ -578,6 +606,7 @@ void WMForgetIconThemes(void)
 		for (i = 0; i < t->nDirs; i++) {
 			wfree(t->dirs[i].path);
 			wfree(t->dirs[i].context);
+			wfree(t->dirs[i].listed);	/* the listings themselves were freed above */
 		}
 		wfree(t->dirs);
 		WMFreeStringList(t->inherits);

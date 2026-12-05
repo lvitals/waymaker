@@ -81,7 +81,7 @@
 #include <WINGs/WINGs.h>
 
 #define WATCH_MS 1000	/* without inotify (no instance left): the files looked at so often */
-#define CACHE_SLOTS 1024	/* a power of two, well over the keys there are */
+#define CACHE_SLOTS 512	/* a power of two, twice the keys there are (about 260) */
 
 static struct {
 	struct wm_server *server;
@@ -108,6 +108,14 @@ static struct cached {
 	char *key;
 	WMPropList *value;
 	unsigned stamp;
+	/* a key binding: its text taken apart once (again for another value, fallback or Mod) */
+	struct {
+		bool valid, ok;
+		const char *fallback;
+		uint32_t modifier;	/* what Mod was */
+		uint32_t mods;
+		xkb_keysym_t sym;
+	} binding;
 } cache[CACHE_SLOTS];
 
 /* the values may have changed (the file read again, one set): the cache looks them up again */
@@ -250,7 +258,8 @@ static WMPropList *lookup(const char *key)
 	return defaults.db ? WMGetUDObjectForKey(defaults.db, key) : NULL;
 }
 
-static WMPropList *get(const char *key)
+/* the key's entry, its value up to date; NULL when the cache is full (keys made up without end) */
+static struct cached *entry(const char *key)
 {
 	uint32_t h = 2166136261u;	/* FNV-1a */
 	const char *c;
@@ -264,17 +273,25 @@ static WMPropList *get(const char *key)
 		if (e->key == NULL) {
 			e->key = strdup(key);
 			if (e->key == NULL)
-				break;
+				return NULL;
 		} else if (strcmp(e->key, key) != 0) {
 			continue;
 		}
 		if (e->stamp != defaults.stamp) {
 			e->value = lookup(key);
 			e->stamp = defaults.stamp;
+			e->binding.valid = false;
 		}
-		return e->value;
+		return e;
 	}
-	return lookup(key);	/* full (keys made up without end): asked each time */
+	return NULL;
+}
+
+static WMPropList *get(const char *key)
+{
+	struct cached *e = entry(key);
+
+	return e ? e->value : lookup(key);
 }
 
 /*
@@ -431,14 +448,9 @@ bool defaults_parse_key(struct wm_server *server, const char *text, uint32_t *mo
 	return false;
 }
 
-/* a key pressed against a binding text: the modifiers exactly (Caps and Num Lock aside) */
-bool defaults_key_matches(struct wm_server *server, const char *text, uint32_t mods, xkb_keysym_t sym)
+/* a key pressed against a binding taken apart: the modifiers exactly (Caps and Num Lock aside) */
+static bool key_matches(uint32_t want, xkb_keysym_t key, uint32_t mods, xkb_keysym_t sym)
 {
-	uint32_t want;
-	xkb_keysym_t key;
-
-	if (!defaults_parse_key(server, text, &want, &key))
-		return false;
 	mods &= ~(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
 	want &= ~WLR_MODIFIER_MOD2;
 	if (mods != want)
@@ -447,11 +459,35 @@ bool defaults_key_matches(struct wm_server *server, const char *text, uint32_t m
 	return xkb_keysym_to_lower(sym) == xkb_keysym_to_lower(key);
 }
 
-/* a binding by its key in the domain, its default when not set */
+bool defaults_key_matches(struct wm_server *server, const char *text, uint32_t mods, xkb_keysym_t sym)
+{
+	uint32_t want;
+	xkb_keysym_t key;
+
+	return defaults_parse_key(server, text, &want, &key) && key_matches(want, key, mods, sym);
+}
+
+/*
+ * A binding by its key in the domain, its default when not set. Every
+ * key pressed goes through all of them: each one's text is taken apart
+ * once, kept with its value in the cache.
+ */
 bool defaults_binding(struct wm_server *server, const char *name, const char *fallback, uint32_t mods,
 		      xkb_keysym_t sym)
 {
-	return defaults_key_matches(server, defaults_string(name, fallback), mods, sym);
+	struct cached *e = entry(name);
+
+	if (e == NULL)
+		return defaults_key_matches(server, defaults_string(name, fallback), mods, sym);
+	if (!e->binding.valid || e->binding.fallback != fallback || e->binding.modifier != server->modifier) {
+		const char *text = e->value && WMIsPLString(e->value) ? WMGetFromPLString(e->value) : fallback;
+
+		e->binding.ok = defaults_parse_key(server, text, &e->binding.mods, &e->binding.sym);
+		e->binding.fallback = fallback;
+		e->binding.modifier = server->modifier;
+		e->binding.valid = true;
+	}
+	return e->binding.ok && key_matches(e->binding.mods, e->binding.sym, mods, sym);
 }
 
 /* a binding as menus show it: "Mod" becomes the key of Mod (Super, Alt or Control) */

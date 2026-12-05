@@ -19,6 +19,7 @@ void W_ReleaseNotificationCenter(void);
 
 /* handlers.c */
 void W_ReleaseHandlers(void);
+void W_WakeEventLoop(void);	/* work for the loop of another's (WMSetEventLoopWakeup) */
 
 /* error.c */
 void W_VMessage(int level, const char *prefix, const char *fmt, va_list ap);

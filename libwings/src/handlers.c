@@ -36,6 +36,34 @@ static TimerHandler *timerList = NULL;	/* sorted by `when` */
 static WMArray *idleHandlers = NULL;
 static WMArray *inputHandlers = NULL;
 
+#define INPUT_POLL_MS 30	/* input handlers' descriptors, for a loop that does not watch them */
+
+static void (*wakeProc)(void *data);
+static void *wakeData;
+
+void WMSetEventLoopWakeup(void (*wake)(void *data), void *data)
+{
+	wakeProc = wake;
+	wakeData = data;
+}
+
+void W_WakeEventLoop(void)
+{
+	if (wakeProc)
+		wakeProc(wakeData);
+}
+
+int WMEventLoopDelay(void)
+{
+	int next = W_MillisecondsToNextTimer();
+
+	if ((idleHandlers && WMGetArrayItemCount(idleHandlers) > 0) || W_HaveIdleNotifications())
+		return 0;
+	if (inputHandlers && WMGetArrayItemCount(inputHandlers) > 0 && (next < 0 || next > INPUT_POLL_MS))
+		next = INPUT_POLL_MS;
+	return next;
+}
+
 static void enqueueTimer(TimerHandler *handler)
 {
 	TimerHandler **link = &timerList;
@@ -57,6 +85,7 @@ static WMHandlerID addTimer(int ms, int interval, WMCallback *callback, void *cd
 	handler->when = wgetmilliseconds() + ms;
 	handler->interval = interval;
 	enqueueTimer(handler);
+	W_WakeEventLoop();
 	return handler;
 }
 
@@ -172,6 +201,7 @@ WMHandlerID WMAddIdleHandler(WMCallback *callback, void *cdata)
 	handler->callback = callback;
 	handler->clientData = cdata;
 	WMAddToArray(idleHandlers, handler);
+	W_WakeEventLoop();
 	return handler;
 }
 
@@ -214,6 +244,7 @@ WMHandlerID WMAddInputHandler(int fd, int condition, WMInputProc *proc, void *cl
 	handler->callback = proc;
 	handler->clientData = clientData;
 	WMAddToArray(inputHandlers, handler);
+	W_WakeEventLoop();
 	return handler;
 }
 

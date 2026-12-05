@@ -347,6 +347,18 @@ Bool W_CheckIdleHandlers(void);
 Bool W_HaveTimerHandlers(void);
 int W_MillisecondsToNextTimer(void);	/* -1 if none */
 
+/*
+ * For a loop of another's that runs the toolkit's (a compositor running
+ * WMProcessEvents(scr, 0) from its own): wake is called when work comes
+ * (a timer or an idle handler added, a notification queued, a view to
+ * paint again), and WMEventLoopDelay() says in how many milliseconds to
+ * run it next: 0 at once, -1 when nothing is due until wake is called.
+ * Input handlers' file descriptors, which that loop does not watch, are
+ * looked at often while there are some.
+ */
+void WMSetEventLoopWakeup(void (*wake)(void *data), void *data);
+int WMEventLoopDelay(void);
+
 /* ------------------------------------------------------------------ */
 /* Property lists (OpenStep text format, as used by Window Maker)       */
 /* ------------------------------------------------------------------ */

@@ -394,6 +394,9 @@ void view_focus_in_place(struct wm_view *view);
 void view_end_popup_grab(struct wlr_seat *seat, struct wlr_surface *next);
 struct wm_view *view_at(struct wm_server *server, double lx, double ly, struct wlr_surface **surface,
 			double *sx, double *sy);
+/* view_at, and else (framed) the window whose title or resize bar is there: one look at the scene */
+struct wm_view *view_hit(struct wm_server *server, double lx, double ly, struct wlr_surface **surface,
+			 double *sx, double *sy, struct wm_view **framed);
 void view_begin_interactive(struct wm_view *view, enum cursor_mode mode, uint32_t edges);
 void view_cycle(struct wm_server *server);
 void view_close_focused(struct wm_server *server);
@@ -728,6 +731,7 @@ struct hider {
 	int from;	/* sliding: where it started from */
 	long start;	/* sliding: when it started (CLOCK_MONOTONIC ms) */
 	struct wl_event_source *slideTimer, *revealTimer, *hideTimer, *coverTimer;
+	bool coverPending;	/* dodging: coverTimer set by a change on the screen */
 	void (*changed)(void);	/* placed again */
 	void (*moved)(void);	/* a frame of its slide: only moved (nothing painted again) */
 	bool (*busy)(void);	/* its menu open: it stays */
@@ -736,6 +740,7 @@ struct hider {
 void hider_init(struct hider *h, struct wm_server *server, void (*changed)(void), void (*moved)(void),
 		bool (*busy)(void), bool (*covered)(void));
 bool hider_set_behavior(struct hider *h, int behavior);
+void hiders_scene_changed(void);	/* the screen drew something new: dodging docks look again */
 void hider_set_distance(struct hider *h, int distance);
 void hider_show(struct hider *h);
 void hider_hold_shown(struct hider *h);
