@@ -633,9 +633,47 @@ static WMPixmap *pixmap_of(WMScreen *scr, RImage *img)
 	return pix;
 }
 
+/*
+ * The pictures of the Clip as last rasterized, by their SVG and size: its
+ * tile is painted again whenever the pointer goes over it and away, its
+ * corners are pressed and let go, and the picture is most of what that
+ * costs, the same each time. A few kept, the oldest one making room.
+ */
+#define SVG_KEPT 4
+
+static struct {
+	char *svg;
+	int size;
+	RImage *image;
+} svgKept[SVG_KEPT];
+static int svgNext;
+
+static RImage *svg_image(const char *svg, size_t len, int size)
+{
+	RImage *img;
+	int i;
+
+	for (i = 0; i < SVG_KEPT; i++)
+		if (svgKept[i].image && svgKept[i].size == size && strlen(svgKept[i].svg) == len &&
+		    memcmp(svgKept[i].svg, svg, len) == 0)
+			return RRetainImage(svgKept[i].image);
+	img = RRenderSVG(svg, len, size, size);
+	if (img == NULL)
+		return NULL;
+	i = svgNext;
+	svgNext = (svgNext + 1) % SVG_KEPT;
+	if (svgKept[i].image)
+		RReleaseImage(svgKept[i].image);
+	wfree(svgKept[i].svg);
+	svgKept[i].svg = wstrndup(svg, len);
+	svgKept[i].size = size;
+	svgKept[i].image = RRetainImage(img);
+	return img;
+}
+
 WMPixmap *WMCreateClipIconPixmap(WMScreen *scr, int size)
 {
-	return size > 0 ? pixmap_of(scr, RRenderSVG(clipSVG, sizeof(clipSVG) - 1, size, size)) : NULL;
+	return size > 0 ? pixmap_of(scr, svg_image(clipSVG, sizeof(clipSVG) - 1, size)) : NULL;
 }
 
 WMPixmap *WMCreateDockLogoPixmap(WMScreen *scr, int size)
@@ -737,7 +775,7 @@ WMPixmap *WMCreateWorkspaceGridPixmap(WMScreen *scr, int size, int current, int 
 	if (size <= 0)
 		return NULL;
 	len = grid_svg(svg, sizeof(svg), current, count, 0, color, False);
-	return len ? pixmap_of(scr, RRenderSVG(svg, len, size, size)) : NULL;
+	return len ? pixmap_of(scr, svg_image(svg, len, size)) : NULL;
 }
 
 /* a workspace name in the room the Clip has for it: as it is when it fits, else cut with an ellipsis */
@@ -775,7 +813,7 @@ void WMPaintClipTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, c
 	if (clip->style == WMClipGrid) {
 		char svg[16384];
 		size_t len = grid_svg(svg, sizeof(svg), clip->workspace, clip->count, pushed, rc, True);
-		WMPixmap *pix = len ? pixmap_of(scr, RRenderSVG(svg, len, size, size)) : NULL;
+		WMPixmap *pix = len ? pixmap_of(scr, svg_image(svg, len, size)) : NULL;
 
 		if (pix) {
 			WMPaintPixmap(p, pix, 0, 0);

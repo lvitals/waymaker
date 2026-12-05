@@ -4,8 +4,8 @@
  * $XDG_CONFIG_HOME/waymaker/Waymaker (what Window Maker kept in
  * ~/GNUstep/Defaults/WindowMaker), a property list dictionary with the
  * same keys and values, so WPrefs (F9) edits it as it edits Window
- * Maker's. Changes are seen without a restart: the file is read again
- * when it changed, at most once a second.
+ * Maker's. Changes are seen without a restart: the folder is watched
+ * (inotify), and the file read again as soon as it is saved.
  *
  * Keys known so far (default in parentheses):
  *   NoWindowOverDock (YES: maximized and placed windows leave the dock's column free,
@@ -68,28 +68,59 @@
  */
 #include "waymaker.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/inotify.h>
 #include <sys/stat.h>
-#include <time.h>
+#include <unistd.h>
+#include <wlr/util/log.h>
 
 #include <WINGs/WINGs.h>
 
-#define WATCH_MS 1000
+#define WATCH_MS 1000	/* without inotify (no instance left): the files looked at so often */
+#define CACHE_SLOTS 1024	/* a power of two, well over the keys there are */
 
 static struct {
 	struct wm_server *server;
 	WMUserDefaults *db;
-	time_t checked;
+	int inotify;	/* the folder of the files watched; -1: polled instead */
+	int folder;	/* its watch descriptor */
 	char path[1024];
 	long long mtime;	/* of the file when last applied (nanoseconds: two saves in a second both seen) */
 	char globalPath[1024];	/* WMGLOBAL: every program's (the language, the system fonts, the colors) */
 	long long globalMtime;
 	struct wl_event_source *watch;
 	WMPropList *fixed;	/* --greeter: values over the file's, whatever it says */
-} defaults;
+	unsigned stamp;	/* of the values: changes whenever they may have */
+} defaults = { .inotify = -1, .folder = -1, .stamp = 1 };
+
+/*
+ * The values asked, by key (absent ones too). Every motion of the
+ * pointer, every key pressed and every frame ask for a few dozen: found
+ * here again, they cost a hash and one comparison, where the database
+ * allocates its key and compares it with every key of the file. A value
+ * of another stamp is looked up again; keys stay once seen.
+ */
+static struct cached {
+	char *key;
+	WMPropList *value;
+	unsigned stamp;
+} cache[CACHE_SLOTS];
+
+/* the values may have changed (the file read again, one set): the cache looks them up again */
+static void values_changed(void)
+{
+	size_t i;
+
+	if (++defaults.stamp != 0)
+		return;
+	for (i = 0; i < CACHE_SLOTS; i++)	/* wrapped around: no old stamp may match again */
+		cache[i].stamp = 0;
+	defaults.stamp = 1;
+}
 
 static long long mtime_of(const char *path)
 {
@@ -107,25 +138,77 @@ static long long file_mtime(void)
  * Saved by WPrefs: read again and applied at once (the background, the
  * fonts, the mouse, the dock), what is read when used needs nothing more.
  */
-static int watch(void *data)
+static void check_files(void)
 {
 	long long m = file_mtime(), g = mtime_of(defaults.globalPath);
 
-	(void)data;
 	/* WMGLOBAL too: another language or other system fonts (WMReloadWidgetPalette, from here) */
 	if (m != defaults.mtime || g != defaults.globalMtime) {
 		defaults.mtime = m;
 		defaults.globalMtime = g;
 		if (defaults.db)
 			WMSynchronizeUserDefaults(defaults.db);
-		defaults.checked = time(NULL);
+		values_changed();
 		preferences_apply(defaults.server);
 	}
+}
+
+static int poll_files(void *data)
+{
+	(void)data;
+	check_files();
 	wl_event_source_timer_update(defaults.watch, WATCH_MS);
 	return 0;
 }
 
-/* the value of a key as a property list (WorkspaceBack is an array) */
+/* the folder, made if missing (a first start): watched for the files saved in it */
+static bool watch_folder(void)
+{
+	char dir[1024];
+	char *p;
+
+	snprintf(dir, sizeof(dir), "%.*s", (int)(strrchr(defaults.path, '/') - defaults.path), defaults.path);
+	for (p = dir + 1; *p; p++)
+		if (*p == '/') {
+			*p = 0;
+			mkdir(dir, 0700);
+			*p = '/';
+		}
+	if (mkdir(dir, 0700) != 0 && errno != EEXIST)
+		return false;
+	/* WPrefs and libwings save to another name and rename it over: IN_MOVED_TO */
+	defaults.folder = inotify_add_watch(defaults.inotify, dir, IN_CLOSE_WRITE | IN_MOVED_TO | IN_DELETE);
+	return defaults.folder >= 0;
+}
+
+/* something changed in the folder: if it is one of the two files, read again */
+static int folder_changed(int fd, uint32_t mask, void *data)
+{
+	char buf[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
+	const char *name = strrchr(defaults.path, '/') + 1, *global = strrchr(defaults.globalPath, '/') + 1;
+	bool ours = false, gone = false;
+	ssize_t n;
+
+	(void)mask;
+	(void)data;
+	while ((n = read(fd, buf, sizeof(buf))) > 0) {
+		char *at;
+
+		for (at = buf; at < buf + n; at += sizeof(struct inotify_event) + ((struct inotify_event *)at)->len) {
+			const struct inotify_event *e = (const struct inotify_event *)at;
+
+			if (e->mask & IN_IGNORED)
+				gone = true;	/* the folder itself removed */
+			else if (e->len && (strcmp(e->name, name) == 0 || strcmp(e->name, global) == 0))
+				ours = true;
+		}
+	}
+	if (gone && !watch_folder())
+		wlr_log(WLR_ERROR, "defaults: cannot watch the folder of %s", defaults.path);
+	if (ours || gone)
+		check_files();
+	return 0;
+}
 
 
 void defaults_init(struct wm_server *server)
@@ -140,16 +223,23 @@ void defaults_init(struct wm_server *server)
 		 (int)(strrchr(defaults.path, '/') - defaults.path), defaults.path);
 	defaults.globalMtime = mtime_of(defaults.globalPath);
 	defaults.db = WMGetDefaultsFromPath(defaults.path);
-	defaults.checked = time(NULL);
 	defaults.mtime = file_mtime();
-	defaults.watch = wl_event_loop_add_timer(wl_display_get_event_loop(server->display), watch, NULL);
+	defaults.inotify = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+	if (defaults.inotify >= 0 && watch_folder()) {
+		wl_event_loop_add_fd(wl_display_get_event_loop(server->display), defaults.inotify, WL_EVENT_READABLE,
+				     folder_changed, NULL);
+		return;
+	}
+	wlr_log(WLR_ERROR, "defaults: no inotify (%s): %s looked at every second", strerror(errno), defaults.path);
+	if (defaults.inotify >= 0)
+		close(defaults.inotify);
+	defaults.inotify = -1;
+	defaults.watch = wl_event_loop_add_timer(wl_display_get_event_loop(server->display), poll_files, NULL);
 	wl_event_source_timer_update(defaults.watch, WATCH_MS);
 }
 
-static WMPropList *get(const char *key)
+static WMPropList *lookup(const char *key)
 {
-	time_t now = time(NULL);
-
 	if (defaults.fixed) {
 		WMPropList *k = WMCreatePLString(key), *v = WMGetFromPLDictionary(defaults.fixed, k);
 
@@ -157,14 +247,34 @@ static WMPropList *get(const char *key)
 		if (v)
 			return v;
 	}
-	if (defaults.db == NULL)
-		return NULL;
-	if (now != defaults.checked) {
-		/* read again if the file changed (WPrefs saved it) */
-		defaults.checked = now;
-		WMSynchronizeUserDefaults(defaults.db);
+	return defaults.db ? WMGetUDObjectForKey(defaults.db, key) : NULL;
+}
+
+static WMPropList *get(const char *key)
+{
+	uint32_t h = 2166136261u;	/* FNV-1a */
+	const char *c;
+	size_t i, n;
+
+	for (c = key; *c; c++)
+		h = (h ^ (unsigned char)*c) * 16777619u;
+	for (n = 0, i = h & (CACHE_SLOTS - 1); n < CACHE_SLOTS; n++, i = (i + 1) & (CACHE_SLOTS - 1)) {
+		struct cached *e = &cache[i];
+
+		if (e->key == NULL) {
+			e->key = strdup(key);
+			if (e->key == NULL)
+				break;
+		} else if (strcmp(e->key, key) != 0) {
+			continue;
+		}
+		if (e->stamp != defaults.stamp) {
+			e->value = lookup(key);
+			e->stamp = defaults.stamp;
+		}
+		return e->value;
 	}
-	return WMGetUDObjectForKey(defaults.db, key);
+	return lookup(key);	/* full (keys made up without end): asked each time */
 }
 
 /*
@@ -247,6 +357,7 @@ void defaults_greeter(void)
 		if (d)
 			WMReleasePropList(d);
 	}
+	values_changed();
 }
 
 WMPropList *defaults_get(const char *key)
@@ -394,6 +505,7 @@ void defaults_set_plist(const char *key, WMPropList *value)
 	WMSetUDObjectForKey(defaults.db, value, key);
 	WMSaveUserDefaults(defaults.db);
 	defaults.mtime = file_mtime();
+	values_changed();
 	preferences_apply(defaults.server);
 }
 
@@ -405,12 +517,13 @@ void defaults_store(const char *key, const char *value)
 
 	if (defaults.db == NULL)
 		return;
-	seen = file_mtime() == defaults.mtime;	/* else another's change, which watch() has still to apply */
+	seen = file_mtime() == defaults.mtime;	/* else another's change, which check_files() has still to apply */
 	WMSynchronizeUserDefaults(defaults.db);
 	v = WMCreatePLString(value);
 	WMSetUDObjectForKey(defaults.db, v, key);
 	WMReleasePropList(v);
 	WMSaveUserDefaults(defaults.db);
+	values_changed();	/* the old value released, and what another saved maybe read */
 	if (seen)
 		defaults.mtime = file_mtime();
 }
@@ -421,6 +534,6 @@ void defaults_reload(void)
 	if (defaults.db)
 		WMSynchronizeUserDefaults(defaults.db);
 	defaults.mtime = file_mtime();
-	defaults.checked = time(NULL);
+	values_changed();
 	preferences_apply(defaults.server);
 }

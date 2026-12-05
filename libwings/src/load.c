@@ -8,6 +8,7 @@
 #include "rasterP.h"
 
 #include <ctype.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -447,11 +448,32 @@ static int parseXPMColor(const char *spec, RColor *color)
 	return ok;
 }
 
+/* the characters of a pixel (at most 8) as one number */
+static uint64_t xpmKey(const char *chars, int cpp)
+{
+	uint64_t k = 0;
+
+	memcpy(&k, chars, (size_t)cpp);
+	return k;
+}
+
+static size_t xpmSlot(uint64_t key, int bits)
+{
+	return (size_t)((key * 0x9e3779b97f4a7c15ull) >> (64 - bits));
+}
+
 static RImage *xpmFromLines(char **lines, int nlines)
 {
-	int w, h, ncolors, cpp, i, x, y;
+	int w, h, ncolors, cpp, i, x, y, bits;
 	XPMColor *colors;
 	RImage *img;
+	/*
+	 * The colors by their characters: each pixel found in one look, not by
+	 * going through them all (the widgets' images have thousands, and every
+	 * program decodes them when it opens its screen)
+	 */
+	int *index;
+	size_t slots, mask;
 
 	if (nlines < 1 || sscanf(lines[0], "%d %d %d %d", &w, &h, &ncolors, &cpp) != 4 ||
 	    w <= 0 || h <= 0 || ncolors <= 0 || cpp <= 0 || cpp > 8 || nlines < 1 + ncolors + h) {
@@ -480,28 +502,44 @@ static RImage *xpmFromLines(char **lines, int nlines)
 		colors[i].chars[cpp] = 0;
 	}
 
-	img = RCreateImage((unsigned)w, (unsigned)h, 1);
+	for (bits = 4; ((size_t)1 << bits) < (size_t)ncolors * 2; bits++)
+		;
+	slots = (size_t)1 << bits;
+	mask = slots - 1;
+	index = malloc(slots * sizeof(int));
+	img = index ? RCreateImage((unsigned)w, (unsigned)h, 1) : NULL;
 	if (img != NULL) {
+		size_t k;
+
+		for (k = 0; k < slots; k++)
+			index[k] = -1;
+		for (i = 0; i < ncolors; i++) {
+			uint64_t key = xpmKey(colors[i].chars, cpp);
+
+			for (k = xpmSlot(key, bits); index[k] >= 0; k = (k + 1) & mask)
+				if (xpmKey(colors[index[k]].chars, cpp) == key)
+					break;	/* the same characters twice: the first one counts */
+			if (index[k] < 0)
+				index[k] = i;
+		}
 		for (y = 0; y < h; y++) {
 			const char *row = lines[1 + ncolors + y];
 			size_t rowLen = strlen(row);
 
-			for (x = 0; x < w; x++) {
-				const RColor *c = NULL;
+			for (x = 0; x < w && (size_t)((x + 1) * cpp) <= rowLen; x++) {
+				uint64_t key = xpmKey(row + x * cpp, cpp);
 
-				if ((size_t)((x + 1) * cpp) <= rowLen) {
-					for (i = 0; i < ncolors; i++) {
-						if (memcmp(colors[i].chars, row + x * cpp, (size_t)cpp) == 0) {
-							c = &colors[i].color;
-							break;
-						}
+				for (k = xpmSlot(key, bits); index[k] >= 0; k = (k + 1) & mask)
+					if (xpmKey(colors[index[k]].chars, cpp) == key) {
+						ROperatePixel(img, RClearOperation, x, y, &colors[index[k]].color);
+						break;
 					}
-				}
-				if (c)
-					ROperatePixel(img, RClearOperation, x, y, c);
 			}
 		}
+	} else if (index == NULL) {
+		RErrorCode = RERR_NOMEMORY;
 	}
+	free(index);
 	for (i = 0; i < ncolors; i++)
 		free(colors[i].chars);
 	free(colors);
