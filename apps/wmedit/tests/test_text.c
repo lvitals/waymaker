@@ -17,6 +17,7 @@
 #include "../src/text/project.h"
 
 const char plat_name[] = "test_text";
+const char plat_options[] = "";
 
 /* what a mode gives the text layer: here, counted */
 static int agains, clips, settings_read;

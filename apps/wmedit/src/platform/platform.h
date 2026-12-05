@@ -115,6 +115,8 @@ void plat_wake(struct plat_lock *l);	/* each thread waiting */
 
 /* the name of the program: wmed (the console) or wmedit (the window) */
 extern const char plat_name[];
+/* the options of the mode alone, in --help (each line ends in \r\n) */
+extern const char plat_options[];
 
 /* a message out of the editor (--help, an error before the screen) */
 void plat_print(const char *s);

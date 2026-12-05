@@ -33,6 +33,7 @@ wmedit                      # a new document
 wmedit notes.txt main.c     # files, each a document
 wmedit ~/src/project        # a folder: the project (the Explorer, Open File in Project...)
 wmedit -g main.c:120:5      # a file at a line and a character
+wmedit -f COMMIT_EDITMSG    # stays attached to the terminal until the window closes
 wmed main.c                 # in the terminal
 ```
 

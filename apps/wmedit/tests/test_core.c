@@ -14,6 +14,7 @@
 
 /* what a mode names itself */
 const char plat_name[] = "test_core";
+const char plat_options[] = "";
 
 static int failed, checks;
 

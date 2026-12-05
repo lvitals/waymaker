@@ -20,8 +20,9 @@ usage(void)
 	    "        --lex <FILE> [LANGUAGE]           Print the colour of each character of FILE\r\n"
 	    "                                          (to write a language: src/lang/lang_def.h)\r\n"
 	    "    -n, --no-line-numbers                 Do not count nor show the line numbers\r\n"
-	    "    -v, --version                         Print the version number\r\n"
-	    "\r\n");
+	    "    -v, --version                         Print the version number\r\n");
+	plat_print(plat_options);
+	plat_print("\r\n");
 }
 
 /* name:line[:column] as name and the place: 0 if it has none */

@@ -17,6 +17,7 @@
 #include <unistd.h>
 
 const char plat_name[] = "wmedit";
+const char plat_options[] = "";
 
 static int quits;
 static char dir[] = "/tmp/wmedit-wings-XXXXXX";
