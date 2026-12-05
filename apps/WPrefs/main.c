@@ -238,9 +238,13 @@ static const char *const oskLayoutTitles[] = { N_("As the keyboard's layout"), N
 	NULL };
 static const char *const wheelActions[] = { "None", "SwitchWorkspaces", "SwitchWindows", NULL };
 static const char *const wheelActionTitles[] = { N_("None"), N_("Switch workspaces"), N_("Switch windows"), NULL };
-static const char *const modifierKeys[] = { "", "Mod1", "Mod4", "Control", NULL };
-static const char *const modifierKeyTitles[] = { N_("The session's (Super or Alt)"), N_("Alt"), N_("Super"),
-	N_("Control"), NULL };
+/* ModifierKey: Alt when not set */
+static const char *const modifierKeys[] = { "Mod1", "Mod4", "Control", NULL };
+static const char *const modifierKeyTitles[] = { N_("Alt"), N_("Super"), N_("Control"), NULL };
+/* MouseModifierKey: empty is Mod of the shortcuts (ModifierKey) */
+static const char *const mouseModifierKeys[] = { "", "Mod1", "Mod4", "Control", NULL };
+static const char *const mouseModifierKeyTitles[] = { N_("Mod of the shortcuts"), N_("Alt"),
+	N_("Super"), N_("Control"), NULL };
 static const char *const iconPositions[] = { "tlv", "lc", "blv", "trv", "rc", "brv", "tlh", "tc", "trh", "blh", "bc",
 	"brh", NULL };
 static const char *const iconPositionTitles[] = { N_("Left side: top"), N_("Left side: center"), N_("Left side: bottom"),
@@ -510,7 +514,7 @@ static const struct {
 	  N_("font text size typeface monospace bold title") },
 	{ "mouse", N_("Mouse"), N_("Mouse Preferences"), "mouse.svg",
 	  N_("Pointer speed, buttons and the wheel."),
-	  N_("pointer speed acceleration double click left handed wheel scroll buttons") },
+	  N_("pointer speed acceleration double click left handed wheel scroll buttons move resize modifier") },
 	{ "touchpad", N_("Touchpad"), N_("Touchpad and Gestures"), "touchpad.svg",
 	  N_("Tapping, scrolling and gestures."),
 	  N_("trackpad tap click gesture swipe pinch fingers scroll natural") },
@@ -525,7 +529,7 @@ static const struct {
 	  N_("animation zoom shade superfluous balloon tooltip bounce urgent speed") },
 	{ "shortcuts", N_("Keyboard Shortcuts"), N_("Keyboard Shortcut Preferences"), "shortcuts.svg",
 	  N_("Keys for the actions and your own commands."),
-	  N_("keys hotkeys bindings accelerators custom command capture") },
+	  N_("keys hotkeys bindings accelerators custom command capture mod modifier super alt") },
 	{ "paths", N_("Search Paths"), N_("Search Path Preferences"), "paths.svg",
 	  N_("Extra folders for icons and pictures."),
 	  N_("directories folders icon pixmap path") },
@@ -835,8 +839,8 @@ static Option options[] = {
 	  NULL, N_("Pointer"), NULL, NULL, NULL, NULL, 0 },
 	{ S_MOUSE, "MouseMiddleEmulation", N_("Both buttons together are the middle one"), "NO", SWITCH, NULL, NULL,
 	  N_("Pointer"), NULL, NULL, NULL, NULL, 0 },
-	{ S_MOUSE, "ModifierKey", N_("Key held to move windows with the mouse (Mod)"), "", CHOICE, modifierKeys,
-	  modifierKeyTitles, N_("Moving windows"), NULL, NULL, NULL, NULL, 0 },
+	{ S_MOUSE, "MouseModifierKey", N_("Key held to move and resize windows with the mouse"), "", CHOICE,
+	  mouseModifierKeys, mouseModifierKeyTitles, N_("Moving windows"), NULL, NULL, NULL, NULL, 0 },
 	{ S_MOUSE, "MouseLeftButtonAction", N_("Left button"), "SelectWindows", CHOICE, rootActions, rootActionTitles,
 	  N_("Buttons on the desktop"), NULL, NULL, NULL, NULL, 0 },
 	{ S_MOUSE, "MouseMiddleButtonAction", N_("Middle button"), "OpenWindowListMenu", CHOICE, rootActions,
@@ -929,6 +933,8 @@ static Option options[] = {
 	  powerTitles, N_("Power button"), NULL, NULL, NULL, NULL, 0 },
 	{ S_POWER, "LidCloseAction", N_("When the lid is closed"), "System", CHOICE, lidChoices, lidTitles, N_("Lid"),
 	  NULL, NULL, NULL, NULL, 0 },
+	/* Mod of the shortcuts: a popup over the list (createKeys) */
+	{ S_KEYS, "ModifierKey", N_("Mod"), "Mod1", CHOICE, modifierKeys, modifierKeyTitles, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "RootMenuKey", N_("Open applications menu"), "F12", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "WindowListKey", N_("Open window list menu"), "F11", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "WindowMenuKey", N_("Open window commands menu"), "Control+Escape", KEY, NULL, NULL, NULL, NULL, NULL,
@@ -2174,6 +2180,9 @@ static void switchChanged(WMWidget *w, void *data)
 		soundOptionChanged();	/* over-amplification: how far the sliders go */
 }
 
+static void markConflicts(void);
+static void showConflict(void);
+
 static void choiceChanged(WMWidget *w, void *data)
 {
 	Option *o = data;
@@ -2191,6 +2200,10 @@ static void choiceChanged(WMWidget *w, void *data)
 		showClipBehaviors();
 	if (strcmp(o->key, "TitleBarStyle") == 0 || strcmp(o->key, "TitleBarButtonSize") == 0)
 		showTitleButtons();
+	if (strcmp(o->key, "ModifierKey") == 0) {
+		markConflicts();	/* Mod+1 and Super+1 are one key, or two */
+		showConflict();
+	}
 	tryOptionChanged(o);
 	if (liveKey(o->key))
 		saveLive(o);
@@ -10752,17 +10765,17 @@ static int shownGroup(void)
  */
 enum { KM_SHIFT = 1, KM_CONTROL = 2, KM_ALT = 4, KM_SUPER = 8, KM_MOD3 = 16, KM_MOD5 = 32 };
 
-/* what Mod is: the modifier chosen in Mouse, else the session's (Super; Alt only inside another desktop) */
+/* what Mod is: the one chosen at the top of the shortcuts, Alt when not set */
 static unsigned modBit(void)
 {
 	Option *o = optionByKey("ModifierKey");
 	const char *m = o && o->value ? o->value : "";
 
-	if (strcasecmp(m, "Mod1") == 0 || strcasecmp(m, "Alt") == 0)
-		return KM_ALT;
+	if (strcasecmp(m, "Mod4") == 0 || strcasecmp(m, "Super") == 0)
+		return KM_SUPER;
 	if (strcasecmp(m, "Control") == 0)
 		return KM_CONTROL;
-	return KM_SUPER;
+	return KM_ALT;
 }
 
 /* False for None, nothing or a modifier it does not know (the compositor ignores those) */
@@ -11339,8 +11352,10 @@ static WMLabel *keyLabel(WMBox *box, const char *text)
 static void createKeys(void)
 {
 	WMFrame *panel = wp.panels[S_KEYS], *frame;
-	WMBox *left, *row, *col;
+	WMBox *left, *right, *row, *col;
 	WMLabel *l;
+	WMPopUpButton *p;
+	Option *mod;
 	WMFont *font = WMDefaultSystemFont(wp.scr);
 	int k;
 
@@ -11351,6 +11366,7 @@ static void createKeys(void)
 
 	left = WMCreateColumnBox(keysBox);
 	WMSetBoxSpacing(left, 6);
+
 	cs.group = WMCreatePopUpButton(left);
 	for (k = 0; keyGroupTitles[k]; k++)
 		WMAddPopUpButtonItem(cs.group, _(keyGroupTitles[k]));
@@ -11373,7 +11389,27 @@ static void createKeys(void)
 	WMAddBoxWidget(left, row, False, True);
 	WMAddBoxWidget(keysBox, left, True, True);
 
-	frame = WMCreateFrame(keysBox);
+	/* on the right, at the top: Mod, the key the shortcuts with Mod are held with; the shortcut under it */
+	right = WMCreateColumnBox(keysBox);
+	WMSetBoxSpacing(right, 6);
+	mod = optionByKey("ModifierKey");
+	row = WMCreateRowBox(right);
+	WMSetBoxSpacing(row, 6);
+	l = WMCreateLabel(row);
+	WMSetLabelText(l, _(mod->label));
+	WMSetWidgetPreferredSize(l, WMWidthOfString(font, _(mod->label), -1) + 8, 0);
+	WMAddBoxWidget(row, l, False, True);
+	p = WMCreatePopUpButton(row);
+	for (k = 0; mod->titles[k]; k++)
+		WMAddPopUpButtonItem(p, _(mod->titles[k]));
+	WMSetPopUpButtonAction(p, choiceChanged, mod);
+	WMSetWidgetPreferredSize(p, 120, 0);
+	WMAddBoxWidget(row, p, True, True);
+	mod->widget = p;
+	mod->labelWidget = l;
+	WMAddBoxWidget(right, row, False, True);
+
+	frame = WMCreateFrame(right);
 	WMSetFrameTitle(frame, _("Shortcut"));
 	wp.keyFrame = frame;
 	col = WMCreateColumnBox(frame);
@@ -11433,14 +11469,15 @@ static void createKeys(void)
 	WMAddBoxSpace(col, 6, False);
 	l = WMCreateLabel(col);
 	WMSetLabelWraps(l, True);
-	WMSetLabelText(l, _("Capture, then press the key (Waymaker's own keys too). Mod is the modifier "
-		       "of the session: Super, or Alt in another desktop. None: no key. Default puts back "
+	WMSetLabelText(l, _("Capture, then press the key (Waymaker's own keys too). Mod is the key chosen "
+		       "at the top (Alt when not chosen). None: no key. Default puts back "
 		       "the key it came with. A sign before a shortcut: another has its key too. Add makes a "
 		       "shortcut of your own: a command, or one of Waymaker's actions. A capture key runs its "
 		       "Command: wmshot, builtin (the compositor's own capture) or another program."));
 	WMSetWidgetPreferredSize(l, 160, 0);
 	WMAddBoxWidget(col, l, False, True);
-	WMAddBoxWidget(keysBox, frame, False, True);	/* as wide as its texts need (its box and its edges) */
+	WMAddBoxWidget(right, frame, True, True);
+	WMAddBoxWidget(keysBox, right, False, True);	/* as wide as its texts need (its box and its edges) */
 	WMReleaseFont(font);
 
 	/* the key pressed while capturing, taken before the widget with the focus sees it */

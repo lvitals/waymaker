@@ -884,8 +884,6 @@ msgstr "Desplazamiento natural (el contenido sigue a la rueda)"
 msgid "Both buttons together are the middle one"
 msgstr "Los dos botones juntos son el central"
 
-msgid "Key held to move windows with the mouse (Mod)"
-msgstr "Tecla mantenida para mover ventanas con el ratón (Mod)"
 
 msgid "Moving windows"
 msgstr "Mover ventanas"
@@ -2804,3 +2802,13 @@ msgstr "Al desplazar (sobre el contenido)"
 
 msgid "Always (in their own column)"
 msgstr "Siempre (en su propia columna)"
+
+
+msgid "Mod of the shortcuts"
+msgstr "El Mod de los atajos"
+
+msgid "Key held to move and resize windows with the mouse"
+msgstr "Tecla mantenida para mover y redimensionar ventanas con el ratón"
+
+msgid "Mod"
+msgstr "Mod"

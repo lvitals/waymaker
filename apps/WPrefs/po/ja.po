@@ -884,8 +884,6 @@ msgstr "ナチュラルスクロール (内容がホイールに追従)"
 msgid "Both buttons together are the middle one"
 msgstr "両ボタン同時押しで中ボタン"
 
-msgid "Key held to move windows with the mouse (Mod)"
-msgstr "マウスでウィンドウを動かすときに押すキー (Mod)"
 
 msgid "Moving windows"
 msgstr "ウィンドウの移動"
@@ -2804,3 +2802,13 @@ msgstr "スクロール時 (内容の上に表示)"
 
 msgid "Always (in their own column)"
 msgstr "常に (専用の列に表示)"
+
+
+msgid "Mod of the shortcuts"
+msgstr "ショートカットの Mod"
+
+msgid "Key held to move and resize windows with the mouse"
+msgstr "マウスでウィンドウを動かす・サイズを変えるときに押すキー"
+
+msgid "Mod"
+msgstr "Mod"

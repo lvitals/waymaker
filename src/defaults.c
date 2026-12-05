@@ -62,7 +62,7 @@
  *
  * Keys are written as Window Maker writes them: modifiers and a key name
  * joined by '+' (Shift, Control, Mod1 or Alt, Mod4 or Super, and Mod for
- * the modifier of the session: Super on a TTY, Alt nested), or None.
+ * ModifierKey, Alt when not set), or None.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -343,10 +343,11 @@ bool defaults_binding(struct wm_server *server, const char *name, const char *fa
 	return defaults_key_matches(server, defaults_string(name, fallback), mods, sym);
 }
 
-/* a binding as menus show it: "Mod" becomes the modifier of the session (Super or Alt) */
+/* a binding as menus show it: "Mod" becomes the key of Mod (Super, Alt or Control) */
 void defaults_key_label(struct wm_server *server, const char *text, char *buf, size_t size)
 {
-	const char *mod = server->modifier == WLR_MODIFIER_ALT ? "Alt" : "Super";
+	const char *mod = server->modifier == WLR_MODIFIER_ALT ? "Alt" :
+		server->modifier == WLR_MODIFIER_CTRL ? "Control" : "Super";
 	size_t k = 0;
 
 	while (*text && k + 1 < size) {

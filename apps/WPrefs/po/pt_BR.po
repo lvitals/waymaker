@@ -884,8 +884,6 @@ msgstr "Rolagem natural (o conteúdo segue a roda)"
 msgid "Both buttons together are the middle one"
 msgstr "Os dois botões juntos são o do meio"
 
-msgid "Key held to move windows with the mouse (Mod)"
-msgstr "Tecla segurada para mover janelas com o mouse (Mod)"
 
 msgid "Moving windows"
 msgstr "Mover janelas"
@@ -1881,8 +1879,8 @@ msgstr "Ação"
 msgid "Command"
 msgstr "Comando"
 
-msgid "Capture, then press the key (Waymaker's own keys too). Mod is the modifier of the session: Super, or Alt in another desktop. None: no key. Default puts back the key it came with. A sign before a shortcut: another has its key too. Add makes a shortcut of your own: a command, or one of Waymaker's actions. A capture key runs its Command: wmshot, builtin (the compositor's own capture) or another program."
-msgstr "Capturar, depois pressione a tecla (inclusive as do próprio Waymaker). Mod é o modificador da sessão: Super, ou Alt dentro de outro ambiente. None: nenhuma tecla. Padrão restaura a tecla original. Um sinal antes de um atalho: outro também usa a tecla dele. Adicionar cria um atalho seu: um comando ou uma das ações do Waymaker. Uma tecla de captura executa o seu Comando: wmshot, builtin (a captura do próprio compositor) ou outro programa."
+msgid "Capture, then press the key (Waymaker's own keys too). Mod is the key chosen at the top (Alt when not chosen). None: no key. Default puts back the key it came with. A sign before a shortcut: another has its key too. Add makes a shortcut of your own: a command, or one of Waymaker's actions. A capture key runs its Command: wmshot, builtin (the compositor's own capture) or another program."
+msgstr "Capturar, depois pressione a tecla (inclusive as do próprio Waymaker). Mod é a tecla escolhida no topo (Alt quando nenhuma foi escolhida). None: nenhuma tecla. Padrão restaura a tecla original. Um sinal antes de um atalho: outro também usa a tecla dele. Adicionar cria um atalho seu: um comando ou uma das ações do Waymaker. Uma tecla de captura executa o seu Comando: wmshot, builtin (a captura do próprio compositor) ou outro programa."
 
 msgid "Zoom"
 msgstr "Ampliar"
@@ -2160,7 +2158,7 @@ msgstr "estilo tema gtk kde cores aparência visual"
 msgid "font text size typeface monospace bold title"
 msgstr "fonte texto tamanho tipo de letra monoespaçada negrito título"
 
-msgid "pointer speed acceleration double click left handed wheel scroll buttons"
+msgid "pointer speed acceleration double click left handed wheel scroll buttons move resize modifier"
 msgstr "ponteiro velocidade aceleração clique duplo canhoto roda rolagem botões"
 
 msgid "trackpad tap click gesture swipe pinch fingers scroll natural"
@@ -2187,7 +2185,7 @@ msgstr "animação zoom enrolar supérfluo balão dica pular urgente velocidade"
 msgid "Keyboard Shortcuts"
 msgstr "Atalhos de teclado"
 
-msgid "keys hotkeys bindings accelerators custom command capture"
+msgid "keys hotkeys bindings accelerators custom command capture mod modifier super alt"
 msgstr "teclas atalhos combinações aceleradores personalizado comando capturar"
 
 msgid "Search Paths"
@@ -3407,3 +3405,13 @@ msgstr "Ao rolar (sobre o conteúdo)"
 
 msgid "Always (in their own column)"
 msgstr "Sempre (na própria coluna)"
+
+
+msgid "Mod of the shortcuts"
+msgstr "O Mod dos atalhos"
+
+msgid "Key held to move and resize windows with the mouse"
+msgstr "Tecla segurada para mover e redimensionar janelas com o mouse"
+
+msgid "Mod"
+msgstr "Mod"

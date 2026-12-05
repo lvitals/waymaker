@@ -1,15 +1,16 @@
 /*
  * input.c -- keyboards, pointers and the cursor
  *
- * Key bindings use the modifier of the session: Super on a TTY, Alt when
- * nested in another desktop (whose shell keeps Super):
+ * Key bindings use Mod: ModifierKey, else the modifier of the session
+ * (Alt; --mod):
  *
  *   Mod+Return        a terminal (wterm)
  *   Alt+Tab, Mod+Tab  the switch panel: Tab / Shift+Tab / arrows choose,
  *                     letting Alt go activates, Escape cancels (switcher.c)
  *   Mod+Shift+Q       close the focused window
  *   Mod+Shift+E       quit Waymaker
- *   Mod+drag          move (button 1) or resize (button 3) a window
+ *   MouseMod+drag     move (button 1) or resize (button 3) a window
+ *                     (MouseModifierKey, Mod when not set)
  *   title bar drag    to an edge: a half, a corner: a quarter, the top:
  *                     maximized; a maximized one dragged comes back (snap.c)
  *   F12               the root menu (also the right button on the workspace)
@@ -242,7 +243,7 @@ static bool handle_keybinding(struct wm_server *server, uint32_t mods, xkb_keysy
 	}
 }
 
-/* the modifiers to the client; while Search makes F keys of the digits, without Search */
+/* the modifiers to the client; while Super makes F keys of the digits, without Super */
 static void send_modifiers(struct wm_keyboard *keyboard)
 {
 	struct wlr_keyboard *kb = keyboard->wlr_keyboard;
@@ -296,19 +297,34 @@ static bool shortcuts_inhibited(struct wm_server *server)
 	return false;
 }
 
+/* Super with the key itself (1 ... =, without what Shift makes of it) is a binding: done */
+static bool bound_with_super(struct wm_keyboard *keyboard, struct wlr_keyboard_key_event *event, uint32_t mods)
+{
+	struct wlr_keyboard *kb = keyboard->wlr_keyboard;
+	uint32_t keycode = event->keycode + 8;	/* libinput -> xkb */
+	xkb_layout_index_t layout = xkb_state_key_get_layout(kb->xkb_state, keycode);
+	const xkb_keysym_t *base;
+	int nbase = layout == XKB_LAYOUT_INVALID ? 0 :
+		xkb_keymap_key_get_syms_by_level(kb->keymap, keycode, layout, 0, &base);
+
+	return nbase > 0 && handle_keybinding(keyboard->server, mods, base[0]);
+}
+
 /*
- * A Chromebook keyboard has no F keys: as in ChromeOS, Search (the key
- * of Super) with 1 ... 9, 0, -, = is F1 ... F12, without Search. The
- * compositor's bindings get it first (F11, F12 of Window Maker), else the
+ * A keyboard whose top row is no F keys (function_row): Super with
+ * 1 ... 9, 0, -, = is F1 ... F12, without Super. A binding of Super with
+ * the key itself comes first (Mod+1 when Mod is Super); then the
+ * compositor's bindings of the F key (F11, F12 of Window Maker), else the
  * client; the release goes where the press went.
  */
-static bool search_function_key(struct wm_keyboard *keyboard, struct wlr_keyboard_key_event *event, uint32_t mods)
+static bool super_function_key(struct wm_keyboard *keyboard, struct wlr_keyboard_key_event *event, uint32_t mods)
 {
 	/* evdev: KEY_F1 ... KEY_F10 are 59 ... 68, KEY_F11 87, KEY_F12 88 */
 	static const int fkey[12] = { 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88 };
 	struct wm_server *server = keyboard->server;
 	int i = (int)event->keycode - 2;	/* KEY_1 is 2, ... KEY_0 11, KEY_MINUS 12, KEY_EQUAL 13 */
 	xkb_keysym_t sym = XKB_KEY_F1 + (xkb_keysym_t)i;
+	uint32_t held = mods;	/* with Super */
 
 	if (!keyboard->function_row || i < 0 || i >= 12)
 		return false;
@@ -334,6 +350,10 @@ static bool search_function_key(struct wm_keyboard *keyboard, struct wlr_keyboar
 	if (keyboard->fkeys[i] != 0)
 		return true;
 	keyboard->fkeys_held++;
+	if (!embed_has_grab() && !shortcuts_inhibited(server) && bound_with_super(keyboard, event, held)) {
+		keyboard->fkeys[i] = -fkey[i];
+		return true;
+	}
 	if (embed_has_grab()) {
 		/* an open menu has the keyboard */
 		embed_key(sym, "", true, mods, event->time_msec);
@@ -402,7 +422,7 @@ static void keyboard_key(struct wl_listener *listener, void *data)
 		osk_physical_input();	/* a real key: VirtualKeyboard = Touch waits for the screen again */
 	else
 		mediakeys_release(keycode);	/* a volume or brightness key held stops repeating */
-	if (search_function_key(keyboard, event, mods))
+	if (super_function_key(keyboard, event, mods))
 		return;
 	/* the power button: PowerButtonAction, even over a menu or a client holding the keys */
 	if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
@@ -563,9 +583,9 @@ void input_apply_keyboard(struct wm_server *server)
 }
 
 /*
- * The keyboard has a Chromebook top row (Vivaldi): the kernel gives the
- * order of its keys in function_row_physmap, on the device the input
- * belongs to (atkbd's serio, cros_ec_keyb, the HID of a USB one).
+ * The keyboard's top row is no F keys: the kernel gives the order of its
+ * keys in function_row_physmap, on the device the input belongs to
+ * (atkbd's serio, cros_ec_keyb, the HID of a USB one).
  */
 static bool has_function_row(struct wlr_input_device *device)
 {
@@ -590,7 +610,7 @@ static void new_keyboard(struct wm_server *server, struct wlr_input_device *devi
 	keyboard->wlr_keyboard = wlr_keyboard;
 	keyboard->function_row = has_function_row(device);
 	if (keyboard->function_row)
-		wlr_log(WLR_INFO, "%s: Chromebook keyboard, Search + 1 ... = are F1 ... F12", device->name);
+		wlr_log(WLR_INFO, "%s: top row without F keys, Super + 1 ... = are F1 ... F12", device->name);
 	/* the layout of the preferences (the others get it too if it just changed) */
 	input_apply_keyboard(server);
 	if (kbd.keymap)
@@ -715,20 +735,30 @@ static void apply_pointer(struct wlr_input_device *device)
 	}
 }
 
+/* a modifier as the preferences write it (Mod1, Mod4, Control); 0 for empty or unknown */
+static uint32_t modifier_named(const char *name)
+{
+	if (strcasecmp(name, "Mod1") == 0 || strcasecmp(name, "Alt") == 0)
+		return WLR_MODIFIER_ALT;
+	if (strcasecmp(name, "Mod4") == 0 || strcasecmp(name, "Super") == 0)
+		return WLR_MODIFIER_LOGO;
+	if (strcasecmp(name, "Control") == 0)
+		return WLR_MODIFIER_CTRL;
+	return 0;
+}
+
 void input_apply_mouse(struct wm_server *server)
 {
-	const char *mod = defaults_string("ModifierKey", "");
 	int i;
 
-	/* ModifierKey (empty: the session's): what moves windows with the button and is Mod in the key bindings */
-	if (strcasecmp(mod, "Mod1") == 0 || strcasecmp(mod, "Alt") == 0)
-		server->modifier = WLR_MODIFIER_ALT;
-	else if (strcasecmp(mod, "Mod4") == 0 || strcasecmp(mod, "Super") == 0)
-		server->modifier = WLR_MODIFIER_LOGO;
-	else if (strcasecmp(mod, "Control") == 0)
-		server->modifier = WLR_MODIFIER_CTRL;
-	else
+	/* ModifierKey (empty: the session's): Mod in the key bindings */
+	server->modifier = modifier_named(defaults_string("ModifierKey", ""));
+	if (server->modifier == 0)
 		server->modifier = server->session_modifier;
+	/* MouseModifierKey (empty: Mod): held, the buttons move and resize windows, the wheel resizes */
+	server->mouse_modifier = modifier_named(defaults_string("MouseModifierKey", ""));
+	if (server->mouse_modifier == 0)
+		server->mouse_modifier = server->modifier;
 	for (i = 0; i < MAX_POINTERS; i++)
 		if (pointers[i])
 			apply_pointer(pointers[i]);
@@ -1627,12 +1657,12 @@ static void cursor_button(struct wl_listener *listener, void *data)
 
 		view_focus(view, surface);
 		/* IgnoreFocusClick: the click that focused it is not the program's (nor its release) */
-		if (!was_focused && !(mods & server->modifier) && defaults_bool("IgnoreFocusClick", false)) {
+		if (!was_focused && !(mods & server->mouse_modifier) && defaults_bool("IgnoreFocusClick", false)) {
 			server->swallowed_button = event->button;
 			return;
 		}
 	}
-	if (view && (mods & server->modifier) && !server->greeter) {
+	if (view && (mods & server->mouse_modifier) && !server->greeter) {
 		/* Mod+button 1 moves, Mod+button 3 resizes from the nearest corner */
 		if (event->button == 0x110) {	/* BTN_LEFT */
 			view_begin_interactive(view, CURSOR_MOVE, 0);
@@ -1691,7 +1721,7 @@ static void cursor_axis(struct wl_listener *listener, void *data)
 
 		if (over == NULL)
 			over = view_frame_at(server, server->cursor->x, server->cursor->y);
-		if (kb && (wlr_keyboard_get_modifiers(kb) & server->modifier) && moveresize_wheel(over, event->delta))
+		if (kb && (wlr_keyboard_get_modifiers(kb) & server->mouse_modifier) && moveresize_wheel(over, event->delta))
 			return;
 	}
 	/*

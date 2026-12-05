@@ -280,9 +280,6 @@ msgstr ""
 msgid "Portuguese (Brazil, with ç)"
 msgstr ""
 
-msgid "The session's (Super or Alt)"
-msgstr ""
-
 msgid "Alt"
 msgstr ""
 
@@ -290,6 +287,9 @@ msgid "Super"
 msgstr ""
 
 msgid "Control"
+msgstr ""
+
+msgid "Mod of the shortcuts"
 msgstr ""
 
 msgid "Left side: top"
@@ -811,7 +811,7 @@ msgstr ""
 msgid "Pointer speed, buttons and the wheel."
 msgstr ""
 
-msgid "pointer speed acceleration double click left handed wheel scroll buttons"
+msgid "pointer speed acceleration double click left handed wheel scroll buttons move resize modifier"
 msgstr ""
 
 msgid "Touchpad"
@@ -871,7 +871,7 @@ msgstr ""
 msgid "Keys for the actions and your own commands."
 msgstr ""
 
-msgid "keys hotkeys bindings accelerators custom command capture"
+msgid "keys hotkeys bindings accelerators custom command capture mod modifier super alt"
 msgstr ""
 
 msgid "Search Paths"
@@ -1336,7 +1336,7 @@ msgstr ""
 msgid "Both buttons together are the middle one"
 msgstr ""
 
-msgid "Key held to move windows with the mouse (Mod)"
+msgid "Key held to move and resize windows with the mouse"
 msgstr ""
 
 msgid "Moving windows"
@@ -1499,6 +1499,9 @@ msgid "When the lid is closed"
 msgstr ""
 
 msgid "Lid"
+msgstr ""
+
+msgid "Mod"
 msgstr ""
 
 msgid "Open applications menu"
@@ -2977,7 +2980,7 @@ msgstr ""
 msgid "Command (custom and capture shortcuts)"
 msgstr ""
 
-msgid "Capture, then press the key (Waymaker's own keys too). Mod is the modifier of the session: Super, or Alt in another desktop. None: no key. Default puts back the key it came with. A sign before a shortcut: another has its key too. Add makes a shortcut of your own: a command, or one of Waymaker's actions. A capture key runs its Command: wmshot, builtin (the compositor's own capture) or another program."
+msgid "Capture, then press the key (Waymaker's own keys too). Mod is the key chosen at the top (Alt when not chosen). None: no key. Default puts back the key it came with. A sign before a shortcut: another has its key too. Add makes a shortcut of your own: a command, or one of Waymaker's actions. A capture key runs its Command: wmshot, builtin (the compositor's own capture) or another program."
 msgstr ""
 
 msgid "Zoom"

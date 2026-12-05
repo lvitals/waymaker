@@ -884,8 +884,6 @@ msgstr "גלילה טבעית (התוכן עוקב אחרי הגלגלת)"
 msgid "Both buttons together are the middle one"
 msgstr "שני הכפתורים יחד הם האמצעי"
 
-msgid "Key held to move windows with the mouse (Mod)"
-msgstr "מקש מוחזק להזזת חלונות עם העכבר (Mod)"
 
 msgid "Moving windows"
 msgstr "הזזת חלונות"
@@ -2804,3 +2802,13 @@ msgstr "בעת גלילה (מעל התוכן)"
 
 msgid "Always (in their own column)"
 msgstr "תמיד (בעמודה משלהם)"
+
+
+msgid "Mod of the shortcuts"
+msgstr "ה-Mod של הקיצורים"
+
+msgid "Key held to move and resize windows with the mouse"
+msgstr "מקש מוחזק להזזה ולשינוי גודל של חלונות עם העכבר"
+
+msgid "Mod"
+msgstr "Mod"

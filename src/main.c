@@ -692,7 +692,7 @@ static void usage(FILE *out)
 	      "                      WAYLAND_DISPLAY or DISPLAY is set)\n"
 	      "  --size WxH          size of the nested window (default 1280x800)\n"
 	      "  --outputs N         nested windows, to test several monitors\n"
-	      "  --mod alt|super     modifier of the key bindings (nested: alt, else super)\n"
+	      "  --mod alt|super     modifier of the key bindings (alt)\n"
 	      "  -s, --startup CMD   run CMD inside Waymaker once it is up (repeatable)\n"
 	      "  --terminal CMD      the terminal of Mod+Return (default: the one chosen in WPrefs, wterm)\n"
 	      "  --greeter CMD       the compositor of a login screen (wdm): CMD its one\n"
@@ -954,8 +954,7 @@ int main(int argc, char **argv)
 		setenv("WLR_WL_OUTPUTS", n, 1);
 		setenv("WLR_X11_OUTPUTS", n, 1);
 	}
-	server.modifier = mod ? (strcmp(mod, "super") == 0 ? WLR_MODIFIER_LOGO : WLR_MODIFIER_ALT) :
-		server.nested ? WLR_MODIFIER_ALT : WLR_MODIFIER_LOGO;
+	server.modifier = mod && strcmp(mod, "super") == 0 ? WLR_MODIFIER_LOGO : WLR_MODIFIER_ALT;
 	server.session_modifier = server.modifier;
 
 	server.display = wl_display_create();

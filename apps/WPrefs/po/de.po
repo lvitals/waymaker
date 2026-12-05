@@ -884,8 +884,6 @@ msgstr "Natürlicher Bildlauf (der Inhalt folgt dem Rad)"
 msgid "Both buttons together are the middle one"
 msgstr "Beide Tasten zusammen sind die mittlere"
 
-msgid "Key held to move windows with the mouse (Mod)"
-msgstr "Gehaltene Taste zum Verschieben von Fenstern mit der Maus (Mod)"
 
 msgid "Moving windows"
 msgstr "Fenster verschieben"
@@ -2804,3 +2802,13 @@ msgstr "Beim Blättern (über dem Inhalt)"
 
 msgid "Always (in their own column)"
 msgstr "Immer (in eigener Spalte)"
+
+
+msgid "Mod of the shortcuts"
+msgstr "Mod der Tastenkürzel"
+
+msgid "Key held to move and resize windows with the mouse"
+msgstr "Gehaltene Taste zum Verschieben und Ändern der Größe von Fenstern mit der Maus"
+
+msgid "Mod"
+msgstr "Mod"

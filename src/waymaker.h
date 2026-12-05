@@ -159,8 +159,9 @@ struct wm_server {
 	struct wm_view *title_click_view;
 	struct wm_view *button_view;	/* a frame button is held on it */
 
-	uint32_t modifier;	/* WLR_MODIFIER_ALT or WLR_MODIFIER_LOGO: window moving and key bindings */
-	uint32_t session_modifier;	/* the one of the session (Super on a TTY, Alt nested, --mod): ModifierKey empty */
+	uint32_t modifier;	/* Mod of the key bindings (ModifierKey): WLR_MODIFIER_LOGO, _ALT or _CTRL */
+	uint32_t mouse_modifier;	/* held to move and resize windows with the mouse (MouseModifierKey; empty: Mod) */
+	uint32_t session_modifier;	/* the one of the session (Alt, --mod): ModifierKey empty */
 	const char *terminal;	/* --terminal; NULL: the person's choice (session_terminal) */
 	int output_width, output_height;	/* nested window size */
 	const char *screenshot;	/* --screenshot: a PNG of the first output, then quit */
@@ -267,11 +268,11 @@ struct wm_keyboard {
 	struct wl_listener key;
 	struct wl_listener destroy;
 	/*
-	 * A keyboard with a Chromebook top row (Vivaldi: the kernel gives its
-	 * function_row_physmap) has no F keys: Search + 1 ... = are F1 ... F12.
+	 * A keyboard whose top row is no F keys (the kernel gives its
+	 * function_row_physmap): Super + 1 ... = are F1 ... F12.
 	 * fkeys: what each of 1 ... = held that way became (0: nothing, > 0 the
 	 * F key the client got, < 0 one the compositor took); fkeys_held: how many
-	 * are held, the client not seeing Search meanwhile.
+	 * are held, the client not seeing Super meanwhile.
 	 */
 	bool function_row;
 	int fkeys[12];

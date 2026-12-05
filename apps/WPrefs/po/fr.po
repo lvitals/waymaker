@@ -884,8 +884,6 @@ msgstr "Défilement naturel (le contenu suit la molette)"
 msgid "Both buttons together are the middle one"
 msgstr "Les deux boutons ensemble font le milieu"
 
-msgid "Key held to move windows with the mouse (Mod)"
-msgstr "Touche maintenue pour déplacer les fenêtres à la souris (Mod)"
 
 msgid "Moving windows"
 msgstr "Déplacer les fenêtres"
@@ -2804,3 +2802,13 @@ msgstr "En défilant (sur le contenu)"
 
 msgid "Always (in their own column)"
 msgstr "Toujours (dans leur propre colonne)"
+
+
+msgid "Mod of the shortcuts"
+msgstr "Le Mod des raccourcis"
+
+msgid "Key held to move and resize windows with the mouse"
+msgstr "Touche maintenue pour déplacer et redimensionner les fenêtres à la souris"
+
+msgid "Mod"
+msgstr "Mod"
