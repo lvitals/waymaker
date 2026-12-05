@@ -333,7 +333,8 @@ static const WMBackendOps headlessOps = {
 	hOutputCount,
 	hOutputArea,
 	NULL,	/* textInput: no compositor */
-	NULL	/* setActivationToken: no compositor */
+	NULL,	/* setActivationToken: no compositor */
+	NULL	/* surfaceBusy: painted at once */
 };
 
 WMBackend *WMCreateHeadlessBackend(unsigned width, unsigned height)

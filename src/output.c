@@ -24,6 +24,7 @@
 #ifndef MAX
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #endif
+#include <wlr/render/swapchain.h>
 #include <wlr/render/wlr_texture.h>
 #include <wlr/types/wlr_buffer.h>
 #include <wlr/types/wlr_output.h>
@@ -133,6 +134,54 @@ static bool capture_output(struct wm_server *server, struct wm_output *output, c
 	return ok;
 }
 
+/* each picture the monitor takes: the one drawn by the renderer kept, to be sent again */
+static void output_commit(struct wl_listener *listener, void *data)
+{
+	struct wm_output *output = wl_container_of(listener, output, commit);
+	struct wlr_output_event_commit *event = data;
+	struct wlr_buffer *buffer = event->state->buffer;
+
+	if (!(event->state->committed & WLR_OUTPUT_STATE_BUFFER))
+		return;
+	/* a client's buffer put on the screen as it is (fullscreen) is not ours to keep */
+	if (buffer && output->wlr_output->swapchain && wlr_swapchain_has_buffer(output->wlr_output->swapchain, buffer))
+		buffer = wlr_buffer_lock(buffer);
+	else
+		buffer = NULL;
+	wlr_buffer_unlock(output->shown);
+	output->shown = buffer;
+}
+
+/*
+ * A frame with nothing changed in the scene: only the cursor moved (its
+ * plane takes the new place with the next picture) or a client asked for
+ * a frame without drawing. The picture on the screen goes again as it is,
+ * instead of a whole pass of the renderer for the same pixels, the
+ * pointer moving up to a frame of every monitor.
+ */
+static bool output_commit_unchanged(struct wm_output *output, struct wlr_scene_output *scene_output)
+{
+	struct wlr_output *wo = output->wlr_output;
+	struct wlr_output_state state;
+	pixman_region32_t none;
+	bool ok;
+
+	if (output->shown == NULL || !wlr_scene_output_needs_frame(scene_output) ||
+	    !pixman_region32_empty(&scene_output->damage_ring.current) ||
+	    wo->swapchain == NULL || !wlr_swapchain_has_buffer(wo->swapchain, output->shown) ||
+	    output->shown->width != wo->width || output->shown->height != wo->height)
+		return false;
+	wlr_output_state_init(&state);
+	wlr_output_state_set_buffer(&state, output->shown);
+	/* no damage: what the scene still has to draw stays to be drawn */
+	pixman_region32_init(&none);
+	wlr_output_state_set_damage(&state, &none);
+	pixman_region32_fini(&none);
+	ok = wlr_output_commit_state(wo, &state);
+	wlr_output_state_finish(&state);
+	return ok;
+}
+
 static void output_frame(struct wl_listener *listener, void *data)
 {
 	struct wm_output *output = wl_container_of(listener, output, frame);
@@ -144,7 +193,8 @@ static void output_frame(struct wl_listener *listener, void *data)
 	dock_mirror_sync();	/* the copies of the Dock on the other monitors (DockMonitor = Every) */
 	xwayland_sync(output->server);	/* X windows where their frames went */
 	hiders_scene_changed();	/* DodgeWindows: a window over a dock's place, or gone from it */
-	wlr_scene_output_commit(scene_output, NULL);
+	if (!output_commit_unchanged(output, scene_output))
+		wlr_scene_output_commit(scene_output, NULL);
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	wlr_scene_output_send_frame_done(scene_output, &now);
 	if (output->server->screenshot) {
@@ -217,6 +267,9 @@ static void output_destroy(struct wl_listener *listener, void *data)
 	wl_list_remove(&output->frame.link);
 	wl_list_remove(&output->request_state.link);
 	wl_list_remove(&output->destroy.link);
+	wl_list_remove(&output->commit.link);
+	wlr_buffer_unlock(output->shown);
+	output->shown = NULL;
 	wl_list_remove(&output->link);
 	if (last_primary == output)
 		last_primary = NULL;
@@ -343,6 +396,8 @@ static void server_new_output(struct wl_listener *listener, void *data)
 	wl_signal_add(&wlr_output->events.request_state, &output->request_state);
 	output->destroy.notify = output_destroy;
 	wl_signal_add(&wlr_output->events.destroy, &output->destroy);
+	output->commit.notify = output_commit;
+	wl_signal_add(&wlr_output->events.commit, &output->commit);
 	wl_list_insert(&server->outputs, &output->link);
 
 	l_output = wlr_output_layout_add_auto(server->output_layout, wlr_output);

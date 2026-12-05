@@ -393,6 +393,8 @@ static void frameDone(void *data, uint32_t id, unsigned opcode, WLArgs *args)
 	if (opcode != 0)
 		return;
 	ws->frameCallback = 0;
+	/* what was held back while the last picture was on its way (surfaceBusy) */
+	WMFlushScreen(ws->wb->base.screen);
 	if (ws->presentPending)
 		commitFrame(ws);
 }
@@ -1489,6 +1491,15 @@ static void wbSetActivationToken(WMBackend *b, const char *token)
 
 	wfree(wb->startupToken);
 	wb->startupToken = token && *token ? wstrdup(token) : NULL;
+}
+
+/* the last commit not shown yet (its wl_surface.frame pending): frameDone flushes then */
+static Bool wbSurfaceBusy(WMBackend *b, WMSurface *s)
+{
+	WSurf *ws = wsurf(s);
+
+	(void)b;
+	return ws != NULL && ws->surface != 0 && ws->frameCallback != 0;
 }
 
 static void wbTextInput(WMBackend *b, WMSurface *s, Bool active, int x, int y, int width, int height)
@@ -2903,7 +2914,8 @@ static const WMBackendOps waylandOps = {
 	wbOutputCount,
 	NULL,	/* outputArea: surfaces are placed by the compositor (xdg_positioner) */
 	wbTextInput,
-	wbSetActivationToken
+	wbSetActivationToken,
+	wbSurfaceBusy
 };
 
 WMBackend *WMCreateWaylandBackend(const char *display)

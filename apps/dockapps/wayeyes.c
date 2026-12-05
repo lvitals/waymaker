@@ -27,19 +27,32 @@
 #include <string.h>
 
 static double pointer_x = 0.5, pointer_y = 0.5;
+/* the size last drawn at and where the pupils went: a motion that moves no pupil draws nothing */
+static unsigned drawn_w, drawn_h;
+static int drawn_at[4];
 
 static void draw(DockApp *app, Canvas *cv, void *data)
 {
 	(void)app;
 	(void)data;
 	eyes_draw(cv, pointer_x, pointer_y);
+	drawn_w = cv->width;
+	drawn_h = cv->height;
+	eyes_pupils_at(pointer_x, pointer_y, drawn_w, drawn_h, drawn_at);
 }
 
 static void pointer(DockApp *app, double x, double y, void *data)
 {
+	int at[4];
+
 	(void)data;
 	pointer_x = x;
 	pointer_y = y;
+	if (drawn_w > 0) {
+		eyes_pupils_at(x, y, drawn_w, drawn_h, at);
+		if (memcmp(at, drawn_at, sizeof(at)) == 0)
+			return;
+	}
 	dockapp_redraw(app);
 }
 

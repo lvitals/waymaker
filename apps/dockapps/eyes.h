@@ -25,4 +25,7 @@ void eyes_draw(Canvas *cv, double px, double py);
 void eyes_pupil(double px, double py, double cx, double cy, double w, double h,
 		double *ox, double *oy);
 
+/* where the two pupils are drawn on a canvas of width x height: left x, y, right x, y */
+void eyes_pupils_at(double px, double py, unsigned width, unsigned height, int at[4]);
+
 #endif

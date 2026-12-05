@@ -922,6 +922,22 @@ static void frame_release(struct wm_server *server)
 	}
 }
 
+/*
+ * The cursor's image by its name, set only when it is another: each set
+ * is a new picture of the cursor on every monitor, a frame drawn again,
+ * and the pointer over a frame or the background asks for its image at
+ * every motion. A client's own image (wl_pointer.set_cursor) forgets it.
+ */
+static char cursorName[64];
+
+void input_set_cursor(struct wm_server *server, const char *name)
+{
+	if (strcmp(cursorName, name) == 0)
+		return;
+	snprintf(cursorName, sizeof(cursorName), "%s", name);
+	wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, name);
+}
+
 /* the window whose whole title shows in a balloon (WindowTitleBalloons) */
 static struct wm_view *titled;
 
@@ -940,7 +956,7 @@ static void frame_motion(struct wm_server *server, struct wm_view *view, bool ow
 	struct wm_view *v;
 
 	if (own)
-		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, cursor);
+		input_set_cursor(server, cursor);
 	/* WindowTitleBalloons: the whole title over a title bar too narrow for it */
 	{
 		if (view && area == AREA_TITLE && defaults_bool("WindowTitleBalloons", false) && view_title(view) &&
@@ -1178,7 +1194,7 @@ static void process_cursor_motion(struct wm_server *server, uint32_t time)
 	if (server->selecting) {
 		selection_paint(server);
 		if (server->selecting_capture)
-			wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "crosshair");
+			input_set_cursor(server, "crosshair");
 		return;
 	}
 	/* wmshot choosing (or PartialCaptureKey pressed): a crosshair over everything, the handles
@@ -1188,7 +1204,7 @@ static void process_cursor_motion(struct wm_server *server, uint32_t time)
 	/* over the virtual keyboard (or dragging it by its bar): not the windows under it */
 	if (osk_pointer_motion(server->cursor->x, server->cursor->y)) {
 		wlr_seat_pointer_clear_focus(server->seat);
-		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+		input_set_cursor(server, "default");
 		return;
 	}
 	/* DockMonitor = Every: the Dock to the monitor the pointer is on */
@@ -1234,14 +1250,14 @@ static void process_cursor_motion(struct wm_server *server, uint32_t time)
 			    dock_content_at(server->cursor->x, server->cursor->y, &surface, &sx, &sy)) {
 				wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
 				wlr_seat_pointer_notify_motion(server->seat, time, sx, sy);
-				wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+				input_set_cursor(server, "default");
 				return;
 			}
 			ours = true;
 		}
 		if (ours) {
 			wlr_seat_pointer_clear_focus(server->seat);
-			wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+			input_set_cursor(server, "default");
 			return;
 		}
 	}
@@ -1779,8 +1795,10 @@ static void request_set_cursor(struct wl_listener *listener, void *data)
 	struct wm_server *server = wl_container_of(listener, server, request_set_cursor);
 	struct wlr_seat_pointer_request_set_cursor_event *event = data;
 
-	if (server->seat->pointer_state.focused_client == event->seat_client)
-		wlr_cursor_set_surface(server->cursor, event->surface, event->hotspot_x, event->hotspot_y);
+	if (server->seat->pointer_state.focused_client != event->seat_client)
+		return;
+	wlr_cursor_set_surface(server->cursor, event->surface, event->hotspot_x, event->hotspot_y);
+	cursorName[0] = '\0';	/* the client's image: ours to be set again */
 }
 
 /* wp_cursor_shape_v1: libwings and GTK name their cursors this way */
@@ -1790,7 +1808,7 @@ static void request_set_shape(struct wl_listener *listener, void *data)
 	struct wlr_cursor_shape_manager_v1_request_set_shape_event *event = data;
 
 	if (server->seat->pointer_state.focused_client == event->seat_client)
-		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, wlr_cursor_shape_v1_name(event->shape));
+		input_set_cursor(server, wlr_cursor_shape_v1_name(event->shape));
 }
 
 /*

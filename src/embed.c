@@ -414,7 +414,8 @@ static const WMBackendOps embedOps = {
 	NULL,	/* outputCount: the compositor's own menus need none */
 	eOutputArea,	/* menus stay on the monitor they open on */
 	NULL,	/* textInput: the compositor's own menus have no text fields */
-	NULL	/* setActivationToken: they are the compositor's own */
+	NULL,	/* setActivationToken: they are the compositor's own */
+	NULL	/* surfaceBusy: painted into the scene at once */
 };
 
 /* timers, idle handlers, pending repaints of libwings */

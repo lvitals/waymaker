@@ -6,7 +6,7 @@
 #
 #   make
 #   make WLR_CFLAGS="-DWLR_USE_UNSTABLE -I/usr/local/include/wlroots-0.20 -I/usr/local/include \
-#        -I/usr/local/include/pixman-1" WLR_LIBS="-L/usr/local/lib -lwlroots-0.20 \
+#        -I/usr/local/include/pixman-1" WLR_LIBS="-L/usr/local/lib -lwlroots-0.20 -lpixman-1 \
 #        -lwayland-server -lxkbcommon"                                 (the BSDs)
 #   make pot      po/waymaker.pot from the texts marked _() and N_()
 #
@@ -28,7 +28,7 @@ SYSCONFDIR = /etc
 OTHER_PREFIXES = /usr /usr/local
 WLR_CFLAGS = -DWLR_USE_UNSTABLE -I/usr/include/wlroots-0.20 -I/usr/include/pixman-1 \
 	-I/usr/include/libdrm
-WLR_LIBS = -lwlroots-0.20 -lwayland-server -lwayland-client -lxkbcommon -linput -ldrm -lxcb
+WLR_LIBS = -lwlroots-0.20 -lpixman-1 -lwayland-server -lwayland-client -lxkbcommon -linput -ldrm -lxcb
 WINGS = ../libwings
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
 # here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)

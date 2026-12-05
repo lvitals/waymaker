@@ -267,6 +267,10 @@ void W_FlushTopLevel(W_View *top)
 
 	if (!top->damaged || top->surface == NULL || !top->flags.mapped)
 		return;
+	/* the last picture not shown yet: this one later, with what changes meanwhile */
+	if (top->screen->backend->ops->surfaceBusy &&
+	    top->screen->backend->ops->surfaceBusy(top->screen->backend, top->surface))
+		return;
 	damage = top->damage;
 	top->damaged = False;
 

@@ -606,7 +606,7 @@ bool shot_area_motion(void)
 	if (!shot.adjust.on)
 		return false;
 	if (g == GRAB_NONE) {
-		wlr_cursor_set_xcursor(shot.server->cursor, shot.server->cursor_mgr, grab_cursor(grab_at(x, y)));
+		input_set_cursor(shot.server, grab_cursor(grab_at(x, y)));
 		return true;
 	}
 	dx = x - shot.adjust.fromX;
@@ -700,7 +700,7 @@ bool shot_pointer(void)
 	if (shot.adjust.on)
 		return shot_area_motion();
 	wlr_seat_pointer_clear_focus(shot.server->seat);
-	wlr_cursor_set_xcursor(shot.server->cursor, shot.server->cursor_mgr, "crosshair");
+	input_set_cursor(shot.server, "crosshair");
 	return true;
 }
 
@@ -1085,7 +1085,7 @@ static bool start_choice(WMDBusMessage *call, int what)
 	shot.waiter = sender ? strdup(sender) : NULL;
 	if (what == CHOOSE_AREA)
 		shot.server->capture_pending = true;	/* input.c: the next drag on the screen */
-	wlr_cursor_set_xcursor(shot.server->cursor, shot.server->cursor_mgr, "crosshair");
+	input_set_cursor(shot.server, "crosshair");
 	return true;
 }
 

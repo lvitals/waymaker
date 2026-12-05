@@ -55,22 +55,35 @@ void eyes_pupil(double px, double py, double cx, double cy, double w, double h,
 	*oy = ry + cy;
 }
 
-static void draw_pupil(Canvas *cv, double px, double py, double cx, double cy)
+void eyes_pupils_at(double px, double py, unsigned width, unsigned height, int at[4])
 {
-	double w = cv->width, h = cv->height, x, y;
+	double x, y;
 
-	eyes_pupil(px, py, cx, cy, PUPIL_RANGE_X, PUPIL_RANGE_Y, &x, &y);
-	/* a round dot, as wlmeyes' zero length line with round caps */
+	eyes_pupil(px, py, EYE_LEFT, EYE_Y, PUPIL_RANGE_X, PUPIL_RANGE_Y, &x, &y);
+	at[0] = (int)(width * x);
+	at[1] = (int)(height * y);
+	eyes_pupil(px, py, EYE_RIGHT, EYE_Y, PUPIL_RANGE_X, PUPIL_RANGE_Y, &x, &y);
+	at[2] = (int)(width * x);
+	at[3] = (int)(height * y);
+}
+
+/* a round dot, as wlmeyes' zero length line with round caps */
+static void draw_pupil(Canvas *cv, int x, int y)
+{
+	double w = cv->width, h = cv->height;
+
 	canvas_clear_path(cv);
-	canvas_ellipse(cv, (int)(w * x), (int)(h * y), sqrt(w * w + h * h) / 30,
-		       sqrt(w * w + h * h) / 30, 0);
+	canvas_ellipse(cv, x, y, sqrt(w * w + h * h) / 30, sqrt(w * w + h * h) / 30, 0);
 	canvas_fill(cv, 0xff000000u);
 }
 
 void eyes_draw(Canvas *cv, double px, double py)
 {
+	int at[4];
+
+	eyes_pupils_at(px, py, cv->width, cv->height, at);
 	draw_around(cv, EYE_LEFT, EYE_Y);
 	draw_around(cv, EYE_RIGHT, EYE_Y);
-	draw_pupil(cv, px, py, EYE_LEFT, EYE_Y);
-	draw_pupil(cv, px, py, EYE_RIGHT, EYE_Y);
+	draw_pupil(cv, at[0], at[1]);
+	draw_pupil(cv, at[2], at[3]);
 }

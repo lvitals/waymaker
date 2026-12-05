@@ -528,13 +528,11 @@ void iconmgr_pointer_init(struct wm_server *server)
 		wlr_log(WLR_ERROR, "iconmgr: cannot create zwaymaker_dockapp_pointer_manager_v1");
 }
 
-/* the pointer moved to lx, ly: the dockapps on a visible tile that asked are told */
-void iconmgr_pointer(double lx, double ly)
+/* the dockapps on a visible tile that asked are told where the pointer is */
+static void pointer_tell(double lx, double ly)
 {
 	struct tracker *t;
 
-	if (trackers.next == NULL)
-		return;
 	wl_list_for_each(t, &trackers, link) {
 		struct icon *icon;
 		int x, y;
@@ -556,6 +554,60 @@ void iconmgr_pointer(double lx, double ly)
 			break;
 		}
 	}
+}
+
+/*
+ * A mouse reports up to a thousand times a second, the screen shows some
+ * sixty pictures: the dockapps are told at most once a frame of the
+ * fastest monitor, the last place the pointer went, so they do not wake
+ * and draw for pictures nobody sees.
+ */
+static struct wl_event_source *pointerTimer;
+static bool pointerTiming;	/* told less than a frame ago: the next moves wait for the timer */
+static bool pointerWaiting;	/* moved since the dockapps were last told */
+static double pointerX, pointerY;
+
+static int frame_interval_ms(void)
+{
+	struct wm_output *o;
+	int mhz = 0;
+
+	wl_list_for_each(o, &iconmgr.server->outputs, link)
+		if (o->wlr_output->enabled && o->wlr_output->refresh > mhz)
+			mhz = o->wlr_output->refresh;
+	return mhz > 0 ? (1000000 + mhz - 1) / mhz : 16;
+}
+
+static int pointer_timer(void *data)
+{
+	(void)data;
+	if (!pointerWaiting) {
+		pointerTiming = false;
+		return 0;
+	}
+	pointerWaiting = false;
+	pointer_tell(pointerX, pointerY);
+	wl_event_source_timer_update(pointerTimer, frame_interval_ms());
+	return 0;
+}
+
+/* the pointer moved to lx, ly: the first move told at once, the next ones with the frames */
+void iconmgr_pointer(double lx, double ly)
+{
+	if (trackers.next == NULL || wl_list_empty(&trackers))
+		return;
+	pointerX = lx;
+	pointerY = ly;
+	if (pointerTiming) {
+		pointerWaiting = true;
+		return;
+	}
+	pointer_tell(lx, ly);
+	if (pointerTimer == NULL)
+		pointerTimer = wl_event_loop_add_timer(wl_display_get_event_loop(iconmgr.server->display),
+						       pointer_timer, NULL);
+	if (pointerTimer && wl_event_source_timer_update(pointerTimer, frame_interval_ms()) == 0)
+		pointerTiming = true;
 }
 
 /* the window is the dockapp's own (waycalendar's month): the same client */

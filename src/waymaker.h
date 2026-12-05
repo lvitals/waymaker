@@ -176,6 +176,8 @@ struct wm_output {
 	struct wl_listener frame;
 	struct wl_listener request_state;
 	struct wl_listener destroy;
+	struct wl_listener commit;
+	struct wlr_buffer *shown;	/* the picture on the screen, drawn by the renderer: sent again when nothing changed */
 	struct wlr_box usable;	/* the box without the panels' exclusive zones (layer.c) */
 	struct wl_global *seen_global;	/* its wl_output global when last looked (output.c) */
 	unsigned global_seq;	/* the order its global was made in: the primary one first */
@@ -515,6 +517,7 @@ void output_background_ready(struct wm_server *server);	/* background.c: the pic
 void input_apply_mouse(struct wm_server *server);
 void input_apply_keyboard(struct wm_server *server);
 bool input_edge_flip(struct wm_server *server);
+void input_set_cursor(struct wm_server *server, const char *name);	/* by name, only when another */
 
 /* constraint.c: pointer-constraints and relative-pointer */
 void constraint_init(struct wm_server *server);

@@ -149,6 +149,13 @@ typedef struct WMBackendOps {
 			  int height);
 	/* the next toplevel shown asks to be activated with token (xdg_activation_v1); NULL: unsupported */
 	void (*setActivationToken)(WMBackend *backend, const char *token);
+	/*
+	 * The last picture of the surface not shown yet: its next one waits,
+	 * the changes adding up, and the backend flushes the screen when the
+	 * compositor is ready (so a view changing with every pointer motion is
+	 * painted once a frame, not once a motion). NULL: never busy
+	 */
+	Bool (*surfaceBusy)(WMBackend *backend, WMSurface *surface);
 } WMBackendOps;
 
 struct W_Backend {
