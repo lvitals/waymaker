@@ -487,7 +487,7 @@ void app_quit(void)
 void app_create(WMScreen *screen, void (*quit)(void))
 {
 	WMBox *box;
-	WMWidget *w;
+	WMWidget *w, *reload;
 	int cw, ch;
 
 	scr = screen;
@@ -509,6 +509,8 @@ void app_create(WMScreen *screen, void (*quit)(void))
 	WMAddBoxWidget(box, menus_create(box), False, True);
 	w = findbar_create(box);
 	WMAddBoxWidget(box, w, False, True);
+	reload = reloadbar_create(box);
+	WMAddBoxWidget(box, reload, False, True);
 	split = WMCreateSplitView(box);
 	WMSetSplitViewVertical(split, True);
 	WMSetSplitViewThinDividers(split, True);	/* a line, the resize cursor over it */
@@ -544,6 +546,7 @@ void app_create(WMScreen *screen, void (*quit)(void))
 	WMMapSubwidgets(pane);
 	WMMapWidget(pane);
 	WMUnmapWidget(w);	/* the find bar: when asked for */
+	WMUnmapWidget(reload);	/* File Changed: when another program changed the file */
 	WMMapWidget(box);	/* the box itself: else the window shows empty */
 	WMMapWidget(win);
 	WMSetFocusToView(EVView(editor));

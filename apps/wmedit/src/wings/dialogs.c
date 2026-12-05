@@ -166,27 +166,6 @@ void ask_filter(void)
 /* Alerts                                                             */
 /* ------------------------------------------------------------------ */
 
-static void reloadDone(WMAlertPanel *panel, int result, void *data)
-{
-	(void)panel;
-	alerting = NULL;
-	(void)data;
-	if (result == WAPRDefault && docs && D->path && !buf_dirty(B))
-		doc_reload(D->path);
-	app_update();
-}
-
-void ask_reload(void)
-{
-	char msg[sizeof(D->name) + 96];
-
-	if (docs == 0 || D->path == 0 || buf_dirty(B))
-		return;
-	snprintf(msg, sizeof(msg), _("%s was changed by another program. Do you want to reload it?"), D->name);
-	alerting = WMShowAlertPanel(scr, win, _("File Changed"), msg, _("Reload"), _("Keep"), NULL, reloadDone, NULL);
-	WMSetAlertPanelIconName(alerting, "view-refresh");
-}
-
 static Bool errorShown;
 
 static void errorDone(WMAlertPanel *panel, int result, void *data)

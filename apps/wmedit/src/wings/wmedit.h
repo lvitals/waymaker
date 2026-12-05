@@ -79,6 +79,12 @@ void findbar_show(Bool replace);
 void findbar_hide(void);
 Bool findbar_shown(void);
 
+/* reloadbar.c: File Changed, a bar over the text */
+WMWidget *reloadbar_create(WMWidget *parent);
+void ask_reload(void);		/* the file changed on the disk */
+WMButton *reloadbar_reload(void);	/* its buttons while it is shown (NULL: not), for the tests */
+WMButton *reloadbar_keep(void);
+
 /* dialogs.c: libwings' panels and alerts */
 void ask_open(void);
 int ask_save_as(void);		/* 0: not saved */
@@ -87,11 +93,10 @@ void ask_goto(void);
 void ask_filter(void);
 void ask_gotofile(void);
 void ask_encoding(void);
-void ask_reload(void);		/* the file changed on the disk */
 void show_errors(void);		/* the errors of the text layer, if any */
 /* the panels asking now (NULL: none), for the tests */
 WMInputPanel *dialogs_input(void);	/* Go to Line, Filter Through Command */
-WMAlertPanel *dialogs_alert(void);	/* File Changed, Error */
+WMAlertPanel *dialogs_alert(void);	/* Error */
 WMList *dialogs_choice(void);	/* the list of the encodings */
 WMTextField *dialogs_encoding_find(void);	/* its Find: */
 WMMenu *dialogs_encoding_menu(void);	/* Reopen with, Convert to Encoding (NULL: not made yet) */

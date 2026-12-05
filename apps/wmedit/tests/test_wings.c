@@ -890,12 +890,25 @@ static void testDialogs(void)
 	writeFile(a, "new\n");
 	ask_reload();
 	settle();
-	al = dialogs_alert();
-	CHECK(al != NULL);
-	if (al) {
-		tClick(al->defBtn, 4, 4);
+	CHECK(dialogs_alert() == NULL);	/* a bar over the text, not a panel */
+	CHECK(reloadbar_reload() != NULL);
+	if (reloadbar_reload()) {
+		tClick(reloadbar_reload(), 4, 4);
 		settle();
 	}
+	CHECK(reloadbar_reload() == NULL);
+	CHECK_TEXT("new\n");
+	/* Keep: the bar closes, the text as it was */
+	writeFile(a, "newer\n");
+	CHECK_INT(doc_disk_changed(), DISK_CHANGED);	/* as the check of the files asks it: once */
+	ask_reload();
+	settle();
+	CHECK(reloadbar_keep() != NULL);
+	if (reloadbar_keep()) {
+		tClick(reloadbar_keep(), 4, 4);
+		settle();
+	}
+	CHECK(reloadbar_keep() == NULL);
 	CHECK_TEXT("new\n");
 
 	/* Encoding, as the console has it: a new document, the list of
