@@ -59,6 +59,8 @@ $(WINGS)/libwings.a: FORCE
 $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
 
+FORCE:
+
 catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 	$(WINGS)/tools/po2c WPrefsCatalogs $@ $(PO_FILES)
 
@@ -67,6 +69,14 @@ $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 
 pot: $(WINGS)/tools/po2c
 	$(WINGS)/tools/po2c -x po/WPrefs.pot main.c
+
+main.o: dirs.stamp
+
+# the paths compiled in, as this make has them: changed (make, then make install
+# with another PREFIX), what has them is compiled again
+dirs.stamp: FORCE
+	@echo '$(DATADIR) $(PREFIX) $(VERSION)' > dirs.stamp.new; \
+	if cmp -s dirs.stamp.new dirs.stamp; then rm -f dirs.stamp.new; else mv -f dirs.stamp.new dirs.stamp; fi
 
 .c.o:
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<
@@ -117,6 +127,6 @@ uninstall:
 		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/WPrefs-classic.svg $(DESTDIR)$(DATADIR)/pixmaps/WPrefs.xpm
 
 clean:
-	rm -f WPrefs $(OBJS) catalog.c
+	rm -f WPrefs $(OBJS) catalog.c dirs.stamp dirs.stamp.new
 
 .PHONY: all test check pot install uninstall clean FORCE

@@ -97,7 +97,13 @@ FORCE:
 .c.o:
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<
 
-$(DAEMON_OBJS) $(GREETER_OBJS) wdm-config.o: wdm.h
+$(DAEMON_OBJS) $(GREETER_OBJS) wdm-config.o: wdm.h dirs.stamp
+
+# the paths compiled in, as this make has them: changed (make, then make install
+# with another PREFIX), what has them is compiled again
+dirs.stamp: FORCE
+	@echo '$(LIBEXECDIR) $(PAMDIR)' > dirs.stamp.new; \
+	if cmp -s dirs.stamp.new dirs.stamp; then rm -f dirs.stamp.new; else mv -f dirs.stamp.new dirs.stamp; fi
 
 # --- tests ---------------------------------------------------------------
 
@@ -248,7 +254,7 @@ uninstall:
 	else rm -f $(DESTDIR)$(SYSCONFDIR)/init.d/wdm $(DESTDIR)$(SYSCONFDIR)/sv/wdm/run $(DESTDIR)$(SYSCONFDIR)/rc.d/wdm; fi
 
 clean:
-	rm -f wdm wdm-greeter wdm-config *.o catalog.c $(TESTS) tests/*.o tests/*.png
+	rm -f wdm wdm-greeter wdm-config *.o catalog.c dirs.stamp dirs.stamp.new $(TESTS) tests/*.o tests/*.png
 	rm -f tests/state/WDM tests/state/LastUser tests/state/passwd tests/state/users/ana/State
 
 .PHONY: all test check nested pot install install-programs install-service install-pam-linux install-pam-openpam \

@@ -85,3 +85,7 @@ apps/wmedit/tests/test_core
 apps/wmedit/tests/test_text
 apps/wmedit/tests/test_wings
 apps/wmedit/src/wings/catalog.c
+
+# the paths compiled in (apps/*/Makefile)
+dirs.stamp
+dirs.stamp.new

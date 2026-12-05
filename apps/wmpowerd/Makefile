@@ -72,6 +72,14 @@ wmpowerd: $(OBJS) $(WINGS)/libwings.a
 
 $(OBJS): $(HEADERS)
 
+main.o: dirs.stamp
+
+# the paths compiled in, as this make has them: changed (make, then make install
+# with another PREFIX), what has them is compiled again
+dirs.stamp: FORCE
+	@echo '$(STATEDIR) $(VERSION)' > dirs.stamp.new; \
+	if cmp -s dirs.stamp.new dirs.stamp; then rm -f dirs.stamp.new; else mv -f dirs.stamp.new dirs.stamp; fi
+
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE) libwings.a
 
@@ -139,7 +147,7 @@ uninstall:
 	else rm -f $(DESTDIR)$$d/$(BUS_POLICY); fi
 
 clean:
-	rm -f wmpowerd $(OBJS) $(TESTS) $(TEST_TOOLS) tests/*.o
+	rm -f wmpowerd $(OBJS) $(TESTS) $(TEST_TOOLS) tests/*.o dirs.stamp dirs.stamp.new
 	rm -rf tests/root.tmp tests/sysctl.tmp tests/service.tmp
 
 .PHONY: all test check install uninstall clean FORCE
