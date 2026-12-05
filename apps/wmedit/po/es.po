@@ -71,6 +71,12 @@ msgstr "Aceptar"
 msgid "Encoding"
 msgstr "Codificación"
 
+msgid "Reopen with Encoding…"
+msgstr "Reabrir con codificación…"
+
+msgid "Convert to Encoding…"
+msgstr "Convertir a codificación…"
+
 msgid "Reopen"
 msgstr "Reabrir"
 

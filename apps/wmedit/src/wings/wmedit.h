@@ -92,7 +92,9 @@ void show_errors(void);		/* the errors of the text layer, if any */
 /* the panels asking now (NULL: none), for the tests */
 WMInputPanel *dialogs_input(void);	/* Go to Line, Filter Through Command */
 WMAlertPanel *dialogs_alert(void);	/* File Changed, Error */
-WMList *dialogs_choice(void);	/* Encoding */
+WMList *dialogs_choice(void);	/* the list of the encodings */
+WMTextField *dialogs_encoding_find(void);	/* its Find: */
+WMMenu *dialogs_encoding_menu(void);	/* Reopen with, Convert to Encoding (NULL: not made yet) */
 
 
 /* finder.c: Open File in Project, Search in Project, Go to File */

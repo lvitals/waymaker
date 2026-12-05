@@ -1,5 +1,6 @@
 /* The documents: opened, saved, closed, read again; the errors to say;
  * the project's folder. */
+#include <stdlib.h>
 #include <string.h>
 #include "text.h"
 #include "project.h"
@@ -516,6 +517,42 @@ docs_match(const char *query, const char *root, struct doc **out, int max)
 	}
 	mem_free(score);
 	return k;
+}
+
+static int enc_score[ENC_LIST_MAX], enc_all[ENC_LIST_MAX], enc_nall;
+
+static int
+by_enc_score(const void *a, const void *b)
+{
+	int x = *(const int *)a, y = *(const int *)b;
+
+	if(enc_score[x] != enc_score[y])
+		return enc_score[x] > enc_score[y] ? -1 : 1;
+	return x - y;	/* as listed */
+}
+
+int
+enc_match(const char *query, int *out, int max)
+{
+	int idx[ENC_LIST_MAX], i, n = 0;
+	const char *name;
+
+	if(enc_nall == 0)
+		enc_nall = enc_list(enc_all, ENC_LIST_MAX);
+	if(query == 0 || query[0] == 0 || !fz_set(query)) {
+		for(i = 0; i < enc_nall; i++)
+			idx[n++] = i;
+	} else {
+		for(i = 0; i < enc_nall; i++) {
+			name = enc_name(enc_all[i]);
+			if((enc_score[i] = fz_score(name, (int)strlen(name))) >= 0)
+				idx[n++] = i;
+		}
+		qsort(idx, (size_t)n, sizeof *idx, by_enc_score);
+	}
+	for(i = 0; i < n && i < max; i++)
+		out[i] = enc_all[idx[i]];
+	return i;
 }
 
 void

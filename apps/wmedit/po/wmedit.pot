@@ -64,6 +64,12 @@ msgstr ""
 msgid "Encoding"
 msgstr ""
 
+msgid "Reopen with Encoding…"
+msgstr ""
+
+msgid "Convert to Encoding…"
+msgstr ""
+
 msgid "Reopen"
 msgstr ""
 

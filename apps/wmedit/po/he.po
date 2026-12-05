@@ -71,6 +71,12 @@ msgstr "אישור"
 msgid "Encoding"
 msgstr "קידוד"
 
+msgid "Reopen with Encoding…"
+msgstr "פתיחה מחדש בקידוד…"
+
+msgid "Convert to Encoding…"
+msgstr "המרה לקידוד…"
+
 msgid "Reopen"
 msgstr "פתיחה מחדש"
 

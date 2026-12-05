@@ -391,48 +391,20 @@ draw_enc_picker(int y)
 	}
 }
 
-static int eall[ENC_LIST_MAX], nall;	/* the encodings that can be chosen */
-static int erow[ENC_LIST_MAX], nerow, escore[ENC_LIST_MAX];
+static int erow[ENC_LIST_MAX], nerow;	/* the encodings listed */
 
-static int
-by_escore(const void *a, const void *b)
-{
-	int x = *(const int *)a, y = *(const int *)b;
-
-	if(escore[x] != escore[y])
-		return escore[x] > escore[y] ? -1 : 1;
-	return x - y;	/* as listed */
-}
-
-/* the rows: all (indexes of eall), or those Find: matches, the best
- * first */
+/* the rows: all, or those Find: matches, the best first (enc_match) */
 static void
 enc_rows(void)
 {
-	const char *name;
-	int i;
-
-	if(nall == 0)
-		nall = enc_list(eall, ENC_LIST_MAX);
-	nerow = 0;
 	st.enc_needle.s[st.enc_needle.len] = 0;
-	if(st.enc_needle.len == 0 || !fz_set(st.enc_needle.s)) {
-		for(i = 0; i < nall; i++)
-			erow[nerow++] = i;
-		return;
-	}
-	for(i = 0; i < nall; i++) {
-		name = enc_name(eall[i]);
-		if((escore[i] = fz_score(name, (int)strlen(name))) >= 0)
-			erow[nerow++] = i;
-	}
-	qsort(erow, (size_t)nerow, sizeof *erow, by_escore);
+	nerow = enc_match(st.enc_needle.s, erow, ENC_LIST_MAX);
 }
 
 static const char *
 enc_row(int r)
 {
-	return enc_name(eall[erow[r]]);
+	return enc_name(erow[r]);
 }
 
 /* the list of the encodings, for Reopen or Convert (a modal as wide as
@@ -460,7 +432,7 @@ draw_enc_dialog(void)
 		lh = scr_rows - 5 < 1 ? 1 : scr_rows - 5;
 	if(!shown) {	/* the current one chosen */
 		enc_rows();
-		for(sel = 0; sel < nerow && eall[erow[sel]] != B->enc; sel++)
+		for(sel = 0; sel < nerow && erow[sel] != B->enc; sel++)
 			;
 		if(sel >= nerow)
 			sel = 0;
@@ -505,7 +477,7 @@ draw_enc_dialog(void)
 	if(ui_modal_end())
 		done = 1;
 	if(pick >= 0 && pick < nerow) {
-		e = eall[erow[pick]];
+		e = erow[pick];
 		if(st.enc_dialog == ENCD_REOPEN)
 			doc_reopen(e);
 		else

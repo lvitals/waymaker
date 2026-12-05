@@ -71,6 +71,12 @@ msgstr "OK"
 msgid "Encoding"
 msgstr "Codificação"
 
+msgid "Reopen with Encoding…"
+msgstr "Reabrir com codificação…"
+
+msgid "Convert to Encoding…"
+msgstr "Converter para codificação…"
+
 msgid "Reopen"
 msgstr "Reabrir"
 

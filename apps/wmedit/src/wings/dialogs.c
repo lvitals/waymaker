@@ -1,8 +1,8 @@
 /*
  * dialogs.c -- what wmedit asks with libwings' panels: the file panels
  * (Open, Save As, Open Project Folder), the input panels (Go to Line,
- * Filter), the alerts (the file changed on the disk, the errors), a list
- * to choose from (the encodings)
+ * Filter), the alerts (the file changed on the disk, the errors), the
+ * encoding (a menu over the status bar, the list of the encodings)
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -205,146 +205,273 @@ void show_errors(void)
 }
 
 /* ------------------------------------------------------------------ */
-/* A list to choose from                                              */
+/* The encoding (as the console has it)                               */
 /* ------------------------------------------------------------------ */
 
-/* done(row, button): the row chosen and the button (0 the default, 1 the
- * other); not called when cancelled */
-typedef void ChooseProc(int row, int button);
+/*
+ * The button of the status bar (and File > Encoding) opens a menu over it
+ * with two actions; each opens the list of the encodings (Find: narrows
+ * it, a fuzzy match, the best first) and the one chosen is applied:
+ *
+ *   Reopen with Encoding   the file read again in it (a file saved, with
+ *                          no changes)
+ *   Convert to Encoding    the text kept, written in it at the next save
+ *
+ * An untitled document has nothing to read again: no menu, the list of
+ * Convert opens at once.
+ */
+
+enum { ENC_REOPEN, ENC_CONVERT };
 
 static struct {
 	WMWindow *panel;
+	WMTextField *find;
 	WMList *list;
-	ChooseProc *done;
-	int byDefault;		/* the button of Return and a double click */
-} chooser;
+	int kind;		/* ENC_REOPEN, ENC_CONVERT */
+	int encs[ENC_LIST_MAX], n;	/* the ones listed */
+} ep;
 
-static void chooserClose(void)
+static WMMenu *encMenu;
+
+static void encDestroy(void *data)
 {
-	if (chooser.panel == NULL)
-		return;
-	WMDestroyWidget(chooser.panel);
-	chooser.panel = NULL;
-	chooser.list = NULL;
+	WMWindow *panel = data;
+
+	WMDestroyWidget(panel);
 }
 
-static void chooserButton(WMWidget *w, void *data)
+/* hidden now, destroyed when the program is idle: not from within the
+ * handlers of its own widgets (Return in Find:, a double click) */
+static void encClose(void)
 {
-	int button = (int)(intptr_t)data, row = chooser.list ? WMGetListSelectedItemRow(chooser.list) : -1;
-	ChooseProc *done = chooser.done;
+	if (ep.panel == NULL)
+		return;
+	WMUnmapWidget(ep.panel);
+	WMAddIdleHandler(encDestroy, ep.panel);
+	ep.panel = NULL;
+	ep.find = NULL;
+	ep.list = NULL;
+	WMSetFocusToView(EVView(editor));
+}
 
-	(void)w;
-	chooserClose();
-	if (button >= 0 && row >= 0 && done)
-		done(row, button);
+/* the list again for what Find: says, the current encoding chosen if it
+ * is there (else the best) */
+static void encFill(void)
+{
+	char *q = WMGetTextFieldText(ep.find);
+	int i, at = 0;
+
+	ep.n = enc_match(q ? q : "", ep.encs, ENC_LIST_MAX);
+	WMClearList(ep.list);
+	for (i = 0; i < ep.n; i++) {
+		WMAddListItem(ep.list, enc_name(ep.encs[i]));
+		if (docs && ep.encs[i] == B->enc && !(q && *q))
+			at = i;
+	}
+	if (ep.n > 0) {
+		WMSelectListItem(ep.list, at);
+		WMSetListPosition(ep.list, at > 3 ? at - 3 : 0);
+	}
+	free(q);
+}
+
+/* the one chosen applied: read again in it, or written in it */
+static void encPick(void)
+{
+	int row = ep.list ? WMGetListSelectedItemRow(ep.list) : -1, kind = ep.kind, e;
+
+	if (row < 0 || row >= ep.n || docs == 0)
+		return;
+	e = ep.encs[row];
+	encClose();
+	if (kind == ENC_REOPEN)
+		doc_reopen(e);	/* an error is said */
+	else
+		doc_convert(e);	/* written so at the next save */
 	app_update();
 }
 
-static void chooserClosed(WMWidget *w, void *data)
+static void encChanged(WMTextFieldDelegate *self, WMNotification *notif)
+{
+	(void)self;
+	(void)notif;
+	encFill();
+}
+
+static void encEnded(WMTextFieldDelegate *self, WMNotification *notif)
+{
+	int movement = (int)(intptr_t)WMGetNotificationClientData(notif);
+
+	(void)self;
+	if (movement == WMReturnTextMovement)
+		encPick();
+	else if (movement == WMEscapeTextMovement)
+		encClose();
+}
+
+static WMTextFieldDelegate encDelegate = { NULL, NULL, encChanged, encEnded, NULL, NULL };
+
+/* Up, Down, Page Up and Page Down in Find: through the list */
+static void encKey(WMEvent *e, void *data)
+{
+	int row, page = 8;
+
+	(void)data;
+	if (e->type != KeyPress || ep.list == NULL || ep.n == 0)
+		return;	/* (closed by Return, before this handler) */
+	row = WMGetListSelectedItemRow(ep.list);
+	switch (e->keysym) {
+	case WK_Up:
+		row = row > 0 ? row - 1 : ep.n - 1;
+		break;
+	case WK_Down:
+		row = row + 1 < ep.n ? row + 1 : 0;
+		break;
+	case WK_Page_Up:
+		row = row > page ? row - page : 0;
+		break;
+	case WK_Page_Down:
+		row = row + page < ep.n ? row + page : ep.n - 1;
+		break;
+	default:
+		return;
+	}
+	WMSelectListItem(ep.list, row);
+	if (row < WMGetListPosition(ep.list) || row >= WMGetListPosition(ep.list) + page)
+		WMSetListPosition(ep.list, row > 3 ? row - 3 : 0);
+}
+
+static void encDouble(WMWidget *w, void *data)
 {
 	(void)w;
 	(void)data;
-	chooserClose();
+	encPick();
 }
 
-static void chooserDouble(WMWidget *w, void *data)
+static void encButton(WMWidget *w, void *data)
 {
+	(void)w;
+	if ((int)(intptr_t)data)
+		encPick();
+	else
+		encClose();
+}
+
+static void encClosed(WMWidget *w, void *data)
+{
+	(void)w;
 	(void)data;
-	chooserButton(w, (void *)(intptr_t)chooser.byDefault);
+	encClose();
 }
 
-static WMButton *chooserPush(WMBox *row, const char *title, int button)
+/* the list of the encodings, for Reopen (ENC_REOPEN) or Convert */
+static void encOpen(int kind)
 {
-	WMButton *b = WMCreateButton(row, WBTMomentaryPush);
+	WMBox *box, *row, *buttons;
+	WMLabel *label;
+	WMButton *b;
+	int cw, ch;
 
-	WMSetButtonText(b, title);
-	WMSetButtonAction(b, chooserButton, (void *)(intptr_t)button);
-	WMAddBoxWidget(row, b, False, False);
-	return b;
-}
-
-/* a panel of the rows, selected the one at; ok and other the buttons
- * (either NULL: not there; Return pushes ok, else other) */
-static void choose(const char *title, const char *const *rows, int n, int at, const char *ok, const char *other,
-		   ChooseProc *done)
-{
-	WMBox *box, *buttons;
-	int i, cw, ch;
-
-	chooserClose();
-	chooser.done = done;
-	chooser.panel = WMCreatePanelForWindow(win, "chooser");
-	WMSetWindowTitle(chooser.panel, title);
-	WMSetWindowCloseAction(chooser.panel, chooserClosed, NULL);
-	box = WMCreateColumnBox(chooser.panel);
+	encClose();
+	if (docs == 0)
+		return;
+	ep.kind = kind;
+	ep.panel = WMCreatePanelForWindow(win, "encoding");
+	WMSetWindowTitle(ep.panel, kind == ENC_REOPEN ? _("Reopen with Encoding…") : _("Convert to Encoding…"));
+	WMSetWindowCloseAction(ep.panel, encClosed, NULL);
+	box = WMCreateColumnBox(ep.panel);
 	WMSetBoxBorderWidth(box, WMDefaultSpacing);
 	WMSetBoxSpacing(box, WMDefaultSpacing);
-	WMSetWindowLayout(chooser.panel, box);
-	chooser.list = WMCreateList(box);
-	WMAddBoxWidget(box, chooser.list, True, True);
-	for (i = 0; i < n; i++)
-		WMAddListItem(chooser.list, rows[i]);
-	if (at >= 0 && at < n)
-		WMSelectListItem(chooser.list, at);
-	WMSetListDoubleAction(chooser.list, chooserDouble, NULL);
-	chooser.byDefault = ok ? 0 : 1;
+	WMSetWindowLayout(ep.panel, box);
+	row = WMCreateRowBox(box);
+	WMSetBoxSpacing(row, WMDefaultSpacing);
+	WMAddBoxWidget(box, row, False, True);
+	label = WMCreateLabel(row);
+	WMSetLabelText(label, _("Find:"));
+	WMAddBoxWidget(row, label, False, False);
+	ep.find = WMCreateTextField(row);
+	WMSetTextFieldDelegate(ep.find, &encDelegate);
+	WMCreateEventHandler(WMWidgetView(ep.find), KeyPressMask, encKey, NULL);
+	WMAddBoxWidget(row, ep.find, True, True);
+	WMMapSubwidgets(row);
+	ep.list = WMCreateList(box);
+	WMSetListDoubleAction(ep.list, encDouble, NULL);
+	WMAddBoxWidget(box, ep.list, True, True);
 	buttons = WMCreateRowBox(box);
+	WMSetBoxSpacing(buttons, WMDefaultSpacing);
 	WMAddBoxWidget(box, buttons, False, True);
 	WMAddBoxSpace(buttons, 0, True);
-	WMSetButtonKeyEquivalent(chooserPush(buttons, _("Cancel"), -1), WK_Escape, 0);
-	if (other) {
-		WMButton *b = chooserPush(buttons, other, 1);
-
-		if (ok == NULL)
-			WMSetButtonKeyEquivalent(b, WK_Return, 0);
-	}
-	if (ok)
-		WMSetButtonKeyEquivalent(chooserPush(buttons, ok, 0), WK_Return, 0);
+	b = WMCreateButton(buttons, WBTMomentaryPush);
+	WMSetButtonText(b, _("Cancel"));
+	WMSetButtonAction(b, encButton, (void *)0);
+	WMSetButtonKeyEquivalent(b, WK_Escape, 0);
+	WMAddBoxWidget(buttons, b, False, False);
+	b = WMCreateButton(buttons, WBTMomentaryPush);
+	WMSetButtonText(b, kind == ENC_REOPEN ? _("Reopen") : _("Convert"));
+	WMSetButtonAction(b, encButton, (void *)1);
+	WMAddBoxWidget(buttons, b, False, False);
 	WMMapSubwidgets(buttons);
 	WMMapSubwidgets(box);
 	WMMapWidget(box);
+	encFill();
 	EVCellSize(editor, &cw, &ch);
-	WMResizeWidget(chooser.panel, (unsigned)(40 * cw), (unsigned)(20 * ch));
-	WMRealizeWidget(chooser.panel);
-	WMMapWidget(chooser.panel);
-	WMSetFocusToWidget(chooser.list);
+	WMResizeWidget(ep.panel, (unsigned)(44 * cw), (unsigned)(22 * ch));
+	WMRealizeWidget(ep.panel);
+	WMMapWidget(ep.panel);
+	WMSetFocusToWidget(ep.find);
 }
 
-/* the encodings: Reopen the file read in one, or Convert it (written in
- * it at the next save) */
-static int encodings[ENC_LIST_MAX];
-
-static void encodingChosen(int row, int button)
+static void encChosen(void *self, void *data)
 {
-	if (docs == 0)
-		return;
-	if (button == 0)
-		doc_reopen(encodings[row]);	/* an error is said */
-	else
-		doc_convert(encodings[row]);
+	(void)self;
+	encOpen((int)(intptr_t)data);
+}
+
+/* as it opens: Reopen only for a file saved, with no changes */
+static void encMenuFill(WMMenu *m, void *data)
+{
+	(void)data;
+	WMSetMenuItemEnabled(WMGetMenuItemAt(m, 0), docs && D->path && !buf_dirty(B));
 }
 
 void ask_encoding(void)
 {
-	const char *names[ENC_LIST_MAX];
-	int n, i, at = -1;
+	WMWidget *button = statusbar_widget(SB_ENCODING);
+	WMView *v;
+	WMPoint at;
 
 	if (docs == 0)
 		return;
-	n = enc_list(encodings, ENC_LIST_MAX);
-	for (i = 0; i < n; i++) {
-		names[i] = enc_name(encodings[i]);
-		if (encodings[i] == B->enc)
-			at = i;
+	if (D->path == NULL || button == NULL) {	/* untitled: nothing to read again */
+		encOpen(ENC_CONVERT);
+		return;
 	}
-	choose(_("Encoding"), names, n, at, D->path && !buf_dirty(B) ? _("Reopen") : NULL, _("Convert"),
-	       encodingChosen);
+	if (encMenu == NULL) {
+		encMenu = WMCreateMenu(scr, NULL);
+		WMAddMenuItem(encMenu, _("Reopen with Encoding…"), encChosen, (void *)(intptr_t)ENC_REOPEN);
+		WMAddMenuItem(encMenu, _("Convert to Encoding…"), encChosen, (void *)(intptr_t)ENC_CONVERT);
+		WMSetMenuFillAction(encMenu, encMenuFill, NULL);
+	}
+	v = WMWidgetView(button);
+	at = WMGetViewScreenPosition(v);
+	WMPopUpMenuAbove(encMenu, v, at.x, at.y);	/* over the button, at any zoom */
 }
 
-/* the list of the panel choosing (Encoding), NULL: none */
+/* the parts asking now, for the tests: the list of the encodings, its
+ * Find:, the menu over the status bar (NULL: none shown) */
 WMList *dialogs_choice(void)
 {
-	return chooser.list;
+	return ep.list;
+}
+
+WMTextField *dialogs_encoding_find(void)
+{
+	return ep.find;
+}
+
+WMMenu *dialogs_encoding_menu(void)
+{
+	return encMenu;
 }
 
 /* Go to File: the open documents, in the quick open docked over the

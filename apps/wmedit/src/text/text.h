@@ -125,6 +125,10 @@ const char *doc_shown_path(const struct doc *d, const char *root);
  * as the project's files), the best first, else in their order (the
  * active one first): at most max in out, how many */
 int docs_match(const char *query, const char *root, struct doc **out, int max);
+/* Reopen with Encoding, Convert to Encoding: the encodings (ENC_*) whose
+ * names match query (a fuzzy match), the best first; all of them, as
+ * enc_list has them, for none: at most max in out, how many */
+int enc_match(const char *query, int *out, int max);
 void doc_convert(int enc);	/* the active one written in enc at its next save */
 void doc_newlines(int crlf);	/* written with CR LF, or LF */
 void doc_indent(int tabs, int width);	/* Tab puts a tab (or spaces) of width columns */

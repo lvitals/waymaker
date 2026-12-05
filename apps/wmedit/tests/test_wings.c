@@ -897,21 +897,41 @@ static void testDialogs(void)
 	}
 	CHECK_TEXT("new\n");
 
-	/* Encoding: a new document, Return converts it */
+	/* Encoding, as the console has it: a new document, the list of
+	 * Convert at once; Find: narrows it, Return converts */
 	doc_new();
 	app_update_now();
 	app_action(A_ENCODING);
 	settle();
 	list = dialogs_choice();
 	CHECK(list != NULL);
-	if (list) {
-		enc = -1;
-		WMSelectListItem(list, 1);
-		tKey((WMWidget *)list, WK_Return, "\r", 0);
+	CHECK(dialogs_encoding_find() != NULL);
+	if (list && dialogs_encoding_find()) {
+		CHECK(WMGetListNumberOfRows(list) > 10);
+		CHECK_INT(WMGetListSelectedItemRow(list), 0);	/* UTF-8, the current one */
+		WMSetFocusToWidget(dialogs_encoding_find());
+		tType((WMWidget *)dialogs_encoding_find(), "8859-15");
+		settle();
+		CHECK(WMGetListNumberOfRows(list) >= 1);
+		tKey((WMWidget *)dialogs_encoding_find(), WK_Return, "\r", 0);
 		settle();
 		enc = B->enc;
 		CHECK(enc != ENC_UTF8);
+		CHECK(strstr(enc_name(enc), "8859-15") != NULL);
 	}
+	CHECK(dialogs_choice() == NULL);
+	/* a file: a menu over the status bar, Reopen with and Convert to */
+	doc_close();
+	CHECK(doc_open(a));
+	app_update_now();
+	app_action(A_ENCODING);
+	settle();
+	CHECK(dialogs_encoding_menu() != NULL && WMIsMenuVisible(dialogs_encoding_menu()));
+	if (dialogs_encoding_menu()) {
+		CHECK(WMGetMenuItemEnabled(WMGetMenuItemAt(dialogs_encoding_menu(), 0)));
+		WMCloseMenu(dialogs_encoding_menu());
+	}
+	settle();
 	CHECK(dialogs_choice() == NULL);
 
 	/* Go to File: docked over the editor as Open File in Project, the

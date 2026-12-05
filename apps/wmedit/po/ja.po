@@ -71,6 +71,12 @@ msgstr "OK"
 msgid "Encoding"
 msgstr "エンコーディング"
 
+msgid "Reopen with Encoding…"
+msgstr "エンコーディングを指定して開き直す…"
+
+msgid "Convert to Encoding…"
+msgstr "エンコーディングを変換…"
+
 msgid "Reopen"
 msgstr "開き直す"
 
