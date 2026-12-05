@@ -65,19 +65,27 @@ static WMWindow *createPanelWindow(WMScreen *scr, WMWindow *owner, const char *n
 	return win;
 }
 
-/* the icon and big title row shared by alert and generic panels */
+/* the icon and big title row shared by alert, input and generic panels */
 static WMBox *createHeader(WMScreen *scr, WMBox *vbox, const char *title, WMLabel **iLbl, WMLabel **tLbl)
 {
 	WMBox *hbox = WMCreateRowBox(vbox);
-	WMPixmap *icon;
+	WMPixmap *icon, *app = scr->applicationIconPixmap;
 
 	WMSetBoxSpacing(hbox, WMLargeSpacing);
 	*iLbl = WMCreateLabel(hbox);
 	WMSetLabelImagePosition(*iLbl, WIPImageOnly);
-	/* transparent on the panel's face, whatever the theme */
-	icon = WMGetApplicationIconImage(scr) ? WMCreatePixmapFromRImage(scr, WMGetApplicationIconImage(scr), 0) :
-		WMCreateApplicationIconBlendedPixmap(scr, NULL);
-	if (icon) {
+	/* the application's icon drawn as shapes (WMCreateScalableIconPixmap): as
+	 * it is, sharp at any scale; else transparent on the panel's face,
+	 * whatever the theme */
+	if (app && app->draw)
+		icon = WMRetainPixmap(app);
+	else
+		icon = WMGetApplicationIconImage(scr) ? WMCreatePixmapFromRImage(scr, WMGetApplicationIconImage(scr), 0) :
+			WMCreateApplicationIconBlendedPixmap(scr, NULL);
+	if (icon && icon == app) {
+		WMSetLabelImage(*iLbl, icon);
+		WMReleasePixmap(icon);
+	} else if (icon) {
 		WMSetPixmapOutlined(icon, WMGetApplicationIconImage(scr) != NULL);
 		WMSetLabelImage(*iLbl, icon);
 		WMReleasePixmap(icon);
@@ -260,17 +268,30 @@ WMAlertPanel *WMCreateAlertPanel(WMScreen *scr, WMWindow *owner, const char *tit
 					otherButton);
 }
 
-void WMSetAlertPanelIconName(WMAlertPanel *panel, const char *name)
+/* the icon of a panel by its name, drawn as shapes where it is painted
+ * (sharp at any scale and zoom): False if the themes have none */
+static Bool setIconNamed(WMWindow *win, WMLabel *label, const char *name)
 {
 	WMPixmap *pix;
 
-	if (panel == NULL || name == NULL || *name == 0)
-		return;
-	pix = WMCreatePixmapFromIconName(WMWidgetScreen(panel->win), name, WMPanelIconSize);
-	if (pix) {
-		WMSetLabelImage(panel->iLbl, pix);
-		WMReleasePixmap(pix);
-	}
+	if (label == NULL || name == NULL || *name == 0)
+		return False;
+	pix = WMCreateScalableIconPixmap(WMWidgetScreen(win), name, WMPanelIconSize);
+	if (pix == NULL)
+		return False;
+	WMSetLabelImage(label, pix);
+	WMReleasePixmap(pix);
+	return True;
+}
+
+Bool WMSetAlertPanelIconName(WMAlertPanel *panel, const char *name)
+{
+	return panel != NULL && setIconNamed(panel->win, panel->iLbl, name);
+}
+
+Bool WMSetInputPanelIconName(WMInputPanel *panel, const char *name)
+{
+	return panel != NULL && setIconNamed(panel->win, panel->iLbl, name);
 }
 
 void WMDestroyAlertPanel(WMAlertPanel *panel)
@@ -400,16 +421,9 @@ WMInputPanel *WMCreateScaledInputPanel(WMScreen *scr, WMWindow *owner, const cha
 	WMResizeWidget(panel->win, (unsigned)WMScaleX(INPUT_W), FIRST_H);
 	vbox = WMCreateWindowBox(panel->win);
 
-	if (title) {
-		WMFont *largeFont = WMBoldSystemFontOfSize(scr, WMScaleY(WMPanelTitlePixels));
-
-		panel->tLbl = WMCreateLabel(vbox);
-		WMSetLabelText(panel->tLbl, title);
-		WMSetLabelTextAlignment(panel->tLbl, WALeft);
-		WMSetLabelFont(panel->tLbl, largeFont);
-		WMReleaseFont(largeFont);
-		WMAddBoxWidget(vbox, panel->tLbl, False, True);
-	}
+	/* the icon (the application's, or what it asks: WMSetInputPanelIconName)
+	 * and the title, as an alert panel has them */
+	createHeader(scr, vbox, title, &panel->iLbl, &panel->tLbl);
 	if (msg) {
 		panel->mLbl = WMCreateLabel(vbox);
 		WMSetLabelWraps(panel->mLbl, True);

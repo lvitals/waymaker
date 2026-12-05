@@ -517,9 +517,28 @@ static void inputDone(WMInputPanel *panel, const char *text, void *data)
 	app_update();
 }
 
+/* the icon of what is asked: of the theme, else of the Waymaker icons */
+static const char *askIcon(int kind)
+{
+	switch (kind) {
+	case ASK_NEWFILE: return "document-new";
+	case ASK_NEWFOLDER: return "folder-new";
+	case ASK_COPYTO: return "edit-copy";
+	case ASK_MOVETO: return "edit-cut";
+	case ASK_PASTE: return "edit-paste";
+	}
+	return NULL;
+}
+
 static void ask(int kind, const char *title, const char *msg, const char *text, const char *ok)
 {
 	S.input = WMShowInputPanel(scr, win, title, msg, text, ok, _("Cancel"), inputDone, (void *)(intptr_t)kind);
+	if (kind == ASK_RENAME)	/* a name written again: an editor's pen, or a text editor */
+		(void)(WMSetInputPanelIconName(S.input, "edit-rename") ||
+		       WMSetInputPanelIconName(S.input, "document-edit") ||
+		       WMSetInputPanelIconName(S.input, "accessories-text-editor"));
+	else
+		WMSetInputPanelIconName(S.input, askIcon(kind));
 }
 
 static void trashDone(WMAlertPanel *panel, int result, void *data)
@@ -555,6 +574,7 @@ static void askTrash(int r, Bool forever)
 	S.alert = WMShowAlertPanel(scr, win, forever ? _("Delete Permanently") : _("Move to Trash"), msg,
 			 forever ? _("Delete") : _("Move to Trash"), _("Cancel"), NULL, trashDone,
 			 (void *)(intptr_t)forever);
+	WMSetAlertPanelIconName(S.alert, forever ? "edit-delete" : "user-trash");
 }
 
 static void showProperties(int r)
@@ -592,7 +612,8 @@ static void showProperties(int r)
 	if (n < (int)sizeof msg)
 		snprintf(msg + n, sizeof msg - (size_t)n, "%s: %s\n%s: %s\n%s: %s", _("Modified"), fi.modified,
 			 _("Permissions"), fi.mode, _("Owner"), fi.owner);
-	WMShowAlertPanel(scr, win, _("Properties"), msg, _("OK"), NULL, NULL, NULL, NULL);
+	WMSetAlertPanelIconName(WMShowAlertPanel(scr, win, _("Properties"), msg, _("OK"), NULL, NULL, NULL, NULL),
+				"document-properties");
 }
 
 static void copyPath(int r, Bool relative)

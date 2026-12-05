@@ -51,9 +51,10 @@ void app_close(void (*then)(void))
 		return;
 	}
 	afterClose = then;
-	WMShowAlertPanel(scr, win, _("Unsaved Changes"),
-			 _("Do you want to save the changes you made?"), _("Save"), _("Don't Save"), _("Cancel"),
-			 unsavedDone, NULL);
+	WMSetAlertPanelIconName(WMShowAlertPanel(scr, win, _("Unsaved Changes"),
+						 _("Do you want to save the changes you made?"), _("Save"),
+						 _("Don't Save"), _("Cancel"), unsavedDone, NULL),
+				"document-save");
 }
 
 /* the documents closed one after another, those with changes asked;

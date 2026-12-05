@@ -492,6 +492,14 @@ void app_create(WMScreen *screen, void (*quit)(void))
 
 	scr = screen;
 	quitAction = quit;
+	{	/* its icon (installed with it), drawn as shapes: sharp in its panels at any scale */
+		WMPixmap *icon = WMCreateScalableIconPixmap(scr, "wmedit", WMPanelIconSize);
+
+		if (icon) {
+			WMSetApplicationIconPixmap(scr, icon);
+			WMReleasePixmap(icon);
+		}
+	}
 	win = WMCreateWindow(scr, "wmedit");
 	WMSetWindowCloseAction(win, closeWindow, NULL);
 	box = WMCreateColumnBox(win);

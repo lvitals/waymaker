@@ -1994,6 +1994,7 @@ typedef struct WMInputPanel {
 	short result;
 	void (*done)(struct WMInputPanel *panel, const char *text, void *data);	/* WMShowInputPanel */
 	void *doneData;
+	WMLabel *iLbl;	/* its icon, at the left of the title */
 } WMInputPanel;
 
 typedef struct WMGenericPanel {
@@ -2034,9 +2035,12 @@ WMInputPanel *WMCreateScaledInputPanel(WMScreen *app, WMWindow *owner, const cha
 				       const char *okButton, const char *cancelButton);
 void WMDestroyAlertPanel(WMAlertPanel *panel);
 /* the picture of what it asks, by its name (system-shutdown, network-wireless-forget...): the
- * theme's, else the Waymaker icons' (WMCreatePixmapFromIconName); the application's icon stays
- * when there is none */
-void WMSetAlertPanelIconName(WMAlertPanel *panel, const char *name);
+ * theme's, else the Waymaker icons' (as WMCreatePixmapFromIconName finds it), drawn as shapes
+ * where it is painted (WMCreateScalableIconPixmap): sharp at any scale; the application's icon
+ * stays when there is none (False) */
+Bool WMSetAlertPanelIconName(WMAlertPanel *panel, const char *name);
+/* the same for an input panel: the icon at the left of its title (the application's, until set) */
+Bool WMSetInputPanelIconName(WMInputPanel *panel, const char *name);
 /* without a modal loop (a compositor cannot stop for it): shown, and when a button is
  * pushed (Return the default one, Escape the other) done gets the result (WAPR*)
  * and the panel is destroyed after it */

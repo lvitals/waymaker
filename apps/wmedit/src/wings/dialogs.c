@@ -65,8 +65,9 @@ int ask_save_as(void)
 		if (path == NULL)
 			return 0;
 		if (stat(path, &st) != 0 || (D->path && strcmp(path, D->path) == 0) ||
-		    WMRunAlertPanel(scr, win, _("Replace File"), _("A file with that name already exists. Replace it?"),
-				    _("Replace"), _("Cancel"), NULL) == WAPRDefault)
+		    WMRunAlertPanelWithIconName(scr, win, "dialog-warning", _("Replace File"),
+						_("A file with that name already exists. Replace it?"),
+						_("Replace"), _("Cancel"), NULL) == WAPRDefault)
 			break;
 		free(path);	/* not replaced: the panel again */
 	}
@@ -139,6 +140,7 @@ void ask_goto(void)
 	cursor_place(text);
 	asking = WMShowInputPanel(scr, win, _("Go to Line"), _("Line, or line:column:"), D->linenums ? text : "", _("Go"),
 			 _("Cancel"), gotoDone, NULL);
+	WMSetInputPanelIconName(asking, "go-jump");
 }
 
 static void filterDone(WMInputPanel *panel, const char *text, void *data)
@@ -157,6 +159,7 @@ void ask_filter(void)
 	asking = WMShowInputPanel(scr, win, _("Filter Through Command"),
 			 _("The selection is given to the command and replaced by what it writes; with none, what it writes is put in at the cursor:"),
 			 "", _("Filter"), _("Cancel"), filterDone, NULL);
+	WMSetInputPanelIconName(asking, "utilities-terminal");
 }
 
 /* ------------------------------------------------------------------ */
@@ -181,6 +184,7 @@ void ask_reload(void)
 		return;
 	snprintf(msg, sizeof(msg), _("%s was changed by another program. Do you want to reload it?"), D->name);
 	alerting = WMShowAlertPanel(scr, win, _("File Changed"), msg, _("Reload"), _("Keep"), NULL, reloadDone, NULL);
+	WMSetAlertPanelIconName(alerting, "view-refresh");
 }
 
 static Bool errorShown;
@@ -202,6 +206,7 @@ void show_errors(void)
 		return;
 	errorShown = True;
 	alerting = WMShowAlertPanel(scr, win, _("Error"), errors[0], _("OK"), NULL, NULL, errorDone, NULL);
+	WMSetAlertPanelIconName(alerting, "dialog-error");
 }
 
 /* ------------------------------------------------------------------ */
@@ -383,6 +388,32 @@ static void encOpen(int kind)
 	WMSetBoxBorderWidth(box, WMDefaultSpacing);
 	WMSetBoxSpacing(box, WMDefaultSpacing);
 	WMSetWindowLayout(ep.panel, box);
+	{	/* the header of a panel: its icon and its title, as an alert has them */
+		WMBox *head = WMCreateRowBox(box);
+		WMLabel *icon = WMCreateLabel(head), *title = WMCreateLabel(head);
+		WMPixmap *pix = WMCreateScalableIconPixmap(scr, "preferences-desktop-locale", WMPanelIconSize);
+		WMFont *bold = WMBoldSystemFontOfSize(scr, WMPanelTitlePixels);
+
+		WMSetBoxSpacing(head, WMLargeSpacing);
+		WMSetLabelImagePosition(icon, WIPImageOnly);
+		if (pix) {
+			WMSetLabelImage(icon, pix);
+			WMReleasePixmap(pix);
+		} else {
+			WMSetLabelImage(icon, WMGetApplicationIconPixmap(scr));
+		}
+		WMSetWidgetPreferredSize(icon, WMPanelIconSize, WMPanelIconSize);
+		WMAddBoxWidget(head, icon, False, False);
+		WMSetLabelText(title, kind == ENC_REOPEN ? _("Reopen with Encoding…") : _("Convert to Encoding…"));
+		WMSetLabelTextAlignment(title, WALeft);
+		if (bold) {
+			WMSetLabelFont(title, bold);
+			WMReleaseFont(bold);
+		}
+		WMAddBoxWidget(head, title, True, False);
+		WMAddBoxWidget(box, head, False, True);
+		WMMapSubwidgets(head);
+	}
 	row = WMCreateRowBox(box);
 	WMSetBoxSpacing(row, WMDefaultSpacing);
 	WMAddBoxWidget(box, row, False, True);
