@@ -36,6 +36,15 @@ digital signature, and computes the checksums again; the outlines are
 unchanged. `make fonts NOTODIR=... ADWAITADIR=... CJKDIR=...` makes them again
 from Noto Sans, Adwaita Mono, Noto Sans JP and Noto Sans Hebrew, byte for byte.
 
+**Waymaker Mono** also carries the icons of Waymaker's terminal programs
+(wmed's Explorer: New File, New Folder, Refresh, Collapse Folders), added
+by `tools/mkfonts -icons` in the Supplementary Private Use Area-B (plane
+16, which other fonts leave empty, so that a terminal in another font
+takes them from Waymaker Mono): each two cells wide, its left half at an
+even code point from U+100000 and its right half at the next. They are drawn in `mkfonts.c` as strokes on a grid of 16, as the
+symbolic icons of the Waymaker icon theme; the other glyphs are not
+touched.
+
 Both are licensed under the SIL Open Font License, Version 1.1
 ([OFL.txt](OFL.txt)), which reserves neither original name: they may be
 used, studied, modified and redistributed with any software, as long as

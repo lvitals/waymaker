@@ -251,7 +251,7 @@ fontdata: tools/genfont
 	tools/genfont $(FONTDIR) > src/fontdata.c.new && mv src/fontdata.c.new src/fontdata.c
 
 tools/mkfonts: tools/mkfonts.c
-	$(CC) $(CFLAGS) -o $@ tools/mkfonts.c
+	$(CC) $(CFLAGS) -o $@ tools/mkfonts.c -lm
 
 # the fonts of Waymaker (data/fonts): Noto Sans, Adwaita Mono, Noto Sans CJK JP (its SubsetOTF,
 # github.com/notofonts/noto-cjk) and Noto Sans Hebrew (github.com/notofonts/hebrew) under their names
@@ -262,7 +262,7 @@ fonts: tools/mkfonts
 	for s in Regular Bold Italic BoldItalic; do \
 		tools/mkfonts $(NOTODIR)/NotoSans-$$s.ttf data/fonts/WaymakerSans-$$s.ttf \
 			"Noto Sans" "Waymaker Sans" NotoSans WaymakerSans || exit 1; \
-		tools/mkfonts $(ADWAITADIR)/AdwaitaMono-$$s.ttf data/fonts/WaymakerMono-$$s.ttf \
+		tools/mkfonts -icons $(ADWAITADIR)/AdwaitaMono-$$s.ttf data/fonts/WaymakerMono-$$s.ttf \
 			"Adwaita Mono" "Waymaker Mono" AdwaitaMono WaymakerMono Adwaita-Mono Waymaker-Mono || exit 1; \
 	done
 	for s in Regular Bold; do \

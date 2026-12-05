@@ -1049,16 +1049,39 @@ draw_row(int r, int x1, int y, int x2, int at)
 }
 
 /* the buttons on the project's row, while the mouse is over the column:
- * their glyphs and what they are (said in the heading, as a balloon) */
+ * icons two cells wide, the icons of Waymaker Mono (U+100000...: the left
+ * half, then the right one; data/fonts of libwings); what each does in
+ * the heading while the mouse is on it */
 enum { T_NEWFILE, T_NEWDIR, T_REFRESH, T_COLLAPSE, T_COUNT };
-static const struct {
-	const char *glyph, *tip;
-} tools[T_COUNT] = {
-	{ "+", "New File" DOTS },
-	{ "\xe2\x8a\x9e", "New Folder" DOTS },		/* ⊞ */
-	{ "\xe2\x86\xbb", "Refresh Explorer" },		/* ↻ */
-	{ "\xe2\x8a\x9f", "Collapse Folders in Explorer" },	/* ⊟ */
+static const char *const tool_icon[T_COUNT] = {
+	"\xf4\x80\x80\x80\xf4\x80\x80\x81", "\xf4\x80\x80\x82\xf4\x80\x80\x83",	/* U+100000 100001, 100002 100003 */
+	"\xf4\x80\x80\x84\xf4\x80\x80\x85", "\xf4\x80\x80\x86\xf4\x80\x80\x87",	/* U+100004 100005, 100006 100007 */
 };
+static const char *const tool_tip[T_COUNT] = {
+	"New File" DOTS, "New Folder" DOTS, "Refresh Explorer", "Collapse Folders in Explorer"
+};
+#define TOOL_W	2	/* an icon's cells */
+static int tool_x0;		/* where the first is, as laid out last */
+
+/* the buttons from the right of x1..x2, a blank between two: where they
+ * start; -1: no room for them after the chevron */
+static int
+tools_layout(int x1, int x2)
+{
+	int x = x2 - (T_COUNT * (TOOL_W + 1) - 1) + 1;
+
+	tool_x0 = x;
+	return x >= x1 + 3 ? x : -1;
+}
+
+/* the button at column x (its icon, the blank after it): -1 none */
+static int
+tool_at(int x)
+{
+	int b = x >= tool_x0 ? (x - tool_x0) / (TOOL_W + 1) : -1;
+
+	return b < T_COUNT ? b : -1;
+}
 
 static void
 tool_do(int t)
@@ -1240,7 +1263,7 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 	for(i = y1; i <= y2; i++)
 		scr_put(bx, i, G_V, resizing ? S_SELECTION : S_PANEL | F_GREY);
 	/* the heading, small and dim; a button under the mouse: what it does */
-	scr_text(x1 + 1, y1, tool_hover >= 0 && in ? tools[tool_hover].tip : "EXPLORER", S_PANEL | F_GREY, x2 + 1);
+	scr_text(x1 + 1, y1, tool_hover >= 0 && in ? tool_tip[tool_hover] : "EXPLORER", S_PANEL | F_GREY, x2 + 1);
 
 	/* the field: the search, or what is asked */
 	fx = x1 + 1;
@@ -1268,23 +1291,16 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 
 	/* the project's row: its chevron and its name; at its right, the
 	   buttons while the mouse is over the column */
-	tx = x2 - 2 * T_COUNT + 2;	/* where the buttons start: one cell, a blank */
+	tx = tools_layout(x1, x2 - 1);	/* where the buttons start, -1 none */
 	if(!searching) {
 		int y = y1 + 2, b;
 
 		if(ui_key == K_MOUSE && ui_mouse_ok() && !cm && !over && ms->y == y && ms->x >= x1 && ms->x <= x2) {
-			/* each button: its cell and the blank before the next */
-			b = in && tx > x1 + 2 && ms->x >= tx ? (ms->x - tx) / 2 : -1;
-			if(b >= T_COUNT)
-				b = -1;
+			b = in && tx >= 0 ? tool_at(ms->x) : -1;
 			if(b != tool_hover)
 				ui_again = 1;
 			tool_hover = b;
-			if(ms->kind == M_MOVE || ms->kind == M_DRAG) {
-				if(b != tool_hover)
-					ui_again = 1;
-				tool_hover = b;
-			} else if(ms->kind == M_PRESS && ms->button == MB_LEFT) {
+			if(ms->kind == M_PRESS && ms->button == MB_LEFT) {
 				if(b >= 0)
 					tool_do(b);
 				else {	/* the chevron, the name: all of it closed or open */
@@ -1303,10 +1319,15 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 			ui_again = 1;
 		}
 		scr_put(x1 + 1, y, rootClosed ? G_SCROLLRIGHT : G_SCROLLDOWN, S_PANEL);
-		scr_text(x1 + 3, y, project_name, S_PANEL, in && tx > x1 + 4 ? tx - 1 : x2 + 1);
-		if(in && tx > x1 + 4)
+		/* the name up to the buttons (cut with an ellipsis), whole without them */
+		if(in && tx >= 0) {
+			if(tx - 2 >= x1 + 3)
+				ui_trunc(x1 + 3, y, project_name, S_PANEL, tx - 2);
 			for(b = 0; b < T_COUNT; b++)
-				scr_text(tx + 2 * b, y, tools[b].glyph, b == tool_hover ? S_PANEL | F_HOVER : S_PANEL, x2 + 1);
+				scr_text(tx + b * (TOOL_W + 1), y, tool_icon[b],
+				    b == tool_hover ? S_PANEL | F_HOVER : S_PANEL, x2 + 1);
+		} else
+			ui_trunc(x1 + 3, y, project_name, S_PANEL, x2);
 	} else
 		ly = y1 + 2, lh++;
 
