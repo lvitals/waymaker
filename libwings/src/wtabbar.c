@@ -27,7 +27,7 @@
 #define GAP	6	/* between the parts of a tab */
 #define ICON	16
 #define CLOSE	20	/* the close button's square */
-#define PAD_Y	8	/* above and under the text */
+#define PAD_Y	5	/* above and under the text */
 #define TITLE_MAX 260	/* a longer title (and detail) ends in an ellipsis */
 #define DRAG_START 5	/* the pointer moved this far: the tab dragged */
 #define WHEEL_STEP 48

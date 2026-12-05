@@ -888,6 +888,7 @@ static void testDialogs(void)
 	CHECK(doc_open(a));
 	app_update_now();
 	writeFile(a, "new\n");
+	CHECK_INT(doc_disk_changed(), DISK_CHANGED);	/* as the check of the files asks it: once */
 	ask_reload();
 	settle();
 	CHECK(dialogs_alert() == NULL);	/* a bar over the text, not a panel */
@@ -910,6 +911,38 @@ static void testDialogs(void)
 	}
 	CHECK(reloadbar_keep() == NULL);
 	CHECK_TEXT("new\n");
+	/* two changed: each asked on its own, the bar with the tab shown */
+	writeFile(b, "y\n");
+	CHECK(doc_open(b));
+	app_update_now();
+	writeFile(a, "third\n");
+	writeFile(b, "z\n");
+	CHECK_INT(doc_disk_changed(), DISK_CHANGED);	/* b, the active one */
+	ask_reload();
+	app_update_now();
+	CHECK(reloadbar_reload() != NULL);
+	first = doc_nth(1);	/* a */
+	doc_activate(first);
+	app_update_now();
+	CHECK(reloadbar_reload() == NULL);	/* a: not asked yet */
+	CHECK_INT(doc_disk_changed(), DISK_CHANGED);
+	ask_reload();
+	app_update_now();
+	if (reloadbar_reload()) {
+		tClick(reloadbar_reload(), 4, 4);
+		settle();
+	}
+	CHECK_TEXT("third\n");
+	CHECK(reloadbar_reload() == NULL);
+	doc_activate(doc_nth(1));	/* b again: still asked */
+	app_update_now();
+	CHECK(reloadbar_keep() != NULL);
+	if (reloadbar_keep()) {
+		tClick(reloadbar_keep(), 4, 4);
+		settle();
+	}
+	CHECK(reloadbar_keep() == NULL);
+	CHECK_TEXT("y\n");
 
 	/* Encoding, as the console has it: a new document, the list of
 	 * Convert at once; Find: narrows it, Return converts */

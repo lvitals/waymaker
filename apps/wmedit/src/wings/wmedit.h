@@ -82,6 +82,7 @@ Bool findbar_shown(void);
 /* reloadbar.c: File Changed, a bar over the text */
 WMWidget *reloadbar_create(WMWidget *parent);
 void ask_reload(void);		/* the file changed on the disk */
+void reloadbar_update(void);	/* shown for the active document, if asked about */
 WMButton *reloadbar_reload(void);	/* its buttons while it is shown (NULL: not), for the tests */
 WMButton *reloadbar_keep(void);
 

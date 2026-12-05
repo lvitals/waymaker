@@ -280,6 +280,7 @@ void app_update_now(void)
 	}
 	EVUpdate(editor);
 	tabs_update();
+	reloadbar_update();
 	sidebar_update();
 	statusbar_update();
 	menus_update();
