@@ -7,5 +7,5 @@ Comment=Capture the screen, a monitor, a window or a part of it, and draw on it
 Exec=wmshot
 Icon=wmshot
 Terminal=false
-Categories=Graphics;Utility;
+Categories=Utility;
 Keywords=screenshot;capture;print;screen;annotate;
