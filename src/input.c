@@ -1057,7 +1057,6 @@ static void process_cursor_resize(struct wm_server *server)
 	double bx = server->cursor->x - server->grab_x, by = server->cursor->y - server->grab_y;
 	int left = server->grab_geobox.x, right = server->grab_geobox.x + server->grab_geobox.width;
 	int top = server->grab_geobox.y, bottom = server->grab_geobox.y + server->grab_geobox.height;
-	struct wlr_box *geo = view_geometry(view);
 
 	if (server->resize_edges & WLR_EDGE_TOP) {
 		top = (int)by;
@@ -1081,13 +1080,9 @@ static void process_cursor_resize(struct wm_server *server)
 		struct wlr_box want = { left, top, right - left, bottom - top };
 
 		/* OpaqueResize off: an outline (moveresize.c) */
-		if (moveresize_resize(server, view, &want))
-			return;
+		if (!moveresize_resize(server, view, &want))
+			view_resize_to(view, &want);
 	}
-	/* the frame's corner sits a title bar above the window geometry */
-	wlr_scene_node_set_position(&view->scene_tree->node, left, top - frame_title_height(view));
-	view_set_size(view, right - left, bottom - top);
-	(void)geo;
 }
 
 static void place_drag_icon(struct wm_server *server);
@@ -1626,8 +1621,10 @@ static void cursor_button(struct wl_listener *listener, void *data)
 			/* the workspace map open: the window to the workspace it is over, no snapping */
 			if (server->grab_mode == CURSOR_MOVE && !workspace_map_window_drop(server))
 				snap_release(server);
-			if (server->grab_mode == CURSOR_RESIZE && server->grabbed_view)
+			if (server->grab_mode == CURSOR_RESIZE && server->grabbed_view) {
+				view_resize_done(server->grabbed_view);
 				view_set_resizing(server->grabbed_view, false);
+			}
 			server->grab_mode = CURSOR_PASSTHROUGH;
 			server->grabbed_view = NULL;
 			/* the seat counts the button up (no client has the pointer now),

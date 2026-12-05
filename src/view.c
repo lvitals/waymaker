@@ -143,7 +143,79 @@ void view_set_size(struct wm_view *view, int width, int height)
 		xwayland_configure(view);
 		return;
 	}
+	view->rz.following = false;
+	view->rz.queued = false;
 	wlr_xdg_toplevel_set_size(view->toplevel, width, height);
+}
+
+/* the client drew (committed) the last size sent */
+static bool resize_caught_up(struct wm_view *view)
+{
+	return (int32_t)(view->toplevel->base->current.configure_serial - view->rz.serial) >= 0;
+}
+
+static void resize_send(struct wm_view *view)
+{
+	view->rz.queued = false;
+	view->rz.serial = wlr_xdg_toplevel_set_size(view->toplevel, view->rz.want.width, view->rz.want.height);
+}
+
+/*
+ * A resize with the pointer. Every motion of a fast mouse would be a
+ * configure, the client drawing each of them in turn, long after the
+ * pointer stopped: one size at a time instead, the next one (the last
+ * wanted) sent once the client drew the one before. The frame is placed
+ * at each commit from the size drawn, the edges not dragged where they
+ * were.
+ */
+void view_resize_to(struct wm_view *view, const struct wlr_box *want)
+{
+	struct wm_server *server = view->server;
+
+	if (view->toplevel == NULL) {
+		wlr_scene_node_set_position(&view->scene_tree->node, want->x, want->y - frame_title_height(view));
+		view_set_size(view, want->width, want->height);
+		return;
+	}
+	if (!view->rz.following) {
+		view->rz.following = true;
+		view->rz.edges = server->resize_edges;
+		view->rz.anchor = server->grab_geobox;
+		view->rz.serial = view->toplevel->base->current.configure_serial;
+	}
+	view->rz.want = *want;
+	if (resize_caught_up(view))
+		resize_send(view);
+	else
+		view->rz.queued = true;
+}
+
+void view_resize_done(struct wm_view *view)
+{
+	if (view->toplevel == NULL || !view->rz.following)
+		return;
+	if (view->rz.queued)
+		resize_send(view);
+	else if (resize_caught_up(view))
+		view->rz.following = false;
+}
+
+/* a commit while following a resize: the frame where the size drawn puts it; the next size sent */
+static void resize_commit(struct wm_view *view)
+{
+	struct wm_server *server = view->server;
+	const struct wlr_box *g = view_geometry(view), *a = &view->rz.anchor;
+	bool grabbed = server->grab_mode == CURSOR_RESIZE && server->grabbed_view == view;
+	int x = (view->rz.edges & WLR_EDGE_LEFT) ? a->x + a->width - g->width : a->x;
+	int y = (view->rz.edges & WLR_EDGE_TOP) ? a->y + a->height - g->height : a->y;
+
+	wlr_scene_node_set_position(&view->scene_tree->node, x, y - frame_title_height(view));
+	if (!resize_caught_up(view))
+		return;
+	if (view->rz.queued)
+		resize_send(view);
+	else if (!grabbed)
+		view->rz.following = false;	/* the last size drawn: done */
 }
 
 void view_set_activated(struct wm_view *view, bool activated)
@@ -379,6 +451,9 @@ void view_begin_interactive(struct wm_view *view, enum cursor_mode mode, uint32_
 			return;
 		}
 	}
+	/* a resize the client had not drawn yet: this grab places the frame now */
+	view->rz.following = false;
+	view->rz.queued = false;
 	server->grabbed_view = view;
 	server->grab_mode = mode;
 	server->grab_restore = mode == CURSOR_MOVE && (view->maximized || view->fullscreen || view->tile != SNAP_NONE);
@@ -1469,6 +1544,8 @@ void view_unmapped(struct wm_view *view)
 		view->revealing = false;
 	}
 	view->focused = false;
+	view->rz.following = false;
+	view->rz.queued = false;
 	if (view == server->grabbed_view) {
 		snap_cancel();
 		server->grab_mode = CURSOR_PASSTHROUGH;
@@ -1551,8 +1628,11 @@ static void toplevel_commit(struct wl_listener *listener, void *data)
 	if (view->mapped) {
 		const struct wlr_box *g = view_geometry(view);
 		struct wm_server *server = view->server;
-		bool resizing = server->grab_mode == CURSOR_RESIZE && server->grabbed_view == view;
+		bool resizing = (server->grab_mode == CURSOR_RESIZE && server->grabbed_view == view) ||
+				view->rz.following;
 
+		if (view->rz.following)
+			resize_commit(view);
 		frame_update(view);
 		/* grown by its program (not by the person's resize), past the output: back inside */
 		if (view->last_width > 0 && (g->width > view->last_width || g->height > view->last_height) &&

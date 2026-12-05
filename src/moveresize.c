@@ -31,6 +31,8 @@
 static struct {
 	struct wlr_scene_rect *outline[12];	/* four dark outside, four white, four dark inside */
 	struct wlr_scene_buffer *info;
+	char infoText[64];	/* what it shows: painted again only when that changes */
+	int infoWidth, infoHeight;
 	bool pending;	/* an outline moved or resized: applied at the release */
 	struct wlr_box box;	/* the frame box of the outline */
 	struct wm_view *view;
@@ -98,20 +100,34 @@ static void show_info(struct wm_server *server, const struct wlr_box *frame, boo
 	char text[64];
 	int tw, th, x, y;
 
-	info_hide();
-	if (strcasecmp(where, "none") == 0)
+	if (strcasecmp(where, "none") == 0) {
+		info_hide();
 		return;
+	}
 	if (resizing)
 		snprintf(text, sizeof(text), "%d x %d", w, h);
 	else
 		snprintf(text, sizeof(text), "%+d %+d", frame->x, frame->y);
-	buffer = frame_text_buffer(text, "GeometryDisplayFont", 14, &tw, &th);
-	if (buffer == NULL)
-		return;
-	mr.info = wlr_scene_buffer_create(server->overlay, buffer);
-	wlr_buffer_drop(buffer);
-	if (mr.info == NULL)
-		return;
+	/* every motion of the pointer comes here: the text painted only when it changed */
+	if (mr.info == NULL || strcmp(text, mr.infoText) != 0) {
+		buffer = frame_text_buffer(text, "GeometryDisplayFont", 14, &tw, &th);
+		if (buffer == NULL) {
+			info_hide();
+			return;
+		}
+		if (mr.info)
+			wlr_scene_buffer_set_buffer(mr.info, buffer);
+		else
+			mr.info = wlr_scene_buffer_create(server->overlay, buffer);
+		wlr_buffer_drop(buffer);
+		if (mr.info == NULL)
+			return;
+		snprintf(mr.infoText, sizeof(mr.infoText), "%s", text);
+		mr.infoWidth = tw;
+		mr.infoHeight = th;
+	}
+	tw = mr.infoWidth;
+	th = mr.infoHeight;
 	o = wlr_output_layout_output_at(server->output_layout, frame->x + frame->width / 2.0,
 					frame->y + frame->height / 2.0);
 	if (o == NULL)

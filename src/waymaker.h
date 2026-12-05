@@ -223,6 +223,14 @@ struct wm_view {
 	bool selected;	/* Window Maker's Select: moved and acted on together */
 	int hover_buttons;	/* the title bar button under the pointer (WMDecoButton*), 0: none */
 	int pressed_button;	/* WMDecoButton* held down */
+	struct {	/* a resize with the pointer (xdg-shell): one configure at a time */
+		uint32_t serial;	/* of the last size sent */
+		bool queued;	/* a newer size waits for the client to draw that one */
+		bool following;	/* the frame placed from the size the client drew */
+		uint32_t edges;	/* the edges dragged: the opposite ones stay */
+		struct wlr_box anchor;	/* the window geometry at the start, in the layout */
+		struct wlr_box want;	/* the size wanted last */
+	} rz;
 	struct {	/* what the frame buffers show */
 		bool valid, focused, maximized, selected, fixed;
 		int width, pressed, hover;
@@ -339,6 +347,9 @@ struct wm_view *view_parent(struct wm_view *view);	/* the window a dialog belong
 bool view_fixed_size(struct wm_view *view);
 struct wl_client *view_client(struct wm_view *view);
 void view_set_size(struct wm_view *view, int width, int height);	/* 0, 0: the client picks */
+/* a resize with the pointer: the geometry box wanted, sent once the client drew the last one */
+void view_resize_to(struct wm_view *view, const struct wlr_box *want);
+void view_resize_done(struct wm_view *view);	/* the button let go: the last size wanted sent */
 void view_set_activated(struct wm_view *view, bool activated);
 void view_set_resizing(struct wm_view *view, bool resizing);
 void view_close(struct wm_view *view);
