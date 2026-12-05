@@ -997,13 +997,13 @@ draw_hit(const struct tnode *n, int x, int y, int x2, int at)
 	fz_marks(p, len, mark);
 	name = (int)(path_last(p) - p);
 	if(n->dir)
-		scr_put(x, y, G_SCROLLRIGHT, at | F_DIM);
+		scr_put(x, y, G_SCROLLRIGHT, at | F_GREY);
 	x += 2;
 	/* too long: its start goes (the name is what is looked for) */
 	room = x2 - x + 1 - n->dir;
 	j = 0;
 	if(room > 1 && utf8_width(p) > room) {
-		scr_put(x++, y, G_ELLIPSIS, at | F_DIM);
+		scr_put(x++, y, G_ELLIPSIS, at | F_GREY);
 		while(j < len && utf8_width(p + j) > room - 1)
 			j += u8len((unsigned char)p[j]);
 	}
@@ -1011,7 +1011,7 @@ draw_hit(const struct tnode *n, int x, int y, int x2, int at)
 		k = u8len((unsigned char)p[j]);
 		if(j + k > len)
 			k = len - j;
-		a = (j < name ? at | F_DIM : at) | (mark[j] ? F_UNDER : 0);
+		a = (j < name ? at | F_GREY : at) | (mark[j] ? F_UNDER : 0);
 		x = scr_ntext(x, y, p + j, k, a, x2 + 1);
 	}
 	if(n->dir && x <= x2)
@@ -1028,7 +1028,7 @@ draw_row(int r, int x1, int y, int x2, int at)
 	if(n && xclip && xcut) {	/* cut: greyed until pasted */
 		tree_path(n, path);
 		if(strcmp(path, xclip) == 0)
-			at |= F_DIM;
+			at |= F_GREY;
 	}
 	if(n && n->up == 0) {	/* found by the search */
 		draw_hit(n, x1, y, x2, at);
@@ -1238,9 +1238,9 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 	scr_fill(x1, y1, x2, y2, ' ', S_PANEL);
 	/* the border, a line from the top to the status bar */
 	for(i = y1; i <= y2; i++)
-		scr_put(bx, i, G_V, resizing ? S_FOCUS : S_PANEL | F_DIM);
+		scr_put(bx, i, G_V, resizing ? S_SELECTION : S_PANEL | F_GREY);
 	/* the heading, small and dim; a button under the mouse: what it does */
-	scr_text(x1 + 1, y1, tool_hover >= 0 && in ? tools[tool_hover].tip : "EXPLORER", S_PANEL | F_DIM, x2 + 1);
+	scr_text(x1 + 1, y1, tool_hover >= 0 && in ? tools[tool_hover].tip : "EXPLORER", S_PANEL | F_GREY, x2 + 1);
 
 	/* the field: the search, or what is asked */
 	fx = x1 + 1;
@@ -1255,15 +1255,15 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 	if(fx < x2 - 2) {
 		int fw = x2 - fx + (count[0] ? -1 : 1);
 
-		if(ui_edit(ID_X_NAME, fx, y1 + 1, fw, field, S_LIST) && !ask) {
+		if(ui_edit(ID_X_NAME, fx, y1 + 1, fw, field, S_TEXT) && !ask) {
 			stale = 1;
 			rebuild();
 			searching = query.len > 0;
 		}
 		if(!ask && query.len == 0 && ui_focus != ID_X_NAME)
-			scr_text(fx, y1 + 1, "Search files", S_LIST | F_DIM, fx + fw);
+			scr_text(fx, y1 + 1, "Search files", S_TEXT | F_GREY, fx + fw);
 		if(count[0])
-			scr_text(x2, y1 + 1, count, S_PANEL | F_DIM, x2 + 1);
+			scr_text(x2, y1 + 1, count, S_PANEL | F_GREY, x2 + 1);
 	}
 
 	/* the project's row: its chevron and its name; at its right, the
@@ -1306,7 +1306,7 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 		scr_text(x1 + 3, y, project_name, S_PANEL, in && tx > x1 + 4 ? tx - 1 : x2 + 1);
 		if(in && tx > x1 + 4)
 			for(b = 0; b < T_COUNT; b++)
-				scr_text(tx + 2 * b, y, tools[b].glyph, b == tool_hover ? S_FOCUS : S_PANEL, x2 + 1);
+				scr_text(tx + 2 * b, y, tools[b].glyph, b == tool_hover ? S_PANEL | F_HOVER : S_PANEL, x2 + 1);
 	} else
 		ly = y1 + 2, lh++;
 
@@ -1365,14 +1365,14 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 	for(i = 0; i < lh; i++) {
 		int row = top + i;
 
-		at = row == sel && row < r ? (lf || ui_focus == ID_X_NAME ? S_FOCUS : S_SELECTION) :
+		at = row == sel && row < r ? (lf || ui_focus == ID_X_NAME ? S_SELECTION : S_SELBLUR) :
 		    row == hov && row < r ? S_PANEL | F_HOVER : S_PANEL;
 		scr_fill(x1, ly + i, x2, ly + i, ' ', at);
 		if(row < r)
 			draw_row(row, x1 + 1 + (searching ? 0 : 2), ly + i, x2, at);
 	}
 	if(searching && T.nrows == 0)
-		scr_text(x1 + 1, ly, T.walking ? "Looking..." : "Nothing matches", S_PANEL | F_DIM, x2 + 1);
+		scr_text(x1 + 1, ly, T.walking ? "Looking..." : "Nothing matches", S_PANEL | F_GREY, x2 + 1);
 	if(cm && !over)
 		cm_draw();
 	if(props)

@@ -10,9 +10,12 @@ int scr_cols, scr_rows;
 static int ox, full;
 
 /* The cells change only when what is put differs, and each row keeps the
- * columns that changed since the last flush: the cells are both what is
- * drawn and what is shown, with no second copy to compare. */
-static cell_t *ch;
+ * columns that changed since the last flush.  A cell may change and change
+ * back within a frame (a row filled, then its text written again): what
+ * the terminal shows is kept too (shown), and only the cells that differ
+ * from it are sent. */
+static cell_t *ch, *sch;
+static attr_t *sat;
 static short *lo, *hi;		/* the columns changed in each row */
 static size_t *rowoff;		/* where each row starts */
 static attr_t *at;
@@ -29,6 +32,8 @@ scr_init(int cols, int rows)
 	mem_free(lo);
 	mem_free(rowoff);
 	mem_free(at);
+	mem_free(sch);
+	mem_free(sat);
 	scr_cols = full = cols;
 	ox = 0;
 	scr_rows = rows;
@@ -36,7 +41,9 @@ scr_init(int cols, int rows)
 	rowoff = mem_alloc(rows * sizeof(size_t));
 	ch = mem_alloc(n * sizeof(cell_t));
 	at = mem_alloc(n * sizeof(attr_t));
-	if(!ch || !at || !lo || !rowoff)
+	sch = mem_alloc(n * sizeof(cell_t));
+	sat = mem_alloc(n * sizeof(attr_t));
+	if(!ch || !at || !lo || !rowoff || !sch || !sat)
 		return 0;
 	for(n = 0; n < (size_t)cols * rows; n++) {
 		ch[n] = ' ';
@@ -53,6 +60,10 @@ void
 scr_redraw(void)
 {
 	int y;
+	size_t i, n = (size_t)full * (size_t)scr_rows;
+
+	for(i = 0; sch && i < n; i++)	/* what is shown: unknown, all of it sent */
+		sch[i] = (cell_t)-1;
 
 	for(y = 0; y < scr_rows; y++) {
 		lo[y] = 0;
@@ -264,15 +275,33 @@ scr_flush(void)
 	size_t i;
 
 	for(y = 0; y < scr_rows; y++) {
+		int a, b, e;
+
 		if(lo[y] > hi[y])
 			continue;
-		x = lo[y];
 		i = rowoff[y];
-		if(ch[i + x] == CELL_WIDE && x > 0)
-			x--;	/* from the character itself */
-		term_write(x, y, ch + i + x, at + i + x, hi[y] - x + 1);
+		/* the runs of cells that differ from what is shown (a few the
+		   same between two: one run, as moving there costs as much) */
+		for(x = lo[y]; x <= hi[y]; ) {
+			if(ch[i + x] == sch[i + x] && at[i + x] == sat[i + x]) {
+				x++;
+				continue;
+			}
+			a = x;
+			for(e = b = x; e <= hi[y] && e - b <= 6; e++)
+				if(ch[i + e] != sch[i + e] || at[i + e] != sat[i + e])
+					b = e;
+			if(ch[i + a] == CELL_WIDE && a > 0)
+				a--;	/* from the character itself */
+			if(b + 1 < full && ch[i + b + 1] == CELL_WIDE)
+				b++;	/* a wide one whole */
+			term_write(a, y, ch + i + a, at + i + a, b - a + 1);
+			memcpy(sch + i + a, ch + i + a, (size_t)(b - a + 1) * sizeof(cell_t));
+			memcpy(sat + i + a, at + i + a, (size_t)(b - a + 1) * sizeof(attr_t));
+			x = b + 1;
+		}
 		lo[y] = (short)full;
 		hi[y] = -1;
 	}
-	term_flush();
+	/* sent with the cursor (term_cursor): one frame */
 }

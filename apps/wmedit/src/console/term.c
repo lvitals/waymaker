@@ -285,12 +285,24 @@ utf8(unsigned long c, char *s)
 	return 4;
 }
 
+/* A frame: the cells that changed, then the cursor (term_cursor), sent at
+ * once.  While the cells are written the cursor is hidden (else it is
+ * seen running over the screen to each of them) and the terminal is told
+ * the frame is one (synchronized output: drawn whole, where it knows it). */
+static char framing;		/* cells written: the cursor hidden, the frame open */
+static int cur_x = -1, cur_y = -1, cur_on;	/* the cursor as the terminal has it */
+
 void
 term_write(int x, int y, const cell_t *ch, const attr_t *at, int n)
 {
 	char b[32];
 	int i;
 
+	if(!framing) {
+		emits("\033[?2026h\033[?25l");
+		framing = 1;
+		cur_on = 0;
+	}
 	snprintf(b, sizeof b, "\033[%d;%dH", y + 1, x + 1);
 	emits(b);
 	for(i = 0; i < n; i++) {
@@ -310,12 +322,21 @@ term_cursor(int x, int y, int visible)
 	char b[48];
 
 	if(!visible) {
-		emits("\033[?25l");
-		term_flush();
-		return;
+		if(cur_on || framing)
+			emits("\033[?25l");
+		cur_on = 0;
+	} else if(framing || !cur_on || x != cur_x || y != cur_y) {
+		/* where it goes, shown: only when it moved or the frame hid it
+		   (shown again, a terminal starts its blink over) */
+		snprintf(b, sizeof b, "\033[%d;%dH\033[?25h", y + 1, x + 1);
+		emits(b);
+		cur_x = x;
+		cur_y = y;
+		cur_on = 1;
 	}
-	snprintf(b, sizeof b, "\033[%d;%dH\033[?25h", y + 1, x + 1);
-	emits(b);
+	if(framing)
+		emits("\033[?2026l");
+	framing = 0;
 	term_flush();
 }
 

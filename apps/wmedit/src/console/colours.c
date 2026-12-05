@@ -62,8 +62,11 @@ colours_styles(void)
 	sfg[S_FLOAT] = contrast(sbg[S_FLOAT]);
 	sbg[S_FOCUS] = pal[GREEN];
 	sfg[S_FOCUS] = contrast(pal[GREEN]);
-	sbg[S_PANEL] = pal[WHITE];
-	sfg[S_PANEL] = pal[BLACK];
+	/* the bars over and beside the text (the Explorer, the tabs, Find): a
+	   shade off the text's background, its text the text's, as the
+	   window's theme lays them */
+	sbg[S_PANEL] = colour_blend(bg, fg, colour_light(bg) ? 14 : 15, 16);
+	sfg[S_PANEL] = fg;
 	sbg[S_FAIL] = sbg[S_ALERT] = pal[RED];
 	sfg[S_FAIL] = sfg[S_ALERT] = pal[BRIGHTWHITE];
 	sbg[S_LIST] = colour_blend(pal[BLACK], sbg[S_FLOAT], 1, 4);

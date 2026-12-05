@@ -255,7 +255,7 @@ draw_tabs(int x1, int y, int x2)
 		}
 		x = x1 + tx[i] - scroll + tw[i];
 		if(x >= x1 && x <= x2)
-			scr_put(x, y, G_V, S_PANEL | F_DIM);	/* between them */
+			scr_put(x, y, G_V, S_PANEL | F_GREY);	/* between them */
 		if(i == hover && d->path && drag < 0) {
 			tipx = x1 + tx[i] - scroll;
 			tipy = y + 1;

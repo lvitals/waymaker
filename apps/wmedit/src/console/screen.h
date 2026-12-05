@@ -19,7 +19,7 @@ void scr_fill(int x1, int y1, int x2, int y2, rune c, int at);
 void scr_frame(int x1, int y1, int x2, int y2, int at);
 /* the looks of the cells: (at & keep) | set */
 void scr_attr(int x1, int y1, int x2, int y2, int keep, int set);
-void scr_flush(void);
+void scr_flush(void);	/* the cells that changed, to the terminal: then term_cursor sends them */
 /* columns x1 to x2 of rows y1 to y2 moved k up (k < 0: down): the rows
  * left behind keep what they had, to be drawn again */
 void scr_scroll(int x1, int x2, int y1, int y2, int k);
