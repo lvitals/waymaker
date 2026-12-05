@@ -79,6 +79,21 @@ static const char *iconsDir(void)
 	return NULL;
 }
 
+/* an icon of wmedit's own (data/icons: "dialogs/encoding"), drawn as
+ * shapes where it is painted: NULL if it is not there */
+WMPixmap *icons_own(const char *name, int size)
+{
+	const char *where = iconsDir();
+	char path[PATH_MAX + 80];
+
+	if (where == NULL)
+		return NULL;
+	snprintf(path, sizeof path, "%s/%s.svg", where, name);
+	if (access(path, R_OK) != 0)
+		return NULL;
+	return WMCreateScalableIconPixmap(scr, path, size);
+}
+
 /* word, in any case, one of the words of list (" a b c ") */
 static int inList(const char *list, const char *word)
 {

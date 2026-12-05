@@ -137,5 +137,7 @@ WMButton *prefs_option(int opt);	/* the switch of an option (OPT_*) */
 /* icons.c: the icons of the files, wmedit's own: "files/folder", "langs/c" */
 const char *icons_name(const char *name, int dir, int open);
 WMPixmap *icons_pixmap(const char *name, int dir, int open, int size);	/* NULL: none found */
+/* one of wmedit's own icons ("dialogs/encoding"), sharp at any scale: NULL if none */
+WMPixmap *icons_own(const char *name, int size);
 
 #endif

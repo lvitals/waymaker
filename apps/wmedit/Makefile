@@ -223,7 +223,8 @@ install: wmed wmedit icons
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(BINDIR) $(DESTDIR)$(DATADIR)/applications \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps \
-		$(DESTDIR)$(DATADIR)/waymaker/wmedit/icons/files $(DESTDIR)$(DATADIR)/waymaker/wmedit/icons/langs
+		$(DESTDIR)$(DATADIR)/waymaker/wmedit/icons/files $(DESTDIR)$(DATADIR)/waymaker/wmedit/icons/langs \
+		$(DESTDIR)$(DATADIR)/waymaker/wmedit/icons/dialogs
 	$(CC) $(CFLAGS) $(WINGS_CPPFLAGS) '-DWMEDIT_DATA="$(DATADIR)/waymaker/wmedit"' \
 		-c -o src/wings/icons-installed.o src/wings/icons.c
 	# put beside them, then renamed over them: one being run goes on as it was
@@ -237,6 +238,7 @@ install: wmed wmedit icons
 	rm -f src/wings/icons-installed.o
 	cp data/icons/files/*.svg $(DESTDIR)$(DATADIR)/waymaker/wmedit/icons/files/
 	cp data/icons/langs/*.svg $(DESTDIR)$(DATADIR)/waymaker/wmedit/icons/langs/
+	cp data/icons/dialogs/*.svg $(DESTDIR)$(DATADIR)/waymaker/wmedit/icons/dialogs/
 	cp data/wmedit.desktop $(DESTDIR)$(DATADIR)/applications/
 	cp data/wmedit.svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/
 

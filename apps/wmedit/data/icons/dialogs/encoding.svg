@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<!-- encoding: wmedit's Reopen with and Convert to Encoding, drawn by hand: a page, a letter of one
+     script and one of another, arrows both ways between them -->
+<path d="M13 4H40L54 18V58A2 2 0 0 1 52 60H13A2 2 0 0 1 11 58V6A2 2 0 0 1 13 4Z" fill="#f3f4f6" stroke="#9aa3ad" stroke-width="2" stroke-linejoin="round"/>
+<path d="M40 4V16A2 2 0 0 0 42 18H54" fill="#dfe3e8" stroke="#9aa3ad" stroke-width="2" stroke-linejoin="round"/>
+<path d="M16 41L22 23L28 41M18.5 34.5H25.5" fill="none" stroke="#2f7bea" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M41 21V23.5M33 27H49M36.5 27C38 34 42 38.5 49 41.5M45.5 27C44 34 40 38.5 33 41.5" fill="none" stroke="#e8890c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M19 48H44M40 45L44 48L40 51M46 55H21M25 52L21 55L25 58" fill="none" stroke="#6b7280" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

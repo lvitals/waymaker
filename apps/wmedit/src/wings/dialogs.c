@@ -391,7 +391,8 @@ static void encOpen(int kind)
 	{	/* the header of a panel: its icon and its title, as an alert has them */
 		WMBox *head = WMCreateRowBox(box);
 		WMLabel *icon = WMCreateLabel(head), *title = WMCreateLabel(head);
-		WMPixmap *pix = WMCreateScalableIconPixmap(scr, "preferences-desktop-locale", WMPanelIconSize);
+		/* wmedit's own: a page, a letter of one script and of another, arrows between */
+		WMPixmap *pix = icons_own("dialogs/encoding", WMPanelIconSize);
 		WMFont *bold = WMBoldSystemFontOfSize(scr, WMPanelTitlePixels);
 
 		WMSetBoxSpacing(head, WMLargeSpacing);
