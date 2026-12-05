@@ -22,15 +22,75 @@ The volume/brightness OSD is Waymaker's own, drawn by libwings.
 
 ```
 make
-sudo make install PREFIX=/usr          # /usr: GDM and SDDM list the Waymaker session
-sudo make uninstall PREFIX=/usr
+sudo make install PREFIX=/usr          # display managers such as GDM and SDDM list the session too
+sudo make uninstall PREFIX=/usr        # the same PREFIX (and SYSCONFDIR) as make install
 ```
 
-`make install` puts `waymaker` and its session file
-(`share/wayland-sessions/waymaker.desktop`), `wterm` with its `.desktop` file
-and icons, and libwings — the widget toolkit of Waymaker — as `libwings.so`
-(one copy in memory for every program) and `libwings.a`, its headers (`WINGs/WINGs.h`, `WUtil.h`, `WDesktop.h`, `WBackend.h`,
-`wraster.h`) and `libwings.pc`. `make uninstall` removes all of it.
+Without `PREFIX`, the installation goes to `/usr/local`. wdm, Waymaker's
+login screen, still offers the session; only other display managers, which
+read `/usr/share/wayland-sessions`, do not list it, and polkit (as most
+systems build it) reads its actions only from `/usr/share`. On the BSDs use
+`doas` (or `su`) where there is no `sudo`.
+
+`make install` puts the login screen's service for the service manager it
+finds (systemd, OpenRC, runit, or the rc.d of FreeBSD, DragonFly, NetBSD and
+OpenBSD; `INIT=` chooses one) and says how to enable it:
+
+| Service manager | Enable wdm |
+|---|---|
+| systemd | `systemctl disable display-manager; systemctl enable wdm` |
+| OpenRC | `rc-update add wdm default` |
+| runit | `ln -s /etc/sv/wdm /var/service/` |
+| FreeBSD, DragonFly | `sysrc wdm_enable=YES seatd_enable=YES dbus_enable=YES` |
+| NetBSD | `wdm=YES` in `/etc/rc.conf` |
+| OpenBSD | `rcctl enable wdm` |
+
+See [apps/wdm/](apps/wdm/README.md) for the details.
+
+**Where each thing goes.** The programs, the library and their data go
+under `PREFIX`: `bin`, `sbin` (wdm), `libexec` (wdm-greeter, wmpowerd, the
+portals), `lib` (libwings, the systemd units, sysusers.d), `share`. What the
+system reads from its configuration directory goes where it reads it,
+whatever `PREFIX` is (a `PREFIX/etc` such as `/usr/local/etc` is read by
+none of them on Linux):
+
+| Where | What | Read by |
+|---|---|---|
+| `/etc/pam.d` (`PAMDIR`) | `wdm-*` | PAM, when wdm logs someone in |
+| the bus' `system.d` (`BUSPOLICYDIR`) | `org.waymaker.PowerProfiles.conf` | the system bus (wmpowerd) |
+| `SYSCONFDIR` (`/etc`) | `xdg/autostart/wmpolkit.desktop`, `wmsecrets.desktop` | the session, at login |
+| `SYSCONFDIR` (`/etc`) | `xdg/menus/waymaker-applications.menu` | the applications menu |
+| `SYSCONFDIR` (`/etc`) | `xdg/waymaker/WDM` | wdm's settings |
+| `SYSCONFDIR` (`/etc`) | `init.d/wdm` (OpenRC), `sv/wdm` (runit), `rc.d/wdm` (NetBSD, OpenBSD) | the service manager |
+
+The bus' `system.d` is the one its own `system.conf` names: `/etc/dbus-1`
+on Linux and OpenBSD, `/usr/local/etc/dbus-1` with the ports of FreeBSD and
+DragonFly, `/usr/pkg/etc/dbus-1` with pkgsrc. On FreeBSD and DragonFly, wdm's
+rc.d script goes in `PREFIX/etc/rc.d`, which rc reads only when it is in
+`local_startup` (`/usr/local/etc/rc.d` is, by default): `make install` says
+so when it is not.
+
+The PAM files and `WDM` are the administrator's: `make install` does not
+write over them, and `make uninstall` leaves them. The others are shared by
+the installations in `/usr` and `/usr/local`: `make uninstall` keeps them
+while the other one is still there. `DESTDIR` stages everything, as
+packages do: `make install PREFIX=/usr DESTDIR=/tmp/pkg`.
+
+**With a package installed.** When `PREFIX`'s `waymaker` belongs to a
+package of the system (pacman, dpkg and rpm are asked), `make install`
+refuses: it would write over the package's files, which the package manager
+then believes are its own, and its next update would write over these.
+Either remove the package first and install with `make`, install in another
+`PREFIX` (`make install PREFIX=/usr/local`), or keep the package and update
+it through the package manager. `make install OVER_PACKAGE=1` installs over
+it anyway.
+
+**Undoing an installation made over a package.** `make uninstall` with the
+package's `PREFIX` removes what `make install` put, the package's files
+included; installing the package again with its package manager then puts
+those back as it had them. The package manager's check (`pacman -Qkk`,
+`dpkg --verify`, `rpm -V`) lists the files that are still not as it
+installed them.
 
 To update, `make` and `sudo make install` again: nothing needs to be closed.
 Each program is put beside the one installed and renamed over it, so those

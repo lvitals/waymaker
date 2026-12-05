@@ -325,7 +325,8 @@ uninstall:
 		$(DESTDIR)$(PREFIX)/include/WINGs/WINGs.h $(DESTDIR)$(PREFIX)/include/WINGs/WBackend.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WDesktop.h $(DESTDIR)$(PREFIX)/include/WINGs/WEffects.h $(DESTDIR)$(PREFIX)/include/WINGs/WDock.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WCanvas.h $(DESTDIR)$(PREFIX)/include/WINGs/WDockApp.h \
-		$(DESTDIR)$(PREFIX)/include/WINGs/WCmdRun.h
+		$(DESTDIR)$(PREFIX)/include/WINGs/WCmdRun.h $(DESTDIR)$(PREFIX)/include/WINGs/WVirtualKeyboard.h \
+		$(DESTDIR)$(PREFIX)/include/WINGs/WAccessibility.h $(DESTDIR)$(PREFIX)/include/WINGs/WAccounts.h
 	rm -rf $(DESTDIR)$(PREFIX)/share/fonts/waymaker
 	-rmdir $(DESTDIR)$(PREFIX)/include/WINGs 2>/dev/null
 

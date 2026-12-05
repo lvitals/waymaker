@@ -20,7 +20,10 @@ CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
 LDFLAGS =
 LIBS = -lm
 PREFIX = /usr/local
+# the session starts it from /etc/xdg/autostart, whatever PREFIX is
 SYSCONFDIR = /etc
+# the other installations that share the files of SYSCONFDIR (uninstall keeps them for those)
+OTHER_PREFIXES = /usr /usr/local
 WINGS = ../../libwings
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
 # here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
@@ -74,8 +77,12 @@ install: wmpolkit
 	sed -e 's|@BINDIR@|$(PREFIX)/bin|g' data/wmpolkit.service > $(DESTDIR)$(PREFIX)/lib/systemd/user/wmpolkit.service
 
 uninstall:
-	rm -f $(DESTDIR)$(PREFIX)/bin/wmpolkit $(DESTDIR)$(SYSCONFDIR)/xdg/autostart/wmpolkit.desktop \
-		$(DESTDIR)$(PREFIX)/lib/systemd/user/wmpolkit.service
+	rm -f $(DESTDIR)$(PREFIX)/bin/wmpolkit $(DESTDIR)$(PREFIX)/lib/systemd/user/wmpolkit.service
+	# SYSCONFDIR's file is shared with an installation in another PREFIX: kept while it is there
+	@other=; [ -n "$(DESTDIR)" ] || for p in $(OTHER_PREFIXES); do \
+		[ "$$p" = "$(PREFIX)" ] || [ ! -e "$$p/bin/wmpolkit" ] || other=$$p; done; \
+	if [ -n "$$other" ]; then echo "wmpolkit: $(SYSCONFDIR)/xdg/autostart/wmpolkit.desktop kept, for $$other"; \
+	else rm -f $(DESTDIR)$(SYSCONFDIR)/xdg/autostart/wmpolkit.desktop; fi
 
 clean:
 	rm -f wmpolkit $(OBJS) catalog.c

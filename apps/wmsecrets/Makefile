@@ -21,7 +21,10 @@ CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
 LDFLAGS =
 LIBS = -lsodium -lm
 PREFIX = /usr/local
+# the session starts it from /etc/xdg/autostart, whatever PREFIX is
 SYSCONFDIR = /etc
+# the other installations that share the files of SYSCONFDIR (uninstall keeps them for those)
+OTHER_PREFIXES = /usr /usr/local
 WINGS = ../../libwings
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
 # here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
@@ -95,8 +98,13 @@ install: wmsecrets
 	cp data/wmsecrets.1 $(DESTDIR)$(PREFIX)/share/man/man1/wmsecrets.1
 
 uninstall:
-	rm -f $(DESTDIR)$(PREFIX)/bin/wmsecrets $(DESTDIR)$(SYSCONFDIR)/xdg/autostart/wmsecrets.desktop \
+	rm -f $(DESTDIR)$(PREFIX)/bin/wmsecrets \
 		$(DESTDIR)$(PREFIX)/lib/systemd/user/wmsecrets.service $(DESTDIR)$(PREFIX)/share/man/man1/wmsecrets.1
+	# SYSCONFDIR's file is shared with an installation in another PREFIX: kept while it is there
+	@other=; [ -n "$(DESTDIR)" ] || for p in $(OTHER_PREFIXES); do \
+		[ "$$p" = "$(PREFIX)" ] || [ ! -e "$$p/bin/wmsecrets" ] || other=$$p; done; \
+	if [ -n "$$other" ]; then echo "wmsecrets: $(SYSCONFDIR)/xdg/autostart/wmsecrets.desktop kept, for $$other"; \
+	else rm -f $(DESTDIR)$(SYSCONFDIR)/xdg/autostart/wmsecrets.desktop; fi
 
 clean:
 	rm -f wmsecrets $(OBJS) catalog.c $(TESTS) tests/*.o

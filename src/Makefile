@@ -21,8 +21,11 @@ CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wno-unused-parameter
 LDFLAGS =
 PREFIX = /usr/local
 DATADIR = $(PREFIX)/share
-# the applications menu goes where XDG_CONFIG_DIRS looks first (/etc/xdg)
+# the applications menu goes where XDG_CONFIG_DIRS looks first (/etc/xdg), whatever
+# PREFIX is: $(PREFIX)/etc/xdg is read by nothing
 SYSCONFDIR = /etc
+# the other installations that share the files of SYSCONFDIR (uninstall keeps them for those)
+OTHER_PREFIXES = /usr /usr/local
 WLR_CFLAGS = -DWLR_USE_UNSTABLE -I/usr/include/wlroots-0.20 -I/usr/include/pixman-1 \
 	-I/usr/include/libdrm
 WLR_LIBS = -lwlroots-0.20 -lwayland-server -lwayland-client -lxkbcommon -linput -ldrm -lxcb
@@ -111,8 +114,12 @@ uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/waymaker $(DESTDIR)$(DATADIR)/wayland-sessions/waymaker.desktop \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/waymaker.svg
 	rm -rf $(DESTDIR)$(DATADIR)/waymaker/Backgrounds
-	rm -f $(DESTDIR)$(SYSCONFDIR)/xdg/menus/waymaker-applications.menu
 	rm -f $(DESTDIR)$(DATADIR)/xdg-desktop-portal/waymaker-portals.conf
+	# SYSCONFDIR's file is shared with an installation in another PREFIX: kept while it is there
+	@other=; [ -n "$(DESTDIR)" ] || for p in $(OTHER_PREFIXES); do \
+		[ "$$p" = "$(PREFIX)" ] || [ ! -e "$$p/bin/waymaker" ] || other=$$p; done; \
+	if [ -n "$$other" ]; then echo "waymaker: $(SYSCONFDIR)/xdg/menus/waymaker-applications.menu kept, for $$other"; \
+	else rm -f $(DESTDIR)$(SYSCONFDIR)/xdg/menus/waymaker-applications.menu; fi
 
 clean:
 	rm -f waymaker $(OBJS) catalog.c tests/test_frames tests/test_frames.o tests/test_session tests/test_session.o tests/wlglobals

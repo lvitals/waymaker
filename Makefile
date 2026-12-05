@@ -15,18 +15,32 @@
 #                   Waymaker as a window of the current desktop
 #                   (GNOME, KDE...) with a wterm inside
 #   make debug      Waymaker alone (no login screen) under gdb, with the wlroots debug log
-#   make install PREFIX=/usr/local   waymaker, its session file, wterm, libwings
+#   make install    everything, in PREFIX (default /usr/local) and SYSCONFDIR (default /etc)
 #                   (nothing needs to be closed: the programs being run are replaced, and go on as they were)
 #   make outdated   the programs being run that were replaced, how each is renewed
-#   make uninstall PREFIX=/usr/local
+#   make uninstall  the same PREFIX and SYSCONFDIR as install
+#
+# Where it goes: programs, libraries and data under PREFIX (bin, sbin, lib,
+# libexec, share); what the system reads from its configuration directory
+# where it reads it, whatever PREFIX is: PAM in /etc/pam.d (PAMDIR), the
+# system bus' policy in the system.d its system.conf names (BUSPOLICYDIR:
+# /etc/dbus-1 on Linux, /usr/local/etc/dbus-1 on FreeBSD), and under
+# SYSCONFDIR the XDG autostart and menu (xdg/), the login screen's settings
+# (xdg/waymaker/WDM), the OpenRC/runit/NetBSD/OpenBSD services. DESTDIR stages it all.
 #   (display managers such as GDM and SDDM read /usr/share/wayland-sessions:
-#    PREFIX=/usr puts Waymaker in their session list)
+#    PREFIX=/usr puts Waymaker in their session list; so does wdm for any PREFIX)
+# A PREFIX whose files belong to a package (pacman, dpkg, rpm) is refused:
+# remove the package first, or install it elsewhere (OVER_PACKAGE=1 forces it).
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 .POSIX:
 
 PREFIX = /usr/local
+# what the system reads only from /etc: not under PREFIX (see above)
+SYSCONFDIR = /etc
+# make install over the files of a package: OVER_PACKAGE=1
+OVER_PACKAGE =
 GDB = gdb
 # arguments of waymaker for make run, e.g. make run WAYMAKER_ARGS="--size 1600x900 --outputs 2"
 WAYMAKER_ARGS =
@@ -76,24 +90,40 @@ debug: all
 		XDG_DATA_DIRS="$$PWD/../themes/share:$$PWD/data:$$PWD/../apps/portal/run:$$PWD/../apps/wmfiles/run:$$PWD/../apps/WPrefs/data:$$PWD/../apps/dockapps/data:$${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 		$(GDB) -ex run --args ./waymaker --debug $(WAYMAKER_ARGS) -s wterm
 
-install:
-	cd libwings && $(MAKE) install PREFIX=$(PREFIX)
-	cd apps/wterm && $(MAKE) install PREFIX=$(PREFIX)
-	cd apps/WPrefs && $(MAKE) install PREFIX=$(PREFIX)
-	cd apps/dockapps && $(MAKE) install PREFIX=$(PREFIX)
-	cd apps/portal && $(MAKE) install PREFIX=$(PREFIX)
-	cd apps/wmshot && $(MAKE) install PREFIX=$(PREFIX)
-	cd apps/wmcast && $(MAKE) install PREFIX=$(PREFIX)
-	cd apps/wdm && $(MAKE) install PREFIX=$(PREFIX)
-	cd apps/wmpolkit && $(MAKE) install PREFIX=$(PREFIX)
-	cd apps/wmsecrets && $(MAKE) install PREFIX=$(PREFIX)
-	cd apps/wmfiles && $(MAKE) install PREFIX=$(PREFIX)
-	cd apps/wmedit && $(MAKE) install PREFIX=$(PREFIX)
-	cd src && $(MAKE) install PREFIX=$(PREFIX)
-	cd themes && $(MAKE) install PREFIX=$(PREFIX)
+install: check-package
+	cd libwings && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wterm && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/WPrefs && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/dockapps && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/portal && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmshot && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmcast && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wdm && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmpolkit && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmsecrets && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmfiles && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmedit && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd src && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd themes && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	@if [ -z "$(DESTDIR)" ]; then $(MAKE) -s outdated PREFIX=$(PREFIX); fi
 	# the last: where another power profiles service is in the way, it says so and all the rest is installed
-	cd apps/wmpowerd && $(MAKE) install PREFIX=$(PREFIX)
+	cd apps/wmpowerd && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+
+# PREFIX's waymaker belongs to a package of the system: install would write over its files
+# (the package manager then thinks they are its own, and its next update writes over these)
+check-package:
+	@f=$(PREFIX)/bin/waymaker; owner=; \
+	if [ -z "$(DESTDIR)" ] && [ -z "$(OVER_PACKAGE)" ] && [ -e "$$f" ]; then \
+		if command -v pacman >/dev/null 2>&1; then owner=`pacman -Qqo "$$f" 2>/dev/null`; \
+		elif command -v dpkg >/dev/null 2>&1; then owner=`dpkg -S "$$f" 2>/dev/null | cut -d: -f1`; \
+		elif command -v rpm >/dev/null 2>&1; then owner=`rpm -qf "$$f" 2>/dev/null` || owner=; fi; \
+	fi; \
+	if [ -n "$$owner" ]; then \
+		echo "$$f belongs to the package $$owner: make install would write over its files."; \
+		echo "Remove the package first (pacman -R $$owner, apt remove $$owner...), or install in"; \
+		echo "another PREFIX (make install PREFIX=/usr/local), or force it: make install OVER_PACKAGE=1"; \
+		exit 1; \
+	fi
 
 # the programs of Waymaker being run that were replaced since they began (Linux: /proc tells), how each is renewed
 outdated:
@@ -116,20 +146,21 @@ outdated:
 	if [ -z "$$found" ]; then echo "No program of Waymaker running is out of date."; fi
 
 uninstall:
-	cd libwings && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd apps/wterm && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd apps/WPrefs && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd apps/dockapps && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd apps/portal && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd apps/wmshot && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd apps/wmcast && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd apps/wdm && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd apps/wmpolkit && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd apps/wmsecrets && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd apps/wmfiles && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd apps/wmpowerd && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd src && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd themes && $(MAKE) uninstall PREFIX=$(PREFIX)
+	cd libwings && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wterm && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/WPrefs && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/dockapps && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/portal && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmshot && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmcast && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wdm && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmpolkit && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmsecrets && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmfiles && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmedit && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmpowerd && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd src && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd themes && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 
 clean:
 	cd libwings && $(MAKE) clean
@@ -143,8 +174,9 @@ clean:
 	cd apps/wmpolkit && $(MAKE) clean
 	cd apps/wmsecrets && $(MAKE) clean
 	cd apps/wmfiles && $(MAKE) clean
+	cd apps/wmedit && $(MAKE) clean
 	cd apps/wmpowerd && $(MAKE) clean
 	cd src && $(MAKE) clean
 	cd themes && $(MAKE) clean
 
-.PHONY: all test check run debug install outdated uninstall clean
+.PHONY: all test check run debug install check-package outdated uninstall clean

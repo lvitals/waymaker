@@ -97,7 +97,9 @@
  * not as if the account were wrong: it signs in at the real screen.
  */
 #define NESTED_ONLY_YOU "This test login screen runs without administrator rights: only your account signs in here. The system's other accounts sign in at the computer's login screen."	/* translated by the login screen */
-#define PAM_DIR "/etc/pam.d"
+#ifndef WDM_PAM_DIR
+#define WDM_PAM_DIR "/etc/pam.d"	/* PAMDIR of the Makefile */
+#endif
 
 int wdm_debugging;
 static int useSyslog;	/* --syslog: the rc scripts of the BSDs and OpenRC, which keep no journal */
@@ -968,7 +970,7 @@ static const char *serviceFor(const char *method)
 /* the PAM service of a nested test: ours when installed, else the system's login */
 static const char *nestedService(void)
 {
-	char *path = wstrprintf("%s/%s", PAM_DIR, WDM_SERVICE_PASSWORD);
+	char *path = wstrprintf("%s/%s", WDM_PAM_DIR, WDM_SERVICE_PASSWORD);
 	int ours = access(path, R_OK) == 0;
 
 	wfree(path);

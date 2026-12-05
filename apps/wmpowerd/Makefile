@@ -13,8 +13,9 @@
 #
 # Installed: the program in $(LIBEXECDIR); the D-Bus activation of both
 # names of the interface ($(DATADIR)/dbus-1/system-services), the bus'
-# policy that lets root own them ($(SYSCONFDIR)/dbus-1/system.d: the
-# system bus reads no policy from under PREFIX), polkit's
+# policy that lets root own them (the system.d that the bus' own system.conf
+# names: /etc/dbus-1 on Linux, /usr/local/etc/dbus-1 with FreeBSD's ports,
+# /usr/pkg/etc/dbus-1 with pkgsrc, whatever PREFIX is; or BUSPOLICYDIR), polkit's
 # actions ($(DATADIR)/polkit-1/actions) and the systemd unit
 # ($(PREFIX)/lib/systemd/system). Where systemd does not run, the bus
 # starts the program itself when it is first asked.
@@ -35,8 +36,13 @@ LIBS = -lm
 PREFIX = /usr/local
 LIBEXECDIR = $(PREFIX)/libexec
 DATADIR = $(PREFIX)/share
-SYSCONFDIR = /etc
 SYSTEMDDIR = $(PREFIX)/lib/systemd/system
+# the bus' policy: where the system bus reads it, whatever PREFIX is (see BUS_POLICY_DIR)
+SYSCONFDIR = /etc
+# empty: the absolute <includedir> of the bus' system.conf, else $(SYSCONFDIR)/dbus-1/system.d
+BUSPOLICYDIR =
+# the other installations that share the files of SYSCONFDIR (uninstall keeps them for those)
+OTHER_PREFIXES = /usr /usr/local
 STATEDIR = /var/lib/wmpowerd
 VERSION = 0.1
 WINGS = ../../libwings
@@ -51,6 +57,13 @@ BUS_POLICY = org.waymaker.PowerProfiles.conf
 POLKIT_POLICY = org.waymaker.powerprofiles.policy
 TESTS = tests/test_wmpowerd tests/test_service
 TEST_TOOLS = tests/fakesysctl
+# sets d to the directory of the bus' policies: the system bus' own system.conf names it
+BUS_POLICY_DIR = d="$(BUSPOLICYDIR)"; \
+	if [ -z "$$d" ]; then for c in /usr/share /usr/local/share /usr/pkg/share /etc /usr/local/etc /usr/pkg/etc; do \
+		[ -f $$c/dbus-1/system.conf ] || continue; \
+		d=`sed -n 's|.*<includedir>\(/[^<]*/system\.d\)</includedir>.*|\1|p' $$c/dbus-1/system.conf | sed -n 1p`; \
+		[ -n "$$d" ] || d=$$c/dbus-1/system.d; break; done; fi; \
+	[ -n "$$d" ] || d=$(SYSCONFDIR)/dbus-1/system.d
 
 all: wmpowerd
 
@@ -103,21 +116,27 @@ install: wmpowerd
 		done; \
 	done
 	mkdir -p $(DESTDIR)$(LIBEXECDIR) $(DESTDIR)$(DATADIR)/dbus-1/system-services \
-		$(DESTDIR)$(SYSCONFDIR)/dbus-1/system.d $(DESTDIR)$(DATADIR)/polkit-1/actions $(DESTDIR)$(SYSTEMDDIR)
+		$(DESTDIR)$(DATADIR)/polkit-1/actions $(DESTDIR)$(SYSTEMDDIR)
 	rm -f $(DESTDIR)$(LIBEXECDIR)/wmpowerd
 	cp wmpowerd $(DESTDIR)$(LIBEXECDIR)/wmpowerd
 	chmod 755 $(DESTDIR)$(LIBEXECDIR)/wmpowerd
 	for s in $(SERVICES); do \
 		sed 's|@LIBEXECDIR@|$(LIBEXECDIR)|' data/$$s.in > $(DESTDIR)$(DATADIR)/dbus-1/system-services/$$s; \
 	done
-	cp data/$(BUS_POLICY) $(DESTDIR)$(SYSCONFDIR)/dbus-1/system.d/$(BUS_POLICY)
+	@$(BUS_POLICY_DIR); echo "cp data/$(BUS_POLICY) $(DESTDIR)$$d/$(BUS_POLICY)"; \
+	mkdir -p $(DESTDIR)$$d && cp data/$(BUS_POLICY) $(DESTDIR)$$d/$(BUS_POLICY)
 	cp data/$(POLKIT_POLICY) $(DESTDIR)$(DATADIR)/polkit-1/actions/$(POLKIT_POLICY)
 	sed 's|@LIBEXECDIR@|$(LIBEXECDIR)|' data/wmpowerd.service.in > $(DESTDIR)$(SYSTEMDDIR)/wmpowerd.service
 
 uninstall:
-	rm -f $(DESTDIR)$(LIBEXECDIR)/wmpowerd $(DESTDIR)$(SYSCONFDIR)/dbus-1/system.d/$(BUS_POLICY) \
+	rm -f $(DESTDIR)$(LIBEXECDIR)/wmpowerd \
 		$(DESTDIR)$(DATADIR)/polkit-1/actions/$(POLKIT_POLICY) $(DESTDIR)$(SYSTEMDDIR)/wmpowerd.service
 	for s in $(SERVICES); do rm -f $(DESTDIR)$(DATADIR)/dbus-1/system-services/$$s; done
+	# the bus' policy is shared with an installation in another PREFIX: kept while it is there
+	@$(BUS_POLICY_DIR); other=; [ -n "$(DESTDIR)" ] || for p in $(OTHER_PREFIXES); do \
+		[ "$$p" = "$(PREFIX)" ] || [ ! -e "$$p/libexec/wmpowerd" ] || other=$$p; done; \
+	if [ -n "$$other" ]; then echo "wmpowerd: $$d/$(BUS_POLICY) kept, for $$other"; \
+	else rm -f $(DESTDIR)$$d/$(BUS_POLICY); fi
 
 clean:
 	rm -f wmpowerd $(OBJS) $(TESTS) $(TEST_TOOLS) tests/*.o

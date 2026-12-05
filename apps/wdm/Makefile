@@ -31,10 +31,15 @@ LIBS = -lm
 # dlopen: in libc on glibc 2.34 and later, musl and the BSDs; older glibc wants -ldl
 DL_LIBS =
 PREFIX = /usr/local
+# the init scripts and the settings (xdg/waymaker/WDM) are read from /etc, whatever PREFIX is
 SYSCONFDIR = /etc
+# the other installations that share the files of SYSCONFDIR (uninstall keeps them for those)
+OTHER_PREFIXES = /usr /usr/local
 LIBEXECDIR = $(PREFIX)/libexec
 SBINDIR = $(PREFIX)/sbin
-PAMDIR = $(SYSCONFDIR)/pam.d
+# PAM reads /etc/pam.d on every system (Linux-PAM, OpenPAM), whatever PREFIX and SYSCONFDIR
+# are: $(PREFIX)/etc/pam.d is read by no Linux PAM nor NetBSD's (wdm could log no one in)
+PAMDIR = /etc/pam.d
 WINGS = ../../libwings
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
 # here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
@@ -47,7 +52,7 @@ INIT =
 GREETER_USER = wdm
 GREETER_COMMENT = Waymaker login screen
 
-DIRS = -DWDM_LIBEXEC_DIR=\"$(LIBEXECDIR)\"
+DIRS = -DWDM_LIBEXEC_DIR=\"$(LIBEXECDIR)\" -DWDM_PAM_DIR=\"$(PAMDIR)\"
 CPPFLAGS_ALL = -I$(WINGS)/include -I$(WINGS)/src -I$(WINGS)/tests $(DIRS) $(CPPFLAGS)
 
 COMMON_OBJS = config.o sessions.o proto.o keyboard.o
@@ -196,11 +201,17 @@ install-user-linux:
 		useradd -r -d /var/lib/wdm -s /sbin/nologin -c "$(GREETER_COMMENT)" $(GREETER_USER); \
 		for g in video seat; do getent group $$g >/dev/null && usermod -a -G $$g $(GREETER_USER); done; true; fi
 
-# FreeBSD and DragonFly: rc.d of the packages' prefix; seatd's group video
+# FreeBSD and DragonFly: rc.d of the packages' prefix; seatd's group video.
+# rc starts only the scripts of local_startup's directories (/usr/local/etc/rc.d by default)
 install-freebsd: install-pam-openpam
 	mkdir -p $(DESTDIR)$(PREFIX)/etc/rc.d
 	sed -e 's|@SBINDIR@|$(SBINDIR)|g' data/rc.d/freebsd > $(DESTDIR)$(PREFIX)/etc/rc.d/wdm
 	chmod 755 $(DESTDIR)$(PREFIX)/etc/rc.d/wdm
+	@if [ -z "$(DESTDIR)" ] && command -v sysrc >/dev/null 2>&1; then \
+		case " `sysrc -n local_startup 2>/dev/null` " in \
+		*" $(PREFIX)/etc/rc.d "*) ;; \
+		*) echo "wdm: rc does not read $(PREFIX)/etc/rc.d: sysrc local_startup+=\" $(PREFIX)/etc/rc.d\"" ;; \
+		esac; fi
 	if [ -z "$(DESTDIR)" ] && [ "`id -u`" = 0 ] && ! id $(GREETER_USER) >/dev/null 2>&1; then \
 		pw useradd $(GREETER_USER) -d /var/db/wdm -s /usr/sbin/nologin -c "$(GREETER_COMMENT)"; \
 		pw groupshow video >/dev/null 2>&1 && pw groupmod video -m $(GREETER_USER); true; fi
@@ -229,8 +240,12 @@ uninstall:
 		$(DESTDIR)$(PREFIX)/share/polkit-1/actions/org.waymaker.wdm.policy \
 		$(DESTDIR)$(PREFIX)/share/polkit-1/rules.d/50-wdm.rules $(DESTDIR)$(PREFIX)/share/man/man8/wdm.8 \
 		$(DESTDIR)$(PREFIX)/lib/systemd/system/wdm.service $(DESTDIR)$(PREFIX)/lib/sysusers.d/wdm.conf \
-		$(DESTDIR)$(SYSCONFDIR)/init.d/wdm $(DESTDIR)$(SYSCONFDIR)/sv/wdm/run \
-		$(DESTDIR)$(PREFIX)/etc/rc.d/wdm $(DESTDIR)$(SYSCONFDIR)/rc.d/wdm
+		$(DESTDIR)$(PREFIX)/etc/rc.d/wdm
+	# SYSCONFDIR's services are shared with an installation in another PREFIX: kept while it is there
+	@other=; [ -n "$(DESTDIR)" ] || for p in $(OTHER_PREFIXES); do \
+		[ "$$p" = "$(PREFIX)" ] || { [ ! -e "$$p/sbin/wdm" ] && [ ! -e "$$p/bin/wdm" ]; } || other=$$p; done; \
+	if [ -n "$$other" ]; then echo "wdm: the services in $(SYSCONFDIR) kept, for $$other"; \
+	else rm -f $(DESTDIR)$(SYSCONFDIR)/init.d/wdm $(DESTDIR)$(SYSCONFDIR)/sv/wdm/run $(DESTDIR)$(SYSCONFDIR)/rc.d/wdm; fi
 
 clean:
 	rm -f wdm wdm-greeter wdm-config *.o catalog.c $(TESTS) tests/*.o tests/*.png
