@@ -145,6 +145,10 @@ static unsigned signature(void)
 
 		if (n == NULL)
 			continue;
+		if (S.query[0]) {	/* found by the search: kept until it is looked for again */
+			h = (h ^ (unsigned)(uintptr_t)n) * 16777619u;
+			continue;
+		}
 		h = (h ^ (unsigned)(n->depth * 4 + n->dir * 2 + n->open)) * 16777619u;
 		for (s = n->name; *s; s++)
 			h = (h ^ (unsigned char)*s) * 16777619u;
@@ -206,8 +210,10 @@ static void fill(void)
 	r = S.sel[0] ? rowOf(S.sel) : -1;
 	if (r >= 0)
 		selectRow(r);
-	else if (S.query[0] && S.listed > 0)
-		selectRow(0);	/* the best match */
+	else if (S.query[0] && S.listed > 0) {
+		selectRow(0);	/* the best match: still, as more is found, until one is chosen */
+		S.sel[0] = 0;
+	}
 	placeTools();
 }
 
@@ -405,6 +411,22 @@ static void activate(int r)
 	if (doc_open(path))	/* an error is said */
 		focusEditor();
 	app_update();
+}
+
+/* the file of row r opened, the focus left in the tree: to go on choosing */
+static void openKeeping(int r)
+{
+	struct tnode *n = nodeAt(r);
+	char path[PATH_MAX_ + 2];
+
+	if (n == NULL || n->dir)
+		return;
+	tree_path(n, path);
+	strcpy(S.sel, path);
+	strcpy(S.followed, path);	/* shown already */
+	doc_open(path);	/* an error is said */
+	app_update();
+	WMSetFocusToWidget(S.list);
 }
 
 static void why(const char *what, const char *reason, const char *path)
@@ -874,6 +896,56 @@ static void listButton(WMEvent *e, void *data)
 		popUpMenu(WMGetListRowAtY(S.list, e->y), e->x_root, e->y_root);
 }
 
+/* the row chosen by a key (none chosen: the first); above the first in
+ * a search, back to it */
+static void moveBy(int key, int r)
+{
+	int page = visibleRows() > 1 ? visibleRows() - 1 : 1, to, n;
+
+	if (S.listed <= 0)
+		return;
+	switch (key) {
+	case WK_Up:
+	case WK_KP_Up:
+		if (r <= 0 && S.query[0]) {
+			WMSetFocusToWidget(S.search);
+			return;
+		}
+		to = r - 1;
+		break;
+	case WK_Down:
+	case WK_KP_Down:
+		to = r + 1;
+		break;
+	case WK_Page_Up:
+	case WK_KP_Page_Up:
+		to = r - page;
+		break;
+	case WK_Page_Down:
+	case WK_KP_Page_Down:
+		to = r + page;
+		break;
+	case WK_Home:
+	case WK_KP_Home:
+		to = 0;
+		break;
+	default:
+		to = S.listed - 1;
+		break;
+	}
+	if (r < 0)
+		to = 0;
+	to = to < 0 ? 0 : to >= S.listed ? S.listed - 1 : to;
+	WMSelectListItem(S.list, to);
+	rowPath(to, S.sel);
+	/* out of sight: scrolled just to it */
+	n = visibleRows();
+	if (to < WMGetListPosition(S.list))
+		WMSetListPosition(S.list, to);
+	else if (to >= WMGetListPosition(S.list) + n)
+		WMSetListPosition(S.list, to - n + 1);
+}
+
 /* the keys of the tree, before the window's shortcuts: 1 if one of them */
 int sidebar_key(WMEvent *e)
 {
@@ -888,8 +960,28 @@ int sidebar_key(WMEvent *e)
 	shift = (e->state & ShiftMask) != 0;
 	alt = (e->state & Mod1Mask) != 0;
 	switch (e->keysym) {
+	case WK_Up:	/* moved by the tree, not the list: its action would open the row */
+	case WK_KP_Up:
+	case WK_Down:
+	case WK_KP_Down:
+	case WK_Page_Up:
+	case WK_KP_Page_Up:
+	case WK_Page_Down:
+	case WK_KP_Page_Down:
+	case WK_Home:
+	case WK_KP_Home:
+	case WK_End:
+	case WK_KP_End:
+		if (ctrl || alt)
+			return 0;
+		moveBy(e->keysym, r);
+		return 1;
 	case WK_Right:
 	case WK_KP_Right:
+		if (n && !n->dir) {	/* a file: opened, the keys still the tree's */
+			openKeeping(r);
+			return 1;
+		}
 		if (r == 0 && !S.query[0]) {
 			if (S.rootClosed)
 				activate(0);
@@ -906,6 +998,10 @@ int sidebar_key(WMEvent *e)
 		return 1;
 	case WK_Left:
 	case WK_KP_Left:
+		if (S.query[0]) {	/* back to the search */
+			WMSetFocusToWidget(S.search);
+			return 1;
+		}
 		if (r == 0 && !S.query[0] && !S.rootClosed)
 			activate(0);
 		if (n && !S.query[0]) {

@@ -14,6 +14,7 @@
 #include "../lang/lang.h"
 
 #define FOUND_MAX	300000	/* the search: the most entries found */
+#define SEARCH_ROWS	1000	/* the search: the most rows, the best */
 
 /* --- the nodes ----------------------------------------------------------- */
 
@@ -313,6 +314,7 @@ search_free(struct tree *t)
 	t->qhead = t->qn = 0;
 	t->walking = t->full = 0;
 	t->wstale = 1;
+	t->built = -1;
 }
 
 static void
@@ -450,31 +452,81 @@ by_score(const void *a, const void *b)
 	return x->idx - y->idx;
 }
 
-/* the rows of the search: what matches, the best first */
+/* the best k of rows[0..n) first, in no order (k < n) */
+static void
+best_first(struct tnode **rows, int n, int k)
+{
+	int lo = 0, hi = n - 1, i, j;
+	struct tnode *pivot, *x;
+
+	while(lo < hi) {
+		pivot = rows[lo + (hi - lo) / 2];
+		i = lo;
+		j = hi;
+		while(i <= j) {
+			while(by_score(&rows[i], &pivot) < 0)
+				i++;
+			while(by_score(&rows[j], &pivot) > 0)
+				j--;
+			if(i <= j) {
+				x = rows[i];
+				rows[i++] = rows[j];
+				rows[j--] = x;
+			}
+		}
+		if(k <= j)
+			hi = j;
+		else if(k >= i)
+			lo = i;
+		else
+			return;
+	}
+}
+
+/* the rows of the search: what matches, the best first (SEARCH_ROWS at
+ * most); made again only when the query or what was found changed */
 static void
 search_rows(struct tree *t, const char *query)
 {
 	const char *r;
-	int i;
+	int i, narrower;
 
 	if(t->wstale)
 		search_start(t);
-	if(strcmp(t->lastq, query) != 0) {	/* another query: scored again */
+	if(strcmp(t->lastq, query) != 0) {
+		/* more of the same query: only what matched may still match */
+		narrower = t->lastq[0] && strncmp(query, t->lastq, strlen(t->lastq)) == 0;
 		strncpy(t->lastq, query, sizeof t->lastq - 1);
 		t->lastq[sizeof t->lastq - 1] = 0;
-		t->scored = 0;
+		fz_set(query);
+		for(i = 0; i < t->scored; i++)
+			if(!narrower || t->score[i] >= 0) {
+				r = tree_rel(t, t->found[i]);
+				t->score[i] = fz_score(r, (int)strlen(r));
+			}
+		t->built = -1;
+	} else if(t->built == t->nfound && t->scored == t->nfound) {
+		t->nrows = t->nbuilt;	/* as they were */
+		return;
 	}
 	fz_set(query);
 	for(; t->scored < t->nfound; t->scored++) {
 		r = tree_rel(t, t->found[t->scored]);
 		t->score[t->scored] = fz_score(r, (int)strlen(r));
 	}
+	t->nrows = 0;
 	for(i = 0; i < t->nfound; i++)
 		if(t->score[i] >= 0)
 			add_row(t, t->found[i], 1);
 	sort_score = t->score;
+	if(t->nrows > SEARCH_ROWS) {
+		best_first(t->rows, t->nrows, SEARCH_ROWS);
+		t->nrows = SEARCH_ROWS;
+	}
 	if(t->nrows > 1)
 		qsort(t->rows, (size_t)t->nrows, sizeof *t->rows, by_score);
+	t->built = t->nfound;
+	t->nbuilt = t->nrows;
 }
 
 void
@@ -487,6 +539,7 @@ tree_rows(struct tree *t, const char *query, int dotdot)
 		search_rows(t, query);
 		return;
 	}
+	t->built = -1;
 	/* not at the root of all: .. first, if asked */
 	if(dotdot && t->root->name[rootlen(t->root->name)] != 0)
 		add_row(t, 0, 1);
@@ -549,6 +602,7 @@ tree_free(struct tree *t)
 	free(t->queue);
 	memset(t, 0, sizeof *t);
 	t->wstale = 1;
+	t->built = -1;
 }
 
 void
@@ -557,6 +611,7 @@ tree_reload(struct tree *t)
 	if(t->root == 0)
 		return;
 	t->nrows = 0;	/* their nodes may go: none until made again */
+	t->built = -1;
 	reload(t->root);
 	if(t->nfound || t->walking)
 		search_free(t);	/* the search: looked for again */

@@ -150,6 +150,7 @@ struct tree {
 	int qhead, qn, qcap;
 	char walking, wstale, full;
 	char lastq[256];
+	int built, nbuilt;	/* the search's rows: made from this many found (-1: to be made), so many */
 };
 
 int tree_set_root(struct tree *t, const char *dir);	/* 0: not a folder (said) */
