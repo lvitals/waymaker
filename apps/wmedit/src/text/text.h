@@ -115,6 +115,16 @@ int doc_reopen(int enc);	/* the active one, read again in enc */
 void doc_close(void);		/* the active one */
 void doc_activate(struct doc *d);
 struct doc *doc_nth(int i);	/* the i-th of docs (the active one: 0) */
+/* what tells d apart from the others open of its name: the last parts of
+ * its folder, as few as do ("…/" before them when they are not all of it) */
+void doc_tell_apart(const struct doc *d, char *out, size_t max);
+/* a document's path as Go to File shows and matches it: from root (the
+ * project's) when it is in it, else whole; an untitled one, its name */
+const char *doc_shown_path(const struct doc *d, const char *root);
+/* Go to File: the open documents whose paths match query (a fuzzy match,
+ * as the project's files), the best first, else in their order (the
+ * active one first): at most max in out, how many */
+int docs_match(const char *query, const char *root, struct doc **out, int max);
 void doc_convert(int enc);	/* the active one written in enc at its next save */
 void doc_newlines(int crlf);	/* written with CR LF, or LF */
 void doc_indent(int tabs, int width);	/* Tab puts a tab (or spaces) of width columns */

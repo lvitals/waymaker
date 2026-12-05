@@ -1,5 +1,5 @@
 /* The modals: Go to Line:Column, Unsaved Changes, the
- * errors and Go to File; and what Save and Exit do. */
+ * errors; and what Save and Exit do. */
 #include <string.h>
 #include "console.h"
 #include "../core/mem.h"
@@ -191,55 +191,6 @@ draw_errors(void)
 	}
 }
 
-/* --- Go to File ---------------------------------------------------------- */
-
-static char item[PATH_MAX_ + 48];
-
-static const char *
-doc_item(int i)
-{
-	struct doc *d = doc_nth(i);
-	size_t n;
-
-	strcpy(item, buf_dirty(DBUF(d)) ? "* " : "  ");
-	strcat(item, d->name);
-	if(d->path) {
-		strcat(item, "   ");
-		n = strlen(item);
-		strncat(item, d->path, sizeof item - n - 1);
-		n = strlen(item) - strlen(d->name);
-		if(n > 0 && strcmp(item + n, d->name) == 0)
-			item[n] = 0;	/* the directory alone */
-	}
-	return item;
-}
-
-void
-draw_gotofile(void)
-{
-	static int sel, top;
-	int w = scr_cols - 20, h = scr_rows - 11, x, y, cx;
-
-	if(w < 10)
-		w = scr_cols < 10 ? scr_cols : 10;
-	if(h < 3)
-		h = 3;
-	/* the list and, under it, [Close] in the corner */
-	ui_modal_begin("Go to File" DOTS, w + 2, h + 3, S_FLOAT, &x, &y);
-	if(ui_list(ID_LIST, x + 1, y + 1, w, h, ndocs, doc_item, &sel, &top) == 2) {
-		doc_activate(doc_nth(sel));
-		st.wants_gotofile = 0;
-		sel = top = 0;
-	}
-	cx = x + w - 1 - utf8_width("Close") - 1;
-	if((cx >= x + 1 && ui_button(ID_G_CLOSE, cx, y + h + 1, "Close", 0, S_FLOAT)) |
-	    ui_modal_end()) {
-		st.wants_gotofile = 0;
-		sel = top = 0;
-	}
-}
-
-
 /* before a folder or a file of the file picker goes to the Trash (Del,
    [Trash]) */
 void
@@ -259,12 +210,12 @@ draw_trash(void)
 		return;
 	if(r == 0) {
 		picker_trash(st.trash);
-		if(st.explorer)
+		if(settings_explorer())
 			explorer_changed();
 	}
 	mem_free(st.trash);
 	st.trash = 0;
-	ui_steal(ID_P_LIST);
+	ui_steal(st.picker || !settings_explorer() ? ID_P_LIST : ID_X_LIST);
 	ui_again = 1;
 }
 

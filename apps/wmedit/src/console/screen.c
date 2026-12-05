@@ -5,6 +5,10 @@
 
 int scr_cols, scr_rows;
 
+/* A part of the screen drawn as if it were all of it (scr_viewport): the
+ * columns from ox, scr_cols of them; the whole is full columns wide */
+static int ox, full;
+
 /* The cells change only when what is put differs, and each row keeps the
  * columns that changed since the last flush: the cells are both what is
  * drawn and what is shown, with no second copy to compare. */
@@ -25,7 +29,8 @@ scr_init(int cols, int rows)
 	mem_free(lo);
 	mem_free(rowoff);
 	mem_free(at);
-	scr_cols = cols;
+	scr_cols = full = cols;
+	ox = 0;
 	scr_rows = rows;
 	lo = mem_alloc(2 * rows * sizeof(short));
 	rowoff = mem_alloc(rows * sizeof(size_t));
@@ -51,8 +56,34 @@ scr_redraw(void)
 
 	for(y = 0; y < scr_rows; y++) {
 		lo[y] = 0;
-		hi[y] = (short)(scr_cols - 1);
+		hi[y] = (short)(full - 1);
 	}
+}
+
+void
+scr_viewport(int x, int w)
+{
+	if(x < 0)
+		x = 0;
+	if(x > full)
+		x = full;
+	if(w > full - x)
+		w = full - x;
+	ox = x;
+	scr_cols = w > 0 ? w : 0;
+}
+
+void
+scr_viewport_end(void)
+{
+	ox = 0;
+	scr_cols = full;
+}
+
+int
+scr_viewport_x(void)
+{
+	return ox;
 }
 
 /* the columns x1 to x2 of row y changed */
@@ -72,6 +103,8 @@ scr_scroll(int x1, int x2, int y1, int y2, int k)
 
 	if(k == 0 || y2 - y1 + 1 <= (k < 0 ? -k : k))
 		return;
+	x1 += ox;
+	x2 += ox;
 	/* row by row, columns x1 to x2 (the scrollbar past them stays) */
 	from = k > 0 ? y1 : y2;
 	to = k > 0 ? y2 - k + 1 : y1 - k - 1;
@@ -108,22 +141,23 @@ scr_put(int x, int y, rune c, int a)
 		return;
 	if(v < ' ' && v >= G_LAST)
 		v = G_CONTROL;
-	size_t i = rowoff[y] + x;
+	int X = x + ox;		/* the column on the whole screen */
+	size_t i = rowoff[y] + X;
 
-	if(ch[i] == CELL_WIDE && x > 0 && v != CELL_WIDE)
-		set(i - 1, x - 1, y, ' ', at[i - 1]);	/* half of a wide one: it goes */
-	if(x + 1 < scr_cols && ch[i + 1] == CELL_WIDE)
-		set(i + 1, x + 1, y, ' ', at[i + 1]);
+	if(ch[i] == CELL_WIDE && X > 0 && v != CELL_WIDE)
+		set(i - 1, X - 1, y, ' ', at[i - 1]);	/* half of a wide one: it goes */
+	if(X + 1 < full && ch[i + 1] == CELL_WIDE)
+		set(i + 1, X + 1, y, ' ', at[i + 1]);
 	if(cwidth(v) == 2) {
 		if(x + 1 >= scr_cols)
 			v = ' ';
 		else {
-			if(x + 2 < scr_cols && ch[i + 2] == CELL_WIDE)
-				set(i + 2, x + 2, y, ' ', at[i + 2]);
-			set(i + 1, x + 1, y, CELL_WIDE, a);
+			if(X + 2 < full && ch[i + 2] == CELL_WIDE)
+				set(i + 2, X + 2, y, ' ', at[i + 2]);
+			set(i + 1, X + 1, y, CELL_WIDE, a);
 		}
 	}
-	set(i, x, y, (cell_t)v, a);
+	set(i, X, y, (cell_t)v, a);
 }
 
 /* the next character of s, and its bytes */
@@ -167,10 +201,16 @@ scr_fill(int x1, int y1, int x2, int y2, rune c, int a)
 				scr_put(x, y, c, a);
 		return;
 	}
+	if(xa > xb)
+		return;
+	xa += ox;		/* the columns on the whole screen */
+	xb += ox;
 	for(y = y1 < 0 ? 0 : y1; y <= y2 && y < scr_rows; y++) {
+		int b = xb;
+
 		q = ch + rowoff[y] + xa;
 		r = at + rowoff[y] + xa;
-		for(x = xa, any = 0; x <= xb; x++, q++, r++)
+		for(x = xa, any = 0; x <= b; x++, q++, r++)
 			if(*q != v || *r != a) {
 				if(*q == CELL_WIDE && x > 0 && x == xa)
 					q[-1] = ' ', changed(x - 1, x - 1, y);
@@ -178,11 +218,10 @@ scr_fill(int x1, int y1, int x2, int y2, rune c, int a)
 				*r = (attr_t)a;
 				any = 1;
 			}
-		if(xb + 1 < scr_cols && *q == CELL_WIDE)
-			*q = ' ', any = 1, xb++;
+		if(b + 1 < full && *q == CELL_WIDE)
+			*q = ' ', any = 1, b++;
 		if(any)
-			changed(xa, xb, y);
-		xb = x2 >= scr_cols ? scr_cols - 1 : x2;
+			changed(xa, b, y);
 	}
 }
 
@@ -213,8 +252,8 @@ scr_attr(int x1, int y1, int x2, int y2, int keep, int add)
 
 	for(y = y1 < 0 ? 0 : y1; y <= y2 && y < scr_rows; y++)
 		for(x = x1 < 0 ? 0 : x1; x <= x2 && x < scr_cols; x++) {
-			i = rowoff[y] + x;
-			set(i, x, y, ch[i], (at[i] & keep) | add);
+			i = rowoff[y] + x + ox;
+			set(i, x + ox, y, ch[i], (at[i] & keep) | add);
 		}
 }
 
@@ -232,7 +271,7 @@ scr_flush(void)
 		if(ch[i + x] == CELL_WIDE && x > 0)
 			x--;	/* from the character itself */
 		term_write(x, y, ch + i + x, at + i + x, hi[y] - x + 1);
-		lo[y] = (short)scr_cols;
+		lo[y] = (short)full;
 		hi[y] = -1;
 	}
 	term_flush();

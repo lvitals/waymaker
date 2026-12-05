@@ -104,10 +104,25 @@ usable(int m, const struct entry *e)
 	return 0;
 }
 
+/* the Explorer: a column shown or not (checked), not a window that opens */
 static const char *
 text_of(const struct entry *e)
 {
+	if(e->it && e->it->action == A_EXPLORER)
+		return "Explorer";
 	return e->it ? e->it->text : menu_groups[e->group].title;
+}
+
+static int
+is_option(int a)
+{
+	return a == A_EXPLORER || menu_item_is_option(a);
+}
+
+static int
+checked(int a)
+{
+	return a == A_EXPLORER ? settings_explorer() : command_checked(a);
 }
 
 static int
@@ -148,7 +163,7 @@ inner_width(struct pane *p, int *wk)
 			continue;
 		if(!e->it)
 			p->arrows = 1;
-		else if(menu_item_is_option(e->it->action))
+		else if(is_option(e->it->action))
 			checks = 1;
 		l = utf8_width(text_of(e));
 		if(l > w)
@@ -213,7 +228,7 @@ draw_pane(int m, const struct pane *p, int focused, int open_group)
 		if(!usable(m, e))	/* it does not apply now: greyed */
 			a = S_FLOAT | F_DIM;
 		scr_fill(p->x + 1, p->y + 1 + row, x2 - 1, p->y + 1 + row, ' ', a);
-		if(e->it && command_checked(e->it->action))
+		if(e->it && checked(e->it->action))
 			scr_put(p->x + 1, p->y + 1 + row, G_CHECKED, a);
 		lim = p->arrows ? x2 - 2 : x2;
 		keys[0] = 0;

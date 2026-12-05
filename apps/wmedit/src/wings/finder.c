@@ -64,48 +64,17 @@ static Bool docOpen(const struct doc *d)
 	return False;
 }
 
-/* a document's path as shown and matched: from the project's root when
- * it is in it, else whole; an untitled one, its name */
+/* a document's path as shown and matched (the text layer's) */
 static const char *docShown(const struct doc *d)
 {
-	size_t n = strlen(f.root);
-
-	if (d->path == NULL)
-		return d->name;
-	if (n > 0 && fs_within(d->path, f.root)) {
-		const char *s = d->path + n;
-
-		while (issep(*s))
-			s++;
-		return s;
-	}
-	return d->path;
+	return doc_shown_path(d, f.root);
 }
 
 /* the documents matching the query: the best first, else in their order
  * (the active one, then the one before it...) */
 static void matchDocs(const char *query)
 {
-	int score[SHOWN], i, j, sc, all = !fz_set(query);
-	struct doc *d;
-
-	f.ndoc = 0;
-	for (i = 0; i < ndocs && f.ndoc < SHOWN; i++) {
-		const char *s;
-
-		d = doc_nth(i);
-		s = docShown(d);
-		sc = all ? 0 : fz_score(s, (int)strlen(s));
-		if (sc < 0)
-			continue;
-		for (j = f.ndoc; j > 0 && score[j - 1] < sc; j--) {
-			score[j] = score[j - 1];
-			f.doc[j] = f.doc[j - 1];
-		}
-		score[j] = sc;
-		f.doc[j] = d;
-		f.ndoc++;
-	}
+	f.ndoc = docs_match(query, f.root, f.doc, SHOWN);
 }
 
 static int resultCount(void)

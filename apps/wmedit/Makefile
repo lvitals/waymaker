@@ -97,7 +97,7 @@ CONSOLE_OBJS = src/console/colours.o src/console/dialogs.o src/console/explorer.
 	src/console/filterbox.o src/console/findbar.o src/console/finder.o \
 	src/console/main.o src/console/menu.o src/console/menus.o \
 	src/console/picker.o src/console/pickfile.o src/console/screen.o \
-	src/console/start.o src/console/status.o src/console/term.o \
+	src/console/start.o src/console/status.o src/console/tabs.o src/console/term.o \
 	src/console/ui.o src/console/uilist.o src/console/view.o \
 	src/console/wordlist.o
 

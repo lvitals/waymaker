@@ -83,6 +83,9 @@ void scan_stop(void);		/* the threads ended */
  * idle: matched against a fuzzy query (FINDER_FILES) or searched for a
  * pattern on threads (FINDER_TEXT), the results kept in order. */
 enum { FINDER_NONE, FINDER_FILES, FINDER_TEXT };
+/* Go to File in the finder's panel: the open documents (docs_match), the
+ * modes' own (not walked here) */
+#define FINDER_DOCS	(FINDER_TEXT + 1)
 
 /* a result: a file (its index in the walk), with its score (a match of
  * its path) or a line and column (a match of its text) */

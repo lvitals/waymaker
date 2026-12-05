@@ -256,8 +256,8 @@ draw_statusbar(int y)
 	case ID_ST_PROJECT:
 		picker_open(PICK_FOLDER);
 		break;
-	case ID_ST_FILE:
-		st.wants_gotofile = 1;
+	case ID_ST_FILE:	/* Go to File */
+		finder_open(FINDER_DOCS);
 		break;
 	}
 	if(hit)

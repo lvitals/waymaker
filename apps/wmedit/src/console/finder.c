@@ -1,7 +1,8 @@
 /* The project finder of the console: the files of the project by a fuzzy
- * match of their paths (Alt+P), or the lines of their text that match a
- * pattern (Alt+/), each with a preview of the file (the finding itself:
- * text/finder.c).  Typing filters what was found, and the walk goes on.
+ * match of their paths (Alt+P), the lines of their text that match a
+ * pattern (Alt+/), or the open documents (Go to File, Ctrl+P: as the
+ * window has it, the panel of Open File in Project), each with a preview
+ * of the file (the finding itself: text/finder.c, docs_match).  Typing filters what was found, and the walk goes on.
  * Enter opens the one selected (at its line, for a match of the text);
  * Esc closes it.
  *
@@ -20,7 +21,11 @@
 #define PREVIEW_MIN	72	/* narrower: no preview */
 #define PREVIEW_LINE	4096	/* the bytes of a line shown, at most */
 
-static int mode;		/* FINDER_FILES, FINDER_TEXT */
+static int mode;		/* FINDER_FILES, FINDER_TEXT, FINDER_DOCS */
+#define DOCS_MAX	1000
+static struct doc *dres[DOCS_MAX];	/* Go to File: the documents that match */
+static int nd;
+static char droot[PATH_MAX_];	/* the project's root, their paths from it */
 static struct edl query;
 static int sel, top;
 static long pv_scroll;		/* lines the wheel moved it, from where it starts */
@@ -31,12 +36,28 @@ static int pv_sel = -1;		/* the result it is of: another one starts again */
 
 /* --- the console's finder: the query, the list, the preview ------------- */
 
+static int
+count(void)
+{
+	return mode == FINDER_DOCS ? nd : finder_count();
+}
+
+/* a result's path as shown: from the project's root */
+static const char *
+result_path(int i)
+{
+	return mode == FINDER_DOCS ? doc_shown_path(dres[i], droot) : walk_path(finder_result(i)->file);
+}
+
 /* the query changed: the results again, from the files found */
 static void
 requery(void)
 {
 	query.s[query.len] = 0;
-	finder_query(query.s);
+	if(mode == FINDER_DOCS)
+		nd = docs_match(query.s, droot, dres, DOCS_MAX);
+	else
+		finder_query(query.s);
 	sel = top = 0;
 	pv_sel = -1;
 	rows_stale = 1;
@@ -58,9 +79,14 @@ finder_open(int m)
 		s[n] = 0;
 		edl_set(&query, s);
 	}
-	finder_start(m);
+	if(m == FINDER_DOCS)
+		project_root(droot, sizeof droot);
+	else
+		finder_start(m);
 	st.finder = (char)m;
 	requery();
+	if(m == FINDER_DOCS && nd > 1)
+		sel = 1;	/* the one before the active: Enter goes back to it */
 	preview_forget();
 	ui_steal(ID_FINDER);
 }
@@ -80,7 +106,11 @@ finder_close(void)
 static void
 open_selected(void)
 {
-	finder_open_result(sel);	/* the results go with it */
+	if(mode == FINDER_DOCS) {
+		if(sel < nd)
+			doc_activate(dres[sel]);
+	} else
+		finder_open_result(sel);	/* the results go with it */
 	finder_close();
 }
 
@@ -171,11 +201,16 @@ draw_preview(int x1, int y1, int x2, int y2)
 {
 	char path[PATH_MAX_];
 
-	if(finder_count() == 0)
+	if(count() == 0)
 		return;
 	if(sel != pv_sel) {	/* another result: as it starts */
 		pv_sel = sel;
 		pv_scroll = 0;
+	}
+	if(mode == FINDER_DOCS) {	/* the file as it was saved (untitled: none) */
+		if(dres[sel]->path)
+			preview_show(dres[sel]->path, x1, y1, x2, y2, 0, 0, &pv_scroll);
+		return;
 	}
 	finder_path(finder_result(sel)->file, path, sizeof path);
 	preview_show(path, x1, y1, x2, y2, mode == FINDER_TEXT ? finder_result(sel)->line : 0,
@@ -198,7 +233,7 @@ static void
 draw_result(int x, int y, int x2, int i, int cur)
 {
 	static unsigned char mark[PATH_MAX_];
-	const char *p = walk_path(finder_result(i)->file);
+	const char *p = result_path(i);
 	char num[24];
 	int n = (int)strlen(p), name, k, j, w, at, room = x2 - x + 1;
 
@@ -209,7 +244,7 @@ draw_result(int x, int y, int x2, int i, int cur)
 	}
 	if(n >= (int)sizeof mark)
 		n = (int)sizeof mark - 1;
-	if(mode == FINDER_FILES)
+	if(mode == FINDER_FILES || mode == FINDER_DOCS)
 		fz_marks(p, n, mark);
 	else
 		memset(mark, 0, (size_t)n);
@@ -261,12 +296,12 @@ list_key(int h)
 		s = 0;
 		break;
 	case K_CTRL | K_END:
-		s = finder_count() - 1;
+		s = count() - 1;
 		break;
 	default:
 		return 0;
 	}
-	sel = s >= finder_count() ? finder_count() - 1 : s < 0 ? 0 : s;
+	sel = s >= count() ? count() - 1 : s < 0 ? 0 : s;
 	ui_key = 0;
 	return 1;
 }
@@ -282,8 +317,8 @@ list_mouse(int x, int y, int x2, int h)
 		return 0;
 	if(term_mouse.kind == M_WHEELUP || term_mouse.kind == M_WHEELDOWN) {
 		sel += term_mouse.kind == M_WHEELUP ? -3 : 3;
-		sel = sel >= finder_count() ? finder_count() - 1 : sel < 0 ? 0 : sel;
-	} else if(term_mouse.kind == M_PRESS && term_mouse.button == MB_LEFT && top + row < finder_count()) {
+		sel = sel >= count() ? count() - 1 : sel < 0 ? 0 : sel;
+	} else if(term_mouse.kind == M_PRESS && term_mouse.button == MB_LEFT && top + row < count()) {
 		sel = top + row;
 		if(term_mouse.clicks == 2)
 			return 2;
@@ -295,7 +330,7 @@ list_mouse(int x, int y, int x2, int h)
 void
 draw_finder(void)
 {
-	char count[48];
+	char said[48];
 	int mx = scr_cols >= 60 ? scr_cols / 20 : 0, my = scr_rows >= 20 ? scr_rows / 20 + 1 : 0;
 	int x1 = mx, y1 = my, x2 = scr_cols - 1 - mx, y2 = scr_rows - 1 - my;
 	int lx2 = x2, ly, lh, cw, row, act = 0;
@@ -313,7 +348,7 @@ draw_finder(void)
 	scr_frame(x1, y1, lx2, y2, S_TEXT);
 	{	/* the project, on the frame: where it looks */
 		char name[PATH_MAX_ + 2];
-		const char *r = walk_root(), *b;
+		const char *r = mode == FINDER_DOCS ? droot : walk_root(), *b;
 		size_t n = strlen(r);
 
 		while(n > 1 && r[n - 1] == '/')
@@ -338,42 +373,46 @@ draw_finder(void)
 		ui_again = 1;
 	}
 	/* the keys: the list's, Enter, then the query's */
-	if(finder_count() && (list_key(lh) || (act = list_mouse(x1 + 1, ly, lx2 - 1, lh)) != 0))
+	if(count() && (list_key(lh) || (act = list_mouse(x1 + 1, ly, lx2 - 1, lh)) != 0))
 		ui_again = 1;
 	if(ui_key == 13) {
 		ui_key = 0;
 		act = 2;
 	}
 	/* the count, at the right of the query */
-	count[0] = 0;
-	if(finder_bad())
-		strcpy(count, "Invalid pattern");
+	said[0] = 0;
+	if(mode == FINDER_DOCS) {
+		udec(said, (pos_t)nd);
+		strcat(said, "/");
+		udec(said + strlen(said), (pos_t)ndocs);
+	} else if(finder_bad())
+		strcpy(said, "Invalid pattern");
 	else {
 		if(finder_busy())
-			strcpy(count, "(running) ");
+			strcpy(said, "(running) ");
 		/* as Helix: what is shown of all there is (a search of the
 		   text shows all it found) */
-		udec(count + strlen(count), (pos_t)finder_count());
-		strcat(count, "/");
-		udec(count + strlen(count), (pos_t)(mode == FINDER_FILES ? walk_count() : finder_count()));
+		udec(said + strlen(said), (pos_t)finder_count());
+		strcat(said, "/");
+		udec(said + strlen(said), (pos_t)(mode == FINDER_FILES ? walk_count() : finder_count()));
 	}
-	cw = utf8_width(count);
-	scr_text(lx2 - 1 - cw, y1 + 1, count, finder_bad() ? S_FAIL : S_COMMENT, lx2);
+	cw = utf8_width(said);
+	scr_text(lx2 - 1 - cw, y1 + 1, said, mode != FINDER_DOCS && finder_bad() ? S_FAIL : S_COMMENT, lx2);
 	ui_steal(ID_FINDER);
 	if(ui_edit(ID_FINDER, x1 + 2, y1 + 1, lx2 - x1 - 4 - cw, &query, S_TEXT))
 		requery();
 
 	/* the list: the selected one in sight */
-	if(sel >= finder_count())
-		sel = finder_count() ? finder_count() - 1 : 0;
+	if(sel >= count())
+		sel = count() ? count() - 1 : 0;
 	if(sel < top)
 		top = sel;
 	if(sel >= top + lh)
 		top = sel - lh + 1;
 	if(mode == FINDER_TEXT)
-		scr_text(x1 + 3, y1 + 3, finder_count() || query.len ? "path" :
+		scr_text(x1 + 3, y1 + 3, count() || query.len ? "path" :
 		    "A text, or a regular expression", S_COMMENT, lx2);
-	for(row = 0; row < lh && top + row < finder_count(); row++) {
+	for(row = 0; row < lh && top + row < count(); row++) {
 		int cur = top + row == sel;
 
 		if(cur)
@@ -382,8 +421,8 @@ draw_finder(void)
 		draw_result(x1 + 3, ly + row, lx2 - 1, top + row, cur);
 	}
 
-	if(lx2 != x2) {		/* the preview */
-		scr_fill(lx2 + 2, y1, x2, y2, ' ', S_TEXT);
+	if(lx2 != x2) {		/* the preview (the column between them blank) */
+		scr_fill(lx2 + 1, y1, x2, y2, ' ', S_TEXT);
 		scr_frame(lx2 + 2, y1, x2, y2, S_TEXT);
 		draw_preview(lx2 + 4, y1 + 1, x2 - 2, y2 - 1);
 	}

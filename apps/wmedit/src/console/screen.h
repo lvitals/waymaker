@@ -24,5 +24,11 @@ void scr_flush(void);
  * left behind keep what they had, to be drawn again */
 void scr_scroll(int x1, int x2, int y1, int y2, int k);
 void scr_redraw(void);		/* all of it again, at the next flush */
+/* columns x to x + w - 1 drawn as if they were the whole screen (scr_cols
+ * is w, column 0 is x) until scr_viewport_end: a part beside another (the
+ * text beside the Explorer) */
+void scr_viewport(int x, int w);
+void scr_viewport_end(void);
+int scr_viewport_x(void);	/* where the part drawn starts: 0, the whole */
 
 #endif

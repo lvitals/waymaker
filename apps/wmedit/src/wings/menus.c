@@ -161,41 +161,9 @@ static WMMenuItem *addItem(WMMenu *wm, const char *text, char accel, int action,
 	return item;
 }
 
-/* The commands that are not reached for so often: in submenus, so that
- * the menus of the bar fit on a screen and the main ones stand out. The
- * console lists them all; the window groups them. */
-static const struct {
-	int menu;
-	const char *title;
-	char accel;
-	unsigned char actions[6];	/* ended by A_NONE */
-} groups[] = {
-	{ MENU_EDIT, N_("Selection"), 'S', { A_EXPAND, A_SHRINK, A_MCNEXT, A_MCUP, A_MCDOWN, A_NONE } },
-	{ MENU_EDIT, N_("Delete"), 'D', { A_DELHEAD, A_DELTAIL, A_NONE } },
-	{ MENU_EDIT, N_("Mark"), 'M', { A_MARK, A_JUMPMARK, A_NONE } },
-	{ MENU_EDIT, N_("Indentation"), 'I', { A_AUTOINDENT, A_BSINDENT, A_NONE } },
-	{ MENU_VIEW, N_("Show"), 'H', { A_SHOWTABS, A_GUIDES, A_SHOWEOL, A_SHOWEOF, A_NONE } },
-	{ MENU_VIEW, N_("Highlight"), 'L', { A_SYNTAX, A_CURLINE, A_MATCHBR, A_NONE } },
-	{ MENU_VIEW, N_("Theme"), 'T', { A_THEMESYS, A_THEMELIGHT, A_THEMEDARK, A_NONE } },
-};
-#define NGROUPS	(int)(sizeof(groups) / sizeof(groups[0]))
-
-/* the group of an item of menu m: -1, none (in the menu itself) */
-static int groupOf(int m, int a)
-{
-	int g, i;
-
-	for (g = 0; g < NGROUPS; g++)
-		for (i = 0; groups[g].menu == m && groups[g].actions[i] != A_NONE; i++)
-			if (groups[g].actions[i] == a)
-				return g;
-	return -1;
-}
-
-static Bool isOption(int a)
-{
-	return command_option(a) >= 0 || (a >= A_THEMESYS && a <= A_THEMEDARK);
-}
+/* The commands that are not reached for so often: in submenus (the text
+ * layer's menu_groups), so that the menus of the bar fit on a screen and
+ * the main ones stand out; the console groups them the same */
 
 static WMMenu *newMenu(void)
 {
@@ -231,8 +199,8 @@ static void addZoom(WMMenu *wm)
 static WMMenu *makeMenu(int m)
 {
 	const struct menu_item *it;
-	WMMenu *wm = newMenu(), *sub[NGROUPS] = { NULL }, *last = NULL;
-	Bool line = False, checks = False, subChecks[NGROUPS] = { False };
+	WMMenu *wm = newMenu(), *sub[16] = { NULL }, *last = NULL;
+	Bool line = False, checks = False, subChecks[16] = { False };
 	int g;
 
 	for (it = menus[m]; it->text; it++) {
@@ -247,21 +215,21 @@ static WMMenu *makeMenu(int m)
 			line = True;
 			last = wm;
 		}
-		g = groupOf(m, it->action);
+		g = menu_group_of(m, it->action);
 		if (g >= 0 && sub[g] == NULL) {	/* its entry, here */
 			if (line)
 				addLine(wm);
 			line = False;
 			sub[g] = newMenu();
-			WMSetMenuItemMnemonic(WMAddMenuSubmenu(wm, _(groups[g].title), sub[g]),
-					      menus_letter(_(groups[g].title), groups[g].accel));
+			WMSetMenuItemMnemonic(WMAddMenuSubmenu(wm, _(menu_groups[g].title), sub[g]),
+					      menus_letter(_(menu_groups[g].title), menu_groups[g].accel));
 		}
 		to = g >= 0 ? sub[g] : wm;
 		if (line)
 			addLine(to == last ? to : wm);
 		line = False;
 		addItem(to, it->text, it->accel, it->action, it->mods, it->key);
-		if (isOption(it->action)) {
+		if (menu_item_is_option(it->action)) {
 			if (g >= 0)
 				subChecks[g] = True;
 			else
@@ -269,7 +237,7 @@ static WMMenu *makeMenu(int m)
 		}
 		last = to;
 	}
-	for (g = 0; g < NGROUPS; g++)
+	for (g = 0; g < menu_ngroups; g++)
 		if (sub[g])
 			WMSetMenuShowsIndicators(sub[g], subChecks[g]);
 	WMSetMenuShowsIndicators(wm, checks);

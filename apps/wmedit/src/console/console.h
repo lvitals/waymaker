@@ -17,7 +17,7 @@ enum {
 	ID_IND_TYPE, ID_IND_WIDTH, ID_ENC_CONVERT, ID_ENC_REOPEN,
 	ID_OK, ID_YES, ID_NO, ID_CANCEL, ID_GOTO, ID_LIST, ID_G_CLOSE,
 	ID_P_NAME, ID_P_LIST, ID_P_SUGGEST, ID_P_HIDDEN, ID_P_FOLDER, ID_P_NEWDIR, ID_P_TRASH, ID_P_SAVE, ID_P_OPEN, ID_P_CLOSE, ID_FILTER, ID_FINDER,
-	ID_ENC_FIND, ID_ENC_LIST, ID_X_COLLAPSE, ID_X_PROJECT, ID_X_NEWFILE
+	ID_ENC_FIND, ID_ENC_LIST, ID_X_COLLAPSE, ID_X_PROJECT, ID_X_NEWFILE, ID_X_LIST, ID_X_NAME
 };
 
 enum { SEARCH_HIDDEN, SEARCH_FIND, SEARCH_REPLACE };
@@ -42,12 +42,11 @@ struct state {
 	char msfocus;		/* the keys go to the submenu */
 
 	char wants_save, wants_close, wants_exit, wants_goto;
-	char wants_gotofile, wants_indent, wants_status, wants_filter;
+	char wants_indent, wants_status, wants_filter;
 	char wants_enc;		/* the popup of the encoding is open */
 	char enc_dialog;	/* the list of the encodings: ENCD_REOPEN, ENCD_CONVERT */
 	struct edl enc_needle;	/* what it is narrowed to (Find:) */
 	char finder;		/* the project finder: FINDER_FILES, FINDER_TEXT */
-	char explorer;		/* File > Explorer is open */
 	char wants_reload;	/* the file changed on the disk: read it again? */
 	struct edl gototarget;
 	char goto_invalid;
@@ -58,6 +57,7 @@ struct state {
 extern struct state st;
 
 /* main.c */
+int modal_open(void);	/* a dialog is over all: the keys and the mouse its own */
 void app_action(int a);
 /* the key k as the text layer tells keys: its modifiers (KM_*) and its
  * character or KC_* key; 0 if it is none of them */
@@ -90,10 +90,21 @@ void draw_finder(void);
  * *scroll: lines the wheel moved it */
 void preview_file(const char *path, int x1, int y1, int x2, int y2, long *scroll);
 
-/* explorer.c: File > Explorer (Ctrl+E), a file manager */
-void explorer_open(void);
-void explorer_close(void);
-void draw_explorer(void);
+/* tabs.c: the open documents in tabs, a row over the text */
+void draw_tabs(int x1, int y, int x2);
+void draw_tabs_tip(int x0);	/* the path of the tab under the mouse, over the text */
+int tabs_mouse_matters(int x, int y);
+
+/* explorer.c: File > Explorer (Ctrl+E), the project's folder in a column
+ * at a side of the text (settings_explorer: shown; its side) */
+void explorer_toggle(void);	/* shown (the keys to it) or hidden */
+void explorer_focus(void);
+int explorer_focused(void);
+void explorer_close(void);	/* what it asks, its search, its menu: gone */
+int explorer_width(void);	/* its columns (the border not counted) */
+int explorer_menu_open(void);	/* its menu: the mouse is its own */
+int explorer_mouse_matters(int x, int y);	/* a move of the mouse to x, y */
+void draw_explorer(int x1, int y1, int x2, int y2, int border);
 void explorer_changed(void);	/* what it shows changed: read again */
 int explorer_busy(void);	/* its search walks the folders: while idle */
 void explorer_work(void);	/* some of it, until a key waits */
@@ -135,7 +146,6 @@ void draw_unsaved(void);
 void draw_errors(void);
 void draw_overwrite(void);
 void draw_trash(void);
-void draw_gotofile(void);
 void draw_exit(void);
 void draw_save(void);
 void draw_reload(void);

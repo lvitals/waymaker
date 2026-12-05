@@ -34,67 +34,11 @@ static Bool isOpen(const struct doc *d)
 	return False;
 }
 
-/* the last n parts of a folder (fewer if it has fewer): where they start */
-static const char *lastParts(const char *dir, int n, int *all)
-{
-	const char *s = dir + strlen(dir);
-
-	while (s > dir && issep(s[-1]))
-		s--;
-	*all = 0;
-	while (n-- > 0) {
-		while (s > dir && !issep(s[-1]))
-			s--;
-		if (n > 0) {
-			if (s == dir) {
-				*all = 1;
-				return s;
-			}
-			while (s > dir && issep(s[-1]))
-				s--;
-		}
-	}
-	*all = s == dir;
-	return s;
-}
-
-static size_t partLen(const char *s)
-{
-	size_t n = strlen(s);
-
-	while (n > 0 && issep(s[n - 1]))
-		n--;
-	return n;
-}
-
 /* what tells a document apart from the others open of its name: the last
- * parts of its folder, as few as tell it apart ("" none of that name) */
+ * parts of its folder, as few as tell it apart (the text layer's) */
 static void folderOf(const struct doc *d, char *out, size_t max)
 {
-	char dir[PATH_MAX_], other[PATH_MAX_];
-	const char *mine, *theirs;
-	int i, n, all, oall, same;
-
-	out[0] = 0;
-	if (d->path == NULL)
-		return;
-	fs_parent(d->path, dir);
-	for (n = 1;; n++) {
-		mine = lastParts(dir, n, &all);
-		same = 0;
-		for (i = 0; i < ndocs && !same; i++) {
-			const struct doc *o = doc_nth(i);
-
-			if (o == d || o->path == NULL || strcmp(o->name, d->name) != 0)
-				continue;
-			fs_parent(o->path, other);
-			theirs = lastParts(other, n, &oall);
-			same = partLen(mine) == partLen(theirs) && strncmp(mine, theirs, partLen(mine)) == 0;
-		}
-		if (!same || all)
-			break;
-	}
-	snprintf(out, max, "%s%.*s", all ? "" : "\xe2\x80\xa6/", (int)partLen(mine), mine);
+	doc_tell_apart(d, out, max);
 }
 
 /* a path as its tab's balloon says it: in the home, from ~ */

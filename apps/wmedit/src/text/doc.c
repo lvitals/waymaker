@@ -2,6 +2,8 @@
  * the project's folder. */
 #include <string.h>
 #include "text.h"
+#include "project.h"
+#include "../core/path.h"
 #include "../core/mem.h"
 
 int ndocs;
@@ -396,6 +398,124 @@ doc_nth(int i)
 	while(d && i-- > 0)
 		d = d->next;
 	return d;
+}
+
+/* the last n parts of folder dir (fewer if it has fewer): where they
+ * start; *all: they are all of it */
+static const char *
+last_parts(const char *dir, int n, int *all)
+{
+	const char *p = dir + strlen(dir);
+
+	while(p > dir && issep(p[-1]))
+		p--;
+	while(n-- > 0) {
+		while(p > dir && !issep(p[-1]))
+			p--;
+		if(n > 0) {
+			if(p == dir)
+				break;
+			while(p > dir && issep(p[-1]))
+				p--;
+		}
+	}
+	*all = p == dir;
+	return p;
+}
+
+static size_t
+part_len(const char *p)
+{
+	size_t n = strlen(p);
+
+	while(n > 0 && issep(p[n - 1]))
+		n--;
+	return n;
+}
+
+void
+doc_tell_apart(const struct doc *d, char *out, size_t max)
+{
+	char dir[PATH_MAX_], other[PATH_MAX_];
+	const char *mine, *theirs;
+	int i, n, all, oall, same;
+	size_t k;
+
+	out[0] = 0;
+	if(d->path == 0 || max < 8)
+		return;
+	fs_parent(d->path, dir);
+	for(n = 1;; n++) {
+		mine = last_parts(dir, n, &all);
+		same = 0;
+		for(i = 0; i < ndocs && !same; i++) {
+			const struct doc *o = doc_nth(i);
+
+			if(o == d || o->path == 0 || strcmp(o->name, d->name) != 0)
+				continue;
+			fs_parent(o->path, other);
+			theirs = last_parts(other, n, &oall);
+			same = part_len(mine) == part_len(theirs) && strncmp(mine, theirs, part_len(mine)) == 0;
+		}
+		if(!same || all)
+			break;
+	}
+	k = 0;
+	if(!all) {
+		memcpy(out, "\xe2\x80\xa6", 3);	/* … */
+		out[3] = path_sep;
+		k = 4;
+	}
+	n = (int)part_len(mine);
+	if(k + (size_t)n >= max)
+		n = (int)(max - k - 1);
+	memcpy(out + k, mine, (size_t)n);
+	out[k + n] = 0;
+}
+
+const char *
+doc_shown_path(const struct doc *d, const char *root)
+{
+	size_t n = root ? strlen(root) : 0;
+	const char *p;
+
+	if(d->path == 0)
+		return d->name;
+	if(n > 0 && fs_within(d->path, root)) {
+		p = d->path + n;
+		while(issep(*p))
+			p++;
+		return p;
+	}
+	return d->path;
+}
+
+int
+docs_match(const char *query, const char *root, struct doc **out, int max)
+{
+	int i, j, k = 0, sc, all = !fz_set(query);
+	int *score = mem_alloc((size_t)(max > 0 ? max : 1) * sizeof(int));
+	const char *p;
+	struct doc *d;
+
+	if(score == 0)
+		return 0;
+	for(i = 0; i < ndocs && k < max; i++) {
+		d = doc_nth(i);
+		p = doc_shown_path(d, root);
+		sc = all ? 0 : fz_score(p, (int)strlen(p));
+		if(sc < 0)
+			continue;
+		for(j = k; j > 0 && score[j - 1] < sc; j--) {	/* the best first, else in order */
+			score[j] = score[j - 1];
+			out[j] = out[j - 1];
+		}
+		score[j] = sc;
+		out[j] = d;
+		k++;
+	}
+	mem_free(score);
+	return k;
 }
 
 void

@@ -96,7 +96,6 @@ WMList *dialogs_choice(void);	/* Encoding */
 
 
 /* finder.c: Open File in Project, Search in Project, Go to File */
-#define FINDER_DOCS	(FINDER_TEXT + 1)	/* the open documents (Go to File) */
 void finder_show(int mode);	/* FINDER_FILES, FINDER_TEXT, FINDER_DOCS */
 void finder_idle(void);		/* its work, while the program is idle */
 Bool finder_shown(void);

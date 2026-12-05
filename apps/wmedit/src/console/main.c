@@ -78,8 +78,8 @@ app_action(int a)
 	case A_OPENFOLDER:
 		picker_open(PICK_FOLDER);
 		return;
-	case A_EXPLORER:
-		explorer_open();
+	case A_EXPLORER:	/* the column shown or hidden */
+		explorer_toggle();
 		return;
 	case A_EXIT:
 		st.wants_exit = 1;
@@ -115,8 +115,8 @@ app_action(int a)
 	case A_STATUS:
 		st.wants_status = 1;
 		break;
-	case A_GOTOFILE:
-		st.wants_gotofile = 1;
+	case A_GOTOFILE:	/* the panel of Open File in Project, of the open documents */
+		finder_open(FINDER_DOCS);
 		break;
 	case A_GOTO:
 		st.wants_goto = 1;
@@ -167,11 +167,11 @@ shortcut(kcode k)
 
 /* --- a pass over the screen ---------------------------------------------- */
 
-static int
+int
 modal_open(void)
 {
-	return st.wants_close || st.wants_goto || st.picker || st.wants_gotofile ||
-	    st.wants_filter || st.wants_reload || st.finder || st.enc_dialog || st.explorer || nerr;
+	return st.wants_close || st.wants_goto || st.picker ||
+	    st.wants_filter || st.wants_reload || st.finder || st.enc_dialog || nerr;
 }
 
 
@@ -179,7 +179,8 @@ static int
 draw(kcode key)
 {
 	int sh = st.search == SEARCH_REPLACE ? 3 : st.search == SEARCH_FIND ? 2 : 0, a;
-	kcode menukey, popkey;
+	int ex = 0, ew = scr_cols, sx1 = -1, sx2 = -1, border = -1, sw, ty;
+	kcode menukey, popkey, xkey;
 
 	static char over;	/* a menu or a modal was over the text */
 
@@ -221,8 +222,49 @@ draw(kcode key)
 	   the editor is not traversed for them. */
 	if(docs && !modal_open() && st.menu < 0)
 		complete_key();		/* the list of words has its keys first */
-	if(drawing || ui_key)
-		draw_editor(1 + sh, scr_rows - 2 - sh);
+	/* the Explorer at a side (a column, a border), the text beside it */
+	if(settings_explorer() && (sw = explorer_width()) > 0) {
+		if(settings_explorer_side()) {
+			ew = scr_cols - sw - 1;
+			border = ew;
+			sx1 = ew + 1;
+			sx2 = scr_cols - 1;
+		} else {
+			sx1 = 0;
+			sx2 = sw - 1;
+			border = sw;
+			ex = sw + 1;
+			ew = scr_cols - ex;
+		}
+	}
+	ty = 1 + sh;
+	/* the Explorer's menu has the mouse first (it is over the text) */
+	xkey = 0;
+	if(explorer_menu_open() && ui_key == K_MOUSE) {
+		xkey = ui_key;
+		ui_key = 0;
+	}
+	if(drawing || ui_key) {	/* the text, in its part of the screen */
+		int pcx = ui_cx, pcy = ui_cy, menu = st.menu;
+
+		scr_viewport(ex, ew);
+		term_mouse.x -= ex;
+		if(docs)	/* the tabs, over it */
+			draw_tabs(0, ty, ew - 1);
+		draw_editor(docs ? ty + 1 : ty, scr_rows - 1 - (docs ? ty + 1 : ty));
+		term_mouse.x += ex;
+		scr_viewport_end();
+		if((ui_cx != pcx || ui_cy != pcy) && ui_cx >= 0)
+			ui_cx += ex;
+		if(st.menu == CTX_MENU && menu != CTX_MENU)
+			st.mx += ex;	/* its menu: where the click was */
+	}
+	if(xkey)
+		ui_key = xkey;
+	if(sx1 >= 0)	/* each pass: its focus kept */
+		draw_explorer(sx1, ty, sx2, scr_rows - 2, border);
+	if(drawing && docs)
+		draw_tabs_tip(ex);
 	if(drawing && docs)
 		draw_complete();
 	/* the bar: drawn, or its focus, or the mouse on it (its buttons) */
@@ -255,16 +297,12 @@ draw(kcode key)
 		draw_reload();
 	if(st.picker)
 		draw_picker();
-	if(st.explorer)
-		draw_explorer();
 	if(st.overwrite)
 		draw_overwrite();
 	if(st.trash)
 		draw_trash();
 	if(st.wants_save)
 		draw_save();
-	if(st.wants_gotofile)
-		draw_gotofile();
 	if(nerr)
 		draw_errors();
 	if(ui_key && ui_key != K_MOUSE && ui_key != K_NONE && !modal_open() &&
@@ -365,7 +403,9 @@ main(int argc, char **argv)
 			   onto a button or off one (its hover) */
 			key = term_key();
 		while(key == K_MOUSE && term_mouse.kind == M_MOVE && st.menu < 0 &&
-		    !st.explorer && !ui_hover_moved(term_mouse.x, term_mouse.y));
+		    !explorer_mouse_matters(term_mouse.x, term_mouse.y) &&
+		    !tabs_mouse_matters(term_mouse.x, term_mouse.y) &&
+		    !ui_hover_moved(term_mouse.x, term_mouse.y));
 		if(key == K_RESIZE) {	/* a new size: all of it drawn again */
 			if(term_size(&cols, &rows) && !scr_init(cols, rows))
 				break;
