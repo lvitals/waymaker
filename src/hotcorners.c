@@ -1,7 +1,7 @@
 /*
  * hotcorners.c -- Window Maker's hot corners (event.c, get_corner)
  *
- *   HotCorners (YES), HotCornerDelay (250 ms), HotCornerEdge (2 pixels),
+ *   HotCorners (YES), HotCornerDelay (100 ms: well before a hidden dock comes, DockRevealDelay), HotCornerEdge (2 pixels),
  *   HotCornerMonitors (Every; Primary, Desktop): whose corners are hot,
  *   HotCornerActions (WORKSPACE_MAP, None, ROOT_MENU, None): top left,
  *   top right, bottom left, bottom right of each monitor; not set, the
@@ -254,8 +254,8 @@ void hotcorners_motion(struct wm_server *server)
 	if (hc.timer == NULL)
 		hc.timer = wl_event_loop_add_timer(wl_display_get_event_loop(server->display), rested, server);
 	hc.waiting = true;
-	wl_event_source_timer_update(hc.timer, defaults_int("HotCornerDelay", 250) > 0 ?
-				     defaults_int("HotCornerDelay", 250) : 1);
+	wl_event_source_timer_update(hc.timer, defaults_int("HotCornerDelay", 100) > 0 ?
+				     defaults_int("HotCornerDelay", 100) : 1);
 }
 
 /*

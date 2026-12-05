@@ -1074,7 +1074,7 @@ static Option options[] = {
 	  dragMaximizedTitles, N_("Dragging a maximized window"), NULL, NULL, NULL, NULL, 0 },
 	{ S_HOTCORNERS, "HotCorners", N_("Enable Hot Corners"), "YES", SWITCH, NULL, NULL, N_("Hot Corners"), NULL, NULL, NULL,
 	  NULL, 0 },
-	{ S_HOTCORNERS, "HotCornerDelay", N_("The pointer rests in the corner"), "250", CHOICE, cornerDelays, cornerDelayTitles,
+	{ S_HOTCORNERS, "HotCornerDelay", N_("The pointer rests in the corner"), "100", CHOICE, cornerDelays, cornerDelayTitles,
 	  N_("Hot Corners"), NULL, NULL, NULL, NULL, 0 },
 	{ S_HOTCORNERS, "HotCornerEdge", N_("The corner is"), "2", CHOICE, cornerEdges, cornerEdgeTitles, N_("Hot Corners"), NULL,
 	  NULL, NULL, NULL, 0 },

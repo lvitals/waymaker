@@ -287,19 +287,17 @@ Bool WMRevealAt(WMRevealStyle style, Bool in, long ms, int distance, float *opac
 typedef enum { WMCornerTopLeft, WMCornerTopRight, WMCornerBottomLeft, WMCornerBottomRight } WMCorner;
 void WMDrawCornerRipple(uint32_t *pixels, int size, size_t stride, WMCorner corner, double t, uint32_t color);
 
-int WMIconSlideSteps(const char *speed);
+/* the ms an icon or a dock takes to slide in or out, however far (IconSlideSpeed): 150 at fast */
+int WMIconSlideDuration(const char *speed);
 
 /* how much slower than Window Maker's own timing a speed is: fast 1, ultrafast 0.5 ... ultraslow 4 */
 float WMAnimationSpeedScale(const char *speed);
 
-/* where a slide from a to b is at step of steps: fast first, slow at the end */
+/* where a slide from a to b is at step of steps (or ms of a duration): fast first, slow at the end */
 int WMIconSlideAt(int a, int b, int step, int steps);
 
 /* the ms a window takes to roll up or down (ShadeSpeed) */
 int WMShadeDuration(const char *speed);
-
-/* how far a dock slides in or out each 16 ms frame (IconSlideSpeed): 1/6 of a tile at fast */
-int WMDockSlideStep(int tileSize, const char *speed);
 
 /* easing of a time t from 0 to 1: smooth at both ends (shade), quick then slow (outlines) */
 double WMEaseInOut(double t);

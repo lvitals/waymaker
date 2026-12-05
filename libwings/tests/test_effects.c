@@ -357,9 +357,10 @@ static void testBounce(void)
 
 static void testSlideAndShade(void)
 {
-	CHECK_INT(WMIconSlideSteps("fast"), 10);
-	CHECK_INT(WMIconSlideSteps("UltraSlow"), 48);
-	CHECK_INT(WMIconSlideSteps(NULL), 10);
+	CHECK_INT(WMIconSlideDuration("fast"), 150);
+	CHECK_INT(WMIconSlideDuration("UltraSlow"), 700);
+	CHECK_INT(WMIconSlideDuration(NULL), 150);
+	CHECK_INT(WMIconSlideAt(0, 1000, 700, 700), 1000);	/* in ms: whole at the end */
 	CHECK_INT(WMIconSlideAt(0, 100, 0, 10), 0);
 	CHECK_INT(WMIconSlideAt(0, 100, 10, 10), 100);
 	CHECK_INT(WMIconSlideAt(0, 100, 5, 10), 75);	/* eased: three quarters at half time */
@@ -398,8 +399,6 @@ static void testPieces(void)
 			CHECK(px[1 * pieces[i].width + 1] != 0 || px[1 * pieces[i].width + pieces[i].width - 2] != 0);
 		}
 	CHECK_INT(WMEffectShapePieces(&s, pieces, 2), 2);
-	CHECK_INT(WMDockSlideStep(64, "fast"), 10);
-	CHECK_INT(WMDockSlideStep(64, "ultraslow"), 2);
 	CHECK(WMEaseInOut(0.5) == 0.5 && WMEaseInOut(2) == 1);
 	CHECK(WMEaseOut(0.5) > 0.8);
 }

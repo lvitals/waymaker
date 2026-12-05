@@ -732,32 +732,32 @@ Bool WMRevealAt(WMRevealStyle style, Bool in, long ms, int distance, float *opac
 
 /* --- icon slide and shade ------------------------------------------------------- */
 
-int WMIconSlideSteps(const char *speed)
+int WMIconSlideDuration(const char *speed)
 {
-	if (speed == NULL)
-		return 10;
-	if (strcasecmp(speed, "ultraslow") == 0)
-		return 48;
-	if (strcasecmp(speed, "slow") == 0)
-		return 28;
-	if (strcasecmp(speed, "medium") == 0)
-		return 18;
-	if (strcasecmp(speed, "ultrafast") == 0)
-		return 5;
-	return 10;
+	static const struct {
+		const char *name;
+		int ms;
+	} speeds[] = { { "ultrafast", 80 }, { "fast", 150 }, { "medium", 250 }, { "slow", 400 }, { "ultraslow", 700 } };
+	size_t i;
+
+	for (i = 0; speed && i < sizeof(speeds) / sizeof(speeds[0]); i++)
+		if (strcasecmp(speed, speeds[i].name) == 0)
+			return speeds[i].ms;
+	return 150;
 }
 
 int WMIconSlideAt(int a, int b, int step, int steps)
 {
-	int s, n;
+	long long s, n;
 
 	if (steps <= 0 || step >= steps)
 		return b;
 	if (step <= 0)
 		return a;
-	s = steps * steps - (steps - step) * (steps - step);
-	n = steps * steps;
-	return a + (b - a) * s / n;
+	/* (in ms, the products go past an int) */
+	s = (long long)steps * steps - (long long)(steps - step) * (steps - step);
+	n = (long long)steps * steps;
+	return a + (int)((b - a) * s / n);
 }
 
 int WMShadeDuration(const char *speed)
@@ -849,13 +849,6 @@ void WMEffectDrawPiece(const WMEffectPiece *piece, uint32_t *pixels, size_t stri
 }
 
 /* --- timing ---------------------------------------------------------------------- */
-
-int WMDockSlideStep(int tileSize, const char *speed)
-{
-	int step = tileSize * 10 / (6 * WMIconSlideSteps(speed));
-
-	return step > 0 ? step : 1;
-}
 
 double WMEaseInOut(double t)
 {

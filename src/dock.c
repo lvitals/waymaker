@@ -1387,9 +1387,69 @@ static float faded(const struct hider *h, bool fade)
 
 static void check_reserved(void);
 
+/*
+ * A tile where it goes, as faded as its dock, on its level (its picture as
+ * painted). True when it glides to a place made for the tile carried.
+ */
+static bool place_tile(struct tile *t, bool clipShown)
+{
+	bool glide = false;
+	int x, y;
+	bool shown = (t->main && !dock_disabled() && !(joined() && dock.allHidden)) ||
+		(t->docked && !dock_disabled() && !dock.collapsed && !(joined() && dock.allHidden)) ||
+		(in_clip_now(t) && clipShown) ||
+		(!t->docked && !t->clipped);
+
+	if (!layout_place(t, &x, &y))
+		shown = false;	/* scrolled out of sight */
+	if (t->node == NULL)
+		return false;
+	wlr_scene_node_set_enabled(&t->node->node, shown || moving(t));
+	if (!shown || moving(t))
+		return false;	/* hidden, carried by the pointer, or sliding: placed meanwhile */
+	/* the docks' tiles on their level; appicons of the yard over the windows unless
+	 * lowered (Auto Raise & Lower) */
+	if (t->docked || t->main) {
+		float o = faded(&dock.hider, dock.fade);
+
+		wlr_scene_node_reparent(&t->node->node, hider_lowered(&dock.hider) ? dock.server->icons :
+					dock.server->dock);
+		wlr_scene_buffer_set_opacity(t->node, o);
+		wlr_scene_node_set_enabled(&t->node->node, o > 0.0f);
+	}
+	else if (t->clipped) {
+		wlr_scene_node_reparent(&t->node->node, clip_lowered() ? dock.server->icons : dock.server->dock);
+		/* a free Workspaces Dock fades: its icons with it */
+		wlr_scene_buffer_set_opacity(t->node, clip_opacity());
+		wlr_scene_node_set_enabled(&t->node->node, clip_opacity() > 0.0f);
+	}
+	else {
+		float o = faded(&dock.runHider, dock.yardFade);
+
+		wlr_scene_node_reparent(&t->node->node, yard_over_windows() ?
+					dock.server->dock : dock.server->icons);
+		wlr_scene_buffer_set_opacity(t->node, o);
+		wlr_scene_node_set_enabled(&t->node->node, o > 0.0f);
+	}
+	if (dock.carried && (t->docked || t->main || t->clipped) && !defaults_bool("DisableAnimations", false)) {
+		/* while a tile is carried, the others glide to the places they make for it */
+		int nx = t->node->node.x, ny = t->node->node.y, dx = x - nx, dy = y - ny;
+
+		if (dx || dy) {
+			nx += dx * 2 / 5 ? dx * 2 / 5 : dx;
+			ny += dy * 2 / 5 ? dy * 2 / 5 : dy;
+			glide = true;
+		}
+		wlr_scene_node_set_position(&t->node->node, nx, ny);
+	} else {
+		wlr_scene_node_set_position(&t->node->node, x + t->bounceDx, y + t->bounceDy);
+	}
+	return glide;
+}
+
 static void layout(void)
 {
-	int i, x, y;
+	int i;
 	bool gliding = false;
 	bool clipShown = clip_enabled() && !clip_collapsed();
 
@@ -1455,64 +1515,40 @@ static void layout(void)
 		}
 	}
 	for (i = 0; i < dock.count; i++) {
-		struct tile *t = dock.tiles[i];
-		bool shown = (t->main && !dock_disabled() && !(joined() && dock.allHidden)) ||
-			(t->docked && !dock_disabled() && !dock.collapsed && !(joined() && dock.allHidden)) ||
-			(in_clip_now(t) && clipShown) ||
-			(!t->docked && !t->clipped);
-
-		if (!layout_place(t, &x, &y))
-			shown = false;	/* scrolled out of sight */
-		paint(t);
-		if (t->node == NULL)
-			continue;
-		wlr_scene_node_set_enabled(&t->node->node, shown || moving(t));
-		if (!shown || moving(t))
-			continue;	/* hidden, carried by the pointer, or sliding: placed meanwhile */
-		/* the docks' tiles on their level; appicons of the yard over the windows unless
-		 * lowered (Auto Raise & Lower) */
-		if (t->docked || t->main) {
-			float o = faded(&dock.hider, dock.fade);
-
-			wlr_scene_node_reparent(&t->node->node, hider_lowered(&dock.hider) ? dock.server->icons :
-						dock.server->dock);
-			wlr_scene_buffer_set_opacity(t->node, o);
-			wlr_scene_node_set_enabled(&t->node->node, o > 0.0f);
-		}
-		else if (t->clipped) {
-			wlr_scene_node_reparent(&t->node->node, clip_lowered() ? dock.server->icons : dock.server->dock);
-			/* a free Workspaces Dock fades: its icons with it */
-			wlr_scene_buffer_set_opacity(t->node, clip_opacity());
-			wlr_scene_node_set_enabled(&t->node->node, clip_opacity() > 0.0f);
-		}
-		else {
-			float o = faded(&dock.runHider, dock.yardFade);
-
-			wlr_scene_node_reparent(&t->node->node, yard_over_windows() ?
-						dock.server->dock : dock.server->icons);
-			wlr_scene_buffer_set_opacity(t->node, o);
-			wlr_scene_node_set_enabled(&t->node->node, o > 0.0f);
-		}
-		layout_place(t, &x, &y);
-		if (dock.carried && (t->docked || t->main || t->clipped) && !defaults_bool("DisableAnimations", false)) {
-			/* while a tile is carried, the others glide to the places they make for it */
-			int nx = t->node->node.x, ny = t->node->node.y, dx = x - nx, dy = y - ny;
-
-			if (dx || dy) {
-				nx += dx * 2 / 5 ? dx * 2 / 5 : dx;
-				ny += dy * 2 / 5 ? dy * 2 / 5 : dy;
-				gliding = true;
-			}
-			wlr_scene_node_set_position(&t->node->node, nx, ny);
-		} else {
-			wlr_scene_node_set_position(&t->node->node, x + t->bounceDx, y + t->bounceDy);
-		}
+		paint(dock.tiles[i]);
+		if (place_tile(dock.tiles[i], clipShown))
+			gliding = true;
 	}
 	follow_all();
 	update_marks();
 	if (gliding && dock.glideTimer)
 		wl_event_source_timer_update(dock.glideTimer, 16);
 	check_reserved();	/* the Workspaces Dock's place grew or moved: the windows make room */
+}
+
+/*
+ * A frame of a dock sliding in or out (the Dock, the icon yard, the
+ * Workspaces Dock): its tiles only moved and faded, nothing painted or
+ * measured again; at the end of the slide, layout.
+ */
+void dock_place_tiles(void)
+{
+	bool clipShown = clip_enabled() && !clip_collapsed();
+	int i;
+
+	if (dock.server == NULL)
+		return;
+	if (joined()) {
+		int hx, hy, ox, oy;
+
+		dock_slot_pos(clip_slot(), false, &hx, &hy);
+		dock_slot_pos(clip_slot(), true, &ox, &oy);
+		clip_join_move(ox - hx, oy - hy, faded(&dock.hider, dock.fade));
+	}
+	for (i = 0; i < dock.count; i++)
+		place_tile(dock.tiles[i], clipShown);
+	follow_all();
+	update_marks();
 }
 
 static int glide(void *data)
@@ -2661,8 +2697,8 @@ void dock_init(struct wm_server *server)
 	scroll.timer = wl_event_loop_add_timer(loop, carry_scroll_step, NULL);
 	scroll.animTimer = wl_event_loop_add_timer(loop, marks_anim_step, NULL);
 	dock.roomSlot = dock.pushCell = -1;
-	hider_init(&dock.hider, server, hider_changed, dock_busy, dock_covered);
-	hider_init(&dock.runHider, server, hider_changed, dock_busy, run_covered);
+	hider_init(&dock.hider, server, hider_changed, dock_place_tiles, dock_busy, dock_covered);
+	hider_init(&dock.runHider, server, hider_changed, dock_place_tiles, dock_busy, run_covered);
 	dock_output_changed(server);
 	dock_apply_behavior();
 }
@@ -3117,10 +3153,11 @@ static struct {
 	int clipSlot;	/* its cell beside the Workspaces Dock (CELL), -1: not there */
 } drag = { .slot = -1, .clipSlot = -1 };
 
-/* the tiles sliding back to their place (IconSlideSpeed) */
+/* the tiles sliding back to their place (IconSlideSpeed: how long it takes) */
 static struct {
 	struct tile *tile;
-	int x0, y0, step, steps;
+	int x0, y0;
+	long start;	/* when it started (now_ms) */
 } slides[MAX_TILES];
 static int nslides;
 static struct wl_event_source *slideTimer;
@@ -3143,23 +3180,24 @@ static bool animations(void)
 
 static int slide_step(void *data)
 {
-	int i, live = 0;
+	int i, live = 0, ms = WMIconSlideDuration(defaults_string("IconSlideSpeed", "fast"));
+	long now = now_ms();
 
 	(void)data;
 	for (i = 0; i < nslides; i++) {
 		struct tile *t = slides[i].tile;
-		int px, py;
+		int px, py, at = (int)(now - slides[i].start);
 
 		if (t == NULL || t->node == NULL)
 			continue;
-		if (++slides[i].step >= slides[i].steps) {
+		if (at >= ms) {
 			slides[i].tile = NULL;
 			continue;
 		}
 		live++;
 		layout_place(t, &px, &py);
-		wlr_scene_node_set_position(&t->node->node, WMIconSlideAt(slides[i].x0, px, slides[i].step, slides[i].steps),
-					    WMIconSlideAt(slides[i].y0, py, slides[i].step, slides[i].steps));
+		wlr_scene_node_set_position(&t->node->node, WMIconSlideAt(slides[i].x0, px, at, ms),
+					    WMIconSlideAt(slides[i].y0, py, at, ms));
 		follow(t);
 	}
 	if (live == 0) {
@@ -3181,8 +3219,7 @@ static void slide_from(struct tile *t, int x, int y)
 	slides[nslides].tile = t;
 	slides[nslides].x0 = x;
 	slides[nslides].y0 = y;
-	slides[nslides].step = 0;
-	slides[nslides].steps = WMIconSlideSteps(defaults_string("IconSlideSpeed", "fast"));
+	slides[nslides].start = now_ms();
 	nslides++;
 	if (slideTimer == NULL)
 		slideTimer = wl_event_loop_add_timer(wl_display_get_event_loop(dock.server->display), slide_step, NULL);

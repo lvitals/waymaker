@@ -359,10 +359,23 @@ static void place_box(struct wlr_box *box)
 	box->height = TILE_SIZE * (y1 - y0 + 1);
 }
 
+/* where it is now, as faded, on its level: its picture as painted */
+static void place(void)
+{
+	int x, y;
+
+	if (clip.node == NULL || !enabled())
+		return;
+	wlr_scene_node_set_enabled(&clip.node->node, clip_opacity() > 0.0f);
+	wlr_scene_buffer_set_opacity(clip.node, clip_opacity());
+	wlr_scene_node_reparent(&clip.node->node, hider_lowered(&clip.hider) ? clip.server->icons : clip.server->dock);
+	clip_origin(&x, &y);
+	wlr_scene_node_set_position(&clip.node->node, x, y);
+}
+
 void clip_update(void)
 {
 	struct wlr_buffer *buffer;
-	int x, y;
 
 	if (clip.server == NULL)
 		return;
@@ -381,11 +394,7 @@ void clip_update(void)
 	else
 		wlr_scene_buffer_set_buffer(clip.node, buffer);
 	wlr_buffer_drop(buffer);
-	wlr_scene_node_set_enabled(&clip.node->node, clip_opacity() > 0.0f);
-	wlr_scene_buffer_set_opacity(clip.node, clip_opacity());
-	wlr_scene_node_reparent(&clip.node->node, hider_lowered(&clip.hider) ? clip.server->icons : clip.server->dock);
-	clip_origin(&x, &y);
-	wlr_scene_node_set_position(&clip.node->node, x, y);
+	place();
 }
 
 /* the hider moved it: the icons that stick to it follow */
@@ -393,6 +402,13 @@ static void hider_changed(void)
 {
 	clip_update();
 	dock_refresh(clip.server);
+}
+
+/* a frame of its slide in or out: it and its icons only moved, nothing painted again */
+static void hider_moved(void)
+{
+	place();
+	dock_place_tiles();
 }
 
 /* held: pressed on or being moved */
@@ -1136,6 +1152,17 @@ void clip_join(bool joined, int edge, int x, int y, int offx, int offy, const st
 	clip_update();
 }
 
+/* joined, a frame of the Dock's slide: as far out and as faded as the Dock, only moved */
+void clip_join_move(int offx, int offy, float opacity)
+{
+	if (!clip.joined)
+		return;
+	clip.joinOffX = offx;
+	clip.joinOffY = offy;
+	clip.joinOpacity = opacity;
+	place();
+}
+
 /* apart from the Dock: one tile in from the side, free */
 void clip_step_inside(int edge)
 {
@@ -1232,7 +1259,7 @@ void clip_init(struct wm_server *server)
 	load();
 	clip.joinOpacity = 1.0f;
 	clip.moveTimer = wl_event_loop_add_timer(wl_display_get_event_loop(server->display), move_now, NULL);
-	hider_init(&clip.hider, server, hider_changed, menu_open, covered);
+	hider_init(&clip.hider, server, hider_changed, hider_moved, menu_open, covered);
 	clip.hider.raiseKey = "ClipAutoraiseDelay";	/* 600 ms */
 	clip.hider.lowerKey = "ClipAutolowerDelay";	/* 1000 ms */
 	clip.collapseWant = -1;

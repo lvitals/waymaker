@@ -29,6 +29,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_output_layout.h>
@@ -103,31 +104,52 @@ bool hider_window_over(struct wm_server *server, const struct wlr_box *box)
 
 static void update(struct hider *h);
 
+static long now_ms(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
+
+/*
+ * A frame of the slide: where it is by the time gone (IconSlideSpeed is a
+ * duration, however far it goes), quick first, slow at the end. Meanwhile
+ * the dock is only moved; at the end, placed again whole.
+ */
 static int slide(void *data)
 {
 	struct hider *h = data;
-	/* IconSlideSpeed: a tile's width in 6 frames at fast (as before), 3 at ultrafast, 29 at ultraslow */
-	int step = WMDockSlideStep(TILE_SIZE, defaults_string("IconSlideSpeed", "fast"));
+	long t = now_ms() - h->start;
+	int ms = WMIconSlideDuration(defaults_string("IconSlideSpeed", "fast"));
 
-	if (h->offset < h->target)
-		h->offset = h->offset + step > h->target ? h->target : h->offset + step;
-	else if (h->offset > h->target)
-		h->offset = h->offset - step < h->target ? h->target : h->offset - step;
-	h->changed();
-	if (h->offset != h->target)
-		wl_event_source_timer_update(h->slideTimer, SLIDE_MS);
+	if (t >= ms || h->offset == h->target) {
+		h->offset = h->target;
+		h->changed();
+		return 0;
+	}
+	h->offset = WMIconSlideAt(h->from, h->target, (int)t, ms);
+	if (h->offset > h->distance)
+		h->offset = h->distance;	/* it got shorter meanwhile */
+	if (h->moved)
+		h->moved();
+	else
+		h->changed();
+	wl_event_source_timer_update(h->slideTimer, SLIDE_MS);
 	return 0;
 }
 
 static void slide_to(struct hider *h, int target)
 {
-	if (h->target == target && h->offset == target)
-		return;
+	if (h->target == target)
+		return;	/* there, or on its way: the slide goes on from where it is */
 	h->target = target;
 	if (defaults_bool("DisableAnimations", false)) {
 		h->offset = target;
 		h->changed();
 	} else {
+		h->from = h->offset;
+		h->start = now_ms();
 		wl_event_source_timer_update(h->slideTimer, 1);
 	}
 }
@@ -216,14 +238,15 @@ static int watch(void *data)
 	return 0;
 }
 
-void hider_init(struct hider *h, struct wm_server *server, void (*changed)(void), bool (*busy)(void),
-		bool (*covered)(void))
+void hider_init(struct hider *h, struct wm_server *server, void (*changed)(void), void (*moved)(void),
+		bool (*busy)(void), bool (*covered)(void))
 {
 	struct wl_event_loop *loop = wl_display_get_event_loop(server->display);
 
 	memset(h, 0, sizeof(*h));
 	h->server = server;
 	h->changed = changed;
+	h->moved = moved;
 	h->busy = busy;
 	h->covered = covered;
 	h->distance = TILE_SIZE;
@@ -262,6 +285,8 @@ void hider_set_distance(struct hider *h, int distance)
 	/* sliding back while it got shorter: never further out than it now goes */
 	if (h->offset > distance)
 		h->offset = distance;
+	if (h->from > distance)
+		h->from = distance;
 	if (h->target > distance)
 		h->target = distance;
 	if (out) {

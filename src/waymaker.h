@@ -713,13 +713,16 @@ struct hider {
 	bool revealed;	/* brought in by the pointer */
 	bool waiting;	/* the pointer at the edge, the reveal delay running */
 	int offset, target, distance;	/* how far out now, where it goes, how far out is hidden */
+	int from;	/* sliding: where it started from */
+	long start;	/* sliding: when it started (CLOCK_MONOTONIC ms) */
 	struct wl_event_source *slideTimer, *revealTimer, *hideTimer, *coverTimer;
 	void (*changed)(void);	/* placed again */
+	void (*moved)(void);	/* a frame of its slide: only moved (nothing painted again) */
 	bool (*busy)(void);	/* its menu open: it stays */
 	bool (*covered)(void);	/* a window over its place */
 };
-void hider_init(struct hider *h, struct wm_server *server, void (*changed)(void), bool (*busy)(void),
-		bool (*covered)(void));
+void hider_init(struct hider *h, struct wm_server *server, void (*changed)(void), void (*moved)(void),
+		bool (*busy)(void), bool (*covered)(void));
 bool hider_set_behavior(struct hider *h, int behavior);
 void hider_set_distance(struct hider *h, int distance);
 void hider_show(struct hider *h);
@@ -771,6 +774,7 @@ void dock_mark_menu(struct W_Menu *menu, bool (*mark)(struct W_MenuItem *item));
 int clip_edge(void);
 void clip_set_edge(int edge);
 void clip_join(bool joined, int edge, int x, int y, int offx, int offy, const struct wlr_box *area, float opacity);
+void clip_join_move(int offx, int offy, float opacity);
 void clip_step_inside(int edge);
 bool clip_set_collapsed(bool collapsed);
 float clip_opacity(void);
@@ -854,6 +858,7 @@ bool osk_pointer_motion(double lx, double ly);
 void dock_marks_pointer(double lx, double ly);
 char *state_path(void);	/* $XDG_CONFIG_HOME/waymaker/WMState */
 void dock_refresh(struct wm_server *server);
+void dock_place_tiles(void);	/* a frame of a dock's slide: its tiles only moved */
 void dock_repaint_all(void);
 void dock_output_changed(struct wm_server *server);
 void dock_usable_area(struct wm_server *server, struct wlr_box *box);
