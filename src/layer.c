@@ -159,11 +159,18 @@ bool layer_keyboard_exclusive(void)
 bool layer_surface_at(struct wm_server *server, double lx, double ly, struct wlr_surface **surface, double *sx,
 		      double *sy)
 {
-	struct wlr_scene_node *node = wlr_scene_node_at(&server->scene->tree.node, lx, ly, sx, sy);
+	struct wlr_scene_node *node;
 	struct wlr_scene_surface *scene_surface;
 	struct wlr_scene_tree *tree;
 	int i;
 
+	/* no layer surface at the point (most of the pointer's moves): no look at the whole scene */
+	for (i = 0; i < 4; i++)
+		if (wlr_scene_node_at(&server->layers[i]->node, lx, ly, sx, sy))
+			break;
+	if (i == 4 && !(ls.popups && wlr_scene_node_at(&ls.popups->node, lx, ly, sx, sy)))
+		return false;
+	node = wlr_scene_node_at(&server->scene->tree.node, lx, ly, sx, sy);
 	if (node == NULL || node->type != WLR_SCENE_NODE_BUFFER)
 		return false;
 	scene_surface = wlr_scene_surface_try_from_buffer(wlr_scene_buffer_from_node(node));

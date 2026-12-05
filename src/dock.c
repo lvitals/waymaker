@@ -2713,13 +2713,32 @@ void dock_init(struct wm_server *server)
 
 /* --- input -------------------------------------------------------------------------- */
 
+/* a tile (or its dockapp's surface) has something at the point, under a window or not */
+static bool tile_under(struct tile *t, double lx, double ly)
+{
+	double sx, sy;
+
+	return (t->node && wlr_scene_node_at(&t->node->node, lx, ly, &sx, &sy)) ||
+	       (t->content && wlr_scene_node_at(&t->content->node, lx, ly, &sx, &sy));
+}
+
 static struct tile *tile_at(double lx, double ly)
 {
 	double sx, sy;
-	/* the whole scene: a window over an appicon of the yard takes the pointer */
-	struct wlr_scene_node *node = wlr_scene_node_at(&dock.server->scene->tree.node, lx, ly, &sx, &sy);
+	struct wlr_scene_node *node;
 	int i;
 
+	/*
+	 * The tiles alone first: the pointer away from all of them (most of its
+	 * moves, up to a thousand a second) costs no look at the whole scene
+	 */
+	for (i = 0; i < dock.count; i++)
+		if (tile_under(dock.tiles[i], lx, ly))
+			break;
+	if (i == dock.count)
+		return NULL;
+	/* the whole scene: a window over an appicon of the yard takes the pointer */
+	node = wlr_scene_node_at(&dock.server->scene->tree.node, lx, ly, &sx, &sy);
 	if (node == NULL)
 		return NULL;
 	for (i = 0; i < dock.count; i++) {

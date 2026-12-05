@@ -492,10 +492,18 @@ static struct embed_surface *grabbing(void)
 static struct embed_surface *surface_at(double lx, double ly)
 {
 	double sx, sy;
-	/* the whole scene: a lowered menu under a window is the window's there */
-	struct wlr_scene_node *node = wlr_scene_node_at(&embed.server->scene->tree.node, lx, ly, &sx, &sy);
+	struct wlr_scene_node *node;
 	struct embed_surface *es;
 
+	/* none of ours at the point (the pointer over the windows): no look at the whole scene */
+	wl_list_for_each(es, &embed.surfaces, link)
+		if (wlr_scene_node_at(&es->node->node, lx, ly, &sx, &sy) ||
+		    (es->title && wlr_scene_node_at(&es->title->node, lx, ly, &sx, &sy)))
+			break;
+	if (&es->link == &embed.surfaces)
+		return NULL;
+	/* the whole scene: a lowered menu under a window is the window's there */
+	node = wlr_scene_node_at(&embed.server->scene->tree.node, lx, ly, &sx, &sy);
 	if (node == NULL)
 		return NULL;
 	wl_list_for_each(es, &embed.surfaces, link)
