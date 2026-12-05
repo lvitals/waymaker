@@ -61,7 +61,7 @@ static const char builtinMenu[] =
 	"  <Menu><Name>Settings</Name><Directory>Settings.directory</Directory>"
 	"<Include><Category>Settings</Category></Include></Menu>\n"
 	"  <Menu><Name>System</Name><Directory>System-Tools.directory</Directory>"
-	"<Include><Category>System</Category></Include></Menu>\n"
+	"<Include><And><Category>System</Category><Not><Category>Settings</Category></Not></And></Include></Menu>\n"
 	"  <Menu><Name>Utility</Name><Directory>Utility.directory</Directory>"
 	"<Include><Category>Utility</Category></Include></Menu>\n"
 	"  <Menu><Name>Other</Name><Directory>X-GNOME-Other.directory</Directory><OnlyUnallocated/>"

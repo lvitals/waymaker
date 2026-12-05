@@ -1025,25 +1025,37 @@ WMDesktopEntry *WMFindApplication(const char *name)
 
 /* --- the applications menu ------------------------------------------- */
 
-/* the main categories of the Desktop Menu Specification and their .directory files */
+/* the main categories of the Desktop Menu Specification and their .directory files;
+ * unless: an entry that names that category too is not in this one (as
+ * <Not><Category> in the default applications.menu) */
 static const struct {
-	const char *category, *directory, *icon, *name;
+	const char *category, *directory, *icon, *name, *unless;
 } mainCategories[] = {
-	{ "AudioVideo", "AudioVideo.directory", "applications-multimedia", N_("Sound & Video") },
-	{ "Development", "Development.directory", "applications-development", N_("Programming") },
-	{ "Education", "Education.directory", "applications-science", N_("Education") },
-	{ "Game", "Game.directory", "applications-games", N_("Games") },
-	{ "Graphics", "Graphics.directory", "applications-graphics", N_("Graphics") },
-	{ "Network", "Network.directory", "applications-internet", N_("Internet") },
-	{ "Office", "Office.directory", "applications-office", N_("Office") },
-	{ "Science", "Science.directory", "applications-science", N_("Science") },
-	{ "Settings", "X-GNOME-SystemSettings.directory", "preferences-system", N_("Settings") },
-	{ "System", "System-Tools.directory", "applications-system", N_("System") },
-	{ "Utility", "Utility.directory", "applications-utilities", N_("Accessories") },
-	{ "Other", "X-GNOME-Other.directory", "applications-other", N_("Other") },
+	{ "AudioVideo", "AudioVideo.directory", "applications-multimedia", N_("Sound & Video"), NULL },
+	{ "Development", "Development.directory", "applications-development", N_("Programming"), NULL },
+	{ "Education", "Education.directory", "applications-science", N_("Education"), NULL },
+	{ "Game", "Game.directory", "applications-games", N_("Games"), NULL },
+	{ "Graphics", "Graphics.directory", "applications-graphics", N_("Graphics"), NULL },
+	{ "Network", "Network.directory", "applications-internet", N_("Internet"), NULL },
+	{ "Office", "Office.directory", "applications-office", N_("Office"), NULL },
+	{ "Science", "Science.directory", "applications-science", N_("Science"), NULL },
+	{ "Settings", "X-GNOME-SystemSettings.directory", "preferences-system", N_("Settings"), NULL },
+	{ "System", "System-Tools.directory", "applications-system", N_("System"), "Settings" },
+	{ "Utility", "Utility.directory", "applications-utilities", N_("Accessories"), NULL },
+	{ "Other", "X-GNOME-Other.directory", "applications-other", N_("Other"), NULL },
 };
 
 #define N_MAIN (int)(sizeof(mainCategories) / sizeof(mainCategories[0]))
+
+static Bool namesCategory(char *const *c, const char *category)
+{
+	int j;
+
+	for (j = 0; c[j]; j++)
+		if (strcmp(c[j], category) == 0)
+			return True;
+	return False;
+}
 
 /* an icon of the theme (or a file) that can be found */
 Bool W_IconExists(const char *name)
@@ -1143,16 +1155,12 @@ WMArray *WMGetApplicationCategories(void)
 		if (!WMDesktopEntryShouldShow(e))
 			continue;
 		/* in every main category it names, as the default applications.menu does */
-		for (k = 0; k < N_MAIN - 1; k++) {
-			int j;
-
-			for (j = 0; c[j]; j++)
-				if (strcmp(c[j], mainCategories[k].category) == 0) {
-					WMAddToArray(cats[k]->entries, e);
-					placed = True;
-					break;
-				}
-		}
+		for (k = 0; k < N_MAIN - 1; k++)
+			if (namesCategory(c, mainCategories[k].category) &&
+			    !(mainCategories[k].unless && namesCategory(c, mainCategories[k].unless))) {
+				WMAddToArray(cats[k]->entries, e);
+				placed = True;
+			}
 		if (!placed)
 			WMAddToArray(cats[N_MAIN - 1]->entries, e);
 	}

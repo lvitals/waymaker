@@ -81,6 +81,11 @@ static void setup(void)
 		  "[Desktop Entry]\nType=Application\nName=Missing\nExec=x\nTryExec=no-such-program-here\n");
 	writeFile("share/applications/shell.desktop",
 		  "[Desktop Entry]\nType=Application\nName=Shell Tool\nExec=top\nTerminal=true\n");
+	writeFile("share/applications/printers.desktop",
+		  "[Desktop Entry]\nType=Application\nName=Printers\nExec=printers\n"
+		  "Categories=System;Settings;Printing;HardwareSettings;\n");
+	writeFile("share/applications/monitor.desktop",
+		  "[Desktop Entry]\nType=Application\nName=Monitor\nExec=monitor\nCategories=System;\n");
 	writeFile("share/desktop-directories/Utility.directory",
 		  "[Desktop Entry]\nType=Directory\nName=Accessories\nName[pt_BR]=Acessórios\nIcon=applications-utilities\n");
 	writeFile("share/icons/testtheme/index.theme",
@@ -333,13 +338,22 @@ static void testVisibilityAndMenu(void)
 			CHECK_STR(WMDesktopEntryName(WMGetFromArray(c->entries, 0)), "Editor de Texto");
 			CHECK_STR(WMDesktopEntryName(WMGetFromArray(c->entries, 1)), "Painter");
 		}
+		if (strcmp(c->category, "Settings") == 0) {	/* System and Settings: in Settings only */
+			CHECK_INT(WMGetArrayItemCount(c->entries), 1);
+			CHECK_STR(WMDesktopEntryName(WMGetFromArray(c->entries, 0)), "Printers");
+		}
+		if (strcmp(c->category, "System") == 0) {
+			CHECK_INT(WMGetArrayItemCount(c->entries), 1);
+			CHECK_STR(WMDesktopEntryName(WMGetFromArray(c->entries, 0)), "Monitor");
+		}
 		if (strcmp(c->category, "Other") == 0)
 			for (j = 0; j < WMGetArrayItemCount(c->entries); j++)
 				CHECK_STR(WMDesktopEntryName(WMGetFromArray(c->entries, j)), "Shell Tool");
 	}
 	CHECK(utility);
-	/* Painter is in Graphics and Utility; Editor in Utility; Shell Tool in Other */
-	CHECK_INT(total, 4);
+	/* Painter is in Graphics and Utility; Editor in Utility; Shell Tool in Other;
+	 * Printers in Settings; Monitor in System */
+	CHECK_INT(total, 6);
 }
 
 static void testIconTheme(void)
@@ -2459,7 +2473,10 @@ static void testAppMenuBuiltin(void)
 
 	CHECK_STR(t->id, "Applications");
 	/* Accessories (its .directory, localized), Graphics (the built-in name, translated), then Other */
-	CHECK_STR(names(t), "Acessórios,Gráficos,Outros");
+	CHECK_STR(names(t), "Acessórios,Configurações,Gráficos,Sistema,Outros");
+	/* in System and Settings: in Settings only */
+	CHECK_STR(names(child(t, "Settings")), "Printers");
+	CHECK_STR(names(child(t, "System")), "Monitor");
 	CHECK_STR(names(child(t, "Utility")), "Editor de Texto,Painter");
 	CHECK_STR(names(child(t, "Graphics")), "Painter");
 	CHECK_STR(names(child(t, "Other")), "Shell Tool");	/* only what no other menu took */
