@@ -2232,6 +2232,14 @@ void dock_apply_behavior(void)
 		layout();
 }
 
+void dock_workspace_shown(void)
+{
+	if (dock.server == NULL)
+		return;
+	hider_workspace_shown(&dock.hider);
+	hider_workspace_shown(&dock.runHider);
+}
+
 /* fixed to a side from the menu, at its start, its center or its end */
 static void dock_set_place(int edge, int align)
 {

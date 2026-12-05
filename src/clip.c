@@ -1242,6 +1242,12 @@ void clip_behavior_sync(void)
 	dock_menus_refresh();	/* this workspace's behavior checked */
 }
 
+void clip_workspace_shown(void)
+{
+	if (clip.server)
+		hider_workspace_shown(&clip.hider);
+}
+
 /* ClipBehaviors read again (its menu, WPrefs) */
 void clip_apply_behavior(void)
 {

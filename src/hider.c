@@ -159,7 +159,7 @@ static void slide_to(struct hider *h, int target)
  * while shown, it stays: a dock carried over a window does not dodge it.
  * It counts as revealed then, so it goes once the pointer leaves it.
  */
-static void update(struct hider *h)
+static bool wants_hidden(struct hider *h)
 {
 	bool hidden = false;
 
@@ -171,7 +171,31 @@ static void update(struct hider *h)
 		h->revealed = true;
 		hidden = false;
 	}
-	slide_to(h, hidden ? h->distance : 0);
+	return hidden;
+}
+
+static void update(struct hider *h)
+{
+	slide_to(h, wants_hidden(h) ? h->distance : 0);
+}
+
+/*
+ * Another workspace shown: the dock is at once as that workspace has it
+ * (hidden under its maximized window, shown where nothing covers it), with
+ * no slide; it does not come in and go out again on the way.
+ */
+void hider_workspace_shown(struct hider *h)
+{
+	int target;
+
+	if (h->behavior != DOCK_AUTO_HIDE && h->behavior != DOCK_DODGE)
+		return;
+	target = wants_hidden(h) ? h->distance : 0;
+	if (h->offset == target && h->target == target)
+		return;
+	wl_event_source_timer_update(h->slideTimer, 0);
+	h->offset = h->target = h->from = target;
+	h->changed();
 }
 
 /* the pointer rested at the edge: in */

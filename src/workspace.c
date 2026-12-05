@@ -282,6 +282,9 @@ void workspace_switch(struct wm_server *server, int n)
 	show_name(server);
 	prune(NULL);	/* the empty one left behind, at the end */
 	changed();
+	/* each workspace keeps how its docks show: hidden under its maximized window, no slide */
+	dock_workspace_shown();
+	clip_workspace_shown();
 }
 
 void workspace_step(struct wm_server *server, int direction)

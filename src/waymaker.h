@@ -727,6 +727,7 @@ bool hider_set_behavior(struct hider *h, int behavior);
 void hider_set_distance(struct hider *h, int distance);
 void hider_show(struct hider *h);
 void hider_hold_shown(struct hider *h);
+void hider_workspace_shown(struct hider *h);	/* another workspace: as it has it, no slide */
 void hider_motion(struct hider *h, bool atEdge, bool overPlace, bool inside, bool overTile, bool buttonHeld);
 bool hider_waits(const struct hider *h);
 /* a hidden dock waiting for the pointer at that point of that monitor's side, NULL: none */
@@ -795,6 +796,7 @@ bool clip_lowered(void);
 int clip_workspace_behavior(int workspace);
 void clip_set_workspace_behavior(int workspace, int behavior);
 void clip_behavior_sync(void);	/* another workspace shown: its behavior */
+void clip_workspace_shown(void);	/* another workspace shown: hidden or shown as there, at once */
 bool clip_enabled(void);
 /* joined at the head of the Dock: its node (the Dock's copies show it too); else NULL */
 struct wlr_scene_buffer *clip_joined_node(void);
@@ -858,6 +860,7 @@ bool osk_pointer_motion(double lx, double ly);
 void dock_marks_pointer(double lx, double ly);
 char *state_path(void);	/* $XDG_CONFIG_HOME/waymaker/WMState */
 void dock_refresh(struct wm_server *server);
+void dock_workspace_shown(void);	/* another workspace shown: hidden or shown as there, at once */
 void dock_place_tiles(void);	/* a frame of a dock's slide: its tiles only moved */
 void dock_repaint_all(void);
 void dock_output_changed(struct wm_server *server);
