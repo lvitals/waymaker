@@ -167,7 +167,7 @@ static void measureMenu(WMMenu *m, int *width, int *height)
 	for (i = 0; i < WMGetArrayItemCount(m->items); i++) {
 		WMMenuItem *it = WMGetFromArray(m->items, i);
 
-		if (WMGetMenuItemPixmap(it))
+		if (W_MenuItemHasIcon(it))
 			m->hasIcons = True;
 		if (WMGetMenuItemHasSubmenu(it))
 			m->hasSubmenus = True;
@@ -949,8 +949,7 @@ static void copyItems(WMMenu *c, WMMenu *m)
 			continue;
 		}
 		n = WMAddMenuItem(c, WMGetMenuItemTitle(it), WMGetMenuItemAction(it), WMGetMenuItemData(it));
-		WMSetMenuItemPixmap(n, WMGetMenuItemPixmap(it));
-		W_SetMenuItemIconName(n, W_GetMenuItemIconName(it));
+		W_CopyMenuItemIcon(n, it);
 		WMSetMenuItemEnabled(n, WMGetMenuItemEnabled(it));
 		WMSetMenuItemRepresentedObject(n, WMGetMenuItemRepresentedObject(it));
 		WMSetMenuItemState(n, WMGetMenuItemState(it));
@@ -1915,21 +1914,33 @@ void WMMenuChanged(WMMenu *m)
  * in the colors of the menu's text; the name is kept so that it is drawn
  * again in the colors of the entry when highlighted or disabled (itemIcon).
  */
-Bool WMSetMenuItemIconName(WMMenu *m, WMMenuItem *item, const char *name)
+/* a theme icon in the colors of the menus' entries */
+WMPixmap *W_CreateMenuIconPixmap(WMScreen *scr, const char *name, int size)
 {
-	WMScreen *scr = m->screen;
 	WMColor *ink = WMCreateDefaultsColor(scr, "MenuTextColor", scr->themed ? scr->text : scr->black);
 	WMColor *back = WMCreateDefaultsTextureColor(scr, "MenuTextBack", scr->gray);
-	WMPixmap *pix = name ? WMCreatePixmapFromIconNameInColors(scr, name, m->iconSize, ink, back) : NULL;
+	WMPixmap *pix = name ? WMCreatePixmapFromIconNameInColors(scr, name, size, ink, back) : NULL;
 
 	WMReleaseColor(ink);
 	WMReleaseColor(back);
-	WMSetMenuItemPixmap(item, pix);
-	if (pix) {
-		W_SetMenuItemIconName(item, name);
-		WMReleasePixmap(pix);
+	return pix;
+}
+
+/*
+ * The theme's icon of that name, when it has one (else False and none):
+ * drawn when the entry is shown, not now
+ */
+Bool WMSetMenuItemIconName(WMMenu *m, WMMenuItem *item, const char *name)
+{
+	char *file = name && *name ? WMFindIconFile(name, m->iconSize, 1) : NULL;
+
+	if (file == NULL) {
+		WMSetMenuItemPixmap(item, NULL);
+		return False;
 	}
-	return pix != NULL;
+	wfree(file);
+	W_SetMenuItemLazyIcon(item, m->screen, name, m->iconSize);
+	return True;
 }
 
 /* run before the menu shows, to make its entries then (OPEN_MENU, a list that changes) */

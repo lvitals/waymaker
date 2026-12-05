@@ -25,7 +25,7 @@
 #define MAX_DEPTH 8
 #define MAX_FALLBACK_TRIES 400
 
-typedef struct {
+typedef struct FontEntry {
 	char *path;
 	int index;
 	char *family;
@@ -34,6 +34,8 @@ typedef struct {
 	long long size, mtime;
 	W_FontFile *file;
 	Bool failed;	/* could not be opened */
+	struct FontEntry *sameFile;	/* read from the cache: the next face of the same file */
+	Bool taken;	/* read from the cache: its file is still there, unchanged */
 } FontEntry;
 
 static WMArray *entries;	/* FontEntry* */
@@ -105,8 +107,18 @@ static WMHashTable *loadCache(WMArray *keep)
 		e->family = wstrdup(f[6]);
 		e->path = wstrdup(f[7]);
 		WMAddToArray(keep, e);	/* owns it until the scan sorts things out */
-		if (e->index == 0 || WMHashGet(byPath, e->path) == NULL)
-			WMHashInsert(byPath, e->path, e);
+		{
+			/* the faces of a file chained, in their order: found at once by its path */
+			FontEntry *first = WMHashGet(byPath, e->path);
+
+			if (first == NULL) {
+				WMHashInsert(byPath, e->path, e);
+			} else {
+				while (first->sameFile)
+					first = first->sameFile;
+				first->sameFile = e;
+			}
+		}
 	}
 	fclose(fp);
 	return byPath;
@@ -167,17 +179,15 @@ static void addFile(const char *path, const struct stat *st, WMHashTable *old, W
 		    Bool *dirty)
 {
 	FontEntry *e = WMHashGet(old, path);
-	int i;
 
+	(void)oldList;
+	if (e && e->taken)
+		return;	/* the same path again: its faces are in already */
 	if (e && e->size == (long long)st->st_size && e->mtime == (long long)st->st_mtime) {
 		/* unchanged: take every face of this file from the cache */
-		for (i = 0; i < WMGetArrayItemCount(oldList); i++) {
-			FontEntry *o = WMGetFromArray(oldList, i);
-
-			if (o && strcmp(o->path, path) == 0) {
-				WMAddToArray(entries, o);
-				WMReplaceInArray(oldList, (int)i, NULL);
-			}
+		for (; e; e = e->sameFile) {
+			e->taken = True;
+			WMAddToArray(entries, e);
 		}
 		return;
 	}
@@ -273,9 +283,11 @@ static void scan(void)
 	for (i = 0; i < WMGetArrayItemCount(oldList); i++) {
 		FontEntry *e = WMGetFromArray(oldList, i);
 
-		if (e) {
+		if (!e->taken) {
 			dirty = True;
 			freeEntry(e);
+		} else {
+			e->sameFile = NULL;
 		}
 	}
 	WMFreeHashTable(old);

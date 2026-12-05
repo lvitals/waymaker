@@ -672,6 +672,11 @@ void W_MenuAdopt(WMMenu *menu, void *memory);
 enum { W_MENU_ICON_NORMAL, W_MENU_ICON_HIGHLIGHTED, W_MENU_ICON_DISABLED, W_MENU_ICON_INKS };
 void W_SetMenuItemIconName(WMMenuItem *item, const char *name);
 const char *W_GetMenuItemIconName(WMMenuItem *item);
+/* the theme icon of an entry, its picture drawn only when it is shown or asked for */
+void W_SetMenuItemLazyIcon(WMMenuItem *item, WMScreen *scr, const char *name, int size);
+void W_CopyMenuItemIcon(WMMenuItem *to, WMMenuItem *from);
+Bool W_MenuItemHasIcon(WMMenuItem *item);
+WMPixmap *W_CreateMenuIconPixmap(WMScreen *scr, const char *name, int size);	/* in the menu's colors */
 WMPixmap *W_GetMenuItemInkedIcon(WMMenuItem *item, int state, uint32_t text, uint32_t back);
 void W_SetMenuItemInkedIcon(WMMenuItem *item, int state, uint32_t text, uint32_t back, WMPixmap *pix);
 void W_PaintFillPolygon(WMPainter *p, WMColor *color, const WMPoint *pts, int n);

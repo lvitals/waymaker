@@ -121,17 +121,28 @@ static void testApplyCrop(void)
 		RReleaseImage(back);
 }
 
-/* the columns of the picture in the middle row of a snapshot: where it is not the dark back */
+static int brightAt(RImage *img, int x, int y)
+{
+	RColor c;
+
+	RGetPixel(img, x, y, &c);
+	return c.red + c.green + c.blue > 3 * 90;
+}
+
+/*
+ * The columns of the picture in the middle row of a snapshot: where it is
+ * not the dark back, inside that back (the window's light sides left out)
+ */
 static int pictureWidth(RImage *img)
 {
-	int x, n = 0;
+	int x, y = img->height / 2, left = 0, right = img->width - 1, n = 0;
 
-	for (x = 0; x < img->width; x++) {
-		RColor c;
-
-		RGetPixel(img, x, img->height / 2, &c);
-		n += c.red + c.green + c.blue > 3 * 90;
-	}
+	while (left < img->width && brightAt(img, left, y))
+		left++;
+	while (right >= 0 && brightAt(img, right, y))
+		right--;
+	for (x = left; x <= right; x++)
+		n += brightAt(img, x, y);
 	return n;
 }
 

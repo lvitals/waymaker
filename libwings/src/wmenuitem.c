@@ -19,6 +19,8 @@ typedef struct W_MenuItem {
 	WMPixmap *offStateImage;
 	WMPixmap *mixedStateImage;
 	char *iconName;	/* the theme icon the image was made from (WMSetMenuItemIconName) */
+	WMScreen *iconScreen;	/* the image still to make from it, at iconSize (NULL: made, or none) */
+	int iconSize;
 	WMPixmap *inks[W_MENU_ICON_INKS];	/* that icon drawn for a state of the entry, in its colors */
 	uint32_t inkKeys[W_MENU_ICON_INKS][2];	/* the text and background pixels of each */
 	struct {
@@ -174,8 +176,14 @@ void W_SetMenuItemIconName(WMMenuItem *item, const char *name)
 {
 	int i;
 
-	wfree(item->iconName);
-	item->iconName = name ? wstrdup(name) : NULL;
+	if (name != item->iconName) {
+		char *copy = name ? wstrdup(name) : NULL;
+
+		wfree(item->iconName);
+		item->iconName = copy;
+	}
+	if (name == NULL)
+		item->iconScreen = NULL;
 	for (i = 0; i < W_MENU_ICON_INKS; i++) {
 		if (item->inks[i])
 			WMReleasePixmap(item->inks[i]);
@@ -207,7 +215,39 @@ void W_SetMenuItemInkedIcon(WMMenuItem *item, int state, uint32_t text, uint32_t
 
 WMPixmap *WMGetMenuItemPixmap(WMMenuItem *item)
 {
+	if (item->iconScreen) {
+		WMScreen *scr = item->iconScreen;
+
+		item->iconScreen = NULL;	/* once, whether it can be drawn or not */
+		item->image = W_CreateMenuIconPixmap(scr, item->iconName, item->iconSize);
+	}
 	return item->image;
+}
+
+/*
+ * A theme icon known to be there: its picture made at the first time it
+ * is needed. The entries of a menu of all the applications are made at
+ * the start, and most never shown.
+ */
+void W_SetMenuItemLazyIcon(WMMenuItem *item, WMScreen *scr, const char *name, int size)
+{
+	setPixmap(&item->image, NULL);
+	W_SetMenuItemIconName(item, name);
+	item->iconScreen = name ? scr : NULL;
+	item->iconSize = size;
+}
+
+void W_CopyMenuItemIcon(WMMenuItem *to, WMMenuItem *from)
+{
+	setPixmap(&to->image, from->image);
+	W_SetMenuItemIconName(to, from->iconName);
+	to->iconScreen = from->iconScreen;
+	to->iconSize = from->iconSize;
+}
+
+Bool W_MenuItemHasIcon(WMMenuItem *item)
+{
+	return item->image != NULL || item->iconScreen != NULL;
 }
 
 void WMSetMenuItemOnStatePixmap(WMMenuItem *item, WMPixmap *pixmap)

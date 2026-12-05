@@ -163,9 +163,9 @@ static void testAltTab(void)
 
 static void testModDrag(void)
 {
-	/* the modifier off screen is Super: Super+button 1 drags from inside the window */
+	/* Mod is Alt when ModifierKey is not set: Alt+button 1 drags from inside the window */
 	CHECK_INT(run(TWO_TERMINALS
-		      "move 150 150\nkeydown Super_L\npress\nmove 200 170\nmove 350 260\nrelease\nkeyup Super_L\n"
+		      "move 150 150\nkeydown Alt_L\npress\nmove 200 170\nmove 350 260\nrelease\nkeyup Alt_L\n"
 		      "wait 100\necho ---\nwindows\n"), 0);
 	{
 		int x0 = field(window_line(1, 0), " x="), y0 = field(window_line(1, 0), " y=");
@@ -291,7 +291,7 @@ static void testDockWheelWorkspaces(void)
 
 	usePrefs("{ ClipBehaviors = (FloatOnTop); DockWheelCyclesWindows = YES; }\n");
 	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
-		      "keydown Super_L\nkey 2\nkeyup Super_L\nwait 100\n"
+		      "keydown Alt_L\nkey 2\nkeyup Alt_L\nwait 100\n"
 		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\n"
 		      "spawn ../apps/wterm/wterm -geometry 50x10 -e sleep 30\nwait 900\necho ---\nwindows\n"
 		      "move 992 288\nwait 100\n"
@@ -344,11 +344,11 @@ static void testDockTouch(void)
 static void testWorkspacesAndKill(void)
 {
 	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
-		      "keydown Super_L\nkey 2\nkeyup Super_L\nwait 100\n"
+		      "keydown Alt_L\nkey 2\nkeyup Alt_L\nwait 100\n"
 		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\necho ---\nwindows\n"
-		      "keydown Super_L\nkey 1\nkeyup Super_L\nwait 100\n"
-		      "keydown Super_L\nkeydown Shift_L\nkey 2\nkeyup Shift_L\nkeyup Super_L\nwait 100\necho ---\nwindows\n"
-		      "keydown Super_L\nkey 2\nkeyup Super_L\nwait 100\n"
+		      "keydown Alt_L\nkey 1\nkeyup Alt_L\nwait 100\n"
+		      "keydown Alt_L\nkeydown Shift_L\nkey 2\nkeyup Shift_L\nkeyup Alt_L\nwait 100\necho ---\nwindows\n"
+		      "keydown Alt_L\nkey 2\nkeyup Alt_L\nwait 100\n"
 		      "move 150 44\nclick right\nwait 200\nmove 140 344\nwait 100\nclick\nwait 500\nkey Escape\nwait 300\n"
 		      "echo ---\nwindows\n"
 		      "move 150 44\nclick right\nwait 200\nmove 140 206\nwait 100\nclick\nwait 300\n"
@@ -883,9 +883,9 @@ static void testWindowHandling(void)
 	px = x0 + 40;
 	py = y0 + 60;
 	snprintf(script, sizeof(script), TWO_TERMINALS
-		 "move %d %d\nkeydown Super_L\npress\nmove %d %d\nmove %d %d\nwait 100\necho ---\nwindows\n"
-		 "release\nkeyup Super_L\nwait 100\necho ---\nwindows\n"
-		 "keydown Super_L\npress\nmove %d %d\nmove %d %d\nrelease\nkeyup Super_L\nwait 100\necho ---\nwindows\n",
+		 "move %d %d\nkeydown Alt_L\npress\nmove %d %d\nmove %d %d\nwait 100\necho ---\nwindows\n"
+		 "release\nkeyup Alt_L\nwait 100\necho ---\nwindows\n"
+		 "keydown Alt_L\npress\nmove %d %d\nmove %d %d\nrelease\nkeyup Alt_L\nwait 100\necho ---\nwindows\n",
 		 px, py, px - 50, py + 20, px - 100, py + 80, px - 100 - 50, py + 80, px - 100 - x0 - 30, py + 80);
 	CHECK_INT(run(script), 0);
 	endPrefs();
@@ -914,8 +914,8 @@ static void testGreeter(void)
 
 	extraArgs = "--greeter '../apps/wterm/wterm -geometry 40x8 -e sleep 30'";
 	CHECK_INT(run("wait 900\necho ---\nwindows\n"
-		      "move 512 350\nkeydown Super_L\npress\nmove 560 380\nmove 700 450\nrelease\nkeyup Super_L\n"
-		      "move 20 680\nclick right\nwait 300\nkey super+Return\nwait 600\necho ---\nwindows\n"), 0);
+		      "move 512 350\nkeydown Alt_L\npress\nmove 560 380\nmove 700 450\nrelease\nkeyup Alt_L\n"
+		      "move 20 680\nclick right\nwait 300\nkey alt+Return\nwait 600\necho ---\nwindows\n"), 0);
 	x0 = field(window_line(1, 0), " x=");
 	y0 = field(window_line(1, 0), " y=");
 	CHECK(x0 > 0 && y0 > 0);
@@ -1014,7 +1014,7 @@ static void testDragToWorkspaceMap(void)
 	usePrefs("{ ClipBehaviors = (FloatOnTop); HotCornerDelay = 200; WindowSnapping = NO; WorkspaceCount = 2; }\n");
 	/* to the second of two workspaces and back; the map, 1024x700, two cells: the second at
 	 * x 519..699, y about 277..400 */
-	CHECK_INT(run("keydown Super_L\nkey 2\nkeyup Super_L\nwait 100\nkeydown Super_L\nkey 1\nkeyup Super_L\n"
+	CHECK_INT(run("keydown Alt_L\nkey 2\nkeyup Alt_L\nwait 100\nkeydown Alt_L\nkey 1\nkeyup Alt_L\n"
 		      "spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\necho ---\nwindows\n"
 		      "move 250 42\npress\nmove 200 100\nmove 1 1\nmove 0 0\nwait 500\n"
 		      "move 400 300\nmove 600 330\nwait 100\nrelease\nwait 300\necho ---\nwindows\n"
