@@ -1050,12 +1050,12 @@ static void paintTool(WMView *view, WMPainter *p, void *data)
 
 	if (!S.toolsShown)
 		return;
-	if (i == S.toolHover) {	/* under the pointer: a soft square behind it */
+	if (i == S.toolHover) {	/* under the pointer: a soft circle behind it */
 		WMColor *c = WMCreateRGBAColor(scr, WMRedComponentOfColor(ink), WMGreenComponentOfColor(ink),
 					       WMBlueComponentOfColor(ink), 0x1c00, False);
+		double cx = size.width / 2.0, cy = size.height / 2.0;
 
-		WMPaintCapsule(p, c, 4.5, 4.5, size.width - 4.5, size.height - 4.5, 4.5);
-		WMPaintCapsule(p, c, 4.5, size.height - 4.5, size.width - 4.5, 4.5, 4.5);
+		WMPaintCapsule(p, c, cx, cy, cx, cy, (size.width < size.height ? size.width : size.height) / 2.0);
 		WMReleaseColor(c);
 	}
 	switch (i) {
