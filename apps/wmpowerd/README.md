@@ -54,34 +54,24 @@ and tlp-pd first (`make install` refuses while their activation files are
 there). TLP itself changes the same settings on its own when the power
 source changes: remove it too, or turn off its CPU and platform settings.
 
-**Arch Linux**
+With systemd:
 
 ```
-sudo pacman -Rns tlp-pd tlp power-profiles-daemon   # those installed
 make
 sudo make install PREFIX=/usr
 sudo systemctl enable --now wmpowerd.service
 ```
 
-**Debian**
-
-```
-sudo apt purge tlp-pd tlp power-profiles-daemon     # those installed
-make
-sudo make install PREFIX=/usr
-sudo systemctl enable --now wmpowerd.service
-```
-
-**FreeBSD, OpenBSD, NetBSD**
+Without systemd (OpenRC, runit, the BSDs):
 
 ```
 make
-sudo make install                                   # PREFIX=/usr/local
+sudo make install
 ```
 
-The system bus (the `dbus` package) starts it when a program first asks
-for the profile. On FreeBSD stop `powerd` (`sysrc powerd_enable=NO`),
-which would change the speed under it.
+The system bus starts it when a program first asks for the profile. On
+FreeBSD stop `powerd` (`sysrc powerd_enable=NO`), which would change the
+speed under it.
 
 Installed: `$(PREFIX)/libexec/wmpowerd`; the D-Bus activation files of both
 names (`share/dbus-1/system-services`), the bus' policy that lets root own

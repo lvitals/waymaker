@@ -29,8 +29,6 @@
 # (xdg/waymaker/WDM), the OpenRC/runit/NetBSD/OpenBSD services. DESTDIR stages it all.
 #   (display managers such as GDM and SDDM read /usr/share/wayland-sessions:
 #    PREFIX=/usr puts Waymaker in their session list; so does wdm for any PREFIX)
-# A PREFIX whose files belong to a package (pacman, dpkg, rpm) is refused:
-# remove the package first, or install it elsewhere (OVER_PACKAGE=1 forces it).
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -39,8 +37,6 @@
 PREFIX = /usr/local
 # what the system reads only from /etc: not under PREFIX (see above)
 SYSCONFDIR = /etc
-# make install over the files of a package: OVER_PACKAGE=1
-OVER_PACKAGE =
 GDB = gdb
 # arguments of waymaker for make run, e.g. make run WAYMAKER_ARGS="--size 1600x900 --outputs 2"
 WAYMAKER_ARGS =
@@ -90,7 +86,7 @@ debug: all
 		XDG_DATA_DIRS="$$PWD/../themes/share:$$PWD/data:$$PWD/../apps/portal/run:$$PWD/../apps/wmfiles/run:$$PWD/../apps/WPrefs/data:$$PWD/../apps/dockapps/data:$${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 		$(GDB) -ex run --args ./waymaker --debug $(WAYMAKER_ARGS) -s wterm
 
-install: check-package
+install:
 	cd libwings && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/wterm && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/WPrefs && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
@@ -108,22 +104,6 @@ install: check-package
 	@if [ -z "$(DESTDIR)" ]; then $(MAKE) -s outdated PREFIX=$(PREFIX); fi
 	# the last: where another power profiles service is in the way, it says so and all the rest is installed
 	cd apps/wmpowerd && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-
-# PREFIX's waymaker belongs to a package of the system: install would write over its files
-# (the package manager then thinks they are its own, and its next update writes over these)
-check-package:
-	@f=$(PREFIX)/bin/waymaker; owner=; \
-	if [ -z "$(DESTDIR)" ] && [ -z "$(OVER_PACKAGE)" ] && [ -e "$$f" ]; then \
-		if command -v pacman >/dev/null 2>&1; then owner=`pacman -Qqo "$$f" 2>/dev/null`; \
-		elif command -v dpkg >/dev/null 2>&1; then owner=`dpkg -S "$$f" 2>/dev/null | cut -d: -f1`; \
-		elif command -v rpm >/dev/null 2>&1; then owner=`rpm -qf "$$f" 2>/dev/null` || owner=; fi; \
-	fi; \
-	if [ -n "$$owner" ]; then \
-		echo "$$f belongs to the package $$owner: make install would write over its files."; \
-		echo "Remove the package first (pacman -R $$owner, apt remove $$owner...), or install in"; \
-		echo "another PREFIX (make install PREFIX=/usr/local), or force it: make install OVER_PACKAGE=1"; \
-		exit 1; \
-	fi
 
 # the programs of Waymaker being run that were replaced since they began (Linux: /proc tells), how each is renewed
 outdated:
@@ -179,4 +159,4 @@ clean:
 	cd src && $(MAKE) clean
 	cd themes && $(MAKE) clean
 
-.PHONY: all test check run debug install check-package outdated uninstall clean
+.PHONY: all test check run debug install outdated uninstall clean

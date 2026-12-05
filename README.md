@@ -76,21 +76,9 @@ the installations in `/usr` and `/usr/local`: `make uninstall` keeps them
 while the other one is still there. `DESTDIR` stages everything, as
 packages do: `make install PREFIX=/usr DESTDIR=/tmp/pkg`.
 
-**With a package installed.** When `PREFIX`'s `waymaker` belongs to a
-package of the system (pacman, dpkg and rpm are asked), `make install`
-refuses: it would write over the package's files, which the package manager
-then believes are its own, and its next update would write over these.
-Either remove the package first and install with `make`, install in another
-`PREFIX` (`make install PREFIX=/usr/local`), or keep the package and update
-it through the package manager. `make install OVER_PACKAGE=1` installs over
-it anyway.
-
-**Undoing an installation made over a package.** `make uninstall` with the
-package's `PREFIX` removes what `make install` put, the package's files
-included; installing the package again with its package manager then puts
-those back as it had them. The package manager's check (`pacman -Qkk`,
-`dpkg --verify`, `rpm -V`) lists the files that are still not as it
-installed them.
+`make install` writes over what is in `PREFIX`, whatever put it there:
+where Waymaker was installed by the system's package manager, remove that
+package first or install in another `PREFIX`.
 
 To update, `make` and `sudo make install` again: nothing needs to be closed.
 Each program is put beside the one installed and renamed over it, so those
@@ -116,27 +104,17 @@ needed. Only one service may answer for the interface: remove
 `power-profiles-daemon` and `tlp-pd` (and TLP, which changes the same
 settings on its own) before installing it.
 
-**Arch Linux**
+With systemd:
 
 ```
-sudo pacman -Rns tlp-pd tlp power-profiles-daemon   # those installed
 sudo make install PREFIX=/usr
 sudo systemctl enable --now wmpowerd.service
 ```
 
-**Debian**
-
-```
-sudo apt purge tlp-pd tlp power-profiles-daemon     # those installed
-sudo make install PREFIX=/usr
-sudo systemctl enable --now wmpowerd.service
-```
-
-**FreeBSD, OpenBSD, NetBSD**
-
-`sudo make install`: the system bus starts `wmpowerd` when a program first
-asks for the profile. On FreeBSD stop `powerd` (`sysrc powerd_enable=NO`),
-which would change the speed under it.
+Without systemd (OpenRC, runit, the BSDs), `sudo make install` is enough:
+the system bus starts `wmpowerd` when a program first asks for the
+profile. On FreeBSD stop `powerd` (`sysrc powerd_enable=NO`), which would
+change the speed under it.
 
 Check that it answers:
 
