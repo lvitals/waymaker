@@ -2882,6 +2882,40 @@ static WMColor **colorSlot(TermView *tv, int which, int index, WMColor ***base)
 	return NULL;
 }
 
+/* the kitty protocol's PNG, premultiplied ARGB as the pictures are kept */
+static uint32_t *onDecodePNG(void *data, const unsigned char *png, size_t len, int *width, int *height)
+{
+	RImage *img = RCreateImageFromPNGData(png, len);
+	uint32_t *px;
+	size_t i, n;
+	int bpp;
+
+	(void)data;
+	if (img == NULL)
+		return NULL;
+	bpp = img->format == RRGBAFormat ? 4 : 3;
+	n = (size_t)img->width * (size_t)img->height;
+	px = malloc(sizeof(uint32_t) * (n ? n : 1));
+	if (px)
+		for (i = 0; i < n; i++) {
+			const unsigned char *s = img->data + i * (size_t)bpp;
+			unsigned a = bpp == 4 ? s[3] : 255;
+
+			px[i] = (uint32_t)a << 24 | (uint32_t)(s[0] * a / 255) << 16 | (uint32_t)(s[1] * a / 255) << 8 |
+				(uint32_t)(s[2] * a / 255);
+		}
+	*width = img->width;
+	*height = img->height;
+	RReleaseImage(img);
+	return px;
+}
+
+static unsigned char *onInflate(void *data, const unsigned char *in, size_t len, size_t *outLen, size_t maxOut)
+{
+	(void)data;
+	return RZlibDecode(in, len, outLen, maxOut);
+}
+
 static void onPixelSize(void *data, int *width, int *height, int *cellWidth, int *cellHeight)
 {
 	TermView *tv = data;
@@ -3383,6 +3417,8 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	cb.clipboard = onClipboard;
 	cb.getColor = onGetColor;
 	cb.pixelSize = onPixelSize;
+	cb.decodePNG = onDecodePNG;
+	cb.inflate = onInflate;
 	cb.notify = onNotify;
 	cb.setColor = onSetColor;
 	tv->vt = vt_new(cfg->cols > 0 ? cfg->cols : 80, cfg->rows > 0 ? cfg->rows : 24,

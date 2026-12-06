@@ -160,6 +160,8 @@ RImage *RLoadSVGInColors(const char *file, int width, int height, const RIconCol
 RImage *RLoadIconInColors(const char *file, int width, int height, const RIconColors *colors, int *inInk);
 RImage *RCreateImageFromXPMData(char **xpmData);
 RImage *RCreateImageFromPNGData(const unsigned char *data, size_t size);
+/* a zlib stream (RFC 1950) decoded, maxOut bytes at most (0: no limit): malloc'd, NULL when bad or longer */
+unsigned char *RZlibDecode(const unsigned char *in, size_t inLen, size_t *outLen, size_t maxOut);
 int RSaveImage(RImage *image, const char *filename, const char *format);
 /* Encodes as PNG in memory; *size receives the length. Free with free(). */
 unsigned char *RSavePNGToMemory(RImage *image, size_t *size);

@@ -95,6 +95,13 @@ typedef struct {
 	void (*setColor)(void *data, int which, int index, const char *spec);
 	/* the size in pixels of the text area and of a cell (CSI 14 t, 16 t) */
 	void (*pixelSize)(void *data, int *width, int *height, int *cellWidth, int *cellHeight);
+	/*
+	 * The kitty graphics protocol: a PNG decoded (premultiplied ARGB,
+	 * malloc'd; NULL when not one), a zlib stream inflated (maxOut bytes
+	 * at most; malloc'd, NULL when bad). NULL: those formats refused.
+	 */
+	uint32_t *(*decodePNG)(void *data, const unsigned char *png, size_t len, int *width, int *height);
+	unsigned char *(*inflate)(void *data, const unsigned char *in, size_t len, size_t *outLen, size_t maxOut);
 	/* OSC 9 ; body, OSC 777 ; notify ; title ; body: a notification asked (title may be NULL) */
 	void (*notify)(void *data, const char *title, const char *body);
 } VTCallbacks;

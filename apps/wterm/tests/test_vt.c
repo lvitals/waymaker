@@ -529,6 +529,96 @@ static void testSixel(void)
 	vt_free(vt);
 }
 
+static void base64(const unsigned char *in, size_t n, char *out)
+{
+	static const char t[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	size_t i;
+
+	for (i = 0; i < n; i += 3) {
+		unsigned v = (unsigned)in[i] << 16 | (i + 1 < n ? (unsigned)in[i + 1] << 8 : 0) | (i + 2 < n ? in[i + 2] : 0);
+
+		*out++ = t[v >> 18 & 63];
+		*out++ = t[v >> 12 & 63];
+		*out++ = i + 1 < n ? t[v >> 6 & 63] : '=';
+		*out++ = i + 2 < n ? t[v & 63] : '=';
+	}
+	*out = 0;
+}
+
+/* the kitty graphics protocol: query, transmit and show, chunks, put, files, delete, the answers */
+static void testKittyGraphics(void)
+{
+	VT *vt = make(10, 5);	/* cells of 9 x 17 */
+	const char *red4 = "/wAA//8AAP//AAD//wAA/w==";	/* 2 x 2 RGBA, red */
+	char buf[512], path[] = "/tmp/wterm-tty-graphics-protocol-XXXXXX", b64[128];
+	const uint32_t *px;
+	int w, h, cw, ch, x, y, vis, fd;
+	VTCell *c;
+
+	feed(vt, "\033_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\033\\");
+	CHECK_STR(answer, "\033_Gi=31;OK\033\\");
+	answer[0] = 0;
+	snprintf(buf, sizeof(buf), "\033_Ga=T,i=5,s=2,v=2,f=32;%s\033\\", red4);
+	feed(vt, buf);
+	CHECK_STR(answer, "\033_Gi=5;OK\033\\");
+	c = vt_line(vt, 0)->cells;
+	CHECK(c[0].image != 0);
+	px = vt_image(vt, c[0].image, &w, &h, &cw, &ch);
+	CHECK_INT(w, 2);
+	CHECK_INT(px ? px[3] : 0, 0xffff0000);
+	vt_cursor(vt, &x, &y, &vis);
+	CHECK_INT(x, 1);	/* after its column, on its row */
+	CHECK_INT(y, 0);
+	/* in two chunks, the keys in the first; quiet (q=1): no OK */
+	answer[0] = 0;
+	feed(vt, "\033_Ga=T,i=6,q=1,s=2,v=2,f=32,m=1;/wAA//8A\033\\\033_Gm=0;AP//AAD//wAA/w==\033\\");
+	CHECK_STR(answer, "");
+	CHECK(vt_line(vt, 0)->cells[1].image != 0);
+	/* the first put again, 2 x 1 cells: scaled to 18 x 17 */
+	feed(vt, "\033[2;3H\033_Ga=p,i=5,c=2,r=1\033\\");
+	c = vt_line(vt, 1)->cells;
+	CHECK(c[2].image != 0 && c[3].image != 0);
+	px = vt_image(vt, c[2].image, &w, &h, &cw, &ch);
+	CHECK_INT(w, 18);
+	CHECK_INT(h, 17);
+	/* C=1: the cursor stays */
+	feed(vt, "\033[3;1H\033_Ga=p,i=5,C=1\033\\");
+	vt_cursor(vt, &x, &y, &vis);
+	CHECK_INT(x, 0);
+	CHECK_INT(y, 2);
+	/* errors, and q=2 for none */
+	answer[0] = 0;
+	feed(vt, "\033_Ga=p,i=99\033\\\033_Ga=T,i=7,f=24;AAAA\033\\\033_Ga=p,i=98,q=2\033\\");
+	CHECK_STR(answer, "\033_Gi=99;ENOENT:no such image\033\\\033_Gi=7;EINVAL:no size\033\\");
+	/* a temporary file of the protocol: read, then removed */
+	fd = mkstemp(path);
+	if (fd >= 0) {
+		static const unsigned char blue[12] = { 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 255 };
+
+		CHECK(write(fd, blue, sizeof(blue)) == (ssize_t)sizeof(blue));
+		close(fd);
+		base64((const unsigned char *)path, strlen(path), b64);
+		answer[0] = 0;
+		snprintf(buf, sizeof(buf), "\033[4;1H\033_Ga=T,i=8,t=t,f=24,s=2,v=2;%s\033\\", b64);
+		feed(vt, buf);
+		CHECK_STR(answer, "\033_Gi=8;OK\033\\");
+		px = vt_image(vt, vt_line(vt, 3)->cells[0].image, &w, &h, &cw, &ch);
+		CHECK_INT(px ? px[0] : 0, 0xff0000ff);
+		CHECK(access(path, F_OK) != 0);
+	}
+	/* taken off by id (5: its three placements), then all of them and their data */
+	feed(vt, "\033_Ga=d,d=i,i=5\033\\");
+	CHECK_INT(vt_line(vt, 0)->cells[0].image, 0);
+	CHECK_INT(vt_line(vt, 1)->cells[2].image, 0);
+	CHECK(vt_line(vt, 0)->cells[1].image != 0);	/* 6 stays */
+	feed(vt, "\033_Ga=d,d=A\033\\");
+	CHECK_INT(vt_line(vt, 0)->cells[1].image, 0);
+	answer[0] = 0;
+	feed(vt, "\033_Ga=p,i=6\033\\");
+	CHECK_STR(answer, "\033_Gi=6;ENOENT:no such image\033\\");
+	vt_free(vt);
+}
+
 /* OSC 4, 10, 11, 12 asked and set; 104, 110... back */
 static void testColors(void)
 {
@@ -850,6 +940,7 @@ int main(void)
 	RUN(testWindowOps);
 	RUN(testShellIntegration);
 	RUN(testSixel);
+	RUN(testKittyGraphics);
 	RUN(testClipboard);
 	RUN(testCharsetsAndWide);
 	RUN(testResize);

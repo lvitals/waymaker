@@ -24,7 +24,19 @@
 #define TITLE_STACK 10	/* as xterm */
 #define MAX_IMAGES 65535	/* a cell keeps 16 bits */
 #define MAX_IMAGE_BYTES ((size_t)256 << 20)	/* the pixels of every picture together */
-#define MAX_SIXEL 4096	/* pixels, each side */
+#define MAX_SIXEL 4096	/* pixels, each side (the kitty protocol's images too) */
+#define MAX_APC ((size_t)16 << 20)	/* a chunk of the kitty protocol (they send 4096 bytes each) */
+#define KITTY_STORED 64	/* images transmitted to be placed later */
+
+enum { PLACE_SIXEL, PLACE_KITTY, PLACE_STILL };
+
+/* the keys of a command: a=T,f=100,i=1;payload */
+typedef struct {
+	char a, t, o, d;
+	int f, s, v, i, I, p, m, q, c, r, C, x, y, w, h;
+} KittyCmd;
+
+
 #define MAX_LINKS 65535	/* a cell keeps 16 bits */
 #define LINK_BUCKETS 1024	/* the kitty keyboard protocol: the flags kept for each screen */
 
@@ -36,6 +48,8 @@ enum {
 	ST_OSC,
 	ST_DCS,		/* DCS: kept up to ST, then answered (DECRQSS, XTGETTCAP) */
 	ST_DCS_ESC,
+	ST_APC,		/* APC: kept up to ST (G: the kitty graphics protocol) */
+	ST_APC_ESC,
 	ST_SIXEL,	/* DCS ... q: a sixel image, decoded as it comes */
 	ST_SIXEL_ESC,
 	ST_STRING,	/* SOS, PM, APC: ignored up to ST */
@@ -121,8 +135,24 @@ struct VT {
 		uint32_t *pixels;	/* NULL: a free slot */
 		int width, height, cellWidth, cellHeight;
 		unsigned serial;	/* the order they came in */
+		unsigned kittyId;	/* of the kitty protocol: its image's id (0: a sixel, or none given) */
 		int mark;
 	} *images;
+	/* the kitty protocol: images transmitted, by id; a command sent in chunks */
+	struct VTKitty {
+		unsigned id;
+		uint32_t *pixels;
+		int width, height;
+		unsigned serial;
+	} kitty[KITTY_STORED];
+	int nKitty;
+	KittyCmd kittyCmd;
+	int kittyChunked;
+	unsigned char *kittyData;
+	size_t kittyLen;
+	char *apc;
+	size_t apcLen, apcCap;
+	int apcOverflow;
 	int nImages, capImages;
 	size_t imageBytes;
 	unsigned imageSerial;
@@ -424,6 +454,10 @@ void vt_free(VT *vt)
 		free(vt->images[i].pixels);
 	free(vt->images);
 	sixel_free(vt->sixel);
+	for (i = 0; i < vt->nKitty; i++)
+		free(vt->kitty[i].pixels);
+	free(vt->kittyData);
+	free(vt->apc);
 	free(vt->cwd);
 	for (i = 0; i < vt->nTitles; i++)
 		free(vt->titles[i]);
@@ -2219,9 +2253,13 @@ static void escDispatch(VT *vt, unsigned char c)
 		vt->dcsOverflow = 0;
 		vt->state = ST_DCS;
 		return;
+	case '_':
+		vt->apcLen = 0;
+		vt->apcOverflow = 0;
+		vt->state = ST_APC;
+		return;
 	case 'X':
 	case '^':
-	case '_':
 		vt->state = ST_STRING;
 		return;
 	case '(':
@@ -2449,7 +2487,8 @@ static int dropOldestImage(VT *vt)
 }
 
 /* a picture kept (pixels taken): its number, 0 when there is no room (pixels freed) */
-static unsigned addImage(VT *vt, uint32_t *pixels, int width, int height, int cellWidth, int cellHeight)
+static unsigned addImage(VT *vt, uint32_t *pixels, int width, int height, int cellWidth, int cellHeight,
+			 unsigned kittyId)
 {
 	size_t bytes = sizeof(uint32_t) * (size_t)width * (size_t)height;
 	int i;
@@ -2491,6 +2530,7 @@ static unsigned addImage(VT *vt, uint32_t *pixels, int width, int height, int ce
 	vt->images[i].cellWidth = cellWidth;
 	vt->images[i].cellHeight = cellHeight;
 	vt->images[i].serial = ++vt->imageSerial;
+	vt->images[i].kittyId = kittyId;
 	vt->images[i].mark = 0;
 	vt->imageBytes += bytes;
 	return (unsigned)i + 1;
@@ -2512,16 +2552,18 @@ static void cellPixels(VT *vt, int *cw, int *ch)
 
 /*
  * The picture at the cursor, its cells holding it (the text under them
- * erased), from the cursor's column; the cursor on the row after it,
- * scrolled as text is
+ * erased), from the cursor's column, scrolled as text is. The cursor
+ * then: a sixel's on the row after it, at that column; the kitty
+ * protocol's after its last column, on its last row; STILL where it was
+ * (the rows below the screen not drawn).
  */
-static void placeImage(VT *vt, uint32_t *pixels, int width, int height)
+static void placeImage(VT *vt, uint32_t *pixels, int width, int height, unsigned kittyId, int mode)
 {
-	int cw, ch, cols, rows, r, c, x0 = vt->x;
+	int cw, ch, cols, rows, r, c, x0 = vt->x, y0 = vt->y;
 	unsigned id;
 
 	cellPixels(vt, &cw, &ch);
-	id = addImage(vt, pixels, width, height, cw, ch);
+	id = addImage(vt, pixels, width, height, cw, ch, kittyId);
 	if (id == 0)
 		return;
 	cols = (width + cw - 1) / cw;
@@ -2530,8 +2572,14 @@ static void placeImage(VT *vt, uint32_t *pixels, int width, int height)
 	for (r = 0; r < rows; r++) {
 		VTLine *l;
 
-		if (r > 0)
-			lineFeed(vt);
+		if (r > 0) {
+			if (mode == PLACE_STILL) {
+				if (++vt->y >= vt->rows)
+					break;
+			} else {
+				lineFeed(vt);
+			}
+		}
 		l = L(vt, vt->y);
 		for (c = 0; c < cols && x0 + c < vt->cols; c++) {
 			VTCell *cell = &l->cells[x0 + c];
@@ -2542,8 +2590,15 @@ static void placeImage(VT *vt, uint32_t *pixels, int width, int height)
 		}
 		l->dirty = 1;
 	}
-	lineFeed(vt);
-	vt->x = x0;
+	if (mode == PLACE_SIXEL) {
+		lineFeed(vt);
+		vt->x = x0;
+	} else if (mode == PLACE_KITTY) {
+		vt->x = x0 + cols < vt->cols ? x0 + cols : vt->cols - 1;
+	} else {
+		vt->x = x0;
+		vt->y = y0;
+	}
 }
 
 /* DCS P1 ; P2 ; P3 q: P2 1 leaves the pixels not drawn transparent, else the background */
@@ -2574,8 +2629,406 @@ static void finishSixel(VT *vt)
 
 	vt->sixel = NULL;
 	if (pixels)
-		placeImage(vt, pixels, w, h);
+		placeImage(vt, pixels, w, h, 0, PLACE_SIXEL);
 }
+
+/* ------------------------------------------------------------------ */
+/* The kitty graphics protocol (APC G)                               */
+/* ------------------------------------------------------------------ */
+
+static void kittyParse(KittyCmd *k, char *keys)
+{
+	char *tok, *save = NULL;
+
+	memset(k, 0, sizeof(*k));
+	k->a = 't';
+	k->t = 'd';
+	k->f = 32;
+	k->d = 'a';
+	for (tok = strtok_r(keys, ",", &save); tok; tok = strtok_r(NULL, ",", &save)) {
+		char key = tok[0];
+		const char *val = tok[1] == '=' ? tok + 2 : "";
+		int n = atoi(val);
+
+		switch (key) {
+		case 'a': k->a = val[0]; break;
+		case 't': k->t = val[0]; break;
+		case 'o': k->o = val[0]; break;
+		case 'd': k->d = val[0]; break;
+		case 'f': k->f = n; break;
+		case 's': k->s = n; break;
+		case 'v': k->v = n; break;
+		case 'i': k->i = n; break;
+		case 'I': k->I = n; break;
+		case 'p': k->p = n; break;
+		case 'm': k->m = n; break;
+		case 'q': k->q = n; break;
+		case 'c': k->c = n; break;
+		case 'r': k->r = n; break;
+		case 'C': k->C = n; break;
+		case 'x': k->x = n; break;
+		case 'y': k->y = n; break;
+		case 'w': k->w = n; break;
+		case 'h': k->h = n; break;
+		default: break;
+		}
+	}
+}
+
+/* the answer: ESC _ G i=id[,I=n][,p=id] ; message ESC \ (quiet: q=1 no OK, q=2 nothing) */
+static void kittyReply(VT *vt, const KittyCmd *k, unsigned id, const char *message)
+{
+	char buf[256];
+	int n, ok = strcmp(message, "OK") == 0;
+
+	if ((id == 0 && k->I == 0) || k->q >= 2 || (ok && k->q == 1))
+		return;
+	n = snprintf(buf, sizeof(buf), "\033_G");
+	if (id)
+		n += snprintf(buf + n, sizeof(buf) - (size_t)n, "i=%u", id);
+	if (k->I)
+		n += snprintf(buf + n, sizeof(buf) - (size_t)n, "%sI=%d", id ? "," : "", k->I);
+	if (k->p)
+		n += snprintf(buf + n, sizeof(buf) - (size_t)n, ",p=%d", k->p);
+	snprintf(buf + n, sizeof(buf) - (size_t)n, ";%s\033\\", message);
+	reply(vt, buf);
+}
+
+static struct VTKitty *kittyFind(VT *vt, unsigned id)
+{
+	int i;
+
+	for (i = 0; i < vt->nKitty; i++)
+		if (vt->kitty[i].id == id)
+			return &vt->kitty[i];
+	return NULL;
+}
+
+static void kittyForget(VT *vt, int i)
+{
+	free(vt->kitty[i].pixels);
+	vt->kitty[i] = vt->kitty[--vt->nKitty];
+}
+
+/* an image transmitted kept by its id (one of that id replaced), the oldest going when too many */
+static void kittyKeep(VT *vt, unsigned id, uint32_t *pixels, int w, int h)
+{
+	struct VTKitty *k = kittyFind(vt, id);
+	size_t bytes = 0;
+	int i, oldest;
+
+	if (k) {
+		free(k->pixels);
+	} else {
+		if (vt->nKitty == KITTY_STORED)
+			kittyForget(vt, 0);
+		k = &vt->kitty[vt->nKitty++];
+	}
+	k->id = id;
+	k->pixels = pixels;
+	k->width = w;
+	k->height = h;
+	k->serial = ++vt->imageSerial;
+	for (;;) {
+		bytes = 0;
+		oldest = -1;
+		for (i = 0; i < vt->nKitty; i++) {
+			bytes += sizeof(uint32_t) * (size_t)vt->kitty[i].width * (size_t)vt->kitty[i].height;
+			if (vt->kitty[i].id != id && (oldest < 0 || vt->kitty[i].serial < vt->kitty[oldest].serial))
+				oldest = i;
+		}
+		if (bytes <= MAX_IMAGE_BYTES / 2 || oldest < 0)
+			break;
+		kittyForget(vt, oldest);
+	}
+}
+
+/* the bytes of a file named by the payload: t=f any, t=t one of the protocol's temporary files (removed after) */
+static unsigned char *kittyReadFile(const char *path, char medium, size_t *len)
+{
+	FILE *f;
+	unsigned char *data;
+	long size;
+
+	if (medium == 't' && strstr(path, "tty-graphics-protocol") == NULL)
+		return NULL;
+	f = fopen(path, "rb");
+	if (f == NULL)
+		return NULL;
+	if (fseek(f, 0, SEEK_END) != 0 || (size = ftell(f)) <= 0 || (size_t)size > MAX_IMAGE_BYTES / 2 ||
+	    fseek(f, 0, SEEK_SET) != 0) {
+		fclose(f);
+		return NULL;
+	}
+	data = malloc((size_t)size);
+	if (data && fread(data, 1, (size_t)size, f) != (size_t)size) {
+		free(data);
+		data = NULL;
+	}
+	fclose(f);
+	if (data && medium == 't')
+		remove(path);
+	*len = (size_t)size;
+	return data;
+}
+
+/* the pixels of the data (premultiplied ARGB), or the error the program is told */
+static uint32_t *kittyDecode(VT *vt, const KittyCmd *k, unsigned char *data, size_t len, int *w, int *h,
+			     const char **error)
+{
+	unsigned char *raw = data, *inflated = NULL;
+	uint32_t *pixels;
+	size_t n, i, bpp = k->f == 24 ? 3 : 4;
+
+	*error = "EINVAL:bad format";
+	if (k->f != 24 && k->f != 32 && k->f != 100)
+		return NULL;
+	if (k->f != 100 && (k->s <= 0 || k->v <= 0 || k->s > MAX_SIXEL || k->v > MAX_SIXEL)) {
+		*error = "EINVAL:no size";
+		return NULL;
+	}
+	if (k->o == 'z') {
+		size_t max = k->f == 100 ? MAX_IMAGE_BYTES / 4 : (size_t)k->s * (size_t)k->v * bpp;
+
+		*error = "EINVAL:bad zlib data";
+		if (vt->cb.inflate == NULL || (inflated = vt->cb.inflate(vt->cb.data, data, len, &n, max)) == NULL)
+			return NULL;
+		raw = inflated;
+		len = n;
+	}
+	if (k->f == 100) {
+		*error = "EBADPNG:not a PNG this terminal reads";
+		pixels = vt->cb.decodePNG ? vt->cb.decodePNG(vt->cb.data, raw, len, w, h) : NULL;
+		if (pixels && (*w > MAX_SIXEL || *h > MAX_SIXEL)) {
+			free(pixels);
+			pixels = NULL;
+		}
+		free(inflated);
+		return pixels;
+	}
+	*w = k->s;
+	*h = k->v;
+	n = (size_t)k->s * (size_t)k->v;
+	if (len < n * bpp) {
+		*error = "ENODATA:fewer bytes than the size";
+		free(inflated);
+		return NULL;
+	}
+	pixels = malloc(sizeof(uint32_t) * n);
+	if (pixels)
+		for (i = 0; i < n; i++) {
+			const unsigned char *s = raw + i * bpp;
+			unsigned a = bpp == 4 ? s[3] : 255;
+
+			pixels[i] = (uint32_t)a << 24 | (uint32_t)(s[0] * a / 255) << 16 | (uint32_t)(s[1] * a / 255) << 8 |
+				(uint32_t)(s[2] * a / 255);
+		}
+	free(inflated);
+	*error = "ENOMEM";
+	return pixels;
+}
+
+/* a placement: the part x, y, w, h of the image, c x r cells (one of them from the other's ratio) */
+static void kittyPlace(VT *vt, const KittyCmd *k, const uint32_t *src, int sw, int sh)
+{
+	int x0 = k->x > 0 && k->x < sw ? k->x : 0, y0 = k->y > 0 && k->y < sh ? k->y : 0;
+	int w = k->w > 0 && x0 + k->w <= sw ? k->w : sw - x0, h = k->h > 0 && y0 + k->h <= sh ? k->h : sh - y0;
+	int cw, ch, dw = w, dh = h, x, y;
+	uint32_t *px;
+
+	cellPixels(vt, &cw, &ch);
+	if (k->c > 0)
+		dw = k->c * cw;
+	if (k->r > 0)
+		dh = k->r * ch;
+	if (k->c > 0 && k->r <= 0)
+		dh = (int)((long)h * dw / w);
+	else if (k->r > 0 && k->c <= 0)
+		dw = (int)((long)w * dh / h);
+	if (dw < 1 || dh < 1 || dw > MAX_SIXEL || dh > MAX_SIXEL)
+		return;
+	px = malloc(sizeof(uint32_t) * (size_t)dw * (size_t)dh);
+	if (px == NULL)
+		return;
+	for (y = 0; y < dh; y++)
+		for (x = 0; x < dw; x++)
+			px[(size_t)y * dw + x] = src[(size_t)(y0 + (long)y * h / dh) * sw + x0 + (long)x * w / dw];
+	placeImage(vt, px, dw, dh, (unsigned)k->i, k->C ? PLACE_STILL : PLACE_KITTY);
+}
+
+static void kittyUnlink(VT *vt, VTLine *l, void *data)
+{
+	unsigned id = *(unsigned *)data;
+	int x;
+
+	for (x = 0; l->cells && x < l->width; x++) {
+		unsigned im = l->cells[x].image;
+
+		if (im && vt->images[im - 1].pixels && vt->images[im - 1].kittyId &&
+		    (id == 0 || vt->images[im - 1].kittyId == id)) {
+			l->cells[x].image = 0;
+			l->dirty = 1;
+		}
+	}
+}
+
+/* a=d: d=a (all on the screen) or i (by id) taken off; capitals forget the data too */
+static void kittyDelete(VT *vt, const KittyCmd *k)
+{
+	unsigned id = 0;
+	int y, i;
+
+	switch (k->d) {
+	case 'a':
+	case 'A':
+		for (y = 0; y < vt->rows; y++)
+			kittyUnlink(vt, L(vt, y), &id);
+		if (k->d == 'A')
+			while (vt->nKitty)
+				kittyForget(vt, 0);
+		break;
+	case 'i':
+	case 'I':
+		id = (unsigned)k->i;
+		if (id == 0)
+			break;
+		eachLine(vt, kittyUnlink, &id);
+		if (k->d == 'I')
+			for (i = 0; i < vt->nKitty; i++)
+				if (vt->kitty[i].id == id)
+					kittyForget(vt, i--);
+		break;
+	default:	/* by cell, column, row, z-index...: not kept apart here */
+		break;
+	}
+}
+
+/* a command whole (its chunks joined): the data decoded, the action done */
+static void kittyRun(VT *vt, KittyCmd *k, unsigned char *data, size_t len)
+{
+	unsigned char *file = NULL;
+	uint32_t *pixels;
+	const char *error;
+	unsigned id = (unsigned)k->i;
+	int w, h;
+
+	if (k->a == 'd') {
+		kittyDelete(vt, k);
+		return;
+	}
+	if (k->a == 'p') {
+		struct VTKitty *stored = kittyFind(vt, id);
+
+		if (stored == NULL) {
+			kittyReply(vt, k, id, "ENOENT:no such image");
+			return;
+		}
+		kittyPlace(vt, k, stored->pixels, stored->width, stored->height);
+		kittyReply(vt, k, id, "OK");
+		return;
+	}
+	if (k->a != 't' && k->a != 'T' && k->a != 'q')
+		return;
+	if (k->t == 'f' || k->t == 't') {
+		char *path = malloc(len + 1);
+		size_t n;
+
+		if (path == NULL)
+			return;
+		memcpy(path, data, len);
+		path[len] = 0;
+		file = kittyReadFile(path, k->t, &n);
+		free(path);
+		if (file == NULL) {
+			kittyReply(vt, k, id, "EBADF:cannot read the file");
+			return;
+		}
+		data = file;
+		len = n;
+	} else if (k->t != 'd') {
+		kittyReply(vt, k, id, "EINVAL:only direct, file and temporary file transmission");
+		return;
+	}
+	if (id == 0 && k->I)
+		id = (unsigned)k->I + 0x80000000u;	/* a number of the terminal's for it */
+	pixels = kittyDecode(vt, k, data, len, &w, &h, &error);
+	free(file);
+	if (pixels == NULL) {
+		kittyReply(vt, k, (unsigned)k->i, error);
+		return;
+	}
+	if (k->a == 'q') {	/* only whether it would work */
+		free(pixels);
+		kittyReply(vt, k, (unsigned)k->i, "OK");
+		return;
+	}
+	if (k->a == 'T')
+		kittyPlace(vt, k, pixels, w, h);
+	if (id)
+		kittyKeep(vt, id, pixels, w, h);
+	else
+		free(pixels);
+	kittyReply(vt, k, (unsigned)k->i, "OK");
+}
+
+/* APC G keys ; payload ESC \: one chunk (m=1: more follow, their keys only m and q) */
+static void kittyGraphics(VT *vt, char *s)
+{
+	char *payload = strchr(s, ';');
+	long n = 0;
+	KittyCmd k;
+
+	if (payload)
+		*payload++ = 0;
+	kittyParse(&k, s);
+	if (payload && *payload && (n = base64Decode(payload)) < 0) {
+		kittyReply(vt, &k, (unsigned)k.i, "EINVAL:bad base64");
+		free(vt->kittyData);
+		vt->kittyData = NULL;
+		vt->kittyLen = 0;
+		vt->kittyChunked = 0;
+		return;
+	}
+	if (vt->kittyChunked) {
+		/* a chunk after the first: its data joined, the first's keys in force */
+		int more = k.m;
+
+		k = vt->kittyCmd;
+		k.m = more;
+	} else {
+		vt->kittyCmd = k;
+		vt->kittyLen = 0;
+	}
+	if (n > 0) {
+		unsigned char *d;
+
+		if (vt->kittyLen + (size_t)n > MAX_IMAGE_BYTES / 2) {
+			kittyReply(vt, &k, (unsigned)k.i, "EFBIG:too large");
+			free(vt->kittyData);
+			vt->kittyData = NULL;
+			vt->kittyLen = 0;
+			vt->kittyChunked = 0;
+			return;
+		}
+		d = realloc(vt->kittyData, vt->kittyLen + (size_t)n);
+		if (d == NULL)
+			return;
+		memcpy(d + vt->kittyLen, payload, (size_t)n);
+		vt->kittyData = d;
+		vt->kittyLen += (size_t)n;
+	}
+	if (k.m == 1) {
+		vt->kittyChunked = 1;
+		return;
+	}
+	vt->kittyChunked = 0;
+	kittyRun(vt, &k, vt->kittyData, vt->kittyLen);
+	free(vt->kittyData);
+	vt->kittyData = NULL;
+	vt->kittyLen = 0;
+}
+
+
 
 /* ------------------------------------------------------------------ */
 /* DCS: DECRQSS, XTGETTCAP                                            */
@@ -2739,6 +3192,49 @@ void vt_write(VT *vt, const char *data, size_t len)
 			vt->oscST = 1;
 			oscDispatch(vt);
 			vt->state = ST_GROUND;
+			if (c != '\\') {
+				vt->state = ST_ESC;
+				escDispatch(vt, c);
+			}
+			continue;
+		}
+		if (vt->state == ST_APC) {
+			if (c == 27) {
+				vt->state = ST_APC_ESC;
+			} else if (c == 24 || c == 26) {
+				vt->state = ST_GROUND;
+			} else if (vt->apcLen == 0 && c != 'G') {
+				vt->state = ST_STRING;	/* not the kitty protocol's: ignored */
+			} else if (vt->apcLen + 1 < MAX_APC) {
+				if (vt->apcLen + 1 >= vt->apcCap) {
+					size_t cap = vt->apcCap ? vt->apcCap * 2 : 4096;
+					char *n = realloc(vt->apc, cap);
+
+					if (n == NULL) {
+						vt->apcOverflow = 1;
+						continue;
+					}
+					vt->apc = n;
+					vt->apcCap = cap;
+				}
+				vt->apc[vt->apcLen++] = (char)c;
+			} else {
+				vt->apcOverflow = 1;
+			}
+			continue;
+		}
+		if (vt->state == ST_APC_ESC) {
+			vt->state = ST_GROUND;
+			if (!vt->apcOverflow && vt->apcLen > 0) {
+				vt->apc[vt->apcLen] = 0;
+				kittyGraphics(vt, vt->apc + 1);
+			}
+			if (vt->apcCap > 65536) {	/* a large one: its memory back */
+				free(vt->apc);
+				vt->apc = NULL;
+				vt->apcCap = 0;
+			}
+			vt->apcLen = 0;
 			if (c != '\\') {
 				vt->state = ST_ESC;
 				escDispatch(vt, c);

@@ -73,6 +73,7 @@ typedef struct {
 	int bitCount;
 	unsigned char *out;
 	size_t outLen, outCap;
+	size_t outMax;	/* 0: no limit */
 	int error;
 } Inflater;
 
@@ -110,6 +111,10 @@ static unsigned getBits(Inflater *s, int n)
 
 static int putByte(Inflater *s, unsigned char b)
 {
+	if (s->outMax && s->outLen >= s->outMax) {
+		s->error = 1;
+		return 0;
+	}
 	if (s->outLen == s->outCap) {
 		size_t ncap = s->outCap ? s->outCap * 2 : 65536;
 		unsigned char *n = realloc(s->out, ncap);
@@ -320,8 +325,8 @@ static int inflateDynamic(Inflater *s)
 	return inflateCodes(s, &lit, &dist);
 }
 
-/* Decodes a zlib stream. Returns a malloc'ed buffer or NULL. */
-static unsigned char *zlibDecode(const unsigned char *in, size_t inLen, size_t *outLen)
+/* Decodes a zlib stream, maxOut bytes at most (0: no limit). Returns a malloc'ed buffer or NULL. */
+static unsigned char *zlibDecodeLimited(const unsigned char *in, size_t inLen, size_t *outLen, size_t maxOut)
 {
 	Inflater s;
 	int last;
@@ -329,6 +334,7 @@ static unsigned char *zlibDecode(const unsigned char *in, size_t inLen, size_t *
 	if (inLen < 2 || (in[0] & 0x0f) != 8 || ((in[0] << 8) | in[1]) % 31 != 0 || (in[1] & 0x20))
 		return NULL;
 	memset(&s, 0, sizeof(s));
+	s.outMax = maxOut;
 	s.in = in + 2;
 	s.inLen = inLen - 2;
 	do {
@@ -360,6 +366,16 @@ static unsigned char *zlibDecode(const unsigned char *in, size_t inLen, size_t *
 	if (s.out == NULL)
 		s.out = malloc(1);
 	return s.out;
+}
+
+static unsigned char *zlibDecode(const unsigned char *in, size_t inLen, size_t *outLen)
+{
+	return zlibDecodeLimited(in, inLen, outLen, 0);
+}
+
+unsigned char *RZlibDecode(const unsigned char *in, size_t inLen, size_t *outLen, size_t maxOut)
+{
+	return zlibDecodeLimited(in, inLen, outLen, maxOut);
 }
 
 /* ------------------------------------------------------------------ */

@@ -930,6 +930,85 @@ static void testInputMethod(void)
 	WMDestroyWidget(win);
 }
 
+static void b64(const unsigned char *in, size_t n, char *out)
+{
+	static const char t[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	size_t i;
+
+	for (i = 0; i < n; i += 3) {
+		unsigned v = (unsigned)in[i] << 16 | (i + 1 < n ? (unsigned)in[i + 1] << 8 : 0) | (i + 2 < n ? in[i + 2] : 0);
+
+		*out++ = t[v >> 18 & 63];
+		*out++ = t[v >> 12 & 63];
+		*out++ = i + 1 < n ? t[v >> 6 & 63] : '=';
+		*out++ = i + 2 < n ? t[v & 63] : '=';
+	}
+	*out = 0;
+}
+
+/* the kitty protocol's PNG (f=100) and zlib (o=z), read by libwings */
+static void testKittyFormats(void)
+{
+	char *cmd[] = { "/bin/sh", "-c", "sleep 5", NULL };
+	TermView *tv = start(cmd, 20, 4);
+	RImage *img = RCreateImage(3, 2, False);
+	unsigned char *png, z[64];
+	size_t pngLen, i;
+	char *buf, data[64];
+	int w, h, cw, ch;
+	const uint32_t *px;
+	unsigned long a = 1, b = 0;
+	static const unsigned char green[12] = { 0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0 };
+
+	CHECK(tv != NULL && img != NULL);
+	if (tv == NULL || img == NULL)
+		return;
+	for (i = 0; i < 6; i++) {	/* yellow */
+		img->data[i * 3] = 255;
+		img->data[i * 3 + 1] = 255;
+		img->data[i * 3 + 2] = 0;
+	}
+	png = RSavePNGToMemory(img, &pngLen);
+	RReleaseImage(img);
+	buf = malloc(pngLen * 2 + 64);
+	strcpy(buf, "\033_Ga=T,f=100;");
+	b64(png, pngLen, buf + strlen(buf));
+	strcat(buf, "\033\\");
+	vt_write(TVTerminal(tv), buf, strlen(buf));
+	px = vt_image(TVTerminal(tv), vt_line(TVTerminal(tv), 0)->cells[0].image, &w, &h, &cw, &ch);
+	CHECK_INT(w, 3);
+	CHECK_INT(h, 2);
+	CHECK_INT(px ? px[0] : 0, 0xffffff00);
+	free(png);
+	free(buf);
+	/* RGB of 2 x 2, as a zlib stream of one block stored as it is */
+	z[0] = 0x78;
+	z[1] = 0x01;
+	z[2] = 0x01;	/* the last block, stored */
+	z[3] = 12;
+	z[4] = 0;
+	z[5] = (unsigned char)~12;
+	z[6] = 0xff;
+	memcpy(z + 7, green, 12);
+	for (i = 0; i < 12; i++) {
+		a = (a + green[i]) % 65521;
+		b = (b + a) % 65521;
+	}
+	z[19] = (unsigned char)(b >> 8);
+	z[20] = (unsigned char)b;
+	z[21] = (unsigned char)(a >> 8);
+	z[22] = (unsigned char)a;
+	b64(z, 23, data);
+	buf = malloc(256);
+	snprintf(buf, 256, "\033[2;1H\033_Ga=T,f=24,o=z,s=2,v=2;%s\033\\", data);
+	vt_write(TVTerminal(tv), buf, strlen(buf));
+	free(buf);
+	px = vt_image(TVTerminal(tv), vt_line(TVTerminal(tv), 1)->cells[0].image, &w, &h, &cw, &ch);
+	CHECK_INT(w, 2);
+	CHECK_INT(px ? px[3] : 0, 0xff00ff00);
+	WMDestroyWidget(win);
+}
+
 /* a frame of mode 2026 is painted when it ends; a part of a row painted
  * meanwhile (the cursor's cell) leaves the row to paint */
 static void testSynchronizedFrame(void)
@@ -971,6 +1050,7 @@ int main(void)
 	RUN(testFind);
 	RUN(testShellMarks);
 	RUN(testInputMethod);
+	RUN(testKittyFormats);
 	RUN(testPasteImage);
 	RUN(testHoverReports);
 	RUN(testScrollback);
