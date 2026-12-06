@@ -9,6 +9,10 @@
  * An item with a pixmap (WMSetMenuItemPixmap) shows it before its title,
  * in the menu and on the button; the titles of the others line up after
  * the room the widest pixmap takes.
+ * A menu taller than the monitor shows as many rows as fit and scrolls:
+ * an arrow at its top or foot where more items lie that way (the pointer
+ * held over it scrolls), the wheel or two fingers over it, and the keys,
+ * which bring the highlighted item into sight (Page Up/Down, Home/End too).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -23,6 +27,12 @@
 #define TEXT_TO_INDICATOR 6
 #define INDICATOR_EDGE 4
 #define DEFAULT_HEIGHT 20
+#define MIN_ROWS 3		/* a scrolling menu: an arrow at each end and an item between */
+#define WHEEL_ROWS 3		/* rows one notch of the wheel scrolls */
+#define AUTOSCROLL_MS 50	/* a row each time while the pointer is over an arrow */
+/* what a row of the menu shows when not an item */
+#define ROW_UP (-2)
+#define ROW_DOWN (-3)
 
 typedef struct W_PopUpButton {
 	W_Class widgetClass;
@@ -35,6 +45,11 @@ typedef struct W_PopUpButton {
 	int selectedItemIndex;
 	int highlightedItem;
 	W_View *menuView;
+	int firstItem;		/* the item in the menu's first row (scrolled) */
+	int visibleRows;	/* the rows the menu shows: all its items, or as many as fit */
+	int autoScroll;		/* -1, 1: the pointer is over an arrow; 0: not */
+	int touchRest;		/* what two fingers moved under a row */
+	WMHandlerID scrollTimer;
 	struct {
 		unsigned int pullsDown:1;
 		unsigned int enabled:1;
@@ -103,19 +118,89 @@ static void paintPopUpButton(WMView *view, WMPainter *p, void *data)
 	WMPaintPixmap(p, indicator, w - (int)is.width - INDICATOR_EDGE, (h - (int)is.height) / 2);
 }
 
+/* --- scrolling ------------------------------------------------------- */
+
+static int itemCount(PopUpButton *bPtr)
+{
+	return WMGetArrayItemCount(bPtr->items);
+}
+
+static Bool hasUpArrow(PopUpButton *bPtr)
+{
+	return bPtr->visibleRows < itemCount(bPtr) && bPtr->firstItem > 0;
+}
+
+static Bool hasDownArrow(PopUpButton *bPtr)
+{
+	return bPtr->visibleRows < itemCount(bPtr) && bPtr->firstItem + bPtr->visibleRows < itemCount(bPtr);
+}
+
+/* what row r of the menu shows: the index of an item, ROW_UP or ROW_DOWN */
+static int rowContent(PopUpButton *bPtr, int r)
+{
+	if (r == 0 && hasUpArrow(bPtr))
+		return ROW_UP;
+	if (r == bPtr->visibleRows - 1 && hasDownArrow(bPtr))
+		return ROW_DOWN;
+	return bPtr->firstItem + r;
+}
+
+static void setFirstItem(PopUpButton *bPtr, int first)
+{
+	int max = WMAX(0, itemCount(bPtr) - bPtr->visibleRows);
+
+	first = WMAX(0, WMIN(first, max));
+	if (first != bPtr->firstItem) {
+		bPtr->firstItem = first;
+		W_InvalidateView(bPtr->menuView);
+	}
+}
+
+/* scrolled so that an item shows whole, not under an arrow */
+static void revealItem(PopUpButton *bPtr, int index)
+{
+	int count = itemCount(bPtr), rows = bPtr->visibleRows;
+
+	if (index < 0 || index >= count || rows >= count)
+		return;
+	if (index < bPtr->firstItem + (hasUpArrow(bPtr) ? 1 : 0))
+		setFirstItem(bPtr, index > 0 ? index - 1 : 0);
+	else if (index > bPtr->firstItem + rows - 1 - (hasDownArrow(bPtr) ? 1 : 0))
+		setFirstItem(bPtr, index - rows + 1 + (index < count - 1 ? 1 : 0));
+}
+
+static void paintArrow(WMPainter *p, WMScreen *scr, int index, int y, int width, int itemHeight)
+{
+	WMPixmap *arrow = W_SysPixmap(scr, index);
+	WMSize as = WMGetPixmapSize(arrow);
+
+	WMPaintRelief(p, 0, y, (unsigned)width, (unsigned)itemHeight, WRRaised);
+	WMPaintPixmap(p, arrow, (width - (int)as.width) / 2, y + (itemHeight - (int)as.height) / 2);
+}
+
 static void paintMenu(WMView *view, WMPainter *p, void *data)
 {
 	PopUpButton *bPtr = data;
 	WMScreen *scr = view->screen;
 	int itemHeight = (int)bPtr->view->size.height, width = (int)view->size.width;
 	int yo = (itemHeight - (int)WMFontHeight(scr->normalFont)) / 2;
-	int i, count = WMGetArrayItemCount(bPtr->items), room = imageRoom(bPtr);
+	int r, room = imageRoom(bPtr);
 
-	for (i = 0; i < count; i++) {
-		WMMenuItem *item = WMGetFromArray(bPtr->items, i);
-		int y = i * itemHeight;
-		const char *title = WMGetMenuItemTitle(item);
-		Bool hl = i == bPtr->highlightedItem && WMGetMenuItemEnabled(item);
+	for (r = 0; r < bPtr->visibleRows; r++) {
+		int i = rowContent(bPtr, r), y = r * itemHeight;
+		WMMenuItem *item;
+		const char *title;
+		Bool hl;
+
+		if (i == ROW_UP || i == ROW_DOWN) {
+			paintArrow(p, scr, i == ROW_UP ? W_SYSIMG_ARROW_UP : W_SYSIMG_ARROW_DOWN, y, width, itemHeight);
+			continue;
+		}
+		item = WMGetFromArray(bPtr->items, i);
+		if (item == NULL)
+			continue;
+		title = WMGetMenuItemTitle(item);
+		hl = i == bPtr->highlightedItem && WMGetMenuItemEnabled(item);
 
 		if (WMMenuItemIsSeparator(item)) {
 			WMPaintRelief(p, 0, y, (unsigned)width, (unsigned)itemHeight, WRRaised);
@@ -144,8 +229,17 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 
 /* --- menu ------------------------------------------------------------- */
 
+static void stopAutoScroll(PopUpButton *bPtr)
+{
+	bPtr->autoScroll = 0;
+	if (bPtr->scrollTimer)
+		WMDeleteTimerHandler(bPtr->scrollTimer);
+	bPtr->scrollTimer = NULL;
+}
+
 static void closeMenu(PopUpButton *bPtr)
 {
+	stopAutoScroll(bPtr);
 	if (!bPtr->flags.menuOpen)
 		return;
 	bPtr->flags.menuOpen = 0;
@@ -153,27 +247,66 @@ static void closeMenu(PopUpButton *bPtr)
 	W_UnmapView(bPtr->menuView);
 }
 
+/* where the program knows the monitors and places its popups itself (else the compositor does) */
+static Bool knowsMonitors(WMScreen *scr)
+{
+	WMBackend *b = WMScreenBackend(scr);
+
+	return b && b->ops->outputArea;
+}
+
 static void openMenu(PopUpButton *bPtr)
 {
-	int count = WMGetArrayItemCount(bPtr->items), h = (int)bPtr->view->size.height, sh, total;
+	int count = itemCount(bPtr), h = (int)bPtr->view->size.height, sh, total, row, rows;
 	WMPoint pos = WMGetViewScreenPosition(bPtr->view);
 	WMScreen *scr = bPtr->view->screen;
+	unsigned width = WMAX(bPtr->view->size.width, W_PopUpButtonPreferredSize(bPtr).width);
+	WMRect area;
 	int y;
 
-	if (count == 0)
+	if (count == 0 || h <= 0)
 		return;
 	/* as wide as the button, or as its items need when that is more (a button made narrow) */
-	W_ResizeView(bPtr->menuView, WMAX(bPtr->view->size.width, W_PopUpButtonPreferredSize(bPtr).width), (unsigned)(count * h));
+	W_ResizeView(bPtr->menuView, width, (unsigned)(count * h));
 	/* at the zoom of the window (large text): the list as large as the button it opens from;
 	 * the screen's coordinates in its pixels (an entry sh high there) */
 	bPtr->menuView->ownerView = W_TopLevelOfView(bPtr->view);
 	W_FollowOwnerZoom(bPtr->menuView);
 	sh = W_ScreenLength(bPtr->view, (unsigned)h);
-	total = W_ScreenLength(bPtr->menuView, (unsigned)(count * h));
+	/* the monitor of the button: where it is known, else the screen */
+	area = WMGetScreenAreaAt(scr, pos.x + W_ScreenLength(bPtr->view, bPtr->view->size.width) / 2, pos.y + sh / 2);
+	/* as many rows as the monitor holds: the others scroll */
+	row = W_ScreenLength(bPtr->menuView, (unsigned)h);
+	rows = count;
+	if (row > 0 && count * row > (int)area.size.height)
+		rows = WMIN(count, WMAX(MIN_ROWS, (int)area.size.height / row));
+	bPtr->visibleRows = rows;
+	bPtr->firstItem = 0;
+	bPtr->touchRest = 0;
+	bPtr->highlightedItem = bPtr->flags.pullsDown ? -1 : bPtr->selectedItemIndex;
+	if (rows < count && bPtr->highlightedItem >= 0) {
+		/*
+		 * The selected item over the button: as many rows above it as the
+		 * monitor has room for there, and below as many as it has below
+		 * (in the middle where the compositor places the menu)
+		 */
+		int above = rows / 2;
+
+		if (knowsMonitors(scr) && row > 0) {
+			int roomAbove = (pos.y - area.pos.y) / row;
+			int roomBelow = (area.pos.y + (int)area.size.height - pos.y) / row - 1;
+
+			above = WMAX(rows - 1 - roomBelow, WMIN(above, roomAbove));
+		}
+		setFirstItem(bPtr, bPtr->highlightedItem - above);
+		revealItem(bPtr, bPtr->highlightedItem);
+	}
+	W_ResizeView(bPtr->menuView, width, (unsigned)(rows * h));
+	total = W_ScreenLength(bPtr->menuView, (unsigned)(rows * h));
 	if (bPtr->flags.pullsDown || bPtr->selectedItemIndex < 0)
 		y = pos.y + (bPtr->flags.pullsDown ? sh : 0);
 	else
-		y = pos.y - W_ScreenLength(bPtr->view, (unsigned)(bPtr->selectedItemIndex * h));
+		y = pos.y - W_ScreenLength(bPtr->view, (unsigned)((bPtr->selectedItemIndex - bPtr->firstItem) * h));
 	/*
 	 * Kept on the monitor of the button, where the program knows where its
 	 * windows are. Where the compositor places them (a popup from its window,
@@ -181,36 +314,29 @@ static void openMenu(PopUpButton *bPtr)
 	 * relative to the window, and moving it would take the selected item off
 	 * the button.
 	 */
-	{
-		WMBackend *b = WMScreenBackend(scr);
+	if (knowsMonitors(scr)) {
+		int top = area.pos.y, bottom = area.pos.y + (int)area.size.height;
+		int wide = W_ScreenLength(bPtr->menuView, bPtr->menuView->size.width), right = area.pos.x + (int)area.size.width;
 
-		if (b && b->ops->outputArea) {
-			WMRect area = WMGetScreenAreaAt(scr, pos.x + W_ScreenLength(bPtr->view, bPtr->view->size.width) / 2,
-							pos.y + sh / 2);
-			int top = area.pos.y, bottom = area.pos.y + (int)area.size.height;
-
-			int wide = W_ScreenLength(bPtr->menuView, bPtr->menuView->size.width), right = area.pos.x + (int)area.size.width;
-
-			if (pos.x + wide > right)
-				pos.x = WMAX(area.pos.x, right - wide);
-			if (y + total > bottom)
-				y = bottom - total;
-			if (y < top)
-				y = top;
-		}
+		if (pos.x + wide > right)
+			pos.x = WMAX(area.pos.x, right - wide);
+		if (y + total > bottom)
+			y = bottom - total;
+		if (y < top)
+			y = top;
 	}
 	W_MoveView(bPtr->menuView, pos.x, y);
-	bPtr->highlightedItem = bPtr->flags.pullsDown ? -1 : bPtr->selectedItemIndex;
 	W_MapView(bPtr->menuView);
 	W_InvalidateView(bPtr->menuView);
 	bPtr->flags.menuOpen = 1;
 }
 
-/* item under a point in screen coordinates (pixels of the surfaces), or -1 */
-static int itemAtRoot(PopUpButton *bPtr, int rx, int ry)
+/* what the row under a point in screen coordinates (pixels of the surfaces) shows: an item,
+ * ROW_UP, ROW_DOWN; -1: no row */
+static int rowAtRoot(PopUpButton *bPtr, int rx, int ry)
 {
 	W_View *m = bPtr->menuView;
-	int h = (int)bPtr->view->size.height, i;
+	int h = (int)bPtr->view->size.height, r;
 	double z = W_ViewZoom(m);
 	/* in the list's own units, at its zoom */
 	int x = (int)floor((rx - m->pos.x) / z), y = (int)floor((ry - m->pos.y) / z);
@@ -218,8 +344,84 @@ static int itemAtRoot(PopUpButton *bPtr, int rx, int ry)
 	if (!bPtr->flags.menuOpen || h <= 0 || x < 0 || y < 0 || x >= (int)m->size.width ||
 	    y >= (int)m->size.height)
 		return -1;
-	i = y / h;
-	return i < WMGetArrayItemCount(bPtr->items) ? i : -1;
+	r = y / h;
+	if (r >= bPtr->visibleRows)
+		return -1;
+	r = rowContent(bPtr, r);
+	return r < itemCount(bPtr) ? r : -1;
+}
+
+static void autoScrollStep(void *data)
+{
+	PopUpButton *bPtr = data;
+	int before = bPtr->firstItem;
+
+	bPtr->scrollTimer = NULL;
+	if (!bPtr->flags.menuOpen || bPtr->autoScroll == 0)
+		return;
+	setFirstItem(bPtr, bPtr->firstItem + bPtr->autoScroll);
+	/* at the end its arrow is gone: an item in its place, highlighted at the next motion */
+	if (bPtr->firstItem == before || (bPtr->autoScroll < 0 ? !hasUpArrow(bPtr) : !hasDownArrow(bPtr))) {
+		bPtr->autoScroll = 0;
+		return;
+	}
+	bPtr->scrollTimer = WMAddTimerHandler(AUTOSCROLL_MS, autoScrollStep, bPtr);
+}
+
+/* the pointer at a point of the screen: the item under it highlighted, an arrow scrolling; True if it changed */
+static Bool trackPointer(PopUpButton *bPtr, int rx, int ry)
+{
+	int r = rowAtRoot(bPtr, rx, ry), idx = r >= 0 ? r : -1;
+	int dir = r == ROW_UP ? -1 : r == ROW_DOWN ? 1 : 0;
+
+	if (dir == 0)
+		stopAutoScroll(bPtr);
+	else if (bPtr->autoScroll != dir) {
+		stopAutoScroll(bPtr);
+		bPtr->autoScroll = dir;
+		bPtr->scrollTimer = WMAddTimerHandler(AUTOSCROLL_MS, autoScrollStep, bPtr);
+	}
+	if (idx == bPtr->highlightedItem)
+		return False;
+	bPtr->highlightedItem = idx;
+	W_InvalidateView(bPtr->menuView);
+	return True;
+}
+
+/* the wheel over the open menu: it scrolls, the item now under the pointer highlighted */
+static void wheelMenu(PopUpButton *bPtr, WMEvent *event)
+{
+	setFirstItem(bPtr, bPtr->firstItem + (event->button == Button4 ? -WHEEL_ROWS : WHEEL_ROWS));
+	trackPointer(bPtr, event->x_root, event->y_root);
+}
+
+/* two fingers on the open menu (touch.c): dy in the menu's units, a row each item's height */
+static Bool touchScrollMenu(W_View *view, int dx, int dy)
+{
+	PopUpButton *bPtr = view->scrollData;
+	int h = (int)bPtr->view->size.height, before = bPtr->firstItem, rows;
+
+	(void)dx;
+	if (!bPtr->flags.menuOpen || h <= 0 || dy == 0)
+		return False;
+	bPtr->touchRest += dy;
+	rows = bPtr->touchRest / h;
+	bPtr->touchRest -= rows * h;
+	setFirstItem(bPtr, bPtr->firstItem + rows);
+	return bPtr->firstItem != before || rows == 0;
+}
+
+/* the highlight moved by the keys: an enabled item, in sight */
+static void moveHighlight(PopUpButton *bPtr, int to)
+{
+	int count = itemCount(bPtr);
+
+	if (count == 0)
+		return;
+	to = WMAX(0, WMIN(to, count - 1));
+	bPtr->highlightedItem = to;
+	revealItem(bPtr, to);
+	W_InvalidateView(bPtr->menuView);
 }
 
 static void pick(PopUpButton *bPtr, int index)
@@ -239,17 +441,31 @@ static void pick(PopUpButton *bPtr, int index)
 		bPtr->action(bPtr, bPtr->clientData);
 }
 
+/* a click or a release at a point: the item there picked; on an arrow the menu stays open, it scrolls */
+static void releaseAt(PopUpButton *bPtr, int rx, int ry)
+{
+	int r = rowAtRoot(bPtr, rx, ry);
+
+	if (r == ROW_UP || r == ROW_DOWN)
+		bPtr->flags.stayOpen = 1;
+	else if (r >= 0)
+		pick(bPtr, r);
+	else
+		closeMenu(bPtr);
+}
+
 static void handleActionEvents(WMEvent *event, void *data)
 {
 	PopUpButton *bPtr = data;
-	int idx;
 
 	if (!bPtr->flags.enabled)
 		return;
 	switch (event->type) {
 	case ButtonPress:
 		if (event->button == Button4 || event->button == Button5) {
-			if (!bPtr->flags.menuOpen && !bPtr->flags.pullsDown) {
+			if (bPtr->flags.menuOpen)
+				wheelMenu(bPtr, event);
+			else if (!bPtr->flags.pullsDown) {
 				if (event->button == Button4)
 					WMSelectPopUpButtonPreviousItem(bPtr);
 				else
@@ -261,11 +477,7 @@ static void handleActionEvents(WMEvent *event, void *data)
 			break;
 		if (bPtr->flags.menuOpen && bPtr->flags.stayOpen) {
 			/* second click of a click-to-open sequence */
-			idx = itemAtRoot(bPtr, event->x_root, event->y_root);
-			if (idx >= 0)
-				pick(bPtr, idx);
-			else
-				closeMenu(bPtr);
+			releaseAt(bPtr, event->x_root, event->y_root);
 			break;
 		}
 		bPtr->flags.dragged = 0;
@@ -275,27 +487,19 @@ static void handleActionEvents(WMEvent *event, void *data)
 	case MotionNotify:
 		if (!bPtr->flags.menuOpen)
 			break;
-		idx = itemAtRoot(bPtr, event->x_root, event->y_root);
-		if (idx != bPtr->highlightedItem) {
+		if (trackPointer(bPtr, event->x_root, event->y_root))
 			bPtr->flags.dragged = 1;
-			bPtr->highlightedItem = idx;
-			W_InvalidateView(bPtr->menuView);
-		}
 		break;
 
 	case ButtonRelease:
 		if (event->button != Button1 || !bPtr->flags.menuOpen || bPtr->flags.stayOpen)
 			break;
-		idx = itemAtRoot(bPtr, event->x_root, event->y_root);
 		if (!bPtr->flags.dragged) {
 			/* a plain click keeps the menu open */
 			bPtr->flags.stayOpen = 1;
 			break;
 		}
-		if (idx >= 0)
-			pick(bPtr, idx);
-		else
-			closeMenu(bPtr);
+		releaseAt(bPtr, event->x_root, event->y_root);
 		break;
 
 	case KeyPress:
@@ -303,9 +507,7 @@ static void handleActionEvents(WMEvent *event, void *data)
 		case WK_Up:
 		case WK_KP_Up:
 			if (bPtr->flags.menuOpen) {
-				if (bPtr->highlightedItem > 0)
-					bPtr->highlightedItem--;
-				W_InvalidateView(bPtr->menuView);
+				moveHighlight(bPtr, bPtr->highlightedItem > 0 ? bPtr->highlightedItem - 1 : 0);
 			} else {
 				WMSelectPopUpButtonPreviousItem(bPtr);
 			}
@@ -313,12 +515,27 @@ static void handleActionEvents(WMEvent *event, void *data)
 		case WK_Down:
 		case WK_KP_Down:
 			if (bPtr->flags.menuOpen) {
-				if (bPtr->highlightedItem < WMGetArrayItemCount(bPtr->items) - 1)
-					bPtr->highlightedItem++;
-				W_InvalidateView(bPtr->menuView);
+				moveHighlight(bPtr, bPtr->highlightedItem + 1);
 			} else {
 				WMSelectPopUpButtonNextItem(bPtr);
 			}
+			break;
+		case WK_Page_Up:
+		case WK_Page_Down:
+			if (bPtr->flags.menuOpen) {
+				int page = WMAX(1, bPtr->visibleRows - 2);
+
+				moveHighlight(bPtr, WMAX(bPtr->highlightedItem, 0) + (event->keysym == WK_Page_Up ? -page : page));
+			} else {
+				WMRelayToNextResponder(bPtr->view, event);
+			}
+			break;
+		case WK_Home:
+		case WK_End:
+			if (bPtr->flags.menuOpen)
+				moveHighlight(bPtr, event->keysym == WK_Home ? 0 : itemCount(bPtr) - 1);
+			else
+				WMRelayToNextResponder(bPtr->view, event);
 			break;
 		case WK_space:
 		case WK_Return:
@@ -355,24 +572,18 @@ static void handleActionEvents(WMEvent *event, void *data)
 static void handleMenuEvents(WMEvent *event, void *data)
 {
 	PopUpButton *bPtr = data;
-	int idx;
 
 	switch (event->type) {
 	case MotionNotify:
-		idx = itemAtRoot(bPtr, event->x_root, event->y_root);
-		if (idx != bPtr->highlightedItem) {
-			bPtr->highlightedItem = idx;
-			W_InvalidateView(bPtr->menuView);
-		}
+		trackPointer(bPtr, event->x_root, event->y_root);
+		break;
+	case ButtonPress:
+		if (event->button == Button4 || event->button == Button5)
+			wheelMenu(bPtr, event);
 		break;
 	case ButtonRelease:
-		if (event->button == Button1) {
-			idx = itemAtRoot(bPtr, event->x_root, event->y_root);
-			if (idx >= 0)
-				pick(bPtr, idx);
-			else
-				closeMenu(bPtr);
-		}
+		if (event->button == Button1)
+			releaseAt(bPtr, event->x_root, event->y_root);
 		break;
 	}
 }
@@ -382,6 +593,7 @@ static void handleEvents(WMEvent *event, void *data)
 	PopUpButton *bPtr = data;
 
 	if (event->type == DestroyNotify) {
+		stopAutoScroll(bPtr);
 		if (bPtr->menuView) {
 			W_View *m = bPtr->menuView;
 
@@ -429,7 +641,9 @@ WMPopUpButton *WMCreatePopUpButton(WMWidget *parent)
 	bPtr->menuView->level = WMPopUpWindowLevel;
 	W_ResizeView(bPtr->menuView, DEFAULT_WIDTH, DEFAULT_HEIGHT);
 	WMSetViewPaintProc(bPtr->menuView, paintMenu, bPtr);
-	WMCreateEventHandler(bPtr->menuView, ButtonReleaseMask | PointerMotionMask | ButtonMotionMask,
+	bPtr->menuView->scrollBy = touchScrollMenu;
+	bPtr->menuView->scrollData = bPtr;
+	WMCreateEventHandler(bPtr->menuView, ButtonPressMask | ButtonReleaseMask | PointerMotionMask | ButtonMotionMask,
 			     handleMenuEvents, bPtr);
 	return bPtr;
 }

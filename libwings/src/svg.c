@@ -10,8 +10,10 @@
  * <rect> (rounded), <circle>, <ellipse>, <line>, <polyline>, <polygon>;
  * transforms; fill and stroke with joins, caps, miter limit and dashes;
  * linear and radial gradients (units, transform, spread, href); group
- * opacity, clipPath and luminance masks through layers; feGaussianBlur
- * filters as a three pass box blur. Text, images and other filters are
+ * opacity, clipPath and luminance masks through layers; filters of
+ * feFlood, feColorMatrix, feOffset, feGaussianBlur (a three pass box
+ * blur), feComposite, feBlend and feMerge (drop shadows); <image> of a
+ * PNG embedded as a data: URI. Text and other filter primitives are
  * skipped.
  *
  * Paths are flattened in device space and filled by a scanline rasterizer
@@ -126,6 +128,7 @@ typedef struct {
 	XNode **ids;	/* elements with an id, for url(#id) and href */
 	int nIds, capIds;
 	const RIconColors *colors;	/* the sheet "current-color-scheme" made of them, else the file's */
+	Bool painted, inInk;	/* something drawn; all of it in colors->text (the icon follows the text) */
 } Doc;
 
 static char *trimCopy(const char *s, size_t n)
@@ -1745,6 +1748,17 @@ static Bool setupFill(Doc *d, Fill *f, Paint *p, float opacity, const Shape *s, 
 	return True;
 }
 
+/* a fill or a stroke drawn: in the ink of the text given, or not (another color, a gradient) */
+static void notePaint(Doc *d, const Paint *p)
+{
+	const RColor *t = d->colors ? &d->colors->text : NULL;
+
+	d->painted = True;
+	if (t == NULL || p->type != PAINT_COLOR || fabs(p->color.r * 255 - t->red) > 0.5 ||
+	    fabs(p->color.g * 255 - t->green) > 0.5 || fabs(p->color.b * 255 - t->blue) > 0.5)
+		d->inInk = False;
+}
+
 static void paintCoverage(Canvas *cv, const float *cov, int r0, int r1, Fill *f)
 {
 	int x, y;
@@ -1811,6 +1825,8 @@ static void drawShape(Ctx *ctx, XNode *n, Canvas *cv, Matrix ctm, Style *st)
 		if (setupFill(ctx->doc, &f, &p, st->fillOpacity, &s, ctm)) {
 			float *cov = rasterize(&s, cv->w, cv->h, st->evenOdd, &r0, &r1);
 
+			notePaint(ctx->doc, &p);
+
 			paintCoverage(cv, cov, r0, r1, &f);
 			free(cov);
 		}
@@ -1851,12 +1867,225 @@ static void drawShape(Ctx *ctx, XNode *n, Canvas *cv, Matrix ctm, Style *st)
 		if (out.n && setupFill(ctx->doc, &f, &p, st->strokeOpacity, &out, ctm)) {
 			float *cov = rasterize(&out, cv->w, cv->h, False, &r0, &r1);
 
+			notePaint(ctx->doc, &p);
 			paintCoverage(cv, cov, r0, r1, &f);
 			free(cov);
 		}
 		freeShape(&out);
 	}
 	freeShape(&s);
+}
+
+/* --- <image>: a picture embedded as a data: URI (PNG) ------------------------ */
+
+static int base64Value(int c)
+{
+	if (c >= 'A' && c <= 'Z')
+		return c - 'A';
+	if (c >= 'a' && c <= 'z')
+		return c - 'a' + 26;
+	if (c >= '0' && c <= '9')
+		return c - '0' + 52;
+	if (c == '+' || c == '-')
+		return 62;
+	if (c == '/' || c == '_')
+		return 63;
+	return -1;
+}
+
+/* the bytes of base64 text (spaces and line ends skipped), malloc'ed; NULL: none */
+static unsigned char *base64Decode(const char *s, size_t *size)
+{
+	unsigned char *out = xalloc(strlen(s) / 4 * 3 + 3);
+	unsigned acc = 0;
+	int bits = 0, v;
+	size_t n = 0;
+
+	for (; *s && *s != '='; s++) {
+		if ((v = base64Value((unsigned char)*s)) < 0)
+			continue;	/* spaces, line ends */
+		acc = (acc << 6) | (unsigned)v;
+		bits += 6;
+		if (bits >= 8) {
+			bits -= 8;
+			out[n++] = (unsigned char)((acc >> bits) & 0xff);
+		}
+	}
+	*size = n;
+	if (n == 0) {
+		free(out);
+		return NULL;
+	}
+	return out;
+}
+
+/* the picture of an href "data:image/png;base64,...": NULL for another (a file is not read) */
+static RImage *embeddedImage(const char *href)
+{
+	const char *comma;
+	unsigned char *bytes;
+	size_t size;
+	RImage *img;
+
+	while (href && isspace((unsigned char)*href))
+		href++;
+	if (href == NULL || strncmp(href, "data:", 5) != 0 || (comma = strchr(href, ',')) == NULL)
+		return NULL;
+	if (strncmp(href + 5, "image/png", 9) != 0 || !strstr(href, ";base64") || strstr(href, ";base64") > comma)
+		return NULL;
+	if ((bytes = base64Decode(comma + 1, &size)) == NULL)
+		return NULL;
+	img = RCreateImageFromPNGData(bytes, size);
+	free(bytes);
+	return img;
+}
+
+/* a pixel of the picture, premultiplied, 0-1 (outside: clear) */
+static void imagePixel(const RImage *img, int x, int y, float out[4])
+{
+	const unsigned char *p;
+	int bpp = img->format == RRGBAFormat ? 4 : 3;
+	float a;
+
+	if (x < 0 || y < 0 || x >= (int)img->width || y >= (int)img->height) {
+		out[0] = out[1] = out[2] = out[3] = 0;
+		return;
+	}
+	p = img->data + ((size_t)y * img->width + (size_t)x) * (size_t)bpp;
+	a = bpp == 4 ? p[3] / 255.0f : 1.0f;
+	out[0] = p[0] / 255.0f * a;
+	out[1] = p[1] / 255.0f * a;
+	out[2] = p[2] / 255.0f * a;
+	out[3] = a;
+}
+
+/* the picture at (u, v) of its pixels, between its four nearest (bilinear) */
+static void sampleImage(const RImage *img, double u, double v, float out[4])
+{
+	int x0 = (int)floor(u - 0.5), y0 = (int)floor(v - 0.5), k;
+	float fx = (float)(u - 0.5 - x0), fy = (float)(v - 0.5 - y0), p[4][4];
+
+	/* the edges repeated: a picture drawn whole keeps its border */
+	imagePixel(img, x0 < 0 ? 0 : x0, y0 < 0 ? 0 : y0, p[0]);
+	imagePixel(img, x0 + 1 >= (int)img->width ? x0 : x0 + 1, y0 < 0 ? 0 : y0, p[1]);
+	imagePixel(img, x0 < 0 ? 0 : x0, y0 + 1 >= (int)img->height ? y0 : y0 + 1, p[2]);
+	imagePixel(img, x0 + 1 >= (int)img->width ? x0 : x0 + 1, y0 + 1 >= (int)img->height ? y0 : y0 + 1, p[3]);
+	for (k = 0; k < 4; k++)
+		out[k] = (p[0][k] * (1 - fx) + p[1][k] * fx) * (1 - fy) + (p[2][k] * (1 - fx) + p[3][k] * fx) * fy;
+}
+
+/*
+ * <image x y width height preserveAspectRatio href>: the picture placed in
+ * its box (xMidYMid meet unless the attribute says otherwise; none
+ * stretches it; slice fills the box, cut at it), sampled at every device
+ * pixel, several times a pixel when it is made smaller
+ */
+static void drawImage(Ctx *ctx, XNode *n, Canvas *cv, Matrix ctm)
+{
+	RImage *img = embeddedImage(attr(n, "href"));
+	double x, y, w, h, iw, ih, sx, sy, ox, oy, minx = 1e30, miny = 1e30, maxx = -1e30, maxy = -1e30, det;
+	const char *par = attr(n, "preserveAspectRatio");
+	Matrix m, inv;
+	int i, px, py, sub, x0, y0, x1, y1;
+
+	if (img == NULL)
+		return;
+	iw = img->width;
+	ih = img->height;
+	x = length(attr(n, "x"), ctx->vw);
+	y = length(attr(n, "y"), ctx->vh);
+	w = attr(n, "width") ? length(attr(n, "width"), ctx->vw) : iw;
+	h = attr(n, "height") ? length(attr(n, "height"), ctx->vh) : ih;
+	if (w <= 0 || h <= 0) {
+		RReleaseImage(img);
+		return;
+	}
+	sx = w / iw;
+	sy = h / ih;
+	ox = x;
+	oy = y;
+	if (par == NULL || strncmp(par, "none", 4) != 0) {
+		/* the alignment: xMin, xMid (default), xMax and the same for y */
+		Bool slice = par && strstr(par, "slice") != NULL;
+		double sc = slice ? (sx > sy ? sx : sy) : (sx < sy ? sx : sy);
+		double ax = par && strstr(par, "xMin") ? 0 : par && strstr(par, "xMax") ? 1 : 0.5;
+		double ay = par && strstr(par, "YMin") ? 0 : par && strstr(par, "YMax") ? 1 : 0.5;
+
+		ox = x + (w - iw * sc) * ax;
+		oy = y + (h - ih * sc) * ay;
+		sx = sy = sc;
+	}
+	/* picture pixels -> device */
+	m = ctm;
+	{
+		Matrix place = identity;
+
+		place.a = sx;
+		place.d = sy;
+		place.e = ox;
+		place.f = oy;
+		m = mul(m, place);
+	}
+	det = m.a * m.d - m.b * m.c;
+	if (fabs(det) < 1e-12) {
+		RReleaseImage(img);
+		return;
+	}
+	inv = invert(m);
+	/* the box (the picture cut at it: slice) on the device */
+	for (i = 0; i < 4; i++) {
+		double bx = i & 1 ? x + w : x, by = i & 2 ? y + h : y, dx, dy;
+
+		apply(ctm, bx, by, &dx, &dy);
+		minx = dx < minx ? dx : minx;
+		miny = dy < miny ? dy : miny;
+		maxx = dx > maxx ? dx : maxx;
+		maxy = dy > maxy ? dy : maxy;
+	}
+	x0 = minx < 0 ? 0 : (int)floor(minx);
+	y0 = miny < 0 ? 0 : (int)floor(miny);
+	x1 = maxx > cv->w ? cv->w : (int)ceil(maxx);
+	y1 = maxy > cv->h ? cv->h : (int)ceil(maxy);
+	/* several samples a device pixel when the picture is made smaller */
+	sub = (int)ceil(1.0 / sqrt(fabs(det)));
+	sub = sub < 1 ? 1 : sub > 8 ? 8 : sub;
+	{
+		Matrix boxInv = invert(ctm);
+
+		for (py = y0; py < y1; py++)
+			for (px = x0; px < x1; px++) {
+				float acc[4] = { 0, 0, 0, 0 }, smp[4], *d;
+				int a, b, k;
+
+				for (b = 0; b < sub; b++)
+					for (a = 0; a < sub; a++) {
+						double dx = px + (a + 0.5) / sub, dy = py + (b + 0.5) / sub, u, v, bx, by;
+
+						apply(boxInv, dx, dy, &bx, &by);
+						if (bx < x || by < y || bx > x + w || by > y + h)
+							continue;	/* outside the box */
+						apply(inv, dx, dy, &u, &v);
+						if (u < 0 || v < 0 || u > iw || v > ih)
+							continue;	/* outside the picture (meet) */
+						sampleImage(img, u, v, smp);
+						for (k = 0; k < 4; k++)
+							acc[k] += smp[k];
+					}
+				if (acc[3] <= 0)
+					continue;
+				for (k = 0; k < 4; k++)
+					acc[k] /= (float)(sub * sub);
+				d = cv->px + 4 * ((size_t)py * (size_t)cv->w + (size_t)px);
+				d[0] = acc[0] + d[0] * (1 - acc[3]);
+				d[1] = acc[1] + d[1] * (1 - acc[3]);
+				d[2] = acc[2] + d[2] * (1 - acc[3]);
+				d[3] = acc[3] + d[3] * (1 - acc[3]);
+			}
+	}
+	/* its own colors: an icon with a picture is not one drawn in the ink of the text */
+	ctx->doc->painted = True;
+	ctx->doc->inInk = False;
+	RReleaseImage(img);
 }
 
 /* the clip of a clipPath as a coverage mask, 0-1 per pixel */
@@ -1992,18 +2221,307 @@ static void blurCanvas(Canvas *c, double sigma)
 	free(tmp);
 }
 
-static double filterBlur(Ctx *ctx, XNode *filter, double scale)
+/*
+ * Filters: their primitives in order, each from its inputs (in, in2:
+ * SourceGraphic, SourceAlpha, the result of an earlier one by its name,
+ * else the one before) to its result: feFlood, feColorMatrix (matrix,
+ * saturate, hueRotate, luminanceToAlpha), feOffset, feGaussianBlur,
+ * feComposite (over, in, out, atop, xor, arithmetic), feBlend (normal,
+ * multiply, screen, darken, lighten), feMerge. The drop shadows of the
+ * icon themes (the shape over its blurred, moved alpha) so. Another
+ * primitive passes its input on. Lengths in the user space of the element.
+ */
+#define MAX_RESULTS 16
+
+typedef struct {
+	Canvas *source, *alpha, *previous;
+	char *names[MAX_RESULTS];
+	Canvas *canvases[MAX_RESULTS];
+	int count;
+} FilterRun;
+
+static Canvas *copyCanvas(const Canvas *c)
+{
+	Canvas *n = newCanvas(c->w, c->h);
+
+	memcpy(n->px, c->px, sizeof(float) * 4 * (size_t)c->w * (size_t)c->h);
+	return n;
+}
+
+/* an input by its name (not owned) */
+static Canvas *filterInput(FilterRun *r, const char *in)
 {
 	int i;
 
-	for (i = 0; i < filter->nKids; i++)
-		if (isElement(filter->kids[i], "feGaussianBlur")) {
-			const char *sd = attr(filter->kids[i], "stdDeviation");
+	if (in == NULL || *in == 0)
+		return r->previous;
+	if (strcmp(in, "SourceGraphic") == 0)
+		return r->source;
+	if (strcmp(in, "SourceAlpha") == 0) {
+		if (r->alpha == NULL) {
+			size_t k, n = (size_t)r->source->w * (size_t)r->source->h;
 
-			return sd ? atof(sd) * scale : 0;
+			r->alpha = newCanvas(r->source->w, r->source->h);
+			for (k = 0; k < n; k++)
+				r->alpha->px[4 * k + 3] = r->source->px[4 * k + 3];
 		}
-	(void)ctx;
-	return 0;
+		return r->alpha;
+	}
+	for (i = r->count - 1; i >= 0; i--)
+		if (r->names[i] && strcmp(r->names[i], in) == 0)
+			return r->canvases[i];
+	/* BackgroundImage and what is not known: clear */
+	return NULL;
+}
+
+/* a over b (premultiplied) into out */
+static void overPixel(const float *a, const float *b, float *out)
+{
+	int k;
+
+	for (k = 0; k < 4; k++)
+		out[k] = a[k] + b[k] * (1 - a[3]);
+}
+
+static float clampf(float v, float lo, float hi)
+{
+	return v < lo ? lo : v > hi ? hi : v;
+}
+
+static void colorMatrix(Canvas *c, XNode *fe)
+{
+	const char *type = attr(fe, "type"), *values = attr(fe, "values");
+	double m[20] = { 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0 };
+	size_t k, n = (size_t)c->w * (size_t)c->h;
+	int i;
+
+	if (type == NULL || strcmp(type, "matrix") == 0) {
+		const char *p = values;
+
+		for (i = 0; p && i < 20; i++) {
+			char *end;
+			double v;
+
+			while (*p && (isspace((unsigned char)*p) || *p == ','))
+				p++;
+			v = strtod(p, &end);
+			if (end == p)
+				break;
+			m[i] = v;
+			p = end;
+		}
+	} else if (strcmp(type, "saturate") == 0) {
+		double sv = values ? atof(values) : 1;
+
+		m[0] = 0.213 + 0.787 * sv; m[1] = 0.715 - 0.715 * sv; m[2] = 0.072 - 0.072 * sv;
+		m[5] = 0.213 - 0.213 * sv; m[6] = 0.715 + 0.285 * sv; m[7] = 0.072 - 0.072 * sv;
+		m[10] = 0.213 - 0.213 * sv; m[11] = 0.715 - 0.715 * sv; m[12] = 0.072 + 0.928 * sv;
+	} else if (strcmp(type, "hueRotate") == 0) {
+		double a = (values ? atof(values) : 0) * M_PI / 180, cs = cos(a), sn = sin(a);
+
+		m[0] = 0.213 + cs * 0.787 - sn * 0.213; m[1] = 0.715 - cs * 0.715 - sn * 0.715;
+		m[2] = 0.072 - cs * 0.072 + sn * 0.928;
+		m[5] = 0.213 - cs * 0.213 + sn * 0.143; m[6] = 0.715 + cs * 0.285 + sn * 0.140;
+		m[7] = 0.072 - cs * 0.072 - sn * 0.283;
+		m[10] = 0.213 - cs * 0.213 - sn * 0.787; m[11] = 0.715 - cs * 0.715 + sn * 0.715;
+		m[12] = 0.072 + cs * 0.928 + sn * 0.072;
+	} else if (strcmp(type, "luminanceToAlpha") == 0) {
+		memset(m, 0, sizeof(m));
+		m[15] = 0.2125;
+		m[16] = 0.7154;
+		m[17] = 0.0721;
+	}
+	for (k = 0; k < n; k++) {
+		float *p = c->px + 4 * k, a = p[3], u[4], o[4];
+
+		/* on the colors themselves, not premultiplied */
+		for (i = 0; i < 3; i++)
+			u[i] = a > 0 ? p[i] / a : 0;
+		u[3] = a;
+		for (i = 0; i < 4; i++)
+			o[i] = clampf((float)(m[5 * i] * u[0] + m[5 * i + 1] * u[1] + m[5 * i + 2] * u[2] +
+					      m[5 * i + 3] * u[3] + m[5 * i + 4]), 0, 1);
+		for (i = 0; i < 3; i++)
+			p[i] = o[i] * o[3];
+		p[3] = o[3];
+	}
+}
+
+/* moved by (dx, dy) device pixels, the nearest whole pixel */
+static void offsetCanvas(Canvas *c, double dx, double dy)
+{
+	int ox = (int)floor(dx + 0.5), oy = (int)floor(dy + 0.5), x, y;
+	Canvas *src;
+
+	if (ox == 0 && oy == 0)
+		return;
+	src = copyCanvas(c);
+	memset(c->px, 0, sizeof(float) * 4 * (size_t)c->w * (size_t)c->h);
+	for (y = 0; y < c->h; y++)
+		for (x = 0; x < c->w; x++) {
+			int sx = x - ox, sy = y - oy;
+
+			if (sx >= 0 && sy >= 0 && sx < c->w && sy < c->h)
+				memcpy(c->px + 4 * ((size_t)y * (size_t)c->w + (size_t)x),
+				       src->px + 4 * ((size_t)sy * (size_t)c->w + (size_t)sx), sizeof(float) * 4);
+		}
+	freeCanvas(src);
+}
+
+static void compositeCanvas(Canvas *out, const Canvas *a, const Canvas *b, XNode *fe)
+{
+	const char *op = attr(fe, "operator");
+	double k1 = 0, k2 = 0, k3 = 0, k4 = 0;
+	size_t i, n = (size_t)out->w * (size_t)out->h;
+	static const float clear[4] = { 0, 0, 0, 0 };
+
+	if (op && strcmp(op, "arithmetic") == 0) {
+		k1 = attr(fe, "k1") ? atof(attr(fe, "k1")) : 0;
+		k2 = attr(fe, "k2") ? atof(attr(fe, "k2")) : 0;
+		k3 = attr(fe, "k3") ? atof(attr(fe, "k3")) : 0;
+		k4 = attr(fe, "k4") ? atof(attr(fe, "k4")) : 0;
+	}
+	for (i = 0; i < n; i++) {
+		const float *pa = a ? a->px + 4 * i : clear, *pb = b ? b->px + 4 * i : clear;
+		float *o = out->px + 4 * i;
+		int k;
+
+		for (k = 0; k < 4; k++) {
+			float v;
+
+			if (op == NULL || strcmp(op, "over") == 0)
+				v = pa[k] + pb[k] * (1 - pa[3]);
+			else if (strcmp(op, "in") == 0)
+				v = pa[k] * pb[3];
+			else if (strcmp(op, "out") == 0)
+				v = pa[k] * (1 - pb[3]);
+			else if (strcmp(op, "atop") == 0)
+				v = pa[k] * pb[3] + pb[k] * (1 - pa[3]);
+			else if (strcmp(op, "xor") == 0)
+				v = pa[k] * (1 - pb[3]) + pb[k] * (1 - pa[3]);
+			else if (strcmp(op, "arithmetic") == 0)
+				v = (float)(k1 * pa[k] * pb[k] + k2 * pa[k] + k3 * pb[k] + k4);
+			else
+				v = pa[k] + pb[k] * (1 - pa[3]);
+			o[k] = clampf(v, 0, 1);
+		}
+		for (k = 0; k < 3; k++)
+			o[k] = o[k] > o[3] ? o[3] : o[k];
+	}
+}
+
+/* in over in2 in a mode (premultiplied: the formulas of Compositing and Blending) */
+static void blendCanvas(Canvas *out, const Canvas *a, const Canvas *b, const char *mode)
+{
+	size_t i, n = (size_t)out->w * (size_t)out->h;
+	static const float clear[4] = { 0, 0, 0, 0 };
+
+	for (i = 0; i < n; i++) {
+		const float *s = a ? a->px + 4 * i : clear, *d = b ? b->px + 4 * i : clear;
+		float *o = out->px + 4 * i;
+		int k;
+
+		for (k = 0; k < 3; k++) {
+			float cs = s[k], cb = d[k], mixed;
+
+			if (mode && strcmp(mode, "multiply") == 0)
+				mixed = cs * cb;
+			else if (mode && strcmp(mode, "screen") == 0)
+				mixed = cs * d[3] + cb * s[3] - cs * cb;
+			else if (mode && strcmp(mode, "darken") == 0)
+				mixed = cs * d[3] < cb * s[3] ? cs * d[3] : cb * s[3];
+			else if (mode && strcmp(mode, "lighten") == 0)
+				mixed = cs * d[3] > cb * s[3] ? cs * d[3] : cb * s[3];
+			else
+				mixed = cs * d[3];	/* normal */
+			o[k] = clampf(mixed + cs * (1 - d[3]) + cb * (1 - s[3]), 0, 1);
+		}
+		o[3] = s[3] + d[3] * (1 - s[3]);
+	}
+}
+
+static void applyFilter(Ctx *ctx, XNode *filter, Canvas *cv, Matrix ctm)
+{
+	double scale = sqrt(fabs(ctm.a * ctm.d - ctm.b * ctm.c));
+	FilterRun r;
+	int i;
+
+	memset(&r, 0, sizeof(r));
+	r.source = copyCanvas(cv);
+	r.previous = r.source;
+	for (i = 0; i < filter->nKids; i++) {
+		XNode *fe = filter->kids[i];
+		const char *name = localName(fe->name), *result = attr(fe, "result");
+		Canvas *in = filterInput(&r, attr(fe, "in")), *out;
+
+		if (strncmp(name, "fe", 2) != 0)
+			continue;
+		out = newCanvas(cv->w, cv->h);
+		if (strcmp(name, "feFlood") == 0) {
+			char v[128];
+			Color c = { 0, 0, 0, 1 };
+			float op = 1;
+			size_t k, n = (size_t)cv->w * (size_t)cv->h;
+
+			if (getProp(ctx->doc, fe, "flood-color", v, sizeof(v)))
+				parseColor(v, &c);
+			if (getProp(ctx->doc, fe, "flood-opacity", v, sizeof(v)))
+				op = (float)opacityValue(v);
+			op *= c.a;
+			for (k = 0; k < n && op > 0; k++) {
+				out->px[4 * k] = c.r * op;
+				out->px[4 * k + 1] = c.g * op;
+				out->px[4 * k + 2] = c.b * op;
+				out->px[4 * k + 3] = op;
+			}
+		} else if (strcmp(name, "feMerge") == 0) {
+			int j;
+
+			for (j = 0; j < fe->nKids; j++) {
+				Canvas *m = isElement(fe->kids[j], "feMergeNode") ? filterInput(&r, attr(fe->kids[j], "in")) : NULL;
+				size_t k, n = (size_t)cv->w * (size_t)cv->h;
+
+				for (k = 0; m && k < n; k++)
+					overPixel(m->px + 4 * k, out->px + 4 * k, out->px + 4 * k);
+			}
+		} else if (strcmp(name, "feComposite") == 0) {
+			compositeCanvas(out, in, filterInput(&r, attr(fe, "in2")), fe);
+		} else if (strcmp(name, "feBlend") == 0) {
+			blendCanvas(out, in, filterInput(&r, attr(fe, "in2")), attr(fe, "mode"));
+		} else {
+			if (in)
+				memcpy(out->px, in->px, sizeof(float) * 4 * (size_t)cv->w * (size_t)cv->h);
+			if (strcmp(name, "feColorMatrix") == 0) {
+				colorMatrix(out, fe);
+			} else if (strcmp(name, "feOffset") == 0) {
+				double dx = attr(fe, "dx") ? atof(attr(fe, "dx")) : 0, dy = attr(fe, "dy") ? atof(attr(fe, "dy")) : 0;
+
+				offsetCanvas(out, ctm.a * dx + ctm.c * dy, ctm.b * dx + ctm.d * dy);
+			} else if (strcmp(name, "feGaussianBlur") == 0) {
+				const char *sd = attr(fe, "stdDeviation");
+
+				if (sd)
+					blurCanvas(out, atof(sd) * scale);
+			}
+		}
+		if (r.count < MAX_RESULTS) {
+			r.names[r.count] = result ? strdup(result) : NULL;
+			r.canvases[r.count++] = out;
+		} else {
+			freeCanvas(r.canvases[MAX_RESULTS - 1]);
+			free(r.names[MAX_RESULTS - 1]);
+			r.names[MAX_RESULTS - 1] = result ? strdup(result) : NULL;
+			r.canvases[MAX_RESULTS - 1] = out;
+		}
+		r.previous = out;
+	}
+	memcpy(cv->px, r.previous->px, sizeof(float) * 4 * (size_t)cv->w * (size_t)cv->h);
+	for (i = 0; i < r.count; i++) {
+		freeCanvas(r.canvases[i]);
+		free(r.names[i]);
+	}
+	freeCanvas(r.alpha);
+	freeCanvas(r.source);
 }
 
 static void renderChildren(Ctx *ctx, XNode *n, Canvas *cv, Matrix ctm, Style st)
@@ -2030,7 +2548,7 @@ static void renderNode(Ctx *ctx, XNode *n, Canvas *cv, Matrix ctm, Style st)
 	    strcmp(name, "symbol") == 0 || strcmp(name, "style") == 0 || strcmp(name, "title") == 0 ||
 	    strcmp(name, "desc") == 0 || strcmp(name, "metadata") == 0 || strcmp(name, "filter") == 0 ||
 	    strcmp(name, "pattern") == 0 || strcmp(name, "marker") == 0 || strcmp(name, "text") == 0 ||
-	    strcmp(name, "image") == 0 || (strchr(n->name, ':') && strncmp(n->name, "svg:", 4) != 0))
+	    (strchr(n->name, ':') && strncmp(n->name, "svg:", 4) != 0))
 		return;
 	if (getProp(ctx->doc, n, "display", v, sizeof(v)) && strcmp(v, "none") == 0)
 		return;
@@ -2084,6 +2602,9 @@ static void renderNode(Ctx *ctx, XNode *n, Canvas *cv, Matrix ctm, Style st)
 				renderNode(ctx, ref, target, mul(ctm, t), rs);
 			}
 		}
+	} else if (strcmp(name, "image") == 0) {
+		if (!st.hidden)
+			drawImage(ctx, n, target, ctm);
 	} else if (!st.hidden) {
 		drawShape(ctx, n, target, ctm, &st);
 	}
@@ -2094,7 +2615,7 @@ static void renderNode(Ctx *ctx, XNode *n, Canvas *cv, Matrix ctm, Style st)
 		float *mm = mask ? luminanceMask(ctx, mask, ctm, w, h) : NULL;
 
 		if (filter)
-			blurCanvas(target, filterBlur(ctx, filter, sqrt(fabs(ctm.a * ctm.d - ctm.b * ctm.c))));
+			applyFilter(ctx, filter, target, ctm);
 		for (i = 0; i < w * h; i++) {
 			float *s = target->px + 4 * (size_t)i, *d = cv->px + 4 * (size_t)i;
 			float k = (float)opacity * (cm ? cm[i] : 1) * (mm ? mm[i] : 1), a = s[3] * k;
@@ -2145,7 +2666,12 @@ RImage *RRenderSVG(const char *data, size_t len, int width, int height)
 
 RImage *RRenderSVGWithColors(const char *data, size_t len, int width, int height, const RIconColors *colors)
 {
-	XNode *root = parseXML(data, len);
+	return RRenderSVGInColors(data, len, width, height, colors, NULL);
+}
+
+RImage *RRenderSVGInColors(const char *data, size_t len, int width, int height, const RIconColors *colors, int *inInk)
+{
+	XNode *root;
 	Doc doc;
 	Ctx ctx;
 	Canvas *cv;
@@ -2156,6 +2682,9 @@ RImage *RRenderSVGWithColors(const char *data, size_t len, int width, int height
 	RImage *img;
 	int i;
 
+	if (inInk)
+		*inInk = 0;
+	root = parseXML(data, len);
 	if (root == NULL) {
 		RErrorCode = RERR_BADIMAGEFILE;
 		return NULL;
@@ -2200,6 +2729,7 @@ RImage *RRenderSVGWithColors(const char *data, size_t len, int width, int height
 	memset(&doc, 0, sizeof(doc));
 	doc.root = root;
 	doc.colors = colors;
+	doc.inInk = True;
 	collectIds(&doc, root);
 	memset(&ctx, 0, sizeof(ctx));
 	ctx.doc = &doc;
@@ -2236,6 +2766,8 @@ RImage *RRenderSVGWithColors(const char *data, size_t len, int width, int height
 		}
 	}
 	freeCanvas(cv);
+	if (inInk)
+		*inInk = doc.painted && doc.inInk;
 	for (i = 0; i < doc.nRules; i++) {
 		free(doc.rules[i].selector);
 		free(doc.rules[i].decls);
@@ -2252,6 +2784,11 @@ RImage *RLoadSVG(const char *file, int width, int height)
 }
 
 RImage *RLoadSVGWithColors(const char *file, int width, int height, const RIconColors *colors)
+{
+	return RLoadSVGInColors(file, width, height, colors, NULL);
+}
+
+RImage *RLoadSVGInColors(const char *file, int width, int height, const RIconColors *colors, int *inInk)
 {
 	FILE *f = fopen(file, "rb");
 	char *data;
@@ -2275,7 +2812,7 @@ RImage *RLoadSVGWithColors(const char *file, int width, int height, const RIconC
 		return NULL;
 	}
 	fclose(f);
-	img = RRenderSVGWithColors(data, (size_t)len, width, height, colors);
+	img = RRenderSVGInColors(data, (size_t)len, width, height, colors, inInk);
 	free(data);
 	return img;
 }

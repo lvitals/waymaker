@@ -115,6 +115,8 @@ struct W_Pixmap {
 	unsigned devWidth, devHeight;
 	/* an icon: outlined where it is painted over something light (WMSetPixmapOutlined) */
 	Bool outlined;
+	/* an icon of the theme drawn in the ink of the text alone (symbolic): never outlined */
+	Bool inInk;
 	unsigned char *outline;	/* the last line made, 0-255: outlineW x outlineH device pixels, outlineR around the icon */
 	int outlineW, outlineH, outlineR;
 	double outlineScale;
@@ -768,7 +770,12 @@ void W_ReleaseFileIcons(WMScreen *scr);	/* the file panel's icons made again at 
 WMPixmap *W_SysPixmap(WMScreen *scr, int which);	/* not retained */
 /* the icon of a name at size (WMFindIconFile: the exact name in every theme before a shorter one)
  * in the colors given, fitted inside size x size; NULL: none */
-RImage *W_RenderIconNamed(const char *name, int size, const RIconColors *colors);
+/*
+ * *inInk (when not NULL): True when the icon found is drawn in the ink of
+ * the text alone: a symbolic one (its file named "-symbolic", recolored as
+ * text is) or one that paints all of it in colors->text (current-color-scheme)
+ */
+RImage *W_RenderIconNamed(const char *name, int size, const RIconColors *colors, Bool *inInk);
 /* a pixmap drawn at paint time (WMCreateScalableIconPixmap...) dimmed for a control disabled;
  * NULL: not one of those (the image dimmed instead) */
 WMPixmap *W_CreateDimmedPixmap(WMPixmap *pixmap);

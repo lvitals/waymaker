@@ -185,6 +185,11 @@ waymaker/
 │   │             opened by the login through wdm, on libwings and libsodium  [done]
 │   ├── wmfiles/  the file manager: libwings' file panel as a window, files opened
 │   │             by the program of their MIME type                     [started]
+│   ├── wmedit/   the text editor: wmedit, the window on libwings, and wmed,
+│   │             the same editor in a terminal; a piece tree for files of
+│   │             any size, 158 languages highlighted, multiple cursors,
+│   │             find and replace, the project's Explorer; the default
+│   │             editor of text and source files                       [started]
 │   ├── wmpowerd/ the power profiles service on the system bus (power-profiles-
 │   │             daemon's interface): Linux's /sys, the BSDs' sysctl          [done]
 │   ├── portal/   xdg-desktop-portal-waymaker: the file chooser, Inhibit and
@@ -196,12 +201,15 @@ waymaker/
 └── protocols/    Waymaker's own Wayland protocols (waymaker-dockapp-pointer…) [started]
 ```
 
-`make` at the top builds libwings, its examples, wterm and the compositor;
+`make` at the top builds libwings, its examples, the programs of `apps/`
+(wterm, wmfiles, wmedit and the others) and the compositor;
 `make run` starts Waymaker as a window of the current desktop (GNOME, KDE)
 with a wterm inside, `make debug` the same under gdb; `make test` runs
 every test suite. See [libwings/README.md](libwings/README.md) for the
-toolkit, [apps/wterm/README.md](apps/wterm/README.md) for the terminal and
-[apps/wmshot/README.md](apps/wmshot/README.md) for the screenshots.
+toolkit, [apps/wterm/README.md](apps/wterm/README.md) for the terminal,
+[apps/wmedit/README.md](apps/wmedit/README.md) for the text editor (`wmedit`
+in a window, `wmed` in a terminal: running it, what it does, its settings)
+and [apps/wmshot/README.md](apps/wmshot/README.md) for the screenshots.
 
 ## Documents
 

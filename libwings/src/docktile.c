@@ -306,8 +306,8 @@ Bool W_IconOutlineEnabled(void)
  * outline the docks give the programs' icons (IconOutline, on unless NO), so
  * that a pale icon shows on a light menu or folder; strength scales it (1:
  * the docks' and the menus'), and from 32 pixels it is two pixels wide. A
- * symbolic icon (name ending in -symbolic), in the ink of the text, keeps
- * its own shape.
+ * symbolic icon (name ending in -symbolic, or one of the theme drawn in the
+ * ink of the text alone), keeps its own shape.
  */
 void W_PaintIconOverBack(WMScreen *scr, WMPainter *p, WMPixmap *icon, const char *name, WMColor *back, float strength,
 			 int x, int y)
@@ -318,7 +318,7 @@ void W_PaintIconOverBack(WMScreen *scr, WMPainter *p, WMPixmap *icon, const char
 
 	if (icon == NULL)
 		return;
-	on = back != NULL && W_IconOutlineEnabled();
+	on = back != NULL && W_IconOutlineEnabled() && !icon->inInk;
 	n = name ? strlen(name) : 0;
 	if (on && n >= 9 && strcmp(name + n - 9, "-symbolic") == 0)
 		on = False;

@@ -149,6 +149,15 @@ RImage *RRenderSVGWithColors(const char *data, size_t length, int width, int hei
 RImage *RLoadSVGWithColors(const char *file, int width, int height, const RIconColors *colors);
 /* RLoadImageAtSize, an SVG document drawn with the colors given (NULL: its own) */
 RImage *RLoadIconAtSize(const char *file, int width, int height, const RIconColors *colors);
+/*
+ * The same, and *inInk (when not NULL) 1 when all that the document drew
+ * is in colors->text: a monochrome icon that follows the text (KDE's
+ * current-color-scheme), drawn as text is; 0 for any other color, a
+ * gradient, a picture (not SVG) or no colors given
+ */
+RImage *RRenderSVGInColors(const char *data, size_t length, int width, int height, const RIconColors *colors, int *inInk);
+RImage *RLoadSVGInColors(const char *file, int width, int height, const RIconColors *colors, int *inInk);
+RImage *RLoadIconInColors(const char *file, int width, int height, const RIconColors *colors, int *inInk);
 RImage *RCreateImageFromXPMData(char **xpmData);
 RImage *RCreateImageFromPNGData(const unsigned char *data, size_t size);
 int RSaveImage(RImage *image, const char *filename, const char *format);

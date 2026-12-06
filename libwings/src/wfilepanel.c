@@ -585,6 +585,8 @@ static WMPixmap *readableOnFace(WMScreen *scr, WMPixmap *pix)
 	}
 	out = WMCreatePixmapFromRImage(scr, copy, 0);
 	WMSetPixmapOutlined(out, pix->outlined);
+	if (out)
+		out->inInk = pix->inInk;
 	RReleaseImage(copy);
 	if (out == NULL)
 		return pix;
@@ -614,42 +616,40 @@ static WMPixmap *namedIcon(WMScreen *scr, const char *name, int size)
 	return pix;
 }
 
-/* the first of the icon names of the type the theme has (WMMimeTypeIconNames), else the generic one */
-static const char *typeIconName(WMScreen *scr, const char *type)
+/*
+ * The icon name of a file of type at size: of a user folder's own
+ * (folderIcon), its type's names (WMMimeTypeIconNames) and the generic one,
+ * the one the theme in use draws at that size (WMChooseIconName), so that a
+ * theme that has only some of them shows its own rather than its parent's
+ */
+static const char *typeIconName(WMScreen *scr, const char *type, const char *folderIcon, int size)
 {
 	WMArray *names;
-	WMArrayIterator iter;
-	char *name = NULL, *n;
+	char *name, key[512];
 
 	if (type == NULL)
 		type = "application/octet-stream";
 	if (scr->fileIconNames == NULL)
 		scr->fileIconNames = WMCreateHashTable(WMStringHashCallbacks);
-	if ((name = WMHashGet(scr->fileIconNames, type)) != NULL)
+	snprintf(key, sizeof(key), "%d %s %s", size, type, folderIcon ? folderIcon : "");
+	if ((name = WMHashGet(scr->fileIconNames, key)) != NULL)
 		return name;
 	names = WMMimeTypeIconNames(type);
-	WM_ITERATE_ARRAY(names, n, iter) {
-		char *file = WMFindExactIconFile(n, ICON_SIZE, 1);
-
-		if (file) {
-			wfree(file);
-			name = wstrdup(n);
-			break;
-		}
-	}
+	if (folderIcon)
+		WMInsertInArray(names, 0, wstrdup(folderIcon));
+	WMAddToArray(names, wstrdup(strcmp(type, "inode/directory") == 0 ? "folder" : "text-x-generic"));
+	name = WMChooseIconName(names, size, 1);
 	WMFreeArray(names);
 	if (name == NULL)
 		name = wstrdup(strcmp(type, "inode/directory") == 0 ? "folder" : "text-x-generic");
-	WMHashInsert(scr->fileIconNames, type, name);
+	WMHashInsert(scr->fileIconNames, key, name);
 	return name;
 }
 
-/* the icon of a file of type at size: a user folder's own (folderIcon) when the theme has it, else its type's */
+/* the icon of a file of type at size: a user folder's own (folderIcon), else its type's, as the theme has them */
 static WMPixmap *fileIcon(WMScreen *scr, const char *type, const char *folderIcon, int size)
 {
-	WMPixmap *pix = folderIcon ? namedIcon(scr, folderIcon, size) : NULL;
-
-	return pix ? pix : namedIcon(scr, typeIconName(scr, type), size);
+	return namedIcon(scr, typeIconName(scr, type, folderIcon, size), size);
 }
 
 /* a row of the columns keeps in its clientData a user folder's icon name or its type */
@@ -7737,7 +7737,7 @@ static void addTemplates(WMMenu *menu, WMFilePanel *panel)
 		char *title = templateTitle(path);
 		WMMenuItem *item = WMAddMenuItem(sub, title, menuTemplate, panel);
 
-		WMSetMenuItemIconName(sub, item, typeIconName(WMWidgetScreen(panel->win), typeOfFile(path)));
+		WMSetMenuItemIconName(sub, item, typeIconName(WMWidgetScreen(panel->win), typeOfFile(path), NULL, ICON_SIZE));
 		WMSetMenuItemRepresentedObject(item, path);
 		wfree(title);
 	}

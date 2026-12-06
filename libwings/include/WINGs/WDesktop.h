@@ -292,7 +292,15 @@ void WMKeepUserDirectoryNames(void);
 char *WMFindIconFile(const char *name, int size, int scale);
 /* only that very name (no "a-b" for "a-b-c"); NULL when the theme lacks it */
 char *WMFindExactIconFile(const char *name, int size, int scale);
+/*
+ * Of names in order of preference, the one to draw at size x scale: the
+ * first the theme in use has at that size, else one a theme it comes from
+ * has, then the closest size so. New, NULL: none of them.
+ */
+char *WMChooseIconName(WMArray *names, int size, int scale);
 const char *WMGetIconThemeName(void);
+/* the theme of icons of the toolkit itself (its "-Dark" variant beside it): the last fallback */
+const char *WMDefaultIconThemeName(void);
 void WMSetIconThemeName(const char *theme);	/* NULL: back to the default */
 
 /* the themes of icons installed (their folders' names, sorted): an array of malloc'ed strings; the name of one, new */

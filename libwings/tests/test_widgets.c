@@ -9,6 +9,7 @@
 
 #include <stdint.h>
 #include <stdlib.h>
+#include <time.h>
 
 static WMWindow *win;
 
@@ -579,6 +580,99 @@ static void testPopUpButton(void)
 	CHECK_INT(WMGetPopUpButtonSelectedItem(p), -1);
 	closeWindow();
 	CHECK_INT(WMHeadlessSurfaceCount(b), surfaces - 1);
+}
+
+/* an event on the open menu of a pop up button, at a point of it */
+static void menuEvent(WMSurface *m, int type, int x, int y, unsigned button)
+{
+	WMEvent ev;
+
+	memset(&ev, 0, sizeof(ev));
+	ev.window = m->view;
+	ev.type = type;
+	ev.x = x;
+	ev.y = y;
+	ev.button = button;
+	ev.state = type == ButtonRelease && button == Button1 ? Button1Mask : 0;
+	WMHandleEvent(&ev);
+}
+
+/* a menu taller than the screen: as many rows as fit, scrolled by the keys, the wheel and its arrows */
+static void testPopUpButtonScrolls(void)
+{
+	WMPopUpButton *p;
+	WMSurface *m;
+	WMBackend *b = WMScreenBackend(tScreen);
+	int i, rows;
+	char title[32];
+
+	newWindow(200, 200);
+	WMSetWindowInitialPosition(win, 100, 100);
+	p = WMCreatePopUpButton(win);
+	WMMoveWidget(p, 20, 80);
+	WMResizeWidget(p, 120, 20);
+	for (i = 0; i < 100; i++) {
+		snprintf(title, sizeof(title), "Item %d", i);
+		WMAddPopUpButtonItem(p, title);
+	}
+	WMSetPopUpButtonSelectedItem(p, 50);
+	showWindow();
+
+	/* opened: no taller than the screen (600), the selected item over the button */
+	tClick(p, 10, 10);
+	CHECK(WMIsPopUpButtonMenuVisible(p));
+	m = WMHeadlessSurfaceAt(b, 100 + 20 + 10, 100 + 80 + 10);
+	CHECK(m != NULL && m->kind == WMSurfacePopup);
+	CHECK(WMGetViewSize(m->view).height <= 600);
+	rows = (int)WMGetViewSize(m->view).height / 20;
+	CHECK(rows >= 3 && rows < 100);
+	/* the row over the button is the selected one: clicked, it stays chosen */
+	menuEvent(m, ButtonRelease, 10, 100 + 80 + 10 - WMGetViewScreenPosition(m->view).y, Button1);
+	CHECK(!WMIsPopUpButtonMenuVisible(p));
+	CHECK_INT(WMGetPopUpButtonSelectedItem(p), 50);
+
+	/* the keys: End goes to the last item, scrolled into sight */
+	WMSetFocusToWidget(p);
+	tKey(win, WK_Return, NULL, 0);
+	CHECK(WMIsPopUpButtonMenuVisible(p));
+	tKey(win, WK_End, NULL, 0);
+	tKey(win, WK_Return, NULL, 0);
+	CHECK(!WMIsPopUpButtonMenuVisible(p));
+	CHECK_INT(WMGetPopUpButtonSelectedItem(p), 99);
+
+	/* opened at the end: its last row is the last item, its first an arrow up */
+	tKey(win, WK_Return, NULL, 0);
+	m = WMHeadlessSurfaceAt(b, 100 + 20 + 10, 100 + 80 + 10);
+	CHECK(m != NULL);
+	/* a click on the arrow keeps it open */
+	menuEvent(m, ButtonRelease, 10, 5, Button1);
+	CHECK(WMIsPopUpButtonMenuVisible(p));
+	/* the wheel up a notch: three rows; the second row then shows item 100 - rows + 1 - 3 */
+	menuEvent(m, ButtonPress, 10, 25, Button4);
+	menuEvent(m, ButtonRelease, 10, 25, Button1);
+	CHECK(!WMIsPopUpButtonMenuVisible(p));
+	CHECK_INT(WMGetPopUpButtonSelectedItem(p), 100 - rows + 1 - 3);
+
+	/* the pointer held on the arrow down scrolls: the last row then shows a later item */
+	{
+		int before = WMGetPopUpButtonSelectedItem(p), y;
+
+		tKey(win, WK_Return, NULL, 0);
+		m = WMHeadlessSurfaceAt(b, 100 + 20 + 10, 100 + 80 + 10);
+		CHECK(m != NULL);
+		y = rows * 20 - 5;
+		menuEvent(m, MotionNotify, 10, y, 0);
+		for (i = 0; i < 10; i++) {
+			struct timespec step = { 0, 60 * 1000000L };
+
+			nanosleep(&step, NULL);
+			W_CheckTimerHandlers();
+		}
+		menuEvent(m, MotionNotify, 10, y - 20, 0);
+		menuEvent(m, ButtonRelease, 10, y - 20, Button1);
+		CHECK(WMGetPopUpButtonSelectedItem(p) > before);
+	}
+	closeWindow();
 }
 
 /* --- box, slider, progress, color well ----------------------------------- */
@@ -1813,6 +1907,7 @@ int main(void)
 	RUN(testListReorder);
 	RUN(testTextField);
 	RUN(testPopUpButton);
+	RUN(testPopUpButtonScrolls);
 	RUN(testPopUpButtonZoomed);
 	RUN(testSymbolicIcon);
 	RUN(testBox);

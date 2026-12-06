@@ -356,6 +356,31 @@ static void testVisibilityAndMenu(void)
 	CHECK_INT(total, 6);
 }
 
+/* of several names, the one the theme in use draws, before one its parent has (even at the exact size) */
+static void testChooseIconName(void)
+{
+	WMArray *names = WMCreateArrayWithDestructor(4, wfree);
+	char *n;
+
+	WMSetIconThemeName("testtheme");
+	WMAddToArray(names, wstrdup("painter"));	/* only in hicolor, at any size */
+	WMAddToArray(names, wstrdup("accessories-text-editor"));	/* testtheme's: 16 and 48 */
+	n = WMChooseIconName(names, 48, 1);
+	CHECK(n && strcmp(n, "accessories-text-editor") == 0);
+	wfree(n);
+	n = WMChooseIconName(names, 32, 1);	/* not 32 in testtheme: its closest still */
+	CHECK(n && strcmp(n, "accessories-text-editor") == 0);
+	wfree(n);
+	WMDeleteFromArray(names, 1);
+	WMInsertInArray(names, 0, wstrdup("no-such-icon-at-all"));
+	n = WMChooseIconName(names, 32, 1);	/* none in the theme: the parent's */
+	CHECK(n && strcmp(n, "painter") == 0);
+	wfree(n);
+	WMDeleteFromArray(names, 1);
+	CHECK(WMChooseIconName(names, 32, 1) == NULL);
+	WMFreeArray(names);
+}
+
 static void testIconTheme(void)
 {
 	char *f;
@@ -3285,6 +3310,7 @@ int main(void)
 	RUN(testAppMenuSpec);
 	RUN(testAppMenuEdit);
 	RUN(testIconTheme);
+	RUN(testChooseIconName);
 	RUN(testSVG);
 	RUN(testMenu);
 	RUN(testMenuZoomChanged);

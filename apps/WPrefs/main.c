@@ -14984,7 +14984,8 @@ static Bool iconThemeExists(const char *id)
 }
 
 static void showIconThemes(void);
-static void chooseIcons(const char *id);
+static void chooseIcons(const char *id, int theme);
+static const char *chosenIcons(void);
 static char *iconsOfTheme(int theme);
 
 static void applyStyle(WMPropList *style, const char *name, int kind)
@@ -15034,12 +15035,13 @@ static void applyPaired(const char *name)
 	int i = pairedTheme(name), used = themeInUse();
 	WMPropList *style = i >= 0 ? WMReadPropListFromFile(th.themes[i].path) : NULL;
 	char *was = used >= 0 ? iconsOfTheme(used) : NULL, *icons = i >= 0 ? iconsOfTheme(i) : NULL;
-	const char *now = wp.global ? WMGetUDStringForKey(wp.global, "IconTheme") : NULL;
-	Bool own = now == NULL || *now == 0 || (was && strcmp(was, now) == 0);
+	const char *now = chosenIcons();
+	Bool own = now == NULL || (was && strcmp(was, now) == 0);
 
 	if (style) {
-		if (own && icons)
-			chooseIcons(icons);
+		/* Automatic stays so: those of the other variant */
+		if (own && (icons || now == NULL))
+			chooseIcons(now ? icons : NULL, i);
 		applyStyle(style, name, th.themes[i].kind);
 		WMReleasePropList(style);
 		showIconThemes();
@@ -15387,13 +15389,20 @@ static void copyKdeScheme(const char *colors, const char *scheme)
 	wfree(cfg);
 }
 
-/* a key of a group of kdeglobals, the rest of the file kept */
-static void setKdeValue(const char *group, const char *key, const char *value)
+/* a key of a group of a settings file of the user's (ini), the rest of the file kept; existing: not made when missing */
+static void setConfigValue(const char *file, const char *group, const char *key, const char *value, Bool existing)
 {
-	char *path = wxdguserdir(WXDGConfig, "kdeglobals"), *tmp = wstrconcat(path, ".waymaker"), line[1024];
-	FILE *in = fopen(path, "r"), *out = fopen(tmp, "w");
+	char *path = wxdguserdir(WXDGConfig, file), *tmp, line[1024];
+	FILE *in = fopen(path, "r"), *out;
 	size_t n = strlen(key), g = strlen(group);
 	Bool inGroup = False, done = False;
+
+	if (in == NULL && existing) {
+		wfree(path);
+		return;
+	}
+	tmp = wstrconcat(path, ".waymaker");
+	out = fopen(tmp, "w");
 
 	while (in && out && fgets(line, sizeof(line), in)) {
 		if (line[0] == '[') {
@@ -15403,8 +15412,8 @@ static void setKdeValue(const char *group, const char *key, const char *value)
 				fprintf(out, "%s=%s\n", key, value);
 				done = True;
 			}
-		} else if (!(inGroup && strncmp(line, key, n) == 0 && line[n] == '=')) {
-			fputs(line, out);
+		} else if (!(inGroup && strncmp(line, key, n) == 0 && line[n + strspn(line + n, " \t")] == '=')) {
+			fputs(line, out);	/* the key's line, "key=value" or "key = value", is the one written */
 		}
 	}
 	if (out && !done)
@@ -15417,6 +15426,12 @@ static void setKdeValue(const char *group, const char *key, const char *value)
 		unlink(tmp);
 	wfree(tmp);
 	wfree(path);
+}
+
+/* a key of a group of kdeglobals */
+static void setKdeValue(const char *group, const char *key, const char *value)
+{
+	setConfigValue("kdeglobals", group, key, value, False);
 }
 
 static void syncKde(Bool dark, const char *theme)
@@ -15433,15 +15448,37 @@ static void syncKde(Bool dark, const char *theme)
 	wfree(scheme.id);
 }
 
+/* the icons of the toolkit itself (Waymaker's, or their dark variant): made for its programs alone */
+static Bool toolkitIcons(const char *id)
+{
+	char *dark = wstrprintf("%s-Dark", WMDefaultIconThemeName());
+	Bool own = strcmp(id, WMDefaultIconThemeName()) == 0 || strcmp(id, dark) == 0;
+
+	wfree(dark);
+	return own;
+}
+
+/*
+ * The icons given to the applications: the settings (GTK through the
+ * portal), kdeglobals (Qt and KDE ones), and GTK's settings.ini where there
+ * is one (read before the others when no settings daemon runs). Not the
+ * toolkit's own: they are not a whole theme (an application would lack
+ * many), the applications keep theirs.
+ */
 static void syncIcons(const char *id)
 {
 	char *set[] = { "gsettings", "set", "org.gnome.desktop.interface", "icon-theme", (char *)id, NULL };
 
-	if (wp.headless || id == NULL || *id == 0)
+	if (wp.headless || id == NULL || *id == 0 || toolkitIcons(id))
 		return;
 	runQuietly(set);
 	setKdeValue("[Icons]", "Theme", id);
+	setConfigValue("gtk-3.0/settings.ini", "[Settings]", "gtk-icon-theme-name", id, True);
+	setConfigValue("gtk-4.0/settings.ini", "[Settings]", "gtk-icon-theme-name", id, True);
 }
+
+static char *automaticIcons(int theme, Bool dark);
+static void storeIcons(const char *id, Bool automatic);
 
 /*
  * What GNOME's Settings writes: org.gnome.desktop.interface color-scheme
@@ -15462,7 +15499,16 @@ static void syncDesktop(Bool dark, const char *theme)
 		runQuietly(scheme);
 		runQuietly(gtkTheme);
 		syncKde(dark, theme);
-		syncIcons(wp.global ? WMGetUDStringForKey(wp.global, "IconTheme") : NULL);
+		{
+			/* Automatic: those of the theme in use, in its variant (light or dark now) */
+			const char *icons = chosenIcons();
+			char *automatic = icons ? NULL : automaticIcons(themeInUse(), dark);
+
+			if (automatic)
+				storeIcons(automatic, True);
+			syncIcons(icons ? icons : automatic);
+			wfree(automatic);
+		}
 	}
 	wfree(gtk);
 }
@@ -15510,7 +15556,7 @@ static void loadStyle(WMWidget *w, void *data)
 		return;
 	dark = themeIsDark(&th.themes[theme], style);
 	/* with the icons the list beside shows: the theme's, or those chosen in their place */
-	chooseIcons(shownIcons());
+	chooseIcons(shownIcons(), theme);
 	applyStyle(style, th.themes[theme].name, th.themes[theme].kind);
 	WMReleasePropList(style);
 	/* light or dark as the theme: the Appearance cards, the background, the applications */
@@ -15721,11 +15767,11 @@ static void showThemeIcons(void)
 	int theme = themeOfRow(WMGetListSelectedItemRow(th.list));
 	char *icons = theme >= 0 && theme != themeInUse() ? iconsOfTheme(theme) : NULL;
 
-	selectIcons(icons ? icons : wp.global ? WMGetUDStringForKey(wp.global, "IconTheme") : NULL);
+	selectIcons(icons ? icons : chosenIcons());
 	wfree(icons);
 }
 
-/* the themes of icons installed; the first item: the theme of the session, or Waymaker's */
+/* the themes of icons installed; the first item: Automatic, those of the theme (automaticIcons) */
 static void showIconThemes(void)
 {
 	int i;
@@ -15747,23 +15793,77 @@ static void showIconThemes(void)
 	showThemeIcons();
 }
 
-/* to every program at once (WMGLOBAL); NULL: Automatic */
-static void chooseIcons(const char *id)
+/*
+ * Automatic: the icons of the theme (the one applied), else the toolkit's
+ * own, its dark variant with a dark theme. A new string.
+ */
+static char *automaticIcons(int theme, Bool dark)
 {
-	const char *now = wp.global ? WMGetUDStringForKey(wp.global, "IconTheme") : NULL;
+	char *icons = theme >= 0 && theme < th.count ? iconsOfTheme(theme) : NULL, *variant;
 
-	if (wp.global == NULL || (now == NULL && id == NULL) || (now && id && strcmp(now, id) == 0))
+	if (icons)
+		return icons;
+	variant = wstrprintf("%s-Dark", WMDefaultIconThemeName());
+	if (dark && iconThemeExists(variant))
+		return variant;
+	wfree(variant);
+	return wstrdup(WMDefaultIconThemeName());
+}
+
+static Bool themeDark(int theme)
+{
+	WMPropList *style = styleOf(theme);
+	Bool dark = style && themeIsDark(&th.themes[theme], style);
+
+	if (style)
+		WMReleasePropList(style);
+	return dark;
+}
+
+/*
+ * Automatic (IconThemeAutomatic in WMGLOBAL): the icons follow the theme;
+ * IconTheme then says which they are now, for libwings. NULL: Automatic
+ * (or nothing chosen yet), else the theme of icons chosen.
+ */
+static const char *chosenIcons(void)
+{
+	const char *v;
+
+	if (wp.global == NULL || WMGetUDBoolForKey(wp.global, "IconThemeAutomatic"))
+		return NULL;
+	v = WMGetUDStringForKey(wp.global, "IconTheme");
+	return v && *v ? v : NULL;
+}
+
+/* the icons of every libwings program (WMGLOBAL), drawn again at once; automatic: they follow the theme */
+static void storeIcons(const char *id, Bool automatic)
+{
+	const char *now;
+
+	if (wp.global == NULL)
 		return;
-	if (id == NULL)
-		WMRemoveUDObjectForKey(wp.global, "IconTheme");
+	now = WMGetUDStringForKey(wp.global, "IconTheme");
+	if (now && strcmp(now, id) == 0 && WMGetUDBoolForKey(wp.global, "IconThemeAutomatic") == automatic)
+		return;
+	WMSetUDStringForKey(wp.global, id, "IconTheme");
+	if (automatic)
+		WMSetUDStringForKey(wp.global, "YES", "IconThemeAutomatic");
 	else
-		WMSetUDStringForKey(wp.global, id, "IconTheme");
+		WMRemoveUDObjectForKey(wp.global, "IconThemeAutomatic");
 	if (!wp.headless)
 		WMSaveUserDefaults(wp.global);
 	WMReloadIcons(wp.scr);
 	WMReloadWidgetPalette(wp.scr);
-	if (id)
-		syncIcons(id);
+}
+
+/* to every program at once; NULL: Automatic, those of the theme (the one applied) */
+static void chooseIcons(const char *id, int theme)
+{
+	char *given = id ? wstrdup(id) : automaticIcons(theme, theme >= 0 && themeDark(theme));
+
+	storeIcons(given, id == NULL);
+	syncIcons(given);
+	wfree(given);
 }
 
 /* applied at once: the theme of the row stays to be applied */
@@ -15771,7 +15871,7 @@ static void iconThemeChosen(WMWidget *w, void *data)
 {
 	(void)w;
 	(void)data;
-	chooseIcons(shownIcons());
+	chooseIcons(shownIcons(), themeInUse());
 }
 
 static void selectThemeRow(int theme)

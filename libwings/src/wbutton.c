@@ -392,6 +392,8 @@ static void updateDisabledImage(Button *bPtr)
 			RDimImage(img, 0.5f);
 			bPtr->dimage = WMCreatePixmapFromRImage(bPtr->view->screen, img, 0);
 			WMSetPixmapOutlined(bPtr->dimage, bPtr->image->outlined);
+			if (bPtr->dimage)
+				bPtr->dimage->inInk = bPtr->image->inInk;
 			RReleaseImage(img);
 		}
 	}

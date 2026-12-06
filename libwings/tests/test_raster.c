@@ -582,6 +582,121 @@ static void testIconColorScheme(void)
 	}
 }
 
+/*
+ * In the ink of the text: an icon that draws all of it in the color of the
+ * text given (Breeze's monochrome ones), not one with another color, a
+ * gradient, or drawn without colors given
+ */
+static void testIconInInk(void)
+{
+	static const char mono[] =
+		"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 1'>"
+		"<style id='current-color-scheme' type='text/css'>.ColorScheme-Text { color:#232629; }</style>"
+		"<rect class='ColorScheme-Text' x='0' y='0' width='1' height='1' style='fill:currentColor'/>"
+		"<path class='ColorScheme-Text' d='M1 0H2V1' fill='none' stroke='currentColor'/>"
+		"</svg>";
+	static const char mixed[] =
+		"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 1'>"
+		"<style id='current-color-scheme' type='text/css'>.ColorScheme-Text { color:#232629; }</style>"
+		"<rect class='ColorScheme-Text' x='0' y='0' width='1' height='1' style='fill:currentColor'/>"
+		"<rect x='1' y='0' width='1' height='1' fill='#3daee9'/>"
+		"</svg>";
+	static const char gradient[] =
+		"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 1'><linearGradient id='g'>"
+		"<stop offset='0' stop-color='#000'/><stop offset='1' stop-color='#fff'/></linearGradient>"
+		"<rect width='2' height='1' fill='url(#g)'/></svg>";
+	RIconColors colors;
+	RImage *img;
+	int ink = -1;
+
+	memset(&colors, 0, sizeof(colors));
+	colors.text = (RColor){ 0xde, 0xde, 0xde, 255 };
+	img = RRenderSVGInColors(mono, sizeof(mono) - 1, 2, 1, &colors, &ink);
+	CHECK(img != NULL && ink == 1);
+	if (img)
+		RReleaseImage(img);
+	img = RRenderSVGInColors(mixed, sizeof(mixed) - 1, 2, 1, &colors, &ink);
+	CHECK(img != NULL && ink == 0);
+	if (img)
+		RReleaseImage(img);
+	img = RRenderSVGInColors(gradient, sizeof(gradient) - 1, 2, 1, &colors, &ink);
+	CHECK(img != NULL && ink == 0);
+	if (img)
+		RReleaseImage(img);
+	ink = -1;
+	img = RRenderSVGInColors(mono, sizeof(mono) - 1, 2, 1, NULL, &ink);
+	CHECK(img != NULL && ink == 0);	/* no colors given: the file's own */
+	if (img)
+		RReleaseImage(img);
+}
+
+/* a PNG embedded as a data: URI (<image>), in its box; a drop shadow under a shape kept sharp */
+static void testSVGImageAndShadow(void)
+{
+	static const char b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	static const char shadow[] =
+		"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'>"
+		"<filter id='d' x='0' y='0' width='20' height='20' filterUnits='userSpaceOnUse'>"
+		"<feFlood flood-opacity='0' result='bg'/>"
+		"<feColorMatrix in='SourceAlpha' result='hardAlpha' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0'/>"
+		"<feOffset dy='4'/><feGaussianBlur stdDeviation='1'/>"
+		"<feComposite in2='hardAlpha' operator='out'/>"
+		"<feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0'/>"
+		"<feBlend in2='bg' result='shadow'/><feBlend in='SourceGraphic' in2='shadow'/></filter>"
+		"<rect x='5' y='3' width='10' height='10' fill='#ff0000' filter='url(#d)'/></svg>";
+	RImage *dot = RCreateImage(2, 2, 1), *img;
+	RColor green = { 0, 255, 0, 255 };
+	unsigned char *png;
+	size_t size = 0, i;
+	char *doc, *p;
+
+	/* a green picture of 2 x 2, as base64 in the document, stretched over 8 x 8 */
+	RFillImage(dot, &green);
+	png = RSavePNGToMemory(dot, &size);
+	RReleaseImage(dot);
+	CHECK(png != NULL);
+	if (png == NULL)
+		return;
+	doc = malloc(size * 2 + 512);
+	p = doc + sprintf(doc, "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' "
+			  "viewBox='0 0 8 8'><image x='0' y='0' width='8' height='8' preserveAspectRatio='none' "
+			  "xlink:href='data:image/png;base64,");
+	for (i = 0; i < size; i += 3) {
+		unsigned v = (unsigned)png[i] << 16 | (i + 1 < size ? (unsigned)png[i + 1] << 8 : 0) |
+			     (i + 2 < size ? png[i + 2] : 0);
+
+		*p++ = b64[v >> 18 & 63];
+		*p++ = b64[v >> 12 & 63];
+		*p++ = i + 1 < size ? b64[v >> 6 & 63] : '=';
+		*p++ = i + 2 < size ? b64[v & 63] : '=';
+	}
+	strcpy(p, "'/></svg>");
+	free(png);
+	img = RRenderSVG(doc, strlen(doc), 8, 8);
+	free(doc);
+	CHECK(img != NULL);
+	if (img) {
+		unsigned char *c = img->data + (4 * 8 + 4) * 4;	/* the middle */
+
+		CHECK_INT(c[0], 0);
+		CHECK_INT(c[1], 255);
+		CHECK_INT(c[3], 255);
+		RReleaseImage(img);
+	}
+
+	img = RRenderSVG(shadow, sizeof(shadow) - 1, 20, 20);
+	CHECK(img != NULL);
+	if (img) {
+		unsigned char *in = img->data + (8 * 20 + 10) * 4, *below = img->data + (15 * 20 + 10) * 4;
+
+		CHECK_INT(in[0], 255);	/* the shape itself, not blurred */
+		CHECK_INT(in[3], 255);
+		CHECK(below[3] > 0 && below[3] < 200);	/* its shadow, under it */
+		CHECK(below[0] < 40);	/* dark, not the red of the shape */
+		RReleaseImage(img);
+	}
+}
+
 /* written and read back: within a few levels at high quality, smaller at low quality */
 static void testJPEGSave(void)
 {
@@ -656,5 +771,7 @@ int main(void)
 	RUN(testJXL);
 	RUN(testJPEGSave);
 	RUN(testIconColorScheme);
+	RUN(testIconInInk);
+	RUN(testSVGImageAndShadow);
 	return testsDone();
 }

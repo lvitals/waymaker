@@ -132,10 +132,17 @@ RImage *RLoadImageAtSize(const char *file, int width, int height)
 
 RImage *RLoadIconAtSize(const char *file, int width, int height, const RIconColors *colors)
 {
+	return RLoadIconInColors(file, width, height, colors, NULL);
+}
+
+RImage *RLoadIconInColors(const char *file, int width, int height, const RIconColors *colors, int *inInk)
+{
 	char *format = RGetImageFileFormat(file);
 
+	if (inInk)
+		*inInk = 0;	/* a picture: its own colors */
 	if (format && strcmp(format, "SVG") == 0)
-		return RLoadSVGWithColors(file, width, height, colors);
+		return RLoadSVGInColors(file, width, height, colors, inInk);
 	if (format && strcmp(format, "JPEG") == 0)
 		return R_LoadJPEG(file, width, height);	/* an eighth of it when that is enough */
 	return RLoadImage(file, 0);

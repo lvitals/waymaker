@@ -87,7 +87,7 @@ static void drawScalable(WMPainter *p, int x, int y, void *data)
 	colorsOf(icon->scr, icon->dimmed, &colors);
 	key = keyOf(&colors);
 	if (icon->pixels == NULL || icon->scale != s || icon->key != key) {
-		RImage *img = W_RenderIconNamed(icon->name, d > 0 ? d : 1, &colors);
+		RImage *img = W_RenderIconNamed(icon->name, d > 0 ? d : 1, &colors, NULL);
 
 		wfree(icon->pixels);
 		icon->pixels = NULL;
@@ -118,11 +118,12 @@ static WMPixmap *createScalable(WMScreen *scr, const char *name, int size, Bool 
 	RIconColors colors;
 	RImage *img;
 	WMPixmap *pix;
+	Bool inInk;
 
 	if (scr == NULL || name == NULL || size <= 0)
 		return NULL;
 	colorsOf(scr, dimmed, &colors);
-	img = W_RenderIconNamed(name, size, &colors);
+	img = W_RenderIconNamed(name, size, &colors, &inInk);
 	if (img == NULL)
 		return NULL;
 	{
@@ -154,7 +155,9 @@ static WMPixmap *createScalable(WMScreen *scr, const char *name, int size, Bool 
 	icon->size = size;
 	icon->symbolic = symbolic;
 	icon->dimmed = dimmed;
-	pix->outlined = symbolic ? False : True;
+	/* symbolic: the shape alone in the ink; else as its file draws it, outlined unless all in the ink (KDE's) */
+	pix->outlined = !symbolic && !inInk;
+	pix->inInk = symbolic || inInk;
 	pix->draw = drawScalable;
 	pix->drawData = icon;
 	pix->freeDraw = freeScalable;

@@ -2199,17 +2199,27 @@ WMPixmap *WMCreatePixmapFromIconName(WMScreen *scr, const char *name, int size)
  * ("list-remove-user" is a person, not "list-remove"'s bare minus); drawn in
  * the colors given. NULL: none.
  */
-RImage *W_RenderIconNamed(const char *name, int size, const RIconColors *colors)
+RImage *W_RenderIconNamed(const char *name, int size, const RIconColors *colors, Bool *inInk)
 {
-	char *file;
+	char *file, *dot;
+	const char *base;
 	RImage *img, *scaled;
+	int ink = 0;
 
+	if (inInk)
+		*inInk = False;
 	if (name == NULL || *name == 0 || size <= 0)
 		return NULL;
 	file = WMFindIconFile(name, size, 1);
 	if (file == NULL)
 		return NULL;
-	img = RLoadIconAtSize(file, size, size, colors);
+	img = RLoadIconInColors(file, size, size, colors, &ink);
+	if (inInk) {
+		/* the file found, not the name asked: "x-symbolic" may have come to the colored "x" */
+		base = strrchr(file, '/') ? strrchr(file, '/') + 1 : file;
+		dot = strrchr(base, '.');
+		*inInk = ink || (dot && dot - base >= 9 && strncmp(dot - 9, "-symbolic", 9) == 0);
+	}
 	wfree(file);
 	if (img == NULL)
 		return NULL;
@@ -2238,7 +2248,7 @@ static RImage *renderNamedIcon(void *data, unsigned width, unsigned height)
 {
 	NamedIcon *n = data;
 
-	return W_RenderIconNamed(n->name, (int)WMAX(width, height), &n->colors);
+	return W_RenderIconNamed(n->name, (int)WMAX(width, height), &n->colors, NULL);
 }
 
 static void freeNamedIcon(void *data)
@@ -2254,13 +2264,14 @@ WMPixmap *WMCreatePixmapFromIconNameInColors(WMScreen *scr, const char *name, in
 	RImage *img;
 	WMPixmap *pix;
 	RIconColors colors;
+	Bool inInk;
 
 	colors.text = WMGetRColorFromColor(ink);
 	colors.background = WMGetRColorFromColor(back);
 	colors.highlight = WMGetRColorFromColor(scr->selected);
 	colors.highlightedText = WMGetRColorFromColor(scr->selectedText);
 	colors.accent = WMGetRColorFromColor(scr->accent);
-	img = W_RenderIconNamed(name, size, &colors);
+	img = W_RenderIconNamed(name, size, &colors, &inInk);
 	if (img == NULL)
 		return NULL;
 	{
@@ -2271,12 +2282,10 @@ WMPixmap *WMCreatePixmapFromIconNameInColors(WMScreen *scr, const char *name, in
 		n->colors = colors;
 		pix = WMCreatePixmapWithRenderer(scr, img, renderNamedIcon, n, freeNamedIcon);
 	}
-	{
-		/* a symbolic one is in the ink of the text: it shows as the text does */
-		size_t len = strlen(name);
-
-		WMSetPixmapOutlined(pix, len < 9 || strcmp(name + len - 9, "-symbolic") != 0);
-	}
+	/* one in the ink of the text shows as the text does: no outline */
+	WMSetPixmapOutlined(pix, !inInk);
+	if (pix)
+		pix->inInk = inInk;
 	RReleaseImage(img);
 	return pix;
 }

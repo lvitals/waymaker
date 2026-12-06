@@ -317,9 +317,10 @@ static int dirSizeDistance(const IconDir *d, int size, int scale)
 	}
 }
 
-static char *lookupInTheme(Theme *t, const char *name, int size, int scale)
+/* exact: only a directory of that size (its range) and scale, else NULL; else the closest */
+static char *lookupInTheme(Theme *t, const char *name, int size, int scale, Bool exact)
 {
-	int i, j, best = INT_MAX;
+	int i, j, pass, best = INT_MAX;
 	char *found = NULL;
 
 	for (i = 0; i < t->nDirs; i++) {
@@ -332,26 +333,38 @@ static char *lookupInTheme(Theme *t, const char *name, int size, int scale)
 				return f;
 		}
 	}
-	for (i = 0; i < t->nDirs; i++) {
-		int d = dirSizeDistance(&t->dirs[i], size, scale);
+	if (exact)
+		return NULL;
+	/*
+	 * The closest size among the directories of the scale asked, and only
+	 * when none has it among the others: "16@3x" (the drawing of 16, three
+	 * times as dense) is not the drawing of 48 on a screen of scale 1, as
+	 * KDE and GTK do not take it for one
+	 */
+	for (pass = 0; pass < 2 && found == NULL; pass++)
+		for (i = 0; i < t->nDirs; i++) {
+			int d;
 
-		if (d >= best)
-			continue;
-		for (j = 0; j < WMGetArrayItemCount(baseDirs); j++) {
-			char *f = fileInTheme(t, &t->dirs[i], j, name);
+			if ((t->dirs[i].scale == scale) != (pass == 0))
+				continue;
+			d = dirSizeDistance(&t->dirs[i], size, scale);
+			if (d >= best)
+				continue;
+			for (j = 0; j < WMGetArrayItemCount(baseDirs); j++) {
+				char *f = fileInTheme(t, &t->dirs[i], j, name);
 
-			if (f) {
-				wfree(found);
-				found = f;
-				best = d;
-				break;
+				if (f) {
+					wfree(found);
+					found = f;
+					best = d;
+					break;
+				}
 			}
 		}
-	}
 	return found;
 }
 
-static char *lookupWithParents(const char *themeName, const char *name, int size, int scale, int depth,
+static char *lookupWithParents(const char *themeName, const char *name, int size, int scale, Bool exact, int depth,
 			       WMHashTable *visited)
 {
 	Theme *t;
@@ -364,10 +377,10 @@ static char *lookupWithParents(const char *themeName, const char *name, int size
 	t = loadTheme(themeName);
 	if (t == NULL)
 		return NULL;
-	if ((f = lookupInTheme(t, name, size, scale)) != NULL)
+	if ((f = lookupInTheme(t, name, size, scale, exact)) != NULL)
 		return f;
 	for (i = 0; t->inherits && t->inherits[i]; i++)
-		if ((f = lookupWithParents(t->inherits[i], name, size, scale, depth + 1, visited)) != NULL)
+		if ((f = lookupWithParents(t->inherits[i], name, size, scale, exact, depth + 1, visited)) != NULL)
 			return f;
 	return NULL;
 }
@@ -401,6 +414,12 @@ static char *desktopTheme(void)
 	}
 	wfree(base);
 	return theme;
+}
+
+/* the theme of the icons that come with the toolkit: in use when none other is chosen, and for what the others lack */
+const char *WMDefaultIconThemeName(void)
+{
+	return OWN_THEME;
 }
 
 const char *WMGetIconThemeName(void)
@@ -468,13 +487,13 @@ static char *findOne(const char *name, int size, int scale)
 static char *lookOne(const char *name, int size, int scale)
 {
 	WMHashTable *visited = WMCreateHashTable(WMStringPointerHashCallbacks);
-	char *f = lookupWithParents(WMGetIconThemeName(), name, size, scale, 0, visited);
+	char *f = lookupWithParents(WMGetIconThemeName(), name, size, scale, False, 0, visited);
 	int i;
 
 	if (f == NULL)
-		f = lookupWithParents("hicolor", name, size, scale, 0, visited);
+		f = lookupWithParents("hicolor", name, size, scale, False, 0, visited);
 	if (f == NULL)
-		f = lookupWithParents(OWN_THEME, name, size, scale, 0, visited);
+		f = lookupWithParents(OWN_THEME, name, size, scale, False, 0, visited);
 	WMFreeHashTable(visited);
 	/* unthemed: the root of the base directories, /usr/share/pixmaps */
 	for (i = 0; f == NULL && i < WMGetArrayItemCount(baseDirs); i++)
@@ -740,6 +759,42 @@ static WMArray *themeChain(void)
 	chainOf("hicolor", chain, 0);
 	chainOf(OWN_THEME, chain, 0);
 	return chain;
+}
+
+/*
+ * Of names in order of preference (a file's: its folder's own, its type's,
+ * the generic one), the one to draw at size: theme by theme (the one in
+ * use, then those it comes from), the first of them it has at that size,
+ * else the first it has at another. So a theme that has only some of them
+ * big (Cupertino-nord's folder, not its inode-directory) draws one of its
+ * own there, not its small one stretched. A new string; NULL: none.
+ */
+char *WMChooseIconName(WMArray *names, int size, int scale)
+{
+	WMArray *chain;
+	char *chosen = NULL;
+	int exact, t, i;
+
+	if (names == NULL || WMGetArrayItemCount(names) == 0)
+		return NULL;
+	if (size < 1)
+		size = 1;
+	if (scale < 1)
+		scale = 1;
+	chain = themeChain();
+	for (t = 0; t < WMGetArrayItemCount(chain) && chosen == NULL; t++)
+		for (exact = 1; exact >= 0 && chosen == NULL; exact--)
+			for (i = 0; i < WMGetArrayItemCount(names) && chosen == NULL; i++) {
+				const char *n = WMGetFromArray(names, i);
+				char *f = n && *n ? lookupInTheme(WMGetFromArray(chain, t), n, size, scale, exact) : NULL;
+
+				if (f) {
+					chosen = wstrdup(n);
+					wfree(f);
+				}
+			}
+	WMFreeArray(chain);
+	return chosen;
 }
 
 static int compareStrings(const void *a, const void *b)
