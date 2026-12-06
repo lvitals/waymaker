@@ -44,6 +44,37 @@ static void onClipboard(void *d, char which, const char *text, size_t len)
 	clipLen = len;
 }
 
+/* the colors as the view keeps them: 0-255, then the text, background, cursor */
+static unsigned short colors[259][3];
+static int colorSets;
+
+static int colorIndex(int which, int index)
+{
+	return which == VT_COLOR_PALETTE ? index : 256 + which - VT_COLOR_FG;
+}
+
+static int onGetColor(void *d, int which, int index, unsigned short rgb[3])
+{
+	(void)d;
+	memcpy(rgb, colors[colorIndex(which, index)], sizeof(colors[0]));
+	return 1;
+}
+
+/* "#rrggbb" set, NULL back to 0 (as configured here) */
+static void onSetColor(void *d, int which, int index, const char *spec)
+{
+	unsigned short *c = colors[colorIndex(which, index)];
+	unsigned r = 0, g = 0, b = 0;
+
+	(void)d;
+	colorSets++;
+	if (spec && sscanf(spec, "#%2x%2x%2x", &r, &g, &b) != 3)
+		return;
+	c[0] = (unsigned short)(r * 257);
+	c[1] = (unsigned short)(g * 257);
+	c[2] = (unsigned short)(b * 257);
+}
+
 static VT *make(int cols, int rows)
 {
 	VTCallbacks cb;
@@ -53,6 +84,8 @@ static VT *make(int cols, int rows)
 	cb.title = onTitle;
 	cb.bell = onBell;
 	cb.clipboard = onClipboard;
+	cb.getColor = onGetColor;
+	cb.setColor = onSetColor;
 	answer[0] = 0;
 	return vt_new(cols, rows, 100, &cb);
 }
@@ -233,6 +266,54 @@ static void testReplies(void)
 	CHECK_STR(vt_title(vt), "other");
 	feed(vt, "\007");
 	CHECK_INT(bells, 1);
+	vt_free(vt);
+}
+
+/* mode 2026 and DECRQM */
+static void testSyncAndModes(void)
+{
+	VT *vt = make(10, 5);
+
+	CHECK_INT(vt_synchronized(vt), 0);
+	feed(vt, "\033[?2026h");
+	CHECK_INT(vt_synchronized(vt), 1);
+	feed(vt, "\033[?2026$p");
+	CHECK_STR(answer, "\033[?2026;1$y");
+	answer[0] = 0;
+	feed(vt, "\033[?2026l\033[?2026$p");
+	CHECK_INT(vt_synchronized(vt), 0);
+	CHECK_STR(answer, "\033[?2026;2$y");
+	answer[0] = 0;
+	feed(vt, "\033[?2004h\033[?2004$p\033[4$p\033[?9999$p");
+	CHECK_STR(answer, "\033[?2004;1$y\033[4;2$y\033[?9999;0$y");
+	vt_free(vt);
+}
+
+/* OSC 4, 10, 11, 12 asked and set; 104, 110... back */
+static void testColors(void)
+{
+	VT *vt = make(10, 5);
+
+	memset(colors, 0, sizeof(colors));
+	colors[256][0] = colors[256][1] = colors[256][2] = 0xe5e5;
+	feed(vt, "\033]10;?\007");
+	CHECK_STR(answer, "\033]10;rgb:e5e5/e5e5/e5e5\007");
+	answer[0] = 0;
+	feed(vt, "\033]4;1;#ff0000;2;?\033\\");	/* set one, ask another; ST answered with ST */
+	CHECK_INT(colors[1][0], 0xffff);
+	CHECK_STR(answer, "\033]4;2;rgb:0000/0000/0000\033\\");
+	answer[0] = 0;
+	feed(vt, "\033]11;#102030;#405060\007\033]12;?\007");	/* 11, then 12 */
+	CHECK_INT(colors[257][0], 0x1010);
+	CHECK_STR(answer, "\033]12;rgb:4040/5050/6060\007");
+	colorSets = 0;
+	feed(vt, "\033]104;1\007");
+	CHECK_INT(colors[1][0], 0);
+	CHECK_INT(colorSets, 1);
+	feed(vt, "\033]4\007\033]10\007\033]4;\007");	/* nothing: ignored */
+	feed(vt, "\033]111\007\033]104\007");
+	CHECK_INT(colors[257][0], 0);
+	CHECK_INT(colorSets, 1 + 1 + 256);
 	vt_free(vt);
 }
 
@@ -521,6 +602,8 @@ int main(void)
 	RUN(testSGR);
 	RUN(testAltScreenAndModes);
 	RUN(testReplies);
+	RUN(testSyncAndModes);
+	RUN(testColors);
 	RUN(testClipboard);
 	RUN(testCharsetsAndWide);
 	RUN(testResize);

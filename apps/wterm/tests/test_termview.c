@@ -595,12 +595,41 @@ static void testBlinkingText(void)
 	WMDestroyWidget(win);
 }
 
+/* a frame of mode 2026 is painted when it ends; a part of a row painted
+ * meanwhile (the cursor's cell) leaves the row to paint */
+static void testSynchronizedFrame(void)
+{
+	char *cmd[] = { "/bin/sh", "-c", "printf '\\033[?2026habc'; sleep 1; printf '\\033[?2026l'; sleep 5", NULL };
+	TermView *tv = start(cmd, 20, 4);
+	int cw, ch, i;
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	TVCellSize(tv, &cw, &ch);
+	CHECK(waitFor(tv, 0, "abc"));
+	CHECK_INT(vt_synchronized(TVTerminal(tv)), 1);
+	/* before the frame's time is over (SYNC_TIMEOUT) */
+	WMRedisplayViewRect(TVView(tv), (int)WMGetViewSize(TVView(tv)).width - 2 - 2 * cw, 2, (unsigned)cw,
+			    (unsigned)ch);	/* a cell of the text (the scroll bar is on the left) */
+	for (i = 0; i < 3; i++)
+		WMProcessEvents(tScreen, 10);
+	CHECK_INT(vt_line(TVTerminal(tv), 0)->dirty, 1);
+	for (i = 0; i < 300 && vt_synchronized(TVTerminal(tv)); i++)
+		WMProcessEvents(tScreen, 10);
+	for (i = 0; i < 5; i++)
+		WMProcessEvents(tScreen, 10);
+	CHECK_INT(vt_line(TVTerminal(tv), 0)->dirty, 0);
+	WMDestroyWidget(win);
+}
+
 int main(void)
 {
 	tOpenScreen();
 	RUN(testOutput);
 	RUN(testKeys);
 	RUN(testKittyKeys);
+	RUN(testSynchronizedFrame);
 	RUN(testPasteImage);
 	RUN(testHoverReports);
 	RUN(testScrollback);

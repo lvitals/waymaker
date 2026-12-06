@@ -67,7 +67,18 @@ typedef struct {
 	 * Reading the selections back ('?') is never answered.
 	 */
 	void (*clipboard)(void *data, char which, const char *text, size_t len);
+	/*
+	 * The colors a program asks for or sets: OSC 4 (the palette, index
+	 * 0-255), 10 the text, 11 the background, 12 the cursor (index 0).
+	 * getColor: its 16 bit components, 0 if not known; setColor: spec as
+	 * the program wrote it ("#rrggbb", "rgb:r/g/b", a name), NULL back to
+	 * the configured one. Never kept in the preferences.
+	 */
+	int (*getColor)(void *data, int which, int index, unsigned short rgb[3]);
+	void (*setColor)(void *data, int which, int index, const char *spec);
 } VTCallbacks;
+
+enum { VT_COLOR_PALETTE = 4, VT_COLOR_FG = 10, VT_COLOR_BG = 11, VT_COLOR_CURSOR = 12 };
 
 /* saveLines: the scrollback's length; 0 none, negative unlimited (it grows as long as memory lasts) */
 VT *vt_new(int cols, int rows, int saveLines, const VTCallbacks *cb);
@@ -103,6 +114,8 @@ enum {
 	VT_KEYS_TEXT = 16		/* the text of a key with it */
 };
 int vt_key_flags(VT *vt);
+/* mode 2026: the program draws a frame; the view waits for its end to paint */
+int vt_synchronized(VT *vt);
 int vt_bracketed_paste(VT *vt);
 int vt_mouse_mode(VT *vt);
 int vt_mouse_sgr(VT *vt);

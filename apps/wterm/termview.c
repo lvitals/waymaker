@@ -26,6 +26,7 @@
 #define SCROLLER_WIDTH 20
 #define RGB_CACHE 64
 #define BLINK_TIME 500
+#define SYNC_TIMEOUT 150	/* ms a frame (mode 2026) may hold the painting back */
 
 struct TermView {
 	int widgetClass;	/* the first two members of every widget */
@@ -51,6 +52,9 @@ struct TermView {
 	int cw, ch, ascent;
 	WMColor *palette[256];
 	WMColor *fg, *bg, *cursorColor;
+	/* as configured: what a program's change goes back to (OSC 104, 110...) */
+	WMColor *basePalette[256];
+	WMColor *baseFg, *baseBg, *baseCursor;
 	struct {
 		uint32_t rgb;
 		WMColor *color;
@@ -81,6 +85,7 @@ struct TermView {
 	Bool textShown;	/* the blinking text's phase: off hides it */
 	Bool scrollerShown;
 	WMHandlerID blinkTimer, flashTimer, textBlinkTimer;
+	WMHandlerID syncTimer;	/* mode 2026 left on too long: painted anyway */
 	unsigned lastMouseButton;
 	int lastMouseRow, lastMouseCol;	/* last motion reported */
 
@@ -209,6 +214,11 @@ static void makePalette(TermView *tv, const TermConfig *cfg)
 	tv->cursorColor = cfg->cursorColor ? namedColor(scr, cfg->cursorColor, "#e5e5e5") : NULL;
 	tv->hlBg = cfg->highlightColor ? WMCreateNamedColor(scr, cfg->highlightColor, True) : NULL;
 	tv->hlFg = cfg->highlightTextColor ? WMCreateNamedColor(scr, cfg->highlightTextColor, True) : NULL;
+	for (i = 0; i < 256; i++)
+		tv->basePalette[i] = WMRetainColor(tv->palette[i]);
+	tv->baseFg = WMRetainColor(tv->fg);
+	tv->baseBg = WMRetainColor(tv->bg);
+	tv->baseCursor = WMRetainColor(tv->cursorColor);
 }
 
 static void releasePalette(TermView *tv)
@@ -217,8 +227,13 @@ static void releasePalette(TermView *tv)
 
 	for (i = 0; i < 256; i++) {
 		WMReleaseColor(tv->palette[i]);
-		tv->palette[i] = NULL;
+		WMReleaseColor(tv->basePalette[i]);
+		tv->palette[i] = tv->basePalette[i] = NULL;
 	}
+	WMReleaseColor(tv->baseFg);
+	WMReleaseColor(tv->baseBg);
+	WMReleaseColor(tv->baseCursor);
+	tv->baseFg = tv->baseBg = tv->baseCursor = NULL;
 	WMReleaseColor(tv->fg);
 	WMReleaseColor(tv->bg);
 	WMReleaseColor(tv->cursorColor);
@@ -642,8 +657,11 @@ static void paintText(WMView *view, WMPainter *p, void *data)
 	int rows = vt_rows(tv->vt), cols = vt_cols(tv->vt), r, c;
 	int cx, cy, cvis;
 	Bool blinking = False;
+	/* a row is painted only if the clip takes it whole: a part (the
+	 * cursor's cell, the scroller's strip) leaves the rest to paint */
+	Bool wholeRows = clip.pos.x <= textX(tv) && clip.pos.x + (int)clip.size.width >= textX(tv) + cols * tv->cw;
 	int firstRow = (clip.pos.y - tv->cfg.border) / tv->ch;
-	int lastRow = (clip.pos.y + (int)clip.size.height - tv->cfg.border) / tv->ch;
+	int lastRow = (clip.pos.y + (int)clip.size.height - 1 - tv->cfg.border) / tv->ch;
 
 	vt_cursor(tv->vt, &cx, &cy, &cvis);
 	/* the borders and the area below the last row */
@@ -677,7 +695,8 @@ static void paintText(WMView *view, WMPainter *p, void *data)
 			paintCell(tv, p, cell, lineRow, c, textX(tv) + c * tv->cw, y,
 				  cvis && tv->viewOffset == 0 && r == cy && c == cx);
 		}
-		l->dirty = 0;
+		if (wholeRows && y >= clip.pos.y && y + tv->ch <= clip.pos.y + (int)clip.size.height)
+			l->dirty = 0;
 	}
 	if (blinking)
 		startTextBlink(tv);
@@ -1746,6 +1765,53 @@ static void onTitle(void *data, const char *title)
 }
 
 /* OSC 52: what the program copied, put where it asked (the text up to a NUL) */
+/* the color of OSC 4 (index), 10, 11, 12: where it is kept, and the
+ * configured one */
+static WMColor **colorSlot(TermView *tv, int which, int index, WMColor ***base)
+{
+	switch (which) {
+	case VT_COLOR_PALETTE:
+		if (index < 0 || index > 255)
+			return NULL;
+		*base = &tv->basePalette[index];
+		return &tv->palette[index];
+	case VT_COLOR_FG: *base = &tv->baseFg; return &tv->fg;
+	case VT_COLOR_BG: *base = &tv->baseBg; return &tv->bg;
+	case VT_COLOR_CURSOR: *base = &tv->baseCursor; return &tv->cursorColor;
+	}
+	return NULL;
+}
+
+static int onGetColor(void *data, int which, int index, unsigned short rgb[3])
+{
+	TermView *tv = data;
+	WMColor **base, **slot = colorSlot(tv, which, index, &base), *c;
+
+	if (slot == NULL)
+		return 0;
+	c = *slot ? *slot : tv->fg;	/* no cursor color: the text's */
+	rgb[0] = WMRedComponentOfColor(c);
+	rgb[1] = WMGreenComponentOfColor(c);
+	rgb[2] = WMBlueComponentOfColor(c);
+	return 1;
+}
+
+static void onSetColor(void *data, int which, int index, const char *spec)
+{
+	TermView *tv = data;
+	WMColor **base, **slot = colorSlot(tv, which, index, &base), *c;
+
+	if (slot == NULL)
+		return;
+	c = spec ? WMCreateNamedColor(tv->scr, spec, True) : WMRetainColor(*base);
+	if (spec && c == NULL)
+		return;	/* not a color: as it was */
+	WMReleaseColor(*slot);
+	*slot = c;
+	WMRedisplayView(tv->view);	/* the border too (the background) */
+	redrawAll(tv);
+}
+
 static void onClipboard(void *data, char which, const char *text, size_t len)
 {
 	TermView *tv = data;
@@ -1789,6 +1855,31 @@ static void childExited(TermView *tv)
 		exit(0);
 }
 
+/* the frame mode 2026 held back for too long: painted (a program that
+ * never turns it off does not freeze the window) */
+static void syncTimeout(void *data)
+{
+	TermView *tv = data;
+
+	tv->syncTimer = NULL;
+	redrawDirty(tv);
+}
+
+/* the output read: painted, or held while a frame is drawn (mode 2026) */
+static void paintOutput(TermView *tv)
+{
+	if (vt_synchronized(tv->vt)) {
+		if (tv->syncTimer == NULL)
+			tv->syncTimer = WMAddTimerHandler(SYNC_TIMEOUT, syncTimeout, tv);
+		return;
+	}
+	if (tv->syncTimer) {
+		WMDeleteTimerHandler(tv->syncTimer);
+		tv->syncTimer = NULL;
+	}
+	redrawDirty(tv);
+}
+
 static void ptyInput(int fd, int mask, void *data)
 {
 	TermView *tv = data;
@@ -1822,7 +1913,7 @@ static void ptyInput(int fd, int mask, void *data)
 			updateScroller(tv);
 	}
 	tv->cursorOn = True;
-	redrawDirty(tv);
+	paintOutput(tv);
 }
 
 Bool TVStart(TermView *tv)
@@ -1976,6 +2067,8 @@ static void handleDestroy(WMEvent *ev, void *data)
 		WMDeleteTimerHandler(tv->flashTimer);
 	if (tv->textBlinkTimer)
 		WMDeleteTimerHandler(tv->textBlinkTimer);
+	if (tv->syncTimer)
+		WMDeleteTimerHandler(tv->syncTimer);
 	WMRemoveNotificationObserver(tv);
 	vt_free(tv->vt);
 	releasePalette(tv);
@@ -2162,6 +2255,8 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	cb.title = onTitle;
 	cb.bell = onBell;
 	cb.clipboard = onClipboard;
+	cb.getColor = onGetColor;
+	cb.setColor = onSetColor;
 	tv->vt = vt_new(cfg->cols > 0 ? cfg->cols : 80, cfg->rows > 0 ? cfg->rows : 24,
 			 cfg->unlimitedScrollback ? -1 : cfg->saveLines, &cb);
 	makePalette(tv, cfg);

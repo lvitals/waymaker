@@ -63,6 +63,7 @@ struct VT {
 		int insert, autowrap, origin, appCursor, appKeypad, cursorVisible;
 		int bracketed, mouse, mouseSgr, focusEvents, reverse, lnm;
 		int cursorBlink, cursorStyle;
+		int sync;	/* 2026: a frame being drawn */
 	} m;
 
 	int state;
@@ -73,6 +74,7 @@ struct VT {
 	char inter;	/* intermediate byte */
 	char *osc;
 	size_t oscLen, oscCap;
+	int oscST;	/* the string ended with ST (else BEL): its answer too */
 	int oscOverflow;	/* longer than MAX_OSC: cut, a clipboard dropped */
 
 	/* a line editor reads (bracketed paste on): where it began, and whether its prompt came after it */
@@ -764,6 +766,8 @@ int vt_app_cursor(VT *vt) { return vt->m.appCursor; }
 int vt_app_keypad(VT *vt) { return vt->m.appKeypad; }
 int vt_alt_screen(VT *vt) { return vt->altActive; }
 
+int vt_synchronized(VT *vt) { return vt->m.sync; }
+
 int vt_key_flags(VT *vt)
 {
 	int s = vt->altActive != 0;
@@ -1198,6 +1202,7 @@ static void setMode(VT *vt, int on)
 					restoreCursor(vt);
 				}
 				break;
+			case 2026: vt->m.sync = on; break;
 			case 2004:
 				vt->m.bracketed = on;
 				vt->prompted = vt->redrawing = 0;
@@ -1234,6 +1239,42 @@ static void deviceStatus(VT *vt)
 	default:
 		break;
 	}
+}
+
+/*
+ * DECRQM, CSI ? n $ p (a DEC mode) or CSI n $ p (an ANSI one): answered
+ * CSI ? n ; state $ y, state 1 set, 2 reset, 0 not known
+ */
+static void requestMode(VT *vt)
+{
+	int n = param(vt, 0, 0), state = 0;
+	char buf[48];
+
+	if (vt->priv == '?') {
+		switch (n) {
+		case 1: state = vt->m.appCursor; break;
+		case 5: state = vt->m.reverse; break;
+		case 6: state = vt->m.origin; break;
+		case 7: state = vt->m.autowrap; break;
+		case 12: state = vt->m.cursorBlink; break;
+		case 25: state = vt->m.cursorVisible; break;
+		case 9: case 1000: case 1002: case 1003: state = vt->m.mouse == n; break;
+		case 1004: state = vt->m.focusEvents; break;
+		case 1006: state = vt->m.mouseSgr; break;
+		case 66: state = vt->m.appKeypad; break;
+		case 47: case 1047: case 1049: state = vt->altActive != 0; break;
+		case 2004: state = vt->m.bracketed; break;
+		case 2026: state = vt->m.sync; break;
+		default: state = -1; break;
+		}
+	} else if (vt->priv == 0) {
+		state = n == 4 ? vt->m.insert : n == 20 ? vt->m.lnm : -1;
+	} else {
+		return;
+	}
+	snprintf(buf, sizeof(buf), "\033[%s%d;%d$y", vt->priv == '?' ? "?" : "", n,
+		 state < 0 ? 0 : state ? 1 : 2);
+	reply(vt, buf);
 }
 
 /* CSI > flags u (pushed), CSI < n u (n popped), CSI = flags ; mode u (set,
@@ -1288,6 +1329,10 @@ static void csiDispatch(VT *vt, char final)
 		vt->fg = VT_DEFAULT_FG;
 		vt->bg = VT_DEFAULT_BG;
 		vt->attr = 0;
+		return;
+	}
+	if (vt->inter == '$' && final == 'p') {	/* DECRQM */
+		requestMode(vt);
 		return;
 	}
 	if (vt->inter != 0)
@@ -1559,6 +1604,86 @@ static void oscClipboard(VT *vt, char *s)
 		vt->cb.clipboard(vt->cb.data, 'p', data, (size_t)len);
 }
 
+/* the answer to OSC which ; index ; ? (index < 0: none written) */
+static void colorReply(VT *vt, int which, int index)
+{
+	unsigned short rgb[3];
+	char buf[64];
+
+	if (vt->cb.getColor == NULL || !vt->cb.getColor(vt->cb.data, which, index < 0 ? 0 : index, rgb))
+		return;
+	if (index >= 0)
+		snprintf(buf, sizeof(buf), "\033]%d;%d;rgb:%04x/%04x/%04x%s", which, index, rgb[0], rgb[1], rgb[2],
+			 vt->oscST ? "\033\\" : "\007");
+	else
+		snprintf(buf, sizeof(buf), "\033]%d;rgb:%04x/%04x/%04x%s", which, rgb[0], rgb[1], rgb[2],
+			 vt->oscST ? "\033\\" : "\007");
+	reply(vt, buf);
+}
+
+static void setColor(VT *vt, int which, int index, const char *spec)
+{
+	if (vt->cb.setColor)
+		vt->cb.setColor(vt->cb.data, which, index, spec);
+	vt_mark_all_dirty(vt);
+}
+
+/*
+ * OSC 4 ; index ; spec ... (the palette), OSC 10 ; spec ; spec ... (the
+ * text, then the background, the cursor: xterm's run of the dynamic
+ * colors), a spec of ? asked; OSC 104 ; index ... (none: all), 110, 111,
+ * 112 back to the configured ones
+ */
+static int colorOSC(VT *vt, int code, char *s)
+{
+	char *tok, *save = NULL;
+	int index;
+
+	if (s == NULL && code != 104 && (code < 110 || code > 112))
+		return code == 4 || (code >= 10 && code <= 12);	/* nothing asked or set */
+	if (code == 4) {
+		for (tok = strtok_r(s, ";", &save); tok; tok = strtok_r(NULL, ";", &save)) {
+			char *spec = strtok_r(NULL, ";", &save);
+
+			index = atoi(tok);
+			if (spec == NULL || index < 0 || index > 255)
+				break;
+			if (strcmp(spec, "?") == 0)
+				colorReply(vt, VT_COLOR_PALETTE, index);
+			else
+				setColor(vt, VT_COLOR_PALETTE, index, spec);
+		}
+		return 1;
+	}
+	if (code >= 10 && code <= 12) {
+		for (tok = strtok_r(s, ";", &save); tok && code <= 12; tok = strtok_r(NULL, ";", &save), code++) {
+			if (strcmp(tok, "?") == 0)
+				colorReply(vt, code, -1);
+			else
+				setColor(vt, code, 0, tok);
+		}
+		return 1;
+	}
+	if (code == 104) {
+		if (s == NULL || *s == 0) {
+			for (index = 0; index < 256; index++)
+				setColor(vt, VT_COLOR_PALETTE, index, NULL);
+		} else {
+			for (tok = strtok_r(s, ";", &save); tok; tok = strtok_r(NULL, ";", &save)) {
+				index = atoi(tok);
+				if (index >= 0 && index <= 255)
+					setColor(vt, VT_COLOR_PALETTE, index, NULL);
+			}
+		}
+		return 1;
+	}
+	if (code >= 110 && code <= 112) {
+		setColor(vt, code - 100, 0, NULL);
+		return 1;
+	}
+	return 0;
+}
+
 static void oscDispatch(VT *vt)
 {
 	char *s = vt->osc, *semi;
@@ -1566,11 +1691,15 @@ static void oscDispatch(VT *vt)
 
 	s[vt->oscLen] = 0;
 	semi = strchr(s, ';');
-	if (semi == NULL)
+	if (semi == NULL) {	/* OSC 104, 110... alone */
+		colorOSC(vt, atoi(s), NULL);
 		return;
+	}
 	*semi = 0;
 	code = atoi(s);
 	s = semi + 1;
+	if (colorOSC(vt, code, s))
+		return;
 	if (code == 52) {
 		oscClipboard(vt, s);
 		return;
@@ -1760,6 +1889,7 @@ void vt_write(VT *vt, const char *data, size_t len)
 		/* strings end with BEL or ST and see no controls */
 		if (vt->state == ST_OSC) {
 			if (c == 7) {
+				vt->oscST = 0;
 				oscDispatch(vt);
 				vt->state = ST_GROUND;
 			} else if (c == 27) {
@@ -1770,6 +1900,7 @@ void vt_write(VT *vt, const char *data, size_t len)
 			continue;
 		}
 		if (vt->state == ST_OSC_ESC) {
+			vt->oscST = 1;
 			oscDispatch(vt);
 			vt->state = ST_GROUND;
 			if (c != '\\') {
