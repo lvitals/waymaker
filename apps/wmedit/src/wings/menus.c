@@ -247,19 +247,24 @@ static WMMenu *makeMenu(int m)
 WMMenuBar *menus_create(WMWidget *parent)
 {
 	char title[64];
+	const char *titles[MENU_BAR];
 	int m, at;
 
 	bar = WMCreateMenuBar(parent);
 	for (m = 0; m < MENU_COUNT; m++)
 		menu[m] = makeMenu(m);
+	for (m = 0; m < MENU_BAR; m++)
+		titles[m] = _(menu_titles[m]);
 	for (m = 0; m < MENU_BAR; m++) {
-		const char *t = _(menu_titles[m]);
+		const char *t = titles[m];
 
-		/* "&File": its letter marked for the bar */
-		at = menus_letter(t, menu_accels[m]);
-		if (at < 0)
-			at = 0;
-		snprintf(title, sizeof(title), "%.*s&%s", at, t, t + at);
+		/* "&File": its letter marked for the bar (each menu its own, as
+		   the console's); none if the title has no letter for it */
+		at = menu_bar_letter(titles, m);
+		if (at >= 0)
+			snprintf(title, sizeof(title), "%.*s&%s", at, t, t + at);
+		else
+			snprintf(title, sizeof(title), "%s", t);
 		WMAddMenuBarMenu(bar, title, menu[m]);
 	}
 	return bar;
@@ -286,7 +291,7 @@ Bool menus_key(WMEvent *event)
 	menus_update();
 	if (WMMenuBarHandleKey(bar, event))
 		return True;
-	if (key == 0)
+	if (event->type != KeyPress || key == 0)
 		return False;
 	a = command_of_key(EVKeyMods(event->state), key);
 	if (a == A_NONE || command_in_text(a))

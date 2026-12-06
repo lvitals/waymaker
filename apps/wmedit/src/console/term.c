@@ -188,7 +188,10 @@ term_open(int *cols, int *rows)
 	colours_system();	/* the terminal's, for the System theme */
 	colours_styles();
 	term_size(cols, rows);
-	emits("\033[?1049h\033[?1003;1006;2004h\033[>4;1m\033[H\033[2J");
+	/* the kitty keyboard protocol asked for (1 Esc, Alt and Ctrl told
+	   apart, 2 the keys let go, 8 all keys so, the modifiers too, 16 their
+	   text): Alt held is known; a terminal without it ignores it */
+	emits("\033[?1049h\033[?1003;1004;1006;2004h\033[>4;1m\033[>27u\033[H\033[2J");
 	return 1;
 }
 
@@ -206,7 +209,7 @@ term_close(void)
 {
 	if(!isopen)
 		return;
-	emits("\033[0m\033[0 q\033[?25h\033]0;\a\033[>4;0m\033[?1003;1006;2004l\033[?1049l");
+	emits("\033[0m\033[0 q\033[?25h\033]0;\a\033[<u\033[>4;0m\033[?1003;1004;1006;2004l\033[?1049l");
 	term_flush();
 	tcsetattr(0, TCSAFLUSH, &saved);
 	isopen = 0;
@@ -544,11 +547,32 @@ mouse(int b, int x, int y, int up)
 	return K_MOUSE;
 }
 
-/* a key of the PC: CSI params final */
+/* Alt is held: told by the kitty keyboard protocol (the press and the
+ * release of Alt alone), when the terminal has it */
+static char altdown;
+
+int
+term_alt(void)
+{
+	return altdown;
+}
+
+/* the kitty keyboard protocol's codes of Alt (left, right), and the first
+ * and last of its modifier keys */
+#define KITTY_ALT_L	57443
+#define KITTY_ALT_R	57449
+#define KITTY_MOD_FIRST	57441
+#define KITTY_MOD_LAST	57452
+#define KITTY_CAPS	57358
+
+/* a key of the PC: CSI params final; the params' parts after ':' too (the
+ * kitty keyboard protocol: code ; modifiers:event ; text).  0: nothing,
+ * read on (a key let go) */
 static long
 csi(void)
 {
-	int p[4] = { 0, 0, 0, 0 }, np = 0, c, priv = 0;
+	int p[4] = { 0, 0, 0, 0 }, sub[4] = { 0, 0, 0, 0 }, np = 0, part = 0, c, priv = 0, ev;
+	kcode m;
 
 	c = getbyte(50);
 	if(c == '<' || c == '?' || c == '>') {
@@ -559,12 +583,20 @@ csi(void)
 		if(c >= '0' && c <= '9') {
 			if(np == 0)
 				np = 1;
-			p[np - 1] = p[np - 1] * 10 + c - '0';
+			if(part == 0)
+				p[np - 1] = p[np - 1] * 10 + c - '0';
+			else if(part == 1)	/* the first part after ':' kept */
+				sub[np - 1] = sub[np - 1] * 10 + c - '0';
 		} else if(c == ';') {
 			if(np == 0)
 				np = 1;
 			if(np < 4)
 				np++;
+			part = 0;
+		} else if(c == ':') {
+			if(np == 0)
+				np = 1;
+			part++;
 		} else
 			break;
 		c = getbyte(50);
@@ -575,45 +607,70 @@ csi(void)
 		return mouse(p[0], p[1], p[2], c == 'm');
 	if(priv)
 		return K_NONE;	/* an answer to a question */
+	ev = sub[1] ? sub[1] : 1;	/* 1 pressed, 2 repeated, 3 let go */
+	m = mods(p[1]);
+	if(c == 'O') {	/* the terminal's window lost the keyboard: Alt let go */
+		altdown = 0;
+		return K_NONE;
+	}
+	if(c == 'u') {
+		if(p[0] == KITTY_ALT_L || p[0] == KITTY_ALT_R) {
+			altdown = ev != 3;
+			return K_NONE;	/* drawn again: the menu bar shows its letters */
+		}
+		if(np >= 2)
+			altdown = (m & K_ALT) != 0;
+		if(ev == 3 || p[0] == KITTY_CAPS || (p[0] >= KITTY_MOD_FIRST && p[0] <= KITTY_MOD_LAST))
+			return 0;
+		switch(p[0]) {
+		case 13: case 9: case 27: return p[0] | m;
+		case 127: return 8 | m;
+		}
+		if(m & (K_CTRL | K_ALT))	/* as modifyOtherKeys: a letter in capital */
+			return (p[0] >= 'a' && p[0] <= 'z' ? p[0] - 32 : p[0]) | m;
+		if(np >= 3 && p[2])	/* its text: what it types */
+			return p[2];
+		if((m & K_SHIFT) && p[0] >= 'a' && p[0] <= 'z')
+			return p[0] - 32;
+		return p[0] | m;
+	}
+	if(ev == 3)
+		return 0;	/* a key let go: nothing */
 	switch(c) {
-	case 'A': return K_UP | mods(p[1]);
-	case 'B': return K_DOWN | mods(p[1]);
-	case 'C': return K_RIGHT | mods(p[1]);
-	case 'D': return K_LEFT | mods(p[1]);
-	case 'H': return K_HOME | mods(p[1]);
-	case 'F': return K_END | mods(p[1]);
-	case 'Q': return K_F2 | mods(p[1]);
-	case 'R': return K_F3 | mods(p[1]);
+	case 'A': return K_UP | m;
+	case 'B': return K_DOWN | m;
+	case 'C': return K_RIGHT | m;
+	case 'D': return K_LEFT | m;
+	case 'H': return K_HOME | m;
+	case 'F': return K_END | m;
+	case 'Q': return K_F2 | m;
+	case 'R': return K_F3 | m;
 	case 'Z': return K_SHIFT | 9;
-	case 'u':	/* CSI code ; mods u */
-		if(p[0] >= 'a' && p[0] <= 'z' && (mods(p[1]) & (K_CTRL | K_ALT)))
-			return (p[0] - 32) | mods(p[1]);
-		return p[0] | mods(p[1]);
 	case '~':
 		break;
 	default:
 		return K_NONE;
 	}
 	switch(p[0]) {
-	case 1: case 7: return K_HOME | mods(p[1]);
-	case 4: case 8: return K_END | mods(p[1]);
-	case 2: return K_INS | mods(p[1]);
-	case 3: return K_DEL | mods(p[1]);
-	case 5: return K_PGUP | mods(p[1]);
-	case 6: return K_PGDN | mods(p[1]);
-	case 12: return K_F2 | mods(p[1]);
-	case 13: return K_F3 | mods(p[1]);
-	case 15: return K_F5 | mods(p[1]);
-	case 21: return K_F10 | mods(p[1]);
+	case 1: case 7: return K_HOME | m;
+	case 4: case 8: return K_END | m;
+	case 2: return K_INS | m;
+	case 3: return K_DEL | m;
+	case 5: return K_PGUP | m;
+	case 6: return K_PGDN | m;
+	case 12: return K_F2 | m;
+	case 13: return K_F3 | m;
+	case 15: return K_F5 | m;
+	case 21: return K_F10 | m;
 	case 200: return read_paste();
 	case 27:	/* modifyOtherKeys: 27 ; mods ; code */
 		if(p[2] >= 'a' && p[2] <= 'z')
-			return (p[2] - 32) | mods(p[1]);
+			return (p[2] - 32) | m;
 		if(p[2] >= 'A' && p[2] <= 'Z')
-			return p[2] | mods(p[1]) | K_SHIFT;
+			return p[2] | m | K_SHIFT;
 		if(p[2] == 127)
-			return 8 | mods(p[1]);
-		return p[2] | mods(p[1]);
+			return 8 | m;
+		return p[2] | m;
 	}
 	return K_NONE;
 }
@@ -644,8 +701,8 @@ utf8key(int c)
 	return cp;
 }
 
-long
-term_key(void)
+static long
+key(void)
 {
 	int c, d;
 
@@ -711,4 +768,14 @@ term_key(void)
 	if(d < 27)
 		return K_CTRL | K_ALT | ('A' + d - 1);
 	return K_ALT | d;
+}
+
+long
+term_key(void)
+{
+	kcode k;
+
+	while((k = key()) == 0)	/* a key let go: the next */
+		;
+	return k;
 }

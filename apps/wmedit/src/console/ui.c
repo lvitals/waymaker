@@ -170,10 +170,8 @@ ui_well_end(void)
 
 /* --- the widgets --------------------------------------------------------- */
 
-/* where the accelerator is in s: the letter as written first, then
- * either case; -1 when s has not got it (a text in another language) */
-static int
-accel_at(const char *s, int accel)
+int
+ui_accel_at(const char *s, int accel)
 {
 	int i, n = (int)strlen(s), k = -1;
 
@@ -187,27 +185,12 @@ accel_at(const char *s, int accel)
 }
 
 int
-ui_accel_width(const char *s, int accel)
-{
-	return utf8_width(s) + (accel && accel_at(s, accel) < 0 ? 3 : 0);	/* "(X)" */
-}
-
-int
 ui_accel(int x, int y, const char *s, int accel, int at, int lim)
 {
-	int k = accel_at(s, accel), cx;
-	char a[2];
+	int k = ui_accel_at(s, accel), cx;
 
-	if(k < 0) {
-		cx = scr_text(x, y, s, at, lim);
-		if(!accel)
-			return cx;
-		cx = scr_text(cx, y, "(", at, lim);
-		a[0] = (char)accel;
-		a[1] = 0;
-		cx = scr_text(cx, y, a, at | F_UNDER, lim);
-		return scr_text(cx, y, ")", at, lim);
-	}
+	if(k < 0)	/* s has not got it (another language): none, as the window */
+		return scr_text(x, y, s, at, lim);
 	cx = scr_ntext(x, y, s, k, at, lim);
 	cx = scr_ntext(cx, y, s + k, 1, at | F_UNDER, lim);
 	return scr_text(cx, y, s + k + 1, at, lim);
@@ -228,7 +211,7 @@ pressed(int f, int x1, int y, int x2)
 static int
 button(int id, int x, int y, const char *s, int accel, int at, int rev)
 {
-	int w = ui_accel_width(s, accel) + 2;
+	int w = utf8_width(s) + 2;
 	int f = ui_focusable(id, W_BUTTON, x, y, x + w - 1), h = hover(id, x, y, x + w - 1);
 	int a = (f && rev ? at | F_REV : at) | h;	/* the hover, focused or not */
 

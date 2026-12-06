@@ -472,7 +472,13 @@ static void closeWindow(WMWidget *w, void *data)
 
 static int keyHook(WMEvent *event)
 {
-	if (event->type != KeyPress || event->window != WMWidgetView(win))
+	if (event->window != WMWidgetView(win))
+		return 0;
+	if (event->type == KeyRelease || event->type == FocusOut) {
+		menus_key(event);	/* Alt let go: the letters of the bar hidden */
+		return 0;
+	}
+	if (event->type != KeyPress)
 		return 0;
 	return sidebar_key(event) || menus_key(event);
 }

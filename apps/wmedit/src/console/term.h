@@ -95,6 +95,9 @@ extern struct mouse term_mouse;
  * alone brings a K_NONE, to be drawn again); a terminal tells it only
  * with the mouse (its last event) */
 int term_shift(void);
+/* Alt is held now: told only by a terminal of the kitty keyboard protocol
+ * (a press or a release of Alt alone brings a K_NONE, to be drawn again) */
+int term_alt(void);
 
 /* the terminal: its size; 0 if it cannot be used */
 int term_open(int *cols, int *rows);

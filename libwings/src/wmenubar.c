@@ -6,6 +6,8 @@
  * opens that one instead. From the keyboard: Alt and the letter marked in a
  * title ("&File": F), or F10 for the first, open a menu with its first entry
  * chosen; Left and Right go on to the menus beside (WMSetMenuEdgeAction).
+ * The letters are underlined only while Alt is held, or while a menu opened
+ * from the keyboard is shown.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -31,6 +33,7 @@ typedef struct W_MenuBar {
 	int open;	/* the item whose menu is shown, -1: none */
 	int hover;	/* the title under the pointer, -1: none */
 	Bool keyboard;	/* opened from the keyboard: its first entry chosen */
+	Bool alt;	/* Alt is held: the letters shown */
 } MenuBar;
 
 static void openItem(MenuBar *bar, int index, Bool keyboard);
@@ -77,6 +80,7 @@ static void paintBar(WMView *view, WMPainter *p, void *data)
 	WMFont *font = barFont(bar);
 	int h = (int)view->size.height, ty = (h - (int)WMFontHeight(font)) / 2, i;
 	BarItem *it;
+	Bool letters = bar->alt || (bar->open >= 0 && bar->keyboard);
 
 	WMPaintFillRect(p, scr->gray, 0, 0, view->size.width, view->size.height);
 	/* a line under the bar: the window's content starts there */
@@ -91,7 +95,7 @@ static void paintBar(WMView *view, WMPainter *p, void *data)
 			WMPaintFillRect(p, scr->white, it->x, 0, (unsigned)it->width, (unsigned)(h - 1));
 		}
 		WMPaintString(p, font, ink, it->x + PAD_X, ty, it->title, (int)strlen(it->title));
-		if (it->mnemonic >= 0) {
+		if (it->mnemonic >= 0 && letters) {
 			int ux = it->x + PAD_X + WMWidthOfString(font, it->title, it->mnemonic);
 			int uw = WMWidthOfString(font, it->title + it->mnemonic, 1);
 
@@ -108,6 +112,8 @@ static void menuClosed(WMMenu *menu, void *data)
 
 	if (it && it->menu == menu) {
 		bar->open = -1;
+		/* the menu had the keys: Alt let go there was not seen */
+		bar->alt = False;
 		W_InvalidateView(bar->view);
 	}
 }
@@ -300,7 +306,21 @@ Bool WMMenuBarHandleKey(WMMenuBar *bar, WMEvent *event)
 {
 	int i;
 	BarItem *it;
+	Bool alt;
 
+	/* Alt held or let go (the keyboard gone elsewhere: let go) */
+	if (event->type == FocusOut)
+		alt = False;
+	else if (event->type != KeyPress && event->type != KeyRelease)
+		return False;
+	else if (event->keysym == WK_Alt_L || event->keysym == WK_Alt_R)
+		alt = event->type == KeyPress;
+	else
+		alt = (event->state & Mod1Mask) != 0;
+	if (alt != bar->alt) {
+		bar->alt = alt;
+		W_InvalidateView(bar->view);
+	}
 	if (event->type != KeyPress)
 		return False;
 	if (event->keysym == WK_F10 && !(event->state & (ShiftMask | ControlMask | Mod1Mask))) {

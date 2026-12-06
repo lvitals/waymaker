@@ -93,6 +93,16 @@ void vt_cursor(VT *vt, int *x, int *y, int *visible);
 int vt_app_cursor(VT *vt);
 int vt_app_keypad(VT *vt);
 int vt_alt_screen(VT *vt);
+/* the kitty keyboard protocol's flags in force (a program asked for them) */
+enum {
+	VT_KEYS_DISAMBIGUATE = 1,	/* Esc, Alt and Ctrl with a key: CSI ... u */
+	VT_KEYS_EVENTS = 2,		/* repeats and releases told */
+	VT_KEYS_ALTERNATES = 4,		/* (not sent) */
+	VT_KEYS_ALL = 31,
+	VT_KEYS_ESCAPES = 8,		/* every key a CSI sequence, the modifiers too */
+	VT_KEYS_TEXT = 16		/* the text of a key with it */
+};
+int vt_key_flags(VT *vt);
 int vt_bracketed_paste(VT *vt);
 int vt_mouse_mode(VT *vt);
 int vt_mouse_sgr(VT *vt);

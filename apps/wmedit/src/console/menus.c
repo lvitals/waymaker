@@ -126,10 +126,14 @@ checked(int a)
 	return a == A_EXPLORER ? settings_explorer() : command_checked(a);
 }
 
+/* its letter, as the window's menus have it: only if its text (in the
+ * language of the session) has it; 0 none */
 static int
 accel_of(const struct entry *e)
 {
-	return e->it ? e->it->accel : menu_groups[e->group].accel;
+	int a = e->it ? e->it->accel : menu_groups[e->group].accel;
+
+	return a && ui_accel_at(text_of(e), a) >= 0 ? a : 0;
 }
 
 /* the next entry from i (dir 1 or -1, around) that can be chosen: -1, none */
@@ -166,7 +170,7 @@ inner_width(struct pane *p, int *wk)
 			p->arrows = 1;
 		else if(is_option(e->it->action))
 			checks = 1;
-		l = ui_accel_width(text_of(e), accel_of(e));
+		l = utf8_width(text_of(e));
 		if(l > w)
 			w = l;
 		if(!e->it || (k = key_text(e->it->mods, e->it->key, keys)) == 0)
@@ -210,7 +214,7 @@ inside(const struct pane *p)
 static void
 draw_pane(int m, const struct pane *p, int focused, int open_group)
 {
-	int row, i, a, x2 = p->x2, lim;
+	int row, i, a, x2 = p->x2, lim, kx;
 	const struct entry *e;
 	char keys[24];
 
@@ -235,10 +239,15 @@ draw_pane(int m, const struct pane *p, int focused, int open_group)
 		keys[0] = 0;
 		if(e->it)
 			key_text(e->it->mods, e->it->key, keys);
+		/* the shortcut at the right, as the window has it (before the
+		   arrows' column) */
+		kx = (p->arrows ? x2 - 4 : x2 - 2) - utf8_width(keys);
+		if(kx < p->kx)
+			kx = p->kx;
 		ui_accel(p->x + 1 + p->L, p->y + 1 + row, text_of(e), accel_of(e), a,
-		    keys[0] && p->kx - 1 < lim ? p->kx - 1 : lim);
-		if(keys[0] && p->kx < lim)
-			scr_text(p->kx, p->y + 1 + row, keys, a, lim);
+		    keys[0] && kx - 1 < lim ? kx - 1 : lim);
+		if(keys[0] && kx < lim)
+			scr_text(kx, p->y + 1 + row, keys, a, lim);
 		if(!e->it)	/* a submenu: its arrow */
 			scr_put(x2 - 2, p->y + 1 + row, G_SCROLLRIGHT, a);
 	}
@@ -305,8 +314,26 @@ lettered(int m, const struct pane *p, kcode k)
 	if(k & (K_CTRL | K_ALT))
 		return -1;
 	for(i = 0; i < p->n; i++)
-		if(usable(m, &p->e[i]) && (K_CODE(k) & ~0x20) == accel_of(&p->e[i]))
+		if(usable(m, &p->e[i]) && accel_of(&p->e[i]) && (K_CODE(k) & ~0x20) == accel_of(&p->e[i]))
 			return i;
+	return -1;
+}
+
+/* another letter (no Ctrl, no Alt): the next entry after from whose text
+ * starts with it, around, as the window's menus do; -1 none */
+static int
+starting(int m, const struct pane *p, int from, kcode k)
+{
+	int i, j;
+	kcode c = K_CODE(k);
+
+	if((k & (K_CTRL | K_ALT)) || c <= ' ' || c >= 0x80)
+		return -1;
+	for(j = 1; j <= p->n; j++) {
+		i = ((from < 0 ? -1 : from) + j + p->n) % p->n;
+		if(usable(m, &p->e[i]) && (((unsigned char)text_of(&p->e[i])[0]) | 0x20) == (c | 0x20))
+			return i;
+	}
 	return -1;
 }
 
@@ -507,6 +534,8 @@ draw_menus(void)
 			} else if((i = lettered(m, &s, k)) >= 0) {
 				choose(&s.e[i]);
 				return;
+			} else if((i = starting(m, &s, st.msitem, k)) >= 0) {
+				st.msitem = i;
 			} else if(k & (K_CTRL | K_ALT)) {
 				close_menu();	/* a shortcut: the menu closes and does it */
 				ui_key = k;
@@ -550,6 +579,9 @@ draw_menus(void)
 					choose(&p.e[i]);
 					return;
 				}
+			} else if((i = starting(m, &p, st.mitem, k)) >= 0) {
+				st.mitem = i;
+				close_sub();
 			} else if(k & (K_CTRL | K_ALT)) {
 				close_menu();	/* a shortcut: the menu closes and does it */
 				ui_key = k;

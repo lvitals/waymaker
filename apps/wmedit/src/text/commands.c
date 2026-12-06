@@ -126,6 +126,48 @@ const struct menu_group menu_groups[] = {
 };
 const int menu_ngroups = (int)(sizeof menu_groups / sizeof menu_groups[0]);
 
+static int
+lower(int c)
+{
+	return c >= 'A' && c <= 'Z' ? c + 32 : c;
+}
+
+/* where letter c (any case) is in t, if no menu before took it: -1 none */
+static int
+free_letter(const char *t, int c, const char *used, int n)
+{
+	int i;
+
+	if(memchr(used, lower(c), (size_t)n))
+		return -1;
+	for(i = 0; t[i]; i++)	/* as written first, then either case */
+		if(t[i] == c)
+			return i;
+	for(i = 0; t[i]; i++)
+		if(lower((unsigned char)t[i]) == lower(c))
+			return i;
+	return -1;
+}
+
+int
+menu_bar_letter(const char *const *titles, int m)
+{
+	char used[MENU_BAR];
+	int i, j, k = -1;
+	unsigned char c;
+
+	for(i = 0; i <= m && i < MENU_BAR; i++) {
+		k = free_letter(titles[i], menu_accels[i], used, i);
+		for(j = 0; k < 0 && titles[i][j]; j++) {
+			c = (unsigned char)titles[i][j];
+			if(lower(c) >= 'a' && lower(c) <= 'z')
+				k = free_letter(titles[i] + j, c, used, i) < 0 ? -1 : j;
+		}
+		used[i] = (char)(k >= 0 ? lower((unsigned char)titles[i][k]) : 0);
+	}
+	return k;
+}
+
 int
 menu_group_of(int m, int a)
 {

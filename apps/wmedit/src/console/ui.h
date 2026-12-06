@@ -39,10 +39,12 @@ int ui_well_end(void);		/* 1 if the focus is in it */
 int ui_focusable(int id, int kind, int x1, int y, int x2);
 enum { W_BUTTON, W_EDIT, W_LIST };
 
-/* s with its accelerator (a letter) underlined: the column after it */
+/* s with its accelerator (a letter) underlined, if s has it: the column
+ * after it */
 int ui_accel(int x, int y, const char *s, int accel, int at, int lim);
-/* the columns ui_accel takes: a letter s has not got is put after it, (X) */
-int ui_accel_width(const char *s, int accel);
+/* where the accelerator is in s: the letter as written first, then either
+ * case; -1 when s has not got it (a text in another language) */
+int ui_accel_at(const char *s, int accel);
 /* [s], with an accelerator letter (or 0): 1 when pressed */
 int ui_button(int id, int x, int y, const char *s, int accel, int at);
 int ui_button_sole(int id, int x, int y, const char *s, int at);

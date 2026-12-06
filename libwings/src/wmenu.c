@@ -1525,6 +1525,17 @@ static void handleMenuEvents(WMEvent *ev, void *data)
 			activate(target, idx);
 		break;
 	case KeyPress:
+		/* Alt and a letter: the window's (its menu bar opens another menu
+		   in place of this one, as from the bar) */
+		if ((ev->state & (Mod1Mask | ControlMask)) == Mod1Mask && rootOf(m)->ownerTop &&
+		    !rootOf(m)->ownerTop->flags.dead && ev->keysym < 0x80) {
+			WMEvent copy = *ev;
+
+			copy.window = rootOf(m)->ownerTop;
+			copy.view = NULL;
+			WMHandleEvent(&copy);
+			break;
+		}
 		/* the keys go down the chain from its root, whichever menu got them */
 		target = rootOf(m);
 		while (target->openSub && target->openSub->highlighted >= 0)

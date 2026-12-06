@@ -14,6 +14,7 @@
 #define OSC_START 4096
 #define SB_START 1024	/* the first room of an unlimited scrollback, doubled as it fills */
 #define MAX_OSC (1u << 20)	/* the clipboard's base64: some 768 KiB of text */
+#define KEY_STACK 8	/* the kitty keyboard protocol: the flags kept for each screen */
 
 enum {
 	ST_GROUND,
@@ -54,6 +55,9 @@ struct VT {
 	char g[4];	/* designated charsets: 'B' ASCII, '0' DEC graphics */
 	int gl;	/* 0 = G0, 1 = G1 */
 	SavedCursor saved[2];	/* main, alternate */
+	/* the kitty keyboard protocol: a stack of flags (VT_KEYS_*) for each
+	   screen, main and alternate; the top is in force, none: 0 */
+	int keyFlags[2][KEY_STACK], nKeyFlags[2];
 
 	struct {
 		int insert, autowrap, origin, appCursor, appKeypad, cursorVisible;
@@ -291,6 +295,7 @@ void vt_reset(VT *vt)
 	vt->g[0] = vt->g[1] = vt->g[2] = vt->g[3] = 'B';
 	vt->gl = 0;
 	vt->promptPending = vt->prompted = vt->redrawing = 0;
+	vt->nKeyFlags[0] = vt->nKeyFlags[1] = 0;
 	resetTabs(vt);
 	if (vt->altActive) {
 		vt->screen = vt->mainScreen;
@@ -758,6 +763,13 @@ int vt_rows(VT *vt) { return vt->rows; }
 int vt_app_cursor(VT *vt) { return vt->m.appCursor; }
 int vt_app_keypad(VT *vt) { return vt->m.appKeypad; }
 int vt_alt_screen(VT *vt) { return vt->altActive; }
+
+int vt_key_flags(VT *vt)
+{
+	int s = vt->altActive != 0;
+
+	return vt->nKeyFlags[s] ? vt->keyFlags[s][vt->nKeyFlags[s] - 1] : 0;
+}
 int vt_bracketed_paste(VT *vt) { return vt->m.bracketed; }
 int vt_mouse_mode(VT *vt) { return vt->m.mouse; }
 int vt_mouse_sgr(VT *vt) { return vt->m.mouseSgr; }
@@ -1224,6 +1236,40 @@ static void deviceStatus(VT *vt)
 	}
 }
 
+/* CSI > flags u (pushed), CSI < n u (n popped), CSI = flags ; mode u (set,
+ * added, taken away), CSI ? u (asked): the kitty keyboard protocol */
+static void keyProtocol(VT *vt)
+{
+	int s = vt->altActive != 0, *n = &vt->nKeyFlags[s], *f = vt->keyFlags[s];
+	int flags = param(vt, 0, 0) & VT_KEYS_ALL, k, mode;
+	char buf[32];
+
+	switch (vt->priv) {
+	case '>':
+		if (*n == KEY_STACK) {	/* full: the oldest goes */
+			memmove(f, f + 1, sizeof(int) * (KEY_STACK - 1));
+			(*n)--;
+		}
+		f[(*n)++] = flags;
+		break;
+	case '<':
+		k = param(vt, 0, 1);
+		*n = k >= *n ? 0 : *n - k;
+		break;
+	case '=':
+		mode = param(vt, 1, 1);
+		if (*n == 0)
+			f[(*n)++] = 0;
+		k = f[*n - 1];
+		f[*n - 1] = mode == 1 ? flags : mode == 2 ? (k | flags) : mode == 3 ? (k & ~flags) : k;
+		break;
+	case '?':
+		snprintf(buf, sizeof(buf), "\033[?%du", vt_key_flags(vt));
+		reply(vt, buf);
+		break;
+	}
+}
+
 static void csiDispatch(VT *vt, char final)
 {
 	int n = param(vt, 0, 1), y;
@@ -1405,6 +1451,8 @@ static void csiDispatch(VT *vt, char final)
 	case 'u':
 		if (vt->priv == 0)
 			restoreCursor(vt);
+		else
+			keyProtocol(vt);
 		break;
 	default:
 		break;	/* t (window ops) and the rest: ignored */

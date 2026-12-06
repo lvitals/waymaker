@@ -388,6 +388,12 @@ extern const struct menu_item *const menus[MENU_COUNT];	/* each ended by a 0 tex
 extern const char *const menu_titles[MENU_BAR];
 extern const char menu_accels[MENU_BAR];
 extern const char menu_docs[MENU_BAR];	/* shown only with a document */
+/* the letter of menu m of the bar (Alt and it opens it): where it is in
+ * its title, -1 none; titles: those of the bar as shown (translated).
+ * Its own (menu_accels) if the title has it and no menu before took it,
+ * else the first letter of the title no menu before took: each menu its
+ * own letter ("Exibir" after "Editar": X); never one the title has not */
+int menu_bar_letter(const char *const *titles, int m);
 int menu_item_is_line(const struct menu_item *it);
 /* the commands not reached for so often, in a submenu of their menu
  * (made where its first item is), as the window groups them: the menus

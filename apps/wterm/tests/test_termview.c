@@ -98,6 +98,19 @@ static Bool waitFor(TermView *tv, int r, const char *text)
 	return False;
 }
 
+static void keyEvent(int type, unsigned keysym, const char *text, unsigned state)
+{
+	WMEvent ev;
+
+	memset(&ev, 0, sizeof(ev));
+	ev.type = type;
+	ev.keysym = keysym;
+	ev.state = state;
+	strcpy(ev.text, text);
+	WMHeadlessQueueEvent(WMScreenBackend(tScreen), &ev);
+	WMProcessEvents(tScreen, 0);
+}
+
 static void key(unsigned keysym, const char *text, unsigned state)
 {
 	WMEvent ev;
@@ -181,6 +194,26 @@ static void testKeys(void)
 	key(WK_Tab, "\t", ShiftMask);	/* ESC [ Z */
 	key('c', "\003", ControlMask);	/* ^C, raw */
 	CHECK(waitFor(tv, 0, " a 033 [ A 033 [ 1 ; 5 A 177 033 x 033 [ 1 5 ~ 033 [ Z 003"));
+	WMDestroyWidget(win);
+}
+
+/* the kitty keyboard protocol, once the program asks for it (flags 27:
+ * Esc, Alt, Ctrl told apart, the keys let go, all keys so, their text) */
+static void testKittyKeys(void)
+{
+	char *cmd[] = { "/bin/sh", "-c", "stty raw -echo; printf '\\033[>27u'; head -c 40 | tr '\\033' E", NULL };
+	TermView *tv = start(cmd, 80, 6);
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	WMProcessEvents(tScreen, 200);
+	keyEvent(KeyPress, WK_Alt_L, "", 0);		/* E[57443u */
+	keyEvent(KeyPress, 'x', "x", Mod1Mask);		/* E[120;3;120u */
+	keyEvent(KeyRelease, WK_Alt_L, "", Mod1Mask);	/* E[57443;3:3u */
+	keyEvent(KeyPress, WK_Escape, "", 0);		/* E[27u */
+	keyEvent(KeyPress, WK_Up, "", 0);		/* E[A, as without it */
+	CHECK(waitFor(tv, 0, "E[57443uE[120;3;120uE[57443;3:3uE[27uE[A"));
 	WMDestroyWidget(win);
 }
 
@@ -567,6 +600,7 @@ int main(void)
 	tOpenScreen();
 	RUN(testOutput);
 	RUN(testKeys);
+	RUN(testKittyKeys);
 	RUN(testPasteImage);
 	RUN(testHoverReports);
 	RUN(testScrollback);

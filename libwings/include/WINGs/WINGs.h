@@ -1496,6 +1496,8 @@ void WMSetMenuBarMenuEnabled(WMMenuBar *bar, int index, Bool flag);
 void WMOpenMenuBarMenu(WMMenuBar *bar, int index, Bool keyboard);
 int WMGetMenuBarOpenMenu(WMMenuBar *bar);	/* -1: none */
 /* Alt and a title's letter, F10: its menu opened, True; any other key, False */
+/* the window's KeyPress (True: taken), KeyRelease and FocusOut events: Alt
+ * held shows the letters of the titles */
 Bool WMMenuBarHandleKey(WMMenuBar *bar, WMEvent *event);
 
 /*

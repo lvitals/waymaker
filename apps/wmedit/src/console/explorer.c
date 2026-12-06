@@ -695,39 +695,39 @@ set_project(int r)
 
 /* --- the menu (the right button, Shift+F10) ------------------------------ */
 
-/* as the window's side bar has it */
+/* as the window's side bar has it: no letters (a letter typed: the next
+ * item that starts with it), the shortcuts at the right */
 enum { C_OPEN, C_S0, C_NEWFILE, C_NEWDIR, C_S1, C_CUT, C_COPY, C_PASTE, C_S2, C_COPYPATH, C_COPYREL, C_S3,
 	C_RENAME, C_COPYTO, C_MOVETO, C_TRASH, C_DELETE, C_S4, C_PROJECT, C_REVEAL, C_COLLAPSE, C_HIDDEN,
 	C_RIGHT, C_S5, C_PROPS, C_COUNT };
 static const struct {
 	const char *text, *keys;
-	char accel;
 } cm_items[C_COUNT] = {
-	{ N_("Open"), "Enter", 'O' },
-	{ "-", "", 0 },
-	{ N_("New File..."), "", 'F' },
-	{ N_("New Folder..."), "", 'N' },
-	{ "-", "", 0 },
-	{ N_("Cut"), "Ctrl+X", 'T' },
-	{ N_("Copy"), "Ctrl+C", 'C' },
-	{ N_("Paste"), "Ctrl+V", 'P' },
-	{ "-", "", 0 },
-	{ N_("Copy Path"), "", 'A' },
-	{ N_("Copy Relative Path"), "", 'V' },
-	{ "-", "", 0 },
-	{ N_("Rename..."), "F2", 'R' },
-	{ N_("Copy To..."), "", 'Y' },
-	{ N_("Move To..."), "", 'M' },
-	{ N_("Move to Trash"), "Del", 'H' },
-	{ N_("Delete Permanently"), "Shift+Del", 'E' },
-	{ "-", "", 0 },
-	{ N_("Set as Project Folder"), "", 'S' },
-	{ N_("Reveal Active File"), "", 0 },
-	{ N_("Collapse All"), "", 'L' },
-	{ N_("Show Hidden Files"), "", 'W' },
-	{ N_("Explorer at the Right"), "", 'G' },
-	{ "-", "", 0 },
-	{ N_("Properties"), "Alt+Enter", 'I' },
+	{ N_("Open"), "Enter" },
+	{ "-", "" },
+	{ N_("New File..."), "" },
+	{ N_("New Folder..."), "" },
+	{ "-", "" },
+	{ N_("Cut"), "Ctrl+X" },
+	{ N_("Copy"), "Ctrl+C" },
+	{ N_("Paste"), "Ctrl+V" },
+	{ "-", "" },
+	{ N_("Copy Path"), "" },
+	{ N_("Copy Relative Path"), "" },
+	{ "-", "" },
+	{ N_("Rename..."), "F2" },
+	{ N_("Copy To..."), "" },
+	{ N_("Move To..."), "" },
+	{ N_("Move to Trash"), "Del" },
+	{ N_("Delete Permanently"), "Shift+Del" },
+	{ "-", "" },
+	{ N_("Set as Project Folder"), "" },
+	{ N_("Reveal Active File"), "" },
+	{ N_("Collapse All"), "" },
+	{ N_("Show Hidden Files"), "" },
+	{ N_("Explorer at the Right"), "" },
+	{ "-", "" },
+	{ N_("Properties"), "Alt+Enter" },
 };
 
 /* the items checked: on now */
@@ -806,8 +806,8 @@ cm_box(int *x, int *y, int *x2, int *y2, int *kx)
 	int i, tw = 0, kw = 0, w;
 
 	for(i = 0; i < C_COUNT; i++) {
-		if(ui_accel_width(_(cm_items[i].text), cm_items[i].accel) > tw)
-			tw = ui_accel_width(_(cm_items[i].text), cm_items[i].accel);
+		if(utf8_width(_(cm_items[i].text)) > tw)
+			tw = utf8_width(_(cm_items[i].text));
 		if(utf8_width(cm_items[i].keys) > kw)
 			kw = utf8_width(cm_items[i].keys);
 	}
@@ -915,11 +915,13 @@ cm_input(void)
 		cm_do(cmsel);
 		return;
 	}
-	for(i = 0; i < C_COUNT; i++)
-		if(cm_usable(i) && cm_items[i].accel && !(k & (K_CTRL | K_ALT)) &&
-		    (K_CODE(k) & ~0x20) == cm_items[i].accel) {
-			cm_do(i);
-			return;
+	if(!(k & (K_CTRL | K_ALT)) && K_CODE(k) > ' ' && K_CODE(k) < 0x80)
+		for(d = 1; d <= C_COUNT; d++) {	/* the next that starts with it */
+			i = (cmsel + d) % C_COUNT;
+			if(cm_usable(i) && (((unsigned char)_(cm_items[i].text)[0]) | 0x20) == (K_CODE(k) | 0x20)) {
+				cmsel = i;
+				return;
+			}
 		}
 }
 
@@ -942,8 +944,8 @@ cm_draw(void)
 		scr_fill(x + 1, y + 1 + i, x2 - 1, y + 1 + i, ' ', a);
 		if(cm_checked(i))
 			scr_put(x + 1, y + 1 + i, G_CHECKED, a);
-		ui_accel(x + 3, y + 1 + i, _(cm_items[i].text), cm_items[i].accel, a, kx - 1);
-		scr_text(kx, y + 1 + i, cm_items[i].keys, a, x2);
+		scr_text(x + 3, y + 1 + i, _(cm_items[i].text), a, kx - 1);
+		scr_text(x2 - 1 - utf8_width(cm_items[i].keys), y + 1 + i, cm_items[i].keys, a, x2);
 	}
 }
 

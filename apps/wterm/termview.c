@@ -1226,6 +1226,128 @@ static int modParam(unsigned state)
 	return m;
 }
 
+/*
+ * The kitty keyboard protocol, as far as a program asks for it (CSI > flags
+ * u, vt.c): CSI code ; modifiers:event ; text u for the keys it encodes so,
+ * CSI 1 ; modifiers:event A... and CSI n ; modifiers:event ~ for the others;
+ * modifiers 1 + Shift 1, Alt 2, Ctrl 4, Super 8; event 1 pressed (left
+ * out), 3 let go. With VT_KEYS_ESCAPES every key is told so, the modifier
+ * keys too (Alt alone: a menu bar shows its letters). False: the key is
+ * sent as without it.
+ */
+static int kittyMods(unsigned state)
+{
+	return modParam(state) + ((state & Mod4Mask) ? 8 : 0);
+}
+
+/* a modifier key: its code in the protocol, 0 none */
+static unsigned modifierCode(unsigned ks)
+{
+	switch (ks) {
+	case WK_Shift_L: return 57441;
+	case WK_Control_L: return 57442;
+	case WK_Alt_L: return 57443;
+	case WK_Super_L: return 57444;
+	case WK_Shift_R: return 57447;
+	case WK_Control_R: return 57448;
+	case WK_Alt_R: return 57449;
+	case WK_Super_L + 1: return 57450;	/* Super_R */
+	case 0xffe5: return 57358;		/* Caps_Lock */
+	}
+	return 0;
+}
+
+/* the final letter of a key told as CSI 1 ; m X, or its number as CSI n ; m ~ */
+static Bool functionalKey(unsigned ks, char *letter, int *tilde)
+{
+	static const struct { unsigned ks; char letter; int tilde; } keys[] = {
+		{ WK_Up, 'A', 0 }, { WK_KP_Up, 'A', 0 }, { WK_Down, 'B', 0 }, { WK_KP_Down, 'B', 0 },
+		{ WK_Right, 'C', 0 }, { WK_KP_Right, 'C', 0 }, { WK_Left, 'D', 0 }, { WK_KP_Left, 'D', 0 },
+		{ WK_Home, 'H', 0 }, { WK_KP_Home, 'H', 0 }, { WK_End, 'F', 0 }, { WK_KP_End, 'F', 0 },
+		{ WK_F1, 'P', 0 }, { WK_F1 + 1, 'Q', 0 }, { WK_F1 + 2, 'R', 0 }, { WK_F1 + 3, 'S', 0 },
+		{ WK_Insert, 0, 2 }, { WK_Delete, 0, 3 }, { WK_KP_Delete, 0, 3 },
+		{ WK_Page_Up, 0, 5 }, { WK_KP_Page_Up, 0, 5 }, { WK_Page_Down, 0, 6 }, { WK_KP_Page_Down, 0, 6 },
+		{ WK_F1 + 4, 0, 15 }, { WK_F1 + 5, 0, 17 }, { WK_F1 + 6, 0, 18 }, { WK_F1 + 7, 0, 19 },
+		{ WK_F1 + 8, 0, 20 }, { WK_F1 + 9, 0, 21 }, { WK_F1 + 10, 0, 23 }, { WK_F1 + 11, 0, 24 },
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+		if (keys[i].ks == ks) {
+			*letter = keys[i].letter;
+			*tilde = keys[i].tilde;
+			return True;
+		}
+	return False;
+}
+
+static Bool kittyKey(TermView *tv, unsigned ks, unsigned state, const char *text, Bool release)
+{
+	int flags = vt_key_flags(tv->vt), mods = kittyMods(state), tilde = 0, n;
+	Bool all = (flags & VT_KEYS_ESCAPES) != 0;
+	unsigned code = 0, cp;
+	char buf[96], letter = 0, ev[8] = "";
+
+	if (flags == 0 || (release && !(flags & VT_KEYS_EVENTS)))
+		return False;
+	if (release)
+		strcpy(ev, ":3");
+	if ((code = modifierCode(ks)) != 0) {
+		if (!all)
+			return False;
+	} else if (functionalKey(ks, &letter, &tilde)) {
+		if (!release)
+			return False;	/* pressed: as without it (CSI 1 ; m A, CSI n ; m ~) */
+		if (letter)
+			snprintf(buf, sizeof(buf), "\033[1;%d%s%c", mods, ev, letter);
+		else
+			snprintf(buf, sizeof(buf), "\033[%d;%d%s~", tilde, mods, ev);
+		ptyWriteStr(tv, buf);
+		return True;
+	} else if (ks == WK_Return || ks == WK_KP_Enter || ks == WK_Tab || ks == WK_ISO_Left_Tab ||
+		   ks == WK_BackSpace) {
+		if (!all)
+			return False;
+		code = ks == WK_BackSpace ? 127 : ks == WK_Tab || ks == WK_ISO_Left_Tab ? 9 : 13;
+	} else if (ks == WK_Escape) {
+		if (release && !all)
+			return False;
+		code = 27;
+	} else {
+		/* a key of text: its character (a letter in small) */
+		if (ks < 0x80)
+			code = ks >= 'A' && ks <= 'Z' ? ks + 32 : ks;
+		else if (text && text[0] && (unsigned char)text[0] >= 0x20 &&
+			 wutf8_decode(text, strlen(text), &cp) > 0)
+			code = cp;
+		else
+			return False;
+		if (!all && (release || !(state & (ControlMask | Mod1Mask))))
+			return False;	/* only Alt and Ctrl with it need telling apart */
+	}
+	if (mods == 1 && !release)
+		n = snprintf(buf, sizeof(buf), "\033[%u", code);
+	else
+		n = snprintf(buf, sizeof(buf), "\033[%u;%d%s", code, mods, ev);
+	/* its text, as code points */
+	if ((flags & VT_KEYS_TEXT) && !release && text && (unsigned char)text[0] >= 0x20 &&
+	    !(state & ControlMask) && n < (int)sizeof(buf) - 20) {
+		const char *p = text;
+		int k, first = 1;
+
+		if (mods == 1)
+			n += snprintf(buf + n, sizeof(buf) - (size_t)n, ";1");
+		while (*p && (k = wutf8_decode(p, strlen(p), &cp)) > 0 && n < (int)sizeof(buf) - 12) {
+			n += snprintf(buf + n, sizeof(buf) - (size_t)n, "%c%u", first ? ';' : ':', cp);
+			first = 0;
+			p += k;
+		}
+	}
+	snprintf(buf + n, sizeof(buf) - (size_t)n, "u");
+	ptyWriteStr(tv, buf);
+	return True;
+}
+
 static Bool specialKey(TermView *tv, unsigned keysym, unsigned state)
 {
 	char buf[32];
@@ -1443,12 +1565,18 @@ static void handleKey(WMEvent *ev, void *data)
 	unsigned ks = ev->keysym, st = ev->state;
 	Bool ctrl = (st & ControlMask) != 0, alt = (st & Mod1Mask) != 0;
 
+	if (ev->type == KeyRelease) {	/* told only if a program asked for it */
+		kittyKey(tv, ks, st, NULL, True);
+		return;
+	}
 	if (ev->type != KeyPress)
 		return;
 	if (ks == WK_Shift_L || ks == WK_Shift_R || ks == WK_Control_L || ks == WK_Control_R ||
 	    ks == WK_Alt_L || ks == WK_Alt_R || ks == WK_Super_L || ks == 0xffe5 /* Caps_Lock */ ||
-	    ks == 0xfe03 /* ISO_Level3_Shift */)
+	    ks == 0xfe03 /* ISO_Level3_Shift */) {
+		kittyKey(tv, ks, st, NULL, False);
 		return;
+	}
 
 	/* the configurable bindings (keyCopy, keyZoomIn...) come first */
 	{
@@ -1462,6 +1590,10 @@ static void handleKey(WMEvent *ev, void *data)
 
 	if (tv->cfg.scrollTtyKeypress)
 		scrollView(tv, 0);
+	if (kittyKey(tv, ks, st, ev->text, False)) {
+		vt_user_input(tv->vt);
+		return;
+	}
 	if (specialKey(tv, ks, st))
 		return;
 
@@ -2047,7 +2179,7 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	WMSetWidgetCursor(tv, WCText);
 	WMMapView(tv->textView);
 	makeScroller(tv);
-	WMCreateEventHandler(tv->view, KeyPressMask, handleKey, tv);
+	WMCreateEventHandler(tv->view, KeyPressMask | KeyReleaseMask, handleKey, tv);
 	WMCreateEventHandler(tv->view, FocusChangeMask, handleFocus, tv);
 	WMCreateEventHandler(tv->view, StructureNotifyMask, handleDestroy, tv);
 	WMCreateEventHandler(tv->textView, ButtonPressMask | ButtonReleaseMask | ButtonMotionMask | PointerMotionMask,

@@ -487,7 +487,7 @@ picker_trash(const char *path)
 static int
 manage_width(void)
 {
-	return ui_accel_width(_("New Folder"), 'N') + 2 + 2 + utf8_width(_("Trash (Del)")) + 2;
+	return utf8_width(_("New Folder")) + 2 + 2 + utf8_width(_("Trash (Del)")) + 2;
 }
 
 /* the two buttons, from x on row y, if they fit up to right (the last cell
@@ -495,7 +495,7 @@ manage_width(void)
 static void
 manage_buttons(int x, int right, int y, int at)
 {
-	int wn = ui_accel_width(_("New Folder"), 'N') + 2;
+	int wn = utf8_width(_("New Folder")) + 2;
 
 	if(x + manage_width() - 1 > right)
 		return;
