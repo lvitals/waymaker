@@ -856,6 +856,20 @@ bool touch_hold_drag(struct touch_hold *hold, int dx, int dy);
 void touch_script(int id, int what, double lx, double ly, uint32_t time);
 
 /* --- osk.c: the virtual keyboard --- */
+/* imrelay.c: input methods (input-method-v2) for the text fields (text-input-v3, kept by osk.c) */
+struct wlr_text_input_v3;
+struct wlr_keyboard_key_event;
+struct wlr_keyboard_modifiers;
+void imrelay_init(struct wm_server *server);
+void imrelay_finish(void);
+void imrelay_text_input_enable(struct wlr_text_input_v3 *t);
+void imrelay_text_input_commit(struct wlr_text_input_v3 *t);
+void imrelay_text_input_disable(struct wlr_text_input_v3 *t);
+void imrelay_focus(struct wlr_surface *surface);
+/* a key or the modifiers of a keyboard taken by the input method grabbing the keyboard: true */
+bool imrelay_key(struct wlr_keyboard *kb, struct wlr_keyboard_key_event *event);
+bool imrelay_modifiers(struct wlr_keyboard *kb, struct wlr_keyboard_modifiers *modifiers);
+
 void osk_init(struct wm_server *server);
 void osk_finish(void);
 void osk_apply(void);

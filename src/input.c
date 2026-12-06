@@ -257,6 +257,8 @@ static void send_modifiers(struct wm_keyboard *keyboard)
 			m.latched &= ~(1u << logo);
 		}
 	}
+	if (imrelay_modifiers(kb, &m))
+		return;
 	wlr_seat_set_keyboard(keyboard->server->seat, kb);
 	wlr_seat_keyboard_notify_modifiers(keyboard->server->seat, &m);
 }
@@ -462,6 +464,8 @@ static void keyboard_key(struct wl_listener *listener, void *data)
 					  mediakeys_press(server, keyboard->wlr_keyboard, keycode, syms[i]) || handled;
 		}
 	}
+	if (!handled && imrelay_key(keyboard->wlr_keyboard, event))
+		handled = true;	/* an input method grabs the keyboard: it gives back what it does not take */
 	if (!handled) {
 		wlr_seat_set_keyboard(server->seat, keyboard->wlr_keyboard);
 		wlr_seat_keyboard_notify_key(server->seat, event->time_msec, event->keycode, event->state);

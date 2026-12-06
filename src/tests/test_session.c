@@ -141,6 +141,70 @@ static void removePlainHome(void)
 	"echo ---\n" \
 	"windows\n"
 
+/* what a file holds, its first line (the end of line cut); "" when none */
+static const char *fileText(const char *path)
+{
+	static char buf[256];
+	FILE *fp = fopen(path, "r");
+
+	buf[0] = 0;
+	if (fp) {
+		if (fgets(buf, sizeof(buf), fp) == NULL)
+			buf[0] = 0;
+		fclose(fp);
+	}
+	buf[strcspn(buf, "\n")] = 0;
+	return buf;
+}
+
+/*
+ * An input method (tests/imclient) writes into the terminal's text field:
+ * the bytes of "日本" reach the program. With the keyboard grabbed the key
+ * goes to it, not to the program. A second one is told it is unavailable.
+ */
+static void testInputMethod(void)
+{
+	char script[2048], got[64], ims[64];
+
+	snprintf(got, sizeof(got), "/tmp/waymaker-test-im-%ld", (long)getpid());
+	snprintf(ims, sizeof(ims), "/tmp/waymaker-test-ims-%ld", (long)getpid());
+	snprintf(script, sizeof(script),
+		 "spawn ../apps/wterm/wterm -e sh -c 'stty raw -echo; head -c 6 | od -An -tx1 | tr -d \" \\n\" > %s'\n"
+		 "wait 1500\n"
+		 "spawn ./tests/imclient '\xe6\x97\xa5\xe6\x9c\xac' > %s\n"
+		 "wait 300\n"
+		 "spawn ./tests/imclient x >> %s\n"
+		 "wait 1500\n", got, ims, ims);
+	CHECK_INT(run(script), 0);
+	CHECK_STR(fileText(got), "e697a5e69cac");
+	{
+		FILE *fp = fopen(ims, "r");
+		char a[32] = "", b[32] = "";
+
+		if (fp) {
+			if (fgets(a, sizeof(a), fp) == NULL || fgets(b, sizeof(b), fp) == NULL)
+				b[0] = 0;
+			fclose(fp);
+		}
+		CHECK_STR(a, "written\n");
+		CHECK_STR(b, "unavailable\n");
+	}
+	unlink(got);
+	unlink(ims);
+	/* the keyboard grabbed: the key typed is the input method's, only its text reaches the program */
+	snprintf(script, sizeof(script),
+		 "spawn ../apps/wterm/wterm -e sh -c 'stty raw -echo; head -c 6 | od -An -tx1 | tr -d \" \\n\" > %s'\n"
+		 "wait 1500\n"
+		 "spawn ./tests/imclient '\xe6\x97\xa5\xe6\x9c\xac' grab > %s\n"
+		 "wait 500\n"
+		 "key a\n"
+		 "wait 1000\n", got, ims);
+	CHECK_INT(run(script), 0);
+	CHECK_STR(fileText(got), "e697a5e69cac");
+	unlink(got);
+	unlink(ims);
+}
+
 static void testAltTab(void)
 {
 	CHECK_INT(run(TWO_TERMINALS
@@ -1290,6 +1354,7 @@ int main(void)
 	/* the menus at the places the clicks below know: the built-in fonts, whatever is installed */
 	setenv("WINGS_FONTS", "builtin", 1);
 	makePlainHome();
+	RUN(testInputMethod);
 	RUN(testAltTab);
 	RUN(testGreeter);
 	RUN(testModDrag);

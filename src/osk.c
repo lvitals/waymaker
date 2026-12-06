@@ -528,6 +528,7 @@ static void field_enable(struct wl_listener *listener, void *data)
 
 	(void)data;
 	osk.field = in;
+	imrelay_text_input_enable(in->input);
 	if (osk.server->cursor) {
 		osk.tapX = osk.server->cursor->x;
 		osk.tapY = osk.server->cursor->y;
@@ -542,6 +543,7 @@ static void field_commit(struct wl_listener *listener, void *data)
 	struct wlr_box caret;
 
 	(void)data;
+	imrelay_text_input_commit(in->input);
 	/* Smart, not dragged: the text moved under the keyboard, it goes to the other side */
 	if (osk.field != in || !osk.shown || osk.moved || osk.animating || !caret_box(&caret) ||
 	    strcasecmp(defaults_string("VirtualKeyboardPosition", "Smart"), "Smart") != 0)
@@ -557,6 +559,7 @@ static void field_disable(struct wl_listener *listener, void *data)
 	struct osk_input *in = wl_container_of(listener, in, disable);
 
 	(void)data;
+	imrelay_text_input_disable(in->input);
 	if (osk.field != in)
 		return;
 	osk.field = NULL;
@@ -569,6 +572,7 @@ static void field_destroy(struct wl_listener *listener, void *data)
 	struct osk_input *in = wl_container_of(listener, in, destroy);
 
 	(void)data;
+	imrelay_text_input_disable(in->input);
 	if (osk.field == in) {
 		osk.field = NULL;
 		if (osk.shown && osk.terminal == NULL)
@@ -626,6 +630,7 @@ static void focus_change(struct wl_listener *listener, void *data)
 	struct wlr_seat_keyboard_focus_change_event *event = data;
 
 	(void)listener;
+	imrelay_focus(event->new_surface);
 	focus_inputs(event->new_surface);
 }
 

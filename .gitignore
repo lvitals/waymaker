@@ -8,6 +8,7 @@ src/waymaker
 src/tests/test_frames
 src/tests/test_session
 src/tests/wlglobals
+src/tests/imclient
 src/catalog.c
 
 # terminal

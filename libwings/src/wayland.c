@@ -1402,7 +1402,7 @@ static void textInputHandler(void *data, uint32_t id, unsigned opcode, WLArgs *a
 	WaylandBackend *wb = data;
 
 	(void)id;
-	if (opcode == 3) {	/* preedit_string(text, cursor_begin, cursor_end) */
+	if (opcode == 2) {	/* preedit_string(text, cursor_begin, cursor_end) */
 		const char *t = wl_arg_string(args);
 
 		wfree(wb->preedit);
@@ -1411,16 +1411,16 @@ static void textInputHandler(void *data, uint32_t id, unsigned opcode, WLArgs *a
 		wb->preeditEnd = wl_arg_int(args);
 		return;
 	}
-	if (opcode == 4) {	/* commit_string(text) */
+	if (opcode == 3) {	/* commit_string(text) */
 		const char *t = wl_arg_string(args);
 
 		wfree(wb->commitText);
 		wb->commitText = t ? wstrdup(t) : NULL;
 		return;
 	}
-	if (opcode == 5)	/* delete_surrounding_text: no surrounding text is ever told */
+	if (opcode == 4)	/* delete_surrounding_text: no surrounding text is ever told */
 		return;
-	if (opcode == 6) {	/* done(serial): the text written, then the one composed (or none) */
+	if (opcode == 5) {	/* done(serial): the text written, then the one composed (or none) */
 		char *commit = wb->commitText, *pre = wb->preedit;
 
 		wb->commitText = wb->preedit = NULL;

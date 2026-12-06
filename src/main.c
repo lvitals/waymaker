@@ -1070,6 +1070,7 @@ int main(int argc, char **argv)
 	defaults_init(&server);
 	touch_init(&server);	/* touchscreens and the touchpad's gestures (after the cursor) */
 	osk_init(&server);	/* the virtual keyboard (after the seat and the preferences) */
+	imrelay_init(&server);	/* input methods for the text fields osk.c keeps */
 	input_apply_mouse(&server);	/* ModifierKey from the start */
 	workspace_init(&server);
 	winmenu_init(&server);
@@ -1219,6 +1220,7 @@ int main(int argc, char **argv)
 	wl_list_remove(&server.start_drag.link);
 	xwayland_finish(&server);	/* its windows go before the scene */
 	touch_finish();
+	imrelay_finish();
 	osk_finish();
 	powerkey_finish();
 	lid_finish();

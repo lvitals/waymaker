@@ -222,9 +222,8 @@ tests/        test_vt.c, test_termview.c
   characters take two cells but show a replacement box.
 - No tabs or splits: one terminal a window (the window manager places
   them).
-- An input method reaches the terminal only through a compositor that
-  relays one (input-method-v2 to text-input-v3); Waymaker's own does not
-  yet: its text-input-v3 serves its virtual keyboard.
+- An input method reaches the terminal through a compositor that relays
+  one (input-method-v2 to text-input-v3), as Waymaker's does.
 - The kitty graphics protocol: no Unicode placeholders, no animation, no
   deleting by cell, column, row or z-index, no shared memory transmission.
 - No Perl extensions, no daemon mode.
