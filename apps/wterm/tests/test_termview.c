@@ -817,6 +817,40 @@ static Bool selectionIs(const char *want)
 	return same;
 }
 
+/* a selection is of its text: it goes up with it as lines are written below, and its
+ * highlight goes once the text is gone; what was copied stays */
+static void testSelectionFollowsText(void)
+{
+	char *cmd[] = { "/bin/sh", "-c",
+			"echo aaa; echo bbb; read x; echo 1; echo 2; echo 3; read x; printf '\\033[3J'; sleep 5", NULL };
+	TermView *tv = start(cmd, 20, 4);
+	int cw, ch;
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	CHECK(waitFor(tv, 1, "bbb"));
+	TVCellSize(tv, &cw, &ch);
+	button(ButtonPress, 22 + cw / 2, 2 + ch + ch / 2, 0);	/* past the scroll bar on the left */
+	motionState(22 + 2 * cw + cw / 2, 2 + ch + ch / 2, Button1Mask);
+	button(ButtonRelease, 22 + 2 * cw + cw / 2, 2 + ch + ch / 2, Button1Mask);
+	CHECK(TVCellSelected(tv, 1, 0) && TVCellSelected(tv, 1, 2));
+	CHECK(selectionIs("bbb"));
+	key(WK_Return, "\r", 0);
+	CHECK(waitFor(tv, 2, "3"));	/* aaa, bbb and the empty row gone up: bbb on row -2 */
+	CHECK_STR(rowText(tv, -2), "bbb");
+	CHECK(TVCellSelected(tv, -2, 0) && TVCellSelected(tv, -2, 2));
+	CHECK(!TVCellSelected(tv, 1, 0));
+	/* the scrollback erased: no text, no highlight */
+	key(WK_Return, "\r", 0);
+	for (cw = 0; cw < 300 && vt_scrollback_count(TVTerminal(tv)) > 0; cw++)
+		WMProcessEvents(tScreen, 10);
+	CHECK_INT(vt_scrollback_count(TVTerminal(tv)), 0);
+	CHECK(!TVCellSelected(tv, -2, 0) && !TVCellSelected(tv, 1, 0));
+	CHECK(selectionIs("bbb"));
+	WMDestroyWidget(win);
+}
+
 /* Ctrl+Shift+F: found as typed, up from the bottom, across a wrap, any case; Escape closes */
 static void testFind(void)
 {
@@ -1101,6 +1135,7 @@ int main(void)
 	RUN(testLinks);
 	RUN(testOpenLink);
 	RUN(testFind);
+	RUN(testSelectionFollowsText);
 	RUN(testShellMarks);
 	RUN(testInputMethod);
 	RUN(testKittyFormats);

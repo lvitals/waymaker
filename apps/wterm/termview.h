@@ -77,6 +77,8 @@ void TVCellSize(TermView *tv, int *width, int *height);
  * file, mailto). A new string, NULL if none.
  */
 char *TVLinkAtCell(TermView *tv, int row, int col);
+/* the cell (a row of vt_line(), not of the view) highlighted by the selection */
+Bool TVCellSelected(TermView *tv, int row, int col);
 /* zooming: the pixel size of the font; the widget keeps its size, the cells change */
 void TVSetFontSize(TermView *tv, int pixelSize);
 int TVFontSize(TermView *tv);

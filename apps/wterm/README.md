@@ -151,6 +151,11 @@ The title bar buttons are shared by every libwings application; see
 | scroll back | Shift+Page Up/Down, Shift+Up/Down, wheel (Shift: a page, Ctrl: a line), the scroller |
 | zoom in / out / back to the default | Ctrl+plus (or Ctrl+=), Ctrl+minus, Ctrl+0 (keypad keys too) |
 
+A selection is of its text, not of a place: as lines are written below
+it goes up with them, into the scrollback, and its highlight goes once
+the text is gone (past the top of the scrollback, written over, erased).
+What was copied stays to be pasted.
+
 Programs that ask for the mouse (modes 9, 1000, 1002, 1003 with motion
 without buttons once per cell, so menus of cedit or mc follow the pointer,
 and SGR 1006)

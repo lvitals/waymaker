@@ -128,6 +128,9 @@ int vt_rows(VT *vt);
 /* row 0..rows-1 of the screen; negative rows reach into the scrollback */
 VTLine *vt_line(VT *vt, int row);
 int vt_scrollback_count(VT *vt);	/* lines available above the screen */
+/* lines that went up from the top of the main screen since it began (into the scrollback, or
+ * gone when it is full): what moved the rows of a text kept by its row number */
+unsigned long vt_lines_scrolled(VT *vt);
 void vt_cursor(VT *vt, int *x, int *y, int *visible);
 
 /* modes the view needs */

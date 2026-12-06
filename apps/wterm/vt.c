@@ -75,6 +75,7 @@ struct VT {
 
 	VTLine *sb;	/* scrollback ring */
 	int sbCap, sbCount, sbHead;
+	unsigned long scrolled;	/* lines gone up from the top of the main screen, ever */
 	int sbUnlimited;	/* grows instead of dropping its oldest line (sbHead stays 0) */
 
 	int x, y, wrapNext;
@@ -322,8 +323,10 @@ static void scrollUp(VT *vt, int top, int bottom, int n)
 		VTLine tmp;
 		int k;
 
-		if (!vt->altActive && top == 0)
+		if (!vt->altActive && top == 0) {
 			pushScrollback(vt, &vt->screen[top]);
+			vt->scrolled++;
+		}
 		tmp = vt->screen[top];
 		for (k = top; k < bottom; k++)
 			vt->screen[k] = vt->screen[k + 1];
@@ -913,6 +916,11 @@ const char *vt_title(VT *vt) { return vt->title; }
 int vt_scrollback_count(VT *vt)
 {
 	return vt->altActive ? 0 : vt->sbCount;
+}
+
+unsigned long vt_lines_scrolled(VT *vt)
+{
+	return vt->scrolled;
 }
 
 VTLine *vt_line(VT *vt, int row)

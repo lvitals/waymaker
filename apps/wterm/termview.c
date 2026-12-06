@@ -1017,6 +1017,39 @@ static void ownSelection(TermView *tv)
 		WMCreateSelectionHandler(tv->view, WMSelectionPrimary, &selectionProcs, tv);
 }
 
+/*
+ * The selection is of a text, not of a place: the rows moved up by the
+ * lines the screen scrolled, and the highlight taken off once its text is
+ * gone (past the top of the scrollback) or no longer the one selected
+ * (written over, erased, a resize that cut it otherwise). What was copied
+ * stays to be pasted.
+ */
+static void followSelection(TermView *tv, unsigned long scrolled, Bool reflowed)
+{
+	char *now;
+
+	if (!tv->hasSelection)
+		return;
+	tv->selAnchorRow -= (int)scrolled;
+	tv->selRow -= (int)scrolled;
+	if (tv->selecting)	/* still being made: the pointer's row follows when it moves */
+		return;
+	if (tv->selAnchorRow < -vt_scrollback_count(tv->vt)) {
+		tv->hasSelection = False;
+		redrawAll(tv);
+		return;
+	}
+	/* in the scrollback before as now: its text did not change (a reflow moves it all) */
+	if (tv->selectionText == NULL || (!reflowed && tv->selRow + (int)scrolled < 0))
+		return;
+	now = selectionString(tv);
+	if (strcmp(now, tv->selectionText) != 0) {
+		tv->hasSelection = False;
+		redrawAll(tv);
+	}
+	wfree(now);
+}
+
 static void pasteText(TermView *tv, char *s)
 {
 	size_t i;
@@ -1314,6 +1347,11 @@ static Bool linkAtPoint(TermView *tv, int x, int y, char **uri, unsigned *link, 
 		return False;
 	cellAt(tv, x, y, &row, &col);
 	return linkAtCell(tv, row, col, uri, link, r0, c0, r1, c1);
+}
+
+Bool TVCellSelected(TermView *tv, int row, int col)
+{
+	return selected(tv, row, col);
 }
 
 char *TVLinkAtCell(TermView *tv, int row, int col)
@@ -3046,19 +3084,22 @@ static void ptyInput(int fd, int mask, void *data)
 	}
 	{
 		int before = vt_scrollback_count(tv->vt), wasAlt = vt_alt_screen(tv->vt);
+		unsigned long scrolled = vt_lines_scrolled(tv->vt);
 
 		vt_write(tv->vt, buf, (size_t)n);
+		scrolled = vt_lines_scrolled(tv->vt) - scrolled;
 		if (tv->viewOffset > 0) {
 			if (tv->cfg.scrollTtyOutput) {
 				tv->viewOffset = 0;
 				vt_mark_all_dirty(tv->vt);
 			} else {
-				/* stay on the same text while new lines arrive */
-				tv->viewOffset += vt_scrollback_count(tv->vt) - before;
+				/* stay on the same text while new lines arrive (a full scrollback too) */
+				tv->viewOffset += (int)scrolled;
 				if (tv->viewOffset > vt_scrollback_count(tv->vt))
 					tv->viewOffset = vt_scrollback_count(tv->vt);
 			}
 		}
+		followSelection(tv, scrolled, False);
 		if (vt_scrollback_count(tv->vt) != before || vt_alt_screen(tv->vt) != wasAlt)
 			updateScroller(tv);
 	}
@@ -3205,6 +3246,7 @@ static void layout(TermView *tv)
 		vt_resize(tv->vt, cols, rows);
 		if (tv->viewOffset > vt_scrollback_count(tv->vt))
 			tv->viewOffset = vt_scrollback_count(tv->vt);
+		followSelection(tv, 0, True);
 		updateScroller(tv);
 	}
 	/* the cells, or only their pixels (a zoom that keeps the cells): told to the program */
