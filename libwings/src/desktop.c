@@ -779,18 +779,22 @@ char **WMDesktopEntryCommand(WMDesktopEntry *e, char *const *files, int nfiles)
 	return out;
 }
 
-static char *launcherOverrides;
+/* the directory of the launchers, as the programs started inherit it */
+#define OVERRIDES_ENV "WINGS_LAUNCHER_OVERRIDES"
 
 /*
  * A directory of programs that stand in for others of the same name, even
  * when a .desktop file names them by their full path (Exec=/usr/lib/firefox/firefox):
  * a compositor nested in another desktop starts browsers with a profile of
- * their own this way. NULL: none.
+ * their own this way. NULL: none. Kept in the environment: the programs
+ * started from here (a terminal opening a link, a file manager) use it too.
  */
 void WMSetLauncherOverrides(const char *dir)
 {
-	wfree(launcherOverrides);
-	launcherOverrides = dir ? wstrdup(dir) : NULL;
+	if (dir)
+		setenv(OVERRIDES_ENV, dir, 1);
+	else
+		unsetenv(OVERRIDES_ENV);
 }
 
 static char *(*launchToken)(void *data);
@@ -929,9 +933,9 @@ pid_t WMLaunchDesktopEntry(WMDesktopEntry *e, char *const *files, int nfiles)
 		WMFreeStringList(argv);
 		return -1;
 	}
-	if (launcherOverrides) {
+	if (getenv(OVERRIDES_ENV) && *getenv(OVERRIDES_ENV)) {
 		const char *base = strrchr(argv[0], '/') ? strrchr(argv[0], '/') + 1 : argv[0];
-		char *stand = wstrprintf("%s/%s", launcherOverrides, base);
+		char *stand = wstrprintf("%s/%s", getenv(OVERRIDES_ENV), base);
 
 		if (access(stand, X_OK) == 0) {
 			wfree(argv[0]);

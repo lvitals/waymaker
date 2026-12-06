@@ -707,9 +707,23 @@ void W_SetViewBackgroundPixmap(W_View *view, WMPixmap *pix)
 	W_InvalidateView(view);
 }
 
+/* shown at once when the pointer is over the view (a link under it), else when it comes */
 void W_SetViewCursor(W_View *view, WMCursorShape cursor)
 {
+	WMScreen *scr = view->screen;
+	W_View *top;
+
+	if (view->cursor == cursor)
+		return;
 	view->cursor = cursor;
+	if (scr && scr->pointerView == view && !view->flags.dead && (top = W_TopLevelOfView(view)) && top->surface &&
+	    scr->backend->ops->setCursor)
+		scr->backend->ops->setCursor(scr->backend, top->surface, cursor);
+}
+
+void WMSetViewCursor(WMView *view, WMCursorShape cursor)
+{
+	W_SetViewCursor(view, cursor);
 }
 
 void W_SetViewTitle(W_View *top, const char *title)

@@ -321,7 +321,7 @@ static void testReplies(void)
 	CHECK_STR(answer, "\033[3;4R");
 	answer[0] = 0;
 	feed(vt, "\033[c");
-	CHECK_STR(answer, "\033[?1;2c");
+	CHECK_STR(answer, "\033[?62;22c");
 	answer[0] = 0;
 	feed(vt, "\033]2;my title\007\033]0;other\033\\");
 	CHECK_STR(titleSeen, "other");
@@ -348,6 +348,35 @@ static void testSyncAndModes(void)
 	answer[0] = 0;
 	feed(vt, "\033[?2004h\033[?2004$p\033[4$p\033[?9999$p");
 	CHECK_STR(answer, "\033[?2004;1$y\033[4;2$y\033[?9999;0$y");
+	vt_free(vt);
+}
+
+/* XTVERSION, DECRQSS, XTGETTCAP; a DCS not known, or cut, answered nothing */
+static void testCapabilities(void)
+{
+	VT *vt = make(10, 5);
+
+	feed(vt, "\033[>q");
+	CHECK_STR(answer, "\033P>|wterm " WTERM_VERSION "\033\\");
+	answer[0] = 0;
+	feed(vt, "\033[1;4:3;38;5;200;41;58;2;1;2;3m\033P$qm\033\\");
+	CHECK_STR(answer, "\033P1$r0;1;4:3;38:5:200;41;58:2::1:2:3m\033\\");
+	answer[0] = 0;
+	feed(vt, "\033[0;93;48;2;9;8;7m\033P$qm\033\\");
+	CHECK_STR(answer, "\033P1$r0;93;48:2::9:8:7m\033\\");
+	answer[0] = 0;
+	feed(vt, "\033[2;4r\033[5 q\033P$qr\033\\\033P$q q\033\\\033P$qx\033\\");
+	CHECK_STR(answer, "\033P1$r2;4r\033\\\033P1$r5 q\033\\\033P0$r\033\\");
+	answer[0] = 0;
+	vt_set_term_name(vt, "xterm-256color");
+	/* TN, Co, a name not known */
+	feed(vt, "\033P+q544E;436F;5A5A\033\\");
+	CHECK_STR(answer, "\033P1+r544E=787465726D2D323536636F6C6F72\033\\"
+		  "\033P1+r436F=323536\033\\\033P0+r5A5A\033\\");
+	answer[0] = 0;
+	feed(vt, "\033Pzz\033\\\033P$qm\030x");	/* not known; cancelled by CAN */
+	CHECK_STR(answer, "");
+	CHECK_STR(row(vt, 0), "x");
 	vt_free(vt);
 }
 
@@ -668,6 +697,7 @@ int main(void)
 	RUN(testReplies);
 	RUN(testSyncAndModes);
 	RUN(testColors);
+	RUN(testCapabilities);
 	RUN(testClipboard);
 	RUN(testCharsetsAndWide);
 	RUN(testResize);

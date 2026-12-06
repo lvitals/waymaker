@@ -14,6 +14,9 @@
 
 #define MAX_PARAMS 32
 #define OSC_START 4096
+#define MAX_DCS 4096	/* the requests answered are short; longer ones are dropped */
+/* DA1: a VT220 (62) with ANSI colors (22) */
+#define DA1 "\033[?62;22c"
 #define SB_START 1024	/* the first room of an unlimited scrollback, doubled as it fills */
 #define MAX_OSC (1u << 20)	/* the clipboard's base64: some 768 KiB of text */
 #define KEY_STACK 8
@@ -26,7 +29,9 @@ enum {
 	ST_ESC_INTER,	/* ESC followed by an intermediate ( ) * + # % */
 	ST_CSI,
 	ST_OSC,
-	ST_STRING,	/* DCS, SOS, PM, APC: ignored up to ST */
+	ST_DCS,		/* DCS: kept up to ST, then answered (DECRQSS, XTGETTCAP) */
+	ST_DCS_ESC,
+	ST_STRING,	/* SOS, PM, APC: ignored up to ST */
 	ST_STRING_ESC,
 	ST_OSC_ESC
 };
@@ -80,6 +85,10 @@ struct VT {
 	size_t oscLen, oscCap;
 	int oscST;	/* the string ended with ST (else BEL): its answer too */
 	int oscOverflow;	/* longer than MAX_OSC: cut, a clipboard dropped */
+	char dcs[MAX_DCS + 1];
+	size_t dcsLen;
+	int dcsOverflow;
+	char *termName;
 
 	/* a line editor reads (bracketed paste on): where it began, and whether its prompt came after it */
 	int promptPending, prompted;
@@ -388,6 +397,7 @@ void vt_free(VT *vt)
 	free(vt->tabs);
 	free(vt->osc);
 	free(vt->title);
+	free(vt->termName);
 	for (i = 0; i < vt->nLinks; i++) {
 		free(vt->links[i].id);
 		free(vt->links[i].uri);
@@ -1511,9 +1521,13 @@ static void csiDispatch(VT *vt, char final)
 		break;
 	case 'c':
 		if (vt->priv == '>')
-			reply(vt, "\033[>85;95;0c");	/* as rxvt-unicode */
+			reply(vt, "\033[>85;95;0c");	/* as rxvt-unicode: programs tuned for it stay so */
 		else if (vt->priv == 0)
-			reply(vt, "\033[?1;2c");
+			reply(vt, DA1);
+		break;
+	case 'q':
+		if (vt->priv == '>' && param(vt, 0, 0) == 0)	/* XTVERSION */
+			reply(vt, "\033P>|wterm " WTERM_VERSION "\033\\");
 		break;
 	case 'd': moveToOrigin(vt, vt->x, n - 1); break;
 	case 'g':
@@ -1955,6 +1969,10 @@ static void escDispatch(VT *vt, unsigned char c)
 		}
 		return;
 	case 'P':
+		vt->dcsLen = 0;
+		vt->dcsOverflow = 0;
+		vt->state = ST_DCS;
+		return;
 	case 'X':
 	case '^':
 	case '_':
@@ -1981,7 +1999,7 @@ static void escDispatch(VT *vt, unsigned char c)
 	case 'c': vt_reset(vt); break;
 	case '=': vt->m.appKeypad = 1; break;
 	case '>': vt->m.appKeypad = 0; break;
-	case 'Z': reply(vt, "\033[?1;2c"); break;
+	case 'Z': reply(vt, DA1); break;
 	default: break;
 	}
 	vt->state = ST_GROUND;
@@ -2088,6 +2106,152 @@ static void ground(VT *vt, unsigned char c)
 	}
 }
 
+/* ------------------------------------------------------------------ */
+/* DCS: DECRQSS, XTGETTCAP                                            */
+/* ------------------------------------------------------------------ */
+
+void vt_set_term_name(VT *vt, const char *name)
+{
+	free(vt->termName);
+	vt->termName = name ? xstrdup(name) : NULL;
+}
+
+/* a color of SGR: base 30 (text), 40 (background) or 50 (underline: 58 only) */
+static size_t sgrColor(char *d, size_t room, uint32_t c, int base)
+{
+	if (c == VT_DEFAULT_FG || c == VT_DEFAULT_BG)
+		return 0;
+	if (VT_IS_RGB(c))
+		return (size_t)snprintf(d, room, ";%d:2::%u:%u:%u", base + 8, (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
+	if (base != 50 && c < 8)
+		return (size_t)snprintf(d, room, ";%u", base + c);
+	if (base != 50 && c < 16)
+		return (size_t)snprintf(d, room, ";%u", base + 60 + c - 8);
+	return (size_t)snprintf(d, room, ";%d:5:%u", base + 8, c);
+}
+
+/* the graphic rendition in force, as SGR parameters ("0;1;4:3;38:5:200") */
+static void sgrString(VT *vt, char *d, size_t room)
+{
+	static const struct { uint16_t bit; const char *p; } attrs[] = {
+		{ VT_BOLD, ";1" }, { VT_DIM, ";2" }, { VT_ITALIC, ";3" }, { VT_BLINK, ";5" },
+		{ VT_REVERSE, ";7" }, { VT_INVISIBLE, ";8" }, { VT_STRIKE, ";9" }
+	};
+	size_t n = 1, i;
+
+	strcpy(d, "0");
+	for (i = 0; i < sizeof(attrs) / sizeof(attrs[0]); i++)
+		if (vt->attr & attrs[i].bit)
+			n += (size_t)snprintf(d + n, room - n, "%s", attrs[i].p);
+	if (vt->attr & VT_UNDERLINE) {
+		unsigned style = VT_UL_STYLE(vt->attr);
+
+		n += style == VT_UL_SINGLE ? (size_t)snprintf(d + n, room - n, ";4") :
+			(size_t)snprintf(d + n, room - n, ";4:%u", style + 1);
+	}
+	n += sgrColor(d + n, room - n, vt->fg, 30);
+	n += sgrColor(d + n, room - n, vt->bg, 40);
+	if (vt->ul != VT_DEFAULT_FG)
+		sgrColor(d + n, room - n, vt->ul, 50);
+}
+
+/* DECRQSS, DCS $ q setting ST: SGR (m), the margins (r), the cursor's style (SP q) */
+static void requestSetting(VT *vt, const char *what)
+{
+	char buf[256], val[200];
+
+	if (strcmp(what, "m") == 0) {
+		sgrString(vt, val, sizeof(val));
+		snprintf(buf, sizeof(buf), "\033P1$r%sm\033\\", val);
+	} else if (strcmp(what, "r") == 0) {
+		snprintf(buf, sizeof(buf), "\033P1$r%d;%dr\033\\", vt->top + 1, vt->bottom + 1);
+	} else if (strcmp(what, " q") == 0) {
+		snprintf(buf, sizeof(buf), "\033P1$r%d q\033\\", vt->m.cursorStyle ? vt->m.cursorStyle : 1);
+	} else {
+		snprintf(buf, sizeof(buf), "\033P0$r\033\\");
+	}
+	reply(vt, buf);
+}
+
+/* the terminfo capabilities a program may ask (XTGETTCAP), their values as sent */
+static const char *capability(VT *vt, const char *name)
+{
+	static const struct { const char *name, *value; } caps[] = {
+		{ "Co", "256" },
+		{ "colors", "256" },
+		{ "RGB", "8/8/8" },
+		{ "Smulx", "\033[4:%p1%dm" },
+		{ "Setulc", "\033[58:2::%p1%{65536}%/%d:%p1%{256}%/%{255}%&%d:%p1%{255}%&%d%;m" },
+		{ "Ms", "\033]52;%p1%s;%p2%s\007" },
+		{ "Sync", "\033[?2026%?%p1%{1}%-%tl%eh%;" }
+	};
+	size_t i;
+
+	if (strcmp(name, "TN") == 0 || strcmp(name, "name") == 0)
+		return vt->termName ? vt->termName : "xterm-256color";
+	for (i = 0; i < sizeof(caps) / sizeof(caps[0]); i++)
+		if (strcmp(name, caps[i].name) == 0)
+			return caps[i].value;
+	return NULL;
+}
+
+static int hexValue(char c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	c = (char)(c | 0x20);
+	return c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+}
+
+/*
+ * XTGETTCAP, DCS + q name;name... ST, the names in hex: each answered
+ * DCS 1 + r name=value ST (the value in hex), or DCS 0 + r name ST when
+ * not known
+ */
+static void requestCapabilities(VT *vt, char *names)
+{
+	static const char hex[] = "0123456789ABCDEF";
+	char *tok, *save = NULL;
+
+	for (tok = strtok_r(names, ";", &save); tok; tok = strtok_r(NULL, ";", &save)) {
+		char name[64], buf[512];
+		const char *value;
+		size_t n = 0, len = strlen(tok), k;
+
+		if (len % 2 != 0 || len / 2 >= sizeof(name))
+			continue;
+		for (k = 0; k < len; k += 2) {
+			int hi = hexValue(tok[k]), lo = hexValue(tok[k + 1]);
+
+			if (hi < 0 || lo < 0)
+				break;
+			name[n++] = (char)(hi << 4 | lo);
+		}
+		if (k < len)
+			continue;
+		name[n] = 0;
+		value = capability(vt, name);
+		n = (size_t)snprintf(buf, sizeof(buf), "\033P%d+r%s", value ? 1 : 0, tok);
+		if (value) {
+			buf[n++] = '=';
+			for (; *value && n + 6 < sizeof(buf); value++) {
+				buf[n++] = hex[(unsigned char)*value >> 4];
+				buf[n++] = hex[(unsigned char)*value & 15];
+			}
+		}
+		snprintf(buf + n, sizeof(buf) - n, "\033\\");
+		reply(vt, buf);
+	}
+}
+
+static void dcsDispatch(VT *vt)
+{
+	if (strncmp(vt->dcs, "$q", 2) == 0)
+		requestSetting(vt, vt->dcs + 2);
+	else if (strncmp(vt->dcs, "+q", 2) == 0)
+		requestCapabilities(vt, vt->dcs + 2);
+}
+
 void vt_write(VT *vt, const char *data, size_t len)
 {
 	size_t i;
@@ -2112,6 +2276,29 @@ void vt_write(VT *vt, const char *data, size_t len)
 			vt->oscST = 1;
 			oscDispatch(vt);
 			vt->state = ST_GROUND;
+			if (c != '\\') {
+				vt->state = ST_ESC;
+				escDispatch(vt, c);
+			}
+			continue;
+		}
+		if (vt->state == ST_DCS) {
+			if (c == 27) {
+				vt->state = ST_DCS_ESC;
+			} else if (c == 24 || c == 26) {
+				vt->state = ST_GROUND;	/* CAN, SUB: cancelled */
+			} else if (vt->dcsLen < MAX_DCS) {
+				vt->dcs[vt->dcsLen++] = (char)c;
+			} else {
+				vt->dcsOverflow = 1;
+			}
+			continue;
+		}
+		if (vt->state == ST_DCS_ESC) {
+			vt->state = ST_GROUND;
+			vt->dcs[vt->dcsLen] = 0;
+			if (!vt->dcsOverflow)
+				dcsDispatch(vt);
 			if (c != '\\') {
 				vt->state = ST_ESC;
 				escDispatch(vt, c);

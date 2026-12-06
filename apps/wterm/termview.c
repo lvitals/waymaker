@@ -10,6 +10,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "termview.h"
+#include <WINGs/WDesktop.h>
 #include "vt.h"
 #include "pty.h"
 
@@ -91,6 +92,7 @@ struct TermView {
 	} hover;
 	int pointerX, pointerY;
 	Bool pointerIn;
+	Bool ctrlHeld;	/* the links show only with Ctrl held, as they open with it */
 	void (*prefsAction)(TermView *, void *);
 	void *prefsData;
 
@@ -1151,7 +1153,9 @@ static char *urlAt(TermView *tv, int row, int col, int *r0, int *c0, int *r1, in
 			*r0 = first + rowOf[s];
 			*c0 = colOf[s];
 			*r1 = first + rowOf[e - 1];
-			*c1 = colOf[e - 1] + ((vt_line(tv->vt, *r1)->cells[*c1].attr & VT_WIDE) ? 1 : 0);
+			*c1 = colOf[e - 1];
+			if (vt_line(tv->vt, *r1)->cells[*c1].attr & VT_WIDE)
+				(*c1)++;	/* the second half of a wide character too */
 			return uri;
 		}
 	}
@@ -1207,15 +1211,14 @@ char *TVLinkAtCell(TermView *tv, int row, int col)
 	return uri;
 }
 
-/* the link under the pointer found again: as it moves, as the text changes */
+/* the link under the pointer found again: as it moves, as the text changes, as Ctrl is held or let go */
 static void updateHover(TermView *tv)
 {
 	char *uri = NULL;
 	unsigned link = 0;
 	int r0 = 0, c0 = 0, r1 = 0, c1 = 0;
 
-	if (tv->pointerIn && !tv->selecting &&
-	    (vt_mouse_mode(tv->vt) == VT_MOUSE_NONE || tv->hover.uri))
+	if (tv->pointerIn && tv->ctrlHeld && !tv->selecting)
 		linkAtPoint(tv, tv->pointerX, tv->pointerY, &uri, &link, &r0, &c0, &r1, &c1);
 	if ((uri == NULL) == (tv->hover.uri == NULL) &&
 	    (uri == NULL || (strcmp(uri, tv->hover.uri) == 0 && link == tv->hover.link &&
@@ -1230,28 +1233,46 @@ static void updateHover(TermView *tv)
 	tv->hover.c0 = c0;
 	tv->hover.r1 = r1;
 	tv->hover.c1 = c1;
-	WMSetWidgetCursor(tv, uri ? WCPointer : WCText);
+	/* the hand of a link, as in a browser: the text's view is the one under the pointer */
+	WMSetViewCursor(tv->textView, uri ? WCPointer : WCText);
 	WMSetBalloonTextForView(uri, tv->textView);	/* the address, before it is opened */
 	redrawAll(tv);
 }
 
-/* the address opened by the program the system has for it, apart from the terminal */
-static void openUri(const char *uri)
+/*
+ * The address opened as the desktop opens it: a file of this computer by
+ * the program of its type (WMOpenFiles), another by the program of its
+ * scheme (x-scheme-handler/https... in mimeapps.list), started as the
+ * session starts programs (WMLaunchDesktopEntry). Said when none opens it.
+ */
+static void openUri(TermView *tv, const char *uri)
 {
-	pid_t pid = fork();
+	char *path = wpathfromfileuri(uri), *msg;
+	const char *colon = strchr(uri, ':');
+	WMDesktopEntry *app = NULL;
 
-	if (pid == 0) {
-		if (fork() == 0) {
-			const char *argv[] = { "xdg-open", uri, NULL };
+	if (path) {
+		WMArray *paths = WMCreateArray(1);
 
-			setsid();
-			execvp(argv[0], (char *const *)argv);
-			_exit(127);
-		}
-		_exit(0);
+		WMAddToArray(paths, path);
+		WMOpenFiles(tv->scr, NULL, paths);
+		WMFreeArray(paths);
+		wfree(path);
+		return;
 	}
-	if (pid > 0)
-		waitpid(pid, NULL, 0);
+	if (colon) {
+		char *scheme = wstrndup(uri, (size_t)(colon - uri)), *handler = wstrconcat("x-scheme-handler/", scheme);
+		char *files[2] = { (char *)uri, NULL };
+
+		app = WMDefaultApplicationForMimeType(handler);
+		wfree(scheme);
+		wfree(handler);
+		if (app && WMLaunchDesktopEntry(app, files, 1) >= 0)
+			return;
+	}
+	msg = wstrprintf(app ? _("The program of %s could not be started.") : _("No program opens %s."), uri);
+	WMRunAlertPanelWithIconName(tv->scr, NULL, "dialog-error", _("Open Link"), msg, _("OK"), NULL, NULL);
+	wfree(msg);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1327,7 +1348,7 @@ static void menuOpenLink(WMWidget *self, void *data)
 
 	(void)self;
 	if (tv->menuUri)
-		openUri(tv->menuUri);
+		openUri(tv, tv->menuUri);
 }
 
 static void menuCopyLink(WMWidget *self, void *data)
@@ -1399,6 +1420,7 @@ static void handleMouse(WMEvent *ev, void *data)
 	tv->pointerX = ev->x;
 	tv->pointerY = ev->y;
 	tv->pointerIn = True;
+	tv->ctrlHeld = (ev->state & ControlMask) != 0;
 	switch (ev->type) {
 	case ButtonPress:
 		WMSetFocusToView(tv->view);
@@ -1409,7 +1431,7 @@ static void handleMouse(WMEvent *ev, void *data)
 
 			/* Ctrl and a click: the link opened (with Shift when the program takes the mouse) */
 			if (linkAtPoint(tv, ev->x, ev->y, &uri, &link, &r0, &c0, &r1, &c1)) {
-				openUri(uri);
+				openUri(tv, uri);
 				wfree(uri);
 				break;
 			}
@@ -1632,27 +1654,73 @@ static Bool functionalKey(unsigned ks, char *letter, int *tilde)
 	return False;
 }
 
-static Bool kittyKey(TermView *tv, unsigned ks, unsigned state, const char *text, Bool release)
+/* the keys of the keypad and of the media, with their codes in the protocol (all keys as escapes) */
+static unsigned keypadOrMediaCode(unsigned ks)
 {
-	int flags = vt_key_flags(tv->vt), mods = kittyMods(state), tilde = 0, n;
-	Bool all = (flags & VT_KEYS_ESCAPES) != 0;
-	unsigned code = 0, cp;
-	char buf[96], letter = 0, ev[8] = "";
+	static const struct { unsigned ks, code; } keys[] = {
+		{ 0xffb0, 57399 }, { 0xffb1, 57400 }, { 0xffb2, 57401 }, { 0xffb3, 57402 }, { 0xffb4, 57403 },
+		{ 0xffb5, 57404 }, { 0xffb6, 57405 }, { 0xffb7, 57406 }, { 0xffb8, 57407 }, { 0xffb9, 57408 },
+		{ 0xffae, 57409 }, { 0xffaf, 57410 }, { 0xffaa, 57411 }, { 0xffad, 57412 }, { 0xffab, 57413 },
+		{ WK_KP_Enter, 57414 }, { 0xffbd, 57415 }, { 0xffac, 57416 },
+		{ WK_KP_Left, 57417 }, { WK_KP_Right, 57418 }, { WK_KP_Up, 57419 }, { WK_KP_Down, 57420 },
+		{ WK_KP_Page_Up, 57421 }, { WK_KP_Page_Down, 57422 }, { WK_KP_Home, 57423 }, { WK_KP_End, 57424 },
+		{ 0xff9e, 57425 }, { WK_KP_Delete, 57426 }, { 0xff9d, 57427 },
+		/* XF86Audio...: play, pause, stop, previous, next, rewind, forward, record, volume */
+		{ 0x1008ff14, 57428 }, { 0x1008ff31, 57429 }, { 0x1008ff15, 57432 }, { 0x1008ff97, 57433 },
+		{ 0x1008ff3e, 57434 }, { 0x1008ff17, 57435 }, { 0x1008ff16, 57436 }, { 0x1008ff1c, 57437 },
+		{ 0x1008ff11, 57438 }, { 0x1008ff13, 57439 }, { 0x1008ff12, 57440 },
+	};
+	size_t i;
 
-	if (flags == 0 || (release && !(flags & VT_KEYS_EVENTS)))
+	for (i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+		if (keys[i].ks == ks)
+			return keys[i].code;
+	return 0;
+}
+
+/* the character of a keysym, a letter in small; 0 none */
+static unsigned keyCode(unsigned ks)
+{
+	if (ks >= 'A' && ks <= 'Z')
+		return ks + 32;
+	if (ks >= 0x20 && ks < 0x7f)
+		return ks;
+	return WMKeysymToUnicode(ks);
+}
+
+/*
+ * A key as the kitty keyboard protocol tells it, with the flags the
+ * program asked for: CSI code[:shifted] ; mods[:event] [; text] u, the
+ * event 2 a repeat, 3 a release. False: the key goes as without it.
+ */
+static Bool kittyKey(TermView *tv, const WMEvent *ev, const char *text)
+{
+	unsigned ks = ev->keysym, state = ev->state;
+	Bool release = ev->type == KeyRelease;
+	int flags = vt_key_flags(tv->vt), mods = kittyMods(state), tilde = 0, n;
+	Bool all = (flags & VT_KEYS_ESCAPES) != 0, events = (flags & VT_KEYS_EVENTS) != 0;
+	Bool repeat = !release && ev->detail == WMKeyRepeated && events;
+	unsigned code = 0, shifted = 0, cp;
+	char buf[128], letter = 0, evs[8] = "";
+
+	if (flags == 0 || (release && !events))
 		return False;
 	if (release)
-		strcpy(ev, ":3");
+		strcpy(evs, ":3");
+	else if (repeat)
+		strcpy(evs, ":2");
 	if ((code = modifierCode(ks)) != 0) {
 		if (!all)
 			return False;
+	} else if (all && (code = keypadOrMediaCode(ks)) != 0) {
+		/* its own code, the keypad's text with it */
 	} else if (functionalKey(ks, &letter, &tilde)) {
-		if (!release)
+		if (!release && !repeat)
 			return False;	/* pressed: as without it (CSI 1 ; m A, CSI n ; m ~) */
 		if (letter)
-			snprintf(buf, sizeof(buf), "\033[1;%d%s%c", mods, ev, letter);
+			snprintf(buf, sizeof(buf), "\033[1;%d%s%c", mods, evs, letter);
 		else
-			snprintf(buf, sizeof(buf), "\033[%d;%d%s~", tilde, mods, ev);
+			snprintf(buf, sizeof(buf), "\033[%d;%d%s~", tilde, mods, evs);
 		ptyWriteStr(tv, buf);
 		return True;
 	} else if (ks == WK_Return || ks == WK_KP_Enter || ks == WK_Tab || ks == WK_ISO_Left_Tab ||
@@ -1665,28 +1733,29 @@ static Bool kittyKey(TermView *tv, unsigned ks, unsigned state, const char *text
 			return False;
 		code = 27;
 	} else {
-		/* a key of text: its character (a letter in small) */
-		if (ks < 0x80)
-			code = ks >= 'A' && ks <= 'Z' ? ks + 32 : ks;
-		else if (text && text[0] && (unsigned char)text[0] >= 0x20 &&
-			 wutf8_decode(text, strlen(text), &cp) > 0)
+		/* a key of text: the key without Shift ('1' for '!', 'a' for 'A'), what it typed the shifted one */
+		code = keyCode(ev->baseKeysym ? ev->baseKeysym : ks);
+		if (code == 0 && text && (unsigned char)text[0] >= 0x20 && wutf8_decode(text, strlen(text), &cp) > 0)
 			code = cp;
-		else
+		if (code == 0)
 			return False;
+		if ((state & ShiftMask) && (shifted = keyCode(ks)) == code)
+			shifted = 0;
 		if (!all && (release || !(state & (ControlMask | Mod1Mask))))
 			return False;	/* only Alt and Ctrl with it need telling apart */
 	}
-	if (mods == 1 && !release)
-		n = snprintf(buf, sizeof(buf), "\033[%u", code);
-	else
-		n = snprintf(buf, sizeof(buf), "\033[%u;%d%s", code, mods, ev);
+	n = snprintf(buf, sizeof(buf), "\033[%u", code);
+	if ((flags & VT_KEYS_ALTERNATES) && shifted)
+		n += snprintf(buf + n, sizeof(buf) - (size_t)n, ":%u", shifted);
+	if (mods != 1 || evs[0])
+		n += snprintf(buf + n, sizeof(buf) - (size_t)n, ";%d%s", mods, evs);
 	/* its text, as code points */
 	if ((flags & VT_KEYS_TEXT) && !release && text && (unsigned char)text[0] >= 0x20 &&
 	    !(state & ControlMask) && n < (int)sizeof(buf) - 20) {
 		const char *p = text;
 		int k, first = 1;
 
-		if (mods == 1)
+		if (mods == 1 && !evs[0])
 			n += snprintf(buf + n, sizeof(buf) - (size_t)n, ";1");
 		while (*p && (k = wutf8_decode(p, strlen(p), &cp)) > 0 && n < (int)sizeof(buf) - 12) {
 			n += snprintf(buf + n, sizeof(buf) - (size_t)n, "%c%u", first ? ';' : ':', cp);
@@ -1916,8 +1985,17 @@ static void handleKey(WMEvent *ev, void *data)
 	unsigned ks = ev->keysym, st = ev->state;
 	Bool ctrl = (st & ControlMask) != 0, alt = (st & Mod1Mask) != 0;
 
+	{
+		/* Ctrl held over a link shows it (the hand, underlined) */
+		Bool held = ks == WK_Control_L || ks == WK_Control_R ? ev->type == KeyPress : (st & ControlMask) != 0;
+
+		if (held != tv->ctrlHeld) {
+			tv->ctrlHeld = held;
+			updateHover(tv);
+		}
+	}
 	if (ev->type == KeyRelease) {	/* told only if a program asked for it */
-		kittyKey(tv, ks, st, NULL, True);
+		kittyKey(tv, ev, NULL);
 		return;
 	}
 	if (ev->type != KeyPress)
@@ -1925,7 +2003,7 @@ static void handleKey(WMEvent *ev, void *data)
 	if (ks == WK_Shift_L || ks == WK_Shift_R || ks == WK_Control_L || ks == WK_Control_R ||
 	    ks == WK_Alt_L || ks == WK_Alt_R || ks == WK_Super_L || ks == 0xffe5 /* Caps_Lock */ ||
 	    ks == 0xfe03 /* ISO_Level3_Shift */) {
-		kittyKey(tv, ks, st, NULL, False);
+		kittyKey(tv, ev, NULL);
 		return;
 	}
 
@@ -1941,7 +2019,7 @@ static void handleKey(WMEvent *ev, void *data)
 
 	if (tv->cfg.scrollTtyKeypress)
 		scrollView(tv, 0);
-	if (kittyKey(tv, ks, st, ev->text, False)) {
+	if (kittyKey(tv, ev, ev->text)) {
 		vt_user_input(tv->vt);
 		return;
 	}
@@ -2058,6 +2136,10 @@ static void handleFocus(WMEvent *ev, void *data)
 			ptyWriteStr(tv, "\033[I");
 	} else if (ev->type == FocusOut) {
 		tv->focused = False;
+		if (tv->ctrlHeld) {	/* its release goes elsewhere */
+			tv->ctrlHeld = False;
+			updateHover(tv);
+		}
 		if (vt_focus_events(tv->vt))
 			ptyWriteStr(tv, "\033[O");
 	}
@@ -2596,6 +2678,7 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	tv->vt = vt_new(cfg->cols > 0 ? cfg->cols : 80, cfg->rows > 0 ? cfg->rows : 24,
 			 cfg->unlimitedScrollback ? -1 : cfg->saveLines, &cb);
 	makePalette(tv, cfg);
+	vt_set_term_name(tv->vt, tv->cfg.termName ? tv->cfg.termName : "xterm-256color");
 
 	tv->view = WMCreateView(WMWidgetView(parent), tv);
 	WMSetViewAcceptsFocus(tv->view, True);
@@ -2608,6 +2691,7 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	WMSetViewPaintProc(tv->textView, paintText, tv);
 	WMSetViewTransparent(tv->textView, True);
 	WMSetWidgetCursor(tv, WCText);
+	WMSetViewCursor(tv->textView, WCText);
 	WMMapView(tv->textView);
 	makeScroller(tv);
 	WMCreateEventHandler(tv->view, KeyPressMask | KeyReleaseMask, handleKey, tv);

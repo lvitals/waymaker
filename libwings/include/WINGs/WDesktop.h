@@ -93,7 +93,8 @@ Bool WMSetDefaultTerminal(const char *id);
  * returns a new string or NULL; NULL provider: none.
  */
 void WMSetLaunchTokenProvider(char *(*provider)(void *data), void *data);
-/* programs in dir stand in for those of the same name the .desktop files start */
+/* programs in dir stand in for those of the same name the .desktop files start
+ * (WINGS_LAUNCHER_OVERRIDES: the programs started inherit it) */
 void WMSetLauncherOverrides(const char *dir);
 
 /* ------------------------------------------------------------------ */

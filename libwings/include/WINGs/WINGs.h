@@ -102,6 +102,9 @@ extern "C" {
 /* ConfigureNotify detail: the size is imposed (maximized, fullscreen, tiled) */
 #define WMConfigureExact	1
 
+/* KeyPress detail: the key held down repeats (the backend's repeat) */
+#define WMKeyRepeated		1
+
 /* Enter/Leave/Focus detail */
 #define NotifyNormal		0
 #define NotifyGrab		1
@@ -170,8 +173,11 @@ typedef struct WMEvent {
 	unsigned int keysym;	/* KeyPress, KeyRelease */
 	char text[8];	/* KeyPress: UTF-8 produced by the key, NUL terminated */
 	int width, height;	/* ConfigureNotify */
-	int detail;	/* Enter/Leave/Focus detail, ClientMessage kind */
+	int detail;	/* Enter/Leave/Focus detail, ClientMessage kind, KeyPress WMKeyRepeated */
 	int touchId;	/* TouchBegin...: the finger, the same from its begin to its end */
+	/* KeyPress, KeyRelease: the key's first level, without Shift ('1' for '!'); 0 not known.
+	 * Last: the fields before it keep their places for programs built before it. */
+	unsigned int baseKeysym;
 } WMEvent;
 
 typedef void WMEventProc(WMEvent *event, void *clientData);
@@ -635,6 +641,7 @@ int WMHandleEvent(WMEvent *event);
 /* keysym of an X keysym name ("Page_Up", "plus", "KP_Add", "c"); 0 if unknown */
 unsigned int WMKeysymForName(const char *name);
 const char *WMNameForKeysym(unsigned int keysym);
+unsigned int WMKeysymToUnicode(unsigned int keysym);	/* the character a keysym types; 0 none */
 WMEventHook *WMHookEventHandler(WMEventHook *handler);
 void WMCreateEventHandler(WMView *view, unsigned long mask, WMEventProc *eventProc,
 			  void *clientData);
@@ -923,7 +930,9 @@ void *WMGetHangedData(WMWidget *widget);
 unsigned int WMWidgetWidth(WMWidget *w);
 unsigned int WMWidgetHeight(WMWidget *w);
 void WMRedisplayWidget(WMWidget *w);
+/* the pointer's shape over the widget, or the view: changed at once if the pointer is over it */
 void WMSetWidgetCursor(WMWidget *w, WMCursorShape cursor);
+void WMSetViewCursor(WMView *view, WMCursorShape cursor);
 Bool WMWidgetIsFocusable(WMWidget *w);
 
 /* views of custom widgets */

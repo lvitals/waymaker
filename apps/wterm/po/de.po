@@ -41,6 +41,15 @@ msgstr "Link öffnen"
 msgid "Copy Link"
 msgstr "Link kopieren"
 
+msgid "No program opens %s."
+msgstr "Kein Programm öffnet %s."
+
+msgid "The program of %s could not be started."
+msgstr "Das Programm für %s konnte nicht gestartet werden."
+
+msgid "OK"
+msgstr "OK"
+
 msgid "Copy"
 msgstr "Kopieren"
 

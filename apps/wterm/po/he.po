@@ -41,6 +41,15 @@ msgstr "פתיחת קישור"
 msgid "Copy Link"
 msgstr "העתקת קישור"
 
+msgid "No program opens %s."
+msgstr "אין תוכנה שפותחת את %s."
+
+msgid "The program of %s could not be started."
+msgstr "לא ניתן להפעיל את התוכנה של %s."
+
+msgid "OK"
+msgstr "אישור"
+
 msgid "Copy"
 msgstr "העתקה"
 

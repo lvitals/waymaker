@@ -10,8 +10,11 @@
 #include "../termview.h"
 #include "../vt.h"
 #include "../../../libwings/tests/testui.h"
+#include <WINGs/WDesktop.h>
 
 #include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 static WMWindow *win;
 
@@ -595,6 +598,55 @@ static void testBlinkingText(void)
 	WMDestroyWidget(win);
 }
 
+/* a key with what the backend tells of it: the key without Shift, a repeat */
+static void fullKeyEvent(int type, unsigned keysym, unsigned base, const char *text, unsigned state, int detail)
+{
+	WMEvent ev;
+
+	memset(&ev, 0, sizeof(ev));
+	ev.type = type;
+	ev.keysym = keysym;
+	ev.baseKeysym = base;
+	ev.state = state;
+	ev.detail = detail;
+	strcpy(ev.text, text);
+	WMHeadlessQueueEvent(WMScreenBackend(tScreen), &ev);
+	WMProcessEvents(tScreen, 0);
+}
+
+/* each flag of the kitty keyboard protocol: all of them, then disambiguate alone */
+static void testKittyFlags(void)
+{
+	char *all[] = { "/bin/sh", "-c", "stty raw -echo; printf '\\033[>31u'; head -c 63 | tr '\\033' E", NULL };
+	char *one[] = { "/bin/sh", "-c", "stty raw -echo; printf '\\033[>1u'; head -c 11 | tr '\\033' E", NULL };
+	TermView *tv = start(all, 80, 6);
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	WMProcessEvents(tScreen, 200);
+	fullKeyEvent(KeyPress, '!', '1', "!", ShiftMask, 0);		/* E[49:33;2;33u: the key, shifted */
+	fullKeyEvent(KeyPress, 'a', 'a', "a", 0, WMKeyRepeated);	/* E[97;1:2;97u: a repeat */
+	fullKeyEvent(KeyPress, WK_Up, WK_Up, "", 0, WMKeyRepeated);	/* E[1;1:2A */
+	fullKeyEvent(KeyPress, 0xffb1, 0xff9c, "1", 0, 0);		/* E[57400;1;49u: KP_1 */
+	fullKeyEvent(KeyPress, 0x1008ff13, 0x1008ff13, "", 0, 0);	/* E[57439u: the volume up */
+	fullKeyEvent(KeyRelease, 'a', 'a', "", 0, 0);			/* E[97;1:3u */
+	CHECK(waitFor(tv, 0, "E[49:33;2;33uE[97;1:2;97uE[1;1:2AE[57400;1;49uE[57439uE[97;1:3u"));
+	WMDestroyWidget(win);
+
+	tv = start(one, 80, 6);
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	WMProcessEvents(tScreen, 200);
+	fullKeyEvent(KeyPress, 'a', 'a', "a", 0, WMKeyRepeated);	/* a: text as without it */
+	fullKeyEvent(KeyPress, WK_Up, WK_Up, "", 0, WMKeyRepeated);	/* E[A: no events asked */
+	fullKeyEvent(KeyPress, '!', '1', "!", ShiftMask | Mod1Mask, 0);	/* E[49;4u: no shifted key asked */
+	fullKeyEvent(KeyPress, 0xffb1, 0xff9c, "1", 0, 0);		/* 1: the keypad's own code only for all keys */
+	CHECK(waitFor(tv, 0, "aE[AE[49;4u"));
+	WMDestroyWidget(win);
+}
+
 /* the links of OSC 8 and those found in the text, across a wrapped line */
 static void testLinks(void)
 {
@@ -626,6 +678,120 @@ static void testLinks(void)
 	free(u);
 	CHECK(TVLinkAtCell(tv, 3, 9) == NULL);	/* the comma after it */
 	WMDestroyWidget(win);
+}
+
+static void button(int type, int x, int y, unsigned state)
+{
+	WMEvent ev;
+
+	memset(&ev, 0, sizeof(ev));
+	ev.type = type;
+	ev.window = WMWidgetView(win);
+	ev.button = Button1;
+	ev.state = state;
+	ev.x = x;
+	ev.y = y;
+	WMHandleEvent(&ev);
+	WMProcessEvents(tScreen, 0);
+}
+
+static void motionState(int x, int y, unsigned state)
+{
+	WMEvent ev;
+
+	memset(&ev, 0, sizeof(ev));
+	ev.type = MotionNotify;
+	ev.window = WMWidgetView(win);
+	ev.x = x;
+	ev.y = y;
+	ev.state = state;
+	WMHandleEvent(&ev);
+	WMProcessEvents(tScreen, 0);
+}
+
+static void writeFile(const char *dir, const char *name, const char *text, mode_t mode)
+{
+	char path[256];
+	FILE *f;
+
+	snprintf(path, sizeof(path), "%s/%s", dir, name);
+	f = fopen(path, "w");
+	if (f) {
+		fputs(text, f);
+		fclose(f);
+		chmod(path, mode);
+	}
+}
+
+/*
+ * The hand over a link only with Ctrl held; Ctrl and a click open it with
+ * the program of its scheme (mimeapps.list), the launcher standing in for
+ * the full path of its Exec (as a nested session's Firefox)
+ */
+static void testOpenLink(void)
+{
+	char *cmd[] = { "/bin/sh", "-c", "printf 'see https://example.org/x ok'; sleep 5", NULL };
+	char dir[] = "/tmp/wterm-test-XXXXXX", sub[160], opened[160], buf[256] = "";
+	TermView *tv;
+	FILE *f;
+	int cw, ch, i, x, y;
+
+	if (mkdtemp(dir) == NULL)
+		return;
+	snprintf(sub, sizeof(sub), "%s/applications", dir);
+	mkdir(sub, 0700);
+	snprintf(sub, sizeof(sub), "%s/launchers", dir);
+	mkdir(sub, 0700);
+	snprintf(opened, sizeof(opened), "%s/opened", dir);
+	writeFile(dir, "applications/test-browser.desktop",
+		  "[Desktop Entry]\nType=Application\nName=Browser\nExec=/nonexistent/test-browser %u\n"
+		  "MimeType=x-scheme-handler/https;\n", 0644);
+	writeFile(dir, "mimeapps.list", "[Default Applications]\nx-scheme-handler/https=test-browser.desktop\n", 0644);
+	snprintf(buf, sizeof(buf), "#!/bin/sh\necho \"$1\" > %s\n", opened);
+	writeFile(dir, "launchers/test-browser", buf, 0755);
+	buf[0] = 0;
+	setenv("XDG_CONFIG_HOME", dir, 1);
+	setenv("XDG_CONFIG_DIRS", "/nonexistent", 1);
+	setenv("XDG_DATA_HOME", "/nonexistent", 1);
+	setenv("XDG_DATA_DIRS", dir, 1);
+	WMSetLauncherOverrides(sub);
+
+	tv = start(cmd, 30, 3);
+	CHECK(tv != NULL);
+	if (tv != NULL) {
+		TVCellSize(tv, &cw, &ch);
+		CHECK(waitFor(tv, 0, "see https://example.org/x ok"));
+		x = 22 + 6 * cw + 1;
+		y = 2 + ch / 2;
+		motionState(x, y, 0);
+		CHECK_INT(WMHeadlessCursor(WMScreenBackend(tScreen)), WCText);		/* no Ctrl: text */
+		motionState(x, y, ControlMask);
+		CHECK_INT(WMHeadlessCursor(WMScreenBackend(tScreen)), WCPointer);	/* Ctrl: the hand */
+		keyEvent(KeyRelease, WK_Control_L, "", ControlMask);
+		CHECK_INT(WMHeadlessCursor(WMScreenBackend(tScreen)), WCText);		/* let go */
+		keyEvent(KeyPress, WK_Control_L, "", 0);
+		CHECK_INT(WMHeadlessCursor(WMScreenBackend(tScreen)), WCPointer);	/* held, not moved */
+		motionState(22 + 1 * cw + 1, y, ControlMask);
+		CHECK_INT(WMHeadlessCursor(WMScreenBackend(tScreen)), WCText);		/* off the link */
+		button(ButtonPress, x, y, ControlMask);
+		button(ButtonRelease, x, y, ControlMask);
+		for (i = 0; i < 300 && (f = fopen(opened, "r")) == NULL; i++)
+			WMProcessEvents(tScreen, 10);
+		if (f) {
+			for (i = 0; i < 100 && fgets(buf, sizeof(buf), f) == NULL; i++) {
+				WMProcessEvents(tScreen, 10);
+				clearerr(f);
+			}
+			fclose(f);
+		}
+		CHECK_STR(buf, "https://example.org/x\n");
+		WMDestroyWidget(win);
+	}
+	WMSetLauncherOverrides(NULL);
+	unlink(opened);
+	snprintf(buf, sizeof(buf), "rm -rf '%s'", dir);
+	if (system(buf) != 0)
+		fprintf(stderr, "%s left behind\n", dir);
 }
 
 /* a frame of mode 2026 is painted when it ends; a part of a row painted
@@ -662,8 +828,10 @@ int main(void)
 	RUN(testOutput);
 	RUN(testKeys);
 	RUN(testKittyKeys);
+	RUN(testKittyFlags);
 	RUN(testSynchronizedFrame);
 	RUN(testLinks);
+	RUN(testOpenLink);
 	RUN(testPasteImage);
 	RUN(testHoverReports);
 	RUN(testScrollback);

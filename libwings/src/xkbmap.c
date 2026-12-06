@@ -798,6 +798,11 @@ unsigned int WMKeysymForName(const char *name)
 }
 
 /* the X name of a keysym ("F12", "Escape", "a"), as key bindings are written; NULL if unknown */
+unsigned int WMKeysymToUnicode(unsigned int keysym)
+{
+	return (unsigned)W_KeysymToUcs(keysym);
+}
+
 const char *WMNameForKeysym(unsigned int sym)
 {
 	static char one[2];

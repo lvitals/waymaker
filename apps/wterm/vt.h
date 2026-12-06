@@ -16,6 +16,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define WTERM_VERSION "0.1"	/* XTVERSION answers it */
+
 /* colors: 0-255 palette, or one of these */
 #define VT_DEFAULT_FG 256u
 #define VT_DEFAULT_BG 257u
@@ -100,6 +102,8 @@ void vt_resize(VT *vt, int cols, int rows);
 void vt_user_input(VT *vt);
 void vt_write(VT *vt, const char *data, size_t len);	/* output of the program */
 void vt_reset(VT *vt);
+/* $TERM of the program: the TN capability XTGETTCAP answers (default xterm-256color) */
+void vt_set_term_name(VT *vt, const char *name);
 
 int vt_cols(VT *vt);
 int vt_rows(VT *vt);
@@ -116,7 +120,7 @@ int vt_alt_screen(VT *vt);
 enum {
 	VT_KEYS_DISAMBIGUATE = 1,	/* Esc, Alt and Ctrl with a key: CSI ... u */
 	VT_KEYS_EVENTS = 2,		/* repeats and releases told */
-	VT_KEYS_ALTERNATES = 4,		/* (not sent) */
+	VT_KEYS_ALTERNATES = 4,		/* the shifted key after the code (code:shifted); the base layout key is not sent */
 	VT_KEYS_ALL = 31,
 	VT_KEYS_ESCAPES = 8,		/* every key a CSI sequence, the modifiers too */
 	VT_KEYS_TEXT = 16		/* the text of a key with it */

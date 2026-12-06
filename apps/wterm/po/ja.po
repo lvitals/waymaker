@@ -41,6 +41,15 @@ msgstr "リンクを開く"
 msgid "Copy Link"
 msgstr "リンクをコピー"
 
+msgid "No program opens %s."
+msgstr "%s を開くプログラムがありません。"
+
+msgid "The program of %s could not be started."
+msgstr "%s のプログラムを起動できませんでした。"
+
+msgid "OK"
+msgstr "OK"
+
 msgid "Copy"
 msgstr "コピー"
 

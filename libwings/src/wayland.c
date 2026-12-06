@@ -2526,7 +2526,7 @@ static void touchHandler(void *data, uint32_t id, unsigned opcode, WLArgs *args)
 /* Seat: keyboard                                                     */
 /* ------------------------------------------------------------------ */
 
-static void sendKey(WaylandBackend *wb, uint32_t key, Bool pressed, uint32_t time)
+static void sendKey(WaylandBackend *wb, uint32_t key, Bool pressed, Bool repeated, uint32_t time)
 {
 	WSurf *ws = wb->keyFocus;
 	unsigned long sym;
@@ -2546,6 +2546,9 @@ static void sendKey(WaylandBackend *wb, uint32_t key, Bool pressed, uint32_t tim
 	ev.window = ws->s->view;
 	ev.time = time;
 	ev.keysym = (unsigned)sym;
+	/* the first level of the key in the layout in use: what Shift, Caps Lock and AltGr would change */
+	ev.baseKeysym = (unsigned)W_XkbKeysym(wb->keymap, key + 8, 0, wb->group);
+	ev.detail = repeated ? WMKeyRepeated : 0;
 	ev.state = (wb->mods & 0xff) | wb->buttons;
 	ev.x = (int)wb->px;
 	ev.y = (int)wb->py - ws->titleH;
@@ -2576,7 +2579,7 @@ static void handleKeyRepeat(void *data)
 	wb->repeatTimer = NULL;
 	if (wb->repeatKey == 0 || wb->repeatRate <= 0)
 		return;
-	sendKey(wb, wb->repeatKey, True, (uint32_t)wgetmilliseconds());
+	sendKey(wb, wb->repeatKey, True, True, (uint32_t)wgetmilliseconds());
 	wb->repeatTimer = WMAddTimerHandler(1000 / wb->repeatRate, handleKeyRepeat, wb);
 }
 
@@ -2659,7 +2662,7 @@ static void keyboardHandler(void *data, uint32_t id, unsigned opcode, WLArgs *ar
 		wb->lastSerial = serial;
 		if (state == 1)
 			wb->pressSerial = serial;
-		sendKey(wb, key, state == 1, time);
+		sendKey(wb, key, state == 1, False, time);
 		sym = wb->keymap ? W_XkbKeysym(wb->keymap, key + 8, wb->mods, wb->group) : 0;
 		if (state == 1 && !W_XkbIsModifierKey(sym) && !(sym >= 0xfe50 && sym <= 0xfe8f) &&
 		    wb->repeatRate > 0) {

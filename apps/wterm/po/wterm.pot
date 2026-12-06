@@ -226,7 +226,16 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
+msgid "The program of %s could not be started."
+msgstr ""
+
+msgid "No program opens %s."
+msgstr ""
+
 msgid "Open Link"
+msgstr ""
+
+msgid "OK"
 msgstr ""
 
 msgid "Copy Link"

@@ -18,6 +18,7 @@
  */
 #include "prefs.h"
 #include "termview.h"
+#include "vt.h"
 
 #include <signal.h>
 #include <stdio.h>
@@ -25,7 +26,6 @@
 #include <string.h>
 #include <strings.h>
 
-#define VERSION "0.1"
 
 static Bool printOnly;	/* -print-config */
 
@@ -314,7 +314,7 @@ static void parseArgs(int argc, char **argv, TermConfig *cfg, const char **title
 		} else if (strcmp(o, "print-config") == 0) {
 			printOnly = True;
 		} else if (strcmp(o, "version") == 0) {
-			puts("wterm " VERSION);
+			puts("wterm " WTERM_VERSION);
 			exit(0);
 		} else if (strcmp(o, "sb") == 0) {
 			cfg->scrollBar = on;
