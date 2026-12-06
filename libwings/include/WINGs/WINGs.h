@@ -55,6 +55,8 @@ extern "C" {
 #define TouchUpdate		41
 #define TouchEnd		42
 #define TouchCancel		43
+/* an input method (libwings): the text it composes, or writes, to the view with the focus */
+#define TextInput		44
 
 /* event masks (X values) */
 #define NoEventMask		0L
@@ -70,6 +72,7 @@ extern "C" {
 #define StructureNotifyMask	(1L << 17)
 #define FocusChangeMask		(1L << 21)
 #define TouchMask		(1L << 22)	/* libwings: the fingers as they are (TouchBegin...) */
+#define TextInputMask		(1L << 23)	/* libwings: an input method's text (TextInput) */
 #define ClientMessageMask	(1L << 30)	/* libwings: close requests */
 
 /* modifier and button state bits (X values) */
@@ -101,6 +104,11 @@ extern "C" {
 #define WMWindowCloseRequest	1
 /* ConfigureNotify detail: the size is imposed (maximized, fullscreen, tiled) */
 #define WMConfigureExact	1
+
+/* TextInput detail: string the text being composed ("": none any more), its cursor from byte
+ * cursorBegin to cursorEnd (-1: hidden); or string written */
+#define WMTextInputPreedit	1
+#define WMTextInputCommit	2
 
 /* KeyPress detail: the key held down repeats (the backend's repeat) */
 #define WMKeyRepeated		1
@@ -178,6 +186,9 @@ typedef struct WMEvent {
 	/* KeyPress, KeyRelease: the key's first level, without Shift ('1' for '!'); 0 not known.
 	 * Last: the fields before it keep their places for programs built before it. */
 	unsigned int baseKeysym;
+	/* TextInput: the text, valid while the event is handled; its cursor (bytes) */
+	const char *string;
+	int cursorBegin, cursorEnd;
 } WMEvent;
 
 typedef void WMEventProc(WMEvent *event, void *clientData);
@@ -930,6 +941,14 @@ void *WMGetHangedData(WMWidget *widget);
 unsigned int WMWidgetWidth(WMWidget *w);
 unsigned int WMWidgetHeight(WMWidget *w);
 void WMRedisplayWidget(WMWidget *w);
+/*
+ * The view takes text from an input method (the keyboard of a language
+ * that composes, a virtual keyboard): while active, TextInput events come
+ * to it with the focus; the cursor's box (in the view) tells the input
+ * method where to show its candidates. Called again as the cursor moves.
+ */
+void WMSetViewTextInput(WMView *view, Bool active, int x, int y, unsigned width, unsigned height);
+
 /* the pointer's shape over the widget, or the view: changed at once if the pointer is over it */
 void WMSetWidgetCursor(WMWidget *w, WMCursorShape cursor);
 void WMSetViewCursor(WMView *view, WMCursorShape cursor);

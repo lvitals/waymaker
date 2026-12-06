@@ -291,6 +291,8 @@ WMSurface *WMHeadlessSurfaceAt(WMBackend *backend, int x, int y);	/* top most ma
 unsigned WMHeadlessPresentCount(WMBackend *backend, WMSurface *surface);
 unsigned WMHeadlessBellCount(WMBackend *backend);
 WMCursorShape WMHeadlessCursor(WMBackend *backend);
+/* an input method asked for (WMSetViewTextInput), the cursor's box it was told (surface units) */
+Bool WMHeadlessTextInput(WMBackend *backend, int rect[4]);
 
 /* Clipboard of "other clients": what they offer and what we published. */
 void WMHeadlessSetExternalSelection(WMBackend *backend, WMSelectionType selection,

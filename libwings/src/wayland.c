@@ -131,6 +131,10 @@ typedef struct WaylandBackend {
 	uint32_t textWanted;	/* the surface whose text field has the focus (0: none) */
 	int textRect[4];
 	Bool textEnabled;
+	/* what the input method sent before its done: applied together */
+	char *preedit, *commitText;
+	int preeditBegin, preeditEnd;
+	Bool preeditSent;	/* a text being composed was shown: an empty one clears it */
 	uint32_t iconManager;	/* zwlmaker_icon_manager_v1: dockapps in the Dock */
 	uint32_t dockappPointer;	/* zwaymaker_dockapp_pointer_manager_v1 */
 	uint32_t importer;	/* zxdg_importer_v2, else zxdg_importer_v1: dialogs of other clients' windows */
@@ -1110,6 +1114,8 @@ static void wbDestroy(WMBackend *b)
 	if (wb->appIconImage)
 		RReleaseImage(wb->appIconImage);
 	wfree(wb->startupToken);
+	wfree(wb->preedit);
+	wfree(wb->commitText);
 	if (wb->repeatTimer)
 		WMDeleteTimerHandler(wb->repeatTimer);
 	if (wb->inputHandler)
@@ -1373,11 +1379,64 @@ static void textSend(WaylandBackend *wb, Bool enable)
 	wl_conn_flush(wb->conn);
 }
 
+/* a TextInput event to the window with the keyboard */
+static void sendTextInput(WaylandBackend *wb, int detail, const char *text, int begin, int end)
+{
+	WMEvent ev;
+
+	if (wb->keyFocus == NULL || wb->keyFocus->s->view == NULL)
+		return;
+	memset(&ev, 0, sizeof(ev));
+	ev.type = TextInput;
+	ev.window = wb->keyFocus->s->view;
+	ev.time = (unsigned long)wgetmilliseconds();
+	ev.detail = detail;
+	ev.string = text;
+	ev.cursorBegin = begin;
+	ev.cursorEnd = end;
+	WMHandleEvent(&ev);
+}
+
 static void textInputHandler(void *data, uint32_t id, unsigned opcode, WLArgs *args)
 {
 	WaylandBackend *wb = data;
 
 	(void)id;
+	if (opcode == 3) {	/* preedit_string(text, cursor_begin, cursor_end) */
+		const char *t = wl_arg_string(args);
+
+		wfree(wb->preedit);
+		wb->preedit = wstrdup(t ? t : "");
+		wb->preeditBegin = wl_arg_int(args);
+		wb->preeditEnd = wl_arg_int(args);
+		return;
+	}
+	if (opcode == 4) {	/* commit_string(text) */
+		const char *t = wl_arg_string(args);
+
+		wfree(wb->commitText);
+		wb->commitText = t ? wstrdup(t) : NULL;
+		return;
+	}
+	if (opcode == 5)	/* delete_surrounding_text: no surrounding text is ever told */
+		return;
+	if (opcode == 6) {	/* done(serial): the text written, then the one composed (or none) */
+		char *commit = wb->commitText, *pre = wb->preedit;
+
+		wb->commitText = wb->preedit = NULL;
+		if (commit)
+			sendTextInput(wb, WMTextInputCommit, commit, -1, -1);
+		if (pre && *pre) {
+			sendTextInput(wb, WMTextInputPreedit, pre, wb->preeditBegin, wb->preeditEnd);
+			wb->preeditSent = True;
+		} else if (wb->preeditSent) {
+			sendTextInput(wb, WMTextInputPreedit, "", -1, -1);
+			wb->preeditSent = False;
+		}
+		wfree(commit);
+		wfree(pre);
+		return;
+	}
 	if (opcode == 0) {	/* enter(surface) */
 		wb->textEntered = wl_arg_uint(args);
 		if (wb->textWanted && wb->textWanted == wb->textEntered)
@@ -1513,7 +1572,16 @@ static void wbTextInput(WMBackend *b, WMSurface *s, Bool active, int x, int y, i
 		wb->textInput = wl_conn_new_id(wb->conn, textInputHandler, wb);
 		wl_conn_send(wb->conn, wb->textInputManager, 1, "no", wb->textInput, wb->seat);	/* get_text_input */
 	}
-	if (active) {
+	if (active && wb->textEnabled && wb->textWanted == ws->surface) {
+		/* the cursor moved: its box only (enable again would start the composing over) */
+		wb->textRect[0] = x;
+		wb->textRect[1] = y;
+		wb->textRect[2] = width;
+		wb->textRect[3] = height;
+		wl_conn_send(wb->conn, wb->textInput, 6, "iiii", x, y, width, height);	/* set_cursor_rectangle */
+		wl_conn_send(wb->conn, wb->textInput, 7, "");	/* commit */
+		wl_conn_flush(wb->conn);
+	} else if (active) {
 		wb->textWanted = ws->surface;
 		wb->textRect[0] = x;
 		wb->textRect[1] = y;

@@ -87,12 +87,11 @@ W_View *W_TopLevelOfView(W_View *view)
 }
 
 /* the box of the view in its surface (zoomed, past the margins the surface has around it) */
-void W_ViewTextInput(W_View *view, Bool active)
+void WMSetViewTextInput(WMView *view, Bool active, int x, int y, unsigned width, unsigned height)
 {
 	W_View *top = W_TopLevelOfView(view), *v;
 	WMBackend *b = view ? view->screen->backend : NULL;
 	double z;
-	int x = 0, y = 0;
 
 	if (top == NULL || top->surface == NULL || b == NULL || b->ops->textInput == NULL)
 		return;
@@ -102,7 +101,14 @@ void W_ViewTextInput(W_View *view, Bool active)
 	}
 	z = top->zoom > 0 ? top->zoom : 1.0;
 	b->ops->textInput(b, top->surface, active, (int)((x + top->expandLeft) * z), (int)((y + top->expandTop) * z),
-			  (int)(view->size.width * z), (int)(view->size.height * z));
+			  (int)(width * z), (int)(height * z));
+}
+
+/* the whole view is the cursor's box (a text field) */
+void W_ViewTextInput(W_View *view, Bool active)
+{
+	if (view)
+		WMSetViewTextInput(view, active, 0, 0, view->size.width, view->size.height);
 }
 
 WMSurface *W_ViewSurface(WMView *view)

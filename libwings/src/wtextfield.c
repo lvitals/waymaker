@@ -836,6 +836,18 @@ static void handleTextFieldActionEvents(WMEvent *event, void *data)
 			handleKey(tPtr, event);
 		break;
 
+	case TextInput:	/* the text an input method wrote (what it composes is not shown) */
+		if (tPtr->flags.focused && tPtr->flags.enabled && event->detail == WMTextInputCommit &&
+		    event->string && *event->string) {
+			deleteSelection(tPtr);
+			insertText(tPtr, event->string, tPtr->cursorPosition);
+			tPtr->selection.position = tPtr->cursorPosition;
+			tPtr->selection.count = 0;
+			restartBlink(tPtr);
+			textChanged(tPtr);
+		}
+		break;
+
 	case ButtonPress:
 		if (event->button == Button2) {
 			if (tPtr->flags.enabled) {
@@ -980,7 +992,7 @@ WMTextField *WMCreateTextField(WMWidget *parent)
 	WMSetViewPaintProc(tPtr->view, paintTextField, tPtr);
 	WMCreateEventHandler(tPtr->view, StructureNotifyMask, handleEvents, tPtr);
 	WMCreateEventHandler(tPtr->view, ButtonPressMask | ButtonReleaseMask | ButtonMotionMask |
-			     KeyPressMask | FocusChangeMask, handleTextFieldActionEvents, tPtr);
+			     KeyPressMask | FocusChangeMask | TextInputMask, handleTextFieldActionEvents, tPtr);
 	W_ResizeView(tPtr->view, DEFAULT_WIDTH, DEFAULT_HEIGHT);
 	return tPtr;
 }

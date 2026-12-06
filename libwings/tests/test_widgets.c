@@ -400,6 +400,28 @@ static void testTextField(void)
 	CHECK_STR(s, "");
 	wfree(s);
 
+	/* an input method: what it composes is not the text yet; what it writes is */
+	{
+		WMEvent ev;
+
+		memset(&ev, 0, sizeof(ev));
+		ev.type = TextInput;
+		ev.window = WMWidgetView(win);
+		ev.detail = WMTextInputPreedit;
+		ev.string = "\xe3\x81\xab";
+		WMHandleEvent(&ev);
+		s = WMGetTextFieldText(t);
+		CHECK_STR(s, "");
+		wfree(s);
+		ev.detail = WMTextInputCommit;
+		ev.string = "\xe6\x97\xa5\xe6\x9c\xac";
+		WMHandleEvent(&ev);
+		s = WMGetTextFieldText(t);
+		CHECK_STR(s, "\xe6\x97\xa5\xe6\x9c\xac");
+		wfree(s);
+		tKey(win, 'u', "u", ControlMask);
+	}
+
 	/* the placeholder: drawn while empty, gone once there is text, never the text itself */
 	{
 		int bare, hinted;

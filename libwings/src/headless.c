@@ -26,6 +26,8 @@ typedef struct {
 	int queueLen, queueCap, queueHead;
 	unsigned bells;
 	WMCursorShape cursor;
+	Bool textInput;	/* an input method asked for, at the cursor's box textRect */
+	int textRect[4];
 	/* external selection contents: [selection] mime -> text */
 	char *extMime[2];
 	char *extText[2];
@@ -186,6 +188,18 @@ static void hSetCursor(WMBackend *b, WMSurface *s, WMCursorShape cursor)
 	H(b)->cursor = cursor;
 }
 
+static void hTextInput(WMBackend *b, WMSurface *s, Bool active, int x, int y, int width, int height)
+{
+	Headless *h = H(b);
+
+	(void)s;
+	h->textInput = active;
+	h->textRect[0] = x;
+	h->textRect[1] = y;
+	h->textRect[2] = width;
+	h->textRect[3] = height;
+}
+
 static void hBell(WMBackend *b)
 {
 	H(b)->bells++;
@@ -332,7 +346,7 @@ static const WMBackendOps headlessOps = {
 	NULL,	/* startDrag: nothing outside */
 	hOutputCount,
 	hOutputArea,
-	NULL,	/* textInput: no compositor */
+	hTextInput,
 	NULL,	/* setActivationToken: no compositor */
 	NULL	/* surfaceBusy: painted at once */
 };
@@ -410,6 +424,13 @@ unsigned WMHeadlessBellCount(WMBackend *b)
 WMCursorShape WMHeadlessCursor(WMBackend *b)
 {
 	return H(b)->cursor;
+}
+
+Bool WMHeadlessTextInput(WMBackend *b, int rect[4])
+{
+	if (rect)
+		memcpy(rect, H(b)->textRect, sizeof(H(b)->textRect));
+	return H(b)->textInput;
 }
 
 void WMHeadlessSetExternalSelection(WMBackend *b, WMSelectionType sel, const char *mime,

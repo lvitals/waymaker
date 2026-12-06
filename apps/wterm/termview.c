@@ -111,6 +111,11 @@ struct TermView {
 		int n, cap, current;
 		Bool stale;	/* the text changed: looked for again at the next step */
 	} find;
+	/* an input method: the text it composes (shown at the cursor, not yet the program's),
+	   its cursor in bytes (-1: hidden); the cursor's box it was told last */
+	char *preedit;
+	int preeditCursor;
+	int imeRect[4];
 	int pointerX, pointerY;
 	Bool pointerIn;
 	Bool ctrlHeld;	/* the links show only with Ctrl held, as they open with it */
@@ -412,6 +417,7 @@ static void redrawDirty(TermView *tv)
 }
 
 static void updateHover(TermView *tv);
+static void updateTextInput(TermView *tv);
 
 static void scrollView(TermView *tv, int offset)
 {
@@ -429,6 +435,7 @@ static void scrollView(TermView *tv, int offset)
 		WMFlashScroller(tv->scroller);	/* the overlay shows where the view is */
 	if (tv->pointerIn)
 		updateHover(tv);
+	updateTextInput(tv);
 	redrawAll(tv);
 }
 
@@ -779,6 +786,45 @@ static void paintBackground(WMView *view, WMPainter *p, void *data)
 	WMPaintFillRect(p, colorOf(tv, VT_DEFAULT_BG, False), 0, 0, size.width, size.height);
 }
 
+/*
+ * The text an input method composes, over the cells from the cursor on
+ * (cut at the row's end), underlined, its own cursor a bar: the program
+ * gets it only when written
+ */
+static void paintPreedit(TermView *tv, WMPainter *p)
+{
+	int cx, cy, cvis, x, col, n, k, cols = vt_cols(tv->vt), barX = -1;
+	const char *s;
+	uint32_t cp;
+	WMFont *f = tv->fonts[0];
+	WMColor *fg = colorOf(tv, VT_DEFAULT_FG, True), *bg = colorOf(tv, VT_DEFAULT_BG, False);
+
+	if (tv->preedit == NULL || tv->viewOffset != 0)
+		return;
+	vt_cursor(tv->vt, &cx, &cy, &cvis);
+	col = cx;
+	x = textX(tv) + col * tv->cw;
+	for (s = tv->preedit; *s && (k = wutf8_decode(s, strlen(s), &cp)) > 0; s += k) {
+		int w = vt_wcwidth(cp) == 2 ? 2 : 1, y = tv->cfg.border + cy * tv->ch;
+
+		if (tv->preeditCursor == (int)(s - tv->preedit))
+			barX = x;
+		if (col + w > cols)
+			break;
+		WMPaintFillRect(p, bg, x, y, (unsigned)(tv->cw * w), (unsigned)tv->ch);
+		n = k;
+		WMPaintString(p, f, fg, x, y, s, n);
+		paintUnderline(tv, p, fg, VT_UL_SINGLE, x, y, tv->cw * w);
+		x += tv->cw * w;
+		col += w;
+	}
+	if (tv->preeditCursor == (int)(s - tv->preedit))
+		barX = x;
+	if (barX >= 0)
+		WMPaintFillRect(p, tv->cursorColor ? tv->cursorColor : fg, barX, tv->cfg.border + cy * tv->ch, 2,
+				(unsigned)tv->ch);
+}
+
 static void paintText(WMView *view, WMPainter *p, void *data)
 {
 	TermView *tv = data;
@@ -830,6 +876,7 @@ static void paintText(WMView *view, WMPainter *p, void *data)
 	}
 	if (blinking)
 		startTextBlink(tv);
+	paintPreedit(tv, p);
 }
 
 /* ------------------------------------------------------------------ */
@@ -2695,6 +2742,50 @@ static void restartBlink(TermView *tv)
 	redrawCursor(tv);
 }
 
+/* the input method told where the cursor is (its candidates near it), as it moves; off without the focus */
+static void updateTextInput(TermView *tv)
+{
+	int cx, cy, cvis, r[4];
+
+	if (!tv->focused) {
+		if (tv->imeRect[2]) {
+			WMSetViewTextInput(tv->textView, False, 0, 0, 0, 0);
+			memset(tv->imeRect, 0, sizeof(tv->imeRect));
+		}
+		return;
+	}
+	vt_cursor(tv->vt, &cx, &cy, &cvis);
+	r[0] = textX(tv) + cx * tv->cw;
+	r[1] = tv->cfg.border + (cy + tv->viewOffset) * tv->ch;
+	r[2] = tv->cw;
+	r[3] = tv->ch;
+	if (memcmp(r, tv->imeRect, sizeof(r)) == 0)
+		return;
+	memcpy(tv->imeRect, r, sizeof(r));
+	WMSetViewTextInput(tv->textView, True, r[0], r[1], (unsigned)r[2], (unsigned)r[3]);
+}
+
+/* the input method: its text written goes to the program as typed; the one composed is shown */
+static void handleTextInput(WMEvent *ev, void *data)
+{
+	TermView *tv = data;
+
+	if (ev->type != TextInput || ev->string == NULL)
+		return;
+	if (ev->detail == WMTextInputCommit) {
+		if (*ev->string) {
+			if (tv->cfg.scrollTtyKeypress)
+				scrollView(tv, 0);
+			ptyWriteStr(tv, ev->string);
+		}
+	} else if (ev->detail == WMTextInputPreedit) {
+		wfree(tv->preedit);
+		tv->preedit = *ev->string ? wstrdup(ev->string) : NULL;
+		tv->preeditCursor = ev->cursorBegin;
+		redrawAll(tv);
+	}
+}
+
 static void handleFocus(WMEvent *ev, void *data)
 {
 	TermView *tv = data;
@@ -2705,6 +2796,11 @@ static void handleFocus(WMEvent *ev, void *data)
 			ptyWriteStr(tv, "\033[I");
 	} else if (ev->type == FocusOut) {
 		tv->focused = False;
+		if (tv->preedit) {	/* the input method lets it go */
+			wfree(tv->preedit);
+			tv->preedit = NULL;
+			redrawAll(tv);
+		}
 		if (tv->ctrlHeld) {	/* its release goes elsewhere */
 			tv->ctrlHeld = False;
 			updateHover(tv);
@@ -2713,6 +2809,7 @@ static void handleFocus(WMEvent *ev, void *data)
 			ptyWriteStr(tv, "\033[O");
 	}
 	restartBlink(tv);
+	updateTextInput(tv);
 }
 
 static void endFlash(void *data)
@@ -2913,6 +3010,7 @@ static void ptyInput(int fd, int mask, void *data)
 	if (tv->pointerIn)
 		updateHover(tv);
 	paintOutput(tv);
+	updateTextInput(tv);
 }
 
 Bool TVStart(TermView *tv)
@@ -3078,6 +3176,7 @@ static void handleDestroy(WMEvent *ev, void *data)
 	wfree(tv->hover.uri);
 	wfree(tv->menuUri);
 	wfree(tv->find.m);
+	wfree(tv->preedit);
 	releasePalette(tv);
 	for (i = 0; i < RGB_CACHE; i++)
 		WMReleaseColor(tv->rgbCache[i].color);
@@ -3287,6 +3386,7 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	makeScroller(tv);
 	WMCreateEventHandler(tv->view, KeyPressMask | KeyReleaseMask, handleKey, tv);
 	WMCreateEventHandler(tv->view, FocusChangeMask, handleFocus, tv);
+	WMCreateEventHandler(tv->view, TextInputMask, handleTextInput, tv);
 	WMCreateEventHandler(tv->view, StructureNotifyMask, handleDestroy, tv);
 	WMCreateEventHandler(tv->textView, ButtonPressMask | ButtonReleaseMask | ButtonMotionMask | PointerMotionMask |
 			     LeaveWindowMask,

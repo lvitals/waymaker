@@ -82,6 +82,8 @@ long W_EventMaskForType(int type)
 	case TouchEnd:
 	case TouchCancel:
 		return TouchMask;
+	case TextInput:
+		return TextInputMask;
 	default:
 		return 0;
 	}
@@ -846,6 +848,7 @@ int WMHandleEvent(WMEvent *event)
 		break;
 	case KeyPress:
 	case KeyRelease:
+	case TextInput:	/* as the keys: to the view with the focus */
 		handleKey(scr, event);
 		break;
 	case FocusIn:

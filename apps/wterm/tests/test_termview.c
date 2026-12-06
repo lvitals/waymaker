@@ -893,6 +893,43 @@ static void testShellMarks(void)
 	WMDestroyWidget(win);
 }
 
+static void textInput(int detail, const char *text, int cursor)
+{
+	WMEvent ev;
+
+	memset(&ev, 0, sizeof(ev));
+	ev.type = TextInput;
+	ev.window = WMWidgetView(win);
+	ev.detail = detail;
+	ev.string = text;
+	ev.cursorBegin = ev.cursorEnd = cursor;
+	WMHandleEvent(&ev);
+	WMProcessEvents(tScreen, 0);
+}
+
+/* an input method: told the cursor's cell, its text composed shown only, the text written typed */
+static void testInputMethod(void)
+{
+	char *cmd[] = { "/bin/sh", "-c", "stty raw -echo; printf 'ab'; head -c 6 | od -An -tx1 | tr -d ' \\n'", NULL };
+	TermView *tv = start(cmd, 20, 3);
+	int cw, ch, r[4];
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	TVCellSize(tv, &cw, &ch);
+	CHECK(waitFor(tv, 0, "ab"));
+	CHECK(WMHeadlessTextInput(WMScreenBackend(tScreen), r));
+	CHECK_INT(r[0], 22 + 2 * cw);	/* the cell after "ab" (the scroll bar and the border before) */
+	CHECK_INT(r[2], cw);
+	CHECK_INT(r[3], ch);
+	textInput(WMTextInputPreedit, "\xe3\x81\xab\xe3\x81\xbb", 6);	/* "にほ" being composed: not the program's */
+	textInput(WMTextInputCommit, "\xe6\x97\xa5\xe6\x9c\xac", -1);	/* "日本" written */
+	textInput(WMTextInputPreedit, "", -1);
+	CHECK(waitFor(tv, 0, "abe697a5e69cac"));
+	WMDestroyWidget(win);
+}
+
 /* a frame of mode 2026 is painted when it ends; a part of a row painted
  * meanwhile (the cursor's cell) leaves the row to paint */
 static void testSynchronizedFrame(void)
@@ -933,6 +970,7 @@ int main(void)
 	RUN(testOpenLink);
 	RUN(testFind);
 	RUN(testShellMarks);
+	RUN(testInputMethod);
 	RUN(testPasteImage);
 	RUN(testHoverReports);
 	RUN(testScrollback);
