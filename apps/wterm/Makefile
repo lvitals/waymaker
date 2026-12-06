@@ -29,7 +29,7 @@ WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
 
-OBJS = main.o prefs.o termview.o vt.o sixel.o wcwidth.o pty.o catalog.o
+OBJS = main.o prefs.o termview.o vt.o sixel.o wcwidth.o pty.o show.o catalog.o
 
 # the translations (po/<language>.po), a table made by libwings' po2c
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
@@ -54,9 +54,9 @@ $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
 pot: $(WINGS)/tools/po2c
-	$(WINGS)/tools/po2c -x po/wterm.pot main.c prefs.c termview.c
+	$(WINGS)/tools/po2c -x po/wterm.pot main.c prefs.c termview.c show.c
 
-$(OBJS): vt.h termview.h pty.h prefs.h
+$(OBJS): vt.h termview.h pty.h prefs.h show.h
 vt.o sixel.o: sixel.h
 $(TEST_OBJS): vt.h termview.h
 
@@ -73,7 +73,7 @@ FORCE:
 
 test: check
 
-check: $(TESTS)
+check: wterm $(TESTS)
 	@failed=0; for t in $(TESTS); do ./$$t || failed=1; done; \
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 

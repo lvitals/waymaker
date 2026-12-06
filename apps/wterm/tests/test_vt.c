@@ -820,6 +820,60 @@ static void testReflowScrollback(void)
 	vt_free(vt);
 }
 
+/* the cell of a picture: its tile (row, column), -1 when none */
+static int tileAt(VT *vt, int r, int c)
+{
+	VTLine *l = vt_line(vt, r);
+
+	if (l == NULL || c >= l->width || !l->cells[c].image)
+		return -1;
+	return (int)(l->cells[c].tile >> 16) * 100 + (int)(l->cells[c].tile & 0xffff);
+}
+
+/* a picture is not cut in strips by a narrower window: its rows stay whole, the part past
+ * the right side hidden, and shown again wider, from the scrollback too; erased all of it */
+static void testReflowPicture(void)
+{
+	VT *vt = make(20, 4);	/* cells of 9 x 17 */
+	const char *red4 = "/wAA//8AAP//AAD//wAA/w==";	/* 2 x 2 RGBA, red */
+	char buf[256];
+	int c;
+
+	/* 10 x 2 cells, then text below it */
+	snprintf(buf, sizeof(buf), "\033_Ga=t,i=5,s=2,v=2,f=32,q=2;%s\033\\\033_Ga=p,i=5,c=10,r=2,q=2\033\\\r\nok", red4);
+	feed(vt, buf);
+	CHECK_INT(tileAt(vt, 1, 9), 109);
+	vt_resize(vt, 6, 4);
+	for (c = 0; c < 10; c++) {
+		CHECK_INT(tileAt(vt, 0, c), c);
+		CHECK_INT(tileAt(vt, 1, c), 100 + c);
+	}
+	CHECK_INT(tileAt(vt, 2, 0), -1);
+	CHECK_STR(row(vt, 2), "ok");
+	/* to the scrollback while narrow, and back wide */
+	feed(vt, "\r\n1\r\n2\r\n3");
+	vt_resize(vt, 20, 4);
+	CHECK_INT(tileAt(vt, -2, 9), 9);
+	CHECK_INT(tileAt(vt, -1, 9), 109);
+	CHECK_INT(tileAt(vt, -1, 10), -1);
+	CHECK_STR(row(vt, 0), "ok");
+	vt_free(vt);
+
+	/* cleared while narrow: nothing of it left past the side */
+	vt = make(20, 4);
+	snprintf(buf, sizeof(buf), "\033_Ga=T,s=2,v=2,f=32,q=2;%s\033\\\033_Ga=t,i=5,s=2,v=2,f=32,q=2;%s\033\\"
+		 "\033[H\033_Ga=p,i=5,c=10,r=1,q=2\033\\", red4, red4);
+	feed(vt, buf);
+	CHECK_INT(tileAt(vt, 0, 9), 9);
+	vt_resize(vt, 6, 4);
+	feed(vt, "\033[2J");
+	vt_resize(vt, 20, 4);
+	CHECK_INT(vt_scrollback_count(vt), 0);
+	for (c = 0; c < 20; c++)
+		CHECK_INT(tileAt(vt, 0, c), -1);
+	vt_free(vt);
+}
+
 /* what a line editor does once told of the new size: its row cleared, the prompt written again */
 static void promptAgain(VT *vt)
 {
@@ -946,6 +1000,7 @@ int main(void)
 	RUN(testResize);
 	RUN(testReflow);
 	RUN(testReflowScrollback);
+	RUN(testReflowPicture);
 	RUN(testReflowPrompt);
 	RUN(testGarbage);
 	RUN(testUnlimitedScrollback);

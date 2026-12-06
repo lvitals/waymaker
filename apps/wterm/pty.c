@@ -23,7 +23,7 @@
 #include <unistd.h>
 
 int pty_spawn(char *const argv[], const char *termName, const char *cwd, Bool loginShell,
-	      int cols, int rows, pid_t *pid)
+	      int cols, int rows, int width, int height, pid_t *pid)
 {
 	int master, slave;
 	char *slaveName;
@@ -38,7 +38,7 @@ int pty_spawn(char *const argv[], const char *termName, const char *cwd, Bool lo
 	}
 	slaveName = strdup(slaveName);
 	fcntl(master, F_SETFD, FD_CLOEXEC);
-	pty_set_size(master, cols, rows, 0, 0);
+	pty_set_size(master, cols, rows, width, height);
 
 	child = fork();
 	if (child < 0) {

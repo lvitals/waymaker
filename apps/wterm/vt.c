@@ -301,9 +301,10 @@ static void pushScrollback(VT *vt, VTLine *line)
 		slot->cells = xmalloc(sizeof(VTCell) * (size_t)line->width);
 		slot->width = line->width;
 	}
-	memcpy(slot->cells, line->cells, sizeof(VTCell) * (size_t)vt->cols);
-	if (slot->width > vt->cols)
-		blankCells(slot->cells + vt->cols, slot->width - vt->cols, VT_DEFAULT_BG);
+	/* all of it: a row of a picture may be wider than the screen */
+	memcpy(slot->cells, line->cells, sizeof(VTCell) * (size_t)line->width);
+	if (slot->width > line->width)
+		blankCells(slot->cells + line->width, slot->width - line->width, VT_DEFAULT_BG);
 	slot->wrapped = line->wrapped;
 	slot->mark = line->mark;
 }
@@ -552,6 +553,17 @@ static void appendCells(Logical *lg, const VTCell *c, int n)
 	lg->len += n;
 }
 
+/* a part of a picture among its cells */
+static int holdsPicture(const Logical *lg)
+{
+	int i;
+
+	for (i = 0; i < lg->len; i++)
+		if (lg->cells[i].image)
+			return 1;
+	return 0;
+}
+
 typedef struct {
 	VTLine *rows;
 	int count, cap;
@@ -689,12 +701,16 @@ static void reflowMain(VT *vt, int cols, int rows)
 		prevWrapped = l->wrapped;
 	}
 
-	/* cut every logical line at the new width */
+	/* cut every logical line at the new width; one holding a picture is not cut, else the
+	 * picture would be torn in strips: it stays on its row, wider than the screen, the part
+	 * past the right side hidden until the window is wide enough again */
 	for (i = 0; i < nLines; i++) {
 		Logical *lg = &lines[i];
-		int pos = 0, c = 0;
+		int pos = 0, c = 0, whole = holdsPicture(lg);
 		VTLine *row = addRow(&out, cols);
 
+		if (whole && lg->len > cols)
+			resizeLine(row, lg->len);
 		if (i == markLine)
 			row->mark = 1;
 		while (pos < lg->len) {
@@ -705,7 +721,7 @@ static void reflowMain(VT *vt, int cols, int rows)
 				pos++;
 				continue;
 			}
-			if (c + w > cols) {
+			if (c + w > cols && !whole) {
 				row->wrapped = c;	/* a wide character may leave the last cell empty */
 				row = addRow(&out, cols);
 				c = 0;
@@ -725,6 +741,8 @@ static void reflowMain(VT *vt, int cols, int rows)
 			int col = c + (curOff - lg->len);
 
 			curRow = out.count - 1;
+			if (whole && col >= cols)
+				col = cols;	/* at the right side: the row is not cut */
 			while (col > cols) {
 				row->wrapped = cols;
 				row = addRow(&out, cols);
@@ -995,8 +1013,8 @@ static void eraseCells(VT *vt, int y, int x0, int x1)
 
 	if (x0 < 0)
 		x0 = 0;
-	if (x1 > vt->cols)
-		x1 = vt->cols;
+	if (x1 >= vt->cols)	/* to the end: the part of a picture past the screen too */
+		x1 = l->width;
 	for (x = x0; x < x1; x++) {
 		l->cells[x].ch = 0;
 		l->cells[x].fg = VT_DEFAULT_FG;
@@ -1010,7 +1028,7 @@ static void eraseCells(VT *vt, int y, int x0, int x1)
 	/* half of a wide character left at the edges */
 	if (x0 > 0 && (l->cells[x0 - 1].attr & VT_WIDE))
 		l->cells[x0 - 1].ch = 0, l->cells[x0 - 1].attr &= (uint16_t)~VT_WIDE;
-	if (x1 < vt->cols && (l->cells[x1].attr & VT_WIDE_CONT))
+	if (x1 < l->width && (l->cells[x1].attr & VT_WIDE_CONT))
 		l->cells[x1].ch = 0, l->cells[x1].attr &= (uint16_t)~VT_WIDE_CONT;
 	l->dirty = 1;
 }

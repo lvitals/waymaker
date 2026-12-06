@@ -1009,6 +1009,59 @@ static void testKittyFormats(void)
 	WMDestroyWidget(win);
 }
 
+/* wterm -show on the pty: the picture read by libwings, sent with the kitty
+ * protocol, scaled down to the terminal's width; a file not read told */
+static void testShowPictures(void)
+{
+	char dir[] = "/tmp/wterm-test-XXXXXX", file[160];
+	char *cmd[] = { "./wterm", "-show", file, "/nonexistent.png", NULL };
+	RImage *img;
+	TermView *tv;
+	const uint32_t *px = NULL;
+	int i, j, r, w = 0, h = 0, cw = 0, ch = 0;
+
+	if (mkdtemp(dir) == NULL)
+		return;
+	snprintf(file, sizeof(file), "%s/wide.png", dir);
+	img = RCreateImage(1000, 50, True);
+	CHECK(img != NULL);
+	if (img == NULL)
+		return;
+	for (i = 0; i < 1000 * 50; i++) {	/* red, half transparent */
+		img->data[i * 4] = 255;
+		img->data[i * 4 + 1] = 0;
+		img->data[i * 4 + 2] = 0;
+		img->data[i * 4 + 3] = 128;
+	}
+	CHECK(RSaveImage(img, file, "PNG"));
+	RReleaseImage(img);
+
+	tv = start(cmd, 80, 6);
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	for (i = 0; i < 300 && px == NULL; i++) {
+		WMProcessEvents(tScreen, 10);
+		px = vt_image(TVTerminal(tv), vt_line(TVTerminal(tv), 0)->cells[0].image, &w, &h, &cw, &ch);
+	}
+	CHECK(px != NULL);
+	CHECK_INT(w, 80 * cw);
+	CHECK_INT(h, 50 * 80 * cw / 1000);
+	CHECK_INT(px ? px[0] : 0, 0x80800000);
+	/* below the picture, in the language of the session: the file named */
+	for (i = 0, r = -1; i < 300 && r < 0; i++) {
+		WMProcessEvents(tScreen, 10);
+		for (j = 0; j < 6 && r < 0; j++)
+			if (strstr(rowText(tv, j), "/nonexistent.png"))
+				r = j;
+	}
+	CHECK(r >= (h + ch - 1) / ch);
+	CHECK(r >= 0 && strncmp(rowText(tv, r), "wterm: ", 7) == 0);
+	WMDestroyWidget(win);
+	unlink(file);
+	rmdir(dir);
+}
+
 /* a frame of mode 2026 is painted when it ends; a part of a row painted
  * meanwhile (the cursor's cell) leaves the row to paint */
 static void testSynchronizedFrame(void)
@@ -1051,6 +1104,7 @@ int main(void)
 	RUN(testShellMarks);
 	RUN(testInputMethod);
 	RUN(testKittyFormats);
+	RUN(testShowPictures);
 	RUN(testPasteImage);
 	RUN(testHoverReports);
 	RUN(testScrollback);

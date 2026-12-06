@@ -24,12 +24,21 @@ wterm                                   # $SHELL in 100x30
 wterm -geometry 100x30 -fn "Mono:pixelsize=16" -fg "#d0d0d0" -bg "#1c1c1c"
 wterm -sl 5000 -sr -e htop              # scroll bar on the right, run htop
 wterm -hold -e make                     # keep the window when make ends
+wterm -show photo.jpg drawing.svg       # the pictures, in the terminal this runs in
 ```
 
 Options follow rxvt-unicode: `-geometry`, `-fn` (an `xft:` prefix is
 accepted), `-fg`, `-bg`, `-cr`, `-color0`…`-color15`, `-sl`, `-sb/+sb`,
 `-sr/+sr`, `-sp/+sp`, `-ss nextstep|macos`, `-si/+si`, `-sk/+sk`, `-b`, `-T`/`-title`, `-name`, `-tn`, `-cd`,
 `-ls/+ls`, `-hold/+hold`, `-vb/+vb`, `-bc/+bc`, `-e`, `-print-config`. `wterm -help` lists them.
+
+`wterm -show FILE...` opens no window: it shows the pictures in the
+terminal it runs in, one below the other, and ends. Every format libwings
+reads is read (PNG, JPEG, SVG, PNM, XPM, JPEG XL, and WebP, AVIF, HEIC,
+GIF, BMP and TIFF when their converters are installed), and sent with the
+kitty graphics protocol as pixels: it works in any terminal that speaks
+the protocol, over ssh too. A picture wider than the terminal is scaled
+down to its width.
 
 ## Configuration
 
@@ -195,7 +204,9 @@ copied elsewhere.
   direct, file or temporary file transmission; RGB, RGBA, PNG, zlib;
   transmit, show, put again, query, delete by id or all). The cells hold
   them: they scroll with the text, go to the scrollback, are gone where text
-  is written and follow the zoom. 4096 pixels a side; 256 MiB for all of
+  is written and follow the zoom. A narrower window does not cut them in
+  strips: their rows stay whole, the part past the right side hidden until
+  the window is wide enough again. 4096 pixels a side; 256 MiB for all of
   them, those no cell shows going first, then the oldest.
 - An input method (text-input-v3): told the cursor's cell; the text it
   composes shown there, underlined; the text it writes typed.
@@ -215,6 +226,7 @@ prefs.c       the Preferences window
 termview.c    the widget: painting, keys, mouse, selections, scrollback
 vt.c, vt.h    the emulator (no toolkit code; tested alone)
 sixel.c, .h   the sixel decoder (fed as the bytes come)
+show.c, .h    wterm -show: pictures sent with the kitty graphics protocol
 wcwidth.c     character widths (Unicode 15 wide and zero width ranges)
 pty.c, pty.h  the pseudo terminal and the child process
 tests/        test_vt.c, test_termview.c

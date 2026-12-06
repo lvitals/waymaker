@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "prefs.h"
+#include "show.h"
 #include "termview.h"
 #include "vt.h"
 
@@ -31,6 +32,7 @@
 
 
 static Bool printOnly;	/* -print-config */
+static char **showFiles;	/* -show: the pictures, shown in this terminal */
 
 static void usage(FILE *out)
 {
@@ -59,6 +61,7 @@ static void usage(FILE *out)
 	      "  -bc / +bc             blinking / steady cursor\n"
 	      "  -e COMMAND [ARGS]     run COMMAND instead of the shell (must be last)\n"
 	      "  -print-config         print every setting as a WTerm configuration file\n"
+	      "  -show FILE...         show the pictures in the terminal this runs in (must be last)\n"
 	      "  -help, -version\n"), out);
 }
 
@@ -311,6 +314,13 @@ static void parseArgs(int argc, char **argv, TermConfig *cfg, const char **title
 			if (*title == NULL)
 				*title = argv[i + 1];
 			return;
+		} else if (strcmp(o, "show") == 0 && on) {
+			if (i + 1 >= argc) {
+				fputs(_("wterm: -show needs a file\n"), stderr);
+				exit(2);
+			}
+			showFiles = argv + i + 1;
+			return;
 		} else if (strcmp(o, "help") == 0 || strcmp(o, "h") == 0) {
 			usage(stdout);
 			exit(0);
@@ -499,6 +509,8 @@ int main(int argc, char **argv)
 		printConfig(&config, title);
 		return 0;
 	}
+	if (showFiles)
+		return showPictures(showFiles);
 	if (config.cwd && config.cwd[0] == '~' && getenv("HOME")) {
 		static char dir[4096];
 

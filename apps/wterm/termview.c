@@ -66,6 +66,7 @@ struct TermView {
 	int rgbNext;
 
 	int pty;
+	int ptyCols, ptyRows, ptyCw, ptyCh;	/* the size the pty was last given */
 	pid_t child;
 	WMHandlerID ptyHandler;
 	WMHandlerID writeHandler;	/* what is queued for the program goes when the pty takes it */
@@ -3075,9 +3076,14 @@ static void ptyInput(int fd, int mask, void *data)
 Bool TVStart(TermView *tv)
 {
 	tv->pty = pty_spawn(tv->cfg.command, tv->cfg.termName ? tv->cfg.termName : "xterm-256color",
-			    tv->cfg.cwd, tv->cfg.loginShell, vt_cols(tv->vt), vt_rows(tv->vt), &tv->child);
+			    tv->cfg.cwd, tv->cfg.loginShell, vt_cols(tv->vt), vt_rows(tv->vt),
+			    vt_cols(tv->vt) * tv->cw, vt_rows(tv->vt) * tv->ch, &tv->child);
 	if (tv->pty < 0)
 		return False;
+	tv->ptyCols = vt_cols(tv->vt);
+	tv->ptyRows = vt_rows(tv->vt);
+	tv->ptyCw = tv->cw;
+	tv->ptyCh = tv->ch;
 	/* never blocks: a long paste is queued (ptyWrite) while the output is read */
 	fcntl(tv->pty, F_SETFL, fcntl(tv->pty, F_GETFL) | O_NONBLOCK);
 	tv->ptyHandler = WMAddInputHandler(tv->pty, WIReadMask, ptyInput, tv);
@@ -3165,6 +3171,16 @@ void TVSetResizeAction(TermView *tv, void (*action)(TermView *tv, unsigned width
 	tv->resizeData = data;
 }
 
+/* the size of the pty, in cells and pixels: the program learns it (SIGWINCH) */
+static void setPtySize(TermView *tv)
+{
+	tv->ptyCols = vt_cols(tv->vt);
+	tv->ptyRows = vt_rows(tv->vt);
+	tv->ptyCw = tv->cw;
+	tv->ptyCh = tv->ch;
+	pty_set_size(tv->pty, tv->ptyCols, tv->ptyRows, tv->ptyCols * tv->cw, tv->ptyRows * tv->ch);
+}
+
 static void layout(TermView *tv)
 {
 	WMSize size = WMGetViewSize(tv->view);
@@ -3187,12 +3203,13 @@ static void layout(TermView *tv)
 		rows = 1;
 	if (cols != vt_cols(tv->vt) || rows != vt_rows(tv->vt)) {
 		vt_resize(tv->vt, cols, rows);
-		if (tv->pty >= 0)
-			pty_set_size(tv->pty, cols, rows, cols * tv->cw, rows * tv->ch);
 		if (tv->viewOffset > vt_scrollback_count(tv->vt))
 			tv->viewOffset = vt_scrollback_count(tv->vt);
 		updateScroller(tv);
 	}
+	/* the cells, or only their pixels (a zoom that keeps the cells): told to the program */
+	if (tv->pty >= 0 && (cols != tv->ptyCols || rows != tv->ptyRows || tv->cw != tv->ptyCw || tv->ch != tv->ptyCh))
+		setPtySize(tv);
 	redrawAll(tv);
 }
 
