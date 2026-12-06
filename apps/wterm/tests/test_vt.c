@@ -223,6 +223,68 @@ static void testSGR(void)
 	vt_free(vt);
 }
 
+/* SGR 4:n, 21, 24 and the underline's color, 58 and 59 */
+static void testUnderlines(void)
+{
+	VT *vt = make(20, 2);
+	VTCell *c;
+
+	feed(vt, "\033[4:3;58;2;1;2;3mA\033[58:2::4:5:6;4:4mB\033[59;21mC\033[4:5;58;5;9mD"
+		 "\033[4:0mE\033[4mF\033[24mG\033[4:2m\033[0mH");
+	c = vt_line(vt, 0)->cells;
+	CHECK(c[0].attr & VT_UNDERLINE);
+	CHECK_INT(VT_UL_STYLE(c[0].attr), VT_UL_CURLY);
+	CHECK_INT(c[0].ul, VT_RGB(1, 2, 3));
+	CHECK_INT(VT_UL_STYLE(c[1].attr), VT_UL_DOTTED);
+	CHECK_INT(c[1].ul, VT_RGB(4, 5, 6));
+	CHECK_INT(VT_UL_STYLE(c[2].attr), VT_UL_DOUBLE);
+	CHECK_INT(c[2].ul, VT_DEFAULT_FG);
+	CHECK_INT(VT_UL_STYLE(c[3].attr), VT_UL_DASHED);
+	CHECK_INT(c[3].ul, 9);
+	CHECK_INT(c[4].attr, 0);
+	CHECK(c[5].attr & VT_UNDERLINE);
+	CHECK_INT(VT_UL_STYLE(c[5].attr), VT_UL_SINGLE);
+	CHECK_INT(c[6].attr, 0);
+	CHECK_INT(c[7].attr, 0);
+	CHECK_INT(c[7].ul, VT_DEFAULT_FG);
+	vt_free(vt);
+}
+
+/* OSC 8: the cells of a link, the same id found again, the addresses refused */
+static void testLinks(void)
+{
+	VT *vt = make(20, 2);
+	VTCell *c;
+	char buf[64];
+	int i;
+
+	feed(vt, "\033]8;;https://example.org/a\033\\ab\033]8;;\033\\c"
+		 "\033]8;id=x:k=v;https://example.org/b\007d\033]8;;\007e"
+		 "\033]8;id=x;https://example.org/b\007f\033]8;;javascript:alert(1)\007g"
+		 "\033]8;;file://elsewhere/etc/passwd\007h\033]8;;file:///tmp/x\007i\033]8;;\007");
+	c = vt_line(vt, 0)->cells;
+	CHECK(c[0].link != 0);
+	CHECK_INT(c[1].link, c[0].link);
+	CHECK_STR(vt_link_uri(vt, c[0].link), "https://example.org/a");
+	CHECK_INT(c[2].link, 0);
+	CHECK_STR(vt_link_uri(vt, c[3].link), "https://example.org/b");
+	CHECK_INT(c[4].link, 0);
+	CHECK_INT(c[5].link, c[3].link);	/* the same id and address: the same link */
+	CHECK_INT(c[6].link, 0);		/* not an address a click opens */
+	CHECK_INT(c[7].link, 0);		/* a file of another computer */
+	CHECK_STR(vt_link_uri(vt, c[8].link), "file:///tmp/x");
+	CHECK(vt_link_uri(vt, 0) == NULL);
+	/* more links than a cell can number: those no cell shows are dropped */
+	for (i = 0; i < 70000; i++) {
+		snprintf(buf, sizeof(buf), "\033]8;;https://example.org/%d\007x\033]8;;\007\r\n", i);
+		feed(vt, buf);
+	}
+	c = vt_line(vt, 0)->cells;
+	CHECK(c[0].link != 0);
+	CHECK_STR(vt_link_uri(vt, c[0].link), "https://example.org/69999");
+	vt_free(vt);
+}
+
 static void testAltScreenAndModes(void)
 {
 	VT *vt = make(10, 3);
@@ -600,6 +662,8 @@ int main(void)
 	RUN(testCursorAndErase);
 	RUN(testScrollRegion);
 	RUN(testSGR);
+	RUN(testUnderlines);
+	RUN(testLinks);
 	RUN(testAltScreenAndModes);
 	RUN(testReplies);
 	RUN(testSyncAndModes);

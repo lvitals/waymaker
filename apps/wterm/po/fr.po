@@ -35,6 +35,12 @@ msgstr "wterm : impossible d’ouvrir l’affichage\n"
 msgid "wterm: cannot create a pseudo terminal\n"
 msgstr "wterm : impossible de créer un pseudo-terminal\n"
 
+msgid "Open Link"
+msgstr "Ouvrir le lien"
+
+msgid "Copy Link"
+msgstr "Copier le lien"
+
 msgid "Copy"
 msgstr "Copier"
 

@@ -63,6 +63,12 @@ Bool TVStart(TermView *tv);
 /* pixel size of the whole widget for cols x rows */
 void TVSizeForCells(TermView *tv, int cols, int rows, unsigned *width, unsigned *height);
 void TVCellSize(TermView *tv, int *width, int *height);
+/*
+ * The address of the link at a cell of the screen (row 0 its top as
+ * shown): an OSC 8 one, or one found in the text (http, https, ftp,
+ * file, mailto). A new string, NULL if none.
+ */
+char *TVLinkAtCell(TermView *tv, int row, int col);
 /* zooming: the pixel size of the font; the widget keeps its size, the cells change */
 void TVSetFontSize(TermView *tv, int pixelSize);
 int TVFontSize(TermView *tv);

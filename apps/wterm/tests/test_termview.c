@@ -595,6 +595,39 @@ static void testBlinkingText(void)
 	WMDestroyWidget(win);
 }
 
+/* the links of OSC 8 and those found in the text, across a wrapped line */
+static void testLinks(void)
+{
+	char *cmd[] = { "/bin/sh", "-c",
+			"printf '\\033]8;;https://example.org/osc\\033\\\\here\\033]8;;\\033\\\\ "
+			"(see https://example.org/a_long/path?q=1). mailto:me@example.org, done'; sleep 5", NULL };
+	TermView *tv = start(cmd, 20, 4);
+	char *u;
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	/* "here (see https://ex" / "ample.org/a_long/pat" / "h?q=1). mailto:me@ex" / "ample.org, done" */
+	CHECK(waitFor(tv, 3, "ample.org, done"));
+	u = TVLinkAtCell(tv, 0, 2);
+	CHECK_STR(u ? u : "", "https://example.org/osc");
+	free(u);
+	CHECK(TVLinkAtCell(tv, 0, 4) == NULL);	/* the blank after it */
+	u = TVLinkAtCell(tv, 0, 10);		/* on three rows of a wrapped line */
+	CHECK_STR(u ? u : "", "https://example.org/a_long/path?q=1");
+	free(u);
+	u = TVLinkAtCell(tv, 2, 4);
+	CHECK_STR(u ? u : "", "https://example.org/a_long/path?q=1");
+	free(u);
+	CHECK(TVLinkAtCell(tv, 2, 5) == NULL);	/* the bracket opened before it */
+	CHECK(TVLinkAtCell(tv, 2, 6) == NULL);	/* the sentence's end */
+	u = TVLinkAtCell(tv, 3, 8);
+	CHECK_STR(u ? u : "", "mailto:me@example.org");
+	free(u);
+	CHECK(TVLinkAtCell(tv, 3, 9) == NULL);	/* the comma after it */
+	WMDestroyWidget(win);
+}
+
 /* a frame of mode 2026 is painted when it ends; a part of a row painted
  * meanwhile (the cursor's cell) leaves the row to paint */
 static void testSynchronizedFrame(void)
@@ -630,6 +663,7 @@ int main(void)
 	RUN(testKeys);
 	RUN(testKittyKeys);
 	RUN(testSynchronizedFrame);
+	RUN(testLinks);
 	RUN(testPasteImage);
 	RUN(testHoverReports);
 	RUN(testScrollback);

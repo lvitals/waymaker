@@ -13,7 +13,9 @@
 #include "vt.h"
 #include "pty.h"
 
+#include <ctype.h>
 #include <errno.h>
+#include <math.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
@@ -78,6 +80,17 @@ struct TermView {
 	char *selectionText;
 	WMArray *pastedFiles;	/* the images pasted: files removed with the terminal */
 	WMMenu *menu;	/* the right button's: Copy (with a selection), Paste, Select All, Preferences */
+	char *menuUri;	/* the link the menu opened on: Open Link, Copy Link */
+	/* the link under the pointer: an OSC 8 one (link, its cells) or an
+	   address found in the text (rows r0 to r1, columns c0 of r0 to c1 of
+	   r1); underlined, opened with Ctrl and a click */
+	struct {
+		char *uri;	/* NULL: none */
+		unsigned link;
+		int r0, c0, r1, c1;
+	} hover;
+	int pointerX, pointerY;
+	Bool pointerIn;
 	void (*prefsAction)(TermView *, void *);
 	void *prefsData;
 
@@ -375,6 +388,8 @@ static void redrawDirty(TermView *tv)
 	}
 }
 
+static void updateHover(TermView *tv);
+
 static void scrollView(TermView *tv, int offset)
 {
 	int max = vt_scrollback_count(tv->vt);
@@ -389,12 +404,26 @@ static void scrollView(TermView *tv, int offset)
 	updateScroller(tv);
 	if (tv->scroller && !tv->cfg.scrollBarPinned)
 		WMFlashScroller(tv->scroller);	/* the overlay shows where the view is */
+	if (tv->pointerIn)
+		updateHover(tv);
 	redrawAll(tv);
 }
 
 /* ------------------------------------------------------------------ */
 /* Painting                                                           */
 /* ------------------------------------------------------------------ */
+
+/* the cell is part of the link under the pointer */
+static Bool hovered(TermView *tv, VTCell *cell, int row, int col)
+{
+	if (tv->hover.uri == NULL)
+		return False;
+	if (tv->hover.link)
+		return cell->link == tv->hover.link;
+	if (row < tv->hover.r0 || row > tv->hover.r1)
+		return False;
+	return !(row == tv->hover.r0 && col < tv->hover.c0) && !(row == tv->hover.r1 && col > tv->hover.c1);
+}
 
 static Bool selected(TermView *tv, int row, int col)
 {
@@ -557,6 +586,55 @@ static int cursorStyle(TermView *tv)
 	return tv->cfg.cursorShape == 1 ? 4 : tv->cfg.cursorShape == 2 ? 6 : 2;
 }
 
+/*
+ * SGR 4:1 to 4:5 under a cell of w pixels at x, y: single, double, curly,
+ * dotted, dashed. The patterns follow x in the row, so they run on
+ * unbroken across cells.
+ */
+static void paintUnderline(TermView *tv, WMPainter *p, WMColor *c, int style, int x, int y, int w)
+{
+	int base = y + tv->ascent + 1, i;
+	int last = y + tv->ch - 1;	/* the lowest row of the cell */
+
+	switch (style) {
+	case VT_UL_DOUBLE:
+		if (base + 2 > last)
+			base = last - 2;
+		WMPaintFillRect(p, c, x, base, (unsigned)w, 1);
+		WMPaintFillRect(p, c, x, base + 2, (unsigned)w, 1);
+		break;
+	case VT_UL_CURLY: {
+		/* a wave of a cell's width, 3 rows high */
+		double period = tv->cw > 4 ? tv->cw : 4;
+
+		if (base + 2 > last)
+			base = last - 2;
+		for (i = 0; i < w; i++) {
+			double s = sin(2.0 * M_PI * (x + i) / period);
+
+			WMPaintFillRect(p, c, x + i, base + 1 - (int)lround(s), 1, 1);
+		}
+		break;
+	}
+	case VT_UL_DOTTED:
+		for (i = 0; i < w; i++)
+			if (((x + i) & 1) == 0)
+				WMPaintFillRect(p, c, x + i, base, 1, 1);
+		break;
+	case VT_UL_DASHED: {
+		int dash = tv->cw / 3 > 2 ? tv->cw / 3 : 2;
+
+		for (i = 0; i < w; i++)
+			if (((x + i) / dash) % 2 == 0)
+				WMPaintFillRect(p, c, x + i, base, 1, 1);
+		break;
+	}
+	default:
+		WMPaintFillRect(p, c, x, base, (unsigned)w, 1);
+		break;
+	}
+}
+
 static void paintCell(TermView *tv, WMPainter *p, VTCell *cell, int row, int col, int x, int y,
 		      Bool isCursor)
 {
@@ -622,7 +700,10 @@ static void paintCell(TermView *tv, WMPainter *p, VTCell *cell, int row, int col
 		}
 	}
 	if ((cell->attr & VT_UNDERLINE) && !hidden)
-		WMPaintLine(p, fgc, x, y + tv->ascent + 1, x + tv->cw * width - 1, y + tv->ascent + 1);
+		paintUnderline(tv, p, cell->ul == VT_DEFAULT_FG ? fgc : colorOf(tv, cell->ul, True),
+			       (int)VT_UL_STYLE(cell->attr), x, y, tv->cw * width);
+	if (!hidden && !(cell->attr & VT_UNDERLINE) && hovered(tv, cell, row, col))
+		paintUnderline(tv, p, fgc, VT_UL_SINGLE, x, y, tv->cw * width);
 	if ((cell->attr & VT_STRIKE) && !hidden)
 		WMPaintLine(p, fgc, x, y + tv->ch / 2, x + tv->cw * width - 1, y + tv->ch / 2);
 	if (isCursor && tv->cursorOn) {
@@ -685,7 +766,7 @@ static void paintText(WMView *view, WMPainter *p, void *data)
 			continue;
 		}
 		for (c = 0; c < cols; c++) {
-			VTCell blank = { 0, VT_DEFAULT_FG, VT_DEFAULT_BG, 0, 0 };
+			VTCell blank = { 0, VT_DEFAULT_FG, VT_DEFAULT_BG, 0, 0, 0, VT_DEFAULT_FG };
 			VTCell *cell = c < l->width ? &l->cells[c] : &blank;
 
 			if (cell->attr & VT_WIDE_CONT)
@@ -973,6 +1054,207 @@ static int mouseButtonCode(unsigned button)
 }
 
 /* ------------------------------------------------------------------ */
+/* Links: OSC 8 and the addresses in the text                         */
+/* ------------------------------------------------------------------ */
+
+#define LINK_ROWS 16	/* rows of a wrapped line searched for an address */
+
+/* a character of an address: no blank, control, quote or bracket of the text around it */
+static Bool urlChar(uint32_t c)
+{
+	return c > 0x20 && c != 0x7f && (c >= 0x80 || !strchr("<>\"'`{}|\\^", (int)c));
+}
+
+/* the text at i spells the scheme (lowercase), any case */
+static Bool schemeAt(const uint32_t *text, int n, int i, const char *scheme)
+{
+	for (; *scheme; scheme++, i++)
+		if (i >= n || text[i] >= 0x80 || (uint32_t)tolower((int)text[i]) != (uint32_t)*scheme)
+			return False;
+	return True;
+}
+
+/*
+ * The address in the text around a cell (the rows of its wrapped line):
+ * http, https, ftp, file (of this computer) and mailto. The punctuation
+ * that ends a sentence, and a closing bracket not opened in it, are not
+ * part of it. A new string, NULL if none; its cells from r0, c0 to r1, c1.
+ */
+static char *urlAt(TermView *tv, int row, int col, int *r0, int *c0, int *r1, int *c1)
+{
+	static const char *const schemes[] = { "https://", "http://", "ftp://", "file:///", "mailto:" };
+	uint32_t text[LINK_ROWS * 512];
+	short rowOf[LINK_ROWS * 512], colOf[LINK_ROWS * 512];
+	int first = row, last = row, n = 0, at = -1, r, i, s;
+	VTLine *l;
+
+	while (row - first < LINK_ROWS / 2 && (l = vt_line(tv->vt, first - 1)) && l->wrapped)
+		first--;
+	while (last - first < LINK_ROWS - 1 && (l = vt_line(tv->vt, last)) && l->wrapped && vt_line(tv->vt, last + 1))
+		last++;
+	for (r = first; r <= last; r++) {
+		int width;
+
+		l = vt_line(tv->vt, r);
+		width = l->wrapped ? l->wrapped : l->width;
+		if (width > l->width)
+			width = l->width;
+		for (i = 0; i < width && n < (int)(sizeof(text) / sizeof(text[0])); i++) {
+			if (l->cells[i].attr & VT_WIDE_CONT) {
+				if (r == row && i == col)
+					at = n - 1;
+				continue;
+			}
+			if (r == row && i == col)
+				at = n;
+			text[n] = l->cells[i].ch ? l->cells[i].ch : ' ';
+			rowOf[n] = (short)(r - first);
+			colOf[n] = (short)i;
+			n++;
+		}
+	}
+	if (at < 0 || !urlChar(text[at]))
+		return NULL;
+	/* back to where the address starts: the run of its characters */
+	for (s = at; s > 0 && urlChar(text[s - 1]); s--)
+		;
+	for (; s <= at; s++) {
+		size_t k;
+
+		if (s > 0 && text[s - 1] < 0x80 && isalnum((int)text[s - 1]))
+			continue;
+		for (k = 0; k < sizeof(schemes) / sizeof(schemes[0]); k++) {
+			int e, len = (int)strlen(schemes[k]), open = 0;
+			char *uri, *d;
+
+			if (!schemeAt(text, n, s, schemes[k]))
+				continue;
+			for (e = s + len; e < n && urlChar(text[e]); e++)
+				;
+			/* a sentence's end; brackets closed but not opened in it */
+			for (i = s; i < e; i++) {
+				if (text[i] == '(' || text[i] == '[')
+					open++;
+				else if ((text[i] == ')' || text[i] == ']') && --open < 0) {
+					e = i;
+					break;
+				}
+			}
+			while (e > s + len && strchr(".,;:!?", (int)(text[e - 1] < 0x80 ? text[e - 1] : 'x')))
+				e--;
+			if (e <= s + len || at >= e)
+				break;
+			uri = wmalloc((size_t)(e - s) * 4 + 1);
+			for (d = uri, i = s; i < e; i++)
+				d += wutf8_encode(text[i], d);
+			*d = 0;
+			*r0 = first + rowOf[s];
+			*c0 = colOf[s];
+			*r1 = first + rowOf[e - 1];
+			*c1 = colOf[e - 1] + ((vt_line(tv->vt, *r1)->cells[*c1].attr & VT_WIDE) ? 1 : 0);
+			return uri;
+		}
+	}
+	return NULL;
+}
+
+/* the link at a cell of the screen as shown: its address as the hover keeps it; False: none */
+static Bool linkAtCell(TermView *tv, int row, int col, char **uri, unsigned *link, int *r0, int *c0, int *r1,
+		       int *c1)
+{
+	VTLine *l;
+
+	*uri = NULL;
+	*link = 0;
+	if (row < 0 || row >= vt_rows(tv->vt) || col < 0 || col >= vt_cols(tv->vt))
+		return False;
+	row -= tv->viewOffset;
+	l = vt_line(tv->vt, row);
+	if (l == NULL || col >= l->width)
+		return False;
+	if (l->cells[col].link && vt_link_uri(tv->vt, l->cells[col].link)) {
+		*link = l->cells[col].link;
+		*uri = wstrdup(vt_link_uri(tv->vt, *link));
+		*r0 = *r1 = row;
+		*c0 = *c1 = col;
+		return True;
+	}
+	*uri = urlAt(tv, row, col, r0, c0, r1, c1);
+	return *uri != NULL;
+}
+
+/* the same at a point of the text view */
+static Bool linkAtPoint(TermView *tv, int x, int y, char **uri, unsigned *link, int *r0, int *c0, int *r1,
+			int *c1)
+{
+	int row, col;
+
+	*uri = NULL;
+	*link = 0;
+	if (x < textX(tv) || x >= textX(tv) + vt_cols(tv->vt) * tv->cw)
+		return False;
+	cellAt(tv, x, y, &row, &col);
+	return linkAtCell(tv, row, col, uri, link, r0, c0, r1, c1);
+}
+
+char *TVLinkAtCell(TermView *tv, int row, int col)
+{
+	char *uri;
+	unsigned link;
+	int r0, c0, r1, c1;
+
+	linkAtCell(tv, row, col, &uri, &link, &r0, &c0, &r1, &c1);
+	return uri;
+}
+
+/* the link under the pointer found again: as it moves, as the text changes */
+static void updateHover(TermView *tv)
+{
+	char *uri = NULL;
+	unsigned link = 0;
+	int r0 = 0, c0 = 0, r1 = 0, c1 = 0;
+
+	if (tv->pointerIn && !tv->selecting &&
+	    (vt_mouse_mode(tv->vt) == VT_MOUSE_NONE || tv->hover.uri))
+		linkAtPoint(tv, tv->pointerX, tv->pointerY, &uri, &link, &r0, &c0, &r1, &c1);
+	if ((uri == NULL) == (tv->hover.uri == NULL) &&
+	    (uri == NULL || (strcmp(uri, tv->hover.uri) == 0 && link == tv->hover.link &&
+			     (link || (r0 == tv->hover.r0 && c0 == tv->hover.c0 && r1 == tv->hover.r1 && c1 == tv->hover.c1))))) {
+		wfree(uri);
+		return;
+	}
+	wfree(tv->hover.uri);
+	tv->hover.uri = uri;
+	tv->hover.link = link;
+	tv->hover.r0 = r0;
+	tv->hover.c0 = c0;
+	tv->hover.r1 = r1;
+	tv->hover.c1 = c1;
+	WMSetWidgetCursor(tv, uri ? WCPointer : WCText);
+	WMSetBalloonTextForView(uri, tv->textView);	/* the address, before it is opened */
+	redrawAll(tv);
+}
+
+/* the address opened by the program the system has for it, apart from the terminal */
+static void openUri(const char *uri)
+{
+	pid_t pid = fork();
+
+	if (pid == 0) {
+		if (fork() == 0) {
+			const char *argv[] = { "xdg-open", uri, NULL };
+
+			setsid();
+			execvp(argv[0], (char *const *)argv);
+			_exit(127);
+		}
+		_exit(0);
+	}
+	if (pid > 0)
+		waitpid(pid, NULL, 0);
+}
+
+/* ------------------------------------------------------------------ */
 /* Select All and the menu of the right button                        */
 /* ------------------------------------------------------------------ */
 
@@ -1039,13 +1321,38 @@ void TVSetPreferencesAction(TermView *tv, void (*action)(TermView *tv, void *dat
 	tv->prefsData = data;
 }
 
-/* made each time it opens: Copy only with text selected */
+static void menuOpenLink(WMWidget *self, void *data)
+{
+	TermView *tv = data;
+
+	(void)self;
+	if (tv->menuUri)
+		openUri(tv->menuUri);
+}
+
+static void menuCopyLink(WMWidget *self, void *data)
+{
+	TermView *tv = data;
+
+	(void)self;
+	if (tv->menuUri)
+		WMSetSelectionText(tv->view, WMSelectionClipboard, tv->menuUri);
+}
+
+/* made each time it opens: Copy only with text selected, the link's items on a link */
 static void fillMenu(WMMenu *menu, void *data)
 {
 	TermView *tv = data;
 	WMMenuItem *item;
 
 	WMRemoveAllMenuItems(menu);
+	if (tv->menuUri) {
+		item = WMAddMenuItem(menu, _("Open Link"), menuOpenLink, tv);
+		WMSetMenuItemIconName(menu, item, "web-browser");
+		item = WMAddMenuItem(menu, _("Copy Link"), menuCopyLink, tv);
+		WMSetMenuItemIconName(menu, item, "edit-copy");
+		WMAddMenuSeparator(menu);
+	}
 	if (tv->hasSelection && tv->selectionText && *tv->selectionText) {
 		item = WMAddMenuItem(menu, _("Copy"), menuCopy, tv);
 		WMSetMenuItemIconName(menu, item, "edit-copy");
@@ -1065,7 +1372,11 @@ static void fillMenu(WMMenu *menu, void *data)
 static void showMenu(TermView *tv, int x, int y)
 {
 	WMPoint at = WMGetViewScreenPosition(tv->textView);
+	unsigned link;
+	int r0, c0, r1, c1;
 
+	wfree(tv->menuUri);
+	linkAtPoint(tv, x, y, &tv->menuUri, &link, &r0, &c0, &r1, &c1);
 	if (tv->menu == NULL) {
 		tv->menu = WMCreateMenu(tv->scr, NULL);
 		WMSetMenuFillAction(tv->menu, fillMenu, tv);
@@ -1080,9 +1391,29 @@ static void handleMouse(WMEvent *ev, void *data)
 	Bool report = mode != VT_MOUSE_NONE && !(ev->state & ShiftMask);
 
 	cellAt(tv, ev->x, ev->y, &row, &col);
+	if (ev->type == LeaveNotify) {
+		tv->pointerIn = False;
+		updateHover(tv);
+		return;
+	}
+	tv->pointerX = ev->x;
+	tv->pointerY = ev->y;
+	tv->pointerIn = True;
 	switch (ev->type) {
 	case ButtonPress:
 		WMSetFocusToView(tv->view);
+		if (ev->button == Button1 && (ev->state & ControlMask) && (!report || (ev->state & ShiftMask))) {
+			char *uri;
+			unsigned link;
+			int r0, c0, r1, c1;
+
+			/* Ctrl and a click: the link opened (with Shift when the program takes the mouse) */
+			if (linkAtPoint(tv, ev->x, ev->y, &uri, &link, &r0, &c0, &r1, &c1)) {
+				openUri(uri);
+				wfree(uri);
+				break;
+			}
+		}
 		if (report) {
 			if (row >= 0 && row < vt_rows(tv->vt))
 				reportMouse(tv, mouseButtonCode(ev->button), False, False, ev->state, row, col);
@@ -1150,6 +1481,7 @@ static void handleMouse(WMEvent *ev, void *data)
 		break;
 
 	case MotionNotify:
+		updateHover(tv);
 		if (report && ((mode == VT_MOUSE_BUTTON && (ev->state & (Button1Mask | Button2Mask | Button3Mask))) ||
 			       mode == VT_MOUSE_ANY)) {
 			int b = (ev->state & Button1Mask) ? 0 : (ev->state & Button2Mask) ? 1 :
@@ -1913,6 +2245,8 @@ static void ptyInput(int fd, int mask, void *data)
 			updateScroller(tv);
 	}
 	tv->cursorOn = True;
+	if (tv->pointerIn)
+		updateHover(tv);
 	paintOutput(tv);
 }
 
@@ -2071,6 +2405,8 @@ static void handleDestroy(WMEvent *ev, void *data)
 		WMDeleteTimerHandler(tv->syncTimer);
 	WMRemoveNotificationObserver(tv);
 	vt_free(tv->vt);
+	wfree(tv->hover.uri);
+	wfree(tv->menuUri);
 	releasePalette(tv);
 	for (i = 0; i < RGB_CACHE; i++)
 		WMReleaseColor(tv->rgbCache[i].color);
@@ -2277,7 +2613,8 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	WMCreateEventHandler(tv->view, KeyPressMask | KeyReleaseMask, handleKey, tv);
 	WMCreateEventHandler(tv->view, FocusChangeMask, handleFocus, tv);
 	WMCreateEventHandler(tv->view, StructureNotifyMask, handleDestroy, tv);
-	WMCreateEventHandler(tv->textView, ButtonPressMask | ButtonReleaseMask | ButtonMotionMask | PointerMotionMask,
+	WMCreateEventHandler(tv->textView, ButtonPressMask | ButtonReleaseMask | ButtonMotionMask | PointerMotionMask |
+			     LeaveWindowMask,
 			     handleMouse, tv);
 	WMSetViewNotifySizeChanges(tv->view, True);
 	WMAddNotificationObserver(didResize, tv, WMViewSizeDidChangeNotification, tv->view);

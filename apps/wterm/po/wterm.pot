@@ -226,6 +226,12 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
+msgid "Open Link"
+msgstr ""
+
+msgid "Copy Link"
+msgstr ""
+
 msgid "Copy"
 msgstr ""
 

@@ -9,12 +9,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <unistd.h>
 
 #define MAX_PARAMS 32
 #define OSC_START 4096
 #define SB_START 1024	/* the first room of an unlimited scrollback, doubled as it fills */
 #define MAX_OSC (1u << 20)	/* the clipboard's base64: some 768 KiB of text */
-#define KEY_STACK 8	/* the kitty keyboard protocol: the flags kept for each screen */
+#define KEY_STACK 8
+#define MAX_LINKS 65535	/* a cell keeps 16 bits */
+#define LINK_BUCKETS 1024	/* the kitty keyboard protocol: the flags kept for each screen */
 
 enum {
 	ST_GROUND,
@@ -29,7 +33,7 @@ enum {
 
 typedef struct {
 	int x, y;
-	uint32_t fg, bg;
+	uint32_t fg, bg, ul;
 	uint16_t attr;
 	int origin;
 	int wrapNext;
@@ -48,7 +52,7 @@ struct VT {
 	int sbUnlimited;	/* grows instead of dropping its oldest line (sbHead stays 0) */
 
 	int x, y, wrapNext;
-	uint32_t fg, bg;
+	uint32_t fg, bg, ul;
 	uint16_t attr;
 	int top, bottom;
 	unsigned char *tabs;
@@ -81,12 +85,33 @@ struct VT {
 	int promptPending, prompted;
 	int redrawing;	/* resized while it reads: it writes its prompt again */
 
+	/* OSC 8: links[i - 1] is link i of the cells; a hash of id and
+	   address finds one again (the same link on another row) */
+	struct VTLink {
+		char *id, *uri;	/* uri NULL: a free slot */
+		int next;	/* in its bucket, or in the free list; 0: none */
+		int mark;
+	} *links;
+	int nLinks, capLinks, freeLink;
+	int linkHash[LINK_BUCKETS];
+	unsigned link;	/* the one being written; 0 none */
+
 	uint32_t utf8;
 	int utf8Left;
 	uint32_t lastChar;
 	char *title;
 	VTCallbacks cb;
 };
+
+static void *xmalloc(size_t n);
+
+static char *xstrdup(const char *s)
+{
+	char *d = xmalloc(strlen(s) + 1);
+
+	strcpy(d, s);
+	return d;
+}
 
 static void *xmalloc(size_t n)
 {
@@ -110,8 +135,10 @@ static void blankCells(VTCell *c, int n, uint32_t bg)
 	for (i = 0; i < n; i++) {
 		c[i].ch = 0;
 		c[i].fg = VT_DEFAULT_FG;
+		c[i].ul = VT_DEFAULT_FG;
 		c[i].bg = bg;
 		c[i].attr = 0;
+		c[i].link = 0;
 		c[i].comb = 0;
 	}
 }
@@ -287,6 +314,8 @@ void vt_reset(VT *vt)
 
 	vt->fg = VT_DEFAULT_FG;
 	vt->bg = VT_DEFAULT_BG;
+	vt->ul = VT_DEFAULT_FG;
+	vt->link = 0;
 	vt->attr = 0;
 	vt->x = vt->y = vt->wrapNext = 0;
 	vt->top = 0;
@@ -312,6 +341,7 @@ void vt_reset(VT *vt)
 	memset(vt->saved, 0, sizeof(vt->saved));
 	for (i = 0; i < 2; i++) {
 		vt->saved[i].fg = VT_DEFAULT_FG;
+		vt->saved[i].ul = VT_DEFAULT_FG;
 		vt->saved[i].bg = VT_DEFAULT_BG;
 		memcpy(vt->saved[i].g, vt->g, 4);
 	}
@@ -358,6 +388,11 @@ void vt_free(VT *vt)
 	free(vt->tabs);
 	free(vt->osc);
 	free(vt->title);
+	for (i = 0; i < vt->nLinks; i++) {
+		free(vt->links[i].id);
+		free(vt->links[i].uri);
+	}
+	free(vt->links);
 	free(vt);
 }
 
@@ -891,8 +926,10 @@ static void eraseCells(VT *vt, int y, int x0, int x1)
 	for (x = x0; x < x1; x++) {
 		l->cells[x].ch = 0;
 		l->cells[x].fg = VT_DEFAULT_FG;
+		l->cells[x].ul = VT_DEFAULT_FG;
 		l->cells[x].bg = vt->bg;
 		l->cells[x].attr = 0;
+		l->cells[x].link = 0;
 		l->cells[x].comb = 0;
 	}
 	/* half of a wide character left at the edges */
@@ -973,14 +1010,18 @@ static void putChar(VT *vt, uint32_t c)
 
 	l->cells[vt->x].ch = c;
 	l->cells[vt->x].fg = vt->fg;
+	l->cells[vt->x].ul = vt->ul;
 	l->cells[vt->x].bg = vt->bg;
 	l->cells[vt->x].attr = (uint16_t)(vt->attr | (w == 2 ? VT_WIDE : 0));
+	l->cells[vt->x].link = (uint16_t)vt->link;
 	l->cells[vt->x].comb = 0;
 	if (w == 2) {
 		l->cells[vt->x + 1].ch = 0;
 		l->cells[vt->x + 1].fg = vt->fg;
+		l->cells[vt->x + 1].ul = vt->ul;
 		l->cells[vt->x + 1].bg = vt->bg;
 		l->cells[vt->x + 1].attr = (uint16_t)(vt->attr | VT_WIDE_CONT);
+		l->cells[vt->x + 1].link = (uint16_t)vt->link;
 		l->cells[vt->x + 1].comb = 0;
 	}
 	l->dirty = 1;
@@ -999,6 +1040,7 @@ static void saveCursor(VT *vt)
 	s->x = vt->x;
 	s->y = vt->y;
 	s->fg = vt->fg;
+	s->ul = vt->ul;
 	s->bg = vt->bg;
 	s->attr = vt->attr;
 	s->origin = vt->m.origin;
@@ -1012,6 +1054,7 @@ static void restoreCursor(VT *vt)
 	SavedCursor *s = &vt->saved[vt->altActive];
 
 	vt->fg = s->fg;
+	vt->ul = s->ul;
 	vt->bg = s->bg;
 	vt->attr = s->attr;
 	vt->m.origin = s->origin;
@@ -1075,6 +1118,14 @@ static uint32_t extendedColor(VT *vt, int *i)
 	return VT_DEFAULT_FG;
 }
 
+/* SGR 4:style; 0 none, others as VT_UL_SINGLE... plus one */
+static void underline(VT *vt, int style)
+{
+	vt->attr &= (uint16_t)~(VT_UNDERLINE | VT_UL_MASK);
+	if (style >= 1 && style <= 5)
+		vt->attr |= (uint16_t)(VT_UNDERLINE | (unsigned)(style - 1) << VT_UL_SHIFT);
+}
+
 static void sgr(VT *vt)
 {
 	int i;
@@ -1082,6 +1133,7 @@ static void sgr(VT *vt)
 	if (vt->nparams == 0) {
 		vt->fg = VT_DEFAULT_FG;
 		vt->bg = VT_DEFAULT_BG;
+		vt->ul = VT_DEFAULT_FG;
 		vt->attr = 0;
 		return;
 	}
@@ -1092,31 +1144,28 @@ static void sgr(VT *vt)
 		case 0:
 			vt->fg = VT_DEFAULT_FG;
 			vt->bg = VT_DEFAULT_BG;
+			vt->ul = VT_DEFAULT_FG;
 			vt->attr = 0;
 			break;
 		case 1: vt->attr |= VT_BOLD; break;
 		case 2: vt->attr |= VT_DIM; break;
 		case 3: vt->attr |= VT_ITALIC; break;
 		case 4:
-			/* 4:0 turns underline off */
-			if (i + 1 < vt->nparams && vt->colon[i + 1]) {
-				if (vt->params[++i] == 0)
-					vt->attr &= (uint16_t)~VT_UNDERLINE;
-				else
-					vt->attr |= VT_UNDERLINE;
-			} else {
-				vt->attr |= VT_UNDERLINE;
-			}
+			/* 4:0 none, 4:1 single, 4:2 double, 4:3 curly, 4:4 dotted, 4:5 dashed */
+			if (i + 1 < vt->nparams && vt->colon[i + 1])
+				underline(vt, vt->params[++i]);
+			else
+				underline(vt, 1);
 			break;
 		case 5:
 		case 6: vt->attr |= VT_BLINK; break;
 		case 7: vt->attr |= VT_REVERSE; break;
 		case 8: vt->attr |= VT_INVISIBLE; break;
 		case 9: vt->attr |= VT_STRIKE; break;
-		case 21: vt->attr |= VT_UNDERLINE; break;
+		case 21: underline(vt, 2); break;
 		case 22: vt->attr &= (uint16_t)~(VT_BOLD | VT_DIM); break;
 		case 23: vt->attr &= (uint16_t)~VT_ITALIC; break;
-		case 24: vt->attr &= (uint16_t)~VT_UNDERLINE; break;
+		case 24: underline(vt, 0); break;
 		case 25: vt->attr &= (uint16_t)~VT_BLINK; break;
 		case 27: vt->attr &= (uint16_t)~VT_REVERSE; break;
 		case 28: vt->attr &= (uint16_t)~VT_INVISIBLE; break;
@@ -1130,6 +1179,8 @@ static void sgr(VT *vt)
 			break;
 		}
 		case 49: vt->bg = VT_DEFAULT_BG; break;
+		case 58: vt->ul = extendedColor(vt, &i); break;
+		case 59: vt->ul = VT_DEFAULT_FG; break;
 		default:
 			if (p >= 30 && p <= 37)
 				vt->fg = (uint32_t)(p - 30);
@@ -1328,6 +1379,8 @@ static void csiDispatch(VT *vt, char final)
 		vt->bottom = vt->rows - 1;
 		vt->fg = VT_DEFAULT_FG;
 		vt->bg = VT_DEFAULT_BG;
+		vt->ul = VT_DEFAULT_FG;
+		vt->link = 0;
 		vt->attr = 0;
 		return;
 	}
@@ -1684,6 +1737,156 @@ static int colorOSC(VT *vt, int code, char *s)
 	return 0;
 }
 
+/* ------------------------------------------------------------------ */
+/* OSC 8 links                                                        */
+/* ------------------------------------------------------------------ */
+
+static unsigned linkHashOf(const char *id, const char *uri)
+{
+	unsigned h = 2166136261u;
+
+	for (; *id; id++)
+		h = (h ^ (unsigned char)*id) * 16777619u;
+	h = (h ^ 0xff) * 16777619u;
+	for (; *uri; uri++)
+		h = (h ^ (unsigned char)*uri) * 16777619u;
+	return h % LINK_BUCKETS;
+}
+
+static void markLines(VT *vt, VTLine *l, int n)
+{
+	int i, x;
+
+	for (i = 0; i < n; i++)
+		for (x = 0; l[i].cells && x < l[i].width; x++)
+			if (l[i].cells[x].link)
+				vt->links[l[i].cells[x].link - 1].mark = 1;
+}
+
+/* the links no cell shows any more are dropped, their slots free */
+static void collectLinks(VT *vt)
+{
+	int i;
+
+	for (i = 0; i < vt->nLinks; i++)
+		vt->links[i].mark = 0;
+	markLines(vt, vt->mainScreen, vt->rows);
+	markLines(vt, vt->altScreen, vt->rows);
+	for (i = 0; i < vt->sbCount; i++)
+		markLines(vt, &vt->sb[(vt->sbHead + i) % vt->sbCap], 1);
+	if (vt->link)
+		vt->links[vt->link - 1].mark = 1;
+	memset(vt->linkHash, 0, sizeof(vt->linkHash));
+	vt->freeLink = 0;
+	for (i = vt->nLinks - 1; i >= 0; i--) {
+		struct VTLink *k = &vt->links[i];
+
+		if (!k->mark) {
+			free(k->id);
+			free(k->uri);
+			k->id = k->uri = NULL;
+			k->next = vt->freeLink;
+			vt->freeLink = i + 1;
+		} else {
+			unsigned h = linkHashOf(k->id, k->uri);
+
+			k->next = vt->linkHash[h];
+			vt->linkHash[h] = i + 1;
+		}
+	}
+}
+
+/* the number of the link of this id and address, a new one if none; 0: no room */
+static unsigned linkFor(VT *vt, const char *id, const char *uri)
+{
+	unsigned h = linkHashOf(id, uri);
+	int i;
+	struct VTLink *k;
+
+	for (i = vt->linkHash[h]; i; i = vt->links[i - 1].next)
+		if (strcmp(vt->links[i - 1].uri, uri) == 0 && strcmp(vt->links[i - 1].id, id) == 0)
+			return (unsigned)i;
+	if (vt->freeLink == 0 && vt->nLinks == MAX_LINKS) {
+		collectLinks(vt);
+		h = linkHashOf(id, uri);
+	}
+	if (vt->freeLink) {
+		i = vt->freeLink;
+		vt->freeLink = vt->links[i - 1].next;
+	} else if (vt->nLinks < MAX_LINKS) {
+		if (vt->nLinks == vt->capLinks) {
+			int cap = vt->capLinks ? vt->capLinks * 2 : 64;
+			struct VTLink *n = realloc(vt->links, sizeof(*n) * (size_t)cap);
+
+			if (n == NULL)
+				return 0;
+			vt->links = n;
+			vt->capLinks = cap;
+		}
+		i = ++vt->nLinks;
+	} else {
+		return 0;
+	}
+	k = &vt->links[i - 1];
+	k->id = xstrdup(id);
+	k->uri = xstrdup(uri);
+	k->mark = 0;
+	k->next = vt->linkHash[h];
+	vt->linkHash[h] = i;
+	return (unsigned)i;
+}
+
+/* the addresses a click may open: the web, mail, files of this computer */
+static int linkAllowed(const char *uri)
+{
+	static const char *const schemes[] = { "http://", "https://", "ftp://", "mailto:" };
+	size_t i;
+
+	for (i = 0; i < sizeof(schemes) / sizeof(schemes[0]); i++)
+		if (strncasecmp(uri, schemes[i], strlen(schemes[i])) == 0)
+			return uri[strlen(schemes[i])] != 0;
+	if (strncasecmp(uri, "file://", 7) == 0) {
+		const char *host = uri + 7, *slash = strchr(host, '/');
+		char name[256];
+		size_t n = slash ? (size_t)(slash - host) : strlen(host);
+
+		if (slash == NULL)
+			return 0;
+		if (n == 0 || (n == 9 && strncasecmp(host, "localhost", 9) == 0))
+			return 1;
+		if (gethostname(name, sizeof(name)) == 0) {
+			name[sizeof(name) - 1] = 0;
+			return strlen(name) == n && strncasecmp(host, name, n) == 0;
+		}
+	}
+	return 0;
+}
+
+/* OSC 8 ; params ; uri: the cells written after it are the link; an empty uri ends it */
+static void oscLink(VT *vt, char *s)
+{
+	char *uri = strchr(s, ';'), *id = "", *p, *save = NULL;
+
+	vt->link = 0;
+	if (uri == NULL)
+		return;
+	*uri++ = 0;
+	if (*uri == 0 || !linkAllowed(uri))
+		return;
+	/* params: key=value pairs separated by ':'; only id counts */
+	for (p = strtok_r(s, ":", &save); p; p = strtok_r(NULL, ":", &save))
+		if (strncmp(p, "id=", 3) == 0)
+			id = p + 3;
+	vt->link = linkFor(vt, id, uri);
+}
+
+const char *vt_link_uri(VT *vt, unsigned link)
+{
+	if (link == 0 || link > (unsigned)vt->nLinks)
+		return NULL;
+	return vt->links[link - 1].uri;
+}
+
 static void oscDispatch(VT *vt)
 {
 	char *s = vt->osc, *semi;
@@ -1702,6 +1905,10 @@ static void oscDispatch(VT *vt)
 		return;
 	if (code == 52) {
 		oscClipboard(vt, s);
+		return;
+	}
+	if (code == 8) {
+		oscLink(vt, s);
 		return;
 	}
 	/* a title as long as before the clipboard needed more */
@@ -1797,8 +2004,10 @@ static void escInterDispatch(VT *vt, unsigned char c)
 
 					cell->ch = 'E';
 					cell->fg = VT_DEFAULT_FG;
+					cell->ul = VT_DEFAULT_FG;
 					cell->bg = VT_DEFAULT_BG;
 					cell->attr = 0;
+					cell->link = 0;
 					cell->comb = 0;
 				}
 			vt_mark_all_dirty(vt);

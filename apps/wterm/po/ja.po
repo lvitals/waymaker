@@ -35,6 +35,12 @@ msgstr "wterm: ディスプレイを開けません\n"
 msgid "wterm: cannot create a pseudo terminal\n"
 msgstr "wterm: 疑似端末を作成できません\n"
 
+msgid "Open Link"
+msgstr "リンクを開く"
+
+msgid "Copy Link"
+msgstr "リンクをコピー"
+
 msgid "Copy"
 msgstr "コピー"
 

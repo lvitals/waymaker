@@ -35,11 +35,19 @@ enum {
 	VT_WIDE_CONT = 1 << 9	/* second half: draw nothing */
 };
 
+/* the style of VT_UNDERLINE: bits 10-12 of attr (SGR 4:1 to 4:5, 21) */
+enum { VT_UL_SINGLE, VT_UL_DOUBLE, VT_UL_CURLY, VT_UL_DOTTED, VT_UL_DASHED };
+#define VT_UL_SHIFT 10
+#define VT_UL_MASK (7u << VT_UL_SHIFT)
+#define VT_UL_STYLE(attr) (((attr) & VT_UL_MASK) >> VT_UL_SHIFT)
+
 typedef struct {
 	uint32_t ch;	/* Unicode code point; 0 = empty */
 	uint32_t fg, bg;
 	uint16_t attr;
+	uint16_t link;	/* OSC 8: the link the cell is part of (vt_link_uri); 0 = none */
 	uint32_t comb;	/* a combining mark drawn over ch; 0 = none */
+	uint32_t ul;	/* the underline's color (SGR 58); VT_DEFAULT_FG: the text's */
 } VTCell;
 
 typedef struct {
@@ -124,6 +132,12 @@ int vt_reverse_video(VT *vt);
 int vt_cursor_blink(VT *vt);
 int vt_cursor_style(VT *vt);	/* DECSCUSR: 0/1/2 block, 3/4 underline, 5/6 bar */
 const char *vt_title(VT *vt);
+/*
+ * OSC 8: the address of a cell's link, NULL for none (or one dropped: a
+ * link no cell shows any more makes room for others). Only http, https,
+ * ftp, mailto and local file addresses are kept.
+ */
+const char *vt_link_uri(VT *vt, unsigned link);
 
 /* drops the dirty marks after a repaint; vt_any_dirty() tells if one is needed */
 void vt_clear_dirty(VT *vt);
