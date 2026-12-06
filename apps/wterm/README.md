@@ -200,6 +200,13 @@ copied elsewhere.
 - An input method (text-input-v3): told the cursor's cell; the text it
   composes shown there, underlined; the text it writes typed.
 
+The answers (device attributes, the cursor's place, colors, settings, the
+pictures' OK) go only to a program that reads them: one that took the
+terminal out of canonical mode or turned its echo off to ask. With the
+line discipline canonical and echoing (the shell running a command, `cat`
+of a binary file whose bytes happen to ask) they are dropped, else they
+would be shown and then read by the shell as a command typed.
+
 ## Files
 
 ```

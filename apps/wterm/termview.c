@@ -2966,7 +2966,12 @@ static void onClipboard(void *data, char which, const char *text, size_t len)
 
 static void onAnswer(void *data, const char *bytes, size_t len)
 {
-	ptyWrite(data, bytes, len);
+	TermView *tv = data;
+
+	/* asked by no program that reads them (the bytes of a binary file shown): dropped */
+	if (tv->pty >= 0 && !pty_reads_answers(tv->pty))
+		return;
+	ptyWrite(tv, bytes, len);
 }
 
 void TVSetTitleAction(TermView *tv, void (*action)(TermView *, const char *, void *), void *data)

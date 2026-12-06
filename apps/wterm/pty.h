@@ -13,5 +13,7 @@
 int pty_spawn(char *const argv[], const char *termName, const char *cwd, Bool loginShell,
 	      int cols, int rows, pid_t *pid);
 void pty_set_size(int master, int cols, int rows, int width, int height);
+/* the program reads the terminal's answers: the line discipline is not canonical with echo */
+Bool pty_reads_answers(int master);
 
 #endif

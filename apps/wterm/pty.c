@@ -119,3 +119,19 @@ void pty_set_size(int master, int cols, int rows, int width, int height)
 	tcsetwinsize(master, &ws);	/* POSIX.1-2024 */
 #endif
 }
+
+/*
+ * Whether a program waits for the terminal's answers: it asks with the
+ * line discipline out of canonical mode or without echo, to read them as
+ * they come. In canonical mode with echo (the shell running a command,
+ * cat of a binary file) an answer would be shown and then read as a
+ * line typed, a command.
+ */
+Bool pty_reads_answers(int master)
+{
+	struct termios t;
+
+	if (tcgetattr(master, &t) != 0)
+		return True;
+	return !((t.c_lflag & ICANON) && (t.c_lflag & ECHO));
+}

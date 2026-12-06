@@ -1471,6 +1471,17 @@ static bool root_button(struct wm_server *server, uint32_t button, uint32_t mods
 	return false;
 }
 
+/* the seat counts the button held down: a client has its press */
+static bool seat_holds_button(struct wlr_seat *seat, uint32_t button)
+{
+	size_t i;
+
+	for (i = 0; i < seat->pointer_state.button_count; i++)
+		if (seat->pointer_state.buttons[i].button == button)
+			return true;
+	return false;
+}
+
 static void cursor_button(struct wl_listener *listener, void *data)
 {
 	struct wm_server *server = wl_container_of(listener, server, cursor_button);
@@ -1485,6 +1496,22 @@ static void cursor_button(struct wl_listener *listener, void *data)
 
 	if (pressed && !touch_is_pointer(event->pointer))
 		osk_physical_input();	/* a real mouse button */
+	/*
+	 * A button whose press a client took: its release is the client's,
+	 * wherever the pointer is let go (over the dock, the Clip, a
+	 * notification, an open menu). Taken by any of them, the seat would
+	 * hold the button down for good: the client keeps the pointer (a
+	 * selection dragged on by every motion), and the seat neither sends
+	 * the next presses of that button nor their releases.
+	 */
+	if (!pressed && !dock_dragging() && seat_holds_button(server->seat, event->button)) {
+		wlr_seat_pointer_notify_button(server->seat, event->time_msec, event->button, event->state);
+		dockappPressed = dockappPressed && server->seat->pointer_state.button_count > 0;
+		layerPressed = layerPressed && server->seat->pointer_state.button_count > 0;
+		if (server->seat->pointer_state.button_count == 0)
+			process_cursor_motion(server, event->time_msec);	/* the pointer enters what is under it */
+		return;
+	}
 	/* the virtual keyboard under the pointer: its keys */
 	if (osk_button(server, event->button, pressed))
 		return;
