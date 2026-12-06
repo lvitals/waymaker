@@ -9,8 +9,8 @@ void
 draw_filter(void)
 {
 	int x, y, w = dialog_width(60), done = 0;
-	const char *title = has_sel() ? "Filter Selection Through Command" :
-	    "Insert Command Output";
+	const char *title = has_sel() ? _("Filter Selection Through Command") :
+	    _("Insert Command Output");
 
 	if(docs == 0) {
 		st.wants_filter = 0;
@@ -19,8 +19,8 @@ draw_filter(void)
 	ui_modal_begin(title, w, 4, S_FLOAT, &x, &y);
 	ui_steal(ID_FILTER);
 	ui_edit(ID_FILTER, x + 1, y + 1, w - 2, &cmdline, S_FLOAT);
-	scr_text(x + 1, y + 2, has_sel() ? "The selection in, the result in its place (Ctrl+U clears)" :
-	    "What it writes goes in at the cursor (Ctrl+U clears)", S_FLOAT | F_DIM, x + w - 1);
+	scr_text(x + 1, y + 2, has_sel() ? _("The selection in, the result in its place (Ctrl+U clears)") :
+	    _("What it writes goes in at the cursor (Ctrl+U clears)"), S_FLOAT | F_DIM, x + w - 1);
 	if(ui_key == 13) {
 		ui_key = 0;
 		if(cmdline.len > 0) {

@@ -76,7 +76,7 @@ draw_menubar(void)
 		menu_x[m] = x;
 		a = st.menu == m ? S_FOCUS : menu_shown(m) ? S_BAR : S_BAR | F_GREY;
 		scr_put(x, 0, ' ', a);
-		x = ui_accel(x + 1, 0, menu_titles[m], menu_accels[m], a, scr_cols);
+		x = ui_accel(x + 1, 0, _(menu_titles[m]), menu_accels[m], a, scr_cols);
 		scr_put(x++, 0, ' ', a);
 		if(!menu_shown(m)) {	/* greyed: not opened (a click on it is nothing) */
 			if(ui_mouse(menu_x[m], 0, x - 1))

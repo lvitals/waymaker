@@ -592,3 +592,147 @@ msgstr "Édition"
 
 msgid "View"
 msgstr "Affichage"
+
+msgid "Yes"
+msgstr "Oui"
+
+msgid "No"
+msgstr "Non"
+
+msgid "It can be restored from the Trash of the system."
+msgstr "Il peut être restauré depuis la corbeille du système."
+
+msgid "Choose a folder or a file in the tree to move to the Trash"
+msgstr "Choisissez un dossier ou un fichier dans l'arbre à mettre à la corbeille"
+
+msgid "Choose a folder or a file in the tree to delete"
+msgstr "Choisissez un dossier ou un fichier dans l'arbre à supprimer"
+
+msgid "There is one of that name already: "
+msgstr "Il en existe déjà un de ce nom : "
+
+msgid "No such folder: "
+msgstr "Dossier inexistant : "
+
+msgid "New folder:"
+msgstr "Nouveau dossier :"
+
+msgid "New name:"
+msgstr "Nouveau nom :"
+
+msgid "Copy to:"
+msgstr "Copier vers :"
+
+msgid "Move to:"
+msgstr "Déplacer vers :"
+
+msgid "New file:"
+msgstr "Nouveau fichier :"
+
+msgid "Paste as:"
+msgstr "Coller sous :"
+
+msgid "Looking..."
+msgstr "Recherche..."
+
+msgid "Nothing matches"
+msgstr "Aucun résultat"
+
+msgid "Filter Selection Through Command"
+msgstr "Filtrer la sélection par une commande"
+
+msgid "Insert Command Output"
+msgstr "Insérer la sortie d'une commande"
+
+msgid "The selection in, the result in its place (Ctrl+U clears)"
+msgstr "La sélection en entrée, le résultat à sa place (Ctrl+U efface)"
+
+msgid "What it writes goes in at the cursor (Ctrl+U clears)"
+msgstr "Ce qu'elle écrit est inséré au curseur (Ctrl+U efface)"
+
+msgid "Case"
+msgstr "Casse"
+
+msgid "Word"
+msgstr "Mot"
+
+msgid "Regex"
+msgstr "Regex"
+
+msgid "All"
+msgstr "Tout"
+
+msgid "Invalid pattern"
+msgstr "Motif invalide"
+
+msgid "(running)"
+msgstr "(en cours)"
+
+msgid "path"
+msgstr "chemin"
+
+msgid "A text, or a regular expression"
+msgstr "Un texte, ou une expression régulière"
+
+msgid "Part of a file was lost: another program cut it"
+msgstr "Une partie d'un fichier a été perdue : un autre programme l'a tronqué"
+
+msgid "Not a name for a folder: "
+msgstr "Ce n'est pas un nom de dossier : "
+
+msgid "Choose a folder or a file in the list to move to the Trash"
+msgstr "Choisissez un dossier ou un fichier dans la liste à mettre à la corbeille"
+
+msgid "Trash (Del)"
+msgstr "Corbeille (Suppr)"
+
+msgid "Folder:"
+msgstr "Dossier :"
+
+msgid "Enter: go in   ./: open here   Alt+Enter: open"
+msgstr "Entrée : entrer   ./ : ouvrir ici   Alt+Entrée : ouvrir"
+
+msgid "Enter: open   Backspace: up"
+msgstr "Entrée : ouvrir   Retour arrière : remonter"
+
+msgid "Enter: make the folder and go into it   Esc: cancel"
+msgstr "Entrée : créer le dossier et y entrer   Échap : annuler"
+
+msgid "Hidden (Alt+H)"
+msgstr "Cachés (Alt+H)"
+
+msgid "Open This Folder"
+msgstr "Ouvrir ce dossier"
+
+msgid "Search:"
+msgstr "Rechercher :"
+
+msgid "(open here)"
+msgstr "(ouvrir ici)"
+
+msgid "No folder matches"
+msgstr "Aucun dossier ne correspond"
+
+msgid "Nothing matches: Enter opens a new file of that name"
+msgstr "Aucun résultat : Entrée ouvre un nouveau fichier de ce nom"
+
+msgid "File name:"
+msgstr "Nom du fichier :"
+
+msgid "Tabs"
+msgstr "Tabulations"
+
+msgid "Spaces"
+msgstr "Espaces"
+
+msgid "Tab:%d"
+msgstr "Tab:%d"
+
+msgid "Spc:%d"
+msgstr "Esp:%d"
+
+msgid "OVR"
+msgstr "RFP"
+
+msgid "No encoding matches"
+msgstr "Aucun encodage ne correspond"

@@ -27,6 +27,7 @@
  * new name, where to copy or move to) asks it in the field of the search:
  * Enter does it, Esc does not.  The border between it and the text is
  * dragged by the mouse. */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "console.h"
@@ -59,7 +60,8 @@ static char xcut;
 
 static char props;		/* Properties is shown */
 #define PROPS_MAX	9
-static char plabel[PROPS_MAX][16], pvalue[PROPS_MAX][PATH_MAX_ + 32];
+static const char *plabel[PROPS_MAX];	/* in the language of the session */
+static char pvalue[PROPS_MAX][PATH_MAX_ + 32];
 static int nprops;
 
 static char cm;			/* the menu is open */
@@ -241,6 +243,12 @@ explorer_menu_open(void)
 	return settings_explorer() && cm;
 }
 
+int
+explorer_over_text(void)
+{
+	return settings_explorer() && (cm || props || xdel);
+}
+
 /* a move of the mouse that matters to it: over it, onto it or off it */
 int
 explorer_mouse_matters(int x, int y)
@@ -287,7 +295,7 @@ why(const char *what, const char *reason, const char *path)
 {
 	char msg[200];
 
-	strcpy(msg, what);
+	strcpy(msg, _(what));
 	strcat(msg, " (");
 	strncat(msg, reason, 120);
 	strcat(msg, "): ");
@@ -315,11 +323,11 @@ do_paste(int r)
 	char dir[PATH_MAX_ + 2], to[PATH_MAX_ + 2];
 
 	if(xclip == 0) {
-		error("Cut or copy a file or a folder first (Ctrl+X, Ctrl+C)", 0);
+		error(_("Cut or copy a file or a folder first (Ctrl+X, Ctrl+C)"), 0);
 		return;
 	}
 	if(file_kind(xclip) == 0) {
-		error("It is no longer there: ", xclip);
+		error(_("It is no longer there: "), xclip);
 		mem_free(xclip);
 		xclip = 0;
 		return;
@@ -332,7 +340,7 @@ do_paste(int r)
 	if(!xcut && file_kind(to) != 0) {	/* the name taken: asked, as New
 						   File does, the free one at first */
 		if(!fs_copy_name(to, to)) {
-			error("No name is free for a copy of ", xclip);
+			error(_("No name is free for a copy of "), xclip);
 			return;
 		}
 		strcpy(ask_path, xclip);
@@ -369,7 +377,7 @@ do_trash(int r)
 	char path[PATH_MAX_ + 2];
 
 	if(row_path(r, path) != 1) {
-		error("Choose a folder or a file in the tree to move to the Trash", 0);
+		error(_("Choose a folder or a file in the tree to move to the Trash"), 0);
 		return;
 	}
 	if(fs_trash_refused(path))
@@ -385,7 +393,7 @@ do_delete(int r)
 	char path[PATH_MAX_ + 2];
 
 	if(row_path(r, path) != 1) {
-		error("Choose a folder or a file in the tree to delete", 0);
+		error(_("Choose a folder or a file in the tree to delete"), 0);
 		return;
 	}
 	if(fs_trash_refused(path))	/* the project, the home, what is open */
@@ -412,7 +420,7 @@ draw_delete(void)
 		return;
 	if(r == 0 && !fs_trash_refused(xdel)) {	/* again: things may have changed */
 		if((fail = plat_delete(xdel)) != 0)
-			why("Cannot delete", fail, xdel);
+			why(N_("Cannot delete"), fail, xdel);
 		if(xclip && fs_within(xclip, xdel)) {	/* gone: nothing to paste */
 			mem_free(xclip);
 			xclip = 0;
@@ -478,7 +486,7 @@ ask_done(void)
 		path_join(path, ask_path, name);
 		path_normalize(path);
 		if((r = dir_make(path)) != 0) {
-			why("Cannot make the folder", r, path);
+			why(N_("Cannot make the folder"), r, path);
 			return 0;
 		}
 		changed_to(path);
@@ -500,13 +508,13 @@ ask_done(void)
 		if(fs_bad_name(name))
 			return 0;
 		if(file_kind(ask_path) == 0) {
-			error("It is no longer there: ", ask_path);
+			error(_("It is no longer there: "), ask_path);
 			return 1;
 		}
 		path_join(path, ask_dir, name);
 		path_normalize(path);
 		if(strcmp(path, ask_path) != 0 && file_kind(path) != 0) {
-			error("There is one of that name already: ", path);
+			error(_("There is one of that name already: "), path);
 			return 0;
 		}
 		return transfer(ask_path, path, 0);
@@ -536,7 +544,7 @@ ask_done(void)
 		} else {
 			fs_parent(path, dir);
 			if(file_kind(dir) != 2) {
-				error("No such folder: ", dir);
+				error(_("No such folder: "), dir);
 				return 0;
 			}
 		}
@@ -554,7 +562,7 @@ prop(const char *label, const char *value)
 		return;
 	if(n >= sizeof pvalue[0])
 		n = sizeof pvalue[0] - 1;
-	strcpy(plabel[nprops], label);
+	plabel[nprops] = label;
 	memcpy(pvalue[nprops], value, n);
 	pvalue[nprops][n] = 0;
 	nprops++;
@@ -563,7 +571,7 @@ prop(const char *label, const char *value)
 static void
 do_props(int r)
 {
-	char path[PATH_MAX_ + 2], dir[PATH_MAX_ + 2], v[PATH_MAX_ + 64];
+	char path[PATH_MAX_ + 2], dir[PATH_MAX_ + 2], v[PATH_MAX_ + 64], size[64];
 	struct file_info fi;
 	pos_t files, dirs, bytes;
 	int whole;
@@ -571,39 +579,30 @@ do_props(int r)
 	if(row_path(r, path) == 0)
 		return;
 	if(!file_info(path, &fi)) {
-		error("Cannot read: ", path);
+		error(_("Cannot read: "), path);
 		return;
 	}
 	nprops = 0;
-	prop("Name:", path[rootlen(path)] ? path_last(path) : path);
-	strcpy(v, fi.kind == 2 ? "Folder" : fi.kind == 1 ? "File" : "Other (a device, a pipe, ...)");
-	if(fi.link) {
-		strcpy(v, fi.kind == 2 ? "Link to a folder" : fi.kind == 1 ? "Link to a file" :
-		    "Link (to nothing)");
-	}
-	prop("Kind:", v);
+	prop(_("Name"), path[rootlen(path)] ? path_last(path) : path);
+	prop(_("Kind"), fi.kind == 2 ? (fi.link ? _("Link to a folder") : _("Folder")) :
+	    fi.kind == 1 ? (fi.link ? _("Link to a file") : _("File")) : _("Other"));
 	fs_parent(path, dir);
-	prop("Location:", dir);
+	prop(_("Location"), dir);
 	if(fi.link)
-		prop("Points to:", fi.target);
-	if(fi.kind == 2) {
+		prop(_("Points to"), fi.target);
+	if(fi.kind == 2) {	/* "> ": more, too many to count */
 		whole = dir_usage(path, &files, &dirs, &bytes, 2000);
-		fs_size_text(bytes, v);
-		if(!whole)
-			strcat(v, ", more: too many to count");
-		prop("Size:", v);
-		udec(v, files);
-		strcat(v, files == 1 ? " file, " : " files, ");
-		udec(v + strlen(v), dirs);
-		strcat(v, dirs == 1 ? " folder" : " folders");
-		prop("Contains:", v);
+		fs_size_text(bytes, size);
+		snprintf(v, sizeof v, "%s%s, %lu %s, %lu %s", whole ? "" : "> ", size,
+		    (unsigned long)files, _("files"), (unsigned long)dirs, _("folders"));
+		prop(_("Size"), v);
 	} else if(fi.kind == 1) {
 		fs_size_text(fi.size, v);
-		prop("Size:", v);
+		prop(_("Size"), v);
 	}
-	prop("Modified:", fi.modified);
-	prop("Permissions:", fi.mode);
-	prop("Owner:", fi.owner);
+	prop(_("Modified"), fi.modified);
+	prop(_("Permissions"), fi.mode);
+	prop(_("Owner"), fi.owner);
 	props = 1;
 }
 
@@ -704,31 +703,31 @@ static const struct {
 	const char *text, *keys;
 	char accel;
 } cm_items[C_COUNT] = {
-	{ "Open", "Enter", 'O' },
+	{ N_("Open"), "Enter", 'O' },
 	{ "-", "", 0 },
-	{ "New File" DOTS, "", 'F' },
-	{ "New Folder" DOTS, "", 'N' },
+	{ N_("New File..."), "", 'F' },
+	{ N_("New Folder..."), "", 'N' },
 	{ "-", "", 0 },
-	{ "Cut", "Ctrl+X", 'T' },
-	{ "Copy", "Ctrl+C", 'C' },
-	{ "Paste", "Ctrl+V", 'P' },
+	{ N_("Cut"), "Ctrl+X", 'T' },
+	{ N_("Copy"), "Ctrl+C", 'C' },
+	{ N_("Paste"), "Ctrl+V", 'P' },
 	{ "-", "", 0 },
-	{ "Copy Path", "", 'A' },
-	{ "Copy Relative Path", "", 'V' },
+	{ N_("Copy Path"), "", 'A' },
+	{ N_("Copy Relative Path"), "", 'V' },
 	{ "-", "", 0 },
-	{ "Rename" DOTS, "F2", 'R' },
-	{ "Copy To" DOTS, "", 'Y' },
-	{ "Move To" DOTS, "", 'M' },
-	{ "Move to Trash", "Del", 'H' },
-	{ "Delete Permanently", "Shift+Del", 'E' },
+	{ N_("Rename..."), "F2", 'R' },
+	{ N_("Copy To..."), "", 'Y' },
+	{ N_("Move To..."), "", 'M' },
+	{ N_("Move to Trash"), "Del", 'H' },
+	{ N_("Delete Permanently"), "Shift+Del", 'E' },
 	{ "-", "", 0 },
-	{ "Set as Project Folder", "", 'S' },
-	{ "Reveal Active File", "", 0 },
-	{ "Collapse All", "", 'L' },
-	{ "Show Hidden Files", "", 'W' },
-	{ "Explorer at the Right", "", 'G' },
+	{ N_("Set as Project Folder"), "", 'S' },
+	{ N_("Reveal Active File"), "", 0 },
+	{ N_("Collapse All"), "", 'L' },
+	{ N_("Show Hidden Files"), "", 'W' },
+	{ N_("Explorer at the Right"), "", 'G' },
 	{ "-", "", 0 },
-	{ "Properties", "Alt+Enter", 'I' },
+	{ N_("Properties"), "Alt+Enter", 'I' },
 };
 
 /* the items checked: on now */
@@ -807,8 +806,8 @@ cm_box(int *x, int *y, int *x2, int *y2, int *kx)
 	int i, tw = 0, kw = 0, w;
 
 	for(i = 0; i < C_COUNT; i++) {
-		if(utf8_width(cm_items[i].text) > tw)
-			tw = utf8_width(cm_items[i].text);
+		if(ui_accel_width(_(cm_items[i].text), cm_items[i].accel) > tw)
+			tw = ui_accel_width(_(cm_items[i].text), cm_items[i].accel);
 		if(utf8_width(cm_items[i].keys) > kw)
 			kw = utf8_width(cm_items[i].keys);
 	}
@@ -943,7 +942,7 @@ cm_draw(void)
 		scr_fill(x + 1, y + 1 + i, x2 - 1, y + 1 + i, ' ', a);
 		if(cm_checked(i))
 			scr_put(x + 1, y + 1 + i, G_CHECKED, a);
-		ui_accel(x + 3, y + 1 + i, cm_items[i].text, cm_items[i].accel, a, kx - 1);
+		ui_accel(x + 3, y + 1 + i, _(cm_items[i].text), cm_items[i].accel, a, kx - 1);
 		scr_text(kx, y + 1 + i, cm_items[i].keys, a, x2);
 	}
 }
@@ -953,20 +952,22 @@ cm_draw(void)
 static void
 draw_props(void)
 {
-	static const char *const ok[] = { "Ok" };
 	static const int okid[] = { ID_OK };
+	const char *ok[1];
 	int w = 30, lw = 0, i, x, y, h = nprops + 5, r;
 
+	ok[0] = _("OK");
 	for(i = 0; i < nprops; i++)
-		if(utf8_width(plabel[i]) > lw)
-			lw = utf8_width(plabel[i]);
+		if(utf8_width(plabel[i]) + 1 > lw)
+			lw = utf8_width(plabel[i]) + 1;	/* its colon */
 	for(i = 0; i < nprops; i++)
 		if(lw + 1 + utf8_width(pvalue[i]) + 6 > w)
 			w = lw + 1 + utf8_width(pvalue[i]) + 6;
 	w = dialog_width(w);
-	ui_modal_begin("Properties", w, h, S_FLOAT, &x, &y);
+	ui_modal_begin(_("Properties"), w, h, S_FLOAT, &x, &y);
 	for(i = 0; i < nprops; i++) {
-		scr_text(x + 3, y + 2 + i, plabel[i], S_FLOAT | F_DIM, x + w - 3);
+		scr_put(scr_text(x + 3, y + 2 + i, plabel[i], S_FLOAT | F_DIM, x + w - 3), y + 2 + i, ':',
+		    S_FLOAT | F_DIM);
 		ui_trunc(x + 3 + lw + 1, y + 2 + i, pvalue[i], S_FLOAT, x + w - 3);
 	}
 	r = buttons(x + 1, y + h - 2, w - 2, ok, 0, okid, 1, S_FLOAT);
@@ -1058,7 +1059,7 @@ static const char *const tool_icon[T_COUNT] = {
 	"\xf4\x80\x80\x84\xf4\x80\x80\x85", "\xf4\x80\x80\x86\xf4\x80\x80\x87",	/* U+100004 100005, 100006 100007 */
 };
 static const char *const tool_tip[T_COUNT] = {
-	"New File" DOTS, "New Folder" DOTS, "Refresh Explorer", "Collapse Folders in Explorer"
+	N_("New File..."), N_("New Folder..."), N_("Refresh Explorer"), N_("Collapse Folders in Explorer")
 };
 #define TOOL_W	2	/* an icon's cells */
 static int tool_x0;		/* where the first is, as laid out last */
@@ -1117,8 +1118,8 @@ follow_doc(void)
 void
 draw_explorer(int x1, int y1, int x2, int y2, int bx)
 {
-	static const char *const ask_label[] = { "", "New folder:", "New name:",
-		"Copy to:", "Move to:", "New file:", "Paste as:" };
+	static const char *const ask_label[] = { "", N_("New folder:"), N_("New name:"),
+		N_("Copy to:"), N_("Move to:"), N_("New file:"), N_("Paste as:") };
 	int lh, i, r, at, lf, inlist, nav, act = -1, ly, over, empty, searching, fx, tx, in, focus;
 	struct mouse *ms = &term_mouse;
 	struct edl *field;
@@ -1263,13 +1264,13 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 	for(i = y1; i <= y2; i++)
 		scr_put(bx, i, G_V, resizing ? S_SELECTION : S_PANEL | F_GREY);
 	/* the heading, small and dim; a button under the mouse: what it does */
-	scr_text(x1 + 1, y1, tool_hover >= 0 && in ? tool_tip[tool_hover] : "EXPLORER", S_PANEL | F_GREY, x2 + 1);
+	scr_text(x1 + 1, y1, tool_hover >= 0 && in ? _(tool_tip[tool_hover]) : _("EXPLORER"), S_PANEL | F_GREY, x2 + 1);
 
 	/* the field: the search, or what is asked */
 	fx = x1 + 1;
 	if(ask) {
-		scr_text(fx, y1 + 1, ask_label[ask], S_PANEL, x2 + 1);
-		fx += utf8_width(ask_label[ask]) + 1;
+		scr_text(fx, y1 + 1, _(ask_label[ask]), S_PANEL, x2 + 1);
+		fx += utf8_width(_(ask_label[ask])) + 1;
 	}
 	count[0] = 0;
 	if(searching && !ask && T.walking)
@@ -1284,7 +1285,7 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 			searching = query.len > 0;
 		}
 		if(!ask && query.len == 0 && ui_focus != ID_X_NAME)
-			scr_text(fx, y1 + 1, "Search files", S_TEXT | F_GREY, fx + fw);
+			scr_text(fx, y1 + 1, _("Search files"), S_TEXT | F_GREY, fx + fw);
 		if(count[0])
 			scr_text(x2, y1 + 1, count, S_PANEL | F_GREY, x2 + 1);
 	}
@@ -1393,7 +1394,7 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 			draw_row(row, x1 + 1 + (searching ? 0 : 2), ly + i, x2, at);
 	}
 	if(searching && T.nrows == 0)
-		scr_text(x1 + 1, ly, T.walking ? "Looking..." : "Nothing matches", S_PANEL | F_GREY, x2 + 1);
+		scr_text(x1 + 1, ly, T.walking ? _("Looking...") : _("Nothing matches"), S_PANEL | F_GREY, x2 + 1);
 	if(cm && !over)
 		cm_draw();
 	if(props)

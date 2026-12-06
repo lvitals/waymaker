@@ -104,13 +104,14 @@ usable(int m, const struct entry *e)
 	return 0;
 }
 
-/* the Explorer: a column shown or not (checked), not a window that opens */
+/* in the language of the session; the Explorer: a column shown or not
+ * (checked), not a window that opens */
 static const char *
 text_of(const struct entry *e)
 {
 	if(e->it && e->it->action == A_EXPLORER)
-		return "Explorer";
-	return e->it ? e->it->text : menu_groups[e->group].title;
+		return _("Explorer");
+	return _(e->it ? e->it->text : menu_groups[e->group].title);
 }
 
 static int
@@ -165,7 +166,7 @@ inner_width(struct pane *p, int *wk)
 			p->arrows = 1;
 		else if(is_option(e->it->action))
 			checks = 1;
-		l = utf8_width(text_of(e));
+		l = ui_accel_width(text_of(e), accel_of(e));
 		if(l > w)
 			w = l;
 		if(!e->it || (k = key_text(e->it->mods, e->it->key, keys)) == 0)

@@ -167,9 +167,9 @@ preview_show(const char *path, int x1, int y1, int x2, int y2, pos_t line, int m
 
 	kind = preview_load(path);
 	if(kind == PV_BINARY)
-		say = "<Binary file>";
+		say = _("Binary file");
 	else if(kind == PV_UNREAD)
-		say = "<Cannot read the file>";
+		say = _("Cannot read the file");
 	if(say) {
 		scr_text(x1 + (x2 - x1 + 1 - utf8_width(say)) / 2, y1 + h / 2, say,
 		    S_COMMENT, x2 + 1);
@@ -330,7 +330,7 @@ list_mouse(int x, int y, int x2, int h)
 void
 draw_finder(void)
 {
-	char said[48];
+	char said[128];
 	int mx = scr_cols >= 60 ? scr_cols / 20 : 0, my = scr_rows >= 20 ? scr_rows / 20 + 1 : 0;
 	int x1 = mx, y1 = my, x2 = scr_cols - 1 - mx, y2 = scr_rows - 1 - my;
 	int lx2 = x2, ly, lh, cw, row, act = 0;
@@ -386,10 +386,12 @@ draw_finder(void)
 		strcat(said, "/");
 		udec(said + strlen(said), (pos_t)ndocs);
 	} else if(finder_bad())
-		strcpy(said, "Invalid pattern");
+		strcpy(said, _("Invalid pattern"));
 	else {
-		if(finder_busy())
-			strcpy(said, "(running) ");
+		if(finder_busy()) {
+			strcpy(said, _("(running)"));
+			strcat(said, " ");
+		}
 		/* as Helix: what is shown of all there is (a search of the
 		   text shows all it found) */
 		udec(said + strlen(said), (pos_t)finder_count());
@@ -410,8 +412,8 @@ draw_finder(void)
 	if(sel >= top + lh)
 		top = sel - lh + 1;
 	if(mode == FINDER_TEXT)
-		scr_text(x1 + 3, y1 + 3, count() || query.len ? "path" :
-		    "A text, or a regular expression", S_COMMENT, lx2);
+		scr_text(x1 + 3, y1 + 3, count() || query.len ? _("path") :
+		    _("A text, or a regular expression"), S_COMMENT, lx2);
 	for(row = 0; row < lh && top + row < count(); row++) {
 		int cur = top + row == sel;
 

@@ -592,3 +592,147 @@ msgstr "Editar"
 
 msgid "View"
 msgstr "Exibir"
+
+msgid "Yes"
+msgstr "Sim"
+
+msgid "No"
+msgstr "Não"
+
+msgid "It can be restored from the Trash of the system."
+msgstr "Pode ser restaurado da Lixeira do sistema."
+
+msgid "Choose a folder or a file in the tree to move to the Trash"
+msgstr "Escolha uma pasta ou um arquivo na árvore para mover para a Lixeira"
+
+msgid "Choose a folder or a file in the tree to delete"
+msgstr "Escolha uma pasta ou um arquivo na árvore para excluir"
+
+msgid "There is one of that name already: "
+msgstr "Já existe um com esse nome: "
+
+msgid "No such folder: "
+msgstr "Pasta inexistente: "
+
+msgid "New folder:"
+msgstr "Nova pasta:"
+
+msgid "New name:"
+msgstr "Novo nome:"
+
+msgid "Copy to:"
+msgstr "Copiar para:"
+
+msgid "Move to:"
+msgstr "Mover para:"
+
+msgid "New file:"
+msgstr "Novo arquivo:"
+
+msgid "Paste as:"
+msgstr "Colar como:"
+
+msgid "Looking..."
+msgstr "Procurando..."
+
+msgid "Nothing matches"
+msgstr "Nada corresponde"
+
+msgid "Filter Selection Through Command"
+msgstr "Filtrar seleção por comando"
+
+msgid "Insert Command Output"
+msgstr "Inserir saída de comando"
+
+msgid "The selection in, the result in its place (Ctrl+U clears)"
+msgstr "A seleção entra, o resultado fica no lugar dela (Ctrl+U limpa)"
+
+msgid "What it writes goes in at the cursor (Ctrl+U clears)"
+msgstr "O que ele escrever é inserido no cursor (Ctrl+U limpa)"
+
+msgid "Case"
+msgstr "Maiúsc."
+
+msgid "Word"
+msgstr "Palavra"
+
+msgid "Regex"
+msgstr "Regex"
+
+msgid "All"
+msgstr "Tudo"
+
+msgid "Invalid pattern"
+msgstr "Padrão inválido"
+
+msgid "(running)"
+msgstr "(executando)"
+
+msgid "path"
+msgstr "caminho"
+
+msgid "A text, or a regular expression"
+msgstr "Um texto, ou uma expressão regular"
+
+msgid "Part of a file was lost: another program cut it"
+msgstr "Parte de um arquivo foi perdida: outro programa o cortou"
+
+msgid "Not a name for a folder: "
+msgstr "Não é um nome de pasta: "
+
+msgid "Choose a folder or a file in the list to move to the Trash"
+msgstr "Escolha uma pasta ou um arquivo na lista para mover para a Lixeira"
+
+msgid "Trash (Del)"
+msgstr "Lixeira (Del)"
+
+msgid "Folder:"
+msgstr "Pasta:"
+
+msgid "Enter: go in   ./: open here   Alt+Enter: open"
+msgstr "Enter: entrar   ./: abrir aqui   Alt+Enter: abrir"
+
+msgid "Enter: open   Backspace: up"
+msgstr "Enter: abrir   Backspace: subir"
+
+msgid "Enter: make the folder and go into it   Esc: cancel"
+msgstr "Enter: criar a pasta e entrar nela   Esc: cancelar"
+
+msgid "Hidden (Alt+H)"
+msgstr "Ocultos (Alt+H)"
+
+msgid "Open This Folder"
+msgstr "Abrir esta pasta"
+
+msgid "Search:"
+msgstr "Buscar:"
+
+msgid "(open here)"
+msgstr "(abrir aqui)"
+
+msgid "No folder matches"
+msgstr "Nenhuma pasta corresponde"
+
+msgid "Nothing matches: Enter opens a new file of that name"
+msgstr "Nada corresponde: Enter abre um novo arquivo com esse nome"
+
+msgid "File name:"
+msgstr "Nome do arquivo:"
+
+msgid "Tabs"
+msgstr "Tabulações"
+
+msgid "Spaces"
+msgstr "Espaços"
+
+msgid "Tab:%d"
+msgstr "Tab:%d"
+
+msgid "Spc:%d"
+msgstr "Esp:%d"
+
+msgid "OVR"
+msgstr "SOBR"
+
+msgid "No encoding matches"
+msgstr "Nenhuma codificação corresponde"

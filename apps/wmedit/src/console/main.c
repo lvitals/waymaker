@@ -190,7 +190,8 @@ draw(kcode key)
 	if(drawing) {
 		if(over)
 			rows_stale = 1;
-		over = modal_open() || st.menu >= 0 || st.wants_indent || st.wants_enc || complete_open();
+		over = modal_open() || st.menu >= 0 || st.wants_indent || st.wants_enc ||
+		    complete_open() || explorer_over_text() || st.trash || st.overwrite;
 		if(over)
 			rows_stale = 1;
 		if(rows_stale)
@@ -349,7 +350,7 @@ main(int argc, char **argv)
 		file_idle();
 		/* another program changed the file, or cut it while mapped */
 		if(file_lost()) {
-			error("Part of a file was lost: another program cut it", 0);
+			error(_("Part of a file was lost: another program cut it"), 0);
 			key = K_NONE;
 			continue;
 		}

@@ -420,13 +420,14 @@ newdir_make(void)
 		return;
 	}
 	if(strchr(name, path_sep) || strcmp(name, ".") == 0 || strcmp(name, "..") == 0) {
-		error("Not a name for a folder: ", name);
+		error(_("Not a name for a folder: "), name);
 		return;
 	}
 	path_join(path, project_dir, name);
 	path_normalize(path);
 	if((why = dir_make(path)) != 0) {
-		strcpy(msg, "Cannot make the folder (");
+		strcpy(msg, _("Cannot make the folder"));
+		strcat(msg, " (");
 		strncat(msg, why, 100);
 		strcat(msg, "): ");
 		error(msg, path);
@@ -449,7 +450,7 @@ trash_ask(const char *name)
 
 	if(n == 0 || strcmp(name, "..") == 0 || strcmp(name, "../") == 0 ||
 	   (n == 1 && name[0] == path_sep)) {
-		error("Choose a folder or a file in the list to move to the Trash", 0);
+		error(_("Choose a folder or a file in the list to move to the Trash"), 0);
 		return;
 	}
 	path_join(path, project_dir, name);
@@ -472,7 +473,8 @@ picker_trash(const char *path)
 	if(fs_trash_refused(path))	/* again: things may have changed since */
 		return;
 	if((why = plat_trash(path)) != 0) {
-		strcpy(msg, "Cannot move to the Trash (");
+		strcpy(msg, _("Cannot move to the Trash"));
+		strcat(msg, " (");
 		strncat(msg, why, 100);
 		strcat(msg, "): ");
 		error(msg, path);
@@ -485,7 +487,7 @@ picker_trash(const char *path)
 static int
 manage_width(void)
 {
-	return utf8_width("New Folder") + 2 + 2 + utf8_width("Trash (Del)") + 2;
+	return ui_accel_width(_("New Folder"), 'N') + 2 + 2 + utf8_width(_("Trash (Del)")) + 2;
 }
 
 /* the two buttons, from x on row y, if they fit up to right (the last cell
@@ -493,13 +495,13 @@ manage_width(void)
 static void
 manage_buttons(int x, int right, int y, int at)
 {
-	int wn = utf8_width("New Folder") + 2;
+	int wn = ui_accel_width(_("New Folder"), 'N') + 2;
 
 	if(x + manage_width() - 1 > right)
 		return;
-	if(ui_button(ID_P_NEWDIR, x, y, "New Folder", 'N', at))
+	if(ui_button(ID_P_NEWDIR, x, y, _("New Folder"), 'N', at))
 		newdir_begin();
-	if(ui_button(ID_P_TRASH, x + wn + 2, y, "Trash (Del)", 0, at))
+	if(ui_button(ID_P_TRASH, x + wn + 2, y, _("Trash (Del)"), 0, at))
 		trash_ask(st.picker == PICK_SAVEAS ? (nents ? ent(sel) : 0) :
 		    fsel < nfrow && frow[fsel] != HERE ? ent(frow[fsel]) : 0);
 }
@@ -509,7 +511,7 @@ manage_buttons(int x, int right, int y, int at)
 static int
 close_at(int from, int right)
 {
-	int x = right - utf8_width("Close") - 1;
+	int x = right - utf8_width(_("Close")) - 1;
 
 	return x < from ? right + 1 : x;
 }
@@ -519,19 +521,36 @@ close_at(int from, int right)
 static int
 close_button(int x, int right, int y)
 {
-	return x <= right && ui_button(ID_P_CLOSE, x, y, "Close", 0, S_FLOAT);
+	return x <= right && ui_button(ID_P_CLOSE, x, y, _("Close"), 0, S_FLOAT);
+}
+
+/* the column of the labels (Folder:, New folder:, and the one of the
+ * field, third), a blank after the widest; a third of w at most */
+static int
+label_width(const char *third, int w)
+{
+	const char *t[3];
+	int i, lw = 12;
+
+	t[0] = _("Folder:");
+	t[1] = _("New folder:");
+	t[2] = third;
+	for(i = 0; i < 3; i++)
+		if(utf8_width(t[i]) + 1 > lw)
+			lw = utf8_width(t[i]) + 1;
+	return lw > w / 3 ? w / 3 : lw;
 }
 
 static void
 draw_browse(int w, int h)
 {
-	static const char *const hint =
-	    "Enter: go in   ./: open here   Alt+Enter: open";
-	static const char *const fhint = "Enter: open   Backspace: up";
-	static const char *const mhint = "Enter: make the folder and go into it   Esc: cancel";
+	const char *hint = _("Enter: go in   ./: open here   Alt+Enter: open");
+	const char *fhint = _("Enter: open   Backspace: up");
+	const char *mhint = _("Enter: make the folder and go into it   Esc: cancel");
+	const char *hidden = _("Hidden (Alt+H)"), *open = _("Open"), *openf = _("Open This Folder");
 	static char shown;	/* opened: the search has the focus first */
 	int folders = st.picker == PICK_FOLDER;
-	int x, y, lw = 12, lh = h - 6, i, r, cur, act = 0, row = 0, at, inlist, lf, bx, cx, hw;
+	int x, y, lw = label_width(_("Search:"), w), lh = h - 6, i, r, cur, act = 0, row = 0, at, inlist, lf, bx, cx, hw;
 	int over;
 	kcode k;
 
@@ -541,7 +560,7 @@ draw_browse(int w, int h)
 	}
 	over = st.trash || nerr;	/* Yes or No asked over it, or an error */
 	ui_nograb = over;
-	ui_modal_begin(folders ? "Open Project Folder" DOTS : "Open File" DOTS, w, h, S_FLOAT,
+	ui_modal_begin(folders ? _("Open Project Folder\xe2\x80\xa6") : _("Open File\xe2\x80\xa6"), w, h, S_FLOAT,
 	    &x, &y);
 	if(!shown)
 		ui_steal(ID_P_NAME);
@@ -585,9 +604,9 @@ draw_browse(int w, int h)
 		folder_into("..");
 		ui_key = 0;
 	}
-	scr_text(x + 2, y + 1, "Folder:", S_FLOAT, x + 2 + lw);
+	scr_text(x + 2, y + 1, _("Folder:"), S_FLOAT, x + 2 + lw);
 	ui_trunc(x + 2 + lw, y + 1, project_dir, S_FLOAT, x + w - 2);
-	scr_text(x + 2, y + 2, making ? "New folder:" : "Search:", S_FLOAT, x + 2 + lw);
+	scr_text(x + 2, y + 2, making ? _("New folder:") : _("Search:"), S_FLOAT, x + 2 + lw);
 	if(ui_edit(ID_P_NAME, x + 2 + lw, y + 2, w - 4 - lw, &st.pname, S_FLOAT) && loaded &&
 	   !making) {
 		if(st.pname.len > 0 && st.pname.s[st.pname.len - 1] == path_sep)
@@ -637,29 +656,29 @@ draw_browse(int w, int h)
 		scr_put(x + 1, y + 3 + i, cur ? '>' : ' ', at);
 		scr_text(x + 3, y + 3 + i, row_name(r), at, x + w - 2);
 		if(frow[r] == HERE)
-			scr_text(x + 6, y + 3 + i, "(open here)", at | F_DIM, x + w - 2);
+			scr_text(x + 6, y + 3 + i, _("(open here)"), at | F_DIM, x + w - 2);
 	}
 	if(nfrow == 0)
-		scr_text(x + 3, y + 3, folders ? "No folder matches" :
-		    "Nothing matches: Enter opens a new file of that name", S_LIST | F_DIM, x + w - 2);
+		scr_text(x + 3, y + 3, folders ? _("No folder matches") :
+		    _("Nothing matches: Enter opens a new file of that name"), S_LIST | F_DIM, x + w - 2);
 	scr_text(x + 2, y + h - 3, making ? mhint : folders ? hint : fhint, S_FLOAT | F_DIM,
 	    x + w - 2);
 	/* the row under the list: from the left Hidden and [New Folder]
 	   [Trash (Del)] (when they fit); from the right [Close] in the corner,
 	   before it [Open This Folder] (Open Project Folder) or [Open] (Open
 	   File: as Enter, the one chosen opened, or gone into) */
-	hw = utf8_width("Hidden (Alt+H)") + 5;
+	hw = utf8_width(hidden) + 5;
 	cx = close_at(x + 2 + hw + 2, x + w - 3);
-	bx = cx - 3 - utf8_width(folders ? "Open This Folder" : "Open") - 1;
-	if(ui_check(ID_P_HIDDEN, x + 2, y + h - 2, "Hidden (Alt+H)", &show_hidden, S_FLOAT))
+	bx = cx - 3 - utf8_width(folders ? openf : open) - 1;
+	if(ui_check(ID_P_HIDDEN, x + 2, y + h - 2, hidden, &show_hidden, S_FLOAT))
 		hidden_changed();
 	manage_buttons(x + 2 + hw + 2, bx - 3, y + h - 2, S_FLOAT);
 	if(folders) {
-		if(ui_button(ID_P_FOLDER, bx, y + h - 2, "Open This Folder", 0, S_FLOAT)) {
+		if(ui_button(ID_P_FOLDER, bx, y + h - 2, openf, 0, S_FLOAT)) {
 			act = 2;	/* the folder shown */
 			row = -2;
 		}
-	} else if(ui_button(ID_P_OPEN, bx, y + h - 2, "Open", 0, S_FLOAT) && !making) {
+	} else if(ui_button(ID_P_OPEN, bx, y + h - 2, open, 0, S_FLOAT) && !making) {
 		act = 1;
 		row = fsel;
 		ui_steal(ID_P_NAME);	/* a folder gone into: the search, as
@@ -688,7 +707,7 @@ draw_browse(int w, int h)
 		else if(!folders)	/* a file: opened, or a new one */
 			picker_finish(path);
 		else if(file_kind(path) != 2)
-			error("No such folder: ", path);
+			error(_("No such folder: "), path);
 		else
 			picker_finish(path);
 	} else if(act)
@@ -701,16 +720,16 @@ draw_picker(void)
 {
 	char path[PATH_MAX_ + 2];
 	int w = scr_cols >= 60 ? scr_cols - 20 : scr_cols - 2, h = scr_rows - 10;
-	int x, y, act = 0, lw = 12, r, done = 0, over;
-	int tw, cx, sx;
+	const char *hidden = _("Hidden (Alt+H)"), *save = _("Save");
+	int x, y, act = 0, lw, r, done = 0, over;
+	int tw, cx, sx, hx;
 	kcode k;
 
 	if(w < 10)
 		w = scr_cols;
 	if(h < 8)
 		h = scr_rows - 2 < 8 ? scr_rows - 2 : 8;
-	if(lw > w / 3)
-		lw = w / 3;
+	lw = label_width(_("File name:"), w);
 	tw = w - 4 - lw;
 	if(st.picker == PICK_FOLDER || st.picker == PICK_OPEN) {	/* a search, a list */
 		draw_browse(w, h);
@@ -720,7 +739,7 @@ draw_picker(void)
 		refresh();
 	over = st.overwrite || st.trash || nerr;	/* asked over it, or an error */
 	ui_nograb = over;
-	ui_modal_begin(st.picker == PICK_OPEN ? "Open File" DOTS : "Save As" DOTS,
+	ui_modal_begin(st.picker == PICK_OPEN ? _("Open File\xe2\x80\xa6") : _("Save As\xe2\x80\xa6"),
 	    w, h, S_FLOAT, &x, &y);
 	k = over ? 0 : ui_key;
 	/* the hidden files (.name): Ctrl+H (Alt+H; on the list of a terminal,
@@ -743,9 +762,9 @@ draw_picker(void)
 		trash_ask(nents ? ent(sel) : 0);
 		ui_key = 0;
 	}
-	scr_text(x + 2, y + 1, "Folder:", S_FLOAT, x + 2 + lw);
+	scr_text(x + 2, y + 1, _("Folder:"), S_FLOAT, x + 2 + lw);
 	ui_trunc(x + 2 + lw, y + 1, project_dir, S_FLOAT, x + w - 2);
-	scr_text(x + 2, y + 2, making ? "New folder:" : "File name:", S_FLOAT, x + 2 + lw);
+	scr_text(x + 2, y + 2, making ? _("New folder:") : _("File name:"), S_FLOAT, x + 2 + lw);
 	if(nsugg && ui_focus == ID_P_NAME && ui_key == K_DOWN) {
 		ui_key = 0;
 		ui_steal(ID_P_SUGGEST);
@@ -760,14 +779,13 @@ draw_picker(void)
 	/* under the list, one row: the hidden files, shown or not (in line
 	   with Folder: and File name:), the two buttons, [Save] (as Enter in
 	   the name), [Close] in the corner */
-	if(ui_check(ID_P_HIDDEN, x + 2, y + h - 2, "Hidden (Alt+H)", &show_hidden, S_FLOAT))
+	if(ui_check(ID_P_HIDDEN, x + 2, y + h - 2, hidden, &show_hidden, S_FLOAT))
 		hidden_changed();
-	cx = close_at(x + 2 + utf8_width("Hidden (Alt+H)") + 7, x + w - 3);
-	sx = cx - 3 - utf8_width("Save") - 1;
-	manage_buttons(x + 2 + utf8_width("Hidden (Alt+H)") + 7, sx - 3, y + h - 2,
-	    S_FLOAT);
-	if(sx > x + 2 + utf8_width("Hidden (Alt+H)") + 7 &&
-	   ui_button(ID_P_SAVE, sx, y + h - 2, "Save", 0, S_FLOAT) && !making)
+	hx = x + 2 + utf8_width(hidden) + 7;	/* after it */
+	cx = close_at(hx, x + w - 3);
+	sx = cx - 3 - utf8_width(save) - 1;
+	manage_buttons(hx, sx - 3, y + h - 2, S_FLOAT);
+	if(sx > hx && ui_button(ID_P_SAVE, sx, y + h - 2, save, 0, S_FLOAT) && !making)
 		act = 1;
 	if(close_button(cx, x + w - 3, y + h - 2))
 		done = 1;

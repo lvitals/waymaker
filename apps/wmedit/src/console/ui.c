@@ -170,20 +170,34 @@ ui_well_end(void)
 
 /* --- the widgets --------------------------------------------------------- */
 
-int
-ui_accel(int x, int y, const char *s, int accel, int at, int lim)
+/* where the accelerator is in s: the letter as written first, then
+ * either case; -1 when s has not got it (a text in another language) */
+static int
+accel_at(const char *s, int accel)
 {
-	int i, n = (int)strlen(s), k = -1, cx;
-	char a[2];
+	int i, n = (int)strlen(s), k = -1;
 
 	for(i = 0; accel && i < n; i++) {
-		if(s[i] == accel) {
-			k = i;
-			break;
-		}
+		if(s[i] == accel)
+			return i;
 		if(k < 0 && (s[i] & ~0x20) == accel)
 			k = i;
 	}
+	return k;
+}
+
+int
+ui_accel_width(const char *s, int accel)
+{
+	return utf8_width(s) + (accel && accel_at(s, accel) < 0 ? 3 : 0);	/* "(X)" */
+}
+
+int
+ui_accel(int x, int y, const char *s, int accel, int at, int lim)
+{
+	int k = accel_at(s, accel), cx;
+	char a[2];
+
 	if(k < 0) {
 		cx = scr_text(x, y, s, at, lim);
 		if(!accel)
@@ -214,7 +228,7 @@ pressed(int f, int x1, int y, int x2)
 static int
 button(int id, int x, int y, const char *s, int accel, int at, int rev)
 {
-	int w = utf8_width(s) + 2 + (accel && !strchr(s, accel) && !strchr(s, accel | 0x20) ? 3 : 0);
+	int w = ui_accel_width(s, accel) + 2;
 	int f = ui_focusable(id, W_BUTTON, x, y, x + w - 1), h = hover(id, x, y, x + w - 1);
 	int a = (f && rev ? at | F_REV : at) | h;	/* the hover, focused or not */
 

@@ -592,3 +592,147 @@ msgstr "編集"
 
 msgid "View"
 msgstr "表示"
+
+msgid "Yes"
+msgstr "はい"
+
+msgid "No"
+msgstr "いいえ"
+
+msgid "It can be restored from the Trash of the system."
+msgstr "システムのゴミ箱から元に戻せます。"
+
+msgid "Choose a folder or a file in the tree to move to the Trash"
+msgstr "ゴミ箱に移動するフォルダかファイルをツリーで選んでください"
+
+msgid "Choose a folder or a file in the tree to delete"
+msgstr "削除するフォルダかファイルをツリーで選んでください"
+
+msgid "There is one of that name already: "
+msgstr "その名前のものがすでにあります: "
+
+msgid "No such folder: "
+msgstr "そのフォルダはありません: "
+
+msgid "New folder:"
+msgstr "新規フォルダ:"
+
+msgid "New name:"
+msgstr "新しい名前:"
+
+msgid "Copy to:"
+msgstr "コピー先:"
+
+msgid "Move to:"
+msgstr "移動先:"
+
+msgid "New file:"
+msgstr "新規ファイル:"
+
+msgid "Paste as:"
+msgstr "貼り付ける名前:"
+
+msgid "Looking..."
+msgstr "検索中..."
+
+msgid "Nothing matches"
+msgstr "一致するものはありません"
+
+msgid "Filter Selection Through Command"
+msgstr "選択範囲をコマンドでフィルタ"
+
+msgid "Insert Command Output"
+msgstr "コマンドの出力を挿入"
+
+msgid "The selection in, the result in its place (Ctrl+U clears)"
+msgstr "選択範囲を渡し、結果で置き換えます (Ctrl+U で消去)"
+
+msgid "What it writes goes in at the cursor (Ctrl+U clears)"
+msgstr "書き出された内容をカーソル位置に挿入します (Ctrl+U で消去)"
+
+msgid "Case"
+msgstr "大小"
+
+msgid "Word"
+msgstr "単語"
+
+msgid "Regex"
+msgstr "正規"
+
+msgid "All"
+msgstr "すべて"
+
+msgid "Invalid pattern"
+msgstr "不正なパターン"
+
+msgid "(running)"
+msgstr "(実行中)"
+
+msgid "path"
+msgstr "パス"
+
+msgid "A text, or a regular expression"
+msgstr "テキスト、または正規表現"
+
+msgid "Part of a file was lost: another program cut it"
+msgstr "ファイルの一部が失われました: 別のプログラムが切り詰めました"
+
+msgid "Not a name for a folder: "
+msgstr "フォルダ名として使えません: "
+
+msgid "Choose a folder or a file in the list to move to the Trash"
+msgstr "ゴミ箱に移動するフォルダかファイルを一覧で選んでください"
+
+msgid "Trash (Del)"
+msgstr "ゴミ箱 (Del)"
+
+msgid "Folder:"
+msgstr "フォルダ:"
+
+msgid "Enter: go in   ./: open here   Alt+Enter: open"
+msgstr "Enter: 入る   ./: ここで開く   Alt+Enter: 開く"
+
+msgid "Enter: open   Backspace: up"
+msgstr "Enter: 開く   Backspace: 上へ"
+
+msgid "Enter: make the folder and go into it   Esc: cancel"
+msgstr "Enter: フォルダを作成して入る   Esc: キャンセル"
+
+msgid "Hidden (Alt+H)"
+msgstr "隠しファイル (Alt+H)"
+
+msgid "Open This Folder"
+msgstr "このフォルダを開く"
+
+msgid "Search:"
+msgstr "検索:"
+
+msgid "(open here)"
+msgstr "(ここで開く)"
+
+msgid "No folder matches"
+msgstr "一致するフォルダはありません"
+
+msgid "Nothing matches: Enter opens a new file of that name"
+msgstr "一致なし: Enter でその名前の新規ファイルを開きます"
+
+msgid "File name:"
+msgstr "ファイル名:"
+
+msgid "Tabs"
+msgstr "タブ"
+
+msgid "Spaces"
+msgstr "スペース"
+
+msgid "Tab:%d"
+msgstr "タブ:%d"
+
+msgid "Spc:%d"
+msgstr "空白:%d"
+
+msgid "OVR"
+msgstr "上書"
+
+msgid "No encoding matches"
+msgstr "一致するエンコーディングはありません"

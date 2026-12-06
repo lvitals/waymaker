@@ -592,3 +592,147 @@ msgstr "עריכה"
 
 msgid "View"
 msgstr "תצוגה"
+
+msgid "Yes"
+msgstr "כן"
+
+msgid "No"
+msgstr "לא"
+
+msgid "It can be restored from the Trash of the system."
+msgstr "ניתן לשחזר אותו מהאשפה של המערכת."
+
+msgid "Choose a folder or a file in the tree to move to the Trash"
+msgstr "יש לבחור תיקייה או קובץ בעץ להעברה לאשפה"
+
+msgid "Choose a folder or a file in the tree to delete"
+msgstr "יש לבחור תיקייה או קובץ בעץ למחיקה"
+
+msgid "There is one of that name already: "
+msgstr "כבר קיים פריט בשם הזה: "
+
+msgid "No such folder: "
+msgstr "אין תיקייה כזו: "
+
+msgid "New folder:"
+msgstr "תיקייה חדשה:"
+
+msgid "New name:"
+msgstr "שם חדש:"
+
+msgid "Copy to:"
+msgstr "העתקה אל:"
+
+msgid "Move to:"
+msgstr "העברה אל:"
+
+msgid "New file:"
+msgstr "קובץ חדש:"
+
+msgid "Paste as:"
+msgstr "הדבקה בשם:"
+
+msgid "Looking..."
+msgstr "מחפש..."
+
+msgid "Nothing matches"
+msgstr "אין התאמות"
+
+msgid "Filter Selection Through Command"
+msgstr "סינון הבחירה דרך פקודה"
+
+msgid "Insert Command Output"
+msgstr "הוספת פלט של פקודה"
+
+msgid "The selection in, the result in its place (Ctrl+U clears)"
+msgstr "הבחירה נכנסת, התוצאה במקומה (Ctrl+U מנקה)"
+
+msgid "What it writes goes in at the cursor (Ctrl+U clears)"
+msgstr "מה שהיא כותבת נכנס בסמן (Ctrl+U מנקה)"
+
+msgid "Case"
+msgstr "רישיות"
+
+msgid "Word"
+msgstr "מילה"
+
+msgid "Regex"
+msgstr "Regex"
+
+msgid "All"
+msgstr "הכול"
+
+msgid "Invalid pattern"
+msgstr "תבנית לא תקינה"
+
+msgid "(running)"
+msgstr "(רץ)"
+
+msgid "path"
+msgstr "נתיב"
+
+msgid "A text, or a regular expression"
+msgstr "טקסט, או ביטוי רגולרי"
+
+msgid "Part of a file was lost: another program cut it"
+msgstr "חלק מקובץ אבד: תוכנית אחרת קיצרה אותו"
+
+msgid "Not a name for a folder: "
+msgstr "אינו שם לתיקייה: "
+
+msgid "Choose a folder or a file in the list to move to the Trash"
+msgstr "יש לבחור תיקייה או קובץ ברשימה להעברה לאשפה"
+
+msgid "Trash (Del)"
+msgstr "אשפה (Del)"
+
+msgid "Folder:"
+msgstr "תיקייה:"
+
+msgid "Enter: go in   ./: open here   Alt+Enter: open"
+msgstr "Enter: כניסה   ./: פתיחה כאן   Alt+Enter: פתיחה"
+
+msgid "Enter: open   Backspace: up"
+msgstr "Enter: פתיחה   Backspace: למעלה"
+
+msgid "Enter: make the folder and go into it   Esc: cancel"
+msgstr "Enter: יצירת התיקייה וכניסה אליה   Esc: ביטול"
+
+msgid "Hidden (Alt+H)"
+msgstr "מוסתרים (Alt+H)"
+
+msgid "Open This Folder"
+msgstr "פתיחת תיקייה זו"
+
+msgid "Search:"
+msgstr "חיפוש:"
+
+msgid "(open here)"
+msgstr "(פתיחה כאן)"
+
+msgid "No folder matches"
+msgstr "אין תיקייה תואמת"
+
+msgid "Nothing matches: Enter opens a new file of that name"
+msgstr "אין התאמות: Enter פותח קובץ חדש בשם הזה"
+
+msgid "File name:"
+msgstr "שם הקובץ:"
+
+msgid "Tabs"
+msgstr "טאבים"
+
+msgid "Spaces"
+msgstr "רווחים"
+
+msgid "Tab:%d"
+msgstr "טאב:%d"
+
+msgid "Spc:%d"
+msgstr "רווח:%d"
+
+msgid "OVR"
+msgstr "דריסה"
+
+msgid "No encoding matches"
+msgstr "אין קידוד תואם"

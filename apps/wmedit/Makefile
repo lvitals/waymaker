@@ -4,7 +4,7 @@
 # Plain POSIX make; a C99 compiler and POSIX threads.
 #
 #   make            build wmed and wmedit (libwings built first)
-#   make wmed       the console alone: no libwings
+#   make wmed       the console alone: libwings not linked
 #   make check      run the tests
 #   make pot        po/wmedit.pot from the texts marked _() and N_()
 #   make install PREFIX=/usr/local   (wmedit, wmed, the icons, the .desktop file)
@@ -94,7 +94,7 @@ TEXT_ALL = $(CORE_OBJS) $(PLATFORM_OBJS) $(LANG_OBJS) $(LANGS) $(TEXT_OBJS)
 
 # the console mode
 CONSOLE_OBJS = src/console/colours.o src/console/dialogs.o src/console/explorer.o \
-	src/console/filterbox.o src/console/findbar.o src/console/finder.o \
+	src/console/filterbox.o src/console/findbar.o src/console/finder.o src/console/i18n.o \
 	src/console/main.o src/console/menu.o src/console/menus.o \
 	src/console/picker.o src/console/pickfile.o src/console/screen.o \
 	src/console/start.o src/console/status.o src/console/tabs.o src/console/term.o \
@@ -131,8 +131,13 @@ data/icons/langs/c.svg: tools/mkicons
 	mkdir -p data/icons/langs
 	./tools/mkicons data/icons/langs
 
-wmed: $(TEXT_ALL) $(CONSOLE_OBJS)
-	$(CC) $(LDFLAGS) -o $@ $(TEXT_ALL) $(CONSOLE_OBJS) $(LIBS)
+# the console's texts translated from the same tables as the window's (no
+# libwings linked: of it, only the type of a table and po2c, at build time)
+wmed: $(TEXT_ALL) $(CONSOLE_OBJS) src/wings/catalog.o
+	$(CC) $(LDFLAGS) -o $@ $(TEXT_ALL) $(CONSOLE_OBJS) src/wings/catalog.o $(LIBS)
+
+src/console/i18n.o: src/console/i18n.c src/console/console.h
+	$(CC) $(CFLAGS) $(WINGS_CPPFLAGS) -c -o $@ src/console/i18n.c
 
 wmedit: $(TEXT_ALL) $(WINGS_OBJS) $(MAIN_OBJS) $(WINGS)/libwings.so
 	$(CC) $(LDFLAGS) -o $@ $(TEXT_ALL) $(WINGS_OBJS) $(MAIN_OBJS) $(WINGS_LINK) $(LIBS)
@@ -147,7 +152,7 @@ $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
 pot: $(WINGS)/tools/po2c
-	$(WINGS)/tools/po2c -x po/wmedit.pot src/wings/*.c src/text/commands.c
+	$(WINGS)/tools/po2c -x po/wmedit.pot src/wings/*.c src/console/*.c src/text/commands.c
 
 $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so

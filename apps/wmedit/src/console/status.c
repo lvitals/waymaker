@@ -4,6 +4,7 @@
  * the indentation (a button that opens its picker), the project (a
  * button: Open Project Folder), the line and column, OVR, the * of a changed
  * text and the name of the file (a button: Go to File). */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "console.h"
@@ -13,7 +14,7 @@ static int indentx;		/* where the indentation button is */
 static int encx;		/* where the encoding button is */
 
 static const char *const widths[] = { "1", "2", "3", "4", "5", "6", "7", "8" };
-static const char *const types[] = { "Tabs", "Spaces" };
+static const char *const types[] = { N_("Tabs"), N_("Spaces") };
 
 static const char *
 width_item(int i)
@@ -24,7 +25,7 @@ width_item(int i)
 static const char *
 type_item(int i)
 {
-	return types[i];
+	return _(types[i]);
 }
 
 
@@ -73,7 +74,7 @@ put(int *p, int x, int id, const char *s, int gap)
 void
 draw_statusbar(int y)
 {
-	char lc[32], ind[12], name[44], enc[24], proj[24];
+	char lc[32], ind[48], name[44], enc[24], proj[24];
 	char lng[24];
 	int x, p, w, room, nl, in, en, la, pr, pw = 0, iw, nw, ovr, gap, i, focus, hit = 0;
 
@@ -125,11 +126,9 @@ draw_statusbar(int y)
 	nl = room >= (w = (B->crlf ? 6 : 4) + gap);
 	if(nl)
 		room -= w;
-	strcpy(ind, B->tabs ? "Tabs:" : "Spaces:");
-	num(ind + strlen(ind), (pos_t)B->tabsize);
-	if(room < (iw = utf8_width(ind) + 2 + gap)) {
-		strcpy(ind, B->tabs ? "Tab:" : "Spc:");	/* narrow */
-		num(ind + strlen(ind), (pos_t)B->tabsize);
+	snprintf(ind, sizeof ind, B->tabs ? _("Tabs: %d") : _("Spaces: %d"), B->tabsize);
+	if(room < (iw = utf8_width(ind) + 2 + gap)) {	/* narrow */
+		snprintf(ind, sizeof ind, B->tabs ? _("Tab:%d") : _("Spc:%d"), B->tabsize);
 		iw = utf8_width(ind) + 2 + gap;
 	}
 	in = room >= iw;
@@ -181,7 +180,7 @@ draw_statusbar(int y)
 	lc_len = (int)strlen(lc);
 	x = put(&p, x, 0, lc, gap);
 	if(ovr)
-		x = put(&p, x, ID_ST_OVR, "OVR", gap);
+		x = put(&p, x, ID_ST_OVR, _("OVR"), gap);
 	if(buf_dirty(B))
 		x = put(&p, x, 0, "*", gap);
 	w = scr_cols - 2 - x - (pr ? pw : 0);	/* the name, at the right */
@@ -268,7 +267,7 @@ draw_statusbar(int y)
 void
 draw_indent_picker(int y)
 {
-	int x = indentx, sel, top = 0, h = 8, in;
+	int x = indentx, sel, top = 0, h = 8, in, tw = 9, i, w;
 
 	static char shown;
 
@@ -276,22 +275,26 @@ draw_indent_picker(int y)
 		st.wants_indent = shown = 0;
 		return;
 	}
-	if(x + 21 > scr_cols)
-		x = scr_cols - 21;
+	for(i = 0; i < 2; i++)	/* the column of the kinds: as wide as their names */
+		if(utf8_width(type_item(i)) + 2 > tw)
+			tw = utf8_width(type_item(i)) + 2;
+	w = tw + 12;
+	if(x + w > scr_cols)
+		x = scr_cols - w;
 	if(x < 0)
 		x = 0;
 	ui_well_begin(0);
 	if(!shown)
 		ui_steal(ID_IND_TYPE);
 	shown = 1;
-	scr_fill(x, y - h - 2, x + 20, y - 1, ' ', S_FLOAT);
-	scr_frame(x, y - h - 2, x + 20, y - 1, S_FLOAT);
+	scr_fill(x, y - h - 2, x + w - 1, y - 1, ' ', S_FLOAT);
+	scr_frame(x, y - h - 2, x + w - 1, y - 1, S_FLOAT);
 	sel = B->tabs ? 0 : 1;
-	if(ui_list(ID_IND_TYPE, x + 2, y - h - 1, 9, 2, 2, type_item, &sel, &top) == 1)
+	if(ui_list(ID_IND_TYPE, x + 2, y - h - 1, tw, 2, 2, type_item, &sel, &top) == 1)
 		doc_indent(sel == 0, B->tabsize);
 	sel = B->tabsize - 1;
 	top = 0;
-	if(ui_list(ID_IND_WIDTH, x + 13, y - h - 1, 6, h, 8, width_item, &sel, &top) == 1)
+	if(ui_list(ID_IND_WIDTH, x + 4 + tw, y - h - 1, 6, h, 8, width_item, &sel, &top) == 1)
 		doc_indent(B->tabs, sel + 1);
 	in = ui_well_end();
 	if(in && (ui_key == 13 || ui_key == 27)) {
@@ -317,8 +320,8 @@ draw_indent_picker(int y)
  * An untitled document has nothing to read again: no popup, the list of
  * Convert opens at once. */
 
-#define ENC_REOPEN_T	"Reopen with encoding" DOTS
-#define ENC_CONVERT_T	"Convert to encoding" DOTS
+#define ENC_REOPEN_T	_("Reopen with Encoding\xe2\x80\xa6")
+#define ENC_CONVERT_T	_("Convert to Encoding\xe2\x80\xa6")
 
 static void
 enc_dialog_open(int kind)
@@ -343,6 +346,8 @@ draw_enc_picker(int y)
 		st.wants_enc = shown = 0;
 		return;
 	}
+	if(utf8_width(ENC_CONVERT_T) + 6 > w)
+		w = utf8_width(ENC_CONVERT_T) + 6;
 	if(D->path == 0) {	/* untitled: nothing to read again */
 		shown = 0;
 		enc_dialog_open(ENCD_CONVERT);
@@ -412,7 +417,8 @@ enc_row(int r)
 void
 draw_enc_dialog(void)
 {
-	int lw = scr_cols - 20, lh = scr_rows - 10, x, y, fw = 6, pick = -1, done = 0, e;
+	const char *find_t = _("Find:");
+	int lw = scr_cols - 20, lh = scr_rows - 10, x, y, fw = utf8_width(find_t) + 1, pick = -1, done = 0, e;
 	kcode k;
 
 	static char shown;
@@ -465,7 +471,7 @@ draw_enc_dialog(void)
 			ui_again = 1;
 		}
 	}
-	scr_text(x + 1, y + 1, "Find:", S_FLOAT, x + 1 + fw);
+	scr_text(x + 1, y + 1, find_t, S_FLOAT, x + 1 + fw);
 	if(ui_edit(ID_ENC_FIND, x + 1 + fw, y + 1, lw - fw, &st.enc_needle, S_FLOAT)) {
 		enc_rows();
 		sel = top = 0;
@@ -473,7 +479,7 @@ draw_enc_dialog(void)
 	if(ui_list(ID_ENC_LIST, x + 1, y + 2, lw, lh, nerow, enc_row, &sel, &top) == 2)
 		pick = sel;
 	if(nerow == 0)
-		scr_text(x + 3, y + 2, "No encoding matches", S_LIST | F_DIM, x + lw);
+		scr_text(x + 3, y + 2, _("No encoding matches"), S_LIST | F_DIM, x + lw);
 	if(ui_modal_end())
 		done = 1;
 	if(pick >= 0 && pick < nerow) {

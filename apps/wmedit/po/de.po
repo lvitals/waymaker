@@ -592,3 +592,147 @@ msgstr "Bearbeiten"
 
 msgid "View"
 msgstr "Ansicht"
+
+msgid "Yes"
+msgstr "Ja"
+
+msgid "No"
+msgstr "Nein"
+
+msgid "It can be restored from the Trash of the system."
+msgstr "Es kann aus dem Papierkorb des Systems wiederhergestellt werden."
+
+msgid "Choose a folder or a file in the tree to move to the Trash"
+msgstr "Wählen Sie einen Ordner oder eine Datei im Baum, um sie in den Papierkorb zu verschieben"
+
+msgid "Choose a folder or a file in the tree to delete"
+msgstr "Wählen Sie einen Ordner oder eine Datei im Baum zum Löschen"
+
+msgid "There is one of that name already: "
+msgstr "Es gibt bereits einen mit diesem Namen: "
+
+msgid "No such folder: "
+msgstr "Ordner nicht vorhanden: "
+
+msgid "New folder:"
+msgstr "Neuer Ordner:"
+
+msgid "New name:"
+msgstr "Neuer Name:"
+
+msgid "Copy to:"
+msgstr "Kopieren nach:"
+
+msgid "Move to:"
+msgstr "Verschieben nach:"
+
+msgid "New file:"
+msgstr "Neue Datei:"
+
+msgid "Paste as:"
+msgstr "Einfügen als:"
+
+msgid "Looking..."
+msgstr "Suche..."
+
+msgid "Nothing matches"
+msgstr "Keine Treffer"
+
+msgid "Filter Selection Through Command"
+msgstr "Auswahl durch Befehl filtern"
+
+msgid "Insert Command Output"
+msgstr "Befehlsausgabe einfügen"
+
+msgid "The selection in, the result in its place (Ctrl+U clears)"
+msgstr "Die Auswahl hinein, das Ergebnis an ihre Stelle (Strg+U leert)"
+
+msgid "What it writes goes in at the cursor (Ctrl+U clears)"
+msgstr "Was er schreibt, kommt an den Cursor (Strg+U leert)"
+
+msgid "Case"
+msgstr "Groß/klein"
+
+msgid "Word"
+msgstr "Wort"
+
+msgid "Regex"
+msgstr "Regex"
+
+msgid "All"
+msgstr "Alle"
+
+msgid "Invalid pattern"
+msgstr "Ungültiges Muster"
+
+msgid "(running)"
+msgstr "(läuft)"
+
+msgid "path"
+msgstr "Pfad"
+
+msgid "A text, or a regular expression"
+msgstr "Ein Text oder ein regulärer Ausdruck"
+
+msgid "Part of a file was lost: another program cut it"
+msgstr "Ein Teil einer Datei ging verloren: ein anderes Programm hat sie gekürzt"
+
+msgid "Not a name for a folder: "
+msgstr "Kein Name für einen Ordner: "
+
+msgid "Choose a folder or a file in the list to move to the Trash"
+msgstr "Wählen Sie einen Ordner oder eine Datei in der Liste, um sie in den Papierkorb zu verschieben"
+
+msgid "Trash (Del)"
+msgstr "Papierkorb (Entf)"
+
+msgid "Folder:"
+msgstr "Ordner:"
+
+msgid "Enter: go in   ./: open here   Alt+Enter: open"
+msgstr "Enter: hinein   ./: hier öffnen   Alt+Enter: öffnen"
+
+msgid "Enter: open   Backspace: up"
+msgstr "Enter: öffnen   Rücktaste: hoch"
+
+msgid "Enter: make the folder and go into it   Esc: cancel"
+msgstr "Enter: Ordner anlegen und hineingehen   Esc: abbrechen"
+
+msgid "Hidden (Alt+H)"
+msgstr "Versteckte (Alt+H)"
+
+msgid "Open This Folder"
+msgstr "Diesen Ordner öffnen"
+
+msgid "Search:"
+msgstr "Suchen:"
+
+msgid "(open here)"
+msgstr "(hier öffnen)"
+
+msgid "No folder matches"
+msgstr "Kein Ordner passt"
+
+msgid "Nothing matches: Enter opens a new file of that name"
+msgstr "Keine Treffer: Enter öffnet eine neue Datei dieses Namens"
+
+msgid "File name:"
+msgstr "Dateiname:"
+
+msgid "Tabs"
+msgstr "Tabs"
+
+msgid "Spaces"
+msgstr "Leerzeichen"
+
+msgid "Tab:%d"
+msgstr "Tab:%d"
+
+msgid "Spc:%d"
+msgstr "Lz:%d"
+
+msgid "OVR"
+msgstr "ÜBS"
+
+msgid "No encoding matches"
+msgstr "Keine Kodierung passt"

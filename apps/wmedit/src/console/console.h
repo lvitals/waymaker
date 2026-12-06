@@ -9,6 +9,14 @@
 
 #define DOTS		"\xe2\x80\xa6"	/* … */
 
+/* i18n.c: a text in the language of the session (po/, the window's
+ * tables); N_() marks one a table keeps, translated where it shows */
+const char *tr(const char *msgid);
+#ifndef WM_NO_GETTEXT_MACROS
+#define _(text)		tr(text)
+#define N_(text)	(text)
+#endif
+
 /* the widgets that take the focus */
 enum {
 	ID_NONE, ID_EDITOR, ID_MENU,
@@ -103,6 +111,9 @@ int explorer_focused(void);
 void explorer_close(void);	/* what it asks, its search, its menu: gone */
 int explorer_width(void);	/* its columns (the border not counted) */
 int explorer_menu_open(void);	/* its menu: the mouse is its own */
+/* its menu or a dialog of it is open: drawn over the text, which is drawn
+ * again when it closes */
+int explorer_over_text(void);
 int explorer_mouse_matters(int x, int y);	/* a move of the mouse to x, y */
 void draw_explorer(int x1, int y1, int x2, int y2, int border);
 void explorer_changed(void);	/* what it shows changed: read again */

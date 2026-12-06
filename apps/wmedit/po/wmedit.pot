@@ -43,25 +43,10 @@ msgstr ""
 msgid "Filter"
 msgstr ""
 
-msgid "%s was changed by another program. Do you want to reload it?"
-msgstr ""
-
-msgid "File Changed"
-msgstr ""
-
-msgid "Reload"
-msgstr ""
-
-msgid "Keep"
-msgstr ""
-
 msgid "Error"
 msgstr ""
 
 msgid "OK"
-msgstr ""
-
-msgid "Encoding"
 msgstr ""
 
 msgid "Reopen with Encoding…"
@@ -70,22 +55,19 @@ msgstr ""
 msgid "Convert to Encoding…"
 msgstr ""
 
+msgid "Find:"
+msgstr ""
+
 msgid "Reopen"
 msgstr ""
 
 msgid "Convert"
 msgstr ""
 
-msgid "Go to File"
-msgstr ""
-
 msgid "Not found, or not an expression"
 msgstr ""
 
 msgid "Not found"
-msgstr ""
-
-msgid "Find:"
 msgstr ""
 
 msgid "Replace:"
@@ -115,10 +97,10 @@ msgstr ""
 msgid "%d lines"
 msgstr ""
 
-msgid "Search the open files by name"
+msgid "Search files by name"
 msgstr ""
 
-msgid "Search files by name"
+msgid "Search the open files by name"
 msgstr ""
 
 msgid "Search the text of the project (a regular expression)"
@@ -134,27 +116,6 @@ msgid "Actual Size"
 msgstr ""
 
 msgid "Explorer"
-msgstr ""
-
-msgid "Selection"
-msgstr ""
-
-msgid "Delete"
-msgstr ""
-
-msgid "Mark"
-msgstr ""
-
-msgid "Indentation"
-msgstr ""
-
-msgid "Show"
-msgstr ""
-
-msgid "Highlight"
-msgstr ""
-
-msgid "Theme"
 msgstr ""
 
 msgid "Word wrap"
@@ -217,6 +178,9 @@ msgstr ""
 msgid "Appearance"
 msgstr ""
 
+msgid "Theme"
+msgstr ""
+
 msgid "Font"
 msgstr ""
 
@@ -224,6 +188,9 @@ msgid "Default"
 msgstr ""
 
 msgid "Ruler at column"
+msgstr ""
+
+msgid "Indentation"
 msgstr ""
 
 msgid "Tab width"
@@ -248,6 +215,15 @@ msgid "Binary file"
 msgstr ""
 
 msgid "Cannot read the file"
+msgstr ""
+
+msgid "%s was changed by another program. Do you want to reload it?"
+msgstr ""
+
+msgid "Reload"
+msgstr ""
+
+msgid "Keep"
 msgstr ""
 
 msgid "Cut or copy a file or a folder first (Ctrl+X, Ctrl+C)"
@@ -287,6 +263,9 @@ msgid "Delete Permanently"
 msgstr ""
 
 msgid "Move to Trash"
+msgstr ""
+
+msgid "Delete"
 msgstr ""
 
 msgid "Cannot read: "
@@ -409,12 +388,6 @@ msgstr ""
 msgid "Reveal Active File"
 msgstr ""
 
-msgid "Refresh Explorer"
-msgstr ""
-
-msgid "Collapse Folders in Explorer"
-msgstr ""
-
 msgid "Collapse All"
 msgstr ""
 
@@ -422,6 +395,12 @@ msgid "Show Hidden Files"
 msgstr ""
 
 msgid "Explorer at the Right"
+msgstr ""
+
+msgid "Refresh Explorer"
+msgstr ""
+
+msgid "Collapse Folders in Explorer"
 msgstr ""
 
 msgid "EXPLORER"
@@ -445,19 +424,169 @@ msgstr ""
 msgid "Width: %d"
 msgstr ""
 
-msgid "Open File…"
+msgid "Yes"
+msgstr ""
+
+msgid "No"
+msgstr ""
+
+msgid "Go to Line:Column…"
+msgstr ""
+
+msgid "File Changed"
+msgstr ""
+
+msgid "It can be restored from the Trash of the system."
+msgstr ""
+
+msgid "Choose a folder or a file in the tree to move to the Trash"
+msgstr ""
+
+msgid "Choose a folder or a file in the tree to delete"
+msgstr ""
+
+msgid "There is one of that name already: "
+msgstr ""
+
+msgid "No such folder: "
+msgstr ""
+
+msgid "New folder:"
+msgstr ""
+
+msgid "New name:"
+msgstr ""
+
+msgid "Copy to:"
+msgstr ""
+
+msgid "Move to:"
+msgstr ""
+
+msgid "New file:"
+msgstr ""
+
+msgid "Paste as:"
+msgstr ""
+
+msgid "Looking..."
+msgstr ""
+
+msgid "Nothing matches"
+msgstr ""
+
+msgid "Filter Selection Through Command"
+msgstr ""
+
+msgid "Insert Command Output"
+msgstr ""
+
+msgid "The selection in, the result in its place (Ctrl+U clears)"
+msgstr ""
+
+msgid "What it writes goes in at the cursor (Ctrl+U clears)"
+msgstr ""
+
+msgid "Case"
+msgstr ""
+
+msgid "Word"
+msgstr ""
+
+msgid "Regex"
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "Invalid pattern"
+msgstr ""
+
+msgid "(running)"
+msgstr ""
+
+msgid "path"
+msgstr ""
+
+msgid "A text, or a regular expression"
+msgstr ""
+
+msgid "Part of a file was lost: another program cut it"
+msgstr ""
+
+msgid "Not a name for a folder: "
+msgstr ""
+
+msgid "Choose a folder or a file in the list to move to the Trash"
+msgstr ""
+
+msgid "Trash (Del)"
+msgstr ""
+
+msgid "Folder:"
+msgstr ""
+
+msgid "Enter: go in   ./: open here   Alt+Enter: open"
+msgstr ""
+
+msgid "Enter: open   Backspace: up"
+msgstr ""
+
+msgid "Enter: make the folder and go into it   Esc: cancel"
+msgstr ""
+
+msgid "Hidden (Alt+H)"
+msgstr ""
+
+msgid "Open This Folder"
+msgstr ""
+
+msgid "Search:"
 msgstr ""
 
 msgid "Open Project Folder…"
+msgstr ""
+
+msgid "Open File…"
+msgstr ""
+
+msgid "(open here)"
+msgstr ""
+
+msgid "No folder matches"
+msgstr ""
+
+msgid "Nothing matches: Enter opens a new file of that name"
+msgstr ""
+
+msgid "File name:"
+msgstr ""
+
+msgid "Save As…"
+msgstr ""
+
+msgid "Tabs"
+msgstr ""
+
+msgid "Spaces"
+msgstr ""
+
+msgid "Tab:%d"
+msgstr ""
+
+msgid "Spc:%d"
+msgstr ""
+
+msgid "OVR"
+msgstr ""
+
+msgid "No encoding matches"
 msgstr ""
 
 msgid "Open File in Project…"
 msgstr ""
 
 msgid "Explorer…"
-msgstr ""
-
-msgid "Save As…"
 msgstr ""
 
 msgid "Encoding…"
@@ -526,9 +655,6 @@ msgstr ""
 msgid "Go to File…"
 msgstr ""
 
-msgid "Go to Line:Column…"
-msgstr ""
-
 msgid "Go to Matching Bracket"
 msgstr ""
 
@@ -584,4 +710,16 @@ msgid "Edit"
 msgstr ""
 
 msgid "View"
+msgstr ""
+
+msgid "Selection"
+msgstr ""
+
+msgid "Mark"
+msgstr ""
+
+msgid "Show"
+msgstr ""
+
+msgid "Highlight"
 msgstr ""
