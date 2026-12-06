@@ -20,6 +20,9 @@
 #include "termview.h"
 #include "vt.h"
 
+#include <WINGs/WDesktop.h>
+
+#include <locale.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -434,6 +437,22 @@ static void titleChanged(TermView *tv, const char *title, void *data)
 /* Preferences... in the menu: the configuration this window started with, edited */
 static TermConfig config;
 
+static char *selfPath;	/* this program: its full path when started by one, else its name (PATH) */
+
+/* New Window: this program again, in the folder of the shell when it said it */
+static void newWindow(TermView *tv, const char *dir, void *data)
+{
+	char *argv[4] = { selfPath, NULL, NULL, NULL };
+
+	(void)tv;
+	(void)data;
+	if (dir) {
+		argv[1] = "-cd";
+		argv[2] = (char *)dir;
+	}
+	WMLaunchCommand(argv, dir, False);
+}
+
 static void openPreferences(TermView *tv, void *data)
 {
 	PrefsShow(data, tv, &config);
@@ -491,7 +510,13 @@ int main(int argc, char **argv)
 	if (config.border < 0)
 		config.border = 0;
 
+	/* ./wterm or /usr/local/bin/wterm: the same one again; wterm: found in PATH again */
+	selfPath = strchr(argv[0], '/') ? realpath(argv[0], NULL) : NULL;
+	if (selfPath == NULL)
+		selfPath = argv[0];
 	signal(SIGPIPE, SIG_IGN);
+	/* the characters of the session's language: the search folds their case (towlower) */
+	setlocale(LC_CTYPE, "");
 	scr = WMOpenScreen(NULL);
 	if (scr == NULL) {
 		fputs(_("wterm: cannot open the display\n"), stderr);
@@ -518,6 +543,7 @@ int main(int argc, char **argv)
 	WMMapWidget(win);
 	WMSetFocusToView(TVView(tv));
 	TVSetPreferencesAction(tv, openPreferences, scr);
+	TVSetNewWindowAction(tv, newWindow, NULL);
 	WMAddNotificationObserver(scrollersChanged, tv, WMScrollerDefaultsDidChangeNotification, scr);
 	WMScreenMainLoop(scr);
 	return 0;

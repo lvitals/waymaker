@@ -7,6 +7,7 @@
 #include "../../../libwings/tests/test.h"
 
 #include <stdlib.h>
+#include <unistd.h>
 
 static char answer[256];
 static char titleSeen[256];
@@ -75,6 +76,23 @@ static void onSetColor(void *d, int which, int index, const char *spec)
 	c[2] = (unsigned short)(b * 257);
 }
 
+static void onPixelSize(void *d, int *w, int *h, int *cw, int *ch)
+{
+	(void)d;
+	*cw = 9;
+	*ch = 17;
+	*w = 90;
+	*h = 85;
+}
+
+static char notified[256];
+
+static void onNotify(void *d, const char *title, const char *body)
+{
+	(void)d;
+	snprintf(notified, sizeof(notified), "%s|%s", title ? title : "(none)", body);
+}
+
 static VT *make(int cols, int rows)
 {
 	VTCallbacks cb;
@@ -86,6 +104,8 @@ static VT *make(int cols, int rows)
 	cb.clipboard = onClipboard;
 	cb.getColor = onGetColor;
 	cb.setColor = onSetColor;
+	cb.pixelSize = onPixelSize;
+	cb.notify = onNotify;
 	answer[0] = 0;
 	return vt_new(cols, rows, 100, &cb);
 }
@@ -377,6 +397,71 @@ static void testCapabilities(void)
 	feed(vt, "\033Pzz\033\\\033P$qm\030x");	/* not known; cancelled by CAN */
 	CHECK_STR(answer, "");
 	CHECK_STR(row(vt, 0), "x");
+	vt_free(vt);
+}
+
+/* CSI 22 t, 23 t: the titles pushed and brought back; 14, 16, 18 t: the sizes */
+static void testWindowOps(void)
+{
+	VT *vt = make(10, 5);
+	int i;
+
+	feed(vt, "\033]2;first\007\033[22;0t\033]2;second\007\033[22t\033]2;third\007");
+	CHECK_STR(vt_title(vt), "third");
+	feed(vt, "\033[23;0t");
+	CHECK_STR(vt_title(vt), "second");
+	CHECK_STR(titleSeen, "second");
+	feed(vt, "\033[23t\033[23t");	/* the last pop: nothing left */
+	CHECK_STR(vt_title(vt), "first");
+	/* more than the stack holds: the oldest dropped */
+	for (i = 0; i < 12; i++) {
+		char buf[32];
+
+		snprintf(buf, sizeof(buf), "\033]2;t%d\007\033[22t", i);
+		feed(vt, buf);
+	}
+	for (i = 0; i < 12; i++)
+		feed(vt, "\033[23t");
+	CHECK_STR(vt_title(vt), "t2");
+	answer[0] = 0;
+	feed(vt, "\033[14t\033[16t\033[18t\033[9t");	/* 9: maximize, left to the window manager */
+	CHECK_STR(answer, "\033[4;85;90t\033[6;17;9t\033[8;5;10t");
+	vt_free(vt);
+}
+
+/* OSC 7 the folder, OSC 133 the marks on the next cell, OSC 9 and 777 the notifications */
+static void testShellIntegration(void)
+{
+	VT *vt = make(20, 4);
+	char host[256], buf[600];
+	VTCell *c;
+
+	CHECK(vt_cwd(vt) == NULL);
+	feed(vt, "\033]7;file:///home/me/a%20b\007");
+	CHECK_STR(vt_cwd(vt) ? vt_cwd(vt) : "", "/home/me/a b");
+	feed(vt, "\033]7;file://elsewhere.example/tmp\007");	/* another computer's: not taken */
+	CHECK_STR(vt_cwd(vt) ? vt_cwd(vt) : "", "/home/me/a b");
+	if (gethostname(host, sizeof(host)) == 0) {
+		host[sizeof(host) - 1] = 0;
+		snprintf(buf, sizeof(buf), "\033]7;file://%s/tmp\007", host);
+		feed(vt, buf);
+		CHECK_STR(vt_cwd(vt) ? vt_cwd(vt) : "", "/tmp");
+	}
+	feed(vt, "\033]133;A\007$ \033]133;B\007ls\r\n\033]133;C\007out\r\n\033]133;D;0\007");
+	c = vt_line(vt, 0)->cells;
+	CHECK(c[0].attr & VT_PROMPT_START);
+	CHECK(!(c[1].attr & VT_PROMPT_START));
+	c = vt_line(vt, 1)->cells;
+	CHECK(c[0].attr & VT_OUTPUT_START);
+	feed(vt, "\033[1mX\033[0m");	/* the marks are not graphic renditions */
+	CHECK_INT(vt_line(vt, 2)->cells[0].attr, VT_BOLD);
+	feed(vt, "\033]9;done\007");
+	CHECK_STR(notified, "(none)|done");
+	notified[0] = 0;
+	feed(vt, "\033]9;4;1;50\007");	/* a progress, not a message */
+	CHECK_STR(notified, "");
+	feed(vt, "\033]777;notify;Build;finished\033\\");
+	CHECK_STR(notified, "Build|finished");
 	vt_free(vt);
 }
 
@@ -698,6 +783,8 @@ int main(void)
 	RUN(testSyncAndModes);
 	RUN(testColors);
 	RUN(testCapabilities);
+	RUN(testWindowOps);
+	RUN(testShellIntegration);
 	RUN(testClipboard);
 	RUN(testCharsetsAndWide);
 	RUN(testResize);

@@ -50,6 +50,27 @@ msgstr "Le programme de %s n'a pas pu être lancé."
 msgid "OK"
 msgstr "OK"
 
+msgid "Previous"
+msgstr "Précédent"
+
+msgid "Next"
+msgstr "Suivant"
+
+msgid "Match Case"
+msgstr "Respecter la casse"
+
+msgid "%d of %d"
+msgstr "%d sur %d"
+
+msgid "Not found"
+msgstr "Introuvable"
+
+msgid "New Window"
+msgstr "Nouvelle fenêtre"
+
+msgid "Select Command Output"
+msgstr "Sélectionner la sortie de la commande"
+
 msgid "Copy"
 msgstr "Copier"
 

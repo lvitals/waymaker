@@ -238,6 +238,21 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
+msgid "%d of %d"
+msgstr ""
+
+msgid "Not found"
+msgstr ""
+
+msgid "Previous"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "Match Case"
+msgstr ""
+
 msgid "Copy Link"
 msgstr ""
 
@@ -248,6 +263,12 @@ msgid "Paste"
 msgstr ""
 
 msgid "Select All"
+msgstr ""
+
+msgid "Select Command Output"
+msgstr ""
+
+msgid "New Window"
 msgstr ""
 
 msgid "Preferences..."

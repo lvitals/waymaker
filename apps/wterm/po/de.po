@@ -50,6 +50,27 @@ msgstr "Das Programm für %s konnte nicht gestartet werden."
 msgid "OK"
 msgstr "OK"
 
+msgid "Previous"
+msgstr "Vorheriges"
+
+msgid "Next"
+msgstr "Nächstes"
+
+msgid "Match Case"
+msgstr "Groß-/Kleinschreibung"
+
+msgid "%d of %d"
+msgstr "%d von %d"
+
+msgid "Not found"
+msgstr "Nicht gefunden"
+
+msgid "New Window"
+msgstr "Neues Fenster"
+
+msgid "Select Command Output"
+msgstr "Befehlsausgabe auswählen"
+
 msgid "Copy"
 msgstr "Kopieren"
 

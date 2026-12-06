@@ -20,6 +20,7 @@
 #define SB_START 1024	/* the first room of an unlimited scrollback, doubled as it fills */
 #define MAX_OSC (1u << 20)	/* the clipboard's base64: some 768 KiB of text */
 #define KEY_STACK 8
+#define TITLE_STACK 10	/* as xterm */
 #define MAX_LINKS 65535	/* a cell keeps 16 bits */
 #define LINK_BUCKETS 1024	/* the kitty keyboard protocol: the flags kept for each screen */
 
@@ -109,6 +110,10 @@ struct VT {
 	int utf8Left;
 	uint32_t lastChar;
 	char *title;
+	char *cwd;	/* OSC 7 */
+	uint16_t shellMarks;	/* OSC 133 marks for the next cell written */
+	char *titles[TITLE_STACK];	/* CSI 22 t pushed them, CSI 23 t brings them back */
+	int nTitles;
 	VTCallbacks cb;
 };
 
@@ -397,6 +402,9 @@ void vt_free(VT *vt)
 	free(vt->tabs);
 	free(vt->osc);
 	free(vt->title);
+	free(vt->cwd);
+	for (i = 0; i < vt->nTitles; i++)
+		free(vt->titles[i]);
 	free(vt->termName);
 	for (i = 0; i < vt->nLinks; i++) {
 		free(vt->links[i].id);
@@ -1022,7 +1030,8 @@ static void putChar(VT *vt, uint32_t c)
 	l->cells[vt->x].fg = vt->fg;
 	l->cells[vt->x].ul = vt->ul;
 	l->cells[vt->x].bg = vt->bg;
-	l->cells[vt->x].attr = (uint16_t)(vt->attr | (w == 2 ? VT_WIDE : 0));
+	l->cells[vt->x].attr = (uint16_t)(vt->attr | vt->shellMarks | (w == 2 ? VT_WIDE : 0));
+	vt->shellMarks = 0;
 	l->cells[vt->x].link = (uint16_t)vt->link;
 	l->cells[vt->x].comb = 0;
 	if (w == 2) {
@@ -1372,6 +1381,62 @@ static void keyProtocol(VT *vt)
 	}
 }
 
+static void setTitle(VT *vt, const char *s)
+{
+	free(vt->title);
+	vt->title = xstrdup(s);
+	if (vt->cb.title)
+		vt->cb.title(vt->cb.data, s);
+}
+
+/*
+ * XTWINOPS, CSI n t: the title pushed (22) and brought back (23), the
+ * sizes told (14 the text area in pixels, 16 a cell, 18 in characters);
+ * those that move, resize or raise the window are left to its manager
+ */
+static void windowOp(VT *vt)
+{
+	int op = param(vt, 0, 0), w = 0, h = 0, cw = 0, ch = 0, which = param(vt, 1, 0);
+	char buf[64];
+
+	switch (op) {
+	case 22:
+		if (which == 1)
+			break;	/* the icon's title alone: not kept */
+		if (vt->nTitles == TITLE_STACK) {	/* full: the oldest goes */
+			free(vt->titles[0]);
+			memmove(vt->titles, vt->titles + 1, sizeof(vt->titles[0]) * (TITLE_STACK - 1));
+			vt->nTitles--;
+		}
+		vt->titles[vt->nTitles++] = xstrdup(vt->title ? vt->title : "");
+		break;
+	case 23:
+		if (which == 1 || vt->nTitles == 0)
+			break;
+		vt->nTitles--;
+		setTitle(vt, vt->titles[vt->nTitles]);
+		free(vt->titles[vt->nTitles]);
+		break;
+	case 14:
+	case 16:
+		if (vt->cb.pixelSize == NULL)
+			break;
+		vt->cb.pixelSize(vt->cb.data, &w, &h, &cw, &ch);
+		if (op == 14)
+			snprintf(buf, sizeof(buf), "\033[4;%d;%dt", h, w);
+		else
+			snprintf(buf, sizeof(buf), "\033[6;%d;%dt", ch, cw);
+		reply(vt, buf);
+		break;
+	case 18:
+		snprintf(buf, sizeof(buf), "\033[8;%d;%dt", vt->rows, vt->cols);
+		reply(vt, buf);
+		break;
+	default:
+		break;
+	}
+}
+
 static void csiDispatch(VT *vt, char final)
 {
 	int n = param(vt, 0, 1), y;
@@ -1524,6 +1589,10 @@ static void csiDispatch(VT *vt, char final)
 			reply(vt, "\033[>85;95;0c");	/* as rxvt-unicode: programs tuned for it stay so */
 		else if (vt->priv == 0)
 			reply(vt, DA1);
+		break;
+	case 't':
+		if (vt->priv == 0)
+			windowOp(vt);
 		break;
 	case 'q':
 		if (vt->priv == '>' && param(vt, 0, 0) == 0)	/* XTVERSION */
@@ -1894,6 +1963,77 @@ static void oscLink(VT *vt, char *s)
 	vt->link = linkFor(vt, id, uri);
 }
 
+const char *vt_cwd(VT *vt)
+{
+	return vt->cwd;
+}
+
+static int hexDigit(char c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	c = (char)(c | 0x20);
+	return c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+}
+
+/* OSC 7 ; file://host/path: the shell's folder, if on this computer */
+static void oscCwd(VT *vt, const char *uri)
+{
+	const char *p;
+	char *d;
+
+	if (!linkAllowed(uri) || strncasecmp(uri, "file://", 7) != 0)
+		return;
+	p = strchr(uri + 7, '/');
+	free(vt->cwd);
+	vt->cwd = d = xmalloc(strlen(p) + 1);
+	for (; *p; p++) {
+		if (*p == '%' && hexDigit(p[1]) >= 0 && hexDigit(p[2]) >= 0) {
+			*d++ = (char)(hexDigit(p[1]) << 4 | hexDigit(p[2]));
+			p += 2;
+		} else {
+			*d++ = *p;
+		}
+	}
+	*d = 0;
+}
+
+/* OSC 133 ; A (a prompt begins), C (the output of a command): marked on the next cell written */
+static void oscShell(VT *vt, const char *s)
+{
+	if (*s == 'A')
+		vt->shellMarks |= VT_PROMPT_START;
+	else if (*s == 'C')
+		vt->shellMarks |= VT_OUTPUT_START;
+}
+
+/*
+ * OSC 9 ; body (not 9 ; n ; ..., the other uses of OSC 9: progress...),
+ * OSC 777 ; notify ; title ; body
+ */
+static void oscNotify(VT *vt, int code, char *s)
+{
+	char *body;
+
+	if (vt->cb.notify == NULL)
+		return;
+	if (code == 9) {
+		const char *p = s;
+
+		while (*p >= '0' && *p <= '9')
+			p++;
+		if (p > s && (*p == ';' || *p == 0))
+			return;	/* 9;4;state;progress and the like: not a message */
+		vt->cb.notify(vt->cb.data, NULL, s);
+	} else if (strncmp(s, "notify;", 7) == 0) {
+		s += 7;
+		body = strchr(s, ';');
+		if (body)
+			*body++ = 0;
+		vt->cb.notify(vt->cb.data, s, body ? body : "");
+	}
+}
+
 const char *vt_link_uri(VT *vt, unsigned link)
 {
 	if (link == 0 || link > (unsigned)vt->nLinks)
@@ -1925,16 +2065,23 @@ static void oscDispatch(VT *vt)
 		oscLink(vt, s);
 		return;
 	}
+	if (code == 7) {
+		oscCwd(vt, s);
+		return;
+	}
+	if (code == 133) {
+		oscShell(vt, s);
+		return;
+	}
+	if (code == 9 || code == 777) {
+		oscNotify(vt, code, s);
+		return;
+	}
 	/* a title as long as before the clipboard needed more */
 	if (strlen(s) > OSC_START)
 		s[OSC_START] = 0;
-	if (code == 0 || code == 2) {
-		free(vt->title);
-		vt->title = xmalloc(strlen(s) + 1);
-		strcpy(vt->title, s);
-		if (vt->cb.title)
-			vt->cb.title(vt->cb.data, s);
-	}
+	if (code == 0 || code == 2)
+		setTitle(vt, s);
 	if ((code == 0 || code == 1) && vt->cb.iconTitle)
 		vt->cb.iconTitle(vt->cb.data, s);
 }
@@ -2195,14 +2342,6 @@ static const char *capability(VT *vt, const char *name)
 	return NULL;
 }
 
-static int hexValue(char c)
-{
-	if (c >= '0' && c <= '9')
-		return c - '0';
-	c = (char)(c | 0x20);
-	return c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
-}
-
 /*
  * XTGETTCAP, DCS + q name;name... ST, the names in hex: each answered
  * DCS 1 + r name=value ST (the value in hex), or DCS 0 + r name ST when
@@ -2221,7 +2360,7 @@ static void requestCapabilities(VT *vt, char *names)
 		if (len % 2 != 0 || len / 2 >= sizeof(name))
 			continue;
 		for (k = 0; k < len; k += 2) {
-			int hi = hexValue(tok[k]), lo = hexValue(tok[k + 1]);
+			int hi = hexDigit(tok[k]), lo = hexDigit(tok[k + 1]);
 
 			if (hi < 0 || lo < 0)
 				break;

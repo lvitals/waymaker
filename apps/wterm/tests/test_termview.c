@@ -794,6 +794,105 @@ static void testOpenLink(void)
 		fprintf(stderr, "%s left behind\n", dir);
 }
 
+static void typeText(const char *s)
+{
+	char one[2] = { 0, 0 };
+
+	for (; *s; s++) {
+		one[0] = *s;
+		key((unsigned char)*s, one, 0);
+	}
+	WMProcessEvents(tScreen, 10);
+}
+
+/* what the search selected: the PRIMARY selection the view owns */
+static Bool selectionIs(const char *want)
+{
+	char *got = WMHeadlessFetchSelection(WMScreenBackend(tScreen), WMSelectionPrimary, "text/plain");
+	Bool same = got && strcmp(got, want) == 0;
+
+	if (!same)
+		fprintf(stderr, "selection \"%s\", wanted \"%s\"\n", got ? got : "(none)", want);
+	free(got);
+	return same;
+}
+
+/* Ctrl+Shift+F: found as typed, up from the bottom, across a wrap, any case; Escape closes */
+static void testFind(void)
+{
+	char *cmd[] = { "/bin/sh", "-c",
+			"i=1; while [ $i -le 30 ]; do echo \"line $i\"; i=$((i+1)); done; "
+			"echo 'the Alpha wraps around here'; echo end; sleep 5", NULL };
+	TermView *tv = start(cmd, 20, 5);
+	int i;
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	CHECK(waitFor(tv, 3, "end"));
+	key('F', "", ControlMask | ShiftMask);
+	CHECK(TVFindShown(tv));
+	typeText("line 1");	/* the last one up from the bottom: line 19 */
+	CHECK(selectionIs("line 1"));
+	CHECK(vt_line(TVTerminal(tv), -12)->cells[5].ch == '1');	/* "line 19" in the scrollback, now in sight */
+	for (i = 0; i < 6; i++)
+		key(WK_BackSpace, "", 0);
+	typeText("ROUND H");	/* "...arou" / "nd here": across the wrap, any case */
+	CHECK(selectionIs("round h"));
+	typeText("x");
+	CHECK(selectionIs("round h"));	/* not found: the selection as it was */
+	key(WK_Escape, "", 0);
+	CHECK(!TVFindShown(tv));
+	WMDestroyWidget(win);
+}
+
+static char newWindowDir[256];
+
+static void newWindowAsked(TermView *tv, const char *dir, void *data)
+{
+	(void)tv;
+	(void)data;
+	snprintf(newWindowDir, sizeof(newWindowDir), "%s", dir ? dir : "(none)");
+}
+
+/* OSC 133: from prompt to prompt, a command's output selected; OSC 7: a new window in the shell's folder */
+static void testShellMarks(void)
+{
+	char *cmd[] = { "/bin/sh", "-c",
+			"p() { printf '\\033]133;A\\007$ \\033]133;B\\007%s\\r\\n\\033]133;C\\007' \"$1\"; }; "
+			"p one; i=1; while [ $i -le 8 ]; do echo \"one $i\"; i=$((i+1)); done; "
+			"p two; echo 'two out'; echo; echo; echo; echo; "
+			"printf '\\033]7;file:///tmp/x\\007\\033]133;A\\007$ '; sleep 5", NULL };
+	TermView *tv = start(cmd, 20, 5);
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	/* 0 "$ one", 1-8 "one 1".."one 8", 9 "$ two", 10 "two out", 11-14 blank, 15 "$ ":
+	 * the screen shows 11 to 15, 11 rows scrolled back */
+	CHECK(waitFor(tv, 4, "$"));
+	CHECK_INT(TVScrolledBack(tv), 0);
+	key(WK_Up, "", ControlMask | ShiftMask);		/* the prompt of two at the top */
+	CHECK_INT(TVScrolledBack(tv), 2);
+	key(WK_Up, "", ControlMask | ShiftMask);		/* the one of one */
+	CHECK_INT(TVScrolledBack(tv), 11);
+	key(WK_Up, "", ControlMask | ShiftMask);		/* none before it: there still */
+	CHECK_INT(TVScrolledBack(tv), 11);
+	CHECK(TVSelectCommandOutput(tv, 3));	/* "one 3": the output of one, the prompt of two left out */
+	CHECK(selectionIs("one 1\none 2\none 3\none 4\none 5\none 6\none 7\none 8"));
+	CHECK(!TVSelectCommandOutput(tv, 0));	/* a prompt */
+	key(WK_Down, "", ControlMask | ShiftMask);
+	CHECK_INT(TVScrolledBack(tv), 2);
+	CHECK(TVSelectCommandOutput(tv, 1));	/* "two out", the blank lines after it left out */
+	CHECK(selectionIs("two out"));
+	key(WK_Down, "", ControlMask | ShiftMask);		/* the last one, on the screen: the bottom */
+	CHECK_INT(TVScrolledBack(tv), 0);
+	TVSetNewWindowAction(tv, newWindowAsked, NULL);
+	key('N', "", ControlMask | ShiftMask);
+	CHECK_STR(newWindowDir, "/tmp/x");
+	WMDestroyWidget(win);
+}
+
 /* a frame of mode 2026 is painted when it ends; a part of a row painted
  * meanwhile (the cursor's cell) leaves the row to paint */
 static void testSynchronizedFrame(void)
@@ -832,6 +931,8 @@ int main(void)
 	RUN(testSynchronizedFrame);
 	RUN(testLinks);
 	RUN(testOpenLink);
+	RUN(testFind);
+	RUN(testShellMarks);
 	RUN(testPasteImage);
 	RUN(testHoverReports);
 	RUN(testScrollback);

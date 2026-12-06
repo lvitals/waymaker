@@ -50,6 +50,27 @@ msgstr "לא ניתן להפעיל את התוכנה של %s."
 msgid "OK"
 msgstr "אישור"
 
+msgid "Previous"
+msgstr "הקודם"
+
+msgid "Next"
+msgstr "הבא"
+
+msgid "Match Case"
+msgstr "התאמת רישיות"
+
+msgid "%d of %d"
+msgstr "%d מתוך %d"
+
+msgid "Not found"
+msgstr "לא נמצא"
+
+msgid "New Window"
+msgstr "חלון חדש"
+
+msgid "Select Command Output"
+msgstr "בחירת הפלט של הפקודה"
+
 msgid "Copy"
 msgstr "העתקה"
 

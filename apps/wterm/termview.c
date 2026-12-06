@@ -15,6 +15,7 @@
 #include "pty.h"
 
 #include <ctype.h>
+#include <wctype.h>
 #include <errno.h>
 #include <math.h>
 #include <fcntl.h>
@@ -82,6 +83,12 @@ struct TermView {
 	WMArray *pastedFiles;	/* the images pasted: files removed with the terminal */
 	WMMenu *menu;	/* the right button's: Copy (with a selection), Paste, Select All, Preferences */
 	char *menuUri;	/* the link the menu opened on: Open Link, Copy Link */
+	Bool menuOutput;	/* it opened on the output of a command (OSC 133): Select Command Output */
+	int outR0, outC0, outR1, outC1;
+	void (*newWindowAction)(TermView *, const char *, void *);
+	void *newWindowData;
+	WMDBus *bus;	/* the session's, for the notifications (OSC 9, 777) */
+	WMHandlerID busHandler;
 	/* the link under the pointer: an OSC 8 one (link, its cells) or an
 	   address found in the text (rows r0 to r1, columns c0 of r0 to c1 of
 	   r1); underlined, opened with Ctrl and a click */
@@ -90,6 +97,20 @@ struct TermView {
 		unsigned link;
 		int r0, c0, r1, c1;
 	} hover;
+	/* the search of the scrollback and the screen: a bar over the text,
+	   the matches (rows of vt_line, sorted), the one shown selected */
+	struct {
+		WMBox *bar;
+		WMTextField *field;
+		WMButton *matchCase;
+		WMLabel *result;
+		WMTextFieldDelegate delegate;
+		struct TVMatch {
+			int r0, c0, r1, c1;	/* c1 its last cell */
+		} *m;
+		int n, cap, current;
+		Bool stale;	/* the text changed: looked for again at the next step */
+	} find;
 	int pointerX, pointerY;
 	Bool pointerIn;
 	Bool ctrlHeld;	/* the links show only with Ctrl held, as they open with it */
@@ -427,6 +448,27 @@ static Bool hovered(TermView *tv, VTCell *cell, int row, int col)
 	return !(row == tv->hover.r0 && col < tv->hover.c0) && !(row == tv->hover.r1 && col > tv->hover.c1);
 }
 
+/* the cell is part of a match of the search (they are sorted and apart) */
+static Bool inMatch(TermView *tv, int row, int col)
+{
+	int lo = 0, hi = tv->find.n - 1, at = -1;
+
+	while (lo <= hi) {
+		int mid = (lo + hi) / 2;
+		struct TVMatch *m = &tv->find.m[mid];
+
+		if (m->r0 < row || (m->r0 == row && m->c0 <= col)) {
+			at = mid;
+			lo = mid + 1;
+		} else {
+			hi = mid - 1;
+		}
+	}
+	if (at < 0)
+		return False;
+	return tv->find.m[at].r1 > row || (tv->find.m[at].r1 == row && tv->find.m[at].c1 >= col);
+}
+
 static Bool selected(TermView *tv, int row, int col)
 {
 	int r0, c0, r1, c1;
@@ -658,6 +700,11 @@ static void paintCell(TermView *tv, WMPainter *p, VTCell *cell, int row, int col
 		} else {
 			reverse = !reverse;
 		}
+	} else if (inMatch(tv, row, col)) {
+		/* the other matches of the search: as a marker pen */
+		bgc = tv->palette[11];
+		fgc = tv->palette[0];
+		reverse = False;
 	}
 	if (tv->visualFlash)
 		reverse = !reverse;
@@ -1276,6 +1323,459 @@ static void openUri(TermView *tv, const char *uri)
 }
 
 /* ------------------------------------------------------------------ */
+/* The marks of the shell (OSC 133), notifications                   */
+/* ------------------------------------------------------------------ */
+
+/* the first row of the scrollback (none on the alternate screen) */
+static int firstRow(TermView *tv)
+{
+	return vt_alt_screen(tv->vt) ? 0 : -vt_scrollback_count(tv->vt);
+}
+
+static Bool rowHas(TermView *tv, int row, unsigned mark)
+{
+	VTLine *l = vt_line(tv->vt, row);
+	int x;
+
+	for (x = 0; l && x < l->width; x++)
+		if (l->cells[x].attr & mark)
+			return True;
+	return False;
+}
+
+/* the view at the prompt before the rows in sight (dir -1) or after the top one (1) */
+static void jumpToPrompt(TermView *tv, int dir)
+{
+	int r = -tv->viewOffset + dir, top = firstRow(tv), rows = vt_rows(tv->vt);
+
+	for (; r >= top && r < rows; r += dir)
+		if (rowHas(tv, r, VT_PROMPT_START)) {
+			scrollView(tv, r < 0 ? -r : 0);	/* that row at the top */
+			return;
+		}
+}
+
+static Bool blankCell(VTCell *c)
+{
+	return c->ch == 0 || c->ch == ' ';
+}
+
+/*
+ * The output of the command around a row: from where it began (C) to
+ * before the next prompt (A), or the last text when it runs still, its
+ * blank end left out. False on a prompt, or where no mark was written.
+ */
+static Bool commandOutputAt(TermView *tv, int row, int *r0, int *c0, int *r1, int *c1)
+{
+	int top = firstRow(tv), rows = vt_rows(tv->vt), r, x, er = rows - 1, ec;
+	VTLine *l;
+
+	for (r = row; r >= top; r--) {
+		l = vt_line(tv->vt, r);
+		for (x = l ? l->width - 1 : -1; x >= 0; x--) {
+			if (l->cells[x].attr & VT_PROMPT_START)
+				return False;
+			if (l->cells[x].attr & VT_OUTPUT_START)
+				goto start;
+		}
+	}
+	return False;
+start:
+	*r0 = r;
+	*c0 = x;
+	ec = vt_cols(tv->vt) - 1;
+	for (r = *r0; r < rows; r++) {
+		l = vt_line(tv->vt, r);
+		for (x = r == *r0 ? *c0 + 1 : 0; l && x < l->width; x++)
+			if (l->cells[x].attr & VT_PROMPT_START) {
+				er = r;
+				ec = x - 1;
+				goto end;
+			}
+	}
+end:
+	/* back over the blanks at its end */
+	for (;;) {
+		if (ec < 0) {
+			if (--er < *r0)
+				return False;
+			l = vt_line(tv->vt, er);
+			ec = l->width - 1;
+			continue;
+		}
+		l = vt_line(tv->vt, er);
+		if (er < *r0 || (er == *r0 && ec < *c0))
+			return False;
+		if (ec < l->width && !blankCell(&l->cells[ec]))
+			break;
+		ec--;
+	}
+	*r1 = er;
+	*c1 = ec;
+	return True;
+}
+
+static void busInput(int fd, int mask, void *data)
+{
+	TermView *tv = data;
+
+	(void)fd;
+	(void)mask;
+	do {
+		WMDBusMessage *m = WMDBusRead(tv->bus);
+
+		if (m == NULL) {	/* the bus went away */
+			WMDeleteInputHandler(tv->busHandler);
+			tv->busHandler = NULL;
+			WMDBusClose(tv->bus);
+			tv->bus = NULL;
+			return;
+		}
+		WMDBusFreeMessage(m);	/* the replies: nothing waits for them */
+	} while (WMDBusQueued(tv->bus));
+}
+
+static void addString(WMPropList *array, const char *s)
+{
+	WMPropList *p = WMCreatePLString(s);
+
+	WMAddToPLArray(array, p);
+	WMReleasePropList(p);
+}
+
+/* OSC 9, OSC 777: told by the notification service of the session while the window is not in front */
+static void onNotify(void *data, const char *title, const char *body)
+{
+	TermView *tv = data;
+	WMPropList *args, *actions, *hints;
+
+	if (tv->focused)
+		return;
+	if (tv->bus == NULL) {
+		tv->bus = WMDBusOpenSession();
+		if (tv->bus == NULL)
+			return;
+		tv->busHandler = WMAddInputHandler(WMDBusFD(tv->bus), WIReadMask, busInput, tv);
+	}
+	args = WMCreatePLArray(NULL);
+	actions = WMCreatePLArray(NULL);
+	hints = WMCreatePLDictionary(NULL, NULL);
+	addString(args, "wterm");	/* app_name */
+	addString(args, "0");		/* replaces_id */
+	addString(args, "wterm");	/* app_icon */
+	addString(args, title && *title ? title : vt_title(tv->vt) && *vt_title(tv->vt) ? vt_title(tv->vt) : "wterm");
+	addString(args, body);
+	WMAddToPLArray(args, actions);
+	WMAddToPLArray(args, hints);
+	addString(args, "-1");		/* the server's time */
+	WMDBusCall(tv->bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+		   "org.freedesktop.Notifications", "Notify", "susssasa{sv}i", args);
+	WMReleasePropList(actions);
+	WMReleasePropList(hints);
+	WMReleasePropList(args);
+}
+
+void TVSetNewWindowAction(TermView *tv, void (*action)(TermView *tv, const char *dir, void *data), void *data)
+{
+	tv->newWindowAction = action;
+	tv->newWindowData = data;
+}
+
+/* a new window, in the folder the shell said it is in (OSC 7) */
+static void newWindow(TermView *tv)
+{
+	if (tv->newWindowAction)
+		tv->newWindowAction(tv, vt_cwd(tv->vt), tv->newWindowData);
+}
+
+/* ------------------------------------------------------------------ */
+/* Find                                                               */
+/* ------------------------------------------------------------------ */
+
+static uint32_t foldCase(uint32_t c, Bool matchCase)
+{
+	if (matchCase)
+		return c;
+	return c < 0x80 ? (uint32_t)tolower((int)c) : (uint32_t)towlower((wint_t)c);
+}
+
+static void addMatch(TermView *tv, int r0, int c0, int r1, int c1)
+{
+	if (tv->find.n == tv->find.cap) {
+		tv->find.cap = tv->find.cap ? tv->find.cap * 2 : 64;
+		tv->find.m = wrealloc(tv->find.m, sizeof(*tv->find.m) * (size_t)tv->find.cap);
+	}
+	tv->find.m[tv->find.n].r0 = r0;
+	tv->find.m[tv->find.n].c0 = c0;
+	tv->find.m[tv->find.n].r1 = r1;
+	tv->find.m[tv->find.n].c1 = c1;
+	tv->find.n++;
+}
+
+/*
+ * The matches of the field's text in the scrollback and the screen, each
+ * line as it was written (its rows joined where it wrapped): a text cut
+ * by the edge of the window is found too. Apart, from the top down.
+ */
+static void findMatches(TermView *tv)
+{
+	char *s = WMGetTextFieldText(tv->find.field);
+	Bool mc = WMGetButtonSelected(tv->find.matchCase);
+	uint32_t *needle, *text = NULL, cp;
+	int *rowOf = NULL, *colOf = NULL;
+	int nn = 0, cap = 0, rows = vt_rows(tv->vt), r, i, k;
+	const char *p;
+
+	tv->find.n = 0;
+	tv->find.current = -1;
+	tv->find.stale = False;
+	if (s == NULL || *s == 0) {
+		wfree(s);
+		return;
+	}
+	needle = wmalloc(sizeof(uint32_t) * (strlen(s) + 1));
+	for (p = s; *p && (k = wutf8_decode(p, strlen(p), &cp)) > 0; p += k)
+		needle[nn++] = foldCase(cp, mc);
+	wfree(s);
+	r = vt_alt_screen(tv->vt) ? 0 : -vt_scrollback_count(tv->vt);
+	while (r < rows && nn > 0) {
+		int n = 0;
+		VTLine *l;
+
+		/* a line: its rows while they wrap */
+		while (r < rows && (l = vt_line(tv->vt, r)) != NULL) {
+			int width = l->wrapped && l->wrapped < l->width ? l->wrapped : l->width, x;
+
+			if (n + width > cap) {
+				cap = (n + width) * 2;
+				text = wrealloc(text, sizeof(*text) * (size_t)cap);
+				rowOf = wrealloc(rowOf, sizeof(*rowOf) * (size_t)cap);
+				colOf = wrealloc(colOf, sizeof(*colOf) * (size_t)cap);
+			}
+			for (x = 0; x < width; x++) {
+				if (l->cells[x].attr & VT_WIDE_CONT)
+					continue;
+				text[n] = foldCase(l->cells[x].ch ? l->cells[x].ch : ' ', mc);
+				rowOf[n] = r;
+				colOf[n] = x;
+				n++;
+			}
+			r++;
+			if (!l->wrapped)
+				break;
+		}
+		if (n == 0 && r < rows && vt_line(tv->vt, r) == NULL)
+			r++;	/* no such row */
+		for (i = 0; i + nn <= n; i++) {
+			int last, c1;
+
+			if (memcmp(text + i, needle, sizeof(*needle) * (size_t)nn) != 0)
+				continue;
+			last = i + nn - 1;
+			c1 = colOf[last];
+			if (vt_line(tv->vt, rowOf[last])->cells[c1].attr & VT_WIDE)
+				c1++;
+			addMatch(tv, rowOf[i], colOf[i], rowOf[last], c1);
+			i = last;
+		}
+	}
+	wfree(needle);
+	wfree(text);
+	wfree(rowOf);
+	wfree(colOf);
+}
+
+/* the match i selected (Copy takes it) and in sight: "3 of 12" */
+static void showMatch(TermView *tv, int i)
+{
+	struct TVMatch *m = &tv->find.m[i];
+	int rows = vt_rows(tv->vt);
+	char buf[64];
+
+	tv->find.current = i;
+	tv->selAnchorRow = m->r0;
+	tv->selAnchorCol = m->c0;
+	tv->selRow = m->r1;
+	tv->selCol = m->c1;
+	tv->selMode = 1;
+	tv->selecting = False;
+	tv->hasSelection = True;
+	ownSelection(tv);
+	if (m->r0 < -tv->viewOffset || m->r1 > rows - 1 - tv->viewOffset)
+		scrollView(tv, rows / 2 - m->r0);	/* in the middle */
+	snprintf(buf, sizeof(buf), _("%d of %d"), i + 1, tv->find.n);
+	WMSetLabelText(tv->find.result, buf);
+	redrawAll(tv);
+}
+
+/* the previous match (dir -1: up, older) or the next one; the first from the rows in sight */
+static void findStep(TermView *tv, int dir)
+{
+	int i, n, rows = vt_rows(tv->vt);
+	char *s;
+
+	if (tv->find.stale || tv->find.n == 0)
+		findMatches(tv);
+	n = tv->find.n;
+	if (n == 0) {
+		s = WMGetTextFieldText(tv->find.field);
+		WMSetLabelText(tv->find.result, s && *s ? _("Not found") : "");
+		wfree(s);
+		redrawAll(tv);
+		return;
+	}
+	if (tv->find.current >= 0) {
+		i = (tv->find.current + dir + n) % n;
+	} else if (dir < 0) {
+		for (i = n - 1; i >= 0 && tv->find.m[i].r0 > rows - 1 - tv->viewOffset; i--)
+			;
+		if (i < 0)
+			i = n - 1;
+	} else {
+		for (i = 0; i < n && tv->find.m[i].r0 < -tv->viewOffset; i++)
+			;
+		if (i >= n)
+			i = 0;
+	}
+	showMatch(tv, i);
+}
+
+static void hideFind(TermView *tv)
+{
+	WMUnmapWidget(tv->find.bar);
+	tv->find.n = 0;
+	WMSetFocusToView(tv->view);
+	redrawAll(tv);
+}
+
+static void findChanged(WMTextFieldDelegate *self, WMNotification *notif)
+{
+	TermView *tv = self->data;
+
+	(void)notif;
+	findMatches(tv);	/* from the rows in sight again, as it is typed */
+	findStep(tv, -1);
+}
+
+static void findEnded(WMTextFieldDelegate *self, WMNotification *notif)
+{
+	TermView *tv = self->data;
+	int movement = (int)(intptr_t)WMGetNotificationClientData(notif);
+
+	if (movement == WMEscapeTextMovement)
+		hideFind(tv);
+	else if (movement == WMReturnTextMovement)
+		findStep(tv, -1);	/* up: the scrollback is searched back */
+}
+
+static void findPrevious(WMWidget *w, void *data)
+{
+	(void)w;
+	findStep(data, -1);
+}
+
+static void findNext(WMWidget *w, void *data)
+{
+	(void)w;
+	findStep(data, 1);
+}
+
+static void findCaseSwitched(WMWidget *w, void *data)
+{
+	TermView *tv = data;
+
+	(void)w;
+	findMatches(tv);
+	findStep(tv, -1);
+}
+
+static void findClose(WMWidget *w, void *data)
+{
+	(void)w;
+	hideFind(data);
+}
+
+static WMButton *findButton(TermView *tv, const char *title, WMButtonType type, WMAction *action)
+{
+	WMButton *b = WMCreateButton(tv->find.bar, type);
+
+	WMSetButtonText(b, title);
+	WMSetButtonAction(b, action, tv);
+	WMAddBoxWidget(tv->find.bar, b, False, False);
+	return b;
+}
+
+/* at the top of the text, on the right: the window keeps its size */
+static void placeFind(TermView *tv)
+{
+	WMSize size = WMGetViewSize(tv->view), pref;
+	int right = tv->cfg.scrollBarRight ? reservedWidth(tv) : 0, w;
+
+	if (tv->find.bar == NULL || !WMWidgetIsMapped(tv->find.bar))
+		return;
+	pref = WMGetWidgetPreferredSize(tv->find.bar);
+	w = (int)pref.width;
+	if (w > (int)size.width - right)
+		w = (int)size.width - right;
+	WMMoveWidget(tv->find.bar, (int)size.width - right - w, 0);
+	WMResizeWidget(tv->find.bar, (unsigned)(w > 1 ? w : 1), pref.height);
+	WMRelayoutBox(tv->find.bar);
+}
+
+/* [what] Previous Next [] Match Case  3 of 12  Close */
+static void createFind(TermView *tv)
+{
+	WMFont *font = WMDefaultSystemFont(tv->scr);
+	char widest[64];
+	int w, wn;
+
+	tv->find.bar = WMCreateRowBox(tv);
+	WMSetBoxBorderWidth(tv->find.bar, WMSmallSpacing);
+	WMSetBoxSpacing(tv->find.bar, WMSmallSpacing);
+	tv->find.field = WMCreateTextField(tv->find.bar);
+	WMSetWidgetPreferredSize(tv->find.field, (unsigned)WMLettersWidth(font, WMFieldLetters), 0);
+	WMAddBoxWidget(tv->find.bar, tv->find.field, True, True);
+	tv->find.delegate.data = tv;
+	tv->find.delegate.didChange = findChanged;
+	tv->find.delegate.didEndEditing = findEnded;
+	WMSetTextFieldDelegate(tv->find.field, &tv->find.delegate);
+	findButton(tv, _("Previous"), WBTMomentaryPush, findPrevious);
+	findButton(tv, _("Next"), WBTMomentaryPush, findNext);
+	tv->find.matchCase = findButton(tv, _("Match Case"), WBTSwitch, findCaseSwitched);
+	tv->find.result = WMCreateLabel(tv->find.bar);
+	/* as wide as its longest text: the bar keeps its size as it changes */
+	snprintf(widest, sizeof(widest), _("%d of %d"), 88888, 88888);
+	w = WMWidthOfString(font, widest, -1);
+	wn = WMWidthOfString(font, _("Not found"), -1);
+	WMSetWidgetPreferredSize(tv->find.result, (unsigned)(w > wn ? w : wn), 0);
+	WMAddBoxWidget(tv->find.bar, tv->find.result, False, False);
+	findButton(tv, _("Close"), WBTMomentaryPush, findClose);
+	WMMapSubwidgets(tv->find.bar);
+	WMReleaseFont(font);
+}
+
+/* Ctrl+Shift+F: the bar shown, the selection (one line) in its field */
+static void showFind(TermView *tv)
+{
+	if (tv->find.bar == NULL)
+		createFind(tv);
+	if (tv->hasSelection && tv->selectionText && *tv->selectionText && !strchr(tv->selectionText, '\n') &&
+	    strlen(tv->selectionText) < 256)
+		WMSetTextFieldText(tv->find.field, tv->selectionText);
+	WMMapWidget(tv->find.bar);
+	placeFind(tv);
+	WMSetFocusToWidget(tv->find.field);
+	WMSelectTextFieldRange(tv->find.field, wmkrange(0, 1 << 20));
+	tv->find.stale = True;
+	findStep(tv, -1);
+}
+
+Bool TVFindShown(TermView *tv)
+{
+	return tv->find.bar && WMWidgetIsMapped(tv->find.bar);
+}
+
+/* ------------------------------------------------------------------ */
 /* Select All and the menu of the right button                        */
 /* ------------------------------------------------------------------ */
 
@@ -1342,6 +1842,45 @@ void TVSetPreferencesAction(TermView *tv, void (*action)(TermView *tv, void *dat
 	tv->prefsData = data;
 }
 
+int TVScrolledBack(TermView *tv)
+{
+	return tv->viewOffset;
+}
+
+static void selectOutput(TermView *tv)
+{
+	tv->selAnchorRow = tv->outR0;
+	tv->selAnchorCol = tv->outC0;
+	tv->selRow = tv->outR1;
+	tv->selCol = tv->outC1;
+	tv->selMode = 1;
+	tv->selecting = False;
+	tv->hasSelection = True;
+	ownSelection(tv);
+	redrawAll(tv);
+}
+
+Bool TVSelectCommandOutput(TermView *tv, int row)
+{
+	if (row < 0 || row >= vt_rows(tv->vt) ||
+	    !commandOutputAt(tv, row - tv->viewOffset, &tv->outR0, &tv->outC0, &tv->outR1, &tv->outC1))
+		return False;
+	selectOutput(tv);
+	return True;
+}
+
+static void menuSelectOutput(WMWidget *self, void *data)
+{
+	(void)self;
+	selectOutput(data);
+}
+
+static void menuNewWindow(WMWidget *self, void *data)
+{
+	(void)self;
+	newWindow(data);
+}
+
 static void menuOpenLink(WMWidget *self, void *data)
 {
 	TermView *tv = data;
@@ -1382,6 +1921,13 @@ static void fillMenu(WMMenu *menu, void *data)
 	WMSetMenuItemIconName(menu, item, "edit-paste");
 	item = WMAddMenuItem(menu, _("Select All"), menuSelectAll, tv);
 	WMSetMenuItemIconName(menu, item, "edit-select-all");
+	if (tv->menuOutput)
+		WMAddMenuItem(menu, _("Select Command Output"), menuSelectOutput, tv);
+	if (tv->newWindowAction) {
+		WMAddMenuSeparator(menu);
+		item = WMAddMenuItem(menu, _("New Window"), menuNewWindow, tv);
+		WMSetMenuItemIconName(menu, item, "window-new");
+	}
 	if (tv->prefsAction) {
 		WMAddMenuSeparator(menu);
 		item = WMAddMenuItem(menu, _("Preferences..."), menuPreferences, tv);
@@ -1396,8 +1942,13 @@ static void showMenu(TermView *tv, int x, int y)
 	unsigned link;
 	int r0, c0, r1, c1;
 
+	int row, col;
+
 	wfree(tv->menuUri);
 	linkAtPoint(tv, x, y, &tv->menuUri, &link, &r0, &c0, &r1, &c1);
+	cellAt(tv, x, y, &row, &col);
+	tv->menuOutput = row >= 0 && row < vt_rows(tv->vt) &&
+		commandOutputAt(tv, row - tv->viewOffset, &tv->outR0, &tv->outC0, &tv->outR1, &tv->outC1);
 	if (tv->menu == NULL) {
 		tv->menu = WMCreateMenu(tv->scr, NULL);
 		WMSetMenuFillAction(tv->menu, fillMenu, tv);
@@ -1848,7 +2399,8 @@ static Bool specialKey(TermView *tv, unsigned keysym, unsigned state)
 
 const char *const TVActionNames[TV_ACTION_COUNT] = {
 	"keyCopy", "keyPaste", "keyPastePrimary", "keyZoomIn", "keyZoomOut", "keyZoomReset",
-	"keyScrollPageUp", "keyScrollPageDown", "keyScrollLineUp", "keyScrollLineDown", "keySelectAll"
+	"keyScrollPageUp", "keyScrollPageDown", "keyScrollLineUp", "keyScrollLineDown", "keySelectAll",
+	"keyFind", "keyNewWindow", "keyPreviousPrompt", "keyNextPrompt"
 };
 
 const char *const TVDefaultKeys[TV_ACTION_COUNT] = {
@@ -1862,7 +2414,11 @@ const char *const TVDefaultKeys[TV_ACTION_COUNT] = {
 	"Shift+Page_Down",
 	"Shift+Up",
 	"Shift+Down",
-	"Ctrl+Shift+A"
+	"Ctrl+Shift+A",
+	"Ctrl+Shift+F",
+	"Ctrl+Shift+N",
+	"Ctrl+Shift+Up",
+	"Ctrl+Shift+Down"
 };
 
 #define BIND_MODS (ShiftMask | ControlMask | Mod1Mask | Mod4Mask)
@@ -1936,6 +2492,7 @@ static int boundAction(TermView *tv, unsigned ks, unsigned state)
 }
 
 static void zoom(TermView *tv, int direction);
+static void showFind(TermView *tv);
 
 static void runAction(TermView *tv, int action)
 {
@@ -1972,6 +2529,18 @@ static void runAction(TermView *tv, int action)
 		break;
 	case TV_SELECT_ALL:
 		selectAll(tv);
+		break;
+	case TV_FIND:
+		showFind(tv);
+		break;
+	case TV_NEW_WINDOW:
+		newWindow(tv);
+		break;
+	case TV_PREVIOUS_PROMPT:
+		jumpToPrompt(tv, -1);
+		break;
+	case TV_NEXT_PROMPT:
+		jumpToPrompt(tv, 1);
 		break;
 	default:
 		scrollView(tv, tv->viewOffset - 1);
@@ -2196,6 +2765,16 @@ static WMColor **colorSlot(TermView *tv, int which, int index, WMColor ***base)
 	return NULL;
 }
 
+static void onPixelSize(void *data, int *width, int *height, int *cellWidth, int *cellHeight)
+{
+	TermView *tv = data;
+
+	*cellWidth = tv->cw;
+	*cellHeight = tv->ch;
+	*width = vt_cols(tv->vt) * tv->cw;
+	*height = vt_rows(tv->vt) * tv->ch;
+}
+
 static int onGetColor(void *data, int which, int index, unsigned short rgb[3])
 {
 	TermView *tv = data;
@@ -2327,6 +2906,10 @@ static void ptyInput(int fd, int mask, void *data)
 			updateScroller(tv);
 	}
 	tv->cursorOn = True;
+	if (tv->find.n > 0) {	/* the rows moved: looked for again at the next step */
+		tv->find.n = 0;
+		tv->find.stale = True;
+	}
 	if (tv->pointerIn)
 		updateHover(tv);
 	paintOutput(tv);
@@ -2436,6 +3019,7 @@ static void layout(TermView *tv)
 		WMMoveWidget(tv->scroller, tv->cfg.scrollBarRight ? (int)size.width - bw : 0, 0);
 		WMResizeWidget(tv->scroller, (unsigned)bw, size.height);
 	}
+	placeFind(tv);
 	WMMoveView(tv->textView, tv->cfg.scrollBarRight ? 0 : sw, 0);
 	WMResizeView(tv->textView, (unsigned)(tw > 1 ? tw : 1), size.height);
 	cols = (tw - 2 * tv->cfg.border) / tv->cw;
@@ -2485,10 +3069,15 @@ static void handleDestroy(WMEvent *ev, void *data)
 		WMDeleteTimerHandler(tv->textBlinkTimer);
 	if (tv->syncTimer)
 		WMDeleteTimerHandler(tv->syncTimer);
+	if (tv->busHandler)
+		WMDeleteInputHandler(tv->busHandler);
+	if (tv->bus)
+		WMDBusClose(tv->bus);
 	WMRemoveNotificationObserver(tv);
 	vt_free(tv->vt);
 	wfree(tv->hover.uri);
 	wfree(tv->menuUri);
+	wfree(tv->find.m);
 	releasePalette(tv);
 	for (i = 0; i < RGB_CACHE; i++)
 		WMReleaseColor(tv->rgbCache[i].color);
@@ -2674,6 +3263,8 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	cb.bell = onBell;
 	cb.clipboard = onClipboard;
 	cb.getColor = onGetColor;
+	cb.pixelSize = onPixelSize;
+	cb.notify = onNotify;
 	cb.setColor = onSetColor;
 	tv->vt = vt_new(cfg->cols > 0 ? cfg->cols : 80, cfg->rows > 0 ? cfg->rows : 24,
 			 cfg->unlimitedScrollback ? -1 : cfg->saveLines, &cb);

@@ -14,6 +14,7 @@ typedef struct TermView TermView;
 enum {
 	TV_COPY, TV_PASTE, TV_PASTE_PRIMARY, TV_ZOOM_IN, TV_ZOOM_OUT, TV_ZOOM_RESET,
 	TV_SCROLL_PAGE_UP, TV_SCROLL_PAGE_DOWN, TV_SCROLL_LINE_UP, TV_SCROLL_LINE_DOWN, TV_SELECT_ALL,
+	TV_FIND, TV_NEW_WINDOW, TV_PREVIOUS_PROMPT, TV_NEXT_PROMPT,
 	TV_ACTION_COUNT
 };
 #define TV_MAX_KEYS 4
@@ -58,6 +59,13 @@ typedef struct {
 } TermConfig;
 
 TermView *TVCreate(WMWidget *parent, const TermConfig *cfg);
+/* the rows the view is scrolled back by: 0 at the bottom */
+int TVScrolledBack(TermView *tv);
+/* the output of the command (OSC 133) at a row of the screen as shown, selected: the menu's
+ * Select Command Output; False when the row is on no output */
+Bool TVSelectCommandOutput(TermView *tv, int row);
+/* the search bar is shown (Ctrl+Shift+F) */
+Bool TVFindShown(TermView *tv);
 /* starts the program; returns False if no pty could be made */
 Bool TVStart(TermView *tv);
 /* pixel size of the whole widget for cols x rows */
@@ -81,6 +89,8 @@ void TVSetTitleAction(TermView *tv, void (*action)(TermView *tv, const char *tit
 /* another configuration while it runs: font, colors, cursor, bell, scroll bar (the window keeps its size) */
 void TVApplyConfig(TermView *tv, const TermConfig *cfg);
 /* adds Preferences... at the end of the right button's menu, after a separator */
+/* New Window (Ctrl+Shift+N, the menu): dir the folder the shell said it is in (OSC 7), NULL if not said */
+void TVSetNewWindowAction(TermView *tv, void (*action)(TermView *tv, const char *dir, void *data), void *data);
 void TVSetPreferencesAction(TermView *tv, void (*action)(TermView *tv, void *data), void *data);
 WMView *TVView(TermView *tv);
 /* the emulator (for inspection) */

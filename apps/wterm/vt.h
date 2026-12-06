@@ -37,6 +37,11 @@ enum {
 	VT_WIDE_CONT = 1 << 9	/* second half: draw nothing */
 };
 
+/* OSC 133 marks of the shell, on the first cell written after them: a
+ * prompt (A) and the output of a command (C) begin there */
+#define VT_PROMPT_START (1u << 13)
+#define VT_OUTPUT_START (1u << 14)
+
 /* the style of VT_UNDERLINE: bits 10-12 of attr (SGR 4:1 to 4:5, 21) */
 enum { VT_UL_SINGLE, VT_UL_DOUBLE, VT_UL_CURLY, VT_UL_DOTTED, VT_UL_DASHED };
 #define VT_UL_SHIFT 10
@@ -86,6 +91,10 @@ typedef struct {
 	 */
 	int (*getColor)(void *data, int which, int index, unsigned short rgb[3]);
 	void (*setColor)(void *data, int which, int index, const char *spec);
+	/* the size in pixels of the text area and of a cell (CSI 14 t, 16 t) */
+	void (*pixelSize)(void *data, int *width, int *height, int *cellWidth, int *cellHeight);
+	/* OSC 9 ; body, OSC 777 ; notify ; title ; body: a notification asked (title may be NULL) */
+	void (*notify)(void *data, const char *title, const char *body);
 } VTCallbacks;
 
 enum { VT_COLOR_PALETTE = 4, VT_COLOR_FG = 10, VT_COLOR_BG = 11, VT_COLOR_CURSOR = 12 };
@@ -142,6 +151,8 @@ const char *vt_title(VT *vt);
  * ftp, mailto and local file addresses are kept.
  */
 const char *vt_link_uri(VT *vt, unsigned link);
+/* OSC 7: the folder the shell said it is in (a local file:// address, decoded); NULL: not said */
+const char *vt_cwd(VT *vt);
 
 /* drops the dirty marks after a repaint; vt_any_dirty() tells if one is needed */
 void vt_clear_dirty(VT *vt);

@@ -50,6 +50,27 @@ msgstr "%s のプログラムを起動できませんでした。"
 msgid "OK"
 msgstr "OK"
 
+msgid "Previous"
+msgstr "前へ"
+
+msgid "Next"
+msgstr "次へ"
+
+msgid "Match Case"
+msgstr "大文字と小文字を区別"
+
+msgid "%d of %d"
+msgstr "%d / %d"
+
+msgid "Not found"
+msgstr "見つかりません"
+
+msgid "New Window"
+msgstr "新しいウィンドウ"
+
+msgid "Select Command Output"
+msgstr "コマンドの出力を選択"
+
 msgid "Copy"
 msgstr "コピー"
 

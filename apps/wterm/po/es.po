@@ -50,6 +50,27 @@ msgstr "No se pudo iniciar el programa de %s."
 msgid "OK"
 msgstr "Aceptar"
 
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Next"
+msgstr "Siguiente"
+
+msgid "Match Case"
+msgstr "Coincidir mayúsculas"
+
+msgid "%d of %d"
+msgstr "%d de %d"
+
+msgid "Not found"
+msgstr "No encontrado"
+
+msgid "New Window"
+msgstr "Ventana nueva"
+
+msgid "Select Command Output"
+msgstr "Seleccionar salida del comando"
+
 msgid "Copy"
 msgstr "Copiar"
 
