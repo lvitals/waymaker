@@ -597,7 +597,7 @@ static void menuEvent(WMSurface *m, int type, int x, int y, unsigned button)
 	WMHandleEvent(&ev);
 }
 
-/* a menu taller than the screen: as many rows as fit, scrolled by the keys, the wheel and its arrows */
+/* a menu taller than its window: as many rows as the window holds, scrolled by the keys, the wheel and its arrows */
 static void testPopUpButtonScrolls(void)
 {
 	WMPopUpButton *p;
@@ -618,12 +618,14 @@ static void testPopUpButtonScrolls(void)
 	WMSetPopUpButtonSelectedItem(p, 50);
 	showWindow();
 
-	/* opened: no taller than the screen (600), the selected item over the button */
+	/* opened: inside its window (200 high at 100), the selected item over the button */
 	tClick(p, 10, 10);
 	CHECK(WMIsPopUpButtonMenuVisible(p));
 	m = WMHeadlessSurfaceAt(b, 100 + 20 + 10, 100 + 80 + 10);
 	CHECK(m != NULL && m->kind == WMSurfacePopup);
-	CHECK(WMGetViewSize(m->view).height <= 600);
+	CHECK(WMGetViewSize(m->view).height <= 200);
+	CHECK(WMGetViewScreenPosition(m->view).y >= 100);
+	CHECK(WMGetViewScreenPosition(m->view).y + (int)WMGetViewSize(m->view).height <= 300);
 	rows = (int)WMGetViewSize(m->view).height / 20;
 	CHECK(rows >= 3 && rows < 100);
 	/* the row over the button is the selected one: clicked, it stays chosen */

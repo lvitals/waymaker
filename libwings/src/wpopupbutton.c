@@ -9,7 +9,8 @@
  * An item with a pixmap (WMSetMenuItemPixmap) shows it before its title,
  * in the menu and on the button; the titles of the others line up after
  * the room the widest pixmap takes.
- * A menu taller than the monitor shows as many rows as fit and scrolls:
+ * A menu taller than the window it opens from (on its monitor) shows as
+ * many rows as the window holds and scrolls:
  * an arrow at its top or foot where more items lie that way (the pointer
  * held over it scrolls), the wheel or two fingers over it, and the keys,
  * which bring the highlighted item into sight (Page Up/Down, Home/End too).
@@ -28,6 +29,7 @@
 #define INDICATOR_EDGE 4
 #define DEFAULT_HEIGHT 20
 #define MIN_ROWS 3		/* a scrolling menu: an arrow at each end and an item between */
+#define MIN_SPAN_ROWS 10	/* the rows a menu may show from a window shorter than them */
 #define WHEEL_ROWS 3		/* rows one notch of the wheel scrolls */
 #define AUTOSCROLL_MS 50	/* a row each time while the pointer is over an arrow */
 /* what a row of the menu shows when not an item */
@@ -255,6 +257,50 @@ static Bool knowsMonitors(WMScreen *scr)
 	return b && b->ops->outputArea;
 }
 
+/*
+ * The span of the screen the menu keeps to: the window it opens from, so
+ * that it never covers more than the window does, and, where the program
+ * knows the monitors, its part on the button's monitor. A small window
+ * (a dialog) lends it a little more, around the button: MIN_SPAN_ROWS rows.
+ * Where the compositor places the popup it slides it into the usable part
+ * of the output, where the window is: a menu no taller than it fits whole.
+ */
+static void menuSpan(PopUpButton *bPtr, WMRect area, int row, int buttonY, int buttonH, int *top, int *bottom)
+{
+	W_View *win = W_TopLevelOfView(bPtr->view);
+	WMScreen *scr = bPtr->view->screen;
+	int t = area.pos.y, b = area.pos.y + (int)area.size.height, least;
+
+	if (win) {
+		WMPoint wp = WMGetViewScreenPosition(win);
+
+		t = wp.y;
+		b = wp.y + W_ScreenLength(win, win->size.height);
+		if (knowsMonitors(scr)) {
+			t = WMAX(t, area.pos.y);
+			b = WMIN(b, area.pos.y + (int)area.size.height);
+		}
+	}
+	least = WMIN(MIN_SPAN_ROWS * row, (int)area.size.height);
+	if (b - t < least) {
+		/* around the button */
+		t = buttonY + buttonH / 2 - least / 2;
+		b = t + least;
+		if (knowsMonitors(scr)) {
+			if (b > area.pos.y + (int)area.size.height) {
+				b = area.pos.y + (int)area.size.height;
+				t = b - least;
+			}
+			if (t < area.pos.y) {
+				t = area.pos.y;
+				b = t + least;
+			}
+		}
+	}
+	*top = t;
+	*bottom = b;
+}
+
 static void openMenu(PopUpButton *bPtr)
 {
 	int count = itemCount(bPtr), h = (int)bPtr->view->size.height, sh, total, row, rows;
@@ -262,7 +308,7 @@ static void openMenu(PopUpButton *bPtr)
 	WMScreen *scr = bPtr->view->screen;
 	unsigned width = WMAX(bPtr->view->size.width, W_PopUpButtonPreferredSize(bPtr).width);
 	WMRect area;
-	int y;
+	int y, spanTop, spanBottom;
 
 	if (count == 0 || h <= 0)
 		return;
@@ -275,29 +321,28 @@ static void openMenu(PopUpButton *bPtr)
 	sh = W_ScreenLength(bPtr->view, (unsigned)h);
 	/* the monitor of the button: where it is known, else the screen */
 	area = WMGetScreenAreaAt(scr, pos.x + W_ScreenLength(bPtr->view, bPtr->view->size.width) / 2, pos.y + sh / 2);
-	/* as many rows as the monitor holds: the others scroll */
-	row = W_ScreenLength(bPtr->menuView, (unsigned)h);
+	row = WMAX(1, W_ScreenLength(bPtr->menuView, (unsigned)h));
+	menuSpan(bPtr, area, row, pos.y, sh, &spanTop, &spanBottom);
+	/* as many rows as the span holds: the others scroll */
 	rows = count;
-	if (row > 0 && count * row > (int)area.size.height)
-		rows = WMIN(count, WMAX(MIN_ROWS, (int)area.size.height / row));
+	if (count * row > spanBottom - spanTop)
+		rows = WMIN(count, WMAX(MIN_ROWS, (spanBottom - spanTop) / row));
 	bPtr->visibleRows = rows;
 	bPtr->firstItem = 0;
 	bPtr->touchRest = 0;
 	bPtr->highlightedItem = bPtr->flags.pullsDown ? -1 : bPtr->selectedItemIndex;
 	if (rows < count && bPtr->highlightedItem >= 0) {
 		/*
-		 * The selected item over the button: as many rows above it as the
-		 * monitor has room for there, and below as many as it has below
-		 * (in the middle where the compositor places the menu)
+		 * The selected item over the button: whole rows above it as the
+		 * span has room for there, and from it down as many as it has below
 		 */
-		int above = rows / 2;
+		int roomAbove = WMAX(0, (pos.y - spanTop) / row);
+		int roomBelow = WMAX(1, (spanBottom - pos.y) / row);
+		int above;
 
-		if (knowsMonitors(scr) && row > 0) {
-			int roomAbove = (pos.y - area.pos.y) / row;
-			int roomBelow = (area.pos.y + (int)area.size.height - pos.y) / row - 1;
-
-			above = WMAX(rows - 1 - roomBelow, WMIN(above, roomAbove));
-		}
+		rows = WMIN(rows, WMAX(MIN_ROWS, roomAbove + roomBelow));
+		bPtr->visibleRows = rows;
+		above = WMAX(rows - roomBelow, WMIN(rows / 2, roomAbove));
 		setFirstItem(bPtr, bPtr->highlightedItem - above);
 		revealItem(bPtr, bPtr->highlightedItem);
 	}
@@ -308,12 +353,17 @@ static void openMenu(PopUpButton *bPtr)
 	else
 		y = pos.y - W_ScreenLength(bPtr->view, (unsigned)((bPtr->selectedItemIndex - bPtr->firstItem) * h));
 	/*
-	 * Kept on the monitor of the button, where the program knows where its
-	 * windows are. Where the compositor places them (a popup from its window,
-	 * xdg_positioner), it slides the menu itself: the position here is only
-	 * relative to the window, and moving it would take the selected item off
-	 * the button.
+	 * A menu that scrolls stays in its span (the selected item over the
+	 * button when it can). Kept on the monitor of the button, where the
+	 * program knows where its windows are. Where the compositor places them
+	 * (a popup from its window, xdg_positioner), it slides the menu itself.
 	 */
+	if (rows < count) {
+		if (y + total > spanBottom)
+			y = spanBottom - total;
+		if (y < spanTop)
+			y = spanTop;
+	}
 	if (knowsMonitors(scr)) {
 		int top = area.pos.y, bottom = area.pos.y + (int)area.size.height;
 		int wide = W_ScreenLength(bPtr->menuView, bPtr->menuView->size.width), right = area.pos.x + (int)area.size.width;
