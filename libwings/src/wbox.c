@@ -250,17 +250,28 @@ static void rearrange(Box *box)
 	wfree(sizes);
 }
 
-/* the boxes under a view, however deep (a frame holding a box) */
-static void relayoutBoxesIn(W_View *view)
+/*
+ * The boxes under a view, however deep (a frame holding a box). One hidden
+ * is laid out when it shows (W_MapView): nothing of it is seen until then.
+ */
+void W_RelayoutBoxesIn(W_View *view)
 {
 	W_View *child;
 	WMArrayIterator iter;
 
 	WM_ITERATE_ARRAY(view->children, child, iter) {
-		if (child->self && W_CLASS(child->self) == WC_Box)
+		if (child->flags.topLevel)
+			continue;
+		if (!child->flags.mapped) {
+			child->flags.layoutPending = 1;
+			continue;
+		}
+		if (child->self && W_CLASS(child->self) == WC_Box) {
 			W_RelayoutBox(child->self);
-		else if (!child->flags.topLevel)
-			relayoutBoxesIn(child);
+		} else {
+			child->flags.layoutPending = 0;
+			W_RelayoutBoxesIn(child);
+		}
 	}
 }
 
@@ -269,8 +280,9 @@ void W_RelayoutBox(WMWidget *w)
 {
 	Box *box = (Box *)w;
 
+	box->view->flags.layoutPending = 0;
 	rearrange(box);
-	relayoutBoxesIn(box->view);
+	W_RelayoutBoxesIn(box->view);
 }
 
 WMSize W_BoxPreferredSize(WMWidget *w)
@@ -281,11 +293,13 @@ WMSize W_BoxPreferredSize(WMWidget *w)
 
 	for (i = 0; i < count; i++) {
 		SubviewItem *s = WMGetFromArray(box->subviews, i);
-		WMSize p = itemPreferred(s);
-		int c = (int)(box->horizontal ? p.height : p.width);
+		WMSize p;
+		int c;
 
 		if (!itemShown(s))
 			continue;
+		p = itemPreferred(s);
+		c = (int)(box->horizontal ? p.height : p.width);
 		shown++;
 		along += itemAlong(box, s) + s->space;
 		if (s->minSize != WMBoxNaturalSize && !s->spacer)
@@ -325,8 +339,7 @@ int W_BoxHeightForWidth(WMWidget *w, int width)
 	sizes = distribute(box, count, inner, 0);
 	for (i = 0; i < count; i++) {
 		SubviewItem *s = WMGetFromArray(box->subviews, i);
-		WMSize p = itemPreferred(s);
-		int ih = (int)p.height, r;
+		int ih, r;
 
 		if (s->spacer || !itemShown(s))
 			continue;
@@ -335,6 +348,8 @@ int W_BoxHeightForWidth(WMWidget *w, int width)
 		else if (s->view->self && W_WidgetMeasures(s->view->self) &&
 			 (r = W_PreferredHeightForWidth(s->view->self, sizes[i])) >= 0)
 			ih = r;
+		else
+			ih = (int)itemPreferred(s).height;
 		h = WMAX(h, ih);
 	}
 	wfree(sizes);

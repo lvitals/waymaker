@@ -371,20 +371,56 @@ static Bool isLiveBox(W_View *v)
 	return v && v->self && !v->flags.dead && !v->flags.destroying && W_CLASS(v->self) == WC_Box;
 }
 
+/* the outermost view hidden, itself or one holding it (up to its window): NULL when it shows */
+static W_View *hiddenView(W_View *view)
+{
+	W_View *hidden = NULL;
+
+	for (; view && !view->flags.topLevel; view = view->parent)
+		if (!view->flags.mapped)
+			hidden = view;
+	return hidden;
+}
+
 /*
  * A widget of a box shown or hidden: the box closes up or makes room (a
  * hidden one takes none). The box's own size may change with it, so the
  * outermost of the boxes holding it is laid out again, and the ones in it.
+ * In what is hidden (a page not shown, a tab not chosen, one being made)
+ * nothing is seen of it: the boxes are laid out when it shows, once, not
+ * at each widget added to them.
  */
 static void boxChildShown(W_View *view)
 {
-	W_View *top = view->parent;
+	W_View *top = view->parent, *hidden;
 
 	if (view->flags.destroying || !isLiveBox(top))
 		return;
+	if ((hidden = hiddenView(top)) != NULL) {
+		hidden->flags.layoutPending = 1;
+		return;
+	}
 	while (isLiveBox(top->parent))
 		top = top->parent;
 	W_RelayoutBox(top->self);
+}
+
+/* a view shown: what was laid out while it was hidden is laid out now */
+static void layoutWhenShown(W_View *view)
+{
+	W_View *hidden;
+
+	if (!view->flags.layoutPending || view->flags.destroying)
+		return;
+	if ((hidden = hiddenView(view->parent)) != NULL) {
+		hidden->flags.layoutPending = 1;	/* still in one hidden: when that shows */
+		return;
+	}
+	view->flags.layoutPending = 0;
+	if (isLiveBox(view))
+		W_RelayoutBox(view->self);
+	else
+		W_RelayoutBoxesIn(view);
 }
 
 void W_MapView(W_View *view)
@@ -407,6 +443,7 @@ void W_MapView(W_View *view)
 	W_InvalidateView(view);
 	W_SendSyntheticEvent(view, MapNotify);
 	boxChildShown(view);
+	layoutWhenShown(view);
 }
 
 void W_UnmapView(W_View *view)

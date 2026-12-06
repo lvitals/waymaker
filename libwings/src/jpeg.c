@@ -405,6 +405,13 @@ static int decodeScan(Decoder *d, const unsigned char *p, int len)
 /* --- the samples ------------------------------------------------------------------ */
 
 static float idctTable[8][8];	/* [x][u]: C(u)/2 cos((2x+1)u pi/16) */
+/* a block made half as large (4 samples a side): its lowest frequencies at 4 points, [x][u] */
+static float idct4Table[4][4];
+
+static float idctWeight(int x, int u, int n)
+{
+	return (float)((u == 0 ? sqrt(0.5) : 1.0) * 0.5 * cos((2 * x + 1) * u * 3.14159265358979323846 / (2.0 * n)));
+}
 
 static void initIdct(void)
 {
@@ -415,7 +422,10 @@ static void initIdct(void)
 		return;
 	for (x = 0; x < 8; x++)
 		for (u = 0; u < 8; u++)
-			idctTable[x][u] = (float)((u == 0 ? sqrt(0.5) : 1.0) * 0.5 * cos((2 * x + 1) * u * 3.14159265358979323846 / 16.0));
+			idctTable[x][u] = idctWeight(x, u, 8);
+	for (x = 0; x < 4; x++)
+		for (u = 0; u < 4; u++)
+			idct4Table[x][u] = idctWeight(x, u, 4);
 	ready = 1;
 }
 
@@ -470,15 +480,46 @@ static void idctBlock(const short *blk, const unsigned short *q, unsigned char *
 		}
 }
 
-/* every block to samples; with dcOnly, a sample per block (an eighth of the size) */
-static int makeSamples(Decoder *d, int dcOnly)
+/*
+ * A block as 4 x 4 samples, half its size: its 4 lowest frequencies each
+ * way, what each 2 x 2 of its pixels would average to (libjpeg's scaled
+ * decoding), the full block never computed.
+ */
+static void idctHalf(const short *blk, const unsigned short *q, unsigned char *out, int stride)
+{
+	float f[16], tmp[16];
+	int x, y, u;
+
+	for (y = 0; y < 4; y++)
+		for (u = 0; u < 4; u++)
+			f[y * 4 + u] = (float)blk[y * 8 + u] * (float)q[y * 8 + u];
+	for (y = 0; y < 4; y++)
+		for (x = 0; x < 4; x++) {
+			float s = 0;
+
+			for (u = 0; u < 4; u++)
+				s += idct4Table[x][u] * f[y * 4 + u];
+			tmp[y * 4 + x] = s;
+		}
+	for (x = 0; x < 4; x++)
+		for (y = 0; y < 4; y++) {
+			float s = 0;
+
+			for (u = 0; u < 4; u++)
+				s += idct4Table[y][u] * tmp[u * 4 + x];
+			out[y * stride + x] = clampSample(s);
+		}
+}
+
+/* every block to samples: 8 x 8, or fewer when the image is made smaller (scale 2: 4 x 4; 8: one) */
+static int makeSamples(Decoder *d, int scale)
 {
 	int i;
 
 	initIdct();
 	for (i = 0; i < d->ncomp; i++) {
 		Component *c = &d->comp[i];
-		int unit = dcOnly ? 1 : 8, stride = c->bw * unit, x, y;
+		int unit = 8 / scale, stride = c->bw * unit, x, y;
 
 		c->pixels = malloc((size_t)stride * (size_t)(c->bh * unit));
 		if (c->pixels == NULL)
@@ -487,12 +528,14 @@ static int makeSamples(Decoder *d, int dcOnly)
 			for (x = 0; x < c->bw; x++) {
 				const short *blk = c->coef + ((size_t)y * (size_t)c->bw + (size_t)x) * 64;
 
-				if (dcOnly)
-					c->pixels[(size_t)y * (size_t)stride + (size_t)x] =
-						clampSample((float)blk[0] * (float)d->quant[c->tq][0] / 8.0f);
+				unsigned char *out = c->pixels + (size_t)y * (size_t)unit * (size_t)stride + (size_t)x * (size_t)unit;
+
+				if (unit == 1)
+					*out = clampSample((float)blk[0] * (float)d->quant[c->tq][0] / 8.0f);
+				else if (unit == 8)
+					idctBlock(blk, d->quant[c->tq], out, stride);
 				else
-					idctBlock(blk, d->quant[c->tq], c->pixels + (size_t)y * 8 * (size_t)stride + (size_t)x * 8,
-						  stride);
+					idctHalf(blk, d->quant[c->tq], out, stride);
 			}
 	}
 	return 1;
@@ -504,9 +547,8 @@ static unsigned char clamp255(int v)
 }
 
 /* the colors: each component's sample under the pixel (its sampling replicated) */
-static RImage *makeImage(Decoder *d, int dcOnly)
+static RImage *makeImage(Decoder *d, int scale)
 {
-	int scale = dcOnly ? 8 : 1;
 	int w = (d->width + scale - 1) / scale, h = (d->height + scale - 1) / scale, x, y, i;
 	RImage *img = RCreateImage((unsigned)w, (unsigned)h, 0);
 	int rgb = d->ncomp == 3 && ((d->adobe && d->transform == 0) ||
@@ -522,7 +564,7 @@ static RImage *makeImage(Decoder *d, int dcOnly)
 		for (i = 0; i < d->ncomp; i++) {
 			Component *c = &d->comp[i];
 
-			stride[i] = c->bw * (dcOnly ? 1 : 8);
+			stride[i] = c->bw * (8 / scale);
 			rows[i] = c->pixels + (size_t)(y * c->v / d->vmax) * (size_t)stride[i];
 		}
 		for (x = 0; x < w; x++) {
@@ -738,12 +780,32 @@ static void freeDecoder(Decoder *d)
  * The image of JPEG data; with maxW and maxH (0: no limit) at an eighth of
  * its size when that is still as large as they ask.
  */
+/*
+ * Made smaller as it is decoded, for maxW x maxH (as shown: turned by its
+ * Exif orientation): an eighth when that is enough; half when that is still
+ * twice as large, what is made smaller after keeping all its detail (most
+ * of the time of decoding is reading the blocks, not computing them: an
+ * eighth or a quarter would gain little more); 1: its own size.
+ */
+static int scaleFor(const Decoder *d, int maxW, int maxH)
+{
+	int w = d->orientation >= 5 ? d->height : d->width, h = d->orientation >= 5 ? d->width : d->height;
+
+	if (maxW <= 0)
+		return 1;
+	if (w / 8 >= maxW && (maxH <= 0 || h / 8 >= maxH))
+		return 8;
+	if (w / 4 >= maxW && (maxH <= 0 || h / 4 >= maxH))
+		return 2;
+	return 1;
+}
+
 RImage *R_DecodeJPEG(const unsigned char *data, size_t size, int maxW, int maxH)
 {
 	Decoder *d;
 	const unsigned char *p = data, *end = data + size;
 	RImage *img = NULL;
-	int ok = 1, scans = 0, dcOnly;
+	int ok = 1, scans = 0, scale;
 
 	if (size < 4 || data[0] != 0xFF || data[1] != 0xD8) {
 		RErrorCode = RERR_BADIMAGEFILE;
@@ -826,9 +888,9 @@ RImage *R_DecodeJPEG(const unsigned char *data, size_t size, int maxW, int maxH)
 		p += 2 + len;
 	}
 	if (d->frame && scans > 0) {
-		dcOnly = maxW > 0 && d->width / 8 >= maxW && (maxH <= 0 || d->height / 8 >= maxH);
-		if (makeSamples(d, dcOnly))
-			img = makeImage(d, dcOnly);
+		scale = scaleFor(d, maxW, maxH);
+		if (makeSamples(d, scale))
+			img = makeImage(d, scale);
 		if (img)
 			img = orient(img, d->orientation);
 		else

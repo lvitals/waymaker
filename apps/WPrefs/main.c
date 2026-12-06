@@ -7044,6 +7044,7 @@ static struct {
 	WMButton *gallery[MAX_GALLERY];
 	char *galleryFiles[MAX_GALLERY];
 	int ngallery;
+	Bool galleryRead;	/* the pictures read: when the page first shows (decoding them is slow) */
 	WMButton *chooseFile, *noPicture;
 	WMWidget *galleryGrid;	/* the pictures, in rows as wide as the page */
 	WMWidget *othersStrip;	/* the tiles, drawn in rows as wide as the page */
@@ -7832,9 +7833,12 @@ static void addConfirm(WMWidget *w, void *data)
 	wfree(again);
 }
 
+static void showGallery(void);
+
 /* the panel adding an account (a NULL), else changing account a: the same fields, the login kept */
 static void openUserPanel(const WMUserAccount *a)
 {
+	showGallery();	/* its pictures offered in the panel */
 	if (us.addWin == NULL) {
 		WMBox *box;
 
@@ -8089,6 +8093,22 @@ static void readGallery(void)
 		readGalleryFolder(dirs[d]);
 }
 
+/* the gallery's pictures read and shown, the first time the page shows: not at every opening of WPrefs */
+static void showGallery(void)
+{
+	int i;
+
+	if (us.galleryRead || us.galleryGrid == NULL)
+		return;
+	us.galleryRead = True;
+	readGallery();
+	for (i = 0; i < us.ngallery; i++)
+		WMReparentWidget(us.gallery[i], us.galleryGrid, 0, 0);
+	WMMapSubwidgets(us.galleryGrid);
+	if (us.ngallery > 0)
+		WMMapWidget(us.galleryGrid);	/* laid out with the page (showSection) */
+}
+
 static void createUsers(void)
 {
 	WMFrame *panel = wp.panels[S_USERS];
@@ -8099,6 +8119,7 @@ static void createUsers(void)
 	for (i = 0; i < us.ngallery; i++)
 		wfree(us.galleryFiles[i]);
 	us.ngallery = 0;
+	us.galleryRead = False;
 	us.placed = False;
 	WMFreeUserAccount(us.me);
 	us.me = WMGetUserAccount(NULL, getpwuid(getuid()) ? getpwuid(getuid())->pw_name : "");
@@ -8151,15 +8172,10 @@ static void createUsers(void)
 	/* the picture */
 	us.pictureF = WMCreateFrame(panel);
 	WMSetFrameTitle(us.pictureF, _("Picture"));
-	readGallery();
 	box = frameBox(us.pictureF, 6);
 	us.galleryGrid = WMCreateDrawingArea(box);
-	for (i = 0; i < us.ngallery; i++)
-		WMReparentWidget(us.gallery[i], us.galleryGrid, 0, 0);
-	WMMapSubwidgets(us.galleryGrid);
 	WMAddBoxWidget(box, us.galleryGrid, False, True);
-	if (us.ngallery == 0)
-		WMUnmapWidget(us.galleryGrid);
+	WMUnmapWidget(us.galleryGrid);	/* its pictures read when the page shows (showGallery) */
 	row = WMCreateRowBox(box);
 	us.chooseFile = WMCreateButton(row, WBTMomentaryPush);
 	WMSetButtonText(us.chooseFile, _("Choose a Picture File..."));
@@ -17478,6 +17494,8 @@ static void showSection(int section)
 		else
 			WMUnmapWidget(wp.scrolls[i]);
 	}
+	if (section == S_USERS)
+		showGallery();
 	WMSetLabelText(wp.header, pageTitle(section));
 	WMSetLabelText(wp.description, _(sections[section].description));
 	snprintf(command, sizeof(command), "WPrefs %s", sections[section].id);
@@ -18429,11 +18447,18 @@ static void relayout(void)
 	relayoutUsers();
 	dfa.placed = True;
 	relayoutDockApps();
-	/* each page: its column as wide as the page, as tall as it needs at that width (the view at least) */
+	/*
+	 * Each page: its column as wide as the page, as tall as it needs at that
+	 * width (the view at least). Only the one shown: another is measured and
+	 * laid out when it shows (showSection lays out again), not every page at
+	 * each page chosen or each size of the window.
+	 */
 	for (i = 0; i < S_COUNT; i++) {
 		int top = HEADER_H + (tabOf(i) >= 0 ? tabsHeight() : 0), vh = H - top - BAR_H;
 		int w = i == S_MENUEDIT ? wp.pwWide : pw, need = vh;
 
+		if (i != wp.current)
+			continue;
 		if (pageBox[i])
 			need = WMAX(vh, (int)WMGetWidgetHeightForWidth(pageBox[i], (unsigned)w) + 2 * PAGE_MARGIN);
 		else
@@ -18575,10 +18600,12 @@ static void createChrome(void)
 	WMAddBoxWidget(wrap, chrome.head, False, True);
 	WMAddBoxSpace(wrap, 0, True);
 	WMAddBoxWidget(chrome.main, wrap, False, True);
-	/* the pages: one shows, taking the height left */
+	/* the pages: one shows (showSection), taking the height left; put in the box hidden, each laid out
+	 * when it shows, not every page each time one more is added */
 	for (i = 0; i < S_COUNT; i++) {
 		WMSetWidgetPreferredSize(wp.scrolls[i], 200, 100);
-		WMAddBoxWidget(chrome.main, wp.scrolls[i], True, True);
+		WMReparentWidget(wp.scrolls[i], chrome.main, 0, 0);
+		WMAddBoxSubview(chrome.main, WMWidgetView(wp.scrolls[i]), True, True, WMBoxNaturalSize, 0, 0);
 	}
 	/* the buttons at the bottom right, the balloons' switch at the left when it fits */
 	wrap = WMCreateRowBox(chrome.main);
@@ -18831,9 +18858,7 @@ static void rebuildContents(void *data)
 	destroyContents();
 	createContents();
 	WMRealizeWidget(wp.win);
-	WMMapSubwidgets(wp.win);
-	for (int i = 0; i < S_COUNT; i++)
-		WMUnmapWidget(wp.scrolls[i]);
+	WMMapSubwidgets(wp.win);	/* the pages stay hidden: the one shown, by showSection */
 	showSection(section >= 0 ? section : S_APPEARANCE);
 	wp.rebuilding = False;
 }
@@ -18847,10 +18872,9 @@ static void sessionTextsChanged(void *observer, WMNotification *n)
 		rebuildTimer = WMAddTimerHandler(0, rebuildContents, NULL);
 }
 
-static void createWindow(void)
+/* first: the page shown first (asked for, else Appearance): only it laid out before the window shows */
+static void createWindow(int first)
 {
-	int i;
-
 	wp.win = WMCreateWindow(wp.scr, "WPrefs");
 	WMResizeWidget(wp.win, WIN_W, WIN_H);
 	WMSetWindowCloseAction(wp.win, quit, NULL);
@@ -18864,11 +18888,9 @@ static void createWindow(void)
 	WMAddNotificationObserver(sessionTextsChanged, &wp, WMLanguageDidChangeNotification, NULL);
 	WMAddNotificationObserver(sessionTextsChanged, &wp, WMSystemFontsDidChangeNotification, NULL);
 	WMRealizeWidget(wp.win);
-	WMMapSubwidgets(wp.win);
-	for (i = 0; i < S_COUNT; i++)
-		WMUnmapWidget(wp.scrolls[i]);
+	WMMapSubwidgets(wp.win);	/* the pages stay hidden: the one shown, by showSection */
 	WMMapWidget(wp.win);
-	showSection(S_APPEARANCE);
+	showSection(first);
 }
 
 extern const WMCatalog WPrefsCatalogs[];
@@ -19126,7 +19148,7 @@ int main(int argc, char **argv)
 		atexit(instanceEnd);
 		WMAddPersistentTimerHandler(2000, watchMonitors, NULL);	/* monitors plugged in or out */
 	}
-	createWindow();
+	createWindow(section >= 0 && section < S_COUNT ? section : S_APPEARANCE);
 	if (!snap)
 		watchDefaults();
 	if (snap && getenv("WPREFS_TEST_REBUILD")) {

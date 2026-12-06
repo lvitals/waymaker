@@ -144,7 +144,7 @@ RImage *RLoadIconInColors(const char *file, int width, int height, const RIconCo
 	if (format && strcmp(format, "SVG") == 0)
 		return RLoadSVGInColors(file, width, height, colors, inInk);
 	if (format && strcmp(format, "JPEG") == 0)
-		return R_LoadJPEG(file, width, height);	/* an eighth of it when that is enough */
+		return R_LoadJPEG(file, width, height);	/* an eighth or a half of it when that is enough */
 	return RLoadImage(file, 0);
 }
 

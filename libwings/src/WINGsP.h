@@ -236,6 +236,7 @@ typedef struct W_View {
 		unsigned int handlesZoomKeys:1;	/* Ctrl + - 0 reach it instead of zooming its window */
 		unsigned int zoomResizes:1;	/* top level: zooming grows the window instead of the content reflowing */
 		unsigned int refusesKeyboard:1;	/* top level: never the key window (WMSetWindowRefusesKeyboard) */
+		unsigned int layoutPending:1;	/* hidden when its boxes were to be laid out: they are, when it shows */
 	} flags;
 } W_View;
 
@@ -634,6 +635,7 @@ int W_BoxHeightForWidth(WMWidget *box, int width);
 int W_PreferredHeightForWidth(WMWidget *w, int width);
 Bool W_WidgetMeasures(WMWidget *w);	/* False: its size is the one it was given */
 void W_RelayoutBox(WMWidget *box);	/* again, even at the same size (texts changed) */
+void W_RelayoutBoxesIn(W_View *view);	/* the boxes under a view, however deep; the hidden ones when they show */
 uint32_t W_RGBAToPixel(unsigned r, unsigned g, unsigned b, unsigned a);
 void W_PaintTextAndImage(WMPainter *p, WMView *view, int wrap, WMColor *textColor,
 			 WMFont *font, WMReliefType relief, const char *text,

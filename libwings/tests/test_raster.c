@@ -757,6 +757,64 @@ static void testJPEGSave(void)
 	RReleaseImage(img);
 }
 
+/*
+ * Decoded smaller when a smaller picture is asked for: an eighth when that
+ * is enough, half when that is still twice as large, else whole; the half
+ * as its full decoding made half as large.
+ */
+static void testJPEGScaled(void)
+{
+	RImage *img = RCreateImage(160, 120, 0), *full, *half, *eighth, *whole, *shrunk;
+	unsigned char *jpeg;
+	size_t size = 0, i;
+	long sum = 0;
+	char path[] = "/tmp/wingsjpegXXXXXX";
+	int x, y, fd;
+
+	for (y = 0; y < 120; y++)
+		for (x = 0; x < 160; x++) {
+			unsigned char *p = img->data + ((size_t)y * 160 + (size_t)x) * 3;
+
+			p[0] = (unsigned char)(x * 255 / 159);
+			p[1] = (unsigned char)(y * 2);
+			p[2] = (unsigned char)((x / 20 + y / 20) % 2 ? 200 : 60);
+		}
+	jpeg = RSaveJPEGToMemory(img, 95, &size);
+	fd = mkstemp(path);
+	CHECK(fd >= 0 && jpeg && write(fd, jpeg, size) == (ssize_t)size);
+	close(fd);
+	full = RLoadImage(path, 0);
+	half = RLoadImageAtSize(path, 40, 0);	/* 160 / 4 >= 40: decoded at 80 */
+	eighth = RLoadImageAtSize(path, 20, 0);
+	whole = RLoadImageAtSize(path, 50, 0);	/* half would be 80, not twice 50 */
+	unlink(path);
+	CHECK(full && full->width == 160 && full->height == 120);
+	CHECK(half && half->width == 80 && half->height == 60);
+	CHECK(eighth && eighth->width == 20 && eighth->height == 15);
+	CHECK(whole && whole->width == 160 && whole->height == 120);
+	if (full && half && half->width == 80) {
+		int bpp = half->format == RRGBAFormat ? 4 : 3;
+
+		shrunk = RSmoothScaleImage(full, 80, 60);
+		CHECK(shrunk != NULL && shrunk->format == half->format);
+		for (i = 0; shrunk && i < (size_t)80 * 60 * (size_t)bpp; i++)
+			sum += labs((long)shrunk->data[i] - (long)half->data[i]);
+		CHECK(sum < 4L * 80 * 60 * bpp);	/* within a few levels on the whole */
+		if (shrunk)
+			RReleaseImage(shrunk);
+	}
+	if (full)
+		RReleaseImage(full);
+	if (half)
+		RReleaseImage(half);
+	if (eighth)
+		RReleaseImage(eighth);
+	if (whole)
+		RReleaseImage(whole);
+	free(jpeg);
+	RReleaseImage(img);
+}
+
 int main(void)
 {
 	RUN(testCreate);
@@ -768,6 +826,7 @@ int main(void)
 	RUN(testCodecs);
 	RUN(testPNGDecoder);
 	RUN(testJPEG);
+	RUN(testJPEGScaled);
 	RUN(testJXL);
 	RUN(testJPEGSave);
 	RUN(testIconColorScheme);

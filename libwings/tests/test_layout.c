@@ -302,6 +302,61 @@ static void testHiddenTakesNoRoom(void)
 	WMDestroyWidget(win);
 }
 
+/*
+ * What is hidden is laid out when it shows: a page of widgets made while
+ * hidden (in a box, or a frame that no box holds) shows them in their
+ * places, the rows as tall as what they hold.
+ */
+static void checkRow(WMBox *row, WMButton *a, WMButton *b)
+{
+	CHECK_INT(sizeOf(row).height, WMGetWidgetPreferredSize(row).height);
+	CHECK_INT(sizeOf(a).height, WMGetWidgetPreferredSize(a).height);
+	CHECK_INT(WMGetViewPosition(WMWidgetView(b)).x,
+		  WMGetViewPosition(WMWidgetView(a)).x + (int)sizeOf(a).width + WMDefaultSpacing);
+}
+
+/* a row put in the column empty, its buttons added after: the column makes room for them */
+static WMBox *rowOfTwo(WMBox *column, const char *first, const char *second, WMButton **a, WMButton **b)
+{
+	WMBox *row = WMCreateRowBox(column);
+
+	WMAddBoxWidget(column, row, False, True);
+	*a = WMCreateButton(row, WBTMomentaryPush);
+	*b = WMCreateButton(row, WBTMomentaryPush);
+	WMSetButtonText(*a, first);
+	WMSetButtonText(*b, second);
+	WMAddBoxWidget(row, *a, False, False);
+	WMAddBoxWidget(row, *b, False, False);
+	return row;
+}
+
+static void testHiddenLaidOutWhenShown(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win), *page = WMCreateColumnBox(content), *inFrame, *row;
+	WMFrame *frame = WMCreateFrame(win);
+	WMButton *a, *b;
+
+	WMResizeWidget(win, 400, 300);
+	WMMapWidget(content);	/* shown, as WMMapSubwidgets does */
+	WMAddBoxWidget(content, page, True, True);
+	WMRelayoutWindow(win);
+	WMUnmapWidget(page);
+	row = rowOfTwo(page, "First", "Second", &a, &b);
+	WMMapWidget(page);
+	checkRow(row, a, b);
+
+	/* a frame no box holds, hidden: its box laid out when it shows */
+	WMResizeWidget(frame, 300, 200);
+	inFrame = WMCreateColumnBox(frame);
+	WMSetViewExpandsToParent(WMWidgetView(inFrame), 0, 0, 0, 0);
+	WMMapWidget(inFrame);
+	row = rowOfTwo(inFrame, "Third", "Fourth", &a, &b);
+	WMMapWidget(frame);
+	checkRow(row, a, b);
+	WMDestroyWidget(win);
+}
+
 int main(void)
 {
 	tOpenScreen();
@@ -317,6 +372,7 @@ int main(void)
 	RUN(testWrappedText);
 	RUN(testRowAndFrameHeightForWidth);
 	RUN(testHiddenTakesNoRoom);
+	RUN(testHiddenLaidOutWhenShown);
 	tCloseScreen();
 	return testsDone();
 }
