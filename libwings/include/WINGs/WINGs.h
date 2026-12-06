@@ -883,6 +883,9 @@ void WMPaintRImage(WMPainter *p, RImage *image, int x, int y);
 /* premultiplied ARGB32 pixels (the painter's own format), stride in pixels: no conversion */
 void WMPaintARGB(WMPainter *p, const uint32_t *pixels, unsigned width, unsigned height, unsigned stride,
 		 int x, int y);
+/* the same pixels drawn into width x height of the view (dstWidth x dstHeight units), the nearest of them */
+void WMPaintScaledARGB(WMPainter *p, const uint32_t *pixels, unsigned width, unsigned height, unsigned stride,
+		       int x, int y, unsigned dstWidth, unsigned dstHeight);
 /* device pixels per view unit (the output scale times the zoom) */
 double WMPainterDeviceScale(WMPainter *p);
 /* the same pixels at the device's resolution (width x height device pixels), one to one from (x, y) */

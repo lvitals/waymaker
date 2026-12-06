@@ -29,7 +29,7 @@ WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
 
-OBJS = main.o prefs.o termview.o vt.o wcwidth.o pty.o catalog.o
+OBJS = main.o prefs.o termview.o vt.o sixel.o wcwidth.o pty.o catalog.o
 
 # the translations (po/<language>.po), a table made by libwings' po2c
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
@@ -57,16 +57,17 @@ pot: $(WINGS)/tools/po2c
 	$(WINGS)/tools/po2c -x po/wterm.pot main.c prefs.c termview.c
 
 $(OBJS): vt.h termview.h pty.h prefs.h
+vt.o sixel.o: sixel.h
 $(TEST_OBJS): vt.h termview.h
 
 .c.o:
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<
 
-tests/test_vt: tests/test_vt.o vt.o wcwidth.o
-	$(CC) $(LDFLAGS) -o $@ tests/test_vt.o vt.o wcwidth.o
+tests/test_vt: tests/test_vt.o vt.o sixel.o wcwidth.o
+	$(CC) $(LDFLAGS) -o $@ tests/test_vt.o vt.o sixel.o wcwidth.o
 
-tests/test_termview: tests/test_termview.o termview.o vt.o wcwidth.o pty.o $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ tests/test_termview.o termview.o vt.o wcwidth.o pty.o $(WINGS)/libwings.a $(LIBS)
+tests/test_termview: tests/test_termview.o termview.o vt.o sixel.o wcwidth.o pty.o $(WINGS)/libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_termview.o termview.o vt.o sixel.o wcwidth.o pty.o $(WINGS)/libwings.a $(LIBS)
 
 FORCE:
 

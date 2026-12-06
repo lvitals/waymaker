@@ -93,6 +93,8 @@ int wutf8_encode(unsigned int codepoint, char out[4]);
 int wutf8_next(const char *s, size_t len);	/* bytes in the char at s */
 int wutf8_prev(const char *s, size_t pos);	/* bytes in the char before pos */
 size_t wutf8_length(const char *s);	/* number of code points */
+/* the text as valid UTF-8: what is not (a byte of a picture, half a character) as U+FFFD; new string */
+char *wutf8_valid(const char *s);
 
 typedef void wmessage_hook(int level, const char *msg);
 enum {

@@ -177,6 +177,13 @@ static void testStrings(void)
 	wtokenfree(argv, argc);
 
 	CHECK_INT(wutf8_length("ação"), 4);
+	{
+		/* bytes that are no character as U+FFFD, the rest (and a U+FFFD written) as it was */
+		char *v = wutf8_valid("a\xff" "b\xc3" "c\xc3\xa7\xef\xbf\xbd\xed\xa0\x80");
+
+		CHECK_STR(v, "a\xef\xbf\xbd" "b\xef\xbf\xbd" "c\xc3\xa7\xef\xbf\xbd\xef\xbf\xbd");
+		wfree(v);
+	}
 	CHECK_INT(wutf8_decode("\xc3\xa7", 2, &cp), 2);
 	CHECK_INT(cp, 0xe7);
 	CHECK_INT(wutf8_encode(0x20ac, enc), 3);

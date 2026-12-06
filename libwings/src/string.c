@@ -349,6 +349,29 @@ int wutf8_prev(const char *s, size_t pos)
 	return (int)(pos - i);
 }
 
+char *wutf8_valid(const char *s)
+{
+	size_t len = strlen(s), i = 0, n = 0;
+	char *out = wmalloc(len * 3 + 1);	/* a bad byte (1) becomes U+FFFD (3) */
+
+	while (i < len) {
+		unsigned int cp;
+		int k = wutf8_decode(s + i, len - i, &cp);
+
+		if (k <= 0)
+			break;
+		if (cp == 0xFFFD && !((unsigned char)s[i] == 0xEF && k == 3)) {
+			n += (size_t)wutf8_encode(0xFFFD, out + n);	/* not the character itself: a bad sequence */
+		} else {
+			memcpy(out + n, s + i, (size_t)k);
+			n += (size_t)k;
+		}
+		i += (size_t)k;
+	}
+	out[n] = 0;
+	return out;
+}
+
 size_t wutf8_length(const char *s)
 {
 	size_t n = 0, len = strlen(s), i = 0;

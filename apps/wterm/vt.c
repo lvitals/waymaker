@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "vt.h"
+#include "sixel.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -15,12 +16,15 @@
 #define MAX_PARAMS 32
 #define OSC_START 4096
 #define MAX_DCS 4096	/* the requests answered are short; longer ones are dropped */
-/* DA1: a VT220 (62) with ANSI colors (22) */
-#define DA1 "\033[?62;22c"
+/* DA1: a VT220 (62) with sixels (4) and ANSI colors (22) */
+#define DA1 "\033[?62;4;22c"
 #define SB_START 1024	/* the first room of an unlimited scrollback, doubled as it fills */
 #define MAX_OSC (1u << 20)	/* the clipboard's base64: some 768 KiB of text */
 #define KEY_STACK 8
 #define TITLE_STACK 10	/* as xterm */
+#define MAX_IMAGES 65535	/* a cell keeps 16 bits */
+#define MAX_IMAGE_BYTES ((size_t)256 << 20)	/* the pixels of every picture together */
+#define MAX_SIXEL 4096	/* pixels, each side */
 #define MAX_LINKS 65535	/* a cell keeps 16 bits */
 #define LINK_BUCKETS 1024	/* the kitty keyboard protocol: the flags kept for each screen */
 
@@ -32,6 +36,8 @@ enum {
 	ST_OSC,
 	ST_DCS,		/* DCS: kept up to ST, then answered (DECRQSS, XTGETTCAP) */
 	ST_DCS_ESC,
+	ST_SIXEL,	/* DCS ... q: a sixel image, decoded as it comes */
+	ST_SIXEL_ESC,
 	ST_STRING,	/* SOS, PM, APC: ignored up to ST */
 	ST_STRING_ESC,
 	ST_OSC_ESC
@@ -110,6 +116,17 @@ struct VT {
 	int utf8Left;
 	uint32_t lastChar;
 	char *title;
+	/* the pictures the cells show: images[i - 1] is picture i */
+	struct VTImage {
+		uint32_t *pixels;	/* NULL: a free slot */
+		int width, height, cellWidth, cellHeight;
+		unsigned serial;	/* the order they came in */
+		int mark;
+	} *images;
+	int nImages, capImages;
+	size_t imageBytes;
+	unsigned imageSerial;
+	SixelDecoder *sixel;
 	char *cwd;	/* OSC 7 */
 	uint16_t shellMarks;	/* OSC 133 marks for the next cell written */
 	char *titles[TITLE_STACK];	/* CSI 22 t pushed them, CSI 23 t brings them back */
@@ -153,6 +170,7 @@ static void blankCells(VTCell *c, int n, uint32_t bg)
 		c[i].bg = bg;
 		c[i].attr = 0;
 		c[i].link = 0;
+		c[i].image = 0;
 		c[i].comb = 0;
 	}
 }
@@ -402,6 +420,10 @@ void vt_free(VT *vt)
 	free(vt->tabs);
 	free(vt->osc);
 	free(vt->title);
+	for (i = 0; i < vt->nImages; i++)
+		free(vt->images[i].pixels);
+	free(vt->images);
+	sixel_free(vt->sixel);
 	free(vt->cwd);
 	for (i = 0; i < vt->nTitles; i++)
 		free(vt->titles[i]);
@@ -472,8 +494,8 @@ static int lineUsed(const VTLine *l, int n)
 	if (n > l->width)
 		n = l->width;
 	for (i = n - 1; i >= 0; i--)
-		if (l->cells[i].ch || l->cells[i].attr || l->cells[i].bg != VT_DEFAULT_BG)
-			return i + 1;
+		if (l->cells[i].ch || l->cells[i].attr || l->cells[i].bg != VT_DEFAULT_BG || l->cells[i].image)
+			return i + 1;	/* a part of a picture is as text */
 	return 0;
 }
 
@@ -948,6 +970,7 @@ static void eraseCells(VT *vt, int y, int x0, int x1)
 		l->cells[x].bg = vt->bg;
 		l->cells[x].attr = 0;
 		l->cells[x].link = 0;
+		l->cells[x].image = 0;
 		l->cells[x].comb = 0;
 	}
 	/* half of a wide character left at the edges */
@@ -1033,6 +1056,7 @@ static void putChar(VT *vt, uint32_t c)
 	l->cells[vt->x].attr = (uint16_t)(vt->attr | vt->shellMarks | (w == 2 ? VT_WIDE : 0));
 	vt->shellMarks = 0;
 	l->cells[vt->x].link = (uint16_t)vt->link;
+	l->cells[vt->x].image = 0;
 	l->cells[vt->x].comb = 0;
 	if (w == 2) {
 		l->cells[vt->x + 1].ch = 0;
@@ -1041,6 +1065,7 @@ static void putChar(VT *vt, uint32_t c)
 		l->cells[vt->x + 1].bg = vt->bg;
 		l->cells[vt->x + 1].attr = (uint16_t)(vt->attr | VT_WIDE_CONT);
 		l->cells[vt->x + 1].link = (uint16_t)vt->link;
+		l->cells[vt->x + 1].image = 0;
 		l->cells[vt->x + 1].comb = 0;
 	}
 	l->dirty = 1;
@@ -1381,12 +1406,73 @@ static void keyProtocol(VT *vt)
 	}
 }
 
+/*
+ * XTSMGRAPHICS, CSI ? item ; action ; value S: read (1) or the most
+ * there may be (4) of the color registers (item 1) and of a sixel's size
+ * (item 2): the answer CSI ? item ; 0 ; values S; anything else 3 (fails)
+ */
+static void cellPixels(VT *vt, int *cw, int *ch);
+
+static void graphicsAttributes(VT *vt)
+{
+	int item = param(vt, 0, 0), action = param(vt, 1, 0);
+	char buf[64];
+
+	if (item == 1 && (action == 1 || action == 4)) {
+		snprintf(buf, sizeof(buf), "\033[?1;0;%dS", 1024);
+	} else if (item == 2 && (action == 1 || action == 4)) {
+		int cw, ch, w, h;
+
+		cellPixels(vt, &cw, &ch);
+		w = action == 4 ? MAX_SIXEL : vt->cols * cw;
+		h = action == 4 ? MAX_SIXEL : vt->rows * ch;
+		snprintf(buf, sizeof(buf), "\033[?2;0;%d;%dS", w < MAX_SIXEL ? w : MAX_SIXEL, h < MAX_SIXEL ? h : MAX_SIXEL);
+	} else {
+		snprintf(buf, sizeof(buf), "\033[?%d;%dS", item, item == 1 || item == 2 ? 3 : 1);
+	}
+	reply(vt, buf);
+}
+
+/*
+ * A program's text as the window and the session may take it: valid
+ * UTF-8 (what is not, the bytes of a picture sent by cat, as U+FFFD), its
+ * control characters left out. A new string.
+ */
+static char *cleanText(const char *str)
+{
+	const unsigned char *s = (const unsigned char *)str;
+	char *out = xmalloc(strlen(str) * 3 + 1), *d = out;
+
+	while (*s) {
+		int n = *s < 0x80 ? 1 : (*s & 0xe0) == 0xc0 ? 2 : (*s & 0xf0) == 0xe0 ? 3 : (*s & 0xf8) == 0xf0 ? 4 : 0;
+		uint32_t cp = n == 1 ? *s : n == 2 ? (*s & 0x1fu) : n == 3 ? (*s & 0x0fu) : (*s & 0x07u);
+		int k;
+
+		for (k = 1; k < n && (s[k] & 0xc0) == 0x80; k++)
+			cp = cp << 6 | (s[k] & 0x3fu);
+		if (n == 0 || k < n || (n == 2 && cp < 0x80) || (n == 3 && cp < 0x800) || (n == 4 && cp < 0x10000) ||
+		    cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
+			memcpy(d, "\xef\xbf\xbd", 3);	/* U+FFFD for the bytes that are no character */
+			d += 3;
+			s += k > 1 ? k : 1;
+			continue;
+		}
+		if (cp >= 0x20 && cp != 0x7f && !(cp >= 0x80 && cp < 0xa0)) {
+			memcpy(d, s, (size_t)n);
+			d += n;
+		}
+		s += n;
+	}
+	*d = 0;
+	return out;
+}
+
 static void setTitle(VT *vt, const char *s)
 {
 	free(vt->title);
-	vt->title = xstrdup(s);
+	vt->title = cleanText(s);
 	if (vt->cb.title)
-		vt->cb.title(vt->cb.data, s);
+		vt->cb.title(vt->cb.data, vt->title);
 }
 
 /*
@@ -1573,7 +1659,12 @@ static void csiDispatch(VT *vt, char final)
 		memmove(&l->cells[vt->x], &l->cells[vt->x + n], sizeof(VTCell) * (size_t)(vt->cols - vt->x - n));
 		eraseCells(vt, vt->y, vt->cols - n, vt->cols);
 		break;
-	case 'S': scrollUp(vt, vt->top, vt->bottom, n); break;
+	case 'S':
+		if (vt->priv == '?')
+			graphicsAttributes(vt);
+		else if (vt->priv == 0)
+			scrollUp(vt, vt->top, vt->bottom, n);
+		break;
 	case 'T':
 		if (vt->priv == 0)
 			scrollDown(vt, vt->top, vt->bottom, n);
@@ -2024,13 +2115,21 @@ static void oscNotify(VT *vt, int code, char *s)
 			p++;
 		if (p > s && (*p == ';' || *p == 0))
 			return;	/* 9;4;state;progress and the like: not a message */
-		vt->cb.notify(vt->cb.data, NULL, s);
+		body = cleanText(s);
+		vt->cb.notify(vt->cb.data, NULL, body);
+		free(body);
 	} else if (strncmp(s, "notify;", 7) == 0) {
 		s += 7;
+		char *title, *text;
+
 		body = strchr(s, ';');
 		if (body)
 			*body++ = 0;
-		vt->cb.notify(vt->cb.data, s, body ? body : "");
+		title = cleanText(s);
+		text = cleanText(body ? body : "");
+		vt->cb.notify(vt->cb.data, title, text);
+		free(title);
+		free(text);
 	}
 }
 
@@ -2173,6 +2272,7 @@ static void escInterDispatch(VT *vt, unsigned char c)
 					cell->bg = VT_DEFAULT_BG;
 					cell->attr = 0;
 					cell->link = 0;
+					cell->image = 0;
 					cell->comb = 0;
 				}
 			vt_mark_all_dirty(vt);
@@ -2251,6 +2351,230 @@ static void ground(VT *vt, unsigned char c)
 	} else {
 		putChar(vt, 0xfffd);
 	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Pictures (sixel)                                                   */
+/* ------------------------------------------------------------------ */
+
+const uint32_t *vt_image(VT *vt, unsigned image, int *width, int *height, int *cellWidth, int *cellHeight)
+{
+	struct VTImage *im;
+
+	if (image == 0 || image > (unsigned)vt->nImages || vt->images[image - 1].pixels == NULL)
+		return NULL;
+	im = &vt->images[image - 1];
+	*width = im->width;
+	*height = im->height;
+	*cellWidth = im->cellWidth;
+	*cellHeight = im->cellHeight;
+	return im->pixels;
+}
+
+/* every line, the screens' and the scrollback's */
+static void eachLine(VT *vt, void (*fn)(VT *, VTLine *, void *), void *data)
+{
+	int i;
+
+	for (i = 0; i < vt->rows; i++) {
+		fn(vt, &vt->mainScreen[i], data);
+		fn(vt, &vt->altScreen[i], data);
+	}
+	for (i = 0; i < vt->sbCount; i++)
+		fn(vt, &vt->sb[(vt->sbHead + i) % vt->sbCap], data);
+}
+
+static void markImages(VT *vt, VTLine *l, void *data)
+{
+	int x;
+
+	(void)data;
+	for (x = 0; l->cells && x < l->width; x++)
+		if (l->cells[x].image)
+			vt->images[l->cells[x].image - 1].mark = 1;
+}
+
+/* the cells that showed a picture dropped show none */
+static void unlinkImage(VT *vt, VTLine *l, void *data)
+{
+	unsigned id = *(unsigned *)data;
+	int x;
+
+	(void)vt;
+	for (x = 0; l->cells && x < l->width; x++)
+		if (l->cells[x].image == id) {
+			l->cells[x].image = 0;
+			l->dirty = 1;
+		}
+}
+
+static void dropImage(VT *vt, int i)
+{
+	vt->imageBytes -= sizeof(uint32_t) * (size_t)vt->images[i].width * (size_t)vt->images[i].height;
+	free(vt->images[i].pixels);
+	vt->images[i].pixels = NULL;
+}
+
+/* the pictures no cell shows any more dropped; True: some were */
+static int collectImages(VT *vt)
+{
+	int i, freed = 0;
+
+	for (i = 0; i < vt->nImages; i++)
+		vt->images[i].mark = 0;
+	eachLine(vt, markImages, NULL);
+	for (i = 0; i < vt->nImages; i++)
+		if (vt->images[i].pixels && !vt->images[i].mark) {
+			dropImage(vt, i);
+			freed = 1;
+		}
+	return freed;
+}
+
+/* the oldest picture dropped, the cells that show it emptied; False: none */
+static int dropOldestImage(VT *vt)
+{
+	int i, oldest = -1;
+	unsigned id;
+
+	for (i = 0; i < vt->nImages; i++)
+		if (vt->images[i].pixels && (oldest < 0 || vt->images[i].serial < vt->images[oldest].serial))
+			oldest = i;
+	if (oldest < 0)
+		return 0;
+	id = (unsigned)oldest + 1;
+	eachLine(vt, unlinkImage, &id);
+	dropImage(vt, oldest);
+	return 1;
+}
+
+/* a picture kept (pixels taken): its number, 0 when there is no room (pixels freed) */
+static unsigned addImage(VT *vt, uint32_t *pixels, int width, int height, int cellWidth, int cellHeight)
+{
+	size_t bytes = sizeof(uint32_t) * (size_t)width * (size_t)height;
+	int i;
+
+	if (bytes > MAX_IMAGE_BYTES) {
+		free(pixels);
+		return 0;
+	}
+	if (vt->imageBytes + bytes > MAX_IMAGE_BYTES)
+		collectImages(vt);
+	while (vt->imageBytes + bytes > MAX_IMAGE_BYTES && dropOldestImage(vt))
+		;
+	for (i = 0; i < vt->nImages && vt->images[i].pixels; i++)
+		;
+	if (i == vt->nImages && vt->nImages == MAX_IMAGES && collectImages(vt))
+		for (i = 0; i < vt->nImages && vt->images[i].pixels; i++)
+			;
+	if (i == vt->nImages) {
+		if (vt->nImages == MAX_IMAGES) {
+			free(pixels);
+			return 0;
+		}
+		if (vt->nImages == vt->capImages) {
+			int cap = vt->capImages ? vt->capImages * 2 : 16;
+			struct VTImage *n = realloc(vt->images, sizeof(*n) * (size_t)cap);
+
+			if (n == NULL) {
+				free(pixels);
+				return 0;
+			}
+			vt->images = n;
+			vt->capImages = cap;
+		}
+		vt->nImages++;
+	}
+	vt->images[i].pixels = pixels;
+	vt->images[i].width = width;
+	vt->images[i].height = height;
+	vt->images[i].cellWidth = cellWidth;
+	vt->images[i].cellHeight = cellHeight;
+	vt->images[i].serial = ++vt->imageSerial;
+	vt->images[i].mark = 0;
+	vt->imageBytes += bytes;
+	return (unsigned)i + 1;
+}
+
+/* the size of a cell in pixels, as the view tells it */
+static void cellPixels(VT *vt, int *cw, int *ch)
+{
+	int w = 0, h = 0;
+
+	*cw = *ch = 0;
+	if (vt->cb.pixelSize)
+		vt->cb.pixelSize(vt->cb.data, &w, &h, cw, ch);
+	if (*cw < 1 || *ch < 1) {
+		*cw = 10;
+		*ch = 20;
+	}
+}
+
+/*
+ * The picture at the cursor, its cells holding it (the text under them
+ * erased), from the cursor's column; the cursor on the row after it,
+ * scrolled as text is
+ */
+static void placeImage(VT *vt, uint32_t *pixels, int width, int height)
+{
+	int cw, ch, cols, rows, r, c, x0 = vt->x;
+	unsigned id;
+
+	cellPixels(vt, &cw, &ch);
+	id = addImage(vt, pixels, width, height, cw, ch);
+	if (id == 0)
+		return;
+	cols = (width + cw - 1) / cw;
+	rows = (height + ch - 1) / ch;
+	vt->wrapNext = 0;
+	for (r = 0; r < rows; r++) {
+		VTLine *l;
+
+		if (r > 0)
+			lineFeed(vt);
+		l = L(vt, vt->y);
+		for (c = 0; c < cols && x0 + c < vt->cols; c++) {
+			VTCell *cell = &l->cells[x0 + c];
+
+			blankCells(cell, 1, VT_DEFAULT_BG);
+			cell->image = (uint16_t)id;
+			cell->tile = (uint32_t)r << 16 | (uint32_t)c;
+		}
+		l->dirty = 1;
+	}
+	lineFeed(vt);
+	vt->x = x0;
+}
+
+/* DCS P1 ; P2 ; P3 q: P2 1 leaves the pixels not drawn transparent, else the background */
+static void startSixel(VT *vt)
+{
+	int p[3] = { 0, 0, 0 }, n = 0;
+	unsigned short rgb[3] = { 0, 0, 0 };
+	uint32_t background = 0xff000000u;
+	const char *s;
+
+	for (s = vt->dcs; *s && *s != 'q' && n < 3; s++) {
+		if (*s == ';')
+			n++;
+		else if (*s >= '0' && *s <= '9')
+			p[n] = p[n] * 10 + (*s - '0');
+	}
+	if (p[1] != 1 && vt->cb.getColor && vt->cb.getColor(vt->cb.data, VT_COLOR_BG, 0, rgb))
+		background = 0xff000000u | (uint32_t)(rgb[0] >> 8) << 16 | (uint32_t)(rgb[1] >> 8) << 8 | (rgb[2] >> 8);
+	sixel_free(vt->sixel);
+	vt->sixel = sixel_new(p[1] == 1, background, MAX_SIXEL, MAX_SIXEL);
+	vt->state = vt->sixel ? ST_SIXEL : ST_GROUND;
+}
+
+static void finishSixel(VT *vt)
+{
+	int w, h;
+	uint32_t *pixels = sixel_finish(vt->sixel, &w, &h);
+
+	vt->sixel = NULL;
+	if (pixels)
+		placeImage(vt, pixels, w, h);
 }
 
 /* ------------------------------------------------------------------ */
@@ -2421,7 +2745,33 @@ void vt_write(VT *vt, const char *data, size_t len)
 			}
 			continue;
 		}
+		if (vt->state == ST_SIXEL) {
+			if (c == 27) {
+				vt->state = ST_SIXEL_ESC;
+			} else if (c == 24 || c == 26) {	/* CAN, SUB: dropped */
+				sixel_free(vt->sixel);
+				vt->sixel = NULL;
+				vt->state = ST_GROUND;
+			} else {
+				sixel_put(vt->sixel, c);
+			}
+			continue;
+		}
+		if (vt->state == ST_SIXEL_ESC) {
+			finishSixel(vt);
+			vt->state = ST_GROUND;
+			if (c != '\\') {
+				vt->state = ST_ESC;
+				escDispatch(vt, c);
+			}
+			continue;
+		}
 		if (vt->state == ST_DCS) {
+			if (c == 'q' && strspn(vt->dcs, "0123456789;") == vt->dcsLen) {
+				vt->dcs[vt->dcsLen] = 0;	/* DCS P1 ; P2 ; P3 q: a sixel image follows */
+				startSixel(vt);
+				continue;
+			}
 			if (c == 27) {
 				vt->state = ST_DCS_ESC;
 			} else if (c == 24 || c == 26) {

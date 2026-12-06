@@ -55,6 +55,8 @@ typedef struct {
 	uint16_t link;	/* OSC 8: the link the cell is part of (vt_link_uri); 0 = none */
 	uint32_t comb;	/* a combining mark drawn over ch; 0 = none */
 	uint32_t ul;	/* the underline's color (SGR 58); VT_DEFAULT_FG: the text's */
+	uint32_t tile;	/* with image: the part of it the cell shows, row << 16 | column (in cells) */
+	uint16_t image;	/* a picture (sixel) over the cell (vt_image); 0 = none */
 } VTCell;
 
 typedef struct {
@@ -151,6 +153,14 @@ const char *vt_title(VT *vt);
  * ftp, mailto and local file addresses are kept.
  */
 const char *vt_link_uri(VT *vt, unsigned link);
+/*
+ * A picture the cells show (VTCell.image): premultiplied ARGB, width x
+ * height, drawn when cells were cellWidth x cellHeight pixels; NULL for
+ * none (or one dropped: the pictures take some 256 MiB at most, those no
+ * cell shows going first, then the oldest).
+ */
+const uint32_t *vt_image(VT *vt, unsigned image, int *width, int *height, int *cellWidth, int *cellHeight);
+
 /* OSC 7: the folder the shell said it is in (a local file:// address, decoded); NULL: not said */
 const char *vt_cwd(VT *vt);
 

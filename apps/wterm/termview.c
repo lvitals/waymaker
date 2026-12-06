@@ -686,6 +686,24 @@ static void paintUnderline(TermView *tv, WMPainter *p, WMColor *c, int style, in
 	}
 }
 
+/* the part of a picture a cell shows, at the size cells have now */
+static void paintImageTile(TermView *tv, WMPainter *p, VTCell *cell, int x, int y)
+{
+	int w, h, cw, ch, tx = (int)(cell->tile & 0xffff), ty = (int)(cell->tile >> 16), sx, sy, sw, sh;
+	const uint32_t *px = vt_image(tv->vt, cell->image, &w, &h, &cw, &ch);
+
+	if (px == NULL)
+		return;
+	sx = tx * cw;
+	sy = ty * ch;
+	if (sx >= w || sy >= h)
+		return;
+	sw = w - sx < cw ? w - sx : cw;
+	sh = h - sy < ch ? h - sy : ch;
+	WMPaintScaledARGB(p, px + (size_t)sy * (size_t)w + (size_t)sx, (unsigned)sw, (unsigned)sh, (unsigned)w, x, y,
+			  (unsigned)((sw * tv->cw + cw - 1) / cw), (unsigned)((sh * tv->ch + ch - 1) / ch));
+}
+
 static void paintCell(TermView *tv, WMPainter *p, VTCell *cell, int row, int col, int x, int y,
 		      Bool isCursor)
 {
@@ -729,6 +747,8 @@ static void paintCell(TermView *tv, WMPainter *p, VTCell *cell, int row, int col
 			fgc = tv->bg;
 	}
 	WMPaintFillRect(p, bgc, x, y, (unsigned)(tv->cw * width), (unsigned)tv->ch);
+	if (cell->image)
+		paintImageTile(tv, p, cell, x, y);
 	if (cell->ch && cell->ch != ' ' && !hidden) {
 		if (!paintBoxChar(tv, p, fgc, cell->ch, x, y)) {
 			char buf[8];
@@ -861,7 +881,7 @@ static void paintText(WMView *view, WMPainter *p, void *data)
 			continue;
 		}
 		for (c = 0; c < cols; c++) {
-			VTCell blank = { 0, VT_DEFAULT_FG, VT_DEFAULT_BG, 0, 0, 0, VT_DEFAULT_FG };
+			VTCell blank = { 0, VT_DEFAULT_FG, VT_DEFAULT_BG, 0, 0, 0, VT_DEFAULT_FG, 0, 0 };
 			VTCell *cell = c < l->width ? &l->cells[c] : &blank;
 
 			if (cell->attr & VT_WIDE_CONT)

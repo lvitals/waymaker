@@ -748,6 +748,50 @@ void WMPaintARGB(WMPainter *p, const uint32_t *pixels, unsigned width, unsigned 
 	}
 }
 
+void WMPaintScaledARGB(WMPainter *p, const uint32_t *pixels, unsigned width, unsigned height, unsigned stride,
+		       int x, int y, unsigned dstWidth, unsigned dstHeight)
+{
+	int x0, y0, x1, y1, dx0, dy0, dx1, dy1, i, j;
+	WMRect r;
+
+	if (pixels == NULL || width == 0 || height == 0 || dstWidth == 0 || dstHeight == 0)
+		return;
+	r = intersect(p->clip, wmkrect(x + p->ox, y + p->oy, dstWidth, dstHeight));
+	if (r.size.width == 0 || r.size.height == 0)
+		return;
+	deviceRect(p, r, &x0, &y0, &x1, &y1);
+	dx0 = W_PainterDevice(p, x + p->ox);
+	dy0 = W_PainterDevice(p, y + p->oy);
+	dx1 = W_PainterDevice(p, x + p->ox + (int)dstWidth);
+	dy1 = W_PainterDevice(p, y + p->oy + (int)dstHeight);
+	if (dx1 <= dx0 || dy1 <= dy0)
+		return;
+	for (j = y0; j < y1; j++) {
+		long srcY = (long)(j - dy0) * (long)height / (dy1 - dy0);
+		uint32_t *d = p->pixels + (size_t)j * p->stride;
+		const uint32_t *s;
+
+		if (srcY >= (long)height)
+			srcY = (long)height - 1;
+		s = pixels + (size_t)srcY * stride;
+		for (i = x0; i < x1; i++) {
+			long srcX = (long)(i - dx0) * (long)width / (dx1 - dx0);
+			uint32_t v;
+
+			if (srcX >= (long)width)
+				srcX = (long)width - 1;
+			v = s[srcX];
+			if (p->opacity < 255) {
+				unsigned o = p->opacity;
+
+				v = ((((v >> 24) * o / 255) << 24)) | ((((v >> 16) & 0xff) * o / 255) << 16) |
+				    ((((v >> 8) & 0xff) * o / 255) << 8) | ((v & 0xff) * o / 255);
+			}
+			d[i] = blendOver(d[i], v);
+		}
+	}
+}
+
 double WMPainterDeviceScale(WMPainter *p)
 {
 	return p->scale;

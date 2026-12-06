@@ -341,7 +341,7 @@ static void testReplies(void)
 	CHECK_STR(answer, "\033[3;4R");
 	answer[0] = 0;
 	feed(vt, "\033[c");
-	CHECK_STR(answer, "\033[?62;22c");
+	CHECK_STR(answer, "\033[?62;4;22c");
 	answer[0] = 0;
 	feed(vt, "\033]2;my title\007\033]0;other\033\\");
 	CHECK_STR(titleSeen, "other");
@@ -408,6 +408,10 @@ static void testWindowOps(void)
 
 	feed(vt, "\033]2;first\007\033[22;0t\033]2;second\007\033[22t\033]2;third\007");
 	CHECK_STR(vt_title(vt), "third");
+	/* the bytes of a picture (cat of a JPEG): valid UTF-8, no controls, for the window and the session */
+	feed(vt, "\033]2;a\xff\xc3" "b\x01" "c\xc3\xa7\xed\xa0\x80\007");
+	CHECK_STR(vt_title(vt), "a\xef\xbf\xbd\xef\xbf\xbd" "bc\xc3\xa7\xef\xbf\xbd");
+	feed(vt, "\033]2;third\007");
 	feed(vt, "\033[23;0t");
 	CHECK_STR(vt_title(vt), "second");
 	CHECK_STR(titleSeen, "second");
@@ -462,6 +466,66 @@ static void testShellIntegration(void)
 	CHECK_STR(notified, "");
 	feed(vt, "\033]777;notify;Build;finished\033\\");
 	CHECK_STR(notified, "Build|finished");
+	vt_free(vt);
+}
+
+/* sixel: colors (RGB, HLS), repeats, the size given, transparency; held by cells, gone under text */
+static void testSixel(void)
+{
+	VT *vt = make(10, 5);	/* cells of 9 x 17 pixels (onPixelSize) */
+	const uint32_t *px;
+	int w, h, cw, ch;
+	VTCell *c;
+
+	/* red, 4 x 12 (two bands of 6): one cell; the cursor on the row after it */
+	feed(vt, "ab\r\n\033Pq#1;2;100;0;0#1~~~~-~~~~\033\\");
+	c = vt_line(vt, 1)->cells;
+	CHECK(c[0].image != 0);
+	CHECK_INT(c[0].tile, 0);
+	CHECK_INT(c[1].image, 0);
+	px = vt_image(vt, c[0].image, &w, &h, &cw, &ch);
+	CHECK(px != NULL);
+	CHECK_INT(w, 4);
+	CHECK_INT(h, 12);
+	CHECK_INT(cw, 9);
+	CHECK_INT(ch, 17);
+	CHECK_INT(px ? px[0] : 0, 0xffff0000);
+	CHECK_INT(px ? px[11 * 4 + 3] : 0, 0xffff0000);
+	{
+		int x, y, vis;
+
+		vt_cursor(vt, &x, &y, &vis);
+		CHECK_INT(y, 2);
+		CHECK_INT(x, 0);
+	}
+	/* 20 x 40 given ("), green by HLS (hue 240), a run of 10 (!): 3 x 3 cells from column 2 */
+	feed(vt, "\033[1;3H\033P0;1;0q\"1;1;20;40#2;1;240;50;100#2!10~\033\\");
+	c = vt_line(vt, 0)->cells;
+	CHECK(c[2].image != 0);
+	CHECK_INT(c[4].tile, 2);
+	CHECK_INT(vt_line(vt, 2)->cells[3].tile, 2 << 16 | 1);
+	px = vt_image(vt, c[2].image, &w, &h, &cw, &ch);
+	CHECK_INT(w, 20);
+	CHECK_INT(h, 40);
+	CHECK_INT(px ? px[0] : 0, 0xff00ff00);
+	CHECK_INT(px ? px[10] : 1, 0);	/* not drawn, P2 = 1: transparent */
+	CHECK_STR(row(vt, 0), "ab");	/* the text before it kept */
+	/* text written over a cell: its part of the picture gone */
+	feed(vt, "\033[1;3Hx");
+	CHECK_INT(vt_line(vt, 0)->cells[2].image, 0);
+	CHECK(vt_line(vt, 0)->cells[3].image != 0);
+	/* the width changed (a zoom): the rows joined and cut again keep their pictures */
+	vt_resize(vt, 9, 5);
+	CHECK(vt_line(vt, 0)->cells[3].image != 0);
+	CHECK(vt_line(vt, 2)->cells[3].image != 0);
+	vt_resize(vt, 10, 5);
+	/* cancelled by CAN: nothing */
+	feed(vt, "\033[5;1H\033Pq#1~~\030z");
+	CHECK_INT(vt_line(vt, 4)->cells[0].image, 0);
+	CHECK_STR(row(vt, 4), "z");
+	answer[0] = 0;
+	feed(vt, "\033[?1;1;0S\033[?2;1;0S\033[?3;1;0S");
+	CHECK_STR(answer, "\033[?1;0;1024S\033[?2;0;90;85S\033[?3;1S");
 	vt_free(vt);
 }
 
@@ -785,6 +849,7 @@ int main(void)
 	RUN(testCapabilities);
 	RUN(testWindowOps);
 	RUN(testShellIntegration);
+	RUN(testSixel);
 	RUN(testClipboard);
 	RUN(testCharsetsAndWide);
 	RUN(testResize);

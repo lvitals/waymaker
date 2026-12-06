@@ -737,7 +737,8 @@ void W_SetViewTitle(W_View *top, const char *title)
 	if (top->surface == NULL)
 		return;
 	wfree(top->surface->title);
-	top->surface->title = title ? wstrdup(title) : NULL;
+	/* the compositor takes only valid UTF-8: a program's title may be anything (a terminal's) */
+	top->surface->title = title ? wutf8_valid(title) : NULL;
 	if (top->screen->backend->ops->updateSurfaceInfo)
 		top->screen->backend->ops->updateSurfaceInfo(top->screen->backend, top->surface);
 }
