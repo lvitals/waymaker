@@ -34,6 +34,11 @@ void face_clipboard(const char *s, size_t n)
 	clips++;
 }
 
+int face_paste(void)
+{
+	return 0;	/* the editor's own clipboard */
+}
+
 void face_settings(void)
 {
 	settings_read++;
@@ -204,6 +209,17 @@ static void testLines(void)
 	CHECK(sel_end() == 1);
 	text_do(T_SELECTLINE);
 	CHECK(sel_begin() == 0 && sel_end() == 2);
+	/* another program's text: at the cursor, not as a line, CR LF as LF,
+	   and not given back to the desktop */
+	fresh("ab\n");
+	text_do(T_RIGHT);
+	{
+		int before = clips;
+
+		text_paste_clipboard("x\r\ny\rz", 6);
+		CHECK_TEXT("ax\ny\nzb\n");
+		CHECK(clips == before && !clip_line);
+	}
 }
 
 static void testCursors(void)

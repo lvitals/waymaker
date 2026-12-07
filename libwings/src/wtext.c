@@ -1471,6 +1471,22 @@ static void handleKey(Text *tPtr, WMEvent *ev)
 		break;
 	}
 
+	/* the clipboard's other keys: Ctrl+Insert copies, Shift+Insert pastes, Shift+Delete cuts */
+	if (ev->keysym == WK_Insert && ctrl != shift) {
+		if (ctrl)
+			copySelection(tPtr);
+		else if (tPtr->flags.editable)
+			paste(tPtr, WMSelectionClipboard);
+		return;
+	}
+	if ((ev->keysym == WK_Delete || ev->keysym == WK_KP_Delete) && shift && !ctrl && tPtr->flags.editable &&
+	    selStart(tPtr) != selEnd(tPtr)) {
+		copySelection(tPtr);
+		deleteSelection(tPtr);
+		contentChanged(tPtr);
+		return;
+	}
+
 	if (ctrl) {
 		switch (ev->keysym) {
 		case 'a':

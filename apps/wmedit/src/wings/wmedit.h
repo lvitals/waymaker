@@ -72,6 +72,7 @@ WMMenu *statusbar_indent_menu(void);	/* Tabs, Spaces and the widths */
 WMWidget *tabs_create(WMBox *parent);
 void tabs_update(void);		/* the documents opened, closed, changed */
 WMTabBar *tabs_bar(void);
+WMMenu *tabs_menu(void);		/* a tab's, the right button's (NULL: not made yet) */
 
 /* findbar.c: Find and Replace */
 WMWidget *findbar_create(WMWidget *parent);
@@ -131,6 +132,8 @@ Bool sidebar_tools_shown(void);
 WMTextField *sidebar_search(void);
 WMMenu *sidebar_menu(void);
 int sidebar_row_of(const char *path);	/* -1: not shown */
+const char *sidebar_root(void);	/* the project's folder, "" when none */
+void sidebar_reveal(void);	/* the active document's file chosen in the tree */
 WMInputPanel *sidebar_input(void);	/* the panel asking (a name), NULL: none */
 WMAlertPanel *sidebar_alert(void);	/* the panel asking (the Trash), NULL: none */
 

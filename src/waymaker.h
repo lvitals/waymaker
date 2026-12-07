@@ -683,6 +683,8 @@ struct wlr_data_source;
 void selection_read_text(struct wm_server *server, void (*done)(const char *text, void *data), void *data);
 void selection_read_uris(struct wm_server *server, struct wlr_data_source *source,
 			 void (*done)(const char *text, void *data), void *data);
+void selection_set(struct wm_server *server, struct wlr_data_source *source, uint32_t serial);
+bool selection_keep(struct wm_server *server, const char *mime, unsigned char *data, size_t size);
 
 void winmenu_init(struct wm_server *server);
 struct W_Font;

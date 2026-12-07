@@ -736,3 +736,24 @@ msgstr "SOBR"
 
 msgid "No encoding matches"
 msgstr "Ninguna codificación coincide"
+
+msgid "Close Others"
+msgstr "Cerrar las demás"
+
+msgid "Close to the Right"
+msgstr "Cerrar a la derecha"
+
+msgid "Close Saved"
+msgstr "Cerrar las guardadas"
+
+msgid "Close All"
+msgstr "Cerrar todas"
+
+msgid "Copy File Name"
+msgstr "Copiar nombre del archivo"
+
+msgid "Reveal in Explorer"
+msgstr "Mostrar en el Explorador"
+
+msgid "Open Containing Folder"
+msgstr "Abrir la carpeta contenedora"

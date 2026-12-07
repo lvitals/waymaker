@@ -736,3 +736,24 @@ msgstr "上書"
 
 msgid "No encoding matches"
 msgstr "一致するエンコーディングはありません"
+
+msgid "Close Others"
+msgstr "他を閉じる"
+
+msgid "Close to the Right"
+msgstr "右側を閉じる"
+
+msgid "Close Saved"
+msgstr "保存済みを閉じる"
+
+msgid "Close All"
+msgstr "すべて閉じる"
+
+msgid "Copy File Name"
+msgstr "ファイル名をコピー"
+
+msgid "Reveal in Explorer"
+msgstr "エクスプローラーで表示"
+
+msgid "Open Containing Folder"
+msgstr "含まれているフォルダーを開く"

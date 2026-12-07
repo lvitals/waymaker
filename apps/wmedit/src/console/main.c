@@ -24,6 +24,13 @@ face_clipboard(const char *s, size_t n)
 	ui_cliplen = n;
 }
 
+/* the terminal pastes the desktop's clipboard itself (bracketed paste) */
+int
+face_paste(void)
+{
+	return 0;
+}
+
 void
 face_settings(void)
 {

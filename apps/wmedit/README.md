@@ -60,6 +60,13 @@ wmed main.c                 # in the terminal
   (Ctrl+E), a side bar with the project's tree, what `.gitignore` leaves out
   dimmer, a search, and what is done to files (new, rename, cut, copy,
   paste, Trash, delete, properties).
+- The documents in tabs; the right button on one: Close, Close Others,
+  Close to the Right, Close Saved, Close All (those with changes asked one
+  by one), Copy Path, Copy Relative Path, Copy File Name, Reveal in
+  Explorer, Open Containing Folder.
+- The desktop's clipboard: Ctrl+C, Ctrl+X, Ctrl+V (also with Shift, as in
+  a terminal, and Ctrl+Insert, Shift+Delete, Shift+Insert) paste what any
+  program copied; the middle button pastes the primary selection.
 - Encodings: UTF-8 (with or without BOM), UTF-16, the 8-bit code pages;
   reopen in one, or convert to one.
 - Zoom of the whole window (Ctrl + - 0, Ctrl and the wheel).

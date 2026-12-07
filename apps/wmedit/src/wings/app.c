@@ -58,6 +58,29 @@ void face_clipboard(const char *s, size_t n)
 	WMCreateSelectionHandler(EVView(editor), WMSelectionClipboard, &clipboardProcs, NULL);
 }
 
+static void pasteClipboard(WMView *view, WMSelectionType sel, const char *mime, WMData *data, void *cdata)
+{
+	(void)view;
+	(void)sel;
+	(void)mime;
+	(void)cdata;
+	if (data == NULL || !docs)
+		return;	/* nothing on the clipboard, or no text */
+	text_paste_clipboard((const char *)WMDataBytes(data), WMGetDataLength(data));
+	cursor_visible();
+	app_update_now();
+}
+
+/* the editor's own clipboard when it is the desktop's (a whole line copied
+ * stays a line); else what the desktop's has, asked of its owner */
+int face_paste(void)
+{
+	if (WMGetSelectionOwnerView(scr, WMSelectionClipboard) == EVView(editor))
+		return 0;
+	WMRequestSelection(EVView(editor), WMSelectionClipboard, "text/plain;charset=utf-8", pasteClipboard, NULL);
+	return 1;
+}
+
 void face_settings(void)
 {
 	app_apply_settings();

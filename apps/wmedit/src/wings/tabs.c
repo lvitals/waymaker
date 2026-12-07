@@ -8,13 +8,16 @@
  * another one open has that name (as much as tells them apart), a dot
  * while it has unsaved changes, its whole path in a balloon while the
  * pointer rests on it (the home as ~).  A click on one shows it; its close button (or the middle button) closes it, asked
- * first when it has changes.  No document: no tabs.
+ * first when it has changes.  The right button: its menu (close it, the
+ * others, those at its right, the saved ones, all; its path copied; its
+ * folder shown).  No document: no tabs.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "wmedit.h"
 #include "../core/path.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +26,10 @@
 
 static WMTabBar *bar;
 static WMBox *pane;	/* the column it is in, over the text */
+static WMMenu *menu;	/* a tab's, the right button's */
+static struct doc *menuDoc;	/* the tab it was opened on */
+static WMArray *closing;	/* the documents still to close, one after another */
+static struct doc *kept;	/* shown again once they are */
 
 static Bool isOpen(const struct doc *d)
 {
@@ -99,12 +106,258 @@ static void closeAsked(WMTabBar *b, int index, void *data)
 	app_close(closed);
 }
 
+/* ------------------------------------------------------------------ */
+/* The menu of a tab                                                  */
+/* ------------------------------------------------------------------ */
+
+enum {
+	TM_CLOSE, TM_OTHERS, TM_RIGHT, TM_SAVED, TM_ALL,
+	TM_COPYPATH, TM_COPYREL, TM_COPYNAME,
+	TM_REVEAL, TM_FOLDER, TM_SEP = -1
+};
+
+static const struct {
+	int action;
+	const char *title, *keys, *icon;
+} menuItems[] = {
+	{ TM_CLOSE, N_("Close"), "Ctrl+W", "window-close" },
+	{ TM_OTHERS, N_("Close Others"), NULL, NULL },
+	{ TM_RIGHT, N_("Close to the Right"), NULL, NULL },
+	{ TM_SAVED, N_("Close Saved"), NULL, NULL },
+	{ TM_ALL, N_("Close All"), NULL, NULL },
+	{ TM_SEP, NULL, NULL, NULL },
+	{ TM_COPYPATH, N_("Copy Path"), NULL, "edit-copy" },
+	{ TM_COPYREL, N_("Copy Relative Path"), NULL, NULL },
+	{ TM_COPYNAME, N_("Copy File Name"), NULL, NULL },
+	{ TM_SEP, NULL, NULL, NULL },
+	{ TM_REVEAL, N_("Reveal in Explorer"), NULL, NULL },
+	{ TM_FOLDER, N_("Open Containing Folder"), NULL, "folder-open" },
+};
+
+/* the next document of the list closed (asked when it has changes); after
+ * the last the one kept shown again; a Cancel: nothing more */
+static void closeNext(void)
+{
+	while (closing && WMGetArrayItemCount(closing) > 0) {
+		struct doc *d = WMGetFromArray(closing, 0);
+
+		WMDeleteFromArray(closing, 0);
+		if (!isOpen(d))
+			continue;
+		if (d != D)
+			doc_activate(d);
+		app_update_now();
+		app_close(closeNext);
+		return;
+	}
+	if (kept && isOpen(kept) && kept != D)
+		doc_activate(kept);
+	kept = NULL;
+	app_update();
+}
+
+/* the tabs from..to (in their order) closed, but keep; savedOnly: those
+ * without changes */
+static void closeTabs(int from, int to, struct doc *keep, Bool savedOnly)
+{
+	int i;
+
+	if (closing == NULL)
+		closing = WMCreateArray(8);
+	WMEmptyArray(closing);
+	for (i = from; i <= to && i < WMGetTabBarItemCount(bar); i++) {
+		struct doc *d = WMGetTabBarItemData(bar, i);
+
+		if (d && d != keep && isOpen(d) && !(savedOnly && buf_dirty(DBUF(d))))
+			WMAddToArray(closing, d);
+	}
+	kept = keep ? keep : D;	/* what was shown stays, when it is not closed */
+	closeNext();
+}
+
+/* a path, relative to the project's folder when it is in it */
+static void copyText(const char *s)
+{
+	clip_set(s, (pos_t)strlen(s), 0);	/* the editor's and the desktop's */
+}
+
+static void copyRelative(const char *path)
+{
+	const char *root = sidebar_root(), *s = path;
+
+	if (root[0] && fs_within(path, root)) {
+		s = path + strlen(root);
+		while (issep(*s))
+			s++;
+		if (*s == 0)
+			s = ".";
+	}
+	copyText(s);
+}
+
+static void openFolder(const char *path)
+{
+	char dir[PATH_MAX_ + 2];
+	WMArray *paths = WMCreateArray(1);
+
+	fs_parent(path, dir);
+	WMAddToArray(paths, dir);
+	WMOpenFiles(scr, win, paths);	/* as the file manager opens a folder: its default program */
+	WMFreeArray(paths);
+}
+
+static void menuChosen(WMWidget *w, void *data)
+{
+	struct doc *d = menuDoc;
+	int a = (int)(intptr_t)data, i;
+
+	(void)w;
+	if (d == NULL || !isOpen(d))
+		return;
+	i = WMFindTabBarItemWithData(bar, d);
+	switch (a) {
+	case TM_CLOSE:
+		closeTabs(i, i, NULL, False);
+		break;
+	case TM_OTHERS:
+		closeTabs(0, WMGetTabBarItemCount(bar) - 1, d, False);
+		break;
+	case TM_RIGHT:
+		closeTabs(i + 1, WMGetTabBarItemCount(bar) - 1, d, False);
+		break;
+	case TM_SAVED:
+		closeTabs(0, WMGetTabBarItemCount(bar) - 1, NULL, True);
+		break;
+	case TM_ALL:
+		closeTabs(0, WMGetTabBarItemCount(bar) - 1, NULL, False);
+		break;
+	case TM_COPYPATH:
+		if (d->path)
+			copyText(d->path);
+		break;
+	case TM_COPYREL:
+		if (d->path)
+			copyRelative(d->path);
+		break;
+	case TM_COPYNAME:
+		copyText(d->path ? path_last(d->path) : d->name);
+		break;
+	case TM_REVEAL:
+		if (d->path == NULL)
+			break;
+		if (d != D)
+			doc_activate(d);
+		if (!settings_explorer())
+			app_set_explorer(1);
+		sidebar_reveal();
+		app_update();
+		break;
+	case TM_FOLDER:
+		if (d->path)
+			openFolder(d->path);
+		break;
+	}
+}
+
+/* as it opens: what needs a file, a tab at the right, a saved one */
+static void menuFill(WMMenu *m, void *data)
+{
+	int i, n = WMGetMenuItemCount(m), tab = WMFindTabBarItemWithData(bar, menuDoc), saved = 0, k;
+	struct doc *d = menuDoc;
+	const char *root = sidebar_root();
+
+	(void)data;
+	for (k = 0; k < WMGetTabBarItemCount(bar); k++)
+		saved += !buf_dirty(DBUF((struct doc *)WMGetTabBarItemData(bar, k)));
+	for (i = 0; i < n; i++) {
+		WMMenuItem *item = WMGetMenuItemAt(m, i);
+		Bool on = True;
+
+		if (WMMenuItemIsSeparator(item))
+			continue;
+		switch ((int)(intptr_t)WMGetMenuItemData(item)) {
+		case TM_OTHERS:
+			on = WMGetTabBarItemCount(bar) > 1;
+			break;
+		case TM_RIGHT:
+			on = tab >= 0 && tab < WMGetTabBarItemCount(bar) - 1;
+			break;
+		case TM_SAVED:
+			on = saved > 0;
+			break;
+		case TM_COPYPATH:
+		case TM_FOLDER:
+			on = d && d->path;
+			break;
+		case TM_COPYREL:
+		case TM_REVEAL:
+			on = d && d->path && root[0] && fs_within(d->path, root);
+			break;
+		}
+		WMSetMenuItemEnabled(item, on);
+	}
+}
+
+static WMMenu *makeMenu(void)
+{
+	WMMenu *m = WMCreateMenu(scr, NULL);
+	size_t i;
+
+	for (i = 0; i < sizeof menuItems / sizeof menuItems[0]; i++) {
+		WMMenuItem *item;
+
+		if (menuItems[i].action == TM_SEP) {
+			WMAddMenuSeparator(m);
+			continue;
+		}
+		item = WMAddMenuItem(m, _(menuItems[i].title), menuChosen, (void *)(intptr_t)menuItems[i].action);
+		if (menuItems[i].keys)
+			WMSetMenuItemShortcut(item, menuItems[i].keys);
+		if (menuItems[i].icon)
+			WMSetMenuItemIconName(m, item, menuItems[i].icon);
+	}
+	WMSetMenuFillAction(m, menuFill, NULL);
+	return m;
+}
+
+static int tabAt(int x, int y)
+{
+	int i;
+
+	for (i = 0; i < WMGetTabBarItemCount(bar); i++) {
+		WMRect r = WMGetTabBarItemRect(bar, i);
+
+		if (x >= r.pos.x && x < r.pos.x + (int)r.size.width && y >= r.pos.y && y < r.pos.y + (int)r.size.height)
+			return i;
+	}
+	return -1;
+}
+
+static void barButton(WMEvent *e, void *data)
+{
+	int i;
+
+	(void)data;
+	if (e->type != ButtonPress || e->button != Button3 || (i = tabAt(e->x, e->y)) < 0)
+		return;
+	menuDoc = WMGetTabBarItemData(bar, i);
+	if (menu == NULL)
+		menu = makeMenu();
+	WMPopUpMenuFromView(menu, WMWidgetView(bar), e->x_root, e->y_root);
+}
+
+WMMenu *tabs_menu(void)
+{
+	return menu;
+}
+
 WMWidget *tabs_create(WMBox *parent)
 {
 	pane = parent;
 	bar = WMCreateTabBar(parent);
 	WMSetTabBarAction(bar, picked, NULL);
 	WMSetTabBarCloseAction(bar, closeAsked, NULL);
+	WMCreateEventHandler(WMWidgetView(bar), ButtonPressMask, barButton, NULL);
 	return (WMWidget *)bar;
 }
 

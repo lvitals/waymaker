@@ -736,3 +736,24 @@ msgstr "ÜBS"
 
 msgid "No encoding matches"
 msgstr "Keine Kodierung passt"
+
+msgid "Close Others"
+msgstr "Andere schließen"
+
+msgid "Close to the Right"
+msgstr "Rechts schließen"
+
+msgid "Close Saved"
+msgstr "Gespeicherte schließen"
+
+msgid "Close All"
+msgstr "Alle schließen"
+
+msgid "Copy File Name"
+msgstr "Dateinamen kopieren"
+
+msgid "Reveal in Explorer"
+msgstr "Im Explorer anzeigen"
+
+msgid "Open Containing Folder"
+msgstr "Enthaltenden Ordner öffnen"

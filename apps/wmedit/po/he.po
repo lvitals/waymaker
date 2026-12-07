@@ -736,3 +736,24 @@ msgstr "דריסה"
 
 msgid "No encoding matches"
 msgstr "אין קידוד תואם"
+
+msgid "Close Others"
+msgstr "סגירת האחרות"
+
+msgid "Close to the Right"
+msgstr "סגירה מימין"
+
+msgid "Close Saved"
+msgstr "סגירת השמורות"
+
+msgid "Close All"
+msgstr "סגירת הכול"
+
+msgid "Copy File Name"
+msgstr "העתקת שם הקובץ"
+
+msgid "Reveal in Explorer"
+msgstr "הצגה בסייר"
+
+msgid "Open Containing Folder"
+msgstr "פתיחת התיקייה המכילה"

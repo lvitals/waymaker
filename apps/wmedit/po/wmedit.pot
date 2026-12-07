@@ -723,3 +723,24 @@ msgstr ""
 
 msgid "Highlight"
 msgstr ""
+
+msgid "Close Others"
+msgstr ""
+
+msgid "Close to the Right"
+msgstr ""
+
+msgid "Close Saved"
+msgstr ""
+
+msgid "Close All"
+msgstr ""
+
+msgid "Copy File Name"
+msgstr ""
+
+msgid "Reveal in Explorer"
+msgstr ""
+
+msgid "Open Containing Folder"
+msgstr ""

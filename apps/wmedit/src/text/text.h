@@ -50,6 +50,10 @@ int colour_light(unsigned long c);	/* dark text reads on it */
 void face_again(void);
 /* the clipboard was set: the system's too (the terminal's, the desktop's) */
 void face_clipboard(const char *s, size_t n);
+/* Paste asked: 1 when the mode fetches the desktop's clipboard itself
+ * (another program's text, given later to text_paste_clipboard), 0 when
+ * the editor's own clipboard is what is pasted */
+int face_paste(void);
 /* the settings were read again (their file saved): the font, the theme */
 void face_settings(void);
 
@@ -235,6 +239,7 @@ void text_paste_raw(const char *s, size_t n);	/* pasted (CR LF and CR as LF) */
 void cmd_undo(int redo);
 void cmd_cut(int cut);		/* without a selection: the line */
 void cmd_paste(void);
+void text_paste_clipboard(const char *s, size_t n);	/* the desktop's clipboard, pasted as Paste does */
 void cmd_selectall(void);
 void cmd_delete_linepart(int tail);
 void cmd_mark(int jump);

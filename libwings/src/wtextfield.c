@@ -745,10 +745,22 @@ static void handleKey(TextField *tPtr, WMEvent *event)
 		}
 		textChanged(tPtr);
 		return;
+	case WK_Insert:	/* the clipboard's other keys: Ctrl+Insert copies, Shift+Insert pastes */
+		if (ctrl && !shift)
+			copySelection(tPtr);
+		else if (shift && !ctrl && tPtr->flags.enabled)
+			paste(tPtr, WMSelectionClipboard);
+		return;
 	case WK_Delete:
 	case WK_KP_Delete:
 		if (!tPtr->flags.enabled)
 			return;
+		if (shift && !ctrl && hasSelection(tPtr)) {	/* Shift+Delete cuts */
+			copySelection(tPtr);
+			deleteSelection(tPtr);
+			textChanged(tPtr);
+			return;
+		}
 		if (!deleteSelection(tPtr)) {
 			int from = tPtr->cursorPosition;
 			int to = ctrl ? nextWord(tPtr, from) : nextChar(tPtr, from);

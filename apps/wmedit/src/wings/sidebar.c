@@ -669,6 +669,18 @@ static void reveal(void)
 	fill();
 }
 
+/* the project's folder ("" none), for what is said relative to it */
+const char *sidebar_root(void)
+{
+	return S.root;
+}
+
+/* the active document's file chosen in the tree (a tab's Reveal in Explorer) */
+void sidebar_reveal(void)
+{
+	reveal();
+}
+
 static void collapseAll(void)
 {
 	struct tnode *n = nodeAt(WMGetListSelectedItemRow(S.list));

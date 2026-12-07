@@ -384,6 +384,33 @@ cmd_paste(void)
 		write_text(clip, cliplen, 0);
 }
 
+/* another program's text: the editor's clipboard (not given back to the
+   desktop, it has it), CR LF and CR as LF, then pasted as Paste does */
+void
+text_paste_clipboard(const char *s, size_t n)
+{
+	size_t i, k = 0;
+
+	if(!docs || !s || !n)
+		return;
+	mem_free(clip);
+	if((clip = mem_alloc(n + 1)) == 0) {
+		cliplen = 0;
+		return;
+	}
+	for(i = 0; i < n; i++) {
+		if(s[i] == '\r') {
+			clip[k++] = '\n';
+			i += i + 1 < n && s[i + 1] == '\n';
+		} else
+			clip[k++] = s[i];
+	}
+	clip[k] = 0;
+	cliplen = k;
+	clip_line = 0;
+	cmd_paste();
+}
+
 void
 cmd_undo(int redo)
 {

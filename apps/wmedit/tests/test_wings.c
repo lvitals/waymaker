@@ -1098,6 +1098,38 @@ static void testTabs(void)
 	CHECK_INT(ndocs, 2);
 	CHECK_INT(WMGetTabBarItemCount(bar), 2);
 	CHECK(WMGetTabBarItemDetail(bar, 0) != NULL);
+	/* the right button on a tab: its menu; Copy Path, the last tab's
+	 * Close to the Right off */
+	r = WMGetTabBarItemRect(bar, 1);
+	tPress((WMWidget *)bar, r.pos.x + 12, y, Button3);
+	tRelease((WMWidget *)bar, r.pos.x + 12, y, Button3);
+	settle();
+	CHECK(tabs_menu() && WMIsMenuVisible(tabs_menu()));
+	if (tabs_menu()) {
+		WMMenuItem *item = itemTitled(tabs_menu(), "Close to the Right");
+
+		CHECK(item && !WMGetMenuItemEnabled(item));
+		item = itemTitled(tabs_menu(), "Copy Path");
+		CHECK(item && WMGetMenuItemEnabled(item));
+		if (item)
+			choose(item);
+		CHECK(clip && strcmp(clip, c) == 0);
+		WMCloseMenu(tabs_menu());
+		settle();
+		/* Close Saved on the first (changed): the other one closed, it stays */
+		r = WMGetTabBarItemRect(bar, 0);
+		tPress((WMWidget *)bar, r.pos.x + 12, y, Button3);
+		tRelease((WMWidget *)bar, r.pos.x + 12, y, Button3);
+		settle();
+		item = itemTitled(tabs_menu(), "Close Saved");
+		CHECK(item && WMGetMenuItemEnabled(item));
+		if (item)
+			choose(item);
+		WMCloseMenu(tabs_menu());
+		settle();
+		CHECK_INT(ndocs, 1);
+		CHECK(D->path && strcmp(D->path, a) == 0);
+	}
 	closeAll();
 	settle();
 	CHECK_INT(WMGetTabBarItemCount(bar), 0);

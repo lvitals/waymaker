@@ -789,96 +789,6 @@ static bool bool_arg(WMDBusMessage *call, int i)
 
 /* --- the clipboard kept by Waymaker ------------------------------------------------------- */
 
-/*
- * A data source of the compositor's own: its bytes written to each client
- * that pastes, from the event loop (a client slow to read never stalls
- * the compositor). It lasts until another program takes the clipboard.
- */
-struct kept_source {
-	struct wlr_data_source base;
-	unsigned char *data;
-	size_t size;
-	int refs;	/* the source and the writes still going */
-};
-
-struct kept_write {
-	struct kept_source *source;
-	int fd;
-	size_t done;
-	struct wl_event_source *event;
-};
-
-static void kept_unref(struct kept_source *k)
-{
-	if (--k->refs > 0)
-		return;
-	free(k->data);
-	free(k);
-}
-
-static void kept_write_end(struct kept_write *w)
-{
-	if (w->event)
-		wl_event_source_remove(w->event);
-	close(w->fd);
-	kept_unref(w->source);
-	free(w);
-}
-
-static int kept_writable(int fd, uint32_t mask, void *data)
-{
-	struct kept_write *w = data;
-	ssize_t n;
-
-	if (mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR)) {
-		kept_write_end(w);
-		return 0;
-	}
-	n = write(fd, w->source->data + w->done, w->source->size - w->done);
-	if (n < 0 && (errno == EAGAIN || errno == EINTR))
-		return 0;
-	if (n <= 0) {
-		kept_write_end(w);
-		return 0;
-	}
-	w->done += (size_t)n;
-	if (w->done >= w->source->size)
-		kept_write_end(w);
-	return 0;
-}
-
-static void kept_send(struct wlr_data_source *source, const char *mime_type, int32_t fd)
-{
-	struct kept_source *k = wl_container_of(source, k, base);
-	struct kept_write *w = calloc(1, sizeof(*w));
-
-	(void)mime_type;
-	if (w == NULL) {
-		close(fd);
-		return;
-	}
-	fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
-	w->source = k;
-	w->fd = fd;
-	k->refs++;
-	w->event = wl_event_loop_add_fd(wl_display_get_event_loop(shot.server->display), fd, WL_EVENT_WRITABLE,
-					kept_writable, w);
-	if (w->event == NULL)
-		kept_write_end(w);
-}
-
-static void kept_destroy(struct wlr_data_source *source)
-{
-	struct kept_source *k = wl_container_of(source, k, base);
-
-	kept_unref(k);
-}
-
-static const struct wlr_data_source_impl kept_impl = {
-	.send = kept_send,
-	.destroy = kept_destroy,
-};
-
 static bool read_file(const char *path, unsigned char **data, size_t *size)
 {
 	FILE *f = fopen(path, "rb");
@@ -907,40 +817,35 @@ static bool read_file(const char *path, unsigned char **data, size_t *size)
 			break;
 	}
 	fclose(f);
+	if (n == 0) {
+		free(buf);
+		return false;
+	}
 	*data = buf;
 	*size = n;
-	return n > 0;
+	return true;
 }
 
 static void keep_clipboard(WMDBusMessage *call)
 {
 	WMPropList *args = WMDBusMessageArguments(call);
 	const char *path = NULL, *mime = NULL;
-	struct kept_source *k;
-	char **slot;
+	unsigned char *data = NULL;
+	size_t size = 0;
 
 	if (args && WMGetPropListItemCount(args) >= 2 && WMIsPLString(WMGetFromPLArray(args, 0)) &&
 	    WMIsPLString(WMGetFromPLArray(args, 1))) {
 		path = WMGetFromPLString(WMGetFromPLArray(args, 0));
 		mime = WMGetFromPLString(WMGetFromPLArray(args, 1));
 	}
-	k = path && mime && *mime ? calloc(1, sizeof(*k)) : NULL;
-	if (k == NULL || !read_file(path, &k->data, &k->size)) {
-		free(k);
+	if (path == NULL || mime == NULL || *mime == 0 || !read_file(path, &data, &size) ||
+	    !selection_keep(shot.server, mime, data, size)) {	/* the data is selection_keep's */
 		WMDBusReplyError(shot.bus, call, IFACE ".Error.NoFile", "the file cannot be read");
 		if (args)
 			WMReleasePropList(args);
 		return;
 	}
-	k->refs = 1;
-	wlr_data_source_init(&k->base, &kept_impl);
-	slot = wl_array_add(&k->base.mime_types, sizeof(*slot));
-	if (slot)
-		*slot = strdup(mime);
-	if (strcmp(mime, "image/png") == 0 && (slot = wl_array_add(&k->base.mime_types, sizeof(*slot))))
-		*slot = strdup("image/x-png");
-	wlr_seat_set_selection(shot.server->seat, &k->base, wl_display_next_serial(shot.server->display));
-	wlr_log(WLR_INFO, "screenshot: %zu bytes of %s kept on the clipboard", k->size, mime);
+	wlr_log(WLR_INFO, "screenshot: %zu bytes of %s kept on the clipboard", size, mime);
 	WMDBusReply(shot.bus, call, "", NULL);
 	WMReleasePropList(args);
 }

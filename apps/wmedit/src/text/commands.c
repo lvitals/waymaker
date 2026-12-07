@@ -196,6 +196,9 @@ static const struct {
 	{ KM_CTRL, KC_INS, A_COPY },
 	{ KM_SHIFT, KC_INS, A_PASTE },
 	{ KM_SHIFT, KC_DEL, A_CUT },
+	{ KM_CTRL | KM_SHIFT, 'C', A_COPY },	/* as in a terminal */
+	{ KM_CTRL | KM_SHIFT, 'V', A_PASTE },
+	{ KM_CTRL | KM_SHIFT, 'X', A_CUT },
 	{ KM_SHIFT | KM_ALT, '|', A_FILTER },
 	{ KM_SHIFT | KM_ALT, '\\', A_FILTER },
 	{ 0, KC_F3, A_FINDNEXT },
@@ -408,7 +411,7 @@ command_do(int a)
 	case A_REDO: cmd_undo(1); break;
 	case A_CUT: cmd_cut(1); break;
 	case A_COPY: cmd_cut(0); break;
-	case A_PASTE: cmd_paste(); break;
+	case A_PASTE: if(!face_paste()) cmd_paste(); break;
 	case A_SELALL: cmd_selectall(); break;
 	case A_DELHEAD: cmd_delete_linepart(0); break;
 	case A_DELTAIL: cmd_delete_linepart(1); break;

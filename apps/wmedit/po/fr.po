@@ -736,3 +736,24 @@ msgstr "RFP"
 
 msgid "No encoding matches"
 msgstr "Aucun encodage ne correspond"
+
+msgid "Close Others"
+msgstr "Fermer les autres"
+
+msgid "Close to the Right"
+msgstr "Fermer à droite"
+
+msgid "Close Saved"
+msgstr "Fermer les enregistrés"
+
+msgid "Close All"
+msgstr "Tout fermer"
+
+msgid "Copy File Name"
+msgstr "Copier le nom du fichier"
+
+msgid "Reveal in Explorer"
+msgstr "Afficher dans l'explorateur"
+
+msgid "Open Containing Folder"
+msgstr "Ouvrir le dossier parent"
