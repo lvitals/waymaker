@@ -412,6 +412,12 @@ msgstr ""
 msgid "a recording is of one monitor (or a part of it)"
 msgstr ""
 
+msgid "no Wayland compositor (WAYLAND_DISPLAY)"
+msgstr ""
+
+msgid "the compositor does not let programs without a window use the clipboard (ext-data-control, wlr-data-control)"
+msgstr ""
+
 msgid "Sound & Video"
 msgstr ""
 

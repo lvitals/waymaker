@@ -353,8 +353,8 @@ msgstr "a saída padrão não pode ser gravada"
 msgid "the file cannot be written"
 msgstr "o arquivo não pode ser gravado"
 
-msgid "no wl-copy, nor Waymaker, to keep it on the clipboard"
-msgstr "sem wl-copy nem Waymaker para mantê-lo na área de transferência"
+msgid "no Waymaker, nor wmclip, to keep it on the clipboard"
+msgstr "sem Waymaker nem wmclip para mantê-lo na área de transferência"
 
 msgid "out of memory"
 msgstr "memória esgotada"

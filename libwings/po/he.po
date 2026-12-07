@@ -2076,3 +2076,9 @@ msgstr "לא ניתן להגיע אל %s.\n\n%s.\n\nניתוק יאבד את מ�
 
 msgid "Server not reached"
 msgstr "אין גישה לשרת"
+
+msgid "no Wayland compositor (WAYLAND_DISPLAY)"
+msgstr "אין מרכיב Wayland (WAYLAND_DISPLAY)"
+
+msgid "the compositor does not let programs without a window use the clipboard (ext-data-control, wlr-data-control)"
+msgstr "המרכיב אינו מאפשר לתוכניות ללא חלון להשתמש בלוח הגזירים (ext-data-control, wlr-data-control)"

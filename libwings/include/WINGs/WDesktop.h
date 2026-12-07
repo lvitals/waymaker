@@ -134,6 +134,8 @@ WMArray *WMGetApplicationCategories(void);
  * those); else by its first bytes, text/plain or application/octet-stream.
  */
 char *WMMimeTypeOfFile(const char *path);
+/* by bytes alone (the rules of mime/magic, else text or binary): a new string */
+char *WMMimeTypeOfBytes(const void *data, size_t size);
 /* by the name alone (the globs; no file read): a new string, NULL when the name says nothing */
 char *WMMimeTypeOfName(const char *name);
 /*

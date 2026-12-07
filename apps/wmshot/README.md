@@ -149,8 +149,8 @@ program lets the user choose, else every monitor at once.
   and redo of every edit (added, moved, changed, removed, cleared), crop
   marked or applied (Return).
 - `editor.c`: the window, its zoom and scroll; `files.c`: the settings,
-  PNG, JPEG (libwings' `RSaveJPEG`) and PPM, the clipboard (`wl-copy`
-  when there is one, else kept by Waymaker, so the image stays after
+  PNG, JPEG (libwings' `RSaveJPEG`) and PPM, the clipboard (kept by
+  Waymaker, else by `wmclip` when there is one, so the image stays after
   wmshot quits), the "Screenshot saved" notification and its buttons
   (Open, Edit, Show in Folder), OCR and sharing; `pin.c`: the pinned
   picture; `record.c`: the recordings.

@@ -1,0 +1,110 @@
+.\" wmclip.1 -- the manual of wmclip
+.\" SPDX-License-Identifier: GPL-3.0-or-later
+.TH WMCLIP 1 2026-12-07 "Waymaker" "User Commands"
+.SH NAME
+wmclip \- the clipboard of Waymaker from the command line
+.SH SYNOPSIS
+.B wmclip copy
+.RI [ options ]
+.RI [ text ...]
+.br
+.B wmclip paste
+.RI [ options ]
+.br
+.B wmclip watch
+.RI [ options ]
+.I command
+.RI [ arg ...]
+.br
+.B wmclip clear
+.RI [ options ]
+.SH DESCRIPTION
+.B wmclip
+puts what it is given on the clipboard of a Wayland compositor, writes
+what is on it to its standard output, runs a command at each change of
+it, or empties it. It needs no window: it speaks
+.B ext-data-control-v1
+(else
+.BR zwlr-data-control-v1 ).
+.PP
+A copy outlives
+.BR wmclip :
+Waymaker keeps it, and no
+.B wmclip
+is left running. On another compositor, or for the primary selection,
+.B wmclip
+serves it in the background until another program copies.
+.SH COMMANDS
+.TP
+.B copy
+The words given, a space between them; else the standard input. Its
+type is the one given with
+.BR \-\-type ,
+else the one its bytes say (the magic rules of shared-mime-info, else
+text or binary). A text is offered under each name a text is pasted as.
+.TP
+.B paste
+What is on it, as it is, on the standard output: a text first, else the
+first type it is offered in.
+.TP
+.B watch
+Runs
+.I command
+now and at each change, what is on the clipboard on its standard input.
+.B CLIPBOARD_STATE
+is
+.B data
+(something on it),
+.B nil
+(empty) or
+.B sensitive
+(a password manager's copy: not given);
+.B CLIPBOARD_TYPE
+the type given. Ends when the compositor does.
+.TP
+.B clear
+Nothing on it.
+.SH OPTIONS
+.TP
+.BR \-p ", " \-\-primary
+The primary selection (what is selected, pasted with the middle button)
+instead of the clipboard.
+.TP
+.BR \-t ", " \-\-type " \fITYPE\fR"
+copy: the type of what is copied. paste, watch: the type wanted;
+.B text
+or
+.BR image :
+the first of them.
+.TP
+.BR \-l ", " \-\-list-types
+paste: the types it is offered in, one a line.
+.TP
+.BR \-n ", " \-\-trim-newline
+copy: without the newline at its end.
+.TP
+.BR \-f ", " \-\-foreground
+copy: served by
+.BR wmclip ,
+not in the background, until another program copies (or it is ended:
+Waymaker keeps it then).
+.TP
+.BR \-h ", " \-\-help
+The help.
+.TP
+.BR \-v ", " \-\-version
+The version.
+.SH EXIT STATUS
+0 done; 1 nothing on the clipboard, not in that type, or no compositor
+that lets it; 2 wrong options.
+.SH EXAMPLES
+.nf
+ls ~/Downloads | wmclip copy
+wmclip copy < picture.png
+wmclip paste \-t image > picture.png
+wmclip paste | sort | wmclip copy
+wmclip watch sh \-c 'cat >> ~/clips.log'
+.fi
+.SH SEE ALSO
+.BR wmshot (1),
+.BR waymaker (1)

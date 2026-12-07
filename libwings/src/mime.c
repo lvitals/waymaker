@@ -662,14 +662,33 @@ static const char *typeByMagic(const unsigned char *buf, size_t n)
 }
 
 /*
- * By what a file holds: mime/magic's rules, else text when the first bytes
- * have no zero and few controls; an empty file is text too
+ * By the first bytes: mime/magic's rules, else text when they have no
+ * zero and few controls; none is text too
  */
+static const char *typeOfBytes(const unsigned char *buf, size_t n)
+{
+	const char *type = n > 0 ? typeByMagic(buf, n) : NULL;
+	size_t i, controls = 0;
+
+	if (type)
+		return type;
+	if (n > SNIFF_BYTES)
+		n = SNIFF_BYTES;
+	for (i = 0; i < n; i++) {
+		if (buf[i] == 0)
+			return "application/octet-stream";
+		if (buf[i] < 32 && buf[i] != '\n' && buf[i] != '\r' && buf[i] != '\t' && buf[i] != '\f' && buf[i] != 27)
+			controls++;
+	}
+	return controls * 10 > n ? "application/octet-stream" : "text/plain";
+}
+
+/* by what a file holds */
 static const char *typeByContent(const char *path)
 {
 	unsigned char small[SNIFF_BYTES], *buf = small;
 	size_t want = magicExtent > SNIFF_BYTES ? magicExtent : SNIFF_BYTES;
-	int fd = open(path, O_RDONLY), controls = 0, i;
+	int fd = open(path, O_RDONLY);
 	ssize_t n, got;
 	const char *type;
 
@@ -682,23 +701,18 @@ static const char *typeByContent(const char *path)
 	for (n = 0; (size_t)n < want && (got = read(fd, buf + n, want - (size_t)n)) > 0;)
 		n += got;
 	close(fd);
-	type = n > 0 ? typeByMagic(buf, (size_t)n) : NULL;
-	if (type == NULL) {
-		if (n > SNIFF_BYTES)
-			n = SNIFF_BYTES;
-		for (i = 0; i < n && type == NULL; i++) {
-			if (buf[i] == 0)
-				type = "application/octet-stream";
-			else if (buf[i] < 32 && buf[i] != '\n' && buf[i] != '\r' && buf[i] != '\t' && buf[i] != '\f' &&
-				 buf[i] != 27)
-				controls++;
-		}
-		if (type == NULL)
-			type = controls * 10 > n ? "application/octet-stream" : "text/plain";
-	}
+	type = typeOfBytes(buf, n > 0 ? (size_t)n : 0);
 	if (buf != small)
 		wfree(buf);
 	return type;
+}
+
+char *WMMimeTypeOfBytes(const void *data, size_t size)
+{
+	load();
+	if (size > MAX_MAGIC_BYTES)
+		size = MAX_MAGIC_BYTES;
+	return wstrdup(typeOfBytes(data, size));
 }
 
 char *WMMimeTypeOfFile(const char *path)

@@ -353,8 +353,8 @@ msgstr "la sortie standard ne peut pas être écrite"
 msgid "the file cannot be written"
 msgstr "le fichier ne peut pas être écrit"
 
-msgid "no wl-copy, nor Waymaker, to keep it on the clipboard"
-msgstr "ni wl-copy ni Waymaker pour la garder dans le presse-papiers"
+msgid "no Waymaker, nor wmclip, to keep it on the clipboard"
+msgstr "ni Waymaker ni wmclip pour la garder dans le presse-papiers"
 
 msgid "out of memory"
 msgstr "mémoire épuisée"

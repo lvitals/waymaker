@@ -1016,7 +1016,7 @@ int main(int argc, char **argv)
 		wlr_ext_output_image_capture_source_manager_v1_create(server.display, 1);
 	}
 	/*
-	 * The clipboard for programs without a window (wl-copy, wl-paste,
+	 * The clipboard for programs without a window (wmclip, wl-copy,
 	 * clipboard managers): without it they open one for a moment to be
 	 * given the focus, and its icon comes and goes in the Dock. Never
 	 * under a login screen.

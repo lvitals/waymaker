@@ -2076,3 +2076,9 @@ msgstr "No se puede alcanzar %s.\n\n%s.\n\nAl desconectar se pierde lo que aún 
 
 msgid "Server not reached"
 msgstr "Servidor no alcanzado"
+
+msgid "no Wayland compositor (WAYLAND_DISPLAY)"
+msgstr "no hay compositor Wayland (WAYLAND_DISPLAY)"
+
+msgid "the compositor does not let programs without a window use the clipboard (ext-data-control, wlr-data-control)"
+msgstr "el compositor no deja que los programas sin ventana usen el portapapeles (ext-data-control, wlr-data-control)"

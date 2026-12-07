@@ -2076,3 +2076,9 @@ msgstr "Impossible de joindre %s.\n\n%s.\n\nSe déconnecter perd ce qui ne lui a
 
 msgid "Server not reached"
 msgstr "Serveur injoignable"
+
+msgid "no Wayland compositor (WAYLAND_DISPLAY)"
+msgstr "aucun compositeur Wayland (WAYLAND_DISPLAY)"
+
+msgid "the compositor does not let programs without a window use the clipboard (ext-data-control, wlr-data-control)"
+msgstr "le compositeur ne laisse pas les programmes sans fenêtre utiliser le presse-papiers (ext-data-control, wlr-data-control)"

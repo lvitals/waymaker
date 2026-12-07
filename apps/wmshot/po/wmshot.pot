@@ -331,7 +331,7 @@ msgstr ""
 msgid "the file cannot be written"
 msgstr ""
 
-msgid "no wl-copy, nor Waymaker, to keep it on the clipboard"
+msgid "no Waymaker, nor wmclip, to keep it on the clipboard"
 msgstr ""
 
 msgid "out of memory"

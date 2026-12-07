@@ -15,10 +15,10 @@
  *     OcrLanguages = "eng+por";                               (tesseract's -l)
  *   }
  *
- * The clipboard of Wayland belongs to a program while it runs: wl-copy,
- * when there is one, keeps the image after wmshot quits; else Waymaker
- * keeps it (KeepClipboard, from a file read at once); else wmshot offers
- * it itself while it runs.
+ * The clipboard of Wayland belongs to a program while it runs: Waymaker
+ * keeps the image after wmshot quits (KeepClipboard, from a file read at
+ * once); on another compositor wmclip does, when there is one; else
+ * wmshot offers it itself while it runs.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -358,8 +358,8 @@ static int haveProgram(const char *name)
 	return 1;
 }
 
-/* wl-copy takes the bytes from a pipe and keeps them on the clipboard */
-static int wlCopy(const unsigned char *data, size_t size, const char *mime)
+/* wmclip takes the bytes from a pipe and keeps them on the clipboard */
+static int wmclipCopy(const unsigned char *data, size_t size, const char *mime)
 {
 	int fds[2], status;
 	pid_t pid;
@@ -377,7 +377,7 @@ static int wlCopy(const unsigned char *data, size_t size, const char *mime)
 		dup2(fds[0], 0);
 		close(fds[0]);
 		close(fds[1]);
-		execlp("wl-copy", "wl-copy", "--type", mime, (char *)NULL);
+		execlp("wmclip", "wmclip", "copy", "--type", mime, (char *)NULL);
 		_exit(127);
 	}
 	close(fds[0]);
@@ -385,7 +385,7 @@ static int wlCopy(const unsigned char *data, size_t size, const char *mime)
 	status = writeAll(fds[1], data, size);
 	close(fds[1]);
 	signal(SIGPIPE, old);
-	/* wl-copy forks itself to keep serving the clipboard: its first process ends */
+	/* wmclip forks itself to keep serving the clipboard: its first process ends */
 	if (waitpid(pid, &status, 0) < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
 		return 0;
 	return 1;
@@ -414,12 +414,12 @@ int shot_copy_data(const unsigned char *data, size_t size, const char *mime, WMV
 	static const char *const textTypes[] = { "text/plain;charset=utf-8", "text/plain", "UTF8_STRING", NULL };
 	static WMSelectionProcs procs = { convertClip, lostClip, NULL };
 
-	if (haveProgram("wl-copy") && wlCopy(data, size, mime))
-		return 1;
 	if (keepByWaymaker(data, size, mime))
 		return 1;
+	if (haveProgram("wmclip") && wmclipCopy(data, size, mime))
+		return 1;
 	if (owner == NULL) {
-		*error = N_("no wl-copy, nor Waymaker, to keep it on the clipboard");
+		*error = N_("no Waymaker, nor wmclip, to keep it on the clipboard");
 		return 0;
 	}
 	free(clipData);
@@ -838,7 +838,7 @@ static void waitForAction(WMDBus *bus, unsigned id, const char *path)
 /*
  * "Screenshot saved", the picture on the card, and its buttons: Open,
  * Edit, Show in Folder. A process of its own waits for them (wmshot itself
- * may have quit by then, as wl-copy keeps the clipboard), until the card
+ * may have quit by then, as Waymaker or wmclip keeps the clipboard), until the card
  * closes, a minute at most.
  */
 void shot_notify_saved(const char *path, RImage *thumbnail)

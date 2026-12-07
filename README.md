@@ -174,6 +174,8 @@ waymaker/
 │   ├── wterm/    terminal emulator after rxvt-unicode, on libwings         [done]
 │   ├── wmshot/   screenshots after grim and swappy, on libwings: monitors,
 │   │             windows, areas, recordings; an editor to draw on them    [done]
+│   ├── wmclip/   the clipboard from the command line after wl-clipboard:
+│   │             copy, paste, watch, clear; kept by Waymaker, no window   [done]
 │   ├── wmcast/   the screen shared by the programs (ScreenCast portal) after
 │   │             xdg-desktop-portal-wlr: libwings' panel, PipeWire's own
 │   │             protocol in C99                                         [started]

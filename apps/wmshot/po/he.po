@@ -353,8 +353,8 @@ msgstr "לא ניתן לכתוב לפלט התקני"
 msgid "the file cannot be written"
 msgstr "לא ניתן לכתוב את הקובץ"
 
-msgid "no wl-copy, nor Waymaker, to keep it on the clipboard"
-msgstr "אין wl-copy ולא Waymaker כדי לשמור אותו בלוח הגזירים"
+msgid "no Waymaker, nor wmclip, to keep it on the clipboard"
+msgstr "אין Waymaker ולא wmclip כדי לשמור אותו בלוח הגזירים"
 
 msgid "out of memory"
 msgstr "אין די זיכרון"

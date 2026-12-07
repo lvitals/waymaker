@@ -371,18 +371,29 @@ static void kept_free(struct kept_source *k)
 	wlr_data_source_destroy(&k->base);	/* the types, then kept_destroy */
 }
 
-/* the bytes, of that type, on the clipboard, kept by Waymaker (the data is the callee's) */
+/* the bytes, of that type, on the clipboard, kept by Waymaker (the data is the callee's); a text
+ * offered as each type a text is pasted as too */
 bool selection_keep(struct wm_server *server, const char *mime, unsigned char *data, size_t size)
 {
-	const char *types[3] = { mime, NULL, NULL };
+	const char *types[8] = { mime, NULL };
 	struct kept_source *k = kept_new(server);
+	int i, n = 1;
+	bool text;
 
 	if (k == NULL) {
 		free(data);
 		return false;
 	}
 	if (strcmp(mime, "image/png") == 0)
-		types[1] = "image/x-png";
+		types[n++] = "image/x-png";
+	/* a text (any text/..., an X11 name of one): also under each of the names a text is pasted as */
+	text = strncmp(mime, "text/", 5) == 0;
+	for (i = 0; text_types[i]; i++)
+		text = text || strcmp(mime, text_types[i]) == 0;
+	if (text)
+		for (i = 0; text_types[i] && n < 7; i++)
+			if (strcmp(mime, text_types[i]) != 0)
+				types[n++] = text_types[i];
 	if (!kept_add(k, data, size, types)) {
 		kept_free(k);
 		return false;

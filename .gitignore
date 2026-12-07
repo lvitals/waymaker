@@ -69,6 +69,10 @@ apps/wmshot/tests/config/
 apps/wmshot/tests/config-notify/
 apps/wmshot/tests/config-share/
 
+# the clipboard from the command line
+apps/wmclip/wmclip
+apps/wmclip/catalog.c
+
 # file manager
 apps/wmfiles/wmfiles
 apps/wmfiles/catalog.c

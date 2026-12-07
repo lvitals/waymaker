@@ -1,0 +1,6 @@
+-std=c99
+-D_XOPEN_SOURCE=700
+-I../../libwings/include
+-I../../libwings/src
+-Wall
+-Wextra

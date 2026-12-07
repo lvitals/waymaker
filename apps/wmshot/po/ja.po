@@ -353,8 +353,8 @@ msgstr "標準出力に書き込めません"
 msgid "the file cannot be written"
 msgstr "ファイルに書き込めません"
 
-msgid "no wl-copy, nor Waymaker, to keep it on the clipboard"
-msgstr "クリップボードに残すための wl-copy も Waymaker もありません"
+msgid "no Waymaker, nor wmclip, to keep it on the clipboard"
+msgstr "クリップボードに残すための Waymaker も wmclip もありません"
 
 msgid "out of memory"
 msgstr "メモリーが足りません"

@@ -353,8 +353,8 @@ msgstr "die Standardausgabe kann nicht geschrieben werden"
 msgid "the file cannot be written"
 msgstr "die Datei kann nicht geschrieben werden"
 
-msgid "no wl-copy, nor Waymaker, to keep it on the clipboard"
-msgstr "weder wl-copy noch Waymaker, um es in der Zwischenablage zu halten"
+msgid "no Waymaker, nor wmclip, to keep it on the clipboard"
+msgstr "weder Waymaker noch wmclip, um es in der Zwischenablage zu halten"
 
 msgid "out of memory"
 msgstr "kein Speicher mehr"

@@ -44,7 +44,7 @@ const char *shot_format_of(const ShotConfig *cfg, const char *path);
 const char *shot_format_named(const char *name);
 /* writes img to path ("-": standard output) in its format; False and *error on failure */
 int shot_save_image(RImage *img, const char *path, const ShotConfig *cfg, const char **error);
-/* the image on the clipboard as PNG (wl-copy when there is one, else kept by Waymaker, else
+/* the image on the clipboard as PNG (kept by Waymaker, else by wmclip when there is one, else
  * owned by view while wmshot runs); 2: owned */
 int shot_copy_png(RImage *img, WMView *owner, const char **error);
 /* the same with any bytes of a type ("text/plain;charset=utf-8") */

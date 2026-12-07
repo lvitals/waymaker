@@ -5,7 +5,8 @@
 #
 #   make            build libwings, its examples, wterm, WPrefs (apps/WPrefs/), the dockapps (apps/dockapps/),
 #                   the file chooser of the programs (apps/portal/), the screenshots
-#                   (apps/wmshot/), the screen shared by the programs (apps/wmcast/), the login
+#                   (apps/wmshot/), the clipboard from the command line (apps/wmclip/),
+#                   the screen shared by the programs (apps/wmcast/), the login
 #                   manager (apps/wdm/), the authentication agent (apps/wmpolkit/), the keyring
 #                   (apps/wmsecrets/: also libsodium), the file
 #                   manager (apps/wmfiles/), the text editor (apps/wmedit/), the power profiles service (apps/wmpowerd/) and
@@ -48,6 +49,7 @@ all:
 	cd apps/dockapps && $(MAKE)
 	cd apps/portal && $(MAKE)
 	cd apps/wmshot && $(MAKE)
+	cd apps/wmclip && $(MAKE)
 	cd apps/wmcast && $(MAKE)
 	cd apps/wdm && $(MAKE)
 	cd apps/wmpolkit && $(MAKE)
@@ -66,6 +68,7 @@ check:
 	cd apps/dockapps && $(MAKE) check
 	cd apps/portal && $(MAKE) check
 	cd apps/wmshot && $(MAKE) check
+	cd apps/wmclip && $(MAKE) check
 	cd apps/wmcast && $(MAKE) check
 	cd apps/wdm && $(MAKE) check
 	cd apps/wmpolkit && $(MAKE) check
@@ -77,12 +80,12 @@ check:
 	cd themes && $(MAKE) check
 
 run: all
-	cd src && PATH="$$PWD/../apps/wterm:$$PWD/../apps/wmfiles:$$PWD/../apps/wmedit:$$PWD/../apps/WPrefs:$$PWD/../apps/dockapps:$$PWD/../apps/wmshot:$$PWD/../apps/wmpolkit:$$PWD/../apps/wmsecrets:$$PWD/../libwings/examples:$$PATH" \
+	cd src && PATH="$$PWD/../apps/wterm:$$PWD/../apps/wmfiles:$$PWD/../apps/wmedit:$$PWD/../apps/WPrefs:$$PWD/../apps/dockapps:$$PWD/../apps/wmshot:$$PWD/../apps/wmclip:$$PWD/../apps/wmpolkit:$$PWD/../apps/wmsecrets:$$PWD/../libwings/examples:$$PATH" \
 		XDG_DATA_DIRS="$$PWD/../themes/share:$$PWD/data:$$PWD/../apps/portal/run:$$PWD/../apps/wmfiles/run:$$PWD/../apps/WPrefs/data:$$PWD/../apps/dockapps/data:$${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 		WDM_GREETER="$$PWD/../apps/wdm/wdm-greeter" ../apps/wdm/wdm --nested -- ./waymaker $(WAYMAKER_ARGS) -s wterm
 
 debug: all
-	cd src && PATH="$$PWD/../apps/wterm:$$PWD/../apps/wmfiles:$$PWD/../apps/wmedit:$$PWD/../apps/WPrefs:$$PWD/../apps/dockapps:$$PWD/../apps/wmshot:$$PWD/../apps/wmpolkit:$$PWD/../apps/wmsecrets:$$PWD/../libwings/examples:$$PATH" WAYMAKER_DEBUG=1 \
+	cd src && PATH="$$PWD/../apps/wterm:$$PWD/../apps/wmfiles:$$PWD/../apps/wmedit:$$PWD/../apps/WPrefs:$$PWD/../apps/dockapps:$$PWD/../apps/wmshot:$$PWD/../apps/wmclip:$$PWD/../apps/wmpolkit:$$PWD/../apps/wmsecrets:$$PWD/../libwings/examples:$$PATH" WAYMAKER_DEBUG=1 \
 		XDG_DATA_DIRS="$$PWD/../themes/share:$$PWD/data:$$PWD/../apps/portal/run:$$PWD/../apps/wmfiles/run:$$PWD/../apps/WPrefs/data:$$PWD/../apps/dockapps/data:$${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 		$(GDB) -ex run --args ./waymaker --debug $(WAYMAKER_ARGS) -s wterm
 
@@ -93,6 +96,7 @@ install:
 	cd apps/dockapps && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/portal && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/wmshot && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmclip && $(MAKE) install PREFIX=$(PREFIX)
 	cd apps/wmcast && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/wdm && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/wmpolkit && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
@@ -118,6 +122,7 @@ outdated:
 		waymaker) how="log out and in, or: waymaker --restart (closes the programs open)" ;; \
 		wdm|wdm-greeter) how="the next time the computer starts" ;; \
 		wmpowerd) how="restart its service, or the next time the computer starts" ;; \
+		wmclip) how="it ends by itself at the next copy" ;; \
 		wmpolkit|wmsecrets|xdg-desktop-portal-*) how="the next time you log in" ;; \
 		*) [ ! -f "apps/dockapps/$$b" ] || how="the Dock opens it again by itself (its window closed first)" ;; \
 		esac; \
@@ -132,6 +137,7 @@ uninstall:
 	cd apps/dockapps && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/portal && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/wmshot && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd apps/wmclip && $(MAKE) uninstall PREFIX=$(PREFIX)
 	cd apps/wmcast && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/wdm && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/wmpolkit && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
@@ -149,6 +155,7 @@ clean:
 	cd apps/dockapps && $(MAKE) clean
 	cd apps/portal && $(MAKE) clean
 	cd apps/wmshot && $(MAKE) clean
+	cd apps/wmclip && $(MAKE) clean
 	cd apps/wmcast && $(MAKE) clean
 	cd apps/wdm && $(MAKE) clean
 	cd apps/wmpolkit && $(MAKE) clean
