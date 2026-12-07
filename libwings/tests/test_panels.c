@@ -255,14 +255,17 @@ static void testFilePanel(void)
 	WMSetFilePanelAllowsMultipleSelection(op, False);
 	WMSetFilePanelOKButtonText(op, NULL);
 
-	/* folders only: a folder typed is chosen, a file is not */
+	/* folders only: a folder typed is chosen; a file chosen (a folder of comics, one of them clicked) gives
+	 * the folder shown, never nothing */
 	WMSetFilePanelCanChooseDirectories(op, True);
 	WMSetFilePanelCanChooseFiles(op, False);
 	queueText("notes.txt");
 	queueKey(WK_Return, "\r");
-	queueKey(WK_Escape, NULL);
 	ok = WMRunModalFilePanelForDirectory(op, NULL, dir, NULL, NULL);
-	CHECK(!ok);
+	CHECK(ok);
+	name = WMGetFilePanelFileName(op);
+	CHECK_STR(name, dir);
+	wfree(name);
 	queueText("sub");
 	queueKey(WK_Return, "\r");
 	ok = WMRunModalFilePanelForDirectory(op, NULL, dir, NULL, NULL);

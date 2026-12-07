@@ -13123,6 +13123,15 @@ static void destroyPanelWidgets(void *data)
 	WMFreeFilePanel(data);
 }
 
+/* a button of the panel's row as wide as its text and its icon, the row laid out again: a program's own label
+ * ("Send", "Select Folder") and the languages differ in length */
+static void fitButton(WMFilePanel *panel, WMButton *button)
+{
+	WMSetWidgetPreferredSize(button, (unsigned)WMAX(WMMinButtonWidth, (int)WMGetButtonPreferredWidth(button)), 0);
+	if (panel->buttonRow)
+		WMRelayoutBox(panel->buttonRow);
+}
+
 /* the texts of the panel in the language of the session: made, and when it changes */
 static void setTexts(WMFilePanel *panel)
 {
@@ -13145,6 +13154,8 @@ static void setTexts(WMFilePanel *panel)
 				WMWidgetView(panel->pathLabel));
 	WMSetButtonText(panel->okButton, _("OK"));
 	WMSetButtonText(panel->cancelButton, _("Cancel"));
+	fitButton(panel, panel->okButton);
+	fitButton(panel, panel->cancelButton);
 }
 
 static void languageChanged(void *self, WMNotification *n)
@@ -13908,6 +13919,15 @@ void WMFilePanelConfirm(WMFilePanel *panel)
 	several = selectedRows(panel);
 	path = selectedPath(panel);
 	exists = stat(path, &st) == 0;
+	if (several == NULL && exists && !S_ISDIR(st.st_mode) && panel->flags.canChooseDirectories
+	    && !panel->flags.canChooseFiles) {
+		/* a panel that chooses a folder, with a file selected (a folder of comics, one of them clicked):
+		 * the folder shown is the one chosen, not nothing at all */
+		WMSetTextFieldText(panel->fileField, "");
+		wfree(path);
+		path = selectedPath(panel);
+		exists = stat(path, &st) == 0;
+	}
 
 	if (several) {
 		WMArrayIterator iter;
@@ -13938,6 +13958,7 @@ void WMFilePanelConfirm(WMFilePanel *panel)
 void WMSetFilePanelOKButtonText(WMFilePanel *panel, const char *text)
 {
 	WMSetButtonText(panel->okButton, text && *text ? text : _("OK"));
+	fitButton(panel, panel->okButton);
 	layout(panel);
 }
 
