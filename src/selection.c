@@ -14,6 +14,10 @@
  * program has it in) and, when the program quits with its copy still on
  * the clipboard, Waymaker offers the same itself, until another program
  * copies. A copy marked secret (a password manager's hint) is never kept.
+ * What Waymaker offers takes the serial of the copy it stands for, never a
+ * new one: a program asking for the clipboard with the serial of a click
+ * made before (a browser letting go of its old copy, then copying anew)
+ * would be refused as superseded by a serial of the compositor's.
  * wmshot gives a picture to keep the same way (KeepClipboard, shot.c).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -399,7 +403,7 @@ bool selection_keep(struct wm_server *server, const char *mime, unsigned char *d
 		return false;
 	}
 	copy_drop();	/* the program's copy let go: not adopted */
-	wlr_seat_set_selection(server->seat, &k->base, wl_display_next_serial(server->display));
+	wlr_seat_set_selection(server->seat, &k->base, server->seat->selection_serial);
 	return true;
 }
 
@@ -447,7 +451,7 @@ static void copy_adopt(struct copy *c)
 			kept_free(k);
 		return;
 	}
-	wlr_seat_set_selection(c->server->seat, &k->base, wl_display_next_serial(c->server->display));
+	wlr_seat_set_selection(c->server->seat, &k->base, c->server->seat->selection_serial);
 	wlr_log(WLR_INFO, "clipboard: kept after its program let it go (%d forms)", k->count);
 }
 

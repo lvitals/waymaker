@@ -24,6 +24,7 @@ tests/test_access
 tests/test_accounts
 tests/test_mime
 tests/test_secrets
+tests/test_dbus
 tests/fakepasswd
 tests/accounts.tmp/
 tests/sessions.tmp/
