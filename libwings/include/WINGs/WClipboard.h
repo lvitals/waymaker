@@ -38,12 +38,21 @@ int WMClipboardTypeCount(WMClipboard *c, int primary);
 const char *WMClipboardType(WMClipboard *c, int primary, int i);
 int WMClipboardReceive(WMClipboard *c, int primary, const char *type);
 
+/* how what is put on it is offered */
+enum {
+	WMClipboardOnce = 1,	/* taken off after it is pasted once */
+	WMClipboardSecret = 2	/* marked secret (x-kde-passwordManagerHint): not kept, not read by those that
+				 * keep the clipboard (Waymaker, the clipboard managers), so Once is not spent on them */
+};
+
 /*
  * The bytes put on it, offered as each of types (NULL ended): written to
  * each program that pastes, from WMClipboardDispatch, while they are its
- * (data is the caller's until then). 0 on failure.
+ * (data is the caller's until then); flags: WMClipboardOnce,
+ * WMClipboardSecret. 0 on failure.
  */
-int WMClipboardOffer(WMClipboard *c, int primary, const char *const *types, const void *data, size_t size);
+int WMClipboardOffer(WMClipboard *c, int primary, const char *const *types, const void *data, size_t size,
+		     int flags);
 /* still on it: no other program copied since */
 int WMClipboardOwned(WMClipboard *c, int primary);
 /* nothing on it */

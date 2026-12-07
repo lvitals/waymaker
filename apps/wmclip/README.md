@@ -12,6 +12,7 @@ wmclip paste --list-types
 wmclip paste -t image > picture.png
 wmclip paste | sort | wmclip copy
 wmclip copy --primary selected     # the primary selection (the middle button)
+wmclip copy -o "$password"         # pasted once, then gone, never kept
 wmclip watch sh -c 'cat >> ~/clips.log'
 wmclip clear
 ```
@@ -22,6 +23,9 @@ wmclip clear
   serves it in the background until another program copies
   (`--foreground`: not in the background, and Waymaker keeps it when
   wmclip quits);
+- `--paste-once`: served by wmclip, taken off after the first paste, and
+  marked secret (`x-kde-passwordManagerHint`), so neither Waymaker nor a
+  clipboard manager reads it (which would spend it) or keeps it;
 - the type of a copy is the one given (`--type`), else the one its bytes
   say: the magic rules of shared-mime-info, else text or binary; a text
   is offered under each name a text is pasted as (`text/plain;charset=utf-8`,

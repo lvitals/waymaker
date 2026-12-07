@@ -16,7 +16,9 @@
  * A copy outlives wmclip: Waymaker keeps it (KeepClipboard, src/shot.c);
  * on another compositor, or for the primary selection, wmclip serves it
  * in the background until another program copies (--foreground: not in
- * the background; Waymaker keeps it when wmclip quits). Spoken through
+ * the background; Waymaker keeps it when wmclip quits). --paste-once:
+ * served by wmclip, taken off once pasted, and marked secret, so that
+ * neither Waymaker nor a clipboard manager reads (spends) or keeps it. Spoken through
  * ext-data-control-v1 (else wlr-data-control), with no window (WClipboard.h).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -47,7 +49,7 @@ static const char secretHint[] = "x-kde-passwordManagerHint";
 static const char *program = "wmclip";
 
 typedef struct {
-	int primary, foreground, trim, list;
+	int primary, once, foreground, trim, list;
 	const char *type;
 } Options;
 
@@ -71,6 +73,7 @@ static void usage(FILE *f)
 		"                           paste, watch: the type wanted ('text', 'image': any of them)\n"
 		"  -l, --list-types         paste: its types, one a line\n"
 		"  -n, --trim-newline       copy: without the newline at its end\n"
+		"  -o, --paste-once         copy: taken off after it is pasted once (never kept)\n"
 		"  -f, --foreground         copy: served by wmclip, not in the background\n"
 		"  -h, --help               this help\n"
 		"  -v, --version            the version\n"),
@@ -163,7 +166,7 @@ static int keepByWaymaker(const unsigned char *data, size_t size, const char *ty
 	return ok;
 }
 
-/* served until another program copies */
+/* served until another program copies (or it was pasted, once) */
 static int serve(WMClipboard *c, int primary)
 {
 	while (WMClipboardOwned(c, primary))
@@ -204,7 +207,7 @@ static int copy(const Options *o, int argc, char **argv)
 	types[n] = NULL;
 
 	/* kept by Waymaker: nothing left running */
-	if (!o->primary && !o->foreground && keepByWaymaker(data, size, type)) {
+	if (!o->primary && !o->once && !o->foreground && keepByWaymaker(data, size, type)) {
 		wfree(sniffed);
 		wfree(data);
 		return 0;
@@ -218,7 +221,8 @@ static int copy(const Options *o, int argc, char **argv)
 	if (o->primary && !WMClipboardHasPrimary(c)) {
 		fail(_("the compositor has no primary selection for programs without a window"));
 		ok = 0;
-	} else if (!WMClipboardOffer(c, o->primary, types, data, size)) {
+	} else if (!WMClipboardOffer(c, o->primary, types, data, size,
+					    o->once ? WMClipboardOnce | WMClipboardSecret : 0)) {
 		fail(_("the compositor did not take it"));
 		ok = 0;
 	} else if (o->foreground) {
@@ -500,6 +504,8 @@ int main(int argc, char **argv)
 			o.list = 1;
 		} else if (strcmp(a, "-n") == 0 || strcmp(a, "--trim-newline") == 0) {
 			o.trim = 1;
+		} else if (strcmp(a, "-o") == 0 || strcmp(a, "--paste-once") == 0) {
+			o.once = 1;
 		} else if (strcmp(a, "-f") == 0 || strcmp(a, "--foreground") == 0) {
 			o.foreground = 1;
 		} else if (strcmp(a, "-h") == 0 || strcmp(a, "--help") == 0) {

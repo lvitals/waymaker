@@ -8,7 +8,8 @@
 # What is checked: a text and an image copied and pasted back, under the
 # types a text and an image are pasted as; a copy kept by Waymaker with no
 # wmclip left running; one served by wmclip kept when it quits; the
-# primary selection; a change seen by watch; the clipboard cleared.
+# primary selection; a change seen by watch; a copy pasted once, kept by
+# no one; the clipboard cleared.
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -125,6 +126,15 @@ watcher=$!
 check "watch: what is on it now" "soon \"grep -qs 'served by wmclip|data' '$work/watched'\""
 $clip copy first change
 check "watch: a change" "soon \"grep -qs 'first change|data' '$work/watched'\""
+# pasted once: the watcher told it is a secret, not given it (nor spending it); Waymaker keeps it not
+$clip copy -o only once
+check "watch: a copy to paste once is sensitive" "soon \"grep -qs '^|sensitive' '$work/watched'\""
+check "watch: not given it" "! grep -qs 'only once' '$work/watched'"
+check "paste-once: pasted" "pasted 'only once'"
+check "paste-once: then nothing, not kept" "soon \"! $clip paste 2>/dev/null\""
+check "paste-once: no wmclip left" "soon \"! pgrep -f '^$clip copy -o' >/dev/null\""
+$clip copy after once
+check "watch: a copy after it" "soon \"grep -qs 'after once|data' '$work/watched'\""
 $clip clear
 check "watch: cleared" "soon \"grep -qs '^|nil' '$work/watched'\""
 kill $watcher

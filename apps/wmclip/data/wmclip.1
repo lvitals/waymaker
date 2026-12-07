@@ -83,6 +83,14 @@ paste: the types it is offered in, one a line.
 .BR \-n ", " \-\-trim-newline
 copy: without the newline at its end.
 .TP
+.BR \-o ", " \-\-paste-once
+copy: taken off after it is pasted once. Marked secret
+.RB ( x-kde-passwordManagerHint ),
+so neither Waymaker nor a clipboard manager reads it (which would spend
+it) or keeps it; served by
+.B wmclip
+in the background until then.
+.TP
 .BR \-f ", " \-\-foreground
 copy: served by
 .BR wmclip ,

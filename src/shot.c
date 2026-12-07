@@ -283,8 +283,8 @@ void shot_view_unmapped(struct wm_view *view)
 }
 
 /*
- * The window alone, in a scene of its own: its title bar, its surfaces and
- * its resize bar, nothing over it, nothing around it, drawn even when the
+ * The window alone, in a scene of its own: its title bar, its surfaces, the
+ * sides of its frame and its resize bar, nothing over it, nothing around it, drawn even when the
  * window is covered or on another workspace. The scene lasts as long as
  * the source the program captures from.
  */
@@ -316,6 +316,17 @@ static void copy_buffer_node(struct wlr_scene_tree *root, struct wlr_scene_buffe
 	wlr_scene_node_set_position(&b->node, from->node.x, from->node.y);
 }
 
+static void copy_rect_node(struct wlr_scene_tree *root, struct wlr_scene_rect *from)
+{
+	struct wlr_scene_rect *r;
+
+	if (from == NULL || !from->node.enabled)
+		return;
+	r = wlr_scene_rect_create(root, from->width, from->height, from->color);
+	if (r)
+		wlr_scene_node_set_position(&r->node, from->node.x, from->node.y);
+}
+
 /* a program asks for the pixels of a window */
 static void new_toplevel_source(struct wl_listener *listener, void *data)
 {
@@ -345,6 +356,10 @@ static void new_toplevel_source(struct wl_listener *listener, void *data)
 	}
 	if (surfaces)
 		wlr_scene_node_set_position(&surfaces->node, v->content->node.x - gx, v->content->node.y - gy);
+	if (root) {
+		copy_rect_node(root, v->sides[0]);
+		copy_rect_node(root, v->sides[1]);
+	}
 	if (!v->shaded)
 		copy_buffer_node(root, v->resizebar);
 	source = root && surfaces ? wlr_ext_image_capture_source_v1_create_with_scene_node(

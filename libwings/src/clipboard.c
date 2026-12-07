@@ -7,7 +7,9 @@
  * order). The compositor tells each offer (its types) then which is the
  * clipboard's and which the primary selection's; an offer neither holds
  * any more is let go. A source of ours writes the caller's bytes to each
- * pipe it is sent, until it is cancelled (another program copied).
+ * pipe it is sent, until it is cancelled (another program copied); marked
+ * secret, it says so to whoever asks for the mark; once, it goes after
+ * the first paste.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -31,6 +33,9 @@ enum { SOURCE_OFFER, SOURCE_DESTROY };
 enum { SOURCE_SEND, SOURCE_CANCELLED };
 enum { OFFER_RECEIVE, OFFER_DESTROY };
 
+/* the mark of a secret (a password manager's): its value "secret" */
+static const char secretHint[] = "x-kde-passwordManagerHint";
+
 typedef struct Offer {
 	uint32_t id;
 	char **types;
@@ -42,6 +47,7 @@ typedef struct Source {
 	uint32_t id;	/* 0: none */
 	const unsigned char *data;
 	size_t size;
+	int flags;
 } Source;
 
 struct WMClipboard {
@@ -191,11 +197,21 @@ static void sourceHandler(void *data, uint32_t id, unsigned opcode, WLArgs *args
 	if (s->id != id)
 		return;
 	if (opcode == SOURCE_SEND) {
-		(void)wl_arg_string(args);	/* the one form, under each of its types */
+		const char *type = wl_arg_string(args);
+		int mark = (s->flags & WMClipboardSecret) && type && strcmp(type, secretHint) == 0;
+
 		fd = wl_arg_fd(args);
-		if (fd >= 0) {
-			writeAll(fd, s->data, s->size);
+		if (fd >= 0) {	/* the one form, under each of its types; the mark its own */
+			if (mark)
+				writeAll(fd, (const unsigned char *)"secret", 6);
+			else
+				writeAll(fd, s->data, s->size);
 			close(fd);
+		}
+		if ((s->flags & WMClipboardOnce) && !mark) {	/* pasted: taken off */
+			sourceDrop(c, which);
+			wl_conn_send(c->conn, c->device, which ? DEVICE_SET_PRIMARY : DEVICE_SET_SELECTION, "o", 0);
+			wl_conn_flush(c->conn);
 		}
 	} else if (opcode == SOURCE_CANCELLED) {
 		sourceDrop(c, which);
@@ -365,7 +381,8 @@ int WMClipboardReceive(WMClipboard *c, int primary, const char *type)
 /* Put on it                                                          */
 /* ------------------------------------------------------------------ */
 
-int WMClipboardOffer(WMClipboard *c, int primary, const char *const *types, const void *data, size_t size)
+int WMClipboardOffer(WMClipboard *c, int primary, const char *const *types, const void *data, size_t size,
+		     int flags)
 {
 	int which = primary != 0, i;
 	Source *s = &c->source[which];
@@ -376,9 +393,12 @@ int WMClipboardOffer(WMClipboard *c, int primary, const char *const *types, cons
 	s->id = wl_conn_new_id(c->conn, sourceHandler, c);
 	s->data = data;
 	s->size = size;
+	s->flags = flags;
 	wl_conn_send(c->conn, c->manager, MANAGER_CREATE_SOURCE, "n", s->id);
 	for (i = 0; types[i]; i++)
 		wl_conn_send(c->conn, s->id, SOURCE_OFFER, "s", types[i]);
+	if (flags & WMClipboardSecret)
+		wl_conn_send(c->conn, s->id, SOURCE_OFFER, "s", secretHint);
 	wl_conn_send(c->conn, c->device, which ? DEVICE_SET_PRIMARY : DEVICE_SET_SELECTION, "o", s->id);
 	return wl_conn_roundtrip(c->conn) >= 0 && !wl_conn_error(c->conn);
 }
