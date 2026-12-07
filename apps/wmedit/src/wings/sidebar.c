@@ -8,7 +8,8 @@
  * as wide as it was dragged (the settings keep both).  On the project's
  * row, at its right, shown while the pointer is over the Explorer, the
  * buttons of an editor's side bar: New File, New Folder, Refresh,
- * Collapse Folders.
+ * Collapse Folders.  That row, with its buttons, stays at the top while
+ * the others scroll under it.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -164,10 +165,22 @@ static int visibleRows(void)
 	return h > 0 ? (int)WMWidgetHeight(S.list) / h : 1;
 }
 
+/* the first row seen whole: under the project's, when that one stays over the others */
+static int firstSeen(void)
+{
+	return WMGetListPosition(S.list) + (WMIsListFirstRowStuck(S.list) ? 1 : 0);
+}
+
+/* the list scrolled to show row r at the top: under the project's row, but itself */
+static void scrollToTop(int r)
+{
+	WMSetListPosition(S.list, r > 0 && !S.query[0] ? r - 1 : r);
+}
+
 /* row r selected, scrolled to if it is out of sight */
 static void selectRow(int r)
 {
-	int top = WMGetListPosition(S.list), n = visibleRows();
+	int top = firstSeen(), n = visibleRows();
 
 	if (r < 0 || r >= S.listed) {
 		WMUnselectAllListItems(S.list);
@@ -175,7 +188,7 @@ static void selectRow(int r)
 	}
 	WMSelectListItem(S.list, r);
 	rowPath(r, S.sel);
-	if (r < top || r >= top + n)
+	if ((r < top && !(r == 0 && WMIsListFirstRowStuck(S.list))) || r >= WMGetListPosition(S.list) + n)
 		WMSetListPosition(S.list, r - n / 2 < 0 ? 0 : r - n / 2);
 }
 
@@ -200,6 +213,7 @@ static void fill(void)
 	S.sig = sig;
 	top = WMGetListPosition(S.list);
 	WMClearList(S.list);
+	WMSetListFirstRowSticky(S.list, !S.query[0]);	/* the project's row, with its buttons */
 	if (!S.query[0])	/* the project, its files under it */
 		WMAddListItem(S.list, project_name);
 	if (S.query[0] || !S.rootClosed)
@@ -952,8 +966,10 @@ static void moveBy(int key, int r)
 	rowPath(to, S.sel);
 	/* out of sight: scrolled just to it */
 	n = visibleRows();
-	if (to < WMGetListPosition(S.list))
-		WMSetListPosition(S.list, to);
+	if (to == 0)
+		WMSetListPosition(S.list, 0);
+	else if (to < firstSeen())
+		scrollToTop(to);
 	else if (to >= WMGetListPosition(S.list) + n)
 		WMSetListPosition(S.list, to - n + 1);
 }
@@ -1278,8 +1294,8 @@ static int toolsLeft(void)
 	return S.tool[0] && WMWidgetIsMapped(S.tool[0]) ? x : 0;
 }
 
-/* at the right of the project's row, over the list: while that row is
- * the first seen (not in a search, the list not scrolled); the project's
+/* at the right of the project's row, over the list: not in a search (the
+ * row stays at the top when the others scroll); the project's
  * name cut before them, as far as it must (at the narrowest, its chevron
  * alone); not over the chevron */
 static void placeTools(void)
@@ -1291,8 +1307,7 @@ static void placeTools(void)
 		return;
 	h = WMGetListItemHeight(S.list);
 	x = (int)WMWidgetWidth(S.list) - TOOL_RIGHT - 4 * TOOL;
-	shown = !S.query[0] && WMGetListNumberOfRows(S.list) > 0 && WMGetListPosition(S.list) == 0 &&
-		x >= LEFT + ICON;
+	shown = !S.query[0] && WMGetListNumberOfRows(S.list) > 0 && x >= LEFT + ICON;
 	y = (h - TOOL) / 2;
 	for (i = 0; i < 4; i++) {
 		WMMoveWidget(S.tool[i], x + i * TOOL, y);

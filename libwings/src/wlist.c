@@ -6,7 +6,8 @@
  * extends, dragging extends (multiple selection) or follows (single), the
  * list auto-scrolls while dragging past its edges, and typing jumps to
  * the first item with the typed prefix. Reorderable, rows are dragged to
- * another place (WMSetListReorderable).
+ * another place (WMSetListReorderable). Its first row can stay at the
+ * top while the others scroll under it (WMSetListFirstRowSticky).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -78,6 +79,7 @@ typedef struct W_List {
 		unsigned int dragArmed:1;	/* pressed on a row: a drag if it moves */
 		unsigned int dragging:1;
 		unsigned int dragInto:1;	/* dragTo is a row to go into, not a gap */
+		unsigned int sticky:1;	/* the first row kept at the top, the others scrolled under it */
 	} flags;
 } List;
 
@@ -149,7 +151,51 @@ static void releaseItem(void *data)
 	wfree(item);
 }
 
+static int scrollPos(List *lPtr);
+
+/* the first row kept at the top: sticky, and the rows scrolled */
+static Bool stuck(List *lPtr)
+{
+	return lPtr->flags.sticky && WMGetArrayItemCount(lPtr->items) > 0 && scrollPos(lPtr) > 0;
+}
+
 /* --- painting ------------------------------------------------------- */
+
+/* item i, its row at y */
+static void paintItem(List *lPtr, WMPainter *p, int i, int y, int x0, int width, Bool focused)
+{
+	WMScreen *scr = lPtr->view->screen;
+	WMListItem *item = WMGetFromArray(lPtr->items, i);
+
+	if (lPtr->flags.userDrawn) {
+		WMRect rect;
+		int state = item->uflags;
+
+		rect = wmkrect(x0, y, (unsigned)width, (unsigned)lPtr->itemHeight);
+		if (item->disabled)
+			state |= WLDSDisabled;
+		if (item->selected)
+			state |= WLDSSelected;
+		if (item->isBranch)
+			state |= WLDSIsBranch;
+		if (focused && i == lPtr->lastClicked)
+			state |= WLDSFocused;
+		WMPainterPushClip(p, x0, y, (unsigned)width, (unsigned)lPtr->itemHeight);
+		paintRowBack(lPtr, p, item->selected, x0, y, width, lPtr->itemHeight);
+		if (lPtr->draw)
+			lPtr->draw(lPtr, i, p, item->text, state, &rect);
+		WMPainterPopClip(p);
+	} else {
+		WMPainterPushClip(p, x0, y, (unsigned)width, (unsigned)lPtr->itemHeight);
+		paintRowBack(lPtr, p, item->selected, x0, y, width, lPtr->itemHeight);
+		WMPaintString(p, scr->normalFont,
+			      W_ListItemTextColor(scr, (item->disabled ? WLDSDisabled : 0) | (item->selected ? WLDSSelected : 0)),
+			      x0 + W_TEXT_INSET + (insetSelection(lPtr) ? LIT_INSET_X : 0), y, item->text, (int)strlen(item->text));
+		WMPainterPopClip(p);
+	}
+	if (focused && i == lPtr->lastClicked)
+		W_PaintFocusRect(p, x0, y, (unsigned)width, (unsigned)lPtr->itemHeight);
+}
 
 static void paintList(WMView *view, WMPainter *p, void *data)
 {
@@ -168,38 +214,14 @@ static void paintList(WMView *view, WMPainter *p, void *data)
 	if (lPtr->flags.overlay || lPtr->flags.flat)
 		WMPaintFillRect(p, view->backColor, 0, 0, view->size.width, view->size.height);
 	WMPainterPushClip(p, in, in, view->size.width - 2 * (unsigned)in, view->size.height - 2 * (unsigned)in);
-	for (i = lPtr->topItem; i < lPtr->topItem + lim; i++) {
-		WMListItem *item = WMGetFromArray(lPtr->items, i);
-		int y = (lPtr->flags.flat ? 0 : TOP_INSET) + (i - lPtr->topItem) * lPtr->itemHeight - lPtr->topOffset;
+	for (i = lPtr->topItem; i < lPtr->topItem + lim; i++)
+		paintItem(lPtr, p, i, (lPtr->flags.flat ? 0 : TOP_INSET) + (i - lPtr->topItem) * lPtr->itemHeight -
+			  lPtr->topOffset, x0, width, focused);
+	if (stuck(lPtr)) {	/* the first row over the others, a line under it */
+		int y = lPtr->flags.flat ? 0 : TOP_INSET;
 
-		if (lPtr->flags.userDrawn) {
-			WMRect rect;
-			int state = item->uflags;
-
-			rect = wmkrect(x0, y, (unsigned)width, (unsigned)lPtr->itemHeight);
-			if (item->disabled)
-				state |= WLDSDisabled;
-			if (item->selected)
-				state |= WLDSSelected;
-			if (item->isBranch)
-				state |= WLDSIsBranch;
-			if (focused && i == lPtr->lastClicked)
-				state |= WLDSFocused;
-			WMPainterPushClip(p, x0, y, (unsigned)width, (unsigned)lPtr->itemHeight);
-			paintRowBack(lPtr, p, item->selected, x0, y, width, lPtr->itemHeight);
-			if (lPtr->draw)
-				lPtr->draw(lPtr, i, p, item->text, state, &rect);
-			WMPainterPopClip(p);
-		} else {
-			WMPainterPushClip(p, x0, y, (unsigned)width, (unsigned)lPtr->itemHeight);
-			paintRowBack(lPtr, p, item->selected, x0, y, width, lPtr->itemHeight);
-			WMPaintString(p, scr->normalFont,
-				      W_ListItemTextColor(scr, (item->disabled ? WLDSDisabled : 0) | (item->selected ? WLDSSelected : 0)),
-				      x0 + W_TEXT_INSET + (insetSelection(lPtr) ? LIT_INSET_X : 0), y, item->text, (int)strlen(item->text));
-			WMPainterPopClip(p);
-		}
-		if (focused && i == lPtr->lastClicked)
-			W_PaintFocusRect(p, x0, y, (unsigned)width, (unsigned)lPtr->itemHeight);
+		paintItem(lPtr, p, 0, y, x0, width, focused);
+		WMPaintFillRect(p, WMSeparatorColor(scr), x0, y + lPtr->itemHeight - 1, (unsigned)width, 1);
 	}
 	/* a row dragged: the gap it would go to, or the row it would go into */
 	if (lPtr->flags.dragging && lPtr->dragTo >= 0) {
@@ -358,9 +380,12 @@ static void vScrollCallBack(WMWidget *scroller, void *self)
 static void makeRowVisible(List *lPtr, int row)
 {
 	int pos = scrollPos(lPtr), top = row * lPtr->itemHeight, bottom = top + lPtr->itemHeight;
+	int over = stuck(lPtr) ? lPtr->itemHeight : 0;	/* the first row over the others */
 
-	if (top < pos)
-		setScrollPos(lPtr, top);
+	if (lPtr->flags.sticky && row == 0 && pos > 0)
+		return;	/* in sight always */
+	if (top < pos + over)
+		setScrollPos(lPtr, lPtr->flags.sticky && row > 0 ? top - lPtr->itemHeight : top);
 	else if (bottom > pos + rowsHeight(lPtr))
 		setScrollPos(lPtr, bottom - rowsHeight(lPtr));
 	else
@@ -718,6 +743,8 @@ static int getItemIndexAt(List *lPtr, int y)
 {
 	int top = lPtr->flags.flat ? 0 : 2, index = (y - top + lPtr->topOffset) / lPtr->itemHeight + lPtr->topItem;
 
+	if (stuck(lPtr) && y >= top && y < top + lPtr->itemHeight)
+		return 0;	/* the first row, over the others */
 	if (y < top || index < 0 || index >= WMGetArrayItemCount(lPtr->items))
 		return -1;
 	return index;
@@ -1227,6 +1254,17 @@ void WMSetListFlat(WMList *lPtr, Bool flag)
 	redisplay(lPtr);
 }
 
+
+void WMSetListFirstRowSticky(WMList *lPtr, Bool flag)
+{
+	lPtr->flags.sticky = flag ? 1 : 0;
+	redisplay(lPtr);
+}
+
+Bool WMIsListFirstRowStuck(WMList *lPtr)
+{
+	return stuck(lPtr);
+}
 
 /* its longest item (up to about twenty letters, then it scrolls sideways no more: it cuts) beside its
  * scroller, five rows tall: a list usually expands with its column */

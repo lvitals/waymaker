@@ -1333,6 +1333,10 @@ void WMSetListUserDrawItemHeight(WMList *lPtr, unsigned short height);
 WMColor *WMListItemTextColor(WMScreen *scr, int state);
 /* without the sunken border, the items from edge to edge (a sidebar) */
 void WMSetListFlat(WMList *lPtr, Bool flag);
+/* the first row kept at the top while the others scroll under it (a heading) */
+void WMSetListFirstRowSticky(WMList *lPtr, Bool flag);
+/* True while the first row is shown over the others: sticky, the rows scrolled */
+Bool WMIsListFirstRowStuck(WMList *lPtr);
 /*
  * Rows moved by dragging them (Window Maker's menu editor): while dragged a line
  * shows the gap they would go to, or a frame the row they would go into

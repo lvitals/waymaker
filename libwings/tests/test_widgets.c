@@ -229,6 +229,64 @@ static void testListUserDrawnBackground(void)
 	closeWindow();
 }
 
+/* the first row kept at the top while the others scroll under it
+ * (WMSetListFirstRowSticky): painted there, clicked there, a row moved to
+ * by the keys shown under it */
+static int stickyTopY;
+
+static void drawStickyRow(WMList *l, int index, WMPainter *p, char *text, int state, WMRect *rect)
+{
+	(void)l;
+	(void)p;
+	(void)text;
+	(void)state;
+	if (index == 0)
+		stickyTopY = rect->pos.y;
+}
+
+static void testListStickyFirstRow(void)
+{
+	WMList *l;
+	int i, h = 20;
+
+	newWindow(300, 300);
+	l = WMCreateList(win);
+	WMMoveWidget(l, 10, 10);
+	WMResizeWidget(l, 150, 6 * h);
+	WMSetListFlat(l, True);
+	WMSetListUserDrawProc(l, drawStickyRow);
+	WMSetListUserDrawItemHeight(l, (unsigned short)h);
+	for (i = 0; i < 30; i++)
+		WMAddListItem(l, "row");
+	WMSetListFirstRowSticky(l, True);
+	showWindow();
+	CHECK(!WMIsListFirstRowStuck(l));	/* not scrolled: in its own place */
+	WMSetListPosition(l, 5);
+	stickyTopY = -1;
+	tPixel(l, 1, 1);	/* painted */
+	CHECK(WMIsListFirstRowStuck(l));
+	CHECK_INT(stickyTopY, 0);
+	/* the top: the first row; under it the rows scrolled */
+	CHECK_INT(WMGetListRowAtY(l, h / 2), 0);
+	CHECK_INT(WMGetListRowAtY(l, h + h / 2), 6);
+	tClick(l, 60, h / 2);
+	CHECK_INT(WMGetListSelectedItemRow(l), 0);
+	CHECK_INT(WMGetListPosition(l), 5);	/* in sight already: not scrolled */
+	/* up from the first row seen: shown under the first, not hidden by it */
+	WMSetFocusToWidget(l);
+	tClick(l, 60, h + h / 2);
+	CHECK_INT(WMGetListSelectedItemRow(l), 6);
+	tKey(win, WK_Up, NULL, 0);
+	CHECK_INT(WMGetListSelectedItemRow(l), 5);
+	CHECK_INT(WMGetListPosition(l), 4);
+	CHECK_INT(WMGetListRowAtY(l, h + h / 2), 5);
+	/* not sticky: the top row the one scrolled to */
+	WMSetListFirstRowSticky(l, False);
+	CHECK(!WMIsListFirstRowStuck(l));
+	CHECK_INT(WMGetListRowAtY(l, h / 2), 4);
+	closeWindow();
+}
+
 static void testList(void)
 {
 	WMList *l;
@@ -1929,6 +1987,7 @@ int main(void)
 	RUN(testList);
 	RUN(testListUserDrawnBackground);
 	RUN(testListReorder);
+	RUN(testListStickyFirstRow);
 	RUN(testTextField);
 	RUN(testPopUpButton);
 	RUN(testPopUpButtonScrolls);

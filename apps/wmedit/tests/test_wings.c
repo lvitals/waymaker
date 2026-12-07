@@ -696,6 +696,29 @@ static void testExplorer(void)
 		tMotion((WMWidget *)sidebar_list(), 40, rowY(1), 0);
 		settle();
 	}
+	/* scrolled: the project's row stays at the top, its buttons on it */
+	{
+		unsigned wh = WMWidgetHeight(win);
+		int h = WMGetListItemHeight(sidebar_list());
+
+		WMResizeWidget(win, WMWidgetWidth(win), (unsigned)(WMWidgetHeight(win) -
+			       WMWidgetHeight(sidebar_list()) + 3 * h));
+		settle();
+		WMSetListPosition(sidebar_list(), 2);
+		settle();
+		CHECK(WMGetListPosition(sidebar_list()) > 0);
+		CHECK(WMIsListFirstRowStuck(sidebar_list()));
+		CHECK_INT(WMGetListRowAtY(sidebar_list(), h / 2), 0);
+		CHECK(WMWidgetIsMapped(sidebar_tool(0)));
+		CHECK(WMGetViewPosition(WMWidgetView(sidebar_tool(0))).y < h);
+		if (getenv("WMEDIT_STICKY_SNAPSHOT"))
+			tSnapshot(tScreen, getenv("WMEDIT_STICKY_SNAPSHOT"));
+		WMResizeWidget(win, WMWidgetWidth(win), wh);
+		WMSetListPosition(sidebar_list(), 0);
+		settle();
+		tMotion((WMWidget *)sidebar_list(), 40, rowY(1), 0);
+		settle();
+	}
 	tClick(sidebar_tool(3), 11, 11);
 	settle();
 	CHECK_INT(WMGetListNumberOfRows(sidebar_list()), 5);
