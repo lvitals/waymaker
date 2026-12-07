@@ -1,4 +1,4 @@
-/* made by tools/genbidi.py from Unicode 16.0.0: do not edit */
+/* made by tools/genbidi from Unicode 16.0.0: do not edit */
 #include "bidi.h"
 
 const W_BidiRange W_BidiRanges[] = {
@@ -306,7 +306,7 @@ const W_BidiRange W_BidiRanges[] = {
 	{ 0x2044, 0x2044, W_BIDI_CS },
 	{ 0x2045, 0x205E, W_BIDI_ON },
 	{ 0x205F, 0x205F, W_BIDI_WS },
-	{ 0x2060, 0x2064, W_BIDI_BN },
+	{ 0x2060, 0x2065, W_BIDI_BN },
 	{ 0x2066, 0x2066, W_BIDI_LRI },
 	{ 0x2067, 0x2067, W_BIDI_RLI },
 	{ 0x2068, 0x2068, W_BIDI_FSI },
@@ -474,6 +474,7 @@ const W_BidiRange W_BidiRanges[] = {
 	{ 0xFFE2, 0xFFE4, W_BIDI_ON },
 	{ 0xFFE5, 0xFFE6, W_BIDI_ET },
 	{ 0xFFE8, 0xFFEE, W_BIDI_ON },
+	{ 0xFFF0, 0xFFF8, W_BIDI_BN },
 	{ 0xFFF9, 0xFFFD, W_BIDI_ON },
 	{ 0xFFFE, 0xFFFF, W_BIDI_BN },
 	{ 0x10101, 0x10101, W_BIDI_ON },
@@ -748,4 +749,4 @@ const W_BidiRange W_BidiRanges[] = {
 	{ 0x10FFFE, 0x10FFFF, W_BIDI_BN },
 };
 
-const int W_BidiRangeCount = 744;
+const int W_BidiRangeCount = 745;

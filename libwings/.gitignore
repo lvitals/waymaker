@@ -32,6 +32,8 @@ tests/test_device
 tests/test_docfont
 tests/test_doctext
 tests/test_documentview
+tests/test_encoding
+tests/test_htmltokenizer
 tests/fakepasswd
 tests/accounts.tmp/
 tests/sessions.tmp/
@@ -59,6 +61,9 @@ examples/layout
 # maintainer tools
 tools/genfont
 tools/genrgb
+tools/genbidi
+tools/genencodings
+tools/genentities
 tools/genkeysyms
 tools/mkfonts
 tools/po2c
