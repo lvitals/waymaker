@@ -2082,3 +2082,30 @@ msgstr "Wayland コンポジターがありません (WAYLAND_DISPLAY)"
 
 msgid "the compositor does not let programs without a window use the clipboard (ext-data-control, wlr-data-control)"
 msgstr "コンポジターはウィンドウのないプログラムにクリップボードを使わせません (ext-data-control, wlr-data-control)"
+
+msgid "Open Link"
+msgstr "リンクを開く"
+
+msgid "No program opens %s."
+msgstr "%s を開くプログラムがありません。"
+
+msgid "The program of %s could not be started."
+msgstr "%s のプログラムを起動できませんでした。"
+
+msgid "Insert Page"
+msgstr "ページを挿入"
+
+msgid "Remove Page"
+msgstr "ページを削除"
+
+msgid "Move Page"
+msgstr "ページを移動"
+
+msgid "Turn Page"
+msgstr "ページを回転"
+
+msgid "Change Properties"
+msgstr "プロパティを変更"
+
+msgid "Turn Pages"
+msgstr "ページを回転"

@@ -2082,3 +2082,30 @@ msgstr "no hay compositor Wayland (WAYLAND_DISPLAY)"
 
 msgid "the compositor does not let programs without a window use the clipboard (ext-data-control, wlr-data-control)"
 msgstr "el compositor no deja que los programas sin ventana usen el portapapeles (ext-data-control, wlr-data-control)"
+
+msgid "Open Link"
+msgstr "Abrir enlace"
+
+msgid "No program opens %s."
+msgstr "Ningún programa abre %s."
+
+msgid "The program of %s could not be started."
+msgstr "No se pudo iniciar el programa de %s."
+
+msgid "Insert Page"
+msgstr "Insertar página"
+
+msgid "Remove Page"
+msgstr "Quitar página"
+
+msgid "Move Page"
+msgstr "Mover página"
+
+msgid "Turn Page"
+msgstr "Girar página"
+
+msgid "Change Properties"
+msgstr "Cambiar propiedades"
+
+msgid "Turn Pages"
+msgstr "Girar páginas"

@@ -2082,3 +2082,30 @@ msgstr "אין מרכיב Wayland (WAYLAND_DISPLAY)"
 
 msgid "the compositor does not let programs without a window use the clipboard (ext-data-control, wlr-data-control)"
 msgstr "המרכיב אינו מאפשר לתוכניות ללא חלון להשתמש בלוח הגזירים (ext-data-control, wlr-data-control)"
+
+msgid "Open Link"
+msgstr "פתיחת קישור"
+
+msgid "No program opens %s."
+msgstr "אין תוכנה שפותחת את %s."
+
+msgid "The program of %s could not be started."
+msgstr "לא ניתן להפעיל את התוכנה של %s."
+
+msgid "Insert Page"
+msgstr "הוספת עמוד"
+
+msgid "Remove Page"
+msgstr "הסרת עמוד"
+
+msgid "Move Page"
+msgstr "העברת עמוד"
+
+msgid "Turn Page"
+msgstr "סיבוב עמוד"
+
+msgid "Change Properties"
+msgstr "שינוי מאפיינים"
+
+msgid "Turn Pages"
+msgstr "סיבוב עמודים"

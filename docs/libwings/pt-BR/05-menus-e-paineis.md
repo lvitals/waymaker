@@ -216,6 +216,7 @@ WMAddToArray(paths, "/home/me/report.pdf");
 WMOpenFiles(scr, win, paths);          /* by the default program of each type */
 WMRunOpenWithPanel(scr, win, paths);   /* asks which program */
 WMFreeArray(paths);
+WMOpenURI(scr, win, "https://example.org/");   /* by the program of its scheme; file: as WMOpenFiles */
 ```
 
 ## Painel de fontes

@@ -1,0 +1,241 @@
+# 06 — The document engine of libwings
+
+libwings already reads and writes pictures without external libraries
+(PNG, JPEG, lossless JPEG XL, SVG, PNM, XPM). The document engine extends
+that to documents and books: it **reads, edits and creates** PDF,
+PostScript, XPS, ODT, Markdown, DVI, CHM, DjVu, fax, HTML5, EPUB,
+FictionBook, Mobipocket, Plucker and comic books (CBZ, CBR, CB7, CBT).
+
+The guide for programmers using the engine is
+[libwings/en/13-documents.md](libwings/en/13-documents.md)
+([pt-BR](libwings/pt-BR/13-documentos.md)).
+
+## 1. Principles
+
+1. **Native.** C99 and libc, like the rest of libwings (ADR-1, chapter
+   03). No library linked and no external program, not even as a
+   fallback. The projects in `~/workspaces/window-manager/pdf-document`
+   (mupdf, pdfio, PDFGen) and `~/workspaces/window-manager/dillo` are read
+   as references only: no code is copied from them (mupdf is AGPL, dillo
+   GPL-3). The specifications (ISO 32000, RFC 1951, the ZIP APPNOTE, the
+   HTML Living Standard, CSS, EPUB 3, OpenDocument…) are the source.
+2. **Read, edit and create** every format. Where part of a format has no
+   free specification (the RAR compressor), the engine writes the part
+   that has one (stored RAR) and the plan records the limit.
+3. **Layers with contracts.** Each layer knows only the one below it,
+   through a header that states each function's contract. A new format
+   is a new file that fills in a table of operations. No `if` on a
+   format's name lives outside its handler.
+4. **No magic numbers.** Values of a specification are named and cited
+   (`#define LOCAL_HEADER_SIGNATURE 0x04034b50u`, APPNOTE 4.3.7). Tuning
+   parameters live in tables with named fields and a comment on why. No
+   fixed file names, programs or paths: data comes from the specification,
+   the content or the user.
+5. **Safe with hostile files.** Every size read from a file is checked
+   against the buffer. Decompression has an output bound (against
+   compression bombs). No path inside an archive is used as a path on the
+   disk unless the caller has checked it. The tests run under
+   AddressSanitizer and UBSan.
+6. **Atomic writes.** A saved document goes to a temporary file in the
+   same folder, which replaces the original by `rename` only once it is
+   complete.
+
+## 2. Layers
+
+```
+ applications     docview · wmbrowser · wmfiles (thumbnails) · wmedit
+                                   │
+ widget           WMDocumentView (pages, zoom, selection, search, links)
+                                   │
+ document         WINGs/WDocument.h — WMDocument, formats, pages, metadata, saving
+                  ├─ fixed-page handlers:  PDF, XPS, PS/EPS, DVI, DjVu, fax, comic books
+                  └─ reflowable handlers:  HTML5, EPUB, FB2, MOBI, Plucker, CHM, MD, ODT
+                                   │                       │
+ devices          W_DocDevice: raster · text ·            HTML5/CSS engine (DOM, cascade,
+                  boxes · PDF · PostScript                 block layout, pagination)
+                                   │
+ base             WCompress.h (deflate, zlib, CRC) · WArchive.h (ZIP, tar, 7z, RAR)
+                  wraster (pictures, paths: path.c, fonts) · xml.c · WUtil
+```
+
+### 2.1 Compression — `WINGs/WCompress.h`
+
+CRC-32, Adler-32, deflate and inflate (RFC 1951) and zlib (RFC 1950), in
+`src/flate.c`. Its users are PNG, ZIP, PDF (`FlateDecode`) and Plucker.
+LZMA and LZMA2 (`src/lzma.c`, for 7z) are decoded and encoded the same
+way. LZW (PDF), LZX (CHM), BZZ (DjVu) and RAR decompression join as
+sibling modules with the same shape of API: an input buffer, an
+output bound, a new output buffer.
+
+### 2.2 Archives — `WINGs/WArchive.h`
+
+`WMArchive` reads, `WMArchiveWriter` writes. Each archive format is a
+backend with a table of operations (`src/archiveP.h`):
+
+| Backend | Read | Write | Documents built on it |
+|---|---|---|---|
+| ZIP (`archivezip.c`) | stored, deflate, ZIP64 | stored, deflate, ZIP64 | CBZ, EPUB, ODT, XPS, FB2.zip |
+| tar (`archivetar.c`) | ustar, pax, GNU | ustar, pax | CBT |
+| 7z (`archive7z.c`) | copy, LZMA, LZMA2, deflate, delta, BCJ x86; solid; packed headers | copy, LZMA | CB7 |
+| RAR | RAR 4, RAR 5 | stored | CBR |
+
+The file is mapped into memory (`mmap`). Entries are read on demand, with
+their declared size as the bound of their decompression.
+
+### 2.3 The document model — `WINGs/WDocument.h`
+
+- **`WMDocumentFormat`**: the description of a format (name, description,
+  MIME type, extensions, capabilities and the metadata fields it keeps).
+  It is public and read-only. Inside it is the handler: the format's
+  table of operations (`src/documentP.h`).
+- **`WMDocument`**: a document opened or new. It holds the format, the
+  handler's state, the path and whether it changed.
+- **Coordinates**: pages in **points** (1/72 inch, the unit of PDF and
+  PostScript), origin at the top left corner, y going down. A page that
+  is a picture without a resolution of its own takes one CSS pixel
+  (1/96 inch) per pixel.
+- **Rendering**: `WMRenderDocumentPage(doc, page, pixelsPerPoint)` gives
+  an `RImage`. The handler does not know where it draws: it calls the
+  device it is given.
+- **Editing**: generic operations (insert a picture as a page, remove,
+  move, metadata). Operations of one format, such as PDF annotations, get
+  a header of their own (`WDocumentPDF.h`) over the same `WMDocument`.
+- **Saving and converting**: `WMSaveDocument(doc, path, format)`. The
+  writer of the destination format reads the source document through the
+  public API, so any readable format can be saved in any writable one.
+  When the source is of the same format, the writer reuses what did not
+  change (pictures not re-encoded, unknown parts kept).
+
+### 2.4 Telling the format
+
+Each handler has a `probe` that gives a confidence:
+
+1. `W_DocMatchSignature`: a signature of its own (`%PDF-`, `AT&TFORM`, an
+   EPUB's `mimetype` of `application/epub+zip`).
+2. `W_DocMatchContainer`: a generic container holding the right things (a
+   ZIP of pictures is a CBZ).
+3. `W_DocMatchName`: only the extension.
+
+The highest confidence wins. A tie goes to the extension of the name. The
+content always comes before the name.
+
+### 2.5 Devices
+
+`W_DocDevice` is the interface a handler draws through. Its operations
+are those of the PDF imaging model (ISO 32000-2, chapters 8 and 11),
+which also hold SVG, XPS, PostScript and CSS: fill and stroke a path
+with a paint (a colour, a linear or radial gradient, a pattern tile),
+draw an image under any affine matrix, push and pop a clip path, and
+begin and end an isolated transparency group with an opacity and one of
+the 16 blend modes, and fill a glyph of a font. Each paint also carries
+a constant opacity and a blend mode.
+
+Fonts (`src/docfont.c`) are font files read by `src/otfont.c`, from
+memory as documents embed them: TrueType, OpenType, bare CFF (PDF's
+Type1C and CIDFontType0C) and Type 1 (PFA with a binary or hexadecimal
+private part, as PDF embeds it, and PFB; `src/type1.c`: eexec and
+charstring decryption, Subrs, flex and hint replacement OtherSubrs,
+seac), with the tables subset fonts lack (cmap, hhea, hmtx, post)
+optional. A document maps its codes to glyphs through
+any cmap subtable, glyph names (CFF charsets, `post` tables), a CFF
+font's own encoding or CIDs; seac accented characters are drawn. The
+standard names these refer to by number are in `src/fontnames.c`.
+Outlines are kept as `W_Path` in ems, made the first time a glyph is
+drawn.
+
+The geometry is `src/path.c` (private header `pathP.h`), the one SVG
+icons were already drawn with. A `W_Path` keeps segments as drawn, in
+user space, curves as cubics (what a PDF or PostScript device writes
+out); `W_FlattenPath` takes it through a matrix to straight pieces
+within a tolerance in device pixels. Strokes (caps, joins, dashes) are
+built in user space and transformed after, so a matrix that stretches
+one way shapes the pen as PDF does. A scanline rasterizer gives exact
+horizontal coverage, nonzero and even-odd.
+
+The raster device (`src/docraster.c`) turns every operation into the
+same step: shape coverage times clip coverage times opacity, the
+paint's colour, and the general compositing formula of ISO 32000-2,
+11.3.6. Clips are a stack of masks (`W_ClipMask` of `path.c`), each the
+one below times a path's coverage; SVG's `<clipPath>` is made of the same
+masks, the union of its shapes, in user space or in fractions of the
+element's box, intersected with the clipPath's own clip-path. A group is a transparent layer the target's size, put onto
+the one below when it ends. A page that leaves groups or clips open
+still comes out whole, and running out of memory is reported, never
+fatal.
+
+| Device | For |
+|---|---|
+| raster | pixels (`RImage`): screen, thumbnails, export to pictures |
+| text (`doctext.c`) | extraction in reading order, search, selection, copy (shown by `WMDocumentView`, `wdocumentview.c`) |
+| boxes (`doclinks.c`) | links and clickable areas |
+| PDF, PostScript | creation: any document written as PDF or PS |
+
+### 2.6 The HTML5/CSS engine
+
+A layout engine of its own. dillo is the reference for its architecture:
+`dw/` keeps style, layout widgets and platform apart.
+
+1. **Input**: HTML5 tokenizer and tree construction by the algorithm of
+   the HTML Living Standard. XHTML goes through the XML parser.
+2. **Style**: CSS parsed by the CSS Syntax Module Level 3, which reads
+   style sheets of every level, then selectors matched, the cascade and
+   inheritance, giving each node its computed style. The engine covers
+   **CSS1**, **CSS 2.1** (and its revision 2.2: generated content,
+   positioning, tables, paged media) and the **CSS3** modules (Selectors
+   3/4, Values and Units, Color, Backgrounds and Borders, Fonts, Text,
+   Media Queries, Custom Properties, Cascade layers, Flexbox, Grid,
+   Multi-column, Transforms, Paged Media; Transitions and Animations after
+   the static layout). The W3C CSS test suites measure it.
+3. **Layout**: block, inline, list, table, float and positioned boxes, at
+   a given width.
+4. **Output**: the boxes drawn through the device, scrolled as one (a
+   browser) or paginated (book readers).
+
+EPUB, FB2, MOBI, Plucker, CHM and Markdown become HTML/XHTML and go
+through this engine. ODT does too when it is read; it is edited in WMText.
+
+## 3. Formats and phases
+
+| Format | R | E | C | Built on | Phase |
+|---|---|---|---|---|---|
+| CBZ / CBT / CB7 | ✓ | ✓ | ✓ | ZIP / tar / 7z + pictures | 1 (done) |
+| CBR | ✓ | ✓ | ✓ | RAR + pictures | 1 |
+| shared graphics and text: paths, glyphs, Type 1 fonts, `WMDocumentView` | | | | `svg.c`, `otfont.c` | 2 |
+| HTML5 | ✓ | ✓ | ✓ | HTML5/CSS engine | 3 |
+| EPUB (OPF, XHTML) | ✓ | ✓ | ✓ | ZIP + XML + HTML/CSS | 4 |
+| FB2, MOBI/PRC, Plucker, CHM | ✓ | ✓ | ✓ | HTML/CSS | 4 |
+| Markdown, ODT | ✓ | ✓ | ✓ | HTML/CSS, WMText | 4 |
+| PDF reading | ✓ | | | objects, filters, fonts, device | 5 |
+| PDF editing, creation, signatures | | ✓ | ✓ | incremental save, PDF device, X.509/CMS | 6 |
+| XPS/OXPS, fax G3, PS/EPS, DVI, DjVu | ✓ | ✓ | ✓ | paths, CCITT, PostScript interpreter, TFM/PK, IW44/JB2 | 7 |
+
+Phase 1 also brings pictures decoded from memory (PNG, JPEG and SVG
+today; PNM, XPM and JPEG XL next; WebP, GIF, BMP and TIFF natively, which
+`convert.c` reads through a program today).
+
+JavaScript, `<canvas>` driven by scripts, `<audio>` and `<video>` are
+separate, large items after the HTML5 layout.
+
+## 4. Examples
+
+- `libwings/examples/docview.c`: viewer and editor of every registered
+  format. It has no code per format: a new format shows up in it without
+  a change.
+- `libwings/examples/wmbrowser.c`: a browser on the HTML5/CSS engine
+  (phase 3).
+
+## 5. References read
+
+| Subject | Specification | Reference project |
+|---|---|---|
+| deflate, zlib | RFC 1950, RFC 1951 | — |
+| LZMA, LZMA2 | lzma-specification.txt (LZMA SDK), xz file format 5.3.2 | — |
+| ZIP | PKWARE APPNOTE 6.3.x | — |
+| tar | POSIX.1-2008 `pax` | — |
+| 7z | 7zFormat.txt | — |
+| ComicInfo.xml | ComicInfo 2.0 schema | — |
+| PDF | ISO 32000-2 | mupdf `source/pdf`, pdfio, PDFGen |
+| XPS | ECMA-388 | mupdf `source/xps` |
+| HTML5, CSS | HTML Living Standard, CSS1, CSS 2.1/2.2, CSS3 modules | dillo `dw/`, `src/html.cc`, `src/css*.cc` |
+| EPUB | EPUB 3.3 (OPF, XHTML, nav) | mupdf `source/html/epub-doc.c` |
+| MOBI | MOBI/PalmDOC (MobileRead wiki) | mupdf `source/html/mobi.c` |

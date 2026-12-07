@@ -94,6 +94,36 @@ msgstr ""
 msgid "The password could not be set (no crypt)."
 msgstr ""
 
+msgid "No error"
+msgstr ""
+
+msgid "The file cannot be opened"
+msgstr ""
+
+msgid "Not an archive of a known format"
+msgstr ""
+
+msgid "The archive is damaged"
+msgstr ""
+
+msgid "The archive uses a compression or encryption that cannot be read"
+msgstr ""
+
+msgid "The entry is too large"
+msgstr ""
+
+msgid "Not enough memory"
+msgstr ""
+
+msgid "The archive cannot be written"
+msgstr ""
+
+msgid "Invalid argument"
+msgstr ""
+
+msgid "Unknown error"
+msgstr ""
+
 msgid "Headset"
 msgstr ""
 
@@ -469,6 +499,15 @@ msgstr ""
 msgid "UDisks2 could not be asked"
 msgstr ""
 
+msgid "Comic book (ZIP)"
+msgstr ""
+
+msgid "Comic book (tar)"
+msgstr ""
+
+msgid "Comic book (7z)"
+msgstr ""
+
 msgid "Clock"
 msgstr ""
 
@@ -539,6 +578,45 @@ msgid "Needs bluetoothctl (BlueZ)"
 msgstr ""
 
 msgid "This computer has no Bluetooth adapter"
+msgstr ""
+
+msgid "The file is not a document of a known format"
+msgstr ""
+
+msgid "The document is damaged"
+msgstr ""
+
+msgid "The document uses something that cannot be read yet"
+msgstr ""
+
+msgid "This format cannot do that"
+msgstr ""
+
+msgid "The document cannot be written"
+msgstr ""
+
+msgid "Title"
+msgstr ""
+
+msgid "Author"
+msgstr ""
+
+msgid "Subject"
+msgstr ""
+
+msgid "Keywords"
+msgstr ""
+
+msgid "Publisher"
+msgstr ""
+
+msgid "Language"
+msgstr ""
+
+msgid "Date"
+msgstr ""
+
+msgid "Created with"
 msgstr ""
 
 msgid "Disconnected"
@@ -1982,4 +2060,31 @@ msgid "Include the pointer"
 msgstr ""
 
 msgid "Share"
+msgstr ""
+
+msgid "Open Link"
+msgstr ""
+
+msgid "No program opens %s."
+msgstr ""
+
+msgid "The program of %s could not be started."
+msgstr ""
+
+msgid "Insert Page"
+msgstr ""
+
+msgid "Remove Page"
+msgstr ""
+
+msgid "Move Page"
+msgstr ""
+
+msgid "Turn Page"
+msgstr ""
+
+msgid "Change Properties"
+msgstr ""
+
+msgid "Turn Pages"
 msgstr ""

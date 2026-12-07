@@ -94,3 +94,6 @@ apps/wmedit/src/wings/catalog.c
 # the paths compiled in (apps/*/Makefile)
 dirs.stamp
 dirs.stamp.new
+
+# the progress of the document engine: a working list, not versioned
+ROADMAP-documentos.md

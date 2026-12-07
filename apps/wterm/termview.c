@@ -1392,40 +1392,10 @@ static void updateHover(TermView *tv)
 	redrawAll(tv);
 }
 
-/*
- * The address opened as the desktop opens it: a file of this computer by
- * the program of its type (WMOpenFiles), another by the program of its
- * scheme (x-scheme-handler/https... in mimeapps.list), started as the
- * session starts programs (WMLaunchDesktopEntry). Said when none opens it.
- */
+/* the address opened as the desktop opens it (WMOpenURI); said when none opens it */
 static void openUri(TermView *tv, const char *uri)
 {
-	char *path = wpathfromfileuri(uri), *msg;
-	const char *colon = strchr(uri, ':');
-	WMDesktopEntry *app = NULL;
-
-	if (path) {
-		WMArray *paths = WMCreateArray(1);
-
-		WMAddToArray(paths, path);
-		WMOpenFiles(tv->scr, NULL, paths);
-		WMFreeArray(paths);
-		wfree(path);
-		return;
-	}
-	if (colon) {
-		char *scheme = wstrndup(uri, (size_t)(colon - uri)), *handler = wstrconcat("x-scheme-handler/", scheme);
-		char *files[2] = { (char *)uri, NULL };
-
-		app = WMDefaultApplicationForMimeType(handler);
-		wfree(scheme);
-		wfree(handler);
-		if (app && WMLaunchDesktopEntry(app, files, 1) >= 0)
-			return;
-	}
-	msg = wstrprintf(app ? _("The program of %s could not be started.") : _("No program opens %s."), uri);
-	WMRunAlertPanelWithIconName(tv->scr, NULL, "dialog-error", _("Open Link"), msg, _("OK"), NULL, NULL);
-	wfree(msg);
+	WMOpenURI(tv->scr, NULL, uri);
 }
 
 /* ------------------------------------------------------------------ */

@@ -272,6 +272,7 @@ Notifications libwings posts:
 | `WMTextDidChangeNotification`, `WMTextDidBeginEditingNotification`, `WMTextDidEndEditingNotification` | the text field or text | editing (end: client data is a `WM…TextMovement`) |
 | `WMListDidScrollNotification`, `WMListSelectionDidChangeNotification` | the list | scrolling, selection |
 | `WMScrollerDidScrollNotification` | the scroller | scrolling |
+| `WMScrollViewDidScrollNotification` | the scroll view | its content moved: scrolled, or clamped after a resize |
 | `WMSplitViewWillResizeSubviewsNotification`, `WMSplitViewDidResizeSubviewsNotification` | the split view | the divider moved |
 | `WMColorPanelColorChangedNotification`, `WMColorPanelDidCloseNotification` | the color panel | color chosen, panel closed |
 | `WMFontPanelFontChangedNotification` | the font panel | font chosen |

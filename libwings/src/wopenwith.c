@@ -469,6 +469,38 @@ static Bool openExecutable(WMScreen *scr, WMWindow *owner, const char *path, con
 	return True;
 }
 
+Bool WMOpenURI(WMScreen *scr, WMWindow *owner, const char *uri)
+{
+	char *path = wpathfromfileuri(uri), *msg;
+	const char *colon = strchr(uri, ':');
+	WMDesktopEntry *app = NULL;
+
+	if (path) {
+		WMArray *paths = WMCreateArray(1);
+
+		WMAddToArray(paths, path);
+		WMOpenFiles(scr, owner, paths);
+		WMFreeArray(paths);
+		wfree(path);
+		return True;
+	}
+	if (colon) {
+		/* the program of its scheme (x-scheme-handler/https... in mimeapps.list) */
+		char *scheme = wstrndup(uri, (size_t)(colon - uri)), *handler = wstrconcat("x-scheme-handler/", scheme);
+		char *files[2] = { (char *)uri, NULL };
+
+		app = WMDefaultApplicationForMimeType(handler);
+		wfree(scheme);
+		wfree(handler);
+		if (app && WMLaunchDesktopEntry(app, files, 1) >= 0)
+			return True;
+	}
+	msg = wstrprintf(app ? _("The program of %s could not be started.") : _("No program opens %s."), uri);
+	WMRunAlertPanelWithIconName(scr, owner, "dialog-error", _("Open Link"), msg, _("OK"), NULL, NULL);
+	wfree(msg);
+	return False;
+}
+
 void WMOpenFiles(WMScreen *scr, WMWindow *owner, WMArray *paths)
 {
 	int n = paths ? (int)WMGetArrayItemCount(paths) : 0, i, j;

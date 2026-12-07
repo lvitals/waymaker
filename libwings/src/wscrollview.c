@@ -12,6 +12,8 @@
 
 #define OVERLAY_WIDTH WMScrollerOverlayWidth	/* the thinnest NeXTSTEP knob */
 
+const char *WMScrollViewDidScrollNotification = "WMScrollViewDidScrollNotification";
+
 typedef struct W_ScrollView {
 	W_Class widgetClass;
 	W_View *view;
@@ -22,6 +24,7 @@ typedef struct W_ScrollView {
 	WMScroller *hScroller;
 	short lineScroll;
 	short pageScroll;
+	WMPoint shown;		/* the content's point at the viewport's corner, as last told */
 	struct {
 		WMReliefType relief;
 		unsigned int hasVScroller:1;
@@ -95,6 +98,11 @@ static void applyPosition(ScrollView *sPtr)
 	x = W_CLAMP(-c->pos.x, 0, maxX);
 	y = W_CLAMP(-c->pos.y, 0, maxY);
 	W_MoveView(c, -x, -y);
+	if (x != sPtr->shown.x || y != sPtr->shown.y) {
+		sPtr->shown.x = x;
+		sPtr->shown.y = y;
+		WMPostNotificationName(WMScrollViewDidScrollNotification, sPtr, NULL);
+	}
 	if (sPtr->vScroller)
 		WMSetScrollerParameters(sPtr->vScroller, maxY ? (float)y / (float)maxY : 0.0f,
 					c->size.height ? (float)vh / (float)c->size.height : 1.0f);

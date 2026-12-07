@@ -25,6 +25,13 @@ tests/test_accounts
 tests/test_mime
 tests/test_secrets
 tests/test_dbus
+tests/test_archive
+tests/test_document
+tests/test_path
+tests/test_device
+tests/test_docfont
+tests/test_doctext
+tests/test_documentview
 tests/fakepasswd
 tests/accounts.tmp/
 tests/sessions.tmp/
@@ -45,6 +52,7 @@ examples/containers
 examples/fontpanel
 examples/textview
 examples/imageview
+examples/docview
 examples/dockapp
 examples/layout
 

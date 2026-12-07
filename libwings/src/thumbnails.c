@@ -9,7 +9,9 @@
  * the file changes. Shared with every program that follows it.
  *
  * Made in the background, one at a time between the events: the images
- * libwings reads itself, the others by the installed .thumbnailer files
+ * libwings reads itself, the documents its engine reads (WDocument.h:
+ * their first page, a book's cover), the others by the installed
+ * .thumbnailer files
  * ($XDG_DATA_DIRS/thumbnailers: TryExec, Exec with %i %u %o %s, MimeType),
  * their programs run as children and waited for without stopping.
  *
@@ -17,6 +19,7 @@
  */
 #include "WINGsP.h"
 #include <WINGs/WDesktop.h>
+#include <WINGs/WDocument.h>
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -498,6 +501,24 @@ static char **thumbnailerArgv(Thumbnailer *t, Request *r, int pixels)
 	return argv;
 }
 
+/* a file the document engine reads, by its type or its name */
+static Bool readsDocument(const char *path, const char *type)
+{
+	return WMDocumentFormatForMimeType(type) != NULL || WMDocumentFormatForFileName(path) != NULL;
+}
+
+/* a document's first page (a book's cover) drawn as large as fits in pixels x pixels; NULL when it cannot be */
+static RImage *documentCover(const char *path, int pixels)
+{
+	WMDocument *doc = WMOpenDocument(path, NULL);
+	RImage *image = NULL;
+
+	if (doc && WMDocumentPageCount(doc) > 0)
+		image = WMRenderDocumentPageToFit(doc, 0, pixels, pixels, NULL);
+	WMCloseDocument(doc);
+	return image;
+}
+
 static void dropRequest(void)
 {
 	WMDeleteFromArray(requests, 0);
@@ -546,6 +567,17 @@ static void workSome(void *data)
 
 		if (image == NULL)
 			image = RLoadImage(r->path, 0);
+		if (image) {
+			made(r, image);
+			dropRequest();
+			workLater(0);
+			return;
+		}
+	}
+	if (readsDocument(r->path, r->type)) {
+		/* drawn here; what the engine cannot read yet still goes to a thumbnailer */
+		RImage *image = documentCover(r->path, pixels);
+
 		if (image) {
 			made(r, image);
 			dropRequest();
@@ -627,7 +659,8 @@ RImage *W_Thumbnail(const char *path, const char *type, int size, W_ThumbnailRea
 	wfree(key);
 	/* one that failed for this time of the file: not again */
 	file = cacheFile(FAIL_DIR, uri);
-	if (upToDate(file, st.st_mtime) || (strncmp(type, "image/", 6) != 0 && thumbnailerFor(type) == NULL)) {
+	if (upToDate(file, st.st_mtime) ||
+	    (strncmp(type, "image/", 6) != 0 && !readsDocument(path, type) && thumbnailerFor(type) == NULL)) {
 		wfree(file);
 		wfree(uri);
 		return NULL;

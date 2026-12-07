@@ -2082,3 +2082,108 @@ msgstr "nenhum compositor Wayland (WAYLAND_DISPLAY)"
 
 msgid "the compositor does not let programs without a window use the clipboard (ext-data-control, wlr-data-control)"
 msgstr "o compositor não deixa programas sem janela usarem a área de transferência (ext-data-control, wlr-data-control)"
+
+msgid "No error"
+msgstr "Nenhum erro"
+
+msgid "The file cannot be opened"
+msgstr "O arquivo não pode ser aberto"
+
+msgid "Not an archive of a known format"
+msgstr "Não é um arquivo compactado de um formato conhecido"
+
+msgid "The archive is damaged"
+msgstr "O arquivo compactado está danificado"
+
+msgid "The archive uses a compression or encryption that cannot be read"
+msgstr "O arquivo compactado usa uma compressão ou criptografia que não pode ser lida"
+
+msgid "The entry is too large"
+msgstr "A entrada é grande demais"
+
+msgid "Not enough memory"
+msgstr "Memória insuficiente"
+
+msgid "The archive cannot be written"
+msgstr "O arquivo compactado não pode ser gravado"
+
+msgid "Invalid argument"
+msgstr "Argumento inválido"
+
+msgid "Unknown error"
+msgstr "Erro desconhecido"
+
+msgid "The file is not a document of a known format"
+msgstr "O arquivo não é um documento de um formato conhecido"
+
+msgid "The document is damaged"
+msgstr "O documento está danificado"
+
+msgid "The document uses something that cannot be read yet"
+msgstr "O documento usa algo que ainda não pode ser lido"
+
+msgid "This format cannot do that"
+msgstr "Este formato não permite isso"
+
+msgid "The document cannot be written"
+msgstr "O documento não pode ser gravado"
+
+msgid "Title"
+msgstr "Título"
+
+msgid "Author"
+msgstr "Autor"
+
+msgid "Subject"
+msgstr "Assunto"
+
+msgid "Keywords"
+msgstr "Palavras-chave"
+
+msgid "Publisher"
+msgstr "Editora"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Date"
+msgstr "Data"
+
+msgid "Created with"
+msgstr "Criado com"
+
+msgid "Comic book (ZIP)"
+msgstr "Quadrinhos (ZIP)"
+
+msgid "Comic book (tar)"
+msgstr "Quadrinhos (tar)"
+
+msgid "Comic book (7z)"
+msgstr "Quadrinhos (7z)"
+
+msgid "Open Link"
+msgstr "Abrir link"
+
+msgid "No program opens %s."
+msgstr "Nenhum programa abre %s."
+
+msgid "The program of %s could not be started."
+msgstr "O programa de %s não pôde ser iniciado."
+
+msgid "Insert Page"
+msgstr "Inserir página"
+
+msgid "Remove Page"
+msgstr "Remover página"
+
+msgid "Move Page"
+msgstr "Mover página"
+
+msgid "Turn Page"
+msgstr "Girar página"
+
+msgid "Change Properties"
+msgstr "Alterar propriedades"
+
+msgid "Turn Pages"
+msgstr "Girar páginas"

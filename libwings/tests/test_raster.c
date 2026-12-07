@@ -631,6 +631,59 @@ static void testIconInInk(void)
 }
 
 /* a PNG embedded as a data: URI (<image>), in its box; a drop shadow under a shape kept sharp */
+/* the red and alpha of pixel (x, y) of an RGBA picture */
+static int redAt(const RImage *img, int x, int y)
+{
+	return img->data[((size_t)y * (size_t)img->width + (size_t)x) * 4];
+}
+
+static int alphaAt(const RImage *img, int x, int y)
+{
+	return img->data[((size_t)y * (size_t)img->width + (size_t)x) * 4 + 3];
+}
+
+/* <clipPath>: the union of its shapes, its units, and a clipPath clipped itself */
+static void testSVGClipPath(void)
+{
+	/* user space: the left half of the square, two shapes united */
+	static const char user[] =
+		"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'>"
+		"<clipPath id='c'><rect width='10' height='10'/><rect y='10' width='10' height='10'/></clipPath>"
+		"<rect width='20' height='20' fill='#ff0000' clip-path='url(#c)'/></svg>";
+	/* objectBoundingBox: fractions of the clipped element's box, here the rect from 10 to 20 */
+	static const char box[] =
+		"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'>"
+		"<clipPath id='c' clipPathUnits='objectBoundingBox'><rect width='0.5' height='1'/></clipPath>"
+		"<rect x='10' width='10' height='20' fill='#ff0000' clip-path='url(#c)'/></svg>";
+	/* a clipPath with a clip-path of its own: the top half of the left half */
+	static const char nested[] =
+		"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'>"
+		"<clipPath id='top'><rect width='20' height='10'/></clipPath>"
+		"<clipPath id='c' clip-path='url(#top)'><rect width='10' height='20'/></clipPath>"
+		"<rect width='20' height='20' fill='#ff0000' clip-path='url(#c)'/></svg>";
+	RImage *img;
+
+	img = RRenderSVG(user, sizeof(user) - 1, 20, 20);
+	CHECK(img != NULL && img->format == RRGBAFormat);
+	if (img) {
+		CHECK(alphaAt(img, 5, 5) == 255 && redAt(img, 5, 5) == 255 && alphaAt(img, 5, 15) == 255);
+		CHECK(alphaAt(img, 15, 5) == 0 && alphaAt(img, 15, 15) == 0);
+		RReleaseImage(img);
+	}
+	img = RRenderSVG(box, sizeof(box) - 1, 20, 20);
+	CHECK(img != NULL);
+	if (img) {
+		CHECK(alphaAt(img, 12, 10) == 255 && alphaAt(img, 17, 10) == 0 && alphaAt(img, 5, 10) == 0);
+		RReleaseImage(img);
+	}
+	img = RRenderSVG(nested, sizeof(nested) - 1, 20, 20);
+	CHECK(img != NULL);
+	if (img) {
+		CHECK(alphaAt(img, 5, 5) == 255 && alphaAt(img, 5, 15) == 0 && alphaAt(img, 15, 5) == 0);
+		RReleaseImage(img);
+	}
+}
+
 static void testSVGImageAndShadow(void)
 {
 	static const char b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -832,5 +885,6 @@ int main(void)
 	RUN(testIconColorScheme);
 	RUN(testIconInInk);
 	RUN(testSVGImageAndShadow);
+	RUN(testSVGClipPath);
 	return testsDone();
 }

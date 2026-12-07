@@ -121,6 +121,12 @@ void RSetImageBackground(RImage *image, const RColor *color);
 /* --- loading / saving --------------------------------------------- */
 char **RSupportedFileFormats(void);	/* NULL terminated, static */
 char *RGetImageFileFormat(const char *file);	/* static string or NULL */
+/* the format of an image in memory, by its first bytes: "PNG", "JPEG"... (static) or NULL */
+char *RGetImageDataFormat(const void *data, size_t size);
+/* the size in pixels of an image in memory, from its header when it has one (PNG, JPEG); 0 when unknown */
+int RGetImageDataSize(const void *data, size_t size, int *width, int *height);
+/* an image in memory decoded: PNG, JPEG and SVG; NULL and RErrorCode (RERR_BADFORMAT for another format) */
+RImage *RDecodeImageData(const void *data, size_t size);
 RImage *RLoadImage(const char *file, int index);
 /* SVG documents at a size (0, 0: their own; one 0: keep the aspect ratio) */
 RImage *RLoadSVG(const char *file, int width, int height);

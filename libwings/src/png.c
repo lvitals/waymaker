@@ -2,380 +2,26 @@
  * png.c -- self-contained PNG reader and writer
  *
  * Reader: every color type (gray, RGB, palette, gray+alpha, RGBA), bit
- * depths 1-16, tRNS transparency and Adam7 interlacing. The zlib stream is
- * decoded by the inflate implementation below (RFC 1950/1951).
+ * depths 1-16, tRNS transparency and Adam7 interlacing.
  *
- * Writer: 8 bit RGB or RGBA, filter type "none", zlib stream made of
- * stored (uncompressed) deflate blocks. The files are valid PNG for any
- * reader; they are just not small.
+ * Writer: 8 bit RGB or RGBA, each row with the filter that leaves the
+ * smallest sum of its bytes (the heuristic of the PNG specification,
+ * 12.8), compressed by deflate (flate.c).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "rasterP.h"
 
+#include <WINGs/WCompress.h>
+
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* ------------------------------------------------------------------ */
-/* CRC-32 and Adler-32                                                */
-/* ------------------------------------------------------------------ */
-
-static unsigned long crcTable[256];
-static int crcTableReady = 0;
-
-static void makeCrcTable(void)
-{
-	unsigned long c;
-	int n, k;
-
-	for (n = 0; n < 256; n++) {
-		c = (unsigned long)n;
-		for (k = 0; k < 8; k++)
-			c = (c & 1) ? 0xedb88320UL ^ (c >> 1) : c >> 1;
-		crcTable[n] = c;
-	}
-	crcTableReady = 1;
-}
-
-static unsigned long crcUpdate(unsigned long crc, const unsigned char *buf, size_t len)
-{
-	size_t i;
-
-	if (!crcTableReady)
-		makeCrcTable();
-	crc ^= 0xffffffffUL;
-	for (i = 0; i < len; i++)
-		crc = crcTable[(crc ^ buf[i]) & 0xff] ^ (crc >> 8);
-	return crc ^ 0xffffffffUL;
-}
-
-static unsigned long adler32(const unsigned char *buf, size_t len)
-{
-	unsigned long a = 1, b = 0;
-	size_t i;
-
-	for (i = 0; i < len; i++) {
-		a = (a + buf[i]) % 65521UL;
-		b = (b + a) % 65521UL;
-	}
-	return (b << 16) | a;
-}
-
-/* ------------------------------------------------------------------ */
-/* Inflate                                                            */
-/* ------------------------------------------------------------------ */
-
-typedef struct {
-	const unsigned char *in;
-	size_t inLen, inPos;
-	unsigned long bitBuf;
-	int bitCount;
-	unsigned char *out;
-	size_t outLen, outCap;
-	size_t outMax;	/* 0: no limit */
-	int error;
-} Inflater;
-
-typedef struct {
-	unsigned short counts[16];	/* codes per length */
-	unsigned short symbols[320];	/* symbols ordered by code */
-} Huffman;
-
-static int needBits(Inflater *s, int n)
-{
-	while (s->bitCount < n) {
-		if (s->inPos >= s->inLen) {
-			s->error = 1;
-			return 0;
-		}
-		s->bitBuf |= (unsigned long)s->in[s->inPos++] << s->bitCount;
-		s->bitCount += 8;
-	}
-	return 1;
-}
-
-static unsigned getBits(Inflater *s, int n)
-{
-	unsigned v;
-
-	if (n == 0)
-		return 0;
-	if (!needBits(s, n))
-		return 0;
-	v = (unsigned)(s->bitBuf & ((1UL << n) - 1));
-	s->bitBuf >>= n;
-	s->bitCount -= n;
-	return v;
-}
-
-static int putByte(Inflater *s, unsigned char b)
-{
-	if (s->outMax && s->outLen >= s->outMax) {
-		s->error = 1;
-		return 0;
-	}
-	if (s->outLen == s->outCap) {
-		size_t ncap = s->outCap ? s->outCap * 2 : 65536;
-		unsigned char *n = realloc(s->out, ncap);
-
-		if (n == NULL) {
-			s->error = 1;
-			return 0;
-		}
-		s->out = n;
-		s->outCap = ncap;
-	}
-	s->out[s->outLen++] = b;
-	return 1;
-}
-
-static int buildHuffman(Huffman *h, const unsigned char *lengths, int n)
-{
-	unsigned short offs[16];
-	int i, left = 1;
-
-	memset(h->counts, 0, sizeof(h->counts));
-	for (i = 0; i < n; i++)
-		h->counts[lengths[i]]++;
-	h->counts[0] = 0;
-	for (i = 1; i < 16; i++) {
-		left <<= 1;
-		left -= h->counts[i];
-		if (left < 0)
-			return 0;	/* over-subscribed */
-	}
-	offs[1] = 0;
-	for (i = 1; i < 15; i++)
-		offs[i + 1] = (unsigned short)(offs[i] + h->counts[i]);
-	for (i = 0; i < n; i++)
-		if (lengths[i])
-			h->symbols[offs[lengths[i]]++] = (unsigned short)i;
-	return 1;
-}
-
-static int decodeSymbol(Inflater *s, const Huffman *h)
-{
-	int code = 0, first = 0, index = 0, len;
-
-	for (len = 1; len < 16; len++) {
-		int count;
-
-		code |= (int)getBits(s, 1);
-		if (s->error)
-			return -1;
-		count = h->counts[len];
-		if (code - count < first)
-			return h->symbols[index + (code - first)];
-		index += count;
-		first += count;
-		first <<= 1;
-		code <<= 1;
-	}
-	s->error = 1;
-	return -1;
-}
-
-static const unsigned short lenBase[29] = {
-	3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
-	35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258
-};
-static const unsigned char lenExtra[29] = {
-	0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0
-};
-static const unsigned short distBase[30] = {
-	1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
-	257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577
-};
-static const unsigned char distExtra[30] = {
-	0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13
-};
-
-static int inflateCodes(Inflater *s, const Huffman *lit, const Huffman *dist)
-{
-	for (;;) {
-		int sym = decodeSymbol(s, lit);
-
-		if (sym < 0)
-			return 0;
-		if (sym < 256) {
-			if (!putByte(s, (unsigned char)sym))
-				return 0;
-		} else if (sym == 256) {
-			return 1;
-		} else {
-			int len, d;
-			size_t from;
-
-			sym -= 257;
-			if (sym >= 29)
-				return 0;
-			len = lenBase[sym] + (int)getBits(s, lenExtra[sym]);
-			d = decodeSymbol(s, dist);
-			if (d < 0 || d >= 30)
-				return 0;
-			d = distBase[d] + (int)getBits(s, distExtra[d]);
-			if (s->error || (size_t)d > s->outLen)
-				return 0;
-			from = s->outLen - (size_t)d;
-			while (len--) {
-				if (!putByte(s, s->out[from++]))
-					return 0;
-			}
-		}
-	}
-}
-
-static int inflateStored(Inflater *s)
-{
-	unsigned len, nlen;
-
-	s->bitBuf = 0;
-	s->bitCount = 0;
-	if (s->inPos + 4 > s->inLen)
-		return 0;
-	len = s->in[s->inPos] | (unsigned)s->in[s->inPos + 1] << 8;
-	nlen = s->in[s->inPos + 2] | (unsigned)s->in[s->inPos + 3] << 8;
-	s->inPos += 4;
-	if ((len ^ 0xffffu) != nlen || s->inPos + len > s->inLen)
-		return 0;
-	while (len--)
-		if (!putByte(s, s->in[s->inPos++]))
-			return 0;
-	return 1;
-}
-
-static int inflateFixed(Inflater *s)
-{
-	static Huffman lit, dist;
-	static int ready = 0;
-
-	if (!ready) {
-		unsigned char lengths[288];
-		int i;
-
-		for (i = 0; i < 144; i++)
-			lengths[i] = 8;
-		for (; i < 256; i++)
-			lengths[i] = 9;
-		for (; i < 280; i++)
-			lengths[i] = 7;
-		for (; i < 288; i++)
-			lengths[i] = 8;
-		buildHuffman(&lit, lengths, 288);
-		for (i = 0; i < 30; i++)
-			lengths[i] = 5;
-		buildHuffman(&dist, lengths, 30);
-		ready = 1;
-	}
-	return inflateCodes(s, &lit, &dist);
-}
-
-static int inflateDynamic(Inflater *s)
-{
-	static const unsigned char order[19] = {
-		16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15
-	};
-	unsigned char lengths[320];
-	Huffman lencode, lit, dist;
-	int nlen, ndist, ncode, i;
-
-	nlen = (int)getBits(s, 5) + 257;
-	ndist = (int)getBits(s, 5) + 1;
-	ncode = (int)getBits(s, 4) + 4;
-	if (s->error || nlen > 286 || ndist > 30)
-		return 0;
-	memset(lengths, 0, sizeof(lengths));
-	for (i = 0; i < ncode; i++)
-		lengths[order[i]] = (unsigned char)getBits(s, 3);
-	if (!buildHuffman(&lencode, lengths, 19))
-		return 0;
-
-	i = 0;
-	while (i < nlen + ndist) {
-		int sym = decodeSymbol(s, &lencode), rep, value = 0;
-
-		if (sym < 0)
-			return 0;
-		if (sym < 16) {
-			lengths[i++] = (unsigned char)sym;
-			continue;
-		}
-		if (sym == 16) {
-			if (i == 0)
-				return 0;
-			value = lengths[i - 1];
-			rep = 3 + (int)getBits(s, 2);
-		} else if (sym == 17) {
-			rep = 3 + (int)getBits(s, 3);
-		} else {
-			rep = 11 + (int)getBits(s, 7);
-		}
-		if (i + rep > nlen + ndist)
-			return 0;
-		while (rep--)
-			lengths[i++] = (unsigned char)value;
-	}
-	if (lengths[256] == 0)
-		return 0;
-	if (!buildHuffman(&lit, lengths, nlen))
-		return 0;
-	if (!buildHuffman(&dist, lengths + nlen, ndist))
-		return 0;
-	return inflateCodes(s, &lit, &dist);
-}
-
-/* Decodes a zlib stream, maxOut bytes at most (0: no limit). Returns a malloc'ed buffer or NULL. */
-static unsigned char *zlibDecodeLimited(const unsigned char *in, size_t inLen, size_t *outLen, size_t maxOut)
-{
-	Inflater s;
-	int last;
-
-	if (inLen < 2 || (in[0] & 0x0f) != 8 || ((in[0] << 8) | in[1]) % 31 != 0 || (in[1] & 0x20))
-		return NULL;
-	memset(&s, 0, sizeof(s));
-	s.outMax = maxOut;
-	s.in = in + 2;
-	s.inLen = inLen - 2;
-	do {
-		int type;
-
-		last = (int)getBits(&s, 1);
-		type = (int)getBits(&s, 2);
-		if (s.error)
-			break;
-		if (type == 0) {
-			if (!inflateStored(&s))
-				s.error = 1;
-		} else if (type == 1) {
-			if (!inflateFixed(&s))
-				s.error = 1;
-		} else if (type == 2) {
-			if (!inflateDynamic(&s))
-				s.error = 1;
-		} else {
-			s.error = 1;
-		}
-	} while (!last && !s.error);
-
-	if (s.error) {
-		free(s.out);
-		return NULL;
-	}
-	*outLen = s.outLen;
-	if (s.out == NULL)
-		s.out = malloc(1);
-	return s.out;
-}
-
-static unsigned char *zlibDecode(const unsigned char *in, size_t inLen, size_t *outLen)
-{
-	return zlibDecodeLimited(in, inLen, outLen, 0);
-}
-
 unsigned char *RZlibDecode(const unsigned char *in, size_t inLen, size_t *outLen, size_t maxOut)
 {
-	return zlibDecodeLimited(in, inLen, outLen, maxOut);
+	return WMZlibDecompress(in, inLen, maxOut, outLen);
 }
 
 /* ------------------------------------------------------------------ */
@@ -551,7 +197,7 @@ static RImage *decodePNG(const unsigned char *buf, size_t size)
 
 		if (len > size - pos - 12)
 			goto bad;
-		if (crcUpdate(0, type, len + 4) != be32(data + len))
+		if (WMCrc32(WMCrc32Initial, type, len + 4) != be32(data + len))
 			goto bad;
 
 		if (memcmp(type, "IHDR", 4) == 0) {
@@ -608,7 +254,7 @@ static RImage *decodePNG(const unsigned char *buf, size_t size)
 	if (!seenHeader || idat == NULL)
 		goto bad;
 
-	raw = zlibDecode(idat, idatLen, &rawLen);
+	raw = WMZlibDecompress(idat, idatLen, 0, &rawLen);
 	free(idat);
 	idat = NULL;
 	if (raw == NULL)
@@ -766,25 +412,100 @@ static void putBE32(unsigned char *p, unsigned long v)
 static void writeChunk(Buffer *out, const char *type, const unsigned char *data, size_t len)
 {
 	unsigned char hdr[8], crcb[4];
-	unsigned long crc;
+	uint32_t crc;
 
 	putBE32(hdr, (unsigned long)len);
 	memcpy(hdr + 4, type, 4);
 	bufPut(out, hdr, 8);
 	if (len)
 		bufPut(out, data, len);
-	crc = crcUpdate(0, (const unsigned char *)type, 4);
-	/* continue the CRC over the data */
-	if (len) {
-		unsigned long c = crc ^ 0xffffffffUL;
-		size_t i;
-
-		for (i = 0; i < len; i++)
-			c = crcTable[(c ^ data[i]) & 0xff] ^ (c >> 8);
-		crc = c ^ 0xffffffffUL;
-	}
+	crc = WMCrc32(WMCrc32Initial, type, 4);
+	crc = WMCrc32(crc, data, len);
 	putBE32(crcb, crc);
 	bufPut(out, crcb, 4);
+}
+
+/* the filter types of PNG (specification 9.2) */
+enum { FilterNone, FilterSub, FilterUp, FilterAverage, FilterPaeth, FilterTypes };
+
+/* row filtered with type into out (rowBytes bytes); prior is the row above (zeros for the first) */
+static void filterRow(int type, const unsigned char *row, const unsigned char *prior, size_t rowBytes, int bpp,
+		      unsigned char *out)
+{
+	size_t i;
+
+	for (i = 0; i < rowBytes; i++) {
+		int left = i >= (size_t)bpp ? row[i - (size_t)bpp] : 0;
+		int upLeft = i >= (size_t)bpp ? prior[i - (size_t)bpp] : 0;
+		int predicted;
+
+		switch (type) {
+		case FilterSub:
+			predicted = left;
+			break;
+		case FilterUp:
+			predicted = prior[i];
+			break;
+		case FilterAverage:
+			predicted = (left + prior[i]) / 2;
+			break;
+		case FilterPaeth:
+			predicted = paeth(left, prior[i], upLeft);
+			break;
+		default:
+			predicted = 0;
+		}
+		out[i] = (unsigned char)(row[i] - predicted);
+	}
+}
+
+/* the sum of the filtered bytes as signed values: the smaller, the better it compresses (12.8) */
+static unsigned long filteredCost(const unsigned char *bytes, size_t n)
+{
+	unsigned long sum = 0;
+	size_t i;
+
+	for (i = 0; i < n; i++)
+		sum += bytes[i] < 128 ? bytes[i] : 256u - bytes[i];
+	return sum;
+}
+
+/* the rows of image, each led by the filter type that suits it best; NULL without memory */
+static unsigned char *filteredRows(RImage *image, size_t *size)
+{
+	int bpp = R_BPP(image), y, type;
+	size_t rowBytes = (size_t)image->width * (size_t)bpp;
+	unsigned char *raw = malloc((rowBytes + 1) * (size_t)image->height), *zero = calloc(rowBytes ? rowBytes : 1, 1);
+	unsigned char *trial = malloc(rowBytes ? rowBytes : 1);
+
+	if (raw == NULL || zero == NULL || trial == NULL) {
+		free(raw);
+		free(zero);
+		free(trial);
+		return NULL;
+	}
+	for (y = 0; y < image->height; y++) {
+		const unsigned char *row = image->data + (size_t)y * rowBytes;
+		const unsigned char *prior = y ? row - rowBytes : zero;
+		unsigned char *out = raw + (size_t)y * (rowBytes + 1);
+		unsigned long best = 0;
+
+		for (type = FilterNone; type < FilterTypes; type++) {
+			unsigned long cost;
+
+			filterRow(type, row, prior, rowBytes, bpp, trial);
+			cost = filteredCost(trial, rowBytes);
+			if (type == FilterNone || cost < best) {
+				best = cost;
+				out[0] = (unsigned char)type;
+				memcpy(out + 1, trial, rowBytes);
+			}
+		}
+	}
+	free(zero);
+	free(trial);
+	*size = (rowBytes + 1) * (size_t)image->height;
+	return raw;
 }
 
 /* the text chunks the next PNG written gets (RSavePNGWithText) */
@@ -794,48 +515,17 @@ unsigned char *RSavePNGToMemory(RImage *image, size_t *size)
 {
 	static const unsigned char sig[8] = { 137, 80, 78, 71, 13, 10, 26, 10 };
 	int bpp = R_BPP(image);
-	size_t rowBytes = (size_t)image->width * (size_t)bpp;
-	size_t rawLen = (rowBytes + 1) * (size_t)image->height, pos;
-	unsigned char *raw, ihdr[13], tail[4];
+	size_t rawLen;
+	unsigned char *raw, ihdr[13];
 	Buffer z = { NULL, 0, 0, 0 }, out = { NULL, 0, 0, 0 };
-	int y;
 
-	raw = malloc(rawLen);
-	if (raw == NULL) {
+	raw = filteredRows(image, &rawLen);
+	z.data = raw ? WMZlibCompress(raw, rawLen, WMCompressDefault, &z.len) : NULL;
+	free(raw);
+	if (z.data == NULL) {
 		RErrorCode = RERR_NOMEMORY;
 		return NULL;
 	}
-	for (y = 0; y < image->height; y++) {
-		raw[(size_t)y * (rowBytes + 1)] = 0;
-		memcpy(raw + (size_t)y * (rowBytes + 1) + 1, image->data + (size_t)y * rowBytes, rowBytes);
-	}
-
-	/* zlib header: deflate, 32K window, no preset dictionary, fastest */
-	{
-		unsigned char h[2] = { 0x78, 0x01 };
-
-		bufPut(&z, h, 2);
-	}
-	pos = 0;
-	do {
-		size_t n = rawLen - pos > 65535 ? 65535 : rawLen - pos;
-		unsigned char blk[5];
-
-		blk[0] = (unsigned char)(pos + n >= rawLen ? 1 : 0);
-		blk[1] = (unsigned char)(n & 0xff);
-		blk[2] = (unsigned char)(n >> 8);
-		blk[3] = (unsigned char)(~n & 0xff);
-		blk[4] = (unsigned char)((~n >> 8) & 0xff);
-		bufPut(&z, blk, 5);
-		bufPut(&z, raw + pos, n);
-		pos += n;
-	} while (pos < rawLen);
-	putBE32(tail, adler32(raw, rawLen));
-	bufPut(&z, tail, 4);
-	free(raw);
-
-	if (!crcTableReady)
-		makeCrcTable();
 	bufPut(&out, sig, 8);
 	putBE32(ihdr, (unsigned long)image->width);
 	putBE32(ihdr + 4, (unsigned long)image->height);

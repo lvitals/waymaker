@@ -153,6 +153,14 @@ extern "C" {
 #define WK_KP_Subtract		0xffad
 #define WK_KP_0			0xffb0
 #define WK_F1			0xffbe
+#define WK_F2			0xffbf
+#define WK_F3			0xffc0
+#define WK_F4			0xffc1
+#define WK_F5			0xffc2
+#define WK_F6			0xffc3
+#define WK_F7			0xffc4
+#define WK_F8			0xffc5
+#define WK_F9			0xffc6
 #define WK_F10			0xffc7
 #define WK_F11			0xffc8
 #define WK_F12			0xffc9
@@ -587,6 +595,8 @@ extern const char *WMTextDidBeginEditingNotification;
 extern const char *WMTextDidEndEditingNotification;
 extern const char *WMListDidScrollNotification;
 extern const char *WMScrollerDidScrollNotification;
+/* a scroll view's content moved in it: scrolled, or clamped after a resize */
+extern const char *WMScrollViewDidScrollNotification;
 extern const char *WMListSelectionDidChangeNotification;
 extern const char *WMSplitViewDidResizeSubviewsNotification;
 extern const char *WMSplitViewWillResizeSubviewsNotification;
@@ -2172,6 +2182,13 @@ Bool WMRunOpenWithPanel(WMScreen *scr, WMWindow *owner, WMArray *paths);
  * the person says so. Alerts and panels over owner.
  */
 void WMOpenFiles(WMScreen *scr, WMWindow *owner, WMArray *paths);
+/*
+ * An address opened as the desktop opens it: a file of this computer
+ * (file:) as WMOpenFiles does, another by the program of its scheme
+ * (x-scheme-handler/https... in mimeapps.list). Said in an alert over
+ * owner when nothing opens it; False then.
+ */
+Bool WMOpenURI(WMScreen *scr, WMWindow *owner, const char *uri);
 /* the icon of a program's .desktop file (a name of the theme, or a file fitted in size x size): new, NULL when none */
 struct W_DesktopEntry;
 WMPixmap *WMCreatePixmapForApplication(WMScreen *scr, struct W_DesktopEntry *entry, int size);

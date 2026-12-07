@@ -45,17 +45,20 @@ UTIL_OBJS = src/memory.o src/string.o src/error.o src/findfile.o src/array.o \
 LANGUAGES = de es fr he ja pt_BR
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 
-RASTER_OBJS = src/raster.o src/gradient.o src/transform.o src/rcolor.o \
-	src/png.o src/jpeg.o src/jpegsave.o src/jxl.o src/convert.o src/xml.o src/svg.o src/load.o src/rgbtable.o
+RASTER_OBJS = src/flate.o src/lzma.o src/archive.o src/archivezip.o src/archivetar.o src/archive7z.o src/raster.o src/gradient.o src/transform.o src/rcolor.o \
+	src/png.o src/jpeg.o src/jpegsave.o src/jxl.o src/convert.o src/xml.o src/path.o src/svg.o src/load.o src/rgbtable.o
 
-CORE_OBJS = src/fontdata.o src/effects.o src/docktile.o src/fontraster.o src/otfont.o src/fontdb.o src/bidi.o src/bidiclass.o src/desktop.o src/userdirs.o src/defaultterminal.o src/iconwatch.o src/mime.o src/desktopsessions.o src/desktopcolors.o src/xdgmenu.o src/sessionpower.o src/dbus.o src/vkeyboard.o src/wkeyboardview.o src/accessibility.o src/accounts.o src/accountchange.o src/icontheme.o src/sysimages.o src/vectoricons.o src/scalableicons.o src/wcolor.o src/wfont.o \
+CORE_OBJS = src/fontdata.o src/effects.o src/docktile.o src/fontraster.o src/otfont.o src/type1.o src/fontnames.o src/fontdb.o src/bidi.o src/bidiclass.o src/desktop.o src/userdirs.o src/defaultterminal.o src/iconwatch.o src/mime.o src/desktopsessions.o src/desktopcolors.o src/xdgmenu.o src/sessionpower.o src/dbus.o src/vkeyboard.o src/wkeyboardview.o src/accessibility.o src/accounts.o src/accountchange.o src/icontheme.o src/sysimages.o src/vectoricons.o src/scalableicons.o src/wcolor.o src/wfont.o \
 	src/wpixmap.o src/painter.o src/view.o src/event.o src/touch.o src/screen.o \
 	src/headless.o src/widgets.o src/selection.o src/balloon.o \
 	src/dragdrop.o src/wlwire.o src/wayland.o src/xkbmap.o src/keysymtab.o
 
+# the document engine (WDocument.h): the model, its devices, the formats
+DOCUMENT_OBJS = src/document.o src/docraster.o src/docfont.o src/doctext.o src/doclinks.o src/doccomic.o
+
 WIDGET_OBJS = src/wwindow.o src/wframe.o src/decoration.o src/wlabel.o src/wbutton.o src/wscroller.o \
 	src/wlist.o src/wtextfield.o src/wmenuitem.o src/wpopupbutton.o src/wmenu.o src/wmenueditor.o src/wmenufile.o src/texture.o src/wbox.o \
-	src/wprogressindicator.o src/wslider.o src/wmenubar.o src/wtabbar.o src/wcolorwell.o src/wscrollview.o \
+	src/wprogressindicator.o src/wslider.o src/wmenubar.o src/wtabbar.o src/wdocumentview.o src/wcolorwell.o src/wscrollview.o \
 	src/wsplitview.o src/wtabview.o src/wbrowser.o src/wruler.o src/wtext.o src/layout.o \
 	src/wosd.o src/wpanel.o src/wfilepanel.o src/wopenwith.o src/wfileops.o src/wfilewatch.o src/wfilejobs.o src/thumbnails.o src/devices.o src/remote.o src/secrets.o src/wfontpanel.o src/wcolorpanel.o src/wiconpanel.o \
 	src/wscreenmap.o
@@ -64,28 +67,28 @@ WIDGET_OBJS = src/wwindow.o src/wframe.o src/decoration.o src/wlabel.o src/wbutt
 DOCKAPP_OBJS = src/canvas.o src/dockapp.o src/cmdrun.o src/audio.o src/cmdjob.o src/netconf.o src/netpanel.o \
 	src/btconf.o src/btpanel.o src/power.o src/dockapps.o src/backlight.o src/capture.o src/clipboard.o src/waymakerask.o
 
-OBJS = $(UTIL_OBJS) $(RASTER_OBJS) $(CORE_OBJS) $(WIDGET_OBJS) $(DOCKAPP_OBJS)
+OBJS = $(UTIL_OBJS) $(RASTER_OBJS) $(CORE_OBJS) $(DOCUMENT_OBJS) $(WIDGET_OBJS) $(DOCKAPP_OBJS)
 
 PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
 	include/WINGs/WBackend.h include/WINGs/WDesktop.h include/WINGs/WEffects.h include/WINGs/WDock.h include/WINGs/WVirtualKeyboard.h include/WINGs/WAccessibility.h include/WINGs/WAccounts.h \
 	include/WINGs/WCanvas.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h include/WINGs/WAudio.h include/WINGs/WCmdJob.h include/WINGs/WNetConf.h include/WINGs/WNetPanel.h \
-	include/WINGs/WBtConf.h include/WINGs/WBtPanel.h include/WINGs/WPowerSupply.h include/WINGs/WDockApps.h include/WINGs/WBacklight.h include/WINGs/WScreenMap.h include/WINGs/WCapture.h include/WINGs/WWaymaker.h include/WINGs/WClipboard.h include/wraster.h
-PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/WINGsP.h src/fontdata.h src/otfont.h \
-	src/sysimages.h src/bidi.h src/wlwire.h src/xkbmap.h src/xmlP.h
+	include/WINGs/WBtConf.h include/WINGs/WBtPanel.h include/WINGs/WPowerSupply.h include/WINGs/WDockApps.h include/WINGs/WBacklight.h include/WINGs/WScreenMap.h include/WINGs/WCapture.h include/WINGs/WWaymaker.h include/WINGs/WClipboard.h include/WINGs/WCompress.h include/WINGs/WArchive.h include/WINGs/WDocument.h include/WINGs/WDocumentView.h include/wraster.h
+PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/pathP.h src/type1.h src/WINGsP.h src/fontdata.h src/otfont.h \
+	src/sysimages.h src/bidi.h src/wlwire.h src/xkbmap.h src/xmlP.h src/archiveP.h src/documentP.h
 
 TESTS = tests/test_wutil tests/test_proplist tests/test_raster tests/test_core \
-	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus
+	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_archive tests/test_document tests/test_path tests/test_device tests/test_docfont tests/test_doctext tests/test_documentview
 TEST_OBJS = tests/test_wutil.o tests/test_proplist.o tests/test_raster.o tests/test_core.o \
-	tests/test_widgets.o tests/test_text.o tests/test_panels.o tests/test_fonts.o tests/test_desktop.o tests/test_effects.o tests/test_dock.o tests/test_canvas.o tests/test_vkeyboard.o tests/test_touch.o tests/test_bidi.o tests/test_language.o tests/test_layout.o tests/test_access.o tests/test_accounts.o tests/test_mime.o tests/test_secrets.o tests/test_dbus.o
+	tests/test_widgets.o tests/test_text.o tests/test_panels.o tests/test_fonts.o tests/test_desktop.o tests/test_effects.o tests/test_dock.o tests/test_canvas.o tests/test_vkeyboard.o tests/test_touch.o tests/test_bidi.o tests/test_language.o tests/test_layout.o tests/test_access.o tests/test_accounts.o tests/test_mime.o tests/test_secrets.o tests/test_dbus.o tests/test_archive.o tests/test_document.o tests/test_path.o tests/test_device.o tests/test_docfont.o tests/test_doctext.o tests/test_documentview.o
 
 EXAMPLES = examples/gallery examples/colorpick examples/fontl examples/puzzle \
 	examples/wmquery examples/wmfile examples/mywidget examples/wmapps examples/calc \
 	examples/wmalert examples/basics examples/containers examples/fontpanel examples/textview \
-	examples/imageview examples/dockapp examples/layout
+	examples/imageview examples/dockapp examples/layout examples/docview
 EXAMPLE_OBJS = examples/gallery.o examples/colorpick.o examples/fontl.o examples/puzzle.o \
 	examples/wmquery.o examples/wmfile.o examples/mywidget.o examples/wmapps.o examples/calc.o \
 	examples/wmalert.o examples/basics.o examples/containers.o examples/fontpanel.o examples/textview.o \
-	examples/imageview.o examples/dockapp.o examples/layout.o
+	examples/imageview.o examples/dockapp.o examples/layout.o examples/docview.o
 
 TEST_HEADERS = tests/test.h tests/testui.h
 
@@ -145,6 +148,27 @@ tests/test_secrets: tests/test_secrets.o libwings.a
 
 tests/test_dbus: tests/test_dbus.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_dbus.o libwings.a $(LIBS)
+
+tests/test_archive: tests/test_archive.o libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_archive.o libwings.a $(LIBS)
+
+tests/test_document: tests/test_document.o libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_document.o libwings.a $(LIBS)
+
+tests/test_path: tests/test_path.o libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_path.o libwings.a $(LIBS)
+
+tests/test_device: tests/test_device.o libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_device.o libwings.a $(LIBS)
+
+tests/test_docfont: tests/test_docfont.o libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_docfont.o libwings.a $(LIBS)
+
+tests/test_doctext: tests/test_doctext.o libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_doctext.o libwings.a $(LIBS)
+
+tests/test_documentview: tests/test_documentview.o libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_documentview.o libwings.a $(LIBS)
 
 tests/test_fonts: tests/test_fonts.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_fonts.o libwings.a $(LIBS)
@@ -223,6 +247,9 @@ examples/textview: examples/textview.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ examples/textview.o libwings.a $(LIBS)
 examples/imageview: examples/imageview.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ examples/imageview.o libwings.a $(LIBS)
+
+examples/docview: examples/docview.o libwings.a
+	$(CC) $(LDFLAGS) -o $@ examples/docview.o libwings.a $(LIBS)
 examples/dockapp: examples/dockapp.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ examples/dockapp.o libwings.a $(LIBS)
 examples/layout: examples/layout.o libwings.a

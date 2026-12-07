@@ -30,16 +30,29 @@ char **RSupportedFileFormats(void)
 	return supportedFormats;
 }
 
+/* the bytes of a file read to tell its format: enough for every signature, an SVG's root after a prologue */
+#define FORMAT_PROBE_SIZE 1024
+
 char *RGetImageFileFormat(const char *file)
 {
-	unsigned char buf[1024];
+	unsigned char buf[FORMAT_PROBE_SIZE];
 	FILE *f = fopen(file, "rb");
 	size_t n;
 
 	if (f == NULL)
 		return NULL;
-	n = fread(buf, 1, sizeof(buf) - 1, f);
+	n = fread(buf, 1, sizeof(buf), f);
 	fclose(f);
+	return RGetImageDataFormat(buf, n);
+}
+
+char *RGetImageDataFormat(const void *data, size_t size)
+{
+	/* the SVG test reads text: a terminated copy of the start */
+	unsigned char buf[FORMAT_PROBE_SIZE + 1];
+	size_t n = size < FORMAT_PROBE_SIZE ? size : FORMAT_PROBE_SIZE;
+
+	memcpy(buf, data, n);
 	buf[n] = 0;
 	if (n >= 8 && memcmp(buf, "\211PNG\r\n\032\n", 8) == 0)
 		return "PNG";
@@ -83,6 +96,107 @@ char *RGetImageFileFormat(const char *file)
 		if (*s == '<' && strstr(s, "<svg"))
 			return "SVG";
 	}
+	return NULL;
+}
+
+/* PNG: the IHDR chunk comes first, after the signature (PNG specification 5.2, 11.2.2) */
+#define PNG_SIGNATURE_SIZE 8
+#define PNG_IHDR_WIDTH (PNG_SIGNATURE_SIZE + 8)
+#define PNG_IHDR_HEIGHT (PNG_IHDR_WIDTH + 4)
+/* JPEG markers (ITU T.81, B.1.1.3): a frame header (SOFn) holds the size */
+#define JPEG_MARKER 0xFFu
+#define JPEG_START_OF_IMAGE_SIZE 2
+#define JPEG_SOF_FIRST 0xC0u
+#define JPEG_SOF_LAST 0xCFu
+#define JPEG_DHT 0xC4u	/* in the SOFn range, but not frames */
+#define JPEG_JPG 0xC8u
+#define JPEG_DAC 0xCCu
+#define JPEG_RST_FIRST 0xD0u	/* RSTn, SOI, EOI and TEM have no length */
+#define JPEG_RST_LAST 0xD9u
+#define JPEG_TEM 0x01u
+#define JPEG_SOF_HEIGHT 3	/* after the marker's length: precision (1), height (2), width (2) */
+#define JPEG_SOF_WIDTH 5
+
+static unsigned long be16(const unsigned char *p)
+{
+	return (unsigned long)p[0] << 8 | p[1];
+}
+
+static unsigned long be32(const unsigned char *p)
+{
+	return be16(p) << 16 | be16(p + 2);
+}
+
+static int jpegSize(const unsigned char *p, size_t size, int *width, int *height)
+{
+	size_t at = JPEG_START_OF_IMAGE_SIZE;
+
+	while (at + 4 <= size) {
+		unsigned marker;
+		size_t length;
+
+		if (p[at] != JPEG_MARKER) {
+			at++;
+			continue;
+		}
+		marker = p[at + 1];
+		if (marker == JPEG_MARKER || marker == JPEG_TEM || (marker >= JPEG_RST_FIRST && marker <= JPEG_RST_LAST)) {
+			at += marker == JPEG_MARKER ? 1 : 2;
+			continue;
+		}
+		length = be16(p + at + 2);
+		if (marker >= JPEG_SOF_FIRST && marker <= JPEG_SOF_LAST && marker != JPEG_DHT && marker != JPEG_JPG &&
+		    marker != JPEG_DAC) {
+			if (at + 2 + JPEG_SOF_WIDTH + 2 > size)
+				return 0;
+			*height = (int)be16(p + at + 2 + JPEG_SOF_HEIGHT);
+			*width = (int)be16(p + at + 2 + JPEG_SOF_WIDTH);
+			return *width > 0 && *height > 0;
+		}
+		at += 2 + length;
+	}
+	return 0;
+}
+
+int RGetImageDataSize(const void *data, size_t size, int *width, int *height)
+{
+	const unsigned char *p = data;
+	const char *format = RGetImageDataFormat(data, size);
+	RImage *image;
+
+	if (format && strcmp(format, "PNG") == 0) {
+		if (size < PNG_IHDR_HEIGHT + 4)
+			return 0;
+		*width = (int)be32(p + PNG_IHDR_WIDTH);
+		*height = (int)be32(p + PNG_IHDR_HEIGHT);
+		return *width > 0 && *height > 0;
+	}
+	if (format && strcmp(format, "JPEG") == 0)
+		return jpegSize(p, size, width, height);
+	image = RDecodeImageData(data, size);	/* no header to read it from */
+	if (image == NULL)
+		return 0;
+	*width = image->width;
+	*height = image->height;
+	RReleaseImage(image);
+	return 1;
+}
+
+RImage *RDecodeImageData(const void *data, size_t size)
+{
+	const char *format = RGetImageDataFormat(data, size);
+
+	if (format == NULL) {
+		RErrorCode = RERR_BADIMAGEFILE;
+		return NULL;
+	}
+	if (strcmp(format, "PNG") == 0)
+		return RCreateImageFromPNGData(data, size);
+	if (strcmp(format, "JPEG") == 0)
+		return R_DecodeJPEG(data, size, 0, 0);
+	if (strcmp(format, "SVG") == 0)
+		return RRenderSVG(data, size, 0, 0);
+	RErrorCode = RERR_BADFORMAT;	/* read from files only, for now */
 	return NULL;
 }
 

@@ -10,6 +10,8 @@
 #include "testui.h"
 #include "WINGsP.h"
 
+#include <WINGs/WDocument.h>
+
 #include <dirent.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -1356,6 +1358,31 @@ static void testThumbnails(void)
 	mt = RPNGText(file, "Thumb::URI");
 	CHECK(mt && strcmp(mt, uri) == 0);
 	free(mt);
+
+	/* a comic book: its cover, drawn by the document engine (no thumbnailer is installed here) */
+	{
+		char *book = wstrprintf("%s/book.cbz", base);
+		WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), NULL);
+		RImage *cover = RCreateImage(300, 400, False);
+		RColor red = { 200, 0, 0, 255 };
+
+		RClearImage(cover, &red);
+		WMInsertDocumentRImage(doc, 0, cover);
+		RReleaseImage(cover);
+		CHECK_INT(WMSaveDocument(doc, book, NULL), WMDocumentOK);
+		WMCloseDocument(doc);
+		thumbsReady = 0;
+		CHECK(W_Thumbnail(book, "application/vnd.comicbook+zip", 64, thumbReady, NULL) == NULL);
+		W_ThumbnailsFinish();
+		CHECK(thumbsReady == 1);
+		t = W_Thumbnail(book, "application/vnd.comicbook+zip", 64, thumbReady, NULL);
+		CHECK(t && t->width == 96 && t->height == 128);	/* the normal size, the cover's proportions */
+		if (t) {
+			CHECK(t->data[((size_t)64 * (size_t)t->width + 48) * (t->format == RRGBAFormat ? 4 : 3)] == 200);
+			RReleaseImage(t);
+		}
+		wfree(book);
+	}
 
 	if (old) {
 		setenv("XDG_CACHE_HOME", old, 1);

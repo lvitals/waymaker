@@ -10,6 +10,14 @@
 
 typedef struct W_FontFile W_FontFile;
 
+/* the standard names (fontnames.c) */
+#define W_CFF_STANDARD_STRINGS 391
+#define W_ENCODING_CODES 256
+#define W_MAC_GLYPH_NAMES 258
+extern const char *const W_CFFStandardStrings[W_CFF_STANDARD_STRINGS];
+extern const unsigned short W_CFFStandardEncoding[W_ENCODING_CODES];
+extern const char *const W_MacGlyphNames[W_MAC_GLYPH_NAMES];
+
 /* Maps a .ttf, .otf, .ttc or .otc file; faceIndex selects the face of a
  * collection. NULL if the file cannot be used (neither outlines nor color
  * bitmaps, bad tables). */
@@ -24,6 +32,28 @@ unsigned W_FontFileGlyphIndex(W_FontFile *font, unsigned codepoint);	/* 0: none 
  * the next call; *advance in font units. NULL if the glyph is broken or the
  * font has only color bitmaps. */
 const unsigned char *W_FontFileGlyphPath(W_FontFile *font, unsigned glyph, unsigned *advance);
+
+/*
+ * A font in memory, as a document embeds it: an sfnt (TrueType,
+ * OpenType, a collection), a bare CFF font (PDF's FontFile3 of subtype
+ * Type1C or CIDFontType0C) or a Type 1 font (PFA or PFB; PDF's FontFile). The bytes are copied. The cmap, hhea, hmtx
+ * and post tables, which fonts subset into documents often lack, are
+ * optional here; a bare CFF font takes its advances from its charstrings
+ * and its em from its FontMatrix.
+ */
+W_FontFile *W_OpenFontData(const unsigned char *data, size_t size, int faceIndex);
+unsigned W_FontFileGlyphCount(W_FontFile *font);
+/* the glyph of code in the font's cmap subtable for (platform, encoding), of format 0, 4, 6 or 12: 0 when the
+ * font has no such subtable, else 1 and *glyph (0: the code is not mapped) */
+int W_FontFileCmapGlyph(W_FontFile *font, unsigned platform, unsigned encoding, unsigned code, unsigned *glyph);
+/* the glyph of a PostScript glyph name, by a CFF charset or a 'post' table; 0: none */
+unsigned W_FontFileGlyphByName(W_FontFile *font, const char *name);
+/* the name of a glyph into name (size bytes with its end); 0 when it has none or it does not fit */
+int W_FontFileGlyphName(W_FontFile *font, unsigned glyph, char *name, size_t size);
+/* the encoding a CFF or Type 1 font carries, code to glyph (0: none) into glyphs; 0 when it carries none */
+int W_FontFileBuiltinEncoding(W_FontFile *font, unsigned glyphs[W_ENCODING_CODES]);
+/* the glyph of a CID in a CID-keyed CFF font (by its charset); in other fonts the glyph numbered cid */
+unsigned W_FontFileGlyphForCID(W_FontFile *font, unsigned cid);
 
 /* Color bitmap glyphs (CBLC/CBDT, as in Noto Color Emoji): metrics in pixels
  * of the strike, which has `ppem` pixels per em. */

@@ -24,6 +24,7 @@ Wayland), escrita em ISO C99, sem nada a ligar além da biblioteca C.
 | [10. Dockapps, docks and effects](en/10-dockapps.md) | [10. Dockapps, docks e efeitos](pt-BR/10-dockapps.md) |
 | [11. Backends, testing and conventions](en/11-testing-and-conventions.md) | [11. Backends, testes e convenções](pt-BR/11-testes-e-convencoes.md) |
 | [12. Reference complement](en/12-reference-complement.md) | [12. Complemento de referência](pt-BR/12-complemento-de-referencia.md) |
+| [13. The document engine](en/13-documents.md) | [13. O motor de documentos](pt-BR/13-documentos.md) |
 
 The examples of the guide are in [`examples/`](examples/): `hello.c` (a form
 window, menu, timer, alert and settings) and `dial.c` (a widget drawn by the

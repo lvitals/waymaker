@@ -10,10 +10,19 @@
  * src/fontraster.c. Every read is bounds checked: a broken file gives
  * empty glyphs, never a crash.
  *
+ * Documents embed fonts: W_OpenFontData reads them from memory, bare
+ * CFF fonts too, and Type 1 fonts through type1.c, and lets them lack the
+ * tables text layout needs. For
+ * the codes of a document there are lookups by any cmap subtable, by
+ * glyph name (a CFF charset, a 'post' table), by a CFF font's own
+ * encoding and by CID; the seac of old Type 1 accented characters is
+ * drawn. The standard names they refer to by number are in fontnames.c.
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "WINGsP.h"
 #include "otfont.h"
+#include "type1.h"
 
 #include <fcntl.h>
 #include <math.h>
@@ -25,6 +34,27 @@
 #include <unistd.h>
 
 #define MAX_FDS 256
+
+/* CFF (Adobe Technical Note 5176) */
+#define CFF_UNITS_PER_EM 1000		/* the FontMatrix a font that gives none has: 0.001 */
+#define CFF_MAJOR_VERSION 1
+#define CFF_HEADER_MIN 4		/* major, minor, header size, offset size */
+#define SEAC_ARGUMENTS 4		/* adx ady bchar achar */
+#define CFF_CHARSET_ISO_ADOBE 0		/* the predefined charsets, by their offsets */
+#define CFF_CHARSET_EXPERT_SUBSET 2
+#define CFF_ISO_ADOBE_GLYPHS 229	/* string ids 0 to 228 */
+#define CFF_ENCODING_STANDARD 0		/* the predefined encodings */
+#define CFF_ENCODING_EXPERT 1
+#define CFF_ENCODING_FORMAT 0x7f
+#define CFF_ENCODING_SUPPLEMENTS 0x80
+
+/* TrueType */
+#define CMAP_FORMAT0_GLYPHS 6		/* where format 0 keeps its 256 glyph ids */
+#define POST_FORMAT_1 0x00010000UL	/* the 258 Macintosh glyphs, in order */
+#define POST_FORMAT_2 0x00020000UL	/* a name index a glyph */
+#define POST_FORMAT2_GLYPH_COUNT 32
+#define POST_FORMAT2_INDEXES 34
+#define SFNT_MIN_SIZE 12		/* the table directory's header */
 
 typedef struct {
 	const unsigned char *data;
@@ -39,21 +69,28 @@ typedef struct {
 
 struct W_FontFile {
 	Bytes b;
-	void *map;
+	void *map;		/* an installed font: the file mapped */
 	size_t mapSize;
+	unsigned char *owned;	/* a font from memory: its copy */
+	W_Type1Font *type1;	/* a Type 1 font: read by type1.c, the tables below unused */
 
 	unsigned unitsPerEm, numGlyphs, numHMetrics;
 	int ascender, descender, fixedPitch;
 	size_t hmtx, cmapSub;	/* chosen cmap subtable */
 	int cmapFormat;
+	size_t cmap, post, postLen;	/* 0: none */
 	/* TrueType */
 	size_t loca, glyf, glyfLen;
 	int longLoca;
 	/* CFF */
-	size_t cff, charStrings, globalSubrs;
+	int hasCFF;
+	size_t cff, charStrings, globalSubrs, strings;
 	size_t localSubrs[MAX_FDS];	/* per font dict; 0: none */
+	double defaultWidth[MAX_FDS], nominalWidth[MAX_FDS];	/* per font dict, for widths without hmtx */
 	size_t fdSelect;
 	int isCID, fdSelectFormat;
+	unsigned long charset, encoding;	/* the Top DICT's: offsets, or the predefined ones' numbers */
+	double width;		/* the advance the last charstring gave */
 	/* color bitmaps */
 	size_t cblc, cbdt, cblcLen, cbdtLen;
 
@@ -457,8 +494,10 @@ static Bool indexItem(const Bytes *b, const Index *ix, unsigned i, size_t *start
 }
 
 typedef struct {
-	double charStrings, privateSize, privateOffset, subrs, fdArray, fdSelect;
-	int isCID;
+	double charStrings, privateSize, privateOffset, subrs, fdArray, fdSelect, charset, encoding;
+	double fontMatrix, bbox[4];	/* the matrix's first term: the size of a unit, in ems */
+	double defaultWidth, nominalWidth;
+	int isCID, hasBBox;
 } Dict;
 
 static double readReal(const Bytes *b, size_t *p, size_t end)
@@ -511,9 +550,35 @@ static void readDict(const Bytes *b, size_t start, size_t len, Dict *dv)
 			if (b0 == 12)
 				op = 1200 + u8(b, p++);
 			switch (op) {
+			case 5:	/* FontBBox */
+				if (sp >= 4) {
+					memcpy(dv->bbox, stack + sp - 4, sizeof(dv->bbox));
+					dv->hasBBox = 1;
+				}
+				break;
+			case 15:
+				if (sp >= 1)
+					dv->charset = stack[sp - 1];
+				break;
+			case 16:
+				if (sp >= 1)
+					dv->encoding = stack[sp - 1];
+				break;
 			case 17:
 				if (sp >= 1)
 					dv->charStrings = stack[sp - 1];
+				break;
+			case 20:
+				if (sp >= 1)
+					dv->defaultWidth = stack[sp - 1];
+				break;
+			case 21:
+				if (sp >= 1)
+					dv->nominalWidth = stack[sp - 1];
+				break;
+			case 1207:	/* FontMatrix */
+				if (sp >= 6)
+					dv->fontMatrix = stack[sp - 6];
 				break;
 			case 18:
 				if (sp >= 2) {
@@ -572,18 +637,21 @@ static void readDict(const Bytes *b, size_t start, size_t len, Dict *dv)
 	}
 }
 
-/* local subroutines of a Private DICT, 0 if none */
-static size_t privateSubrs(const Bytes *b, size_t base, const Dict *dv)
+/* what font dict fd keeps in its Private DICT: local subroutines (0 if none) and widths */
+static void readPrivate(W_FontFile *f, size_t base, const Dict *dv, unsigned fd)
 {
+	const Bytes *b = &f->b;
 	Dict pv;
 	size_t priv;
 
 	if (dv->privateSize <= 0 || dv->privateOffset <= 0)
-		return 0;
+		return;
 	priv = base + (size_t)dv->privateOffset;
 	memset(&pv, 0, sizeof(pv));
 	readDict(b, priv, (size_t)dv->privateSize, &pv);
-	return pv.subrs > 0 ? priv + (size_t)pv.subrs : 0;
+	f->localSubrs[fd] = pv.subrs > 0 ? priv + (size_t)pv.subrs : 0;
+	f->defaultWidth[fd] = pv.defaultWidth;
+	f->nominalWidth[fd] = pv.nominalWidth;
 }
 
 static Bool openCFF(W_FontFile *f, size_t cff)
@@ -597,6 +665,7 @@ static Bool openCFF(W_FontFile *f, size_t cff)
 	nameIx = readIndex(b, cff + u8(b, cff + 2));
 	topIx = readIndex(b, nameIx.end);
 	stringIx = readIndex(b, topIx.end);
+	f->strings = topIx.end;
 	f->globalSubrs = stringIx.end;
 	memset(&dv, 0, sizeof(dv));
 	if (!indexItem(b, &topIx, 0, &topStart, &topLen))
@@ -605,6 +674,17 @@ static Bool openCFF(W_FontFile *f, size_t cff)
 	if (dv.charStrings <= 0)
 		return False;
 	f->charStrings = cff + (size_t)dv.charStrings;
+	f->charset = (unsigned long)dv.charset;
+	f->encoding = (unsigned long)dv.encoding;
+	f->hasCFF = 1;
+	if (!f->unitsPerEm)	/* a bare CFF font: its size from its matrix */
+		f->unitsPerEm = dv.fontMatrix > 0 ? (unsigned)lround(1 / dv.fontMatrix) : CFF_UNITS_PER_EM;
+	if (!f->numGlyphs)
+		f->numGlyphs = readIndex(b, f->charStrings).count;
+	if (dv.hasBBox && !f->ascender && !f->descender) {
+		f->ascender = (int)lround(dv.bbox[3]);
+		f->descender = (int)lround(dv.bbox[1]);
+	}
 	if (dv.isCID && dv.fdArray > 0 && dv.fdSelect > 0) {
 		Index fds = readIndex(b, cff + (size_t)dv.fdArray);
 		unsigned i;
@@ -619,11 +699,11 @@ static Bool openCFF(W_FontFile *f, size_t cff)
 			memset(&fd, 0, sizeof(fd));
 			if (indexItem(b, &fds, i, &s, &l)) {
 				readDict(b, s, l, &fd);
-				f->localSubrs[i] = privateSubrs(b, cff, &fd);
+				readPrivate(f, cff, &fd, i);
 			}
 		}
 	} else {
-		f->localSubrs[0] = privateSubrs(b, cff, &dv);
+		readPrivate(f, cff, &dv, 0);
 	}
 	return True;
 }
@@ -662,6 +742,8 @@ typedef struct {
 	size_t localSubrs;
 	double stack[48];
 	int sp, nStems, haveWidth, depth, ended, open;
+	int hasWidth;		/* the charstring began with a width */
+	double width;		/* that width, from nominalWidthX */
 } T2;
 
 static int subrBias(unsigned count)
@@ -669,12 +751,19 @@ static int subrBias(unsigned count)
 	return count < 1240 ? 107 : count < 33900 ? 1131 : 32768;
 }
 
+/* the width the charstring begins with, taken off the stack */
+static void takeWidth(T2 *t)
+{
+	t->hasWidth = 1;
+	t->width = t->stack[0];
+	memmove(t->stack, t->stack + 1, sizeof(double) * (size_t)(t->sp - 1));
+	t->sp--;
+}
+
 static void stems(T2 *t)
 {
-	if (!t->haveWidth && t->sp % 2 == 1) {
-		memmove(t->stack, t->stack + 1, sizeof(double) * (size_t)(t->sp - 1));
-		t->sp--;
-	}
+	if (!t->haveWidth && t->sp % 2 == 1)
+		takeWidth(t);
 	t->haveWidth = 1;
 	t->nStems += t->sp / 2;
 	t->sp = 0;
@@ -682,12 +771,12 @@ static void stems(T2 *t)
 
 static void dropWidth(T2 *t, int expected)
 {
-	if (!t->haveWidth && t->sp > expected) {
-		memmove(t->stack, t->stack + 1, sizeof(double) * (size_t)(t->sp - 1));
-		t->sp--;
-	}
+	if (!t->haveWidth && t->sp > expected)
+		takeWidth(t);
 	t->haveWidth = 1;
 }
+
+static void accented(T2 *t, double adx, double ady, int base, int accent);
 
 static void t2MoveTo(T2 *t, double x, double y)
 {
@@ -901,8 +990,12 @@ static void runCharString(T2 *t, size_t start, size_t len)
 			break;
 		case 11:
 			return;
-		case 14:	/* endchar (the seac form of old fonts is not drawn) */
-			dropWidth(t, 0);
+		case 14:	/* endchar; with four arguments, the seac of Type 1: an accented character */
+			if (!t->haveWidth && (t->sp == 1 || t->sp == SEAC_ARGUMENTS + 1))
+				takeWidth(t);
+			t->haveWidth = 1;
+			if (t->sp == SEAC_ARGUMENTS)
+				accented(t, s[0], s[1], (int)s[2], (int)s[3]);
 			t->ended = 1;
 			t->sp = 0;
 			break;
@@ -977,13 +1070,208 @@ static void cffOutline(W_FontFile *f, Pen *pen, unsigned gid)
 	size_t s, l;
 	T2 t;
 
-	if (!indexItem(&f->b, &cs, gid, &s, &l))
+	if (fd >= MAX_FDS || !indexItem(&f->b, &cs, gid, &s, &l))
 		return;
 	memset(&t, 0, sizeof(t));
 	t.f = f;
 	t.pen = pen;
-	t.localSubrs = fd < MAX_FDS ? f->localSubrs[fd] : 0;
+	t.localSubrs = f->localSubrs[fd];
 	runCharString(&t, s, l);
+	f->width = t.hasWidth ? f->nominalWidth[fd] + t.width : f->defaultWidth[fd];
+}
+
+static unsigned charsetGlyph(W_FontFile *f, unsigned sid);
+
+/* the glyph a StandardEncoding code names, as seac gives its parts; 0: none */
+static unsigned standardGlyph(W_FontFile *f, int code)
+{
+	if (code < 0 || code >= W_ENCODING_CODES || W_CFFStandardEncoding[code] == 0)
+		return 0;
+	return charsetGlyph(f, W_CFFStandardEncoding[code]);
+}
+
+/* the glyph drawn with the pen moved by (dx, dy) glyph units */
+static void componentAt(W_FontFile *f, Pen *pen, unsigned gid, double dx, double dy)
+{
+	double e = pen->m[4], g = pen->m[5], width = f->width;
+
+	pen->m[4] += pen->m[0] * dx + pen->m[2] * dy;
+	pen->m[5] += pen->m[1] * dx + pen->m[3] * dy;
+	pen->cx = pen->cy = 0;
+	cffOutline(f, pen, gid);
+	pen->m[4] = e;
+	pen->m[5] = g;
+	f->width = width;
+}
+
+/* seac: the base character, then the accent at (adx, ady), both by their StandardEncoding codes */
+static void accented(T2 *t, double adx, double ady, int base, int accent)
+{
+	W_FontFile *f = t->f;
+	unsigned baseGlyph = standardGlyph(f, base), accentGlyph = standardGlyph(f, accent);
+
+	if (f->depth > 0 || baseGlyph == 0 || accentGlyph == 0)
+		return;		/* a part that is itself accented, or a part the font lacks */
+	f->depth++;
+	componentAt(f, t->pen, baseGlyph, 0, 0);
+	componentAt(f, t->pen, accentGlyph, adx, ady);
+	f->depth--;
+}
+
+/* --- CFF charsets, names and encodings ---------------------------------- */
+
+/* the string of a string id: a standard one, or the font's own; NULL if out of range */
+static const char *cffString(W_FontFile *f, unsigned sid, size_t *length)
+{
+	Index ix;
+	size_t start;
+
+	if (sid < W_CFF_STANDARD_STRINGS) {
+		*length = strlen(W_CFFStandardStrings[sid]);
+		return W_CFFStandardStrings[sid];
+	}
+	ix = readIndex(&f->b, f->strings);
+	if (!indexItem(&f->b, &ix, sid - W_CFF_STANDARD_STRINGS, &start, length))
+		return NULL;
+	return (const char *)f->b.data + start;
+}
+
+/* the string id of a name, standard or the font's own; 0 when the font has no such string */
+static unsigned cffStringId(W_FontFile *f, const char *name)
+{
+	size_t length = strlen(name), start, len;
+	Index ix;
+
+	for (unsigned i = 1; i < W_CFF_STANDARD_STRINGS; i++)
+		if (strcmp(W_CFFStandardStrings[i], name) == 0)
+			return i;
+	ix = readIndex(&f->b, f->strings);
+	for (unsigned i = 0; i < ix.count; i++)
+		if (indexItem(&f->b, &ix, i, &start, &len) && len == length && memcmp(f->b.data + start, name, len) == 0)
+			return W_CFF_STANDARD_STRINGS + i;
+	return 0;
+}
+
+/*
+ * The glyph the charset gives sid (a string id, or a CID in a CID-keyed
+ * font); 0 when none. Glyph 0 is .notdef and has no entry. The
+ * predefined ISOAdobe charset gives glyph n string id n; the Expert ones
+ * are not read (no embedded font uses them in practice).
+ */
+static unsigned charsetGlyph(W_FontFile *f, unsigned sid)
+{
+	const Bytes *b = &f->b;
+	size_t p;
+	unsigned format, gid = 1;
+
+	if (sid == 0)
+		return 0;
+	if (f->charset == CFF_CHARSET_ISO_ADOBE)
+		return sid < CFF_ISO_ADOBE_GLYPHS && sid < f->numGlyphs ? sid : 0;
+	if (f->charset <= CFF_CHARSET_EXPERT_SUBSET)
+		return 0;
+	p = f->cff + f->charset;
+	format = u8(b, p++);
+	while (gid < f->numGlyphs && p < b->size) {
+		if (format == 0) {
+			if (u16(b, p) == sid)
+				return gid;
+			p += 2;
+			gid++;
+		} else if (format == 1 || format == 2) {
+			unsigned first = u16(b, p), left = format == 1 ? u8(b, p + 2) : u16(b, p + 2);
+
+			if (sid >= first && sid <= first + left)
+				return gid + (sid - first) < f->numGlyphs ? gid + (sid - first) : 0;
+			gid += left + 1;
+			p += format == 1 ? 3 : 4;
+		} else {
+			return 0;
+		}
+	}
+	return 0;
+}
+
+/* the string id (or CID) the charset gives a glyph; 0: none */
+static unsigned charsetEntry(W_FontFile *f, unsigned gid)
+{
+	const Bytes *b = &f->b;
+	size_t p;
+	unsigned format, g = 1;
+
+	if (gid == 0 || gid >= f->numGlyphs)
+		return 0;
+	if (f->charset == CFF_CHARSET_ISO_ADOBE)
+		return gid < CFF_ISO_ADOBE_GLYPHS ? gid : 0;
+	if (f->charset <= CFF_CHARSET_EXPERT_SUBSET)
+		return 0;
+	p = f->cff + f->charset;
+	format = u8(b, p++);
+	while (g < f->numGlyphs && p < b->size) {
+		if (format == 0) {
+			if (g == gid)
+				return u16(b, p);
+			p += 2;
+			g++;
+		} else if (format == 1 || format == 2) {
+			unsigned first = u16(b, p), left = format == 1 ? u8(b, p + 2) : u16(b, p + 2);
+
+			if (gid <= g + left)
+				return first + (gid - g);
+			g += left + 1;
+			p += format == 1 ? 3 : 4;
+		} else {
+			return 0;
+		}
+	}
+	return 0;
+}
+
+/* the glyphs of a CFF font's own encoding: code to glyph, 0 for none; 0 when it has none */
+static int cffEncoding(W_FontFile *f, unsigned glyphs[W_ENCODING_CODES])
+{
+	const Bytes *b = &f->b;
+	unsigned format, gid = 1;
+	size_t p;
+
+	memset(glyphs, 0, sizeof(unsigned) * W_ENCODING_CODES);
+	if (f->isCID)
+		return 0;
+	if (f->encoding == CFF_ENCODING_STANDARD) {
+		for (int code = 0; code < W_ENCODING_CODES; code++)
+			glyphs[code] = standardGlyph(f, code);
+		return 1;
+	}
+	if (f->encoding == CFF_ENCODING_EXPERT)
+		return 0;
+	p = f->cff + f->encoding;
+	format = u8(b, p++);
+	if ((format & CFF_ENCODING_FORMAT) == 0) {
+		unsigned count = u8(b, p++);
+
+		for (unsigned i = 0; i < count && gid < f->numGlyphs; i++, gid++)
+			glyphs[u8(b, p++)] = gid;
+	} else if ((format & CFF_ENCODING_FORMAT) == 1) {
+		unsigned ranges = u8(b, p++);
+
+		for (unsigned i = 0; i < ranges; i++, p += 2) {
+			unsigned first = u8(b, p), left = u8(b, p + 1);
+
+			for (unsigned code = first; code <= first + left && code < W_ENCODING_CODES && gid < f->numGlyphs;
+			     code++, gid++)
+				glyphs[code] = gid;
+		}
+	} else {
+		return 0;
+	}
+	if (format & CFF_ENCODING_SUPPLEMENTS) {
+		/* more codes for glyphs already encoded, by their string ids */
+		unsigned count = u8(b, p++);
+
+		for (unsigned i = 0; i < count; i++, p += 3)
+			glyphs[u8(b, p)] = charsetGlyph(f, u16(b, p + 1));
+	}
+	return 1;
 }
 
 /* --- cmap --------------------------------------------------------------- */
@@ -1011,12 +1299,20 @@ static void chooseCmap(W_FontFile *f, size_t cmap)
 	f->cmapFormat = best12 ? 12 : best4 ? 4 : 0;
 }
 
-unsigned W_FontFileGlyphIndex(W_FontFile *f, unsigned cp)
+/* the glyph of a code in the cmap subtable at sub; 0: none */
+static unsigned cmapLookup(W_FontFile *f, size_t sub, unsigned cp)
 {
 	const Bytes *b = &f->b;
-	size_t sub = f->cmapSub;
+	unsigned format = u16(b, sub);
 
-	if (f->cmapFormat == 12) {
+	if (format == 0)
+		return cp < W_ENCODING_CODES ? u8(b, sub + CMAP_FORMAT0_GLYPHS + cp) : 0;
+	if (format == 6) {
+		unsigned first = u16(b, sub + 6), count = u16(b, sub + 8);
+
+		return cp >= first && cp - first < count ? u16(b, sub + 10 + 2 * (size_t)(cp - first)) : 0;
+	}
+	if (format == 12) {
 		unsigned long lo = 0, hi = u32(b, sub + 12);
 
 		while (lo < hi) {
@@ -1036,7 +1332,7 @@ unsigned W_FontFileGlyphIndex(W_FontFile *f, unsigned cp)
 		}
 		return 0;
 	}
-	if (f->cmapFormat == 4 && cp <= 0xFFFF) {
+	if (format == 4 && cp <= 0xFFFF) {
 		unsigned segX2 = u16(b, sub + 6), lo = 0, hi = segX2 / 2;
 		size_t ends = sub + 14, starts = ends + segX2 + 2, deltas = starts + segX2, ranges = deltas + segX2;
 
@@ -1055,6 +1351,35 @@ unsigned W_FontFileGlyphIndex(W_FontFile *f, unsigned cp)
 				g = u16(b, ranges + 2 * seg + range + 2 * (cp - start));
 				return g ? (g + delta) & 0xFFFF : 0;
 			}
+		}
+	}
+	return 0;
+}
+
+unsigned W_FontFileGlyphIndex(W_FontFile *f, unsigned cp)
+{
+	unsigned g = f->cmapFormat ? cmapLookup(f, f->cmapSub, cp) : 0;
+
+	return g < f->numGlyphs ? g : 0;
+}
+
+int W_FontFileCmapGlyph(W_FontFile *f, unsigned platform, unsigned encoding, unsigned code, unsigned *glyph)
+{
+	const Bytes *b = &f->b;
+	unsigned n;
+
+	*glyph = 0;
+	if (!f->cmap)
+		return 0;
+	n = u16(b, f->cmap + 2);
+	for (unsigned i = 0; i < n; i++) {
+		size_t rec = f->cmap + 4 + 8 * (size_t)i;
+
+		if (u16(b, rec) == platform && u16(b, rec + 2) == encoding) {
+			unsigned g = cmapLookup(f, f->cmap + (size_t)u32(b, rec + 4), code);
+
+			*glyph = g < f->numGlyphs ? g : 0;
+			return 1;
 		}
 	}
 	return 0;
@@ -1202,53 +1527,43 @@ const unsigned char *W_FontFileColorGlyph(W_FontFile *f, unsigned gid, int pixel
 
 /* --- the font ----------------------------------------------------------- */
 
-W_FontFile *W_OpenFontFile(const char *path, int faceIndex)
+/*
+ * The face's tables read. An installed font must have what text layout
+ * needs (cmap, hhea, hmtx); an embedded one may lack them, as fonts
+ * subset into documents often do.
+ */
+static Bool openSfnt(W_FontFile *f, int faceIndex, Bool embedded)
 {
-	W_FontFile *f;
-	struct stat st;
-	size_t dir, head, hhea, maxp, post, cmap, glyfLen = 0, cffLen = 0;
-	void *map;
-	int fd = open(path, O_RDONLY);
-
-	if (fd < 0)
-		return NULL;
-	if (fstat(fd, &st) != 0 || st.st_size < 12) {
-		close(fd);
-		return NULL;
-	}
-	map = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
-	close(fd);
-	if (map == MAP_FAILED)
-		return NULL;
-	f = wmalloc(sizeof(W_FontFile));
-	f->map = map;
-	f->mapSize = (size_t)st.st_size;
-	f->b.data = map;
-	f->b.size = (size_t)st.st_size;
+	size_t dir, head, hhea, maxp, glyfLen = 0, cffLen = 0;
 
 	dir = faceOffset(&f->b, faceIndex);
 	if (dir == (size_t)-1 || dir >= f->b.size)
-		goto fail;
+		return False;
 	head = findTable(&f->b, dir, "head", NULL);
 	hhea = findTable(&f->b, dir, "hhea", NULL);
 	maxp = findTable(&f->b, dir, "maxp", NULL);
-	cmap = findTable(&f->b, dir, "cmap", NULL);
+	f->cmap = findTable(&f->b, dir, "cmap", NULL);
 	f->hmtx = findTable(&f->b, dir, "hmtx", NULL);
-	post = findTable(&f->b, dir, "post", NULL);
-	if (!head || !hhea || !maxp || !cmap || !f->hmtx)
-		goto fail;
+	f->post = findTable(&f->b, dir, "post", &f->postLen);
+	if (!head || !maxp || (!embedded && (!hhea || !f->cmap || !f->hmtx)))
+		return False;
 	f->unitsPerEm = u16(&f->b, head + 18);
 	f->longLoca = s16(&f->b, head + 50) == 1;
-	f->ascender = s16(&f->b, hhea + 4);
-	f->descender = s16(&f->b, hhea + 6);
-	f->numHMetrics = u16(&f->b, hhea + 34);
+	if (hhea) {
+		f->ascender = s16(&f->b, hhea + 4);
+		f->descender = s16(&f->b, hhea + 6);
+		f->numHMetrics = u16(&f->b, hhea + 34);
+	}
+	if (f->numHMetrics == 0)
+		f->hmtx = 0;
 	f->numGlyphs = u16(&f->b, maxp + 4);
-	f->fixedPitch = post ? u32(&f->b, post + 12) != 0 : 0;
-	if (f->unitsPerEm < 16 || f->numHMetrics == 0)
-		goto fail;
-	chooseCmap(f, cmap);
-	if (f->cmapFormat == 0)
-		goto fail;
+	f->fixedPitch = f->post ? u32(&f->b, f->post + 12) != 0 : 0;
+	if (f->unitsPerEm < 16 || (!embedded && f->hmtx == 0))
+		return False;
+	if (f->cmap)
+		chooseCmap(f, f->cmap);
+	if (f->cmapFormat == 0 && !embedded)
+		return False;
 	f->glyf = findTable(&f->b, dir, "glyf", &glyfLen);
 	f->loca = findTable(&f->b, dir, "loca", NULL);
 	f->glyfLen = glyfLen;
@@ -1261,19 +1576,98 @@ W_FontFile *W_OpenFontFile(const char *path, int faceIndex)
 
 		f->glyf = 0;
 		if ((!cff || !openCFF(f, cff)) && !f->cblc)
-			goto fail;	/* CFF2, or nothing to draw */
+			return False;	/* CFF2, or nothing to draw */
+	}
+	return True;
+}
+
+W_FontFile *W_OpenFontFile(const char *path, int faceIndex)
+{
+	W_FontFile *f;
+	struct stat st;
+	void *map;
+	int fd = open(path, O_RDONLY);
+
+	if (fd < 0)
+		return NULL;
+	if (fstat(fd, &st) != 0 || st.st_size < SFNT_MIN_SIZE) {
+		close(fd);
+		return NULL;
+	}
+	map = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+	close(fd);
+	if (map == MAP_FAILED)
+		return NULL;
+	f = wmalloc(sizeof(W_FontFile));
+	f->map = map;
+	f->mapSize = (size_t)st.st_size;
+	f->b.data = map;
+	f->b.size = (size_t)st.st_size;
+	if (!openSfnt(f, faceIndex, False)) {
+		W_CloseFontFile(f);
+		return NULL;
 	}
 	return f;
-fail:
-	W_CloseFontFile(f);
-	return NULL;
+}
+
+/* a Type 1 font: its numbers from type1.c */
+static W_FontFile *openType1(const unsigned char *data, size_t size)
+{
+	W_Type1Font *type1 = W_OpenType1Font(data, size);
+	W_FontFile *f;
+	double bbox[4];
+
+	if (type1 == NULL)
+		return NULL;
+	f = wmalloc(sizeof(W_FontFile));
+	f->type1 = type1;
+	f->unitsPerEm = W_Type1UnitsPerEm(type1);
+	f->numGlyphs = W_Type1GlyphCount(type1);
+	W_Type1BoundingBox(type1, bbox);
+	f->ascender = (int)lround(bbox[3]);
+	f->descender = (int)lround(bbox[1]);
+	return f;
+}
+
+/* a bare CFF font: its header, not an sfnt table directory */
+static Bool isBareCFF(const Bytes *b)
+{
+	return b->size >= CFF_HEADER_MIN && u8(b, 0) == CFF_MAJOR_VERSION && u8(b, 2) >= CFF_HEADER_MIN;
+}
+
+W_FontFile *W_OpenFontData(const unsigned char *data, size_t size, int faceIndex)
+{
+	W_FontFile *f;
+	Bool opened;
+
+	if (data == NULL || size < CFF_HEADER_MIN)
+		return NULL;
+	if (W_IsType1Font(data, size))
+		return faceIndex == 0 ? openType1(data, size) : NULL;
+	f = wmalloc(sizeof(W_FontFile));
+	f->owned = wmalloc(size);
+	memcpy(f->owned, data, size);
+	f->b.data = f->owned;
+	f->b.size = size;
+	if (isBareCFF(&f->b))
+		opened = faceIndex == 0 && openCFF(f, 0);
+	else
+		opened = size >= SFNT_MIN_SIZE && openSfnt(f, faceIndex, True);
+	if (!opened) {
+		W_CloseFontFile(f);
+		return NULL;
+	}
+	return f;
 }
 
 void W_CloseFontFile(W_FontFile *f)
 {
 	if (f == NULL)
 		return;
-	munmap(f->map, f->mapSize);
+	if (f->map)
+		munmap(f->map, f->mapSize);
+	W_CloseType1Font(f->type1);
+	wfree(f->owned);
 	wfree(f->path);
 	wfree(f);
 }
@@ -1294,24 +1688,167 @@ int W_FontFileIsFixedPitch(W_FontFile *f)
 	return f->fixedPitch;
 }
 
+unsigned W_FontFileGlyphCount(W_FontFile *f)
+{
+	return f->numGlyphs;
+}
+
+/* the glyph a 'post' table names so: format 1 (the Macintosh order) or 2; 0: none */
+static unsigned postGlyph(W_FontFile *f, const char *name)
+{
+	const Bytes *b = &f->b;
+	unsigned long format = u32(b, f->post);
+	unsigned mac = W_MAC_GLYPH_NAMES, wanted, count;
+	size_t length = strlen(name), p, end = f->post + f->postLen;
+
+	for (unsigned i = 0; i < W_MAC_GLYPH_NAMES; i++)
+		if (strcmp(W_MacGlyphNames[i], name) == 0)
+			mac = i;
+	if (format == POST_FORMAT_1)
+		return mac < W_MAC_GLYPH_NAMES && mac < f->numGlyphs ? mac : 0;
+	if (format != POST_FORMAT_2)
+		return 0;
+	count = u16(b, f->post + POST_FORMAT2_GLYPH_COUNT);
+	wanted = mac;
+	if (mac == W_MAC_GLYPH_NAMES) {
+		/* the font's own names follow the indexes, as Pascal strings, numbered from 258 */
+		unsigned k = 0;
+
+		p = f->post + POST_FORMAT2_INDEXES + 2 * (size_t)count;
+		for (;; k++) {
+			size_t len;
+
+			if (p >= end || p >= b->size)
+				return 0;
+			len = u8(b, p);
+			if (len == length && p + 1 + len <= b->size && memcmp(b->data + p + 1, name, len) == 0)
+				break;
+			p += 1 + len;
+		}
+		wanted = W_MAC_GLYPH_NAMES + k;
+	}
+	for (unsigned g = 0; g < count && g < f->numGlyphs; g++)
+		if (u16(b, f->post + POST_FORMAT2_INDEXES + 2 * (size_t)g) == wanted)
+			return g;
+	return 0;
+}
+
+unsigned W_FontFileGlyphByName(W_FontFile *f, const char *name)
+{
+	if (name == NULL || strcmp(name, ".notdef") == 0)
+		return 0;
+	if (f->type1)
+		return W_Type1GlyphByName(f->type1, name);
+	if (f->hasCFF && !f->isCID)
+		return charsetGlyph(f, cffStringId(f, name));
+	return f->post ? postGlyph(f, name) : 0;
+}
+
+int W_FontFileBuiltinEncoding(W_FontFile *f, unsigned glyphs[W_ENCODING_CODES])
+{
+	if (f->type1) {
+		W_Type1Encoding(f->type1, glyphs);
+		return 1;
+	}
+	if (!f->hasCFF) {
+		memset(glyphs, 0, sizeof(unsigned) * W_ENCODING_CODES);
+		return 0;
+	}
+	return cffEncoding(f, glyphs);
+}
+
+unsigned W_FontFileGlyphForCID(W_FontFile *f, unsigned cid)
+{
+	if (f->hasCFF && f->isCID)
+		return charsetGlyph(f, cid);
+	return cid < f->numGlyphs ? cid : 0;
+}
+
+int W_FontFileGlyphName(W_FontFile *f, unsigned gid, char *name, size_t size)
+{
+	const Bytes *b = &f->b;
+	const char *s = NULL;
+	size_t length = 0;
+
+	if (size == 0)
+		return 0;
+	name[0] = 0;
+	if (f->type1)
+		return W_Type1GlyphName(f->type1, gid, name, size);
+	if (f->hasCFF && !f->isCID) {
+		unsigned sid = charsetEntry(f, gid);
+
+		s = sid ? cffString(f, sid, &length) : NULL;
+	} else if (f->post && u32(b, f->post) == POST_FORMAT_1 && gid < W_MAC_GLYPH_NAMES) {
+		s = W_MacGlyphNames[gid];
+		length = strlen(s);
+	} else if (f->post && u32(b, f->post) == POST_FORMAT_2 && gid < u16(b, f->post + POST_FORMAT2_GLYPH_COUNT)) {
+		unsigned index = u16(b, f->post + POST_FORMAT2_INDEXES + 2 * (size_t)gid);
+
+		if (index < W_MAC_GLYPH_NAMES) {
+			s = W_MacGlyphNames[index];
+			length = strlen(s);
+		} else {
+			size_t p = f->post + POST_FORMAT2_INDEXES + 2 * (size_t)u16(b, f->post + POST_FORMAT2_GLYPH_COUNT);
+
+			for (unsigned k = W_MAC_GLYPH_NAMES; k < index && p < b->size; k++)
+				p += 1 + u8(b, p);
+			if (p < b->size && p + 1 + u8(b, p) <= b->size && p + 1 + u8(b, p) <= f->post + f->postLen) {
+				s = (const char *)b->data + p + 1;
+				length = u8(b, p);
+			}
+		}
+	}
+	if (s == NULL || length >= size)
+		return 0;
+	memcpy(name, s, length);
+	name[length] = 0;
+	return 1;
+}
+
+/* a Type 1 outline into the pen */
+static void sinkMoveTo(void *pen, double x, double y)
+{
+	moveTo(pen, x, y);
+}
+
+static void sinkLineTo(void *pen, double x, double y)
+{
+	lineTo(pen, x, y);
+}
+
+static void sinkCurveTo(void *pen, double x1, double y1, double x2, double y2, double x3, double y3)
+{
+	curveTo(pen, x1, y1, x2, y2, x3, y3);
+}
+
 const unsigned char *W_FontFileGlyphPath(W_FontFile *f, unsigned gid, unsigned *advance)
 {
 	Pen pen;
 
-	*advance = u16(&f->b, f->hmtx + 4 * (size_t)(gid < f->numHMetrics ? gid : f->numHMetrics - 1));
+	*advance = f->hmtx ? u16(&f->b, f->hmtx + 4 * (size_t)(gid < f->numHMetrics ? gid : f->numHMetrics - 1)) : 0;
 	f->pathLen = 0;
 	f->rx = f->ry = 0;
 	f->depth = 0;
 	f->bad = False;
-	if (!f->glyf && !f->cff)
+	if (!f->glyf && !f->hasCFF && !f->type1)
 		return NULL;	/* color bitmaps only */
 	memset(&pen, 0, sizeof(pen));
 	pen.f = f;
 	pen.m[0] = pen.m[3] = 1;
-	if (f->glyf)
+	if (f->type1) {
+		W_OutlineSink sink = { &pen, sinkMoveTo, sinkLineTo, sinkCurveTo };
+		double width;
+
+		f->bad = !W_Type1Outline(f->type1, gid, &sink, &width);
+		*advance = width > 0 ? (unsigned)lround(width) : 0;
+	} else if (f->glyf) {
 		glyfOutline(f, &pen, gid);
-	else
+	} else {
 		cffOutline(f, &pen, gid);
+		if (!f->hmtx)	/* a bare CFF font: the width its charstring gives */
+			*advance = f->width > 0 ? (unsigned)lround(f->width) : 0;
+	}
 	putByte(f, W_PATH_END);
 	if (f->bad) {
 		f->pathLen = 0;
