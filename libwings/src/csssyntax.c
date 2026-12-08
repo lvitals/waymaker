@@ -322,7 +322,7 @@ static int isLetter(unsigned c)
 	return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 }
 
-static int isNonASCIIIdent(unsigned c)
+int W_IsCSSNonASCIIIdent(unsigned c)
 {
 	/* the code points of HTML's valid custom element names */
 	static const struct {
@@ -341,7 +341,7 @@ static int isNonASCIIIdent(unsigned c)
 
 static int isIdentStart(unsigned c)
 {
-	return isLetter(c) || c == '_' || isNonASCIIIdent(c);
+	return isLetter(c) || c == '_' || W_IsCSSNonASCIIIdent(c);
 }
 
 static int isIdent(unsigned c)
@@ -1520,7 +1520,7 @@ static long integerValue(const W_CSSValue *v)
 	return (long)v->number;
 }
 
-/* "*" of "n-*": one or more digits, read as a number; 0 when they are not */
+/* "*" of "n-*": one or more digits, read as a number held to LONG_MAX; 0 when they are not */
 static int digitsValue(const char *s, long *value)
 {
 	if (*s == 0)
@@ -1529,7 +1529,7 @@ static int digitsValue(const char *s, long *value)
 	for (; *s; s++) {
 		if (!isDigit((unsigned char)*s))
 			return 0;
-		*value = *value * 10 + (*s - '0');
+		*value = *value > (LONG_MAX - 9) / 10 ? LONG_MAX : *value * 10 + (*s - '0');
 	}
 	return 1;
 }

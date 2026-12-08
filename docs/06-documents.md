@@ -223,7 +223,20 @@ A layout engine of its own. dillo is the reference for its architecture:
    nested rules, the An+B microsyntax; every piece keeps where it was in
    the text, so an editor can write back what the parser dropped;
    measured by css-parsing-tests in `tests/data/css-parsing-tests`),
-   then selectors matched, the cascade and
+   then selectors (`src/cssselector.c`: Selectors Level 4, which holds
+   those of CSS1, CSS 2.1 and CSS3, read from the component values with
+   the namespaces of `@namespace` and the "&" of CSS Nesting; the
+   specificity of each; matched from the subject leftwards, giving up
+   early where no other ancestor or sibling can match, so a deep tree
+   costs one walk up; :is(), :where(), :not(), :has(), :nth-child(of S);
+   the pseudo-classes of the HTML Standard matched by what the document
+   says, links, forms, :lang() by extended filtering, :dir() by the first
+   strong character; what only a running page knows, hovering, focus, a
+   visited link, a form's validity, given by the caller; the shadow tree
+   selectors of CSS Scoping read but matching nothing, as the tree has no
+   shadow trees; written back as CSSOM serializes them; measured by the
+   Selectors API suite and the selector parsing tests of
+   web-platform-tests in `tests/data/wpt-selectors`), the cascade and
    inheritance, giving each node its computed style. The engine covers
    **CSS1**, **CSS 2.1** (and its revision 2.2: generated content,
    positioning, tables, paged media) and the **CSS3** modules (Selectors
@@ -281,6 +294,6 @@ separate, large items after the HTML5 layout.
 | ComicInfo.xml | ComicInfo 2.0 schema | — |
 | PDF | ISO 32000-2 | mupdf `source/pdf`, pdfio, PDFGen |
 | XPS | ECMA-388 | mupdf `source/xps` |
-| HTML5, CSS | HTML Living Standard, CSS1, CSS 2.1/2.2, CSS3 modules | dillo `dw/`, `src/html.cc`, `src/css*.cc` |
+| HTML5, CSS | HTML Living Standard, CSS1, CSS 2.1/2.2, CSS3 modules (Selectors 4, CSSOM, Nesting, Scoping), RFC 4647 | dillo `dw/`, `src/html.cc`, `src/css*.cc` |
 | EPUB | EPUB 3.3 (OPF, XHTML, nav) | mupdf `source/html/epub-doc.c` |
 | MOBI | MOBI/PalmDOC (MobileRead wiki) | mupdf `source/html/mobi.c` |

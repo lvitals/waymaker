@@ -36,6 +36,7 @@ tests/test_encoding
 tests/test_htmltokenizer
 tests/test_htmlparser
 tests/test_csssyntax
+tests/test_cssselector
 tests/fakepasswd
 tests/accounts.tmp/
 tests/sessions.tmp/

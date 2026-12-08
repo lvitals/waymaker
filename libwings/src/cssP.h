@@ -137,6 +137,8 @@ void W_CopyCSSValue(W_CSSValue *to, const W_CSSValue *from);
 /* the tokens of the text from start to end (4), with the end of file token last; unicodeRanges: "U+..." read as
  * unicode-range tokens, which only the value of a unicode-range descriptor is (5.5.11) */
 void W_TokenizeCSS(const W_CSSSource *source, size_t start, size_t end, int unicodeRanges, W_CSSValueList *tokens);
+/* a non-ASCII code point an ident may hold unescaped (4.2: those of HTML's valid custom element names) */
+int W_IsCSSNonASCIIIdent(unsigned c);
 
 /* ------------------------------------------------------------------ */
 /* Rules and declarations (5.2)                                       */
