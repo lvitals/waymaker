@@ -28,18 +28,27 @@ typedef enum {
 	W_EncodingKindUnsupported	/* the multi-byte CJK encodings: known by name, not decoded yet */
 } W_EncodingKind;
 
+/*
+ * The tables hold no pointers (names in arrays of their own, indexes by
+ * their row), so that a shared library loads them as they are, without
+ * relocating them in every program. tools/genencodings checks the sizes.
+ */
+#define W_ENCODING_NAME_SIZE 16		/* the longest name ("x-mac-cyrillic") and its NUL, rounded up */
+#define W_ENCODING_LABEL_SIZE 20	/* the longest label ("iso_8859-1:1987") and its NUL, rounded up */
+
 typedef struct {
-	const char *name;		/* the standard's name: "windows-1252" */
+	char name[W_ENCODING_NAME_SIZE];	/* the standard's name: "windows-1252" */
 	W_EncodingKind kind;
-	const unsigned short *index;	/* single-byte: W_ENCODING_HIGH_BYTES code points */
+	int index;			/* single-byte: its row of W_EncodingIndexes; -1 for the others */
 } W_Encoding;
 
 typedef struct {
-	const char *label;
+	char label[W_ENCODING_LABEL_SIZE];
 	int encoding;			/* its place in W_Encodings */
 } W_EncodingLabel;
 
 /* encodingdata.c */
+extern const unsigned short W_EncodingIndexes[][W_ENCODING_HIGH_BYTES];
 extern const W_Encoding W_Encodings[];
 extern const int W_EncodingCount;
 extern const W_EncodingLabel W_EncodingLabels[];

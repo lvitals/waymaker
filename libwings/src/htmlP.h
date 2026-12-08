@@ -24,11 +24,14 @@
 
 #define W_HTML_ENTITY_NAME_MAX 32	/* the longest name, its ';' included */
 
+/* the names are one array of characters, each ended by a NUL, and the table keeps where each starts: offsets, not
+ * pointers, so that a shared library loads the table as it is, without relocating it in every program */
 typedef struct {
-	const char *name;		/* without the '&'; with the ';' when it is one */
+	unsigned short name;		/* where the name is in W_HTMLEntityNames: without the '&', with the ';' when it is one */
 	unsigned codePoints[2];		/* the second 0 when there is one */
 } W_HTMLEntity;
 
+extern const char W_HTMLEntityNames[];
 extern const W_HTMLEntity W_HTMLEntities[];
 extern const int W_HTMLEntityCount;
 

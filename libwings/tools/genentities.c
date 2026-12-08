@@ -16,6 +16,7 @@
 
 #define MAX_REFERENCES 4096
 #define MAX_NAME 64
+#define MAX_NAMES_OFFSET 0xFFFF	/* what W_HTMLEntity's unsigned short offset holds */
 
 typedef struct {
 	char name[MAX_NAME];
@@ -24,6 +25,7 @@ typedef struct {
 } Reference;
 
 static Reference references[MAX_REFERENCES];
+static size_t nameOffsets[MAX_REFERENCES];
 static int referenceCount;
 
 static int compareReferences(const void *a, const void *b)
@@ -37,6 +39,7 @@ int main(int argc, char **argv)
 	long size;
 	char *text, *p;
 	size_t longest = 0;
+	size_t offset = 0;
 
 	if (argc != 2 || (f = fopen(argv[1], "rb")) == NULL) {
 		fprintf(stderr, "usage: %s entities.json > src/htmlentities.c\n", argv[0]);
@@ -93,10 +96,24 @@ int main(int argc, char **argv)
 	       " * SPDX-License-Identifier: GPL-3.0-or-later\n"
 	       " */\n"
 	       "#include \"htmlP.h\"\n\n"
-	       "const W_HTMLEntity W_HTMLEntities[] = {\n");
+	       "/* the names, each ended by a NUL (characters one by one: no string literal is that long in C99) */\n"
+	       "const char W_HTMLEntityNames[] = {\n");
+	for (int i = 0; i < referenceCount; i++) {
+		putchar('\t');
+		for (const char *c = references[i].name; *c; c++)
+			printf("'%c', ", *c);
+		printf("0,\n");
+		if (offset > MAX_NAMES_OFFSET) {
+			fprintf(stderr, "the names are longer than an offset can reach\n");
+			return 1;
+		}
+		nameOffsets[i] = offset;
+		offset += strlen(references[i].name) + 1;
+	}
+	printf("};\n\nconst W_HTMLEntity W_HTMLEntities[] = {\n");
 	for (int i = 0; i < referenceCount; i++)
-		printf("\t{ \"%s\", { 0x%X, 0x%X } },\n", references[i].name, references[i].codePoints[0],
-		       references[i].count > 1 ? references[i].codePoints[1] : 0);
+		printf("\t{ %zu, { 0x%X, 0x%X } },\t/* %s */\n", nameOffsets[i], references[i].codePoints[0],
+		       references[i].count > 1 ? references[i].codePoints[1] : 0, references[i].name);
 	printf("};\n\nconst int W_HTMLEntityCount = %d;\n", referenceCount);
 	fprintf(stderr, "%d references, the longest name %zu\n", referenceCount, longest);
 	return 0;

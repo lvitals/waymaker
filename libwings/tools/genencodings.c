@@ -20,6 +20,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "encodingP.h"	/* the sizes of the arrays the names and labels go in */
+
 #define MAX_ENCODINGS 64
 #define MAX_LABELS 512
 #define MAX_STRING 128
@@ -134,19 +136,18 @@ static void indexFile(const char *name, char *file, size_t size)
 		file[strlen("iso-8859-8")] = 0;
 }
 
-/* the C name of an index: index_ and its file's name, other than letters and digits as '_' */
-static void indexName(const char *file, char *out, size_t size)
+/* a name or label fits the array encodingP.h keeps it in, its NUL too */
+static int fits(const char *s, size_t size)
 {
-	size_t n = (size_t)snprintf(out, size, "index_");
-
-	for (; *file && n + 1 < size; file++)
-		out[n++] = isalnum((unsigned char)*file) ? *file : '_';
-	out[n] = 0;
+	if (strlen(s) < size)
+		return 1;
+	fprintf(stderr, "genencodings: \"%s\" is longer than its array in src/encodingP.h\n", s);
+	return 0;
 }
 
-static void writeIndex(const char *dir, const char *file)
+static void writeIndex(const char *dir, const char *file, int row)
 {
-	char path[1024], name[MAX_STRING], *text, *line;
+	char path[1024], *text, *line;
 	unsigned table[HIGH_BYTES];
 
 	for (int i = 0; i < HIGH_BYTES; i++)
@@ -160,14 +161,13 @@ static void writeIndex(const char *dir, const char *file)
 			table[pointer] = codePoint;
 	}
 	free(text);
-	indexName(file, name, sizeof(name));
-	printf("static const unsigned short %s[W_ENCODING_HIGH_BYTES] = {\n", name);
+	printf("\t{\t/* %d: %s */\n", row, file);
 	for (int i = 0; i < HIGH_BYTES; i += 8) {
-		printf("\t");
+		printf("\t\t");
 		for (int k = 0; k < 8; k++)
 			printf("0x%04X%s", table[i + k], k < 7 ? ", " : ",\n");
 	}
-	printf("};\n\n");
+	printf("\t},\n");
 }
 
 static const char *kindOf(const char *name)
@@ -221,6 +221,8 @@ int main(int argc, char **argv)
 	       " * SPDX-License-Identifier: GPL-3.0-or-later\n"
 	       " */\n"
 	       "#include \"encodingP.h\"\n\n");
+	printf("/* the indexes of the single-byte encodings, a row each */\n"
+	       "const unsigned short W_EncodingIndexes[][W_ENCODING_HIGH_BYTES] = {\n");
 	for (int i = 0; i < encodingCount; i++) {
 		char file[MAX_STRING];
 		int seen = 0;
@@ -231,30 +233,38 @@ int main(int argc, char **argv)
 		for (int k = 0; k < writtenCount; k++)
 			seen |= strcmp(written[k], file) == 0;
 		if (!seen) {
-			writeIndex(argv[1], file);
+			writeIndex(argv[1], file, writtenCount);
 			strcpy(written[writtenCount++], file);
 		}
 	}
+	printf("};\n\n");
 	printf("const W_Encoding W_Encodings[] = {\n");
 	for (int i = 0; i < encodingCount; i++) {
-		char file[MAX_STRING], name[MAX_STRING];
-
+		if (!fits(encodings[i].name, W_ENCODING_NAME_SIZE))
+			return 1;
 		if (encodings[i].singleByte) {
+			char file[MAX_STRING];
+			int row = 0;
+
 			indexFile(encodings[i].name, file, sizeof(file));
-			indexName(file, name, sizeof(name));
-			printf("\t{ \"%s\", W_EncodingKindSingleByte, %s },\n", encodings[i].name, name);
+			while (strcmp(written[row], file) != 0)
+				row++;
+			printf("\t{ \"%s\", W_EncodingKindSingleByte, %d },\n", encodings[i].name, row);
 		} else if (kindOf(encodings[i].name)) {
-			printf("\t{ \"%s\", %s, NULL },\n", encodings[i].name, kindOf(encodings[i].name));
+			printf("\t{ \"%s\", %s, -1 },\n", encodings[i].name, kindOf(encodings[i].name));
 		} else {
-			printf("\t{ \"%s\", W_EncodingKindUnsupported, NULL },\t/* multi-byte: named, not decoded yet */\n",
+			printf("\t{ \"%s\", W_EncodingKindUnsupported, -1 },\t/* multi-byte: named, not decoded yet */\n",
 			       encodings[i].name);
 		}
 	}
 	printf("};\n\nconst int W_EncodingCount = (int)(sizeof(W_Encodings) / sizeof(W_Encodings[0]));\n\n");
 	printf("/* every label, lowercase, sorted (strcmp), with its encoding's place in W_Encodings */\n");
 	printf("const W_EncodingLabel W_EncodingLabels[] = {\n");
-	for (int i = 0; i < labelCount; i++)
+	for (int i = 0; i < labelCount; i++) {
+		if (!fits(labels[i].label, W_ENCODING_LABEL_SIZE))
+			return 1;
 		printf("\t{ \"%s\", %d },\n", labels[i].label, labels[i].encoding);
+	}
 	printf("};\n\nconst int W_EncodingLabelCount = (int)(sizeof(W_EncodingLabels) / sizeof(W_EncodingLabels[0]));\n");
 	return 0;
 }

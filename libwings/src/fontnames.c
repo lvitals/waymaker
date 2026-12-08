@@ -9,7 +9,7 @@
 #include "otfont.h"
 
 /* the standard strings of CFF (Adobe Technical Note 5176, appendix A): string ids below W_CFF_STANDARD_STRINGS */
-const char *const W_CFFStandardStrings[W_CFF_STANDARD_STRINGS] = {
+const char W_CFFStandardStrings[W_CFF_STANDARD_STRINGS][W_STANDARD_NAME_SIZE] = {
 	".notdef", "space", "exclam", "quotedbl", "numbersign", "dollar", "percent", "ampersand", "quoteright",
 	"parenleft", "parenright", "asterisk", "plus", "comma", "hyphen", "period", "slash", "zero", "one",
 	"two", "three", "four", "five", "six", "seven", "eight", "nine", "colon", "semicolon", "less", "equal",
@@ -85,7 +85,7 @@ const unsigned short W_CFFStandardEncoding[W_ENCODING_CODES] = {
 };
 
 /* the 258 glyphs of the standard Macintosh order (TrueType 'post' table, formats 1 and 2) */
-const char *const W_MacGlyphNames[W_MAC_GLYPH_NAMES] = {
+const char W_MacGlyphNames[W_MAC_GLYPH_NAMES][W_STANDARD_NAME_SIZE] = {
 	".notdef", ".null", "nonmarkingreturn", "space", "exclam", "quotedbl", "numbersign", "dollar",
 	"percent", "ampersand", "quotesingle", "parenleft", "parenright", "asterisk", "plus", "comma",
 	"hyphen", "period", "slash", "zero", "one", "two", "three", "four", "five", "six", "seven", "eight",

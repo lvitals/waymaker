@@ -30,9 +30,10 @@ DATADIR = $(PREFIX)/share
 WINGS = ../../libwings
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
 # here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
+# and libwdoc.so, the document engine, for the thumbnails of documents
 LIBDIR = $(PREFIX)/lib
-WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
-WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
+WINGS_LINK = -L$(WINGS) -lwdoc -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
+WINGS_LINK_INSTALLED = -L$(WINGS) -lwdoc -lwings -Wl,-rpath,$(LIBDIR)
 SERVICE = org.waymaker.Files.service
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
@@ -42,7 +43,7 @@ PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 
 all: wmfiles run/applications/wmfiles.desktop
 
-wmfiles: $(OBJS) $(WINGS)/libwings.so
+wmfiles: $(OBJS) $(WINGS)/libwings.so $(WINGS)/libwdoc.so
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(LIBS)
 
 catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
@@ -59,6 +60,9 @@ $(WINGS)/libwings.a: FORCE
 
 $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
+
+$(WINGS)/libwdoc.so: FORCE
+	cd $(WINGS) && $(MAKE) libwdoc.so
 
 FORCE:
 

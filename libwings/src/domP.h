@@ -27,10 +27,20 @@ typedef enum {
 	W_DomDocumentFragment
 } W_DomNodeType;
 
+/* the namespaces of the Infra Standard (and XLink, XML, XMLNS for attributes) */
+#define W_DOM_HTML_NAMESPACE "http://www.w3.org/1999/xhtml"
+#define W_DOM_SVG_NAMESPACE "http://www.w3.org/2000/svg"
+#define W_DOM_MATHML_NAMESPACE "http://www.w3.org/1998/Math/MathML"
+#define W_DOM_XLINK_NAMESPACE "http://www.w3.org/1999/xlink"
+#define W_DOM_XML_NAMESPACE "http://www.w3.org/XML/1998/namespace"
+#define W_DOM_XMLNS_NAMESPACE "http://www.w3.org/2000/xmlns/"
+
 typedef enum {
 	W_DomNamespaceHTML,
 	W_DomNamespaceSVG,
-	W_DomNamespaceMathML
+	W_DomNamespaceMathML,
+	W_DomNamespaceNone,	/* an element in no namespace (XML) */
+	W_DomNamespaceOther	/* any other: the node's namespaceURI */
 } W_DomNamespace;
 
 /* the namespace of an attribute: most have none */
@@ -38,7 +48,8 @@ typedef enum {
 	W_DomAttributeNoNamespace,
 	W_DomAttributeXLink,
 	W_DomAttributeXML,
-	W_DomAttributeXMLNS
+	W_DomAttributeXMLNS,
+	W_DomAttributeOther	/* any other: the attribute's namespaceURI */
 } W_DomAttributeNamespace;
 
 /* a document's mode, by its DOCTYPE (HTML Standard, 13.2.6.4.1) */
@@ -52,11 +63,13 @@ typedef struct {
 	char *name;			/* the local name */
 	char *value;
 	W_DomAttributeNamespace ns;
+	char *namespaceURI;		/* ns W_DomAttributeOther: its namespace */
 } W_DomAttribute;
 
 typedef struct W_DomNode {
 	W_DomNodeType type;
 	W_DomNamespace ns;		/* an element's */
+	char *namespaceURI;		/* ns W_DomNamespaceOther: an element's namespace */
 	char *name;			/* an element's local name, a doctype's name, a processing instruction's target */
 	char *data;			/* a text's, a comment's, a processing instruction's */
 	size_t length, capacity;	/* of data */
@@ -66,6 +79,8 @@ typedef struct W_DomNode {
 	struct W_DomNode *parent, *first, *last, *previous, *next;
 	struct W_DomNode *content;	/* a template element's contents: a document fragment */
 	W_DomQuirksMode mode;		/* a document's */
+	int xml;			/* a document's: an XML document, not an HTML one (what is matched case-insensitively in
+					 * HTML is not in it) */
 } W_DomNode;
 
 W_DomNode *W_NewDomDocument(void);
@@ -88,12 +103,24 @@ void W_DomRemove(W_DomNode *node);
 /* the text node's data made longer */
 void W_DomAppendData(W_DomNode *text, const char *data, size_t length);
 
-/* an attribute's value (NULL: none), by its name and namespace */
+/* the value of an attribute in no namespace (NULL: none), by its name */
 const char *W_DomAttributeValue(const W_DomNode *element, const char *name);
 /* an attribute added; a parser's, so in the order given and without replacing one of the same name */
 void W_DomAddAttribute(W_DomNode *element, const char *name, const char *value, W_DomAttributeNamespace ns);
 
 /* the element is an HTML one named so */
 int W_DomIsHTML(const W_DomNode *node, const char *name);
+
+/* an element in the namespace of namespaceURI (NULL or "": none) */
+W_DomNode *W_NewDomElementNS(const char *name, const char *namespaceURI);
+/* an element's namespace, an attribute's: NULL for none */
+const char *W_DomNamespaceURI(const W_DomNode *element);
+const char *W_DomAttributeNamespaceURI(const W_DomAttribute *attribute);
+/* an attribute added in the namespace of namespaceURI (NULL or "": none) */
+void W_DomAddAttributeNS(W_DomNode *element, const char *name, const char *value, const char *namespaceURI);
+/* the attribute in no namespace named so given value, added when the element has none (DOM's setAttribute) */
+void W_DomSetAttribute(W_DomNode *element, const char *name, const char *value);
+/* a copy of node, not in any tree; deep: with its descendants (and a template's contents) too */
+W_DomNode *W_CloneDomNode(const W_DomNode *node, int deep);
 
 #endif

@@ -636,7 +636,7 @@ static const W_HTMLEntity *findEntity(const char *name)
 	int lo = 0, hi = W_HTMLEntityCount;
 
 	while (lo < hi) {
-		int mid = (lo + hi) / 2, c = strcmp(name, W_HTMLEntities[mid].name);
+		int mid = (lo + hi) / 2, c = strcmp(name, W_HTMLEntityNames + W_HTMLEntities[mid].name);
 
 		if (c == 0)
 			return &W_HTMLEntities[mid];

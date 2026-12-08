@@ -58,12 +58,39 @@ The guide for programmers using the engine is
                   wraster (pictures, paths: path.c, fonts) · xml.c · WUtil
 ```
 
+### 2.0 Two libraries — libwings and libwdoc
+
+The engine is a library of its own, **libwdoc** (`libwdoc.so`, `libwdoc.a`),
+built on libwings. The compositor, the dock apps and the programs that
+never open a document load only libwings; only those that read documents
+(docview, wmbrowser, wmfiles for its thumbnails) link `-lwdoc -lwings`.
+
+| library | holds |
+|---|---|
+| libwings | WUtil, wraster (pictures, paths, fonts with Type 1 and their standard names), deflate (`WCompress.h`: PNG needs it), XML, widgets, panels, thumbnails |
+| libwdoc | LZMA and the archives (`WArchive.h`), encodings, HTML, DOM, CSS, the document model, devices and formats (`WDocument.h`), `WMDocumentView` (`WDocumentView.h`) |
+
+libwings makes the thumbnails of the file panel without knowing the
+engine: it asks the readers a program added (`W_AddThumbnailReader`),
+then the installed `.thumbnailer` files. A program that links libwdoc
+and calls `WMReadDocumentThumbnails()` once adds the engine there; one
+that does not gets the documents' thumbnails from the thumbnailers.
+
+**Tables without relocations.** The data tables of both libraries hold
+no pointers: names are kept in arrays of characters (one per name, or
+one array with the names separated by NULs and integer offsets into
+it), indexes by their row. A shared library then maps them as they are,
+read-only and shared by every program, instead of relocating them into
+private pages of each process. The generators (`tools/genentities`,
+`tools/genencodings`) write them that way and check that every name
+fits.
+
 ### 2.1 Compression — `WINGs/WCompress.h`
 
 CRC-32, Adler-32, deflate and inflate (RFC 1951) and zlib (RFC 1950), in
 `src/flate.c`. Its users are PNG, ZIP, PDF (`FlateDecode`) and Plucker.
 LZMA and LZMA2 (`src/lzma.c`, for 7z) are decoded and encoded the same
-way. LZW (PDF), LZX (CHM), BZZ (DjVu) and RAR decompression join as
+way; they belong to libwdoc and are declared in `WArchive.h`. LZW (PDF), LZX (CHM), BZZ (DjVu) and RAR decompression join as
 sibling modules with the same shape of API: an input buffer, an
 output bound, a new output buffer.
 

@@ -38,6 +38,8 @@
 #include <stdint.h>
 #include <time.h>
 
+#include <WINGs/WCompress.h>	/* WMCompressLevel */
+
 #include <WINGs/WCompress.h>
 
 typedef struct WMArchive WMArchive;
@@ -139,5 +141,33 @@ WMArchiveStatus WMAddArchiveDirectory(WMArchiveWriter *writer, const char *name,
 WMArchiveStatus WMFinishArchiveWriter(WMArchiveWriter *writer);
 /* the archive abandoned: path untouched, the writer freed */
 void WMCancelArchiveWriter(WMArchiveWriter *writer);
+
+/* ------------------------------------------------------------------ */
+/* LZMA and LZMA2                                                     */
+/* ------------------------------------------------------------------ */
+
+/* the properties of an LZMA stream as 7z keeps them: lc/lp/pb in one byte, the dictionary size */
+#define WMLzmaPropertiesSize 5
+
+/*
+ * An LZMA stream decoded to exactly outSize bytes (the size 7z keeps
+ * beside it); an end marker before that is accepted only at outSize.
+ * NULL when the stream is damaged or its properties are not valid.
+ */
+unsigned char *WMLzmaDecode(const unsigned char properties[WMLzmaPropertiesSize], const void *data, size_t size,
+			    size_t outSize);
+
+/* an LZMA2 stream (chunks of LZMA and stored data) decoded to exactly outSize bytes; dictionaryProperty is
+ * its one byte of properties */
+unsigned char *WMLzma2Decode(unsigned char dictionaryProperty, const void *data, size_t size, size_t outSize);
+
+/*
+ * data compressed with LZMA, without an end marker (the reader knows the
+ * size); properties receives the five bytes the decoder needs. NULL when
+ * memory runs out or the data is 4 GiB or more (positions are kept in 32
+ * bits; 7z splits larger files with LZMA2).
+ */
+unsigned char *WMLzmaEncode(const void *data, size_t size, WMCompressLevel level,
+			    unsigned char properties[WMLzmaPropertiesSize], size_t *outSize);
 
 #endif

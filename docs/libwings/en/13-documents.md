@@ -6,6 +6,11 @@ used on their own: archives (`<WINGs/WArchive.h>`) and compression
 (`<WINGs/WCompress.h>`). It is all the library's own code, in C99, with
 nothing linked and no external programs.
 
+The engine is a library of its own, **libwdoc**, on libwings: a program
+that reads documents links `-lwdoc -lwings` (`pkg-config libwdoc`); the
+others load only libwings. `WArchive.h` (with LZMA), `WDocument.h` and
+`WDocumentView.h` are libwdoc's; `WCompress.h` (deflate) is libwings'.
+
 The plan, with every format and the phase that brings it, is in
 [`docs/06-documents.md`](../../06-documents.md).
 
@@ -147,11 +152,13 @@ and stay valid until the next change. Buffers from `WArchive.h` and
 | `RImage *WMRenderDocumentPage(WMDocument *, int page, double pixelsPerPoint, WMDocumentStatus *)` | the page drawn on white paper |
 | `RImage *WMRenderDocumentPageToFit(WMDocument *, int page, int maxW, int maxH, WMDocumentStatus *)` | the largest that fits in `maxW × maxH`, for thumbnails |
 
-The thumbnails of files (`thumbnails.c`, the Thumbnail Managing Standard
-of freedesktop.org, used by the file panel and wmfiles) draw a document
-the engine reads with it: its first page, a book's cover, made in the
-background without a program run. What the engine does not read yet goes
-to the installed `.thumbnailer` programs, as before.
+The thumbnails of files (`thumbnails.c` in libwings, the Thumbnail
+Managing Standard of freedesktop.org, used by the file panel and
+wmfiles) draw a document the engine reads with it, in a program that
+calls `WMReadDocumentThumbnails()` once: its first page, a book's cover,
+made in the background without a program run. In the others, and for
+what the engine does not read yet, the installed `.thumbnailer`
+programs make them.
 
 ### Text and links
 
@@ -396,7 +403,7 @@ a compression bomb fails instead of filling the memory.
 `WMArchiveCompress` deflates only when that makes the entry smaller. EPUB
 and ODT require the `mimetype` entry uncompressed: use `WMArchiveStore`.
 
-## 13.6 Compression: `WCompress.h`
+## 13.6 Compression: `WCompress.h` and LZMA
 
 | Declaration | Does |
 |---|---|
@@ -416,7 +423,7 @@ in the cheapest of the three kinds (stored, fixed or dynamic codes).
 Incompressible data grows by 5 bytes per 64 KiB at most. wraster's PNG
 writer uses this deflate and picks each row's filter.
 
-The LZMA decoders check every distance against the bytes already written and never write past `outSize`: a damaged or hostile stream gives NULL.
+The LZMA functions are libwdoc's, declared in `WArchive.h`. The LZMA decoders check every distance against the bytes already written and never write past `outSize`: a damaged or hostile stream gives NULL.
 
 ## 13.7 Inside: the architecture
 
@@ -430,7 +437,7 @@ struct WMDocumentFormat  ←── one handler per format (doccomic.c: CBZ, CBT,
 W_DocDevice (docraster.c: pixels)      WArchive.h (archive.c, archivezip.c, archivetar.c, archive7z.c)
                                              │
                                              ▼
-                                       WCompress.h (flate.c)
+                                       WCompress.h (flate.c; LZMA: lzma.c)
 ```
 
 `document.c` checks everything before it calls a handler: the document,

@@ -21,7 +21,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include <WINGs/WCompress.h>
+#include <WINGs/WArchive.h>	/* the LZMA functions */
 
 #include <stdint.h>
 #include <stdlib.h>

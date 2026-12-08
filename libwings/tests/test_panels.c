@@ -1369,6 +1369,7 @@ static void testThumbnails(void)
 		RImage *cover = RCreateImage(300, 400, False);
 		RColor red = { 200, 0, 0, 255 };
 
+		WMReadDocumentThumbnails();	/* the program links libwdoc and asks for it */
 		RClearImage(cover, &red);
 		WMInsertDocumentRImage(doc, 0, cover);
 		RReleaseImage(cover);

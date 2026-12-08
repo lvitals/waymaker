@@ -256,10 +256,13 @@ char *W_DecodeText(const W_Encoding *encoding, const unsigned char *bytes, size_
 	case W_EncodingKindUTF16BE:
 		n = decodeUTF16(bytes, size, encoding->kind == W_EncodingKindUTF16BE, out);
 		break;
-	case W_EncodingKindSingleByte:
+	case W_EncodingKindSingleByte: {
+		const unsigned short *index = W_EncodingIndexes[encoding->index];
+
 		for (size_t i = 0; i < size; i++)
-			n += putUTF8(out + n, bytes[i] < ASCII_LIMIT ? bytes[i] : encoding->index[bytes[i] - ASCII_LIMIT]);
+			n += putUTF8(out + n, bytes[i] < ASCII_LIMIT ? bytes[i] : index[bytes[i] - ASCII_LIMIT]);
 		break;
+	}
 	case W_EncodingKindUserDefined:
 		for (size_t i = 0; i < size; i++)
 			n += putUTF8(out + n, bytes[i] < ASCII_LIMIT ? bytes[i] : USER_DEFINED_BASE + bytes[i] - ASCII_LIMIT);

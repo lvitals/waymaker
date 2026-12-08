@@ -162,10 +162,12 @@ void W_FreeDomNode(W_DomNode *node)
 		for (int i = 0; i < n->attributeCount; i++) {
 			wfree(n->attributes[i].name);
 			wfree(n->attributes[i].value);
+			wfree(n->attributes[i].namespaceURI);
 		}
 		wfree(n->attributes);
 		wfree(n->name);
 		wfree(n->data);
+		wfree(n->namespaceURI);
 		wfree(n->publicId);
 		wfree(n->systemId);
 		wfree(n);
@@ -191,10 +193,179 @@ void W_DomAddAttribute(W_DomNode *element, const char *name, const char *value, 
 	element->attributes[element->attributeCount].name = wstrdup(name);
 	element->attributes[element->attributeCount].value = wstrdup(value ? value : "");
 	element->attributes[element->attributeCount].ns = ns;
+	element->attributes[element->attributeCount].namespaceURI = NULL;
 	element->attributeCount++;
 }
 
 int W_DomIsHTML(const W_DomNode *node, const char *name)
 {
 	return node && node->type == W_DomElement && node->ns == W_DomNamespaceHTML && strcmp(node->name, name) == 0;
+}
+
+/* the namespaces an element can be in, but the ones without a value of their own */
+static const struct {
+	const char *uri;
+	W_DomNamespace ns;
+} elementNamespaces[] = {
+	{ W_DOM_HTML_NAMESPACE, W_DomNamespaceHTML },
+	{ W_DOM_SVG_NAMESPACE, W_DomNamespaceSVG },
+	{ W_DOM_MATHML_NAMESPACE, W_DomNamespaceMathML },
+};
+
+static const struct {
+	const char *uri;
+	W_DomAttributeNamespace ns;
+} attributeNamespaces[] = {
+	{ W_DOM_XLINK_NAMESPACE, W_DomAttributeXLink },
+	{ W_DOM_XML_NAMESPACE, W_DomAttributeXML },
+	{ W_DOM_XMLNS_NAMESPACE, W_DomAttributeXMLNS },
+};
+
+#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+
+W_DomNode *W_NewDomElementNS(const char *name, const char *namespaceURI)
+{
+	W_DomNode *n;
+
+	if (namespaceURI == NULL || namespaceURI[0] == 0)
+		return W_NewDomElement(name, W_DomNamespaceNone);
+	for (size_t i = 0; i < COUNT(elementNamespaces); i++)
+		if (strcmp(namespaceURI, elementNamespaces[i].uri) == 0)
+			return W_NewDomElement(name, elementNamespaces[i].ns);
+	n = W_NewDomElement(name, W_DomNamespaceOther);
+	n->namespaceURI = wstrdup(namespaceURI);
+	return n;
+}
+
+const char *W_DomNamespaceURI(const W_DomNode *element)
+{
+	if (element->ns == W_DomNamespaceOther)
+		return element->namespaceURI;
+	for (size_t i = 0; i < COUNT(elementNamespaces); i++)
+		if (element->ns == elementNamespaces[i].ns)
+			return elementNamespaces[i].uri;
+	return NULL;
+}
+
+const char *W_DomAttributeNamespaceURI(const W_DomAttribute *attribute)
+{
+	if (attribute->ns == W_DomAttributeOther)
+		return attribute->namespaceURI;
+	for (size_t i = 0; i < COUNT(attributeNamespaces); i++)
+		if (attribute->ns == attributeNamespaces[i].ns)
+			return attributeNamespaces[i].uri;
+	return NULL;
+}
+
+void W_DomAddAttributeNS(W_DomNode *element, const char *name, const char *value, const char *namespaceURI)
+{
+	if (namespaceURI == NULL || namespaceURI[0] == 0) {
+		W_DomAddAttribute(element, name, value, W_DomAttributeNoNamespace);
+		return;
+	}
+	for (size_t i = 0; i < COUNT(attributeNamespaces); i++) {
+		if (strcmp(namespaceURI, attributeNamespaces[i].uri) == 0) {
+			W_DomAddAttribute(element, name, value, attributeNamespaces[i].ns);
+			return;
+		}
+	}
+	W_DomAddAttribute(element, name, value, W_DomAttributeOther);
+	element->attributes[element->attributeCount - 1].namespaceURI = wstrdup(namespaceURI);
+}
+
+void W_DomSetAttribute(W_DomNode *element, const char *name, const char *value)
+{
+	for (int i = 0; i < element->attributeCount; i++) {
+		W_DomAttribute *a = &element->attributes[i];
+
+		if (a->ns == W_DomAttributeNoNamespace && strcmp(a->name, name) == 0) {
+			wfree(a->value);
+			a->value = wstrdup(value ? value : "");
+			return;
+		}
+	}
+	W_DomAddAttribute(element, name, value, W_DomAttributeNoNamespace);
+}
+
+/* node alone: its name, data, attributes, namespace; no children, no parent */
+static W_DomNode *cloneOne(const W_DomNode *node)
+{
+	W_DomNode *n = newNode(node->type);
+
+	n->ns = node->ns;
+	n->namespaceURI = node->namespaceURI ? wstrdup(node->namespaceURI) : NULL;
+	n->name = node->name ? wstrdup(node->name) : NULL;
+	if (node->data)
+		setData(n, node->data, node->length);
+	n->publicId = node->publicId ? wstrdup(node->publicId) : NULL;
+	n->systemId = node->systemId ? wstrdup(node->systemId) : NULL;
+	n->mode = node->mode;
+	n->xml = node->xml;
+	for (int i = 0; i < node->attributeCount; i++) {
+		const W_DomAttribute *a = &node->attributes[i];
+
+		W_DomAddAttribute(n, a->name, a->value, a->ns);
+		if (a->namespaceURI)
+			n->attributes[i].namespaceURI = wstrdup(a->namespaceURI);
+	}
+	return n;
+}
+
+/* the nodes a deep copy has still to make, and where their copies go */
+typedef struct {
+	const W_DomNode *from;
+	W_DomNode *to;			/* the copy of from's parent, or of the template whose contents from is */
+	int contents;			/* from is a template's contents */
+} PendingCopy;
+
+typedef struct {
+	PendingCopy *items;
+	int count, capacity;
+} CopyStack;
+
+static void pushCopy(CopyStack *s, const W_DomNode *from, W_DomNode *to, int contents)
+{
+	if (s->count == s->capacity) {
+		s->capacity = s->capacity ? s->capacity * 2 : ATTRIBUTES_FIRST_CAPACITY;
+		s->items = wrealloc(s->items, sizeof(PendingCopy) * (size_t)s->capacity);
+	}
+	s->items[s->count++] = (PendingCopy){ from, to, contents };
+}
+
+/* from's contents and children to copy into to; the children pushed last first, so the first is copied first */
+static void pushChildren(CopyStack *s, const W_DomNode *from, W_DomNode *to)
+{
+	if (from->content)
+		pushCopy(s, from->content, to, 1);
+	for (const W_DomNode *c = from->last; c; c = c->previous)
+		pushCopy(s, c, to, 0);
+}
+
+W_DomNode *W_CloneDomNode(const W_DomNode *node, int deep)
+{
+	W_DomNode *root = cloneOne(node);
+	CopyStack stack = { 0 };
+
+	if (W_DomIsHTML(root, "template"))
+		root->content = W_NewDomFragment();
+	if (!deep)
+		return root;
+	/* without recursion, for trees of any depth */
+	pushChildren(&stack, node, root);
+	while (stack.count) {
+		PendingCopy p = stack.items[--stack.count];
+		W_DomNode *copy = cloneOne(p.from);
+
+		if (W_DomIsHTML(copy, "template"))
+			copy->content = W_NewDomFragment();
+		if (p.contents) {
+			W_FreeDomNode(p.to->content);
+			p.to->content = copy;
+		} else {
+			W_DomAppend(p.to, copy);
+		}
+		pushChildren(&stack, p.from, copy);
+	}
+	wfree(stack.items);
+	return root;
 }

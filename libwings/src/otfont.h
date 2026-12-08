@@ -14,9 +14,12 @@ typedef struct W_FontFile W_FontFile;
 #define W_CFF_STANDARD_STRINGS 391
 #define W_ENCODING_CODES 256
 #define W_MAC_GLYPH_NAMES 258
-extern const char *const W_CFFStandardStrings[W_CFF_STANDARD_STRINGS];
+/* names in arrays of their own, not pointers, so a shared library loads the tables without relocating them in every
+ * program */
+#define W_STANDARD_NAME_SIZE 20	/* the longest ("threequartersemdash") and its NUL */
+extern const char W_CFFStandardStrings[W_CFF_STANDARD_STRINGS][W_STANDARD_NAME_SIZE];
 extern const unsigned short W_CFFStandardEncoding[W_ENCODING_CODES];
-extern const char *const W_MacGlyphNames[W_MAC_GLYPH_NAMES];
+extern const char W_MacGlyphNames[W_MAC_GLYPH_NAMES][W_STANDARD_NAME_SIZE];
 
 /* Maps a .ttf, .otf, .ttc or .otc file; faceIndex selects the face of a
  * collection. NULL if the file cannot be used (neither outlines nor color

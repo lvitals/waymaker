@@ -9,9 +9,10 @@
  * the file changes. Shared with every program that follows it.
  *
  * Made in the background, one at a time between the events: the images
- * libwings reads itself, the documents its engine reads (WDocument.h:
- * their first page, a book's cover), the others by the installed
- * .thumbnailer files
+ * libwings reads itself, the files the program's readers draw (the
+ * document engine, when the program links libwdoc and asks for it:
+ * WMReadDocumentThumbnails), the others by the installed .thumbnailer
+ * files
  * ($XDG_DATA_DIRS/thumbnailers: TryExec, Exec with %i %u %o %s, MimeType),
  * their programs run as children and waited for without stopping.
  *
@@ -19,7 +20,6 @@
  */
 #include "WINGsP.h"
 #include <WINGs/WDesktop.h>
-#include <WINGs/WDocument.h>
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -501,22 +501,42 @@ static char **thumbnailerArgv(Thumbnailer *t, Request *r, int pixels)
 	return argv;
 }
 
-/* a file the document engine reads, by its type or its name */
-static Bool readsDocument(const char *path, const char *type)
+/*
+ * The readers of the program: libraries it links that draw thumbnails
+ * themselves (the document engine of libwdoc), asked in the order they
+ * were added, before the installed thumbnailers
+ */
+static const W_ThumbnailReader **readers;
+static int readerCount;
+
+void W_AddThumbnailReader(const W_ThumbnailReader *reader)
 {
-	return WMDocumentFormatForMimeType(type) != NULL || WMDocumentFormatForFileName(path) != NULL;
+	for (int i = 0; i < readerCount; i++)
+		if (readers[i] == reader)
+			return;
+	readers = wrealloc(readers, (size_t)(readerCount + 1) * sizeof(*readers));
+	readers[readerCount++] = reader;
 }
 
-/* a document's first page (a book's cover) drawn as large as fits in pixels x pixels; NULL when it cannot be */
-static RImage *documentCover(const char *path, int pixels)
+/* a reader of the program reads the file, by its type or its name */
+static Bool readerReads(const char *path, const char *type)
 {
-	WMDocument *doc = WMOpenDocument(path, NULL);
-	RImage *image = NULL;
+	for (int i = 0; i < readerCount; i++)
+		if (readers[i]->reads(path, type))
+			return True;
+	return False;
+}
 
-	if (doc && WMDocumentPageCount(doc) > 0)
-		image = WMRenderDocumentPageToFit(doc, 0, pixels, pixels, NULL);
-	WMCloseDocument(doc);
-	return image;
+/* the thumbnail a reader of the program draws, as large as fits in pixels x pixels; NULL when none can */
+static RImage *readerImage(const char *path, const char *type, int pixels)
+{
+	for (int i = 0; i < readerCount; i++) {
+		RImage *image = readers[i]->reads(path, type) ? readers[i]->draw(path, pixels) : NULL;
+
+		if (image)
+			return image;
+	}
+	return NULL;
 }
 
 static void dropRequest(void)
@@ -574,9 +594,9 @@ static void workSome(void *data)
 			return;
 		}
 	}
-	if (readsDocument(r->path, r->type)) {
-		/* drawn here; what the engine cannot read yet still goes to a thumbnailer */
-		RImage *image = documentCover(r->path, pixels);
+	{
+		/* drawn here; what no reader can draw still goes to a thumbnailer */
+		RImage *image = readerImage(r->path, r->type, pixels);
 
 		if (image) {
 			made(r, image);
@@ -660,7 +680,7 @@ RImage *W_Thumbnail(const char *path, const char *type, int size, W_ThumbnailRea
 	/* one that failed for this time of the file: not again */
 	file = cacheFile(FAIL_DIR, uri);
 	if (upToDate(file, st.st_mtime) ||
-	    (strncmp(type, "image/", 6) != 0 && !readsDocument(path, type) && thumbnailerFor(type) == NULL)) {
+	    (strncmp(type, "image/", 6) != 0 && !readerReads(path, type) && thumbnailerFor(type) == NULL)) {
 		wfree(file);
 		wfree(uri);
 		return NULL;

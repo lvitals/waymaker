@@ -82,12 +82,14 @@ typedef struct {
  * at once, not after the whole stack has been walked (a page of 100 000
  * nested divs would ask 100 000 times whether a p is in button scope).
  */
-static const char *const trackedNames[] = {
+/* names in arrays, not pointers, which a shared library would relocate in every program */
+#define TRACKED_NAME_SIZE 9	/* the longest ("optgroup") and its NUL */
+static const char trackedNames[][TRACKED_NAME_SIZE] = {
 	"p", "li", "dd", "dt", "button", "select", "table", "template", "ruby", "form", "caption", "tr", "td", "th",
 	"tbody", "thead", "tfoot", "h1", "h2", "h3", "h4", "h5", "h6", "option", "optgroup", "nobr", "body", "html",
-	"applet", "marquee", "object", "a", "colgroup", "frameset", "head", NULL
+	"applet", "marquee", "object", "a", "colgroup", "frameset", "head"
 };
-#define TRACKED_COUNT ((int)(sizeof(trackedNames) / sizeof(trackedNames[0])) - 1)
+#define TRACKED_COUNT ((int)(sizeof(trackedNames) / sizeof(trackedNames[0])))
 
 typedef struct {
 	W_DomNode *document;
@@ -191,6 +193,20 @@ static int oneOf(const char *name, const char *const *list)
 
 #define ONE_OF(name, ...) oneOf(name, (const char *const[]){ __VA_ARGS__, NULL })
 
+/*
+ * A static list of names is one array of characters, each name ended by
+ * a NUL and the list by an empty name ("dd\0" "dt\0"): no pointers, so a
+ * shared library loads it as it is, without relocating it in every
+ * program.
+ */
+static int inNames(const char *name, const char *names)
+{
+	for (; *names; names += strlen(names) + 1)
+		if (strcmp(name, names) == 0)
+			return 1;
+	return 0;
+}
+
 static int lowerEquals(const char *a, const char *b)
 {
 	for (; *a && *b; a++, b++) {
@@ -261,6 +277,11 @@ static int isHTMLOneOf(const W_DomNode *n, const char *const *list)
 	return n && n->type == W_DomElement && n->ns == W_DomNamespaceHTML && oneOf(n->name, list);
 }
 
+static int isHTMLInNames(const W_DomNode *n, const char *names)
+{
+	return n && n->type == W_DomElement && n->ns == W_DomNamespaceHTML && inNames(n->name, names);
+}
+
 #define IS_HTML_ONE_OF(n, ...) isHTMLOneOf(n, (const char *const[]){ __VA_ARGS__, NULL })
 
 static int isMathMLTextIntegrationPoint(const W_DomNode *n)
@@ -284,21 +305,20 @@ static int isHTMLIntegrationPoint(const W_DomNode *n)
 /* the special category (13.2.4.2) */
 static int isSpecial(const W_DomNode *n)
 {
-	static const char *const html[] = {
-		"address", "applet", "area", "article", "aside", "base", "basefont", "bgsound", "blockquote", "body",
-		"br", "button", "caption", "center", "col", "colgroup", "dd", "details", "dir", "div", "dl", "dt",
-		"embed", "fieldset", "figcaption", "figure", "footer", "form", "frame", "frameset", "h1", "h2", "h3",
-		"h4", "h5", "h6", "head", "header", "hgroup", "hr", "html", "iframe", "img", "input", "keygen", "li",
-		"link", "listing", "main", "marquee", "menu", "meta", "nav", "noembed", "noframes", "noscript",
-		"object", "ol", "p", "param", "plaintext", "pre", "script", "search", "section", "select", "source",
-		"style", "summary", "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "title",
-		"tr", "track", "ul", "wbr", "xmp", NULL
-	};
+	static const char html[] =
+		"address\0" "applet\0" "area\0" "article\0" "aside\0" "base\0" "basefont\0" "bgsound\0" "blockquote\0" "body\0"
+		"br\0" "button\0" "caption\0" "center\0" "col\0" "colgroup\0" "dd\0" "details\0" "dir\0" "div\0" "dl\0" "dt\0"
+		"embed\0" "fieldset\0" "figcaption\0" "figure\0" "footer\0" "form\0" "frame\0" "frameset\0" "h1\0" "h2\0" "h3\0"
+		"h4\0" "h5\0" "h6\0" "head\0" "header\0" "hgroup\0" "hr\0" "html\0" "iframe\0" "img\0" "input\0" "keygen\0" "li\0"
+		"link\0" "listing\0" "main\0" "marquee\0" "menu\0" "meta\0" "nav\0" "noembed\0" "noframes\0" "noscript\0"
+		"object\0" "ol\0" "p\0" "param\0" "plaintext\0" "pre\0" "script\0" "search\0" "section\0" "select\0" "source\0"
+		"style\0" "summary\0" "table\0" "tbody\0" "td\0" "template\0" "textarea\0" "tfoot\0" "th\0" "thead\0" "title\0"
+		"tr\0" "track\0" "ul\0" "wbr\0" "xmp\0";
 
 	if (n == NULL || n->type != W_DomElement)
 		return 0;
 	if (n->ns == W_DomNamespaceHTML)
-		return oneOf(n->name, html);
+		return inNames(n->name, html);
 	if (n->ns == W_DomNamespaceMathML)
 		return ONE_OF(n->name, "mi", "mo", "mn", "ms", "mtext", "annotation-xml");
 	return ONE_OF(n->name, "foreignObject", "desc", "title");
@@ -490,14 +510,13 @@ static int elementInScope(const Parser *p, const W_DomNode *element)
 	return 0;
 }
 
-static const char *const impliedEndTags[] = {
-	"dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc", NULL
-};
+static const char impliedEndTags[] =
+	"dd\0" "dt\0" "li\0" "optgroup\0" "option\0" "p\0" "rb\0" "rp\0" "rt\0" "rtc\0";
 
 /* generate implied end tags, except for the HTML elements named except (NULL: none) */
 static void generateImpliedEndTags(Parser *p, const char *except)
 {
-	while (isHTMLOneOf(current(p), impliedEndTags) && !(except && isHTML(current(p), except)))
+	while (isHTMLInNames(current(p), impliedEndTags) && !(except && isHTML(current(p), except)))
 		pop(p);
 }
 
@@ -1043,39 +1062,39 @@ static void closeP(Parser *p)
 /* ------------------------------------------------------------------ */
 
 /* the DOCTYPE's public identifiers whose prefix puts a document in quirks mode (13.2.6.4.1) */
-static const char *const quirksPublicPrefixes[] = {
-	"+//Silmaril//dtd html Pro v0r11 19970101//", "-//AS//DTD HTML 3.0 asWedit + extensions//",
-	"-//AdvaSoft Ltd//DTD HTML 3.0 asWedit + extensions//", "-//IETF//DTD HTML 2.0 Level 1//",
-	"-//IETF//DTD HTML 2.0 Level 2//", "-//IETF//DTD HTML 2.0 Strict Level 1//",
-	"-//IETF//DTD HTML 2.0 Strict Level 2//", "-//IETF//DTD HTML 2.0 Strict//", "-//IETF//DTD HTML 2.0//",
-	"-//IETF//DTD HTML 2.1E//", "-//IETF//DTD HTML 3.0//", "-//IETF//DTD HTML 3.2 Final//",
-	"-//IETF//DTD HTML 3.2//", "-//IETF//DTD HTML 3//", "-//IETF//DTD HTML Level 0//",
-	"-//IETF//DTD HTML Level 1//", "-//IETF//DTD HTML Level 2//", "-//IETF//DTD HTML Level 3//",
-	"-//IETF//DTD HTML Strict Level 0//", "-//IETF//DTD HTML Strict Level 1//",
-	"-//IETF//DTD HTML Strict Level 2//", "-//IETF//DTD HTML Strict Level 3//", "-//IETF//DTD HTML Strict//",
-	"-//IETF//DTD HTML//", "-//Metrius//DTD Metrius Presentational//",
-	"-//Microsoft//DTD Internet Explorer 2.0 HTML Strict//", "-//Microsoft//DTD Internet Explorer 2.0 HTML//",
-	"-//Microsoft//DTD Internet Explorer 2.0 Tables//", "-//Microsoft//DTD Internet Explorer 3.0 HTML Strict//",
-	"-//Microsoft//DTD Internet Explorer 3.0 HTML//", "-//Microsoft//DTD Internet Explorer 3.0 Tables//",
-	"-//Netscape Comm. Corp.//DTD HTML//", "-//Netscape Comm. Corp.//DTD Strict HTML//",
-	"-//O'Reilly and Associates//DTD HTML 2.0//", "-//O'Reilly and Associates//DTD HTML Extended 1.0//",
-	"-//O'Reilly and Associates//DTD HTML Extended Relaxed 1.0//",
-	"-//SQ//DTD HTML 2.0 HoTMetaL + extensions//",
-	"-//SoftQuad Software//DTD HoTMetaL PRO 6.0::19990601::extensions to HTML 4.0//",
-	"-//SoftQuad//DTD HoTMetaL PRO 4.0::19971010::extensions to HTML 4.0//",
-	"-//Spyglass//DTD HTML 2.0 Extended//", "-//Sun Microsystems Corp.//DTD HotJava HTML//",
-	"-//Sun Microsystems Corp.//DTD HotJava Strict HTML//", "-//W3C//DTD HTML 3 1995-03-24//",
-	"-//W3C//DTD HTML 3.2 Draft//", "-//W3C//DTD HTML 3.2 Final//", "-//W3C//DTD HTML 3.2//",
-	"-//W3C//DTD HTML 3.2S Draft//", "-//W3C//DTD HTML 4.0 Frameset//", "-//W3C//DTD HTML 4.0 Transitional//",
-	"-//W3C//DTD HTML Experimental 19960712//", "-//W3C//DTD HTML Experimental 970421//",
-	"-//W3C//DTD W3 HTML//", "-//W3O//DTD W3 HTML 3.0//", "-//WebTechs//DTD Mozilla HTML 2.0//",
-	"-//WebTechs//DTD Mozilla HTML//", NULL
-};
+static const char quirksPublicPrefixes[] =
+	"+//Silmaril//dtd html Pro v0r11 19970101//\0" "-//AS//DTD HTML 3.0 asWedit + extensions//\0"
+	"-//AdvaSoft Ltd//DTD HTML 3.0 asWedit + extensions//\0" "-//IETF//DTD HTML 2.0 Level 1//\0"
+	"-//IETF//DTD HTML 2.0 Level 2//\0" "-//IETF//DTD HTML 2.0 Strict Level 1//\0"
+	"-//IETF//DTD HTML 2.0 Strict Level 2//\0" "-//IETF//DTD HTML 2.0 Strict//\0" "-//IETF//DTD HTML 2.0//\0"
+	"-//IETF//DTD HTML 2.1E//\0" "-//IETF//DTD HTML 3.0//\0" "-//IETF//DTD HTML 3.2 Final//\0"
+	"-//IETF//DTD HTML 3.2//\0" "-//IETF//DTD HTML 3//\0" "-//IETF//DTD HTML Level 0//\0"
+	"-//IETF//DTD HTML Level 1//\0" "-//IETF//DTD HTML Level 2//\0" "-//IETF//DTD HTML Level 3//\0"
+	"-//IETF//DTD HTML Strict Level 0//\0" "-//IETF//DTD HTML Strict Level 1//\0"
+	"-//IETF//DTD HTML Strict Level 2//\0" "-//IETF//DTD HTML Strict Level 3//\0" "-//IETF//DTD HTML Strict//\0"
+	"-//IETF//DTD HTML//\0" "-//Metrius//DTD Metrius Presentational//\0"
+	"-//Microsoft//DTD Internet Explorer 2.0 HTML Strict//\0" "-//Microsoft//DTD Internet Explorer 2.0 HTML//\0"
+	"-//Microsoft//DTD Internet Explorer 2.0 Tables//\0" "-//Microsoft//DTD Internet Explorer 3.0 HTML Strict//\0"
+	"-//Microsoft//DTD Internet Explorer 3.0 HTML//\0" "-//Microsoft//DTD Internet Explorer 3.0 Tables//\0"
+	"-//Netscape Comm. Corp.//DTD HTML//\0" "-//Netscape Comm. Corp.//DTD Strict HTML//\0"
+	"-//O'Reilly and Associates//DTD HTML 2.0//\0" "-//O'Reilly and Associates//DTD HTML Extended 1.0//\0"
+	"-//O'Reilly and Associates//DTD HTML Extended Relaxed 1.0//\0"
+	"-//SQ//DTD HTML 2.0 HoTMetaL + extensions//\0"
+	"-//SoftQuad Software//DTD HoTMetaL PRO 6.0::19990601::extensions to HTML 4.0//\0"
+	"-//SoftQuad//DTD HoTMetaL PRO 4.0::19971010::extensions to HTML 4.0//\0"
+	"-//Spyglass//DTD HTML 2.0 Extended//\0" "-//Sun Microsystems Corp.//DTD HotJava HTML//\0"
+	"-//Sun Microsystems Corp.//DTD HotJava Strict HTML//\0" "-//W3C//DTD HTML 3 1995-03-24//\0"
+	"-//W3C//DTD HTML 3.2 Draft//\0" "-//W3C//DTD HTML 3.2 Final//\0" "-//W3C//DTD HTML 3.2//\0"
+	"-//W3C//DTD HTML 3.2S Draft//\0" "-//W3C//DTD HTML 4.0 Frameset//\0" "-//W3C//DTD HTML 4.0 Transitional//\0"
+	"-//W3C//DTD HTML Experimental 19960712//\0" "-//W3C//DTD HTML Experimental 970421//\0"
+	"-//W3C//DTD W3 HTML//\0" "-//W3O//DTD W3 HTML 3.0//\0" "-//WebTechs//DTD Mozilla HTML 2.0//\0"
+	"-//WebTechs//DTD Mozilla HTML//\0";
 
-static int startsWithOneOf(const char *s, const char *const *prefixes)
+/* s starts with one of a list of names (inNames) */
+static int startsWithOneOf(const char *s, const char *prefixes)
 {
-	for (; *prefixes; prefixes++)
-		if (startsWithIgnoringCase(s, *prefixes))
+	for (; *prefixes; prefixes += strlen(prefixes) + 1)
+		if (startsWithIgnoringCase(s, prefixes))
 			return 1;
 	return 0;
 }
@@ -1084,9 +1103,8 @@ static W_DomQuirksMode quirksOf(const Token *t)
 {
 	const char *pub = t->publicId, *sys = t->systemId;
 	int noSystem = sys == NULL;
-	static const char *const html401[] = {
-		"-//W3C//DTD HTML 4.01 Frameset//", "-//W3C//DTD HTML 4.01 Transitional//", NULL
-	};
+	static const char html401[] =
+		"-//W3C//DTD HTML 4.01 Frameset//\0" "-//W3C//DTD HTML 4.01 Transitional//\0";
 
 	if (t->forceQuirks || t->name == NULL || strcmp(t->name, "html") != 0)
 		return W_DomQuirks;
@@ -1291,15 +1309,14 @@ static void afterHead(Parser *p, Token *t)
 }
 
 /* the elements an end of body or html may leave open without an error */
-static const char *const mayStayOpen[] = {
-	"dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc", "tbody", "td", "tfoot", "th", "thead",
-	"tr", "body", "html", NULL
-};
+static const char mayStayOpen[] =
+	"dd\0" "dt\0" "li\0" "optgroup\0" "option\0" "p\0" "rb\0" "rp\0" "rt\0" "rtc\0" "tbody\0" "td\0" "tfoot\0" "th\0"
+	"thead\0" "tr\0" "body\0" "html\0";
 
 static void checkOpenAtEnd(Parser *p)
 {
 	for (int i = 0; i < p->depth; i++)
-		if (!isHTMLOneOf(p->stack[i], mayStayOpen))
+		if (!isHTMLInNames(p->stack[i], mayStayOpen))
 			parseError(p);
 }
 
@@ -1316,7 +1333,10 @@ static void addMissingAttributes(W_DomNode *element, const Token *t)
 	}
 }
 
-static const char *const svgAttributeCase[][2] = {
+/* the names of SVG's mixed case (in arrays, not pointers, which a shared library would relocate in every program) */
+#define SVG_CASE_NAME_SIZE 20	/* the longest ("patterncontentunits") and its NUL */
+
+static const char svgAttributeCase[][2][SVG_CASE_NAME_SIZE] = {
 	{ "attributename", "attributeName" }, { "attributetype", "attributeType" },
 	{ "basefrequency", "baseFrequency" }, { "baseprofile", "baseProfile" }, { "calcmode", "calcMode" },
 	{ "clippathunits", "clipPathUnits" }, { "diffuseconstant", "diffuseConstant" }, { "edgemode", "edgeMode" },
@@ -1341,7 +1361,7 @@ static const char *const svgAttributeCase[][2] = {
 	{ "zoomandpan", "zoomAndPan" },
 };
 
-static const char *const svgElementCase[][2] = {
+static const char svgElementCase[][2][SVG_CASE_NAME_SIZE] = {
 	{ "altglyph", "altGlyph" }, { "altglyphdef", "altGlyphDef" }, { "altglyphitem", "altGlyphItem" },
 	{ "animatecolor", "animateColor" }, { "animatemotion", "animateMotion" },
 	{ "animatetransform", "animateTransform" }, { "clippath", "clipPath" }, { "feblend", "feBlend" },
@@ -1361,7 +1381,7 @@ static const char *const svgElementCase[][2] = {
 #define TABLE_LENGTH(table) ((int)(sizeof(table) / sizeof(table[0])))
 
 /* the name in the case the table gives it, or name itself */
-static const char *caseOf(const char *name, const char *const (*table)[2], int count)
+static const char *caseOf(const char *name, const char (*table)[2][SVG_CASE_NAME_SIZE], int count)
 {
 	for (int i = 0; i < count; i++)
 		if (strcmp(name, table[i][0]) == 0)
@@ -1382,11 +1402,14 @@ static void adjustMathMLAttributes(Token *t)
 			t->attributes[i].name = "definitionURL";
 }
 
+#define FOREIGN_NAME_SIZE 14	/* the longest ("xlink:actuate") and its NUL */
+
 /* adjust foreign attributes: xlink:, xml: and xmlns attributes in their namespaces */
 static void adjustForeignAttributes(Token *t)
 {
+	/* names in arrays, not pointers, which a shared library would relocate in every program */
 	static const struct {
-		const char *qualified, *local;
+		char qualified[FOREIGN_NAME_SIZE], local[FOREIGN_NAME_SIZE];
 		W_DomAttributeNamespace ns;
 	} foreign[] = {
 		{ "xlink:actuate", "actuate", W_DomAttributeXLink }, { "xlink:arcrole", "arcrole", W_DomAttributeXLink },
@@ -1780,7 +1803,7 @@ endTag:
 			parseError(p);
 		popUntil(p, t->name);
 	} else if (ONE_OF(t->name, "h1", "h2", "h3", "h4", "h5", "h6")) {
-		static const char *const headings[] = { "h1", "h2", "h3", "h4", "h5", "h6", NULL };
+		const char *const headings[] = { "h1", "h2", "h3", "h4", "h5", "h6", NULL };
 
 		if (!inScopeOneOf(p, headings, ScopeDefault)) {
 			parseError(p);
@@ -2062,7 +2085,7 @@ static void inTableBody(Parser *p, Token *t)
 	} else if ((t->type == W_HTMLTokenStartTag && ONE_OF(t->name, "caption", "col", "colgroup", "tbody", "tfoot",
 							      "thead"))
 		   || isEnd(t, "table")) {
-		static const char *const sections[] = { "tbody", "thead", "tfoot", NULL };
+		const char *const sections[] = { "tbody", "thead", "tfoot", NULL };
 
 		if (!inScopeOneOf(p, sections, ScopeTable)) {
 			parseError(p);
@@ -2127,7 +2150,7 @@ static void inRow(Parser *p, Token *t)
 /* close the cell */
 static void closeCell(Parser *p)
 {
-	static const char *const cells[] = { "td", "th", NULL };
+	const char *const cells[] = { "td", "th", NULL };
 
 	generateImpliedEndTags(p, NULL);
 	if (!IS_HTML_ONE_OF(current(p), "td", "th"))
@@ -2152,7 +2175,7 @@ static void inCell(Parser *p, Token *t)
 		p->mode = InRow;
 	} else if (t->type == W_HTMLTokenStartTag
 		   && ONE_OF(t->name, "caption", "col", "colgroup", "tbody", "td", "tfoot", "th", "thead", "tr")) {
-		static const char *const cells[] = { "td", "th", NULL };
+		const char *const cells[] = { "td", "th", NULL };
 
 		if (!inScopeOneOf(p, cells, ScopeTable)) {
 			parseError(p);

@@ -437,6 +437,13 @@ typedef void W_ThumbnailReadyProc(const char *path, void *data);
 RImage *W_Thumbnail(const char *path, const char *type, int size, W_ThumbnailReadyProc *ready, void *data);
 void W_ThumbnailsForget(void *data);
 void W_ThumbnailsFinish(void);	/* every one asked made now (tests) */
+/* a library of the program that draws thumbnails itself: reads says it reads a file (by its type or name), draw
+ * makes its thumbnail as large as fits in pixels x pixels (NULL: it cannot); added once, kept */
+typedef struct {
+	Bool (*reads)(const char *path, const char *type);
+	RImage *(*draw)(const char *path, int pixels);
+} W_ThumbnailReader;
+void W_AddThumbnailReader(const W_ThumbnailReader *reader);
 char *W_MD5Hex(const char *text);
 char **W_SplitExecLine(const char *exec);	/* desktop.c */
 

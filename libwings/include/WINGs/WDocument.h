@@ -157,6 +157,13 @@ RImage *WMRenderDocumentPage(WMDocument *doc, int page, double pixelsPerPoint, W
 RImage *WMRenderDocumentPageToFit(WMDocument *doc, int page, int maxWidth, int maxHeight,
 				  WMDocumentStatus *status);
 
+/*
+ * The thumbnails of the file panel drawn by the engine too, for the
+ * documents it reads (their first page): once, at the program's start.
+ * Without it, documents get theirs from the installed thumbnailers.
+ */
+void WMReadDocumentThumbnails(void);
+
 /* ------------------------------------------------------------------ */
 /* Text: extraction, search, selection, copy                          */
 /* ------------------------------------------------------------------ */

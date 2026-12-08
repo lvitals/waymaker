@@ -2,11 +2,10 @@
  * WCompress.h -- checksums and the deflate compression of libwings
  *
  * CRC-32 (ISO 3309, as ZIP, PNG and gzip use it), Adler-32 (RFC 1950),
- * raw deflate streams (RFC 1951) and zlib streams (RFC 1950), and LZMA and
- * LZMA2 streams (the methods of 7-Zip and xz), written and read without
- * zlib or liblzma. PNG pictures, ZIP archives and the documents built
+ * raw deflate streams (RFC 1951) and zlib streams (RFC 1950), written and
+ * read without zlib. PNG pictures, ZIP archives and the documents built
  * on them (comic books, EPUB, OpenDocument, XPS) and the streams of PDF
- * files all go through here.
+ * files all go through here. LZMA, for 7z, is in WArchive.h (libwdoc).
  *
  * Every buffer returned is malloc'ed and belongs to the caller (free()).
  * A result of zero bytes is still a valid pointer.
@@ -63,33 +62,5 @@ unsigned char *WMInflatePrefix(const void *data, size_t size, size_t count, size
 unsigned char *WMZlibCompress(const void *data, size_t size, WMCompressLevel level, size_t *outSize);
 /* a zlib stream decoded and its Adler-32 checked; maxOut as WMInflate */
 unsigned char *WMZlibDecompress(const void *data, size_t size, size_t maxOut, size_t *outSize);
-
-/* ------------------------------------------------------------------ */
-/* LZMA and LZMA2                                                     */
-/* ------------------------------------------------------------------ */
-
-/* the properties of an LZMA stream as 7z keeps them: lc/lp/pb in one byte, the dictionary size */
-#define WMLzmaPropertiesSize 5
-
-/*
- * An LZMA stream decoded to exactly outSize bytes (the size 7z keeps
- * beside it); an end marker before that is accepted only at outSize.
- * NULL when the stream is damaged or its properties are not valid.
- */
-unsigned char *WMLzmaDecode(const unsigned char properties[WMLzmaPropertiesSize], const void *data, size_t size,
-			    size_t outSize);
-
-/* an LZMA2 stream (chunks of LZMA and stored data) decoded to exactly outSize bytes; dictionaryProperty is
- * its one byte of properties */
-unsigned char *WMLzma2Decode(unsigned char dictionaryProperty, const void *data, size_t size, size_t outSize);
-
-/*
- * data compressed with LZMA, without an end marker (the reader knows the
- * size); properties receives the five bytes the decoder needs. NULL when
- * memory runs out or the data is 4 GiB or more (positions are kept in 32
- * bits; 7z splits larger files with LZMA2).
- */
-unsigned char *WMLzmaEncode(const void *data, size_t size, WMCompressLevel level,
-			    unsigned char properties[WMLzmaPropertiesSize], size_t *outSize);
 
 #endif
