@@ -34,6 +34,14 @@
  * sticky is positioned without an offset: with nothing scrolled it
  * stays where it is. Every box then gets its place on the canvas.
  *
+ * Floats (9.5, 9.5.1, 9.5.2, 10.3.5, 10.6.7): out of the flow, each a
+ * block formatting context of its own as wide as its content asks
+ * (shrink-to-fit), placed by the rules of 9.5.1 among the floats of its
+ * block formatting context when the layout reaches where it was; a box
+ * that clears floats goes below them; one that establishes a block
+ * formatting context goes beside them, narrower, or lower until it
+ * fits; a block formatting context is as tall as its floats.
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "csslayoutP.h"
@@ -74,7 +82,7 @@ static const char propertyNames[W_CSSP_Count][32] = {
 	"overflow-y", "text-decoration-line", "text-decoration-color", "text-decoration-style",
 	"text-decoration-thickness", "text-underline-offset", "content", "float",
 	"position", "font-family", "font-weight", "font-style", "counter-reset", "counter-increment", "counter-set",
-	"list-style-type", "list-style-position", "top", "right", "bottom", "left", "z-index",
+	"list-style-type", "list-style-position", "top", "right", "bottom", "left", "z-index", "clear",
 };
 
 static int propertyIndex[W_CSSP_Count];
@@ -333,10 +341,17 @@ static void freeBox(W_CSSBox *box)
 			/* the atomic inlines on its lines are its own too */
 			for (int i = 0; i < box->inlines->atomicCount; i++)
 				freeBox(box->inlines->atomics[i]);
+			/* and the floats from them (the absolutely positioned ones are the layout's) */
+			for (int i = 0; i < box->inlines->anchorCount; i++)
+				if (box->inlines->anchorBox[i]->floating)
+					freeBox(box->inlines->anchorBox[i]);
 			W_CSSFreeInline(box->inlines);
 		}
 		freeBox(box->marker);
 		wfree(box->outOfFlow);
+		for (int i = 0; i < box->floatCount; i++)
+			freeBox(box->floats[i]);
+		wfree(box->floats);
 		wfree(box);
 		box = next;
 	}
@@ -581,6 +596,7 @@ typedef struct {
 static void buildChildren(Builder *g, const W_DomNode *element, const W_CSSStyle *style, W_CSSInlineBox *owner);
 static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style, Display d);
 static int rightToLeft(const W_CSSStyle *style);
+static int floatOf(const W_CSSStyle *style, const W_CSSStyle *container);
 
 static W_CSSInlineBox *currentOwner(Builder *g)
 {
@@ -761,6 +777,28 @@ static void *grow(void *items, int count, size_t size)
 }
 
 /*
+ * Where a box out of the flow was: a place in the inline content being
+ * built, or after the block-level child it follows (into list)
+ */
+static void anchorOutOfFlow(Builder *g, W_CSSBox *box, W_CSSBox ***list, int *count)
+{
+	if (g->haveInline || g->depth > 0) {
+		W_CSSInline *in;
+
+		currentOwner(g);
+		in = g->inl.in;
+		in->anchorIndex = grow(in->anchorIndex, in->anchorCount, sizeof(int));
+		in->anchorBox = grow(in->anchorBox, in->anchorCount, sizeof(W_CSSBox *));
+		in->anchorIndex[in->anchorCount] = in->length;
+		in->anchorBox[in->anchorCount++] = box;
+	} else {
+		box->anchorPrevious = g->container->last;
+		*list = grow(*list, *count, sizeof(W_CSSBox *));
+		(*list)[(*count)++] = box;
+	}
+}
+
+/*
  * An absolutely positioned element (CSS 2.1, 9.6, 10.3.7, 10.6.4): out of
  * the flow, a block container of its own (Display 3, 2.7), laid out once
  * the flow is (layoutPositioned). Where it would have been in the flow,
@@ -794,22 +832,34 @@ static void buildPositioned(Builder *g, const W_DomNode *node, const W_CSSStyle 
 	box->blockLevel = blockLevel;
 	box->staticRtl = rightToLeft(g->container->style);
 	l->positioned[index] = box;
-	if (g->haveInline || g->depth > 0) {
-		W_CSSInline *in;
+	anchorOutOfFlow(g, box, &g->container->outOfFlow, &g->container->outOfFlowCount);
+}
 
-		currentOwner(g);
-		in = g->inl.in;
-		in->anchorIndex = grow(in->anchorIndex, in->anchorCount, sizeof(int));
-		in->anchorBox = grow(in->anchorBox, in->anchorCount, sizeof(W_CSSBox *));
-		in->anchorIndex[in->anchorCount] = in->length;
-		in->anchorBox[in->anchorCount++] = box;
-	} else {
-		W_CSSBox *c = g->container;
+/*
+ * A float (CSS 2.1, 9.5): out of the flow, a block container of its own
+ * that establishes a block formatting context, placed when the layout
+ * comes to where it was (W_CSSPlaceFloat).
+ */
+static void buildFloat(Builder *g, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText, Display d,
+		       int side)
+{
+	W_CSSLayout *l = g->l;
+	W_CSSBox *box;
 
-		box->anchorPrevious = c->last;
-		c->outOfFlow = grow(c->outOfFlow, c->outOfFlowCount, sizeof(W_CSSBox *));
-		c->outOfFlow[c->outOfFlowCount++] = box;
-	}
+	d.kind = DisplayBlock;
+	d.formattingRoot = 1;
+	if (pseudoText) {
+		InlineBuilder b;
+
+		box = newBox(l, node, style);
+		startInline(l, &b, style);
+		addText(&b, pseudoText, strlen(pseudoText), style, b.root);
+		box->inlines = finishInline(&b, 0);
+	} else
+		box = buildBlock(l, node, style, d);
+	box->formattingRoot = 1;
+	box->floating = side;
+	anchorOutOfFlow(g, box, &g->container->floats, &g->container->floatCount);
 }
 
 static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText,
@@ -828,6 +878,10 @@ static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *st
 	}
 	if (positionOf(style) == W_CSSPositionAbsolute || positionOf(style) == W_CSSPositionFixed) {
 		buildPositioned(g, node, style, pseudoText, d);
+		return;
+	}
+	if (floatOf(style, g->container->style) != W_CSSFloatNone) {
+		buildFloat(g, node, style, pseudoText, d, floatOf(style, g->container->style));
 		return;
 	}
 	if (d.kind == DisplayInline) {
@@ -1268,19 +1322,263 @@ static void placeBox(W_CSSBox *box, double cursor, Strut *strut, double *resolve
 	memset(strut, 0, sizeof(*strut));
 }
 
+/* ------------------------------------------------------------------ */
+/* Floats                                                             */
+/* ------------------------------------------------------------------ */
+
+static double marginBoxWidth(const W_CSSBox *box)
+{
+	return box->margin[W_CSSLeft] + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width
+	    + box->padding[W_CSSRight] + box->border[W_CSSRight] + box->margin[W_CSSRight];
+}
+
+static double marginBoxHeight(const W_CSSBox *box)
+{
+	return box->margin[W_CSSTop] + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height
+	    + box->padding[W_CSSBottom] + box->border[W_CSSBottom] + box->margin[W_CSSBottom];
+}
+
+/* the sides clear names (W_CSSFloatLeft, W_CSSFloatRight as bits); the logical ones by the containing block's
+ * direction (Logical 1, 2.1) */
+static unsigned clearOf(const W_CSSBox *box)
+{
+	const char *v = box->node ? W_CSSLayoutIdent(box->style, W_CSSP_Clear) : NULL;
+	int rtl = rightToLeft(box->parent ? box->parent->style : box->style);
+
+	if (v == NULL)
+		return 0;
+	if (strcasecmp(v, "left") == 0)
+		return 1 << W_CSSFloatLeft;
+	if (strcasecmp(v, "right") == 0)
+		return 1 << W_CSSFloatRight;
+	if (strcasecmp(v, "both") == 0)
+		return 1 << W_CSSFloatLeft | 1 << W_CSSFloatRight;
+	if (strcasecmp(v, "inline-start") == 0)
+		return 1 << (rtl ? W_CSSFloatRight : W_CSSFloatLeft);
+	if (strcasecmp(v, "inline-end") == 0)
+		return 1 << (rtl ? W_CSSFloatLeft : W_CSSFloatRight);
+	return 0;
+}
+
+/* the lowest bottom of the floats of the sides in mask; -inf when there is none */
+static double clearBottom(const W_CSSFloatContext *c, unsigned sides)
+{
+	double bottom = -DBL_MAX;
+
+	for (int i = 0; c && sides && i < c->count; i++)
+		if ((sides & 1u << c->areas[i].side) && c->areas[i].bottom > bottom)
+			bottom = c->areas[i].bottom;
+	return bottom;
+}
+
+/* a float beside the band from y, height high (0: the line at y) */
+static int beside(const W_CSSFloatArea *a, double y, double height)
+{
+	if (a->bottom <= y)
+		return 0;
+	return height > 0 ? a->top < y + height : a->top <= y;
+}
+
+/*
+ * The floats that may be beside the band from y: back from the last
+ * whose top is not below it, while some float that far back reaches
+ * below y (the tops are in order, the reaches grow): a band meets only
+ * the floats around it, not every float of the context.
+ */
+static int lastBeside(const W_CSSFloatContext *c, double y, double height)
+{
+	int low = 0, high = c ? c->count : 0;
+
+	/* the first whose top is past the band */
+	while (low < high) {
+		int mid = low + (high - low) / 2;
+		const W_CSSFloatArea *a = &c->areas[mid];
+
+		if (height > 0 ? a->top < y + height : a->top <= y)
+			low = mid + 1;
+		else
+			high = mid;
+	}
+	return low - 1;
+}
+
+int W_CSSFloatBand(const W_CSSLayout *l, double y, double height, double left, double right, double *bandLeft,
+		   double *bandRight)
+{
+	const W_CSSFloatContext *c = l->floatContext;
+	int narrowed = 0;
+
+	*bandLeft = left;
+	*bandRight = right;
+	for (int i = lastBeside(c, y, height); i >= 0 && c->areas[i].reach > y; i--) {
+		const W_CSSFloatArea *a = &c->areas[i];
+
+		if (!beside(a, y, height))
+			continue;
+		if (a->side == W_CSSFloatLeft && a->right > *bandLeft)
+			*bandLeft = a->right, narrowed = 1;
+		else if (a->side == W_CSSFloatRight && a->left < *bandRight)
+			*bandRight = a->left, narrowed = 1;
+	}
+	return narrowed;
+}
+
+static double nextBottom(const W_CSSFloatContext *c, double y, double height)
+{
+	double bottom = -1;
+
+	for (int i = lastBeside(c, y, height); i >= 0 && c->areas[i].reach > y; i--)
+		if (beside(&c->areas[i], y, height) && (bottom < 0 || c->areas[i].bottom < bottom))
+			bottom = c->areas[i].bottom;
+	return bottom;
+}
+
+double W_CSSFloatNextBottom(const W_CSSLayout *l, double y)
+{
+	return nextBottom(l->floatContext, y, 0);
+}
+
+/*
+ * The rules of 9.5.1: a left float as high as it can go (never above an
+ * earlier float, nor above the line or the block it follows), then as
+ * far left as it can, beside the left floats there and left of the right
+ * ones; a right float the same on the right; lower, past the bottom of
+ * a float in the way, when it does not fit.
+ */
+int W_CSSPlaceFloat(W_CSSLayout *l, W_CSSBox *box, double originX, double originY, double cbWidth, double y,
+		    double used)
+{
+	W_CSSFloatContext *c = l->floatContext;
+	double width, height, left, right, x;
+
+	W_CSSLayoutAtomic(l, box, cbWidth, cbWidth);
+	width = marginBoxWidth(box);
+	height = marginBoxHeight(box);
+	if (c == NULL) {
+		box->x = box->margin[W_CSSLeft];
+		box->y = y - originY + box->margin[W_CSSTop];
+		return 1;
+	}
+	y = fmax(fmax(y, c->lowestTop), clearBottom(c, clearOf(box)));
+	if (used > 0) {
+		/* in a line: there only beside what the line has already */
+		W_CSSFloatBand(l, y, height, originX, originX + cbWidth, &left, &right);
+		if (right - left - used < width)
+			return 0;
+	}
+	for (;;) {
+		double below;
+
+		if (!W_CSSFloatBand(l, y, height, originX, originX + cbWidth, &left, &right) || right - left >= width
+		    || (below = nextBottom(c, y, height)) < 0)
+			break;
+		y = below;
+	}
+	x = box->floating == W_CSSFloatRight ? right - width : left;
+	if (c->count == c->capacity) {
+		c->capacity = c->capacity ? c->capacity * 2 : 8;
+		c->areas = wrealloc(c->areas, sizeof(W_CSSFloatArea) * c->capacity);
+	}
+	c->areas[c->count] = (W_CSSFloatArea) { x, y, x + width, y + height, box->floating, y + height };
+	if (c->count > 0 && c->areas[c->count - 1].reach > y + height)
+		c->areas[c->count].reach = c->areas[c->count - 1].reach;
+	c->count++;
+	c->lowestTop = y;
+	box->x = x - originX + box->margin[W_CSSLeft];
+	box->y = y - originY + box->margin[W_CSSTop];
+	return 1;
+}
+
+/*
+ * Where a block in the flow goes among the floats: natural, its border
+ * box's top with no float around; lower when it clears floats (9.5.2),
+ * or when it establishes a block formatting context, which never
+ * overlaps a float's margin box (9.5): it then narrows to the room
+ * beside them, or goes down until it fits.
+ */
+static double floatClearance(W_CSSLayout *l, W_CSSBox *box, double natural, double parentX, double cbWidth)
+{
+	const W_CSSFloatContext *c = l->floatContext;
+	double top = natural, left, right, below;
+
+	if (c == NULL || c->count == 0 || box->node == NULL)
+		return top;
+	top = fmax(top, clearBottom(c, clearOf(box)));
+	if (!box->formattingRoot)
+		return top;
+	for (;;) {
+		if (!W_CSSFloatBand(l, top, 0, parentX, parentX + cbWidth, &left, &right)) {
+			blockWidth(box, cbWidth);
+			box->x = box->margin[W_CSSLeft];
+			break;
+		}
+		blockWidth(box, fmax(0, right - left));
+		box->x = left - parentX + box->margin[W_CSSLeft];
+		if (marginBoxWidth(box) <= right - left + cbWidth * DBL_EPSILON || (below = W_CSSFloatNextBottom(l, top)) < 0)
+			break;
+		top = below;
+	}
+	return top;
+}
+
+static int floatOf(const W_CSSStyle *style, const W_CSSStyle *container)
+{
+	const char *v = W_CSSLayoutIdent(style, W_CSSP_Float);
+	int rtl = rightToLeft(container);
+
+	if (v == NULL)
+		return W_CSSFloatNone;
+	if (strcasecmp(v, "left") == 0)
+		return W_CSSFloatLeft;
+	if (strcasecmp(v, "right") == 0)
+		return W_CSSFloatRight;
+	/* the logical ones by the containing block's direction (Logical 1, 2.1) */
+	if (strcasecmp(v, "inline-start") == 0)
+		return rtl ? W_CSSFloatRight : W_CSSFloatLeft;
+	if (strcasecmp(v, "inline-end") == 0)
+		return rtl ? W_CSSFloatLeft : W_CSSFloatRight;
+	return W_CSSFloatNone;
+}
+
+/* the floats among a box's block-level children after previous (NULL: before the first), at cursor with the margins
+ * of strut pending */
+static void placeBlockFloats(W_CSSLayout *l, W_CSSBox *box, int *next, const W_CSSBox *previous, double cursor,
+			     const Strut *strut)
+{
+	double v = strutValue(strut);
+
+	while (*next < box->floatCount && box->floats[*next]->anchorPrevious == previous)
+		W_CSSPlaceFloat(l, box->floats[(*next)++], box->bfcX, box->bfcY + (strut->inherited ? v : 0), box->width,
+				box->bfcY + cursor + v, 0);
+}
+
 /* the children of a block container: lines or blocks; *strut the margins pending at its content top, returned with
  * those pending at its content's end; *resolved the value of an inherited strut when content resolved it, NAN
- * otherwise; the bottom of the content placed */
+ * otherwise; the bottom of the content placed. A box that establishes a block formatting context holds its floats:
+ * its content's bottom then theirs too, when lower (10.6.7). */
 static double layoutContent(W_CSSLayout *l, W_CSSBox *box, double cbHeight, Strut *strut, double *resolved)
 {
 	double cursor = 0;
 	double ownHeight = definiteHeight(box, cbHeight);
+	W_CSSFloatContext *outer = l->floatContext, *own = NULL;
+	int root = box->formattingRoot || box == l->root, next = 0;
 
 	*resolved = NAN;
+	if (root) {
+		own = wmalloc(sizeof(W_CSSFloatContext));
+		memset(own, 0, sizeof(*own));
+		l->floatContext = own;
+		box->bfcX = box->bfcY = 0;
+	}
 	if (box->inlines) {
-		double v = strutValue(strut);
+		double v = strutValue(strut), base = box->bfcY;
 
+		/* the lines' origin: where the box will be once the margins pending above it are */
+		if (strut->inherited)
+			box->bfcY += v;
+		placeBlockFloats(l, box, &next, NULL, strut->inherited ? 0 : v, &(Strut) { 0, 0, 0 });
 		W_CSSLayoutInline(l, box, strut->inherited ? 0 : v);
+		box->bfcY = base;
 		if (box->inlines->lineCount > 0) {
 			const W_CSSLine *last = &box->inlines->lines[box->inlines->lineCount - 1];
 
@@ -1289,17 +1587,35 @@ static double layoutContent(W_CSSLayout *l, W_CSSBox *box, double cbHeight, Stru
 			memset(strut, 0, sizeof(*strut));
 			cursor = last->top + last->height;
 		}
-		return cursor;
-	}
-	for (W_CSSBox *child = box->first; child; child = child->next) {
-		double childResolved = NAN;
-		int wasInherited = strut->inherited;
+	} else {
+		const W_CSSBox *previous = NULL;
 
-		layoutBlock(l, child, box->width, ownHeight, cursor, strut, &childResolved);
-		if (!isnan(childResolved) && wasInherited && isnan(*resolved))
-			*resolved = childResolved;
-		cursor = child->y + child->border[W_CSSTop] + child->padding[W_CSSTop] + child->height
+		for (W_CSSBox *child = box->first; child; child = child->next) {
+			double childResolved = NAN;
+			int wasInherited = strut->inherited;
+
+			placeBlockFloats(l, box, &next, previous, cursor, strut);
+			layoutBlock(l, child, box->width, ownHeight, cursor, strut, &childResolved);
+			if (!isnan(childResolved) && wasInherited && isnan(*resolved))
+				*resolved = childResolved;
+			cursor = child->y + child->border[W_CSSTop] + child->padding[W_CSSTop] + child->height
 			    + child->padding[W_CSSBottom] + child->border[W_CSSBottom];
+			previous = child;
+		}
+	}
+	/* those after the last child, or of a box whose children are all inline */
+	while (next < box->floatCount) {
+		const W_CSSBox *previous = box->floats[next]->anchorPrevious;
+
+		placeBlockFloats(l, box, &next, previous, cursor, strut);
+	}
+	if (root) {
+		for (int i = 0; i < own->count; i++)
+			if (own->areas[i].bottom > cursor)
+				cursor = own->areas[i].bottom;
+		wfree(own->areas);
+		wfree(own);
+		l->floatContext = outer;
 	}
 	return cursor;
 }
@@ -1323,19 +1639,29 @@ static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cb
 	blockWidth(box, cbWidth);
 	box->x = box->margin[W_CSSLeft];
 	strutAdd(strut, box->margin[W_CSSTop]);
+	/* where its border box would go: the floats may push it lower */
+	double parentX = box->parent ? box->parent->bfcX : 0, parentY = box->parent ? box->parent->bfcY : 0;
+	double natural = parentY + cursor + strutValue(strut), top = floatClearance(l, box, natural, parentX, cbWidth);
 	W_CSSLayoutLength(box->style, W_CSSP_Height, 0, &autoHeight);
 	if (box->node == NULL)
 		autoHeight = 1;
-	topSeparated = box->border[W_CSSTop] > 0 || box->padding[W_CSSTop] > 0 || box->formattingRoot || isRoot(box, l);
+	topSeparated = box->border[W_CSSTop] > 0 || box->padding[W_CSSTop] > 0 || box->formattingRoot || isRoot(box, l)
+	    || top > natural;
 	bottomSeparated = box->border[W_CSSBottom] > 0 || box->padding[W_CSSBottom] > 0 || box->formattingRoot
 	    || isRoot(box, l) || !autoHeight;
 	if (topSeparated) {
 		placeBox(box, cursor, strut, resolvedAbove);
+		/* clearance: below the floats it may not be beside (9.5.2) */
+		box->y += top - natural;
+		box->bfcY = top + box->border[W_CSSTop] + box->padding[W_CSSTop];
 		memset(&inner, 0, sizeof(inner));
 	} else {
 		inner = *strut;
 		inner.inherited = 1;
 	}
+	if (!topSeparated)
+		box->bfcY = parentY + cursor;
+	box->bfcX = parentX + box->x + box->border[W_CSSLeft] + box->padding[W_CSSLeft];
 	/* the height first as its own property gives it: a basis for the children's percentages */
 	blockHeight(box, 0, cbHeight);
 	content = layoutContent(l, box, cbHeight, &inner, &contentResolved);
@@ -1422,6 +1748,23 @@ void W_CSSIntrinsicWidths(W_CSSLayout *l, W_CSSBox *box, double *min, double *ma
 			*min = cmin;
 		if (cmax > *max)
 			*max = cmax;
+	}
+	/* floats: each as wide as its own at least, all of them beside the rest at most */
+	{
+		double floats = 0;
+
+		for (int i = 0; i < box->floatCount + (box->inlines ? box->inlines->anchorCount : 0); i++) {
+			W_CSSBox *f = i < box->floatCount ? box->floats[i] : box->inlines->anchorBox[i - box->floatCount];
+			double cmin, cmax;
+
+			if (!f->floating)
+				continue;
+			W_CSSIntrinsicWidths(l, f, &cmin, &cmax);
+			if (cmin > *min)
+				*min = cmin;
+			floats += cmax;
+		}
+		*max += floats;
 	}
 	*min += edges;
 	*max += edges;
@@ -1590,6 +1933,8 @@ static void placeInside(W_CSSLayout *l, W_CSSBox *box)
 		placeOnCanvas(l, child, cx, cy, box->style, box->width, basis);
 	for (int i = 0; i < box->outOfFlowCount; i++)
 		blockStatic(box, box->outOfFlow[i], cx, cy);
+	for (int i = 0; i < box->floatCount; i++)
+		placeOnCanvas(l, box->floats[i], cx, cy, box->style, box->width, basis);
 	if (box->inlines) {
 		W_CSSInline *in = box->inlines;
 
@@ -1614,6 +1959,10 @@ static void placeInside(W_CSSLayout *l, W_CSSBox *box)
 			W_CSSBox *a = in->anchorBox[i];
 			double x, y;
 
+			if (a->floating) {
+				placeOnCanvas(l, a, cx, cy, box->style, box->width, basis);
+				continue;
+			}
 			W_CSSInlinePoint(in, in->anchorIndex[i], a->blockLevel, &x, &y);
 			if (a->blockLevel && a->staticRtl)
 				x = box->width;
@@ -1917,6 +2266,13 @@ static const W_CSSBox *findIn(const W_CSSBox *box, const W_DomNode *element)
 		/* the atomic inlines on its lines */
 		for (int i = 0; box->inlines && i < box->inlines->atomicCount; i++)
 			if ((found = findIn(box->inlines->atomics[i], element)) != NULL)
+				return found;
+		/* its floats */
+		for (int i = 0; i < box->floatCount; i++)
+			if ((found = findIn(box->floats[i], element)) != NULL)
+				return found;
+		for (int i = 0; box->inlines && i < box->inlines->anchorCount; i++)
+			if (box->inlines->anchorBox[i]->floating && (found = findIn(box->inlines->anchorBox[i], element)) != NULL)
 				return found;
 	}
 	return NULL;

@@ -14,7 +14,11 @@
  * alignment-baseline and baseline-shift (vertical-align; CSS 2.1
  * 10.8.1, Inline 3), each inline box as tall as its line-height with the
  * half-leading above and below its content area; then by text-align,
- * text-align-last and text-indent along the line (Text 3, 6, 8).
+ * text-align-last and text-indent along the line (Text 3, 6, 8). A line
+ * is as wide as the floats beside its top leave it (CSS 2.1, 9.5), and
+ * goes below them when its content does not fit there; a float met in
+ * a line is placed on it when it fits beside what the line already has,
+ * else below the line.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -747,6 +751,10 @@ void W_CSSLayoutInline(W_CSSLayout *l, W_CSSBox *container, double top)
 	W_CSSInlineBox *stack[W_CSS_MAX_NESTING];
 	BoxMetrics *metrics = wmalloc(sizeof(BoxMetrics) * in->boxCount);
 	double cursor = top;
+	/* the floats: where the lines are in their block formatting context, those met in a line that wait below it */
+	double originX = container->bfcX, originY = container->bfcY;
+	W_CSSBox **waiting = wmalloc(sizeof(W_CSSBox *) * (in->anchorCount + 1));
+	int anchor = 0, waitingCount = 0;
 
 	memset(metrics, 0, sizeof(BoxMetrics) * in->boxCount);
 	in->lineCount = in->runCount = in->fragmentCount = 0;
@@ -768,8 +776,8 @@ void W_CSSLayoutInline(W_CSSLayout *l, W_CSSBox *container, double top)
 		}
 	while (pos < n) {
 		LineSpan span;
-		int candidate = -1, end = -1, contentEnd;
-		double x, available;
+		int candidate = -1, end = -1, contentEnd, narrowed;
+		double x, available, bandLeft, bandRight, below;
 
 		/* the collapsible spaces at the start of a line go (Text 3, 4.1.2) */
 		while (pos < n && (in->flags[pos] & W_CSS_CHAR_COLLAPSIBLE))
@@ -777,9 +785,24 @@ void W_CSSLayoutInline(W_CSSLayout *l, W_CSSBox *container, double top)
 		if (pos >= n)
 			break;
 		span.indent = in->lineCount == 0 ? indent : 0;
-		available = width - span.indent;
+		/* the room the floats leave the line */
+		narrowed = W_CSSFloatBand(l, originY + cursor, 0, originX, originX + width, &bandLeft, &bandRight);
+		available = bandRight - bandLeft - span.indent;
 		x = opening[pos];
 		for (int i = pos; i < n; i++) {
+			/* a float met: on this line when it fits beside what the line has, else below it */
+			while (anchor < in->anchorCount && in->anchorIndex[anchor] <= i) {
+				W_CSSBox *a = in->anchorBox[anchor++];
+
+				if (!a->floating)
+					continue;
+				if (W_CSSPlaceFloat(l, a, originX, originY, width, originY + cursor, i > pos ? x : 0)) {
+					narrowed = W_CSSFloatBand(l, originY + cursor, 0, originX, originX + width, &bandLeft,
+								  &bandRight);
+					available = bandRight - bandLeft - span.indent;
+				} else
+					waiting[waitingCount++] = a;
+			}
 			if (i > pos) {
 				if (breaks[i] == W_BreakMandatory) {
 					end = i;
@@ -823,6 +846,12 @@ void W_CSSLayoutInline(W_CSSLayout *l, W_CSSBox *container, double top)
 			for (int i = pos; i < contentEnd; i++)
 				natural += (i > pos ? closing[i] + opening[i] : 0) + in->advances[i];
 			natural += closing[contentEnd] + span.indent;
+			/* too long beside the floats: below them, where there is more room */
+			if (narrowed && natural > bandRight - bandLeft + width * DBL_EPSILON
+			    && (below = W_CSSFloatNextBottom(l, originY + cursor)) > originY + cursor) {
+				cursor = below - originY;
+				continue;
+			}
 			if (in->lineCount == lineCapacity) {
 				lineCapacity = lineCapacity ? lineCapacity * 2 : 8;
 				in->lines = wrealloc(in->lines, sizeof(W_CSSLine) * lineCapacity);
@@ -830,14 +859,28 @@ void W_CSSLayoutInline(W_CSSLayout *l, W_CSSBox *container, double top)
 			line = &in->lines[in->lineCount++];
 			memset(line, 0, sizeof(*line));
 			line->top = cursor;
-			offset = alignLine(container->style, in, &span, natural, width, end >= n, &justify);
+			offset = alignLine(container->style, in, &span, natural, bandRight - bandLeft, end >= n, &justify)
+			    + bandLeft - originX;
 			buildLine(l, container, &span, stack, &depth, &edge, &buildAtomic, offset, justify, line, metrics);
 			line->left = offset;
-			line->width = natural + (justify > 0 ? width - natural : 0);
+			line->width = natural + (justify > 0 ? bandRight - bandLeft - natural : 0);
 			cursor += line->height;
 		}
 		pos = end;
+		for (int k = 0; k < waitingCount; k++)
+			W_CSSPlaceFloat(l, waiting[k], originX, originY, width, originY + cursor, 0);
+		waitingCount = 0;
 	}
+	/* the floats after the last line: beside it when they fit, else below */
+	for (; anchor < in->anchorCount; anchor++) {
+		W_CSSBox *a = in->anchorBox[anchor];
+		const W_CSSLine *last = in->lineCount > 0 ? &in->lines[in->lineCount - 1] : NULL;
+
+		if (a->floating && (last == NULL || !W_CSSPlaceFloat(l, a, originX, originY, width, originY + last->top,
+								      last->width)))
+			W_CSSPlaceFloat(l, a, originX, originY, width, originY + cursor, 0);
+	}
+	wfree(waiting);
 	wfree(metrics);
 	wfree(breaks);
 	wfree(cuts);

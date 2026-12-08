@@ -361,7 +361,13 @@ A layout engine of its own. dillo is the reference for its architecture:
    out of the flow and laid out after it in the padding box of the
    nearest positioned box or the viewport, from their static position
    (the place in a line or after the block they followed) where their
-   offsets are auto, `sticky` without an offset (nothing scrolls). The lines (`src/cssinline.c`): white space processed (Text 3, 4),
+   offsets are auto, `sticky` without an offset (nothing scrolls). Floats
+   (9.5, 9.5.1, 9.5.2, 10.6.7): shrink-to-fit, placed by the rules of
+   9.5.1 in their block formatting context, lines shortened beside them
+   (or moved below them), `clear` with clearance, boxes that establish a
+   block formatting context beside them or below, such a box as tall as
+   its floats; the floats of a context indexed by their tops, so a line
+   looks only at those around it. The lines (`src/cssinline.c`): white space processed (Text 3, 4),
    each character its glyph in the font its style chooses, lines broken
    greedily, inline boxes and `inline-block` on line boxes aligned by
    `vertical-align` (`alignment-baseline`, `baseline-shift`) with each
@@ -373,7 +379,8 @@ A layout engine of its own. dillo is the reference for its architecture:
 4. **Output**: the boxes drawn through the device (`src/csspaint.c`) in
    the order of CSS 2.1, appendix E: the canvas's background (the root's
    or the body's), backgrounds and borders (every border style), text
-   and its decorations; stacking contexts (the root, positioned boxes of
+   and its decorations (the flow's blocks, then its floats, then its
+   lines); stacking contexts (the root, positioned boxes of
    an integer `z-index`, `opacity` below 1, painted as a group) each with
    their layers below the flow, then their positioned boxes and layers
    above it by `z-index` and tree order; scrolled as one (a

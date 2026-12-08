@@ -587,6 +587,81 @@ static void testPositioning(void)
 	}
 }
 
+static void testFloats(void)
+{
+	Page *page = open("<body style='margin:0'><div id=cb style='width:200px'>"
+			  "<div id=f1 style='float:left; width:50px; height:20px'></div>"
+			  "<div id=f2 style='float:left; width:60px; height:10px; margin-right:5px'></div>"
+			  "<div id=f3 style='float:right; width:30px; height:40px'></div>"
+			  "<div id=f4 style='float:left; width:100px; height:5px'></div>"
+			  "<p id=p style='margin:0; height:12px'>a</p>"
+			  "<div id=bfc style='overflow:hidden; height:5px'></div>"
+			  "<div id=c style='clear:left; height:1px'></div>"
+			  "<div id=c2 style='clear:both; height:1px'></div></div>");
+	W_CSSRect r;
+
+	/* side by side as high as they go; a right one on the right; one that does not fit lower down */
+	CHECK_NEAR(boxOf(page, "f1").x, 0);
+	CHECK_NEAR(boxOf(page, "f2").x, 50);
+	CHECK_NEAR(boxOf(page, "f3").x, 170);
+	r = boxOf(page, "f4");
+	CHECK_NEAR(r.y, 10);
+	CHECK_NEAR(r.x, 50);
+	/* the line beside the floats: between them */
+	r = lineOf(page, "p", 0);
+	CHECK_NEAR(r.x, 115);
+	/* a block formatting context beside the floats, as wide as the room they leave */
+	r = boxOf(page, "bfc");
+	CHECK_NEAR(r.x, 150);
+	CHECK_NEAR(r.width, 20);
+	/* clearance: below the left floats; both: below the right one too */
+	CHECK_NEAR(boxOf(page, "c").y, 20);
+	CHECK_NEAR(boxOf(page, "c2").y, 40);
+	closePage(page);
+
+	/* in a line: at the line's start, the text after it; the text goes back under it when it ends */
+	page = open("<body style='margin:0'><p id=p style='margin:0; width:100px'>ab<span id=f style='float:left;"
+		    " width:20px; height:1px'></span>cd</p>"
+		    "<div id=s style='float:left'>ab</div>"
+		    "<div id=o style='overflow:hidden'><div style='float:left; width:5px; height:50px'></div></div>"
+		    "<div id=n><div style='float:left; width:5px; height:50px'></div></div>"
+		    "<div dir=rtl style='width:100px'><div id=is style='float:inline-start; width:10px; height:1px'></div></div>");
+	r = boxOf(page, "f");
+	CHECK_NEAR(r.x, 0);
+	CHECK_NEAR(r.y, lineOf(page, "p", 0).y);
+	CHECK_NEAR(lineOf(page, "p", 0).x, 20);
+	CHECK_STR(lineText(page, "p", 0), "abcd");
+	/* shrink-to-fit */
+	CHECK_NEAR(boxOf(page, "s").width, 2 * advance);
+	/* a block formatting context holds its floats; another box does not */
+	CHECK_NEAR(boxOf(page, "o").height, 50);
+	CHECK_NEAR(boxOf(page, "n").height, 0);
+	/* inline-start in right to left */
+	CHECK_NEAR(boxOf(page, "is").x, 90);
+	closePage(page);
+
+	/* a line too long beside a float goes below it */
+	page = open("<body style='margin:0; width:100px'><div style='float:left; width:60px; height:30px'></div>"
+		    "<p id=p style='margin:0; white-space:nowrap'>abcdefghijkl</p>");
+	r = lineOf(page, "p", 0);
+	CHECK_NEAR(r.x, 0);
+	CHECK_NEAR(r.y, 30);
+	closePage(page);
+
+	/* painted over the blocks of the flow, under their lines */
+	{
+		int rgb[3];
+
+		page = open("<body style='margin:0'>"
+			    "<div style='float:left; width:50px; height:50px; background:rgb(255, 0, 0)'></div>"
+			    "<div style='height:50px; background:rgb(0, 0, 255)'></div>");
+		pixelOf(page, 10, 10, rgb);
+		CHECK_INT(rgb[0], 255);
+		CHECK_INT(rgb[2], 0);
+		closePage(page);
+	}
+}
+
 /* hostile documents: very deep, very long */
 static void testHostile(void)
 {
@@ -646,6 +721,19 @@ static void testHostile(void)
 			pixelOf(page, 0, 0, rgb);
 		}
 		closePage(page);
+
+		/* floats: a column of them, and as many in one line of text */
+		d = doc;
+		for (int i = 0; i < SIBLINGS; i++)
+			d += sprintf(d, "<i style='float:%s; width:%dpx; height:1px'></i>", i % 2 ? "left" : "right", i % 50);
+		d += sprintf(d, "<p>");
+		for (int i = 0; i < SIBLINGS / 4; i++)
+			d += sprintf(d, "w <b style='float:left; width:1px; height:1px'></b>");
+		strcpy(d, "x");
+		page = open(doc);
+		W_CSSLayoutSize(page->layout, &width, &height);
+		CHECK(height >= SIBLINGS / 50);
+		closePage(page);
 		wfree(doc);
 	}
 	wfree(html);
@@ -673,6 +761,7 @@ int main(void)
 	RUN(testLists);
 	RUN(testCounters);
 	RUN(testPositioning);
+	RUN(testFloats);
 	RUN(testHostile);
 	W_DocCloseFont(mono);
 	return testsDone();

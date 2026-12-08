@@ -192,7 +192,29 @@ struct W_CSSBox {
 	int blockLevel, staticKnown, staticRtl;
 	double staticX, staticY;	/* its start edge (left, right when staticRtl) and top: on the canvas */
 	int order;			/* when it was made: the boxes of elements in tree order */
+	/* floats (CSS 2.1, 9.5) */
+	int floating;			/* W_CSSFloat*: this box floats */
+	W_CSSBox **floats;		/* the floats among its block-level children, in tree order (anchorPrevious: after which) */
+	int floatCount;
+	double bfcX, bfcY;		/* while laid out: its content box in its block formatting context's root's (the
+					 * margins still pending above it out) */
 };
+
+enum { W_CSSFloatNone, W_CSSFloatLeft, W_CSSFloatRight };
+
+/* the margin box of a float, in its block formatting context */
+typedef struct {
+	double left, top, right, bottom;
+	int side;			/* W_CSSFloatLeft or W_CSSFloatRight */
+	double reach;			/* the lowest bottom of this one and those before */
+} W_CSSFloatArea;
+
+/* the floats of a block formatting context, in the order they were placed: their tops never go up */
+typedef struct {
+	W_CSSFloatArea *areas;
+	int count, capacity;
+	double lowestTop;		/* no float goes above an earlier one (9.5.1, 5) */
+} W_CSSFloatContext;
 
 enum { W_CSSPositionStatic, W_CSSPositionRelative, W_CSSPositionAbsolute, W_CSSPositionFixed, W_CSSPositionSticky };
 
@@ -214,6 +236,7 @@ struct W_CSSLayout {
 	W_CSSBox **positioned;		/* every absolutely positioned box, in tree order */
 	int positionedCount, positionedCapacity;
 	int boxCount;			/* boxes made so far */
+	W_CSSFloatContext *floatContext;	/* while laid out: the block formatting context's floats */
 	/* the styles of the elements and pseudo-elements that make boxes, their counters and generated texts
 	 * (cssgenerated.c) */
 	W_CSSGenerated *generated;
@@ -264,6 +287,17 @@ void W_CSSInlineIntrinsicWidths(W_CSSLayout *layout, W_CSSBox *container, double
 /* where in a laid out inline formatting context the character at index is: x and the top of its line (blockLevel:
  * the bottom, where a block after the line would be), in the container's content box */
 void W_CSSInlinePoint(const W_CSSInline *inlines, int index, int blockLevel, double *x, double *y);
+/* the room the floats leave at y (for height, 0: at that line) between left and right in the block formatting
+ * context: 1 when a float takes some of it */
+int W_CSSFloatBand(const W_CSSLayout *layout, double y, double height, double left, double right, double *bandLeft,
+		   double *bandRight);
+/* the lowest bottom of the floats beside y, below it; -1 when none is */
+double W_CSSFloatNextBottom(const W_CSSLayout *layout, double y);
+/* a float laid out (shrink-to-fit in its containing block, cbWidth wide at originX) and placed no higher than y; its
+ * x and y then in the content box at originX, originY. used: the width the line at y already has, the float there
+ * only if it fits beside it (0 when it is not in a line, or at the line's start); 0 when it was not placed */
+int W_CSSPlaceFloat(W_CSSLayout *layout, W_CSSBox *box, double originX, double originY, double cbWidth, double y,
+		    double used);
 
 /* ---- Reading computed values (csslayout.c) ---- */
 
@@ -284,7 +318,7 @@ typedef enum {
 	W_CSSP_TextDecorationThickness, W_CSSP_TextUnderlineOffset, W_CSSP_Content, W_CSSP_Float,
 	W_CSSP_Position, W_CSSP_FontFamily, W_CSSP_FontWeight, W_CSSP_FontStyle, W_CSSP_CounterReset,
 	W_CSSP_CounterIncrement, W_CSSP_CounterSet, W_CSSP_ListStyleType, W_CSSP_ListStylePosition,
-	W_CSSP_Top, W_CSSP_Right, W_CSSP_Bottom, W_CSSP_Left, W_CSSP_ZIndex,
+	W_CSSP_Top, W_CSSP_Right, W_CSSP_Bottom, W_CSSP_Left, W_CSSP_ZIndex, W_CSSP_Clear,
 	W_CSSP_Count
 } W_CSSLayoutProperty;
 

@@ -7,7 +7,8 @@
  * holds; in a line, the backgrounds and borders of its inline boxes,
  * then the text, its decorations (Text Decoration 3: the lines of every
  * decorating box around it), and the atomic inlines on it, each painted
- * as a block of its own. The stacking contexts (the root, a positioned
+ * as a block of its own; in the flow, the backgrounds of the blocks,
+ * then the floats, then the lines (appendix E, 4 to 7). The stacking contexts (the root, a positioned
  * box of an integer z-index, a box less than opaque) each paint their
  * negative z-index layers after their background, then the flow, then
  * their positioned boxes and their layers of z-index 0 and above, by
@@ -452,31 +453,75 @@ static int layered(const Painter *p, const W_CSSBox *box)
 	return box != p->l->root && (positioned(box) || stackingContext(p, box));
 }
 
-/* a box's background and borders, then what it holds in the flow (the layered boxes in it left to their layers) */
-static void paintFlow(Painter *p, const W_CSSBox *box, int background)
+/* the floats a box holds: among its blocks, or met in its lines */
+static const W_CSSBox *floatAt(const W_CSSBox *box, int i)
 {
-	double x0 = box->absX, y0 = box->absY;
-	double x1 = x0 + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width + box->padding[W_CSSRight]
-	    + box->border[W_CSSRight];
-	double y1 = y0 + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height + box->padding[W_CSSBottom]
-	    + box->border[W_CSSBottom];
-	double cx = x0 + box->border[W_CSSLeft] + box->padding[W_CSSLeft], cy = y0 + box->border[W_CSSTop]
-	    + box->padding[W_CSSTop];
+	if (i < box->floatCount)
+		return box->floats[i];
+	i -= box->floatCount;
+	return box->inlines && i < box->inlines->anchorCount && box->inlines->anchorBox[i]->floating
+	    ? box->inlines->anchorBox[i] : NULL;
+}
 
+static int floatSlots(const W_CSSBox *box)
+{
+	return box->floatCount + (box->inlines ? box->inlines->anchorCount : 0);
+}
+
+/* the backgrounds and borders of a box (when background) and of the blocks in its flow */
+static void paintBlocks(Painter *p, const W_CSSBox *box, int background)
+{
 	if (background && box->node && visible(box->style)) {
 		static const int all[4] = { 1, 1, 1, 1 };
+		double x0 = box->absX, y0 = box->absY;
+		double x1 = x0 + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width
+		    + box->padding[W_CSSRight] + box->border[W_CSSRight];
+		double y1 = y0 + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height
+		    + box->padding[W_CSSBottom] + box->border[W_CSSBottom];
 
 		if (box != p->l->canvas)
 			paintBackground(p, box->style, x0, y0, x1, y1, box->border, box->padding);
 		paintBorders(p, box->style, x0, y0, x1, y1, box->border, all);
 	}
-	if (box->inlines)
-		paintInline(p, box, cx, cy);
 	for (const W_CSSBox *child = box->first; child; child = child->next)
 		if (!layered(p, child))
-			paintFlow(p, child, 1);
+			paintBlocks(p, child, 1);
+}
+
+/* the floats in a box's flow, each painted whole */
+static void paintFloats(Painter *p, const W_CSSBox *box)
+{
+	for (int i = 0; i < floatSlots(box); i++) {
+		const W_CSSBox *f = floatAt(box, i);
+
+		if (f && !layered(p, f))
+			paintFlow(p, f, 1);
+	}
+	for (const W_CSSBox *child = box->first; child; child = child->next)
+		if (!layered(p, child))
+			paintFloats(p, child);
+}
+
+/* the lines in a box's flow: their inline boxes, text and atomic inlines; the markers */
+static void paintLines(Painter *p, const W_CSSBox *box)
+{
+	if (box->inlines)
+		paintInline(p, box, box->absX + box->border[W_CSSLeft] + box->padding[W_CSSLeft],
+			    box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop]);
+	for (const W_CSSBox *child = box->first; child; child = child->next)
+		if (!layered(p, child))
+			paintLines(p, child);
 	if (box->marker)
 		paintFlow(p, box->marker, 1);
+}
+
+/* a box and what it holds in the flow, the layered boxes in it left to their layers: the blocks' backgrounds, then
+ * the floats, then the lines (CSS 2.1, appendix E, 4 to 7) */
+static void paintFlow(Painter *p, const W_CSSBox *box, int background)
+{
+	paintBlocks(p, box, background);
+	paintFloats(p, box);
+	paintLines(p, box);
 }
 
 /* the layers of a stacking context: the layered boxes in it, not those inside the stacking contexts among them */
@@ -511,6 +556,8 @@ static void collectLayers(const Painter *p, const W_CSSBox *box, Layers *s)
 		collectLayer(p, child, s);
 	for (int i = 0; i < box->outOfFlowCount; i++)
 		collectLayer(p, box->outOfFlow[i], s);
+	for (int i = 0; i < box->floatCount; i++)
+		collectLayer(p, box->floats[i], s);
 	if (box->inlines) {
 		for (int i = 0; i < box->inlines->atomicCount; i++)
 			collectLayer(p, box->inlines->atomics[i], s);
