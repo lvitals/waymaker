@@ -29,7 +29,9 @@ typedef struct {
 	double viewportWidth, viewportHeight;	/* vw, vh; the small, large and dynamic viewports the same */
 	double containerWidth, containerHeight;	/* cqw, cqh: the nearest container's (the viewport's: none) */
 	int vertical;			/* a vertical writing mode: vi and cqi are vertical */
-	int siblingIndex, siblingCount;	/* sibling-index(), sibling-count(); 0: no element */
+	/* the element, for sibling-index() and sibling-count() (counted only when a value uses them: they walk its
+	 * siblings); NULL none */
+	const struct W_DomNode *element;
 	double percentBasis;		/* > 0: a percentage is this many px at 100% (font-size, line-height) */
 	int colors;			/* idents, hashes and color functions are colors (the grammar takes <color>) */
 } W_CSSComputeContext;

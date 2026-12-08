@@ -432,6 +432,8 @@ static void paintBox(Painter *p, const W_CSSBox *box, double ox, double oy)
 		paintInline(p, box, cx, cy);
 	for (const W_CSSBox *child = box->first; child; child = child->next)
 		paintBox(p, child, cx, cy);
+	if (box->marker)
+		paintBox(p, box->marker, cx, cy);
 	if (group)
 		W_DocEndGroup(p->device);
 }

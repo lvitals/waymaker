@@ -12,6 +12,7 @@
  */
 #include "csscascadeP.h"
 #include "csscomputeP.h"
+#include "csscounterP.h"
 #include "htmlstyleP.h"
 
 #include <WINGs/WUtil.h>
@@ -337,6 +338,10 @@ W_CSSCascade *W_NewCSSCascade(const W_CSSCascadeOptions *options)
 	c->initial = wmalloc(sizeof(W_CSSValueList) * (size_t)W_CSSPropertyCount);
 	c->initialComputed = wmalloc(sizeof(W_CSSValueList) * (size_t)W_CSSPropertyCount);
 	c->initialRead = wmalloc((size_t)W_CSSPropertyCount);
+	/* the predefined counter styles: "as if" in the user agent sheet (Counter Styles 3, 6, 7) */
+	W_CSSCascadeAddText(c, W_CSSOriginUserAgent, W_CSSCounterStyleSheet, NULL);
+	/* and what markers are (Lists 3, 3.1) */
+	W_CSSCascadeAddText(c, W_CSSOriginUserAgent, W_CSSListsStyleSheet, NULL);
 	return c;
 }
 
@@ -2338,21 +2343,6 @@ static double borderWidth(const W_CSSComputeContext *x, const W_CSSValueList *v,
 	return px * resolution >= 1 ? floor(px * resolution) / resolution : 1 / resolution;
 }
 
-/* the element's place among its siblings, and their count, for sibling-index() and sibling-count() */
-static void siblings(const W_DomNode *element, int *index, int *count)
-{
-	*index = *count = 0;
-	if (element == NULL || element->parent == NULL)
-		return;
-	for (const W_DomNode *n = element->parent->first; n; n = n->next) {
-		if (n->type != W_DomElement)
-			continue;
-		(*count)++;
-		if (n == element)
-			*index = *count;
-	}
-}
-
 /* which properties take a <color>: 0 not known yet, 1 no, 2 yes */
 static char *takesColor;
 
@@ -2442,7 +2432,7 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 
 		x.vertical = mode && strncmp(mode, "vertical", 8) == 0;
 	}
-	siblings(style->element, &x.siblingIndex, &x.siblingCount);
+	x.element = style->element;
 
 	/* font-size first, against the parent's (the root's rem against medium) */
 	if (parent)

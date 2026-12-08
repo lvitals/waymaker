@@ -82,6 +82,8 @@ tests/test_cssproperties
 tools/gencssdefinitions
 tests/test_csscascade
 tests/test_linebreak
+tests/test_csscounter
 tests/test_csslayout
 tools/genuastyle
 tools/genlinebreak
+tools/gencounterstyles

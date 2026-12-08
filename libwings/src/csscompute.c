@@ -8,6 +8,7 @@
 #include "csscomputeP.h"
 #include "csscolorP.h"
 #include "cssgrammarP.h"
+#include "domP.h"
 
 #include <WINGs/WUtil.h>
 
@@ -400,7 +401,18 @@ static int evalFunction(const W_CSSComputeContext *x, const W_CSSValue *f, Sum *
 	if (depth > MAX_DEPTH)
 		return 0;
 	if (sameName(name, "sibling-index") || sameName(name, "sibling-count")) {
-		int n = sameName(name, "sibling-index") ? x->siblingIndex : x->siblingCount;
+		int index = 0, count = 0;
+		int n;
+
+		/* the element's place among its sibling elements, and their count */
+		if (x->element && x->element->parent)
+			for (const W_DomNode *s = x->element->parent->first; s; s = s->next)
+				if (s->type == W_DomElement) {
+					count++;
+					if (s == x->element)
+						index = count;
+				}
+		n = sameName(name, "sibling-index") ? index : count;
 
 		if (n <= 0)
 			return 0;

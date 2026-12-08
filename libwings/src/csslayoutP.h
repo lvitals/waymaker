@@ -64,6 +64,11 @@ int W_CSSLayoutBorderBox(const W_CSSLayout *layout, const W_DomNode *element, W_
 /* the line boxes of the block container an element generates: how many, and the rect of one */
 int W_CSSLayoutLineCount(const W_CSSLayout *layout, const W_DomNode *element);
 int W_CSSLayoutLine(const W_CSSLayout *layout, const W_DomNode *element, int line, W_CSSRect *rect);
+/* ... the characters on one (UTF-8, white space processed, an atomic inline U+FFFC) into text (size bytes); 0 when
+ * there is no such line */
+int W_CSSLayoutLineText(const W_CSSLayout *layout, const W_DomNode *element, int line, char *text, size_t size);
+/* the outside marker of a list item: its border box and its text; 0 when it has none */
+int W_CSSLayoutMarker(const W_CSSLayout *layout, const W_DomNode *element, W_CSSRect *box, char *text, size_t size);
 
 /* ---- Installed fonts (cssfont.c) ---- */
 
@@ -165,8 +170,13 @@ struct W_CSSBox {
 	double width, height;		/* the content box */
 	double margin[4], border[4], padding[4];
 	W_CSSInline *inlines;		/* the inline content of a block container whose children are inline; NULL none */
+	W_CSSBox *marker;		/* a list item's marker outside it (Lists 3, 3.2): its box, in this one's content box */
 	double baseline;		/* an atomic inline's, from its margin box top */
 };
+
+typedef struct W_CSSCounter W_CSSCounter;
+typedef struct W_CSSGenerated W_CSSGenerated;
+typedef struct W_CSSCounterName W_CSSCounterName;
 
 struct W_CSSLayout {
 	W_CSSCascade *cascade;
@@ -178,12 +188,48 @@ struct W_CSSLayout {
 	W_CSSInlineBox **inlineBoxes;	/* every inline box, freed with the layout */
 	int inlineBoxCount, inlineBoxCapacity;
 	int depth;			/* while the boxes are built: how deep the element is */
+	/* the styles of the elements and pseudo-elements that make boxes, their counters and generated texts
+	 * (cssgenerated.c) */
+	W_CSSGenerated *generated;
+	int generatedCount, generatedCapacity;
+	int *generatedSlots;
+	size_t generatedSlotCount;
+	W_CSSCounter *counters;		/* every counter made */
+	int counterCount, counterCapacity;
+	int *scope;			/* those in scope, the innermost of a name last (Lists 3, 4.4) */
+	int scopeCount, scopeCapacity;
+	W_CSSCounterName *counterNames;	/* ... the innermost of each name, by name */
+	size_t counterNameSlots;
+	int counterNameCount;
+	unsigned long counterElement;	/* how many elements have applied their counters */
 	double width, height;
 };
 
 /* the inline formatting context of a container: its lines laid out at its content width, the first at top (cssinline.c) */
 void W_CSSLayoutInline(W_CSSLayout *layout, W_CSSBox *container, double top);
 void W_CSSFreeInline(W_CSSInline *inlines);
+/* ---- Counters and generated content (cssgenerated.c) ---- */
+
+/* the style kept for an element or pseudo-element, NULL none; keeping one */
+W_CSSStyle *W_CSSKeptStyle(const W_CSSLayout *layout, const W_DomNode *node, W_CSSPseudoElement pseudo);
+void W_CSSKeepStyle(W_CSSLayout *layout, const W_DomNode *node, W_CSSPseudoElement pseudo, W_CSSStyle *style);
+/* an element's or pseudo-element's counter-reset, counter-increment and counter-set, depth how deep it is;
+ * listItem: it is a list item, which increments list-item */
+void W_CSSApplyCounters(W_CSSLayout *layout, const W_CSSStyle *style, int depth, int listItem);
+/* the end of the children of an element depth deep: the counters they made leave the scope */
+void W_CSSEndCounterScopes(W_CSSLayout *layout, int depth);
+/* whether a content value makes content (not normal or none) */
+int W_CSSHasContent(const W_CSSStyle *style);
+/* the text of a pseudo-element's content, or of a list item's marker, recorded as it is now */
+void W_CSSRecordContent(W_CSSLayout *layout, const W_DomNode *node, W_CSSPseudoElement pseudo, const W_CSSStyle *style,
+			int depth);
+void W_CSSRecordMarker(W_CSSLayout *layout, const W_DomNode *node, const W_CSSStyle *marker, int depth);
+/* every counter's value known: the texts written */
+void W_CSSResolveGenerated(W_CSSLayout *layout);
+/* the text recorded for a pseudo-element of an element; NULL none */
+const char *W_CSSGeneratedText(const W_CSSLayout *layout, const W_DomNode *node, W_CSSPseudoElement pseudo);
+void W_CSSFreeGenerated(W_CSSLayout *layout);
+
 /* an atomic inline laid out at the width it would take (csslayout.c), available the room it has */
 void W_CSSLayoutAtomic(W_CSSLayout *layout, W_CSSBox *box, double available, double containingWidth);
 /* the widths an atomic inline's content takes: unbreakable (min) and on one line (max) */
@@ -207,7 +253,8 @@ typedef enum {
 	W_CSSP_OverflowWrap, W_CSSP_Direction, W_CSSP_Visibility, W_CSSP_Opacity, W_CSSP_OverflowX,
 	W_CSSP_OverflowY, W_CSSP_TextDecorationLine, W_CSSP_TextDecorationColor, W_CSSP_TextDecorationStyle,
 	W_CSSP_TextDecorationThickness, W_CSSP_TextUnderlineOffset, W_CSSP_Content, W_CSSP_Float,
-	W_CSSP_Position, W_CSSP_FontFamily, W_CSSP_FontWeight, W_CSSP_FontStyle,
+	W_CSSP_Position, W_CSSP_FontFamily, W_CSSP_FontWeight, W_CSSP_FontStyle, W_CSSP_CounterReset,
+	W_CSSP_CounterIncrement, W_CSSP_CounterSet, W_CSSP_ListStyleType, W_CSSP_ListStylePosition,
 	W_CSSP_Count
 } W_CSSLayoutProperty;
 

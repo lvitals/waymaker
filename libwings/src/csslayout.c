@@ -28,11 +28,13 @@
  */
 #include "csslayoutP.h"
 #include "csscomputeP.h"
+#include "csscounterP.h"
 #include "linebreakP.h"
 
 #include <WINGs/WUtil.h>
 
 #include <float.h>
+#include <limits.h>
 #include <math.h>
 #include <string.h>
 #include <strings.h>
@@ -61,7 +63,8 @@ static const char propertyNames[W_CSSP_Count][32] = {
 	"overflow-wrap", "direction", "visibility", "opacity", "overflow-x",
 	"overflow-y", "text-decoration-line", "text-decoration-color", "text-decoration-style",
 	"text-decoration-thickness", "text-underline-offset", "content", "float",
-	"position", "font-family", "font-weight", "font-style",
+	"position", "font-family", "font-weight", "font-style", "counter-reset", "counter-increment", "counter-set",
+	"list-style-type", "list-style-position",
 };
 
 static int propertyIndex[W_CSSP_Count];
@@ -265,10 +268,17 @@ static W_CSSStyle *keepStyle(W_CSSLayout *l, W_CSSStyle *style)
 	return style;
 }
 
+/* an element's or pseudo-element's style: the one computed before the boxes, or computed now */
 static W_CSSStyle *styleFor(W_CSSLayout *l, const W_DomNode *element, const W_CSSStyle *parent,
 			    W_CSSPseudoElement pseudo)
 {
-	return keepStyle(l, W_CSSComputeStyle(l->cascade, element, parent, pseudo));
+	W_CSSStyle *style = W_CSSKeptStyle(l, element, pseudo);
+
+	if (style == NULL) {
+		style = keepStyle(l, W_CSSComputeStyle(l->cascade, element, parent, pseudo));
+		W_CSSKeepStyle(l, element, pseudo, style);
+	}
+	return style;
 }
 
 static W_CSSBox *newBox(const W_DomNode *node, const W_CSSStyle *style)
@@ -303,6 +313,7 @@ static void freeBox(W_CSSBox *box)
 				freeBox(box->inlines->atomics[i]);
 			W_CSSFreeInline(box->inlines);
 		}
+		freeBox(box->marker);
 		wfree(box);
 		box = next;
 	}
@@ -593,31 +604,116 @@ static void addBlockChild(Builder *g, W_CSSBox *child)
 	}
 }
 
-/* the text a string content gives (::before, ::after); NULL when its content makes no text */
-static char *contentText(const W_CSSStyle *style)
+/* ------------------------------------------------------------------ */
+/* Styles, counters and generated content, before the boxes           */
+/* ------------------------------------------------------------------ */
+
+static int rendersChildren(const W_DomNode *element);
+
+static int isListItem(const W_CSSStyle *style)
 {
-	const W_CSSValueList *v = W_CSSLayoutValue(style, W_CSSP_Content);
-	char *text = NULL;
-	size_t length = 0;
-	int strings = 0;
+	return hasIdent(W_CSSLayoutValue(style, W_CSSP_Display), "list-item");
+}
 
-	for (int i = 0; i < v->count; i++) {
-		const W_CSSValue *one = &v->items[i];
+static void generateChildren(W_CSSLayout *l, const W_DomNode *element, const W_CSSStyle *style, int depth);
 
-		if (one->type == W_CSSWhitespace)
-			continue;
-		if (one->type != W_CSSString)
-			break;
-		text = wrealloc(text, length + strlen(one->text) + 1);
-		strcpy(text + length, one->text);
-		length += strlen(one->text);
-		strings++;
+/* ::before or ::after: a pseudo-element that makes no box changes no counter (Lists 3, 4.5) */
+static void generatePseudo(W_CSSLayout *l, const W_DomNode *element, const W_CSSStyle *style, W_CSSPseudoElement which,
+			   int depth)
+{
+	W_CSSStyle *pseudo = styleFor(l, element, style, which);
+
+	if (!W_CSSHasContent(pseudo) || displayOf(pseudo).kind == DisplayNone)
+		return;
+	W_CSSApplyCounters(l, pseudo, depth + 1, 0);
+	W_CSSRecordContent(l, element, which, pseudo, depth + 1);
+}
+
+/*
+ * An element that makes a box, depth deep, and what is in it, walked as
+ * the boxes will be built (buildElement): its counters, then its
+ * marker's, ::before's, its children's and ::after's, in tree order
+ */
+static void generate(W_CSSLayout *l, const W_DomNode *element, const W_CSSStyle *style, int depth)
+{
+	Display d = displayOf(style);
+
+	W_CSSApplyCounters(l, style, depth, isListItem(style));
+	if (d.kind == DisplayContents) {
+		generateChildren(l, element, style, depth);
+		return;
 	}
-	if (strings == 0) {
-		wfree(text);
-		return NULL;
+	/* an image (its text alternative) and a line break hold nothing more */
+	if (W_DomIsHTML(element, "img") || (d.kind == DisplayInline && W_DomIsHTML(element, "br")))
+		return;
+	if (d.kind != DisplayInline && isListItem(style)) {
+		W_CSSStyle *marker = styleFor(l, element, style, W_CSSPseudoMarker);
+		const W_CSSValue *content = onlyValue(W_CSSLayoutValue(marker, W_CSSP_Content));
+
+		if (!(content && content->type == W_CSSIdent && strcasecmp(content->text, "none") == 0)) {
+			W_CSSApplyCounters(l, marker, depth + 1, 0);
+			W_CSSRecordMarker(l, element, marker, depth + 1);
+		}
 	}
-	return text;
+	generateChildren(l, element, style, depth);
+}
+
+static void generateChildren(W_CSSLayout *l, const W_DomNode *element, const W_CSSStyle *style, int depth)
+{
+	if (!rendersChildren(element))
+		return;
+	generatePseudo(l, element, style, W_CSSPseudoBefore, depth);
+	/* deeper, elements make no boxes: their text goes into the box around (flattenText) */
+	if (depth < MAX_BOX_DEPTH)
+		for (const W_DomNode *n = element->first; n; n = n->next) {
+			W_CSSStyle *child;
+
+			if (n->type != W_DomElement)
+				continue;
+			child = styleFor(l, n, style, W_CSSNoPseudoElement);
+			if (displayOf(child).kind == DisplayNone)
+				continue;
+			generate(l, n, child, depth + 1);
+			W_CSSEndCounterScopes(l, depth + 1);
+		}
+	generatePseudo(l, element, style, W_CSSPseudoAfter, depth);
+}
+
+
+/* an inline box of an element (or of a pseudo-element, its text given) into the container being built */
+static void buildInline(Builder *g, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText,
+			W_CSSInlineBox *owner)
+{
+	W_CSSInlineBox *box;
+
+	currentOwner(g);
+	box = newInlineBox(g->l, node, style, g->depth > 0 ? g->open[g->depth - 1] : g->inl.root);
+	if (g->depth == W_CSS_MAX_NESTING) {
+		/* deeper than any document: the content goes into the box around */
+		if (pseudoText)
+			addText(&g->inl, pseudoText, strlen(pseudoText), style, owner);
+		else
+			buildChildren(g, node, style, owner);
+		return;
+	}
+	addEdge(&g->inl, box, 1);
+	g->open[g->depth++] = box;
+	if (pseudoText)
+		addText(&g->inl, pseudoText, strlen(pseudoText), style, box);
+	else if (W_DomIsHTML(node, "br"))
+		/* a line break: a preserved segment break (HTML Standard, 15.3.1) */
+		addChar(&g->inl, LINE_FEED, W_CSS_CHAR_FORCED, box), g->inl.spaceBefore = 1;
+	else if (W_DomIsHTML(node, "img")) {
+		/* an image not drawn yet: its text alternative */
+		const char *alt = W_DomAttributeValue(node, "alt");
+
+		if (alt)
+			addText(&g->inl, alt, strlen(alt), style, box);
+	} else
+		buildChildren(g, node, style, box);
+	/* the box may have been cut by a block since: close the part open now */
+	addEdge(&g->inl, g->open[g->depth - 1], 0);
+	g->depth--;
 }
 
 /* an element's box (or a pseudo-element's, its text given) into the container being built */
@@ -636,36 +732,7 @@ static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *st
 		return;
 	}
 	if (d.kind == DisplayInline) {
-		W_CSSInlineBox *box;
-
-		currentOwner(g);
-		box = newInlineBox(g->l, node, style, g->depth > 0 ? g->open[g->depth - 1] : g->inl.root);
-		if (g->depth == W_CSS_MAX_NESTING) {
-			/* deeper than any document: the content goes into the box around */
-			if (pseudoText)
-				addText(&g->inl, pseudoText, strlen(pseudoText), style, owner);
-			else
-				buildChildren(g, node, style, owner);
-			return;
-		}
-		addEdge(&g->inl, box, 1);
-		g->open[g->depth++] = box;
-		if (pseudoText)
-			addText(&g->inl, pseudoText, strlen(pseudoText), style, box);
-		else if (W_DomIsHTML(node, "br"))
-			/* a line break: a preserved segment break (HTML Standard, 15.3.1) */
-			addChar(&g->inl, LINE_FEED, W_CSS_CHAR_FORCED, box), g->inl.spaceBefore = 1;
-		else if (W_DomIsHTML(node, "img")) {
-			/* an image not drawn yet: its text alternative */
-			const char *alt = W_DomAttributeValue(node, "alt");
-
-			if (alt)
-				addText(&g->inl, alt, strlen(alt), style, box);
-		} else
-			buildChildren(g, node, style, box);
-		/* the box may have been cut by a block since: close the part open now */
-		addEdge(&g->inl, g->open[g->depth - 1], 0);
-		g->depth--;
+		buildInline(g, node, style, pseudoText, owner);
 		return;
 	}
 	{
@@ -697,15 +764,44 @@ static int rendersChildren(const W_DomNode *element)
 	return element->ns != W_DomNamespaceSVG;
 }
 
+/* ::before or ::after of an element: a box of the text its content made, if any */
 static void buildPseudo(Builder *g, const W_DomNode *element, const W_CSSStyle *style, W_CSSPseudoElement which,
 			W_CSSInlineBox *owner)
 {
-	W_CSSStyle *pseudo = styleFor(g->l, element, style, which);
-	char *text = contentText(pseudo);
+	const char *text = W_CSSGeneratedText(g->l, element, which);
 
-	if (text) {
-		buildElement(g, element, pseudo, text, owner);
-		wfree(text);
+	if (text)
+		buildElement(g, element, styleFor(g->l, element, style, which), text, owner);
+}
+
+/*
+ * A list item's ::marker (Lists 3, 3), of the text it made. Inside, an
+ * inline box before the item's other content; outside, a box of its own
+ * beside the item, placed once the item is laid out (placeMarker).
+ */
+static void buildMarker(Builder *g, const W_DomNode *element, const W_CSSStyle *style)
+{
+	W_CSSLayout *l = g->l;
+	const char *text = W_CSSGeneratedText(l, element, W_CSSPseudoMarker);
+	W_CSSStyle *marker;
+	const char *position;
+
+	if (text == NULL)
+		return;
+	marker = styleFor(l, element, style, W_CSSPseudoMarker);
+	position = W_CSSLayoutIdent(marker, W_CSSP_ListStylePosition);
+	if (position && strcasecmp(position, "inside") == 0)
+		/* display does not apply to a marker: it is inline */
+		buildInline(g, element, marker, text, NULL);
+	else {
+		W_CSSBox *box = newBox(element, marker);
+		InlineBuilder b;
+
+		box->formattingRoot = 1;
+		startInline(l, &b, marker);
+		addText(&b, text, strlen(text), marker, b.root);
+		box->inlines = finishInline(&b, 0);
+		g->container->marker = box;
 	}
 }
 
@@ -749,8 +845,11 @@ static void buildChildren(Builder *g, const W_DomNode *element, const W_CSSStyle
 		} else if (n->type == W_DomElement && g->l->depth >= MAX_BOX_DEPTH)
 			flattenText(g, n, style);
 		else if (n->type == W_DomElement) {
+			W_CSSStyle *childStyle;
+
 			g->l->depth++;
-			buildElement(g, n, styleFor(g->l, n, style, W_CSSNoPseudoElement), NULL, owner);
+			childStyle = styleFor(g->l, n, style, W_CSSNoPseudoElement);
+			buildElement(g, n, childStyle, NULL, owner);
 			g->l->depth--;
 		}
 	}
@@ -776,6 +875,8 @@ static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSSt
 		}
 		return g.container;
 	}
+	if (isListItem(style))
+		buildMarker(&g, node, style);
 	buildChildren(&g, node, style, NULL);
 	if (g.haveInline) {
 		W_CSSInline *in = finishInline(&g.inl, 0);
@@ -1001,6 +1102,46 @@ static int isRoot(const W_CSSBox *box, const W_CSSLayout *l)
 	return box == l->root;
 }
 
+/* the baseline of the first line box in a box (its own, or its first child's that has one), from the top of the
+ * content box offset is; 0 when it has none */
+static int firstBaseline(const W_CSSBox *box, double offset, double *baseline)
+{
+	if (box->inlines && box->inlines->lineCount > 0) {
+		*baseline = offset + box->inlines->lines[0].top + box->inlines->lines[0].baseline;
+		return 1;
+	}
+	for (const W_CSSBox *child = box->first; child; child = child->next)
+		if (firstBaseline(child, offset + child->y + child->border[W_CSSTop] + child->padding[W_CSSTop], baseline))
+			return 1;
+	return 0;
+}
+
+/*
+ * An outside marker (Lists 3, 3.2) at the width its text takes, its
+ * baseline on the item's first line (at the item's top when it has
+ * none), its end against the item's border box on the side lines start.
+ */
+static void placeMarker(W_CSSLayout *l, W_CSSBox *box)
+{
+	W_CSSBox *m = box->marker;
+	const char *direction = W_CSSLayoutIdent(box->style, W_CSSP_Direction);
+	double baseline, marginWidth;
+
+	if (m == NULL)
+		return;
+	W_CSSLayoutAtomic(l, m, DBL_MAX, box->width);
+	marginWidth = m->margin[W_CSSLeft] + m->border[W_CSSLeft] + m->padding[W_CSSLeft] + m->width
+	    + m->padding[W_CSSRight] + m->border[W_CSSRight] + m->margin[W_CSSRight];
+	if (firstBaseline(box, 0, &baseline))
+		m->y = baseline - m->baseline + m->margin[W_CSSTop];
+	else
+		m->y = m->margin[W_CSSTop];
+	if (direction && strcasecmp(direction, "rtl") == 0)
+		m->x = box->width + box->padding[W_CSSRight] + box->border[W_CSSRight] + m->margin[W_CSSLeft];
+	else
+		m->x = -(box->padding[W_CSSLeft] + box->border[W_CSSLeft]) - marginWidth + m->margin[W_CSSLeft];
+}
+
 static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cbHeight, double cursor, Strut *strut,
 			double *resolvedAbove);
 
@@ -1108,6 +1249,7 @@ static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cb
 				strut->inherited = inherited;
 				strutAdd(strut, box->margin[W_CSSBottom]);
 				box->y = cursor;
+				placeMarker(l, box);
 				return;
 			}
 			/* nothing inside, but a height or a bottom edge: the margins go above the box */
@@ -1133,6 +1275,7 @@ static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cb
 	*strut = inner;
 	strut->inherited = 0;
 	strutAdd(strut, box->margin[W_CSSBottom]);
+	placeMarker(l, box);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1238,6 +1381,7 @@ void W_CSSLayoutAtomic(W_CSSLayout *l, W_CSSBox *box, double available, double c
 			box->baseline = box->margin[W_CSSTop] + box->border[W_CSSTop] + box->padding[W_CSSTop]
 			    + box->height + box->padding[W_CSSBottom] + box->border[W_CSSBottom] + box->margin[W_CSSBottom];
 	}
+	placeMarker(l, box);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1279,6 +1423,9 @@ W_CSSLayout *W_CSSLayoutDocument(W_CSSCascade *cascade, const W_DomNode *documen
 
 			/* the root is always a block container (Display 3, 2.7) */
 			d.kind = DisplayBlock;
+			/* the styles, counters and generated texts first: a counter's start may depend on what follows */
+			generate(l, rootNode, style, 0);
+			W_CSSResolveGenerated(l);
 			l->root = buildBlock(l, rootNode, style, d);
 			memset(&strut, 0, sizeof(strut));
 			layoutBlock(l, l->root, options->viewportWidth, options->viewportHeight, 0, &strut, &resolved);
@@ -1312,6 +1459,7 @@ void W_FreeCSSLayout(W_CSSLayout *l)
 	if (l == NULL)
 		return;
 	freeBox(l->root);
+	W_CSSFreeGenerated(l);
 	for (int i = 0; i < l->inlineBoxCount; i++)
 		wfree(l->inlineBoxes[i]);
 	wfree(l->inlineBoxes);
@@ -1398,5 +1546,71 @@ int W_CSSLayoutLine(const W_CSSLayout *l, const W_DomNode *element, int line, W_
 	rect->y = y + box->y + box->border[W_CSSTop] + box->padding[W_CSSTop] + ln->top;
 	rect->width = ln->width;
 	rect->height = ln->height;
+	return 1;
+}
+
+/* the characters from start to end of an inline formatting context, UTF-8, into text (size bytes) */
+static void inlineText(const W_CSSInline *in, int start, int end, char *text, size_t size)
+{
+	size_t n = 0;
+
+	for (int i = start; i < end; i++) {
+		unsigned c = in->text[i];
+		char u[4];
+		size_t k;
+
+		if (c < 0x80)
+			u[0] = (char)c, k = 1;
+		else if (c < 0x800)
+			u[0] = (char)(0xC0 | c >> 6), u[1] = (char)(0x80 | (c & 0x3F)), k = 2;
+		else if (c < 0x10000)
+			u[0] = (char)(0xE0 | c >> 12), u[1] = (char)(0x80 | (c >> 6 & 0x3F)), u[2] = (char)(0x80 | (c & 0x3F)), k = 3;
+		else
+			u[0] = (char)(0xF0 | c >> 18), u[1] = (char)(0x80 | (c >> 12 & 0x3F)),
+			u[2] = (char)(0x80 | (c >> 6 & 0x3F)), u[3] = (char)(0x80 | (c & 0x3F)), k = 4;
+		if (n + k >= size)
+			break;
+		memcpy(text + n, u, k);
+		n += k;
+	}
+	if (size > 0)
+		text[n] = 0;
+}
+
+int W_CSSLayoutLineText(const W_CSSLayout *l, const W_DomNode *element, int line, char *text, size_t size)
+{
+	double x, y;
+	const W_CSSBox *box = findBox(l->root, element, 0, 0, &x, &y);
+	const W_CSSLine *ln;
+	int start, end;
+
+	if (box == NULL || box->inlines == NULL || line < 0 || line >= box->inlines->lineCount)
+		return 0;
+	ln = &box->inlines->lines[line];
+	/* from its first run to the start of the next line's */
+	start = ln->runCount > 0 ? box->inlines->runs[ln->firstRun].start : 0;
+	end = line + 1 < box->inlines->lineCount && box->inlines->lines[line + 1].runCount > 0
+	    ? box->inlines->runs[box->inlines->lines[line + 1].firstRun].start : box->inlines->length;
+	if (ln->runCount == 0)
+		start = end;
+	inlineText(box->inlines, start, end, text, size);
+	return 1;
+}
+
+int W_CSSLayoutMarker(const W_CSSLayout *l, const W_DomNode *element, W_CSSRect *rect, char *text, size_t size)
+{
+	double x, y;
+	const W_CSSBox *box = findBox(l->root, element, 0, 0, &x, &y);
+	const W_CSSBox *m;
+
+	if (box == NULL || (m = box->marker) == NULL)
+		return 0;
+	rect->x = x + box->x + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + m->x;
+	rect->y = y + box->y + box->border[W_CSSTop] + box->padding[W_CSSTop] + m->y;
+	rect->width = m->border[W_CSSLeft] + m->padding[W_CSSLeft] + m->width + m->padding[W_CSSRight]
+	    + m->border[W_CSSRight];
+	rect->height = m->border[W_CSSTop] + m->padding[W_CSSTop] + m->height + m->padding[W_CSSBottom]
+	    + m->border[W_CSSBottom];
+	inlineText(m->inlines, 0, m->inlines ? m->inlines->length : 0, text, size);
 	return 1;
 }

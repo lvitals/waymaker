@@ -327,6 +327,123 @@ static void testPaint(void)
 }
 
 /* hostile documents: very deep, very long */
+/* an outside marker's text, "" when there is none */
+static const char *markerOf(Page *page, const char *id, W_CSSRect *rect)
+{
+	static char text[256];
+	W_CSSRect r;
+	const W_DomNode *e = byId(page->document, id);
+
+	text[0] = 0;
+	if (e == NULL || !W_CSSLayoutMarker(page->layout, e, rect ? rect : &r, text, sizeof(text)))
+		text[0] = 0;
+	return text;
+}
+
+static const char *lineText(Page *page, const char *id, int line)
+{
+	static char text[256];
+	const W_DomNode *e = byId(page->document, id);
+
+	text[0] = 0;
+	if (e == NULL || !W_CSSLayoutLineText(page->layout, e, line, text, sizeof(text)))
+		strcpy(text, "(no line)");
+	return text;
+}
+
+static void testLists(void)
+{
+	Page *page = open("<ol><li id=a>one<li id=b>two<li id=c value=10>ten<li id=d>eleven<li id=e style='list-style: none'>"
+			  "none<li id=empty></ol>"
+			  "<ol reversed><li id=r3>x<li id=r2>x<li id=r1>x</ol>"
+			  "<ol reversed start=5><li id=s5>x<li id=s4>x</ol>"
+			  "<ol type=i start=4><li id=iv>x</ol>"
+			  "<ul><li id=disc>x<ul><li id=circle>x<ul><li id=square>x</ul></ul></ul>"
+			  "<ul style='list-style-position: inside'><li id=inside>x</ul>"
+			  "<ul style=\"list-style-type: '-> '\"><li id=string>x</ul>"
+			  "<ul style='direction: rtl'><li id=rtl>x</ul>"
+			  "<details><summary id=summary>more</summary></details>");
+	W_CSSRect m, li, line;
+
+	CHECK_STR(markerOf(page, "a", &m), "1. ");
+	li = boxOf(page, "a");
+	line = lineOf(page, "a", 0);
+	/* beside the item, its end against the item's border box, on its first line */
+	CHECK_NEAR(m.width, 3 * advance);
+	CHECK_NEAR(m.x + m.width, li.x);
+	CHECK_NEAR(li.x, 8 + 40);
+	CHECK_NEAR(m.y, line.y);
+	CHECK_STR(markerOf(page, "b", NULL), "2. ");
+	CHECK_STR(markerOf(page, "c", NULL), "10. ");
+	CHECK_STR(markerOf(page, "d", NULL), "11. ");
+	CHECK_STR(markerOf(page, "e", NULL), "");
+	/* an item with no line: the marker at its top */
+	CHECK_STR(markerOf(page, "empty", &m), "13. ");
+	CHECK_NEAR(m.y, boxOf(page, "empty").y);
+	/* reversed: from the number of items down (Lists 3, 4.4.2), or from start */
+	CHECK_STR(markerOf(page, "r3", NULL), "3. ");
+	CHECK_STR(markerOf(page, "r2", NULL), "2. ");
+	CHECK_STR(markerOf(page, "r1", NULL), "1. ");
+	CHECK_STR(markerOf(page, "s5", NULL), "5. ");
+	CHECK_STR(markerOf(page, "s4", NULL), "4. ");
+	CHECK_STR(markerOf(page, "iv", NULL), "iv. ");
+	CHECK_STR(markerOf(page, "disc", NULL), "\xE2\x80\xA2 ");
+	CHECK_STR(markerOf(page, "circle", NULL), "\xE2\x97\xA6 ");
+	CHECK_STR(markerOf(page, "square", NULL), "\xE2\x96\xAA ");
+	/* inside: on the line, before the content */
+	CHECK_STR(markerOf(page, "inside", NULL), "");
+	CHECK_STR(lineText(page, "inside", 0), "\xE2\x80\xA2 x");
+	CHECK_STR(markerOf(page, "string", NULL), "-> ");
+	/* right to left: on the right */
+	li = boxOf(page, "rtl");
+	markerOf(page, "rtl", &m);
+	CHECK_NEAR(m.x, li.x + li.width);
+	CHECK_STR(lineText(page, "summary", 0), "\xE2\x96\xB8 more");
+	closePage(page);
+
+	/* ::marker's content */
+	page = open("<style>li::marker { content: '(' counter(list-item) ') ' }</style><ol><li>a<li id=b>b</ol>");
+	CHECK_STR(markerOf(page, "b", NULL), "(2) ");
+	closePage(page);
+}
+
+static void testCounters(void)
+{
+	Page *page = open("<style>body { counter-reset: section } h2 { counter-increment: section }"
+			  "h2::before { content: counter(section, upper-roman) '. ' }"
+			  "ol { list-style: none } li::before { content: counters(list-item, '.') ' ' }"
+			  "p { counter-increment: down -1 } p::before { content: counter(down) }"
+			  "#baz::before { content: counter(example) }</style>"
+			  "<h2 id=h1>A</h2><h2 style='display: none'>hidden</h2><h2 id=h2>B</h2>"
+			  "<ol><li id=l1>a<ol><li id=l11>b<li id=l12>c</ol><li id=l2>d</ol><ol><li id=l3>e</ol>"
+			  "<div style='counter-reset: reversed(down)'><p id=p3>x<p id=p2>x<p id=p1>x</div>"
+			  /* Lists 3, 4.4.1: the value comes from the element before in tree order */
+			  "<ul style='counter-reset: example 0; list-style: none'>"
+			  "<li style='counter-increment: example'>foo<div style='counter-increment: example'>bar</div>"
+			  "<li id=baz>baz</ul>");
+
+	CHECK_STR(lineText(page, "h1", 0), "I. A");
+	/* an element that makes no box changes no counter (4.5) */
+	CHECK_STR(lineText(page, "h2", 0), "II. B");
+	CHECK_STR(lineText(page, "l3", 0), "1 e");
+	CHECK_STR(lineText(page, "l11", 0), "1.1 b");
+	CHECK_STR(lineText(page, "l12", 0), "1.2 c");
+	CHECK_STR(lineText(page, "l2", 0), "2 d");
+	CHECK_STR(lineText(page, "p3", 0), "3x");
+	CHECK_STR(lineText(page, "p1", 0), "1x");
+	CHECK_STR(lineText(page, "baz", 0), "2baz");
+	closePage(page);
+
+	/* a reversed counter's start (4.4.2): increments up make it negative; a set ends the count */
+	page = open("<style>i { counter-increment: up } i::before { content: counter(up) }"
+		    "b { counter-increment: s -1 } b::before { content: counter(s) }</style>"
+		    "<div id=up style='counter-reset: reversed(up)'><i>x</i><i>x</i><i>x</i></div>"
+		    "<div id=set style='counter-reset: reversed(s)'><b>x</b><b style='counter-set: s 10'>x</b><b>x</b></div>");
+	CHECK_STR(lineText(page, "up", 0), "-3x-2x-1x");
+	CHECK_STR(lineText(page, "set", 0), "11x10x9x");
+	closePage(page);
+}
+
 static void testHostile(void)
 {
 	enum { DEPTH = 100000, WORDS = 20000 };
@@ -352,6 +469,24 @@ static void testHostile(void)
 	W_CSSLayoutSize(page->layout, &width, &height);
 	CHECK(height > VIEWPORT_HEIGHT);
 	closePage(page);
+
+	/* counters: siblings each making a reversed counter of its own name, lists nested deeper than boxes are made */
+	{
+		enum { SIBLINGS = 20000, NESTED = 2000 };
+		size_t room = SIBLINGS * 64 + NESTED * 32 + 64;
+		char *doc = wmalloc(room), *d = doc;
+
+		for (int i = 0; i < SIBLINGS; i++)
+			d += sprintf(d, "<i style='counter-reset: reversed(c%d)'></i>", i);
+		for (int i = 0; i < NESTED; i++)
+			d += sprintf(d, "<ol reversed><li>");
+		strcpy(d, "x");
+		page = open(doc);
+		W_CSSLayoutSize(page->layout, &width, &height);
+		CHECK(height >= VIEWPORT_HEIGHT);
+		closePage(page);
+		wfree(doc);
+	}
 	wfree(html);
 }
 
@@ -374,6 +509,8 @@ int main(void)
 	RUN(testInlineBoxes);
 	RUN(testDisplay);
 	RUN(testPaint);
+	RUN(testLists);
+	RUN(testCounters);
 	RUN(testHostile);
 	W_DocCloseFont(mono);
 	return testsDone();

@@ -339,9 +339,21 @@ A layout engine of its own. dillo is the reference for its architecture:
    database's `LineBreakTest.txt` in `tests/data/unicode`). The boxes
    (`src/csslayout.c`): the box tree of Display 3, anonymous block boxes
    around inline content among blocks, a block inside an inline box
-   cutting it, `::before` and `::after` of string content, elements
-   nested deeper than any document their text in the box around (no
-   recursion however deep a hostile file goes); the widths, margins and
+   cutting it, `::before` and `::after` of their content's strings and
+   counters, a list item's `::marker` (inside: an inline box; outside: a
+   box beside its first line), elements nested deeper than any document
+   their text in the box around (no recursion however deep a hostile
+   file goes); before the boxes, one walk in tree order computes the
+   styles and applies the counters of CSS Lists 3 (`src/cssgenerated.c`:
+   scopes as a stack indexed by name, the implicit `list-item`, a
+   reversed counter's start resolved when its scope ends, so no part of
+   the document is walked twice), the texts written by the counter
+   styles of CSS Counter Styles 3 (`src/csscounter.c`: every system,
+   `extends`, ranges, padding, negative signs, fallbacks, `symbols()`,
+   loops ending in decimal; the predefined styles and the rule for
+   `::marker` in `src/csscounterdata.c`, made by `tools/gencounterstyles`
+   from the two specifications, the Chinese longhand and Ethiopic ones
+   as their algorithms); the widths, margins and
    heights of CSS 2.1 (10.3.3, 10.4, 10.6.3, 10.7) with `box-sizing`,
    margins collapsing (8.3.1) carried as a strut until content resolves
    it. The lines (`src/cssinline.c`): white space processed (Text 3, 4),
