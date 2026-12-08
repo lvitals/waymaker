@@ -236,7 +236,16 @@ A layout engine of its own. dillo is the reference for its architecture:
    selectors of CSS Scoping read but matching nothing, as the tree has no
    shadow trees; written back as CSSOM serializes them; measured by the
    Selectors API suite and the selector parsing tests of
-   web-platform-tests in `tests/data/wpt-selectors`), the cascade and
+   web-platform-tests in `tests/data/wpt-selectors`), colors
+   (`src/csscolor.c`: the `<color>` of Color Level 4, which holds those
+   of CSS1, CSS 2.1 and Color 3, and the values of Color 5 that stand
+   alone, `color(--profile ...)`, `device-cmyk()` and `light-dark()`;
+   the legacy syntaxes kept as sRGB, the others in their own space with
+   `none` and out-of-range values as written; written back as Color 4
+   serializes them; turned into the sRGB a device draws with by the
+   conversions of the specification and its gamut mapping in OKLCh,
+   currentcolor and the system colors given by the caller; measured by
+   the color files of css-parsing-tests), the cascade and
    inheritance, giving each node its computed style. The engine covers
    **CSS1**, **CSS 2.1** (and its revision 2.2: generated content,
    positioning, tables, paged media) and the **CSS3** modules (Selectors
@@ -294,6 +303,6 @@ separate, large items after the HTML5 layout.
 | ComicInfo.xml | ComicInfo 2.0 schema | — |
 | PDF | ISO 32000-2 | mupdf `source/pdf`, pdfio, PDFGen |
 | XPS | ECMA-388 | mupdf `source/xps` |
-| HTML5, CSS | HTML Living Standard, CSS1, CSS 2.1/2.2, CSS3 modules (Selectors 4, CSSOM, Nesting, Scoping), RFC 4647 | dillo `dw/`, `src/html.cc`, `src/css*.cc` |
+| HTML5, CSS | HTML Living Standard, CSS1, CSS 2.1/2.2, CSS3 modules (Selectors 4, CSSOM, Nesting, Scoping, Color 4/5), RFC 4647 | dillo `dw/`, `src/html.cc`, `src/css*.cc` |
 | EPUB | EPUB 3.3 (OPF, XHTML, nav) | mupdf `source/html/epub-doc.c` |
 | MOBI | MOBI/PalmDOC (MobileRead wiki) | mupdf `source/html/mobi.c` |
