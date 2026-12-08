@@ -190,7 +190,13 @@ A layout engine of its own. dillo is the reference for its architecture:
    measured by the tree construction tests of web-platform-tests in
    `tests/data/wpt-html-parsing`. XHTML goes through the XML parser.
 2. **Style**: CSS parsed by the CSS Syntax Module Level 3, which reads
-   style sheets of every level, then selectors matched, the cascade and
+   style sheets of every level (`src/csssyntax.c`: the bytes decoded by
+   their BOM, the transport, `@charset` or the referring document; the
+   tokenizer, the parser's entry points and its block contents with
+   nested rules, the An+B microsyntax; every piece keeps where it was in
+   the text, so an editor can write back what the parser dropped;
+   measured by css-parsing-tests in `tests/data/css-parsing-tests`),
+   then selectors matched, the cascade and
    inheritance, giving each node its computed style. The engine covers
    **CSS1**, **CSS 2.1** (and its revision 2.2: generated content,
    positioning, tables, paged media) and the **CSS3** modules (Selectors
