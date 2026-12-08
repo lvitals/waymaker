@@ -77,6 +77,15 @@ void W_CSSCascadeAddText(W_CSSCascade *cascade, W_CSSOrigin origin, const char *
 /* the author style sheets of a document, in tree order: <style> and <link rel="stylesheet"> (by the loader),
  * with their media; base the document's url (may be NULL) */
 void W_CSSCascadeAddDocument(W_CSSCascade *cascade, const W_DomNode *document, const char *base);
+/*
+ * The rendering of HTML (HTML Standard, 15) for document: the user agent
+ * style sheet (the parts its quirks mode, its being HTML or XML, its
+ * encoding call for), the presentational hints, and the rules given in
+ * prose for each HTML element. Before the document's own sheets or after:
+ * each goes to its origin, the hints to the author level under every
+ * author layer, with zero specificity (Cascade 5, 6.1).
+ */
+void W_CSSCascadeAddHTMLStyle(W_CSSCascade *cascade, const W_DomNode *document);
 
 /*
  * The style of an element (pseudo W_CSSNoPseudoElement), or of one of its

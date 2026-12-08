@@ -81,6 +81,8 @@ typedef struct W_DomNode {
 	struct W_DomNode *parent, *first, *last, *previous, *next;
 	struct W_DomNode *content;	/* a template element's contents: a document fragment */
 	W_DomQuirksMode mode;		/* a document's */
+	const char *encoding;		/* a document's character encoding, by the Encoding Standard's name ("ISO-8859-8"), set by
+					 * whoever decoded it; NULL: UTF-8. Not owned (a W_Encoding's name) */
 	int xml;			/* a document's: an XML document, not an HTML one (what is matched case-insensitively in
 					 * HTML is not in it) */
 } W_DomNode;

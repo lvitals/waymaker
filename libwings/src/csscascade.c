@@ -12,6 +12,7 @@
  */
 #include "csscascadeP.h"
 #include "csscomputeP.h"
+#include "htmlstyleP.h"
 
 #include <WINGs/WUtil.h>
 
@@ -26,6 +27,7 @@
 #define MAX_RULE_DEPTH 64		/* rules within rules */
 #define MAX_SUBSTITUTION_DEPTH 64	/* var() within the values var() gives */
 #define MAX_SUBSTITUTED_VALUES 100000	/* what substitution may make of one value (Custom Properties 1, 3.3) */
+#define HINT_LAYER 3			/* the presentational hints: author level, before every author layer (Cascade 5, 6.1) */
 
 static int lowerASCII(int c)
 {
@@ -208,6 +210,8 @@ typedef struct {
 	const Container *container;	/* in @container: the innermost */
 	const PageSelectors *page;	/* a rule of @page */
 	const char *margin;		/* ... of one of its margin boxes ("top-left") */
+	int hint;			/* a presentational hint: zero specificity */
+	unsigned condition;		/* W_HTMLStyleBorderNonZero: applies only where that holds */
 	Declaration *declarations;
 	int count, capacity;
 } Rule;
@@ -257,6 +261,8 @@ struct W_CSSCascade {
 	char *initialRead;		/* 1 read; 2 computed the same, 3 computed into initialComputed, 4 computed with the element */
 	W_CSSValueList *initialComputed;
 	W_CSSValueList zero;			/* "0px", the width of a border without a style */
+	int html;			/* the rendering of HTML: its hints and rules in prose (W_CSSCascadeAddHTMLStyle) */
+	int quirks;			/* ... of a document in quirks mode */
 	int order;
 };
 
@@ -273,6 +279,10 @@ struct W_CSSStyle {
 	int customCount;
 	Rule attributeRule;		/* the style attribute's declarations */
 	int hasAttributeRule;
+	Rule hintRule;			/* the presentational hints given in prose */
+	int hasHintRule;
+	Rule defaultRule;		/* the user agent rules given in prose */
+	int hasDefaultRule;
 	const W_DomNode *element;	/* NULL: a page's */
 	const struct W_CSSStyle *parent;
 	/* what its lengths are computed against, in px */
@@ -299,13 +309,13 @@ W_CSSCascade *W_NewCSSCascade(const W_CSSCascadeOptions *options)
 
 	if (options)
 		c->options = *options;
-	/* each origin's unlayered styles: the roots of its layers */
-	c->layers = wmalloc(sizeof(Layer) * 3);
-	for (int i = 0; i < 3; i++) {
+	/* each origin's unlayered styles: the roots of its layers; then the presentational hints' */
+	c->layers = wmalloc(sizeof(Layer) * (HINT_LAYER + 1));
+	for (int i = 0; i <= HINT_LAYER; i++) {
 		c->layers[i].name = NULL;
 		c->layers[i].parent = -1;
 	}
-	c->layerCount = 3;
+	c->layerCount = HINT_LAYER + 1;
 	c->initial = wmalloc(sizeof(W_CSSValueList) * (size_t)W_CSSPropertyCount);
 	c->initialComputed = wmalloc(sizeof(W_CSSValueList) * (size_t)W_CSSPropertyCount);
 	c->initialRead = wmalloc((size_t)W_CSSPropertyCount);
@@ -584,8 +594,10 @@ static void rankAll(W_CSSCascade *c)
 {
 	if (c->ranksDone)
 		return;
+	/* the hints below every author layer */
+	c->layers[HINT_LAYER].rank = 0;
 	for (int origin = 0; origin < 3; origin++)
-		rankLayers(c, origin, 0);
+		rankLayers(c, origin, origin == W_CSSOriginAuthor ? 1 : 0);
 	c->ranksDone = 1;
 }
 
@@ -1441,6 +1453,31 @@ void W_CSSCascadeAddDocument(W_CSSCascade *c, const W_DomNode *document, const c
 		if (n == NULL || n == document)
 			break;
 		n = n->next;
+	}
+}
+
+void W_CSSCascadeAddHTMLStyle(W_CSSCascade *c, const W_DomNode *document)
+{
+	int quirks = document && document->mode == W_DomQuirks;
+
+	c->html = 1;
+	c->quirks = quirks;
+	for (int i = 0; i < W_HTMLStyleSheetCount; i++) {
+		const W_HTMLStyleSheet *sheet = &W_HTMLStyleSheets[i];
+		int first = c->ruleCount, hint = sheet->condition == W_HTMLStyleHint;
+
+		if ((sheet->condition == W_HTMLStyleQuirks && !quirks)
+		    || (sheet->condition == W_HTMLStyleHTMLDocument && (document == NULL || document->xml))
+		    || (sheet->condition == W_HTMLStyleISO88598
+			&& (document == NULL || document->encoding == NULL || !sameName(document->encoding, "ISO-8859-8")))
+		    || sheet->condition == W_HTMLStyleWidget)
+			continue;
+		readSheet(c, hint ? W_CSSOriginAuthor : W_CSSOriginUserAgent, W_HTMLStyleText + sheet->offset, NULL, NULL,
+			  hint ? HINT_LAYER : W_CSSOriginUserAgent, 0);
+		for (int k = first; k < c->ruleCount; k++) {
+			c->rules[k].hint = hint;
+			c->rules[k].condition = sheet->flags;
+		}
 	}
 }
 
@@ -2776,6 +2813,8 @@ static void matchRule(void *data, int index)
 
 	if (r->starting && !mw->starting)
 		return;
+	if ((r->condition & W_HTMLStyleBorderNonZero) && !W_HTMLTableBorderNonZero(mw->element))
+		return;
 	for (const Container *cn = r->container; cn; cn = cn->outer)
 		if (!containerMatches(mw, cn))
 			return;
@@ -2814,7 +2853,7 @@ static void matchRule(void *data, int index)
 		}
 	}
 	if (matched)
-		addEntries(mw->c, mw->entries, r, specificity, proximity, 0);
+		addEntries(mw->c, mw->entries, r, r->hint ? 0 : specificity, proximity, 0);
 }
 
 /* the @page rules for a page (a margin box of it), with the specificity of their best selector (Paged Media 3, 4) */
@@ -2839,6 +2878,70 @@ static void matchPage(W_CSSCascade *c, Entries *entries, const char *page, unsig
 		if (matched)
 			addEntries(c, entries, r, specificity, INT_MAX, 0);
 	}
+}
+
+typedef struct {
+	W_CSSCascade *c;
+	Rule *rule;
+} HTMLRule;
+
+/* a declaration of htmlhints.c: one declaration, not !important (a hint's value may be an attribute's own text) */
+static void addHTMLDeclaration(void *data, const char *property, const char *value)
+{
+	HTMLRule *h = data;
+	char *text = wmalloc(strlen(property) + strlen(value) + 3);
+	W_CSSSource *source;
+	W_CSSDeclaration decl;
+
+	sprintf(text, "%s:%s", property, value);
+	source = W_NewCSSSource(text, strlen(text));
+	if (W_ParseCSSDeclaration(source, &decl) == W_CSSParsed) {
+		if (!decl.important && strcmp(decl.name, property) == 0)
+			addDeclaration(h->c, h->rule, &decl);
+		W_FreeCSSDeclaration(&decl);
+	}
+	W_FreeCSSSource(source);
+	wfree(text);
+}
+
+/* the presentational hints and the user agent rules HTML gives in prose for the element (htmlhints.c) */
+static void readHTMLRules(W_CSSCascade *c, W_CSSStyle *style, const W_DomNode *element, const W_CSSStyle *parent)
+{
+	HTMLRule h = { c, &style->hintRule };
+	int textAlign, initialAlign = 0;
+
+	if (!c->html || element == NULL || element->type != W_DomElement || element->ns != W_DomNamespaceHTML)
+		return;
+	memset(&style->hintRule, 0, sizeof(Rule));
+	style->hintRule.origin = W_CSSOriginAuthor;
+	style->hintRule.layer = HINT_LAYER;
+	style->hintRule.hint = 1;
+	W_HTMLPresentationalHints(element, c->quirks, addHTMLDeclaration, &h);
+	if (style->hintRule.count)
+		style->hasHintRule = 1;
+	else
+		freeRule(&style->hintRule);
+
+	/* text-align at its initial value: each of its longhands at theirs */
+	textAlign = propertyIndex("text-align");
+	if (parent && parent->element && textAlign >= 0) {
+		int longhands[8], n = W_CSSLonghands(textAlign, longhands, 8);
+
+		if (n == 0)
+			longhands[n++] = textAlign;
+		initialAlign = 1;
+		for (int i = 0; i < n && initialAlign; i++)
+			initialAlign = sameText(W_CSSStyleValue(parent, longhands[i]), initialOf(c, longhands[i]));
+	}
+	memset(&style->defaultRule, 0, sizeof(Rule));
+	style->defaultRule.origin = W_CSSOriginUserAgent;
+	style->defaultRule.layer = W_CSSOriginUserAgent;
+	h.rule = &style->defaultRule;
+	W_HTMLElementDefaults(element, c->quirks, initialAlign, addHTMLDeclaration, &h);
+	if (style->defaultRule.count)
+		style->hasDefaultRule = 1;
+	else
+		freeRule(&style->defaultRule);
 }
 
 typedef struct {
@@ -2891,6 +2994,12 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 			readStyleAttribute(c, style, element);
 			if (style->hasAttributeRule)
 				addEntries(c, &entries, &style->attributeRule, 0, INT_MAX, 1);
+			readHTMLRules(c, style, element, parent);
+			if (style->hasHintRule)
+				addEntries(c, &entries, &style->hintRule, 0, INT_MAX, 0);
+			/* "a user-agent level style sheet rule" for this one element: over the sheet's own */
+			if (style->hasDefaultRule)
+				addEntries(c, &entries, &style->defaultRule, UINT_MAX, INT_MAX, 0);
 		}
 	}
 	if (entries.count > 1)
@@ -3065,6 +3174,10 @@ void W_FreeCSSStyle(W_CSSStyle *style)
 	wfree(style->customs);
 	if (style->hasAttributeRule)
 		freeRule(&style->attributeRule);
+	if (style->hasHintRule)
+		freeRule(&style->hintRule);
+	if (style->hasDefaultRule)
+		freeRule(&style->defaultRule);
 	wfree(style->values);
 	wfree(style->owned);
 	wfree(style);

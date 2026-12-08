@@ -544,6 +544,18 @@ static int parseHex(const char *text, W_CSSColor *color)
 	return 1;
 }
 
+int W_CSSNamedColor(const char *name, unsigned char rgb[3])
+{
+	const void *found = bsearch(name, namedColors, sizeof(namedColors) / sizeof(namedColors[0]),
+				    sizeof(namedColors[0]), compareNamed);
+
+	if (found == NULL)
+		return 0;
+	memcpy(rgb, namedColors[(const char (*)[sizeof(namedColors[0])])found
+				- (const char (*)[sizeof(namedColors[0])])namedColors].rgb, 3);
+	return 1;
+}
+
 static int parseKeyword(const char *name, W_CSSColor *color)
 {
 	const void *found;

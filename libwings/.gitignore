@@ -81,3 +81,4 @@ gallery/
 tests/test_cssproperties
 tools/gencssdefinitions
 tests/test_csscascade
+tools/genuastyle

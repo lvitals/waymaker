@@ -305,6 +305,7 @@ static W_DomNode *cloneOne(const W_DomNode *node)
 	n->systemId = node->systemId ? wstrdup(node->systemId) : NULL;
 	n->mode = node->mode;
 	n->xml = node->xml;
+	n->encoding = node->encoding;
 	for (int i = 0; i < node->attributeCount; i++) {
 		const W_DomAttribute *a = &node->attributes[i];
 

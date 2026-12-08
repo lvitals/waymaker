@@ -8,6 +8,7 @@
 #include "test.h"
 #include "csscascadeP.h"
 #include "htmlP.h"
+#include "htmlstyleP.h"
 
 #include <WINGs/WUtil.h>
 
@@ -43,6 +44,7 @@ static void styleTree(Page *page, const W_DomNode *node, const W_CSSStyle *paren
 
 static const char *userAgentSheet;
 static const char *userSheet;
+static int htmlStyle;		/* the rendering of HTML too */
 
 /* @import's sheets: "a.css" and "b.css" */
 static char *load(void *data, const char *url, const char *base)
@@ -112,6 +114,8 @@ static Page *open(const char *html)
 		W_CSSCascadeAddText(page->cascade, W_CSSOriginUserAgent, userAgentSheet, NULL);
 	if (userSheet)
 		W_CSSCascadeAddText(page->cascade, W_CSSOriginUser, userSheet, NULL);
+	if (htmlStyle)
+		W_CSSCascadeAddHTMLStyle(page->cascade, page->document);
 	W_CSSCascadeAddDocument(page->cascade, page->document, NULL);
 	styleTree(page, page->document, NULL);
 	return page;
@@ -815,6 +819,203 @@ static void testHostile(void)
 	wfree(css);
 }
 
+/* ------------------------------------------------------------------ */
+/* The rendering of HTML (HTML Standard, 15)                          */
+/* ------------------------------------------------------------------ */
+
+static void checkLegacyColor(const char *text, const char *expected)
+{
+	unsigned char rgb[3];
+	char got[16] = "failure";
+
+	if (W_HTMLParseLegacyColor(text, rgb))
+		snprintf(got, sizeof(got), "#%02x%02x%02x", rgb[0], rgb[1], rgb[2]);
+	if (strcmp(got, expected) != 0)
+		printf("  legacy color \"%s\": %s, expected %s\n", text, got, expected);
+	CHECK_STR(got, expected);
+}
+
+static void testHTMLMicrosyntaxes(void)
+{
+	long n;
+	double d;
+	int percentage;
+
+	CHECK(W_HTMLParseInteger("  -12xyz", &n) && n == -12);
+	CHECK(W_HTMLParseInteger("+7", &n) && n == 7);
+	CHECK(!W_HTMLParseInteger("- 1", &n));
+	CHECK(!W_HTMLParseInteger("", &n));
+	CHECK(!W_HTMLParseInteger("99999999999", &n));
+	CHECK(W_HTMLParseNonNegativeInteger("-0", &n) && n == 0);
+	CHECK(!W_HTMLParseNonNegativeInteger("-3", &n));
+	CHECK(W_HTMLParseDimension(" 50%", &d, &percentage) && d == 50 && percentage);
+	CHECK(W_HTMLParseDimension("12.5px", &d, &percentage) && d == 12.5 && !percentage);
+	CHECK(W_HTMLParseDimension("5.%", &d, &percentage) && d == 5 && percentage);
+	CHECK(!W_HTMLParseDimension(".5", &d, &percentage));
+	CHECK(W_HTMLParseDimension("0", &d, &percentage) && d == 0);
+	CHECK(!W_HTMLParseNonzeroDimension("0.0%", &d, &percentage));
+	checkLegacyColor("red", "#ff0000");
+	checkLegacyColor(" RED ", "#ff0000");
+	checkLegacyColor("#0f0", "#00ff00");
+	checkLegacyColor("fff", "#0f0f0f");
+	checkLegacyColor("chucknorris", "#c00000");
+	checkLegacyColor("#1234567890ab", "#125690");
+	checkLegacyColor("#000000000000000000000011", "#000011");	/* the zeros they all start with dropped */
+	checkLegacyColor("123456789123456789123456789", "#232323");	/* components cut to their last 8 */
+	checkLegacyColor("transparent", "failure");
+	checkLegacyColor("", "failure");
+	checkLegacyColor("canvas", "#ca00a0");			/* system colors are not names here */
+	checkLegacyColor("\xF0\x9F\x98\x80" "1", "#000001");		/* past U+FFFF: "00" */
+}
+
+static void testHTMLStyle(void)
+{
+	Page *page;
+
+	htmlStyle = 1;
+	page = open("<!DOCTYPE html><body id=body><p id=p>x</p><b id=b>y</b><span id=s hidden>z</span>"
+		    "<h1 id=h>t</h1><ul><li id=li><ul id=inner></ul></li></ul><form id=f></form>"
+		    "<table id=table><tr><th id=th>a</th></tr></table><a id=a href=x>l</a></body>");
+	CHECK_VALUE(page, "p", "display", "block");
+	CHECK_VALUE(page, "p", "margin-block-start", "16px");
+	CHECK_VALUE(page, "b", "font-weight", "700");
+	CHECK_VALUE(page, "s", "display", "none");
+	CHECK_VALUE(page, "h", "font-size", "32px");
+	CHECK_VALUE(page, "h", "font-weight", "700");
+	CHECK_VALUE(page, "li", "display", "list-item");
+	CHECK_VALUE(page, "inner", "list-style-type", "circle");
+	CHECK_VALUE(page, "inner", "margin-block-start", "0");
+	CHECK_VALUE(page, "f", "margin-block-end", "0");	/* 1em only in quirks mode */
+	CHECK_VALUE(page, "table", "display", "table");
+	CHECK_VALUE(page, "th", "text-align-all", "center");	/* its parent's text-align is the initial one */
+	CHECK_VALUE(page, "a", "color", "LinkText");
+	CHECK_VALUE(page, "body", "margin-top", "8px");		/* the body's hint when it has no attributes */
+	closePage(page);
+
+	/* an author rule wins over the user agent's; a parent's text-align keeps th from centering */
+	page = open("<!DOCTYPE html><style>p { display: inline }</style><p id=p>x</p>"
+		    "<table><tr style='text-align: right'><th id=th>a</th></tr></table>");
+	CHECK_VALUE(page, "p", "display", "inline");
+	CHECK_VALUE(page, "th", "text-align-all", "right");
+	closePage(page);
+
+	/* quirks mode: its sheets, the margin collapsing quirks */
+	page = open("<body><p id=p>x</p><p id=q>y</p><form id=f></form><table><tr><td><p id=last>z</p></td></tr>"
+		    "</table></body>");
+	CHECK_VALUE(page, "f", "margin-block-end", "16px");
+	CHECK_VALUE(page, "p", "margin-block-start", "0");	/* first under body */
+	CHECK_VALUE(page, "q", "margin-block-start", "16px");
+	CHECK_VALUE(page, "last", "margin-block-end", "0");	/* last in a cell */
+	CHECK_VALUE(page, "last", "margin-block-start", "0");
+	closePage(page);
+	/* an author rule still wins over the quirks */
+	page = open("<style>p { margin-top: 5px; margin-block-start: 5px }</style><p id=p>x</p>");
+	CHECK_VALUE(page, "p", "margin-block-start", "5px");
+	closePage(page);
+
+	/* the sheet of HTML documents (a form right in a table section is hidden) */
+	page = open("<!DOCTYPE html><table><tbody><form id=f></form></tbody></table>");
+	CHECK_VALUE(page, "f", "display", "none");
+	closePage(page);
+	htmlStyle = 0;
+}
+
+static void testHTMLHints(void)
+{
+	Page *page;
+
+	htmlStyle = 1;
+	page = open("<!DOCTYPE html><body id=body bgcolor=chucknorris text=blue marginwidth=3 topmargin=x>"
+		    "<font id=f1 size=+2 color=red face=Serif>a</font><font id=f2 size=-9>b</font>"
+		    "<font id=f3 face='x; color: red'>c</font><font id=f4 face='x !important'>d</font>"
+		    "<div id=d align=CENTER>e</div><center id=c>f</center>"
+		    "<ol id=ol start=5></ol><ol id=rev reversed start=3></ol><ol id=rev2 reversed></ol>"
+		    "<ul><li id=li value=-2>g</li></ul><hr id=hr size=6 noshade width=50%><hr id=hr1 size=1>"
+		    "<img id=img width=100 height=50.5 hspace=4 border=2 align=left>"
+		    "<canvas id=cv width=300 height=150></canvas><iframe id=if frameborder=0></iframe>"
+		    "<textarea id=ta wrap=OFF></textarea><pre id=pre wrap>h</pre>"
+		    "<p id=para align=right>i</p><br id=br clear=all></body>");
+	CHECK_VALUE(page, "body", "background-color", "rgb(192, 0, 0)");
+	CHECK_VALUE(page, "body", "color", "rgb(0, 0, 255)");
+	CHECK_VALUE(page, "body", "margin-left", "3px");
+	CHECK_VALUE(page, "body", "margin-top", "8px");		/* topmargin not read: the default */
+	CHECK_VALUE(page, "f1", "font-size", "24px");		/* +2: 5, x-large */
+	CHECK_VALUE(page, "f1", "color", "rgb(255, 0, 0)");
+	CHECK_VALUE(page, "f1", "font-family", "Serif");
+	CHECK_VALUE(page, "f2", "font-size", "12px");		/* below 1: x-small */
+	CHECK_VALUE(page, "f3", "color", "rgb(0, 0, 255)");	/* no declaration smuggled in */
+	CHECK_VALUE(page, "f4", "font-family", "depends on user agent");	/* not taken: no !important in a hint */
+	CHECK_VALUE(page, "d", "text-align-all", "center");
+	CHECK_VALUE(page, "c", "text-align-all", "center");
+	CHECK_VALUE(page, "ol", "counter-reset", "list-item 4");
+	CHECK_VALUE(page, "rev", "counter-reset", "reversed(list-item) 4");
+	CHECK_VALUE(page, "rev2", "counter-reset", "reversed(list-item)");
+	CHECK_VALUE(page, "li", "counter-set", "list-item -2");
+	CHECK_VALUE(page, "hr", "border-top-width", "3px");
+	CHECK_VALUE(page, "hr", "border-top-style", "solid");
+	CHECK_VALUE(page, "hr", "width", "50%");
+	CHECK_VALUE(page, "hr1", "border-bottom-width", "0");
+	CHECK_VALUE(page, "img", "width", "100px");
+	CHECK_VALUE(page, "img", "height", "50.5px");
+	CHECK_VALUE(page, "img", "aspect-ratio", "auto 100 / 50.5");
+	CHECK_VALUE(page, "img", "margin-left", "4px");
+	CHECK_VALUE(page, "img", "border-left-width", "2px");
+	CHECK_VALUE(page, "img", "border-left-style", "solid");
+	CHECK_VALUE(page, "img", "float", "left");
+	CHECK_VALUE(page, "cv", "aspect-ratio", "auto 300 / 150");
+	CHECK_VALUE(page, "if", "border-top-width", "0");
+	CHECK_VALUE(page, "ta", "white-space-collapse", "preserve");
+	CHECK_VALUE(page, "pre", "text-wrap-mode", "wrap");
+	CHECK_VALUE(page, "para", "text-align-all", "right");
+	CHECK_VALUE(page, "br", "clear", "both");
+	closePage(page);
+
+	/* tables: cellpadding on the cells, border and its rules only when not zero */
+	page = open("<!DOCTYPE html><table id=t border=2 cellspacing=4 cellpadding=3 width=0 height=10% bgcolor=#ff0"
+		    " bordercolor=green align=right><tr id=tr valign=top align=middle><td id=td width=30 nowrap>a</td>"
+		    "</tr></table><table id=z border=0><tr><td id=zd>b</td></tr></table>"
+		    "<table id=e border=x><tr><td id=ed>c</td></tr></table>");
+	CHECK_VALUE(page, "t", "border-spacing", "4px");
+	CHECK_VALUE(page, "t", "border-left-width", "2px");
+	CHECK_VALUE(page, "t", "border-left-style", "outset");
+	CHECK_VALUE(page, "t", "border-left-color", "rgb(0, 128, 0)");
+	CHECK_VALUE(page, "t", "width", "auto");		/* ignoring zero */
+	CHECK_VALUE(page, "t", "height", "10%");
+	CHECK_VALUE(page, "t", "background-color", "rgb(255, 255, 0)");
+	CHECK_VALUE(page, "t", "float", "right");
+	CHECK_VALUE(page, "tr", "baseline-shift", "top");
+	CHECK_VALUE(page, "tr", "text-align-all", "center");
+	CHECK_VALUE(page, "td", "padding-left", "3px");
+	CHECK_VALUE(page, "td", "border-left-style", "inset");
+	CHECK_VALUE(page, "td", "border-left-width", "1px");
+	CHECK_VALUE(page, "td", "width", "30px");
+	CHECK_VALUE(page, "td", "text-wrap-mode", "nowrap");	/* in quirks mode with a width, normal */
+	CHECK_VALUE(page, "z", "border-left-style", "none");	/* border=0: not the rules marked so */
+	CHECK_VALUE(page, "zd", "border-left-style", "none");
+	CHECK_VALUE(page, "e", "border-left-width", "1px");	/* not a number: 1px, and the rules apply */
+	CHECK_VALUE(page, "ed", "border-left-style", "inset");
+	closePage(page);
+	page = open("<table><tr><td id=td width=30 nowrap>a</td><td id=pc width=30% nowrap>b</td></tr></table>");
+	CHECK_VALUE(page, "td", "text-wrap-mode", "wrap");
+	CHECK_VALUE(page, "pc", "text-wrap-mode", "nowrap");
+	closePage(page);
+
+	/* every author rule is over the hints, a layered one too, whatever its specificity */
+	page = open("<!DOCTYPE html><style>@layer x { * { background-color: blue } } td { color: green }</style>"
+		    "<table><tr><td id=td bgcolor=red><font id=f color=red>x</font></td></tr></table>"
+		    "<div id=d align=left style='text-align: right'>y</div>");
+	CHECK_VALUE(page, "td", "background-color", "rgb(0, 0, 255)");
+	CHECK_VALUE(page, "f", "color", "rgb(255, 0, 0)");	/* the hint is on the font; td's color is inherited */
+	CHECK_VALUE(page, "d", "text-align-all", "right");
+	closePage(page);
+
+	/* without W_CSSCascadeAddHTMLStyle, no hints */
+	htmlStyle = 0;
+	page = open("<!DOCTYPE html><div id=d align=center>x</div>");
+	CHECK_VALUE(page, "d", "text-align-all", "start");
+	closePage(page);
+}
+
 int main(void)
 {
 	RUN(testValuesText);
@@ -835,6 +1036,9 @@ int main(void)
 	RUN(testPage);
 	RUN(testDescriptors);
 	RUN(testComputed);
+	RUN(testHTMLMicrosyntaxes);
+	RUN(testHTMLStyle);
+	RUN(testHTMLHints);
 	RUN(testHostile);
 	return testsDone();
 }

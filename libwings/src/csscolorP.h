@@ -88,6 +88,9 @@ int W_ParseCSSColorText(const char *text, W_CSSColor *color);
 void W_FreeCSSColor(W_CSSColor *color);
 void W_CopyCSSColor(W_CSSColor *to, const W_CSSColor *from);
 
+/* one of the named colors (6.1), ASCII case-insensitively: 0 when it is not one (system colors are not) */
+int W_CSSNamedColor(const char *name, unsigned char rgb[3]);
+
 /* the color written back (15), a new string (wfree) */
 char *W_CSSColorText(const W_CSSColor *color);
 

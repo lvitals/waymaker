@@ -2048,6 +2048,11 @@ static const struct {
 	/* Lists 3, 3.5: "none" is whichever of list-style-type and list-style-image is left out */
 	{ "list-style", ProseNone, "list-style-type", NULL },
 	{ "list-style", ProseNone, "list-style-image", NULL },
+	/* Text 4, 3: the white-space keywords that are not the longhands' values */
+	{ "white-space", ProseKeyword, "normal", "collapse wrap none" },
+	{ "white-space", ProseKeyword, "pre", "preserve nowrap none" },
+	{ "white-space", ProseKeyword, "pre-wrap", "preserve wrap none" },
+	{ "white-space", ProseKeyword, "pre-line", "preserve-breaks wrap none" },
 	/* Fonts 4, 2.8 */
 	{ "font", ProseResets, "font-size-adjust", NULL },
 	{ "font", ProseResets, "font-kerning", NULL },
