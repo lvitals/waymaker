@@ -4,13 +4,14 @@
  *
  * tests/data/wpt-selectors holds files of web-platform-tests (3-Clause
  * BSD licence: tests/data/wpt-selectors/LICENSE.md):
- *  - selectors.js and ParentNode-querySelector-All-content.html, from
+ *  - selectors.js and ParentNode-querySelector-All-content.html (.xht), from
  *    dom/nodes: the Selectors API suite. Its valid selectors are queried
  *    as ParentNode-querySelector-All.js queries them, in the document, an
  *    element of it, a detached copy and a fragment, with the elements
  *    its setupSpecialElements() adds; its invalid selectors must not
- *    parse. The XHTML half of the suite waits for XHTML (the XML parser
- *    building this tree).
+ *    parse. Its XHTML half, the same on ParentNode-querySelector-All-
+ *    content.xht read by the XML parser (as an XML document: names and
+ *    values as written, the copies and the fragment of it too).
  *  - the files of parsing, from css/selectors/parsing: selectors that must
  *    parse, and how CSSOM writes them back, or must not.
  * Both are JavaScript. The test reads them with a reader of the little
@@ -27,6 +28,7 @@
 #include "json.h"
 #include "cssselectorP.h"
 #include "htmlP.h"
+#include "xmlparserP.h"
 
 #include <WINGs/WUtil.h>
 
@@ -843,19 +845,20 @@ static void setupSpecialElements(W_DomNode *document, W_DomNode *parent)
 	W_DomAddAttributeNS(elementByID(document, "attr-presence-i1"), "title", "", EXAMPLE_NAMESPACE);
 }
 
-static int excluded(const Value *test, const char *context)
+static int excluded(const Value *test, const char *context, const char *docType)
 {
 	const Value *exclude = objectField(test, "exclude");
 
 	for (int i = 0; exclude && i < exclude->count; i++)
 		if (exclude->items[i].type == ValueString &&
-		    (strcmp(exclude->items[i].string, context) == 0 || strcmp(exclude->items[i].string, "html") == 0))
+		    (strcmp(exclude->items[i].string, context) == 0 || strcmp(exclude->items[i].string, docType) == 0))
 			return 1;
 	return 0;
 }
 
-/* runValidSelectorTest() for one context */
-static void runValid(Tally *tally, const Value *tests, const char *contextName, W_DomNode *root, W_DomNode *target)
+/* runValidSelectorTest() for one context; docType "html" or "xhtml" (the document the nodes are of) */
+static void runValid(Tally *tally, const Value *tests, const char *docType, const char *contextName, W_DomNode *root,
+		     W_DomNode *target)
 {
 	for (int t = 0; t < tests->count; t++) {
 		const Value *test = &tests->items[t];
@@ -867,15 +870,16 @@ static void runValid(Tally *tally, const Value *tests, const char *contextName, 
 		int n, ok;
 		char detail[256], what[64];
 
-		if (!selector || !expect || !type || !((long)type->number & 1) || excluded(test, contextName))
+		if (!selector || !expect || !type || !((long)type->number & 1) || excluded(test, contextName, docType))
 			continue;
-		snprintf(what, sizeof(what), "querySelectorAll in %s", contextName);
+		snprintf(what, sizeof(what), "querySelectorAll in %s (%s)", contextName, docType);
 		list = W_ParseCSSSelectorText(selector->string, NULL);
 		if (list == NULL) {
 			count(tally, 0, what, selector->string, "should parse");
 			continue;
 		}
 		W_InitCSSMatchContext(&context, root);
+		context.html = strcmp(docType, "html") == 0;	/* a copy, a fragment: of the document still */
 		context.scope = root->type == W_DomElement ? root : NULL;
 		context.target = target;
 		W_CSSQuerySelectorAll(root, list, &context, &found, &n);
@@ -902,17 +906,56 @@ static void runValid(Tally *tally, const Value *tests, const char *contextName, 
 	}
 }
 
+/*
+ * The suite's valid selectors in the four contexts of a document, as
+ * init() of ParentNode-querySelector-All.html (docType "html") or of
+ * ParentNode-querySelector-All-xht.xht ("xhtml") makes them
+ */
+static void runDocument(Tally *tally, const Value *valid, W_DomNode *document, const char *docType)
+{
+	W_DomNode *root = elementByID(document, "root"), *body = elementByID(document, "body");
+	W_DomNode *target = elementByID(document, "target"), *detached, *fragment, *outOfScope;
+
+	CHECK(root && body && target);
+	if (!root || !body || !target)
+		return;
+	setupSpecialElements(document, root);
+	outOfScope = W_CloneDomNode(root, 1);
+	for (W_DomNode *n = outOfScope; n; n = nextNode(n, outOfScope))
+		if (n->type == W_DomElement)
+			W_DomSetAttribute(n, "data-clone", "");
+	detached = W_CloneDomNode(root, 1);
+	fragment = W_NewDomFragment();
+	W_DomAppend(fragment, W_CloneDomNode(root, 1));
+	/* verifyStaticList() adds a div to each */
+	W_DomAppend(body, W_NewDomElement("div", W_DomNamespaceHTML));
+	W_DomAppend(detached, W_NewDomElement("div", W_DomNamespaceHTML));
+	W_DomAppend(fragment, W_NewDomElement("div", W_DomNamespaceHTML));
+	W_DomAppend(root, W_NewDomElement("div", W_DomNamespaceHTML));
+
+	runValid(tally, valid, docType, "document", document, target);
+	runValid(tally, valid, docType, "detached", detached, target);
+	runValid(tally, valid, docType, "fragment", fragment, target);
+	W_DomAppend(body, outOfScope);
+	runValid(tally, valid, docType, "element", root, target);
+	W_FreeDomNode(detached);
+	W_FreeDomNode(fragment);
+}
+
 static void testSelectorsAPI(void)
 {
 	size_t length, htmlLength;
 	char *js = readFile(TESTS_DIRECTORY "/selectors.js", &length);
 	char *html = readFile(TESTS_DIRECTORY "/ParentNode-querySelector-All-content.html", &htmlLength);
+	size_t xhtLength = 0;
+	char *xht = readFile(TESTS_DIRECTORY "/ParentNode-querySelector-All-content.xht", &xhtLength);
+	W_XMLParseResult result = { 0 };
 	Tokens tokens = { 0 };
 	Scope scope = { { 0 }, { { 0 } }, 0 };
 	Reader r;
 	const Value *valid, *invalid;
-	W_DomNode *document, *root, *detached, *fragment, *outOfScope, *body, *target;
-	Tally tally = { 0 };
+	W_DomNode *document;
+	Tally tally = { 0 }, xhtTally;
 
 	CHECK(js != NULL && html != NULL);
 	if (js == NULL || html == NULL)
@@ -942,28 +985,9 @@ static void testSelectorsAPI(void)
 		freeTokens(&tokens);
 		free(js);
 		free(html);
+		free(xht);
 		return;
 	}
-
-	/* the document and its copies, as init() of ParentNode-querySelector-All.html makes them */
-	document = W_ParseHTML(html, htmlLength, 1);
-	root = elementByID(document, "root");
-	body = elementByID(document, "body");
-	target = elementByID(document, "target");
-	CHECK(root && body && target);
-	setupSpecialElements(document, root);
-	outOfScope = W_CloneDomNode(root, 1);
-	for (W_DomNode *n = outOfScope; n; n = nextNode(n, outOfScope))
-		if (n->type == W_DomElement)
-			W_DomSetAttribute(n, "data-clone", "");
-	detached = W_CloneDomNode(root, 1);
-	fragment = W_NewDomFragment();
-	W_DomAppend(fragment, W_CloneDomNode(root, 1));
-	/* verifyStaticList() adds a div to each */
-	W_DomAppend(body, W_NewDomElement("div", W_DomNamespaceHTML));
-	W_DomAppend(detached, W_NewDomElement("div", W_DomNamespaceHTML));
-	W_DomAppend(fragment, W_NewDomElement("div", W_DomNamespaceHTML));
-	W_DomAppend(root, W_NewDomElement("div", W_DomNamespaceHTML));
 
 	for (int i = 0; i < invalid->count; i++) {
 		const Value *selector = objectField(&invalid->items[i], "selector");
@@ -972,22 +996,31 @@ static void testSelectorsAPI(void)
 		count(&tally, list == NULL, "invalid selector", selector->string, "should not parse");
 		W_FreeCSSSelectorList(list);
 	}
-	runValid(&tally, valid, "document", document, target);
-	runValid(&tally, valid, "detached", detached, target);
-	runValid(&tally, valid, "fragment", fragment, target);
-	W_DomAppend(body, outOfScope);
-	runValid(&tally, valid, "element", root, target);
+	document = W_ParseHTML(html, htmlLength, 1);
+	runDocument(&tally, valid, document, "html");
+	W_FreeDomNode(document);
 	printf("  WPT Selectors API (HTML): %d cases, %d right\n", tally.cases, tally.passed);
 	CHECK(tally.cases > 0);
 	CHECK_INT(tally.passed, tally.cases);
 
-	W_FreeDomNode(document);
-	W_FreeDomNode(detached);
-	W_FreeDomNode(fragment);
+	/* the XHTML half: the same selectors on the document the XML parser makes of the .xht */
+	xhtTally = (Tally){ 0 };
+	document = xht ? W_ParseXML((const unsigned char *)xht, xhtLength, NULL, &result) : NULL;
+	CHECK(document != NULL);
+	if (document) {
+		runDocument(&xhtTally, valid, document, "xhtml");
+		W_FreeDomNode(document);
+	}
+	W_FreeXMLParseResult(&result);
+	printf("  WPT Selectors API (XHTML): %d cases, %d right\n", xhtTally.cases, xhtTally.passed);
+	CHECK(xhtTally.cases > 0);
+	CHECK_INT(xhtTally.passed, xhtTally.cases);
+
 	freeScope(&scope);
 	freeTokens(&tokens);
 	free(js);
 	free(html);
+	free(xht);
 }
 
 /* ------------------------------------------------------------------ */

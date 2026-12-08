@@ -247,9 +247,9 @@ A layout engine of its own. dillo is the reference for its architecture:
    visited link, a form's validity, given by the caller; the shadow tree
    selectors of CSS Scoping read but matching nothing, as the tree has no
    shadow trees; written back as CSSOM serializes them; measured by the
-   Selectors API suite and the selector parsing tests of
-   web-platform-tests in `tests/data/wpt-selectors`), colors
-   (`src/csscolor.c`: the `<color>` of Color Level 4, which holds those
+   Selectors API suite, its HTML and XHTML halves, and the selector
+   parsing tests of web-platform-tests in `tests/data/wpt-selectors`),
+   colors (`src/csscolor.c`: the `<color>` of Color Level 4, which holds those
    of CSS1, CSS 2.1 and Color 3, and the values of Color 5 that stand
    alone, `color(--profile ...)`, `device-cmyk()` and `light-dark()`;
    the legacy syntaxes kept as sRGB, the others in their own space with
