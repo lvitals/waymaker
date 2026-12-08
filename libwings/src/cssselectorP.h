@@ -217,6 +217,8 @@ typedef struct {
 	 * selector without "&" is relative to them ("> a" is "& > a"). NULL: "&" is :scope */
 	const W_CSSSelectorList *parent;
 	int nested;
+	/* in @scope (Cascade 6, 2.5): a selector with :scope, as one with "&", is not made relative */
+	int scoped;
 } W_CSSSelectorOptions;
 
 /*

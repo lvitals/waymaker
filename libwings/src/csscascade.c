@@ -11,9 +11,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "csscascadeP.h"
+#include "csscomputeP.h"
 
 #include <WINGs/WUtil.h>
 
+#include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -150,10 +153,61 @@ typedef struct {
 	int order;		/* of appearance */
 } Declaration;
 
+/* an @scope: its roots are the elements start matches (none: the parent of the sheet's owner), its limits the
+ * elements under a root that end matches (Cascade 6, 2.5) */
+typedef struct Scope {
+	W_CSSSelectorList *start;
+	W_CSSSelectorList *end;		/* NULL: none */
+	const W_DomNode *owner;
+	const struct Scope *outer;
+} Scope;
+
+/* an @container (Containment 3, 6.1) */
+typedef struct Container {
+	char *name;			/* NULL: the nearest container */
+	W_CSSValueList condition;
+	const struct Container *outer;
+} Container;
+
+
+typedef struct {
+	char *name;			/* a named page's; NULL: any */
+	unsigned pseudos;		/* W_CSSPage... */
+	unsigned specificity;
+} PageSelector;
+
+typedef struct {
+	PageSelector *items;		/* none: every page */
+	int count;
+} PageSelectors;
+
+static void freePageSelectors(PageSelectors *p)
+{
+	if (p == NULL)
+		return;
+	for (int i = 0; i < p->count; i++)
+		wfree(p->items[i].name);
+	wfree(p->items);
+	wfree(p);
+}
+
+/* an at-rule block and its place in the cascade */
+typedef struct {
+	W_CSSAtRuleBlock *block;
+	W_CSSOrigin origin;
+	int layer;
+	int order;
+} Block;
+
 typedef struct {
 	const W_CSSSelectorList *selectors;	/* NULL: the style attribute */
 	W_CSSOrigin origin;
 	int layer;
+	int starting;			/* in @starting-style */
+	const Scope *scope;		/* in @scope */
+	const Container *container;	/* in @container: the innermost */
+	const PageSelectors *page;	/* a rule of @page */
+	const char *margin;		/* ... of one of its margin boxes ("top-left") */
 	Declaration *declarations;
 	int count, capacity;
 } Rule;
@@ -174,6 +228,9 @@ typedef struct {
 	int hasInitial;
 } Registration;
 
+struct Index;
+static void freeIndex(struct Index *x);
+
 struct W_CSSCascade {
 	W_CSSCascadeOptions options;
 	Rule *rules;
@@ -185,8 +242,21 @@ struct W_CSSCascade {
 	int ranksDone;
 	Registration *registrations;
 	int registrationCount;
+	struct Index *index;		/* the rules by the id, class or tag their selectors ask of the element */
+	Rule *pageRules;		/* of @page */
+	int pageRuleCount, pageRuleCapacity;
+	Scope **scopes;
+	int scopeCount;
+	Container **containers;
+	int containerCount;
+	PageSelectors **pageSelectors;
+	int pageSelectorCount;
+	Block *blocks;			/* @font-face, @keyframes... */
+	int blockCount;
 	W_CSSValueList *initial;	/* each property's initial value, read when first needed */
-	char *initialRead;
+	char *initialRead;		/* 1 read; 2 computed the same, 3 computed into initialComputed, 4 computed with the element */
+	W_CSSValueList *initialComputed;
+	W_CSSValueList zero;			/* "0px", the width of a border without a style */
 	int order;
 };
 
@@ -203,6 +273,11 @@ struct W_CSSStyle {
 	int customCount;
 	Rule attributeRule;		/* the style attribute's declarations */
 	int hasAttributeRule;
+	const W_DomNode *element;	/* NULL: a page's */
+	const struct W_CSSStyle *parent;
+	/* what its lengths are computed against, in px */
+	double fontSize, rootFontSize, lineHeight, rootLineHeight;
+	double metrics[4], rootMetrics[4];	/* ex, cap, ch, ic in em */
 };
 
 static void freeDeclaration(Declaration *d)
@@ -232,6 +307,7 @@ W_CSSCascade *W_NewCSSCascade(const W_CSSCascadeOptions *options)
 	}
 	c->layerCount = 3;
 	c->initial = wmalloc(sizeof(W_CSSValueList) * (size_t)W_CSSPropertyCount);
+	c->initialComputed = wmalloc(sizeof(W_CSSValueList) * (size_t)W_CSSPropertyCount);
 	c->initialRead = wmalloc((size_t)W_CSSPropertyCount);
 	return c;
 }
@@ -243,9 +319,28 @@ void W_FreeCSSCascade(W_CSSCascade *c)
 	for (int i = 0; i < c->ruleCount; i++)
 		freeRule(&c->rules[i]);
 	wfree(c->rules);
+	freeIndex(c->index);
 	for (int i = 0; i < c->selectorCount; i++)
 		W_FreeCSSSelectorList(c->selectors[i]);
 	wfree(c->selectors);
+	for (int i = 0; i < c->pageRuleCount; i++)
+		freeRule(&c->pageRules[i]);
+	wfree(c->pageRules);
+	for (int i = 0; i < c->scopeCount; i++)
+		wfree(c->scopes[i]);
+	wfree(c->scopes);
+	for (int i = 0; i < c->containerCount; i++) {
+		wfree(c->containers[i]->name);
+		W_FreeCSSValues(&c->containers[i]->condition);
+		wfree(c->containers[i]);
+	}
+	wfree(c->containers);
+	for (int i = 0; i < c->pageSelectorCount; i++)
+		freePageSelectors(c->pageSelectors[i]);
+	wfree(c->pageSelectors);
+	for (int i = 0; i < c->blockCount; i++)
+		W_FreeCSSAtRuleBlock(c->blocks[i].block);
+	wfree(c->blocks);
 	for (int i = 0; i < c->layerCount; i++)
 		wfree(c->layers[i].name);
 	wfree(c->layers);
@@ -255,10 +350,15 @@ void W_FreeCSSCascade(W_CSSCascade *c)
 		W_FreeCSSValues(&c->registrations[i].initial);
 	}
 	wfree(c->registrations);
-	for (int i = 0; i < W_CSSPropertyCount; i++)
+	for (int i = 0; i < W_CSSPropertyCount; i++) {
 		if (c->initialRead[i])
 			W_FreeCSSValues(&c->initial[i]);
+		if (c->initialRead[i] == 3)
+			W_FreeCSSValues(&c->initialComputed[i]);
+	}
 	wfree(c->initial);
+	wfree(c->initialComputed);
+	W_FreeCSSValues(&c->zero);
 	wfree(c->initialRead);
 	wfree(c);
 }
@@ -274,6 +374,23 @@ static Rule *newRule(W_CSSCascade *c, const W_CSSSelectorList *selectors, W_CSSO
 	r = &c->rules[c->ruleCount++];
 	memset(r, 0, sizeof(Rule));
 	r->selectors = selectors;
+	r->origin = origin;
+	r->layer = layer;
+	return r;
+}
+
+static Rule *newPageRule(W_CSSCascade *c, const PageSelectors *page, const char *margin, W_CSSOrigin origin, int layer)
+{
+	Rule *r;
+
+	if (c->pageRuleCount == c->pageRuleCapacity) {
+		c->pageRuleCapacity = c->pageRuleCapacity ? c->pageRuleCapacity * 2 : 8;
+		c->pageRules = wrealloc(c->pageRules, sizeof(Rule) * (size_t)c->pageRuleCapacity);
+	}
+	r = &c->pageRules[c->pageRuleCount++];
+	memset(r, 0, sizeof(Rule));
+	r->page = page;
+	r->margin = margin;
 	r->origin = origin;
 	r->layer = layer;
 	return r;
@@ -309,6 +426,22 @@ static void addDeclaration(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *dec
 	W_CSSValueValidity validity;
 	int property;
 
+	/* a descriptor of @page (size, marks...): kept as a custom property of its name */
+	if (r->page && r->margin == NULL && strncmp(decl->name, "--", 2) != 0
+	    && W_CSSFindDescriptor("page", decl->name, strlen(decl->name))) {
+		Declaration *d;
+
+		if (!W_CSSDescriptorValueValid("page", decl->name, &decl->value))
+			return;
+		d = newDeclaration(c, r);
+		d->property = -1;
+		d->custom = wstrdup(decl->name);
+		for (char *k = d->custom; *k; k++)
+			*k = (char)lowerASCII((unsigned char)*k);
+		copyList(&d->value, &decl->value);
+		d->important = decl->important;
+		return;
+	}
 	if (strncmp(decl->name, "--", 2) == 0) {
 		Declaration *d = newDeclaration(c, r);
 
@@ -465,16 +598,27 @@ typedef struct {
 	const W_CSSSource *source;
 	W_CSSOrigin origin;
 	const char *url;
+	const W_DomNode *owner;	/* the element the sheet is of (<style>), NULL: none */
 	char *defaultNamespace;
 	W_CSSNamespacePrefix *prefixes;
 	int prefixCount;
 	int depth;		/* of @import */
 } Sheet;
 
-static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, const char *url, int layer, int depth);
+/* where a rule is: what the rules around it make of it */
+typedef struct {
+	const W_CSSSelectorList *parent;	/* the style rule it is nested in */
+	int layer;
+	int starting;				/* in @starting-style */
+	const Scope *scope;			/* in @scope */
+	const Container *container;		/* in @container */
+	const PageSelectors *page;		/* in @page */
+} Context;
 
-static void readItems(Sheet *s, const W_CSSItem *items, int count, const W_CSSSelectorList *parent, int layer,
-		      int depth);
+static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, const char *url,
+		      const W_DomNode *owner, int layer, int depth);
+
+static void readItems(Sheet *s, const W_CSSItem *items, int count, const Context *x, int depth);
 
 static int isAtRule(const W_CSSItem *item, const char *name)
 {
@@ -482,14 +626,14 @@ static int isAtRule(const W_CSSItem *item, const char *name)
 }
 
 /* the block of a rule read as items, then those read */
-static void readBlock(Sheet *s, const W_CSSRule *rule, const W_CSSSelectorList *parent, int layer, int depth)
+static void readBlock(Sheet *s, const W_CSSRule *rule, const Context *x, int depth)
 {
 	W_CSSItemList items = { 0 };
 
 	if (depth > MAX_RULE_DEPTH)
 		return;
 	W_ParseCSSBlockContents(s->source, &rule->block, &items);
-	readItems(s, items.items, items.count, parent, layer, depth + 1);
+	readItems(s, items.items, items.count, x, depth + 1);
 	W_FreeCSSItems(&items);
 }
 
@@ -573,7 +717,7 @@ static void readImport(Sheet *s, const W_CSSRule *rule, int layer)
 	text = s->c->options.load(s->c->options.data, url, s->url);
 	if (text == NULL)
 		return;
-	readSheet(s->c, s->origin, text, url, into, s->depth + 1);
+	readSheet(s->c, s->origin, text, url, s->owner, into, s->depth + 1);
 	wfree(text);
 }
 
@@ -635,8 +779,8 @@ static void readProperty(Sheet *s, const W_CSSRule *rule)
 	s->c->registrations[s->c->registrationCount++] = r;
 }
 
-/* a style rule: its selectors, its declarations, the rules nested in it */
-static void readStyleRule(Sheet *s, const W_CSSRule *rule, const W_CSSSelectorList *parent, int layer, int depth)
+static W_CSSSelectorList *parseSelectors(Sheet *s, const W_CSSValueList *values, const W_CSSSelectorList *parent,
+					 int nested, int scoped)
 {
 	W_CSSSelectorOptions options;
 	W_CSSSelectorList *list;
@@ -646,17 +790,404 @@ static void readStyleRule(Sheet *s, const W_CSSRule *rule, const W_CSSSelectorLi
 	options.prefixes = s->prefixes;
 	options.prefixCount = s->prefixCount;
 	options.parent = parent;
-	options.nested = parent != NULL;
-	list = W_ParseCSSSelectorList(s->source, &rule->prelude, &options);
-	if (list == NULL)
-		return;
-	s->c->selectors = wrealloc(s->c->selectors, sizeof(W_CSSSelectorList *) * (size_t)(s->c->selectorCount + 1));
-	s->c->selectors[s->c->selectorCount++] = list;
-	readBlock(s, rule, list, layer, depth);
+	options.nested = nested;
+	options.scoped = scoped;
+	list = W_ParseCSSSelectorList(s->source, values, &options);
+	if (list) {
+		s->c->selectors =
+			wrealloc(s->c->selectors, sizeof(W_CSSSelectorList *) * (size_t)(s->c->selectorCount + 1));
+		s->c->selectors[s->c->selectorCount++] = list;
+	}
+	return list;
 }
 
-static void readItems(Sheet *s, const W_CSSItem *items, int count, const W_CSSSelectorList *parent, int layer,
-		      int depth)
+/* a style rule: its selectors, its declarations, the rules nested in it */
+static void readStyleRule(Sheet *s, const W_CSSRule *rule, const Context *x, int depth)
+{
+	/* in @scope, a selector is relative to the scope root, as a nested one is to its rule (Cascade 6, 2.5) */
+	W_CSSSelectorList *list = parseSelectors(s, &rule->prelude, x->parent, x->parent != NULL || x->scope != NULL,
+						  x->parent == NULL && x->scope != NULL);
+	Context inner = *x;
+
+	if (list == NULL)
+		return;
+	inner.parent = list;
+	readBlock(s, rule, &inner, depth);
+}
+
+/* @scope [(<scope-start>)]? [to (<scope-end>)]? (Cascade 6, 2.5) */
+static void readScope(Sheet *s, const W_CSSRule *rule, const Context *x, int depth)
+{
+	Scope *scope = wmalloc(sizeof(Scope));
+	Context inner = *x;
+	int i = 0, ok = 1;
+	const W_CSSValueList *p = &rule->prelude;
+
+	scope->outer = x->scope;
+	scope->owner = s->owner;
+	while (i < p->count && p->items[i].type == W_CSSWhitespace)
+		i++;
+	if (i < p->count && p->items[i].type == W_CSSBlock && p->items[i].bracket == W_CSSOpenParen) {
+		scope->start = parseSelectors(s, &p->items[i].values, x->parent, x->parent != NULL || x->scope != NULL,
+					      x->parent == NULL && x->scope != NULL);
+		ok = scope->start != NULL;
+		i++;
+	}
+	while (i < p->count && p->items[i].type == W_CSSWhitespace)
+		i++;
+	if (ok && i < p->count && p->items[i].type == W_CSSIdent && sameName(p->items[i].text, "to")) {
+		i++;
+		while (i < p->count && p->items[i].type == W_CSSWhitespace)
+			i++;
+		if (i < p->count && p->items[i].type == W_CSSBlock && p->items[i].bracket == W_CSSOpenParen) {
+			/* relative to the scope root: ":scope" there */
+			scope->end = parseSelectors(s, &p->items[i].values, NULL, 1, 1);
+			ok = scope->end != NULL;
+			i++;
+		} else {
+			ok = 0;
+		}
+	}
+	while (i < p->count && p->items[i].type == W_CSSWhitespace)
+		i++;
+	/* no start: the parent element of the sheet's owner (a <style>'s), or of the rule it is nested in */
+	if (!ok || i != p->count || (scope->start == NULL && s->owner == NULL && x->parent == NULL)) {
+		wfree(scope);
+		return;
+	}
+	if (scope->start == NULL && x->parent)
+		scope->start = (W_CSSSelectorList *)x->parent;
+	s->c->scopes = wrealloc(s->c->scopes, sizeof(Scope *) * (size_t)(s->c->scopeCount + 1));
+	s->c->scopes[s->c->scopeCount++] = scope;
+	inner.scope = scope;
+	inner.parent = NULL;
+	readBlock(s, rule, &inner, depth);
+}
+
+/* @container [<container-name>]? <container-query> (Containment 3, 6.1) */
+static void readContainer(Sheet *s, const W_CSSRule *rule, const Context *x, int depth)
+{
+	Container *container = wmalloc(sizeof(Container));
+	Context inner = *x;
+	const W_CSSValueList *p = &rule->prelude;
+	int i = 0;
+
+	while (i < p->count && p->items[i].type == W_CSSWhitespace)
+		i++;
+	if (i < p->count && p->items[i].type == W_CSSIdent && !sameName(p->items[i].text, "not")
+	    && !sameName(p->items[i].text, "none")) {
+		container->name = wstrdup(p->items[i].text);
+		i++;
+	}
+	for (; i < p->count; i++)
+		push(&container->condition, &p->items[i]);
+	container->outer = x->container;
+	s->c->containers = wrealloc(s->c->containers, sizeof(Container *) * (size_t)(s->c->containerCount + 1));
+	s->c->containers[s->c->containerCount++] = container;
+	inner.container = container;
+	readBlock(s, rule, &inner, depth);
+}
+
+/* the margin at-rules of @page (Paged Media 3, 5.4) */
+static const char *const marginNames[] = {
+	"top-left-corner", "top-left", "top-center", "top-right", "top-right-corner", "right-top", "right-middle",
+	"right-bottom", "bottom-right-corner", "bottom-right", "bottom-center", "bottom-left", "bottom-left-corner",
+	"left-bottom", "left-middle", "left-top",
+};
+
+/* @page <page-selector-list>? (Paged Media 3, 4.1): "name? [:first | :left | :right | :blank]*", by commas */
+static PageSelectors *readPageSelectors(const W_CSSValueList *p)
+{
+	PageSelectors *list = wmalloc(sizeof(PageSelectors));
+	PageSelector current;
+	int any = 0, colon = 0, i;
+
+	memset(&current, 0, sizeof(current));
+	if (blank(p))
+		return list;	/* every page */
+	for (i = 0; i <= p->count; i++) {
+		const W_CSSValue *v = i < p->count ? &p->items[i] : NULL;
+
+		if (v == NULL || v->type == W_CSSComma) {
+			if (!any || colon)
+				break;
+			list->items = wrealloc(list->items, sizeof(PageSelector) * (size_t)(list->count + 1));
+			list->items[list->count++] = current;
+			memset(&current, 0, sizeof(current));
+			any = 0;
+			continue;
+		}
+		if (v->type == W_CSSWhitespace) {
+			if (colon)
+				break;
+			continue;
+		}
+		if (v->type == W_CSSColon && !colon) {
+			colon = 1;
+			continue;
+		}
+		if (v->type != W_CSSIdent)
+			break;
+		if (colon) {
+			unsigned flag = sameName(v->text, "first") ? W_CSSPageFirst : sameName(v->text, "left") ? W_CSSPageLeft
+					: sameName(v->text, "right") ? W_CSSPageRight : sameName(v->text, "blank") ? W_CSSPageBlank : 0;
+
+			if (flag == 0)
+				break;
+			current.pseudos |= flag;
+			/* :first and :blank count as classes, :left and :right as types; the name as an id (4.2) */
+			current.specificity += flag == W_CSSPageLeft || flag == W_CSSPageRight ? W_CSS_SPECIFICITY(0, 0, 1)
+										   : W_CSS_SPECIFICITY(0, 1, 0);
+			colon = 0;
+		} else if (current.name == NULL && current.pseudos == 0) {
+			current.name = wstrdup(v->text);
+			current.specificity += W_CSS_SPECIFICITY(1, 0, 0);
+		} else {
+			break;
+		}
+		any = 1;
+	}
+	if (i <= p->count) {
+		/* not a page selector list: the rule is dropped */
+		wfree(current.name);
+		freePageSelectors(list);
+		return NULL;
+	}
+	return list;
+}
+
+static void readPage(Sheet *s, const W_CSSRule *rule, const Context *x, int depth)
+{
+	PageSelectors *selectors = readPageSelectors(&rule->prelude);
+	Context inner = *x;
+
+	if (selectors == NULL)
+		return;
+	s->c->pageSelectors =
+		wrealloc(s->c->pageSelectors, sizeof(PageSelectors *) * (size_t)(s->c->pageSelectorCount + 1));
+	s->c->pageSelectors[s->c->pageSelectorCount++] = selectors;
+	inner.page = selectors;
+	inner.parent = NULL;
+	readBlock(s, rule, &inner, depth);
+}
+
+/* the declarations of a margin box of the @page they are in */
+static void readMargin(Sheet *s, const W_CSSRule *rule, const char *margin, const Context *x)
+{
+	W_CSSItemList items = { 0 };
+	Rule *r = newPageRule(s->c, x->page, margin, s->origin, x->layer);
+
+	W_ParseCSSBlockContents(s->source, &rule->block, &items);
+	for (int i = 0; i < items.count; i++)
+		if (items.items[i].type == W_CSSItemDeclaration)
+			addDeclaration(s->c, r, &items.items[i].declaration);
+	W_FreeCSSItems(&items);
+}
+
+/* the name a prelude gives (an ident or a string), NULL when it is not one name */
+static char *preludeName(const W_CSSValueList *p)
+{
+	const W_CSSValue *v = onlyValue(p);
+
+	if (v && (v->type == W_CSSIdent || v->type == W_CSSString))
+		return wstrdup(v->text);
+	return NULL;
+}
+
+static W_CSSAtRuleBlock *newBlock(Sheet *s, const char *atRule, char *name, int layer)
+{
+	W_CSSAtRuleBlock *b = wmalloc(sizeof(W_CSSAtRuleBlock));
+	Block *entry;
+
+	b->atRule = wstrdup(atRule);
+	b->name = name;
+	s->c->blocks = wrealloc(s->c->blocks, sizeof(Block) * (size_t)(s->c->blockCount + 1));
+	entry = &s->c->blocks[s->c->blockCount++];
+	entry->block = b;
+	entry->origin = s->origin;
+	entry->layer = layer;
+	entry->order = s->c->order++;
+	return b;
+}
+
+static void addValue(W_CSSDescriptorValue **values, int *count, const char *name, const W_CSSValueList *value,
+		     int copy)
+{
+	*values = wrealloc(*values, sizeof(W_CSSDescriptorValue) * (size_t)(*count + 1));
+	(*values)[*count].name = wstrdup(name);
+	if (copy)
+		copyList(&(*values)[*count].value, value);
+	else
+		(*values)[*count].value = *value;
+	(*count)++;
+}
+
+/* a declaration of a keyframe as its longhands (the animation properties and !important dropped: Animations 1, 4) */
+static void addKeyframeDeclaration(W_CSSKeyframe *k, const W_CSSDeclaration *d)
+{
+	int property;
+	W_CSSValueValidity validity;
+
+	if (d->important)
+		return;
+	if (strncmp(d->name, "--", 2) == 0) {
+		addValue(&k->values, &k->count, d->name, &d->value, 1);
+		return;
+	}
+	property = W_CSSPropertyIndex(d->name);
+	if (property < 0)
+		return;
+	{
+		const char *name = W_CSS_STRING(W_CSSProperties[property].name);
+
+		if (strncmp(name, "animation", 9) == 0 && strcmp(name, "animation-timing-function") != 0
+		    && strcmp(name, "animation-composition") != 0)
+			return;
+	}
+	validity = W_CSSPropertyValueValidity(d->name, &d->value);
+	if (validity == W_CSSValueInvalid || validity == W_CSSValueWideKeyword)
+		return;
+	if (validity == W_CSSValuePending || !W_CSSIsShorthand(property)) {
+		/* pending: kept whole, with the shorthand's name */
+		addValue(&k->values, &k->count, W_CSS_STRING(W_CSSProperties[property].name), &d->value, 1);
+		return;
+	}
+	{
+		W_CSSLonghandValue *longhands;
+		int n;
+
+		if (!W_CSSExpandShorthand(property, &d->value, &longhands, &n))
+			return;
+		for (int i = 0; i < n; i++) {
+			addValue(&k->values, &k->count, W_CSS_STRING(W_CSSProperties[longhands[i].property].name),
+				 &longhands[i].value, 0);
+			memset(&longhands[i].value, 0, sizeof(W_CSSValueList));
+		}
+		W_FreeCSSLonghandValues(longhands, n);
+	}
+}
+
+/* <keyframe-selector>#: from, to, <percentage [0,100]>, <timeline-range-name> <percentage> (Animations 2, 3.1) */
+static int readKeyframeSelectors(const W_CSSValueList *p, W_CSSKeyframe *k)
+{
+	int i = 0;
+
+	for (;;) {
+		char *range = NULL;
+		double offset;
+
+		while (i < p->count && p->items[i].type == W_CSSWhitespace)
+			i++;
+		if (i >= p->count)
+			return 0;
+		if (p->items[i].type == W_CSSIdent && sameName(p->items[i].text, "from")) {
+			offset = 0;
+		} else if (p->items[i].type == W_CSSIdent && sameName(p->items[i].text, "to")) {
+			offset = 1;
+		} else {
+			if (p->items[i].type == W_CSSIdent) {
+				range = wstrdup(p->items[i].text);
+				i++;
+				while (i < p->count && p->items[i].type == W_CSSWhitespace)
+					i++;
+			}
+			if (i >= p->count || p->items[i].type != W_CSSPercentage || p->items[i].number < 0
+			    || p->items[i].number > 100) {
+				wfree(range);
+				return 0;
+			}
+			offset = p->items[i].number / 100;
+		}
+		i++;
+		k->offsets = wrealloc(k->offsets, sizeof(double) * (size_t)(k->offsetCount + 1));
+		k->ranges = wrealloc(k->ranges, sizeof(char *) * (size_t)(k->offsetCount + 1));
+		k->offsets[k->offsetCount] = offset;
+		k->ranges[k->offsetCount] = range;
+		k->offsetCount++;
+		while (i < p->count && p->items[i].type == W_CSSWhitespace)
+			i++;
+		if (i == p->count)
+			return 1;
+		if (p->items[i].type != W_CSSComma)
+			return 0;
+		i++;
+	}
+}
+
+static void readKeyframes(Sheet *s, const W_CSSRule *rule, int layer)
+{
+	char *name = preludeName(&rule->prelude);
+	W_CSSItemList items = { 0 };
+	W_CSSAtRuleBlock *b;
+
+	/* <keyframes-name>: a <custom-ident> (not "none" nor a CSS-wide keyword) or a <string> */
+	if (name == NULL || (onlyValue(&rule->prelude)->type == W_CSSIdent
+			     && (sameName(name, "none") || wideKeyword(&rule->prelude) != KeywordNone))) {
+		wfree(name);
+		return;
+	}
+	b = newBlock(s, "keyframes", name, layer);
+	W_ParseCSSBlockContents(s->source, &rule->block, &items);
+	for (int i = 0; i < items.count; i++) {
+		W_CSSKeyframe k;
+		W_CSSItemList declarations = { 0 };
+
+		if (items.items[i].type != W_CSSItemRule || items.items[i].rule.type != W_CSSQualifiedRule)
+			continue;
+		memset(&k, 0, sizeof(k));
+		if (!readKeyframeSelectors(&items.items[i].rule.prelude, &k)) {
+			W_FreeCSSKeyframe(&k);
+			continue;
+		}
+		W_ParseCSSBlockContents(s->source, &items.items[i].rule.block, &declarations);
+		for (int j = 0; j < declarations.count; j++)
+			if (declarations.items[j].type == W_CSSItemDeclaration)
+				addKeyframeDeclaration(&k, &declarations.items[j].declaration);
+		W_FreeCSSItems(&declarations);
+		b->keyframes = wrealloc(b->keyframes, sizeof(W_CSSKeyframe) * (size_t)(b->keyframeCount + 1));
+		b->keyframes[b->keyframeCount++] = k;
+	}
+	W_FreeCSSItems(&items);
+}
+
+/* an at-rule of descriptors (@font-face, @counter-style, @font-palette-values, @position-try, @view-transition...):
+ * those valid for it kept, the later of a name winning */
+static void readDescriptors(Sheet *s, const W_CSSRule *rule, int layer)
+{
+	W_CSSItemList items = { 0 };
+	W_CSSAtRuleBlock *b;
+	int properties = sameName(rule->name, "position-try");	/* its descriptors are properties */
+	char *lower = wstrdup(rule->name);
+
+	for (char *k = lower; *k; k++)
+		*k = (char)lowerASCII((unsigned char)*k);
+	b = newBlock(s, lower, preludeName(&rule->prelude), layer);
+	wfree(lower);
+	W_ParseCSSBlockContents(s->source, &rule->block, &items);
+	for (int i = 0; i < items.count; i++) {
+		const W_CSSDeclaration *d = &items.items[i].declaration;
+		int valid;
+
+		if (items.items[i].type != W_CSSItemDeclaration)
+			continue;
+		valid = properties ? W_CSSPropertyValueValidity(d->name, &d->value) != W_CSSValueInvalid
+				   : W_CSSDescriptorValueValid(b->atRule, d->name, &d->value);
+		if (!valid)
+			continue;
+		for (int k = 0; k < b->count; k++) {
+			if (sameName(b->descriptors[k].name, d->name)) {
+				W_FreeCSSValues(&b->descriptors[k].value);
+				copyList(&b->descriptors[k].value, &d->value);
+				valid = 0;
+			}
+		}
+		if (valid)
+			addValue(&b->descriptors, &b->count, d->name, &d->value, 1);
+	}
+	W_FreeCSSItems(&items);
+}
+
+static void readItems(Sheet *s, const W_CSSItem *items, int count, const Context *x, int depth)
 {
 	int ruleIndex = -1;	/* the rule of the declarations read last, one after the other */
 
@@ -665,80 +1196,116 @@ static void readItems(Sheet *s, const W_CSSItem *items, int count, const W_CSSSe
 
 		if (item->type == W_CSSItemDeclaration) {
 			/* declarations go to the style rule they are in (Nesting 3.2: those after a nested rule are a
-			 * rule of their own); at the top of a sheet there is none */
-			if (parent == NULL)
+			 * rule of their own), or to the @page; at the top of a sheet there is none */
+			if (x->parent == NULL && x->page == NULL)
 				continue;
 			if (ruleIndex < 0) {
-				newRule(s->c, parent, s->origin, layer);
-				ruleIndex = s->c->ruleCount - 1;
+				Rule *r = x->page ? newPageRule(s->c, x->page, NULL, s->origin, x->layer)
+						  : newRule(s->c, x->parent, s->origin, x->layer);
+
+				r->starting = x->starting;
+				r->scope = x->scope;
+				r->container = x->container;
+				ruleIndex = x->page ? s->c->pageRuleCount - 1 : s->c->ruleCount - 1;
 			}
-			addDeclaration(s->c, &s->c->rules[ruleIndex], &item->declaration);
+			addDeclaration(s->c, x->page ? &s->c->pageRules[ruleIndex] : &s->c->rules[ruleIndex],
+				       &item->declaration);
 			continue;
 		}
 		if (item->type != W_CSSItemRule)
 			continue;
 		ruleIndex = -1;
+		if (x->page) {
+			/* in @page: the margin rules */
+			for (size_t m = 0; m < COUNT(marginNames); m++)
+				if (isAtRule(item, marginNames[m]) && item->rule.hasBlock)
+					readMargin(s, &item->rule, marginNames[m], x);
+			continue;
+		}
 		if (item->rule.type == W_CSSQualifiedRule) {
-			readStyleRule(s, &item->rule, parent, layer, depth);
-		} else if (isAtRule(item, "media")) {
-			if (item->rule.hasBlock && W_CSSMediaListMatches(&item->rule.prelude, &s->c->options.media))
-				readBlock(s, &item->rule, parent, layer, depth);
-		} else if (isAtRule(item, "supports")) {
-			if (item->rule.hasBlock && W_CSSSupports(&item->rule.prelude))
-				readBlock(s, &item->rule, parent, layer, depth);
-		} else if (isAtRule(item, "layer")) {
-			int k = 0;
-
-			if (item->rule.hasBlock) {
-				/* one name, or none: an anonymous layer */
-				int into;
-
-				if (blank(&item->rule.prelude)) {
-					into = addLayer(s->c, layer, NULL, 0);
-				} else {
-					into = readLayerName(s->c, layer, &item->rule.prelude, &k);
-					while (k < item->rule.prelude.count
-					       && item->rule.prelude.items[k].type == W_CSSWhitespace)
-						k++;
-					if (k != item->rule.prelude.count)
-						into = -1;
-				}
-				if (into >= 0)
-					readBlock(s, &item->rule, parent, into, depth);
-			} else if (parent == NULL) {
+			readStyleRule(s, &item->rule, x, depth);
+		} else if (!item->rule.hasBlock) {
+			if (isAtRule(item, "layer") && x->parent == NULL) {
 				/* a statement: the names, in their order */
+				int k = 0;
+
 				while (k < item->rule.prelude.count) {
-					if (readLayerName(s->c, layer, &item->rule.prelude, &k) < 0)
+					if (readLayerName(s->c, x->layer, &item->rule.prelude, &k) < 0)
 						break;
 					while (k < item->rule.prelude.count
 					       && (item->rule.prelude.items[k].type == W_CSSWhitespace
 						   || item->rule.prelude.items[k].type == W_CSSComma))
 						k++;
 				}
+			} else if (isAtRule(item, "import") && x->parent == NULL && depth == 0) {
+				readImport(s, &item->rule, x->layer);
+			} else if (isAtRule(item, "namespace") && x->parent == NULL && depth == 0) {
+				readNamespace(s, &item->rule);
 			}
-		} else if (isAtRule(item, "import") && parent == NULL && depth == 0) {
-			readImport(s, &item->rule, layer);
-		} else if (isAtRule(item, "namespace") && parent == NULL && depth == 0) {
-			readNamespace(s, &item->rule);
-		} else if (isAtRule(item, "property") && parent == NULL) {
-			readProperty(s, &item->rule);
+		} else if (isAtRule(item, "media")) {
+			if (W_CSSMediaListMatches(&item->rule.prelude, &s->c->options.media))
+				readBlock(s, &item->rule, x, depth);
+		} else if (isAtRule(item, "supports")) {
+			if (W_CSSSupports(&item->rule.prelude))
+				readBlock(s, &item->rule, x, depth);
+		} else if (isAtRule(item, "layer")) {
+			/* one name, or none: an anonymous layer */
+			Context inner = *x;
+			int k = 0;
+
+			if (blank(&item->rule.prelude)) {
+				inner.layer = addLayer(s->c, x->layer, NULL, 0);
+			} else {
+				inner.layer = readLayerName(s->c, x->layer, &item->rule.prelude, &k);
+				while (k < item->rule.prelude.count && item->rule.prelude.items[k].type == W_CSSWhitespace)
+					k++;
+				if (k != item->rule.prelude.count)
+					inner.layer = -1;
+			}
+			if (inner.layer >= 0)
+				readBlock(s, &item->rule, &inner, depth);
+		} else if (isAtRule(item, "starting-style")) {
+			Context inner = *x;
+
+			inner.starting = 1;
+			readBlock(s, &item->rule, &inner, depth);
+		} else if (isAtRule(item, "scope")) {
+			readScope(s, &item->rule, x, depth);
+		} else if (isAtRule(item, "container")) {
+			readContainer(s, &item->rule, x, depth);
+		} else if (x->parent == NULL && x->scope == NULL) {
+			/* the at-rules of the top (or of a group rule there) */
+			if (isAtRule(item, "property"))
+				readProperty(s, &item->rule);
+			else if (isAtRule(item, "page"))
+				readPage(s, &item->rule, x, depth);
+			else if (isAtRule(item, "keyframes"))
+				readKeyframes(s, &item->rule, x->layer);
+			else if (isAtRule(item, "font-face") || isAtRule(item, "counter-style")
+				 || isAtRule(item, "font-palette-values") || isAtRule(item, "position-try")
+				 || isAtRule(item, "view-transition") || isAtRule(item, "font-feature-values"))
+				readDescriptors(s, &item->rule, x->layer);
 		}
-		/* @font-face, @keyframes, @page, @counter-style, @scope, @container...: not read here yet */
 	}
 }
 
-static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, const char *url, int layer, int depth)
+static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, const char *url,
+		      const W_DomNode *owner, int layer, int depth)
 {
 	W_CSSSource *source = W_NewCSSSource(text, strlen(text));
 	W_CSSItemList items = { 0 };
+	Context x;
 	Sheet s;
 
 	memset(&s, 0, sizeof(s));
+	memset(&x, 0, sizeof(x));
 	s.c = c;
 	s.source = source;
 	s.origin = origin;
 	s.url = url;
+	s.owner = owner;
 	s.depth = depth;
+	x.layer = layer;
 	W_ParseCSSStylesheet(source, &items);
 	/* @import and @namespace count only before the other rules (@charset and @layer statements aside) */
 	{
@@ -770,7 +1337,7 @@ static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, con
 				if (!before)
 					continue;
 			}
-			readItems(&s, item, 1, NULL, layer, 0);
+			readItems(&s, item, 1, &x, 0);
 		}
 	}
 	W_FreeCSSItems(&items);
@@ -785,7 +1352,7 @@ static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, con
 
 void W_CSSCascadeAddText(W_CSSCascade *c, W_CSSOrigin origin, const char *text, const char *url)
 {
-	readSheet(c, origin, text, url, (int)origin, 0);
+	readSheet(c, origin, text, url, NULL, (int)origin, 0);
 }
 
 /* the text of an element's children */
@@ -851,7 +1418,7 @@ void W_CSSCascadeAddDocument(W_CSSCascade *c, const W_DomNode *document, const c
 			if (type == NULL || *type == 0 || sameName(type, "text/css")) {
 				char *text = childText(n);
 
-				W_CSSCascadeAddText(c, W_CSSOriginAuthor, text, base);
+				readSheet(c, W_CSSOriginAuthor, text, base, n, W_CSSOriginAuthor, 0);
 				wfree(text);
 			}
 		} else if (n->type == W_DomElement && W_DomIsHTML(n, "link") && c->options.load
@@ -878,6 +1445,212 @@ void W_CSSCascadeAddDocument(W_CSSCascade *c, const W_DomNode *document, const c
 }
 
 /* ------------------------------------------------------------------ */
+/* The rules by what their subjects ask                               */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Each rule is in the buckets of its selectors' subject compounds: of the
+ * id it asks, else of a class, else of the tag; a compound that asks none
+ * of these (or "&") puts the rule in the bucket of all. Keys are in
+ * ASCII lowercase: matching itself tells the rest (quirks, XML).
+ */
+typedef struct {
+	char *key;		/* "#id", ".class", "tag" */
+	int *rules;
+	int count, capacity;
+} Bucket;
+
+struct Index {
+	Bucket *buckets;	/* open addressing; size a power of two */
+	int size, used;
+	int *all;		/* the rules of no bucket */
+	int allCount, allCapacity;
+	int indexed;		/* the rules indexed so far */
+	unsigned *seen;		/* a rule's last matching: each is matched once per element */
+	unsigned stamp;
+};
+
+static unsigned hashKey(const char *s)
+{
+	unsigned h = 2166136261u;
+
+	while (*s)
+		h = (h ^ (unsigned char)lowerASCII((unsigned char)*s++)) * 16777619u;
+	return h;
+}
+
+static char *keyOf(char prefix, const char *name)
+{
+	size_t n = strlen(name);
+	char *key = wmalloc(n + 2), *k = key;
+
+	if (prefix)
+		*k++ = prefix;
+	for (size_t i = 0; i <= n; i++)
+		k[i] = (char)lowerASCII((unsigned char)name[i]);
+	return key;
+}
+
+static void addTo(int **list, int *count, int *capacity, int rule)
+{
+	if (*count && (*list)[*count - 1] == rule)
+		return;
+	if (*count == *capacity) {
+		*capacity = *capacity ? *capacity * 2 : 8;
+		*list = wrealloc(*list, sizeof(int) * (size_t)*capacity);
+	}
+	(*list)[(*count)++] = rule;
+}
+
+static Bucket *findBucket(struct Index *x, const char *key, int create)
+{
+	unsigned h;
+
+	if (x->size == 0 && !create)
+		return NULL;
+	if (create && (x->used + 1) * 2 > x->size) {
+		Bucket *old = x->buckets;
+		int oldSize = x->size;
+
+		x->size = x->size ? x->size * 2 : 64;
+		x->buckets = wmalloc(sizeof(Bucket) * (size_t)x->size);
+		for (int i = 0; i < oldSize; i++) {
+			if (old[i].key == NULL)
+				continue;
+			h = hashKey(old[i].key) & (unsigned)(x->size - 1);
+			while (x->buckets[h].key)
+				h = (h + 1) & (unsigned)(x->size - 1);
+			x->buckets[h] = old[i];
+		}
+		wfree(old);
+	}
+	h = hashKey(key) & (unsigned)(x->size - 1);
+	while (x->buckets[h].key) {
+		if (strcmp(x->buckets[h].key, key) == 0)
+			return &x->buckets[h];
+		h = (h + 1) & (unsigned)(x->size - 1);
+	}
+	if (!create)
+		return NULL;
+	x->buckets[h].key = wstrdup(key);
+	x->used++;
+	return &x->buckets[h];
+}
+
+static void indexRule(struct Index *x, const Rule *r, int rule)
+{
+	for (int k = 0; k < r->selectors->count; k++) {
+		const W_CSSSelector *sel = &r->selectors->selectors[k];
+		const W_CSSCompound *subject = sel->count ? &sel->compounds[0] : NULL;
+		const W_CSSSimpleSelector *best = NULL;
+
+		for (int i = 0; subject && i < subject->count; i++) {
+			const W_CSSSimpleSelector *s = &subject->simple[i];
+
+			if (s->type == W_CSSIDSelector)
+				best = s;
+			else if (s->type == W_CSSClassSelector && (best == NULL || best->type == W_CSSTypeSelector))
+				best = s;
+			else if (s->type == W_CSSTypeSelector && best == NULL)
+				best = s;
+		}
+		if (best == NULL) {
+			addTo(&x->all, &x->allCount, &x->allCapacity, rule);
+		} else {
+			char *key = keyOf(best->type == W_CSSIDSelector ? '#' : best->type == W_CSSClassSelector ? '.' : 0,
+					  best->name);
+			Bucket *b = findBucket(x, key, 1);
+
+			addTo(&b->rules, &b->count, &b->capacity, rule);
+			wfree(key);
+		}
+	}
+}
+
+static void updateIndex(W_CSSCascade *c)
+{
+	struct Index *x = c->index;
+
+	if (x == NULL)
+		x = c->index = wmalloc(sizeof(struct Index));
+	if (x->indexed == c->ruleCount)
+		return;
+	x->seen = wrealloc(x->seen, sizeof(unsigned) * (size_t)c->ruleCount);
+	for (int i = x->indexed; i < c->ruleCount; i++) {
+		x->seen[i] = 0;
+		indexRule(x, &c->rules[i], i);
+	}
+	x->indexed = c->ruleCount;
+}
+
+static void freeIndex(struct Index *x)
+{
+	if (x == NULL)
+		return;
+	for (int i = 0; i < x->size; i++) {
+		wfree(x->buckets[i].key);
+		wfree(x->buckets[i].rules);
+	}
+	wfree(x->buckets);
+	wfree(x->all);
+	wfree(x->seen);
+	wfree(x);
+}
+
+/* the rules the element may match: fn(rule) for each, once */
+static void candidateRules(W_CSSCascade *c, const W_DomNode *element, void (*fn)(void *data, int rule), void *data)
+{
+	struct Index *x = c->index;
+	const char *id = W_DomAttributeValue(element, "id"), *classes = W_DomAttributeValue(element, "class");
+	Bucket *b;
+	char *key;
+
+	if (++x->stamp == 0) {
+		memset(x->seen, 0, sizeof(unsigned) * (size_t)x->indexed);
+		x->stamp = 1;
+	}
+#define VISIT(list, count) \
+	for (int i_ = 0; i_ < (count); i_++) \
+		if (x->seen[(list)[i_]] != x->stamp) { \
+			x->seen[(list)[i_]] = x->stamp; \
+			fn(data, (list)[i_]); \
+		}
+	VISIT(x->all, x->allCount);
+	if (id && *id) {
+		key = keyOf('#', id);
+		if ((b = findBucket(x, key, 0)) != NULL)
+			VISIT(b->rules, b->count);
+		wfree(key);
+	}
+	while (classes && *classes) {
+		size_t n = 0;
+
+		while (*classes == ' ' || *classes == '\t' || *classes == '\n' || *classes == '\f' || *classes == '\r')
+			classes++;
+		while (classes[n] && classes[n] != ' ' && classes[n] != '\t' && classes[n] != '\n'
+		       && classes[n] != '\f' && classes[n] != '\r')
+			n++;
+		if (n) {
+			char *name = wstrndup(classes, n);
+
+			key = keyOf('.', name);
+			if ((b = findBucket(x, key, 0)) != NULL)
+				VISIT(b->rules, b->count);
+			wfree(key);
+			wfree(name);
+		}
+		classes += n;
+	}
+	if (element->name) {
+		key = keyOf(0, element->name);
+		if ((b = findBucket(x, key, 0)) != NULL)
+			VISIT(b->rules, b->count);
+		wfree(key);
+	}
+#undef VISIT
+}
+
+/* ------------------------------------------------------------------ */
 /* Sorting (Cascade 5, 6.1)                                           */
 /* ------------------------------------------------------------------ */
 
@@ -887,6 +1660,7 @@ typedef struct {
 	int attached;		/* of the style attribute */
 	int layer;		/* rank; reversed for !important */
 	unsigned specificity;
+	int proximity;		/* hops from the @scope root: fewer is higher; INT_MAX none */
 	int origin, layerIndex;
 } Entry;
 
@@ -902,6 +1676,8 @@ static int compareEntries(const void *a, const void *b)
 		return x->layer < y->layer ? -1 : 1;
 	if (x->specificity != y->specificity)
 		return x->specificity < y->specificity ? -1 : 1;
+	if (x->proximity != y->proximity)
+		return x->proximity > y->proximity ? -1 : 1;
 	return x->d->order < y->d->order ? -1 : x->d->order > y->d->order;
 }
 
@@ -910,7 +1686,8 @@ typedef struct {
 	int count, capacity;
 } Entries;
 
-static void addEntries(W_CSSCascade *c, Entries *e, const Rule *r, unsigned specificity, int attached)
+static void addEntries(W_CSSCascade *c, Entries *e, const Rule *r, unsigned specificity, int proximity,
+		       int attached)
 {
 	for (int i = 0; i < r->count; i++) {
 		const Declaration *d = &r->declarations[i];
@@ -927,6 +1704,7 @@ static void addEntries(W_CSSCascade *c, Entries *e, const Rule *r, unsigned spec
 		x->attached = attached;
 		x->layer = d->important ? -c->layers[r->layer].rank : c->layers[r->layer].rank;
 		x->specificity = specificity;
+		x->proximity = proximity;
 		x->origin = (int)r->origin;
 		x->layerIndex = r->layer;
 	}
@@ -1391,8 +2169,687 @@ static void readStyleAttribute(W_CSSCascade *c, W_CSSStyle *style, const W_DomNo
 	W_FreeCSSSource(source);
 }
 
-W_CSSStyle *W_CSSComputeStyle(W_CSSCascade *c, const W_DomNode *element, const W_CSSStyle *parent,
-			      W_CSSPseudoElement pseudo)
+/* ------------------------------------------------------------------ */
+/* Computed values                                                    */
+/* ------------------------------------------------------------------ */
+
+static int propertyIndex(const char *name)
+{
+	return W_CSSPropertyIndex(name);
+}
+
+/* the property's value set to one length */
+static void setValue(W_CSSStyle *style, int property, W_CSSValueList *value)
+{
+	if (style->owned[property]) {
+		W_FreeCSSValues((W_CSSValueList *)style->values[property]);
+		wfree((W_CSSValueList *)style->values[property]);
+	}
+	style->values[property] = value;
+	style->owned[property] = 1;
+}
+
+static void setNumeric(W_CSSStyle *style, int property, double n, const char *unit)
+{
+	W_CSSValueList *list = wmalloc(sizeof(W_CSSValueList));
+
+	push(list, &(W_CSSValue){ .type = unit ? W_CSSDimension : W_CSSNumber, .number = n == 0 ? 0 : n,
+				  .text = (char *)unit, .integer = unit == NULL && n == floor(n) });
+	setValue(style, property, list);
+}
+
+/* the one ident a value is, NULL when it is not one */
+static const char *identOf(const W_CSSValueList *v)
+{
+	const W_CSSValue *one = v ? onlyValue(v) : NULL;
+
+	return one && one->type == W_CSSIdent ? one->text : NULL;
+}
+
+/* the one number a value is, or fallback */
+static double numberOf(const W_CSSValueList *v, double fallback)
+{
+	const W_CSSValue *one = v ? onlyValue(v) : NULL;
+
+	return one && one->type == W_CSSNumber ? one->number : fallback;
+}
+
+/* the font size of medium (Fonts 4, 2.5: the user's preferred size) */
+static double mediumSize(const W_CSSCascade *c)
+{
+	return c->options.media.fontSize > 0 ? c->options.media.fontSize : 16;
+}
+
+/* font-size (Fonts 4, 2.5): the keywords by the scale of CSS 2 and HTML, the relative ones from the parent's */
+static double computeFontSize(W_CSSCascade *c, const W_CSSValueList *v, const W_CSSComputeContext *x, double parent)
+{
+	static const char *const sizes[] = { "xx-small", "x-small", "small", "medium", "large", "x-large", "xx-large",
+					     "xxx-large" };
+	static const double scale[] = { 3.0 / 5, 3.0 / 4, 8.0 / 9, 1, 6.0 / 5, 3.0 / 2, 2, 3 };
+	const char *ident = identOf(v);
+	const W_CSSValue *one = onlyValue(v);
+	double px;
+
+	if (ident) {
+		for (size_t i = 0; i < COUNT(sizes); i++)
+			if (sameName(ident, sizes[i]))
+				return mediumSize(c) * scale[i];
+		/* larger and smaller: by the ratio between the sizes of the scale, 1.2 (2.5) */
+		if (sameName(ident, "larger"))
+			return parent * 1.2;
+		if (sameName(ident, "smaller"))
+			return parent / 1.2;
+		return parent;	/* math: the scale of MathML too is the parent's here */
+	}
+	if (one && W_CSSValueInPx(x, one, &px))
+		return px < 0 ? 0 : px;
+	return parent;
+}
+
+/* font-weight (Fonts 4, 2.2): a number; bolder and lighter by the table of relative weights */
+static double computeWeight(const char *ident, double parent)
+{
+	if (sameName(ident, "normal"))
+		return 400;
+	if (sameName(ident, "bold"))
+		return 700;
+	if (sameName(ident, "bolder"))
+		return parent < 350 ? 400 : parent < 550 ? 700 : parent < 900 ? 900 : parent;
+	if (sameName(ident, "lighter"))
+		return parent < 100 ? parent : parent < 550 ? 100 : parent < 750 ? 400 : 700;
+	return -1;
+}
+
+/* a border width (Backgrounds 3, 3.2): thin, medium, thick; snapped to whole device pixels, at least one */
+static double borderWidth(const W_CSSComputeContext *x, const W_CSSValueList *v, double resolution, int *ok)
+{
+	const char *ident = identOf(v);
+	const W_CSSValue *one = onlyValue(v);
+	double px;
+
+	*ok = 1;
+	if (ident && sameName(ident, "thin"))
+		px = 1;
+	else if (ident && sameName(ident, "medium"))
+		px = 3;
+	else if (ident && sameName(ident, "thick"))
+		px = 5;
+	else if (!(one && W_CSSValueInPx(x, one, &px)))
+		return *ok = 0;
+	if (px <= 0)
+		return 0;
+	return px * resolution >= 1 ? floor(px * resolution) / resolution : 1 / resolution;
+}
+
+/* the element's place among its siblings, and their count, for sibling-index() and sibling-count() */
+static void siblings(const W_DomNode *element, int *index, int *count)
+{
+	*index = *count = 0;
+	if (element == NULL || element->parent == NULL)
+		return;
+	for (const W_DomNode *n = element->parent->first; n; n = n->next) {
+		if (n->type != W_DomElement)
+			continue;
+		(*count)++;
+		if (n == element)
+			*index = *count;
+	}
+}
+
+/* which properties take a <color>: 0 not known yet, 1 no, 2 yes */
+static char *takesColor;
+
+static int colorProperty(int property)
+{
+	if (takesColor == NULL)
+		takesColor = wmalloc((size_t)W_CSSPropertyCount);
+	if (takesColor[property] == 0)
+		takesColor[property] = W_CSSPropertyTakesType(property, "color") ? 2 : 1;
+	return takesColor[property] == 2;
+}
+
+/* the size of the nearest container the style's element is in, for the container units: 0 none */
+static int containerOf(W_CSSCascade *c, const W_CSSStyle *style, double *width, double *height)
+{
+	static int typeIndex = -2;
+
+	if (typeIndex == -2)
+		typeIndex = propertyIndex("container-type");
+	if (typeIndex < 0 || c->options.containerSize == NULL)
+		return 0;
+	for (const W_CSSStyle *s = style->parent; s; s = s->parent) {
+		const char *type = identOf(W_CSSStyleValue(s, typeIndex));
+
+		if (s->element == NULL || (s->parent && s->element == s->parent->element))
+			continue;
+		if (type && (sameName(type, "size") || sameName(type, "inline-size"))) {
+			*width = *height = -1;
+			c->options.containerSize(c->options.data, s->element, width, height);
+			return *width >= 0 || *height >= 0;
+		}
+	}
+	return 0;
+}
+
+/* whether a value computes the same for every element: no relative length, no function */
+static int sameEverywhere(const W_CSSValueList *v)
+{
+	for (int i = 0; i < v->count; i++) {
+		const char *canonical;
+		double factor;
+
+		if (v->items[i].type == W_CSSFunction
+		    || (v->items[i].type == W_CSSBlock && !sameEverywhere(&v->items[i].values))
+		    || (v->items[i].type == W_CSSDimension && W_CSSUnitInfo(v->items[i].text, &canonical, &factor) != 1))
+			return 0;
+	}
+	return 1;
+}
+
+static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *parent)
+{
+	static int fontSize = -2, lineHeight, fontWeight, color, writingMode, widths[7], styles[7];
+	static const char *const widthNames[] = { "border-top-width", "border-right-width", "border-bottom-width",
+						  "border-left-width", "outline-width", "column-rule-width" };
+	static const char *const styleNames[] = { "border-top-style", "border-right-style", "border-bottom-style",
+						  "border-left-style", "outline-style", "column-rule-style" };
+	W_CSSComputeContext x;
+	double resolution = c->options.media.resolution > 0 ? c->options.media.resolution : 1;
+	double parentSize = parent ? parent->fontSize : mediumSize(c), metrics[5];
+
+	if (fontSize == -2) {
+		fontSize = propertyIndex("font-size");
+		lineHeight = propertyIndex("line-height");
+		fontWeight = propertyIndex("font-weight");
+		color = propertyIndex("color");
+		writingMode = propertyIndex("writing-mode");
+		for (size_t i = 0; i < COUNT(widthNames); i++) {
+			widths[i] = propertyIndex(widthNames[i]);
+			styles[i] = propertyIndex(styleNames[i]);
+		}
+		widths[COUNT(widthNames)] = -1;
+	}
+	memset(&x, 0, sizeof(x));
+	x.viewportWidth = c->options.media.width;
+	x.viewportHeight = c->options.media.height;
+	if (!containerOf(c, style, &x.containerWidth, &x.containerHeight)) {
+		x.containerWidth = x.viewportWidth;
+		x.containerHeight = x.viewportHeight;
+	}
+	if (x.containerWidth < 0)
+		x.containerWidth = x.viewportWidth;
+	if (x.containerHeight < 0)
+		x.containerHeight = x.viewportHeight;
+	{
+		const char *mode = writingMode >= 0 ? identOf(style->values[writingMode]) : NULL;
+
+		x.vertical = mode && strncmp(mode, "vertical", 8) == 0;
+	}
+	siblings(style->element, &x.siblingIndex, &x.siblingCount);
+
+	/* font-size first, against the parent's (the root's rem against medium) */
+	if (parent)
+		memcpy(style->rootMetrics, parent->rootMetrics, sizeof(style->rootMetrics));
+	x.fontSize = parentSize;
+	x.rootFontSize = parent ? parent->rootFontSize : mediumSize(c);
+	x.lineHeight = parent ? parent->lineHeight : 1.2 * mediumSize(c);
+	x.rootLineHeight = parent ? parent->rootLineHeight : x.lineHeight;
+	x.ex = x.ch = parent ? parent->metrics[0] : 0.5;
+	x.cap = parent ? parent->metrics[1] : 1;
+	x.ch = parent ? parent->metrics[2] : 0.5;
+	x.ic = parent ? parent->metrics[3] : 1;
+	x.rootEx = parent ? parent->rootMetrics[0] : 0.5;
+	x.rootCap = parent ? parent->rootMetrics[1] : 1;
+	x.rootCh = parent ? parent->rootMetrics[2] : 0.5;
+	x.rootIc = parent ? parent->rootMetrics[3] : 1;
+	if (fontSize >= 0) {
+		if (parent && style->values[fontSize] == parent->values[fontSize]) {
+			style->fontSize = parent->fontSize;
+		} else {
+			x.percentBasis = parentSize;
+			style->fontSize = computeFontSize(c, style->values[fontSize], &x, parentSize);
+			x.percentBasis = 0;
+			setNumeric(style, fontSize, style->fontSize, "px");
+		}
+	} else {
+		style->fontSize = parentSize;
+	}
+	style->rootFontSize = parent ? parent->rootFontSize : style->fontSize;
+	x.fontSize = style->fontSize;
+	x.rootFontSize = style->rootFontSize;
+
+	/* the font's metrics, its other properties known */
+	metrics[0] = 0.5;
+	metrics[1] = 1;
+	metrics[2] = 0.5;
+	metrics[3] = 1;
+	metrics[4] = 1.2;
+	if (c->options.fontMetrics) {
+		double given[5] = { 0 };
+
+		if (c->options.fontMetrics(c->options.data, style, given))
+			for (int i = 0; i < 5; i++)
+				if (given[i] > 0)
+					metrics[i] = given[i];
+	}
+	memcpy(style->metrics, metrics, sizeof(style->metrics));
+	if (parent == NULL)
+		memcpy(style->rootMetrics, metrics, sizeof(style->rootMetrics));
+	x.ex = metrics[0];
+	x.cap = metrics[1];
+	x.ch = metrics[2];
+	x.ic = metrics[3];
+	x.rootEx = style->rootMetrics[0];
+	x.rootCap = style->rootMetrics[1];
+	x.rootCh = style->rootMetrics[2];
+	x.rootIc = style->rootMetrics[3];
+
+	/* line-height: normal and numbers kept, the rest in px (CSS 2, 10.8.1; Inline 3) */
+	style->lineHeight = metrics[4] * style->fontSize;
+	if (lineHeight >= 0) {
+		const W_CSSValueList *v = style->values[lineHeight];
+		const W_CSSValue *one = onlyValue(v);
+		double px;
+
+		if (one && one->type == W_CSSNumber) {
+			style->lineHeight = one->number * style->fontSize;
+		} else if (one && !(one->type == W_CSSIdent)) {
+			x.percentBasis = style->fontSize;
+			if (W_CSSValueInPx(&x, one, &px)) {
+				style->lineHeight = px;
+				if (!(parent && v == parent->values[lineHeight]))
+					setNumeric(style, lineHeight, px, "px");
+			} else {
+				/* a calculation of numbers: a number */
+				W_CSSValueList out;
+
+				if (!(parent && v == parent->values[lineHeight]) && W_CSSComputeValues(&x, v, &out)) {
+					W_CSSValueList *copy = wmalloc(sizeof(W_CSSValueList));
+
+					*copy = out;
+					setValue(style, lineHeight, copy);
+				}
+				style->lineHeight = numberOf(style->values[lineHeight], metrics[4]) * style->fontSize;
+			}
+			x.percentBasis = 0;
+		}
+	}
+	style->rootLineHeight = parent ? parent->rootLineHeight : style->lineHeight;
+	x.lineHeight = style->lineHeight;
+	x.rootLineHeight = style->rootLineHeight;
+
+	for (int p = 0; p < W_CSSPropertyCount; p++) {
+		const W_CSSValueList *v = style->values[p];
+		W_CSSValueList out;
+
+		if (v == NULL || p == fontSize || p == lineHeight || (parent && v == parent->values[p]))
+			continue;	/* a shorthand, done, or inherited: computed already */
+		if (p == fontWeight) {
+			const char *ident = identOf(v);
+			double weight = ident ? computeWeight(ident, parent ? numberOf(parent->values[p], 400) : 400) : -1;
+
+			if (weight >= 0) {
+				setNumeric(style, p, weight, NULL);
+				continue;
+			}
+		}
+		if (p == color) {
+			const char *ident = identOf(v);
+
+			if (ident && sameName(ident, "currentcolor")) {
+				/* currentcolor as the color is the parent's (Color 4, 4.4) */
+				style->values[p] = parent ? parent->values[p] : initialOf(c, p);
+				continue;
+			}
+		}
+		{
+			int border = -1;
+
+			for (int i = 0; widths[i] >= 0; i++)
+				if (widths[i] == p)
+					border = i;
+			if (border >= 0) {
+				const char *line = styles[border] >= 0 ? identOf(style->values[styles[border]]) : NULL;
+				int ok;
+				double px = borderWidth(&x, v, resolution, &ok);
+
+				/* none and hidden: zero (outline: none only) */
+				if (line && (sameName(line, "none") || (sameName(line, "hidden") && widths[border] != widths[4])))
+					px = 0, ok = 1;
+				if (ok && px == 0) {
+					if (c->zero.count == 0)
+						push(&c->zero, &(W_CSSValue){ .type = W_CSSDimension, .text = "px" });
+					if (style->owned[p]) {
+						W_FreeCSSValues((W_CSSValueList *)style->values[p]);
+						wfree((W_CSSValueList *)style->values[p]);
+						style->owned[p] = 0;
+					}
+					style->values[p] = &c->zero;
+					continue;
+				}
+				if (ok) {
+					setNumeric(style, p, px, "px");
+					continue;
+				}
+			}
+		}
+		if (v == &c->initial[p] && c->initialRead[p] != 4) {
+			/* an initial value the element does not change: computed once */
+			if (c->initialRead[p] == 1) {
+				x.colors = colorProperty(p);
+				if (!sameEverywhere(v))
+					c->initialRead[p] = 4;
+				else
+					c->initialRead[p] = W_CSSComputeValues(&x, v, &c->initialComputed[p]) ? 3 : 2;
+			}
+			if (c->initialRead[p] == 3)
+				style->values[p] = &c->initialComputed[p];
+			if (c->initialRead[p] != 4)
+				continue;
+		}
+		x.colors = colorProperty(p);
+		if (W_CSSComputeValues(&x, v, &out)) {
+			W_CSSValueList *copy = wmalloc(sizeof(W_CSSValueList));
+
+			*copy = out;
+			setValue(style, p, copy);
+		}
+	}
+
+	/* the registered custom properties, by their syntax */
+	for (int i = 0; i < style->customCount; i++) {
+		const Registration *r = registration(c, style->customs[i].name);
+		W_CSSValueList out;
+		int j = parent ? findCustom(parent, style->customs[i].name) : -1;
+
+		if (r == NULL || strcmp(r->syntax, "*") == 0 || style->customs[i].value == NULL
+		    || (j >= 0 && parent->customs[j].value == style->customs[i].value))
+			continue;
+		x.colors = W_CSSSyntaxTakesType(r->syntax, "color");
+		if (W_CSSComputeValues(&x, style->customs[i].value, &out)) {
+			W_CSSValueList *copy = wmalloc(sizeof(W_CSSValueList));
+
+			*copy = out;
+			if (style->customs[i].owned) {
+				W_FreeCSSValues((W_CSSValueList *)style->customs[i].value);
+				wfree((W_CSSValueList *)style->customs[i].value);
+			}
+			style->customs[i].value = copy;
+			style->customs[i].owned = 1;
+		}
+	}
+}
+
+typedef struct {
+	W_CSSCascade *c;
+	Entries *entries;
+	const W_DomNode *element;
+	const W_CSSMatchContext *context;
+	W_CSSPseudoElement pseudo;
+	const W_CSSStyle *parent;	/* where the containers are looked for */
+	int starting;			/* @starting-style rules count */
+} MatchWork;
+
+static const W_DomNode *parentElement(const W_DomNode *n)
+{
+	return n && n->parent && n->parent->type == W_DomElement ? n->parent : NULL;
+}
+
+static int listMatches(const W_CSSSelectorList *list, const W_DomNode *element, const W_CSSMatchContext *context,
+		       const W_DomNode *scope)
+{
+	W_CSSMatchContext inner = *context;
+
+	inner.scope = scope;
+	for (int k = 0; k < list->count; k++)
+		if (W_CSSSelectorPseudoElement(&list->selectors[k]) == W_CSSNoPseudoElement
+		    && W_CSSSelectorMatches(&list->selectors[k], element, &inner))
+			return 1;
+	return 0;
+}
+
+static int isRoot(const Scope *s, const W_DomNode *n, const W_CSSMatchContext *context);
+
+/* whether the element is in a scope of the root: under it (or it), not under a limit (Cascade 6, 2.5.1) */
+static int inScopeOf(const Scope *s, const W_DomNode *root, const W_DomNode *element,
+		     const W_CSSMatchContext *context)
+{
+	for (const W_DomNode *n = element; n; n = parentElement(n)) {
+		if (s->end && listMatches(s->end, n, context, root))
+			return 0;
+		if (n == root)
+			return 1;
+	}
+	return 0;
+}
+
+/* whether n is a scope root of s: it matches the start (in the outer scope, if any), or is the owner's parent */
+static int isRoot(const Scope *s, const W_DomNode *n, const W_CSSMatchContext *context)
+{
+	if (s->start == NULL)
+		return n == parentElement(s->owner);
+	if (s->outer == NULL)
+		return listMatches(s->start, n, context, context->scope);
+	for (const W_DomNode *o = n; o; o = parentElement(o))
+		if (isRoot(s->outer, o, context) && inScopeOf(s->outer, o, n, context)
+		    && listMatches(s->start, n, context, o))
+			return 1;
+	return 0;
+}
+
+/* ---- @container ---- */
+
+typedef struct {
+	MatchWork *mw;
+	const W_CSSStyle *container;
+} StyleQuery;
+
+static int hasIdent(const W_CSSValueList *v, const char *name)
+{
+	for (int i = 0; v && i < v->count; i++)
+		if (v->items[i].type == W_CSSIdent && (name ? strcmp(v->items[i].text, name) == 0
+						       : !sameName(v->items[i].text, "normal")
+							       && !sameName(v->items[i].text, "none")))
+			return 1;
+	return 0;
+}
+
+static int sameText(const W_CSSValueList *a, const W_CSSValueList *b)
+{
+	char *x = a ? W_CSSValuesText(a) : wstrdup(""), *y = b ? W_CSSValuesText(b) : wstrdup("");
+	int same = strcmp(x, y) == 0;
+
+	wfree(x);
+	wfree(y);
+	return same;
+}
+
+/* style(<name>: <value>) or style(<name>) against the container's style (Containment 3, 6.3) */
+static int styleQuery(void *data, const W_CSSValueList *query)
+{
+	const StyleQuery *q = data;
+	int i = 0, colon;
+	const char *name;
+	const W_CSSValueList *have;
+	W_CSSValueList want = { 0 };
+	int property = -1, r;
+
+	while (i < query->count && query->items[i].type == W_CSSWhitespace)
+		i++;
+	if (i >= query->count || query->items[i].type != W_CSSIdent)
+		return -1;
+	name = query->items[i++].text;
+	if (strncmp(name, "--", 2) != 0 && (property = W_CSSPropertyIndex(name)) < 0)
+		return -1;
+	while (i < query->count && query->items[i].type == W_CSSWhitespace)
+		i++;
+	colon = i < query->count && query->items[i].type == W_CSSColon;
+	if (!colon && i != query->count)
+		return -1;
+	if (property >= 0 && W_CSSIsShorthand(property))
+		return -1;
+	have = property >= 0 ? W_CSSStyleValue(q->container, property)
+			     : W_CSSStyleCustomProperty(q->container, name);
+	if (!colon) {
+		/* a property not at its initial value */
+		if (property >= 0)
+			return !hasIdent(have, "initial") && !sameText(have, initialOf(q->mw->c, property));
+		return have != NULL;
+	}
+	i++;
+	while (i < query->count && query->items[i].type == W_CSSWhitespace)
+		i++;
+	for (int k = i; k < query->count; k++)
+		push(&want, &query->items[k]);
+	while (want.count && want.items[want.count - 1].type == W_CSSWhitespace)
+		W_FreeCSSValue(&want.items[--want.count]);
+	r = sameText(have, &want);
+	W_FreeCSSValues(&want);
+	return r;
+}
+
+/* whether a condition asks about more than style(): a size feature, a scroll state... */
+static int needsSize(const W_CSSValueList *v)
+{
+	for (int i = 0; i < v->count; i++) {
+		if (v->items[i].type == W_CSSBlock && v->items[i].bracket == W_CSSOpenParen) {
+			int inner = 0;
+
+			for (int k = 0; k < v->items[i].values.count; k++)
+				if (v->items[i].values.items[k].type == W_CSSFunction
+				    || (v->items[i].values.items[k].type == W_CSSBlock
+					&& v->items[i].values.items[k].bracket == W_CSSOpenParen))
+					inner = 1;
+			if (!inner || needsSize(&v->items[i].values))
+				return 1;
+		} else if (v->items[i].type == W_CSSFunction && !sameName(v->items[i].text, "style")) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/* whether the containers an @container asks of hold the condition */
+static int containerMatches(MatchWork *mw, const Container *cn)
+{
+	static int typeIndex = -2, nameIndex = -2;
+	int size = needsSize(&cn->condition);
+
+	if (typeIndex == -2) {
+		typeIndex = W_CSSPropertyIndex("container-type");
+		nameIndex = W_CSSPropertyIndex("container-name");
+	}
+	for (const W_CSSStyle *s = mw->parent; s; s = s->parent) {
+		const W_CSSValueList *type = typeIndex >= 0 ? W_CSSStyleValue(s, typeIndex) : NULL;
+		W_CSSContainerQuery query;
+		StyleQuery q = { mw, s };
+
+		if (s->parent && s->element == s->parent->element)
+			continue;	/* a pseudo-element's style */
+		if (cn->name && !(nameIndex >= 0 && hasIdent(W_CSSStyleValue(s, nameIndex), cn->name)))
+			continue;
+		if (size && !hasIdent(type, NULL))
+			continue;
+		/* the nearest that can answer */
+		memset(&query, 0, sizeof(query));
+		query.width = query.height = -1;
+		if (size && mw->c->options.containerSize)
+			mw->c->options.containerSize(mw->c->options.data, s->element, &query.width, &query.height);
+		if (size && !hasIdent(type, "size"))
+			query.height = -1;	/* inline-size: only the inline axis */
+		query.style = styleQuery;
+		query.data = &q;
+		return W_CSSContainerMatches(&cn->condition, &query);
+	}
+	return 0;
+}
+
+/* a rule matched: its declarations as entries, with the specificity of its most specific selector that matches and,
+ * in @scope, the proximity of the nearest root */
+static void matchRule(void *data, int index)
+{
+	MatchWork *mw = data;
+	const Rule *r = &mw->c->rules[index];
+	unsigned specificity = 0;
+	int matched = 0, proximity = INT_MAX;
+	const W_DomNode *root = mw->context->scope;
+
+	if (r->starting && !mw->starting)
+		return;
+	for (const Container *cn = r->container; cn; cn = cn->outer)
+		if (!containerMatches(mw, cn))
+			return;
+	if (r->scope) {
+		int hops = 0;
+
+		for (root = mw->element; root; root = parentElement(root), hops++) {
+			if (isRoot(r->scope, root, mw->context) && inScopeOf(r->scope, root, mw->element, mw->context)) {
+				/* the nearest root under which a selector matches */
+				W_CSSMatchContext inner = *mw->context;
+
+				inner.scope = root;
+				for (int k = 0; k < r->selectors->count && !matched; k++)
+					if (W_CSSSelectorPseudoElement(&r->selectors->selectors[k]) == mw->pseudo
+					    && W_CSSSelectorMatches(&r->selectors->selectors[k], mw->element, &inner))
+						matched = 1;
+				if (matched)
+					break;
+			}
+		}
+		if (!matched)
+			return;
+		proximity = hops;
+		matched = 0;
+	}
+	for (int k = 0; k < r->selectors->count; k++) {
+		const W_CSSSelector *sel = &r->selectors->selectors[k];
+		W_CSSMatchContext inner = *mw->context;
+
+		if (W_CSSSelectorPseudoElement(sel) != mw->pseudo || (matched && sel->specificity <= specificity))
+			continue;
+		inner.scope = root;
+		if (W_CSSSelectorMatches(sel, mw->element, &inner)) {
+			matched = 1;
+			specificity = sel->specificity;
+		}
+	}
+	if (matched)
+		addEntries(mw->c, mw->entries, r, specificity, proximity, 0);
+}
+
+/* the @page rules for a page (a margin box of it), with the specificity of their best selector (Paged Media 3, 4) */
+static void matchPage(W_CSSCascade *c, Entries *entries, const char *page, unsigned pseudos, const char *margin)
+{
+	for (int i = 0; i < c->pageRuleCount; i++) {
+		const Rule *r = &c->pageRules[i];
+		int matched = r->page->count == 0;
+		unsigned specificity = 0;
+
+		if ((r->margin == NULL) != (margin == NULL) || (margin && strcmp(r->margin, margin) != 0))
+			continue;
+		for (int k = 0; k < r->page->count; k++) {
+			const PageSelector *s = &r->page->items[k];
+
+			if ((s->name && (page == NULL || strcmp(s->name, page) != 0)) || (s->pseudos & ~pseudos))
+				continue;
+			if (!matched || s->specificity > specificity)
+				specificity = s->specificity;
+			matched = 1;
+		}
+		if (matched)
+			addEntries(c, entries, r, specificity, INT_MAX, 0);
+	}
+}
+
+typedef struct {
+	int starting;
+	int isPage;
+	const char *page, *margin;
+	unsigned pseudos;
+} Mode;
+
+static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CSSStyle *parent,
+			   W_CSSPseudoElement pseudo, const Mode *mode)
 {
 	W_CSSStyle *style = wmalloc(sizeof(W_CSSStyle));
 	W_CSSMatchContext context;
@@ -1406,41 +2863,35 @@ W_CSSStyle *W_CSSComputeStyle(W_CSSCascade *c, const W_DomNode *element, const W
 	rankAll(c);
 	style->values = wmalloc(sizeof(W_CSSValueList *) * (size_t)W_CSSPropertyCount);
 	style->owned = wmalloc((size_t)W_CSSPropertyCount);
-	W_InitCSSMatchContext(&context, element);
-	if (c->options.state) {
-		context.scope = c->options.state->scope;
-		context.target = c->options.state->target;
-		context.hover = c->options.state->hover;
-		context.active = c->options.state->active;
-		context.focus = c->options.state->focus;
-		context.focusVisible = c->options.state->focusVisible;
-		context.state = c->options.state->state;
-		context.data = c->options.state->data;
-	}
+	style->element = element;
+	style->parent = parent;
 
-	/* the rules that match, and the style attribute */
-	for (int i = 0; i < c->ruleCount; i++) {
-		const Rule *r = &c->rules[i];
-		unsigned specificity = 0;
-		int matched = 0;
-
-		for (int k = 0; k < r->selectors->count; k++) {
-			const W_CSSSelector *sel = &r->selectors->selectors[k];
-
-			if (W_CSSSelectorPseudoElement(sel) != pseudo || (matched && sel->specificity <= specificity))
-				continue;
-			if (W_CSSSelectorMatches(sel, element, &context)) {
-				matched = 1;
-				specificity = sel->specificity;
-			}
+	if (mode->isPage) {
+		matchPage(c, &entries, mode->page, mode->pseudos, mode->margin);
+	} else {
+		W_InitCSSMatchContext(&context, element);
+		if (c->options.state) {
+			context.scope = c->options.state->scope;
+			context.target = c->options.state->target;
+			context.hover = c->options.state->hover;
+			context.active = c->options.state->active;
+			context.focus = c->options.state->focus;
+			context.focusVisible = c->options.state->focusVisible;
+			context.state = c->options.state->state;
+			context.data = c->options.state->data;
 		}
-		if (matched)
-			addEntries(c, &entries, r, specificity, 0);
-	}
-	if (pseudo == W_CSSNoPseudoElement) {
-		readStyleAttribute(c, style, element);
-		if (style->hasAttributeRule)
-			addEntries(c, &entries, &style->attributeRule, 0, 1);
+		/* the rules that match, and the style attribute */
+		updateIndex(c);
+		{
+			MatchWork mw = { c, &entries, element, &context, pseudo, parent, mode->starting };
+
+			candidateRules(c, element, matchRule, &mw);
+		}
+		if (pseudo == W_CSSNoPseudoElement) {
+			readStyleAttribute(c, style, element);
+			if (style->hasAttributeRule)
+				addEntries(c, &entries, &style->attributeRule, 0, INT_MAX, 1);
+		}
 	}
 	if (entries.count > 1)
 		qsort(entries.items, (size_t)entries.count, sizeof(Entry), compareEntries);
@@ -1580,6 +3031,8 @@ W_CSSStyle *W_CSSComputeStyle(W_CSSCascade *c, const W_DomNode *element, const W
 		style->values[p] = &d->value;
 	}
 
+	computeValues(c, style, parent);
+
 	for (int p = 0; p < W_CSSPropertyCount; p++)
 		wfree(byProperty[p].entries);
 	wfree(byProperty);
@@ -1661,4 +3114,113 @@ char *W_CSSStyleValueText(const W_CSSStyle *style, const char *name)
 		text = joined;
 	}
 	return text ? text : wstrdup("");
+}
+
+/* ------------------------------------------------------------------ */
+/* At-rules of descriptors                                            */
+/* ------------------------------------------------------------------ */
+
+void W_FreeCSSKeyframe(W_CSSKeyframe *k)
+{
+	for (int i = 0; i < k->offsetCount; i++)
+		wfree(k->ranges[i]);
+	wfree(k->ranges);
+	wfree(k->offsets);
+	for (int i = 0; i < k->count; i++) {
+		wfree(k->values[i].name);
+		W_FreeCSSValues(&k->values[i].value);
+	}
+	wfree(k->values);
+}
+
+void W_FreeCSSAtRuleBlock(W_CSSAtRuleBlock *b)
+{
+	if (b == NULL)
+		return;
+	wfree(b->atRule);
+	wfree(b->name);
+	for (int i = 0; i < b->count; i++) {
+		wfree(b->descriptors[i].name);
+		W_FreeCSSValues(&b->descriptors[i].value);
+	}
+	wfree(b->descriptors);
+	for (int i = 0; i < b->keyframeCount; i++)
+		W_FreeCSSKeyframe(&b->keyframes[i]);
+	wfree(b->keyframes);
+	wfree(b);
+}
+
+static const W_CSSCascade *sortingCascade;
+
+/* the cascade's order of at-rule blocks: origin (user agent, user, author), layer, order of appearance */
+static int compareBlocks(const void *a, const void *b)
+{
+	const Block *x = *(const Block *const *)a, *y = *(const Block *const *)b;
+	int rx = sortingCascade->layers[x->layer].rank, ry = sortingCascade->layers[y->layer].rank;
+
+	if (x->origin != y->origin)
+		return x->origin < y->origin ? -1 : 1;
+	if (rx != ry)
+		return rx < ry ? -1 : 1;
+	return x->order < y->order ? -1 : x->order > y->order;
+}
+
+int W_CSSCascadeAtRules(W_CSSCascade *c, const char *atRule, const W_CSSAtRuleBlock ***blocks)
+{
+	const Block **sorted = wmalloc(sizeof(Block *) * (size_t)(c->blockCount + 1));
+	int n = 0;
+
+	rankAll(c);
+	for (int i = 0; i < c->blockCount; i++)
+		if (sameName(c->blocks[i].block->atRule, atRule))
+			sorted[n++] = &c->blocks[i];
+	sortingCascade = c;
+	qsort(sorted, (size_t)n, sizeof(Block *), compareBlocks);
+	*blocks = wmalloc(sizeof(W_CSSAtRuleBlock *) * (size_t)(n + 1));
+	for (int i = 0; i < n; i++)
+		(*blocks)[i] = sorted[i]->block;
+	wfree(sorted);
+	return n;
+}
+
+const W_CSSAtRuleBlock *W_CSSCascadeNamedAtRule(W_CSSCascade *c, const char *atRule, const char *name)
+{
+	const W_CSSAtRuleBlock **blocks, *found = NULL;
+	int n = W_CSSCascadeAtRules(c, atRule, &blocks);
+
+	/* the last in the cascade's order (Animations 1, 4; Counter Styles 3, 3) */
+	for (int i = 0; i < n; i++)
+		if (blocks[i]->name && strcmp(blocks[i]->name, name) == 0)
+			found = blocks[i];
+	wfree(blocks);
+	return found;
+}
+
+W_CSSStyle *W_CSSComputeStyle(W_CSSCascade *c, const W_DomNode *element, const W_CSSStyle *parent,
+			      W_CSSPseudoElement pseudo)
+{
+	Mode mode = { 0 };
+
+	return compute(c, element, parent, pseudo, &mode);
+}
+
+W_CSSStyle *W_CSSComputeStartingStyle(W_CSSCascade *c, const W_DomNode *element, const W_CSSStyle *parent,
+				      W_CSSPseudoElement pseudo)
+{
+	Mode mode = { 0 };
+
+	mode.starting = 1;
+	return compute(c, element, parent, pseudo, &mode);
+}
+
+W_CSSStyle *W_CSSComputePageStyle(W_CSSCascade *c, const char *page, unsigned pseudos, const char *margin,
+				  const W_CSSStyle *parent)
+{
+	Mode mode = { 0 };
+
+	mode.isPage = 1;
+	mode.page = page;
+	mode.pseudos = pseudos;
+	mode.margin = margin;
+	return compute(c, NULL, parent, W_CSSNoPseudoElement, &mode);
 }

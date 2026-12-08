@@ -74,6 +74,15 @@ static const char *feature(void *data, const char *name)
 	return NULL;
 }
 
+/* every container: 500px by 300px */
+static void containerSize(void *data, const W_DomNode *element, double *width, double *height)
+{
+	(void)data;
+	(void)element;
+	*width = 500;
+	*height = 300;
+}
+
 static W_CSSMediaEnvironment screen(void)
 {
 	W_CSSMediaEnvironment e;
@@ -96,6 +105,7 @@ static Page *open(const char *html)
 	options.media = screen();
 	options.load = load;
 	options.environment = environment;
+	options.containerSize = containerSize;
 	page->document = W_ParseHTML(html, strlen(html), 1);
 	page->cascade = W_NewCSSCascade(&options);
 	if (userAgentSheet)
@@ -244,35 +254,35 @@ static void testShorthands(void)
 	checkOne("p { font: italic bold 12px/30px Georgia, serif }", "font-family", "Georgia, serif");
 	checkOne("p { font: italic bold 12px/30px Georgia, serif }", "line-height", "30px");
 	checkOne("p { background: url(a.png) no-repeat, red url(b.png) }", "background-repeat", "no-repeat, repeat");
-	checkOne("p { background: url(a.png) no-repeat, red url(b.png) }", "background-color", "red");
+	checkOne("p { background: url(a.png) no-repeat, red url(b.png) }", "background-color", "rgb(255, 0, 0)");
 	checkOne("p { transition: opacity 1s, color 2s ease-in 1s }", "transition-delay", "0s, 1s");
 	checkOne("p { inset: 1px 2px }", "left", "2px");
 	checkOne("p { margin: 1px 2px 3px 4px 5px }", "margin-left", "0");	/* invalid: dropped */
 	checkOne("p { all: inherit }", "margin-left", "0");			/* the parent's */
-	checkOne("div { color: red } p { color: blue; all: inherit }", "color", "red");
+	checkOne("div { color: red } p { color: blue; all: inherit }", "color", "rgb(255, 0, 0)");
 	checkOne("p { -webkit-transform: none; transform: scale(2) }", "transform", "scale(2)");
 	checkOne("p { transform: scale(2); -webkit-transform: none }", "transform", "none");
 }
 
 static void testOrder(void)
 {
-	checkOne("p { color: red } .a { color: blue }", "color", "blue");
-	checkOne(".a { color: blue } p { color: red }", "color", "blue");
-	checkOne("#t { color: green } .a.a.a { color: blue }", "color", "green");
-	checkOne("p { color: red } p { color: blue }", "color", "blue");
-	checkOne("p { color: red !important } p { color: blue }", "color", "red");
-	checkOne("p { color: red; color: blue }", "color", "blue");
-	checkOne("p { color: red; color: bogus }", "color", "red");
-	checkOne(":is(#t, p) { color: red } #t { color: blue }", "color", "blue");
-	checkOne(":where(#t) { color: red } p { color: blue }", "color", "blue");
-	checkOne("p, #t { color: red } .a.a { color: blue }", "color", "red");	/* the most specific that matches */
-	checkOne("div p { color: red } div > p { color: blue }", "color", "blue");
+	checkOne("p { color: red } .a { color: blue }", "color", "rgb(0, 0, 255)");
+	checkOne(".a { color: blue } p { color: red }", "color", "rgb(0, 0, 255)");
+	checkOne("#t { color: green } .a.a.a { color: blue }", "color", "rgb(0, 128, 0)");
+	checkOne("p { color: red } p { color: blue }", "color", "rgb(0, 0, 255)");
+	checkOne("p { color: red !important } p { color: blue }", "color", "rgb(255, 0, 0)");
+	checkOne("p { color: red; color: blue }", "color", "rgb(0, 0, 255)");
+	checkOne("p { color: red; color: bogus }", "color", "rgb(255, 0, 0)");
+	checkOne(":is(#t, p) { color: red } #t { color: blue }", "color", "rgb(0, 0, 255)");
+	checkOne(":where(#t) { color: red } p { color: blue }", "color", "rgb(0, 0, 255)");
+	checkOne("p, #t { color: red } .a.a { color: blue }", "color", "rgb(255, 0, 0)");	/* the most specific that matches */
+	checkOne("div p { color: red } div > p { color: blue }", "color", "rgb(0, 0, 255)");
 
 	{
 		Page *page = open("<style>#t { color: red !important } #t { width: 5px }</style>"
 				  "<p id=t style='color: blue; width: 1px !important; height: 2px'>x</p>");
 
-		CHECK_VALUE(page, "t", "color", "red");	/* !important over the style attribute */
+		CHECK_VALUE(page, "t", "color", "rgb(255, 0, 0)");	/* !important over the style attribute */
 		CHECK_VALUE(page, "t", "width", "1px");
 		CHECK_VALUE(page, "t", "height", "2px");
 		closePage(page);
@@ -280,7 +290,7 @@ static void testOrder(void)
 	{
 		Page *page = open("<style>#t#t#t { color: red }</style><p id=t style='color: blue'>x</p>");
 
-		CHECK_VALUE(page, "t", "color", "blue");	/* the style attribute over any selector */
+		CHECK_VALUE(page, "t", "color", "rgb(0, 0, 255)");	/* the style attribute over any selector */
 		closePage(page);
 	}
 }
@@ -292,19 +302,19 @@ static void testOrigins(void)
 	userAgentSheet = "p { color: gray; display: block; width: 1px !important } p { margin-top: 1em }";
 	userSheet = "p { color: purple; height: 3px !important } p { margin-top: 2em }";
 	page = styled("p { color: black; width: 2px !important; height: 4px !important } p { margin-top: revert }");
-	CHECK_VALUE(page, "t", "color", "black");
+	CHECK_VALUE(page, "t", "color", "rgb(0, 0, 0)");
 	CHECK_VALUE(page, "t", "display", "block");
 	CHECK_VALUE(page, "t", "width", "1px");		/* the user agent's !important wins all */
 	CHECK_VALUE(page, "t", "height", "3px");	/* then the user's */
-	CHECK_VALUE(page, "t", "margin-top", "2em");	/* revert: back to the user's */
+	CHECK_VALUE(page, "t", "margin-top", "32px");	/* revert: back to the user's (2em) */
 	closePage(page);
 	page = styled("p { color: revert }");
-	CHECK_VALUE(page, "t", "color", "purple");
+	CHECK_VALUE(page, "t", "color", "rgb(128, 0, 128)");
 	closePage(page);
 	userSheet = NULL;
 	page = styled("p { color: revert; margin-top: revert }");
-	CHECK_VALUE(page, "t", "color", "gray");
-	CHECK_VALUE(page, "t", "margin-top", "1em");
+	CHECK_VALUE(page, "t", "color", "rgb(128, 128, 128)");
+	CHECK_VALUE(page, "t", "margin-top", "16px");
 	closePage(page);
 	userAgentSheet = NULL;
 	page = styled("p { color: revert }");	/* nothing to revert to: unset, inherited */
@@ -314,79 +324,79 @@ static void testOrigins(void)
 
 static void testDefaulting(void)
 {
-	checkOne("div { color: red }", "color", "red");			/* inherited */
+	checkOne("div { color: red }", "color", "rgb(255, 0, 0)");			/* inherited */
 	checkOne("div { margin-top: 3px }", "margin-top", "0");		/* not inherited: its initial value */
 	checkOne("div { margin-top: 3px } p { margin-top: inherit }", "margin-top", "3px");
 	checkOne("div { color: red } p { color: initial }", "color", "CanvasText");
-	checkOne("div { color: red } p { color: blue; color: unset }", "color", "red");
+	checkOne("div { color: red } p { color: blue; color: unset }", "color", "rgb(255, 0, 0)");
 	checkOne("div { margin-top: 3px } p { margin-top: unset }", "margin-top", "0");
 	checkOne("p { color: inherit }", "color", "CanvasText");	/* the root's parent: initial */
 }
 
 static void testLayers(void)
 {
-	checkOne("@layer a, b; @layer b { p { color: blue } } @layer a { p { color: red } }", "color", "blue");
-	checkOne("@layer b { p { color: blue } } @layer a { p { color: red } }", "color", "red");
-	checkOne("p { color: green } @layer a { #t { color: red } }", "color", "green");	/* unlayered last */
-	checkOne("p { color: green !important } @layer a { p { color: red !important } }", "color", "red");
+	checkOne("@layer a, b; @layer b { p { color: blue } } @layer a { p { color: red } }", "color", "rgb(0, 0, 255)");
+	checkOne("@layer b { p { color: blue } } @layer a { p { color: red } }", "color", "rgb(255, 0, 0)");
+	checkOne("p { color: green } @layer a { #t { color: red } }", "color", "rgb(0, 128, 0)");	/* unlayered last */
+	checkOne("p { color: green !important } @layer a { p { color: red !important } }", "color", "rgb(255, 0, 0)");
 	checkOne("@layer a, b; @layer a { p { color: red !important } } @layer b { p { color: blue !important } }",
-		 "color", "red");
-	checkOne("@layer a { @layer x { p { color: red } } p { color: blue } }", "color", "blue");
-	checkOne("@layer a.x { p { color: red } } @layer a { p { color: blue } }", "color", "blue");
-	checkOne("@layer { p { color: red } } @layer { p { color: blue } }", "color", "blue");
+		 "color", "rgb(255, 0, 0)");
+	checkOne("@layer a { @layer x { p { color: red } } p { color: blue } }", "color", "rgb(0, 0, 255)");
+	checkOne("@layer a.x { p { color: red } } @layer a { p { color: blue } }", "color", "rgb(0, 0, 255)");
+	checkOne("@layer { p { color: red } } @layer { p { color: blue } }", "color", "rgb(0, 0, 255)");
 	checkOne("@layer a { p { color: red } } @layer b { p { color: blue } } @layer b { p { color: revert-layer } }",
-		 "color", "red");
-	checkOne("@layer a { p { color: red } } p { color: blue } p { color: revert-layer }", "color", "red");
-	checkOne("@import 'a.css' layer(x); @layer y { p { color: red } }", "color", "red");
-	checkOne("@layer x, y; @import 'a.css' layer(y); @layer x { p { color: red } }", "color", "olive");
+		 "color", "rgb(255, 0, 0)");
+	checkOne("@layer a { p { color: red } } p { color: blue } p { color: revert-layer }", "color", "rgb(255, 0, 0)");
+	checkOne("@import 'a.css' layer(x); @layer y { p { color: red } }", "color", "rgb(255, 0, 0)");
+	checkOne("@layer x, y; @import 'a.css' layer(y); @layer x { p { color: red } }", "color", "rgb(128, 128, 0)");
 }
 
 static void testAtRules(void)
 {
-	checkOne("@import 'a.css'; p { background-color: red }", "background-color", "red");
-	checkOne("@import 'a.css';", "background-color", "navy");
-	checkOne("@import 'a.css';", "color", "olive");
-	checkOne("p { color: red } @import 'a.css';", "color", "red");	/* @import after a rule: dropped */
-	checkOne("@import 'loop.css';", "color", "teal");
+	checkOne("@import 'a.css'; p { background-color: red }", "background-color", "rgb(255, 0, 0)");
+	checkOne("@import 'a.css';", "background-color", "rgb(0, 0, 128)");
+	checkOne("@import 'a.css';", "color", "rgb(128, 128, 0)");
+	checkOne("p { color: red } @import 'a.css';", "color", "rgb(255, 0, 0)");	/* @import after a rule: dropped */
+	checkOne("@import 'loop.css';", "color", "rgb(0, 128, 128)");
 	checkOne("@import 'a.css' print;", "color", "CanvasText");
-	checkOne("@import 'a.css' supports(display: grid) screen;", "color", "olive");
+	checkOne("@import 'a.css' supports(display: grid) screen;", "color", "rgb(128, 128, 0)");
 	checkOne("@import 'a.css' supports(display: bogus);", "color", "CanvasText");
 	checkOne("@media print { p { color: red } } @media screen and (min-width: 800px) { p { color: blue } }", "color",
-		 "blue");
+		 "rgb(0, 0, 255)");
 	checkOne("@media (max-width: 800px) { p { color: red } }", "color", "CanvasText");
-	checkOne("@media (prefers-color-scheme: dark) { p { color: white } }", "color", "white");
-	checkOne("@supports (display: grid) and (not (display: bogus)) { p { color: blue } }", "color", "blue");
+	checkOne("@media (prefers-color-scheme: dark) { p { color: white } }", "color", "rgb(255, 255, 255)");
+	checkOne("@supports (display: grid) and (not (display: bogus)) { p { color: blue } }", "color", "rgb(0, 0, 255)");
 	checkOne("@supports (display: bogus) or (color: nonsense) { p { color: blue } }", "color", "CanvasText");
-	checkOne("@supports selector(p:has(a)) { p { color: blue } }", "color", "blue");
+	checkOne("@supports selector(p:has(a)) { p { color: blue } }", "color", "rgb(0, 0, 255)");
 	checkOne("@supports selector(p:bogus) { p { color: blue } }", "color", "CanvasText");
 	checkOne("@namespace svg url(http://www.w3.org/2000/svg); svg|p { color: red } |p { color: red } *|p { color: blue }",
-		 "color", "blue");
-	checkOne("@namespace url(http://www.w3.org/1999/xhtml); p { color: blue }", "color", "blue");
+		 "color", "rgb(0, 0, 255)");
+	checkOne("@namespace url(http://www.w3.org/1999/xhtml); p { color: blue }", "color", "rgb(0, 0, 255)");
 	checkOne("@namespace url(http://www.w3.org/2000/svg); p { color: blue }", "color", "CanvasText");
 }
 
 static void testNesting(void)
 {
-	checkOne("div { color: red; & p { color: blue } }", "color", "blue");
-	checkOne("div { p { color: blue } }", "color", "blue");
-	checkOne("div { > p { color: blue } }", "color", "blue");
+	checkOne("div { color: red; & p { color: blue } }", "color", "rgb(0, 0, 255)");
+	checkOne("div { p { color: blue } }", "color", "rgb(0, 0, 255)");
+	checkOne("div { > p { color: blue } }", "color", "rgb(0, 0, 255)");
 	checkOne(".c { .a & { color: blue } }", "color", "CanvasText");
-	checkOne("p { .c & { color: blue } }", "color", "blue");
-	checkOne("p { @media screen { color: blue } }", "color", "blue");
-	checkOne("p { color: red; @media print { color: blue } }", "color", "red");
-	checkOne("p { & { color: red } color: blue }", "color", "blue");	/* after the nested rule: later */
-	checkOne("#t { div & { color: blue } } p { color: red }", "color", "blue");
+	checkOne("p { .c & { color: blue } }", "color", "rgb(0, 0, 255)");
+	checkOne("p { @media screen { color: blue } }", "color", "rgb(0, 0, 255)");
+	checkOne("p { color: red; @media print { color: blue } }", "color", "rgb(255, 0, 0)");
+	checkOne("p { & { color: red } color: blue }", "color", "rgb(0, 0, 255)");	/* after the nested rule: later */
+	checkOne("#t { div & { color: blue } } p { color: red }", "color", "rgb(0, 0, 255)");
 }
 
 static void testCustomProperties(void)
 {
-	checkOne("div { --c: red } p { color: var(--c) }", "color", "red");
-	checkOne("p { --c: red; color: var(--c) }", "color", "red");
-	checkOne("p { color: var(--nope, green) }", "color", "green");
+	checkOne("div { --c: red } p { color: var(--c) }", "color", "rgb(255, 0, 0)");
+	checkOne("p { --c: red; color: var(--c) }", "color", "rgb(255, 0, 0)");
+	checkOne("p { color: var(--nope, green) }", "color", "rgb(0, 128, 0)");
 	checkOne("p { color: var(--nope) }", "color", "CanvasText");	/* invalid at computed-value time: unset */
-	checkOne("div { color: red } p { --c: 1px; color: var(--c) }", "color", "red");
-	checkOne("p { --a: var(--b); --b: var(--a); color: var(--a, green) }", "color", "green");
-	checkOne("p { --a: var(--b, red); --b: var(--a, red); color: var(--b, green) }", "color", "green");
+	checkOne("div { color: red } p { --c: 1px; color: var(--c) }", "color", "rgb(255, 0, 0)");
+	checkOne("p { --a: var(--b); --b: var(--a); color: var(--a, green) }", "color", "rgb(0, 128, 0)");
+	checkOne("p { --a: var(--b, red); --b: var(--a, red); color: var(--b, green) }", "color", "rgb(0, 128, 0)");
 	checkOne("p { --a: 1px; --b: var(--a) var(--a); margin: var(--b) }", "margin-left", "1px");
 	checkOne("p { --m: 1px 2px; margin: var(--m) }", "margin-left", "2px");
 	checkOne("p { --m: 1px 2px; margin: var(--m); margin-left: 7px }", "margin-left", "7px");
@@ -439,10 +449,10 @@ static void testPseudoElements(void)
 	CHECK_STR(value, "\"a\"");
 	wfree(value);
 	value = W_CSSStyleValueText(before, "color");
-	CHECK_STR(value, "red");
+	CHECK_STR(value, "rgb(255, 0, 0)");
 	wfree(value);
 	value = W_CSSStyleValueText(after, "color");
-	CHECK_STR(value, "blue");	/* inherited from its element */
+	CHECK_STR(value, "rgb(0, 0, 255)");	/* inherited from its element */
 	wfree(value);
 	value = W_CSSStyleValueText(p, "content");
 	CHECK_STR(value, "normal");
@@ -514,6 +524,277 @@ static void testMediaQueries(void)
 	}
 }
 
+/* the rules of shorthands their specification gives in prose */
+static void testProse(void)
+{
+	checkOne("p { flex: none }", "flex-grow", "0");
+	checkOne("p { flex: none }", "flex-basis", "auto");
+	checkOne("p { flex: 2 }", "flex-basis", "0");
+	checkOne("p { flex: 10px }", "flex-grow", "1");
+	checkOne("p { flex-shrink: 5; flex: 0 2 3 }", "flex-shrink", "5");	/* a unitless 0 not last: invalid */
+	checkOne("p { flex: 1 0 0 }", "flex-basis", "0");
+	checkOne("p { background-position: top }", "background-position-x", "center");
+	checkOne("p { grid-area: a }", "grid-column-end", "a");
+	checkOne("p { grid-area: a / 2 }", "grid-row-end", "a");
+	checkOne("p { grid-area: a / 2 }", "grid-column-end", "auto");
+	checkOne("p { place-items: center }", "justify-items", "center");
+	checkOne("p { list-style: none }", "list-style-type", "none");
+	checkOne("p { list-style: none square }", "list-style-image", "none");
+	checkOne("p { font-kerning: none; font: 12px serif }", "font-kerning", "auto");
+	checkOne("p { background: url(a) padding-box }", "background-clip", "padding-box");
+}
+
+static void testScope(void)
+{
+	checkOne("@scope (.c) { p { color: blue } }", "color", "rgb(0, 0, 255)");
+	checkOne("@scope (.c) to (p) { p { color: blue } }", "color", "CanvasText");
+	checkOne("@scope (.c) to (.x) { p { color: blue } }", "color", "rgb(0, 0, 255)");
+	checkOne("@scope (.a) { :scope { color: blue } }", "color", "rgb(0, 0, 255)");
+	checkOne("@scope (.a) { p { color: blue } }", "color", "CanvasText");	/* under the root, not it */
+	checkOne("@scope (.a) { & { color: blue } }", "color", "rgb(0, 0, 255)");
+	checkOne("@scope (.c) { :scope > p { color: blue } }", "color", "rgb(0, 0, 255)");
+	/* proximity before order of appearance, after specificity */
+	checkOne("@scope (#d) { .a { color: blue } } @scope (body) { .a { color: red } }", "color", "rgb(0, 0, 255)");
+	checkOne("@scope (#d) { .a { color: blue } } @scope (body) { p.a { color: red } }", "color", "rgb(255, 0, 0)");
+	checkOne("div { @scope (.a) { :scope { color: blue } } }", "color", "rgb(0, 0, 255)");
+	checkOne("@scope (.c) { @scope (.a) { :scope { color: blue } } }", "color", "rgb(0, 0, 255)");
+	checkOne("@scope (.x) { @scope (.a) { :scope { color: blue } } }", "color", "CanvasText");
+	{
+		/* no start: the parent of the <style> */
+		Page *page = open("<!DOCTYPE html><div id=d><style>@scope { p { color: blue } }</style><p id=t>x</p></div>"
+				  "<p id=u>y</p>");
+
+		CHECK_VALUE(page, "t", "color", "rgb(0, 0, 255)");
+		CHECK_VALUE(page, "u", "color", "CanvasText");
+		closePage(page);
+	}
+}
+
+static void testContainer(void)
+{
+	checkOne("div { container-type: inline-size } @container (min-width: 400px) { p { color: blue } }", "color",
+		 "rgb(0, 0, 255)");
+	checkOne("div { container-type: inline-size } @container (min-width: 600px) { p { color: blue } }", "color",
+		 "CanvasText");
+	checkOne("@container (min-width: 400px) { p { color: blue } }", "color", "CanvasText");
+	checkOne("div { container-type: inline-size } @container (min-height: 1px) { p { color: blue } }", "color",
+		 "CanvasText");
+	checkOne("div { container-type: size } @container (height = 300px) and (orientation: landscape) "
+		 "{ p { color: blue } }", "color", "rgb(0, 0, 255)");
+	checkOne("div { container: card / inline-size } @container card (width > 100px) { p { color: blue } }",
+		 "color", "rgb(0, 0, 255)");
+	checkOne("div { container: card / inline-size } @container other (width > 100px) { p { color: blue } }",
+		 "color", "CanvasText");
+	checkOne("div { --theme: dark } @container style(--theme: dark) { p { color: blue } }", "color", "rgb(0, 0, 255)");
+	checkOne("div { --theme: dark } @container style(--theme: light) { p { color: blue } }", "color",
+		 "CanvasText");
+	checkOne("div { container-type: inline-size; --t: 1 } @container (width > 1px) and style(--t: 1) "
+		 "{ p { color: blue } }", "color", "rgb(0, 0, 255)");
+	checkOne("div { container-type: inline-size } @container (width > 1px) { @container (width > 1000px) "
+		 "{ p { color: blue } } }", "color", "CanvasText");
+}
+
+static void testStartingStyle(void)
+{
+	Page *page = styled("p { color: red; width: 1px } @starting-style { p { color: blue } }");
+	W_CSSStyle *start = W_CSSComputeStartingStyle(page->cascade, elementOf(page, "t"), styleOf(page, "d"),
+						      W_CSSNoPseudoElement);
+	char *value = W_CSSStyleValueText(start, "color");
+
+	CHECK_VALUE(page, "t", "color", "rgb(255, 0, 0)");
+	CHECK_STR(value, "rgb(0, 0, 255)");
+	wfree(value);
+	value = W_CSSStyleValueText(start, "width");
+	CHECK_STR(value, "1px");
+	wfree(value);
+	W_FreeCSSStyle(start);
+	closePage(page);
+}
+
+static char *pageValue(Page *page, const char *name, unsigned pseudos, const char *margin, const char *property)
+{
+	W_CSSStyle *style = W_CSSComputePageStyle(page->cascade, name, pseudos, margin, NULL);
+	char *value = W_CSSStyleValueText(style, property);
+
+	W_FreeCSSStyle(style);
+	return value;
+}
+
+#define CHECK_PAGE(page, name, pseudos, margin, property, expected) \
+	do { \
+		char *value_ = pageValue(page, name, pseudos, margin, property); \
+		CHECK_STR(value_, expected); \
+		wfree(value_); \
+	} while (0)
+
+static char *pageDescriptor(Page *page, const char *name, unsigned pseudos, const char *descriptor)
+{
+	W_CSSStyle *style = W_CSSComputePageStyle(page->cascade, name, pseudos, NULL, NULL);
+	const W_CSSValueList *v = W_CSSStyleCustomProperty(style, descriptor);
+	char *value = v ? W_CSSValuesText(v) : wstrdup("(none)");
+
+	W_FreeCSSStyle(style);
+	return value;
+}
+
+#define CHECK_PAGE_DESCRIPTOR(page, name, pseudos, descriptor, expected) \
+	do { \
+		char *value_ = pageDescriptor(page, name, pseudos, descriptor); \
+		CHECK_STR(value_, expected); \
+		wfree(value_); \
+	} while (0)
+
+static void testPage(void)
+{
+	Page *page = styled("@page { margin: 1in } @page :first { margin-top: 2in } @page wide:left { size: landscape }"
+			    " @page { @top-center { content: 'T' } } @page :bogus { margin: 9in }"
+			    " @page :right { margin-left: 3cm } @page :left { margin-left: 4cm }");
+
+	CHECK_PAGE(page, NULL, W_CSSPageFirst, NULL, "margin-top", "192px");
+	CHECK_PAGE(page, NULL, W_CSSPageFirst | W_CSSPageRight, NULL, "margin-left", "113.386px");
+	CHECK_PAGE(page, NULL, 0, NULL, "margin-top", "96px");
+	CHECK_PAGE_DESCRIPTOR(page, "wide", W_CSSPageLeft, "size", "landscape");
+	CHECK_PAGE_DESCRIPTOR(page, "wide", W_CSSPageRight, "size", "(none)");
+	CHECK_PAGE(page, NULL, 0, "top-center", "content", "\"T\"");
+	CHECK_PAGE(page, NULL, 0, "top-center", "margin-top", "0");
+	closePage(page);
+}
+
+static void testDescriptors(void)
+{
+	Page *page = styled("@font-face { font-family: X; src: url(x.woff); bogus: 1; font-weight: 100 200 }"
+			    " @keyframes k { from { color: red; animation-name: a } 50%, to { color: blue !important;"
+			    " margin: 1px } 120% { color: green } }"
+			    " @counter-style c { system: cyclic; symbols: a b; width: 1px }"
+			    " @layer b, a; @layer a { @keyframes l { from { color: red } } }"
+			    " @layer b { @keyframes l { from { color: blue } } } @keyframes none { }");
+	const W_CSSAtRuleBlock **blocks;
+	const W_CSSAtRuleBlock *b;
+	int n = W_CSSCascadeAtRules(page->cascade, "font-face", &blocks);
+
+	CHECK_INT(n, 1);
+	if (n == 1) {
+		CHECK_INT(blocks[0]->count, 3);
+		CHECK_STR(blocks[0]->descriptors[0].name, "font-family");
+	}
+	wfree(blocks);
+	b = W_CSSCascadeNamedAtRule(page->cascade, "keyframes", "k");
+	CHECK(b != NULL);
+	if (b) {
+		CHECK_INT(b->keyframeCount, 2);
+		CHECK_INT(b->keyframes[0].count, 1);
+		CHECK_INT(b->keyframes[1].offsetCount, 2);
+		CHECK(b->keyframes[1].offsets[0] == 0.5 && b->keyframes[1].offsets[1] == 1);
+		CHECK_INT(b->keyframes[1].count, 4);
+		CHECK_STR(b->keyframes[1].values[0].name, "margin-top");
+	}
+	b = W_CSSCascadeNamedAtRule(page->cascade, "counter-style", "c");
+	CHECK(b != NULL && b->count == 2);
+	b = W_CSSCascadeNamedAtRule(page->cascade, "keyframes", "l");
+	CHECK(b != NULL && b->keyframeCount == 1);
+	if (b && b->keyframeCount == 1) {
+		char *text = W_CSSValuesText(&b->keyframes[0].values[0].value);
+
+		CHECK_STR(text, "red");		/* layer a is the later */
+		wfree(text);
+	}
+	CHECK(W_CSSCascadeNamedAtRule(page->cascade, "keyframes", "none") == NULL);
+	closePage(page);
+}
+
+/* values computed: units, relative lengths, math functions, colors, what some properties say */
+static void testComputed(void)
+{
+	/* lengths in px: absolute, font-relative (em of the element, of the parent in font-size), viewport */
+	checkOne("p { margin-top: 1in }", "margin-top", "96px");
+	checkOne("p { margin-top: 12pt }", "margin-top", "16px");
+	checkOne("p { font-size: 20px; margin-top: 2em }", "margin-top", "40px");
+	checkOne("div { font-size: 10px } p { font-size: 2em }", "font-size", "20px");
+	checkOne("div { font-size: 10px } p { font-size: 150% }", "font-size", "15px");
+	checkOne("p { font-size: 2rem }", "font-size", "32px");
+	checkOne("html { font-size: 10px } p { margin-top: 3rem }", "margin-top", "30px");
+	checkOne("p { width: 10vw }", "width", "102.4px");
+	checkOne("p { height: 10vmin }", "height", "76.8px");
+	checkOne("p { margin-top: 2ex; font-size: 10px }", "margin-top", "10px");
+	checkOne("p { width: 50% }", "width", "50%");
+	/* font-size keywords, larger and smaller */
+	checkOne("p { font-size: x-large }", "font-size", "24px");
+	checkOne("p { font-size: xx-small }", "font-size", "9.6px");
+	checkOne("div { font-size: 10px } p { font-size: larger }", "font-size", "12px");
+	checkOne("div { font-size: 12px } p { font-size: smaller }", "font-size", "10px");
+	checkOne("p { font-size: medium }", "font-size", "16px");
+	checkOne("div { font-size: 30px }", "font-size", "30px");	/* inherited */
+	/* line-height: numbers kept, lengths and percentages in px */
+	checkOne("p { line-height: 1.5 }", "line-height", "1.5");
+	checkOne("p { font-size: 10px; line-height: 150% }", "line-height", "15px");
+	checkOne("p { line-height: normal }", "line-height", "normal");
+	checkOne("p { font-size: 10px; line-height: 2; margin-top: 1lh }", "margin-top", "20px");
+	/* font-weight */
+	checkOne("p { font-weight: bold }", "font-weight", "700");
+	checkOne("div { font-weight: 300 } p { font-weight: bolder }", "font-weight", "400");
+	checkOne("div { font-weight: 600 } p { font-weight: lighter }", "font-weight", "400");
+	checkOne("div { font-weight: bold } p { font-weight: bolder }", "font-weight", "900");
+	/* border widths: keywords, snapped, zero without a style */
+	checkOne("p { border-top: medium solid }", "border-top-width", "3px");
+	checkOne("p { border-top: thick solid }", "border-top-width", "5px");
+	checkOne("p { border-top: 2.7px solid }", "border-top-width", "2px");
+	checkOne("p { border-top: 0.3px solid }", "border-top-width", "1px");
+	checkOne("p { border-top-width: 10px }", "border-top-width", "0px");
+	checkOne("p { border-top: 10px hidden }", "border-top-width", "0px");
+	checkOne("p { outline: 4px solid }", "outline-width", "4px");
+	checkOne("p { outline-width: 4px }", "outline-width", "0px");
+	/* math functions */
+	checkOne("p { width: calc(10px + 2em) }", "width", "42px");
+	checkOne("p { width: calc(50% + 1in) }", "width", "calc(50% + 96px)");
+	checkOne("p { width: calc(50% - 1in) }", "width", "calc(50% - 96px)");
+	checkOne("p { width: calc(100% / 4) }", "width", "25%");
+	checkOne("p { width: min(10px, 5px + 1px) }", "width", "6px");
+	checkOne("p { width: max(10%, 5px) }", "width", "max(10%, 5px)");
+	checkOne("p { width: clamp(10px, 50px, 20px) }", "width", "20px");
+	checkOne("p { width: clamp(none, 50px, 20px) }", "width", "20px");
+	checkOne("p { width: round(17px, 5px) }", "width", "15px");
+	checkOne("p { width: round(up, 17px, 5px) }", "width", "20px");
+	checkOne("p { width: mod(-7px, 5px) }", "width", "3px");
+	checkOne("p { width: rem(-7px, 5px) }", "width", "-2px");
+	checkOne("p { opacity: calc(1 / 2) }", "opacity", "0.5");
+	checkOne("p { opacity: sin(90deg) }", "opacity", "1");
+	checkOne("p { rotate: atan2(1, 1) }", "rotate", "45deg");
+	checkOne("p { rotate: 0.5turn }", "rotate", "180deg");
+	checkOne("p { opacity: pow(2, 3) }", "opacity", "8");
+	checkOne("p { width: hypot(3px, 4px) }", "width", "5px");
+	checkOne("p { width: calc(infinity * 1px) }", "width", "calc(infinity * 1px)");
+	checkOne("p { order: sibling-index() }", "order", "1");
+	checkOne("p { transition-duration: 500ms }", "transition-duration", "0.5s");
+	checkOne("p { transform: translate(1em, 10%) }", "transform", "translate(16px, 10%)");
+	/* colors */
+	checkOne("p { color: #ff000080 }", "color", "rgba(255, 0, 0, 0.501961)");
+	checkOne("p { color: hsl(120 100% 50%) }", "color", "rgb(0, 255, 0)");
+	checkOne("p { color: transparent }", "color", "rgba(0, 0, 0, 0)");
+	checkOne("p { color: lab(50 10 10) }", "color", "lab(50 10 10)");
+	checkOne("p { background-color: currentcolor }", "background-color", "currentcolor");
+	checkOne("div { color: red } p { color: currentcolor }", "color", "rgb(255, 0, 0)");
+	checkOne("p { border-top-color: Canvas }", "border-top-color", "Canvas");
+	checkOne("p { animation-name: red }", "animation-name", "red");	/* no color there */
+	checkOne("p { text-shadow: 1em 2px red }", "text-shadow", "16px 2px rgb(255, 0, 0)");
+	/* registered custom properties by their syntax */
+	checkOne("@property --l { syntax: '<length>'; inherits: false; initial-value: 0px }"
+		 " p { --l: 2em; width: var(--l) }", "width", "32px");
+	{
+		Page *page = styled("@property --l { syntax: '<length>'; inherits: true; initial-value: 0px }"
+				    " div { --l: 1in } p { --m: 1in }");
+		const W_CSSValueList *l = W_CSSStyleCustomProperty(styleOf(page, "t"), "--l");
+		const W_CSSValueList *m = W_CSSStyleCustomProperty(styleOf(page, "t"), "--m");
+		char *text = l ? W_CSSValuesText(l) : wstrdup("(none)");
+
+		CHECK_STR(text, "96px");
+		wfree(text);
+		text = m ? W_CSSValuesText(m) : wstrdup("(none)");
+		CHECK_STR(text, "1in");	/* not registered: as written */
+		wfree(text);
+		closePage(page);
+	}
+}
+
 static void testHostile(void)
 {
 	/* deep nesting of rules, many layers, a long cascade */
@@ -529,7 +810,7 @@ static void testHostile(void)
 	for (int i = 0; i < 2000; i++)
 		n += (size_t)snprintf(css + n, 200000 - n, "@layer l%d { #t { color: blue } } ", i);
 	page = styled(css);
-	CHECK_VALUE(page, "t", "color", "blue");
+	CHECK_VALUE(page, "t", "color", "rgb(0, 0, 255)");
 	closePage(page);
 	wfree(css);
 }
@@ -547,6 +828,13 @@ int main(void)
 	RUN(testCustomProperties);
 	RUN(testPseudoElements);
 	RUN(testMediaQueries);
+	RUN(testProse);
+	RUN(testScope);
+	RUN(testContainer);
+	RUN(testStartingStyle);
+	RUN(testPage);
+	RUN(testDescriptors);
+	RUN(testComputed);
 	RUN(testHostile);
 	return testsDone();
 }

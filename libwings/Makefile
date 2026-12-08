@@ -74,7 +74,7 @@ OBJS = $(UTIL_OBJS) $(RASTER_OBJS) $(CORE_OBJS) $(WIDGET_OBJS) $(DOCKAPP_OBJS)
 # formats, the view; the thumbnails of documents when a program asks for them
 WDOC_OBJS = src/lzma.o src/archive.o src/archivezip.o src/archivetar.o src/archive7z.o \
 	src/encoding.o src/encodingdata.o src/htmltokenizer.o src/htmlentities.o src/htmlparser.o src/xmlparser.o src/dom.o \
-	src/csssyntax.o src/cssselector.o src/csscolor.o src/cssdefinitions.o src/cssgrammar.o src/cssmedia.o src/csscascade.o src/document.o src/docraster.o src/docfont.o src/doctext.o src/doclinks.o src/doccomic.o \
+	src/csssyntax.o src/cssselector.o src/csscolor.o src/cssdefinitions.o src/cssgrammar.o src/cssmedia.o src/csscompute.o src/csscascade.o src/document.o src/docraster.o src/docfont.o src/doctext.o src/doclinks.o src/doccomic.o \
 	src/wdocumentview.o src/docthumbnails.o
 
 PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
@@ -84,7 +84,7 @@ PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
 WDOC_HEADERS = include/WINGs/WArchive.h include/WINGs/WDocument.h include/WINGs/WDocumentView.h
 PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/pathP.h src/type1.h src/WINGsP.h src/fontdata.h src/otfont.h \
 	src/sysimages.h src/bidi.h src/wlwire.h src/xkbmap.h src/xmlP.h
-WDOC_PRIVATE_HEADERS = src/encodingP.h src/htmlP.h src/domP.h src/xmlparserP.h src/cssP.h src/cssselectorP.h src/csscolorP.h src/cssdefinitionsP.h src/cssgrammarP.h src/cssmediaP.h src/csscascadeP.h src/archiveP.h src/documentP.h
+WDOC_PRIVATE_HEADERS = src/encodingP.h src/htmlP.h src/domP.h src/xmlparserP.h src/cssP.h src/cssselectorP.h src/csscolorP.h src/cssdefinitionsP.h src/cssgrammarP.h src/cssmediaP.h src/csscomputeP.h src/csscascadeP.h src/archiveP.h src/documentP.h
 
 TESTS = tests/test_wutil tests/test_proplist tests/test_raster tests/test_core \
 	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_archive tests/test_document tests/test_path tests/test_device tests/test_docfont tests/test_doctext tests/test_documentview tests/test_encoding tests/test_htmltokenizer tests/test_htmlparser tests/test_csssyntax tests/test_cssselector tests/test_csscolor tests/test_xmlparser tests/test_cssproperties tests/test_csscascade

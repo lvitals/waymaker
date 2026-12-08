@@ -10,9 +10,12 @@
  * and media), @media and @supports (cssmedia.c), @layer (named, nested,
  * anonymous), @namespace, @property; the declarations valid by their
  * property's grammar (cssgrammar.c), shorthands set as their longhands,
- * the HTML style attribute. Sorted as 6.1 says: origin and importance,
+ * the HTML style attribute; @scope (Cascade 6), @container (sizes from
+ * the caller's layout), @starting-style, @page and its margin boxes, and
+ * the at-rules of descriptors (@font-face, @keyframes, @counter-style...)
+ * kept for those who use them. Sorted as 6.1 says: origin and importance,
  * the style attribute before rules, layers (the reverse for !important),
- * specificity, order of appearance; "revert" and "revert-layer" rolled
+ * specificity, scope proximity, order of appearance; "revert" and "revert-layer" rolled
  * back; then defaulting (7): inherited properties from the parent,
  * the others their initial value, "initial", "inherit", "unset".
  * Custom properties (CSS Custom Properties 1; registered by @property)
@@ -20,10 +23,8 @@
  * var(), env() and attr() in the other values are substituted and the
  * values checked again (invalid at computed-value time: unset).
  *
- * What a style holds are those values: what computing each property
- * (absolute lengths, colors) does with them is not done here. @scope,
- * @container (it needs the layout), @starting-style and the animation
- * origins are not read yet. The media queries are evaluated against the
+ * A style holds the computed values (csscomputeP.h). The animation and
+ * transition origins are not there yet. The media queries are evaluated against the
  * environment given when the style sheets are added.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -43,6 +44,8 @@ typedef enum {
 	W_CSSOriginAuthor
 } W_CSSOrigin;
 
+typedef struct W_CSSStyle W_CSSStyle;
+
 typedef struct {
 	W_CSSMediaEnvironment media;
 	/* a style sheet of @import or <link>: its text (wmalloc, decoded: W_DecodeCSSStylesheet), NULL when it
@@ -51,13 +54,19 @@ typedef struct {
 	/* env(): the value of an environment variable as CSS text ("10px"), NULL when it has none */
 	const char *(*environment)(void *data, const char *name);
 	void *data;
+	/* the metrics of the first available font of a style (its font properties computed), in em: ex, cap, ch,
+	 * ic, and the line height "normal" gives; 0 when none is known (then ex and ch are 0.5em, cap and ic 1em,
+	 * normal 1.2: Values 4, 6.1.1) */
+	int (*fontMetrics)(void *data, const W_CSSStyle *style, double metrics[5]);
 	/* what only the running page knows (hover, focus, states): its fields are copied into each matching's;
 	 * NULL: none */
+	/* @container: the size of a container's content box in px (an element whose container-type is size or
+	 * inline-size), each below 0 while not known; NULL: none known */
+	void (*containerSize)(void *data, const W_DomNode *element, double *width, double *height);
 	const W_CSSMatchContext *state;
 } W_CSSCascadeOptions;
 
 typedef struct W_CSSCascade W_CSSCascade;
-typedef struct W_CSSStyle W_CSSStyle;
 
 /* options may be NULL (no media, no loading, no environment) */
 W_CSSCascade *W_NewCSSCascade(const W_CSSCascadeOptions *options);
@@ -77,12 +86,26 @@ void W_CSSCascadeAddDocument(W_CSSCascade *cascade, const W_DomNode *document, c
  */
 W_CSSStyle *W_CSSComputeStyle(W_CSSCascade *cascade, const W_DomNode *element, const W_CSSStyle *parent,
 			      W_CSSPseudoElement pseudo);
+/* the same with the rules of @starting-style too: the style before the element's first one (Transitions 2, 3) */
+W_CSSStyle *W_CSSComputeStartingStyle(W_CSSCascade *cascade, const W_DomNode *element, const W_CSSStyle *parent,
+				      W_CSSPseudoElement pseudo);
+
+/* in a page's style (W_CSSComputePageStyle), the descriptors of @page (size, page-orientation, marks, bleed) are
+ * read as custom properties of their name: W_CSSStyleCustomProperty(style, "size") */
+
+/* a page's pseudo-classes (Paged Media 3, 4.2) */
+enum { W_CSSPageFirst = 1, W_CSSPageLeft = 2, W_CSSPageRight = 4, W_CSSPageBlank = 8 };
+
+/* the style of @page for a page: page its name (NULL: none), pseudos those it has; margin one of its margin boxes
+ * ("top-left", its parent the page's style) or NULL for the page itself (its parent the root element's) */
+W_CSSStyle *W_CSSComputePageStyle(W_CSSCascade *cascade, const char *page, unsigned pseudos, const char *margin,
+				  const W_CSSStyle *parent);
 void W_FreeCSSStyle(W_CSSStyle *style);
 
 /*
- * A property's value in the style (by W_CSSPropertyIndex; a longhand):
- * never NULL; "initial" kept as the keyword when the initial value is
- * one only prose gives
+ * A property's computed value in the style (by W_CSSPropertyIndex; a
+ * longhand: csscomputeP.h): never NULL; "initial" kept as the keyword when
+ * the initial value is one only prose gives
  */
 const W_CSSValueList *W_CSSStyleValue(const W_CSSStyle *style, int property);
 /* a custom property's ("--name"); NULL: the guaranteed-invalid value */
@@ -90,5 +113,40 @@ const W_CSSValueList *W_CSSStyleCustomProperty(const W_CSSStyle *style, const ch
 /* a property's value written back (W_CSSValuesText; a shorthand: its longhands' "name: value; ..."), a new string
  * (wfree); NULL: no such property */
 char *W_CSSStyleValueText(const W_CSSStyle *style, const char *property);
+
+
+/* ---- At-rules of descriptors ---- */
+
+typedef struct {
+	char *name;			/* a descriptor's, a property's (a keyframe's: longhands, a pending shorthand) */
+	W_CSSValueList value;
+} W_CSSDescriptorValue;
+
+/* a keyframe of @keyframes: its offsets (0 to 1; with ranges[i] a <timeline-range-name>, NULL none) and values */
+typedef struct {
+	double *offsets;
+	char **ranges;
+	int offsetCount;
+	W_CSSDescriptorValue *values;
+	int count;
+} W_CSSKeyframe;
+
+/* @font-face, @counter-style, @font-palette-values, @position-try, @view-transition, @keyframes... */
+typedef struct {
+	char *atRule;			/* lowercase, without the "@" */
+	char *name;			/* the one its prelude gives (a counter style's, keyframes'); NULL: none */
+	W_CSSDescriptorValue *descriptors;	/* those valid for it, the last of a name kept */
+	int count;
+	W_CSSKeyframe *keyframes;
+	int keyframeCount;
+} W_CSSAtRuleBlock;
+
+/* the blocks of an at-rule ("font-face") that apply, in the cascade's order (origin, layer, appearance): *blocks a
+ * new array (wfree) of the cascade's blocks */
+int W_CSSCascadeAtRules(W_CSSCascade *cascade, const char *atRule, const W_CSSAtRuleBlock ***blocks);
+/* the block of the at-rule and name that wins (the last in that order): @keyframes, @counter-style...; NULL none */
+const W_CSSAtRuleBlock *W_CSSCascadeNamedAtRule(W_CSSCascade *cascade, const char *atRule, const char *name);
+void W_FreeCSSKeyframe(W_CSSKeyframe *keyframe);
+void W_FreeCSSAtRuleBlock(W_CSSAtRuleBlock *block);
 
 #endif

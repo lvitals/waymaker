@@ -156,6 +156,7 @@ static const struct {
 	ValueKind kind;
 } rangeFeatures[] = {
 	{ "width", ValueLength }, { "height", ValueLength }, { "aspect-ratio", ValueRatio },
+	{ "inline-size", ValueLength }, { "block-size", ValueLength },
 	{ "device-width", ValueLength }, { "device-height", ValueLength }, { "device-aspect-ratio", ValueRatio },
 	{ "resolution", ValueResolution }, { "color", ValueInteger }, { "color-index", ValueInteger },
 	{ "monochrome", ValueInteger },
@@ -171,6 +172,12 @@ static double rangeValue(const W_CSSMediaEnvironment *e, const char *name)
 		return e->width;
 	if (sameName(name, "height"))
 		return e->height;
+	if (e->container && sameName(name, "inline-size"))
+		return e->width;
+	if (e->container && sameName(name, "block-size"))
+		return e->height;
+	if (sameName(name, "inline-size") || sameName(name, "block-size"))
+		return -1;	/* not a media feature */
 	if (sameName(name, "aspect-ratio"))
 		return e->height > 0 ? e->width / e->height : -1;
 	if (sameName(name, "device-width"))
@@ -211,6 +218,8 @@ static const char *discreteValue(const W_CSSMediaEnvironment *e, const char *nam
 		return NULL;
 	for (size_t i = 0; i <= n; i++)
 		lower[i] = (char)lowerASCII((unsigned char)name[i]);
+	if (strcmp(lower, "orientation") == 0 && (e->width < 0 || e->height < 0))
+		return NULL;
 	if (strcmp(lower, "orientation") == 0)
 		return e->height >= e->width ? "portrait" : "landscape";
 	if (strcmp(lower, "grid") == 0)
@@ -688,5 +697,59 @@ int W_CSSSupportsImport(const W_CSSValueList *arguments)
 	wfree(v.items);
 	if (r == -2)
 		r = supportsDeclaration(arguments);
+	return r == Yes;
+}
+
+/* ------------------------------------------------------------------ */
+/* Container queries (Containment 3, 6)                               */
+/* ------------------------------------------------------------------ */
+
+typedef struct {
+	const W_CSSContainerQuery *query;
+	W_CSSMediaEnvironment size;
+} ContainerWork;
+
+static int containerInParens(const W_CSSValue *v, const void *data, int depth)
+{
+	const ContainerWork *w = data;
+
+	if (isParenBlock(v)) {
+		Values inner = strip(&v->values);
+		int r = condition(inner.items, inner.count, containerInParens, w, 0, depth);
+
+		if (r == -2)
+			r = mediaFeature(inner.items, inner.count, &w->size);
+		wfree(inner.items);
+		return r == -2 ? Unknown : r;
+	}
+	if (v->type == W_CSSFunction) {
+		if (sameName(v->text, "style") && w->query->style) {
+			/* a condition of style queries, or one */
+			Values inner = strip(&v->values);
+			int r = condition(inner.items, inner.count, containerInParens, w, 0, depth);
+
+			wfree(inner.items);
+			return r != -2 ? r : w->query->style(w->query->data, &v->values);
+		}
+		return Unknown;	/* scroll-state(), <general-enclosed> */
+	}
+	return -2;
+}
+
+int W_CSSContainerMatches(const W_CSSValueList *conditionValues, const W_CSSContainerQuery *query)
+{
+	ContainerWork w;
+	Values v = strip(conditionValues);
+	int r;
+
+	memset(&w, 0, sizeof(w));
+	w.query = query;
+	w.size.container = 1;
+	w.size.width = query->width;
+	w.size.height = query->height;
+	w.size.fontSize = query->fontSize;
+	w.size.resolution = 1;
+	r = v.count ? condition(v.items, v.count, containerInParens, &w, 0, 0) : Yes;
+	wfree(v.items);
 	return r == Yes;
 }

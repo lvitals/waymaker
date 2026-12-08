@@ -1510,6 +1510,14 @@ static int matchType(Matcher *m, const Node *n, int pos, const Cont *k)
 
 		return syntax ? match(m, syntax, pos, k) : 0;
 	}
+	if (strcmp(n->name, "font-src-list") == 0) {
+		/* Fonts 4, 4.3: given in prose as a list of <font-src> */
+		static Node *list;
+
+		if (list == NULL)
+			list = readSyntax("<font-src>#");
+		return list ? match(m, list, pos, k) : 0;
+	}
 	return 0;
 }
 
@@ -1752,6 +1760,8 @@ static int wideOrPending(const W_CSSValueList *value)
 	return r;
 }
 
+static int hasValidityProse(int property);
+
 W_CSSValueValidity W_CSSPropertyValueValidity(const char *property, const W_CSSValueList *value)
 {
 	const W_CSSPropertyDefinition *p;
@@ -1773,7 +1783,18 @@ W_CSSValueValidity W_CSSPropertyValueValidity(const char *property, const W_CSSV
 	r = wideOrPending(value);
 	if (r >= 0)
 		return (W_CSSValueValidity)r;
-	return matchesNode(propertySyntax(p), value) ? W_CSSValueValid : W_CSSValueInvalid;
+	if (!matchesNode(propertySyntax(p), value))
+		return W_CSSValueInvalid;
+	if (hasValidityProse((int)(p - W_CSSProperties))) {
+		/* what its prose refuses (a unitless zero as flex-basis) */
+		W_CSSLonghandValue *longhands;
+		int n, ok = W_CSSExpandShorthand((int)(p - W_CSSProperties), value, &longhands, &n);
+
+		W_FreeCSSLonghandValues(longhands, n);
+		if (!ok)
+			return W_CSSValueInvalid;
+	}
+	return W_CSSValueValid;
 }
 
 int W_CSSIsProperty(const char *property)
@@ -1853,6 +1874,8 @@ static int longhandsOf(int property, int *out, int max)
 #define MAX_LONGHANDS 64
 #define MAX_SHORTHAND_DEPTH 8
 
+static int addResets(int property, int *out, int n, int max);
+
 static int leaves(int property, int *out, int n, int max, int depth)
 {
 	int longhands[MAX_LONGHANDS], count;
@@ -1868,6 +1891,7 @@ static int leaves(int property, int *out, int n, int max, int depth)
 	count = longhandsOf(property, longhands, MAX_LONGHANDS);
 	for (int i = 0; i < count; i++)
 		n = leaves(longhands[i], out, n, max, depth + 1);
+	n = addResets(property, out, n, max);
 	return n;
 }
 
@@ -1918,6 +1942,16 @@ static void appendToken(W_CSSValueList *list, W_CSSValueType type)
 	appendCopy(list, &v);
 }
 
+/* text read as values */
+static void parseList(const char *text, W_CSSValueList *list)
+{
+	W_CSSSource *source = W_NewCSSSource(text, strlen(text));
+
+	memset(list, 0, sizeof(*list));
+	W_ParseCSSComponentValues(source, list);
+	W_FreeCSSSource(source);
+}
+
 /* the values from start to end, a space between each two */
 static W_CSSValueList spanList(const W_CSSValue *const *items, int start, int end)
 {
@@ -1965,6 +1999,189 @@ static void setLeaves(int property, const char *keyword, Expansion *out)
 		appendCopy(&list, &v);
 		addLonghand(out, all[i], &list);
 	}
+}
+
+/*
+ * What the specifications say of their shorthands in prose alone: a
+ * longhand left out that is not its initial value, copied from another,
+ * set by a keyword of another; the properties a shorthand resets though
+ * no value of it sets them; the shorthands that are a keyword for others.
+ */
+typedef enum {
+	ProseOmitted,		/* left out: arg */
+	ProseCopy,		/* left out: the value of the longhand arg */
+	ProseCopyIdent,		/* left out: arg's value when it is a <custom-ident>, else "auto" */
+	ProseNone,		/* left out, with "none" in the value: "none" */
+	ProseResets,		/* reset to its initial value, never set by a value */
+	ProseKeyword,		/* the shorthand's value "longhand" (a keyword) is the value arg */
+	ProseZeroIsFactor	/* a unitless zero is not the longhand, unless two numbers are before it */
+} ProseKind;
+
+static const struct {
+	const char *shorthand;
+	ProseKind kind;
+	const char *longhand;
+	const char *arg;
+} prose[] = {
+	/* Flexbox 1, 7.2 */
+	{ "flex", ProseKeyword, "none", "0 0 auto" },
+	{ "flex", ProseOmitted, "flex-grow", "1" },
+	{ "flex", ProseOmitted, "flex-shrink", "1" },
+	{ "flex", ProseOmitted, "flex-basis", "0" },
+	{ "flex", ProseZeroIsFactor, "flex-basis", NULL },
+	/* Values 4, 9.2 (<position>): one value, the other is center */
+	{ "background-position", ProseOmitted, "background-position-x", "center" },
+	{ "background-position", ProseOmitted, "background-position-y", "center" },
+	/* Backgrounds 3, 3.10; Masking 1, 7.1: one <visual-box> sets both */
+	{ "background", ProseCopy, "background-clip", "background-origin" },
+	{ "mask", ProseCopy, "mask-clip", "mask-origin" },
+	/* Grid 2, 8.4 */
+	{ "grid-area", ProseCopyIdent, "grid-column-start", "grid-row-start" },
+	{ "grid-area", ProseCopyIdent, "grid-row-end", "grid-row-start" },
+	{ "grid-area", ProseCopyIdent, "grid-column-end", "grid-column-start" },
+	{ "grid-row", ProseCopyIdent, "grid-row-end", "grid-row-start" },
+	{ "grid-column", ProseCopyIdent, "grid-column-end", "grid-column-start" },
+	/* Box Alignment 3, 5.4, 6.4, 7.4: the second value left out is the first */
+	{ "place-content", ProseCopy, "justify-content", "align-content" },
+	{ "place-items", ProseCopy, "justify-items", "align-items" },
+	{ "place-self", ProseCopy, "justify-self", "align-self" },
+	/* Lists 3, 3.5: "none" is whichever of list-style-type and list-style-image is left out */
+	{ "list-style", ProseNone, "list-style-type", NULL },
+	{ "list-style", ProseNone, "list-style-image", NULL },
+	/* Fonts 4, 2.8 */
+	{ "font", ProseResets, "font-size-adjust", NULL },
+	{ "font", ProseResets, "font-kerning", NULL },
+	{ "font", ProseResets, "font-feature-settings", NULL },
+	{ "font", ProseResets, "font-variation-settings", NULL },
+	{ "font", ProseResets, "font-language-override", NULL },
+	{ "font", ProseResets, "font-optical-sizing", NULL },
+	{ "font", ProseResets, "font-palette", NULL },
+	/* Backgrounds 3, 4.4 */
+	{ "border", ProseResets, "border-image", NULL },
+};
+
+static int isProperty(int property, const char *name)
+{
+	return strcmp(W_CSS_STRING(W_CSSProperties[property].name), name) == 0;
+}
+
+static int expandedIndex(const Expansion *e, int property)
+{
+	for (int i = 0; i < e->count; i++)
+		if (e->items[i].property == property)
+			return i;
+	return -1;
+}
+
+/* the rules of prose for what the values of a shorthand (or of a layer of it) left out */
+static void applyProse(int property, Expansion *e, const W_CSSValue *const *items, int count)
+{
+	for (size_t r = 0; r < COUNT(prose); r++) {
+		int target, source, has = 0;
+		W_CSSValueList value = { 0 };
+
+		if (!isProperty(property, prose[r].shorthand) || prose[r].kind == ProseKeyword
+		    || prose[r].kind == ProseZeroIsFactor || prose[r].kind == ProseResets)
+			continue;
+		target = W_CSSPropertyIndex(prose[r].longhand);
+		if (target < 0 || expandedIndex(e, target) >= 0)
+			continue;
+		switch (prose[r].kind) {
+		case ProseOmitted:
+			parseList(prose[r].arg, &value);
+			has = 1;
+			break;
+		case ProseCopy:
+		case ProseCopyIdent:
+			source = W_CSSPropertyIndex(prose[r].arg);
+			if (source < 0 || (source = expandedIndex(e, source)) < 0)
+				break;
+			{
+				const W_CSSValueList *from = &e->items[source].value;
+				int ident = from->count == 1 && from->items[0].type == W_CSSIdent
+					    && !sameName(from->items[0].text, "auto");
+
+				if (prose[r].kind == ProseCopy || ident) {
+					for (int i = 0; i < from->count; i++)
+						appendCopy(&value, &from->items[i]);
+				} else {
+					parseList("auto", &value);
+				}
+			}
+			has = 1;
+			break;
+		case ProseNone:
+			for (int i = 0; i < count && !has; i++)
+				has = items[i]->type == W_CSSIdent && sameName(items[i]->text, "none");
+			if (has)
+				parseList("none", &value);
+			break;
+		default:
+			break;
+		}
+		if (has)
+			addLonghand(e, target, &value);
+	}
+}
+
+/* the unitless zero at start, a span given to longhand: refused by ProseZeroIsFactor */
+static int zeroRefused(int property, int longhand, const W_CSSValue *const *items, int start, int end)
+{
+	for (size_t r = 0; r < COUNT(prose); r++) {
+		if (prose[r].kind != ProseZeroIsFactor || !isProperty(property, prose[r].shorthand)
+		    || W_CSSPropertyIndex(prose[r].longhand) != longhand)
+			continue;
+		if (end - start == 1 && items[start]->type == W_CSSNumber && items[start]->number == 0 && start < 2)
+			return 1;
+	}
+	return 0;
+}
+
+/* a shorthand's value that is a keyword standing for another value: that value (W_FreeCSSValues), 0 when none */
+static int keywordValue(int property, const W_CSSValue *const *items, int count, W_CSSValueList *value)
+{
+	if (count != 1 || items[0]->type != W_CSSIdent)
+		return 0;
+	for (size_t r = 0; r < COUNT(prose); r++) {
+		if (prose[r].kind == ProseKeyword && isProperty(property, prose[r].shorthand)
+		    && sameName(items[0]->text, prose[r].longhand)) {
+			parseList(prose[r].arg, value);
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/* the properties the shorthand resets without setting them (ProseResets), added to out */
+static int addResets(int property, int *out, int n, int max)
+{
+	for (size_t r = 0; r < COUNT(prose); r++) {
+		int target, known = 0;
+
+		if (prose[r].kind != ProseResets || !isProperty(property, prose[r].shorthand))
+			continue;
+		target = W_CSSPropertyIndex(prose[r].longhand);
+		if (target < 0)
+			continue;
+		if (W_CSSIsShorthand(target)) {
+			n = leaves(target, out, n, max, MAX_SHORTHAND_DEPTH);
+			continue;
+		}
+		for (int i = 0; i < n; i++)
+			known |= out[i] == target;
+		if (!known && n < max)
+			out[n++] = target;
+	}
+	return n;
+}
+
+/* a shorthand whose validity the prose narrows */
+static int hasValidityProse(int property)
+{
+	for (size_t r = 0; r < COUNT(prose); r++)
+		if (prose[r].kind == ProseZeroIsFactor && isProperty(property, prose[r].shorthand))
+			return 1;
+	return 0;
 }
 
 /* a longhand (or a shorthand among the longhands) given the values */
@@ -2031,6 +2248,12 @@ static int expandSpans(int property, const Node *grammar, const int *longhands, 
 			int named = W_CSSPropertyIndex(n->name);
 
 			for (int i = 0; i < longhandCount && !done; i++) {
+				if (longhands[i] == named && !given[i]
+				    && zeroRefused(property, longhands[i], items, span->start, span->end)) {
+					ok = 0;
+					done = 1;
+					break;
+				}
 				if (longhands[i] == named && !given[i]) {
 					assign(longhands[i], items + span->start, span->end - span->start, out, depth);
 					given[i] = done = 1;
@@ -2038,6 +2261,11 @@ static int expandSpans(int property, const Node *grammar, const int *longhands, 
 			}
 		}
 		for (int i = 0; i < longhandCount && !done; i++) {
+			if (!given[i] && zeroRefused(property, longhands[i], items, span->start, span->end)) {
+				ok = 0;
+				done = 1;
+				break;
+			}
 			if (!given[i] && validFor(longhands[i], items + span->start, span->end - span->start)) {
 				assign(longhands[i], items + span->start, span->end - span->start, out, depth);
 				given[i] = done = 1;
@@ -2070,6 +2298,7 @@ static int expandSpans(int property, const Node *grammar, const int *longhands, 
 					layerGiven[k] = given[k];
 				expandSpans(property, layerGrammar, longhands, longhandCount, items + from, i - from,
 					    &layers->layers[layers->count], NULL, layerGiven, depth);
+				applyProse(property, &layers->layers[layers->count], items + from, i - from);
 				wfree(layerGiven);
 				layers->count++;
 				from = i + 1;
@@ -2175,6 +2404,19 @@ static int expand(int property, const W_CSSValue *const *items, int count, Expan
 		setLeaves(property, items[0]->text, out);
 		return 1;
 	}
+	{
+		W_CSSValueList stand = { 0 };
+
+		if (keywordValue(property, items, count, &stand)) {
+			Values v;
+
+			stripWhitespace(&stand, &v);
+			ok = expand(property, v.items, v.count, out, depth + 1);
+			wfree(v.items);
+			W_FreeCSSValues(&stand);
+			return ok;
+		}
+	}
 	/* the sides of a box, "<'margin-top'>{1,4}" (alone or one of the alternatives): one value for all, top and
 	 * bottom then the sides, ... (CSS 2.1, 8.3); two of two, "{1,2}": the second the first when left out */
 	for (int a = 0; a < (grammar->kind == NodeOne ? grammar->count : 1); a++) {
@@ -2197,6 +2439,9 @@ static int expand(int property, const W_CSSValue *const *items, int count, Expan
 	ok = expandSpans(
 property, grammar, longhands, longhandCount, items, count, out, &layers, given, depth);
 	if (ok) {
+		int resets[MAX_LONGHANDS], resetCount = addResets(property, resets, 0, MAX_LONGHANDS);
+
+		applyProse(property, out, items, count);
 		for (int i = 0; i < longhandCount; i++) {
 			int all[MAX_LONGHANDS * 4], n;
 
@@ -2206,6 +2451,8 @@ property, grammar, longhands, longhandCount, items, count, out, &layers, given, 
 			for (int k = 0; k < n; k++) {
 				int before = out->count;
 
+				if (expandedIndex(out, all[k]) >= 0)
+					continue;
 				if (layers.count)
 					joinLayers(all[k], &layers, out);
 				if (out->count == before) {
@@ -2217,6 +2464,16 @@ property, grammar, longhands, longhandCount, items, count, out, &layers, given, 
 						addLonghand(out, one.items[j].property, &one.items[j].value);
 					wfree(one.items);
 				}
+			}
+		}
+		for (int i = 0; i < resetCount; i++) {
+			if (expandedIndex(out, resets[i]) < 0) {
+				Expansion one = { 0 };
+
+				setLeaves(resets[i], "initial", &one);
+				for (int j = 0; j < one.count; j++)
+					addLonghand(out, one.items[j].property, &one.items[j].value);
+				wfree(one.items);
 			}
 		}
 	}
@@ -2247,4 +2504,69 @@ void W_FreeCSSLonghandValues(W_CSSLonghandValue *longhands, int count)
 	for (int i = 0; i < count; i++)
 		W_FreeCSSValues(&longhands[i].value);
 	wfree(longhands);
+}
+
+/* ------------------------------------------------------------------ */
+/* What a grammar takes                                               */
+/* ------------------------------------------------------------------ */
+
+/* whether the grammar holds the type somewhere, through the types, properties and functions it refers to */
+static int takesType(const Node *n, const char *type, int depth)
+{
+	if (n == NULL || depth > 12)
+		return 0;
+	switch (n->kind) {
+	case NodeType: {
+		const W_CSSTypeDefinition *t;
+
+		if (strcmp(n->name, type) == 0)
+			return 1;
+		t = W_CSSFindType(n->name, strlen(n->name));
+		return t && t->syntax && takesType(typeSyntax(t), type, depth + 1);
+	}
+	case NodeProperty: {
+		const W_CSSPropertyDefinition *p = W_CSSFindProperty(n->name, strlen(n->name));
+
+		return p && takesType(propertySyntax(p), type, depth + 1);
+	}
+	case NodeFunctionRef: {
+		const W_CSSTypeDefinition *t = W_CSSFindFunction(n->name, strlen(n->name));
+
+		return t && takesType(functionSyntax(t), type, depth + 1);
+	}
+	default:
+		for (int i = 0; i < n->count; i++)
+			if (takesType(n->children[i], type, depth))
+				return 1;
+		return 0;
+	}
+}
+
+int W_CSSPropertyTakesType(int property, const char *type)
+{
+	return takesType(propertySyntax(&W_CSSProperties[property]), type, 0);
+}
+
+int W_CSSSyntaxTakesType(const char *syntax, const char *type)
+{
+	Node *n = readSyntax(syntax);
+	int r = takesType(n, type, 0);
+
+	freeNode(n);
+	return r;
+}
+
+int W_CSSUnitInfo(const char *unit, const char **canonical, double *factor)
+{
+	int u = unitIndex(unit);
+
+	if (u < 0 || units[u].base < 0 || units[u].base == BasePercent)
+		return 0;
+	*canonical = units[u].base == BaseLength ? "px" : units[u].base == BaseAngle ? "deg"
+		     : units[u].base == BaseTime ? "s" : units[u].base == BaseFrequency ? "hz"
+		     : units[u].base == BaseResolution ? "dppx" : units[u].base == BaseFlex ? "fr"
+		     : units[u].base == BaseDecibel ? "db" : "st";
+	*factor = units[u].factor;
+	/* the lengths before px are relative: their factor is not one */
+	return units[u].base == BaseLength && u < unitIndex("px") ? 2 : 1;
 }

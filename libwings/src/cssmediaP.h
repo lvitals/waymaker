@@ -36,6 +36,7 @@ typedef struct {
 	/* a discrete feature's value ("prefers-color-scheme" gives "dark"): NULL when unknown. NULL: all unknown */
 	const char *(*feature)(void *data, const char *name);
 	void *data;
+	int container;			/* private: a container query's (inline-size, block-size; unknown sizes below 0) */
 } W_CSSMediaEnvironment;
 
 /* a <media-query-list> (an empty one is true, 2.1) */
@@ -44,6 +45,19 @@ int W_CSSMediaListMatches(const W_CSSValueList *queries, const W_CSSMediaEnviron
 int W_CSSMediaTextMatches(const char *text, const W_CSSMediaEnvironment *environment);
 /* the list parses (each query of it): for an editor */
 int W_CSSMediaListValid(const W_CSSValueList *queries);
+
+/* a container (Containment 3, 6) as a query sees it */
+typedef struct {
+	double width, height;		/* its content box, in px; below 0: unknown (not laid out) */
+	double fontSize;		/* for em in the query; 0: 16 */
+	/* style(...): its contents (a declaration, or a custom property's name) against the container: 1, 0, -1
+	 * unknown */
+	int (*style)(void *data, const W_CSSValueList *query);
+	void *data;
+} W_CSSContainerQuery;
+
+/* a <container-condition> */
+int W_CSSContainerMatches(const W_CSSValueList *condition, const W_CSSContainerQuery *query);
 
 /* a <supports-condition>: the prelude of @supports */
 int W_CSSSupports(const W_CSSValueList *condition);

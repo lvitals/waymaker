@@ -858,6 +858,8 @@ static int parsePseudoClass(Parser *p, Cursor *c, int flags, W_CSSCompound *comp
 	c->i++;
 	s = addSimple(compound, W_CSSPseudoClassSelector);
 	s->pseudo = (W_CSSPseudoClass)index;
+	if (index == W_CSSPseudoScope && p->options && p->options->scoped)
+		p->nestingSeen++;
 	if (!function)
 		return 1;
 	switch ((ArgumentKind)name->argument) {

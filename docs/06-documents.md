@@ -275,20 +275,39 @@ A layout engine of its own. dillo is the reference for its architecture:
    web-platform-tests in `tests/data/wpt-css-parsing`; shorthands set as
    their longhands, each part of the value to the longhand the grammar
    names there or whose grammar takes it, the sides of a box by the rule
-   of CSS 2.1, layered shorthands layer by layer), media queries and
+   of CSS 2.1, layered shorthands layer by layer, and the rules their
+   specifications give in prose: `flex: none`, a unitless zero refused as
+   `flex-basis` unless last, a lone `center` in a position, the copies of
+   `grid-area` and the `place-*` shorthands, the properties `font` and
+   `border` reset), media queries and
    `@supports` (`src/cssmedia.c`: Media Queries 4 and the features of
    Level 5, three-valued, against an environment the caller describes;
    a declaration supported when it is valid), and the cascade
    (`src/csscascade.c`: Cascade 5 over the user agent, user and author
    style sheets, with `@import` through the caller's loader, `@media`,
    `@supports`, `@layer`, `@namespace`, `@property`, nested rules and the
-   style attribute; sorted by origin and importance, the style attribute,
-   layers, specificity and order; `revert` and `revert-layer` rolled back;
+   style attribute; `@scope` (roots, limits, proximity), `@container`
+   (size queries against the sizes the caller's layout gives, style
+   queries against the container's style), `@starting-style` (a style
+   of its own), `@page` with its pseudo-classes, descriptors and margin
+   boxes, and the at-rules of descriptors (`@font-face`, `@keyframes`,
+   `@counter-style`, `@font-palette-values`...) kept in the cascade's
+   order for those who use them; the rules found by the id, classes and
+   tag of the element through an index; sorted by origin and importance,
+   the style attribute, layers, specificity, scope proximity and order; `revert` and `revert-layer` rolled back;
    inherited and initial values by defaulting; custom properties worked
    out first, their cycles invalid, then `var()`, `env()` and `attr()`
-   substituted and the values checked again), giving each element the
-   values its properties start from; computing them (absolute lengths,
-   colors) comes with the layout. The engine covers
+   substituted and the values checked again), and the computed values
+   (`src/csscompute.c`: dimensions in their canonical units, lengths in
+   px from the element's font size, the root's, the line height, the
+   viewport and the nearest container, the font's metrics through the
+   caller (the fallbacks of Values 4 without one); math functions
+   evaluated, a percentage with nothing to resolve it kept as
+   `calc(50% + 10px)`; colors in their computed form, `currentcolor` and
+   system colors as keywords; the keywords of `font-size` and
+   `font-weight`, `line-height`, border and outline widths snapped and
+   zero without a style; registered custom properties by their syntax;
+   an initial value the element cannot change computed once). The engine covers
    **CSS1**, **CSS 2.1** (and its revision 2.2: generated content,
    positioning, tables, paged media) and the **CSS3** modules (Selectors
    3/4, Values and Units, Color, Backgrounds and Borders, Fonts, Text,

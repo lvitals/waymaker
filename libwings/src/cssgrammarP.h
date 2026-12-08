@@ -53,6 +53,13 @@ int W_CSSDescriptorValueValid(const char *atRule, const char *descriptor, const 
 /* values against a grammar written in the value definition syntax ("<length> | auto") */
 int W_CSSValueMatchesSyntax(const char *syntax, const W_CSSValueList *value);
 
+/* whether a property's grammar (a syntax's) holds the type ("color") somewhere */
+int W_CSSPropertyTakesType(int property, const char *type);
+int W_CSSSyntaxTakesType(const char *syntax, const char *type);
+/* a unit (any case): 1 absolute, *canonical the unit of its type ("px", "deg", "s", "hz", "dppx", "fr", "db", "st")
+ * and *factor what one is in it; 2 a relative length (em, vw, cqi...); 0 not a unit */
+int W_CSSUnitInfo(const char *unit, const char **canonical, double *factor);
+
 
 /* ---- Properties and their shorthands ---- */
 
