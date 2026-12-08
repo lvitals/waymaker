@@ -78,3 +78,5 @@ src/catalog.c
 
 # make gallery
 gallery/
+tests/test_cssproperties
+tools/gencssdefinitions

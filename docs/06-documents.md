@@ -257,7 +257,22 @@ A layout engine of its own. dillo is the reference for its architecture:
    serializes them; turned into the sRGB a device draws with by the
    conversions of the specification and its gamut mapping in OKLCh,
    currentcolor and the system colors given by the caller; measured by
-   the color files of css-parsing-tests), the cascade and
+   the color files of css-parsing-tests), the grammars of the values
+   (`src/cssgrammar.c`: the value definition syntax of Values and Units 4
+   read into a tree and the values matched against it every way it
+   allows, the commas between optional terms by its rules; the grammars
+   of the properties, types, functions and descriptors are the
+   specifications', as webref consolidates them, generated into a table
+   without relocations by `tools/gencssdefinitions`; what the
+   specifications say in prose is code: the numbers and dimensions with
+   their units and ranges, `<custom-ident>` none of the keywords of its
+   grammar, strings, URLs, `<declaration-value>`, `<opentype-tag>`, and
+   `<color>` by csscolor.c; the math functions typed as Values 4 says, so
+   that `calc(1px + 2)` is refused; a CSS-wide keyword alone, a value
+   with `var()` or another substitution function, and custom properties
+   kept; a matching too long or too deep refused, against hostile files;
+   measured by the `-valid` and `-invalid` parsing files of
+   web-platform-tests in `tests/data/wpt-css-parsing`), the cascade and
    inheritance, giving each node its computed style. The engine covers
    **CSS1**, **CSS 2.1** (and its revision 2.2: generated content,
    positioning, tables, paged media) and the **CSS3** modules (Selectors
