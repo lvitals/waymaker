@@ -10,6 +10,8 @@
 #include "paint.h"
 
 /* $XDG_CONFIG_HOME/waymaker/WMShot, a property list as Waymaker's own */
+enum { SHOT_CARET_BAR, SHOT_CARET_UNDERLINE, SHOT_CARET_BLOCK };
+
 typedef struct ShotConfig {
 	char *saveDirectory;	/* SaveDirectory: ~ and $VARS expanded */
 	char *fileNameFormat;	/* FileNameFormat: strftime(3) */
@@ -32,6 +34,9 @@ typedef struct ShotConfig {
 	int quality;	/* JpegQuality: 1-100 (-q) */
 	char *shareCommand;	/* ShareCommand: run with the file saved (%f) */
 	char *ocrLanguages;	/* OcrLanguages: tesseract's -l ("eng+por"); NULL: its own */
+	int caretBlink;	/* CaretBlink: the caret of a text being typed blinks */
+	int caretBlinkTime;	/* CaretBlinkTime: 200-1500 ms, each half of a blink */
+	int caretShape;	/* CaretShape: bar, underline, block (SHOT_CARET_*) */
 } ShotConfig;
 
 void shot_config_load(ShotConfig *cfg);

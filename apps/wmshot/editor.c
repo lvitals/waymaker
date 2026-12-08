@@ -16,7 +16,10 @@
  *   Ctrl+z undo, Ctrl+Shift+z Ctrl+y redo, Ctrl+s save, Ctrl+Shift+s save as,
  *   Ctrl+c copy, Ctrl+b the buttons hidden or shown; Escape q Ctrl+w quit.
  *   While drawing: Shift a square or a circle, Ctrl from the middle.
- *   While typing a text: Return a new line, Escape (or a click) ends it.
+ *   While typing a text: Return a new line, the arrows, Home and End move
+ *   the caret (a click in the text puts it there), Backspace and Delete
+ *   erase; Escape (or a click elsewhere) ends it. The caret blinks or
+ *   not, its shape a bar, a line under or a block (CaretBlink...).
  * And Waymaker's own:
  *   h highlighter, n numbered step, p pixelate, v select (Delete removes
  *   it, the arrows move it, a double click on a text types it again);
@@ -98,7 +101,7 @@ static struct {
 	WMHandlerID caretTimer;
 	WMColor *sizeBack;	/* the number's own back, put back after */
 	WMButton *undo, *redo, *clear, *copy, *save, *saveAs, *copyText, *pinB, *shareB;
-	WMColor *back, *dim, *cropEdge, *caret, *shadow;
+	WMColor *back, *dim, *cropEdge, *shadow;
 	WMFont *font;
 
 	ShotConfig cfg;
@@ -115,6 +118,9 @@ static struct {
 
 	Paint *drawing;	/* the paint following the pointer */
 	Paint *typing;	/* the text being typed */
+	size_t typedAt;	/* where in it the next letter goes: a byte offset */
+	Bool textCaretOn;	/* the caret of the text, shown or blinked off */
+	WMHandlerID textCaretTimer;
 	int retyped;	/* the index of the text typed again; -1: a new one */
 	double startX, startY;	/* where the drag started, pixels of the image */
 
@@ -354,7 +360,8 @@ static void changeSize(int delta, Bool reset)
  * with a blinking caret. The digits (the first replaces it), Backspace;
  * Return takes it, as a click elsewhere does; Escape leaves it as it was.
  */
-#define CARET_BLINK_MS 530
+/* each half of a blink: CaretBlinkTime */
+#define CARET_BLINK_MS ((unsigned)ed.cfg.caretBlinkTime)
 
 static void showSizeTyped(void)
 {
@@ -388,7 +395,7 @@ static void startSizeEdit(void)
 	WMSetLabelTextAlignment(ed.sizeLabel, WALeft);	/* as in a field: the caret moves, the digits stay */
 	WMSetLabelTextColor(ed.sizeLabel, WMTextColor(ed.scr));
 	showSizeTyped();
-	ed.caretTimer = WMAddTimerHandler(CARET_BLINK_MS, blinkCaret, NULL);
+	ed.caretTimer = ed.cfg.caretBlink ? WMAddTimerHandler(CARET_BLINK_MS, blinkCaret, NULL) : NULL;
 }
 
 static void endSizeEdit(Bool take)
@@ -443,7 +450,7 @@ static void sizeKey(unsigned keysym, const char *text)
 	ed.caretOn = True;	/* seen at once after a key, as in a field */
 	if (ed.caretTimer)
 		WMDeleteTimerHandler(ed.caretTimer);
-	ed.caretTimer = WMAddTimerHandler(CARET_BLINK_MS, blinkCaret, NULL);
+	ed.caretTimer = ed.cfg.caretBlink ? WMAddTimerHandler(CARET_BLINK_MS, blinkCaret, NULL) : NULL;
 	showSizeTyped();
 }
 
@@ -730,23 +737,59 @@ static void paintCrop(WMPainter *p, const Paint *crop)
 	}
 }
 
-/* where the next letter goes */
+/*
+ * Where the next letter goes: in the text's color, edged in the contrasting
+ * one as the letters are, seen on any picture; as thick as the letters'
+ * strokes. A bar before the letter, a line under it or a block over it
+ * (CaretShape); at the end of a line, a space's width.
+ */
 static void paintCaret(WMPainter *p, const Paint *t)
 {
 	WMFont *font = paint_font(ed.scr, t->font, (int)(t->size * ed.zoom + 0.5));
-	const char *last = t->text ? strrchr(t->text, '\n') : NULL;
-	int lines = 0, x, y, h;
-	const char *c;
+	const char *text = t->text ? t->text : "", *line = text, *c, *next;
+	size_t at = WMIN(ed.typedAt, strlen(text));
+	int lines = 0, x, y, h, w, cw, nlen;
+	uint32_t ink = t->color | 0xff000000u;
+	WMColor *fill, *edge;
 
-	if (font == NULL)
+	if (font == NULL || !ed.textCaretOn)
 		return;
-	for (c = t->text; c && *c; c++)
-		lines += *c == '\n';
-	last = last ? last + 1 : (t->text ? t->text : "");
+	for (c = text; c < text + at; c++)
+		if (*c == '\n') {
+			lines++;
+			line = c + 1;
+		}
 	h = (int)WMFontHeight(font);
-	x = viewX(t->x0) + WMWidthOfString(font, last, (int)strlen(last)) + 1;
+	x = viewX(t->x0) + WMWidthOfString(font, line, (int)(text + at - line));
 	y = viewY(t->y0) + lines * h;
-	WMPaintLine(p, ed.caret, x, y, x, y + h - 1);
+	w = WMAX(2, (int)(t->size * ed.zoom / 10 + 0.5));
+	next = text + at;
+	nlen = *next && *next != '\n' ? (int)(paint_text_next(t, at) - at) : 0;
+	cw = nlen ? WMWidthOfString(font, next, nlen) : WMWidthOfString(font, " ", 1);
+	cw = WMAX(cw, w * 2);
+	fill = paint_color(ed.scr, ink);
+	edge = paint_color(ed.scr, paint_contrast(ink));
+	switch (ed.cfg.caretShape) {
+	case SHOT_CARET_UNDERLINE:
+		WMPaintFillRect(p, edge, x - 1, y + h - w - 1, (unsigned)cw + 2, (unsigned)w + 2);
+		WMPaintFillRect(p, fill, x, y + h - w, (unsigned)cw, (unsigned)w);
+		break;
+	case SHOT_CARET_BLOCK: {
+		/* see-through: the letter under it still read */
+		WMColor *glass = paint_color(ed.scr, (ink & 0xffffff) | 0x70000000u);
+
+		WMPaintRect(p, edge, x - 1, y - 1, (unsigned)cw + 1, (unsigned)h + 1);
+		WMPaintFillRect(p, glass, x, y, (unsigned)cw, (unsigned)h);
+		WMReleaseColor(glass);
+		break;
+	}
+	default:
+		WMPaintFillRect(p, edge, x - w / 2 - 1, y - 1, (unsigned)w + 2, (unsigned)h + 2);
+		WMPaintFillRect(p, fill, x - w / 2, y, (unsigned)w, (unsigned)h);
+		break;
+	}
+	WMReleaseColor(fill);
+	WMReleaseColor(edge);
 }
 
 /* the box of the selected paint: a light line on a dark one, seen on any picture */
@@ -848,6 +891,128 @@ static void imageX(int vx, int vy, double *ix, double *iy)
 
 /* --- drawing ------------------------------------------------------------------------------- */
 
+/* --- the caret of a text being typed ------------------------------------------------------ */
+
+static void blinkTextCaret(void *data)
+{
+	(void)data;
+	ed.textCaretOn = !ed.textCaretOn;
+	ed.textCaretTimer = WMAddTimerHandler(CARET_BLINK_MS, blinkTextCaret, NULL);
+	WMRedisplayView(ed.image.view);
+}
+
+/* seen at once, after a key or a click, as in a field; then it blinks (CaretBlink) */
+static void showTextCaret(void)
+{
+	ed.textCaretOn = True;
+	if (ed.textCaretTimer)
+		WMDeleteTimerHandler(ed.textCaretTimer);
+	ed.textCaretTimer = ed.cfg.caretBlink ? WMAddTimerHandler(CARET_BLINK_MS, blinkTextCaret, NULL) : NULL;
+}
+
+static void stopTextCaret(void)
+{
+	if (ed.textCaretTimer)
+		WMDeleteTimerHandler(ed.textCaretTimer);
+	ed.textCaretTimer = NULL;
+	ed.textCaretOn = False;
+}
+
+/* the text typed from here, the caret after its last letter */
+static void startTyping(Paint *t)
+{
+	ed.typing = t;
+	ed.typedAt = t->text ? strlen(t->text) : 0;
+	showTextCaret();
+}
+
+/* the font of the typed text at the image's own size: where its letters are, in pixels of the image */
+static WMFont *typedFont(void)
+{
+	return paint_font(ed.scr, ed.typing->font, (int)(ed.typing->size + 0.5));
+}
+
+/* in the line starting at line (len bytes), the letter's start nearest to x pixels from its left */
+static size_t offsetAtX(WMFont *font, const char *line, size_t len, double x)
+{
+	size_t at = 0, best = 0;
+	double bestD = fabs(x);
+
+	while (at < len) {
+		do
+			at++;
+		while (at < len && ((unsigned char)line[at] & 0xc0) == 0x80);
+		if (fabs(WMWidthOfString(font, line, (int)at) - x) < bestD) {
+			bestD = fabs(WMWidthOfString(font, line, (int)at) - x);
+			best = at;
+		}
+	}
+	return best;
+}
+
+/* the start of the line number n of the text, and its length; False: it has fewer */
+static Bool textLine(const char *text, int n, const char **start, size_t *len)
+{
+	const char *nl;
+
+	for (; n > 0 && text; n--)
+		text = (nl = strchr(text, '\n')) ? nl + 1 : NULL;
+	if (text == NULL)
+		return False;
+	*start = text;
+	*len = (nl = strchr(text, '\n')) ? (size_t)(nl - text) : strlen(text);
+	return True;
+}
+
+/* the caret to the line above (-1) or under (1), as far from the left as it was */
+static void caretToLine(int delta)
+{
+	const char *text = ed.typing->text ? ed.typing->text : "", *c, *start;
+	WMFont *font = typedFont();
+	size_t len;
+	int line = 0;
+	const char *lineStart = text;
+
+	if (font == NULL)
+		return;
+	for (c = text; c < text + ed.typedAt; c++)
+		if (*c == '\n') {
+			line++;
+			lineStart = c + 1;
+		}
+	if (line + delta < 0) {
+		ed.typedAt = 0;
+		return;
+	}
+	if (!textLine(text, line + delta, &start, &len)) {
+		ed.typedAt = strlen(text);
+		return;
+	}
+	ed.typedAt = (size_t)(start - text) +
+		     offsetAtX(font, start, len, WMWidthOfString(font, lineStart, (int)(text + ed.typedAt - lineStart)));
+}
+
+/* a click at (ix, iy), pixels of the image, on the text typed: the caret there; False: outside it */
+static Bool caretAtPoint(double ix, double iy)
+{
+	double x0, y0, x1, y1, slack = 4 / ed.zoom;
+	const char *start;
+	size_t len;
+	WMFont *font;
+	int line;
+
+	paint_bounds(ed.typing, ed.scr, &x0, &y0, &x1, &y1);
+	if (ix < x0 - slack || ix > x1 + slack || iy < y0 - slack || iy > y1 + slack || (font = typedFont()) == NULL)
+		return False;
+	line = (int)floor((iy - ed.typing->y0) / WMFontHeight(font));
+	if (!textLine(ed.typing->text ? ed.typing->text : "", WMAX(line, 0), &start, &len))
+		return False;
+	ed.typedAt = (size_t)(start - ed.typing->text) + offsetAtX(font, start, len, ix - ed.typing->x0);
+	showTextCaret();
+	WMRedisplayView(ed.image.view);
+	return True;
+}
+
 static void endTyping(void)
 {
 	Paint *t = ed.typing;
@@ -855,6 +1020,7 @@ static void endTyping(void)
 
 	if (t == NULL)
 		return;
+	stopTextCaret();
 	ed.typing = NULL;
 	ed.retyped = -1;
 	paint_doc_hide(ed.doc, -1);
@@ -912,7 +1078,7 @@ static void dragTo(double ix, double iy, unsigned state)
 /* a text typed again, where it is, as it was */
 static void retype(int index)
 {
-	ed.typing = paint_copy(ed.doc->paints[index]);
+	startTyping(paint_copy(ed.doc->paints[index]));
 	ed.retyped = index;
 	paint_doc_hide(ed.doc, index);
 	ed.generation++;
@@ -1123,6 +1289,9 @@ static void finishCropEdit(void)
 
 static void startPaint(double ix, double iy, unsigned long when)
 {
+	/* a click in the text being typed: the caret there */
+	if (ed.typing && caretAtPoint(ix, iy))
+		return;
 	endTyping();
 	ed.startX = ix;
 	ed.startY = iy;
@@ -1133,7 +1302,7 @@ static void startPaint(double ix, double iy, unsigned long when)
 		return;
 	}
 	if (ed.tool == TOOL_TEXT) {
-		ed.typing = paint_new(TOOL_TEXT, currentColor(), paintSize(TOOL_TEXT), 0, ix, iy);
+		startTyping(paint_new(TOOL_TEXT, currentColor(), paintSize(TOOL_TEXT), 0, ix, iy));
 		refont(ed.typing);
 		WMRedisplayView(ed.image.view);
 		return;
@@ -1493,6 +1662,7 @@ static void cancelTyping(void)
 {
 	if (ed.typing == NULL)
 		return;
+	stopTextCaret();
 	paint_free(ed.typing);
 	ed.typing = NULL;
 	ed.retyped = -1;
@@ -1680,19 +1850,61 @@ static void buttonPushed(WMWidget *w, void *data)
 
 static Bool typingKey(unsigned keysym, const char *text, unsigned state)
 {
-	if (ed.typing == NULL || (state & (ControlMask | Mod1Mask | Mod4Mask)))
+	Paint *t = ed.typing;
+	const char *s;
+
+	if (t == NULL || (state & (ControlMask | Mod1Mask | Mod4Mask)))
 		return False;
-	if (keysym == WK_Escape) {
+	s = t->text ? t->text : "";
+	if (ed.typedAt > strlen(s))
+		ed.typedAt = strlen(s);
+	switch (keysym) {
+	case WK_Escape:
 		endTyping();
-	} else if (keysym == WK_Return || keysym == WK_KP_Enter) {
-		paint_append_text(ed.typing, "\n");
-	} else if (keysym == WK_BackSpace) {
-		paint_delete_char(ed.typing);
-	} else if (text && (unsigned char)text[0] >= 0x20 && text[0] != 0x7f) {
-		paint_append_text(ed.typing, text);
-	} else {
-		return False;
+		return True;
+	case WK_Return:
+	case WK_KP_Enter:
+		ed.typedAt = paint_insert_text(t, ed.typedAt, "\n");
+		break;
+	case WK_BackSpace:
+		ed.typedAt = paint_delete_back(t, ed.typedAt);
+		break;
+	case WK_Delete:
+		paint_delete_forward(t, ed.typedAt);
+		break;
+	case WK_Left:
+	case WK_KP_Left:
+		ed.typedAt = paint_text_prev(t, ed.typedAt);
+		break;
+	case WK_Right:
+	case WK_KP_Right:
+		ed.typedAt = paint_text_next(t, ed.typedAt);
+		break;
+	case WK_Up:
+	case WK_KP_Up:
+		caretToLine(-1);
+		break;
+	case WK_Down:
+	case WK_KP_Down:
+		caretToLine(1);
+		break;
+	case WK_Home:
+	case WK_KP_Home:
+		while (ed.typedAt > 0 && s[ed.typedAt - 1] != '\n')
+			ed.typedAt--;
+		break;
+	case WK_End:
+	case WK_KP_End:
+		while (s[ed.typedAt] && s[ed.typedAt] != '\n')
+			ed.typedAt++;
+		break;
+	default:
+		if (text == NULL || (unsigned char)text[0] < 0x20 || text[0] == 0x7f)
+			return False;
+		ed.typedAt = paint_insert_text(t, ed.typedAt, text);
+		break;
 	}
+	showTextCaret();
 	WMRedisplayView(ed.image.view);
 	return True;
 }
@@ -2245,7 +2457,6 @@ void shot_editor_open(WMScreen *scr, RImage *img, const ShotConfig *cfg, const S
 	ed.back = WMCreateRGBColor(scr, 0x3000, 0x3000, 0x3600, True);
 	ed.dim = WMCreateRGBAColor(scr, 0, 0, 0, 0x9000, True);
 	ed.cropEdge = WMCreateRGBColor(scr, 0xffff, 0xffff, 0xffff, True);
-	ed.caret = WMCreateRGBColor(scr, 0xffff, 0xffff, 0xffff, True);
 	ed.shadow = WMCreateRGBAColor(scr, 0, 0, 0, 0xa000, True);
 
 	ed.win = WMCreateWindow(scr, "wmshot");

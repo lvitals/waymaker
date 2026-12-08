@@ -136,6 +136,66 @@ void paint_delete_char(Paint *p)
 	p->text[n] = 0;
 }
 
+size_t paint_insert_text(Paint *p, size_t at, const char *utf8)
+{
+	size_t n, add;
+	char *t;
+
+	if (p->text == NULL || utf8 == NULL || (add = strlen(utf8)) == 0)
+		return at;
+	n = strlen(p->text);
+	if (at > n)
+		at = n;
+	t = wmalloc(n + add + 1);
+	memcpy(t, p->text, at);
+	memcpy(t + at, utf8, add);
+	memcpy(t + at + add, p->text + at, n - at + 1);
+	wfree(p->text);
+	p->text = t;
+	return at + add;
+}
+
+size_t paint_text_prev(const Paint *p, size_t at)
+{
+	if (p->text == NULL || at == 0)
+		return 0;
+	if (at > strlen(p->text))
+		at = strlen(p->text);
+	do
+		at--;
+	while (at > 0 && ((unsigned char)p->text[at] & 0xc0) == 0x80);
+	return at;
+}
+
+size_t paint_text_next(const Paint *p, size_t at)
+{
+	size_t n = p->text ? strlen(p->text) : 0;
+
+	if (at >= n)
+		return n;
+	do
+		at++;
+	while (at < n && ((unsigned char)p->text[at] & 0xc0) == 0x80);
+	return at;
+}
+
+size_t paint_delete_back(Paint *p, size_t at)
+{
+	size_t from = paint_text_prev(p, at);
+
+	if (p->text && from < at && at <= strlen(p->text))
+		memmove(p->text + from, p->text + at, strlen(p->text + at) + 1);
+	return from;
+}
+
+void paint_delete_forward(Paint *p, size_t at)
+{
+	size_t to = paint_text_next(p, at);
+
+	if (p->text && at < to)
+		memmove(p->text + at, p->text + to, strlen(p->text + to) + 1);
+}
+
 int paint_is_empty(const Paint *p)
 {
 	switch (p->tool) {
@@ -680,6 +740,16 @@ static WMColor *wmColor(WMScreen *scr, uint32_t c)
 {
 	return WMCreateRGBAColor(scr, (unsigned short)(((c >> 16) & 0xff) * 257), (unsigned short)(((c >> 8) & 0xff) * 257),
 				 (unsigned short)((c & 0xff) * 257), (unsigned short)((c >> 24) * 257), True);
+}
+
+uint32_t paint_contrast(uint32_t argb)
+{
+	return contrastOf(argb);
+}
+
+WMColor *paint_color(WMScreen *scr, uint32_t argb)
+{
+	return wmColor(scr, argb);
 }
 
 static void drawLines(WMPainter *painter, WMFont *font, WMColor *color, int x, int y, const char *text)

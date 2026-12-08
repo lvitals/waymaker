@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sound test: a speaker at rest, facing right (flipped for those on the left).
+     In the theme's colors (current-color-scheme).
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <defs>
+    <style id="current-color-scheme" type="text/css">
+      .ColorScheme-Background { color:#fcfcfc; }
+      .ColorScheme-Text { color:#232629; }
+    </style>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d0cfcc"/><stop offset="1" stop-color="#9a9996"/></linearGradient>
+  </defs>
+  <path d="M6 18Q6 17 7 17H13L23 8V40L13 31H7Q6 31 6 30Z" fill="url(#steel)" fill-opacity="0.6" class="ColorScheme-Text" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2" stroke-linejoin="round"/>
+  <g class="ColorScheme-Text" stroke="currentColor" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-opacity="0.18">
+    <path d="M28 19A7 7 0 0 1 28 29"/><path d="M32 15A12.5 12.5 0 0 1 32 33"/><path d="M36 11A18 18 0 0 1 36 37"/>
+  </g>
+</svg>

@@ -337,6 +337,10 @@ static int streams(const char *json, AudioStream *out, int max, const char *devi
 		out[n].mute = j_bool(d, "mute");
 		out[n].device = (int)j_num(d, deviceKey, -1);
 		snprintf(out[n].icon, sizeof(out[n].icon), "%s", j_str(props, "application.icon_name", ""));
+		snprintf(out[n].binary, sizeof(out[n].binary), "%s", j_str(props, "application.process.binary", ""));
+		snprintf(out[n].role, sizeof(out[n].role), "%s", j_str(props, "media.role", ""));
+		snprintf(out[n].file, sizeof(out[n].file), "%s", j_str(props, "media.filename", ""));
+		snprintf(out[n].speaker, sizeof(out[n].speaker), "%s", j_str(props, "waymaker.speaker", ""));
 		n++;
 	}
 	j_free(root);

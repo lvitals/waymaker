@@ -2812,3 +2812,105 @@ msgstr "Touche maintenue pour déplacer et redimensionner les fenêtres à la so
 
 msgid "Mod"
 msgstr "Mod"
+
+msgid "Mono"
+msgstr "Mono"
+
+msgid "Front left"
+msgstr "Avant gauche"
+
+msgid "Front right"
+msgstr "Avant droit"
+
+msgid "Front center"
+msgstr "Avant centre"
+
+msgid "Rear left"
+msgstr "Arrière gauche"
+
+msgid "Rear right"
+msgstr "Arrière droit"
+
+msgid "Rear center"
+msgstr "Arrière centre"
+
+msgid "Subwoofer"
+msgstr "Caisson de basses"
+
+msgid "Side left"
+msgstr "Côté gauche"
+
+msgid "Side right"
+msgstr "Côté droit"
+
+msgid "Front left of center"
+msgstr "Avant gauche du centre"
+
+msgid "Front right of center"
+msgstr "Avant droit du centre"
+
+msgid "Video"
+msgstr "Vidéo"
+
+msgid "Music"
+msgstr "Musique"
+
+msgid "Game"
+msgstr "Jeu"
+
+msgid "Alert"
+msgstr "Alerte"
+
+msgid "Call"
+msgstr "Appel"
+
+msgid "Animation"
+msgstr "Animation"
+
+msgid "Production"
+msgstr "Production"
+
+msgid "Accessibility"
+msgstr "Accessibilité"
+
+msgid "Sound test"
+msgstr "Test du son"
+
+msgid "Audio"
+msgstr "Audio"
+
+msgid "Speaker test"
+msgstr "Test des haut-parleurs"
+
+msgid "Test signal"
+msgstr "Signal de test"
+
+msgid "The caret of a text being typed blinks"
+msgstr "Le curseur du texte en cours de saisie clignote"
+
+msgid "Caret on, then off, for"
+msgstr "Curseur allumé puis éteint, chacun"
+
+msgid "The caret of the texts"
+msgstr "Le curseur des textes"
+
+msgid "A bar between the letters"
+msgstr "Une barre entre les lettres"
+
+msgid "A line under the letter"
+msgstr "Une ligne sous la lettre"
+
+msgid "A block over the letter"
+msgstr "Un bloc sur la lettre"
+
+msgid "Done"
+msgstr "Terminé"
+
+msgid "Test All Again"
+msgstr "Tout tester à nouveau"
+
+msgid "Each speaker says where it is. Click one to hear it alone."
+msgstr "Chaque haut-parleur dit où il se trouve. Cliquez sur l’un d’eux pour l’entendre seul."
+
+msgid "The speakers of the output"
+msgstr "Les haut-parleurs de la sortie"

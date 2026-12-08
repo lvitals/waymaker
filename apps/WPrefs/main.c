@@ -153,6 +153,11 @@ static const char *const shotToolTitles[] = { N_("Brush"), N_("Text"), N_("Recta
 					      N_("Line"), N_("Blur"), N_("Crop"), N_("Highlighter"), N_("Numbered step"),
 					      N_("Pixelate"), NULL };
 
+/* the caret of the texts typed in wmshot's editor (CaretShape) */
+static const char *const shotCarets[] = { "bar", "underline", "block", NULL };
+static const char *const shotCaretTitles[] = { N_("A bar between the letters"), N_("A line under the letter"),
+					       N_("A block over the letter"), NULL };
+
 static const char *const positions[] = { "none", "center", "top", "bottom", "topleft", "topright", "bottomleft",
 					 "bottomright", NULL };
 static const char *const positionTitles[] = { N_("Disabled"), N_("Center"), N_("Top"), N_("Bottom"), N_("Top/Left"), N_("Top/Right"),
@@ -1206,6 +1211,12 @@ static Option options[] = {
 	{ S_SCREENSHOTS, "WMShot.TextFont", N_("The font of the texts"), "", FONT, NULL, NULL, N_("The editor"), NULL,
 	  NULL, NULL, NULL, 0 },
 	{ S_SCREENSHOTS, "WMShot.TextOutline", N_("Texts edged in a contrasting color"), "YES", SWITCH, NULL, NULL,
+	  N_("The editor"), NULL, NULL, NULL, NULL, 0 },
+	{ S_SCREENSHOTS, "WMShot.CaretBlink", N_("The caret of a text being typed blinks"), "YES", SWITCH, NULL, NULL,
+	  N_("The editor"), NULL, NULL, NULL, NULL, 0 },
+	{ S_SCREENSHOTS, "WMShot.CaretBlinkTime", N_("Caret on, then off, for"), "530", SLIDER, NULL, NULL, N_("The editor"), NULL, NULL,
+	  NULL, NULL, 0 },
+	{ S_SCREENSHOTS, "WMShot.CaretShape", N_("The caret of the texts"), "bar", CHOICE, shotCarets, shotCaretTitles,
 	  N_("The editor"), NULL, NULL, NULL, NULL, 0 },
 	{ S_SCREENSHOTS, "WMShot.FillShape", N_("Filled rectangles and ellipses"), "NO", SWITCH, NULL, NULL,
 	  N_("The editor"), NULL, NULL, NULL, NULL, 0 },
@@ -2369,6 +2380,7 @@ static const struct {
 	{ "WMShot.LineSize", 1, 50, 1, 1, "px" },
 	{ "WMShot.TextSize", 10, 50, 1, 1, "px" },
 	{ "WMShot.Transparency", 5, 95, 5, 1, "%" },
+	{ "WMShot.CaretBlinkTime", 200, 1500, 10, 1, "ms" },
 	{ "WindowListEntryLength", 10, 120, 5, 1, "characters" },
 	{ "DockRevealDelay", 0, 2000, 50, 1, "ms" },
 	{ "DockHideDelay", 0, 2000, 50, 1, "ms" },
@@ -2385,7 +2397,7 @@ static const struct {
 static struct {
 	const void *option;
 	WMLabel *label;
-} sliderValues[16];
+} sliderValues[24];
 static int nsliderValues;
 
 static WMLabel *sliderValueLabel(const void *o)
@@ -5838,6 +5850,9 @@ static void createKeyboard(void)
  * program changed something. While the page is not shown nothing runs.
  */
 #define SOUND_APPS 8
+#define SOUND_SPEAKERS 12
+#define SOUND_SPEAKER_ICON 32
+#define SOUND_APP_ICON 24
 #define SOUND_ROW 30
 #define SOUND_LABEL_W 150
 #define SOUND_TOUCHED_MS 700	/* a slider moved: what the server says waits that long */
@@ -5862,8 +5877,10 @@ static struct {
 	WMFrame *apps;
 	WMLabel *noApps, *noServer;
 	struct {
-		WMLabel *name, *value;
+		WMLabel *icon, *name, *value;
 		WMSlider *vol;
+		char title[160], detail[256];	/* the program and what it plays; detail elided to its room */
+		char iconName[64];	/* the icon shown: made again only when it changes */
 		WMButton *mute;
 		int index;	/* the stream's */
 		Bool pending;
@@ -5997,6 +6014,193 @@ static void soundFillSide(SoundSide *side, AudioKind kind)
 	}
 }
 
+/* --- the speakers and the programs: their names and pictures ---------------------- */
+
+/*
+ * The positions of a channel map, as PulseAudio names them: what each is
+ * called, the side it is on (-1 left, 1 right, 0 the middle). Another (aux0,
+ * top-*) is shown by its own name.
+ */
+static const struct {
+	const char *pos, *title;
+	int side;
+} soundPositions[] = {
+	{ "mono", N_("Mono"), 0 },
+	{ "front-left", N_("Front left"), -1 },
+	{ "front-right", N_("Front right"), 1 },
+	{ "front-center", N_("Front center"), 0 },
+	{ "rear-left", N_("Rear left"), -1 },
+	{ "rear-right", N_("Rear right"), 1 },
+	{ "rear-center", N_("Rear center"), 0 },
+	{ "lfe", N_("Subwoofer"), 0 },
+	{ "side-left", N_("Side left"), -1 },
+	{ "side-right", N_("Side right"), 1 },
+	{ "front-left-of-center", N_("Front left of center"), -1 },
+	{ "front-right-of-center", N_("Front right of center"), 1 },
+};
+
+static const char *soundPositionTitle(const char *pos, int *side)
+{
+	size_t i;
+
+	for (i = 0; i < sizeof(soundPositions) / sizeof(soundPositions[0]); i++)
+		if (strcmp(pos, soundPositions[i].pos) == 0) {
+			if (side)
+				*side = soundPositions[i].side;
+			return _(soundPositions[i].title);
+		}
+	if (side)
+		*side = strstr(pos, "left") ? -1 : strstr(pos, "right") ? 1 : 0;
+	return pos;
+}
+
+/* a speaker, facing out of its side (the drawing faces right); lit: the one sounding, its waves shown */
+static WMPixmap *soundSpeakerPixmap(Bool lit, int side, int size)
+{
+	RImage *img = sectionImage(lit ? "speaker-playing.svg" : "speaker.svg", size), *flipped;
+	WMPixmap *pix;
+
+	if (img == NULL)
+		return NULL;
+	if (side < 0 && (flipped = RFlipImage(img, RHorizontalFlip)) != NULL) {
+		RReleaseImage(img);
+		img = flipped;
+	}
+	pix = WMCreatePixmapFromRImage(wp.scr, img, 0);
+	RReleaseImage(img);
+	return pix;
+}
+
+/*
+ * What a stream is, as its program says (media.role, the roles of PulseAudio);
+ * else from the type of the file it plays (shared-mime-info): a title, NULL
+ * when it says nothing. A browser playing a video says neither: only its program
+ * and the title of the page are known.
+ */
+static const char *soundStreamKind(const AudioStream *s, const char *file)
+{
+	static const struct {
+		const char *role, *title;
+	} roles[] = {
+		{ "video", N_("Video") }, { "music", N_("Music") }, { "game", N_("Game") },
+		{ "event", N_("Alert") }, { "phone", N_("Call") }, { "animation", N_("Animation") },
+		{ "production", N_("Production") }, { "a11y", N_("Accessibility") }, { "test", N_("Sound test") },
+	};
+	const char *kind = NULL;
+	char *type;
+	size_t i;
+
+	for (i = 0; i < sizeof(roles) / sizeof(roles[0]); i++)
+		if (strcasecmp(s->role, roles[i].role) == 0)
+			return _(roles[i].title);
+	if (file == NULL || (type = WMMimeTypeOfName(file)) == NULL)
+		return NULL;
+	if (strncmp(type, "video/", 6) == 0)
+		kind = _("Video");
+	else if (strncmp(type, "audio/", 6) == 0)
+		kind = _("Audio");
+	wfree(type);
+	return kind;
+}
+
+/* text cut to width pixels with an ellipsis at a letter's end; width 0: as it is */
+static void soundElide(const char *text, WMFont *font, int width, char *out, size_t size)
+{
+	static const char dots[] = "\xe2\x80\xa6";
+	size_t n = strlen(text);
+
+	snprintf(out, size, "%s", text);
+	if (width <= 0 || WMWidthOfString(font, text, (int)n) <= width)
+		return;
+	while (n > 0) {
+		do
+			n--;
+		while (n > 0 && ((unsigned char)text[n] & 0xc0) == 0x80);
+		snprintf(out, size, "%.*s%s", (int)n, text, dots);
+		if (WMWidthOfString(font, out, (int)strlen(out)) <= width)
+			return;
+	}
+}
+
+static int soundAppNameWidth;	/* the room of the programs' names, set by soundColumns */
+
+/* a program's row: its name and what it is on one line, what it plays under, both cut to the room */
+static void soundAppLabel(int n)
+{
+	WMFont *font = WMDefaultSystemFont(wp.scr);
+	char title[200], detail[300], text[504];
+
+	soundElide(snd.app[n].title, font, soundAppNameWidth, title, sizeof(title));
+	soundElide(snd.app[n].detail, font, soundAppNameWidth, detail, sizeof(detail));
+	snprintf(text, sizeof(text), "%s%s%s", title, *detail ? "\n" : "", detail);
+	WMSetLabelText(snd.app[n].name, text);
+	/* the whole of it in the balloon, when cut */
+	snprintf(text, sizeof(text), "%s%s%s", snd.app[n].title, *snd.app[n].detail ? "\n" : "", snd.app[n].detail);
+	WMSetBalloonTextForView(strcmp(title, snd.app[n].title) || strcmp(detail, snd.app[n].detail) ? text : NULL,
+				WMWidgetView(snd.app[n].name));
+	WMReleaseFont(font);
+}
+
+/* the program's icon (its own, else that of its file, else of its kind); the test's: a speaker */
+static void soundAppIcon(int n, const AudioStream *s, const char *kind)
+{
+	char want[64];
+	WMPixmap *pix = NULL;
+
+	if (s->speaker[0])
+		snprintf(want, sizeof(want), "\x01%s", s->speaker);
+	else
+		snprintf(want, sizeof(want), "%s", s->icon[0] ? s->icon : s->binary);
+	if (strcmp(want, snd.app[n].iconName) == 0 && *want)
+		return;
+	snprintf(snd.app[n].iconName, sizeof(snd.app[n].iconName), "%s", want);
+	if (s->speaker[0]) {
+		int side;
+
+		soundPositionTitle(s->speaker, &side);
+		pix = soundSpeakerPixmap(True, side, SOUND_APP_ICON);
+	} else {
+		if (*want)
+			pix = WMCreatePixmapFromIconName(wp.scr, want, SOUND_APP_ICON);
+		if (pix == NULL)
+			pix = WMCreatePixmapFromIconName(wp.scr, kind && strcmp(kind, _("Video")) == 0 ? "video-x-generic" :
+								   "audio-x-generic", SOUND_APP_ICON);
+		snd.app[n].iconName[0] = 0;	/* a fallback: tried again with the next reading */
+		if (pix && *want)
+			snprintf(snd.app[n].iconName, sizeof(snd.app[n].iconName), "%s", want);
+	}
+	WMSetLabelImage(snd.app[n].icon, pix);
+	if (pix)
+		WMReleasePixmap(pix);
+}
+
+/* the program's line and what it plays: the test's speaker by its name, a file by its own name */
+static void soundAppTexts(int n, const AudioStream *s)
+{
+	const char *file = s->file[0] ? s->file : s->media[0] == '/' ? s->media : NULL;
+	const char *kind = soundStreamKind(s, file), *slash;
+
+	if (s->speaker[0]) {
+		snprintf(snd.app[n].title, sizeof(snd.app[n].title), "%s", _("Speaker test"));
+		snprintf(snd.app[n].detail, sizeof(snd.app[n].detail), "%s", soundPositionTitle(s->speaker, NULL));
+		kind = NULL;
+	} else {
+		if (kind)
+			snprintf(snd.app[n].title, sizeof(snd.app[n].title), "%s \xc2\xb7 %s", s->app, kind);
+		else
+			snprintf(snd.app[n].title, sizeof(snd.app[n].title), "%s", s->app);
+		if (file && (slash = strrchr(file, '/')) != NULL)
+			snprintf(snd.app[n].detail, sizeof(snd.app[n].detail), "%s", slash + 1);
+		else if (*s->media && strcmp(s->media, s->app) != 0 && strcmp(s->media, "AudioStream") != 0 &&
+			 strcmp(s->media, "Playback") != 0 && strcasecmp(s->media, "playback") != 0)
+			snprintf(snd.app[n].detail, sizeof(snd.app[n].detail), "%s", s->media);
+		else
+			snd.app[n].detail[0] = 0;
+	}
+	soundAppIcon(n, s, kind);
+	soundAppLabel(n);
+}
+
 /* the programs playing, a row each */
 static void soundFillApps(void)
 {
@@ -6005,14 +6209,8 @@ static void soundFillApps(void)
 
 	for (i = 0; i < snd.st.nplays && n < SOUND_APPS; i++, n++) {
 		const AudioStream *s = &snd.st.plays[i];
-		char name[160];
 
-		if (*s->media && strcmp(s->media, s->app) != 0 && strcmp(s->media, "AudioStream") != 0 &&
-		    strcmp(s->media, "Playback") != 0)
-			snprintf(name, sizeof(name), "%s: %s", s->app, s->media);
-		else
-			snprintf(name, sizeof(name), "%s", s->app);
-		WMSetLabelText(snd.app[n].name, name);
+		soundAppTexts(n, s);
 		if (!waiting || snd.app[n].index != s->index) {
 			WMSetSliderMaxValue(snd.app[n].vol, s->volume > soundMax() ? s->volume : soundMax());
 			WMSetSliderValue(snd.app[n].vol, s->volume);
@@ -6142,7 +6340,7 @@ static void soundRefresh(void)
 	if (!snd.created)
 		return;
 	if (wp.headless && getenv("WPREFS_DEMO_SOUND")) {
-		/* the tests: a speaker, a microphone and two programs playing, drawn without a server */
+		/* the tests: a speaker, a microphone and three programs playing (one the test of the speakers), drawn without a server */
 		memset(&snd.st, 0, sizeof(snd.st));
 		snd.st.ok = 1;
 		snd.st.nsinks = snd.st.nsources = 1;
@@ -6155,12 +6353,17 @@ static void soundRefresh(void)
 		snd.st.sources[0].volume = 40;
 		snd.st.sources[0].isDefault = 1;
 		snd.st.sources[0].card = -1;
-		snd.st.nplays = 2;
+		snd.st.nplays = 3;
 		snprintf(snd.st.plays[0].app, sizeof(snd.st.plays[0].app), "Firefox");
 		snprintf(snd.st.plays[0].media, sizeof(snd.st.plays[0].media), "A video with a rather long title, in two lines");
 		snd.st.plays[0].volume = 80;
 		snprintf(snd.st.plays[1].app, sizeof(snd.st.plays[1].app), "Music");
 		snd.st.plays[1].volume = 100;
+		snprintf(snd.st.plays[1].file, sizeof(snd.st.plays[1].file), "/home/demo/Music/A song.ogg");
+		/* the test of the speakers sounding the left one: lit over the balance */
+		snprintf(snd.st.plays[2].app, sizeof(snd.st.plays[2].app), "Speaker test");
+		snprintf(snd.st.plays[2].speaker, sizeof(snd.st.plays[2].speaker), "front-left");
+		snd.st.plays[2].volume = 100;
 		snd.noPactl = False;
 	} else if (wp.headless || snd.noPactl) {
 		memset(&snd.st, 0, sizeof(snd.st));
@@ -6353,63 +6556,495 @@ static Bool soundFile(const char *name, char *out, size_t size)
 /*
  * Test: each speaker of the output says where it is ("front left"...), one
  * after the other, from a process of its own (WPrefs is not kept waiting).
+ * A window of its own shows it, over the middle of the screen and of one
+ * size: a monitor controller's panel, a strip for each speaker of the output
+ * (its channel map: only what the device has), in its order: the monitor
+ * drawn, its channel's badge (L, R, C, LFE...), its name; the one speaking
+ * lit, its signal LED on. The process tells through a pipe which speaker it
+ * sounds (a line each); the pipe's end is the test's end. A click on a
+ * strip sounds that speaker alone.
  */
+#define TEST_STAGE_W 600
+#define TEST_STAGE_H 270
+#define TEST_TOP 46	/* the header: the device, the layout */
+#define TEST_STRIP_MAX 116
+
+static struct {
+	WMWindow *win;
+	WMWidget *stage;
+	WMLabel *now, *hint;
+	WMButton *again;
+	char map[SOUND_SPEAKERS][32];	/* the output's speakers when the test started */
+	int n;
+	char device[160], title[340];	/* the device: pactl's name, what it is called */
+	char lit[32];	/* the speaker sounding: a position, "" none */
+	Bool running, signal;	/* signal: the test signal sounds (no speaker of its own) */
+	pid_t pid;
+	int fd;
+	WMHandlerID handler;
+	char line[128];
+	size_t nline;
+} tst = { .fd = -1 };
+
+/* the short name of a channel on a mixer's strip (SMPTE's: L R C LFE Ls Rs...) */
+static const char *soundChannelCode(const char *pos)
+{
+	static const struct {
+		const char *pos, *code;
+	} codes[] = {
+		{ "mono", "M" },	    { "front-left", "L" },	{ "front-right", "R" },
+		{ "front-center", "C" },    { "lfe", "LFE" },		{ "rear-left", "Ls" },
+		{ "rear-right", "Rs" },	    { "rear-center", "Cs" },	{ "side-left", "Lss" },
+		{ "side-right", "Rss" },    { "front-left-of-center", "Lc" }, { "front-right-of-center", "Rc" },
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(codes) / sizeof(codes[0]); i++)
+		if (strcmp(pos, codes[i].pos) == 0)
+			return codes[i].code;
+	return pos;
+}
+
+/* the layout of the output: "2.0", "5.1"... (the speakers, then the subwoofers), "1.0" mono */
+static void soundLayoutName(char *out, size_t size)
+{
+	int i, full = 0, lfe = 0;
+
+	for (i = 0; i < tst.n; i++) {
+		if (strcmp(tst.map[i], "lfe") == 0)
+			lfe++;
+		else
+			full++;
+	}
+	snprintf(out, size, "%d.%d", full, lfe);
+}
+
+/* the strips: as wide as the panel lets them, centered */
+static double soundStripWidth(double w)
+{
+	return tst.n > 0 ? WMIN(TEST_STRIP_MAX, (w - 32) / tst.n) : TEST_STRIP_MAX;
+}
+
+static double soundStripX(int i, double w)
+{
+	double sw = soundStripWidth(w);
+
+	return w / 2 + (i - (tst.n - 1) / 2.0) * sw;
+}
+
+static WMColor *testColor(unsigned rgb, unsigned alpha)
+{
+	return WMCreateRGBAColor(wp.scr, (unsigned short)((rgb >> 16 & 0xff) * 257), (unsigned short)((rgb >> 8 & 0xff) * 257),
+				 (unsigned short)((rgb & 0xff) * 257), (unsigned short)(alpha * 257), True);
+}
+
+/* rgb over back at alpha (0-255), opaque: strokes overlapping without seams */
+static unsigned testMix(unsigned rgb, unsigned back, unsigned alpha)
+{
+	unsigned out = 0;
+	int s;
+
+	for (s = 0; s <= 16; s += 8)
+		out |= (((rgb >> s & 255) * alpha + (back >> s & 255) * (255 - alpha)) / 255) << s;
+	return out;
+}
+
+static void testFill(WMPainter *p, unsigned rgb, int x, int y, int w, int h)
+{
+	WMColor *c = testColor(rgb, 255);
+
+	WMPaintFillRect(p, c, x, y, (unsigned)WMAX(w, 0), (unsigned)WMAX(h, 0));
+	WMReleaseColor(c);
+}
+
+static void testDisc(WMPainter *p, unsigned rgb, double x, double y, double r)
+{
+	WMColor *c = testColor(rgb, 255);
+
+	WMPaintCapsule(p, c, x, y, x, y, r);
+	WMReleaseColor(c);
+}
+
+/* a rectangle with round corners of radius r */
+static void testRoundRect(WMPainter *p, unsigned rgb, double x, double y, double w, double h, double r)
+{
+	WMColor *c = testColor(rgb, 255);
+
+	WMPaintFillRect(p, c, (int)floor(x + r), (int)floor(y), (unsigned)ceil(w - 2 * r) + 1, (unsigned)ceil(h));
+	WMPaintFillRect(p, c, (int)floor(x), (int)floor(y + r), (unsigned)ceil(w), (unsigned)ceil(h - 2 * r) + 1);
+	WMPaintCapsule(p, c, x + r, y + r, x + w - r, y + r, r);
+	WMPaintCapsule(p, c, x + r, y + h - r, x + w - r, y + h - r, r);
+	WMReleaseColor(c);
+}
+
+/* a driver seen from the front: its surround, the cone in rings, the dust cap; lit: edged in the accent */
+static void testDriver(WMPainter *p, double x, double y, double r, Bool on, unsigned accent)
+{
+	if (on)
+		testDisc(p, accent, x, y, r + 1.6);
+	testDisc(p, 0x0d0e11, x, y, r);
+	testDisc(p, 0x30343c, x, y, r * 0.86);
+	testDisc(p, on ? 0x2c3038 : 0x24272e, x, y, r * 0.78);
+	testDisc(p, on ? 0x353a43 : 0x2a2d34, x, y, r * 0.58);
+	testDisc(p, 0x3d424c, x, y, r * 0.3);
+	testDisc(p, 0x575d69, x - r * 0.08, y - r * 0.08, r * 0.12);
+}
+
+/* a studio monitor (a tweeter over a woofer) or a subwoofer (one large driver), its LED under */
+static void testMonitor(WMPainter *p, double x, double top, double cw, double ch, Bool sub, Bool on, unsigned accent)
+{
+	double left = x - cw / 2;
+
+	testRoundRect(p, 0x0b0c0e, left + 1, top + 3, cw, ch, 6);	/* its shadow */
+	if (on)
+		testRoundRect(p, accent, left - 2, top - 2, cw + 4, ch + 4, 8);
+	testRoundRect(p, 0x34373e, left, top, cw, ch, 6);
+	testRoundRect(p, 0x26292f, left + 3, top + 3, cw - 6, ch - 6, 4);
+	if (sub) {
+		testDriver(p, x, top + ch * 0.47, cw * 0.36, on, accent);
+	} else {
+		testDriver(p, x, top + ch * 0.2, cw * 0.13, on, accent);
+		testDriver(p, x, top + ch * 0.58, cw * 0.34, on, accent);
+	}
+	/* the signal LED */
+	if (on) {
+		testDisc(p, testMix(0x3ddc84, 0x26292f, 90), x, top + ch - 9, 5);
+		testDisc(p, 0x3ddc84, x, top + ch - 9, 2.6);
+	} else {
+		testDisc(p, 0x1a1c20, x, top + ch - 9, 2.6);
+	}
+}
+
+static void soundTestDraw(WMPainter *p, double w, double h)
+{
+	WMFont *small = WMSystemFontOfSize(wp.scr, 11), *code = WMBoldSystemFontOfSize(wp.scr, 13);
+	WMFont *head = WMBoldSystemFontOfSize(wp.scr, 12);
+	WMColor *accentW = WMAccentColor(wp.scr), *c;
+	RColor ac = WMGetRColorFromColor(accentW);
+	unsigned accent = (unsigned)ac.red << 16 | (unsigned)ac.green << 8 | ac.blue;
+	double sw = soundStripWidth(w), cw = WMIN(sw * 0.62, 66), ch = cw * 1.42, top;
+	char layout[64], text[400];
+	int y, i;
+
+	WMReleaseColor(accentW);
+	/* the panel: graphite, a little lighter at the top, a fine light edge under the header */
+	for (y = 0; y < (int)h; y += 2)
+		testFill(p, testMix(0x2a2d33, 0x16181b, (unsigned)(255 * (1 - y / h))), 0, y, (int)w, 2);
+	testFill(p, 0x1b1d21, 0, 0, (int)w, TEST_TOP - 1);
+	testFill(p, 0x3a3e46, 0, TEST_TOP - 1, (int)w, 1);
+	/* the header: the device on the left, its layout on the right */
+	soundLayoutName(layout, sizeof(layout));
+	snprintf(text, sizeof(text), "%s", tst.title);
+	c = testColor(0xe6e8ec, 255);
+	WMPaintString(p, head, c, 16, (TEST_TOP - (int)WMFontHeight(head)) / 2, text, (int)strlen(text));
+	WMReleaseColor(c);
+	{
+		int lw = WMWidthOfString(code, layout, (int)strlen(layout)) + 16, lh = (int)WMFontHeight(code) + 6;
+		int lx = (int)w - 16 - lw, ly = (TEST_TOP - lh) / 2;
+
+		testRoundRect(p, 0x2f333a, lx, ly, lw, lh, lh / 2.0);
+		c = testColor(0xc9ced8, 255);
+		WMPaintString(p, code, c, lx + 8, ly + 3, layout, (int)strlen(layout));
+		WMReleaseColor(c);
+	}
+	/* the strips: the monitor, the channel's badge, its name */
+	top = TEST_TOP + (h - TEST_TOP - (ch + 62)) / 2;
+	for (i = 0; i < tst.n; i++) {
+		double x = soundStripX(i, w);
+		Bool on = tst.lit[0] && strcmp(tst.map[i], tst.lit) == 0, sub = strcmp(tst.map[i], "lfe") == 0;
+		const char *badge = soundChannelCode(tst.map[i]), *title = soundPositionTitle(tst.map[i], NULL);
+		int bw = WMWidthOfString(code, badge, (int)strlen(badge)) + 18, bh = (int)WMFontHeight(code) + 6;
+		double by = top + ch + 14, mh = sub ? cw * 1.05 : ch;
+		char name[120];
+
+		if (i > 0)
+			testFill(p, 0x23262b, (int)(x - sw / 2), (int)top, 1, (int)(ch + 62));	/* between the strips */
+		testMonitor(p, x, top + (ch - mh), cw, mh, sub, on, accent);
+		testRoundRect(p, on ? accent : 0x33373e, x - bw / 2.0, by, bw, bh, 4);
+		c = testColor(on ? 0xffffff : 0xc9ced8, 255);
+		WMPaintString(p, code, c, (int)(x - bw / 2.0 + 9), (int)by + 3, badge, (int)strlen(badge));
+		WMReleaseColor(c);
+		soundElide(title, small, (int)sw - 8, name, sizeof(name));
+		c = testColor(on ? 0xe6e8ec : 0x8c93a1, 255);
+		WMPaintString(p, small, c, (int)(x - WMWidthOfString(small, name, (int)strlen(name)) / 2.0),
+			      (int)(by + bh + 6), name, (int)strlen(name));
+		WMReleaseColor(c);
+	}
+	WMReleaseFont(small);
+	WMReleaseFont(code);
+	WMReleaseFont(head);
+}
+
+static void soundTestPaint(WMView *view, WMPainter *p, void *data)
+{
+	WMSize size = WMGetViewSize(view);
+
+	(void)data;
+	soundTestDraw(p, size.width, size.height);
+}
+
+/* the words under the stage: the speaker sounding, else what a click does */
+static void soundTestShowState(void)
+{
+	char text[200];
+
+	if (tst.win == NULL)
+		return;
+	if (tst.lit[0])
+		snprintf(text, sizeof(text), "%s", soundPositionTitle(tst.lit, NULL));
+	else if (tst.running && tst.signal)
+		snprintf(text, sizeof(text), "%s", _("Test signal"));
+	else if (tst.running)
+		snprintf(text, sizeof(text), "%s", _("Speaker test"));
+	else
+		snprintf(text, sizeof(text), "%s", _("Done"));
+	WMSetLabelText(tst.now, text);
+	WMSetButtonEnabled(tst.again, !tst.running);
+	WMRedisplayWidget(tst.stage);
+}
+
+static void soundTestEnded(void)
+{
+	if (tst.handler)
+		WMDeleteInputHandler(tst.handler);
+	tst.handler = NULL;
+	if (tst.fd >= 0)
+		close(tst.fd);
+	tst.fd = -1;
+	if (tst.pid > 0)
+		waitpid(tst.pid, NULL, 0);
+	tst.pid = 0;
+	tst.running = tst.signal = False;
+	tst.lit[0] = 0;
+	tst.nline = 0;
+	soundTestShowState();
+}
+
+/* a line of the process: the speaker it sounds now ("-": the test signal) */
+static void soundTestRead(int fd, int mask, void *data)
+{
+	char buf[256];
+	ssize_t got = read(fd, buf, sizeof(buf));
+	ssize_t i;
+
+	(void)mask;
+	(void)data;
+	if (got <= 0) {
+		soundTestEnded();
+		return;
+	}
+	for (i = 0; i < got; i++) {
+		if (buf[i] != '\n') {
+			if (tst.nline < sizeof(tst.line) - 1)
+				tst.line[tst.nline++] = buf[i];
+			continue;
+		}
+		tst.line[tst.nline] = 0;
+		tst.nline = 0;
+		tst.signal = strcmp(tst.line, "-") == 0;
+		snprintf(tst.lit, sizeof(tst.lit), "%.31s", tst.signal ? "" : tst.line);
+	}
+	soundTestShowState();
+}
+
+/* the test stopped: its process group ended, what it plays with it */
+static void soundTestStop(void)
+{
+	if (tst.pid > 0)
+		kill(-tst.pid, SIGTERM);
+	if (tst.running)
+		soundTestEnded();
+}
+
+/* each speaker of the output in turn (only: that one alone, NULL: all) */
+static void soundTestRun(const char *only)
+{
+	char files[SOUND_SPEAKERS][1024], speakers[SOUND_SPEAKERS][40], device[200];
+	int fds[2], n = 0, i;
+	pid_t pid;
+
+	soundTestStop();
+	for (i = 0; i < tst.n; i++) {
+		char name[80];
+
+		if (only && strcmp(only, tst.map[i]) != 0)
+			continue;
+		/* mono: the front center's voice */
+		snprintf(name, sizeof(name), "audio-channel-%s", strcmp(tst.map[i], "mono") == 0 ? "front-center" : tst.map[i]);
+		if (strcmp(tst.map[i], "lfe") != 0 && soundFile(name, files[n], sizeof(files[n])))
+			snprintf(speakers[n++], sizeof(speakers[0]), "%s", tst.map[i]);
+	}
+	if (n == 0 && only == NULL && soundFile("audio-test-signal", files[0], sizeof(files[0])))
+		speakers[n++][0] = 0;
+	if (n == 0 || pipe(fds) != 0)
+		return;
+	pid = fork();
+	if (pid == 0) {
+		Bool pa = cmd_have("paplay");
+
+		setsid();	/* a group of its own: Close ends it and what it plays */
+		close(fds[0]);
+		wcloseinherited(fds[1]);	/* WPrefs closed while it sounds: its window with it */
+		signal(SIGPIPE, SIG_IGN);
+		snprintf(device, sizeof(device), "--device=%s", tst.device);
+		for (i = 0; i < n; i++) {
+			pid_t c;
+			char said[48];
+
+			snprintf(said, sizeof(said), "%.39s\n", speakers[i][0] ? speakers[i] : "-");
+			if (write(fds[1], said, strlen(said)) < 0)
+				break;	/* WPrefs gone */
+			c = fork();
+			if (c == 0) {
+				/* named for what it is, in the list of the programs playing (waymaker.speaker) */
+				const char *where = speakers[i][0] ? soundPositionTitle(speakers[i], NULL) : _("Test signal");
+				char client[160], stream[200], speaker[80], props[512];
+
+				snprintf(client, sizeof(client), "--client-name=%s", _("Speaker test"));
+				snprintf(stream, sizeof(stream), "--stream-name=%s", where);
+				snprintf(speaker, sizeof(speaker), "--property=waymaker.speaker=%s", speakers[i]);
+				snprintf(props, sizeof(props),
+					 "{ \"application.name\": \"%s\", \"media.name\": \"%s\", \"waymaker.speaker\": \"%s\" }",
+					 _("Speaker test"), where, speakers[i]);
+				if (pa)
+					execlp("paplay", "paplay", device, client, stream, "--property=media.role=test", speaker,
+					       files[i], (char *)NULL);
+				else
+					execlp("pw-play", "pw-play", "--target", tst.device, "--media-role", "test", "-P", props,
+					       files[i], (char *)NULL);
+				_exit(127);
+			}
+			if (c > 0)
+				waitpid(c, NULL, 0);
+		}
+		_exit(0);
+	}
+	close(fds[1]);
+	if (pid < 0) {
+		close(fds[0]);
+		return;
+	}
+	tst.pid = pid;
+	tst.fd = fds[0];
+	tst.running = True;
+	tst.handler = WMAddInputHandler(tst.fd, WIReadMask, soundTestRead, NULL);
+	soundTestShowState();
+}
+
+static void soundTestClose(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	soundTestStop();
+	if (tst.win)
+		WMUnmapWidget(tst.win);
+}
+
+static void soundTestAgain(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	soundTestRun(NULL);
+}
+
+/* a click on a strip: that speaker alone */
+static void soundTestClicked(WMEvent *ev, void *data)
+{
+	WMSize size = WMGetViewSize(WMWidgetView(tst.stage));
+	int i;
+
+	(void)data;
+	if (ev->type != ButtonPress)
+		return;
+	for (i = 0; i < tst.n; i++) {
+		double x = soundStripX(i, size.width), sw = soundStripWidth(size.width);
+
+		if (ev->y > TEST_TOP && fabs(ev->x - x) <= sw / 2) {
+			soundTestRun(tst.map[i]);
+			return;
+		}
+	}
+}
+
+static void soundTestMake(void)
+{
+	WMBox *box, *row;
+	WMFont *big = WMBoldSystemFontOfSize(wp.scr, 18);
+	WMColor *dim = WMSecondaryTextColor(wp.scr);
+	WMButton *close;
+
+	tst.win = WMCreateWindowWithStyle(wp.scr, "speakertest", WMTitledWindowMask | WMClosableWindowMask);
+	WMSetWindowTitle(tst.win, _("Speaker test"));
+	/* a modal panel of no window: the compositor opens it over the middle of the screen */
+	WMSetWindowLevel(tst.win, WMModalPanelWindowLevel);
+	WMSetWindowFixedSize(tst.win, True);
+	WMSetWindowCloseAction(tst.win, soundTestClose, NULL);
+	box = WMCreateWindowBox(tst.win);
+	tst.stage = WMCreateDrawingArea(box);
+	WMSetWidgetPreferredSize(tst.stage, TEST_STAGE_W, TEST_STAGE_H);
+	WMSetViewPaintProc(WMWidgetView(tst.stage), soundTestPaint, NULL);
+	WMCreateEventHandler(WMWidgetView(tst.stage), ButtonPressMask, soundTestClicked, NULL);
+	WMSetWidgetAccessibleName(tst.stage, _("The speakers of the output"));
+	WMAddBoxWidget(box, tst.stage, False, True);
+	tst.now = WMCreateLabel(box);
+	WMSetLabelTextAlignment(tst.now, WACenter);
+	if (big)
+		WMSetLabelFont(tst.now, big);
+	WMAddBoxWidget(box, tst.now, False, True);
+	tst.hint = WMCreateLabel(box);
+	WMSetLabelTextAlignment(tst.hint, WACenter);
+	WMSetLabelTextColor(tst.hint, dim);
+	WMSetLabelText(tst.hint, _("Each speaker says where it is. Click one to hear it alone."));
+	WMAddBoxWidget(box, tst.hint, False, True);
+	row = WMCreateRowBox(box);
+	WMAddBoxSpace(row, 0, True);
+	tst.again = WMCreateButton(row, WBTMomentaryPush);
+	WMSetButtonText(tst.again, _("Test All Again"));
+	WMSetButtonAction(tst.again, soundTestAgain, NULL);
+	WMAddBoxWidget(row, tst.again, False, False);
+	close = WMCreateButton(row, WBTMomentaryPush);
+	WMSetButtonText(close, _("Close"));
+	WMSetButtonAction(close, soundTestClose, NULL);
+	WMAddBoxWidget(row, close, False, False);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(box, row, False, True);
+	WMSetWindowLayout(tst.win, box);
+	WMRealizeWidget(tst.win);
+	WMMapSubwidgets(box);
+	WMMapWidget(box);
+	if (big)
+		WMReleaseFont(big);
+	WMReleaseColor(dim);
+}
+
+/* Test: the window shown, the speakers of the output now in it, each sounded in turn */
 static void soundTest(WMWidget *w, void *data)
 {
 	const AudioDevice *d = soundDevice(AUDIO_OUTPUT);
-	char files[12][1024], device[200];
-	int n = 0, i;
 	const char *p;
-	pid_t pid;
 
 	(void)w;
 	(void)data;
 	if (d == NULL)
 		return;
-	for (p = d->channelMap; *p && n < 12;) {
+	soundTestStop();
+	tst.n = 0;
+	for (p = d->channelMap; *p && tst.n < SOUND_SPEAKERS;) {
 		size_t len = strcspn(p, ",");
-		char name[80];
 
-		/* mono: the front center's voice */
-		snprintf(name, sizeof(name), "audio-channel-%.*s", (int)(len < 40 ? len : 40),
-			 strncmp(p, "mono", len) == 0 && len == 4 ? "front-center" : p);
-		if (strcmp(name, "audio-channel-lfe") != 0 && soundFile(name, files[n], sizeof(files[n])))
-			n++;
+		snprintf(tst.map[tst.n++], sizeof(tst.map[0]), "%.*s", (int)WMIN(len, 31), p);
 		p += len;
 		if (*p == ',')
 			p++;
 	}
-	if (n == 0 && soundFile("audio-test-signal", files[0], sizeof(files[0])))
-		n = 1;
-	if (n == 0)
-		return;
-	pid = fork();
-	if (pid == 0) {
-		setsid();
-		if (fork() == 0) {
-			Bool pa = cmd_have("paplay");
-
-			wcloseinherited(-1);	/* WPrefs closed while it sounds: its window with it */
-			snprintf(device, sizeof(device), "--device=%s", d->name);
-			for (i = 0; i < n; i++) {
-				pid_t c = fork();
-
-				if (c == 0) {
-					if (pa)
-						execlp("paplay", "paplay", device, files[i], (char *)NULL);
-					else
-						execlp("pw-play", "pw-play", "--target", d->name, files[i], (char *)NULL);
-					_exit(127);
-				}
-				if (c > 0)
-					waitpid(c, NULL, 0);
-			}
-			_exit(0);
-		}
-		_exit(0);
-	}
-	if (pid > 0)
-		waitpid(pid, NULL, 0);
+	snprintf(tst.device, sizeof(tst.device), "%s", d->name);
+	soundDeviceTitle(d, tst.title, sizeof(tst.title));
+	if (tst.win == NULL)
+		soundTestMake();
+	soundTestRun(NULL);
+	WMFitWindow(tst.win);
+	WMMapWidget(tst.win);
+	WMRaiseWidget(tst.win);
 }
 
 /* AllowVolumeAbove100 changed: the sliders go up to it */
@@ -6548,6 +7183,9 @@ static void createSound(void)
 	}
 	snd.appsBox = frameBox(snd.apps, 6);
 	for (i = 0; i < SOUND_APPS; i++) {
+		snd.app[i].icon = WMCreateLabel(snd.apps);
+		WMSetLabelImagePosition(snd.app[i].icon, WIPImageOnly);
+		WMSetWidgetPreferredSize(snd.app[i].icon, SOUND_APP_ICON, SOUND_APP_ICON);
 		snd.app[i].name = WMCreateLabel(snd.apps);
 		snd.app[i].vol = soundSlider(snd.apps, 0, 100, soundAppMoved, (void *)(intptr_t)i);
 		snd.app[i].value = WMCreateLabel(snd.apps);
@@ -6556,8 +7194,15 @@ static void createSound(void)
 		WMSetButtonText(snd.app[i].mute, _("Mute"));
 		WMSetButtonAction(snd.app[i].mute, soundAppMute, (void *)(intptr_t)i);
 		WMSetWidgetPreferredSize(snd.app[i].vol, 80, 16);
-		snd.app[i].row = soundRowBox(snd.appsBox, snd.app[i].name, (WMWidget *)snd.app[i].vol,
-					     (WMWidget *)snd.app[i].value, (WMWidget *)snd.app[i].mute);
+		/* the icon, the program and what it plays in the names' column, then its volume */
+		snd.app[i].row = WMCreateRowBox(snd.appsBox);
+		WMSetBoxSpacing(snd.app[i].row, 8);
+		WMAddBoxWidget(snd.app[i].row, snd.app[i].icon, False, False);
+		WMAddBoxWidget(snd.app[i].row, snd.app[i].name, False, True);
+		WMAddBoxWidget(snd.app[i].row, snd.app[i].vol, True, False);
+		WMAddBoxWidget(snd.app[i].row, snd.app[i].value, False, False);
+		WMAddBoxWidget(snd.app[i].row, snd.app[i].mute, False, False);
+		WMAddBoxWidget(snd.appsBox, snd.app[i].row, False, True);
 		WMUnmapWidget(snd.app[i].row);
 	}
 	WMAddBoxWidget(snd.appsBox, snd.noApps, False, True);
@@ -6605,8 +7250,12 @@ static void soundColumns(WMBox *unused, int fw)
 			WMSetWidgetPreferredSize(names[i], lx, 0);
 	WMSetWidgetPreferredSize(snd.out.volV, 56, 0);
 	WMSetWidgetPreferredSize(snd.in.volV, 56, 0);
+	/* the programs' names beside their icons: the column, or a third of the frame when wider (titles are long) */
+	soundAppNameWidth = WMAX((int)lx, fw / 3) - SOUND_APP_ICON - 8;
 	for (i = 0; i < SOUND_APPS; i++) {
-		WMSetWidgetPreferredSize(snd.app[i].name, lx, 0);
+		WMSetWidgetPreferredSize(snd.app[i].name, (unsigned)soundAppNameWidth, 0);
+		if ((int)i < snd.napps)
+			soundAppLabel((int)i);
 		WMSetWidgetPreferredSize(snd.app[i].value, 56, 0);
 	}
 }

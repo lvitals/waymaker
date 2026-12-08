@@ -74,6 +74,13 @@ void paint_bounds(const Paint *p, WMScreen *scr, double *x0, double *y0, double 
 void paint_add_point(Paint *p, double x, double y);
 void paint_append_text(Paint *p, const char *utf8);
 void paint_delete_char(Paint *p);	/* the last character (UTF-8) */
+/* the text edited at a byte offset (on a character's start): where the caret goes after */
+size_t paint_insert_text(Paint *p, size_t at, const char *utf8);
+size_t paint_delete_back(Paint *p, size_t at);	/* the character before at */
+void paint_delete_forward(Paint *p, size_t at);	/* the character at at */
+/* the start of the character before at, after the one at at */
+size_t paint_text_prev(const Paint *p, size_t at);
+size_t paint_text_next(const Paint *p, size_t at);
 /* nothing to draw: a click without a drag, an empty text */
 int paint_is_empty(const Paint *p);
 
@@ -123,6 +130,10 @@ void paint_draw(Canvas *cv, const Paint *p, double k, double ox, double oy, WMSc
 /* the font a text of this height is drawn with: name NULL the bold system font
  * (retained by the cache: do not release) */
 WMFont *paint_font(WMScreen *scr, const char *name, int pixels);
+/* black or white, whichever stands out on argb (its alpha kept) */
+uint32_t paint_contrast(uint32_t argb);
+/* a color of the toolkit for straight ARGB: the caller releases it */
+WMColor *paint_color(WMScreen *scr, uint32_t argb);
 
 /* squares of side `block`, each of the average of its pixels, within the box */
 void paint_pixelate(uint32_t *pixels, int width, int height, int x0, int y0, int x1, int y1, int block);

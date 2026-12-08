@@ -114,6 +114,9 @@ segment.o clockface.o eyes.o monapp.o monface.o sysmon.o audioface.o wayaudio.o 
 wayclock.o wayeyes.o waycpugraph.o waymemgraph.o waynetwork.o waybattery.o waycalendar.o \
 waymatrix.o: $(HEADERS)
 
+# the state of the sound read into their own structures: rebuilt when it changes
+audioface.o wayaudio.o tests/test_audio.o: $(WINGS)/include/WINGs/WAudio.h
+
 # --- tests ---------------------------------------------------------------
 
 tests/test_canvas.o tests/test_sysmon.o tests/test_audio.o tests/test_netconf.o tests/test_power.o tests/test_calendar.o: $(HEADERS) \

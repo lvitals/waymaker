@@ -43,6 +43,15 @@ msgstr ""
 msgid "Pixelate"
 msgstr ""
 
+msgid "A bar between the letters"
+msgstr ""
+
+msgid "A line under the letter"
+msgstr ""
+
+msgid "A block over the letter"
+msgstr ""
+
 msgid "Disabled"
 msgstr ""
 
@@ -2062,6 +2071,15 @@ msgstr ""
 msgid "Texts edged in a contrasting color"
 msgstr ""
 
+msgid "The caret of a text being typed blinks"
+msgstr ""
+
+msgid "Caret on, then off, for"
+msgstr ""
+
+msgid "The caret of the texts"
+msgstr ""
+
 msgid "Filled rectangles and ellipses"
 msgstr ""
 
@@ -2498,6 +2516,93 @@ msgid "No output device"
 msgstr ""
 
 msgid "No input device"
+msgstr ""
+
+msgid "Mono"
+msgstr ""
+
+msgid "Front left"
+msgstr ""
+
+msgid "Front right"
+msgstr ""
+
+msgid "Front center"
+msgstr ""
+
+msgid "Rear left"
+msgstr ""
+
+msgid "Rear right"
+msgstr ""
+
+msgid "Rear center"
+msgstr ""
+
+msgid "Subwoofer"
+msgstr ""
+
+msgid "Side left"
+msgstr ""
+
+msgid "Side right"
+msgstr ""
+
+msgid "Front left of center"
+msgstr ""
+
+msgid "Front right of center"
+msgstr ""
+
+msgid "Video"
+msgstr ""
+
+msgid "Music"
+msgstr ""
+
+msgid "Game"
+msgstr ""
+
+msgid "Alert"
+msgstr ""
+
+msgid "Call"
+msgstr ""
+
+msgid "Animation"
+msgstr ""
+
+msgid "Production"
+msgstr ""
+
+msgid "Accessibility"
+msgstr ""
+
+msgid "Sound test"
+msgstr ""
+
+msgid "Audio"
+msgstr ""
+
+msgid "Speaker test"
+msgstr ""
+
+msgid "Test signal"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "The speakers of the output"
+msgstr ""
+
+msgid "Each speaker says where it is. Click one to hear it alone."
+msgstr ""
+
+msgid "Test All Again"
+msgstr ""
+
+msgid "Close"
 msgstr ""
 
 msgid "Output"
@@ -3281,9 +3386,6 @@ msgid "Revert Page"
 msgstr ""
 
 msgid "Revert All"
-msgstr ""
-
-msgid "Close"
 msgstr ""
 
 msgid "Usage: WPrefs [PAGE]\n       WPrefs --section PAGE\n       WPrefs --list\n       WPrefs --find WORDS\nOpens the preferences of Waymaker on PAGE; when they are open already, they show PAGE.\n\nPages:\n"

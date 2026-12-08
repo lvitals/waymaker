@@ -42,6 +42,10 @@ typedef struct {
 	char app[64];	/* the program */
 	char media[96];	/* what it plays or records */
 	char icon[64];	/* the program's icon name, "" when none */
+	char binary[64];	/* the program's file (application.process.binary), "" when unknown */
+	char role[24];	/* media.role: video, music, game, event, phone, test...; "" when not said */
+	char file[256];	/* media.filename: the file it plays, "" when none */
+	char speaker[32];	/* waymaker.speaker: a test of one speaker ("front-left"), "" for any other */
 	int volume, mute;
 	int device;	/* the index of the sink or source it goes to */
 } AudioStream;

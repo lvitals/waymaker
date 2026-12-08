@@ -36,7 +36,8 @@ ICONS = icons/windows.svg icons/focus.svg icons/workspaces.svg icons/hot-corners
 	icons/default-apps-add.svg icons/default-apps-edit.svg icons/default-apps-remove.svg icons/default-apps-alert.svg \
 	icons/default-apps-choose.svg icons/default-apps-revert.svg icons/users-add.svg icons/users-edit.svg \
 	icons/users-alert.svg icons/users-password.svg icons/workspaces-alert.svg icons/shortcuts-alert.svg \
-	icons/applications-menu-alert.svg icons/applications-menu-remove.svg icons/display-choose.svg
+	icons/applications-menu-alert.svg icons/applications-menu-remove.svg icons/display-choose.svg \
+	icons/speaker.svg icons/speaker-playing.svg
 VERSION = 0.1
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -DWPREFS_DATADIR='"$(DATADIR)/WPrefs"' \

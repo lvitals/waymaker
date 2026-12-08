@@ -2812,3 +2812,105 @@ msgstr "マウスでウィンドウを動かす・サイズを変えるときに
 
 msgid "Mod"
 msgstr "Mod"
+
+msgid "Mono"
+msgstr "モノラル"
+
+msgid "Front left"
+msgstr "左前"
+
+msgid "Front right"
+msgstr "右前"
+
+msgid "Front center"
+msgstr "前中央"
+
+msgid "Rear left"
+msgstr "左後"
+
+msgid "Rear right"
+msgstr "右後"
+
+msgid "Rear center"
+msgstr "後中央"
+
+msgid "Subwoofer"
+msgstr "サブウーファー"
+
+msgid "Side left"
+msgstr "左サイド"
+
+msgid "Side right"
+msgstr "右サイド"
+
+msgid "Front left of center"
+msgstr "前中央の左"
+
+msgid "Front right of center"
+msgstr "前中央の右"
+
+msgid "Video"
+msgstr "動画"
+
+msgid "Music"
+msgstr "音楽"
+
+msgid "Game"
+msgstr "ゲーム"
+
+msgid "Alert"
+msgstr "通知音"
+
+msgid "Call"
+msgstr "通話"
+
+msgid "Animation"
+msgstr "アニメーション"
+
+msgid "Production"
+msgstr "制作"
+
+msgid "Accessibility"
+msgstr "アクセシビリティ"
+
+msgid "Sound test"
+msgstr "サウンドテスト"
+
+msgid "Audio"
+msgstr "音声"
+
+msgid "Speaker test"
+msgstr "スピーカーテスト"
+
+msgid "Test signal"
+msgstr "テスト信号"
+
+msgid "The caret of a text being typed blinks"
+msgstr "入力中のテキストのカーソルを点滅させる"
+
+msgid "Caret on, then off, for"
+msgstr "カーソルの表示・非表示の間隔"
+
+msgid "The caret of the texts"
+msgstr "テキストのカーソル"
+
+msgid "A bar between the letters"
+msgstr "文字の間の縦線"
+
+msgid "A line under the letter"
+msgstr "文字の下の線"
+
+msgid "A block over the letter"
+msgstr "文字を覆うブロック"
+
+msgid "Done"
+msgstr "完了"
+
+msgid "Test All Again"
+msgstr "すべて再テスト"
+
+msgid "Each speaker says where it is. Click one to hear it alone."
+msgstr "各スピーカーが自分の位置を読み上げます。クリックするとそのスピーカーだけを鳴らします。"
+
+msgid "The speakers of the output"
+msgstr "出力のスピーカー"

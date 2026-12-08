@@ -29,7 +29,7 @@ static const char sources[] = "[{\"index\":77,\"name\":\"pci.out.monitor\",\"des
 static const char playing[] = "[{\"index\":120,\"sink\":76,\"mute\":false,\"volume\":{\"front-left\":{\"value\":65536},"
 	"\"front-right\":{\"value\":65536}},\"properties\":{\"application.name\":\"Firefox\",\"media.name\":\"AudioStream\"}},"
 	"{\"index\":121,\"sink\":80,\"mute\":true,\"volume\":{\"mono\":{\"value\":19661}},"
-	"\"properties\":{\"application.process.binary\":\"mpv\",\"media.name\":\"m\\u00fasica.mp3\"}},"
+	"\"properties\":{\"application.process.binary\":\"mpv\",\"media.name\":\"m\\u00fasica.mp3\",\"media.role\":\"music\",\"media.filename\":\"/m/m\\u00fasica.mp3\",\"waymaker.speaker\":\"front-left\"}},"
 	"{\"index\":122,\"sink\":80,\"mute\":false,\"volume\":{\"mono\":{\"value\":65536}},"
 	"\"properties\":{\"application.name\":\"PulseAudio Volume Control\",\"media.name\":\"Peak detect\"}}]";
 
@@ -66,6 +66,11 @@ static void testParse(void)
 	CHECK(strcmp(s.plays[1].app, "mpv") == 0);
 	CHECK(strcmp(s.plays[1].media, "m\xc3\xbasica.mp3") == 0);
 	CHECK(s.plays[1].mute);
+	CHECK(strcmp(s.plays[1].binary, "mpv") == 0);
+	CHECK(strcmp(s.plays[1].role, "music") == 0);
+	CHECK(strcmp(s.plays[1].file, "/m/m\xc3\xbasica.mp3") == 0);
+	CHECK(strcmp(s.plays[1].speaker, "front-left") == 0);
+	CHECK(s.plays[0].role[0] == 0 && s.plays[0].speaker[0] == 0);
 	CHECK_INT(s.plays[1].volume, 30);
 	CHECK_INT(s.nrecs, 1);
 	CHECK_INT(s.recs[0].device, 81);

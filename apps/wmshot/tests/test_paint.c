@@ -191,6 +191,30 @@ static void testText(void)
 	paint_free(p);
 }
 
+/* typed where the caret is, not only at the end */
+static void testTextAtCaret(void)
+{
+	Paint *p = paint_new(TOOL_TEXT, RED, 20, 0, 0, 0);
+	size_t at = paint_insert_text(p, 0, "ac");
+
+	CHECK_INT((int)at, 2);
+	at = paint_insert_text(p, 1, "\xc3\xa7");	/* ç between a and c */
+	CHECK_STR(p->text, "a\xc3\xa7" "c");
+	CHECK_INT((int)at, 3);
+	CHECK_INT((int)paint_text_prev(p, at), 1);	/* back over both bytes */
+	CHECK_INT((int)paint_text_next(p, 1), 3);
+	CHECK_INT((int)paint_text_next(p, 4), 4);
+	at = paint_delete_back(p, at);
+	CHECK_STR(p->text, "ac");
+	CHECK_INT((int)at, 1);
+	paint_delete_forward(p, at);
+	CHECK_STR(p->text, "a");
+	paint_delete_forward(p, 1);	/* at the end: nothing */
+	CHECK_INT((int)paint_delete_back(p, 0), 0);	/* at the start: nothing */
+	CHECK_STR(p->text, "a");
+	paint_free(p);
+}
+
 static void testEmpty(void)
 {
 	Paint *p = paint_new(TOOL_RECTANGLE, RED, 1, 0, 3, 3);
@@ -412,6 +436,7 @@ int main(void)
 	RUN(testApplyCrop);
 	RUN(testEraseUndone);
 	RUN(testText);
+	RUN(testTextAtCaret);
 	RUN(testEmpty);
 	RUN(testEditHistory);
 	RUN(testHitOutline);

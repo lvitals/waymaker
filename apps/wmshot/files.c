@@ -13,6 +13,7 @@
  *     TextFont = "Sans:bold";  TextOutline = YES;  ShowPanel = YES;
  *     ShareCommand = "curl -F file=@%f https://example.org";   (%f: the file saved)
  *     OcrLanguages = "eng+por";                               (tesseract's -l)
+ *     CaretBlink = YES;  CaretBlinkTime = 530;  CaretShape = bar;   (bar, underline, block)
  *   }
  *
  * The clipboard of Wayland belongs to a program while it runs: Waymaker
@@ -92,6 +93,15 @@ static PaintTool toolNamed(const char *name, PaintTool fallback)
 	return fallback;
 }
 
+static int caretShapeNamed(const char *name)
+{
+	if (name && strcasecmp(name, "underline") == 0)
+		return SHOT_CARET_UNDERLINE;
+	if (name && strcasecmp(name, "block") == 0)
+		return SHOT_CARET_BLOCK;
+	return SHOT_CARET_BAR;
+}
+
 static uint32_t colorNamed(const char *text, uint32_t fallback)
 {
 	unsigned r, g, b;
@@ -152,6 +162,9 @@ void shot_config_load(ShotConfig *cfg)
 				    wstrdup(configString(dict, "ShareCommand")) : NULL;
 	cfg->ocrLanguages = configString(dict, "OcrLanguages") && *configString(dict, "OcrLanguages") ?
 				    wstrdup(configString(dict, "OcrLanguages")) : NULL;
+	cfg->caretBlink = configBool(dict, "CaretBlink", 1);
+	cfg->caretBlinkTime = configInt(dict, "CaretBlinkTime", 530, 200, 1500);
+	cfg->caretShape = caretShapeNamed(configString(dict, "CaretShape"));
 	if (dict)
 		WMReleasePropList(dict);
 }

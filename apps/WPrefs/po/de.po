@@ -2812,3 +2812,105 @@ msgstr "Gehaltene Taste zum Verschieben und Ändern der Größe von Fenstern mit
 
 msgid "Mod"
 msgstr "Mod"
+
+msgid "Mono"
+msgstr "Mono"
+
+msgid "Front left"
+msgstr "Vorne links"
+
+msgid "Front right"
+msgstr "Vorne rechts"
+
+msgid "Front center"
+msgstr "Vorne Mitte"
+
+msgid "Rear left"
+msgstr "Hinten links"
+
+msgid "Rear right"
+msgstr "Hinten rechts"
+
+msgid "Rear center"
+msgstr "Hinten Mitte"
+
+msgid "Subwoofer"
+msgstr "Subwoofer"
+
+msgid "Side left"
+msgstr "Seite links"
+
+msgid "Side right"
+msgstr "Seite rechts"
+
+msgid "Front left of center"
+msgstr "Vorne links der Mitte"
+
+msgid "Front right of center"
+msgstr "Vorne rechts der Mitte"
+
+msgid "Video"
+msgstr "Video"
+
+msgid "Music"
+msgstr "Musik"
+
+msgid "Game"
+msgstr "Spiel"
+
+msgid "Alert"
+msgstr "Hinweiston"
+
+msgid "Call"
+msgstr "Anruf"
+
+msgid "Animation"
+msgstr "Animation"
+
+msgid "Production"
+msgstr "Produktion"
+
+msgid "Accessibility"
+msgstr "Barrierefreiheit"
+
+msgid "Sound test"
+msgstr "Klangtest"
+
+msgid "Audio"
+msgstr "Audio"
+
+msgid "Speaker test"
+msgstr "Lautsprechertest"
+
+msgid "Test signal"
+msgstr "Testsignal"
+
+msgid "The caret of a text being typed blinks"
+msgstr "Die Einfügemarke eines getippten Textes blinkt"
+
+msgid "Caret on, then off, for"
+msgstr "Einfügemarke an, dann aus, je"
+
+msgid "The caret of the texts"
+msgstr "Die Einfügemarke der Texte"
+
+msgid "A bar between the letters"
+msgstr "Ein Strich zwischen den Buchstaben"
+
+msgid "A line under the letter"
+msgstr "Eine Linie unter dem Buchstaben"
+
+msgid "A block over the letter"
+msgstr "Ein Block über dem Buchstaben"
+
+msgid "Done"
+msgstr "Fertig"
+
+msgid "Test All Again"
+msgstr "Alle erneut testen"
+
+msgid "Each speaker says where it is. Click one to hear it alone."
+msgstr "Jeder Lautsprecher sagt, wo er steht. Klicken Sie auf einen, um ihn allein zu hören."
+
+msgid "The speakers of the output"
+msgstr "Die Lautsprecher der Ausgabe"

@@ -2812,3 +2812,105 @@ msgstr "מקש מוחזק להזזה ולשינוי גודל של חלונות �
 
 msgid "Mod"
 msgstr "Mod"
+
+msgid "Mono"
+msgstr "מונו"
+
+msgid "Front left"
+msgstr "קדמי שמאלי"
+
+msgid "Front right"
+msgstr "קדמי ימני"
+
+msgid "Front center"
+msgstr "קדמי מרכזי"
+
+msgid "Rear left"
+msgstr "אחורי שמאלי"
+
+msgid "Rear right"
+msgstr "אחורי ימני"
+
+msgid "Rear center"
+msgstr "אחורי מרכזי"
+
+msgid "Subwoofer"
+msgstr "סאבוופר"
+
+msgid "Side left"
+msgstr "צד שמאל"
+
+msgid "Side right"
+msgstr "צד ימין"
+
+msgid "Front left of center"
+msgstr "קדמי משמאל למרכז"
+
+msgid "Front right of center"
+msgstr "קדמי מימין למרכז"
+
+msgid "Video"
+msgstr "וידאו"
+
+msgid "Music"
+msgstr "מוזיקה"
+
+msgid "Game"
+msgstr "משחק"
+
+msgid "Alert"
+msgstr "התראה"
+
+msgid "Call"
+msgstr "שיחה"
+
+msgid "Animation"
+msgstr "הנפשה"
+
+msgid "Production"
+msgstr "הפקה"
+
+msgid "Accessibility"
+msgstr "נגישות"
+
+msgid "Sound test"
+msgstr "בדיקת צליל"
+
+msgid "Audio"
+msgstr "שמע"
+
+msgid "Speaker test"
+msgstr "בדיקת רמקולים"
+
+msgid "Test signal"
+msgstr "אות בדיקה"
+
+msgid "The caret of a text being typed blinks"
+msgstr "הסמן של טקסט בהקלדה מהבהב"
+
+msgid "Caret on, then off, for"
+msgstr "הסמן מופיע ונעלם, כל אחד"
+
+msgid "The caret of the texts"
+msgstr "הסמן של הטקסטים"
+
+msgid "A bar between the letters"
+msgstr "קו בין האותיות"
+
+msgid "A line under the letter"
+msgstr "קו מתחת לאות"
+
+msgid "A block over the letter"
+msgstr "מלבן על האות"
+
+msgid "Done"
+msgstr "הסתיים"
+
+msgid "Test All Again"
+msgstr "בדוק את כולם שוב"
+
+msgid "Each speaker says where it is. Click one to hear it alone."
+msgstr "כל רמקול אומר היכן הוא. לחצו על אחד כדי לשמוע רק אותו."
+
+msgid "The speakers of the output"
+msgstr "הרמקולים של הפלט"
