@@ -7,8 +7,13 @@
  * holds; in a line, the backgrounds and borders of its inline boxes,
  * then the text, its decorations (Text Decoration 3: the lines of every
  * decorating box around it), and the atomic inlines on it, each painted
- * as a block of its own. opacity paints a box as a group; visibility:
- * hidden paints nothing of the box, its children by their own.
+ * as a block of its own. The stacking contexts (the root, a positioned
+ * box of an integer z-index, a box less than opaque) each paint their
+ * negative z-index layers after their background, then the flow, then
+ * their positioned boxes and their layers of z-index 0 and above, by
+ * z-index then in tree order; opacity paints a stacking context as a
+ * group. visibility: hidden paints nothing of the box, its children by
+ * their own.
  *
  * Borders (Backgrounds 3, 4): each side a trapezoid whose corners meet
  * the next sides' on the diagonal; double as two bands of a third each;
@@ -22,6 +27,7 @@
 #include <WINGs/WUtil.h>
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
@@ -337,8 +343,6 @@ static void paintRun(Painter *p, const W_CSSBox *container, const W_CSSGlyphRun 
 /* Boxes                                                              */
 /* ------------------------------------------------------------------ */
 
-static void paintBox(Painter *p, const W_CSSBox *box, double ox, double oy);
-
 static void paintBackground(Painter *p, const W_CSSStyle *style, double x0, double y0, double x1, double y1,
 			    const double border[4], const double padding[4])
 {
@@ -356,6 +360,17 @@ static void paintBackground(Painter *p, const W_CSSStyle *style, double x0, doub
 	fillRect(p, x0, y0, x1 - x0, y1 - y0, rgba);
 }
 
+static void paintFlow(Painter *p, const W_CSSBox *box, int background);
+static int layered(const Painter *p, const W_CSSBox *box);
+
+/* how far the relatively positioned inline boxes around (and including) b move it */
+static void inlineShift(const W_CSSInlineBox *b, double *dx, double *dy)
+{
+	*dx = *dy = 0;
+	for (; b; b = b->parent)
+		*dx += b->rx, *dy += b->ry;
+}
+
 static void paintInline(Painter *p, const W_CSSBox *container, double ox, double oy)
 {
 	const W_CSSInline *in = container->inlines;
@@ -367,14 +382,16 @@ static void paintInline(Painter *p, const W_CSSBox *container, double ox, double
 		for (int f = line->firstFragment; f < line->firstFragment + line->fragmentCount; f++) {
 			const W_CSSInlineFragment *frag = &in->fragments[f];
 			const W_CSSInlineBox *b = frag->box;
-			double x0 = ox + frag->x0, x1 = ox + frag->x1;
-			double y0 = oy + frag->top - b->padding[W_CSSTop] - b->border[W_CSSTop];
-			double y1 = oy + frag->bottom + b->padding[W_CSSBottom] + b->border[W_CSSBottom];
+			double dx, dy, x0, x1, y0, y1;
 			int drawn[4] = { 1, frag->last, 1, frag->first };
 			double border[4], padding[4];
 
 			if (b->node == NULL || !visible(b->style))
 				continue;
+			inlineShift(b, &dx, &dy);
+			x0 = ox + dx + frag->x0, x1 = ox + dx + frag->x1;
+			y0 = oy + dy + frag->top - b->padding[W_CSSTop] - b->border[W_CSSTop];
+			y1 = oy + dy + frag->bottom + b->padding[W_CSSBottom] + b->border[W_CSSBottom];
 			memcpy(border, b->border, sizeof(border));
 			memcpy(padding, b->padding, sizeof(padding));
 			if (!frag->first)
@@ -384,44 +401,69 @@ static void paintInline(Painter *p, const W_CSSBox *container, double ox, double
 			paintBackground(p, b->style, x0, y0, x1, y1, border, padding);
 			paintBorders(p, b->style, x0, y0, x1, y1, border, drawn);
 		}
-		for (int r = line->firstRun; r < line->firstRun + line->runCount; r++)
-			paintRun(p, container, &in->runs[r], ox, oy);
+		for (int r = line->firstRun; r < line->firstRun + line->runCount; r++) {
+			double dx, dy;
+
+			inlineShift(in->runs[r].box, &dx, &dy);
+			paintRun(p, container, &in->runs[r], ox + dx, oy + dy);
+		}
 	}
 	for (int i = 0; i < in->length; i++)
-		if (in->text[i] == OBJECT_REPLACEMENT && atomic < in->atomicCount)
-			paintBox(p, in->atomics[atomic++], ox, oy);
+		if (in->text[i] == OBJECT_REPLACEMENT && atomic < in->atomicCount) {
+			const W_CSSBox *box = in->atomics[atomic++];
+
+			if (!layered(p, box))
+				paintFlow(p, box, 1);
+		}
 }
 
-/* a box whose parent's content box is at (ox, oy) */
-static void paintBox(Painter *p, const W_CSSBox *box, double ox, double oy)
+/* opacity is a number (or a percentage, computed to one) */
+static double opacityOf(const W_CSSBox *box)
 {
-	double x0 = ox + box->x, y0 = oy + box->y;
+	const W_CSSValue *o = NULL;
+
+	if (box->node == NULL)
+		return 1;
+	{
+		const W_CSSValueList *v = W_CSSLayoutValue(box->style, W_CSSP_Opacity);
+
+		for (int i = 0; i < v->count; i++)
+			if (v->items[i].type == W_CSSNumber)
+				o = &v->items[i];
+	}
+	return o ? fmin(1, fmax(0, o->number)) : 1;
+}
+
+static int positioned(const W_CSSBox *box)
+{
+	return box->position != W_CSSPositionStatic;
+}
+
+/* a stacking context (CSS 2.1, 9.9.1; Color 4, 3.2 for opacity): the root, a positioned box of an integer
+ * z-index, a box less than opaque */
+static int stackingContext(const Painter *p, const W_CSSBox *box)
+{
+	return box == p->l->root || (positioned(box) && box->hasZIndex) || opacityOf(box) < 1;
+}
+
+/* painted in a layer of its stacking context rather than with the flow: positioned, or a stacking context */
+static int layered(const Painter *p, const W_CSSBox *box)
+{
+	return box != p->l->root && (positioned(box) || stackingContext(p, box));
+}
+
+/* a box's background and borders, then what it holds in the flow (the layered boxes in it left to their layers) */
+static void paintFlow(Painter *p, const W_CSSBox *box, int background)
+{
+	double x0 = box->absX, y0 = box->absY;
 	double x1 = x0 + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width + box->padding[W_CSSRight]
 	    + box->border[W_CSSRight];
 	double y1 = y0 + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height + box->padding[W_CSSBottom]
 	    + box->border[W_CSSBottom];
 	double cx = x0 + box->border[W_CSSLeft] + box->padding[W_CSSLeft], cy = y0 + box->border[W_CSSTop]
 	    + box->padding[W_CSSTop];
-	double opacity = 1;
-	const W_CSSValue *o = NULL;
-	int group;
 
-	/* opacity is a number (or a percentage, computed to one) */
-	if (box->node) {
-		const W_CSSValueList *v = W_CSSLayoutValue(box->style, W_CSSP_Opacity);
-
-		for (int i = 0; i < v->count; i++)
-			if (v->items[i].type == W_CSSNumber)
-				o = &v->items[i];
-		if (o)
-			opacity = fmin(1, fmax(0, o->number));
-	}
-	if (opacity <= 0)
-		return;
-	group = opacity < 1;
-	if (group)
-		W_DocBeginGroup(p->device, opacity, W_BlendNormal);
-	if (box->node && visible(box->style)) {
+	if (background && box->node && visible(box->style)) {
 		static const int all[4] = { 1, 1, 1, 1 };
 
 		if (box != p->l->canvas)
@@ -431,10 +473,122 @@ static void paintBox(Painter *p, const W_CSSBox *box, double ox, double oy)
 	if (box->inlines)
 		paintInline(p, box, cx, cy);
 	for (const W_CSSBox *child = box->first; child; child = child->next)
-		paintBox(p, child, cx, cy);
+		if (!layered(p, child))
+			paintFlow(p, child, 1);
 	if (box->marker)
-		paintBox(p, box->marker, cx, cy);
-	if (group)
+		paintFlow(p, box->marker, 1);
+}
+
+/* the layers of a stacking context: the layered boxes in it, not those inside the stacking contexts among them */
+typedef struct {
+	const W_CSSBox **boxes;
+	int count, capacity;
+} Layers;
+
+static void addLayer(Layers *s, const W_CSSBox *box)
+{
+	if (s->count == s->capacity) {
+		s->capacity = s->capacity ? s->capacity * 2 : 8;
+		s->boxes = wrealloc(s->boxes, sizeof(*s->boxes) * s->capacity);
+	}
+	s->boxes[s->count++] = box;
+}
+
+static void collectLayers(const Painter *p, const W_CSSBox *box, Layers *s);
+
+static void collectLayer(const Painter *p, const W_CSSBox *box, Layers *s)
+{
+	if (layered(p, box))
+		addLayer(s, box);
+	if (!stackingContext(p, box))
+		collectLayers(p, box, s);
+}
+
+/* what a box holds: its children, the atomic inlines on its lines, the absolutely positioned boxes from it */
+static void collectLayers(const Painter *p, const W_CSSBox *box, Layers *s)
+{
+	for (const W_CSSBox *child = box->first; child; child = child->next)
+		collectLayer(p, child, s);
+	for (int i = 0; i < box->outOfFlowCount; i++)
+		collectLayer(p, box->outOfFlow[i], s);
+	if (box->inlines) {
+		for (int i = 0; i < box->inlines->atomicCount; i++)
+			collectLayer(p, box->inlines->atomics[i], s);
+		for (int i = 0; i < box->inlines->anchorCount; i++)
+			collectLayer(p, box->inlines->anchorBox[i], s);
+	}
+}
+
+static int zOf(const W_CSSBox *box)
+{
+	return positioned(box) && box->hasZIndex ? box->zIndex : 0;
+}
+
+/* by z-index, then in tree order */
+static int compareLayers(const void *a, const void *b)
+{
+	const W_CSSBox *x = *(const W_CSSBox *const *)a, *y = *(const W_CSSBox *const *)b;
+	int zx = zOf(x), zy = zOf(y);
+
+	if (zx != zy)
+		return zx < zy ? -1 : 1;
+	return x->order < y->order ? -1 : x->order > y->order;
+}
+
+static void paintLayer(Painter *p, const W_CSSBox *box);
+
+static void paintLayers(Painter *p, const Layers *s, int from, int to)
+{
+	for (int i = from; i < to; i++) {
+		if (stackingContext(p, s->boxes[i]))
+			paintLayer(p, s->boxes[i]);
+		else
+			/* positioned, z-index auto: painted as a stacking context would be, its layered boxes in ours */
+			paintFlow(p, s->boxes[i], 1);
+	}
+}
+
+/*
+ * A stacking context in the order of CSS 2.1, appendix E: its background
+ * and borders, its layers of negative z-index, the flow, then its
+ * positioned boxes of z-index auto or 0 and its layers of positive
+ * z-index, each in tree order. opacity paints it as a group.
+ */
+static void paintLayer(Painter *p, const W_CSSBox *box)
+{
+	double opacity = opacityOf(box);
+	Layers s;
+	int zero, positive;
+
+	if (opacity <= 0)
+		return;
+	if (opacity < 1)
+		W_DocBeginGroup(p->device, opacity, W_BlendNormal);
+	memset(&s, 0, sizeof(s));
+	collectLayers(p, box, &s);
+	if (s.count > 1)
+		qsort(s.boxes, s.count, sizeof(*s.boxes), compareLayers);
+	for (zero = 0; zero < s.count && zOf(s.boxes[zero]) < 0; zero++)
+		;
+	for (positive = zero; positive < s.count && zOf(s.boxes[positive]) == 0; positive++)
+		;
+	if (box->node && visible(box->style)) {
+		static const int all[4] = { 1, 1, 1, 1 };
+		double x0 = box->absX, y0 = box->absY;
+		double x1 = x0 + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width
+		    + box->padding[W_CSSRight] + box->border[W_CSSRight];
+		double y1 = y0 + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height
+		    + box->padding[W_CSSBottom] + box->border[W_CSSBottom];
+
+		if (box != p->l->canvas)
+			paintBackground(p, box->style, x0, y0, x1, y1, box->border, box->padding);
+		paintBorders(p, box->style, x0, y0, x1, y1, box->border, all);
+	}
+	paintLayers(p, &s, 0, zero);
+	paintFlow(p, box, 0);
+	paintLayers(p, &s, zero, s.count);
+	wfree(s.boxes);
+	if (opacity < 1)
 		W_DocEndGroup(p->device);
 }
 
@@ -452,5 +606,5 @@ void W_CSSPaintLayout(const W_CSSLayout *l, W_DocDevice *device, W_Matrix cssToP
 			fillRect(&p, 0, 0, l->width, l->height, rgba);
 	}
 	if (l->root)
-		paintBox(&p, l->root, 0, 0);
+		paintLayer(&p, l->root);
 }

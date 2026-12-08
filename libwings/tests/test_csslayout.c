@@ -326,7 +326,6 @@ static void testPaint(void)
 	closePage(page);
 }
 
-/* hostile documents: very deep, very long */
 /* an outside marker's text, "" when there is none */
 static const char *markerOf(Page *page, const char *id, W_CSSRect *rect)
 {
@@ -444,6 +443,151 @@ static void testCounters(void)
 	closePage(page);
 }
 
+/* the red, green and blue of a pixel of a painted page */
+static void pixelOf(Page *page, int x, int y, int rgb[3])
+{
+	RImage *image = RCreateImage(VIEWPORT_WIDTH / 4, VIEWPORT_HEIGHT / 10, 0);
+	W_RasterDevice raster;
+
+	rgb[0] = rgb[1] = rgb[2] = -1;
+	if (image == NULL)
+		return;
+	W_InitRasterDevice(&raster, image, 1);
+	W_CSSPaintLayout(page->layout, &raster.device, W_IdentityMatrix);
+	if (W_FinishRasterDevice(&raster)) {
+		int channels = image->format == RRGBAFormat ? 4 : 3;
+
+		for (int c = 0; c < 3; c++)
+			rgb[c] = image->data[(y * (int)image->width + x) * channels + c];
+	}
+	RReleaseImage(image);
+}
+
+static void testPositioning(void)
+{
+	Page *page = open("<body style='margin:0'>"
+			  "<div id=cb style='position:relative; margin:10px; width:200px; height:100px; border:5px solid;"
+			  " padding:5px'>"
+			  "<p id=p style='margin:0; height:7px'></p>"
+			  "<div id=a style='position:absolute; top:3px; left:4px; width:20px; height:10px'></div>"
+			  "<div id=b style='position:absolute; right:0; bottom:0; width:20px; height:10px; margin:2px'></div>"
+			  "<div id=c style='position:absolute; left:10px; right:10px; top:0; height:5px'></div>"
+			  "<div id=d style='position:absolute; top:0; right:0; bottom:0; left:0; width:50px; height:20px;"
+			  " margin:auto'></div>"
+			  "<div id=e style='position:absolute; left:0; top:0'>ab</div>"
+			  "<div id=f style='position:absolute; left:0; right:0; top:0; max-width:30px'></div>"
+			  "<div id=g style='position:absolute; top:10%; height:50%; left:0'></div>"
+			  "<div id=s style='position:absolute'>x</div>"
+			  "<div id=r style='position:relative; left:7px; top:-3px; height:4px'></div>"
+			  "<div id=r2 style='position:relative; right:5px; bottom:2px; height:4px'></div>"
+			  "<div id=fx style='position:fixed; right:0; top:0; width:10px; height:10px'></div>"
+			  "</div>"
+			  "<div id=icb style='margin:30px'><div id=i style='position:absolute; top:0; left:0'>x</div>"
+			  "<p id=ip style='margin:0'>ab<span id=is style='position:absolute'>c</span>d</p></div>"
+			  "<div id=far style='position:absolute; top:5000px; height:10px'></div>");
+	W_CSSRect r;
+	double width, height;
+
+	r = boxOf(page, "a");
+	CHECK_NEAR(r.x, 19);
+	CHECK_NEAR(r.y, 18);
+	/* the containing block is the padding box: 15 to 225, 15 to 125 */
+	r = boxOf(page, "b");
+	CHECK_NEAR(r.x, 203);
+	CHECK_NEAR(r.y, 113);
+	r = boxOf(page, "c");
+	CHECK_NEAR(r.x, 25);
+	CHECK_NEAR(r.width, 190);
+	/* margin: auto centers between the offsets */
+	r = boxOf(page, "d");
+	CHECK_NEAR(r.x, 95);
+	CHECK_NEAR(r.y, 60);
+	/* shrink-to-fit */
+	r = boxOf(page, "e");
+	CHECK_NEAR(r.width, 2 * advance);
+	/* max-width: left stays, right gives way */
+	r = boxOf(page, "f");
+	CHECK_NEAR(r.x, 15);
+	CHECK_NEAR(r.width, 30);
+	/* percentages of the padding box's height */
+	r = boxOf(page, "g");
+	CHECK_NEAR(r.y, 15 + 11);
+	CHECK_NEAR(r.height, 55);
+	/* the static position: where the flow would have put it, after the paragraph (the content box: 20) */
+	r = boxOf(page, "s");
+	CHECK_NEAR(r.x, 20);
+	CHECK_NEAR(r.y, 27);
+	/* relative: moved from its place, the flow as if it had not */
+	r = boxOf(page, "r");
+	CHECK_NEAR(r.x, 27);
+	CHECK_NEAR(r.y, 24);
+	r = boxOf(page, "r2");
+	CHECK_NEAR(r.x, 15);
+	CHECK_NEAR(r.y, 29);
+	/* fixed: the viewport, whatever is positioned around */
+	r = boxOf(page, "fx");
+	CHECK_NEAR(r.x, VIEWPORT_WIDTH - 10);
+	CHECK_NEAR(r.y, 0);
+	/* nothing positioned around: the initial containing block */
+	r = boxOf(page, "i");
+	CHECK_NEAR(r.x, 0);
+	CHECK_NEAR(r.y, 0);
+	/* in a line: after the characters before it; the line goes on as if it were not there */
+	r = boxOf(page, "is");
+	CHECK_NEAR(r.x, lineOf(page, "ip", 0).x + 2 * advance);
+	CHECK_NEAR(r.y, lineOf(page, "ip", 0).y);
+	CHECK_STR(lineText(page, "ip", 0), "abd");
+	W_CSSLayoutSize(page->layout, &width, &height);
+	CHECK(height >= 5010);
+	closePage(page);
+
+	/* right to left: the static position from the right; over-constrained, left gives way */
+	page = open("<body style='margin:0'><div dir=rtl style='position:relative; width:100px; height:50px'>"
+		    "<div id=rs style='position:absolute; width:20px; height:5px'></div>"
+		    "<div id=ro style='position:absolute; left:0; right:0; width:20px; height:5px'></div></div>");
+	CHECK_NEAR(boxOf(page, "rs").x, 80);
+	CHECK_NEAR(boxOf(page, "ro").x, 80);
+	closePage(page);
+
+	/* the stacking order (CSS 2.1, appendix E) */
+	{
+		int rgb[3];
+
+		/* a higher z-index over, whatever the tree order */
+		page = open("<body style='margin:0'>"
+			    "<div style='position:absolute; z-index:2; width:50px; height:50px; background:rgb(255, 0, 0)'></div>"
+			    "<div style='position:absolute; z-index:1; width:50px; height:50px; background:rgb(0, 0, 255)'></div>");
+		pixelOf(page, 10, 10, rgb);
+		CHECK_INT(rgb[0], 255);
+		closePage(page);
+		/* a negative z-index under the flow's blocks */
+		page = open("<body style='margin:0'>"
+			    "<div style='position:absolute; z-index:-1; width:50px; height:50px; background:rgb(255, 0, 0)'></div>"
+			    "<div style='height:50px; background:rgb(0, 255, 0)'></div>");
+		pixelOf(page, 10, 10, rgb);
+		CHECK_INT(rgb[1], 255);
+		CHECK_INT(rgb[0], 0);
+		/* positioned over the flow after it in tree order; z-index inside a stacking context stays in it */
+		closePage(page);
+		page = open("<body style='margin:0'>"
+			    "<div style='position:relative; z-index:1'>"
+			    "<div style='position:absolute; z-index:100; width:50px; height:50px; background:rgb(255, 0, 0)'></div></div>"
+			    "<div style='position:relative; z-index:2; width:50px; height:50px; background:rgb(0, 0, 255)'></div>"
+			    "<div style='position:relative; top:-100px; height:50px; background:rgb(0, 255, 0)'></div>");
+		pixelOf(page, 10, 10, rgb);
+		CHECK_INT(rgb[2], 255);
+		closePage(page);
+		/* z-index auto: a positioned box after the flow's blocks, in tree order */
+		page = open("<body style='margin:0'>"
+			    "<div style='position:relative; height:50px; background:rgb(255, 0, 0)'></div>"
+			    "<div style='margin-top:-50px; height:50px; background:rgb(0, 0, 255)'></div>");
+		pixelOf(page, 10, 10, rgb);
+		CHECK_INT(rgb[0], 255);
+		closePage(page);
+	}
+}
+
+/* hostile documents: very deep, very long */
 static void testHostile(void)
 {
 	enum { DEPTH = 100000, WORDS = 20000 };
@@ -473,7 +617,7 @@ static void testHostile(void)
 	/* counters: siblings each making a reversed counter of its own name, lists nested deeper than boxes are made */
 	{
 		enum { SIBLINGS = 20000, NESTED = 2000 };
-		size_t room = SIBLINGS * 64 + NESTED * 32 + 64;
+		size_t room = SIBLINGS * 80 + NESTED * 96 + 64;
 		char *doc = wmalloc(room), *d = doc;
 
 		for (int i = 0; i < SIBLINGS; i++)
@@ -484,6 +628,23 @@ static void testHostile(void)
 		page = open(doc);
 		W_CSSLayoutSize(page->layout, &width, &height);
 		CHECK(height >= VIEWPORT_HEIGHT);
+		closePage(page);
+
+		/* positioned boxes: siblings each of a z-index of its own, nested ones deeper than boxes are made */
+		d = doc;
+		for (int i = 0; i < SIBLINGS; i++)
+			d += sprintf(d, "<i style='position:absolute; z-index:%d; top:%dpx'>x</i>", i % 7 - 3, i);
+		for (int i = 0; i < NESTED * 2; i++)
+			d += sprintf(d, i % 3 ? "<b style='position:absolute; left:1px'>" : "<b style='position:relative'>");
+		strcpy(d, "x");
+		page = open(doc);
+		W_CSSLayoutSize(page->layout, &width, &height);
+		CHECK(height >= SIBLINGS);
+		{
+			int rgb[3];
+
+			pixelOf(page, 0, 0, rgb);
+		}
 		closePage(page);
 		wfree(doc);
 	}
@@ -511,6 +672,7 @@ int main(void)
 	RUN(testPaint);
 	RUN(testLists);
 	RUN(testCounters);
+	RUN(testPositioning);
 	RUN(testHostile);
 	W_DocCloseFont(mono);
 	return testsDone();

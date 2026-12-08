@@ -356,7 +356,12 @@ A layout engine of its own. dillo is the reference for its architecture:
    as their algorithms); the widths, margins and
    heights of CSS 2.1 (10.3.3, 10.4, 10.6.3, 10.7) with `box-sizing`,
    margins collapsing (8.3.1) carried as a strut until content resolves
-   it. The lines (`src/cssinline.c`): white space processed (Text 3, 4),
+   it; positioning (9.3, 9.4.3, 9.6, 10.3.7, 10.6.4): `relative` moved
+   from its place in the flow (inline boxes too), `absolute` and `fixed`
+   out of the flow and laid out after it in the padding box of the
+   nearest positioned box or the viewport, from their static position
+   (the place in a line or after the block they followed) where their
+   offsets are auto, `sticky` without an offset (nothing scrolls). The lines (`src/cssinline.c`): white space processed (Text 3, 4),
    each character its glyph in the font its style chooses, lines broken
    greedily, inline boxes and `inline-block` on line boxes aligned by
    `vertical-align` (`alignment-baseline`, `baseline-shift`) with each
@@ -368,7 +373,10 @@ A layout engine of its own. dillo is the reference for its architecture:
 4. **Output**: the boxes drawn through the device (`src/csspaint.c`) in
    the order of CSS 2.1, appendix E: the canvas's background (the root's
    or the body's), backgrounds and borders (every border style), text
-   and its decorations, `opacity` as a group; scrolled as one (a
+   and its decorations; stacking contexts (the root, positioned boxes of
+   an integer `z-index`, `opacity` below 1, painted as a group) each with
+   their layers below the flow, then their positioned boxes and layers
+   above it by `z-index` and tree order; scrolled as one (a
    browser) or paginated (book readers).
 
 EPUB, FB2, MOBI, Plucker, CHM and Markdown become HTML/XHTML and go

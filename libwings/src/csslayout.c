@@ -24,6 +24,16 @@
  * positive one and their most negative one), with whether they belong to
  * a box above the current one; the first content resolves them.
  *
+ * Positioning (CSS 2.1, 9.3, 9.4.3, 9.6, 10.1, 10.3.7, 10.6.4): a
+ * relatively positioned box is moved from where the flow put it, the
+ * flow untouched; an absolutely positioned one is out of the flow, a
+ * block container of its own laid out once the flow is, in its
+ * containing block (the padding box of its nearest positioned ancestor
+ * box, or the viewport's; always the viewport's for fixed, the canvas
+ * not scrolling), from its static position where its offsets are auto.
+ * sticky is positioned without an offset: with nothing scrolled it
+ * stays where it is. Every box then gets its place on the canvas.
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "csslayoutP.h"
@@ -64,7 +74,7 @@ static const char propertyNames[W_CSSP_Count][32] = {
 	"overflow-y", "text-decoration-line", "text-decoration-color", "text-decoration-style",
 	"text-decoration-thickness", "text-underline-offset", "content", "float",
 	"position", "font-family", "font-weight", "font-style", "counter-reset", "counter-increment", "counter-set",
-	"list-style-type", "list-style-position",
+	"list-style-type", "list-style-position", "top", "right", "bottom", "left", "z-index",
 };
 
 static int propertyIndex[W_CSSP_Count];
@@ -281,13 +291,25 @@ static W_CSSStyle *styleFor(W_CSSLayout *l, const W_DomNode *element, const W_CS
 	return style;
 }
 
-static W_CSSBox *newBox(const W_DomNode *node, const W_CSSStyle *style)
+static int positionOf(const W_CSSStyle *style);
+
+static W_CSSBox *newBox(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style)
 {
 	W_CSSBox *box = wmalloc(sizeof(W_CSSBox));
 
 	memset(box, 0, sizeof(*box));
+	box->order = l->boxCount++;
 	box->node = node;
 	box->style = style;
+	if (node) {
+		const W_CSSValue *z = onlyValue(W_CSSLayoutValue(style, W_CSSP_ZIndex));
+
+		box->position = positionOf(style);
+		if (z && z->type == W_CSSNumber && z->integer) {
+			box->hasZIndex = 1;
+			box->zIndex = z->number > INT_MAX ? INT_MAX : z->number < INT_MIN ? INT_MIN : (int)z->number;
+		}
+	}
 	return box;
 }
 
@@ -314,6 +336,7 @@ static void freeBox(W_CSSBox *box)
 			W_CSSFreeInline(box->inlines);
 		}
 		freeBox(box->marker);
+		wfree(box->outOfFlow);
 		wfree(box);
 		box = next;
 	}
@@ -538,7 +561,7 @@ static W_CSSInline *finishInline(InlineBuilder *b, int keepEmpty)
 	W_CSSInline *in = b->in;
 
 	b->in = NULL;
-	if (!b->content && !keepEmpty) {
+	if (!b->content && !keepEmpty && in->anchorCount == 0) {
 		W_CSSFreeInline(in);
 		return NULL;
 	}
@@ -557,6 +580,7 @@ typedef struct {
 
 static void buildChildren(Builder *g, const W_DomNode *element, const W_CSSStyle *style, W_CSSInlineBox *owner);
 static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style, Display d);
+static int rightToLeft(const W_CSSStyle *style);
 
 static W_CSSInlineBox *currentOwner(Builder *g)
 {
@@ -583,7 +607,7 @@ static void addBlockChild(Builder *g, W_CSSBox *child)
 		in = finishInline(&g->inl, 0);
 		g->haveInline = 0;
 		if (in) {
-			W_CSSBox *anonymous = newBox(NULL, g->container->style);
+			W_CSSBox *anonymous = newBox(g->l, NULL, g->container->style);
 
 			anonymous->inlines = in;
 			appendBox(g->container, anonymous);
@@ -717,6 +741,77 @@ static void buildInline(Builder *g, const W_DomNode *node, const W_CSSStyle *sty
 }
 
 /* an element's box (or a pseudo-element's, its text given) into the container being built */
+static int positionOf(const W_CSSStyle *style)
+{
+	static const char *const names[] = { "static", "relative", "absolute", "fixed", "sticky" };
+	const char *v = W_CSSLayoutIdent(style, W_CSSP_Position);
+
+	for (int i = 0; v && i < (int)(sizeof(names) / sizeof(names[0])); i++)
+		if (strcasecmp(v, names[i]) == 0)
+			return i;
+	return W_CSSPositionStatic;
+}
+
+static void *grow(void *items, int count, size_t size)
+{
+	/* the capacity is the next power of two: grown when the count reaches one */
+	if (count == 0 || (count & (count - 1)) == 0)
+		items = wrealloc(items, size * (count ? count * 2 : 4));
+	return items;
+}
+
+/*
+ * An absolutely positioned element (CSS 2.1, 9.6, 10.3.7, 10.6.4): out of
+ * the flow, a block container of its own (Display 3, 2.7), laid out once
+ * the flow is (layoutPositioned). Where it would have been in the flow,
+ * its static position, is kept: a place in the inline content being
+ * built, or the block-level child before it.
+ */
+static void buildPositioned(Builder *g, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText,
+			    Display d)
+{
+	W_CSSLayout *l = g->l;
+	W_CSSBox *containing = l->containingBlock, *box;
+	int index, blockLevel = d.kind != DisplayInline && d.kind != DisplayAtomic;
+
+	/* its place in the list before what it holds: the containing ones come first */
+	l->positioned = grow(l->positioned, l->positionedCount, sizeof(W_CSSBox *));
+	index = l->positionedCount++;
+	l->positioned[index] = NULL;
+	d.kind = DisplayBlock;
+	d.formattingRoot = 1;
+	if (pseudoText) {
+		InlineBuilder b;
+
+		box = newBox(l, node, style);
+		startInline(l, &b, style);
+		addText(&b, pseudoText, strlen(pseudoText), style, b.root);
+		box->inlines = finishInline(&b, 0);
+	} else
+		box = buildBlock(l, node, style, d);
+	box->formattingRoot = 1;
+	box->containingBlock = box->position == W_CSSPositionFixed ? NULL : containing;
+	box->blockLevel = blockLevel;
+	box->staticRtl = rightToLeft(g->container->style);
+	l->positioned[index] = box;
+	if (g->haveInline || g->depth > 0) {
+		W_CSSInline *in;
+
+		currentOwner(g);
+		in = g->inl.in;
+		in->anchorIndex = grow(in->anchorIndex, in->anchorCount, sizeof(int));
+		in->anchorBox = grow(in->anchorBox, in->anchorCount, sizeof(W_CSSBox *));
+		in->anchorIndex[in->anchorCount] = in->length;
+		in->anchorBox[in->anchorCount++] = box;
+	} else {
+		W_CSSBox *c = g->container;
+
+		box->anchorPrevious = c->last;
+		c->outOfFlow = grow(c->outOfFlow, c->outOfFlowCount, sizeof(W_CSSBox *));
+		c->outOfFlow[c->outOfFlowCount++] = box;
+	}
+}
+
 static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText,
 			 W_CSSInlineBox *owner)
 {
@@ -731,6 +826,10 @@ static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *st
 			buildChildren(g, node, style, owner);
 		return;
 	}
+	if (positionOf(style) == W_CSSPositionAbsolute || positionOf(style) == W_CSSPositionFixed) {
+		buildPositioned(g, node, style, pseudoText, d);
+		return;
+	}
 	if (d.kind == DisplayInline) {
 		buildInline(g, node, style, pseudoText, owner);
 		return;
@@ -739,7 +838,7 @@ static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *st
 		W_CSSBox *child;
 
 		if (pseudoText) {
-			child = newBox(node, style);
+			child = newBox(g->l, node, style);
 			child->formattingRoot = establishesContext(style, d);
 			{
 				InlineBuilder b;
@@ -794,9 +893,12 @@ static void buildMarker(Builder *g, const W_DomNode *element, const W_CSSStyle *
 		/* display does not apply to a marker: it is inline */
 		buildInline(g, element, marker, text, NULL);
 	else {
-		W_CSSBox *box = newBox(element, marker);
+		W_CSSBox *box = newBox(l, element, marker);
 		InlineBuilder b;
 
+		/* position does not apply to a marker */
+		box->position = W_CSSPositionStatic;
+		box->hasZIndex = 0;
 		box->formattingRoot = 1;
 		startInline(l, &b, marker);
 		addText(&b, text, strlen(text), marker, b.root);
@@ -863,7 +965,7 @@ static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSSt
 
 	memset(&g, 0, sizeof(g));
 	g.l = l;
-	g.container = newBox(node, style);
+	g.container = newBox(l, node, style);
 	g.container->formattingRoot = establishesContext(style, d);
 	if (W_DomIsHTML(node, "img")) {
 		const char *alt = W_DomAttributeValue(node, "alt");
@@ -875,14 +977,22 @@ static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSSt
 		}
 		return g.container;
 	}
-	if (isListItem(style))
-		buildMarker(&g, node, style);
-	buildChildren(&g, node, style, NULL);
+	{
+		W_CSSBox *containing = l->containingBlock;
+
+		/* a positioned box is the containing block of the absolutely positioned ones in it (10.1) */
+		if (g.container->position != W_CSSPositionStatic)
+			l->containingBlock = g.container;
+		if (isListItem(style))
+			buildMarker(&g, node, style);
+		buildChildren(&g, node, style, NULL);
+		l->containingBlock = containing;
+	}
 	if (g.haveInline) {
 		W_CSSInline *in = finishInline(&g.inl, 0);
 
 		if (in && g.container->first) {
-			W_CSSBox *anonymous = newBox(NULL, style);
+			W_CSSBox *anonymous = newBox(l, NULL, style);
 
 			anonymous->inlines = in;
 			appendBox(g.container, anonymous);
@@ -1385,6 +1495,320 @@ void W_CSSLayoutAtomic(W_CSSLayout *l, W_CSSBox *box, double available, double c
 }
 
 /* ------------------------------------------------------------------ */
+/* Positioning                                                        */
+/* ------------------------------------------------------------------ */
+
+/* top, right, bottom or left: px, *isAutoOut when auto (a percentage of a basis that is not definite is auto) */
+static double offsetValue(const W_CSSStyle *style, W_CSSLayoutProperty property, double basis, int definite,
+			  int *isAutoOut)
+{
+	const W_CSSValue *v = onlyValue(W_CSSLayoutValue(style, property));
+	double px;
+
+	*isAutoOut = 1;
+	if (v == NULL || v->type == W_CSSIdent || (!definite && v->type != W_CSSDimension) || !valueInPx(v, basis, &px))
+		return 0;
+	*isAutoOut = 0;
+	return px;
+}
+
+/*
+ * A relatively positioned box's offset (9.4.3): left against right, the
+ * start one winning in the containing block's direction; top against
+ * bottom, top winning.
+ */
+static void relativeOffset(const W_CSSStyle *style, const W_CSSStyle *containing, double cbWidth, double cbHeight,
+			   double *rx, double *ry)
+{
+	int autoLeft, autoRight, autoTop, autoBottom;
+	double left = offsetValue(style, W_CSSP_Left, cbWidth, 1, &autoLeft);
+	double right = offsetValue(style, W_CSSP_Right, cbWidth, 1, &autoRight);
+	double top = offsetValue(style, W_CSSP_Top, cbHeight, cbHeight >= 0, &autoTop);
+	double bottom = offsetValue(style, W_CSSP_Bottom, cbHeight, cbHeight >= 0, &autoBottom);
+
+	if (autoLeft && autoRight)
+		*rx = 0;
+	else if (autoLeft)
+		*rx = -right;
+	else if (autoRight || !rightToLeft(containing))
+		*rx = left;
+	else
+		*rx = -right;
+	*ry = autoTop ? (autoBottom ? 0 : -bottom) : top;
+}
+
+/* a box's height as a basis for its children's percentages: -1 when its height property depends on its content */
+static double heightBasis(const W_CSSBox *box)
+{
+	int autoHeight;
+	const W_CSSValue *v;
+
+	if (box->node == NULL)
+		return -1;
+	if (box->position == W_CSSPositionAbsolute || box->position == W_CSSPositionFixed)
+		return box->height;
+	v = onlyValue(W_CSSLayoutValue(box->style, W_CSSP_Height));
+	W_CSSLayoutLength(box->style, W_CSSP_Height, 0, &autoHeight);
+	return autoHeight || (v && v->type != W_CSSDimension) ? -1 : box->height;
+}
+
+static void placeInside(W_CSSLayout *l, W_CSSBox *box);
+
+/* a box on the canvas: its border box (its relative offset in), then what it holds; ox, oy its parent's content box */
+static void placeOnCanvas(W_CSSLayout *l, W_CSSBox *box, double ox, double oy, const W_CSSStyle *containing,
+			  double cbWidth, double cbHeight)
+{
+	box->rx = box->ry = 0;
+	if (box->position == W_CSSPositionRelative)
+		relativeOffset(box->style, containing, cbWidth, cbHeight, &box->rx, &box->ry);
+	box->absX = ox + box->x + box->rx;
+	box->absY = oy + box->y + box->ry;
+	placeInside(l, box);
+}
+
+/* the static position of an absolutely positioned box that was among block-level children, after previous */
+static void blockStatic(W_CSSBox *container, W_CSSBox *box, double cx, double cy)
+{
+	box->staticX = box->staticRtl ? cx + container->width : cx;
+	box->staticY = cy;
+	if (box->anchorPrevious) {
+		const W_CSSBox *p = box->anchorPrevious;
+
+		box->staticY = p->absY - p->ry + p->border[W_CSSTop] + p->padding[W_CSSTop] + p->height
+		    + p->padding[W_CSSBottom] + p->border[W_CSSBottom] + p->margin[W_CSSBottom];
+	}
+	box->staticKnown = 1;
+}
+
+static void placeInside(W_CSSLayout *l, W_CSSBox *box)
+{
+	double cx = box->absX + box->border[W_CSSLeft] + box->padding[W_CSSLeft];
+	double cy = box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop];
+	double basis = heightBasis(box);
+
+	for (W_CSSBox *child = box->first; child; child = child->next)
+		placeOnCanvas(l, child, cx, cy, box->style, box->width, basis);
+	for (int i = 0; i < box->outOfFlowCount; i++)
+		blockStatic(box, box->outOfFlow[i], cx, cy);
+	if (box->inlines) {
+		W_CSSInline *in = box->inlines;
+
+		/* inline boxes: their offsets, painted in their lines */
+		for (int i = 0; i < in->boxCount; i++) {
+			W_CSSInlineBox *b = in->boxes[i];
+
+			b->rx = b->ry = 0;
+			if (b->node && positionOf(b->style) == W_CSSPositionRelative)
+				relativeOffset(b->style, box->style, box->width, basis, &b->rx, &b->ry);
+		}
+		/* atomic inlines: moved with the relatively positioned inline boxes around them */
+		for (int i = 0, k = 0; i < in->length && k < in->atomicCount; i++)
+			if (in->text[i] == OBJECT_REPLACEMENT) {
+				double dx = 0, dy = 0;
+
+				for (const W_CSSInlineBox *b = in->owner[i]; b; b = b->parent)
+					dx += b->rx, dy += b->ry;
+				placeOnCanvas(l, in->atomics[k++], cx + dx, cy + dy, box->style, box->width, basis);
+			}
+		for (int i = 0; i < in->anchorCount; i++) {
+			W_CSSBox *a = in->anchorBox[i];
+			double x, y;
+
+			W_CSSInlinePoint(in, in->anchorIndex[i], a->blockLevel, &x, &y);
+			if (a->blockLevel && a->staticRtl)
+				x = box->width;
+			a->staticX = cx + x;
+			a->staticY = cy + y;
+			a->staticKnown = 1;
+		}
+	}
+	if (box->marker)
+		placeOnCanvas(l, box->marker, cx, cy, box->style, box->width, basis);
+}
+
+/* the horizontal dimensions of an absolutely positioned box (10.3.7) at a given width (autoWidth: shrink-to-fit) */
+static void absoluteWidth(W_CSSBox *box, double cbWidth, double width, int autoWidth, double staticLeft,
+			  double staticRight, double preferredMin, double preferred, double *leftOut)
+{
+	int autoLeft, autoRight;
+	int autoMarginLeft = isAuto(box, W_CSSP_MarginLeft), autoMarginRight = isAuto(box, W_CSSP_MarginRight);
+	double left = offsetValue(box->style, W_CSSP_Left, cbWidth, 1, &autoLeft);
+	double right = offsetValue(box->style, W_CSSP_Right, cbWidth, 1, &autoRight);
+	double edges, ml, mr;
+
+	edgesWidth(box, &edges);
+	ml = autoMarginLeft ? 0 : box->margin[W_CSSLeft];
+	mr = autoMarginRight ? 0 : box->margin[W_CSSRight];
+	if (autoLeft && autoRight && autoWidth) {
+		/* where the flow would have put it, from the side its lines start */
+		if (box->staticRtl)
+			right = staticRight, autoRight = 0;
+		else
+			left = staticLeft, autoLeft = 0;
+	}
+	if (!autoLeft && !autoRight && !autoWidth) {
+		double rest = cbWidth - left - right - width - edges;
+
+		if (autoMarginLeft && autoMarginRight) {
+			if (rest >= 0)
+				ml = mr = rest / 2;
+			else if (box->staticRtl)
+				mr = 0, ml = rest;
+			else
+				ml = 0, mr = rest;
+		} else if (autoMarginLeft)
+			ml = rest - mr;
+		else if (autoMarginRight)
+			mr = rest - ml;
+		/* over-constrained: the end side gives way */
+		else if (box->staticRtl)
+			left = rest + left - ml - mr;
+	} else {
+		/* shrink-to-fit: the room left with the other side at 0 */
+		double room = cbWidth - (autoLeft ? 0 : left) - (autoRight ? 0 : right);
+
+		if (autoWidth && (autoLeft || autoRight)) {
+			width = fmin(fmax(preferredMin, room), preferred) - edges - ml - mr;
+			if (width < 0)
+				width = 0;
+		} else if (autoWidth) {
+			width = cbWidth - left - right - edges - ml - mr;
+			if (width < 0)
+				width = 0;
+		}
+		if (autoLeft)
+			left = cbWidth - right - ml - mr - edges - width;
+	}
+	box->width = width;
+	box->margin[W_CSSLeft] = ml;
+	box->margin[W_CSSRight] = mr;
+	*leftOut = left;
+}
+
+/* the vertical dimensions of an absolutely positioned box (10.6.4) at a given height (autoHeight: its content's) */
+static void absoluteHeight(W_CSSBox *box, double cbHeight, double height, int autoHeight, double content,
+			   double staticTop, double *topOut)
+{
+	int autoTop, autoBottom;
+	int autoMarginTop = isAuto(box, W_CSSP_MarginTop), autoMarginBottom = isAuto(box, W_CSSP_MarginBottom);
+	double top = offsetValue(box->style, W_CSSP_Top, cbHeight, 1, &autoTop);
+	double bottom = offsetValue(box->style, W_CSSP_Bottom, cbHeight, 1, &autoBottom);
+	double edges = box->border[W_CSSTop] + box->border[W_CSSBottom] + box->padding[W_CSSTop]
+	    + box->padding[W_CSSBottom];
+	double mt = autoMarginTop ? 0 : box->margin[W_CSSTop], mb = autoMarginBottom ? 0 : box->margin[W_CSSBottom];
+
+	if (autoTop && autoBottom) {
+		top = staticTop, autoTop = 0;
+		if (autoHeight)
+			height = content;
+	} else if (!autoTop && !autoBottom && !autoHeight) {
+		double rest = cbHeight - top - bottom - height - edges;
+
+		if (autoMarginTop && autoMarginBottom)
+			mt = mb = rest / 2;
+		else if (autoMarginTop)
+			mt = rest - mb;
+		else if (autoMarginBottom)
+			mb = rest - mt;
+	} else {
+		if (autoHeight && (autoTop || autoBottom))
+			height = content;
+		else if (autoHeight) {
+			height = cbHeight - top - bottom - edges - mt - mb;
+			if (height < 0)
+				height = 0;
+		}
+		if (autoTop)
+			top = cbHeight - bottom - mt - mb - edges - height;
+	}
+	box->height = height;
+	box->margin[W_CSSTop] = mt;
+	box->margin[W_CSSBottom] = mb;
+	*topOut = top;
+}
+
+/*
+ * An absolutely positioned box laid out in its containing block: the
+ * padding box of its positioned ancestor, or the viewport's (the initial
+ * containing block; fixed ones always, the canvas not scrolling). Its
+ * width by 10.3.7 then 10.4 (the rules again at max-width, at
+ * min-width), its content, its height by 10.6.4 then 10.7.
+ */
+static void layoutPositioned(W_CSSLayout *l, W_CSSBox *box)
+{
+	const W_CSSBox *cb = box->containingBlock;
+	double cbX = 0, cbY = 0, cbWidth = l->options.viewportWidth, cbHeight = l->options.viewportHeight;
+	double preferredMin, preferred, width, minWidth, maxWidth, left, top, content, resolved;
+	double height, minHeight, maxHeight, staticLeft, staticRight, staticTop;
+	int autoWidth, autoHeight, hasMax;
+	Strut inner;
+
+	if (cb) {
+		cbX = cb->absX + cb->border[W_CSSLeft];
+		cbY = cb->absY + cb->border[W_CSSTop];
+		cbWidth = cb->padding[W_CSSLeft] + cb->width + cb->padding[W_CSSRight];
+		cbHeight = cb->padding[W_CSSTop] + cb->height + cb->padding[W_CSSBottom];
+	}
+	if (!box->staticKnown) {
+		box->staticX = box->staticRtl ? cbX + cbWidth : cbX;
+		box->staticY = cbY;
+	}
+	staticLeft = box->staticX - cbX;
+	staticRight = cbX + cbWidth - box->staticX;
+	staticTop = box->staticY - cbY;
+	/* the preferred widths first: they take the margins of a basis of 0 */
+	W_CSSIntrinsicWidths(l, box, &preferredMin, &preferred);
+	boxEdges(box, cbWidth);
+	width = contentSize(box, W_CSSP_Width, cbWidth, 1, &autoWidth, NULL);
+	maxWidth = contentSize(box, W_CSSP_MaxWidth, cbWidth, 1, NULL, &hasMax);
+	minWidth = contentSize(box, W_CSSP_MinWidth, cbWidth, 1, NULL, NULL);
+	absoluteWidth(box, cbWidth, width, autoWidth, staticLeft, staticRight, preferredMin, preferred, &left);
+	if (hasMax && box->width > maxWidth)
+		absoluteWidth(box, cbWidth, maxWidth, 0, staticLeft, staticRight, preferredMin, preferred, &left);
+	if (box->width < minWidth)
+		absoluteWidth(box, cbWidth, minWidth, 0, staticLeft, staticRight, preferredMin, preferred, &left);
+	/* the content, at its height as its own property gives it */
+	memset(&inner, 0, sizeof(inner));
+	height = contentSize(box, W_CSSP_Height, cbHeight, 0, &autoHeight, NULL);
+	box->height = autoHeight ? 0 : height;
+	content = layoutContent(l, box, cbHeight, &inner, &resolved);
+	content += strutValue(&inner);
+	maxHeight = contentSize(box, W_CSSP_MaxHeight, cbHeight, 0, NULL, &hasMax);
+	minHeight = contentSize(box, W_CSSP_MinHeight, cbHeight, 0, NULL, NULL);
+	absoluteHeight(box, cbHeight, height, autoHeight, content, staticTop, &top);
+	if (hasMax && box->height > maxHeight)
+		absoluteHeight(box, cbHeight, maxHeight, 0, content, staticTop, &top);
+	if (box->height < minHeight)
+		absoluteHeight(box, cbHeight, minHeight, 0, content, staticTop, &top);
+	box->x = box->y = 0;
+	box->absX = cbX + left + box->margin[W_CSSLeft];
+	box->absY = cbY + top + box->margin[W_CSSTop];
+	placeMarker(l, box);
+}
+
+/* every box on the canvas: the flow, then each absolutely positioned box (in tree order: its containing block and
+ * its static position are placed by then); the canvas grows to hold them */
+static void position(W_CSSLayout *l)
+{
+	placeOnCanvas(l, l->root, 0, 0, l->root->style, l->options.viewportWidth, l->options.viewportHeight);
+	for (int i = 0; i < l->positionedCount; i++) {
+		W_CSSBox *box = l->positioned[i];
+		double right, bottom;
+
+		layoutPositioned(l, box);
+		placeInside(l, box);
+		right = box->absX + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width
+		    + box->padding[W_CSSRight] + box->border[W_CSSRight] + box->margin[W_CSSRight];
+		bottom = box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height
+		    + box->padding[W_CSSBottom] + box->border[W_CSSBottom] + box->margin[W_CSSBottom];
+		if (right > l->width)
+			l->width = right;
+		if (bottom > l->height)
+			l->height = bottom;
+	}
+}
+
+/* ------------------------------------------------------------------ */
 /* The layout                                                         */
 /* ------------------------------------------------------------------ */
 
@@ -1441,6 +1865,7 @@ W_CSSLayout *W_CSSLayoutDocument(W_CSSCascade *cascade, const W_DomNode *documen
 				if (right > l->width)
 					l->width = right;
 			}
+			position(l);
 			/* the canvas takes the root's background, or the body's when the root has none (Backgrounds 3, 2.11.2) */
 			l->canvas = l->root;
 			if (!hasBackground(l, l->root) && W_DomIsHTML(rootNode, "html"))
@@ -1459,6 +1884,10 @@ void W_FreeCSSLayout(W_CSSLayout *l)
 	if (l == NULL)
 		return;
 	freeBox(l->root);
+	/* the absolutely positioned boxes are in no box's children */
+	for (int i = 0; i < l->positionedCount; i++)
+		freeBox(l->positioned[i]);
+	wfree(l->positioned);
 	W_CSSFreeGenerated(l);
 	for (int i = 0; i < l->inlineBoxCount; i++)
 		wfree(l->inlineBoxes[i]);
@@ -1476,48 +1905,41 @@ void W_CSSLayoutSize(const W_CSSLayout *l, double *width, double *height)
 }
 
 /* the box of an element, and the offset of its parent's content box from the canvas */
-static const W_CSSBox *findBox(const W_CSSBox *box, const W_DomNode *element, double x, double y, double *ox,
-			       double *oy)
+static const W_CSSBox *findIn(const W_CSSBox *box, const W_DomNode *element)
 {
 	for (; box; box = box->next) {
-		double cx = x + box->x + box->border[W_CSSLeft] + box->padding[W_CSSLeft];
-		double cy = y + box->y + box->border[W_CSSTop] + box->padding[W_CSSTop];
 		const W_CSSBox *found;
 
-		if (box->node == element) {
-			*ox = x;
-			*oy = y;
+		if (box->node == element)
 			return box;
-		}
-		if ((found = findBox(box->first, element, cx, cy, ox, oy)) != NULL)
+		if ((found = findIn(box->first, element)) != NULL)
 			return found;
-		/* the atomic inlines on its lines: each placed in its content box */
-		for (int i = 0; box->inlines && i < box->inlines->atomicCount; i++) {
-			const W_CSSBox *atomic = box->inlines->atomics[i];
-
-			if (atomic->node == element) {
-				*ox = cx;
-				*oy = cy;
-				return atomic;
-			}
-			if ((found = findBox(atomic->first, element, cx + atomic->x + atomic->border[W_CSSLeft]
-					     + atomic->padding[W_CSSLeft], cy + atomic->y + atomic->border[W_CSSTop]
-					     + atomic->padding[W_CSSTop], ox, oy)) != NULL)
+		/* the atomic inlines on its lines */
+		for (int i = 0; box->inlines && i < box->inlines->atomicCount; i++)
+			if ((found = findIn(box->inlines->atomics[i], element)) != NULL)
 				return found;
-		}
 	}
 	return NULL;
 }
 
+/* the box of an element: in the flow, or in an absolutely positioned box */
+static const W_CSSBox *findBox(const W_CSSLayout *l, const W_DomNode *element)
+{
+	const W_CSSBox *found = findIn(l->root, element);
+
+	for (int i = 0; found == NULL && i < l->positionedCount; i++)
+		found = findIn(l->positioned[i], element);
+	return found;
+}
+
 int W_CSSLayoutBorderBox(const W_CSSLayout *l, const W_DomNode *element, W_CSSRect *rect)
 {
-	double x, y;
-	const W_CSSBox *box = findBox(l->root, element, 0, 0, &x, &y);
+	const W_CSSBox *box = findBox(l, element);
 
 	if (box == NULL)
 		return 0;
-	rect->x = x + box->x;
-	rect->y = y + box->y;
+	rect->x = box->absX;
+	rect->y = box->absY;
 	rect->width = box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width + box->padding[W_CSSRight]
 	    + box->border[W_CSSRight];
 	rect->height = box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height + box->padding[W_CSSBottom]
@@ -1527,23 +1949,21 @@ int W_CSSLayoutBorderBox(const W_CSSLayout *l, const W_DomNode *element, W_CSSRe
 
 int W_CSSLayoutLineCount(const W_CSSLayout *l, const W_DomNode *element)
 {
-	double x, y;
-	const W_CSSBox *box = findBox(l->root, element, 0, 0, &x, &y);
+	const W_CSSBox *box = findBox(l, element);
 
 	return box && box->inlines ? box->inlines->lineCount : 0;
 }
 
 int W_CSSLayoutLine(const W_CSSLayout *l, const W_DomNode *element, int line, W_CSSRect *rect)
 {
-	double x, y;
-	const W_CSSBox *box = findBox(l->root, element, 0, 0, &x, &y);
+	const W_CSSBox *box = findBox(l, element);
 	const W_CSSLine *ln;
 
 	if (box == NULL || box->inlines == NULL || line < 0 || line >= box->inlines->lineCount)
 		return 0;
 	ln = &box->inlines->lines[line];
-	rect->x = x + box->x + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + ln->left;
-	rect->y = y + box->y + box->border[W_CSSTop] + box->padding[W_CSSTop] + ln->top;
+	rect->x = box->absX + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + ln->left;
+	rect->y = box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop] + ln->top;
 	rect->width = ln->width;
 	rect->height = ln->height;
 	return 1;
@@ -1579,8 +1999,7 @@ static void inlineText(const W_CSSInline *in, int start, int end, char *text, si
 
 int W_CSSLayoutLineText(const W_CSSLayout *l, const W_DomNode *element, int line, char *text, size_t size)
 {
-	double x, y;
-	const W_CSSBox *box = findBox(l->root, element, 0, 0, &x, &y);
+	const W_CSSBox *box = findBox(l, element);
 	const W_CSSLine *ln;
 	int start, end;
 
@@ -1599,14 +2018,13 @@ int W_CSSLayoutLineText(const W_CSSLayout *l, const W_DomNode *element, int line
 
 int W_CSSLayoutMarker(const W_CSSLayout *l, const W_DomNode *element, W_CSSRect *rect, char *text, size_t size)
 {
-	double x, y;
-	const W_CSSBox *box = findBox(l->root, element, 0, 0, &x, &y);
+	const W_CSSBox *box = findBox(l, element);
 	const W_CSSBox *m;
 
 	if (box == NULL || (m = box->marker) == NULL)
 		return 0;
-	rect->x = x + box->x + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + m->x;
-	rect->y = y + box->y + box->border[W_CSSTop] + box->padding[W_CSSTop] + m->y;
+	rect->x = m->absX;
+	rect->y = m->absY;
 	rect->width = m->border[W_CSSLeft] + m->padding[W_CSSLeft] + m->width + m->padding[W_CSSRight]
 	    + m->border[W_CSSRight];
 	rect->height = m->border[W_CSSTop] + m->padding[W_CSSTop] + m->height + m->padding[W_CSSBottom]

@@ -56,7 +56,48 @@ void W_CSSFreeInline(W_CSSInline *in)
 	wfree(in->runs);
 	wfree(in->fragments);
 	wfree(in->edges);
+	wfree(in->anchorIndex);
+	wfree(in->anchorBox);
 	wfree(in);
+}
+
+static int isWordSeparator(unsigned cp);
+
+/* the line a run is on */
+static const W_CSSLine *lineOfRun(const W_CSSInline *in, int run)
+{
+	for (int l = 0; l < in->lineCount; l++)
+		if (run >= in->lines[l].firstRun && run < in->lines[l].firstRun + in->lines[l].runCount)
+			return &in->lines[l];
+	return NULL;
+}
+
+void W_CSSInlinePoint(const W_CSSInline *in, int index, int blockLevel, double *x, double *y)
+{
+	const W_CSSLine *line = NULL;
+
+	*x = *y = 0;
+	/* the run that holds the character, or the first after it (spaces removed at a line's start hold none) */
+	for (int r = 0; r < in->runCount; r++) {
+		const W_CSSGlyphRun *run = &in->runs[r];
+
+		if (index > run->start + run->count)
+			continue;
+		line = lineOfRun(in, r);
+		*x = run->x;
+		for (int i = run->start; i < index && i < run->start + run->count; i++)
+			*x += in->advances[i] + (isWordSeparator(in->text[i]) ? run->justify : 0);
+		break;
+	}
+	/* after every run: the end of the last line */
+	if (line == NULL && in->lineCount > 0) {
+		line = &in->lines[in->lineCount - 1];
+		*x = line->left + line->width;
+	}
+	if (line)
+		*y = blockLevel ? line->top + line->height : line->top;
+	if (blockLevel)
+		*x = 0;
 }
 
 static int isWordSeparator(unsigned cp)

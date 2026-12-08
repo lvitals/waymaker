@@ -97,6 +97,7 @@ typedef struct W_CSSInlineBox {
 	double margin[4], border[4], padding[4];	/* only the left and right ones take room in a line */
 	/* a block inside it cut it: the part before has no end edge, the part after no start edge */
 	int noStart, noEnd;
+	double rx, ry;			/* a relatively positioned one's offset (CSS 2.1, 9.4.3) */
 } W_CSSInlineBox;
 
 /* a run of glyphs of one font and one inline box on a line */
@@ -152,6 +153,11 @@ struct W_CSSInline {
 	/* where inline boxes open and close: at each position (length + 1), the boxes that open there, then close */
 	struct W_CSSEdge *edges;
 	int edgeCount, edgeCapacity;
+	/* where an absolutely positioned box out of this flow would have been: before this character (its static
+	 * position, CSS 2.1, 10.3.7) */
+	int *anchorIndex;
+	W_CSSBox **anchorBox;
+	int anchorCount;
 };
 
 typedef struct W_CSSEdge {
@@ -172,7 +178,23 @@ struct W_CSSBox {
 	W_CSSInline *inlines;		/* the inline content of a block container whose children are inline; NULL none */
 	W_CSSBox *marker;		/* a list item's marker outside it (Lists 3, 3.2): its box, in this one's content box */
 	double baseline;		/* an atomic inline's, from its margin box top */
+	/* positioning (CSS 2.1, 9.3, 9.6, 10.3.7, 10.6.4) */
+	int position;			/* W_CSSPosition* */
+	double rx, ry;			/* a relatively positioned box's offset from where the flow put it */
+	double absX, absY;		/* the border box on the canvas, its offsets in */
+	int zIndex, hasZIndex;		/* z-index: an integer, or auto */
+	W_CSSBox **outOfFlow;		/* the absolutely positioned boxes among its block-level children, in tree order */
+	int outOfFlowCount;
+	/* an absolutely positioned box: its containing block (NULL: the viewport's), the block container it was in
+	 * and the child before it there (its static position when it is not in a line), whether it was
+	 * block-level, its static position on the canvas once known */
+	W_CSSBox *containingBlock, *anchorContainer, *anchorPrevious;
+	int blockLevel, staticKnown, staticRtl;
+	double staticX, staticY;	/* its start edge (left, right when staticRtl) and top: on the canvas */
+	int order;			/* when it was made: the boxes of elements in tree order */
 };
+
+enum { W_CSSPositionStatic, W_CSSPositionRelative, W_CSSPositionAbsolute, W_CSSPositionFixed, W_CSSPositionSticky };
 
 typedef struct W_CSSCounter W_CSSCounter;
 typedef struct W_CSSGenerated W_CSSGenerated;
@@ -188,6 +210,10 @@ struct W_CSSLayout {
 	W_CSSInlineBox **inlineBoxes;	/* every inline box, freed with the layout */
 	int inlineBoxCount, inlineBoxCapacity;
 	int depth;			/* while the boxes are built: how deep the element is */
+	W_CSSBox *containingBlock;	/* ... the box absolutely positioned ones take as theirs (NULL: the viewport) */
+	W_CSSBox **positioned;		/* every absolutely positioned box, in tree order */
+	int positionedCount, positionedCapacity;
+	int boxCount;			/* boxes made so far */
 	/* the styles of the elements and pseudo-elements that make boxes, their counters and generated texts
 	 * (cssgenerated.c) */
 	W_CSSGenerated *generated;
@@ -235,6 +261,9 @@ void W_CSSLayoutAtomic(W_CSSLayout *layout, W_CSSBox *box, double available, dou
 /* the widths an atomic inline's content takes: unbreakable (min) and on one line (max) */
 void W_CSSIntrinsicWidths(W_CSSLayout *layout, W_CSSBox *box, double *min, double *max);
 void W_CSSInlineIntrinsicWidths(W_CSSLayout *layout, W_CSSBox *container, double *min, double *max);
+/* where in a laid out inline formatting context the character at index is: x and the top of its line (blockLevel:
+ * the bottom, where a block after the line would be), in the container's content box */
+void W_CSSInlinePoint(const W_CSSInline *inlines, int index, int blockLevel, double *x, double *y);
 
 /* ---- Reading computed values (csslayout.c) ---- */
 
@@ -255,6 +284,7 @@ typedef enum {
 	W_CSSP_TextDecorationThickness, W_CSSP_TextUnderlineOffset, W_CSSP_Content, W_CSSP_Float,
 	W_CSSP_Position, W_CSSP_FontFamily, W_CSSP_FontWeight, W_CSSP_FontStyle, W_CSSP_CounterReset,
 	W_CSSP_CounterIncrement, W_CSSP_CounterSet, W_CSSP_ListStyleType, W_CSSP_ListStylePosition,
+	W_CSSP_Top, W_CSSP_Right, W_CSSP_Bottom, W_CSSP_Left, W_CSSP_ZIndex,
 	W_CSSP_Count
 } W_CSSLayoutProperty;
 
