@@ -326,7 +326,14 @@ A layout engine of its own. dillo is the reference for its architecture:
    Multi-column, Transforms, Paged Media; Transitions and Animations after
    the static layout). The W3C CSS test suites measure it.
 3. **Layout**: block, inline, list, table, float and positioned boxes, at
-   a given width.
+   a given width. Lines end where the Unicode Line Breaking Algorithm
+   lets them (`src/linebreak.c`: UAX #14 of Unicode 16, LB1 to LB31,
+   each text worked out in one pass whatever its runs of spaces, digits
+   or flags; the classes, East Asian widths, quotation marks and
+   pictographs of each code point in `src/linebreakdata.c`, made by
+   `tools/genlinebreak` from the Unicode Character Database; tailored by
+   `line-break` and `word-break` as CSS Text 3 says; measured by the
+   database's `LineBreakTest.txt` in `tests/data/unicode`).
 4. **Output**: the boxes drawn through the device, scrolled as one (a
    browser) or paginated (book readers).
 
