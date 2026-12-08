@@ -183,8 +183,12 @@ A layout engine of its own. dillo is the reference for its architecture:
    processing instructions included, the named character references in
    `src/htmlentities.c` made by `tools/genentities`, parse errors by their
    codes; measured by the tokenizer tests of html5lib-tests in
-   `tests/data/html5lib`) and tree construction by the algorithm of the
-   standard. XHTML goes through the XML parser.
+   `tests/data/html5lib`), then tree construction (`src/htmlparser.c`:
+   every insertion mode of the current standard, the adoption agency,
+   foster parenting, templates, SVG and MathML content, quirks modes, and
+   the fragment parsing algorithm) building the nodes of `src/dom.c`;
+   measured by the tree construction tests of web-platform-tests in
+   `tests/data/wpt-html-parsing`. XHTML goes through the XML parser.
 2. **Style**: CSS parsed by the CSS Syntax Module Level 3, which reads
    style sheets of every level, then selectors matched, the cascade and
    inheritance, giving each node its computed style. The engine covers

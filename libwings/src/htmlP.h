@@ -16,6 +16,8 @@
 
 #include <stddef.h>
 
+#include "domP.h"
+
 /* ------------------------------------------------------------------ */
 /* Named character references (htmlentities.c, by tools/genentities)  */
 /* ------------------------------------------------------------------ */
@@ -94,5 +96,16 @@ void W_SetHTMLTokenizerLastStartTag(W_HTMLTokenizer *tokenizer, const char *name
 void W_SetHTMLTokenizerForeignContent(W_HTMLTokenizer *tokenizer, int foreign);
 /* the tokens up to the end of file given to the sink; 0 when memory ran out */
 int W_RunHTMLTokenizer(W_HTMLTokenizer *tokenizer);
+
+/* ------------------------------------------------------------------ */
+/* The parser (htmlparser.c)                                          */
+/* ------------------------------------------------------------------ */
+
+/* text (UTF-8, decoded already) parsed into a new document; scripting: as a browser that runs scripts parses
+ * <noscript>. NULL out of memory. */
+W_DomNode *W_ParseHTML(const char *text, size_t length, int scripting);
+/* text parsed for a context element (13.4, the HTML fragment parsing algorithm): a new document fragment */
+W_DomNode *W_ParseHTMLFragment(const char *text, size_t length, const char *contextName, W_DomNamespace contextNs,
+			       W_DomQuirksMode mode, int scripting);
 
 #endif

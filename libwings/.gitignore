@@ -34,6 +34,7 @@ tests/test_doctext
 tests/test_documentview
 tests/test_encoding
 tests/test_htmltokenizer
+tests/test_htmlparser
 tests/fakepasswd
 tests/accounts.tmp/
 tests/sessions.tmp/
