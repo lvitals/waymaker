@@ -30,6 +30,7 @@ struct W_DocFont {
 	double unitsPerEm;
 	W_Path **outlines;	/* glyphCount of them, NULL until made */
 	double *advances;	/* ems; meaningful where outlines are */
+	int borrowed;		/* the file is someone else's: not closed with the font */
 };
 
 static W_DocFont *wrap(W_FontFile *file)
@@ -88,6 +89,19 @@ W_DocFont *W_DocOpenFontFile(const char *path, int faceIndex)
 	return wrap(file);
 }
 
+W_DocFont *W_DocUseFontFile(W_FontFile *file)
+{
+	W_DocFont *font = calloc(1, sizeof(W_DocFont));
+
+	if (font == NULL)
+		return NULL;
+	font->file = file;
+	font->glyphCount = W_FontFileGlyphCount(file);
+	font->unitsPerEm = W_FontFileUnitsPerEm(file);
+	font->borrowed = 1;
+	return font;
+}
+
 void W_DocCloseFont(W_DocFont *font)
 {
 	if (font == NULL)
@@ -102,7 +116,8 @@ void W_DocCloseFont(W_DocFont *font)
 	}
 	free(font->outlines);
 	free(font->advances);
-	W_CloseFontFile(font->file);
+	if (!font->borrowed)
+		W_CloseFontFile(font->file);
 	free(font);
 }
 

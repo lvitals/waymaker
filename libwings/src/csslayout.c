@@ -1,0 +1,1402 @@
+/*
+ * csslayout.c -- the box tree of a styled document and its block layout
+ *
+ * The boxes (CSS Display 3, 2; CSS 2.1, 9.2): each element its style, by
+ * the cascade, and by its display the box it generates: none, a block
+ * container (block, flow-root, list-item, and for now the inner displays
+ * not laid out yet: table, flex, grid), an inline box, an atomic inline
+ * (inline-block and the other inline-level block containers), or none
+ * but its children's (contents). A block container's children are all
+ * block-level or all inline-level: inline content among blocks goes into
+ * anonymous block boxes, and a block inside an inline box cuts it in two
+ * (9.2.1.1), the parts taking the inline boxes open around it. Content
+ * that is only collapsible white space makes no anonymous box. The
+ * ::before and ::after of an element with a string content are inline
+ * boxes (or blocks, by their display) of that text.
+ *
+ * The block layout (CSS 2.1, 10.3.3, 10.4, 10.6.3, 10.7; Box Sizing 3):
+ * widths and margins of blocks in normal flow, min and max widths,
+ * box-sizing; heights from content, explicit, min and max; margins
+ * collapsing (8.3.1) between siblings, a parent and its first and last
+ * children, through empty boxes, never through a box that establishes a
+ * block formatting context or has a border or padding there. The
+ * margins not resolved yet are carried as a strut (their largest
+ * positive one and their most negative one), with whether they belong to
+ * a box above the current one; the first content resolves them.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "csslayoutP.h"
+#include "csscomputeP.h"
+#include "linebreakP.h"
+
+#include <WINGs/WUtil.h>
+
+#include <float.h>
+#include <math.h>
+#include <string.h>
+#include <strings.h>
+
+/* U+FFFC OBJECT REPLACEMENT CHARACTER: an atomic inline in the text of its line */
+#define OBJECT_REPLACEMENT 0xFFFC
+#define LINE_FEED 0x0A
+/* how deep elements make boxes of their own: deeper, their text goes into the box around */
+#define MAX_BOX_DEPTH W_CSS_MAX_NESTING
+
+/* ------------------------------------------------------------------ */
+/* Computed values                                                    */
+/* ------------------------------------------------------------------ */
+
+static const char propertyNames[W_CSSP_Count][32] = {
+	"display", "margin-top", "margin-right", "margin-bottom", "margin-left",
+	"padding-top", "padding-right", "padding-bottom", "padding-left",
+	"border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
+	"border-top-style", "border-right-style", "border-bottom-style", "border-left-style",
+	"border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
+	"width", "height", "min-width", "max-width", "min-height", "max-height",
+	"box-sizing", "color", "background-color", "background-clip", "font-size",
+	"line-height", "alignment-baseline", "baseline-shift", "white-space-collapse",
+	"text-wrap-mode", "text-align-all", "text-align-last", "text-indent", "letter-spacing",
+	"word-spacing", "tab-size", "text-transform", "word-break", "line-break",
+	"overflow-wrap", "direction", "visibility", "opacity", "overflow-x",
+	"overflow-y", "text-decoration-line", "text-decoration-color", "text-decoration-style",
+	"text-decoration-thickness", "text-underline-offset", "content", "float",
+	"position", "font-family", "font-weight", "font-style",
+};
+
+static int propertyIndex[W_CSSP_Count];
+static int indexed;
+
+static int indexOf(W_CSSLayoutProperty property)
+{
+	if (!indexed) {
+		for (int i = 0; i < W_CSSP_Count; i++)
+			propertyIndex[i] = W_CSSPropertyIndex(propertyNames[i]);
+		indexed = 1;
+	}
+	return propertyIndex[property];
+}
+
+const W_CSSValueList *W_CSSLayoutValue(const W_CSSStyle *style, W_CSSLayoutProperty property)
+{
+	static const W_CSSValueList empty;
+	int index = indexOf(property);
+
+	return index >= 0 ? W_CSSStyleValue(style, index) : &empty;
+}
+
+/* the one value of a list, whitespace around it left out; NULL when it holds none or more */
+static const W_CSSValue *onlyValue(const W_CSSValueList *list)
+{
+	const W_CSSValue *one = NULL;
+
+	for (int i = 0; i < list->count; i++) {
+		if (list->items[i].type == W_CSSWhitespace)
+			continue;
+		if (one)
+			return NULL;
+		one = &list->items[i];
+	}
+	return one;
+}
+
+const char *W_CSSLayoutIdent(const W_CSSStyle *style, W_CSSLayoutProperty property)
+{
+	const W_CSSValue *v = onlyValue(W_CSSLayoutValue(style, property));
+
+	return v && v->type == W_CSSIdent ? v->text : NULL;
+}
+
+static int identIs(const W_CSSStyle *style, W_CSSLayoutProperty property, const char *ident)
+{
+	const char *v = W_CSSLayoutIdent(style, property);
+
+	return v && strcasecmp(v, ident) == 0;
+}
+
+/* a value in px: a computed length, a percentage of basis, calc() of both */
+static int valueInPx(const W_CSSValue *v, double basis, double *px)
+{
+	W_CSSComputeContext x;
+
+	if (v->type == W_CSSDimension && v->text && strcasecmp(v->text, "px") == 0) {
+		*px = v->number;
+		return 1;
+	}
+	if (v->type == W_CSSNumber && v->number == 0) {
+		*px = 0;
+		return 1;
+	}
+	if (v->type == W_CSSPercentage) {
+		*px = v->number / 100 * basis;
+		return 1;
+	}
+	memset(&x, 0, sizeof(x));
+	/* a calc() of a length and a percentage is linear in its basis: with none, the smallest one leaves the length */
+	x.percentBasis = basis > 0 ? basis : DBL_MIN;
+	return W_CSSValueInPx(&x, v, px);
+}
+
+double W_CSSLayoutLength(const W_CSSStyle *style, W_CSSLayoutProperty property, double basis, int *isAuto)
+{
+	const W_CSSValue *v = onlyValue(W_CSSLayoutValue(style, property));
+	double px;
+
+	if (isAuto)
+		*isAuto = 0;
+	if (v && v->type != W_CSSIdent && valueInPx(v, basis, &px))
+		return px;
+	if (isAuto)
+		*isAuto = 1;
+	return 0;
+}
+
+double W_CSSLayoutFontSize(const W_CSSStyle *style)
+{
+	return W_CSSLayoutLength(style, W_CSSP_FontSize, 0, NULL);
+}
+
+/* the value names currentcolor somewhere (in light-dark(), color-mix()...) */
+static int usesCurrentColor(const W_CSSValueList *list)
+{
+	for (int i = 0; i < list->count; i++) {
+		const W_CSSValue *v = &list->items[i];
+
+		if (v->type == W_CSSIdent && strcasecmp(v->text, "currentcolor") == 0)
+			return 1;
+		if ((v->type == W_CSSFunction || v->type == W_CSSBlock) && usesCurrentColor(&v->values))
+			return 1;
+	}
+	return 0;
+}
+
+int W_CSSLayoutColor(const W_CSSLayout *layout, const W_CSSStyle *style, W_CSSLayoutProperty property, double rgba[4])
+{
+	W_CSSColor color;
+	W_CSSColorContext context;
+	int ok;
+
+	memset(&context, 0, sizeof(context));
+	if (layout->options.colors)
+		context = *layout->options.colors;
+	/* currentcolor: the color property's, which itself has no currentcolor once computed */
+	if (property != W_CSSP_Color && usesCurrentColor(W_CSSLayoutValue(style, property))
+	    && !W_CSSLayoutColor(layout, style, W_CSSP_Color, context.currentColor))
+		return 0;
+	if (!W_ParseCSSColor(W_CSSLayoutValue(style, property), &color))
+		return 0;
+	ok = W_CSSColorToSRGB(&color, &context, rgba);
+	W_FreeCSSColor(&color);
+	return ok;
+}
+
+/* ------------------------------------------------------------------ */
+/* The box tree                                                       */
+/* ------------------------------------------------------------------ */
+
+/* what a display value makes (Display 3, 2) */
+typedef enum {
+	DisplayNone,
+	DisplayContents,
+	DisplayBlock,			/* a block-level block container */
+	DisplayInline,			/* an inline box */
+	DisplayAtomic			/* an inline-level block container */
+} DisplayKind;
+
+typedef struct {
+	DisplayKind kind;
+	int formattingRoot;		/* its inner display makes a new block formatting context */
+} Display;
+
+static int hasIdent(const W_CSSValueList *list, const char *ident)
+{
+	for (int i = 0; i < list->count; i++)
+		if (list->items[i].type == W_CSSIdent && strcasecmp(list->items[i].text, ident) == 0)
+			return 1;
+	return 0;
+}
+
+static Display displayOf(const W_CSSStyle *style)
+{
+	/* the inner displays that make a box establish a new formatting context (Display 3, 2.2) */
+	static const char *const roots[] = { "flow-root", "table", "flex", "grid", "ruby" };
+	/* the legacy single keywords of the inline-level ones (2.6) */
+	static const char *const inlineLevel[] = { "inline-block", "inline-table", "inline-flex", "inline-grid" };
+	const W_CSSValueList *v = W_CSSLayoutValue(style, W_CSSP_Display);
+	Display d = { DisplayBlock, 0 };
+
+	if (hasIdent(v, "none"))
+		d.kind = DisplayNone;
+	else if (hasIdent(v, "contents"))
+		d.kind = DisplayContents;
+	else {
+		for (size_t i = 0; i < sizeof(roots) / sizeof(roots[0]); i++)
+			if (hasIdent(v, roots[i]))
+				d.formattingRoot = 1;
+		for (size_t i = 0; i < sizeof(inlineLevel) / sizeof(inlineLevel[0]); i++)
+			if (hasIdent(v, inlineLevel[i]))
+				d.kind = DisplayAtomic, d.formattingRoot = 1;
+		if (d.kind != DisplayAtomic && hasIdent(v, "inline"))
+			d.kind = d.formattingRoot ? DisplayAtomic : DisplayInline;
+		/* the table parts other than the table itself are laid out as blocks until tables are */
+		if (d.kind == DisplayInline && hasIdent(v, "ruby"))
+			d.kind = DisplayInline, d.formattingRoot = 0;
+	}
+	return d;
+}
+
+/* a box that establishes a new block formatting context (CSS 2.1, 9.4.1; Display 3, 3.1) */
+static int establishesContext(const W_CSSStyle *style, Display d)
+{
+	const char *x = W_CSSLayoutIdent(style, W_CSSP_OverflowX), *y = W_CSSLayoutIdent(style, W_CSSP_OverflowY);
+	int clips = (x && strcasecmp(x, "visible") != 0 && strcasecmp(x, "clip") != 0)
+	    || (y && strcasecmp(y, "visible") != 0 && strcasecmp(y, "clip") != 0);
+
+	return d.formattingRoot || d.kind == DisplayAtomic || clips;
+}
+
+static W_CSSStyle *keepStyle(W_CSSLayout *l, W_CSSStyle *style)
+{
+	if (l->styleCount == l->styleCapacity) {
+		l->styleCapacity = l->styleCapacity ? l->styleCapacity * 2 : 64;
+		l->styles = wrealloc(l->styles, sizeof(W_CSSStyle *) * l->styleCapacity);
+	}
+	l->styles[l->styleCount++] = style;
+	return style;
+}
+
+static W_CSSStyle *styleFor(W_CSSLayout *l, const W_DomNode *element, const W_CSSStyle *parent,
+			    W_CSSPseudoElement pseudo)
+{
+	return keepStyle(l, W_CSSComputeStyle(l->cascade, element, parent, pseudo));
+}
+
+static W_CSSBox *newBox(const W_DomNode *node, const W_CSSStyle *style)
+{
+	W_CSSBox *box = wmalloc(sizeof(W_CSSBox));
+
+	memset(box, 0, sizeof(*box));
+	box->node = node;
+	box->style = style;
+	return box;
+}
+
+static void appendBox(W_CSSBox *parent, W_CSSBox *child)
+{
+	child->parent = parent;
+	if (parent->last)
+		parent->last->next = child;
+	else
+		parent->first = child;
+	parent->last = child;
+}
+
+static void freeBox(W_CSSBox *box)
+{
+	while (box) {
+		W_CSSBox *next = box->next;
+
+		freeBox(box->first);
+		if (box->inlines) {
+			/* the atomic inlines on its lines are its own too */
+			for (int i = 0; i < box->inlines->atomicCount; i++)
+				freeBox(box->inlines->atomics[i]);
+			W_CSSFreeInline(box->inlines);
+		}
+		wfree(box);
+		box = next;
+	}
+}
+
+static W_CSSInlineBox *newInlineBox(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style,
+				    W_CSSInlineBox *parent)
+{
+	W_CSSInlineBox *box = wmalloc(sizeof(W_CSSInlineBox));
+
+	memset(box, 0, sizeof(*box));
+	box->node = node;
+	box->style = style;
+	box->parent = parent;
+	if (l->inlineBoxCount == l->inlineBoxCapacity) {
+		l->inlineBoxCapacity = l->inlineBoxCapacity ? l->inlineBoxCapacity * 2 : 64;
+		l->inlineBoxes = wrealloc(l->inlineBoxes, sizeof(W_CSSInlineBox *) * l->inlineBoxCapacity);
+	}
+	l->inlineBoxes[l->inlineBoxCount++] = box;
+	return box;
+}
+
+/* how white space is handled (Text 4, 4.1: white-space-collapse) */
+typedef enum {
+	CollapseSpaces,			/* collapse */
+	PreserveBreaks,			/* preserve-breaks: spaces collapse, segment breaks stay */
+	PreserveAll			/* preserve, break-spaces, preserve-spaces */
+} SpaceMode;
+
+static SpaceMode spaceModeOf(const W_CSSStyle *style)
+{
+	const char *v = W_CSSLayoutIdent(style, W_CSSP_WhiteSpaceCollapse);
+
+	if (v == NULL || strcasecmp(v, "collapse") == 0)
+		return CollapseSpaces;
+	if (strcasecmp(v, "preserve-breaks") == 0)
+		return PreserveBreaks;
+	return PreserveAll;
+}
+
+static int wraps(const W_CSSStyle *style)
+{
+	return !identIs(style, W_CSSP_TextWrapMode, "nowrap");
+}
+
+/* the inline content of a container being built */
+typedef struct {
+	W_CSSInline *in;
+	int capacity, boxCapacity, atomicCapacity;
+	int spaceBefore;		/* the last character is a collapsible space (or nothing yet: the line start) */
+	int segmentBreak;		/* ... that came from a segment break, at index breakAt */
+	int breakAt;
+	int content;			/* something other than collapsible spaces is in it */
+	W_CSSInlineBox *root;
+} InlineBuilder;
+
+static void startInline(W_CSSLayout *l, InlineBuilder *b, const W_CSSStyle *containerStyle)
+{
+	memset(b, 0, sizeof(*b));
+	b->in = wmalloc(sizeof(W_CSSInline));
+	memset(b->in, 0, sizeof(W_CSSInline));
+	b->root = newInlineBox(l, NULL, containerStyle, NULL);
+	b->spaceBefore = 1;
+	b->boxCapacity = 8;
+	b->in->boxes = wmalloc(sizeof(W_CSSInlineBox *) * b->boxCapacity);
+	b->in->boxes[b->in->boxCount++] = b->root;
+}
+
+static void addChar(InlineBuilder *b, unsigned cp, unsigned char flags, W_CSSInlineBox *owner)
+{
+	W_CSSInline *in = b->in;
+
+	if (in->length == b->capacity) {
+		b->capacity = b->capacity ? b->capacity * 2 : 64;
+		in->text = wrealloc(in->text, sizeof(unsigned) * b->capacity);
+		in->flags = wrealloc(in->flags, b->capacity);
+		in->owner = wrealloc(in->owner, sizeof(W_CSSInlineBox *) * b->capacity);
+	}
+	in->text[in->length] = cp;
+	in->flags[in->length] = flags;
+	in->owner[in->length] = owner;
+	in->length++;
+	if (!(flags & W_CSS_CHAR_COLLAPSIBLE))
+		b->content = 1;
+}
+
+static void addEdge(InlineBuilder *b, W_CSSInlineBox *box, int open)
+{
+	W_CSSInline *in = b->in;
+
+	if (in->edgeCount == in->edgeCapacity) {
+		in->edgeCapacity = in->edgeCapacity ? in->edgeCapacity * 2 : 16;
+		in->edges = wrealloc(in->edges, sizeof(W_CSSEdge) * in->edgeCapacity);
+	}
+	in->edges[in->edgeCount].position = in->length;
+	in->edges[in->edgeCount].open = open;
+	in->edges[in->edgeCount].box = box;
+	in->edgeCount++;
+	if (open) {
+		if (in->boxCount == b->boxCapacity) {
+			b->boxCapacity *= 2;
+			in->boxes = wrealloc(in->boxes, sizeof(W_CSSInlineBox *) * b->boxCapacity);
+		}
+		in->boxes[in->boxCount++] = box;
+	}
+}
+
+static int isEastAsianWide(unsigned cp)
+{
+	unsigned flags;
+	W_LineBreakClass c = W_LineBreakClassOf(cp, &flags);
+
+	/* Hangul keeps its spaces (Text 3, 4.1.3) */
+	return (flags & W_LB_EAST_ASIAN) && c != W_LB_H2 && c != W_LB_H3 && c != W_LB_JL && c != W_LB_JV
+	    && c != W_LB_JT;
+}
+
+/* a character of text, white space processed (Text 3, 4.1.1) */
+static void addTextChar(InlineBuilder *b, unsigned cp, SpaceMode mode, int wrap, W_CSSInlineBox *owner)
+{
+	int space = cp == ' ' || cp == '\t';
+
+	if (cp == '\r' || cp == '\f')
+		cp = LINE_FEED, space = 0;
+	if (mode == PreserveAll) {
+		if (cp == LINE_FEED)
+			addChar(b, cp, W_CSS_CHAR_FORCED, owner);
+		else
+			addChar(b, cp, cp == '\t' ? W_CSS_CHAR_TAB | (wrap ? W_CSS_CHAR_HANGS : 0)
+				: cp == ' ' && wrap ? W_CSS_CHAR_HANGS : 0, owner);
+		b->spaceBefore = 0;
+		return;
+	}
+	if (cp == LINE_FEED) {
+		/* the spaces before a segment break go */
+		while (b->in->length > 0 && (b->in->flags[b->in->length - 1] & W_CSS_CHAR_COLLAPSIBLE)
+		       && !b->segmentBreak)
+			b->in->length--;
+		if (mode == PreserveBreaks) {
+			addChar(b, cp, W_CSS_CHAR_FORCED, owner);
+			b->spaceBefore = 1;
+			b->segmentBreak = 0;
+			return;
+		}
+		if (b->in->length > 0 && b->in->flags[b->in->length - 1] & W_CSS_CHAR_COLLAPSIBLE)
+			return;
+		/* a segment break is a space, unless both its neighbours are East Asian wide (4.1.3) */
+		b->segmentBreak = 1;
+		b->breakAt = b->in->length;
+		if (!b->spaceBefore)
+			addChar(b, ' ', W_CSS_CHAR_COLLAPSIBLE, owner);
+		b->spaceBefore = 1;
+		return;
+	}
+	if (space) {
+		if (b->spaceBefore)
+			return;
+		addChar(b, ' ', W_CSS_CHAR_COLLAPSIBLE, owner);
+		b->spaceBefore = 1;
+		return;
+	}
+	if (b->segmentBreak && b->breakAt > 0 && b->breakAt < b->in->length && isEastAsianWide(cp)
+	    && isEastAsianWide(b->in->text[b->breakAt - 1])) {
+		memmove(b->in->text + b->breakAt, b->in->text + b->breakAt + 1,
+			sizeof(unsigned) * (b->in->length - b->breakAt - 1));
+		memmove(b->in->flags + b->breakAt, b->in->flags + b->breakAt + 1, b->in->length - b->breakAt - 1);
+		memmove(b->in->owner + b->breakAt, b->in->owner + b->breakAt + 1,
+			sizeof(W_CSSInlineBox *) * (b->in->length - b->breakAt - 1));
+		b->in->length--;
+		for (int i = 0; i < b->in->edgeCount; i++)
+			if (b->in->edges[i].position > b->breakAt)
+				b->in->edges[i].position--;
+	}
+	b->segmentBreak = 0;
+	addChar(b, cp, 0, owner);
+	b->spaceBefore = 0;
+}
+
+static void addText(InlineBuilder *b, const char *text, size_t length, const W_CSSStyle *style, W_CSSInlineBox *owner)
+{
+	SpaceMode mode = spaceModeOf(style);
+	int wrap = wraps(style);
+	size_t i = 0;
+
+	while (i < length) {
+		unsigned char c = (unsigned char)text[i];
+		unsigned cp;
+		int extra;
+
+		if (c < 0x80)
+			cp = c, extra = 0;
+		else if ((c & 0xE0) == 0xC0)
+			cp = c & 0x1F, extra = 1;
+		else if ((c & 0xF0) == 0xE0)
+			cp = c & 0x0F, extra = 2;
+		else
+			cp = c & 0x07, extra = 3;
+		i++;
+		while (extra-- > 0 && i < length)
+			cp = cp << 6 | ((unsigned char)text[i++] & 0x3F);
+		addTextChar(b, cp, mode, wrap, owner);
+	}
+}
+
+static void addAtomic(InlineBuilder *b, W_CSSBox *box, W_CSSInlineBox *owner)
+{
+	W_CSSInline *in = b->in;
+
+	if (in->atomicCount == b->atomicCapacity) {
+		b->atomicCapacity = b->atomicCapacity ? b->atomicCapacity * 2 : 4;
+		in->atomics = wrealloc(in->atomics, sizeof(W_CSSBox *) * b->atomicCapacity);
+	}
+	in->atomics[in->atomicCount++] = box;
+	addChar(b, OBJECT_REPLACEMENT, 0, owner);
+	b->spaceBefore = 0;
+	b->segmentBreak = 0;
+}
+
+/* the inline content built so far: kept (the container's), or dropped when it is only collapsible spaces */
+static W_CSSInline *finishInline(InlineBuilder *b, int keepEmpty)
+{
+	W_CSSInline *in = b->in;
+
+	b->in = NULL;
+	if (!b->content && !keepEmpty) {
+		W_CSSFreeInline(in);
+		return NULL;
+	}
+	return in;
+}
+
+/* the generation of a block container's children */
+typedef struct {
+	W_CSSLayout *l;
+	W_CSSBox *container;
+	InlineBuilder inl;
+	int haveInline;
+	W_CSSInlineBox *open[W_CSS_MAX_NESTING];	/* the inline boxes open, outermost first */
+	int depth;
+} Builder;
+
+static void buildChildren(Builder *g, const W_DomNode *element, const W_CSSStyle *style, W_CSSInlineBox *owner);
+static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style, Display d);
+
+static W_CSSInlineBox *currentOwner(Builder *g)
+{
+	if (!g->haveInline) {
+		startInline(g->l, &g->inl, g->container->style);
+		g->haveInline = 1;
+	}
+	return g->depth > 0 ? g->open[g->depth - 1] : g->inl.root;
+}
+
+/* a block-level child: the inline content before it into an anonymous block, the inline boxes open cut around it */
+static void addBlockChild(Builder *g, W_CSSBox *child)
+{
+	W_CSSInlineBox *again[W_CSS_MAX_NESTING];
+	int depth = g->depth;
+
+	if (g->haveInline) {
+		W_CSSInline *in;
+
+		for (int i = depth - 1; i >= 0; i--) {
+			g->open[i]->noEnd = 1;
+			addEdge(&g->inl, g->open[i], 0);
+		}
+		in = finishInline(&g->inl, 0);
+		g->haveInline = 0;
+		if (in) {
+			W_CSSBox *anonymous = newBox(NULL, g->container->style);
+
+			anonymous->inlines = in;
+			appendBox(g->container, anonymous);
+		}
+	}
+	appendBox(g->container, child);
+	if (depth > 0) {
+		W_CSSInlineBox *parent = NULL;
+
+		currentOwner(g);
+		for (int i = 0; i < depth; i++) {
+			again[i] = newInlineBox(g->l, g->open[i]->node, g->open[i]->style, parent ? parent : g->inl.root);
+			again[i]->noStart = 1;
+			addEdge(&g->inl, again[i], 1);
+			parent = again[i];
+		}
+		memcpy(g->open, again, sizeof(W_CSSInlineBox *) * depth);
+	}
+}
+
+/* the text a string content gives (::before, ::after); NULL when its content makes no text */
+static char *contentText(const W_CSSStyle *style)
+{
+	const W_CSSValueList *v = W_CSSLayoutValue(style, W_CSSP_Content);
+	char *text = NULL;
+	size_t length = 0;
+	int strings = 0;
+
+	for (int i = 0; i < v->count; i++) {
+		const W_CSSValue *one = &v->items[i];
+
+		if (one->type == W_CSSWhitespace)
+			continue;
+		if (one->type != W_CSSString)
+			break;
+		text = wrealloc(text, length + strlen(one->text) + 1);
+		strcpy(text + length, one->text);
+		length += strlen(one->text);
+		strings++;
+	}
+	if (strings == 0) {
+		wfree(text);
+		return NULL;
+	}
+	return text;
+}
+
+/* an element's box (or a pseudo-element's, its text given) into the container being built */
+static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText,
+			 W_CSSInlineBox *owner)
+{
+	Display d = displayOf(style);
+
+	if (d.kind == DisplayNone)
+		return;
+	if (d.kind == DisplayContents) {
+		if (pseudoText)
+			addText(&g->inl, pseudoText, strlen(pseudoText), style, currentOwner(g));
+		else
+			buildChildren(g, node, style, owner);
+		return;
+	}
+	if (d.kind == DisplayInline) {
+		W_CSSInlineBox *box;
+
+		currentOwner(g);
+		box = newInlineBox(g->l, node, style, g->depth > 0 ? g->open[g->depth - 1] : g->inl.root);
+		if (g->depth == W_CSS_MAX_NESTING) {
+			/* deeper than any document: the content goes into the box around */
+			if (pseudoText)
+				addText(&g->inl, pseudoText, strlen(pseudoText), style, owner);
+			else
+				buildChildren(g, node, style, owner);
+			return;
+		}
+		addEdge(&g->inl, box, 1);
+		g->open[g->depth++] = box;
+		if (pseudoText)
+			addText(&g->inl, pseudoText, strlen(pseudoText), style, box);
+		else if (W_DomIsHTML(node, "br"))
+			/* a line break: a preserved segment break (HTML Standard, 15.3.1) */
+			addChar(&g->inl, LINE_FEED, W_CSS_CHAR_FORCED, box), g->inl.spaceBefore = 1;
+		else if (W_DomIsHTML(node, "img")) {
+			/* an image not drawn yet: its text alternative */
+			const char *alt = W_DomAttributeValue(node, "alt");
+
+			if (alt)
+				addText(&g->inl, alt, strlen(alt), style, box);
+		} else
+			buildChildren(g, node, style, box);
+		/* the box may have been cut by a block since: close the part open now */
+		addEdge(&g->inl, g->open[g->depth - 1], 0);
+		g->depth--;
+		return;
+	}
+	{
+		W_CSSBox *child;
+
+		if (pseudoText) {
+			child = newBox(node, style);
+			child->formattingRoot = establishesContext(style, d);
+			{
+				InlineBuilder b;
+
+				startInline(g->l, &b, style);
+				addText(&b, pseudoText, strlen(pseudoText), style, b.root);
+				child->inlines = finishInline(&b, 0);
+			}
+		} else
+			child = buildBlock(g->l, node, style, d);
+		if (d.kind == DisplayAtomic) {
+			child->atomic = 1;
+			addAtomic(&g->inl, child, currentOwner(g));
+		} else
+			addBlockChild(g, child);
+	}
+}
+
+static int rendersChildren(const W_DomNode *element)
+{
+	/* SVG is not drawn here yet: its text is no text of the page */
+	return element->ns != W_DomNamespaceSVG;
+}
+
+static void buildPseudo(Builder *g, const W_DomNode *element, const W_CSSStyle *style, W_CSSPseudoElement which,
+			W_CSSInlineBox *owner)
+{
+	W_CSSStyle *pseudo = styleFor(g->l, element, style, which);
+	char *text = contentText(pseudo);
+
+	if (text) {
+		buildElement(g, element, pseudo, text, owner);
+		wfree(text);
+	}
+}
+
+/*
+ * The text under an element nested deeper than any document is: into the
+ * box around it, in tree order, without recursing (a hostile file may
+ * nest hundreds of thousands of elements; the HTML parser keeps them all)
+ */
+static void flattenText(Builder *g, const W_DomNode *element, const W_CSSStyle *style)
+{
+	const W_DomNode *n = element;
+
+	for (;;) {
+		if (n->type == W_DomText) {
+			currentOwner(g);
+			addText(&g->inl, n->data, n->length, style, g->depth > 0 ? g->open[g->depth - 1] : g->inl.root);
+		}
+		if (n->first && (n->type == W_DomElement && rendersChildren(n)))
+			n = n->first;
+		else {
+			while (n != element && n->next == NULL)
+				n = n->parent;
+			if (n == element)
+				return;
+			n = n->next;
+		}
+	}
+}
+
+static void buildChildren(Builder *g, const W_DomNode *element, const W_CSSStyle *style, W_CSSInlineBox *owner)
+{
+	const W_DomNode *n;
+
+	if (!rendersChildren(element))
+		return;
+	buildPseudo(g, element, style, W_CSSPseudoBefore, owner);
+	for (n = element->first; n; n = n->next) {
+		if (n->type == W_DomText) {
+			currentOwner(g);
+			addText(&g->inl, n->data, n->length, style, g->depth > 0 ? g->open[g->depth - 1] : g->inl.root);
+		} else if (n->type == W_DomElement && g->l->depth >= MAX_BOX_DEPTH)
+			flattenText(g, n, style);
+		else if (n->type == W_DomElement) {
+			g->l->depth++;
+			buildElement(g, n, styleFor(g->l, n, style, W_CSSNoPseudoElement), NULL, owner);
+			g->l->depth--;
+		}
+	}
+	buildPseudo(g, element, style, W_CSSPseudoAfter, owner);
+}
+
+/* a block container and everything in it */
+static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style, Display d)
+{
+	Builder g;
+
+	memset(&g, 0, sizeof(g));
+	g.l = l;
+	g.container = newBox(node, style);
+	g.container->formattingRoot = establishesContext(style, d);
+	if (W_DomIsHTML(node, "img")) {
+		const char *alt = W_DomAttributeValue(node, "alt");
+
+		if (alt) {
+			startInline(l, &g.inl, style);
+			addText(&g.inl, alt, strlen(alt), style, g.inl.root);
+			g.container->inlines = finishInline(&g.inl, 0);
+		}
+		return g.container;
+	}
+	buildChildren(&g, node, style, NULL);
+	if (g.haveInline) {
+		W_CSSInline *in = finishInline(&g.inl, 0);
+
+		if (in && g.container->first) {
+			W_CSSBox *anonymous = newBox(NULL, style);
+
+			anonymous->inlines = in;
+			appendBox(g.container, anonymous);
+		} else
+			g.container->inlines = in;
+	}
+	return g.container;
+}
+
+/* ------------------------------------------------------------------ */
+/* Block layout                                                       */
+/* ------------------------------------------------------------------ */
+
+/* margins not resolved yet (8.3.1): the largest positive, the most negative */
+typedef struct {
+	double positive, negative;
+	int inherited;			/* they belong above the container being laid out: its top is not placed yet */
+} Strut;
+
+static void strutAdd(Strut *s, double margin)
+{
+	if (margin > s->positive)
+		s->positive = margin;
+	if (margin < s->negative)
+		s->negative = margin;
+}
+
+static double strutValue(const Strut *s)
+{
+	return s->positive + s->negative;
+}
+
+static double clampSize(double size, double min, double max, int hasMax)
+{
+	if (hasMax && size > max)
+		size = max;
+	if (size < min)
+		size = min;
+	return size;
+}
+
+/* the box's margins, borders and paddings; percentages of the containing block's width (8.3, 8.4) */
+static void boxEdges(W_CSSBox *box, double containingWidth)
+{
+	static const W_CSSLayoutProperty margins[4] = { W_CSSP_MarginTop, W_CSSP_MarginRight, W_CSSP_MarginBottom,
+		W_CSSP_MarginLeft };
+	static const W_CSSLayoutProperty paddings[4] = { W_CSSP_PaddingTop, W_CSSP_PaddingRight, W_CSSP_PaddingBottom,
+		W_CSSP_PaddingLeft };
+	static const W_CSSLayoutProperty widths[4] = { W_CSSP_BorderTopWidth, W_CSSP_BorderRightWidth,
+		W_CSSP_BorderBottomWidth, W_CSSP_BorderLeftWidth };
+
+	for (int i = 0; i < 4; i++) {
+		if (box->node == NULL) {
+			/* an anonymous box: none of its own */
+			box->margin[i] = box->border[i] = box->padding[i] = 0;
+			continue;
+		}
+		box->margin[i] = W_CSSLayoutLength(box->style, margins[i], containingWidth, NULL);
+		box->padding[i] = W_CSSLayoutLength(box->style, paddings[i], containingWidth, NULL);
+		/* the computed width is already 0 where the style is none or hidden */
+		box->border[i] = W_CSSLayoutLength(box->style, widths[i], 0, NULL);
+		if (box->padding[i] < 0)
+			box->padding[i] = 0;
+	}
+}
+
+static int isAuto(const W_CSSBox *box, W_CSSLayoutProperty property)
+{
+	int a;
+
+	if (box->node == NULL)
+		return 1;
+	W_CSSLayoutLength(box->style, property, 0, &a);
+	return a;
+}
+
+static int borderBoxSizing(const W_CSSBox *box)
+{
+	return box->node && identIs(box->style, W_CSSP_BoxSizing, "border-box");
+}
+
+/* a width or height property as a content size (box-sizing taken out); *isAutoOut when it is auto */
+static double contentSize(const W_CSSBox *box, W_CSSLayoutProperty property, double basis, int horizontal,
+			  int *isAutoOut, int *hasValue)
+{
+	int a;
+	double v;
+
+	if (box->node == NULL) {
+		if (isAutoOut)
+			*isAutoOut = 1;
+		if (hasValue)
+			*hasValue = 0;
+		return 0;
+	}
+	v = W_CSSLayoutLength(box->style, property, basis, &a);
+	if (isAutoOut)
+		*isAutoOut = a;
+	if (hasValue)
+		*hasValue = !a;
+	if (!a && borderBoxSizing(box)) {
+		if (horizontal)
+			v -= box->border[W_CSSLeft] + box->border[W_CSSRight] + box->padding[W_CSSLeft]
+			    + box->padding[W_CSSRight];
+		else
+			v -= box->border[W_CSSTop] + box->border[W_CSSBottom] + box->padding[W_CSSTop]
+			    + box->padding[W_CSSBottom];
+		if (v < 0)
+			v = 0;
+	}
+	return v;
+}
+
+static int rightToLeft(const W_CSSStyle *style)
+{
+	return identIs(style, W_CSSP_Direction, "rtl");
+}
+
+/* the used width and horizontal margins of a block in normal flow (10.3.3), with min and max (10.4) */
+static void blockWidth(W_CSSBox *box, double cbWidth)
+{
+	double minWidth, maxWidth, width;
+	int autoWidth, hasMax;
+
+	boxEdges(box, cbWidth);
+	width = contentSize(box, W_CSSP_Width, cbWidth, 1, &autoWidth, NULL);
+	maxWidth = contentSize(box, W_CSSP_MaxWidth, cbWidth, 1, NULL, &hasMax);
+	minWidth = contentSize(box, W_CSSP_MinWidth, cbWidth, 1, NULL, NULL);
+	for (int pass = 0; pass < 3; pass++) {
+		int autoLeft = isAuto(box, W_CSSP_MarginLeft) && box->node, autoRight = isAuto(box, W_CSSP_MarginRight)
+		    && box->node;
+		double edges = box->border[W_CSSLeft] + box->border[W_CSSRight] + box->padding[W_CSSLeft]
+		    + box->padding[W_CSSRight];
+		double left = autoLeft ? 0 : box->margin[W_CSSLeft], right = autoRight ? 0 : box->margin[W_CSSRight];
+
+		if (pass == 1) {
+			if (!(hasMax && box->width > maxWidth))
+				continue;
+			width = maxWidth, autoWidth = 0;
+		} else if (pass == 2) {
+			if (!(box->width < minWidth))
+				continue;
+			width = minWidth, autoWidth = 0;
+		}
+		if (autoWidth) {
+			width = cbWidth - left - right - edges;
+			if (width < 0)
+				width = 0;
+		} else {
+			double rest = cbWidth - width - edges;
+
+			if (autoLeft && autoRight && rest - left - right >= 0)
+				left = right = (rest) / 2;
+			else if (autoLeft)
+				left = rest - right;
+			else if (autoRight)
+				right = rest - left;
+			/* over-constrained: the end margin gives way */
+			else if (rightToLeft(box->parent ? box->parent->style : box->style))
+				left = rest - right;
+			else
+				right = rest - left;
+			if (autoLeft && autoRight && rest < 0) {
+				if (rightToLeft(box->parent ? box->parent->style : box->style))
+					left = rest, right = 0;
+				else
+					left = 0, right = rest;
+			}
+		}
+		box->width = width;
+		box->margin[W_CSSLeft] = left;
+		box->margin[W_CSSRight] = right;
+	}
+}
+
+/* the used height of a box once its content's height is known (10.6.3, 10.7); contentHeight auto's */
+static void blockHeight(W_CSSBox *box, double contentHeight, double cbHeight)
+{
+	int autoHeight, hasMax;
+	double basis = cbHeight >= 0 ? cbHeight : 0;
+	double height = contentSize(box, W_CSSP_Height, basis, 0, &autoHeight, NULL);
+	double maxHeight = contentSize(box, W_CSSP_MaxHeight, basis, 0, NULL, &hasMax);
+	double minHeight = contentSize(box, W_CSSP_MinHeight, basis, 0, NULL, NULL);
+	const W_CSSValue *v = onlyValue(W_CSSLayoutValue(box->style, W_CSSP_Height));
+
+	/* a percentage of a containing block whose height depends on its content is auto */
+	if (cbHeight < 0 && v && v->type != W_CSSDimension && v->type != W_CSSIdent && box->node)
+		autoHeight = 1;
+	if (cbHeight < 0) {
+		v = onlyValue(W_CSSLayoutValue(box->style, W_CSSP_MaxHeight));
+		if (v && v->type != W_CSSDimension)
+			hasMax = 0;
+		v = onlyValue(W_CSSLayoutValue(box->style, W_CSSP_MinHeight));
+		if (v && v->type != W_CSSDimension)
+			minHeight = 0;
+	}
+	box->height = clampSize(autoHeight ? contentHeight : height, minHeight, maxHeight, hasMax);
+}
+
+/* the height a box's own height property gives its children as a basis for percentages; -1 when it is auto */
+static double definiteHeight(const W_CSSBox *box, double cbHeight)
+{
+	int autoHeight;
+	const W_CSSValue *v;
+
+	if (box->node == NULL)
+		return -1;
+	v = onlyValue(W_CSSLayoutValue(box->style, W_CSSP_Height));
+	contentSize(box, W_CSSP_Height, cbHeight >= 0 ? cbHeight : 0, 0, &autoHeight, NULL);
+	if (autoHeight || (cbHeight < 0 && v && v->type != W_CSSDimension))
+		return -1;
+	return box->height;
+}
+
+static int isRoot(const W_CSSBox *box, const W_CSSLayout *l)
+{
+	return box == l->root;
+}
+
+static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cbHeight, double cursor, Strut *strut,
+			double *resolvedAbove);
+
+/* the box placed below the margins of strut, which are then resolved: above the parent when they are inherited */
+static void placeBox(W_CSSBox *box, double cursor, Strut *strut, double *resolvedAbove)
+{
+	double v = strutValue(strut);
+
+	if (strut->inherited) {
+		*resolvedAbove = v;
+		box->y = cursor;
+	} else
+		box->y = cursor + v;
+	memset(strut, 0, sizeof(*strut));
+}
+
+/* the children of a block container: lines or blocks; *strut the margins pending at its content top, returned with
+ * those pending at its content's end; *resolved the value of an inherited strut when content resolved it, NAN
+ * otherwise; the bottom of the content placed */
+static double layoutContent(W_CSSLayout *l, W_CSSBox *box, double cbHeight, Strut *strut, double *resolved)
+{
+	double cursor = 0;
+	double ownHeight = definiteHeight(box, cbHeight);
+
+	*resolved = NAN;
+	if (box->inlines) {
+		double v = strutValue(strut);
+
+		W_CSSLayoutInline(l, box, strut->inherited ? 0 : v);
+		if (box->inlines->lineCount > 0) {
+			const W_CSSLine *last = &box->inlines->lines[box->inlines->lineCount - 1];
+
+			if (strut->inherited)
+				*resolved = v;
+			memset(strut, 0, sizeof(*strut));
+			cursor = last->top + last->height;
+		}
+		return cursor;
+	}
+	for (W_CSSBox *child = box->first; child; child = child->next) {
+		double childResolved = NAN;
+		int wasInherited = strut->inherited;
+
+		layoutBlock(l, child, box->width, ownHeight, cursor, strut, &childResolved);
+		if (!isnan(childResolved) && wasInherited && isnan(*resolved))
+			*resolved = childResolved;
+		cursor = child->y + child->border[W_CSSTop] + child->padding[W_CSSTop] + child->height
+			    + child->padding[W_CSSBottom] + child->border[W_CSSBottom];
+	}
+	return cursor;
+}
+
+/*
+ * A block-level box in normal flow: its width, its children, its height.
+ * cursor is where in the parent's content box the margins in *strut
+ * (which take the box's own top margin here) begin; *strut is returned
+ * with the margins pending after the box. When the strut is inherited
+ * (it belongs to boxes above the parent, whose top is not placed yet)
+ * and the box resolves it, *resolvedAbove gets its value and the box
+ * sits at cursor: the margins went above the parent.
+ */
+static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cbHeight, double cursor, Strut *strut,
+			double *resolvedAbove)
+{
+	int topSeparated, bottomSeparated, autoHeight;
+	double content, contentResolved;
+	Strut inner;
+
+	blockWidth(box, cbWidth);
+	box->x = box->margin[W_CSSLeft];
+	strutAdd(strut, box->margin[W_CSSTop]);
+	W_CSSLayoutLength(box->style, W_CSSP_Height, 0, &autoHeight);
+	if (box->node == NULL)
+		autoHeight = 1;
+	topSeparated = box->border[W_CSSTop] > 0 || box->padding[W_CSSTop] > 0 || box->formattingRoot || isRoot(box, l);
+	bottomSeparated = box->border[W_CSSBottom] > 0 || box->padding[W_CSSBottom] > 0 || box->formattingRoot
+	    || isRoot(box, l) || !autoHeight;
+	if (topSeparated) {
+		placeBox(box, cursor, strut, resolvedAbove);
+		memset(&inner, 0, sizeof(inner));
+	} else {
+		inner = *strut;
+		inner.inherited = 1;
+	}
+	/* the height first as its own property gives it: a basis for the children's percentages */
+	blockHeight(box, 0, cbHeight);
+	content = layoutContent(l, box, cbHeight, &inner, &contentResolved);
+	if (!topSeparated) {
+		if (!isnan(contentResolved)) {
+			/* the first content resolved the margins above it: they are above this box too */
+			Strut resolved = *strut;
+
+			resolved.positive = contentResolved, resolved.negative = 0;
+			placeBox(box, cursor, &resolved, resolvedAbove);
+			if (strut->inherited)
+				*resolvedAbove = contentResolved;
+			memset(strut, 0, sizeof(*strut));
+		} else {
+			blockHeight(box, 0, cbHeight);
+			if (!bottomSeparated && box->height == 0) {
+				/* empty: every margin collapses through it (8.3.1), and goes on */
+				int inherited = strut->inherited;
+
+				*strut = inner;
+				strut->inherited = inherited;
+				strutAdd(strut, box->margin[W_CSSBottom]);
+				box->y = cursor;
+				return;
+			}
+			/* nothing inside, but a height or a bottom edge: the margins go above the box */
+			{
+				Strut above = inner;
+
+				above.inherited = strut->inherited;
+				placeBox(box, cursor, &above, resolvedAbove);
+			}
+			memset(strut, 0, sizeof(*strut));
+			memset(&inner, 0, sizeof(inner));
+		}
+	}
+	if (bottomSeparated) {
+		/* the last child's margin stays inside */
+		content += strutValue(&inner);
+		memset(&inner, 0, sizeof(inner));
+	}
+	blockHeight(box, content, cbHeight);
+	if (box->height > content)
+		/* a min-height made room: the margins below no longer meet the children's */
+		memset(&inner, 0, sizeof(inner));
+	*strut = inner;
+	strut->inherited = 0;
+	strutAdd(strut, box->margin[W_CSSBottom]);
+}
+
+/* ------------------------------------------------------------------ */
+/* Atomic inlines and intrinsic widths                                */
+/* ------------------------------------------------------------------ */
+
+static void edgesWidth(W_CSSBox *box, double *edges)
+{
+	*edges = box->border[W_CSSLeft] + box->border[W_CSSRight] + box->padding[W_CSSLeft] + box->padding[W_CSSRight];
+}
+
+void W_CSSIntrinsicWidths(W_CSSLayout *l, W_CSSBox *box, double *min, double *max)
+{
+	double edges, width;
+	int autoWidth;
+
+	boxEdges(box, 0);
+	edgesWidth(box, &edges);
+	edges += (isAuto(box, W_CSSP_MarginLeft) ? 0 : box->margin[W_CSSLeft])
+	    + (isAuto(box, W_CSSP_MarginRight) ? 0 : box->margin[W_CSSRight]);
+	width = contentSize(box, W_CSSP_Width, 0, 1, &autoWidth, NULL);
+	if (!autoWidth && onlyValue(W_CSSLayoutValue(box->style, W_CSSP_Width))->type == W_CSSDimension) {
+		*min = *max = width + edges;
+		return;
+	}
+	*min = *max = 0;
+	if (box->inlines)
+		W_CSSInlineIntrinsicWidths(l, box, min, max);
+	for (W_CSSBox *child = box->first; child; child = child->next) {
+		double cmin, cmax;
+
+		W_CSSIntrinsicWidths(l, child, &cmin, &cmax);
+		if (cmin > *min)
+			*min = cmin;
+		if (cmax > *max)
+			*max = cmax;
+	}
+	*min += edges;
+	*max += edges;
+}
+
+/* an atomic inline's width by shrink-to-fit (10.3.9), then its content and height (10.6.6) */
+void W_CSSLayoutAtomic(W_CSSLayout *l, W_CSSBox *box, double available, double containingWidth)
+{
+	double edges, width, minWidth, maxWidth, content, resolved;
+	int autoWidth, hasMax;
+	Strut inner;
+
+	boxEdges(box, containingWidth);
+	for (int i = W_CSSRight; i <= W_CSSLeft; i += 2)
+		if (isAuto(box, i == W_CSSRight ? W_CSSP_MarginRight : W_CSSP_MarginLeft))
+			box->margin[i] = 0;
+	for (int i = W_CSSTop; i <= W_CSSBottom; i += 2)
+		if (isAuto(box, i == W_CSSTop ? W_CSSP_MarginTop : W_CSSP_MarginBottom))
+			box->margin[i] = 0;
+	edgesWidth(box, &edges);
+	width = contentSize(box, W_CSSP_Width, containingWidth, 1, &autoWidth, NULL);
+	if (autoWidth) {
+		double preferredMin, preferred;
+
+		W_CSSIntrinsicWidths(l, box, &preferredMin, &preferred);
+		available -= box->margin[W_CSSLeft] + box->margin[W_CSSRight];
+		width = fmin(fmax(preferredMin, available), preferred) - edges - box->margin[W_CSSLeft]
+		    - box->margin[W_CSSRight];
+		if (width < 0)
+			width = 0;
+	}
+	maxWidth = contentSize(box, W_CSSP_MaxWidth, containingWidth, 1, NULL, &hasMax);
+	minWidth = contentSize(box, W_CSSP_MinWidth, containingWidth, 1, NULL, NULL);
+	box->width = clampSize(width, minWidth, maxWidth, hasMax);
+	memset(&inner, 0, sizeof(inner));
+	box->height = 0;
+	blockHeight(box, 0, -1);
+	content = layoutContent(l, box, -1, &inner, &resolved);
+	content += strutValue(&inner);
+	blockHeight(box, content, -1);
+	/* its baseline: its last line box's, the bottom margin edge when it has none or clips (10.8.1) */
+	{
+		const char *x = W_CSSLayoutIdent(box->style, W_CSSP_OverflowX);
+		const W_CSSBox *b = box;
+		double offset = box->margin[W_CSSTop] + box->border[W_CSSTop] + box->padding[W_CSSTop];
+		int found = 0;
+
+		while (b && !(x && strcasecmp(x, "visible") != 0)) {
+			if (b->inlines && b->inlines->lineCount > 0) {
+				const W_CSSLine *last = &b->inlines->lines[b->inlines->lineCount - 1];
+
+				box->baseline = offset + last->top + last->baseline;
+				found = 1;
+				break;
+			}
+			if (!b->last)
+				break;
+			/* down into the last child that has lines */
+			{
+				const W_CSSBox *c = b->last;
+
+				offset += c->y + c->border[W_CSSTop] + c->padding[W_CSSTop];
+				b = c;
+			}
+		}
+		if (!found)
+			box->baseline = box->margin[W_CSSTop] + box->border[W_CSSTop] + box->padding[W_CSSTop]
+			    + box->height + box->padding[W_CSSBottom] + box->border[W_CSSBottom] + box->margin[W_CSSBottom];
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* The layout                                                         */
+/* ------------------------------------------------------------------ */
+
+static const W_DomNode *rootElement(const W_DomNode *document)
+{
+	for (const W_DomNode *n = document->first; n; n = n->next)
+		if (n->type == W_DomElement)
+			return n;
+	return NULL;
+}
+
+static int hasBackground(const W_CSSLayout *l, const W_CSSBox *box)
+{
+	double rgba[4];
+
+	return box && box->node && W_CSSLayoutColor(l, box->style, W_CSSP_BackgroundColor, rgba) && rgba[3] > 0;
+}
+
+W_CSSLayout *W_CSSLayoutDocument(W_CSSCascade *cascade, const W_DomNode *document, const W_CSSLayoutOptions *options)
+{
+	W_CSSLayout *l = wmalloc(sizeof(W_CSSLayout));
+	const W_DomNode *rootNode = rootElement(document);
+
+	memset(l, 0, sizeof(*l));
+	l->cascade = cascade;
+	l->options = *options;
+	l->width = options->viewportWidth;
+	l->height = options->viewportHeight;
+	if (rootNode) {
+		W_CSSStyle *style = styleFor(l, rootNode, NULL, W_CSSNoPseudoElement);
+		Display d = displayOf(style);
+
+		if (d.kind != DisplayNone) {
+			Strut strut;
+			double resolved = NAN;
+
+			/* the root is always a block container (Display 3, 2.7) */
+			d.kind = DisplayBlock;
+			l->root = buildBlock(l, rootNode, style, d);
+			memset(&strut, 0, sizeof(strut));
+			layoutBlock(l, l->root, options->viewportWidth, options->viewportHeight, 0, &strut, &resolved);
+			{
+				const W_CSSBox *r = l->root;
+				double bottom = r->y + r->border[W_CSSTop] + r->padding[W_CSSTop] + r->height
+				    + r->padding[W_CSSBottom] + r->border[W_CSSBottom] + strutValue(&strut);
+				double right = r->x + r->border[W_CSSLeft] + r->padding[W_CSSLeft] + r->width
+				    + r->padding[W_CSSRight] + r->border[W_CSSRight] + r->margin[W_CSSRight];
+
+				if (bottom > l->height)
+					l->height = bottom;
+				if (right > l->width)
+					l->width = right;
+			}
+			/* the canvas takes the root's background, or the body's when the root has none (Backgrounds 3, 2.11.2) */
+			l->canvas = l->root;
+			if (!hasBackground(l, l->root) && W_DomIsHTML(rootNode, "html"))
+				for (W_CSSBox *c = l->root->first; c; c = c->next)
+					if (c->node && W_DomIsHTML(c->node, "body")) {
+						l->canvas = c;
+						break;
+					}
+		}
+	}
+	return l;
+}
+
+void W_FreeCSSLayout(W_CSSLayout *l)
+{
+	if (l == NULL)
+		return;
+	freeBox(l->root);
+	for (int i = 0; i < l->inlineBoxCount; i++)
+		wfree(l->inlineBoxes[i]);
+	wfree(l->inlineBoxes);
+	for (int i = l->styleCount - 1; i >= 0; i--)
+		W_FreeCSSStyle(l->styles[i]);
+	wfree(l->styles);
+	wfree(l);
+}
+
+void W_CSSLayoutSize(const W_CSSLayout *l, double *width, double *height)
+{
+	*width = l->width;
+	*height = l->height;
+}
+
+/* the box of an element, and the offset of its parent's content box from the canvas */
+static const W_CSSBox *findBox(const W_CSSBox *box, const W_DomNode *element, double x, double y, double *ox,
+			       double *oy)
+{
+	for (; box; box = box->next) {
+		double cx = x + box->x + box->border[W_CSSLeft] + box->padding[W_CSSLeft];
+		double cy = y + box->y + box->border[W_CSSTop] + box->padding[W_CSSTop];
+		const W_CSSBox *found;
+
+		if (box->node == element) {
+			*ox = x;
+			*oy = y;
+			return box;
+		}
+		if ((found = findBox(box->first, element, cx, cy, ox, oy)) != NULL)
+			return found;
+		/* the atomic inlines on its lines: each placed in its content box */
+		for (int i = 0; box->inlines && i < box->inlines->atomicCount; i++) {
+			const W_CSSBox *atomic = box->inlines->atomics[i];
+
+			if (atomic->node == element) {
+				*ox = cx;
+				*oy = cy;
+				return atomic;
+			}
+			if ((found = findBox(atomic->first, element, cx + atomic->x + atomic->border[W_CSSLeft]
+					     + atomic->padding[W_CSSLeft], cy + atomic->y + atomic->border[W_CSSTop]
+					     + atomic->padding[W_CSSTop], ox, oy)) != NULL)
+				return found;
+		}
+	}
+	return NULL;
+}
+
+int W_CSSLayoutBorderBox(const W_CSSLayout *l, const W_DomNode *element, W_CSSRect *rect)
+{
+	double x, y;
+	const W_CSSBox *box = findBox(l->root, element, 0, 0, &x, &y);
+
+	if (box == NULL)
+		return 0;
+	rect->x = x + box->x;
+	rect->y = y + box->y;
+	rect->width = box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width + box->padding[W_CSSRight]
+	    + box->border[W_CSSRight];
+	rect->height = box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height + box->padding[W_CSSBottom]
+	    + box->border[W_CSSBottom];
+	return 1;
+}
+
+int W_CSSLayoutLineCount(const W_CSSLayout *l, const W_DomNode *element)
+{
+	double x, y;
+	const W_CSSBox *box = findBox(l->root, element, 0, 0, &x, &y);
+
+	return box && box->inlines ? box->inlines->lineCount : 0;
+}
+
+int W_CSSLayoutLine(const W_CSSLayout *l, const W_DomNode *element, int line, W_CSSRect *rect)
+{
+	double x, y;
+	const W_CSSBox *box = findBox(l->root, element, 0, 0, &x, &y);
+	const W_CSSLine *ln;
+
+	if (box == NULL || box->inlines == NULL || line < 0 || line >= box->inlines->lineCount)
+		return 0;
+	ln = &box->inlines->lines[line];
+	rect->x = x + box->x + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + ln->left;
+	rect->y = y + box->y + box->border[W_CSSTop] + box->padding[W_CSSTop] + ln->top;
+	rect->width = ln->width;
+	rect->height = ln->height;
+	return 1;
+}

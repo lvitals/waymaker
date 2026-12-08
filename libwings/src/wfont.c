@@ -240,6 +240,12 @@ static const char *defaultSans(void)
 	return c ? c : W_PreferredSystemFamily(families);
 }
 
+/* the installed family a generic one stands for: the system's monospace family, or its interface family */
+const char *W_SystemFamilyForGeneric(Bool mono)
+{
+	return mono ? defaultMonospace() : defaultSans();
+}
+
 /* the generic names: the system's families when installed, the built-in faces otherwise
  * ("FreeSans", "FreeMono" always the built-in ones) */
 static Bool isGenericName(const char *name)

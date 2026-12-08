@@ -58,6 +58,22 @@ int W_FontFileBuiltinEncoding(W_FontFile *font, unsigned glyphs[W_ENCODING_CODES
 /* the glyph of a CID in a CID-keyed CFF font (by its charset); in other fonts the glyph numbered cid */
 unsigned W_FontFileGlyphForCID(W_FontFile *font, unsigned cid);
 
+/*
+ * What text is set with besides the outlines, in font units, 0 where the
+ * font does not say: the line gap of hhea, the subscript and superscript
+ * offsets, the strikeout, the x-height and the cap height of OS/2, the
+ * underline of post (its position below the baseline negative).
+ */
+typedef struct {
+	int lineGap;
+	int subscriptOffset, superscriptOffset;
+	int strikeoutSize, strikeoutPosition;
+	int xHeight, capHeight;
+	int underlinePosition, underlineThickness;
+} W_FontTypography;
+
+void W_FontFileTypography(W_FontFile *font, W_FontTypography *typography);
+
 /* Color bitmap glyphs (CBLC/CBDT, as in Noto Color Emoji): metrics in pixels
  * of the strike, which has `ppem` pixels per em. */
 typedef struct {

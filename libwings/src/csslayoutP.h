@@ -1,0 +1,225 @@
+/*
+ * csslayoutP.h -- the boxes of a styled document, laid out and painted
+ * (private; csslayout.c, cssinline.c, csspaint.c, cssfont.c)
+ *
+ * The box tree of CSS Display 3 built from the elements and their styles
+ * (csscascade.c): block containers, the inline content of each, anonymous
+ * block boxes around inline runs that sit among blocks, a block inside an
+ * inline splitting it. Laid out at a given width by the visual formatting
+ * model of CSS 2.1 (9, 10), with the sizing of CSS Box Sizing 3: block
+ * widths and margins, heights from content, margins collapsing (8.3.1),
+ * min and max sizes; inline formatting contexts (CSS Inline 3, Text 3):
+ * white space processed, lines broken where UAX #14 lets them
+ * (linebreak.c), inline boxes and atomic inlines (inline-block) on line
+ * boxes, aligned vertically and by text-align. Painted through a
+ * document device in the order of CSS 2.1, appendix E: backgrounds and
+ * borders, then text and its decorations.
+ *
+ * Lengths are CSS pixels, y down, from the top left of the initial
+ * containing block. Not here yet: floats, positioning, tables, lists'
+ * markers, replaced elements, the bidirectional reordering of lines,
+ * OpenType shaping (each character is its glyph).
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#ifndef WINGS_CSSLAYOUTP_H
+#define WINGS_CSSLAYOUTP_H
+
+#include "csscascadeP.h"
+#include "csscolorP.h"
+#include "documentP.h"
+
+typedef struct W_CSSLayout W_CSSLayout;
+
+typedef struct {
+	/*
+	 * The font that sets a character in a style (its computed font
+	 * properties): the face, and the glyph in *glyph. NULL when no face
+	 * has it (the character is then not drawn and takes no room). The
+	 * face outlives the layout.
+	 */
+	W_DocFont *(*font)(void *data, const W_CSSStyle *style, unsigned cp, unsigned *glyph);
+	void *data;
+	double viewportWidth, viewportHeight;	/* the initial containing block, in px */
+	/* the system colors and light-dark() when painting; NULL: none (a system color is then not drawn) */
+	const W_CSSColorContext *colors;
+} W_CSSLayoutOptions;
+
+/* the document's root element laid out with the cascade's styles; options as above */
+W_CSSLayout *W_CSSLayoutDocument(W_CSSCascade *cascade, const W_DomNode *document, const W_CSSLayoutOptions *options);
+void W_FreeCSSLayout(W_CSSLayout *layout);
+
+/* how far the content reaches: the root's margin box, the viewport at least */
+void W_CSSLayoutSize(const W_CSSLayout *layout, double *width, double *height);
+
+/* the layout painted through device; cssToPage takes CSS pixels to the page */
+void W_CSSPaintLayout(const W_CSSLayout *layout, W_DocDevice *device, W_Matrix cssToPage);
+
+typedef struct {
+	double x, y, width, height;
+} W_CSSRect;
+
+/* the border box of the first box an element generates; 0 when it generates none */
+int W_CSSLayoutBorderBox(const W_CSSLayout *layout, const W_DomNode *element, W_CSSRect *box);
+/* the line boxes of the block container an element generates: how many, and the rect of one */
+int W_CSSLayoutLineCount(const W_CSSLayout *layout, const W_DomNode *element);
+int W_CSSLayoutLine(const W_CSSLayout *layout, const W_DomNode *element, int line, W_CSSRect *rect);
+
+/* ---- Installed fonts (cssfont.c) ---- */
+
+typedef struct W_CSSFonts W_CSSFonts;
+
+/* the installed fonts by CSS Fonts 4 matching: font-family (the generic families the system's), weight, style */
+W_CSSFonts *W_NewCSSFonts(void);
+void W_FreeCSSFonts(W_CSSFonts *fonts);
+/* W_CSSLayoutOptions.font, data a W_CSSFonts */
+W_DocFont *W_CSSFontFor(void *fonts, const W_CSSStyle *style, unsigned cp, unsigned *glyph);
+/* W_CSSCascadeOptions.fontMetrics, data a W_CSSFonts: the first available font's ex, cap, ch, ic, normal line height */
+int W_CSSFontMetrics(void *fonts, const W_CSSStyle *style, double metrics[5]);
+
+/* ---- Inside: what the layout keeps, for painting (csslayout.c, cssinline.c, csspaint.c) ---- */
+
+enum { W_CSSTop, W_CSSRight, W_CSSBottom, W_CSSLeft };
+
+typedef struct W_CSSBox W_CSSBox;
+typedef struct W_CSSInline W_CSSInline;
+
+/* an inline box (an element's, or the root inline box of a block container) */
+typedef struct W_CSSInlineBox {
+	const W_DomNode *node;
+	const W_CSSStyle *style;
+	struct W_CSSInlineBox *parent;
+	double margin[4], border[4], padding[4];	/* only the left and right ones take room in a line */
+	/* a block inside it cut it: the part before has no end edge, the part after no start edge */
+	int noStart, noEnd;
+} W_CSSInlineBox;
+
+/* a run of glyphs of one font and one inline box on a line */
+typedef struct {
+	W_CSSInlineBox *box;
+	W_DocFont *font;
+	double x, baseline;		/* the pen at its start, in the container's content box */
+	double fontSize;
+	int start, count;		/* its characters in the container's text */
+	double justify;			/* what text-align: justify adds after each of its word separators */
+} W_CSSGlyphRun;
+
+/* the part of an inline box on a line: what its background and borders cover */
+typedef struct {
+	W_CSSInlineBox *box;
+	double x0, x1;			/* its border box, left and right */
+	double top, bottom;		/* its content area */
+	double baseline;
+	int first, last;		/* its left edge is on this line, its right edge */
+} W_CSSInlineFragment;
+
+typedef struct {
+	double top, height, baseline;	/* in the container's content box (its baseline from its top) */
+	double left, width;		/* what it holds */
+	int firstRun, runCount;		/* into W_CSSInline.runs */
+	int firstFragment, fragmentCount;
+} W_CSSLine;
+
+/* what white space processing (Text 3, 4.1) made of a character */
+#define W_CSS_CHAR_COLLAPSIBLE 1	/* a space that collapses: removed at the start and the end of a line */
+#define W_CSS_CHAR_HANGS 2		/* a preserved space that wraps: hangs at the end of a line */
+#define W_CSS_CHAR_TAB 4		/* a preserved tab: to the next tab stop */
+#define W_CSS_CHAR_FORCED 8		/* a preserved segment break or <br>: the line ends after it, drawn as nothing */
+
+struct W_CSSInline {
+	unsigned *text;			/* the characters after white space processing */
+	unsigned char *flags;		/* W_CSS_CHAR_* of each */
+	unsigned *glyphs;
+	W_DocFont **fonts;
+	double *advances;		/* px, letter- and word-spacing in */
+	W_CSSInlineBox **owner;		/* the innermost inline box of each character */
+	int length;
+	W_CSSInlineBox **boxes;		/* every inline box, the root first */
+	int boxCount;
+	W_CSSBox **atomics;		/* each U+FFFC of the text, in order: an inline-block */
+	int atomicCount;
+	W_CSSLine *lines;
+	int lineCount;
+	W_CSSGlyphRun *runs;
+	int runCount, runCapacity;
+	W_CSSInlineFragment *fragments;
+	int fragmentCount, fragmentCapacity;
+	/* where inline boxes open and close: at each position (length + 1), the boxes that open there, then close */
+	struct W_CSSEdge *edges;
+	int edgeCount, edgeCapacity;
+};
+
+typedef struct W_CSSEdge {
+	int position;			/* before this character */
+	int open;			/* the box opens (its left edge), else closes */
+	W_CSSInlineBox *box;
+} W_CSSEdge;
+
+struct W_CSSBox {
+	const W_DomNode *node;		/* NULL: anonymous */
+	const W_CSSStyle *style;	/* an anonymous box's: its parent's, read only for what is inherited */
+	W_CSSBox *parent, *first, *last, *next;
+	int atomic;			/* an inline-level block container (inline-block): sits on a line */
+	int formattingRoot;		/* establishes a block formatting context */
+	double x, y;			/* the border box, in the parent's content box (an atomic one: on its line) */
+	double width, height;		/* the content box */
+	double margin[4], border[4], padding[4];
+	W_CSSInline *inlines;		/* the inline content of a block container whose children are inline; NULL none */
+	double baseline;		/* an atomic inline's, from its margin box top */
+};
+
+struct W_CSSLayout {
+	W_CSSCascade *cascade;
+	W_CSSLayoutOptions options;
+	W_CSSBox *root;			/* the root element's box; NULL when display: none */
+	W_CSSBox *canvas;		/* the box whose background paints the canvas (the root's or the body's), or NULL */
+	W_CSSStyle **styles;		/* every style computed, freed with the layout (a style refers to its parent's) */
+	int styleCount, styleCapacity;
+	W_CSSInlineBox **inlineBoxes;	/* every inline box, freed with the layout */
+	int inlineBoxCount, inlineBoxCapacity;
+	int depth;			/* while the boxes are built: how deep the element is */
+	double width, height;
+};
+
+/* the inline formatting context of a container: its lines laid out at its content width, the first at top (cssinline.c) */
+void W_CSSLayoutInline(W_CSSLayout *layout, W_CSSBox *container, double top);
+void W_CSSFreeInline(W_CSSInline *inlines);
+/* an atomic inline laid out at the width it would take (csslayout.c), available the room it has */
+void W_CSSLayoutAtomic(W_CSSLayout *layout, W_CSSBox *box, double available, double containingWidth);
+/* the widths an atomic inline's content takes: unbreakable (min) and on one line (max) */
+void W_CSSIntrinsicWidths(W_CSSLayout *layout, W_CSSBox *box, double *min, double *max);
+void W_CSSInlineIntrinsicWidths(W_CSSLayout *layout, W_CSSBox *container, double *min, double *max);
+
+/* ---- Reading computed values (csslayout.c) ---- */
+
+/* the properties the layout reads, by index */
+typedef enum {
+	W_CSSP_Display, W_CSSP_MarginTop, W_CSSP_MarginRight, W_CSSP_MarginBottom, W_CSSP_MarginLeft,
+	W_CSSP_PaddingTop, W_CSSP_PaddingRight, W_CSSP_PaddingBottom, W_CSSP_PaddingLeft,
+	W_CSSP_BorderTopWidth, W_CSSP_BorderRightWidth, W_CSSP_BorderBottomWidth, W_CSSP_BorderLeftWidth,
+	W_CSSP_BorderTopStyle, W_CSSP_BorderRightStyle, W_CSSP_BorderBottomStyle, W_CSSP_BorderLeftStyle,
+	W_CSSP_BorderTopColor, W_CSSP_BorderRightColor, W_CSSP_BorderBottomColor, W_CSSP_BorderLeftColor,
+	W_CSSP_Width, W_CSSP_Height, W_CSSP_MinWidth, W_CSSP_MaxWidth, W_CSSP_MinHeight, W_CSSP_MaxHeight,
+	W_CSSP_BoxSizing, W_CSSP_Color, W_CSSP_BackgroundColor, W_CSSP_BackgroundClip, W_CSSP_FontSize,
+	W_CSSP_LineHeight, W_CSSP_AlignmentBaseline, W_CSSP_BaselineShift, W_CSSP_WhiteSpaceCollapse,
+	W_CSSP_TextWrapMode, W_CSSP_TextAlignAll, W_CSSP_TextAlignLast, W_CSSP_TextIndent, W_CSSP_LetterSpacing,
+	W_CSSP_WordSpacing, W_CSSP_TabSize, W_CSSP_TextTransform, W_CSSP_WordBreak, W_CSSP_LineBreak,
+	W_CSSP_OverflowWrap, W_CSSP_Direction, W_CSSP_Visibility, W_CSSP_Opacity, W_CSSP_OverflowX,
+	W_CSSP_OverflowY, W_CSSP_TextDecorationLine, W_CSSP_TextDecorationColor, W_CSSP_TextDecorationStyle,
+	W_CSSP_TextDecorationThickness, W_CSSP_TextUnderlineOffset, W_CSSP_Content, W_CSSP_Float,
+	W_CSSP_Position, W_CSSP_FontFamily, W_CSSP_FontWeight, W_CSSP_FontStyle,
+	W_CSSP_Count
+} W_CSSLayoutProperty;
+
+const W_CSSValueList *W_CSSLayoutValue(const W_CSSStyle *style, W_CSSLayoutProperty property);
+/* the one ident a value is; NULL when it is not one */
+const char *W_CSSLayoutIdent(const W_CSSStyle *style, W_CSSLayoutProperty property);
+/* a <length-percentage> in px, percentages of basis; 0 and *isAuto when it is "auto" (or another keyword) */
+double W_CSSLayoutLength(const W_CSSStyle *style, W_CSSLayoutProperty property, double basis, int *isAuto);
+/* the font size in px */
+double W_CSSLayoutFontSize(const W_CSSStyle *style);
+/* a color property in sRGB (rgba from 0 to 1); 0 when it cannot be drawn */
+int W_CSSLayoutColor(const W_CSSLayout *layout, const W_CSSStyle *style, W_CSSLayoutProperty property,
+		     double rgba[4]);
+
+#endif

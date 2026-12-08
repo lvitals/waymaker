@@ -264,7 +264,25 @@ struct W_CSSCascade {
 	int html;			/* the rendering of HTML: its hints and rules in prose (W_CSSCascadeAddHTMLStyle) */
 	int quirks;			/* ... of a document in quirks mode */
 	int order;
+	/* the match context of the elements of a tree (its document's mode and language: a walk of the whole tree),
+	 * made once for its root */
+	const W_DomNode *contextRoot;
+	W_CSSMatchContext treeContext;
 };
+
+/* what matching knows of the tree an element is in, made once for each tree */
+static void treeMatchContext(W_CSSCascade *c, const W_DomNode *element, W_CSSMatchContext *context)
+{
+	const W_DomNode *root = element;
+
+	while (root->parent)
+		root = root->parent;
+	if (c->contextRoot != root) {
+		W_InitCSSMatchContext(&c->treeContext, element);
+		c->contextRoot = root;
+	}
+	*context = c->treeContext;
+}
 
 typedef struct {
 	char *name;
@@ -1423,6 +1441,8 @@ static int mediaApplies(W_CSSCascade *c, const W_DomNode *element)
 
 void W_CSSCascadeAddDocument(W_CSSCascade *c, const W_DomNode *document, const char *base)
 {
+	/* the document may have changed since its match context was made */
+	c->contextRoot = NULL;
 	for (const W_DomNode *n = document; n;) {
 		if (n->type == W_DomElement && W_DomIsHTML(n, "style") && mediaApplies(c, n)) {
 			const char *type = W_DomAttributeValue(n, "type");
@@ -2951,6 +2971,227 @@ typedef struct {
 	unsigned pseudos;
 } Mode;
 
+/* ------------------------------------------------------------------ */
+/* Logical properties (CSS Logical 1, 4)                              */
+/* ------------------------------------------------------------------ */
+
+/*
+ * A flow-relative property and the physical one it stands for share one
+ * value: the cascade treats them as one property, the last declared
+ * winning. Which physical property a logical one is depends on the
+ * element's writing-mode and direction (Writing Modes 4, 6.4): its
+ * block-start, block-end, inline-start and inline-end sides, inline size
+ * a width or a height. The names map by their parts: "margin-block-start"
+ * to "margin-top", "inset-inline-end" to "right", "max-inline-size" to
+ * "max-width", "border-start-end-radius" to "border-top-right-radius",
+ * "overflow-inline" to "overflow-x".
+ */
+
+enum { FLOW_MODES = 4, FLOW_DIRECTIONS = 2 };
+#define PROPERTY_NAME_MAX 64		/* longer than the name of any property */
+static const char physicalSides[4][8] = { "top", "right", "bottom", "left" };
+enum { SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM, SIDE_LEFT };
+
+typedef struct {
+	int blockStart, blockEnd, inlineStart, inlineEnd;
+	int vertical;			/* the inline axis is vertical */
+} FlowSides;
+
+/* horizontal-tb, vertical-rl (and sideways-rl), vertical-lr, sideways-lr; rtl the direction */
+static FlowSides flowSides(int mode, int rtl)
+{
+	FlowSides s;
+
+	switch (mode) {
+	case 1:
+		s.blockStart = SIDE_RIGHT, s.blockEnd = SIDE_LEFT, s.vertical = 1;
+		s.inlineStart = rtl ? SIDE_BOTTOM : SIDE_TOP;
+		break;
+	case 2:
+		s.blockStart = SIDE_LEFT, s.blockEnd = SIDE_RIGHT, s.vertical = 1;
+		s.inlineStart = rtl ? SIDE_BOTTOM : SIDE_TOP;
+		break;
+	case 3:
+		s.blockStart = SIDE_LEFT, s.blockEnd = SIDE_RIGHT, s.vertical = 1;
+		s.inlineStart = rtl ? SIDE_TOP : SIDE_BOTTOM;
+		break;
+	default:
+		s.blockStart = SIDE_TOP, s.blockEnd = SIDE_BOTTOM, s.vertical = 0;
+		s.inlineStart = rtl ? SIDE_RIGHT : SIDE_LEFT;
+		break;
+	}
+	s.inlineEnd = (s.inlineStart + 2) % 4;
+	return s;
+}
+
+/* text with what of it starts at at (length n) replaced by with, into out (size bytes); 0 when it does not fit */
+static int replacePart(const char *text, const char *at, size_t n, const char *with, char *out, size_t size)
+{
+	size_t before = (size_t)(at - text);
+
+	if (strlen(text) - n + strlen(with) + 1 > size)
+		return 0;
+	memcpy(out, text, before);
+	strcpy(out + before, with);
+	strcat(out, at + n);
+	return 1;
+}
+
+/* the part of a name between dashes (or at its ends) that is word, NULL none */
+static const char *namePart(const char *name, const char *word)
+{
+	size_t n = strlen(word);
+
+	for (const char *p = strstr(name, word); p; p = strstr(p + 1, word))
+		if ((p == name || p[-1] == '-') && (p[n] == 0 || p[n] == '-'))
+			return p;
+	return NULL;
+}
+
+/* the physical property a logical one stands for in a writing mode, -1 when it is not a logical one */
+static int physicalProperty(int property, const FlowSides *s)
+{
+	static const char *const flowParts[4] = { "block-start", "block-end", "inline-start", "inline-end" };
+	static const char *const corners[4] = { "start-start", "start-end", "end-start", "end-end" };
+	const char *name = W_CSSDefinitionStrings + W_CSSProperties[property].name, *at;
+	char out[PROPERTY_NAME_MAX], corner[16];
+
+	for (int i = 0; i < 4; i++) {
+		int side = i == 0 ? s->blockStart : i == 1 ? s->blockEnd : i == 2 ? s->inlineStart : s->inlineEnd;
+
+		if ((at = namePart(name, flowParts[i])) == NULL)
+			continue;
+		/* inset-block-start: the physical one is the side's own name */
+		if (at == name + strlen("inset-") && strncmp(name, "inset-", strlen("inset-")) == 0 && at[strlen(flowParts[i])] == 0)
+			return W_CSSPropertyIndex(physicalSides[side]);
+		return replacePart(name, at, strlen(flowParts[i]), physicalSides[side], out, sizeof(out))
+		    ? W_CSSPropertyIndex(out) : -1;
+	}
+	for (int i = 0; i < 4; i++) {
+		int block = i < 2 ? s->blockStart : s->blockEnd, inline_ = i % 2 == 0 ? s->inlineStart : s->inlineEnd;
+		int vertical = block == SIDE_TOP || block == SIDE_BOTTOM ? block : inline_;
+		int horizontal = block == SIDE_TOP || block == SIDE_BOTTOM ? inline_ : block;
+
+		if ((at = namePart(name, corners[i])) == NULL || strstr(name, "radius") == NULL)
+			continue;
+		snprintf(corner, sizeof(corner), "%s-%s", physicalSides[vertical], physicalSides[horizontal]);
+		return replacePart(name, at, strlen(corners[i]), corner, out, sizeof(out)) ? W_CSSPropertyIndex(out) : -1;
+	}
+	if ((at = namePart(name, "inline-size")) != NULL || (at = namePart(name, "block-size")) != NULL) {
+		int inlineSize = strncmp(at, "inline", strlen("inline")) == 0;
+
+		return replacePart(name, at, strlen(inlineSize ? "inline-size" : "block-size"),
+				   inlineSize != s->vertical ? "width" : "height", out, sizeof(out)) ? W_CSSPropertyIndex(out) : -1;
+	}
+	/* overflow-inline, overscroll-behavior-block: an axis, x or y */
+	{
+		size_t n = strlen(name);
+		int inlineAxis = n > strlen("-inline") && strcmp(name + n - strlen("-inline"), "-inline") == 0;
+		int blockAxis = n > strlen("-block") && strcmp(name + n - strlen("-block"), "-block") == 0;
+
+		if (inlineAxis || blockAxis) {
+			at = name + n - strlen(inlineAxis ? "inline" : "block");
+			return replacePart(name, at, strlen(at), inlineAxis != s->vertical ? "x" : "y", out, sizeof(out))
+			    ? W_CSSPropertyIndex(out) : -1;
+		}
+	}
+	return -1;
+}
+
+/* the physical property of each longhand in each writing mode and direction, made when first asked */
+static int *physicalOf[FLOW_MODES * FLOW_DIRECTIONS];
+
+static int physicalFor(int property, int mode, int rtl)
+{
+	int **table = &physicalOf[mode * FLOW_DIRECTIONS + rtl];
+
+	if (*table == NULL) {
+		FlowSides s = flowSides(mode, rtl);
+
+		*table = wmalloc(sizeof(int) * (size_t)W_CSSPropertyCount);
+		for (int p = 0; p < W_CSSPropertyCount; p++) {
+			int q = W_CSSIsShorthand(p) || W_CSSProperties[p].aliasOf ? -1 : physicalProperty(p, &s);
+
+			(*table)[p] = q >= 0 && q != p && !W_CSSIsShorthand(q) ? q : -1;
+		}
+	}
+	return (*table)[property];
+}
+
+/* a writing mode by its keyword: horizontal-tb 0, vertical-rl and sideways-rl 1, vertical-lr 2, sideways-lr 3 */
+static int flowMode(const char *keyword)
+{
+	if (keyword == NULL)
+		return 0;
+	if (sameName(keyword, "vertical-rl") || sameName(keyword, "sideways-rl"))
+		return 1;
+	if (sameName(keyword, "vertical-lr"))
+		return 2;
+	if (sameName(keyword, "sideways-lr"))
+		return 3;
+	return 0;
+}
+
+/* a flow property's keyword for the element: the one the cascade gives, else the parent's (both are inherited) */
+static const char *flowKeyword(const Entries *e, const Candidates *c, const W_CSSStyle *parent, int property)
+{
+	int win = property >= 0 ? winner(e, c) : -1;
+
+	if (win >= 0 && !e->items[win].d->pending) {
+		const W_CSSValueList *v = &e->items[win].d->value;
+		Keyword k = wideKeyword(v);
+
+		if (k == KeywordNone)
+			return identOf(v);
+		if (k == KeywordInitial)
+			return NULL;
+	}
+	return parent && property >= 0 ? identOf(W_CSSStyleValue(parent, property)) : NULL;
+}
+
+/* two lists of entries from the highest, made one, still from the highest */
+static void mergeCandidates(Candidates *a, const Candidates *b)
+{
+	Candidates merged;
+	int i = 0, j = 0;
+
+	memset(&merged, 0, sizeof(merged));
+	while (i < a->count || j < b->count)
+		addCandidate(&merged, j >= b->count || (i < a->count && a->entries[i] > b->entries[j]) ? a->entries[i++]
+			     : b->entries[j++]);
+	wfree(a->entries);
+	*a = merged;
+}
+
+/* each logical property and its physical one given the same entries (Logical 1, 4) */
+static void groupLogical(const Entries *e, Candidates *byProperty, const W_CSSStyle *parent)
+{
+	static int writingMode = -2, direction = -2;
+	const char *mode, *dir;
+	int m, rtl;
+
+	if (writingMode == -2) {
+		writingMode = W_CSSPropertyIndex("writing-mode");
+		direction = W_CSSPropertyIndex("direction");
+	}
+	mode = flowKeyword(e, writingMode >= 0 ? &byProperty[writingMode] : NULL, parent, writingMode);
+	dir = flowKeyword(e, direction >= 0 ? &byProperty[direction] : NULL, parent, direction);
+	m = flowMode(mode);
+	rtl = dir && sameName(dir, "rtl");
+	for (int p = 0; p < W_CSSPropertyCount; p++) {
+		int q = physicalFor(p, m, rtl);
+
+		if (q < 0 || (byProperty[p].count == 0 && byProperty[q].count == 0))
+			continue;
+		mergeCandidates(&byProperty[q], &byProperty[p]);
+		wfree(byProperty[p].entries);
+		byProperty[p].entries = NULL;
+		byProperty[p].count = byProperty[p].capacity = 0;
+		for (int i = 0; i < byProperty[q].count; i++)
+			addCandidate(&byProperty[p], byProperty[q].entries[i]);
+	}
+}
+
 static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CSSStyle *parent,
 			   W_CSSPseudoElement pseudo, const Mode *mode)
 {
@@ -2972,7 +3213,7 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 	if (mode->isPage) {
 		matchPage(c, &entries, mode->page, mode->pseudos, mode->margin);
 	} else {
-		W_InitCSSMatchContext(&context, element);
+		treeMatchContext(c, element, &context);
 		if (c->options.state) {
 			context.scope = c->options.state->scope;
 			context.target = c->options.state->target;
@@ -3028,6 +3269,7 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 			addCandidate(&byCustom[k], i);
 		}
 	}
+	groupLogical(&entries, byProperty, parent);
 
 	w.c = c;
 	w.style = style;

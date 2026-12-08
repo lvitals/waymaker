@@ -295,6 +295,9 @@ A layout engine of its own. dillo is the reference for its architecture:
    order for those who use them; the rules found by the id, classes and
    tag of the element through an index; sorted by origin and importance,
    the style attribute, layers, specificity, scope proximity and order; `revert` and `revert-layer` rolled back;
+   a logical property and the physical one it stands for by the
+   element's `writing-mode` and `direction` one property, the last
+   declared winning (CSS Logical 1, 4);
    inherited and initial values by defaulting; custom properties worked
    out first, their cycles invalid, then `var()`, `env()` and `attr()`
    substituted and the values checked again), and the computed values
@@ -333,8 +336,27 @@ A layout engine of its own. dillo is the reference for its architecture:
    pictographs of each code point in `src/linebreakdata.c`, made by
    `tools/genlinebreak` from the Unicode Character Database; tailored by
    `line-break` and `word-break` as CSS Text 3 says; measured by the
-   database's `LineBreakTest.txt` in `tests/data/unicode`).
-4. **Output**: the boxes drawn through the device, scrolled as one (a
+   database's `LineBreakTest.txt` in `tests/data/unicode`). The boxes
+   (`src/csslayout.c`): the box tree of Display 3, anonymous block boxes
+   around inline content among blocks, a block inside an inline box
+   cutting it, `::before` and `::after` of string content, elements
+   nested deeper than any document their text in the box around (no
+   recursion however deep a hostile file goes); the widths, margins and
+   heights of CSS 2.1 (10.3.3, 10.4, 10.6.3, 10.7) with `box-sizing`,
+   margins collapsing (8.3.1) carried as a strut until content resolves
+   it. The lines (`src/cssinline.c`): white space processed (Text 3, 4),
+   each character its glyph in the font its style chooses, lines broken
+   greedily, inline boxes and `inline-block` on line boxes aligned by
+   `vertical-align` (`alignment-baseline`, `baseline-shift`) with each
+   box's half-leading, `text-align`, `text-align-last`, `text-indent`,
+   justification at word separators. The fonts (`src/cssfont.c`): the
+   families of `font-family` among the installed ones, the generic ones
+   the system's monospace and interface families, the nearest weight
+   and style, then the system's fallback for a character no family has.
+4. **Output**: the boxes drawn through the device (`src/csspaint.c`) in
+   the order of CSS 2.1, appendix E: the canvas's background (the root's
+   or the body's), backgrounds and borders (every border style), text
+   and its decorations, `opacity` as a group; scrolled as one (a
    browser) or paginated (book readers).
 
 EPUB, FB2, MOBI, Plucker, CHM and Markdown become HTML/XHTML and go

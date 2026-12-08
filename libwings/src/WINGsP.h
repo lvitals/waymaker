@@ -808,6 +808,8 @@ W_Glyph *W_RasterizePath(const unsigned char *path, int unitsPerEm, unsigned adv
 struct W_FontFile *W_FindSystemFont(const char *family, int style, char **realFamily, Bool *mono);
 const char *W_PreferredSystemFamily(const char *const *families);
 struct W_FontFile *W_FallbackFont(unsigned codepoint, Bool mono, unsigned *glyph);
+/* the installed family of the system's monospace font (mono) or interface font; NULL: none installed (wfont.c) */
+const char *W_SystemFamilyForGeneric(Bool mono);
 void W_ResetFallbackFonts(void);	/* another language: its families first again */
 WMArray *W_SystemFontFamilies(void);
 Bool W_SystemFamilyHasStyle(const char *family, int style);

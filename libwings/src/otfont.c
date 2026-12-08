@@ -76,6 +76,8 @@ struct W_FontFile {
 
 	unsigned unitsPerEm, numGlyphs, numHMetrics;
 	int ascender, descender, fixedPitch;
+	size_t os2, os2Len;	/* 0: none */
+	int lineGap;		/* hhea's */
 	size_t hmtx, cmapSub;	/* chosen cmap subtable */
 	int cmapFormat;
 	size_t cmap, post, postLen;	/* 0: none */
@@ -1545,6 +1547,7 @@ static Bool openSfnt(W_FontFile *f, int faceIndex, Bool embedded)
 	f->cmap = findTable(&f->b, dir, "cmap", NULL);
 	f->hmtx = findTable(&f->b, dir, "hmtx", NULL);
 	f->post = findTable(&f->b, dir, "post", &f->postLen);
+	f->os2 = findTable(&f->b, dir, "OS/2", &f->os2Len);
 	if (!head || !maxp || (!embedded && (!hhea || !f->cmap || !f->hmtx)))
 		return False;
 	f->unitsPerEm = u16(&f->b, head + 18);
@@ -1552,6 +1555,7 @@ static Bool openSfnt(W_FontFile *f, int faceIndex, Bool embedded)
 	if (hhea) {
 		f->ascender = s16(&f->b, hhea + 4);
 		f->descender = s16(&f->b, hhea + 6);
+		f->lineGap = s16(&f->b, hhea + 8);
 		f->numHMetrics = u16(&f->b, hhea + 34);
 	}
 	if (f->numHMetrics == 0)
@@ -2059,4 +2063,41 @@ int W_ReadFontFileInfo(const char *path, W_FontFileInfo *info, int max)
 done:
 	fclose(fp);
 	return count;
+}
+
+/* the offsets of the OS/2 table (OpenType 1.9) and of 'post' this reads, and the length of the versions that have them */
+#define OS2_SUBSCRIPT_Y_OFFSET 16
+#define OS2_SUPERSCRIPT_Y_OFFSET 24
+#define OS2_STRIKEOUT_SIZE 26
+#define OS2_STRIKEOUT_POSITION 28
+#define OS2_X_HEIGHT 86
+#define OS2_CAP_HEIGHT 88
+#define OS2_VERSION_0_LENGTH 78
+#define OS2_VERSION_2_LENGTH 96
+#define OS2_X_HEIGHT_VERSION 2
+#define POST_UNDERLINE_POSITION 8
+#define POST_UNDERLINE_THICKNESS 10
+#define POST_HEADER_LENGTH 32
+
+void W_FontFileTypography(W_FontFile *f, W_FontTypography *t)
+{
+	const Bytes *b = &f->b;
+
+	memset(t, 0, sizeof(*t));
+	t->lineGap = f->lineGap;
+	if (f->os2 && f->os2Len >= OS2_VERSION_0_LENGTH) {
+		/* the subscript is lowered by its offset, a positive number */
+		t->subscriptOffset = s16(b, f->os2 + OS2_SUBSCRIPT_Y_OFFSET);
+		t->superscriptOffset = s16(b, f->os2 + OS2_SUPERSCRIPT_Y_OFFSET);
+		t->strikeoutSize = s16(b, f->os2 + OS2_STRIKEOUT_SIZE);
+		t->strikeoutPosition = s16(b, f->os2 + OS2_STRIKEOUT_POSITION);
+		if (u16(b, f->os2) >= OS2_X_HEIGHT_VERSION && f->os2Len >= OS2_VERSION_2_LENGTH) {
+			t->xHeight = s16(b, f->os2 + OS2_X_HEIGHT);
+			t->capHeight = s16(b, f->os2 + OS2_CAP_HEIGHT);
+		}
+	}
+	if (f->post && f->postLen >= POST_HEADER_LENGTH) {
+		t->underlinePosition = s16(b, f->post + POST_UNDERLINE_POSITION);
+		t->underlineThickness = s16(b, f->post + POST_UNDERLINE_THICKNESS);
+	}
 }
