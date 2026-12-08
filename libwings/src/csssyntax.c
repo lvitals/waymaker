@@ -16,6 +16,7 @@
 #include <limits.h>
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #define END_OF_INPUT 0x110000u		/* the EOF code point of 4.2: one past the greatest code point */
@@ -1643,4 +1644,305 @@ int W_ParseCSSAnPlusB(const W_CSSValueList *values, long *a, long *b)
 		wfree(text);
 	}
 	return ok && readerNext(&r) == NULL;
+}
+
+/* ------------------------------------------------------------------ */
+/* Serialization (9)                                                  */
+/* ------------------------------------------------------------------ */
+
+static void textAddASCII(Text *t, const char *s)
+{
+	while (*s)
+		textAdd(t, (unsigned char)*s++);
+}
+
+static void textAddEscape(Text *t, unsigned c)
+{
+	char hex[16];
+
+	snprintf(hex, sizeof(hex), "\\%x ", c);
+	textAddASCII(t, hex);
+}
+
+/* an ident's name (or a hash's, a dimension's unit) escaped where it would not read back the same (CSSOM 2.1);
+ * start: it begins the token (a hash's name or a unit does not) */
+static void textAddName(Text *t, const char *name, int start)
+{
+	size_t length = strlen(name), i = 0;
+	int index = 0;
+	unsigned first = 0;
+
+	while (i < length) {
+		unsigned c = nextUTF8((const unsigned char *)name, length, &i);
+
+		if (index == 0)
+			first = c;
+		if (c == 0)
+			textAdd(t, 0xFFFD);
+		else if ((c >= 0x1 && c <= 0x1F) || c == 0x7F)
+			textAddEscape(t, c);
+		else if (start && ((index == 0 && isDigit(c)) || (index == 1 && isDigit(c) && first == '-')))
+			textAddEscape(t, c);
+		else if (start && index == 0 && c == '-' && i == length)
+			textAddASCII(t, "\\-");
+		else if (isIdent(c))
+			textAdd(t, c);
+		else {
+			textAdd(t, '\\');
+			textAdd(t, c);
+		}
+		index++;
+	}
+}
+
+/* a dimension's unit: escaped too where it would read as the number's exponent ("1e3" is a number) */
+static void textAddUnit(Text *t, const char *unit)
+{
+	if ((unit[0] == 'e' || unit[0] == 'E')
+	    && (isDigit((unsigned char)unit[1])
+		|| ((unit[1] == '-' || unit[1] == '+') && isDigit((unsigned char)unit[2])))) {
+		textAddEscape(t, (unsigned char)unit[0]);
+		textAddName(t, unit + 1, 0);
+		return;
+	}
+	textAddName(t, unit, 1);
+}
+
+static void textAddQuoted(Text *t, const char *s)
+{
+	size_t length = strlen(s), i = 0;
+
+	textAdd(t, '"');
+	while (i < length) {
+		unsigned c = nextUTF8((const unsigned char *)s, length, &i);
+
+		if (c == 0)
+			textAdd(t, 0xFFFD);
+		else if ((c >= 0x1 && c <= 0x1F) || c == 0x7F)
+			textAddEscape(t, c);
+		else if (c == '"' || c == '\\') {
+			textAdd(t, '\\');
+			textAdd(t, c);
+		} else
+			textAdd(t, c);
+	}
+	textAdd(t, '"');
+}
+
+static void textAddNumber(Text *t, const W_CSSValue *v)
+{
+	char number[48];
+
+	if (v->representation) {
+		textAddASCII(t, v->representation);
+		return;
+	}
+	snprintf(number, sizeof(number), "%.6g", v->number);
+	textAddASCII(t, number);
+}
+
+/* what a token starts and ends as, for the comments of the table of 9 */
+typedef enum {
+	EdgeOther,
+	EdgeIdent,		/* an ident */
+	EdgeFunction,		/* a function or a url */
+	EdgeNumber,
+	EdgePercentage,
+	EdgeDimension,
+	EdgeAtKeyword,
+	EdgeHash,
+	EdgeUnicodeRange,
+	EdgeCDC,
+	EdgeOpenParen,
+	EdgeDelim
+} Edge;
+
+static Edge edgeOf(const W_CSSValue *v)
+{
+	switch (v->type) {
+	case W_CSSIdent:
+		return EdgeIdent;
+	case W_CSSFunction:
+	case W_CSSFunctionToken:
+	case W_CSSURL:
+	case W_CSSBadURL:
+		return EdgeFunction;
+	case W_CSSNumber:
+		return EdgeNumber;
+	case W_CSSPercentage:
+		return EdgePercentage;
+	case W_CSSDimension:
+		return EdgeDimension;
+	case W_CSSAtKeyword:
+		return EdgeAtKeyword;
+	case W_CSSHash:
+		return EdgeHash;
+	case W_CSSUnicodeRange:
+		return EdgeUnicodeRange;
+	case W_CSSCDC:
+		return EdgeCDC;
+	case W_CSSOpenParen:
+		return EdgeOpenParen;
+	case W_CSSBlock:
+		return v->bracket == W_CSSOpenParen ? EdgeOpenParen : EdgeOther;
+	case W_CSSDelim:
+		return EdgeDelim;
+	default:
+		return EdgeOther;
+	}
+}
+
+/* the two tokens, written one after the other, would read as other tokens: a comment goes between (9) */
+static int needsComment(const W_CSSValue *a, const W_CSSValue *b)
+{
+	Edge x = edgeOf(a), y = edgeOf(b);
+	unsigned da = x == EdgeDelim ? a->delim : 0, db = y == EdgeDelim ? b->delim : 0;
+	int identish = y == EdgeIdent || y == EdgeFunction;
+	int numeric = y == EdgeNumber || y == EdgePercentage || y == EdgeDimension;
+
+	switch (x) {
+	case EdgeIdent:
+		return identish || db == '-' || numeric || y == EdgeCDC || y == EdgeOpenParen;
+	case EdgeAtKeyword:
+	case EdgeHash:
+	case EdgeDimension:
+		return identish || db == '-' || numeric || y == EdgeCDC;
+	case EdgeNumber:
+		return identish || numeric || db == '%';
+	case EdgeUnicodeRange:
+		return identish || numeric || db == '?';
+	case EdgeDelim:
+		if (da == '#' || da == '-')
+			return identish || numeric || (da == '#' && db == '-');
+		if (da == '@')
+			return identish || db == '-';
+		if (da == '.' || da == '+')
+			return numeric;
+		if (da == '/')
+			return db == '*';
+		return 0;
+	default:
+		return 0;
+	}
+}
+
+static void writeValues(Text *t, const W_CSSValueList *values);
+
+static void writeValue(Text *t, const W_CSSValue *v)
+{
+	char buffer[48];
+
+	switch (v->type) {
+	case W_CSSIdent:
+		textAddName(t, v->text, 1);
+		break;
+	case W_CSSFunction:
+		textAddName(t, v->text, 1);
+		textAdd(t, '(');
+		writeValues(t, &v->values);
+		textAdd(t, ')');
+		break;
+	case W_CSSFunctionToken:
+		textAddName(t, v->text, 1);
+		textAdd(t, '(');
+		break;
+	case W_CSSAtKeyword:
+		textAdd(t, '@');
+		textAddName(t, v->text, 1);
+		break;
+	case W_CSSHash:
+		textAdd(t, '#');
+		textAddName(t, v->text, v->hashID);
+		break;
+	case W_CSSString:
+		textAddQuoted(t, v->text);
+		break;
+	case W_CSSURL:
+		textAddASCII(t, "url(");
+		textAddQuoted(t, v->text);
+		textAdd(t, ')');
+		break;
+	case W_CSSDelim:
+		textAdd(t, v->delim);
+		break;
+	case W_CSSNumber:
+		textAddNumber(t, v);
+		break;
+	case W_CSSPercentage:
+		textAddNumber(t, v);
+		textAdd(t, '%');
+		break;
+	case W_CSSDimension:
+		textAddNumber(t, v);
+		textAddUnit(t, v->text);
+		break;
+	case W_CSSUnicodeRange:
+		if (v->rangeStart == v->rangeEnd)
+			snprintf(buffer, sizeof(buffer), "U+%X", v->rangeStart);
+		else
+			snprintf(buffer, sizeof(buffer), "U+%X-%X", v->rangeStart, v->rangeEnd);
+		textAddASCII(t, buffer);
+		break;
+	case W_CSSWhitespace:
+		textAdd(t, ' ');
+		break;
+	case W_CSSCDO:
+		textAddASCII(t, "<!--");
+		break;
+	case W_CSSCDC:
+		textAddASCII(t, "-->");
+		break;
+	case W_CSSColon:
+		textAdd(t, ':');
+		break;
+	case W_CSSSemicolon:
+		textAdd(t, ';');
+		break;
+	case W_CSSComma:
+		textAdd(t, ',');
+		break;
+	case W_CSSOpenSquare:
+		textAdd(t, '[');
+		break;
+	case W_CSSCloseSquare:
+		textAdd(t, ']');
+		break;
+	case W_CSSOpenParen:
+		textAdd(t, '(');
+		break;
+	case W_CSSCloseParen:
+		textAdd(t, ')');
+		break;
+	case W_CSSOpenCurly:
+		textAdd(t, '{');
+		break;
+	case W_CSSCloseCurly:
+		textAdd(t, '}');
+		break;
+	case W_CSSBlock:
+		textAdd(t, v->bracket == W_CSSOpenParen ? '(' : v->bracket == W_CSSOpenSquare ? '[' : '{');
+		writeValues(t, &v->values);
+		textAdd(t, v->bracket == W_CSSOpenParen ? ')' : v->bracket == W_CSSOpenSquare ? ']' : '}');
+		break;
+	default:
+		/* a bad string or url, the end of the file: nothing that reads back */
+		break;
+	}
+}
+
+static void writeValues(Text *t, const W_CSSValueList *values)
+{
+	for (int i = 0; i < values->count; i++) {
+		if (i > 0 && needsComment(&values->items[i - 1], &values->items[i]))
+			textAddASCII(t, "/**/");
+		writeValue(t, &values->items[i]);
+	}
+}
+
+char *W_CSSValuesText(const W_CSSValueList *values)
+{
+	Text t = { 0 };
+
+	writeValues(&t, values);
+	return textTake(&t);
 }

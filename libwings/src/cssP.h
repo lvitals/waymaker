@@ -215,6 +215,13 @@ void W_ParseCSSComponentValues(const W_CSSSource *source, W_CSSValueList *values
 /* the value of a unicode-range descriptor (5.5.11): the text from start to end read again, "U+..." as unicode-range
  * tokens, into component values appended to values */
 void W_ParseCSSUnicodeRangeValue(const W_CSSSource *source, size_t start, size_t end, W_CSSValueList *values);
+/*
+ * values written back as text that reads back as the same values (9):
+ * a comment between two tokens that would otherwise run together, idents
+ * and strings escaped where they must be, numbers as written; a new
+ * string (wfree)
+ */
+char *W_CSSValuesText(const W_CSSValueList *values);
 /* the component values between the commas at the top (5.4.10): *groups a new array (wfree) of *count lists */
 void W_ParseCSSCommaSeparated(const W_CSSSource *source, W_CSSValueList **groups, int *count);
 

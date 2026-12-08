@@ -53,4 +53,31 @@ int W_CSSDescriptorValueValid(const char *atRule, const char *descriptor, const 
 /* values against a grammar written in the value definition syntax ("<length> | auto") */
 int W_CSSValueMatchesSyntax(const char *syntax, const W_CSSValueList *value);
 
+
+/* ---- Properties and their shorthands ---- */
+
+/* the index of a property in W_CSSProperties (a legacy alias: of the property it is one of), -1 when there is none */
+int W_CSSPropertyIndex(const char *name);
+int W_CSSIsShorthand(int property);
+/* the longhands a shorthand sets, down to those that are no shorthand (a longhand: itself); the count put in out */
+int W_CSSLonghands(int property, int *out, int max);
+
+typedef struct {
+	int property;
+	W_CSSValueList value;
+} W_CSSLonghandValue;
+
+/*
+ * A valid value of a shorthand as the values of its longhands: each part
+ * of the value to the longhand its grammar names there, or to the one
+ * whose grammar takes it; the sides of a box ({1,4}) by the rule of CSS
+ * 2.1 8.3; lists of layers (background, transition) layer by layer; a
+ * longhand left out "initial", a CSS-wide keyword to them all. 0 when the
+ * value is not one; *longhands a new array (W_FreeCSSLonghandValues).
+ * What a specification says of a shorthand in prose alone (flex: none is
+ * 0 0 auto) is not known.
+ */
+int W_CSSExpandShorthand(int property, const W_CSSValueList *value, W_CSSLonghandValue **longhands, int *count);
+void W_FreeCSSLonghandValues(W_CSSLonghandValue *longhands, int count);
+
 #endif

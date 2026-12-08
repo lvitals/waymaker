@@ -272,8 +272,23 @@ A layout engine of its own. dillo is the reference for its architecture:
    with `var()` or another substitution function, and custom properties
    kept; a matching too long or too deep refused, against hostile files;
    measured by the `-valid` and `-invalid` parsing files of
-   web-platform-tests in `tests/data/wpt-css-parsing`), the cascade and
-   inheritance, giving each node its computed style. The engine covers
+   web-platform-tests in `tests/data/wpt-css-parsing`; shorthands set as
+   their longhands, each part of the value to the longhand the grammar
+   names there or whose grammar takes it, the sides of a box by the rule
+   of CSS 2.1, layered shorthands layer by layer), media queries and
+   `@supports` (`src/cssmedia.c`: Media Queries 4 and the features of
+   Level 5, three-valued, against an environment the caller describes;
+   a declaration supported when it is valid), and the cascade
+   (`src/csscascade.c`: Cascade 5 over the user agent, user and author
+   style sheets, with `@import` through the caller's loader, `@media`,
+   `@supports`, `@layer`, `@namespace`, `@property`, nested rules and the
+   style attribute; sorted by origin and importance, the style attribute,
+   layers, specificity and order; `revert` and `revert-layer` rolled back;
+   inherited and initial values by defaulting; custom properties worked
+   out first, their cycles invalid, then `var()`, `env()` and `attr()`
+   substituted and the values checked again), giving each element the
+   values its properties start from; computing them (absolute lengths,
+   colors) comes with the layout. The engine covers
    **CSS1**, **CSS 2.1** (and its revision 2.2: generated content,
    positioning, tables, paged media) and the **CSS3** modules (Selectors
    3/4, Values and Units, Color, Backgrounds and Borders, Fonts, Text,

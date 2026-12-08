@@ -1380,9 +1380,53 @@ struct Matcher {
 	long *steps;
 	int depth;
 	const Node *root;	/* the property's grammar */
+	struct Captures *captures;	/* where the nodes asked for matched; NULL: not asked */
 };
 
 static int match(Matcher *m, const Node *n, int pos, const Cont *k);
+
+/* a span of the values a node matched */
+typedef struct {
+	const Node *node;
+	int start, end;
+} Span;
+
+struct Captures {
+	const Node **nodes;	/* the nodes whose spans are wanted */
+	int nodeCount;
+	Span *spans;		/* of the way that matched, in the order they ended */
+	int count, capacity;
+};
+
+static int isCaptureNode(const struct Captures *c, const Node *n)
+{
+	for (int i = 0; i < c->nodeCount; i++)
+		if (c->nodes[i] == n)
+			return 1;
+	return 0;
+}
+
+static int callCont(Matcher *m, int pos, const Cont *k);
+
+/* the node matched from self->a to pos: kept while the rest matches */
+static int captureEnd(Matcher *m, int pos, const Cont *self)
+{
+	struct Captures *c = m->captures;
+	int count = c->count;
+
+	if (c->count == c->capacity) {
+		c->capacity = c->capacity ? c->capacity * 2 : 16;
+		c->spans = wrealloc(c->spans, sizeof(Span) * (size_t)c->capacity);
+	}
+	c->spans[c->count].node = self->node;
+	c->spans[c->count].start = self->a;
+	c->spans[c->count].end = pos;
+	c->count++;
+	if (callCont(m, pos, self->next))
+		return 1;
+	c->count = count;
+	return 0;
+}
 
 static int callCont(Matcher *m, int pos, const Cont *k)
 {
@@ -1416,6 +1460,7 @@ static int matchWhole(Matcher *outer, const Node *n, const W_CSSValueList *value
 	m.steps = outer->steps;
 	m.depth = outer->depth;
 	m.root = outer->root;
+	m.captures = NULL;
 	r = n ? match(&m, n, 0, &end) : v.count == 0;
 	wfree(v.items);
 	return r;
@@ -1642,9 +1687,16 @@ static int matchOnce(Matcher *m, const Node *n, int pos, const Cont *k)
 static int match(Matcher *m, const Node *n, int pos, const Cont *k)
 {
 	int r;
+	Cont captured;
 
 	if (m->depth > MAX_DEPTH)
 		return 0;
+	if (m->captures && isCaptureNode(m->captures, n)) {
+		Cont c = { captureEnd, k, n, pos, 0, 0, 0 };
+
+		captured = c;
+		k = &captured;
+	}
 	m->depth++;
 	if (n->min != 1 || n->max != 1 || n->hash) {
 		r = matchRepeat(m, n, 0, pos, k);
@@ -1678,6 +1730,7 @@ static int matchesNode(const Node *n, const W_CSSValueList *value)
 	m.count = v.count;
 	m.steps = &steps;
 	m.depth = 0;
+	m.captures = NULL;
 	m.root = n;
 	r = v.count > 0 && match(&m, n, 0, &end);
 	wfree(v.items);
@@ -1742,4 +1795,456 @@ int W_CSSValueMatchesSyntax(const char *syntax, const W_CSSValueList *value)
 
 	freeNode(n);
 	return r;
+}
+
+/* ------------------------------------------------------------------ */
+/* Shorthands                                                         */
+/* ------------------------------------------------------------------ */
+
+int W_CSSPropertyIndex(const char *name)
+{
+	const W_CSSPropertyDefinition *p = W_CSSFindProperty(name, strlen(name));
+
+	if (p == NULL)
+		return -1;
+	if (p->aliasOf) {
+		const char *of = W_CSS_STRING(p->aliasOf);
+
+		p = W_CSSFindProperty(of, strlen(of));
+		if (p == NULL)
+			return -1;
+	}
+	return (int)(p - W_CSSProperties);
+}
+
+int W_CSSIsShorthand(int property)
+{
+	return W_CSSProperties[property].longhands != 0;
+}
+
+/* the properties a shorthand names (its longhands, which may be shorthands): the count put in out */
+static int longhandsOf(int property, int *out, int max)
+{
+	const char *s = W_CSS_STRING(W_CSSProperties[property].longhands);
+	int n = 0;
+
+	while (*s && n < max) {
+		size_t length = 0;
+		int index;
+
+		while (*s == ' ' || *s == ',')
+			s++;
+		while (s[length] && s[length] != ' ' && s[length] != ',')
+			length++;
+		if (length == 0)
+			break;
+		{
+			const W_CSSPropertyDefinition *p = W_CSSFindProperty(s, length);
+
+			index = p ? (int)(p - W_CSSProperties) : -1;
+		}
+		if (index >= 0 && index != property)
+			out[n++] = index;
+		s += length;
+	}
+	return n;
+}
+
+#define MAX_LONGHANDS 64
+#define MAX_SHORTHAND_DEPTH 8
+
+static int leaves(int property, int *out, int n, int max, int depth)
+{
+	int longhands[MAX_LONGHANDS], count;
+
+	if (!W_CSSIsShorthand(property) || depth > MAX_SHORTHAND_DEPTH) {
+		for (int i = 0; i < n; i++)
+			if (out[i] == property)
+				return n;
+		if (n < max)
+			out[n++] = property;
+		return n;
+	}
+	count = longhandsOf(property, longhands, MAX_LONGHANDS);
+	for (int i = 0; i < count; i++)
+		n = leaves(longhands[i], out, n, max, depth + 1);
+	return n;
+}
+
+int W_CSSLonghands(int property, int *out, int max)
+{
+	return leaves(property, out, 0, max, 0);
+}
+
+typedef struct {
+	W_CSSLonghandValue *items;
+	int count, capacity;
+} Expansion;
+
+static void addLonghand(Expansion *e, int property, W_CSSValueList *value)
+{
+	/* a longhand set twice (a shorthand's longhands that overlap): the later wins */
+	for (int i = 0; i < e->count; i++) {
+		if (e->items[i].property == property) {
+			W_FreeCSSValues(&e->items[i].value);
+			e->items[i].value = *value;
+			return;
+		}
+	}
+	if (e->count == e->capacity) {
+		e->capacity = e->capacity ? e->capacity * 2 : 16;
+		e->items = wrealloc(e->items, sizeof(W_CSSLonghandValue) * (size_t)e->capacity);
+	}
+	e->items[e->count].property = property;
+	e->items[e->count].value = *value;
+	e->count++;
+}
+
+static void appendCopy(W_CSSValueList *list, const W_CSSValue *v)
+{
+	if (list->count == list->capacity) {
+		list->capacity = list->capacity ? list->capacity * 2 : 8;
+		list->items = wrealloc(list->items, sizeof(W_CSSValue) * (size_t)list->capacity);
+	}
+	W_CopyCSSValue(&list->items[list->count++], v);
+}
+
+static void appendToken(W_CSSValueList *list, W_CSSValueType type)
+{
+	W_CSSValue v;
+
+	memset(&v, 0, sizeof(v));
+	v.type = type;
+	appendCopy(list, &v);
+}
+
+/* the values from start to end, a space between each two */
+static W_CSSValueList spanList(const W_CSSValue *const *items, int start, int end)
+{
+	W_CSSValueList list = { 0 };
+
+	for (int i = start; i < end; i++) {
+		if (i > start && items[i]->type != W_CSSComma)
+			appendToken(&list, W_CSSWhitespace);
+		appendCopy(&list, items[i]);
+	}
+	return list;
+}
+
+static int matchesItems(const Node *n, const W_CSSValue *const *items, int count, struct Captures *captures)
+{
+	long steps = 0;
+	Matcher m;
+	Cont end = { atEnd, NULL, NULL, 0, 0, 0, 0 };
+
+	if (n == NULL || count == 0)
+		return 0;
+	m.items = (const W_CSSValue **)items;
+	m.count = count;
+	m.steps = &steps;
+	m.depth = 0;
+	m.root = n;
+	m.captures = captures;
+	return match(&m, n, 0, &end);
+}
+
+static int expand(int property, const W_CSSValue *const *items, int count, Expansion *out, int depth);
+
+/* the leaves of property all set to the keyword */
+static void setLeaves(int property, const char *keyword, Expansion *out)
+{
+	int all[MAX_LONGHANDS * 4], n = W_CSSLonghands(property, all, MAX_LONGHANDS * 4);
+
+	for (int i = 0; i < n; i++) {
+		W_CSSValueList list = { 0 };
+		W_CSSValue v;
+
+		memset(&v, 0, sizeof(v));
+		v.type = W_CSSIdent;
+		v.text = (char *)keyword;
+		appendCopy(&list, &v);
+		addLonghand(out, all[i], &list);
+	}
+}
+
+/* a longhand (or a shorthand among the longhands) given the values */
+static void assign(int property, const W_CSSValue *const *items, int count, Expansion *out, int depth)
+{
+	if (W_CSSIsShorthand(property)) {
+		expand(property, items, count, out, depth + 1);
+	} else {
+		W_CSSValueList list = spanList(items, 0, count);
+
+		addLonghand(out, property, &list);
+	}
+}
+
+static int validFor(int property, const W_CSSValue *const *items, int count)
+{
+	return matchesItems(propertySyntax(&W_CSSProperties[property]), items, count, NULL);
+}
+
+/* the nodes whose spans go to the longhands: under the root, down through the groups and combinators taken once */
+static void captureNodes(const Node *n, struct Captures *c, int depth)
+{
+	int group = (n->kind == NodeSequence || n->kind == NodeOne || n->kind == NodeAll || n->kind == NodeAny)
+		    && !n->hash && !n->required && depth < 16;
+
+	if (!group) {
+		c->nodes = wrealloc(c->nodes, sizeof(Node *) * (size_t)(c->nodeCount + 1));
+		c->nodes[c->nodeCount++] = n;
+		return;
+	}
+	for (int i = 0; i < n->count; i++)
+		captureNodes(n->children[i], c, depth + 1);
+}
+
+/* per layer of a layered shorthand (background, transition...): the values of each longhand */
+typedef struct {
+	Expansion *layers;
+	int count;
+} Layers;
+
+/*
+ * The values of a shorthand given to its longhands: each span its
+ * grammar's parts matched goes to the longhand it names, else to the
+ * first longhand left whose grammar takes it; a span no longhand takes,
+ * of a type of its own, is a list of layers, each given out by that
+ * type's grammar; the longhands given nothing are "initial"
+ */
+static int expandSpans(int property, const Node *grammar, const int *longhands, int longhandCount,
+		       const W_CSSValue *const *items, int count, Expansion *out, Layers *layers, char *given, int depth)
+{
+	struct Captures c = { 0 };
+	int ok;
+
+	captureNodes(grammar, &c, 0);
+	ok = matchesItems(grammar, items, count, &c);
+	for (int s = 0; ok && s < c.count; s++) {
+		const Span *span = &c.spans[s];
+		const Node *n = span->node;
+		int done = 0;
+
+		if (span->end == span->start || n->kind == NodeLiteral)
+			continue;
+		if (n->kind == NodeProperty) {
+			int named = W_CSSPropertyIndex(n->name);
+
+			for (int i = 0; i < longhandCount && !done; i++) {
+				if (longhands[i] == named && !given[i]) {
+					assign(longhands[i], items + span->start, span->end - span->start, out, depth);
+					given[i] = done = 1;
+				}
+			}
+		}
+		for (int i = 0; i < longhandCount && !done; i++) {
+			if (!given[i] && validFor(longhands[i], items + span->start, span->end - span->start)) {
+				assign(longhands[i], items + span->start, span->end - span->start, out, depth);
+				given[i] = done = 1;
+			}
+		}
+		if (!done && n->kind == NodeType && !(layers && (n->hash || layers->count)) && depth < MAX_SHORTHAND_DEPTH * 2) {
+			/* a type that refers to others (<bg-position> is <position> | ...): its parts given out */
+			const W_CSSTypeDefinition *t = W_CSSFindType(n->name, strlen(n->name));
+			Node *typeGrammar = t ? typeSyntax(t) : NULL;
+
+			if (typeGrammar)
+				expandSpans(property, typeGrammar, longhands, longhandCount, items + span->start,
+					    span->end - span->start, out, layers, given, depth + 1);
+			done = 1;
+		}
+		if (!done && layers && n->kind == NodeType) {
+			const W_CSSTypeDefinition *t = W_CSSFindType(n->name, strlen(n->name));
+			Node *layerGrammar = t ? typeSyntax(t) : NULL;
+			int from = span->start;
+
+			for (int i = span->start; layerGrammar && i <= span->end; i++) {
+				char *layerGiven;
+
+				if (i < span->end && items[i]->type != W_CSSComma)
+					continue;
+				layers->layers = wrealloc(layers->layers, sizeof(Expansion) * (size_t)(layers->count + 1));
+				memset(&layers->layers[layers->count], 0, sizeof(Expansion));
+				layerGiven = wmalloc((size_t)longhandCount + 1);
+				for (int k = 0; k < longhandCount; k++)
+					layerGiven[k] = given[k];
+				expandSpans(property, layerGrammar, longhands, longhandCount, items + from, i - from,
+					    &layers->layers[layers->count], NULL, layerGiven, depth);
+				wfree(layerGiven);
+				layers->count++;
+				from = i + 1;
+			}
+		}
+	}
+	wfree(c.nodes);
+	wfree(c.spans);
+	return ok;
+}
+
+/* the initial value of a longhand as values, when the table's is one (not prose) */
+static int initialValue(int property, W_CSSValueList *list)
+{
+	const char *text = W_CSS_STRING(W_CSSProperties[property].initial);
+	W_CSSSource *source;
+	Values v;
+	int ok;
+
+	memset(list, 0, sizeof(*list));
+	if (*text == 0)
+		return 0;
+	source = W_NewCSSSource(text, strlen(text));
+	W_ParseCSSComponentValues(source, list);
+	W_FreeCSSSource(source);
+	stripWhitespace(list, &v);
+	ok = matchesItems(propertySyntax(&W_CSSProperties[property]), v.items, v.count, NULL);
+	wfree(v.items);
+	if (!ok)
+		W_FreeCSSValues(list);
+	return ok;
+}
+
+/* what the layers gave a longhand: one list, a layer that gave nothing its initial value */
+static void joinLayers(int property, const Layers *layers, Expansion *out)
+{
+	W_CSSValueList joined = { 0 }, initial;
+	const W_CSSValueList *last = NULL;
+	int haveInitial = initialValue(property, &initial), complete = 1, any = 0;
+
+	for (int l = 0; l < layers->count; l++) {
+		const W_CSSValueList *value = NULL;
+
+		for (int i = 0; i < layers->layers[l].count; i++)
+			if (layers->layers[l].items[i].property == property)
+				value = &layers->layers[l].items[i].value;
+		if (value) {
+			last = value;
+			any = 1;
+		} else if (haveInitial) {
+			value = &initial;
+		} else {
+			complete = 0;
+			continue;
+		}
+		if (l > 0) {
+			appendToken(&joined, W_CSSComma);
+			appendToken(&joined, W_CSSWhitespace);
+		}
+		for (int i = 0; i < value->count; i++)
+			appendCopy(&joined, &value->items[i]);
+	}
+	if (any) {
+		Values v;
+		int ok;
+
+		stripWhitespace(&joined, &v);
+		ok = complete && matchesItems(propertySyntax(&W_CSSProperties[property]), v.items, v.count, NULL);
+		wfree(v.items);
+		if (!ok) {
+			/* a longhand of one value (background-color): the last layer's */
+			W_FreeCSSValues(&joined);
+			for (int i = 0; i < last->count; i++)
+				appendCopy(&joined, &last->items[i]);
+		}
+		addLonghand(out, property, &joined);
+	} else {
+		W_FreeCSSValues(&joined);
+	}
+	if (haveInitial)
+		W_FreeCSSValues(&initial);
+}
+
+static void freeExpansion(Expansion *e)
+{
+	for (int i = 0; i < e->count; i++)
+		W_FreeCSSValues(&e->items[i].value);
+	wfree(e->items);
+	memset(e, 0, sizeof(*e));
+}
+
+static int expand(int property, const W_CSSValue *const *items, int count, Expansion *out, int depth)
+{
+	const Node *grammar = propertySyntax(&W_CSSProperties[property]);
+	int longhands[MAX_LONGHANDS], longhandCount = longhandsOf(property, longhands, MAX_LONGHANDS);
+	char given[MAX_LONGHANDS] = { 0 };
+	Layers layers = { NULL, 0 };
+	int ok;
+
+	if (depth > MAX_SHORTHAND_DEPTH || grammar == NULL || count == 0)
+		return 0;
+	if (count == 1 && isWideKeyword(items[0])) {
+		setLeaves(property, items[0]->text, out);
+		return 1;
+	}
+	/* the sides of a box, "<'margin-top'>{1,4}" (alone or one of the alternatives): one value for all, top and
+	 * bottom then the sides, ... (CSS 2.1, 8.3); two of two, "{1,2}": the second the first when left out */
+	for (int a = 0; a < (grammar->kind == NodeOne ? grammar->count : 1); a++) {
+		static const int box[4][4] = { { 0, 0, 0, 0 }, { 0, 1, 0, 1 }, { 0, 1, 2, 1 }, { 0, 1, 2, 3 } };
+		const Node *sides = grammar->kind == NodeOne ? grammar->children[a] : grammar;
+		int fits = sides->min == 1 && (sides->max == 4 || sides->max == 2) && !sides->hash
+			   && longhandCount == sides->max && count <= sides->max;
+
+		for (int i = 0; i < count && fits; i++)
+			fits = validFor(longhands[i], items + i, 1);
+		if (!fits || !matchesItems(sides, items, count, NULL))
+			continue;
+		for (int i = 0; i < longhandCount; i++) {
+			int from = sides->max == 4 ? box[count - 1][i] : (i < count ? i : 0);
+
+			assign(longhands[i], items + from, 1, out, depth);
+		}
+		return 1;
+	}
+	ok = expandSpans(
+property, grammar, longhands, longhandCount, items, count, out, &layers, given, depth);
+	if (ok) {
+		for (int i = 0; i < longhandCount; i++) {
+			int all[MAX_LONGHANDS * 4], n;
+
+			if (given[i])
+				continue;
+			n = W_CSSLonghands(longhands[i], all, MAX_LONGHANDS * 4);
+			for (int k = 0; k < n; k++) {
+				int before = out->count;
+
+				if (layers.count)
+					joinLayers(all[k], &layers, out);
+				if (out->count == before) {
+					/* left out: its initial value (Values 4, 2.2; the specifications' shorthands) */
+					Expansion one = { 0 };
+
+					setLeaves(all[k], "initial", &one);
+					for (int j = 0; j < one.count; j++)
+						addLonghand(out, one.items[j].property, &one.items[j].value);
+					wfree(one.items);
+				}
+			}
+		}
+	}
+	for (int l = 0; l < layers.count; l++)
+		freeExpansion(&layers.layers[l]);
+	wfree(layers.layers);
+	return ok;
+}
+
+int W_CSSExpandShorthand(int property, const W_CSSValueList *value, W_CSSLonghandValue **longhands, int *count)
+{
+	Expansion e = { 0 };
+	Values v;
+	int ok;
+
+	stripWhitespace(value, &v);
+	ok = W_CSSIsShorthand(property) && expand(property, v.items, v.count, &e, 0);
+	wfree(v.items);
+	if (!ok)
+		freeExpansion(&e);
+	*longhands = e.items;
+	*count = e.count;
+	return ok;
+}
+
+void W_FreeCSSLonghandValues(W_CSSLonghandValue *longhands, int count)
+{
+	for (int i = 0; i < count; i++)
+		W_FreeCSSValues(&longhands[i].value);
+	wfree(longhands);
 }

@@ -80,3 +80,4 @@ src/catalog.c
 gallery/
 tests/test_cssproperties
 tools/gencssdefinitions
+tests/test_csscascade
