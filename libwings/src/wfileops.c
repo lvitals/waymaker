@@ -749,15 +749,27 @@ const char *W_FileEmptyTrash(const char *trash)
  */
 const char *W_FileDeleteFromTrash(const char *path)
 {
-	char *trash = W_FileTrashOf(path);
 	const char *why = deleteTree(path, 0);
+
+	if (why == NULL)
+		W_FileTrashInfoGone(path);
+	return why;
+}
+
+/*
+ * A path deleted: when it was an item of a Trash, what said where it came
+ * from goes too, so that no other file manager shows it still. An item
+ * straight in TRASH/files has its own info; what is inside one does not.
+ */
+void W_FileTrashInfoGone(const char *path)
+{
+	char *trash = W_FileTrashOf(path);
 
 	if (trash) {
 		char *files = join(trash, "files");
 		size_t n = strlen(files);
 
-		/* an item straight in TRASH/files has its own info; what is inside one does not */
-		if (why == NULL && strncmp(path, files, n) == 0 && path[n] == '/' && strchr(path + n + 1, '/') == NULL) {
+		if (strncmp(path, files, n) == 0 && path[n] == '/' && strchr(path + n + 1, '/') == NULL) {
 			char *info = wstrprintf("%s/info/%s.trashinfo", trash, path + n + 1);
 
 			unlink(info);
@@ -766,7 +778,42 @@ const char *W_FileDeleteFromTrash(const char *path)
 		wfree(files);
 		wfree(trash);
 	}
-	return why;
+}
+
+/*
+ * A Trash after its items were deleted one by one (a job, which may have
+ * been cancelled or found some it could not delete): the info of items no
+ * longer there deleted, the sizes the specification lets file managers
+ * keep (TRASH/directorysizes) too. What is still there keeps its info.
+ */
+void W_FileTidyTrash(const char *trash)
+{
+	char *files = join(trash, "files"), *info = join(trash, "info"), *sizes = join(trash, "directorysizes");
+	static const char suffix[] = ".trashinfo";
+	DIR *d = opendir(info);
+	struct dirent *ent;
+
+	while (d && (ent = readdir(d)) != NULL) {
+		size_t n = strlen(ent->d_name);
+
+		if (n > sizeof(suffix) - 1 && strcmp(ent->d_name + n - (sizeof(suffix) - 1), suffix) == 0) {
+			char *item = wstrprintf("%s/%.*s", files, (int)(n - (sizeof(suffix) - 1)), ent->d_name);
+
+			if (!exists(item)) {
+				char *gone = join(info, ent->d_name);
+
+				unlink(gone);
+				wfree(gone);
+			}
+			wfree(item);
+		}
+	}
+	if (d)
+		closedir(d);
+	unlink(sizes);
+	wfree(files);
+	wfree(info);
+	wfree(sizes);
 }
 
 /* --- the Trash: where an item came from, put back there --------------------- */

@@ -1200,6 +1200,95 @@ static void countJobDone(W_FileJob *job, void *data)
 	jobsEnded++;
 }
 
+
+/*
+ * A delete as a job: a folder deleted item by item (what is in it first),
+ * so that a large one does not stop the windows; an item of a Trash takes
+ * its info with it. The Trash tidied after: the info of what is gone and
+ * directorysizes deleted, what is still there kept.
+ */
+static void testDeleteJob(void)
+{
+	char base[256], *data, *home, *dir, *p, *kept, *oldData = getenv("XDG_DATA_HOME");
+	WMArray *paths = WMCreateArrayWithDestructor(2, wfree);
+	W_FileJob *job;
+
+	snprintf(base, sizeof(base), "/tmp/wings-delete-%ld", (long)getpid());
+	mkdir(base, 0755);
+	data = wstrprintf("%s/data", base);
+	mkdir(data, 0755);
+	if (oldData)
+		oldData = wstrdup(oldData);
+	setenv("XDG_DATA_HOME", data, 1);
+
+	/* a tree of 3 folders of 200 files each, and a file beside it, both to the Trash */
+	dir = wstrprintf("%s/tree", base);
+	mkdir(dir, 0755);
+	for (int d = 0; d < 3; d++) {
+		char *sub = wstrprintf("%s/sub%d", dir, d);
+
+		mkdir(sub, 0755);
+		for (int i = 0; i < 200; i++) {
+			p = wstrprintf("%s/f%d", sub, i);
+			writeFile(p, "data");
+			wfree(p);
+		}
+		wfree(sub);
+	}
+	kept = wstrprintf("%s/kept", base);
+	writeFile(kept, "kept");
+	CHECK(W_FileTrash(dir) == NULL);
+	CHECK(W_FileTrash(kept) == NULL);
+	home = wstrprintf("%s/Trash", data);
+	p = wstrprintf("%s/directorysizes", home);
+	writeFile(p, "");
+	wfree(p);
+	p = wstrprintf("%s/info/gone.trashinfo", home);	/* the info of an item no longer there */
+	writeFile(p, "[Trash Info]\n");
+	wfree(p);
+
+	/* the tree deleted from the Trash: every file counted, its info gone with it */
+	WMAddToArray(paths, wstrprintf("%s/files/tree", home));
+	jobsEnded = 0;
+	job = W_FileJobStart(tScreen, W_JOB_DELETE, paths, NULL, "Delete", countJobDone, NULL);
+	(void)job;
+	W_FileJobsFinish();
+	CHECK(jobsEnded == 1 && W_FileJobCount() == 0);
+	p = wstrprintf("%s/files/tree", home);
+	CHECK(!isFile(p));
+	wfree(p);
+	p = wstrprintf("%s/info/tree.trashinfo", home);
+	CHECK(!isFile(p));
+	wfree(p);
+
+	/* tidied: the orphan info and the sizes go, the item still there keeps its own */
+	W_FileTidyTrash(home);
+	p = wstrprintf("%s/info/gone.trashinfo", home);
+	CHECK(!isFile(p));
+	wfree(p);
+	p = wstrprintf("%s/directorysizes", home);
+	CHECK(!isFile(p));
+	wfree(p);
+	p = wstrprintf("%s/info/kept.trashinfo", home);
+	CHECK(isFile(p));
+	wfree(p);
+	p = wstrprintf("%s/files/kept", home);
+	CHECK(isFile(p));
+	wfree(p);
+
+	W_FileDelete(base);
+	if (oldData) {
+		setenv("XDG_DATA_HOME", oldData, 1);
+		wfree(oldData);
+	} else {
+		unsetenv("XDG_DATA_HOME");
+	}
+	WMFreeArray(paths);
+	wfree(home);
+	wfree(kept);
+	wfree(dir);
+	wfree(data);
+}
 /* jobs: an item over another waits for its answer (replace: the old one to the Trash), two folders merged, for all; a command */
 static void testFileJobs(void)
 {
@@ -2343,6 +2432,7 @@ int main(void)
 	RUN(testRecent);
 	RUN(testRenameMany);
 	RUN(testFileJobs);
+	RUN(testDeleteJob);
 	RUN(testThumbnails);
 	RUN(testTabs);
 	RUN(testDevices);

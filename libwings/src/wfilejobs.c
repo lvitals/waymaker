@@ -538,11 +538,39 @@ static void renameUnder(W_FileJob *job, const char *from, const char *to)
 	}
 }
 
+/* an item of a folder being deleted: what is in a folder first, the folder at its end (IT_DIR_DONE) */
+static Bool deleteItem(W_FileJob *job, Item *it)
+{
+	Bool failed = False;
+
+	switch (it->type) {
+	case IT_DIR:
+		break;
+	case IT_DIR_DONE:
+		failed = rmdir(it->src) != 0;
+		break;
+	default:
+		failed = unlink(it->src) != 0;
+		if (!failed && it->type == IT_FILE)
+			job->doneBytes += (double)it->st.st_size;
+	}
+	/* the first error of the folder told: the folders around it can not go either */
+	if (failed && !job->sourceFailed) {
+		jobError(job, _("Can not delete %s: %s"), it->src, strerror(errno));
+		job->sourceFailed = True;
+	}
+	if (it->type != IT_DIR_DONE)
+		job->doneFiles++;
+	return True;
+}
+
 /* one step of an item (a file: a piece of it); True when the item is done */
 static Bool doItem(W_FileJob *job, Item *it)
 {
 	struct stat st;
 
+	if (job->kind == W_JOB_DELETE)
+		return deleteItem(job, it);
 	if (it->type == IT_DIR_DONE) {
 		struct timespec t[2];
 
@@ -622,6 +650,8 @@ static void sourceDone(W_FileJob *job)
 {
 	const char *src = WMGetFromArray(job->sources, job->source);
 
+	if (job->kind == W_JOB_DELETE && job->items && !job->sourceFailed)
+		W_FileTrashInfoGone(src);
 	if (job->items && !job->sourceFailed && job->topDst) {
 		if (job->kind == W_JOB_MOVE) {
 			/* copied across disks: the first one goes */
@@ -670,10 +700,23 @@ static Bool beginSource(W_FileJob *job)
 		return True;
 	}
 	if (job->kind == W_JOB_DELETE) {
-		const char *why = W_FileDelete(src);
-
-		if (why)
-			jobError(job, _("Can not delete %s: %s"), src, why);
+		/* a file at once; a folder item by item (deleteItem), so that a large one does not stop the windows */
+		if (lstat(src, &sst) != 0)
+			memset(&sst, 0, sizeof(sst));
+		if (S_ISDIR(sst.st_mode)) {
+			job->items = WMCreateArrayWithDestructor(32, freeItem);
+			addItems(job->items, src, src, 0);
+			job->item = 0;
+			job->sourceBegun = True;
+			return True;
+		}
+		if (unlink(src) != 0) {
+			jobError(job, _("Can not delete %s: %s"), src, strerror(errno));
+		} else {
+			if (S_ISREG(sst.st_mode))
+				job->doneBytes += (double)sst.st_size;
+			W_FileTrashInfoGone(src);
+		}
 		job->doneFiles++;
 		job->source++;
 		return True;
@@ -1159,8 +1202,8 @@ W_FileJob *W_FileJobStart(WMScreen *scr, int kind, WMArray *paths, const char *d
 	WM_ITERATE_ARRAY(paths, path, iter)
 		WMAddToArray(job->sources, wstrdup(path));
 	job->dest = dest ? wstrdup(dest) : NULL;
-	/* the Trash and a delete: as many steps as items (a folder deleted whole) */
-	if (kind == W_JOB_TRASH || kind == W_JOB_DELETE) {
+	/* the Trash: as many steps as items (a folder goes whole); a delete counts what is in the folders first */
+	if (kind == W_JOB_TRASH) {
 		job->phase = PHASE_RUN;
 		job->totalFiles = (long)WMGetArrayItemCount(paths);
 	}

@@ -2365,6 +2365,20 @@ static int listIconSize(WMFilePanel *panel)
 
 static WMFilePanel *livePanel(WMFilePanel *panel);
 
+/* every Trash: the info of items no longer there deleted (W_FileTidyTrash) */
+static void tidyTrashes(void)
+{
+	WMArray *all = W_FileTrashes();
+	WMArrayIterator iter;
+	char *trash;
+
+	if (all == NULL)
+		return;
+	WM_ITERATE_ARRAY(all, trash, iter)
+		W_FileTidyTrash(trash);
+	WMFreeArray(all);
+}
+
 /* a thumbnail made: the grid painted again, which asks for it */
 static void thumbnailReady(const char *path, void *data)
 {
@@ -5939,6 +5953,7 @@ typedef struct {
 	char *title;
 	char *dir;	/* where it made things: the last one chosen there */
 	char *created;	/* a command's: what it makes (an archive, a folder of what was in one) */
+	Bool tidyTrash;	/* the Trash emptied: the info of what went, deleted at its end */
 } JobContext;
 
 static WMFilePanel *livePanel(WMFilePanel *panel);
@@ -5960,6 +5975,8 @@ static void jobDone(W_FileJob *job, void *data)
 		undoRecord(kind == W_JOB_ACT_MOVE ? UNDO_MOVE : kind == W_JOB_ACT_TRASH ? UNDO_TRASH : UNDO_CREATE, a, b);
 	}
 	undoEnd();
+	if (c->tidyTrash)
+		tidyTrashes();
 	if (panel && W_FileJobErrors(job) > 0) {
 		char *more = W_FileJobErrors(job) > 1 ? wstrprintf(_("%s (and %d more)"), W_FileJobFirstError(job),
 								  W_FileJobErrors(job) - 1) : wstrdup(W_FileJobFirstError(job));
@@ -5981,14 +5998,21 @@ static void jobDone(W_FileJob *job, void *data)
 }
 
 /* a job of the panel's: in the background when it takes time (W_FileJobStart) */
-static void panelJob(WMFilePanel *panel, int kind, WMArray *paths, const char *dir, const char *title)
+static void panelJobWith(WMFilePanel *panel, int kind, WMArray *paths, const char *dir, const char *title,
+			 Bool tidyTrash)
 {
 	JobContext *c = wmalloc(sizeof(JobContext));
 
 	c->panel = panel;
 	c->title = wstrdup(title);
 	c->dir = dir ? wstrdup(dir) : NULL;
+	c->tidyTrash = tidyTrash;
 	W_FileJobStart(WMWidgetScreen(panel->win), kind, paths, dir, title, jobDone, c);
+}
+
+static void panelJob(WMFilePanel *panel, int kind, WMArray *paths, const char *dir, const char *title)
+{
+	panelJobWith(panel, kind, paths, dir, title, False);
 }
 
 /*
@@ -6657,15 +6681,31 @@ static void emptyTrash(WMFilePanel *panel)
 		       wstrprintf(_("The %d items in the Trash will be deleted for good."), n);
 	if (WMRunAlertPanelWithIconName(WMWidgetScreen(panel->win), panel->win, "user-trash-empty", _("Empty Trash"), msg,
 					_("Empty Trash"), _("Cancel"), NULL) == WAPRDefault && (all = W_FileTrashes()) != NULL) {
-		WM_ITERATE_ARRAY(all, trash, iter) {
-			const char *why = W_FileEmptyTrash(trash);
+		/* what is in each TRASH/files, deleted as a job: in the background, its progress shown when it takes
+		 * time; the info of what went deleted with it, the rest when it ends (jobDone) */
+		WMArray *paths = WMCreateArrayWithDestructor(64, wfree);
 
-			if (why)
-				errorAlert(panel, _("Can not empty %s: %s"), trash, why);
+		WM_ITERATE_ARRAY(all, trash, iter) {
+			char *files = wstrprintf("%s/files", trash);
+			DIR *d = opendir(files);
+			struct dirent *ent;
+
+			while (d && (ent = readdir(d)) != NULL)
+				if (strcmp(ent->d_name, ".") != 0 && strcmp(ent->d_name, "..") != 0)
+					WMAddToArray(paths, wstrprintf("%s/%s", files, ent->d_name));
+			if (d)
+				closedir(d);
+			wfree(files);
 		}
 		WMFreeArray(all);
-		reloadPanels();
-		trashChanged();
+		if (WMGetArrayItemCount(paths) > 0) {
+			panelJobWith(panel, W_JOB_DELETE, paths, NULL, _("Empty Trash"), True);
+		} else {
+			tidyTrashes();
+			reloadPanels();
+			trashChanged();
+		}
+		WMFreeArray(paths);
 	}
 	wfree(msg);
 }
@@ -6715,8 +6755,7 @@ static void trashChosen(WMFilePanel *panel)
 static void deleteChosen(WMFilePanel *panel)
 {
 	WMArray *paths = chosenPaths(panel);
-	WMArrayIterator iter;
-	char *path, *msg, *dir = NULL;
+	char *msg;
 	int n = (int)WMGetArrayItemCount(paths);
 
 	if (n == 0) {
@@ -6734,25 +6773,11 @@ static void deleteChosen(WMFilePanel *panel)
 	if (WMRunAlertPanelWithIconName(WMWidgetScreen(panel->win), panel->win, "edit-delete-permanently",
 					_("Delete Permanently"), msg, _("Delete"), _("Cancel"), NULL) != WAPRDefault) {
 		/* kept */
-	} else if (!viewingTrash(panel)) {
-		/* in the background when it takes time */
-		panelJob(panel, W_JOB_DELETE, paths, NULL, _("Delete Permanently"));
 	} else {
-		WM_ITERATE_ARRAY(paths, path, iter) {
-			/* an item of a Trash: what said where it came from too */
-			const char *why = W_FileDeleteFromTrash(path);
-
-			if (why)
-				errorAlert(panel, _("Can not delete %s: %s"), path, why);
-			if (dir == NULL)
-				dir = parentOf(path);
-		}
-		if (dir)
-			chosenGone(panel, dir);
-		trashChanged();
+		/* in the background when it takes time; an item of a Trash takes what said where it came from with it */
+		panelJob(panel, W_JOB_DELETE, paths, NULL, _("Delete Permanently"));
 	}
 	wfree(msg);
-	wfree(dir);
 	WMFreeArray(paths);
 }
 

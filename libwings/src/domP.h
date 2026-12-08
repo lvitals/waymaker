@@ -64,12 +64,14 @@ typedef struct {
 	char *value;
 	W_DomAttributeNamespace ns;
 	char *namespaceURI;		/* ns W_DomAttributeOther: its namespace */
+	char *prefix;			/* as written in XML ("xlink" of xlink:href); NULL: none or not known */
 } W_DomAttribute;
 
 typedef struct W_DomNode {
 	W_DomNodeType type;
 	W_DomNamespace ns;		/* an element's */
 	char *namespaceURI;		/* ns W_DomNamespaceOther: an element's namespace */
+	char *prefix;			/* an element's, as written in XML; NULL: none or not known */
 	char *name;			/* an element's local name, a doctype's name, a processing instruction's target */
 	char *data;			/* a text's, a comment's, a processing instruction's */
 	size_t length, capacity;	/* of data */

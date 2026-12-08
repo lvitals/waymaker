@@ -582,6 +582,8 @@ int W_FileTrashItems(const char *top);
 WMArray *W_FileTrashes(void);	/* every Trash: the home's, those of the mounted file systems; NULL: none */
 const char *W_FileEmptyTrash(const char *trash);	/* its items and their info deleted for good */
 const char *W_FileDeleteFromTrash(const char *path);	/* an item of a Trash for good, its info too */
+void W_FileTrashInfoGone(const char *path);	/* an item of a Trash deleted: its info too */
+void W_FileTidyTrash(const char *trash);	/* the info of items gone deleted, and the sizes kept */
 Bool W_FileTrashInfo(const char *path, char **origin, time_t *when);	/* where an item of a Trash was, when moved */
 const char *W_FileRestore(const char *path);	/* an item of a Trash put back where it was */
 Bool W_FileIsInside(const char *path, const char *folder);

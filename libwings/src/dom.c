@@ -163,11 +163,13 @@ void W_FreeDomNode(W_DomNode *node)
 			wfree(n->attributes[i].name);
 			wfree(n->attributes[i].value);
 			wfree(n->attributes[i].namespaceURI);
+			wfree(n->attributes[i].prefix);
 		}
 		wfree(n->attributes);
 		wfree(n->name);
 		wfree(n->data);
 		wfree(n->namespaceURI);
+		wfree(n->prefix);
 		wfree(n->publicId);
 		wfree(n->systemId);
 		wfree(n);
@@ -194,6 +196,7 @@ void W_DomAddAttribute(W_DomNode *element, const char *name, const char *value, 
 	element->attributes[element->attributeCount].value = wstrdup(value ? value : "");
 	element->attributes[element->attributeCount].ns = ns;
 	element->attributes[element->attributeCount].namespaceURI = NULL;
+	element->attributes[element->attributeCount].prefix = NULL;
 	element->attributeCount++;
 }
 
@@ -294,6 +297,7 @@ static W_DomNode *cloneOne(const W_DomNode *node)
 
 	n->ns = node->ns;
 	n->namespaceURI = node->namespaceURI ? wstrdup(node->namespaceURI) : NULL;
+	n->prefix = node->prefix ? wstrdup(node->prefix) : NULL;
 	n->name = node->name ? wstrdup(node->name) : NULL;
 	if (node->data)
 		setData(n, node->data, node->length);
@@ -307,6 +311,8 @@ static W_DomNode *cloneOne(const W_DomNode *node)
 		W_DomAddAttribute(n, a->name, a->value, a->ns);
 		if (a->namespaceURI)
 			n->attributes[i].namespaceURI = wstrdup(a->namespaceURI);
+		if (a->prefix)
+			n->attributes[i].prefix = wstrdup(a->prefix);
 	}
 	return n;
 }

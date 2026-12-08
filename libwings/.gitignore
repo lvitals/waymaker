@@ -38,6 +38,7 @@ tests/test_htmlparser
 tests/test_csssyntax
 tests/test_cssselector
 tests/test_csscolor
+tests/test_xmlparser
 tests/fakepasswd
 tests/accounts.tmp/
 tests/sessions.tmp/

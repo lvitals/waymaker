@@ -215,7 +215,19 @@ A layout engine of its own. dillo is the reference for its architecture:
    foster parenting, templates, SVG and MathML content, quirks modes, and
    the fragment parsing algorithm) building the nodes of `src/dom.c`;
    measured by the tree construction tests of web-platform-tests in
-   `tests/data/wpt-html-parsing`. XHTML goes through the XML parser.
+   `tests/data/wpt-html-parsing`. XHTML goes through the XML parser
+   (`src/xmlparser.c`: a conforming non-validating processor of XML 1.0
+   Fifth Edition and Namespaces in XML 1.0, building the same nodes; the
+   bytes decoded by their byte order mark, the XML declaration or the
+   transport; the DTD, internal and external, with parameter entities,
+   conditional sections, attribute defaults and the normalization their
+   types ask for; external entities read through the caller, against
+   the "billion laughs" and recursion; the HTML named character
+   references for the XHTML public identifiers, as browsers have them;
+   the first well-formedness error ends it, with its code and where it
+   is; measured by the W3C XML Conformance Test Suite, the parts under
+   the W3C Software License, in `tests/data/xmlconf`). The small reader
+   of `src/xml.c` stays for SVG icons and menus.
 2. **Style**: CSS parsed by the CSS Syntax Module Level 3, which reads
    style sheets of every level (`src/csssyntax.c`: the bytes decoded by
    their BOM, the transport, `@charset` or the referring document; the
