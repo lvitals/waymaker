@@ -11,6 +11,7 @@
  */
 #include "WINGsP.h"
 #include <WINGs/WDocument.h>
+#include <WINGs/WEngines.h>
 
 static Bool readsDocument(const char *path, const char *type)
 {
@@ -20,7 +21,7 @@ static Bool readsDocument(const char *path, const char *type)
 /* a document's first page drawn as large as fits in pixels x pixels; NULL when it cannot be */
 static RImage *documentCover(const char *path, int pixels)
 {
-	WMDocument *doc = WMOpenDocument(path, NULL);
+	WMDocument *doc = WMOpenDocument(path, WMSextantPlatform(), NULL);
 	RImage *image = NULL;
 
 	if (doc && WMDocumentPageCount(doc) > 0)

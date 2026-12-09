@@ -737,7 +737,7 @@ static const Coder *coderOfOut(const Folder *f, uint64_t out, uint64_t *firstIn)
 	return NULL;
 }
 
-static WMArchiveStatus runCoder(const Coder *c, unsigned char *in, size_t inSize, size_t outSize,
+static WMArchiveStatus runCoder(const SXPlatform *platform, const Coder *c, unsigned char *in, size_t inSize, size_t outSize,
 				unsigned char **out)
 {
 	*out = NULL;
@@ -763,10 +763,10 @@ static WMArchiveStatus runCoder(const Coder *c, unsigned char *in, size_t inSize
 	} else if (IS_CODER(c, idLzma2)) {
 		if (c->propertiesSize == 1)
 			*out = WMLzma2Decode(c->properties[0], in, inSize, outSize);
-	} else if (IS_CODER(c, idDeflate)) {
+	} else if (IS_CODER(c, idDeflate) && W_ArchiveCanInflate(platform)) {
 		size_t produced = 0;
 
-		*out = WMInflate(in, inSize, outSize, &produced, NULL);
+		*out = platform->inflate(platform->data, in, inSize, outSize, &produced, NULL);
 		if (*out && produced != outSize) {
 			free(*out);
 			*out = NULL;
@@ -797,7 +797,7 @@ static WMArchiveStatus decodeOut(FolderDecoder *d, uint64_t out, unsigned char *
 		return WMArchiveErrorTooLarge;
 	if ((status = decodeIn(d, firstIn, &in, &inSize)) != WMArchiveOK)
 		return status;
-	return runCoder(c, in, inSize, (size_t)outSize, result);
+	return runCoder(d->archive->platform, c, in, inSize, (size_t)outSize, result);
 }
 
 static WMArchiveStatus decodeFolder(const WMArchive *a, const Streams *s, const Folder *f, unsigned char **out,
@@ -813,7 +813,7 @@ static WMArchiveStatus decodeFolder(const WMArchive *a, const Streams *s, const 
 	if (status != WMArchiveOK)
 		return status;
 	*size = (size_t)total;
-	if (f->hasCrc && WMCrc32(WMCrc32Initial, *out, *size) != f->crc) {
+	if (f->hasCrc && W_ArchiveCrc32(a->platform, *out, *size) != f->crc) {
 		free(*out);
 		*out = NULL;
 		return WMArchiveErrorCorrupt;
@@ -1122,7 +1122,7 @@ static WMArchiveStatus sevenList(WMArchive *a)
 
 	if (a->data[SIGNATURE_SIZE] != VERSION_MAJOR)
 		return WMArchiveErrorUnsupported;
-	if (WMCrc32(WMCrc32Initial, a->data + START_HEADER_CRC_FROM, START_HEADER_SIZE - START_HEADER_CRC_FROM)
+	if (W_ArchiveCrc32(a->platform, a->data + START_HEADER_CRC_FROM, START_HEADER_SIZE - START_HEADER_CRC_FROM)
 	    != W_LE32(a->data + START_HEADER_CRC_AT))
 		return WMArchiveErrorCorrupt;
 	if ((st = calloc(1, sizeof(ArchiveState))) == NULL)
@@ -1133,7 +1133,7 @@ static WMArchiveStatus sevenList(WMArchive *a)
 	if (nextOffset > a->size - START_HEADER_SIZE || !W_ArchiveHasRange(a, START_HEADER_SIZE + nextOffset, nextSize))
 		return WMArchiveErrorCorrupt;
 	r = (Reader){ a->data + START_HEADER_SIZE + nextOffset, (size_t)nextSize, 0, 0 };
-	if (WMCrc32(WMCrc32Initial, r.data, r.size) != nextCrc)
+	if (W_ArchiveCrc32(a->platform, r.data, r.size) != nextCrc)
 		return WMArchiveErrorCorrupt;
 
 	for (int depth = 0; (id = readByte(&r)) == kEncodedHeader; depth++) {
@@ -1214,7 +1214,7 @@ static WMArchiveStatus sevenRead(WMArchive *a, int index, size_t prefix, unsigne
 		return WMArchiveErrorCorrupt;
 	if (prefix && prefix < length)
 		length = prefix;
-	else if (where->hasCrc && WMCrc32(WMCrc32Initial, st->cached + where->dataOffset, length) != where->crc)
+	else if (where->hasCrc && W_ArchiveCrc32(a->platform, st->cached + where->dataOffset, length) != where->crc)
 		return WMArchiveErrorCorrupt;
 	if ((*out = malloc(length ? length : 1)) == NULL)
 		return WMArchiveErrorNoMemory;
@@ -1405,7 +1405,7 @@ static WMArchiveStatus sevenAdd(WMArchiveWriter *w, const W_ArchiveItem *item)
 		folder = &st->folders[st->folderCount++];
 		memset(folder, 0, sizeof(*folder));
 		folder->unpackSize = item->size;
-		folder->crc = WMCrc32(WMCrc32Initial, item->data, item->size);
+		folder->crc = W_ArchiveCrc32(w->platform, item->data, item->size);
 		if (item->method == WMArchiveCompress)
 			packed = WMLzmaEncode(item->data, item->size, w->level, folder->properties, &packedSize);
 		folder->lzma = packed && packedSize < item->size;
@@ -1600,9 +1600,9 @@ static WMArchiveStatus sevenFinish(WMArchiveWriter *w)
 	start[SIGNATURE_SIZE + 1] = VERSION_MINOR;
 	W_PutLE64(start + NEXT_HEADER_OFFSET_AT, headerOffset);
 	W_PutLE64(start + NEXT_HEADER_SIZE_AT, h.size);
-	W_PutLE32(start + NEXT_HEADER_CRC_AT, h.size ? WMCrc32(WMCrc32Initial, h.data, h.size) : 0);
+	W_PutLE32(start + NEXT_HEADER_CRC_AT, h.size ? W_ArchiveCrc32(w->platform, h.data, h.size) : 0);
 	W_PutLE32(start + START_HEADER_CRC_AT,
-		  WMCrc32(WMCrc32Initial, start + START_HEADER_CRC_FROM, START_HEADER_SIZE - START_HEADER_CRC_FROM));
+		  W_ArchiveCrc32(w->platform, start + START_HEADER_CRC_FROM, START_HEADER_SIZE - START_HEADER_CRC_FROM));
 	free(h.data);
 	if (w->error != WMArchiveOK)
 		return w->error;
@@ -1627,5 +1627,5 @@ static void sevenFreeState(WMArchiveWriter *w)
 }
 
 const W_ArchiveBackend W_SevenZipBackend = {
-	WMArchive7z, "7z", sevenDetect, sevenList, sevenRead, sevenAdd, sevenFinish, sevenFreeState, freeArchiveState
+	WMArchive7z, "7z", sevenDetect, sevenList, sevenRead, sevenAdd, sevenFinish, sevenFreeState, freeArchiveState, 1
 };

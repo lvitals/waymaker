@@ -429,5 +429,5 @@ static WMArchiveStatus tarFinish(WMArchiveWriter *w)
 }
 
 const W_ArchiveBackend W_TarBackend = {
-	WMArchiveTar, "tar", tarDetect, tarList, tarRead, tarAdd, tarFinish, NULL, NULL
+	WMArchiveTar, "tar", tarDetect, tarList, tarRead, tarAdd, tarFinish, NULL, NULL, 0
 };

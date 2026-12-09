@@ -7,6 +7,7 @@
 
 #include <WINGs/WArchive.h>
 #include <WINGs/WDocument.h>
+#include <WINGs/WEngines.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,7 +57,7 @@ static int middleRed(WMDocument *doc, int page)
 static WMDocument *threePages(const WMDocumentFormat *format)
 {
 	WMDocumentStatus status;
-	WMDocument *doc = WMCreateDocument(format, &status);
+	WMDocument *doc = WMCreateDocument(format, WMSextantPlatform(), &status);
 	RImage *red = solid(96, 48, 200, 0, 0), *green = solid(48, 96, 100, 200, 0), *blue = solid(30, 30, 10, 0, 200);
 
 	CHECK_INT(status, WMDocumentOK);
@@ -187,7 +188,7 @@ static void testSaveAndReopen(void)
 	CHECK_STR(WMGetDocumentPath(doc), path);
 	WMCloseDocument(doc);
 
-	again = WMOpenDocument(path, &status);
+	again = WMOpenDocument(path, WMSextantPlatform(), &status);
 	CHECK_INT(status, WMDocumentOK);
 	CHECK(again != NULL);
 	if (again == NULL)
@@ -206,7 +207,7 @@ static void testSaveAndReopen(void)
 	CHECK_INT(WMSaveDocument(again, path, NULL), WMDocumentOK);
 	CHECK_INT(middleRed(again, 1), 10);
 	WMCloseDocument(again);
-	again = WMOpenDocument(path, &status);
+	again = WMOpenDocument(path, WMSextantPlatform(), &status);
 	CHECK(again && WMDocumentPageCount(again) == 2);
 	if (again)
 		WMCloseDocument(again);
@@ -224,7 +225,7 @@ static void testConvert(void)
 	CHECK_INT(WMSaveDocument(doc, cbt, WMDocumentFormatForFileName(cbt)), WMDocumentOK);
 	CHECK(WMIsDocumentModified(doc));	/* saved in another format: still its own changes unsaved */
 	WMCloseDocument(doc);
-	tar = WMOpenDocument(cbt, &status);
+	tar = WMOpenDocument(cbt, WMSextantPlatform(), &status);
 	CHECK(tar != NULL);
 	if (tar) {
 		CHECK_STR(WMDocumentFormatName(WMGetDocumentFormat(tar)), "CBT");
@@ -234,7 +235,7 @@ static void testConvert(void)
 		CHECK_INT(WMSaveDocument(tar, cbz, WMFindDocumentFormat("CBZ")), WMDocumentOK);
 		WMCloseDocument(tar);
 	}
-	doc = WMOpenDocument(cbz, &status);
+	doc = WMOpenDocument(cbz, WMSextantPlatform(), &status);
 	CHECK(doc && WMDocumentPageCount(doc) == 3);
 	if (doc)
 		WMCloseDocument(doc);
@@ -256,7 +257,7 @@ static void testSevenZip(void)
 	CHECK_INT(WMSaveDocument(doc, cb7, WMFindDocumentFormat("CB7")), WMDocumentOK);
 	WMCloseDocument(doc);
 
-	seven = WMOpenDocument(cb7, &status);
+	seven = WMOpenDocument(cb7, WMSextantPlatform(), &status);
 	CHECK_INT(status, WMDocumentOK);
 	if (seven == NULL)
 		goto done;
@@ -268,14 +269,14 @@ static void testSevenZip(void)
 	CHECK_INT(WMSaveDocument(seven, cb7, NULL), WMDocumentOK);	/* over the file it reads from */
 	WMCloseDocument(seven);
 
-	seven = WMOpenDocument(cb7, &status);
+	seven = WMOpenDocument(cb7, WMSextantPlatform(), &status);
 	CHECK(seven && WMDocumentPageCount(seven) == 3);
 	if (seven) {
 		CHECK_INT(middleRed(seven, 0), 100);
 		CHECK_INT(WMSaveDocument(seven, cbz, WMFindDocumentFormat("CBZ")), WMDocumentOK);
 		WMCloseDocument(seven);
 	}
-	doc = WMOpenDocument(cbz, &status);
+	doc = WMOpenDocument(cbz, WMSextantPlatform(), &status);
 	CHECK(doc && WMDocumentPageCount(doc) == 3);
 	if (doc) {
 		CHECK_INT(middleRed(doc, 0), 100);
@@ -314,7 +315,7 @@ static void testForeignBook(void)
 	images[2] = solid(10, 10, 3, 0, 0);
 	for (i = 0; i < 3; i++)
 		png[i] = RSavePNGToMemory(images[i], &size[i]);
-	w = WMCreateArchiveWriter(path, WMArchiveZip, NULL);
+	w = WMCreateArchiveWriter(path, WMArchiveZip, WMSextantPlatform(), NULL);
 	/* in the archive out of order; their names say: p2, p10, p100 */
 	WMAddArchiveFile(w, "book/p100.png", png[2], size[2], WMArchiveStore, 0);
 	WMAddArchiveFile(w, "book/p2.png", png[0], size[0], WMArchiveStore, 0);
@@ -323,7 +324,7 @@ static void testForeignBook(void)
 	WMAddArchiveFile(w, "ComicInfo.xml", comicInfo, sizeof(comicInfo) - 1, WMArchiveCompress, 0);
 	CHECK_INT(WMFinishArchiveWriter(w), WMArchiveOK);
 
-	doc = WMOpenDocument(path, &status);
+	doc = WMOpenDocument(path, WMSextantPlatform(), &status);
 	CHECK(doc != NULL);
 	if (doc == NULL)
 		return;
@@ -345,7 +346,7 @@ static void testForeignBook(void)
 	CHECK_INT(WMSaveDocument(doc, path, NULL), WMDocumentOK);
 	WMCloseDocument(doc);
 
-	a = WMOpenArchive(path, NULL);
+	a = WMOpenArchive(path, WMSextantPlatform(), NULL);
 	CHECK(a != NULL);
 	if (a) {
 		CHECK(WMFindArchiveEntry(a, "readme.txt") >= 0);
@@ -395,7 +396,7 @@ static void testRotate(void)
 {
 	char *path = pathIn("turned.cbz");
 	WMDocumentStatus status;
-	WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), &status), *again;
+	WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), WMSextantPlatform(), &status), *again;
 	RImage *halves = RCreateImage(96, 48, 0);
 	RColor red = { 250, 0, 0, 255 }, blue = { 0, 0, 250, 255 };
 	WMDocumentSize size;
@@ -414,7 +415,7 @@ static void testRotate(void)
 	CHECK_STR(WMDocumentUndoName(doc), "Turn Page");
 	/* saved turned, read back so */
 	CHECK_INT(WMSaveDocument(doc, path, NULL), WMDocumentOK);
-	again = WMOpenDocument(path, &status);
+	again = WMOpenDocument(path, WMSextantPlatform(), &status);
 	CHECK(again != NULL);
 	if (again) {
 		CHECK_INT(WMGetDocumentPageSize(again, 0, &size), WMDocumentOK);
@@ -460,7 +461,7 @@ static void testUndo(void)
 
 	CHECK_INT(WMSaveDocument(doc, path, NULL), WMDocumentOK);
 	WMCloseDocument(doc);
-	doc = WMOpenDocument(path, &status);
+	doc = WMOpenDocument(path, WMSextantPlatform(), &status);
 	if (doc == NULL) {
 		CHECK(0);
 		return;
@@ -531,15 +532,15 @@ static void testNotADocument(void)
 
 	fputs("just text\n", f);
 	fclose(f);
-	CHECK(WMOpenDocument(path, &status) == NULL);
+	CHECK(WMOpenDocument(path, WMSextantPlatform(), &status) == NULL);
 	CHECK_INT(status, WMDocumentErrorFormat);
-	CHECK(WMOpenDocument("/nonexistent/file.cbz", &status) == NULL);
+	CHECK(WMOpenDocument("/nonexistent/file.cbz", WMSextantPlatform(), &status) == NULL);
 	CHECK_INT(status, WMDocumentErrorOpen);
 	/* a ZIP without pictures is no comic book */
-	w = WMCreateArchiveWriter(zip, WMArchiveZip, NULL);
+	w = WMCreateArchiveWriter(zip, WMArchiveZip, WMSextantPlatform(), NULL);
 	WMAddArchiveFile(w, "a.txt", "a", 1, WMArchiveStore, 0);
 	WMFinishArchiveWriter(w);
-	CHECK(WMOpenDocument(zip, &status) == NULL);
+	CHECK(WMOpenDocument(zip, WMSextantPlatform(), &status) == NULL);
 	CHECK_INT(status, WMDocumentErrorFormat);
 	unlink(path);
 	unlink(zip);

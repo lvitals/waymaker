@@ -28,6 +28,7 @@
 #include <WINGs/WINGs.h>
 #include <WINGs/WBackend.h>
 #include <WINGs/WDocument.h>
+#include <WINGs/WEngines.h>
 #include <WINGs/WDocumentView.h>
 
 #include <stdint.h>
@@ -256,7 +257,7 @@ static void openFile(const char *path)
 
 	if (!saveSaveChanges())
 		return;
-	doc = WMOpenDocument(path, &status);
+	doc = WMOpenDocument(path, WMSextantPlatform(), &status);
 	if (doc == NULL) {
 		char *what = wstrprintf("%s cannot be opened.", path);
 
@@ -331,7 +332,7 @@ static Bool saveTo(const char *path)
 	if (format != WMGetDocumentFormat(document())) {
 		/* converted: what the window shows is the new file */
 		int page = currentPage();
-		WMDocument *saved = WMOpenDocument(path, &status);
+		WMDocument *saved = WMOpenDocument(path, WMSextantPlatform(), &status);
 
 		if (saved) {
 			setDocument(saved);
@@ -386,7 +387,7 @@ static void newDocument(void)
 
 	if (chosen < 0 || chosen >= app.newFormatCount || !saveSaveChanges())
 		return;
-	doc = WMCreateDocument(app.newFormats[chosen], &status);
+	doc = WMCreateDocument(app.newFormats[chosen], WMSextantPlatform(), &status);
 	if (doc == NULL) {
 		tellError("A new document cannot be made.", status);
 		return;
@@ -615,7 +616,7 @@ static void fileChangedOnDisk(void)
 			    "The file changed on disk. Open it again and lose the changes made here?",
 			    "Keep My Changes", "Open Again", NULL) != WAPRAlternate)
 		return;
-	fresh = WMOpenDocument(path, &status);
+	fresh = WMOpenDocument(path, WMSextantPlatform(), &status);
 	if (fresh == NULL) {
 		tellError("The file cannot be opened again.", status);
 		return;
@@ -1013,7 +1014,7 @@ static void showWindow(void)
 static int printInfo(const char *path)
 {
 	WMDocumentStatus status;
-	WMDocument *doc = WMOpenDocument(path, &status);
+	WMDocument *doc = WMOpenDocument(path, WMSextantPlatform(), &status);
 	const WMDocumentFormat *format;
 	WMDocumentOutlineItem item;
 
@@ -1047,7 +1048,7 @@ static int printInfo(const char *path)
 static int convert(const char *from, const char *to)
 {
 	WMDocumentStatus status;
-	WMDocument *doc = WMOpenDocument(from, &status);
+	WMDocument *doc = WMOpenDocument(from, WMSextantPlatform(), &status);
 	const WMDocumentFormat *format = WMDocumentFormatForFileName(to);
 
 	if (doc == NULL) {

@@ -44,6 +44,7 @@ typedef enum {
 /* a file being told: what a probe and an open may look at */
 typedef struct {
 	const char *path;
+	const SXPlatform *platform;	/* the document's (WMOpenDocument), for the archive */
 	const unsigned char *head;	/* the first headSize bytes */
 	size_t headSize;
 	/* the file opened as an archive: once, when first asked, for every probe */
@@ -88,7 +89,7 @@ typedef struct {
 
 struct WMDocumentFormat {
 	const char *name;
-	const char *description;	/* marked N_(), translated when given out */
+	const char *description;	/* English, marked N_(): the program that shows it translates it */
 	const char *mimeType;
 	const char *const *extensions;
 	unsigned capabilities;
@@ -139,6 +140,8 @@ extern const WMDocumentFormat W_ComicZipFormat, W_ComicTarFormat, W_Comic7zForma
 
 /* for a writer: the state of a source of its own format, NULL for another format */
 void *W_DocumentState(WMDocument *doc, const WMDocumentFormat *format);
+/* the platform the document was opened or created with (may be NULL): for the archives it writes */
+const SXPlatform *W_DocumentPlatform(WMDocument *doc);
 /* for a writer: the picture a page of any document is, when it is one */
 int W_DocumentPageImage(WMDocument *doc, int page, W_PageImage *image);
 /* the status of an archive operation as a document's */

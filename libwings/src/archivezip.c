@@ -398,10 +398,14 @@ static WMArchiveStatus zipRead(WMArchive *a, int index, size_t prefix, unsigned 
 		bytes = W_ArchiveCopy(a, dataAt, produced);
 		break;
 	case METHOD_DEFLATED:
+		if (!W_ArchiveCanInflate(a->platform))
+			return WMArchiveErrorUnsupported;
 		if (prefix)
-			bytes = WMInflatePrefix(a->data + dataAt, (size_t)e->storedSize, prefix, &produced);
+			bytes = a->platform->inflatePrefix(a->platform->data, a->data + dataAt, (size_t)e->storedSize,
+							   prefix, &produced);
 		else
-			bytes = WMInflate(a->data + dataAt, (size_t)e->storedSize, (size_t)e->size, &produced, NULL);
+			bytes = a->platform->inflate(a->platform->data, a->data + dataAt, (size_t)e->storedSize,
+						     (size_t)e->size, &produced, NULL);
 		if (bytes == NULL)
 			return WMArchiveErrorCorrupt;
 		break;
@@ -410,7 +414,7 @@ static WMArchiveStatus zipRead(WMArchive *a, int index, size_t prefix, unsigned 
 	}
 	if (bytes == NULL)
 		return WMArchiveErrorNoMemory;
-	if (!prefix && (produced != e->size || WMCrc32(WMCrc32Initial, bytes, produced) != l->crc)) {
+	if (!prefix && (produced != e->size || W_ArchiveCrc32(a->platform, bytes, produced) != l->crc)) {
 		free(bytes);
 		return WMArchiveErrorCorrupt;
 	}
@@ -555,8 +559,9 @@ static WMArchiveStatus zipAdd(WMArchiveWriter *w, const W_ArchiveItem *item)
 	memset(&r, 0, sizeof(r));
 	r.method = METHOD_STORED;
 	r.compressed = r.size = item->size;
-	if (item->method == WMArchiveCompress && item->size > 0) {
-		deflated = WMDeflate(item->data, item->size, w->level, &deflatedSize);
+	/* compressed when the platform deflates; else kept stored, as an entry compression would not make smaller */
+	if (item->method == WMArchiveCompress && item->size > 0 && W_ArchiveCanDeflate(w->platform)) {
+		deflated = w->platform->deflate(w->platform->data, item->data, item->size, w->level, &deflatedSize);
 		if (deflated == NULL)
 			return WMArchiveErrorNoMemory;
 		if (deflatedSize < item->size) {
@@ -567,7 +572,7 @@ static WMArchiveStatus zipAdd(WMArchiveWriter *w, const W_ArchiveItem *item)
 	}
 	r.name = QL_Strdup(item->name);
 	r.flags = nameIsASCII(item->name) ? 0 : FLAG_UTF8;
-	r.crc = WMCrc32(WMCrc32Initial, item->data, item->size);
+	r.crc = W_ArchiveCrc32(w->platform, item->data, item->size);
 	r.modified = item->modified;
 	toDosTime(item->modified, &r.dosDate, &r.dosTime);
 	r.external = (uint32_t)((item->kind == WMArchiveEntryDirectory ? UNIX_TYPE_DIRECTORY : UNIX_TYPE_REGULAR) | item->mode)
@@ -687,5 +692,5 @@ static void zipFreeState(WMArchiveWriter *w)
 }
 
 const W_ArchiveBackend W_ZipBackend = {
-	WMArchiveZip, "ZIP", zipDetect, zipList, zipRead, zipAdd, zipFinish, zipFreeState, NULL
+	WMArchiveZip, "ZIP", zipDetect, zipList, zipRead, zipAdd, zipFinish, zipFreeState, NULL, 1
 };

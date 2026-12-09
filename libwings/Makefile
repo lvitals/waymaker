@@ -89,7 +89,7 @@ PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
 	include/WINGs/WBackend.h include/WINGs/WDesktop.h include/WINGs/WEffects.h include/WINGs/WDock.h include/WINGs/WVirtualKeyboard.h include/WINGs/WAccessibility.h include/WINGs/WAccounts.h \
 	include/WINGs/WCanvas.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h include/WINGs/WAudio.h include/WINGs/WCmdJob.h include/WINGs/WNetConf.h include/WINGs/WNetPanel.h \
 	include/WINGs/WBtConf.h include/WINGs/WBtPanel.h include/WINGs/WPowerSupply.h include/WINGs/WDockApps.h include/WINGs/WBacklight.h include/WINGs/WScreenMap.h include/WINGs/WCapture.h include/WINGs/WWaymaker.h include/WINGs/WClipboard.h include/wraster.h $(ENGINE_HEADERS)
-WDOC_HEADERS = include/WINGs/WArchive.h include/WINGs/WDocument.h include/WINGs/WDocumentView.h
+WDOC_HEADERS = include/WINGs/WArchive.h include/WINGs/WDocument.h include/WINGs/WDocumentView.h include/WINGs/WEngines.h
 PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/type1.h src/WINGsP.h src/fontdata.h \
 	src/sysimages.h src/bidi.h src/wlwire.h src/xkbmap.h
 WDOC_PRIVATE_HEADERS = src/quillbaseP.h src/archiveP.h src/rasterdeviceP.h src/docfontP.h src/documentP.h $(SEXTANT_HEADERS)
@@ -264,10 +264,12 @@ SEXTANT_PRIVATE = (webbase|encoding|html|htmlstyle|dom|xmlparser|css[a-z]*|lineb
 SEXTANT_NAMES = Sextant/|$(SEXTANT_PRIVATE)
 
 # Quill, the document engine, still in libwdoc: its files already build without WUtil and the small XML
-# reader (memory and strings: quillbase.c; UTF-8 and XML: Sextant's public API)
+# reader (memory and strings: quillbase.c; UTF-8 and XML: Sextant's public API) nor libwings' compression (the
+# platform's, Sextant/SXPlatform.h)
 QUILL_FILES = src/quillbase.c src/quillbaseP.h src/document.c src/documentP.h src/doccomic.c src/doctext.c \
-	src/doclinks.c src/archive.c src/archiveP.h src/archivezip.c src/archivetar.c src/archive7z.c src/lzma.c
-QUILL_FORBIDDEN = WINGs/(WUtil|WINGs|WXML)\.h|"(WINGsP|wutilP|xmlP|bidi|fontdata)\.h"
+	src/doclinks.c src/archive.c src/archiveP.h src/archivezip.c src/archivetar.c src/archive7z.c src/lzma.c \
+	include/WINGs/WArchive.h
+QUILL_FORBIDDEN = WINGs/(WUtil|WINGs|WXML|WCompress)\.h|"(WINGsP|wutilP|xmlP|bidi|fontdata)\.h"
 
 check-layers:
 	@if grep -n -E '#include *[<"]($(SEXTANT_NAMES))' $(OBJS:.o=.c) $(PRIVATE_HEADERS); then \

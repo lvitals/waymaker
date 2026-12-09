@@ -94,6 +94,12 @@ way; they belong to libwdoc and are declared in `WArchive.h`. LZW (PDF), LZX (CH
 sibling modules with the same shape of API: an input buffer, an
 output bound, a new output buffer.
 
+The document engine does not call `WCompress.h`: the archives ask the
+platform they were given (`SXPlatform`: `crc32`, `inflate`,
+`inflatePrefix`, `deflate`, with `SXCompressLevel`), and libwings'
+platform, `WMSextantPlatform()` of `WEngines.h`, answers with
+`flate.c`. LZMA stays the engine's own: only 7z needs it.
+
 ### 2.2 Archives — `WINGs/WArchive.h`
 
 `WMArchive` reads, `WMArchiveWriter` writes. Each archive format is a

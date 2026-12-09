@@ -32,6 +32,7 @@ struct WMArchive {
 	size_t size;
 	void *mapping;		/* the mmap of the file, NULL for an archive in memory */
 	size_t mappingSize;
+	const SXPlatform *platform;	/* given at open: CRC-32 and inflate (may be NULL) */
 	WMArchiveEntry *entries;
 	W_ArchiveLocation *locations;
 	int count, capacity;
@@ -43,7 +44,8 @@ struct WMArchiveWriter {
 	FILE *file;
 	char *path, *temporaryPath;
 	uint64_t offset;	/* the bytes written so far */
-	WMCompressLevel level;
+	const SXPlatform *platform;	/* given at create: CRC-32 and deflate (may be NULL) */
+	SXCompressLevel level;
 	WMArchiveStatus error;	/* the first failure; every later call returns it */
 	void *state;		/* the backend's (ZIP: its central directory) */
 };
@@ -76,6 +78,8 @@ typedef struct W_ArchiveBackend {
 	void (*freeState)(WMArchiveWriter *writer);
 	/* the archive's state freed when it is closed (NULL: it keeps none) */
 	void (*closeArchive)(WMArchive *archive);
+	/* the format keeps CRC-32 checksums: it is read and written only with the platform's */
+	int checksummed;
 } W_ArchiveBackend;
 
 extern const W_ArchiveBackend W_ZipBackend, W_TarBackend, W_SevenZipBackend;
@@ -88,6 +92,24 @@ int W_ArchiveHasRange(const WMArchive *archive, uint64_t offset, uint64_t length
 WMArchiveStatus W_ArchiveWrite(WMArchiveWriter *writer, const void *data, size_t size);
 /* a malloc'ed copy of length bytes of the data at offset (bounds already checked) */
 unsigned char *W_ArchiveCopy(const WMArchive *archive, uint64_t offset, size_t length);
+
+/* the CRC-32 of size bytes through the platform (the archive or writer checked at open or create that it has
+ * one) */
+static inline uint32_t W_ArchiveCrc32(const SXPlatform *platform, const void *bytes, size_t size)
+{
+	return platform->crc32(platform->data, SX_CRC32_INITIAL, bytes, size);
+}
+
+/* the platform can inflate deflate streams / deflate bytes */
+static inline int W_ArchiveCanInflate(const SXPlatform *platform)
+{
+	return platform && platform->inflate && platform->inflatePrefix;
+}
+
+static inline int W_ArchiveCanDeflate(const SXPlatform *platform)
+{
+	return platform && platform->deflate;
+}
 
 /* little endian numbers, as ZIP and 7z keep them */
 static inline unsigned W_LE16(const unsigned char *p)

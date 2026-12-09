@@ -8,7 +8,7 @@
  * these; so may any program.
  *
  *   WMArchiveStatus status;
- *   WMArchive *a = WMOpenArchive("book.cbz", &status);
+ *   WMArchive *a = WMOpenArchive("book.cbz", platform, &status);
  *   int i;
  *
  *   for (i = 0; a && i < WMArchiveEntryCount(a); i++) {
@@ -25,6 +25,13 @@
  * They come from the file and may hold ".." or start with '/': a program
  * that writes entries to the disk checks them first.
  *
+ * What depends on the system comes from the platform given at open or
+ * create (Sextant/SXPlatform.h; libwings gives WMSextantPlatform(),
+ * WEngines.h): the CRC-32 of ZIP and 7z, deflate. Without it (NULL, or an
+ * operation it lacks) only what needs none works: tar; ZIP and 7z give
+ * WMArchiveErrorUnsupported, a deflated entry too; a ZIP written keeps
+ * its entries stored. LZMA, LZMA2 and the 7z filters are the archives' own.
+ *
  * Buffers returned are malloc'ed and belong to the caller (free()).
  * An archive is used from one thread at a time: reading may keep what it
  * decoded (a solid 7z folder) for the next read.
@@ -38,9 +45,7 @@
 #include <stdint.h>
 #include <time.h>
 
-#include <WINGs/WCompress.h>	/* WMCompressLevel */
-
-#include <WINGs/WCompress.h>
+#include <Sextant/SXPlatform.h>	/* deflate and CRC-32, SXCompressLevel */
 
 typedef struct WMArchive WMArchive;
 typedef struct WMArchiveWriter WMArchiveWriter;
@@ -92,9 +97,9 @@ typedef struct {
 int WMDetectArchiveData(const void *data, size_t size, WMArchiveFormat *format);
 
 /* an archive file opened and its entries listed; NULL (and *status, which may be NULL) on failure */
-WMArchive *WMOpenArchive(const char *path, WMArchiveStatus *status);
+WMArchive *WMOpenArchive(const char *path, const SXPlatform *platform, WMArchiveStatus *status);
 /* an archive in memory: data stays the caller's and must outlive the archive */
-WMArchive *WMOpenArchiveData(const void *data, size_t size, WMArchiveStatus *status);
+WMArchive *WMOpenArchiveData(const void *data, size_t size, const SXPlatform *platform, WMArchiveStatus *status);
 void WMCloseArchive(WMArchive *archive);
 
 WMArchiveFormat WMGetArchiveFormat(WMArchive *archive);
@@ -129,9 +134,10 @@ typedef enum {
  * name, it replaces path only at WMFinishArchiveWriter (keeping the
  * permissions of the file it replaces). NULL and *status on failure.
  */
-WMArchiveWriter *WMCreateArchiveWriter(const char *path, WMArchiveFormat format, WMArchiveStatus *status);
-/* how hard WMArchiveCompress compresses the entries added after (default WMCompressDefault) */
-void WMSetArchiveWriterLevel(WMArchiveWriter *writer, WMCompressLevel level);
+WMArchiveWriter *WMCreateArchiveWriter(const char *path, WMArchiveFormat format, const SXPlatform *platform,
+				       WMArchiveStatus *status);
+/* how hard WMArchiveCompress compresses the entries added after (default SXCompressDefault) */
+void WMSetArchiveWriterLevel(WMArchiveWriter *writer, SXCompressLevel level);
 /* a file entry; modified (time_t)-1 for the current time */
 WMArchiveStatus WMAddArchiveFile(WMArchiveWriter *writer, const char *name, const void *data, size_t size,
 				 WMArchiveMethod method, time_t modified);
@@ -167,7 +173,7 @@ unsigned char *WMLzma2Decode(unsigned char dictionaryProperty, const void *data,
  * memory runs out or the data is 4 GiB or more (positions are kept in 32
  * bits; 7z splits larger files with LZMA2).
  */
-unsigned char *WMLzmaEncode(const void *data, size_t size, WMCompressLevel level,
+unsigned char *WMLzmaEncode(const void *data, size_t size, SXCompressLevel level,
 			    unsigned char properties[WMLzmaPropertiesSize], size_t *outSize);
 
 #endif

@@ -8,7 +8,7 @@
  * (bidi classes). Whoever embeds it fills in an SXPlatform, a table of
  * operations, as WebKit's ports fill in its platform layer, and hands it
  * to the engine: libwings gives one (its fonts, local files, its palette,
- * its bidi classes), a test gives its own.
+ * its bidi classes, its compression), a test gives its own.
  *
  * Every operation may be NULL: the engine then goes without (no installed
  * font, no resource but data: URLs, no system color). What an operation
@@ -20,6 +20,7 @@
 #define SEXTANT_SXPLATFORM_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <Sextant/SXGraphics.h>
 
@@ -49,6 +50,16 @@ typedef enum {
 	SXBidiLRE, SXBidiLRO, SXBidiRLE, SXBidiRLO, SXBidiPDF,	/* explicit */
 	SXBidiLRI, SXBidiRLI, SXBidiFSI, SXBidiPDI
 } SXBidiClass;
+
+/* how hard a compressor looks for repeated strings: the time against the size */
+typedef enum {
+	SXCompressFastest,	/* a short search: about the speed of copying */
+	SXCompressDefault,	/* what zlib's level 6 gives */
+	SXCompressSmallest	/* the longest search: for files written once and read often */
+} SXCompressLevel;
+
+/* the value a running CRC-32 starts from */
+#define SX_CRC32_INITIAL ((uint32_t)0)
 
 typedef struct SXPlatform {
 	/*
@@ -85,6 +96,24 @@ typedef struct SXPlatform {
 	/* the Bidi_Class of a code point (the auto directionality of :dir(), later the bidi algorithm); NULL: every
 	 * character is taken as ON, none strong */
 	SXBidiClass (*bidiClass)(void *data, unsigned codepoint);
+
+	/* ---- Compression (the document engine's archives; NULL: the formats that need it cannot be read or written) ---- */
+
+	/*
+	 * A raw deflate stream (RFC 1951) decoded, malloc'ed, *outSize bytes;
+	 * maxOut bounds it (0: none), a stream that gives more an error.
+	 * *consumed (may be NULL) the bytes the stream took, to the end of its
+	 * last block. NULL when it is damaged or too large.
+	 */
+	unsigned char *(*inflate)(void *data, const void *bytes, size_t size, size_t maxOut, size_t *outSize,
+				  size_t *consumed);
+	/* the first count bytes a deflate stream gives (fewer when shorter), decoding no further; NULL when they cannot
+	 * be decoded */
+	unsigned char *(*inflatePrefix)(void *data, const void *bytes, size_t size, size_t count, size_t *outSize);
+	/* bytes compressed as raw deflate, malloc'ed, *outSize bytes; NULL when memory runs out */
+	unsigned char *(*deflate)(void *data, const void *bytes, size_t size, SXCompressLevel level, size_t *outSize);
+	/* crc (SX_CRC32_INITIAL for the first piece) continued over size bytes: the CRC-32 of ISO 3309, ZIP's and 7z's */
+	uint32_t (*crc32)(void *data, uint32_t crc, const void *bytes, size_t size);
 	void *data;
 } SXPlatform;
 

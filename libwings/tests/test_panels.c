@@ -11,6 +11,7 @@
 #include "WINGsP.h"
 
 #include <WINGs/WDocument.h>
+#include <WINGs/WEngines.h>
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -1454,7 +1455,7 @@ static void testThumbnails(void)
 	/* a comic book: its cover, drawn by the document engine (no thumbnailer is installed here) */
 	{
 		char *book = wstrprintf("%s/book.cbz", base);
-		WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), NULL);
+		WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), WMSextantPlatform(), NULL);
 		RImage *cover = RCreateImage(300, 400, False);
 		RColor red = { 200, 0, 0, 255 };
 

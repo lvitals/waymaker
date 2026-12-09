@@ -6,7 +6,8 @@
  * of its palette (screen.c: WidgetColors, a desktop theme only when asked
  * for, else WINGs' own), the sizes of the pictures
  * wraster decodes (the raster device, docraster.c, decodes them), the
- * bidi classes of WBidi.h. Only translation lives here: the choices are
+ * bidi classes of WBidi.h, deflate and CRC-32 (WCompress.h; the document
+ * engine's archives). Only translation lives here: the choices are
  * the engine's (which family, which face) or libwings' (which fonts are
  * installed, which colors are on).
  *
@@ -18,9 +19,10 @@
  */
 #include "WINGsP.h"
 #include "docfontP.h"
-#include "webportP.h"
+#include <WINGs/WEngines.h>
 
 #include <WINGs/WBidi.h>
+#include <WINGs/WCompress.h>
 #include <WINGs/WINGs.h>
 #include <WINGs/WSystemFonts.h>
 #include <WINGs/WUtil.h>
@@ -270,7 +272,47 @@ static SXBidiClass bidiClass(void *data, unsigned codepoint)
 	return SXBidiON;
 }
 
-const SXPlatform *W_WingsWebPlatform(void)
+/* ---- compression: libwings' deflate and CRC-32 (WCompress.h) ---- */
+
+static WMCompressLevel compressLevel(SXCompressLevel level)
+{
+	switch (level) {
+	case SXCompressFastest:
+		return WMCompressFastest;
+	case SXCompressSmallest:
+		return WMCompressSmallest;
+	case SXCompressDefault:
+		break;
+	}
+	return WMCompressDefault;
+}
+
+static unsigned char *inflate(void *data, const void *bytes, size_t size, size_t maxOut, size_t *outSize,
+			      size_t *consumed)
+{
+	(void)data;
+	return WMInflate(bytes, size, maxOut, outSize, consumed);
+}
+
+static unsigned char *inflatePrefix(void *data, const void *bytes, size_t size, size_t count, size_t *outSize)
+{
+	(void)data;
+	return WMInflatePrefix(bytes, size, count, outSize);
+}
+
+static unsigned char *deflate(void *data, const void *bytes, size_t size, SXCompressLevel level, size_t *outSize)
+{
+	(void)data;
+	return WMDeflate(bytes, size, compressLevel(level), outSize);
+}
+
+static uint32_t crc32(void *data, uint32_t crc, const void *bytes, size_t size)
+{
+	(void)data;
+	return WMCrc32(crc, bytes, size);
+}
+
+const SXPlatform *WMSextantPlatform(void)
 {
 	static const SXPlatform platform = {
 		.findFont = findFont,
@@ -280,6 +322,10 @@ const SXPlatform *W_WingsWebPlatform(void)
 		.systemColor = systemColor,
 		.bidiClass = bidiClass,
 		.imageSize = imageSize,
+		.inflate = inflate,
+		.inflatePrefix = inflatePrefix,
+		.deflate = deflate,
+		.crc32 = crc32,
 	};
 
 	return &platform;

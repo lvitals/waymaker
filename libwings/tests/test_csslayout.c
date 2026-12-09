@@ -11,7 +11,7 @@
  */
 #include "test.h"
 #include "docfontP.h"
-#include "webportP.h"
+#include <WINGs/WEngines.h>
 #include "rasterdeviceP.h"
 
 #include <Sextant/Sextant.h>
@@ -99,7 +99,7 @@ static unsigned char *testLoad(void *data, const char *url, size_t *size)
 static int testImageSize(void *data, const unsigned char *bytes, size_t size, double *width, double *height,
 			 double *ratio)
 {
-	const SXPlatform *wings = W_WingsWebPlatform();
+	const SXPlatform *wings = WMSextantPlatform();
 
 	(void)data;
 	return wings->imageSize(wings->data, bytes, size, width, height, ratio);

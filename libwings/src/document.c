@@ -54,6 +54,7 @@ struct WMDocument {
 	const WMDocumentFormat *format;
 	void *state;
 	char *path;
+	const SXPlatform *platform;
 	Edit *edits;
 	int editCount, editCapacity;
 	int done;		/* edits[0] to edits[done - 1] are applied; the others undone, to redo */
@@ -242,7 +243,7 @@ WMArchive *W_DocProbeArchive(W_DocProbe *probe)
 {
 	if (!probe->archiveTried) {
 		probe->archiveTried = 1;
-		probe->archive = WMOpenArchive(probe->path, NULL);
+		probe->archive = WMOpenArchive(probe->path, probe->platform, NULL);
 	}
 	return probe->archive;
 }
@@ -301,17 +302,19 @@ static WMDocumentStatus readHead(const char *path, W_DocProbe *probe, unsigned c
 	return WMDocumentOK;
 }
 
-static WMDocument *newDocument(const WMDocumentFormat *format, void *state, const char *path)
+static WMDocument *newDocument(const WMDocumentFormat *format, void *state, const char *path,
+			       const SXPlatform *platform)
 {
 	WMDocument *doc = QL_Alloc(sizeof(WMDocument));
 
+	doc->platform = platform;
 	doc->format = format;
 	doc->state = state;
 	doc->path = path ? QL_Strdup(path) : NULL;
 	return doc;
 }
 
-WMDocument *WMOpenDocument(const char *path, WMDocumentStatus *status)
+WMDocument *WMOpenDocument(const char *path, const SXPlatform *platform, WMDocumentStatus *status)
 {
 	unsigned char head[W_DOC_PROBE_HEAD];
 	W_DocProbe probe;
@@ -325,6 +328,7 @@ WMDocument *WMOpenDocument(const char *path, WMDocumentStatus *status)
 	}
 	memset(&probe, 0, sizeof(probe));
 	probe.path = path;
+	probe.platform = platform;
 	result = readHead(path, &probe, head);
 	if (result != WMDocumentOK) {
 		setStatus(status, result);
@@ -334,10 +338,10 @@ WMDocument *WMOpenDocument(const char *path, WMDocumentStatus *status)
 	result = format ? format->open(&probe, &state) : WMDocumentErrorFormat;
 	WMCloseArchive(probe.archive);
 	setStatus(status, result);
-	return result == WMDocumentOK ? newDocument(format, state, path) : NULL;
+	return result == WMDocumentOK ? newDocument(format, state, path, platform) : NULL;
 }
 
-WMDocument *WMCreateDocument(const WMDocumentFormat *format, WMDocumentStatus *status)
+WMDocument *WMCreateDocument(const WMDocumentFormat *format, const SXPlatform *platform, WMDocumentStatus *status)
 {
 	void *state = NULL;
 	WMDocumentStatus result;
@@ -352,7 +356,7 @@ WMDocument *WMCreateDocument(const WMDocumentFormat *format, WMDocumentStatus *s
 	}
 	result = format->create(&state);
 	setStatus(status, result);
-	return result == WMDocumentOK ? newDocument(format, state, NULL) : NULL;
+	return result == WMDocumentOK ? newDocument(format, state, NULL, platform) : NULL;
 }
 
 void WMCloseDocument(WMDocument *doc)
@@ -388,6 +392,11 @@ int WMIsDocumentModified(WMDocument *doc)
 void *W_DocumentState(WMDocument *doc, const WMDocumentFormat *format)
 {
 	return doc->format == format ? doc->state : NULL;
+}
+
+const SXPlatform *W_DocumentPlatform(WMDocument *doc)
+{
+	return doc->platform;
 }
 
 /* ------------------------------------------------------------------ */
@@ -840,7 +849,7 @@ WMDocumentStatus WMSetDocumentMetadata(WMDocument *doc, WMDocumentField field, c
 
 void WMDefaultDocumentSaveOptions(WMDocumentSaveOptions *options)
 {
-	options->compression = WMCompressDefault;
+	options->compression = SXCompressDefault;
 	options->rasterPixelsPerInch = PRINT_PIXELS_PER_INCH;
 }
 

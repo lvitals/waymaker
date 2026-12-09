@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "testui.h"
-#include "webportP.h"
+#include <WINGs/WEngines.h>
 #include "xkbmap.h"
 
 #include <math.h>
@@ -682,7 +682,7 @@ static void writeGlobal(const char *text)
 /* a system color of the web engine, as the platform on libwings gives it: 0xrrggbb, -1 none */
 static long webColor(SXSystemColor which)
 {
-	const SXPlatform *p = W_WingsWebPlatform();
+	const SXPlatform *p = WMSextantPlatform();
 	double rgba[4];
 
 	if (!p->systemColor(p->data, which, rgba))

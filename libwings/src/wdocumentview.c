@@ -23,6 +23,7 @@
 #include "WINGsP.h"
 
 #include <WINGs/WDocumentView.h>
+#include <WINGs/WEngines.h>
 
 #include <math.h>
 #include <stdlib.h>
@@ -849,7 +850,7 @@ static void watchFile(DocumentView *dv);
 /* the document opened again from its file, in place */
 static void reload(DocumentView *dv)
 {
-	WMDocument *fresh = WMOpenDocument(dv->path, NULL);
+	WMDocument *fresh = WMOpenDocument(dv->path, WMSextantPlatform(), NULL);
 	int page;
 	double x, y;
 

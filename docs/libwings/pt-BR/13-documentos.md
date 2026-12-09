@@ -1,16 +1,19 @@
 # 13. O motor de documentos
 
 A libwings lê, edita e cria documentos e livros com uma só interface:
-`<WINGs/WDocument.h>`. Por baixo dela há duas camadas que também podem ser
-usadas sozinhas: arquivos compactados (`<WINGs/WArchive.h>`) e compressão
-(`<WINGs/WCompress.h>`). Tudo é código da própria biblioteca, em C99, sem
-nada linkado e sem programas externos.
+`<WINGs/WDocument.h>`. Por baixo dela há os arquivos compactados
+(`<WINGs/WArchive.h>`), que também podem ser usados sozinhos. Tudo é
+código da própria biblioteca, em C99, sem nada linkado e sem programas
+externos. O que depende do sistema (deflate e CRC-32, por ora) o motor
+pede a uma **plataforma**, o `SXPlatform` do Sextant: a libwings dá a
+dela, `WMSextantPlatform()` de `<WINGs/WEngines.h>`, sobre o deflate de
+`<WINGs/WCompress.h>`.
 
 O motor é uma biblioteca à parte, a **libwdoc**, sobre a libwings: um
 programa que lê documentos linka `-lwdoc -lwings` (`pkg-config libwdoc`);
 os outros carregam só a libwings. `WArchive.h` (com o LZMA),
-`WDocument.h` e `WDocumentView.h` são da libwdoc; `WCompress.h`
-(deflate) é da libwings.
+`WDocument.h`, `WDocumentView.h` e `WEngines.h` são da libwdoc;
+`WCompress.h` (deflate) é da libwings.
 
 O plano, com cada formato e a fase que o traz, está em
 [`docs/06-documents.md`](../../06-documents.md) (em inglês).
@@ -30,9 +33,10 @@ biblioteca sabe fazer no momento.
 
 ```c
 #include <WINGs/WDocument.h>
+#include <WINGs/WEngines.h>
 
 WMDocumentStatus status;
-WMDocument *doc = WMOpenDocument("livro.cbz", &status);
+WMDocument *doc = WMOpenDocument("livro.cbz", WMSextantPlatform(), &status);
 
 if (doc == NULL) {
 	fprintf(stderr, "%s\n", _(WMDocumentStatusString(status)));
@@ -64,6 +68,17 @@ em qualquer formato gravável, e modos sem tela (`-info`, `-convert`,
 documento novo (`WMCreateDocument`). Ele sabe seu formato, seu caminho
 (`WMGetDocumentPath`, NULL se nunca foi salvo) e se foi alterado
 (`WMIsDocumentModified`).
+
+**Plataforma.** Um documento e um arquivo compactado recebem, ao abrir ou
+criar, o `SXPlatform` a que vão pedir o que depende do sistema: CRC-32,
+inflate e deflate. Um programa da libwings passa `WMSextantPlatform()`;
+um teste pode passar a sua. NULL (ou uma plataforma sem uma operação) dá
+o que não precisa de nenhuma: o tar abre e é gravado; ZIP e 7z dão
+`WMArchiveErrorUnsupported`, assim como uma entrada deflate sem
+inflate; um ZIP gravado sem deflate guarda as entradas sem comprimir. Os
+níveis de compressão são o `SXCompressLevel` da plataforma
+(`SXCompressFastest`, `SXCompressDefault`, `SXCompressSmallest`), em
+`WMDocumentSaveOptions` e `WMSetArchiveWriterLevel`.
 
 **Formato.** Um `WMDocumentFormat` descreve um formato: nome (`"CBZ"`),
 descrição (em inglês), tipo MIME, extensões e **capacidades**. É da
@@ -137,8 +152,8 @@ chamador (`free`).
 
 | Declaração | Faz |
 |---|---|
-| `WMDocument *WMOpenDocument(const char *path, WMDocumentStatus *status)` | abre, com o formato detectado pelo conteúdo |
-| `WMDocument *WMCreateDocument(const WMDocumentFormat *, WMDocumentStatus *)` | documento novo e vazio de um formato gravável |
+| `WMDocument *WMOpenDocument(const char *path, const SXPlatform *, WMDocumentStatus *status)` | abre, com o formato detectado pelo conteúdo |
+| `WMDocument *WMCreateDocument(const WMDocumentFormat *, const SXPlatform *, WMDocumentStatus *)` | documento novo e vazio de um formato gravável |
 | `void WMCloseDocument(WMDocument *)` | fecha e libera, salvo ou não |
 | `const WMDocumentFormat *WMGetDocumentFormat(WMDocument *)` | o formato |
 | `const char *WMGetDocumentPath(WMDocument *)` | o arquivo; NULL se nunca foi salvo |
@@ -233,7 +248,7 @@ WMDocumentView *view = WMCreateDocumentView(box);
 
 WMSetDocumentViewAction(view, viewChanged, NULL);     /* página, zoom, seleção, reaberto, arquivo mudou */
 WMSetDocumentViewLinkAction(view, openLink, NULL);    /* WMOpenURI(scr, win, uri) o abre como o desktop */
-WMSetDocumentViewDocument(view, WMOpenDocument(path, NULL));
+WMSetDocumentViewDocument(view, WMOpenDocument(path, WMSextantPlatform(), NULL));
 WMFindInDocumentView(view, "capítulo", WMDocumentFindIgnoreCase);
 ```
 
@@ -303,7 +318,7 @@ quando o formato muda.
 
 ```c
 /* CBZ para CBT */
-WMDocument *doc = WMOpenDocument("livro.cbz", NULL);
+WMDocument *doc = WMOpenDocument("livro.cbz", WMSextantPlatform(), NULL);
 WMSaveDocument(doc, "livro.cbt", WMDocumentFormatForFileName("livro.cbt"));
 WMCloseDocument(doc);
 ```
@@ -311,7 +326,7 @@ WMCloseDocument(doc);
 ### Um livro novo
 
 ```c
-WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), NULL);
+WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), WMSextantPlatform(), NULL);
 
 WMInsertDocumentImageFile(doc, 0, "capa.jpg");     /* o JPEG entra sem ser recomprimido */
 WMInsertDocumentImageFile(doc, 1, "pagina1.png");
@@ -352,7 +367,7 @@ nomes longos GNU, tamanhos base-256) e **7z** (abaixo). O RAR vem a seguir
 
 ```c
 WMArchiveStatus status;
-WMArchive *a = WMOpenArchive("pacote.zip", &status);   /* mapeado com mmap */
+WMArchive *a = WMOpenArchive("pacote.zip", WMSextantPlatform(), &status);   /* mapeado com mmap */
 
 for (int i = 0; a && i < WMArchiveEntryCount(a); i++) {
 	const WMArchiveEntry *e = WMGetArchiveEntry(a, i);
@@ -370,17 +385,17 @@ WMCloseArchive(a);
 
 | Declaração | Faz |
 |---|---|
-| `WMArchive *WMOpenArchive(const char *path, WMArchiveStatus *)` | abre e lista |
-| `WMArchive *WMOpenArchiveData(const void *data, size_t size, WMArchiveStatus *)` | o mesmo, da memória (os dados continuam do chamador) |
+| `WMArchive *WMOpenArchive(const char *path, const SXPlatform *, WMArchiveStatus *)` | abre e lista |
+| `WMArchive *WMOpenArchiveData(const void *data, size_t size, const SXPlatform *, WMArchiveStatus *)` | o mesmo, da memória (os dados continuam do chamador) |
 | `int WMDetectArchiveData(const void *, size_t, WMArchiveFormat *)` | é um arquivo compactado, e de qual formato |
 | `int WMArchiveEntryCount(WMArchive *)`, `const WMArchiveEntry *WMGetArchiveEntry(WMArchive *, int)` | as entradas: nome, tipo, tamanhos, data, permissões, se é cifrada |
 | `int WMFindArchiveEntry(WMArchive *, const char *name)` | o índice de um nome exato, ou -1 |
 | `unsigned char *WMReadArchiveEntry(WMArchive *, int, size_t *, WMArchiveStatus *)` | os bytes, descomprimidos e conferidos |
 | `unsigned char *WMReadArchiveEntryPrefix(WMArchive *, int, size_t count, …)` | só os primeiros `count` bytes, para descobrir o tipo |
-| `WMArchiveWriter *WMCreateArchiveWriter(const char *path, WMArchiveFormat, WMArchiveStatus *)` | um arquivo novo, gravado ao lado do destino |
+| `WMArchiveWriter *WMCreateArchiveWriter(const char *path, WMArchiveFormat, const SXPlatform *, WMArchiveStatus *)` | um arquivo novo, gravado ao lado do destino |
 | `WMArchiveStatus WMAddArchiveFile(w, name, data, size, method, modified)` | uma entrada; `WMArchiveStore` ou `WMArchiveCompress` |
 | `WMArchiveStatus WMAddArchiveDirectory(w, name, modified)` | uma pasta |
-| `void WMSetArchiveWriterLevel(w, WMCompressLevel)` | quanto comprimir |
+| `void WMSetArchiveWriterLevel(w, SXCompressLevel)` | quanto comprimir |
 | `WMArchiveStatus WMFinishArchiveWriter(w)` | conclui e põe no lugar do destino |
 | `void WMCancelArchiveWriter(w)` | desiste: o destino fica intacto |
 
@@ -416,7 +431,7 @@ exigem a entrada `mimetype` sem compressão: use `WMArchiveStore`.
 | `unsigned char *WMZlibCompress(…)`, `WMZlibDecompress(…)` | streams zlib (RFC 1950), com verificação do Adler-32 |
 | `unsigned char *WMLzmaDecode(properties, data, size, outSize)` | um stream LZMA decodificado em exatamente `outSize` bytes (o 7z guarda o tamanho ao lado) |
 | `unsigned char *WMLzma2Decode(dictionaryProperty, data, size, outSize)` | um stream LZMA2 (pedaços LZMA e armazenados) |
-| `unsigned char *WMLzmaEncode(data, size, WMCompressLevel, properties, size_t *outSize)` | LZMA sem marcador de fim; `properties` recebe os `WMLzmaPropertiesSize` bytes que o decodificador precisa |
+| `unsigned char *WMLzmaEncode(data, size, SXCompressLevel, properties, size_t *outSize)` | LZMA sem marcador de fim; `properties` recebe os `WMLzmaPropertiesSize` bytes que o decodificador precisa |
 
 Os níveis são `WMCompressFastest`, `WMCompressDefault` (o tamanho e a
 velocidade do nível 6 do zlib) e `WMCompressSmallest`. Cada bloco é gravado
@@ -438,7 +453,7 @@ struct WMDocumentFormat  ←── um handler por formato (doccomic.c: CBZ, CBT,
 SXDevice (docraster.c: pixels)      WArchive.h (archive.c, archivezip.c, archivetar.c, archive7z.c)
                                              │
                                              ▼
-                                       WCompress.h (flate.c; LZMA: lzma.c)
+                                       SXPlatform (deflate, CRC-32: o WCompress.h da libwings) · lzma.c
 ```
 
 `document.c` confere tudo antes de chamar um handler: o documento, o
@@ -641,9 +656,11 @@ estado por arquivo aberto, como o 7z guarda suas pastas). Acrescente o valor a
   (estados, rótulos dos campos, descrições dos formatos, nomes de
   desfazer) são em inglês, marcados `N_()` para o catálogo: quem os
   mostra traduz (`_()`). O `make check-layers` da libwings falha se um
-  desses arquivos incluir a WUtil, o WINGs, o WXML ou um cabeçalho
-  privado da libwings. Falta: compressão, imagens e desenho pela
-  plataforma (os passos da S.5 e da S.6).
+  desses arquivos incluir a WUtil, o WINGs, o WXML, o WCompress ou um
+  cabeçalho privado da libwings. A compressão vem da plataforma dada ao
+  documento ou ao arquivo compactado (`SXPlatform`: `inflate`,
+  `inflatePrefix`, `deflate`, `crc32`); falta: imagens e desenho pela
+  plataforma.
 - **Testes** com arquivos gerados por outros programas (zip, tar, bsdtar,
   7-Zip e Python durante o desenvolvimento), amostras deles nos testes,
   sanitizers limpos, e arquivos danificados: o leitor de 7z passou por

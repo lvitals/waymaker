@@ -1024,7 +1024,7 @@ static WMDocumentStatus writeComic(WMArchiveFormat archiveFormat, const WMDocume
 	/* a book of another comic format is still a book of this family: its names and ComicInfo kept */
 	for (size_t i = 0; comic == NULL && i < sizeof(comicFamily) / sizeof(comicFamily[0]); i++)
 		comic = W_DocumentState(source, comicFamily[i]);
-	writer = WMCreateArchiveWriter(path, archiveFormat, &status);
+	writer = WMCreateArchiveWriter(path, archiveFormat, W_DocumentPlatform(source), &status);
 	if (writer == NULL)
 		return W_DocStatusOfArchive(status);
 	WMSetArchiveWriterLevel(writer, options->compression);

@@ -17,7 +17,7 @@
  * caller always knows the size (7z keeps it beside each stream). The
  * encoder finds matches with hash chains over the dictionary, prefers the
  * cheaper repeated distances, and looks one byte ahead from
- * WMCompressDefault up.
+ * SXCompressDefault up.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -721,9 +721,9 @@ static const struct {
 	unsigned niceLength;	/* a match this long ends the search */
 	int lookAhead;		/* try the next position before taking a match */
 } encoderLevels[] = {
-	[WMCompressFastest] = { 1u << 20, 8, 32, 0 },
-	[WMCompressDefault] = { 1u << 23, 48, 128, 1 },
-	[WMCompressSmallest] = { 1u << 26, 512, MATCH_MAX_LEN, 1 },
+	[SXCompressFastest] = { 1u << 20, 8, 32, 0 },
+	[SXCompressDefault] = { 1u << 23, 48, 128, 1 },
+	[SXCompressSmallest] = { 1u << 26, 512, MATCH_MAX_LEN, 1 },
 };
 
 typedef struct {
@@ -927,7 +927,7 @@ static void encodeAll(RangeEncoder *re, Coder *c, Finder *f, int lookAhead)
 	}
 }
 
-unsigned char *WMLzmaEncode(const void *data, size_t size, WMCompressLevel level,
+unsigned char *WMLzmaEncode(const void *data, size_t size, SXCompressLevel level,
 			    unsigned char properties[WMLzmaPropertiesSize], size_t *outSize)
 {
 	Coder c;
@@ -936,7 +936,7 @@ unsigned char *WMLzmaEncode(const void *data, size_t size, WMCompressLevel level
 	uint32_t dictionary;
 
 	if ((unsigned)level >= sizeof encoderLevels / sizeof encoderLevels[0])
-		level = WMCompressDefault;
+		level = SXCompressDefault;
 	if (size >= UINT32_MAX)
 		return NULL;	/* positions are kept in 32 bits */
 	c.p.lc = ENCODER_LC;

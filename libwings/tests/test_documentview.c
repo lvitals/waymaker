@@ -14,6 +14,7 @@
 #include "WINGsP.h"
 
 #include <WINGs/WDocumentView.h>
+#include <WINGs/WEngines.h>
 
 #include <math.h>
 #include <stdio.h>
@@ -56,7 +57,7 @@ static RImage *solid(unsigned width, unsigned height, unsigned char r, unsigned 
 /* a book of count pages, each 300 x 400 pixels: red, then green, alternating; saved at path */
 static void writeBook(const char *path, int count)
 {
-	WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), NULL);
+	WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), WMSextantPlatform(), NULL);
 	RImage *red = solid(300, 400, 0xc8, 0, 0), *green = solid(300, 400, 0, 0xc8, 0);
 	char *temporary = wstrprintf("%s.new", path);
 
@@ -81,7 +82,7 @@ static void openView(const char *path)
 	WMRealizeWidget(win);
 	WMMapSubwidgets(win);
 	WMMapWidget(win);
-	WMSetDocumentViewDocument(view, WMOpenDocument(path, NULL));
+	WMSetDocumentViewDocument(view, WMOpenDocument(path, WMSextantPlatform(), NULL));
 	WMFlushScreen(tScreen);
 	memset(told, 0, sizeof(told));
 }
@@ -210,7 +211,7 @@ static void testReload(void)
 static void testPagesOfSizes(void)
 {
 	char *path = pathIn("sizes.cbz"), *temporary = pathIn("sizes.new.cbz");
-	WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), NULL);
+	WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), WMSextantPlatform(), NULL);
 	RImage *cover = solid(600, 800, 0xc8, 0, 0), *page = solid(300, 400, 0, 0xc8, 0);
 	double zoom;
 

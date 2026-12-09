@@ -144,7 +144,14 @@ unsigned char *W_ArchiveCopy(const WMArchive *archive, uint64_t offset, size_t l
 	return copy;
 }
 
-static WMArchive *openData(const unsigned char *data, size_t size, void *mapping, WMArchiveStatus *status)
+/* the platform has the CRC-32 a format that keeps checksums needs */
+static int platformServes(const W_ArchiveBackend *backend, const SXPlatform *platform)
+{
+	return !backend->checksummed || (platform && platform->crc32);
+}
+
+static WMArchive *openData(const unsigned char *data, size_t size, void *mapping, const SXPlatform *platform,
+			   WMArchiveStatus *status)
 {
 	const W_ArchiveBackend *backend = detect(data, size);
 	WMArchive *archive;
@@ -152,6 +159,10 @@ static WMArchive *openData(const unsigned char *data, size_t size, void *mapping
 
 	if (backend == NULL) {
 		setStatus(status, WMArchiveErrorFormat);
+		return NULL;
+	}
+	if (!platformServes(backend, platform)) {
+		setStatus(status, WMArchiveErrorUnsupported);
 		return NULL;
 	}
 	archive = calloc(1, sizeof(WMArchive));
@@ -164,6 +175,7 @@ static WMArchive *openData(const unsigned char *data, size_t size, void *mapping
 	archive->size = size;
 	archive->mapping = mapping;
 	archive->mappingSize = mapping ? size : 0;
+	archive->platform = platform;
 	result = backend->list(archive);
 	if (result != WMArchiveOK) {
 		WMCloseArchive(archive);
@@ -174,12 +186,12 @@ static WMArchive *openData(const unsigned char *data, size_t size, void *mapping
 	return archive;
 }
 
-WMArchive *WMOpenArchiveData(const void *data, size_t size, WMArchiveStatus *status)
+WMArchive *WMOpenArchiveData(const void *data, size_t size, const SXPlatform *platform, WMArchiveStatus *status)
 {
-	return openData(data, size, NULL, status);
+	return openData(data, size, NULL, platform, status);
 }
 
-WMArchive *WMOpenArchive(const char *path, WMArchiveStatus *status)
+WMArchive *WMOpenArchive(const char *path, const SXPlatform *platform, WMArchiveStatus *status)
 {
 	struct stat st;
 	void *mapping;
@@ -211,7 +223,7 @@ WMArchive *WMOpenArchive(const char *path, WMArchiveStatus *status)
 		setStatus(status, WMArchiveErrorOpen);
 		return NULL;
 	}
-	archive = openData(mapping, (size_t)st.st_size, mapping, status);
+	archive = openData(mapping, (size_t)st.st_size, mapping, platform, status);
 	if (archive == NULL)
 		munmap(mapping, (size_t)st.st_size);
 	return archive;
@@ -343,7 +355,8 @@ static FILE *createBeside(const char *path, char **temporaryPath)
 	return NULL;
 }
 
-WMArchiveWriter *WMCreateArchiveWriter(const char *path, WMArchiveFormat format, WMArchiveStatus *status)
+WMArchiveWriter *WMCreateArchiveWriter(const char *path, WMArchiveFormat format, const SXPlatform *platform,
+				       WMArchiveStatus *status)
 {
 	const W_ArchiveBackend *backend = backendOf(format);
 	WMArchiveWriter *writer;
@@ -352,13 +365,18 @@ WMArchiveWriter *WMCreateArchiveWriter(const char *path, WMArchiveFormat format,
 		setStatus(status, WMArchiveErrorInvalid);
 		return NULL;
 	}
+	if (!platformServes(backend, platform)) {
+		setStatus(status, WMArchiveErrorUnsupported);
+		return NULL;
+	}
 	writer = calloc(1, sizeof(WMArchiveWriter));
 	if (writer == NULL) {
 		setStatus(status, WMArchiveErrorNoMemory);
 		return NULL;
 	}
 	writer->backend = backend;
-	writer->level = WMCompressDefault;
+	writer->platform = platform;
+	writer->level = SXCompressDefault;
 	writer->path = QL_Strdup(path);
 	writer->file = createBeside(path, &writer->temporaryPath);
 	if (writer->file == NULL) {
@@ -371,7 +389,7 @@ WMArchiveWriter *WMCreateArchiveWriter(const char *path, WMArchiveFormat format,
 	return writer;
 }
 
-void WMSetArchiveWriterLevel(WMArchiveWriter *writer, WMCompressLevel level)
+void WMSetArchiveWriterLevel(WMArchiveWriter *writer, SXCompressLevel level)
 {
 	writer->level = level;
 }

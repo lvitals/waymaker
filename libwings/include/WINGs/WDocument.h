@@ -8,7 +8,7 @@
  * gains without a change.
  *
  *   WMDocumentStatus status;
- *   WMDocument *doc = WMOpenDocument("book.cbz", &status);
+ *   WMDocument *doc = WMOpenDocument("book.cbz", WMSextantPlatform(), &status);   (WEngines.h)
  *
  *   if (doc == NULL) {
  *           fprintf(stderr, "%s\n", _(WMDocumentStatusString(status)));
@@ -24,6 +24,11 @@
  * that is a picture without a resolution of its own takes one CSS pixel
  * (1/96 inch) per pixel.
  *
+ * What depends on the system comes from the platform given at open or
+ * create (Sextant/SXPlatform.h; libwings gives WMSextantPlatform(),
+ * WEngines.h): the compression of the books kept in archives. NULL gives
+ * the formats that need none.
+ *
  * Pages are numbered from 0. Strings are UTF-8. A status out argument
  * may be NULL when the caller does not need it.
  *
@@ -36,7 +41,7 @@
 
 #include <stddef.h>
 
-#include <WINGs/WCompress.h>
+#include <Sextant/SXPlatform.h>	/* the platform, SXCompressLevel */
 #include <wraster.h>
 
 typedef struct WMDocument WMDocument;
@@ -129,9 +134,9 @@ int WMDocumentFormatHasField(const WMDocumentFormat *format, WMDocumentField fie
 /* ------------------------------------------------------------------ */
 
 /* a file opened, its format told by its content (its name only breaks ties); NULL and *status on failure */
-WMDocument *WMOpenDocument(const char *path, WMDocumentStatus *status);
+WMDocument *WMOpenDocument(const char *path, const SXPlatform *platform, WMDocumentStatus *status);
 /* a new, empty document of a format that can be written */
-WMDocument *WMCreateDocument(const WMDocumentFormat *format, WMDocumentStatus *status);
+WMDocument *WMCreateDocument(const WMDocumentFormat *format, const SXPlatform *platform, WMDocumentStatus *status);
 /* closed and freed, saved or not */
 void WMCloseDocument(WMDocument *doc);
 
@@ -312,7 +317,7 @@ WMDocumentStatus WMSetDocumentMetadata(WMDocument *doc, WMDocumentField field, c
 /* ------------------------------------------------------------------ */
 
 typedef struct {
-	WMCompressLevel compression;	/* for the formats that compress */
+	SXCompressLevel compression;	/* for the formats that compress */
 	double rasterPixelsPerInch;	/* pages drawn as pictures to be saved in a format of pictures */
 } WMDocumentSaveOptions;
 

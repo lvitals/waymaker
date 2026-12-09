@@ -7,6 +7,7 @@
 
 #include <WINGs/WArchive.h>
 #include <WINGs/WCompress.h>
+#include <WINGs/WEngines.h>
 
 #include <stdint.h>
 #include <stdio.h>
@@ -186,7 +187,7 @@ static void testLzma(void)
 		for (int kind = 0; kind < 2; kind++) {
 			unsigned char *data = kind ? randomBytes(sizes[i], 3) : textBytes(sizes[i]);
 
-			for (int level = WMCompressFastest; level <= WMCompressSmallest; level++) {
+			for (int level = SXCompressFastest; level <= SXCompressSmallest; level++) {
 				unsigned char properties[WMLzmaPropertiesSize];
 				size_t packedSize = 0;
 				unsigned char *packed = WMLzmaEncode(data, sizes[i], level, properties, &packedSize);
@@ -224,7 +225,7 @@ static void checkArchive(WMArchiveFormat format, const char *fileName)
 	const char *longName = "a/very/long/path/that/does/not/fit/in/one/hundred/bytes/of/the/name/field/"
 			       "so/it/needs/the/prefix/or/pax/entrée.txt";
 	WMArchiveStatus status;
-	WMArchiveWriter *w = WMCreateArchiveWriter(path, format, &status);
+	WMArchiveWriter *w = WMCreateArchiveWriter(path, format, WMSextantPlatform(), &status);
 	WMArchive *a;
 	const WMArchiveEntry *e;
 	int i;
@@ -240,7 +241,7 @@ static void checkArchive(WMArchiveFormat format, const char *fileName)
 	CHECK_INT(WMAddArchiveFile(w, "empty", "", 0, WMArchiveCompress, 1000000000), WMArchiveOK);
 	CHECK_INT(WMFinishArchiveWriter(w), WMArchiveOK);
 
-	a = WMOpenArchive(path, &status);
+	a = WMOpenArchive(path, WMSextantPlatform(), &status);
 	CHECK_INT(status, WMArchiveOK);
 	CHECK(a != NULL);
 	if (a == NULL)
@@ -351,7 +352,7 @@ static void checkEntry(WMArchive *a, const char *name, size_t size, uint32_t crc
 static void test7z(void)
 {
 	WMArchiveStatus status;
-	WMArchive *a = WMOpenArchiveData(sevenZipSolid, sizeof(sevenZipSolid), &status);
+	WMArchive *a = WMOpenArchiveData(sevenZipSolid, sizeof(sevenZipSolid), WMSextantPlatform(), &status);
 	const WMArchiveEntry *e;
 	unsigned char *prefix;
 	size_t size;
@@ -374,7 +375,7 @@ static void test7z(void)
 	free(prefix);
 	WMCloseArchive(a);
 
-	a = WMOpenArchiveData(sevenZipBcj, sizeof(sevenZipBcj), &status);
+	a = WMOpenArchiveData(sevenZipBcj, sizeof(sevenZipBcj), WMSextantPlatform(), &status);
 	CHECK_INT(status, WMArchiveOK);
 	if (a) {
 		checkEntry(a, "call.bin", 192, 0x8991c7fau);
@@ -387,7 +388,7 @@ static void testDamaged(void)
 	char *path = pathIn("damaged.zip");
 	unsigned char *text = textBytes(20000), *file;
 	WMArchiveStatus status;
-	WMArchiveWriter *w = WMCreateArchiveWriter(path, WMArchiveZip, &status);
+	WMArchiveWriter *w = WMCreateArchiveWriter(path, WMArchiveZip, WMSextantPlatform(), &status);
 	WMArchive *a;
 	FILE *f;
 	long size;
@@ -405,7 +406,7 @@ static void testDamaged(void)
 
 	/* a changed byte inside the compressed data: the checksum (or the stream) tells */
 	file[40] ^= 0x55;
-	a = WMOpenArchiveData(file, (size_t)size, &status);
+	a = WMOpenArchiveData(file, (size_t)size, WMSextantPlatform(), &status);
 	CHECK(a != NULL);
 	if (a) {
 		CHECK(WMReadArchiveEntry(a, 0, &got, &status) == NULL);
@@ -413,10 +414,10 @@ static void testDamaged(void)
 		WMCloseArchive(a);
 	}
 	/* not an archive */
-	CHECK(WMOpenArchiveData("hello", 5, &status) == NULL);
+	CHECK(WMOpenArchiveData("hello", 5, WMSextantPlatform(), &status) == NULL);
 	CHECK_INT(status, WMArchiveErrorFormat);
 	/* a central directory cut off */
-	CHECK(WMOpenArchiveData(file, (size_t)size - 30, &status) == NULL);
+	CHECK(WMOpenArchiveData(file, (size_t)size - 30, WMSextantPlatform(), &status) == NULL);
 
 	free(file);
 	free(text);
@@ -428,7 +429,7 @@ static void testCancel(void)
 {
 	char *path = pathIn("cancelled.zip");
 	WMArchiveStatus status;
-	WMArchiveWriter *w = WMCreateArchiveWriter(path, WMArchiveZip, &status);
+	WMArchiveWriter *w = WMCreateArchiveWriter(path, WMArchiveZip, WMSextantPlatform(), &status);
 
 	WMAddArchiveFile(w, "a", "a", 1, WMArchiveStore, 0);
 	WMCancelArchiveWriter(w);
@@ -436,6 +437,66 @@ static void testCancel(void)
 	CHECK(rmdir(directory) == 0);	/* nothing left beside it */
 	CHECK(mkdir(directory, S_IRWXU) == 0);
 	free(path);
+}
+
+/* what the archives do without a platform, or with one that lacks an operation */
+static void testPlatform(void)
+{
+	const SXPlatform *wings = WMSextantPlatform();
+	SXPlatform checksumsOnly = { .crc32 = wings->crc32, .data = wings->data };
+	char *tar = pathIn("bare.tar"), *zip = pathIn("bare.zip");
+	unsigned char *text = textBytes(5000), *bytes;
+	WMArchiveStatus status;
+	WMArchiveWriter *w;
+	WMArchive *a;
+	size_t size;
+
+	/* tar needs nothing */
+	w = WMCreateArchiveWriter(tar, WMArchiveTar, NULL, &status);
+	CHECK(w != NULL);
+	CHECK_INT(WMAddArchiveFile(w, "t", text, 5000, WMArchiveCompress, 0), WMArchiveOK);
+	CHECK_INT(WMFinishArchiveWriter(w), WMArchiveOK);
+	a = WMOpenArchive(tar, NULL, &status);
+	CHECK_INT(status, WMArchiveOK);
+	bytes = a ? WMReadArchiveEntry(a, 0, &size, &status) : NULL;
+	CHECK(bytes && size == 5000 && memcmp(bytes, text, size) == 0);
+	free(bytes);
+	WMCloseArchive(a);
+
+	/* ZIP and 7z keep CRC-32 checksums: not without the platform's */
+	CHECK(WMCreateArchiveWriter(zip, WMArchiveZip, NULL, &status) == NULL);
+	CHECK_INT(status, WMArchiveErrorUnsupported);
+	CHECK(WMCreateArchiveWriter(zip, WMArchive7z, NULL, &status) == NULL);
+	CHECK_INT(status, WMArchiveErrorUnsupported);
+
+	/* without deflate a ZIP keeps its entries stored, and reads them back */
+	w = WMCreateArchiveWriter(zip, WMArchiveZip, &checksumsOnly, &status);
+	CHECK(w != NULL);
+	CHECK_INT(WMAddArchiveFile(w, "t", text, 5000, WMArchiveCompress, 0), WMArchiveOK);
+	CHECK_INT(WMFinishArchiveWriter(w), WMArchiveOK);
+	a = WMOpenArchive(zip, &checksumsOnly, &status);
+	CHECK(a && WMGetArchiveEntry(a, 0)->storedSize == 5000);
+	bytes = a ? WMReadArchiveEntry(a, 0, &size, &status) : NULL;
+	CHECK(bytes && size == 5000 && memcmp(bytes, text, size) == 0);
+	free(bytes);
+	WMCloseArchive(a);
+	CHECK(WMOpenArchive(zip, NULL, &status) == NULL);
+	CHECK_INT(status, WMArchiveErrorUnsupported);
+
+	/* a deflated entry needs the platform's inflate */
+	w = WMCreateArchiveWriter(zip, WMArchiveZip, wings, &status);
+	CHECK_INT(WMAddArchiveFile(w, "t", text, 5000, WMArchiveCompress, 0), WMArchiveOK);
+	CHECK_INT(WMFinishArchiveWriter(w), WMArchiveOK);
+	a = WMOpenArchive(zip, &checksumsOnly, &status);
+	CHECK(a && WMReadArchiveEntry(a, 0, &size, &status) == NULL);
+	CHECK_INT(status, WMArchiveErrorUnsupported);
+	WMCloseArchive(a);
+
+	unlink(tar);
+	unlink(zip);
+	free(tar);
+	free(zip);
+	free(text);
 }
 
 int main(void)
@@ -452,6 +513,7 @@ int main(void)
 	RUN(test7z);
 	RUN(testDamaged);
 	RUN(testCancel);
+	RUN(testPlatform);
 	rmdir(directory);
 	return testsDone();
 }
