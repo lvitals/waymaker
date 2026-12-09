@@ -1511,7 +1511,11 @@ void view_mapped(struct wm_view *view)
 	}
 	/* its application's icon comes now: the icon yard's line, if it makes one, kept free */
 	dock_refresh(view->server);
-	if (!view->maximized && !view->fullscreen && !view->move_on_map && view->server->placing != view)
+	/* one that opened maximized fills its room again: sized before it was shown, its title
+	 * bar may have come since, the docks' room changed (neither reached it unmapped) */
+	if (view->maximized)
+		view_rearrange(view);
+	else if (!view->fullscreen && !view->move_on_map && view->server->placing != view)
 		keep_inside(view);
 	if (view->xsurface)
 		xwayland_configure(view);
