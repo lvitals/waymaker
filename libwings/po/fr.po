@@ -1172,6 +1172,9 @@ msgstr "Recharger"
 msgid "Home (Alt+Home)"
 msgstr "Dossier personnel (Alt+Origine)"
 
+msgid "New Folder (Ctrl+Shift+N)"
+msgstr "Nouveau dossier (Ctrl+Maj+N)"
+
 msgid "New folder (Ctrl+Shift+N)"
 msgstr "Nouveau dossier (Ctrl+Maj+N)"
 

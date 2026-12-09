@@ -1172,6 +1172,9 @@ msgstr "Neu laden"
 msgid "Home (Alt+Home)"
 msgstr "Persönlicher Ordner (Alt+Pos1)"
 
+msgid "New Folder (Ctrl+Shift+N)"
+msgstr "Neuer Ordner (Strg+Umschalt+N)"
+
 msgid "New folder (Ctrl+Shift+N)"
 msgstr "Neuer Ordner (Strg+Umschalt+N)"
 

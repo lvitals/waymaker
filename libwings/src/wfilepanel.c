@@ -324,6 +324,7 @@ struct W_FilePanel {
 	WMButton *cancelButton;
 	WMButton *homeButton;
 	WMButton *emptyTrashButton;	/* in the tool bar while a Trash is viewed */
+	WMButton *newFolderButton;	/* after the location: a folder made in the one viewed */
 	WMArray *templates;	/* the paths of the New Document menu, while it is shown */
 	WMArray *actions;	/* the paths of the Actions menu, while it is shown */
 	char *pendingTemplate;	/* the one chosen there */
@@ -4040,6 +4041,7 @@ static const char forwardSVG[] = ARROW_SVG("M3 8h9.5M8.5 3.5L13 8l-4.5 4.5");
 static const char homeSVG[] = ARROW_SVG("M2 7.5L8 2.5l6 5M3.75 6.25V13.5h3.25V10h2v3.5h3.25V6.25");
 static const char menuSVG[] = ARROW_SVG("M2.5 4h11M2.5 8h11M2.5 12h11");
 static const char splitSVG[] = ARROW_SVG("M1.5 2.5h13v11h-13zM8 2.5v11");
+static const char newFolderSVG[] = ARROW_SVG("M1.5 4V13h8M1.5 4V2.5h4.5l1.5 1.5h7V8M12 9.5v5M9.5 12h5");
 #undef ARROW_SVG
 
 typedef struct {
@@ -6721,6 +6723,14 @@ static void showTrashButton(WMFilePanel *panel)
 {
 	Bool shown = panel->flags.manager && viewingTrash(panel);
 
+	if (panel->newFolderButton) {
+		/* a folder made where there is one, writable: not in a search, the recent files or a Trash */
+		char *dir = viewDirectory(panel);
+
+		WMSetButtonEnabled(panel->newFolderButton,
+				   panel->virtualPaths == NULL && !viewingTrash(panel) && access(dir, W_OK) == 0);
+		wfree(dir);
+	}
 	if (panel->emptyTrashButton == NULL)
 		return;
 	if (shown != (WMWidgetIsMapped(panel->emptyTrashButton) != 0)) {
@@ -13080,6 +13090,12 @@ static void goHome(WMWidget *w, void *data)
 	WMSetFilePanelDirectory(data, wgethomedir());
 }
 
+static void newFolderClick(WMWidget *w, void *data)
+{
+	(void)w;
+	newItem(data, True);
+}
+
 static void buttonClick(WMWidget *w, void *data)
 {
 	WMFilePanel *panel = data;
@@ -13173,6 +13189,7 @@ static void setTexts(WMFilePanel *panel)
 	WMSetBalloonTextForView(_("Icon size (Ctrl+wheel)"), WMWidgetView(panel->zoomSlider));
 	WMSetBalloonTextForView(_("Split: two folders side by side, files dragged between them (F3)"),
 				WMWidgetView(panel->splitButton));
+	WMSetBalloonTextForView(_("New Folder (Ctrl+Shift+N)"), WMWidgetView(panel->newFolderButton));
 	WMSetBalloonTextForView(_("Back: the folder above (Alt+Left)"), WMWidgetView(panel->backButton));
 	WMSetBalloonTextForView(_("Forward: the folder opened before (Alt+Right)"), WMWidgetView(panel->forwardButton));
 	WMSetBalloonTextForView(_("A folder of the path: click to go there; after them, to type a location (Ctrl+L)"),
@@ -13281,6 +13298,16 @@ static WMFilePanel *makePanel(WMScreen *scr, const char *name, const char *title
 	WMAddNotificationObserver(pathEditingEnded, panel, WMTextDidEndEditingNotification, panel->pathField);
 	WMAddNotificationObserver(pathTextChanged, panel, WMTextDidChangeNotification, panel->pathField);
 
+	{
+		/* New Folder, after the location: the file manager's and the open and save panels' */
+		static ViewIcon newFolderIcon = { newFolderSVG, 0, NULL };
+		WMPixmap *pix = viewIconPixmap(scr, &newFolderIcon);
+
+		panel->newFolderButton = iconButton((WMWidget *)header, pix, pix, 0, 0, NULL);
+		WMReleasePixmap(pix);
+		WMSetButtonAction(panel->newFolderButton, newFolderClick, panel);
+		WMAddBoxWidget(header, panel->newFolderButton, False, False);
+	}
 	{
 		/* Split, after the location: a file manager's, shown by makeManager */
 		static ViewIcon splitIcon = { splitSVG, 0, NULL };

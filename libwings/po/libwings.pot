@@ -1915,6 +1915,9 @@ msgstr ""
 msgid "Home (Alt+Home)"
 msgstr ""
 
+msgid "New Folder (Ctrl+Shift+N)"
+msgstr ""
+
 msgid "Delete everything in the Trash for good"
 msgstr ""
 

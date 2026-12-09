@@ -1265,6 +1265,9 @@ msgstr "Recarregar"
 msgid "Home (Alt+Home)"
 msgstr "Pasta pessoal (Alt+Home)"
 
+msgid "New Folder (Ctrl+Shift+N)"
+msgstr "Nova pasta (Ctrl+Shift+N)"
+
 msgid "New folder (Ctrl+Shift+N)"
 msgstr "Nova pasta (Ctrl+Shift+N)"
 

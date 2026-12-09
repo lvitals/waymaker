@@ -1172,6 +1172,9 @@ msgstr "Recargar"
 msgid "Home (Alt+Home)"
 msgstr "Carpeta personal (Alt+Inicio)"
 
+msgid "New Folder (Ctrl+Shift+N)"
+msgstr "Carpeta nueva (Ctrl+Mayús+N)"
+
 msgid "New folder (Ctrl+Shift+N)"
 msgstr "Carpeta nueva (Ctrl+Mayús+N)"
 
