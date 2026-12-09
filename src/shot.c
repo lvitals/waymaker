@@ -68,6 +68,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <wlr/interfaces/wlr_ext_image_capture_source_v1.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_data_device.h>
 #include <wlr/types/wlr_ext_foreign_toplevel_list_v1.h>
@@ -120,6 +121,8 @@ static struct {
 	struct wlr_ext_foreign_toplevel_list_v1 *toplevels;
 	struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1 *toplevelSources;
 	struct wl_listener newSource;
+	struct wl_list alones;	/* struct alone: the windows being captured alone */
+	const struct wlr_ext_image_capture_source_v1_interface *sceneImpl;	/* what draws them */
 	char *onTop[8];	/* the app_ids kept on top (KeepOnTop) */
 } shot;
 
@@ -290,8 +293,61 @@ void shot_view_unmapped(struct wm_view *view)
  */
 struct alone {
 	struct wlr_scene *scene;
+	struct wlr_scene_tree *surfaces;
+	struct wlr_ext_image_capture_source_v1 *source;
+	struct wl_list link;	/* shot.alones */
 	struct wl_listener destroy;
+	struct wl_listener frame;	/* before the source draws */
 };
+
+/*
+ * The image is as large as the nodes of the scene reach, the hidden ones counted
+ * too: a surface with nothing to show (unmapped, without a buffer, a program's spare
+ * one placed far outside its window) would leave an empty band around the window.
+ * Such a surface waits at the corner of the window, out of the way; a shown one
+ * goes back where it belongs. (px, py): the parent of the node, from the window's surface.
+ */
+static void tidy_node(struct wlr_scene_node *node, int px, int py, bool hidden)
+{
+	if (node->type == WLR_SCENE_NODE_TREE) {
+		struct wlr_scene_tree *tree = wlr_scene_tree_from_node(node);
+		struct wlr_scene_node *child;
+
+		hidden = hidden || !node->enabled;
+		wl_list_for_each(child, &tree->children, link)
+			tidy_node(child, px + node->x, py + node->y, hidden);
+	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
+		struct wlr_scene_buffer *b = wlr_scene_buffer_from_node(node);
+		bool shown = !hidden && node->enabled && b->buffer != NULL;
+
+		if (wlr_scene_surface_try_from_buffer(b))
+			wlr_scene_node_set_position(node, shown ? 0 : -px, shown ? 0 : -py);
+	}
+}
+
+static void alone_tidy(struct alone *a)
+{
+	tidy_node(&a->surfaces->node, -a->surfaces->node.x, -a->surfaces->node.y, false);
+}
+
+static void alone_frame(struct wl_listener *listener, void *data)
+{
+	struct alone *a = wl_container_of(listener, a, frame);
+
+	(void)data;
+	alone_tidy(a);
+}
+
+/* the first frame is drawn when the capture starts, without a frame event */
+static void alone_start(struct wlr_ext_image_capture_source_v1 *source, bool with_cursors)
+{
+	struct alone *a;
+
+	wl_list_for_each(a, &shot.alones, link)
+		if (a->source == source)
+			alone_tidy(a);
+	shot.sceneImpl->start(source, with_cursors);
+}
 
 static void alone_destroy(struct wl_listener *listener, void *data)
 {
@@ -299,8 +355,35 @@ static void alone_destroy(struct wl_listener *listener, void *data)
 
 	(void)data;
 	wl_list_remove(&a->destroy.link);
+	wl_list_remove(&a->frame.link);
+	wl_list_remove(&a->link);
 	wlr_scene_node_destroy(&a->scene->tree.node);
 	free(a);
+}
+
+/* the source drawn from the scene, tidied before each frame */
+static void alone_watch(struct alone *a)
+{
+	static struct wlr_ext_image_capture_source_v1_interface impl;
+	struct wlr_scene_output *out;
+
+	if (shot.sceneImpl == NULL) {
+		shot.sceneImpl = a->source->impl;
+		impl = *shot.sceneImpl;
+		impl.start = alone_start;
+	}
+	a->source->impl = &impl;
+	wl_list_insert(&shot.alones, &a->link);
+	wl_list_init(&a->frame.link);
+	a->frame.notify = alone_frame;
+	if (!wl_list_empty(&a->scene->outputs)) {
+		out = wl_container_of(a->scene->outputs.next, out, link);
+		/* first in line: before the source draws */
+		wl_list_insert(&out->output->events.frame.listener_list, &a->frame.link);
+	}
+	a->destroy.notify = alone_destroy;
+	wl_signal_add(&a->source->events.destroy, &a->destroy);
+	alone_tidy(a);
 }
 
 static void copy_buffer_node(struct wlr_scene_tree *root, struct wlr_scene_buffer *from)
@@ -371,14 +454,16 @@ static void new_toplevel_source(struct wl_listener *listener, void *data)
 		free(a);
 		return;
 	}
-	a->destroy.notify = alone_destroy;
-	wl_signal_add(&source->events.destroy, &a->destroy);
+	a->surfaces = surfaces;
+	a->source = source;
+	alone_watch(a);
 	wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request_accept(req, source);
 }
 
 static void toplevels_init(struct wm_server *server)
 {
 	shot.toplevels = wlr_ext_foreign_toplevel_list_v1_create(server->display, 1);
+	wl_list_init(&shot.alones);
 	shot.toplevelSources = wlr_ext_foreign_toplevel_image_capture_source_manager_v1_create(server->display, 1);
 	if (shot.toplevelSources) {
 		shot.newSource.notify = new_toplevel_source;
