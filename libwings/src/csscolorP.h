@@ -16,8 +16,8 @@
  * space and their components as given, "none" included. Values out of a
  * space's range are kept as given too: only drawing maps them into sRGB.
  *
- * Memory is wmalloc's: running out of it ends the program, as everywhere
- * in the toolkit.
+ * Memory is the engine's (webbaseP.h): the C library's, freed with free();
+ * running out of it aborts.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -91,7 +91,7 @@ void W_CopyCSSColor(W_CSSColor *to, const W_CSSColor *from);
 /* one of the named colors (6.1), ASCII case-insensitively: 0 when it is not one (system colors are not) */
 int W_CSSNamedColor(const char *name, unsigned char rgb[3]);
 
-/* the color written back (15), a new string (wfree) */
+/* the color written back (15), a new string (SX_Free) */
 char *W_CSSColorText(const W_CSSColor *color);
 
 /* what a system color stands for (W_CSSSystemColor), and its keyword */

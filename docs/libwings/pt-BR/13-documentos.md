@@ -575,6 +575,15 @@ estado por arquivo aberto, como o 7z guarda suas pastas). Acrescente o valor a
   permissões do arquivo substituído são mantidas.
 - **Preservar o que não se entende.** Ao regravar um arquivo do mesmo
   formato, elementos e entradas desconhecidos ficam como estavam.
+- **O motor web tem a sua própria base.** O núcleo (codificações, URLs,
+  HTML, XML, DOM, CSS, layout) aloca com `SX_Alloc`, `SX_Realloc`,
+  `SX_Free`, `SX_Strdup`, `SX_Strndup`, decodifica UTF-8 com
+  `SX_Utf8Decode` e indexa por strings com `SX_StringTable`
+  (`src/webbaseP.h`), nunca com a WUtil, para poder sair da libwings. A
+  memória é a da biblioteca C dos dois lados: o que ele entrega se libera
+  com `free()` (ou `wfree`), e os bytes que o `load` de uma plataforma
+  devolve são de `malloc`. `make check-layers` falha se o núcleo incluir
+  `WUtil.h`.
 - **Testes** com arquivos gerados por outros programas (zip, tar, bsdtar,
   7-Zip e Python durante o desenvolvimento), amostras deles nos testes,
   sanitizers limpos, e arquivos danificados: o leitor de 7z passou por

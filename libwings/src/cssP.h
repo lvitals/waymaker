@@ -18,8 +18,8 @@
  * filtered text), so that what the parser drops can still be written
  * back by an editor.
  *
- * Memory is wmalloc's: running out of it ends the program, as everywhere
- * in the toolkit.
+ * Memory is the engine's (webbaseP.h): the C library's, freed with free();
+ * running out of it aborts.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -219,10 +219,10 @@ void W_ParseCSSUnicodeRangeValue(const W_CSSSource *source, size_t start, size_t
  * values written back as text that reads back as the same values (9):
  * a comment between two tokens that would otherwise run together, idents
  * and strings escaped where they must be, numbers as written; a new
- * string (wfree)
+ * string (SX_Free)
  */
 char *W_CSSValuesText(const W_CSSValueList *values);
-/* the component values between the commas at the top (5.4.10): *groups a new array (wfree) of *count lists */
+/* the component values between the commas at the top (5.4.10): *groups a new array (SX_Free) of *count lists */
 void W_ParseCSSCommaSeparated(const W_CSSSource *source, W_CSSValueList **groups, int *count);
 
 /*

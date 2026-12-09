@@ -51,7 +51,7 @@
 #include "csscounterP.h"
 #include "linebreakP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <float.h>
 #include <limits.h>
@@ -314,7 +314,7 @@ static W_CSSStyle *keepStyle(W_CSSLayout *l, W_CSSStyle *style)
 {
 	if (l->styleCount == l->styleCapacity) {
 		l->styleCapacity = l->styleCapacity ? l->styleCapacity * 2 : 64;
-		l->styles = wrealloc(l->styles, sizeof(W_CSSStyle *) * l->styleCapacity);
+		l->styles = SX_Realloc(l->styles, sizeof(W_CSSStyle *) * l->styleCapacity);
 	}
 	l->styles[l->styleCount++] = style;
 	return style;
@@ -337,7 +337,7 @@ static int positionOf(const W_CSSStyle *style);
 
 static W_CSSBox *newBox(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style)
 {
-	W_CSSBox *box = wmalloc(sizeof(W_CSSBox));
+	W_CSSBox *box = SX_Alloc(sizeof(W_CSSBox));
 
 	memset(box, 0, sizeof(*box));
 	box->order = l->boxCount++;
@@ -382,15 +382,15 @@ static void freeBox(W_CSSBox *box)
 			W_CSSFreeInline(box->inlines);
 		}
 		freeBox(box->marker);
-		wfree(box->outOfFlow);
+		SX_Free(box->outOfFlow);
 		for (int i = 0; i < box->floatCount; i++)
 			freeBox(box->floats[i]);
-		wfree(box->floats);
+		SX_Free(box->floats);
 		if (box->tablePart == W_CSSTableBox) {
 			freeBox(box->table->columnBoxes);
 			W_CSSFreeTable(box->table);
 		}
-		wfree(box);
+		SX_Free(box);
 		box = next;
 	}
 }
@@ -398,7 +398,7 @@ static void freeBox(W_CSSBox *box)
 static W_CSSInlineBox *newInlineBox(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style,
 				    W_CSSInlineBox *parent)
 {
-	W_CSSInlineBox *box = wmalloc(sizeof(W_CSSInlineBox));
+	W_CSSInlineBox *box = SX_Alloc(sizeof(W_CSSInlineBox));
 
 	memset(box, 0, sizeof(*box));
 	box->node = node;
@@ -406,7 +406,7 @@ static W_CSSInlineBox *newInlineBox(W_CSSLayout *l, const W_DomNode *node, const
 	box->parent = parent;
 	if (l->inlineBoxCount == l->inlineBoxCapacity) {
 		l->inlineBoxCapacity = l->inlineBoxCapacity ? l->inlineBoxCapacity * 2 : 64;
-		l->inlineBoxes = wrealloc(l->inlineBoxes, sizeof(W_CSSInlineBox *) * l->inlineBoxCapacity);
+		l->inlineBoxes = SX_Realloc(l->inlineBoxes, sizeof(W_CSSInlineBox *) * l->inlineBoxCapacity);
 	}
 	l->inlineBoxes[l->inlineBoxCount++] = box;
 	return box;
@@ -449,12 +449,12 @@ typedef struct {
 static void startInline(W_CSSLayout *l, InlineBuilder *b, const W_CSSStyle *containerStyle)
 {
 	memset(b, 0, sizeof(*b));
-	b->in = wmalloc(sizeof(W_CSSInline));
+	b->in = SX_Alloc(sizeof(W_CSSInline));
 	memset(b->in, 0, sizeof(W_CSSInline));
 	b->root = newInlineBox(l, NULL, containerStyle, NULL);
 	b->spaceBefore = 1;
 	b->boxCapacity = 8;
-	b->in->boxes = wmalloc(sizeof(W_CSSInlineBox *) * b->boxCapacity);
+	b->in->boxes = SX_Alloc(sizeof(W_CSSInlineBox *) * b->boxCapacity);
 	b->in->boxes[b->in->boxCount++] = b->root;
 }
 
@@ -464,9 +464,9 @@ static void addChar(InlineBuilder *b, unsigned cp, unsigned char flags, W_CSSInl
 
 	if (in->length == b->capacity) {
 		b->capacity = b->capacity ? b->capacity * 2 : 64;
-		in->text = wrealloc(in->text, sizeof(unsigned) * b->capacity);
-		in->flags = wrealloc(in->flags, b->capacity);
-		in->owner = wrealloc(in->owner, sizeof(W_CSSInlineBox *) * b->capacity);
+		in->text = SX_Realloc(in->text, sizeof(unsigned) * b->capacity);
+		in->flags = SX_Realloc(in->flags, b->capacity);
+		in->owner = SX_Realloc(in->owner, sizeof(W_CSSInlineBox *) * b->capacity);
 	}
 	in->text[in->length] = cp;
 	in->flags[in->length] = flags;
@@ -482,7 +482,7 @@ static void addEdge(InlineBuilder *b, W_CSSInlineBox *box, int open)
 
 	if (in->edgeCount == in->edgeCapacity) {
 		in->edgeCapacity = in->edgeCapacity ? in->edgeCapacity * 2 : 16;
-		in->edges = wrealloc(in->edges, sizeof(W_CSSEdge) * in->edgeCapacity);
+		in->edges = SX_Realloc(in->edges, sizeof(W_CSSEdge) * in->edgeCapacity);
 	}
 	in->edges[in->edgeCount].position = in->length;
 	in->edges[in->edgeCount].open = open;
@@ -491,7 +491,7 @@ static void addEdge(InlineBuilder *b, W_CSSInlineBox *box, int open)
 	if (open) {
 		if (in->boxCount == b->boxCapacity) {
 			b->boxCapacity *= 2;
-			in->boxes = wrealloc(in->boxes, sizeof(W_CSSInlineBox *) * b->boxCapacity);
+			in->boxes = SX_Realloc(in->boxes, sizeof(W_CSSInlineBox *) * b->boxCapacity);
 		}
 		in->boxes[in->boxCount++] = box;
 	}
@@ -600,7 +600,7 @@ static void addAtomic(InlineBuilder *b, W_CSSBox *box, W_CSSInlineBox *owner)
 
 	if (in->atomicCount == b->atomicCapacity) {
 		b->atomicCapacity = b->atomicCapacity ? b->atomicCapacity * 2 : 4;
-		in->atomics = wrealloc(in->atomics, sizeof(W_CSSBox *) * b->atomicCapacity);
+		in->atomics = SX_Realloc(in->atomics, sizeof(W_CSSBox *) * b->atomicCapacity);
 	}
 	in->atomics[in->atomicCount++] = box;
 	addChar(b, OBJECT_REPLACEMENT, 0, owner);
@@ -821,7 +821,7 @@ static void *grow(void *items, int count, size_t size)
 {
 	/* the capacity is the next power of two: grown when the count reaches one */
 	if (count == 0 || (count & (count - 1)) == 0)
-		items = wrealloc(items, size * (count ? count * 2 : 4));
+		items = SX_Realloc(items, size * (count ? count * 2 : 4));
 	return items;
 }
 
@@ -1514,7 +1514,7 @@ static W_CSSBox *finishTable(TableBuilder *t)
 
 	closeGroup(t);
 	items = childrenOf(t->wrapper, &count);
-	ordered = wmalloc(sizeof(W_CSSBox *) * (count + 1));
+	ordered = SX_Alloc(sizeof(W_CSSBox *) * (count + 1));
 	for (int pass = 0; pass < 3; pass++)
 		for (int i = 0; i < count; i++) {
 			int caption = items[i]->tablePart == W_CSSTableCaption;
@@ -1524,10 +1524,10 @@ static W_CSSBox *finishTable(TableBuilder *t)
 				ordered[n++] = items[i];
 		}
 	relink(t->wrapper, ordered, n);
-	wfree(items);
-	wfree(ordered);
+	SX_Free(items);
+	SX_Free(ordered);
 	items = childrenOf(t->table, &count);
-	ordered = wmalloc(sizeof(W_CSSBox *) * (count + 1));
+	ordered = SX_Alloc(sizeof(W_CSSBox *) * (count + 1));
 	for (int i = 0; i < count; i++) {
 		if (header < 0 && items[i]->tablePart == W_CSSTableHeaderGroup)
 			header = i;
@@ -1543,8 +1543,8 @@ static W_CSSBox *finishTable(TableBuilder *t)
 	if (footer >= 0)
 		ordered[n++] = items[footer];
 	relink(t->table, ordered, n);
-	wfree(items);
-	wfree(ordered);
+	SX_Free(items);
+	SX_Free(ordered);
 	W_CSSFormTable(t->l, t->table, t->columns);
 	return t->wrapper;
 }
@@ -1578,7 +1578,7 @@ static void tableInFlow(Builder *g, const W_DomNode *node, const W_CSSStyle *sty
 		/* its style inherits from what it is in: the inline box open, or the block container */
 		const W_CSSStyle *parent = g->depth > 0 ? g->open[g->depth - 1]->style : g->container->style;
 
-		g->table = wmalloc(sizeof(TableBuilder));
+		g->table = SX_Alloc(sizeof(TableBuilder));
 		startTable(g->table, g->l, NULL, parent);
 		/* in an inline box, an inline-table (17.2.1, 3) */
 		g->table->inlineLevel = g->depth > 0;
@@ -1594,7 +1594,7 @@ static void closeTable(Builder *g)
 
 	g->table = NULL;
 	wrapper = finishTable(t);
-	wfree(t);
+	SX_Free(t);
 	if (inlineLevel) {
 		wrapper->atomic = 1;
 		addAtomic(&g->inl, wrapper, currentOwner(g));
@@ -2242,7 +2242,7 @@ int W_CSSPlaceFloat(W_CSSLayout *l, W_CSSBox *box, double originX, double origin
 	x = box->floating == W_CSSFloatRight ? right - width : left;
 	if (c->count == c->capacity) {
 		c->capacity = c->capacity ? c->capacity * 2 : 8;
-		c->areas = wrealloc(c->areas, sizeof(W_CSSFloatArea) * c->capacity);
+		c->areas = SX_Realloc(c->areas, sizeof(W_CSSFloatArea) * c->capacity);
 	}
 	c->areas[c->count] = (W_CSSFloatArea) { x, y, x + width, y + height, box->floating, y + height };
 	if (c->count > 0 && c->areas[c->count - 1].reach > y + height)
@@ -2330,7 +2330,7 @@ static double layoutContent(W_CSSLayout *l, W_CSSBox *box, double cbHeight, Stru
 
 	*resolved = NAN;
 	if (root) {
-		own = wmalloc(sizeof(W_CSSFloatContext));
+		own = SX_Alloc(sizeof(W_CSSFloatContext));
 		memset(own, 0, sizeof(*own));
 		l->floatContext = own;
 		box->bfcX = box->bfcY = 0;
@@ -2378,8 +2378,8 @@ static double layoutContent(W_CSSLayout *l, W_CSSBox *box, double cbHeight, Stru
 		for (int i = 0; i < own->count; i++)
 			if (own->areas[i].bottom > cursor)
 				cursor = own->areas[i].bottom;
-		wfree(own->areas);
-		wfree(own);
+		SX_Free(own->areas);
+		SX_Free(own);
 		l->floatContext = outer;
 	}
 	return cursor;
@@ -3034,7 +3034,7 @@ static int hasBackground(const W_CSSLayout *l, const W_CSSBox *box)
 
 W_CSSLayout *W_CSSLayoutDocument(W_CSSCascade *cascade, const W_DomNode *document, const W_CSSLayoutOptions *options)
 {
-	W_CSSLayout *l = wmalloc(sizeof(W_CSSLayout));
+	W_CSSLayout *l = SX_Alloc(sizeof(W_CSSLayout));
 	const W_DomNode *rootNode = rootElement(document);
 
 	memset(l, 0, sizeof(*l));
@@ -3093,16 +3093,16 @@ void W_FreeCSSLayout(W_CSSLayout *l)
 	/* the absolutely positioned boxes are in no box's children */
 	for (int i = 0; i < l->positionedCount; i++)
 		freeBox(l->positioned[i]);
-	wfree(l->positioned);
+	SX_Free(l->positioned);
 	W_CSSFreeGenerated(l);
 	W_CSSFreeImages(l);
 	for (int i = 0; i < l->inlineBoxCount; i++)
-		wfree(l->inlineBoxes[i]);
-	wfree(l->inlineBoxes);
+		SX_Free(l->inlineBoxes[i]);
+	SX_Free(l->inlineBoxes);
 	for (int i = l->styleCount - 1; i >= 0; i--)
 		W_FreeCSSStyle(l->styles[i]);
-	wfree(l->styles);
-	wfree(l);
+	SX_Free(l->styles);
+	SX_Free(l);
 }
 
 void W_CSSLayoutSize(const W_CSSLayout *l, double *width, double *height)

@@ -32,7 +32,7 @@
 
 #include "csscomputeP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -143,7 +143,7 @@ static void addPoint(Walk *w, double cut, double resume, int force, unsigned bro
 
 	if (w->count == w->capacity) {
 		w->capacity = w->capacity ? w->capacity * 2 : 64;
-		w->points = wrealloc(w->points, sizeof(Point) * (size_t)w->capacity);
+		w->points = SX_Realloc(w->points, sizeof(Point) * (size_t)w->capacity);
 	}
 	p = &w->points[w->count++];
 	p->cut = cut;
@@ -184,7 +184,7 @@ static void collect(Walk *w, const W_CSSBox *box, int inside)
 	do { \
 		if (top == capacity) { \
 			capacity = capacity ? capacity * 2 : 64; \
-			stack = wrealloc(stack, sizeof(Item) * (size_t)capacity); \
+			stack = SX_Realloc(stack, sizeof(Item) * (size_t)capacity); \
 		} \
 		stack[top].box = (b); \
 		stack[top].inside = (in); \
@@ -246,7 +246,7 @@ static void collect(Walk *w, const W_CSSBox *box, int inside)
 		for (const W_CSSBox *c = b->first; c; c = c->next)
 			PUSH(c, in);
 	}
-	wfree(stack);
+	SX_Free(stack);
 #undef PUSH
 }
 
@@ -264,7 +264,7 @@ static void addPage(W_CSSPage **pages, int *count, int *capacity, double top, do
 
 	if (*count == *capacity) {
 		*capacity = *capacity ? *capacity * 2 : 16;
-		*pages = wrealloc(*pages, sizeof(W_CSSPage) * (size_t)*capacity);
+		*pages = SX_Realloc(*pages, sizeof(W_CSSPage) * (size_t)*capacity);
 	}
 	p = &(*pages)[*count];
 	p->top = top;
@@ -343,7 +343,7 @@ int W_CSSPaginate(const W_CSSLayout *l, double height, W_CSSPage **out)
 	}
 	if (count == MAX_PAGES - 1 && top < end)
 		addPage(&pages, &count, &capacity, top, end, name, 0, w.ltr);
-	wfree(w.points);
+	SX_Free(w.points);
 	*out = pages;
 	return count;
 }

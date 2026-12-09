@@ -18,7 +18,7 @@
  */
 #include "urlP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 #include <string.h>
 #include <strings.h>
 
@@ -39,7 +39,7 @@ static void append(Buffer *b, const char *s, size_t n)
 	if (b->length + n + 1 > b->capacity) {
 		while (b->length + n + 1 > b->capacity)
 			b->capacity = b->capacity ? b->capacity * 2 : 64;
-		b->text = wrealloc(b->text, b->capacity);
+		b->text = SX_Realloc(b->text, b->capacity);
 	}
 	memcpy(b->text + b->length, s, n);
 	b->length += n;
@@ -106,7 +106,7 @@ static char *cleanUp(const char *s, int baseSpecial)
 		s++, n--;
 	while (n && (unsigned char)s[n - 1] <= ' ')
 		n--;
-	out = o = wmalloc(n + 1);
+	out = o = SX_Alloc(n + 1);
 	for (size_t i = 0; i < n; i++)
 		if (s[i] != '\t' && s[i] != '\n' && s[i] != '\r')
 			*o++ = s[i];
@@ -203,7 +203,7 @@ static void removeDotSegments(const char *path, size_t n, Buffer *out)
 		}
 	}
 	append(out, b.text, b.length);
-	wfree(b.text);
+	SX_Free(b.text);
 }
 
 char *W_ResolveURL(const char *base, const char *reference)
@@ -222,7 +222,7 @@ char *W_ResolveURL(const char *base, const char *reference)
 	split(ref, &r);
 	if (cleanBase == NULL || r.hasScheme || !b.hasScheme) {
 		/* nothing to resolve against (a base without a scheme is not one) */
-		wfree(cleanBase);
+		SX_Free(cleanBase);
 		if (r.hasScheme) {
 			/* its own dot segments removed all the same (5.2.2) */
 			append(&out, r.scheme, r.schemeLength + 1);
@@ -239,7 +239,7 @@ char *W_ResolveURL(const char *base, const char *reference)
 				append(&out, "#", 1);
 				append(&out, r.fragment, r.fragmentLength);
 			}
-			wfree(ref);
+			SX_Free(ref);
 			return out.text;
 		}
 		return ref;
@@ -285,7 +285,7 @@ char *W_ResolveURL(const char *base, const char *reference)
 				}
 				append(&merged, r.path, r.pathLength);
 				removeDotSegments(merged.text, merged.length, &out);
-				wfree(merged.text);
+				SX_Free(merged.text);
 			}
 			if (r.hasQuery) {
 				append(&out, "?", 1);
@@ -297,8 +297,8 @@ char *W_ResolveURL(const char *base, const char *reference)
 		append(&out, "#", 1);
 		append(&out, r.fragment, r.fragmentLength);
 	}
-	wfree(ref);
-	wfree(cleanBase);
+	SX_Free(ref);
+	SX_Free(cleanBase);
 	return out.text;
 }
 
@@ -408,7 +408,7 @@ unsigned char *W_ReadDataURL(const char *url, size_t *size, char **type)
 		}
 	}
 	/* the body percent-decoded */
-	body = wmalloc((size_t)(end - comma));
+	body = SX_Alloc((size_t)(end - comma));
 	for (const char *s = comma + 1; s < end; s++) {
 		int h, l;
 
@@ -424,7 +424,7 @@ unsigned char *W_ReadDataURL(const char *url, size_t *size, char **type)
 		long decoded = forgivingBase64(body, n);
 
 		if (decoded < 0) {
-			wfree(body);
+			SX_Free(body);
 			return NULL;
 		}
 		n = (size_t)decoded;
@@ -433,14 +433,14 @@ unsigned char *W_ReadDataURL(const char *url, size_t *size, char **type)
 	*size = n;
 	if (type) {
 		if (typeEnd > typeStart && url[typeStart] != ';')
-			*type = wstrndup(url + typeStart, typeEnd - typeStart);
+			*type = SX_Strndup(url + typeStart, typeEnd - typeStart);
 		else if (typeEnd > typeStart) {
 			/* only parameters: the default type with them */
-			*type = wmalloc(10 + typeEnd - typeStart + 1);
+			*type = SX_Alloc(10 + typeEnd - typeStart + 1);
 			memcpy(*type, "text/plain", 10);
 			memcpy(*type + 10, url + typeStart, typeEnd - typeStart);
 		} else
-			*type = wstrdup("text/plain;charset=US-ASCII");
+			*type = SX_Strdup("text/plain;charset=US-ASCII");
 	}
 	return body;
 }

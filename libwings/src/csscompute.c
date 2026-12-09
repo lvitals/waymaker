@@ -10,7 +10,7 @@
 #include "cssgrammarP.h"
 #include "domP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -239,12 +239,12 @@ static int evalValue(Expr *e, Sum *out)
 
 			if (inner.depth > MAX_DEPTH)
 				return 0;
-			inner.items = wmalloc(sizeof(W_CSSValue *) * (size_t)(v->values.count + 1));
+			inner.items = SX_Alloc(sizeof(W_CSSValue *) * (size_t)(v->values.count + 1));
 			for (int k = 0; k < v->values.count; k++)
 				if (v->values.items[k].type != W_CSSWhitespace)
 					inner.items[inner.count++] = &v->values.items[k];
 			ok = evalSum(&inner, out) && inner.i == inner.count;
-			wfree(inner.items);
+			SX_Free(inner.items);
 			return ok;
 		}
 		return 0;
@@ -323,7 +323,7 @@ static int evalArgs(const W_CSSComputeContext *x, const W_CSSValueList *values, 
 			return 0;
 		while (i < values->count && values->items[i].type != W_CSSComma)
 			i++;
-		e.items = wmalloc(sizeof(W_CSSValue *) * (size_t)(i - start + 1));
+		e.items = SX_Alloc(sizeof(W_CSSValue *) * (size_t)(i - start + 1));
 		for (int k = start; k < i; k++)
 			if (values->items[k].type != W_CSSWhitespace)
 				e.items[e.count++] = &values->items[k];
@@ -338,7 +338,7 @@ static int evalArgs(const W_CSSComputeContext *x, const W_CSSValueList *values, 
 		} else {
 			ok = evalSum(&e, &a->sums[a->count]) && e.i == e.count;
 		}
-		wfree(e.items);
+		SX_Free(e.items);
 		if (!ok)
 			return 0;
 		a->count++;
@@ -421,9 +421,9 @@ static int evalFunction(const W_CSSComputeContext *x, const W_CSSValue *f, Sum *
 	}
 	if (!isMath(name))
 		return 0;
-	a = wmalloc(sizeof(Args));
+	a = SX_Alloc(sizeof(Args));
 	if (!evalArgs(x, &f->values, a, depth, sameName(name, "round") || sameName(name, "clamp"))) {
-		wfree(a);
+		SX_Free(a);
 		return 0;
 	}
 	if (sameName(name, "calc")) {
@@ -532,7 +532,7 @@ static int evalFunction(const W_CSSComputeContext *x, const W_CSSValue *f, Sum *
 			setOne(out, SlotNumber, v > 0 ? 1 : v < 0 ? -1 : v);
 		}
 	}
-	wfree(a);
+	SX_Free(a);
 	return ok;
 }
 
@@ -544,7 +544,7 @@ static W_CSSValue *add(W_CSSValueList *list)
 {
 	if (list->count == list->capacity) {
 		list->capacity = list->capacity ? list->capacity * 2 : 8;
-		list->items = wrealloc(list->items, sizeof(W_CSSValue) * (size_t)list->capacity);
+		list->items = SX_Realloc(list->items, sizeof(W_CSSValue) * (size_t)list->capacity);
 	}
 	memset(&list->items[list->count], 0, sizeof(W_CSSValue));
 	return &list->items[list->count++];
@@ -558,7 +558,7 @@ static void addNumeric(W_CSSValueList *list, int slot, double v)
 	t->number = v == 0 ? 0 : v;	/* no "-0" */
 	t->integer = slot == SlotNumber && v == floor(v) && fabs(v) < 1e15;
 	if (t->type == W_CSSDimension)
-		t->text = wstrdup(slotUnits[slot]);
+		t->text = SX_Strdup(slotUnits[slot]);
 }
 
 static void addSpace(W_CSSValueList *list)
@@ -585,7 +585,7 @@ static void addTerm(W_CSSValueList *list, int slot, double v)
 	}
 	t = add(list);
 	t->type = W_CSSIdent;
-	t->text = wstrdup(isnan(v) ? "NaN" : v > 0 ? "infinity" : "-infinity");
+	t->text = SX_Strdup(isnan(v) ? "NaN" : v > 0 ? "infinity" : "-infinity");
 	if (slot != SlotNumber) {
 		addSpace(list);
 		addDelim(list, '*');
@@ -610,7 +610,7 @@ static void addSum(W_CSSValueList *list, const Sum *s)
 	}
 	f = add(list);
 	f->type = W_CSSFunction;
-	f->text = wstrdup("calc");
+	f->text = SX_Strdup("calc");
 	for (int k = 0; k < SlotCount; k++) {
 		double v = s->v[k];
 
@@ -691,7 +691,7 @@ static int computeColor(const W_CSSValue *v, W_CSSValueList *out)
 		W_CSSValue *t = add(out);
 
 		t->type = W_CSSIdent;
-		t->text = wstrdup(color.type == W_CSSColorCurrent ? "currentcolor" : v->text);
+		t->text = SX_Strdup(color.type == W_CSSColorCurrent ? "currentcolor" : v->text);
 		W_FreeCSSColor(&color);
 		return 1;
 	}
@@ -708,7 +708,7 @@ static int computeColor(const W_CSSValue *v, W_CSSValueList *out)
 		W_FreeCSSValues(&values);
 	}
 	W_FreeCSSSource(source);
-	wfree(text);
+	SX_Free(text);
 	return 1;
 }
 
@@ -764,7 +764,7 @@ static void computeOne(const W_CSSComputeContext *x, const W_CSSValue *v, W_CSSV
 			break;
 		t = add(out);
 		t->type = W_CSSFunction;
-		t->text = wstrdup(v->text);
+		t->text = SX_Strdup(v->text);
 		computeList(x, &v->values, &t->values, depth + 1);
 		return;
 	case W_CSSBlock:

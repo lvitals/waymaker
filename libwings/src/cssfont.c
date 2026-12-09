@@ -16,7 +16,7 @@
  */
 #include "csslayoutP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <string.h>
 #include <strings.h>
@@ -65,7 +65,7 @@ struct W_CSSFonts {
 
 W_CSSFonts *W_NewCSSFonts(const W_WebPlatform *platform)
 {
-	W_CSSFonts *f = wmalloc(sizeof(W_CSSFonts));
+	W_CSSFonts *f = SX_Alloc(sizeof(W_CSSFonts));
 
 	memset(f, 0, sizeof(*f));
 	f->platform = platform;
@@ -77,14 +77,14 @@ void W_FreeCSSFonts(W_CSSFonts *f)
 	if (f == NULL)
 		return;
 	for (int i = 0; i < f->familyCount; i++)
-		wfree(f->families[i].key);
-	wfree(f->families);
+		SX_Free(f->families[i].key);
+	SX_Free(f->families);
 	for (int i = 0; i < f->fontCount; i++)
 		W_DocCloseFont(f->fonts[i].font);
-	wfree(f->fonts);
-	wfree(f->lastFiles);
+	SX_Free(f->fonts);
+	SX_Free(f->lastFiles);
 	W_FreeCSSValues(&f->lastValue);
-	wfree(f);
+	SX_Free(f);
 }
 
 static W_DocFont *docFont(W_CSSFonts *f, W_FontFile *file)
@@ -94,7 +94,7 @@ static W_DocFont *docFont(W_CSSFonts *f, W_FontFile *file)
 			return f->fonts[i].font;
 	if (f->fontCount == f->fontCapacity) {
 		f->fontCapacity = f->fontCapacity ? f->fontCapacity * 2 : 8;
-		f->fonts = wrealloc(f->fonts, sizeof(FontEntry) * f->fontCapacity);
+		f->fonts = SX_Realloc(f->fonts, sizeof(FontEntry) * f->fontCapacity);
 	}
 	f->fonts[f->fontCount].file = file;
 	f->fonts[f->fontCount].font = W_DocUseFontFile(file);
@@ -124,9 +124,9 @@ static W_FontFile *familyFile(W_CSSFonts *f, const char *family, int style, int 
 	file = f->platform && f->platform->findFont ? f->platform->findFont(f->platform->data, family, style, &isMono) : NULL;
 	if (f->familyCount == f->familyCapacity) {
 		f->familyCapacity = f->familyCapacity ? f->familyCapacity * 2 : 8;
-		f->families = wrealloc(f->families, sizeof(FamilyEntry) * f->familyCapacity);
+		f->families = SX_Realloc(f->families, sizeof(FamilyEntry) * f->familyCapacity);
 	}
-	f->families[f->familyCount].key = wstrdup(key);
+	f->families[f->familyCount].key = SX_Strdup(key);
 	f->families[f->familyCount].file = file;
 	f->families[f->familyCount].mono = isMono;
 	f->familyCount++;
@@ -168,7 +168,7 @@ static void addFile(W_CSSFonts *f, W_FontFile *file, int mono, int first)
 	for (int i = 0; i < f->lastCount; i++)
 		if (f->lastFiles[i] == file)
 			return;
-	f->lastFiles = wrealloc(f->lastFiles, sizeof(W_FontFile *) * (f->lastCount + 1));
+	f->lastFiles = SX_Realloc(f->lastFiles, sizeof(W_FontFile *) * (f->lastCount + 1));
 	f->lastFiles[f->lastCount++] = file;
 	if (first)
 		f->lastMono = mono;
@@ -203,7 +203,7 @@ static void resolveFamilies(W_CSSFonts *f, const W_CSSStyle *style)
 	for (int i = 0; i < v->count; i++) {
 		if (f->lastValue.count == f->lastValue.capacity) {
 			f->lastValue.capacity = f->lastValue.capacity ? f->lastValue.capacity * 2 : 8;
-			f->lastValue.items = wrealloc(f->lastValue.items, sizeof(W_CSSValue) * f->lastValue.capacity);
+			f->lastValue.items = SX_Realloc(f->lastValue.items, sizeof(W_CSSValue) * f->lastValue.capacity);
 		}
 		W_CopyCSSValue(&f->lastValue.items[f->lastValue.count++], &v->items[i]);
 	}

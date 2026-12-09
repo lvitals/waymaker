@@ -13,7 +13,7 @@
 #include "htmlstyleP.h"
 #include "csscolorP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -398,7 +398,7 @@ static void mapBackground(const Out *o, const W_DomNode *e)
 
 	if (url == NULL || *url == 0)
 		return;
-	v = value = wmalloc(strlen(url) * 4 + 8);
+	v = value = SX_Alloc(strlen(url) * 4 + 8);
 	v += sprintf(v, "url(\"");
 	for (const char *s = url; *s; s++) {
 		if (*s == '"' || *s == '\\')
@@ -410,7 +410,7 @@ static void mapBackground(const Out *o, const W_DomNode *e)
 	}
 	strcpy(v, "\")");
 	add(o, "background-image", value);
-	wfree(value);
+	SX_Free(value);
 }
 
 /* an align attribute's "center"/"middle", "left", "right", "justify" as text-align */

@@ -29,7 +29,7 @@
  */
 #include "csslayoutP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -1223,7 +1223,7 @@ static void addLayer(Layers *s, const W_CSSBox *box)
 {
 	if (s->count == s->capacity) {
 		s->capacity = s->capacity ? s->capacity * 2 : 8;
-		s->boxes = wrealloc(s->boxes, sizeof(*s->boxes) * s->capacity);
+		s->boxes = SX_Realloc(s->boxes, sizeof(*s->boxes) * s->capacity);
 	}
 	s->boxes[s->count++] = box;
 }
@@ -1312,7 +1312,7 @@ static void paintLayer(Painter *p, const W_CSSBox *box)
 	paintLayers(p, &s, 0, zero);
 	paintFlow(p, box, 0);
 	paintLayers(p, &s, zero, s.count);
-	wfree(s.boxes);
+	SX_Free(s.boxes);
 	if (opacity < 1)
 		W_DocEndGroup(p->device);
 }

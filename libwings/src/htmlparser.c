@@ -23,7 +23,7 @@
 #include "htmlP.h"
 #include "domP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <string.h>
 
@@ -133,7 +133,7 @@ static void put(Buffer *b, const char *s, size_t n)
 		b->capacity = b->capacity ? b->capacity : STACK_FIRST_CAPACITY;
 		while (b->n + n + 1 > b->capacity)
 			b->capacity *= 2;
-		b->s = wrealloc(b->s, b->capacity);
+		b->s = SX_Realloc(b->s, b->capacity);
 	}
 	memcpy(b->s + b->n, s, n);
 	b->n += n;
@@ -171,7 +171,7 @@ static void putCodePoint(Buffer *b, unsigned c)
 static unsigned nextCodePoint(const char *s, size_t length, size_t *at)
 {
 	unsigned c = 0;
-	int n = wutf8_decode(s + *at, length - *at, &c);
+	int n = SX_Utf8Decode(s + *at, length - *at, &c);
 
 	*at += n > 0 ? (size_t)n : 1;
 	return n > 0 ? c : REPLACEMENT_CHARACTER;
@@ -372,7 +372,7 @@ static void push(Parser *p, W_DomNode *element)
 	countOpen(p, element, 1);
 	if (p->depth == p->stackCapacity) {
 		p->stackCapacity = p->stackCapacity ? p->stackCapacity * 2 : STACK_FIRST_CAPACITY;
-		p->stack = wrealloc(p->stack, sizeof(W_DomNode *) * (size_t)p->stackCapacity);
+		p->stack = SX_Realloc(p->stack, sizeof(W_DomNode *) * (size_t)p->stackCapacity);
 	}
 	p->stack[p->depth++] = element;
 }
@@ -643,7 +643,7 @@ static void keepDetached(Parser *p, W_DomNode *element)
 {
 	if (p->detachedCount == p->detachedCapacity) {
 		p->detachedCapacity = p->detachedCapacity ? p->detachedCapacity * 2 : STACK_FIRST_CAPACITY;
-		p->detached = wrealloc(p->detached, sizeof(W_DomNode *) * (size_t)p->detachedCapacity);
+		p->detached = SX_Realloc(p->detached, sizeof(W_DomNode *) * (size_t)p->detachedCapacity);
 	}
 	p->detached[p->detachedCount++] = element;
 }
@@ -701,12 +701,12 @@ static void parseText(Parser *p, const Token *t, W_HTMLTokenizerState state)
 
 static void saveToken(SavedToken *s, const Token *t)
 {
-	s->name = wstrdup(t->name);
+	s->name = SX_Strdup(t->name);
 	s->attributeCount = t->attributeCount;
-	s->attributes = t->attributeCount ? wmalloc(sizeof(Attribute) * (size_t)t->attributeCount) : NULL;
+	s->attributes = t->attributeCount ? SX_Alloc(sizeof(Attribute) * (size_t)t->attributeCount) : NULL;
 	for (int i = 0; i < t->attributeCount; i++) {
-		s->attributes[i].name = wstrdup(t->attributes[i].name);
-		s->attributes[i].value = wstrdup(t->attributes[i].value);
+		s->attributes[i].name = SX_Strdup(t->attributes[i].name);
+		s->attributes[i].value = SX_Strdup(t->attributes[i].value);
 		s->attributes[i].ns = t->attributes[i].ns;
 	}
 }
@@ -714,11 +714,11 @@ static void saveToken(SavedToken *s, const Token *t)
 static void freeSavedToken(SavedToken *s)
 {
 	for (int i = 0; i < s->attributeCount; i++) {
-		wfree((char *)s->attributes[i].name);
-		wfree((char *)s->attributes[i].value);
+		SX_Free((char *)s->attributes[i].name);
+		SX_Free((char *)s->attributes[i].value);
 	}
-	wfree(s->attributes);
-	wfree(s->name);
+	SX_Free(s->attributes);
+	SX_Free(s->name);
 	memset(s, 0, sizeof(*s));
 }
 
@@ -739,7 +739,7 @@ static void insertFormattingEntry(Parser *p, int at, W_DomNode *element, const S
 {
 	if (p->formattingCount == p->formattingCapacity) {
 		p->formattingCapacity = p->formattingCapacity ? p->formattingCapacity * 2 : STACK_FIRST_CAPACITY;
-		p->formatting = wrealloc(p->formatting, sizeof(Formatting) * (size_t)p->formattingCapacity);
+		p->formatting = SX_Realloc(p->formatting, sizeof(Formatting) * (size_t)p->formattingCapacity);
 	}
 	memmove(p->formatting + at + 1, p->formatting + at, sizeof(Formatting) * (size_t)(p->formattingCount - at));
 	p->formatting[at].element = element;
@@ -905,7 +905,7 @@ static void pushTemplateMode(Parser *p, Mode mode)
 {
 	if (p->templateCount == p->templateCapacity) {
 		p->templateCapacity = p->templateCapacity ? p->templateCapacity * 2 : STACK_FIRST_CAPACITY;
-		p->templateModes = wrealloc(p->templateModes, sizeof(Mode) * (size_t)p->templateCapacity);
+		p->templateModes = SX_Realloc(p->templateModes, sizeof(Mode) * (size_t)p->templateCapacity);
 	}
 	p->templateModes[p->templateCount++] = mode;
 }
@@ -2530,7 +2530,7 @@ static void received(void *context, const W_HTMLToken *token)
 	t.data = token->data;
 	t.length = token->length;
 	if (token->attributeCount > ATTRIBUTES_ON_STACK)
-		attributes = wmalloc(sizeof(Attribute) * (size_t)token->attributeCount);
+		attributes = SX_Alloc(sizeof(Attribute) * (size_t)token->attributeCount);
 	for (int i = 0; i < token->attributeCount; i++) {
 		attributes[i].name = token->attributes[i].name;
 		attributes[i].value = token->attributes[i].value;
@@ -2541,7 +2541,7 @@ static void received(void *context, const W_HTMLToken *token)
 	dispatch(p, &t);
 	tellForeign(p);
 	if (attributes != stack)
-		wfree(attributes);
+		SX_Free(attributes);
 }
 
 static void freeParser(Parser *p)
@@ -2554,14 +2554,14 @@ static void freeParser(Parser *p)
 			p->detached[roots++] = p->detached[i];
 	for (int i = 0; i < roots; i++)
 		W_FreeDomNode(p->detached[i]);
-	wfree(p->detached);
+	SX_Free(p->detached);
 	for (int i = 0; i < p->formattingCount; i++)
 		freeSavedToken(&p->formatting[i].token);
-	wfree(p->formatting);
-	wfree(p->stack);
-	wfree(p->templateModes);
-	wfree(p->tableCharacters.s);
-	wfree(p->pendingText.s);
+	SX_Free(p->formatting);
+	SX_Free(p->stack);
+	SX_Free(p->templateModes);
+	SX_Free(p->tableCharacters.s);
+	SX_Free(p->pendingText.s);
 	W_FreeHTMLTokenizer(p->tokenizer);
 }
 

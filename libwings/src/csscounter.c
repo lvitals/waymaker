@@ -18,7 +18,7 @@
  */
 #include "csscounterP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -64,7 +64,7 @@ static void append(Text *t, const char *s, size_t n)
 {
 	if (t->length + n + 1 > t->capacity) {
 		t->capacity = (t->length + n + 1) * 2;
-		t->text = wrealloc(t->text, t->capacity);
+		t->text = SX_Realloc(t->text, t->capacity);
 	}
 	memcpy(t->text + t->length, s, n);
 	t->length += n;
@@ -150,11 +150,11 @@ static int readSymbols(const W_CSSValueList *list, const W_CSSValue ***symbols)
 {
 	int n = items(list, NULL, 0);
 
-	*symbols = wmalloc(sizeof(W_CSSValue *) * (size_t)(n + 1));
+	*symbols = SX_Alloc(sizeof(W_CSSValue *) * (size_t)(n + 1));
 	items(list, *symbols, n);
 	for (int i = 0; i < n; i++)
 		if (!isSymbol((*symbols)[i])) {
-			wfree(*symbols);
+			SX_Free(*symbols);
 			*symbols = NULL;
 			return 0;
 		}
@@ -167,8 +167,8 @@ static int readAdditive(const W_CSSValueList *list, Style *s)
 	int n = 0;
 	long last = LONG_MAX;
 
-	s->weights = wmalloc(sizeof(long) * (size_t)(list->count + 1));
-	s->additive = wmalloc(sizeof(W_CSSValue *) * (size_t)(list->count + 1));
+	s->weights = SX_Alloc(sizeof(long) * (size_t)(list->count + 1));
+	s->additive = SX_Alloc(sizeof(W_CSSValue *) * (size_t)(list->count + 1));
 	for (int i = 0; i < list->count;) {
 		const W_CSSValue *weight = NULL, *symbol = NULL;
 
@@ -205,10 +205,10 @@ static const W_CSSDescriptorValue *descriptor(const W_CSSAtRuleBlock *b, const c
 
 static void freeStyle(Style *s)
 {
-	wfree(s->symbols);
-	wfree(s->weights);
-	wfree(s->additive);
-	wfree(s->fallback);
+	SX_Free(s->symbols);
+	SX_Free(s->weights);
+	SX_Free(s->additive);
+	SX_Free(s->fallback);
 	memset(s, 0, sizeof(*s));
 }
 
@@ -236,14 +236,14 @@ static int isPredefined(const char *name)
 /* the name a style is looked up by: those this specification defines ASCII lowercase (Counter Styles 3, 2) */
 static char *styleName(const char *name)
 {
-	char *lower = wstrdup(name);
+	char *lower = SX_Strdup(name);
 
 	for (char *p = lower; *p; p++)
 		if (*p >= 'A' && *p <= 'Z')
 			*p = (char)(*p - 'A' + 'a');
 	if (strcmp(lower, name) != 0 && !isPredefined(lower)) {
-		wfree(lower);
-		return wstrdup(name);
+		SX_Free(lower);
+		return SX_Strdup(name);
 	}
 	return lower;
 }
@@ -266,7 +266,7 @@ static void decimalStyle(Style *s)
 			digits[i].text = text[i];
 		}
 	s->system = SystemNumeric;
-	s->symbols = wmalloc(sizeof(W_CSSValue *) * 10);
+	s->symbols = SX_Alloc(sizeof(W_CSSValue *) * 10);
 	for (int i = 0; i < 10; i++)
 		s->symbols[i] = &digits[i];
 	s->symbolCount = 10;
@@ -296,7 +296,7 @@ static int resolve(W_CSSCascade *c, const char *name, Style *s, int depth)
 		s->system = SystemComplex;
 		s->complex = complex;
 		if (complex->fallback)
-			s->fallback = wstrdup(W_CSSCounterStrings + complex->fallback);
+			s->fallback = SX_Strdup(W_CSSCounterStrings + complex->fallback);
 		return 1;
 	}
 	/* the system (3.1) */
@@ -311,7 +311,7 @@ static int resolve(W_CSSCascade *c, const char *name, Style *s, int depth)
 			/* a loop, or what is no style: decimal (3.1.7) */
 			if (depth >= MAX_CHAIN || strcmp(base, name) == 0 || !resolve(c, base, s, depth + 1))
 				decimalStyle(s);
-			wfree(base);
+			SX_Free(base);
 		} else if (n >= 1 && isIdent(v[0], "fixed")) {
 			s->system = SystemFixed;
 			s->first = n == 2 && v[1]->type == W_CSSNumber && v[1]->integer ? (long)v[1]->number : 1;
@@ -372,7 +372,7 @@ static int resolve(W_CSSCascade *c, const char *name, Style *s, int depth)
 		}
 	}
 	if ((d = descriptor(b, "fallback")) != NULL && items(&d->value, v, 3) == 1 && v[0]->type == W_CSSIdent) {
-		wfree(s->fallback);
+		SX_Free(s->fallback);
 		s->fallback = styleName(v[0]->text);
 	}
 	return 1;
@@ -585,7 +585,7 @@ static char *styled(const Style *s, long value)
 	if (!inRange(s, value))
 		return NULL;
 	if (!represent(s, magnitude, value, &body)) {
-		wfree(body.text);
+		SX_Free(body.text);
 		return NULL;
 	}
 	if (s->hasNegative) {
@@ -604,7 +604,7 @@ static char *styled(const Style *s, long value)
 		append(&out, body.text, body.length);
 	if (negative)
 		append(&out, signAfter, strlen(signAfter));
-	wfree(body.text);
+	SX_Free(body.text);
 	return out.text;
 }
 
@@ -709,10 +709,10 @@ char *W_CSSCounterRepresentation(W_CSSCascade *c, const W_CSSValue *style, long 
 		append(&out, prefix, strlen(prefix));
 		append(&out, text, strlen(text));
 		append(&out, suffix, strlen(suffix));
-		wfree(text);
+		SX_Free(text);
 		text = out.text;
 	}
 	freeStyle(&s);
-	wfree(name);
+	SX_Free(name);
 	return text;
 }

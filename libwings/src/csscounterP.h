@@ -36,7 +36,7 @@ extern const int W_CSSComplexCounterStyleCount;
  * The text of value in a counter style (Counter Styles 3): style a
  * <counter-style> value (a name, an ident, or symbols()), NULL decimal;
  * marker: with the style's prefix and suffix, as a list item's marker
- * (3.3, 3.4). A new string (wfree).
+ * (3.3, 3.4). A new string (SX_Free).
  */
 char *W_CSSCounterRepresentation(W_CSSCascade *cascade, const W_CSSValue *style, long value, int marker);
 

@@ -18,7 +18,7 @@
 #include "cssselectorP.h"
 #include <WINGs/WBidi.h>
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -53,7 +53,7 @@ static int isASCIIWhitespace(int c)
 
 static char *lowercaseCopy(const char *s)
 {
-	char *l = wstrdup(s);
+	char *l = SX_Strdup(s);
 
 	for (char *p = l; *p; p++)
 		*p = (char)lowerASCII((unsigned char)*p);
@@ -127,7 +127,7 @@ static void textAddN(Text *t, const char *s, size_t n)
 		t->capacity = t->capacity ? t->capacity : 64;
 		while (t->length + n + 1 > t->capacity)
 			t->capacity *= 2;
-		t->s = wrealloc(t->s, t->capacity);
+		t->s = SX_Realloc(t->s, t->capacity);
 	}
 	memcpy(t->s + t->length, s, n);
 	t->length += n;
@@ -405,24 +405,24 @@ static void freeCompound(W_CSSCompound *c);
 
 static void freeSimple(W_CSSSimpleSelector *s)
 {
-	wfree(s->name);
-	wfree(s->lowerName);
-	wfree(s->namespaceURI);
-	wfree(s->prefix);
-	wfree(s->value);
+	SX_Free(s->name);
+	SX_Free(s->lowerName);
+	SX_Free(s->namespaceURI);
+	SX_Free(s->prefix);
+	SX_Free(s->value);
 	W_FreeCSSSelectorList(s->argument);
 	for (int i = 0; i < s->stringCount; i++)
-		wfree(s->strings[i]);
-	wfree(s->strings);
-	wfree(s->quoted);
-	wfree(s->levels);
+		SX_Free(s->strings[i]);
+	SX_Free(s->strings);
+	SX_Free(s->quoted);
+	SX_Free(s->levels);
 }
 
 static void freeCompound(W_CSSCompound *c)
 {
 	for (int i = 0; i < c->count; i++)
 		freeSimple(&c->simple[i]);
-	wfree(c->simple);
+	SX_Free(c->simple);
 	memset(c, 0, sizeof(*c));
 }
 
@@ -430,17 +430,17 @@ static void freeSelector(W_CSSSelector *s)
 {
 	for (int i = 0; i < s->count; i++)
 		freeCompound(&s->compounds[i]);
-	wfree(s->compounds);
+	SX_Free(s->compounds);
 	for (int i = 0; i < s->pseudoElementCount; i++) {
 		W_CSSPseudoElementSelector *p = &s->pseudoElements[i];
 
 		for (int k = 0; k < p->nameCount; k++)
-			wfree(p->names[k]);
-		wfree(p->names);
+			SX_Free(p->names[k]);
+		SX_Free(p->names);
 		W_FreeCSSSelectorList(p->argument);
 		freeCompound(&p->after);
 	}
-	wfree(s->pseudoElements);
+	SX_Free(s->pseudoElements);
 	memset(s, 0, sizeof(*s));
 }
 
@@ -450,11 +450,11 @@ void W_FreeCSSSelectorList(W_CSSSelectorList *list)
 		return;
 	for (int i = 0; i < list->count; i++)
 		freeSelector(&list->selectors[i]);
-	wfree(list->selectors);
+	SX_Free(list->selectors);
 	for (int i = 0; i < list->forgivenCount; i++)
-		wfree(list->forgiven[i].text);
-	wfree(list->forgiven);
-	wfree(list);
+		SX_Free(list->forgiven[i].text);
+	SX_Free(list->forgiven);
+	SX_Free(list);
 }
 
 /* ------------------------------------------------------------------ */
@@ -551,7 +551,7 @@ static W_CSSSimpleSelector *addSimple(W_CSSCompound *c, W_CSSSimpleSelectorType 
 
 	if (c->count == c->capacity) {
 		c->capacity = c->capacity ? c->capacity * 2 : LIST_FIRST_CAPACITY;
-		c->simple = wrealloc(c->simple, sizeof(W_CSSSimpleSelector) * (size_t)c->capacity);
+		c->simple = SX_Realloc(c->simple, sizeof(W_CSSSimpleSelector) * (size_t)c->capacity);
 	}
 	s = &c->simple[c->count++];
 	memset(s, 0, sizeof(*s));
@@ -565,7 +565,7 @@ static W_CSSSelector *addSelector(W_CSSSelectorList *l)
 
 	if (l->count == l->capacity) {
 		l->capacity = l->capacity ? l->capacity * 2 : LIST_FIRST_CAPACITY;
-		l->selectors = wrealloc(l->selectors, sizeof(W_CSSSelector) * (size_t)l->capacity);
+		l->selectors = SX_Realloc(l->selectors, sizeof(W_CSSSelector) * (size_t)l->capacity);
 	}
 	s = &l->selectors[l->count++];
 	memset(s, 0, sizeof(*s));
@@ -578,7 +578,7 @@ static W_CSSCompound *addCompound(W_CSSSelector *s)
 
 	if (s->count == s->capacity) {
 		s->capacity = s->capacity ? s->capacity * 2 : LIST_FIRST_CAPACITY;
-		s->compounds = wrealloc(s->compounds, sizeof(W_CSSCompound) * (size_t)s->capacity);
+		s->compounds = SX_Realloc(s->compounds, sizeof(W_CSSCompound) * (size_t)s->capacity);
 	}
 	c = &s->compounds[s->count++];
 	memset(c, 0, sizeof(*c));
@@ -587,7 +587,7 @@ static W_CSSCompound *addCompound(W_CSSSelector *s)
 
 static void addForgiven(W_CSSSelectorList *l, char *text)
 {
-	l->forgiven = wrealloc(l->forgiven, sizeof(W_CSSForgivenSelector) * (size_t)(l->forgivenCount + 1));
+	l->forgiven = SX_Realloc(l->forgiven, sizeof(W_CSSForgivenSelector) * (size_t)(l->forgivenCount + 1));
 	l->forgiven[l->forgivenCount].text = text;
 	l->forgiven[l->forgivenCount].index = l->count;
 	l->forgivenCount++;
@@ -605,17 +605,17 @@ static int resolveNamespace(const Parser *p, const char *prefix, int attribute, 
 			s->namespaceMatch = attribute ? W_CSSNoNamespace : W_CSSAnyNamespace;
 		} else {
 			s->namespaceMatch = W_CSSInNamespace;
-			s->namespaceURI = wstrdup(defaultNamespace);
+			s->namespaceURI = SX_Strdup(defaultNamespace);
 		}
 		return 1;
 	}
 	if (strcmp(prefix, "*") == 0) {
 		s->namespaceMatch = W_CSSAnyNamespace;
 		/* "*|E" is "E" where no default namespace applies: written so */
-		s->prefix = attribute || defaultNamespace ? wstrdup(prefix) : NULL;
+		s->prefix = attribute || defaultNamespace ? SX_Strdup(prefix) : NULL;
 		return 1;
 	}
-	s->prefix = wstrdup(prefix);
+	s->prefix = SX_Strdup(prefix);
 	if (prefix[0] == 0) {
 		s->namespaceMatch = W_CSSNoNamespace;
 		return 1;
@@ -623,7 +623,7 @@ static int resolveNamespace(const Parser *p, const char *prefix, int attribute, 
 	for (int i = 0; o && i < o->prefixCount; i++) {
 		if (strcmp(o->prefixes[i].prefix, prefix) == 0) {
 			s->namespaceMatch = W_CSSInNamespace;
-			s->namespaceURI = wstrdup(o->prefixes[i].uri);
+			s->namespaceURI = SX_Strdup(o->prefixes[i].uri);
 			return 1;
 		}
 	}
@@ -681,7 +681,7 @@ static int parseTypeSelector(Parser *p, Cursor *c, W_CSSCompound *compound, int 
 	v = peek(c);
 	s = addSimple(compound, v->type == W_CSSIdent ? W_CSSTypeSelector : W_CSSUniversalSelector);
 	if (v->type == W_CSSIdent) {
-		s->name = wstrdup(v->text);
+		s->name = SX_Strdup(v->text);
 		s->lowerName = lowercaseCopy(v->text);
 	}
 	c->i++;
@@ -711,7 +711,7 @@ static int parseAttribute(Parser *p, const W_CSSValueList *block, W_CSSCompound 
 	if (!isType(v, W_CSSIdent))
 		return 0;
 	s = addSimple(compound, W_CSSAttributeSelector);
-	s->name = wstrdup(v->text);
+	s->name = SX_Strdup(v->text);
 	s->lowerName = lowercaseCopy(v->text);
 	c.i++;
 	if (!resolveNamespace(p, prefix, 1, s))
@@ -740,7 +740,7 @@ static int parseAttribute(Parser *p, const W_CSSValueList *block, W_CSSCompound 
 	v = peek(&c);
 	if (!(isType(v, W_CSSIdent) || isType(v, W_CSSString)))
 		return 0;
-	s->value = wstrdup(v->text);
+	s->value = SX_Strdup(v->text);
 	c.i++;
 	skipWhitespace(&c);
 	v = peek(&c);
@@ -764,9 +764,9 @@ static int parseStrings(const W_CSSValueList *args, int languages, W_CSSSimpleSe
 		v = peek(&c);
 		if (!(isType(v, W_CSSIdent) || (languages && isType(v, W_CSSString))))
 			return 0;
-		s->strings = wrealloc(s->strings, sizeof(char *) * (size_t)(s->stringCount + 1));
-		s->quoted = wrealloc(s->quoted, (size_t)(s->stringCount + 1));
-		s->strings[s->stringCount] = wstrdup(v->text);
+		s->strings = SX_Realloc(s->strings, sizeof(char *) * (size_t)(s->stringCount + 1));
+		s->quoted = SX_Realloc(s->quoted, (size_t)(s->stringCount + 1));
+		s->strings[s->stringCount] = SX_Strdup(v->text);
 		s->quoted[s->stringCount] = (char)(v->type == W_CSSString);
 		s->stringCount++;
 		c.i++;
@@ -792,7 +792,7 @@ static int parseLevels(const W_CSSValueList *args, W_CSSSimpleSelector *s)
 		v = peek(&c);
 		if (!isType(v, W_CSSNumber) || !v->integer)
 			return 0;
-		s->levels = wrealloc(s->levels, sizeof(long) * (size_t)(s->levelCount + 1));
+		s->levels = SX_Realloc(s->levels, sizeof(long) * (size_t)(s->levelCount + 1));
 		s->levels[s->levelCount++] = v->number >= (double)LONG_MAX ? LONG_MAX
 					     : v->number <= (double)LONG_MIN ? LONG_MIN : (long)v->number;
 		c.i++;
@@ -897,8 +897,8 @@ static int parsePartNames(const W_CSSValueList *args, W_CSSPseudoElementSelector
 
 		if (!isType(v, W_CSSIdent))
 			return 0;
-		e->names = wrealloc(e->names, sizeof(char *) * (size_t)(e->nameCount + 1));
-		e->names[e->nameCount++] = wstrdup(v->text);
+		e->names = SX_Realloc(e->names, sizeof(char *) * (size_t)(e->nameCount + 1));
+		e->names[e->nameCount++] = SX_Strdup(v->text);
 		c.i++;
 		skipWhitespace(&c);
 	}
@@ -938,7 +938,7 @@ static int parsePseudoElement(Parser *p, Cursor *c, int legacy, W_CSSSelector *s
 		}
 	}
 	c->i++;
-	selector->pseudoElements = wrealloc(selector->pseudoElements, sizeof(W_CSSPseudoElementSelector) *
+	selector->pseudoElements = SX_Realloc(selector->pseudoElements, sizeof(W_CSSPseudoElementSelector) *
 					    (size_t)(selector->pseudoElementCount + 1));
 	e = &selector->pseudoElements[selector->pseudoElementCount++];
 	memset(e, 0, sizeof(*e));
@@ -1051,7 +1051,7 @@ static int parseCompound(Parser *p, Cursor *c, int flags, W_CSSCompound *compoun
 			if (!v->hashID)
 				return 0;
 			s = addSimple(compound, W_CSSIDSelector);
-			s->name = wstrdup(v->text);
+			s->name = SX_Strdup(v->text);
 			c->i++;
 		} else if (isDelim(v, '.')) {
 			const W_CSSValue *name = peekAt(c, 1);
@@ -1059,7 +1059,7 @@ static int parseCompound(Parser *p, Cursor *c, int flags, W_CSSCompound *compoun
 			if (!isType(name, W_CSSIdent))
 				return 0;
 			s = addSimple(compound, W_CSSClassSelector);
-			s->name = wstrdup(name->text);
+			s->name = SX_Strdup(name->text);
 			c->i += 2;
 		} else if (v->type == W_CSSBlock && v->bracket == W_CSSOpenSquare) {
 			if (!parseAttribute(p, &v->values, compound))
@@ -1290,7 +1290,7 @@ static char *forgivenText(const W_CSSSource *source, const W_CSSValue *items, in
 			backslashes++;
 	raw = W_CSSSourceText(source, start, end - (size_t)(backslashes % 2));
 	textAdd(&t, raw);
-	wfree(raw);
+	SX_Free(raw);
 	if (backslashes % 2 && !inString)
 		textAddCodePoint(&t, REPLACEMENT_CHARACTER);
 	for (int i = depth - 1; i >= 0; i--) {
@@ -1310,7 +1310,7 @@ static char *forgivenText(const W_CSSSource *source, const W_CSSValue *items, in
 static int parseList(Parser *p, const W_CSSValue *items, int count, int flags, int forgiving,
 		     W_CSSSelectorList **out)
 {
-	W_CSSSelectorList *l = wmalloc(sizeof(W_CSSSelectorList));
+	W_CSSSelectorList *l = SX_Alloc(sizeof(W_CSSSelectorList));
 	int start = 0;
 
 	*out = l;
@@ -1337,7 +1337,7 @@ static int parseList(Parser *p, const W_CSSValue *items, int count, int flags, i
 		l->count--;
 		if (!forgiving)
 			return 0;
-		addForgiven(l, n ? forgivenText(p->source, item, n) : wstrdup(""));
+		addForgiven(l, n ? forgivenText(p->source, item, n) : SX_Strdup(""));
 	}
 	return 1;
 }
@@ -2021,10 +2021,10 @@ static int languageOf(const W_DomNode *e, const W_CSSMatchContext *ctx, Language
 	return 1;
 }
 
-/* the subtags of a language tag or range, split at "-": a new array (wfree) of *count */
+/* the subtags of a language tag or range, split at "-": a new array (SX_Free) of *count */
 static Language *subtags(const char *text, size_t length, int *count)
 {
-	Language *list = wmalloc(sizeof(Language) * (length + 1));
+	Language *list = SX_Alloc(sizeof(Language) * (length + 1));
 	size_t start = 0;
 
 	*count = 0;
@@ -2074,8 +2074,8 @@ static int languageMatches(const Language *tag, const char *rangeText)
 			t++;
 		}
 	}
-	wfree(range);
-	wfree(tags);
+	SX_Free(range);
+	SX_Free(tags);
 	return matches;
 }
 
@@ -2561,7 +2561,7 @@ static int matchComplex(const W_CSSSelector *s, const W_DomNode *e, const W_CSSM
 	int i = 0;
 
 	if (s->count > LOCAL_CANDIDATES)
-		at = wmalloc(sizeof(W_DomNode *) * (size_t)s->count);
+		at = SX_Alloc(sizeof(W_DomNode *) * (size_t)s->count);
 	at[0] = e;
 	for (;;) {
 		/* compound i on its candidate */
@@ -2615,7 +2615,7 @@ static int matchComplex(const W_CSSSelector *s, const W_DomNode *e, const W_CSSM
 	}
 done:
 	if (at != local)
-		wfree(at);
+		SX_Free(at);
 	return result == Matched;
 }
 
@@ -2699,7 +2699,7 @@ void W_CSSQuerySelectorAll(const W_DomNode *root, const W_CSSSelectorList *list,
 			continue;
 		if (*count == capacity) {
 			capacity = capacity ? capacity * 2 : LIST_FIRST_CAPACITY;
-			*elements = wrealloc(*elements, sizeof(W_DomNode *) * (size_t)capacity);
+			*elements = SX_Realloc(*elements, sizeof(W_DomNode *) * (size_t)capacity);
 		}
 		(*elements)[(*count)++] = (W_DomNode *)n;
 	}

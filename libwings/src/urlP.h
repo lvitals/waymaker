@@ -16,16 +16,16 @@
 
 #include <stddef.h>
 
-/* reference resolved against base (NULL: none, the reference then cleaned up only): a new string (wfree) */
+/* reference resolved against base (NULL: none, the reference then cleaned up only): a new string (SX_Free) */
 char *W_ResolveURL(const char *base, const char *reference);
 
 /* whether a reference holds its own scheme ("http:", "data:"...): it is then resolved without a base */
 int W_URLIsAbsolute(const char *reference);
 
 /*
- * The bytes a data: URL holds (wmalloc, their count in *size; a NUL
+ * The bytes a data: URL holds (malloc'ed, their count in *size; a NUL
  * after them, not counted) and its media type in *type when type is not
- * NULL (wfree; "text/plain;charset=US-ASCII" when it names none). NULL
+ * NULL (SX_Free; "text/plain;charset=US-ASCII" when it names none). NULL
  * when url is not a data: URL or its base64 is not valid.
  */
 unsigned char *W_ReadDataURL(const char *url, size_t *size, char **type);

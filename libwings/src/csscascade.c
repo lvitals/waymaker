@@ -19,7 +19,7 @@
 #include "htmlstyleP.h"
 #include "urlP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <limits.h>
 #include <math.h>
@@ -55,7 +55,7 @@ static void push(W_CSSValueList *list, const W_CSSValue *v)
 {
 	if (list->count == list->capacity) {
 		list->capacity = list->capacity ? list->capacity * 2 : 8;
-		list->items = wrealloc(list->items, sizeof(W_CSSValue) * (size_t)list->capacity);
+		list->items = SX_Realloc(list->items, sizeof(W_CSSValue) * (size_t)list->capacity);
 	}
 	W_CopyCSSValue(&list->items[list->count++], v);
 }
@@ -193,9 +193,9 @@ static void freePageSelectors(PageSelectors *p)
 	if (p == NULL)
 		return;
 	for (int i = 0; i < p->count; i++)
-		wfree(p->items[i].name);
-	wfree(p->items);
-	wfree(p);
+		SX_Free(p->items[i].name);
+	SX_Free(p->items);
+	SX_Free(p);
 }
 
 /* an at-rule block and its place in the cascade */
@@ -334,7 +334,7 @@ struct W_CSSStyle {
 
 static void freeDeclaration(Declaration *d)
 {
-	wfree(d->custom);
+	SX_Free(d->custom);
 	W_FreeCSSValues(&d->value);
 }
 
@@ -342,25 +342,25 @@ static void freeRule(Rule *r)
 {
 	for (int i = 0; i < r->count; i++)
 		freeDeclaration(&r->declarations[i]);
-	wfree(r->declarations);
+	SX_Free(r->declarations);
 }
 
 W_CSSCascade *W_NewCSSCascade(const W_CSSCascadeOptions *options)
 {
-	W_CSSCascade *c = wmalloc(sizeof(W_CSSCascade));
+	W_CSSCascade *c = SX_Alloc(sizeof(W_CSSCascade));
 
 	if (options)
 		c->options = *options;
 	/* each origin's unlayered styles: the roots of its layers; then the presentational hints' */
-	c->layers = wmalloc(sizeof(Layer) * (HINT_LAYER + 1));
+	c->layers = SX_Alloc(sizeof(Layer) * (HINT_LAYER + 1));
 	for (int i = 0; i <= HINT_LAYER; i++) {
 		c->layers[i].name = NULL;
 		c->layers[i].parent = -1;
 	}
 	c->layerCount = HINT_LAYER + 1;
-	c->initial = wmalloc(sizeof(W_CSSValueList) * (size_t)W_CSSPropertyCount);
-	c->initialComputed = wmalloc(sizeof(W_CSSValueList) * (size_t)W_CSSPropertyCount);
-	c->initialRead = wmalloc((size_t)W_CSSPropertyCount);
+	c->initial = SX_Alloc(sizeof(W_CSSValueList) * (size_t)W_CSSPropertyCount);
+	c->initialComputed = SX_Alloc(sizeof(W_CSSValueList) * (size_t)W_CSSPropertyCount);
+	c->initialRead = SX_Alloc((size_t)W_CSSPropertyCount);
 	/* the predefined counter styles: "as if" in the user agent sheet (Counter Styles 3, 6, 7) */
 	W_CSSCascadeAddText(c, W_CSSOriginUserAgent, W_CSSCounterStyleSheet, NULL);
 	/* and what markers are (Lists 3, 3.1) */
@@ -374,54 +374,54 @@ void W_FreeCSSCascade(W_CSSCascade *c)
 		return;
 	for (int i = 0; i < c->ruleCount; i++)
 		freeRule(&c->rules[i]);
-	wfree(c->rules);
+	SX_Free(c->rules);
 	freeIndex(c->index);
 	for (int i = 0; i < c->selectorCount; i++)
 		W_FreeCSSSelectorList(c->selectors[i]);
-	wfree(c->selectors);
+	SX_Free(c->selectors);
 	for (int i = 0; i < c->pageRuleCount; i++)
 		freeRule(&c->pageRules[i]);
-	wfree(c->pageRules);
+	SX_Free(c->pageRules);
 	for (int i = 0; i < c->scopeCount; i++)
-		wfree(c->scopes[i]);
-	wfree(c->scopes);
+		SX_Free(c->scopes[i]);
+	SX_Free(c->scopes);
 	for (int i = 0; i < c->containerCount; i++) {
-		wfree(c->containers[i]->name);
+		SX_Free(c->containers[i]->name);
 		W_FreeCSSValues(&c->containers[i]->condition);
-		wfree(c->containers[i]);
+		SX_Free(c->containers[i]);
 	}
-	wfree(c->containers);
+	SX_Free(c->containers);
 	for (int i = 0; i < c->pageSelectorCount; i++)
 		freePageSelectors(c->pageSelectors[i]);
-	wfree(c->pageSelectors);
+	SX_Free(c->pageSelectors);
 	for (int i = 0; i < c->blockCount; i++)
 		W_FreeCSSAtRuleBlock(c->blocks[i].block);
-	wfree(c->blocks);
+	SX_Free(c->blocks);
 	for (int i = 0; i < c->layerCount; i++)
-		wfree(c->layers[i].name);
-	wfree(c->layers);
+		SX_Free(c->layers[i].name);
+	SX_Free(c->layers);
 	for (int i = 0; i < c->registrationCount; i++) {
-		wfree(c->registrations[i].name);
-		wfree(c->registrations[i].syntax);
+		SX_Free(c->registrations[i].name);
+		SX_Free(c->registrations[i].syntax);
 		W_FreeCSSValues(&c->registrations[i].initial);
 	}
-	wfree(c->registrations);
+	SX_Free(c->registrations);
 	for (int i = 0; i < W_CSSPropertyCount; i++) {
 		if (c->initialRead[i])
 			W_FreeCSSValues(&c->initial[i]);
 		if (c->initialRead[i] == 3)
 			W_FreeCSSValues(&c->initialComputed[i]);
 	}
-	wfree(c->initial);
-	wfree(c->initialComputed);
+	SX_Free(c->initial);
+	SX_Free(c->initialComputed);
 	W_FreeCSSValues(&c->zero);
-	wfree(c->base);
+	SX_Free(c->base);
 	freeScratch(c->scratch);
-	wfree(c->defaults);
-	wfree(c->inherited);
-	wfree(c->unsettled);
-	wfree(c->initialRead);
-	wfree(c);
+	SX_Free(c->defaults);
+	SX_Free(c->inherited);
+	SX_Free(c->unsettled);
+	SX_Free(c->initialRead);
+	SX_Free(c);
 }
 
 static Rule *newRule(W_CSSCascade *c, const W_CSSSelectorList *selectors, W_CSSOrigin origin, int layer)
@@ -430,7 +430,7 @@ static Rule *newRule(W_CSSCascade *c, const W_CSSSelectorList *selectors, W_CSSO
 
 	if (c->ruleCount == c->ruleCapacity) {
 		c->ruleCapacity = c->ruleCapacity ? c->ruleCapacity * 2 : 64;
-		c->rules = wrealloc(c->rules, sizeof(Rule) * (size_t)c->ruleCapacity);
+		c->rules = SX_Realloc(c->rules, sizeof(Rule) * (size_t)c->ruleCapacity);
 	}
 	r = &c->rules[c->ruleCount++];
 	memset(r, 0, sizeof(Rule));
@@ -446,7 +446,7 @@ static Rule *newPageRule(W_CSSCascade *c, const PageSelectors *page, const char 
 
 	if (c->pageRuleCount == c->pageRuleCapacity) {
 		c->pageRuleCapacity = c->pageRuleCapacity ? c->pageRuleCapacity * 2 : 8;
-		c->pageRules = wrealloc(c->pageRules, sizeof(Rule) * (size_t)c->pageRuleCapacity);
+		c->pageRules = SX_Realloc(c->pageRules, sizeof(Rule) * (size_t)c->pageRuleCapacity);
 	}
 	r = &c->pageRules[c->pageRuleCount++];
 	memset(r, 0, sizeof(Rule));
@@ -463,7 +463,7 @@ static Declaration *newDeclaration(W_CSSCascade *c, Rule *r)
 
 	if (r->count == r->capacity) {
 		r->capacity = r->capacity ? r->capacity * 2 : 8;
-		r->declarations = wrealloc(r->declarations, sizeof(Declaration) * (size_t)r->capacity);
+		r->declarations = SX_Realloc(r->declarations, sizeof(Declaration) * (size_t)r->capacity);
 	}
 	d = &r->declarations[r->count++];
 	memset(d, 0, sizeof(Declaration));
@@ -517,7 +517,7 @@ static int relativeURLs(W_CSSValueList *v, const char *base, int absolute)
 					if (absolute) {
 						char *resolved = W_ResolveURL(base, s->text);
 
-						wfree(s->text);
+						SX_Free(s->text);
 						s->text = resolved;
 					}
 				}
@@ -534,7 +534,7 @@ static int relativeURLs(W_CSSValueList *v, const char *base, int absolute)
 		if (absolute) {
 			char *resolved = W_ResolveURL(base, url->text);
 
-			wfree(url->text);
+			SX_Free(url->text);
 			url->text = resolved;
 		}
 	}
@@ -578,7 +578,7 @@ static void addDeclarationAs(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *d
 			return;
 		d = newDeclaration(c, r);
 		d->property = -1;
-		d->custom = wstrdup(decl->name);
+		d->custom = SX_Strdup(decl->name);
 		for (char *k = d->custom; *k; k++)
 			*k = (char)lowerASCII((unsigned char)*k);
 		copyList(&d->value, &decl->value);
@@ -589,7 +589,7 @@ static void addDeclarationAs(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *d
 		Declaration *d = newDeclaration(c, r);
 
 		d->property = -1;
-		d->custom = wstrdup(decl->name);
+		d->custom = SX_Strdup(decl->name);
 		copyList(&d->value, &decl->value);
 		d->pending = holdsSubstitution(&decl->value, 0);
 		d->important = decl->important;
@@ -675,8 +675,8 @@ static int addLayer(W_CSSCascade *c, int parent, const char *name, size_t n)
 
 	if (i >= 0)
 		return i;
-	c->layers = wrealloc(c->layers, sizeof(Layer) * (size_t)(c->layerCount + 1));
-	c->layers[c->layerCount].name = name ? wstrndup(name, n) : NULL;
+	c->layers = SX_Realloc(c->layers, sizeof(Layer) * (size_t)(c->layerCount + 1));
+	c->layers[c->layerCount].name = name ? SX_Strndup(name, n) : NULL;
 	c->layers[c->layerCount].parent = parent;
 	c->layers[c->layerCount].rank = 0;
 	c->ranksDone = 0;
@@ -805,13 +805,13 @@ static void readNamespace(Sheet *s, const W_CSSRule *rule)
 	if (uri == NULL)
 		return;
 	if (prefix == NULL) {
-		wfree(s->defaultNamespace);
-		s->defaultNamespace = wstrdup(uri);
+		SX_Free(s->defaultNamespace);
+		s->defaultNamespace = SX_Strdup(uri);
 		return;
 	}
-	s->prefixes = wrealloc(s->prefixes, sizeof(W_CSSNamespacePrefix) * (size_t)(s->prefixCount + 1));
-	s->prefixes[s->prefixCount].prefix = wstrdup(prefix);
-	s->prefixes[s->prefixCount].uri = wstrdup(uri);
+	s->prefixes = SX_Realloc(s->prefixes, sizeof(W_CSSNamespacePrefix) * (size_t)(s->prefixCount + 1));
+	s->prefixes[s->prefixCount].prefix = SX_Strdup(prefix);
+	s->prefixes[s->prefixCount].uri = SX_Strdup(uri);
 	s->prefixCount++;
 }
 
@@ -867,9 +867,9 @@ static void readImport(Sheet *s, const W_CSSRule *rule, int layer)
 		char *absolute = W_ResolveURL(s->url, url);
 
 		readSheet(s->c, s->origin, text, absolute, s->owner, into, s->depth + 1);
-		wfree(absolute);
+		SX_Free(absolute);
 	}
-	wfree(text);
+	SX_Free(text);
 }
 
 /* the descriptors of an @property (Properties and Values API 1, 3) */
@@ -892,8 +892,8 @@ static void readProperty(Sheet *s, const W_CSSRule *rule)
 			continue;
 		v = onlyValue(&d->value);
 		if (sameName(d->name, "syntax") && v && v->type == W_CSSString) {
-			wfree(r.syntax);
-			r.syntax = wstrdup(v->text);
+			SX_Free(r.syntax);
+			r.syntax = SX_Strdup(v->text);
 			haveSyntax = 1;
 		} else if (sameName(d->name, "inherits") && v && v->type == W_CSSIdent
 			   && (sameName(v->text, "true") || sameName(v->text, "false"))) {
@@ -910,23 +910,23 @@ static void readProperty(Sheet *s, const W_CSSRule *rule)
 	if (!haveSyntax || !haveInherits
 	    || (strcmp(r.syntax, "*") != 0
 		&& (!r.hasInitial || !W_CSSValueMatchesSyntax(r.syntax, &r.initial)))) {
-		wfree(r.syntax);
+		SX_Free(r.syntax);
 		W_FreeCSSValues(&r.initial);
 		return;
 	}
-	r.name = wstrdup(name->text);
+	r.name = SX_Strdup(name->text);
 	/* the last @property of a name is the one (3.1) */
 	for (int i = 0; i < s->c->registrationCount; i++) {
 		if (strcmp(s->c->registrations[i].name, r.name) == 0) {
-			wfree(s->c->registrations[i].name);
-			wfree(s->c->registrations[i].syntax);
+			SX_Free(s->c->registrations[i].name);
+			SX_Free(s->c->registrations[i].syntax);
 			W_FreeCSSValues(&s->c->registrations[i].initial);
 			s->c->registrations[i] = r;
 			return;
 		}
 	}
 	s->c->registrations =
-		wrealloc(s->c->registrations, sizeof(Registration) * (size_t)(s->c->registrationCount + 1));
+		SX_Realloc(s->c->registrations, sizeof(Registration) * (size_t)(s->c->registrationCount + 1));
 	s->c->registrations[s->c->registrationCount++] = r;
 }
 
@@ -946,7 +946,7 @@ static W_CSSSelectorList *parseSelectors(Sheet *s, const W_CSSValueList *values,
 	list = W_ParseCSSSelectorList(s->source, values, &options);
 	if (list) {
 		s->c->selectors =
-			wrealloc(s->c->selectors, sizeof(W_CSSSelectorList *) * (size_t)(s->c->selectorCount + 1));
+			SX_Realloc(s->c->selectors, sizeof(W_CSSSelectorList *) * (size_t)(s->c->selectorCount + 1));
 		s->c->selectors[s->c->selectorCount++] = list;
 	}
 	return list;
@@ -969,7 +969,7 @@ static void readStyleRule(Sheet *s, const W_CSSRule *rule, const Context *x, int
 /* @scope [(<scope-start>)]? [to (<scope-end>)]? (Cascade 6, 2.5) */
 static void readScope(Sheet *s, const W_CSSRule *rule, const Context *x, int depth)
 {
-	Scope *scope = wmalloc(sizeof(Scope));
+	Scope *scope = SX_Alloc(sizeof(Scope));
 	Context inner = *x;
 	int i = 0, ok = 1;
 	const W_CSSValueList *p = &rule->prelude;
@@ -1003,12 +1003,12 @@ static void readScope(Sheet *s, const W_CSSRule *rule, const Context *x, int dep
 		i++;
 	/* no start: the parent element of the sheet's owner (a <style>'s), or of the rule it is nested in */
 	if (!ok || i != p->count || (scope->start == NULL && s->owner == NULL && x->parent == NULL)) {
-		wfree(scope);
+		SX_Free(scope);
 		return;
 	}
 	if (scope->start == NULL && x->parent)
 		scope->start = (W_CSSSelectorList *)x->parent;
-	s->c->scopes = wrealloc(s->c->scopes, sizeof(Scope *) * (size_t)(s->c->scopeCount + 1));
+	s->c->scopes = SX_Realloc(s->c->scopes, sizeof(Scope *) * (size_t)(s->c->scopeCount + 1));
 	s->c->scopes[s->c->scopeCount++] = scope;
 	inner.scope = scope;
 	inner.parent = NULL;
@@ -1018,7 +1018,7 @@ static void readScope(Sheet *s, const W_CSSRule *rule, const Context *x, int dep
 /* @container [<container-name>]? <container-query> (Containment 3, 6.1) */
 static void readContainer(Sheet *s, const W_CSSRule *rule, const Context *x, int depth)
 {
-	Container *container = wmalloc(sizeof(Container));
+	Container *container = SX_Alloc(sizeof(Container));
 	Context inner = *x;
 	const W_CSSValueList *p = &rule->prelude;
 	int i = 0;
@@ -1027,13 +1027,13 @@ static void readContainer(Sheet *s, const W_CSSRule *rule, const Context *x, int
 		i++;
 	if (i < p->count && p->items[i].type == W_CSSIdent && !sameName(p->items[i].text, "not")
 	    && !sameName(p->items[i].text, "none")) {
-		container->name = wstrdup(p->items[i].text);
+		container->name = SX_Strdup(p->items[i].text);
 		i++;
 	}
 	for (; i < p->count; i++)
 		push(&container->condition, &p->items[i]);
 	container->outer = x->container;
-	s->c->containers = wrealloc(s->c->containers, sizeof(Container *) * (size_t)(s->c->containerCount + 1));
+	s->c->containers = SX_Realloc(s->c->containers, sizeof(Container *) * (size_t)(s->c->containerCount + 1));
 	s->c->containers[s->c->containerCount++] = container;
 	inner.container = container;
 	readBlock(s, rule, &inner, depth);
@@ -1049,7 +1049,7 @@ static const char *const marginNames[] = {
 /* @page <page-selector-list>? (Paged Media 3, 4.1): "name? [:first | :left | :right | :blank]*", by commas */
 static PageSelectors *readPageSelectors(const W_CSSValueList *p)
 {
-	PageSelectors *list = wmalloc(sizeof(PageSelectors));
+	PageSelectors *list = SX_Alloc(sizeof(PageSelectors));
 	PageSelector current;
 	int any = 0, colon = 0, i;
 
@@ -1062,7 +1062,7 @@ static PageSelectors *readPageSelectors(const W_CSSValueList *p)
 		if (v == NULL || v->type == W_CSSComma) {
 			if (!any || colon)
 				break;
-			list->items = wrealloc(list->items, sizeof(PageSelector) * (size_t)(list->count + 1));
+			list->items = SX_Realloc(list->items, sizeof(PageSelector) * (size_t)(list->count + 1));
 			list->items[list->count++] = current;
 			memset(&current, 0, sizeof(current));
 			any = 0;
@@ -1091,7 +1091,7 @@ static PageSelectors *readPageSelectors(const W_CSSValueList *p)
 										   : W_CSS_SPECIFICITY(0, 1, 0);
 			colon = 0;
 		} else if (current.name == NULL && current.pseudos == 0) {
-			current.name = wstrdup(v->text);
+			current.name = SX_Strdup(v->text);
 			current.specificity += W_CSS_SPECIFICITY(1, 0, 0);
 		} else {
 			break;
@@ -1100,7 +1100,7 @@ static PageSelectors *readPageSelectors(const W_CSSValueList *p)
 	}
 	if (i <= p->count) {
 		/* not a page selector list: the rule is dropped */
-		wfree(current.name);
+		SX_Free(current.name);
 		freePageSelectors(list);
 		return NULL;
 	}
@@ -1115,7 +1115,7 @@ static void readPage(Sheet *s, const W_CSSRule *rule, const Context *x, int dept
 	if (selectors == NULL)
 		return;
 	s->c->pageSelectors =
-		wrealloc(s->c->pageSelectors, sizeof(PageSelectors *) * (size_t)(s->c->pageSelectorCount + 1));
+		SX_Realloc(s->c->pageSelectors, sizeof(PageSelectors *) * (size_t)(s->c->pageSelectorCount + 1));
 	s->c->pageSelectors[s->c->pageSelectorCount++] = selectors;
 	inner.page = selectors;
 	inner.parent = NULL;
@@ -1141,18 +1141,18 @@ static char *preludeName(const W_CSSValueList *p)
 	const W_CSSValue *v = onlyValue(p);
 
 	if (v && (v->type == W_CSSIdent || v->type == W_CSSString))
-		return wstrdup(v->text);
+		return SX_Strdup(v->text);
 	return NULL;
 }
 
 static W_CSSAtRuleBlock *newBlock(Sheet *s, const char *atRule, char *name, int layer)
 {
-	W_CSSAtRuleBlock *b = wmalloc(sizeof(W_CSSAtRuleBlock));
+	W_CSSAtRuleBlock *b = SX_Alloc(sizeof(W_CSSAtRuleBlock));
 	Block *entry;
 
-	b->atRule = wstrdup(atRule);
+	b->atRule = SX_Strdup(atRule);
 	b->name = name;
-	s->c->blocks = wrealloc(s->c->blocks, sizeof(Block) * (size_t)(s->c->blockCount + 1));
+	s->c->blocks = SX_Realloc(s->c->blocks, sizeof(Block) * (size_t)(s->c->blockCount + 1));
 	entry = &s->c->blocks[s->c->blockCount++];
 	entry->block = b;
 	entry->origin = s->origin;
@@ -1164,8 +1164,8 @@ static W_CSSAtRuleBlock *newBlock(Sheet *s, const char *atRule, char *name, int 
 static void addValue(W_CSSDescriptorValue **values, int *count, const char *name, const W_CSSValueList *value,
 		     int copy)
 {
-	*values = wrealloc(*values, sizeof(W_CSSDescriptorValue) * (size_t)(*count + 1));
-	(*values)[*count].name = wstrdup(name);
+	*values = SX_Realloc(*values, sizeof(W_CSSDescriptorValue) * (size_t)(*count + 1));
+	(*values)[*count].name = SX_Strdup(name);
 	if (copy)
 		copyList(&(*values)[*count].value, value);
 	else
@@ -1237,21 +1237,21 @@ static int readKeyframeSelectors(const W_CSSValueList *p, W_CSSKeyframe *k)
 			offset = 1;
 		} else {
 			if (p->items[i].type == W_CSSIdent) {
-				range = wstrdup(p->items[i].text);
+				range = SX_Strdup(p->items[i].text);
 				i++;
 				while (i < p->count && p->items[i].type == W_CSSWhitespace)
 					i++;
 			}
 			if (i >= p->count || p->items[i].type != W_CSSPercentage || p->items[i].number < 0
 			    || p->items[i].number > 100) {
-				wfree(range);
+				SX_Free(range);
 				return 0;
 			}
 			offset = p->items[i].number / 100;
 		}
 		i++;
-		k->offsets = wrealloc(k->offsets, sizeof(double) * (size_t)(k->offsetCount + 1));
-		k->ranges = wrealloc(k->ranges, sizeof(char *) * (size_t)(k->offsetCount + 1));
+		k->offsets = SX_Realloc(k->offsets, sizeof(double) * (size_t)(k->offsetCount + 1));
+		k->ranges = SX_Realloc(k->ranges, sizeof(char *) * (size_t)(k->offsetCount + 1));
 		k->offsets[k->offsetCount] = offset;
 		k->ranges[k->offsetCount] = range;
 		k->offsetCount++;
@@ -1274,7 +1274,7 @@ static void readKeyframes(Sheet *s, const W_CSSRule *rule, int layer)
 	/* <keyframes-name>: a <custom-ident> (not "none" nor a CSS-wide keyword) or a <string> */
 	if (name == NULL || (onlyValue(&rule->prelude)->type == W_CSSIdent
 			     && (sameName(name, "none") || wideKeyword(&rule->prelude) != KeywordNone))) {
-		wfree(name);
+		SX_Free(name);
 		return;
 	}
 	b = newBlock(s, "keyframes", name, layer);
@@ -1295,7 +1295,7 @@ static void readKeyframes(Sheet *s, const W_CSSRule *rule, int layer)
 			if (declarations.items[j].type == W_CSSItemDeclaration)
 				addKeyframeDeclaration(&k, &declarations.items[j].declaration);
 		W_FreeCSSItems(&declarations);
-		b->keyframes = wrealloc(b->keyframes, sizeof(W_CSSKeyframe) * (size_t)(b->keyframeCount + 1));
+		b->keyframes = SX_Realloc(b->keyframes, sizeof(W_CSSKeyframe) * (size_t)(b->keyframeCount + 1));
 		b->keyframes[b->keyframeCount++] = k;
 	}
 	W_FreeCSSItems(&items);
@@ -1308,12 +1308,12 @@ static void readDescriptors(Sheet *s, const W_CSSRule *rule, int layer)
 	W_CSSItemList items = { 0 };
 	W_CSSAtRuleBlock *b;
 	int properties = sameName(rule->name, "position-try");	/* its descriptors are properties */
-	char *lower = wstrdup(rule->name);
+	char *lower = SX_Strdup(rule->name);
 
 	for (char *k = lower; *k; k++)
 		*k = (char)lowerASCII((unsigned char)*k);
 	b = newBlock(s, lower, preludeName(&rule->prelude), layer);
-	wfree(lower);
+	SX_Free(lower);
 	W_ParseCSSBlockContents(s->source, &rule->block, &items);
 	for (int i = 0; i < items.count; i++) {
 		const W_CSSDeclaration *d = &items.items[i].declaration;
@@ -1496,12 +1496,12 @@ static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, con
 	}
 	W_FreeCSSItems(&items);
 	W_FreeCSSSource(source);
-	wfree(s.defaultNamespace);
+	SX_Free(s.defaultNamespace);
 	for (int i = 0; i < s.prefixCount; i++) {
-		wfree((char *)s.prefixes[i].prefix);
-		wfree((char *)s.prefixes[i].uri);
+		SX_Free((char *)s.prefixes[i].prefix);
+		SX_Free((char *)s.prefixes[i].uri);
 	}
-	wfree(s.prefixes);
+	SX_Free(s.prefixes);
 	c->readingBase = savedBase;
 }
 
@@ -1519,7 +1519,7 @@ static char *childText(const W_DomNode *element)
 	for (const W_DomNode *k = element->first; k; k = k->next)
 		if (k->type == W_DomText)
 			n += k->length;
-	text = wmalloc(n + 1);
+	text = SX_Alloc(n + 1);
 	n = 0;
 	for (const W_DomNode *k = element->first; k; k = k->next) {
 		if (k->type == W_DomText) {
@@ -1568,7 +1568,7 @@ void W_CSSCascadeAddDocument(W_CSSCascade *c, const W_DomNode *document, const c
 {
 	/* the document may have changed since its match context was made */
 	c->contextRoot = NULL;
-	wfree(c->base);
+	SX_Free(c->base);
 	c->base = W_DocumentBaseURL(document, base);
 	base = c->base;
 	for (const W_DomNode *n = document; n;) {
@@ -1579,7 +1579,7 @@ void W_CSSCascadeAddDocument(W_CSSCascade *c, const W_DomNode *document, const c
 				char *text = childText(n);
 
 				readSheet(c, W_CSSOriginAuthor, text, base, n, W_CSSOriginAuthor, 0);
-				wfree(text);
+				SX_Free(text);
 			}
 		} else if (n->type == W_DomElement && W_DomIsHTML(n, "link") && c->options.load
 			   && hasToken(W_DomAttributeValue(n, "rel"), "stylesheet")
@@ -1591,8 +1591,8 @@ void W_CSSCascadeAddDocument(W_CSSCascade *c, const W_DomNode *document, const c
 				char *url = W_ResolveURL(base, W_DomAttributeValue(n, "href"));
 
 				W_CSSCascadeAddText(c, W_CSSOriginAuthor, text, url);
-				wfree(url);
-				wfree(text);
+				SX_Free(url);
+				SX_Free(text);
 			}
 		}
 		if (n->first && !(n->type == W_DomElement && (W_DomIsHTML(n, "template")))) {
@@ -1671,7 +1671,7 @@ static unsigned hashKey(const char *s)
 static char *keyOf(char prefix, const char *name)
 {
 	size_t n = strlen(name);
-	char *key = wmalloc(n + 2), *k = key;
+	char *key = SX_Alloc(n + 2), *k = key;
 
 	if (prefix)
 		*k++ = prefix;
@@ -1686,7 +1686,7 @@ static void addTo(int **list, int *count, int *capacity, int rule)
 		return;
 	if (*count == *capacity) {
 		*capacity = *capacity ? *capacity * 2 : 8;
-		*list = wrealloc(*list, sizeof(int) * (size_t)*capacity);
+		*list = SX_Realloc(*list, sizeof(int) * (size_t)*capacity);
 	}
 	(*list)[(*count)++] = rule;
 }
@@ -1702,7 +1702,7 @@ static Bucket *findBucket(struct Index *x, const char *key, int create)
 		int oldSize = x->size;
 
 		x->size = x->size ? x->size * 2 : 64;
-		x->buckets = wmalloc(sizeof(Bucket) * (size_t)x->size);
+		x->buckets = SX_Alloc(sizeof(Bucket) * (size_t)x->size);
 		for (int i = 0; i < oldSize; i++) {
 			if (old[i].key == NULL)
 				continue;
@@ -1711,7 +1711,7 @@ static Bucket *findBucket(struct Index *x, const char *key, int create)
 				h = (h + 1) & (unsigned)(x->size - 1);
 			x->buckets[h] = old[i];
 		}
-		wfree(old);
+		SX_Free(old);
 	}
 	h = hashKey(key) & (unsigned)(x->size - 1);
 	while (x->buckets[h].key) {
@@ -1721,7 +1721,7 @@ static Bucket *findBucket(struct Index *x, const char *key, int create)
 	}
 	if (!create)
 		return NULL;
-	x->buckets[h].key = wstrdup(key);
+	x->buckets[h].key = SX_Strdup(key);
 	x->used++;
 	return &x->buckets[h];
 }
@@ -1751,7 +1751,7 @@ static void indexRule(struct Index *x, const Rule *r, int rule)
 			Bucket *b = findBucket(x, key, 1);
 
 			addTo(&b->rules, &b->count, &b->capacity, rule);
-			wfree(key);
+			SX_Free(key);
 		}
 	}
 }
@@ -1771,11 +1771,11 @@ static void updateIndex(W_CSSCascade *c)
 	struct Index *x = c->index;
 
 	if (x == NULL)
-		x = c->index = wmalloc(sizeof(struct Index));
+		x = c->index = SX_Alloc(sizeof(struct Index));
 	if (x->indexed == c->ruleCount)
 		return;
-	x->seen = wrealloc(x->seen, sizeof(unsigned) * (size_t)c->ruleCount);
-	x->pseudos = wrealloc(x->pseudos, sizeof(unsigned) * (size_t)c->ruleCount);
+	x->seen = SX_Realloc(x->seen, sizeof(unsigned) * (size_t)c->ruleCount);
+	x->pseudos = SX_Realloc(x->pseudos, sizeof(unsigned) * (size_t)c->ruleCount);
 	for (int i = x->indexed; i < c->ruleCount; i++) {
 		x->seen[i] = 0;
 		x->pseudos[i] = 0;
@@ -1792,14 +1792,14 @@ static void freeIndex(struct Index *x)
 	if (x == NULL)
 		return;
 	for (int i = 0; i < x->size; i++) {
-		wfree(x->buckets[i].key);
-		wfree(x->buckets[i].rules);
+		SX_Free(x->buckets[i].key);
+		SX_Free(x->buckets[i].rules);
 	}
-	wfree(x->buckets);
-	wfree(x->all);
-	wfree(x->seen);
-	wfree(x->pseudos);
-	wfree(x);
+	SX_Free(x->buckets);
+	SX_Free(x->all);
+	SX_Free(x->seen);
+	SX_Free(x->pseudos);
+	SX_Free(x);
 }
 
 /* the rules the element may match: fn(rule) for each, once */
@@ -1825,7 +1825,7 @@ static void candidateRules(W_CSSCascade *c, const W_DomNode *element, void (*fn)
 		key = keyOf('#', id);
 		if ((b = findBucket(x, key, 0)) != NULL)
 			VISIT(b->rules, b->count);
-		wfree(key);
+		SX_Free(key);
 	}
 	while (classes && *classes) {
 		size_t n = 0;
@@ -1836,13 +1836,13 @@ static void candidateRules(W_CSSCascade *c, const W_DomNode *element, void (*fn)
 		       && classes[n] != '\f' && classes[n] != '\r')
 			n++;
 		if (n) {
-			char *name = wstrndup(classes, n);
+			char *name = SX_Strndup(classes, n);
 
 			key = keyOf('.', name);
 			if ((b = findBucket(x, key, 0)) != NULL)
 				VISIT(b->rules, b->count);
-			wfree(key);
-			wfree(name);
+			SX_Free(key);
+			SX_Free(name);
 		}
 		classes += n;
 	}
@@ -1850,7 +1850,7 @@ static void candidateRules(W_CSSCascade *c, const W_DomNode *element, void (*fn)
 		key = keyOf(0, element->name);
 		if ((b = findBucket(x, key, 0)) != NULL)
 			VISIT(b->rules, b->count);
-		wfree(key);
+		SX_Free(key);
 	}
 #undef VISIT
 }
@@ -1926,7 +1926,7 @@ static void addEntries(W_CSSCascade *c, Entries *e, const Rule *r, unsigned spec
 
 		if (e->count == e->capacity) {
 			e->capacity = e->capacity ? e->capacity * 2 : 64;
-			e->items = wrealloc(e->items, sizeof(Entry) * (size_t)e->capacity);
+			e->items = SX_Realloc(e->items, sizeof(Entry) * (size_t)e->capacity);
 		}
 		x = &e->items[e->count++];
 		x->d = d;
@@ -1949,7 +1949,7 @@ static void addCandidate(Candidates *c, int entry)
 {
 	if (c->count == c->capacity) {
 		c->capacity = c->capacity ? c->capacity * 2 : 4;
-		c->entries = wrealloc(c->entries, sizeof(int) * (size_t)c->capacity);
+		c->entries = SX_Realloc(c->entries, sizeof(int) * (size_t)c->capacity);
 	}
 	c->entries[c->count++] = entry;
 }
@@ -1964,11 +1964,11 @@ struct Scratch {
 
 static struct Scratch *newScratch(void)
 {
-	struct Scratch *s = wmalloc(sizeof(struct Scratch));
+	struct Scratch *s = SX_Alloc(sizeof(struct Scratch));
 
-	s->byProperty = wmalloc(sizeof(Candidates) * (size_t)W_CSSPropertyCount);
-	s->touched = wmalloc(sizeof(int) * (size_t)W_CSSPropertyCount);
-	s->isTouched = wmalloc((size_t)W_CSSPropertyCount);
+	s->byProperty = SX_Alloc(sizeof(Candidates) * (size_t)W_CSSPropertyCount);
+	s->touched = SX_Alloc(sizeof(int) * (size_t)W_CSSPropertyCount);
+	s->isTouched = SX_Alloc((size_t)W_CSSPropertyCount);
 	return s;
 }
 
@@ -1977,11 +1977,11 @@ static void freeScratch(struct Scratch *s)
 	if (s == NULL)
 		return;
 	for (int p = 0; p < W_CSSPropertyCount; p++)
-		wfree(s->byProperty[p].entries);
-	wfree(s->byProperty);
-	wfree(s->touched);
-	wfree(s->isTouched);
-	wfree(s);
+		SX_Free(s->byProperty[p].entries);
+	SX_Free(s->byProperty);
+	SX_Free(s->touched);
+	SX_Free(s->isTouched);
+	SX_Free(s);
 }
 
 static void touch(struct Scratch *s, int property)
@@ -2202,7 +2202,7 @@ static int substituteFunction(Substitution *s, const W_CSSValue *v, W_CSSValueLi
 				char *syntax = W_CSSValuesText(&parts[1]->values);
 
 				ok = W_CSSValueMatchesSyntax(syntax, &parsed) && !holdsSubstitution(&parsed, 0);
-				wfree(syntax);
+				SX_Free(syntax);
 			} else if (parts[1]->type == W_CSSIdent || (parts[1]->type == W_CSSDelim && parts[1]->delim == '%')) {
 				/* a unit: the attribute a number in it ("number": a number) */
 				const W_CSSValue *number = onlyValue(&parsed);
@@ -2215,7 +2215,7 @@ static int substituteFunction(Substitution *s, const W_CSSValue *v, W_CSSValueLi
 						mutable->type = W_CSSPercentage;
 					} else {
 						mutable->type = W_CSSDimension;
-						mutable->text = wstrdup(parts[1]->text);
+						mutable->text = SX_Strdup(parts[1]->text);
 					}
 				}
 			} else {
@@ -2291,7 +2291,7 @@ static int resolveCustom(Work *w, int index)
 	declared = w->declared[index];
 	r = registration(w->c, custom->name);
 	if (declared && holdsSubstitution(declared, 0)) {
-		out = wmalloc(sizeof(W_CSSValueList));
+		out = SX_Alloc(sizeof(W_CSSValueList));
 		s.w = w;
 		s.total = 0;
 		s.depth = 0;
@@ -2300,7 +2300,7 @@ static int resolveCustom(Work *w, int index)
 			custom->owned = 1;
 		} else {
 			W_FreeCSSValues(out);
-			wfree(out);
+			SX_Free(out);
 			custom->value = NULL;
 		}
 	} else {
@@ -2310,7 +2310,7 @@ static int resolveCustom(Work *w, int index)
 	if (r && strcmp(r->syntax, "*") != 0 && (custom->value == NULL || !W_CSSValueMatchesSyntax(r->syntax, custom->value))) {
 		if (custom->owned) {
 			W_FreeCSSValues((W_CSSValueList *)custom->value);
-			wfree((W_CSSValueList *)custom->value);
+			SX_Free((W_CSSValueList *)custom->value);
 			custom->owned = 0;
 		}
 		custom->value = r->hasInitial ? &r->initial : NULL;
@@ -2318,7 +2318,7 @@ static int resolveCustom(Work *w, int index)
 	w->stackCount--;
 	if (w->state[index] == 3 && custom->owned) {
 		W_FreeCSSValues((W_CSSValueList *)custom->value);
-		wfree((W_CSSValueList *)custom->value);
+		SX_Free((W_CSSValueList *)custom->value);
 		custom->owned = 0;
 	}
 	if (w->state[index] == 3)
@@ -2369,9 +2369,9 @@ static void prepare(W_CSSCascade *c)
 {
 	if (c->defaults)
 		return;
-	c->defaults = wmalloc(sizeof(W_CSSValueList *) * (size_t)W_CSSPropertyCount);
-	c->inherited = wmalloc(sizeof(int) * (size_t)W_CSSPropertyCount);
-	c->unsettled = wmalloc(sizeof(int) * (size_t)W_CSSPropertyCount);
+	c->defaults = SX_Alloc(sizeof(W_CSSValueList *) * (size_t)W_CSSPropertyCount);
+	c->inherited = SX_Alloc(sizeof(int) * (size_t)W_CSSPropertyCount);
+	c->unsettled = SX_Alloc(sizeof(int) * (size_t)W_CSSPropertyCount);
 	for (int p = 0; p < W_CSSPropertyCount; p++) {
 		if (W_CSSIsShorthand(p) || W_CSSProperties[p].aliasOf)
 			continue;
@@ -2384,20 +2384,20 @@ static void prepare(W_CSSCascade *c)
 /* a pending value substituted: the property's value from it, or unset when it is not valid then */
 static void setPending(Work *w, int property, const Declaration *d)
 {
-	W_CSSValueList *value = wmalloc(sizeof(W_CSSValueList));
+	W_CSSValueList *value = SX_Alloc(sizeof(W_CSSValueList));
 	Substitution s = { w, 0, 0 };
 	Keyword k;
 
 	if (!substitute(&s, &d->value, value)) {
 		W_FreeCSSValues(value);
-		wfree(value);
+		SX_Free(value);
 		setDefault(w, property, KeywordUnset);
 		return;
 	}
 	k = wideKeyword(value);
 	if (k != KeywordNone) {
 		W_FreeCSSValues(value);
-		wfree(value);
+		SX_Free(value);
 		setDefault(w, property, k == KeywordInitial ? KeywordInitial : k == KeywordInherit ? KeywordInherit
 											     : KeywordUnset);
 		return;
@@ -2421,21 +2421,21 @@ static void setPending(Work *w, int property, const Declaration *d)
 		}
 		if (!found) {
 			W_FreeCSSValues(value);
-			wfree(value);
+			SX_Free(value);
 			setDefault(w, property, KeywordUnset);
 			return;
 		}
 		k = wideKeyword(value);
 		if (k != KeywordNone) {
 			W_FreeCSSValues(value);
-			wfree(value);
+			SX_Free(value);
 			setDefault(w, property, k == KeywordInitial ? KeywordInitial
 					       : k == KeywordInherit ? KeywordInherit : KeywordUnset);
 			return;
 		}
 	} else if (W_CSSPropertyValueValidity(W_CSS_STRING(W_CSSProperties[property].name), value) != W_CSSValueValid) {
 		W_FreeCSSValues(value);
-		wfree(value);
+		SX_Free(value);
 		setDefault(w, property, KeywordUnset);
 		return;
 	}
@@ -2488,7 +2488,7 @@ static void setValue(W_CSSStyle *style, int property, W_CSSValueList *value)
 {
 	if (style->owned[property]) {
 		W_FreeCSSValues((W_CSSValueList *)style->values[property]);
-		wfree((W_CSSValueList *)style->values[property]);
+		SX_Free((W_CSSValueList *)style->values[property]);
 	}
 	style->values[property] = value;
 	style->owned[property] = 1;
@@ -2496,7 +2496,7 @@ static void setValue(W_CSSStyle *style, int property, W_CSSValueList *value)
 
 static void setNumeric(W_CSSStyle *style, int property, double n, const char *unit)
 {
-	W_CSSValueList *list = wmalloc(sizeof(W_CSSValueList));
+	W_CSSValueList *list = SX_Alloc(sizeof(W_CSSValueList));
 
 	push(list, &(W_CSSValue){ .type = unit ? W_CSSDimension : W_CSSNumber, .number = n == 0 ? 0 : n,
 				  .text = (char *)unit, .integer = unit == NULL && n == floor(n) });
@@ -2592,7 +2592,7 @@ static char *takesColor;
 static int colorProperty(int property)
 {
 	if (takesColor == NULL)
-		takesColor = wmalloc((size_t)W_CSSPropertyCount);
+		takesColor = SX_Alloc((size_t)W_CSSPropertyCount);
 	if (takesColor[property] == 0)
 		takesColor[property] = W_CSSPropertyTakesType(property, "color") ? 2 : 1;
 	return takesColor[property] == 2;
@@ -2661,7 +2661,7 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 			styles[i] = propertyIndex(styleNames[i]);
 		}
 		widths[COUNT(widthNames)] = -1;
-		borderSide = wmalloc((size_t)W_CSSPropertyCount);
+		borderSide = SX_Alloc((size_t)W_CSSPropertyCount);
 		memset(borderSide, -1, (size_t)W_CSSPropertyCount);
 		for (int i = 0; widths[i] >= 0; i++)
 			borderSide[widths[i]] = (signed char)i;
@@ -2761,7 +2761,7 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 				W_CSSValueList out;
 
 				if (!(parent && v == parent->values[lineHeight]) && W_CSSComputeValues(&x, v, &out)) {
-					W_CSSValueList *copy = wmalloc(sizeof(W_CSSValueList));
+					W_CSSValueList *copy = SX_Alloc(sizeof(W_CSSValueList));
 
 					*copy = out;
 					setValue(style, lineHeight, copy);
@@ -2830,7 +2830,7 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 						push(&c->zero, &(W_CSSValue){ .type = W_CSSDimension, .text = "px" });
 					if (style->owned[p]) {
 						W_FreeCSSValues((W_CSSValueList *)style->values[p]);
-						wfree((W_CSSValueList *)style->values[p]);
+						SX_Free((W_CSSValueList *)style->values[p]);
 						style->owned[p] = 0;
 					}
 					style->values[p] = &c->zero;
@@ -2861,7 +2861,7 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 		}
 		x.colors = colorProperty(p);
 		if (W_CSSComputeValues(&x, v, &out)) {
-			W_CSSValueList *copy = wmalloc(sizeof(W_CSSValueList));
+			W_CSSValueList *copy = SX_Alloc(sizeof(W_CSSValueList));
 
 			*copy = out;
 			setValue(style, p, copy);
@@ -2879,12 +2879,12 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 			continue;
 		x.colors = W_CSSSyntaxTakesType(r->syntax, "color");
 		if (W_CSSComputeValues(&x, style->customs[i].value, &out)) {
-			W_CSSValueList *copy = wmalloc(sizeof(W_CSSValueList));
+			W_CSSValueList *copy = SX_Alloc(sizeof(W_CSSValueList));
 
 			*copy = out;
 			if (style->customs[i].owned) {
 				W_FreeCSSValues((W_CSSValueList *)style->customs[i].value);
-				wfree((W_CSSValueList *)style->customs[i].value);
+				SX_Free((W_CSSValueList *)style->customs[i].value);
 			}
 			style->customs[i].value = copy;
 			style->customs[i].owned = 1;
@@ -2968,11 +2968,11 @@ static int hasIdent(const W_CSSValueList *v, const char *name)
 
 static int sameText(const W_CSSValueList *a, const W_CSSValueList *b)
 {
-	char *x = a ? W_CSSValuesText(a) : wstrdup(""), *y = b ? W_CSSValuesText(b) : wstrdup("");
+	char *x = a ? W_CSSValuesText(a) : SX_Strdup(""), *y = b ? W_CSSValuesText(b) : SX_Strdup("");
 	int same = strcmp(x, y) == 0;
 
-	wfree(x);
-	wfree(y);
+	SX_Free(x);
+	SX_Free(y);
 	return same;
 }
 
@@ -3164,7 +3164,7 @@ typedef struct {
 static void addHTMLDeclaration(void *data, const char *property, const char *value)
 {
 	HTMLRule *h = data;
-	char *text = wmalloc(strlen(property) + strlen(value) + 3);
+	char *text = SX_Alloc(strlen(property) + strlen(value) + 3);
 	W_CSSSource *source;
 	W_CSSDeclaration decl;
 
@@ -3183,7 +3183,7 @@ static void addHTMLDeclaration(void *data, const char *property, const char *val
 		W_FreeCSSDeclaration(&decl);
 	}
 	W_FreeCSSSource(source);
-	wfree(text);
+	SX_Free(text);
 }
 
 /* the presentational hints and the user agent rules HTML gives in prose for the element (htmlhints.c) */
@@ -3373,8 +3373,8 @@ static int physicalFor(int property, int mode, int rtl)
 	if (*table == NULL) {
 		FlowSides s = flowSides(mode, rtl);
 
-		*table = wmalloc(sizeof(int) * (size_t)W_CSSPropertyCount);
-		logicalOf[flow] = wmalloc(sizeof(int) * (size_t)W_CSSPropertyCount);
+		*table = SX_Alloc(sizeof(int) * (size_t)W_CSSPropertyCount);
+		logicalOf[flow] = SX_Alloc(sizeof(int) * (size_t)W_CSSPropertyCount);
 		for (int p = 0; p < W_CSSPropertyCount; p++) {
 			int q = W_CSSIsShorthand(p) || W_CSSProperties[p].aliasOf ? -1 : physicalProperty(p, &s);
 
@@ -3427,7 +3427,7 @@ static void mergeCandidates(Candidates *a, const Candidates *b)
 	while (i < a->count || j < b->count)
 		addCandidate(&merged, j >= b->count || (i < a->count && a->entries[i] > b->entries[j]) ? a->entries[i++]
 			     : b->entries[j++]);
-	wfree(a->entries);
+	SX_Free(a->entries);
 	*a = merged;
 }
 
@@ -3465,7 +3465,7 @@ static void groupLogical(const Entries *e, struct Scratch *s, const W_CSSStyle *
 static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CSSStyle *parent,
 			   W_CSSPseudoElement pseudo, const Mode *mode)
 {
-	W_CSSStyle *style = wmalloc(sizeof(W_CSSStyle));
+	W_CSSStyle *style = SX_Alloc(sizeof(W_CSSStyle));
 	W_CSSMatchContext context;
 	Entries entries = { 0 };
 	struct Scratch *s;
@@ -3477,13 +3477,13 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 
 	rankAll(c);
 	prepare(c);
-	style->values = wmalloc(sizeof(W_CSSValueList *) * (size_t)W_CSSPropertyCount);
+	style->values = SX_Alloc(sizeof(W_CSSValueList *) * (size_t)W_CSSPropertyCount);
 	/* what the cascade gives no property: its initial value, the parent's for an inherited one */
 	memcpy(style->values, c->defaults, sizeof(W_CSSValueList *) * (size_t)W_CSSPropertyCount);
 	if (parent)
 		for (int i = 0; i < c->inheritedCount; i++)
 			style->values[c->inherited[i]] = parent->values[c->inherited[i]];
-	style->owned = wmalloc((size_t)W_CSSPropertyCount);
+	style->owned = SX_Alloc((size_t)W_CSSPropertyCount);
 	style->element = element;
 	style->parent = parent;
 
@@ -3547,8 +3547,8 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 			while (k < customCount && strcmp(customNames[k], d->custom) != 0)
 				k++;
 			if (k == customCount) {
-				customNames = wrealloc(customNames, sizeof(char *) * (size_t)(customCount + 1));
-				byCustom = wrealloc(byCustom, sizeof(Candidates) * (size_t)(customCount + 1));
+				customNames = SX_Realloc(customNames, sizeof(char *) * (size_t)(customCount + 1));
+				byCustom = SX_Realloc(byCustom, sizeof(Candidates) * (size_t)(customCount + 1));
 				memset(&byCustom[customCount], 0, sizeof(Candidates));
 				customNames[customCount++] = d->custom;
 			}
@@ -3569,16 +3569,16 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 
 			if (r && !r->inherits)
 				continue;
-			style->customs = wrealloc(style->customs, sizeof(Custom) * (size_t)(style->customCount + 1));
-			style->customs[style->customCount].name = wstrdup(parent->customs[i].name);
+			style->customs = SX_Realloc(style->customs, sizeof(Custom) * (size_t)(style->customCount + 1));
+			style->customs[style->customCount].name = SX_Strdup(parent->customs[i].name);
 			style->customs[style->customCount].value = parent->customs[i].value;
 			style->customs[style->customCount].owned = 0;
 			style->customCount++;
 		}
 	}
-	w.declared = wmalloc(sizeof(W_CSSValueList *) * (size_t)(style->customCount + customCount + 1));
-	w.state = wmalloc((size_t)(style->customCount + customCount + 1));
-	w.stack = wmalloc(sizeof(int) * (size_t)(style->customCount + customCount + 1));
+	w.declared = SX_Alloc(sizeof(W_CSSValueList *) * (size_t)(style->customCount + customCount + 1));
+	w.state = SX_Alloc((size_t)(style->customCount + customCount + 1));
+	w.stack = SX_Alloc(sizeof(int) * (size_t)(style->customCount + customCount + 1));
 	w.stackCount = 0;
 	for (int i = 0; i < style->customCount; i++) {
 		w.declared[i] = style->customs[i].value;
@@ -3596,8 +3596,8 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 		keyword = wideKeyword(value);
 		if (i < 0) {
 			i = style->customCount++;
-			style->customs = wrealloc(style->customs, sizeof(Custom) * (size_t)style->customCount);
-			style->customs[i].name = wstrdup(customNames[k]);
+			style->customs = SX_Realloc(style->customs, sizeof(Custom) * (size_t)style->customCount);
+			style->customs[i].name = SX_Strdup(customNames[k]);
 			style->customs[i].owned = 0;
 		}
 		if (keyword == KeywordInherit || keyword == KeywordUnset || keyword == KeywordRevert
@@ -3629,15 +3629,15 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 		const Registration *r = &c->registrations[i];
 
 		if (r->hasInitial && findCustom(style, r->name) < 0) {
-			style->customs = wrealloc(style->customs, sizeof(Custom) * (size_t)(style->customCount + 1));
-			style->customs[style->customCount].name = wstrdup(r->name);
+			style->customs = SX_Realloc(style->customs, sizeof(Custom) * (size_t)(style->customCount + 1));
+			style->customs[style->customCount].name = SX_Strdup(r->name);
 			style->customs[style->customCount].value = &r->initial;
 			style->customs[style->customCount].owned = 0;
 			style->customCount++;
 		}
 	}
-	wfree(w.state);
-	wfree(w.stack);
+	SX_Free(w.state);
+	SX_Free(w.stack);
 	w.state = NULL;
 
 	/* the other properties the cascade gave entries (a shorthand's or an alias's value stays NULL) */
@@ -3674,11 +3674,11 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 	}
 
 	for (int k = 0; k < customCount; k++)
-		wfree(byCustom[k].entries);
-	wfree(byCustom);
-	wfree(customNames);
-	wfree(w.declared);
-	wfree(entries.items);
+		SX_Free(byCustom[k].entries);
+	SX_Free(byCustom);
+	SX_Free(customNames);
+	SX_Free(w.declared);
+	SX_Free(entries.items);
 	return style;
 }
 
@@ -3692,25 +3692,25 @@ void W_FreeCSSStyle(W_CSSStyle *style)
 		int p = (int)(o - style->owned);
 
 		W_FreeCSSValues((W_CSSValueList *)style->values[p]);
-		wfree((W_CSSValueList *)style->values[p]);
+		SX_Free((W_CSSValueList *)style->values[p]);
 	}
 	for (int i = 0; i < style->customCount; i++) {
 		if (style->customs[i].owned) {
 			W_FreeCSSValues((W_CSSValueList *)style->customs[i].value);
-			wfree((W_CSSValueList *)style->customs[i].value);
+			SX_Free((W_CSSValueList *)style->customs[i].value);
 		}
-		wfree(style->customs[i].name);
+		SX_Free(style->customs[i].name);
 	}
-	wfree(style->customs);
+	SX_Free(style->customs);
 	if (style->hasAttributeRule)
 		freeRule(&style->attributeRule);
 	if (style->hasHintRule)
 		freeRule(&style->hintRule);
 	if (style->hasDefaultRule)
 		freeRule(&style->defaultRule);
-	wfree(style->values);
-	wfree(style->owned);
-	wfree(style);
+	SX_Free(style->values);
+	SX_Free(style->owned);
+	SX_Free(style);
 }
 
 const W_CSSValueList *W_CSSStyleValue(const W_CSSStyle *style, int property)
@@ -3749,14 +3749,14 @@ char *W_CSSStyleValueText(const W_CSSStyle *style, const char *name)
 		char *value = W_CSSValuesText(W_CSSStyleValue(style, leaves[i]));
 		const char *longhand = W_CSS_STRING(W_CSSProperties[leaves[i]].name);
 		size_t length = (text ? strlen(text) : 0) + strlen(longhand) + strlen(value) + 5;
-		char *joined = wmalloc(length);
+		char *joined = SX_Alloc(length);
 
 		snprintf(joined, length, "%s%s%s: %s", text ? text : "", text ? "; " : "", longhand, value);
-		wfree(text);
-		wfree(value);
+		SX_Free(text);
+		SX_Free(value);
 		text = joined;
 	}
-	return text ? text : wstrdup("");
+	return text ? text : SX_Strdup("");
 }
 
 /* ------------------------------------------------------------------ */
@@ -3766,31 +3766,31 @@ char *W_CSSStyleValueText(const W_CSSStyle *style, const char *name)
 void W_FreeCSSKeyframe(W_CSSKeyframe *k)
 {
 	for (int i = 0; i < k->offsetCount; i++)
-		wfree(k->ranges[i]);
-	wfree(k->ranges);
-	wfree(k->offsets);
+		SX_Free(k->ranges[i]);
+	SX_Free(k->ranges);
+	SX_Free(k->offsets);
 	for (int i = 0; i < k->count; i++) {
-		wfree(k->values[i].name);
+		SX_Free(k->values[i].name);
 		W_FreeCSSValues(&k->values[i].value);
 	}
-	wfree(k->values);
+	SX_Free(k->values);
 }
 
 void W_FreeCSSAtRuleBlock(W_CSSAtRuleBlock *b)
 {
 	if (b == NULL)
 		return;
-	wfree(b->atRule);
-	wfree(b->name);
+	SX_Free(b->atRule);
+	SX_Free(b->name);
 	for (int i = 0; i < b->count; i++) {
-		wfree(b->descriptors[i].name);
+		SX_Free(b->descriptors[i].name);
 		W_FreeCSSValues(&b->descriptors[i].value);
 	}
-	wfree(b->descriptors);
+	SX_Free(b->descriptors);
 	for (int i = 0; i < b->keyframeCount; i++)
 		W_FreeCSSKeyframe(&b->keyframes[i]);
-	wfree(b->keyframes);
-	wfree(b);
+	SX_Free(b->keyframes);
+	SX_Free(b);
 }
 
 static const W_CSSCascade *sortingCascade;
@@ -3810,7 +3810,7 @@ static int compareBlocks(const void *a, const void *b)
 
 int W_CSSCascadeAtRules(W_CSSCascade *c, const char *atRule, const W_CSSAtRuleBlock ***blocks)
 {
-	const Block **sorted = wmalloc(sizeof(Block *) * (size_t)(c->blockCount + 1));
+	const Block **sorted = SX_Alloc(sizeof(Block *) * (size_t)(c->blockCount + 1));
 	int n = 0;
 
 	rankAll(c);
@@ -3819,10 +3819,10 @@ int W_CSSCascadeAtRules(W_CSSCascade *c, const char *atRule, const W_CSSAtRuleBl
 			sorted[n++] = &c->blocks[i];
 	sortingCascade = c;
 	qsort(sorted, (size_t)n, sizeof(Block *), compareBlocks);
-	*blocks = wmalloc(sizeof(W_CSSAtRuleBlock *) * (size_t)(n + 1));
+	*blocks = SX_Alloc(sizeof(W_CSSAtRuleBlock *) * (size_t)(n + 1));
 	for (int i = 0; i < n; i++)
 		(*blocks)[i] = sorted[i]->block;
-	wfree(sorted);
+	SX_Free(sorted);
 	return n;
 }
 
@@ -3835,7 +3835,7 @@ const W_CSSAtRuleBlock *W_CSSCascadeNamedAtRule(W_CSSCascade *c, const char *atR
 	for (int i = 0; i < n; i++)
 		if (blocks[i]->name && strcmp(blocks[i]->name, name) == 0)
 			found = blocks[i];
-	wfree(blocks);
+	SX_Free(blocks);
 	return found;
 }
 

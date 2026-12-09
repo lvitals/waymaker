@@ -17,7 +17,7 @@
 #include "csslayoutP.h"
 #include "urlP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 #include <math.h>
 #include <string.h>
 #include <strings.h>
@@ -62,7 +62,7 @@ static void addToTable(W_CSSLayout *l, W_CSSImage *image)
 		int oldCount = l->imageSlotCount;
 
 		l->imageSlotCount = l->imageSlotCount ? l->imageSlotCount * 2 : 64;
-		l->imageSlots = wmalloc(sizeof(W_CSSImage *) * (size_t)l->imageSlotCount);
+		l->imageSlots = SX_Alloc(sizeof(W_CSSImage *) * (size_t)l->imageSlotCount);
 		for (int i = 0; i < oldCount; i++) {
 			unsigned h;
 
@@ -73,7 +73,7 @@ static void addToTable(W_CSSLayout *l, W_CSSImage *image)
 				h = (h + 1) & (unsigned)(l->imageSlotCount - 1);
 			l->imageSlots[h] = old[i];
 		}
-		wfree(old);
+		SX_Free(old);
 	}
 	{
 		unsigned h = hashURL(image->url) & (unsigned)(l->imageSlotCount - 1);
@@ -103,7 +103,7 @@ static void keep(W_CSSLayout *l, W_CSSImage *image)
 {
 	if (l->imageCount == l->imageCapacity) {
 		l->imageCapacity = l->imageCapacity ? l->imageCapacity * 2 : 16;
-		l->images = wrealloc(l->images, sizeof(W_CSSImage *) * (size_t)l->imageCapacity);
+		l->images = SX_Realloc(l->images, sizeof(W_CSSImage *) * (size_t)l->imageCapacity);
 	}
 	l->images[l->imageCount++] = image;
 }
@@ -134,7 +134,7 @@ static void identify(W_CSSImage *image)
 		}
 	}
 	if (!image->ok) {
-		wfree(image->data);
+		SX_Free(image->data);
 		image->data = NULL;
 	}
 }
@@ -149,10 +149,10 @@ W_CSSImage *W_CSSLayoutImage(W_CSSLayout *l, const char *url)
 	absolute = W_ResolveURL(l->base, url);
 	image = findImage(l, absolute);
 	if (image) {
-		wfree(absolute);
+		SX_Free(absolute);
 		return image->ok ? image : NULL;
 	}
-	image = wmalloc(sizeof(W_CSSImage));
+	image = SX_Alloc(sizeof(W_CSSImage));
 	memset(image, 0, sizeof(*image));
 	image->url = absolute;
 	image->width = image->height = -1;
@@ -177,7 +177,7 @@ static void put(Buffer *b, const char *s, size_t n)
 	if (b->length + n + 1 > b->capacity) {
 		while (b->length + n + 1 > b->capacity)
 			b->capacity = b->capacity ? b->capacity * 2 : 1024;
-		b->text = wrealloc(b->text, b->capacity);
+		b->text = SX_Realloc(b->text, b->capacity);
 	}
 	memcpy(b->text + b->length, s, n);
 	b->length += n;
@@ -244,7 +244,7 @@ static void writeSVG(Buffer *b, const W_DomNode *n, int depth)
 
 W_CSSImage *W_CSSInlineSVG(W_CSSLayout *l, const W_DomNode *svg)
 {
-	W_CSSImage *image = wmalloc(sizeof(W_CSSImage));
+	W_CSSImage *image = SX_Alloc(sizeof(W_CSSImage));
 	Buffer b = { 0 };
 
 	memset(image, 0, sizeof(*image));
@@ -277,7 +277,7 @@ RImage *W_CSSImagePixels(W_CSSImage *image, double width, double height)
 		if (!image->decoded) {
 			image->decoded = 1;
 			image->raster = RDecodeImageData(image->data, image->size);
-			wfree(image->data);
+			SX_Free(image->data);
 			image->data = NULL;
 		}
 		return image->raster ? RRetainImage(image->raster) : NULL;
@@ -298,13 +298,13 @@ void W_CSSFreeImages(W_CSSLayout *l)
 	for (int i = 0; i < l->imageCount; i++) {
 		W_CSSImage *image = l->images[i];
 
-		wfree(image->url);
-		wfree(image->data);
+		SX_Free(image->url);
+		SX_Free(image->data);
 		if (image->raster)
 			RReleaseImage(image->raster);
-		wfree(image);
+		SX_Free(image);
 	}
-	wfree(l->images);
-	wfree(l->imageSlots);
-	wfree(l->base);
+	SX_Free(l->images);
+	SX_Free(l->imageSlots);
+	SX_Free(l->base);
 }

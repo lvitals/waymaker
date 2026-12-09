@@ -17,7 +17,7 @@
 #include "xmlparserP.h"
 #include "htmlP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -77,7 +77,7 @@ static void reserve(Buffer *b, size_t more)
 
 		while (b->n + more + 1 > c)
 			c *= 2;
-		b->s = wrealloc(b->s, c);
+		b->s = SX_Realloc(b->s, c);
 		b->capacity = c;
 	}
 }
@@ -384,7 +384,7 @@ typedef struct {
 	int attributeCount, attributeCapacity;
 
 	/* the DTD */
-	WMHashTable *generalEntities, *parameterEntities, *attributeLists, *notations;
+	SX_StringTable *generalEntities, *parameterEntities, *attributeLists, *notations;
 	Entity **entities;
 	int entityCount, entityCapacity;
 	AttributeList **lists;
@@ -421,7 +421,7 @@ static int fail(Parser *p, const char *code)
 			}
 		}
 		if (in->uri && in != p->document)
-			p->errorURI = wstrdup(in->uri);
+			p->errorURI = SX_Strdup(in->uri);
 	}
 	return 0;
 }
@@ -433,14 +433,14 @@ static int failAt(Parser *p, const char *code, int line, int column, const char 
 	p->error = code;
 	p->line = line;
 	p->column = column;
-	p->errorURI = uri ? wstrdup(uri) : NULL;
+	p->errorURI = uri ? SX_Strdup(uri) : NULL;
 	return 0;
 }
 
 static Input *pushInput(Parser *p, const char *text, size_t length, size_t start, Entity *entity, int external,
 			const char *uri)
 {
-	Input *in = wmalloc(sizeof(Input));
+	Input *in = SX_Alloc(sizeof(Input));
 
 	in->text = text;
 	in->length = length;
@@ -465,7 +465,7 @@ static void popInput(Parser *p)
 		in->entity->open = 0;
 	p->input = in->below;
 	p->inputDepth--;
-	wfree(in);
+	SX_Free(in);
 }
 
 /* reading the input on top */
@@ -670,11 +670,11 @@ static char *decodeEntity(Parser *p, const unsigned char *b, size_t n, const cha
 			const W_Encoding *d = W_EncodingForLabel(label, strlen(label));
 
 			if (!isUTF16Label(d) && !transport) {
-				wfree(decoded);
+				SX_Free(decoded);
 				return failAt(p, "encoding-mismatch", 1, 1, uri), NULL;
 			}
 		} else if (!bom && !transport) {
-			wfree(decoded);
+			SX_Free(decoded);
 			return failAt(p, "encoding-mismatch", 1, 1, uri), NULL;
 		}
 		/* a lone surrogate, an odd byte: what the decoder replaced was not in the bytes */
@@ -688,7 +688,7 @@ static char *decodeEntity(Parser *p, const unsigned char *b, size_t n, const cha
 				if ((b[i] == 0xFD && b[i + 1] == 0xFF) || (b[i] == 0xFF && b[i + 1] == 0xFD))
 					given++;
 			if (replaced != given || (n - bomLength) % 2) {
-				wfree(decoded);
+				SX_Free(decoded);
 				return failAt(p, "invalid-byte-sequence", 1, 1, uri), NULL;
 			}
 		}
@@ -722,7 +722,7 @@ static char *decodeEntity(Parser *p, const unsigned char *b, size_t n, const cha
 				bytePosition(b + bomLength, valid, &line, &column);
 				return failAt(p, "invalid-byte-sequence", line, column, uri), NULL;
 			}
-			decoded = wmalloc(n - bomLength + 1);
+			decoded = SX_Alloc(n - bomLength + 1);
 			memcpy(decoded, b + bomLength, n - bomLength);
 			decodedLength = n - bomLength;
 		} else {
@@ -730,22 +730,22 @@ static char *decodeEntity(Parser *p, const unsigned char *b, size_t n, const cha
 			if (decoded == NULL)
 				return failAt(p, "unsupported-encoding", 1, 1, uri), NULL;
 			if (encoding->kind == W_EncodingKindSingleByte && strstr(decoded, "\xEF\xBF\xBD")) {
-				wfree(decoded);
+				SX_Free(decoded);
 				return failAt(p, "invalid-byte-sequence", 1, 1, uri), NULL;
 			}
 		}
 	}
 
 	/* line ends (2.11) and characters (2.2) */
-	text = wmalloc(decodedLength + 1);
+	text = SX_Alloc(decodedLength + 1);
 	line = column = 1;
 	for (i = out = 0; i < decodedLength;) {
 		size_t l;
 		unsigned c = decodeUTF8(decoded + i, decodedLength - i, &l);
 
 		if (!isChar(c)) {
-			wfree(decoded);
-			wfree(text);
+			SX_Free(decoded);
+			SX_Free(text);
 			return failAt(p, "invalid-character", line, column, uri), NULL;
 		}
 		if (c == '\r') {
@@ -766,7 +766,7 @@ static char *decodeEntity(Parser *p, const unsigned char *b, size_t n, const cha
 		}
 	}
 	text[out] = 0;
-	wfree(decoded);
+	SX_Free(decoded);
 	*length = out;
 	if (used)
 		*used = encoding;
@@ -887,12 +887,12 @@ static int readExternal(Parser *p, Entity *e)
 		return 0;
 	bytes = p->options->load(p->options->context, e->publicId, e->systemId, e->base, &size, &uri);
 	if (bytes == NULL) {
-		wfree(uri);
+		SX_Free(uri);
 		return 0;
 	}
-	e->uri = uri ? uri : wstrdup(e->systemId);
+	e->uri = uri ? uri : SX_Strdup(e->systemId);
 	e->text = decodeEntity(p, bytes, size, NULL, e->uri, &e->length, NULL);
-	wfree(bytes);
+	SX_Free(bytes);
 	if (e->text == NULL)
 		return -1;
 	pushInput(p, e->text, e->length, 0, NULL, 1, e->uri);
@@ -912,7 +912,7 @@ static int readExternal(Parser *p, Entity *e)
 
 static char *copyOf(const char *s, size_t n)
 {
-	char *d = wmalloc(n + 1);
+	char *d = SX_Alloc(n + 1);
 
 	memcpy(d, s, n);
 	d[n] = 0;
@@ -922,14 +922,14 @@ static char *copyOf(const char *s, size_t n)
 static Entity *lookupEntity(Parser *p, const char *name, size_t n, int parameter)
 {
 	char key[BUFFER_FIRST_CAPACITY];
-	char *k = n < sizeof(key) ? key : wmalloc(n + 1);
+	char *k = n < sizeof(key) ? key : SX_Alloc(n + 1);
 	Entity *e;
 
 	memcpy(k, name, n);
 	k[n] = 0;
-	e = WMHashGet(parameter ? p->parameterEntities : p->generalEntities, k);
+	e = SX_StringTableGet(parameter ? p->parameterEntities : p->generalEntities, k);
 	if (k != key)
-		wfree(k);
+		SX_Free(k);
 	return e;
 }
 
@@ -1173,13 +1173,13 @@ static int processingInstruction(Parser *p, int keep)
 
 		flushText(p);
 		W_DomAppend(currentContainer(p), W_NewDomProcessingInstruction(name, data, (size_t)(end - data)));
-		wfree(name);
+		SX_Free(name);
 	} else if (p->options->processingInstruction) {
 		char *name = copyOf(target, n), *value = copyOf(data, (size_t)(end - data));
 
 		p->options->processingInstruction(p->options->context, name, value);
-		wfree(name);
-		wfree(value);
+		SX_Free(name);
+		SX_Free(value);
 	}
 	advance(p, (size_t)(end - here(p)) + 2);
 	return 1;
@@ -1449,16 +1449,16 @@ static int elementDeclaration(Parser *p)
 
 static AttributeList *attributeList(Parser *p, const char *element, int create)
 {
-	AttributeList *list = WMHashGet(p->attributeLists, element);
+	AttributeList *list = SX_StringTableGet(p->attributeLists, element);
 
 	if (list || !create)
 		return list;
-	list = wmalloc(sizeof(AttributeList));
-	list->element = wstrdup(element);
-	WMHashInsert(p->attributeLists, list->element, list);
+	list = SX_Alloc(sizeof(AttributeList));
+	list->element = SX_Strdup(element);
+	SX_StringTableSet(p->attributeLists, list->element, list);
 	if (p->listCount == p->listCapacity) {
 		p->listCapacity = p->listCapacity ? p->listCapacity * 2 : STACK_FIRST_CAPACITY;
-		p->lists = wrealloc(p->lists, sizeof(AttributeList *) * (size_t)p->listCapacity);
+		p->lists = SX_Realloc(p->lists, sizeof(AttributeList *) * (size_t)p->listCapacity);
 	}
 	p->lists[p->listCount++] = list;
 	return list;
@@ -1501,49 +1501,49 @@ static int attributeListDeclaration(Parser *p)
 			size_t t;
 
 			if (!readName(p, &name, &n)) {
-				wfree(attribute);
+				SX_Free(attribute);
 				fail(p, "invalid-attribute-list");
 				goto done;
 			}
 			for (t = 0; t < COUNT(typeNames) && !sameName(name, n, typeNames[t]); t++)
 				;
 			if (t == COUNT(typeNames)) {
-				wfree(attribute);
+				SX_Free(attribute);
 				fail(p, "invalid-attribute-list");
 				goto done;
 			}
 			type = (AttributeType)t;
 			if (type == TypeNOTATION && !needSpace(p, "invalid-attribute-list")) {
-				wfree(attribute);
+				SX_Free(attribute);
 				goto done;
 			}
 		}
 		if (type == TypeEnumeration || type == TypeNOTATION) {
 			if (!expect(p, '(', "invalid-attribute-list")) {
-				wfree(attribute);
+				SX_Free(attribute);
 				goto done;
 			}
 			for (;;) {
 				size_t l;
 
 				if (dtdSpace(p) < 0) {
-					wfree(attribute);
+					SX_Free(attribute);
 					goto done;
 				}
 				l = nameLength(here(p), left(p), type == TypeEnumeration);
 				if (l == 0) {
-					wfree(attribute);
+					SX_Free(attribute);
 					fail(p, "invalid-attribute-list");
 					goto done;
 				}
 				if (type == TypeNOTATION && p->namespaces && memchr(here(p), ':', l)) {
-					wfree(attribute);
+					SX_Free(attribute);
 					fail(p, "colon-in-name");
 					goto done;
 				}
 				advance(p, l);
 				if (dtdSpace(p) < 0) {
-					wfree(attribute);
+					SX_Free(attribute);
 					goto done;
 				}
 				c = peek(p, 0);
@@ -1551,31 +1551,31 @@ static int attributeListDeclaration(Parser *p)
 				if (c == ')')
 					break;
 				if (c != '|') {
-					wfree(attribute);
+					SX_Free(attribute);
 					fail(p, "invalid-attribute-list");
 					goto done;
 				}
 			}
 		}
 		if (!needSpace(p, "invalid-attribute-list")) {
-			wfree(attribute);
+			SX_Free(attribute);
 			goto done;
 		}
 		if (peek(p, 0) == '#') {
 			advance(p, 1);
 			if (!readName(p, &name, &n)) {
-				wfree(attribute);
+				SX_Free(attribute);
 				fail(p, "invalid-attribute-list");
 				goto done;
 			}
 			if (sameName(name, n, "FIXED")) {
 				if (!needSpace(p, "invalid-attribute-list")) {
-					wfree(attribute);
+					SX_Free(attribute);
 					goto done;
 				}
 				hasDefault = 1;
 			} else if (!sameName(name, n, "REQUIRED") && !sameName(name, n, "IMPLIED")) {
-				wfree(attribute);
+				SX_Free(attribute);
 				fail(p, "invalid-attribute-list");
 				goto done;
 			}
@@ -1583,7 +1583,7 @@ static int attributeListDeclaration(Parser *p)
 			hasDefault = 1;
 		}
 		if (hasDefault && !attributeValue(p, &value, documentLevel(p))) {
-			wfree(attribute);
+			SX_Free(attribute);
 			goto done;
 		}
 		if (!p->skipDeclarations) {
@@ -1597,23 +1597,23 @@ static int attributeListDeclaration(Parser *p)
 
 				if (list->count == list->capacity) {
 					list->capacity = list->capacity ? list->capacity * 2 : STACK_FIRST_CAPACITY;
-					list->definitions = wrealloc(list->definitions,
+					list->definitions = SX_Realloc(list->definitions,
 								     sizeof(AttributeDefinition) * (size_t)list->capacity);
 				}
 				d = &list->definitions[list->count++];
 				d->name = attribute;
 				d->type = type;
-				d->value = hasDefault ? wstrdup(value.s ? value.s : "") : NULL;
+				d->value = hasDefault ? SX_Strdup(value.s ? value.s : "") : NULL;
 				if (d->value && type != TypeCDATA)
 					collapseSpaces(d->value);
 				attribute = NULL;
 			}
 		}
-		wfree(attribute);
+		SX_Free(attribute);
 	}
 done:
-	wfree(element);
-	wfree(value.s);
+	SX_Free(element);
+	SX_Free(value.s);
 	return ok;
 }
 
@@ -1695,7 +1695,7 @@ static int entityDeclaration(Parser *p)
 	const char *name;
 	size_t n;
 	int parameter = 0, ok = 0, spaces;
-	Entity *e = wmalloc(sizeof(Entity));
+	Entity *e = SX_Alloc(sizeof(Entity));
 	Buffer value = { 0 };
 
 	if (!needSpace(p, "invalid-entity-declaration"))
@@ -1726,7 +1726,7 @@ static int entityDeclaration(Parser *p)
 		if (!entityValueText(p, &value, here(p), (size_t)(end - here(p)), 0))
 			goto done;
 		advance(p, (size_t)(end - here(p)) + 1);
-		e->text = value.s ? value.s : wstrdup("");
+		e->text = value.s ? value.s : SX_Strdup("");
 		e->length = value.n;
 		value.s = NULL;
 	} else {
@@ -1735,7 +1735,7 @@ static int entityDeclaration(Parser *p)
 		e->external = 1;
 		for (Input *in = p->input; in; in = in->below) {
 			if (in->external) {
-				e->base = in->uri ? wstrdup(in->uri) : NULL;
+				e->base = in->uri ? SX_Strdup(in->uri) : NULL;
 				break;
 			}
 		}
@@ -1758,25 +1758,25 @@ static int entityDeclaration(Parser *p)
 		goto done;
 	ok = 1;
 	if (!p->skipDeclarations && !lookupEntity(p, e->name, strlen(e->name), parameter)) {
-		WMHashInsert(parameter ? p->parameterEntities : p->generalEntities, e->name, e);
+		SX_StringTableSet(parameter ? p->parameterEntities : p->generalEntities, e->name, e);
 		if (p->entityCount == p->entityCapacity) {
 			p->entityCapacity = p->entityCapacity ? p->entityCapacity * 2 : STACK_FIRST_CAPACITY;
-			p->entities = wrealloc(p->entities, sizeof(Entity *) * (size_t)p->entityCapacity);
+			p->entities = SX_Realloc(p->entities, sizeof(Entity *) * (size_t)p->entityCapacity);
 		}
 		p->entities[p->entityCount++] = e;
 		e = NULL;
 	}
 done:
 	if (e) {
-		wfree(e->name);
-		wfree(e->text);
-		wfree(e->publicId);
-		wfree(e->systemId);
-		wfree(e->base);
-		wfree(e->notation);
-		wfree(e);
+		SX_Free(e->name);
+		SX_Free(e->text);
+		SX_Free(e->publicId);
+		SX_Free(e->systemId);
+		SX_Free(e->base);
+		SX_Free(e->notation);
+		SX_Free(e);
 	}
-	wfree(value.s);
+	SX_Free(value.s);
 	return ok;
 }
 
@@ -1796,21 +1796,21 @@ static int notationDeclaration(Parser *p)
 	    || !expect(p, '>', "invalid-notation-declaration"))
 		goto done;
 	ok = 1;
-	if (!WMHashGet(p->notations, notation)) {
+	if (!SX_StringTableGet(p->notations, notation)) {
 		if (p->notationCount == p->notationCapacity) {
 			p->notationCapacity = p->notationCapacity ? p->notationCapacity * 2 : STACK_FIRST_CAPACITY;
-			p->notationNames = wrealloc(p->notationNames, sizeof(char *) * (size_t)p->notationCapacity);
+			p->notationNames = SX_Realloc(p->notationNames, sizeof(char *) * (size_t)p->notationCapacity);
 		}
 		p->notationNames[p->notationCount++] = notation;
-		WMHashInsert(p->notations, notation, notation);
+		SX_StringTableSet(p->notations, notation, notation);
 		if (p->options->notation)
 			p->options->notation(p->options->context, notation, publicId, systemId);
 		notation = NULL;
 	}
 done:
-	wfree(notation);
-	wfree(publicId);
-	wfree(systemId);
+	SX_Free(notation);
+	SX_Free(publicId);
+	SX_Free(systemId);
 	return ok;
 }
 
@@ -1961,9 +1961,9 @@ static int doctype(Parser *p)
 		int r;
 
 		e->external = 1;
-		e->publicId = publicId ? wstrdup(publicId) : NULL;
-		e->systemId = wstrdup(systemId);
-		e->base = p->options->uri ? wstrdup(p->options->uri) : NULL;
+		e->publicId = publicId ? SX_Strdup(publicId) : NULL;
+		e->systemId = SX_Strdup(systemId);
+		e->base = p->options->uri ? SX_Strdup(p->options->uri) : NULL;
 		r = readExternal(p, e);
 		if (r < 0)
 			goto done;
@@ -1977,9 +1977,9 @@ static int doctype(Parser *p)
 	}
 	ok = 1;
 done:
-	wfree(qname);
-	wfree(publicId);
-	wfree(systemId);
+	SX_Free(qname);
+	SX_Free(publicId);
+	SX_Free(systemId);
 	return ok;
 }
 
@@ -2028,10 +2028,10 @@ static void bind(Parser *p, const char *prefix, const char *uri)
 {
 	if (p->bindingCount == p->bindingCapacity) {
 		p->bindingCapacity = p->bindingCapacity ? p->bindingCapacity * 2 : STACK_FIRST_CAPACITY;
-		p->bindings = wrealloc(p->bindings, sizeof(Binding) * (size_t)p->bindingCapacity);
+		p->bindings = SX_Realloc(p->bindings, sizeof(Binding) * (size_t)p->bindingCapacity);
 	}
-	p->bindings[p->bindingCount].prefix = prefix ? wstrdup(prefix) : NULL;
-	p->bindings[p->bindingCount].uri = uri[0] ? wstrdup(uri) : NULL;
+	p->bindings[p->bindingCount].prefix = prefix ? SX_Strdup(prefix) : NULL;
+	p->bindings[p->bindingCount].uri = uri[0] ? SX_Strdup(uri) : NULL;
 	p->bindingCount++;
 }
 
@@ -2039,7 +2039,7 @@ static void addAttribute(Parser *p, char *name, char *value, int specified)
 {
 	if (p->attributeCount == p->attributeCapacity) {
 		p->attributeCapacity = p->attributeCapacity ? p->attributeCapacity * 2 : STACK_FIRST_CAPACITY;
-		p->attributes = wrealloc(p->attributes, sizeof(TagAttribute) * (size_t)p->attributeCapacity);
+		p->attributes = SX_Realloc(p->attributes, sizeof(TagAttribute) * (size_t)p->attributeCapacity);
 	}
 	memset(&p->attributes[p->attributeCount], 0, sizeof(TagAttribute));
 	p->attributes[p->attributeCount].name = name;
@@ -2051,8 +2051,8 @@ static void addAttribute(Parser *p, char *name, char *value, int specified)
 static void clearAttributes(Parser *p)
 {
 	for (int i = 0; i < p->attributeCount; i++) {
-		wfree(p->attributes[i].name);
-		wfree(p->attributes[i].value);
+		SX_Free(p->attributes[i].name);
+		SX_Free(p->attributes[i].value);
 	}
 	p->attributeCount = 0;
 }
@@ -2078,14 +2078,14 @@ static int duplicates(Parser *p, int expanded)
 
 	if (p->attributeCount < 2)
 		return 0;
-	sorted = wmalloc(sizeof(TagAttribute *) * (size_t)p->attributeCount);
+	sorted = SX_Alloc(sizeof(TagAttribute *) * (size_t)p->attributeCount);
 	for (int i = 0; i < p->attributeCount; i++)
 		if (!expanded || p->attributes[i].uri)
 			sorted[n++] = &p->attributes[i];
 	qsort(sorted, (size_t)n, sizeof(TagAttribute *), expanded ? compareExpanded : compareNames);
 	for (int i = 1; i < n && !found; i++)
 		found = (expanded ? compareExpanded : compareNames)(&sorted[i - 1], &sorted[i]) == 0;
-	wfree(sorted);
+	SX_Free(sorted);
 	return found;
 }
 
@@ -2161,8 +2161,8 @@ static void unbind(Parser *p, int count)
 	while (count-- > 0) {
 		Binding *b = &p->bindings[--p->bindingCount];
 
-		wfree(b->prefix);
-		wfree(b->uri);
+		SX_Free(b->prefix);
+		SX_Free(b->uri);
 	}
 }
 
@@ -2172,7 +2172,7 @@ static void pushFrame(Parser *p, W_DomNode *element, char *qname, int bindings)
 
 	if (p->depth == p->frameCapacity) {
 		p->frameCapacity = p->frameCapacity ? p->frameCapacity * 2 : STACK_FIRST_CAPACITY;
-		p->frames = wrealloc(p->frames, sizeof(Frame) * (size_t)p->frameCapacity);
+		p->frames = SX_Realloc(p->frames, sizeof(Frame) * (size_t)p->frameCapacity);
 	}
 	f = &p->frames[p->depth++];
 	f->node = element;
@@ -2186,7 +2186,7 @@ static void popFrame(Parser *p)
 	Frame *f = &p->frames[--p->depth];
 
 	unbind(p, f->bindings);
-	wfree(f->qname);
+	SX_Free(f->qname);
 }
 
 /* the declared attributes of the element: tokenized types' values normalized, defaults added (3.3.2, 3.3.3) */
@@ -2207,7 +2207,7 @@ static void declaredAttributes(Parser *p, const char *qname)
 			if (def->type != TypeCDATA)
 				collapseSpaces(p->attributes[i].value);
 		} else if (def->value) {
-			addAttribute(p, wstrdup(def->name), wstrdup(def->value), 0);
+			addAttribute(p, SX_Strdup(def->name), SX_Strdup(def->value), 0);
 		}
 	}
 }
@@ -2244,19 +2244,19 @@ static int startTag(Parser *p)
 		split = copyOf(name, n);
 		skipSpace(p);
 		if (!expect(p, '=', "invalid-attribute")) {
-			wfree(split);
+			SX_Free(split);
 			goto error;
 		}
 		skipSpace(p);
 		if (!attributeValue(p, &value, 1)) {
-			wfree(split);
+			SX_Free(split);
 			goto error;
 		}
-		addAttribute(p, split, wstrdup(value.s ? value.s : ""), 1);
+		addAttribute(p, split, SX_Strdup(value.s ? value.s : ""), 1);
 	}
 	empty = peek(p, 0) == '/';
 	advance(p, empty ? 2 : 1);
-	wfree(value.s);
+	SX_Free(value.s);
 	value.s = NULL;
 	if (duplicates(p, 0)) {
 		fail(p, "duplicate-attribute");
@@ -2265,22 +2265,22 @@ static int startTag(Parser *p)
 	declaredAttributes(p, qname);
 
 	if (p->namespaces) {
-		split = wstrdup(qname);
+		split = SX_Strdup(qname);
 		if (!resolveNamespaces(p, split, &prefix, &local, &uri, &bindings)) {
 			unbind(p, bindings);
-			wfree(split);
+			SX_Free(split);
 			goto error;
 		}
 		element = W_NewDomElementNS(local, uri);
 		if (prefix)
-			element->prefix = wstrdup(prefix);
-		wfree(split);
+			element->prefix = SX_Strdup(prefix);
+		SX_Free(split);
 		for (int i = 0; i < p->attributeCount; i++) {
 			TagAttribute *a = &p->attributes[i];
 
 			W_DomAddAttributeNS(element, a->local, a->value, a->uri);
 			if (a->prefix)
-				element->attributes[element->attributeCount - 1].prefix = wstrdup(a->prefix);
+				element->attributes[element->attributeCount - 1].prefix = SX_Strdup(a->prefix);
 		}
 	} else {
 		element = W_NewDomElement(qname, W_DomNamespaceNone);
@@ -2293,15 +2293,15 @@ static int startTag(Parser *p)
 	W_DomAppend(currentContainer(p), element);
 	if (empty) {
 		unbind(p, bindings);
-		wfree(qname);
+		SX_Free(qname);
 	} else {
 		pushFrame(p, element, qname, bindings);
 	}
 	return 1;
 
 error:
-	wfree(value.s);
-	wfree(qname);
+	SX_Free(value.s);
+	SX_Free(qname);
 	return 0;
 }
 
@@ -2494,13 +2494,13 @@ static int document(Parser *p)
 
 static void freeEntity(Entity *e)
 {
-	wfree(e->name);
-	wfree(e->publicId);
-	wfree(e->systemId);
-	wfree(e->base);
-	wfree(e->notation);
-	wfree(e->text);
-	wfree(e->uri);
+	SX_Free(e->name);
+	SX_Free(e->publicId);
+	SX_Free(e->systemId);
+	SX_Free(e->base);
+	SX_Free(e->notation);
+	SX_Free(e->text);
+	SX_Free(e->uri);
 }
 
 static void freeParser(Parser *p)
@@ -2509,37 +2509,37 @@ static void freeParser(Parser *p)
 		popInput(p);
 	while (p->depth)
 		popFrame(p);
-	wfree(p->frames);
+	SX_Free(p->frames);
 	unbind(p, p->bindingCount);
-	wfree(p->bindings);
+	SX_Free(p->bindings);
 	clearAttributes(p);
-	wfree(p->attributes);
-	wfree(p->text.s);
+	SX_Free(p->attributes);
+	SX_Free(p->text.s);
 	for (int i = 0; i < p->entityCount; i++) {
 		freeEntity(p->entities[i]);
-		wfree(p->entities[i]);
+		SX_Free(p->entities[i]);
 	}
-	wfree(p->entities);
+	SX_Free(p->entities);
 	freeEntity(&p->externalSubset);
 	for (int i = 0; i < p->listCount; i++) {
 		AttributeList *list = p->lists[i];
 
 		for (int d = 0; d < list->count; d++) {
-			wfree(list->definitions[d].name);
-			wfree(list->definitions[d].value);
+			SX_Free(list->definitions[d].name);
+			SX_Free(list->definitions[d].value);
 		}
-		wfree(list->definitions);
-		wfree(list->element);
-		wfree(list);
+		SX_Free(list->definitions);
+		SX_Free(list->element);
+		SX_Free(list);
 	}
-	wfree(p->lists);
+	SX_Free(p->lists);
 	for (int i = 0; i < p->notationCount; i++)
-		wfree(p->notationNames[i]);
-	wfree(p->notationNames);
-	WMFreeHashTable(p->generalEntities);
-	WMFreeHashTable(p->parameterEntities);
-	WMFreeHashTable(p->attributeLists);
-	WMFreeHashTable(p->notations);
+		SX_Free(p->notationNames[i]);
+	SX_Free(p->notationNames);
+	SX_FreeStringTable(p->generalEntities);
+	SX_FreeStringTable(p->parameterEntities);
+	SX_FreeStringTable(p->attributeLists);
+	SX_FreeStringTable(p->notations);
 }
 
 W_DomNode *W_ParseXML(const unsigned char *bytes, size_t size, const W_XMLParseOptions *options,
@@ -2555,10 +2555,10 @@ W_DomNode *W_ParseXML(const unsigned char *bytes, size_t size, const W_XMLParseO
 	p->options = options ? options : &none;
 	p->namespaces = !p->options->noNamespaces;
 	p->standalone = W_XMLStandaloneNotSaid;
-	p->generalEntities = WMCreateHashTable(WMStringPointerHashCallbacks);
-	p->parameterEntities = WMCreateHashTable(WMStringPointerHashCallbacks);
-	p->attributeLists = WMCreateHashTable(WMStringPointerHashCallbacks);
-	p->notations = WMCreateHashTable(WMStringPointerHashCallbacks);
+	p->generalEntities = SX_NewStringTable();
+	p->parameterEntities = SX_NewStringTable();
+	p->attributeLists = SX_NewStringTable();
+	p->notations = SX_NewStringTable();
 	p->expansionLimit = size > EXPANSION_FLOOR / EXPANSION_FACTOR ? size * EXPANSION_FACTOR : EXPANSION_FLOOR;
 	if (p->expansionLimit / EXPANSION_FACTOR < size)
 		p->expansionLimit = (size_t)-1;
@@ -2571,7 +2571,7 @@ W_DomNode *W_ParseXML(const unsigned char *bytes, size_t size, const W_XMLParseO
 		ok = document(p);
 	}
 	freeParser(p);
-	wfree(text);
+	SX_Free(text);
 	if (!ok) {
 		W_FreeDomNode(p->doc);
 		p->doc = NULL;
@@ -2585,7 +2585,7 @@ W_DomNode *W_ParseXML(const unsigned char *bytes, size_t size, const W_XMLParseO
 		result->standalone = p->standalone;
 		result->skippedEntities = p->skipped;
 	} else {
-		wfree(p->errorURI);
+		SX_Free(p->errorURI);
 	}
 	return p->doc;
 }
@@ -2593,7 +2593,7 @@ W_DomNode *W_ParseXML(const unsigned char *bytes, size_t size, const W_XMLParseO
 void W_FreeXMLParseResult(W_XMLParseResult *result)
 {
 	if (result) {
-		wfree(result->errorURI);
+		SX_Free(result->errorURI);
 		result->errorURI = NULL;
 	}
 }

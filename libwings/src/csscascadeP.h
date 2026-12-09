@@ -48,7 +48,7 @@ typedef struct W_CSSStyle W_CSSStyle;
 
 typedef struct {
 	W_CSSMediaEnvironment media;
-	/* a style sheet of @import or <link>: its text (wmalloc, decoded: W_DecodeCSSStylesheet), NULL when it
+	/* a style sheet of @import or <link>: its text (malloc'ed, decoded: W_DecodeCSSStylesheet), NULL when it
 	 * cannot be had. url as written, base the url of the sheet or document it is in (NULL: none) */
 	char *(*load)(void *data, const char *url, const char *base);
 	/* env(): the value of an environment variable as CSS text ("10px"), NULL when it has none */
@@ -126,7 +126,7 @@ const W_CSSValueList *W_CSSStyleValue(const W_CSSStyle *style, int property);
 /* a custom property's ("--name"); NULL: the guaranteed-invalid value */
 const W_CSSValueList *W_CSSStyleCustomProperty(const W_CSSStyle *style, const char *name);
 /* a property's value written back (W_CSSValuesText; a shorthand: its longhands' "name: value; ..."), a new string
- * (wfree); NULL: no such property */
+ * (SX_Free); NULL: no such property */
 char *W_CSSStyleValueText(const W_CSSStyle *style, const char *property);
 
 
@@ -157,7 +157,7 @@ typedef struct {
 } W_CSSAtRuleBlock;
 
 /* the blocks of an at-rule ("font-face") that apply, in the cascade's order (origin, layer, appearance): *blocks a
- * new array (wfree) of the cascade's blocks */
+ * new array (SX_Free) of the cascade's blocks */
 int W_CSSCascadeAtRules(W_CSSCascade *cascade, const char *atRule, const W_CSSAtRuleBlock ***blocks);
 /* the block of the at-rule and name that wins (the last in that order): @keyframes, @counter-style...; NULL none */
 const W_CSSAtRuleBlock *W_CSSCascadeNamedAtRule(W_CSSCascade *cascade, const char *atRule, const char *name);

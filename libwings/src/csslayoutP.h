@@ -46,7 +46,7 @@ typedef struct {
 	const W_CSSColorContext *colors;
 	/*
 	 * The bytes an image's URL points to (absolute when the document has a
-	 * base): wmalloc'd, their count in *size; NULL when they cannot be had.
+	 * base): allocated, their count in *size; NULL when they cannot be had.
 	 * NULL: only data: URLs are read (cssimage.c reads those itself)
 	 */
 	unsigned char *(*load)(void *data, const char *url, size_t *size);
@@ -74,7 +74,7 @@ typedef struct {
 
 /*
  * The layout cut into pages of height px (the page area's): their count,
- * the pages in *pages (wfree). Lay the document out for this with the
+ * the pages in *pages (SX_Free). Lay the document out for this with the
  * media type print and the page area as the viewport.
  */
 int W_CSSPaginate(const W_CSSLayout *layout, double height, W_CSSPage **pages);

@@ -27,7 +27,7 @@
 #include "csslayoutP.h"
 #include "csscounterP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <limits.h>
 #include <stdint.h>
@@ -106,8 +106,8 @@ static W_CSSGenerated *entry(W_CSSLayout *l, const W_DomNode *node, W_CSSPseudoE
 	if ((size_t)(l->generatedCount + 1) * 2 > l->generatedSlotCount) {
 		size_t count = l->generatedSlotCount ? l->generatedSlotCount * 2 : 256;
 
-		wfree(l->generatedSlots);
-		l->generatedSlots = wmalloc(sizeof(int) * count);
+		SX_Free(l->generatedSlots);
+		l->generatedSlots = SX_Alloc(sizeof(int) * count);
 		for (size_t k = 0; k < count; k++)
 			l->generatedSlots[k] = -1;
 		l->generatedSlotCount = count;
@@ -121,7 +121,7 @@ static W_CSSGenerated *entry(W_CSSLayout *l, const W_DomNode *node, W_CSSPseudoE
 	}
 	if (l->generatedCount == l->generatedCapacity) {
 		l->generatedCapacity = l->generatedCapacity ? l->generatedCapacity * 2 : 256;
-		l->generated = wrealloc(l->generated, sizeof(W_CSSGenerated) * (size_t)l->generatedCapacity);
+		l->generated = SX_Realloc(l->generated, sizeof(W_CSSGenerated) * (size_t)l->generatedCapacity);
 	}
 	for (i = slotOf(node, pseudo, mask); l->generatedSlots[i] >= 0; i = (i + 1) & mask)
 		;
@@ -182,13 +182,13 @@ static W_CSSCounterName *nameSlot(W_CSSLayout *l, const char *name, int create)
 		W_CSSCounterName *old = l->counterNames;
 		size_t oldCount = l->counterNameSlots;
 
-		l->counterNames = wmalloc(sizeof(W_CSSCounterName) * count);
+		l->counterNames = SX_Alloc(sizeof(W_CSSCounterName) * count);
 		memset(l->counterNames, 0, sizeof(W_CSSCounterName) * count);
 		l->counterNameSlots = count;
 		for (size_t k = 0; k < oldCount; k++)
 			if (old[k].name)
 				*nameSlot(l, old[k].name, 0) = old[k];
-		wfree(old);
+		SX_Free(old);
 	}
 	if (l->counterNameSlots == 0)
 		return NULL;
@@ -226,11 +226,11 @@ static int instantiate(W_CSSLayout *l, const char *name, int depth, int reversed
 	}
 	if (l->counterCount == l->counterCapacity) {
 		l->counterCapacity = l->counterCapacity ? l->counterCapacity * 2 : 16;
-		l->counters = wrealloc(l->counters, sizeof(W_CSSCounter) * (size_t)l->counterCapacity);
+		l->counters = SX_Realloc(l->counters, sizeof(W_CSSCounter) * (size_t)l->counterCapacity);
 	}
 	if (l->scopeCount == l->scopeCapacity) {
 		l->scopeCapacity = l->scopeCapacity ? l->scopeCapacity * 2 : 16;
-		l->scope = wrealloc(l->scope, sizeof(int) * (size_t)l->scopeCapacity);
+		l->scope = SX_Realloc(l->scope, sizeof(int) * (size_t)l->scopeCapacity);
 	}
 	counter = &l->counters[l->counterCount];
 	memset(counter, 0, sizeof(*counter));
@@ -308,7 +308,7 @@ typedef struct {
 	long value;
 } CounterItem;
 
-/* the counters a counter-reset, counter-increment or counter-set names: a new array (wfree), *count of them */
+/* the counters a counter-reset, counter-increment or counter-set names: a new array (SX_Free), *count of them */
 static CounterItem *counterItems(const W_CSSStyle *style, W_CSSLayoutProperty property, int *count)
 {
 	const W_CSSValueList *v = W_CSSLayoutValue(style, property);
@@ -332,7 +332,7 @@ static CounterItem *counterItems(const W_CSSStyle *style, W_CSSLayoutProperty pr
 					name = x->values.items[k].text;
 		if (name == NULL)
 			continue;
-		items = wrealloc(items, sizeof(CounterItem) * (size_t)(n + 1));
+		items = SX_Realloc(items, sizeof(CounterItem) * (size_t)(n + 1));
 		memset(&items[n], 0, sizeof(CounterItem));
 		items[n].name = name;
 		items[n].reversed = x->type == W_CSSFunction;
@@ -351,14 +351,14 @@ void W_CSSApplyCounters(W_CSSLayout *l, const W_CSSStyle *style, int depth, int 
 	items = counterItems(style, W_CSSP_CounterReset, &count);
 	for (int i = 0; i < count; i++)
 		instantiate(l, items[i].name, depth, items[i].reversed, items[i].hasValue, items[i].value);
-	wfree(items);
+	SX_Free(items);
 	items = counterItems(style, W_CSSP_CounterIncrement, &count);
 	for (int i = 0; i < count; i++) {
 		increment(l, counterNamed(l, items[i].name, depth), items[i].hasValue ? items[i].value : 1);
 		if (strcmp(items[i].name, "list-item") == 0)
 			listItemNamed = 1;
 	}
-	wfree(items);
+	SX_Free(items);
 	/* a list item's own: up, or down when the counter is reversed */
 	if (listItem && !listItemNamed) {
 		int c = counterNamed(l, "list-item", depth);
@@ -368,14 +368,14 @@ void W_CSSApplyCounters(W_CSSLayout *l, const W_CSSStyle *style, int depth, int 
 	items = counterItems(style, W_CSSP_CounterSet, &count);
 	for (int i = 0; i < count; i++)
 		set(l, counterNamed(l, items[i].name, depth), items[i].hasValue ? items[i].value : 0);
-	wfree(items);
+	SX_Free(items);
 }
 
 /* ---- generated texts ---- */
 
 static void addPiece(W_CSSGenerated *g, const Piece *piece)
 {
-	g->pieces = wrealloc(g->pieces, sizeof(Piece) * (size_t)(g->pieceCount + 1));
+	g->pieces = SX_Realloc(g->pieces, sizeof(Piece) * (size_t)(g->pieceCount + 1));
 	g->pieces[g->pieceCount++] = *piece;
 }
 
@@ -430,7 +430,7 @@ static void addCounter(W_CSSLayout *l, W_CSSGenerated *g, const W_CSSValue *f, i
 
 		for (int k = c; k >= 0; k = l->counters[k].outer)
 			n++;
-		chain = wmalloc(sizeof(int) * (size_t)n);
+		chain = SX_Alloc(sizeof(int) * (size_t)n);
 		for (int k = c, i = n - 1; k >= 0; k = l->counters[k].outer)
 			chain[i--] = k;
 		for (int i = 0; i < n; i++) {
@@ -438,7 +438,7 @@ static void addCounter(W_CSSLayout *l, W_CSSGenerated *g, const W_CSSValue *f, i
 				addString(g, separator->text);
 			addCounterPiece(l, g, chain[i], style, 0);
 		}
-		wfree(chain);
+		SX_Free(chain);
 	}
 }
 
@@ -531,7 +531,7 @@ void W_CSSResolveGenerated(W_CSSLayout *l)
 
 		if (!g->hasText)
 			continue;
-		g->text = wmalloc(1);
+		g->text = SX_Alloc(1);
 		g->text[0] = 0;
 		for (int k = 0; k < g->pieceCount; k++) {
 			const Piece *p = &g->pieces[k];
@@ -547,12 +547,12 @@ void W_CSSResolveGenerated(W_CSSLayout *l)
 								    p->marker);
 			}
 			n = strlen(add);
-			g->text = wrealloc(g->text, length + n + 1);
+			g->text = SX_Realloc(g->text, length + n + 1);
 			memcpy(g->text + length, add, n + 1);
 			length += n;
-			wfree(s);
+			SX_Free(s);
 		}
-		wfree(g->pieces);
+		SX_Free(g->pieces);
 		g->pieces = NULL;
 		g->pieceCount = 0;
 	}
@@ -568,14 +568,14 @@ const char *W_CSSGeneratedText(const W_CSSLayout *l, const W_DomNode *node, W_CS
 void W_CSSFreeGenerated(W_CSSLayout *l)
 {
 	for (int i = 0; i < l->generatedCount; i++) {
-		wfree(l->generated[i].pieces);
-		wfree(l->generated[i].text);
+		SX_Free(l->generated[i].pieces);
+		SX_Free(l->generated[i].text);
 	}
-	wfree(l->generated);
-	wfree(l->generatedSlots);
-	wfree(l->counters);
-	wfree(l->scope);
-	wfree(l->counterNames);
+	SX_Free(l->generated);
+	SX_Free(l->generatedSlots);
+	SX_Free(l->counters);
+	SX_Free(l->scope);
+	SX_Free(l->counterNames);
 	l->counterNames = NULL;
 	l->counterNameSlots = 0;
 	l->counterNameCount = 0;

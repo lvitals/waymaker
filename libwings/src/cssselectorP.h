@@ -24,8 +24,8 @@
  * the forgiving lists of :is() and :where(), an item that is not valid
  * is dropped and its text kept, to be written back.
  *
- * Memory is wmalloc's: running out of it ends the program, as everywhere
- * in the toolkit.
+ * Memory is the engine's (webbaseP.h): the C library's, freed with free();
+ * running out of it aborts.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -232,7 +232,7 @@ W_CSSSelectorList *W_ParseCSSSelectorList(const W_CSSSource *source, const W_CSS
 W_CSSSelectorList *W_ParseCSSSelectorText(const char *text, const W_CSSSelectorOptions *options);
 void W_FreeCSSSelectorList(W_CSSSelectorList *list);
 
-/* the list written back (CSSOM 6.7.2), a new string (wfree) */
+/* the list written back (CSSOM 6.7.2), a new string (SX_Free) */
 char *W_CSSSelectorListText(const W_CSSSelectorList *list);
 
 /* the pseudo-element a selector is for (W_CSSNoPseudoElement: the element), the first of a chain */
@@ -280,7 +280,7 @@ int W_CSSSelectorListMatches(const W_CSSSelectorList *list, const W_DomNode *ele
 /* the first element under root (not root itself) in tree order that the list matches (DOM's querySelector) */
 W_DomNode *W_CSSQuerySelector(const W_DomNode *root, const W_CSSSelectorList *list,
 			      const W_CSSMatchContext *context);
-/* all of them, in tree order: *elements a new array (wfree) of *count */
+/* all of them, in tree order: *elements a new array (SX_Free) of *count */
 void W_CSSQuerySelectorAll(const W_DomNode *root, const W_CSSSelectorList *list, const W_CSSMatchContext *context,
 			   W_DomNode ***elements, int *count);
 

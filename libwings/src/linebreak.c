@@ -18,7 +18,7 @@
  */
 #include "linebreakP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #define HYPHEN 0x2010			/* LB20a: U+2010 HYPHEN, of class BA */
 #define DOTTED_CIRCLE 0x25CC		/* LB28a: standing for a missing base */
@@ -310,8 +310,8 @@ void W_FindLineBreaks(const unsigned *text, int count, W_LineBreakStrictness str
 		breaks[0] = W_BreakMandatory;
 		return;
 	}
-	u = wmalloc(sizeof(Unit) * count);
-	x = wmalloc(sizeof(Context) * count);
+	u = SX_Alloc(sizeof(Unit) * count);
+	x = SX_Alloc(sizeof(Context) * count);
 	for (int i = 0; i < count; i++) {
 		unsigned flags;
 		W_LineBreakClass c = resolve(text[i], &flags, strictness, wordBreak);
@@ -350,6 +350,6 @@ void W_FindLineBreaks(const unsigned *text, int count, W_LineBreakStrictness str
 		breaks[u[k + 1].start] = strictness == W_LineBreakAnywhere ? anywhere(u, k) : between(u, x, units, k);
 	breaks[0] = W_BreakProhibited;
 	breaks[count] = W_BreakMandatory;
-	wfree(u);
-	wfree(x);
+	SX_Free(u);
+	SX_Free(x);
 }

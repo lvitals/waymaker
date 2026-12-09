@@ -10,7 +10,7 @@
  */
 #include "csscolorP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <float.h>
 #include <math.h>
@@ -448,7 +448,7 @@ static int parseColorFunction(const Arguments *a, W_CSSColor *color)
 		if (a->count < 2 || a->count - 1 > W_CSS_MAX_COLOR_COMPONENTS)
 			return 0;
 		color->type = W_CSSColorProfile;
-		color->profile = wstrdup(space->text);
+		color->profile = SX_Strdup(space->text);
 		return readModern(a, 1, a->count - 1, any, one, color);
 	}
 	color->type = W_CSSColorPredefined;
@@ -512,8 +512,8 @@ static int parseLightDark(const W_CSSValueList *args, W_CSSColor *color)
 	first = (W_CSSValueList){ args->items, comma, comma };
 	second = (W_CSSValueList){ args->items + comma + 1, args->count - comma - 1, args->count - comma - 1 };
 	color->type = W_CSSColorLightDark;
-	color->light = wmalloc(sizeof(W_CSSColor));
-	color->dark = wmalloc(sizeof(W_CSSColor));
+	color->light = SX_Alloc(sizeof(W_CSSColor));
+	color->dark = SX_Alloc(sizeof(W_CSSColor));
 	return W_ParseCSSColor(&first, color->light) && W_ParseCSSColor(&second, color->dark);
 }
 
@@ -662,14 +662,14 @@ int W_ParseCSSColorText(const char *text, W_CSSColor *color)
 
 void W_FreeCSSColor(W_CSSColor *color)
 {
-	wfree(color->profile);
+	SX_Free(color->profile);
 	if (color->light) {
 		W_FreeCSSColor(color->light);
-		wfree(color->light);
+		SX_Free(color->light);
 	}
 	if (color->dark) {
 		W_FreeCSSColor(color->dark);
-		wfree(color->dark);
+		SX_Free(color->dark);
 	}
 	memset(color, 0, sizeof(*color));
 }
@@ -677,13 +677,13 @@ void W_FreeCSSColor(W_CSSColor *color)
 void W_CopyCSSColor(W_CSSColor *to, const W_CSSColor *from)
 {
 	*to = *from;
-	to->profile = from->profile ? wstrdup(from->profile) : NULL;
+	to->profile = from->profile ? SX_Strdup(from->profile) : NULL;
 	if (from->light) {
-		to->light = wmalloc(sizeof(W_CSSColor));
+		to->light = SX_Alloc(sizeof(W_CSSColor));
 		W_CopyCSSColor(to->light, from->light);
 	}
 	if (from->dark) {
-		to->dark = wmalloc(sizeof(W_CSSColor));
+		to->dark = SX_Alloc(sizeof(W_CSSColor));
 		W_CopyCSSColor(to->dark, from->dark);
 	}
 }
@@ -705,7 +705,7 @@ static void add(Text *t, const char *s)
 		t->capacity = t->capacity ? t->capacity : 64;
 		while (t->length + n + 1 > t->capacity)
 			t->capacity *= 2;
-		t->s = wrealloc(t->s, t->capacity);
+		t->s = SX_Realloc(t->s, t->capacity);
 	}
 	memcpy(t->s + t->length, s, n + 1);
 	t->length += n;

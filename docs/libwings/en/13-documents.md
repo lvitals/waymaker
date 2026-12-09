@@ -574,6 +574,14 @@ it keeps state per open archive, as 7z keeps its folders). Add its value to
   file's permissions are kept.
 - **Keep what is not understood.** Rewriting a file of the same format
   keeps unknown elements and entries as they were.
+- **The web engine keeps its own base.** Its core (encodings, URLs,
+  HTML, XML, the DOM, CSS, layout) allocates with `SX_Alloc`,
+  `SX_Realloc`, `SX_Free`, `SX_Strdup`, `SX_Strndup`, decodes UTF-8 with
+  `SX_Utf8Decode` and keys tables by strings with `SX_StringTable`
+  (`src/webbaseP.h`), never with WUtil, so it can leave libwings. Memory
+  is the C library's on both sides: what it hands out is freed with
+  `free()` (or `wfree`), and the bytes a platform's `load` returns are
+  `malloc`'ed. `make check-layers` fails if the core includes `WUtil.h`.
 - **Tests** with files made by other programs (zip, tar, bsdtar, 7-Zip and
   Python during development), fixtures of them in the tests, clean
   sanitizer runs, and damaged files: the 7z reader ran through thousands

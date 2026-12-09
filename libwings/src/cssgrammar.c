@@ -16,7 +16,7 @@
 #include "cssgrammarP.h"
 #include "csscolorP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -230,7 +230,7 @@ typedef struct {
 
 static Node *newNode(NodeKind kind)
 {
-	Node *n = wmalloc(sizeof(Node));
+	Node *n = SX_Alloc(sizeof(Node));
 
 	n->kind = kind;
 	n->min = n->max = 1;
@@ -239,7 +239,7 @@ static Node *newNode(NodeKind kind)
 
 static void addChild(Node *parent, Node *child)
 {
-	parent->children = wrealloc(parent->children, sizeof(Node *) * (size_t)(parent->count + 1));
+	parent->children = SX_Realloc(parent->children, sizeof(Node *) * (size_t)(parent->count + 1));
 	parent->children[parent->count++] = child;
 }
 
@@ -249,9 +249,9 @@ static void freeNode(Node *n)
 		return;
 	for (int i = 0; i < n->count; i++)
 		freeNode(n->children[i]);
-	wfree(n->children);
-	wfree(n->name);
-	wfree(n);
+	SX_Free(n->children);
+	SX_Free(n->name);
+	SX_Free(n);
 }
 
 static void skipBlanks(SyntaxReader *r)
@@ -268,7 +268,7 @@ static int isNameChar(int c)
 
 static char *copyText(const char *s, size_t n)
 {
-	char *d = wmalloc(n + 1);
+	char *d = SX_Alloc(n + 1);
 
 	memcpy(d, s, n);
 	d[n] = 0;
@@ -667,8 +667,8 @@ static char *propertyRead, *typeRead, *functionRead, *descriptorRead;
 static Node *cachedSyntax(Node ***nodes, char **read, int count, int index, unsigned syntax)
 {
 	if (*nodes == NULL) {
-		*nodes = wmalloc(sizeof(Node *) * (size_t)count);
-		*read = wmalloc((size_t)count);
+		*nodes = SX_Alloc(sizeof(Node *) * (size_t)count);
+		*read = SX_Alloc((size_t)count);
 	}
 	if (!(*read)[index]) {
 		(*read)[index] = 1;
@@ -718,7 +718,7 @@ typedef struct {
 
 static void stripWhitespace(const W_CSSValueList *list, Values *out)
 {
-	out->items = wmalloc(sizeof(W_CSSValue *) * (size_t)(list->count + 1));
+	out->items = SX_Alloc(sizeof(W_CSSValue *) * (size_t)(list->count + 1));
 	out->count = 0;
 	for (int i = 0; i < list->count; i++)
 		if (list->items[i].type != W_CSSWhitespace)
@@ -1312,7 +1312,7 @@ static int matchesProseType(const Node *type, const W_CSSValue *v)
 
 			stripWhitespace(&v->values, &args);
 			ok = args.count >= 1 && args.items[0]->type == W_CSSString;
-			wfree(args.items);
+			SX_Free(args.items);
 			return ok;
 		}
 		return 0;
@@ -1416,7 +1416,7 @@ static int captureEnd(Matcher *m, int pos, const Cont *self)
 
 	if (c->count == c->capacity) {
 		c->capacity = c->capacity ? c->capacity * 2 : 16;
-		c->spans = wrealloc(c->spans, sizeof(Span) * (size_t)c->capacity);
+		c->spans = SX_Realloc(c->spans, sizeof(Span) * (size_t)c->capacity);
 	}
 	c->spans[c->count].node = self->node;
 	c->spans[c->count].start = self->a;
@@ -1462,7 +1462,7 @@ static int matchWhole(Matcher *outer, const Node *n, const W_CSSValueList *value
 	m.root = outer->root;
 	m.captures = NULL;
 	r = n ? match(&m, n, 0, &end) : v.count == 0;
-	wfree(v.items);
+	SX_Free(v.items);
 	return r;
 }
 
@@ -1741,7 +1741,7 @@ static int matchesNode(const Node *n, const W_CSSValueList *value)
 	m.captures = NULL;
 	m.root = n;
 	r = v.count > 0 && match(&m, n, 0, &end);
-	wfree(v.items);
+	SX_Free(v.items);
 	return r;
 }
 
@@ -1756,7 +1756,7 @@ static int wideOrPending(const W_CSSValueList *value)
 		r = W_CSSValueWideKeyword;
 	else if (holdsSubstitution(value, 0))
 		r = isDeclarationValue(v.items, v.count, 0) ? W_CSSValuePending : W_CSSValueInvalid;
-	wfree(v.items);
+	SX_Free(v.items);
 	return r;
 }
 
@@ -1774,7 +1774,7 @@ W_CSSValueValidity W_CSSPropertyValueValidity(const char *property, const W_CSSV
 		/* any value (one may be empty), as a <declaration-value> */
 		stripWhitespace(value, &v);
 		ok = v.count == 0 || isDeclarationValue(v.items, v.count, 0);
-		wfree(v.items);
+		SX_Free(v.items);
 		return ok ? W_CSSValueCustom : W_CSSValueInvalid;
 	}
 	p = W_CSSFindProperty(property, strlen(property));
@@ -1949,7 +1949,7 @@ static void addLonghand(Expansion *e, int property, W_CSSValueList *value)
 	}
 	if (e->count == e->capacity) {
 		e->capacity = e->capacity ? e->capacity * 2 : 16;
-		e->items = wrealloc(e->items, sizeof(W_CSSLonghandValue) * (size_t)e->capacity);
+		e->items = SX_Realloc(e->items, sizeof(W_CSSLonghandValue) * (size_t)e->capacity);
 	}
 	e->items[e->count].property = property;
 	e->items[e->count].value = *value;
@@ -1960,7 +1960,7 @@ static void appendCopy(W_CSSValueList *list, const W_CSSValue *v)
 {
 	if (list->count == list->capacity) {
 		list->capacity = list->capacity ? list->capacity * 2 : 8;
-		list->items = wrealloc(list->items, sizeof(W_CSSValue) * (size_t)list->capacity);
+		list->items = SX_Realloc(list->items, sizeof(W_CSSValue) * (size_t)list->capacity);
 	}
 	W_CopyCSSValue(&list->items[list->count++], v);
 }
@@ -2245,7 +2245,7 @@ static void captureNodes(const Node *n, struct Captures *c, int depth)
 		    && !n->hash && !n->required && depth < 16;
 
 	if (!group) {
-		c->nodes = wrealloc(c->nodes, sizeof(Node *) * (size_t)(c->nodeCount + 1));
+		c->nodes = SX_Realloc(c->nodes, sizeof(Node *) * (size_t)(c->nodeCount + 1));
 		c->nodes[c->nodeCount++] = n;
 		return;
 	}
@@ -2330,22 +2330,22 @@ static int expandSpans(int property, const Node *grammar, const int *longhands, 
 
 				if (i < span->end && items[i]->type != W_CSSComma)
 					continue;
-				layers->layers = wrealloc(layers->layers, sizeof(Expansion) * (size_t)(layers->count + 1));
+				layers->layers = SX_Realloc(layers->layers, sizeof(Expansion) * (size_t)(layers->count + 1));
 				memset(&layers->layers[layers->count], 0, sizeof(Expansion));
-				layerGiven = wmalloc((size_t)longhandCount + 1);
+				layerGiven = SX_Alloc((size_t)longhandCount + 1);
 				for (int k = 0; k < longhandCount; k++)
 					layerGiven[k] = given[k];
 				expandSpans(property, layerGrammar, longhands, longhandCount, items + from, i - from,
 					    &layers->layers[layers->count], NULL, layerGiven, depth);
 				applyProse(property, &layers->layers[layers->count], items + from, i - from);
-				wfree(layerGiven);
+				SX_Free(layerGiven);
 				layers->count++;
 				from = i + 1;
 			}
 		}
 	}
-	wfree(c.nodes);
-	wfree(c.spans);
+	SX_Free(c.nodes);
+	SX_Free(c.spans);
 	return ok;
 }
 
@@ -2365,7 +2365,7 @@ static int initialValue(int property, W_CSSValueList *list)
 	W_FreeCSSSource(source);
 	stripWhitespace(list, &v);
 	ok = matchesItems(propertySyntax(&W_CSSProperties[property]), v.items, v.count, NULL);
-	wfree(v.items);
+	SX_Free(v.items);
 	if (!ok)
 		W_FreeCSSValues(list);
 	return ok;
@@ -2406,7 +2406,7 @@ static void joinLayers(int property, const Layers *layers, Expansion *out)
 
 		stripWhitespace(&joined, &v);
 		ok = complete && matchesItems(propertySyntax(&W_CSSProperties[property]), v.items, v.count, NULL);
-		wfree(v.items);
+		SX_Free(v.items);
 		if (!ok) {
 			/* a longhand of one value (background-color): the last layer's */
 			W_FreeCSSValues(&joined);
@@ -2425,7 +2425,7 @@ static void freeExpansion(Expansion *e)
 {
 	for (int i = 0; i < e->count; i++)
 		W_FreeCSSValues(&e->items[i].value);
-	wfree(e->items);
+	SX_Free(e->items);
 	memset(e, 0, sizeof(*e));
 }
 
@@ -2570,8 +2570,8 @@ static int expand(int property, const W_CSSValue *const *items, int count, Expan
 			return 0;
 		list = spanList(items, 0, count);
 		if (legacyShorthands[legacy].keyword && count == 1 && isIdent(items[0], legacyShorthands[legacy].keyword)) {
-			wfree(list.items[0].text);
-			list.items[0].text = wstrdup(legacyShorthands[legacy].as);
+			SX_Free(list.items[0].text);
+			list.items[0].text = SX_Strdup(legacyShorthands[legacy].as);
 		}
 		addLonghand(out, longhands[0], &list);
 		return 1;
@@ -2586,7 +2586,7 @@ static int expand(int property, const W_CSSValue *const *items, int count, Expan
 
 			stripWhitespace(&stand, &v);
 			ok = expand(property, v.items, v.count, out, depth + 1);
-			wfree(v.items);
+			SX_Free(v.items);
 			W_FreeCSSValues(&stand);
 			return ok;
 		}
@@ -2636,7 +2636,7 @@ property, grammar, longhands, longhandCount, items, count, out, &layers, given, 
 					setLeaves(all[k], "initial", &one);
 					for (int j = 0; j < one.count; j++)
 						addLonghand(out, one.items[j].property, &one.items[j].value);
-					wfree(one.items);
+					SX_Free(one.items);
 				}
 			}
 		}
@@ -2647,13 +2647,13 @@ property, grammar, longhands, longhandCount, items, count, out, &layers, given, 
 				setLeaves(resets[i], "initial", &one);
 				for (int j = 0; j < one.count; j++)
 					addLonghand(out, one.items[j].property, &one.items[j].value);
-				wfree(one.items);
+				SX_Free(one.items);
 			}
 		}
 	}
 	for (int l = 0; l < layers.count; l++)
 		freeExpansion(&layers.layers[l]);
-	wfree(layers.layers);
+	SX_Free(layers.layers);
 	return ok;
 }
 
@@ -2665,7 +2665,7 @@ int W_CSSExpandShorthand(int property, const W_CSSValueList *value, W_CSSLonghan
 
 	stripWhitespace(value, &v);
 	ok = W_CSSIsShorthand(property) && expand(property, v.items, v.count, &e, 0);
-	wfree(v.items);
+	SX_Free(v.items);
 	if (!ok)
 		freeExpansion(&e);
 	*longhands = e.items;
@@ -2677,7 +2677,7 @@ void W_FreeCSSLonghandValues(W_CSSLonghandValue *longhands, int count)
 {
 	for (int i = 0; i < count; i++)
 		W_FreeCSSValues(&longhands[i].value);
-	wfree(longhands);
+	SX_Free(longhands);
 }
 
 /* ------------------------------------------------------------------ */

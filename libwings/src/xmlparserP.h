@@ -42,8 +42,8 @@ typedef struct {
 	 * not read, as a processor may leave them): systemId as declared,
 	 * base the URI of the entity it was declared in (the options' uri,
 	 * or what an earlier load gave). *uri may be set to where it was
-	 * read (wmalloc'ed), the base of the references inside it; else
-	 * systemId is. The bytes are wmalloc'ed, the parser frees them.
+	 * read (malloc'ed), the base of the references inside it; else
+	 * systemId is. The bytes are malloc'ed, the parser frees them.
 	 * NULL: nothing external is read.
 	 */
 	unsigned char *(*load)(void *context, const char *publicId, const char *systemId, const char *base,
@@ -66,7 +66,7 @@ typedef enum {
 typedef struct {
 	const char *error;		/* the code of the fatal error ("undeclared-entity"...); NULL: well-formed */
 	int line, column;		/* where (1 based, columns in characters) */
-	char *errorURI;			/* in which external entity (wmalloc'ed); NULL: the document */
+	char *errorURI;			/* in which external entity (malloc'ed); NULL: the document */
 	const W_Encoding *encoding;	/* the document's */
 	W_XMLStandalone standalone;
 	int skippedEntities;		/* references to entities not declared or not read, left out (not errors) */

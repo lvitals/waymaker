@@ -33,7 +33,7 @@
 #include "csslayoutP.h"
 #include "htmlstyleP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -180,7 +180,7 @@ static int placeColumns(W_CSSTable *t, int assign)
 static void *grow(void *items, int count, size_t size)
 {
 	if (count == 0 || (count & (count - 1)) == 0)
-		items = wrealloc(items, size * (count ? count * 2 : 4));
+		items = SX_Realloc(items, size * (count ? count * 2 : 4));
 	return items;
 }
 
@@ -224,8 +224,8 @@ static void placeCells(W_CSSTable *t)
 				if (column + columnSpan > slots) {
 					int more = (int)(column + columnSpan);
 
-					busyUntil = wrealloc(busyUntil, sizeof(int) * more);
-					busyNext = wrealloc(busyNext, sizeof(int) * more);
+					busyUntil = SX_Realloc(busyUntil, sizeof(int) * more);
+					busyNext = SX_Realloc(busyNext, sizeof(int) * more);
 					for (int k = slots; k < more; k++)
 						busyUntil[k] = 0, busyNext[k] = k + 1;
 					slots = more;
@@ -250,8 +250,8 @@ static void placeCells(W_CSSTable *t)
 			}
 		}
 	}
-	wfree(busyUntil);
-	wfree(busyNext);
+	SX_Free(busyUntil);
+	SX_Free(busyNext);
 	t->columnCount = gridColumns;
 }
 
@@ -404,7 +404,7 @@ static int compareOrder(const void *a, const void *b)
 /* the cells ordered: by where they start (ends: where they end) across the lines, then along them */
 static CellOrder *orderCells(const W_CSSTable *t, int horizontal, int ends)
 {
-	CellOrder *order = wmalloc(sizeof(CellOrder) * (t->cellCount + 1));
+	CellOrder *order = SX_Alloc(sizeof(CellOrder) * (t->cellCount + 1));
 
 	for (int i = 0; i < t->cellCount; i++) {
 		const W_CSSGridCell *g = &t->cells[i];
@@ -524,7 +524,7 @@ static void collapseBorders(W_CSSTable *t)
 	int *runs[2];
 	int position[4] = { 0, 0, 0, 0 };
 
-	t->rowLineWidth = wmalloc(sizeof(double) * (rows + 1));
+	t->rowLineWidth = SX_Alloc(sizeof(double) * (rows + 1));
 	memset(t->rowLineWidth, 0, sizeof(double) * (rows + 1));
 	if (rows == 0 || columns == 0) {
 		/* no grid: the table's own borders */
@@ -533,11 +533,11 @@ static void collapseBorders(W_CSSTable *t)
 		return;
 	}
 	/* along the outer lines: where the columns (column groups) change, each row */
-	runs[0] = wmalloc(sizeof(int) * columns);
+	runs[0] = SX_Alloc(sizeof(int) * columns);
 	for (int c = columns - 1; c >= 0; c--)
 		runs[0][c] = c + 1 < columns && t->columns[c + 1] == t->columns[c]
 		    && t->columnGroups[c + 1] == t->columnGroups[c] ? runs[0][c + 1] : c + 1;
-	runs[1] = wmalloc(sizeof(int) * rows);
+	runs[1] = SX_Alloc(sizeof(int) * rows);
 	for (int r = 0; r < rows; r++)
 		runs[1][r] = r + 1;
 	orders[0] = orderCells(t, 1, 1);
@@ -568,9 +568,9 @@ static void collapseBorders(W_CSSTable *t)
 	t->border[W_CSSTop] = t->rowLineWidth[0] / 2;
 	t->border[W_CSSBottom] = t->rowLineWidth[rows] / 2;
 	for (int i = 0; i < 4; i++)
-		wfree(orders[i]);
-	wfree(runs[0]);
-	wfree(runs[1]);
+		SX_Free(orders[i]);
+	SX_Free(runs[0]);
+	SX_Free(runs[1]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -579,7 +579,7 @@ static void collapseBorders(W_CSSTable *t)
 
 void W_CSSFormTable(W_CSSLayout *l, W_CSSBox *box, W_CSSBox *columns)
 {
-	W_CSSTable *t = wmalloc(sizeof(W_CSSTable));
+	W_CSSTable *t = SX_Alloc(sizeof(W_CSSTable));
 	int columnTotal;
 
 	(void)l;
@@ -613,8 +613,8 @@ void W_CSSFormTable(W_CSSLayout *l, W_CSSBox *box, W_CSSBox *columns)
 	columnTotal = placeColumns(t, 0);
 	if (columnTotal > t->columnCount)
 		t->columnCount = columnTotal;
-	t->columns = wmalloc(sizeof(W_CSSBox *) * (t->columnCount + 1));
-	t->columnGroups = wmalloc(sizeof(W_CSSBox *) * (t->columnCount + 1));
+	t->columns = SX_Alloc(sizeof(W_CSSBox *) * (t->columnCount + 1));
+	t->columnGroups = SX_Alloc(sizeof(W_CSSBox *) * (t->columnCount + 1));
 	memset(t->columns, 0, sizeof(W_CSSBox *) * (t->columnCount + 1));
 	memset(t->columnGroups, 0, sizeof(W_CSSBox *) * (t->columnCount + 1));
 	placeColumns(t, 1);
@@ -628,22 +628,22 @@ void W_CSSFreeTable(W_CSSTable *t)
 {
 	if (t == NULL)
 		return;
-	wfree(t->rows);
-	wfree(t->cells);
-	wfree(t->columns);
-	wfree(t->columnGroups);
-	wfree(t->columnMin);
-	wfree(t->columnMax);
-	wfree(t->columnPercent);
-	wfree(t->columnFixed);
-	wfree(t->columnX);
-	wfree(t->columnWidth);
-	wfree(t->rowY);
-	wfree(t->rowHeight);
-	wfree(t->rowBaseline);
-	wfree(t->edges);
-	wfree(t->rowLineWidth);
-	wfree(t);
+	SX_Free(t->rows);
+	SX_Free(t->cells);
+	SX_Free(t->columns);
+	SX_Free(t->columnGroups);
+	SX_Free(t->columnMin);
+	SX_Free(t->columnMax);
+	SX_Free(t->columnPercent);
+	SX_Free(t->columnFixed);
+	SX_Free(t->columnX);
+	SX_Free(t->columnWidth);
+	SX_Free(t->rowY);
+	SX_Free(t->rowHeight);
+	SX_Free(t->rowBaseline);
+	SX_Free(t->edges);
+	SX_Free(t->rowLineWidth);
+	SX_Free(t);
 }
 
 /* ------------------------------------------------------------------ */
@@ -733,10 +733,10 @@ static void columnWidths(W_CSSLayout *l, W_CSSTable *t)
 	double total = 0;
 	unsigned char *skip;
 
-	t->columnMin = wmalloc(sizeof(double) * (columns + 1));
-	t->columnMax = wmalloc(sizeof(double) * (columns + 1));
-	t->columnPercent = wmalloc(sizeof(double) * (columns + 1));
-	t->columnFixed = wmalloc(columns + 1);
+	t->columnMin = SX_Alloc(sizeof(double) * (columns + 1));
+	t->columnMax = SX_Alloc(sizeof(double) * (columns + 1));
+	t->columnPercent = SX_Alloc(sizeof(double) * (columns + 1));
+	t->columnFixed = SX_Alloc(columns + 1);
 	memset(t->columnMin, 0, sizeof(double) * (columns + 1));
 	memset(t->columnMax, 0, sizeof(double) * (columns + 1));
 	memset(t->columnPercent, 0, sizeof(double) * (columns + 1));
@@ -774,7 +774,7 @@ static void columnWidths(W_CSSLayout *l, W_CSSTable *t)
 	}
 	if (spanningCount > 1)
 		qsort(spanning, spanningCount, sizeof(W_CSSGridCell *), compareSpans);
-	skip = wmalloc(columns + 1);
+	skip = SX_Alloc(columns + 1);
 	for (int i = 0; i < spanningCount; i++) {
 		const W_CSSGridCell *g = spanning[i];
 		int c = g->column, n = g->columnSpan, shown = shownColumns(t, c, n);
@@ -800,8 +800,8 @@ static void columnWidths(W_CSSLayout *l, W_CSSTable *t)
 			t->columnMax[k] = fmax(t->columnMax[k], t->columnMin[k]);
 		}
 	}
-	wfree(skip);
-	wfree(spanning);
+	SX_Free(skip);
+	SX_Free(spanning);
 	for (int c = 0; c < columns; c++) {
 		if (t->columnPercent[c] > PERCENT - total)
 			t->columnPercent[c] = PERCENT - total;
@@ -814,7 +814,7 @@ static void columnWidths(W_CSSLayout *l, W_CSSTable *t)
 static void fixedWidths(W_CSSTable *t, double available, double *widths)
 {
 	int columns = t->columnCount, unset = 0;
-	unsigned char *set = wmalloc(columns + 1);
+	unsigned char *set = SX_Alloc(columns + 1);
 	double used = 0;
 
 	memset(set, 0, columns + 1);
@@ -868,7 +868,7 @@ static void fixedWidths(W_CSSTable *t, double available, double *widths)
 			set[c] = columnCollapsed(t, c);
 		spread(widths, widths, set, 0, columns, available - used);
 	}
-	wfree(set);
+	SX_Free(set);
 }
 
 /*
@@ -921,7 +921,7 @@ static void autoWidths(W_CSSTable *t, double available, double *widths)
 	}
 	if (available <= sums[GUESSES - 1])
 		return;
-	skip = wmalloc(columns + 1);
+	skip = SX_Alloc(columns + 1);
 	for (int pass = 0; pass < 4; pass++) {
 		int any = 0;
 
@@ -938,7 +938,7 @@ static void autoWidths(W_CSSTable *t, double available, double *widths)
 			break;
 		}
 	}
-	wfree(skip);
+	SX_Free(skip);
 }
 
 /* the table box's minimum and the width it asks, its captions' minimum: worked out once */
@@ -954,14 +954,14 @@ static void tableWidths(W_CSSLayout *l, W_CSSTable *t)
 	spacing = spacingAcross(t);
 	columnWidths(l, t);
 	if (t->fixedLayout) {
-		double *widths = wmalloc(sizeof(double) * (t->columnCount + 1));
+		double *widths = SX_Alloc(sizeof(double) * (t->columnCount + 1));
 
 		/* the fixed layout asks only what its columns and first row say (Tables 3, 3.9.3) */
 		fixedWidths(t, 0, widths);
 		for (int c = 0; c < t->columnCount; c++)
 			min += widths[c];
 		max = min;
-		wfree(widths);
+		SX_Free(widths);
 	} else {
 		double percents = 0, others = 0;
 
@@ -1087,7 +1087,7 @@ static void rowHeights(W_CSSTable *t, double tableHeight)
 	double *h = t->rowHeight, total = 0;
 	W_CSSGridCell **spanning = NULL;
 	int spanningCount = 0, shown = 0;
-	unsigned char *skip = wmalloc(rows + 1);
+	unsigned char *skip = SX_Alloc(rows + 1);
 
 	for (int r = 0; r < rows; r++) {
 		double height;
@@ -1130,7 +1130,7 @@ static void rowHeights(W_CSSTable *t, double tableHeight)
 		have += n > 1 ? t->spacing[1] * (n - 1) : 0;
 		spread(h, h, skip, g->row, g->rowSpan, need - have);
 	}
-	wfree(spanning);
+	SX_Free(spanning);
 	for (int r = 0; r < rows; r++) {
 		if (skip[r])
 			h[r] = 0;
@@ -1140,7 +1140,7 @@ static void rowHeights(W_CSSTable *t, double tableHeight)
 	total += shown > 0 ? t->spacing[1] * (shown + 1) : 0;
 	if (tableHeight > total)
 		spread(h, h, skip, 0, rows, tableHeight - total);
-	wfree(skip);
+	SX_Free(skip);
 }
 
 /* the table box's height as its own property gives it: its content box's, -1 when auto */
@@ -1165,16 +1165,16 @@ void W_CSSLayoutTable(W_CSSLayout *l, W_CSSBox *box, double width, double cbHeig
 	tableWidths(l, t);
 	width = fmax(width, t->min);
 	box->width = fmax(0, width - horizontalEdges(box));
-	wfree(t->columnX);
-	wfree(t->columnWidth);
-	wfree(t->rowY);
-	wfree(t->rowHeight);
-	wfree(t->rowBaseline);
-	t->columnX = wmalloc(sizeof(double) * (columns + 1));
-	t->columnWidth = wmalloc(sizeof(double) * (columns + 1));
-	t->rowY = wmalloc(sizeof(double) * (rows + 1));
-	t->rowHeight = wmalloc(sizeof(double) * (rows + 1));
-	t->rowBaseline = wmalloc(sizeof(double) * (rows + 1));
+	SX_Free(t->columnX);
+	SX_Free(t->columnWidth);
+	SX_Free(t->rowY);
+	SX_Free(t->rowHeight);
+	SX_Free(t->rowBaseline);
+	t->columnX = SX_Alloc(sizeof(double) * (columns + 1));
+	t->columnWidth = SX_Alloc(sizeof(double) * (columns + 1));
+	t->rowY = SX_Alloc(sizeof(double) * (rows + 1));
+	t->rowHeight = SX_Alloc(sizeof(double) * (rows + 1));
+	t->rowBaseline = SX_Alloc(sizeof(double) * (rows + 1));
 	{
 		double available = fmax(0, box->width - spacingAcross(t));
 
@@ -1240,7 +1240,7 @@ void W_CSSLayoutTable(W_CSSLayout *l, W_CSSBox *box, double width, double cbHeig
 	box->height = fmax(y, tableHeight);
 	/* a row with no cell on its baseline: the bottom of its lowest cell's content (17.5.4) */
 	{
-		double *lowest = wmalloc(sizeof(double) * (rows + 1));
+		double *lowest = SX_Alloc(sizeof(double) * (rows + 1));
 
 		for (int r = 0; r < rows; r++)
 			lowest[r] = -1;
@@ -1252,7 +1252,7 @@ void W_CSSLayoutTable(W_CSSLayout *l, W_CSSBox *box, double width, double cbHeig
 		for (int r = 0; r < rows; r++)
 			if (t->rowBaseline[r] < 0)
 				t->rowBaseline[r] = lowest[r];
-		wfree(lowest);
+		SX_Free(lowest);
 	}
 	t->baseline = rows > 0 && t->rowBaseline[0] >= 0 ? t->rowY[0] + t->rowBaseline[0] : -1;
 	/* the row groups and rows: across the columns, as tall as their rows */

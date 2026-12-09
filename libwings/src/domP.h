@@ -7,8 +7,8 @@
  * XML or XMLNS namespaces), text, comments and processing instructions,
  * and the document fragment that holds a template's contents. Children
  * are a list (first, last, previous, next); text nodes keep their length.
- * Memory is wmalloc's: running out of it ends the program, as everywhere
- * in the toolkit.
+ * Memory is the engine's (webbaseP.h): the C library's, freed with free();
+ * running out of it aborts.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -127,7 +127,7 @@ void W_DomSetAttribute(W_DomNode *element, const char *name, const char *value);
 /* a copy of node, not in any tree; deep: with its descendants (and a template's contents) too */
 W_DomNode *W_CloneDomNode(const W_DomNode *node, int deep);
 
-/* the document base URL: its first <base href> resolved against documentURL (NULL: none); a new string (wfree), NULL
+/* the document base URL: its first <base href> resolved against documentURL (NULL: none); a new string (SX_Free), NULL
  * when there is neither */
 char *W_DocumentBaseURL(const W_DomNode *document, const char *documentURL);
 

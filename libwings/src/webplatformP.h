@@ -2,12 +2,13 @@
  * webplatformP.h -- what the web engine asks of the system it runs on
  *
  * The core of the web engine (Sextant: encodings, URLs, HTML, XML, the
- * DOM, CSS, layout, painting) is built on the base of libwings (memory
- * and strings, font files, paths, pictures, the bidirectional algorithm:
- * its public headers), but never on what depends on where it runs: the
- * fonts installed, the files and the network, the colors of the desktop's
- * theme. It asks those of a platform, a table of operations a port fills
- * in, as WebKit's ports fill in its platform layer:
+ * DOM, CSS, layout, painting) keeps its own base (webbaseP.h) and never
+ * builds on what depends on where it runs: the fonts installed, the
+ * files and the network, the colors of the desktop's theme. (Font
+ * files, paths, pictures and the bidirectional algorithm still come from
+ * the public headers of libwings, until they too go through here.) It
+ * asks those of a platform, a table of operations a port fills in, as
+ * WebKit's ports fill in its platform layer:
  *
  *   W_WingsWebPlatform()   the port on libwings (webportwings.c): the font
  *                          database, local files, the desktop's colors
@@ -44,7 +45,7 @@ typedef struct {
 	 * when none is installed */
 	const char *(*genericFamily)(void *data, int mono);
 	/*
-	 * The bytes an absolute URL points to: wmalloc'd, their count in
+	 * The bytes an absolute URL points to, malloc'ed (the engine frees them), their count in
 	 * *size; NULL when they cannot be had (a scheme the platform does
 	 * not read, a file that is not there). data: URLs never come here:
 	 * the engine reads them itself.

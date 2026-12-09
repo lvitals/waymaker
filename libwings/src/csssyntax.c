@@ -11,7 +11,7 @@
  */
 #include "cssP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <limits.h>
 #include <math.h>
@@ -62,7 +62,7 @@ static void textAdd(Text *t, unsigned c)
 	}
 	if (t->n + k + 1 > t->capacity) {
 		t->capacity = t->capacity ? t->capacity * 2 : 16;
-		t->s = wrealloc(t->s, t->capacity);
+		t->s = SX_Realloc(t->s, t->capacity);
 	}
 	memcpy(t->s + t->n, bytes, k);
 	t->n += k;
@@ -73,7 +73,7 @@ static void textAdd(Text *t, unsigned c)
 static char *textTake(Text *t)
 {
 	if (t->s == NULL)
-		return wstrdup("");
+		return SX_Strdup("");
 	return t->s;
 }
 
@@ -129,11 +129,11 @@ static unsigned nextUTF8(const unsigned char *s, size_t n, size_t *i)
 
 W_CSSSource *W_NewCSSSource(const char *text, size_t length)
 {
-	W_CSSSource *source = wmalloc(sizeof(W_CSSSource));
+	W_CSSSource *source = SX_Alloc(sizeof(W_CSSSource));
 	const unsigned char *s = (const unsigned char *)text;
 	size_t i = 0, n = 0;
 
-	source->codePoints = wmalloc((length + 1) * sizeof(unsigned));
+	source->codePoints = SX_Alloc((length + 1) * sizeof(unsigned));
 	while (i < length) {
 		unsigned c = nextUTF8(s, length, &i);
 
@@ -156,8 +156,8 @@ void W_FreeCSSSource(W_CSSSource *source)
 {
 	if (source == NULL)
 		return;
-	wfree(source->codePoints);
-	wfree(source);
+	SX_Free(source->codePoints);
+	SX_Free(source);
 }
 
 char *W_CSSSourceText(const W_CSSSource *source, size_t start, size_t end)
@@ -231,7 +231,7 @@ static W_CSSValue *pushValue(W_CSSValueList *list)
 {
 	if (list->count == list->capacity) {
 		list->capacity = list->capacity ? list->capacity * 2 : LIST_FIRST_CAPACITY;
-		list->items = wrealloc(list->items, (size_t)list->capacity * sizeof(W_CSSValue));
+		list->items = SX_Realloc(list->items, (size_t)list->capacity * sizeof(W_CSSValue));
 	}
 	memset(&list->items[list->count], 0, sizeof(W_CSSValue));
 	return &list->items[list->count++];
@@ -241,7 +241,7 @@ static W_CSSItem *pushItem(W_CSSItemList *list)
 {
 	if (list->count == list->capacity) {
 		list->capacity = list->capacity ? list->capacity * 2 : LIST_FIRST_CAPACITY;
-		list->items = wrealloc(list->items, (size_t)list->capacity * sizeof(W_CSSItem));
+		list->items = SX_Realloc(list->items, (size_t)list->capacity * sizeof(W_CSSItem));
 	}
 	memset(&list->items[list->count], 0, sizeof(W_CSSItem));
 	return &list->items[list->count++];
@@ -249,8 +249,8 @@ static W_CSSItem *pushItem(W_CSSItemList *list)
 
 void W_FreeCSSValue(W_CSSValue *value)
 {
-	wfree(value->text);
-	wfree(value->representation);
+	SX_Free(value->text);
+	SX_Free(value->representation);
 	W_FreeCSSValues(&value->values);
 	memset(value, 0, sizeof(W_CSSValue));
 }
@@ -259,15 +259,15 @@ void W_FreeCSSValues(W_CSSValueList *list)
 {
 	for (int i = 0; i < list->count; i++)
 		W_FreeCSSValue(&list->items[i]);
-	wfree(list->items);
+	SX_Free(list->items);
 	memset(list, 0, sizeof(W_CSSValueList));
 }
 
 void W_CopyCSSValue(W_CSSValue *to, const W_CSSValue *from)
 {
 	*to = *from;
-	to->text = from->text ? wstrdup(from->text) : NULL;
-	to->representation = from->representation ? wstrdup(from->representation) : NULL;
+	to->text = from->text ? SX_Strdup(from->text) : NULL;
+	to->representation = from->representation ? SX_Strdup(from->representation) : NULL;
 	memset(&to->values, 0, sizeof(W_CSSValueList));
 	for (int i = 0; i < from->values.count; i++)
 		W_CopyCSSValue(pushValue(&to->values), &from->values.items[i]);
@@ -275,15 +275,15 @@ void W_CopyCSSValue(W_CSSValue *to, const W_CSSValue *from)
 
 void W_FreeCSSDeclaration(W_CSSDeclaration *declaration)
 {
-	wfree(declaration->name);
-	wfree(declaration->originalText);
+	SX_Free(declaration->name);
+	SX_Free(declaration->originalText);
 	W_FreeCSSValues(&declaration->value);
 	memset(declaration, 0, sizeof(W_CSSDeclaration));
 }
 
 void W_FreeCSSRule(W_CSSRule *rule)
 {
-	wfree(rule->name);
+	SX_Free(rule->name);
 	W_FreeCSSValues(&rule->prelude);
 	W_FreeCSSValues(&rule->block);
 	memset(rule, 0, sizeof(W_CSSRule));
@@ -295,7 +295,7 @@ void W_FreeCSSItems(W_CSSItemList *list)
 		W_FreeCSSRule(&list->items[i].rule);
 		W_FreeCSSDeclaration(&list->items[i].declaration);
 	}
-	wfree(list->items);
+	SX_Free(list->items);
 	memset(list, 0, sizeof(W_CSSItemList));
 }
 
@@ -549,7 +549,7 @@ static void consumeNumber(Tokenizer *t, W_CSSValue *v)
 	if (v->sign == '-')
 		v->number = -v->number;
 	v->representation = textTake(&representation);
-	wfree(digits.s);
+	SX_Free(digits.s);
 }
 
 /* 4.3.3 */
@@ -625,7 +625,7 @@ static void consumeURL(Tokenizer *t, W_CSSValue *v)
 	if (v->type == W_CSSURL)
 		v->text = textTake(&value);
 	else
-		wfree(value.s);
+		SX_Free(value.s);
 }
 
 static int isASCIICaseInsensitive(const char *s, const char *lowercase)
@@ -656,7 +656,7 @@ static void consumeIdentLike(Tokenizer *t, W_CSSValue *v)
 			v->text = string;
 			return;
 		}
-		wfree(string);
+		SX_Free(string);
 		consumeURL(t, v);
 		return;
 	}
@@ -684,7 +684,7 @@ static void consumeString(Tokenizer *t, W_CSSValue *v, unsigned ending)
 		if (c == '\n') {
 			t->pos--;
 			v->type = W_CSSBadString;
-			wfree(value.s);
+			SX_Free(value.s);
 			return;
 		}
 		if (c == '\\') {
@@ -986,7 +986,7 @@ static void consumeComponent(Stream *s, W_CSSValue *out)
 		break;
 	case W_CSSFunctionToken:
 		out->type = W_CSSFunction;
-		out->text = wstrdup(n->text);
+		out->text = SX_Strdup(n->text);
 		discardToken(s);
 		s->depth++;
 		consumeUntilClosing(s, out, W_CSSCloseParen);
@@ -1055,7 +1055,7 @@ static void consumeAtRule(Stream *s, int nested, W_CSSRule *rule)
 {
 	memset(rule, 0, sizeof(W_CSSRule));
 	rule->type = W_CSSAtRule;
-	rule->name = wstrdup(nextToken(s)->text);
+	rule->name = SX_Strdup(nextToken(s)->text);
 	discardToken(s);
 	for (;;) {
 		const W_CSSValue *n = nextToken(s);
@@ -1166,7 +1166,7 @@ static int consumeDeclaration(Stream *s, int nested, W_CSSDeclaration *decl)
 		consumeBadDeclaration(s, nested);
 		return 0;
 	}
-	decl->name = wstrdup(nextToken(s)->text);
+	decl->name = SX_Strdup(nextToken(s)->text);
 	discardToken(s);
 	discardWhitespace(s);
 	if (nextType(s) != W_CSSColon) {
@@ -1192,7 +1192,7 @@ static int consumeDeclaration(Stream *s, int nested, W_CSSDeclaration *decl)
 	if (isCustomPropertyName(decl->name)) {
 		decl->originalText = decl->value.count ? W_CSSSourceText(s->source, decl->value.items[0].start,
 									  decl->value.items[decl->value.count - 1].end)
-						       : wstrdup("");
+						       : SX_Strdup("");
 		return 1;
 	}
 	for (int i = 0; i < decl->value.count; i++) {
@@ -1474,7 +1474,7 @@ void W_ParseCSSCommaSeparated(const W_CSSSource *source, W_CSSValueList **groups
 	while (!atEnd(&s)) {
 		if (*count == capacity) {
 			capacity = capacity ? capacity * 2 : LIST_FIRST_CAPACITY;
-			*groups = wrealloc(*groups, (size_t)capacity * sizeof(W_CSSValueList));
+			*groups = SX_Realloc(*groups, (size_t)capacity * sizeof(W_CSSValueList));
 		}
 		memset(&(*groups)[*count], 0, sizeof(W_CSSValueList));
 		consumeComponents(&s, W_CSSComma, 0, &(*groups)[(*count)++]);
@@ -1593,7 +1593,7 @@ static int readNForms(Reader *r, const char *text, long *b)
 
 static char *lowercaseASCII(const char *s)
 {
-	char *l = wstrdup(s);
+	char *l = SX_Strdup(s);
 
 	for (char *p = l; *p; p++)
 		if (*p >= 'A' && *p <= 'Z')
@@ -1619,7 +1619,7 @@ int W_ParseCSSAnPlusB(const W_CSSValueList *values, long *a, long *b)
 		*a = integerValue(v);
 		text = lowercaseASCII(v->text);
 		ok = readNForms(&r, text, b);
-		wfree(text);
+		SX_Free(text);
 	} else if (v->type == W_CSSIdent) {
 		text = lowercaseASCII(v->text);
 		if (strcmp(text, "odd") == 0 || strcmp(text, "even") == 0) {
@@ -1633,7 +1633,7 @@ int W_ParseCSSAnPlusB(const W_CSSValueList *values, long *a, long *b)
 			*a = 1;
 			ok = readNForms(&r, text, b);
 		}
-		wfree(text);
+		SX_Free(text);
 	} else if (v->type == W_CSSDelim && v->delim == '+' && r.i < values->count &&
 		   values->items[r.i].type == W_CSSIdent && values->items[r.i].text[0] != '-') {
 		/* '+'? before an n with nothing between them */
@@ -1641,7 +1641,7 @@ int W_ParseCSSAnPlusB(const W_CSSValueList *values, long *a, long *b)
 		r.i++;
 		*a = 1;
 		ok = readNForms(&r, text, b);
-		wfree(text);
+		SX_Free(text);
 	}
 	return ok && readerNext(&r) == NULL;
 }

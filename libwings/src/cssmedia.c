@@ -12,7 +12,7 @@
 #include "cssgrammarP.h"
 #include "cssselectorP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -47,7 +47,7 @@ static Values strip(const W_CSSValueList *list)
 {
 	Values v;
 
-	v.items = wmalloc(sizeof(W_CSSValue *) * (size_t)(list->count + 1));
+	v.items = SX_Alloc(sizeof(W_CSSValue *) * (size_t)(list->count + 1));
 	v.count = 0;
 	for (int i = 0; i < list->count; i++)
 		if (list->items[i].type != W_CSSWhitespace)
@@ -496,7 +496,7 @@ static int mediaParens(const W_CSSValueList *contents, const W_CSSMediaEnvironme
 		r = mediaFeature(v.items, v.count, e);
 	if (r == -2)
 		r = Unknown;	/* <general-enclosed> */
-	wfree(v.items);
+	SX_Free(v.items);
 	return r;
 }
 
@@ -565,7 +565,7 @@ static int eachQuery(const W_CSSValueList *queries, const W_CSSMediaEnvironment 
 	int any = 0, valid = 1, from = 0;
 
 	if (v.count == 0) {
-		wfree(v.items);
+		SX_Free(v.items);
 		return 1;
 	}
 	for (int i = 0; i <= v.count; i++) {
@@ -580,7 +580,7 @@ static int eachQuery(const W_CSSValueList *queries, const W_CSSMediaEnvironment 
 			any = 1;
 		from = i + 1;
 	}
-	wfree(v.items);
+	SX_Free(v.items);
 	return validOnly ? valid : any;
 }
 
@@ -660,7 +660,7 @@ static int supportsInParens(const W_CSSValue *v, const void *data, int depth)
 		Values inner = strip(&v->values);
 		int r = condition(inner.items, inner.count, supportsInParens, NULL, 0, depth);
 
-		wfree(inner.items);
+		SX_Free(inner.items);
 		if (r == -2)
 			r = supportsDeclaration(&v->values);
 		return r == -2 ? No : r;	/* <general-enclosed>: false */
@@ -672,7 +672,7 @@ static int supportsInParens(const W_CSSValue *v, const void *data, int depth)
 			int r = list != NULL && list->forgivenCount == 0;
 
 			W_FreeCSSSelectorList(list);
-			wfree(text);
+			SX_Free(text);
 			return r;
 		}
 		return No;	/* font-tech(), font-format(), what is not known */
@@ -685,7 +685,7 @@ int W_CSSSupports(const W_CSSValueList *conditionValues)
 	Values v = strip(conditionValues);
 	int r = condition(v.items, v.count, supportsInParens, NULL, 0, 0);
 
-	wfree(v.items);
+	SX_Free(v.items);
 	return r == Yes;
 }
 
@@ -694,7 +694,7 @@ int W_CSSSupportsImport(const W_CSSValueList *arguments)
 	Values v = strip(arguments);
 	int r = condition(v.items, v.count, supportsInParens, NULL, 0, 0);
 
-	wfree(v.items);
+	SX_Free(v.items);
 	if (r == -2)
 		r = supportsDeclaration(arguments);
 	return r == Yes;
@@ -719,7 +719,7 @@ static int containerInParens(const W_CSSValue *v, const void *data, int depth)
 
 		if (r == -2)
 			r = mediaFeature(inner.items, inner.count, &w->size);
-		wfree(inner.items);
+		SX_Free(inner.items);
 		return r == -2 ? Unknown : r;
 	}
 	if (v->type == W_CSSFunction) {
@@ -728,7 +728,7 @@ static int containerInParens(const W_CSSValue *v, const void *data, int depth)
 			Values inner = strip(&v->values);
 			int r = condition(inner.items, inner.count, containerInParens, w, 0, depth);
 
-			wfree(inner.items);
+			SX_Free(inner.items);
 			return r != -2 ? r : w->query->style(w->query->data, &v->values);
 		}
 		return Unknown;	/* scroll-state(), <general-enclosed> */
@@ -750,6 +750,6 @@ int W_CSSContainerMatches(const W_CSSValueList *conditionValues, const W_CSSCont
 	w.size.fontSize = query->fontSize;
 	w.size.resolution = 1;
 	r = v.count ? condition(v.items, v.count, containerInParens, &w, 0, 0) : Yes;
-	wfree(v.items);
+	SX_Free(v.items);
 	return r == Yes;
 }

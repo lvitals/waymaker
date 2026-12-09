@@ -25,7 +25,7 @@
 #include "csslayoutP.h"
 #include "linebreakP.h"
 
-#include <WINGs/WUtil.h>
+#include "webbaseP.h"
 
 #include <float.h>
 #include <math.h>
@@ -48,21 +48,21 @@ void W_CSSFreeInline(W_CSSInline *in)
 {
 	if (in == NULL)
 		return;
-	wfree(in->text);
-	wfree(in->flags);
-	wfree(in->glyphs);
-	wfree(in->fonts);
-	wfree(in->advances);
-	wfree(in->owner);
-	wfree(in->boxes);
-	wfree(in->atomics);
-	wfree(in->lines);
-	wfree(in->runs);
-	wfree(in->fragments);
-	wfree(in->edges);
-	wfree(in->anchorIndex);
-	wfree(in->anchorBox);
-	wfree(in);
+	SX_Free(in->text);
+	SX_Free(in->flags);
+	SX_Free(in->glyphs);
+	SX_Free(in->fonts);
+	SX_Free(in->advances);
+	SX_Free(in->owner);
+	SX_Free(in->boxes);
+	SX_Free(in->atomics);
+	SX_Free(in->lines);
+	SX_Free(in->runs);
+	SX_Free(in->fragments);
+	SX_Free(in->edges);
+	SX_Free(in->anchorIndex);
+	SX_Free(in->anchorBox);
+	SX_Free(in);
 }
 
 static int isWordSeparator(unsigned cp);
@@ -180,9 +180,9 @@ static void measure(W_CSSLayout *l, W_CSSInline *in)
 	const W_CSSStyle *last = NULL;
 	double fontSize = 0, letterSpacing = 0, wordSpacing = 0;
 
-	in->glyphs = wrealloc(in->glyphs, sizeof(unsigned) * (in->length + 1));
-	in->fonts = wrealloc(in->fonts, sizeof(W_DocFont *) * (in->length + 1));
-	in->advances = wrealloc(in->advances, sizeof(double) * (in->length + 1));
+	in->glyphs = SX_Realloc(in->glyphs, sizeof(unsigned) * (in->length + 1));
+	in->fonts = SX_Realloc(in->fonts, sizeof(W_DocFont *) * (in->length + 1));
+	in->advances = SX_Realloc(in->advances, sizeof(double) * (in->length + 1));
 	for (int i = 0; i < in->length; i++) {
 		const W_CSSStyle *style = in->owner[i]->style;
 		unsigned cp = in->text[i];
@@ -342,8 +342,8 @@ static int trailingSpace(const W_CSSInline *in, int i)
 void W_CSSInlineIntrinsicWidths(W_CSSLayout *l, W_CSSBox *container, double *min, double *max)
 {
 	W_CSSInline *in = container->inlines;
-	unsigned char *breaks = wmalloc(in->length + 1);
-	double *closing = wmalloc(sizeof(double) * (in->length + 1)), *opening = wmalloc(sizeof(double) * (in->length + 1));
+	unsigned char *breaks = SX_Alloc(in->length + 1);
+	double *closing = SX_Alloc(sizeof(double) * (in->length + 1)), *opening = SX_Alloc(sizeof(double) * (in->length + 1));
 	double word = 0, line = 0, trailing = 0;
 	int atomic = 0;
 
@@ -387,9 +387,9 @@ void W_CSSInlineIntrinsicWidths(W_CSSLayout *l, W_CSSBox *container, double *min
 	*min = fmax(*min, word + closing[in->length] - trailing);
 	*max = fmax(*max, line + closing[in->length] - trailing);
 	*max = fmax(*max, *min);
-	wfree(breaks);
-	wfree(closing);
-	wfree(opening);
+	SX_Free(breaks);
+	SX_Free(closing);
+	SX_Free(opening);
 }
 
 /* ------------------------------------------------------------------ */
@@ -400,7 +400,7 @@ static W_CSSGlyphRun *addRun(W_CSSInline *in)
 {
 	if (in->runCount == in->runCapacity) {
 		in->runCapacity = in->runCapacity ? in->runCapacity * 2 : 16;
-		in->runs = wrealloc(in->runs, sizeof(W_CSSGlyphRun) * in->runCapacity);
+		in->runs = SX_Realloc(in->runs, sizeof(W_CSSGlyphRun) * in->runCapacity);
 	}
 	memset(&in->runs[in->runCount], 0, sizeof(W_CSSGlyphRun));
 	return &in->runs[in->runCount++];
@@ -412,7 +412,7 @@ static int addFragment(W_CSSInline *in, W_CSSInlineBox *box, double x0, int firs
 
 	if (in->fragmentCount == in->fragmentCapacity) {
 		in->fragmentCapacity = in->fragmentCapacity ? in->fragmentCapacity * 2 : 16;
-		in->fragments = wrealloc(in->fragments, sizeof(W_CSSInlineFragment) * in->fragmentCapacity);
+		in->fragments = SX_Realloc(in->fragments, sizeof(W_CSSInlineFragment) * in->fragmentCapacity);
 	}
 	f = &in->fragments[in->fragmentCount];
 	memset(f, 0, sizeof(*f));
@@ -530,7 +530,7 @@ static void buildLine(W_CSSLayout *l, W_CSSBox *container, const LineSpan *span,
 	int *fragmentOf, alignCount = 0;
 	double lineTop, lineBottom;
 	Alignment root;
-	int *atomicChar = wmalloc(sizeof(int) * (in->atomicCount + 1)), firstAtomic = *atomic, atomics;
+	int *atomicChar = SX_Alloc(sizeof(int) * (in->atomicCount + 1)), firstAtomic = *atomic, atomics;
 
 	line->firstRun = in->runCount;
 	line->firstFragment = in->fragmentCount;
@@ -606,8 +606,8 @@ static void buildLine(W_CSSLayout *l, W_CSSBox *container, const LineSpan *span,
 	fragmentCount = line->fragmentCount = in->fragmentCount - line->firstFragment;
 
 	/* vertical: the root's strut, then each fragment (parents before children), then the atomics */
-	aligns = wmalloc(sizeof(Alignment) * (fragmentCount + atomics + 1));
-	fragmentOf = wmalloc(sizeof(int) * (fragmentCount + 1));
+	aligns = SX_Alloc(sizeof(Alignment) * (fragmentCount + atomics + 1));
+	fragmentOf = SX_Alloc(sizeof(int) * (fragmentCount + 1));
 	alignBox(l, in, metrics, in->boxes[0], 0, &root);
 	lineTop = root.top;
 	lineBottom = root.bottom;
@@ -696,9 +696,9 @@ static void buildLine(W_CSSLayout *l, W_CSSBox *container, const LineSpan *span,
 		box->y = line->top + lineTop - aligns[fragmentCount + k].top + box->margin[W_CSSTop];
 	}
 
-	wfree(atomicChar);
-	wfree(aligns);
-	wfree(fragmentOf);
+	SX_Free(atomicChar);
+	SX_Free(aligns);
+	SX_Free(fragmentOf);
 }
 
 /* where the line's content starts (text-align, text-align-last; Text 3, 6.1, 6.2), and what justification adds */
@@ -743,17 +743,17 @@ void W_CSSLayoutInline(W_CSSLayout *l, W_CSSBox *container, double top)
 {
 	W_CSSInline *in = container->inlines;
 	int n = in->length;
-	unsigned char *breaks = wmalloc(n + 1), *cuts = NULL;
-	double *closing = wmalloc(sizeof(double) * (n + 1)), *opening = wmalloc(sizeof(double) * (n + 1));
+	unsigned char *breaks = SX_Alloc(n + 1), *cuts = NULL;
+	double *closing = SX_Alloc(sizeof(double) * (n + 1)), *opening = SX_Alloc(sizeof(double) * (n + 1));
 	double width = container->width;
 	double indent = W_CSSLayoutLength(container->style, W_CSSP_TextIndent, width, NULL);
 	int lineCapacity = 0, pos = 0, atomic = 0, edge = 0, depth = 0, buildAtomic = 0;
 	W_CSSInlineBox *stack[W_CSS_MAX_NESTING];
-	BoxMetrics *metrics = wmalloc(sizeof(BoxMetrics) * in->boxCount);
+	BoxMetrics *metrics = SX_Alloc(sizeof(BoxMetrics) * in->boxCount);
 	double cursor = top;
 	/* the floats: where the lines are in their block formatting context, those met in a line that wait below it */
 	double originX = container->bfcX, originY = container->bfcY;
-	W_CSSBox **waiting = wmalloc(sizeof(W_CSSBox *) * (in->anchorCount + 1));
+	W_CSSBox **waiting = SX_Alloc(sizeof(W_CSSBox *) * (in->anchorCount + 1));
 	int anchor = 0, waitingCount = 0;
 
 	memset(metrics, 0, sizeof(BoxMetrics) * in->boxCount);
@@ -763,7 +763,7 @@ void W_CSSLayoutInline(W_CSSLayout *l, W_CSSBox *container, double top)
 	edgeWidths(in, closing, opening);
 	findBreaks(in, container->style, breaks, 0);
 	if (mayCutWords(container->style)) {
-		cuts = wmalloc(n + 1);
+		cuts = SX_Alloc(n + 1);
 		findBreaks(in, container->style, cuts, 1);
 	}
 	for (int i = 0; i < n; i++)
@@ -854,7 +854,7 @@ void W_CSSLayoutInline(W_CSSLayout *l, W_CSSBox *container, double top)
 			}
 			if (in->lineCount == lineCapacity) {
 				lineCapacity = lineCapacity ? lineCapacity * 2 : 8;
-				in->lines = wrealloc(in->lines, sizeof(W_CSSLine) * lineCapacity);
+				in->lines = SX_Realloc(in->lines, sizeof(W_CSSLine) * lineCapacity);
 			}
 			line = &in->lines[in->lineCount++];
 			memset(line, 0, sizeof(*line));
@@ -880,10 +880,10 @@ void W_CSSLayoutInline(W_CSSLayout *l, W_CSSBox *container, double top)
 								      last->width)))
 			W_CSSPlaceFloat(l, a, originX, originY, width, originY + cursor, 0);
 	}
-	wfree(waiting);
-	wfree(metrics);
-	wfree(breaks);
-	wfree(cuts);
-	wfree(closing);
-	wfree(opening);
+	SX_Free(waiting);
+	SX_Free(metrics);
+	SX_Free(breaks);
+	SX_Free(cuts);
+	SX_Free(closing);
+	SX_Free(opening);
 }
