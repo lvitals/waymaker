@@ -26,11 +26,12 @@ CC = cc
 AR = ar
 CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
 PIC = -fPIC
-# Sextant, the web engine (../libsextant): its private headers until its public API exists
+# Sextant, the web engine (../libsextant): only its public headers
 SEXTANT = ../libsextant
-SEXTANT_INCLUDES = -I$(SEXTANT)/base -I$(SEXTANT)/core -I$(SEXTANT)/graphics
-SEXTANT_HEADERS = $(SEXTANT)/base/webbaseP.h $(SEXTANT)/graphics/graphicsP.h \
-	$(SEXTANT)/core/csscascadeP.h $(SEXTANT)/core/csscolorP.h $(SEXTANT)/core/csscomputeP.h $(SEXTANT)/core/csscounterP.h $(SEXTANT)/core/cssdefinitionsP.h $(SEXTANT)/core/cssfontP.h $(SEXTANT)/core/cssgrammarP.h $(SEXTANT)/core/csslayoutP.h $(SEXTANT)/core/cssmediaP.h $(SEXTANT)/core/cssP.h $(SEXTANT)/core/cssselectorP.h $(SEXTANT)/core/domP.h $(SEXTANT)/core/encodingP.h $(SEXTANT)/core/htmlP.h $(SEXTANT)/core/htmlstyleP.h $(SEXTANT)/core/linebreakP.h $(SEXTANT)/core/urlP.h $(SEXTANT)/core/webplatformP.h $(SEXTANT)/core/xmlparserP.h 
+SEXTANT_INCLUDES = -I$(SEXTANT)/include
+SEXTANT_HEADERS = $(SEXTANT)/include/Sextant/Sextant.h $(SEXTANT)/include/Sextant/SXDOM.h \
+	$(SEXTANT)/include/Sextant/SXStyle.h $(SEXTANT)/include/Sextant/SXLayout.h \
+	$(SEXTANT)/include/Sextant/SXGraphics.h $(SEXTANT)/include/Sextant/SXPlatform.h
 CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -Iinclude -Isrc $(SEXTANT_INCLUDES) $(CPPFLAGS)
 LDFLAGS =
 LIBS = -lm
@@ -259,11 +260,14 @@ check: $(TESTS) check-layers
 # libwings itself (libwings.so) knows nothing of the engines: only the files that join them to
 # it (the platform, the graphics context in pixels, the documents and their view) include
 # Sextant's headers. The engine's own layers are checked in ../libsextant (make check-layers)
-SEXTANT_NAMES = (webbase|graphics|encoding|html|htmlstyle|dom|xmlparser|css[a-z]*|linebreak|url|webplatform)P\.h
+SEXTANT_PRIVATE = (webbase|encoding|html|htmlstyle|dom|xmlparser|css[a-z]*|linebreak|url|graphics|webplatform)P\.h
+SEXTANT_NAMES = Sextant/|$(SEXTANT_PRIVATE)
 
 check-layers:
-	@if grep -n -E '#include *"$(SEXTANT_NAMES)"' $(OBJS:.o=.c) $(PRIVATE_HEADERS); then \
+	@if grep -n -E '#include *[<"]($(SEXTANT_NAMES))' $(OBJS:.o=.c) $(PRIVATE_HEADERS); then \
 		echo "libwings includes the web engine outside the files that join them"; exit 1; fi
+	@if grep -n -E '#include *[<"]$(SEXTANT_PRIVATE)' src/*.c src/*.h tests/*.c tests/*.h examples/*.c; then \
+		echo "libwings includes a private header of the web engine: only its public API (Sextant/*.h)"; exit 1; fi
 
 # --- examples -----------------------------------------------------------
 

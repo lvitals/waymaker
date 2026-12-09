@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "cssselectorP.h"
-#include "webplatformP.h"
+#include <Sextant/SXPlatform.h>
 
 #include "webbaseP.h"
 
@@ -2075,11 +2075,11 @@ static Direction strongDirection(const W_CSSMatchContext *ctx, const char *text,
 	if (!ctx->platform || !ctx->platform->bidiClass)
 		return NoDirection;
 	while (i < length) {
-		W_WebBidiClass cls = ctx->platform->bidiClass(ctx->platform->data, nextCodePoint(text, length, &i));
+		SXBidiClass cls = ctx->platform->bidiClass(ctx->platform->data, nextCodePoint(text, length, &i));
 
-		if (cls == W_WebBidiL)
+		if (cls == SXBidiL)
 			return LeftToRight;
-		if (cls == W_WebBidiR || cls == W_WebBidiAL)
+		if (cls == SXBidiR || cls == SXBidiAL)
 			return RightToLeft;
 	}
 	return NoDirection;

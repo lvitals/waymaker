@@ -288,8 +288,8 @@ program may use them too.
 | `WCompress.h` | CRC-32, Adler-32, deflate and inflate, zlib streams |
 | `WPath.h` | matrices, paths, flattening, strokes, the rasterizer's coverage, clip masks, gradients |
 | `WFontFile.h` | font files (TrueType, OpenType, CFF, Type 1) from disk or memory, glyphs by code, name or CID, outlines and metrics |
-| `WSystemFonts.h` | the installed fonts (`W_FindSystemFont`, `W_FallbackFont`, `W_SystemFamilyForGeneric`): what depends on the machine, so the web engine's core asks its platform instead (`webplatformP.h`, `webportwings.c`) and `make check-layers` keeps it so |
-| `WBidi.h` | the Unicode Bidirectional Algorithm: classes, a paragraph's direction, the visual order of a line; the web engine gets the classes from its platform (`bidiClass` in `webplatformP.h`), not from here |
+| `WSystemFonts.h` | the installed fonts (`W_FindSystemFont`, `W_FallbackFont`, `W_SystemFamilyForGeneric`): what depends on the machine, so the web engine's core asks its platform instead (`SXPlatform.h`, `webportwings.c`) and `make check-layers` keeps it so |
+| `WBidi.h` | the Unicode Bidirectional Algorithm: classes, a paragraph's direction, the visual order of a line; the web engine gets the classes from its platform (`bidiClass` in `SXPlatform.h`), not from here |
 | `WXML.h` | the small XML reader and writer (SVG, menus, small files of known shape) |
 | `WCrypto.h` | hashes and ciphers; today MD5 |
 

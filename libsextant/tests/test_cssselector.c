@@ -658,7 +658,7 @@ static void testNamespacesAndNesting(void)
 	W_DomNode *d = parse("<div id=h><svg id=s><g id=g></g></svg></div>");
 	W_CSSSelectorList *parent;
 	W_CSSNamespacePrefix prefixes[] = { { "svg", W_DOM_SVG_NAMESPACE }, { "h", W_DOM_HTML_NAMESPACE } };
-	W_CSSSelectorOptions o = { NULL, prefixes, 2, NULL, 0 };
+	W_CSSSelectorOptions o = { NULL, prefixes, 2, NULL, 0, 0 };
 	W_CSSSelectorList *list;
 	char *text;
 
@@ -676,7 +676,7 @@ static void testNamespacesAndNesting(void)
 
 	/* nesting: "&" is the parent rule's selectors; a selector without it is relative to them */
 	parent = W_ParseCSSSelectorText("div", NULL);
-	o = (W_CSSSelectorOptions){ NULL, NULL, 0, parent, 1 };
+	o = (W_CSSSelectorOptions){ NULL, NULL, 0, parent, 1, 0 };
 	CHECK_STR(query(d, "> svg", &o, NULL), "s");
 	CHECK_STR(query(d, "g", &o, NULL), "g");
 	CHECK_STR(query(d, "svg &", &o, NULL), "");

@@ -10,10 +10,11 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "test.h"
-#include "csslayoutP.h"
 #include "docfontP.h"
+#include "webportP.h"
 #include "rasterdeviceP.h"
-#include "htmlP.h"
+
+#include <Sextant/Sextant.h>
 
 #include <WINGs/WUtil.h>
 
@@ -34,7 +35,7 @@ static double advance;		/* of every glyph, px at 16px */
 static double ascent, descent;	/* ems */
 
 /* the machine of these tests: one font installed, every family it */
-static SX_Font *onlyFont(void *data, const char *family, int style, int *isMono)
+static SXFont *onlyFont(void *data, const char *family, int style, int *isMono)
 {
 	(void)data;
 	(void)family;
@@ -51,9 +52,9 @@ static const char *onlyFamily(void *data, int isMono)
 }
 
 typedef struct {
-	W_DomNode *document;
-	W_CSSCascade *cascade;
-	W_CSSLayout *layout;
+	SXNode *document;
+	SXCascade *cascade;
+	SXLayout *layout;
 } Page;
 
 /* the images the pages load, by absolute URL (base http://t/): a red PNG 4 by 2 px, a blue one 2 by 2 */
@@ -98,16 +99,16 @@ static unsigned char *testLoad(void *data, const char *url, size_t *size)
 static int testImageSize(void *data, const unsigned char *bytes, size_t size, double *width, double *height,
 			 double *ratio)
 {
-	const W_WebPlatform *wings = W_WingsWebPlatform();
+	const SXPlatform *wings = W_WingsWebPlatform();
 
 	(void)data;
 	return wings->imageSize(wings->data, bytes, size, width, height, ratio);
 }
 
-static const W_WebPlatform testPlatform = { .findFont = onlyFont, .genericFamily = onlyFamily, .load = testLoad,
+static const SXPlatform testPlatform = { .findFont = onlyFont, .genericFamily = onlyFamily, .load = testLoad,
 					    .imageSize = testImageSize };
 
-static const W_WebPlatform *platform = &testPlatform;	/* the layout's */
+static const SXPlatform *platform = &testPlatform;	/* the layout's */
 static const char *prefers;	/* prefers-color-scheme: NULL unknown */
 
 static const char *feature(void *data, const char *name)
@@ -119,73 +120,64 @@ static const char *feature(void *data, const char *name)
 static Page *open(const char *html)
 {
 	Page *page = wmalloc(sizeof(Page));
-	W_CSSCascadeOptions options;
-	W_CSSLayoutOptions layout;
+	SXCascadeOptions options;
+	SXLayoutOptions layout;
 
 	memset(&options, 0, sizeof(options));
 	options.media.type = "screen";
 	options.media.width = VIEWPORT_WIDTH;
 	options.media.height = VIEWPORT_HEIGHT;
 	options.media.feature = feature;
-	page->document = W_ParseHTML(html, strlen(html), 1);
-	page->cascade = W_NewCSSCascade(&options);
-	W_CSSCascadeAddHTMLStyle(page->cascade, page->document);
-	W_CSSCascadeAddDocument(page->cascade, page->document, NULL);
+	page->document = SXParseHTML(html, strlen(html), 1);
+	page->cascade = SXNewCascade(&options);
+	SXCascadeAddHTMLStyle(page->cascade, page->document);
+	SXCascadeAddDocumentStyle(page->cascade, page->document, NULL);
 	memset(&layout, 0, sizeof(layout));
 	layout.viewportWidth = VIEWPORT_WIDTH;
 	layout.viewportHeight = VIEWPORT_HEIGHT;
 	layout.platform = platform;
 	layout.base = "http://t/";
-	page->layout = W_CSSLayoutDocument(page->cascade, page->document, &layout);
+	page->layout = SXLayoutDocument(page->cascade, page->document, &layout);
 	return page;
 }
 
 static void closePage(Page *page)
 {
-	W_FreeCSSLayout(page->layout);
-	W_FreeCSSCascade(page->cascade);
-	W_FreeDomNode(page->document);
+	SXFreeLayout(page->layout);
+	SXFreeCascade(page->cascade);
+	SXFreeNode(page->document);
 	wfree(page);
 }
 
-static const W_DomNode *byId(const W_DomNode *node, const char *id)
+static const SXNode *byId(const SXNode *document, const char *id)
 {
-	for (const W_DomNode *n = node; n; n = n->next) {
-		const char *value = n->type == W_DomElement ? W_DomAttributeValue(n, "id") : NULL;
-		const W_DomNode *found;
-
-		if (value && strcmp(value, id) == 0)
-			return n;
-		if ((found = byId(n->first, id)) != NULL)
-			return found;
-	}
-	return NULL;
+	return SXGetElementById(document, id);
 }
 
-static W_CSSRect boxOf(Page *page, const char *id)
+static SXRect boxOf(Page *page, const char *id)
 {
-	W_CSSRect r = { -1, -1, -1, -1 };
-	const W_DomNode *e = byId(page->document, id);
+	SXRect r = { -1, -1, -1, -1 };
+	const SXNode *e = byId(page->document, id);
 
-	if (e == NULL || !W_CSSLayoutBorderBox(page->layout, e, &r))
+	if (e == NULL || !SXLayoutBorderBox(page->layout, e, &r))
 		fprintf(stderr, "  no box for #%s\n", id);
 	return r;
 }
 
 static int linesOf(Page *page, const char *id)
 {
-	const W_DomNode *e = byId(page->document, id);
+	const SXNode *e = byId(page->document, id);
 
-	return e ? W_CSSLayoutLineCount(page->layout, e) : -1;
+	return e ? SXLayoutLineCount(page->layout, e) : -1;
 }
 
-static W_CSSRect lineOf(Page *page, const char *id, int line)
+static SXRect lineOf(Page *page, const char *id, int line)
 {
-	W_CSSRect r = { -1, -1, -1, -1 };
-	const W_DomNode *e = byId(page->document, id);
+	SXRect r = { -1, -1, -1, -1 };
+	const SXNode *e = byId(page->document, id);
 
 	if (e)
-		W_CSSLayoutLine(page->layout, e, line, &r);
+		SXLayoutLine(page->layout, e, line, &r);
 	return r;
 }
 
@@ -209,7 +201,7 @@ static void testBlockWidths(void)
 			  "<div id=d style='width:50%; box-sizing:border-box; padding:0 10px; height:1px'></div>"
 			  "<div id=e style='max-width:200px; min-width:300px; height:1px'></div>"
 			  "<div id=f style='width:1000px; margin:0 auto; height:1px'></div>");
-	W_CSSRect r;
+	SXRect r;
 
 	r = boxOf(page, "a");
 	CHECK_NEAR(r.x, 350);
@@ -240,8 +232,8 @@ static void testMarginCollapsing(void)
 			  "<div id=f style='margin-top:-5px; height:1px'></div>"
 			  "<div id=g style='padding-top:1px; margin-top:0'><div id=h style='margin-top:7px; height:1px'>"
 			  "</div></div>");
-	W_CSSRect a = boxOf(page, "a"), b = boxOf(page, "b"), c = boxOf(page, "c"), d = boxOf(page, "d");
-	W_CSSRect f = boxOf(page, "f"), g = boxOf(page, "g"), h = boxOf(page, "h");
+	SXRect a = boxOf(page, "a"), b = boxOf(page, "b"), c = boxOf(page, "c"), d = boxOf(page, "d");
+	SXRect f = boxOf(page, "f"), g = boxOf(page, "g"), h = boxOf(page, "h");
 
 	/* the root's margins do not collapse with the body's: the body's first child's 20px top margin goes above the body */
 	CHECK_NEAR(a.y, 20);
@@ -259,7 +251,7 @@ static void testLines(void)
 {
 	char html[2048];
 	Page *page;
-	W_CSSRect r;
+	SXRect r;
 	double width = advance * 7;
 
 	snprintf(html, sizeof(html),
@@ -303,7 +295,7 @@ static void testInlineBoxes(void)
 {
 	char html[2048];
 	Page *page;
-	W_CSSRect r;
+	SXRect r;
 
 	snprintf(html, sizeof(html),
 		 "<body style='margin:0'>"
@@ -336,11 +328,11 @@ static void testDisplay(void)
 			  "<div id=b style='display:contents'><p id=c style='margin:0'>x</p></div>"
 			  "<p id=d style='margin:0'></p><style>p::before { content: 'ab' } #d::after { content: 'c' }</style>"
 			  "<svg><text>not text of the page</text></svg>");
-	W_CSSRect r;
+	SXRect r;
 
-	CHECK(!W_CSSLayoutBorderBox(page->layout, byId(page->document, "a"), &r));
-	CHECK(!W_CSSLayoutBorderBox(page->layout, byId(page->document, "b"), &r));
-	CHECK(W_CSSLayoutBorderBox(page->layout, byId(page->document, "c"), &r));
+	CHECK(!SXLayoutBorderBox(page->layout, byId(page->document, "a"), &r));
+	CHECK(!SXLayoutBorderBox(page->layout, byId(page->document, "b"), &r));
+	CHECK(SXLayoutBorderBox(page->layout, byId(page->document, "c"), &r));
 	CHECK_INT(linesOf(page, "d"), 1);
 	r = lineOf(page, "d", 0);
 	CHECK_NEAR(r.width, advance * 3);	/* ::before and ::after */
@@ -364,7 +356,7 @@ static void testPaint(void)
 	}
 	W_InitRasterDevice(&raster, image, 1);
 	/* CSS px as points: one each */
-	W_CSSPaintLayout(page->layout, &raster.device, SX_IdentityMatrix);
+	SXPaintLayout(page->layout, &raster.device, SXIdentityMatrix);
 	CHECK(W_FinishRasterDevice(&raster));
 	{
 		unsigned char *px = image->data;
@@ -392,26 +384,26 @@ static void testPaint(void)
 }
 
 /* an outside marker's text, "" when there is none */
-static const char *markerOf(Page *page, const char *id, W_CSSRect *rect)
+static const char *markerOf(Page *page, const char *id, SXRect *rect)
 {
 	static char text[256];
-	W_CSSRect r;
-	const W_DomNode *e = byId(page->document, id);
+	SXRect r;
+	const SXNode *e = byId(page->document, id);
+	char *marker = e ? SXLayoutMarker(page->layout, e, rect ? rect : &r) : NULL;
 
-	text[0] = 0;
-	if (e == NULL || !W_CSSLayoutMarker(page->layout, e, rect ? rect : &r, text, sizeof(text)))
-		text[0] = 0;
+	snprintf(text, sizeof(text), "%s", marker ? marker : "");
+	free(marker);
 	return text;
 }
 
 static const char *lineText(Page *page, const char *id, int line)
 {
 	static char text[256];
-	const W_DomNode *e = byId(page->document, id);
+	const SXNode *e = byId(page->document, id);
+	char *chars = e ? SXLayoutLineText(page->layout, e, line) : NULL;
 
-	text[0] = 0;
-	if (e == NULL || !W_CSSLayoutLineText(page->layout, e, line, text, sizeof(text)))
-		strcpy(text, "(no line)");
+	snprintf(text, sizeof(text), "%s", chars ? chars : "(no line)");
+	free(chars);
 	return text;
 }
 
@@ -427,7 +419,7 @@ static void testLists(void)
 			  "<ul style=\"list-style-type: '-> '\"><li id=string>x</ul>"
 			  "<ul style='direction: rtl'><li id=rtl>x</ul>"
 			  "<details><summary id=summary>more</summary></details>");
-	W_CSSRect m, li, line;
+	SXRect m, li, line;
 
 	CHECK_STR(markerOf(page, "a", &m), "1. ");
 	li = boxOf(page, "a");
@@ -518,7 +510,7 @@ static void pixelOf(Page *page, int x, int y, int rgb[3])
 	if (image == NULL)
 		return;
 	W_InitRasterDevice(&raster, image, 1);
-	W_CSSPaintLayout(page->layout, &raster.device, SX_IdentityMatrix);
+	SXPaintLayout(page->layout, &raster.device, SXIdentityMatrix);
 	if (W_FinishRasterDevice(&raster)) {
 		int channels = image->format == RRGBAFormat ? 4 : 3;
 
@@ -550,7 +542,7 @@ static void testPositioning(void)
 			  "<div id=icb style='margin:30px'><div id=i style='position:absolute; top:0; left:0'>x</div>"
 			  "<p id=ip style='margin:0'>ab<span id=is style='position:absolute'>c</span>d</p></div>"
 			  "<div id=far style='position:absolute; top:5000px; height:10px'></div>");
-	W_CSSRect r;
+	SXRect r;
 	double width, height;
 
 	r = boxOf(page, "a");
@@ -602,7 +594,7 @@ static void testPositioning(void)
 	CHECK_NEAR(r.x, lineOf(page, "ip", 0).x + 2 * advance);
 	CHECK_NEAR(r.y, lineOf(page, "ip", 0).y);
 	CHECK_STR(lineText(page, "ip", 0), "abd");
-	W_CSSLayoutSize(page->layout, &width, &height);
+	SXLayoutSize(page->layout, &width, &height);
 	CHECK(height >= 5010);
 	closePage(page);
 
@@ -663,7 +655,7 @@ static void testFloats(void)
 			  "<div id=bfc style='overflow:hidden; height:5px'></div>"
 			  "<div id=c style='clear:left; height:1px'></div>"
 			  "<div id=c2 style='clear:both; height:1px'></div></div>");
-	W_CSSRect r;
+	SXRect r;
 
 	/* side by side as high as they go; a right one on the right; one that does not fit lower down */
 	CHECK_NEAR(boxOf(page, "f1").x, 0);
@@ -732,7 +724,7 @@ static void testTables(void)
 	/* cells at no padding and no spacing: each column as wide as it asks */
 	const char *plain = "style='border-spacing:0'";
 	Page *page;
-	W_CSSRect r, a, b;
+	SXRect r, a, b;
 	double line;
 	char html[2048];
 
@@ -915,7 +907,7 @@ static void testHostileTables(void)
 		d += sprintf(d, "<table><tr><td>");
 	strcpy(d, "deep");
 	page = open(doc);
-	W_CSSLayoutSize(page->layout, &width, &height);
+	SXLayoutSize(page->layout, &width, &height);
 	CHECK(height >= ROWS);
 	{
 		int rgb[3];
@@ -939,7 +931,7 @@ static void testHostile(void)
 		s += sprintf(s, i % 2 ? "<span>" : "<div>");
 	strcpy(s, "deep");
 	page = open(html);
-	W_CSSLayoutSize(page->layout, &width, &height);
+	SXLayoutSize(page->layout, &width, &height);
 	CHECK(height >= VIEWPORT_HEIGHT);
 	closePage(page);
 
@@ -948,7 +940,7 @@ static void testHostile(void)
 	for (int i = 0; i < WORDS && (size_t)(s - html) + 8 < size; i++)
 		s += sprintf(s, "word ");
 	page = open(html);
-	W_CSSLayoutSize(page->layout, &width, &height);
+	SXLayoutSize(page->layout, &width, &height);
 	CHECK(height > VIEWPORT_HEIGHT);
 	closePage(page);
 
@@ -964,7 +956,7 @@ static void testHostile(void)
 			d += sprintf(d, "<ol reversed><li>");
 		strcpy(d, "x");
 		page = open(doc);
-		W_CSSLayoutSize(page->layout, &width, &height);
+		SXLayoutSize(page->layout, &width, &height);
 		CHECK(height >= VIEWPORT_HEIGHT);
 		closePage(page);
 
@@ -976,7 +968,7 @@ static void testHostile(void)
 			d += sprintf(d, i % 3 ? "<b style='position:absolute; left:1px'>" : "<b style='position:relative'>");
 		strcpy(d, "x");
 		page = open(doc);
-		W_CSSLayoutSize(page->layout, &width, &height);
+		SXLayoutSize(page->layout, &width, &height);
 		CHECK(height >= SIBLINGS);
 		{
 			int rgb[3];
@@ -994,7 +986,7 @@ static void testHostile(void)
 			d += sprintf(d, "w <b style='float:left; width:1px; height:1px'></b>");
 		strcpy(d, "x");
 		page = open(doc);
-		W_CSSLayoutSize(page->layout, &width, &height);
+		SXLayoutSize(page->layout, &width, &height);
 		CHECK(height >= SIBLINGS / 50);
 		closePage(page);
 		wfree(doc);
@@ -1004,7 +996,7 @@ static void testHostile(void)
 
 #define CHECK_SIZE(page, id, w, h) \
 	do { \
-		W_CSSRect r_ = boxOf(page, id); \
+		SXRect r_ = boxOf(page, id); \
 		CHECK_NEAR(r_.width, w); \
 		CHECK_NEAR(r_.height, h); \
 	} while (0)
@@ -1210,9 +1202,9 @@ static void testGradients(void)
 }
 
 /* the pages of a document cut at a height: their count, each one's top and bottom in tops and bottoms */
-static int pagesOf(Page *page, double height, W_CSSPage **pages)
+static int pagesOf(Page *page, double height, SXPage **pages)
 {
-	return W_CSSPaginate(page->layout, height, pages);
+	return SXPaginate(page->layout, height, pages);
 }
 
 #define CHECK_PAGE(pages, i, t, b) \
@@ -1226,7 +1218,7 @@ static int pagesOf(Page *page, double height, W_CSSPage **pages)
 /* pagination (Fragmentation 3, 4; Paged Media 3) */
 static void testPagination(void)
 {
-	W_CSSPage *pages;
+	SXPage *pages;
 	Page *page;
 	int n;
 
@@ -1238,8 +1230,8 @@ static void testPagination(void)
 		CHECK_PAGE(pages, 0, 0, 80);
 		CHECK_PAGE(pages, 1, 90, 170);
 		CHECK_PAGE(pages, 2, 170, 210);
-		CHECK_INT(pages[0].pseudos, W_CSSPageFirst | W_CSSPageRight);
-		CHECK_INT(pages[1].pseudos, W_CSSPageLeft);
+		CHECK_INT(pages[0].pseudos, SXPageFirst | SXPageRight);
+		CHECK_INT(pages[1].pseudos, SXPageLeft);
 	}
 	wfree(pages);
 	closePage(page);
@@ -1261,9 +1253,9 @@ static void testPagination(void)
 	n = pagesOf(page, 100, &pages);
 	CHECK_INT(n, 4);
 	if (n == 4) {
-		CHECK_INT(pages[1].pseudos, W_CSSPageLeft | W_CSSPageBlank);
+		CHECK_INT(pages[1].pseudos, SXPageLeft | SXPageBlank);
 		CHECK_PAGE(pages, 2, 40, 80);
-		CHECK_INT(pages[2].pseudos, W_CSSPageRight);
+		CHECK_INT(pages[2].pseudos, SXPageRight);
 		CHECK_PAGE(pages, 3, 80, 120);
 	}
 	wfree(pages);
@@ -1325,7 +1317,7 @@ static void testPagination(void)
 
 		memset(image->data, 255, 50 * 100 * 3);
 		W_InitRasterDevice(&raster, image, 1);
-		W_CSSPaintPage(page->layout, &pages[1], &raster.device, SX_IdentityMatrix);
+		SXPaintPage(page->layout, &pages[1], &raster.device, SXIdentityMatrix);
 		CHECK(W_FinishRasterDevice(&raster));
 		CHECK_INT(image->data[(5 * 50 + 5) * 3 + 1], 255);
 		CHECK_INT(image->data[(5 * 50 + 5) * 3 + 0], 0);
@@ -1343,30 +1335,30 @@ static void testPageBox(void)
 	Page *page = open("<style>@page { size: A5 landscape; margin: 1in 10% } @page :first { size: 300px }"
 			  " @page wide { size: letter } @page :left { margin-left: 5% } @page x { size: 9px nonsense }"
 			  "</style>");
-	W_CSSPageBox box;
+	SXPageBox box;
 
-	W_CSSPageGeometry(page->cascade, NULL, NULL, W_CSSPageRight, 500, 600, &box);
+	SXPageGeometry(page->cascade, NULL, NULL, SXPageRight, 500, 600, &box);
 	CHECK_NEAR(box.width, 210 * 96 / 25.4);
 	CHECK_NEAR(box.height, 148 * 96 / 25.4);
-	CHECK_NEAR(box.margin[W_CSSTop], 96);
-	CHECK_NEAR(box.margin[W_CSSLeft], box.width / 10);
-	W_CSSPageGeometry(page->cascade, NULL, NULL, W_CSSPageFirst | W_CSSPageLeft, 500, 600, &box);
+	CHECK_NEAR(box.margin[SXTop], 96);
+	CHECK_NEAR(box.margin[SXLeft], box.width / 10);
+	SXPageGeometry(page->cascade, NULL, NULL, SXPageFirst | SXPageLeft, 500, 600, &box);
 	CHECK_NEAR(box.width, 300);
 	CHECK_NEAR(box.height, 300);
-	CHECK_NEAR(box.margin[W_CSSLeft], 15);
-	W_CSSPageGeometry(page->cascade, NULL, "wide", W_CSSPageRight, 500, 600, &box);
+	CHECK_NEAR(box.margin[SXLeft], 15);
+	SXPageGeometry(page->cascade, NULL, "wide", SXPageRight, 500, 600, &box);
 	CHECK_NEAR(box.width, 8.5 * 96);
 	CHECK_NEAR(box.height, 11 * 96);
 	/* an invalid size declaration dropped: the other rule's */
-	W_CSSPageGeometry(page->cascade, NULL, "x", W_CSSPageRight, 500, 600, &box);
+	SXPageGeometry(page->cascade, NULL, "x", SXPageRight, 500, 600, &box);
 	CHECK_NEAR(box.width, 210 * 96 / 25.4);
 	closePage(page);
 	/* none: the caller's */
 	page = open("<p>");
-	W_CSSPageGeometry(page->cascade, NULL, NULL, W_CSSPageRight, 500, 600, &box);
+	SXPageGeometry(page->cascade, NULL, NULL, SXPageRight, 500, 600, &box);
 	CHECK_NEAR(box.width, 500);
 	CHECK_NEAR(box.height, 600);
-	CHECK_NEAR(box.margin[W_CSSTop], 0);
+	CHECK_NEAR(box.margin[SXTop], 0);
 	closePage(page);
 }
 
@@ -1376,12 +1368,12 @@ static void testPageBox(void)
 #define TEST_FAMILY "Waymaker Mono"
 
 typedef struct {
-	int asked, fallbacks;	/* the families asked for, the fallbacks */
+	int asked, fallbacks;	/* the families asked for, the fallbacks asked for 'a' */
 	char last[64];		/* the last family asked for */
 } TestInstalled;
 
 /* a system with one family installed */
-static SX_Font *testFindFont(void *data, const char *family, int style, int *isMono)
+static SXFont *testFindFont(void *data, const char *family, int style, int *isMono)
 {
 	TestInstalled *t = data;
 
@@ -1392,13 +1384,12 @@ static SX_Font *testFindFont(void *data, const char *family, int style, int *isM
 	return strcasecmp(family, TEST_FAMILY) == 0 ? W_DocFontHandle(mono) : NULL;
 }
 
-static SX_Font *testFallbackFont(void *data, unsigned codepoint, int isMono, unsigned *glyph)
+static SXFont *testFallbackFont(void *data, unsigned codepoint, int isMono, unsigned *glyph)
 {
 	TestInstalled *t = data;
 
-	(void)codepoint;
 	(void)isMono;
-	t->fallbacks++;
+	t->fallbacks += codepoint == 'a';
 	*glyph = 0;
 	return NULL;
 }
@@ -1409,40 +1400,64 @@ static const char *testGenericFamily(void *data, int isMono)
 	return isMono ? TEST_FAMILY : NULL;
 }
 
-/* the font that sets 'a' in the body of a document styled by css (the platform's: it outlives the fonts) */
-static SX_Font *fontOf(const char *css, const W_WebPlatform *platform, unsigned *glyph)
+/* a device that keeps the font and glyph of the first glyph painted */
+typedef struct {
+	SXDevice device;	/* first */
+	SXFont *font;
+	unsigned glyph;
+} FirstGlyph;
+
+static void keepFirstGlyph(SXDevice *d, SXFont *font, unsigned glyph, SXMatrix glyphToPage, const SXPaint *paint,
+			   const char *text)
+{
+	FirstGlyph *first = (FirstGlyph *)d;
+
+	(void)glyphToPage;
+	(void)paint;
+	(void)text;
+	if (first->font == NULL) {
+		first->font = font;
+		first->glyph = glyph;
+	}
+}
+
+static const SXDeviceOps firstGlyphOps = { .fillGlyph = keepFirstGlyph };
+
+/* the font that sets 'a' in the body of a document styled by css, laid out on a platform and painted; NULL when
+ * none is drawn (the platform's: it outlives the layout) */
+static SXFont *fontOf(const char *css, const SXPlatform *on, unsigned *glyph)
 {
 	char html[256];
 	Page *page;
-	const W_DomNode *body;
-	W_CSSStyle *style;
-	W_CSSFonts *fonts = W_NewCSSFonts(platform);
-	SX_Font *font;
+	FirstGlyph first;
 
-	snprintf(html, sizeof(html), "<style>body { %s }</style><body id=b>a", css);
+	/* black: the initial color, CanvasText, is a system color, which these platforms have none of */
+	snprintf(html, sizeof(html), "<style>body { color: black; %s }</style><body>a", css);
+	platform = on;
 	page = open(html);
-	body = byId(page->document, "b");
-	style = W_CSSComputeStyle(page->cascade, body, NULL, W_CSSNoPseudoElement);
-	font = W_CSSFontFor(fonts, style, 'a', glyph);
-	W_FreeCSSStyle(style);
-	W_FreeCSSFonts(fonts);
+	platform = &testPlatform;
+	memset(&first, 0, sizeof(first));
+	first.device.ops = &firstGlyphOps;
+	first.device.pageToDevice = SXIdentityMatrix;
+	SXPaintLayout(page->layout, &first.device, SXIdentityMatrix);
 	closePage(page);
-	return font;
+	*glyph = first.glyph;
+	return first.font;
 }
 
 static void testPlatformFonts(void)
 {
 	TestInstalled installed;
-	W_WebPlatform platform = { .findFont = testFindFont, .fallbackFont = testFallbackFont,
+	SXPlatform platform = { .findFont = testFindFont, .fallbackFont = testFallbackFont,
 				   .genericFamily = testGenericFamily, .data = &installed };
 	unsigned glyph = 0;
-	SX_Font *font;
+	SXFont *font;
 
 	/* a family by its name, any case */
 	memset(&installed, 0, sizeof(installed));
 	font = fontOf("font-family: 'waymaker mono'", &platform, &glyph);
 	CHECK(font == W_DocFontHandle(mono));
-	CHECK(glyph == SX_FontGlyphIndex(W_DocFontHandle(mono), 'a') && glyph != 0);
+	CHECK(glyph == SXFontGlyphIndex(W_DocFontHandle(mono), 'a') && glyph != 0);
 	/* the first installed of a list; a generic family the platform's own */
 	memset(&installed, 0, sizeof(installed));
 	font = fontOf("font-family: Nowhere, monospace", &platform, &glyph);
@@ -1457,11 +1472,12 @@ static void testPlatformFonts(void)
 	/* no platform: no font, nothing asked of the machine the tests run on */
 	CHECK(fontOf("font-family: monospace", NULL, &glyph) == NULL);
 }
+
 /* the system colors of a theme with only Canvas: dark blue */
-static int themeColor(void *data, W_CSSSystemColor which, double rgba[4])
+static int themeColor(void *data, SXSystemColor which, double rgba[4])
 {
 	(void)data;
-	if (which != W_CSSCanvas)
+	if (which != SXSystemCanvas)
 		return 0;
 	rgba[0] = rgba[1] = 0;
 	rgba[2] = 0.5;
@@ -1475,16 +1491,13 @@ static long colorOf(const char *css)
 {
 	char html[256];
 	Page *page;
-	W_CSSStyle *style;
 	double rgba[4];
 	long rgb = -1;
 
 	snprintf(html, sizeof(html), "<style>#e { %s }</style><body><p id=e>a", css);
 	page = open(html);
-	style = W_CSSComputeStyle(page->cascade, byId(page->document, "e"), NULL, W_CSSNoPseudoElement);
-	if (W_CSSLayoutColor(page->layout, style, W_CSSP_Color, rgba))
+	if (SXLayoutColor(page->layout, byId(page->document, "e"), "color", rgba))
 		rgb = lround(rgba[0] * 255) << 16 | lround(rgba[1] * 255) << 8 | lround(rgba[2] * 255);
-	W_FreeCSSStyle(style);
 	closePage(page);
 	return rgb;
 }
@@ -1492,7 +1505,7 @@ static long colorOf(const char *css)
 /* light-dark() by the used color scheme (Color Adjust 1, 2.2), system colors by the platform */
 static void testColorScheme(void)
 {
-	W_WebPlatform themed = testPlatform;
+	SXPlatform themed = testPlatform;
 
 	CHECK(colorOf("color: light-dark(red, blue)") == 0xff0000);	/* normal: light */
 	CHECK(colorOf("color-scheme: dark; color: light-dark(red, blue)") == 0x0000ff);

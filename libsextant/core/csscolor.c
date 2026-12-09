@@ -119,24 +119,24 @@ static int compareNamed(const void *key, const void *entry)
 /* the system colors (6.2), then the deprecated ones (appendix A) with what each stands for */
 static const struct {
 	char name[24];
-	unsigned char means;	/* W_CSSSystemColor */
+	unsigned char means;	/* SXSystemColor */
 } systemColors[] = {
-	{ "AccentColor", W_CSSAccentColor }, { "AccentColorText", W_CSSAccentColorText },
-	{ "ActiveText", W_CSSActiveText }, { "ButtonBorder", W_CSSButtonBorder }, { "ButtonFace", W_CSSButtonFace },
-	{ "ButtonText", W_CSSButtonText }, { "Canvas", W_CSSCanvas }, { "CanvasText", W_CSSCanvasText },
-	{ "Field", W_CSSField }, { "FieldText", W_CSSFieldText }, { "GrayText", W_CSSGrayText },
-	{ "Highlight", W_CSSHighlight }, { "HighlightText", W_CSSHighlightText }, { "LinkText", W_CSSLinkText },
-	{ "Mark", W_CSSMark }, { "MarkText", W_CSSMarkText }, { "SelectedItem", W_CSSSelectedItem },
-	{ "SelectedItemText", W_CSSSelectedItemText }, { "VisitedText", W_CSSVisitedText },
-	{ "ActiveBorder", W_CSSButtonBorder }, { "ActiveCaption", W_CSSCanvas }, { "AppWorkspace", W_CSSCanvas },
-	{ "Background", W_CSSCanvas }, { "ButtonHighlight", W_CSSButtonFace }, { "ButtonShadow", W_CSSButtonFace },
-	{ "CaptionText", W_CSSCanvasText }, { "InactiveBorder", W_CSSButtonBorder },
-	{ "InactiveCaption", W_CSSCanvas }, { "InactiveCaptionText", W_CSSGrayText },
-	{ "InfoBackground", W_CSSCanvas }, { "InfoText", W_CSSCanvasText }, { "Menu", W_CSSCanvas },
-	{ "MenuText", W_CSSCanvasText }, { "Scrollbar", W_CSSCanvas }, { "ThreeDDarkShadow", W_CSSButtonBorder },
-	{ "ThreeDFace", W_CSSButtonFace }, { "ThreeDHighlight", W_CSSButtonBorder },
-	{ "ThreeDLightShadow", W_CSSButtonBorder }, { "ThreeDShadow", W_CSSButtonBorder },
-	{ "Window", W_CSSCanvas }, { "WindowFrame", W_CSSButtonBorder }, { "WindowText", W_CSSCanvasText },
+	{ "AccentColor", SXSystemAccentColor }, { "AccentColorText", SXSystemAccentColorText },
+	{ "ActiveText", SXSystemActiveText }, { "ButtonBorder", SXSystemButtonBorder }, { "ButtonFace", SXSystemButtonFace },
+	{ "ButtonText", SXSystemButtonText }, { "Canvas", SXSystemCanvas }, { "CanvasText", SXSystemCanvasText },
+	{ "Field", SXSystemField }, { "FieldText", SXSystemFieldText }, { "GrayText", SXSystemGrayText },
+	{ "Highlight", SXSystemHighlight }, { "HighlightText", SXSystemHighlightText }, { "LinkText", SXSystemLinkText },
+	{ "Mark", SXSystemMark }, { "MarkText", SXSystemMarkText }, { "SelectedItem", SXSystemSelectedItem },
+	{ "SelectedItemText", SXSystemSelectedItemText }, { "VisitedText", SXSystemVisitedText },
+	{ "ActiveBorder", SXSystemButtonBorder }, { "ActiveCaption", SXSystemCanvas }, { "AppWorkspace", SXSystemCanvas },
+	{ "Background", SXSystemCanvas }, { "ButtonHighlight", SXSystemButtonFace }, { "ButtonShadow", SXSystemButtonFace },
+	{ "CaptionText", SXSystemCanvasText }, { "InactiveBorder", SXSystemButtonBorder },
+	{ "InactiveCaption", SXSystemCanvas }, { "InactiveCaptionText", SXSystemGrayText },
+	{ "InfoBackground", SXSystemCanvas }, { "InfoText", SXSystemCanvasText }, { "Menu", SXSystemCanvas },
+	{ "MenuText", SXSystemCanvasText }, { "Scrollbar", SXSystemCanvas }, { "ThreeDDarkShadow", SXSystemButtonBorder },
+	{ "ThreeDFace", SXSystemButtonFace }, { "ThreeDHighlight", SXSystemButtonBorder },
+	{ "ThreeDLightShadow", SXSystemButtonBorder }, { "ThreeDShadow", SXSystemButtonBorder },
+	{ "Window", SXSystemCanvas }, { "WindowFrame", SXSystemButtonBorder }, { "WindowText", SXSystemCanvasText },
 };
 
 #define SYSTEM_COLOR_NAMES ((int)(sizeof(systemColors) / sizeof(systemColors[0])))
@@ -146,9 +146,9 @@ static const char spaceNames[W_CSSSpaceCount][16] = {
 	"srgb", "srgb-linear", "display-p3", "a98-rgb", "prophoto-rgb", "rec2020", "xyz-d50", "xyz-d65",
 };
 
-W_CSSSystemColor W_CSSSystemColorOf(const W_CSSColor *color)
+SXSystemColor W_CSSSystemColorOf(const W_CSSColor *color)
 {
-	return (W_CSSSystemColor)systemColors[color->system].means;
+	return (SXSystemColor)systemColors[color->system].means;
 }
 
 const char *W_CSSSystemColorName(int system)

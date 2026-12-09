@@ -150,9 +150,9 @@ static int readStops(const W_CSSLayout *l, const W_CSSStyle *style, const W_CSSV
 	return n;
 }
 
-static SX_Color colorOf(const double rgba[4])
+static SXColor colorOf(const double rgba[4])
 {
-	SX_Color c = { (float)rgba[0], (float)rgba[1], (float)rgba[2], (float)rgba[3] };
+	SXColor c = { (float)rgba[0], (float)rgba[1], (float)rgba[2], (float)rgba[3] };
 
 	return c;
 }
@@ -175,7 +175,7 @@ static void colorAt(const Stop *s, int n, double position, double rgba[4])
 	}
 }
 
-static void addStop(SX_Gradient *g, double offset, const double rgba[4])
+static void addStop(SXGradient *g, double offset, const double rgba[4])
 {
 	if (g->stopCount < SX_GRADIENT_STOPS_MAX) {
 		g->stops[g->stopCount].offset = fmin(1, fmax(0, offset));
@@ -189,7 +189,7 @@ static void addStop(SX_Gradient *g, double offset, const double rgba[4])
  * period, those past the period wrapped round to its start, for a ray
  * that cannot start elsewhere
  */
-static void rotateStops(const Stop *s, int n, double period, SX_Gradient *g)
+static void rotateStops(const Stop *s, int n, double period, SXGradient *g)
 {
 	double shift = floor(s[0].position / period) * period, rgba[4];
 	Stop moved[SX_GRADIENT_STOPS_MAX];
@@ -210,7 +210,7 @@ static void rotateStops(const Stop *s, int n, double period, SX_Gradient *g)
 }
 
 /* the stops between first and last on the line, as offsets 0 to 1 */
-static void lineStops(const Stop *s, int n, SX_Gradient *g)
+static void lineStops(const Stop *s, int n, SXGradient *g)
 {
 	double first = s[0].position, span = s[n - 1].position - first;
 
@@ -335,7 +335,7 @@ static void centerOf(const W_CSSValue *const *v, int n, double w, double h, doub
 }
 
 int W_CSSGradient(const W_CSSLayout *l, const W_CSSStyle *style, const W_CSSValue *image, double w, double h,
-		  SX_Gradient *g, SX_Matrix *toBox, double solid[4])
+		  SXGradient *g, SXMatrix *toBox, double solid[4])
 {
 	Stop stops[SX_GRADIENT_STOPS_MAX];
 	const W_CSSValue *v[8];
@@ -349,8 +349,8 @@ int W_CSSGradient(const W_CSSLayout *l, const W_CSSStyle *style, const W_CSSValu
 	if (!radial && strcasecmp(image->text + (repeating ? 10 : 0), "linear-gradient") != 0)
 		return 0;
 	memset(g, 0, sizeof(*g));
-	*toBox = SX_IdentityMatrix;
-	g->spread = repeating ? SX_SpreadRepeat : SX_SpreadPad;
+	*toBox = SXIdentityMatrix;
+	g->spread = repeating ? SXSpreadRepeat : SXSpreadPad;
 	count = argument(image, 0, v, 8);
 
 	if (!radial) {

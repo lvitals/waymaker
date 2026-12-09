@@ -4,6 +4,7 @@ libsextant.so.*
 *.o
 
 # tests
+tests/test_api
 tests/test_webbase
 tests/test_encoding
 tests/test_url

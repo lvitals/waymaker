@@ -554,17 +554,17 @@ static void comicOutlineItem(void *state, int index, WMDocumentOutlineItem *item
  * v down) onto a page of y down. w and h are the picture's size in points
  * before it is turned.
  */
-static SX_Matrix turnedPlacement(double w, double h, int rotation)
+static SXMatrix turnedPlacement(double w, double h, int rotation)
 {
 	switch (rotation) {
 	case 1:		/* clockwise: its top edge at the right */
-		return (SX_Matrix){ 0, w, -h, 0, h, 0 };
+		return (SXMatrix){ 0, w, -h, 0, h, 0 };
 	case 2:		/* upside down */
-		return (SX_Matrix){ -w, 0, 0, -h, w, h };
+		return (SXMatrix){ -w, 0, 0, -h, w, h };
 	case 3:		/* anticlockwise: its top edge at the left */
-		return (SX_Matrix){ 0, -w, h, 0, 0, w };
+		return (SXMatrix){ 0, -w, h, 0, 0, w };
 	default:
-		return (SX_Matrix){ w, 0, 0, h, 0, 0 };
+		return (SXMatrix){ w, 0, 0, h, 0, 0 };
 	}
 }
 
@@ -596,21 +596,21 @@ static WMDocumentStatus turnPicture(Comic *comic, ComicPage *page)
 	return WMDocumentOK;
 }
 
-static WMDocumentStatus comicRenderPage(void *state, int index, W_DocDevice *device)
+static WMDocumentStatus comicRenderPage(void *state, int index, SXDevice *device)
 {
 	Comic *comic = state;
 	ComicPage *page = &comic->pages[index];
 	WMDocumentStatus result = measure(comic, page);
-	SX_Matrix placement;
-	W_GraphicsImage image;
+	SXMatrix placement;
+	SXImage image;
 
 	if (result != WMDocumentOK)
 		return result;
 	/* the picture as it is: the device decodes it (its size read by measure) */
-	W_InitGraphicsImage(&image, page->bytes, page->size);
+	SXInitImage(&image, page->bytes, page->size);
 	placement = turnedPlacement(page->width * POINTS_PER_PIXEL, page->height * POINTS_PER_PIXEL, page->rotation);
-	W_DocDrawImage(device, &image, placement, 1, W_BlendNormal);
-	W_ClearGraphicsImage(&image);
+	SXDrawImage(device, &image, placement, 1, SXBlendNormal);
+	SXClearImage(&image);
 	return WMDocumentOK;
 }
 

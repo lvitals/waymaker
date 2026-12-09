@@ -3,7 +3,7 @@
 # Plain POSIX make; needs only a C99 compiler and libc. Nothing of libwings:
 # what depends on where the engine runs (fonts, files, colors, pictures,
 # bidi classes) it asks of the platform its embedder gives
-# (core/webplatformP.h).
+# (include/Sextant/SXPlatform.h).
 #
 #   make                 build libsextant.a and libsextant.so
 #   make check           build and run the test suite (and check-layers)
@@ -31,7 +31,7 @@ CC = cc
 AR = ar
 CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
 PIC = -fPIC
-CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -Ibase -Icore -Igraphics $(CPPFLAGS)
+CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -Iinclude -Ibase -Icore $(CPPFLAGS)
 LDFLAGS =
 LIBS = -lm
 PREFIX = /usr/local
@@ -51,18 +51,22 @@ CORE_OBJS = core/encoding.o core/encodingdata.o core/url.o core/htmltokenizer.o 
 	core/cssmedia.o core/csscompute.o core/csscascade.o core/csscounter.o core/csscounterdata.o \
 	core/linebreak.o core/linebreakdata.o core/cssfont.o core/csslayout.o core/cssgenerated.o \
 	core/cssinline.o core/csspaint.o core/csstable.o core/cssimage.o core/cssgradient.o core/csspage.o
-OBJS = $(BASE_OBJS) $(GRAPHICS_OBJS) $(CORE_OBJS)
+# the public API (include/Sextant) on the core
+API_OBJS = api/sextant.o api/sxdom.o api/sxstyle.o api/sxlayout.o
+OBJS = $(BASE_OBJS) $(GRAPHICS_OBJS) $(CORE_OBJS) $(API_OBJS)
 
-HEADERS = base/webbaseP.h graphics/graphicsP.h core/encodingP.h core/htmlP.h core/domP.h \
+PUBLIC_HEADERS = include/Sextant/Sextant.h include/Sextant/SXDOM.h include/Sextant/SXStyle.h \
+	include/Sextant/SXLayout.h include/Sextant/SXGraphics.h include/Sextant/SXPlatform.h
+HEADERS = $(PUBLIC_HEADERS) base/webbaseP.h core/encodingP.h core/htmlP.h core/domP.h \
 	core/xmlparserP.h core/cssP.h core/cssselectorP.h core/csscolorP.h core/cssdefinitionsP.h \
 	core/cssgrammarP.h core/cssmediaP.h core/csscomputeP.h core/csscascadeP.h core/htmlstyleP.h \
-	core/csscounterP.h core/linebreakP.h core/csslayoutP.h core/cssfontP.h core/urlP.h core/webplatformP.h
+	core/csscounterP.h core/linebreakP.h core/csslayoutP.h core/cssfontP.h core/urlP.h
 
-TESTS = tests/test_webbase tests/test_encoding tests/test_url tests/test_htmltokenizer \
+TESTS = tests/test_api tests/test_webbase tests/test_encoding tests/test_url tests/test_htmltokenizer \
 	tests/test_htmlparser tests/test_xmlparser tests/test_csssyntax tests/test_cssselector \
 	tests/test_csscolor tests/test_cssproperties tests/test_csscascade tests/test_csscounter \
 	tests/test_linebreak
-TEST_OBJS = tests/test_webbase.o tests/test_encoding.o tests/test_url.o tests/test_htmltokenizer.o \
+TEST_OBJS = tests/test_api.o tests/test_webbase.o tests/test_encoding.o tests/test_url.o tests/test_htmltokenizer.o \
 	tests/test_htmlparser.o tests/test_xmlparser.o tests/test_csssyntax.o tests/test_cssselector.o \
 	tests/test_csscolor.o tests/test_cssproperties.o tests/test_csscascade.o tests/test_csscounter.o \
 	tests/test_linebreak.o
@@ -96,10 +100,15 @@ $(TEST_OBJS): $(HEADERS) $(TEST_HEADERS)
 
 test: check
 
-check: $(TESTS) check-layers
+check: $(TESTS) check-layers check-version
 	@failed=0; for t in $(TESTS); do ./$$t || failed=1; done; \
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
+# the public API alone: no include path but include/
+tests/test_api.o: tests/test_api.c $(PUBLIC_HEADERS) tests/test.h tests/testplatform.h
+	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -Iinclude -c -o $@ tests/test_api.c
+tests/test_api: tests/test_api.o libsextant.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_api.o libsextant.a $(LIBS)
 tests/test_webbase: tests/test_webbase.o libsextant.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_webbase.o libsextant.a $(LIBS)
 tests/test_encoding: tests/test_encoding.o libsextant.a
@@ -132,11 +141,20 @@ tests/test_linebreak: tests/test_linebreak.o libsextant.a
 CORE_FORBIDDEN = WINGs/|wraster\.h|"(WINGsP|wutilP|documentP|docfontP|rasterP|rasterdeviceP|fontdata|bidi|archiveP|otfont|type1|pathP|xmlP)\.h"
 
 check-layers:
-	@if grep -n -E '#include *[<"]?($(CORE_FORBIDDEN))' base/* core/* graphics/* tests/*.c tests/*.h tools/*.c; then \
+	@if grep -n -E '#include *[<"]?($(CORE_FORBIDDEN))' include/Sextant/* api/* base/* core/* graphics/* tests/*.c tests/*.h tools/*.c; then \
 		echo "the web engine includes libwings"; exit 1; fi
+	@if grep -n -E '#include *"' include/Sextant/*; then \
+		echo "a public header includes a private one"; exit 1; fi
 	@for f in $(OBJS); do \
-		$(CC) $(CFLAGS) -fsyntax-only -D_POSIX_C_SOURCE=200809L -Ibase -Icore -Igraphics $${f%.o}.c || { \
+		$(CC) $(CFLAGS) -fsyntax-only -D_POSIX_C_SOURCE=200809L -Iinclude -Ibase -Icore $${f%.o}.c || { \
 		echo "$${f%.o}.c does not build on the C library alone"; exit 1; }; done
+
+# the version the headers say (Sextant.h) is the library's
+check-version:
+	@major=$$(sed -n 's/^#define SX_VERSION_MAJOR //p' include/Sextant/Sextant.h); \
+	minor=$$(sed -n 's/^#define SX_VERSION_MINOR //p' include/Sextant/Sextant.h); \
+	if [ "$$major.$$minor" != "$(VERSION)" ]; then \
+		echo "Sextant.h says $$major.$$minor, the Makefile $(VERSION)"; exit 1; fi
 
 # --- maintainer tools ------------------------------------------------------
 
@@ -179,7 +197,8 @@ cssdefinitions: tools/gencssdefinitions
 # the library the programs load, put beside the one installed and renamed over it: the
 # programs being run keep the one they loaded
 install: libsextant.a libsextant.so
-	mkdir -p $(DESTDIR)$(LIBDIR)/pkgconfig
+	mkdir -p $(DESTDIR)$(LIBDIR)/pkgconfig $(DESTDIR)$(PREFIX)/include/Sextant
+	cp $(PUBLIC_HEADERS) $(DESTDIR)$(PREFIX)/include/Sextant/
 	cp libsextant.a $(DESTDIR)$(LIBDIR)/
 	cp libsextant.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libsextant.so.$(VERSION).new
 	chmod 755 $(DESTDIR)$(LIBDIR)/libsextant.so.$(VERSION).new
@@ -195,10 +214,12 @@ uninstall:
 	rm -f $(DESTDIR)$(LIBDIR)/libsextant.so $(DESTDIR)$(LIBDIR)/libsextant.so.$(SOVERSION) \
 		$(DESTDIR)$(LIBDIR)/libsextant.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libsextant.a \
 		$(DESTDIR)$(LIBDIR)/pkgconfig/libsextant.pc
+	for h in $(PUBLIC_HEADERS); do rm -f $(DESTDIR)$(PREFIX)/include/Sextant/$${h##*/}; done
+	-rmdir $(DESTDIR)$(PREFIX)/include/Sextant 2>/dev/null
 
 clean:
 	rm -f libsextant.a libsextant.so libsextant.so.$(SOVERSION) libsextant.so.$(VERSION) $(OBJS) \
 		$(TESTS) $(TEST_OBJS) $(TOOLS)
 
-.PHONY: all test check check-layers tools linebreakdata encodingdata htmlentities htmlstyle counterstyles \
+.PHONY: all test check check-layers check-version tools linebreakdata encodingdata htmlentities htmlstyle counterstyles \
 	cssdefinitions install uninstall clean

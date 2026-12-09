@@ -132,14 +132,14 @@ typedef struct {
 static void fontMetrics(W_CSSLayout *l, const W_CSSStyle *style, FontMetrics *m)
 {
 	unsigned glyph;
-	SX_Font *font = W_CSSFontFor(l->fonts, style, SPACE, &glyph);
+	SXFont *font = W_CSSFontFor(l->fonts, style, SPACE, &glyph);
 
 	memset(m, 0, sizeof(*m));
 	m->fontSize = W_CSSLayoutFontSize(style);
 	if (font) {
-		SX_FontMetrics t;
+		SXFontMetrics t;
 
-		SX_GetFontMetrics(font, &t);
+		SXGetFontMetrics(font, &t);
 		m->ascent = t.ascent * m->fontSize;
 		m->descent = -t.descent * m->fontSize;
 		m->lineGap = t.lineGap * m->fontSize;
@@ -176,7 +176,7 @@ static void measure(W_CSSLayout *l, W_CSSInline *in)
 	double fontSize = 0, letterSpacing = 0, wordSpacing = 0;
 
 	in->glyphs = SX_Realloc(in->glyphs, sizeof(unsigned) * (in->length + 1));
-	in->fonts = SX_Realloc(in->fonts, sizeof(SX_Font *) * (in->length + 1));
+	in->fonts = SX_Realloc(in->fonts, sizeof(SXFont *) * (in->length + 1));
 	in->advances = SX_Realloc(in->advances, sizeof(double) * (in->length + 1));
 	for (int i = 0; i < in->length; i++) {
 		const W_CSSStyle *style = in->owner[i]->style;
@@ -195,8 +195,8 @@ static void measure(W_CSSLayout *l, W_CSSInline *in)
 			last = style;
 		}
 		in->fonts[i] = W_CSSFontFor(l->fonts, style, cp, &in->glyphs[i]);
-		if (in->fonts[i] && SX_FontGlyph(in->fonts[i], in->glyphs[i], &advance) == NULL)
-			SX_FontGlyph(in->fonts[i], in->glyphs[i], &advance);
+		if (in->fonts[i] && SXFontGlyph(in->fonts[i], in->glyphs[i], &advance) == NULL)
+			SXFontGlyph(in->fonts[i], in->glyphs[i], &advance);
 		in->advances[i] = advance * fontSize + letterSpacing + (isWordSeparator(cp) ? wordSpacing : 0);
 	}
 }
@@ -207,10 +207,10 @@ static double tabAdvance(W_CSSLayout *l, const W_CSSStyle *style, double x)
 	const W_CSSValueList *v = W_CSSLayoutValue(style, W_CSSP_TabSize);
 	double fontSize = W_CSSLayoutFontSize(style), stop = 0, space = 0;
 	unsigned glyph;
-	SX_Font *font = W_CSSFontFor(l->fonts, style, SPACE, &glyph);
+	SXFont *font = W_CSSFontFor(l->fonts, style, SPACE, &glyph);
 
-	if (font && SX_FontGlyph(font, glyph, &space) == NULL)
-		SX_FontGlyph(font, glyph, &space);
+	if (font && SXFontGlyph(font, glyph, &space) == NULL)
+		SXFontGlyph(font, glyph, &space);
 	space = space * fontSize + W_CSSLayoutLength(style, W_CSSP_LetterSpacing, fontSize, NULL)
 	    + W_CSSLayoutLength(style, W_CSSP_WordSpacing, fontSize, NULL);
 	for (int i = 0; i < v->count; i++)

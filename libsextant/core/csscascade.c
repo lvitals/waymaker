@@ -250,7 +250,7 @@ typedef struct {
 	int count, capacity;
 } Candidates;
 
-struct W_CSSCascade {
+struct SXCascade {
 	W_CSSCascadeOptions options;
 	W_CSSFonts *fonts;		/* the platform's installed fonts: the metrics of ex, ch, line-height: normal */
 	Rule *rules;
@@ -317,7 +317,7 @@ typedef struct {
 	int owned;
 } Custom;
 
-struct W_CSSStyle {
+struct SXStyle {
 	const W_CSSValueList **values;	/* by property index */
 	char *owned;			/* values[i] is the style's own */
 	Custom *customs;
@@ -329,7 +329,7 @@ struct W_CSSStyle {
 	Rule defaultRule;		/* the user agent rules given in prose */
 	int hasDefaultRule;
 	const W_DomNode *element;	/* NULL: a page's */
-	const struct W_CSSStyle *parent;
+	const struct SXStyle *parent;
 	/* what its lengths are computed against, in px */
 	double fontSize, rootFontSize, lineHeight, rootLineHeight;
 	double metrics[4], rootMetrics[4];	/* ex, cap, ch, ic in em */
@@ -832,7 +832,7 @@ static void readNamespace(Sheet *s, const W_CSSRule *rule)
  */
 static char *loadSheet(W_CSSCascade *c, const char *url)
 {
-	const W_WebPlatform *platform = c->options.platform;
+	const SXPlatform *platform = c->options.platform;
 	unsigned char *bytes;
 	size_t size = 0;
 	char *text;

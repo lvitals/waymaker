@@ -1,0 +1,571 @@
+/*
+ * test_api.c -- Sextant used only through its public headers
+ *
+ * What an embedder sees (Sextant.h): the graphics context's vocabulary
+ * and devices, the platform it fills in, documents read and built, their
+ * style, their layout painted and cut into pages. Nothing
+ * private is included here (make check-layers checks it), so what this
+ * file builds on is what a program outside the engine builds on.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "test.h"
+
+#include "testplatform.h"
+
+#include <Sextant/Sextant.h>
+
+#include <math.h>
+#include <stdlib.h>
+
+#define NEAR(a, b) (fabs((a) - (b)) < 1e-9)
+
+static void testMatrices(void)
+{
+	SXMatrix scale = { 2, 0, 0, 3, 0, 0 }, move = { 1, 0, 0, 1, 10, 20 }, both, inverse;
+	double x, y;
+
+	SXMatrixApply(SXIdentityMatrix, 4, 5, &x, &y);
+	CHECK(NEAR(x, 4) && NEAR(y, 5));
+	/* scaled, then moved */
+	both = SXMatrixMultiply(move, scale);
+	SXMatrixApply(both, 1, 1, &x, &y);
+	CHECK(NEAR(x, 12) && NEAR(y, 23));
+	CHECK(SXMatrixInverse(both, &inverse));
+	SXMatrixApply(inverse, 12, 23, &x, &y);
+	CHECK(NEAR(x, 1) && NEAR(y, 1));
+	/* a matrix that flattens the plane has no inverse */
+	CHECK(!SXMatrixInverse((SXMatrix){ 1, 2, 2, 4, 0, 0 }, &inverse));
+}
+
+static void testPaths(void)
+{
+	SXPath path;
+
+	SXInitPath(&path);
+	SXPathRectangle(&path, 1, 2, 3, 4);
+	CHECK_INT(path.verbCount, 5);
+	CHECK_INT(path.verbs[0], SXVerbMove);
+	CHECK_INT(path.verbs[4], SXVerbClose);
+	CHECK(NEAR(path.coordinates[0], 1) && NEAR(path.coordinates[1], 2));
+	SXFreePath(&path);
+	CHECK_INT(path.verbCount, 0);
+	/* a line on an empty path begins a subpath where the pen is */
+	SXInitPath(&path);
+	SXPathLineTo(&path, 9, 9);
+	CHECK_INT(path.verbCount, 2);
+	CHECK_INT(path.verbs[0], SXVerbMove);
+	CHECK_INT(path.verbs[1], SXVerbLine);
+	SXFreePath(&path);
+}
+
+/* ---- a font of the embedder: one square glyph, for 'A' ---- */
+
+typedef struct {
+	SXFont font;		/* first: what the context is given */
+	SXPath square;
+} SquareFont;
+
+static unsigned squareIndex(SXFont *font, unsigned codepoint)
+{
+	(void)font;
+	return codepoint == 'A' ? 1 : 0;
+}
+
+static const SXPath *squareGlyph(SXFont *font, unsigned glyph, double *advance)
+{
+	if (glyph != 1)
+		return NULL;
+	*advance = 0.5;
+	return &((SquareFont *)font)->square;
+}
+
+static void squareMetrics(SXFont *font, SXFontMetrics *metrics)
+{
+	(void)font;
+	memset(metrics, 0, sizeof(*metrics));
+	metrics->ascent = 0.8;
+	metrics->descent = -0.2;
+}
+
+static const SXFontOps squareOps = { squareIndex, squareGlyph, squareMetrics };
+
+/* ---- a device of the embedder: it counts what it is asked to draw ---- */
+
+typedef struct {
+	SXDevice device;	/* first */
+	int fills, glyphs, links;
+	double lastAlpha;
+	char lastText[8];
+} CountingDevice;
+
+static void countFill(SXDevice *d, const SXPath *path, SXMatrix ctm, SXFillRule rule, const SXPaint *paint)
+{
+	(void)path;
+	(void)ctm;
+	(void)rule;
+	((CountingDevice *)d)->fills++;
+	((CountingDevice *)d)->lastAlpha = paint->alpha;
+}
+
+static void countGlyph(SXDevice *d, SXFont *font, unsigned glyph, SXMatrix glyphToPage, const SXPaint *paint,
+		       const char *text)
+{
+	CountingDevice *c = (CountingDevice *)d;
+	double advance = 0;
+
+	(void)glyphToPage;
+	(void)paint;
+	c->glyphs += SXFontGlyph(font, glyph, &advance) != NULL && NEAR(advance, 0.5);
+	snprintf(c->lastText, sizeof(c->lastText), "%s", text ? text : "");
+}
+
+static void countLink(SXDevice *d, const SXLink *link)
+{
+	((CountingDevice *)d)->links += link->uri != NULL;
+}
+
+/* only the operations it has a use for: the others are skipped */
+static const SXDeviceOps countingOps = { .fillPath = countFill, .fillGlyph = countGlyph, .addLink = countLink };
+
+static void testDevices(void)
+{
+	CountingDevice c;
+	SquareFont f;
+	SXPaint paint = SXSolidPaint(1, 0, 0);
+	SXLink link = { 0, 0, 10, 10, "https://example.org/", 0, -1, -1 };
+	SXFontMetrics metrics;
+	SXPath path;
+
+	memset(&c, 0, sizeof(c));
+	c.device.ops = &countingOps;
+	c.device.pageToDevice = SXIdentityMatrix;
+	f.font.ops = &squareOps;
+	SXInitPath(&f.square);
+	SXPathRectangle(&f.square, 0, 0, 0.5, 0.5);
+	SXInitPath(&path);
+	SXPathRectangle(&path, 0, 0, 1, 1);
+
+	CHECK_INT(paint.kind, SXPaintSolid);
+	CHECK(NEAR(paint.alpha, 1) && paint.blend == SXBlendNormal);
+	SXFillPath(&c.device, &path, SXIdentityMatrix, SXFillNonZero, &paint);
+	SXStrokePath(&c.device, &path, SXIdentityMatrix, NULL, &paint);	/* left NULL: skipped */
+	SXPushClip(&c.device, &path, SXIdentityMatrix, SXFillEvenOdd);
+	SXPopClip(&c.device);
+	CHECK_INT(SXFontGlyphIndex(&f.font, 'A'), 1);
+	CHECK_INT(SXFontGlyphIndex(&f.font, 'B'), 0);
+	SXGetFontMetrics(&f.font, &metrics);
+	CHECK(NEAR(metrics.ascent - metrics.descent, 1));
+	SXFillGlyph(&c.device, &f.font, SXFontGlyphIndex(&f.font, 'A'), SXIdentityMatrix, &paint, "A");
+	SXAddLink(&c.device, &link);
+	CHECK_INT(c.fills, 1);
+	CHECK(NEAR(c.lastAlpha, 1));
+	CHECK_INT(c.glyphs, 1);
+	CHECK_STR(c.lastText, "A");
+	CHECK_INT(c.links, 1);
+	SXFreePath(&path);
+	SXFreePath(&f.square);
+}
+
+static void testImages(void)
+{
+	static const unsigned char bytes[] = { 0x89, 'P', 'N', 'G' };
+	SXImage image;
+
+	SXInitImage(&image, bytes, sizeof(bytes));
+	CHECK(image.bytes == bytes && image.size == sizeof(bytes) && image.rgba == NULL);
+	SXClearImage(&image);
+	CHECK(SXSetImagePixels(&image, 2, 3));
+	CHECK(image.rgba != NULL && image.width == 2 && image.height == 3);
+	CHECK(image.rgba[0] == 0 && image.rgba[2 * 3 * 4 - 1] == 0);	/* transparent */
+	SXClearImage(&image);
+	CHECK(image.rgba == NULL);
+}
+
+/* ---- a platform: every operation may be left out ---- */
+
+static int canvasColor(void *data, SXSystemColor which, double rgba[4])
+{
+	(void)data;
+	if (which != SXSystemCanvas)
+		return 0;
+	rgba[0] = rgba[1] = rgba[2] = rgba[3] = 1;
+	return 1;
+}
+
+static void testPlatform(void)
+{
+	SXPlatform platform = { .systemColor = canvasColor };
+	double rgba[4];
+
+	CHECK(platform.findFont == NULL && platform.load == NULL && platform.bidiClass == NULL);
+	CHECK(platform.systemColor(platform.data, SXSystemCanvas, rgba) && NEAR(rgba[3], 1));
+	CHECK(!platform.systemColor(platform.data, SXSystemCanvasText, rgba));
+	CHECK(SXFontBold != SXFontItalic && (SXFontBold & SXFontItalic) == 0);
+	CHECK(SXSystemColorCount > SXSystemVisitedText);
+}
+
+/* ---- documents (SXDOM.h) ---- */
+
+static void testParseHTML(void)
+{
+	static const char html[] = "<!DOCTYPE html><title>T</title><p id=a class='x y'>Hi <b>there</b></p>"
+	    "<template id=t><i>in</i></template><svg><rect/></svg>";
+	SXNode *document = SXParseHTML(html, strlen(html), 1), *p, *b, *root, **all;
+	const char *name, *value;
+	char *text;
+	int count;
+
+	CHECK(document != NULL);
+	CHECK_INT(SXGetNodeType(document), SXNodeDocument);
+	CHECK(!SXDocumentIsXML(document) && !SXDocumentIsQuirks(document));
+	CHECK_STR(SXDocumentEncoding(document), "UTF-8");
+	CHECK_INT(SXGetNodeType(SXNodeFirstChild(document)), SXNodeDocumentType);
+	root = SXDocumentElement(document);
+	CHECK_STR(SXNodeName(root), "html");
+	CHECK_STR(SXNodeNamespace(root), SX_HTML_NAMESPACE);
+	CHECK(SXNodeOwnerDocument(root) == document && SXNodeParent(root) == document);
+
+	p = SXGetElementById(document, "a");
+	CHECK(p != NULL && SXElementIsHTML(p, "p"));
+	CHECK_STR(SXElementAttribute(p, "class"), "x y");
+	CHECK(SXElementAttribute(p, "title") == NULL);
+	CHECK_INT(SXElementAttributeCount(p), 2);
+	CHECK(SXElementAttributeAt(p, 1, &name, &value, NULL));
+	CHECK_STR(name, "class");
+	CHECK(!SXElementAttributeAt(p, 2, &name, &value, NULL));
+	text = SXNodeTextContent(p);
+	CHECK_STR(text, "Hi there");
+	free(text);
+	b = SXNodeLastChild(p);
+	CHECK_STR(SXNodeName(b), "b");
+	CHECK_STR(SXNodeData(SXNodeFirstChild(b), NULL), "there");
+	CHECK(SXNodeData(b, NULL) == NULL);
+	CHECK(SXNodeFollowing(b, p) == SXNodeFirstChild(b));
+	CHECK(SXNodeFollowing(SXNodeFirstChild(b), p) == NULL);	/* the last under p */
+
+	/* a template's contents are not its children */
+	CHECK(SXNodeFirstChild(SXGetElementById(document, "t")) == NULL);
+	CHECK_STR(SXNodeName(SXNodeFirstChild(SXTemplateContent(SXGetElementById(document, "t")))), "i");
+	CHECK_STR(SXNodeNamespace(SXQuerySelector(document, "rect")), SX_SVG_NAMESPACE);
+
+	CHECK(SXQuerySelector(document, "p.x > b") == b);
+	CHECK(SXQuerySelector(document, "p.z") == NULL);
+	CHECK(SXQuerySelector(document, "p[") == NULL);	/* does not parse */
+	count = SXQuerySelectorAll(document, "title, b", &all);
+	CHECK_INT(count, 2);
+	CHECK(count == 2 && strcmp(SXNodeName(all[0]), "title") == 0 && all[1] == b);
+	free(all);
+	SXFreeNode(document);
+
+	document = SXParseHTML("<p>quirks", strlen("<p>quirks"), 1);
+	CHECK(SXDocumentIsQuirks(document));
+	SXFreeNode(document);
+}
+
+static void testParseHTMLBytes(void)
+{
+	/* é in windows-1252, by the <meta> */
+	static const unsigned char latin[] = "<meta charset=windows-1252><p id=a>caf\xe9";
+	/* a byte order mark over the transport's label */
+	static const unsigned char marked[] = "\xef\xbb\xbf<p id=a>caf\xc3\xa9";
+	SXNode *document;
+	char *text;
+
+	document = SXParseHTMLBytes(latin, sizeof(latin) - 1, NULL, 1);
+	CHECK_STR(SXDocumentEncoding(document), "windows-1252");
+	text = SXNodeTextContent(SXGetElementById(document, "a"));
+	CHECK_STR(text, "caf\xc3\xa9");
+	free(text);
+	SXFreeNode(document);
+
+	document = SXParseHTMLBytes(marked, sizeof(marked) - 1, "iso-8859-2", 1);
+	CHECK_STR(SXDocumentEncoding(document), "UTF-8");
+	text = SXNodeTextContent(SXGetElementById(document, "a"));
+	CHECK_STR(text, "caf\xc3\xa9");
+	free(text);
+	SXFreeNode(document);
+}
+
+static void testParseXML(void)
+{
+	static const unsigned char good[] = "<?xml version='1.0'?>\n<r xmlns='urn:x' xmlns:k='urn:k'><a k:v='1'/>t</r>";
+	static const unsigned char bad[] = "<r>\n<a></r>";
+	SXXMLError error;
+	SXNode *document = SXParseXML(good, sizeof(good) - 1, "http://t/r.xml", NULL, &error), *a;
+	const char *ns;
+
+	CHECK(document != NULL && error.code == NULL);
+	CHECK(SXDocumentIsXML(document));
+	CHECK_STR(SXNodeNamespace(SXDocumentElement(document)), "urn:x");
+	a = SXNodeFirstChild(SXDocumentElement(document));
+	CHECK_STR(SXNodeName(a), "a");
+	CHECK(SXElementAttributeAt(a, 0, NULL, NULL, &ns));
+	CHECK_STR(ns, "urn:k");
+	CHECK(SXElementAttribute(a, "v") == NULL);	/* it is in a namespace */
+	SXFreeNode(document);
+
+	CHECK(SXParseXML(bad, sizeof(bad) - 1, NULL, NULL, &error) == NULL);
+	CHECK(error.code != NULL && error.line == 2);
+}
+
+static void testBuild(void)
+{
+	SXNode *document = SXNewDocument(0), *html = SXNewElement("html", SX_HTML_NAMESPACE);
+	SXNode *p = SXNewElement("p", SX_HTML_NAMESPACE), *text = SXNewText("ab", 2), *copy;
+	char *content;
+
+	SXAppendChild(document, html);
+	SXAppendChild(html, p);
+	SXAppendChild(p, text);
+	SXAppendData(text, "cd", 2);
+	SXInsertBefore(html, SXNewComment("c", 1), p);
+	SXSetAttribute(p, "id", "first");
+	SXSetAttribute(p, "id", "p");
+	CHECK_INT(SXElementAttributeCount(p), 1);
+	CHECK(SXGetElementById(document, "p") == p);
+	CHECK_INT(SXGetNodeType(SXNodeFirstChild(html)), SXNodeComment);
+	CHECK(SXNodePreviousSibling(p) == SXNodeFirstChild(html));
+
+	copy = SXCloneNode(p, 1);
+	CHECK(SXNodeParent(copy) == NULL && SXNodeOwnerDocument(copy) == NULL);
+	content = SXNodeTextContent(copy);
+	CHECK_STR(content, "abcd");
+	free(content);
+	SXFreeNode(copy);
+
+	SXRemoveNode(p);
+	CHECK(SXGetElementById(document, "p") == NULL);
+	SXAppendChild(SXNodeLastChild(document), p);
+	CHECK(SXQuerySelector(document, "html > p#p") == p);
+	SXFreeNode(document);
+}
+
+/* ---- style (SXStyle.h) ---- */
+
+static const char *darkScheme(void *data, const char *name)
+{
+	(void)data;
+	return strcmp(name, "prefers-color-scheme") == 0 ? "dark" : NULL;
+}
+
+static void testStyle(void)
+{
+	static const char html[] = "<style>p { margin: 1px 2px } @media (min-width: 500px) { p { margin-top: 9px } }"
+	    " @media (prefers-color-scheme: dark) { p { --scheme: dark } } p::before { content: 'x' }</style><p id=a>";
+	SXCascadeOptions options = { .media = { .type = "screen", .width = 400, .height = 300,
+						.feature = darkScheme } };
+	SXNode *document = SXParseHTML(html, strlen(html), 1), *p = SXGetElementById(document, "a");
+	SXCascade *cascade = SXNewCascade(&options);
+	SXStyle *style, *before;
+	char *text;
+
+	SXCascadeAddHTMLStyle(cascade, document);
+	SXCascadeAddDocumentStyle(cascade, document, NULL);
+	SXCascadeAddStyleSheet(cascade, SXOriginUser, "p { padding-left: 3px !important }", NULL);
+	style = SXComputeStyle(cascade, p, NULL, SXPseudoNone);
+	text = SXStyleValueText(style, "margin-left");
+	CHECK_STR(text, "2px");
+	free(text);
+	text = SXStyleValueText(style, "margin-top");	/* 400px wide: the @media does not apply */
+	CHECK_STR(text, "1px");
+	free(text);
+	text = SXStyleValueText(style, "padding-left");
+	CHECK_STR(text, "3px");
+	free(text);
+	text = SXStyleValueText(style, "--scheme");
+	CHECK_STR(text, "dark");
+	free(text);
+	text = SXStyleValueText(style, "display");	/* the user agent's */
+	CHECK_STR(text, "block");
+	free(text);
+	CHECK(SXStyleValueText(style, "no-such-property") == NULL);
+	CHECK(SXStyleValueText(style, "--undefined") == NULL);
+
+	before = SXComputeStyle(cascade, p, style, SXPseudoBefore);
+	text = SXStyleValueText(before, "content");
+	CHECK_STR(text, "\"x\"");
+	free(text);
+	SXFreeStyle(before);
+	SXFreeStyle(style);
+	SXFreeCascade(cascade);
+	SXFreeNode(document);
+}
+
+/* ---- layout (SXLayout.h) ---- */
+
+#define VIEW_WIDTH 400
+#define VIEW_HEIGHT 300
+#define FONT_PX 10		/* every text here: a character 5 px wide, a line 10 px high */
+
+typedef struct {
+	SXNode *document;
+	SXCascade *cascade;
+	SXLayout *layout;
+} Laid;
+
+static void layOut(Laid *l, const char *html, const char *medium, double width, double height)
+{
+	SXCascadeOptions options = { .media = { .type = medium, .width = width, .height = height },
+				     .platform = &fontPlatform };
+	SXLayoutOptions layout = { width, height, "http://t/", &fontPlatform };
+
+	l->document = SXParseHTML(html, strlen(html), 1);
+	l->cascade = SXNewCascade(&options);
+	SXCascadeAddHTMLStyle(l->cascade, l->document);
+	SXCascadeAddDocumentStyle(l->cascade, l->document, NULL);
+	/* black: the initial color, CanvasText, is a system color, which this platform has none of */
+	SXCascadeAddStyleSheet(l->cascade, SXOriginAuthor, "body { margin: 0; font: 10px/1 Test; color: black }", NULL);
+	l->layout = SXLayoutDocument(l->cascade, l->document, &layout);
+}
+
+static void layDown(Laid *l)
+{
+	SXFreeLayout(l->layout);
+	SXFreeCascade(l->cascade);
+	SXFreeNode(l->document);
+}
+
+static void testLayout(void)
+{
+	Laid l;
+	SXRect r;
+	double width, height, rgba[4];
+	char *text;
+	SXNode *p, *li;
+
+	layOut(&l, "<p id=p style='width: 50px; margin: 5px 0'>AAAA BBBB CC</p>"
+	       "<ul style='margin: 0; padding-left: 40px'><li id=li>x</ul><div id=gone style='display: none'></div>"
+	       "<p id=c style='color: rgb(0 0 255); background-color: Canvas'>c", "screen", VIEW_WIDTH, VIEW_HEIGHT);
+	p = SXGetElementById(l.document, "p");
+	CHECK(SXLayoutBorderBox(l.layout, p, &r));
+	CHECK(NEAR(r.x, 0) && NEAR(r.y, 5) && NEAR(r.width, 50));
+	/* ten characters a line: "AAAA BBBB " fits, "CC" goes to the next */
+	CHECK_INT(SXLayoutLineCount(l.layout, p), 2);
+	CHECK(SXLayoutLine(l.layout, p, 1, &r) && NEAR(r.height, FONT_PX));
+	CHECK(!SXLayoutLine(l.layout, p, 2, &r));
+	text = SXLayoutLineText(l.layout, p, 1);
+	CHECK_STR(text, "CC");
+	free(text);
+	CHECK(SXLayoutLineText(l.layout, p, 2) == NULL);
+	CHECK(!SXLayoutBorderBox(l.layout, SXGetElementById(l.document, "gone"), &r));
+
+	li = SXGetElementById(l.document, "li");
+	text = SXLayoutMarker(l.layout, li, &r);
+	CHECK(text != NULL && strlen(text) > 0 && r.x < 40);
+	free(text);
+	CHECK(SXLayoutMarker(l.layout, p, &r) == NULL);
+
+	CHECK(SXLayoutColor(l.layout, SXGetElementById(l.document, "c"), "color", rgba));
+	CHECK(NEAR(rgba[0], 0) && NEAR(rgba[2], 1) && NEAR(rgba[3], 1));
+	/* no system color on this platform */
+	CHECK(!SXLayoutColor(l.layout, SXGetElementById(l.document, "c"), "background-color", rgba));
+	CHECK(!SXLayoutColor(l.layout, SXGetElementById(l.document, "c"), "border-color", rgba));	/* a shorthand */
+	CHECK(!SXLayoutColor(l.layout, SXGetElementById(l.document, "gone"), "color", rgba));
+
+	SXLayoutSize(l.layout, &width, &height);
+	CHECK(NEAR(width, VIEW_WIDTH) && NEAR(height, VIEW_HEIGHT));
+	layDown(&l);
+}
+
+/* ---- painting: a device that counts what it is given ---- */
+
+typedef struct {
+	SXDevice device;		/* first */
+	int squares;			/* glyphs of the synthetic font's square drawn */
+	double lowest;			/* the lowest baseline, in page coordinates */
+} GlyphCounter;
+
+static void countSquare(SXDevice *d, SXFont *font, unsigned glyph, SXMatrix glyphToPage, const SXPaint *paint,
+			const char *text)
+{
+	GlyphCounter *c = (GlyphCounter *)d;
+
+	(void)paint;
+	(void)text;
+	if (font == &testFont()->font && glyph == TestGlyphSquare) {
+		c->squares++;
+		if (glyphToPage.f > c->lowest)
+			c->lowest = glyphToPage.f;
+	}
+}
+
+static const SXDeviceOps glyphCounterOps = { .fillGlyph = countSquare };
+
+static void initCounter(GlyphCounter *c)
+{
+	memset(c, 0, sizeof(*c));
+	c->device.ops = &glyphCounterOps;
+	c->device.pageToDevice = SXIdentityMatrix;
+}
+
+static void testPaint(void)
+{
+	Laid l;
+	GlyphCounter c;
+
+	layOut(&l, "<p>AB CD</p><p style='visibility: hidden'>EF", "screen", VIEW_WIDTH, VIEW_HEIGHT);
+	initCounter(&c);
+	SXPaintLayout(l.layout, &c.device, SXIdentityMatrix);
+	CHECK_INT(c.squares, 4);
+	initCounter(&c);
+	SXPaintLayout(l.layout, &c.device, (SXMatrix){ 1, 0, 0, 1, 0, 1000 });
+	CHECK_INT(c.squares, 4);
+	CHECK(c.lowest > 1000);
+	layDown(&l);
+}
+
+#define PAGE_HEIGHT 150
+
+static void testPages(void)
+{
+	Laid l;
+	SXPage *pages;
+	SXPageBox box;
+	GlyphCounter c;
+	int count;
+
+	layOut(&l, "<style>@page { margin: 10px } @page :first { margin-top: 20px } div { height: 100px }</style>"
+	       "<div>A</div><div>B</div><div style='break-before: page'>C</div>", "print", VIEW_WIDTH, PAGE_HEIGHT);
+	count = SXPaginate(l.layout, PAGE_HEIGHT, &pages);
+	CHECK_INT(count, 3);
+	CHECK(count == 3 && pages[0].pseudos == (SXPageFirst | SXPageRight) && pages[1].pseudos == SXPageLeft);
+	CHECK(count == 3 && NEAR(pages[1].top, 100));
+	initCounter(&c);
+	if (count == 3)
+		SXPaintPage(l.layout, &pages[2], &c.device, SXIdentityMatrix);
+	CHECK_INT(c.squares, 1);
+	free(pages);
+	CHECK_INT(SXPaginate(l.layout, 0, &pages), 0);
+
+	SXPageGeometry(l.cascade, NULL, NULL, SXPageFirst | SXPageRight, 500, 600, &box);
+	CHECK(NEAR(box.width, 500) && NEAR(box.height, 600));
+	CHECK(NEAR(box.margin[SXTop], 20) && NEAR(box.margin[SXLeft], 10));
+	SXPageGeometry(l.cascade, NULL, NULL, SXPageLeft, 500, 600, &box);
+	CHECK(NEAR(box.margin[SXTop], 10));
+	layDown(&l);
+}
+
+static void testVersion(void)
+{
+	CHECK_INT(SXVersion(), SX_VERSION_MAJOR * 1000 + SX_VERSION_MINOR);
+}
+
+int main(void)
+{
+	RUN(testMatrices);
+	RUN(testPaths);
+	RUN(testDevices);
+	RUN(testImages);
+	RUN(testPlatform);
+	RUN(testParseHTML);
+	RUN(testParseHTMLBytes);
+	RUN(testParseXML);
+	RUN(testBuild);
+	RUN(testStyle);
+	RUN(testLayout);
+	RUN(testPaint);
+	RUN(testPages);
+	RUN(testVersion);
+	return testsDone();
+}

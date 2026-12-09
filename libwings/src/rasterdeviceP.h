@@ -4,7 +4,7 @@
  * The one device that makes pixels (docraster.c): a page drawn into an
  * RImage by the rasterizer of libwings (WPath.h: flattening, strokes,
  * coverage, clip masks, gradients). It takes the context's own
- * vocabulary (graphicsP.h) and turns it into libwings' as it draws; the
+ * vocabulary (SXGraphics.h) and turns it into libwings' as it draws; the
  * web engine's core never includes this header.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -15,7 +15,7 @@
 #include <wraster.h>
 #include <WINGs/WPath.h>
 
-#include "graphicsP.h"
+#include <Sextant/SXGraphics.h>
 
 /* ------------------------------------------------------------------ */
 /* The raster device                                                  */
@@ -26,12 +26,12 @@ typedef struct {
 	RImage *layer;		/* RGBA, the target's size, transparent at first */
 	int x0, y0, x1, y1;	/* the pixels drawn into it */
 	double alpha;
-	W_BlendMode blend;
+	SXBlendMode blend;
 } W_RasterGroup;
 
 /* pixels: the page drawn into an RImage (its fields are docraster.c's) */
 typedef struct {
-	W_DocDevice device;
+	SXDevice device;
 	RImage *target;
 	W_ClipMask page;	/* the clip of the whole target */
 	W_ClipMask *clips;	/* each one inside the one before it */

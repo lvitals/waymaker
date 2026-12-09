@@ -10,7 +10,7 @@
  * fallback fonts for that character (5.4, system font fallback). The
  * metrics a cascade asks of the first available font (Values 4, 6.1.1)
  * are read from it too. What is installed is the platform's to say
- * (webplatformP.h): this file only chooses among what it gives.
+ * (SXPlatform.h): this file only chooses among what it gives.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -42,22 +42,22 @@ static const struct {
 
 typedef struct {
 	char *key;			/* the family as asked, lowercase, and the style flags */
-	SX_Font *font;			/* the platform's; NULL: not installed */
+	SXFont *font;			/* the platform's; NULL: not installed */
 	int mono;
 } FamilyEntry;
 
 struct W_CSSFonts {
-	const W_WebPlatform *platform;	/* where the installed fonts come from; NULL: none */
+	const SXPlatform *platform;	/* where the installed fonts come from; NULL: none */
 	FamilyEntry *families;
 	int familyCount, familyCapacity;
 	/* the families last asked for (a style sets many characters in a row): their value and style flags */
 	W_CSSValueList lastValue;
 	int lastFlags, haveLast;
-	SX_Font **lastFonts;
+	SXFont **lastFonts;
 	int lastCount, lastMono;
 };
 
-W_CSSFonts *W_NewCSSFonts(const W_WebPlatform *platform)
+W_CSSFonts *W_NewCSSFonts(const SXPlatform *platform)
 {
 	W_CSSFonts *f = SX_Alloc(sizeof(W_CSSFonts));
 
@@ -79,11 +79,11 @@ void W_FreeCSSFonts(W_CSSFonts *f)
 }
 
 /* an installed family's face for the style flags, remembered */
-static SX_Font *familyFont(W_CSSFonts *f, const char *family, int style, int *mono)
+static SXFont *familyFont(W_CSSFonts *f, const char *family, int style, int *mono)
 {
 	char key[FAMILY_MAX + 4];
 	int isMono = 0;
-	SX_Font *font;
+	SXFont *font;
 	size_t n = strlen(family);
 
 	if (n >= FAMILY_MAX)
@@ -126,26 +126,26 @@ static int styleFlags(const W_CSSStyle *style)
 
 	for (int i = 0; i < weight->count; i++)
 		if (weight->items[i].type == W_CSSNumber && weight->items[i].number >= BOLD_FROM)
-			flags |= W_WebFontBold;
+			flags |= SXFontBold;
 	if (slant == NULL || strcasecmp(slant, "normal") != 0) {
 		const W_CSSValueList *v = W_CSSLayoutValue(style, W_CSSP_FontStyle);
 
 		for (int i = 0; i < v->count; i++)
 			if (v->items[i].type == W_CSSIdent
 			    && (strcasecmp(v->items[i].text, "italic") == 0 || strcasecmp(v->items[i].text, "oblique") == 0))
-				flags |= W_WebFontItalic;
+				flags |= SXFontItalic;
 	}
 	return flags;
 }
 
-static void addFont(W_CSSFonts *f, SX_Font *font, int mono, int first)
+static void addFont(W_CSSFonts *f, SXFont *font, int mono, int first)
 {
 	if (font == NULL)
 		return;
 	for (int i = 0; i < f->lastCount; i++)
 		if (f->lastFonts[i] == font)
 			return;
-	f->lastFonts = SX_Realloc(f->lastFonts, sizeof(SX_Font *) * (f->lastCount + 1));
+	f->lastFonts = SX_Realloc(f->lastFonts, sizeof(SXFont *) * (f->lastCount + 1));
 	f->lastFonts[f->lastCount++] = font;
 	if (first)
 		f->lastMono = mono;
@@ -207,7 +207,7 @@ static void resolveFamilies(W_CSSFonts *f, const W_CSSStyle *style)
 			}
 			if (name && name[0]) {
 				int isMono;
-				SX_Font *font = familyFont(f, name, flags, &isMono);
+				SXFont *font = familyFont(f, name, flags, &isMono);
 
 				addFont(f, font, generic >= 0 ? mono : isMono, !any);
 				any |= font != NULL;
@@ -247,13 +247,13 @@ static void resolveFamilies(W_CSSFonts *f, const W_CSSStyle *style)
 	}
 }
 
-SX_Font *W_CSSFontFor(W_CSSFonts *f, const W_CSSStyle *style, unsigned cp, unsigned *glyph)
+SXFont *W_CSSFontFor(W_CSSFonts *f, const W_CSSStyle *style, unsigned cp, unsigned *glyph)
 {
-	SX_Font *font;
+	SXFont *font;
 
 	resolveFamilies(f, style);
 	for (int i = 0; i < f->lastCount; i++) {
-		unsigned g = SX_FontGlyphIndex(f->lastFonts[i], cp);
+		unsigned g = SXFontGlyphIndex(f->lastFonts[i], cp);
 
 		if (g) {
 			*glyph = g;
@@ -276,17 +276,17 @@ SX_Font *W_CSSFontFor(W_CSSFonts *f, const W_CSSStyle *style, unsigned cp, unsig
 int W_CSSFontMetrics(W_CSSFonts *f, const W_CSSStyle *style, double metrics[5])
 {
 	unsigned glyph;
-	SX_Font *font = W_CSSFontFor(f, style, SPACE, &glyph);
-	SX_FontMetrics t;
+	SXFont *font = W_CSSFontFor(f, style, SPACE, &glyph);
+	SXFontMetrics t;
 	double advance;
 
 	if (font == NULL)
 		return 0;
-	SX_GetFontMetrics(font, &t);
+	SXGetFontMetrics(font, &t);
 	metrics[0] = t.xHeight;
 	metrics[1] = t.capHeight;
-	metrics[2] = (glyph = SX_FontGlyphIndex(font, ZERO)) && SX_FontGlyph(font, glyph, &advance) ? advance : 0;
-	metrics[3] = (glyph = SX_FontGlyphIndex(font, WATER)) && SX_FontGlyph(font, glyph, &advance) ? advance : 0;
+	metrics[2] = (glyph = SXFontGlyphIndex(font, ZERO)) && SXFontGlyph(font, glyph, &advance) ? advance : 0;
+	metrics[3] = (glyph = SXFontGlyphIndex(font, WATER)) && SXFontGlyph(font, glyph, &advance) ? advance : 0;
 	metrics[4] = t.ascent - t.descent + t.lineGap;
 	return 1;
 }

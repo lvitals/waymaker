@@ -434,7 +434,7 @@ WDocument.h (public)           document.c: checks arguments and capabilities, te
 struct WMDocumentFormat  ←── one handler per format (doccomic.c: CBZ, CBT, CB7; others by the plan)
         │ draws through                     │ reads and writes through
         ▼                                    ▼
-W_DocDevice (docraster.c: pixels)      WArchive.h (archive.c, archivezip.c, archivetar.c, archive7z.c)
+SXDevice (docraster.c: pixels)      WArchive.h (archive.c, archivezip.c, archivetar.c, archive7z.c)
                                              │
                                              ▼
                                        WCompress.h (flate.c; LZMA: lzma.c)
@@ -457,7 +457,7 @@ table of operations.
 | `open(W_DocProbe *, void **state)` | the document's state made from the file |
 | `create(void **state)` | a new document (when `WMDocumentCanWrite`) |
 | `close(void *state)` | frees everything |
-| `pageCount`, `pageSize`, `renderPage` | the pages; `renderPage` draws through the `W_DocDevice` it gets |
+| `pageCount`, `pageSize`, `renderPage` | the pages; `renderPage` draws through the `SXDevice` it gets |
 | `pageImage` | optional: the bytes of the picture a page is, for writers that do not re-encode |
 | `insertImage`, `removePage`, `movePage` | editing (when `WMDocumentCanEditPages`) |
 | `metadata`, `setMetadata` | metadata; `value` NULL removes it |
@@ -468,50 +468,50 @@ the file opened as an archive (`W_DocProbeArchive`, opened once for all
 probes). An `open` that keeps the archive takes it with
 `W_DocProbeTakeArchive`.
 
-### The device (`W_DocDevice`, `libsextant/graphics/graphicsP.h`)
+### The device (`SXDevice`, `libsextant/include/Sextant/SXGraphics.h`)
 
 A handler does not know where it draws. It calls the operations of the
-device, those of the PDF imaging model, through `W_DocFillPath`,
-`W_DocDrawImage`, `W_DocFillGlyph`, `W_DocAddLink` and the others, which
+device, those of the PDF imaging model, through `SXFillPath`,
+`SXDrawImage`, `SXFillGlyph`, `SXAddLink` and the others, which
 skip what a device leaves NULL: the raster device keeps no links, the
 text device (`doctext.c`) only glyphs, the box device (`doclinks.c`)
 only links. Coordinates are page points, y down; each operation takes
-the matrix from its own space to the page (`ctm`, an `SX_Matrix`). The
-device lives in `libsextant/graphics/graphicsP.h`, which knows nothing of documents (the
+the matrix from its own space to the page (`ctm`, an `SXMatrix`). The
+device lives in `libsextant/include/Sextant/SXGraphics.h`, which knows nothing of documents (the
 CSS layout paints through it too) and speaks its own vocabulary, made
-in `libsextant/graphics/graphics.c`: `SX_Matrix`, `SX_Path` (verbs and points as said,
-never flattened there), `SX_FillRule`, `SX_StrokeStyle`, `SX_Color`,
-`SX_Gradient`, `W_GraphicsImage`. The raster device
+in `libsextant/graphics/graphics.c`: `SXMatrix`, `SXPath` (verbs and points as said,
+never flattened there), `SXFillRule`, `SXStrokeStyle`, `SXColor`,
+`SXGradient`, `SXImage`. The raster device
 (`src/rasterdeviceP.h`, `docraster.c`) turns them into libwings'
 (`WPath.h`) as it draws; the web engine's core never sees `WPath.h`
 (`make check-layers`).
 
 | Operation | Draws |
 |---|---|
-| `fillPath(device, path, ctm, rule, paint)` | an `SX_Path` filled, nonzero or even-odd |
-| `strokePath(device, path, ctm, style, paint)` | its stroke; the `SX_StrokeStyle` lengths in user space, width 0 a one pixel hairline |
-| `drawImage(device, image, placement, alpha, blend)` | a `W_GraphicsImage` (the bytes of a picture, which the device decodes, or RGBA pixels) in the unit square `placement` maps onto the page, as PDF places images; the raster device keeps what it decoded in the image and renders an SVG at the size it is drawn at |
+| `fillPath(device, path, ctm, rule, paint)` | an `SXPath` filled, nonzero or even-odd |
+| `strokePath(device, path, ctm, style, paint)` | its stroke; the `SXStrokeStyle` lengths in user space, width 0 a one pixel hairline |
+| `drawImage(device, image, placement, alpha, blend)` | a `SXImage` (the bytes of a picture, which the device decodes, or RGBA pixels) in the unit square `placement` maps onto the page, as PDF places images; the raster device keeps what it decoded in the image and renders an SVG at the size it is drawn at |
 | `pushClip(device, path, ctm, rule)` / `popClip(device)` | what follows clipped to the path too, until the matching pop |
 | `beginGroup(device, alpha, blend)` / `endGroup(device)` | what follows composited as one isolated group |
-| `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | a glyph of an `SX_Font`; `text` is what it stands for, for the devices that keep text |
-| `addLink(device, link)` | a `W_DocLink`: its area and a `uri`, or with `uri` NULL a `page` of the same document and its point |
+| `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | a glyph of an `SXFont`; `text` is what it stands for, for the devices that keep text |
+| `addLink(device, link)` | a `SXLink`: its area and a `uri`, or with `uri` NULL a `page` of the same document and its point |
 
-A `W_DocPaint` is a solid colour, an `SX_Gradient` (linear or radial, pad,
+A `SXPaint` is a solid colour, an `SXGradient` (linear or radial, pad,
 reflect or repeat) or a pattern tile repeated over the plane, filling
-the unit square of its space: a `W_GraphicsImage`, or a gradient seen
+the unit square of its space: a `SXImage`, or a gradient seen
 through the tile (`gradientToTile`), which the device samples at each
 pixel, so the engine never makes pixels of its own, placed by `paintToPage`, with a constant `alpha` and a
-`W_BlendMode`: normal, the separable modes (multiply, screen, overlay,
+`SXBlendMode`: normal, the separable modes (multiply, screen, overlay,
 darken, lighten, colour dodge and burn, hard and soft light, difference,
 exclusion) and the non-separable ones (hue, saturation, color,
-luminosity). `W_DocSolidPaint(r, g, b)` makes the common case.
+luminosity). `SXSolidPaint(r, g, b)` makes the common case.
 
-The context asks a font only through `SX_Font` (`graphicsP.h`): a
+The context asks a font only through `SXFont` (`SXGraphics.h`): a
 glyph for a character, a glyph's outline and advance in ems, and its
-`SX_FontMetrics` (ascent, descent, line gap, x and cap heights,
+`SXFontMetrics` (ascent, descent, line gap, x and cap heights,
 underline, strikeout, sub- and superscript, in ems). Whoever makes a
 font fills in its operations: the installed fonts come from the web
-engine's platform, already as `SX_Font`.
+engine's platform, already as `SXFont`.
 
 A `W_DocFont` (`docfont.c`, `src/docfontP.h`) is a font file as such a
 font (`W_DocFontHandle`): one the document embeds,
@@ -591,10 +591,10 @@ it keeps state per open archive, as 7z keeps its folders). Add its value to
 - **Keep what is not understood.** Rewriting a file of the same format
   keeps unknown elements and entries as they were.
 - **The web engine asks only its platform.** The cascade and the layout
-  take a `W_WebPlatform` (`libsextant/core/webplatformP.h`) in their options and
+  take a `SXPlatform` (`libsextant/include/Sextant/SXPlatform.h`) in their options and
   nothing loose: the bytes of style sheets and images (`load`, absolute
   URLs only; `data:` ones the engine reads), the installed fonts as
-  `SX_Font`, the natural sizes of images, the system colors (libwings'
+  `SXFont`, the natural sizes of images, the system colors (libwings'
   platform: those of its palette, `WidgetColors` or WINGs' own, with or
   without a screen). Tests give
   their own platform (a font for every family, sheets and images from
@@ -614,6 +614,21 @@ it keeps state per open archive, as 7z keeps its folders). Add its value to
   own. libwings' `make check-layers` fails if `libwings.so` includes the
   engine: only the files that join the two (the platform, the raster
   device, the documents) do.
+- **From outside, the web engine only through its public API.**
+  `libsextant/include/Sextant/`: `Sextant.h` (the version; includes the
+  others), `SXDOM.h` (HTML and XML read into a tree, the tree walked and
+  built, selectors), `SXStyle.h` (the cascade, the medium, a property's
+  computed value as text), `SXLayout.h` (layout, boxes, lines, markers,
+  used colors, pagination, painting), `SXGraphics.h` (the graphics
+  context), `SXPlatform.h` (the platform). The types are opaque
+  (`SXNode`, `SXCascade`, `SXStyle`, `SXLayout`); the thin functions live
+  in `libsextant/api/`. A public header includes only other public ones
+  and the C library; libwings builds with `-I../libsextant/include` alone
+  and its `make check-layers` refuses a private header of the engine;
+  Sextant's `tests/test_api.c` uses the API alone, on the test platform
+  (`tests/testplatform.h`: bidi classes and a synthetic font of fixed
+  metrics for every family). `make check-version` checks that the
+  version in `Sextant.h` is the Makefile's.
 - **Tests** with files made by other programs (zip, tar, bsdtar, 7-Zip and
   Python during development), fixtures of them in the tests, clean
   sanitizer runs, and damaged files: the 7z reader ran through thousands

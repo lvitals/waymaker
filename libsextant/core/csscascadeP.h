@@ -37,6 +37,8 @@
 #include "cssmediaP.h"
 #include "cssselectorP.h"
 #include "domP.h"
+#include <Sextant/SXLayout.h>
+#include <Sextant/SXStyle.h>
 
 typedef enum {
 	W_CSSOriginUserAgent,
@@ -44,7 +46,7 @@ typedef enum {
 	W_CSSOriginAuthor
 } W_CSSOrigin;
 
-typedef struct W_CSSStyle W_CSSStyle;
+typedef struct SXStyle W_CSSStyle;
 
 typedef struct {
 	W_CSSMediaEnvironment media;
@@ -55,20 +57,20 @@ typedef struct {
 	 * inline-size), each below 0 while not known; NULL: none known */
 	void (*containerSize)(void *data, const W_DomNode *element, double *width, double *height);
 	/*
-	 * Where the engine runs (webplatformP.h): the bytes of the style
+	 * Where the engine runs (SXPlatform.h): the bytes of the style
 	 * sheets of @import and <link> (data: URLs the cascade reads itself),
 	 * the installed fonts whose metrics ex, cap, ch, ic and line-height:
 	 * normal take (none known: ex and ch 0.5em, cap and ic 1em, normal
 	 * 1.2, Values 4, 6.1.1), what matching asks (:dir()). NULL: none of
 	 * these
 	 */
-	const struct W_WebPlatform *platform;
+	const struct SXPlatform *platform;
 	/* what only the running page knows (hover, focus, states): its fields are copied into each matching's;
 	 * NULL: none */
 	const W_CSSMatchContext *state;
 } W_CSSCascadeOptions;
 
-typedef struct W_CSSCascade W_CSSCascade;
+typedef struct SXCascade W_CSSCascade;
 
 /* options may be NULL (no media, no loading, no environment) */
 W_CSSCascade *W_NewCSSCascade(const W_CSSCascadeOptions *options);
@@ -113,7 +115,9 @@ W_CSSStyle *W_CSSComputeStartingStyle(W_CSSCascade *cascade, const W_DomNode *el
  * read as custom properties of their name: W_CSSStyleCustomProperty(style, "size") */
 
 /* a page's pseudo-classes (Paged Media 3, 4.2) */
-enum { W_CSSPageFirst = 1, W_CSSPageLeft = 2, W_CSSPageRight = 4, W_CSSPageBlank = 8 };
+enum {
+	W_CSSPageFirst = SXPageFirst, W_CSSPageLeft = SXPageLeft, W_CSSPageRight = SXPageRight, W_CSSPageBlank = SXPageBlank
+};
 
 /* the style of @page for a page: page its name (NULL: none), pseudos those it has; margin one of its margin boxes
  * ("top-left", its parent the page's style) or NULL for the page itself (its parent the root element's) */

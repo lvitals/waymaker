@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "testui.h"
-#include "webplatformP.h"
+#include "webportP.h"
 #include "xkbmap.h"
 
 #include <math.h>
@@ -680,9 +680,9 @@ static void writeGlobal(const char *text)
 }
 
 /* a system color of the web engine, as the platform on libwings gives it: 0xrrggbb, -1 none */
-static long webColor(W_CSSSystemColor which)
+static long webColor(SXSystemColor which)
 {
-	const W_WebPlatform *p = W_WingsWebPlatform();
+	const SXPlatform *p = W_WingsWebPlatform();
 	double rgba[4];
 
 	if (!p->systemColor(p->data, which, rgba))
@@ -707,8 +707,8 @@ static void testPalette(void)
 	CHECK_INT(tPixel(b, 30, 12), GRAY);
 	CHECK_INT(tPixel(t, 50, 3), WHITE);
 	/* the web engine's system colors are the palette's: NeXT's, no desktop theme needed */
-	CHECK_INT(webColor(W_CSSCanvas), 0xffffff);
-	CHECK_INT(webColor(W_CSSCanvasText), 0x000000);
+	CHECK_INT(webColor(SXSystemCanvas), 0xffffff);
+	CHECK_INT(webColor(SXSystemCanvasText), 0x000000);
 
 	/* Adwaita Dark: the face, the fields and the text of the theme, the edges from the face */
 	writeGlobal("{ WidgetBackColor = \"#222226\"; WidgetTextColor = \"#ffffff\"; WidgetBaseColor = \"#1d1d20\"; }");
@@ -716,8 +716,8 @@ static void testPalette(void)
 	CHECK_INT(tPixel(b, 30, 12), 0x36363aUL);	/* a bordered button a shade over the face */
 	CHECK_INT(tPixel(t, 50, 3), 0x1d1d20UL);
 	/* and follow it as it changes */
-	CHECK_INT(webColor(W_CSSCanvas), 0x1d1d20);
-	CHECK_INT(webColor(W_CSSCanvasText), 0xffffff);
+	CHECK_INT(webColor(SXSystemCanvas), 0x1d1d20);
+	CHECK_INT(webColor(SXSystemCanvasText), 0xffffff);
 	{
 		WMColor *text = WMTextColor(tScreen);
 

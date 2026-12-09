@@ -26,6 +26,8 @@
 
 #include "cssP.h"
 
+#include <Sextant/SXPlatform.h>	/* SXSystemColor */
+
 /* the components a color can have: an ICC profile has at most 15 colorants (ICC.1, 7.2.6), and color(--profile)
  * names one */
 #define W_CSS_MAX_COLOR_COMPONENTS 15
@@ -57,15 +59,6 @@ typedef enum {
 	W_CSSSpaceCount
 } W_CSSColorSpace;
 
-/* the system colors (6.2), what the deprecated ones stand for (appendix A) after them */
-typedef enum {
-	W_CSSAccentColor, W_CSSAccentColorText, W_CSSActiveText, W_CSSButtonBorder, W_CSSButtonFace,
-	W_CSSButtonText, W_CSSCanvas, W_CSSCanvasText, W_CSSField, W_CSSFieldText, W_CSSGrayText, W_CSSHighlight,
-	W_CSSHighlightText, W_CSSLinkText, W_CSSMark, W_CSSMarkText, W_CSSSelectedItem, W_CSSSelectedItemText,
-	W_CSSVisitedText,
-	W_CSSSystemColorCount
-} W_CSSSystemColor;
-
 typedef struct W_CSSColor {
 	W_CSSColorType type;
 	W_CSSColorSpace space;		/* W_CSSColorPredefined */
@@ -94,8 +87,8 @@ int W_CSSNamedColor(const char *name, unsigned char rgb[3]);
 /* the color written back (15), a new string (SX_Free) */
 char *W_CSSColorText(const W_CSSColor *color);
 
-/* what a system color stands for (W_CSSSystemColor), and its keyword */
-W_CSSSystemColor W_CSSSystemColorOf(const W_CSSColor *color);
+/* what a system color stands for (SXSystemColor), and its keyword */
+SXSystemColor W_CSSSystemColorOf(const W_CSSColor *color);
 const char *W_CSSSystemColorName(int system);
 
 /* what turning a color into sRGB needs besides the color */
@@ -103,7 +96,7 @@ typedef struct {
 	double currentColor[4];		/* currentcolor: red, green, blue (0 to 1) and alpha */
 	int dark;			/* light-dark() takes its second color */
 	/* a system color in sRGB, from the desktop's theme: 0 when there is none */
-	int (*systemColor)(void *data, W_CSSSystemColor which, double rgba[4]);
+	int (*systemColor)(void *data, SXSystemColor which, double rgba[4]);
 	void *data;
 } W_CSSColorContext;
 

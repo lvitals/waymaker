@@ -1,0 +1,91 @@
+/*
+ * SXPlatform.h -- what Sextant, the web engine, asks of the system it runs on
+ *
+ * The engine (encodings, URLs, HTML, XML, the DOM, CSS, layout, painting)
+ * never builds on what depends on where it runs: the fonts installed (as
+ * SXFont, SXGraphics.h), the files and the network, the sizes of
+ * pictures, the colors of the desktop, the Unicode data it does not carry
+ * (bidi classes). Whoever embeds it fills in an SXPlatform, a table of
+ * operations, as WebKit's ports fill in its platform layer, and hands it
+ * to the engine: libwings gives one (its fonts, local files, its palette,
+ * its bidi classes), a test gives its own.
+ *
+ * Every operation may be NULL: the engine then goes without (no installed
+ * font, no resource but data: URLs, no system color). What an operation
+ * returns, and how long it lives, is said beside it.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#ifndef SEXTANT_SXPLATFORM_H
+#define SEXTANT_SXPLATFORM_H
+
+#include <stddef.h>
+
+#include <Sextant/SXGraphics.h>
+
+/* the system colors of CSS Color 4 (6.2), what the deprecated ones stand for (appendix A) after them */
+typedef enum {
+	SXSystemAccentColor, SXSystemAccentColorText, SXSystemActiveText, SXSystemButtonBorder,
+	SXSystemButtonFace, SXSystemButtonText, SXSystemCanvas, SXSystemCanvasText, SXSystemField,
+	SXSystemFieldText, SXSystemGrayText, SXSystemHighlight, SXSystemHighlightText, SXSystemLinkText,
+	SXSystemMark, SXSystemMarkText, SXSystemSelectedItem, SXSystemSelectedItemText, SXSystemVisitedText,
+	SXSystemColorCount
+} SXSystemColor;
+
+/* the style of a face asked for: flags */
+enum {
+	SXFontBold = 1,
+	SXFontItalic = 2
+};
+
+/*
+ * The Bidi_Class of a character (UAX #9, Table 4), as the platform knows
+ * it from the Unicode Character Database
+ */
+typedef enum {
+	SXBidiL, SXBidiR, SXBidiAL,				/* strong */
+	SXBidiEN, SXBidiES, SXBidiET, SXBidiAN, SXBidiCS, SXBidiNSM, SXBidiBN,	/* weak */
+	SXBidiB, SXBidiS, SXBidiWS, SXBidiON,		/* neutral */
+	SXBidiLRE, SXBidiLRO, SXBidiRLE, SXBidiRLO, SXBidiPDF,	/* explicit */
+	SXBidiLRI, SXBidiRLI, SXBidiFSI, SXBidiPDI
+} SXBidiClass;
+
+typedef struct SXPlatform {
+	/*
+	 * The installed face of family (any case) nearest to style (the
+	 * SXFont* style flags), NULL when the family is not installed; *mono
+	 * whether it is fixed pitch. The font is the platform's: it outlives
+	 * every layout and is never freed by the engine.
+	 */
+	SXFont *(*findFont)(void *data, const char *family, int style, int *mono);
+	/* an installed face with a glyph for codepoint (a fixed pitch one first when mono), the glyph in *glyph; NULL
+	 * when none has it. The platform's, as findFont's */
+	SXFont *(*fallbackFont)(void *data, unsigned codepoint, int mono, unsigned *glyph);
+	/* the installed family the generic families stand for: the monospace one (mono) or the interface one; NULL
+	 * when none is installed */
+	const char *(*genericFamily)(void *data, int mono);
+	/*
+	 * The bytes an absolute URL points to, malloc'ed (the engine frees them), their count in
+	 * *size; NULL when they cannot be had (a scheme the platform does
+	 * not read, a file that is not there). data: URLs never come here:
+	 * the engine reads them itself.
+	 */
+	unsigned char *(*load)(void *data, const char *url, size_t *size);
+	/* a system color (CSS Color 4, 6.2) in sRGB, 0 to 1: 0 when the platform has none for it */
+	int (*systemColor)(void *data, SXSystemColor which, double rgba[4]);
+	/*
+	 * What the bytes of an image are: its natural width and height in CSS
+	 * px and their ratio (CSS Images 3, 5.1: a dimension it has none of
+	 * below 0, no ratio 0), read from its header without decoding it. 0
+	 * when they are no picture the platform's drawing device decodes:
+	 * the engine then shows no image.
+	 */
+	int (*imageSize)(void *data, const unsigned char *bytes, size_t size, double *width, double *height,
+			 double *ratio);
+	/* the Bidi_Class of a code point (the auto directionality of :dir(), later the bidi algorithm); NULL: every
+	 * character is taken as ON, none strong */
+	SXBidiClass (*bidiClass)(void *data, unsigned codepoint);
+	void *data;
+} SXPlatform;
+
+#endif

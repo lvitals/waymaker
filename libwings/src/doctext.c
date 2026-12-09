@@ -55,7 +55,7 @@ typedef struct {
 } Mark;
 
 typedef struct {
-	W_DocDevice device;
+	SXDevice device;
 	Mark *marks;
 	int count, capacity;
 	int failed;
@@ -88,17 +88,17 @@ static int decodeText(const char *text, unsigned **out)
 	return n;
 }
 
-static void textFillGlyph(W_DocDevice *device, SX_Font *font, unsigned glyph, SX_Matrix glyphToPage,
-			  const W_DocPaint *paint, const char *text)
+static void textFillGlyph(SXDevice *device, SXFont *font, unsigned glyph, SXMatrix glyphToPage,
+			  const SXPaint *paint, const char *text)
 {
 	TextDevice *td = (TextDevice *)device;
 	double advance = 0, ascent, descent;
-	SX_FontMetrics metrics;
+	SXFontMetrics metrics;
 	Mark m;
 
 	(void)paint;
-	SX_FontGlyph(font, glyph, &advance);
-	SX_GetFontMetrics(font, &metrics);
+	SXFontGlyph(font, glyph, &advance);
+	SXGetFontMetrics(font, &metrics);
 	ascent = metrics.ascent;
 	descent = metrics.descent;
 	m.size = hypot(glyphToPage.c, glyphToPage.d);
@@ -133,7 +133,7 @@ static void textFillGlyph(W_DocDevice *device, SX_Font *font, unsigned glyph, SX
 	td->marks[td->count++] = m;
 }
 
-static const W_DocDeviceOps textOps = {
+static const SXDeviceOps textOps = {
 	.fillGlyph = textFillGlyph,
 };
 
@@ -361,18 +361,18 @@ static void freeMarks(TextDevice *td)
 	free(td->marks);
 }
 
-W_DocDevice *W_NewTextDevice(void)
+SXDevice *W_NewTextDevice(void)
 {
 	TextDevice *td = calloc(1, sizeof(TextDevice));
 
 	if (td == NULL)
 		return NULL;
 	td->device.ops = &textOps;
-	td->device.pageToDevice = SX_IdentityMatrix;
+	td->device.pageToDevice = SXIdentityMatrix;
 	return &td->device;
 }
 
-WMDocumentText *W_FinishTextDevice(W_DocDevice *device, WMDocumentStatus *status)
+WMDocumentText *W_FinishTextDevice(SXDevice *device, WMDocumentStatus *status)
 {
 	TextDevice *td = (TextDevice *)device;
 	WMDocumentText *t = NULL;
@@ -397,7 +397,7 @@ WMDocumentText *W_FinishTextDevice(W_DocDevice *device, WMDocumentStatus *status
 
 WMDocumentText *WMGetDocumentPageText(WMDocument *doc, int page, WMDocumentStatus *status)
 {
-	W_DocDevice *device = W_NewTextDevice();
+	SXDevice *device = W_NewTextDevice();
 	WMDocumentStatus result;
 	WMDocumentText *text;
 

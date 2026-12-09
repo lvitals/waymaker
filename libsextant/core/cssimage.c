@@ -4,10 +4,10 @@
  * Each URL loaded once per layout: a data: URL read here, any other by
  * the caller's loader (W_CSSLayoutOptions.load), resolved first against
  * the document's base URL (its <base href> applied). What it gives is an
- * image when the platform reads it (W_WebPlatform.imageSize), which also
+ * image when the platform reads it (SXPlatform.imageSize), which also
  * gives its natural dimensions and ratio (CSS Images 3, 5.1) from its
  * header, so that laying out decodes nothing. The bytes are kept and
- * handed to the graphics context as they are (W_GraphicsImage): the
+ * handed to the graphics context as they are (SXImage): the
  * device that draws them decodes them, and renders a vector picture at
  * the size it is drawn at. An <svg> element in
  * HTML (SVG 2, 5.1.2: an outermost svg element) is an image of its own,
@@ -31,7 +31,7 @@ struct W_CSSImage {
 	int ok;				/* an image the platform reads */
 	unsigned char *data;		/* its bytes, kept for the device that draws them */
 	size_t size;
-	W_GraphicsImage graphic;	/* the image drawn: data, and what a device decoded of it */
+	SXImage graphic;	/* the image drawn: data, and what a device decoded of it */
 	double width, height, ratio;	/* natural: below 0, 0 when none */
 };
 
@@ -102,13 +102,13 @@ static void keep(W_CSSLayout *l, W_CSSImage *image)
 /* what the bytes are: an image's natural dimensions when the platform reads it */
 static void identify(const W_CSSLayout *l, W_CSSImage *image)
 {
-	const W_WebPlatform *platform = l->options.platform;
+	const SXPlatform *platform = l->options.platform;
 
 	if (image->data && image->size && platform && platform->imageSize)
 		image->ok = platform->imageSize(platform->data, image->data, image->size, &image->width,
 						&image->height, &image->ratio);
 	if (image->ok) {
-		W_InitGraphicsImage(&image->graphic, image->data, image->size);
+		SXInitImage(&image->graphic, image->data, image->size);
 	} else {
 		SX_Free(image->data);
 		image->data = NULL;
@@ -243,7 +243,7 @@ void W_CSSImageNaturalSize(const W_CSSImage *image, double *width, double *heigh
 	*ratio = image->ratio;
 }
 
-W_GraphicsImage *W_CSSImageGraphic(W_CSSImage *image)
+SXImage *W_CSSImageGraphic(W_CSSImage *image)
 {
 	return &image->graphic;
 }
@@ -254,7 +254,7 @@ void W_CSSFreeImages(W_CSSLayout *l)
 		W_CSSImage *image = l->images[i];
 
 		SX_Free(image->url);
-		W_ClearGraphicsImage(&image->graphic);
+		SXClearImage(&image->graphic);
 		SX_Free(image->data);
 		SX_Free(image);
 	}

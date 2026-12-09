@@ -5,7 +5,7 @@
  * WebCore is built on its own WTF. This is the little it keeps for
  * itself: allocation that never hands back NULL, string copies, and a
  * table keyed by strings. Everything else it needs from where it runs
- * comes through its platform (webplatformP.h).
+ * comes through its platform (SXPlatform.h).
  *
  * Memory is the C library's: what the engine allocates is freed with
  * free() and what it frees came from malloc(), calloc() or realloc(),

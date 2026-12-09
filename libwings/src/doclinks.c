@@ -19,11 +19,11 @@ struct WMDocumentLinks {
 };
 
 typedef struct {
-	W_DocDevice device;
+	SXDevice device;
 	WMDocumentLinks *links;
 } BoxDevice;
 
-static void boxAddLink(W_DocDevice *device, const W_DocLink *link)
+static void boxAddLink(SXDevice *device, const SXLink *link)
 {
 	WMDocumentLinks *l = ((BoxDevice *)device)->links;
 	WMDocumentLink copy;
@@ -58,11 +58,11 @@ static void boxAddLink(W_DocDevice *device, const W_DocLink *link)
 	l->links[l->count++] = copy;
 }
 
-static const W_DocDeviceOps boxOps = {
+static const SXDeviceOps boxOps = {
 	.addLink = boxAddLink,
 };
 
-W_DocDevice *W_NewBoxDevice(void)
+SXDevice *W_NewBoxDevice(void)
 {
 	BoxDevice *bd = calloc(1, sizeof(BoxDevice));
 
@@ -74,11 +74,11 @@ W_DocDevice *W_NewBoxDevice(void)
 		return NULL;
 	}
 	bd->device.ops = &boxOps;
-	bd->device.pageToDevice = SX_IdentityMatrix;
+	bd->device.pageToDevice = SXIdentityMatrix;
 	return &bd->device;
 }
 
-WMDocumentLinks *W_FinishBoxDevice(W_DocDevice *device, WMDocumentStatus *status)
+WMDocumentLinks *W_FinishBoxDevice(SXDevice *device, WMDocumentStatus *status)
 {
 	BoxDevice *bd = (BoxDevice *)device;
 	WMDocumentLinks *links = bd->links;
@@ -95,7 +95,7 @@ WMDocumentLinks *W_FinishBoxDevice(W_DocDevice *device, WMDocumentStatus *status
 
 WMDocumentLinks *WMGetDocumentPageLinks(WMDocument *doc, int page, WMDocumentStatus *status)
 {
-	W_DocDevice *device = W_NewBoxDevice();
+	SXDevice *device = W_NewBoxDevice();
 	WMDocumentStatus result;
 	WMDocumentLinks *links;
 

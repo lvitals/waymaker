@@ -50,7 +50,7 @@ static const char *documentURL;	/* the URL the document is at: NULL none */
 static int htmlStyle;		/* the rendering of HTML too */
 #define SHEETS "http://t/"		/* where the sheets @import reads are: the document's URL of those tests */
 
-static const W_WebPlatform *platform;	/* what matching asks of the system: NULL, the sheets only */
+static const SXPlatform *platform;	/* what matching asks of the system: NULL, the sheets only */
 
 /* the bytes of a style sheet, as the platform hands them over (malloc) */
 static unsigned char *sheet(const char *text, size_t *size)
@@ -78,7 +78,7 @@ static unsigned char *load(void *data, const char *url, size_t *size)
 }
 
 /* the platform of the tests: the sheets above, nothing else */
-static const W_WebPlatform sheets = { .load = load };
+static const SXPlatform sheets = { .load = load };
 
 static const char *environment(void *data, const char *name)
 {

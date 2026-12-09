@@ -9,7 +9,7 @@
  * except the source given to its writer, which it reads through the
  * public API (WDocument.h) like any program.
  *
- * Drawing: a handler draws a page through a W_DocDevice (graphicsP.h),
+ * Drawing: a handler draws a page through a SXDevice (SXGraphics.h),
  * whatever the device makes of it (pixels, text, a file of another format).
  *
  * To add a format, see docs/libwings/pt-BR/13-documentos.md, "Um formato
@@ -59,19 +59,19 @@ WMArchive *W_DocProbeTakeArchive(W_DocProbe *probe);
 int W_DocProbeHasExtension(const W_DocProbe *probe, const WMDocumentFormat *format);
 
 /* the page drawn through device (after the page number is checked) */
-WMDocumentStatus W_DocRenderPageTo(WMDocument *doc, int page, W_DocDevice *device);
+WMDocumentStatus W_DocRenderPageTo(WMDocument *doc, int page, SXDevice *device);
 
 /* ------------------------------------------------------------------ */
 /* The text and box devices (doctext.c, doclinks.c)                   */
 /* ------------------------------------------------------------------ */
 
 /* a device that keeps the text of the glyphs drawn through it; NULL out of memory */
-W_DocDevice *W_NewTextDevice(void);
+SXDevice *W_NewTextDevice(void);
 /* the text it kept, in reading order; the device freed. NULL and *status when memory ran out */
-WMDocumentText *W_FinishTextDevice(W_DocDevice *device, WMDocumentStatus *status);
+WMDocumentText *W_FinishTextDevice(SXDevice *device, WMDocumentStatus *status);
 /* a device that keeps the links given to it */
-W_DocDevice *W_NewBoxDevice(void);
-WMDocumentLinks *W_FinishBoxDevice(W_DocDevice *device, WMDocumentStatus *status);
+SXDevice *W_NewBoxDevice(void);
+WMDocumentLinks *W_FinishBoxDevice(SXDevice *device, WMDocumentStatus *status);
 
 /* ------------------------------------------------------------------ */
 /* Handlers                                                           */
@@ -104,7 +104,7 @@ struct WMDocumentFormat {
 
 	int (*pageCount)(void *state);
 	WMDocumentStatus (*pageSize)(void *state, int page, WMDocumentSize *size);
-	WMDocumentStatus (*renderPage)(void *state, int page, W_DocDevice *device);
+	WMDocumentStatus (*renderPage)(void *state, int page, SXDevice *device);
 	/* the picture a page is, when it is one (may be NULL: no page is) */
 	int (*pageImage)(void *state, int page, W_PageImage *image);
 

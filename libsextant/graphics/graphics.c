@@ -1,39 +1,39 @@
 /*
- * graphics.c -- what the graphics context holds of its own (graphicsP.h):
+ * graphics.c -- what the graphics context holds of its own (SXGraphics.h):
  * paints, images, matrices and recorded paths
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "graphicsP.h"
+#include <Sextant/SXGraphics.h>
 #include "webbaseP.h"
 
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
 
-W_DocPaint W_DocSolidPaint(double r, double g, double b)
+SXPaint SXSolidPaint(double r, double g, double b)
 {
-	W_DocPaint paint;
+	SXPaint paint;
 
 	memset(&paint, 0, sizeof(paint));
-	paint.kind = W_PaintSolid;
-	paint.color = (SX_Color){ (float)r, (float)g, (float)b, 1 };
-	paint.paintToPage = SX_IdentityMatrix;
+	paint.kind = SXPaintSolid;
+	paint.color = (SXColor){ (float)r, (float)g, (float)b, 1 };
+	paint.paintToPage = SXIdentityMatrix;
 	paint.alpha = 1;
-	paint.blend = W_BlendNormal;
+	paint.blend = SXBlendNormal;
 	return paint;
 }
 
-void W_InitGraphicsImage(W_GraphicsImage *image, const unsigned char *bytes, size_t size)
+void SXInitImage(SXImage *image, const unsigned char *bytes, size_t size)
 {
 	memset(image, 0, sizeof(*image));
 	image->bytes = bytes;
 	image->size = size;
 }
 
-int W_SetImagePixels(W_GraphicsImage *image, int width, int height)
+int SXSetImagePixels(SXImage *image, int width, int height)
 {
-	W_ClearGraphicsImage(image);
+	SXClearImage(image);
 	memset(image, 0, sizeof(*image));
 	if (width <= 0 || height <= 0 || (size_t)width > SIZE_MAX / 4 / (size_t)height)
 		return 0;
@@ -43,7 +43,7 @@ int W_SetImagePixels(W_GraphicsImage *image, int width, int height)
 	return 1;
 }
 
-void W_ClearGraphicsImage(W_GraphicsImage *image)
+void SXClearImage(SXImage *image)
 {
 	if (image->decoded && image->freeDecoded)
 		image->freeDecoded(image->decoded);
@@ -60,11 +60,11 @@ void W_ClearGraphicsImage(W_GraphicsImage *image)
 /* a determinant this close to 0 flattens the plane: no inverse */
 #define SINGULAR_DETERMINANT 1e-12
 
-const SX_Matrix SX_IdentityMatrix = { 1, 0, 0, 1, 0, 0 };
+const SXMatrix SXIdentityMatrix = { 1, 0, 0, 1, 0, 0 };
 
-SX_Matrix SX_MatrixMultiply(SX_Matrix m, SX_Matrix n)
+SXMatrix SXMatrixMultiply(SXMatrix m, SXMatrix n)
 {
-	SX_Matrix r;
+	SXMatrix r;
 
 	r.a = m.a * n.a + m.c * n.b;
 	r.b = m.b * n.a + m.d * n.b;
@@ -75,7 +75,7 @@ SX_Matrix SX_MatrixMultiply(SX_Matrix m, SX_Matrix n)
 	return r;
 }
 
-int SX_MatrixInverse(SX_Matrix m, SX_Matrix *inverse)
+int SXMatrixInverse(SXMatrix m, SXMatrix *inverse)
 {
 	double det = m.a * m.d - m.b * m.c;
 
@@ -90,7 +90,7 @@ int SX_MatrixInverse(SX_Matrix m, SX_Matrix *inverse)
 	return 1;
 }
 
-void SX_MatrixApply(SX_Matrix m, double x, double y, double *outX, double *outY)
+void SXMatrixApply(SXMatrix m, double x, double y, double *outX, double *outY)
 {
 	*outX = m.a * x + m.c * y + m.e;
 	*outY = m.b * x + m.d * y + m.f;
@@ -103,9 +103,9 @@ void SX_MatrixApply(SX_Matrix m, double x, double y, double *outX, double *outY)
 #define PATH_FIRST_CAPACITY 16
 
 /* the coordinates each verb takes */
-static const int verbCoordinates[] = { [SX_VerbMove] = 2, [SX_VerbLine] = 2, [SX_VerbCubic] = 6, [SX_VerbClose] = 0 };
+static const int verbCoordinates[] = { [SXVerbMove] = 2, [SXVerbLine] = 2, [SXVerbCubic] = 6, [SXVerbClose] = 0 };
 
-static void record(SX_Path *path, SX_PathVerb verb, const double *p)
+static void record(SXPath *path, SXPathVerb verb, const double *p)
 {
 	int n = verbCoordinates[verb];
 
@@ -124,67 +124,67 @@ static void record(SX_Path *path, SX_PathVerb verb, const double *p)
 	path->coordinateCount += n;
 }
 
-void SX_InitPath(SX_Path *path)
+void SXInitPath(SXPath *path)
 {
 	memset(path, 0, sizeof(*path));
 }
 
-void SX_FreePath(SX_Path *path)
+void SXFreePath(SXPath *path)
 {
 	SX_Free(path->verbs);
 	SX_Free(path->coordinates);
-	SX_InitPath(path);
+	SXInitPath(path);
 }
 
-void SX_PathMoveTo(SX_Path *path, double x, double y)
+void SXPathMoveTo(SXPath *path, double x, double y)
 {
 	const double p[] = { x, y };
 
-	record(path, SX_VerbMove, p);
+	record(path, SXVerbMove, p);
 	path->x = path->startX = x;
 	path->y = path->startY = y;
 }
 
-static void beginIfEmpty(SX_Path *path)
+static void beginIfEmpty(SXPath *path)
 {
 	if (path->verbCount == 0)
-		SX_PathMoveTo(path, path->x, path->y);
+		SXPathMoveTo(path, path->x, path->y);
 }
 
-void SX_PathLineTo(SX_Path *path, double x, double y)
+void SXPathLineTo(SXPath *path, double x, double y)
 {
 	const double p[] = { x, y };
 
 	beginIfEmpty(path);
-	record(path, SX_VerbLine, p);
+	record(path, SXVerbLine, p);
 	path->x = x;
 	path->y = y;
 }
 
-void SX_PathCubicTo(SX_Path *path, double x1, double y1, double x2, double y2, double x3, double y3)
+void SXPathCubicTo(SXPath *path, double x1, double y1, double x2, double y2, double x3, double y3)
 {
 	const double p[] = { x1, y1, x2, y2, x3, y3 };
 
 	beginIfEmpty(path);
-	record(path, SX_VerbCubic, p);
+	record(path, SXVerbCubic, p);
 	path->x = x3;
 	path->y = y3;
 }
 
-void SX_PathClose(SX_Path *path)
+void SXPathClose(SXPath *path)
 {
 	if (path->verbCount == 0)
 		return;
-	record(path, SX_VerbClose, NULL);
+	record(path, SXVerbClose, NULL);
 	path->x = path->startX;
 	path->y = path->startY;
 }
 
-void SX_PathRectangle(SX_Path *path, double x, double y, double width, double height)
+void SXPathRectangle(SXPath *path, double x, double y, double width, double height)
 {
-	SX_PathMoveTo(path, x, y);
-	SX_PathLineTo(path, x + width, y);
-	SX_PathLineTo(path, x + width, y + height);
-	SX_PathLineTo(path, x, y + height);
-	SX_PathClose(path);
+	SXPathMoveTo(path, x, y);
+	SXPathLineTo(path, x + width, y);
+	SXPathLineTo(path, x + width, y + height);
+	SXPathLineTo(path, x, y + height);
+	SXPathClose(path);
 }

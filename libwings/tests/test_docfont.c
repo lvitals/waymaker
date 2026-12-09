@@ -52,7 +52,7 @@ static void testBareCFF(void)
 }
 
 /* whether every point of the path, control points too, lies in [minX, maxX] x [minY, maxY] and the corners are reached */
-static int boundedBy(const SX_Path *path, double minX, double minY, double maxX, double maxY)
+static int boundedBy(const SXPath *path, double minX, double minY, double maxX, double maxY)
 {
 	double lo[2] = { 1e300, 1e300 }, hi[2] = { -1e300, -1e300 };
 
@@ -70,7 +70,7 @@ static void testOutlines(void)
 	unsigned char data[512];
 	size_t size = buildFont(data);
 	W_DocFont *font = W_DocOpenFont(data, size, 0);
-	const SX_Path *path;
+	const SXPath *path;
 	double advance;
 
 	CHECK(font != NULL);
@@ -442,9 +442,9 @@ static void testDrawnGlyph(void)
 	W_DocFont *font = W_DocOpenFont(data, size, 0);
 	RImage *image = RCreateImage(20, 20, 0);
 	W_RasterDevice raster;
-	W_DocPaint black = W_DocSolidPaint(0, 0, 0);
+	SXPaint black = SXSolidPaint(0, 0, 0);
 	/* 10 points a size, the baseline at y 15, y down */
-	SX_Matrix glyphToPage = { 10, 0, 0, -10, 2, 15 };
+	SXMatrix glyphToPage = { 10, 0, 0, -10, 2, 15 };
 	const unsigned char *p;
 
 	if (font == NULL || image == NULL) {

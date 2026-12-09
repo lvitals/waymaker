@@ -225,10 +225,10 @@ static int near(const double *a, double r, double g, double b, double alpha)
 	       fabs(a[3] - alpha) < tolerance;
 }
 
-static int systemColor(void *data, W_CSSSystemColor which, double rgba[4])
+static int systemColor(void *data, SXSystemColor which, double rgba[4])
 {
 	(void)data;
-	if (which != W_CSSCanvas)
+	if (which != SXSystemCanvas)
 		return 0;
 	rgba[0] = rgba[1] = rgba[2] = rgba[3] = 1;
 	return 1;

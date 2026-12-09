@@ -31,7 +31,7 @@ typedef struct {
 	int vertical;			/* a vertical writing mode: vi and cqi are vertical */
 	/* the element, for sibling-index() and sibling-count() (counted only when a value uses them: they walk its
 	 * siblings); NULL none */
-	const struct W_DomNode *element;
+	const struct SXNode *element;
 	double percentBasis;		/* > 0: a percentage is this many px at 100% (font-size, line-height) */
 	int colors;			/* idents, hashes and color functions are colors (the grammar takes <color>) */
 } W_CSSComputeContext;

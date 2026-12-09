@@ -3185,6 +3185,13 @@ static const W_CSSBox *findBox(const W_CSSLayout *l, const W_DomNode *element)
 	return found;
 }
 
+const W_CSSStyle *W_CSSLayoutElementStyle(const W_CSSLayout *l, const W_DomNode *element)
+{
+	const W_CSSBox *box = findBox(l, element);
+
+	return box ? box->style : NULL;
+}
+
 int W_CSSLayoutBorderBox(const W_CSSLayout *l, const W_DomNode *element, W_CSSRect *rect)
 {
 	const W_CSSBox *box = findBox(l, element);
@@ -3222,42 +3229,45 @@ int W_CSSLayoutLine(const W_CSSLayout *l, const W_DomNode *element, int line, W_
 	return 1;
 }
 
-/* the characters from start to end of an inline formatting context, UTF-8, into text (size bytes) */
-static void inlineText(const W_CSSInline *in, int start, int end, char *text, size_t size)
+/* the characters from start to end of an inline formatting context in UTF-8: a new string */
+static char *inlineText(const W_CSSInline *in, int start, int end)
 {
+	/* the longest UTF-8 sequence of a code point */
+	enum { UTF8_MAX = 4 };
+	char *text = SX_Alloc((size_t)(end > start ? end - start : 0) * UTF8_MAX + 1);
 	size_t n = 0;
 
 	for (int i = start; i < end; i++) {
 		unsigned c = in->text[i];
-		char u[4];
-		size_t k;
 
-		if (c < 0x80)
-			u[0] = (char)c, k = 1;
-		else if (c < 0x800)
-			u[0] = (char)(0xC0 | c >> 6), u[1] = (char)(0x80 | (c & 0x3F)), k = 2;
-		else if (c < 0x10000)
-			u[0] = (char)(0xE0 | c >> 12), u[1] = (char)(0x80 | (c >> 6 & 0x3F)), u[2] = (char)(0x80 | (c & 0x3F)), k = 3;
-		else
-			u[0] = (char)(0xF0 | c >> 18), u[1] = (char)(0x80 | (c >> 12 & 0x3F)),
-			u[2] = (char)(0x80 | (c >> 6 & 0x3F)), u[3] = (char)(0x80 | (c & 0x3F)), k = 4;
-		if (n + k >= size)
-			break;
-		memcpy(text + n, u, k);
-		n += k;
+		if (c < 0x80) {
+			text[n++] = (char)c;
+		} else if (c < 0x800) {
+			text[n++] = (char)(0xC0 | c >> 6);
+			text[n++] = (char)(0x80 | (c & 0x3F));
+		} else if (c < 0x10000) {
+			text[n++] = (char)(0xE0 | c >> 12);
+			text[n++] = (char)(0x80 | (c >> 6 & 0x3F));
+			text[n++] = (char)(0x80 | (c & 0x3F));
+		} else {
+			text[n++] = (char)(0xF0 | c >> 18);
+			text[n++] = (char)(0x80 | (c >> 12 & 0x3F));
+			text[n++] = (char)(0x80 | (c >> 6 & 0x3F));
+			text[n++] = (char)(0x80 | (c & 0x3F));
+		}
 	}
-	if (size > 0)
-		text[n] = 0;
+	text[n] = 0;
+	return text;
 }
 
-int W_CSSLayoutLineText(const W_CSSLayout *l, const W_DomNode *element, int line, char *text, size_t size)
+char *W_CSSLayoutLineText(const W_CSSLayout *l, const W_DomNode *element, int line)
 {
 	const W_CSSBox *box = findBox(l, element);
 	const W_CSSLine *ln;
 	int start, end;
 
 	if (box == NULL || box->inlines == NULL || line < 0 || line >= box->inlines->lineCount)
-		return 0;
+		return NULL;
 	ln = &box->inlines->lines[line];
 	/* from its first run to the start of the next line's */
 	start = ln->runCount > 0 ? box->inlines->runs[ln->firstRun].start : 0;
@@ -3265,23 +3275,21 @@ int W_CSSLayoutLineText(const W_CSSLayout *l, const W_DomNode *element, int line
 	    ? box->inlines->runs[box->inlines->lines[line + 1].firstRun].start : box->inlines->length;
 	if (ln->runCount == 0)
 		start = end;
-	inlineText(box->inlines, start, end, text, size);
-	return 1;
+	return inlineText(box->inlines, start, end);
 }
 
-int W_CSSLayoutMarker(const W_CSSLayout *l, const W_DomNode *element, W_CSSRect *rect, char *text, size_t size)
+char *W_CSSLayoutMarker(const W_CSSLayout *l, const W_DomNode *element, W_CSSRect *rect)
 {
 	const W_CSSBox *box = findBox(l, element);
 	const W_CSSBox *m;
 
 	if (box == NULL || (m = box->marker) == NULL)
-		return 0;
+		return NULL;
 	rect->x = m->absX;
 	rect->y = m->absY;
 	rect->width = m->border[W_CSSLeft] + m->padding[W_CSSLeft] + m->width + m->padding[W_CSSRight]
 	    + m->border[W_CSSRight];
 	rect->height = m->border[W_CSSTop] + m->padding[W_CSSTop] + m->height + m->padding[W_CSSBottom]
 	    + m->border[W_CSSBottom];
-	inlineText(m->inlines, 0, m->inlines ? m->inlines->length : 0, text, size);
-	return 1;
+	return inlineText(m->inlines, 0, m->inlines ? m->inlines->length : 0);
 }

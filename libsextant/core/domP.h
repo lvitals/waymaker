@@ -17,6 +17,8 @@
 
 #include <stddef.h>
 
+#include <Sextant/SXDOM.h>
+
 typedef enum {
 	W_DomDocument,
 	W_DomDocumentType,
@@ -67,7 +69,7 @@ typedef struct {
 	char *prefix;			/* as written in XML ("xlink" of xlink:href); NULL: none or not known */
 } W_DomAttribute;
 
-typedef struct W_DomNode {
+typedef struct SXNode {
 	W_DomNodeType type;
 	W_DomNamespace ns;		/* an element's */
 	char *namespaceURI;		/* ns W_DomNamespaceOther: an element's namespace */
@@ -78,8 +80,8 @@ typedef struct W_DomNode {
 	char *publicId, *systemId;	/* a doctype's */
 	W_DomAttribute *attributes;	/* an element's, in the order given */
 	int attributeCount, attributeCapacity;
-	struct W_DomNode *parent, *first, *last, *previous, *next;
-	struct W_DomNode *content;	/* a template element's contents: a document fragment */
+	struct SXNode *parent, *first, *last, *previous, *next;
+	struct SXNode *content;	/* a template element's contents: a document fragment */
 	W_DomQuirksMode mode;		/* a document's */
 	const char *encoding;		/* a document's character encoding, by the Encoding Standard's name ("ISO-8859-8"), set by
 					 * whoever decoded it; NULL: UTF-8. Not owned (a W_Encoding's name) */

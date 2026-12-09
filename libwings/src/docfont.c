@@ -3,8 +3,8 @@
  *
  * A W_DocFont is a font file (otfont.c: TrueType, OpenType, bare CFF,
  * Type 1), embedded in a document or installed, as a font the graphics
- * context draws with (its SX_Font), and the outlines of its
- * glyphs as SX_Path, made the first time each glyph is drawn and kept until
+ * context draws with (its SXFont), and the outlines of its
+ * glyphs as SXPath, made the first time each glyph is drawn and kept until
  * the font closes. Outlines are in ems, y up, the pen at the origin: the glyph
  * space of PDF, PostScript and CSS with the font size taken out, which
  * the handler puts back in the matrix it draws the glyph with.
@@ -26,16 +26,16 @@
 #define UNKNOWN_DESCENT (-0.2)
 
 struct W_DocFont {
-	SX_Font handle;		/* first: what the graphics context is given */
+	SXFont handle;		/* first: what the graphics context is given */
 	W_FontFile *file;
 	unsigned glyphCount;
 	double unitsPerEm;
-	SX_Path **outlines;	/* glyphCount of them, NULL until made */
+	SXPath **outlines;	/* glyphCount of them, NULL until made */
 	double *advances;	/* ems; meaningful where outlines are */
 	int borrowed;		/* the file is someone else's: not closed with the font */
 };
 
-static const SX_FontOps fontOps;
+static const SXFontOps fontOps;
 
 static W_DocFont *wrap(W_FontFile *file)
 {
@@ -115,7 +115,7 @@ void W_DocCloseFont(W_DocFont *font)
 	if (font->outlines) {
 		for (unsigned i = 0; i < font->glyphCount; i++) {
 			if (font->outlines[i]) {
-				SX_FreePath(font->outlines[i]);
+				SXFreePath(font->outlines[i]);
 				free(font->outlines[i]);
 			}
 		}
@@ -164,7 +164,7 @@ static long readValue(const unsigned char **s)
 }
 
 /* the commands of fontdata.h, in font units relative to each other, as a path in ems; each contour closed */
-static void decodeOutline(const unsigned char *s, double unitsPerEm, SX_Path *path)
+static void decodeOutline(const unsigned char *s, double unitsPerEm, SXPath *path)
 {
 	long x = 0, y = 0;
 	int open = 0;
@@ -184,30 +184,30 @@ static void decodeOutline(const unsigned char *s, double unitsPerEm, SX_Path *pa
 		}
 		if (command == W_PATH_MOVE) {
 			if (open)
-				SX_PathClose(path);
-			SX_PathMoveTo(path, p[0], p[1]);
+				SXPathClose(path);
+			SXPathMoveTo(path, p[0], p[1]);
 			open = 1;
 		} else if (command == W_PATH_LINE) {
-			SX_PathLineTo(path, p[0], p[1]);
+			SXPathLineTo(path, p[0], p[1]);
 		} else {
-			SX_PathCubicTo(path, p[0], p[1], p[2], p[3], p[4], p[5]);
+			SXPathCubicTo(path, p[0], p[1], p[2], p[3], p[4], p[5]);
 		}
 	}
 	if (open)
-		SX_PathClose(path);
+		SXPathClose(path);
 }
 
-const SX_Path *W_DocFontGlyph(W_DocFont *font, unsigned glyph, double *advance)
+const SXPath *W_DocFontGlyph(W_DocFont *font, unsigned glyph, double *advance)
 {
 	const unsigned char *commands;
 	unsigned units;
-	SX_Path *path;
+	SXPath *path;
 
 	*advance = 0;
 	if (glyph >= font->glyphCount || font->unitsPerEm <= 0)
 		return NULL;
 	if (font->outlines == NULL) {
-		font->outlines = calloc(font->glyphCount, sizeof(SX_Path *));
+		font->outlines = calloc(font->glyphCount, sizeof(SXPath *));
 		font->advances = calloc(font->glyphCount, sizeof(double));
 		if (font->outlines == NULL || font->advances == NULL) {
 			free(font->outlines);
@@ -222,9 +222,9 @@ const SX_Path *W_DocFontGlyph(W_DocFont *font, unsigned glyph, double *advance)
 		return font->outlines[glyph];
 	}
 	commands = W_FontFileGlyphPath(font->file, glyph, &units);
-	if (commands == NULL || (path = malloc(sizeof(SX_Path))) == NULL)
+	if (commands == NULL || (path = malloc(sizeof(SXPath))) == NULL)
 		return NULL;
-	SX_InitPath(path);
+	SXInitPath(path);
 	decodeOutline(commands, font->unitsPerEm, path);
 	font->outlines[glyph] = path;
 	font->advances[glyph] = units / font->unitsPerEm;
@@ -232,24 +232,24 @@ const SX_Path *W_DocFontGlyph(W_DocFont *font, unsigned glyph, double *advance)
 	return path;
 }
 
-SX_Font *W_DocFontHandle(W_DocFont *font)
+SXFont *W_DocFontHandle(W_DocFont *font)
 {
 	return &font->handle;
 }
 
 /* ---- the font as the graphics context asks of it ---- */
 
-static unsigned handleGlyphIndex(SX_Font *handle, unsigned codepoint)
+static unsigned handleGlyphIndex(SXFont *handle, unsigned codepoint)
 {
 	return W_FontFileGlyphIndex(((W_DocFont *)handle)->file, codepoint);
 }
 
-static const SX_Path *handleGlyph(SX_Font *handle, unsigned glyph, double *advance)
+static const SXPath *handleGlyph(SXFont *handle, unsigned glyph, double *advance)
 {
 	return W_DocFontGlyph((W_DocFont *)handle, glyph, advance);
 }
 
-static void handleMetrics(SX_Font *handle, SX_FontMetrics *m)
+static void handleMetrics(SXFont *handle, SXFontMetrics *m)
 {
 	W_DocFont *font = (W_DocFont *)handle;
 	W_FontTypography t;
@@ -271,7 +271,7 @@ static void handleMetrics(SX_Font *handle, SX_FontMetrics *m)
 	m->underlineThickness = t.underlineThickness / em;
 }
 
-static const SX_FontOps fontOps = {
+static const SXFontOps fontOps = {
 	.glyphIndex = handleGlyphIndex,
 	.glyph = handleGlyph,
 	.metrics = handleMetrics,

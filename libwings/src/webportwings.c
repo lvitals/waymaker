@@ -1,5 +1,5 @@
 /*
- * webportwings.c -- the web engine's platform on libwings (webplatformP.h)
+ * webportwings.c -- the web engine's platform on libwings (SXPlatform.h)
  *
  * What the engine asks of the system, answered by libwings: the fonts of
  * the font database (WSystemFonts.h), the files of file: URLs, the colors
@@ -18,7 +18,7 @@
  */
 #include "WINGsP.h"
 #include "docfontP.h"
-#include "webplatformP.h"
+#include "webportP.h"
 
 #include <WINGs/WBidi.h>
 #include <WINGs/WINGs.h>
@@ -41,7 +41,7 @@ static struct {
 	int count, capacity;
 } faces;
 
-static SX_Font *faceFont(W_FontFile *file)
+static SXFont *faceFont(W_FontFile *file)
 {
 	if (file == NULL)
 		return NULL;
@@ -60,10 +60,10 @@ static SX_Font *faceFont(W_FontFile *file)
 	return W_DocFontHandle(faces.fonts[faces.count++]);
 }
 
-static SX_Font *findFont(void *data, const char *family, int style, int *mono)
+static SXFont *findFont(void *data, const char *family, int style, int *mono)
 {
 	Bool isMono = False;
-	int flags = ((style & W_WebFontBold) ? W_FONT_BOLD : 0) | ((style & W_WebFontItalic) ? W_FONT_ITALIC : 0);
+	int flags = ((style & SXFontBold) ? W_FONT_BOLD : 0) | ((style & SXFontItalic) ? W_FONT_ITALIC : 0);
 	W_FontFile *file = W_FindSystemFont(family, flags, NULL, &isMono);
 
 	(void)data;
@@ -71,7 +71,7 @@ static SX_Font *findFont(void *data, const char *family, int style, int *mono)
 	return faceFont(file);
 }
 
-static SX_Font *fallbackFont(void *data, unsigned codepoint, int mono, unsigned *glyph)
+static SXFont *fallbackFont(void *data, unsigned codepoint, int mono, unsigned *glyph)
 {
 	(void)data;
 	return faceFont(W_FallbackFont(codepoint, mono ? True : False, glyph));
@@ -166,46 +166,46 @@ static void readPalette(void)
  * text the dimmed text, highlights and selected items the chosen rows,
  * links and the accent the accent.
  */
-static int systemColor(void *data, W_CSSSystemColor which, double rgba[4])
+static int systemColor(void *data, SXSystemColor which, double rgba[4])
 {
 	RColor c;
 
 	(void)data;
 	readPalette();
 	switch (which) {
-	case W_CSSCanvas:
-	case W_CSSField:
+	case SXSystemCanvas:
+	case SXSystemField:
 		c = palette.base;
 		break;
-	case W_CSSCanvasText:
-	case W_CSSFieldText:
-	case W_CSSButtonText:
+	case SXSystemCanvasText:
+	case SXSystemFieldText:
+	case SXSystemButtonText:
 		c = palette.text;
 		break;
-	case W_CSSButtonFace:
+	case SXSystemButtonFace:
 		c = palette.control;
 		break;
-	case W_CSSButtonBorder:
+	case SXSystemButtonBorder:
 		c = palette.dark;
 		break;
-	case W_CSSGrayText:
+	case SXSystemGrayText:
 		c = palette.dim;
 		break;
-	case W_CSSHighlight:
-	case W_CSSSelectedItem:
-	case W_CSSMark:
+	case SXSystemHighlight:
+	case SXSystemSelectedItem:
+	case SXSystemMark:
 		c = palette.selected;
 		break;
-	case W_CSSHighlightText:
-	case W_CSSSelectedItemText:
-	case W_CSSMarkText:
-	case W_CSSAccentColorText:
+	case SXSystemHighlightText:
+	case SXSystemSelectedItemText:
+	case SXSystemMarkText:
+	case SXSystemAccentColorText:
 		c = palette.selectedText;
 		break;
-	case W_CSSAccentColor:
-	case W_CSSLinkText:
-	case W_CSSVisitedText:
-	case W_CSSActiveText:
+	case SXSystemAccentColor:
+	case SXSystemLinkText:
+	case SXSystemVisitedText:
+	case SXSystemActiveText:
 		c = palette.accent;
 		break;
 	default:
@@ -239,40 +239,40 @@ static int imageSize(void *data, const unsigned char *bytes, size_t size, double
 }
 
 /* the Bidi_Class of WBidi.h (the Unicode Character Database), name by name */
-static W_WebBidiClass bidiClass(void *data, unsigned codepoint)
+static SXBidiClass bidiClass(void *data, unsigned codepoint)
 {
 	(void)data;
 	switch (W_BidiClassOf(codepoint)) {
-	case W_BIDI_L: return W_WebBidiL;
-	case W_BIDI_R: return W_WebBidiR;
-	case W_BIDI_AL: return W_WebBidiAL;
-	case W_BIDI_EN: return W_WebBidiEN;
-	case W_BIDI_ES: return W_WebBidiES;
-	case W_BIDI_ET: return W_WebBidiET;
-	case W_BIDI_AN: return W_WebBidiAN;
-	case W_BIDI_CS: return W_WebBidiCS;
-	case W_BIDI_NSM: return W_WebBidiNSM;
-	case W_BIDI_BN: return W_WebBidiBN;
-	case W_BIDI_B: return W_WebBidiB;
-	case W_BIDI_S: return W_WebBidiS;
-	case W_BIDI_WS: return W_WebBidiWS;
-	case W_BIDI_LRE: return W_WebBidiLRE;
-	case W_BIDI_LRO: return W_WebBidiLRO;
-	case W_BIDI_RLE: return W_WebBidiRLE;
-	case W_BIDI_RLO: return W_WebBidiRLO;
-	case W_BIDI_PDF: return W_WebBidiPDF;
-	case W_BIDI_LRI: return W_WebBidiLRI;
-	case W_BIDI_RLI: return W_WebBidiRLI;
-	case W_BIDI_FSI: return W_WebBidiFSI;
-	case W_BIDI_PDI: return W_WebBidiPDI;
+	case W_BIDI_L: return SXBidiL;
+	case W_BIDI_R: return SXBidiR;
+	case W_BIDI_AL: return SXBidiAL;
+	case W_BIDI_EN: return SXBidiEN;
+	case W_BIDI_ES: return SXBidiES;
+	case W_BIDI_ET: return SXBidiET;
+	case W_BIDI_AN: return SXBidiAN;
+	case W_BIDI_CS: return SXBidiCS;
+	case W_BIDI_NSM: return SXBidiNSM;
+	case W_BIDI_BN: return SXBidiBN;
+	case W_BIDI_B: return SXBidiB;
+	case W_BIDI_S: return SXBidiS;
+	case W_BIDI_WS: return SXBidiWS;
+	case W_BIDI_LRE: return SXBidiLRE;
+	case W_BIDI_LRO: return SXBidiLRO;
+	case W_BIDI_RLE: return SXBidiRLE;
+	case W_BIDI_RLO: return SXBidiRLO;
+	case W_BIDI_PDF: return SXBidiPDF;
+	case W_BIDI_LRI: return SXBidiLRI;
+	case W_BIDI_RLI: return SXBidiRLI;
+	case W_BIDI_FSI: return SXBidiFSI;
+	case W_BIDI_PDI: return SXBidiPDI;
 	case W_BIDI_ON: break;
 	}
-	return W_WebBidiON;
+	return SXBidiON;
 }
 
-const W_WebPlatform *W_WingsWebPlatform(void)
+const SXPlatform *W_WingsWebPlatform(void)
 {
-	static const W_WebPlatform platform = {
+	static const SXPlatform platform = {
 		.findFont = findFont,
 		.fallbackFont = fallbackFont,
 		.genericFamily = genericFamily,

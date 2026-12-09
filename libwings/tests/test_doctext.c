@@ -31,18 +31,18 @@
 static W_DocFont *font;
 
 /* each character of text a glyph at (x, y) on the baseline, along the page's x; where the last ends */
-static double drawWord(W_DocDevice *d, const char *text, double x, double y, double gap)
+static double drawWord(SXDevice *d, const char *text, double x, double y, double gap)
 {
 	size_t at = 0, length = strlen(text);
 
 	while (at < length) {
 		int bytes = wutf8_next(text + at, length - at);
 		char one[8];
-		SX_Matrix glyphToPage = { SIZE, 0, 0, -SIZE, x, y };
+		SXMatrix glyphToPage = { SIZE, 0, 0, -SIZE, x, y };
 
 		memcpy(one, text + at, (size_t)bytes);
 		one[bytes] = 0;
-		W_DocFillGlyph(d, W_DocFontHandle(font), TEST_FONT_A, glyphToPage, NULL, one);
+		SXFillGlyph(d, W_DocFontHandle(font), TEST_FONT_A, glyphToPage, NULL, one);
 		x += ADVANCE + gap;
 		at += (size_t)bytes;
 	}
@@ -52,7 +52,7 @@ static double drawWord(W_DocDevice *d, const char *text, double x, double y, dou
 /* the page of the tests: two lines of a paragraph, then another paragraph */
 static WMDocumentText *samplePage(void)
 {
-	W_DocDevice *d = W_NewTextDevice();
+	SXDevice *d = W_NewTextDevice();
 	double x;
 	WMDocumentStatus status;
 
@@ -86,7 +86,7 @@ static void testReadingOrder(void)
 
 static void testSpacing(void)
 {
-	W_DocDevice *d = W_NewTextDevice();
+	SXDevice *d = W_NewTextDevice();
 	WMDocumentText *t;
 	double x;
 	WMDocumentStatus status;
@@ -105,7 +105,7 @@ static void testSpacing(void)
 
 	/* a glyph that stands for two characters (a ligature): its box split between them */
 	d = W_NewTextDevice();
-	W_DocFillGlyph(d, W_DocFontHandle(font), TEST_FONT_A, (SX_Matrix){ SIZE, 0, 0, -SIZE, LEFT, TOP }, NULL, "fi");
+	SXFillGlyph(d, W_DocFontHandle(font), TEST_FONT_A, (SXMatrix){ SIZE, 0, 0, -SIZE, LEFT, TOP }, NULL, "fi");
 	t = W_FinishTextDevice(d, &status);
 	CHECK_STR(t ? WMDocumentTextString(t) : "", "fi\n");
 	if (t) {
@@ -117,7 +117,7 @@ static void testSpacing(void)
 	/* text turned a quarter: reading down the page, still one line */
 	d = W_NewTextDevice();
 	for (int i = 0; i < 4; i++)
-		W_DocFillGlyph(d, W_DocFontHandle(font), TEST_FONT_A, (SX_Matrix){ 0, SIZE, SIZE, 0, LEFT, TOP + i * ADVANCE }, NULL,
+		SXFillGlyph(d, W_DocFontHandle(font), TEST_FONT_A, (SXMatrix){ 0, SIZE, SIZE, 0, LEFT, TOP + i * ADVANCE }, NULL,
 			       (const char[]){ "down"[i], 0 });
 	t = W_FinishTextDevice(d, &status);
 	CHECK_STR(t ? WMDocumentTextString(t) : "", "down\n");
@@ -193,15 +193,15 @@ static void testSelection(void)
 
 static void testLinks(void)
 {
-	W_DocDevice *d = W_NewBoxDevice();
+	SXDevice *d = W_NewBoxDevice();
 	WMDocumentLinks *links;
 	WMDocumentStatus status;
 	char uri[] = "https://example.org/";
-	W_DocLink web = { 10, 10, 110, 30, uri, 0, 0, 0 };
-	W_DocLink page = { 50, 20, 150, 40, NULL, 3, -1, -1 };
+	SXLink web = { 10, 10, 110, 30, uri, 0, 0, 0 };
+	SXLink page = { 50, 20, 150, 40, NULL, 3, -1, -1 };
 
-	W_DocAddLink(d, &web);
-	W_DocAddLink(d, &page);
+	SXAddLink(d, &web);
+	SXAddLink(d, &page);
 	uri[0] = 'X';		/* the device keeps its own copy */
 	links = W_FinishBoxDevice(d, &status);
 	CHECK(links != NULL && status == WMDocumentOK);

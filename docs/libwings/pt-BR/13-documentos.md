@@ -435,7 +435,7 @@ WDocument.h (público)          document.c: confere argumentos e capacidades, de
 struct WMDocumentFormat  ←── um handler por formato (doccomic.c: CBZ, CBT, CB7; outros pelo plano)
         │ desenha por                        │ lê e grava por
         ▼                                    ▼
-W_DocDevice (docraster.c: pixels)      WArchive.h (archive.c, archivezip.c, archivetar.c, archive7z.c)
+SXDevice (docraster.c: pixels)      WArchive.h (archive.c, archivezip.c, archivetar.c, archive7z.c)
                                              │
                                              ▼
                                        WCompress.h (flate.c; LZMA: lzma.c)
@@ -458,7 +458,7 @@ tabela de operações.
 | `open(W_DocProbe *, void **state)` | o estado do documento a partir do arquivo |
 | `create(void **state)` | um documento novo (se `WMDocumentCanWrite`) |
 | `close(void *state)` | libera tudo |
-| `pageCount`, `pageSize`, `renderPage` | as páginas; `renderPage` desenha pelo `W_DocDevice` recebido |
+| `pageCount`, `pageSize`, `renderPage` | as páginas; `renderPage` desenha pelo `SXDevice` recebido |
 | `pageImage` | opcional: os bytes da imagem que a página é, para quem grava sem recodificar |
 | `insertImage`, `removePage`, `movePage` | edição (se `WMDocumentCanEditPages`) |
 | `metadata`, `setMetadata` | metadados; `value` NULL remove |
@@ -469,50 +469,50 @@ arquivo já aberto como arquivo compactado (`W_DocProbeArchive`, aberto uma
 vez para todos os probes). Um `open` que fica com o arquivo compactado o
 toma para si com `W_DocProbeTakeArchive`.
 
-### O dispositivo (`W_DocDevice`, `libsextant/graphics/graphicsP.h`)
+### O dispositivo (`SXDevice`, `libsextant/include/Sextant/SXGraphics.h`)
 
 Um handler não sabe para onde desenha. Ele chama as operações do
-dispositivo, as do modelo de imagem do PDF, por `W_DocFillPath`,
-`W_DocDrawImage`, `W_DocFillGlyph`, `W_DocAddLink` e as outras, que pulam
+dispositivo, as do modelo de imagem do PDF, por `SXFillPath`,
+`SXDrawImage`, `SXFillGlyph`, `SXAddLink` e as outras, que pulam
 o que um dispositivo deixa NULL: o raster não guarda links, o de texto
 (`doctext.c`) só glifos, o de caixas (`doclinks.c`) só links. As
 coordenadas são pontos da página, y para baixo; cada operação recebe a
-matriz do seu próprio espaço para a página (`ctm`, um `SX_Matrix`). O
-dispositivo fica em `libsextant/graphics/graphicsP.h`, que não sabe nada de documentos
+matriz do seu próprio espaço para a página (`ctm`, um `SXMatrix`). O
+dispositivo fica em `libsextant/include/Sextant/SXGraphics.h`, que não sabe nada de documentos
 (o layout do CSS pinta por ele também) e fala o seu próprio vocabulário,
-feito em `libsextant/graphics/graphics.c`: `SX_Matrix`, `SX_Path` (verbos e pontos como
-ditos, nunca achatados ali), `SX_FillRule`, `SX_StrokeStyle`,
-`SX_Color`, `SX_Gradient`, `W_GraphicsImage`. O dispositivo raster
+feito em `libsextant/graphics/graphics.c`: `SXMatrix`, `SXPath` (verbos e pontos como
+ditos, nunca achatados ali), `SXFillRule`, `SXStrokeStyle`,
+`SXColor`, `SXGradient`, `SXImage`. O dispositivo raster
 (`src/rasterdeviceP.h`, `docraster.c`) os traduz para os da libwings
 (`WPath.h`) ao desenhar; o núcleo do motor web nunca vê `WPath.h`
 (`make check-layers`).
 
 | Operação | Desenha |
 |---|---|
-| `fillPath(device, path, ctm, rule, paint)` | um `SX_Path` preenchido, nonzero ou even-odd |
-| `strokePath(device, path, ctm, style, paint)` | o seu traço; as medidas do `SX_StrokeStyle` no espaço do usuário, largura 0 é uma linha de um pixel |
-| `drawImage(device, image, placement, alpha, blend)` | uma `W_GraphicsImage` (os bytes de uma imagem, que o dispositivo decodifica, ou pixels RGBA) no quadrado unitário que `placement` leva à página, como o PDF posiciona imagens; o dispositivo raster guarda na imagem o que decodificou e desenha um SVG no tamanho em que ele é desenhado |
+| `fillPath(device, path, ctm, rule, paint)` | um `SXPath` preenchido, nonzero ou even-odd |
+| `strokePath(device, path, ctm, style, paint)` | o seu traço; as medidas do `SXStrokeStyle` no espaço do usuário, largura 0 é uma linha de um pixel |
+| `drawImage(device, image, placement, alpha, blend)` | uma `SXImage` (os bytes de uma imagem, que o dispositivo decodifica, ou pixels RGBA) no quadrado unitário que `placement` leva à página, como o PDF posiciona imagens; o dispositivo raster guarda na imagem o que decodificou e desenha um SVG no tamanho em que ele é desenhado |
 | `pushClip(device, path, ctm, rule)` / `popClip(device)` | o que vem depois recortado também pelo caminho, até o pop correspondente |
 | `beginGroup(device, alpha, blend)` / `endGroup(device)` | o que vem depois composto como um grupo isolado |
-| `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | um glifo de uma `SX_Font`; `text` é o que ele representa, para os dispositivos que guardam texto |
-| `addLink(device, link)` | um `W_DocLink`: a sua área e um `uri`, ou com `uri` NULL uma `page` do mesmo documento e o seu ponto |
+| `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | um glifo de uma `SXFont`; `text` é o que ele representa, para os dispositivos que guardam texto |
+| `addLink(device, link)` | um `SXLink`: a sua área e um `uri`, ou com `uri` NULL uma `page` do mesmo documento e o seu ponto |
 
-Um `W_DocPaint` é uma cor sólida, um `SX_Gradient` (linear ou radial,
+Um `SXPaint` é uma cor sólida, um `SXGradient` (linear ou radial,
 pad, reflect ou repeat) ou um ladrilho de padrão repetido pelo plano, que
-ocupa o quadrado unitário do seu espaço: uma `W_GraphicsImage`, ou um
+ocupa o quadrado unitário do seu espaço: uma `SXImage`, ou um
 gradiente visto pelo ladrilho (`gradientToTile`), que o dispositivo
 amostra em cada pixel, e assim o motor nunca gera pixels próprios, posicionado por `paintToPage`, com um `alpha` constante e
-um `W_BlendMode`: normal, os modos separáveis (multiply, screen,
+um `SXBlendMode`: normal, os modos separáveis (multiply, screen,
 overlay, darken, lighten, color dodge e burn, hard e soft light,
 difference, exclusion) e os não separáveis (hue, saturation, color,
-luminosity). `W_DocSolidPaint(r, g, b)` faz o caso comum.
+luminosity). `SXSolidPaint(r, g, b)` faz o caso comum.
 
-O contexto só pergunta a uma fonte por meio de `SX_Font` (`graphicsP.h`):
+O contexto só pergunta a uma fonte por meio de `SXFont` (`SXGraphics.h`):
 o glifo de um caractere, o contorno e o avanço de um glifo em ems, e as
-suas `SX_FontMetrics` (ascendente, descendente, entrelinha, alturas de x
+suas `SXFontMetrics` (ascendente, descendente, entrelinha, alturas de x
 e de maiúscula, sublinhado, tachado, sub e sobrescrito, em ems). Quem
 faz uma fonte preenche as suas operações: as fontes instaladas vêm da
-plataforma do motor web, já como `SX_Font`.
+plataforma do motor web, já como `SXFont`.
 
 Um `W_DocFont` (`docfont.c`, `src/docfontP.h`) é um arquivo de fonte
 como uma dessas fontes (`W_DocFontHandle`): uma que o documento embute,
@@ -592,10 +592,10 @@ estado por arquivo aberto, como o 7z guarda suas pastas). Acrescente o valor a
 - **Preservar o que não se entende.** Ao regravar um arquivo do mesmo
   formato, elementos e entradas desconhecidos ficam como estavam.
 - **O motor web só pergunta à sua plataforma.** A cascata e o layout
-  recebem uma `W_WebPlatform` (`libsextant/core/webplatformP.h`) nas suas opções e
+  recebem uma `SXPlatform` (`libsextant/include/Sextant/SXPlatform.h`) nas suas opções e
   nada solto: os bytes de folhas de estilo e imagens (`load`, só URLs
   absolutas; as `data:` o motor lê sozinho), as fontes instaladas como
-  `SX_Font`, os tamanhos naturais das imagens, as cores de sistema (a
+  `SXFont`, os tamanhos naturais das imagens, as cores de sistema (a
   plataforma da libwings: as da sua paleta, `WidgetColors` ou as do
   WINGs, com ou sem tela). Os
   testes dão a sua própria plataforma (uma fonte para toda família,
@@ -615,6 +615,21 @@ estado por arquivo aberto, como o 7z guarda suas pastas). Acrescente o valor a
   inclusão além dos seus. O `make check-layers` da libwings falha se a
   `libwings.so` incluir o motor: só os arquivos que ligam os dois (a
   plataforma, o dispositivo raster, os documentos) o fazem.
+- **De fora, o motor web só pela API pública.** `libsextant/include/Sextant/`:
+  `Sextant.h` (versão; inclui os outros), `SXDOM.h` (HTML e XML lidos em
+  árvore, a árvore percorrida e construída, seletores), `SXStyle.h` (a
+  cascata, o meio, o estilo computado de uma propriedade como texto),
+  `SXLayout.h` (layout, caixas, linhas, marcadores, cores usadas,
+  paginação, pintura), `SXGraphics.h` (o contexto gráfico),
+  `SXPlatform.h` (a plataforma). Os tipos são opacos (`SXNode`,
+  `SXCascade`, `SXStyle`, `SXLayout`); as funções, finas, ficam em
+  `libsextant/api/`. Um cabeçalho público só inclui outros públicos e a
+  libc; a libwings compila só com `-I../libsextant/include` e o `make
+  check-layers` dela recusa um cabeçalho privado do motor; o
+  `tests/test_api.c` do Sextant usa só a API, sobre a plataforma de teste
+  (`tests/testplatform.h`: classes bidi e uma fonte sintética de
+  métricas fixas para toda família). O `make check-version` confere que a
+  versão de `Sextant.h` é a do Makefile.
 - **Testes** com arquivos gerados por outros programas (zip, tar, bsdtar,
   7-Zip e Python durante o desenvolvimento), amostras deles nos testes,
   sanitizers limpos, e arquivos danificados: o leitor de 7z passou por

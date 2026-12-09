@@ -28,22 +28,14 @@
 #include "csscascadeP.h"
 #include "csscolorP.h"
 #include "cssfontP.h"
-#include "graphicsP.h"
-#include "webplatformP.h"
+#include <Sextant/SXGraphics.h>
+#include <Sextant/SXLayout.h>
+#include <Sextant/SXPlatform.h>
 
-typedef struct W_CSSLayout W_CSSLayout;
+typedef struct SXLayout W_CSSLayout;
 
-typedef struct {
-	double viewportWidth, viewportHeight;	/* the initial containing block, in px */
-	const char *base;		/* the document's URL: what its images' URLs resolve against; NULL none */
-	/*
-	 * Where the engine runs (webplatformP.h): the installed fonts, the
-	 * bytes of images and their natural sizes, the system colors. NULL:
-	 * no font (no character is drawn, none takes room), no image, no
-	 * system color
-	 */
-	const W_WebPlatform *platform;
-} W_CSSLayoutOptions;
+/* the options of SXLayout.h */
+typedef SXLayoutOptions W_CSSLayoutOptions;
 
 /* the document's root element laid out with the cascade's styles; options as above */
 W_CSSLayout *W_CSSLayoutDocument(W_CSSCascade *cascade, const W_DomNode *document, const W_CSSLayoutOptions *options);
@@ -53,16 +45,12 @@ void W_FreeCSSLayout(W_CSSLayout *layout);
 void W_CSSLayoutSize(const W_CSSLayout *layout, double *width, double *height);
 
 /* the layout painted through device; cssToPage takes CSS pixels to the page */
-void W_CSSPaintLayout(const W_CSSLayout *layout, W_DocDevice *device, SX_Matrix cssToPage);
+void W_CSSPaintLayout(const W_CSSLayout *layout, SXDevice *device, SXMatrix cssToPage);
 
 /* ---- Pages (csspage.c; Paged Media 3, Fragmentation 3) ---- */
 
-/* a page: the slice of the layout it shows, laid out at the page area's width */
-typedef struct {
-	double top, bottom;		/* from top (the top border edge of its first content) down to bottom */
-	unsigned pseudos;		/* W_CSSPageFirst, ...Left, ...Right, ...Blank (a page a left or right break left empty) */
-	const char *name;		/* its page type (the page property; the layout's string), NULL none */
-} W_CSSPage;
+/* a page: the slice of the layout it shows, laid out at the page area's width (SXLayout.h) */
+typedef SXPage W_CSSPage;
 
 /*
  * The layout cut into pages of height px (the page area's): their count,
@@ -71,37 +59,35 @@ typedef struct {
  */
 int W_CSSPaginate(const W_CSSLayout *layout, double height, W_CSSPage **pages);
 /* one page painted: cssToPage takes CSS px of the page area (its top left 0, 0) to the page */
-void W_CSSPaintPage(const W_CSSLayout *layout, const W_CSSPage *page, W_DocDevice *device, SX_Matrix cssToPage);
+void W_CSSPaintPage(const W_CSSLayout *layout, const W_CSSPage *page, SXDevice *device, SXMatrix cssToPage);
 
-/* the page box of a page (Paged Media 3, 7, 8), in px */
-typedef struct {
-	double width, height;		/* the page */
-	double margin[4];		/* its margins (W_CSSTop, ...): the page area inside them */
-} W_CSSPageBox;
+/* the page box of a page (Paged Media 3, 7, 8), in px (SXLayout.h) */
+typedef SXPageBox W_CSSPageBox;
 
 /* the page box  gives a page (its type and pseudo-classes) of a document whose root has the style root; the
  * default size the caller's (size: auto) */
 void W_CSSPageGeometry(W_CSSCascade *cascade, const W_CSSStyle *root, const char *name, unsigned pseudos,
 		       double defaultWidth, double defaultHeight, W_CSSPageBox *box);
 
-typedef struct {
-	double x, y, width, height;
-} W_CSSRect;
+typedef SXRect W_CSSRect;
 
+/* the style of the first box an element generates (the layout's); NULL when it generates none */
+const W_CSSStyle *W_CSSLayoutElementStyle(const W_CSSLayout *layout, const W_DomNode *element);
 /* the border box of the first box an element generates; 0 when it generates none */
 int W_CSSLayoutBorderBox(const W_CSSLayout *layout, const W_DomNode *element, W_CSSRect *box);
 /* the line boxes of the block container an element generates: how many, and the rect of one */
 int W_CSSLayoutLineCount(const W_CSSLayout *layout, const W_DomNode *element);
 int W_CSSLayoutLine(const W_CSSLayout *layout, const W_DomNode *element, int line, W_CSSRect *rect);
-/* ... the characters on one (UTF-8, white space processed, an atomic inline U+FFFC) into text (size bytes); 0 when
- * there is no such line */
-int W_CSSLayoutLineText(const W_CSSLayout *layout, const W_DomNode *element, int line, char *text, size_t size);
-/* the outside marker of a list item: its border box and its text; 0 when it has none */
-int W_CSSLayoutMarker(const W_CSSLayout *layout, const W_DomNode *element, W_CSSRect *box, char *text, size_t size);
+/* ... the characters on one (UTF-8, white space processed, an atomic inline U+FFFC), a new string (SX_Free); NULL
+ * when there is no such line */
+char *W_CSSLayoutLineText(const W_CSSLayout *layout, const W_DomNode *element, int line);
+/* the outside marker of a list item: its border box, and its text as a new string; NULL when it has none */
+char *W_CSSLayoutMarker(const W_CSSLayout *layout, const W_DomNode *element, W_CSSRect *box);
 
 /* ---- Inside: what the layout keeps, for painting (csslayout.c, cssinline.c, csspaint.c) ---- */
 
-enum { W_CSSTop, W_CSSRight, W_CSSBottom, W_CSSLeft };
+/* the sides, the indexes of margins, borders and paddings: those of SXLayout.h */
+enum { W_CSSTop = SXTop, W_CSSRight = SXRight, W_CSSBottom = SXBottom, W_CSSLeft = SXLeft };
 
 typedef struct W_CSSBox W_CSSBox;
 typedef struct W_CSSImage W_CSSImage;
@@ -121,7 +107,7 @@ typedef struct W_CSSInlineBox {
 /* a run of glyphs of one font and one inline box on a line */
 typedef struct {
 	W_CSSInlineBox *box;
-	SX_Font *font;
+	SXFont *font;
 	double x, baseline;		/* the pen at its start, in the container's content box */
 	double fontSize;
 	int start, count;		/* its characters in the container's text */
@@ -154,7 +140,7 @@ struct W_CSSInline {
 	unsigned *text;			/* the characters after white space processing */
 	unsigned char *flags;		/* W_CSS_CHAR_* of each */
 	unsigned *glyphs;
-	SX_Font **fonts;
+	SXFont **fonts;
 	double *advances;		/* px, letter- and word-spacing in */
 	W_CSSInlineBox **owner;		/* the innermost inline box of each character */
 	int length;
@@ -312,7 +298,7 @@ typedef struct W_CSSCounter W_CSSCounter;
 typedef struct W_CSSGenerated W_CSSGenerated;
 typedef struct W_CSSCounterName W_CSSCounterName;
 
-struct W_CSSLayout {
+struct SXLayout {
 	W_CSSCascade *cascade;
 	W_CSSLayoutOptions options;
 	W_CSSFonts *fonts;		/* the platform's installed fonts, as styles ask for them */
@@ -362,7 +348,7 @@ W_CSSImage *W_CSSInlineSVG(W_CSSLayout *layout, const W_DomNode *svg);
 /* its natural width, height (below 0: none) and ratio (width / height, 0: none) (Images 3, 5.1) */
 void W_CSSImageNaturalSize(const W_CSSImage *image, double *width, double *height, double *ratio);
 /* what the graphics context draws: its bytes, decoded by the device (the image's, freed with the layout) */
-W_GraphicsImage *W_CSSImageGraphic(W_CSSImage *image);
+SXImage *W_CSSImageGraphic(W_CSSImage *image);
 void W_CSSFreeImages(W_CSSLayout *layout);
 
 /*
@@ -372,7 +358,7 @@ void W_CSSFreeImages(W_CSSLayout *layout);
  * is none drawn here
  */
 int W_CSSGradient(const W_CSSLayout *layout, const W_CSSStyle *style, const W_CSSValue *image, double w, double h,
-		  SX_Gradient *gradient, SX_Matrix *toBox, double solid[4]);
+		  SXGradient *gradient, SXMatrix *toBox, double solid[4]);
 
 /* the inline formatting context of a container: its lines laid out at its content width, the first at top (cssinline.c) */
 void W_CSSLayoutInline(W_CSSLayout *layout, W_CSSBox *container, double top);

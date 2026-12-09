@@ -424,7 +424,7 @@ static unsigned pixelsFor(double points, double pixelsPerPoint)
 	return pixels < 1 ? 1 : (unsigned)pixels;
 }
 
-WMDocumentStatus W_DocRenderPageTo(WMDocument *doc, int page, W_DocDevice *device)
+WMDocumentStatus W_DocRenderPageTo(WMDocument *doc, int page, SXDevice *device)
 {
 	WMDocumentSize size;
 	WMDocumentStatus result = WMGetDocumentPageSize(doc, page, &size);

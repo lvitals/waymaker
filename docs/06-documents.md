@@ -51,7 +51,7 @@ The guide for programmers using the engine is
                   ├─ fixed-page handlers:  PDF, XPS, PS/EPS, DVI, DjVu, fax, comic books
                   └─ reflowable handlers:  HTML5, EPUB, FB2, MOBI, Plucker, CHM, MD, ODT
                                    │                       │
- devices          W_DocDevice: raster · text ·            HTML5/CSS engine (DOM, cascade,
+ devices          SXDevice: raster · text ·               HTML5/CSS engine (DOM, cascade,
                   boxes · PDF · PostScript                 block layout, pagination)
                                    │
  base             WCompress.h (deflate, zlib, CRC) · WArchive.h (ZIP, tar, 7z, RAR)
@@ -148,7 +148,7 @@ content always comes before the name.
 
 ### 2.5 Devices
 
-`W_DocDevice` is the interface a handler draws through. Its operations
+`SXDevice` is the interface a handler draws through. Its operations
 are those of the PDF imaging model (ISO 32000-2, chapters 8 and 11),
 which also hold SVG, XPS, PostScript and CSS: fill and stroke a path
 with a paint (a colour, a linear or radial gradient, a pattern tile),
@@ -167,11 +167,11 @@ optional. A document maps its codes to glyphs through
 any cmap subtable, glyph names (CFF charsets, `post` tables), a CFF
 font's own encoding or CIDs; seac accented characters are drawn. The
 standard names these refer to by number are in `src/fontnames.c`.
-Outlines are kept as `SX_Path` in ems, made the first time a glyph is
+Outlines are kept as `SXPath` in ems, made the first time a glyph is
 drawn.
 
-The context says its geometry in its own words (`SX_Matrix`,
-`SX_Path`: `libsextant/graphics/graphics.c`); the raster device draws it with
+The context says its geometry in its own words (`SXMatrix`,
+`SXPath`: `libsextant/graphics/graphics.c`); the raster device draws it with
 `src/path.c` (public header `WPath.h`), the one SVG icons were already
 drawn with. A path keeps segments as drawn, in user space, curves as
 cubics (what a PDF or PostScript device writes out); `W_FlattenPath`
@@ -203,6 +203,12 @@ fatal.
 
 A layout engine of its own. dillo is the reference for its architecture:
 `dw/` keeps style, layout widgets and platform apart.
+
+Other programs (libwings, the document engine) use it only through its
+public headers, `<Sextant/Sextant.h>`: documents (`SXDOM.h`), style
+(`SXStyle.h`), layout, pages and painting (`SXLayout.h`), the graphics
+context (`SXGraphics.h`) and the platform (`SXPlatform.h`), on opaque
+types; the thin layer over the core is `libsextant/api/`.
 
 1. **Input**: the bytes decoded by the WHATWG Encoding Standard
    (`libsextant/core/encoding.c`: labels, byte order marks, UTF-8, UTF-16 and the
@@ -410,7 +416,7 @@ A layout engine of its own. dillo is the reference for its architecture:
    box's half-leading, `text-align`, `text-align-last`, `text-indent`,
    justification at word separators. The fonts (`libsextant/core/cssfont.c`): the
    families of `font-family` among the fonts the platform has installed
-   (as `SX_Font`), the generic ones its monospace and interface
+   (as `SXFont`), the generic ones its monospace and interface
    families, the nearest weight and style, then its fallback for a
    character no family has; the cascade takes `ex`, `cap`, `ch`, `ic`
    and `line-height: normal` from the same fonts.

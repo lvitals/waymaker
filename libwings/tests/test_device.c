@@ -20,7 +20,7 @@
 typedef struct {
 	RImage *image;
 	W_RasterDevice raster;
-	W_DocDevice *device;
+	SXDevice *device;
 } Page;
 
 static void openPage(Page *page, int width, int height)
@@ -47,30 +47,30 @@ static int pixelIs(const Page *page, int x, int y, int r, int g, int b)
 	    && abs(p[2] - b) <= CHANNEL_TOLERANCE;
 }
 
-static void fillRectangle(Page *page, double x, double y, double w, double h, const W_DocPaint *paint)
+static void fillRectangle(Page *page, double x, double y, double w, double h, const SXPaint *paint)
 {
-	SX_Path p;
+	SXPath p;
 
-	SX_InitPath(&p);
-	SX_PathRectangle(&p, x, y, w, h);
-	page->device->ops->fillPath(page->device, &p, SX_IdentityMatrix, SX_FillNonZero, paint);
-	SX_FreePath(&p);
+	SXInitPath(&p);
+	SXPathRectangle(&p, x, y, w, h);
+	page->device->ops->fillPath(page->device, &p, SXIdentityMatrix, SXFillNonZero, paint);
+	SXFreePath(&p);
 }
 
 static void clipRectangle(Page *page, double x, double y, double w, double h)
 {
-	SX_Path p;
+	SXPath p;
 
-	SX_InitPath(&p);
-	SX_PathRectangle(&p, x, y, w, h);
-	page->device->ops->pushClip(page->device, &p, SX_IdentityMatrix, SX_FillNonZero);
-	SX_FreePath(&p);
+	SXInitPath(&p);
+	SXPathRectangle(&p, x, y, w, h);
+	page->device->ops->pushClip(page->device, &p, SXIdentityMatrix, SXFillNonZero);
+	SXFreePath(&p);
 }
 
 static void testFill(void)
 {
 	Page page;
-	W_DocPaint red = W_DocSolidPaint(1, 0, 0);
+	SXPaint red = SXSolidPaint(1, 0, 0);
 
 	openPage(&page, SIDE, SIDE);
 	CHECK(pixelIs(&page, 0, 0, 255, 255, 255));	/* white paper */
@@ -81,7 +81,7 @@ static void testFill(void)
 	CHECK(pixelIs(&page, 15, 10, 255, 255, 255));
 	/* half a pixel covered: half the colour */
 	fillRectangle(&page, 0.5, 0, 0.5, 1, &red);
-	fillRectangle(&page, 0, 0, 0.5, 1, &(W_DocPaint){ .kind = W_PaintSolid, .alpha = 0 });
+	fillRectangle(&page, 0, 0, 0.5, 1, &(SXPaint){ .kind = SXPaintSolid, .alpha = 0 });
 	CHECK(pixelIs(&page, 0, 0, 255, 128, 128));
 	CHECK(closePage(&page));
 }
@@ -89,7 +89,7 @@ static void testFill(void)
 static void testClips(void)
 {
 	Page page;
-	W_DocPaint blue = W_DocSolidPaint(0, 0, 1), green = W_DocSolidPaint(0, 1, 0);
+	SXPaint blue = SXSolidPaint(0, 0, 1), green = SXSolidPaint(0, 1, 0);
 
 	openPage(&page, SIDE, SIDE);
 	clipRectangle(&page, 0, 0, 10, SIDE);
@@ -116,7 +116,7 @@ static void testClips(void)
 static void testGroups(void)
 {
 	Page page;
-	W_DocPaint black = W_DocSolidPaint(0, 0, 0), halfBlack = black;
+	SXPaint black = SXSolidPaint(0, 0, 0), halfBlack = black;
 
 	openPage(&page, SIDE, SIDE);
 	/* two overlapping shapes at half opacity each: the overlap darker */
@@ -126,7 +126,7 @@ static void testGroups(void)
 	CHECK(pixelIs(&page, 2, 2, 128, 128, 128));
 	CHECK(pixelIs(&page, 7, 2, 64, 64, 64));
 	/* the same in a group at half opacity: one shape, even all over */
-	page.device->ops->beginGroup(page.device, 0.5, W_BlendNormal);
+	page.device->ops->beginGroup(page.device, 0.5, SXBlendNormal);
 	fillRectangle(&page, 0, 10, 10, 5, &black);
 	fillRectangle(&page, 5, 10, 10, 5, &black);
 	page.device->ops->endGroup(page.device);
@@ -140,10 +140,10 @@ static void testGroups(void)
 static void testUnclosedGroup(void)
 {
 	Page page;
-	W_DocPaint black = W_DocSolidPaint(0, 0, 0);
+	SXPaint black = SXSolidPaint(0, 0, 0);
 
 	openPage(&page, SIDE, SIDE);
-	page.device->ops->beginGroup(page.device, 1, W_BlendNormal);
+	page.device->ops->beginGroup(page.device, 1, SXBlendNormal);
 	fillRectangle(&page, 0, 0, 3, 3, &black);
 	CHECK(W_FinishRasterDevice(&page.raster));
 	CHECK(pixelIs(&page, 1, 1, 0, 0, 0));
@@ -151,11 +151,11 @@ static void testUnclosedGroup(void)
 }
 
 /* source over a backdrop by a mode: the pixel left */
-static int blended(W_BlendMode mode, double br, double bg, double bb, double sr, double sg, double sb, int r, int g,
+static int blended(SXBlendMode mode, double br, double bg, double bb, double sr, double sg, double sb, int r, int g,
 		   int b)
 {
 	Page page;
-	W_DocPaint backdrop = W_DocSolidPaint(br, bg, bb), source = W_DocSolidPaint(sr, sg, sb);
+	SXPaint backdrop = SXSolidPaint(br, bg, bb), source = SXSolidPaint(sr, sg, sb);
 	int ok;
 
 	openPage(&page, 1, 1);
@@ -169,40 +169,40 @@ static int blended(W_BlendMode mode, double br, double bg, double bb, double sr,
 
 static void testBlendModes(void)
 {
-	CHECK(blended(W_BlendMultiply, 1, 1, 0, 0, 1, 1, 0, 255, 0));
-	CHECK(blended(W_BlendScreen, 1, 0, 0, 0, 0, 1, 255, 0, 255));
-	CHECK(blended(W_BlendDarken, 0.2, 0.8, 0.5, 0.6, 0.4, 0.5, 51, 102, 128));
-	CHECK(blended(W_BlendLighten, 0.2, 0.8, 0.5, 0.6, 0.4, 0.5, 153, 204, 128));
-	CHECK(blended(W_BlendDifference, 1, 0.5, 0, 0.25, 0.25, 0.25, 191, 64, 64));
-	CHECK(blended(W_BlendExclusion, 0.5, 0.5, 0.5, 1, 0, 0.5, 128, 128, 128));
+	CHECK(blended(SXBlendMultiply, 1, 1, 0, 0, 1, 1, 0, 255, 0));
+	CHECK(blended(SXBlendScreen, 1, 0, 0, 0, 0, 1, 255, 0, 255));
+	CHECK(blended(SXBlendDarken, 0.2, 0.8, 0.5, 0.6, 0.4, 0.5, 51, 102, 128));
+	CHECK(blended(SXBlendLighten, 0.2, 0.8, 0.5, 0.6, 0.4, 0.5, 153, 204, 128));
+	CHECK(blended(SXBlendDifference, 1, 0.5, 0, 0.25, 0.25, 0.25, 191, 64, 64));
+	CHECK(blended(SXBlendExclusion, 0.5, 0.5, 0.5, 1, 0, 0.5, 128, 128, 128));
 	/* overlay: the hard light of the backdrop; 2 * 0.25 * 0.5 below the middle, a screen above it */
-	CHECK(blended(W_BlendOverlay, 0.25, 0.75, 0.5, 0.5, 0.5, 0.5, 64, 191, 128));
-	CHECK(blended(W_BlendHardLight, 0.5, 0.5, 0.5, 0.25, 0.75, 0.5, 64, 191, 128));
-	CHECK(blended(W_BlendColorDodge, 0.5, 0, 0.25, 0.5, 0.5, 1, 255, 0, 255));
-	CHECK(blended(W_BlendColorBurn, 0.5, 1, 0.75, 0.5, 0, 0.5, 0, 255, 128));
+	CHECK(blended(SXBlendOverlay, 0.25, 0.75, 0.5, 0.5, 0.5, 0.5, 64, 191, 128));
+	CHECK(blended(SXBlendHardLight, 0.5, 0.5, 0.5, 0.25, 0.75, 0.5, 64, 191, 128));
+	CHECK(blended(SXBlendColorDodge, 0.5, 0, 0.25, 0.5, 0.5, 1, 255, 0, 255));
+	CHECK(blended(SXBlendColorBurn, 0.5, 1, 0.75, 0.5, 0, 0.5, 0, 255, 128));
 	/* soft light over 0.25 by 0.75: 0.25 + 0.5 * (D(0.25) - 0.25), D(0.25) = 0.25 * (4 - 12 * 0.25 + ...) */
-	CHECK(blended(W_BlendSoftLight, 0.25, 0.25, 0.25, 0.5, 0.5, 0.5, 64, 64, 64));
+	CHECK(blended(SXBlendSoftLight, 0.25, 0.25, 0.25, 0.5, 0.5, 0.5, 64, 64, 64));
 	/* the backdrop's luminosity (a grey of 0.5) given red's hue and saturation: (1, 2/7, 2/7) */
-	CHECK(blended(W_BlendColor, 0.5, 0.5, 0.5, 1, 0, 0, 255, 73, 73));
-	CHECK(blended(W_BlendLuminosity, 1, 0, 0, 0.5, 0.5, 0.5, 255, 73, 73));
+	CHECK(blended(SXBlendColor, 0.5, 0.5, 0.5, 1, 0, 0, 255, 73, 73));
+	CHECK(blended(SXBlendLuminosity, 1, 0, 0, 0.5, 0.5, 0.5, 255, 73, 73));
 	/* a grey's hue and saturation: none, the backdrop's luminosity kept */
-	CHECK(blended(W_BlendHue, 0.5, 0.5, 0.5, 1, 0, 0, 128, 128, 128));
-	CHECK(blended(W_BlendSaturation, 1, 0, 0, 0.5, 0.5, 0.5, 77, 77, 77));
+	CHECK(blended(SXBlendHue, 0.5, 0.5, 0.5, 1, 0, 0, 128, 128, 128));
+	CHECK(blended(SXBlendSaturation, 1, 0, 0, 0.5, 0.5, 0.5, 77, 77, 77));
 }
 
 static void testStrokes(void)
 {
 	Page page;
-	W_DocPaint black = W_DocSolidPaint(0, 0, 0);
-	SX_StrokeStyle style = { 2, SX_CapButt, SX_JoinMiter, 4, NULL, 0, 0 };
-	SX_Path line;
+	SXPaint black = SXSolidPaint(0, 0, 0);
+	SXStrokeStyle style = { 2, SXCapButt, SXJoinMiter, 4, NULL, 0, 0 };
+	SXPath line;
 
 	/* a pen of width 2 under a matrix four times taller: 8 pixels high */
 	openPage(&page, SIDE, 2 * SIDE);
-	SX_InitPath(&line);
-	SX_PathMoveTo(&line, 2, 5);
-	SX_PathLineTo(&line, 18, 5);
-	page.device->ops->strokePath(page.device, &line, (SX_Matrix){ 1, 0, 0, 4, 0, 0 }, &style, &black);
+	SXInitPath(&line);
+	SXPathMoveTo(&line, 2, 5);
+	SXPathLineTo(&line, 18, 5);
+	page.device->ops->strokePath(page.device, &line, (SXMatrix){ 1, 0, 0, 4, 0, 0 }, &style, &black);
 	CHECK(pixelIs(&page, 10, 16, 0, 0, 0));
 	CHECK(pixelIs(&page, 10, 23, 0, 0, 0));
 	CHECK(pixelIs(&page, 10, 15, 255, 255, 255));
@@ -210,47 +210,47 @@ static void testStrokes(void)
 	CHECK(pixelIs(&page, 1, 20, 255, 255, 255));
 	/* width 0: a hairline, one pixel whatever the matrix */
 	style.width = 0;
-	SX_FreePath(&line);
-	SX_InitPath(&line);
-	SX_PathMoveTo(&line, 2, 30.5);
-	SX_PathLineTo(&line, 18, 30.5);
-	page.device->ops->strokePath(page.device, &line, SX_IdentityMatrix, &style, &black);
+	SXFreePath(&line);
+	SXInitPath(&line);
+	SXPathMoveTo(&line, 2, 30.5);
+	SXPathLineTo(&line, 18, 30.5);
+	page.device->ops->strokePath(page.device, &line, SXIdentityMatrix, &style, &black);
 	CHECK(pixelIs(&page, 10, 30, 0, 0, 0));
 	CHECK(pixelIs(&page, 10, 29, 255, 255, 255));
 	CHECK(pixelIs(&page, 10, 31, 255, 255, 255));
-	SX_FreePath(&line);
+	SXFreePath(&line);
 	CHECK(closePage(&page));
 }
 
 static void testPaints(void)
 {
 	Page page;
-	SX_Gradient ramp = { 0 };
-	W_DocPaint paint = W_DocSolidPaint(0, 0, 0);
-	W_GraphicsImage tile = { 0 };
+	SXGradient ramp = { 0 };
+	SXPaint paint = SXSolidPaint(0, 0, 0);
+	SXImage tile = { 0 };
 
 	/* a gradient from black at x 0 to white at x 20: grey in the middle */
 	ramp.x2 = SIDE;
 	ramp.stopCount = 2;
-	ramp.stops[0] = (SX_GradientStop){ 0, { 0, 0, 0, 1 } };
-	ramp.stops[1] = (SX_GradientStop){ 1, { 1, 1, 1, 1 } };
+	ramp.stops[0] = (SXGradientStop){ 0, { 0, 0, 0, 1 } };
+	ramp.stops[1] = (SXGradientStop){ 1, { 1, 1, 1, 1 } };
 	openPage(&page, SIDE, SIDE);
-	paint.kind = W_PaintGradient;
+	paint.kind = SXPaintGradient;
 	paint.gradient = &ramp;
 	fillRectangle(&page, 0, 0, SIDE, 5, &paint);
 	CHECK(pixelIs(&page, 0, 2, 6, 6, 6));	/* the centre of pixel 0: 0.5 / 20 */
 	CHECK(pixelIs(&page, 10, 2, 134, 134, 134));
 	/* a pattern: a 2 x 2 checker tile over 2 x 2 page points, a point a pixel, sampled at its pixels' centres */
-	CHECK(W_SetImagePixels(&tile, 2, 2));
+	CHECK(SXSetImagePixels(&tile, 2, 2));
 	for (int i = 0; i < 4; i++) {
 		unsigned char value = (i == 0 || i == 3) ? 0 : 255;
 
 		tile.rgba[4 * i] = tile.rgba[4 * i + 1] = tile.rgba[4 * i + 2] = value;
 		tile.rgba[4 * i + 3] = 255;
 	}
-	paint.kind = W_PaintPattern;
+	paint.kind = SXPaintPattern;
 	paint.tile = &tile;
-	paint.paintToPage = (SX_Matrix){ 2, 0, 0, 2, 0, 0 };
+	paint.paintToPage = (SXMatrix){ 2, 0, 0, 2, 0, 0 };
 	fillRectangle(&page, 0, 10, SIDE, 4, &paint);
 	CHECK(pixelIs(&page, 0, 10, 0, 0, 0));
 	CHECK(pixelIs(&page, 1, 10, 255, 255, 255));
@@ -258,23 +258,23 @@ static void testPaints(void)
 	CHECK(pixelIs(&page, 18, 12, 0, 0, 0));		/* tiles on */
 	CHECK(pixelIs(&page, 19, 13, 0, 0, 0));
 	/* the tile moved by one point: the checker the other way round, before its origin too */
-	paint.paintToPage = (SX_Matrix){ 2, 0, 0, 2, 1, 0 };
+	paint.paintToPage = (SXMatrix){ 2, 0, 0, 2, 1, 0 };
 	fillRectangle(&page, 0, 15, SIDE, 4, &paint);
 	CHECK(pixelIs(&page, 0, 16, 255, 255, 255));	/* black unmoved */
 	CHECK(pixelIs(&page, 1, 16, 0, 0, 0));
 	CHECK(pixelIs(&page, 2, 15, 0, 0, 0));
-	W_ClearGraphicsImage(&tile);
+	SXClearImage(&tile);
 	/* a gradient seen through a 4 x 4 point tile: the ramp squeezed into it, again on each tile */
 	paint.tile = NULL;
 	paint.gradient = &ramp;
-	paint.gradientToTile = (SX_Matrix){ 1.0 / SIDE, 0, 0, 1, 0, 0 };
-	paint.paintToPage = (SX_Matrix){ 4, 0, 0, 4, 0, 0 };
+	paint.gradientToTile = (SXMatrix){ 1.0 / SIDE, 0, 0, 1, 0, 0 };
+	paint.paintToPage = (SXMatrix){ 4, 0, 0, 4, 0, 0 };
 	fillRectangle(&page, 0, 0, SIDE, 4, &paint);
 	CHECK(pixelIs(&page, 0, 1, 32, 32, 32));	/* 0.5 / 4 of the ramp */
 	CHECK(pixelIs(&page, 3, 1, 223, 223, 223));	/* 3.5 / 4 */
 	CHECK(pixelIs(&page, 4, 1, 32, 32, 32));	/* the next tile */
 	/* moved by one point: the pixel before its origin from the tile before */
-	paint.paintToPage = (SX_Matrix){ 4, 0, 0, 4, 1, 0 };
+	paint.paintToPage = (SXMatrix){ 4, 0, 0, 4, 1, 0 };
 	fillRectangle(&page, 0, 0, SIDE, 4, &paint);
 	CHECK(pixelIs(&page, 0, 1, 223, 223, 223));
 	CHECK(pixelIs(&page, 1, 1, 32, 32, 32));
@@ -284,27 +284,27 @@ static void testPaints(void)
 static void testImages(void)
 {
 	Page page;
-	W_GraphicsImage pixels = { 0 }, *image = &pixels;
-	SX_Matrix turned = { 0, 10, -10, 0, 15, 5 };	/* a quarter turn: the image's x along the page's y */
+	SXImage pixels = { 0 }, *image = &pixels;
+	SXMatrix turned = { 0, 10, -10, 0, 15, 5 };	/* a quarter turn: the image's x along the page's y */
 
-	CHECK(W_SetImagePixels(image, 2, 1));
+	CHECK(SXSetImagePixels(image, 2, 1));
 	image->rgba[0] = 255, image->rgba[3] = 255;
 	image->rgba[6] = 255, image->rgba[7] = 255;
 	openPage(&page, SIDE, SIDE);
 	/* upright, 10 x 10: red on the left half, blue on the right */
-	page.device->ops->drawImage(page.device, image, (SX_Matrix){ 10, 0, 0, 10, 0, 0 }, 1, W_BlendNormal);
+	page.device->ops->drawImage(page.device, image, (SXMatrix){ 10, 0, 0, 10, 0, 0 }, 1, SXBlendNormal);
 	CHECK(pixelIs(&page, 0, 5, 255, 0, 0));
 	CHECK(pixelIs(&page, 9, 5, 0, 0, 255));
 	CHECK(pixelIs(&page, 10, 5, 255, 255, 255));
 	/* turned, onto [5, 15] x [5, 15]: red at the top, blue at the bottom */
-	page.device->ops->drawImage(page.device, image, turned, 1, W_BlendNormal);
+	page.device->ops->drawImage(page.device, image, turned, 1, SXBlendNormal);
 	CHECK(pixelIs(&page, 10, 6, 255, 0, 0));
 	CHECK(pixelIs(&page, 10, 13, 0, 0, 255));
 	CHECK(pixelIs(&page, 16, 10, 255, 255, 255));
 	/* at half opacity onto white */
-	page.device->ops->drawImage(page.device, image, (SX_Matrix){ 4, 0, 0, 4, 16, 16 }, 0.5, W_BlendNormal);
+	page.device->ops->drawImage(page.device, image, (SXMatrix){ 4, 0, 0, 4, 16, 16 }, 0.5, SXBlendNormal);
 	CHECK(pixelIs(&page, 16, 18, 255, 128, 128));
-	W_ClearGraphicsImage(image);
+	SXClearImage(image);
 	CHECK(closePage(&page));
 }
 
