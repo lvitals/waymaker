@@ -492,8 +492,10 @@ de documentos: o layout do CSS pinta por ele também.
 | `addLink(device, link)` | um `W_DocLink`: a sua área e um `uri`, ou com `uri` NULL uma `page` do mesmo documento e o seu ponto |
 
 Um `W_DocPaint` é uma cor sólida, um `W_Gradient` (linear ou radial,
-pad, reflect ou repeat) ou um ladrilho de padrão (uma `W_GraphicsImage` que
-ocupa o quadrado unitário do seu espaço, repetida pelo plano), posicionado por `paintToPage`, com um `alpha` constante e
+pad, reflect ou repeat) ou um ladrilho de padrão repetido pelo plano, que
+ocupa o quadrado unitário do seu espaço: uma `W_GraphicsImage`, ou um
+gradiente visto pelo ladrilho (`gradientToTile`), que o dispositivo
+amostra em cada pixel, e assim o motor nunca gera pixels próprios, posicionado por `paintToPage`, com um `alpha` constante e
 um `W_BlendMode`: normal, os modos separáveis (multiply, screen,
 overlay, darken, lighten, color dodge e burn, hard e soft light,
 difference, exclusion) e os não separáveis (hue, saturation, color,

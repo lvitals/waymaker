@@ -491,8 +491,10 @@ of documents: the CSS layout paints through it too.
 | `addLink(device, link)` | a `W_DocLink`: its area and a `uri`, or with `uri` NULL a `page` of the same document and its point |
 
 A `W_DocPaint` is a solid colour, a `W_Gradient` (linear or radial, pad,
-reflect or repeat) or a pattern tile (a `W_GraphicsImage` filling the
-unit square of its space, repeated over the plane), placed by `paintToPage`, with a constant `alpha` and a
+reflect or repeat) or a pattern tile repeated over the plane, filling
+the unit square of its space: a `W_GraphicsImage`, or a gradient seen
+through the tile (`gradientToTile`), which the device samples at each
+pixel, so the engine never makes pixels of its own, placed by `paintToPage`, with a constant `alpha` and a
 `W_BlendMode`: normal, the separable modes (multiply, screen, overlay,
 darken, lighten, colour dodge and burn, hard and soft light, difference,
 exclusion) and the non-separable ones (hue, saturation, color,

@@ -355,7 +355,8 @@ typedef enum {
 	SourceGradient,
 	SourceImage,		/* sampled bilinearly, clamped at its edges */
 	SourceTile,		/* sampled bilinearly, repeated over the plane */
-	SourcePixels		/* an image already the device's size, read pixel for pixel */
+	SourcePixels,		/* an image already the device's size, read pixel for pixel */
+	SourceGradientTile	/* a gradient seen through the unit square of a tile, repeated over the plane */
 } SourceKind;
 
 /* what is drawn: the colour at each device pixel */
@@ -364,7 +365,8 @@ typedef struct {
 	W_Color color;
 	const W_Gradient *gradient;
 	const RImage *image;
-	W_Matrix deviceToSource;	/* device pixels to the gradient's space, or the image's pixels */
+	W_Matrix deviceToSource;	/* device pixels to the gradient's space, the image's pixels or the tile's square */
+	W_Matrix tileToGradient;	/* a gradient tile: its square to the gradient's space */
 	int left, top;			/* pixels: the device pixel of the image's top left one */
 	float alpha;
 	W_BlendMode blend;
@@ -445,7 +447,9 @@ static void sourceAt(const Source *source, int x, int y, float out[4])
 		return;
 	}
 	W_MatrixApply(source->deviceToSource, x + PIXEL_CENTRE, y + PIXEL_CENTRE, &u, &v);
-	if (source->kind == SourceGradient) {
+	if (source->kind == SourceGradientTile)
+		W_MatrixApply(source->tileToGradient, u - floor(u), v - floor(v), &u, &v);
+	if (source->kind == SourceGradient || source->kind == SourceGradientTile) {
 		W_Color c = W_GradientColorAt(source->gradient, u, v);
 
 		out[0] = c.r;
@@ -479,6 +483,13 @@ static int paintSource(const W_DocDevice *device, const W_DocPaint *paint, Sourc
 		const RImage *tile;
 		W_Matrix inverse;
 
+		if (paint->tile == NULL && paint->gradient != NULL) {
+			/* a gradient seen through the tile's square, each pixel's centre wrapped into it */
+			source->kind = SourceGradientTile;
+			source->gradient = paint->gradient;
+			return paint->gradient->stopCount > 0 && W_MatrixInverse(toDevice, &source->deviceToSource)
+			    && W_MatrixInverse(paint->gradientToTile, &source->tileToGradient);
+		}
 		/* the tile fills the unit square of its space: its pixels at the size that square comes to */
 		if (paint->tile == NULL || !W_MatrixInverse(toDevice, &inverse))
 			return 0;

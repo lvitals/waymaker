@@ -263,6 +263,20 @@ static void testPaints(void)
 	CHECK(pixelIs(&page, 1, 16, 0, 0, 0));
 	CHECK(pixelIs(&page, 2, 15, 0, 0, 0));
 	W_ClearGraphicsImage(&tile);
+	/* a gradient seen through a 4 x 4 point tile: the ramp squeezed into it, again on each tile */
+	paint.tile = NULL;
+	paint.gradient = &ramp;
+	paint.gradientToTile = (W_Matrix){ 1.0 / SIDE, 0, 0, 1, 0, 0 };
+	paint.paintToPage = (W_Matrix){ 4, 0, 0, 4, 0, 0 };
+	fillRectangle(&page, 0, 0, SIDE, 4, &paint);
+	CHECK(pixelIs(&page, 0, 1, 32, 32, 32));	/* 0.5 / 4 of the ramp */
+	CHECK(pixelIs(&page, 3, 1, 223, 223, 223));	/* 3.5 / 4 */
+	CHECK(pixelIs(&page, 4, 1, 32, 32, 32));	/* the next tile */
+	/* moved by one point: the pixel before its origin from the tile before */
+	paint.paintToPage = (W_Matrix){ 4, 0, 0, 4, 1, 0 };
+	fillRectangle(&page, 0, 0, SIDE, 4, &paint);
+	CHECK(pixelIs(&page, 0, 1, 223, 223, 223));
+	CHECK(pixelIs(&page, 1, 1, 32, 32, 32));
 	CHECK(closePage(&page));
 }
 

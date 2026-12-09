@@ -448,10 +448,11 @@ A layout engine of its own. dillo is the reference for its architecture:
    made into the devices' gradients, the line or ray sized by the
    angle, side or corner and the ending shape's extent, the stops fixed
    up (3.5.3), a repeating radial one's stops turned to start at the
-   center; a tile of one sampled into pixels when it is repeated. The
-   content of a replaced element sized by `object-fit` in its content
-   box, placed by `object-position`, clipped to it; a vector image
-   rendered at the size it is drawn at in device pixels.
+   center; a repeated one a pattern of the gradient seen through its
+   tile, which the device samples at each pixel. The content of a
+   replaced element sized by `object-fit` in its content box, placed by
+   `object-position`, clipped to it; a vector image rendered at the size
+   it is drawn at in device pixels.
    Pages (`src/csspage.c`; Paged Media 3, Fragmentation 3): the document
    laid out once at the width of the page area, then cut into slices
    where Fragmentation 3 lets a page end: between sibling block-level

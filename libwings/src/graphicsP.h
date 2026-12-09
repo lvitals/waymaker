@@ -126,14 +126,15 @@ void W_ClearGraphicsImage(W_GraphicsImage *image);
 typedef enum {
 	W_PaintSolid,
 	W_PaintGradient,
-	W_PaintPattern		/* an image tile repeated over the plane */
+	W_PaintPattern		/* a tile repeated over the plane: an image, or a gradient cut to the tile */
 } W_PaintKind;
 
 typedef struct {
 	W_PaintKind kind;
 	W_Color color;			/* solid */
-	const W_Gradient *gradient;	/* in its own space */
+	const W_Gradient *gradient;	/* in its own space; a pattern's when it has no image */
 	W_GraphicsImage *tile;		/* pattern: one tile, in the unit square of its space */
+	W_Matrix gradientToTile;	/* pattern of a gradient: its space to the tile's, repeated past its unit square */
 	W_Matrix paintToPage;		/* the gradient's or the tile's space to the page */
 	double alpha;			/* the constant opacity, 0 to 1 (PDF's ca and CA) */
 	W_BlendMode blend;

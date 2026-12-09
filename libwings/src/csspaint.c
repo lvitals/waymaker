@@ -42,8 +42,6 @@
 #define DOUBLE_BANDS 3			/* double: a band, a gap and a band, each a third of the width */
 #define DASH_WIDTHS 3			/* dashed: dashes and gaps three widths long */
 #define SHADE_DARKER (1.0 / 3)		/* groove, ridge, inset, outset: the dark shade a third darker */
-/* the largest tile a gradient is sampled into, in pixels (a repeated one, its tiles touching) */
-#define MAX_TILE_PIXELS (4.0 * 1024 * 1024)
 
 /* the word separators justification stretches (as cssinline.c) */
 #define SPACE 0x20
@@ -465,12 +463,6 @@ static void positionIn(const W_CSSValue *const *v, int n, double freeX, double f
 	*y = axisOffset(py, ny, freeY);
 }
 
-/* the device pixels a CSS px is when painted */
-static double deviceScale(const Painter *p)
-{
-	return W_MatrixScale(W_MatrixMultiply(p->device->pageToDevice, p->toPage));
-}
-
 static void pushRectClip(Painter *p, double x0, double y0, double x1, double y1)
 {
 	W_Path path;
@@ -543,42 +535,36 @@ static void drawSource(Painter *p, const Source *s, double x, double y, double w
 }
 
 /*
- * A source as one tile, drawn into its unit square: an image as it is, a
- * gradient sampled at the center of each device pixel of a tile width x
- * height px into the pixels of own. NULL when there is none.
+ * A source as the paint of a tile w x h px repeated over the plane, the
+ * tile's space its unit square: an image as it is, a gradient seen
+ * through the tile (into *gradient), a gradient of one color a solid
+ * paint. 0 when there is nothing to draw.
  */
-static W_GraphicsImage *sourceTile(Painter *p, const Source *s, double width, double height, double scale,
-				   W_GraphicsImage *own)
+static int tilePaint(Painter *p, const Source *s, double w, double h, W_Gradient *gradient, W_DocPaint *paint)
 {
-	W_Gradient gradient;
-	W_Matrix toBox, fromBox;
+	W_Matrix toBox;
 	double solid[4];
-	int pw = (int)ceil(width * scale), ph = (int)ceil(height * scale), kind;
+	int kind;
 
-	if (s->image)
-		return W_CSSImageGraphic(s->image);
-	kind = W_CSSGradient(p->l, s->style, s->gradient, width, height, &gradient, &toBox, solid);
-	if (kind == 0 || pw <= 0 || ph <= 0 || (double)pw * ph > MAX_TILE_PIXELS || !W_SetImagePixels(own, pw, ph))
-		return NULL;
-	fromBox = W_MatrixInvert(toBox);
-	for (int j = 0; j < ph; j++)
-		for (int i = 0; i < pw; i++) {
-			unsigned char *px = own->rgba + ((size_t)j * pw + i) * 4;
-			double gx, gy;
-			W_Color c;
-
-			if (kind == 2) {
-				c.r = (float)solid[0], c.g = (float)solid[1], c.b = (float)solid[2], c.a = (float)solid[3];
-			} else {
-				W_MatrixApply(fromBox, (i + 0.5) * width / pw, (j + 0.5) * height / ph, &gx, &gy);
-				c = W_GradientColorAt(&gradient, gx, gy);
-			}
-			px[0] = (unsigned char)lround(c.r * 255);
-			px[1] = (unsigned char)lround(c.g * 255);
-			px[2] = (unsigned char)lround(c.b * 255);
-			px[3] = (unsigned char)lround(c.a * 255);
-		}
-	return own;
+	*paint = W_DocSolidPaint(0, 0, 0);
+	paint->kind = W_PaintPattern;
+	if (s->image) {
+		paint->tile = W_CSSImageGraphic(s->image);
+		return 1;
+	}
+	if (!(w > 0 && h > 0))
+		return 0;
+	kind = W_CSSGradient(p->l, s->style, s->gradient, w, h, gradient, &toBox, solid);
+	if (kind == 2) {
+		*paint = W_DocSolidPaint(solid[0], solid[1], solid[2]);
+		paint->alpha = solid[3];
+		return solid[3] > 0;
+	}
+	if (kind != 1)
+		return 0;
+	paint->gradient = gradient;
+	paint->gradientToTile = W_MatrixMultiply((W_Matrix){ 1 / w, 0, 0, 1 / h, 0, 0 }, toBox);
+	return 1;
 }
 
 /*
@@ -765,21 +751,17 @@ static void paintImageLayer(Painter *p, const W_CSSStyle *style, int layer, cons
 	pushRectClip(p, clipBox[0], clipBox[1], clipBox[2], clipBox[3]);
 	if (step[0] == w && step[1] == h && (repeat[0] != RepeatOnce || repeat[1] != RepeatOnce)) {
 		/* the tiles touch: one pattern over the band they cover */
-		double scale = deviceScale(p);
-		W_GraphicsImage own = { 0 };
-		W_GraphicsImage *tile = sourceTile(p, source, w, h, scale, &own);
+		W_Gradient gradient;
+		W_DocPaint paint;
 
-		if (tile) {
+		if (tilePaint(p, source, w, h, &gradient, &paint)) {
 			W_Matrix place = { w, 0, 0, h, pos[0], pos[1] };
-			W_DocPaint paint = W_DocSolidPaint(0, 0, 0);
 			W_Path path;
 			double x0 = repeat[0] == RepeatOnce ? pos[0] : clipBox[0];
 			double x1 = repeat[0] == RepeatOnce ? pos[0] + w : clipBox[2];
 			double y0 = repeat[1] == RepeatOnce ? pos[1] : clipBox[1];
 			double y1 = repeat[1] == RepeatOnce ? pos[1] + h : clipBox[3];
 
-			paint.kind = W_PaintPattern;
-			paint.tile = tile;
 			paint.paintToPage = W_MatrixMultiply(p->toPage, place);
 			W_InitPath(&path);
 			W_PathMoveTo(&path, x0, y0);
@@ -790,7 +772,6 @@ static void paintImageLayer(Painter *p, const W_CSSStyle *style, int layer, cons
 			W_DocFillPath(p->device, &path, p->toPage, W_FillNonZero, &paint);
 			W_FreePath(&path);
 		}
-		W_ClearGraphicsImage(&own);
 	} else {
 		int drawn = 0;
 
