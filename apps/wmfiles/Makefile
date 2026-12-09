@@ -28,12 +28,15 @@ PREFIX = /usr/local
 BINDIR = $(PREFIX)/bin
 DATADIR = $(PREFIX)/share
 WINGS = ../../libwings
+SEXTANT = ../../libsextant
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
 # here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
-# and libwdoc.so, the document engine, for the thumbnails of documents
+# and libwdoc.so, the document engine, for the thumbnails of documents, with the web
+# engine it is built on (libsextant.so)
 LIBDIR = $(PREFIX)/lib
-WINGS_LINK = -L$(WINGS) -lwdoc -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
-WINGS_LINK_INSTALLED = -L$(WINGS) -lwdoc -lwings -Wl,-rpath,$(LIBDIR)
+WINGS_LINK = -L$(WINGS) -L$(SEXTANT) -lwdoc -lsextant -lwings -Wl,-rpath,`cd $(WINGS) && pwd` \
+	-Wl,-rpath,`cd $(SEXTANT) && pwd`
+WINGS_LINK_INSTALLED = -L$(WINGS) -L$(SEXTANT) -lwdoc -lsextant -lwings -Wl,-rpath,$(LIBDIR)
 SERVICE = org.waymaker.Files.service
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)

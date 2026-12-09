@@ -28,10 +28,11 @@
 #include "jsreader.h"
 #include "cssselectorP.h"
 #include "htmlP.h"
-#include "webplatformP.h"
+#include "testplatform.h"
 #include "xmlparserP.h"
 
-#include <WINGs/WUtil.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include <dirent.h>
 #include <stdio.h>
@@ -145,7 +146,7 @@ static void checkSelector(Tally *tally, const char *file, const char *selector, 
 	}
 	snprintf(detail, sizeof(detail), "written back as \"%s\"", text);
 	count(tally, ok, file, selector, detail);
-	wfree(text);
+	free(text);
 	W_FreeCSSSelectorList(list);
 }
 
@@ -362,7 +363,7 @@ static void runValid(Tally *tally, const Value *tests, const char *docType, cons
 			ok = 0;
 		}
 		count(tally, ok, what, selector->string, detail);
-		wfree(found);
+		free(found);
 		W_FreeCSSSelectorList(list);
 	}
 }
@@ -513,7 +514,7 @@ static const char *query(W_DomNode *document, const char *selector, const W_CSSS
 			strcat(out, " ");
 		strncat(out, id ? id : "?", sizeof(out) - strlen(out) - 2);
 	}
-	wfree(found);
+	free(found);
 	W_FreeCSSSelectorList(list);
 	return out;
 }
@@ -670,7 +671,7 @@ static void testNamespacesAndNesting(void)
 	list = W_ParseCSSSelectorText("*|div > [svg|x]", &o);
 	text = list ? W_CSSSelectorListText(list) : NULL;
 	CHECK_STR(text, "*|div > [svg|x]");
-	wfree(text);
+	free(text);
 	W_FreeCSSSelectorList(list);
 
 	/* nesting: "&" is the parent rule's selectors; a selector without it is relative to them */
@@ -683,7 +684,7 @@ static void testNamespacesAndNesting(void)
 	text = list ? W_CSSSelectorListText(list) : NULL;
 	CHECK_STR(text, "& > svg, & g, .a &");
 	CHECK(list && list->selectors[1].specificity == W_CSS_SPECIFICITY(0, 0, 2));
-	wfree(text);
+	free(text);
 	W_FreeCSSSelectorList(list);
 	W_FreeCSSSelectorList(parent);
 	W_FreeDomNode(d);
@@ -706,7 +707,7 @@ static void testLanguageAndDirection(void)
 	CHECK_STR(query(d, ":lang(fr)", NULL, NULL), "e");
 	/* the auto directionality by the platform's bidi classes */
 	W_InitCSSMatchContext(&context, d);
-	context.platform = W_WingsWebPlatform();
+	context.platform = &bidiPlatform;
 	CHECK_STR(query(d, "[id]:dir(rtl)", NULL, &context), "f h i j");
 	CHECK_STR(query(d, "p:dir(ltr)", NULL, &context), "a b c d g");
 	CHECK_STR(query(d, "input:dir(ltr)", NULL, &context), "k");
@@ -816,8 +817,8 @@ static void testRoundTrip(void)
 		again = text ? W_ParseCSSSelectorText(text, NULL) : NULL;
 		text2 = again ? W_CSSSelectorListText(again) : NULL;
 		CHECK_STR(text2, cases[i][1]);
-		wfree(text);
-		wfree(text2);
+		free(text);
+		free(text2);
 		W_FreeCSSSelectorList(list);
 		W_FreeCSSSelectorList(again);
 	}

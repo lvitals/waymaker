@@ -166,6 +166,9 @@ Maker's property list file format.
 
 ```
 waymaker/
+├── libsextant/   Sextant, the web engine: encodings, URLs, HTML, XML, the DOM,
+│                 CSS, layout and painting; C99 and libc alone, nothing of
+│                 libwings (what depends on the system it asks of a platform)
 ├── libwings/     the widget toolkit: WUtil, wraster and every WINGs widget,
 │                 C99 + POSIX, no dependencies; headless and Wayland client
 │                 backends, examples and tests                              [done]

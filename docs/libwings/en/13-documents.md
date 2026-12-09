@@ -468,7 +468,7 @@ the file opened as an archive (`W_DocProbeArchive`, opened once for all
 probes). An `open` that keeps the archive takes it with
 `W_DocProbeTakeArchive`.
 
-### The device (`W_DocDevice`, `src/graphicsP.h`)
+### The device (`W_DocDevice`, `libsextant/graphics/graphicsP.h`)
 
 A handler does not know where it draws. It calls the operations of the
 device, those of the PDF imaging model, through `W_DocFillPath`,
@@ -477,9 +477,9 @@ skip what a device leaves NULL: the raster device keeps no links, the
 text device (`doctext.c`) only glyphs, the box device (`doclinks.c`)
 only links. Coordinates are page points, y down; each operation takes
 the matrix from its own space to the page (`ctm`, an `SX_Matrix`). The
-device lives in `src/graphicsP.h`, which knows nothing of documents (the
+device lives in `libsextant/graphics/graphicsP.h`, which knows nothing of documents (the
 CSS layout paints through it too) and speaks its own vocabulary, made
-in `src/graphics.c`: `SX_Matrix`, `SX_Path` (verbs and points as said,
+in `libsextant/graphics/graphics.c`: `SX_Matrix`, `SX_Path` (verbs and points as said,
 never flattened there), `SX_FillRule`, `SX_StrokeStyle`, `SX_Color`,
 `SX_Gradient`, `W_GraphicsImage`. The raster device
 (`src/rasterdeviceP.h`, `docraster.c`) turns them into libwings'
@@ -591,7 +591,7 @@ it keeps state per open archive, as 7z keeps its folders). Add its value to
 - **Keep what is not understood.** Rewriting a file of the same format
   keeps unknown elements and entries as they were.
 - **The web engine asks only its platform.** The cascade and the layout
-  take a `W_WebPlatform` (`src/webplatformP.h`) in their options and
+  take a `W_WebPlatform` (`libsextant/core/webplatformP.h`) in their options and
   nothing loose: the bytes of style sheets and images (`load`, absolute
   URLs only; `data:` ones the engine reads), the installed fonts as
   `SX_Font`, the natural sizes of images, the system colors (libwings'
@@ -603,12 +603,17 @@ it keeps state per open archive, as 7z keeps its folders). Add its value to
   HTML, XML, the DOM, CSS, layout) allocates with `SX_Alloc`,
   `SX_Realloc`, `SX_Free`, `SX_Strdup`, `SX_Strndup`, decodes UTF-8 with
   `SX_Utf8Decode` and keys tables by strings with `SX_StringTable`
-  (`src/webbaseP.h`), never with WUtil, so it can leave libwings. Memory
+  (`libsextant/base/webbaseP.h`), never with WUtil, so it can leave libwings. Memory
   is the C library's on both sides: what it hands out is freed with
   `free()` (or `wfree`), and the bytes a platform's `load` returns are
-  `malloc`'ed. `make check-layers` fails if the core includes any
-  header of libwings, or does not build on the C library alone (each
-  file compiled with no include path to libwings).
+  `malloc`'ed. The engine lives in its own tree, `libsextant/` (its
+  own Makefile, `libsextant.a` and `libsextant.so`, its tests and their
+  data, the generators of its tables), and builds on the C library
+  alone: its `make check-layers` fails if any of its files includes a
+  header of libwings or does not compile with no include path but its
+  own. libwings' `make check-layers` fails if `libwings.so` includes the
+  engine: only the files that join the two (the platform, the raster
+  device, the documents) do.
 - **Tests** with files made by other programs (zip, tar, bsdtar, 7-Zip and
   Python during development), fixtures of them in the tests, clean
   sanitizer runs, and damaged files: the 7z reader ran through thousands

@@ -18,7 +18,8 @@
 #include "cssgrammarP.h"
 #include "htmlP.h"
 
-#include <WINGs/WUtil.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include <dirent.h>
 #include <stdio.h>

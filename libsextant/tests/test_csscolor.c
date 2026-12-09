@@ -20,7 +20,8 @@
 #include "json.h"
 #include "csscolorP.h"
 
-#include <WINGs/WUtil.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include <math.h>
 #include <stdio.h>
@@ -140,8 +141,8 @@ static void runFile(const char *file, int *cases, int *failed)
 		if (!pass && (*failed)++ < SHOWN_FAILURES)
 			fprintf(stderr, "  %s: \"%s\" gave %s / %s\n", file, input->string, got[0] ? got[0] : "null",
 				got[1] ? got[1] : "-");
-		wfree(got[0]);
-		wfree(got[1]);
+		free(got[0]);
+		free(got[1]);
 		if (ok)
 			W_FreeCSSColor(&color);
 	}
@@ -176,7 +177,7 @@ static void checkText(const char *in, const char *out)
 	CHECK_STR(text, out);
 	if ((text == NULL) != (out == NULL) || (text && strcmp(text, out)))
 		fprintf(stderr, "    for \"%s\"\n", in);
-	wfree(text);
+	free(text);
 }
 
 static void testSyntax(void)
@@ -307,8 +308,8 @@ static void testCopy(void)
 	CHECK(W_ParseCSSColorText(tb, &a));
 	ta = W_CSSColorText(&a);
 	CHECK_STR(ta, tb);
-	wfree(ta);
-	wfree(tb);
+	free(ta);
+	free(tb);
 	W_FreeCSSColor(&a);
 	W_FreeCSSColor(&b);
 }

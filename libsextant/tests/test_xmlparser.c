@@ -26,7 +26,8 @@
 #include "test.h"
 #include "xmlparserP.h"
 
-#include <WINGs/WUtil.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -70,9 +71,9 @@ static unsigned char *readFile(const char *path, size_t *size)
 	fseek(f, 0, SEEK_END);
 	n = ftell(f);
 	fseek(f, 0, SEEK_SET);
-	b = wmalloc((size_t)n + 1);
+	b = calloc(1, (size_t)n + 1);
 	if (fread(b, 1, (size_t)n, f) != (size_t)n) {
-		wfree(b);
+		free(b);
 		fclose(f);
 		return NULL;
 	}
@@ -88,8 +89,8 @@ static char *resolve(const char *base, const char *reference)
 	char *s;
 
 	if (reference[0] == '/' || base == NULL || (slash = strrchr(base, '/')) == NULL)
-		return wstrdup(reference);
-	s = wmalloc((size_t)(slash - base) + strlen(reference) + 2);
+		return strdup(reference);
+	s = calloc(1, (size_t)(slash - base) + strlen(reference) + 2);
 	memcpy(s, base, (size_t)(slash - base) + 1);
 	strcpy(s + (slash - base) + 1, reference);
 	return s;
@@ -105,7 +106,7 @@ static unsigned char *load(void *context, const char *publicId, const char *syst
 	(void)publicId;
 	b = readFile(path, size);
 	if (b == NULL) {
-		wfree(path);
+		free(path);
 		return NULL;
 	}
 	*uri = path;
@@ -132,9 +133,9 @@ static void notation(void *context, const char *name, const char *publicId, cons
 
 	if (n->count == MAX_NOTATIONS)
 		return;
-	n->notations[n->count].name = wstrdup(name);
-	n->notations[n->count].publicId = publicId ? wstrdup(publicId) : NULL;
-	n->notations[n->count].systemId = systemId ? wstrdup(systemId) : NULL;
+	n->notations[n->count].name = strdup(name);
+	n->notations[n->count].publicId = publicId ? strdup(publicId) : NULL;
+	n->notations[n->count].systemId = systemId ? strdup(systemId) : NULL;
 	n->count++;
 }
 
@@ -246,12 +247,12 @@ static void canonical(Text *t, const W_DomNode *node, Notations *notations)
 						addString(t, "=\"");
 						escaped(t, n->attributes[k].value, strlen(n->attributes[k].value));
 						addString(t, "\"");
-						wfree(name);
+						free(name);
 						break;
 					}
-					wfree(name);
+					free(name);
 				}
-				wfree(names[i]);
+				free(names[i]);
 			}
 			free(names);
 			addString(t, ">");
@@ -287,9 +288,9 @@ static void canonical(Text *t, const W_DomNode *node, Notations *notations)
 static void freeNotations(Notations *n)
 {
 	for (int i = 0; i < n->count; i++) {
-		wfree(n->notations[i].name);
-		wfree(n->notations[i].publicId);
-		wfree(n->notations[i].systemId);
+		free(n->notations[i].name);
+		free(n->notations[i].publicId);
+		free(n->notations[i].systemId);
 	}
 	free(n->instructions.s);
 	n->count = 0;
@@ -346,7 +347,7 @@ static void runTest(const W_DomNode *test, const char *base, Counts *c)
 
 	if (!applies(test) || strcmp(type, "error") == 0) {
 		c->skipped++;
-		wfree(path);
+		free(path);
 		return;
 	}
 	options.noNamespaces = namespace && strcmp(namespace, "no") == 0;
@@ -354,7 +355,7 @@ static void runTest(const W_DomNode *test, const char *base, Counts *c)
 	if (bytes == NULL) {
 		fprintf(stderr, "  %s: cannot read %s\n", id, path);
 		c->run++;
-		wfree(path);
+		free(path);
 		return;
 	}
 	doc = W_ParseXML(bytes, size, &options, &result);
@@ -382,14 +383,14 @@ static void runTest(const W_DomNode *test, const char *base, Counts *c)
 			fprintf(stderr, "  %s: output\n    got:      %s\n    expected: %.*s\n", id, got,
 				expected ? (int)size : 0, expected ? (const char *)expected : "");
 		free(got);
-		wfree(expected);
-		wfree(expectedPath);
+		free(expected);
+		free(expectedPath);
 	}
 	freeNotations(&notations);
 	W_FreeDomNode(doc);
 	W_FreeXMLParseResult(&result);
-	wfree(bytes);
-	wfree(path);
+	free(bytes);
+	free(path);
 }
 
 /* the tests under node, with base the URI their references are relative to */
@@ -402,18 +403,18 @@ static void runTests(const W_DomNode *node, const char *base, Counts *c)
 			runTest(n, base, c);
 		} else {
 			const char *b = xmlBase(n);
-			char *inner = b ? resolve(base, b) : wstrdup(base);
+			char *inner = b ? resolve(base, b) : strdup(base);
 
 			if (b && inner[strlen(inner) - 1] == '/') {
 				/* a directory: references go under it */
-				char *withName = wmalloc(strlen(inner) + 2);
+				char *withName = calloc(1, strlen(inner) + 2);
 
 				sprintf(withName, "%sx", inner);
-				wfree(inner);
+				free(inner);
 				inner = withName;
 			}
 			runTests(n, inner, c);
-			wfree(inner);
+			free(inner);
 		}
 	}
 }
@@ -552,7 +553,7 @@ static void testConformance(void)
 	}
 	W_FreeDomNode(doc);
 	W_FreeXMLParseResult(&result);
-	wfree(bytes);
+	free(bytes);
 }
 
 int main(void)

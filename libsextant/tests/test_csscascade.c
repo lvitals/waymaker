@@ -9,9 +9,10 @@
 #include "csscascadeP.h"
 #include "htmlP.h"
 #include "htmlstyleP.h"
-#include "webplatformP.h"
+#include "testplatform.h"
 
-#include <WINGs/WUtil.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,7 +56,7 @@ static const W_WebPlatform *platform;	/* what matching asks of the system: NULL,
 static unsigned char *sheet(const char *text, size_t *size)
 {
 	*size = strlen(text);
-	return (unsigned char *)wstrdup(text);
+	return (unsigned char *)strdup(text);
 }
 
 /* @import's sheets at http://t/: "a.css" and "b.css"; the platform is given absolute URLs only */
@@ -119,7 +120,7 @@ static W_CSSMediaEnvironment screen(void)
 
 static Page *open(const char *html)
 {
-	Page *page = wmalloc(sizeof(Page));
+	Page *page = calloc(1, sizeof(Page));
 	W_CSSCascadeOptions options;
 
 	memset(&options, 0, sizeof(options));
@@ -147,7 +148,7 @@ static void closePage(Page *page)
 		W_FreeCSSStyle(page->styles[i]);
 	W_FreeCSSCascade(page->cascade);
 	W_FreeDomNode(page->document);
-	wfree(page);
+	free(page);
 }
 
 static const W_DomNode *elementOf(Page *page, const char *id)
@@ -179,29 +180,29 @@ static char *valueAt(Page *page, const char *id, const char *property)
 	char *text;
 
 	if (style == NULL)
-		return wstrdup("(no element)");
+		return strdup("(no element)");
 	text = W_CSSStyleValueText(style, property);
-	return text ? text : wstrdup("(no value)");
+	return text ? text : strdup("(no value)");
 }
 
 #define CHECK_VALUE(page, id, property, expected) \
 	do { \
 		char *value_ = valueAt(page, id, property); \
 		CHECK_STR(value_, expected); \
-		wfree(value_); \
+		free(value_); \
 	} while (0)
 
 /* one element styled by css: <p id=t class=a> in <div id=d> */
 static Page *styled(const char *css)
 {
 	size_t n = strlen(css) + 256;
-	char *html = wmalloc(n);
+	char *html = calloc(1, n);
 	Page *page;
 
 	snprintf(html, n, "<!DOCTYPE html><style>%s</style><div id=d class=c><p id=t class=a>x</p></div>",
 		 css);
 	page = open(html);
-	wfree(html);
+	free(html);
 	return page;
 }
 
@@ -213,7 +214,7 @@ static void checkOne(const char *css, const char *property, const char *expected
 	if (strcmp(value, expected) != 0)
 		printf("  \"%s\" -> %s: \"%s\", expected \"%s\"\n", css, property, value, expected);
 	CHECK_STR(value, expected);
-	wfree(value);
+	free(value);
 	closePage(page);
 }
 
@@ -256,8 +257,8 @@ static void testValuesText(void)
 		W_ParseCSSComponentValues(back, &again);
 		twice = W_CSSValuesText(&again);
 		CHECK_STR(twice, text);
-		wfree(twice);
-		wfree(text);
+		free(twice);
+		free(text);
 		W_FreeCSSValues(&again);
 		W_FreeCSSValues(&values);
 		W_FreeCSSSource(back);
@@ -474,20 +475,20 @@ static void testPseudoElements(void)
 
 	value = W_CSSStyleValueText(before, "content");
 	CHECK_STR(value, "\"a\"");
-	wfree(value);
+	free(value);
 	value = W_CSSStyleValueText(before, "color");
 	CHECK_STR(value, "rgb(255, 0, 0)");
-	wfree(value);
+	free(value);
 	value = W_CSSStyleValueText(after, "color");
 	CHECK_STR(value, "rgb(0, 0, 255)");	/* inherited from its element */
-	wfree(value);
+	free(value);
 	value = W_CSSStyleValueText(p, "content");
 	CHECK_STR(value, "normal");
-	wfree(value);
+	free(value);
 	/* ::before::marker styles the marker of ::before, not ::before (the sheet of Lists 3 has one) */
 	value = W_CSSStyleValueText(before, "unicode-bidi");
 	CHECK_STR(value, "normal");
-	wfree(value);
+	free(value);
 	/* whether a rule may give a pseudo-element a value */
 	CHECK(W_CSSCascadeMayMatchPseudo(page->cascade, elementOf(page, "t"), W_CSSPseudoBefore));
 	CHECK(W_CSSCascadeMayMatchPseudo(page->cascade, elementOf(page, "t"), W_CSSPseudoMarker));
@@ -647,10 +648,10 @@ static void testStartingStyle(void)
 
 	CHECK_VALUE(page, "t", "color", "rgb(255, 0, 0)");
 	CHECK_STR(value, "rgb(0, 0, 255)");
-	wfree(value);
+	free(value);
 	value = W_CSSStyleValueText(start, "width");
 	CHECK_STR(value, "1px");
-	wfree(value);
+	free(value);
 	W_FreeCSSStyle(start);
 	closePage(page);
 }
@@ -668,14 +669,14 @@ static char *pageValue(Page *page, const char *name, unsigned pseudos, const cha
 	do { \
 		char *value_ = pageValue(page, name, pseudos, margin, property); \
 		CHECK_STR(value_, expected); \
-		wfree(value_); \
+		free(value_); \
 	} while (0)
 
 static char *pageDescriptor(Page *page, const char *name, unsigned pseudos, const char *descriptor)
 {
 	W_CSSStyle *style = W_CSSComputePageStyle(page->cascade, name, pseudos, NULL, NULL);
 	const W_CSSValueList *v = W_CSSStyleCustomProperty(style, descriptor);
-	char *value = v ? W_CSSValuesText(v) : wstrdup("(none)");
+	char *value = v ? W_CSSValuesText(v) : strdup("(none)");
 
 	W_FreeCSSStyle(style);
 	return value;
@@ -685,7 +686,7 @@ static char *pageDescriptor(Page *page, const char *name, unsigned pseudos, cons
 	do { \
 		char *value_ = pageDescriptor(page, name, pseudos, descriptor); \
 		CHECK_STR(value_, expected); \
-		wfree(value_); \
+		free(value_); \
 	} while (0)
 
 static void testPage(void)
@@ -721,7 +722,7 @@ static void testDescriptors(void)
 		CHECK_INT(blocks[0]->count, 3);
 		CHECK_STR(blocks[0]->descriptors[0].name, "font-family");
 	}
-	wfree(blocks);
+	free(blocks);
 	b = W_CSSCascadeNamedAtRule(page->cascade, "keyframes", "k");
 	CHECK(b != NULL);
 	if (b) {
@@ -740,7 +741,7 @@ static void testDescriptors(void)
 		char *text = W_CSSValuesText(&b->keyframes[0].values[0].value);
 
 		CHECK_STR(text, "red");		/* layer a is the later */
-		wfree(text);
+		free(text);
 	}
 	CHECK(W_CSSCascadeNamedAtRule(page->cascade, "keyframes", "none") == NULL);
 	closePage(page);
@@ -828,13 +829,13 @@ static void testComputed(void)
 				    " div { --l: 1in } p { --m: 1in }");
 		const W_CSSValueList *l = W_CSSStyleCustomProperty(styleOf(page, "t"), "--l");
 		const W_CSSValueList *m = W_CSSStyleCustomProperty(styleOf(page, "t"), "--m");
-		char *text = l ? W_CSSValuesText(l) : wstrdup("(none)");
+		char *text = l ? W_CSSValuesText(l) : strdup("(none)");
 
 		CHECK_STR(text, "96px");
-		wfree(text);
-		text = m ? W_CSSValuesText(m) : wstrdup("(none)");
+		free(text);
+		text = m ? W_CSSValuesText(m) : strdup("(none)");
 		CHECK_STR(text, "1in");	/* not registered: as written */
-		wfree(text);
+		free(text);
 		closePage(page);
 	}
 }
@@ -842,7 +843,7 @@ static void testComputed(void)
 static void testHostile(void)
 {
 	/* deep nesting of rules, many layers, a long cascade */
-	char *css = wmalloc(200000);
+	char *css = calloc(1, 200000);
 	size_t n = 0;
 	Page *page;
 
@@ -856,7 +857,7 @@ static void testHostile(void)
 	page = styled(css);
 	CHECK_VALUE(page, "t", "color", "rgb(0, 0, 255)");
 	closePage(page);
-	wfree(css);
+	free(css);
 }
 
 /* ------------------------------------------------------------------ */
@@ -968,7 +969,7 @@ static void testPlatform(void)
 				  "<p id=r dir=auto>\xd7\xa9\xd7\x9c</p><p id=l dir=auto>abc</p>";
 	Page *page;
 
-	platform = W_WingsWebPlatform();
+	platform = &bidiPlatform;
 	page = open(html);
 	platform = NULL;
 	CHECK_VALUE(page, "r", "width", "1px");

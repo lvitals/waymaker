@@ -12,7 +12,8 @@
 #include "csscounterP.h"
 #include "htmlP.h"
 
-#include <WINGs/WUtil.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include <limits.h>
 #include <stdio.h>
@@ -42,7 +43,7 @@ static int checkName(const char *style, long value, int marker, const char *expe
 	same = text && strcmp(text, expected) == 0;
 	if (!same)
 		fprintf(stderr, "  %s %ld: \"%s\", not \"%s\"\n", style, value, text ? text : "(null)", expected);
-	wfree(text);
+	free(text);
 	return same;
 }
 
@@ -186,7 +187,7 @@ static void testRules(void)
 		v.text = "huge-pad";
 		text = W_CSSCounterRepresentation(cascade, &v, 7, 0);
 		CHECK(text && strlen(text) <= 1000 && text[strlen(text) - 1] == '7');
-		wfree(text);
+		free(text);
 	}
 	/* a name of an author's style is case-sensitive */
 	STYLE("Paren", 2, "P");
@@ -237,7 +238,7 @@ static void testSymbols(void)
 			fprintf(stderr, "  %s %ld: \"%s\", not \"%s\"\n", cases[i].style, cases[i].value,
 				text ? text : "(null)", cases[i].expected);
 		CHECK(text && strcmp(text, cases[i].expected) == 0);
-		wfree(text);
+		free(text);
 		W_FreeCSSStyle(root);
 		W_FreeDomNode(d);
 	}

@@ -1,7 +1,7 @@
 /*
  * gencounterstyles.c -- the predefined counter styles as C tables
  *
- *   tools/gencounterstyles css-counter-styles-3.html css-lists-3.html > src/csscounterdata.c
+ *   tools/gencounterstyles css-counter-styles-3.html css-lists-3.html > core/csscounterdata.c
  *
  * css-counter-styles-3.html is CSS Counter Styles Level 3
  * (https://www.w3.org/TR/css-counter-styles-3/). Its sections 6 and 7

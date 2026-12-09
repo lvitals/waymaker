@@ -2,7 +2,7 @@
  * genlinebreak.c -- what the line breaking of Unicode (UAX #14) needs of
  * each code point, as a C table
  *
- *   tools/genlinebreak UCD > src/linebreakdata.c
+ *   tools/genlinebreak UCD > core/linebreakdata.c
  *
  * UCD the directory of the Unicode Character Database
  * (https://www.unicode.org/Public/<version>/ucd/), from which it reads
@@ -154,7 +154,7 @@ int main(int argc, char **argv)
 	int ranges = 0;
 
 	if (argc != 2) {
-		fprintf(stderr, "usage: %s UCD > src/linebreakdata.c\n", argv[0]);
+		fprintf(stderr, "usage: %s UCD > core/linebreakdata.c\n", argv[0]);
 		return 1;
 	}
 	memset(classes, CLASS_XX, sizeof(classes));

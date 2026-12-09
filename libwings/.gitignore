@@ -32,13 +32,6 @@ tests/test_device
 tests/test_docfont
 tests/test_doctext
 tests/test_documentview
-tests/test_encoding
-tests/test_htmltokenizer
-tests/test_htmlparser
-tests/test_csssyntax
-tests/test_cssselector
-tests/test_csscolor
-tests/test_xmlparser
 tests/fakepasswd
 tests/accounts.tmp/
 tests/sessions.tmp/
@@ -67,8 +60,6 @@ examples/layout
 tools/genfont
 tools/genrgb
 tools/genbidi
-tools/genencodings
-tools/genentities
 tools/genkeysyms
 tools/mkfonts
 tools/po2c
@@ -78,14 +69,5 @@ src/catalog.c
 
 # make gallery
 gallery/
-tests/test_cssproperties
-tools/gencssdefinitions
-tests/test_csscascade
-tests/test_linebreak
-tests/test_url
 tests/test_crypto
-tests/test_csscounter
 tests/test_csslayout
-tools/genuastyle
-tools/genlinebreak
-tools/gencounterstyles

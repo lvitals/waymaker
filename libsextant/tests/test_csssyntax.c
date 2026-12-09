@@ -31,7 +31,8 @@
 #include "json.h"
 #include "cssP.h"
 
-#include <WINGs/WUtil.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -708,12 +709,12 @@ static void testBlockContents(void)
 		CHECK_INT(items.items[1].rule.type, W_CSSQualifiedRule);
 		s = W_CSSSourceText(source, items.items[1].start, items.items[1].end);
 		CHECK_STR(s, "&:hover { color: blue }");
-		wfree(s);
+		free(s);
 		CHECK_INT(items.items[2].type, W_CSSItemDeclaration);
 		CHECK_INT(items.items[3].type, W_CSSItemInvalid);
 		s = W_CSSSourceText(source, items.items[3].start, items.items[3].end);
 		CHECK_STR(s, "foo");
-		wfree(s);
+		free(s);
 	}
 	W_FreeCSSItems(&items);
 	W_FreeCSSItems(&rules);

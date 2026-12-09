@@ -469,7 +469,7 @@ arquivo já aberto como arquivo compactado (`W_DocProbeArchive`, aberto uma
 vez para todos os probes). Um `open` que fica com o arquivo compactado o
 toma para si com `W_DocProbeTakeArchive`.
 
-### O dispositivo (`W_DocDevice`, `src/graphicsP.h`)
+### O dispositivo (`W_DocDevice`, `libsextant/graphics/graphicsP.h`)
 
 Um handler não sabe para onde desenha. Ele chama as operações do
 dispositivo, as do modelo de imagem do PDF, por `W_DocFillPath`,
@@ -478,9 +478,9 @@ o que um dispositivo deixa NULL: o raster não guarda links, o de texto
 (`doctext.c`) só glifos, o de caixas (`doclinks.c`) só links. As
 coordenadas são pontos da página, y para baixo; cada operação recebe a
 matriz do seu próprio espaço para a página (`ctm`, um `SX_Matrix`). O
-dispositivo fica em `src/graphicsP.h`, que não sabe nada de documentos
+dispositivo fica em `libsextant/graphics/graphicsP.h`, que não sabe nada de documentos
 (o layout do CSS pinta por ele também) e fala o seu próprio vocabulário,
-feito em `src/graphics.c`: `SX_Matrix`, `SX_Path` (verbos e pontos como
+feito em `libsextant/graphics/graphics.c`: `SX_Matrix`, `SX_Path` (verbos e pontos como
 ditos, nunca achatados ali), `SX_FillRule`, `SX_StrokeStyle`,
 `SX_Color`, `SX_Gradient`, `W_GraphicsImage`. O dispositivo raster
 (`src/rasterdeviceP.h`, `docraster.c`) os traduz para os da libwings
@@ -592,7 +592,7 @@ estado por arquivo aberto, como o 7z guarda suas pastas). Acrescente o valor a
 - **Preservar o que não se entende.** Ao regravar um arquivo do mesmo
   formato, elementos e entradas desconhecidos ficam como estavam.
 - **O motor web só pergunta à sua plataforma.** A cascata e o layout
-  recebem uma `W_WebPlatform` (`src/webplatformP.h`) nas suas opções e
+  recebem uma `W_WebPlatform` (`libsextant/core/webplatformP.h`) nas suas opções e
   nada solto: os bytes de folhas de estilo e imagens (`load`, só URLs
   absolutas; as `data:` o motor lê sozinho), as fontes instaladas como
   `SX_Font`, os tamanhos naturais das imagens, as cores de sistema (a
@@ -604,12 +604,17 @@ estado por arquivo aberto, como o 7z guarda suas pastas). Acrescente o valor a
   HTML, XML, DOM, CSS, layout) aloca com `SX_Alloc`, `SX_Realloc`,
   `SX_Free`, `SX_Strdup`, `SX_Strndup`, decodifica UTF-8 com
   `SX_Utf8Decode` e indexa por strings com `SX_StringTable`
-  (`src/webbaseP.h`), nunca com a WUtil, para poder sair da libwings. A
+  (`libsextant/base/webbaseP.h`), nunca com a WUtil, para poder sair da libwings. A
   memória é a da biblioteca C dos dois lados: o que ele entrega se libera
   com `free()` (ou `wfree`), e os bytes que o `load` de uma plataforma
-  devolve são de `malloc`. `make check-layers` falha se o núcleo incluir
-  qualquer cabeçalho da libwings, ou se não compilar só com a biblioteca
-  C (cada arquivo compilado sem caminho de inclusão para a libwings).
+  devolve são de `malloc`. O motor mora na sua própria árvore,
+  `libsextant/` (Makefile próprio, `libsextant.a` e `libsextant.so`, os
+  seus testes e dados, os geradores das suas tabelas), e compila só com
+  a biblioteca C: o `make check-layers` dele falha se algum arquivo seu
+  incluir um cabeçalho da libwings ou não compilar sem caminho de
+  inclusão além dos seus. O `make check-layers` da libwings falha se a
+  `libwings.so` incluir o motor: só os arquivos que ligam os dois (a
+  plataforma, o dispositivo raster, os documentos) o fazem.
 - **Testes** com arquivos gerados por outros programas (zip, tar, bsdtar,
   7-Zip e Python durante o desenvolvimento), amostras deles nos testes,
   sanitizers limpos, e arquivos danificados: o leitor de 7z passou por

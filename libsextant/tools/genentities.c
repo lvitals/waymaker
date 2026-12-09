@@ -1,7 +1,7 @@
 /*
  * genentities.c -- the named character references of HTML as a C table
  *
- *   tools/genentities entities.json > src/htmlentities.c
+ *   tools/genentities entities.json > core/htmlentities.c
  *
  * entities.json is the HTML Standard's (https://html.spec.whatwg.org/entities.json):
  * "&name;" (or "&name" for the ones read without a semicolon too) and
@@ -42,7 +42,7 @@ int main(int argc, char **argv)
 	size_t offset = 0;
 
 	if (argc != 2 || (f = fopen(argv[1], "rb")) == NULL) {
-		fprintf(stderr, "usage: %s entities.json > src/htmlentities.c\n", argv[0]);
+		fprintf(stderr, "usage: %s entities.json > core/htmlentities.c\n", argv[0]);
 		return 1;
 	}
 	fseek(f, 0, SEEK_END);

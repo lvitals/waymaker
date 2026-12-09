@@ -1,0 +1,27 @@
+libsextant.a
+libsextant.so
+libsextant.so.*
+*.o
+
+# tests
+tests/test_webbase
+tests/test_encoding
+tests/test_url
+tests/test_htmltokenizer
+tests/test_htmlparser
+tests/test_xmlparser
+tests/test_csssyntax
+tests/test_cssselector
+tests/test_csscolor
+tests/test_cssproperties
+tests/test_csscascade
+tests/test_csscounter
+tests/test_linebreak
+
+# maintainer tools
+tools/genlinebreak
+tools/genencodings
+tools/genentities
+tools/gencssdefinitions
+tools/genuastyle
+tools/gencounterstyles

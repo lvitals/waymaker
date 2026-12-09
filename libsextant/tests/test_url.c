@@ -7,7 +7,8 @@
 #include "test.h"
 #include "urlP.h"
 
-#include <WINGs/WUtil.h>
+#include <stdlib.h>
+#include <string.h>
 #include <string.h>
 
 static void checkResolved(const char *base, const char *reference, const char *expected)
@@ -15,7 +16,7 @@ static void checkResolved(const char *base, const char *reference, const char *e
 	char *url = W_ResolveURL(base, reference);
 
 	CHECK_STR(url, expected);
-	wfree(url);
+	free(url);
 }
 
 /* RFC 3986, 5.4.1 and 5.4.2, against its base */
@@ -72,24 +73,24 @@ static void testDataURLs(void)
 	CHECK_INT((int)size, 13);
 	CHECK(data && memcmp(data, "Hello, World!", 13) == 0);
 	CHECK_STR(type, "text/plain;charset=US-ASCII");
-	wfree(data);
-	wfree(type);
+	free(data);
+	free(type);
 
 	data = W_ReadDataURL("data:image/png ; base64 ,SGVs bG8=", &size, &type);
 	CHECK(data != NULL);
 	CHECK_INT((int)size, 5);
 	CHECK(data && memcmp(data, "Hello", 5) == 0);
 	CHECK_STR(type, "image/png");
-	wfree(data);
-	wfree(type);
+	free(data);
+	free(type);
 
 	/* without padding, and percent-encoded base64 */
 	data = W_ReadDataURL("DATA:text/plain;base64,SGk%3D", &size, NULL);
 	CHECK(data && size == 2 && memcmp(data, "Hi", 2) == 0);
-	wfree(data);
+	free(data);
 	data = W_ReadDataURL("data:;base64,SGk", &size, NULL);
 	CHECK(data && size == 2 && memcmp(data, "Hi", 2) == 0);
-	wfree(data);
+	free(data);
 	/* not valid base64, no comma, not data: */
 	CHECK(W_ReadDataURL("data:;base64,S", &size, NULL) == NULL);
 	CHECK(W_ReadDataURL("data:;base64,S*Gk", &size, NULL) == NULL);
@@ -98,8 +99,8 @@ static void testDataURLs(void)
 	/* only parameters: text/plain with them */
 	data = W_ReadDataURL("data:;charset=utf-8,x", &size, &type);
 	CHECK_STR(type, "text/plain;charset=utf-8");
-	wfree(data);
-	wfree(type);
+	free(data);
+	free(type);
 }
 
 int main(void)

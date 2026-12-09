@@ -1,7 +1,7 @@
 /*
  * genencodings.c -- the encodings of the WHATWG Encoding Standard as C tables
  *
- *   tools/genencodings DIR > src/encodingdata.c
+ *   tools/genencodings DIR > core/encodingdata.c
  *
  * DIR holds the standard's encodings.json and the index-<name>.txt of its
  * single-byte encodings (https://encoding.spec.whatwg.org/). Written: the
@@ -141,7 +141,7 @@ static int fits(const char *s, size_t size)
 {
 	if (strlen(s) < size)
 		return 1;
-	fprintf(stderr, "genencodings: \"%s\" is longer than its array in src/encodingP.h\n", s);
+	fprintf(stderr, "genencodings: \"%s\" is longer than its array in core/encodingP.h\n", s);
 	return 0;
 }
 
@@ -200,7 +200,7 @@ int main(int argc, char **argv)
 	int writtenCount = 0;
 
 	if (argc != 2) {
-		fprintf(stderr, "usage: %s DIR > src/encodingdata.c\n", argv[0]);
+		fprintf(stderr, "usage: %s DIR > core/encodingdata.c\n", argv[0]);
 		return 1;
 	}
 	snprintf(path, sizeof(path), "%s/encodings.json", argv[1]);

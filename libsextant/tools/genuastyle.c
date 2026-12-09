@@ -1,7 +1,7 @@
 /*
  * genuastyle.c -- the user agent style sheet of HTML as a C table
  *
- *   tools/genuastyle rendering.html > src/htmlstyle.c
+ *   tools/genuastyle rendering.html > core/htmlstyle.c
  *
  * rendering.html is the HTML Standard's rendering section, 15
  * (https://html.spec.whatwg.org/multipage/rendering.html). Its CSS blocks
@@ -308,7 +308,7 @@ int main(int argc, char **argv)
 	size_t offset = 0;
 
 	if (argc != 2 || (f = fopen(argv[1], "rb")) == NULL) {
-		fprintf(stderr, "usage: %s rendering.html > src/htmlstyle.c\n", argv[0]);
+		fprintf(stderr, "usage: %s rendering.html > core/htmlstyle.c\n", argv[0]);
 		return 1;
 	}
 	fseek(f, 0, SEEK_END);

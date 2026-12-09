@@ -1,7 +1,7 @@
 /*
  * gencssdefinitions.c -- the definitions of the CSS specifications as C tables
  *
- *   tools/gencssdefinitions css.json > src/cssdefinitions.c
+ *   tools/gencssdefinitions css.json > core/cssdefinitions.c
  *
  * css.json is the one of the @webref/css package (https://github.com/w3c/webref,
  * MIT licence, (c) World Wide Web Consortium): the properties, types,

@@ -43,6 +43,7 @@ GDB = gdb
 WAYMAKER_ARGS =
 
 all:
+	cd libsextant && $(MAKE) all
 	cd libwings && $(MAKE) all examples
 	cd apps/wterm && $(MAKE)
 	cd apps/WPrefs && $(MAKE)
@@ -62,6 +63,7 @@ all:
 test: check
 
 check:
+	cd libsextant && $(MAKE) check
 	cd libwings && $(MAKE) check
 	cd apps/wterm && $(MAKE) check
 	cd apps/WPrefs && $(MAKE) check
@@ -90,6 +92,7 @@ debug: all
 		$(GDB) -ex run --args ./waymaker --debug $(WAYMAKER_ARGS) -s wterm
 
 install:
+	cd libsextant && $(MAKE) install PREFIX=$(PREFIX)
 	cd libwings && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/wterm && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/WPrefs && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
@@ -132,6 +135,7 @@ outdated:
 
 uninstall:
 	cd libwings && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd libsextant && $(MAKE) uninstall PREFIX=$(PREFIX)
 	cd apps/wterm && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/WPrefs && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/dockapps && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
@@ -150,6 +154,7 @@ uninstall:
 
 clean:
 	cd libwings && $(MAKE) clean
+	cd libsextant && $(MAKE) clean
 	cd apps/wterm && $(MAKE) clean
 	cd apps/WPrefs && $(MAKE) clean
 	cd apps/dockapps && $(MAKE) clean
