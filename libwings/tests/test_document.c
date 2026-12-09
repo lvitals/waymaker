@@ -360,6 +360,12 @@ static void testForeignBook(void)
 			CHECK(strstr((char *)text, "Image=\"1\" Type=\"FrontCover\"") != NULL);
 			CHECK(strstr((char *)text, "<PageCount>3</PageCount>") != NULL);
 			CHECK(strstr((char *)text, "<Title>Foreign</Title>") != NULL);
+			static const char written[] = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<ComicInfo>\n  <Title>";
+
+			/* one element to a line, two spaces a level */
+			CHECK(strncmp((char *)text, written, strlen(written)) == 0);
+			CHECK(strstr((char *)text, "\n  <Pages>\n    <Page Image=\"0\"") != NULL);
+			CHECK(strstr((char *)text, "</Pages>\n</ComicInfo>\n") != NULL);
 			free(text);
 		}
 		WMCloseArchive(a);

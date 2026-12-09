@@ -88,7 +88,7 @@ static int currentPage(void)
 
 static void tellError(const char *what, WMDocumentStatus status)
 {
-	char *message = wstrprintf("%s\n\n%s.", what, WMDocumentStatusString(status));
+	char *message = wstrprintf("%s\n\n%s.", what, _(WMDocumentStatusString(status)));
 
 	if (app.window)
 		WMRunAlertPanel(app.screen, app.window, APP_NAME, message, "OK", NULL, NULL);
@@ -143,7 +143,7 @@ static void showStatus(void)
 		WMDocumentViewFit fit = WMGetDocumentViewFit(app.view);
 
 		text = wstrprintf("%s%s    %s    page %d of %d    %d%%%s%s%s", name, modified,
-				  WMDocumentFormatDescription(WMGetDocumentFormat(doc)),
+				  _(WMDocumentFormatDescription(WMGetDocumentFormat(doc))),
 				  pageCount() ? currentPage() + 1 : 0, pageCount(),
 				  (int)(WMGetDocumentViewZoom(app.view) * 100 + 0.5),
 				  fit == WMDocumentViewFitWidth ? " (width)" : fit == WMDocumentViewFitPage ? " (page)" : "",
@@ -178,8 +178,8 @@ static void enableActions(void)
 	WMDocument *doc = document();
 	unsigned can = doc ? WMDocumentFormatCapabilities(WMGetDocumentFormat(doc)) : 0;
 
-	historyButton(app.undoButton, "Undo", doc ? WMDocumentUndoName(doc) : NULL);
-	historyButton(app.redoButton, "Redo", doc ? WMDocumentRedoName(doc) : NULL);
+	historyButton(app.undoButton, "Undo", doc ? _(WMDocumentUndoName(doc)) : NULL);
+	historyButton(app.redoButton, "Redo", doc ? _(WMDocumentRedoName(doc)) : NULL);
 	WMSetButtonEnabled(app.turnLeftButton, (can & WMDocumentCanEditPages) && pageCount() > 0);
 	WMSetButtonEnabled(app.turnRightButton, (can & WMDocumentCanEditPages) && pageCount() > 0);
 	WMSetButtonEnabled(app.saveButton, (can & WMDocumentCanWrite) != 0);
@@ -298,7 +298,7 @@ static char *writableExtensions(void)
 	for (int i = 0; i < app.newFormatCount; i++) {
 		joined = wstrprintf("%s%s.%s (%s)", list, i ? ", " : "",
 				    WMDocumentFormatExtensions(app.newFormats[i])[0],
-				    WMDocumentFormatDescription(app.newFormats[i]));
+				    _(WMDocumentFormatDescription(app.newFormats[i])));
 		wfree(list);
 		list = joined;
 	}
@@ -508,7 +508,7 @@ static void editProperties(void)
 			continue;
 		row = WMCreateRowBox(content);
 		labels[field] = WMCreateLabel(row);
-		WMSetLabelText(labels[field], WMDocumentFieldLabel((WMDocumentField)field));
+		WMSetLabelText(labels[field], _(WMDocumentFieldLabel((WMDocumentField)field)));
 		WMSetLabelTextAlignment(labels[field], WARight);
 		WMAddBoxWidget(row, labels[field], False, False);
 		fields[field] = WMCreateTextField(row);
@@ -556,7 +556,7 @@ static void editProperties(void)
 		status = WMSetDocumentMetadata(doc, (WMDocumentField)field, value);
 		if (status != WMDocumentOK) {
 			char *what = wstrprintf("%s: \"%s\" cannot be kept.",
-						WMDocumentFieldLabel((WMDocumentField)field), value);
+						_(WMDocumentFieldLabel((WMDocumentField)field)), value);
 
 			tellError(what, status);
 			wfree(what);
@@ -929,7 +929,7 @@ static void buildWindow(void)
 
 		if (WMDocumentFormatCapabilities(f) & WMDocumentCanWrite) {
 			app.newFormats[app.newFormatCount++] = f;
-			WMAddPopUpButtonItem(app.newFormat, WMDocumentFormatDescription(f));
+			WMAddPopUpButtonItem(app.newFormat, _(WMDocumentFormatDescription(f)));
 		}
 	}
 	WMSetPopUpButtonSelectedItem(app.newFormat, 0);
@@ -1018,17 +1018,17 @@ static int printInfo(const char *path)
 	WMDocumentOutlineItem item;
 
 	if (doc == NULL) {
-		fprintf(stderr, "%s: %s\n", path, WMDocumentStatusString(status));
+		fprintf(stderr, "%s: %s\n", path, _(WMDocumentStatusString(status)));
 		return 1;
 	}
 	format = WMGetDocumentFormat(doc);
-	printf("format: %s (%s, %s)\npages: %d\n", WMDocumentFormatName(format), WMDocumentFormatDescription(format),
+	printf("format: %s (%s, %s)\npages: %d\n", WMDocumentFormatName(format), _(WMDocumentFormatDescription(format)),
 	       WMDocumentFormatMimeType(format), WMDocumentPageCount(doc));
 	for (int i = 0; i < WMDocumentFieldCount; i++) {
 		const char *value = WMGetDocumentMetadata(doc, (WMDocumentField)i);
 
 		if (value)
-			printf("%s: %s\n", WMDocumentFieldLabel((WMDocumentField)i), value);
+			printf("%s: %s\n", _(WMDocumentFieldLabel((WMDocumentField)i)), value);
 	}
 	for (int i = 0; WMGetDocumentOutlineItem(doc, i, &item); i++)
 		printf("outline: %*s%s (page %d)\n", 2 * item.level, "", item.title, item.page + 1);
@@ -1051,13 +1051,13 @@ static int convert(const char *from, const char *to)
 	const WMDocumentFormat *format = WMDocumentFormatForFileName(to);
 
 	if (doc == NULL) {
-		fprintf(stderr, "%s: %s\n", from, WMDocumentStatusString(status));
+		fprintf(stderr, "%s: %s\n", from, _(WMDocumentStatusString(status)));
 		return 1;
 	}
 	status = format ? WMSaveDocument(doc, to, format) : WMDocumentErrorFormat;
 	WMCloseDocument(doc);
 	if (status != WMDocumentOK) {
-		fprintf(stderr, "%s: %s\n", to, WMDocumentStatusString(status));
+		fprintf(stderr, "%s: %s\n", to, _(WMDocumentStatusString(status)));
 		return 1;
 	}
 	return 0;

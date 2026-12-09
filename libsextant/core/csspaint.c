@@ -236,34 +236,6 @@ static void paintBorders(Painter *p, const W_CSSStyle *style, double x0, double 
 /* Text                                                               */
 /* ------------------------------------------------------------------ */
 
-static int utf8(unsigned cp, char *out)
-{
-	if (cp < 0x80) {
-		out[0] = (char)cp;
-		out[1] = 0;
-		return 1;
-	}
-	if (cp < 0x800) {
-		out[0] = (char)(0xC0 | cp >> 6);
-		out[1] = (char)(0x80 | (cp & 0x3F));
-		out[2] = 0;
-		return 2;
-	}
-	if (cp < 0x10000) {
-		out[0] = (char)(0xE0 | cp >> 12);
-		out[1] = (char)(0x80 | (cp >> 6 & 0x3F));
-		out[2] = (char)(0x80 | (cp & 0x3F));
-		out[3] = 0;
-		return 3;
-	}
-	out[0] = (char)(0xF0 | cp >> 18);
-	out[1] = (char)(0x80 | (cp >> 12 & 0x3F));
-	out[2] = (char)(0x80 | (cp >> 6 & 0x3F));
-	out[3] = (char)(0x80 | (cp & 0x3F));
-	out[4] = 0;
-	return 4;
-}
-
 static int visible(const W_CSSStyle *style)
 {
 	return !identIs(style, W_CSSP_Visibility, "hidden") && !identIs(style, W_CSSP_Visibility, "collapse");
@@ -332,11 +304,11 @@ static void paintRun(Painter *p, const W_CSSBox *container, const W_CSSGlyphRun 
 		paint = SXSolidPaint(rgba[0], rgba[1], rgba[2]);
 		paint.alpha = rgba[3];
 		for (int i = run->start; i < run->start + run->count; i++) {
-			char text[5];
+			char text[SX_UTF8_MAX + 1];
 			/* glyph space: ems, y up, onto CSS px, y down */
 			SXMatrix glyph = { run->fontSize, 0, 0, -run->fontSize, ox + x, oy + run->baseline };
 
-			utf8(in->text[i], text);
+			text[SXUtf8Encode(in->text[i], text)] = 0;
 			SXFillGlyph(p->device, run->font, in->glyphs[i], SXMatrixMultiply(p->toPage, glyph), &paint, text);
 			x += in->advances[i] + ((in->text[i] == SPACE || in->text[i] == NO_BREAK_SPACE) ? run->justify : 0);
 		}

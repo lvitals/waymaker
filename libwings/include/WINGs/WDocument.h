@@ -11,7 +11,7 @@
  *   WMDocument *doc = WMOpenDocument("book.cbz", &status);
  *
  *   if (doc == NULL) {
- *           fprintf(stderr, "%s\n", WMDocumentStatusString(status));
+ *           fprintf(stderr, "%s\n", _(WMDocumentStatusString(status)));
  *           return;
  *   }
  *   RImage *page = WMRenderDocumentPage(doc, 0, 2.0, &status);   (2 pixels a point: 144 dpi)
@@ -55,7 +55,7 @@ typedef enum {
 	WMDocumentErrorWrite		/* the file cannot be written */
 } WMDocumentStatus;
 
-/* the status in words, translated */
+/* the status in words, in English: a program shows _(it), the translations are in libwings' catalog */
 const char *WMDocumentStatusString(WMDocumentStatus status);
 
 /* ------------------------------------------------------------------ */
@@ -100,7 +100,7 @@ typedef enum {
 	WMDocumentFieldCount
 } WMDocumentField;
 
-/* the name of a field, translated: for the labels of a form */
+/* the name of a field, in English (a program shows _(it)): for the labels of a form */
 const char *WMDocumentFieldLabel(WMDocumentField field);
 
 /* the formats the library knows, 0 to WMDocumentFormatCount - 1 */
@@ -114,7 +114,7 @@ const WMDocumentFormat *WMDocumentFormatForFileName(const char *fileName);
 const WMDocumentFormat *WMDocumentFormatForMimeType(const char *mimeType);
 
 const char *WMDocumentFormatName(const WMDocumentFormat *format);
-/* a line for people, translated: "Comic book (ZIP)" */
+/* a line for people, in English (a program shows _(it)): "Comic book (ZIP)" */
 const char *WMDocumentFormatDescription(const WMDocumentFormat *format);
 const char *WMDocumentFormatMimeType(const WMDocumentFormat *format);
 /* its file name extensions without the dot, NULL ended; the first is the one to give new files */
@@ -296,7 +296,7 @@ WMDocumentStatus WMRotateDocument(WMDocument *doc, int quarterTurns);
  */
 int WMCanUndoDocument(WMDocument *doc);
 int WMCanRedoDocument(WMDocument *doc);
-/* what an undo or a redo would do, translated ("Remove Page"), for a menu; NULL when there is none */
+/* what an undo or a redo would do, in English ("Remove Page"; a program shows _(it)), for a menu; NULL when none */
 const char *WMDocumentUndoName(WMDocument *doc);
 const char *WMDocumentRedoName(WMDocument *doc);
 WMDocumentStatus WMUndoDocument(WMDocument *doc);

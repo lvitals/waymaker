@@ -155,7 +155,21 @@ void SXAppendChild(SXNode *parent, SXNode *child);
 void SXRemoveNode(SXNode *node);
 /* the attribute in no namespace named so given value, added when the element has none (DOM's setAttribute) */
 void SXSetAttribute(SXNode *element, const char *name, const char *value);
+/* the attribute of a namespace (NULL: none) and qualified name ("xlink:href": its prefix kept) given value,
+ * replacing one of that namespace and local name (DOM's setAttributeNS) */
+void SXSetAttributeNS(SXNode *element, const char *namespaceURI, const char *qualifiedName, const char *value);
 /* a text node's data made longer */
 void SXAppendData(SXNode *text, const char *data, size_t length);
+
+/* ---- Writing ---- */
+
+/*
+ * A node and what is under it written as XML (DOM Parsing and
+ * Serialization, 3.2.1): the prefixes it was read with kept, namespace
+ * declarations added where an element or attribute is in a namespace
+ * none in scope gives. No XML declaration is written. A new string, its
+ * bytes in *length (may be NULL).
+ */
+char *SXSerializeXML(const SXNode *node, size_t *length);
 
 #endif

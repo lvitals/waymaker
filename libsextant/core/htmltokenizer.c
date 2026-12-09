@@ -17,6 +17,8 @@
  */
 #include "htmlP.h"
 
+#include <Sextant/SXUnicode.h>
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -129,29 +131,9 @@ static void put(W_HTMLTokenizer *t, Buffer *b, const char *bytes, size_t n)
 
 static void putCodePoint(W_HTMLTokenizer *t, Buffer *b, unsigned c)
 {
-	unsigned char u[4];
-	size_t n;
+	char u[SX_UTF8_MAX];
 
-	if (c < 0x80) {
-		u[0] = (unsigned char)c;
-		n = 1;
-	} else if (c < 0x800) {
-		u[0] = (unsigned char)(0xC0 | c >> 6);
-		u[1] = (unsigned char)(0x80 | (c & 0x3F));
-		n = 2;
-	} else if (c < 0x10000) {
-		u[0] = (unsigned char)(0xE0 | c >> 12);
-		u[1] = (unsigned char)(0x80 | (c >> 6 & 0x3F));
-		u[2] = (unsigned char)(0x80 | (c & 0x3F));
-		n = 3;
-	} else {
-		u[0] = (unsigned char)(0xF0 | c >> 18);
-		u[1] = (unsigned char)(0x80 | (c >> 12 & 0x3F));
-		u[2] = (unsigned char)(0x80 | (c >> 6 & 0x3F));
-		u[3] = (unsigned char)(0x80 | (c & 0x3F));
-		n = 4;
-	}
-	put(t, b, (const char *)u, n);
+	put(t, b, u, (size_t)SXUtf8Encode(c, u));
 }
 
 static void clear(Buffer *b)

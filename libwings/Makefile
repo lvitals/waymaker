@@ -76,7 +76,7 @@ OBJS = $(UTIL_OBJS) $(RASTER_OBJS) $(CORE_OBJS) $(WIDGET_OBJS) $(DOCKAPP_OBJS)
 # its own, on libwings and Sextant (../libsextant), loaded only by the programs that read
 # documents. The archives and LZMA they are built on, the web engine's platform on libwings,
 # the model, its devices and formats, the view; the thumbnails of documents when a program asks for them
-WDOC_OBJS = src/lzma.o src/archive.o src/archivezip.o src/archivetar.o src/archive7z.o \
+WDOC_OBJS = src/quillbase.o src/lzma.o src/archive.o src/archivezip.o src/archivetar.o src/archive7z.o \
 	src/webportwings.o src/document.o src/docraster.o src/docfont.o src/doctext.o src/doclinks.o src/doccomic.o \
 	src/wdocumentview.o src/docthumbnails.o
 
@@ -92,7 +92,7 @@ PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
 WDOC_HEADERS = include/WINGs/WArchive.h include/WINGs/WDocument.h include/WINGs/WDocumentView.h
 PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/type1.h src/WINGsP.h src/fontdata.h \
 	src/sysimages.h src/bidi.h src/wlwire.h src/xkbmap.h
-WDOC_PRIVATE_HEADERS = src/archiveP.h src/rasterdeviceP.h src/docfontP.h src/documentP.h $(SEXTANT_HEADERS)
+WDOC_PRIVATE_HEADERS = src/quillbaseP.h src/archiveP.h src/rasterdeviceP.h src/docfontP.h src/documentP.h $(SEXTANT_HEADERS)
 
 TESTS = tests/test_wutil tests/test_proplist tests/test_raster tests/test_crypto tests/test_core \
 	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_archive tests/test_document tests/test_path tests/test_device tests/test_docfont tests/test_doctext tests/test_documentview tests/test_csslayout
@@ -263,11 +263,19 @@ check: $(TESTS) check-layers
 SEXTANT_PRIVATE = (webbase|encoding|html|htmlstyle|dom|xmlparser|css[a-z]*|linebreak|url|graphics|webplatform)P\.h
 SEXTANT_NAMES = Sextant/|$(SEXTANT_PRIVATE)
 
+# Quill, the document engine, still in libwdoc: its files already build without WUtil and the small XML
+# reader (memory and strings: quillbase.c; UTF-8 and XML: Sextant's public API)
+QUILL_FILES = src/quillbase.c src/quillbaseP.h src/document.c src/documentP.h src/doccomic.c src/doctext.c \
+	src/doclinks.c src/archive.c src/archiveP.h src/archivezip.c src/archivetar.c src/archive7z.c src/lzma.c
+QUILL_FORBIDDEN = WINGs/(WUtil|WINGs|WXML)\.h|"(WINGsP|wutilP|xmlP|bidi|fontdata)\.h"
+
 check-layers:
 	@if grep -n -E '#include *[<"]($(SEXTANT_NAMES))' $(OBJS:.o=.c) $(PRIVATE_HEADERS); then \
 		echo "libwings includes the web engine outside the files that join them"; exit 1; fi
 	@if grep -n -E '#include *[<"]$(SEXTANT_PRIVATE)' src/*.c src/*.h tests/*.c tests/*.h examples/*.c; then \
 		echo "libwings includes a private header of the web engine: only its public API (Sextant/*.h)"; exit 1; fi
+	@if grep -n -E '#include *[<"]?($(QUILL_FORBIDDEN))' $(QUILL_FILES); then \
+		echo "the document engine includes what it no longer builds on"; exit 1; fi
 
 # --- examples -----------------------------------------------------------
 

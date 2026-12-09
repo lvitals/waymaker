@@ -73,19 +73,9 @@ static void append(Text *t, const char *s, size_t n)
 
 static void appendCodePoint(Text *t, unsigned c)
 {
-	char u[4];
-	size_t n;
+	char u[SX_UTF8_MAX];
 
-	if (c < 0x80)
-		u[0] = (char)c, n = 1;
-	else if (c < 0x800)
-		u[0] = (char)(0xC0 | c >> 6), u[1] = (char)(0x80 | (c & 0x3F)), n = 2;
-	else if (c < 0x10000)
-		u[0] = (char)(0xE0 | c >> 12), u[1] = (char)(0x80 | (c >> 6 & 0x3F)), u[2] = (char)(0x80 | (c & 0x3F)), n = 3;
-	else
-		u[0] = (char)(0xF0 | c >> 18), u[1] = (char)(0x80 | (c >> 12 & 0x3F)), u[2] = (char)(0x80 | (c >> 6 & 0x3F)),
-		u[3] = (char)(0x80 | (c & 0x3F)), n = 4;
-	append(t, u, n);
+	append(t, u, (size_t)SXUtf8Encode(c, u));
 }
 
 /* a symbol's text: a string's or an ident's; an image is not drawn here, nothing */

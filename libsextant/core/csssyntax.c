@@ -38,28 +38,9 @@ typedef struct {
 
 static void textAdd(Text *t, unsigned c)
 {
-	char bytes[4];
-	size_t k;
+	char bytes[SX_UTF8_MAX];
+	size_t k = (size_t)SXUtf8Encode(c, bytes);
 
-	if (c < 0x80) {
-		bytes[0] = (char)c;
-		k = 1;
-	} else if (c < 0x800) {
-		bytes[0] = (char)(0xC0 | c >> 6);
-		bytes[1] = (char)(0x80 | (c & 0x3F));
-		k = 2;
-	} else if (c < 0x10000) {
-		bytes[0] = (char)(0xE0 | c >> 12);
-		bytes[1] = (char)(0x80 | (c >> 6 & 0x3F));
-		bytes[2] = (char)(0x80 | (c & 0x3F));
-		k = 3;
-	} else {
-		bytes[0] = (char)(0xF0 | c >> 18);
-		bytes[1] = (char)(0x80 | (c >> 12 & 0x3F));
-		bytes[2] = (char)(0x80 | (c >> 6 & 0x3F));
-		bytes[3] = (char)(0x80 | (c & 0x3F));
-		k = 4;
-	}
 	if (t->n + k + 1 > t->capacity) {
 		t->capacity = t->capacity ? t->capacity * 2 : 16;
 		t->s = SX_Realloc(t->s, t->capacity);

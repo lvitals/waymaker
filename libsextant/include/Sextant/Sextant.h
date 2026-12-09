@@ -18,6 +18,7 @@
 #include <Sextant/SXLayout.h>
 #include <Sextant/SXPlatform.h>
 #include <Sextant/SXStyle.h>
+#include <Sextant/SXUnicode.h>
 
 /* the version of the headers a program was built with */
 #define SX_VERSION_MAJOR 0

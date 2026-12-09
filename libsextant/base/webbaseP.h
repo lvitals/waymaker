@@ -34,14 +34,8 @@ char *SX_Strdup(const char *str);
 /* a copy of at most len bytes of str, ended there or at its end; NULL for NULL */
 char *SX_Strndup(const char *str, size_t len);
 
-/*
- * The code point of the UTF-8 sequence at s (len bytes there), in
- * *codepoint; the bytes it takes. An invalid sequence (a stray or
- * missing continuation byte, an overlong form, a surrogate, past
- * U+10FFFF) gives U+FFFD and the bytes up to where it went wrong, at
- * least one; len 0 gives 0.
- */
-int SX_Utf8Decode(const char *s, size_t len, unsigned *codepoint);
+/* UTF-8: SXUtf8Decode and SXUtf8Encode, public (Sextant/SXUnicode.h) */
+#include <Sextant/SXUnicode.h>
 
 /*
  * A table from strings to pointers. The keys are compared byte for byte

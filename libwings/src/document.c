@@ -10,7 +10,7 @@
 #include "documentP.h"
 #include "rasterdeviceP.h"
 
-#include <WINGs/WUtil.h>
+#include "quillbaseP.h"
 
 #include <fcntl.h>
 #include <math.h>
@@ -70,25 +70,25 @@ const char *WMDocumentStatusString(WMDocumentStatus status)
 {
 	switch (status) {
 	case WMDocumentOK:
-		return _("No error");
+		return N_("No error");
 	case WMDocumentErrorOpen:
-		return _("The file cannot be opened");
+		return N_("The file cannot be opened");
 	case WMDocumentErrorFormat:
-		return _("The file is not a document of a known format");
+		return N_("The file is not a document of a known format");
 	case WMDocumentErrorCorrupt:
-		return _("The document is damaged");
+		return N_("The document is damaged");
 	case WMDocumentErrorUnsupported:
-		return _("The document uses something that cannot be read yet");
+		return N_("The document uses something that cannot be read yet");
 	case WMDocumentErrorNotAllowed:
-		return _("This format cannot do that");
+		return N_("This format cannot do that");
 	case WMDocumentErrorInvalid:
-		return _("Invalid argument");
+		return N_("Invalid argument");
 	case WMDocumentErrorNoMemory:
-		return _("Not enough memory");
+		return N_("Not enough memory");
 	case WMDocumentErrorWrite:
-		return _("The document cannot be written");
+		return N_("The document cannot be written");
 	}
-	return _("Unknown error");
+	return N_("Unknown error");
 }
 
 WMDocumentStatus W_DocStatusOfArchive(WMArchiveStatus status)
@@ -119,21 +119,21 @@ const char *WMDocumentFieldLabel(WMDocumentField field)
 {
 	switch (field) {
 	case WMDocumentTitle:
-		return _("Title");
+		return N_("Title");
 	case WMDocumentAuthor:
-		return _("Author");
+		return N_("Author");
 	case WMDocumentSubject:
-		return _("Subject");
+		return N_("Subject");
 	case WMDocumentKeywords:
-		return _("Keywords");
+		return N_("Keywords");
 	case WMDocumentPublisher:
-		return _("Publisher");
+		return N_("Publisher");
 	case WMDocumentLanguage:
-		return _("Language");
+		return N_("Language");
 	case WMDocumentDate:
-		return _("Date");
+		return N_("Date");
 	case WMDocumentCreator:
-		return _("Created with");
+		return N_("Created with");
 	case WMDocumentFieldCount:
 		break;
 	}
@@ -211,7 +211,7 @@ const char *WMDocumentFormatName(const WMDocumentFormat *format)
 
 const char *WMDocumentFormatDescription(const WMDocumentFormat *format)
 {
-	return _(format->description);
+	return format->description;
 }
 
 const char *WMDocumentFormatMimeType(const WMDocumentFormat *format)
@@ -303,11 +303,11 @@ static WMDocumentStatus readHead(const char *path, W_DocProbe *probe, unsigned c
 
 static WMDocument *newDocument(const WMDocumentFormat *format, void *state, const char *path)
 {
-	WMDocument *doc = wmalloc(sizeof(WMDocument));
+	WMDocument *doc = QL_Alloc(sizeof(WMDocument));
 
 	doc->format = format;
 	doc->state = state;
-	doc->path = path ? wstrdup(path) : NULL;
+	doc->path = path ? QL_Strdup(path) : NULL;
 	return doc;
 }
 
@@ -362,12 +362,12 @@ void WMCloseDocument(WMDocument *doc)
 	for (int i = 0; i < doc->editCount; i++) {
 		if (doc->edits[i].taken)
 			doc->format->freePage(doc->edits[i].taken);
-		wfree(doc->edits[i].value);
+		QL_Free(doc->edits[i].value);
 	}
-	wfree(doc->edits);
+	QL_Free(doc->edits);
 	doc->format->close(doc->state);
-	wfree(doc->path);
-	wfree(doc);
+	QL_Free(doc->path);
+	QL_Free(doc);
 }
 
 const WMDocumentFormat *WMGetDocumentFormat(WMDocument *doc)
@@ -445,7 +445,7 @@ RImage *WMRenderDocumentPage(WMDocument *doc, int page, double pixelsPerPoint, W
 		setStatus(status, result);
 		return NULL;
 	}
-	image = RCreateImage(pixelsFor(size.width, pixelsPerPoint), pixelsFor(size.height, pixelsPerPoint), False);
+	image = RCreateImage(pixelsFor(size.width, pixelsPerPoint), pixelsFor(size.height, pixelsPerPoint), 0);
 	if (image == NULL) {
 		setStatus(status, WMDocumentErrorNoMemory);
 		return NULL;
@@ -512,7 +512,7 @@ static void freeEdit(WMDocument *doc, Edit *e)
 {
 	if (e->taken)
 		doc->format->freePage(e->taken);
-	wfree(e->value);
+	QL_Free(e->value);
 	memset(e, 0, sizeof(*e));
 }
 
@@ -533,7 +533,7 @@ static void record(WMDocument *doc, const Edit *edit)
 	}
 	if (doc->editCount == doc->editCapacity) {
 		doc->editCapacity = doc->editCapacity ? doc->editCapacity * 2 : 16;
-		doc->edits = wrealloc(doc->edits, sizeof(Edit) * (size_t)doc->editCapacity);
+		doc->edits = QL_Realloc(doc->edits, sizeof(Edit) * (size_t)doc->editCapacity);
 	}
 	doc->edits[doc->editCount++] = *edit;
 	doc->done = doc->editCount;
@@ -559,14 +559,14 @@ static WMDocumentStatus putPage(WMDocument *doc, int at, void **taken)
 static WMDocumentStatus swapMetadata(WMDocument *doc, WMDocumentField field, char **value)
 {
 	const char *now = WMGetDocumentMetadata(doc, field);
-	char *was = now ? wstrdup(now) : NULL;
+	char *was = now ? QL_Strdup(now) : NULL;
 	WMDocumentStatus result = doc->format->setMetadata(doc->state, field, *value);
 
 	if (result != WMDocumentOK) {
-		wfree(was);
+		QL_Free(was);
 		return result;
 	}
-	wfree(*value);
+	QL_Free(*value);
 	*value = was;
 	return WMDocumentOK;
 }
@@ -584,7 +584,7 @@ static WMDocumentStatus rotatePages(WMDocument *doc, int page, int turns)
 }
 
 /* the edit applied again (forward) or taken back */
-static WMDocumentStatus apply(WMDocument *doc, Edit *e, Bool forward)
+static WMDocumentStatus apply(WMDocument *doc, Edit *e, int forward)
 {
 	switch (e->kind) {
 	case EditInsert:
@@ -616,15 +616,15 @@ static const char *editName(const Edit *e)
 {
 	switch (e->kind) {
 	case EditInsert:
-		return _("Insert Page");
+		return N_("Insert Page");
 	case EditRemove:
-		return _("Remove Page");
+		return N_("Remove Page");
 	case EditMove:
-		return _("Move Page");
+		return N_("Move Page");
 	case EditRotate:
-		return e->page < 0 ? _("Turn Pages") : _("Turn Page");
+		return e->page < 0 ? N_("Turn Pages") : N_("Turn Page");
 	case EditMetadata:
-		return _("Change Properties");
+		return N_("Change Properties");
 	}
 	return NULL;
 }
@@ -645,7 +645,7 @@ WMDocumentStatus WMUndoDocument(WMDocument *doc)
 
 	if (!WMCanUndoDocument(doc))
 		return WMDocumentErrorInvalid;
-	result = apply(doc, &doc->edits[doc->done - 1], False);
+	result = apply(doc, &doc->edits[doc->done - 1], 0);
 	if (result == WMDocumentOK)
 		doc->done--;
 	return result;
@@ -657,7 +657,7 @@ WMDocumentStatus WMRedoDocument(WMDocument *doc)
 
 	if (!WMCanRedoDocument(doc))
 		return WMDocumentErrorInvalid;
-	result = apply(doc, &doc->edits[doc->done], True);
+	result = apply(doc, &doc->edits[doc->done], 1);
 	if (result == WMDocumentOK)
 		doc->done++;
 	return result;
@@ -666,7 +666,7 @@ WMDocumentStatus WMRedoDocument(WMDocument *doc)
 /* an edit made and kept: applied, then recorded when it worked */
 static WMDocumentStatus edit(WMDocument *doc, Edit *e)
 {
-	WMDocumentStatus result = apply(doc, e, True);
+	WMDocumentStatus result = apply(doc, e, 1);
 
 	if (result == WMDocumentOK)
 		record(doc, e);
@@ -831,7 +831,7 @@ WMDocumentStatus WMSetDocumentMetadata(WMDocument *doc, WMDocumentField field, c
 	old = WMGetDocumentMetadata(doc, field);
 	if ((old == NULL && value == NULL) || (old && value && strcmp(old, value) == 0))
 		return WMDocumentOK;	/* nothing changes: the document stays as it was */
-	return edit(doc, &(Edit){ .kind = EditMetadata, .field = field, .value = value ? wstrdup(value) : NULL });
+	return edit(doc, &(Edit){ .kind = EditMetadata, .field = field, .value = value ? QL_Strdup(value) : NULL });
 }
 
 /* ------------------------------------------------------------------ */
@@ -865,8 +865,8 @@ WMDocumentStatus WMSaveDocumentWithOptions(WMDocument *doc, const char *path, co
 		return WMDocumentErrorNotAllowed;
 	result = format->write(doc, path, options);
 	if (result == WMDocumentOK && format == doc->format) {
-		wfree(doc->path);
-		doc->path = wstrdup(path);
+		QL_Free(doc->path);
+		doc->path = QL_Strdup(path);
 		doc->savedAt = doc->done;
 	}
 	return result;

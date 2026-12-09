@@ -205,7 +205,8 @@ A layout engine of its own. dillo is the reference for its architecture:
 `dw/` keeps style, layout widgets and platform apart.
 
 Other programs (libwings, the document engine) use it only through its
-public headers, `<Sextant/Sextant.h>`: documents (`SXDOM.h`), style
+public headers, `<Sextant/Sextant.h>`: documents (`SXDOM.h`), UTF-8
+(`SXUnicode.h`), style
 (`SXStyle.h`), layout, pages and painting (`SXLayout.h`), the graphics
 context (`SXGraphics.h`) and the platform (`SXPlatform.h`), on opaque
 types; the thin layer over the core is `libsextant/api/`.
@@ -234,8 +235,12 @@ types; the thin layer over the core is `libsextant/api/`.
    references for the XHTML public identifiers, as browsers have them;
    the first well-formedness error ends it, with its code and where it
    is; measured by the W3C XML Conformance Test Suite, the parts under
-   the W3C Software License, in `libsextant/tests/data/xmlconf`). The small reader
-   of `src/xml.c` stays for SVG icons and menus.
+   the W3C Software License, in `libsextant/tests/data/xmlconf`). A tree is written back by the
+   XML serialization of DOM Parsing and Serialization
+   (`libsextant/core/xmlserializer.c`: prefixes kept, declarations left
+   out where in scope and added where missing); the document engine
+   writes ComicInfo.xml with it. The small reader of `src/xml.c` stays
+   for SVG icons and menus.
 2. **Style**: CSS parsed by the CSS Syntax Module Level 3, which reads
    style sheets of every level (`libsextant/core/csssyntax.c`: the bytes decoded by
    their BOM, the transport, `@charset` or the referring document; the

@@ -17,9 +17,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "documentP.h"
-#include <WINGs/WXML.h>
+#include <Sextant/SXDOM.h>
 
-#include <WINGs/WUtil.h>
+#include "quillbaseP.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -44,6 +44,8 @@
 #define COMICINFO_DECLARATION "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
 #define XSI_NAMESPACE "http://www.w3.org/2001/XMLSchema-instance"
 #define XSD_NAMESPACE "http://www.w3.org/2001/XMLSchema"
+#define XMLNS_NAMESPACE "http://www.w3.org/2000/xmlns/"
+#define COMICINFO_INDENT 2		/* spaces a level, as the file is written */
 #define COMICINFO_PAGES "Pages"
 #define COMICINFO_PAGE "Page"
 #define COMICINFO_PAGE_IMAGE "Image"
@@ -87,7 +89,7 @@ typedef struct {
 	size_t size;
 	const char *format;	/* RGetImageDataFormat's name */
 	int width, height;	/* pixels, 0 until known */
-	W_XMLNode *info;		/* its <Page> of ComicInfo, taken out of <Pages>, or NULL */
+	SXNode *info;			/* its <Page> of ComicInfo, taken out of <Pages>, or NULL */
 	time_t modified;
 	int rotation;		/* quarter turns clockwise, 0 to 3: drawn so, and so saved */
 	/* the picture turned, encoded again (made when it is saved, or given out as the page's picture) */
@@ -102,7 +104,7 @@ typedef struct {
 	int count, capacity;
 	int *others;		/* the entries kept that are neither pages nor ComicInfo.xml */
 	int otherCount;
-	W_XMLNode *info;		/* ComicInfo.xml parsed (a #document), NULL when there is none */
+	SXNode *info;			/* ComicInfo.xml read (an XML document), NULL when there is none or it is not well-formed */
 	char *values[WMDocumentFieldCount];	/* what WMGetDocumentMetadata gave last */
 } Comic;
 
@@ -170,7 +172,7 @@ static ComicPage *newPage(Comic *comic, int at)
 {
 	if (comic->count == comic->capacity) {
 		comic->capacity = comic->capacity ? comic->capacity * 2 : FIRST_PAGE_CAPACITY;
-		comic->pages = wrealloc(comic->pages, (size_t)comic->capacity * sizeof(ComicPage));
+		comic->pages = QL_Realloc(comic->pages, (size_t)comic->capacity * sizeof(ComicPage));
 	}
 	memmove(comic->pages + at + 1, comic->pages + at, (size_t)(comic->count - at) * sizeof(ComicPage));
 	comic->count++;
@@ -182,11 +184,11 @@ static ComicPage *newPage(Comic *comic, int at)
 
 static void freePage(ComicPage *page)
 {
-	wfree(page->name);
+	QL_Free(page->name);
 	free(page->bytes);
 	free(page->turned);
 	if (page->info)
-		W_XMLFree(page->info);
+		SXFreeNode(page->info);
 }
 
 /* the page's bytes, read from the archive the first time */
@@ -228,20 +230,19 @@ static const char *entryImageFormat(WMArchive *archive, int index)
 /* ComicInfo.xml                                                      */
 /* ------------------------------------------------------------------ */
 
-static W_XMLNode *infoRoot(Comic *comic)
+static SXNode *infoRoot(Comic *comic)
 {
-	W_XMLNode *root = comic->info ? W_XMLRootElement(comic->info) : NULL;
+	SXNode *root = comic->info ? SXDocumentElement(comic->info) : NULL;
 
-	return root && strcmp(root->name, COMICINFO_ROOT) == 0 ? root : NULL;
+	return root && strcmp(SXNodeName(root), COMICINFO_ROOT) == 0 ? root : NULL;
 }
 
-static W_XMLNode *childNamed(W_XMLNode *parent, const char *name)
+/* the first child element of parent of that name; NULL when it has none */
+static SXNode *childNamed(SXNode *parent, const char *name)
 {
-	int i;
-
-	for (i = 0; parent && i < parent->nKids; i++)
-		if (strcmp(parent->kids[i]->name, name) == 0)
-			return parent->kids[i];
+	for (SXNode *n = parent ? SXNodeFirstChild(parent) : NULL; n; n = SXNodeNextSibling(n))
+		if (SXGetNodeType(n) == SXNodeElement && strcmp(SXNodeName(n), name) == 0)
+			return n;
 	return NULL;
 }
 
@@ -256,66 +257,124 @@ static int schemaPosition(const char *element)
 }
 
 /* ComicInfo's root, made when the book has none */
-static W_XMLNode *ensureInfoRoot(Comic *comic)
+static SXNode *ensureInfoRoot(Comic *comic)
 {
-	W_XMLNode *root = infoRoot(comic);
+	SXNode *root = infoRoot(comic);
 
 	if (root)
 		return root;
 	if (comic->info)
-		W_XMLFree(comic->info);
-	comic->info = W_XMLParse("", 0);
-	root = W_XMLNew(comic->info, COMICINFO_ROOT);
-	W_XMLSetAttr(root, "xmlns:xsi", XSI_NAMESPACE);
-	W_XMLSetAttr(root, "xmlns:xsd", XSD_NAMESPACE);
+		SXFreeNode(comic->info);
+	comic->info = SXNewDocument(1);
+	root = SXNewElement(COMICINFO_ROOT, NULL);
+	SXAppendChild(comic->info, root);
+	SXSetAttributeNS(root, XMLNS_NAMESPACE, "xmlns:xsi", XSI_NAMESPACE);
+	SXSetAttributeNS(root, XMLNS_NAMESPACE, "xmlns:xsd", XSD_NAMESPACE);
 	return root;
 }
 
-/* an element's text set (NULL: the element removed), a new element put at its place in the schema */
-static void setElement(W_XMLNode *root, const char *name, const char *value)
+/* an element's text set: its children replaced by it */
+static void setText(SXNode *element, const char *value)
 {
-	W_XMLNode *node = childNamed(root, name);
-	int i, position;
+	while (SXNodeFirstChild(element))
+		SXFreeNode(SXNodeFirstChild(element));
+	SXAppendChild(element, SXNewText(value, strlen(value)));
+}
+
+/* an element's text set (NULL: the element removed), a new element put at its place in the schema */
+static void setElement(SXNode *root, const char *name, const char *value)
+{
+	SXNode *node = childNamed(root, name), *after;
+	int position;
 
 	if (value == NULL) {
-		if (node) {
-			W_XMLDetach(node);
-			W_XMLFree(node);
-		}
+		if (node)
+			SXFreeNode(node);
 		return;
 	}
 	if (node) {
-		W_XMLSetText(node, value);
+		setText(node, value);
 		return;
 	}
 	position = schemaPosition(name);
-	for (i = 0; i < root->nKids && schemaPosition(root->kids[i]->name) <= position; i++)
-		;
-	node = W_XMLNewText(NULL, name, value);
-	W_XMLInsert(root, node, i);
+	for (after = SXNodeFirstChild(root); after; after = SXNodeNextSibling(after))
+		if (SXGetNodeType(after) == SXNodeElement && schemaPosition(SXNodeName(after)) > position)
+			break;
+	node = SXNewElement(name, NULL);
+	setText(node, value);
+	SXInsertBefore(root, node, after);
 }
 
 /* the <Page> elements given to the pages they describe, <Pages> removed: renumbered when written */
 static void takePageInfo(Comic *comic)
 {
-	W_XMLNode *root = infoRoot(comic), *pages = childNamed(root, COMICINFO_PAGES);
+	SXNode *root = infoRoot(comic), *pages = childNamed(root, COMICINFO_PAGES), *page;
 
 	if (pages == NULL)
 		return;
-	while (pages->nKids > 0) {
-		W_XMLNode *page = pages->kids[0];
-		const char *image = W_XMLAttr(page, COMICINFO_PAGE_IMAGE);
+	while ((page = SXNodeFirstChild(pages)) != NULL) {
+		const char *image = SXGetNodeType(page) == SXNodeElement ? SXElementAttribute(page, COMICINFO_PAGE_IMAGE)
+									    : NULL;
 		char *end;
 		long index = image ? strtol(image, &end, DECIMAL_BASE) : -1;
 
-		W_XMLDetach(page);
+		SXRemoveNode(page);
 		if (image && *end == 0 && index >= 0 && index < comic->count && comic->pages[index].info == NULL)
 			comic->pages[index].info = page;
 		else
-			W_XMLFree(page);	/* a page the book does not have */
+			SXFreeNode(page);	/* a page the book does not have, or the white space between them */
 	}
-	W_XMLDetach(pages);
-	W_XMLFree(pages);
+	SXFreeNode(pages);
+}
+
+/* nothing but white space */
+static int isBlank(const char *s, size_t length)
+{
+	for (size_t i = 0; i < length; i++)
+		if (!isspace((unsigned char)s[i]))
+			return 0;
+	return 1;
+}
+
+/*
+ * An element that holds only elements laid out one child to a line,
+ * depth levels in, and the same below it: the white space between them
+ * made again. One with text of its own is left as it is.
+ */
+static void indent(SXNode *element, int depth)
+{
+	SXNode *n, *next;
+	size_t width = (size_t)depth * COMICINFO_INDENT;
+	char *line;
+	int elements = 0;
+
+	for (n = SXNodeFirstChild(element); n; n = SXNodeNextSibling(n)) {
+		size_t length;
+		const char *data = SXNodeData(n, &length);
+
+		if (SXGetNodeType(n) == SXNodeElement)
+			elements++;
+		else if (SXGetNodeType(n) == SXNodeText && !isBlank(data, length))
+			return;
+	}
+	if (elements == 0)
+		return;
+	for (n = SXNodeFirstChild(element); n; n = next) {
+		next = SXNodeNextSibling(n);
+		if (SXGetNodeType(n) == SXNodeText)
+			SXFreeNode(n);
+	}
+	/* a line feed, then the children's indentation; the element's own end is less indented */
+	line = QL_Alloc(width + COMICINFO_INDENT + 2);
+	line[0] = '\n';
+	memset(line + 1, ' ', width + COMICINFO_INDENT);
+	for (n = SXNodeFirstChild(element); n; n = SXNodeNextSibling(n)) {
+		SXInsertBefore(element, SXNewText(line, width + COMICINFO_INDENT + 1), n);
+		if (SXGetNodeType(n) == SXNodeElement)
+			indent(n, depth + 1);
+	}
+	SXAppendChild(element, SXNewText(line, width + 1));
+	QL_Free(line);
 }
 
 static int isDigits(const char *s, size_t length)
@@ -356,30 +415,41 @@ static int splitDate(const char *date, char year[8], char month[4], char day[4],
 	return 1;
 }
 
-static char *elementText(W_XMLNode *root, const char *name)
+/* an element's text without the white space around it, a new string; NULL when it has none */
+static char *elementText(SXNode *root, const char *name)
 {
-	W_XMLNode *node = childNamed(root, name);
-	char *text = node ? W_XMLText(node) : NULL;
+	SXNode *node = childNamed(root, name);
+	char *text = node ? SXNodeTextContent(node) : NULL;
+	size_t start = 0, end;
 
-	if (text && *text == 0) {
+	if (text == NULL)
+		return NULL;
+	end = strlen(text);
+	while (start < end && isspace((unsigned char)text[start]))
+		start++;
+	while (end > start && isspace((unsigned char)text[end - 1]))
+		end--;
+	if (start == end) {
 		free(text);
 		return NULL;
 	}
+	memmove(text, text + start, end - start);
+	text[end - start] = 0;
 	return text;
 }
 
 /* the date of Year, Month and Day as ISO 8601, a new string or NULL */
-static char *readDate(W_XMLNode *root)
+static char *readDate(SXNode *root)
 {
 	char *year = elementText(root, COMICINFO_YEAR), *month = elementText(root, COMICINFO_MONTH);
 	char *day = elementText(root, COMICINFO_DAY), *date = NULL;
 
 	if (year && month && day)
-		date = wstrprintf("%s-%02d-%02d", year, atoi(month), atoi(day));
+		date = QL_Strdupf("%s-%02d-%02d", year, atoi(month), atoi(day));
 	else if (year && month)
-		date = wstrprintf("%s-%02d", year, atoi(month));
+		date = QL_Strdupf("%s-%02d", year, atoi(month));
 	else if (year)
-		date = wstrdup(year);
+		date = QL_Strdup(year);
 	free(year);
 	free(month);
 	free(day);
@@ -402,7 +472,7 @@ static const char *elementOf(WMDocumentField field)
 
 static Comic *newComic(void)
 {
-	return wmalloc(sizeof(Comic));
+	return QL_Alloc(sizeof(Comic));
 }
 
 static void comicClose(void *state)
@@ -412,14 +482,14 @@ static void comicClose(void *state)
 
 	for (i = 0; i < comic->count; i++)
 		freePage(&comic->pages[i]);
-	wfree(comic->pages);
-	wfree(comic->others);
+	QL_Free(comic->pages);
+	QL_Free(comic->others);
 	for (i = 0; i < WMDocumentFieldCount; i++)
-		wfree(comic->values[i]);
+		QL_Free(comic->values[i]);
 	if (comic->info)
-		W_XMLFree(comic->info);
+		SXFreeNode(comic->info);
 	WMCloseArchive(comic->archive);
-	wfree(comic);
+	QL_Free(comic);
 }
 
 static W_DocMatch comicProbe(W_DocProbe *probe, WMArchiveFormat archiveFormat)
@@ -443,7 +513,8 @@ static WMDocumentStatus readComicInfo(Comic *comic, int entry)
 
 	if (text == NULL)
 		return W_DocStatusOfArchive(status);
-	comic->info = W_XMLParse((const char *)text, size);
+	/* one that is not well-formed is no metadata */
+	comic->info = SXParseXML(text, size, NULL, NULL, NULL);
 	free(text);
 	return WMDocumentOK;
 }
@@ -459,7 +530,7 @@ static WMDocumentStatus comicOpen(W_DocProbe *probe, void **state)
 		comicClose(comic);
 		return WMDocumentErrorFormat;
 	}
-	comic->others = wmalloc((size_t)(WMArchiveEntryCount(comic->archive) + 1) * sizeof(int));
+	comic->others = QL_Alloc((size_t)(WMArchiveEntryCount(comic->archive) + 1) * sizeof(int));
 	for (i = 0; i < WMArchiveEntryCount(comic->archive); i++) {
 		const WMArchiveEntry *e = WMGetArchiveEntry(comic->archive, i);
 		const char *format;
@@ -471,7 +542,7 @@ static WMDocumentStatus comicOpen(W_DocProbe *probe, void **state)
 		} else if ((format = entryImageFormat(comic->archive, i)) != NULL) {
 			ComicPage *page = newPage(comic, comic->count);
 
-			page->name = wstrdup(e->name);
+			page->name = QL_Strdup(e->name);
 			page->entry = i;
 			page->format = format;
 			page->modified = e->modified;
@@ -519,7 +590,7 @@ static WMDocumentStatus comicPageSize(void *state, int index, WMDocumentSize *si
 /* the outline: the pages ComicInfo gives a Bookmark, in the order of the book */
 static const char *bookmarkOf(const ComicPage *page)
 {
-	const char *title = page->info ? W_XMLAttr(page->info, COMICINFO_PAGE_BOOKMARK) : NULL;
+	const char *title = page->info ? SXElementAttribute(page->info, COMICINFO_PAGE_BOOKMARK) : NULL;
 
 	return title && *title ? title : NULL;
 }
@@ -640,7 +711,7 @@ static WMDocumentStatus comicInsertImage(void *state, int at, const W_PageImage 
 	Comic *comic = state;
 	ComicPage *page = newPage(comic, at);
 
-	page->bytes = wmalloc(image->size ? image->size : 1);
+	page->bytes = QL_Alloc(image->size ? image->size : 1);
 	memcpy(page->bytes, image->data, image->size);
 	page->size = image->size;
 	page->format = image->format;
@@ -703,10 +774,10 @@ static WMDocumentStatus comicMovePage(void *state, int from, int to)
 static const char *comicMetadata(void *state, WMDocumentField field)
 {
 	Comic *comic = state;
-	W_XMLNode *root = infoRoot(comic);
+	SXNode *root = infoRoot(comic);
 	const char *element = elementOf(field);
 
-	wfree(comic->values[field]);
+	QL_Free(comic->values[field]);
 	comic->values[field] = NULL;
 	if (root == NULL)
 		return NULL;
@@ -720,7 +791,7 @@ static const char *comicMetadata(void *state, WMDocumentField field)
 static WMDocumentStatus comicSetMetadata(void *state, WMDocumentField field, const char *value)
 {
 	Comic *comic = state;
-	W_XMLNode *root;
+	SXNode *root;
 
 	if (field == WMDocumentDate) {
 		char year[8], month[4], day[4];
@@ -755,7 +826,7 @@ static int isCompressedFormat(const char *format)
 /* the extension of a picture format: its name in lowercase ("PNG": "png") */
 static char *extensionFor(const char *format)
 {
-	char *extension = wstrdup(format), *p;
+	char *extension = QL_Strdup(format), *p;
 
 	for (p = extension; *p; p++)
 		*p = (char)tolower((unsigned char)*p);
@@ -769,10 +840,10 @@ static char *nameFor(const char *name, const char *format, const char *original)
 	char *extension, *renamed;
 
 	if (strcmp(format, original) == 0)
-		return wstrdup(name);
+		return QL_Strdup(name);
 	extension = extensionFor(format);
-	renamed = wstrprintf("%.*s.%s", (int)(dot ? dot - name : (int)strlen(name)), name, extension);
-	wfree(extension);
+	renamed = QL_Strdupf("%.*s.%s", (int)(dot ? dot - name : (int)strlen(name)), name, extension);
+	QL_Free(extension);
 	return renamed;
 }
 
@@ -807,8 +878,8 @@ static int digitsOf(int n)
 static char *comicInfoText(WMDocument *source, Comic *comic, int pageCount)
 {
 	Comic *made = NULL;
-	W_XMLNode *root, *pages;
-	char *text, countText[24];
+	SXNode *root, *pages;
+	char *text, *written, countText[24];
 	int i, field, any = 0;
 
 	if (comic == NULL) {
@@ -845,12 +916,16 @@ static char *comicInfoText(WMDocument *source, Comic *comic, int pageCount)
 			pages = childNamed(root, COMICINFO_PAGES);
 		}
 		snprintf(index, sizeof(index), "%d", i);
-		W_XMLSetAttr(comic->pages[i].info, COMICINFO_PAGE_IMAGE, index);
-		W_XMLInsert(pages, comic->pages[i].info, -1);
+		SXSetAttribute(comic->pages[i].info, COMICINFO_PAGE_IMAGE, index);
+		SXAppendChild(pages, comic->pages[i].info);
 	}
-	text = W_XMLWrite(root, COMICINFO_DECLARATION);
-	while (pages && pages->nKids > 0)
-		W_XMLDetach(pages->kids[0]);
+	indent(root, 0);
+	written = SXSerializeXML(comic->info, NULL);
+	text = QL_Strdupf("%s\n%s\n", COMICINFO_DECLARATION, written);
+	free(written);
+	for (i = 0; i < comic->count; i++)
+		if (comic->pages[i].info)
+			SXRemoveNode(comic->pages[i].info);
 	setElement(root, COMICINFO_PAGES, NULL);
 	if (made)
 		comicClose(made);
@@ -900,12 +975,12 @@ static WMDocumentStatus writePages(WMArchiveWriter *writer, WMDocument *source, 
 		} else {
 			char *extension = extensionFor(image.format);
 
-			name = wstrprintf("%0*d.%s", digitsOf(count), i + 1, extension);
-			wfree(extension);
+			name = QL_Strdupf("%0*d.%s", digitsOf(count), i + 1, extension);
+			QL_Free(extension);
 		}
 		written = WMAddArchiveFile(writer, name, image.data, image.size,
 					   isCompressedFormat(image.format) ? WMArchiveStore : WMArchiveCompress, modified);
-		wfree(name);
+		QL_Free(name);
 		free(owned);
 		if (written != WMArchiveOK)
 			return W_DocStatusOfArchive(written);

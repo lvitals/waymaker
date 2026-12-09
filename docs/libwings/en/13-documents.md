@@ -34,7 +34,7 @@ WMDocumentStatus status;
 WMDocument *doc = WMOpenDocument("book.cbz", &status);
 
 if (doc == NULL) {
-	fprintf(stderr, "%s\n", WMDocumentStatusString(status));
+	fprintf(stderr, "%s\n", _(WMDocumentStatusString(status)));
 	return 1;
 }
 printf("%s, %d pages\n", WMDocumentFormatName(WMGetDocumentFormat(doc)), WMDocumentPageCount(doc));
@@ -65,7 +65,7 @@ document (`WMCreateDocument`). It knows its format, its path
 (`WMIsDocumentModified`).
 
 **Format.** A `WMDocumentFormat` describes a format: name (`"CBZ"`), a
-translated description, MIME type, extensions and **capabilities**. It
+description (in English), MIME type, extensions and **capabilities**. It
 belongs to the library and is never freed.
 
 | Capability | Means |
@@ -95,7 +95,7 @@ times the screen's scale (`WMPainterDeviceScale`).
 
 **Status.** Every operation that can fail returns a `WMDocumentStatus`, or
 puts one in `*status`. The `status` pointer may be NULL.
-`WMDocumentStatusString` gives the translated message.
+`WMDocumentStatusString` gives the message in English; show `_()` of it, as for every text of the engine (its translations are in libwings' catalog).
 
 | Status | When |
 |---|---|
@@ -126,7 +126,7 @@ and stay valid until the next change. Buffers from `WArchive.h` and
 | `const WMDocumentFormat *WMDocumentFormatForFileName(const char *fileName)` | by the name's extension |
 | `const WMDocumentFormat *WMDocumentFormatForMimeType(const char *mimeType)` | by MIME type |
 | `const char *WMDocumentFormatName(const WMDocumentFormat *)` | `"CBZ"` |
-| `const char *WMDocumentFormatDescription(const WMDocumentFormat *)` | `"Comic book (ZIP)"`, translated |
+| `const char *WMDocumentFormatDescription(const WMDocumentFormat *)` | `"Comic book (ZIP)"`, in English (show `_()` of it) |
 | `const char *WMDocumentFormatMimeType(const WMDocumentFormat *)` | `"application/vnd.comicbook+zip"` |
 | `const char *const *WMDocumentFormatExtensions(const WMDocumentFormat *)` | without the dot, NULL ended; the first is for new files |
 | `unsigned WMDocumentFormatCapabilities(const WMDocumentFormat *)` | `WMDocumentCan…` ored together |
@@ -259,7 +259,7 @@ WMFindInDocumentView(view, "chapter", WMDocumentFindIgnoreCase);
 | `WMDocumentStatus WMRotateDocument(WMDocument *, int quarterTurns)` | every page turned clockwise (negative: anticlockwise), one edit: the pages keep reading one after the other |
 | `WMDocumentStatus WMRotateDocumentPage(WMDocument *, int page, int quarterTurns)` | one page turned |
 | `WMUndoDocument`, `WMRedoDocument`, `WMCanUndoDocument`, `WMCanRedoDocument` | each edit taken back and made again, the last first |
-| `const char *WMDocumentUndoName(WMDocument *)`, `WMDocumentRedoName` | what they would do, translated ("Remove Page"), for a menu |
+| `const char *WMDocumentUndoName(WMDocument *)`, `WMDocumentRedoName` | what they would do, in English ("Remove Page"; show `_()` of it), for a menu |
 | `const char *WMGetDocumentMetadata(WMDocument *, WMDocumentField)` | the value, or NULL |
 | `WMDocumentStatus WMSetDocumentMetadata(WMDocument *, WMDocumentField, const char *value)` | sets it; NULL or `""` removes it |
 
@@ -277,7 +277,7 @@ The metadata fields (`WMDocumentField`) are `WMDocumentTitle`,
 `WMDocumentAuthor`, `WMDocumentSubject`, `WMDocumentKeywords` (separated by
 commas), `WMDocumentPublisher`, `WMDocumentLanguage` (BCP 47: `"pt-BR"`),
 `WMDocumentDate` (ISO 8601: `"2026"`, `"2026-12"`, `"2026-12-07"`) and
-`WMDocumentCreator`. `WMDocumentFieldLabel` gives the translated label for
+`WMDocumentCreator`. `WMDocumentFieldLabel` gives the label in English (show `_()` of it) for
 forms.
 
 ### Saving and converting
@@ -617,7 +617,7 @@ it keeps state per open archive, as 7z keeps its folders). Add its value to
 - **From outside, the web engine only through its public API.**
   `libsextant/include/Sextant/`: `Sextant.h` (the version; includes the
   others), `SXDOM.h` (HTML and XML read into a tree, the tree walked and
-  built, selectors), `SXStyle.h` (the cascade, the medium, a property's
+  built, selectors, written back as XML with `SXSerializeXML`), `SXUnicode.h` (UTF-8 read and written), `SXStyle.h` (the cascade, the medium, a property's
   computed value as text), `SXLayout.h` (layout, boxes, lines, markers,
   used colors, pagination, painting), `SXGraphics.h` (the graphics
   context), `SXPlatform.h` (the platform). The types are opaque
@@ -629,6 +629,19 @@ it keeps state per open archive, as 7z keeps its folders). Add its value to
   (`tests/testplatform.h`: bidi classes and a synthetic font of fixed
   metrics for every family). `make check-version` checks that the
   version in `Sextant.h` is the Makefile's.
+- **The document engine builds on the C library and Sextant.** Its
+  files (`document.c`, `doccomic.c`, `doctext.c`, `doclinks.c`, the
+  archives and LZMA, still in libwdoc until they move to `libquill/`)
+  allocate with `QL_Alloc`, `QL_Free`, `QL_Strdup`, `QL_Strdupf`... of
+  `src/quillbaseP.h`, never with WUtil; UTF-8 through `SXUtf8Decode`
+  and `SXUtf8Encode`, ComicInfo.xml read with `SXParseXML` and written
+  with `SXSerializeXML` (indented by the comic handler, one element to a
+  line). Its texts for people (statuses, field labels, format
+  descriptions, undo names) are English, marked `N_()` for the catalog:
+  the program that shows them translates them (`_()`). libwings' `make
+  check-layers` fails if one of these files includes WUtil, WINGs,
+  WXML or a private header of libwings. Still to go: compression,
+  images and drawing through the platform (the steps of S.5 and S.6).
 - **Tests** with files made by other programs (zip, tar, bsdtar, 7-Zip and
   Python during development), fixtures of them in the tests, clean
   sanitizer runs, and damaged files: the 7z reader ran through thousands

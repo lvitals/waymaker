@@ -63,7 +63,7 @@ char *SX_Strndup(const char *str, size_t len)
 	return copy;
 }
 
-int SX_Utf8Decode(const char *str, size_t len, unsigned *codepoint)
+int SXUtf8Decode(const char *str, size_t len, unsigned *codepoint)
 {
 	const unsigned char *s = (const unsigned char *)str;
 	unsigned cp;
@@ -101,6 +101,32 @@ int SX_Utf8Decode(const char *str, size_t len, unsigned *codepoint)
 		cp = 0xFFFD;
 	*codepoint = cp;
 	return (int)n;
+}
+
+int SXUtf8Encode(unsigned c, char *out)
+{
+	if (c > 0x10FFFF || (c >= 0xD800 && c <= 0xDFFF))
+		c = SX_REPLACEMENT_CHARACTER;
+	if (c < 0x80) {
+		out[0] = (char)c;
+		return 1;
+	}
+	if (c < 0x800) {
+		out[0] = (char)(0xC0 | c >> 6);
+		out[1] = (char)(0x80 | (c & 0x3F));
+		return 2;
+	}
+	if (c < 0x10000) {
+		out[0] = (char)(0xE0 | c >> 12);
+		out[1] = (char)(0x80 | (c >> 6 & 0x3F));
+		out[2] = (char)(0x80 | (c & 0x3F));
+		return 3;
+	}
+	out[0] = (char)(0xF0 | c >> 18);
+	out[1] = (char)(0x80 | (c >> 12 & 0x3F));
+	out[2] = (char)(0x80 | (c >> 6 & 0x3F));
+	out[3] = (char)(0x80 | (c & 0x3F));
+	return 4;
 }
 
 /* ------------------------------------------------------------------ */

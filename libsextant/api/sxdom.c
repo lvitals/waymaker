@@ -11,6 +11,7 @@
 #include "htmlP.h"
 #include "webbaseP.h"
 #include "xmlparserP.h"
+#include "xmlserializerP.h"
 
 #include <string.h>
 
@@ -345,4 +346,35 @@ void SXSetAttribute(SXNode *element, const char *name, const char *value)
 void SXAppendData(SXNode *text, const char *data, size_t length)
 {
 	W_DomAppendData(text, data, length);
+}
+
+void SXSetAttributeNS(SXNode *element, const char *namespaceURI, const char *qualifiedName, const char *value)
+{
+	const char *colon = strchr(qualifiedName, ':');
+	const char *local = colon ? colon + 1 : qualifiedName;
+	char *prefix = colon ? SX_Strndup(qualifiedName, (size_t)(colon - qualifiedName)) : NULL;
+	const char *ns = namespaceURI && namespaceURI[0] ? namespaceURI : NULL;
+	W_DomAttribute *a = NULL;
+
+	for (int i = 0; i < element->attributeCount && a == NULL; i++) {
+		W_DomAttribute *at = &element->attributes[i];
+		const char *atNs = W_DomAttributeNamespaceURI(at);
+
+		if (strcmp(at->name, local) == 0 && (atNs == NULL ? ns == NULL : ns && strcmp(atNs, ns) == 0))
+			a = at;
+	}
+	if (a) {
+		SX_Free(a->value);
+		a->value = SX_Strdup(value ? value : "");
+	} else {
+		W_DomAddAttributeNS(element, local, value ? value : "", ns);
+		a = &element->attributes[element->attributeCount - 1];
+	}
+	SX_Free(a->prefix);
+	a->prefix = prefix;
+}
+
+char *SXSerializeXML(const SXNode *node, size_t *length)
+{
+	return W_SerializeXML(node, length);
 }

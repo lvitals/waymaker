@@ -15,7 +15,7 @@
  */
 #include "archiveP.h"
 
-#include <WINGs/WUtil.h>
+#include "quillbaseP.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -359,28 +359,28 @@ static char *paxRecord(const char *keyword, const char *value)
 			break;
 		digits++;
 	}
-	return wstrprintf("%zu %s=%s\n", total, keyword, value);
+	return QL_Strdupf("%zu %s=%s\n", total, keyword, value);
 }
 
 static WMArchiveStatus writePaxHeader(WMArchiveWriter *w, const W_ArchiveItem *item, int needPath, int needSize)
 {
 	unsigned char block[BLOCK_SIZE];
-	char *records = wstrdup(""), *record, *joined;
+	char *records = QL_Strdup(""), *record, *joined;
 	char sizeText[24];
 
 	if (needPath) {
 		record = paxRecord(PAX_PATH, item->name);
-		joined = wstrconcat(records, record);
-		wfree(records);
-		wfree(record);
+		joined = QL_Strconcat(records, record);
+		QL_Free(records);
+		QL_Free(record);
 		records = joined;
 	}
 	if (needSize) {
 		snprintf(sizeText, sizeof(sizeText), "%llu", (unsigned long long)item->size);
 		record = paxRecord(PAX_SIZE, sizeText);
-		joined = wstrconcat(records, record);
-		wfree(records);
-		wfree(record);
+		joined = QL_Strconcat(records, record);
+		QL_Free(records);
+		QL_Free(record);
 		records = joined;
 	}
 	initHeader(block, TYPE_PAX_HEADER, strlen(records), item->modified, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
@@ -389,7 +389,7 @@ static WMArchiveStatus writePaxHeader(WMArchiveWriter *w, const W_ArchiveItem *i
 	putChecksum(block);
 	W_ArchiveWrite(w, block, BLOCK_SIZE);
 	W_ArchiveWrite(w, records, strlen(records));
-	wfree(records);
+	QL_Free(records);
 	return padToBlock(w);
 }
 

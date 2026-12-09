@@ -46,7 +46,7 @@ BASE_OBJS = base/webbase.o
 GRAPHICS_OBJS = graphics/graphics.o
 # encodings, URLs, HTML, XML, the DOM, CSS, line breaking, layout, painting
 CORE_OBJS = core/encoding.o core/encodingdata.o core/url.o core/htmltokenizer.o core/htmlentities.o \
-	core/htmlparser.o core/htmlstyle.o core/htmlhints.o core/xmlparser.o core/dom.o \
+	core/htmlparser.o core/htmlstyle.o core/htmlhints.o core/xmlparser.o core/xmlserializer.o core/dom.o \
 	core/csssyntax.o core/cssselector.o core/csscolor.o core/cssdefinitions.o core/cssgrammar.o \
 	core/cssmedia.o core/csscompute.o core/csscascade.o core/csscounter.o core/csscounterdata.o \
 	core/linebreak.o core/linebreakdata.o core/cssfont.o core/csslayout.o core/cssgenerated.o \
@@ -56,9 +56,10 @@ API_OBJS = api/sextant.o api/sxdom.o api/sxstyle.o api/sxlayout.o
 OBJS = $(BASE_OBJS) $(GRAPHICS_OBJS) $(CORE_OBJS) $(API_OBJS)
 
 PUBLIC_HEADERS = include/Sextant/Sextant.h include/Sextant/SXDOM.h include/Sextant/SXStyle.h \
-	include/Sextant/SXLayout.h include/Sextant/SXGraphics.h include/Sextant/SXPlatform.h
+	include/Sextant/SXLayout.h include/Sextant/SXGraphics.h include/Sextant/SXPlatform.h \
+	include/Sextant/SXUnicode.h
 HEADERS = $(PUBLIC_HEADERS) base/webbaseP.h core/encodingP.h core/htmlP.h core/domP.h \
-	core/xmlparserP.h core/cssP.h core/cssselectorP.h core/csscolorP.h core/cssdefinitionsP.h \
+	core/xmlparserP.h core/xmlserializerP.h core/cssP.h core/cssselectorP.h core/csscolorP.h core/cssdefinitionsP.h \
 	core/cssgrammarP.h core/cssmediaP.h core/csscomputeP.h core/csscascadeP.h core/htmlstyleP.h \
 	core/csscounterP.h core/linebreakP.h core/csslayoutP.h core/cssfontP.h core/urlP.h
 

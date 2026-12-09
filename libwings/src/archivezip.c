@@ -19,7 +19,7 @@
  */
 #include "archiveP.h"
 
-#include <WINGs/WUtil.h>
+#include "quillbaseP.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -565,7 +565,7 @@ static WMArchiveStatus zipAdd(WMArchiveWriter *w, const W_ArchiveItem *item)
 			bytes = deflated;
 		}
 	}
-	r.name = wstrdup(item->name);
+	r.name = QL_Strdup(item->name);
 	r.flags = nameIsASCII(item->name) ? 0 : FLAG_UTF8;
 	r.crc = WMCrc32(WMCrc32Initial, item->data, item->size);
 	r.modified = item->modified;
@@ -580,7 +580,7 @@ static WMArchiveStatus zipAdd(WMArchiveWriter *w, const W_ArchiveItem *item)
 	result = W_ArchiveWrite(w, bytes, (size_t)r.compressed);
 	free(deflated);
 	if (result != WMArchiveOK) {
-		wfree(r.name);
+		QL_Free(r.name);
 		return result;
 	}
 	state->records[state->count++] = r;
@@ -680,7 +680,7 @@ static void zipFreeState(WMArchiveWriter *w)
 	if (state == NULL)
 		return;
 	for (i = 0; i < state->count; i++)
-		wfree(state->records[i].name);
+		QL_Free(state->records[i].name);
 	free(state->records);
 	free(state);
 	w->state = NULL;

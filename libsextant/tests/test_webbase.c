@@ -45,7 +45,7 @@ static void checkDecoded(const char *bytes, size_t len, unsigned expected, int t
 {
 	unsigned cp = 1;
 
-	CHECK(SX_Utf8Decode(bytes, len, &cp) == taken);
+	CHECK(SXUtf8Decode(bytes, len, &cp) == taken);
 	CHECK(cp == expected);
 }
 

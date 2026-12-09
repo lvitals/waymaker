@@ -64,7 +64,7 @@ typedef enum {
 	WMArchiveErrorInvalid		/* an argument out of range (an entry index, an empty name) */
 } WMArchiveStatus;
 
-/* the status in words, translated */
+/* the status in words, in English: a program shows _(it), the translations are in libwings' catalog */
 const char *WMArchiveStatusString(WMArchiveStatus status);
 /* "ZIP", "tar", "7z" */
 const char *WMArchiveFormatName(WMArchiveFormat format);

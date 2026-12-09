@@ -502,7 +502,7 @@ static void paintCanvas(WMView *view, WMPainter *p, void *data)
 		if (drawn) {
 			WMPaintDeviceARGB(p, drawn->pixels, drawn->width, drawn->height, drawn->width, x, y);
 		} else {
-			const char *why = WMDocumentStatusString(status);
+			const char *why = _(WMDocumentStatusString(status));
 			WMFont *font = scr->normalFont;
 
 			WMPaintFillRect(p, scr->white, x, y, (unsigned)w, (unsigned)h);

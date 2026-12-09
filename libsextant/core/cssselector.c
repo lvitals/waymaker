@@ -92,7 +92,7 @@ static int equalBy(const char *a, const char *b, int insensitive)
 static unsigned nextCodePoint(const char *text, size_t length, size_t *i)
 {
 	unsigned c;
-	int taken = SX_Utf8Decode(text + *i, length - *i, &c);
+	int taken = SXUtf8Decode(text + *i, length - *i, &c);
 
 	*i += taken > 0 ? (size_t)taken : 1;
 	return c;
@@ -123,29 +123,9 @@ static void textAdd(Text *t, const char *s)
 
 static void textAddCodePoint(Text *t, unsigned c)
 {
-	char out[4];
-	size_t n;
+	char out[SX_UTF8_MAX];
 
-	if (c < 0x80) {
-		out[0] = (char)c;
-		n = 1;
-	} else if (c < 0x800) {
-		out[0] = (char)(0xC0 | c >> 6);
-		out[1] = (char)(0x80 | (c & 0x3F));
-		n = 2;
-	} else if (c < 0x10000) {
-		out[0] = (char)(0xE0 | c >> 12);
-		out[1] = (char)(0x80 | (c >> 6 & 0x3F));
-		out[2] = (char)(0x80 | (c & 0x3F));
-		n = 3;
-	} else {
-		out[0] = (char)(0xF0 | c >> 18);
-		out[1] = (char)(0x80 | (c >> 12 & 0x3F));
-		out[2] = (char)(0x80 | (c >> 6 & 0x3F));
-		out[3] = (char)(0x80 | (c & 0x3F));
-		n = 4;
-	}
-	textAddN(t, out, n);
+	textAddN(t, out, (size_t)SXUtf8Encode(c, out));
 }
 
 static void textAddEscape(Text *t, unsigned c)

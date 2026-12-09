@@ -10,7 +10,7 @@
  */
 #include "archiveP.h"
 
-#include <WINGs/WUtil.h>
+#include "quillbaseP.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -34,25 +34,25 @@ const char *WMArchiveStatusString(WMArchiveStatus status)
 {
 	switch (status) {
 	case WMArchiveOK:
-		return _("No error");
+		return N_("No error");
 	case WMArchiveErrorOpen:
-		return _("The file cannot be opened");
+		return N_("The file cannot be opened");
 	case WMArchiveErrorFormat:
-		return _("Not an archive of a known format");
+		return N_("Not an archive of a known format");
 	case WMArchiveErrorCorrupt:
-		return _("The archive is damaged");
+		return N_("The archive is damaged");
 	case WMArchiveErrorUnsupported:
-		return _("The archive uses a compression or encryption that cannot be read");
+		return N_("The archive uses a compression or encryption that cannot be read");
 	case WMArchiveErrorTooLarge:
-		return _("The entry is too large");
+		return N_("The entry is too large");
 	case WMArchiveErrorNoMemory:
-		return _("Not enough memory");
+		return N_("Not enough memory");
 	case WMArchiveErrorWrite:
-		return _("The archive cannot be written");
+		return N_("The archive cannot be written");
 	case WMArchiveErrorInvalid:
-		return _("Invalid argument");
+		return N_("Invalid argument");
 	}
-	return _("Unknown error");
+	return N_("Unknown error");
 }
 
 static const W_ArchiveBackend *backendOf(WMArchiveFormat format)
@@ -321,7 +321,7 @@ static FILE *createBeside(const char *path, char **temporaryPath)
 	int attempt;
 
 	for (attempt = 0; attempt < TEMPORARY_NAME_ATTEMPTS; attempt++) {
-		char *name = wstrprintf("%s.%ld.%d", path, (long)getpid(), attempt);
+		char *name = QL_Strdupf("%s.%ld.%d", path, (long)getpid(), attempt);
 		int fd = open(name, O_WRONLY | O_CREAT | O_EXCL, NEW_FILE_PERMISSIONS);
 
 		if (fd >= 0) {
@@ -333,10 +333,10 @@ static FILE *createBeside(const char *path, char **temporaryPath)
 			}
 			close(fd);
 			unlink(name);
-			wfree(name);
+			QL_Free(name);
 			return NULL;
 		}
-		wfree(name);
+		QL_Free(name);
 		if (errno != EEXIST)
 			return NULL;
 	}
@@ -359,10 +359,10 @@ WMArchiveWriter *WMCreateArchiveWriter(const char *path, WMArchiveFormat format,
 	}
 	writer->backend = backend;
 	writer->level = WMCompressDefault;
-	writer->path = wstrdup(path);
+	writer->path = QL_Strdup(path);
 	writer->file = createBeside(path, &writer->temporaryPath);
 	if (writer->file == NULL) {
-		wfree(writer->path);
+		QL_Free(writer->path);
 		free(writer);
 		setStatus(status, WMArchiveErrorWrite);
 		return NULL;
@@ -388,12 +388,12 @@ static WMArchiveStatus addItem(WMArchiveWriter *writer, W_ArchiveItem *item)
 	if (item->modified == (time_t)-1)
 		item->modified = time(NULL);
 	if (item->kind == WMArchiveEntryDirectory && item->name[strlen(item->name) - 1] != '/')
-		name = wstrconcat(item->name, "/");
+		name = QL_Strconcat(item->name, "/");
 	else
-		name = wstrdup(item->name);
+		name = QL_Strdup(item->name);
 	item->name = name;
 	result = writer->backend->add(writer, item);
-	wfree(name);
+	QL_Free(name);
 	if (result != WMArchiveOK && writer->error == WMArchiveOK)
 		writer->error = result;
 	return result;
@@ -432,8 +432,8 @@ static void freeWriter(WMArchiveWriter *writer)
 {
 	if (writer->backend->freeState)
 		writer->backend->freeState(writer);
-	wfree(writer->path);
-	wfree(writer->temporaryPath);
+	QL_Free(writer->path);
+	QL_Free(writer->temporaryPath);
 	free(writer);
 }
 

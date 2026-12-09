@@ -20,7 +20,9 @@
  */
 #include "documentP.h"
 
-#include <WINGs/WUtil.h>
+#include "quillbaseP.h"
+
+#include <Sextant/SXUnicode.h>
 
 #include <math.h>
 #include <stdlib.h>
@@ -76,7 +78,7 @@ static int decodeText(const char *text, unsigned **out)
 	}
 	while (at < length) {
 		unsigned c;
-		int bytes = wutf8_decode(text + at, length - at, &c);
+		int bytes = SXUtf8Decode(text + at, length - at, &c);
 
 		if (bytes <= 0) {
 			c = REPLACEMENT_CHARACTER;
@@ -336,15 +338,13 @@ static int encode(WMDocumentText *t)
 	size_t size = 0;
 
 	t->offsets = malloc(sizeof(size_t) * (size_t)(t->count + 1));
-	t->string = malloc((size_t)t->count * 4 + 1);
+	t->string = malloc((size_t)t->count * SX_UTF8_MAX + 1);
 	if (t->offsets == NULL || t->string == NULL)
 		return 0;
 	for (int i = 0; i < t->count; i++) {
-		char bytes[4];
-		int n = wutf8_encode(t->chars[i].codepoint, bytes);
+		char bytes[SX_UTF8_MAX];
+		int n = SXUtf8Encode(t->chars[i].codepoint, bytes);
 
-		if (n <= 0)
-			n = wutf8_encode(REPLACEMENT_CHARACTER, bytes);
 		t->offsets[i] = size;
 		memcpy(t->string + size, bytes, (size_t)n);
 		size += (size_t)n;
@@ -464,7 +464,7 @@ char *WMCopyDocumentText(WMDocumentText *text, int first, int count)
 		return NULL;
 	start = text->offsets[first];
 	end = text->offsets[first + count];
-	copy = wmalloc(end - start + 1);
+	copy = QL_Alloc(end - start + 1);
 	memcpy(copy, text->string + start, end - start);
 	copy[end - start] = 0;
 	return copy;

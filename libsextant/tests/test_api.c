@@ -341,6 +341,72 @@ static void testBuild(void)
 	SXFreeNode(document);
 }
 
+/* the XML a node writes, freed by the next call (NULL: only that) */
+static const char *xmlOf(const SXNode *node)
+{
+	static char *last;
+	size_t length;
+
+	free(last);
+	last = NULL;
+	if (node == NULL)
+		return "";
+	last = SXSerializeXML(node, &length);
+	return strlen(last) == length ? last : "(a NUL inside)";
+}
+
+static SXNode *readXML(const char *text)
+{
+	return SXParseXML((const unsigned char *)text, strlen(text), NULL, NULL, NULL);
+}
+
+static void testSerializeXML(void)
+{
+	static const char xmlns[] = "http://www.w3.org/2000/xmlns/";
+	static const char xlink[] = "http://www.w3.org/1999/xlink";
+	SXNode *document, *root, *e;
+
+	/* as it was read, prefixes and declarations kept, text escaped */
+	document = readXML("<?xml version='1.0'?><!-- c --><r xmlns='urn:x' xmlns:k='urn:k'>"
+			   "<a k:v='1&amp;2'/>t&amp;&lt;<b>x</b><?pi data?></r>");
+	CHECK_STR(xmlOf(document), "<!-- c --><r xmlns=\"urn:x\" xmlns:k=\"urn:k\"><a k:v=\"1&amp;2\"/>t&amp;&lt;"
+		  "<b>x</b><?pi data?></r>");
+	SXFreeNode(document);
+	/* a declaration that says again what is in scope is left out */
+	document = readXML("<r xmlns:k='urn:k'><k:c xmlns:k='urn:k'/></r>");
+	CHECK_STR(xmlOf(document), "<r xmlns:k=\"urn:k\"><k:c/></r>");
+	SXFreeNode(document);
+	/* white space in an attribute kept through a reader's normalization */
+	document = readXML("<r a='x&#10;y&#9;z'/>");
+	CHECK_STR(xmlOf(document), "<r a=\"x&#10;y&#9;z\"/>");
+	SXFreeNode(document);
+
+	/* built: a namespace no declaration gives is declared where it begins */
+	document = SXNewDocument(1);
+	root = SXNewElement("ComicInfo", NULL);
+	SXAppendChild(document, root);
+	SXSetAttributeNS(root, xmlns, "xmlns:xsi", "http://www.w3.org/2001/XMLSchema-instance");
+	e = SXNewElement("Title", NULL);
+	SXAppendChild(root, e);
+	SXAppendChild(e, SXNewText("A & \"B\"", 7));
+	CHECK_STR(xmlOf(document), "<ComicInfo xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">"
+		  "<Title>A &amp; \"B\"</Title></ComicInfo>");
+	e = SXNewElement("svg", SX_SVG_NAMESPACE);
+	SXAppendChild(root, e);
+	SXSetAttributeNS(e, xlink, "xlink:href", "#a");
+	SXSetAttributeNS(e, xlink, "xlink:href", "#b");	/* replaced */
+	CHECK_STR(xmlOf(e), "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:ns1=\"http://www.w3.org/1999/xlink\""
+		  " ns1:href=\"#b\"/>");
+	SXFreeNode(document);
+
+	/* HTML as XML: its namespace declared, void elements closed as such */
+	document = SXParseHTML("<p>a<br>", strlen("<p>a<br>"), 1);
+	CHECK_STR(xmlOf(SXDocumentElement(document)), "<html xmlns=\"http://www.w3.org/1999/xhtml\"><head></head>"
+		  "<body><p>a<br /></p></body></html>");
+	SXFreeNode(document);
+	xmlOf(NULL);
+}
+
 /* ---- style (SXStyle.h) ---- */
 
 static const char *darkScheme(void *data, const char *name)
@@ -546,6 +612,31 @@ static void testPages(void)
 	layDown(&l);
 }
 
+/* ---- UTF-8 (SXUnicode.h) ---- */
+
+static void testUtf8(void)
+{
+	static const unsigned points[] = { 0x41, 0xE9, 0x20AC, 0x1F600 };
+	char out[SX_UTF8_MAX];
+	unsigned c;
+
+	for (size_t i = 0; i < sizeof(points) / sizeof(points[0]); i++) {
+		int n = SXUtf8Encode(points[i], out);
+
+		CHECK_INT(n, (int)i + 1);
+		CHECK_INT(SXUtf8Decode(out, (size_t)n, &c), n);
+		CHECK_INT(c, points[i]);
+	}
+	/* a surrogate is no character: written as U+FFFD */
+	CHECK_INT(SXUtf8Encode(0xD800, out), 3);
+	CHECK_INT(SXUtf8Decode(out, 3, &c), 3);
+	CHECK_INT(c, SX_REPLACEMENT_CHARACTER);
+	/* a stray continuation byte: U+FFFD, one byte */
+	CHECK_INT(SXUtf8Decode("\x80" "A", 2, &c), 1);
+	CHECK_INT(c, SX_REPLACEMENT_CHARACTER);
+	CHECK_INT(SXUtf8Decode("", 0, &c), 0);
+}
+
 static void testVersion(void)
 {
 	CHECK_INT(SXVersion(), SX_VERSION_MAJOR * 1000 + SX_VERSION_MINOR);
@@ -562,10 +653,12 @@ int main(void)
 	RUN(testParseHTMLBytes);
 	RUN(testParseXML);
 	RUN(testBuild);
+	RUN(testSerializeXML);
 	RUN(testStyle);
 	RUN(testLayout);
 	RUN(testPaint);
 	RUN(testPages);
+	RUN(testUtf8);
 	RUN(testVersion);
 	return testsDone();
 }

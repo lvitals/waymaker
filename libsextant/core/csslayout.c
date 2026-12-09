@@ -3232,30 +3232,11 @@ int W_CSSLayoutLine(const W_CSSLayout *l, const W_DomNode *element, int line, W_
 /* the characters from start to end of an inline formatting context in UTF-8: a new string */
 static char *inlineText(const W_CSSInline *in, int start, int end)
 {
-	/* the longest UTF-8 sequence of a code point */
-	enum { UTF8_MAX = 4 };
-	char *text = SX_Alloc((size_t)(end > start ? end - start : 0) * UTF8_MAX + 1);
+	char *text = SX_Alloc((size_t)(end > start ? end - start : 0) * SX_UTF8_MAX + 1);
 	size_t n = 0;
 
-	for (int i = start; i < end; i++) {
-		unsigned c = in->text[i];
-
-		if (c < 0x80) {
-			text[n++] = (char)c;
-		} else if (c < 0x800) {
-			text[n++] = (char)(0xC0 | c >> 6);
-			text[n++] = (char)(0x80 | (c & 0x3F));
-		} else if (c < 0x10000) {
-			text[n++] = (char)(0xE0 | c >> 12);
-			text[n++] = (char)(0x80 | (c >> 6 & 0x3F));
-			text[n++] = (char)(0x80 | (c & 0x3F));
-		} else {
-			text[n++] = (char)(0xF0 | c >> 18);
-			text[n++] = (char)(0x80 | (c >> 12 & 0x3F));
-			text[n++] = (char)(0x80 | (c >> 6 & 0x3F));
-			text[n++] = (char)(0x80 | (c & 0x3F));
-		}
-	}
+	for (int i = start; i < end; i++)
+		n += (size_t)SXUtf8Encode(in->text[i], text + n);
 	text[n] = 0;
 	return text;
 }

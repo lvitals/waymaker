@@ -97,26 +97,7 @@ static void appendByte(Buffer *b, char c)
 
 static size_t encodeUTF8(unsigned c, char *d)
 {
-	if (c < 0x80) {
-		d[0] = (char)c;
-		return 1;
-	}
-	if (c < 0x800) {
-		d[0] = (char)(0xC0 | (c >> 6));
-		d[1] = (char)(0x80 | (c & 0x3F));
-		return 2;
-	}
-	if (c < 0x10000) {
-		d[0] = (char)(0xE0 | (c >> 12));
-		d[1] = (char)(0x80 | ((c >> 6) & 0x3F));
-		d[2] = (char)(0x80 | (c & 0x3F));
-		return 3;
-	}
-	d[0] = (char)(0xF0 | (c >> 18));
-	d[1] = (char)(0x80 | ((c >> 12) & 0x3F));
-	d[2] = (char)(0x80 | ((c >> 6) & 0x3F));
-	d[3] = (char)(0x80 | (c & 0x3F));
-	return 4;
+	return (size_t)SXUtf8Encode(c, d);
 }
 
 static void appendCharacter(Buffer *b, unsigned c)
@@ -137,7 +118,7 @@ static void clearBuffer(Buffer *b)
 static unsigned decodeUTF8(const char *s, size_t n, size_t *length)
 {
 	unsigned c;
-	int taken = SX_Utf8Decode(s, n, &c);
+	int taken = SXUtf8Decode(s, n, &c);
 
 	*length = taken > 0 ? (size_t)taken : 1;
 	return c;

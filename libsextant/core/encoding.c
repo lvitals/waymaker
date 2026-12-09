@@ -18,6 +18,8 @@
  */
 #include "encodingP.h"
 
+#include <Sextant/SXUnicode.h>
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -122,28 +124,7 @@ int W_EncodingDecodes(const W_Encoding *encoding)
 
 static size_t putUTF8(char *out, unsigned c)
 {
-	unsigned char *o = (unsigned char *)out;
-
-	if (c < 0x80) {
-		o[0] = (unsigned char)c;
-		return 1;
-	}
-	if (c < 0x800) {
-		o[0] = (unsigned char)(0xC0 | c >> 6);
-		o[1] = (unsigned char)(0x80 | (c & 0x3F));
-		return 2;
-	}
-	if (c < 0x10000) {
-		o[0] = (unsigned char)(0xE0 | c >> 12);
-		o[1] = (unsigned char)(0x80 | (c >> 6 & 0x3F));
-		o[2] = (unsigned char)(0x80 | (c & 0x3F));
-		return 3;
-	}
-	o[0] = (unsigned char)(0xF0 | c >> 18);
-	o[1] = (unsigned char)(0x80 | (c >> 12 & 0x3F));
-	o[2] = (unsigned char)(0x80 | (c >> 6 & 0x3F));
-	o[3] = (unsigned char)(0x80 | (c & 0x3F));
-	return 4;
+	return (size_t)SXUtf8Encode(c, out);
 }
 
 /* the UTF-8 decoder of the Encoding Standard */
