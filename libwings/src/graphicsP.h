@@ -11,9 +11,10 @@
  * This header knows nothing of documents (WDocument.h): the document
  * model is built on it, never the other way round. It is the start of
  * the graphics layer of the web engine (Sextant), in its own vocabulary
- * (matrices, paths, strokes, colors, gradients, images); only the fonts
- * are still libwings' (WFontFile.h). The raster device, which turns it
- * into pixels with libwings, is apart (rasterdeviceP.h).
+ * (matrices, paths, strokes, colors, gradients, images, fonts asked
+ * through an interface); it includes nothing of libwings. The fonts read
+ * from font files (docfontP.h) and the raster device, which turns all of
+ * it into pixels (rasterdeviceP.h), are libwings' and apart.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -21,8 +22,6 @@
 #define WINGS_GRAPHICSP_H
 
 #include <stddef.h>
-
-#include <WINGs/WFontFile.h>
 
 /* ------------------------------------------------------------------ */
 /* The vocabulary: geometry, paths, strokes, colors, gradients        */
@@ -133,29 +132,56 @@ typedef struct {
 } SX_Gradient;
 
 /* ------------------------------------------------------------------ */
-/* Fonts (docfont.c)                                                  */
+/* Fonts: what the context asks of one                                */
 /* ------------------------------------------------------------------ */
 
-/* a font a document draws with: a font file and the outlines of its glyphs, made as they are asked for */
-typedef struct W_DocFont W_DocFont;
+/* what text is set with besides the outlines, in ems (font units over units per em), 0 where the font does not say */
+typedef struct {
+	double ascent, descent;		/* how far the font reaches above the baseline and below it (negative) */
+	double lineGap;
+	double subscriptOffset, superscriptOffset;
+	double strikeoutSize, strikeoutPosition;
+	double xHeight, capHeight;
+	double underlinePosition, underlineThickness;	/* its position below the baseline negative */
+} SX_FontMetrics;
 
-/* a font from bytes a document embeds (W_OpenFontData); NULL when they are no font this reads */
-W_DocFont *W_DocOpenFont(const unsigned char *data, size_t size, int faceIndex);
-/* an installed font, standing in for one a document names without embedding */
-W_DocFont *W_DocOpenFontFile(const char *path, int faceIndex);
-/* a font file opened by someone else (an installed font the font database keeps): not closed with the font */
-W_DocFont *W_DocUseFontFile(W_FontFile *file);
-void W_DocCloseFont(W_DocFont *font);
-/* its file, for what maps a document's codes to glyphs (cmaps, names, CIDs) */
-W_FontFile *W_DocFontFile(W_DocFont *font);
-/* how far the font reaches above the baseline and below it (negative), in ems */
-void W_DocFontMetrics(W_DocFont *font, double *ascent, double *descent);
+typedef struct SX_Font SX_Font;
+
+typedef struct {
+	/* the glyph of a Unicode character, 0 when the font has none */
+	unsigned (*glyphIndex)(SX_Font *font, unsigned codepoint);
+	/*
+	 * The outline of a glyph in ems (one unit an em, y up, the pen at
+	 * the origin on the baseline) and its advance in ems; NULL when the
+	 * font has no such glyph. Valid while the font lives.
+	 */
+	const SX_Path *(*glyph)(SX_Font *font, unsigned glyph, double *advance);
+	void (*metrics)(SX_Font *font, SX_FontMetrics *metrics);
+} SX_FontOps;
+
 /*
- * The outline of a glyph in ems (one unit an em, y up, the pen at the
- * origin on the baseline) and its advance in ems; NULL when the font has
- * no such glyph or memory ran out. Valid while the font is open.
+ * A font: whoever makes it (a platform for the installed fonts, a
+ * document format for the ones it embeds) fills in its operations and
+ * keeps it alive while anything draws with it. The context only asks.
  */
-const SX_Path *W_DocFontGlyph(W_DocFont *font, unsigned glyph, double *advance);
+struct SX_Font {
+	const SX_FontOps *ops;
+};
+
+static inline unsigned SX_FontGlyphIndex(SX_Font *font, unsigned codepoint)
+{
+	return font->ops->glyphIndex(font, codepoint);
+}
+
+static inline const SX_Path *SX_FontGlyph(SX_Font *font, unsigned glyph, double *advance)
+{
+	return font->ops->glyph(font, glyph, advance);
+}
+
+static inline void SX_GetFontMetrics(SX_Font *font, SX_FontMetrics *metrics)
+{
+	font->ops->metrics(font, metrics);
+}
 
 /* ------------------------------------------------------------------ */
 /* Devices                                                            */
@@ -274,13 +300,13 @@ typedef struct {
 	void (*beginGroup)(W_DocDevice *device, double alpha, W_BlendMode blend);
 	void (*endGroup)(W_DocDevice *device);
 	/*
-	 * a glyph filled: its outline (W_DocFontGlyph: ems, y up) mapped to
+	 * a glyph filled: its outline (SX_FontGlyph: ems, y up) mapped to
 	 * the page by glyphToPage, which holds the font size and the flip to
 	 * y down; text is what the glyph stands for, UTF-8, NULL when unknown
 	 * (kept by the devices that keep text). Stroked or clipping text
 	 * goes through strokePath and pushClip with the glyph's outline.
 	 */
-	void (*fillGlyph)(W_DocDevice *device, W_DocFont *font, unsigned glyph, SX_Matrix glyphToPage,
+	void (*fillGlyph)(W_DocDevice *device, SX_Font *font, unsigned glyph, SX_Matrix glyphToPage,
 			  const W_DocPaint *paint, const char *text);
 	/* a link: its area on the page and where it leads (the strings are copied by the device that keeps them) */
 	void (*addLink)(W_DocDevice *device, const W_DocLink *link);
@@ -340,7 +366,7 @@ static inline void W_DocEndGroup(W_DocDevice *d)
 		d->ops->endGroup(d);
 }
 
-static inline void W_DocFillGlyph(W_DocDevice *d, W_DocFont *font, unsigned glyph, SX_Matrix glyphToPage,
+static inline void W_DocFillGlyph(W_DocDevice *d, SX_Font *font, unsigned glyph, SX_Matrix glyphToPage,
 				  const W_DocPaint *paint, const char *text)
 {
 	if (d->ops->fillGlyph)

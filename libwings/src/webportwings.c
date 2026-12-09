@@ -15,6 +15,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#include "docfontP.h"
 #include "webplatformP.h"
 
 #include <WINGs/WBidi.h>
@@ -37,20 +38,47 @@ typedef struct {
 static ThemeColors theme;
 static int observing;
 
-static W_FontFile *findFont(void *data, const char *family, int style, int *mono)
+/* the installed faces as fonts of the graphics context: one each, kept as the font database keeps the files */
+static struct {
+	W_FontFile **files;
+	W_DocFont **fonts;
+	int count, capacity;
+} faces;
+
+static SX_Font *faceFont(W_FontFile *file)
+{
+	if (file == NULL)
+		return NULL;
+	for (int i = 0; i < faces.count; i++)
+		if (faces.files[i] == file)
+			return W_DocFontHandle(faces.fonts[i]);
+	if (faces.count == faces.capacity) {
+		faces.capacity = faces.capacity ? faces.capacity * 2 : 16;
+		faces.files = wrealloc(faces.files, sizeof(W_FontFile *) * (size_t)faces.capacity);
+		faces.fonts = wrealloc(faces.fonts, sizeof(W_DocFont *) * (size_t)faces.capacity);
+	}
+	faces.fonts[faces.count] = W_DocUseFontFile(file);
+	if (faces.fonts[faces.count] == NULL)
+		return NULL;
+	faces.files[faces.count] = file;
+	return W_DocFontHandle(faces.fonts[faces.count++]);
+}
+
+static SX_Font *findFont(void *data, const char *family, int style, int *mono)
 {
 	Bool isMono = False;
-	W_FontFile *file = W_FindSystemFont(family, style, NULL, &isMono);
+	int flags = ((style & W_WebFontBold) ? W_FONT_BOLD : 0) | ((style & W_WebFontItalic) ? W_FONT_ITALIC : 0);
+	W_FontFile *file = W_FindSystemFont(family, flags, NULL, &isMono);
 
 	(void)data;
 	*mono = isMono;
-	return file;
+	return faceFont(file);
 }
 
-static W_FontFile *fallbackFont(void *data, unsigned codepoint, int mono, unsigned *glyph)
+static SX_Font *fallbackFont(void *data, unsigned codepoint, int mono, unsigned *glyph)
 {
 	(void)data;
-	return W_FallbackFont(codepoint, mono ? True : False, glyph);
+	return faceFont(W_FallbackFont(codepoint, mono ? True : False, glyph));
 }
 
 static const char *genericFamily(void *data, int mono)

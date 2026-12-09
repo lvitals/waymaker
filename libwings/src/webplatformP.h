@@ -2,13 +2,13 @@
  * webplatformP.h -- what the web engine asks of the system it runs on
  *
  * The core of the web engine (Sextant: encodings, URLs, HTML, XML, the
- * DOM, CSS, layout, painting) keeps its own base (webbaseP.h) and never
- * builds on what depends on where it runs: the fonts installed, the
- * files and the network, the colors of the desktop's theme, the Unicode
- * data it does not carry (bidi classes). (Font files, paths and pictures
- * still come from the public headers of libwings, until they too go
- * through here.) It asks those of a platform, a table of operations a
- * port fills in, as WebKit's ports fill in its platform layer:
+ * DOM, CSS, layout, painting) keeps its own base (webbaseP.h) and its own
+ * graphics vocabulary (graphicsP.h), and never builds on what depends on
+ * where it runs: the fonts installed (as SX_Font), the files and the
+ * network, the sizes of pictures, the colors of the desktop's theme, the
+ * Unicode data it does not carry (bidi classes). It includes nothing of
+ * libwings. It asks those of a platform, a table of operations a port
+ * fills in, as WebKit's ports fill in its platform layer:
  *
  *   W_WingsWebPlatform()   the port on libwings (webportwings.c): the font
  *                          database, local files, the desktop's colors,
@@ -26,9 +26,14 @@
 
 #include <stddef.h>
 
-#include <WINGs/WFontFile.h>
-
 #include "csscolorP.h"
+#include "graphicsP.h"
+
+/* the style of a face asked for: flags */
+enum {
+	W_WebFontBold = 1,
+	W_WebFontItalic = 2
+};
 
 /*
  * The Bidi_Class of a character (UAX #9, Table 4), as the platform knows
@@ -45,15 +50,14 @@ typedef enum {
 typedef struct W_WebPlatform {
 	/*
 	 * The installed face of family (any case) nearest to style (the
-	 * W_FONT_* flags of WFontFile.h), NULL when the family is not
-	 * installed; *mono whether it is fixed pitch. The face is the
-	 * platform's: it outlives every layout and is never closed by the
-	 * engine.
+	 * W_WebFont* flags), NULL when the family is not installed; *mono
+	 * whether it is fixed pitch. The font is the platform's: it outlives
+	 * every layout and is never freed by the engine.
 	 */
-	W_FontFile *(*findFont)(void *data, const char *family, int style, int *mono);
+	SX_Font *(*findFont)(void *data, const char *family, int style, int *mono);
 	/* an installed face with a glyph for codepoint (a fixed pitch one first when mono), the glyph in *glyph; NULL
 	 * when none has it. The platform's, as findFont's */
-	W_FontFile *(*fallbackFont)(void *data, unsigned codepoint, int mono, unsigned *glyph);
+	SX_Font *(*fallbackFont)(void *data, unsigned codepoint, int mono, unsigned *glyph);
 	/* the installed family the generic families stand for: the monospace one (mono) or the interface one; NULL
 	 * when none is installed */
 	const char *(*genericFamily)(void *data, int mono);

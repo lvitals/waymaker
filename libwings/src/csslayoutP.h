@@ -39,7 +39,7 @@ typedef struct {
 	 * has it (the character is then not drawn and takes no room). The
 	 * face outlives the layout.
 	 */
-	W_DocFont *(*font)(void *data, const W_CSSStyle *style, unsigned cp, unsigned *glyph);
+	SX_Font *(*font)(void *data, const W_CSSStyle *style, unsigned cp, unsigned *glyph);
 	void *data;
 	double viewportWidth, viewportHeight;	/* the initial containing block, in px */
 	/* the system colors and light-dark() when painting; NULL: none (a system color is then not drawn) */
@@ -119,7 +119,7 @@ typedef struct W_CSSFonts W_CSSFonts;
 W_CSSFonts *W_NewCSSFonts(const W_WebPlatform *platform);
 void W_FreeCSSFonts(W_CSSFonts *fonts);
 /* W_CSSLayoutOptions.font, data a W_CSSFonts */
-W_DocFont *W_CSSFontFor(void *fonts, const W_CSSStyle *style, unsigned cp, unsigned *glyph);
+SX_Font *W_CSSFontFor(void *fonts, const W_CSSStyle *style, unsigned cp, unsigned *glyph);
 /* W_CSSCascadeOptions.fontMetrics, data a W_CSSFonts: the first available font's ex, cap, ch, ic, normal line height */
 int W_CSSFontMetrics(void *fonts, const W_CSSStyle *style, double metrics[5]);
 
@@ -145,7 +145,7 @@ typedef struct W_CSSInlineBox {
 /* a run of glyphs of one font and one inline box on a line */
 typedef struct {
 	W_CSSInlineBox *box;
-	W_DocFont *font;
+	SX_Font *font;
 	double x, baseline;		/* the pen at its start, in the container's content box */
 	double fontSize;
 	int start, count;		/* its characters in the container's text */
@@ -178,7 +178,7 @@ struct W_CSSInline {
 	unsigned *text;			/* the characters after white space processing */
 	unsigned char *flags;		/* W_CSS_CHAR_* of each */
 	unsigned *glyphs;
-	W_DocFont **fonts;
+	SX_Font **fonts;
 	double *advances;		/* px, letter- and word-spacing in */
 	W_CSSInlineBox **owner;		/* the innermost inline box of each character */
 	int length;

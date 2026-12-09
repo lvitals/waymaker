@@ -88,16 +88,19 @@ static int decodeText(const char *text, unsigned **out)
 	return n;
 }
 
-static void textFillGlyph(W_DocDevice *device, W_DocFont *font, unsigned glyph, SX_Matrix glyphToPage,
+static void textFillGlyph(W_DocDevice *device, SX_Font *font, unsigned glyph, SX_Matrix glyphToPage,
 			  const W_DocPaint *paint, const char *text)
 {
 	TextDevice *td = (TextDevice *)device;
-	double advance, ascent, descent;
+	double advance = 0, ascent, descent;
+	SX_FontMetrics metrics;
 	Mark m;
 
 	(void)paint;
-	W_DocFontGlyph(font, glyph, &advance);
-	W_DocFontMetrics(font, &ascent, &descent);
+	SX_FontGlyph(font, glyph, &advance);
+	SX_GetFontMetrics(font, &metrics);
+	ascent = metrics.ascent;
+	descent = metrics.descent;
 	m.size = hypot(glyphToPage.c, glyphToPage.d);
 	if (td->failed || !(m.size > 0))
 		return;

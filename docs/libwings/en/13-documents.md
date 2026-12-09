@@ -493,7 +493,7 @@ never flattened there), `SX_FillRule`, `SX_StrokeStyle`, `SX_Color`,
 | `drawImage(device, image, placement, alpha, blend)` | a `W_GraphicsImage` (the bytes of a picture, which the device decodes, or RGBA pixels) in the unit square `placement` maps onto the page, as PDF places images; the raster device keeps what it decoded in the image and renders an SVG at the size it is drawn at |
 | `pushClip(device, path, ctm, rule)` / `popClip(device)` | what follows clipped to the path too, until the matching pop |
 | `beginGroup(device, alpha, blend)` / `endGroup(device)` | what follows composited as one isolated group |
-| `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | a glyph of a `W_DocFont`; `text` is what it stands for, for the devices that keep text |
+| `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | a glyph of an `SX_Font`; `text` is what it stands for, for the devices that keep text |
 | `addLink(device, link)` | a `W_DocLink`: its area and a `uri`, or with `uri` NULL a `page` of the same document and its point |
 
 A `W_DocPaint` is a solid colour, an `SX_Gradient` (linear or radial, pad,
@@ -506,7 +506,15 @@ darken, lighten, colour dodge and burn, hard and soft light, difference,
 exclusion) and the non-separable ones (hue, saturation, color,
 luminosity). `W_DocSolidPaint(r, g, b)` makes the common case.
 
-A `W_DocFont` (`docfont.c`) is a font the document embeds,
+The context asks a font only through `SX_Font` (`graphicsP.h`): a
+glyph for a character, a glyph's outline and advance in ems, and its
+`SX_FontMetrics` (ascent, descent, line gap, x and cap heights,
+underline, strikeout, sub- and superscript, in ems). Whoever makes a
+font fills in its operations: the installed fonts come from the web
+engine's platform, already as `SX_Font`.
+
+A `W_DocFont` (`docfont.c`, `src/docfontP.h`) is a font file as such a
+font (`W_DocFontHandle`): one the document embeds,
 `W_DocOpenFont(data, size, faceIndex)`: TrueType, OpenType, bare CFF or
 Type 1 (PFA or PFB, `type1.c`), or an installed one standing in,
 `W_DocOpenFontFile`. `W_DocFontGlyph`
@@ -589,7 +597,9 @@ it keeps state per open archive, as 7z keeps its folders). Add its value to
   (`src/webbaseP.h`), never with WUtil, so it can leave libwings. Memory
   is the C library's on both sides: what it hands out is freed with
   `free()` (or `wfree`), and the bytes a platform's `load` returns are
-  `malloc`'ed. `make check-layers` fails if the core includes `WUtil.h`.
+  `malloc`'ed. `make check-layers` fails if the core includes any
+  header of libwings, or does not build on the C library alone (each
+  file compiled with no include path to libwings).
 - **Tests** with files made by other programs (zip, tar, bsdtar, 7-Zip and
   Python during development), fixtures of them in the tests, clean
   sanitizer runs, and damaged files: the 7z reader ran through thousands

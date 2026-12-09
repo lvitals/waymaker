@@ -2,7 +2,8 @@
  * docfont.c -- the fonts a document draws with
  *
  * A W_DocFont is a font file (otfont.c: TrueType, OpenType, bare CFF,
- * Type 1), most often embedded in the document, and the outlines of its
+ * Type 1), embedded in a document or installed, as a font the graphics
+ * context draws with (its SX_Font), and the outlines of its
  * glyphs as SX_Path, made the first time each glyph is drawn and kept until
  * the font closes. Outlines are in ems, y up, the pen at the origin: the glyph
  * space of PDF, PostScript and CSS with the font size taken out, which
@@ -10,10 +11,11 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "graphicsP.h"
+#include "docfontP.h"
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /*
  * The share of an em above and below the baseline of a font that gives
@@ -24,6 +26,7 @@
 #define UNKNOWN_DESCENT (-0.2)
 
 struct W_DocFont {
+	SX_Font handle;		/* first: what the graphics context is given */
 	W_FontFile *file;
 	unsigned glyphCount;
 	double unitsPerEm;
@@ -31,6 +34,8 @@ struct W_DocFont {
 	double *advances;	/* ems; meaningful where outlines are */
 	int borrowed;		/* the file is someone else's: not closed with the font */
 };
+
+static const SX_FontOps fontOps;
 
 static W_DocFont *wrap(W_FontFile *file)
 {
@@ -43,6 +48,7 @@ static W_DocFont *wrap(W_FontFile *file)
 		W_CloseFontFile(file);
 		return NULL;
 	}
+	font->handle.ops = &fontOps;
 	font->file = file;
 	font->glyphCount = W_FontFileGlyphCount(file);
 	font->unitsPerEm = W_FontFileUnitsPerEm(file);
@@ -94,6 +100,7 @@ W_DocFont *W_DocUseFontFile(W_FontFile *file)
 
 	if (font == NULL)
 		return NULL;
+	font->handle.ops = &fontOps;
 	font->file = file;
 	font->glyphCount = W_FontFileGlyphCount(file);
 	font->unitsPerEm = W_FontFileUnitsPerEm(file);
@@ -224,3 +231,48 @@ const SX_Path *W_DocFontGlyph(W_DocFont *font, unsigned glyph, double *advance)
 	*advance = font->advances[glyph];
 	return path;
 }
+
+SX_Font *W_DocFontHandle(W_DocFont *font)
+{
+	return &font->handle;
+}
+
+/* ---- the font as the graphics context asks of it ---- */
+
+static unsigned handleGlyphIndex(SX_Font *handle, unsigned codepoint)
+{
+	return W_FontFileGlyphIndex(((W_DocFont *)handle)->file, codepoint);
+}
+
+static const SX_Path *handleGlyph(SX_Font *handle, unsigned glyph, double *advance)
+{
+	return W_DocFontGlyph((W_DocFont *)handle, glyph, advance);
+}
+
+static void handleMetrics(SX_Font *handle, SX_FontMetrics *m)
+{
+	W_DocFont *font = (W_DocFont *)handle;
+	W_FontTypography t;
+	double em = font->unitsPerEm;
+
+	memset(m, 0, sizeof(*m));
+	W_DocFontMetrics(font, &m->ascent, &m->descent);
+	if (em <= 0)
+		return;
+	W_FontFileTypography(font->file, &t);
+	m->lineGap = t.lineGap / em;
+	m->subscriptOffset = t.subscriptOffset / em;
+	m->superscriptOffset = t.superscriptOffset / em;
+	m->strikeoutSize = t.strikeoutSize / em;
+	m->strikeoutPosition = t.strikeoutPosition / em;
+	m->xHeight = t.xHeight / em;
+	m->capHeight = t.capHeight / em;
+	m->underlinePosition = t.underlinePosition / em;
+	m->underlineThickness = t.underlineThickness / em;
+}
+
+static const SX_FontOps fontOps = {
+	.glyphIndex = handleGlyphIndex,
+	.glyph = handleGlyph,
+	.metrics = handleMetrics,
+};

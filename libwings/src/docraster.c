@@ -939,11 +939,11 @@ static void rasterEndGroup(W_DocDevice *device)
 	RReleaseImage(group.layer);
 }
 
-static void rasterFillGlyph(W_DocDevice *device, W_DocFont *font, unsigned glyph, SX_Matrix glyphToPage,
+static void rasterFillGlyph(W_DocDevice *device, SX_Font *font, unsigned glyph, SX_Matrix glyphToPage,
 			    const W_DocPaint *paint, const char *text)
 {
 	double advance;
-	const SX_Path *outline = W_DocFontGlyph(font, glyph, &advance);
+	const SX_Path *outline = SX_FontGlyph(font, glyph, &advance);
 
 	(void)text;		/* pixels keep no text */
 	if (outline)

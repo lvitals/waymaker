@@ -41,25 +41,18 @@ static const struct {
 
 typedef struct {
 	char *key;			/* the family as asked, lowercase, and the style flags */
-	W_FontFile *file;		/* NULL: not installed */
+	SX_Font *font;			/* the platform's; NULL: not installed */
 	int mono;
 } FamilyEntry;
-
-typedef struct {
-	W_FontFile *file;
-	W_DocFont *font;
-} FontEntry;
 
 struct W_CSSFonts {
 	const W_WebPlatform *platform;	/* where the installed fonts come from; NULL: none */
 	FamilyEntry *families;
 	int familyCount, familyCapacity;
-	FontEntry *fonts;
-	int fontCount, fontCapacity;
 	/* the families last asked for (a style sets many characters in a row): their value and style flags */
 	W_CSSValueList lastValue;
 	int lastFlags, haveLast;
-	W_FontFile **lastFiles;
+	SX_Font **lastFonts;
 	int lastCount, lastMono;
 };
 
@@ -79,34 +72,17 @@ void W_FreeCSSFonts(W_CSSFonts *f)
 	for (int i = 0; i < f->familyCount; i++)
 		SX_Free(f->families[i].key);
 	SX_Free(f->families);
-	for (int i = 0; i < f->fontCount; i++)
-		W_DocCloseFont(f->fonts[i].font);
-	SX_Free(f->fonts);
-	SX_Free(f->lastFiles);
+	SX_Free(f->lastFonts);
 	W_FreeCSSValues(&f->lastValue);
 	SX_Free(f);
 }
 
-static W_DocFont *docFont(W_CSSFonts *f, W_FontFile *file)
-{
-	for (int i = 0; i < f->fontCount; i++)
-		if (f->fonts[i].file == file)
-			return f->fonts[i].font;
-	if (f->fontCount == f->fontCapacity) {
-		f->fontCapacity = f->fontCapacity ? f->fontCapacity * 2 : 8;
-		f->fonts = SX_Realloc(f->fonts, sizeof(FontEntry) * f->fontCapacity);
-	}
-	f->fonts[f->fontCount].file = file;
-	f->fonts[f->fontCount].font = W_DocUseFontFile(file);
-	return f->fonts[f->fontCount++].font;
-}
-
 /* an installed family's face for the style flags, remembered */
-static W_FontFile *familyFile(W_CSSFonts *f, const char *family, int style, int *mono)
+static SX_Font *familyFont(W_CSSFonts *f, const char *family, int style, int *mono)
 {
 	char key[FAMILY_MAX + 4];
 	int isMono = 0;
-	W_FontFile *file;
+	SX_Font *font;
 	size_t n = strlen(family);
 
 	if (n >= FAMILY_MAX)
@@ -119,19 +95,19 @@ static W_FontFile *familyFile(W_CSSFonts *f, const char *family, int style, int 
 	for (int i = 0; i < f->familyCount; i++)
 		if (strcmp(f->families[i].key, key) == 0) {
 			*mono = f->families[i].mono;
-			return f->families[i].file;
+			return f->families[i].font;
 		}
-	file = f->platform && f->platform->findFont ? f->platform->findFont(f->platform->data, family, style, &isMono) : NULL;
+	font = f->platform && f->platform->findFont ? f->platform->findFont(f->platform->data, family, style, &isMono) : NULL;
 	if (f->familyCount == f->familyCapacity) {
 		f->familyCapacity = f->familyCapacity ? f->familyCapacity * 2 : 8;
 		f->families = SX_Realloc(f->families, sizeof(FamilyEntry) * f->familyCapacity);
 	}
 	f->families[f->familyCount].key = SX_Strdup(key);
-	f->families[f->familyCount].file = file;
+	f->families[f->familyCount].font = font;
 	f->families[f->familyCount].mono = isMono;
 	f->familyCount++;
 	*mono = isMono;
-	return file;
+	return font;
 }
 
 /* the installed family a generic family stands for (the monospace one or the interface one), NULL: none */
@@ -149,27 +125,27 @@ static int styleFlags(const W_CSSStyle *style)
 
 	for (int i = 0; i < weight->count; i++)
 		if (weight->items[i].type == W_CSSNumber && weight->items[i].number >= BOLD_FROM)
-			flags |= W_FONT_BOLD;
+			flags |= W_WebFontBold;
 	if (slant == NULL || strcasecmp(slant, "normal") != 0) {
 		const W_CSSValueList *v = W_CSSLayoutValue(style, W_CSSP_FontStyle);
 
 		for (int i = 0; i < v->count; i++)
 			if (v->items[i].type == W_CSSIdent
 			    && (strcasecmp(v->items[i].text, "italic") == 0 || strcasecmp(v->items[i].text, "oblique") == 0))
-				flags |= W_FONT_ITALIC;
+				flags |= W_WebFontItalic;
 	}
 	return flags;
 }
 
-static void addFile(W_CSSFonts *f, W_FontFile *file, int mono, int first)
+static void addFont(W_CSSFonts *f, SX_Font *font, int mono, int first)
 {
-	if (file == NULL)
+	if (font == NULL)
 		return;
 	for (int i = 0; i < f->lastCount; i++)
-		if (f->lastFiles[i] == file)
+		if (f->lastFonts[i] == font)
 			return;
-	f->lastFiles = SX_Realloc(f->lastFiles, sizeof(W_FontFile *) * (f->lastCount + 1));
-	f->lastFiles[f->lastCount++] = file;
+	f->lastFonts = SX_Realloc(f->lastFonts, sizeof(SX_Font *) * (f->lastCount + 1));
+	f->lastFonts[f->lastCount++] = font;
 	if (first)
 		f->lastMono = mono;
 }
@@ -230,10 +206,10 @@ static void resolveFamilies(W_CSSFonts *f, const W_CSSStyle *style)
 			}
 			if (name && name[0]) {
 				int isMono;
-				W_FontFile *file = familyFile(f, name, flags, &isMono);
+				SX_Font *font = familyFont(f, name, flags, &isMono);
 
-				addFile(f, file, generic >= 0 ? mono : isMono, !any);
-				any |= file != NULL;
+				addFont(f, font, generic >= 0 ? mono : isMono, !any);
+				any |= font != NULL;
 			}
 			length = 0;
 			family[0] = 0;
@@ -266,32 +242,32 @@ static void resolveFamilies(W_CSSFonts *f, const W_CSSStyle *style)
 		int mono;
 
 		if (name)
-			addFile(f, familyFile(f, name, flags, &mono), mono, 1);
+			addFont(f, familyFont(f, name, flags, &mono), mono, 1);
 	}
 }
 
-W_DocFont *W_CSSFontFor(void *data, const W_CSSStyle *style, unsigned cp, unsigned *glyph)
+SX_Font *W_CSSFontFor(void *data, const W_CSSStyle *style, unsigned cp, unsigned *glyph)
 {
 	W_CSSFonts *f = data;
-	W_FontFile *file;
+	SX_Font *font;
 
 	resolveFamilies(f, style);
 	for (int i = 0; i < f->lastCount; i++) {
-		unsigned g = W_FontFileGlyphIndex(f->lastFiles[i], cp);
+		unsigned g = SX_FontGlyphIndex(f->lastFonts[i], cp);
 
 		if (g) {
 			*glyph = g;
-			return docFont(f, f->lastFiles[i]);
+			return f->lastFonts[i];
 		}
 	}
-	file = f->platform && f->platform->fallbackFont
+	font = f->platform && f->platform->fallbackFont
 	       ? f->platform->fallbackFont(f->platform->data, cp, f->lastMono, glyph) : NULL;
-	if (file)
-		return docFont(f, file);
+	if (font)
+		return font;
 	/* none has it: the first family's missing glyph */
 	if (f->lastCount > 0) {
 		*glyph = 0;
-		return docFont(f, f->lastFiles[0]);
+		return f->lastFonts[0];
 	}
 	return NULL;
 }
@@ -300,23 +276,17 @@ int W_CSSFontMetrics(void *data, const W_CSSStyle *style, double metrics[5])
 {
 	W_CSSFonts *f = data;
 	unsigned glyph;
-	W_DocFont *font = W_CSSFontFor(f, style, SPACE, &glyph);
-	W_FontFile *file;
-	W_FontTypography t;
-	double em, ascent, descent, advance;
+	SX_Font *font = W_CSSFontFor(f, style, SPACE, &glyph);
+	SX_FontMetrics t;
+	double advance;
 
 	if (font == NULL)
 		return 0;
-	file = W_DocFontFile(font);
-	em = W_FontFileUnitsPerEm(file);
-	if (em <= 0)
-		return 0;
-	W_FontFileTypography(file, &t);
-	W_DocFontMetrics(font, &ascent, &descent);
-	metrics[0] = t.xHeight / em;
-	metrics[1] = t.capHeight / em;
-	metrics[2] = (glyph = W_FontFileGlyphIndex(file, ZERO)) && W_DocFontGlyph(font, glyph, &advance) ? advance : 0;
-	metrics[3] = (glyph = W_FontFileGlyphIndex(file, WATER)) && W_DocFontGlyph(font, glyph, &advance) ? advance : 0;
-	metrics[4] = ascent - descent + t.lineGap / em;
+	SX_GetFontMetrics(font, &t);
+	metrics[0] = t.xHeight;
+	metrics[1] = t.capHeight;
+	metrics[2] = (glyph = SX_FontGlyphIndex(font, ZERO)) && SX_FontGlyph(font, glyph, &advance) ? advance : 0;
+	metrics[3] = (glyph = SX_FontGlyphIndex(font, WATER)) && SX_FontGlyph(font, glyph, &advance) ? advance : 0;
+	metrics[4] = t.ascent - t.descent + t.lineGap;
 	return 1;
 }

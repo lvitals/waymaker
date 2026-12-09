@@ -24,7 +24,7 @@
 #include <WINGs/WArchive.h>
 #include <WINGs/WDocument.h>
 
-#include "graphicsP.h"
+#include "docfontP.h"
 
 /* ------------------------------------------------------------------ */
 /* Telling the format                                                 */

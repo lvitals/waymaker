@@ -11,6 +11,7 @@
  */
 #include "test.h"
 #include "csslayoutP.h"
+#include "docfontP.h"
 #include "rasterdeviceP.h"
 #include "htmlP.h"
 
@@ -32,12 +33,12 @@ static W_DocFont *mono;
 static double advance;		/* of every glyph, px at 16px */
 static double ascent, descent;	/* ems */
 
-static W_DocFont *testFont(void *data, const W_CSSStyle *style, unsigned cp, unsigned *glyph)
+static SX_Font *testFont(void *data, const W_CSSStyle *style, unsigned cp, unsigned *glyph)
 {
 	(void)data;
 	(void)style;
-	*glyph = W_FontFileGlyphIndex(W_DocFontFile(mono), cp);
-	return mono;
+	*glyph = SX_FontGlyphIndex(W_DocFontHandle(mono), cp);
+	return W_DocFontHandle(mono);
 }
 
 static int testMetrics(void *data, const W_CSSStyle *style, double metrics[5])
@@ -1359,7 +1360,7 @@ typedef struct {
 } TestInstalled;
 
 /* a system with one family installed */
-static W_FontFile *testFindFont(void *data, const char *family, int style, int *isMono)
+static SX_Font *testFindFont(void *data, const char *family, int style, int *isMono)
 {
 	TestInstalled *t = data;
 
@@ -1367,10 +1368,10 @@ static W_FontFile *testFindFont(void *data, const char *family, int style, int *
 	t->asked++;
 	snprintf(t->last, sizeof(t->last), "%s", family);
 	*isMono = 1;
-	return strcasecmp(family, TEST_FAMILY) == 0 ? W_DocFontFile(mono) : NULL;
+	return strcasecmp(family, TEST_FAMILY) == 0 ? W_DocFontHandle(mono) : NULL;
 }
 
-static W_FontFile *testFallbackFont(void *data, unsigned codepoint, int isMono, unsigned *glyph)
+static SX_Font *testFallbackFont(void *data, unsigned codepoint, int isMono, unsigned *glyph)
 {
 	TestInstalled *t = data;
 
@@ -1387,27 +1388,25 @@ static const char *testGenericFamily(void *data, int isMono)
 	return isMono ? TEST_FAMILY : NULL;
 }
 
-/* the font file that sets 'a' in the body of a document styled by css (the platform's: it outlives the fonts) */
-static W_FontFile *fontOf(const char *css, const W_WebPlatform *platform, unsigned *glyph)
+/* the font that sets 'a' in the body of a document styled by css (the platform's: it outlives the fonts) */
+static SX_Font *fontOf(const char *css, const W_WebPlatform *platform, unsigned *glyph)
 {
 	char html[256];
 	Page *page;
 	const W_DomNode *body;
 	W_CSSStyle *style;
 	W_CSSFonts *fonts = W_NewCSSFonts(platform);
-	W_DocFont *font;
-	W_FontFile *file;
+	SX_Font *font;
 
 	snprintf(html, sizeof(html), "<style>body { %s }</style><body id=b>a", css);
 	page = open(html);
 	body = byId(page->document, "b");
 	style = W_CSSComputeStyle(page->cascade, body, NULL, W_CSSNoPseudoElement);
 	font = W_CSSFontFor(fonts, style, 'a', glyph);
-	file = font ? W_DocFontFile(font) : NULL;
 	W_FreeCSSStyle(style);
 	W_FreeCSSFonts(fonts);
 	closePage(page);
-	return file;
+	return font;
 }
 
 static void testPlatformFonts(void)
@@ -1416,17 +1415,17 @@ static void testPlatformFonts(void)
 	W_WebPlatform platform = { .findFont = testFindFont, .fallbackFont = testFallbackFont,
 				   .genericFamily = testGenericFamily, .data = &installed };
 	unsigned glyph = 0;
-	W_FontFile *font;
+	SX_Font *font;
 
 	/* a family by its name, any case */
 	memset(&installed, 0, sizeof(installed));
 	font = fontOf("font-family: 'waymaker mono'", &platform, &glyph);
-	CHECK(font == W_DocFontFile(mono));
-	CHECK(glyph == W_FontFileGlyphIndex(W_DocFontFile(mono), 'a') && glyph != 0);
+	CHECK(font == W_DocFontHandle(mono));
+	CHECK(glyph == SX_FontGlyphIndex(W_DocFontHandle(mono), 'a') && glyph != 0);
 	/* the first installed of a list; a generic family the platform's own */
 	memset(&installed, 0, sizeof(installed));
 	font = fontOf("font-family: Nowhere, monospace", &platform, &glyph);
-	CHECK(font == W_DocFontFile(mono));
+	CHECK(font == W_DocFontHandle(mono));
 	CHECK_STR(installed.last, TEST_FAMILY);
 	CHECK(installed.asked == 2);
 	/* none installed: the platform's fallback asked, nothing found */

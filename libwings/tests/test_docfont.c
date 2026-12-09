@@ -452,7 +452,7 @@ static void testDrawnGlyph(void)
 		return;
 	}
 	W_InitRasterDevice(&raster, image, 1);
-	raster.device.ops->fillGlyph(&raster.device, font, 1, glyphToPage, &black, "A");
+	raster.device.ops->fillGlyph(&raster.device, W_DocFontHandle(font), 1, glyphToPage, &black, "A");
 	CHECK(W_FinishRasterDevice(&raster));
 	/* A is 5 x 7 points: x 2 to 7, y 8 to 15 */
 	p = image->data + (10 * 20 + 4) * 3;

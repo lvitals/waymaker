@@ -295,31 +295,29 @@ static void decorate(Painter *p, const W_CSSStyle *style, const W_CSSGlyphRun *r
 		     double x1)
 {
 	unsigned lines = decorationLines(style);
-	W_FontFile *file = W_DocFontFile(run->font);
-	W_FontTypography t;
-	double em = W_FontFileUnitsPerEm(file), thickness, ascent, descent, rgba[4], offset;
+	SX_FontMetrics t;
+	double thickness, rgba[4], offset;
 	int autoThickness;
 
-	if (lines == 0 || em <= 0 || !W_CSSLayoutColor(p->l, style, W_CSSP_TextDecorationColor, rgba))
+	if (lines == 0 || !W_CSSLayoutColor(p->l, style, W_CSSP_TextDecorationColor, rgba))
 		return;
-	W_FontFileTypography(file, &t);
-	W_DocFontMetrics(run->font, &ascent, &descent);
+	SX_GetFontMetrics(run->font, &t);
 	thickness = W_CSSLayoutLength(style, W_CSSP_TextDecorationThickness, run->fontSize, &autoThickness);
 	if (autoThickness)
-		thickness = t.underlineThickness / em * run->fontSize;
+		thickness = t.underlineThickness * run->fontSize;
 	/* a font that gives no underline thickness: its strikeout's */
 	if (thickness <= 0)
-		thickness = (t.strikeoutSize > 0 ? t.strikeoutSize : t.underlineThickness) / em * run->fontSize;
+		thickness = (t.strikeoutSize > 0 ? t.strikeoutSize : t.underlineThickness) * run->fontSize;
 	if (thickness <= 0)
 		return;
 	offset = W_CSSLayoutLength(style, W_CSSP_TextUnderlineOffset, run->fontSize, NULL);
 	if (lines & UNDERLINE)
-		fillRect(p, ox + x0, oy + run->baseline - t.underlinePosition / em * run->fontSize - thickness / 2 + offset,
+		fillRect(p, ox + x0, oy + run->baseline - t.underlinePosition * run->fontSize - thickness / 2 + offset,
 			 x1 - x0, thickness, rgba);
 	if (lines & OVERLINE)
-		fillRect(p, ox + x0, oy + run->baseline - ascent * run->fontSize, x1 - x0, thickness, rgba);
+		fillRect(p, ox + x0, oy + run->baseline - t.ascent * run->fontSize, x1 - x0, thickness, rgba);
 	if ((lines & LINE_THROUGH) && t.strikeoutPosition)
-		fillRect(p, ox + x0, oy + run->baseline - t.strikeoutPosition / em * run->fontSize - thickness / 2,
+		fillRect(p, ox + x0, oy + run->baseline - t.strikeoutPosition * run->fontSize - thickness / 2,
 			 x1 - x0, thickness, rgba);
 }
 

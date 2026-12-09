@@ -494,7 +494,7 @@ ditos, nunca achatados ali), `SX_FillRule`, `SX_StrokeStyle`,
 | `drawImage(device, image, placement, alpha, blend)` | uma `W_GraphicsImage` (os bytes de uma imagem, que o dispositivo decodifica, ou pixels RGBA) no quadrado unitário que `placement` leva à página, como o PDF posiciona imagens; o dispositivo raster guarda na imagem o que decodificou e desenha um SVG no tamanho em que ele é desenhado |
 | `pushClip(device, path, ctm, rule)` / `popClip(device)` | o que vem depois recortado também pelo caminho, até o pop correspondente |
 | `beginGroup(device, alpha, blend)` / `endGroup(device)` | o que vem depois composto como um grupo isolado |
-| `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | um glifo de um `W_DocFont`; `text` é o que ele representa, para os dispositivos que guardam texto |
+| `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | um glifo de uma `SX_Font`; `text` é o que ele representa, para os dispositivos que guardam texto |
 | `addLink(device, link)` | um `W_DocLink`: a sua área e um `uri`, ou com `uri` NULL uma `page` do mesmo documento e o seu ponto |
 
 Um `W_DocPaint` é uma cor sólida, um `SX_Gradient` (linear ou radial,
@@ -507,7 +507,15 @@ overlay, darken, lighten, color dodge e burn, hard e soft light,
 difference, exclusion) e os não separáveis (hue, saturation, color,
 luminosity). `W_DocSolidPaint(r, g, b)` faz o caso comum.
 
-Um `W_DocFont` (`docfont.c`) é uma fonte que o documento embute,
+O contexto só pergunta a uma fonte por meio de `SX_Font` (`graphicsP.h`):
+o glifo de um caractere, o contorno e o avanço de um glifo em ems, e as
+suas `SX_FontMetrics` (ascendente, descendente, entrelinha, alturas de x
+e de maiúscula, sublinhado, tachado, sub e sobrescrito, em ems). Quem
+faz uma fonte preenche as suas operações: as fontes instaladas vêm da
+plataforma do motor web, já como `SX_Font`.
+
+Um `W_DocFont` (`docfont.c`, `src/docfontP.h`) é um arquivo de fonte
+como uma dessas fontes (`W_DocFontHandle`): uma que o documento embute,
 `W_DocOpenFont(data, size, faceIndex)`: TrueType, OpenType, CFF puro ou
 Type 1 (PFA ou PFB, `type1.c`), ou uma instalada no lugar dela,
 `W_DocOpenFontFile`. `W_DocFontGlyph`
@@ -591,7 +599,8 @@ estado por arquivo aberto, como o 7z guarda suas pastas). Acrescente o valor a
   memória é a da biblioteca C dos dois lados: o que ele entrega se libera
   com `free()` (ou `wfree`), e os bytes que o `load` de uma plataforma
   devolve são de `malloc`. `make check-layers` falha se o núcleo incluir
-  `WUtil.h`.
+  qualquer cabeçalho da libwings, ou se não compilar só com a biblioteca
+  C (cada arquivo compilado sem caminho de inclusão para a libwings).
 - **Testes** com arquivos gerados por outros programas (zip, tar, bsdtar,
   7-Zip e Python durante o desenvolvimento), amostras deles nos testes,
   sanitizers limpos, e arquivos danificados: o leitor de 7z passou por
