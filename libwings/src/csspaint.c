@@ -50,7 +50,7 @@
 typedef struct {
 	const W_CSSLayout *l;
 	W_DocDevice *device;
-	W_Matrix toPage;
+	SX_Matrix toPage;
 	double cullTop, cullBottom;	/* what is wholly above or below is not painted (a page's slice) */
 } Painter;
 
@@ -69,19 +69,19 @@ static int identIs(const W_CSSStyle *style, W_CSSLayoutProperty property, const 
 
 static void fillPolygon(Painter *p, const double *points, int count, const double rgba[4])
 {
-	W_Path path;
+	SX_Path path;
 	W_DocPaint paint = W_DocSolidPaint(rgba[0], rgba[1], rgba[2]);
 
 	if (rgba[3] <= 0)
 		return;
 	paint.alpha = rgba[3];
-	W_InitPath(&path);
-	W_PathMoveTo(&path, points[0], points[1]);
+	SX_InitPath(&path);
+	SX_PathMoveTo(&path, points[0], points[1]);
 	for (int i = 1; i < count; i++)
-		W_PathLineTo(&path, points[2 * i], points[2 * i + 1]);
-	W_PathClose(&path);
-	W_DocFillPath(p->device, &path, p->toPage, W_FillNonZero, &paint);
-	W_FreePath(&path);
+		SX_PathLineTo(&path, points[2 * i], points[2 * i + 1]);
+	SX_PathClose(&path);
+	W_DocFillPath(p->device, &path, p->toPage, SX_FillNonZero, &paint);
+	SX_FreePath(&path);
 }
 
 static void fillRect(Painter *p, double x, double y, double width, double height, const double rgba[4])
@@ -146,43 +146,43 @@ static void strokeSide(Painter *p, int side, double x0, double y0, double x1, do
 		       const double rgba[4])
 {
 	double width = w[side], dash[2];
-	W_Path path;
-	W_StrokeStyle stroke;
+	SX_Path path;
+	SX_StrokeStyle stroke;
 	W_DocPaint paint = W_DocSolidPaint(rgba[0], rgba[1], rgba[2]);
 
 	paint.alpha = rgba[3];
 	memset(&stroke, 0, sizeof(stroke));
 	stroke.width = width;
-	stroke.join = W_JoinMiter;
+	stroke.join = SX_JoinMiter;
 	stroke.miterLimit = 1;
 	if (dotted) {
 		/* round dots a width apart */
 		dash[0] = 0;
 		dash[1] = 2 * width;
-		stroke.cap = W_CapRound;
+		stroke.cap = SX_CapRound;
 	} else {
 		dash[0] = dash[1] = DASH_WIDTHS * width;
-		stroke.cap = W_CapButt;
+		stroke.cap = SX_CapButt;
 	}
 	stroke.dash = dash;
 	stroke.dashCount = 2;
-	W_InitPath(&path);
+	SX_InitPath(&path);
 	switch (side) {
 	case W_CSSTop:
-		W_PathMoveTo(&path, x0, y0 + width / 2);
-		W_PathLineTo(&path, x1, y0 + width / 2);
+		SX_PathMoveTo(&path, x0, y0 + width / 2);
+		SX_PathLineTo(&path, x1, y0 + width / 2);
 		break;
 	case W_CSSRight:
-		W_PathMoveTo(&path, x1 - width / 2, y0);
-		W_PathLineTo(&path, x1 - width / 2, y1);
+		SX_PathMoveTo(&path, x1 - width / 2, y0);
+		SX_PathLineTo(&path, x1 - width / 2, y1);
 		break;
 	case W_CSSBottom:
-		W_PathMoveTo(&path, x1, y1 - width / 2);
-		W_PathLineTo(&path, x0, y1 - width / 2);
+		SX_PathMoveTo(&path, x1, y1 - width / 2);
+		SX_PathLineTo(&path, x0, y1 - width / 2);
 		break;
 	default:
-		W_PathMoveTo(&path, x0 + width / 2, y1);
-		W_PathLineTo(&path, x0 + width / 2, y0);
+		SX_PathMoveTo(&path, x0 + width / 2, y1);
+		SX_PathLineTo(&path, x0 + width / 2, y0);
 		break;
 	}
 	if (dotted) {
@@ -190,7 +190,7 @@ static void strokeSide(Painter *p, int side, double x0, double y0, double x1, do
 		stroke.dashOffset = -width / 2;
 	}
 	W_DocStrokePath(p->device, &path, p->toPage, &stroke, &paint);
-	W_FreePath(&path);
+	SX_FreePath(&path);
 }
 
 /* the borders of a border box; drawn: which sides (an inline box cut across lines has no start or end side);
@@ -336,10 +336,10 @@ static void paintRun(Painter *p, const W_CSSBox *container, const W_CSSGlyphRun 
 		for (int i = run->start; i < run->start + run->count; i++) {
 			char text[5];
 			/* glyph space: ems, y up, onto CSS px, y down */
-			W_Matrix glyph = { run->fontSize, 0, 0, -run->fontSize, ox + x, oy + run->baseline };
+			SX_Matrix glyph = { run->fontSize, 0, 0, -run->fontSize, ox + x, oy + run->baseline };
 
 			utf8(in->text[i], text);
-			W_DocFillGlyph(p->device, run->font, in->glyphs[i], W_MatrixMultiply(p->toPage, glyph), &paint, text);
+			W_DocFillGlyph(p->device, run->font, in->glyphs[i], SX_MatrixMultiply(p->toPage, glyph), &paint, text);
 			x += in->advances[i] + ((in->text[i] == SPACE || in->text[i] == NO_BREAK_SPACE) ? run->justify : 0);
 		}
 	} else
@@ -465,25 +465,25 @@ static void positionIn(const W_CSSValue *const *v, int n, double freeX, double f
 
 static void pushRectClip(Painter *p, double x0, double y0, double x1, double y1)
 {
-	W_Path path;
+	SX_Path path;
 
-	W_InitPath(&path);
-	W_PathMoveTo(&path, x0, y0);
-	W_PathLineTo(&path, x1, y0);
-	W_PathLineTo(&path, x1, y1);
-	W_PathLineTo(&path, x0, y1);
-	W_PathClose(&path);
-	W_DocPushClip(p->device, &path, p->toPage, W_FillNonZero);
-	W_FreePath(&path);
+	SX_InitPath(&path);
+	SX_PathMoveTo(&path, x0, y0);
+	SX_PathLineTo(&path, x1, y0);
+	SX_PathLineTo(&path, x1, y1);
+	SX_PathLineTo(&path, x0, y1);
+	SX_PathClose(&path);
+	W_DocPushClip(p->device, &path, p->toPage, SX_FillNonZero);
+	SX_FreePath(&path);
 }
 
 /* an image drawn at a rectangle */
 static void drawImageAt(Painter *p, W_CSSImage *image, double x, double y, double width, double height)
 {
-	W_Matrix place = { width, 0, 0, height, x, y };
+	SX_Matrix place = { width, 0, 0, height, x, y };
 
 	if (width > 0 && height > 0)
-		W_DocDrawImage(p->device, W_CSSImageGraphic(image), W_MatrixMultiply(p->toPage, place), 1, W_BlendNormal);
+		W_DocDrawImage(p->device, W_CSSImageGraphic(image), SX_MatrixMultiply(p->toPage, place), 1, W_BlendNormal);
 }
 
 /* what a background layer shows: a loaded image or a gradient (of the style's colors) */
@@ -504,8 +504,8 @@ static void naturalSize(const Source *s, double *w, double *h, double *ratio)
 /* a source drawn at a rectangle: a gradient a fill of it */
 static void drawSource(Painter *p, const Source *s, double x, double y, double width, double height)
 {
-	W_Gradient gradient;
-	W_Matrix toBox, place = { 1, 0, 0, 1, x, y };
+	SX_Gradient gradient;
+	SX_Matrix toBox, place = { 1, 0, 0, 1, x, y };
 	double solid[4];
 	int kind;
 
@@ -519,18 +519,18 @@ static void drawSource(Painter *p, const Source *s, double x, double y, double w
 	} else if (kind == 1) {
 		W_DocPaint paint = W_DocSolidPaint(0, 0, 0);
 		double points[8] = { x, y, x + width, y, x + width, y + height, x, y + height };
-		W_Path path;
+		SX_Path path;
 
 		paint.kind = W_PaintGradient;
 		paint.gradient = &gradient;
-		paint.paintToPage = W_MatrixMultiply(p->toPage, W_MatrixMultiply(place, toBox));
-		W_InitPath(&path);
-		W_PathMoveTo(&path, points[0], points[1]);
+		paint.paintToPage = SX_MatrixMultiply(p->toPage, SX_MatrixMultiply(place, toBox));
+		SX_InitPath(&path);
+		SX_PathMoveTo(&path, points[0], points[1]);
 		for (int i = 1; i < 4; i++)
-			W_PathLineTo(&path, points[2 * i], points[2 * i + 1]);
-		W_PathClose(&path);
-		W_DocFillPath(p->device, &path, p->toPage, W_FillNonZero, &paint);
-		W_FreePath(&path);
+			SX_PathLineTo(&path, points[2 * i], points[2 * i + 1]);
+		SX_PathClose(&path);
+		W_DocFillPath(p->device, &path, p->toPage, SX_FillNonZero, &paint);
+		SX_FreePath(&path);
 	}
 }
 
@@ -540,9 +540,9 @@ static void drawSource(Painter *p, const Source *s, double x, double y, double w
  * through the tile (into *gradient), a gradient of one color a solid
  * paint. 0 when there is nothing to draw.
  */
-static int tilePaint(Painter *p, const Source *s, double w, double h, W_Gradient *gradient, W_DocPaint *paint)
+static int tilePaint(Painter *p, const Source *s, double w, double h, SX_Gradient *gradient, W_DocPaint *paint)
 {
-	W_Matrix toBox;
+	SX_Matrix toBox;
 	double solid[4];
 	int kind;
 
@@ -563,7 +563,7 @@ static int tilePaint(Painter *p, const Source *s, double w, double h, W_Gradient
 	if (kind != 1)
 		return 0;
 	paint->gradient = gradient;
-	paint->gradientToTile = W_MatrixMultiply((W_Matrix){ 1 / w, 0, 0, 1 / h, 0, 0 }, toBox);
+	paint->gradientToTile = SX_MatrixMultiply((SX_Matrix){ 1 / w, 0, 0, 1 / h, 0, 0 }, toBox);
 	return 1;
 }
 
@@ -751,26 +751,26 @@ static void paintImageLayer(Painter *p, const W_CSSStyle *style, int layer, cons
 	pushRectClip(p, clipBox[0], clipBox[1], clipBox[2], clipBox[3]);
 	if (step[0] == w && step[1] == h && (repeat[0] != RepeatOnce || repeat[1] != RepeatOnce)) {
 		/* the tiles touch: one pattern over the band they cover */
-		W_Gradient gradient;
+		SX_Gradient gradient;
 		W_DocPaint paint;
 
 		if (tilePaint(p, source, w, h, &gradient, &paint)) {
-			W_Matrix place = { w, 0, 0, h, pos[0], pos[1] };
-			W_Path path;
+			SX_Matrix place = { w, 0, 0, h, pos[0], pos[1] };
+			SX_Path path;
 			double x0 = repeat[0] == RepeatOnce ? pos[0] : clipBox[0];
 			double x1 = repeat[0] == RepeatOnce ? pos[0] + w : clipBox[2];
 			double y0 = repeat[1] == RepeatOnce ? pos[1] : clipBox[1];
 			double y1 = repeat[1] == RepeatOnce ? pos[1] + h : clipBox[3];
 
-			paint.paintToPage = W_MatrixMultiply(p->toPage, place);
-			W_InitPath(&path);
-			W_PathMoveTo(&path, x0, y0);
-			W_PathLineTo(&path, x1, y0);
-			W_PathLineTo(&path, x1, y1);
-			W_PathLineTo(&path, x0, y1);
-			W_PathClose(&path);
-			W_DocFillPath(p->device, &path, p->toPage, W_FillNonZero, &paint);
-			W_FreePath(&path);
+			paint.paintToPage = SX_MatrixMultiply(p->toPage, place);
+			SX_InitPath(&path);
+			SX_PathMoveTo(&path, x0, y0);
+			SX_PathLineTo(&path, x1, y0);
+			SX_PathLineTo(&path, x1, y1);
+			SX_PathLineTo(&path, x0, y1);
+			SX_PathClose(&path);
+			W_DocFillPath(p->device, &path, p->toPage, SX_FillNonZero, &paint);
+			SX_FreePath(&path);
 		}
 	} else {
 		int drawn = 0;
@@ -1322,7 +1322,7 @@ static void paintAll(Painter *pp)
 		paintLayer(&p, l->root);
 }
 
-void W_CSSPaintLayout(const W_CSSLayout *l, W_DocDevice *device, W_Matrix cssToPage)
+void W_CSSPaintLayout(const W_CSSLayout *l, W_DocDevice *device, SX_Matrix cssToPage)
 {
 	Painter p;
 
@@ -1338,16 +1338,16 @@ void W_CSSPaintLayout(const W_CSSLayout *l, W_DocDevice *device, W_Matrix cssToP
  * A page: the layout moved up by the page's top, clipped to its slice
  * (the width of the layout), what lies wholly outside it not painted
  */
-void W_CSSPaintPage(const W_CSSLayout *l, const W_CSSPage *page, W_DocDevice *device, W_Matrix cssToPage)
+void W_CSSPaintPage(const W_CSSLayout *l, const W_CSSPage *page, W_DocDevice *device, SX_Matrix cssToPage)
 {
 	Painter p;
-	W_Matrix up = { 1, 0, 0, 1, 0, -page->top };
+	SX_Matrix up = { 1, 0, 0, 1, 0, -page->top };
 
 	if (page->bottom <= page->top)
 		return;
 	p.l = l;
 	p.device = device;
-	p.toPage = W_MatrixMultiply(cssToPage, up);
+	p.toPage = SX_MatrixMultiply(cssToPage, up);
 	p.cullTop = page->top;
 	p.cullBottom = page->bottom;
 	pushRectClip(&p, 0, page->top, l->width, page->bottom);

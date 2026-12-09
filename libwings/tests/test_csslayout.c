@@ -11,6 +11,7 @@
  */
 #include "test.h"
 #include "csslayoutP.h"
+#include "rasterdeviceP.h"
 #include "htmlP.h"
 
 #include <WINGs/WUtil.h>
@@ -341,7 +342,7 @@ static void testPaint(void)
 	}
 	W_InitRasterDevice(&raster, image, 1);
 	/* CSS px as points: one each */
-	W_CSSPaintLayout(page->layout, &raster.device, W_IdentityMatrix);
+	W_CSSPaintLayout(page->layout, &raster.device, SX_IdentityMatrix);
 	CHECK(W_FinishRasterDevice(&raster));
 	{
 		unsigned char *px = image->data;
@@ -495,7 +496,7 @@ static void pixelOf(Page *page, int x, int y, int rgb[3])
 	if (image == NULL)
 		return;
 	W_InitRasterDevice(&raster, image, 1);
-	W_CSSPaintLayout(page->layout, &raster.device, W_IdentityMatrix);
+	W_CSSPaintLayout(page->layout, &raster.device, SX_IdentityMatrix);
 	if (W_FinishRasterDevice(&raster)) {
 		int channels = image->format == RRGBAFormat ? 4 : 3;
 
@@ -1302,7 +1303,7 @@ static void testPagination(void)
 
 		memset(image->data, 255, 50 * 100 * 3);
 		W_InitRasterDevice(&raster, image, 1);
-		W_CSSPaintPage(page->layout, &pages[1], &raster.device, W_IdentityMatrix);
+		W_CSSPaintPage(page->layout, &pages[1], &raster.device, SX_IdentityMatrix);
 		CHECK(W_FinishRasterDevice(&raster));
 		CHECK_INT(image->data[(5 * 50 + 5) * 3 + 1], 255);
 		CHECK_INT(image->data[(5 * 50 + 5) * 3 + 0], 0);

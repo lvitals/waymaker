@@ -38,7 +38,7 @@ static double drawWord(W_DocDevice *d, const char *text, double x, double y, dou
 	while (at < length) {
 		int bytes = wutf8_next(text + at, length - at);
 		char one[8];
-		W_Matrix glyphToPage = { SIZE, 0, 0, -SIZE, x, y };
+		SX_Matrix glyphToPage = { SIZE, 0, 0, -SIZE, x, y };
 
 		memcpy(one, text + at, (size_t)bytes);
 		one[bytes] = 0;
@@ -105,7 +105,7 @@ static void testSpacing(void)
 
 	/* a glyph that stands for two characters (a ligature): its box split between them */
 	d = W_NewTextDevice();
-	W_DocFillGlyph(d, font, TEST_FONT_A, (W_Matrix){ SIZE, 0, 0, -SIZE, LEFT, TOP }, NULL, "fi");
+	W_DocFillGlyph(d, font, TEST_FONT_A, (SX_Matrix){ SIZE, 0, 0, -SIZE, LEFT, TOP }, NULL, "fi");
 	t = W_FinishTextDevice(d, &status);
 	CHECK_STR(t ? WMDocumentTextString(t) : "", "fi\n");
 	if (t) {
@@ -117,7 +117,7 @@ static void testSpacing(void)
 	/* text turned a quarter: reading down the page, still one line */
 	d = W_NewTextDevice();
 	for (int i = 0; i < 4; i++)
-		W_DocFillGlyph(d, font, TEST_FONT_A, (W_Matrix){ 0, SIZE, SIZE, 0, LEFT, TOP + i * ADVANCE }, NULL,
+		W_DocFillGlyph(d, font, TEST_FONT_A, (SX_Matrix){ 0, SIZE, SIZE, 0, LEFT, TOP + i * ADVANCE }, NULL,
 			       (const char[]){ "down"[i], 0 });
 	t = W_FinishTextDevice(d, &status);
 	CHECK_STR(t ? WMDocumentTextString(t) : "", "down\n");

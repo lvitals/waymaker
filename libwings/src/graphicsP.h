@@ -10,17 +10,127 @@
  *
  * This header knows nothing of documents (WDocument.h): the document
  * model is built on it, never the other way round. It is the start of
- * the graphics layer of the web engine (Sextant); the geometry and the
- * font files are libwings', through WPath.h and WFontFile.h.
+ * the graphics layer of the web engine (Sextant), in its own vocabulary
+ * (matrices, paths, strokes, colors, gradients, images); only the fonts
+ * are still libwings' (WFontFile.h). The raster device, which turns it
+ * into pixels with libwings, is apart (rasterdeviceP.h).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #ifndef WINGS_GRAPHICSP_H
 #define WINGS_GRAPHICSP_H
 
-#include <wraster.h>
+#include <stddef.h>
+
 #include <WINGs/WFontFile.h>
-#include <WINGs/WPath.h>
+
+/* ------------------------------------------------------------------ */
+/* The vocabulary: geometry, paths, strokes, colors, gradients        */
+/* (graphics.c)                                                       */
+/* ------------------------------------------------------------------ */
+
+/*
+ * What the context says, in its own words: whoever draws turns them into
+ * its own (the raster device into libwings' rasterizer, rasterdeviceP.h).
+ * Only what is described lives here: no path is flattened, filled or
+ * stroked, no gradient sampled.
+ */
+
+/* an affine map, as PDF and SVG write it: x' = a x + c y + e, y' = b x + d y + f */
+typedef struct {
+	double a, b, c, d, e, f;
+} SX_Matrix;
+
+extern const SX_Matrix SX_IdentityMatrix;
+
+/* m after n: a point through n, then through m */
+SX_Matrix SX_MatrixMultiply(SX_Matrix m, SX_Matrix n);
+/* the inverse in *inverse; 0 when m flattens the plane and has none */
+int SX_MatrixInverse(SX_Matrix m, SX_Matrix *inverse);
+void SX_MatrixApply(SX_Matrix m, double x, double y, double *outX, double *outY);
+
+typedef enum {
+	SX_VerbMove,		/* x, y */
+	SX_VerbLine,		/* x, y */
+	SX_VerbCubic,		/* x1, y1, x2, y2, x3, y3: a cubic Bézier curve */
+	SX_VerbClose		/* back to where the subpath began */
+} SX_PathVerb;
+
+/* a path as it was said: its verbs and their points, in user space */
+typedef struct {
+	unsigned char *verbs;	/* SX_PathVerb */
+	int verbCount, verbCapacity;
+	double *coordinates;	/* each verb's, in order */
+	int coordinateCount, coordinateCapacity;
+	double x, y;		/* the current point */
+	double startX, startY;	/* where the current subpath began */
+} SX_Path;
+
+void SX_InitPath(SX_Path *path);
+void SX_FreePath(SX_Path *path);
+void SX_PathMoveTo(SX_Path *path, double x, double y);
+/* a line or curve with no subpath begun begins one at the current point */
+void SX_PathLineTo(SX_Path *path, double x, double y);
+void SX_PathCubicTo(SX_Path *path, double x1, double y1, double x2, double y2, double x3, double y3);
+/* the subpath closed; nothing on an empty path */
+void SX_PathClose(SX_Path *path);
+/* a closed rectangle, clockwise from (x, y) in a y-down space */
+void SX_PathRectangle(SX_Path *path, double x, double y, double width, double height);
+
+typedef enum {
+	SX_FillNonZero,
+	SX_FillEvenOdd
+} SX_FillRule;
+
+typedef enum {
+	SX_CapButt,
+	SX_CapRound,
+	SX_CapSquare
+} SX_LineCap;
+
+typedef enum {
+	SX_JoinMiter,
+	SX_JoinRound,
+	SX_JoinBevel
+} SX_LineJoin;
+
+/* how a path is stroked, its lengths in user space (ISO 32000-2, 8.4.3) */
+typedef struct {
+	double width;		/* 0: the thinnest line the device draws */
+	SX_LineCap cap;
+	SX_LineJoin join;
+	double miterLimit;	/* the longest miter, as a multiple of the width */
+	const double *dash;	/* on and off lengths; NULL or all zero: solid */
+	int dashCount;
+	double dashOffset;
+} SX_StrokeStyle;
+
+typedef struct {
+	float r, g, b, a;	/* sRGB, 0 to 1, alpha not premultiplied */
+} SX_Color;
+
+typedef enum {
+	SX_SpreadPad,		/* the end colors go on */
+	SX_SpreadReflect,	/* the gradient goes back and forth */
+	SX_SpreadRepeat		/* the gradient starts again */
+} SX_GradientSpread;
+
+#define SX_GRADIENT_STOPS_MAX 64
+
+typedef struct {
+	double offset;		/* 0 to 1, never below the previous stop's */
+	SX_Color color;
+} SX_GradientStop;
+
+/* a gradient in its own space: along a line, or from a focal point out to a circle */
+typedef struct {
+	int radial;
+	double x1, y1, x2, y2;		/* linear: from (x1, y1) to (x2, y2) */
+	double cx, cy, r, fx, fy;	/* radial: the end circle and the focal point */
+	SX_GradientSpread spread;
+	SX_GradientStop stops[SX_GRADIENT_STOPS_MAX];
+	int stopCount;			/* at least one */
+} SX_Gradient;
 
 /* ------------------------------------------------------------------ */
 /* Fonts (docfont.c)                                                  */
@@ -45,7 +155,7 @@ void W_DocFontMetrics(W_DocFont *font, double *ascent, double *descent);
  * origin on the baseline) and its advance in ems; NULL when the font has
  * no such glyph or memory ran out. Valid while the font is open.
  */
-const W_Path *W_DocFontGlyph(W_DocFont *font, unsigned glyph, double *advance);
+const SX_Path *W_DocFontGlyph(W_DocFont *font, unsigned glyph, double *advance);
 
 /* ------------------------------------------------------------------ */
 /* Devices                                                            */
@@ -131,11 +241,11 @@ typedef enum {
 
 typedef struct {
 	W_PaintKind kind;
-	W_Color color;			/* solid */
-	const W_Gradient *gradient;	/* in its own space; a pattern's when it has no image */
+	SX_Color color;			/* solid */
+	const SX_Gradient *gradient;	/* in its own space; a pattern's when it has no image */
 	W_GraphicsImage *tile;		/* pattern: one tile, in the unit square of its space */
-	W_Matrix gradientToTile;	/* pattern of a gradient: its space to the tile's, repeated past its unit square */
-	W_Matrix paintToPage;		/* the gradient's or the tile's space to the page */
+	SX_Matrix gradientToTile;	/* pattern of a gradient: its space to the tile's, repeated past its unit square */
+	SX_Matrix paintToPage;		/* the gradient's or the tile's space to the page */
 	double alpha;			/* the constant opacity, 0 to 1 (PDF's ca and CA) */
 	W_BlendMode blend;
 } W_DocPaint;
@@ -145,20 +255,20 @@ W_DocPaint W_DocSolidPaint(double r, double g, double b);
 
 typedef struct {
 	/* the path, in its user space mapped to the page by ctm, filled */
-	void (*fillPath)(W_DocDevice *device, const W_Path *path, W_Matrix ctm, W_FillRule rule,
+	void (*fillPath)(W_DocDevice *device, const SX_Path *path, SX_Matrix ctm, SX_FillRule rule,
 			 const W_DocPaint *paint);
 	/* the path stroked; the style's lengths are in user space, the pen shaped by ctm as PDF's is */
-	void (*strokePath)(W_DocDevice *device, const W_Path *path, W_Matrix ctm, const W_StrokeStyle *style,
+	void (*strokePath)(W_DocDevice *device, const SX_Path *path, SX_Matrix ctm, const SX_StrokeStyle *style,
 			   const W_DocPaint *paint);
 	/*
 	 * image drawn into the unit square mapped onto the page by
 	 * placement: (0, 0) is the image's top left corner, (1, 1) its
 	 * bottom right one, as PDF places images.
 	 */
-	void (*drawImage)(W_DocDevice *device, W_GraphicsImage *image, W_Matrix placement, double alpha,
+	void (*drawImage)(W_DocDevice *device, W_GraphicsImage *image, SX_Matrix placement, double alpha,
 			  W_BlendMode blend);
 	/* what is drawn next is clipped to the path too, until the matching popClip */
-	void (*pushClip)(W_DocDevice *device, const W_Path *path, W_Matrix ctm, W_FillRule rule);
+	void (*pushClip)(W_DocDevice *device, const SX_Path *path, SX_Matrix ctm, SX_FillRule rule);
 	void (*popClip)(W_DocDevice *device);
 	/* what is drawn next goes into a group, then onto the page as one, with alpha and blend (an isolated group) */
 	void (*beginGroup)(W_DocDevice *device, double alpha, W_BlendMode blend);
@@ -170,7 +280,7 @@ typedef struct {
 	 * (kept by the devices that keep text). Stroked or clipping text
 	 * goes through strokePath and pushClip with the glyph's outline.
 	 */
-	void (*fillGlyph)(W_DocDevice *device, W_DocFont *font, unsigned glyph, W_Matrix glyphToPage,
+	void (*fillGlyph)(W_DocDevice *device, W_DocFont *font, unsigned glyph, SX_Matrix glyphToPage,
 			  const W_DocPaint *paint, const char *text);
 	/* a link: its area on the page and where it leads (the strings are copied by the device that keeps them) */
 	void (*addLink)(W_DocDevice *device, const W_DocLink *link);
@@ -178,35 +288,35 @@ typedef struct {
 
 struct W_DocDevice {
 	const W_DocDeviceOps *ops;
-	W_Matrix pageToDevice;
+	SX_Matrix pageToDevice;
 };
 
 /*
  * A device leaves NULL the operations it has no use for (a text device
  * draws no paths). Handlers draw through these, which skip them.
  */
-static inline void W_DocFillPath(W_DocDevice *d, const W_Path *path, W_Matrix ctm, W_FillRule rule,
+static inline void W_DocFillPath(W_DocDevice *d, const SX_Path *path, SX_Matrix ctm, SX_FillRule rule,
 				 const W_DocPaint *paint)
 {
 	if (d->ops->fillPath)
 		d->ops->fillPath(d, path, ctm, rule, paint);
 }
 
-static inline void W_DocStrokePath(W_DocDevice *d, const W_Path *path, W_Matrix ctm, const W_StrokeStyle *style,
+static inline void W_DocStrokePath(W_DocDevice *d, const SX_Path *path, SX_Matrix ctm, const SX_StrokeStyle *style,
 				   const W_DocPaint *paint)
 {
 	if (d->ops->strokePath)
 		d->ops->strokePath(d, path, ctm, style, paint);
 }
 
-static inline void W_DocDrawImage(W_DocDevice *d, W_GraphicsImage *image, W_Matrix placement, double alpha,
+static inline void W_DocDrawImage(W_DocDevice *d, W_GraphicsImage *image, SX_Matrix placement, double alpha,
 				  W_BlendMode blend)
 {
 	if (d->ops->drawImage)
 		d->ops->drawImage(d, image, placement, alpha, blend);
 }
 
-static inline void W_DocPushClip(W_DocDevice *d, const W_Path *path, W_Matrix ctm, W_FillRule rule)
+static inline void W_DocPushClip(W_DocDevice *d, const SX_Path *path, SX_Matrix ctm, SX_FillRule rule)
 {
 	if (d->ops->pushClip)
 		d->ops->pushClip(d, path, ctm, rule);
@@ -230,7 +340,7 @@ static inline void W_DocEndGroup(W_DocDevice *d)
 		d->ops->endGroup(d);
 }
 
-static inline void W_DocFillGlyph(W_DocDevice *d, W_DocFont *font, unsigned glyph, W_Matrix glyphToPage,
+static inline void W_DocFillGlyph(W_DocDevice *d, W_DocFont *font, unsigned glyph, SX_Matrix glyphToPage,
 				  const W_DocPaint *paint, const char *text)
 {
 	if (d->ops->fillGlyph)
@@ -242,36 +352,5 @@ static inline void W_DocAddLink(W_DocDevice *d, const W_DocLink *link)
 	if (d->ops->addLink)
 		d->ops->addLink(d, link);
 }
-
-/* ------------------------------------------------------------------ */
-/* The raster device                                                  */
-/* ------------------------------------------------------------------ */
-
-/* an open transparency group: the layer it is drawn into, then what puts it onto the one below */
-typedef struct {
-	RImage *layer;		/* RGBA, the target's size, transparent at first */
-	int x0, y0, x1, y1;	/* the pixels drawn into it */
-	double alpha;
-	W_BlendMode blend;
-} W_RasterGroup;
-
-/* pixels: the page drawn into an RImage (its fields are docraster.c's) */
-typedef struct {
-	W_DocDevice device;
-	RImage *target;
-	W_ClipMask page;	/* the clip of the whole target */
-	W_ClipMask *clips;	/* each one inside the one before it */
-	int clipCount, clipCapacity;
-	W_RasterGroup *groups;
-	int groupCount, groupCapacity;
-	/* clips and groups that could not be kept for want of memory: nothing is drawn until they close */
-	int lostClips, lostGroups;
-	int failed;		/* memory ran out: something was not drawn */
-} W_RasterDevice;
-
-/* a raster device drawing into target, a page scaled by pixelsPerPoint, its top left at (0, 0); paper white */
-void W_InitRasterDevice(W_RasterDevice *raster, RImage *target, double pixelsPerPoint);
-/* the open groups and clips closed and freed; 0 when something could not be drawn for want of memory */
-int W_FinishRasterDevice(W_RasterDevice *raster);
 
 #endif

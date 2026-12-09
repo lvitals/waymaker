@@ -93,7 +93,7 @@ PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
 WDOC_HEADERS = include/WINGs/WArchive.h include/WINGs/WDocument.h include/WINGs/WDocumentView.h
 PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/type1.h src/WINGsP.h src/fontdata.h \
 	src/sysimages.h src/bidi.h src/wlwire.h src/xkbmap.h
-WDOC_PRIVATE_HEADERS = src/encodingP.h src/htmlP.h src/domP.h src/xmlparserP.h src/cssP.h src/cssselectorP.h src/csscolorP.h src/cssdefinitionsP.h src/cssgrammarP.h src/cssmediaP.h src/csscomputeP.h src/csscascadeP.h src/htmlstyleP.h src/csscounterP.h src/linebreakP.h src/csslayoutP.h src/archiveP.h src/graphicsP.h src/webplatformP.h src/documentP.h src/urlP.h src/webbaseP.h
+WDOC_PRIVATE_HEADERS = src/encodingP.h src/htmlP.h src/domP.h src/xmlparserP.h src/cssP.h src/cssselectorP.h src/csscolorP.h src/cssdefinitionsP.h src/cssgrammarP.h src/cssmediaP.h src/csscomputeP.h src/csscascadeP.h src/htmlstyleP.h src/csscounterP.h src/linebreakP.h src/csslayoutP.h src/archiveP.h src/graphicsP.h src/rasterdeviceP.h src/rasterdeviceP.h src/webplatformP.h src/documentP.h src/urlP.h src/webbaseP.h
 
 TESTS = tests/test_wutil tests/test_proplist tests/test_raster tests/test_crypto tests/test_core \
 	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_archive tests/test_document tests/test_path tests/test_device tests/test_docfont tests/test_doctext tests/test_documentview tests/test_encoding tests/test_htmltokenizer tests/test_htmlparser tests/test_csssyntax tests/test_cssselector tests/test_csscolor tests/test_xmlparser tests/test_cssproperties tests/test_csscascade tests/test_linebreak tests/test_csscounter tests/test_csslayout tests/test_url tests/test_webbase
@@ -293,9 +293,9 @@ check: $(TESTS) check-layers
 # whose port on libwings is webportwings.c)
 WEB_CORE_FILES = src/encoding.c src/encodingdata.c src/url.c src/htmltokenizer.c src/htmlentities.c \
 	src/htmlparser.c src/htmlstyle.c src/htmlhints.c src/xmlparser.c src/dom.c src/css*.c src/linebreak.c \
-	src/linebreakdata.c src/graphics.c src/docraster.c src/docfont.c src/encodingP.h src/htmlP.h src/domP.h src/xmlparserP.h \
+	src/linebreakdata.c src/graphics.c src/encodingP.h src/htmlP.h src/domP.h src/xmlparserP.h \
 	src/css*P.h src/htmlstyleP.h src/linebreakP.h src/urlP.h src/graphicsP.h src/webplatformP.h
-WEB_CORE_FORBIDDEN = WINGs/WUtil\.h|WINGs/WBidi\.h|WINGs/WCompress\.h|WINGs/WXML\.h|WINGs/WCrypto\.h|WINGs/WINGs\.h|WINGs/WSystemFonts\.h|WINGs/WDesktop\.h|WINGs/WDocument\.h|WINGs/WArchive\.h|"WINGsP\.h"|"documentP\.h"|"fontdata\.h"|"bidi\.h"|"archiveP\.h"
+WEB_CORE_FORBIDDEN = WINGs/WUtil\.h|WINGs/WPath\.h|wraster\.h|"rasterP\.h"|"rasterdeviceP\.h"|WINGs/WBidi\.h|WINGs/WCompress\.h|WINGs/WXML\.h|WINGs/WCrypto\.h|WINGs/WINGs\.h|WINGs/WSystemFonts\.h|WINGs/WDesktop\.h|WINGs/WDocument\.h|WINGs/WArchive\.h|"WINGsP\.h"|"documentP\.h"|"fontdata\.h"|"bidi\.h"|"archiveP\.h"
 
 WEB_BASE_FILES = src/webbase.c src/webbaseP.h
 

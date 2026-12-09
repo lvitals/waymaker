@@ -3,7 +3,7 @@
  *
  * A W_DocFont is a font file (otfont.c: TrueType, OpenType, bare CFF,
  * Type 1), most often embedded in the document, and the outlines of its
- * glyphs as W_Path, made the first time each glyph is drawn and kept until
+ * glyphs as SX_Path, made the first time each glyph is drawn and kept until
  * the font closes. Outlines are in ems, y up, the pen at the origin: the glyph
  * space of PDF, PostScript and CSS with the font size taken out, which
  * the handler puts back in the matrix it draws the glyph with.
@@ -27,7 +27,7 @@ struct W_DocFont {
 	W_FontFile *file;
 	unsigned glyphCount;
 	double unitsPerEm;
-	W_Path **outlines;	/* glyphCount of them, NULL until made */
+	SX_Path **outlines;	/* glyphCount of them, NULL until made */
 	double *advances;	/* ems; meaningful where outlines are */
 	int borrowed;		/* the file is someone else's: not closed with the font */
 };
@@ -108,7 +108,7 @@ void W_DocCloseFont(W_DocFont *font)
 	if (font->outlines) {
 		for (unsigned i = 0; i < font->glyphCount; i++) {
 			if (font->outlines[i]) {
-				W_FreePath(font->outlines[i]);
+				SX_FreePath(font->outlines[i]);
 				free(font->outlines[i]);
 			}
 		}
@@ -157,7 +157,7 @@ static long readValue(const unsigned char **s)
 }
 
 /* the commands of fontdata.h, in font units relative to each other, as a path in ems; each contour closed */
-static void decodeOutline(const unsigned char *s, double unitsPerEm, W_Path *path)
+static void decodeOutline(const unsigned char *s, double unitsPerEm, SX_Path *path)
 {
 	long x = 0, y = 0;
 	int open = 0;
@@ -177,30 +177,30 @@ static void decodeOutline(const unsigned char *s, double unitsPerEm, W_Path *pat
 		}
 		if (command == W_PATH_MOVE) {
 			if (open)
-				W_PathClose(path);
-			W_PathMoveTo(path, p[0], p[1]);
+				SX_PathClose(path);
+			SX_PathMoveTo(path, p[0], p[1]);
 			open = 1;
 		} else if (command == W_PATH_LINE) {
-			W_PathLineTo(path, p[0], p[1]);
+			SX_PathLineTo(path, p[0], p[1]);
 		} else {
-			W_PathCubicTo(path, p[0], p[1], p[2], p[3], p[4], p[5]);
+			SX_PathCubicTo(path, p[0], p[1], p[2], p[3], p[4], p[5]);
 		}
 	}
 	if (open)
-		W_PathClose(path);
+		SX_PathClose(path);
 }
 
-const W_Path *W_DocFontGlyph(W_DocFont *font, unsigned glyph, double *advance)
+const SX_Path *W_DocFontGlyph(W_DocFont *font, unsigned glyph, double *advance)
 {
 	const unsigned char *commands;
 	unsigned units;
-	W_Path *path;
+	SX_Path *path;
 
 	*advance = 0;
 	if (glyph >= font->glyphCount || font->unitsPerEm <= 0)
 		return NULL;
 	if (font->outlines == NULL) {
-		font->outlines = calloc(font->glyphCount, sizeof(W_Path *));
+		font->outlines = calloc(font->glyphCount, sizeof(SX_Path *));
 		font->advances = calloc(font->glyphCount, sizeof(double));
 		if (font->outlines == NULL || font->advances == NULL) {
 			free(font->outlines);
@@ -215,15 +215,10 @@ const W_Path *W_DocFontGlyph(W_DocFont *font, unsigned glyph, double *advance)
 		return font->outlines[glyph];
 	}
 	commands = W_FontFileGlyphPath(font->file, glyph, &units);
-	if (commands == NULL || (path = malloc(sizeof(W_Path))) == NULL)
+	if (commands == NULL || (path = malloc(sizeof(SX_Path))) == NULL)
 		return NULL;
-	W_InitPath(path);
+	SX_InitPath(path);
 	decodeOutline(commands, font->unitsPerEm, path);
-	if (path->failed) {
-		W_FreePath(path);
-		free(path);
-		return NULL;
-	}
 	font->outlines[glyph] = path;
 	font->advances[glyph] = units / font->unitsPerEm;
 	*advance = font->advances[glyph];

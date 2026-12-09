@@ -10,6 +10,7 @@
  */
 #include "test.h"
 #include "documentP.h"
+#include "rasterdeviceP.h"
 
 #include <stdlib.h>
 
@@ -48,22 +49,22 @@ static int pixelIs(const Page *page, int x, int y, int r, int g, int b)
 
 static void fillRectangle(Page *page, double x, double y, double w, double h, const W_DocPaint *paint)
 {
-	W_Path p;
+	SX_Path p;
 
-	W_InitPath(&p);
-	W_PathRectangle(&p, x, y, w, h);
-	page->device->ops->fillPath(page->device, &p, W_IdentityMatrix, W_FillNonZero, paint);
-	W_FreePath(&p);
+	SX_InitPath(&p);
+	SX_PathRectangle(&p, x, y, w, h);
+	page->device->ops->fillPath(page->device, &p, SX_IdentityMatrix, SX_FillNonZero, paint);
+	SX_FreePath(&p);
 }
 
 static void clipRectangle(Page *page, double x, double y, double w, double h)
 {
-	W_Path p;
+	SX_Path p;
 
-	W_InitPath(&p);
-	W_PathRectangle(&p, x, y, w, h);
-	page->device->ops->pushClip(page->device, &p, W_IdentityMatrix, W_FillNonZero);
-	W_FreePath(&p);
+	SX_InitPath(&p);
+	SX_PathRectangle(&p, x, y, w, h);
+	page->device->ops->pushClip(page->device, &p, SX_IdentityMatrix, SX_FillNonZero);
+	SX_FreePath(&p);
 }
 
 static void testFill(void)
@@ -193,15 +194,15 @@ static void testStrokes(void)
 {
 	Page page;
 	W_DocPaint black = W_DocSolidPaint(0, 0, 0);
-	W_StrokeStyle style = { 2, W_CapButt, W_JoinMiter, 4, NULL, 0, 0, 0 };
-	W_Path line;
+	SX_StrokeStyle style = { 2, SX_CapButt, SX_JoinMiter, 4, NULL, 0, 0 };
+	SX_Path line;
 
 	/* a pen of width 2 under a matrix four times taller: 8 pixels high */
 	openPage(&page, SIDE, 2 * SIDE);
-	W_InitPath(&line);
-	W_PathMoveTo(&line, 2, 5);
-	W_PathLineTo(&line, 18, 5);
-	page.device->ops->strokePath(page.device, &line, (W_Matrix){ 1, 0, 0, 4, 0, 0 }, &style, &black);
+	SX_InitPath(&line);
+	SX_PathMoveTo(&line, 2, 5);
+	SX_PathLineTo(&line, 18, 5);
+	page.device->ops->strokePath(page.device, &line, (SX_Matrix){ 1, 0, 0, 4, 0, 0 }, &style, &black);
 	CHECK(pixelIs(&page, 10, 16, 0, 0, 0));
 	CHECK(pixelIs(&page, 10, 23, 0, 0, 0));
 	CHECK(pixelIs(&page, 10, 15, 255, 255, 255));
@@ -209,30 +210,30 @@ static void testStrokes(void)
 	CHECK(pixelIs(&page, 1, 20, 255, 255, 255));
 	/* width 0: a hairline, one pixel whatever the matrix */
 	style.width = 0;
-	W_FreePath(&line);
-	W_InitPath(&line);
-	W_PathMoveTo(&line, 2, 30.5);
-	W_PathLineTo(&line, 18, 30.5);
-	page.device->ops->strokePath(page.device, &line, W_IdentityMatrix, &style, &black);
+	SX_FreePath(&line);
+	SX_InitPath(&line);
+	SX_PathMoveTo(&line, 2, 30.5);
+	SX_PathLineTo(&line, 18, 30.5);
+	page.device->ops->strokePath(page.device, &line, SX_IdentityMatrix, &style, &black);
 	CHECK(pixelIs(&page, 10, 30, 0, 0, 0));
 	CHECK(pixelIs(&page, 10, 29, 255, 255, 255));
 	CHECK(pixelIs(&page, 10, 31, 255, 255, 255));
-	W_FreePath(&line);
+	SX_FreePath(&line);
 	CHECK(closePage(&page));
 }
 
 static void testPaints(void)
 {
 	Page page;
-	W_Gradient ramp = { 0 };
+	SX_Gradient ramp = { 0 };
 	W_DocPaint paint = W_DocSolidPaint(0, 0, 0);
 	W_GraphicsImage tile = { 0 };
 
 	/* a gradient from black at x 0 to white at x 20: grey in the middle */
 	ramp.x2 = SIDE;
 	ramp.stopCount = 2;
-	ramp.stops[0] = (W_GradientStop){ 0, { 0, 0, 0, 1 } };
-	ramp.stops[1] = (W_GradientStop){ 1, { 1, 1, 1, 1 } };
+	ramp.stops[0] = (SX_GradientStop){ 0, { 0, 0, 0, 1 } };
+	ramp.stops[1] = (SX_GradientStop){ 1, { 1, 1, 1, 1 } };
 	openPage(&page, SIDE, SIDE);
 	paint.kind = W_PaintGradient;
 	paint.gradient = &ramp;
@@ -249,7 +250,7 @@ static void testPaints(void)
 	}
 	paint.kind = W_PaintPattern;
 	paint.tile = &tile;
-	paint.paintToPage = (W_Matrix){ 2, 0, 0, 2, 0, 0 };
+	paint.paintToPage = (SX_Matrix){ 2, 0, 0, 2, 0, 0 };
 	fillRectangle(&page, 0, 10, SIDE, 4, &paint);
 	CHECK(pixelIs(&page, 0, 10, 0, 0, 0));
 	CHECK(pixelIs(&page, 1, 10, 255, 255, 255));
@@ -257,7 +258,7 @@ static void testPaints(void)
 	CHECK(pixelIs(&page, 18, 12, 0, 0, 0));		/* tiles on */
 	CHECK(pixelIs(&page, 19, 13, 0, 0, 0));
 	/* the tile moved by one point: the checker the other way round, before its origin too */
-	paint.paintToPage = (W_Matrix){ 2, 0, 0, 2, 1, 0 };
+	paint.paintToPage = (SX_Matrix){ 2, 0, 0, 2, 1, 0 };
 	fillRectangle(&page, 0, 15, SIDE, 4, &paint);
 	CHECK(pixelIs(&page, 0, 16, 255, 255, 255));	/* black unmoved */
 	CHECK(pixelIs(&page, 1, 16, 0, 0, 0));
@@ -266,14 +267,14 @@ static void testPaints(void)
 	/* a gradient seen through a 4 x 4 point tile: the ramp squeezed into it, again on each tile */
 	paint.tile = NULL;
 	paint.gradient = &ramp;
-	paint.gradientToTile = (W_Matrix){ 1.0 / SIDE, 0, 0, 1, 0, 0 };
-	paint.paintToPage = (W_Matrix){ 4, 0, 0, 4, 0, 0 };
+	paint.gradientToTile = (SX_Matrix){ 1.0 / SIDE, 0, 0, 1, 0, 0 };
+	paint.paintToPage = (SX_Matrix){ 4, 0, 0, 4, 0, 0 };
 	fillRectangle(&page, 0, 0, SIDE, 4, &paint);
 	CHECK(pixelIs(&page, 0, 1, 32, 32, 32));	/* 0.5 / 4 of the ramp */
 	CHECK(pixelIs(&page, 3, 1, 223, 223, 223));	/* 3.5 / 4 */
 	CHECK(pixelIs(&page, 4, 1, 32, 32, 32));	/* the next tile */
 	/* moved by one point: the pixel before its origin from the tile before */
-	paint.paintToPage = (W_Matrix){ 4, 0, 0, 4, 1, 0 };
+	paint.paintToPage = (SX_Matrix){ 4, 0, 0, 4, 1, 0 };
 	fillRectangle(&page, 0, 0, SIDE, 4, &paint);
 	CHECK(pixelIs(&page, 0, 1, 223, 223, 223));
 	CHECK(pixelIs(&page, 1, 1, 32, 32, 32));
@@ -284,14 +285,14 @@ static void testImages(void)
 {
 	Page page;
 	W_GraphicsImage pixels = { 0 }, *image = &pixels;
-	W_Matrix turned = { 0, 10, -10, 0, 15, 5 };	/* a quarter turn: the image's x along the page's y */
+	SX_Matrix turned = { 0, 10, -10, 0, 15, 5 };	/* a quarter turn: the image's x along the page's y */
 
 	CHECK(W_SetImagePixels(image, 2, 1));
 	image->rgba[0] = 255, image->rgba[3] = 255;
 	image->rgba[6] = 255, image->rgba[7] = 255;
 	openPage(&page, SIDE, SIDE);
 	/* upright, 10 x 10: red on the left half, blue on the right */
-	page.device->ops->drawImage(page.device, image, (W_Matrix){ 10, 0, 0, 10, 0, 0 }, 1, W_BlendNormal);
+	page.device->ops->drawImage(page.device, image, (SX_Matrix){ 10, 0, 0, 10, 0, 0 }, 1, W_BlendNormal);
 	CHECK(pixelIs(&page, 0, 5, 255, 0, 0));
 	CHECK(pixelIs(&page, 9, 5, 0, 0, 255));
 	CHECK(pixelIs(&page, 10, 5, 255, 255, 255));
@@ -301,7 +302,7 @@ static void testImages(void)
 	CHECK(pixelIs(&page, 10, 13, 0, 0, 255));
 	CHECK(pixelIs(&page, 16, 10, 255, 255, 255));
 	/* at half opacity onto white */
-	page.device->ops->drawImage(page.device, image, (W_Matrix){ 4, 0, 0, 4, 16, 16 }, 0.5, W_BlendNormal);
+	page.device->ops->drawImage(page.device, image, (SX_Matrix){ 4, 0, 0, 4, 16, 16 }, 0.5, W_BlendNormal);
 	CHECK(pixelIs(&page, 16, 18, 255, 128, 128));
 	W_ClearGraphicsImage(image);
 	CHECK(closePage(&page));

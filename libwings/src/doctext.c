@@ -88,7 +88,7 @@ static int decodeText(const char *text, unsigned **out)
 	return n;
 }
 
-static void textFillGlyph(W_DocDevice *device, W_DocFont *font, unsigned glyph, W_Matrix glyphToPage,
+static void textFillGlyph(W_DocDevice *device, W_DocFont *font, unsigned glyph, SX_Matrix glyphToPage,
 			  const W_DocPaint *paint, const char *text)
 {
 	TextDevice *td = (TextDevice *)device;
@@ -365,7 +365,7 @@ W_DocDevice *W_NewTextDevice(void)
 	if (td == NULL)
 		return NULL;
 	td->device.ops = &textOps;
-	td->device.pageToDevice = W_IdentityMatrix;
+	td->device.pageToDevice = SX_IdentityMatrix;
 	return &td->device;
 }
 

@@ -476,21 +476,27 @@ device, those of the PDF imaging model, through `W_DocFillPath`,
 skip what a device leaves NULL: the raster device keeps no links, the
 text device (`doctext.c`) only glyphs, the box device (`doclinks.c`)
 only links. Coordinates are page points, y down; each operation takes
-the matrix from its own space to the page (`ctm`, a `W_Matrix` of
-`WPath.h`). The device lives in `src/graphicsP.h`, which knows nothing
-of documents: the CSS layout paints through it too.
+the matrix from its own space to the page (`ctm`, an `SX_Matrix`). The
+device lives in `src/graphicsP.h`, which knows nothing of documents (the
+CSS layout paints through it too) and speaks its own vocabulary, made
+in `src/graphics.c`: `SX_Matrix`, `SX_Path` (verbs and points as said,
+never flattened there), `SX_FillRule`, `SX_StrokeStyle`, `SX_Color`,
+`SX_Gradient`, `W_GraphicsImage`. The raster device
+(`src/rasterdeviceP.h`, `docraster.c`) turns them into libwings'
+(`WPath.h`) as it draws; the web engine's core never sees `WPath.h`
+(`make check-layers`).
 
 | Operation | Draws |
 |---|---|
-| `fillPath(device, path, ctm, rule, paint)` | a `W_Path` filled, nonzero or even-odd |
-| `strokePath(device, path, ctm, style, paint)` | its stroke; the `W_StrokeStyle` lengths in user space, width 0 a one pixel hairline |
+| `fillPath(device, path, ctm, rule, paint)` | an `SX_Path` filled, nonzero or even-odd |
+| `strokePath(device, path, ctm, style, paint)` | its stroke; the `SX_StrokeStyle` lengths in user space, width 0 a one pixel hairline |
 | `drawImage(device, image, placement, alpha, blend)` | a `W_GraphicsImage` (the bytes of a picture, which the device decodes, or RGBA pixels) in the unit square `placement` maps onto the page, as PDF places images; the raster device keeps what it decoded in the image and renders an SVG at the size it is drawn at |
 | `pushClip(device, path, ctm, rule)` / `popClip(device)` | what follows clipped to the path too, until the matching pop |
 | `beginGroup(device, alpha, blend)` / `endGroup(device)` | what follows composited as one isolated group |
 | `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | a glyph of a `W_DocFont`; `text` is what it stands for, for the devices that keep text |
 | `addLink(device, link)` | a `W_DocLink`: its area and a `uri`, or with `uri` NULL a `page` of the same document and its point |
 
-A `W_DocPaint` is a solid colour, a `W_Gradient` (linear or radial, pad,
+A `W_DocPaint` is a solid colour, an `SX_Gradient` (linear or radial, pad,
 reflect or repeat) or a pattern tile repeated over the plane, filling
 the unit square of its space: a `W_GraphicsImage`, or a gradient seen
 through the tile (`gradientToTile`), which the device samples at each

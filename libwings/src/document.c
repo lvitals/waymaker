@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "documentP.h"
+#include "rasterdeviceP.h"
 
 #include <WINGs/WUtil.h>
 

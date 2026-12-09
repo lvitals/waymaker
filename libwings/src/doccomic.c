@@ -554,17 +554,17 @@ static void comicOutlineItem(void *state, int index, WMDocumentOutlineItem *item
  * v down) onto a page of y down. w and h are the picture's size in points
  * before it is turned.
  */
-static W_Matrix turnedPlacement(double w, double h, int rotation)
+static SX_Matrix turnedPlacement(double w, double h, int rotation)
 {
 	switch (rotation) {
 	case 1:		/* clockwise: its top edge at the right */
-		return (W_Matrix){ 0, w, -h, 0, h, 0 };
+		return (SX_Matrix){ 0, w, -h, 0, h, 0 };
 	case 2:		/* upside down */
-		return (W_Matrix){ -w, 0, 0, -h, w, h };
+		return (SX_Matrix){ -w, 0, 0, -h, w, h };
 	case 3:		/* anticlockwise: its top edge at the left */
-		return (W_Matrix){ 0, -w, h, 0, 0, w };
+		return (SX_Matrix){ 0, -w, h, 0, 0, w };
 	default:
-		return (W_Matrix){ w, 0, 0, h, 0, 0 };
+		return (SX_Matrix){ w, 0, 0, h, 0, 0 };
 	}
 }
 
@@ -601,7 +601,7 @@ static WMDocumentStatus comicRenderPage(void *state, int index, W_DocDevice *dev
 	Comic *comic = state;
 	ComicPage *page = &comic->pages[index];
 	WMDocumentStatus result = measure(comic, page);
-	W_Matrix placement;
+	SX_Matrix placement;
 	W_GraphicsImage image;
 
 	if (result != WMDocumentOK)

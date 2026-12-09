@@ -150,9 +150,9 @@ static int readStops(const W_CSSLayout *l, const W_CSSStyle *style, const W_CSSV
 	return n;
 }
 
-static W_Color colorOf(const double rgba[4])
+static SX_Color colorOf(const double rgba[4])
 {
-	W_Color c = { (float)rgba[0], (float)rgba[1], (float)rgba[2], (float)rgba[3] };
+	SX_Color c = { (float)rgba[0], (float)rgba[1], (float)rgba[2], (float)rgba[3] };
 
 	return c;
 }
@@ -175,9 +175,9 @@ static void colorAt(const Stop *s, int n, double position, double rgba[4])
 	}
 }
 
-static void addStop(W_Gradient *g, double offset, const double rgba[4])
+static void addStop(SX_Gradient *g, double offset, const double rgba[4])
 {
-	if (g->stopCount < W_GRADIENT_STOPS_MAX) {
+	if (g->stopCount < SX_GRADIENT_STOPS_MAX) {
 		g->stops[g->stopCount].offset = fmin(1, fmax(0, offset));
 		g->stops[g->stopCount].color = colorOf(rgba);
 		g->stopCount++;
@@ -189,10 +189,10 @@ static void addStop(W_Gradient *g, double offset, const double rgba[4])
  * period, those past the period wrapped round to its start, for a ray
  * that cannot start elsewhere
  */
-static void rotateStops(const Stop *s, int n, double period, W_Gradient *g)
+static void rotateStops(const Stop *s, int n, double period, SX_Gradient *g)
 {
 	double shift = floor(s[0].position / period) * period, rgba[4];
-	Stop moved[W_GRADIENT_STOPS_MAX];
+	Stop moved[SX_GRADIENT_STOPS_MAX];
 
 	for (int i = 0; i < n; i++) {
 		moved[i] = s[i];
@@ -210,7 +210,7 @@ static void rotateStops(const Stop *s, int n, double period, W_Gradient *g)
 }
 
 /* the stops between first and last on the line, as offsets 0 to 1 */
-static void lineStops(const Stop *s, int n, W_Gradient *g)
+static void lineStops(const Stop *s, int n, SX_Gradient *g)
 {
 	double first = s[0].position, span = s[n - 1].position - first;
 
@@ -335,9 +335,9 @@ static void centerOf(const W_CSSValue *const *v, int n, double w, double h, doub
 }
 
 int W_CSSGradient(const W_CSSLayout *l, const W_CSSStyle *style, const W_CSSValue *image, double w, double h,
-		  W_Gradient *g, W_Matrix *toBox, double solid[4])
+		  SX_Gradient *g, SX_Matrix *toBox, double solid[4])
 {
-	Stop stops[W_GRADIENT_STOPS_MAX];
+	Stop stops[SX_GRADIENT_STOPS_MAX];
 	const W_CSSValue *v[8];
 	int repeating, radial, n, first = 1, count;
 	double length;
@@ -349,8 +349,8 @@ int W_CSSGradient(const W_CSSLayout *l, const W_CSSStyle *style, const W_CSSValu
 	if (!radial && strcasecmp(image->text + (repeating ? 10 : 0), "linear-gradient") != 0)
 		return 0;
 	memset(g, 0, sizeof(*g));
-	*toBox = W_IdentityMatrix;
-	g->spread = repeating ? W_SpreadRepeat : W_SpreadPad;
+	*toBox = SX_IdentityMatrix;
+	g->spread = repeating ? SX_SpreadRepeat : SX_SpreadPad;
 	count = argument(image, 0, v, 8);
 
 	if (!radial) {
@@ -375,7 +375,7 @@ int W_CSSGradient(const W_CSSLayout *l, const W_CSSStyle *style, const W_CSSValu
 		}
 		dx = sin(angle), dy = -cos(angle);
 		length = fabs(w * dx) + fabs(h * dy);
-		n = readStops(l, style, image, first, length, stops, W_GRADIENT_STOPS_MAX);
+		n = readStops(l, style, image, first, length, stops, SX_GRADIENT_STOPS_MAX);
 		if (n == 0)
 			return 0;
 		{
@@ -417,7 +417,7 @@ int W_CSSGradient(const W_CSSLayout *l, const W_CSSStyle *style, const W_CSSValu
 			first = 0;
 			radialSize(v, 0, cx, cy, w, h, &rx, &ry);
 		}
-		n = readStops(l, style, image, first, rx, stops, W_GRADIENT_STOPS_MAX);
+		n = readStops(l, style, image, first, rx, stops, SX_GRADIENT_STOPS_MAX);
 		if (n == 0)
 			return 0;
 		if (rx <= 0 || ry <= 0 || (repeating && stops[n - 1].position - stops[0].position <= 0)) {

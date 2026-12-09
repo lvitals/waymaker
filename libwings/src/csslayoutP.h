@@ -64,7 +64,7 @@ void W_FreeCSSLayout(W_CSSLayout *layout);
 void W_CSSLayoutSize(const W_CSSLayout *layout, double *width, double *height);
 
 /* the layout painted through device; cssToPage takes CSS pixels to the page */
-void W_CSSPaintLayout(const W_CSSLayout *layout, W_DocDevice *device, W_Matrix cssToPage);
+void W_CSSPaintLayout(const W_CSSLayout *layout, W_DocDevice *device, SX_Matrix cssToPage);
 
 /* ---- Pages (csspage.c; Paged Media 3, Fragmentation 3) ---- */
 
@@ -82,7 +82,7 @@ typedef struct {
  */
 int W_CSSPaginate(const W_CSSLayout *layout, double height, W_CSSPage **pages);
 /* one page painted: cssToPage takes CSS px of the page area (its top left 0, 0) to the page */
-void W_CSSPaintPage(const W_CSSLayout *layout, const W_CSSPage *page, W_DocDevice *device, W_Matrix cssToPage);
+void W_CSSPaintPage(const W_CSSLayout *layout, const W_CSSPage *page, W_DocDevice *device, SX_Matrix cssToPage);
 
 /* the page box of a page (Paged Media 3, 7, 8), in px */
 typedef struct {
@@ -395,7 +395,7 @@ void W_CSSFreeImages(W_CSSLayout *layout);
  * is none drawn here
  */
 int W_CSSGradient(const W_CSSLayout *layout, const W_CSSStyle *style, const W_CSSValue *image, double w, double h,
-		  W_Gradient *gradient, W_Matrix *toBox, double solid[4]);
+		  SX_Gradient *gradient, SX_Matrix *toBox, double solid[4]);
 
 /* the inline formatting context of a container: its lines laid out at its content width, the first at top (cssinline.c) */
 void W_CSSLayoutInline(W_CSSLayout *layout, W_CSSBox *container, double top);

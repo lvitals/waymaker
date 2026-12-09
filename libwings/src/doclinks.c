@@ -74,7 +74,7 @@ W_DocDevice *W_NewBoxDevice(void)
 		return NULL;
 	}
 	bd->device.ops = &boxOps;
-	bd->device.pageToDevice = W_IdentityMatrix;
+	bd->device.pageToDevice = SX_IdentityMatrix;
 	return &bd->device;
 }
 

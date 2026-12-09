@@ -477,21 +477,27 @@ dispositivo, as do modelo de imagem do PDF, por `W_DocFillPath`,
 o que um dispositivo deixa NULL: o raster não guarda links, o de texto
 (`doctext.c`) só glifos, o de caixas (`doclinks.c`) só links. As
 coordenadas são pontos da página, y para baixo; cada operação recebe a
-matriz do seu próprio espaço para a página (`ctm`, um `W_Matrix` de
-`WPath.h`). O dispositivo fica em `src/graphicsP.h`, que não sabe nada
-de documentos: o layout do CSS pinta por ele também.
+matriz do seu próprio espaço para a página (`ctm`, um `SX_Matrix`). O
+dispositivo fica em `src/graphicsP.h`, que não sabe nada de documentos
+(o layout do CSS pinta por ele também) e fala o seu próprio vocabulário,
+feito em `src/graphics.c`: `SX_Matrix`, `SX_Path` (verbos e pontos como
+ditos, nunca achatados ali), `SX_FillRule`, `SX_StrokeStyle`,
+`SX_Color`, `SX_Gradient`, `W_GraphicsImage`. O dispositivo raster
+(`src/rasterdeviceP.h`, `docraster.c`) os traduz para os da libwings
+(`WPath.h`) ao desenhar; o núcleo do motor web nunca vê `WPath.h`
+(`make check-layers`).
 
 | Operação | Desenha |
 |---|---|
-| `fillPath(device, path, ctm, rule, paint)` | um `W_Path` preenchido, nonzero ou even-odd |
-| `strokePath(device, path, ctm, style, paint)` | o seu traço; as medidas do `W_StrokeStyle` no espaço do usuário, largura 0 é uma linha de um pixel |
+| `fillPath(device, path, ctm, rule, paint)` | um `SX_Path` preenchido, nonzero ou even-odd |
+| `strokePath(device, path, ctm, style, paint)` | o seu traço; as medidas do `SX_StrokeStyle` no espaço do usuário, largura 0 é uma linha de um pixel |
 | `drawImage(device, image, placement, alpha, blend)` | uma `W_GraphicsImage` (os bytes de uma imagem, que o dispositivo decodifica, ou pixels RGBA) no quadrado unitário que `placement` leva à página, como o PDF posiciona imagens; o dispositivo raster guarda na imagem o que decodificou e desenha um SVG no tamanho em que ele é desenhado |
 | `pushClip(device, path, ctm, rule)` / `popClip(device)` | o que vem depois recortado também pelo caminho, até o pop correspondente |
 | `beginGroup(device, alpha, blend)` / `endGroup(device)` | o que vem depois composto como um grupo isolado |
 | `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | um glifo de um `W_DocFont`; `text` é o que ele representa, para os dispositivos que guardam texto |
 | `addLink(device, link)` | um `W_DocLink`: a sua área e um `uri`, ou com `uri` NULL uma `page` do mesmo documento e o seu ponto |
 
-Um `W_DocPaint` é uma cor sólida, um `W_Gradient` (linear ou radial,
+Um `W_DocPaint` é uma cor sólida, um `SX_Gradient` (linear ou radial,
 pad, reflect ou repeat) ou um ladrilho de padrão repetido pelo plano, que
 ocupa o quadrado unitário do seu espaço: uma `W_GraphicsImage`, ou um
 gradiente visto pelo ladrilho (`gradientToTile`), que o dispositivo

@@ -14,6 +14,7 @@
  */
 #include "test.h"
 #include "documentP.h"
+#include "rasterdeviceP.h"
 #include "fontdata.h"
 #include "testfont.h"
 
@@ -50,22 +51,36 @@ static void testBareCFF(void)
 	CHECK(W_OpenFontData((const unsigned char *)"not a font at all", 17, 0) == NULL);
 }
 
+/* whether every point of the path, control points too, lies in [minX, maxX] x [minY, maxY] and the corners are reached */
+static int boundedBy(const SX_Path *path, double minX, double minY, double maxX, double maxY)
+{
+	double lo[2] = { 1e300, 1e300 }, hi[2] = { -1e300, -1e300 };
+
+	for (int i = 0; i < path->coordinateCount; i++) {
+		double v = path->coordinates[i];
+
+		lo[i % 2] = v < lo[i % 2] ? v : lo[i % 2];
+		hi[i % 2] = v > hi[i % 2] ? v : hi[i % 2];
+	}
+	return path->coordinateCount > 0 && lo[0] == minX && lo[1] == minY && hi[0] == maxX && hi[1] == maxY;
+}
+
 static void testOutlines(void)
 {
 	unsigned char data[512];
 	size_t size = buildFont(data);
 	W_DocFont *font = W_DocOpenFont(data, size, 0);
-	const W_Path *path;
+	const SX_Path *path;
 	double advance;
 
 	CHECK(font != NULL);
 	if (font == NULL)
 		return;
 	path = W_DocFontGlyph(font, 1, &advance);
-	CHECK(path != NULL && path->hasBounds);
+	CHECK(path != NULL);
 	CHECK(advance == 0.6);
 	if (path) {
-		CHECK(path->minX == 0 && path->minY == 0 && path->maxX == 0.5 && path->maxY == 0.7);
+		CHECK(boundedBy(path, 0, 0, 0.5, 0.7));
 		CHECK_INT(path->verbCount, 5);	/* move, three lines, close */
 	}
 	path = W_DocFontGlyph(font, 2, &advance);
@@ -75,7 +90,7 @@ static void testOutlines(void)
 	CHECK(advance == 0.6);
 	if (path) {
 		CHECK_INT(path->verbCount, 10);
-		CHECK(path->minX == 0 && path->minY == 0 && path->maxX == 0.5 && path->maxY == 0.9);
+		CHECK(boundedBy(path, 0, 0, 0.5, 0.9));
 	}
 	/* kept: the same outline the second time */
 	CHECK(W_DocFontGlyph(font, 3, &advance) == path);
@@ -429,7 +444,7 @@ static void testDrawnGlyph(void)
 	W_RasterDevice raster;
 	W_DocPaint black = W_DocSolidPaint(0, 0, 0);
 	/* 10 points a size, the baseline at y 15, y down */
-	W_Matrix glyphToPage = { 10, 0, 0, -10, 2, 15 };
+	SX_Matrix glyphToPage = { 10, 0, 0, -10, 2, 15 };
 	const unsigned char *p;
 
 	if (font == NULL || image == NULL) {

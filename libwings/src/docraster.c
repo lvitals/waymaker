@@ -44,7 +44,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "graphicsP.h"
+#include "rasterdeviceP.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -347,6 +347,84 @@ static RImage *imagePixels(W_GraphicsImage *image, double width, double height)
 
 
 /* ------------------------------------------------------------------ */
+/* The context's vocabulary (graphicsP.h) in libwings' (WPath.h)      */
+/* ------------------------------------------------------------------ */
+
+static W_Matrix wingsMatrix(SX_Matrix m)
+{
+	return (W_Matrix){ m.a, m.b, m.c, m.d, m.e, m.f };
+}
+
+/* m, a map to the page, taken on to the device's pixels */
+static W_Matrix toDeviceOf(const W_DocDevice *device, SX_Matrix m)
+{
+	return W_MatrixMultiply(wingsMatrix(device->pageToDevice), wingsMatrix(m));
+}
+
+static W_Color wingsColor(SX_Color c)
+{
+	return (W_Color){ c.r, c.g, c.b, c.a };
+}
+
+static W_FillRule wingsFillRule(SX_FillRule rule)
+{
+	return rule == SX_FillEvenOdd ? W_FillEvenOdd : W_FillNonZero;
+}
+
+/* the path said again to libwings: the same verbs, the same points */
+static void wingsPath(const SX_Path *path, W_Path *out)
+{
+	const double *p = path->coordinates;
+
+	W_InitPath(out);
+	for (int i = 0; i < path->verbCount; i++)
+		switch ((SX_PathVerb)path->verbs[i]) {
+		case SX_VerbMove:
+			W_PathMoveTo(out, p[0], p[1]);
+			p += 2;
+			break;
+		case SX_VerbLine:
+			W_PathLineTo(out, p[0], p[1]);
+			p += 2;
+			break;
+		case SX_VerbCubic:
+			W_PathCubicTo(out, p[0], p[1], p[2], p[3], p[4], p[5]);
+			p += 6;
+			break;
+		case SX_VerbClose:
+			W_PathClose(out);
+			break;
+		}
+}
+
+static void wingsGradient(const SX_Gradient *g, W_Gradient *out)
+{
+	memset(out, 0, sizeof(*out));
+	out->radial = g->radial;
+	out->x1 = g->x1, out->y1 = g->y1, out->x2 = g->x2, out->y2 = g->y2;
+	out->cx = g->cx, out->cy = g->cy, out->r = g->r, out->fx = g->fx, out->fy = g->fy;
+	out->spread = g->spread == SX_SpreadReflect ? W_SpreadReflect : g->spread == SX_SpreadRepeat ? W_SpreadRepeat
+												  : W_SpreadPad;
+	out->stopCount = g->stopCount < W_GRADIENT_STOPS_MAX ? g->stopCount : W_GRADIENT_STOPS_MAX;
+	for (int i = 0; i < out->stopCount; i++) {
+		out->stops[i].offset = g->stops[i].offset;
+		out->stops[i].color = wingsColor(g->stops[i].color);
+	}
+}
+
+static void wingsStroke(const SX_StrokeStyle *s, W_StrokeStyle *out)
+{
+	memset(out, 0, sizeof(*out));
+	out->width = s->width;
+	out->cap = s->cap == SX_CapRound ? W_CapRound : s->cap == SX_CapSquare ? W_CapSquare : W_CapButt;
+	out->join = s->join == SX_JoinRound ? W_JoinRound : s->join == SX_JoinBevel ? W_JoinBevel : W_JoinMiter;
+	out->miterLimit = s->miterLimit;
+	out->dash = s->dash;
+	out->dashCount = s->dashCount;
+	out->dashOffset = s->dashOffset;
+}
+
+/* ------------------------------------------------------------------ */
 /* Sources                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -363,7 +441,8 @@ typedef enum {
 typedef struct {
 	SourceKind kind;
 	W_Color color;
-	const W_Gradient *gradient;
+	const W_Gradient *gradient;	/* gradients: ownGradient */
+	W_Gradient ownGradient;		/* the paint's, in libwings' words */
 	const RImage *image;
 	W_Matrix deviceToSource;	/* device pixels to the gradient's space, the image's pixels or the tile's square */
 	W_Matrix tileToGradient;	/* a gradient tile: its square to the gradient's space */
@@ -464,7 +543,7 @@ static void sourceAt(const Source *source, int x, int y, float out[4])
 /* the source a paint gives; 0 when there is nothing to draw (a gradient or tile flattened to a line) */
 static int paintSource(const W_DocDevice *device, const W_DocPaint *paint, Source *source)
 {
-	W_Matrix toDevice = W_MatrixMultiply(device->pageToDevice, paint->paintToPage);
+	W_Matrix toDevice = toDeviceOf(device, paint->paintToPage);
 
 	memset(source, 0, sizeof(*source));
 	source->alpha = (float)paint->alpha;
@@ -472,12 +551,15 @@ static int paintSource(const W_DocDevice *device, const W_DocPaint *paint, Sourc
 	switch (paint->kind) {
 	case W_PaintSolid:
 		source->kind = SourceSolid;
-		source->color = paint->color;
+		source->color = wingsColor(paint->color);
 		return 1;
 	case W_PaintGradient:
+		if (paint->gradient == NULL)
+			return 0;
 		source->kind = SourceGradient;
-		source->gradient = paint->gradient;
-		return paint->gradient != NULL && paint->gradient->stopCount > 0
+		wingsGradient(paint->gradient, &source->ownGradient);
+		source->gradient = &source->ownGradient;
+		return source->gradient->stopCount > 0
 		    && W_MatrixInverse(toDevice, &source->deviceToSource);
 	case W_PaintPattern: {
 		const RImage *tile;
@@ -486,9 +568,10 @@ static int paintSource(const W_DocDevice *device, const W_DocPaint *paint, Sourc
 		if (paint->tile == NULL && paint->gradient != NULL) {
 			/* a gradient seen through the tile's square, each pixel's centre wrapped into it */
 			source->kind = SourceGradientTile;
-			source->gradient = paint->gradient;
-			return paint->gradient->stopCount > 0 && W_MatrixInverse(toDevice, &source->deviceToSource)
-			    && W_MatrixInverse(paint->gradientToTile, &source->tileToGradient);
+			wingsGradient(paint->gradient, &source->ownGradient);
+			source->gradient = &source->ownGradient;
+			return source->gradient->stopCount > 0 && W_MatrixInverse(toDevice, &source->deviceToSource)
+			    && W_MatrixInverse(wingsMatrix(paint->gradientToTile), &source->tileToGradient);
 		}
 		/* the tile fills the unit square of its space: its pixels at the size that square comes to */
 		if (paint->tile == NULL || !W_MatrixInverse(toDevice, &inverse))
@@ -627,37 +710,44 @@ static void fillFlat(W_RasterDevice *raster, const W_FlatPath *flat, W_FillRule 
 /* Operations                                                         */
 /* ------------------------------------------------------------------ */
 
-static void rasterFillPath(W_DocDevice *device, const W_Path *path, W_Matrix ctm, W_FillRule rule,
+static void rasterFillPath(W_DocDevice *device, const SX_Path *path, SX_Matrix ctm, SX_FillRule rule,
 			   const W_DocPaint *paint)
 {
 	W_RasterDevice *raster = (W_RasterDevice *)device;
 	W_FlatPath flat;
+	W_Path said;
 	Source source;
 
 	if (currentLayer(raster) == NULL || !paintSource(device, paint, &source))
 		return;
-	W_FlattenPath(path, W_MatrixMultiply(device->pageToDevice, ctm), FLATTEN_TOLERANCE, &flat);
-	fillFlat(raster, &flat, rule, &source);
+	wingsPath(path, &said);
+	W_FlattenPath(&said, toDeviceOf(device, ctm), FLATTEN_TOLERANCE, &flat);
+	W_FreePath(&said);
+	fillFlat(raster, &flat, wingsFillRule(rule), &source);
 	W_FreeFlatPath(&flat);
 }
 
-static void rasterStrokePath(W_DocDevice *device, const W_Path *path, W_Matrix ctm, const W_StrokeStyle *style,
+static void rasterStrokePath(W_DocDevice *device, const SX_Path *path, SX_Matrix ctm, const SX_StrokeStyle *style,
 			     const W_DocPaint *paint)
 {
 	W_RasterDevice *raster = (W_RasterDevice *)device;
-	W_Matrix toDevice = W_MatrixMultiply(device->pageToDevice, ctm);
+	W_Matrix toDevice = toDeviceOf(device, ctm);
 	double stretch = W_MatrixMaxStretch(toDevice), scale = W_MatrixScale(toDevice);
-	W_StrokeStyle pen = *style;
+	W_StrokeStyle pen;
 	W_FlatPath line, outline;
+	W_Path said;
 	Source source;
 
 	if (currentLayer(raster) == NULL || !(scale > 0) || !paintSource(device, paint, &source))
 		return;
+	wingsStroke(style, &pen);
 	if (pen.width <= 0)
 		pen.width = HAIRLINE_PIXELS / scale;
 	pen.pixelsPerUnit = stretch;
 	/* built in user space, within the tolerance once the most stretched way is taken to the device */
-	W_FlattenPath(path, W_IdentityMatrix, FLATTEN_TOLERANCE / stretch, &line);
+	wingsPath(path, &said);
+	W_FlattenPath(&said, W_IdentityMatrix, FLATTEN_TOLERANCE / stretch, &line);
+	W_FreePath(&said);
 	W_InitFlatPath(&outline);
 	W_StrokeFlatPath(&line, &pen, &outline);
 	W_TransformFlatPath(&outline, toDevice);
@@ -700,11 +790,11 @@ static void drawUpright(W_RasterDevice *raster, RImage *image, W_Matrix m, Sourc
 	RReleaseImage(scaled);
 }
 
-static void rasterDrawImage(W_DocDevice *device, W_GraphicsImage *drawn, W_Matrix placement, double alpha,
+static void rasterDrawImage(W_DocDevice *device, W_GraphicsImage *drawn, SX_Matrix placement, double alpha,
 			    W_BlendMode mode)
 {
 	W_RasterDevice *raster = (W_RasterDevice *)device;
-	W_Matrix toDevice = W_MatrixMultiply(device->pageToDevice, placement), inverse;
+	W_Matrix toDevice = toDeviceOf(device, placement), inverse;
 	Source source = { .alpha = (float)alpha, .blend = mode };
 	RImage *image;
 
@@ -732,8 +822,9 @@ static void rasterDrawImage(W_DocDevice *device, W_GraphicsImage *drawn, W_Matri
 	}
 }
 
-static void rasterPushClip(W_DocDevice *device, const W_Path *path, W_Matrix ctm, W_FillRule rule)
+static void rasterPushClip(W_DocDevice *device, const SX_Path *path, SX_Matrix ctm, SX_FillRule rule)
 {
+	W_Path said;
 	W_RasterDevice *raster = (W_RasterDevice *)device;
 	const W_ClipMask *outer = currentClip(raster);
 	W_ClipMask clip = { 0, 0, 0, 0, NULL };
@@ -757,12 +848,14 @@ static void rasterPushClip(W_DocDevice *device, const W_Path *path, W_Matrix ctm
 		raster->clipCapacity = capacity;
 		outer = currentClip(raster);
 	}
-	W_FlattenPath(path, W_MatrixMultiply(device->pageToDevice, ctm), FLATTEN_TOLERANCE, &flat);
+	wingsPath(path, &said);
+	W_FlattenPath(&said, toDeviceOf(device, ctm), FLATTEN_TOLERANCE, &flat);
+	W_FreePath(&said);
 	if (flat.failed) {
 		ranOut = 1;
 	} else if (W_FlatPathPixelBounds(&flat, &x0, &y0, &x1, &y1) && clipRectangle(raster, &x0, &y0, &x1, &y1)) {
 		/* the path's coverage over the pixels both it and the outer clip reach, times the outer clip */
-		if (!W_InitClipMask(&clip, x0, y0, x1, y1) || !W_ClipMaskAddPath(&clip, &flat, rule))
+		if (!W_InitClipMask(&clip, x0, y0, x1, y1) || !W_ClipMaskAddPath(&clip, &flat, wingsFillRule(rule)))
 			ranOut = 1;
 		else
 			W_ClipMaskIntersect(&clip, outer);
@@ -846,15 +939,15 @@ static void rasterEndGroup(W_DocDevice *device)
 	RReleaseImage(group.layer);
 }
 
-static void rasterFillGlyph(W_DocDevice *device, W_DocFont *font, unsigned glyph, W_Matrix glyphToPage,
+static void rasterFillGlyph(W_DocDevice *device, W_DocFont *font, unsigned glyph, SX_Matrix glyphToPage,
 			    const W_DocPaint *paint, const char *text)
 {
 	double advance;
-	const W_Path *outline = W_DocFontGlyph(font, glyph, &advance);
+	const SX_Path *outline = W_DocFontGlyph(font, glyph, &advance);
 
 	(void)text;		/* pixels keep no text */
 	if (outline)
-		rasterFillPath(device, outline, glyphToPage, W_FillNonZero, paint);
+		rasterFillPath(device, outline, glyphToPage, SX_FillNonZero, paint);
 }
 
 /* pixels keep no links */
@@ -873,7 +966,7 @@ void W_InitRasterDevice(W_RasterDevice *raster, RImage *target, double pixelsPer
 {
 	memset(raster, 0, sizeof(*raster));
 	raster->device.ops = &rasterOps;
-	raster->device.pageToDevice = (W_Matrix){ pixelsPerPoint, 0, 0, pixelsPerPoint, 0, 0 };
+	raster->device.pageToDevice = (SX_Matrix){ pixelsPerPoint, 0, 0, pixelsPerPoint, 0, 0 };
 	raster->target = target;
 	raster->page.x1 = target->width;
 	raster->page.y1 = target->height;
