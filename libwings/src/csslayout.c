@@ -4,15 +4,17 @@
  * The boxes (CSS Display 3, 2; CSS 2.1, 9.2): each element its style, by
  * the cascade, and by its display the box it generates: none, a block
  * container (block, flow-root, list-item, and for now the inner displays
- * not laid out yet: table, flex, grid), an inline box, an atomic inline
- * (inline-block and the other inline-level block containers), or none
- * but its children's (contents). A block container's children are all
- * block-level or all inline-level: inline content among blocks goes into
- * anonymous block boxes, and a block inside an inline box cuts it in two
- * (9.2.1.1), the parts taking the inline boxes open around it. Content
- * that is only collapsible white space makes no anonymous box. The
- * ::before and ::after of an element with a string content are inline
- * boxes (or blocks, by their display) of that text.
+ * not laid out yet: flex, grid), a table (its wrapper, the table box and
+ * the boxes inside, the missing ones made anonymous: 17.2.1), an inline
+ * box, an atomic inline (inline-block, inline-table and the other
+ * inline-level block containers), or none but its children's (contents).
+ * A block container's children are all block-level or all inline-level:
+ * inline content among blocks goes into anonymous block boxes, and a
+ * block inside an inline box cuts it in two (9.2.1.1), the parts taking
+ * the inline boxes open around it. Content that is only collapsible white
+ * space makes no anonymous box. The ::before and ::after of an element
+ * with a string content are inline boxes (or blocks, by their display)
+ * of that text.
  *
  * The block layout (CSS 2.1, 10.3.3, 10.4, 10.6.3, 10.7; Box Sizing 3):
  * widths and margins of blocks in normal flow, min and max widths,
@@ -83,6 +85,7 @@ static const char propertyNames[W_CSSP_Count][32] = {
 	"text-decoration-thickness", "text-underline-offset", "content", "float",
 	"position", "font-family", "font-weight", "font-style", "counter-reset", "counter-increment", "counter-set",
 	"list-style-type", "list-style-position", "top", "right", "bottom", "left", "z-index", "clear",
+	"border-collapse", "border-spacing", "table-layout", "caption-side", "empty-cells",
 };
 
 static int propertyIndex[W_CSSP_Count];
@@ -227,6 +230,7 @@ typedef enum {
 typedef struct {
 	DisplayKind kind;
 	int formattingRoot;		/* its inner display makes a new block formatting context */
+	int table;			/* W_CSSTable*: a table (W_CSSTableBox), or an internal table part */
 } Display;
 
 static int hasIdent(const W_CSSValueList *list, const char *ident)
@@ -243,8 +247,18 @@ static Display displayOf(const W_CSSStyle *style)
 	static const char *const roots[] = { "flow-root", "table", "flex", "grid", "ruby" };
 	/* the legacy single keywords of the inline-level ones (2.6) */
 	static const char *const inlineLevel[] = { "inline-block", "inline-table", "inline-flex", "inline-grid" };
+	/* the internal table displays (2.4), each a single keyword */
+	static const struct {
+		const char *name;
+		int part;
+	} parts[] = {
+		{ "table-row-group", W_CSSTableRowGroup }, { "table-header-group", W_CSSTableHeaderGroup },
+		{ "table-footer-group", W_CSSTableFooterGroup }, { "table-row", W_CSSTableRow },
+		{ "table-cell", W_CSSTableCell }, { "table-column-group", W_CSSTableColumnGroup },
+		{ "table-column", W_CSSTableColumn }, { "table-caption", W_CSSTableCaption },
+	};
 	const W_CSSValueList *v = W_CSSLayoutValue(style, W_CSSP_Display);
-	Display d = { DisplayBlock, 0 };
+	Display d = { DisplayBlock, 0, W_CSSTableNone };
 
 	if (hasIdent(v, "none"))
 		d.kind = DisplayNone;
@@ -259,9 +273,16 @@ static Display displayOf(const W_CSSStyle *style)
 				d.kind = DisplayAtomic, d.formattingRoot = 1;
 		if (d.kind != DisplayAtomic && hasIdent(v, "inline"))
 			d.kind = d.formattingRoot ? DisplayAtomic : DisplayInline;
-		/* the table parts other than the table itself are laid out as blocks until tables are */
 		if (d.kind == DisplayInline && hasIdent(v, "ruby"))
 			d.kind = DisplayInline, d.formattingRoot = 0;
+		if (hasIdent(v, "table") || hasIdent(v, "inline-table"))
+			d.table = W_CSSTableBox;
+		for (size_t i = 0; i < sizeof(parts) / sizeof(parts[0]); i++)
+			if (hasIdent(v, parts[i].name)) {
+				d.table = parts[i].part;
+				/* cells and captions are block containers of their own (17.4, 17.5) */
+				d.formattingRoot = parts[i].part == W_CSSTableCell || parts[i].part == W_CSSTableCaption;
+			}
 	}
 	return d;
 }
@@ -352,6 +373,10 @@ static void freeBox(W_CSSBox *box)
 		for (int i = 0; i < box->floatCount; i++)
 			freeBox(box->floats[i]);
 		wfree(box->floats);
+		if (box->tablePart == W_CSSTableBox) {
+			freeBox(box->table->columnBoxes);
+			W_CSSFreeTable(box->table);
+		}
 		wfree(box);
 		box = next;
 	}
@@ -591,15 +616,20 @@ typedef struct {
 	int haveInline;
 	W_CSSInlineBox *open[W_CSS_MAX_NESTING];	/* the inline boxes open, outermost first */
 	int depth;
+	struct TableBuilder *table;	/* an anonymous table open around internal table boxes among the children */
 } Builder;
 
 static void buildChildren(Builder *g, const W_DomNode *element, const W_CSSStyle *style, W_CSSInlineBox *owner);
 static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style, Display d);
+static W_CSSBox *buildTable(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText);
 static int rightToLeft(const W_CSSStyle *style);
 static int floatOf(const W_CSSStyle *style, const W_CSSStyle *container);
+static void closeTable(Builder *g);
 
 static W_CSSInlineBox *currentOwner(Builder *g)
 {
+	if (g->table)
+		closeTable(g);
 	if (!g->haveInline) {
 		startInline(g->l, &g->inl, g->container->style);
 		g->haveInline = 1;
@@ -611,8 +641,11 @@ static W_CSSInlineBox *currentOwner(Builder *g)
 static void addBlockChild(Builder *g, W_CSSBox *child)
 {
 	W_CSSInlineBox *again[W_CSS_MAX_NESTING];
-	int depth = g->depth;
+	int depth;
 
+	if (g->table)
+		closeTable(g);
+	depth = g->depth;
 	if (g->haveInline) {
 		W_CSSInline *in;
 
@@ -817,8 +850,13 @@ static void buildPositioned(Builder *g, const W_DomNode *node, const W_CSSStyle 
 	index = l->positionedCount++;
 	l->positioned[index] = NULL;
 	d.kind = DisplayBlock;
+	/* blockified (CSS 2.1, 9.7): an internal table box becomes a block, a table stays one */
+	if (d.table != W_CSSTableBox)
+		d.table = W_CSSTableNone;
 	d.formattingRoot = 1;
-	if (pseudoText) {
+	if (d.table == W_CSSTableBox)
+		box = buildTable(l, node, style, pseudoText);
+	else if (pseudoText) {
 		InlineBuilder b;
 
 		box = newBox(l, node, style);
@@ -847,8 +885,12 @@ static void buildFloat(Builder *g, const W_DomNode *node, const W_CSSStyle *styl
 	W_CSSBox *box;
 
 	d.kind = DisplayBlock;
+	if (d.table != W_CSSTableBox)
+		d.table = W_CSSTableNone;
 	d.formattingRoot = 1;
-	if (pseudoText) {
+	if (d.table == W_CSSTableBox)
+		box = buildTable(l, node, style, pseudoText);
+	else if (pseudoText) {
 		InlineBuilder b;
 
 		box = newBox(l, node, style);
@@ -861,6 +903,17 @@ static void buildFloat(Builder *g, const W_DomNode *node, const W_CSSStyle *styl
 	box->floating = side;
 	anchorOutOfFlow(g, box, &g->container->floats, &g->container->floatCount);
 }
+
+/* an internal table box in the flow (not floated nor positioned: those are blocks) */
+static int internalTablePart(const W_CSSStyle *style, Display d, const W_CSSStyle *container)
+{
+	int position = positionOf(style);
+
+	return d.table != W_CSSTableNone && d.table != W_CSSTableBox && position != W_CSSPositionAbsolute
+	    && position != W_CSSPositionFixed && floatOf(style, container) == W_CSSFloatNone;
+}
+
+static void tableInFlow(Builder *g, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText);
 
 static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText,
 			 W_CSSInlineBox *owner)
@@ -876,6 +929,13 @@ static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *st
 			buildChildren(g, node, style, owner);
 		return;
 	}
+	/* internal table boxes among other boxes: an anonymous table around them (CSS 2.1, 17.2.1, 3) */
+	if (internalTablePart(style, d, g->container->style)) {
+		tableInFlow(g, node, style, pseudoText);
+		return;
+	}
+	if (g->table)
+		closeTable(g);
 	if (positionOf(style) == W_CSSPositionAbsolute || positionOf(style) == W_CSSPositionFixed) {
 		buildPositioned(g, node, style, pseudoText, d);
 		return;
@@ -891,7 +951,9 @@ static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *st
 	{
 		W_CSSBox *child;
 
-		if (pseudoText) {
+		if (d.table == W_CSSTableBox)
+			child = buildTable(g->l, node, style, pseudoText);
+		else if (pseudoText) {
 			child = newBox(g->l, node, style);
 			child->formattingRoot = establishesContext(style, d);
 			{
@@ -987,29 +1049,81 @@ static void flattenText(Builder *g, const W_DomNode *element, const W_CSSStyle *
 	}
 }
 
+/* a text of document white space only (Infra: space, tab, line feed, form feed, carriage return) */
+static int isWhiteSpaceText(const W_DomNode *n)
+{
+	for (size_t i = 0; i < n->length; i++)
+		if (n->data[i] != ' ' && n->data[i] != '\t' && n->data[i] != '\n' && n->data[i] != '\f' && n->data[i] != '\r')
+			return 0;
+	return 1;
+}
+
+static void addTextNode(Builder *g, const W_DomNode *n, const W_CSSStyle *style)
+{
+	currentOwner(g);
+	addText(&g->inl, n->data, n->length, style, g->depth > 0 ? g->open[g->depth - 1] : g->inl.root);
+}
+
 static void buildChildren(Builder *g, const W_DomNode *element, const W_CSSStyle *style, W_CSSInlineBox *owner)
 {
-	const W_DomNode *n;
+	const W_DomNode *n, *pending = NULL;
 
 	if (!rendersChildren(element))
 		return;
 	buildPseudo(g, element, style, W_CSSPseudoBefore, owner);
 	for (n = element->first; n; n = n->next) {
 		if (n->type == W_DomText) {
-			currentOwner(g);
-			addText(&g->inl, n->data, n->length, style, g->depth > 0 ? g->open[g->depth - 1] : g->inl.root);
-		} else if (n->type == W_DomElement && g->l->depth >= MAX_BOX_DEPTH)
+			/* white space after an internal table box: gone if another follows (17.2.1, 1), else kept */
+			if (g->table && isWhiteSpaceText(n)) {
+				if (pending == NULL)
+					pending = n;
+				continue;
+			}
+			if (pending)
+				addTextNode(g, pending, style), pending = NULL;
+			addTextNode(g, n, style);
+		} else if (n->type == W_DomElement && g->l->depth >= MAX_BOX_DEPTH) {
+			if (pending)
+				addTextNode(g, pending, style), pending = NULL;
 			flattenText(g, n, style);
-		else if (n->type == W_DomElement) {
+		} else if (n->type == W_DomElement) {
 			W_CSSStyle *childStyle;
+			Display d;
 
 			g->l->depth++;
 			childStyle = styleFor(g->l, n, style, W_CSSNoPseudoElement);
+			d = displayOf(childStyle);
+			if (pending && d.kind != DisplayNone) {
+				if (!internalTablePart(childStyle, d, g->container->style))
+					addTextNode(g, pending, style);
+				pending = NULL;
+			}
 			buildElement(g, n, childStyle, NULL, owner);
 			g->l->depth--;
 		}
 	}
 	buildPseudo(g, element, style, W_CSSPseudoAfter, owner);
+	if (g->table)
+		closeTable(g);
+}
+
+/* the inline content of a block container being built: its own, or an anonymous block's after its blocks */
+static void finishContent(Builder *g)
+{
+	if (g->table)
+		closeTable(g);
+	if (g->haveInline) {
+		W_CSSInline *in = finishInline(&g->inl, 0);
+
+		g->haveInline = 0;
+		if (in && g->container->first) {
+			W_CSSBox *anonymous = newBox(g->l, NULL, g->container->style);
+
+			anonymous->inlines = in;
+			appendBox(g->container, anonymous);
+		} else
+			g->container->inlines = in;
+	}
 }
 
 /* a block container and everything in it */
@@ -1017,6 +1131,8 @@ static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSSt
 {
 	Builder g;
 
+	if (d.table == W_CSSTableBox)
+		return buildTable(l, node, style, NULL);
 	memset(&g, 0, sizeof(g));
 	g.l = l;
 	g.container = newBox(l, node, style);
@@ -1042,18 +1158,401 @@ static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSSt
 		buildChildren(&g, node, style, NULL);
 		l->containingBlock = containing;
 	}
-	if (g.haveInline) {
-		W_CSSInline *in = finishInline(&g.inl, 0);
-
-		if (in && g.container->first) {
-			W_CSSBox *anonymous = newBox(l, NULL, style);
-
-			anonymous->inlines = in;
-			appendBox(g.container, anonymous);
-		} else
-			g.container->inlines = in;
-	}
+	finishContent(&g);
 	return g.container;
+}
+
+/* ------------------------------------------------------------------ */
+/* Tables: the box tree                                               */
+/* ------------------------------------------------------------------ */
+
+/*
+ * A table (CSS 2.1, 17.2.1, 17.4; Tables 3, 3.9): a wrapper box holding
+ * the table box and its captions; in the table box its row groups, rows
+ * and cells; its columns and column groups aside, in a box of their own.
+ * What is missing is made anonymous: a row group around rows directly in
+ * the table, a row around cells outside one, a cell around any other
+ * content in a row (or in a row group or table, a row around it too),
+ * and a table around internal table boxes among other boxes. White space
+ * between table boxes makes no cell.
+ */
+
+/* where the children of a table being built go */
+enum { InTable, InRowGroup, InRow };
+
+typedef struct TableBuilder {
+	W_CSSLayout *l;
+	W_CSSBox *wrapper, *table, *columns;
+	W_CSSBox *group;		/* the anonymous row group open, NULL none */
+	W_CSSBox *row;			/* the anonymous row open, NULL none */
+	Builder cell;			/* the anonymous cell open, when cell.container */
+	int inlineLevel;		/* an anonymous table in an inline box: an inline-table */
+} TableBuilder;
+
+static W_CSSBox *newTablePart(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style, int part,
+			      W_CSSBox *parent)
+{
+	W_CSSBox *box = newBox(l, node, style);
+
+	box->tablePart = part;
+	appendBox(parent, box);
+	return box;
+}
+
+static void closeCell(TableBuilder *t)
+{
+	if (t->cell.container) {
+		finishContent(&t->cell);
+		t->cell.container = NULL;
+	}
+}
+
+static void closeRow(TableBuilder *t)
+{
+	closeCell(t);
+	t->row = NULL;
+}
+
+static void closeGroup(TableBuilder *t)
+{
+	closeRow(t);
+	t->group = NULL;
+}
+
+static W_CSSBox *anonymousGroup(TableBuilder *t)
+{
+	if (t->group == NULL)
+		t->group = newTablePart(t->l, NULL, t->table->style, W_CSSTableRowGroup, t->table);
+	return t->group;
+}
+
+static W_CSSBox *anonymousRow(TableBuilder *t, W_CSSBox *group)
+{
+	if (t->row == NULL)
+		t->row = newTablePart(t->l, NULL, group->style, W_CSSTableRow, group);
+	return t->row;
+}
+
+/* the anonymous cell content of a container at a level goes into, with the row and row group it needs */
+static Builder *contentCell(TableBuilder *t, int level, W_CSSBox *container)
+{
+	W_CSSBox *row = container;
+
+	if (level == InTable)
+		row = anonymousRow(t, anonymousGroup(t));
+	else if (level == InRowGroup)
+		row = anonymousRow(t, container);
+	if (t->cell.container == NULL) {
+		memset(&t->cell, 0, sizeof(t->cell));
+		t->cell.l = t->l;
+		t->cell.container = newTablePart(t->l, NULL, row->style, W_CSSTableCell, row);
+		t->cell.container->formattingRoot = 1;
+	}
+	return &t->cell;
+}
+
+/* a cell or a caption: a block container of its own (of the text of a pseudo-element, when given) */
+static W_CSSBox *tableBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style, const char *text, int part,
+			    W_CSSBox *parent)
+{
+	W_CSSBox *box;
+
+	if (text) {
+		InlineBuilder b;
+
+		box = newBox(l, node, style);
+		startInline(l, &b, style);
+		addText(&b, text, strlen(text), style, b.root);
+		box->inlines = finishInline(&b, 0);
+	} else
+		box = buildBlock(l, node, style, (Display) { DisplayBlock, 1, W_CSSTableNone });
+	box->tablePart = part;
+	box->formattingRoot = 1;
+	appendBox(parent, box);
+	return box;
+}
+
+/* a column group and the columns in it, or a column: aside, they hold no content */
+static void buildColumns(TableBuilder *t, const W_DomNode *node, const W_CSSStyle *style, int part)
+{
+	W_CSSBox *box = newTablePart(t->l, node, style, part, t->columns);
+
+	if (part != W_CSSTableColumnGroup || node == NULL)
+		return;
+	for (const W_DomNode *n = node->first; n; n = n->next) {
+		W_CSSStyle *child;
+
+		if (n->type != W_DomElement)
+			continue;
+		child = styleFor(t->l, n, style, W_CSSNoPseudoElement);
+		if (displayOf(child).table == W_CSSTableColumn)
+			newTablePart(t->l, n, child, W_CSSTableColumn, box);
+	}
+}
+
+static void tableChildren(TableBuilder *t, int level, W_CSSBox *container, const W_DomNode *element,
+			  const W_CSSStyle *style);
+
+/* a child of a table, row group or row (container, at level): an element, or a pseudo-element of its text */
+static void tableChild(TableBuilder *t, int level, W_CSSBox *container, const W_DomNode *node, const W_CSSStyle *style,
+		       const char *text)
+{
+	W_CSSLayout *l = t->l;
+	Display d = displayOf(style);
+	int part = internalTablePart(style, d, container->style) ? d.table : W_CSSTableNone;
+
+	if (d.kind == DisplayNone)
+		return;
+	if (d.kind == DisplayContents && text == NULL) {
+		tableChildren(t, level, container, node, style);
+		return;
+	}
+	switch (part) {
+	case W_CSSTableCaption:
+		if (level != InTable)
+			break;
+		closeGroup(t);
+		tableBlock(l, node, style, text, W_CSSTableCaption, t->wrapper);
+		return;
+	case W_CSSTableColumnGroup:
+	case W_CSSTableColumn:
+		if (level != InTable)
+			break;
+		closeGroup(t);
+		buildColumns(t, node, style, part);
+		return;
+	case W_CSSTableRowGroup:
+	case W_CSSTableHeaderGroup:
+	case W_CSSTableFooterGroup:
+		if (level != InTable)
+			break;
+		closeGroup(t);
+		{
+			W_CSSBox *group = newTablePart(l, node, style, part, t->table);
+
+			if (text) {
+				Builder *g = contentCell(t, InRowGroup, group);
+
+				currentOwner(g);
+				addText(&g->inl, text, strlen(text), style, g->inl.root);
+			} else
+				tableChildren(t, InRowGroup, group, node, style);
+		}
+		closeRow(t);
+		return;
+	case W_CSSTableRow:
+		if (level == InRow)
+			break;
+		{
+			W_CSSBox *group = level == InTable ? anonymousGroup(t) : container, *row;
+
+			closeRow(t);
+			row = newTablePart(l, node, style, W_CSSTableRow, group);
+			if (text) {
+				Builder *g = contentCell(t, InRow, row);
+
+				currentOwner(g);
+				addText(&g->inl, text, strlen(text), style, g->inl.root);
+			} else
+				tableChildren(t, InRow, row, node, style);
+			closeCell(t);
+		}
+		return;
+	case W_CSSTableCell:
+		{
+			W_CSSBox *row = container;
+
+			if (level == InTable)
+				row = anonymousRow(t, anonymousGroup(t));
+			else if (level == InRowGroup)
+				row = anonymousRow(t, container);
+			closeCell(t);
+			tableBlock(l, node, style, text, W_CSSTableCell, row);
+		}
+		return;
+	default:
+		break;
+	}
+	/* anything else: content of an anonymous cell (17.2.1, 2) */
+	buildElement(contentCell(t, level, container), node, style, text, NULL);
+}
+
+static void tablePseudo(TableBuilder *t, int level, W_CSSBox *container, const W_DomNode *element,
+			const W_CSSStyle *style, W_CSSPseudoElement which)
+{
+	const char *text = W_CSSGeneratedText(t->l, element, which);
+
+	if (text)
+		tableChild(t, level, container, element, styleFor(t->l, element, style, which), text);
+}
+
+static void tableChildren(TableBuilder *t, int level, W_CSSBox *container, const W_DomNode *element,
+			  const W_CSSStyle *style)
+{
+	W_CSSLayout *l = t->l;
+
+	if (!rendersChildren(element))
+		return;
+	tablePseudo(t, level, container, element, style, W_CSSPseudoBefore);
+	for (const W_DomNode *n = element->first; n; n = n->next) {
+		if (n->type == W_DomText) {
+			/* white space among table boxes makes no cell (17.2.1, 1); in a cell's content it is text */
+			if (isWhiteSpaceText(n) && t->cell.container == NULL)
+				continue;
+			addTextNode(contentCell(t, level, container), n, style);
+		} else if (n->type == W_DomElement && l->depth >= MAX_BOX_DEPTH)
+			flattenText(contentCell(t, level, container), n, style);
+		else if (n->type == W_DomElement) {
+			l->depth++;
+			tableChild(t, level, container, n, styleFor(l, n, style, W_CSSNoPseudoElement), NULL);
+			l->depth--;
+		}
+	}
+	tablePseudo(t, level, container, element, style, W_CSSPseudoAfter);
+}
+
+static void startTable(TableBuilder *t, W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style)
+{
+	memset(t, 0, sizeof(*t));
+	t->l = l;
+	t->wrapper = newBox(l, node, style);
+	t->wrapper->tablePart = W_CSSTableWrapper;
+	t->wrapper->formattingRoot = 1;
+	t->table = newTablePart(l, node, style, W_CSSTableBox, t->wrapper);
+	t->table->formattingRoot = 1;
+	/* the wrapper is what is positioned and stacks (17.4) */
+	t->table->position = W_CSSPositionStatic;
+	t->table->hasZIndex = 0;
+	t->columns = newBox(l, NULL, style);
+}
+
+/* the children of a box, in order, into items (count of them) */
+static W_CSSBox **childrenOf(const W_CSSBox *box, int *count)
+{
+	W_CSSBox **items = NULL;
+
+	*count = 0;
+	for (W_CSSBox *c = box->first; c; c = c->next) {
+		items = grow(items, *count, sizeof(W_CSSBox *));
+		items[(*count)++] = c;
+	}
+	return items;
+}
+
+static void relink(W_CSSBox *box, W_CSSBox **items, int count)
+{
+	box->first = box->last = NULL;
+	for (int i = 0; i < count; i++) {
+		items[i]->next = NULL;
+		appendBox(box, items[i]);
+	}
+}
+
+static int captionBelow(const W_CSSBox *caption)
+{
+	const char *side = W_CSSLayoutIdent(caption->style, W_CSSP_CaptionSide);
+
+	return side && (strcasecmp(side, "bottom") == 0 || strcasecmp(side, "block-end") == 0);
+}
+
+/*
+ * The table built: the captions above the table box and below it by
+ * caption-side (17.4), the first header group first and the first footer
+ * group last (17.2), the grid formed (csstable.c)
+ */
+static W_CSSBox *finishTable(TableBuilder *t)
+{
+	W_CSSBox **items, **ordered;
+	int count, n = 0, header = -1, footer = -1;
+
+	closeGroup(t);
+	items = childrenOf(t->wrapper, &count);
+	ordered = wmalloc(sizeof(W_CSSBox *) * (count + 1));
+	for (int pass = 0; pass < 3; pass++)
+		for (int i = 0; i < count; i++) {
+			int caption = items[i]->tablePart == W_CSSTableCaption;
+
+			if ((pass == 0 && caption && !captionBelow(items[i])) || (pass == 1 && !caption)
+			    || (pass == 2 && caption && captionBelow(items[i])))
+				ordered[n++] = items[i];
+		}
+	relink(t->wrapper, ordered, n);
+	wfree(items);
+	wfree(ordered);
+	items = childrenOf(t->table, &count);
+	ordered = wmalloc(sizeof(W_CSSBox *) * (count + 1));
+	for (int i = 0; i < count; i++) {
+		if (header < 0 && items[i]->tablePart == W_CSSTableHeaderGroup)
+			header = i;
+		if (footer < 0 && items[i]->tablePart == W_CSSTableFooterGroup)
+			footer = i;
+	}
+	n = 0;
+	if (header >= 0)
+		ordered[n++] = items[header];
+	for (int i = 0; i < count; i++)
+		if (i != header && i != footer)
+			ordered[n++] = items[i];
+	if (footer >= 0)
+		ordered[n++] = items[footer];
+	relink(t->table, ordered, n);
+	wfree(items);
+	wfree(ordered);
+	W_CSSFormTable(t->l, t->table, t->columns);
+	return t->wrapper;
+}
+
+static W_CSSBox *buildTable(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText)
+{
+	TableBuilder t;
+	W_CSSBox *containing = l->containingBlock;
+
+	startTable(&t, l, node, style);
+	/* a positioned table is the containing block of the absolutely positioned ones in it (10.1) */
+	if (t.wrapper->position != W_CSSPositionStatic)
+		l->containingBlock = t.wrapper;
+	if (pseudoText) {
+		if (*pseudoText) {
+			Builder *g = contentCell(&t, InTable, t.table);
+
+			currentOwner(g);
+			addText(&g->inl, pseudoText, strlen(pseudoText), style, g->inl.root);
+		}
+	} else if (node)
+		tableChildren(&t, InTable, t.table, node, style);
+	l->containingBlock = containing;
+	return finishTable(&t);
+}
+
+/* internal table boxes among other boxes: into the anonymous table open around them, opened if none is */
+static void tableInFlow(Builder *g, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText)
+{
+	if (g->table == NULL) {
+		/* its style inherits from what it is in: the inline box open, or the block container */
+		const W_CSSStyle *parent = g->depth > 0 ? g->open[g->depth - 1]->style : g->container->style;
+
+		g->table = wmalloc(sizeof(TableBuilder));
+		startTable(g->table, g->l, NULL, parent);
+		/* in an inline box, an inline-table (17.2.1, 3) */
+		g->table->inlineLevel = g->depth > 0;
+	}
+	tableChild(g->table, InTable, g->table->table, node, style, pseudoText);
+}
+
+static void closeTable(Builder *g)
+{
+	TableBuilder *t = g->table;
+	int inlineLevel = t->inlineLevel;
+	W_CSSBox *wrapper;
+
+	g->table = NULL;
+	wrapper = finishTable(t);
+	wfree(t);
+	if (inlineLevel) {
+		wrapper->atomic = 1;
+		addAtomic(&g->inl, wrapper, currentOwner(g));
+	} else
+		addBlockChild(g, wrapper);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1089,7 +1588,7 @@ static double clampSize(double size, double min, double max, int hasMax)
 }
 
 /* the box's margins, borders and paddings; percentages of the containing block's width (8.3, 8.4) */
-static void boxEdges(W_CSSBox *box, double containingWidth)
+void W_CSSBoxEdges(W_CSSBox *box, double containingWidth)
 {
 	static const W_CSSLayoutProperty margins[4] = { W_CSSP_MarginTop, W_CSSP_MarginRight, W_CSSP_MarginBottom,
 		W_CSSP_MarginLeft };
@@ -1110,6 +1609,39 @@ static void boxEdges(W_CSSBox *box, double containingWidth)
 		box->border[i] = W_CSSLayoutLength(box->style, widths[i], 0, NULL);
 		if (box->padding[i] < 0)
 			box->padding[i] = 0;
+	}
+	/* in a table (CSS 2.1, 17.4, 17.5, 17.6) */
+	switch (box->tablePart) {
+	case W_CSSTableWrapper:
+		/* the margins are the wrapper's, the rest the table box's */
+		memset(box->border, 0, sizeof(box->border));
+		memset(box->padding, 0, sizeof(box->padding));
+		break;
+	case W_CSSTableBox:
+		memset(box->margin, 0, sizeof(box->margin));
+		if (box->table->collapse) {
+			memcpy(box->border, box->table->border, sizeof(box->border));
+			memset(box->padding, 0, sizeof(box->padding));
+		}
+		break;
+	case W_CSSTableCell:
+		memset(box->margin, 0, sizeof(box->margin));
+		if (box->table && box->table->collapse)
+			memcpy(box->border, box->table->cells[box->tableIndex].border, sizeof(box->border));
+		break;
+	case W_CSSTableRowGroup:
+	case W_CSSTableHeaderGroup:
+	case W_CSSTableFooterGroup:
+	case W_CSSTableRow:
+	case W_CSSTableColumnGroup:
+	case W_CSSTableColumn:
+		/* none applies; their borders, collapsing, are the cells' */
+		memset(box->margin, 0, sizeof(box->margin));
+		memset(box->border, 0, sizeof(box->border));
+		memset(box->padding, 0, sizeof(box->padding));
+		break;
+	default:
+		break;
 	}
 }
 
@@ -1135,7 +1667,8 @@ static double contentSize(const W_CSSBox *box, W_CSSLayoutProperty property, dou
 	int a;
 	double v;
 
-	if (box->node == NULL) {
+	/* the wrapper of a table: its height is the table box's */
+	if (box->node == NULL || (box->tablePart == W_CSSTableWrapper && !horizontal)) {
 		if (isAutoOut)
 			*isAutoOut = 1;
 		if (hasValue)
@@ -1143,6 +1676,9 @@ static double contentSize(const W_CSSBox *box, W_CSSLayoutProperty property, dou
 		return 0;
 	}
 	v = W_CSSLayoutLength(box->style, property, basis, &a);
+	/* ... its width the table box's border box */
+	if (box->tablePart == W_CSSTableWrapper && !a && !borderBoxSizing(box))
+		v += box->table->edgesWidth;
 	if (isAutoOut)
 		*isAutoOut = a;
 	if (hasValue)
@@ -1166,15 +1702,25 @@ static int rightToLeft(const W_CSSStyle *style)
 }
 
 /* the used width and horizontal margins of a block in normal flow (10.3.3), with min and max (10.4) */
-static void blockWidth(W_CSSBox *box, double cbWidth)
+static void blockWidth(W_CSSLayout *l, W_CSSBox *box, double cbWidth)
 {
 	double minWidth, maxWidth, width;
 	int autoWidth, hasMax;
 
-	boxEdges(box, cbWidth);
-	width = contentSize(box, W_CSSP_Width, cbWidth, 1, &autoWidth, NULL);
-	maxWidth = contentSize(box, W_CSSP_MaxWidth, cbWidth, 1, NULL, &hasMax);
-	minWidth = contentSize(box, W_CSSP_MinWidth, cbWidth, 1, NULL, NULL);
+	W_CSSBoxEdges(box, cbWidth);
+	if (box->tablePart == W_CSSTableWrapper) {
+		/* as wide as its table box (17.4), whose width min and max already bound */
+		double left = isAuto(box, W_CSSP_MarginLeft) ? 0 : box->margin[W_CSSLeft];
+		double right = isAuto(box, W_CSSP_MarginRight) ? 0 : box->margin[W_CSSRight];
+
+		width = W_CSSTableWidth(l, box->table, cbWidth, cbWidth - left - right);
+		autoWidth = hasMax = 0;
+		maxWidth = minWidth = 0;
+	} else {
+		width = contentSize(box, W_CSSP_Width, cbWidth, 1, &autoWidth, NULL);
+		maxWidth = contentSize(box, W_CSSP_MaxWidth, cbWidth, 1, NULL, &hasMax);
+		minWidth = contentSize(box, W_CSSP_MinWidth, cbWidth, 1, NULL, NULL);
+	}
 	for (int pass = 0; pass < 3; pass++) {
 		int autoLeft = isAuto(box, W_CSSP_MarginLeft) && box->node, autoRight = isAuto(box, W_CSSP_MarginRight)
 		    && box->node;
@@ -1252,6 +1798,9 @@ static double definiteHeight(const W_CSSBox *box, double cbHeight)
 	int autoHeight;
 	const W_CSSValue *v;
 
+	/* a table wrapper: the table box resolves its percentages against what the wrapper is in */
+	if (box->tablePart == W_CSSTableWrapper)
+		return cbHeight;
 	if (box->node == NULL)
 		return -1;
 	v = onlyValue(W_CSSLayoutValue(box->style, W_CSSP_Height));
@@ -1270,6 +1819,14 @@ static int isRoot(const W_CSSBox *box, const W_CSSLayout *l)
  * content box offset is; 0 when it has none */
 static int firstBaseline(const W_CSSBox *box, double offset, double *baseline)
 {
+	/* a table box: its first row's (17.5.4); a cell's content moved by its vertical-align */
+	if (box->tablePart == W_CSSTableBox) {
+		if (box->table->baseline < 0)
+			return 0;
+		*baseline = offset + box->table->baseline;
+		return 1;
+	}
+	offset += box->shift;
 	if (box->inlines && box->inlines->lineCount > 0) {
 		*baseline = offset + box->inlines->lines[0].top + box->inlines->lines[0].baseline;
 		return 1;
@@ -1277,6 +1834,26 @@ static int firstBaseline(const W_CSSBox *box, double offset, double *baseline)
 	for (const W_CSSBox *child = box->first; child; child = child->next)
 		if (firstBaseline(child, offset + child->y + child->border[W_CSSTop] + child->padding[W_CSSTop], baseline))
 			return 1;
+	return 0;
+}
+
+int W_CSSFirstBaseline(const W_CSSBox *box, double *baseline)
+{
+	return firstBaseline(box, 0, baseline);
+}
+
+int W_CSSCellAlignment(const W_CSSStyle *style)
+{
+	/* vertical-align (Inline 3, 4.2): top and bottom are baseline-shift's, middle alignment-baseline's; any other
+	 * aligns a cell on its row's baseline (CSS 2.1, 17.5.4) */
+	const char *shift = W_CSSLayoutIdent(style, W_CSSP_BaselineShift);
+
+	if (shift && strcasecmp(shift, "top") == 0)
+		return 1;
+	if (identIs(style, W_CSSP_AlignmentBaseline, "middle"))
+		return 2;
+	if (shift && strcasecmp(shift, "bottom") == 0)
+		return 3;
 	return 0;
 }
 
@@ -1508,11 +2085,11 @@ static double floatClearance(W_CSSLayout *l, W_CSSBox *box, double natural, doub
 		return top;
 	for (;;) {
 		if (!W_CSSFloatBand(l, top, 0, parentX, parentX + cbWidth, &left, &right)) {
-			blockWidth(box, cbWidth);
+			blockWidth(l, box, cbWidth);
 			box->x = box->margin[W_CSSLeft];
 			break;
 		}
-		blockWidth(box, fmax(0, right - left));
+		blockWidth(l, box, fmax(0, right - left));
 		box->x = left - parentX + box->margin[W_CSSLeft];
 		if (marginBoxWidth(box) <= right - left + cbWidth * DBL_EPSILON || (below = W_CSSFloatNextBottom(l, top)) < 0)
 			break;
@@ -1620,6 +2197,29 @@ static double layoutContent(W_CSSLayout *l, W_CSSBox *box, double cbHeight, Stru
 	return cursor;
 }
 
+double W_CSSLayoutContentHeight(W_CSSLayout *l, W_CSSBox *box, double cbHeight)
+{
+	Strut inner;
+	double resolved, content;
+
+	memset(&inner, 0, sizeof(inner));
+	content = layoutContent(l, box, cbHeight, &inner, &resolved);
+	return content + strutValue(&inner);
+}
+
+/* the table box in its wrapper, after the captions above it: no margins, laid out by csstable.c */
+static void layoutTableBox(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cbHeight, double cursor,
+			   Strut *strut, double *resolvedAbove)
+{
+	W_CSSBoxEdges(box, cbWidth);
+	placeBox(box, cursor, strut, resolvedAbove);
+	box->x = 0;
+	box->bfcX = (box->parent ? box->parent->bfcX : 0) + box->border[W_CSSLeft] + box->padding[W_CSSLeft];
+	box->bfcY = (box->parent ? box->parent->bfcY : 0) + box->y + box->border[W_CSSTop] + box->padding[W_CSSTop];
+	W_CSSLayoutTable(l, box, cbWidth, cbHeight);
+	memset(strut, 0, sizeof(*strut));
+}
+
 /*
  * A block-level box in normal flow: its width, its children, its height.
  * cursor is where in the parent's content box the margins in *strut
@@ -1636,14 +2236,18 @@ static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cb
 	double content, contentResolved;
 	Strut inner;
 
-	blockWidth(box, cbWidth);
+	if (box->tablePart == W_CSSTableBox) {
+		layoutTableBox(l, box, cbWidth, cbHeight, cursor, strut, resolvedAbove);
+		return;
+	}
+	blockWidth(l, box, cbWidth);
 	box->x = box->margin[W_CSSLeft];
 	strutAdd(strut, box->margin[W_CSSTop]);
 	/* where its border box would go: the floats may push it lower */
 	double parentX = box->parent ? box->parent->bfcX : 0, parentY = box->parent ? box->parent->bfcY : 0;
 	double natural = parentY + cursor + strutValue(strut), top = floatClearance(l, box, natural, parentX, cbWidth);
 	W_CSSLayoutLength(box->style, W_CSSP_Height, 0, &autoHeight);
-	if (box->node == NULL)
+	if (box->node == NULL || box->tablePart == W_CSSTableWrapper)
 		autoHeight = 1;
 	topSeparated = box->border[W_CSSTop] > 0 || box->padding[W_CSSTop] > 0 || box->formattingRoot || isRoot(box, l)
 	    || top > natural;
@@ -1728,12 +2332,21 @@ void W_CSSIntrinsicWidths(W_CSSLayout *l, W_CSSBox *box, double *min, double *ma
 	double edges, width;
 	int autoWidth;
 
-	boxEdges(box, 0);
+	W_CSSBoxEdges(box, 0);
 	edgesWidth(box, &edges);
 	edges += (isAuto(box, W_CSSP_MarginLeft) ? 0 : box->margin[W_CSSLeft])
 	    + (isAuto(box, W_CSSP_MarginRight) ? 0 : box->margin[W_CSSRight]);
+	/* a table: its table box's (and its captions') */
+	if (box->tablePart == W_CSSTableWrapper) {
+		W_CSSTableIntrinsicWidths(l, box->table, min, max);
+		*min += edges;
+		*max += edges;
+		return;
+	}
 	width = contentSize(box, W_CSSP_Width, 0, 1, &autoWidth, NULL);
-	if (!autoWidth && onlyValue(W_CSSLayoutValue(box->style, W_CSSP_Width))->type == W_CSSDimension) {
+	/* a cell's width is what it asks, its content still its minimum (csstable.c) */
+	if (!autoWidth && box->tablePart != W_CSSTableCell
+	    && onlyValue(W_CSSLayoutValue(box->style, W_CSSP_Width))->type == W_CSSDimension) {
 		*min = *max = width + edges;
 		return;
 	}
@@ -1777,7 +2390,7 @@ void W_CSSLayoutAtomic(W_CSSLayout *l, W_CSSBox *box, double available, double c
 	int autoWidth, hasMax;
 	Strut inner;
 
-	boxEdges(box, containingWidth);
+	W_CSSBoxEdges(box, containingWidth);
 	for (int i = W_CSSRight; i <= W_CSSLeft; i += 2)
 		if (isAuto(box, i == W_CSSRight ? W_CSSP_MarginRight : W_CSSP_MarginLeft))
 			box->margin[i] = 0;
@@ -1812,6 +2425,16 @@ void W_CSSLayoutAtomic(W_CSSLayout *l, W_CSSBox *box, double available, double c
 		double offset = box->margin[W_CSSTop] + box->border[W_CSSTop] + box->padding[W_CSSTop];
 		int found = 0;
 
+		/* an inline-table: its first row's (17.5.4, 10.8.1) */
+		if (box->tablePart == W_CSSTableWrapper) {
+			const W_CSSBox *t = box->table->box;
+
+			if (box->table->baseline >= 0) {
+				box->baseline = offset + t->y + t->border[W_CSSTop] + t->padding[W_CSSTop] + box->table->baseline;
+				found = 1;
+			}
+			b = NULL;
+		}
 		while (b && !(x && strcasecmp(x, "visible") != 0)) {
 			if (b->inlines && b->inlines->lineCount > 0) {
 				const W_CSSLine *last = &b->inlines->lines[b->inlines->lineCount - 1];
@@ -1926,7 +2549,7 @@ static void blockStatic(W_CSSBox *container, W_CSSBox *box, double cx, double cy
 static void placeInside(W_CSSLayout *l, W_CSSBox *box)
 {
 	double cx = box->absX + box->border[W_CSSLeft] + box->padding[W_CSSLeft];
-	double cy = box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop];
+	double cy = box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->shift;
 	double basis = heightBasis(box);
 
 	for (W_CSSBox *child = box->first; child; child = child->next)
@@ -2107,7 +2730,7 @@ static void layoutPositioned(W_CSSLayout *l, W_CSSBox *box)
 	staticTop = box->staticY - cbY;
 	/* the preferred widths first: they take the margins of a basis of 0 */
 	W_CSSIntrinsicWidths(l, box, &preferredMin, &preferred);
-	boxEdges(box, cbWidth);
+	W_CSSBoxEdges(box, cbWidth);
 	width = contentSize(box, W_CSSP_Width, cbWidth, 1, &autoWidth, NULL);
 	maxWidth = contentSize(box, W_CSSP_MaxWidth, cbWidth, 1, NULL, &hasMax);
 	minWidth = contentSize(box, W_CSSP_MinWidth, cbWidth, 1, NULL, NULL);
@@ -2319,7 +2942,7 @@ int W_CSSLayoutLine(const W_CSSLayout *l, const W_DomNode *element, int line, W_
 		return 0;
 	ln = &box->inlines->lines[line];
 	rect->x = box->absX + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + ln->left;
-	rect->y = box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop] + ln->top;
+	rect->y = box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->shift + ln->top;
 	rect->width = ln->width;
 	rect->height = ln->height;
 	return 1;

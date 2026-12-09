@@ -13,12 +13,12 @@
  * (linebreak.c), inline boxes and atomic inlines (inline-block) on line
  * boxes, aligned vertically and by text-align. Painted through a
  * document device in the order of CSS 2.1, appendix E: backgrounds and
- * borders, then text and its decorations.
+ * borders, then text and its decorations. Floats, positioning, lists'
+ * markers and tables (csstable.c) too.
  *
  * Lengths are CSS pixels, y down, from the top left of the initial
- * containing block. Not here yet: floats, positioning, tables, lists'
- * markers, replaced elements, the bidirectional reordering of lines,
- * OpenType shaping (each character is its glyph).
+ * containing block. Not here yet: replaced elements, the bidirectional
+ * reordering of lines, OpenType shaping (each character is its glyph).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -198,7 +198,77 @@ struct W_CSSBox {
 	int floatCount;
 	double bfcX, bfcY;		/* while laid out: its content box in its block formatting context's root's (the
 					 * margins still pending above it out) */
+	/* tables (CSS 2.1, 17) */
+	int tablePart;			/* W_CSSTable*: what part of a table it is */
+	struct W_CSSTable *table;	/* the wrapper's, the table box's, a cell's: the table */
+	int tableIndex;			/* a row's index in its table's rows, a cell's in its cells */
+	double shift;			/* a cell's content moved down by its vertical-align (17.5.4) */
 };
+
+/* the parts of a table (CSS 2.1, 17.2; Display 3, 2.4) */
+enum {
+	W_CSSTableNone,
+	W_CSSTableWrapper,		/* the table wrapper box: the table box and its captions (17.4) */
+	W_CSSTableBox,
+	W_CSSTableCaption,
+	W_CSSTableRowGroup,
+	W_CSSTableHeaderGroup,
+	W_CSSTableFooterGroup,
+	W_CSSTableRow,
+	W_CSSTableCell,
+	W_CSSTableColumnGroup,
+	W_CSSTableColumn
+};
+
+/* a cell in the table's grid: its slots, what the table worked out of it */
+typedef struct {
+	W_CSSBox *box;
+	int row, column, rowSpan, columnSpan;
+	double border[4];		/* the collapsing border model: half of the widest border won on each side */
+	double min, max;		/* its border box's widths: its content's minimum, and what it asks */
+	int fixed;			/* its width is a length (max then at least it) */
+	double percent;			/* its width is a percentage of the table's: that; 0 none */
+	double height, baseline;	/* laid out: its border box's height, its baseline from its top */
+	double content;			/* ... its content's height */
+} W_CSSGridCell;
+
+/* a run of a grid line where one border won (the collapsing border model, 17.6.2) */
+typedef struct {
+	int horizontal;			/* along a row line (between rows), else along a column line */
+	int line, from, to;		/* the line, and the columns (rows) it runs along: from, up to to */
+	double width;
+	const W_CSSStyle *style;	/* the box whose border won, and its side */
+	int side;
+} W_CSSTableEdge;
+
+typedef struct W_CSSTable {
+	W_CSSBox *wrapper, *box;
+	int collapse;			/* border-collapse: collapse */
+	int fixedLayout;		/* table-layout: fixed, with a width */
+	int rtl;			/* the columns from right to left */
+	double spacing[2];		/* border-spacing: across, down; 0 when collapsing */
+	W_CSSBox **rows;		/* every row, in the order they are laid out (the header group first, the footer last) */
+	int rowCount;
+	W_CSSGridCell *cells;		/* by row, then column */
+	int cellCount;
+	int columnCount;
+	W_CSSBox *columnBoxes;		/* the column groups and columns, owned: an anonymous box holding them */
+	W_CSSBox **columns, **columnGroups;	/* of each column: its column and column group, NULL none */
+	double *columnMin, *columnMax, *columnPercent;	/* each column's widths (auto layout) */
+	unsigned char *columnFixed;	/* ... a width of a length */
+	double *columnX, *columnWidth;	/* laid out, in the table's content box (columnX the left edge) */
+	double *rowY, *rowHeight;	/* ... in the table's content box */
+	double *rowBaseline;		/* ... from each row's top */
+	W_CSSTableEdge *edges;		/* the collapsed borders */
+	int edgeCount;
+	double *rowLineWidth;		/* the widest of them along each row line */
+	double border[4];		/* the table box's borders when collapsing: half the outer ones (17.6.2) */
+	int intrinsicKnown;
+	double min, max;		/* the table box's border box widths: its minimum and the one it asks */
+	double captionMin;		/* the widest of its captions' minimum widths */
+	double edgesWidth;		/* the table box's left and right borders and paddings */
+	double baseline;		/* its first row's, from the table box's content box top; -1 none */
+} W_CSSTable;
 
 enum { W_CSSFloatNone, W_CSSFloatLeft, W_CSSFloatRight };
 
@@ -299,6 +369,27 @@ double W_CSSFloatNextBottom(const W_CSSLayout *layout, double y);
 int W_CSSPlaceFloat(W_CSSLayout *layout, W_CSSBox *box, double originX, double originY, double cbWidth, double y,
 		    double used);
 
+/* the margins, borders and paddings of a box, percentages of containingWidth (csslayout.c) */
+void W_CSSBoxEdges(W_CSSBox *box, double containingWidth);
+/* a block formatting context's content laid out at its width: the height it takes */
+double W_CSSLayoutContentHeight(W_CSSLayout *layout, W_CSSBox *box, double cbHeight);
+/* the baseline of the first line box in a box, from its content box top; 0 when it has none */
+int W_CSSFirstBaseline(const W_CSSBox *box, double *baseline);
+/* the vertical-align of a table cell: 0 baseline, 1 top, 2 middle, 3 bottom */
+int W_CSSCellAlignment(const W_CSSStyle *style);
+
+/* ---- Tables (csstable.c) ---- */
+
+/* the grid of a table box built (its rows, cells and columns in place): slots, columns, collapsed borders */
+void W_CSSFormTable(W_CSSLayout *layout, W_CSSBox *tableBox, W_CSSBox *columns);
+void W_CSSFreeTable(W_CSSTable *table);
+/* the widths of the table box's border box: its minimum and the one it asks (captions in), from its content */
+void W_CSSTableIntrinsicWidths(W_CSSLayout *layout, W_CSSTable *table, double *min, double *max);
+/* the width of the table box's border box in a containing block cbWidth wide with available left for it */
+double W_CSSTableWidth(W_CSSLayout *layout, W_CSSTable *table, double cbWidth, double available);
+/* the table box laid out at a border box width: columns, cells, rows, its height */
+void W_CSSLayoutTable(W_CSSLayout *layout, W_CSSBox *tableBox, double width, double cbHeight);
+
 /* ---- Reading computed values (csslayout.c) ---- */
 
 /* the properties the layout reads, by index */
@@ -319,6 +410,7 @@ typedef enum {
 	W_CSSP_Position, W_CSSP_FontFamily, W_CSSP_FontWeight, W_CSSP_FontStyle, W_CSSP_CounterReset,
 	W_CSSP_CounterIncrement, W_CSSP_CounterSet, W_CSSP_ListStyleType, W_CSSP_ListStylePosition,
 	W_CSSP_Top, W_CSSP_Right, W_CSSP_Bottom, W_CSSP_Left, W_CSSP_ZIndex, W_CSSP_Clear,
+	W_CSSP_BorderCollapse, W_CSSP_BorderSpacing, W_CSSP_TableLayout, W_CSSP_CaptionSide, W_CSSP_EmptyCells,
 	W_CSSP_Count
 } W_CSSLayoutProperty;
 

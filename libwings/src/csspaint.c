@@ -8,13 +8,17 @@
  * then the text, its decorations (Text Decoration 3: the lines of every
  * decorating box around it), and the atomic inlines on it, each painted
  * as a block of its own; in the flow, the backgrounds of the blocks,
- * then the floats, then the lines (appendix E, 4 to 7). The stacking contexts (the root, a positioned
- * box of an integer z-index, a box less than opaque) each paint their
- * negative z-index layers after their background, then the flow, then
- * their positioned boxes and their layers of z-index 0 and above, by
- * z-index then in tree order; opacity paints a stacking context as a
- * group. visibility: hidden paints nothing of the box, its children by
- * their own.
+ * then the floats, then the lines (appendix E, 4 to 7). A table (17.5.1)
+ * paints its background, then its column groups', columns', row groups'
+ * and rows' each behind the cells they hold, then the cells (none for an
+ * empty one when empty-cells hides it), then its collapsed borders
+ * (17.6.2). The stacking contexts (the root, a positioned box of an
+ * integer z-index, a box less than opaque) each paint their negative
+ * z-index layers after their background, then the flow, then their
+ * positioned boxes and their layers of z-index 0 and above, by z-index
+ * then in tree order; opacity paints a stacking context as a group.
+ * visibility: hidden paints nothing of the box, its children by their
+ * own.
  *
  * Borders (Backgrounds 3, 4): each side a trapezoid whose corners meet
  * the next sides' on the diagonal; double as two bands of a third each;
@@ -182,12 +186,18 @@ static void strokeSide(Painter *p, int side, double x0, double y0, double x1, do
 	W_FreePath(&path);
 }
 
-/* the borders of a border box; drawn: which sides (an inline box cut across lines has no start or end side) */
+/* the borders of a border box; drawn: which sides (an inline box cut across lines has no start or end side);
+ * collapsing: a table's collapsed border, where inset is ridge and outset groove (CSS 2.1, 17.6.2.1) */
 static void paintBorders(Painter *p, const W_CSSStyle *style, double x0, double y0, double x1, double y1,
-			 const double w[4], const int drawn[4])
+			 const double w[4], const int drawn[4], int collapsing)
 {
 	for (int side = 0; side < 4; side++) {
 		const char *s = W_CSSLayoutIdent(style, borderStyles[side]);
+
+		if (collapsing && s && strcasecmp(s, "inset") == 0)
+			s = "ridge";
+		else if (collapsing && s && strcasecmp(s, "outset") == 0)
+			s = "groove";
 		double rgba[4], dark[4];
 		int topLeft = side == W_CSSTop || side == W_CSSLeft;
 
@@ -361,6 +371,160 @@ static void paintBackground(Painter *p, const W_CSSStyle *style, double x0, doub
 	fillRect(p, x0, y0, x1 - x0, y1 - y0, rgba);
 }
 
+/* ------------------------------------------------------------------ */
+/* Tables                                                             */
+/* ------------------------------------------------------------------ */
+
+/* a cell with no content (CSS 2.1, 17.6.1.1): white space only makes none */
+static int emptyCell(const W_CSSBox *box)
+{
+	return box->first == NULL && box->inlines == NULL && box->floatCount == 0 && box->outOfFlowCount == 0;
+}
+
+/* a box that paints its own background and borders where it is: not a table's wrapper, nor a row, row group or
+ * column (painted in their cells), nor a cell empty-cells hides; collapsing, borders are the table's */
+static void ownBorders(const Painter *p, const W_CSSBox *box, int *background, int *borders)
+{
+	const W_CSSTable *t = box->table;
+
+	*borders = box->node != NULL && visible(box->style);
+	/* the canvas paints the background of the box it takes it from */
+	*background = *borders && box != p->l->canvas;
+	switch (box->tablePart) {
+	case W_CSSTableWrapper:
+	case W_CSSTableRowGroup:
+	case W_CSSTableHeaderGroup:
+	case W_CSSTableFooterGroup:
+	case W_CSSTableRow:
+		*background = *borders = 0;
+		break;
+	case W_CSSTableBox:
+		if (t->collapse && t->edgeCount > 0)
+			*borders = 0;
+		break;
+	case W_CSSTableCell:
+		if (t && t->collapse)
+			*borders = 0;
+		else if (identIs(box->style, W_CSSP_EmptyCells, "hide") && emptyCell(box))
+			*background = *borders = 0;
+		break;
+	default:
+		break;
+	}
+}
+
+static void paintOwn(Painter *p, const W_CSSBox *box)
+{
+	static const int all[4] = { 1, 1, 1, 1 };
+	double x0 = box->absX, y0 = box->absY;
+	double x1 = x0 + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width + box->padding[W_CSSRight]
+	    + box->border[W_CSSRight];
+	double y1 = y0 + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height + box->padding[W_CSSBottom]
+	    + box->border[W_CSSBottom];
+	int background, borders;
+
+	ownBorders(p, box, &background, &borders);
+	if (background)
+		paintBackground(p, box->style, x0, y0, x1, y1, box->border, box->padding);
+	if (borders)
+		paintBorders(p, box->style, x0, y0, x1, y1, box->border, all, 0);
+}
+
+/*
+ * The backgrounds of a table's column groups, columns, row groups and
+ * rows (17.5.1, layers 2 to 5), each in the cells it holds: under the
+ * cells' own, the spacing between them showing the table's
+ */
+static void paintTableLayers(Painter *p, const W_CSSBox *box)
+{
+	static const double none[4] = { 0, 0, 0, 0 };
+	const W_CSSTable *t = box->table;
+	double cx = box->absX + box->border[W_CSSLeft] + box->padding[W_CSSLeft];
+
+	for (int layer = 0; layer < 4; layer++)
+		for (int i = 0; i < t->cellCount; i++) {
+			const W_CSSGridCell *g = &t->cells[i];
+			const W_CSSBox *cell = g->box;
+			double x0 = cell->absX, y0 = cell->absY;
+			double x1 = x0 + cell->border[W_CSSLeft] + cell->padding[W_CSSLeft] + cell->width
+			    + cell->padding[W_CSSRight] + cell->border[W_CSSRight];
+			double y1 = y0 + cell->border[W_CSSTop] + cell->padding[W_CSSTop] + cell->height
+			    + cell->padding[W_CSSBottom] + cell->border[W_CSSBottom];
+
+			if (layer >= 2) {
+				/* the row (group) the cell starts in */
+				const W_CSSBox *b = layer == 3 ? cell->parent : cell->parent->parent;
+
+				if (b->node && visible(b->style))
+					paintBackground(p, b->style, x0, y0, x1, y1, none, none);
+				continue;
+			}
+			/* each column the cell spans, over its part of the cell (the spacing between two with the start one) */
+			for (int c = g->column; c < g->column + g->columnSpan; c++) {
+				const W_CSSBox *b = layer == 0 ? t->columnGroups[c] : t->columns[c];
+				int inside = c + 1 < g->column + g->columnSpan;
+				double left = cx + t->columnX[c], right = left + t->columnWidth[c];
+
+				if (b == NULL || b->node == NULL || !visible(b->style))
+					continue;
+				if (inside && t->rtl)
+					left = cx + t->columnX[c + 1] + t->columnWidth[c + 1];
+				else if (inside)
+					right = cx + t->columnX[c + 1];
+				paintBackground(p, b->style, fmax(x0, left), y0, fmin(x1, right), y1, none, none);
+			}
+		}
+}
+
+/* where a grid line of a table is, in its content box */
+static double rowLine(const W_CSSTable *t, int r)
+{
+	return r < t->rowCount ? t->rowY[r] : t->rowY[r - 1] + t->rowHeight[r - 1];
+}
+
+static double columnLine(const W_CSSTable *t, int c)
+{
+	int last = t->columnCount - 1;
+
+	if (t->rtl)
+		return c < t->columnCount ? t->columnX[c] + t->columnWidth[c] : t->columnX[last];
+	return c < t->columnCount ? t->columnX[c] : t->columnX[last] + t->columnWidth[last];
+}
+
+/*
+ * The collapsed borders of a table (17.6.2): each run of a grid line in
+ * the border that won there, centered on the line; those along the
+ * columns reach over the corners by half the widest border across them
+ */
+static void paintCollapsed(Painter *p, const W_CSSBox *box)
+{
+	const W_CSSTable *t = box->table;
+	double cx = box->absX + box->border[W_CSSLeft], cy = box->absY + box->border[W_CSSTop];
+
+	for (int pass = 0; pass < 2; pass++)
+		for (int i = 0; i < t->edgeCount; i++) {
+			const W_CSSTableEdge *e = &t->edges[i];
+			double w[4] = { 0, 0, 0, 0 }, x0, y0, x1, y1;
+			int drawn[4] = { 0, 0, 0, 0 };
+
+			if (e->horizontal != pass)
+				continue;
+			w[e->side] = e->width;
+			drawn[e->side] = 1;
+			if (e->horizontal) {
+				double a = columnLine(t, e->from), b = columnLine(t, e->to);
+
+				x0 = cx + fmin(a, b), x1 = cx + fmax(a, b);
+				y0 = cy + rowLine(t, e->line) - e->width / 2, y1 = y0 + e->width;
+			} else {
+				x0 = cx + columnLine(t, e->line) - e->width / 2, x1 = x0 + e->width;
+				y0 = cy + rowLine(t, e->from) - t->rowLineWidth[e->from] / 2;
+				y1 = cy + rowLine(t, e->to) + t->rowLineWidth[e->to] / 2;
+			}
+			paintBorders(p, e->style, x0, y0, x1, y1, w, drawn, 1);
+		}
+}
+
 static void paintFlow(Painter *p, const W_CSSBox *box, int background);
 static int layered(const Painter *p, const W_CSSBox *box);
 
@@ -400,7 +564,7 @@ static void paintInline(Painter *p, const W_CSSBox *container, double ox, double
 			if (!frag->last)
 				border[W_CSSRight] = padding[W_CSSRight] = 0;
 			paintBackground(p, b->style, x0, y0, x1, y1, border, padding);
-			paintBorders(p, b->style, x0, y0, x1, y1, border, drawn);
+			paintBorders(p, b->style, x0, y0, x1, y1, border, drawn, 0);
 		}
 		for (int r = line->firstRun; r < line->firstRun + line->runCount; r++) {
 			double dx, dy;
@@ -423,7 +587,7 @@ static double opacityOf(const W_CSSBox *box)
 {
 	const W_CSSValue *o = NULL;
 
-	if (box->node == NULL)
+	if (box->node == NULL || box->tablePart == W_CSSTableBox)
 		return 1;
 	{
 		const W_CSSValueList *v = W_CSSLayoutValue(box->style, W_CSSP_Opacity);
@@ -471,21 +635,15 @@ static int floatSlots(const W_CSSBox *box)
 /* the backgrounds and borders of a box (when background) and of the blocks in its flow */
 static void paintBlocks(Painter *p, const W_CSSBox *box, int background)
 {
-	if (background && box->node && visible(box->style)) {
-		static const int all[4] = { 1, 1, 1, 1 };
-		double x0 = box->absX, y0 = box->absY;
-		double x1 = x0 + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width
-		    + box->padding[W_CSSRight] + box->border[W_CSSRight];
-		double y1 = y0 + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height
-		    + box->padding[W_CSSBottom] + box->border[W_CSSBottom];
-
-		if (box != p->l->canvas)
-			paintBackground(p, box->style, x0, y0, x1, y1, box->border, box->padding);
-		paintBorders(p, box->style, x0, y0, x1, y1, box->border, all);
-	}
+	if (background)
+		paintOwn(p, box);
+	if (box->tablePart == W_CSSTableBox && visible(box->style))
+		paintTableLayers(p, box);
 	for (const W_CSSBox *child = box->first; child; child = child->next)
 		if (!layered(p, child))
 			paintBlocks(p, child, 1);
+	if (box->tablePart == W_CSSTableBox && box->table->collapse && visible(box->style))
+		paintCollapsed(p, box);
 }
 
 /* the floats in a box's flow, each painted whole */
@@ -507,7 +665,7 @@ static void paintLines(Painter *p, const W_CSSBox *box)
 {
 	if (box->inlines)
 		paintInline(p, box, box->absX + box->border[W_CSSLeft] + box->padding[W_CSSLeft],
-			    box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop]);
+			    box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->shift);
 	for (const W_CSSBox *child = box->first; child; child = child->next)
 		if (!layered(p, child))
 			paintLines(p, child);
@@ -619,18 +777,7 @@ static void paintLayer(Painter *p, const W_CSSBox *box)
 		;
 	for (positive = zero; positive < s.count && zOf(s.boxes[positive]) == 0; positive++)
 		;
-	if (box->node && visible(box->style)) {
-		static const int all[4] = { 1, 1, 1, 1 };
-		double x0 = box->absX, y0 = box->absY;
-		double x1 = x0 + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width
-		    + box->padding[W_CSSRight] + box->border[W_CSSRight];
-		double y1 = y0 + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height
-		    + box->padding[W_CSSBottom] + box->border[W_CSSBottom];
-
-		if (box != p->l->canvas)
-			paintBackground(p, box->style, x0, y0, x1, y1, box->border, box->padding);
-		paintBorders(p, box->style, x0, y0, x1, y1, box->border, all);
-	}
+	paintOwn(p, box);
 	paintLayers(p, &s, 0, zero);
 	paintFlow(p, box, 0);
 	paintLayers(p, &s, zero, s.count);

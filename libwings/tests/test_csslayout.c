@@ -662,6 +662,204 @@ static void testFloats(void)
 	}
 }
 
+static void testTables(void)
+{
+	/* cells at no padding and no spacing: each column as wide as it asks */
+	const char *plain = "style='border-spacing:0'";
+	Page *page;
+	W_CSSRect r, a, b;
+	double line;
+	char html[2048];
+
+	snprintf(html, sizeof(html), "<body style='margin:0'><style>td { padding: 0 }</style>"
+		 "<table id=t %s><tr><td id=a>ab</td><td id=b>abcd</td></tr><tr><td id=c>a</td></tr></table>"
+		 "<table id=s style='border-spacing:5px 3px'><tr><td id=s1>ab</td><td id=s2>a</td></tr></table>"
+		 "<table %s><tr><td id=x colspan=2>abcdef</td></tr><tr><td id=y>a</td><td id=z>b</td></tr></table>"
+		 "<table %s><tr><td id=rs rowspan=2>a</td><td id=r1>a</td></tr><tr><td id=r2>abc</td></tr></table>"
+		 "<table style='border-spacing:0; width:100%%'><tr><td id=w1>ab</td><td id=w2>abcd</td></tr></table>",
+		 plain, plain, plain);
+	page = open(html);
+	line = lineOf(page, "a", 0).height;
+	a = boxOf(page, "a"), b = boxOf(page, "b");
+	CHECK_NEAR(a.x, 0);
+	CHECK_NEAR(a.width, 2 * advance);
+	CHECK_NEAR(b.x, 2 * advance);
+	CHECK_NEAR(b.width, 4 * advance);
+	CHECK_NEAR(boxOf(page, "t").width, 6 * advance);
+	CHECK_NEAR(boxOf(page, "t").height, 2 * line);
+	CHECK_NEAR(boxOf(page, "c").y, a.y + line);
+	/* border-spacing: around and between the cells */
+	r = boxOf(page, "s");
+	CHECK_NEAR(boxOf(page, "s1").x, 5);
+	CHECK_NEAR(boxOf(page, "s1").y, r.y + 3);
+	CHECK_NEAR(boxOf(page, "s2").x, 5 + 2 * advance + 5);
+	CHECK_NEAR(r.width, 5 + 2 * advance + 5 + advance + 5);
+	CHECK_NEAR(r.height, 3 + line + 3);
+	/* a spanning cell's width over its columns; a spanning cell's height over its rows */
+	CHECK_NEAR(boxOf(page, "x").width, 6 * advance);
+	CHECK_NEAR(boxOf(page, "y").width, 3 * advance);
+	CHECK_NEAR(boxOf(page, "z").x, 3 * advance);
+	CHECK_NEAR(boxOf(page, "rs").height, 2 * line);
+	CHECK_NEAR(boxOf(page, "r2").y, boxOf(page, "r1").y + line);
+	CHECK_NEAR(boxOf(page, "r2").x, advance);
+	/* a table wider than its columns ask: the rest in proportion to what they ask */
+	CHECK_NEAR(boxOf(page, "w1").width, VIEWPORT_WIDTH / 3.0);
+	CHECK_NEAR(boxOf(page, "w2").x, VIEWPORT_WIDTH / 3.0);
+	closePage(page);
+
+	/* the fixed layout: the first row's widths, the rest shared; percentages of the table's width */
+	page = open("<body style='margin:0'><style>td { padding: 0 }</style>"
+		    "<table style='border-spacing:0; table-layout:fixed; width:300px'><tr>"
+		    "<td id=f1 style='width:100px'>abcdefghijklmnop</td>"
+		    "<td id=f2></td><td id=f3></td></tr><tr><td id=f4 style='width:5px'>a</td></tr></table>"
+		    "<table style='border-spacing:0; width:400px'><tr><td id=p1 style='width:25%'>a</td>"
+		    "<td id=p2>a</td></tr></table>"
+		    "<table style='border-spacing:0; width:50px'><tr><td id=m1>abcdefghij</td></tr></table>");
+	CHECK_NEAR(boxOf(page, "f1").width, 100);
+	CHECK_NEAR(boxOf(page, "f2").width, 100);
+	CHECK_NEAR(boxOf(page, "f3").x, 200);
+	CHECK_NEAR(boxOf(page, "f4").width, 100);
+	CHECK_NEAR(boxOf(page, "p1").width, 100);
+	CHECK_NEAR(boxOf(page, "p2").width, 300);
+	/* never narrower than its content's minimum */
+	CHECK_NEAR(boxOf(page, "m1").width, 10 * advance);
+	closePage(page);
+
+	/* vertical-align: top, middle, bottom, baseline; a height on the table spread over the rows */
+	page = open("<body style='margin:0'><style>td { padding: 0 }</style>"
+		    "<table style='border-spacing:0'><tr><td id=tall style='height:100px'>a</td>"
+		    "<td id=top style='vertical-align:top'>a</td><td id=mid style='vertical-align:middle'>a</td>"
+		    "<td id=bot style='vertical-align:bottom'>a</td><td id=base1 style='vertical-align:baseline;"
+		    " padding-top:10px'>a</td><td id=base2 style='vertical-align:baseline'>a</td></tr></table>"
+		    "<table id=h style='border-spacing:0; height:200px'><tr id=h1><td>a</td></tr><tr id=h2><td>a</td></tr>"
+		    "</table>");
+	line = lineOf(page, "top", 0).height;
+	r = boxOf(page, "tall");
+	CHECK_NEAR(r.height, 100);
+	CHECK_NEAR(lineOf(page, "top", 0).y, r.y);
+	CHECK_NEAR(lineOf(page, "mid", 0).y, r.y + (100 - line) / 2);
+	CHECK_NEAR(lineOf(page, "bot", 0).y, r.y + 100 - line);
+	CHECK_NEAR(lineOf(page, "base2", 0).y, lineOf(page, "base1", 0).y);
+	CHECK_NEAR(lineOf(page, "base1", 0).y, r.y + 10);
+	CHECK_NEAR(boxOf(page, "h").height, 200);
+	CHECK_NEAR(boxOf(page, "h2").y - boxOf(page, "h1").y, 100);
+	closePage(page);
+
+	/* captions above and below; the header group first, the footer last; collapsed rows; right to left */
+	page = open("<body style='margin:0'><style>td { padding: 0 }</style>"
+		    "<table id=c style='border-spacing:0'><caption id=cap>abcdefgh</caption>"
+		    "<caption id=below style='caption-side:bottom'>x</caption><tr><td id=c1>a</td></tr></table>"
+		    "<table style='border-spacing:0'><tfoot><tr><td id=foot>a</td></tr></tfoot>"
+		    "<tbody><tr><td id=body>a</td></tr><tr hidden><td>a</td></tr><tr><td id=after>a</td></tr></tbody>"
+		    "<thead><tr><td id=head>a</td></tr></thead></table>"
+		    "<table dir=rtl style='border-spacing:0'><tr><td id=rtl1>ab</td><td id=rtl2>c</td></tr></table>");
+	line = lineOf(page, "c1", 0).height;
+	r = boxOf(page, "c");
+	/* the wrapper as wide as the widest caption, the table box centered by the caption's minimum too */
+	CHECK_NEAR(r.width, 8 * advance);
+	CHECK_NEAR(boxOf(page, "c1").y, r.y + line);
+	CHECK_NEAR(boxOf(page, "below").y, r.y + 2 * line);
+	CHECK_NEAR(r.height, 3 * line);
+	CHECK(boxOf(page, "head").y < boxOf(page, "body").y);
+	CHECK_NEAR(boxOf(page, "after").y, boxOf(page, "body").y + line);
+	CHECK(boxOf(page, "after").y < boxOf(page, "foot").y);
+	CHECK_NEAR(boxOf(page, "rtl1").x, advance);
+	CHECK_NEAR(boxOf(page, "rtl2").x, 0);
+	closePage(page);
+
+	/* anonymous table boxes: cells among blocks get a table, a row and a row group; content in a row a cell */
+	page = open("<body style='margin:0'><div><span id=m style='display:table-cell'>ab</span>"
+		    " <span id=n style='display:table-cell'>c</span></div>"
+		    "<div id=d style='display:table'><span id=e>ab</span><div id=f style='display:table-row'>"
+		    "<span id=g>cd</span> <span id=k style='display:table-cell'>e</span></div></div>"
+		    "<p id=p>x<span style='display:inline-table'><span style='display:table-cell'>y</span></span>z</p>");
+	a = boxOf(page, "m"), b = boxOf(page, "n");
+	CHECK_NEAR(b.x, a.x + a.width);
+	CHECK_NEAR(b.y, a.y);
+	line = lineOf(page, "m", 0).height;
+	CHECK_NEAR(boxOf(page, "k").x, boxOf(page, "d").x + 2 * advance);
+	CHECK_NEAR(boxOf(page, "f").y, boxOf(page, "d").y + line);
+	CHECK_INT(linesOf(page, "p"), 1);
+	closePage(page);
+
+	/* collapsing borders: the wider wins, each cell and the table taking half */
+	page = open("<body style='margin:0'><table id=t style='border-collapse:collapse'><tr>"
+		    "<td id=c1 style='border:4px solid rgb(255, 0, 0); padding:0'>a</td>"
+		    "<td id=c2 style='border:2px solid rgb(0, 0, 255); padding:0'>b</td></tr></table>");
+	r = boxOf(page, "t");
+	a = boxOf(page, "c1"), b = boxOf(page, "c2");
+	CHECK_NEAR(a.x, 2);
+	CHECK_NEAR(a.width, 4 + advance);
+	CHECK_NEAR(b.x, 2 + advance + 4);
+	CHECK_NEAR(b.width, 3 + advance);
+	CHECK_NEAR(r.width, 2 + advance + 4 + advance + 3 + 1);
+	{
+		int rgb[3];
+
+		/* the shared border is the red one */
+		pixelOf(page, (int)(b.x), (int)(b.y + b.height / 2), rgb);
+		CHECK_INT(rgb[0], 255);
+		CHECK_INT(rgb[2], 0);
+		/* the right one the blue */
+		pixelOf(page, (int)(r.x + r.width - 1), (int)(b.y + b.height / 2), rgb);
+		CHECK_INT(rgb[2], 255);
+	}
+	closePage(page);
+
+	/* painting: a row's background in its cells, not in the spacing; empty-cells: hide */
+	{
+		int rgb[3];
+
+		page = open("<body style='margin:0'><table style='border-spacing:10px'><tr style='background:rgb(255, 0, 0)'>"
+			    "<td style='width:20px; height:20px; padding:0'></td>"
+			    "<td style='width:20px; height:20px; padding:0; empty-cells:hide; background:rgb(0, 0, 255)'></td>"
+			    "</tr></table>");
+		pixelOf(page, 15, 15, rgb);
+		CHECK_INT(rgb[0], 255);
+		pixelOf(page, 5, 5, rgb);
+		/* the spacing: the canvas, white, through it */
+		CHECK_INT(rgb[1], 255);
+		pixelOf(page, 45, 15, rgb);
+		CHECK_INT(rgb[2], 0);
+		CHECK_INT(rgb[0], 255);
+		closePage(page);
+	}
+}
+
+/* hostile tables: wide spans, spans to the end, many rows, nested deeper than boxes are made */
+static void testHostileTables(void)
+{
+	enum { ROWS = 4000, WIDE = 50, CUT = 150, NESTED = 100 };
+	size_t room = ROWS * 64 + (WIDE + CUT) * 64 + NESTED * 64 + 256;
+	char *doc = wmalloc(room), *d = doc;
+	Page *page;
+	double width, height;
+
+	d += sprintf(d, "<table style='border-collapse:collapse'><tr>");
+	for (int i = 0; i < WIDE; i++)
+		d += sprintf(d, "<td colspan=1000 rowspan=0 style='border:%dpx solid'>x</td>", i % 5);
+	for (int i = 0; i < ROWS; i++)
+		d += sprintf(d, "<tr><td rowspan=%d>%d<td colspan=%d>y", i % 7, i, i % 3 + 1);
+	d += sprintf(d, "</table>");
+	/* past the columns a table may have: those cells take no slot */
+	d += sprintf(d, "<table><tr>");
+	for (int i = 0; i < CUT; i++)
+		d += sprintf(d, "<td colspan=1000>z</td>");
+	d += sprintf(d, "</table>");
+	for (int i = 0; i < NESTED; i++)
+		d += sprintf(d, "<table><tr><td>");
+	strcpy(d, "deep");
+	page = open(doc);
+	W_CSSLayoutSize(page->layout, &width, &height);
+	CHECK(height >= ROWS);
+	{
+		int rgb[3];
+
+		pixelOf(page, 0, 0, rgb);
+	}
+	closePage(page);
+	wfree(doc);
+}
 /* hostile documents: very deep, very long */
 static void testHostile(void)
 {
@@ -762,6 +960,8 @@ int main(void)
 	RUN(testCounters);
 	RUN(testPositioning);
 	RUN(testFloats);
+	RUN(testTables);
+	RUN(testHostileTables);
 	RUN(testHostile);
 	W_DocCloseFont(mono);
 	return testsDone();

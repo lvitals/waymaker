@@ -367,7 +367,22 @@ A layout engine of its own. dillo is the reference for its architecture:
    (or moved below them), `clear` with clearance, boxes that establish a
    block formatting context beside them or below, such a box as tall as
    its floats; the floats of a context indexed by their tops, so a line
-   looks only at those around it. The lines (`src/cssinline.c`): white space processed (Text 3, 4),
+   looks only at those around it. Tables (`src/csstable.c`; CSS 2.1, 17;
+   CSS Tables 3): a wrapper box holding the table box and its captions
+   above or below it, the anonymous row groups, rows, cells and tables
+   that are missing made (17.2.1); the slots of the cells by the HTML
+   table model (`colspan`, `rowspan`, the first header group first and
+   the first footer group last); column widths by the fixed layout or the
+   automatic one (each column's minimum and the width it asks, spanning
+   cells spread over their columns, percentages, the table's width shared
+   by the four guesses of Tables 3); row heights from their cells,
+   spanning cells spread over their rows, the table's height over all of
+   them; cells aligned on their row's baseline, top, middle or bottom;
+   rows and columns of `visibility: collapse` taking no room;
+   `border-spacing`, or collapsing borders resolved along each grid line
+   by the rules of 17.6.2.1 (the cells and the table taking half of the
+   widest), the lines swept once each so a grid of many empty slots costs
+   only its cells. The lines (`src/cssinline.c`): white space processed (Text 3, 4),
    each character its glyph in the font its style chooses, lines broken
    greedily, inline boxes and `inline-block` on line boxes aligned by
    `vertical-align` (`alignment-baseline`, `baseline-shift`) with each
@@ -380,11 +395,13 @@ A layout engine of its own. dillo is the reference for its architecture:
    the order of CSS 2.1, appendix E: the canvas's background (the root's
    or the body's), backgrounds and borders (every border style), text
    and its decorations (the flow's blocks, then its floats, then its
-   lines); stacking contexts (the root, positioned boxes of
-   an integer `z-index`, `opacity` below 1, painted as a group) each with
-   their layers below the flow, then their positioned boxes and layers
-   above it by `z-index` and tree order; scrolled as one (a
-   browser) or paginated (book readers).
+   lines); a table's column groups, columns, row groups and rows behind
+   its cells (17.5.1), `empty-cells`, its collapsed borders after them;
+   stacking contexts (the root, positioned boxes of an integer
+   `z-index`, `opacity` below 1, painted as a group) each with their
+   layers below the flow, then their positioned boxes and layers above
+   it by `z-index` and tree order; scrolled as one (a browser) or
+   paginated (book readers).
 
 EPUB, FB2, MOBI, Plucker, CHM and Markdown become HTML/XHTML and go
 through this engine. ODT does too when it is read; it is edited in WMText.
