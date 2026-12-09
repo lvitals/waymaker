@@ -66,6 +66,15 @@ typedef struct W_WebPlatform {
 	unsigned char *(*load)(void *data, const char *url, size_t *size);
 	/* a system color (CSS Color 4, 6.2) in sRGB, 0 to 1: 0 when the platform has none for it */
 	int (*systemColor)(void *data, W_CSSSystemColor which, double rgba[4]);
+	/*
+	 * What the bytes of an image are: its natural width and height in CSS
+	 * px and their ratio (CSS Images 3, 5.1: a dimension it has none of
+	 * below 0, no ratio 0), read from its header without decoding it. 0
+	 * when they are no picture the platform's drawing device decodes:
+	 * the engine then shows no image.
+	 */
+	int (*imageSize)(void *data, const unsigned char *bytes, size_t size, double *width, double *height,
+			 double *ratio);
 	/* the Bidi_Class of a code point (the auto directionality of :dir(), later the bidi algorithm); NULL: every
 	 * character is taken as ON, none strong */
 	W_WebBidiClass (*bidiClass)(void *data, unsigned codepoint);

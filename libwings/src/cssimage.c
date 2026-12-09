@@ -4,11 +4,12 @@
  * Each URL loaded once per layout: a data: URL read here, any other by
  * the caller's loader (W_CSSLayoutOptions.load), resolved first against
  * the document's base URL (its <base href> applied). What it gives is an
- * image when it is PNG, JPEG or SVG (wraster's decoders); its natural
- * dimensions and ratio (CSS Images 3, 5.1) come from the PNG and JPEG
- * headers or from the SVG root, so that laying out decodes nothing. A
- * raster image is decoded when first painted and kept; an SVG one is
- * rendered at the size it is painted at, each time. An <svg> element in
+ * image when the platform reads it (W_WebPlatform.imageSize), which also
+ * gives its natural dimensions and ratio (CSS Images 3, 5.1) from its
+ * header, so that laying out decodes nothing. The bytes are kept and
+ * handed to the graphics context as they are (W_GraphicsImage): the
+ * device that draws them decodes them, and renders a vector picture at
+ * the size it is drawn at. An <svg> element in
  * HTML (SVG 2, 5.1.2: an outermost svg element) is an image of its own,
  * its subtree written back as XML for the SVG renderer.
  *
@@ -22,25 +23,15 @@
 #include <string.h>
 #include <strings.h>
 
-/*
- * The largest image decoded: a PNG or JPEG whose header says more pixels
- * is taken as broken (a few bytes may ask for gigabytes); a photograph
- * of a current camera fits
- */
-#define MAX_IMAGE_PIXELS (64.0 * 1024 * 1024)
-/* the largest SVG rendering, in pixels: the renderer works in floats, 16 bytes a pixel; larger ones scaled up */
-#define MAX_SVG_PIXELS (4.0 * 1024 * 1024)
 /* the deepest inline <svg> written back: deeper elements are left out */
 #define MAX_SVG_DEPTH 256
 
 struct W_CSSImage {
 	char *url;			/* as it was looked up: absolute when there is a base; NULL an inline <svg> */
-	int ok;				/* an image this layout can draw */
-	int svg;
-	unsigned char *data;		/* an SVG's text (kept: rendered at each size); a raster image's until decoded */
+	int ok;				/* an image the platform reads */
+	unsigned char *data;		/* its bytes, kept for the device that draws them */
 	size_t size;
-	RImage *raster;
-	int decoded;			/* decoding was tried */
+	W_GraphicsImage graphic;	/* the image drawn: data, and what a device decoded of it */
 	double width, height, ratio;	/* natural: below 0, 0 when none */
 };
 
@@ -108,32 +99,17 @@ static void keep(W_CSSLayout *l, W_CSSImage *image)
 	l->images[l->imageCount++] = image;
 }
 
-/* what the bytes are: an image's natural dimensions when it is one this layout draws */
-static void identify(W_CSSImage *image)
+/* what the bytes are: an image's natural dimensions when the platform reads it */
+static void identify(const W_CSSLayout *l, W_CSSImage *image)
 {
-	char *format;
+	const W_WebPlatform *platform = l->options.platform;
 
-	if (image->data == NULL || image->size == 0)
-		return;
-	format = RGetImageDataFormat(image->data, image->size);
-	if (format == NULL)
-		return;
-	if (strcmp(format, "SVG") == 0) {
-		image->svg = 1;
-		image->ok = RGetSVGDataSize((const char *)image->data, image->size, &image->width, &image->height,
-					    &image->ratio);
-	} else if (strcmp(format, "PNG") == 0 || strcmp(format, "JPEG") == 0) {
-		int w, h;
-
-		if (RGetImageDataSize(image->data, image->size, &w, &h) && w > 0 && h > 0
-		    && (double)w * h <= MAX_IMAGE_PIXELS) {
-			image->ok = 1;
-			image->width = w;
-			image->height = h;
-			image->ratio = (double)w / h;
-		}
-	}
-	if (!image->ok) {
+	if (image->data && image->size && platform && platform->imageSize)
+		image->ok = platform->imageSize(platform->data, image->data, image->size, &image->width,
+						&image->height, &image->ratio);
+	if (image->ok) {
+		W_InitGraphicsImage(&image->graphic, image->data, image->size);
+	} else {
 		SX_Free(image->data);
 		image->data = NULL;
 	}
@@ -159,7 +135,7 @@ W_CSSImage *W_CSSLayoutImage(W_CSSLayout *l, const char *url)
 	image->data = W_ReadDataURL(absolute, &image->size, NULL);
 	if (image->data == NULL && l->options.load && strncasecmp(absolute, "data:", 5) != 0)
 		image->data = l->options.load(l->options.data, absolute, &image->size);
-	identify(image);
+	identify(l, image);
 	keep(l, image);
 	addToTable(l, image);
 	return image->ok ? image : NULL;
@@ -252,12 +228,12 @@ W_CSSImage *W_CSSInlineSVG(W_CSSLayout *l, const W_DomNode *svg)
 	writeSVG(&b, svg, 0);
 	image->data = (unsigned char *)b.text;
 	image->size = b.length;
-	identify(image);
+	identify(l, image);
 	keep(l, image);
 	return image->ok ? image : NULL;
 }
 
-/* ---- pixels ---- */
+/* ---- what is drawn ---- */
 
 void W_CSSImageNaturalSize(const W_CSSImage *image, double *width, double *height, double *ratio)
 {
@@ -266,31 +242,9 @@ void W_CSSImageNaturalSize(const W_CSSImage *image, double *width, double *heigh
 	*ratio = image->ratio;
 }
 
-int W_CSSImageIsVector(const W_CSSImage *image)
+W_GraphicsImage *W_CSSImageGraphic(W_CSSImage *image)
 {
-	return image->svg;
-}
-
-RImage *W_CSSImagePixels(W_CSSImage *image, double width, double height)
-{
-	if (!image->svg) {
-		if (!image->decoded) {
-			image->decoded = 1;
-			image->raster = RDecodeImageData(image->data, image->size);
-			SX_Free(image->data);
-			image->data = NULL;
-		}
-		return image->raster ? RRetainImage(image->raster) : NULL;
-	}
-	if (!(width >= 1 && height >= 1))
-		return NULL;
-	if (width * height > MAX_SVG_PIXELS) {
-		double s = sqrt(MAX_SVG_PIXELS / (width * height));
-
-		width *= s;
-		height *= s;
-	}
-	return RRenderSVG((const char *)image->data, image->size, (int)fmax(1, ceil(width)), (int)fmax(1, ceil(height)));
+	return &image->graphic;
 }
 
 void W_CSSFreeImages(W_CSSLayout *l)
@@ -299,9 +253,8 @@ void W_CSSFreeImages(W_CSSLayout *l)
 		W_CSSImage *image = l->images[i];
 
 		SX_Free(image->url);
+		W_ClearGraphicsImage(&image->graphic);
 		SX_Free(image->data);
-		if (image->raster)
-			RReleaseImage(image->raster);
 		SX_Free(image);
 	}
 	SX_Free(l->images);

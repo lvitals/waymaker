@@ -26,6 +26,12 @@
  * after, so a matrix that stretches one way gives the pen the shape PDF
  * gives it.
  *
+ * An image (W_GraphicsImage) is decoded here the first time it is drawn,
+ * by wraster, and kept in it: a raster picture once, a vector one (SVG)
+ * rendered at the size it comes to on the device, again when that
+ * changes; an image of pixels is used as it is. A pattern's tile is an
+ * image too, filling the unit square of its space.
+ *
  * Images placed upright (no rotation or shear, every page that is a
  * picture) are scaled with RSmoothScaleImage, which averages every
  * source pixel under each target pixel, when that scaled copy is not
@@ -237,6 +243,108 @@ static void composite(float p[4], const float s[3], float sa, W_BlendMode mode)
 	}
 	p[3] = oa;
 }
+/* ------------------------------------------------------------------ */
+/* Images: decoded here, kept in the image                            */
+/* ------------------------------------------------------------------ */
+
+/*
+ * The largest raster image decoded: one whose header says more pixels is
+ * taken as broken (a few bytes may ask for gigabytes); a photograph of a
+ * current camera fits
+ */
+#define MAX_IMAGE_PIXELS (64.0 * 1024 * 1024)
+/* the largest rendering of a vector image: the renderer works in floats, 16 bytes a pixel; larger ones scaled up */
+#define MAX_VECTOR_PIXELS (4.0 * 1024 * 1024)
+
+/* what this device keeps of an image it decoded */
+typedef struct {
+	RImage *pixels;		/* NULL: not decoded (yet, or it could not be) */
+	int vector;		/* rendered at the size drawn: pixels are of the last size */
+	int tried;		/* a raster image: decoding was tried */
+} Decoded;
+
+/* the key of what this device decodes into an image */
+static const char rasterDecoder;
+
+static void freeDecoded(void *data)
+{
+	Decoded *decoded = data;
+
+	if (decoded->pixels)
+		RReleaseImage(decoded->pixels);
+	free(decoded);
+}
+
+/* the pixels of image's own (RGBA) as an RImage */
+static RImage *pixelImage(const W_GraphicsImage *image)
+{
+	RImage *pixels = RCreateImage((unsigned)image->width, (unsigned)image->height, 1);
+
+	if (pixels)
+		memcpy(pixels->data, image->rgba, (size_t)image->width * (size_t)image->height * 4);
+	return pixels;
+}
+
+/*
+ * The pixels image is drawn from when it comes to width x height device
+ * pixels: a raster picture's own, a vector one rendered at that size.
+ * NULL when it cannot be read. The image keeps them until it is cleared
+ * or drawn at another size.
+ */
+static RImage *imagePixels(W_GraphicsImage *image, double width, double height)
+{
+	Decoded *decoded = image->decoded;
+	const char *format;
+
+	if (image->decoder != &rasterDecoder) {
+		if (image->decoded && image->freeDecoded)
+			image->freeDecoded(image->decoded);
+		decoded = calloc(1, sizeof(Decoded));
+		image->decoded = decoded;
+		image->decoder = decoded ? &rasterDecoder : NULL;
+		image->freeDecoded = freeDecoded;
+		if (decoded == NULL)
+			return NULL;
+		format = image->bytes ? RGetImageDataFormat(image->bytes, image->size) : NULL;
+		decoded->vector = format && strcmp(format, "SVG") == 0;
+	}
+	if (image->rgba) {
+		if (!decoded->pixels)
+			decoded->pixels = pixelImage(image);
+		return decoded->pixels;
+	}
+	if (image->bytes == NULL)
+		return NULL;
+	if (decoded->vector) {
+		int w, h;
+
+		if (!(width > 0 && height > 0))
+			return NULL;
+		if (width * height > MAX_VECTOR_PIXELS) {
+			double s = sqrt(MAX_VECTOR_PIXELS / (width * height));
+
+			width *= s;
+			height *= s;
+		}
+		w = (int)fmax(1, ceil(width));
+		h = (int)fmax(1, ceil(height));
+		if (decoded->pixels && (int)decoded->pixels->width == w && (int)decoded->pixels->height == h)
+			return decoded->pixels;
+		if (decoded->pixels)
+			RReleaseImage(decoded->pixels);
+		decoded->pixels = RRenderSVG((const char *)image->bytes, image->size, w, h);
+		return decoded->pixels;
+	}
+	if (!decoded->tried) {
+		int w, h;
+
+		decoded->tried = 1;
+		if (!RGetImageDataSize(image->bytes, image->size, &w, &h) || (double)w * h <= MAX_IMAGE_PIXELS)
+			decoded->pixels = RDecodeImageData(image->bytes, image->size);
+	}
+	return decoded->pixels;
+}
+
 
 /* ------------------------------------------------------------------ */
 /* Sources                                                            */
@@ -367,11 +475,21 @@ static int paintSource(const W_DocDevice *device, const W_DocPaint *paint, Sourc
 		source->gradient = paint->gradient;
 		return paint->gradient != NULL && paint->gradient->stopCount > 0
 		    && W_MatrixInverse(toDevice, &source->deviceToSource);
-	case W_PaintPattern:
+	case W_PaintPattern: {
+		const RImage *tile;
+		W_Matrix inverse;
+
+		/* the tile fills the unit square of its space: its pixels at the size that square comes to */
+		if (paint->tile == NULL || !W_MatrixInverse(toDevice, &inverse))
+			return 0;
+		tile = imagePixels(paint->tile, hypot(toDevice.a, toDevice.b), hypot(toDevice.c, toDevice.d));
+		if (tile == NULL || tile->width == 0 || tile->height == 0)
+			return 0;
 		source->kind = SourceTile;
-		source->image = paint->tile;
-		return paint->tile != NULL && paint->tile->width > 0 && paint->tile->height > 0
-		    && W_MatrixInverse(toDevice, &source->deviceToSource);
+		source->image = tile;
+		source->deviceToSource = W_MatrixMultiply((W_Matrix){ tile->width, 0, 0, tile->height, 0, 0 }, inverse);
+		return 1;
+	}
 	}
 	return 0;
 }
@@ -571,13 +689,19 @@ static void drawUpright(W_RasterDevice *raster, RImage *image, W_Matrix m, Sourc
 	RReleaseImage(scaled);
 }
 
-static void rasterDrawImage(W_DocDevice *device, RImage *image, W_Matrix placement, double alpha, W_BlendMode mode)
+static void rasterDrawImage(W_DocDevice *device, W_GraphicsImage *drawn, W_Matrix placement, double alpha,
+			    W_BlendMode mode)
 {
 	W_RasterDevice *raster = (W_RasterDevice *)device;
 	W_Matrix toDevice = W_MatrixMultiply(device->pageToDevice, placement), inverse;
-	Source source = { .alpha = (float)alpha, .blend = mode, .image = image };
+	Source source = { .alpha = (float)alpha, .blend = mode };
+	RImage *image;
 
-	if (currentLayer(raster) == NULL || image == NULL || image->width <= 0 || image->height <= 0)
+	if (currentLayer(raster) == NULL || drawn == NULL)
+		return;
+	image = imagePixels(drawn, hypot(toDevice.a, toDevice.b), hypot(toDevice.c, toDevice.d));
+	source.image = image;
+	if (image == NULL || image->width <= 0 || image->height <= 0)
 		return;
 	if (isUpright(toDevice) && fabs(toDevice.a * toDevice.d) <= MAX_SCALED_PIXELS) {
 		drawUpright(raster, image, toDevice, &source);

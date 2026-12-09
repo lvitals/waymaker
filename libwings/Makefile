@@ -78,7 +78,7 @@ OBJS = $(UTIL_OBJS) $(RASTER_OBJS) $(CORE_OBJS) $(WIDGET_OBJS) $(DOCKAPP_OBJS)
 # formats, the view; the thumbnails of documents when a program asks for them
 WDOC_OBJS = src/lzma.o src/archive.o src/archivezip.o src/archivetar.o src/archive7z.o \
 	src/encoding.o src/encodingdata.o src/htmltokenizer.o src/htmlentities.o src/htmlparser.o src/xmlparser.o src/dom.o \
-	src/csssyntax.o src/cssselector.o src/csscolor.o src/cssdefinitions.o src/cssgrammar.o src/cssmedia.o src/csscompute.o src/htmlstyle.o src/htmlhints.o src/csscascade.o src/csscounter.o src/csscounterdata.o src/linebreak.o src/linebreakdata.o src/cssfont.o src/csslayout.o src/cssgenerated.o src/cssinline.o src/csspaint.o src/csstable.o src/cssimage.o src/cssgradient.o src/csspage.o src/url.o src/webbase.o src/webportwings.o src/document.o src/docraster.o src/docfont.o src/doctext.o src/doclinks.o src/doccomic.o \
+	src/csssyntax.o src/cssselector.o src/csscolor.o src/cssdefinitions.o src/cssgrammar.o src/cssmedia.o src/csscompute.o src/htmlstyle.o src/htmlhints.o src/csscascade.o src/csscounter.o src/csscounterdata.o src/linebreak.o src/linebreakdata.o src/cssfont.o src/csslayout.o src/cssgenerated.o src/cssinline.o src/csspaint.o src/csstable.o src/cssimage.o src/cssgradient.o src/csspage.o src/url.o src/webbase.o src/graphics.o src/webportwings.o src/document.o src/docraster.o src/docfont.o src/doctext.o src/doclinks.o src/doccomic.o \
 	src/wdocumentview.o src/docthumbnails.o
 
 # the interfaces the engines built on libwings (Sextant, the web engine; Quill, the documents)
@@ -293,7 +293,7 @@ check: $(TESTS) check-layers
 # whose port on libwings is webportwings.c)
 WEB_CORE_FILES = src/encoding.c src/encodingdata.c src/url.c src/htmltokenizer.c src/htmlentities.c \
 	src/htmlparser.c src/htmlstyle.c src/htmlhints.c src/xmlparser.c src/dom.c src/css*.c src/linebreak.c \
-	src/linebreakdata.c src/docraster.c src/docfont.c src/encodingP.h src/htmlP.h src/domP.h src/xmlparserP.h \
+	src/linebreakdata.c src/graphics.c src/docraster.c src/docfont.c src/encodingP.h src/htmlP.h src/domP.h src/xmlparserP.h \
 	src/css*P.h src/htmlstyleP.h src/linebreakP.h src/urlP.h src/graphicsP.h src/webplatformP.h
 WEB_CORE_FORBIDDEN = WINGs/WUtil\.h|WINGs/WBidi\.h|WINGs/WCompress\.h|WINGs/WXML\.h|WINGs/WCrypto\.h|WINGs/WINGs\.h|WINGs/WSystemFonts\.h|WINGs/WDesktop\.h|WINGs/WDocument\.h|WINGs/WArchive\.h|"WINGsP\.h"|"documentP\.h"|"fontdata\.h"|"bidi\.h"|"archiveP\.h"
 

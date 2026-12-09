@@ -484,15 +484,15 @@ of documents: the CSS layout paints through it too.
 |---|---|
 | `fillPath(device, path, ctm, rule, paint)` | a `W_Path` filled, nonzero or even-odd |
 | `strokePath(device, path, ctm, style, paint)` | its stroke; the `W_StrokeStyle` lengths in user space, width 0 a one pixel hairline |
-| `drawImage(device, image, placement, alpha, blend)` | an `RImage` in the unit square `placement` maps onto the page, as PDF places images |
+| `drawImage(device, image, placement, alpha, blend)` | a `W_GraphicsImage` (the bytes of a picture, which the device decodes, or RGBA pixels) in the unit square `placement` maps onto the page, as PDF places images; the raster device keeps what it decoded in the image and renders an SVG at the size it is drawn at |
 | `pushClip(device, path, ctm, rule)` / `popClip(device)` | what follows clipped to the path too, until the matching pop |
 | `beginGroup(device, alpha, blend)` / `endGroup(device)` | what follows composited as one isolated group |
 | `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | a glyph of a `W_DocFont`; `text` is what it stands for, for the devices that keep text |
 | `addLink(device, link)` | a `W_DocLink`: its area and a `uri`, or with `uri` NULL a `page` of the same document and its point |
 
 A `W_DocPaint` is a solid colour, a `W_Gradient` (linear or radial, pad,
-reflect or repeat) or a pattern tile (an `RImage` repeated over the
-plane), placed by `paintToPage`, with a constant `alpha` and a
+reflect or repeat) or a pattern tile (a `W_GraphicsImage` filling the
+unit square of its space, repeated over the plane), placed by `paintToPage`, with a constant `alpha` and a
 `W_BlendMode`: normal, the separable modes (multiply, screen, overlay,
 darken, lighten, colour dodge and burn, hard and soft light, difference,
 exclusion) and the non-separable ones (hue, saturation, color,

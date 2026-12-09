@@ -96,6 +96,33 @@ typedef enum {
 	W_BlendLuminosity
 } W_BlendMode;
 
+/*
+ * An image the context draws: the bytes of an encoded picture (any format
+ * the drawing device reads: PNG, JPEG, SVG...), or pixels (RGBA, 8 bits a
+ * channel, not premultiplied, rows top down). It is drawn into the unit
+ * square of its space, at whatever size that comes to on the device: a
+ * raster device decodes the bytes and renders a vector picture at that
+ * size, another may keep the bytes as they are. What a device decodes it
+ * keeps here (decoded, freed with the image) to draw the image again; a
+ * device that finds another's there frees it and decodes its own.
+ */
+typedef struct W_GraphicsImage {
+	const unsigned char *bytes;	/* encoded, the caller's; NULL: pixels */
+	size_t size;
+	unsigned char *rgba;		/* pixels, the image's (W_SetImagePixels) */
+	int width, height;
+	const void *decoder;		/* which device decoded it (its own key), NULL none */
+	void *decoded;
+	void (*freeDecoded)(void *decoded);
+} W_GraphicsImage;
+
+/* an image of encoded bytes, which stay the caller's and must outlive it */
+void W_InitGraphicsImage(W_GraphicsImage *image, const unsigned char *bytes, size_t size);
+/* an image of width x height pixels, transparent: 0 when that is too many to hold */
+int W_SetImagePixels(W_GraphicsImage *image, int width, int height);
+/* what the image holds freed (its pixels, what a device decoded): the bytes are left alone */
+void W_ClearGraphicsImage(W_GraphicsImage *image);
+
 typedef enum {
 	W_PaintSolid,
 	W_PaintGradient,
@@ -106,7 +133,7 @@ typedef struct {
 	W_PaintKind kind;
 	W_Color color;			/* solid */
 	const W_Gradient *gradient;	/* in its own space */
-	RImage *tile;			/* pattern: one tile, its pixels its space */
+	W_GraphicsImage *tile;		/* pattern: one tile, in the unit square of its space */
 	W_Matrix paintToPage;		/* the gradient's or the tile's space to the page */
 	double alpha;			/* the constant opacity, 0 to 1 (PDF's ca and CA) */
 	W_BlendMode blend;
@@ -127,7 +154,8 @@ typedef struct {
 	 * placement: (0, 0) is the image's top left corner, (1, 1) its
 	 * bottom right one, as PDF places images.
 	 */
-	void (*drawImage)(W_DocDevice *device, RImage *image, W_Matrix placement, double alpha, W_BlendMode blend);
+	void (*drawImage)(W_DocDevice *device, W_GraphicsImage *image, W_Matrix placement, double alpha,
+			  W_BlendMode blend);
 	/* what is drawn next is clipped to the path too, until the matching popClip */
 	void (*pushClip)(W_DocDevice *device, const W_Path *path, W_Matrix ctm, W_FillRule rule);
 	void (*popClip)(W_DocDevice *device);
@@ -170,7 +198,8 @@ static inline void W_DocStrokePath(W_DocDevice *d, const W_Path *path, W_Matrix 
 		d->ops->strokePath(d, path, ctm, style, paint);
 }
 
-static inline void W_DocDrawImage(W_DocDevice *d, RImage *image, W_Matrix placement, double alpha, W_BlendMode blend)
+static inline void W_DocDrawImage(W_DocDevice *d, W_GraphicsImage *image, W_Matrix placement, double alpha,
+				  W_BlendMode blend)
 {
 	if (d->ops->drawImage)
 		d->ops->drawImage(d, image, placement, alpha, blend);

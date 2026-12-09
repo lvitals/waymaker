@@ -602,16 +602,15 @@ static WMDocumentStatus comicRenderPage(void *state, int index, W_DocDevice *dev
 	ComicPage *page = &comic->pages[index];
 	WMDocumentStatus result = measure(comic, page);
 	W_Matrix placement;
-	RImage *image;
+	W_GraphicsImage image;
 
 	if (result != WMDocumentOK)
 		return result;
-	image = RDecodeImageData(page->bytes, page->size);
-	if (image == NULL)
-		return RErrorCode == RERR_NOMEMORY ? WMDocumentErrorNoMemory : WMDocumentErrorUnsupported;
+	/* the picture as it is: the device decodes it (its size read by measure) */
+	W_InitGraphicsImage(&image, page->bytes, page->size);
 	placement = turnedPlacement(page->width * POINTS_PER_PIXEL, page->height * POINTS_PER_PIXEL, page->rotation);
-	W_DocDrawImage(device, image, placement, 1, W_BlendNormal);
-	RReleaseImage(image);
+	W_DocDrawImage(device, &image, placement, 1, W_BlendNormal);
+	W_ClearGraphicsImage(&image);
 	return WMDocumentOK;
 }
 

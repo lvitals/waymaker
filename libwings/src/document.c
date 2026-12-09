@@ -870,20 +870,3 @@ WMDocumentStatus WMSaveDocumentWithOptions(WMDocument *doc, const char *path, co
 	}
 	return result;
 }
-
-/* ------------------------------------------------------------------ */
-/* Devices                                                            */
-/* ------------------------------------------------------------------ */
-
-W_DocPaint W_DocSolidPaint(double r, double g, double b)
-{
-	W_DocPaint paint;
-
-	memset(&paint, 0, sizeof(paint));
-	paint.kind = W_PaintSolid;
-	paint.color = (W_Color){ (float)r, (float)g, (float)b, 1 };
-	paint.paintToPage = W_IdentityMatrix;
-	paint.alpha = 1;
-	paint.blend = W_BlendNormal;
-	return paint;
-}

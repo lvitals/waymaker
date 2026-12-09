@@ -411,17 +411,19 @@ A layout engine of its own. dillo is the reference for its architecture:
    whose `src` is an image (its text alternative when it is not), an
    outermost `<svg>` of an HTML document written back as XML for the SVG
    renderer; images loaded through the caller, each URL once, `data:`
-   ones read by the engine (`src/cssimage.c`), PNG, JPEG and SVG; their
-   natural size and ratio read from the PNG and JPEG headers or the SVG
-   root, so that laying out decodes nothing, the pixels decoded when
-   first painted; a header asking for more pixels than a photograph has
-   taken as broken. Sized from `width` and `height`, what they leave
-   auto from the natural size, the ratio (`aspect-ratio`, `auto &&
-   <ratio>` under the natural one), the containing block's width for a
-   ratio alone, then the default object size of 300 by 150; min and max
-   by the table of 10.4 when both were auto; inline ones atomic on their
-   lines with their baseline at the bottom margin edge; floated,
-   positioned and in table cells alike.
+   ones read by the engine (`src/cssimage.c`); which bytes are images,
+   and their natural size and ratio, asked of the platform
+   (`imageSize`: from the header or the SVG root, so that laying out
+   decodes nothing); the bytes handed to the graphics context as they
+   are, decoded by the device that draws them (the raster one: any
+   format wraster reads, a header asking for more pixels than a
+   photograph has taken as broken). Sized from `width` and `height`,
+   what they leave auto from the natural size, the ratio
+   (`aspect-ratio`, `auto && <ratio>` under the natural one), the
+   containing block's width for a ratio alone, then the default object
+   size of 300 by 150; min and max by the table of 10.4 when both were
+   auto; inline ones atomic on their lines with their baseline at the
+   bottom margin edge; floated, positioned and in table cells alike.
 4. **Output**: the boxes drawn through the device (`src/csspaint.c`) in
    the order of CSS 2.1, appendix E: the canvas's background (the root's
    or the body's, its images placed as on that box and painted over the

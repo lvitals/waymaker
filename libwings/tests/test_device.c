@@ -226,7 +226,7 @@ static void testPaints(void)
 	Page page;
 	W_Gradient ramp = { 0 };
 	W_DocPaint paint = W_DocSolidPaint(0, 0, 0);
-	RImage *tile = RCreateImage(2, 2, 0);
+	W_GraphicsImage tile = { 0 };
 
 	/* a gradient from black at x 0 to white at x 20: grey in the middle */
 	ramp.x2 = SIDE;
@@ -239,15 +239,17 @@ static void testPaints(void)
 	fillRectangle(&page, 0, 0, SIDE, 5, &paint);
 	CHECK(pixelIs(&page, 0, 2, 6, 6, 6));	/* the centre of pixel 0: 0.5 / 20 */
 	CHECK(pixelIs(&page, 10, 2, 134, 134, 134));
-	/* a pattern: a 2 x 2 checker tile, a page point a pixel, sampled at its pixels' centres */
+	/* a pattern: a 2 x 2 checker tile over 2 x 2 page points, a point a pixel, sampled at its pixels' centres */
+	CHECK(W_SetImagePixels(&tile, 2, 2));
 	for (int i = 0; i < 4; i++) {
 		unsigned char value = (i == 0 || i == 3) ? 0 : 255;
 
-		tile->data[3 * i] = tile->data[3 * i + 1] = tile->data[3 * i + 2] = value;
+		tile.rgba[4 * i] = tile.rgba[4 * i + 1] = tile.rgba[4 * i + 2] = value;
+		tile.rgba[4 * i + 3] = 255;
 	}
 	paint.kind = W_PaintPattern;
-	paint.tile = tile;
-	paint.paintToPage = W_IdentityMatrix;
+	paint.tile = &tile;
+	paint.paintToPage = (W_Matrix){ 2, 0, 0, 2, 0, 0 };
 	fillRectangle(&page, 0, 10, SIDE, 4, &paint);
 	CHECK(pixelIs(&page, 0, 10, 0, 0, 0));
 	CHECK(pixelIs(&page, 1, 10, 255, 255, 255));
@@ -255,23 +257,24 @@ static void testPaints(void)
 	CHECK(pixelIs(&page, 18, 12, 0, 0, 0));		/* tiles on */
 	CHECK(pixelIs(&page, 19, 13, 0, 0, 0));
 	/* the tile moved by one point: the checker the other way round, before its origin too */
-	paint.paintToPage = (W_Matrix){ 1, 0, 0, 1, 1, 0 };
+	paint.paintToPage = (W_Matrix){ 2, 0, 0, 2, 1, 0 };
 	fillRectangle(&page, 0, 15, SIDE, 4, &paint);
 	CHECK(pixelIs(&page, 0, 16, 255, 255, 255));	/* black unmoved */
 	CHECK(pixelIs(&page, 1, 16, 0, 0, 0));
 	CHECK(pixelIs(&page, 2, 15, 0, 0, 0));
-	RReleaseImage(tile);
+	W_ClearGraphicsImage(&tile);
 	CHECK(closePage(&page));
 }
 
 static void testImages(void)
 {
 	Page page;
-	RImage *image = RCreateImage(2, 1, 0);
+	W_GraphicsImage pixels = { 0 }, *image = &pixels;
 	W_Matrix turned = { 0, 10, -10, 0, 15, 5 };	/* a quarter turn: the image's x along the page's y */
 
-	image->data[0] = 255, image->data[1] = 0, image->data[2] = 0;
-	image->data[3] = 0, image->data[4] = 0, image->data[5] = 255;
+	CHECK(W_SetImagePixels(image, 2, 1));
+	image->rgba[0] = 255, image->rgba[3] = 255;
+	image->rgba[6] = 255, image->rgba[7] = 255;
 	openPage(&page, SIDE, SIDE);
 	/* upright, 10 x 10: red on the left half, blue on the right */
 	page.device->ops->drawImage(page.device, image, (W_Matrix){ 10, 0, 0, 10, 0, 0 }, 1, W_BlendNormal);
@@ -286,7 +289,7 @@ static void testImages(void)
 	/* at half opacity onto white */
 	page.device->ops->drawImage(page.device, image, (W_Matrix){ 4, 0, 0, 4, 16, 16 }, 0.5, W_BlendNormal);
 	CHECK(pixelIs(&page, 16, 18, 255, 128, 128));
-	RReleaseImage(image);
+	W_ClearGraphicsImage(image);
 	CHECK(closePage(&page));
 }
 

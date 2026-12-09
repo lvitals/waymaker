@@ -488,14 +488,10 @@ static void pushRectClip(Painter *p, double x0, double y0, double x1, double y1)
 /* an image drawn at a rectangle */
 static void drawImageAt(Painter *p, W_CSSImage *image, double x, double y, double width, double height)
 {
-	double scale = deviceScale(p);
-	RImage *pixels;
 	W_Matrix place = { width, 0, 0, height, x, y };
 
-	if (width <= 0 || height <= 0 || (pixels = W_CSSImagePixels(image, width * scale, height * scale)) == NULL)
-		return;
-	W_DocDrawImage(p->device, pixels, W_MatrixMultiply(p->toPage, place), 1, W_BlendNormal);
-	RReleaseImage(pixels);
+	if (width > 0 && height > 0)
+		W_DocDrawImage(p->device, W_CSSImageGraphic(image), W_MatrixMultiply(p->toPage, place), 1, W_BlendNormal);
 }
 
 /* what a background layer shows: a loaded image or a gradient (of the style's colors) */
@@ -546,25 +542,28 @@ static void drawSource(Painter *p, const Source *s, double x, double y, double w
 	}
 }
 
-/* a source's pixels at a size in device pixels (a tile): an image's, a gradient sampled at each pixel's center */
-static RImage *sourcePixels(Painter *p, const Source *s, double width, double height, double scale)
+/*
+ * A source as one tile, drawn into its unit square: an image as it is, a
+ * gradient sampled at the center of each device pixel of a tile width x
+ * height px into the pixels of own. NULL when there is none.
+ */
+static W_GraphicsImage *sourceTile(Painter *p, const Source *s, double width, double height, double scale,
+				   W_GraphicsImage *own)
 {
 	W_Gradient gradient;
 	W_Matrix toBox, fromBox;
 	double solid[4];
 	int pw = (int)ceil(width * scale), ph = (int)ceil(height * scale), kind;
-	RImage *tile;
 
 	if (s->image)
-		return W_CSSImagePixels(s->image, width * scale, height * scale);
+		return W_CSSImageGraphic(s->image);
 	kind = W_CSSGradient(p->l, s->style, s->gradient, width, height, &gradient, &toBox, solid);
-	if (kind == 0 || pw <= 0 || ph <= 0 || (double)pw * ph > MAX_TILE_PIXELS
-	    || (tile = RCreateImage(pw, ph, 1)) == NULL)
+	if (kind == 0 || pw <= 0 || ph <= 0 || (double)pw * ph > MAX_TILE_PIXELS || !W_SetImagePixels(own, pw, ph))
 		return NULL;
 	fromBox = W_MatrixInvert(toBox);
 	for (int j = 0; j < ph; j++)
 		for (int i = 0; i < pw; i++) {
-			unsigned char *px = tile->data + ((size_t)j * pw + i) * 4;
+			unsigned char *px = own->rgba + ((size_t)j * pw + i) * 4;
 			double gx, gy;
 			W_Color c;
 
@@ -579,7 +578,7 @@ static RImage *sourcePixels(Painter *p, const Source *s, double width, double he
 			px[2] = (unsigned char)lround(c.b * 255);
 			px[3] = (unsigned char)lround(c.a * 255);
 		}
-	return tile;
+	return own;
 }
 
 /*
@@ -767,10 +766,11 @@ static void paintImageLayer(Painter *p, const W_CSSStyle *style, int layer, cons
 	if (step[0] == w && step[1] == h && (repeat[0] != RepeatOnce || repeat[1] != RepeatOnce)) {
 		/* the tiles touch: one pattern over the band they cover */
 		double scale = deviceScale(p);
-		RImage *tile = sourcePixels(p, source, w, h, scale);
+		W_GraphicsImage own = { 0 };
+		W_GraphicsImage *tile = sourceTile(p, source, w, h, scale, &own);
 
 		if (tile) {
-			W_Matrix place = { w / tile->width, 0, 0, h / tile->height, pos[0], pos[1] };
+			W_Matrix place = { w, 0, 0, h, pos[0], pos[1] };
 			W_DocPaint paint = W_DocSolidPaint(0, 0, 0);
 			W_Path path;
 			double x0 = repeat[0] == RepeatOnce ? pos[0] : clipBox[0];
@@ -789,8 +789,8 @@ static void paintImageLayer(Painter *p, const W_CSSStyle *style, int layer, cons
 			W_PathClose(&path);
 			W_DocFillPath(p->device, &path, p->toPage, W_FillNonZero, &paint);
 			W_FreePath(&path);
-			RReleaseImage(tile);
 		}
+		W_ClearGraphicsImage(&own);
 	} else {
 		int drawn = 0;
 

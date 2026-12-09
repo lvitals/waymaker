@@ -51,6 +51,9 @@ typedef struct {
 	 */
 	unsigned char *(*load)(void *data, const char *url, size_t *size);
 	const char *base;		/* the document's URL: what its images' URLs resolve against; NULL none */
+	/* where the engine runs (webplatformP.h): which bytes are images, and their natural sizes; NULL: no image
+	 * is shown */
+	const W_WebPlatform *platform;
 } W_CSSLayoutOptions;
 
 /* the document's root element laid out with the cascade's styles; options as above */
@@ -381,10 +384,8 @@ W_CSSImage *W_CSSLayoutImage(W_CSSLayout *layout, const char *url);
 W_CSSImage *W_CSSInlineSVG(W_CSSLayout *layout, const W_DomNode *svg);
 /* its natural width, height (below 0: none) and ratio (width / height, 0: none) (Images 3, 5.1) */
 void W_CSSImageNaturalSize(const W_CSSImage *image, double *width, double *height, double *ratio);
-/* whether it is drawn as a vector: then rendered for each size it is painted at */
-int W_CSSImageIsVector(const W_CSSImage *image);
-/* the pixels to paint it at width x height device pixels (a raster image's own): retained, RReleaseImage them */
-RImage *W_CSSImagePixels(W_CSSImage *image, double width, double height);
+/* what the graphics context draws: its bytes, decoded by the device (the image's, freed with the layout) */
+W_GraphicsImage *W_CSSImageGraphic(W_CSSImage *image);
 void W_CSSFreeImages(W_CSSLayout *layout);
 
 /*

@@ -3,10 +3,11 @@
  *
  * What the engine asks of the system, answered by libwings: the fonts of
  * the font database (WSystemFonts.h), the files of file: URLs, the colors
- * of the desktop's theme (WMGetDesktopColors), the bidi classes of
- * WBidi.h. Only translation lives
- * here: the choices are the engine's (which family, which face) or
- * libwings' (which fonts are installed, which theme is on).
+ * of the desktop's theme (WMGetDesktopColors), the sizes of the pictures
+ * wraster decodes (the raster device, docraster.c, decodes them), the
+ * bidi classes of WBidi.h. Only translation lives here: the choices are
+ * the engine's (which family, which face) or libwings' (which fonts are
+ * installed, which theme is on).
  *
  * The theme is read once and kept until libwings says the palette
  * changed (WMPaletteDidChangeNotification): no file is read again
@@ -186,6 +187,26 @@ static int systemColor(void *data, W_CSSSystemColor which, double rgba[4])
 	return 1;
 }
 
+/* the formats wraster decodes: an SVG's size from its root, the others' in pixels from their header */
+static int imageSize(void *data, const unsigned char *bytes, size_t size, double *width, double *height,
+		     double *ratio)
+{
+	const char *format = RGetImageDataFormat(bytes, size);
+	int w, h;
+
+	(void)data;
+	if (format == NULL)
+		return 0;
+	if (strcmp(format, "SVG") == 0)
+		return RGetSVGDataSize((const char *)bytes, size, width, height, ratio);
+	if (!RGetImageDataSize(bytes, size, &w, &h) || w <= 0 || h <= 0)
+		return 0;
+	*width = w;
+	*height = h;
+	*ratio = (double)w / h;
+	return 1;
+}
+
 /* the Bidi_Class of WBidi.h (the Unicode Character Database), name by name */
 static W_WebBidiClass bidiClass(void *data, unsigned codepoint)
 {
@@ -227,6 +248,7 @@ const W_WebPlatform *W_WingsWebPlatform(void)
 		.load = load,
 		.systemColor = systemColor,
 		.bidiClass = bidiClass,
+		.imageSize = imageSize,
 	};
 
 	return &platform;

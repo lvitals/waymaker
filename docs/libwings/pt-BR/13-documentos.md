@@ -485,15 +485,15 @@ de documentos: o layout do CSS pinta por ele também.
 |---|---|
 | `fillPath(device, path, ctm, rule, paint)` | um `W_Path` preenchido, nonzero ou even-odd |
 | `strokePath(device, path, ctm, style, paint)` | o seu traço; as medidas do `W_StrokeStyle` no espaço do usuário, largura 0 é uma linha de um pixel |
-| `drawImage(device, image, placement, alpha, blend)` | um `RImage` no quadrado unitário que `placement` leva à página, como o PDF posiciona imagens |
+| `drawImage(device, image, placement, alpha, blend)` | uma `W_GraphicsImage` (os bytes de uma imagem, que o dispositivo decodifica, ou pixels RGBA) no quadrado unitário que `placement` leva à página, como o PDF posiciona imagens; o dispositivo raster guarda na imagem o que decodificou e desenha um SVG no tamanho em que ele é desenhado |
 | `pushClip(device, path, ctm, rule)` / `popClip(device)` | o que vem depois recortado também pelo caminho, até o pop correspondente |
 | `beginGroup(device, alpha, blend)` / `endGroup(device)` | o que vem depois composto como um grupo isolado |
 | `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | um glifo de um `W_DocFont`; `text` é o que ele representa, para os dispositivos que guardam texto |
 | `addLink(device, link)` | um `W_DocLink`: a sua área e um `uri`, ou com `uri` NULL uma `page` do mesmo documento e o seu ponto |
 
 Um `W_DocPaint` é uma cor sólida, um `W_Gradient` (linear ou radial,
-pad, reflect ou repeat) ou um ladrilho de padrão (um `RImage` repetido
-pelo plano), posicionado por `paintToPage`, com um `alpha` constante e
+pad, reflect ou repeat) ou um ladrilho de padrão (uma `W_GraphicsImage` que
+ocupa o quadrado unitário do seu espaço, repetida pelo plano), posicionado por `paintToPage`, com um `alpha` constante e
 um `W_BlendMode`: normal, os modos separáveis (multiply, screen,
 overlay, darken, lighten, color dodge e burn, hard e soft light,
 difference, exclusion) e os não separáveis (hue, saturation, color,

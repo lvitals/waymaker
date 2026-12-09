@@ -111,6 +111,7 @@ static Page *open(const char *html)
 	layout.viewportWidth = VIEWPORT_WIDTH;
 	layout.viewportHeight = VIEWPORT_HEIGHT;
 	layout.load = testLoad;
+	layout.platform = W_WingsWebPlatform();
 	layout.base = "http://t/";
 	page->layout = W_CSSLayoutDocument(page->cascade, page->document, &layout);
 	return page;
