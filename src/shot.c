@@ -278,11 +278,14 @@ void shot_view_mapped(struct wm_view *view)
 		view->ext_handle->data = view;
 }
 
+static void alones_forget(struct wm_view *view);
+
 void shot_view_unmapped(struct wm_view *view)
 {
 	if (view->ext_handle)
 		wlr_ext_foreign_toplevel_handle_v1_destroy(view->ext_handle);
 	view->ext_handle = NULL;
+	alones_forget(view);
 }
 
 /*
@@ -293,21 +296,26 @@ void shot_view_unmapped(struct wm_view *view)
  */
 struct alone {
 	struct wlr_scene *scene;
-	struct wlr_scene_tree *surfaces;
+	struct wlr_scene_tree *surfaces;	/* NULL once the window's surface is gone */
+	struct wm_view *view;	/* NULL once the window is unmapped */
+	struct wlr_box geo;	/* the window's geometry, from its surface: where the surfaces are cut */
 	struct wlr_ext_image_capture_source_v1 *source;
 	struct wl_list link;	/* shot.alones */
 	struct wl_listener destroy;
+	struct wl_listener surfacesDestroy;
 	struct wl_listener frame;	/* before the source draws */
 };
 
 /*
  * The image is as large as the nodes of the scene reach, the hidden ones counted
  * too: a surface with nothing to show (unmapped, without a buffer, a program's spare
- * one placed far outside its window) would leave an empty band around the window.
- * Such a surface waits at the corner of the window, out of the way; a shown one
- * goes back where it belongs. (px, py): the parent of the node, from the window's surface.
+ * one placed far outside its window) or a part drawn outside the window's geometry
+ * (shadows, a surface off to the side) would leave an empty band around the window.
+ * The surfaces are cut to the geometry; what is left of a surface goes where the cut
+ * puts it, a surface with nothing left waits at the corner of the geometry, out of
+ * the way. (px, py): the parent of the node, from the window's surface.
  */
-static void tidy_node(struct wlr_scene_node *node, int px, int py, bool hidden)
+static void tidy_node(struct wlr_scene_node *node, int px, int py, bool hidden, const struct wlr_box *geo)
 {
 	if (node->type == WLR_SCENE_NODE_TREE) {
 		struct wlr_scene_tree *tree = wlr_scene_tree_from_node(node);
@@ -315,19 +323,61 @@ static void tidy_node(struct wlr_scene_node *node, int px, int py, bool hidden)
 
 		hidden = hidden || !node->enabled;
 		wl_list_for_each(child, &tree->children, link)
-			tidy_node(child, px + node->x, py + node->y, hidden);
+			tidy_node(child, px + node->x, py + node->y, hidden, geo);
 	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
 		struct wlr_scene_buffer *b = wlr_scene_buffer_from_node(node);
-		bool shown = !hidden && node->enabled && b->buffer != NULL;
+		struct wlr_scene_surface *s = wlr_scene_surface_try_from_buffer(b);
+		struct wlr_box box, left;
 
-		if (wlr_scene_surface_try_from_buffer(b))
-			wlr_scene_node_set_position(node, shown ? 0 : -px, shown ? 0 : -py);
+		if (s == NULL)
+			return;
+		box = (struct wlr_box){ px, py, s->surface->current.width, s->surface->current.height };
+		if (!hidden && node->enabled && b->buffer != NULL && wlr_box_intersection(&left, &box, geo))
+			wlr_scene_node_set_position(node, left.x - px, left.y - py);
+		else
+			wlr_scene_node_set_position(node, geo->x - px, geo->y - py);
 	}
 }
 
 static void alone_tidy(struct alone *a)
 {
-	tidy_node(&a->surfaces->node, -a->surfaces->node.x, -a->surfaces->node.y, false);
+	if (a->surfaces == NULL)
+		return;
+	if (a->view) {
+		const struct wlr_box *geo = view_geometry(a->view);
+		int gx = a->view->toplevel ? a->view->toplevel->base->geometry.x : 0;
+		int gy = a->view->toplevel ? a->view->toplevel->base->geometry.y : 0;
+
+		/* the geometry may have moved inside the surface since: kept under the title bar */
+		wlr_scene_node_set_position(&a->surfaces->node, a->view->content->node.x - gx,
+					    a->view->content->node.y - gy);
+		if (!wlr_box_empty(geo)) {
+			a->geo = *geo;
+			wlr_scene_subsurface_tree_set_clip(&a->surfaces->node, &a->geo);
+		}
+	}
+	if (!wlr_box_empty(&a->geo))
+		tidy_node(&a->surfaces->node, -a->surfaces->node.x, -a->surfaces->node.y, false, &a->geo);
+}
+
+/* the window is gone: its surfaces stay cut as they were last */
+static void alones_forget(struct wm_view *view)
+{
+	struct alone *a;
+
+	wl_list_for_each(a, &shot.alones, link)
+		if (a->view == view)
+			a->view = NULL;
+}
+
+static void alone_surfaces_destroy(struct wl_listener *listener, void *data)
+{
+	struct alone *a = wl_container_of(listener, a, surfacesDestroy);
+
+	(void)data;
+	wl_list_remove(&a->surfacesDestroy.link);
+	wl_list_init(&a->surfacesDestroy.link);
+	a->surfaces = NULL;
 }
 
 static void alone_frame(struct wl_listener *listener, void *data)
@@ -356,6 +406,7 @@ static void alone_destroy(struct wl_listener *listener, void *data)
 	(void)data;
 	wl_list_remove(&a->destroy.link);
 	wl_list_remove(&a->frame.link);
+	wl_list_remove(&a->surfacesDestroy.link);
 	wl_list_remove(&a->link);
 	wlr_scene_node_destroy(&a->scene->tree.node);
 	free(a);
@@ -383,6 +434,8 @@ static void alone_watch(struct alone *a)
 	}
 	a->destroy.notify = alone_destroy;
 	wl_signal_add(&a->source->events.destroy, &a->destroy);
+	a->surfacesDestroy.notify = alone_surfaces_destroy;
+	wl_signal_add(&a->surfaces->node.events.destroy, &a->surfacesDestroy);
 	alone_tidy(a);
 }
 
@@ -455,6 +508,7 @@ static void new_toplevel_source(struct wl_listener *listener, void *data)
 		return;
 	}
 	a->surfaces = surfaces;
+	a->view = v;
 	a->source = source;
 	alone_watch(a);
 	wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request_accept(req, source);
