@@ -461,6 +461,15 @@ static void testPseudoElements(void)
 	value = W_CSSStyleValueText(p, "content");
 	CHECK_STR(value, "normal");
 	wfree(value);
+	/* ::before::marker styles the marker of ::before, not ::before (the sheet of Lists 3 has one) */
+	value = W_CSSStyleValueText(before, "unicode-bidi");
+	CHECK_STR(value, "normal");
+	wfree(value);
+	/* whether a rule may give a pseudo-element a value */
+	CHECK(W_CSSCascadeMayMatchPseudo(page->cascade, elementOf(page, "t"), W_CSSPseudoBefore));
+	CHECK(W_CSSCascadeMayMatchPseudo(page->cascade, elementOf(page, "t"), W_CSSPseudoMarker));
+	CHECK(!W_CSSCascadeMayMatchPseudo(page->cascade, elementOf(page, "t"), W_CSSPseudoFirstLetter));
+	CHECK(!W_CSSCascadeMayMatchPseudo(page->cascade, elementOf(page, "d"), W_CSSPseudoAfter));
 	W_FreeCSSStyle(before);
 	W_FreeCSSStyle(after);
 	closePage(page);

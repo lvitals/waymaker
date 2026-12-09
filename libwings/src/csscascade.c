@@ -235,6 +235,14 @@ typedef struct {
 
 struct Index;
 static void freeIndex(struct Index *x);
+struct Scratch;
+static void freeScratch(struct Scratch *s);
+
+/* what the cascade gave a property: its entries from the highest */
+typedef struct {
+	int *entries;
+	int count, capacity;
+} Candidates;
 
 struct W_CSSCascade {
 	W_CSSCascadeOptions options;
@@ -262,6 +270,15 @@ struct W_CSSCascade {
 	char *initialRead;		/* 1 read; 2 computed the same, 3 computed into initialComputed, 4 computed with the element */
 	W_CSSValueList *initialComputed;
 	W_CSSValueList zero;			/* "0px", the width of a border without a style */
+	/* what every style starts from (prepare) */
+	const W_CSSValueList **defaults;	/* by property: its initial value (computed once it is known the same everywhere) */
+	int *inherited;			/* the inherited longhands: the parent's value */
+	int inheritedCount;
+	int *unsettled;		/* the other longhands whose initial value each element computes again (settle) */
+	int unsettledCount;
+	int settled;			/* unsettled up to date */
+	struct Scratch *scratch;	/* compute's, kept between elements */
+	int scratchBusy;		/* ... in use (a callback computing another style meanwhile) */
 	int html;			/* the rendering of HTML: its hints and rules in prose (W_CSSCascadeAddHTMLStyle) */
 	int quirks;			/* ... of a document in quirks mode */
 	int order;
@@ -392,6 +409,10 @@ void W_FreeCSSCascade(W_CSSCascade *c)
 	wfree(c->initial);
 	wfree(c->initialComputed);
 	W_FreeCSSValues(&c->zero);
+	freeScratch(c->scratch);
+	wfree(c->defaults);
+	wfree(c->inherited);
+	wfree(c->unsettled);
 	wfree(c->initialRead);
 	wfree(c);
 }
@@ -1529,6 +1550,7 @@ struct Index {
 	int allCount, allCapacity;
 	int indexed;		/* the rules indexed so far */
 	unsigned *seen;		/* a rule's last matching: each is matched once per element */
+	unsigned *pseudos;	/* the pseudo-elements a rule's selectors name, one bit each */
 	unsigned stamp;
 };
 
@@ -1629,6 +1651,16 @@ static void indexRule(struct Index *x, const Rule *r, int rule)
 	}
 }
 
+/*
+ * The pseudo-element of the element a selector styles (W_CSSNoPseudoElement
+ * the element itself); -1 for a pseudo-element of a pseudo-element
+ * (::before::marker), which is none of the styles computed here
+ */
+static int styledPseudo(const W_CSSSelector *selector)
+{
+	return selector->pseudoElementCount > 1 ? -1 : (int)W_CSSSelectorPseudoElement(selector);
+}
+
 static void updateIndex(W_CSSCascade *c)
 {
 	struct Index *x = c->index;
@@ -1638,8 +1670,13 @@ static void updateIndex(W_CSSCascade *c)
 	if (x->indexed == c->ruleCount)
 		return;
 	x->seen = wrealloc(x->seen, sizeof(unsigned) * (size_t)c->ruleCount);
+	x->pseudos = wrealloc(x->pseudos, sizeof(unsigned) * (size_t)c->ruleCount);
 	for (int i = x->indexed; i < c->ruleCount; i++) {
 		x->seen[i] = 0;
+		x->pseudos[i] = 0;
+		for (int k = 0; c->rules[i].selectors && k < c->rules[i].selectors->count; k++)
+			if (styledPseudo(&c->rules[i].selectors->selectors[k]) >= 0)
+				x->pseudos[i] |= 1u << styledPseudo(&c->rules[i].selectors->selectors[k]);
 		indexRule(x, &c->rules[i], i);
 	}
 	x->indexed = c->ruleCount;
@@ -1656,6 +1693,7 @@ static void freeIndex(struct Index *x)
 	wfree(x->buckets);
 	wfree(x->all);
 	wfree(x->seen);
+	wfree(x->pseudos);
 	wfree(x);
 }
 
@@ -1710,6 +1748,32 @@ static void candidateRules(W_CSSCascade *c, const W_DomNode *element, void (*fn)
 		wfree(key);
 	}
 #undef VISIT
+}
+
+typedef struct {
+	const unsigned *pseudos;
+	unsigned bit;
+	int found;
+} PseudoWork;
+
+static void namesPseudo(void *data, int rule)
+{
+	PseudoWork *pw = data;
+
+	if (pw->pseudos[rule] & pw->bit)
+		pw->found = 1;
+}
+
+int W_CSSCascadeMayMatchPseudo(W_CSSCascade *cascade, const W_DomNode *element, W_CSSPseudoElement pseudo)
+{
+	PseudoWork pw;
+
+	updateIndex(cascade);
+	pw.pseudos = cascade->index->pseudos;
+	pw.bit = 1u << pseudo;
+	pw.found = 0;
+	candidateRules(cascade, element, namesPseudo, &pw);
+	return pw.found;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1776,12 +1840,6 @@ static void addEntries(W_CSSCascade *c, Entries *e, const Rule *r, unsigned spec
 /* Computing a style                                                  */
 /* ------------------------------------------------------------------ */
 
-/* what the cascade gave a property: its entries from the highest */
-typedef struct {
-	int *entries;
-	int count, capacity;
-} Candidates;
-
 static void addCandidate(Candidates *c, int entry)
 {
 	if (c->count == c->capacity) {
@@ -1789,6 +1847,54 @@ static void addCandidate(Candidates *c, int entry)
 		c->entries = wrealloc(c->entries, sizeof(int) * (size_t)c->capacity);
 	}
 	c->entries[c->count++] = entry;
+}
+
+/* compute's lists: each property's entries, and the properties given any, once each */
+struct Scratch {
+	Candidates *byProperty;
+	int *touched;
+	int touchedCount;
+	char *isTouched;
+};
+
+static struct Scratch *newScratch(void)
+{
+	struct Scratch *s = wmalloc(sizeof(struct Scratch));
+
+	s->byProperty = wmalloc(sizeof(Candidates) * (size_t)W_CSSPropertyCount);
+	s->touched = wmalloc(sizeof(int) * (size_t)W_CSSPropertyCount);
+	s->isTouched = wmalloc((size_t)W_CSSPropertyCount);
+	return s;
+}
+
+static void freeScratch(struct Scratch *s)
+{
+	if (s == NULL)
+		return;
+	for (int p = 0; p < W_CSSPropertyCount; p++)
+		wfree(s->byProperty[p].entries);
+	wfree(s->byProperty);
+	wfree(s->touched);
+	wfree(s->isTouched);
+	wfree(s);
+}
+
+static void touch(struct Scratch *s, int property)
+{
+	if (!s->isTouched[property]) {
+		s->isTouched[property] = 1;
+		s->touched[s->touchedCount++] = property;
+	}
+}
+
+/* emptied for the next element, the lists' room kept */
+static void emptyScratch(struct Scratch *s)
+{
+	for (int i = 0; i < s->touchedCount; i++) {
+		s->byProperty[s->touched[i]].count = 0;
+		s->isTouched[s->touched[i]] = 0;
+	}
+	s->touchedCount = 0;
 }
 
 /* the entry that wins, "revert" and "revert-layer" rolled back (7.3.4, 7.3.5): -1 none (or rolled back to none) */
@@ -2133,16 +2239,41 @@ static const W_CSSValueList *initialOf(W_CSSCascade *c, int property)
 	return &c->initial[property];
 }
 
+/* a property's initial value, already computed when it computes the same for every element (computeValues) */
+static const W_CSSValueList *initialValue(W_CSSCascade *c, int property)
+{
+	const W_CSSValueList *v = initialOf(c, property);
+
+	return c->initialRead[property] == 3 ? &c->initialComputed[property] : v;
+}
+
 /* a property set to keyword (or to nothing: KeywordUnset) by defaulting (7) */
 static void setDefault(Work *w, int property, Keyword k)
 {
 	int inherited = W_CSSProperties[property].inherited;
 
 	if (k == KeywordInherit || ((k == KeywordUnset || k == KeywordRevert || k == KeywordRevertLayer) && inherited)) {
-		w->style->values[property] = w->parent ? w->parent->values[property] : initialOf(w->c, property);
+		w->style->values[property] = w->parent ? w->parent->values[property] : initialValue(w->c, property);
 		return;
 	}
-	w->style->values[property] = initialOf(w->c, property);
+	w->style->values[property] = initialValue(w->c, property);
+}
+
+/* what every style starts from: each longhand's initial value, the parent's for the inherited ones */
+static void prepare(W_CSSCascade *c)
+{
+	if (c->defaults)
+		return;
+	c->defaults = wmalloc(sizeof(W_CSSValueList *) * (size_t)W_CSSPropertyCount);
+	c->inherited = wmalloc(sizeof(int) * (size_t)W_CSSPropertyCount);
+	c->unsettled = wmalloc(sizeof(int) * (size_t)W_CSSPropertyCount);
+	for (int p = 0; p < W_CSSPropertyCount; p++) {
+		if (W_CSSIsShorthand(p) || W_CSSProperties[p].aliasOf)
+			continue;
+		c->defaults[p] = initialValue(c, p);
+		if (W_CSSProperties[p].inherited)
+			c->inherited[c->inheritedCount++] = p;
+	}
 }
 
 /* a pending value substituted: the property's value from it, or unset when it is not valid then */
@@ -2393,9 +2524,11 @@ static int sameEverywhere(const W_CSSValueList *v)
 	return 1;
 }
 
-static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *parent)
+/* s: the properties the cascade gave entries */
+static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *parent, const struct Scratch *s)
 {
 	static int fontSize = -2, lineHeight, fontWeight, color, writingMode, widths[7], styles[7];
+	static signed char *borderSide;	/* by property: its place in widths, -1 none */
 	static const char *const widthNames[] = { "border-top-width", "border-right-width", "border-bottom-width",
 						  "border-left-width", "outline-width", "column-rule-width" };
 	static const char *const styleNames[] = { "border-top-style", "border-right-style", "border-bottom-style",
@@ -2403,6 +2536,7 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 	W_CSSComputeContext x;
 	double resolution = c->options.media.resolution > 0 ? c->options.media.resolution : 1;
 	double parentSize = parent ? parent->fontSize : mediumSize(c), metrics[5];
+	int count;
 
 	if (fontSize == -2) {
 		fontSize = propertyIndex("font-size");
@@ -2415,6 +2549,10 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 			styles[i] = propertyIndex(styleNames[i]);
 		}
 		widths[COUNT(widthNames)] = -1;
+		borderSide = wmalloc((size_t)W_CSSPropertyCount);
+		memset(borderSide, -1, (size_t)W_CSSPropertyCount);
+		for (int i = 0; widths[i] >= 0; i++)
+			borderSide[widths[i]] = (signed char)i;
 	}
 	memset(&x, 0, sizeof(x));
 	x.viewportWidth = c->options.media.width;
@@ -2525,12 +2663,27 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 	x.lineHeight = style->lineHeight;
 	x.rootLineHeight = style->rootLineHeight;
 
-	for (int p = 0; p < W_CSSPropertyCount; p++) {
+	/* with a parent, only the properties the cascade gave entries and the initial values each element computes again:
+	 * the others are the parent's or computed already */
+	if (parent && !c->settled) {
+		c->unsettledCount = 0;
+		for (int p = 0; p < W_CSSPropertyCount; p++)
+			if (c->defaults[p] && !W_CSSProperties[p].inherited
+			    && (borderSide[p] >= 0 || (c->initialRead[p] != 2 && c->initialRead[p] != 3)))
+				c->unsettled[c->unsettledCount++] = p;
+		c->settled = 1;
+	}
+	count = parent ? s->touchedCount + c->unsettledCount : W_CSSPropertyCount;
+	for (int i = 0; i < count; i++) {
+		int p = !parent ? i : i < s->touchedCount ? s->touched[i] : c->unsettled[i - s->touchedCount];
 		const W_CSSValueList *v = style->values[p];
 		W_CSSValueList out;
 
-		if (v == NULL || p == fontSize || p == lineHeight || (parent && v == parent->values[p]))
-			continue;	/* a shorthand, done, or inherited: computed already */
+		if (parent && i >= s->touchedCount && s->isTouched[p])
+			continue;	/* done among those given entries */
+		if (v == NULL || p == fontSize || p == lineHeight || (parent && v == parent->values[p])
+		    || v == &c->initialComputed[p])
+			continue;	/* a shorthand, done, inherited or an initial value: computed already */
 		if (p == fontWeight) {
 			const char *ident = identOf(v);
 			double weight = ident ? computeWeight(ident, parent ? numberOf(parent->values[p], 400) : 400) : -1;
@@ -2550,11 +2703,8 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 			}
 		}
 		{
-			int border = -1;
+			int border = borderSide[p];
 
-			for (int i = 0; widths[i] >= 0; i++)
-				if (widths[i] == p)
-					border = i;
 			if (border >= 0) {
 				const char *line = styles[border] >= 0 ? identOf(style->values[styles[border]]) : NULL;
 				int ok;
@@ -2588,6 +2738,9 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 					c->initialRead[p] = 4;
 				else
 					c->initialRead[p] = W_CSSComputeValues(&x, v, &c->initialComputed[p]) ? 3 : 2;
+				if (c->initialRead[p] == 3)
+					c->defaults[p] = &c->initialComputed[p];
+				c->settled = 0;
 			}
 			if (c->initialRead[p] == 3)
 				style->values[p] = &c->initialComputed[p];
@@ -2838,7 +2991,7 @@ static void matchRule(void *data, int index)
 
 				inner.scope = root;
 				for (int k = 0; k < r->selectors->count && !matched; k++)
-					if (W_CSSSelectorPseudoElement(&r->selectors->selectors[k]) == mw->pseudo
+					if (styledPseudo(&r->selectors->selectors[k]) == (int)mw->pseudo
 					    && W_CSSSelectorMatches(&r->selectors->selectors[k], mw->element, &inner))
 						matched = 1;
 				if (matched)
@@ -2854,7 +3007,7 @@ static void matchRule(void *data, int index)
 		const W_CSSSelector *sel = &r->selectors->selectors[k];
 		W_CSSMatchContext inner = *mw->context;
 
-		if (W_CSSSelectorPseudoElement(sel) != mw->pseudo || (matched && sel->specificity <= specificity))
+		if (styledPseudo(sel) != (int)mw->pseudo || (matched && sel->specificity <= specificity))
 			continue;
 		inner.scope = root;
 		if (W_CSSSelectorMatches(sel, mw->element, &inner)) {
@@ -3088,21 +3241,27 @@ static int physicalProperty(int property, const FlowSides *s)
 	return -1;
 }
 
-/* the physical property of each longhand in each writing mode and direction, made when first asked */
+/* the physical property of each longhand in each writing mode and direction, made when first asked; and the
+ * longhands that have one, in order */
 static int *physicalOf[FLOW_MODES * FLOW_DIRECTIONS];
+static int *logicalOf[FLOW_MODES * FLOW_DIRECTIONS], logicalCount[FLOW_MODES * FLOW_DIRECTIONS];
 
 static int physicalFor(int property, int mode, int rtl)
 {
-	int **table = &physicalOf[mode * FLOW_DIRECTIONS + rtl];
+	int flow = mode * FLOW_DIRECTIONS + rtl;
+	int **table = &physicalOf[flow];
 
 	if (*table == NULL) {
 		FlowSides s = flowSides(mode, rtl);
 
 		*table = wmalloc(sizeof(int) * (size_t)W_CSSPropertyCount);
+		logicalOf[flow] = wmalloc(sizeof(int) * (size_t)W_CSSPropertyCount);
 		for (int p = 0; p < W_CSSPropertyCount; p++) {
 			int q = W_CSSIsShorthand(p) || W_CSSProperties[p].aliasOf ? -1 : physicalProperty(p, &s);
 
 			(*table)[p] = q >= 0 && q != p && !W_CSSIsShorthand(q) ? q : -1;
+			if ((*table)[p] >= 0)
+				logicalOf[flow][logicalCount[flow]++] = p;
 		}
 	}
 	return (*table)[property];
@@ -3154,8 +3313,9 @@ static void mergeCandidates(Candidates *a, const Candidates *b)
 }
 
 /* each logical property and its physical one given the same entries (Logical 1, 4) */
-static void groupLogical(const Entries *e, Candidates *byProperty, const W_CSSStyle *parent)
+static void groupLogical(const Entries *e, struct Scratch *s, const W_CSSStyle *parent)
 {
+	Candidates *byProperty = s->byProperty;
 	static int writingMode = -2, direction = -2;
 	const char *mode, *dir;
 	int m, rtl;
@@ -3168,15 +3328,16 @@ static void groupLogical(const Entries *e, Candidates *byProperty, const W_CSSSt
 	dir = flowKeyword(e, direction >= 0 ? &byProperty[direction] : NULL, parent, direction);
 	m = flowMode(mode);
 	rtl = dir && sameName(dir, "rtl");
-	for (int p = 0; p < W_CSSPropertyCount; p++) {
-		int q = physicalFor(p, m, rtl);
+	physicalFor(0, m, rtl);
+	for (int i = 0; i < logicalCount[m * FLOW_DIRECTIONS + rtl]; i++) {
+		int p = logicalOf[m * FLOW_DIRECTIONS + rtl][i], q = physicalFor(p, m, rtl);
 
-		if (q < 0 || (byProperty[p].count == 0 && byProperty[q].count == 0))
+		if (byProperty[p].count == 0 && byProperty[q].count == 0)
 			continue;
+		touch(s, p);
+		touch(s, q);
 		mergeCandidates(&byProperty[q], &byProperty[p]);
-		wfree(byProperty[p].entries);
-		byProperty[p].entries = NULL;
-		byProperty[p].count = byProperty[p].capacity = 0;
+		byProperty[p].count = 0;
 		for (int i = 0; i < byProperty[q].count; i++)
 			addCandidate(&byProperty[p], byProperty[q].entries[i]);
 	}
@@ -3188,6 +3349,7 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 	W_CSSStyle *style = wmalloc(sizeof(W_CSSStyle));
 	W_CSSMatchContext context;
 	Entries entries = { 0 };
+	struct Scratch *s;
 	Candidates *byProperty;
 	Candidates *byCustom = NULL;
 	char **customNames = NULL;
@@ -3195,7 +3357,13 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 	Work w;
 
 	rankAll(c);
+	prepare(c);
 	style->values = wmalloc(sizeof(W_CSSValueList *) * (size_t)W_CSSPropertyCount);
+	/* what the cascade gives no property: its initial value, the parent's for an inherited one */
+	memcpy(style->values, c->defaults, sizeof(W_CSSValueList *) * (size_t)W_CSSPropertyCount);
+	if (parent)
+		for (int i = 0; i < c->inheritedCount; i++)
+			style->values[c->inherited[i]] = parent->values[c->inherited[i]];
 	style->owned = wmalloc((size_t)W_CSSPropertyCount);
 	style->element = element;
 	style->parent = parent;
@@ -3236,12 +3404,21 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 	if (entries.count > 1)
 		qsort(entries.items, (size_t)entries.count, sizeof(Entry), compareEntries);
 
-	/* each property's entries, from the highest */
-	byProperty = wmalloc(sizeof(Candidates) * (size_t)W_CSSPropertyCount);
+	/* each property's entries, from the highest: the cascade's lists, unless a callback is computing with them */
+	if (c->scratchBusy) {
+		s = newScratch();
+	} else {
+		if (c->scratch == NULL)
+			c->scratch = newScratch();
+		s = c->scratch;
+		c->scratchBusy = 1;
+	}
+	byProperty = s->byProperty;
 	for (int i = entries.count - 1; i >= 0; i--) {
 		const Declaration *d = entries.items[i].d;
 
 		if (d->property >= 0) {
+			touch(s, d->property);
 			addCandidate(&byProperty[d->property], i);
 			continue;
 		}
@@ -3259,7 +3436,7 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 			addCandidate(&byCustom[k], i);
 		}
 	}
-	groupLogical(&entries, byProperty, parent);
+	groupLogical(&entries, s, parent);
 
 	w.c = c;
 	w.style = style;
@@ -3344,16 +3521,14 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 	wfree(w.stack);
 	w.state = NULL;
 
-	/* the other properties */
-	for (int p = 0; p < W_CSSPropertyCount; p++) {
-		int win;
+	/* the other properties the cascade gave entries (a shorthand's or an alias's value stays NULL) */
+	for (int i = 0; i < s->touchedCount; i++) {
+		int p = s->touched[i], win;
 		const Declaration *d;
 		Keyword k;
 
-		if (W_CSSIsShorthand(p) || W_CSSProperties[p].aliasOf) {
-			style->values[p] = NULL;
+		if (W_CSSIsShorthand(p) || W_CSSProperties[p].aliasOf)
 			continue;
-		}
 		win = winner(&entries, &byProperty[p]);
 		if (win < 0) {
 			setDefault(&w, p, KeywordUnset);
@@ -3371,12 +3546,14 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 		}
 		style->values[p] = &d->value;
 	}
+	computeValues(c, style, parent, s);
+	if (s == c->scratch) {
+		emptyScratch(s);
+		c->scratchBusy = 0;
+	} else {
+		freeScratch(s);
+	}
 
-	computeValues(c, style, parent);
-
-	for (int p = 0; p < W_CSSPropertyCount; p++)
-		wfree(byProperty[p].entries);
-	wfree(byProperty);
 	for (int k = 0; k < customCount; k++)
 		wfree(byCustom[k].entries);
 	wfree(byCustom);
@@ -3390,11 +3567,13 @@ void W_FreeCSSStyle(W_CSSStyle *style)
 {
 	if (style == NULL)
 		return;
-	for (int p = 0; p < W_CSSPropertyCount; p++) {
-		if (style->owned[p]) {
-			W_FreeCSSValues((W_CSSValueList *)style->values[p]);
-			wfree((W_CSSValueList *)style->values[p]);
-		}
+	/* the few values the style owns, found a block of flags at a time */
+	for (const char *o = style->owned, *end = o + W_CSSPropertyCount; (o = memchr(o, 1, (size_t)(end - o))) != NULL;
+	     o++) {
+		int p = (int)(o - style->owned);
+
+		W_FreeCSSValues((W_CSSValueList *)style->values[p]);
+		wfree((W_CSSValueList *)style->values[p]);
 	}
 	for (int i = 0; i < style->customCount; i++) {
 		if (style->customs[i].owned) {

@@ -694,8 +694,11 @@ static void generateChildren(W_CSSLayout *l, const W_DomNode *element, const W_C
 static void generatePseudo(W_CSSLayout *l, const W_DomNode *element, const W_CSSStyle *style, W_CSSPseudoElement which,
 			   int depth)
 {
-	W_CSSStyle *pseudo = styleFor(l, element, style, which);
+	W_CSSStyle *pseudo;
 
+	if (!W_CSSCascadeMayMatchPseudo(l->cascade, element, which))
+		return;
+	pseudo = styleFor(l, element, style, which);
 	if (!W_CSSHasContent(pseudo) || displayOf(pseudo).kind == DisplayNone)
 		return;
 	W_CSSApplyCounters(l, pseudo, depth + 1, 0);

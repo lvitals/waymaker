@@ -95,6 +95,12 @@ void W_CSSCascadeAddHTMLStyle(W_CSSCascade *cascade, const W_DomNode *document);
  */
 W_CSSStyle *W_CSSComputeStyle(W_CSSCascade *cascade, const W_DomNode *element, const W_CSSStyle *parent,
 			      W_CSSPseudoElement pseudo);
+/*
+ * Whether a rule may give the element's pseudo-element a value: 0 when
+ * none can, its style then only inherited and initial values (its
+ * content none for ::before and ::after), so it need not be computed.
+ */
+int W_CSSCascadeMayMatchPseudo(W_CSSCascade *cascade, const W_DomNode *element, W_CSSPseudoElement pseudo);
 /* the same with the rules of @starting-style too: the style before the element's first one (Transitions 2, 3) */
 W_CSSStyle *W_CSSComputeStartingStyle(W_CSSCascade *cascade, const W_DomNode *element, const W_CSSStyle *parent,
 				      W_CSSPseudoElement pseudo);

@@ -293,8 +293,14 @@ A layout engine of its own. dillo is the reference for its architecture:
    boxes, and the at-rules of descriptors (`@font-face`, `@keyframes`,
    `@counter-style`, `@font-palette-values`...) kept in the cascade's
    order for those who use them; the rules found by the id, classes and
-   tag of the element through an index; sorted by origin and importance,
-   the style attribute, layers, specificity, scope proximity and order; `revert` and `revert-layer` rolled back;
+   tag of the element through an index, which also says whether any rule
+   names a pseudo-element of the element (its style not computed when
+   none does); each style starting from a copy of the initial values
+   (computed once where they compute the same everywhere) and the
+   parent's inherited ones, so only the properties the rules name are
+   worked out; sorted by origin and importance, the style attribute,
+   layers, specificity, scope proximity and order; `revert` and
+   `revert-layer` rolled back;
    a logical property and the physical one it stands for by the
    element's `writing-mode` and `direction` one property, the last
    declared winning (CSS Logical 1, 4);
