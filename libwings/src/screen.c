@@ -107,25 +107,24 @@ static void setPaletteColor(WMScreen *scr, WMColor **slot, RColor c)
 	(*slot)->alpha = 0xffff;
 }
 
-/* True when the colors changed */
-static Bool loadPalette(WMScreen *scr)
+/*
+ * The palette of the defaults (WidgetColors and the Widget*Color keys), in
+ * high contrast or flashing when asked: True when it is a theme's, not
+ * NeXT's gray. Reads no screen: what a program without one would show.
+ */
+Bool W_ReadPalette(Bool highContrast, Bool flashing, W_Palette *p)
 {
 	WMUserDefaults *ud = WMGetStandardUserDefaults();
 	const RColor W = { 255, 255, 255, 255 }, B = { 0, 0, 0, 255 };
 	RColor back, text, base, sel, selText, accent, light, dark, shadow, dim, control, mark, knob, separator, sidebar;
-	char *key;
+	Bool themed;
 
 	readDesktopColors(ud);
-	if (scr->nextWhite == NULL) {
-		setPaletteColor(scr, &scr->nextWhite, W);
-		setPaletteColor(scr, &scr->nextDarkGray, (RColor){ 0x51, 0x55, 0x51, 255 });
-		setPaletteColor(scr, &scr->nextBlack, B);
-	}
 	if (!paletteColor(ud, "WidgetAccentColor", &accent))
 		accent = (RColor){ 0x35, 0x84, 0xe4, 255 };
 	if (!paletteColor(ud, "WidgetBackColor", &back)) {
 		/* WINGs' own */
-		scr->themed = False;
+		themed = False;
 		back = (RColor){ 0xae, 0xaa, 0xae, 255 };
 		light = base = sel = W;
 		shadow = text = selText = B;
@@ -142,7 +141,7 @@ static Bool loadPalette(WMScreen *scr)
 	} else {
 		Bool isDark = back.red * 299 + back.green * 587 + back.blue * 114 < 128 * 1000;
 
-		scr->themed = True;
+		themed = True;
 
 		if (!paletteColor(ud, "WidgetTextColor", &text))
 			text = isDark ? W : B;
@@ -170,41 +169,73 @@ static Bool loadPalette(WMScreen *scr)
 	 * the choices in black; the shapes stay. Flashing (WMFlashScreen): the
 	 * same turned around for a moment.
 	 */
-	if (scr->highContrast || scr->flashing) {
-		RColor face = scr->flashing ? B : W, ink = scr->flashing ? W : B;
+	if (highContrast || flashing) {
+		RColor face = flashing ? B : W, ink = flashing ? W : B;
 
-		scr->themed = True;
+		themed = True;
 		back = base = light = control = selText = face;
 		text = sel = accent = dark = shadow = mark = knob = separator = ink;
 		dim = mixRGB(ink, face, HIGH_CONTRAST_DIM);
 		sidebar = face;
 	}
+	p->back = back;
+	p->light = light;
+	p->dark = dark;
+	p->shadow = shadow;
+	p->text = text;
+	p->dim = dim;
+	p->base = base;
+	p->selected = sel;
+	p->selectedText = selText;
+	p->accent = accent;
+	p->control = control;
+	p->mark = mark;
+	p->knob = knob;
+	p->separator = separator;
+	p->sidebar = sidebar;
+	p->secondaryText = mixRGB(text, back, 0.35f);
+	return themed;
+}
+
+/* True when the colors changed */
+static Bool loadPalette(WMScreen *scr)
+{
+	W_Palette p;
+	char *key;
+
+	scr->themed = W_ReadPalette(scr->highContrast, scr->flashing, &p);
+	if (scr->nextWhite == NULL) {
+		setPaletteColor(scr, &scr->nextWhite, (RColor){ 255, 255, 255, 255 });
+		setPaletteColor(scr, &scr->nextDarkGray, (RColor){ 0x51, 0x55, 0x51, 255 });
+		setPaletteColor(scr, &scr->nextBlack, (RColor){ 0, 0, 0, 255 });
+	}
 	key = wstrprintf("%s%s%02x%02x%02x %02x%02x%02x %02x%02x%02x %02x%02x%02x %02x%02x%02x %02x%02x%02x",
-			 scr->highContrast ? "hc " : "", scr->flashing ? "flash " : "", back.red, back.green, back.blue, text.red, text.green, text.blue, base.red, base.green,
-			 base.blue, sel.red, sel.green, sel.blue, selText.red, selText.green, selText.blue,
-			 accent.red, accent.green, accent.blue);
+			 scr->highContrast ? "hc " : "", scr->flashing ? "flash " : "", p.back.red, p.back.green, p.back.blue,
+			 p.text.red, p.text.green, p.text.blue, p.base.red, p.base.green, p.base.blue, p.selected.red,
+			 p.selected.green, p.selected.blue, p.selectedText.red, p.selectedText.green, p.selectedText.blue,
+			 p.accent.red, p.accent.green, p.accent.blue);
 	if (scr->paletteKey && strcmp(scr->paletteKey, key) == 0) {
 		wfree(key);
 		return False;
 	}
 	wfree(scr->paletteKey);
 	scr->paletteKey = key;
-	setPaletteColor(scr, &scr->gray, back);
-	setPaletteColor(scr, &scr->white, light);
-	setPaletteColor(scr, &scr->darkGray, dark);
-	setPaletteColor(scr, &scr->black, shadow);
-	setPaletteColor(scr, &scr->text, text);
-	setPaletteColor(scr, &scr->disabledText, dim);
-	setPaletteColor(scr, &scr->base, base);
-	setPaletteColor(scr, &scr->selected, sel);
-	setPaletteColor(scr, &scr->selectedText, selText);
-	setPaletteColor(scr, &scr->accent, accent);
-	setPaletteColor(scr, &scr->control, control);
-	setPaletteColor(scr, &scr->mark, mark);
-	setPaletteColor(scr, &scr->knob, knob);
-	setPaletteColor(scr, &scr->separator, separator);
-	setPaletteColor(scr, &scr->sidebar, sidebar);
-	setPaletteColor(scr, &scr->secondaryText, mixRGB(text, back, 0.35f));
+	setPaletteColor(scr, &scr->gray, p.back);
+	setPaletteColor(scr, &scr->white, p.light);
+	setPaletteColor(scr, &scr->darkGray, p.dark);
+	setPaletteColor(scr, &scr->black, p.shadow);
+	setPaletteColor(scr, &scr->text, p.text);
+	setPaletteColor(scr, &scr->disabledText, p.dim);
+	setPaletteColor(scr, &scr->base, p.base);
+	setPaletteColor(scr, &scr->selected, p.selected);
+	setPaletteColor(scr, &scr->selectedText, p.selectedText);
+	setPaletteColor(scr, &scr->accent, p.accent);
+	setPaletteColor(scr, &scr->control, p.control);
+	setPaletteColor(scr, &scr->mark, p.mark);
+	setPaletteColor(scr, &scr->knob, p.knob);
+	setPaletteColor(scr, &scr->separator, p.separator);
+	setPaletteColor(scr, &scr->sidebar, p.sidebar);
+	setPaletteColor(scr, &scr->secondaryText, p.secondaryText);
 	return True;
 }
 

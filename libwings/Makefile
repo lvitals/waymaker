@@ -167,8 +167,8 @@ tests/test_crypto: tests/test_crypto.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_crypto.o libwings.a $(LIBS)
 tests/test_raster: tests/test_raster.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_raster.o libwings.a $(LIBS)
-tests/test_core: tests/test_core.o libwings.a
-	$(CC) $(LDFLAGS) -o $@ tests/test_core.o libwings.a $(LIBS)
+tests/test_core: tests/test_core.o libwdoc.a libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_core.o libwdoc.a libwings.a $(LIBS)
 tests/test_widgets: tests/test_widgets.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_widgets.o libwings.a $(LIBS)
 tests/test_text: tests/test_text.o libwings.a

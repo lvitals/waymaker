@@ -594,7 +594,9 @@ it keeps state per open archive, as 7z keeps its folders). Add its value to
   take a `W_WebPlatform` (`src/webplatformP.h`) in their options and
   nothing loose: the bytes of style sheets and images (`load`, absolute
   URLs only; `data:` ones the engine reads), the installed fonts as
-  `SX_Font`, the natural sizes of images, the system colors. Tests give
+  `SX_Font`, the natural sizes of images, the system colors (libwings'
+  platform: those of its palette, `WidgetColors` or WINGs' own, with or
+  without a screen). Tests give
   their own platform (a font for every family, sheets and images from
   memory).
 - **The web engine keeps its own base.** Its core (encodings, URLs,

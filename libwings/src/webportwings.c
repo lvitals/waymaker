@@ -3,23 +3,24 @@
  *
  * What the engine asks of the system, answered by libwings: the fonts of
  * the font database (WSystemFonts.h), the files of file: URLs, the colors
- * of the desktop's theme (WMGetDesktopColors), the sizes of the pictures
+ * of its palette (screen.c: WidgetColors, a desktop theme only when asked
+ * for, else WINGs' own), the sizes of the pictures
  * wraster decodes (the raster device, docraster.c, decodes them), the
  * bidi classes of WBidi.h. Only translation lives here: the choices are
  * the engine's (which family, which face) or libwings' (which fonts are
- * installed, which theme is on).
+ * installed, which colors are on).
  *
- * The theme is read once and kept until libwings says the palette
+ * The palette is read once and kept until libwings says it
  * changed (WMPaletteDidChangeNotification): no file is read again
  * otherwise.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#include "WINGsP.h"
 #include "docfontP.h"
 #include "webplatformP.h"
 
 #include <WINGs/WBidi.h>
-#include <WINGs/WDesktop.h>
 #include <WINGs/WINGs.h>
 #include <WINGs/WSystemFonts.h>
 #include <WINGs/WUtil.h>
@@ -28,14 +29,9 @@
 #include <stdio.h>
 #include <string.h>
 
-/* the theme's colors, as the platform gives them */
-typedef struct {
-	int read;		/* the theme was asked for (and colors is what it gave) */
-	int have;		/* it gave colors */
-	RColor window, windowText, base, selected, selectedText, accent;
-} ThemeColors;
-
-static ThemeColors theme;
+/* the palette's colors, read when first asked and again after it changes */
+static W_Palette palette;
+static int paletteRead;
 static int observing;
 
 /* the installed faces as fonts of the graphics context: one each, kept as the font database keeps the files */
@@ -120,90 +116,97 @@ static void paletteChanged(void *observer, WMNotification *notification)
 {
 	(void)observer;
 	(void)notification;
-	theme.read = 0;
+	paletteRead = 0;
 }
 
-static int parse(const char *hex, RColor *color)
+static RColor slot(WMColor *color)
 {
-	return hex[0] && RParseColor(hex, color);
-}
-
-static void readTheme(void)
-{
-	WMDesktopColors colors;
-
-	if (!observing) {
-		WMAddNotificationObserver(paletteChanged, NULL, WMPaletteDidChangeNotification, NULL);
-		observing = 1;
-	}
-	if (theme.read)
-		return;
-	memset(&theme, 0, sizeof(theme));
-	theme.read = 1;
-	theme.have = WMGetDesktopColors(NULL, &colors) && parse(colors.window, &theme.window) &&
-		     parse(colors.windowText, &theme.windowText) && parse(colors.base, &theme.base) &&
-		     parse(colors.selected, &theme.selected) && parse(colors.selectedText, &theme.selectedText);
-	if (theme.have && !parse(colors.accent, &theme.accent))
-		theme.accent = theme.selected;
-}
-
-/* halfway between two colors: what the theme does not name, made of what it does */
-static RColor between(RColor a, RColor b)
-{
-	RColor c = { (unsigned char)((a.red + b.red + 1) / 2), (unsigned char)((a.green + b.green + 1) / 2),
-		     (unsigned char)((a.blue + b.blue + 1) / 2), 255 };
+	RColor c = { (unsigned char)(WMRedComponentOfColor(color) >> 8),
+		     (unsigned char)(WMGreenComponentOfColor(color) >> 8),
+		     (unsigned char)(WMBlueComponentOfColor(color) >> 8), 255 };
 
 	return c;
 }
 
 /*
- * The system colors of CSS Color 4 (6.2) in the theme's terms: the
- * canvas and fields are the base of text fields and lists, buttons the
- * face of windows, highlights and selected items the selected rows,
- * links and the accent the accent; disabled text halfway between the
- * text and the face.
+ * The palette libwings shows: the screen's as it is (high contrast and
+ * flashing included), or, without a screen, the one the defaults give
+ * (WidgetColors and the Widget*Color keys, else WINGs' own).
+ */
+static void readPalette(void)
+{
+	WMScreen *scr = W_DefaultScreen();
+
+	if (!observing) {
+		WMAddNotificationObserver(paletteChanged, NULL, WMPaletteDidChangeNotification, NULL);
+		observing = 1;
+	}
+	if (paletteRead)
+		return;
+	paletteRead = 1;
+	if (scr == NULL || scr->base == NULL) {
+		W_ReadPalette(False, False, &palette);
+		return;
+	}
+	palette.back = slot(scr->gray);
+	palette.dark = slot(scr->darkGray);
+	palette.text = slot(scr->text);
+	palette.dim = slot(scr->disabledText);
+	palette.base = slot(scr->base);
+	palette.selected = slot(scr->selected);
+	palette.selectedText = slot(scr->selectedText);
+	palette.accent = slot(scr->accent);
+	palette.control = slot(scr->control);
+}
+
+/*
+ * The system colors of CSS Color 4 (6.2) in the palette's terms: the
+ * canvas and fields the base of text fields and lists, buttons the face
+ * of bordered buttons with the text on it and their dark edge, disabled
+ * text the dimmed text, highlights and selected items the chosen rows,
+ * links and the accent the accent.
  */
 static int systemColor(void *data, W_CSSSystemColor which, double rgba[4])
 {
 	RColor c;
 
 	(void)data;
-	readTheme();
-	if (!theme.have)
-		return 0;
+	readPalette();
 	switch (which) {
 	case W_CSSCanvas:
 	case W_CSSField:
-		c = theme.base;
+		c = palette.base;
 		break;
 	case W_CSSCanvasText:
 	case W_CSSFieldText:
 	case W_CSSButtonText:
-		c = theme.windowText;
+		c = palette.text;
 		break;
 	case W_CSSButtonFace:
-		c = theme.window;
+		c = palette.control;
 		break;
 	case W_CSSButtonBorder:
+		c = palette.dark;
+		break;
 	case W_CSSGrayText:
-		c = between(theme.windowText, theme.window);
+		c = palette.dim;
 		break;
 	case W_CSSHighlight:
 	case W_CSSSelectedItem:
 	case W_CSSMark:
-		c = theme.selected;
+		c = palette.selected;
 		break;
 	case W_CSSHighlightText:
 	case W_CSSSelectedItemText:
 	case W_CSSMarkText:
 	case W_CSSAccentColorText:
-		c = theme.selectedText;
+		c = palette.selectedText;
 		break;
 	case W_CSSAccentColor:
 	case W_CSSLinkText:
 	case W_CSSVisitedText:
 	case W_CSSActiveText:
-		c = theme.accent;
+		c = palette.accent;
 		break;
 	default:
 		return 0;

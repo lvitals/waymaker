@@ -764,6 +764,15 @@ Bool W_KeyEquivalentMatches(unsigned keysym, unsigned state, unsigned wantSym,
 /* ------------------------------------------------------------------ */
 
 WMScreen *W_DefaultScreen(void);
+
+/* the colors of the palette (screen.c), each slot of the screen's by its name there */
+typedef struct {
+	RColor back, light, dark, shadow, text, dim, base, selected, selectedText, accent;
+	RColor control, mark, knob, separator, sidebar, secondaryText;
+} W_Palette;
+
+/* the palette the defaults give, without a screen: True when it is a theme's */
+Bool W_ReadPalette(Bool highContrast, Bool flashing, W_Palette *palette);
 void W_InitSystemPixmaps(WMScreen *scr);
 void W_RecolorSystemPixmaps(WMScreen *scr);	/* drawn again in the colors of the palette */
 void W_RestyleScrollers(WMScreen *scr);	/* the open scrollers not styled by the program, in ScrollerStyle */
