@@ -5,9 +5,9 @@
  *
  * A line is lexed from the state at its start: 0, or what the line
  * before left open (a block comment, a string of many lines, a tag).
- * The editor lexes a window of the text before the screen to know the
- * state at its top (as editors with lexers do): the text before it is
- * never read.
+ * The editor knows the state at the top of the screen from the start of
+ * the text: checkpoints of the states every few thousand bytes, lexed
+ * once and kept until an edit before them (src/text/highlight.c).
  *
  * The words of a language (some have thousands) are put in a hash table
  * the first time it is lexed. */

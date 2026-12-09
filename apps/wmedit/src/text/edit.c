@@ -87,6 +87,7 @@ edit(pos_t off, pos_t ndel, const char *s, pos_t n, int kind)
 	}
 	rows_cut(off);
 	edit_gen++;
+	hl_cut(off);
 	/* the lines it added: too many, all of it drawn again */
 	if(B->dlines == DL_MANY || B->dlines > 10000 || B->dlines < -10000) {
 		edit_lines = 0;

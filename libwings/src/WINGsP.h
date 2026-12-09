@@ -11,7 +11,7 @@
 
 #include "wutilP.h"
 #include "fontdata.h"
-#include <WINGs/WFontFile.h>
+#include <WINGs/WSystemFonts.h>
 #include "sysimages.h"
 
 #include <stdint.h>

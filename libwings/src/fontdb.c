@@ -11,7 +11,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "WINGsP.h"
-#include <WINGs/WFontFile.h>
+#include <WINGs/WSystemFonts.h>
 
 #include <dirent.h>
 #include <errno.h>

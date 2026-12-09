@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define FONT_FILE "data/fonts/WaymakerMono-Regular.ttf"
 #define VIEWPORT_WIDTH 800
@@ -1345,6 +1346,95 @@ static void testPageBox(void)
 	closePage(page);
 }
 
+
+/* ---- the platform: what is installed is the platform's to say ---- */
+
+#define TEST_FAMILY "Waymaker Mono"
+
+typedef struct {
+	int asked, fallbacks;	/* the families asked for, the fallbacks */
+	char last[64];		/* the last family asked for */
+} TestInstalled;
+
+/* a system with one family installed */
+static W_FontFile *testFindFont(void *data, const char *family, int style, int *isMono)
+{
+	TestInstalled *t = data;
+
+	(void)style;
+	t->asked++;
+	snprintf(t->last, sizeof(t->last), "%s", family);
+	*isMono = 1;
+	return strcasecmp(family, TEST_FAMILY) == 0 ? W_DocFontFile(mono) : NULL;
+}
+
+static W_FontFile *testFallbackFont(void *data, unsigned codepoint, int isMono, unsigned *glyph)
+{
+	TestInstalled *t = data;
+
+	(void)codepoint;
+	(void)isMono;
+	t->fallbacks++;
+	*glyph = 0;
+	return NULL;
+}
+
+static const char *testGenericFamily(void *data, int isMono)
+{
+	(void)data;
+	return isMono ? TEST_FAMILY : NULL;
+}
+
+/* the font file that sets 'a' in the body of a document styled by css (the platform's: it outlives the fonts) */
+static W_FontFile *fontOf(const char *css, const W_WebPlatform *platform, unsigned *glyph)
+{
+	char html[256];
+	Page *page;
+	const W_DomNode *body;
+	W_CSSStyle *style;
+	W_CSSFonts *fonts = W_NewCSSFonts(platform);
+	W_DocFont *font;
+	W_FontFile *file;
+
+	snprintf(html, sizeof(html), "<style>body { %s }</style><body id=b>a", css);
+	page = open(html);
+	body = byId(page->document, "b");
+	style = W_CSSComputeStyle(page->cascade, body, NULL, W_CSSNoPseudoElement);
+	font = W_CSSFontFor(fonts, style, 'a', glyph);
+	file = font ? W_DocFontFile(font) : NULL;
+	W_FreeCSSStyle(style);
+	W_FreeCSSFonts(fonts);
+	closePage(page);
+	return file;
+}
+
+static void testPlatformFonts(void)
+{
+	TestInstalled installed;
+	W_WebPlatform platform = { .findFont = testFindFont, .fallbackFont = testFallbackFont,
+				   .genericFamily = testGenericFamily, .data = &installed };
+	unsigned glyph = 0;
+	W_FontFile *font;
+
+	/* a family by its name, any case */
+	memset(&installed, 0, sizeof(installed));
+	font = fontOf("font-family: 'waymaker mono'", &platform, &glyph);
+	CHECK(font == W_DocFontFile(mono));
+	CHECK(glyph == W_FontFileGlyphIndex(W_DocFontFile(mono), 'a') && glyph != 0);
+	/* the first installed of a list; a generic family the platform's own */
+	memset(&installed, 0, sizeof(installed));
+	font = fontOf("font-family: Nowhere, monospace", &platform, &glyph);
+	CHECK(font == W_DocFontFile(mono));
+	CHECK_STR(installed.last, TEST_FAMILY);
+	CHECK(installed.asked == 2);
+	/* none installed: the platform's fallback asked, nothing found */
+	memset(&installed, 0, sizeof(installed));
+	platform.genericFamily = NULL;
+	font = fontOf("font-family: Nowhere", &platform, &glyph);
+	CHECK(font == NULL && installed.fallbacks == 1);
+	/* no platform: no font, nothing asked of the machine the tests run on */
+	CHECK(fontOf("font-family: monospace", NULL, &glyph) == NULL);
+}
 int main(void)
 {
 	unsigned glyph;
@@ -1360,6 +1450,7 @@ int main(void)
 	W_DocFontMetrics(mono, &ascent, &descent);
 	redPNG = colorPNG(4, 2, 255, 0, 0, &redSize);
 	bluePNG = colorPNG(2, 2, 0, 0, 255, &blueSize);
+	RUN(testPlatformFonts);
 	RUN(testBlockWidths);
 	RUN(testMarginCollapsing);
 	RUN(testLines);

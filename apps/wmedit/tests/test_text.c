@@ -353,6 +353,48 @@ static void testBlocks(void)
 	CHECK(guide_cols(4) == 4);
 }
 
+
+/* the class of the first byte of the line at ls, the view's top there */
+static int classAtTop(pos_t ls)
+{
+	D->top = ls;
+	if (!hl_prepare(1))
+		return -1;
+	hl_line(ls, hl_state(ls), ls);
+	return hl_class(ls);
+}
+
+/* the state a line starts in comes from all the text before it: a fenced
+ * block opened far above the view and closed just above it is closed
+ * there, wherever the view is; an edit above the view changes it, an undo
+ * changes it back */
+static void testHighlightState(void)
+{
+	static const char filler[] = "code\n";
+	const size_t fillers = 20000;	/* a block longer than any window of the text before the view */
+	size_t size = fillers * (sizeof(filler) - 1) + 32, at = 0, i;
+	char *s = malloc(size);
+	pos_t title;
+
+	at += (size_t)sprintf(s + at, "```\n");
+	for (i = 0; i < fillers; i++)
+		at += (size_t)sprintf(s + at, "%s", filler);
+	at += (size_t)sprintf(s + at, "```\n");
+	title = (pos_t)at;
+	sprintf(s + at, "# Title\n");
+	fresh(s);
+	free(s);
+	D->syntax = 1;
+	D->lang = (unsigned char)lang_find("markdown");
+	CHECK(classAtTop(title) == HL_KEYWORD);
+	CHECK(classAtTop(title / 2) == HL_STRING);
+	CHECK(classAtTop(title) == HL_KEYWORD);
+	/* a fence opened at the start: all after it is code */
+	edit(0, 0, "```\n", 4, U_OTHER);
+	CHECK(classAtTop(title + 4) == HL_STRING);
+	cmd_undo(0);
+	CHECK(classAtTop(title) == HL_KEYWORD);
+}
 static void testComplete(void)
 {
 	fresh("alphabet alpine al");
@@ -745,6 +787,7 @@ int main(void)
 	testRows();
 	testFind();
 	testBlocks();
+	testHighlightState();
 	testComplete();
 	testFilter();
 	testJumps();

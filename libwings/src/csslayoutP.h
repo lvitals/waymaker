@@ -28,6 +28,7 @@
 #include "csscascadeP.h"
 #include "csscolorP.h"
 #include "graphicsP.h"
+#include "webplatformP.h"
 
 typedef struct W_CSSLayout W_CSSLayout;
 
@@ -110,8 +111,9 @@ int W_CSSLayoutMarker(const W_CSSLayout *layout, const W_DomNode *element, W_CSS
 
 typedef struct W_CSSFonts W_CSSFonts;
 
-/* the installed fonts by CSS Fonts 4 matching: font-family (the generic families the system's), weight, style */
-W_CSSFonts *W_NewCSSFonts(void);
+/* the installed fonts by CSS Fonts 4 matching: font-family (the generic families the system's), weight, style;
+ * what is installed is the platform's (NULL: nothing) */
+W_CSSFonts *W_NewCSSFonts(const W_WebPlatform *platform);
 void W_FreeCSSFonts(W_CSSFonts *fonts);
 /* W_CSSLayoutOptions.font, data a W_CSSFonts */
 W_DocFont *W_CSSFontFor(void *fonts, const W_CSSStyle *style, unsigned cp, unsigned *glyph);

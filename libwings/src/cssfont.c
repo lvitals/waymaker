@@ -2,20 +2,20 @@
  * cssfont.c -- the installed fonts a style sets its text in
  *
  * CSS Fonts 4, 5: the families of font-family in their order, each the
- * installed family of that name (the font database, fontdb.c) or, for a
+ * installed family of that name or, for a
  * generic family, the system's own: its monospace family for monospace
  * and ui-monospace, its interface family for the others; in each the
  * face nearest the weight and style asked. The first of them with a
  * glyph for a character sets it; when none has one, the system's
  * fallback fonts for that character (5.4, system font fallback). The
  * metrics a cascade asks of the first available font (Values 4, 6.1.1)
- * are read from it too.
+ * are read from it too. What is installed is the platform's to say
+ * (webplatformP.h): this file only chooses among what it gives.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "csslayoutP.h"
 
-#include <WINGs/WFontFile.h>
 #include <WINGs/WUtil.h>
 
 #include <string.h>
@@ -51,6 +51,7 @@ typedef struct {
 } FontEntry;
 
 struct W_CSSFonts {
+	const W_WebPlatform *platform;	/* where the installed fonts come from; NULL: none */
 	FamilyEntry *families;
 	int familyCount, familyCapacity;
 	FontEntry *fonts;
@@ -62,11 +63,12 @@ struct W_CSSFonts {
 	int lastCount, lastMono;
 };
 
-W_CSSFonts *W_NewCSSFonts(void)
+W_CSSFonts *W_NewCSSFonts(const W_WebPlatform *platform)
 {
 	W_CSSFonts *f = wmalloc(sizeof(W_CSSFonts));
 
 	memset(f, 0, sizeof(*f));
+	f->platform = platform;
 	return f;
 }
 
@@ -103,7 +105,7 @@ static W_DocFont *docFont(W_CSSFonts *f, W_FontFile *file)
 static W_FontFile *familyFile(W_CSSFonts *f, const char *family, int style, int *mono)
 {
 	char key[FAMILY_MAX + 4];
-	Bool isMono = False;
+	int isMono = 0;
 	W_FontFile *file;
 	size_t n = strlen(family);
 
@@ -119,7 +121,7 @@ static W_FontFile *familyFile(W_CSSFonts *f, const char *family, int style, int 
 			*mono = f->families[i].mono;
 			return f->families[i].file;
 		}
-	file = W_FindSystemFont(family, style, NULL, &isMono);
+	file = f->platform && f->platform->findFont ? f->platform->findFont(f->platform->data, family, style, &isMono) : NULL;
 	if (f->familyCount == f->familyCapacity) {
 		f->familyCapacity = f->familyCapacity ? f->familyCapacity * 2 : 8;
 		f->families = wrealloc(f->families, sizeof(FamilyEntry) * f->familyCapacity);
@@ -130,6 +132,12 @@ static W_FontFile *familyFile(W_CSSFonts *f, const char *family, int style, int 
 	f->familyCount++;
 	*mono = isMono;
 	return file;
+}
+
+/* the installed family a generic family stands for (the monospace one or the interface one), NULL: none */
+static const char *genericFamily(W_CSSFonts *f, int mono)
+{
+	return f->platform && f->platform->genericFamily ? f->platform->genericFamily(f->platform->data, mono) : NULL;
 }
 
 /* the style flags of the font properties: bold from a weight of 600, italic or oblique */
@@ -218,7 +226,7 @@ static void resolveFamilies(W_CSSFonts *f, const W_CSSStyle *style)
 				generic = -1;
 			if (generic >= 0) {
 				mono = generics[generic].mono;
-				name = W_SystemFamilyForGeneric(mono);
+				name = genericFamily(f, mono);
 			}
 			if (name && name[0]) {
 				int isMono;
@@ -254,7 +262,7 @@ static void resolveFamilies(W_CSSFonts *f, const W_CSSStyle *style)
 	}
 	if (f->lastCount == 0) {
 		/* none installed: the system's interface family */
-		const char *name = W_SystemFamilyForGeneric(0);
+		const char *name = genericFamily(f, 0);
 		int mono;
 
 		if (name)
@@ -276,7 +284,8 @@ W_DocFont *W_CSSFontFor(void *data, const W_CSSStyle *style, unsigned cp, unsign
 			return docFont(f, f->lastFiles[i]);
 		}
 	}
-	file = W_FallbackFont(cp, f->lastMono, glyph);
+	file = f->platform && f->platform->fallbackFont
+	       ? f->platform->fallbackFont(f->platform->data, cp, f->lastMono, glyph) : NULL;
 	if (file)
 		return docFont(f, file);
 	/* none has it: the first family's missing glyph */

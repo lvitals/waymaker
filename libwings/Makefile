@@ -78,12 +78,12 @@ OBJS = $(UTIL_OBJS) $(RASTER_OBJS) $(CORE_OBJS) $(WIDGET_OBJS) $(DOCKAPP_OBJS)
 # formats, the view; the thumbnails of documents when a program asks for them
 WDOC_OBJS = src/lzma.o src/archive.o src/archivezip.o src/archivetar.o src/archive7z.o \
 	src/encoding.o src/encodingdata.o src/htmltokenizer.o src/htmlentities.o src/htmlparser.o src/xmlparser.o src/dom.o \
-	src/csssyntax.o src/cssselector.o src/csscolor.o src/cssdefinitions.o src/cssgrammar.o src/cssmedia.o src/csscompute.o src/htmlstyle.o src/htmlhints.o src/csscascade.o src/csscounter.o src/csscounterdata.o src/linebreak.o src/linebreakdata.o src/cssfont.o src/csslayout.o src/cssgenerated.o src/cssinline.o src/csspaint.o src/csstable.o src/cssimage.o src/cssgradient.o src/csspage.o src/url.o src/document.o src/docraster.o src/docfont.o src/doctext.o src/doclinks.o src/doccomic.o \
+	src/csssyntax.o src/cssselector.o src/csscolor.o src/cssdefinitions.o src/cssgrammar.o src/cssmedia.o src/csscompute.o src/htmlstyle.o src/htmlhints.o src/csscascade.o src/csscounter.o src/csscounterdata.o src/linebreak.o src/linebreakdata.o src/cssfont.o src/csslayout.o src/cssgenerated.o src/cssinline.o src/csspaint.o src/csstable.o src/cssimage.o src/cssgradient.o src/csspage.o src/url.o src/webportwings.o src/document.o src/docraster.o src/docfont.o src/doctext.o src/doclinks.o src/doccomic.o \
 	src/wdocumentview.o src/docthumbnails.o
 
 # the interfaces the engines built on libwings (Sextant, the web engine; Quill, the documents)
 # reach it through: nothing of libwings is copied into them, and no private header is used
-ENGINE_HEADERS = include/WINGs/WCompress.h include/WINGs/WPath.h include/WINGs/WFontFile.h include/WINGs/WBidi.h \
+ENGINE_HEADERS = include/WINGs/WCompress.h include/WINGs/WPath.h include/WINGs/WFontFile.h include/WINGs/WSystemFonts.h include/WINGs/WBidi.h \
 	include/WINGs/WXML.h include/WINGs/WCrypto.h
 
 PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
@@ -93,7 +93,7 @@ PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
 WDOC_HEADERS = include/WINGs/WArchive.h include/WINGs/WDocument.h include/WINGs/WDocumentView.h
 PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/type1.h src/WINGsP.h src/fontdata.h \
 	src/sysimages.h src/bidi.h src/wlwire.h src/xkbmap.h
-WDOC_PRIVATE_HEADERS = src/encodingP.h src/htmlP.h src/domP.h src/xmlparserP.h src/cssP.h src/cssselectorP.h src/csscolorP.h src/cssdefinitionsP.h src/cssgrammarP.h src/cssmediaP.h src/csscomputeP.h src/csscascadeP.h src/htmlstyleP.h src/csscounterP.h src/linebreakP.h src/csslayoutP.h src/archiveP.h src/graphicsP.h src/documentP.h src/urlP.h
+WDOC_PRIVATE_HEADERS = src/encodingP.h src/htmlP.h src/domP.h src/xmlparserP.h src/cssP.h src/cssselectorP.h src/csscolorP.h src/cssdefinitionsP.h src/cssgrammarP.h src/cssmediaP.h src/csscomputeP.h src/csscascadeP.h src/htmlstyleP.h src/csscounterP.h src/linebreakP.h src/csslayoutP.h src/archiveP.h src/graphicsP.h src/webplatformP.h src/documentP.h src/urlP.h
 
 TESTS = tests/test_wutil tests/test_proplist tests/test_raster tests/test_crypto tests/test_core \
 	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_archive tests/test_document tests/test_path tests/test_device tests/test_docfont tests/test_doctext tests/test_documentview tests/test_encoding tests/test_htmltokenizer tests/test_htmlparser tests/test_csssyntax tests/test_cssselector tests/test_csscolor tests/test_xmlparser tests/test_cssproperties tests/test_csscascade tests/test_linebreak tests/test_csscounter tests/test_csslayout tests/test_url
@@ -281,9 +281,23 @@ $(TEST_OBJS): $(PUBLIC_HEADERS) $(PRIVATE_HEADERS) $(WDOC_HEADERS) $(WDOC_PRIVAT
 
 test: check
 
-check: $(TESTS)
+check: $(TESTS) check-layers
 	@failed=0; for t in $(TESTS); do ./$$t || failed=1; done; \
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
+
+# The core of the web engine (Sextant) and its graphics: built on the base of libwings (its
+# ENGINE_HEADERS, WUtil, wraster) and on nothing that depends on where it runs (widgets, the
+# installed fonts, the desktop, documents): those it asks of its platform (webplatformP.h,
+# whose port on libwings is webportwings.c)
+WEB_CORE_FILES = src/encoding.c src/encodingdata.c src/url.c src/htmltokenizer.c src/htmlentities.c \
+	src/htmlparser.c src/htmlstyle.c src/htmlhints.c src/xmlparser.c src/dom.c src/css*.c src/linebreak.c \
+	src/linebreakdata.c src/docraster.c src/docfont.c src/encodingP.h src/htmlP.h src/domP.h src/xmlparserP.h \
+	src/css*P.h src/htmlstyleP.h src/linebreakP.h src/urlP.h src/graphicsP.h src/webplatformP.h
+WEB_CORE_FORBIDDEN = WINGs/WINGs\.h|WINGs/WSystemFonts\.h|WINGs/WDesktop\.h|WINGs/WDocument\.h|WINGs/WArchive\.h|"WINGsP\.h"|"documentP\.h"|"fontdata\.h"|"bidi\.h"|"archiveP\.h"
+
+check-layers:
+	@if grep -n -E '#include *[<"]?($(WEB_CORE_FORBIDDEN))' $(WEB_CORE_FILES); then \
+		echo "the web engine's core includes what only its platform may"; exit 1; fi
 
 # --- examples -----------------------------------------------------------
 
@@ -474,7 +488,8 @@ uninstall:
 		$(DESTDIR)$(PREFIX)/include/WINGs/WCmdRun.h $(DESTDIR)$(PREFIX)/include/WINGs/WVirtualKeyboard.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WAccessibility.h $(DESTDIR)$(PREFIX)/include/WINGs/WAccounts.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WCompress.h $(DESTDIR)$(PREFIX)/include/WINGs/WPath.h \
-		$(DESTDIR)$(PREFIX)/include/WINGs/WFontFile.h $(DESTDIR)$(PREFIX)/include/WINGs/WBidi.h \
+		$(DESTDIR)$(PREFIX)/include/WINGs/WFontFile.h $(DESTDIR)$(PREFIX)/include/WINGs/WSystemFonts.h \
+		$(DESTDIR)$(PREFIX)/include/WINGs/WBidi.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WXML.h $(DESTDIR)$(PREFIX)/include/WINGs/WCrypto.h
 	rm -rf $(DESTDIR)$(PREFIX)/share/fonts/waymaker
 	-rmdir $(DESTDIR)$(PREFIX)/include/WINGs 2>/dev/null
@@ -485,4 +500,4 @@ clean:
 		$(EXAMPLES) $(EXAMPLE_OBJS) tests/*.png
 	rm -rf tests/accounts.tmp tests/sessions.tmp
 
-.PHONY: all test check keysyms tools fontdata rgbtable bidiclass linebreakdata encodingdata htmlentities htmlstyle counterstyles fonts pot install install-so uninstall clean examples
+.PHONY: all test check check-layers keysyms tools fontdata rgbtable bidiclass linebreakdata encodingdata htmlentities htmlstyle counterstyles fonts pot install install-so uninstall clean examples

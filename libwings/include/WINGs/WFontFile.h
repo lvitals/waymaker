@@ -1,11 +1,10 @@
 /*
- * WFontFile.h -- font files and the installed fonts (otfont.c, type1.c, fontdb.c)
+ * WFontFile.h -- font files (otfont.c, type1.c, fontnames.c)
  *
  * Font files read without any library: TrueType, OpenType and their
  * collections, bare CFF and Type 1, from the disk or from memory; their
- * glyphs by code, name or CID, outlines, advances and metrics. And the
- * fonts installed on the system: a family by name and style, the
- * system's own families, a fallback for a character none of them has.
+ * glyphs by code, name or CID, outlines, advances and metrics. The fonts
+ * installed on the system are in WSystemFonts.h.
  *
  * libwings draws its text with these; the engines built on it (the web
  * engine, Sextant, and the document engine, Quill) reach the same fonts
@@ -17,8 +16,6 @@
 #define _WFONTFILE_H_
 
 #include <stddef.h>
-
-#include <WINGs/WUtil.h>
 
 /* the outline commands of W_FontFileGlyphPath: each a byte followed by points; a point is two zigzag varints
  * (x, y) in font units, relative to the previous point (y up); contours close implicitly */
@@ -124,32 +121,5 @@ typedef struct {
 
 /* Fills up to `max` faces of a file; returns how many it has (0: not a font). */
 int W_ReadFontFileInfo(const char *path, W_FontFileInfo *info, int max);
-
-/* ------------------------------------------------------------------ */
-/* Installed fonts (fontdb.c, wfont.c)                                */
-/* ------------------------------------------------------------------ */
-
-/*
- * The installed face of family (no case) nearest to style (W_FONT_*
- * flags), NULL when the family is not installed. The file stays open
- * and owned by the font database: never closed by the caller.
- * *realFamily (may be NULL) gets the family as installed, the database's
- * string; *mono (may be NULL) whether the face is fixed pitch.
- */
-W_FontFile *W_FindSystemFont(const char *family, int style, char **realFamily, Bool *mono);
-/* the first of the NULL-ended families that is installed, NULL when none */
-const char *W_PreferredSystemFamily(const char *const *families);
-/*
- * An installed face with a glyph for codepoint (a monospace one first
- * when mono), its glyph in *glyph; NULL when no installed face has it.
- * Owned by the font database, as W_FindSystemFont's.
- */
-W_FontFile *W_FallbackFont(unsigned codepoint, Bool mono, unsigned *glyph);
-/* the installed family of the system's monospace font (mono) or interface font; NULL: none installed */
-const char *W_SystemFamilyForGeneric(Bool mono);
-/* the installed families, each once: a new array of the database's strings, freed by the caller */
-WMArray *W_SystemFontFamilies(void);
-/* family has a face of exactly that style */
-Bool W_SystemFamilyHasStyle(const char *family, int style);
 
 #endif

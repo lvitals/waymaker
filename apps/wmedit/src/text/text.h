@@ -290,6 +290,8 @@ int hl_prepare(int h);
 int hl_state(pos_t rs);		/* at the start of the line of row rs; -1 none */
 void hl_line(pos_t ls, int st, pos_t i);	/* the line from ls lexed around i */
 int hl_class(pos_t i);		/* of byte i of that line (HL_*) */
+/* an edit at off: the states of the lines after it lexed again */
+void hl_cut(pos_t off);
 
 /* --- the line numbers (numbers.c) ---------------------------------------- */
 
