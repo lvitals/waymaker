@@ -92,6 +92,7 @@ static const char propertyNames[W_CSSP_Count][32] = {
 	"object-fit", "object-position", "aspect-ratio", "background-image",
 	"background-position-x", "background-position-y", "background-size", "background-repeat",
 	"background-origin", "background-attachment",
+	"break-before", "break-after", "break-inside", "orphans", "widows", "page",
 };
 
 static int propertyIndex[W_CSSP_Count];

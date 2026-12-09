@@ -53,7 +53,14 @@ typedef struct {
 	const W_CSSLayout *l;
 	W_DocDevice *device;
 	W_Matrix toPage;
+	double cullTop, cullBottom;	/* what is wholly above or below is not painted (a page's slice) */
 } Painter;
+
+/* whether a band of the canvas is outside what is painted */
+static int culled(const Painter *p, double top, double bottom)
+{
+	return bottom <= p->cullTop || top >= p->cullBottom;
+}
 
 static int identIs(const W_CSSStyle *style, W_CSSLayoutProperty property, const char *ident)
 {
@@ -857,7 +864,7 @@ static void paintReplaced(Painter *p, const W_CSSBox *box)
 	const W_CSSValueList *position = W_CSSLayoutValue(box->style, W_CSSP_ObjectPosition);
 	int n;
 
-	if (cw <= 0 || ch <= 0)
+	if (cw <= 0 || ch <= 0 || culled(p, y, y + ch))
 		return;
 	W_CSSImageNaturalSize(box->replaced, &nw, &nh, &ratio);
 	if (fit && strcasecmp(fit, "fill") != 0 && ratio > 0) {
@@ -941,6 +948,8 @@ static void paintOwn(Painter *p, const W_CSSBox *box)
 	    + box->border[W_CSSBottom];
 	int background, borders;
 
+	if (culled(p, y0, y1))
+		return;
 	ownBorders(p, box, &background, &borders);
 	if (background)
 		paintBackground(p, box->style, x0, y0, x1, y1, box->border, box->padding);
@@ -1062,6 +1071,8 @@ static void paintInline(Painter *p, const W_CSSBox *container, double ox, double
 	for (int l = 0; l < in->lineCount; l++) {
 		const W_CSSLine *line = &in->lines[l];
 
+		if (culled(p, oy + line->top, oy + line->top + line->height))
+			continue;
 		for (int f = line->firstFragment; f < line->firstFragment + line->fragmentCount; f++) {
 			const W_CSSInlineFragment *frag = &in->fragments[f];
 			const W_CSSInlineBox *b = frag->box;
@@ -1306,13 +1317,11 @@ static void paintLayer(Painter *p, const W_CSSBox *box)
 		W_DocEndGroup(p->device);
 }
 
-void W_CSSPaintLayout(const W_CSSLayout *l, W_DocDevice *device, W_Matrix cssToPage)
+static void paintAll(Painter *pp)
 {
-	Painter p;
+	Painter p = *pp;
+	const W_CSSLayout *l = p.l;
 
-	p.l = l;
-	p.device = device;
-	p.toPage = cssToPage;
 	if (l->canvas) {
 		double rgba[4];
 
@@ -1330,4 +1339,37 @@ void W_CSSPaintLayout(const W_CSSLayout *l, W_DocDevice *device, W_Matrix cssToP
 	}
 	if (l->root)
 		paintLayer(&p, l->root);
+}
+
+void W_CSSPaintLayout(const W_CSSLayout *l, W_DocDevice *device, W_Matrix cssToPage)
+{
+	Painter p;
+
+	p.l = l;
+	p.device = device;
+	p.toPage = cssToPage;
+	p.cullTop = -HUGE_VAL;
+	p.cullBottom = HUGE_VAL;
+	paintAll(&p);
+}
+
+/*
+ * A page: the layout moved up by the page's top, clipped to its slice
+ * (the width of the layout), what lies wholly outside it not painted
+ */
+void W_CSSPaintPage(const W_CSSLayout *l, const W_CSSPage *page, W_DocDevice *device, W_Matrix cssToPage)
+{
+	Painter p;
+	W_Matrix up = { 1, 0, 0, 1, 0, -page->top };
+
+	if (page->bottom <= page->top)
+		return;
+	p.l = l;
+	p.device = device;
+	p.toPage = W_MatrixMultiply(cssToPage, up);
+	p.cullTop = page->top;
+	p.cullBottom = page->bottom;
+	pushRectClip(&p, 0, page->top, l->width, page->bottom);
+	paintAll(&p);
+	W_DocPopClip(device);
 }

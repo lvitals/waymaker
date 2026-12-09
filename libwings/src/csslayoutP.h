@@ -62,6 +62,35 @@ void W_CSSLayoutSize(const W_CSSLayout *layout, double *width, double *height);
 /* the layout painted through device; cssToPage takes CSS pixels to the page */
 void W_CSSPaintLayout(const W_CSSLayout *layout, W_DocDevice *device, W_Matrix cssToPage);
 
+/* ---- Pages (csspage.c; Paged Media 3, Fragmentation 3) ---- */
+
+/* a page: the slice of the layout it shows, laid out at the page area's width */
+typedef struct {
+	double top, bottom;		/* from top (the top border edge of its first content) down to bottom */
+	unsigned pseudos;		/* W_CSSPageFirst, ...Left, ...Right, ...Blank (a page a left or right break left empty) */
+	const char *name;		/* its page type (the page property; the layout's string), NULL none */
+} W_CSSPage;
+
+/*
+ * The layout cut into pages of height px (the page area's): their count,
+ * the pages in *pages (wfree). Lay the document out for this with the
+ * media type print and the page area as the viewport.
+ */
+int W_CSSPaginate(const W_CSSLayout *layout, double height, W_CSSPage **pages);
+/* one page painted: cssToPage takes CSS px of the page area (its top left 0, 0) to the page */
+void W_CSSPaintPage(const W_CSSLayout *layout, const W_CSSPage *page, W_DocDevice *device, W_Matrix cssToPage);
+
+/* the page box of a page (Paged Media 3, 7, 8), in px */
+typedef struct {
+	double width, height;		/* the page */
+	double margin[4];		/* its margins (W_CSSTop, ...): the page area inside them */
+} W_CSSPageBox;
+
+/* the page box  gives a page (its type and pseudo-classes) of a document whose root has the style root; the
+ * default size the caller's (size: auto) */
+void W_CSSPageGeometry(W_CSSCascade *cascade, const W_CSSStyle *root, const char *name, unsigned pseudos,
+		       double defaultWidth, double defaultHeight, W_CSSPageBox *box);
+
 typedef struct {
 	double x, y, width, height;
 } W_CSSRect;
@@ -455,6 +484,7 @@ typedef enum {
 	W_CSSP_ObjectFit, W_CSSP_ObjectPosition, W_CSSP_AspectRatio, W_CSSP_BackgroundImage,
 	W_CSSP_BackgroundPositionX, W_CSSP_BackgroundPositionY, W_CSSP_BackgroundSize, W_CSSP_BackgroundRepeat,
 	W_CSSP_BackgroundOrigin, W_CSSP_BackgroundAttachment,
+	W_CSSP_BreakBefore, W_CSSP_BreakAfter, W_CSSP_BreakInside, W_CSSP_Orphans, W_CSSP_Widows, W_CSSP_Page,
 	W_CSSP_Count
 } W_CSSLayoutProperty;
 

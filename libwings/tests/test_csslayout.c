@@ -1184,6 +1184,167 @@ static void testGradients(void)
 	closePage(page);
 }
 
+/* the pages of a document cut at a height: their count, each one's top and bottom in tops and bottoms */
+static int pagesOf(Page *page, double height, W_CSSPage **pages)
+{
+	return W_CSSPaginate(page->layout, height, pages);
+}
+
+#define CHECK_PAGE(pages, i, t, b) \
+	do { \
+		CHECK_NEAR((pages)[i].top, t); \
+		CHECK_NEAR((pages)[i].bottom, b); \
+	} while (0)
+
+#define BLOCK(style) "<div style='height:40px; " style "'></div>"
+
+/* pagination (Fragmentation 3, 4; Paged Media 3) */
+static void testPagination(void)
+{
+	W_CSSPage *pages;
+	Page *page;
+	int n;
+
+	/* class A breaks: as many blocks as fit, the margins at a break truncated */
+	page = open("<body style='margin:0'>" BLOCK("") BLOCK("") BLOCK("margin-top:10px") BLOCK("") BLOCK(""));
+	n = pagesOf(page, 100, &pages);
+	CHECK_INT(n, 3);
+	if (n == 3) {
+		CHECK_PAGE(pages, 0, 0, 80);
+		CHECK_PAGE(pages, 1, 90, 170);
+		CHECK_PAGE(pages, 2, 170, 210);
+		CHECK_INT(pages[0].pseudos, W_CSSPageFirst | W_CSSPageRight);
+		CHECK_INT(pages[1].pseudos, W_CSSPageLeft);
+	}
+	wfree(pages);
+	closePage(page);
+
+	/* forced breaks, on the block or carried from its first child; one at the start ignored */
+	page = open("<body style='margin:0'>" BLOCK("break-before:page") BLOCK("")
+		    "<div><div style='height:10px; page-break-before:always'></div></div>" BLOCK(""));
+	n = pagesOf(page, 100, &pages);
+	CHECK_INT(n, 2);
+	if (n == 2) {
+		CHECK_PAGE(pages, 0, 0, 80);
+		CHECK_PAGE(pages, 1, 80, 130);
+	}
+	wfree(pages);
+	closePage(page);
+
+	/* right: the second page is a left one, so a blank page before it */
+	page = open("<body style='margin:0'>" BLOCK("") BLOCK("break-before:right") BLOCK("break-before:left"));
+	n = pagesOf(page, 100, &pages);
+	CHECK_INT(n, 4);
+	if (n == 4) {
+		CHECK_INT(pages[1].pseudos, W_CSSPageLeft | W_CSSPageBlank);
+		CHECK_PAGE(pages, 2, 40, 80);
+		CHECK_INT(pages[2].pseudos, W_CSSPageRight);
+		CHECK_PAGE(pages, 3, 80, 120);
+	}
+	wfree(pages);
+	closePage(page);
+
+	/* avoid: inside a block, after one; dropped when nothing else fits */
+	page = open("<body style='margin:0'>" BLOCK("") "<div style='height:50px; break-inside:avoid'>"
+		    "<div style='height:25px'></div><div style='height:25px'></div></div>" BLOCK("break-after:avoid")
+		    BLOCK("") "<div style='break-inside:avoid'>" BLOCK("") BLOCK("") BLOCK("") "</div>");
+	n = pagesOf(page, 100, &pages);
+	CHECK_INT(n, 4);
+	if (n == 4) {
+		CHECK_PAGE(pages, 0, 0, 90);
+		CHECK_PAGE(pages, 1, 90, 170);
+		CHECK_PAGE(pages, 2, 170, 250);
+		CHECK_PAGE(pages, 3, 250, 290);
+	}
+	wfree(pages);
+	closePage(page);
+
+	/* class C breaks between lines, orphans and widows kept */
+	page = open("<body style='margin:0; line-height:20px'><p style='margin:0'>1<br>2<br>3<br>4<br>5<br>6</p>"
+		    "<p style='margin:0; orphans:3; widows:1'>1<br>2<br>3<br>4<br>5<br>6<br>7</p>");
+	n = pagesOf(page, 100, &pages);
+	CHECK_INT(n, 3);
+	if (n == 3) {
+		/* six lines: five would leave one, two are kept */
+		CHECK_PAGE(pages, 0, 0, 80);
+		/* lines 5 and 6, then three of the next: the other four on the last page */
+		CHECK_PAGE(pages, 1, 80, 180);
+		CHECK_PAGE(pages, 2, 180, 260);
+	}
+	wfree(pages);
+	closePage(page);
+
+	/* a block too tall for a page sliced; a named page on pages of its own */
+	page = open("<body style='margin:0'><div style='height:250px'></div>" BLOCK("page:wide") BLOCK("page:wide")
+		    BLOCK(""));
+	n = pagesOf(page, 100, &pages);
+	CHECK_INT(n, 5);
+	if (n == 5) {
+		CHECK_PAGE(pages, 0, 0, 100);
+		CHECK_PAGE(pages, 2, 200, 250);
+		CHECK_PAGE(pages, 3, 250, 330);
+		CHECK(pages[3].name && strcmp(pages[3].name, "wide") == 0);
+		CHECK(pages[2].name == NULL && pages[4].name == NULL);
+	}
+	wfree(pages);
+	closePage(page);
+
+	/* a page painted: its slice at its top, nothing of the others */
+	page = open("<body style='margin:0'>" BLOCK("background:rgb(255,0,0)") BLOCK("background:rgb(0,0,255)")
+		    BLOCK("background:rgb(0,255,0)"));
+	n = pagesOf(page, 100, &pages);
+	CHECK_INT(n, 2);
+	if (n == 2) {
+		RImage *image = RCreateImage(50, 100, 0);
+		W_RasterDevice raster;
+
+		memset(image->data, 255, 50 * 100 * 3);
+		W_InitRasterDevice(&raster, image, 1);
+		W_CSSPaintPage(page->layout, &pages[1], &raster.device, W_IdentityMatrix);
+		CHECK(W_FinishRasterDevice(&raster));
+		CHECK_INT(image->data[(5 * 50 + 5) * 3 + 1], 255);
+		CHECK_INT(image->data[(5 * 50 + 5) * 3 + 0], 0);
+		CHECK_INT(image->data[(60 * 50 + 5) * 3 + 0], 255);
+		CHECK_INT(image->data[(60 * 50 + 5) * 3 + 2], 255);
+		RReleaseImage(image);
+	}
+	wfree(pages);
+	closePage(page);
+}
+
+/* the page box of @page (Paged Media 3, 7, 8) */
+static void testPageBox(void)
+{
+	Page *page = open("<style>@page { size: A5 landscape; margin: 1in 10% } @page :first { size: 300px }"
+			  " @page wide { size: letter } @page :left { margin-left: 5% } @page x { size: 9px nonsense }"
+			  "</style>");
+	W_CSSPageBox box;
+
+	W_CSSPageGeometry(page->cascade, NULL, NULL, W_CSSPageRight, 500, 600, &box);
+	CHECK_NEAR(box.width, 210 * 96 / 25.4);
+	CHECK_NEAR(box.height, 148 * 96 / 25.4);
+	CHECK_NEAR(box.margin[W_CSSTop], 96);
+	CHECK_NEAR(box.margin[W_CSSLeft], box.width / 10);
+	W_CSSPageGeometry(page->cascade, NULL, NULL, W_CSSPageFirst | W_CSSPageLeft, 500, 600, &box);
+	CHECK_NEAR(box.width, 300);
+	CHECK_NEAR(box.height, 300);
+	CHECK_NEAR(box.margin[W_CSSLeft], 15);
+	W_CSSPageGeometry(page->cascade, NULL, "wide", W_CSSPageRight, 500, 600, &box);
+	CHECK_NEAR(box.width, 8.5 * 96);
+	CHECK_NEAR(box.height, 11 * 96);
+	/* an invalid size declaration dropped: the other rule's */
+	W_CSSPageGeometry(page->cascade, NULL, "x", W_CSSPageRight, 500, 600, &box);
+	CHECK_NEAR(box.width, 210 * 96 / 25.4);
+	closePage(page);
+	/* none: the caller's */
+	page = open("<p>");
+	W_CSSPageGeometry(page->cascade, NULL, NULL, W_CSSPageRight, 500, 600, &box);
+	CHECK_NEAR(box.width, 500);
+	CHECK_NEAR(box.height, 600);
+	CHECK_NEAR(box.margin[W_CSSTop], 0);
+	closePage(page);
+}
+
 int main(void)
 {
 	unsigned glyph;
@@ -1215,6 +1376,8 @@ int main(void)
 	RUN(testReplacedPaint);
 	RUN(testBackgroundImages);
 	RUN(testGradients);
+	RUN(testPagination);
+	RUN(testPageBox);
 	RUN(testHostile);
 	free(redPNG);
 	free(bluePNG);

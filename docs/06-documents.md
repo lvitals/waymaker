@@ -280,7 +280,9 @@ A layout engine of its own. dillo is the reference for its architecture:
    `flex-basis` unless last, a lone `center` in a position, the copies of
    `grid-area` and the `place-*` shorthands, the properties `font` and
    `border` reset, a `<position>` of one to four values given to its `-x`
-   and `-y` longhands layer by layer), media queries and
+   and `-y` longhands layer by layer, the legacy shorthands
+   `page-break-before`, `-after` and `-inside` of Fragmentation 3 (3.4)
+   setting `break-before`, `-after` and `-inside`, `always` as `page`), media queries and
    `@supports` (`src/cssmedia.c`: Media Queries 4 and the features of
    Level 5, three-valued, against an environment the caller describes;
    a declaration supported when it is valid), and the cascade
@@ -448,6 +450,26 @@ A layout engine of its own. dillo is the reference for its architecture:
    content of a replaced element sized by `object-fit` in its content
    box, placed by `object-position`, clipped to it; a vector image
    rendered at the size it is drawn at in device pixels.
+   Pages (`src/csspage.c`; Paged Media 3, Fragmentation 3): the document
+   laid out once at the width of the page area, then cut into slices
+   where Fragmentation 3 lets a page end: between sibling block-level
+   boxes (table rows among them) and between line boxes; a page ends at
+   the bottom border edge of what is before the break, the next starts at
+   the top border edge of what follows, the margins at the break
+   truncated; boxes broken across pages sliced. The first forced break on
+   a page ends it (`break-before` and `break-after` `page`, `left`,
+   `right`, `recto`, `verso`, carried out from first and last children; a
+   change of the `page` property), a left or right one landing on the
+   wrong side leaving a blank page; else the last break point that fits,
+   orphans, widows and `break-inside: avoid` dropped first and
+   `break-before`/`break-after: avoid` last when nothing fits keeping
+   them (4.4); a box no point lets through sliced at the page's end.
+   Each page knows its pseudo-classes (`:first`, `:left`, `:right`,
+   `:blank`) and its page type; its page box comes from `@page`: `size`
+   (lengths, the page sizes of 7.2.1, an orientation, `auto` the
+   caller's) and the margins of the page's style. A page is painted as
+   its slice moved to the top of the page area and clipped, what lies
+   wholly outside it skipped, so a page of a PDF holds only its own.
 
 EPUB, FB2, MOBI, Plucker, CHM and Markdown become HTML/XHTML and go
 through this engine. ODT does too when it is read; it is edited in WMText.

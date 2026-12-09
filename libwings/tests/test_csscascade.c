@@ -553,6 +553,14 @@ static void testProse(void)
 	checkOne("p { flex-shrink: 5; flex: 0 2 3 }", "flex-shrink", "5");	/* a unitless 0 not last: invalid */
 	checkOne("p { flex: 1 0 0 }", "flex-basis", "0");
 	checkOne("p { background-position: top }", "background-position-x", "center");
+	checkOne("p { background-position: 10px 30%, right 5px bottom }", "background-position-x", "10px, right 5px");
+	checkOne("p { background-position: 10px 30%, right 5px bottom }", "background-position-y", "30%, bottom");
+	checkOne("p { background: url(a.png), url(b.png) left 10px top }", "background-position-x", "0%, left 10px");
+	/* the legacy shorthands of Fragmentation 3 (3.4) */
+	checkOne("p { page-break-before: always }", "break-before", "page");
+	checkOne("p { page-break-after: left }", "break-after", "left");
+	checkOne("p { page-break-inside: avoid }", "break-inside", "avoid");
+	checkOne("p { break-before: left; page-break-before: page }", "break-before", "left");
 	checkOne("p { grid-area: a }", "grid-column-end", "a");
 	checkOne("p { grid-area: a / 2 }", "grid-row-end", "a");
 	checkOne("p { grid-area: a / 2 }", "grid-column-end", "auto");

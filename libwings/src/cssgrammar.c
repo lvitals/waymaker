@@ -1838,9 +1838,35 @@ int W_CSSPropertyIndex(const char *name)
 	return (int)(p - W_CSSProperties);
 }
 
+/*
+ * The legacy shorthands of Fragmentation 3 (3.4), defined as properties of
+ * their own: each sets one longhand, a keyword of its own mapped
+ */
+static const struct {
+	const char *name, *longhand;
+	const char *keyword, *as;	/* the keyword that is another of the longhand; NULL none */
+} legacyShorthands[] = {
+	{ "page-break-before", "break-before", "always", "page" },
+	{ "page-break-after", "break-after", "always", "page" },
+	{ "page-break-inside", "break-inside", NULL, NULL },
+};
+
+/* the legacy shorthand a property is; -1 none */
+static int legacyShorthand(int property)
+{
+	const char *name = W_CSS_STRING(W_CSSProperties[property].name);
+
+	if (strncmp(name, "page-break-", 11) != 0)
+		return -1;
+	for (size_t i = 0; i < sizeof(legacyShorthands) / sizeof(legacyShorthands[0]); i++)
+		if (strcmp(name, legacyShorthands[i].name) == 0)
+			return (int)i;
+	return -1;
+}
+
 int W_CSSIsShorthand(int property)
 {
-	return W_CSSProperties[property].longhands != 0;
+	return W_CSSProperties[property].longhands != 0 || legacyShorthand(property) >= 0;
 }
 
 /* the properties a shorthand names (its longhands, which may be shorthands): the count put in out */
@@ -1848,6 +1874,12 @@ static int longhandsOf(int property, int *out, int max)
 {
 	const char *s = W_CSS_STRING(W_CSSProperties[property].longhands);
 	int n = 0;
+	int legacy = legacyShorthand(property);
+
+	if (legacy >= 0) {
+		out[0] = W_CSSPropertyIndex(legacyShorthands[legacy].longhand);
+		return out[0] >= 0 && max > 0;
+	}
 
 	while (*s && n < max) {
 		size_t length = 0;
@@ -2527,6 +2559,21 @@ static int expand(int property, const W_CSSValue *const *items, int count, Expan
 		return 0;
 	if (count == 1 && isWideKeyword(items[0])) {
 		setLeaves(property, items[0]->text, out);
+		return 1;
+	}
+	if (legacyShorthand(property) >= 0) {
+		/* its own grammar, its keyword mapped to the longhand's */
+		int legacy = legacyShorthand(property);
+		W_CSSValueList list;
+
+		if (longhandCount != 1 || !matchesItems(grammar, items, count, NULL))
+			return 0;
+		list = spanList(items, 0, count);
+		if (legacyShorthands[legacy].keyword && count == 1 && isIdent(items[0], legacyShorthands[legacy].keyword)) {
+			wfree(list.items[0].text);
+			list.items[0].text = wstrdup(legacyShorthands[legacy].as);
+		}
+		addLonghand(out, longhands[0], &list);
 		return 1;
 	}
 	if (positionAxes(longhands, longhandCount))

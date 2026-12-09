@@ -78,7 +78,7 @@ OBJS = $(UTIL_OBJS) $(RASTER_OBJS) $(CORE_OBJS) $(WIDGET_OBJS) $(DOCKAPP_OBJS)
 # formats, the view; the thumbnails of documents when a program asks for them
 WDOC_OBJS = src/lzma.o src/archive.o src/archivezip.o src/archivetar.o src/archive7z.o \
 	src/encoding.o src/encodingdata.o src/htmltokenizer.o src/htmlentities.o src/htmlparser.o src/xmlparser.o src/dom.o \
-	src/csssyntax.o src/cssselector.o src/csscolor.o src/cssdefinitions.o src/cssgrammar.o src/cssmedia.o src/csscompute.o src/htmlstyle.o src/htmlhints.o src/csscascade.o src/csscounter.o src/csscounterdata.o src/linebreak.o src/linebreakdata.o src/cssfont.o src/csslayout.o src/cssgenerated.o src/cssinline.o src/csspaint.o src/csstable.o src/cssimage.o src/cssgradient.o src/url.o src/document.o src/docraster.o src/docfont.o src/doctext.o src/doclinks.o src/doccomic.o \
+	src/csssyntax.o src/cssselector.o src/csscolor.o src/cssdefinitions.o src/cssgrammar.o src/cssmedia.o src/csscompute.o src/htmlstyle.o src/htmlhints.o src/csscascade.o src/csscounter.o src/csscounterdata.o src/linebreak.o src/linebreakdata.o src/cssfont.o src/csslayout.o src/cssgenerated.o src/cssinline.o src/csspaint.o src/csstable.o src/cssimage.o src/cssgradient.o src/csspage.o src/url.o src/document.o src/docraster.o src/docfont.o src/doctext.o src/doclinks.o src/doccomic.o \
 	src/wdocumentview.o src/docthumbnails.o
 
 PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
