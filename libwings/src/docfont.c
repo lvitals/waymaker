@@ -10,8 +10,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "documentP.h"
-#include "fontdata.h"
+#include "graphicsP.h"
 
 #include <stdio.h>
 #include <stdlib.h>

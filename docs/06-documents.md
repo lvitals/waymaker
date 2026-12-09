@@ -170,7 +170,7 @@ standard names these refer to by number are in `src/fontnames.c`.
 Outlines are kept as `W_Path` in ems, made the first time a glyph is
 drawn.
 
-The geometry is `src/path.c` (private header `pathP.h`), the one SVG
+The geometry is `src/path.c` (public header `WPath.h`), the one SVG
 icons were already drawn with. A `W_Path` keeps segments as drawn, in
 user space, curves as cubics (what a PDF or PostScript device writes
 out); `W_FlattenPath` takes it through a matrix to straight pieces

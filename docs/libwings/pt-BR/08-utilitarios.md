@@ -275,3 +275,33 @@ static void languageChanged(void *observer, WMNotification *n)
 }
 WMAddNotificationObserver(languageChanged, app, WMLanguageDidChangeNotification, NULL);
 ```
+
+## Interfaces para os motores
+
+Os motores construídos sobre a libwings (Sextant, o motor web, e Quill,
+o de documentos) chegam a ela só por cabeçalhos públicos: nada da
+libwings é copiado para eles e nenhum cabeçalho privado dela é incluído.
+Eles são instalados com os outros (`ENGINE_HEADERS` no Makefile);
+qualquer programa pode usá-los também.
+
+| Cabeçalho | Dá |
+|---|---|
+| `WCompress.h` | CRC-32, Adler-32, deflate e inflate, streams zlib |
+| `WPath.h` | matrizes, caminhos, achatamento, traços, a cobertura do rasterizador, máscaras de recorte, gradientes |
+| `WFontFile.h` | arquivos de fonte (TrueType, OpenType, CFF, Type 1) do disco ou da memória, glifos por código, nome ou CID, contornos e métricas; as fontes instaladas (`W_FindSystemFont`, `W_FallbackFont`, `W_SystemFamilyForGeneric`) |
+| `WBidi.h` | o Algoritmo Bidirecional do Unicode: classes, a direção de um parágrafo, a ordem visual de uma linha |
+| `WXML.h` | o leitor e gravador pequeno de XML (SVG, menus, arquivos pequenos de forma conhecida) |
+| `WCrypto.h` | hashes e cifras; hoje o MD5 |
+
+```c
+#include <WINGs/WCrypto.h>
+
+unsigned char digest[WMMd5Size];
+WMMd5 md5;
+
+WMMd5Init(&md5);
+WMMd5Update(&md5, header, headerSize);	/* quantos pedaços houver */
+WMMd5Update(&md5, body, bodySize);
+WMMd5Final(&md5, digest);
+/* ou de uma vez: WMMd5Digest(data, size, digest) */
+```

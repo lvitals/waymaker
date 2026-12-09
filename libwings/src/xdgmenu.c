@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "WINGsP.h"
-#include "xmlP.h"
+#include <WINGs/WXML.h>
 
 #include <WINGs/WDesktop.h>
 
@@ -198,12 +198,12 @@ static char *absolute(const char *base, const char *path)
 /* Merging the files                                                  */
 /* ------------------------------------------------------------------ */
 
-static Bool named(XNode *n, const char *name)
+static Bool named(W_XMLNode *n, const char *name)
 {
 	return n->name[0] != '#' && strcmp(n->name, name) == 0;
 }
 
-static char *menuName(XNode *menu)
+static char *menuName(W_XMLNode *menu)
 {
 	int i;
 
@@ -214,9 +214,9 @@ static char *menuName(XNode *menu)
 }
 
 /* replaces kids[at] by the given nodes */
-static void replaceKid(XNode *parent, int at, XNode **with, int n)
+static void replaceKid(W_XMLNode *parent, int at, W_XMLNode **with, int n)
 {
-	XNode *old = parent->kids[at];
+	W_XMLNode *old = parent->kids[at];
 	int i;
 
 	W_XMLDetach(old);
@@ -225,12 +225,12 @@ static void replaceKid(XNode *parent, int at, XNode **with, int n)
 		W_XMLInsert(parent, with[i], at + i);
 }
 
-static void resolve(XNode *menu, const char *file, int depth);
+static void resolve(W_XMLNode *menu, const char *file, int depth);
 
 /* the root <Menu> of a file, merged; its children but its Name put into menu at at */
-static int mergeFile(XNode *menu, int at, const char *path, int depth)
+static int mergeFile(W_XMLNode *menu, int at, const char *path, int depth)
 {
-	XNode *doc, *root, **kids;
+	W_XMLNode *doc, *root, **kids;
 	int i, n = 0;
 
 	if (depth > MAX_DEPTH || (doc = W_XMLReadFile(path)) == NULL)
@@ -241,9 +241,9 @@ static int mergeFile(XNode *menu, int at, const char *path, int depth)
 		return 0;
 	}
 	resolve(root, path, depth + 1);
-	kids = wmalloc(sizeof(XNode *) * (size_t)(root->nKids + 1));
+	kids = wmalloc(sizeof(W_XMLNode *) * (size_t)(root->nKids + 1));
 	while (root->nKids > 0) {
-		XNode *k = root->kids[0];
+		W_XMLNode *k = root->kids[0];
 
 		W_XMLDetach(k);
 		if (named(k, "Name"))
@@ -291,7 +291,7 @@ static int compareStrings(const void *a, const void *b)
 }
 
 /* each .menu of a directory, by name */
-static int mergeDir(XNode *menu, int at, const char *dir, int depth)
+static int mergeDir(W_XMLNode *menu, int at, const char *dir, int depth)
 {
 	DIR *d = opendir(dir);
 	struct dirent *de;
@@ -315,10 +315,10 @@ static int mergeDir(XNode *menu, int at, const char *dir, int depth)
 }
 
 /* the directories of a Default* element, least important first (a later one wins) */
-static int defaultDirs(XNode *menu, int at, const char *element, Bool config, const char *sub)
+static int defaultDirs(W_XMLNode *menu, int at, const char *element, Bool config, const char *sub)
 {
 	WMArray *dirs = config ? configDirs() : dataDirs();
-	XNode **nodes = wmalloc(sizeof(XNode *) * (size_t)(WMGetArrayItemCount(dirs) + 1));
+	W_XMLNode **nodes = wmalloc(sizeof(W_XMLNode *) * (size_t)(WMGetArrayItemCount(dirs) + 1));
 	int i, n = 0;
 
 	for (i = WMGetArrayItemCount(dirs) - 1; i >= 0; i--) {
@@ -333,13 +333,13 @@ static int defaultDirs(XNode *menu, int at, const char *element, Bool config, co
 	return n;
 }
 
-static void resolve(XNode *menu, const char *file, int depth)
+static void resolve(W_XMLNode *menu, const char *file, int depth)
 {
 	char *base = file ? dirName(file) : NULL;
 	int i = 0;
 
 	while (i < menu->nKids) {
-		XNode *k = menu->kids[i];
+		W_XMLNode *k = menu->kids[i];
 		char *text;
 
 		if (k->name[0] == '#') {
@@ -409,7 +409,7 @@ static void resolve(XNode *menu, const char *file, int depth)
 }
 
 /* menus of the same name: one, the later one's contents after the earlier one's */
-static void consolidate(XNode *menu)
+static void consolidate(W_XMLNode *menu)
 {
 	int i, j;
 
@@ -420,7 +420,7 @@ static void consolidate(XNode *menu)
 			continue;
 		name = menuName(menu->kids[i]);
 		for (j = i + 1; j < menu->nKids; j++) {
-			XNode *other = menu->kids[j];
+			W_XMLNode *other = menu->kids[j];
 			char *n2;
 
 			if (!named(other, "Menu"))
@@ -440,7 +440,7 @@ static void consolidate(XNode *menu)
 	}
 }
 
-static XNode *childMenu(XNode *menu, const char *name)
+static W_XMLNode *childMenu(W_XMLNode *menu, const char *name)
 {
 	int i;
 
@@ -457,12 +457,12 @@ static XNode *childMenu(XNode *menu, const char *name)
 }
 
 /* the menu at a path of names ("Internet/Web") under menu; created when create */
-static XNode *menuAt(XNode *menu, const char *path, Bool create)
+static W_XMLNode *menuAt(W_XMLNode *menu, const char *path, Bool create)
 {
 	char *copy = wstrdup(path), *part, *save = NULL;
 
 	for (part = strtok_r(copy, "/", &save); part && menu; part = strtok_r(NULL, "/", &save)) {
-		XNode *next = childMenu(menu, part);
+		W_XMLNode *next = childMenu(menu, part);
 
 		if (next == NULL && create) {
 			next = W_XMLNew(menu, "Menu");
@@ -474,7 +474,7 @@ static XNode *menuAt(XNode *menu, const char *path, Bool create)
 	return menu;
 }
 
-static XNode *firstNamed(XNode *n, const char *name)
+static W_XMLNode *firstNamed(W_XMLNode *n, const char *name)
 {
 	int i;
 
@@ -484,7 +484,7 @@ static XNode *firstNamed(XNode *n, const char *name)
 	return NULL;
 }
 
-static Bool isInside(XNode *n, XNode *ancestor)
+static Bool isInside(W_XMLNode *n, W_XMLNode *ancestor)
 {
 	for (; n; n = n->parent)
 		if (n == ancestor)
@@ -493,12 +493,12 @@ static Bool isInside(XNode *n, XNode *ancestor)
 }
 
 /* <Move><Old>a/b</Old><New>c/b</New></Move>, in their order */
-static void applyMoves(XNode *menu)
+static void applyMoves(W_XMLNode *menu)
 {
 	int i;
 
 	for (i = 0; i < menu->nKids; i++) {
-		XNode *mv = menu->kids[i], *o, *nw, *from, *to, *parent;
+		W_XMLNode *mv = menu->kids[i], *o, *nw, *from, *to, *parent;
 		char *old, *new, *slash, *leaf;
 
 		if (!named(mv, "Move"))
@@ -517,7 +517,7 @@ static void applyMoves(XNode *menu)
 				int at = 0;
 
 				while (from->nKids > 0) {
-					XNode *k = from->kids[0];
+					W_XMLNode *k = from->kids[0];
 
 					if (named(k, "Name")) {
 						W_XMLDetach(k);
@@ -538,7 +538,7 @@ static void applyMoves(XNode *menu)
 					parent = menu;
 				}
 				if (parent && !isInside(parent, from)) {
-					XNode *nameNode = firstNamed(from, "Name");
+					W_XMLNode *nameNode = firstNamed(from, "Name");
 
 					if (nameNode)
 						W_XMLSetText(nameNode, leaf);
@@ -555,9 +555,9 @@ static void applyMoves(XNode *menu)
 }
 
 /* the merged document of the menu: its root <Menu> (in *doc, to free) */
-static XNode *loadMenu(XNode **doc, char **file)
+static W_XMLNode *loadMenu(W_XMLNode **doc, char **file)
 {
-	XNode *root;
+	W_XMLNode *root;
 
 	*file = menuFile();
 	*doc = *file ? W_XMLReadFile(*file) : NULL;
@@ -598,12 +598,12 @@ typedef struct {
 } Ctx;
 
 typedef struct Eval {
-	XNode *xml;
+	W_XMLNode *xml;
 	char *name;
 	WMArray *appDirs, *dirDirs;	/* char* (owned by the xml) */
 	WMArray *included, *excluded;	/* CEntry* */
 	Bool onlyUnallocated, deleted;
-	XNode *layout, *defaultLayout;
+	W_XMLNode *layout, *defaultLayout;
 	struct Eval **kids;
 	int nkids;
 } Eval;
@@ -688,9 +688,9 @@ static Bool hasCategory(WMDesktopEntry *e, const char *cat)
 	return False;
 }
 
-static Bool matchRule(XNode *r, WMDesktopEntry *e);
+static Bool matchRule(W_XMLNode *r, WMDesktopEntry *e);
 
-static Bool matchAny(XNode *n, WMDesktopEntry *e)
+static Bool matchAny(W_XMLNode *n, WMDesktopEntry *e)
 {
 	int i;
 
@@ -700,7 +700,7 @@ static Bool matchAny(XNode *n, WMDesktopEntry *e)
 	return False;
 }
 
-static Bool matchRule(XNode *r, WMDesktopEntry *e)
+static Bool matchRule(W_XMLNode *r, WMDesktopEntry *e)
 {
 	char *text;
 	Bool m = False;
@@ -733,7 +733,7 @@ static void addUnique(WMArray *a, void *p)
 		WMAddToArray(a, p);
 }
 
-static Eval *evaluate(Ctx *cx, XNode *xml, Eval *parent)
+static Eval *evaluate(Ctx *cx, W_XMLNode *xml, Eval *parent)
 {
 	Eval *ev = wmalloc(sizeof(Eval));
 	WMHashTable *pool = WMCreateHashTable(WMStringPointerHashCallbacks);
@@ -754,7 +754,7 @@ static Eval *evaluate(Ctx *cx, XNode *xml, Eval *parent)
 			WMAddToArray(ev->dirDirs, WMGetFromArray(parent->dirDirs, i));
 	}
 	for (i = 0; i < xml->nKids; i++) {
-		XNode *k = xml->kids[i];
+		W_XMLNode *k = xml->kids[i];
 
 		if (named(k, "AppDir") || named(k, "DirectoryDir")) {
 			char *t = W_XMLText(k);
@@ -791,7 +791,7 @@ static Eval *evaluate(Ctx *cx, XNode *xml, Eval *parent)
 	}
 	/* Include and Exclude in their order */
 	for (i = 0; i < xml->nKids; i++) {
-		XNode *k = xml->kids[i];
+		W_XMLNode *k = xml->kids[i];
 		Bool include = named(k, "Include");
 
 		if (!include && !named(k, "Exclude"))
@@ -978,7 +978,7 @@ static int compareNodes(const void *a, const void *b)
 	return W_CompareNames(x->name ? x->name : "", y->name ? y->name : "");
 }
 
-static Bool layoutNames(XNode *layout, const char *element, const char *id)
+static Bool layoutNames(W_XMLNode *layout, const char *element, const char *id)
 {
 	int i;
 
@@ -995,7 +995,7 @@ static Bool layoutNames(XNode *layout, const char *element, const char *id)
 }
 
 /* the rest of a kind (menus, files, all) not named by the layout, sorted by name */
-static void mergeRest(WMAppMenuNode *menu, WMArray *menus, WMArray *files, XNode *layout, const char *type)
+static void mergeRest(WMAppMenuNode *menu, WMArray *menus, WMArray *files, W_XMLNode *layout, const char *type)
 {
 	WMArray *rest = WMCreateArray(16);
 	int i;
@@ -1020,7 +1020,7 @@ static void mergeRest(WMAppMenuNode *menu, WMArray *menus, WMArray *files, XNode
 	WMFreeArray(rest);
 }
 
-static Bool hasElements(XNode *n)
+static Bool hasElements(W_XMLNode *n)
 {
 	int i;
 
@@ -1044,7 +1044,7 @@ static WMAppMenuNode *build(Ctx *cx, Eval *ev)
 {
 	WMAppMenuNode *menu = newNode(WMAppMenuMenu, NULL);
 	WMArray *menus = WMCreateArray(8), *files = WMCreateArray(16);
-	XNode *layout = hasElements(ev->layout) ? ev->layout : hasElements(ev->defaultLayout) ? ev->defaultLayout : NULL;
+	W_XMLNode *layout = hasElements(ev->layout) ? ev->layout : hasElements(ev->defaultLayout) ? ev->defaultLayout : NULL;
 	int i;
 
 	menu->id = wstrdup(ev->name);
@@ -1081,7 +1081,7 @@ static WMAppMenuNode *build(Ctx *cx, Eval *ev)
 		mergeRest(menu, menus, files, NULL, "files");
 	} else {
 		for (i = 0; i < layout->nKids; i++) {
-			XNode *k = layout->kids[i];
+			W_XMLNode *k = layout->kids[i];
 			int j;
 
 			if (named(k, "Menuname") || named(k, "Filename")) {
@@ -1154,7 +1154,7 @@ static void freeCtx(Ctx *cx)
 
 WMAppMenuNode *WMReadApplicationsMenu(Bool forEditing)
 {
-	XNode *doc, *root;
+	W_XMLNode *doc, *root;
 	char *file;
 	Ctx *cx = wmalloc(sizeof(Ctx));
 	Eval *ev;
@@ -1290,10 +1290,10 @@ static WMAppMenuNode *treeRoot(WMAppMenuNode *n)
 }
 
 /* the user's .menu (a new one merging the system's, or the built-in menu copied) */
-static XNode *userDocument(WMAppMenuNode *any, XNode **root)
+static W_XMLNode *userDocument(WMAppMenuNode *any, W_XMLNode **root)
 {
 	char *path = userMenuFile(), *system;
-	XNode *doc = W_XMLReadFile(path);
+	W_XMLNode *doc = W_XMLReadFile(path);
 
 	wfree(path);
 	*root = W_XMLRootElement(doc);
@@ -1314,7 +1314,7 @@ static XNode *userDocument(WMAppMenuNode *any, XNode **root)
 	return doc;
 }
 
-static Bool saveDocument(XNode *doc, XNode *root)
+static Bool saveDocument(W_XMLNode *doc, W_XMLNode *root)
 {
 	char *path = userMenuFile(), *dir = dirName(path);
 	Bool ok;
@@ -1328,7 +1328,7 @@ static Bool saveDocument(XNode *doc, XNode *root)
 }
 
 /* the <Menu> of a menu of the tree in the user's file (made when missing), the root's name left out */
-static XNode *xmlMenuOf(XNode *root, WMAppMenuNode *menu)
+static W_XMLNode *xmlMenuOf(W_XMLNode *root, WMAppMenuNode *menu)
 {
 	WMAppMenuNode *chain[MAX_DEPTH * 2];
 	int n = 0, i;
@@ -1336,7 +1336,7 @@ static XNode *xmlMenuOf(XNode *root, WMAppMenuNode *menu)
 	for (; menu && menu->parent && n < MAX_DEPTH * 2; menu = menu->parent)
 		chain[n++] = menu;
 	for (i = n - 1; i >= 0; i--) {
-		XNode *next = childMenu(root, chain[i]->id);
+		W_XMLNode *next = childMenu(root, chain[i]->id);
 
 		if (next == NULL) {
 			next = W_XMLNew(root, "Menu");
@@ -1360,7 +1360,7 @@ static char *menuPathOf(WMAppMenuNode *menu)
 	return path;
 }
 
-static void addTextElement(XNode *el, const char *name, const char *text)
+static void addTextElement(W_XMLNode *el, const char *name, const char *text)
 {
 	int i;
 
@@ -1377,12 +1377,12 @@ static void addTextElement(XNode *el, const char *name, const char *text)
 }
 
 /* <Include> or <Exclude> of a file, those it had before taken out */
-static void addFilename(XNode *el, const char *file, const char *type)
+static void addFilename(W_XMLNode *el, const char *file, const char *type)
 {
 	int i;
 
 	for (i = 0; i < el->nKids; i++) {
-		XNode *k = el->kids[i], *first = NULL;
+		W_XMLNode *k = el->kids[i], *first = NULL;
 		int j;
 
 		if (!named(k, "Include") && !named(k, "Exclude"))
@@ -1405,13 +1405,13 @@ static void addFilename(XNode *el, const char *file, const char *type)
 	W_XMLNewText(W_XMLNew(el, type), "Filename", file);
 }
 
-static void removeNamed(XNode *el, const char *a, const char *b)
+static void removeNamed(W_XMLNode *el, const char *a, const char *b)
 {
 	int i;
 
 	for (i = 0; i < el->nKids; i++)
 		if (named(el->kids[i], a) || (b && named(el->kids[i], b))) {
-			XNode *k = el->kids[i];
+			W_XMLNode *k = el->kids[i];
 
 			W_XMLDetach(k);
 			W_XMLFree(k);
@@ -1425,9 +1425,9 @@ typedef struct {
 } Slot;
 
 /* <Layout>: menus not named first, the items in this order, the other files last */
-static void writeLayout(XNode *el, const Slot *slots, int n)
+static void writeLayout(W_XMLNode *el, const Slot *slots, int n)
 {
-	XNode *layout;
+	W_XMLNode *layout;
 	int i;
 
 	removeNamed(el, "Layout", NULL);
@@ -1443,7 +1443,7 @@ static void writeLayout(XNode *el, const Slot *slots, int n)
 }
 
 /* the menu's items with one put at at (taken from where it was when it is in it) */
-static void positionItem(XNode *root, WMAppMenuNode *menu, WMAppMenuNode *moved, Slot slot, int at)
+static void positionItem(W_XMLNode *root, WMAppMenuNode *menu, WMAppMenuNode *moved, Slot slot, int at)
 {
 	Slot *slots = wmalloc(sizeof(Slot) * (size_t)(menu->count + 1));
 	int n = 0, i;
@@ -1604,7 +1604,7 @@ static Bool writeEntry(WMAppMenuNode *n, const char *const *keys, const char *co
 }
 
 /* the user's copy of a menu's .directory (a new one, put in the menu, when it has none) */
-static Bool writeDirectory(XNode *root, WMAppMenuNode *n, const char *const *keys, const char *const *values,
+static Bool writeDirectory(W_XMLNode *root, WMAppMenuNode *n, const char *const *keys, const char *const *values,
 			   int count)
 {
 	char *dir = userDataDir("desktop-directories"), *dst;
@@ -1638,7 +1638,7 @@ static Bool writeDirectory(XNode *root, WMAppMenuNode *n, const char *const *key
 
 Bool WMAppMenuSetVisible(WMAppMenuNode *n, Bool visible)
 {
-	XNode *root, *doc = userDocument(n, &root), *el;
+	W_XMLNode *root, *doc = userDocument(n, &root), *el;
 	Bool ok = True;
 	char *dir;
 
@@ -1673,7 +1673,7 @@ Bool WMAppMenuEditEntry(WMAppMenuNode *n, const char *icon, const char *name, co
 {
 	static const char *const k[] = { "Icon", "Name", "Comment", "Exec", "Terminal" };
 	const char *v[5];
-	XNode *root, *doc;
+	W_XMLNode *root, *doc;
 	Bool ok;
 	char *dir;
 
@@ -1697,7 +1697,7 @@ Bool WMAppMenuEditMenu(WMAppMenuNode *n, const char *icon, const char *name, con
 {
 	static const char *const k[] = { "Icon", "Name", "Comment" };
 	const char *v[3];
-	XNode *root, *doc;
+	W_XMLNode *root, *doc;
 	Bool ok;
 	char *dir;
 
@@ -1720,7 +1720,7 @@ Bool WMAppMenuNewEntry(WMAppMenuNode *menu, int at, const char *icon, const char
 	static const char *const k[] = { "Type", "Name", "Comment", "Icon", "Exec", "Terminal" };
 	const char *v[6];
 	char *id, *dir, *path;
-	XNode *root, *doc;
+	W_XMLNode *root, *doc;
 	Slot slot;
 	Bool ok;
 
@@ -1753,7 +1753,7 @@ Bool WMAppMenuNewMenu(WMAppMenuNode *menu, int at, const char *icon, const char 
 	static const char *const k[] = { "Type", "Name", "Comment", "Icon" };
 	const char *v[4];
 	char *file, *dir, *path, *id;
-	XNode *root, *doc, *parent, *child, *dl;
+	W_XMLNode *root, *doc, *parent, *child, *dl;
 	Slot slot;
 	Bool ok;
 
@@ -1789,7 +1789,7 @@ Bool WMAppMenuNewMenu(WMAppMenuNode *menu, int at, const char *icon, const char 
 
 Bool WMAppMenuNewSeparator(WMAppMenuNode *menu, int at)
 {
-	XNode *root, *doc;
+	W_XMLNode *root, *doc;
 	Slot slot;
 
 	if (menu->kind != WMAppMenuMenu)
@@ -1802,7 +1802,7 @@ Bool WMAppMenuNewSeparator(WMAppMenuNode *menu, int at)
 }
 
 /* the menu's items without one (a separator taken out) */
-static void layoutWithout(XNode *root, WMAppMenuNode *menu, WMAppMenuNode *gone)
+static void layoutWithout(W_XMLNode *root, WMAppMenuNode *menu, WMAppMenuNode *gone)
 {
 	Slot *slots = wmalloc(sizeof(Slot) * (size_t)(menu->count + 1));
 	int n = 0, i;
@@ -1819,7 +1819,7 @@ static void layoutWithout(XNode *root, WMAppMenuNode *menu, WMAppMenuNode *gone)
 
 Bool WMAppMenuDelete(WMAppMenuNode *n)
 {
-	XNode *root, *doc;
+	W_XMLNode *root, *doc;
 	Bool ok = True;
 
 	if (n->parent == NULL)
@@ -1848,7 +1848,7 @@ static Bool isAncestor(WMAppMenuNode *a, WMAppMenuNode *n)
 
 Bool WMAppMenuMove(WMAppMenuNode *n, WMAppMenuNode *menu, int at)
 {
-	XNode *root, *doc;
+	W_XMLNode *root, *doc;
 	Slot slot;
 
 	if (n->parent == NULL || menu == NULL || menu->kind != WMAppMenuMenu ||
@@ -1867,7 +1867,7 @@ Bool WMAppMenuMove(WMAppMenuNode *n, WMAppMenuNode *menu, int at)
 	} else if (n->kind == WMAppMenuMenu) {
 		char *old = menuPathOf(n), *to = menuPathOf(menu);
 		char *new = *to ? wstrprintf("%s/%s", to, n->id) : wstrdup(n->id);
-		XNode *mv = W_XMLNew(root, "Move");
+		W_XMLNode *mv = W_XMLNew(root, "Move");
 
 		W_XMLNewText(mv, "Old", old);
 		W_XMLNewText(mv, "New", new);

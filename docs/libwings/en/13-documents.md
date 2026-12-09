@@ -468,7 +468,7 @@ the file opened as an archive (`W_DocProbeArchive`, opened once for all
 probes). An `open` that keeps the archive takes it with
 `W_DocProbeTakeArchive`.
 
-### The device (`W_DocDevice`)
+### The device (`W_DocDevice`, `src/graphicsP.h`)
 
 A handler does not know where it draws. It calls the operations of the
 device, those of the PDF imaging model, through `W_DocFillPath`,
@@ -477,7 +477,8 @@ skip what a device leaves NULL: the raster device keeps no links, the
 text device (`doctext.c`) only glyphs, the box device (`doclinks.c`)
 only links. Coordinates are page points, y down; each operation takes
 the matrix from its own space to the page (`ctm`, a `W_Matrix` of
-`pathP.h`).
+`WPath.h`). The device lives in `src/graphicsP.h`, which knows nothing
+of documents: the CSS layout paints through it too.
 
 | Operation | Draws |
 |---|---|
@@ -487,6 +488,7 @@ the matrix from its own space to the page (`ctm`, a `W_Matrix` of
 | `pushClip(device, path, ctm, rule)` / `popClip(device)` | what follows clipped to the path too, until the matching pop |
 | `beginGroup(device, alpha, blend)` / `endGroup(device)` | what follows composited as one isolated group |
 | `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | a glyph of a `W_DocFont`; `text` is what it stands for, for the devices that keep text |
+| `addLink(device, link)` | a `W_DocLink`: its area and a `uri`, or with `uri` NULL a `page` of the same document and its point |
 
 A `W_DocPaint` is a solid colour, a `W_Gradient` (linear or radial, pad,
 reflect or repeat) or a pattern tile (an `RImage` repeated over the
@@ -502,7 +504,7 @@ Type 1 (PFA or PFB, `type1.c`), or an installed one standing in,
 `W_DocOpenFontFile`. `W_DocFontGlyph`
 gives a glyph's outline in ems, y up, the pen at the origin, and its
 advance; `glyphToPage` puts the size and the flip to y down back.
-Codes become glyphs through the font file (`W_DocFontFile`, `otfont.h`):
+Codes become glyphs through the font file (`W_DocFontFile`, `WFontFile.h`):
 `W_FontFileCmapGlyph` for any (platform, encoding) subtable,
 `W_FontFileGlyphByName`, `W_FontFileBuiltinEncoding` and
 `W_FontFileGlyphForCID`. Text drawn stroked or as a clip goes through

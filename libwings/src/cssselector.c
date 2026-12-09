@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "cssselectorP.h"
-#include "bidi.h"
+#include <WINGs/WBidi.h>
 
 #include <WINGs/WUtil.h>
 

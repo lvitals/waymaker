@@ -9,7 +9,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "xmlP.h"
+#include <WINGs/WXML.h>
 
 #include <ctype.h>
 #include <stdio.h>
@@ -34,7 +34,7 @@ static char *xstrndup(const char *s, size_t n)
 	return d;
 }
 
-void W_XMLFree(XNode *n)
+void W_XMLFree(W_XMLNode *n)
 {
 	int i;
 
@@ -119,14 +119,14 @@ static char *decodeEntities(const char *s, size_t n)
 	return out;
 }
 
-void W_XMLInsert(XNode *p, XNode *k, int at)
+void W_XMLInsert(W_XMLNode *p, W_XMLNode *k, int at)
 {
 	int i;
 
 	W_XMLDetach(k);
 	if (p->nKids == p->capKids) {
 		p->capKids = p->capKids ? p->capKids * 2 : 4;
-		p->kids = realloc(p->kids, sizeof(XNode *) * (size_t)p->capKids);
+		p->kids = realloc(p->kids, sizeof(W_XMLNode *) * (size_t)p->capKids);
 		if (p->kids == NULL)
 			abort();
 	}
@@ -139,7 +139,7 @@ void W_XMLInsert(XNode *p, XNode *k, int at)
 	k->parent = p;
 }
 
-int W_XMLIndex(XNode *n)
+int W_XMLIndex(W_XMLNode *n)
 {
 	int i;
 
@@ -150,18 +150,18 @@ int W_XMLIndex(XNode *n)
 	return -1;
 }
 
-void W_XMLDetach(XNode *n)
+void W_XMLDetach(W_XMLNode *n)
 {
 	int i = W_XMLIndex(n);
 
 	if (i < 0)
 		return;
-	memmove(&n->parent->kids[i], &n->parent->kids[i + 1], sizeof(XNode *) * (size_t)(n->parent->nKids - i - 1));
+	memmove(&n->parent->kids[i], &n->parent->kids[i + 1], sizeof(W_XMLNode *) * (size_t)(n->parent->nKids - i - 1));
 	n->parent->nKids--;
 	n->parent = NULL;
 }
 
-static void appendText(XNode *n, const char *s, size_t len)
+static void appendText(W_XMLNode *n, const char *s, size_t len)
 {
 	size_t old = n->text ? strlen(n->text) : 0;
 
@@ -172,9 +172,9 @@ static void appendText(XNode *n, const char *s, size_t len)
 	n->text[old + len] = 0;
 }
 
-XNode *W_XMLParse(const char *s, size_t len)
+W_XMLNode *W_XMLParse(const char *s, size_t len)
 {
-	XNode *doc = xalloc(sizeof(XNode)), *cur = doc;
+	W_XMLNode *doc = xalloc(sizeof(W_XMLNode)), *cur = doc;
 	size_t i = 0;
 
 	doc->name = xstrndup("#document", 9);
@@ -234,7 +234,7 @@ XNode *W_XMLParse(const char *s, size_t len)
 			if (cur->parent)
 				cur = cur->parent;
 		} else {
-			XNode *n = xalloc(sizeof(XNode));
+			W_XMLNode *n = xalloc(sizeof(W_XMLNode));
 			size_t j = i + 1;
 			int cap = 0;
 			int selfClose = 0;
@@ -310,12 +310,12 @@ XNode *W_XMLParse(const char *s, size_t len)
 	return doc;
 }
 
-XNode *W_XMLReadFile(const char *path)
+W_XMLNode *W_XMLReadFile(const char *path)
 {
 	FILE *f = fopen(path, "rb");
 	char *data = NULL;
 	size_t len = 0, cap = 0, got;
-	XNode *doc;
+	W_XMLNode *doc;
 
 	if (f == NULL)
 		return NULL;
@@ -335,12 +335,12 @@ XNode *W_XMLReadFile(const char *path)
 	return doc;
 }
 
-XNode *W_XMLRootElement(XNode *doc)
+W_XMLNode *W_XMLRootElement(W_XMLNode *doc)
 {
 	return doc && doc->nKids > 0 ? doc->kids[0] : NULL;
 }
 
-const char *W_XMLAttr(XNode *n, const char *name)
+const char *W_XMLAttr(W_XMLNode *n, const char *name)
 {
 	int i;
 
@@ -350,7 +350,7 @@ const char *W_XMLAttr(XNode *n, const char *name)
 	return NULL;
 }
 
-void W_XMLSetAttr(XNode *n, const char *name, const char *value)
+void W_XMLSetAttr(W_XMLNode *n, const char *name, const char *value)
 {
 	int i;
 
@@ -369,7 +369,7 @@ void W_XMLSetAttr(XNode *n, const char *name, const char *value)
 	n->attrs[2 * n->nAttrs] = NULL;
 }
 
-char *W_XMLText(XNode *n)
+char *W_XMLText(W_XMLNode *n)
 {
 	const char *s = n && n->text ? n->text : "", *e;
 
@@ -381,15 +381,15 @@ char *W_XMLText(XNode *n)
 	return xstrndup(s, (size_t)(e - s));
 }
 
-void W_XMLSetText(XNode *n, const char *text)
+void W_XMLSetText(W_XMLNode *n, const char *text)
 {
 	free(n->text);
 	n->text = text ? xstrndup(text, strlen(text)) : NULL;
 }
 
-XNode *W_XMLNew(XNode *parent, const char *name)
+W_XMLNode *W_XMLNew(W_XMLNode *parent, const char *name)
 {
-	XNode *n = xalloc(sizeof(XNode));
+	W_XMLNode *n = xalloc(sizeof(W_XMLNode));
 
 	n->name = xstrndup(name, strlen(name));
 	if (parent)
@@ -397,9 +397,9 @@ XNode *W_XMLNew(XNode *parent, const char *name)
 	return n;
 }
 
-XNode *W_XMLNewText(XNode *parent, const char *name, const char *text)
+W_XMLNode *W_XMLNewText(W_XMLNode *parent, const char *name, const char *text)
 {
-	XNode *n = W_XMLNew(parent, name);
+	W_XMLNode *n = W_XMLNew(parent, name);
 
 	W_XMLSetText(n, text);
 	return n;
@@ -453,7 +453,7 @@ static void escaped(Buf *b, const char *s, int quotes)
 	}
 }
 
-static void writeNode(Buf *b, XNode *n, int depth)
+static void writeNode(Buf *b, W_XMLNode *n, int depth)
 {
 	int i;
 	char *text;
@@ -493,7 +493,7 @@ static void writeNode(Buf *b, XNode *n, int depth)
 	free(text);
 }
 
-char *W_XMLWrite(XNode *root, const char *doctype)
+char *W_XMLWrite(W_XMLNode *root, const char *doctype)
 {
 	Buf b = { NULL, 0, 0 };
 
@@ -508,7 +508,7 @@ char *W_XMLWrite(XNode *root, const char *doctype)
 	return b.s;
 }
 
-int W_XMLWriteFile(XNode *root, const char *doctype, const char *path)
+int W_XMLWriteFile(W_XMLNode *root, const char *doctype, const char *path)
 {
 	char *text = W_XMLWrite(root, doctype), *tmp = xalloc(strlen(path) + 8);
 	FILE *f;

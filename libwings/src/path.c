@@ -11,7 +11,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "pathP.h"
+#include <WINGs/WPath.h>
 
 #include <limits.h>
 #include <math.h>

@@ -1,8 +1,10 @@
 /*
- * pathP.h -- vector paths: built, stroked and rasterized (path.c)
+ * WPath.h -- vector paths: built, stroked and rasterized (path.c)
  *
- * The geometry every vector format shares: SVG icons today, and the
- * document engine's device for PDF, PostScript, XPS, fonts and HTML.
+ * The geometry every vector format shares: the SVG icons of libwings,
+ * and the engines built on it, which reach it only through this header:
+ * the graphics context of the web engine (Sextant) and the formats of the
+ * document engine (Quill: PDF, PostScript, XPS, fonts).
  *
  * A W_Path keeps the segments as they were drawn, in user space, curves
  * as cubics: what a device that writes vectors (PDF, PostScript) needs.
@@ -24,8 +26,8 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#ifndef WINGS_PATHP_H
-#define WINGS_PATHP_H
+#ifndef _WPATH_H_
+#define _WPATH_H_
 
 #include <stddef.h>
 

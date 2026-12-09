@@ -23,22 +23,25 @@ typedef struct {
 	WMDocumentLinks *links;
 } BoxDevice;
 
-static void boxAddLink(W_DocDevice *device, const WMDocumentLink *link)
+static void boxAddLink(W_DocDevice *device, const W_DocLink *link)
 {
 	WMDocumentLinks *l = ((BoxDevice *)device)->links;
-	WMDocumentLink copy = *link;
+	WMDocumentLink copy;
 
 	if (l->failed)
 		return;
-	if (copy.kind == WMDocumentLinkURI) {
-		if (link->uri == NULL)
-			return;
-		if ((copy.uri = strdup(link->uri)) == NULL) {
-			l->failed = 1;
-			return;
-		}
-	} else {
-		copy.uri = NULL;
+	copy.area.x0 = link->x0;
+	copy.area.y0 = link->y0;
+	copy.area.x1 = link->x1;
+	copy.area.y1 = link->y1;
+	copy.kind = link->uri ? WMDocumentLinkURI : WMDocumentLinkPage;
+	copy.uri = NULL;
+	copy.page = link->page;
+	copy.x = link->x;
+	copy.y = link->y;
+	if (link->uri && (copy.uri = strdup(link->uri)) == NULL) {
+		l->failed = 1;
+		return;
 	}
 	if (l->count == l->capacity) {
 		int capacity = l->capacity ? l->capacity * 2 : 16;

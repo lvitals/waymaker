@@ -197,8 +197,8 @@ static void testLinks(void)
 	WMDocumentLinks *links;
 	WMDocumentStatus status;
 	char uri[] = "https://example.org/";
-	WMDocumentLink web = { { 10, 10, 110, 30 }, WMDocumentLinkURI, uri, 0, 0, 0 };
-	WMDocumentLink page = { { 50, 20, 150, 40 }, WMDocumentLinkPage, NULL, 3, -1, -1 };
+	W_DocLink web = { 10, 10, 110, 30, uri, 0, 0, 0 };
+	W_DocLink page = { 50, 20, 150, 40, NULL, 3, -1, -1 };
 
 	W_DocAddLink(d, &web);
 	W_DocAddLink(d, &page);

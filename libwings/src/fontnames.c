@@ -6,7 +6,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "otfont.h"
+#include <WINGs/WFontFile.h>
 
 /* the standard strings of CFF (Adobe Technical Note 5176, appendix A): string ids below W_CFF_STANDARD_STRINGS */
 const char W_CFFStandardStrings[W_CFF_STANDARD_STRINGS][W_STANDARD_NAME_SIZE] = {

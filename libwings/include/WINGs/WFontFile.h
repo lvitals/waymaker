@@ -1,12 +1,39 @@
 /*
- * otfont.h -- OpenType and TrueType font files (private)
+ * WFontFile.h -- font files and the installed fonts (otfont.c, type1.c, fontdb.c)
+ *
+ * Font files read without any library: TrueType, OpenType and their
+ * collections, bare CFF and Type 1, from the disk or from memory; their
+ * glyphs by code, name or CID, outlines, advances and metrics. And the
+ * fonts installed on the system: a family by name and style, the
+ * system's own families, a fallback for a character none of them has.
+ *
+ * libwings draws its text with these; the engines built on it (the web
+ * engine, Sextant, and the document engine, Quill) reach the same fonts
+ * only through this header.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#ifndef W_OTFONT_H
-#define W_OTFONT_H
+#ifndef _WFONTFILE_H_
+#define _WFONTFILE_H_
 
 #include <stddef.h>
+
+#include <WINGs/WUtil.h>
+
+/* the outline commands of W_FontFileGlyphPath: each a byte followed by points; a point is two zigzag varints
+ * (x, y) in font units, relative to the previous point (y up); contours close implicitly */
+enum {
+	W_PATH_END = 0,
+	W_PATH_MOVE = 1,	/* one point */
+	W_PATH_LINE = 2,	/* one point */
+	W_PATH_CURVE = 3	/* three points: cubic Bézier */
+};
+
+/* the style asked of an installed font: these flags or'ed */
+enum {
+	W_FONT_BOLD = 1,
+	W_FONT_ITALIC = 2
+};
 
 typedef struct W_FontFile W_FontFile;
 
@@ -31,7 +58,7 @@ int W_FontFileUnitsPerEm(W_FontFile *font);
 void W_FontFileMetrics(W_FontFile *font, int *ascender, int *descender);	/* font units */
 int W_FontFileIsFixedPitch(W_FontFile *font);
 unsigned W_FontFileGlyphIndex(W_FontFile *font, unsigned codepoint);	/* 0: none */
-/* The outline of a glyph as W_PATH_* commands (fontdata.h), valid until
+/* The outline of a glyph as W_PATH_* commands (above), valid until
  * the next call; *advance in font units. NULL if the glyph is broken or the
  * font has only color bitmaps. */
 const unsigned char *W_FontFileGlyphPath(W_FontFile *font, unsigned glyph, unsigned *advance);
@@ -97,5 +124,32 @@ typedef struct {
 
 /* Fills up to `max` faces of a file; returns how many it has (0: not a font). */
 int W_ReadFontFileInfo(const char *path, W_FontFileInfo *info, int max);
+
+/* ------------------------------------------------------------------ */
+/* Installed fonts (fontdb.c, wfont.c)                                */
+/* ------------------------------------------------------------------ */
+
+/*
+ * The installed face of family (no case) nearest to style (W_FONT_*
+ * flags), NULL when the family is not installed. The file stays open
+ * and owned by the font database: never closed by the caller.
+ * *realFamily (may be NULL) gets the family as installed, the database's
+ * string; *mono (may be NULL) whether the face is fixed pitch.
+ */
+W_FontFile *W_FindSystemFont(const char *family, int style, char **realFamily, Bool *mono);
+/* the first of the NULL-ended families that is installed, NULL when none */
+const char *W_PreferredSystemFamily(const char *const *families);
+/*
+ * An installed face with a glyph for codepoint (a monospace one first
+ * when mono), its glyph in *glyph; NULL when no installed face has it.
+ * Owned by the font database, as W_FindSystemFont's.
+ */
+W_FontFile *W_FallbackFont(unsigned codepoint, Bool mono, unsigned *glyph);
+/* the installed family of the system's monospace font (mono) or interface font; NULL: none installed */
+const char *W_SystemFamilyForGeneric(Bool mono);
+/* the installed families, each once: a new array of the database's strings, freed by the caller */
+WMArray *W_SystemFontFamilies(void);
+/* family has a face of exactly that style */
+Bool W_SystemFamilyHasStyle(const char *family, int style);
 
 #endif

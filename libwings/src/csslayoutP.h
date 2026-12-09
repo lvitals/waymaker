@@ -27,7 +27,7 @@
 
 #include "csscascadeP.h"
 #include "csscolorP.h"
-#include "documentP.h"
+#include "graphicsP.h"
 
 typedef struct W_CSSLayout W_CSSLayout;
 

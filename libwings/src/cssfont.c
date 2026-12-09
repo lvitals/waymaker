@@ -14,9 +14,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "csslayoutP.h"
-#include "WINGsP.h"
-#include "fontdata.h"
 
+#include <WINGs/WFontFile.h>
 #include <WINGs/WUtil.h>
 
 #include <string.h>

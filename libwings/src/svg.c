@@ -22,9 +22,9 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "pathP.h"
+#include <WINGs/WPath.h>
 #include "rasterP.h"
-#include "xmlP.h"
+#include <WINGs/WXML.h>
 
 #include <ctype.h>
 #include <math.h>
@@ -73,9 +73,9 @@ static char *xstrndup(const char *s, size_t n)
 #define freeNode W_XMLFree
 
 /* the <svg> element of a document (xml.c), detached; NULL when there is none */
-static XNode *parseXML(const char *s, size_t len)
+static W_XMLNode *parseXML(const char *s, size_t len)
 {
-	XNode *doc = W_XMLParse(s, len), *root = NULL;
+	W_XMLNode *doc = W_XMLParse(s, len), *root = NULL;
 	int k;
 
 	for (k = 0; k < doc->nKids && root == NULL; k++)
@@ -95,7 +95,7 @@ static const char *localName(const char *name)
 	return c ? c + 1 : name;
 }
 
-static const char *attr(XNode *n, const char *name)
+static const char *attr(W_XMLNode *n, const char *name)
 {
 	int i;
 
@@ -111,7 +111,7 @@ static const char *attr(XNode *n, const char *name)
 	return NULL;
 }
 
-static Bool isElement(XNode *n, const char *name)
+static Bool isElement(W_XMLNode *n, const char *name)
 {
 	return strcmp(localName(n->name), name) == 0;
 }
@@ -129,8 +129,8 @@ typedef struct {
 typedef struct {
 	CssRule *rules;
 	int nRules, cap;
-	XNode *root;
-	XNode **ids;	/* elements with an id, for url(#id) and href */
+	W_XMLNode *root;
+	W_XMLNode **ids;	/* elements with an id, for url(#id) and href */
 	int nIds, capIds;
 	const RIconColors *colors;	/* the sheet "current-color-scheme" made of them, else the file's */
 	Bool painted, inInk;	/* something drawn; all of it in colors->text (the icon follows the text) */
@@ -189,7 +189,7 @@ static void addStyleSheet(Doc *d, const char *css)
 	}
 }
 
-static Bool hasClass(XNode *n, const char *cls, size_t len)
+static Bool hasClass(W_XMLNode *n, const char *cls, size_t len)
 {
 	const char *c = attr(n, "class");
 
@@ -208,7 +208,7 @@ static Bool hasClass(XNode *n, const char *cls, size_t len)
 	return False;
 }
 
-static Bool selectorMatches(XNode *n, const char *sel)
+static Bool selectorMatches(W_XMLNode *n, const char *sel)
 {
 	const char *dot = strchr(sel, '.'), *hash = strchr(sel, '#');
 	size_t typeLen = strcspn(sel, ".#");
@@ -274,7 +274,7 @@ static Bool declValue(const char *decls, const char *prop, char *buf, size_t siz
 }
 
 /* a property set on the element itself: style attribute, sheet, presentation attribute */
-static Bool ownProp(Doc *d, XNode *n, const char *prop, char *buf, size_t size)
+static Bool ownProp(Doc *d, W_XMLNode *n, const char *prop, char *buf, size_t size)
 {
 	const char *style = attr(n, "style"), *a;
 	int i, best = -1, bestSpec = -1;
@@ -331,14 +331,14 @@ static void colorSchemeSheet(Doc *d, const char *own)
 	addStyleSheet(d, sheet);
 }
 
-static void collectIds(Doc *d, XNode *n)
+static void collectIds(Doc *d, W_XMLNode *n)
 {
 	int i;
 
 	if (attr(n, "id")) {
 		if (d->nIds == d->capIds) {
 			d->capIds = d->capIds ? d->capIds * 2 : 32;
-			d->ids = realloc(d->ids, sizeof(XNode *) * (size_t)d->capIds);
+			d->ids = realloc(d->ids, sizeof(W_XMLNode *) * (size_t)d->capIds);
 			if (d->ids == NULL)
 				abort();
 		}
@@ -357,7 +357,7 @@ static void collectIds(Doc *d, XNode *n)
 }
 
 /* "#id" or "url(#id)" or "url('#id')" */
-static XNode *lookupRef(Doc *d, const char *ref)
+static W_XMLNode *lookupRef(Doc *d, const char *ref)
 {
 	char id[256];
 	const char *h;
@@ -604,7 +604,7 @@ enum { PAINT_NONE, PAINT_COLOR, PAINT_REF };
 typedef struct {
 	int type;
 	W_Color color;
-	XNode *ref;	/* gradient */
+	W_XMLNode *ref;	/* gradient */
 } Paint;
 
 typedef struct {
@@ -620,7 +620,7 @@ typedef struct {
 	Bool hidden;
 } Style;
 
-static Bool getProp(Doc *d, XNode *n, const char *prop, char *buf, size_t size)
+static Bool getProp(Doc *d, W_XMLNode *n, const char *prop, char *buf, size_t size)
 {
 	return ownProp(d, n, prop, buf, size);
 }
@@ -635,7 +635,7 @@ static void parsePaint(Doc *d, const char *v, Paint *p, const Style *st)
 		p->type = PAINT_COLOR;
 		p->color = st->color;
 	} else if (strncmp(v, "url(", 4) == 0) {
-		XNode *ref = lookupRef(d, v);
+		W_XMLNode *ref = lookupRef(d, v);
 
 		if (ref) {
 			p->type = PAINT_REF;
@@ -670,7 +670,7 @@ static double opacityValue(const char *v)
 }
 
 /* the inherited style of the parent updated by n's own properties */
-static void computeStyle(Doc *d, XNode *n, Style *st)
+static void computeStyle(Doc *d, W_XMLNode *n, Style *st)
 {
 	char v[512];
 
@@ -857,7 +857,7 @@ static void points(W_Path *s, const char *list, Bool close)
 }
 
 /* builds the geometry of a shape element; False if it is not one */
-static Bool buildShape(XNode *n, W_Path *s, double vw, double vh)
+static Bool buildShape(W_XMLNode *n, W_Path *s, double vw, double vh)
 {
 	const char *name = localName(n->name);
 
@@ -957,12 +957,12 @@ typedef struct {
 	W_Matrix transform;
 } Gradient;
 
-static void gradientStops(Doc *d, XNode *g, Gradient *gr, int depth)
+static void gradientStops(Doc *d, W_XMLNode *g, Gradient *gr, int depth)
 {
 	int i;
 
 	for (i = 0; i < g->nKids && gr->spec.stopCount < W_GRADIENT_STOPS_MAX; i++) {
-		XNode *s = g->kids[i];
+		W_XMLNode *s = g->kids[i];
 		char v[256];
 		W_GradientStop *st;
 
@@ -982,7 +982,7 @@ static void gradientStops(Doc *d, XNode *g, Gradient *gr, int depth)
 			st->offset = gr->spec.stops[gr->spec.stopCount - 2].offset;
 	}
 	if (gr->spec.stopCount == 0 && depth < 8) {
-		XNode *ref = lookupRef(d, attr(g, "href"));
+		W_XMLNode *ref = lookupRef(d, attr(g, "href"));
 
 		if (ref)
 			gradientStops(d, ref, gr, depth + 1);
@@ -990,7 +990,7 @@ static void gradientStops(Doc *d, XNode *g, Gradient *gr, int depth)
 }
 
 /* attributes of a gradient, inherited through href */
-static const char *gradAttr(Doc *d, XNode *g, const char *name)
+static const char *gradAttr(Doc *d, W_XMLNode *g, const char *name)
 {
 	int depth = 0;
 
@@ -1004,7 +1004,7 @@ static const char *gradAttr(Doc *d, XNode *g, const char *name)
 	return NULL;
 }
 
-static void loadGradient(Doc *d, XNode *g, Gradient *gr)
+static void loadGradient(Doc *d, W_XMLNode *g, Gradient *gr)
 {
 	const char *v;
 	Bool bb;
@@ -1137,9 +1137,9 @@ typedef struct {
 	int depth;
 } Ctx;
 
-static void renderNode(Ctx *ctx, XNode *n, Canvas *cv, W_Matrix ctm, Style st);
+static void renderNode(Ctx *ctx, W_XMLNode *n, Canvas *cv, W_Matrix ctm, Style st);
 
-static void drawShape(Ctx *ctx, XNode *n, Canvas *cv, W_Matrix ctm, Style *st)
+static void drawShape(Ctx *ctx, W_XMLNode *n, Canvas *cv, W_Matrix ctm, Style *st)
 {
 	W_Path shape;
 	W_FlatPath s;
@@ -1305,7 +1305,7 @@ static void sampleImage(const RImage *img, double u, double v, float out[4])
  * stretches it; slice fills the box, cut at it), sampled at every device
  * pixel, several times a pixel when it is made smaller
  */
-static void drawImage(Ctx *ctx, XNode *n, Canvas *cv, W_Matrix ctm)
+static void drawImage(Ctx *ctx, W_XMLNode *n, Canvas *cv, W_Matrix ctm)
 {
 	RImage *img = embeddedImage(attr(n, "href"));
 	double x, y, w, h, iw, ih, sx, sy, ox, oy, minx = 1e30, miny = 1e30, maxx = -1e30, maxy = -1e30, det;
@@ -1446,7 +1446,7 @@ static void includeMappedBox(double box[4], Bool *any, const double child[4], W_
  * box takes in its control points, as gradients of objectBoundingBox
  * units do here. False when it has none.
  */
-static Bool elementBox(Ctx *ctx, XNode *n, double box[4], int depth)
+static Bool elementBox(Ctx *ctx, W_XMLNode *n, double box[4], int depth)
 {
 	Bool any = False;
 
@@ -1460,7 +1460,7 @@ static Bool elementBox(Ctx *ctx, XNode *n, double box[4], int depth)
 				includeMappedBox(box, &any, child, parseTransform(attr(n->kids[i], "transform")));
 		}
 	} else if (isElement(n, "use")) {
-		XNode *ref = lookupRef(ctx->doc, attr(n, "href"));
+		W_XMLNode *ref = lookupRef(ctx->doc, attr(n, "href"));
 		double child[4];
 
 		if (ref && elementBox(ctx, ref, child, depth + 1)) {
@@ -1491,7 +1491,7 @@ static Bool elementBox(Ctx *ctx, XNode *n, double box[4], int depth)
  * fractions of the element's box; then the clipPath's own clip-path, if
  * it has one, intersected. False when memory runs out.
  */
-static Bool clipMask(Ctx *ctx, XNode *clip, XNode *element, W_Matrix ctm, Style st, int w, int h, W_ClipMask *mask,
+static Bool clipMask(Ctx *ctx, W_XMLNode *clip, W_XMLNode *element, W_Matrix ctm, Style st, int w, int h, W_ClipMask *mask,
 		     int depth)
 {
 	const char *units = attr(clip, "clipPathUnits"), *tr = attr(clip, "transform");
@@ -1514,7 +1514,7 @@ static Bool clipMask(Ctx *ctx, XNode *clip, XNode *element, W_Matrix ctm, Style 
 	if (tr)
 		ctm = W_MatrixMultiply(ctm, parseTransform(tr));
 	for (int i = 0; i < clip->nKids; i++) {
-		XNode *k = clip->kids[i];
+		W_XMLNode *k = clip->kids[i];
 		W_Path shape;
 		W_FlatPath s;
 		Style ks = st;
@@ -1523,7 +1523,7 @@ static Bool clipMask(Ctx *ctx, XNode *clip, XNode *element, W_Matrix ctm, Style 
 		Bool built, added;
 
 		if (isElement(k, "use")) {
-			XNode *ref = lookupRef(ctx->doc, attr(k, "href"));
+			W_XMLNode *ref = lookupRef(ctx->doc, attr(k, "href"));
 			W_Matrix t = W_IdentityMatrix;
 
 			if (ref == NULL)
@@ -1553,7 +1553,7 @@ static Bool clipMask(Ctx *ctx, XNode *clip, XNode *element, W_Matrix ctm, Style 
 	}
 	/* a clipPath clipped itself: the two intersected */
 	if (depth < MAX_DEPTH && getProp(ctx->doc, clip, "clip-path", v, sizeof(v)) && strncmp(v, "url(", 4) == 0) {
-		XNode *outer = lookupRef(ctx->doc, v);
+		W_XMLNode *outer = lookupRef(ctx->doc, v);
 		W_ClipMask other;
 
 		if (outer && outer != clip && clipMask(ctx, outer, element, ctm, st, w, h, &other, depth + 1)) {
@@ -1565,7 +1565,7 @@ static Bool clipMask(Ctx *ctx, XNode *clip, XNode *element, W_Matrix ctm, Style 
 }
 
 /* a luminance mask: the mask content rendered, then 0.2126 R + 0.7152 G + 0.0722 B times alpha */
-static float *luminanceMask(Ctx *ctx, XNode *mask, W_Matrix ctm, int w, int h)
+static float *luminanceMask(Ctx *ctx, W_XMLNode *mask, W_Matrix ctm, int w, int h)
 {
 	Canvas *mc = newCanvas(w, h);
 	float *m = xalloc(sizeof(float) * (size_t)w * (size_t)h);
@@ -1708,7 +1708,7 @@ static float clampf(float v, float lo, float hi)
 	return v < lo ? lo : v > hi ? hi : v;
 }
 
-static void colorMatrix(Canvas *c, XNode *fe)
+static void colorMatrix(Canvas *c, W_XMLNode *fe)
 {
 	const char *type = attr(fe, "type"), *values = attr(fe, "values");
 	double m[20] = { 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0 };
@@ -1788,7 +1788,7 @@ static void offsetCanvas(Canvas *c, double dx, double dy)
 	freeCanvas(src);
 }
 
-static void compositeCanvas(Canvas *out, const Canvas *a, const Canvas *b, XNode *fe)
+static void compositeCanvas(Canvas *out, const Canvas *a, const Canvas *b, W_XMLNode *fe)
 {
 	const char *op = attr(fe, "operator");
 	double k1 = 0, k2 = 0, k3 = 0, k4 = 0;
@@ -1860,7 +1860,7 @@ static void blendCanvas(Canvas *out, const Canvas *a, const Canvas *b, const cha
 	}
 }
 
-static void applyFilter(Ctx *ctx, XNode *filter, Canvas *cv, W_Matrix ctm)
+static void applyFilter(Ctx *ctx, W_XMLNode *filter, Canvas *cv, W_Matrix ctm)
 {
 	double scale = sqrt(fabs(ctm.a * ctm.d - ctm.b * ctm.c));
 	FilterRun r;
@@ -1870,7 +1870,7 @@ static void applyFilter(Ctx *ctx, XNode *filter, Canvas *cv, W_Matrix ctm)
 	r.source = copyCanvas(cv);
 	r.previous = r.source;
 	for (i = 0; i < filter->nKids; i++) {
-		XNode *fe = filter->kids[i];
+		W_XMLNode *fe = filter->kids[i];
 		const char *name = localName(fe->name), *result = attr(fe, "result");
 		Canvas *in = filterInput(&r, attr(fe, "in")), *out;
 
@@ -1944,7 +1944,7 @@ static void applyFilter(Ctx *ctx, XNode *filter, Canvas *cv, W_Matrix ctm)
 	freeCanvas(r.source);
 }
 
-static void renderChildren(Ctx *ctx, XNode *n, Canvas *cv, W_Matrix ctm, Style st)
+static void renderChildren(Ctx *ctx, W_XMLNode *n, Canvas *cv, W_Matrix ctm, Style st)
 {
 	int i;
 
@@ -1952,12 +1952,12 @@ static void renderChildren(Ctx *ctx, XNode *n, Canvas *cv, W_Matrix ctm, Style s
 		renderNode(ctx, n->kids[i], cv, ctm, st);
 }
 
-static void renderNode(Ctx *ctx, XNode *n, Canvas *cv, W_Matrix ctm, Style st)
+static void renderNode(Ctx *ctx, W_XMLNode *n, Canvas *cv, W_Matrix ctm, Style st)
 {
 	const char *name = localName(n->name);
 	char v[512];
 	double opacity = 1;
-	XNode *clip = NULL, *mask = NULL, *filter = NULL;
+	W_XMLNode *clip = NULL, *mask = NULL, *filter = NULL;
 	Canvas *target = cv;
 
 	if (ctx->depth > MAX_DEPTH)
@@ -2006,7 +2006,7 @@ static void renderNode(Ctx *ctx, XNode *n, Canvas *cv, W_Matrix ctm, Style st)
 		}
 		renderChildren(ctx, n, target, m, st);
 	} else if (strcmp(name, "use") == 0) {
-		XNode *ref = lookupRef(ctx->doc, attr(n, "href"));
+		W_XMLNode *ref = lookupRef(ctx->doc, attr(n, "href"));
 
 		if (ref && ctx->depth < 16) {
 			W_Matrix t = W_IdentityMatrix;
@@ -2061,7 +2061,7 @@ static void renderNode(Ctx *ctx, XNode *n, Canvas *cv, W_Matrix ctm, Style st)
 /* ------------------------------------------------------------------ */
 
 /* the natural size of a document: width/height, else the viewBox, else 16 */
-static void naturalSize(XNode *root, double *w, double *h, double vb[4], Bool *haveVB)
+static void naturalSize(W_XMLNode *root, double *w, double *h, double vb[4], Bool *haveVB)
 {
 	const char *vbs = attr(root, "viewBox"), *ws = attr(root, "width"), *hs = attr(root, "height");
 	const char *p = vbs;
@@ -2091,7 +2091,7 @@ static void naturalSize(XNode *root, double *w, double *h, double vb[4], Bool *h
  */
 int RGetSVGDataSize(const char *data, size_t len, double *width, double *height, double *ratio)
 {
-	XNode *root = parseXML(data, len);
+	W_XMLNode *root = parseXML(data, len);
 	const char *ws, *hs, *vbs;
 	double vb[4];
 
@@ -2133,7 +2133,7 @@ RImage *RRenderSVGWithColors(const char *data, size_t len, int width, int height
 
 RImage *RRenderSVGInColors(const char *data, size_t len, int width, int height, const RIconColors *colors, int *inInk)
 {
-	XNode *root;
+	W_XMLNode *root;
 	Doc doc;
 	Ctx ctx;
 	Canvas *cv;

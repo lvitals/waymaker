@@ -11,7 +11,7 @@
 
 #include "wutilP.h"
 #include "fontdata.h"
-#include "otfont.h"
+#include <WINGs/WFontFile.h>
 #include "sysimages.h"
 
 #include <stdint.h>
@@ -804,15 +804,8 @@ const W_Glyph *W_FontGlyph(WMFont *font, unsigned int codepoint);
 W_Glyph *W_RasterizeGlyph(const W_FaceData *face, const W_OutlineGlyph *outline, int pixelSize, int flags);
 /* rasterizes path commands of a font with unitsPerEm at pixelSize */
 W_Glyph *W_RasterizePath(const unsigned char *path, int unitsPerEm, unsigned advance, int pixelSize, int flags);
-/* installed fonts (fontdb.c) */
-struct W_FontFile *W_FindSystemFont(const char *family, int style, char **realFamily, Bool *mono);
-const char *W_PreferredSystemFamily(const char *const *families);
-struct W_FontFile *W_FallbackFont(unsigned codepoint, Bool mono, unsigned *glyph);
-/* the installed family of the system's monospace font (mono) or interface font; NULL: none installed (wfont.c) */
-const char *W_SystemFamilyForGeneric(Bool mono);
+/* installed fonts (fontdb.c; the lookups are in WFontFile.h) */
 void W_ResetFallbackFonts(void);	/* another language: its families first again */
-WMArray *W_SystemFontFamilies(void);
-Bool W_SystemFamilyHasStyle(const char *family, int style);
 void W_ReleaseSystemFonts(void);
 void W_FreeGlyph(W_Glyph *glyph);
 int W_FontAscent(WMFont *font);

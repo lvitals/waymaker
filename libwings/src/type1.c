@@ -20,7 +20,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "type1.h"
-#include "otfont.h"
+#include <WINGs/WFontFile.h>
 
 #include <math.h>
 #include <stdlib.h>

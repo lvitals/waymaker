@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "documentP.h"
-#include "xmlP.h"
+#include <WINGs/WXML.h>
 
 #include <WINGs/WUtil.h>
 
@@ -87,7 +87,7 @@ typedef struct {
 	size_t size;
 	const char *format;	/* RGetImageDataFormat's name */
 	int width, height;	/* pixels, 0 until known */
-	XNode *info;		/* its <Page> of ComicInfo, taken out of <Pages>, or NULL */
+	W_XMLNode *info;		/* its <Page> of ComicInfo, taken out of <Pages>, or NULL */
 	time_t modified;
 	int rotation;		/* quarter turns clockwise, 0 to 3: drawn so, and so saved */
 	/* the picture turned, encoded again (made when it is saved, or given out as the page's picture) */
@@ -102,7 +102,7 @@ typedef struct {
 	int count, capacity;
 	int *others;		/* the entries kept that are neither pages nor ComicInfo.xml */
 	int otherCount;
-	XNode *info;		/* ComicInfo.xml parsed (a #document), NULL when there is none */
+	W_XMLNode *info;		/* ComicInfo.xml parsed (a #document), NULL when there is none */
 	char *values[WMDocumentFieldCount];	/* what WMGetDocumentMetadata gave last */
 } Comic;
 
@@ -228,14 +228,14 @@ static const char *entryImageFormat(WMArchive *archive, int index)
 /* ComicInfo.xml                                                      */
 /* ------------------------------------------------------------------ */
 
-static XNode *infoRoot(Comic *comic)
+static W_XMLNode *infoRoot(Comic *comic)
 {
-	XNode *root = comic->info ? W_XMLRootElement(comic->info) : NULL;
+	W_XMLNode *root = comic->info ? W_XMLRootElement(comic->info) : NULL;
 
 	return root && strcmp(root->name, COMICINFO_ROOT) == 0 ? root : NULL;
 }
 
-static XNode *childNamed(XNode *parent, const char *name)
+static W_XMLNode *childNamed(W_XMLNode *parent, const char *name)
 {
 	int i;
 
@@ -256,9 +256,9 @@ static int schemaPosition(const char *element)
 }
 
 /* ComicInfo's root, made when the book has none */
-static XNode *ensureInfoRoot(Comic *comic)
+static W_XMLNode *ensureInfoRoot(Comic *comic)
 {
-	XNode *root = infoRoot(comic);
+	W_XMLNode *root = infoRoot(comic);
 
 	if (root)
 		return root;
@@ -272,9 +272,9 @@ static XNode *ensureInfoRoot(Comic *comic)
 }
 
 /* an element's text set (NULL: the element removed), a new element put at its place in the schema */
-static void setElement(XNode *root, const char *name, const char *value)
+static void setElement(W_XMLNode *root, const char *name, const char *value)
 {
-	XNode *node = childNamed(root, name);
+	W_XMLNode *node = childNamed(root, name);
 	int i, position;
 
 	if (value == NULL) {
@@ -298,12 +298,12 @@ static void setElement(XNode *root, const char *name, const char *value)
 /* the <Page> elements given to the pages they describe, <Pages> removed: renumbered when written */
 static void takePageInfo(Comic *comic)
 {
-	XNode *root = infoRoot(comic), *pages = childNamed(root, COMICINFO_PAGES);
+	W_XMLNode *root = infoRoot(comic), *pages = childNamed(root, COMICINFO_PAGES);
 
 	if (pages == NULL)
 		return;
 	while (pages->nKids > 0) {
-		XNode *page = pages->kids[0];
+		W_XMLNode *page = pages->kids[0];
 		const char *image = W_XMLAttr(page, COMICINFO_PAGE_IMAGE);
 		char *end;
 		long index = image ? strtol(image, &end, DECIMAL_BASE) : -1;
@@ -356,9 +356,9 @@ static int splitDate(const char *date, char year[8], char month[4], char day[4],
 	return 1;
 }
 
-static char *elementText(XNode *root, const char *name)
+static char *elementText(W_XMLNode *root, const char *name)
 {
-	XNode *node = childNamed(root, name);
+	W_XMLNode *node = childNamed(root, name);
 	char *text = node ? W_XMLText(node) : NULL;
 
 	if (text && *text == 0) {
@@ -369,7 +369,7 @@ static char *elementText(XNode *root, const char *name)
 }
 
 /* the date of Year, Month and Day as ISO 8601, a new string or NULL */
-static char *readDate(XNode *root)
+static char *readDate(W_XMLNode *root)
 {
 	char *year = elementText(root, COMICINFO_YEAR), *month = elementText(root, COMICINFO_MONTH);
 	char *day = elementText(root, COMICINFO_DAY), *date = NULL;
@@ -704,7 +704,7 @@ static WMDocumentStatus comicMovePage(void *state, int from, int to)
 static const char *comicMetadata(void *state, WMDocumentField field)
 {
 	Comic *comic = state;
-	XNode *root = infoRoot(comic);
+	W_XMLNode *root = infoRoot(comic);
 	const char *element = elementOf(field);
 
 	wfree(comic->values[field]);
@@ -721,7 +721,7 @@ static const char *comicMetadata(void *state, WMDocumentField field)
 static WMDocumentStatus comicSetMetadata(void *state, WMDocumentField field, const char *value)
 {
 	Comic *comic = state;
-	XNode *root;
+	W_XMLNode *root;
 
 	if (field == WMDocumentDate) {
 		char year[8], month[4], day[4];
@@ -808,7 +808,7 @@ static int digitsOf(int n)
 static char *comicInfoText(WMDocument *source, Comic *comic, int pageCount)
 {
 	Comic *made = NULL;
-	XNode *root, *pages;
+	W_XMLNode *root, *pages;
 	char *text, countText[24];
 	int i, field, any = 0;
 

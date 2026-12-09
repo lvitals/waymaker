@@ -11,7 +11,7 @@
 #ifndef TESTFONT_H
 #define TESTFONT_H
 
-#include "otfont.h"
+#include <WINGs/WFontFile.h>
 
 #include <string.h>
 

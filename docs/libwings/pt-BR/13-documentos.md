@@ -469,7 +469,7 @@ arquivo já aberto como arquivo compactado (`W_DocProbeArchive`, aberto uma
 vez para todos os probes). Um `open` que fica com o arquivo compactado o
 toma para si com `W_DocProbeTakeArchive`.
 
-### O dispositivo (`W_DocDevice`)
+### O dispositivo (`W_DocDevice`, `src/graphicsP.h`)
 
 Um handler não sabe para onde desenha. Ele chama as operações do
 dispositivo, as do modelo de imagem do PDF, por `W_DocFillPath`,
@@ -478,7 +478,8 @@ o que um dispositivo deixa NULL: o raster não guarda links, o de texto
 (`doctext.c`) só glifos, o de caixas (`doclinks.c`) só links. As
 coordenadas são pontos da página, y para baixo; cada operação recebe a
 matriz do seu próprio espaço para a página (`ctm`, um `W_Matrix` de
-`pathP.h`).
+`WPath.h`). O dispositivo fica em `src/graphicsP.h`, que não sabe nada
+de documentos: o layout do CSS pinta por ele também.
 
 | Operação | Desenha |
 |---|---|
@@ -488,6 +489,7 @@ matriz do seu próprio espaço para a página (`ctm`, um `W_Matrix` de
 | `pushClip(device, path, ctm, rule)` / `popClip(device)` | o que vem depois recortado também pelo caminho, até o pop correspondente |
 | `beginGroup(device, alpha, blend)` / `endGroup(device)` | o que vem depois composto como um grupo isolado |
 | `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | um glifo de um `W_DocFont`; `text` é o que ele representa, para os dispositivos que guardam texto |
+| `addLink(device, link)` | um `W_DocLink`: a sua área e um `uri`, ou com `uri` NULL uma `page` do mesmo documento e o seu ponto |
 
 Um `W_DocPaint` é uma cor sólida, um `W_Gradient` (linear ou radial,
 pad, reflect ou repeat) ou um ladrilho de padrão (um `RImage` repetido
@@ -504,7 +506,7 @@ Type 1 (PFA ou PFB, `type1.c`), ou uma instalada no lugar dela,
 dá o contorno de um glifo em ems, y para cima, a caneta na origem, e o
 seu avanço; `glyphToPage` devolve o tamanho e a inversão para y para
 baixo. Os códigos viram glifos pelo arquivo da fonte (`W_DocFontFile`,
-`otfont.h`): `W_FontFileCmapGlyph` para qualquer subtabela (plataforma,
+`WFontFile.h`): `W_FontFileCmapGlyph` para qualquer subtabela (plataforma,
 codificação), `W_FontFileGlyphByName`, `W_FontFileBuiltinEncoding` e
 `W_FontFileGlyphForCID`. Texto traçado ou usado como recorte passa por
 `strokePath` e `pushClip` com o contorno do glifo.
