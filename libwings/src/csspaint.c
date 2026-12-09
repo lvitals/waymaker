@@ -42,6 +42,8 @@
 #define DOUBLE_BANDS 3			/* double: a band, a gap and a band, each a third of the width */
 #define DASH_WIDTHS 3			/* dashed: dashes and gaps three widths long */
 #define SHADE_DARKER (1.0 / 3)		/* groove, ridge, inset, outset: the dark shade a third darker */
+/* the largest tile a gradient is sampled into, in pixels (a repeated one, its tiles touching) */
+#define MAX_TILE_PIXELS (4.0 * 1024 * 1024)
 
 /* the word separators justification stretches (as cssinline.c) */
 #define SPACE 0x20
@@ -354,21 +356,537 @@ static void paintRun(Painter *p, const W_CSSBox *container, const W_CSSGlyphRun 
 /* Boxes                                                              */
 /* ------------------------------------------------------------------ */
 
+/* the values of a list's layer (comma separated, Backgrounds 3, 2.2): the list repeated when it has fewer; the
+ * whitespace left out */
+static int layerValues(const W_CSSValueList *v, int layer, const W_CSSValue **out, int max)
+{
+	int layers = 1, n = 0, at = 0;
+
+	for (int i = 0; i < v->count; i++)
+		layers += v->items[i].type == W_CSSComma;
+	layer %= layers;
+	for (int i = 0; i < v->count; i++) {
+		if (v->items[i].type == W_CSSComma)
+			at++;
+		else if (at == layer && v->items[i].type != W_CSSWhitespace && n < max)
+			out[n++] = &v->items[i];
+	}
+	return n;
+}
+
+static int layerCount(const W_CSSValueList *v)
+{
+	int layers = 1;
+
+	for (int i = 0; i < v->count; i++)
+		layers += v->items[i].type == W_CSSComma;
+	return layers;
+}
+
+static int isWord(const W_CSSValue *v, const char *word)
+{
+	return v->type == W_CSSIdent && strcasecmp(v->text, word) == 0;
+}
+
+static int startKeyword(const W_CSSValue *v)
+{
+	return isWord(v, "left") || isWord(v, "top") || isWord(v, "x-start") || isWord(v, "y-start");
+}
+
+static int endKeyword(const W_CSSValue *v)
+{
+	return isWord(v, "right") || isWord(v, "bottom") || isWord(v, "x-end") || isWord(v, "y-end");
+}
+
+static int verticalWord(const W_CSSValue *v)
+{
+	return isWord(v, "top") || isWord(v, "bottom") || isWord(v, "y-start") || isWord(v, "y-end");
+}
+
+static int horizontalWord(const W_CSSValue *v)
+{
+	return isWord(v, "left") || isWord(v, "right") || isWord(v, "x-start") || isWord(v, "x-end");
+}
+
+/*
+ * Where an object goes along an axis of an area (Values 4, 9.2): free is
+ * the area's size less the object's; the part is a keyword, a keyword
+ * and an offset from that edge, or an offset (a percentage of free)
+ */
+static double axisOffset(const W_CSSValue *const *part, int count, double free)
+{
+	double px = 0;
+
+	if (count == 0 || (count == 1 && isWord(part[0], "center")))
+		return free / 2;
+	if (count == 2 || startKeyword(part[0]) || endKeyword(part[0])) {
+		if (count == 2 && !W_CSSLayoutValueInPx(part[1], free, &px))
+			px = 0;
+		return endKeyword(part[0]) ? free - px : startKeyword(part[0]) ? px : free / 2;
+	}
+	return W_CSSLayoutValueInPx(part[0], free, &px) ? px : free / 2;
+}
+
+/* a <position> of one to four values (object-position) to where an object goes in an area */
+static void positionIn(const W_CSSValue *const *v, int n, double freeX, double freeY, double *x, double *y)
+{
+	const W_CSSValue *const *px = NULL, *const *py = NULL;
+	int nx = 0, ny = 0;
+
+	if (n == 1) {
+		if (verticalWord(v[0]))
+			py = v, ny = 1;
+		else
+			px = v, nx = 1;
+	} else if (n == 2) {
+		int swap = verticalWord(v[0]) || horizontalWord(v[1]);
+
+		px = v + swap, nx = 1;
+		py = v + !swap, ny = 1;
+	} else {
+		for (int i = 0; i < n;) {
+			int length = i + 1 < n && v[i + 1]->type != W_CSSIdent ? 2 : 1;
+
+			if (horizontalWord(v[i]))
+				px = v + i, nx = length;
+			else if (verticalWord(v[i]))
+				py = v + i, ny = length;
+			i += length;
+		}
+	}
+	*x = axisOffset(px, nx, freeX);
+	*y = axisOffset(py, ny, freeY);
+}
+
+/* the device pixels a CSS px is when painted */
+static double deviceScale(const Painter *p)
+{
+	return W_MatrixScale(W_MatrixMultiply(p->device->pageToDevice, p->toPage));
+}
+
+static void pushRectClip(Painter *p, double x0, double y0, double x1, double y1)
+{
+	W_Path path;
+
+	W_InitPath(&path);
+	W_PathMoveTo(&path, x0, y0);
+	W_PathLineTo(&path, x1, y0);
+	W_PathLineTo(&path, x1, y1);
+	W_PathLineTo(&path, x0, y1);
+	W_PathClose(&path);
+	W_DocPushClip(p->device, &path, p->toPage, W_FillNonZero);
+	W_FreePath(&path);
+}
+
+/* an image drawn at a rectangle */
+static void drawImageAt(Painter *p, W_CSSImage *image, double x, double y, double width, double height)
+{
+	double scale = deviceScale(p);
+	RImage *pixels;
+	W_Matrix place = { width, 0, 0, height, x, y };
+
+	if (width <= 0 || height <= 0 || (pixels = W_CSSImagePixels(image, width * scale, height * scale)) == NULL)
+		return;
+	W_DocDrawImage(p->device, pixels, W_MatrixMultiply(p->toPage, place), 1, W_BlendNormal);
+	RReleaseImage(pixels);
+}
+
+/* what a background layer shows: a loaded image or a gradient (of the style's colors) */
+typedef struct {
+	W_CSSImage *image;
+	const W_CSSValue *gradient;
+	const W_CSSStyle *style;
+} Source;
+
+static void naturalSize(const Source *s, double *w, double *h, double *ratio)
+{
+	if (s->image)
+		W_CSSImageNaturalSize(s->image, w, h, ratio);
+	else
+		*w = *h = -1, *ratio = 0;	/* a gradient has none (Images 3, 3) */
+}
+
+/* a source drawn at a rectangle: a gradient a fill of it */
+static void drawSource(Painter *p, const Source *s, double x, double y, double width, double height)
+{
+	W_Gradient gradient;
+	W_Matrix toBox, place = { 1, 0, 0, 1, x, y };
+	double solid[4];
+	int kind;
+
+	if (s->image) {
+		drawImageAt(p, s->image, x, y, width, height);
+		return;
+	}
+	kind = W_CSSGradient(p->l, s->style, s->gradient, width, height, &gradient, &toBox, solid);
+	if (kind == 2) {
+		fillRect(p, x, y, width, height, solid);
+	} else if (kind == 1) {
+		W_DocPaint paint = W_DocSolidPaint(0, 0, 0);
+		double points[8] = { x, y, x + width, y, x + width, y + height, x, y + height };
+		W_Path path;
+
+		paint.kind = W_PaintGradient;
+		paint.gradient = &gradient;
+		paint.paintToPage = W_MatrixMultiply(p->toPage, W_MatrixMultiply(place, toBox));
+		W_InitPath(&path);
+		W_PathMoveTo(&path, points[0], points[1]);
+		for (int i = 1; i < 4; i++)
+			W_PathLineTo(&path, points[2 * i], points[2 * i + 1]);
+		W_PathClose(&path);
+		W_DocFillPath(p->device, &path, p->toPage, W_FillNonZero, &paint);
+		W_FreePath(&path);
+	}
+}
+
+/* a source's pixels at a size in device pixels (a tile): an image's, a gradient sampled at each pixel's center */
+static RImage *sourcePixels(Painter *p, const Source *s, double width, double height, double scale)
+{
+	W_Gradient gradient;
+	W_Matrix toBox, fromBox;
+	double solid[4];
+	int pw = (int)ceil(width * scale), ph = (int)ceil(height * scale), kind;
+	RImage *tile;
+
+	if (s->image)
+		return W_CSSImagePixels(s->image, width * scale, height * scale);
+	kind = W_CSSGradient(p->l, s->style, s->gradient, width, height, &gradient, &toBox, solid);
+	if (kind == 0 || pw <= 0 || ph <= 0 || (double)pw * ph > MAX_TILE_PIXELS
+	    || (tile = RCreateImage(pw, ph, 1)) == NULL)
+		return NULL;
+	fromBox = W_MatrixInvert(toBox);
+	for (int j = 0; j < ph; j++)
+		for (int i = 0; i < pw; i++) {
+			unsigned char *px = tile->data + ((size_t)j * pw + i) * 4;
+			double gx, gy;
+			W_Color c;
+
+			if (kind == 2) {
+				c.r = (float)solid[0], c.g = (float)solid[1], c.b = (float)solid[2], c.a = (float)solid[3];
+			} else {
+				W_MatrixApply(fromBox, (i + 0.5) * width / pw, (j + 0.5) * height / ph, &gx, &gy);
+				c = W_GradientColorAt(&gradient, gx, gy);
+			}
+			px[0] = (unsigned char)lround(c.r * 255);
+			px[1] = (unsigned char)lround(c.g * 255);
+			px[2] = (unsigned char)lround(c.b * 255);
+			px[3] = (unsigned char)lround(c.a * 255);
+		}
+	return tile;
+}
+
+/*
+ * The size of a background image (Backgrounds 3, 3.9): background-size's
+ * width and height of the positioning area, auto from the image's
+ * natural size and ratio; cover and contain its ratio scaled to the
+ * area; with no natural size, the area's (Images 3, 5.3)
+ */
+static void layerSize(const Source *source, const W_CSSValue *const *v, int n, double areaW, double areaH, double *w,
+		      double *h, int autoSide[2])
+{
+	double nw, nh, ratio, given[2];
+
+	autoSide[0] = autoSide[1] = 1;
+	naturalSize(source, &nw, &nh, &ratio);
+	if (n == 1 && (isWord(v[0], "cover") || isWord(v[0], "contain"))) {
+		if (ratio <= 0) {
+			*w = areaW, *h = areaH;
+			return;
+		}
+		autoSide[0] = autoSide[1] = 0;
+		if ((areaW / areaH > ratio) == isWord(v[0], "cover"))
+			*w = areaW, *h = areaW / ratio;
+		else
+			*h = areaH, *w = areaH * ratio;
+		return;
+	}
+	for (int i = 0; i < n && i < 2; i++)
+		if (!isWord(v[i], "auto") && W_CSSLayoutValueInPx(v[i], i ? areaH : areaW, &given[i]))
+			autoSide[i] = 0, given[i] = fmax(0, given[i]);
+	if (!autoSide[0] && !autoSide[1]) {
+		*w = given[0], *h = given[1];
+	} else if (!autoSide[0]) {
+		*w = given[0];
+		*h = ratio > 0 ? given[0] / ratio : nh >= 0 ? nh : areaH;
+	} else if (!autoSide[1]) {
+		*h = given[1];
+		*w = ratio > 0 ? given[1] * ratio : nw >= 0 ? nw : areaW;
+	} else if (nw >= 0 && nh >= 0) {
+		*w = nw, *h = nh;
+	} else if (ratio > 0 && (nw >= 0 || nh >= 0)) {
+		*w = nw >= 0 ? nw : nh * ratio;
+		*h = nh >= 0 ? nh : nw / ratio;
+	} else if (ratio > 0) {
+		/* contain */
+		if (areaW / areaH > ratio)
+			*h = areaH, *w = areaH * ratio;
+		else
+			*w = areaW, *h = areaW / ratio;
+	} else {
+		*w = nw >= 0 ? nw : areaW;
+		*h = nh >= 0 ? nh : areaH;
+	}
+}
+
+/* a box's edge (border-box, padding-box, content-box) */
+static void boxEdge(const char *which, const double outer[4], const double border[4], const double padding[4],
+		    double out[4])
+{
+	memcpy(out, outer, sizeof(double) * 4);
+	if (which && (strcasecmp(which, "padding-box") == 0 || strcasecmp(which, "content-box") == 0)) {
+		out[0] += border[W_CSSLeft], out[1] += border[W_CSSTop];
+		out[2] -= border[W_CSSRight], out[3] -= border[W_CSSBottom];
+		if (strcasecmp(which, "content-box") == 0) {
+			out[0] += padding[W_CSSLeft], out[1] += padding[W_CSSTop];
+			out[2] -= padding[W_CSSRight], out[3] -= padding[W_CSSBottom];
+		}
+	}
+}
+
+static const char *layerWord(const W_CSSStyle *style, W_CSSLayoutProperty property, int layer)
+{
+	const W_CSSValue *v[1];
+
+	return layerValues(W_CSSLayoutValue(style, property), layer, v, 1) == 1 && v[0]->type == W_CSSIdent
+	    ? v[0]->text : NULL;
+}
+
+/* how a layer repeats along each axis (Backgrounds 3, 3.4) */
+typedef enum { RepeatOnce, RepeatTile, RepeatSpace, RepeatRound } Repeat;
+
+static void layerRepeat(const W_CSSStyle *style, int layer, Repeat out[2])
+{
+	static const struct {
+		const char *word;
+		Repeat r;
+	} words[] = { { "repeat", RepeatTile }, { "no-repeat", RepeatOnce }, { "space", RepeatSpace },
+		{ "round", RepeatRound } };
+	const W_CSSValue *v[2];
+	int n = layerValues(W_CSSLayoutValue(style, W_CSSP_BackgroundRepeat), layer, v, 2);
+
+	out[0] = out[1] = RepeatTile;
+	if (n == 1 && isWord(v[0], "repeat-x")) {
+		out[1] = RepeatOnce;
+		return;
+	}
+	if (n == 1 && isWord(v[0], "repeat-y")) {
+		out[0] = RepeatOnce;
+		return;
+	}
+	for (int a = 0; a < 2 && n > 0; a++)
+		for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++)
+			if (isWord(v[n == 2 ? a : 0], words[i].word))
+				out[a] = words[i].r;
+}
+
+/* the most tiles drawn one by one along an axis (space); more are left out */
+#define MAX_SPACED_TILES 4096
+
+/*
+ * One background image layer: sized and placed in its positioning area
+ * (background-origin; the viewport when fixed), repeated, clipped to
+ * background-clip's box (or clip when given: the canvas's)
+ */
+static void paintImageLayer(Painter *p, const W_CSSStyle *style, int layer, const Source *source, const double box[4],
+			    const double border[4], const double padding[4], const double *clip)
+{
+	const W_CSSValue *v[4];
+	double area[4], clipBox[4], w, h, pos[2], step[2], start[2], end[2];
+	Repeat repeat[2];
+	int autoSide[2];
+	const char *attachment = layerWord(style, W_CSSP_BackgroundAttachment, layer);
+	int n;
+
+	boxEdge(layerWord(style, W_CSSP_BackgroundOrigin, layer), box, border, padding, area);
+	if (attachment && strcasecmp(attachment, "fixed") == 0) {
+		area[0] = area[1] = 0;
+		area[2] = p->l->options.viewportWidth, area[3] = p->l->options.viewportHeight;
+	}
+	if (clip)
+		memcpy(clipBox, clip, sizeof(clipBox));
+	else
+		boxEdge(layerWord(style, W_CSSP_BackgroundClip, layer), box, border, padding, clipBox);
+	/* an empty positioning area still places images of a size of their own (the root's, of no height) */
+	if (clipBox[2] <= clipBox[0] || clipBox[3] <= clipBox[1] || area[2] < area[0] || area[3] < area[1])
+		return;
+	n = layerValues(W_CSSLayoutValue(style, W_CSSP_BackgroundSize), layer, v, 2);
+	layerSize(source, v, n, area[2] - area[0], area[3] - area[1], &w, &h, autoSide);
+	layerRepeat(style, layer, repeat);
+	/* round: as many whole tiles as fit best, the other side kept in ratio when it was auto */
+	for (int a = 0; a < 2; a++) {
+		double extent = area[2 + a] - area[a], size = a ? h : w;
+
+		if (repeat[a] == RepeatRound && size > 0) {
+			double count = fmax(1, round(extent / size)), scaled = extent / count;
+
+			if (a == 0) {
+				if (repeat[1] != RepeatRound && autoSide[1])
+					h *= scaled / w;
+				w = scaled;
+			} else {
+				if (repeat[0] != RepeatRound && autoSide[0])
+					w *= scaled / h;
+				h = scaled;
+			}
+		}
+	}
+	if (w <= 0 || h <= 0)
+		return;
+	for (int a = 0; a < 2; a++) {
+		int m = layerValues(W_CSSLayoutValue(style, a ? W_CSSP_BackgroundPositionY : W_CSSP_BackgroundPositionX),
+				    layer, v, 2);
+		double extent = area[2 + a] - area[a], size = a ? h : w;
+
+		pos[a] = area[a] + axisOffset(v, m, extent - size);
+		step[a] = size;
+		start[a] = pos[a], end[a] = pos[a] + size;
+		if (repeat[a] == RepeatSpace) {
+			double count = floor(extent / size);
+
+			if (count >= 2) {
+				step[a] = size + (extent - count * size) / (count - 1);
+				pos[a] = area[a];
+			} else {
+				repeat[a] = RepeatOnce;
+			}
+		}
+		if (repeat[a] != RepeatOnce) {
+			/* the tiles over the clip box, one at the position */
+			start[a] = pos[a] - ceil((pos[a] - clipBox[a]) / step[a]) * step[a];
+			end[a] = clipBox[2 + a];
+		}
+	}
+	pushRectClip(p, clipBox[0], clipBox[1], clipBox[2], clipBox[3]);
+	if (step[0] == w && step[1] == h && (repeat[0] != RepeatOnce || repeat[1] != RepeatOnce)) {
+		/* the tiles touch: one pattern over the band they cover */
+		double scale = deviceScale(p);
+		RImage *tile = sourcePixels(p, source, w, h, scale);
+
+		if (tile) {
+			W_Matrix place = { w / tile->width, 0, 0, h / tile->height, pos[0], pos[1] };
+			W_DocPaint paint = W_DocSolidPaint(0, 0, 0);
+			W_Path path;
+			double x0 = repeat[0] == RepeatOnce ? pos[0] : clipBox[0];
+			double x1 = repeat[0] == RepeatOnce ? pos[0] + w : clipBox[2];
+			double y0 = repeat[1] == RepeatOnce ? pos[1] : clipBox[1];
+			double y1 = repeat[1] == RepeatOnce ? pos[1] + h : clipBox[3];
+
+			paint.kind = W_PaintPattern;
+			paint.tile = tile;
+			paint.paintToPage = W_MatrixMultiply(p->toPage, place);
+			W_InitPath(&path);
+			W_PathMoveTo(&path, x0, y0);
+			W_PathLineTo(&path, x1, y0);
+			W_PathLineTo(&path, x1, y1);
+			W_PathLineTo(&path, x0, y1);
+			W_PathClose(&path);
+			W_DocFillPath(p->device, &path, p->toPage, W_FillNonZero, &paint);
+			W_FreePath(&path);
+			RReleaseImage(tile);
+		}
+	} else {
+		int drawn = 0;
+
+		for (double y = start[1]; y < end[1] && drawn < MAX_SPACED_TILES; y += step[1])
+			for (double x = start[0]; x < end[0] && drawn < MAX_SPACED_TILES; x += step[0], drawn++)
+				drawSource(p, source, x, y, w, h);
+	}
+	W_DocPopClip(p->device);
+}
+
+/* the image of a layer of background-image: a url() this layout has, a gradient; 0 none (or one not drawn) */
+static int layerSource(const Painter *p, const W_CSSStyle *style, int layer, Source *s)
+{
+	const W_CSSValue *v[1];
+
+	memset(s, 0, sizeof(*s));
+	s->style = style;
+	if (layerValues(W_CSSLayoutValue(style, W_CSSP_BackgroundImage), layer, v, 1) != 1)
+		return 0;
+	if (v[0]->type == W_CSSURL)
+		s->image = W_CSSLayoutImage((W_CSSLayout *)p->l, v[0]->text);
+	else if (v[0]->type == W_CSSFunction && strcasecmp(v[0]->text, "url") == 0) {
+		for (int i = 0; i < v[0]->values.count && s->image == NULL; i++)
+			if (v[0]->values.items[i].type == W_CSSString)
+				s->image = W_CSSLayoutImage((W_CSSLayout *)p->l, v[0]->values.items[i].text);
+	} else if (v[0]->type == W_CSSFunction && strlen(v[0]->text) > 9
+		   && strcasecmp(v[0]->text + strlen(v[0]->text) - 9, "-gradient") == 0) {
+		s->gradient = v[0];
+	}
+	return s->image || s->gradient;
+}
+
+/* the image layers of a background, the first on top (Backgrounds 3, 2.2) */
+static void paintImageLayers(Painter *p, const W_CSSStyle *style, const double box[4], const double border[4],
+			     const double padding[4], const double *clip)
+{
+	for (int layer = layerCount(W_CSSLayoutValue(style, W_CSSP_BackgroundImage)) - 1; layer >= 0; layer--) {
+		Source source;
+
+		if (layerSource(p, style, layer, &source))
+			paintImageLayer(p, style, layer, &source, box, border, padding, clip);
+	}
+}
+
 static void paintBackground(Painter *p, const W_CSSStyle *style, double x0, double y0, double x1, double y1,
 			    const double border[4], const double padding[4])
 {
-	double rgba[4];
-	const char *clip = W_CSSLayoutIdent(style, W_CSSP_BackgroundClip);
+	double rgba[4], box[4] = { x0, y0, x1, y1 }, area[4];
+	int last = layerCount(W_CSSLayoutValue(style, W_CSSP_BackgroundImage)) - 1;
 
-	if (!W_CSSLayoutColor(p->l, style, W_CSSP_BackgroundColor, rgba) || rgba[3] <= 0)
-		return;
-	if (clip && (strcasecmp(clip, "padding-box") == 0 || strcasecmp(clip, "content-box") == 0)) {
-		x0 += border[W_CSSLeft], y0 += border[W_CSSTop], x1 -= border[W_CSSRight], y1 -= border[W_CSSBottom];
-		if (strcasecmp(clip, "content-box") == 0)
-			x0 += padding[W_CSSLeft], y0 += padding[W_CSSTop], x1 -= padding[W_CSSRight],
-			    y1 -= padding[W_CSSBottom];
+	/* the color under the layers, clipped as the last one is (3.10) */
+	if (W_CSSLayoutColor(p->l, style, W_CSSP_BackgroundColor, rgba) && rgba[3] > 0) {
+		boxEdge(layerWord(style, W_CSSP_BackgroundClip, last), box, border, padding, area);
+		fillRect(p, area[0], area[1], area[2] - area[0], area[3] - area[1], rgba);
 	}
-	fillRect(p, x0, y0, x1 - x0, y1 - y0, rgba);
+	paintImageLayers(p, style, box, border, padding, NULL);
+}
+
+/*
+ * A replaced element's content (Images 3, 5.5): its image sized by
+ * object-fit in the content box, placed by object-position, clipped to
+ * that box
+ */
+static void paintReplaced(Painter *p, const W_CSSBox *box)
+{
+	const W_CSSValue *v[4];
+	const char *fit = W_CSSLayoutIdent(box->style, W_CSSP_ObjectFit);
+	double x = box->absX + box->border[W_CSSLeft] + box->padding[W_CSSLeft];
+	double y = box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop];
+	double cw = box->width, ch = box->height, nw, nh, ratio, w = cw, h = ch, dx, dy;
+	const W_CSSValueList *position = W_CSSLayoutValue(box->style, W_CSSP_ObjectPosition);
+	int n;
+
+	if (cw <= 0 || ch <= 0)
+		return;
+	W_CSSImageNaturalSize(box->replaced, &nw, &nh, &ratio);
+	if (fit && strcasecmp(fit, "fill") != 0 && ratio > 0) {
+		int cover = strcasecmp(fit, "cover") == 0;
+		/* contain or cover in the box */
+		double fw = (cw / ch > ratio) == cover ? cw : ch * ratio, fh = fw / ratio;
+
+		if (strcasecmp(fit, "none") == 0 || strcasecmp(fit, "scale-down") == 0) {
+			/* the natural size, what it lacks from the ratio or the box (the default object size) */
+			double ow = nw >= 0 ? nw : nh >= 0 ? nh * ratio : fw;
+			double oh = nh >= 0 ? nh : nw >= 0 ? nw / ratio : fh;
+
+			if (strcasecmp(fit, "none") == 0 || ow < fw)
+				fw = ow, fh = oh;
+		}
+		w = fw, h = fh;
+	} else if (fit && strcasecmp(fit, "none") == 0) {
+		w = nw >= 0 ? nw : cw;
+		h = nh >= 0 ? nh : ch;
+	}
+	n = layerValues(position, 0, v, 4);
+	positionIn(v, n, cw - w, ch - h, &dx, &dy);
+	if (w > cw || h > ch || dx < 0 || dy < 0 || dx + w > cw || dy + h > ch) {
+		pushRectClip(p, x, y, x + cw, y + ch);
+		drawImageAt(p, box->replaced, x + dx, y + dy, w, h);
+		W_DocPopClip(p->device);
+	} else {
+		drawImageAt(p, box->replaced, x + dx, y + dy, w, h);
+	}
 }
 
 /* ------------------------------------------------------------------ */
@@ -663,6 +1181,8 @@ static void paintFloats(Painter *p, const W_CSSBox *box)
 /* the lines in a box's flow: their inline boxes, text and atomic inlines; the markers */
 static void paintLines(Painter *p, const W_CSSBox *box)
 {
+	if (box->replaced && visible(box->style))
+		paintReplaced(p, box);
 	if (box->inlines)
 		paintInline(p, box, box->absX + box->border[W_CSSLeft] + box->padding[W_CSSLeft],
 			    box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->shift);
@@ -796,8 +1316,17 @@ void W_CSSPaintLayout(const W_CSSLayout *l, W_DocDevice *device, W_Matrix cssToP
 	if (l->canvas) {
 		double rgba[4];
 
-		if (W_CSSLayoutColor(l, l->canvas->style, W_CSSP_BackgroundColor, rgba))
+		const W_CSSBox *c = l->canvas;
+		/* its images placed as on the box it takes them from, over the whole canvas (Backgrounds 3, 2.11.1) */
+		double box[4] = { c->absX, c->absY, 0, 0 }, all[4] = { 0, 0, l->width, l->height };
+
+		box[2] = box[0] + c->border[W_CSSLeft] + c->padding[W_CSSLeft] + c->width + c->padding[W_CSSRight]
+		    + c->border[W_CSSRight];
+		box[3] = box[1] + c->border[W_CSSTop] + c->padding[W_CSSTop] + c->height + c->padding[W_CSSBottom]
+		    + c->border[W_CSSBottom];
+		if (W_CSSLayoutColor(l, c->style, W_CSSP_BackgroundColor, rgba))
 			fillRect(&p, 0, 0, l->width, l->height, rgba);
+		paintImageLayers(&p, c->style, box, c->border, c->padding, all);
 	}
 	if (l->root)
 		paintLayer(&p, l->root);

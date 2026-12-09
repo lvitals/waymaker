@@ -43,6 +43,13 @@ typedef struct {
 	double viewportWidth, viewportHeight;	/* the initial containing block, in px */
 	/* the system colors and light-dark() when painting; NULL: none (a system color is then not drawn) */
 	const W_CSSColorContext *colors;
+	/*
+	 * The bytes an image's URL points to (absolute when the document has a
+	 * base): wmalloc'd, their count in *size; NULL when they cannot be had.
+	 * NULL: only data: URLs are read (cssimage.c reads those itself)
+	 */
+	unsigned char *(*load)(void *data, const char *url, size_t *size);
+	const char *base;		/* the document's URL: what its images' URLs resolve against; NULL none */
 } W_CSSLayoutOptions;
 
 /* the document's root element laid out with the cascade's styles; options as above */
@@ -87,6 +94,7 @@ int W_CSSFontMetrics(void *fonts, const W_CSSStyle *style, double metrics[5]);
 enum { W_CSSTop, W_CSSRight, W_CSSBottom, W_CSSLeft };
 
 typedef struct W_CSSBox W_CSSBox;
+typedef struct W_CSSImage W_CSSImage;
 typedef struct W_CSSInline W_CSSInline;
 
 /* an inline box (an element's, or the root inline box of a block container) */
@@ -203,6 +211,8 @@ struct W_CSSBox {
 	struct W_CSSTable *table;	/* the wrapper's, the table box's, a cell's: the table */
 	int tableIndex;			/* a row's index in its table's rows, a cell's in its cells */
 	double shift;			/* a cell's content moved down by its vertical-align (17.5.4) */
+	/* a replaced element (CSS 2.1, 10.3.2): the image it shows, its content box; NULL none */
+	W_CSSImage *replaced;
 };
 
 /* the parts of a table (CSS 2.1, 17.2; Display 3, 2.4) */
@@ -321,8 +331,39 @@ struct W_CSSLayout {
 	size_t counterNameSlots;
 	int counterNameCount;
 	unsigned long counterElement;	/* how many elements have applied their counters */
+	/* the images used, each URL once (cssimage.c) */
+	W_CSSImage **images;
+	int imageCount, imageCapacity;
+	W_CSSImage **imageSlots;	/* by URL: open addressing, a power of two */
+	int imageSlotCount;
+	char *base;			/* the document's base URL: options.base, its <base href> applied */
+	const W_DomNode *replacedNode;	/* the element last asked what image it shows, and that image */
+	W_CSSImage *replacedImage;
 	double width, height;
 };
+
+/* ---- Images (cssimage.c) ---- */
+
+/* the image a URL points to, loaded the first time it is asked for; NULL when there is none this layout draws */
+W_CSSImage *W_CSSLayoutImage(W_CSSLayout *layout, const char *url);
+/* an <svg> element of an HTML document (outermost) as an image; NULL when it is not one */
+W_CSSImage *W_CSSInlineSVG(W_CSSLayout *layout, const W_DomNode *svg);
+/* its natural width, height (below 0: none) and ratio (width / height, 0: none) (Images 3, 5.1) */
+void W_CSSImageNaturalSize(const W_CSSImage *image, double *width, double *height, double *ratio);
+/* whether it is drawn as a vector: then rendered for each size it is painted at */
+int W_CSSImageIsVector(const W_CSSImage *image);
+/* the pixels to paint it at width x height device pixels (a raster image's own): retained, RReleaseImage them */
+RImage *W_CSSImagePixels(W_CSSImage *image, double width, double height);
+void W_CSSFreeImages(W_CSSLayout *layout);
+
+/*
+ * A gradient image (linear-gradient(), radial-gradient(), their repeating
+ * forms) for a box of w by h px (cssgradient.c): 1 and the gradient, its
+ * space to the box's in *toBox; 2 when it is one color, solid; 0 when it
+ * is none drawn here
+ */
+int W_CSSGradient(const W_CSSLayout *layout, const W_CSSStyle *style, const W_CSSValue *image, double w, double h,
+		  W_Gradient *gradient, W_Matrix *toBox, double solid[4]);
 
 /* the inline formatting context of a container: its lines laid out at its content width, the first at top (cssinline.c) */
 void W_CSSLayoutInline(W_CSSLayout *layout, W_CSSBox *container, double top);
@@ -411,6 +452,9 @@ typedef enum {
 	W_CSSP_CounterIncrement, W_CSSP_CounterSet, W_CSSP_ListStyleType, W_CSSP_ListStylePosition,
 	W_CSSP_Top, W_CSSP_Right, W_CSSP_Bottom, W_CSSP_Left, W_CSSP_ZIndex, W_CSSP_Clear,
 	W_CSSP_BorderCollapse, W_CSSP_BorderSpacing, W_CSSP_TableLayout, W_CSSP_CaptionSide, W_CSSP_EmptyCells,
+	W_CSSP_ObjectFit, W_CSSP_ObjectPosition, W_CSSP_AspectRatio, W_CSSP_BackgroundImage,
+	W_CSSP_BackgroundPositionX, W_CSSP_BackgroundPositionY, W_CSSP_BackgroundSize, W_CSSP_BackgroundRepeat,
+	W_CSSP_BackgroundOrigin, W_CSSP_BackgroundAttachment,
 	W_CSSP_Count
 } W_CSSLayoutProperty;
 
@@ -419,10 +463,15 @@ const W_CSSValueList *W_CSSLayoutValue(const W_CSSStyle *style, W_CSSLayoutPrope
 const char *W_CSSLayoutIdent(const W_CSSStyle *style, W_CSSLayoutProperty property);
 /* a <length-percentage> in px, percentages of basis; 0 and *isAuto when it is "auto" (or another keyword) */
 double W_CSSLayoutLength(const W_CSSStyle *style, W_CSSLayoutProperty property, double basis, int *isAuto);
+/* a value in px: a computed length, a percentage of basis, calc() of both; 0 when it is none of these */
+int W_CSSLayoutValueInPx(const W_CSSValue *value, double basis, double *px);
 /* the font size in px */
 double W_CSSLayoutFontSize(const W_CSSStyle *style);
 /* a color property in sRGB (rgba from 0 to 1); 0 when it cannot be drawn */
 int W_CSSLayoutColor(const W_CSSLayout *layout, const W_CSSStyle *style, W_CSSLayoutProperty property,
 		     double rgba[4]);
+/* a color value of the style's (a gradient's stop) in sRGB; 0 when it cannot be drawn */
+int W_CSSLayoutValueColor(const W_CSSLayout *layout, const W_CSSStyle *style, const W_CSSValueList *values,
+			  double rgba[4]);
 
 #endif

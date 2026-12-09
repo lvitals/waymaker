@@ -6,7 +6,10 @@
  * declarations as longhands, each with its place in the order of
  * appearance. Computing a style matches every rule, sorts the
  * declarations that apply by the cascade's order, and takes for each
- * property the last one that is not rolled back.
+ * property the last one that is not rolled back. The relative URLs of a
+ * sheet's declarations are made absolute as it is read, against its URL
+ * (the document's for <style>, the style attribute and the hints): the
+ * computed value of a url is absolute (Values 4, 4.5.1).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -14,6 +17,7 @@
 #include "csscomputeP.h"
 #include "csscounterP.h"
 #include "htmlstyleP.h"
+#include "urlP.h"
 
 #include <WINGs/WUtil.h>
 
@@ -279,6 +283,8 @@ struct W_CSSCascade {
 	int settled;			/* unsettled up to date */
 	struct Scratch *scratch;	/* compute's, kept between elements */
 	int scratchBusy;		/* ... in use (a callback computing another style meanwhile) */
+	char *base;			/* the document's URL, its <base href> applied (W_CSSCascadeAddDocument) */
+	const char *readingBase;	/* what the relative url()s of the declarations being read resolve against */
 	int html;			/* the rendering of HTML: its hints and rules in prose (W_CSSCascadeAddHTMLStyle) */
 	int quirks;			/* ... of a document in quirks mode */
 	int order;
@@ -409,6 +415,7 @@ void W_FreeCSSCascade(W_CSSCascade *c)
 	wfree(c->initial);
 	wfree(c->initialComputed);
 	W_FreeCSSValues(&c->zero);
+	wfree(c->base);
 	freeScratch(c->scratch);
 	wfree(c->defaults);
 	wfree(c->inherited);
@@ -474,8 +481,90 @@ static int setByAll(int property)
 	       && strcmp(name, "unicode-bidi") != 0;
 }
 
-/* a declaration of a rule, as the longhands it sets; dropped when it is not valid */
+/* a URL to resolve: neither empty, nor a fragment of the document itself ("#mask": Values 4, 4.5.1.1), nor absolute */
+static int relativeURL(const char *url)
+{
+	return url && url[0] && url[0] != '#' && !W_URLIsAbsolute(url);
+}
+
+/* whether a value holds a relative URL; made absolute against base when absolute is set */
+static int relativeURLs(W_CSSValueList *v, const char *base, int absolute)
+{
+	int found = 0;
+
+	for (int i = 0; i < v->count; i++) {
+		W_CSSValue *x = &v->items[i];
+		W_CSSValue *url = NULL;
+
+		if (x->type == W_CSSURL) {
+			url = x;
+		} else if (x->type == W_CSSFunction && (sameName(x->text, "url") || sameName(x->text, "src"))) {
+			/* url("...") and src("..."): the string */
+			for (int k = 0; k < x->values.count && url == NULL; k++) {
+				if (x->values.items[k].type == W_CSSString)
+					url = &x->values.items[k];
+				else if (x->values.items[k].type != W_CSSWhitespace)
+					break;
+			}
+		} else if (x->type == W_CSSFunction
+			   && (sameName(x->text, "image-set") || sameName(x->text, "-webkit-image-set"))) {
+			/* its strings are URLs too (Images 4, 2.2) */
+			for (int k = 0; k < x->values.count; k++) {
+				W_CSSValue *s = &x->values.items[k];
+
+				if (s->type == W_CSSString && relativeURL(s->text)) {
+					found = 1;
+					if (absolute) {
+						char *resolved = W_ResolveURL(base, s->text);
+
+						wfree(s->text);
+						s->text = resolved;
+					}
+				}
+			}
+		}
+		if (url == NULL) {
+			if (x->type == W_CSSFunction || x->type == W_CSSBlock)
+				found |= relativeURLs(&x->values, base, absolute);
+			continue;
+		}
+		if (!relativeURL(url->text))
+			continue;
+		found = 1;
+		if (absolute) {
+			char *resolved = W_ResolveURL(base, url->text);
+
+			wfree(url->text);
+			url->text = resolved;
+		}
+	}
+	return found;
+}
+
+static void addDeclarationAs(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *decl);
+
+/*
+ * A declaration of a rule, as the longhands it sets; dropped when it is
+ * not valid. Its relative URLs resolved against the URL of what it is
+ * read from (c->readingBase).
+ */
 static void addDeclaration(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *decl)
+{
+	W_CSSDeclaration copy;
+
+	if (c->readingBase == NULL || !relativeURLs((W_CSSValueList *)&decl->value, NULL, 0)) {
+		addDeclarationAs(c, r, decl);
+		return;
+	}
+	copy = *decl;
+	memset(&copy.value, 0, sizeof(copy.value));
+	copyList(&copy.value, &decl->value);
+	relativeURLs(&copy.value, c->readingBase, 1);
+	addDeclarationAs(c, r, &copy);
+	W_FreeCSSValues(&copy.value);
+}
+
+static void addDeclarationAs(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *decl)
 {
 	W_CSSValueValidity validity;
 	int property;
@@ -773,7 +862,13 @@ static void readImport(Sheet *s, const W_CSSRule *rule, int layer)
 	text = s->c->options.load(s->c->options.data, url, s->url);
 	if (text == NULL)
 		return;
-	readSheet(s->c, s->origin, text, url, s->owner, into, s->depth + 1);
+	{
+		/* the imported sheet's own URL: what its relative URLs and imports resolve against */
+		char *absolute = W_ResolveURL(s->url, url);
+
+		readSheet(s->c, s->origin, text, absolute, s->owner, into, s->depth + 1);
+		wfree(absolute);
+	}
 	wfree(text);
 }
 
@@ -1352,6 +1447,7 @@ static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, con
 	W_CSSItemList items = { 0 };
 	Context x;
 	Sheet s;
+	const char *savedBase;
 
 	memset(&s, 0, sizeof(s));
 	memset(&x, 0, sizeof(x));
@@ -1359,6 +1455,8 @@ static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, con
 	s.source = source;
 	s.origin = origin;
 	s.url = url;
+	savedBase = c->readingBase;
+	c->readingBase = url;
 	s.owner = owner;
 	s.depth = depth;
 	x.layer = layer;
@@ -1404,6 +1502,7 @@ static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, con
 		wfree((char *)s.prefixes[i].uri);
 	}
 	wfree(s.prefixes);
+	c->readingBase = savedBase;
 }
 
 void W_CSSCascadeAddText(W_CSSCascade *c, W_CSSOrigin origin, const char *text, const char *url)
@@ -1469,6 +1568,9 @@ void W_CSSCascadeAddDocument(W_CSSCascade *c, const W_DomNode *document, const c
 {
 	/* the document may have changed since its match context was made */
 	c->contextRoot = NULL;
+	wfree(c->base);
+	c->base = W_DocumentBaseURL(document, base);
+	base = c->base;
 	for (const W_DomNode *n = document; n;) {
 		if (n->type == W_DomElement && W_DomIsHTML(n, "style") && mediaApplies(c, n)) {
 			const char *type = W_DomAttributeValue(n, "type");
@@ -1486,7 +1588,10 @@ void W_CSSCascadeAddDocument(W_CSSCascade *c, const W_DomNode *document, const c
 			char *text = c->options.load(c->options.data, W_DomAttributeValue(n, "href"), base);
 
 			if (text) {
-				W_CSSCascadeAddText(c, W_CSSOriginAuthor, text, W_DomAttributeValue(n, "href"));
+				char *url = W_ResolveURL(base, W_DomAttributeValue(n, "href"));
+
+				W_CSSCascadeAddText(c, W_CSSOriginAuthor, text, url);
+				wfree(url);
 				wfree(text);
 			}
 		}
@@ -2355,9 +2460,16 @@ static void readStyleAttribute(W_CSSCascade *c, W_CSSStyle *style, const W_DomNo
 	style->attributeRule.origin = W_CSSOriginAuthor;
 	style->attributeRule.layer = W_CSSOriginAuthor;
 	style->hasAttributeRule = 1;
-	for (int i = 0; i < items.count; i++)
-		if (items.items[i].type == W_CSSItemDeclaration)
-			addDeclaration(c, &style->attributeRule, &items.items[i].declaration);
+	{
+		const char *saved = c->readingBase;
+
+		/* its URLs the document's */
+		c->readingBase = c->base;
+		for (int i = 0; i < items.count; i++)
+			if (items.items[i].type == W_CSSItemDeclaration)
+				addDeclaration(c, &style->attributeRule, &items.items[i].declaration);
+		c->readingBase = saved;
+	}
 	W_FreeCSSItems(&items);
 	W_FreeCSSSource(source);
 }
@@ -3060,7 +3172,14 @@ static void addHTMLDeclaration(void *data, const char *property, const char *val
 	source = W_NewCSSSource(text, strlen(text));
 	if (W_ParseCSSDeclaration(source, &decl) == W_CSSParsed) {
 		if (!decl.important && strcmp(decl.name, property) == 0)
+		{
+			const char *saved = h->c->readingBase;
+
+			/* an attribute's URL (background) the document's */
+			h->c->readingBase = h->c->base;
 			addDeclaration(h->c, h->rule, &decl);
+			h->c->readingBase = saved;
+		}
 		W_FreeCSSDeclaration(&decl);
 	}
 	W_FreeCSSSource(source);

@@ -2082,6 +2082,45 @@ static void naturalSize(XNode *root, double *w, double *h, double vb[4], Bool *h
 		*h = *haveVB ? vb[3] : 16;
 }
 
+/*
+ * The natural dimensions of an SVG document as an image (SVG 2, 8.2;
+ * CSS Images 3, 5.1): its root's width and height when they are absolute
+ * lengths (a percentage, or none, gives no natural size), and its ratio
+ * from them, else from its viewBox. Each below 0 when unknown, the ratio
+ * 0. 0 when the data is not an SVG document.
+ */
+int RGetSVGDataSize(const char *data, size_t len, double *width, double *height, double *ratio)
+{
+	XNode *root = parseXML(data, len);
+	const char *ws, *hs, *vbs;
+	double vb[4];
+
+	*width = *height = -1;
+	*ratio = 0;
+	if (root == NULL)
+		return 0;
+	ws = attr(root, "width");
+	hs = attr(root, "height");
+	vbs = attr(root, "viewBox");
+	if (ws && !strchr(ws, '%') && length(ws, 0) > 0)
+		*width = length(ws, 0);
+	if (hs && !strchr(hs, '%') && length(hs, 0) > 0)
+		*height = length(hs, 0);
+	if (*width > 0 && *height > 0) {
+		*ratio = *width / *height;
+	} else if (vbs) {
+		const char *p = vbs;
+		Bool ok = True;
+
+		for (int i = 0; i < 4 && ok; i++)
+			vb[i] = number(&p, &ok);
+		if (ok && vb[2] > 0 && vb[3] > 0)
+			*ratio = vb[2] / vb[3];
+	}
+	freeNode(root);
+	return 1;
+}
+
 RImage *RRenderSVG(const char *data, size_t len, int width, int height)
 {
 	return RRenderSVGWithColors(data, len, width, height, NULL);

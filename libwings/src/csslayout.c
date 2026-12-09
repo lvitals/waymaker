@@ -64,6 +64,9 @@
 #define LINE_FEED 0x0A
 /* how deep elements make boxes of their own: deeper, their text goes into the box around */
 #define MAX_BOX_DEPTH W_CSS_MAX_NESTING
+/* the default object size (Images 3, 5.1; CSS 2.1, 10.3.2 and 10.6.2): a replaced element's with no natural size */
+#define DEFAULT_OBJECT_WIDTH 300
+#define DEFAULT_OBJECT_HEIGHT 150
 
 /* ------------------------------------------------------------------ */
 /* Computed values                                                    */
@@ -86,6 +89,9 @@ static const char propertyNames[W_CSSP_Count][32] = {
 	"position", "font-family", "font-weight", "font-style", "counter-reset", "counter-increment", "counter-set",
 	"list-style-type", "list-style-position", "top", "right", "bottom", "left", "z-index", "clear",
 	"border-collapse", "border-spacing", "table-layout", "caption-side", "empty-cells",
+	"object-fit", "object-position", "aspect-ratio", "background-image",
+	"background-position-x", "background-position-y", "background-size", "background-repeat",
+	"background-origin", "background-attachment",
 };
 
 static int propertyIndex[W_CSSP_Count];
@@ -139,7 +145,7 @@ static int identIs(const W_CSSStyle *style, W_CSSLayoutProperty property, const 
 }
 
 /* a value in px: a computed length, a percentage of basis, calc() of both */
-static int valueInPx(const W_CSSValue *v, double basis, double *px)
+int W_CSSLayoutValueInPx(const W_CSSValue *v, double basis, double *px)
 {
 	W_CSSComputeContext x;
 
@@ -168,7 +174,7 @@ double W_CSSLayoutLength(const W_CSSStyle *style, W_CSSLayoutProperty property, 
 
 	if (isAuto)
 		*isAuto = 0;
-	if (v && v->type != W_CSSIdent && valueInPx(v, basis, &px))
+	if (v && v->type != W_CSSIdent && W_CSSLayoutValueInPx(v, basis, &px))
 		return px;
 	if (isAuto)
 		*isAuto = 1;
@@ -194,7 +200,8 @@ static int usesCurrentColor(const W_CSSValueList *list)
 	return 0;
 }
 
-int W_CSSLayoutColor(const W_CSSLayout *layout, const W_CSSStyle *style, W_CSSLayoutProperty property, double rgba[4])
+int W_CSSLayoutValueColor(const W_CSSLayout *layout, const W_CSSStyle *style, const W_CSSValueList *values,
+			  double rgba[4])
 {
 	W_CSSColor color;
 	W_CSSColorContext context;
@@ -204,14 +211,19 @@ int W_CSSLayoutColor(const W_CSSLayout *layout, const W_CSSStyle *style, W_CSSLa
 	if (layout->options.colors)
 		context = *layout->options.colors;
 	/* currentcolor: the color property's, which itself has no currentcolor once computed */
-	if (property != W_CSSP_Color && usesCurrentColor(W_CSSLayoutValue(style, property))
+	if (values != W_CSSLayoutValue(style, W_CSSP_Color) && usesCurrentColor(values)
 	    && !W_CSSLayoutColor(layout, style, W_CSSP_Color, context.currentColor))
 		return 0;
-	if (!W_ParseCSSColor(W_CSSLayoutValue(style, property), &color))
+	if (!W_ParseCSSColor(values, &color))
 		return 0;
 	ok = W_CSSColorToSRGB(&color, &context, rgba);
 	W_FreeCSSColor(&color);
 	return ok;
+}
+
+int W_CSSLayoutColor(const W_CSSLayout *layout, const W_CSSStyle *style, W_CSSLayoutProperty property, double rgba[4])
+{
+	return W_CSSLayoutValueColor(layout, style, W_CSSLayoutValue(style, property), rgba);
 }
 
 /* ------------------------------------------------------------------ */
@@ -918,6 +930,28 @@ static int internalTablePart(const W_CSSStyle *style, Display d, const W_CSSStyl
 
 static void tableInFlow(Builder *g, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText);
 
+/*
+ * The image a replaced element shows: an img's (HTML Standard, 4.8.3,
+ * src), an outermost svg element (SVG 2, 5.1.2) as an image of its own.
+ * NULL when it shows none: an img whose image cannot be had is its text
+ * alternative instead (15.4.2).
+ */
+static W_CSSImage *replacedImage(W_CSSLayout *l, const W_DomNode *node)
+{
+	if (node == NULL || node->type != W_DomElement)
+		return NULL;
+	if (node == l->replacedNode)
+		return l->replacedImage;
+	l->replacedNode = node;
+	l->replacedImage = NULL;
+	if (W_DomIsHTML(node, "img"))
+		l->replacedImage = W_CSSLayoutImage(l, W_DomAttributeValue(node, "src"));
+	else if (node->ns == W_DomNamespaceSVG && strcmp(node->name, "svg") == 0
+		 && !(node->parent && node->parent->type == W_DomElement && node->parent->ns == W_DomNamespaceSVG))
+		l->replacedImage = W_CSSInlineSVG(l, node);
+	return l->replacedImage;
+}
+
 static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText,
 			 W_CSSInlineBox *owner)
 {
@@ -925,6 +959,13 @@ static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *st
 
 	if (d.kind == DisplayNone)
 		return;
+	if (!pseudoText && replacedImage(g->l, node)) {
+		/* a replaced element: no children, no contents of its own (Display 3, 2.5), inline ones atomic */
+		if (d.kind == DisplayContents)
+			return;
+		if (d.kind == DisplayInline)
+			d.kind = DisplayAtomic;
+	}
 	if (d.kind == DisplayContents) {
 		if (pseudoText)
 			addText(&g->inl, pseudoText, strlen(pseudoText), style, currentOwner(g));
@@ -1140,6 +1181,8 @@ static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSSt
 	g.l = l;
 	g.container = newBox(l, node, style);
 	g.container->formattingRoot = establishesContext(style, d);
+	if ((g.container->replaced = replacedImage(l, node)) != NULL)
+		return g.container;
 	if (W_DomIsHTML(node, "img")) {
 		const char *alt = W_DomAttributeValue(node, "alt");
 
@@ -1704,6 +1747,139 @@ static int rightToLeft(const W_CSSStyle *style)
 	return identIs(style, W_CSSP_Direction, "rtl");
 }
 
+/* whether a size property is a percentage (or holds one): of a basis that is not known, it is auto */
+static int dependsOnBasis(const W_CSSBox *box, W_CSSLayoutProperty property)
+{
+	const W_CSSValue *v = onlyValue(W_CSSLayoutValue(box->style, property));
+
+	return v && v->type != W_CSSDimension && v->type != W_CSSIdent && v->type != W_CSSNumber;
+}
+
+/* the ratio aspect-ratio prefers (Sizing 4, 5.1): auto the natural one, "auto && <ratio>" that one when there is none */
+static double preferredRatio(const W_CSSBox *box, double natural)
+{
+	const W_CSSValueList *v = W_CSSLayoutValue(box->style, W_CSSP_AspectRatio);
+	double numbers[2] = { 0, 1 };
+	int count = 0, hasAuto = 0;
+
+	for (int i = 0; i < v->count; i++) {
+		if (v->items[i].type == W_CSSIdent && strcasecmp(v->items[i].text, "auto") == 0)
+			hasAuto = 1;
+		else if (v->items[i].type == W_CSSNumber && count < 2)
+			numbers[count++] = v->items[i].number;
+	}
+	if (count == 0 || (hasAuto && natural > 0))
+		return natural;
+	/* a degenerate ratio (a zero in it) is as if none were given */
+	return numbers[0] > 0 && numbers[1] > 0 ? numbers[0] / numbers[1] : hasAuto ? natural : 0;
+}
+
+/*
+ * A replaced box's content size (CSS 2.1, 10.3.2, 10.6.2; Images 3, 5.2):
+ * what width and height say; for what they leave auto its natural size,
+ * the other one through its ratio, the containing block's width when it
+ * has only a ratio, else the default object size. Then min and max,
+ * both together by the table of 10.4 when both were auto and it has a
+ * ratio. cbWidth and cbHeight below 0: not known (percentages then auto).
+ */
+static void replacedSize(W_CSSBox *box, double cbWidth, double cbHeight)
+{
+	double nw, nh, natural, ratio, w, h, minW, maxW, minH, maxH;
+	int autoW, autoH, hasMaxW, hasMaxH;
+
+	W_CSSImageNaturalSize(box->replaced, &nw, &nh, &natural);
+	ratio = preferredRatio(box, natural);
+	w = contentSize(box, W_CSSP_Width, cbWidth > 0 ? cbWidth : 0, 1, &autoW, NULL);
+	h = contentSize(box, W_CSSP_Height, cbHeight > 0 ? cbHeight : 0, 0, &autoH, NULL);
+	if (cbWidth < 0 && dependsOnBasis(box, W_CSSP_Width))
+		autoW = 1;
+	if (cbHeight < 0 && dependsOnBasis(box, W_CSSP_Height))
+		autoH = 1;
+	minW = contentSize(box, W_CSSP_MinWidth, cbWidth > 0 ? cbWidth : 0, 1, NULL, NULL);
+	maxW = contentSize(box, W_CSSP_MaxWidth, cbWidth > 0 ? cbWidth : 0, 1, NULL, &hasMaxW);
+	minH = contentSize(box, W_CSSP_MinHeight, cbHeight > 0 ? cbHeight : 0, 0, NULL, NULL);
+	maxH = contentSize(box, W_CSSP_MaxHeight, cbHeight > 0 ? cbHeight : 0, 0, NULL, &hasMaxH);
+	if (cbWidth < 0 && dependsOnBasis(box, W_CSSP_MinWidth))
+		minW = 0;
+	if (cbWidth < 0 && dependsOnBasis(box, W_CSSP_MaxWidth))
+		hasMaxW = 0;
+	if (cbHeight < 0 && dependsOnBasis(box, W_CSSP_MinHeight))
+		minH = 0;
+	if (cbHeight < 0 && dependsOnBasis(box, W_CSSP_MaxHeight))
+		hasMaxH = 0;
+	if (!hasMaxW || maxW < minW)
+		maxW = hasMaxW ? minW : HUGE_VAL;
+	if (!hasMaxH || maxH < minH)
+		maxH = hasMaxH ? minH : HUGE_VAL;
+
+	if (!autoW) {
+		/* given */
+	} else if (autoH && nw >= 0) {
+		w = nw;
+	} else if (autoH && nh >= 0 && ratio > 0) {
+		w = nh * ratio;
+	} else if (!autoH && ratio > 0) {
+		w = h * ratio;
+	} else if (!autoH && nw >= 0) {
+		w = nw;
+	} else if (ratio > 0 && cbWidth >= 0) {
+		/* only a ratio: as wide as the containing block lets a block be (10.3.2, as it suggests) */
+		w = cbWidth - (isAuto(box, W_CSSP_MarginLeft) ? 0 : box->margin[W_CSSLeft])
+		    - (isAuto(box, W_CSSP_MarginRight) ? 0 : box->margin[W_CSSRight]) - box->border[W_CSSLeft]
+		    - box->border[W_CSSRight] - box->padding[W_CSSLeft] - box->padding[W_CSSRight];
+		if (w < 0)
+			w = 0;
+	} else if (ratio > 0) {
+		/* ... not known: the default object size, the ratio kept inside it */
+		w = ratio >= (double)DEFAULT_OBJECT_WIDTH / DEFAULT_OBJECT_HEIGHT ? DEFAULT_OBJECT_WIDTH
+		    : DEFAULT_OBJECT_HEIGHT * ratio;
+	} else {
+		w = DEFAULT_OBJECT_WIDTH;
+	}
+	if (!autoH)
+		;
+	else if (ratio > 0)
+		h = w / ratio;
+	else if (nh >= 0)
+		h = nh;
+	else
+		h = DEFAULT_OBJECT_HEIGHT;
+
+	if (autoW && autoH && ratio > 0 && w > 0 && h > 0) {
+		/* the constraints of 10.4, the ratio kept where it can be */
+		if (w > maxW && h > maxH) {
+			if (maxW / w <= maxH / h)
+				h = fmax(minH, maxW * h / w), w = maxW;
+			else
+				w = fmax(minW, maxH * w / h), h = maxH;
+		} else if (w < minW && h < minH) {
+			if (minW / w <= minH / h)
+				w = fmin(maxW, minH * w / h), h = minH;
+			else
+				h = fmin(maxH, minW * h / w), w = minW;
+		} else if (w < minW && h > maxH) {
+			w = minW, h = maxH;
+		} else if (w > maxW && h < minH) {
+			w = maxW, h = minH;
+		} else if (w > maxW) {
+			h = fmax(maxW * h / w, minH), w = maxW;
+		} else if (w < minW) {
+			h = fmin(minW * h / w, maxH), w = minW;
+		} else if (h > maxH) {
+			w = fmax(maxH * w / h, minW), h = maxH;
+		} else if (h < minH) {
+			w = fmin(minH * w / h, maxW), h = minH;
+		}
+	} else {
+		w = clampSize(w, minW, maxW, 1);
+		if (autoH && ratio > 0)
+			h = w / ratio;
+		h = clampSize(h, minH, maxH, 1);
+	}
+	box->width = w;
+	box->height = h;
+}
+
 /* the used width and horizontal margins of a block in normal flow (10.3.3), with min and max (10.4) */
 static void blockWidth(W_CSSLayout *l, W_CSSBox *box, double cbWidth)
 {
@@ -1717,6 +1893,11 @@ static void blockWidth(W_CSSLayout *l, W_CSSBox *box, double cbWidth)
 		double right = isAuto(box, W_CSSP_MarginRight) ? 0 : box->margin[W_CSSRight];
 
 		width = W_CSSTableWidth(l, box->table, cbWidth, cbWidth - left - right);
+		autoWidth = hasMax = 0;
+		maxWidth = minWidth = 0;
+	} else if (box->replaced) {
+		/* worked out by replacedSize, min and max in */
+		width = box->width;
 		autoWidth = hasMax = 0;
 		maxWidth = minWidth = 0;
 	} else {
@@ -1780,6 +1961,9 @@ static void blockHeight(W_CSSBox *box, double contentHeight, double cbHeight)
 	double maxHeight = contentSize(box, W_CSSP_MaxHeight, basis, 0, NULL, &hasMax);
 	double minHeight = contentSize(box, W_CSSP_MinHeight, basis, 0, NULL, NULL);
 	const W_CSSValue *v = onlyValue(W_CSSLayoutValue(box->style, W_CSSP_Height));
+
+	if (box->replaced)
+		return;	/* its height is replacedSize's */
 
 	/* a percentage of a containing block whose height depends on its content is auto */
 	if (cbHeight < 0 && v && v->type != W_CSSDimension && v->type != W_CSSIdent && box->node)
@@ -2243,6 +2427,10 @@ static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cb
 		layoutTableBox(l, box, cbWidth, cbHeight, cursor, strut, resolvedAbove);
 		return;
 	}
+	if (box->replaced) {
+		W_CSSBoxEdges(box, cbWidth);
+		replacedSize(box, cbWidth, cbHeight);
+	}
 	blockWidth(l, box, cbWidth);
 	box->x = box->margin[W_CSSLeft];
 	strutAdd(strut, box->margin[W_CSSTop]);
@@ -2252,6 +2440,8 @@ static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cb
 	W_CSSLayoutLength(box->style, W_CSSP_Height, 0, &autoHeight);
 	if (box->node == NULL || box->tablePart == W_CSSTableWrapper)
 		autoHeight = 1;
+	if (box->replaced)
+		autoHeight = 0;
 	topSeparated = box->border[W_CSSTop] > 0 || box->padding[W_CSSTop] > 0 || box->formattingRoot || isRoot(box, l)
 	    || top > natural;
 	bottomSeparated = box->border[W_CSSBottom] > 0 || box->padding[W_CSSBottom] > 0 || box->formattingRoot
@@ -2346,6 +2536,13 @@ void W_CSSIntrinsicWidths(W_CSSLayout *l, W_CSSBox *box, double *min, double *ma
 		*max += edges;
 		return;
 	}
+	/* a replaced box: its size; none at least when a percentage may shrink it (Sizing 3, 5.2.2) */
+	if (box->replaced) {
+		replacedSize(box, -1, -1);
+		*max = box->width + edges;
+		*min = dependsOnBasis(box, W_CSSP_Width) || dependsOnBasis(box, W_CSSP_MaxWidth) ? edges : *max;
+		return;
+	}
 	width = contentSize(box, W_CSSP_Width, 0, 1, &autoWidth, NULL);
 	/* a cell's width is what it asks, its content still its minimum (csstable.c) */
 	if (!autoWidth && box->tablePart != W_CSSTableCell
@@ -2400,6 +2597,13 @@ void W_CSSLayoutAtomic(W_CSSLayout *l, W_CSSBox *box, double available, double c
 	for (int i = W_CSSTop; i <= W_CSSBottom; i += 2)
 		if (isAuto(box, i == W_CSSTop ? W_CSSP_MarginTop : W_CSSP_MarginBottom))
 			box->margin[i] = 0;
+	if (box->replaced) {
+		/* its size its own (10.3.2, 10.6.2); its baseline its bottom margin edge (10.8.1) */
+		replacedSize(box, containingWidth, -1);
+		box->baseline = box->margin[W_CSSTop] + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height
+		    + box->padding[W_CSSBottom] + box->border[W_CSSBottom] + box->margin[W_CSSBottom];
+		return;
+	}
 	edgesWidth(box, &edges);
 	width = contentSize(box, W_CSSP_Width, containingWidth, 1, &autoWidth, NULL);
 	if (autoWidth) {
@@ -2475,7 +2679,7 @@ static double offsetValue(const W_CSSStyle *style, W_CSSLayoutProperty property,
 	double px;
 
 	*isAutoOut = 1;
-	if (v == NULL || v->type == W_CSSIdent || (!definite && v->type != W_CSSDimension) || !valueInPx(v, basis, &px))
+	if (v == NULL || v->type == W_CSSIdent || (!definite && v->type != W_CSSDimension) || !W_CSSLayoutValueInPx(v, basis, &px))
 		return 0;
 	*isAutoOut = 0;
 	return px;
@@ -2737,6 +2941,13 @@ static void layoutPositioned(W_CSSLayout *l, W_CSSBox *box)
 	width = contentSize(box, W_CSSP_Width, cbWidth, 1, &autoWidth, NULL);
 	maxWidth = contentSize(box, W_CSSP_MaxWidth, cbWidth, 1, NULL, &hasMax);
 	minWidth = contentSize(box, W_CSSP_MinWidth, cbWidth, 1, NULL, NULL);
+	if (box->replaced) {
+		/* its size its own (10.3.8, 10.6.5), min and max in: the offsets and margins take the rest */
+		replacedSize(box, cbWidth, cbHeight);
+		width = box->width;
+		autoWidth = hasMax = 0;
+		minWidth = 0;
+	}
 	absoluteWidth(box, cbWidth, width, autoWidth, staticLeft, staticRight, preferredMin, preferred, &left);
 	if (hasMax && box->width > maxWidth)
 		absoluteWidth(box, cbWidth, maxWidth, 0, staticLeft, staticRight, preferredMin, preferred, &left);
@@ -2745,11 +2956,18 @@ static void layoutPositioned(W_CSSLayout *l, W_CSSBox *box)
 	/* the content, at its height as its own property gives it */
 	memset(&inner, 0, sizeof(inner));
 	height = contentSize(box, W_CSSP_Height, cbHeight, 0, &autoHeight, NULL);
+	if (box->replaced) {
+		/* replacedSize's, from its width above */
+		height = box->height;
+		autoHeight = 0;
+	}
 	box->height = autoHeight ? 0 : height;
 	content = layoutContent(l, box, cbHeight, &inner, &resolved);
 	content += strutValue(&inner);
 	maxHeight = contentSize(box, W_CSSP_MaxHeight, cbHeight, 0, NULL, &hasMax);
 	minHeight = contentSize(box, W_CSSP_MinHeight, cbHeight, 0, NULL, NULL);
+	if (box->replaced)
+		hasMax = 0, minHeight = 0;
 	absoluteHeight(box, cbHeight, height, autoHeight, content, staticTop, &top);
 	if (hasMax && box->height > maxHeight)
 		absoluteHeight(box, cbHeight, maxHeight, 0, content, staticTop, &top);
@@ -2798,8 +3016,19 @@ static const W_DomNode *rootElement(const W_DomNode *document)
 static int hasBackground(const W_CSSLayout *l, const W_CSSBox *box)
 {
 	double rgba[4];
+	const W_CSSValueList *images;
 
-	return box && box->node && W_CSSLayoutColor(l, box->style, W_CSSP_BackgroundColor, rgba) && rgba[3] > 0;
+	if (box == NULL || box->node == NULL)
+		return 0;
+	if (W_CSSLayoutColor(l, box->style, W_CSSP_BackgroundColor, rgba) && rgba[3] > 0)
+		return 1;
+	/* background-image other than none (Backgrounds 3, 2.11.2: "transparent and none") */
+	images = W_CSSLayoutValue(box->style, W_CSSP_BackgroundImage);
+	for (int i = 0; i < images->count; i++)
+		if (images->items[i].type != W_CSSComma && images->items[i].type != W_CSSWhitespace
+		    && !(images->items[i].type == W_CSSIdent && strcasecmp(images->items[i].text, "none") == 0))
+			return 1;
+	return 0;
 }
 
 W_CSSLayout *W_CSSLayoutDocument(W_CSSCascade *cascade, const W_DomNode *document, const W_CSSLayoutOptions *options)
@@ -2810,6 +3039,7 @@ W_CSSLayout *W_CSSLayoutDocument(W_CSSCascade *cascade, const W_DomNode *documen
 	memset(l, 0, sizeof(*l));
 	l->cascade = cascade;
 	l->options = *options;
+	l->base = W_DocumentBaseURL(document, options->base);
 	l->width = options->viewportWidth;
 	l->height = options->viewportHeight;
 	if (rootNode) {
@@ -2864,6 +3094,7 @@ void W_FreeCSSLayout(W_CSSLayout *l)
 		freeBox(l->positioned[i]);
 	wfree(l->positioned);
 	W_CSSFreeGenerated(l);
+	W_CSSFreeImages(l);
 	for (int i = 0; i < l->inlineBoxCount; i++)
 		wfree(l->inlineBoxes[i]);
 	wfree(l->inlineBoxes);

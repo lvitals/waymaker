@@ -44,6 +44,7 @@ static void styleTree(Page *page, const W_DomNode *node, const W_CSSStyle *paren
 
 static const char *userAgentSheet;
 static const char *userSheet;
+static const char *documentURL;	/* the URL the document is at: NULL none */
 static int htmlStyle;		/* the rendering of HTML too */
 
 /* @import's sheets: "a.css" and "b.css" */
@@ -57,6 +58,11 @@ static char *load(void *data, const char *url, const char *base)
 		return wstrdup("p { background-color: navy }");
 	if (strcmp(url, "loop.css") == 0)
 		return wstrdup("@import 'loop.css'; p { color: teal }");
+	/* the URLs of these resolve against their own: http://h/doc/css/u.css, then http://h/doc/css/deep/v.css */
+	if (strcmp(url, "css/u.css") == 0 && base && strcmp(base, "http://h/doc/") == 0)
+		return wstrdup("@import 'deep/v.css'; p { background-image: url(img/a.png) }");
+	if (strcmp(url, "deep/v.css") == 0 && base && strcmp(base, "http://h/doc/css/u.css") == 0)
+		return wstrdup("div { background-image: url('../x.png'), image-set('y.png' 1x) }");
 	return NULL;
 }
 
@@ -116,7 +122,7 @@ static Page *open(const char *html)
 		W_CSSCascadeAddText(page->cascade, W_CSSOriginUser, userSheet, NULL);
 	if (htmlStyle)
 		W_CSSCascadeAddHTMLStyle(page->cascade, page->document);
-	W_CSSCascadeAddDocument(page->cascade, page->document, NULL);
+	W_CSSCascadeAddDocument(page->cascade, page->document, documentURL);
 	styleTree(page, page->document, NULL);
 	return page;
 }
@@ -929,6 +935,31 @@ static void testHTMLStyle(void)
 	htmlStyle = 0;
 }
 
+/* relative URLs made absolute by the sheet they are in, the document's by its <base href> (Values 4, 4.5.1) */
+static void testURLs(void)
+{
+	Page *page;
+
+	documentURL = "http://h/site/index.html";
+	htmlStyle = 1;
+	page = open("<!DOCTYPE html><base href='/doc/'><link rel=stylesheet href='css/u.css'>"
+		    "<style>span { background-image: url(s.png), url(#frag), url(data:image/png;base64,AA==) }</style>"
+		    "<div id=d><p id=t>x</p><span id=s>y</span><b id=b style='background-image: url(\"../b.png\")'>z</b>"
+		    "<table id=h background='t.png'><tr><td>c</td></tr></table></div>");
+	documentURL = NULL;
+	htmlStyle = 0;
+	CHECK_VALUE(page, "t", "background-image", "url(\"http://h/doc/css/img/a.png\")");
+	CHECK_VALUE(page, "d", "background-image",
+		    "url(\"http://h/doc/css/x.png\"), image-set(\"http://h/doc/css/deep/y.png\" 1dppx)");
+	CHECK_VALUE(page, "s", "background-image",
+		    "url(\"http://h/doc/s.png\"), url(\"#frag\"), url(\"data:image/png;base64,AA==\")");
+	CHECK_VALUE(page, "b", "background-image", "url(\"http://h/b.png\")");
+	CHECK_VALUE(page, "h", "background-image", "url(\"http://h/doc/t.png\")");
+	closePage(page);
+	/* no URL: kept as written */
+	checkOne("p { background-image: url(a/b.png) }", "background-image", "url(\"a/b.png\")");
+}
+
 static void testHTMLHints(void)
 {
 	Page *page;
@@ -1048,6 +1079,7 @@ int main(void)
 	RUN(testHTMLMicrosyntaxes);
 	RUN(testHTMLStyle);
 	RUN(testHTMLHints);
+	RUN(testURLs);
 	RUN(testHostile);
 	return testsDone();
 }

@@ -131,6 +131,8 @@ RImage *RLoadImage(const char *file, int index);
 /* SVG documents at a size (0, 0: their own; one 0: keep the aspect ratio) */
 RImage *RLoadSVG(const char *file, int width, int height);
 RImage *RRenderSVG(const char *data, size_t length, int width, int height);
+/* the natural width, height (below 0: none) and ratio (0: none) of an SVG document as an image; 0 when not one */
+int RGetSVGDataSize(const char *data, size_t length, double *width, double *height, double *ratio);
 /* any format; scalable ones (SVG) are rendered at width x height, others loaded as they are */
 RImage *RLoadImageAtSize(const char *file, int width, int height);
 

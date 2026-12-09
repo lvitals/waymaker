@@ -127,4 +127,8 @@ void W_DomSetAttribute(W_DomNode *element, const char *name, const char *value);
 /* a copy of node, not in any tree; deep: with its descendants (and a template's contents) too */
 W_DomNode *W_CloneDomNode(const W_DomNode *node, int deep);
 
+/* the document base URL: its first <base href> resolved against documentURL (NULL: none); a new string (wfree), NULL
+ * when there is neither */
+char *W_DocumentBaseURL(const W_DomNode *document, const char *documentURL);
+
 #endif

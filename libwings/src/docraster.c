@@ -28,9 +28,10 @@
  *
  * Images placed upright (no rotation or shear, every page that is a
  * picture) are scaled with RSmoothScaleImage, which averages every
- * source pixel under each target pixel. Others are a parallelogram
- * filled with the image sampled under the centre of each pixel,
- * bilinearly.
+ * source pixel under each target pixel, when that scaled copy is not
+ * too large. Others (and those) are a parallelogram filled with the
+ * image sampled under the centre of each pixel, bilinearly: only the
+ * pixels the clip lets through.
  *
  * Colour arithmetic is in floats from 0 to 1, alpha not premultiplied,
  * as the pixels of an RImage are kept.
@@ -48,6 +49,8 @@
 static const RColor paperColor = { 0xff, 0xff, 0xff, 0xff };
 /* a matrix term smaller than this does not rotate or shear the image */
 #define UPRIGHT_TOLERANCE 1e-9
+/* the most pixels an upright image is scaled to whole; one placed larger (most of it outside the page) is sampled */
+#define MAX_SCALED_PIXELS (16.0 * 1024 * 1024)
 #define PIXEL_CENTRE 0.5
 #define CHANNEL_MAX 255.0f
 /* how far a flattened curve may stray from the true one, in device pixels */
@@ -576,7 +579,7 @@ static void rasterDrawImage(W_DocDevice *device, RImage *image, W_Matrix placeme
 
 	if (currentLayer(raster) == NULL || image == NULL || image->width <= 0 || image->height <= 0)
 		return;
-	if (isUpright(toDevice)) {
+	if (isUpright(toDevice) && fabs(toDevice.a * toDevice.d) <= MAX_SCALED_PIXELS) {
 		drawUpright(raster, image, toDevice, &source);
 	} else if (W_MatrixInverse(toDevice, &inverse)) {
 		W_Path square;

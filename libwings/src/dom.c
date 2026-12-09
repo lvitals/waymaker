@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "domP.h"
+#include "urlP.h"
 
 #include <WINGs/WUtil.h>
 
@@ -375,4 +376,28 @@ W_DomNode *W_CloneDomNode(const W_DomNode *node, int deep)
 	}
 	wfree(stack.items);
 	return root;
+}
+
+/*
+ * The document base URL (HTML Standard, 2.4.1): the first base element
+ * with an href, in tree order, that href resolved against the document's
+ * own URL; the document's URL when it has none. A new string (wfree),
+ * NULL when there is neither.
+ */
+char *W_DocumentBaseURL(const W_DomNode *document, const char *documentURL)
+{
+	for (const W_DomNode *n = document; n;) {
+		if (n->type == W_DomElement && W_DomIsHTML(n, "base") && W_DomAttributeValue(n, "href"))
+			return W_ResolveURL(documentURL, W_DomAttributeValue(n, "href"));
+		if (n->first) {
+			n = n->first;
+			continue;
+		}
+		while (n && n != document && !n->next)
+			n = n->parent;
+		if (n == NULL || n == document)
+			break;
+		n = n->next;
+	}
+	return documentURL ? wstrdup(documentURL) : NULL;
 }

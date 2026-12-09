@@ -52,6 +52,44 @@ typedef struct {
 	W_CSSLayout *layout;
 } Page;
 
+/* the images the pages load, by absolute URL (base http://t/): a red PNG 4 by 2 px, a blue one 2 by 2 */
+static unsigned char *redPNG, *bluePNG;
+static size_t redSize, blueSize;
+
+static unsigned char *colorPNG(int width, int height, int r, int g, int b, size_t *size)
+{
+	RImage *image = RCreateImage(width, height, 0);
+	unsigned char *png;
+
+	for (int i = 0; i < width * height; i++) {
+		image->data[i * 3] = r;
+		image->data[i * 3 + 1] = g;
+		image->data[i * 3 + 2] = b;
+	}
+	png = RSavePNGToMemory(image, size);
+	RReleaseImage(image);
+	return png;
+}
+
+static unsigned char *testLoad(void *data, const char *url, size_t *size)
+{
+	const unsigned char *bytes = NULL;
+
+	(void)data;
+	if (strcmp(url, "http://t/red.png") == 0)
+		bytes = redPNG, *size = redSize;
+	else if (strcmp(url, "http://t/blue.png") == 0)
+		bytes = bluePNG, *size = blueSize;
+	if (bytes == NULL)
+		return NULL;
+	{
+		unsigned char *copy = wmalloc(*size);
+
+		memcpy(copy, bytes, *size);
+		return copy;
+	}
+}
+
 static Page *open(const char *html)
 {
 	Page *page = wmalloc(sizeof(Page));
@@ -71,6 +109,8 @@ static Page *open(const char *html)
 	layout.font = testFont;
 	layout.viewportWidth = VIEWPORT_WIDTH;
 	layout.viewportHeight = VIEWPORT_HEIGHT;
+	layout.load = testLoad;
+	layout.base = "http://t/";
 	page->layout = W_CSSLayoutDocument(page->cascade, page->document, &layout);
 	return page;
 }
@@ -937,6 +977,213 @@ static void testHostile(void)
 	wfree(html);
 }
 
+#define CHECK_SIZE(page, id, w, h) \
+	do { \
+		W_CSSRect r_ = boxOf(page, id); \
+		CHECK_NEAR(r_.width, w); \
+		CHECK_NEAR(r_.height, h); \
+	} while (0)
+
+/* an SVG image of a data: URL, its text as it is (a valid URL's characters, no '#') */
+#define SVG_DATA(attributes, content) \
+	"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' " attributes ">" content "</svg>"
+
+/* the replaced elements' sizes (CSS 2.1, 10.3.2, 10.6.2, 10.4; Sizing 4, aspect-ratio) */
+static void testReplacedSizes(void)
+{
+	Page *page = open("<p id=p><img id=n src=red.png>"
+			  "<img id=w src=red.png style='width:40px'>"
+			  "<img id=h src=red.png style='height:10px'>"
+			  "<img id=b src=red.png style='width:30px; height:7px; padding:1px; border:2px solid'>"
+			  "<img id=max src=red.png style='max-width:2px'>"
+			  "<img id=min src=red.png style='min-height:10px'>"
+			  "<img id=both src=red.png style='max-width:2px; min-height:10px'>"
+			  "<img id=gone src=none.png alt='no image'>"
+			  "<svg id=s width=30 height=20></svg>"
+			  "<svg id=v viewBox='0 0 4 1' style='width:100px'></svg>"
+			  "<svg id=d></svg>"
+			  "<svg id=a style='aspect-ratio:3/1; width:60px'></svg>"
+			  "<img id=ar src=red.png style='aspect-ratio:1; width:10px'>"
+			  "<img id=ara src=red.png style='aspect-ratio:auto 1; width:10px'>"
+			  "</p>"
+			  "<img id=block style='display:block' src=\"" SVG_DATA("viewBox='0 0 2 1'", "") "\">"
+			  "<div style='position:relative; width:100px; height:100px'>"
+			  "<img id=abs src=red.png style='position:absolute; left:0; top:0; height:6px'></div>"
+			  "<div><img id=f src=red.png style='float:left; width:8px'></div>"
+			  "<table><tr><td id=c><img src=red.png style='width:30px'></td></tr></table>");
+
+	CHECK_SIZE(page, "n", 4, 2);
+	CHECK_SIZE(page, "w", 40, 20);
+	CHECK_SIZE(page, "h", 20, 10);
+	CHECK_SIZE(page, "b", 36, 13);
+	/* min and max with the ratio kept */
+	CHECK_SIZE(page, "max", 2, 1);
+	CHECK_SIZE(page, "min", 20, 10);
+	/* both: the ratio given up, max-width wins (10.4's table) */
+	CHECK_SIZE(page, "both", 2, 10);
+	/* not loaded: its alt text instead */
+	CHECK(strstr(lineText(page, "p", 0), "no image") != NULL);
+	/* inline SVG: its width and height attributes, its viewBox's ratio, the default object size */
+	CHECK_SIZE(page, "s", 30, 20);
+	CHECK_SIZE(page, "v", 100, 25);
+	CHECK_SIZE(page, "d", 300, 150);
+	CHECK_SIZE(page, "a", 60, 20);
+	/* aspect-ratio over the natural ratio, auto && <ratio> under it */
+	CHECK_SIZE(page, "ar", 10, 10);
+	CHECK_SIZE(page, "ara", 10, 5);
+	/* a ratio and no size: the containing block's width */
+	CHECK_SIZE(page, "block", VIEWPORT_WIDTH - 16, (VIEWPORT_WIDTH - 16) / 2.0);
+	CHECK_SIZE(page, "abs", 12, 6);
+	CHECK_NEAR(boxOf(page, "abs").x, 8);
+	CHECK_SIZE(page, "f", 8, 4);
+	CHECK(boxOf(page, "c").width >= 30);
+	closePage(page);
+}
+
+#define CHECK_RGB(page, x, y, r, g, b) \
+	do { \
+		int rgb_[3]; \
+		pixelOf(page, x, y, rgb_); \
+		CHECK_INT(rgb_[0], r); \
+		CHECK_INT(rgb_[1], g); \
+		CHECK_INT(rgb_[2], b); \
+	} while (0)
+
+/* replaced content painted: object-fit, object-position, inline SVG */
+static void testReplacedPaint(void)
+{
+	Page *page = open("<body style='margin:0'>"
+			  "<img src=red.png style='display:block; width:40px; height:20px'>"
+			  "<img src=red.png style='display:block; width:40px; height:20px; object-fit:contain; "
+			  "background:lime'>"
+			  "<img src=red.png style='position:absolute; left:100px; top:0; width:40px; height:40px; "
+			  "object-fit:none; object-position:right 2px top 0px; background:lime'>"
+			  "<svg width=20 height=10 style='position:absolute; left:160px; top:0'>"
+			  "<rect width='20' height='10' fill='blue'/></svg>");
+
+	CHECK_RGB(page, 5, 5, 255, 0, 0);
+	CHECK_RGB(page, 39, 19, 255, 0, 0);
+	/* contain: 40 by 20 in 40 by 20, then 40 by 20 centered in the second */
+	CHECK_RGB(page, 20, 30, 255, 0, 0);
+	/* none: 4 by 2 at the right less 2px, the top */
+	CHECK_RGB(page, 135, 1, 255, 0, 0);
+	CHECK_RGB(page, 139, 1, 0, 255, 0);
+	CHECK_RGB(page, 130, 1, 0, 255, 0);
+	CHECK_RGB(page, 135, 5, 0, 255, 0);
+	CHECK_RGB(page, 165, 5, 0, 0, 255);
+	closePage(page);
+}
+
+/* background images: layers, position, repeat, size, origin, the canvas */
+static void testBackgroundImages(void)
+{
+	Page *page = open("<body style='margin:0'>"
+			  "<div style='width:40px; height:20px; background:url(red.png) no-repeat 10px 5px, blue'></div>"
+			  "<div style='width:40px; height:20px; background:url(red.png) repeat-x 0 5px, lime'></div>"
+			  "<div style='position:absolute; left:50px; top:0; width:40px; height:40px; "
+			  "background:url(blue.png) no-repeat right bottom, url(red.png) 0 0 / cover'></div>"
+			  "<div style='position:absolute; left:100px; top:0; width:20px; height:20px; padding:5px; "
+			  "background:url(red.png) no-repeat content-box, lime'></div>"
+			  "<div style=\"position:absolute; left:140px; top:0; width:20px; height:20px; "
+			  "background-image:url(&quot;" SVG_DATA("width='10' height='10'",
+							      "<rect width='10' height='10' fill='blue'/>") "&quot;)\"></div>"
+			  "<div style='position:absolute; left:170px; top:0; width:10px; height:2px; "
+			  "background:url(red.png) space, lime'></div>");
+
+	/* no-repeat at 10px 5px over blue */
+	CHECK_RGB(page, 11, 6, 255, 0, 0);
+	CHECK_RGB(page, 2, 2, 0, 0, 255);
+	CHECK_RGB(page, 15, 6, 0, 0, 255);
+	/* repeat-x: a band at y 5 to 7 */
+	CHECK_RGB(page, 30, 26, 255, 0, 0);
+	CHECK_RGB(page, 30, 30, 0, 255, 0);
+	/* cover: the red all over, the blue one on top at the bottom right */
+	CHECK_RGB(page, 51, 1, 255, 0, 0);
+	CHECK_RGB(page, 89, 39, 0, 0, 255);
+	CHECK_RGB(page, 86, 39, 255, 0, 0);
+	/* origin: the content box (5px in) */
+	CHECK_RGB(page, 106, 6, 255, 0, 0);
+	CHECK_RGB(page, 102, 2, 0, 255, 0);
+	/* SVG, repeated */
+	CHECK_RGB(page, 145, 15, 0, 0, 255);
+	/* space: 2 tiles of 4 in 10, a gap of 2 between them; once down (one fits) */
+	CHECK_RGB(page, 171, 1, 255, 0, 0);
+	CHECK_RGB(page, 175, 1, 0, 255, 0);
+	CHECK_RGB(page, 178, 1, 255, 0, 0);
+	closePage(page);
+
+	page = open("<html style='background:url(red.png) no-repeat 0 0 / 10px 5px'><body style='margin:0'>");
+	CHECK_RGB(page, 2, 2, 255, 0, 0);
+	CHECK_RGB(page, 50, 50, 255, 255, 255);
+	closePage(page);
+}
+
+#define CHECK_RGB_NEAR(page, x, y, r, g, b) \
+	do { \
+		int rgb_[3]; \
+		pixelOf(page, x, y, rgb_); \
+		CHECK(abs(rgb_[0] - (r)) <= 8 && abs(rgb_[1] - (g)) <= 8 && abs(rgb_[2] - (b)) <= 8); \
+	} while (0)
+
+/* gradients as background images (Images 3, 3) */
+static void testGradients(void)
+{
+	Page *page = open("<body style='margin:0'><div style='position:relative'>"
+			  "<p style='position:absolute; margin:0; left:0; top:0; width:10px; height:40px; "
+			  "background:linear-gradient(red, blue)'></p>"
+			  "<p style='position:absolute; margin:0; left:20px; top:0; width:40px; height:10px; "
+			  "background:linear-gradient(to right, red 50%, blue 50%)'></p>"
+			  "<p style='position:absolute; margin:0; left:20px; top:10px; width:40px; height:10px; "
+			  "background:linear-gradient(90deg, red 10px, blue 10px)'></p>"
+			  "<p style='position:absolute; margin:0; left:20px; top:20px; width:40px; height:20px; "
+			  "background:linear-gradient(to bottom right, red 50%, blue 50%)'></p>"
+			  "<p style='position:absolute; margin:0; left:70px; top:0; width:40px; height:10px; "
+			  "background:repeating-linear-gradient(to right, red 0 5px, blue 5px 10px)'></p>"
+			  "<p style='position:absolute; margin:0; left:70px; top:10px; width:40px; height:10px; "
+			  "background:linear-gradient(to right, red 50%, blue 50%) 0 0 / 10px 10px'></p>"
+			  "<p style='position:absolute; margin:0; left:120px; top:0; width:40px; height:40px; "
+			  "background:radial-gradient(circle 10px at 20px 20px, red 50%, blue 50%)'></p>"
+			  "<p style='position:absolute; margin:0; left:160px; top:0; width:40px; height:40px; "
+			  "background:radial-gradient(ellipse 20px 5px, red 50%, blue 50%)'></p>"
+			  "<p style='position:absolute; margin:0; left:70px; top:30px; width:20px; height:10px; "
+			  "background:repeating-radial-gradient(circle at 0 0, red 3px 5px, blue 5px 7px)'></p>"
+			  "</div>");
+
+	/* top to bottom: red to blue, half way between */
+	CHECK_RGB_NEAR(page, 5, 0, 252, 0, 3);
+	CHECK_RGB_NEAR(page, 5, 39, 3, 0, 252);
+	CHECK_RGB_NEAR(page, 5, 20, 124, 0, 131);
+	/* hard stops, as percentages and as lengths */
+	CHECK_RGB(page, 30, 5, 255, 0, 0);
+	CHECK_RGB(page, 50, 5, 0, 0, 255);
+	CHECK_RGB(page, 25, 15, 255, 0, 0);
+	CHECK_RGB(page, 35, 15, 0, 0, 255);
+	/* to a corner: the line from it to the other corners the boundary */
+	CHECK_RGB(page, 25, 22, 255, 0, 0);
+	CHECK_RGB(page, 55, 38, 0, 0, 255);
+	CHECK_RGB(page, 30, 32, 255, 0, 0);
+	/* repeating */
+	CHECK_RGB(page, 72, 5, 255, 0, 0);
+	CHECK_RGB(page, 77, 5, 0, 0, 255);
+	CHECK_RGB(page, 82, 5, 255, 0, 0);
+	CHECK_RGB(page, 107, 5, 0, 0, 255);
+	/* tiles of a size */
+	CHECK_RGB(page, 72, 15, 255, 0, 0);
+	CHECK_RGB(page, 77, 15, 0, 0, 255);
+	CHECK_RGB(page, 82, 15, 255, 0, 0);
+	/* radial: a circle, an ellipse */
+	CHECK_RGB(page, 141, 20, 255, 0, 0);
+	CHECK_RGB(page, 147, 20, 0, 0, 255);
+	CHECK_RGB(page, 188, 20, 255, 0, 0);
+	CHECK_RGB(page, 180, 23, 0, 0, 255);
+	/* repeating from 3px: what lies inside its first stop the end of a period */
+	CHECK_RGB(page, 72, 30, 0, 0, 255);
+	CHECK_RGB(page, 74, 30, 255, 0, 0);
+	CHECK_RGB(page, 76, 30, 0, 0, 255);
+	CHECK_RGB(page, 78, 30, 255, 0, 0);
+	closePage(page);
+}
+
 int main(void)
 {
 	unsigned glyph;
@@ -950,6 +1197,8 @@ int main(void)
 	W_DocFontGlyph(mono, glyph, &advance);
 	advance *= FONT_SIZE;
 	W_DocFontMetrics(mono, &ascent, &descent);
+	redPNG = colorPNG(4, 2, 255, 0, 0, &redSize);
+	bluePNG = colorPNG(2, 2, 0, 0, 255, &blueSize);
 	RUN(testBlockWidths);
 	RUN(testMarginCollapsing);
 	RUN(testLines);
@@ -962,7 +1211,13 @@ int main(void)
 	RUN(testFloats);
 	RUN(testTables);
 	RUN(testHostileTables);
+	RUN(testReplacedSizes);
+	RUN(testReplacedPaint);
+	RUN(testBackgroundImages);
+	RUN(testGradients);
 	RUN(testHostile);
+	free(redPNG);
+	free(bluePNG);
 	W_DocCloseFont(mono);
 	return testsDone();
 }

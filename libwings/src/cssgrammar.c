@@ -2245,7 +2245,9 @@ static int expandSpans(int property, const Node *grammar, const int *longhands, 
 	for (int s = 0; ok && s < c.count; s++) {
 		const Span *span = &c.spans[s];
 		const Node *n = span->node;
-		int done = 0;
+		/* a layer of a layered shorthand (background: <bg-layer>#? , <final-bg-layer>), never one longhand's
+		 * whole value, though a layer of only an image would be background-image's */
+		int done = 0, layer = layers && n->kind == NodeType && (n->hash || layers->count);
 
 		if (span->end == span->start || n->kind == NodeLiteral)
 			continue;
@@ -2265,7 +2267,7 @@ static int expandSpans(int property, const Node *grammar, const int *longhands, 
 				}
 			}
 		}
-		for (int i = 0; i < longhandCount && !done; i++) {
+		for (int i = 0; i < longhandCount && !done && !layer; i++) {
 			if (!given[i] && zeroRefused(property, longhands[i], items, span->start, span->end)) {
 				ok = 0;
 				done = 1;
@@ -2395,6 +2397,124 @@ static void freeExpansion(Expansion *e)
 	memset(e, 0, sizeof(*e));
 }
 
+/* whether a shorthand's two longhands are the x and y of a position (background-position-x, ...-y) */
+static int positionAxes(const int *longhands, int count)
+{
+	const char *x, *y;
+	size_t nx, ny;
+
+	if (count != 2)
+		return 0;
+	x = W_CSS_STRING(W_CSSProperties[longhands[0]].name);
+	y = W_CSS_STRING(W_CSSProperties[longhands[1]].name);
+	nx = strlen(x);
+	ny = strlen(y);
+	return nx > 11 && ny > 11 && strcmp(x + nx - 11, "-position-x") == 0 && strcmp(y + ny - 11, "-position-y") == 0;
+}
+
+static int horizontalKeyword(const W_CSSValue *v)
+{
+	return isIdent(v, "left") || isIdent(v, "right") || isIdent(v, "x-start") || isIdent(v, "x-end");
+}
+
+static int verticalKeyword(const W_CSSValue *v)
+{
+	return isIdent(v, "top") || isIdent(v, "bottom") || isIdent(v, "y-start") || isIdent(v, "y-end");
+}
+
+/*
+ * A layer of a position given to its axes (Values 4, 9.2; Backgrounds 3,
+ * 3.6): one value, the other axis center (a vertical keyword is y); two,
+ * x then y unless a keyword says otherwise; three or four, each keyword
+ * with the offset after it, center the axis the others leave. from and
+ * to index items; *x and *y get the start and count of each axis's part
+ * (at most two items), or a count 0 for center.
+ */
+static int splitPosition(const W_CSSValue *const *items, int from, int to, int x[2], int y[2])
+{
+	int n = to - from;
+
+	x[1] = y[1] = 0;
+	if (n == 1) {
+		if (verticalKeyword(items[from]))
+			y[0] = from, y[1] = 1;
+		else if (!isIdent(items[from], "center"))
+			x[0] = from, x[1] = 1;
+		return 1;
+	}
+	if (n == 2) {
+		int swap = verticalKeyword(items[from]) || horizontalKeyword(items[from + 1]);
+
+		x[0] = from + swap, x[1] = 1;
+		y[0] = from + !swap, y[1] = 1;
+		if (isIdent(items[x[0]], "center"))
+			x[1] = 0;
+		if (isIdent(items[y[0]], "center"))
+			y[1] = 0;
+		return 1;
+	}
+	if (n == 3 || n == 4) {
+		for (int i = from; i < to;) {
+			int length = i + 1 < to && items[i + 1]->type != W_CSSIdent ? 2 : 1;
+
+			if (horizontalKeyword(items[i]))
+				x[0] = i, x[1] = length;
+			else if (verticalKeyword(items[i]))
+				y[0] = i, y[1] = length;
+			else if (!isIdent(items[i], "center") || length != 1)
+				return 0;
+			i += length;
+		}
+		return 1;
+	}
+	return 0;
+}
+
+/* a list of <position>s given to the -x and -y longhands, layer by layer */
+static int expandPosition(const int *longhands, const W_CSSValue *const *items, int count, Expansion *out)
+{
+	W_CSSValueList axes[2] = { { 0 }, { 0 } };
+	int from = 0, ok = 1;
+
+	for (int i = 0; i <= count && ok; i++) {
+		int parts[2][2];
+
+		if (i < count && items[i]->type != W_CSSComma)
+			continue;
+		ok = from < i && splitPosition(items, from, i, parts[0], parts[1]);
+		for (int a = 0; a < 2 && ok; a++) {
+			W_CSSValue center;
+
+			if (from > 0) {
+				appendToken(&axes[a], W_CSSComma);
+				appendToken(&axes[a], W_CSSWhitespace);
+			}
+			if (parts[a][1] == 0) {
+				memset(&center, 0, sizeof(center));
+				center.type = W_CSSIdent;
+				center.text = "center";
+				appendCopy(&axes[a], &center);
+				continue;
+			}
+			ok = validFor(longhands[a], items + parts[a][0], parts[a][1]);
+			for (int k = 0; k < parts[a][1] && ok; k++) {
+				if (k)
+					appendToken(&axes[a], W_CSSWhitespace);
+				appendCopy(&axes[a], items[parts[a][0] + k]);
+			}
+		}
+		from = i + 1;
+	}
+	if (!ok) {
+		W_FreeCSSValues(&axes[0]);
+		W_FreeCSSValues(&axes[1]);
+		return 0;
+	}
+	addLonghand(out, longhands[0], &axes[0]);
+	addLonghand(out, longhands[1], &axes[1]);
+	return 1;
+}
+
 static int expand(int property, const W_CSSValue *const *items, int count, Expansion *out, int depth)
 {
 	const Node *grammar = propertySyntax(&W_CSSProperties[property]);
@@ -2409,6 +2529,8 @@ static int expand(int property, const W_CSSValue *const *items, int count, Expan
 		setLeaves(property, items[0]->text, out);
 		return 1;
 	}
+	if (positionAxes(longhands, longhandCount))
+		return expandPosition(longhands, items, count, out);
 	{
 		W_CSSValueList stand = { 0 };
 

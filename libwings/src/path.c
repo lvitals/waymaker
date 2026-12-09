@@ -855,13 +855,10 @@ float *W_FlatPathCoverageIn(const W_FlatPath *path, int left, int top, int width
 		free(directions);
 		return NULL;
 	}
-	/* the rows the edges reach, within the rectangle, in device rows */
-	*rowMin = edgeCount ? (int)floor(upper) : top;
-	*rowMax = edgeCount ? (int)ceil(lower) : top;
-	if (*rowMin < top)
-		*rowMin = top;
-	if (*rowMax > top + height)
-		*rowMax = top + height;
+	/* the rows the edges reach, within the rectangle, in device rows (clamped before they are ints: an edge may
+	 * be far off) */
+	*rowMin = edgeCount ? (int)fmin(fmax(floor(upper), top), (double)top + height) : top;
+	*rowMax = edgeCount ? (int)fmin(fmax(ceil(lower), top), (double)top + height) : top;
 	for (int y = *rowMin; y < *rowMax; y++) {
 		float *row = coverage + (size_t)(y - top) * (size_t)width;
 

@@ -279,14 +279,22 @@ A layout engine of its own. dillo is the reference for its architecture:
    specifications give in prose: `flex: none`, a unitless zero refused as
    `flex-basis` unless last, a lone `center` in a position, the copies of
    `grid-area` and the `place-*` shorthands, the properties `font` and
-   `border` reset), media queries and
+   `border` reset, a `<position>` of one to four values given to its `-x`
+   and `-y` longhands layer by layer), media queries and
    `@supports` (`src/cssmedia.c`: Media Queries 4 and the features of
    Level 5, three-valued, against an environment the caller describes;
    a declaration supported when it is valid), and the cascade
    (`src/csscascade.c`: Cascade 5 over the user agent, user and author
    style sheets, with `@import` through the caller's loader, `@media`,
    `@supports`, `@layer`, `@namespace`, `@property`, nested rules and the
-   style attribute; `@scope` (roots, limits, proximity), `@container`
+   style attribute; the URLs in the values (`url()`, `src()`,
+   `image-set()` strings) made absolute as a sheet is read, against the
+   sheet's URL, the style attribute's and the presentational hints'
+   against the document's base URL (its first `<base href>`, HTML
+   Standard 2.4.1), as Values 4 computes them; the resolution of
+   RFC 3986, 5.2, with the WHATWG URL Standard's clean-up of what it is
+   given, and `data:` URLs read by the Fetch Standard's processor, in
+   `src/url.c`; `@scope` (roots, limits, proximity), `@container`
    (size queries against the sizes the caller's layout gives, style
    queries against the container's style), `@starting-style` (a style
    of its own), `@page` with its pseudo-classes, descriptors and margin
@@ -397,9 +405,25 @@ A layout engine of its own. dillo is the reference for its architecture:
    families of `font-family` among the installed ones, the generic ones
    the system's monospace and interface families, the nearest weight
    and style, then the system's fallback for a character no family has.
+   Replaced elements (CSS 2.1, 10.3.2, 10.6.2; Images 3, 5): an `<img>`
+   whose `src` is an image (its text alternative when it is not), an
+   outermost `<svg>` of an HTML document written back as XML for the SVG
+   renderer; images loaded through the caller, each URL once, `data:`
+   ones read by the engine (`src/cssimage.c`), PNG, JPEG and SVG; their
+   natural size and ratio read from the PNG and JPEG headers or the SVG
+   root, so that laying out decodes nothing, the pixels decoded when
+   first painted; a header asking for more pixels than a photograph has
+   taken as broken. Sized from `width` and `height`, what they leave
+   auto from the natural size, the ratio (`aspect-ratio`, `auto &&
+   <ratio>` under the natural one), the containing block's width for a
+   ratio alone, then the default object size of 300 by 150; min and max
+   by the table of 10.4 when both were auto; inline ones atomic on their
+   lines with their baseline at the bottom margin edge; floated,
+   positioned and in table cells alike.
 4. **Output**: the boxes drawn through the device (`src/csspaint.c`) in
    the order of CSS 2.1, appendix E: the canvas's background (the root's
-   or the body's), backgrounds and borders (every border style), text
+   or the body's, its images placed as on that box and painted over the
+   whole canvas), backgrounds and borders (every border style), text
    and its decorations (the flow's blocks, then its floats, then its
    lines); a table's column groups, columns, row groups and rows behind
    its cells (17.5.1), `empty-cells`, its collapsed borders after them;
@@ -407,7 +431,23 @@ A layout engine of its own. dillo is the reference for its architecture:
    `z-index`, `opacity` below 1, painted as a group) each with their
    layers below the flow, then their positioned boxes and layers above
    it by `z-index` and tree order; scrolled as one (a browser) or
-   paginated (book readers).
+   paginated (book readers). Backgrounds (Backgrounds 3, 3): the layers of
+   `background-image`, the first on top, the color under them clipped as
+   the last one; each sized by `background-size` (`cover`, `contain`,
+   lengths and `auto` from the image's natural size and ratio), placed
+   by `background-position` in the box `background-origin` names (the
+   viewport when `fixed`), repeated by `background-repeat` (`space`
+   spreading whole tiles, `round` resizing them), clipped to
+   `background-clip`'s box; touching tiles one pattern fill, spaced ones
+   drawn one by one. Gradients (`src/cssgradient.c`; Images 3, 3):
+   `linear-gradient()` and `radial-gradient()` and their repeating forms
+   made into the devices' gradients, the line or ray sized by the
+   angle, side or corner and the ending shape's extent, the stops fixed
+   up (3.5.3), a repeating radial one's stops turned to start at the
+   center; a tile of one sampled into pixels when it is repeated. The
+   content of a replaced element sized by `object-fit` in its content
+   box, placed by `object-position`, clipped to it; a vector image
+   rendered at the size it is drawn at in device pixels.
 
 EPUB, FB2, MOBI, Plucker, CHM and Markdown become HTML/XHTML and go
 through this engine. ODT does too when it is read; it is edited in WMText.
