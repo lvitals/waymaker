@@ -1445,8 +1445,11 @@ static void place_under_pointer(struct wm_view *view)
 }
 
 /*
- * A window the program placed itself: where it asked, but moved back inside
- * the usable part of its output, clear of the Dock and the Clip.
+ * A window back inside the usable part of its output, clear of the Dock,
+ * the Clip and the icon yard: one the program placed itself (where it asked),
+ * one its program grew, a new one once its application's icon is in the
+ * yard (placed before the icon came, it may cover the line the yard now
+ * keeps free). Made smaller when it is wider or taller than that part.
  */
 static void send_bounds(struct wm_view *view);
 
@@ -1456,15 +1459,24 @@ static void keep_inside(struct wm_view *view)
 	struct wlr_box frame = view_frame_box(view), box;
 	struct wlr_output *output = wlr_output_layout_output_at(server->output_layout, frame.x + frame.width / 2.0,
 								 frame.y + frame.height / 2.0);
+	int side = frame_side_width(view), extra = frame_title_height(view) + frame_resize_height(view);
 
 	if (output == NULL)
 		output = placement_output(view);
 	if (output == NULL)
 		return;
 	wlr_output_layout_get_box(server->output_layout, output, &box);
-	dock_usable_area(server, &box);
+	dock_usable_area_on(server, &box, view->omnipresent ? workspace_current() : view->workspace);
+	if (box.width <= 0 || box.height <= 0)
+		return;
+	if (frame.width > box.width || frame.height > box.height) {
+		frame.width = frame.width > box.width ? box.width : frame.width;
+		frame.height = frame.height > box.height ? box.height : frame.height;
+		if (frame.width - 2 * side > 0 && frame.height - extra > 0)
+			view_set_size(view, frame.width - 2 * side, frame.height - extra);
+	}
 	move_inside(&box, frame.width, frame.height, &frame.x, &frame.y);
-	wlr_scene_node_set_position(&view->scene_tree->node, frame.x + frame_side_width(view), frame.y);
+	wlr_scene_node_set_position(&view->scene_tree->node, frame.x + side, frame.y);
 }
 
 void view_mapped(struct wm_view *view)
@@ -1497,12 +1509,15 @@ void view_mapped(struct wm_view *view)
 		else
 			place(view);
 	}
+	/* its application's icon comes now: the icon yard's line, if it makes one, kept free */
+	dock_refresh(view->server);
+	if (!view->maximized && !view->fullscreen && !view->move_on_map && view->server->placing != view)
+		keep_inside(view);
 	if (view->xsurface)
 		xwayland_configure(view);
 	else
 		send_bounds(view);	/* now on its output */
 	frame_update(view);
-	dock_refresh(view->server);
 	dock_app_started(view);
 	{
 		/* WindowBirthZoom: it grows from its middle */
