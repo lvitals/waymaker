@@ -33,20 +33,21 @@ static W_DocFont *mono;
 static double advance;		/* of every glyph, px at 16px */
 static double ascent, descent;	/* ems */
 
-static SX_Font *testFont(void *data, const W_CSSStyle *style, unsigned cp, unsigned *glyph)
+/* the machine of these tests: one font installed, every family it */
+static SX_Font *onlyFont(void *data, const char *family, int style, int *isMono)
 {
 	(void)data;
+	(void)family;
 	(void)style;
-	*glyph = SX_FontGlyphIndex(W_DocFontHandle(mono), cp);
+	*isMono = 1;
 	return W_DocFontHandle(mono);
 }
 
-static int testMetrics(void *data, const W_CSSStyle *style, double metrics[5])
+static const char *onlyFamily(void *data, int isMono)
 {
 	(void)data;
-	(void)style;
-	memset(metrics, 0, sizeof(double) * 5);
-	return 0;
+	(void)isMono;
+	return "Waymaker Mono";
 }
 
 typedef struct {
@@ -93,6 +94,28 @@ static unsigned char *testLoad(void *data, const char *url, size_t *size)
 	}
 }
 
+/* images read as the platform of libwings reads them */
+static int testImageSize(void *data, const unsigned char *bytes, size_t size, double *width, double *height,
+			 double *ratio)
+{
+	const W_WebPlatform *wings = W_WingsWebPlatform();
+
+	(void)data;
+	return wings->imageSize(wings->data, bytes, size, width, height, ratio);
+}
+
+static const W_WebPlatform testPlatform = { .findFont = onlyFont, .genericFamily = onlyFamily, .load = testLoad,
+					    .imageSize = testImageSize };
+
+static const W_WebPlatform *platform = &testPlatform;	/* the layout's */
+static const char *prefers;	/* prefers-color-scheme: NULL unknown */
+
+static const char *feature(void *data, const char *name)
+{
+	(void)data;
+	return strcmp(name, "prefers-color-scheme") == 0 ? prefers : NULL;
+}
+
 static Page *open(const char *html)
 {
 	Page *page = wmalloc(sizeof(Page));
@@ -103,17 +126,15 @@ static Page *open(const char *html)
 	options.media.type = "screen";
 	options.media.width = VIEWPORT_WIDTH;
 	options.media.height = VIEWPORT_HEIGHT;
-	options.fontMetrics = testMetrics;
+	options.media.feature = feature;
 	page->document = W_ParseHTML(html, strlen(html), 1);
 	page->cascade = W_NewCSSCascade(&options);
 	W_CSSCascadeAddHTMLStyle(page->cascade, page->document);
 	W_CSSCascadeAddDocument(page->cascade, page->document, NULL);
 	memset(&layout, 0, sizeof(layout));
-	layout.font = testFont;
 	layout.viewportWidth = VIEWPORT_WIDTH;
 	layout.viewportHeight = VIEWPORT_HEIGHT;
-	layout.load = testLoad;
-	layout.platform = W_WingsWebPlatform();
+	layout.platform = platform;
 	layout.base = "http://t/";
 	page->layout = W_CSSLayoutDocument(page->cascade, page->document, &layout);
 	return page;
@@ -1436,6 +1457,61 @@ static void testPlatformFonts(void)
 	/* no platform: no font, nothing asked of the machine the tests run on */
 	CHECK(fontOf("font-family: monospace", NULL, &glyph) == NULL);
 }
+/* the system colors of a theme with only Canvas: dark blue */
+static int themeColor(void *data, W_CSSSystemColor which, double rgba[4])
+{
+	(void)data;
+	if (which != W_CSSCanvas)
+		return 0;
+	rgba[0] = rgba[1] = 0;
+	rgba[2] = 0.5;
+	rgba[3] = 1;
+	return 1;
+}
+
+/* the color property of #e in a document whose body is styled by css: its red, green and blue as 0xrrggbb,
+ * -1 when there is none */
+static long colorOf(const char *css)
+{
+	char html[256];
+	Page *page;
+	W_CSSStyle *style;
+	double rgba[4];
+	long rgb = -1;
+
+	snprintf(html, sizeof(html), "<style>#e { %s }</style><body><p id=e>a", css);
+	page = open(html);
+	style = W_CSSComputeStyle(page->cascade, byId(page->document, "e"), NULL, W_CSSNoPseudoElement);
+	if (W_CSSLayoutColor(page->layout, style, W_CSSP_Color, rgba))
+		rgb = lround(rgba[0] * 255) << 16 | lround(rgba[1] * 255) << 8 | lround(rgba[2] * 255);
+	W_FreeCSSStyle(style);
+	closePage(page);
+	return rgb;
+}
+
+/* light-dark() by the used color scheme (Color Adjust 1, 2.2), system colors by the platform */
+static void testColorScheme(void)
+{
+	W_WebPlatform themed = testPlatform;
+
+	CHECK(colorOf("color: light-dark(red, blue)") == 0xff0000);	/* normal: light */
+	CHECK(colorOf("color-scheme: dark; color: light-dark(red, blue)") == 0x0000ff);
+	CHECK(colorOf("color-scheme: light dark; color: light-dark(red, blue)") == 0xff0000);
+	prefers = "dark";
+	CHECK(colorOf("color-scheme: light dark; color: light-dark(red, blue)") == 0x0000ff);
+	CHECK(colorOf("color-scheme: light; color: light-dark(red, blue)") == 0xff0000);
+	CHECK(colorOf("color: light-dark(red, blue)") == 0xff0000);	/* the page did not say it can be dark */
+	prefers = "light";
+	CHECK(colorOf("color-scheme: dark light; color: light-dark(red, blue)") == 0xff0000);
+	prefers = NULL;
+	/* a system color: none without the platform's, the platform's with it */
+	CHECK(colorOf("color: Canvas") == -1);
+	themed.systemColor = themeColor;
+	platform = &themed;
+	CHECK(colorOf("color: Canvas") == 0x000080);
+	platform = &testPlatform;
+}
+
 int main(void)
 {
 	unsigned glyph;
@@ -1452,6 +1528,7 @@ int main(void)
 	redPNG = colorPNG(4, 2, 255, 0, 0, &redSize);
 	bluePNG = colorPNG(2, 2, 0, 0, 255, &blueSize);
 	RUN(testPlatformFonts);
+	RUN(testColorScheme);
 	RUN(testBlockWidths);
 	RUN(testMarginCollapsing);
 	RUN(testLines);

@@ -48,23 +48,23 @@ typedef struct W_CSSStyle W_CSSStyle;
 
 typedef struct {
 	W_CSSMediaEnvironment media;
-	/* a style sheet of @import or <link>: its text (malloc'ed, decoded: W_DecodeCSSStylesheet), NULL when it
-	 * cannot be had. url as written, base the url of the sheet or document it is in (NULL: none) */
-	char *(*load)(void *data, const char *url, const char *base);
 	/* env(): the value of an environment variable as CSS text ("10px"), NULL when it has none */
 	const char *(*environment)(void *data, const char *name);
 	void *data;
-	/* the metrics of the first available font of a style (its font properties computed), in em: ex, cap, ch,
-	 * ic, and the line height "normal" gives; 0 when none is known (then ex and ch are 0.5em, cap and ic 1em,
-	 * normal 1.2: Values 4, 6.1.1) */
-	int (*fontMetrics)(void *data, const W_CSSStyle *style, double metrics[5]);
-	/* what only the running page knows (hover, focus, states): its fields are copied into each matching's;
-	 * NULL: none */
 	/* @container: the size of a container's content box in px (an element whose container-type is size or
 	 * inline-size), each below 0 while not known; NULL: none known */
 	void (*containerSize)(void *data, const W_DomNode *element, double *width, double *height);
-	/* where the engine runs (webplatformP.h), for what matching asks of it: NULL, nothing */
+	/*
+	 * Where the engine runs (webplatformP.h): the bytes of the style
+	 * sheets of @import and <link> (data: URLs the cascade reads itself),
+	 * the installed fonts whose metrics ex, cap, ch, ic and line-height:
+	 * normal take (none known: ex and ch 0.5em, cap and ic 1em, normal
+	 * 1.2, Values 4, 6.1.1), what matching asks (:dir()). NULL: none of
+	 * these
+	 */
 	const struct W_WebPlatform *platform;
+	/* what only the running page knows (hover, focus, states): its fields are copied into each matching's;
+	 * NULL: none */
 	const W_CSSMatchContext *state;
 } W_CSSCascadeOptions;
 
@@ -72,6 +72,8 @@ typedef struct W_CSSCascade W_CSSCascade;
 
 /* options may be NULL (no media, no loading, no environment) */
 W_CSSCascade *W_NewCSSCascade(const W_CSSCascadeOptions *options);
+/* the media the cascade was made for (its options') */
+const W_CSSMediaEnvironment *W_CSSCascadeMedia(const W_CSSCascade *cascade);
 void W_FreeCSSCascade(W_CSSCascade *cascade);
 
 /* a style sheet of the origin, url its address (for its @imports; may be NULL) */

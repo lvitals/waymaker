@@ -258,7 +258,9 @@ A layout engine of its own. dillo is the reference for its architecture:
    `none` and out-of-range values as written; written back as Color 4
    serializes them; turned into the sRGB a device draws with by the
    conversions of the specification and its gamut mapping in OKLCh,
-   currentcolor and the system colors given by the caller; measured by
+   currentcolor, the system colors the platform gives, and
+   `light-dark()` by the used color scheme (`color-scheme` and
+   `prefers-color-scheme`, Color Adjust 1, 2.2); measured by
    the color files of css-parsing-tests), the grammars of the values
    (`src/cssgrammar.c`: the value definition syntax of Values and Units 4
    read into a tree and the values matched against it every way it
@@ -289,7 +291,8 @@ A layout engine of its own. dillo is the reference for its architecture:
    Level 5, three-valued, against an environment the caller describes;
    a declaration supported when it is valid), and the cascade
    (`src/csscascade.c`: Cascade 5 over the user agent, user and author
-   style sheets, with `@import` through the caller's loader, `@media`,
+   style sheets, with `@import` and `<link>` read through the platform
+   (`data:` URLs by the engine) and decoded by the engine, `@media`,
    `@supports`, `@layer`, `@namespace`, `@property`, nested rules and the
    style attribute; the URLs in the values (`url()`, `src()`,
    `image-set()` strings) made absolute as a sheet is read, against the
@@ -406,13 +409,15 @@ A layout engine of its own. dillo is the reference for its architecture:
    `vertical-align` (`alignment-baseline`, `baseline-shift`) with each
    box's half-leading, `text-align`, `text-align-last`, `text-indent`,
    justification at word separators. The fonts (`src/cssfont.c`): the
-   families of `font-family` among the installed ones, the generic ones
-   the system's monospace and interface families, the nearest weight
-   and style, then the system's fallback for a character no family has.
+   families of `font-family` among the fonts the platform has installed
+   (as `SX_Font`), the generic ones its monospace and interface
+   families, the nearest weight and style, then its fallback for a
+   character no family has; the cascade takes `ex`, `cap`, `ch`, `ic`
+   and `line-height: normal` from the same fonts.
    Replaced elements (CSS 2.1, 10.3.2, 10.6.2; Images 3, 5): an `<img>`
    whose `src` is an image (its text alternative when it is not), an
    outermost `<svg>` of an HTML document written back as XML for the SVG
-   renderer; images loaded through the caller, each URL once, `data:`
+   renderer; images loaded through the platform, each URL once, `data:`
    ones read by the engine (`src/cssimage.c`); which bytes are images,
    and their natural size and ratio, asked of the platform
    (`imageSize`: from the header or the SVG root, so that laying out

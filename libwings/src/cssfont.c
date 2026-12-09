@@ -14,6 +14,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#include "cssfontP.h"
 #include "csslayoutP.h"
 
 #include "webbaseP.h"
@@ -246,9 +247,8 @@ static void resolveFamilies(W_CSSFonts *f, const W_CSSStyle *style)
 	}
 }
 
-SX_Font *W_CSSFontFor(void *data, const W_CSSStyle *style, unsigned cp, unsigned *glyph)
+SX_Font *W_CSSFontFor(W_CSSFonts *f, const W_CSSStyle *style, unsigned cp, unsigned *glyph)
 {
-	W_CSSFonts *f = data;
 	SX_Font *font;
 
 	resolveFamilies(f, style);
@@ -269,12 +269,12 @@ SX_Font *W_CSSFontFor(void *data, const W_CSSStyle *style, unsigned cp, unsigned
 		*glyph = 0;
 		return f->lastFonts[0];
 	}
+	*glyph = 0;
 	return NULL;
 }
 
-int W_CSSFontMetrics(void *data, const W_CSSStyle *style, double metrics[5])
+int W_CSSFontMetrics(W_CSSFonts *f, const W_CSSStyle *style, double metrics[5])
 {
-	W_CSSFonts *f = data;
 	unsigned glyph;
 	SX_Font *font = W_CSSFontFor(f, style, SPACE, &glyph);
 	SX_FontMetrics t;

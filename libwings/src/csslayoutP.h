@@ -27,32 +27,21 @@
 
 #include "csscascadeP.h"
 #include "csscolorP.h"
+#include "cssfontP.h"
 #include "graphicsP.h"
 #include "webplatformP.h"
 
 typedef struct W_CSSLayout W_CSSLayout;
 
 typedef struct {
-	/*
-	 * The font that sets a character in a style (its computed font
-	 * properties): the face, and the glyph in *glyph. NULL when no face
-	 * has it (the character is then not drawn and takes no room). The
-	 * face outlives the layout.
-	 */
-	SX_Font *(*font)(void *data, const W_CSSStyle *style, unsigned cp, unsigned *glyph);
-	void *data;
 	double viewportWidth, viewportHeight;	/* the initial containing block, in px */
-	/* the system colors and light-dark() when painting; NULL: none (a system color is then not drawn) */
-	const W_CSSColorContext *colors;
-	/*
-	 * The bytes an image's URL points to (absolute when the document has a
-	 * base): allocated, their count in *size; NULL when they cannot be had.
-	 * NULL: only data: URLs are read (cssimage.c reads those itself)
-	 */
-	unsigned char *(*load)(void *data, const char *url, size_t *size);
 	const char *base;		/* the document's URL: what its images' URLs resolve against; NULL none */
-	/* where the engine runs (webplatformP.h): which bytes are images, and their natural sizes; NULL: no image
-	 * is shown */
+	/*
+	 * Where the engine runs (webplatformP.h): the installed fonts, the
+	 * bytes of images and their natural sizes, the system colors. NULL:
+	 * no font (no character is drawn, none takes room), no image, no
+	 * system color
+	 */
 	const W_WebPlatform *platform;
 } W_CSSLayoutOptions;
 
@@ -109,19 +98,6 @@ int W_CSSLayoutLine(const W_CSSLayout *layout, const W_DomNode *element, int lin
 int W_CSSLayoutLineText(const W_CSSLayout *layout, const W_DomNode *element, int line, char *text, size_t size);
 /* the outside marker of a list item: its border box and its text; 0 when it has none */
 int W_CSSLayoutMarker(const W_CSSLayout *layout, const W_DomNode *element, W_CSSRect *box, char *text, size_t size);
-
-/* ---- Installed fonts (cssfont.c) ---- */
-
-typedef struct W_CSSFonts W_CSSFonts;
-
-/* the installed fonts by CSS Fonts 4 matching: font-family (the generic families the system's), weight, style;
- * what is installed is the platform's (NULL: nothing) */
-W_CSSFonts *W_NewCSSFonts(const W_WebPlatform *platform);
-void W_FreeCSSFonts(W_CSSFonts *fonts);
-/* W_CSSLayoutOptions.font, data a W_CSSFonts */
-SX_Font *W_CSSFontFor(void *fonts, const W_CSSStyle *style, unsigned cp, unsigned *glyph);
-/* W_CSSCascadeOptions.fontMetrics, data a W_CSSFonts: the first available font's ex, cap, ch, ic, normal line height */
-int W_CSSFontMetrics(void *fonts, const W_CSSStyle *style, double metrics[5]);
 
 /* ---- Inside: what the layout keeps, for painting (csslayout.c, cssinline.c, csspaint.c) ---- */
 
@@ -339,6 +315,7 @@ typedef struct W_CSSCounterName W_CSSCounterName;
 struct W_CSSLayout {
 	W_CSSCascade *cascade;
 	W_CSSLayoutOptions options;
+	W_CSSFonts *fonts;		/* the platform's installed fonts, as styles ask for them */
 	W_CSSBox *root;			/* the root element's box; NULL when display: none */
 	W_CSSBox *canvas;		/* the box whose background paints the canvas (the root's or the body's), or NULL */
 	W_CSSStyle **styles;		/* every style computed, freed with the layout (a style refers to its parent's) */
@@ -488,6 +465,7 @@ typedef enum {
 	W_CSSP_BackgroundPositionX, W_CSSP_BackgroundPositionY, W_CSSP_BackgroundSize, W_CSSP_BackgroundRepeat,
 	W_CSSP_BackgroundOrigin, W_CSSP_BackgroundAttachment,
 	W_CSSP_BreakBefore, W_CSSP_BreakAfter, W_CSSP_BreakInside, W_CSSP_Orphans, W_CSSP_Widows, W_CSSP_Page,
+	W_CSSP_ColorScheme,
 	W_CSSP_Count
 } W_CSSLayoutProperty;
 

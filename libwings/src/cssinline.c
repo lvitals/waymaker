@@ -132,7 +132,7 @@ typedef struct {
 static void fontMetrics(W_CSSLayout *l, const W_CSSStyle *style, FontMetrics *m)
 {
 	unsigned glyph;
-	SX_Font *font = l->options.font(l->options.data, style, SPACE, &glyph);
+	SX_Font *font = W_CSSFontFor(l->fonts, style, SPACE, &glyph);
 
 	memset(m, 0, sizeof(*m));
 	m->fontSize = W_CSSLayoutFontSize(style);
@@ -194,7 +194,7 @@ static void measure(W_CSSLayout *l, W_CSSInline *in)
 			wordSpacing = W_CSSLayoutLength(style, W_CSSP_WordSpacing, fontSize, NULL);
 			last = style;
 		}
-		in->fonts[i] = l->options.font(l->options.data, style, cp, &in->glyphs[i]);
+		in->fonts[i] = W_CSSFontFor(l->fonts, style, cp, &in->glyphs[i]);
 		if (in->fonts[i] && SX_FontGlyph(in->fonts[i], in->glyphs[i], &advance) == NULL)
 			SX_FontGlyph(in->fonts[i], in->glyphs[i], &advance);
 		in->advances[i] = advance * fontSize + letterSpacing + (isWordSeparator(cp) ? wordSpacing : 0);
@@ -207,7 +207,7 @@ static double tabAdvance(W_CSSLayout *l, const W_CSSStyle *style, double x)
 	const W_CSSValueList *v = W_CSSLayoutValue(style, W_CSSP_TabSize);
 	double fontSize = W_CSSLayoutFontSize(style), stop = 0, space = 0;
 	unsigned glyph;
-	SX_Font *font = l->options.font(l->options.data, style, SPACE, &glyph);
+	SX_Font *font = W_CSSFontFor(l->fonts, style, SPACE, &glyph);
 
 	if (font && SX_FontGlyph(font, glyph, &space) == NULL)
 		SX_FontGlyph(font, glyph, &space);

@@ -591,6 +591,13 @@ estado por arquivo aberto, como o 7z guarda suas pastas). Acrescente o valor a
   permissões do arquivo substituído são mantidas.
 - **Preservar o que não se entende.** Ao regravar um arquivo do mesmo
   formato, elementos e entradas desconhecidos ficam como estavam.
+- **O motor web só pergunta à sua plataforma.** A cascata e o layout
+  recebem uma `W_WebPlatform` (`src/webplatformP.h`) nas suas opções e
+  nada solto: os bytes de folhas de estilo e imagens (`load`, só URLs
+  absolutas; as `data:` o motor lê sozinho), as fontes instaladas como
+  `SX_Font`, os tamanhos naturais das imagens, as cores de sistema. Os
+  testes dão a sua própria plataforma (uma fonte para toda família,
+  folhas e imagens da memória).
 - **O motor web tem a sua própria base.** O núcleo (codificações, URLs,
   HTML, XML, DOM, CSS, layout) aloca com `SX_Alloc`, `SX_Realloc`,
   `SX_Free`, `SX_Strdup`, `SX_Strndup`, decodifica UTF-8 com

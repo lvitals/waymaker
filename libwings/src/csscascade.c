@@ -16,6 +16,7 @@
 #include "csscascadeP.h"
 #include "csscomputeP.h"
 #include "csscounterP.h"
+#include "cssfontP.h"
 #include "htmlstyleP.h"
 #include "urlP.h"
 
@@ -26,6 +27,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 #define MAX_IMPORT_DEPTH 16		/* @import within @import: a loop goes no deeper */
@@ -250,6 +252,7 @@ typedef struct {
 
 struct W_CSSCascade {
 	W_CSSCascadeOptions options;
+	W_CSSFonts *fonts;		/* the platform's installed fonts: the metrics of ex, ch, line-height: normal */
 	Rule *rules;
 	int ruleCount, ruleCapacity;
 	W_CSSSelectorList **selectors;	/* the lists the rules point to */
@@ -351,6 +354,7 @@ W_CSSCascade *W_NewCSSCascade(const W_CSSCascadeOptions *options)
 
 	if (options)
 		c->options = *options;
+	c->fonts = W_NewCSSFonts(c->options.platform);
 	/* each origin's unlayered styles: the roots of its layers; then the presentational hints' */
 	c->layers = SX_Alloc(sizeof(Layer) * (HINT_LAYER + 1));
 	for (int i = 0; i <= HINT_LAYER; i++) {
@@ -368,10 +372,16 @@ W_CSSCascade *W_NewCSSCascade(const W_CSSCascadeOptions *options)
 	return c;
 }
 
+const W_CSSMediaEnvironment *W_CSSCascadeMedia(const W_CSSCascade *c)
+{
+	return &c->options.media;
+}
+
 void W_FreeCSSCascade(W_CSSCascade *c)
 {
 	if (c == NULL)
 		return;
+	W_FreeCSSFonts(c->fonts);
 	for (int i = 0; i < c->ruleCount; i++)
 		freeRule(&c->rules[i]);
 	SX_Free(c->rules);
@@ -815,6 +825,31 @@ static void readNamespace(Sheet *s, const W_CSSRule *rule)
 	s->prefixCount++;
 }
 
+/*
+ * The text of the style sheet at an absolute URL (SX_Free), decoded
+ * (CSS Syntax 3, 3.2): a data: URL read here, any other asked of the
+ * platform. NULL when it cannot be had.
+ */
+static char *loadSheet(W_CSSCascade *c, const char *url)
+{
+	const W_WebPlatform *platform = c->options.platform;
+	unsigned char *bytes;
+	size_t size = 0;
+	char *text;
+
+	if (url == NULL)
+		return NULL;
+	bytes = W_ReadDataURL(url, &size, NULL);
+	if (bytes == NULL && strncasecmp(url, "data:", 5) != 0 && W_URLIsAbsolute(url) && platform
+	    && platform->load)
+		bytes = platform->load(platform->data, url, &size);
+	if (bytes == NULL)
+		return NULL;
+	text = W_DecodeCSSStylesheet(bytes, size, NULL, NULL, NULL, NULL);
+	SX_Free(bytes);
+	return text;
+}
+
 /* @import <url> [ layer | layer(<layer-name>) ]? [ supports(...) ]? <media-query-list>? */
 static void readImport(Sheet *s, const W_CSSRule *rule, int layer)
 {
@@ -830,7 +865,7 @@ static void readImport(Sheet *s, const W_CSSRule *rule, int layer)
 	else if (i < p->count && p->items[i].type == W_CSSFunction && sameName(p->items[i].text, "url")
 		 && p->items[i].values.count && p->items[i].values.items[0].type == W_CSSString)
 		url = p->items[i].values.items[0].text;
-	if (url == NULL || s->c->options.load == NULL || s->depth >= MAX_IMPORT_DEPTH)
+	if (url == NULL || s->depth >= MAX_IMPORT_DEPTH)
 		return;
 	i++;
 	while (i < p->count && p->items[i].type == W_CSSWhitespace)
@@ -859,14 +894,13 @@ static void readImport(Sheet *s, const W_CSSRule *rule, int layer)
 		if (!W_CSSMediaListMatches(&media, &s->c->options.media))
 			return;
 	}
-	text = s->c->options.load(s->c->options.data, url, s->url);
-	if (text == NULL)
-		return;
 	{
 		/* the imported sheet's own URL: what its relative URLs and imports resolve against */
 		char *absolute = W_ResolveURL(s->url, url);
 
-		readSheet(s->c, s->origin, text, absolute, s->owner, into, s->depth + 1);
+		text = loadSheet(s->c, absolute);
+		if (text)
+			readSheet(s->c, s->origin, text, absolute, s->owner, into, s->depth + 1);
 		SX_Free(absolute);
 	}
 	SX_Free(text);
@@ -1581,19 +1615,17 @@ void W_CSSCascadeAddDocument(W_CSSCascade *c, const W_DomNode *document, const c
 				readSheet(c, W_CSSOriginAuthor, text, base, n, W_CSSOriginAuthor, 0);
 				SX_Free(text);
 			}
-		} else if (n->type == W_DomElement && W_DomIsHTML(n, "link") && c->options.load
+		} else if (n->type == W_DomElement && W_DomIsHTML(n, "link")
 			   && hasToken(W_DomAttributeValue(n, "rel"), "stylesheet")
 			   && !hasToken(W_DomAttributeValue(n, "rel"), "alternate") && mediaApplies(c, n)
 			   && W_DomAttributeValue(n, "href")) {
-			char *text = c->options.load(c->options.data, W_DomAttributeValue(n, "href"), base);
+			char *url = W_ResolveURL(base, W_DomAttributeValue(n, "href"));
+			char *text = loadSheet(c, url);
 
-			if (text) {
-				char *url = W_ResolveURL(base, W_DomAttributeValue(n, "href"));
-
+			if (text)
 				W_CSSCascadeAddText(c, W_CSSOriginAuthor, text, url);
-				SX_Free(url);
-				SX_Free(text);
-			}
+			SX_Free(url);
+			SX_Free(text);
 		}
 		if (n->first && !(n->type == W_DomElement && (W_DomIsHTML(n, "template")))) {
 			n = n->first;
@@ -2721,10 +2753,10 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 	metrics[2] = 0.5;
 	metrics[3] = 1;
 	metrics[4] = 1.2;
-	if (c->options.fontMetrics) {
+	{
 		double given[5] = { 0 };
 
-		if (c->options.fontMetrics(c->options.data, style, given))
+		if (W_CSSFontMetrics(c->fonts, style, given))
 			for (int i = 0; i < 5; i++)
 				if (given[i] > 0)
 					metrics[i] = given[i];

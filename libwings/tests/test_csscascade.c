@@ -47,26 +47,37 @@ static const char *userAgentSheet;
 static const char *userSheet;
 static const char *documentURL;	/* the URL the document is at: NULL none */
 static int htmlStyle;		/* the rendering of HTML too */
-static const W_WebPlatform *platform;	/* what matching asks of the system: NULL, nothing */
+#define SHEETS "http://t/"		/* where the sheets @import reads are: the document's URL of those tests */
 
-/* @import's sheets: "a.css" and "b.css" */
-static char *load(void *data, const char *url, const char *base)
+static const W_WebPlatform *platform;	/* what matching asks of the system: NULL, the sheets only */
+
+/* the bytes of a style sheet, as the platform hands them over (malloc) */
+static unsigned char *sheet(const char *text, size_t *size)
+{
+	*size = strlen(text);
+	return (unsigned char *)wstrdup(text);
+}
+
+/* @import's sheets at http://t/: "a.css" and "b.css"; the platform is given absolute URLs only */
+static unsigned char *load(void *data, const char *url, size_t *size)
 {
 	(void)data;
-	(void)base;
-	if (strcmp(url, "a.css") == 0)
-		return wstrdup("@import 'b.css'; p { color: olive }");
-	if (strcmp(url, "b.css") == 0)
-		return wstrdup("p { background-color: navy }");
-	if (strcmp(url, "loop.css") == 0)
-		return wstrdup("@import 'loop.css'; p { color: teal }");
+	if (strcmp(url, SHEETS "a.css") == 0)
+		return sheet("@import 'b.css'; p { color: olive }", size);
+	if (strcmp(url, SHEETS "b.css") == 0)
+		return sheet("p { background-color: navy }", size);
+	if (strcmp(url, SHEETS "loop.css") == 0)
+		return sheet("@import 'loop.css'; p { color: teal }", size);
 	/* the URLs of these resolve against their own: http://h/doc/css/u.css, then http://h/doc/css/deep/v.css */
-	if (strcmp(url, "css/u.css") == 0 && base && strcmp(base, "http://h/doc/") == 0)
-		return wstrdup("@import 'deep/v.css'; p { background-image: url(img/a.png) }");
-	if (strcmp(url, "deep/v.css") == 0 && base && strcmp(base, "http://h/doc/css/u.css") == 0)
-		return wstrdup("div { background-image: url('../x.png'), image-set('y.png' 1x) }");
+	if (strcmp(url, "http://h/doc/css/u.css") == 0)
+		return sheet("@import 'deep/v.css'; p { background-image: url(img/a.png) }", size);
+	if (strcmp(url, "http://h/doc/css/deep/v.css") == 0)
+		return sheet("div { background-image: url('../x.png'), image-set('y.png' 1x) }", size);
 	return NULL;
 }
+
+/* the platform of the tests: the sheets above, nothing else */
+static const W_WebPlatform sheets = { .load = load };
 
 static const char *environment(void *data, const char *name)
 {
@@ -113,10 +124,9 @@ static Page *open(const char *html)
 
 	memset(&options, 0, sizeof(options));
 	options.media = screen();
-	options.load = load;
 	options.environment = environment;
 	options.containerSize = containerSize;
-	options.platform = platform;
+	options.platform = platform ? platform : &sheets;
 	page->document = W_ParseHTML(html, strlen(html), 1);
 	page->cascade = W_NewCSSCascade(&options);
 	if (userAgentSheet)
@@ -360,12 +370,15 @@ static void testLayers(void)
 	checkOne("@layer a { p { color: red } } @layer b { p { color: blue } } @layer b { p { color: revert-layer } }",
 		 "color", "rgb(255, 0, 0)");
 	checkOne("@layer a { p { color: red } } p { color: blue } p { color: revert-layer }", "color", "rgb(255, 0, 0)");
+	documentURL = SHEETS;
 	checkOne("@import 'a.css' layer(x); @layer y { p { color: red } }", "color", "rgb(255, 0, 0)");
 	checkOne("@layer x, y; @import 'a.css' layer(y); @layer x { p { color: red } }", "color", "rgb(128, 128, 0)");
+	documentURL = NULL;
 }
 
 static void testAtRules(void)
 {
+	documentURL = SHEETS;
 	checkOne("@import 'a.css'; p { background-color: red }", "background-color", "rgb(255, 0, 0)");
 	checkOne("@import 'a.css';", "background-color", "rgb(0, 0, 128)");
 	checkOne("@import 'a.css';", "color", "rgb(128, 128, 0)");
@@ -374,6 +387,7 @@ static void testAtRules(void)
 	checkOne("@import 'a.css' print;", "color", "CanvasText");
 	checkOne("@import 'a.css' supports(display: grid) screen;", "color", "rgb(128, 128, 0)");
 	checkOne("@import 'a.css' supports(display: bogus);", "color", "CanvasText");
+	documentURL = NULL;
 	checkOne("@media print { p { color: red } } @media screen and (min-width: 800px) { p { color: blue } }", "color",
 		 "rgb(0, 0, 255)");
 	checkOne("@media (max-width: 800px) { p { color: red } }", "color", "CanvasText");

@@ -133,8 +133,9 @@ W_CSSImage *W_CSSLayoutImage(W_CSSLayout *l, const char *url)
 	image->url = absolute;
 	image->width = image->height = -1;
 	image->data = W_ReadDataURL(absolute, &image->size, NULL);
-	if (image->data == NULL && l->options.load && strncasecmp(absolute, "data:", 5) != 0)
-		image->data = l->options.load(l->options.data, absolute, &image->size);
+	if (image->data == NULL && l->options.platform && l->options.platform->load
+	    && strncasecmp(absolute, "data:", 5) != 0)
+		image->data = l->options.platform->load(l->options.platform->data, absolute, &image->size);
 	identify(l, image);
 	keep(l, image);
 	addToTable(l, image);

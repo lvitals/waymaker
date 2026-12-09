@@ -590,6 +590,13 @@ it keeps state per open archive, as 7z keeps its folders). Add its value to
   file's permissions are kept.
 - **Keep what is not understood.** Rewriting a file of the same format
   keeps unknown elements and entries as they were.
+- **The web engine asks only its platform.** The cascade and the layout
+  take a `W_WebPlatform` (`src/webplatformP.h`) in their options and
+  nothing loose: the bytes of style sheets and images (`load`, absolute
+  URLs only; `data:` ones the engine reads), the installed fonts as
+  `SX_Font`, the natural sizes of images, the system colors. Tests give
+  their own platform (a font for every family, sheets and images from
+  memory).
 - **The web engine keeps its own base.** Its core (encodings, URLs,
   HTML, XML, the DOM, CSS, layout) allocates with `SX_Alloc`,
   `SX_Realloc`, `SX_Free`, `SX_Strdup`, `SX_Strndup`, decodes UTF-8 with

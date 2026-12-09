@@ -93,6 +93,7 @@ static const char propertyNames[W_CSSP_Count][32] = {
 	"background-position-x", "background-position-y", "background-size", "background-repeat",
 	"background-origin", "background-attachment",
 	"break-before", "break-after", "break-inside", "orphans", "widows", "page",
+	"color-scheme",
 };
 
 static int propertyIndex[W_CSSP_Count];
@@ -201,6 +202,39 @@ static int usesCurrentColor(const W_CSSValueList *list)
 	return 0;
 }
 
+/*
+ * The element's used color scheme is dark (CSS Color Adjust 1, 2.2):
+ * the user's preferred one (prefers-color-scheme) when color-scheme
+ * lists it, else the first of light and dark it lists. "normal", or no
+ * scheme known, is light: the page did not say it can be shown dark.
+ */
+static int usedSchemeIsDark(const W_CSSLayout *layout, const W_CSSStyle *style)
+{
+	const W_CSSValueList *v = W_CSSLayoutValue(style, W_CSSP_ColorScheme);
+	const W_CSSMediaEnvironment *media = W_CSSCascadeMedia(layout->cascade);
+	const char *preferred = media->feature ? media->feature(media->data, "prefers-color-scheme") : NULL;
+	int light = 0, dark = 0, first = 0;
+
+	for (int i = 0; v && i < v->count; i++) {
+		const W_CSSValue *one = &v->items[i];
+
+		if (one->type != W_CSSIdent)
+			continue;
+		if (strcasecmp(one->text, "light") == 0) {
+			light = 1;
+			first = first ? first : 'l';
+		} else if (strcasecmp(one->text, "dark") == 0) {
+			dark = 1;
+			first = first ? first : 'd';
+		}
+	}
+	if (preferred && strcasecmp(preferred, "dark") == 0 && dark)
+		return 1;
+	if (preferred && strcasecmp(preferred, "light") == 0 && light)
+		return 0;
+	return first == 'd';
+}
+
 int W_CSSLayoutValueColor(const W_CSSLayout *layout, const W_CSSStyle *style, const W_CSSValueList *values,
 			  double rgba[4])
 {
@@ -209,8 +243,11 @@ int W_CSSLayoutValueColor(const W_CSSLayout *layout, const W_CSSStyle *style, co
 	int ok;
 
 	memset(&context, 0, sizeof(context));
-	if (layout->options.colors)
-		context = *layout->options.colors;
+	if (layout->options.platform) {
+		context.systemColor = layout->options.platform->systemColor;
+		context.data = layout->options.platform->data;
+	}
+	context.dark = usedSchemeIsDark(layout, style);
 	/* currentcolor: the color property's, which itself has no currentcolor once computed */
 	if (values != W_CSSLayoutValue(style, W_CSSP_Color) && usesCurrentColor(values)
 	    && !W_CSSLayoutColor(layout, style, W_CSSP_Color, context.currentColor))
@@ -3040,6 +3077,7 @@ W_CSSLayout *W_CSSLayoutDocument(W_CSSCascade *cascade, const W_DomNode *documen
 	memset(l, 0, sizeof(*l));
 	l->cascade = cascade;
 	l->options = *options;
+	l->fonts = W_NewCSSFonts(options->platform);
 	l->base = W_DocumentBaseURL(document, options->base);
 	l->width = options->viewportWidth;
 	l->height = options->viewportHeight;
@@ -3101,6 +3139,7 @@ void W_FreeCSSLayout(W_CSSLayout *l)
 	SX_Free(l->inlineBoxes);
 	for (int i = l->styleCount - 1; i >= 0; i--)
 		W_FreeCSSStyle(l->styles[i]);
+	W_FreeCSSFonts(l->fonts);
 	SX_Free(l->styles);
 	SX_Free(l);
 }
