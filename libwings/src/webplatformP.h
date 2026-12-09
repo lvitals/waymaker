@@ -4,14 +4,15 @@
  * The core of the web engine (Sextant: encodings, URLs, HTML, XML, the
  * DOM, CSS, layout, painting) keeps its own base (webbaseP.h) and never
  * builds on what depends on where it runs: the fonts installed, the
- * files and the network, the colors of the desktop's theme. (Font
- * files, paths, pictures and the bidirectional algorithm still come from
- * the public headers of libwings, until they too go through here.) It
- * asks those of a platform, a table of operations a port fills in, as
- * WebKit's ports fill in its platform layer:
+ * files and the network, the colors of the desktop's theme, the Unicode
+ * data it does not carry (bidi classes). (Font files, paths and pictures
+ * still come from the public headers of libwings, until they too go
+ * through here.) It asks those of a platform, a table of operations a
+ * port fills in, as WebKit's ports fill in its platform layer:
  *
  *   W_WingsWebPlatform()   the port on libwings (webportwings.c): the font
- *                          database, local files, the desktop's colors
+ *                          database, local files, the desktop's colors,
+ *                          the bidi classes of WBidi.h
  *   a test's own table     fonts and files of its own, nothing of the
  *                          machine the tests run on
  *
@@ -29,7 +30,19 @@
 
 #include "csscolorP.h"
 
-typedef struct {
+/*
+ * The Bidi_Class of a character (UAX #9, Table 4), as the platform knows
+ * it from the Unicode Character Database
+ */
+typedef enum {
+	W_WebBidiL, W_WebBidiR, W_WebBidiAL,				/* strong */
+	W_WebBidiEN, W_WebBidiES, W_WebBidiET, W_WebBidiAN, W_WebBidiCS, W_WebBidiNSM, W_WebBidiBN,	/* weak */
+	W_WebBidiB, W_WebBidiS, W_WebBidiWS, W_WebBidiON,		/* neutral */
+	W_WebBidiLRE, W_WebBidiLRO, W_WebBidiRLE, W_WebBidiRLO, W_WebBidiPDF,	/* explicit */
+	W_WebBidiLRI, W_WebBidiRLI, W_WebBidiFSI, W_WebBidiPDI
+} W_WebBidiClass;
+
+typedef struct W_WebPlatform {
 	/*
 	 * The installed face of family (any case) nearest to style (the
 	 * W_FONT_* flags of WFontFile.h), NULL when the family is not
@@ -53,6 +66,9 @@ typedef struct {
 	unsigned char *(*load)(void *data, const char *url, size_t *size);
 	/* a system color (CSS Color 4, 6.2) in sRGB, 0 to 1: 0 when the platform has none for it */
 	int (*systemColor)(void *data, W_CSSSystemColor which, double rgba[4]);
+	/* the Bidi_Class of a code point (the auto directionality of :dir(), later the bidi algorithm); NULL: every
+	 * character is taken as ON, none strong */
+	W_WebBidiClass (*bidiClass)(void *data, unsigned codepoint);
 	void *data;
 } W_WebPlatform;
 

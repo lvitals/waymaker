@@ -246,6 +246,8 @@ W_CSSPseudoElement W_CSSSelectorPseudoElement(const W_CSSSelector *selector);
  * What a selector is matched with besides the tree. W_InitCSSMatchContext
  * fills in what the tree says; the rest is for the caller to set.
  */
+struct W_WebPlatform;
+
 typedef struct W_CSSMatchContext {
 	/* the document: from the tree */
 	int html;			/* an HTML document: names of HTML elements matched in lowercase */
@@ -260,6 +262,9 @@ typedef struct W_CSSMatchContext {
 	const W_DomNode *active;	/* being activated: it and its ancestors match :active */
 	const W_DomNode *focus;		/* :focus; its ancestors match :focus-within */
 	int focusVisible;		/* the focus is shown: :focus-visible */
+	/* where the engine runs (webplatformP.h): the bidi classes the auto directionality looks for (:dir()); NULL:
+	 * no character is strong, so dir=auto is ltr */
+	const struct W_WebPlatform *platform;
 	/* the other states (a visited link, a form control's validity, an open popover, playing media...): 1 when
 	 * the element is in it, 0 when not, -1 to go by the document; NULL: all by the document, where these are
 	 * never matched */

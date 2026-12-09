@@ -290,7 +290,7 @@ qualquer programa pode usá-los também.
 | `WPath.h` | matrizes, caminhos, achatamento, traços, a cobertura do rasterizador, máscaras de recorte, gradientes |
 | `WFontFile.h` | arquivos de fonte (TrueType, OpenType, CFF, Type 1) do disco ou da memória, glifos por código, nome ou CID, contornos e métricas |
 | `WSystemFonts.h` | as fontes instaladas (`W_FindSystemFont`, `W_FallbackFont`, `W_SystemFamilyForGeneric`): dependem da máquina, por isso o núcleo do motor web pede à sua plataforma (`webplatformP.h`, `webportwings.c`) e o `make check-layers` garante isso |
-| `WBidi.h` | o Algoritmo Bidirecional do Unicode: classes, a direção de um parágrafo, a ordem visual de uma linha |
+| `WBidi.h` | o Algoritmo Bidirecional do Unicode: classes, a direção de um parágrafo, a ordem visual de uma linha; o motor web recebe as classes da sua plataforma (`bidiClass` em `webplatformP.h`), não daqui |
 | `WXML.h` | o leitor e gravador pequeno de XML (SVG, menus, arquivos pequenos de forma conhecida) |
 | `WCrypto.h` | hashes e cifras; hoje o MD5 |
 

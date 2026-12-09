@@ -3,7 +3,8 @@
  *
  * What the engine asks of the system, answered by libwings: the fonts of
  * the font database (WSystemFonts.h), the files of file: URLs, the colors
- * of the desktop's theme (WMGetDesktopColors). Only translation lives
+ * of the desktop's theme (WMGetDesktopColors), the bidi classes of
+ * WBidi.h. Only translation lives
  * here: the choices are the engine's (which family, which face) or
  * libwings' (which fonts are installed, which theme is on).
  *
@@ -15,6 +16,7 @@
  */
 #include "webplatformP.h"
 
+#include <WINGs/WBidi.h>
 #include <WINGs/WDesktop.h>
 #include <WINGs/WINGs.h>
 #include <WINGs/WSystemFonts.h>
@@ -184,6 +186,38 @@ static int systemColor(void *data, W_CSSSystemColor which, double rgba[4])
 	return 1;
 }
 
+/* the Bidi_Class of WBidi.h (the Unicode Character Database), name by name */
+static W_WebBidiClass bidiClass(void *data, unsigned codepoint)
+{
+	(void)data;
+	switch (W_BidiClassOf(codepoint)) {
+	case W_BIDI_L: return W_WebBidiL;
+	case W_BIDI_R: return W_WebBidiR;
+	case W_BIDI_AL: return W_WebBidiAL;
+	case W_BIDI_EN: return W_WebBidiEN;
+	case W_BIDI_ES: return W_WebBidiES;
+	case W_BIDI_ET: return W_WebBidiET;
+	case W_BIDI_AN: return W_WebBidiAN;
+	case W_BIDI_CS: return W_WebBidiCS;
+	case W_BIDI_NSM: return W_WebBidiNSM;
+	case W_BIDI_BN: return W_WebBidiBN;
+	case W_BIDI_B: return W_WebBidiB;
+	case W_BIDI_S: return W_WebBidiS;
+	case W_BIDI_WS: return W_WebBidiWS;
+	case W_BIDI_LRE: return W_WebBidiLRE;
+	case W_BIDI_LRO: return W_WebBidiLRO;
+	case W_BIDI_RLE: return W_WebBidiRLE;
+	case W_BIDI_RLO: return W_WebBidiRLO;
+	case W_BIDI_PDF: return W_WebBidiPDF;
+	case W_BIDI_LRI: return W_WebBidiLRI;
+	case W_BIDI_RLI: return W_WebBidiRLI;
+	case W_BIDI_FSI: return W_WebBidiFSI;
+	case W_BIDI_PDI: return W_WebBidiPDI;
+	case W_BIDI_ON: break;
+	}
+	return W_WebBidiON;
+}
+
 const W_WebPlatform *W_WingsWebPlatform(void)
 {
 	static const W_WebPlatform platform = {
@@ -192,6 +226,7 @@ const W_WebPlatform *W_WingsWebPlatform(void)
 		.genericFamily = genericFamily,
 		.load = load,
 		.systemColor = systemColor,
+		.bidiClass = bidiClass,
 	};
 
 	return &platform;

@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "cssselectorP.h"
-#include <WINGs/WBidi.h>
+#include "webplatformP.h"
 
 #include "webbaseP.h"
 
@@ -91,28 +91,10 @@ static int equalBy(const char *a, const char *b, int insensitive)
 /* the next code point of UTF-8 text (U+FFFD for a byte that does not start one), *i moved past it */
 static unsigned nextCodePoint(const char *text, size_t length, size_t *i)
 {
-	const unsigned char *s = (const unsigned char *)text;
-	unsigned c = s[*i];
-	int extra;
+	unsigned c;
+	int taken = SX_Utf8Decode(text + *i, length - *i, &c);
 
-	if (c < 0x80) {
-		(*i)++;
-		return c;
-	}
-	extra = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : -1;
-	if (extra < 0 || *i + (size_t)extra >= length + (extra ? 0 : 1)) {
-		(*i)++;
-		return REPLACEMENT_CHARACTER;
-	}
-	c &= 0x3Fu >> extra;
-	for (int k = 1; k <= extra; k++) {
-		if ((s[*i + (size_t)k] & 0xC0) != 0x80) {
-			(*i)++;
-			return REPLACEMENT_CHARACTER;
-		}
-		c = c << 6 | (s[*i + (size_t)k] & 0x3F);
-	}
-	*i += (size_t)extra + 1;
+	*i += taken > 0 ? (size_t)taken : 1;
 	return c;
 }
 
@@ -2085,17 +2067,19 @@ typedef enum {
 	RightToLeft
 } Direction;
 
-/* the first strong character of UTF-8 text */
-static Direction strongDirection(const char *text, size_t length)
+/* the first strong character of UTF-8 text, by the platform's bidi classes (none without them) */
+static Direction strongDirection(const W_CSSMatchContext *ctx, const char *text, size_t length)
 {
 	size_t i = 0;
 
+	if (!ctx->platform || !ctx->platform->bidiClass)
+		return NoDirection;
 	while (i < length) {
-		W_BidiClass cls = W_BidiClassOf(nextCodePoint(text, length, &i));
+		W_WebBidiClass cls = ctx->platform->bidiClass(ctx->platform->data, nextCodePoint(text, length, &i));
 
-		if (cls == W_BIDI_L)
+		if (cls == W_WebBidiL)
 			return LeftToRight;
-		if (cls == W_BIDI_R || cls == W_BIDI_AL)
+		if (cls == W_WebBidiR || cls == W_WebBidiAL)
 			return RightToLeft;
 	}
 	return NoDirection;
@@ -2118,19 +2102,19 @@ static Direction dirAttribute(const W_DomNode *e, int *automatic)
 
 /* the auto directionality (3.2.6.4): the first strong character of the value or the text, skipping what has a
  * direction of its own */
-static Direction autoDirection(const W_DomNode *e)
+static Direction autoDirection(const W_CSSMatchContext *ctx, const W_DomNode *e)
 {
 	const char *value;
 
 	if (isHTMLElement(e, "input") && (inputTypes[inputType(e)].flags & AutoDirectionality)) {
 		value = W_DomAttributeValue(e, "value");
-		return value ? strongDirection(value, strlen(value)) : NoDirection;
+		return value ? strongDirection(ctx, value, strlen(value)) : NoDirection;
 	}
 	for (const W_DomNode *n = e->first; n;) {
 		int automatic;
 
 		if (n->type == W_DomText) {
-			Direction d = strongDirection(n->data, n->length);
+			Direction d = strongDirection(ctx, n->data, n->length);
 
 			if (d != NoDirection)
 				return d;
@@ -2146,7 +2130,7 @@ static Direction autoDirection(const W_DomNode *e)
 }
 
 /* the directionality of an element (3.2.6.4) */
-static Direction directionOf(const W_DomNode *e)
+static Direction directionOf(const W_CSSMatchContext *ctx, const W_DomNode *e)
 {
 	for (; e; e = parentElement(e)) {
 		int automatic;
@@ -2157,7 +2141,7 @@ static Direction directionOf(const W_DomNode *e)
 		if (!automatic && isInput(e, InputTel))
 			return LeftToRight;
 		if (automatic || isHTMLElement(e, "bdi")) {
-			d = autoDirection(e);
+			d = autoDirection(ctx, e);
 			return d == NoDirection ? LeftToRight : d;
 		}
 	}
@@ -2420,9 +2404,9 @@ static int matchPseudoClass(const W_CSSSimpleSelector *s, const W_DomNode *e, co
 		return 0;
 	case W_CSSPseudoDir:
 		if (equalCase(s->strings[0], "ltr"))
-			return directionOf(e) == LeftToRight;
+			return directionOf(ctx, e) == LeftToRight;
 		if (equalCase(s->strings[0], "rtl"))
-			return directionOf(e) == RightToLeft;
+			return directionOf(ctx, e) == RightToLeft;
 		return 0;
 	case W_CSSPseudoAnyLink:
 	case W_CSSPseudoLink:

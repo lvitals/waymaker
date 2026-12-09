@@ -28,6 +28,7 @@
 #include "jsreader.h"
 #include "cssselectorP.h"
 #include "htmlP.h"
+#include "webplatformP.h"
 #include "xmlparserP.h"
 
 #include <WINGs/WUtil.h>
@@ -690,6 +691,7 @@ static void testNamespacesAndNesting(void)
 
 static void testLanguageAndDirection(void)
 {
+	W_CSSMatchContext context;
 	W_DomNode *d = parse("<meta http-equiv=content-language content=' pt-BR'>"
 			     "<p id=a></p><p id=b lang=de-Latn-DE></p><p id=c lang=de-DE-x-goethe></p>"
 			     "<p id=d lang=zh-Hant-TW></p><svg><g id=e xml:lang=fr></g></svg>"
@@ -702,9 +704,15 @@ static void testLanguageAndDirection(void)
 	CHECK_STR(query(d, ":lang(\"*-DE\")", NULL, NULL), "b c");
 	CHECK_STR(query(d, ":lang(zh-TW)", NULL, NULL), "d");
 	CHECK_STR(query(d, ":lang(fr)", NULL, NULL), "e");
-	CHECK_STR(query(d, "[id]:dir(rtl)", NULL, NULL), "f h i j");
-	CHECK_STR(query(d, "p:dir(ltr)", NULL, NULL), "a b c d g");
-	CHECK_STR(query(d, "input:dir(ltr)", NULL, NULL), "k");
+	/* the auto directionality by the platform's bidi classes */
+	W_InitCSSMatchContext(&context, d);
+	context.platform = W_WingsWebPlatform();
+	CHECK_STR(query(d, "[id]:dir(rtl)", NULL, &context), "f h i j");
+	CHECK_STR(query(d, "p:dir(ltr)", NULL, &context), "a b c d g");
+	CHECK_STR(query(d, "input:dir(ltr)", NULL, &context), "k");
+	/* without a platform no character is strong: dir=auto is ltr, dir=rtl still inherited */
+	CHECK_STR(query(d, "[id]:dir(rtl)", NULL, NULL), "f");
+	CHECK_STR(query(d, "p:dir(ltr)", NULL, NULL), "a b c d g h");
 	W_FreeDomNode(d);
 }
 

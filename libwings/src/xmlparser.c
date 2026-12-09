@@ -136,23 +136,11 @@ static void clearBuffer(Buffer *b)
 /* the character at s (valid UTF-8, n > 0) and its length */
 static unsigned decodeUTF8(const char *s, size_t n, size_t *length)
 {
-	const unsigned char *u = (const unsigned char *)s;
+	unsigned c;
+	int taken = SX_Utf8Decode(s, n, &c);
 
-	if (u[0] < 0x80 || n < 2) {
-		*length = 1;
-		return u[0];
-	}
-	if (u[0] < 0xE0) {
-		*length = 2;
-		return ((unsigned)(u[0] & 0x1F) << 6) | (u[1] & 0x3F);
-	}
-	if (u[0] < 0xF0 || n < 4) {
-		*length = 3;
-		return ((unsigned)(u[0] & 0x0F) << 12) | ((unsigned)(u[1] & 0x3F) << 6) | (u[2] & 0x3F);
-	}
-	*length = 4;
-	return ((unsigned)(u[0] & 0x07) << 18) | ((unsigned)(u[1] & 0x3F) << 12) | ((unsigned)(u[2] & 0x3F) << 6)
-	       | (u[3] & 0x3F);
+	*length = taken > 0 ? (size_t)taken : 1;
+	return c;
 }
 
 /* the length of the valid UTF-8 at the start of bytes (all of them when they are) */

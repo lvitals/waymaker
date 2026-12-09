@@ -9,6 +9,7 @@
 #include "csscascadeP.h"
 #include "htmlP.h"
 #include "htmlstyleP.h"
+#include "webplatformP.h"
 
 #include <WINGs/WUtil.h>
 
@@ -46,6 +47,7 @@ static const char *userAgentSheet;
 static const char *userSheet;
 static const char *documentURL;	/* the URL the document is at: NULL none */
 static int htmlStyle;		/* the rendering of HTML too */
+static const W_WebPlatform *platform;	/* what matching asks of the system: NULL, nothing */
 
 /* @import's sheets: "a.css" and "b.css" */
 static char *load(void *data, const char *url, const char *base)
@@ -114,6 +116,7 @@ static Page *open(const char *html)
 	options.load = load;
 	options.environment = environment;
 	options.containerSize = containerSize;
+	options.platform = platform;
 	page->document = W_ParseHTML(html, strlen(html), 1);
 	page->cascade = W_NewCSSCascade(&options);
 	if (userAgentSheet)
@@ -944,6 +947,24 @@ static void testHTMLStyle(void)
 }
 
 /* relative URLs made absolute by the sheet they are in, the document's by its <base href> (Values 4, 4.5.1) */
+/* the platform reaches matching: :dir() by the bidi classes it gives */
+static void testPlatform(void)
+{
+	static const char *html = "<style>p:dir(rtl) { width: 1px }</style>"
+				  "<p id=r dir=auto>\xd7\xa9\xd7\x9c</p><p id=l dir=auto>abc</p>";
+	Page *page;
+
+	platform = W_WingsWebPlatform();
+	page = open(html);
+	platform = NULL;
+	CHECK_VALUE(page, "r", "width", "1px");
+	CHECK_VALUE(page, "l", "width", "auto");
+	closePage(page);
+	page = open(html);
+	CHECK_VALUE(page, "r", "width", "auto");
+	closePage(page);
+}
+
 static void testURLs(void)
 {
 	Page *page;
@@ -1088,6 +1109,7 @@ int main(void)
 	RUN(testHTMLStyle);
 	RUN(testHTMLHints);
 	RUN(testURLs);
+	RUN(testPlatform);
 	RUN(testHostile);
 	return testsDone();
 }

@@ -295,11 +295,15 @@ WEB_CORE_FILES = src/encoding.c src/encodingdata.c src/url.c src/htmltokenizer.c
 	src/htmlparser.c src/htmlstyle.c src/htmlhints.c src/xmlparser.c src/dom.c src/css*.c src/linebreak.c \
 	src/linebreakdata.c src/docraster.c src/docfont.c src/encodingP.h src/htmlP.h src/domP.h src/xmlparserP.h \
 	src/css*P.h src/htmlstyleP.h src/linebreakP.h src/urlP.h src/graphicsP.h src/webplatformP.h
-WEB_CORE_FORBIDDEN = WINGs/WUtil\.h|WINGs/WINGs\.h|WINGs/WSystemFonts\.h|WINGs/WDesktop\.h|WINGs/WDocument\.h|WINGs/WArchive\.h|"WINGsP\.h"|"documentP\.h"|"fontdata\.h"|"bidi\.h"|"archiveP\.h"
+WEB_CORE_FORBIDDEN = WINGs/WUtil\.h|WINGs/WBidi\.h|WINGs/WCompress\.h|WINGs/WXML\.h|WINGs/WCrypto\.h|WINGs/WINGs\.h|WINGs/WSystemFonts\.h|WINGs/WDesktop\.h|WINGs/WDocument\.h|WINGs/WArchive\.h|"WINGsP\.h"|"documentP\.h"|"fontdata\.h"|"bidi\.h"|"archiveP\.h"
+
+WEB_BASE_FILES = src/webbase.c src/webbaseP.h
 
 check-layers:
 	@if grep -n -E '#include *[<"]?($(WEB_CORE_FORBIDDEN))' $(WEB_CORE_FILES); then \
 		echo "the web engine's core includes what only its platform may"; exit 1; fi
+	@if grep -n -E '#include *[<"](WINGs/|wraster)' $(WEB_BASE_FILES); then \
+		echo "the web engine's base includes libwings"; exit 1; fi
 
 # --- examples -----------------------------------------------------------
 

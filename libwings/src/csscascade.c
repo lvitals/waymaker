@@ -3491,6 +3491,7 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 		matchPage(c, &entries, mode->page, mode->pseudos, mode->margin);
 	} else {
 		treeMatchContext(c, element, &context);
+		context.platform = c->options.platform;
 		if (c->options.state) {
 			context.scope = c->options.state->scope;
 			context.target = c->options.state->target;

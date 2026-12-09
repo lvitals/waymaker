@@ -63,6 +63,8 @@ typedef struct {
 	/* @container: the size of a container's content box in px (an element whose container-type is size or
 	 * inline-size), each below 0 while not known; NULL: none known */
 	void (*containerSize)(void *data, const W_DomNode *element, double *width, double *height);
+	/* where the engine runs (webplatformP.h), for what matching asks of it: NULL, nothing */
+	const struct W_WebPlatform *platform;
 	const W_CSSMatchContext *state;
 } W_CSSCascadeOptions;
 
