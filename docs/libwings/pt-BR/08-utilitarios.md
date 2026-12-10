@@ -286,7 +286,7 @@ qualquer programa pode usá-los também.
 
 | Cabeçalho | Dá |
 |---|---|
-| `WCompress.h` | CRC-32, Adler-32, deflate e inflate, streams zlib |
+| `WCompress.h` | CRC-32, Adler-32, deflate e inflate, streams zlib, decodificação Brotli (`WMBrotliDecode`) |
 | `WPath.h` | matrizes, caminhos, achatamento, traços, a cobertura do rasterizador, máscaras de recorte, gradientes |
 | `WFontFile.h` | arquivos de fonte (TrueType, OpenType, CFF, Type 1) do disco ou da memória, glifos por código, nome ou CID, contornos e métricas |
 | `WSystemFonts.h` | as fontes instaladas (`W_FindSystemFont`, `W_FallbackFont`, `W_SystemFamilyForGeneric`): dependem da máquina, por isso o núcleo do motor web pede à sua plataforma (`SXPlatform.h`, `webportwings.c`) e o `make check-layers` garante isso |

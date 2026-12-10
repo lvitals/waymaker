@@ -76,10 +76,11 @@ static unsigned char *colorPNG(int width, int height, int r, int g, int b, size_
 	return png;
 }
 
-/* the fonts the pages bring (@font-face): Waymaker Sans as TrueType and as WOFF; the URLs asked for, in order */
+/* the fonts the pages bring (@font-face): Waymaker Sans as TrueType, WOFF and WOFF 2; the URLs asked for, in order */
 #define SANS_FILE "data/fonts/WaymakerSans-Regular.ttf"
-static unsigned char *sansTTF, *sansWOFF;
-static size_t sansTTFSize, sansWOFFSize;
+#define SANS_WOFF2_FILE "tests/data/woff2/WaymakerSans-Regular.woff2"
+static unsigned char *sansTTF, *sansWOFF, *sansWOFF2;
+static size_t sansTTFSize, sansWOFFSize, sansWOFF2Size;
 static char asked[1024];
 
 static unsigned char *testLoad(void *data, const char *url, size_t *size)
@@ -97,6 +98,8 @@ static unsigned char *testLoad(void *data, const char *url, size_t *size)
 		bytes = sansTTF, *size = sansTTFSize;
 	else if (strcmp(url, "http://t/sans.woff") == 0)
 		bytes = sansWOFF, *size = sansWOFFSize;
+	else if (strcmp(url, "http://t/sans.woff2") == 0)
+		bytes = sansWOFF2, *size = sansWOFF2Size;
 	if (bytes == NULL)
 		return NULL;
 	{
@@ -146,9 +149,16 @@ static unsigned char *testInflate(void *data, const void *bytes, size_t size, si
 	return WMInflate(bytes, size, maxOut, outSize, consumed);
 }
 
+static unsigned char *testBrotli(void *data, const void *bytes, size_t size, size_t maxOut, size_t *outSize)
+{
+	(void)data;
+	return WMBrotliDecode(bytes, size, maxOut, outSize);
+}
+
 static const SXPlatform testPlatform = { .findFont = onlyFont, .genericFamily = onlyFamily, .load = testLoad,
 					    .imageSize = testImageSize, .decodesImageType = testDecodesType,
-					    .openFont = testOpenFont, .closeFont = testCloseFont, .inflate = testInflate };
+					    .openFont = testOpenFont, .closeFont = testCloseFont, .inflate = testInflate,
+					    .brotliDecode = testBrotli };
 
 static const SXPlatform *platform = &testPlatform;	/* the layout's */
 static const char *prefers;	/* prefers-color-scheme: NULL unknown */
@@ -793,34 +803,55 @@ static unsigned char *makeWOFF(const unsigned char *sfnt, size_t size, size_t *o
 	return out;
 }
 
-/* @font-face (Fonts 4, 4): a family of the page's own, TrueType or WOFF, by unicode-range, WOFF 2 passed over */
+/*
+ * @font-face (Fonts 4, 4): a family of the page's own, TrueType, WOFF or
+ * WOFF 2 (its glyf, loca and hmtx rebuilt), by unicode-range; WOFF 2
+ * passed over by a platform that decodes no Brotli
+ */
 static void testFontFace(void)
 {
+	static const char faces[] =
+		"<style>"
+		"@font-face { font-family: Page; src: url(x.woff2) format('woff2'), url(sans.ttf) format('truetype') }"
+		"@font-face { font-family: Packed; src: url(sans.woff) format('woff') }"
+		"@font-face { font-family: Brotli; src: url(sans.woff2) format('woff2') }"
+		"@font-face { font-family: Capitals; src: url(sans.ttf); unicode-range: U+0041-005A }"
+		"@font-face { font-family: Bold; src: url(sans.ttf); font-weight: 700 }"
+		"</style><body style='margin:0; width:4000px'>"
+		"<p id=m>iiii</p><p id=t style='font-family: Page'>iiii</p><p id=w style='font-family: Packed'>iiii</p>"
+		"<p id=z style='font-family: Brotli'>iiii</p>"
+		"<p id=u style='font-family: Capitals'>iiii</p><p id=b style='font-family: Bold'>iiii</p>";
+	SXPlatform noBrotli = testPlatform;
 	Page *page;
 	double mono = advance * 4;
 
 	asked[0] = 0;
-	page = open("<style>"
-		    "@font-face { font-family: Page; src: url(x.woff2) format('woff2'), url(sans.ttf) format('truetype') }"
-		    "@font-face { font-family: Packed; src: url(sans.woff) format('woff') }"
-		    "@font-face { font-family: Capitals; src: url(sans.ttf); unicode-range: U+0041-005A }"
-		    "@font-face { font-family: Bold; src: url(sans.ttf); font-weight: 700 }"
-		    "</style><body style='margin:0; width:4000px'>"
-		    "<p id=m>iiii</p><p id=t style='font-family: Page'>iiii</p><p id=w style='font-family: Packed'>iiii</p>"
-		    "<p id=u style='font-family: Capitals'>iiii</p><p id=b style='font-family: Bold'>iiii</p>");
+	page = open(faces);
 	/* Waymaker Sans' i is narrower than the monospace one */
 	CHECK_NEAR(lineOf(page, "m", 0).width, mono);
 	CHECK(lineOf(page, "t", 0).width < mono * 3 / 4);
-	/* the same font from WOFF */
+	/* the same font from WOFF and from WOFF 2 */
 	CHECK_NEAR(lineOf(page, "w", 0).width, lineOf(page, "t", 0).width);
+	CHECK_NEAR(lineOf(page, "z", 0).width, lineOf(page, "t", 0).width);
 	/* only the capitals are the face's: the small letters the installed font's */
 	CHECK_NEAR(lineOf(page, "u", 0).width, mono);
 	/* the only face of its family, whatever its weight */
 	CHECK_NEAR(lineOf(page, "b", 0).width, lineOf(page, "t", 0).width);
-	/* the WOFF 2 never asked for */
-	CHECK(strstr(asked, "x.woff2") == NULL);
+	/* a WOFF 2 that does not come: the next source */
+	CHECK(strstr(asked, "http://t/x.woff2") != NULL);
 	CHECK(strstr(asked, "http://t/sans.ttf") != NULL);
 	closePage(page);
+
+	/* no Brotli: the WOFF 2 sources never asked for, their family the installed font's */
+	noBrotli.brotliDecode = NULL;
+	platform = &noBrotli;
+	asked[0] = 0;
+	page = open(faces);
+	CHECK(strstr(asked, "woff2") == NULL);
+	CHECK_NEAR(lineOf(page, "z", 0).width, mono);
+	CHECK(lineOf(page, "t", 0).width < mono * 3 / 4);
+	closePage(page);
+	platform = &testPlatform;
 }
 
 /* text-transform (Text 3, 2.1): Unicode's case mappings, full ones too; words capitalized; full-width */
@@ -1934,6 +1965,7 @@ int main(void)
 	sansTTF = readWhole(SANS_FILE, &sansTTFSize);
 	if (sansTTF)
 		sansWOFF = makeWOFF(sansTTF, sansTTFSize, &sansWOFFSize);
+	sansWOFF2 = readWhole(SANS_WOFF2_FILE, &sansWOFF2Size);
 	bluePNG = colorPNG(2, 2, 0, 0, 255, &blueSize);
 	RUN(testPlatformFonts);
 	RUN(testColorScheme);

@@ -17,6 +17,7 @@
 #   make counterstyles COUNTER_STYLES_HTML=.../css-counter-styles-3.html LISTS_HTML=.../css-lists-3.html
 #                                                     regenerate core/csscounterdata.c
 #   make cssdefinitions CSS_JSON=.../css.json          regenerate core/cssdefinitions.c (@webref/css)
+#   make woff2data WOFF2_HTML=.../WOFF2.html             regenerate core/woff2data.c (the WOFF 2.0 Recommendation's tables)
 #   make install PREFIX=/usr/local
 #
 # Sanitizers:  make clean check CFLAGS="-std=c99 -g -O1 -fsanitize=address,undefined" \
@@ -54,7 +55,7 @@ CORE_OBJS = core/encoding.o core/encodingdata.o core/url.o core/htmltokenizer.o 
 	core/htmlparser.o core/htmlstyle.o core/htmlhints.o core/xmlparser.o core/xmlserializer.o core/dom.o \
 	core/csssyntax.o core/cssselector.o core/csscolor.o core/cssdefinitions.o core/cssgrammar.o \
 	core/cssmedia.o core/csscompute.o core/csscascade.o core/csscounter.o core/csscounterdata.o \
-	core/linebreak.o core/linebreakdata.o core/casemap.o core/casemapdata.o core/woff.o core/cssfont.o core/csslayout.o core/cssgenerated.o \
+	core/linebreak.o core/linebreakdata.o core/casemap.o core/casemapdata.o core/woff.o core/woff2.o core/woff2data.o core/cssfont.o core/csslayout.o core/cssgenerated.o \
 	core/cssinline.o core/csspaint.o core/csstable.o core/cssalign.o core/cssflex.o core/cssgrid.o core/cssimage.o core/cssgradient.o core/csspage.o
 # the public API (include/Sextant) on the core
 API_OBJS = api/sextant.o api/sxdom.o api/sxstyle.o api/sxlayout.o
@@ -79,7 +80,7 @@ TEST_OBJS = tests/test_api.o tests/test_raster.o tests/test_webbase.o tests/test
 TEST_HEADERS = tests/test.h tests/json.h tests/jsreader.h tests/testplatform.h
 
 TOOLS = tools/genlinebreak tools/genencodings tools/genentities tools/gencssdefinitions \
-	tools/genuastyle tools/gencounterstyles tools/gencasemap
+	tools/genuastyle tools/gencounterstyles tools/gencasemap tools/genwoff2
 
 all: libsextant.a libsextant.so
 
@@ -189,6 +190,8 @@ tools/gencssdefinitions: tools/gencssdefinitions.c tests/json.h
 	$(CC) $(CFLAGS) -o $@ tools/gencssdefinitions.c
 tools/genuastyle: tools/genuastyle.c
 	$(CC) $(CFLAGS) -o $@ tools/genuastyle.c
+tools/genwoff2: tools/genwoff2.c
+	$(CC) $(CFLAGS) -o $@ tools/genwoff2.c
 
 linebreakdata: tools/genlinebreak
 	tools/genlinebreak $(UCD) > core/linebreakdata.c.new && mv core/linebreakdata.c.new core/linebreakdata.c
@@ -211,6 +214,9 @@ counterstyles: tools/gencounterstyles
 
 cssdefinitions: tools/gencssdefinitions
 	tools/gencssdefinitions $(CSS_JSON) > core/cssdefinitions.c.new && mv core/cssdefinitions.c.new core/cssdefinitions.c
+
+woff2data: tools/genwoff2
+	tools/genwoff2 $(WOFF2_HTML) > core/woff2data.c.new && mv core/woff2data.c.new core/woff2data.c
 
 # --- install -------------------------------------------------------------
 
@@ -244,5 +250,5 @@ clean:
 	rm -f libsextant.a libsextant.so libsextant.so.$(SOVERSION) libsextant.so.$(VERSION) $(OBJS) \
 		$(TESTS) $(TEST_OBJS) $(TOOLS)
 
-.PHONY: all test check check-layers check-version tools linebreakdata casemapdata encodingdata htmlentities htmlstyle counterstyles \
+.PHONY: all test check check-layers check-version tools linebreakdata casemapdata encodingdata htmlentities htmlstyle counterstyles woff2data \
 	cssdefinitions check-exports install install-so uninstall clean

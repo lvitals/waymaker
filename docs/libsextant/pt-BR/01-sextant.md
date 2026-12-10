@@ -112,6 +112,7 @@ são de `malloc`: o Sextant os libera.
 | `SXCascadeAddDocumentStyle(cascade, document, url)` | as do próprio documento: `<style>`, `<link rel=stylesheet>`, atributos `style` |
 | `SXCascadeAddHTMLStyle(cascade, document)` | a folha do agente de usuário para HTML |
 | `SXStyle *SXComputeStyle(cascade, element, parent, pseudo)` | os valores computados de um elemento, ou de um pseudoelemento |
+| `SXStyleCache *SXNewStyleCache()`, `SXFreeStyleCache(cache)` | o que as cascatas de uma página compartilham (`SXCascadeOptions.cache`): as folhas dela analisadas uma vez, não de novo a cada cascata que uma nova largura faz |
 | `char *SXStyleValueText(const SXStyle *, const char *property)` | um valor computado como texto CSS |
 
 ### Layout: `SXLayout.h`
@@ -161,12 +162,13 @@ girado.
 | `imageSize(data, bytes, size, &w, &h, &ratio)` | o tamanho natural de uma imagem |
 | `bidiClass(data, codepoint)` | a classe bidi de um caractere (UAX #9) |
 | `inflate`, `inflatePrefix`, `deflate`, `crc32` | compressão (RFC 1951) e CRC-32, num `SXCompressLevel` |
+| `brotliDecode(data, bytes, size, maxOut, &outSize)` | um stream Brotli (RFC 7932) decodificado: fontes WOFF 2 |
 | `imageFormat(data, bytes, size)` | o formato de uma imagem pelos bytes: "PNG", "JPEG"... |
 | `turnImage(data, bytes, size, quarterTurns, &outSize)` | uma imagem girada no sentido horário e codificada de novo |
 | `decodeImage(data, bytes, size, w, h, maxPixels, &outW, &outH, &scalable)` | os pixels RGBA de uma imagem (uma escalável desenhada em w × h) |
 | `encodeImage(data, rgba, w, h, &outSize)` | pixels RGBA codificados como figura |
 | `decodesImageType(data, mimeType)` | se o `decodeImage` decodifica um tipo MIME: o `<source>` de um `<picture>` de outro tipo é pulado |
-| `openFont(data, bytes, size)`, `closeFont(data, font)` | uma fonte do documento (`@font-face`) a partir dos bytes de um arquivo TrueType ou OpenType (o WOFF o motor desempacota) |
+| `openFont(data, bytes, size)`, `closeFont(data, font)` | uma fonte do documento (`@font-face`) a partir dos bytes de um arquivo TrueType ou OpenType (o WOFF e o WOFF 2 o motor desempacota) |
 
 O próprio Sextant pede as sete primeiras, o `loading`, o `decodeImage`, o `decodesImageType`, o `openFont`, o `closeFont` e o `inflate` (fontes WOFF); o Quill pede as outras também.
 

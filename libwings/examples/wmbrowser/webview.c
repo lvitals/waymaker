@@ -7,7 +7,8 @@
  * pixels: a new width or zoom lays it out again, the cascade made again
  * for the new medium. The cascade (the style sheets read, their rules
  * indexed) is kept from one layout to the next while the medium and the
- * sheets stay: a picture that comes only lays the page out again. What
+ * sheets stay: a picture that comes only lays the page out again; the
+ * sheets themselves are parsed once a page (SXStyleCache). What
  * the canvas is asked to paint is drawn then by Sextant's raster device
  * at the screen's resolution, the layout scaled by the zoom and moved so
  * that the part asked for falls on the pixels made. The links come from
@@ -101,6 +102,7 @@ struct WebView {
 	char *url;		/* the page's own address, NULL when given as text with none */
 	char *base;		/* what its links resolve against */
 	SXCascade *cascade;	/* kept from layout to layout while the media and the style sheets stay */
+	SXStyleCache *styleCache;	/* the page's style sheets parsed once, for all its cascades */
 	double cascadeWidth, cascadeHeight;
 	int stylesStale;	/* a style sheet (or what is not a picture) came, or a new page: the cascade made again */
 	SXLayout *layout;
@@ -146,6 +148,13 @@ static void dropCascade(WebView *wv)
 	wv->cascade = NULL;
 }
 
+/* the page's style sheets parsed: let go with the page, after its cascade */
+static void dropStyleCache(WebView *wv)
+{
+	SXFreeStyleCache(wv->styleCache);
+	wv->styleCache = NULL;
+}
+
 /* milliseconds of a clock that only goes forward */
 static long monotonicMs(void)
 {
@@ -174,6 +183,10 @@ static void relayout(WebView *wv)
 							.color = SCREEN_COLOR_BITS }, .platform = platform };
 		SXLayoutOptions layout = { width, height, wv->base, platform };
 
+		/* the style sheets parsed once a page: a cascade made again reads them from the page's cache */
+		if (wv->styleCache == NULL)
+			wv->styleCache = SXNewStyleCache();
+		options.cache = wv->styleCache;
 		/* the style sheets read and the rules indexed once, while nothing they depend on changes */
 		if (wv->cascade == NULL || wv->stylesStale || width != wv->cascadeWidth || height != wv->cascadeHeight) {
 			dropCascade(wv);
@@ -539,6 +552,7 @@ static void showDocument(WebView *wv, SXNode *document, const char *url)
 {
 	dropLayout(wv);
 	dropCascade(wv);	/* it reads the page that goes */
+	dropStyleCache(wv);
 	dropResources(wv);
 	dropFonts(wv);
 	SXFreeNode(wv->document);
@@ -910,6 +924,7 @@ static void handleEvents(WMEvent *event, void *data)
 		dropResources(wv);
 		dropLayout(wv);
 		dropCascade(wv);
+		dropStyleCache(wv);
 		dropFonts(wv);	/* after the layout and the cascade that set text in them */
 		SXFreeNode(wv->document);
 		wfree(wv->url);

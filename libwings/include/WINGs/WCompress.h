@@ -1,11 +1,12 @@
 /*
- * WCompress.h -- checksums and the deflate compression of libwings
+ * WCompress.h -- checksums and the compression formats of libwings
  *
  * CRC-32 (ISO 3309, as ZIP, PNG and gzip use it), Adler-32 (RFC 1950),
  * raw deflate streams (RFC 1951) and zlib streams (RFC 1950), written and
  * read without zlib: the PNG pictures of libwings, and what a program
  * reads or writes of ZIP archives, the documents built on them and the
- * streams of PDF files.
+ * streams of PDF files. Brotli streams (RFC 7932), read only: WOFF2 fonts
+ * and the "br" content coding of the web.
  *
  * Every buffer returned is malloc'ed and belongs to the caller (free()).
  * A result of zero bytes is still a valid pointer.
@@ -67,6 +68,13 @@ unsigned char *WMInflatePrefix(const void *data, size_t size, size_t count, size
 unsigned char *WMZlibCompress(const void *data, size_t size, WMCompressLevel level, size_t *outSize);
 /* a zlib stream decoded and its Adler-32 checked; maxOut as WMInflate */
 unsigned char *WMZlibDecompress(const void *data, size_t size, size_t maxOut, size_t *outSize);
+
+/*
+ * A Brotli stream (RFC 7932) decoded, *outSize bytes: what WOFF2 fonts
+ * and the "br" content coding hold. maxOut as WMInflate. NULL when the
+ * stream is damaged, ends early or gives more than maxOut.
+ */
+unsigned char *WMBrotliDecode(const void *data, size_t size, size_t maxOut, size_t *outSize);
 
 #if defined(__GNUC__)
 #pragma GCC visibility pop

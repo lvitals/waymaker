@@ -134,7 +134,10 @@ types; the thin layer over the core is `libsextant/api/`.
    a declaration supported when it is valid), and the cascade
    (`libsextant/core/csscascade.c`: Cascade 5 over the user agent, user and author
    style sheets, with `@import` and `<link>` read through the platform
-   (`data:` URLs by the engine) and decoded by the engine, `@media`,
+   (`data:` URLs by the engine) and decoded by the engine (parsed once a
+   page when the caller keeps an `SXStyleCache` for it: a cascade made
+   again for a new width reads the same sheets, rules and declarations
+   from it), `@media`,
    `@supports`, `@layer`, `@namespace`, `@property`, nested rules and the
    style attribute; the URLs in the values (`url()`, `src()`,
    `image-set()` strings) made absolute as a sheet is read, against the
@@ -286,7 +289,9 @@ types; the thin layer over the core is `libsextant/api/`.
    `unicode-range` needs it, from the first `src` entry that gives a
    font (`local()` an installed face; `url()` of TrueType, OpenType or
    WOFF, unpacked by `libsextant/core/woff.c` with the platform's
-   `inflate`; WOFF 2 passed over), opened by the platform's `openFont`,
+   `inflate`; WOFF 2 by `libsextant/core/woff2.c` with its `brotliDecode`,
+   the transformed glyf, loca and hmtx rebuilt, and passed over by a
+   platform without it), opened by the platform's `openFont`,
    a file still coming (`loading`) waited for rather than the next entry
    asked for; the cascade takes `ex`, `cap`, `ch`, `ic`
    and `line-height: normal` from the same fonts.

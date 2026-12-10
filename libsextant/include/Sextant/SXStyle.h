@@ -52,6 +52,20 @@ typedef struct {
 	void *data;			/* given to feature */
 } SXMedia;
 
+/*
+ * The style sheets of a page parsed once, for every cascade made of it (a
+ * new width or zoom, a style sheet that came): the syntax of each sheet
+ * and of its blocks, by their text, and each of their declarations
+ * checked against its property's grammar, its shorthand expanded. What
+ * depends on the medium and the document (@media, @import, the order of
+ * the layers, the base of the URLs, the selectors) each cascade still
+ * works out. A page's: free it after the cascades that were given it.
+ */
+typedef struct SXStyleCache SXStyleCache;
+
+SXStyleCache *SXNewStyleCache(void);
+void SXFreeStyleCache(SXStyleCache *cache);
+
 typedef struct {
 	SXMedia media;
 	/* env(): an environment variable's value as CSS text ("10px"); NULL when it has none. NULL: none has one */
@@ -65,6 +79,8 @@ typedef struct {
 	 * (ex and ch 0.5em, cap and ic 1em, normal 1.2, Values 4, 6.1.1)
 	 */
 	const SXPlatform *platform;
+	/* the page's style sheets parsed once (SXNewStyleCache), for this cascade and the next; NULL: parsed here */
+	SXStyleCache *cache;
 } SXCascadeOptions;
 
 /* a cascade with no style sheet yet; options may be NULL: no medium (only "all" matches), nothing loaded */

@@ -69,3 +69,5 @@ examples/docview/test_*
 !examples/docview/test_*.c
 examples/wmbrowser/test_*
 !examples/wmbrowser/test_*.c
+tools/genwebp
+tools/genbrotli

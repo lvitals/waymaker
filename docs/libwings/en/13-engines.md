@@ -40,7 +40,7 @@ of libwings fills it with libwings' public API:
 | fonts | `W_FindSystemFont`, `W_FallbackFont`, `W_SystemFamilyForGeneric` (`WINGs/WSystemFonts.h`), font files (`WINGs/WFontFile.h`) |
 | system colors | `WMTextColor`, `WMBaseColor`, `WMSelectedColor`, `WMAccentColor`... of the screen |
 | bidi classes | `WINGs/WBidi.h` |
-| inflate, deflate, CRC-32 | `WINGs/WCompress.h` |
+| inflate, deflate, CRC-32, Brotli | `WINGs/WCompress.h` |
 | pictures | wraster: `RGetImageDataFormat`, `RDecodeImageData`, `RRenderSVG`, `RSavePNGToMemory`, `RRotateImage` |
 
 `libwings/examples/docview/platform.c` is a whole one;
@@ -109,7 +109,7 @@ WMAddThumbnailReader(&documents);
   the width the zoom leaves in CSS pixels and painted scaled, as a
   browser's zoom changes the viewport),
   `platform.c` its platform, `fetch.c` what it reads: files and HTTP/1.1
-  (redirections, chunks, gzip and deflate) on the sockets of the C
+  (redirections, chunks, gzip, deflate and br) on the sockets of the C
   library, and HTTPS through OpenSSL (the certificates the system trusts;
   wmbrowser alone links it, `-lssl -lcrypto`). The network is never
   waited for on the window's thread: `loader.c` fetches on threads and

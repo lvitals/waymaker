@@ -123,6 +123,13 @@ typedef struct SXPlatform {
 	/* the first count bytes a deflate stream gives (fewer when shorter), decoding no further; NULL when they cannot
 	 * be decoded */
 	unsigned char *(*inflatePrefix)(void *data, const void *bytes, size_t size, size_t count, size_t *outSize);
+	/*
+	 * A Brotli stream (RFC 7932) decoded, malloc'ed, *outSize bytes;
+	 * maxOut bounds it as inflate's. NULL when it is damaged or too large.
+	 * The web engine's WOFF 2.0 fonts: NULL here, they are passed over
+	 * for the next source of their @font-face.
+	 */
+	unsigned char *(*brotliDecode)(void *data, const void *bytes, size_t size, size_t maxOut, size_t *outSize);
 	/* bytes compressed as raw deflate, malloc'ed, *outSize bytes; NULL when memory runs out */
 	unsigned char *(*deflate)(void *data, const void *bytes, size_t size, SXCompressLevel level, size_t *outSize);
 	/* crc (SX_CRC32_INITIAL for the first piece) continued over size bytes: the CRC-32 of ISO 3309, ZIP's and 7z's */

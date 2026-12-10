@@ -288,6 +288,7 @@ struct SXCascade {
 	int scratchBusy;		/* ... in use (a callback computing another style meanwhile) */
 	char *base;			/* the document's URL, its <base href> applied (W_CSSCascadeAddDocument) */
 	const char *readingBase;	/* what the relative url()s of the declarations being read resolve against */
+	int readingCached;		/* ... and they are of a sheet the style cache keeps: their checks kept there too */
 	int html;			/* the rendering of HTML: its hints and rules in prose (W_CSSCascadeAddHTMLStyle) */
 	int quirks;			/* ... of a document in quirks mode */
 	int order;
@@ -555,31 +556,181 @@ static int relativeURLs(W_CSSValueList *v, const char *base, int absolute)
 	return found;
 }
 
-static void addDeclarationAs(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *decl);
+/* ------------------------------------------------------------------ */
+/* The style cache (SXStyle.h): what reading a page's sheets makes    */
+/* that does not depend on the medium, kept for every cascade of it   */
+/* ------------------------------------------------------------------ */
+
+/* a table of pointers to values, open addressing; the keys are the cache's own syntax, which never moves */
+typedef struct {
+	const void *key;
+	void *value;
+} PointerSlot;
+
+typedef struct {
+	PointerSlot *slots;
+	size_t count, capacity;	/* capacity: a power of two, at most half full */
+} PointerTable;
+
+#define POINTER_TABLE_FIRST 64
+#define POINTER_HASH 0x9E3779B97F4A7C15ull	/* Fibonacci hashing: 2^64 over the golden ratio */
+
+static size_t pointerSlot(const PointerTable *t, const void *key)
+{
+	return (size_t)(((unsigned long long)(uintptr_t)key * POINTER_HASH) >> 32) & (t->capacity - 1);
+}
+
+static void *pointerFind(const PointerTable *t, const void *key)
+{
+	if (t->capacity == 0)
+		return NULL;
+	for (size_t i = pointerSlot(t, key);; i = (i + 1) & (t->capacity - 1)) {
+		if (t->slots[i].key == key)
+			return t->slots[i].value;
+		if (t->slots[i].key == NULL)
+			return NULL;
+	}
+}
+
+static void pointerAdd(PointerTable *t, const void *key, void *value)
+{
+	if ((t->count + 1) * 2 > t->capacity) {
+		PointerTable bigger = { NULL, 0, t->capacity ? t->capacity * 2 : POINTER_TABLE_FIRST };
+
+		bigger.slots = SX_Alloc(sizeof(PointerSlot) * bigger.capacity);
+		for (size_t i = 0; i < t->capacity; i++)
+			if (t->slots[i].key)
+				pointerAdd(&bigger, t->slots[i].key, t->slots[i].value);
+		SX_Free(t->slots);
+		*t = bigger;
+	}
+	for (size_t i = pointerSlot(t, key);; i = (i + 1) & (t->capacity - 1))
+		if (t->slots[i].key == NULL) {
+			t->slots[i].key = key;
+			t->slots[i].value = value;
+			t->count++;
+			return;
+		}
+}
+
+/* a sheet's text, the URL it was read from (its relative URLs resolve against it; NULL none), its syntax */
+typedef struct {
+	char *text, *url;
+	size_t length;
+	W_CSSSource *source;
+	W_CSSItemList items;
+} CachedSheet;
+
+/* a declaration checked: its property, its validity, a shorthand's longhands */
+typedef struct {
+	int property;
+	W_CSSValueValidity validity;
+	W_CSSLonghandValue *longhands;
+	int count, expanded;
+} CheckedDeclaration;
+
+struct SXStyleCache {
+	CachedSheet **sheets;		/* each its own: a sheet read inside another (@import) moves none */
+	int sheetCount;
+	PointerTable blocks;		/* a block of the cached syntax (its W_CSSValueList) to its items (W_CSSItemList) */
+	PointerTable declarations;	/* a declaration of the cached syntax to its CheckedDeclaration */
+};
+
+W_CSSStyleCache *W_NewCSSStyleCache(void)
+{
+	return SX_Alloc(sizeof(W_CSSStyleCache));
+}
+
+void W_FreeCSSStyleCache(W_CSSStyleCache *cache)
+{
+	if (cache == NULL)
+		return;
+	for (size_t i = 0; i < cache->blocks.capacity; i++)
+		if (cache->blocks.slots[i].key) {
+			W_FreeCSSItems(cache->blocks.slots[i].value);
+			SX_Free(cache->blocks.slots[i].value);
+		}
+	for (size_t i = 0; i < cache->declarations.capacity; i++)
+		if (cache->declarations.slots[i].key) {
+			CheckedDeclaration *k = cache->declarations.slots[i].value;
+
+			if (k->expanded)
+				W_FreeCSSLonghandValues(k->longhands, k->count);
+			SX_Free(k);
+		}
+	for (int i = 0; i < cache->sheetCount; i++) {
+		W_FreeCSSItems(&cache->sheets[i]->items);
+		W_FreeCSSSource(cache->sheets[i]->source);
+		SX_Free(cache->sheets[i]->text);
+		SX_Free(cache->sheets[i]->url);
+		SX_Free(cache->sheets[i]);
+	}
+	SX_Free(cache->blocks.slots);
+	SX_Free(cache->declarations.slots);
+	SX_Free(cache->sheets);
+	SX_Free(cache);
+}
+
+/* the cached syntax of a sheet's text from a URL, parsed the first time it is read */
+static CachedSheet *cachedSheet(W_CSSStyleCache *cache, const char *text, const char *url)
+{
+	size_t length = strlen(text);
+	CachedSheet *s;
+
+	for (int i = 0; i < cache->sheetCount; i++)
+		if (cache->sheets[i]->length == length && memcmp(cache->sheets[i]->text, text, length) == 0
+		    && (cache->sheets[i]->url ? url && strcmp(cache->sheets[i]->url, url) == 0 : url == NULL))
+			return cache->sheets[i];
+	cache->sheets = SX_Realloc(cache->sheets, sizeof(CachedSheet *) * (size_t)(cache->sheetCount + 1));
+	s = cache->sheets[cache->sheetCount++] = SX_Alloc(sizeof(CachedSheet));
+	s->text = SX_Strndup(text, length);
+	s->url = url ? SX_Strdup(url) : NULL;
+	s->length = length;
+	s->source = W_NewCSSSource(s->text, length);
+	W_ParseCSSStylesheet(s->source, &s->items);
+	return s;
+}
+
+static void addDeclarationAs(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *decl, const W_CSSDeclaration *key);
 
 /*
  * A declaration of a rule, as the longhands it sets; dropped when it is
  * not valid. Its relative URLs resolved against the URL of what it is
- * read from (c->readingBase).
+ * read from (c->readingBase). Of a sheet the style cache keeps, its
+ * check is kept there under the declaration itself (c->readingCached).
  */
 static void addDeclaration(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *decl)
 {
 	W_CSSDeclaration copy;
+	const W_CSSDeclaration *key = c->readingCached ? decl : NULL;
 
 	if (c->readingBase == NULL || !relativeURLs((W_CSSValueList *)&decl->value, NULL, 0)) {
-		addDeclarationAs(c, r, decl);
+		addDeclarationAs(c, r, decl, key);
 		return;
 	}
 	copy = *decl;
 	memset(&copy.value, 0, sizeof(copy.value));
 	copyList(&copy.value, &decl->value);
 	relativeURLs(&copy.value, c->readingBase, 1);
-	addDeclarationAs(c, r, &copy);
+	addDeclarationAs(c, r, &copy, key);
 	W_FreeCSSValues(&copy.value);
 }
 
-static void addDeclarationAs(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *decl)
+/* what a declaration of a property is: its property, its validity, a shorthand's longhands when it is valid */
+static void checkDeclaration(const W_CSSDeclaration *decl, CheckedDeclaration *k)
 {
+	memset(k, 0, sizeof(*k));
+	k->property = W_CSSPropertyIndex(decl->name);
+	k->validity = k->property < 0 ? W_CSSValueInvalid : W_CSSPropertyValueValidity(decl->name, &decl->value);
+	/* valid or a CSS-wide keyword (expanded to each longhand); a pending one is expanded once substituted */
+	if (k->validity != W_CSSValueInvalid && k->validity != W_CSSValuePending && W_CSSIsShorthand(k->property)
+	    && !sameName(W_CSS_STRING(W_CSSProperties[k->property].name), "all"))
+		k->expanded = W_CSSExpandShorthand(k->property, &decl->value, &k->longhands, &k->count);
+}
+
+static void addDeclarationAs(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *decl, const W_CSSDeclaration *key)
+{
+	CheckedDeclaration local, *k;
 	W_CSSValueValidity validity;
 	int property;
 
@@ -593,8 +744,8 @@ static void addDeclarationAs(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *d
 		d = newDeclaration(c, r);
 		d->property = -1;
 		d->custom = SX_Strdup(decl->name);
-		for (char *k = d->custom; *k; k++)
-			*k = (char)lowerASCII((unsigned char)*k);
+		for (char *ch = d->custom; *ch; ch++)
+			*ch = (char)lowerASCII((unsigned char)*ch);
 		copyList(&d->value, &decl->value);
 		d->important = decl->important;
 		return;
@@ -609,12 +760,18 @@ static void addDeclarationAs(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *d
 		d->important = decl->important;
 		return;
 	}
-	property = W_CSSPropertyIndex(decl->name);
-	if (property < 0)
-		return;
-	validity = W_CSSPropertyValueValidity(decl->name, &decl->value);
-	if (validity == W_CSSValueInvalid)
-		return;
+	/* checked: once for a declaration of a cached sheet, its check kept */
+	k = key ? pointerFind(&c->options.cache->declarations, key) : NULL;
+	if (k == NULL) {
+		k = key ? SX_Alloc(sizeof(CheckedDeclaration)) : &local;
+		checkDeclaration(decl, k);
+		if (key)
+			pointerAdd(&c->options.cache->declarations, key, k);
+	}
+	property = k->property;
+	validity = k->validity;
+	if (property < 0 || validity == W_CSSValueInvalid)
+		goto done;
 	if (sameName(W_CSS_STRING(W_CSSProperties[property].name), "all")) {
 		/* a CSS-wide keyword, or pending */
 		for (int p = 0; p < W_CSSPropertyCount; p++) {
@@ -629,7 +786,7 @@ static void addDeclarationAs(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *d
 			d->shorthand = d->pending ? property : -1;
 			d->important = decl->important;
 		}
-		return;
+		goto done;
 	}
 	if (!W_CSSIsShorthand(property)) {
 		Declaration *d = newDeclaration(c, r);
@@ -638,7 +795,7 @@ static void addDeclarationAs(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *d
 		copyList(&d->value, &decl->value);
 		d->pending = validity == W_CSSValuePending;
 		d->important = decl->important;
-		return;
+		goto done;
 	}
 	if (validity == W_CSSValuePending) {
 		int leaves[256], n = W_CSSLonghands(property, leaves, (int)COUNT(leaves));
@@ -652,22 +809,18 @@ static void addDeclarationAs(W_CSSCascade *c, Rule *r, const W_CSSDeclaration *d
 			d->pending = 1;
 			d->important = decl->important;
 		}
-	} else {
-		W_CSSLonghandValue *longhands;
-		int n;
-
-		if (!W_CSSExpandShorthand(property, &decl->value, &longhands, &n))
-			return;
-		for (int i = 0; i < n; i++) {
+	} else if (k->expanded) {
+		for (int i = 0; i < k->count; i++) {
 			Declaration *d = newDeclaration(c, r);
 
-			d->property = longhands[i].property;
-			d->value = longhands[i].value;
+			d->property = k->longhands[i].property;
+			copyList(&d->value, &k->longhands[i].value);
 			d->important = decl->important;
-			memset(&longhands[i].value, 0, sizeof(W_CSSValueList));
 		}
-		W_FreeCSSLonghandValues(longhands, n);
 	}
+done:
+	if (k == &local && local.expanded)
+		W_FreeCSSLonghandValues(local.longhands, local.count);
 }
 
 /* ------------------------------------------------------------------ */
@@ -762,7 +915,34 @@ typedef struct {
 	W_CSSNamespacePrefix *prefixes;
 	int prefixCount;
 	int depth;		/* of @import */
+	int cached;		/* its syntax is the style cache's: its blocks taken from there, nothing of it freed */
 } Sheet;
+
+/* the items of a rule's block: the style cache's for a cached sheet (parsed the first time), else parsed into
+ * parsed (then given back with blockDone) */
+static const W_CSSItemList *blockContents(const Sheet *s, const W_CSSValueList *block, W_CSSItemList *parsed)
+{
+	W_CSSItemList *items;
+
+	if (!s->cached) {
+		W_ParseCSSBlockContents(s->source, block, parsed);
+		return parsed;
+	}
+	items = pointerFind(&s->c->options.cache->blocks, block);
+	if (items == NULL) {
+		items = SX_Alloc(sizeof(W_CSSItemList));
+		W_ParseCSSBlockContents(s->source, block, items);
+		pointerAdd(&s->c->options.cache->blocks, block, items);
+	}
+	return items;
+}
+
+static void blockDone(const Sheet *s, W_CSSItemList *parsed)
+{
+	if (!s->cached)
+		W_FreeCSSItems(parsed);
+}
+
 
 /* where a rule is: what the rules around it make of it */
 typedef struct {
@@ -791,9 +971,9 @@ static void readBlock(Sheet *s, const W_CSSRule *rule, const Context *x, int dep
 
 	if (depth > MAX_RULE_DEPTH)
 		return;
-	W_ParseCSSBlockContents(s->source, &rule->block, &items);
+	items = *blockContents(s, &rule->block, &items);
 	readItems(s, items.items, items.count, x, depth + 1);
-	W_FreeCSSItems(&items);
+	blockDone(s, &items);
 }
 
 /* @namespace prefix? <string> | <url> */
@@ -921,7 +1101,7 @@ static void readProperty(Sheet *s, const W_CSSRule *rule)
 	if (name == NULL || name->type != W_CSSIdent || strncmp(name->text, "--", 2) != 0)
 		return;
 	memset(&r, 0, sizeof(r));
-	W_ParseCSSBlockContents(s->source, &rule->block, &items);
+	items = *blockContents(s, &rule->block, &items);
 	for (int i = 0; i < items.count; i++) {
 		const W_CSSDeclaration *d = &items.items[i].declaration;
 		const W_CSSValue *v;
@@ -943,7 +1123,7 @@ static void readProperty(Sheet *s, const W_CSSRule *rule)
 			r.hasInitial = 1;
 		}
 	}
-	W_FreeCSSItems(&items);
+	blockDone(s, &items);
 	/* syntax and inherits are required; initial-value too unless the syntax is "*", and it must match it */
 	if (!haveSyntax || !haveInherits
 	    || (strcmp(r.syntax, "*") != 0
@@ -1166,11 +1346,11 @@ static void readMargin(Sheet *s, const W_CSSRule *rule, const char *margin, cons
 	W_CSSItemList items = { 0 };
 	Rule *r = newPageRule(s->c, x->page, margin, s->origin, x->layer);
 
-	W_ParseCSSBlockContents(s->source, &rule->block, &items);
+	items = *blockContents(s, &rule->block, &items);
 	for (int i = 0; i < items.count; i++)
 		if (items.items[i].type == W_CSSItemDeclaration)
 			addDeclaration(s->c, r, &items.items[i].declaration);
-	W_FreeCSSItems(&items);
+	blockDone(s, &items);
 }
 
 /* the name a prelude gives (an ident or a string), NULL when it is not one name */
@@ -1316,7 +1496,7 @@ static void readKeyframes(Sheet *s, const W_CSSRule *rule, int layer)
 		return;
 	}
 	b = newBlock(s, "keyframes", name, layer);
-	W_ParseCSSBlockContents(s->source, &rule->block, &items);
+	items = *blockContents(s, &rule->block, &items);
 	for (int i = 0; i < items.count; i++) {
 		W_CSSKeyframe k;
 		W_CSSItemList declarations = { 0 };
@@ -1328,15 +1508,15 @@ static void readKeyframes(Sheet *s, const W_CSSRule *rule, int layer)
 			W_FreeCSSKeyframe(&k);
 			continue;
 		}
-		W_ParseCSSBlockContents(s->source, &items.items[i].rule.block, &declarations);
+		declarations = *blockContents(s, &items.items[i].rule.block, &declarations);
 		for (int j = 0; j < declarations.count; j++)
 			if (declarations.items[j].type == W_CSSItemDeclaration)
 				addKeyframeDeclaration(&k, &declarations.items[j].declaration);
-		W_FreeCSSItems(&declarations);
+		blockDone(s, &declarations);
 		b->keyframes = SX_Realloc(b->keyframes, sizeof(W_CSSKeyframe) * (size_t)(b->keyframeCount + 1));
 		b->keyframes[b->keyframeCount++] = k;
 	}
-	W_FreeCSSItems(&items);
+	blockDone(s, &items);
 }
 
 /* an at-rule of descriptors (@font-face, @counter-style, @font-palette-values, @position-try, @view-transition...):
@@ -1352,7 +1532,7 @@ static void readDescriptors(Sheet *s, const W_CSSRule *rule, int layer)
 		*k = (char)lowerASCII((unsigned char)*k);
 	b = newBlock(s, lower, preludeName(&rule->prelude), layer);
 	SX_Free(lower);
-	W_ParseCSSBlockContents(s->source, &rule->block, &items);
+	items = *blockContents(s, &rule->block, &items);
 	for (int i = 0; i < items.count; i++) {
 		const W_CSSDeclaration *d = &items.items[i].declaration;
 		int valid;
@@ -1377,7 +1557,7 @@ static void readDescriptors(Sheet *s, const W_CSSRule *rule, int layer)
 	if (s->c->readingBase)
 		for (int k = 0; k < b->count; k++)
 			relativeURLs(&b->descriptors[k].value, s->c->readingBase, 1);
-	W_FreeCSSItems(&items);
+	blockDone(s, &items);
 }
 
 static void readItems(Sheet *s, const W_CSSItem *items, int count, const Context *x, int depth)
@@ -1485,11 +1665,14 @@ static void readItems(Sheet *s, const W_CSSItem *items, int count, const Context
 static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, const char *url,
 		      const W_DomNode *owner, int layer, int depth)
 {
-	W_CSSSource *source = W_NewCSSSource(text, strlen(text));
+	/* its syntax: the style cache's when there is one (parsed the first time this text is read), else parsed here */
+	CachedSheet *cached = c->options.cache ? cachedSheet(c->options.cache, text, url) : NULL;
+	W_CSSSource *source = cached ? cached->source : W_NewCSSSource(text, strlen(text));
 	W_CSSItemList items = { 0 };
 	Context x;
 	Sheet s;
 	const char *savedBase;
+	int savedCached = c->readingCached;
 
 	memset(&s, 0, sizeof(s));
 	memset(&x, 0, sizeof(x));
@@ -1500,9 +1683,14 @@ static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, con
 	savedBase = c->readingBase;
 	c->readingBase = url;
 	s.owner = owner;
+	s.cached = cached != NULL;
+	c->readingCached = s.cached;
 	s.depth = depth;
 	x.layer = layer;
-	W_ParseCSSStylesheet(source, &items);
+	if (cached)
+		items = cached->items;
+	else
+		W_ParseCSSStylesheet(source, &items);
 	/* @import and @namespace count only before the other rules (@charset and @layer statements aside) */
 	{
 		int i = 0;
@@ -1536,8 +1724,10 @@ static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, con
 			readItems(&s, item, 1, &x, 0);
 		}
 	}
-	W_FreeCSSItems(&items);
-	W_FreeCSSSource(source);
+	if (!cached) {
+		W_FreeCSSItems(&items);
+		W_FreeCSSSource(source);
+	}
 	SX_Free(s.defaultNamespace);
 	for (int i = 0; i < s.prefixCount; i++) {
 		SX_Free((char *)s.prefixes[i].prefix);
@@ -1545,6 +1735,7 @@ static void readSheet(W_CSSCascade *c, W_CSSOrigin origin, const char *text, con
 	}
 	SX_Free(s.prefixes);
 	c->readingBase = savedBase;
+	c->readingCached = savedCached;
 }
 
 void W_CSSCascadeAddText(W_CSSCascade *c, W_CSSOrigin origin, const char *text, const char *url)

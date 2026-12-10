@@ -9,6 +9,16 @@
 
 #include <string.h>
 
+SXStyleCache *SXNewStyleCache(void)
+{
+	return W_NewCSSStyleCache();
+}
+
+void SXFreeStyleCache(SXStyleCache *cache)
+{
+	W_FreeCSSStyleCache(cache);
+}
+
 SXCascade *SXNewCascade(const SXCascadeOptions *options)
 {
 	W_CSSCascadeOptions o;
@@ -31,6 +41,7 @@ SXCascade *SXNewCascade(const SXCascadeOptions *options)
 		o.environment = options->environment;
 		o.data = options->data;
 		o.platform = options->platform;
+		o.cache = options->cache;
 	}
 	return W_NewCSSCascade(&o);
 }

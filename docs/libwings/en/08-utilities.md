@@ -285,7 +285,7 @@ program may use them too.
 
 | Header | Gives |
 |---|---|
-| `WCompress.h` | CRC-32, Adler-32, deflate and inflate, zlib streams |
+| `WCompress.h` | CRC-32, Adler-32, deflate and inflate, zlib streams, Brotli decoding (`WMBrotliDecode`) |
 | `WPath.h` | matrices, paths, flattening, strokes, the rasterizer's coverage, clip masks, gradients |
 | `WFontFile.h` | font files (TrueType, OpenType, CFF, Type 1) from disk or memory, glyphs by code, name or CID, outlines and metrics |
 | `WSystemFonts.h` | the installed fonts (`W_FindSystemFont`, `W_FallbackFont`, `W_SystemFamilyForGeneric`): what depends on the machine, so the web engine's core asks its platform instead (`SXPlatform.h`, `webportwings.c`) and `make check-layers` keeps it so |

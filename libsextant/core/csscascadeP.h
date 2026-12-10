@@ -68,7 +68,14 @@ typedef struct {
 	/* what only the running page knows (hover, focus, states): its fields are copied into each matching's;
 	 * NULL: none */
 	const W_CSSMatchContext *state;
+	/* the page's style sheets parsed once, kept from cascade to cascade (SXStyle.h); NULL: none */
+	struct SXStyleCache *cache;
 } W_CSSCascadeOptions;
+
+typedef struct SXStyleCache W_CSSStyleCache;
+
+W_CSSStyleCache *W_NewCSSStyleCache(void);
+void W_FreeCSSStyleCache(W_CSSStyleCache *cache);
 
 typedef struct SXCascade W_CSSCascade;
 

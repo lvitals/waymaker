@@ -122,6 +122,15 @@ static void answer(int fd, const char *path)
 		say(fd, head);
 		writeAll(fd, body, size);
 		free(body);
+	} else if (strcmp(path, "/br") == 0) {
+		/* RFC 7932, 11.1: the trivial compressor's stream of "brotli body" (r = 10): one stored meta-block */
+		static const unsigned char body[] = { 12, 10 << 3, 0, 8, 'b', 'r', 'o', 't', 'l', 'i', ' ', 'b', 'o', 'd', 'y', 3 };
+		char head[128];
+
+		snprintf(head, sizeof(head), "HTTP/1.1 200 OK\r\nContent-Encoding: br\r\nContent-Length: %zu\r\n\r\n",
+			 sizeof(body));
+		say(fd, head);
+		writeAll(fd, body, sizeof(body));
 	} else if (strcmp(path, "/moved") == 0) {
 		say(fd, "HTTP/1.1 301 Moved\r\nLocation: dir/../plain\r\nContent-Length: 0\r\n\r\n");
 	} else if (strcmp(path, "/loop") == 0) {
@@ -362,6 +371,9 @@ static void testCodings(void)
 	wfree(text);
 	text = fetch("/deflate", NULL, NULL);
 	CHECK_STR(text, "zlib body");
+	wfree(text);
+	text = fetch("/br", NULL, NULL);
+	CHECK_STR(text, "brotli body");
 	wfree(text);
 }
 

@@ -139,7 +139,7 @@ char *RGetImageFileFormat(const char *file);	/* static string or NULL */
 char *RGetImageDataFormat(const void *data, size_t size);
 /* the size in pixels of an image in memory, from its header when it has one (PNG, JPEG); 0 when unknown */
 int RGetImageDataSize(const void *data, size_t size, int *width, int *height);
-/* an image in memory decoded: PNG, JPEG and SVG; NULL and RErrorCode (RERR_BADFORMAT for another format) */
+/* an image in memory decoded: PNG, JPEG, WebP and SVG; NULL and RErrorCode (RERR_BADFORMAT for another format) */
 RImage *RDecodeImageData(const void *data, size_t size);
 /* the formats RDecodeImageData decodes, by RGetImageDataFormat's names; NULL terminated, static */
 char **RSupportedDataFormats(void);

@@ -11,6 +11,8 @@
 #   make fonts NOTODIR=... ADWAITADIR=... CJKDIR=...  regenerate data/fonts (Waymaker Sans, Mono, Sans CJK, Sans Hebrew)
 #   make rgbtable RGB_H=.../WINGs/rgb.h               regenerate src/rgbtable.c
 #   make bidiclass BIDI_CLASSES=.../DerivedBidiClass.txt   regenerate src/bidiclass.c (Unicode's extracted UCD)
+#   make webpdata RFC6386=.../rfc6386.txt RFC9649=.../rfc9649.txt   regenerate src/webpdata.c (the WebP decoders' tables)
+#   make brotlidata RFC7932=.../rfc7932.txt   regenerate src/brotlidata.c (the Brotli decoder's tables)
 #   make pot             po/libwings.pot from the texts marked _() and N_()
 #   make install PREFIX=/usr/local
 #
@@ -49,7 +51,8 @@ LANGUAGES = de es fr he ja pt_BR
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 
 RASTER_OBJS = src/flate.o src/crypto.o src/raster.o src/gradient.o src/transform.o src/rcolor.o \
-	src/png.o src/jpeg.o src/jpegsave.o src/jxl.o src/convert.o src/xml.o src/path.o src/svg.o src/load.o src/rgbtable.o
+	src/png.o src/jpeg.o src/jpegsave.o src/webp.o src/webpdata.o src/prefix.o src/brotli.o src/brotlidata.o \
+	src/jxl.o src/convert.o src/xml.o src/path.o src/svg.o src/load.o src/rgbtable.o
 
 CORE_OBJS = src/fontdata.o src/effects.o src/docktile.o src/fontraster.o src/otfont.o src/type1.o src/fontnames.o src/fontdb.o src/bidi.o src/bidiclass.o src/desktop.o src/userdirs.o src/defaultterminal.o src/iconwatch.o src/mime.o src/desktopsessions.o src/desktopcolors.o src/xdgmenu.o src/sessionpower.o src/dbus.o src/vkeyboard.o src/wkeyboardview.o src/accessibility.o src/accounts.o src/accountchange.o src/icontheme.o src/sysimages.o src/vectoricons.o src/scalableicons.o src/wcolor.o src/wfont.o \
 	src/wpixmap.o src/painter.o src/view.o src/event.o src/touch.o src/screen.o \
@@ -301,7 +304,7 @@ gallery: examples/gallery
 
 # --- tools ---------------------------------------------------------------
 
-tools: tools/genfont tools/genrgb tools/genbidi tools/genkeysyms tools/mkfonts tools/po2c
+tools: tools/genfont tools/genrgb tools/genbidi tools/genkeysyms tools/genwebp tools/genbrotli tools/mkfonts tools/po2c
 
 tools/genfont: tools/genfont.c
 	$(CC) $(CFLAGS) -o $@ tools/genfont.c -lm
@@ -309,6 +312,10 @@ tools/genrgb: tools/genrgb.c
 	$(CC) $(CFLAGS) -o $@ tools/genrgb.c
 tools/genbidi: tools/genbidi.c
 	$(CC) $(CFLAGS) -o $@ tools/genbidi.c
+tools/genwebp: tools/genwebp.c
+	$(CC) $(CFLAGS) -o $@ tools/genwebp.c
+tools/genbrotli: tools/genbrotli.c
+	$(CC) $(CFLAGS) -o $@ tools/genbrotli.c
 
 tools/genkeysyms: tools/genkeysyms.c
 	$(CC) $(CFLAGS) -o $@ tools/genkeysyms.c
@@ -340,6 +347,14 @@ fonts: tools/mkfonts
 
 bidiclass: tools/genbidi
 	tools/genbidi $(BIDI_CLASSES) > src/bidiclass.c.new && mv src/bidiclass.c.new src/bidiclass.c
+
+# the tables of the WebP decoders (src/webpdata.c) from the texts of RFC 6386 and RFC 9649 (www.rfc-editor.org)
+webpdata: tools/genwebp
+	tools/genwebp $(RFC6386) $(RFC9649) > src/webpdata.c.new && mv src/webpdata.c.new src/webpdata.c
+
+# the tables of the Brotli decoder (src/brotlidata.c) from the text of RFC 7932 (www.rfc-editor.org)
+brotlidata: tools/genbrotli
+	tools/genbrotli $(RFC7932) > src/brotlidata.c.new && mv src/brotlidata.c.new src/brotlidata.c
 
 rgbtable: tools/genrgb
 	tools/genrgb $(RGB_H) > src/rgbtable.c.new && mv src/rgbtable.c.new src/rgbtable.c
@@ -419,7 +434,7 @@ clean:
 		examples/docview/*.o examples/wmbrowser/*.o
 	rm -rf tests/accounts.tmp tests/sessions.tmp
 
-.PHONY: all test check check-layers check-exports keysyms tools fontdata rgbtable bidiclass fonts pot install install-so uninstall clean examples check-examples FORCE
+.PHONY: all test check check-layers check-exports keysyms tools fontdata rgbtable bidiclass webpdata brotlidata fonts pot install install-so uninstall clean examples check-examples FORCE
 
 # --- docview and wmbrowser ----------------------------------------------
 

@@ -24,6 +24,8 @@ RImage *R_LoadPNG(const char *file);
 int R_SavePNG(RImage *image, const char *file);
 
 /* jpeg.c */
+/* a whole file, malloc'ed, *size bytes; NULL and RErrorCode (RERR_OPEN, RERR_READ) when it cannot be read */
+unsigned char *R_ReadFile(const char *file, size_t *size);
 RImage *R_LoadJPEG(const char *file, int maxW, int maxH);
 RImage *R_DecodeJPEG(const unsigned char *data, size_t size, int maxW, int maxH);
 

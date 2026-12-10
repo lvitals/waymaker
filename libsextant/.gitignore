@@ -28,3 +28,4 @@ tools/gencssdefinitions
 tools/genuastyle
 tools/gencounterstyles
 tools/gencasemap
+tools/genwoff2

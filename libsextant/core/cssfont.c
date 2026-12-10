@@ -19,7 +19,8 @@
  * the first time a character in its unicode-range needs it, from the
  * first entry of its src that gives a font: local() an installed face,
  * url() of a format the engine reads (TrueType, OpenType; WOFF unpacked
- * by woff.c; WOFF 2 passed over), opened by the platform (openFont). A
+ * by woff.c; WOFF 2 by woff2.c when the platform decodes Brotli), opened
+ * by the platform (openFont). A
  * face whose file has not come (a platform that loads in the background)
  * is skipped by this layout: the next one asks again.
  *
@@ -382,11 +383,13 @@ static int faceHas(const WebFace *w, unsigned cp)
 	return 0;
 }
 
-/* a format() the engine reads: TrueType, OpenType or WOFF (Fonts 4, 4.3.1); none named: try the file */
-static int readableFormat(const W_CSSValue *format)
+/* a format() the engine reads: TrueType, OpenType, WOFF, and WOFF 2 when the platform decodes Brotli (Fonts 4, 4.3.1);
+ * none named: try the file */
+static int readableFormat(const SXPlatform *platform, const W_CSSValue *format)
 {
 	static const char *const readable[] = { "truetype", "opentype", "woff", "truetype-variations",
 		"opentype-variations", "woff-variations" };
+	static const char *const brotli[] = { "woff2", "woff2-variations" };
 
 	for (int i = 0; i < format->values.count; i++) {
 		const W_CSSValue *x = &format->values.items[i];
@@ -396,11 +399,14 @@ static int readableFormat(const W_CSSValue *format)
 		for (size_t k = 0; k < sizeof(readable) / sizeof(readable[0]); k++)
 			if (strcasecmp(x->text, readable[k]) == 0)
 				return 1;
+		for (size_t k = 0; platform->brotliDecode && k < sizeof(brotli) / sizeof(brotli[0]); k++)
+			if (strcasecmp(x->text, brotli[k]) == 0)
+				return 1;
 	}
 	return 0;
 }
 
-/* the font of a font file's bytes (the engine's to free): sfnt as it is, WOFF unpacked; NULL when not one */
+/* the font of a font file's bytes (the engine's to free): sfnt as it is, WOFF and WOFF 2 unpacked; NULL when not one */
 static SXFont *openFontBytes(W_CSSFonts *f, unsigned char *bytes, size_t size)
 {
 	SXFont *font = NULL;
@@ -412,6 +418,15 @@ static SXFont *openFontBytes(W_CSSFonts *f, unsigned char *bytes, size_t size)
 	case W_FontWOFF: {
 		size_t length = 0;
 		unsigned char *sfnt = W_UnpackWOFF(f->platform, bytes, size, &length);
+
+		if (sfnt)
+			font = f->platform->openFont(f->platform->data, sfnt, length);
+		SX_Free(sfnt);
+		break;
+	}
+	case W_FontWOFF2: {
+		size_t length = 0;
+		unsigned char *sfnt = W_UnpackWOFF2(f->platform, bytes, size, &length);
 
 		if (sfnt)
 			font = f->platform->openFont(f->platform->data, sfnt, length);
@@ -468,7 +483,7 @@ static SXFont *loadFace(W_CSSFonts *f, WebFace *w)
 				w->local = 1;
 			continue;
 		}
-		if ((format && !readableFormat(format)) || f->platform->openFont == NULL)
+		if ((format && !readableFormat(f->platform, format)) || f->platform->openFont == NULL)
 			continue;
 		for (int k = 0; url == NULL && k < where->values.count; k++)
 			if (where->values.items[k].type == W_CSSString)

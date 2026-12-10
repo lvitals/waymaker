@@ -242,6 +242,13 @@ static unsigned char *inflate(void *data, const void *bytes, size_t size, size_t
 	return WMInflate(bytes, size, maxOut, outSize, consumed);
 }
 
+/* the Brotli stream of a WOFF 2.0 font */
+static unsigned char *brotliDecode(void *data, const void *bytes, size_t size, size_t maxOut, size_t *outSize)
+{
+	(void)data;
+	return WMBrotliDecode(bytes, size, maxOut, outSize);
+}
+
 static unsigned char *inflatePrefix(void *data, const void *bytes, size_t size, size_t count, size_t *outSize)
 {
 	(void)data;
@@ -358,6 +365,7 @@ const SXPlatform *WingsPlatform(WMScreen *scr)
 		.bidiClass = bidiClass,
 		.imageSize = imageSize,
 		.inflate = inflate,
+		.brotliDecode = brotliDecode,
 		.inflatePrefix = inflatePrefix,
 		.deflate = deflate,
 		.crc32 = crc32,

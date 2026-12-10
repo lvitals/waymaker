@@ -7,8 +7,9 @@
  * a while (CONNECT_SECONDS, READ_SECONDS); a body is at most MAX_BODY
  * bytes. The body comes framed by Content-Length, by chunks or by the
  * end of the connection (RFC 9112, 6.3), and coded by Content-Encoding:
- * gzip (RFC 1952) or deflate (RFC 1950; raw deflate too, as some servers
- * send it), decoded with libwings' inflate (WINGs/WCompress.h).
+ * gzip (RFC 1952), deflate (RFC 1950; raw deflate too, as some servers
+ * send it) or br (RFC 7932), decoded with libwings' inflate and Brotli
+ * decoder (WINGs/WCompress.h).
  * Redirections (301, 302, 303, 307, 308) are followed, at most
  * MAX_REDIRECTS, their Location resolved by Sextant (SXResolveURL).
  *
@@ -705,6 +706,8 @@ static unsigned char *decode(const char *encoding, const unsigned char *data, si
 		out = WMZlibDecompress(data, size, MAX_BODY, outSize);
 		return out ? out : WMInflate(data, size, MAX_BODY, outSize, NULL);
 	}
+	if (strcmp(encoding, "br") == 0)
+		return WMBrotliDecode(data, size, MAX_BODY, outSize);
 	return NULL;
 }
 
@@ -754,7 +757,7 @@ static unsigned char *get(const char *url, Head *head, size_t *size, const char 
 	}
 	server = wstrprintf("%s://%s:%s", a.secure ? "https" : "http", a.host, a.port);
 	request = wstrprintf("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: " USER_AGENT "\r\n"
-			     "Accept: text/html,application/xhtml+xml,*/*\r\nAccept-Encoding: gzip, deflate\r\n\r\n",
+			     "Accept: text/html,application/xhtml+xml,*/*\r\nAccept-Encoding: gzip, deflate, br\r\n\r\n",
 			     a.target, a.authority);
 	for (int attempt = 0;; attempt++) {
 		if (!openConnection(&a, server, &c, &reused, error))

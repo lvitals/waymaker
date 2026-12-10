@@ -15,7 +15,7 @@ dependências:
 
 - **Só ISO C99 e POSIX.1-2008.** Sem GTK, Qt, cairo, FreeType, libwayland,
   libpng nem biblioteca de D-Bus. A libwings fala o protocolo Wayland, lê
-  PNG, JPEG, SVG e fontes, e conversa com o D-Bus por conta própria.
+  PNG, JPEG, WebP, SVG e fontes, e conversa com o D-Bus por conta própria.
 - **Uma biblioteca**, `libwings.a` (estática) ou `libwings.so` (compartilhada: os
   programas do Waymaker carregam uma cópia só), ligada com `-lm`.
 - **Responsiva por padrão.** Janelas são montadas com linhas e colunas;
@@ -31,7 +31,7 @@ dependências:
 | Cabeçalho | O que oferece |
 |---|---|
 | `WINGs/WUtil.h` | memória, strings, UTF-8, arrays, tabelas hash, buffers de dados, notificações, timers e handlers de descritores de arquivo, property lists, configurações do usuário, caminhos XDG, traduções |
-| `wraster.h` | `RImage`: imagens em memória, leitura (PNG, JPEG, XPM, PPM, SVG) e gravação, desenho, escala, rotação, degradês, cores |
+| `wraster.h` | `RImage`: imagens em memória, leitura (PNG, JPEG, WebP, XPM, PPM, SVG) e gravação, desenho, escala, rotação, degradês, cores |
 | `WINGs/WINGs.h` | a tela, eventos, views, todos os widgets, janelas, menus, painéis, fontes, cores, pixmaps, pintura, seleções, arrastar e soltar, D-Bus, energia |
 | `WINGs/WBackend.h` | a interface de backend, os backends Wayland e headless, as decorações de janela, painters sobre imagens |
 | `WINGs/WDesktop.h` | arquivos `.desktop`, aplicativos instalados, tipos MIME, programas padrão, o menu de aplicativos, temas de ícones, sessões, cores do desktop |

@@ -223,7 +223,7 @@ dentro do recorte.
 `RImage` é uma imagem em memória: bytes RGB ou RGBA, linha após linha.
 
 ```c
-RImage *img = RLoadImage("photo.jpg", 0);              /* PNG, JPEG, XPM, PPM/PGM/PBM/PAM, SVG */
+RImage *img = RLoadImage("photo.jpg", 0);              /* PNG, JPEG, WebP, XPM, PPM/PGM/PBM/PAM, SVG */
 RImage *icon = RLoadImageAtSize("logo.svg", 64, 64);    /* SVG rendered at that size */
 RImage *small = RSmoothScaleImage(img, 320, 240);
 RSaveImage(small, "thumb.png", "PNG");

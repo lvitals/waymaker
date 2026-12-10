@@ -41,7 +41,7 @@ libwings:
 | fontes | `W_FindSystemFont`, `W_FallbackFont`, `W_SystemFamilyForGeneric` (`WINGs/WSystemFonts.h`), arquivos de fonte (`WINGs/WFontFile.h`) |
 | cores do sistema | `WMTextColor`, `WMBaseColor`, `WMSelectedColor`, `WMAccentColor`... da tela |
 | classes bidi | `WINGs/WBidi.h` |
-| inflate, deflate, CRC-32 | `WINGs/WCompress.h` |
+| inflate, deflate, CRC-32, Brotli | `WINGs/WCompress.h` |
 | imagens | wraster: `RGetImageDataFormat`, `RDecodeImageData`, `RRenderSVG`, `RSavePNGToMemory`, `RRotateImage` |
 
 `libwings/examples/docview/platform.c` é uma completa;
@@ -111,7 +111,7 @@ WMAddThumbnailReader(&documents);
   avançar, recarregar mantendo a rolagem, e zoom: a página disposta na
   largura que o zoom deixa em pixels CSS e pintada em escala, como o
   zoom de um navegador muda a viewport), `platform.c` a plataforma, `fetch.c` o que ele lê: arquivos
-  e HTTP/1.1 (redirecionamentos, chunks, gzip e deflate) sobre os
+  e HTTP/1.1 (redirecionamentos, chunks, gzip, deflate e br) sobre os
   sockets da libc, e HTTPS pelo OpenSSL (os certificados em que o
   sistema confia; só o wmbrowser o linka, `-lssl -lcrypto`). A thread
   da janela nunca espera a rede: o `loader.c` baixa em threads e entrega

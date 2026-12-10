@@ -901,7 +901,7 @@ RImage *R_DecodeJPEG(const unsigned char *data, size_t size, int maxW, int maxH)
 	return img;
 }
 
-static unsigned char *readFile(const char *file, size_t *size)
+unsigned char *R_ReadFile(const char *file, size_t *size)
 {
 	FILE *f = fopen(file, "rb");
 	unsigned char *buf = NULL;
@@ -927,7 +927,7 @@ static unsigned char *readFile(const char *file, size_t *size)
 RImage *R_LoadJPEG(const char *file, int maxW, int maxH)
 {
 	size_t size = 0;
-	unsigned char *buf = readFile(file, &size);
+	unsigned char *buf = R_ReadFile(file, &size);
 	RImage *img;
 
 	if (buf == NULL)

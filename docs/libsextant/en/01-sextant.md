@@ -111,6 +111,7 @@ library's: `free()`. The bytes a platform's `load` returns are
 | `SXCascadeAddDocumentStyle(cascade, document, url)` | the document's own: `<style>`, `<link rel=stylesheet>`, `style` attributes |
 | `SXCascadeAddHTMLStyle(cascade, document)` | the user agent's sheet for HTML |
 | `SXStyle *SXComputeStyle(cascade, element, parent, pseudo)` | an element's computed values, or a pseudo-element's |
+| `SXStyleCache *SXNewStyleCache()`, `SXFreeStyleCache(cache)` | what the cascades of one page share (`SXCascadeOptions.cache`): its sheets parsed once, not again for each cascade a new width makes |
 | `char *SXStyleValueText(const SXStyle *, const char *property)` | a computed value as CSS text |
 
 ### Layout: `SXLayout.h`
@@ -159,14 +160,15 @@ glyphs, so they hold at any size and for turned text.
 | `imageSize(data, bytes, size, &w, &h, ...)` | an image's natural size |
 | `bidiClass(data, codepoint)` | a character's bidi class (UAX #9) |
 | `inflate`, `inflatePrefix`, `deflate`, `crc32` | compression (RFC 1951) and CRC-32, at an `SXCompressLevel` |
+| `brotliDecode(data, bytes, size, maxOut, &outSize)` | a Brotli stream (RFC 7932) decoded: WOFF 2 fonts |
 | `imageFormat(data, bytes, size)` | an image's format by its bytes: "PNG", "JPEG"... |
 | `turnImage(data, bytes, size, quarterTurns, &outSize)` | an image turned clockwise and encoded again |
 | `decodeImage(data, bytes, size, w, h, maxPixels, &outW, &outH, &scalable)` | an image's RGBA pixels (a scalable one drawn at w × h) |
 | `encodeImage(data, rgba, w, h, &outSize)` | RGBA pixels encoded as a picture |
 | `decodesImageType(data, mimeType)` | whether `decodeImage` decodes a MIME type: a `<picture>`'s `<source>` of another is passed over |
-| `openFont(data, bytes, size)`, `closeFont(data, font)` | a document's font (`@font-face`) from the bytes of a TrueType or OpenType file (WOFF unpacked by the engine) |
+| `openFont(data, bytes, size)`, `closeFont(data, font)` | a document's font (`@font-face`) from the bytes of a TrueType or OpenType file (WOFF and WOFF 2 unpacked by the engine) |
 
-Sextant itself asks the first seven, `loading`, `decodeImage`, `decodesImageType`, `openFont`, `closeFont` and `inflate` (WOFF fonts); Quill the others too.
+Sextant itself asks the first seven, `loading`, `decodeImage`, `decodesImageType`, `openFont`, `closeFont`, `inflate` (WOFF fonts) and `brotliDecode` (WOFF 2 fonts); Quill the others too.
 
 ## 4 The tree of the engine
 

@@ -803,6 +803,87 @@ static void testResolveURL(void)
 	CHECK(SXResolveURL("http://example.org/", NULL) == NULL);
 }
 
+/* a property's computed value of the element of an id, a new string */
+static char *valueOf(SXCascade *c, const SXNode *document, const char *id, const char *property)
+{
+	SXStyle *style = SXComputeStyle(c, SXGetElementById(document, id), NULL, SXPseudoNone);
+	char *text = SXStyleValueText(style, property);
+
+	SXFreeStyle(style);
+	return text;
+}
+
+/* the style cache (SXStyle.h): the same styles with it as without, for cascades of other media from one cache */
+static void testStyleCache(void)
+{
+	static const char html[] = "<style>@media (min-width: 500px) { p { color: rgb(200 0 0) } }"
+				   "body { padding: 3px } p { margin: 1px 2px; background: url(a.png) no-repeat; padding: inherit }"
+				   "p { color: rgb(0 0 200) }"
+				   "@media (min-width: 500px) { p { color: rgb(200 0 0) } }</style><p id=p>x</p>";
+	static const char *const properties[] = { "color", "margin-left", "margin-top", "background-image", "padding-top",
+		"background-repeat" };
+	SXNode *document = SXParseHTML(html, strlen(html), 0);
+	SXStyleCache *cache = SXNewStyleCache();
+	const double widths[] = { 800, 300, 800 };
+
+	CHECK(cache != NULL);
+	for (size_t w = 0; w < sizeof(widths) / sizeof(widths[0]); w++) {
+		SXCascadeOptions plain = { .media = { .type = "screen", .width = widths[w], .height = 600 } };
+		SXCascadeOptions cached = plain;
+		SXCascade *a, *b;
+
+		cached.cache = cache;
+		a = SXNewCascade(&plain);
+		b = SXNewCascade(&cached);
+		SXCascadeAddDocumentStyle(a, document, "http://t/dir/");
+		SXCascadeAddDocumentStyle(b, document, "http://t/dir/");
+		for (size_t p = 0; p < sizeof(properties) / sizeof(properties[0]); p++) {
+			char *x = valueOf(a, document, "p", properties[p]), *y = valueOf(b, document, "p", properties[p]);
+
+			CHECK_STR(y, x);
+			free(x);
+			free(y);
+		}
+		/* the medium of each cascade: red at 800px, blue at 300px */
+		{
+			char *color = valueOf(b, document, "p", "color");
+
+			CHECK_STR(color, widths[w] > 500 ? "rgb(200, 0, 0)" : "rgb(0, 0, 200)");
+			free(color);
+		}
+		SXFreeCascade(a);
+		SXFreeCascade(b);
+	}
+	/* the URL resolved against the document's base, the shorthand expanded */
+	{
+		SXCascadeOptions options = { .media = { .type = "screen", .width = 800, .height = 600 }, .cache = cache };
+		SXCascade *c = SXNewCascade(&options);
+		char *image, *margin;
+
+		SXCascadeAddDocumentStyle(c, document, "http://t/dir/");
+		image = valueOf(c, document, "p", "background-image");
+		margin = valueOf(c, document, "p", "margin-right");
+		CHECK_STR(image, "url(\"http://t/dir/a.png\")");
+		CHECK_STR(margin, "2px");
+		{
+			/* a shorthand of a CSS-wide keyword: each longhand inherits */
+			SXStyle *body = SXComputeStyle(c, SXQuerySelector(document, "body"), NULL, SXPseudoNone);
+			SXStyle *p = SXComputeStyle(c, SXGetElementById(document, "p"), body, SXPseudoNone);
+			char *padding = SXStyleValueText(p, "padding-top");
+
+			CHECK_STR(padding, "3px");
+			free(padding);
+			SXFreeStyle(p);
+			SXFreeStyle(body);
+		}
+		free(image);
+		free(margin);
+		SXFreeCascade(c);
+	}
+	SXFreeStyleCache(cache);
+	SXFreeNode(document);
+}
+
 int main(void)
 {
 	RUN(testResolveURL);
@@ -824,6 +905,7 @@ int main(void)
 	RUN(testLinkDevice);
 	RUN(testPaintLinks);
 	RUN(testDrawListOfSite);
+	RUN(testStyleCache);
 	RUN(testUtf8);
 	RUN(testVersion);
 	return testsDone();

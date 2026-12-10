@@ -483,6 +483,101 @@ static unsigned pixelsHash(const RImage *img)
 	return h;
 }
 
+/* a whole file, malloc'ed; NULL when it cannot be read */
+static unsigned char *readWhole(const char *path, size_t *size)
+{
+	FILE *f = fopen(path, "rb");
+	unsigned char *bytes = NULL;
+	long n;
+
+	if (f && fseek(f, 0, SEEK_END) == 0 && (n = ftell(f)) > 0 && fseek(f, 0, SEEK_SET) == 0
+	    && (bytes = malloc((size_t)n)) != NULL) {
+		if (fread(bytes, 1, (size_t)n, f) == (size_t)n) {
+			*size = (size_t)n;
+		} else {
+			free(bytes);
+			bytes = NULL;
+		}
+	}
+	if (f)
+		fclose(f);
+	return bytes;
+}
+
+/* the largest difference of two pictures of one size in a channel, the colour under a transparent pixel left out */
+static int pictureDifference(const RImage *a, const RImage *b)
+{
+	int ca = a->format == RRGBAFormat ? 4 : 3, cb = b->format == RRGBAFormat ? 4 : 3, worst = 0;
+
+	for (int i = 0; i < a->width * a->height; i++) {
+		int alphaA = ca == 4 ? a->data[i * ca + 3] : 255, alphaB = cb == 4 ? b->data[i * cb + 3] : 255;
+
+		worst = abs(alphaA - alphaB) > worst ? abs(alphaA - alphaB) : worst;
+		if (alphaA == 0)
+			continue;
+		for (int c = 0; c < 3; c++) {
+			int d = abs(a->data[i * ca + c] - b->data[i * cb + c]);
+
+			if (d > worst)
+				worst = d;
+		}
+	}
+	return worst;
+}
+
+/*
+ * WebP decoded natively (webp.c): lossy (segments, partitions, the simple
+ * filter, fine quantizers), lossless (with alpha, with a palette), lossy
+ * with an ALPH chunk, an animation's first frame; each against libwebp's
+ * decoding of it (tests/data/webp), within one level of the RGB
+ * conversion's rounding. A file cut short gives nothing, without harm.
+ */
+static void testWebP(void)
+{
+	static const char *const names[] = { "lossy", "simple", "fine", "lossless", "palette", "alpha", "anim" };
+	char path[256];
+
+	for (size_t k = 0; k < sizeof(names) / sizeof(names[0]); k++) {
+		RImage *webp, *reference, *fromMemory;
+		unsigned char *bytes;
+		size_t size = 0;
+		int w = 0, h = 0;
+
+		snprintf(path, sizeof(path), "tests/data/webp/%s.webp", names[k]);
+		webp = RLoadImage(path, 0);
+		snprintf(path, sizeof(path), "tests/data/webp/%s.png", names[k]);
+		reference = RLoadImage(path, 0);
+		CHECK(webp != NULL && reference != NULL);
+		if (webp == NULL || reference == NULL)
+			continue;
+		CHECK_INT(webp->width, reference->width);
+		CHECK_INT(webp->height, reference->height);
+		if (webp->width == reference->width && webp->height == reference->height)
+			CHECK(pictureDifference(webp, reference) <= 1);
+		/* from memory, its size from its header */
+		snprintf(path, sizeof(path), "tests/data/webp/%s.webp", names[k]);
+		bytes = readWhole(path, &size);
+		CHECK(bytes != NULL);
+		if (bytes) {
+			CHECK_STR(RGetImageDataFormat(bytes, size), "WEBP");
+			CHECK(RGetImageDataSize(bytes, size, &w, &h));
+			CHECK_INT(w, reference->width);
+			CHECK_INT(h, reference->height);
+			fromMemory = RDecodeImageData(bytes, size);
+			CHECK(fromMemory != NULL);
+			if (fromMemory)
+				CHECK_INT(pictureDifference(fromMemory, webp), 0);
+			RReleaseImage(fromMemory);
+			/* cut in half: nothing, or a picture; never a crash */
+			fromMemory = RDecodeImageData(bytes, size / 2);
+			RReleaseImage(fromMemory);
+			free(bytes);
+		}
+		RReleaseImage(webp);
+		RReleaseImage(reference);
+	}
+}
+
 static void testJXL(void)
 {
 	const unsigned char *const data[] = { jxlAlpha, jxlPatches };
@@ -898,9 +993,68 @@ static void testChecksums(void)
 	free(packed);
 }
 
+/*
+ * Brotli: streams of brotli's own encoder (tests/data/brotli: a page at
+ * three qualities and window sizes, the dictionary and its transforms
+ * used; noise, kept in stored meta-blocks) read back to their sources;
+ * the trivial compressor's streams of RFC 7932 (11.1); a stream cut
+ * short or past maxOut refused, one with bits changed read without harm
+ */
+static void testBrotli(void)
+{
+	static const char *const streams[][2] = {
+		{ "page.q11.br", "page.html" }, { "page.q5.br", "page.html" },
+		{ "page.q1.br", "page.html" }, { "noise.br", "noise.bin" },
+	};
+	/* 11.1: an empty input is the byte 6; five bytes, 12, (r & 31) << 3, r >> 5, 8 + (r >> 13) for r = 4, the
+	 * bytes, then 3 */
+	static const unsigned char empty[] = { 6 };
+	static const unsigned char hello[] = { 12, 4 << 3, 0, 8, 'h', 'e', 'l', 'l', 'o', 3 };
+	unsigned char *out;
+	size_t size;
+
+	for (size_t k = 0; k < sizeof(streams) / sizeof(streams[0]); k++) {
+		char path[256];
+		unsigned char *packed, *source;
+		size_t packedSize, sourceSize;
+
+		snprintf(path, sizeof(path), "tests/data/brotli/%s", streams[k][0]);
+		packed = readWhole(path, &packedSize);
+		snprintf(path, sizeof(path), "tests/data/brotli/%s", streams[k][1]);
+		source = readWhole(path, &sourceSize);
+		CHECK(packed != NULL && source != NULL);
+		if (packed == NULL || source == NULL) {
+			free(packed);
+			free(source);
+			continue;
+		}
+		out = WMBrotliDecode(packed, packedSize, 0, &size);
+		CHECK(out != NULL && size == sourceSize && memcmp(out, source, size) == 0);
+		free(out);
+		CHECK(WMBrotliDecode(packed, packedSize / 2, 0, &size) == NULL);
+		CHECK(WMBrotliDecode(packed, packedSize, sourceSize - 1, &size) == NULL);
+		/* changed bits: refused or decoded, never out of bounds (the sanitizers' part) */
+		for (size_t at = 0; at < packedSize; at += packedSize / 16 + 1) {
+			packed[at] ^= 0x10;
+			free(WMBrotliDecode(packed, packedSize, 0, &size));
+			packed[at] ^= 0x10;
+		}
+		free(packed);
+		free(source);
+	}
+	out = WMBrotliDecode(empty, sizeof(empty), 0, &size);
+	CHECK(out != NULL && size == 0);
+	free(out);
+	out = WMBrotliDecode(hello, sizeof(hello), 0, &size);
+	CHECK(out != NULL && size == 5 && memcmp(out, "hello", 5) == 0);
+	free(out);
+	CHECK(WMBrotliDecode(hello, sizeof(hello) - 1, 0, &size) == NULL);
+}
+
 int main(void)
 {
 	RUN(testChecksums);
+	RUN(testBrotli);
 	RUN(testCreate);
 	RUN(testGradients);
 	RUN(testTransforms);
@@ -911,6 +1065,7 @@ int main(void)
 	RUN(testPNGDecoder);
 	RUN(testJPEG);
 	RUN(testJPEGScaled);
+	RUN(testWebP);
 	RUN(testJXL);
 	RUN(testJPEGSave);
 	RUN(testIconColorScheme);

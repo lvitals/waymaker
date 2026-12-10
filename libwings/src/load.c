@@ -6,6 +6,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "rasterP.h"
+#include "webpP.h"
 
 #include <ctype.h>
 #include <stdint.h>
@@ -14,13 +15,13 @@
 #include <string.h>
 #include <strings.h>
 
-/* JPEG and lossless JPEG XL read here, the others through djxl or ImageMagick (convert.c) */
+/* JPEG, WebP and lossless JPEG XL read here, the others through djxl or ImageMagick (convert.c) */
 static char *supportedFormats[] = { "PNG", "JPEG", "SVG", "PPM", "PGM", "PBM", "PAM", "XPM",
 				    "JXL", "WEBP", "AVIF", "HEIC", "GIF", "BMP", "TIFF", NULL };
 
 static int converted(const char *format)
 {
-	return strcmp(format, "JXL") == 0 || strcmp(format, "WEBP") == 0 || strcmp(format, "AVIF") == 0 ||
+	return strcmp(format, "JXL") == 0 || strcmp(format, "AVIF") == 0 ||
 		strcmp(format, "HEIC") == 0 || strcmp(format, "GIF") == 0 || strcmp(format, "BMP") == 0 ||
 		strcmp(format, "TIFF") == 0;
 }
@@ -173,6 +174,8 @@ int RGetImageDataSize(const void *data, size_t size, int *width, int *height)
 	}
 	if (format && strcmp(format, "JPEG") == 0)
 		return jpegSize(p, size, width, height);
+	if (format && strcmp(format, "WEBP") == 0)
+		return R_WebPSize(p, size, width, height);
 	image = RDecodeImageData(data, size);	/* no header to read it from */
 	if (image == NULL)
 		return 0;
@@ -183,7 +186,7 @@ int RGetImageDataSize(const void *data, size_t size, int *width, int *height)
 }
 
 /* the formats read from memory (the others from files only, for now) */
-static char *dataFormats[] = { "PNG", "JPEG", "SVG", NULL };
+static char *dataFormats[] = { "PNG", "JPEG", "WEBP", "SVG", NULL };
 
 char **RSupportedDataFormats(void)
 {
@@ -202,6 +205,8 @@ RImage *RDecodeImageData(const void *data, size_t size)
 		return RCreateImageFromPNGData(data, size);
 	if (strcmp(format, "JPEG") == 0)
 		return R_DecodeJPEG(data, size, 0, 0);
+	if (strcmp(format, "WEBP") == 0)
+		return R_DecodeWebP(data, size);
 	if (strcmp(format, "SVG") == 0)
 		return RRenderSVG(data, size, 0, 0);
 	RErrorCode = RERR_BADFORMAT;
@@ -232,6 +237,14 @@ RImage *RLoadImage(const char *file, int index)
 		return R_LoadPNG(file);
 	if (strcmp(format, "JPEG") == 0)
 		return R_LoadJPEG(file, 0, 0);
+	if (strcmp(format, "WEBP") == 0) {
+		size_t size = 0;
+		unsigned char *data = R_ReadFile(file, &size);
+		RImage *image = data ? R_DecodeWebP(data, size) : NULL;
+
+		free(data);
+		return image;
+	}
 	if (strcmp(format, "JXL") == 0) {
 		RImage *image = R_LoadJXL(file);
 

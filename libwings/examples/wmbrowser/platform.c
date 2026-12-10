@@ -279,6 +279,13 @@ static unsigned char *inflate(void *data, const void *bytes, size_t size, size_t
 	return WMInflate(bytes, size, maxOut, outSize, consumed);
 }
 
+/* the Brotli stream of a WOFF 2.0 font */
+static unsigned char *brotliDecode(void *data, const void *bytes, size_t size, size_t maxOut, size_t *outSize)
+{
+	(void)data;
+	return WMBrotliDecode(bytes, size, maxOut, outSize);
+}
+
 /* a document's font from the bytes of its file (W_OpenFontData copies them) */
 static SXFont *openFont(void *data, const unsigned char *bytes, size_t size)
 {
@@ -308,6 +315,7 @@ const SXPlatform *WingsPlatform(WMScreen *scr)
 		.decodesImageType = decodesImageType,
 		.openFont = openFont,
 		.inflate = inflate,
+		.brotliDecode = brotliDecode,
 		.closeFont = closeFont,
 	};
 
