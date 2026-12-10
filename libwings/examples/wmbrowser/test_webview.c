@@ -191,7 +191,74 @@ static void testText(void)
 	SetWebViewHTML(view, NULL, NULL);
 	CHECK(GetWebViewURL(view) == NULL);
 	CHECK(GetWebViewLinkAt(view, 10, 10) == NULL);
+	/* nothing of a URL shown: nothing to reload */
+	CHECK(!ReloadWebView(view, NULL));
 	closeView();
+}
+
+/* the zoom: a CSS pixel several logical pixels, the page laid out at the width it leaves, links where they show */
+static void testZoom(void)
+{
+	char *firstURI = writePage("first.html", first);
+
+	openView();
+	CHECK(GetWebViewZoom(view) == 1);
+	CHECK(LoadWebViewURL(view, firstURI, NULL));
+	SetWebViewZoom(view, 2);
+	CHECK(GetWebViewZoom(view) == 2);
+	WMFlushScreen(tScreen);
+	/* the red link 100 CSS pixels high, 200 shown; the green one below it */
+	CHECK(tPixel(view, 50, 150) == RED);
+	CHECK(tPixel(view, 50, 250) == GREEN);
+	CHECK(GetWebViewLinkAt(view, 50, 150) != NULL);
+	CHECK(GetWebViewLinkAt(view, 50, 350) == NULL);
+	/* the link to the fragment scrolls to where it shows at this zoom */
+	tClick(view, 50, 250);
+	WMFlushScreen(tScreen);
+	CHECK(tPixel(view, 50, 50) == BLUE);
+	/* back to 1: the same part of the page kept in sight */
+	SetWebViewZoom(view, 1);
+	WMFlushScreen(tScreen);
+	CHECK(tPixel(view, 50, 50) == BLUE);
+	/* the zoom kept from page to page, taken within its bounds */
+	SetWebViewHTML(view, "<body style='margin: 0'><div style='width: 50%; height: 40px; background: rgb(0 0 200)'>",
+		       NULL);
+	SetWebViewZoom(view, 100);
+	CHECK(GetWebViewZoom(view) == WEBVIEW_MAX_ZOOM);
+	SetWebViewZoom(view, 0);
+	CHECK(GetWebViewZoom(view) == WEBVIEW_MIN_ZOOM);
+	SetWebViewZoom(view, 2);
+	WMFlushScreen(tScreen);
+	/* half of the width laid out is still half of the view; 40 CSS pixels high are 80 */
+	CHECK(tPixel(view, VIEW_WIDTH / 4, 70) == BLUE);
+	CHECK(tPixel(view, VIEW_WIDTH * 3 / 4, 10) != BLUE);
+	closeView();
+	wfree(firstURI);
+}
+
+/* a file reloaded: read again, the page kept where it was scrolled to */
+static void testReload(void)
+{
+	char *uri = writePage("reload.html", "<body style='margin: 0'>" BLOCK("rgb(200 0 0)", 100) BLOCK("rgb(0 0 200)", 3000));
+
+	openView();
+	CHECK(LoadWebViewURL(view, uri, NULL));
+	WMSetFocusToWidget(view);
+	tKey(win, WK_End, NULL, 0);
+	WMFlushScreen(tScreen);
+	CHECK(tPixel(view, 50, 50) == BLUE);
+	wfree(writePage("reload.html", "<body style='margin: 0'>" BLOCK("rgb(200 0 0)", 100) BLOCK("rgb(0 200 0)", 3000)));
+	CHECK(ReloadWebView(view, NULL));
+	CHECK_INT(loaded, 2);
+	CHECK_STR(GetWebViewURL(view), uri);
+	WMFlushScreen(tScreen);
+	CHECK(tPixel(view, 50, 50) == GREEN);
+	/* loaded, not reloaded: from its top */
+	CHECK(LoadWebViewURL(view, uri, NULL));
+	WMFlushScreen(tScreen);
+	CHECK(tPixel(view, 50, 50) == RED);
+	closeView();
+	wfree(uri);
 }
 
 /* ------------------------------------------------------------------ */
@@ -305,6 +372,15 @@ static void testNetwork(void)
 	CHECK_INT(GetWebViewPending(view), 0);
 	CHECK(tPixel(view, 50, 50) == BLUE);
 
+	/* reloaded: asked for again in the background, its style sheet too */
+	CHECK(ReloadWebView(view, NULL));
+	CHECK_STR(GetWebViewLoadingURL(view), page);
+	CHECK_STR(GetWebViewURL(view), page);
+	waitFor(&done, 3, 10);
+	CHECK_INT(loaded, 3);
+	CHECK_INT(GetWebViewPending(view), 0);
+	CHECK(tPixel(view, 50, 50) == BLUE);
+
 	/* a server that does not answer: told, the page shown kept */
 	CHECK(LoadWebViewURL(view, nothing, NULL));
 	waitFor(&failedLoads, 1, 10);
@@ -316,8 +392,8 @@ static void testNetwork(void)
 	CHECK(LoadWebViewURL(view, page, NULL));
 	StopWebView(view);
 	CHECK(GetWebViewLoadingURL(view) == NULL);
-	waitFor(&loaded, 3, 2);
-	CHECK_INT(loaded, 2);
+	waitFor(&loaded, 4, 2);
+	CHECK_INT(loaded, 3);
 	CHECK_INT(failedLoads, 1);
 
 	closeView();
@@ -337,6 +413,8 @@ int main(void)
 	tOpenScreen();
 	RUN(testPages);
 	RUN(testText);
+	RUN(testZoom);
+	RUN(testReload);
 	RUN(testNetwork);
 	tCloseScreen();
 	kill(server, SIGTERM);
@@ -345,6 +423,9 @@ int main(void)
 	unlink(path);
 	wfree(path);
 	path = pathIn("second.html");
+	unlink(path);
+	wfree(path);
+	path = pathIn("reload.html");
 	unlink(path);
 	wfree(path);
 	rmdir(directory);

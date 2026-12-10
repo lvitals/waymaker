@@ -3,11 +3,11 @@
  *
  * A scroll view whose content is a canvas as large as the page laid out.
  * The page is laid out (SXLayoutDocument) at the width the view shows,
- * one CSS pixel a logical pixel, its media a screen that wide: a new
- * width lays it out again, the cascade made again for the new medium.
- * What the canvas is asked to paint is drawn then by Sextant's raster
- * device at the screen's resolution, the layout moved so that the part asked
- * for falls on the pixels made. The links come from the layout painted
+ * zoom logical pixels a CSS pixel, its media a screen that wide in CSS
+ * pixels: a new width or zoom lays it out again, the cascade made again
+ * for the new medium. What the canvas is asked to paint is drawn then by
+ * Sextant's raster device at the screen's resolution, the layout scaled
+ * by the zoom and moved so that the part asked for falls on the pixels made. The links come from the layout painted
  * once into a link device (SXText.h) and are kept until the next layout.
  *
  * Nothing from the network is waited for on the window's thread. A page
@@ -77,8 +77,13 @@ struct WebView {
 	SXCascade *cascade;
 	SXLayout *layout;
 	SXLinks *links;
-	double laidWidth;	/* the width the layout was made for */
+	double laidWidth;	/* the width shown the layout was made for, logical pixels */
+	double laidZoom;	/* and the zoom */
+	double zoom;		/* logical pixels a CSS pixel */
 	int contentWidth, contentHeight;
+	/* a page reloaded: where it was scrolled to, kept when it comes back */
+	Bool keepScroll;
+	WMPoint kept;
 
 	/* a press of the first button: where, on what */
 	Bool pressed;
@@ -109,17 +114,19 @@ static void dropLayout(WebView *wv)
 	wv->pressedLink = NULL;
 }
 
-/* the page laid out at the width shown, the canvas sized to it */
+/* the page laid out at the width shown, in CSS pixels at the zoom, the canvas sized to it */
 static void relayout(WebView *wv)
 {
 	WMRect visible = WMGetScrollViewVisibleRect(wv->scroll);
 	const SXPlatform *platform = &wv->platform;
-	double width = WMAX(1, (double)visible.size.width), height = WMAX(1, (double)visible.size.height);
+	double width = WMAX(1, (double)visible.size.width / wv->zoom);
+	double height = WMAX(1, (double)visible.size.height / wv->zoom);
 	double w = 0, h = 0;
 	SXDevice *linkDevice;
 
 	dropLayout(wv);
-	wv->laidWidth = width;
+	wv->laidWidth = (double)visible.size.width;
+	wv->laidZoom = wv->zoom;
 	if (wv->document) {
 		SXCascadeOptions options = { .media = { .type = "screen", .width = width, .height = height,
 							.color = SCREEN_COLOR_BITS }, .platform = platform };
@@ -138,8 +145,8 @@ static void relayout(WebView *wv)
 			wv->links = SXFinishLinkDevice(linkDevice);
 		}
 	}
-	wv->contentWidth = WMAX((int)visible.size.width, (int)ceil(w));
-	wv->contentHeight = WMAX((int)visible.size.height, (int)ceil(h));
+	wv->contentWidth = WMAX((int)visible.size.width, (int)ceil(w * wv->zoom));
+	wv->contentHeight = WMAX((int)visible.size.height, (int)ceil(h * wv->zoom));
 	WMResizeView(wv->canvas, (unsigned)wv->contentWidth, (unsigned)wv->contentHeight);
 	WMRedisplayView(wv->canvas);
 }
@@ -183,8 +190,8 @@ static void paintCanvas(WMView *view, WMPainter *p, void *data)
 		free(rgba);
 		return;
 	}
-	/* the part asked for moved onto the pixels made: the layout's px are the device's points */
-	SXPaintLayout(wv->layout, device, (SXMatrix){ 1, 0, 0, 1, -clip.pos.x, -clip.pos.y });
+	/* the part asked for moved onto the pixels made: a layout px is zoom of the device's points */
+	SXPaintLayout(wv->layout, device, (SXMatrix){ wv->zoom, 0, 0, wv->zoom, -clip.pos.x, -clip.pos.y });
 	SXFinishRasterDevice(device);
 	pixels = toARGB(rgba, (size_t)width * (size_t)height);
 	free(rgba);
@@ -437,7 +444,7 @@ static Bool showFragment(WebView *wv, const char *url)
 	if (target == NULL)
 		scrollTo(wv, 0, 0);	/* the empty fragment, or "top": the top of the page */
 	else if (wv->layout && SXLayoutBorderBox(wv->layout, target, &box))
-		scrollTo(wv, 0, (int)lround(box.y));
+		scrollTo(wv, 0, (int)lround(box.y * wv->zoom));
 	return True;
 }
 
@@ -454,7 +461,11 @@ static Bool showBytes(WebView *wv, unsigned char *bytes, size_t size, FetchInfo 
 	}
 	/* where it came from, after the redirections: what its links resolve against */
 	showDocument(wv, document, info->url);
-	showFragment(wv, info->url);
+	if (wv->keepScroll)
+		scrollTo(wv, wv->kept.x, wv->kept.y);	/* reloaded: where it was */
+	else
+		showFragment(wv, info->url);
+	wv->keepScroll = False;
 	return True;
 }
 
@@ -469,12 +480,15 @@ static void pageCame(const char *url, unsigned char *bytes, size_t size, FetchIn
 	wfree(wv->asked);
 	wv->asked = NULL;
 	wv->error = error;
-	if (bytes == NULL || !showBytes(wv, bytes, size, info))
+	if (bytes == NULL || !showBytes(wv, bytes, size, info)) {
+		wv->keepScroll = False;
 		tell(wv, WebViewFailed);
+	}
 	FreeFetchInfo(info);
 }
 
-Bool LoadWebViewURL(WebView *wv, const char *url, const char **error)
+/* the page of url asked for; a fragment of the page shown only scrolled to, unless reloading */
+static Bool load(WebView *wv, const char *url, Bool reload, const char **error)
 {
 	unsigned char *bytes;
 	size_t size = 0;
@@ -486,12 +500,19 @@ Bool LoadWebViewURL(WebView *wv, const char *url, const char **error)
 		*error = NULL;
 	if (url == NULL)
 		return False;
-	if (showFragment(wv, url))
+	if (!reload && showFragment(wv, url))
 		return True;
 	StopWebView(wv);
+	if (reload) {
+		WMRect visible = WMGetScrollViewVisibleRect(wv->scroll);
+
+		wv->keepScroll = True;
+		wv->kept = visible.pos;
+	}
 	if (fromNetwork(url)) {
 		wv->pageLoad = LoadInBackground(url, NULL, pageCame, wv);
 		if (wv->pageLoad == NULL) {
+			wv->keepScroll = False;
 			if (error)
 				*error = "the page cannot be asked for";
 			return False;
@@ -501,10 +522,32 @@ Bool LoadWebViewURL(WebView *wv, const char *url, const char **error)
 	}
 	bytes = FetchURL(url, &size, &info, &wv->error);
 	shown = bytes && showBytes(wv, bytes, size, &info);
+	wv->keepScroll = False;
 	FreeFetchInfo(&info);
 	if (error)
 		*error = wv->error;
 	return shown;
+}
+
+Bool LoadWebViewURL(WebView *wv, const char *url, const char **error)
+{
+	return load(wv, url, False, error);
+}
+
+Bool ReloadWebView(WebView *wv, const char **error)
+{
+	char *url;
+	Bool ok;
+
+	if (wv->url == NULL) {
+		if (error)
+			*error = NULL;
+		return False;
+	}
+	url = wstrdup(wv->url);	/* the page it belongs to goes */
+	ok = load(wv, url, True, error);
+	wfree(url);
+	return ok;
 }
 
 void StopWebView(WebView *wv)
@@ -513,6 +556,7 @@ void StopWebView(WebView *wv)
 	wv->pageLoad = NULL;
 	wfree(wv->asked);
 	wv->asked = NULL;
+	wv->keepScroll = False;
 	for (int i = 0; i < wv->resourceCount; i++) {
 		CancelLoad(wv->resources[i].load);
 		wv->resources[i].load = NULL;
@@ -590,13 +634,38 @@ void SetWebViewLinkAction(WebView *wv, WebViewLinkAction *action, void *data)
 	wv->linkData = data;
 }
 
+void SetWebViewZoom(WebView *wv, double zoom)
+{
+	WMRect visible;
+	double x, y;
+
+	if (!(zoom >= WEBVIEW_MIN_ZOOM))
+		zoom = WEBVIEW_MIN_ZOOM;	/* NaN too */
+	else if (zoom > WEBVIEW_MAX_ZOOM)
+		zoom = WEBVIEW_MAX_ZOOM;
+	if (zoom == wv->zoom)
+		return;
+	/* the CSS point at the top left of what shows, kept there */
+	visible = WMGetScrollViewVisibleRect(wv->scroll);
+	x = visible.pos.x / wv->zoom;
+	y = visible.pos.y / wv->zoom;
+	wv->zoom = zoom;
+	relayout(wv);
+	scrollTo(wv, (int)lround(x * zoom), (int)lround(y * zoom));
+}
+
+double GetWebViewZoom(WebView *wv)
+{
+	return wv->zoom;
+}
+
 /* ------------------------------------------------------------------ */
 /* Links                                                              */
 /* ------------------------------------------------------------------ */
 
 static const SXLink *linkAt(WebView *wv, int x, int y)
 {
-	return wv->links ? SXLinkAtPoint(wv->links, x, y) : NULL;
+	return wv->links ? SXLinkAtPoint(wv->links, x / wv->zoom, y / wv->zoom) : NULL;
 }
 
 const char *GetWebViewLinkAt(WebView *wv, int x, int y)
@@ -709,7 +778,7 @@ static void didResize(void *self, WMNotification *notification)
 	WMResizeWidget(wv->scroll, size.width, size.height);
 	visible = WMGetScrollViewVisibleRect(wv->scroll);
 	/* a new width lays the page out again; a new height only shows more of it */
-	if ((double)visible.size.width != wv->laidWidth)
+	if ((double)visible.size.width != wv->laidWidth || wv->zoom != wv->laidZoom)
 		relayout(wv);
 }
 
@@ -720,6 +789,7 @@ WebView *CreateWebView(WMWidget *parent)
 	if (webViewClass == 0)
 		webViewClass = W_RegisterUserWidget();
 	wv->widgetClass = webViewClass;
+	wv->zoom = 1;
 	wv->platform = *WingsPlatform(WMWidgetScreen(parent));
 	wv->platform.load = viewLoad;
 	wv->platform.decodeImage = viewDecode;

@@ -3,7 +3,9 @@
  *
  * The page of a URL (file:, http: and https:, fetch.h), or
  * of HTML given as text, laid out by the web engine (Sextant/) at the
- * view's width, one CSS pixel a logical pixel, and drawn by Sextant's
+ * view's width, one CSS pixel a logical pixel at zoom 1 (a zoom of 2: a
+ * CSS pixel two logical pixels, the page laid out at half the width, as
+ * a browser's zoom changes the viewport the page sees), and drawn by Sextant's
  * raster device as it comes into sight. A click on a link tells the
  * program (SetWebViewLinkAction); with no action set, the view follows
  * it itself. A link to a fragment of the page shown scrolls to it.
@@ -41,6 +43,12 @@ WebView *CreateWebView(WMWidget *parent);
  * then says why.
  */
 Bool LoadWebViewURL(WebView *view, const char *url, const char **error);
+/*
+ * The page shown asked for again, and all it points to, kept where it is
+ * scrolled to; told as LoadWebViewURL tells. False when there is no page
+ * of a URL shown, or as LoadWebViewURL.
+ */
+Bool ReloadWebView(WebView *view, const char **error);
 /* what is coming no longer awaited: the page asked for, and what the page shown points to */
 void StopWebView(WebView *view);
 /* the loads still coming (the page, what it points to) and a layout waiting for what came; 0: all done */
@@ -60,6 +68,16 @@ char *GetWebViewTitle(WebView *view);
 void SetWebViewAction(WebView *view, WebViewAction *action, void *data);
 /* NULL: the view follows the links itself */
 void SetWebViewLinkAction(WebView *view, WebViewLinkAction *action, void *data);
+
+/*
+ * Logical pixels a CSS pixel, 1 at first, kept from page to page; taken
+ * within WEBVIEW_MIN_ZOOM and WEBVIEW_MAX_ZOOM. The page is laid out again
+ * and the same part of it kept in sight.
+ */
+#define WEBVIEW_MIN_ZOOM 0.25
+#define WEBVIEW_MAX_ZOOM 5.0
+void SetWebViewZoom(WebView *view, double zoom);
+double GetWebViewZoom(WebView *view);
 
 /* the link at a point of the view's content (logical pixels), NULL none; the view keeps the string */
 const char *GetWebViewLinkAt(WebView *view, int x, int y);

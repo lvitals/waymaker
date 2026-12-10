@@ -5,10 +5,12 @@
  * made with libwings' public API): laid out by the web engine, Sextant,
  * at the window's width, its links followed with a click. The pages are
  * the files of this computer and of HTTP and HTTPS servers (fetch.h). The address
- * field takes a URL, or the path of a file. Back and Forward walk the pages seen.
+ * field takes a URL, or the path of a file. Back and Forward walk the pages seen,
+ * Reload asks for the page shown again.
  *
  *   PageUp PageDown Space   a screen up or down      Home End   the top or the end
  *   Alt+Left Alt+Right      back, forward            Escape     stop loading
+ *   Ctrl+R                  reload                   Ctrl+Plus Ctrl+Minus Ctrl+0   zoom in, out, back to 100%
  *
  * Pages of the network come in the background: the window keeps
  * answering, the page shown stays until the new one comes, and the
@@ -26,6 +28,7 @@
 #include "webview.h"
 
 #include <ctype.h>
+#include <math.h>
 #include <signal.h>
 #include <time.h>
 #include <limits.h>
@@ -43,7 +46,7 @@
 static struct {
 	WMScreen *screen;
 	WMWindow *window;
-	WMButton *back, *forward;
+	WMButton *back, *forward, *reload;
 	WMTextField *address;
 	WebView *view;
 	WMLabel *status;
@@ -86,6 +89,7 @@ static void refresh(void)
 	WMSetTextFieldText(app.address, url ? url : "");
 	WMSetButtonEnabled(app.back, app.beforeCount > 0);
 	WMSetButtonEnabled(app.forward, app.afterCount > 0);
+	WMSetButtonEnabled(app.reload, url != NULL);
 	wfree(windowTitle);
 	wfree(title);
 }
@@ -144,31 +148,49 @@ static void viewTold(WebView *view, WebViewEvent event, void *data)
 	}
 }
 
+/* what LoadWebViewURL or ReloadWebView answered for app.asked: failed, shown at once, or coming */
+static Bool answered(Bool ok, const char *why)
+{
+	char *text;
+
+	if (!ok) {
+		failed(app.asked, why);
+		forgetAsked();
+	} else if (app.asked && GetWebViewLoadingURL(app.view) == NULL) {
+		pageShown();	/* a file, or a fragment of the page shown: there at once */
+	} else if (app.asked) {
+		/* still coming: what is asked for shown in the address field and the status line */
+		WMSetTextFieldText(app.address, app.asked);
+		text = wstrprintf(_("Loading %s..."), app.asked);
+		say(text);
+		wfree(text);
+	}
+	return ok;
+}
+
 /* url asked for; the page shown before it goes into the history, once the new one is shown, when remember */
 static Bool go(const char *url, Bool remember)
 {
 	const char *why;
-	char *text;
-	Bool ok;
 
 	forgetAsked();
 	app.asked = wstrdup(url);
 	app.leaving = GetWebViewURL(app.view) ? wstrdup(GetWebViewURL(app.view)) : NULL;
 	app.remember = remember;
-	ok = LoadWebViewURL(app.view, url, &why);
-	if (!ok) {
-		failed(url, why);
-		forgetAsked();
-	} else if (app.asked && GetWebViewLoadingURL(app.view) == NULL) {
-		pageShown();	/* a fragment of the page shown: brought into sight at once */
-	} else if (app.asked) {
-		/* still coming: what is asked for shown in the address field and the status line */
-		WMSetTextFieldText(app.address, url);
-		text = wstrprintf(_("Loading %s..."), url);
-		say(text);
-		wfree(text);
-	}
-	return ok;
+	return answered(LoadWebViewURL(app.view, url, &why), why);
+}
+
+/* the page shown asked for again; the history as it is */
+static void reload(void)
+{
+	const char *why;
+
+	if (GetWebViewURL(app.view) == NULL)
+		return;
+	forgetAsked();
+	app.asked = wstrdup(GetWebViewURL(app.view));
+	app.remember = False;
+	answered(ReloadWebView(app.view, &why), why);
 }
 
 static void goBack(void)
@@ -197,6 +219,44 @@ static void goForward(void)
 		push(app.before, &app.beforeCount, url);
 	go(to, False);
 	wfree(to);
+}
+
+/* ------------------------------------------------------------------ */
+/* Zoom                                                               */
+/* ------------------------------------------------------------------ */
+
+/* the zooms Ctrl+Plus and Ctrl+Minus step through, within WEBVIEW_MIN_ZOOM and WEBVIEW_MAX_ZOOM */
+static const double zoomSteps[] = { 0.25, 0.33, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5 };
+#define ZOOM_STEPS (int)(sizeof(zoomSteps) / sizeof(zoomSteps[0]))
+
+static void zoomTo(double zoom)
+{
+	char *text;
+
+	SetWebViewZoom(app.view, zoom);
+	text = wstrprintf(_("Zoom %d%%"), (int)lround(GetWebViewZoom(app.view) * 100));
+	say(text);
+	wfree(text);
+}
+
+/* the next step in (direction 1) or out (-1) from the zoom shown, which need not be a step */
+static void zoomStep(int direction)
+{
+	double zoom = GetWebViewZoom(app.view);
+
+	if (direction > 0) {
+		for (int i = 0; i < ZOOM_STEPS; i++)
+			if (zoomSteps[i] > zoom) {
+				zoomTo(zoomSteps[i]);
+				return;
+			}
+	} else {
+		for (int i = ZOOM_STEPS - 1; i >= 0; i--)
+			if (zoomSteps[i] < zoom) {
+				zoomTo(zoomSteps[i]);
+				return;
+			}
+	}
 }
 
 /* ------------------------------------------------------------------ */
@@ -271,6 +331,13 @@ static void forwardPushed(WMWidget *w, void *data)
 	goForward();
 }
 
+static void reloadPushed(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	reload();
+}
+
 static Bool keyHook(WMEvent *event)
 {
 	if (event->type == KeyPress && event->keysym == WK_Escape && (app.asked || GetWebViewPending(app.view))) {
@@ -279,6 +346,26 @@ static Bool keyHook(WMEvent *event)
 		say(_("Stopped"));
 		refresh();
 		return True;
+	}
+	if (event->type == KeyPress && (event->state & ControlMask)) {
+		switch (event->keysym) {
+		case 'r':
+		case 'R':
+			reload();
+			return True;
+		case '+':
+		case '=':	/* the key of + without Shift */
+		case WK_KP_Add:
+			zoomStep(1);
+			return True;
+		case '-':
+		case WK_KP_Subtract:
+			zoomStep(-1);
+			return True;
+		case '0':
+			zoomTo(1);
+			return True;
+		}
 	}
 	if (event->type == KeyPress && (event->state & Mod1Mask)) {
 		if (event->keysym == WK_Left) {
@@ -322,6 +409,7 @@ static void buildWindow(void)
 	bar = WMCreateRowBox(content);
 	app.back = toolButton(bar, "\xe2\x97\x80", _("Back"), backPushed);
 	app.forward = toolButton(bar, "\xe2\x96\xb6", _("Forward"), forwardPushed);
+	app.reload = toolButton(bar, "\xe2\x86\xbb", _("Reload"), reloadPushed);
 	app.address = WMCreateTextField(bar);
 	WMSetTextFieldPlaceholder(app.address, _("Address or file"));
 	WMAddNotificationObserver(addressEnded, NULL, WMTextDidEndEditingNotification, app.address);
