@@ -15,6 +15,7 @@
 
 #include <Sextant/Sextant.h>
 
+#include <WINGs/WCompress.h>
 #include <WINGs/WUtil.h>
 
 #include <math.h>
@@ -75,15 +76,27 @@ static unsigned char *colorPNG(int width, int height, int r, int g, int b, size_
 	return png;
 }
 
+/* the fonts the pages bring (@font-face): Waymaker Sans as TrueType and as WOFF; the URLs asked for, in order */
+#define SANS_FILE "data/fonts/WaymakerSans-Regular.ttf"
+static unsigned char *sansTTF, *sansWOFF;
+static size_t sansTTFSize, sansWOFFSize;
+static char asked[1024];
+
 static unsigned char *testLoad(void *data, const char *url, size_t *size)
 {
 	const unsigned char *bytes = NULL;
 
 	(void)data;
+	strncat(asked, url, sizeof(asked) - strlen(asked) - 2);
+	strcat(asked, " ");
 	if (strcmp(url, "http://t/red.png") == 0)
 		bytes = redPNG, *size = redSize;
 	else if (strcmp(url, "http://t/blue.png") == 0)
 		bytes = bluePNG, *size = blueSize;
+	else if (strcmp(url, "http://t/sans.ttf") == 0)
+		bytes = sansTTF, *size = sansTTFSize;
+	else if (strcmp(url, "http://t/sans.woff") == 0)
+		bytes = sansWOFF, *size = sansWOFFSize;
 	if (bytes == NULL)
 		return NULL;
 	{
@@ -111,8 +124,31 @@ static int testDecodesType(void *data, const char *mimeType)
 	return strcasecmp(mimeType, "image/png") == 0;
 }
 
+/* the fonts of a page, opened from their bytes; WOFF tables inflated */
+static SXFont *testOpenFont(void *data, const unsigned char *bytes, size_t size)
+{
+	DocFont *font = DocOpenFont(bytes, size, 0);
+
+	(void)data;
+	return font ? DocFontHandle(font) : NULL;
+}
+
+static void testCloseFont(void *data, SXFont *font)
+{
+	(void)data;
+	DocCloseFont(DocFontOfHandle(font));
+}
+
+static unsigned char *testInflate(void *data, const void *bytes, size_t size, size_t maxOut, size_t *outSize,
+				  size_t *consumed)
+{
+	(void)data;
+	return WMInflate(bytes, size, maxOut, outSize, consumed);
+}
+
 static const SXPlatform testPlatform = { .findFont = onlyFont, .genericFamily = onlyFamily, .load = testLoad,
-					    .imageSize = testImageSize, .decodesImageType = testDecodesType };
+					    .imageSize = testImageSize, .decodesImageType = testDecodesType,
+					    .openFont = testOpenFont, .closeFont = testCloseFont, .inflate = testInflate };
 
 static const SXPlatform *platform = &testPlatform;	/* the layout's */
 static const char *prefers;	/* prefers-color-scheme: NULL unknown */
@@ -137,7 +173,7 @@ static Page *open(const char *html)
 	page->document = SXParseHTML(html, strlen(html), 1);
 	page->cascade = SXNewCascade(&options);
 	SXCascadeAddHTMLStyle(page->cascade, page->document);
-	SXCascadeAddDocumentStyle(page->cascade, page->document, NULL);
+	SXCascadeAddDocumentStyle(page->cascade, page->document, "http://t/");
 	memset(&layout, 0, sizeof(layout));
 	layout.viewportWidth = VIEWPORT_WIDTH;
 	layout.viewportHeight = VIEWPORT_HEIGHT;
@@ -687,6 +723,106 @@ static void testPositioning(void)
 	}
 }
 
+/* a whole file, malloc'ed; NULL when it cannot be read */
+static unsigned char *readWhole(const char *path, size_t *size)
+{
+	FILE *f = fopen(path, "rb");
+	unsigned char *bytes = NULL;
+	long n;
+
+	if (f && fseek(f, 0, SEEK_END) == 0 && (n = ftell(f)) > 0 && fseek(f, 0, SEEK_SET) == 0
+	    && (bytes = malloc((size_t)n)) != NULL && fread(bytes, 1, (size_t)n, f) == (size_t)n)
+		*size = (size_t)n;
+	else if (bytes) {
+		free(bytes);
+		bytes = NULL;
+	}
+	if (f)
+		fclose(f);
+	return bytes;
+}
+
+static void put32(unsigned char *p, unsigned long v)
+{
+	p[0] = (unsigned char)(v >> 24), p[1] = (unsigned char)(v >> 16), p[2] = (unsigned char)(v >> 8);
+	p[3] = (unsigned char)v;
+}
+
+static unsigned long get32(const unsigned char *p)
+{
+	return (unsigned long)p[0] << 24 | (unsigned long)p[1] << 16 | (unsigned long)p[2] << 8 | p[3];
+}
+
+/* an sfnt wrapped as WOFF 1.0: each table zlib compressed when that is shorter */
+#define WOFF_HEADER 44
+#define WOFF_ENTRY 20
+static unsigned char *makeWOFF(const unsigned char *sfnt, size_t size, size_t *outSize)
+{
+	unsigned tables = (unsigned)sfnt[4] << 8 | sfnt[5];
+	size_t at = WOFF_HEADER + (size_t)tables * WOFF_ENTRY, total = 12 + (size_t)tables * 16;
+	unsigned char *out = calloc(1, at + size * 2);
+
+	for (unsigned i = 0; i < tables; i++) {
+		const unsigned char *record = sfnt + 12 + (size_t)i * 16;
+		unsigned long offset = get32(record + 8), length = get32(record + 12);
+		unsigned char *entry = out + WOFF_HEADER + (size_t)i * WOFF_ENTRY;
+		size_t packed = 0;
+		unsigned char *z = WMZlibCompress(sfnt + offset, length, WMCompressDefault, &packed);
+
+		memcpy(entry, record, 4);
+		put32(entry + 4, at);
+		if (z && packed < length) {
+			memcpy(out + at, z, packed);
+		} else {
+			memcpy(out + at, sfnt + offset, length);
+			packed = length;
+		}
+		free(z);
+		put32(entry + 8, packed);
+		put32(entry + 12, length);
+		put32(entry + 16, get32(record + 4));
+		at += (packed + 3) / 4 * 4;
+		total += (length + 3) / 4 * 4;
+	}
+	memcpy(out, "wOFF", 4);
+	memcpy(out + 4, sfnt, 4);
+	put32(out + 8, at);
+	out[12] = (unsigned char)(tables >> 8), out[13] = (unsigned char)tables;
+	put32(out + 16, total);
+	*outSize = at;
+	return out;
+}
+
+/* @font-face (Fonts 4, 4): a family of the page's own, TrueType or WOFF, by unicode-range, WOFF 2 passed over */
+static void testFontFace(void)
+{
+	Page *page;
+	double mono = advance * 4;
+
+	asked[0] = 0;
+	page = open("<style>"
+		    "@font-face { font-family: Page; src: url(x.woff2) format('woff2'), url(sans.ttf) format('truetype') }"
+		    "@font-face { font-family: Packed; src: url(sans.woff) format('woff') }"
+		    "@font-face { font-family: Capitals; src: url(sans.ttf); unicode-range: U+0041-005A }"
+		    "@font-face { font-family: Bold; src: url(sans.ttf); font-weight: 700 }"
+		    "</style><body style='margin:0; width:4000px'>"
+		    "<p id=m>iiii</p><p id=t style='font-family: Page'>iiii</p><p id=w style='font-family: Packed'>iiii</p>"
+		    "<p id=u style='font-family: Capitals'>iiii</p><p id=b style='font-family: Bold'>iiii</p>");
+	/* Waymaker Sans' i is narrower than the monospace one */
+	CHECK_NEAR(lineOf(page, "m", 0).width, mono);
+	CHECK(lineOf(page, "t", 0).width < mono * 3 / 4);
+	/* the same font from WOFF */
+	CHECK_NEAR(lineOf(page, "w", 0).width, lineOf(page, "t", 0).width);
+	/* only the capitals are the face's: the small letters the installed font's */
+	CHECK_NEAR(lineOf(page, "u", 0).width, mono);
+	/* the only face of its family, whatever its weight */
+	CHECK_NEAR(lineOf(page, "b", 0).width, lineOf(page, "t", 0).width);
+	/* the WOFF 2 never asked for */
+	CHECK(strstr(asked, "x.woff2") == NULL);
+	CHECK(strstr(asked, "http://t/sans.ttf") != NULL);
+	closePage(page);
+}
+
 /* text-transform (Text 3, 2.1): Unicode's case mappings, full ones too; words capitalized; full-width */
 static void testTextTransform(void)
 {
@@ -804,6 +940,72 @@ static void testFlexLinesAndColumns(void)
 		/* inline-flex: on a line, its items side by side */
 		CHECK_NEAR(boxOf(page, "i2").x - boxOf(page, "i1").x, advance * 2);
 		CHECK_NEAR(boxOf(page, "inline").width, advance * 3);
+	}
+	closePage(page);
+}
+
+/* grid: tracks of every kind, areas, lines, spans, auto-placement, rows from content, alignment */
+static void testGrid(void)
+{
+	char html[4096];
+	Page *page;
+
+	snprintf(html, sizeof(html),
+		 "<body style='margin:0; line-height:20px'>"
+		 "<div id=fr style='display:grid; grid-template-columns:100px 1fr 2fr; column-gap:10px'>"
+		 "<i id=f1></i><i id=f2></i><i id=f3></i></div>"
+		 "<div id=areas style='display:grid; grid-template-columns:200px 1fr; grid-template-areas:\"a b\" \"c c\"'>"
+		 "<i id=ab style='grid-area:b; height:10px'></i><i id=ac style='grid-area:c; height:10px'></i>"
+		 "<i id=aa style='grid-area:a; height:30px'></i></div>"
+		 "<div style='display:grid; grid-template-columns:repeat(3, 100px)'><i id=s1 style='grid-column:span 2'></i>"
+		 "<i id=s2></i><i id=s3></i><i id=s4 style='grid-column:1 / -1'></i></div>"
+		 "<div style='display:grid; grid-template-columns:repeat(auto-fill, 100px)'>"
+		 "<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i id=r9 style='height:5px'></i></div>"
+		 "<div id=rows style='display:grid; grid-template-columns:1fr 1fr'><i id=t1 style='height:30px'></i>"
+		 "<i id=t2 style='height:50px'></i><i id=t3>x</i></div>"
+		 "<div style='display:grid; grid-template-columns:200px; justify-items:center'><b id=c1>aa</b></div>"
+		 "<div style='display:grid; grid-template-columns:repeat(auto-fit, 100px); justify-content:center'>"
+		 "<i id=k1></i><i id=k2></i></div>"
+		 "<span id=inline style='display:inline-grid; grid-template-columns:auto auto'><b>aa</b><b>b</b></span>"
+		 "<div style='display:grid; grid-auto-flow:column; grid-template-rows:20px 20px'><i id=o1></i><i id=o2></i>"
+		 "<i id=o3></i></div>");
+	page = open(html);
+	{
+		SXRect areas = boxOf(page, "areas"), rows = boxOf(page, "rows");
+
+		/* 680 shared 1:2 after the fixed track and the gaps */
+		CHECK_NEAR(boxOf(page, "f2").x, 110);
+		CHECK_NEAR(boxOf(page, "f2").width, 680.0 / 3);
+		CHECK_NEAR(boxOf(page, "f3").x, 120 + 680.0 / 3);
+		/* areas: the row as tall as its tallest, c across both columns */
+		CHECK_NEAR(boxOf(page, "ab").x, 200);
+		CHECK_NEAR(boxOf(page, "ab").y, areas.y);
+		CHECK_NEAR(boxOf(page, "ac").y - areas.y, 30);
+		CHECK_NEAR(boxOf(page, "ac").width, 800);
+		/* spans and lines: s2 beside s1, s3 on the next row, s4 from the first line to the last */
+		CHECK_NEAR(boxOf(page, "s1").width, 200);
+		CHECK_NEAR(boxOf(page, "s2").x, 200);
+		CHECK_NEAR(boxOf(page, "s3").x, 0);
+		CHECK_NEAR(boxOf(page, "s4").width, 300);
+		/* as many 100px columns as fit in 800: the ninth on the second row */
+		CHECK_NEAR(boxOf(page, "r9").x, 0);
+		/* rows from their content, auto items stretched to their row */
+		CHECK_NEAR(boxOf(page, "t1").height, 30);
+		CHECK_NEAR(boxOf(page, "t3").y - rows.y, 50);
+		CHECK_NEAR(boxOf(page, "t3").height, 20);
+		CHECK_NEAR(rows.height, 70);
+		/* justify-items: center, at its content's width */
+		CHECK_NEAR(boxOf(page, "c1").width, advance * 2);
+		CHECK_NEAR(boxOf(page, "c1").x, 100 - advance);
+		/* auto-fit: the empty tracks collapse, the two left centered */
+		CHECK_NEAR(boxOf(page, "k1").x, 300);
+		CHECK_NEAR(boxOf(page, "k2").x, 400);
+		/* inline-grid: as wide as its columns' content */
+		CHECK_NEAR(boxOf(page, "inline").width, advance * 3);
+		/* by column: down the two rows, then the next column */
+		CHECK_NEAR(boxOf(page, "o2").x, boxOf(page, "o1").x);
+		CHECK_NEAR(boxOf(page, "o2").y - boxOf(page, "o1").y, 20);
+		CHECK(boxOf(page, "o3").x > boxOf(page, "o1").x);
 	}
 	closePage(page);
 }
@@ -1729,6 +1931,9 @@ int main(void)
 	advance *= FONT_SIZE;
 	DocFontMetrics(mono, &ascent, &descent);
 	redPNG = colorPNG(4, 2, 255, 0, 0, &redSize);
+	sansTTF = readWhole(SANS_FILE, &sansTTFSize);
+	if (sansTTF)
+		sansWOFF = makeWOFF(sansTTF, sansTTFSize, &sansWOFFSize);
 	bluePNG = colorPNG(2, 2, 0, 0, 255, &blueSize);
 	RUN(testPlatformFonts);
 	RUN(testColorScheme);
@@ -1743,8 +1948,10 @@ int main(void)
 	RUN(testOverflowClip);
 	RUN(testPositioning);
 	RUN(testTextTransform);
+	RUN(testFontFace);
 	RUN(testFlexRow);
 	RUN(testFlexLinesAndColumns);
+	RUN(testGrid);
 	RUN(testFloats);
 	RUN(testTables);
 	RUN(testHostileTables);

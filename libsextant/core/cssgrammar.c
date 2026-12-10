@@ -32,6 +32,7 @@
 #define NAME_MAX 128
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+#define LAST_CODE_POINT 0x10FFFF	/* Unicode's last: a unicode-range past it is invalid (Fonts 4, 4.5) */
 
 /* ------------------------------------------------------------------ */
 /* Names                                                              */
@@ -219,6 +220,14 @@ typedef struct Node {
 	int count;
 	int bad;		/* something the reader did not know: the node matches nothing */
 	const struct Node *scope;	/* a <custom-ident>: the grammar it is in, whose keywords it is not */
+	/* a reference (<'property'>, <type>, <function()>): the grammar it names, looked up the first time it is
+	 * matched (resolved), NULL when there is none */
+	struct Node *target;
+	int resolved;
+	/* a <type>: what its name is, told the first time it is matched (TypeUnknown until then), and its numeric
+	 * type when it is one */
+	int typeClass;
+	const void *numeric;
 } Node;
 
 typedef struct {
@@ -1272,10 +1281,34 @@ static int isCustomIdent(const W_CSSValue *v)
  * A type of prose that is one value: 1 it matches, 0 it does not, -1 the
  * type is not one of these
  */
+/* what a <type>'s name is: matchType reads it once, then only what it says */
+enum { TypeUnknown, TypeDeclarationValue, TypeProse, TypeGrammar };
+
+/* the names matchesProseType knows besides the numeric types: the types given in prose */
+static const char *const proseTypes[] = { "zero", "opentype-tag", "dimension", "string", "string-token", "ident",
+	"ident-token", "unicode-range-token", "urange", "custom-ident", "dashed-ident", "custom-property-name", "url",
+	"hex-color", "color", "number-token", "dimension-token", "hash-token", "id", "url-token", "general-enclosed",
+	"timeline-range-name", "top", "right", "bottom", "left" };
+
+/* a type node's class and numeric type, worked out once */
+static void classifyType(const Node *type)
+{
+	Node *n = (Node *)type;
+
+	n->numeric = numericType(n->name);
+	if (strcmp(n->name, "declaration-value") == 0 || strcmp(n->name, "any-value") == 0)
+		n->typeClass = TypeDeclarationValue;
+	else
+		n->typeClass = n->numeric ? TypeProse : TypeGrammar;
+	for (size_t i = 0; i < COUNT(proseTypes) && n->typeClass == TypeGrammar; i++)
+		if (strcmp(n->name, proseTypes[i]) == 0)
+			n->typeClass = TypeProse;
+}
+
 static int matchesProseType(const Node *type, const W_CSSValue *v)
 {
 	const char *name = type->name;
-	const NumericType *numeric = numericType(name);
+	const NumericType *numeric = type->numeric;
 
 	if (numeric)
 		return matchesNumeric(numeric, type, v);
@@ -1299,6 +1332,9 @@ static int matchesProseType(const Node *type, const W_CSSValue *v)
 		return v->type == W_CSSString;
 	if (strcmp(name, "ident") == 0 || strcmp(name, "ident-token") == 0)
 		return v->type == W_CSSIdent;
+	/* a unicode-range descriptor's value, read again as such tokens (Syntax 3, 5.5.11); a range of Unicode only */
+	if (strcmp(name, "unicode-range-token") == 0 || strcmp(name, "urange") == 0)
+		return v->type == W_CSSUnicodeRange && v->rangeStart <= v->rangeEnd && v->rangeEnd <= LAST_CODE_POINT;
 	if (strcmp(name, "custom-ident") == 0)
 		return isCustomIdent(v);
 	if (strcmp(name, "dashed-ident") == 0 || strcmp(name, "custom-property-name") == 0)
@@ -1484,7 +1520,9 @@ static int matchType(Matcher *m, const Node *n, int pos, const Cont *k)
 {
 	const W_CSSTypeDefinition *def;
 
-	if (strcmp(n->name, "declaration-value") == 0 || strcmp(n->name, "any-value") == 0) {
+	if (n->typeClass == TypeUnknown)
+		classifyType(n);
+	if (n->typeClass == TypeDeclarationValue) {
 		int any = n->name[0] == 'a';
 
 		for (int end = m->count; end > pos; end--)
@@ -1492,7 +1530,7 @@ static int matchType(Matcher *m, const Node *n, int pos, const Cont *k)
 				return 1;
 		return 0;
 	}
-	if (pos < m->count) {
+	if (pos < m->count && n->typeClass == TypeProse) {
 		int r = matchesProseType(n, m->items[pos]);
 
 		/* a <custom-ident> is none of the keywords of where it is (Values 4, 4.2: the specifications exclude them) */
@@ -1504,12 +1542,13 @@ static int matchType(Matcher *m, const Node *n, int pos, const Cont *k)
 		if (r == 0)
 			return 0;
 	}
-	def = W_CSSFindType(n->name, strlen(n->name));
-	if (def && def->syntax) {
-		Node *syntax = typeSyntax(def);
-
-		return syntax ? match(m, syntax, pos, k) : 0;
+	if (!n->resolved) {
+		def = W_CSSFindType(n->name, strlen(n->name));
+		((Node *)n)->target = def && def->syntax ? typeSyntax(def) : NULL;
+		((Node *)n)->resolved = 1 + (def && def->syntax);	/* 2: a type of a grammar */
 	}
+	if (n->resolved == 2)
+		return n->target ? match(m, n->target, pos, k) : 0;
 	if (strcmp(n->name, "font-src-list") == 0) {
 		/* Fonts 4, 4.3: given in prose as a list of <font-src> */
 		static Node *list;
@@ -1654,17 +1693,23 @@ static int matchOnce(Matcher *m, const Node *n, int pos, const Cont *k)
 	case NodeType:
 		return matchType(m, n, pos, k);
 	case NodeProperty: {
-		const W_CSSPropertyDefinition *p = W_CSSFindProperty(n->name, strlen(n->name));
-		Node *syntax = p ? propertySyntax(p) : NULL;
+		if (!n->resolved) {
+			const W_CSSPropertyDefinition *p = W_CSSFindProperty(n->name, strlen(n->name));
 
-		return syntax && match(m, syntax, pos, k);
+			((Node *)n)->target = p ? propertySyntax(p) : NULL;
+			((Node *)n)->resolved = 1;
+		}
+		return n->target && match(m, n->target, pos, k);
 	}
 	case NodeFunctionRef: {
-		const W_CSSTypeDefinition *f = W_CSSFindFunction(n->name, strlen(n->name));
-		Node *syntax = f ? functionSyntax(f) : NULL;
+		if (!n->resolved) {
+			const W_CSSTypeDefinition *f = W_CSSFindFunction(n->name, strlen(n->name));
 
-		if (syntax)
-			return match(m, syntax, pos, k);
+			((Node *)n)->target = f ? functionSyntax(f) : NULL;
+			((Node *)n)->resolved = 1;
+		}
+		if (n->target)
+			return match(m, n->target, pos, k);
 		/* the math functions are code: one where a number goes */
 		if (pos < m->count && isMathFunction(m->items[pos]) && sameName(m->items[pos]->text, n->name))
 			return callCont(m, pos + 1, k);

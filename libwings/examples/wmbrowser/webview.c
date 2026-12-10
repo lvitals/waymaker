@@ -21,7 +21,8 @@
  * fetched in the background and, as it comes, the page is laid out
  * again (once for all that came within RELAYOUT_DELAY, or within the
  * time the last layout took when that was longer: a slow page is not
- * laid out more often than it can be). Files are read
+ * laid out more often than it can be). What could not be read (no answer, a
+ * connection cut) is asked for again a little later, a few times. Files are read
  * at once: they are on this computer. A picture is decoded once, on the
  * thread that fetched it: each layout makes new images of the bytes, the
  * view's decodeImage gives them the pixels kept (viewDecode).
@@ -47,6 +48,10 @@
 /* 8 bits a color component: the screens libwings draws on */
 #define SCREEN_COLOR_BITS 8
 #define RELAYOUT_DELAY 100	/* ms: what comes within it is laid out once */
+/* a resource that could not be read (the network, not an answer of the server) asked again, RETRIES times, the
+ * first after RETRY_DELAY ms, each next after twice as long */
+#define RETRIES 2
+#define RETRY_DELAY 1000
 #define MS_PER_SECOND 1000
 #define NS_PER_MS 1000000
 /* the largest picture decoded, in pixels: as Sextant's raster device */
@@ -63,6 +68,8 @@ typedef struct {
 	int width, height;
 	int askedWidth, askedHeight, scalable;	/* scalable: drawn at the size asked, kept for that size alone */
 	int sheet;		/* asked for by the cascade (a style sheet, an @import): its coming makes it again */
+	int attempts;		/* asked again after failing this many times */
+	int retrying;		/* failed: asked again when the view's retry timer fires */
 } Resource;
 
 struct WebView {
@@ -78,7 +85,15 @@ struct WebView {
 	const char *error;	/* why the last page asked for could not be shown */
 	Resource *resources;
 	int resourceCount;
+	/* the page's fonts (@font-face), opened once for all its layouts: the bytes they were opened from */
+	struct PageFont {
+		unsigned char *bytes;
+		size_t size;
+		SXFont *font;
+	} *fonts;
+	int fontCount;
 	WMHandlerID relayoutTimer;
+	WMHandlerID retryTimer;	/* the resources that failed asked again */
 	int relayoutMs;		/* what the last layout took: what comes within it (RELAYOUT_DELAY at least) waits for the next */
 	int readingSheets;	/* the cascade is reading the page's style sheets: what it asks for is one */
 
@@ -298,6 +313,25 @@ static void dropPicture(void *worked)
 static const LoadWork decodePicture = { decodeOnThread, dropPicture };
 
 static void resourceCame(const char *url, unsigned char *bytes, size_t size, FetchInfo *info, const char *error,
+			 void *worked, void *data);
+
+/* the resources that failed asked for again */
+static void retryNow(void *data)
+{
+	WebView *wv = data;
+
+	wv->retryTimer = NULL;
+	for (int i = 0; i < wv->resourceCount; i++) {
+		Resource *r = &wv->resources[i];
+
+		if (r->retrying) {
+			r->retrying = 0;
+			r->load = LoadInBackground(r->url, &decodePicture, resourceCame, wv);
+		}
+	}
+}
+
+static void resourceCame(const char *url, unsigned char *bytes, size_t size, FetchInfo *info, const char *error,
 			 void *worked, void *data)
 {
 	WebView *wv = data;
@@ -310,7 +344,15 @@ static void resourceCame(const char *url, unsigned char *bytes, size_t size, Fet
 
 		if (r->load && strcmp(r->url, url) == 0) {
 			r->load = NULL;
-			r->bytes = bytes;	/* NULL: failed, and not asked again */
+			if (bytes == NULL && r->attempts < RETRIES) {
+				/* not read: asked again a little later (a server that did not answer, a connection cut) */
+				r->retrying = 1;
+				if (wv->retryTimer == NULL)
+					wv->retryTimer = WMAddTimerHandler(RETRY_DELAY << r->attempts, retryNow, wv);
+				r->attempts++;
+				return;
+			}
+			r->bytes = bytes;	/* NULL: failed every time, not asked again */
 			r->size = size;
 			if (picture) {
 				r->rgba = picture->rgba;
@@ -328,6 +370,17 @@ static void resourceCame(const char *url, unsigned char *bytes, size_t size, Fet
 	free(bytes);
 	if (picture)
 		dropPicture(picture);
+}
+
+/* the engine's loading: a resource asked for and not come, or to be asked again */
+static int viewLoading(void *data, const char *url)
+{
+	WebView *wv = data;
+
+	for (int i = 0; i < wv->resourceCount; i++)
+		if (strcmp(wv->resources[i].url, url) == 0)
+			return wv->resources[i].load != NULL || wv->resources[i].retrying;
+	return 0;
 }
 
 /* the engine's load: files at once, the network from what has come, the rest asked for */
@@ -412,8 +465,55 @@ static unsigned char *viewDecode(void *data, const unsigned char *bytes, size_t 
 }
 
 /* what the page pointed to forgotten, what is coming of it no longer awaited */
+/* the platform's openFont: a font of the page opened once, the same bytes given the same font */
+static SXFont *viewOpenFont(void *data, const unsigned char *bytes, size_t size)
+{
+	WebView *wv = data;
+	const SXPlatform *platform = WingsPlatform(NULL);
+	struct PageFont *kept;
+	SXFont *font;
+
+	for (int i = 0; i < wv->fontCount; i++)
+		if (wv->fonts[i].size == size && memcmp(wv->fonts[i].bytes, bytes, size) == 0)
+			return wv->fonts[i].font;
+	font = platform->openFont(platform->data, bytes, size);
+	if (font == NULL)
+		return NULL;
+	wv->fonts = wrealloc(wv->fonts, (size_t)(wv->fontCount + 1) * sizeof(*wv->fonts));
+	kept = &wv->fonts[wv->fontCount++];
+	kept->bytes = wmalloc(size);
+	memcpy(kept->bytes, bytes, size);
+	kept->size = size;
+	kept->font = font;
+	return font;
+}
+
+/* the platform's closeFont: the page's fonts stay until the page goes (dropFonts) */
+static void viewCloseFont(void *data, SXFont *font)
+{
+	(void)data;
+	(void)font;
+}
+
+static void dropFonts(WebView *wv)
+{
+	const SXPlatform *platform = WingsPlatform(NULL);
+
+	for (int i = 0; i < wv->fontCount; i++) {
+		platform->closeFont(platform->data, wv->fonts[i].font);
+		wfree(wv->fonts[i].bytes);
+	}
+	wfree(wv->fonts);
+	wv->fonts = NULL;
+	wv->fontCount = 0;
+}
+
 static void dropResources(WebView *wv)
 {
+	if (wv->retryTimer) {
+		WMDeleteTimerHandler(wv->retryTimer);
+		wv->retryTimer = NULL;
+	}
 	for (int i = 0; i < wv->resourceCount; i++) {
 		CancelLoad(wv->resources[i].load);
 		wfree(wv->resources[i].url);
@@ -440,6 +540,7 @@ static void showDocument(WebView *wv, SXNode *document, const char *url)
 	dropLayout(wv);
 	dropCascade(wv);	/* it reads the page that goes */
 	dropResources(wv);
+	dropFonts(wv);
 	SXFreeNode(wv->document);
 	wfree(wv->url);
 	free(wv->base);
@@ -599,9 +700,14 @@ void StopWebView(WebView *wv)
 	wfree(wv->asked);
 	wv->asked = NULL;
 	wv->keepScroll = False;
+	if (wv->retryTimer) {
+		WMDeleteTimerHandler(wv->retryTimer);
+		wv->retryTimer = NULL;
+	}
 	for (int i = 0; i < wv->resourceCount; i++) {
 		CancelLoad(wv->resources[i].load);
 		wv->resources[i].load = NULL;
+		wv->resources[i].retrying = 0;
 	}
 }
 
@@ -610,7 +716,7 @@ int GetWebViewPending(WebView *wv)
 	int count = wv->pageLoad != NULL || wv->relayoutTimer != NULL;
 
 	for (int i = 0; i < wv->resourceCount; i++)
-		count += wv->resources[i].load != NULL;
+		count += wv->resources[i].load != NULL || wv->resources[i].retrying;
 	return count;
 }
 
@@ -804,6 +910,7 @@ static void handleEvents(WMEvent *event, void *data)
 		dropResources(wv);
 		dropLayout(wv);
 		dropCascade(wv);
+		dropFonts(wv);	/* after the layout and the cascade that set text in them */
 		SXFreeNode(wv->document);
 		wfree(wv->url);
 		free(wv->base);
@@ -835,7 +942,10 @@ WebView *CreateWebView(WMWidget *parent)
 	wv->zoom = 1;
 	wv->platform = *WingsPlatform(WMWidgetScreen(parent));
 	wv->platform.load = viewLoad;
+	wv->platform.loading = viewLoading;
 	wv->platform.decodeImage = viewDecode;
+	wv->platform.openFont = viewOpenFont;
+	wv->platform.closeFont = viewCloseFont;
 	wv->platform.data = wv;
 	wv->view = WMCreateView(WMWidgetView(parent), wv);
 	WMSetViewAcceptsFocus(wv->view, True);

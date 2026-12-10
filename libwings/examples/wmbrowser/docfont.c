@@ -237,6 +237,12 @@ SXFont *DocFontHandle(DocFont *font)
 	return &font->handle;
 }
 
+DocFont *DocFontOfHandle(SXFont *handle)
+{
+	/* the handle is its first member */
+	return handle && handle->ops == &fontOps ? (DocFont *)handle : NULL;
+}
+
 /* ---- the font as the graphics context asks of it ---- */
 
 static unsigned handleGlyphIndex(SXFont *handle, unsigned codepoint)

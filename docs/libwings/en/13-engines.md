@@ -123,7 +123,14 @@ WMAddThumbnailReader(&documents);
   changes, and the page is laid out again no more often than the last
   layout took. The platform says which picture types it decodes by
   wraster's `RSupportedDataFormats`, so a `<picture>` falls back to a
-  `<source>` it can show.
+  `<source>` it can show. Connections are kept open between requests to
+  the same server (HTTP/1.1 persistent connections, an idle one
+  checked before it is used and replaced once if the server closed
+  it), at most six fetches at once from a server; what could not be
+  read is asked for again a little later, twice. The page's fonts
+  (`@font-face`) are opened once and kept until the page goes; the
+  platform tells the engine what is still coming (`loading`), so a
+  font list waits for its file instead of fetching the next format.
 
 `make examples` builds them with the engines' trees beside
 (`../libsextant`, `../libquill`); `make check-examples` runs their tests,

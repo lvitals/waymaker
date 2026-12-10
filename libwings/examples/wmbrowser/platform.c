@@ -5,9 +5,11 @@
  * its font database (WINGs/WSystemFonts.h), what URLs point to (fetch.h), the
  * colors of the screen's palette (WMTextColor, WMBaseColor...: as they
  * are when asked, a new theme included), the pictures wraster reads
- * (their sizes and pixels), the bidi classes of WINGs/WBidi.h. Only translation
- * lives here: the choices are the engines' (which family, which face) or
- * libwings' (which fonts are installed, which colors are on).
+ * (their sizes and pixels), the fonts a page brings (opened from their
+ * bytes by the font file reader; WOFF tables inflated by WCompress.h),
+ * the bidi classes of WINGs/WBidi.h. Only translation lives here: the
+ * choices are the engines' (which family, which face) or libwings'
+ * (which fonts are installed, which colors are on).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -16,6 +18,7 @@
 #include "docfont.h"
 
 #include <WINGs/WBidi.h>
+#include <WINGs/WCompress.h>
 #include <WINGs/WSystemFonts.h>
 #include <WINGs/WUtil.h>
 
@@ -268,6 +271,29 @@ static int decodesImageType(void *data, const char *mimeType)
 	return 0;
 }
 
+/* a raw deflate stream decoded (the tables of a WOFF font) */
+static unsigned char *inflate(void *data, const void *bytes, size_t size, size_t maxOut, size_t *outSize,
+			      size_t *consumed)
+{
+	(void)data;
+	return WMInflate(bytes, size, maxOut, outSize, consumed);
+}
+
+/* a document's font from the bytes of its file (W_OpenFontData copies them) */
+static SXFont *openFont(void *data, const unsigned char *bytes, size_t size)
+{
+	DocFont *font = DocOpenFont(bytes, size, 0);
+
+	(void)data;
+	return font ? DocFontHandle(font) : NULL;
+}
+
+static void closeFont(void *data, SXFont *font)
+{
+	(void)data;
+	DocCloseFont(DocFontOfHandle(font));
+}
+
 const SXPlatform *WingsPlatform(WMScreen *scr)
 {
 	static const SXPlatform platform = {
@@ -280,6 +306,9 @@ const SXPlatform *WingsPlatform(WMScreen *scr)
 		.imageSize = imageSize,
 		.decodeImage = decodeImage,
 		.decodesImageType = decodesImageType,
+		.openFont = openFont,
+		.inflate = inflate,
+		.closeFont = closeFont,
 	};
 
 	if (paletteScreen == NULL)

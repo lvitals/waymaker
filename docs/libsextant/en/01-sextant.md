@@ -154,6 +154,7 @@ glyphs, so they hold at any size and for turned text.
 | `fallbackFont(data, codepoint, mono, &glyph)` | a font that has a character none of the chosen ones has |
 | `genericFamily(data, mono)` | the family `monospace` or the interface's stands for |
 | `load(data, url, &size)` | the bytes of an absolute URL (`data:` URLs never come here) |
+| `loading(data, url)` | whether bytes `load` did not give are on their way: the engine waits for them |
 | `systemColor(data, which, rgba)` | a system color (CSS Color 4, 6.2) |
 | `imageSize(data, bytes, size, &w, &h, ...)` | an image's natural size |
 | `bidiClass(data, codepoint)` | a character's bidi class (UAX #9) |
@@ -163,8 +164,9 @@ glyphs, so they hold at any size and for turned text.
 | `decodeImage(data, bytes, size, w, h, maxPixels, &outW, &outH, &scalable)` | an image's RGBA pixels (a scalable one drawn at w × h) |
 | `encodeImage(data, rgba, w, h, &outSize)` | RGBA pixels encoded as a picture |
 | `decodesImageType(data, mimeType)` | whether `decodeImage` decodes a MIME type: a `<picture>`'s `<source>` of another is passed over |
+| `openFont(data, bytes, size)`, `closeFont(data, font)` | a document's font (`@font-face`) from the bytes of a TrueType or OpenType file (WOFF unpacked by the engine) |
 
-Sextant itself asks the first seven, `decodeImage` and `decodesImageType`; Quill the others too.
+Sextant itself asks the first seven, `loading`, `decodeImage`, `decodesImageType`, `openFont`, `closeFont` and `inflate` (WOFF fonts); Quill the others too.
 
 ## 4 The tree of the engine
 

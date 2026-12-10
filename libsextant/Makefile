@@ -54,8 +54,8 @@ CORE_OBJS = core/encoding.o core/encodingdata.o core/url.o core/htmltokenizer.o 
 	core/htmlparser.o core/htmlstyle.o core/htmlhints.o core/xmlparser.o core/xmlserializer.o core/dom.o \
 	core/csssyntax.o core/cssselector.o core/csscolor.o core/cssdefinitions.o core/cssgrammar.o \
 	core/cssmedia.o core/csscompute.o core/csscascade.o core/csscounter.o core/csscounterdata.o \
-	core/linebreak.o core/linebreakdata.o core/casemap.o core/casemapdata.o core/cssfont.o core/csslayout.o core/cssgenerated.o \
-	core/cssinline.o core/csspaint.o core/csstable.o core/cssflex.o core/cssimage.o core/cssgradient.o core/csspage.o
+	core/linebreak.o core/linebreakdata.o core/casemap.o core/casemapdata.o core/woff.o core/cssfont.o core/csslayout.o core/cssgenerated.o \
+	core/cssinline.o core/csspaint.o core/csstable.o core/cssalign.o core/cssflex.o core/cssgrid.o core/cssimage.o core/cssgradient.o core/csspage.o
 # the public API (include/Sextant) on the core
 API_OBJS = api/sextant.o api/sxdom.o api/sxstyle.o api/sxlayout.o
 OBJS = $(BASE_OBJS) $(GRAPHICS_OBJS) $(CORE_OBJS) $(API_OBJS)
@@ -66,7 +66,7 @@ PUBLIC_HEADERS = include/Sextant/Sextant.h include/Sextant/SXDOM.h include/Sexta
 HEADERS = $(PUBLIC_HEADERS) base/webbaseP.h graphics/rasterizerP.h core/encodingP.h core/htmlP.h core/domP.h \
 	core/xmlparserP.h core/xmlserializerP.h core/cssP.h core/cssselectorP.h core/csscolorP.h core/cssdefinitionsP.h \
 	core/cssgrammarP.h core/cssmediaP.h core/csscomputeP.h core/csscascadeP.h core/htmlstyleP.h \
-	core/csscounterP.h core/linebreakP.h core/casemapP.h core/csslayoutP.h core/cssfontP.h core/urlP.h
+	core/csscounterP.h core/linebreakP.h core/casemapP.h core/woffP.h core/csslayoutP.h core/cssfontP.h core/urlP.h
 
 TESTS = tests/test_api tests/test_raster tests/test_webbase tests/test_encoding tests/test_url tests/test_htmltokenizer \
 	tests/test_htmlparser tests/test_xmlparser tests/test_csssyntax tests/test_cssselector \

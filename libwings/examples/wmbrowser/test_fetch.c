@@ -31,6 +31,7 @@
 static pid_t server, secureServer;
 static int port, securePort;
 static SSL *serving;		/* the TLS of the connection the child answers, NULL plain */
+static int accepted;		/* the connections the child has taken (/count tells) */
 static char certificate[] = "/tmp/test_fetch_certXXXXXX";
 static EVP_PKEY *key;
 static X509 *cert;
@@ -132,6 +133,15 @@ static void answer(int fd, const char *path)
 		say(fd, head);
 	} else if (strcmp(path, "/short") == 0) {
 		say(fd, "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nnot all of it");
+	} else if (strcmp(path, "/count") == 0) {
+		char body[32], text[128];
+
+		/* the connection stays open: the next request may come on it */
+		snprintf(body, sizeof(body), "%d", accepted);
+		snprintf(text, sizeof(text), "HTTP/1.1 200 OK\r\nContent-Length: %zu\r\n\r\n%s", strlen(body), body);
+		say(fd, text);
+	} else if (strcmp(path, "/bye") == 0) {
+		say(fd, "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 3\r\n\r\nbye");
 	} else if (strcmp(path, "/garbage") == 0) {
 		say(fd, "this is no HTTP\r\n\r\n");
 	} else {
@@ -168,20 +178,28 @@ static void serve(int listener, SSL_CTX *context)
 				continue;
 			}
 		}
-		while (n < sizeof(request) - 1) {
-			ssize_t r = readSome(fd, request + n, sizeof(request) - 1 - n);
+		accepted++;
+		/* the requests of the connection: one, or more after /count (which keeps it open) */
+		for (;;) {
+			n = 0;
+			path[0] = '\0';
+			while (n < sizeof(request) - 1) {
+				ssize_t r = readSome(fd, request + n, sizeof(request) - 1 - n);
 
-			if (r <= 0)
-				break;
-			n += (size_t)r;
+				if (r <= 0)
+					break;
+				n += (size_t)r;
+				request[n] = '\0';
+				if (strstr(request, "\r\n\r\n"))
+					break;
+			}
 			request[n] = '\0';
-			if (strstr(request, "\r\n\r\n"))
+			snprintf(host, sizeof(host), "\r\nHost: 127.0.0.1:%d\r\n", context ? securePort : port);
+			if (sscanf(request, "GET %255s HTTP/1.1", path) == 1 && strstr(request, host))
+				answer(fd, path);
+			if (n == 0 || strcmp(path, "/count") != 0)
 				break;
 		}
-		request[n] = '\0';
-		snprintf(host, sizeof(host), "\r\nHost: 127.0.0.1:%d\r\n", context ? securePort : port);
-		if (sscanf(request, "GET %255s HTTP/1.1", path) == 1 && strstr(request, host))
-			answer(fd, path);
 		if (serving) {
 			SSL_shutdown(serving);
 			SSL_free(serving);
@@ -289,6 +307,25 @@ static char *fetch(const char *path, FetchInfo *info, const char **error)
 	wfree(url);
 	free(bytes);
 	return text;
+}
+
+/* a connection kept open for the next request to its server: no new connection until the server closes it */
+static void testKeptConnections(void)
+{
+	char *first = fetch("/count", NULL, NULL), *second = fetch("/count", NULL, NULL), *bye = fetch("/bye", NULL, NULL);
+	char *after = fetch("/count", NULL, NULL);
+
+	CHECK(first != NULL && second != NULL && after != NULL);
+	if (first && second && after) {
+		CHECK_STR(second, first);		/* asked on the same connection */
+		CHECK_INT(atoi(after), atoi(first) + 1);	/* /bye closed it: a new one */
+	}
+	CHECK_STR(bye, "bye");
+	wfree(fetch("/bye", NULL, NULL));	/* the connection left closed for the tests after */
+	wfree(first);
+	wfree(second);
+	wfree(bye);
+	wfree(after);
 }
 
 static void testFraming(void)
@@ -441,6 +478,7 @@ int main(void)
 	signal(SIGPIPE, SIG_IGN);
 	startServers();
 	RUN(testFraming);
+	RUN(testKeptConnections);
 	RUN(testCodings);
 	RUN(testRedirections);
 	RUN(testFailures);

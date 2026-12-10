@@ -588,7 +588,7 @@ static void writePixel(Pixels *image, int x, int y, const float in[4])
 	for (int c = 0; c < 4; c++) {
 		float v = in[c] < 0 ? 0 : in[c] > 1 ? 1 : in[c];
 
-		p[c] = (unsigned char)lroundf(v * CHANNEL_MAX);
+		p[c] = (unsigned char)(v * CHANNEL_MAX + 0.5f);	/* rounded to the nearest, as lroundf */
 	}
 }
 
@@ -769,29 +769,62 @@ static void paintArea(RasterDevice *raster, int x0, int y0, int x1, int y1, cons
 {
 	Pixels *layer = currentLayer(raster);
 	const SX_ClipMask *clip = currentClip(raster);
-	int width = x1 - x0;
+	int width = x1 - x0, solid = source->kind == SourceSolid;
+	double *columns = NULL;
+	float color[4];
 
 	if (layer == NULL || x0 >= x1 || y0 >= y1)
 		return;
 	markDrawn(raster, x0, y0, x1, y1);
+	if (solid)
+		colorOf(source->color, color);
+	/* a clip without a mask is a rectangle: how much of each column and of each row it lets through, the pixel
+	 * the product (as SX_ClipMaskAt gives it), the columns' worked out once */
+	if (clipped && clip->coverage == NULL) {
+		columns = malloc(sizeof(double) * (size_t)width);
+		for (int x = x0; columns && x < x1; x++) {
+			double w = fmin(x + 1, clip->right) - fmax(x, clip->left);
+
+			columns[x - x0] = x < clip->x0 || x >= clip->x1 || w < 0 ? 0 : w;
+		}
+	}
 	for (int y = y0; y < y1; y++) {
+		double row = 0;
+
+		if (columns) {
+			row = fmin(y + 1, clip->bottom) - fmax(y, clip->top);
+			if (y < clip->y0 || y >= clip->y1 || row < 0)
+				continue;
+		}
 		for (int x = x0; x < x1; x++) {
 			float amount = coverage ? fminf(coverage[(size_t)(y - y0) * (size_t)width + (size_t)(x - x0)], 1) : 1;
 			float s[4], p[4];
 
-			if (clipped)
+			if (columns)
+				amount *= columns[x - x0] * row <= 0 ? 0.0f : (float)(columns[x - x0] * row);
+			else if (clipped)
 				amount *= SX_ClipMaskAt(clip, x, y);
 			if (amount <= 0)
 				continue;
-			sourceAt(source, x, y, s);
+			if (solid)
+				memcpy(s, color, sizeof(s));
+			else
+				sourceAt(source, x, y, s);
 			amount *= s[3] * source->alpha;
 			if (amount <= 0)
 				continue;
+			if (amount >= 1 && source->blend == SXBlendNormal) {
+				/* opaque and normal: the source replaces the pixel (what composite gives then) */
+				s[3] = 1;
+				writePixel(layer, x, y, s);
+				continue;
+			}
 			readPixel(layer, x, y, p);
 			composite(p, s, amount, source->blend);
 			writePixel(layer, x, y, p);
 		}
 	}
+	free(columns);
 }
 
 /* the device pixels a flattened path covers within the clip, as coverage: NULL when there are none, or when
@@ -985,7 +1018,8 @@ static void rasterPushClip(SXDevice *device, const SXPath *path, SXMatrix ctm, S
 {
 	RasterDevice *raster = (RasterDevice *)device;
 	const SX_ClipMask *outer = currentClip(raster);
-	SX_ClipMask clip = { 0, 0, 0, 0, NULL };
+	SX_ClipMask clip = { 0, 0, 0, 0, NULL, 0, 0, 0, 0 };
+	double left, top, right, bottom;
 	SX_FlatPath flat;
 	int x0, y0, x1, y1, ranOut = 0;
 
@@ -1009,6 +1043,29 @@ static void rasterPushClip(SXDevice *device, const SXPath *path, SXMatrix ctm, S
 	SX_FlattenPath(path, toDeviceOf(device, ctm), FLATTEN_TOLERANCE, &flat);
 	if (flat.failed) {
 		ranOut = 1;
+	} else if (SX_FlatPathRectangle(&flat, &left, &top, &right, &bottom)) {
+		/* an axis-aligned rectangle (a box's overflow clip): no mask of its own, its edges kept as they are (a
+		 * pixel they cross passes in part); a mask only when the outer clip has one, the two multiplied */
+		x0 = (int)floor(left), y0 = (int)floor(top), x1 = (int)ceil(right), y1 = (int)ceil(bottom);
+		if (clipRectangle(raster, &x0, &y0, &x1, &y1)) {
+			SX_ClipMask rectangle = { x0, y0, x1, y1, NULL, left, top, right, bottom };
+
+			if (outer->coverage == NULL) {
+				clip = rectangle;
+				clip.left = fmax(left, outer->left);
+				clip.top = fmax(top, outer->top);
+				clip.right = fmin(right, outer->right);
+				clip.bottom = fmin(bottom, outer->bottom);
+			} else if (!SX_InitClipMask(&clip, x0, y0, x1, y1)) {
+				ranOut = 1;
+			} else {
+				for (int y = y0; y < y1; y++)
+					for (int x = x0; x < x1; x++)
+						clip.coverage[(size_t)(y - y0) * (size_t)(x1 - x0) + (size_t)(x - x0)]
+						    = (unsigned char)(SX_ClipMaskAt(outer, x, y) * SX_ClipMaskAt(&rectangle, x, y)
+								      * SX_CLIP_OPAQUE + 0.5f);
+			}
+		}
 	} else if (SX_FlatPathPixelBounds(&flat, &x0, &y0, &x1, &y1) && clipRectangle(raster, &x0, &y0, &x1, &y1)) {
 		/* the path's coverage over the pixels both it and the outer clip reach, times the outer clip */
 		if (!SX_InitClipMask(&clip, x0, y0, x1, y1) || !SX_ClipMaskAddPath(&clip, &flat, rule))
@@ -1138,6 +1195,8 @@ SXDevice *SXNewRasterDevice(unsigned char *rgba, int width, int height, double p
 	raster->target = (Pixels){ rgba, width, height };
 	raster->page.x1 = width;
 	raster->page.y1 = height;
+	raster->page.right = width;
+	raster->page.bottom = height;
 	/* white paper */
 	memset(rgba, 0xff, (size_t)width * (size_t)height * 4);
 	return &raster->device;

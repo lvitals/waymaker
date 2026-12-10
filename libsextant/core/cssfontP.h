@@ -19,8 +19,8 @@
 
 typedef struct W_CSSFonts W_CSSFonts;
 
-/* NULL platform: nothing installed */
-W_CSSFonts *W_NewCSSFonts(const SXPlatform *platform);
+/* NULL platform: nothing installed; NULL cascade: no @font-face (the faces read when first asked for) */
+W_CSSFonts *W_NewCSSFonts(const SXPlatform *platform, W_CSSCascade *cascade);
 void W_FreeCSSFonts(W_CSSFonts *fonts);
 /* the font that sets a character in a style, the glyph in *glyph; NULL when no font has it. The platform's */
 SXFont *W_CSSFontFor(W_CSSFonts *fonts, const W_CSSStyle *style, unsigned cp, unsigned *glyph);

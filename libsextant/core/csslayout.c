@@ -3,9 +3,9 @@
  *
  * The boxes (CSS Display 3, 2; CSS 2.1, 9.2): each element its style, by
  * the cascade, and by its display the box it generates: none, a block
- * container (block, flow-root, list-item, and for now grid, not laid out
- * yet), a flex container (its children blockified into flex items, laid
- * out by cssflex.c), a table (its wrapper, the table box and
+ * container (block, flow-root, list-item), a flex or grid container (its
+ * children blockified into items, laid out by cssflex.c and cssgrid.c), a
+ * table (its wrapper, the table box and
  * the boxes inside, the missing ones made anonymous: 17.2.1), an inline
  * box, an atomic inline (inline-block, inline-table and the other
  * inline-level block containers), or none but its children's (contents).
@@ -103,7 +103,9 @@ static const char propertyNames[W_CSSP_Count][32] = {
 	"color-scheme",
 	"flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis",
 	"justify-content", "align-items", "align-self", "align-content", "row-gap",
-	"column-gap", "order",
+	"column-gap", "order", "grid-template-columns", "grid-template-rows", "grid-template-areas",
+	"grid-auto-columns", "grid-auto-rows", "grid-auto-flow", "grid-row-start", "grid-row-end",
+	"grid-column-start", "grid-column-end", "justify-items", "justify-self",
 };
 
 static int propertyIndex[W_CSSP_Count];
@@ -292,6 +294,7 @@ typedef struct {
 	int formattingRoot;		/* its inner display makes a new block formatting context */
 	int table;			/* W_CSSTable*: a table (W_CSSTableBox), or an internal table part */
 	int flex;			/* a flex container (flex, inline-flex) */
+	int grid;			/* a grid container (grid, inline-grid) */
 } Display;
 
 static int hasIdent(const W_CSSValueList *list, const char *ident)
@@ -319,7 +322,7 @@ static Display displayOf(const W_CSSStyle *style)
 		{ "table-column", W_CSSTableColumn }, { "table-caption", W_CSSTableCaption },
 	};
 	const W_CSSValueList *v = W_CSSLayoutValue(style, W_CSSP_Display);
-	Display d = { DisplayBlock, 0, W_CSSTableNone, 0 };
+	Display d = { DisplayBlock, 0, W_CSSTableNone, 0, 0 };
 
 	if (hasIdent(v, "none"))
 		d.kind = DisplayNone;
@@ -339,6 +342,7 @@ static Display displayOf(const W_CSSStyle *style)
 		if (hasIdent(v, "table") || hasIdent(v, "inline-table"))
 			d.table = W_CSSTableBox;
 		d.flex = hasIdent(v, "flex") || hasIdent(v, "inline-flex");
+		d.grid = hasIdent(v, "grid") || hasIdent(v, "inline-grid");
 		for (size_t i = 0; i < sizeof(parts) / sizeof(parts[0]); i++)
 			if (hasIdent(v, parts[i].name)) {
 				d.table = parts[i].part;
@@ -937,7 +941,7 @@ static void *grow(void *items, int count, size_t size)
  */
 static void anchorOutOfFlow(Builder *g, W_CSSBox *box, W_CSSBox ***list, int *count)
 {
-	if (!g->container->flex && (g->haveInline || g->depth > 0)) {
+	if (!g->container->flex && !g->container->grid && (g->haveInline || g->depth > 0)) {
 		W_CSSInline *in;
 
 		currentOwner(g);
@@ -947,8 +951,9 @@ static void anchorOutOfFlow(Builder *g, W_CSSBox *box, W_CSSBox ***list, int *co
 		in->anchorIndex[in->anchorCount] = in->length;
 		in->anchorBox[in->anchorCount++] = box;
 	} else {
-		/* in a flex container: where its content box starts, as if it were the only item (Flexbox 1, 4.1) */
-		box->anchorPrevious = g->container->flex ? NULL : g->container->last;
+		/* in a flex or grid container: where its content box starts, as if it were the only item (Flexbox 1,
+		 * 4.1; Grid 2, 9.1) */
+		box->anchorPrevious = g->container->flex || g->container->grid ? NULL : g->container->last;
 		*list = grow(*list, *count, sizeof(W_CSSBox *));
 		(*list)[(*count)++] = box;
 	}
@@ -1096,8 +1101,9 @@ static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *st
 		buildPositioned(g, node, style, pseudoText, d);
 		return;
 	}
-	if (g->container->flex) {
-		/* a flex item: blockified (Display 3, 2.7), not floated, a formatting context of its own (Flexbox 1, 4) */
+	if (g->container->flex || g->container->grid) {
+		/* a flex or grid item: blockified (Display 3, 2.7), not floated, a formatting context of its own (Flexbox 1,
+		 * 4; Grid 2, 6) */
 		if (d.kind == DisplayInline || d.kind == DisplayAtomic)
 			d.kind = DisplayBlock;
 		d.formattingRoot = 1;
@@ -1303,6 +1309,7 @@ static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSSt
 		return g.container;
 	}
 	g.container->flex = d.flex;
+	g.container->grid = d.grid;
 	if (W_DomIsHTML(node, "img")) {
 		const char *alt = W_DomAttributeValue(node, "alt");
 
@@ -1431,7 +1438,7 @@ static W_CSSBox *tableBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSSt
 		addText(&b, text, strlen(text), style, b.root);
 		box->inlines = finishInline(&b, 0);
 	} else
-		box = buildBlock(l, node, style, (Display) { DisplayBlock, 1, W_CSSTableNone, 0 });
+		box = buildBlock(l, node, style, (Display) { DisplayBlock, 1, W_CSSTableNone, 0, 0 });
 	box->tablePart = part;
 	box->formattingRoot = 1;
 	appendBox(parent, box);
@@ -2460,6 +2467,8 @@ static double layoutContent(W_CSSLayout *l, W_CSSBox *box, double cbHeight, Stru
 	*resolved = NAN;
 	if (box->flex)
 		return W_CSSLayoutFlex(l, box, ownHeight);
+	if (box->grid)
+		return W_CSSLayoutGrid(l, box, ownHeight);
 	if (root) {
 		own = SX_Alloc(sizeof(W_CSSFloatContext));
 		memset(own, 0, sizeof(*own));
@@ -2748,6 +2757,12 @@ static void intrinsicWidths(W_CSSLayout *l, W_CSSBox *box, double *min, double *
 	*min = *max = 0;
 	if (box->flex) {
 		W_CSSFlexIntrinsicWidths(l, box, min, max);
+		*min += edges;
+		*max += edges;
+		return;
+	}
+	if (box->grid) {
+		W_CSSGridIntrinsicWidths(l, box, min, max);
 		*min += edges;
 		*max += edges;
 		return;
@@ -3250,7 +3265,7 @@ W_CSSLayout *W_CSSLayoutDocument(W_CSSCascade *cascade, const W_DomNode *documen
 	memset(l, 0, sizeof(*l));
 	l->cascade = cascade;
 	l->options = *options;
-	l->fonts = W_NewCSSFonts(options->platform);
+	l->fonts = W_NewCSSFonts(options->platform, cascade);
 	l->base = W_DocumentBaseURL(document, options->base);
 	l->width = options->viewportWidth;
 	l->height = options->viewportHeight;

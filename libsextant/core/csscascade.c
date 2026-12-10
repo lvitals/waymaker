@@ -358,7 +358,7 @@ W_CSSCascade *W_NewCSSCascade(const W_CSSCascadeOptions *options)
 
 	if (options)
 		c->options = *options;
-	c->fonts = W_NewCSSFonts(c->options.platform);
+	c->fonts = W_NewCSSFonts(c->options.platform, c);
 	/* each origin's unlayered styles: the roots of its layers; then the presentational hints' */
 	c->layers = SX_Alloc(sizeof(Layer) * (HINT_LAYER + 1));
 	for (int i = 0; i <= HINT_LAYER; i++) {
@@ -1373,6 +1373,10 @@ static void readDescriptors(Sheet *s, const W_CSSRule *rule, int layer)
 		if (valid)
 			addValue(&b->descriptors, &b->count, d->name, &d->value, 1);
 	}
+	/* their url()s (a @font-face's src) resolved against the sheet, as the declarations' are */
+	if (s->c->readingBase)
+		for (int k = 0; k < b->count; k++)
+			relativeURLs(&b->descriptors[k].value, s->c->readingBase, 1);
 	W_FreeCSSItems(&items);
 }
 

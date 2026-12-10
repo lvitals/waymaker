@@ -280,8 +280,14 @@ static void reply(int fd, const char *type, const char *body)
 		return;
 }
 
+/* a page whose style sheet is not answered the first time it is asked for */
+static const char flakyPage[] = "<!DOCTYPE html><link rel=stylesheet href='flaky.css'>"
+				"<body style='margin: 0'><div class=box style='height: 100px'></div>";
+
 static void serve(int listener)
 {
+	int flakyAsked = 0;
+
 	for (;;) {
 		int fd = accept(listener, NULL, NULL);
 		char request[2048] = "";
@@ -295,6 +301,10 @@ static void serve(int listener)
 			reply(fd, "text/html", networkPage);
 		} else if (n > 0 && strncmp(request, "GET /style.css ", 15) == 0) {
 			sleep(1);
+			reply(fd, "text/css", networkStyle);
+		} else if (n > 0 && strncmp(request, "GET /flaky ", 11) == 0) {
+			reply(fd, "text/html", flakyPage);
+		} else if (n > 0 && strncmp(request, "GET /flaky.css ", 15) == 0 && flakyAsked++ > 0) {
 			reply(fd, "text/css", networkStyle);
 		}
 		/* anything else: closed without an answer */
@@ -388,12 +398,24 @@ static void testNetwork(void)
 	CHECK(GetWebViewError(view) != NULL);
 	CHECK_STR(GetWebViewURL(view), page);
 
+	/* a style sheet not answered at first: asked again, the page laid out with it */
+	{
+		char *flaky = wstrprintf("http://127.0.0.1:%d/flaky", port);
+		int doneBefore = done;
+
+		CHECK(LoadWebViewURL(view, flaky, NULL));
+		waitFor(&done, doneBefore + 1, 15);
+		CHECK_INT(GetWebViewPending(view), 0);
+		CHECK(tPixel(view, 50, 50) == BLUE);
+		wfree(flaky);
+	}
+
 	/* stopped: never told */
 	CHECK(LoadWebViewURL(view, page, NULL));
 	StopWebView(view);
 	CHECK(GetWebViewLoadingURL(view) == NULL);
-	waitFor(&loaded, 4, 2);
-	CHECK_INT(loaded, 3);
+	waitFor(&loaded, 5, 2);
+	CHECK_INT(loaded, 4);
 	CHECK_INT(failedLoads, 1);
 
 	closeView();

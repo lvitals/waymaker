@@ -28,6 +28,8 @@ DocFont *DocUseFontFile(W_FontFile *file);
 void DocCloseFont(DocFont *font);
 /* what the graphics context draws with: valid while the font is open */
 SXFont *DocFontHandle(DocFont *font);
+/* the font a handle DocFontHandle gave is of; NULL when it is not one of these */
+DocFont *DocFontOfHandle(SXFont *handle);
 /* its file, for what maps a document's codes to glyphs (cmaps, names, CIDs) */
 W_FontFile *DocFontFile(DocFont *font);
 /* how far the font reaches above the baseline and below it (negative), in ems */

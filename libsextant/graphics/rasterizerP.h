@@ -88,6 +88,8 @@ float *SX_FlatPathCoverageIn(const SX_FlatPath *path, int left, int top, int wid
 			     int *rowMin, int *rowMax);
 /* the device pixels the path reaches: [x0, x1) x [y0, y1); 0 for an empty path */
 int SX_FlatPathPixelBounds(const SX_FlatPath *path, int *x0, int *y0, int *x1, int *y1);
+/* whether the path is one axis-aligned rectangle (edges anywhere): its edges then, in device pixels */
+int SX_FlatPathRectangle(const SX_FlatPath *path, double *left, double *top, double *right, double *bottom);
 
 /* ------------------------------------------------------------------ */
 /* Clips                                                              */
@@ -96,10 +98,12 @@ int SX_FlatPathPixelBounds(const SX_FlatPath *path, int *x0, int *y0, int *x1, i
 #define SX_CLIP_OPAQUE 255	/* a pixel that passes whole */
 
 /* how much of each device pixel of a rectangle passes, 0 to SX_CLIP_OPAQUE; nothing outside it. coverage NULL:
- * the whole rectangle passes */
+ * the rectangle left, top, right, bottom passes (in device pixels, edges maybe within a pixel: that pixel passes
+ * in the part it covers), [x0, x1) x [y0, y1) the pixels it reaches */
 typedef struct {
 	int x0, y0, x1, y1;
 	unsigned char *coverage;	/* (x1 - x0) * (y1 - y0), row by row */
+	double left, top, right, bottom;
 } SX_ClipMask;
 
 /* a clip of the rectangle through which nothing passes yet; 0 when memory runs out */

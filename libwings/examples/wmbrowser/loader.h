@@ -2,7 +2,8 @@
  * loader.h -- fetches that do not stop the window: FetchURL on threads (loader.c)
  *
  * Each URL is fetched (fetch.h) on a thread of its own, at most
- * MAX_THREADS at once, the others waiting their turn, and what came
+ * PER_SERVER at once from one server and MAX_THREADS from all, the
+ * others waiting their turn, and what came
  * worked on there too (LoadWork: a picture decoded, say). What comes
  * back is given on the thread of the window, from its event loop (a
  * pipe watched with WMAddInputHandler): done runs there, never on a

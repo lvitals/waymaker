@@ -31,18 +31,6 @@
 #include <string.h>
 #include <strings.h>
 
-/* the alignments of justify-content, align-content, align-items and align-self */
-typedef enum {
-	AlignStart,		/* flex-start, start, self-start, normal where it is not stretch, left, the fallbacks */
-	AlignEnd,
-	AlignCenter,
-	AlignSpaceBetween,
-	AlignSpaceAround,
-	AlignSpaceEvenly,
-	AlignStretch,
-	AlignBaseline
-} Align;
-
 typedef struct {
 	W_CSSBox *box;
 	int order;
@@ -55,7 +43,7 @@ typedef struct {
 	double crossEdges;
 	double cross;		/* the cross size (content box) */
 	double ascent;		/* a baseline-aligned item's baseline from its margin box's cross start */
-	Align align;
+	W_CSSAlign align;
 	int autoMain[2], autoCross[2];	/* its margins at the main start and end, the cross start and end, auto */
 	int frozen;
 	double violation;
@@ -106,52 +94,6 @@ static double numberOf(const W_CSSStyle *style, W_CSSLayoutProperty property, do
 	return v && v->type == W_CSSNumber ? v->number : fallback;
 }
 
-/* whether an alignment value holds a keyword */
-static int holds(const W_CSSValueList *list, const char *ident)
-{
-	for (int i = 0; i < list->count; i++)
-		if (list->items[i].type == W_CSSIdent && strcasecmp(list->items[i].text, ident) == 0)
-			return 1;
-	return 0;
-}
-
-/*
- * An alignment (Box Alignment 3) along an axis that may be reversed: start
- * and end are the writing mode's, flex-start and flex-end the axis'; left
- * and right physical (row axes only). normal: stretch where it may
- * stretch (normalStretch), else start. auto: NULL here, the caller's.
- */
-static Align alignmentOf(const W_CSSValueList *list, int axisReversed, int physicalReversed, int normalStretch)
-{
-	if (holds(list, "center"))
-		return AlignCenter;
-	if (holds(list, "space-between"))
-		return AlignSpaceBetween;
-	if (holds(list, "space-around"))
-		return AlignSpaceAround;
-	if (holds(list, "space-evenly"))
-		return AlignSpaceEvenly;
-	if (holds(list, "stretch"))
-		return AlignStretch;
-	if (holds(list, "baseline"))
-		return AlignBaseline;
-	if (holds(list, "flex-end"))
-		return AlignEnd;
-	if (holds(list, "flex-start") || holds(list, "self-start"))
-		return AlignStart;
-	if (holds(list, "self-end"))
-		return AlignEnd;
-	/* the writing mode's start: the axis' end when only the flex direction reversed it */
-	if (holds(list, "start"))
-		return axisReversed ? AlignEnd : AlignStart;
-	if (holds(list, "end"))
-		return axisReversed ? AlignStart : AlignEnd;
-	if (holds(list, "left"))
-		return physicalReversed ? AlignEnd : AlignStart;
-	if (holds(list, "right"))
-		return physicalReversed ? AlignStart : AlignEnd;
-	return normalStretch ? AlignStretch : AlignStart;
-}
 
 static int rightToLeft(const W_CSSStyle *style)
 {
@@ -300,7 +242,7 @@ static double crossWidth(W_CSSLayout *l, Item *it, double available, int stretch
  * its content was measured.
  */
 static void baseSize(W_CSSLayout *l, const Axes *a, Item *it, double width, double mainBasis,
-		     double cbHeight, Align itemsAlign)
+		     double cbHeight, W_CSSAlign itemsAlign)
 {
 	W_CSSBox *b = it->box;
 	W_CSSLayoutProperty size = a->row ? W_CSSP_Width : W_CSSP_Height;
@@ -318,7 +260,7 @@ static void baseSize(W_CSSLayout *l, const Axes *a, Item *it, double width, doub
 		it->shrink = 0;
 	it->align = itemsAlign;
 	if (b->node && !identIs(b->style, W_CSSP_AlignSelf, "auto"))
-		it->align = alignmentOf(W_CSSLayoutValue(b->style, W_CSSP_AlignSelf), a->wrapReverse, 0, 1);
+		it->align = W_CSSAlignmentOf(W_CSSLayoutValue(b->style, W_CSSP_AlignSelf), a->wrapReverse, 0, 1);
 	/* the widths its content takes, its margins of no basis taken out (they are worked out again below) */
 	if (a->row) {
 		W_CSSContentIntrinsicWidths(l, b, &minContent, &maxContent);
@@ -370,7 +312,7 @@ static void baseSize(W_CSSLayout *l, const Axes *a, Item *it, double width, doub
 		/* a column: its width first, then its content's height at that width */
 		double content;
 
-		b->width = crossWidth(l, it, width, it->align == AlignStretch);
+		b->width = crossWidth(l, it, width, it->align == W_CSSAlignStretch);
 		content = W_CSSLayoutSizedBox(l, b, b->width, -1, cbHeight);
 		minContent = maxContent = content;
 	}
@@ -469,35 +411,6 @@ static void resolveFlexible(const Axes *a, Item *items, int count, double availa
 	}
 }
 
-/* the room an alignment leaves before the first of count things and between them, of free */
-static void distribute(Align align, double free, int count, double *before, double *between)
-{
-	*before = *between = 0;
-	if (free < 0 && align != AlignEnd && align != AlignCenter)
-		/* the fallbacks: the distributed ones start, or are centered (Box Alignment 3, 4.3) */
-		align = align == AlignSpaceAround || align == AlignSpaceEvenly ? AlignCenter : AlignStart;
-	switch (align) {
-	case AlignEnd:
-		*before = free;
-		break;
-	case AlignCenter:
-		*before = free / 2;
-		break;
-	case AlignSpaceBetween:
-		*between = count > 1 ? free / (count - 1) : 0;
-		break;
-	case AlignSpaceAround:
-		*between = count > 0 ? free / count : 0;
-		*before = *between / 2;
-		break;
-	case AlignSpaceEvenly:
-		*between = free / (count + 1);
-		*before = *between;
-		break;
-	default:
-		break;
-	}
-}
 
 /* an item's ascent: its first baseline from its margin box's cross start (row only), else its border box's bottom */
 static double ascentOf(const Item *it)
@@ -518,7 +431,7 @@ double W_CSSLayoutFlex(W_CSSLayout *l, W_CSSBox *box, double ownHeight)
 	Item *items;
 	Line *lines;
 	int count, lineCount = 0, hasMax = 0, autoMin = 0;
-	Align justify, itemsAlign, content;
+	W_CSSAlign justify, itemsAlign, content;
 
 	items = collectItems(box, &count);
 	if (count == 0) {
@@ -538,10 +451,10 @@ double W_CSSLayoutFlex(W_CSSLayout *l, W_CSSBox *box, double ownHeight)
 	crossGap = gapOf(box->style, a.row ? W_CSSP_RowGap : W_CSSP_ColumnGap, a.row ? ownHeight : width);
 	/* start and end: the writing mode's, the main axis' ends only when flex-direction reverses it; left and right
 	 * physical, along a row */
-	justify = alignmentOf(W_CSSLayoutValue(box->style, W_CSSP_JustifyContent), a.reverse, a.row && a.mainReversed,
+	justify = W_CSSAlignmentOf(W_CSSLayoutValue(box->style, W_CSSP_JustifyContent), a.reverse, a.row && a.mainReversed,
 			      0);
-	itemsAlign = alignmentOf(W_CSSLayoutValue(box->style, W_CSSP_AlignItems), a.wrapReverse, 0, 1);
-	content = alignmentOf(W_CSSLayoutValue(box->style, W_CSSP_AlignContent), a.wrapReverse, 0, 1);
+	itemsAlign = W_CSSAlignmentOf(W_CSSLayoutValue(box->style, W_CSSP_AlignItems), a.wrapReverse, 0, 1);
+	content = W_CSSAlignmentOf(W_CSSLayoutValue(box->style, W_CSSP_AlignContent), a.wrapReverse, 0, 1);
 
 	for (int i = 0; i < count; i++) {
 		items[i].box->formattingRoot = 1;
@@ -610,7 +523,7 @@ double W_CSSLayoutFlex(W_CSSLayout *l, W_CSSBox *box, double ownHeight)
 		for (int i = line->first; i < line->first + line->count; i++) {
 			Item *it = &items[i];
 
-			if (a.row && it->align == AlignBaseline && !it->autoCross[0] && !it->autoCross[1]) {
+			if (a.row && it->align == W_CSSAlignBaseline && !it->autoCross[0] && !it->autoCross[1]) {
 				line->ascent = fmax(line->ascent, it->ascent);
 				descent = fmax(descent, outerCross(&a, it) - it->ascent);
 			} else
@@ -629,13 +542,13 @@ double W_CSSLayoutFlex(W_CSSLayout *l, W_CSSBox *box, double ownHeight)
 	{
 		double free = containerCross - total, before = 0, between = 0, position;
 
-		if (a.wrap && content == AlignStretch && free > 0) {
+		if (a.wrap && content == W_CSSAlignStretch && free > 0) {
 			for (int k = 0; k < lineCount; k++)
 				lines[k].cross += free / lineCount;
 			free = 0;
 		}
 		if (a.wrap)
-			distribute(content == AlignStretch || content == AlignBaseline ? AlignStart : content, free,
+			W_CSSDistribute(content == W_CSSAlignStretch || content == W_CSSAlignBaseline ? W_CSSAlignStart : content, free,
 				   lineCount, &before, &between);
 		position = before;
 		for (int k = 0; k < lineCount; k++) {
@@ -658,7 +571,7 @@ double W_CSSLayoutFlex(W_CSSLayout *l, W_CSSBox *box, double ownHeight)
 			free -= outerMain(&a, it, it->main);
 			autoMargins += it->autoMain[0] + it->autoMain[1];
 			/* stretched: as tall (wide) as its line, its cross size property auto (9.4, 11) */
-			if (it->align == AlignStretch && !it->autoCross[0] && !it->autoCross[1]) {
+			if (it->align == W_CSSAlignStretch && !it->autoCross[0] && !it->autoCross[1]) {
 				W_CSSBoxSize(b, a.row ? W_CSSP_Height : W_CSSP_Width, 0, !a.row, &autoCross, NULL);
 				if (b->node == NULL)
 					autoCross = 1;
@@ -694,7 +607,7 @@ double W_CSSLayoutFlex(W_CSSLayout *l, W_CSSBox *box, double ownHeight)
 					it->box->margin[a.mainEnd] = each;
 			}
 		} else
-			distribute(justify == AlignStretch || justify == AlignBaseline ? AlignStart : justify, free,
+			W_CSSDistribute(justify == W_CSSAlignStretch || justify == W_CSSAlignBaseline ? W_CSSAlignStart : justify, free,
 				   line->count, &before, &between);
 		position = before;
 		for (int i = line->first; i < line->first + line->count; i++) {
@@ -710,11 +623,11 @@ double W_CSSLayoutFlex(W_CSSLayout *l, W_CSSBox *box, double ownHeight)
 					offset = room / 2;
 				else if (room > 0 && it->autoCross[0])
 					offset = room;
-			} else if (it->align == AlignEnd) {
+			} else if (it->align == W_CSSAlignEnd) {
 				offset = room;
-			} else if (it->align == AlignCenter) {
+			} else if (it->align == W_CSSAlignCenter) {
 				offset = room / 2;
-			} else if (it->align == AlignBaseline && a.row) {
+			} else if (it->align == W_CSSAlignBaseline && a.row) {
 				offset = line->ascent - it->ascent;
 			}
 			crossStart = line->position + offset + b->margin[a.crossStart];

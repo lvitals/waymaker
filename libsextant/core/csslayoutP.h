@@ -212,6 +212,8 @@ struct W_CSSBox {
 	double density;			/* ... its image pixels a CSS px (a srcset candidate's, HTML 4.8.4.3); 0: 1 */
 	/* a flex container (Flexbox 1): its in-flow children are flex items, laid out by cssflex.c */
 	int flex;
+	/* a grid container (Grid Layout 2): its in-flow children are grid items, laid out by cssgrid.c */
+	int grid;
 };
 
 /* the parts of a table (CSS 2.1, 17.2; Display 3, 2.4) */
@@ -463,7 +465,9 @@ typedef enum {
 	W_CSSP_ColorScheme,
 	W_CSSP_FlexDirection, W_CSSP_FlexWrap, W_CSSP_FlexGrow, W_CSSP_FlexShrink, W_CSSP_FlexBasis,
 	W_CSSP_JustifyContent, W_CSSP_AlignItems, W_CSSP_AlignSelf, W_CSSP_AlignContent, W_CSSP_RowGap,
-	W_CSSP_ColumnGap, W_CSSP_Order,
+	W_CSSP_ColumnGap, W_CSSP_Order, W_CSSP_GridTemplateColumns, W_CSSP_GridTemplateRows, W_CSSP_GridTemplateAreas,
+	W_CSSP_GridAutoColumns, W_CSSP_GridAutoRows, W_CSSP_GridAutoFlow, W_CSSP_GridRowStart, W_CSSP_GridRowEnd,
+	W_CSSP_GridColumnStart, W_CSSP_GridColumnEnd, W_CSSP_JustifyItems, W_CSSP_JustifySelf,
 	W_CSSP_Count
 } W_CSSLayoutProperty;
 
@@ -504,5 +508,34 @@ double W_CSSDefiniteHeight(const W_CSSBox *box, double cbHeight);
 double W_CSSLayoutFlex(W_CSSLayout *layout, W_CSSBox *box, double ownHeight);
 /* the widths a flex container's content takes: its min-content and its max-content (no edges of its own) */
 void W_CSSFlexIntrinsicWidths(W_CSSLayout *layout, W_CSSBox *box, double *min, double *max);
+
+/* ---- Box alignment (cssalign.c; Box Alignment 3) ---- */
+
+/* the alignments of justify-content, align-content, justify-items, align-items, justify-self, align-self */
+typedef enum {
+	W_CSSAlignStart,		/* flex-start, start, self-start, normal where it is not stretch, left, the fallbacks */
+	W_CSSAlignEnd,
+	W_CSSAlignCenter,
+	W_CSSAlignSpaceBetween,
+	W_CSSAlignSpaceAround,
+	W_CSSAlignSpaceEvenly,
+	W_CSSAlignStretch,
+	W_CSSAlignBaseline
+} W_CSSAlign;
+
+/* an alignment value along an axis: start and end the writing mode's (the axis' ends swapped when axisReversed),
+ * left and right physical (swapped when physicalReversed); normal stretch when normalStretch, else start */
+W_CSSAlign W_CSSAlignmentOf(const W_CSSValueList *list, int axisReversed, int physicalReversed, int normalStretch);
+/* the room an alignment of count things leaves before the first and between each two, of free (negative: the
+ * fallbacks of 4.3) */
+void W_CSSDistribute(W_CSSAlign align, double free, int count, double *before, double *between);
+
+/* ---- Grid layout (cssgrid.c; Grid Layout 2) ---- */
+
+/* a grid container's items placed and laid out in its content box, its width known, its height ownHeight when not
+ * below 0: the height its content takes */
+double W_CSSLayoutGrid(W_CSSLayout *layout, W_CSSBox *box, double ownHeight);
+/* the widths a grid container's content takes: its min-content and its max-content (no edges of its own) */
+void W_CSSGridIntrinsicWidths(W_CSSLayout *layout, W_CSSBox *box, double *min, double *max);
 
 #endif

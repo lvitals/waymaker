@@ -44,6 +44,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/socket.h>
+#include <time.h>
 #include <unistd.h>
 
 #define CONNECT_SECONDS 15	/* for an address to answer */
@@ -52,6 +53,9 @@
 #define MAX_BODY ((size_t)64 << 20)
 #define MAX_REDIRECTS 20	/* as the Fetch Standard (4.4) allows */
 #define USER_AGENT "wmbrowser"
+/* the connections kept open for the next request to their server (RFC 9112, 9.3), of all servers at most */
+#define IDLE_MAX 32
+#define IDLE_SECONDS 10		/* kept no longer: servers close theirs after a few seconds */
 
 /* ------------------------------------------------------------------ */
 /* Bytes that grow                                                    */
@@ -269,6 +273,71 @@ static void closeConnection(Connection *c)
 	close(c->fd);
 }
 
+/*
+ * The idle connections: each one's server ("https://host:port"), kept
+ * from when its last answer ended. Any thread takes and gives them back,
+ * under idleLock. One that is readable while idle was closed by its
+ * server (or sent what was not asked): it is let go, not used.
+ */
+typedef struct {
+	char *server;
+	Connection c;
+	time_t since;
+} Idle;
+
+static Idle idle[IDLE_MAX];
+static int idleCount;
+static pthread_mutex_t idleLock = PTHREAD_MUTEX_INITIALIZER;
+
+static void dropIdle(int i)
+{
+	closeConnection(&idle[i].c);
+	wfree(idle[i].server);
+	idle[i] = idle[--idleCount];
+}
+
+/* an idle connection to the server, 1 when one is there (in *c); the old and the closed ones let go */
+static int takeIdle(const char *server, Connection *c)
+{
+	time_t now = time(NULL);
+	int found = 0;
+
+	pthread_mutex_lock(&idleLock);
+	for (int i = 0; i < idleCount;) {
+		if (now - idle[i].since > IDLE_SECONDS || await(idle[i].c.fd, POLLIN, 0) != 0) {
+			dropIdle(i);
+		} else if (!found && strcmp(idle[i].server, server) == 0) {
+			*c = idle[i].c;
+			wfree(idle[i].server);
+			idle[i] = idle[--idleCount];
+			found = 1;
+		} else {
+			i++;
+		}
+	}
+	pthread_mutex_unlock(&idleLock);
+	return found;
+}
+
+/* a connection whose answer ended kept for the server's next request; the oldest let go when they are many */
+static void keepIdle(const char *server, const Connection *c)
+{
+	pthread_mutex_lock(&idleLock);
+	if (idleCount == IDLE_MAX) {
+		int oldest = 0;
+
+		for (int i = 1; i < idleCount; i++)
+			if (idle[i].since < idle[oldest].since)
+				oldest = i;
+		dropIdle(oldest);
+	}
+	idle[idleCount].server = wstrdup(server);
+	idle[idleCount].c = *c;
+	idle[idleCount].since = time(NULL);
+	idleCount++;
+	pthread_mutex_unlock(&idleLock);
+}
+
 static int connWrite(Connection *c, const char *data, size_t n)
 {
 	if (c->ssl) {
@@ -408,6 +477,7 @@ typedef struct {
 	char *encoding;		/* Content-Encoding, lower case */
 	int chunked;
 	long long length;	/* Content-Length, -1 none */
+	int persistent;		/* the connection stays open after it (RFC 9112, 9.3: HTTP/1.1 without close) */
 } Head;
 
 static void freeHead(Head *h)
@@ -459,6 +529,7 @@ static int parseHead(char *text, Head *h)
 	if (strncmp(line, "HTTP/1.", 7) != 0 || !isdigit((unsigned char)line[7]) || line[8] != ' ')
 		return 0;
 	h->status = atoi(line + 9);
+	h->persistent = line[7] != '0';	/* HTTP/1.0 closes unless it says otherwise: taken as closing */
 	if (h->status < 100 || h->status > 999)
 		return 0;
 	for (line = strchr(line, '\n'); line && *++line; line = next) {
@@ -490,6 +561,14 @@ static int parseHead(char *text, Head *h)
 			/* chunked is the last coding when it is there (RFC 9112, 6.1) */
 			h->chunked = n >= 7 && strcasecmp(coding + n - 7, "chunked") == 0;
 			wfree(coding);
+		} else if (strcasecmp(line, "Connection") == 0) {
+			char *value = fieldValue(colon + 1, end), *rest;
+
+			/* a list of options: close among them ends the connection after this answer (on any thread) */
+			for (char *option = strtok_r(value, ", \t", &rest); option; option = strtok_r(NULL, ", \t", &rest))
+				if (strcasecmp(option, "close") == 0)
+					h->persistent = 0;
+			wfree(value);
 		} else if (strcasecmp(line, "Content-Length") == 0) {
 			char *value = fieldValue(colon + 1, end), *stop;
 			long long length = strtoll(value, &stop, 10);
@@ -634,6 +713,29 @@ static unsigned char *decode(const char *encoding, const unsigned char *data, si
 /* ------------------------------------------------------------------ */
 
 /* one GET of url: the answer's head and its body (decoded); NULL when there is no answer */
+/* a connection to the address's server: an idle one when there is (*reused), else a new one; 0 when none */
+static int openConnection(const Address *a, const char *server, Connection *c, int *reused, const char **error)
+{
+	*reused = takeIdle(server, c);
+	if (*reused)
+		return 1;
+	c->ssl = NULL;
+	c->fd = connectTo(a->host, a->port, error);
+	if (c->fd < 0)
+		return 0;
+	if (a->secure && !startTLS(c, a->host, error)) {
+		closeConnection(c);
+		return 0;
+	}
+	return 1;
+}
+
+/*
+ * One request and its answer, on a connection kept open for the next
+ * when the answer says where it ends and the server keeps it (RFC 9112,
+ * 9.3). A kept connection the server closed meanwhile gives nothing: the
+ * request is made again, once, on a new one (9.3.1, retrying requests).
+ */
 static unsigned char *get(const char *url, Head *head, size_t *size, const char **error)
 {
 	Address a;
@@ -642,98 +744,104 @@ static unsigned char *get(const char *url, Head *head, size_t *size, const char 
 	unsigned char piece[65536];
 	unsigned char *body = NULL;
 	size_t start = 0;
-	char *request;
-	int ok, whole = 0;
+	char *request, *server;
+	int ok = 0, whole = 0, reused = 0;
 
 	memset(head, 0, sizeof(*head));
 	if (!parseHTTP(url, &a)) {
 		*error = "the address is not one of HTTP or HTTPS";
 		return NULL;
 	}
-	c.ssl = NULL;
-	c.fd = connectTo(a.host, a.port, error);
-	if (c.fd < 0) {
-		freeAddress(&a);
-		return NULL;
-	}
-	if (a.secure && !startTLS(&c, a.host, error)) {
-		closeConnection(&c);
-		freeAddress(&a);
-		return NULL;
-	}
+	server = wstrprintf("%s://%s:%s", a.secure ? "https" : "http", a.host, a.port);
 	request = wstrprintf("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: " USER_AGENT "\r\n"
-			     "Accept: text/html,application/xhtml+xml,*/*\r\nAccept-Encoding: gzip, deflate\r\n"
-			     "Connection: close\r\n\r\n", a.target, a.authority);
-	ok = connWrite(&c, request, strlen(request));
-	wfree(request);
-	freeAddress(&a);
-	*error = "the server's answer cannot be read";
-	while (ok) {
-		ssize_t n = connRead(&c, piece, sizeof(piece));
-
-		if (n < 0) {
-			ok = 0;
+			     "Accept: text/html,application/xhtml+xml,*/*\r\nAccept-Encoding: gzip, deflate\r\n\r\n",
+			     a.target, a.authority);
+	for (int attempt = 0;; attempt++) {
+		if (!openConnection(&a, server, &c, &reused, error))
 			break;
-		}
-		if (n > 0 && !append(&in, piece, (size_t)n)) {
-			*error = "the page is too large";
-			ok = 0;
-			break;
-		}
-		while (start == 0) {
-			size_t end = headEnd(&in);
-			char *text;
+		ok = connWrite(&c, request, strlen(request));
+		*error = "the server's answer cannot be read";
+		while (ok) {
+			ssize_t n = connRead(&c, piece, sizeof(piece));
 
-			if (end == 0) {
-				if (in.size > MAX_HEAD)
-					ok = 0;
-				break;
-			}
-			text = wstrndup((const char *)in.bytes, end);
-			freeHead(head);
-			if (!parseHead(text, head)) {
-				wfree(text);
+			if (n < 0) {
 				ok = 0;
 				break;
 			}
-			wfree(text);
-			if (head->status >= 200) {
-				start = end;
-			} else {	/* an interim answer (100 Continue...): the real one follows */
-				memmove(in.bytes, in.bytes + end, in.size - end);
-				in.size -= end;
+			if (n > 0 && !append(&in, piece, (size_t)n)) {
+				*error = "the page is too large";
+				ok = 0;
+				break;
 			}
-		}
-		if (!ok)
-			break;
-		if (start) {
-			size_t have = in.size - start;
+			while (start == 0) {
+				size_t end = headEnd(&in);
+				char *text;
 
-			if (head->status == 204 || head->status == 304) {
-				whole = 1;
-			} else if (head->chunked) {
-				int r = unchunk(in.bytes + start, have, &chunks);
-
-				if (r < 0) {
+				if (end == 0) {
+					if (in.size > MAX_HEAD)
+						ok = 0;
+					break;
+				}
+				text = wstrndup((const char *)in.bytes, end);
+				freeHead(head);
+				if (!parseHead(text, head)) {
+					wfree(text);
 					ok = 0;
 					break;
 				}
-				whole = r;
-			} else if (head->length >= 0) {
-				if ((unsigned long long)head->length > MAX_BODY) {
-					*error = "the page is too large";
-					ok = 0;
-					break;
+				wfree(text);
+				if (head->status >= 200) {
+					start = end;
+				} else {	/* an interim answer (100 Continue...): the real one follows */
+					memmove(in.bytes, in.bytes + end, in.size - end);
+					in.size -= end;
 				}
-				whole = have >= (size_t)head->length;
-				if (whole)
-					in.size = start + (size_t)head->length;
 			}
+			if (!ok)
+				break;
+			if (start) {
+				size_t have = in.size - start;
+
+				if (head->status == 204 || head->status == 304) {
+					whole = 1;
+				} else if (head->chunked) {
+					int r = unchunk(in.bytes + start, have, &chunks);
+
+					if (r < 0) {
+						ok = 0;
+						break;
+					}
+					whole = r;
+				} else if (head->length >= 0) {
+					if ((unsigned long long)head->length > MAX_BODY) {
+						*error = "the page is too large";
+						ok = 0;
+						break;
+					}
+					whole = have >= (size_t)head->length;
+					if (whole)
+						in.size = start + (size_t)head->length;
+				}
+			}
+			if (whole || n == 0)
+				break;
 		}
-		if (whole || n == 0)
-			break;
+		/* a kept connection that gave nothing: closed by its server while idle; once more on a new one */
+		if (reused && attempt == 0 && in.size == 0 && !whole) {
+			closeConnection(&c);
+			ok = 0;
+			continue;
+		}
+		/* kept when its answer ended where it said and the server keeps it open */
+		if (ok && whole && head->persistent)
+			keepIdle(server, &c);
+		else
+			closeConnection(&c);
+		break;
 	}
-	closeConnection(&c);
+	wfree(request);
+	wfree(server);
+	freeAddress(&a);
 	if (ok && start && (whole || (!head->chunked && head->length < 0))) {
 		const unsigned char *data = head->chunked ? chunks.bytes : in.bytes + start;
 		size_t length = head->chunked ? chunks.size : in.size - start;

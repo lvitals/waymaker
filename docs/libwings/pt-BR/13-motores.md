@@ -126,7 +126,15 @@ WMAddThumbnailReader(&documents);
   estilo, e a página não é refeita mais vezes do que o último layout
   levou. A plataforma diz que tipos de figura decodifica pelo
   `RSupportedDataFormats` da wraster, e um `<picture>` cai para um
-  `<source>` que ela consegue mostrar.
+  `<source>` que ela consegue mostrar. As conexões ficam abertas entre pedidos ao
+  mesmo servidor (conexões persistentes do HTTP/1.1; uma ociosa é
+  conferida antes do uso e trocada uma vez se o servidor a fechou), no
+  máximo seis downloads ao mesmo tempo de um servidor; o que não pôde
+  ser lido é pedido de novo um pouco depois, duas vezes. As fontes da
+  página (`@font-face`) são abertas uma vez e ficam até a página sair;
+  a plataforma diz ao motor o que ainda está chegando (`loading`), e
+  uma lista de fontes espera o arquivo em vez de baixar o formato
+  seguinte.
 
 `make examples` os compila com as árvores dos motores ao lado
 (`../libsextant`, `../libquill`); `make check-examples` roda os testes

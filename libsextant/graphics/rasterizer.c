@@ -654,6 +654,10 @@ int SX_InitClipMask(SX_ClipMask *clip, int x0, int y0, int x1, int y1)
 	clip->y0 = y0;
 	clip->x1 = x1 > x0 ? x1 : x0;
 	clip->y1 = y1 > y0 ? y1 : y0;
+	clip->left = clip->x0;
+	clip->top = clip->y0;
+	clip->right = clip->x1;
+	clip->bottom = clip->y1;
 	size = (size_t)(clip->x1 - clip->x0) * (size_t)(clip->y1 - clip->y0);
 	clip->coverage = calloc(size ? size : 1, 1);
 	return clip->coverage != NULL;
@@ -679,7 +683,8 @@ int SX_ClipMaskAddPath(SX_ClipMask *clip, const SX_FlatPath *path, SXFillRule ru
 		for (int x = 0; x < width; x++) {
 			size_t i = (size_t)y * (size_t)width + (size_t)x;
 			float c = coverage[i] > 1 ? 1 : coverage[i];
-			unsigned char v = (unsigned char)lroundf(c * SX_CLIP_OPAQUE);
+			/* rounded to the nearest (c is not negative: as lroundf, without its call) */
+			unsigned char v = (unsigned char)(c * SX_CLIP_OPAQUE + 0.5f);
 
 			if (v > clip->coverage[i])
 				clip->coverage[i] = v;
@@ -689,26 +694,85 @@ int SX_ClipMaskAddPath(SX_ClipMask *clip, const SX_FlatPath *path, SXFillRule ru
 	return 1;
 }
 
+/* how much of the pixel at x, y a clip without a mask lets through: the part of it inside its rectangle */
+static float rectanglePass(const SX_ClipMask *clip, int x, int y)
+{
+	double w = fmin(x + 1, clip->right) - fmax(x, clip->left), h = fmin(y + 1, clip->bottom) - fmax(y, clip->top);
+
+	return w <= 0 || h <= 0 ? 0 : (float)(w * h);
+}
+
 float SX_ClipMaskAt(const SX_ClipMask *clip, int x, int y)
 {
 	if (x < clip->x0 || x >= clip->x1 || y < clip->y0 || y >= clip->y1)
 		return 0;
 	if (clip->coverage == NULL)
-		return 1;
+		return rectanglePass(clip, x, y);
 	return clip->coverage[(size_t)(y - clip->y0) * (size_t)(clip->x1 - clip->x0) + (size_t)(x - clip->x0)]
 	       / (float)SX_CLIP_OPAQUE;
 }
 
 void SX_ClipMaskIntersect(SX_ClipMask *clip, const SX_ClipMask *outer)
 {
-	for (int y = clip->y0; y < clip->y1; y++) {
-		for (int x = clip->x0; x < clip->x1; x++) {
-			size_t i = (size_t)(y - clip->y0) * (size_t)(clip->x1 - clip->x0) + (size_t)(x - clip->x0);
-			float pass = SX_ClipMaskAt(outer, x, y);
+	int width = clip->x1 - clip->x0;
 
-			clip->coverage[i] = (unsigned char)lroundf(clip->coverage[i] * pass);
+	for (int y = clip->y0; y < clip->y1; y++) {
+		unsigned char *row = clip->coverage + (size_t)(y - clip->y0) * (size_t)width;
+
+		for (int x = clip->x0; x < clip->x1; x++) {
+			unsigned pass;
+
+			if (x < outer->x0 || x >= outer->x1 || y < outer->y0 || y >= outer->y1) {
+				row[x - clip->x0] = 0;
+				continue;
+			}
+			if (outer->coverage == NULL) {
+				/* a rectangle: its edge pixels in part, the rest wholly (nothing to take away) */
+				float part = rectanglePass(outer, x, y);
+
+				if (part < 1)
+					row[x - clip->x0] = (unsigned char)(row[x - clip->x0] * part + 0.5f);
+				continue;
+			}
+			pass = outer->coverage[(size_t)(y - outer->y0) * (size_t)(outer->x1 - outer->x0)
+					       + (size_t)(x - outer->x0)];
+			/* the product of two fractions of SX_CLIP_OPAQUE, rounded to the nearest */
+			row[x - clip->x0] = (unsigned char)((row[x - clip->x0] * pass + SX_CLIP_OPAQUE / 2) / SX_CLIP_OPAQUE);
 		}
 	}
+}
+
+int SX_FlatPathRectangle(const SX_FlatPath *path, double *left, double *top, double *right, double *bottom)
+{
+	const SX_Contour *c;
+	int corners;
+
+	if (path->count != 1)
+		return 0;
+	c = &path->contours[0];
+	corners = c->count;
+	/* a closing point on the first one: the same four corners */
+	if (corners == 5 && c->points[8] == c->points[0] && c->points[9] == c->points[1])
+		corners = 4;
+	if (corners != 4)
+		return 0;
+	*left = *right = c->points[0];
+	*top = *bottom = c->points[1];
+	for (int i = 1; i < 4; i++) {
+		*left = fmin(*left, c->points[2 * i]);
+		*right = fmax(*right, c->points[2 * i]);
+		*top = fmin(*top, c->points[2 * i + 1]);
+		*bottom = fmax(*bottom, c->points[2 * i + 1]);
+	}
+	/* each corner one of the rectangle's, each edge along an axis */
+	for (int i = 0; i < 4; i++) {
+		double x = c->points[2 * i], y = c->points[2 * i + 1];
+		double nx = c->points[2 * ((i + 1) % 4)], ny = c->points[2 * ((i + 1) % 4) + 1];
+
+		if ((x != *left && x != *right) || (y != *top && y != *bottom) || (x != nx && y != ny))
+			return 0;
+	}
+	return *left < *right && *top < *bottom;
 }
 
 /* ------------------------------------------------------------------ */

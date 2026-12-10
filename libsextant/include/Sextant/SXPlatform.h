@@ -88,6 +88,13 @@ typedef struct SXPlatform {
 	 * the engine reads them itself.
 	 */
 	unsigned char *(*load)(void *data, const char *url, size_t *size);
+	/*
+	 * Whether the bytes of url, which load did not give, are on their way
+	 * (a platform that loads in the background and lays the page out again
+	 * when they come): the engine then waits for them rather than taking
+	 * the next of a list (a @font-face's src). NULL: none ever is.
+	 */
+	int (*loading)(void *data, const char *url);
 	/* a system color (CSS Color 4, 6.2) in sRGB, 0 to 1: 0 when the platform has none for it */
 	int (*systemColor)(void *data, SXSystemColor which, double rgba[4]);
 	/*
@@ -168,6 +175,18 @@ typedef struct SXPlatform {
 	 * NULL: every type is taken.
 	 */
 	int (*decodesImageType)(void *data, const char *mimeType);
+
+	/* ---- The fonts of a document (@font-face; NULL: only the installed ones are used) ---- */
+
+	/*
+	 * A font from the bytes of a font file (TrueType or OpenType: a WOFF
+	 * file the engine has unpacked to those), kept by the platform (the
+	 * engine frees the bytes after the call); NULL when they are no font
+	 * it reads. Given back with closeFont when the layout that asked for
+	 * it goes.
+	 */
+	SXFont *(*openFont)(void *data, const unsigned char *bytes, size_t size);
+	void (*closeFont)(void *data, SXFont *font);
 	void *data;
 } SXPlatform;
 

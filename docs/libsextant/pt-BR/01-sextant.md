@@ -156,6 +156,7 @@ girado.
 | `fallbackFont(data, codepoint, mono, &glyph)` | uma fonte que tem um caractere que nenhuma das escolhidas tem |
 | `genericFamily(data, mono)` | a família que `monospace` ou a da interface representam |
 | `load(data, url, &size)` | os bytes de uma URL absoluta (URLs `data:` nunca chegam aqui) |
+| `loading(data, url)` | se os bytes que o `load` não deu estão a caminho: o motor espera por eles |
 | `systemColor(data, which, rgba)` | uma cor do sistema (CSS Color 4, 6.2) |
 | `imageSize(data, bytes, size, &w, &h, &ratio)` | o tamanho natural de uma imagem |
 | `bidiClass(data, codepoint)` | a classe bidi de um caractere (UAX #9) |
@@ -165,8 +166,9 @@ girado.
 | `decodeImage(data, bytes, size, w, h, maxPixels, &outW, &outH, &scalable)` | os pixels RGBA de uma imagem (uma escalável desenhada em w × h) |
 | `encodeImage(data, rgba, w, h, &outSize)` | pixels RGBA codificados como figura |
 | `decodesImageType(data, mimeType)` | se o `decodeImage` decodifica um tipo MIME: o `<source>` de um `<picture>` de outro tipo é pulado |
+| `openFont(data, bytes, size)`, `closeFont(data, font)` | uma fonte do documento (`@font-face`) a partir dos bytes de um arquivo TrueType ou OpenType (o WOFF o motor desempacota) |
 
-O próprio Sextant pede as sete primeiras, o `decodeImage` e o `decodesImageType`; o Quill pede as outras também.
+O próprio Sextant pede as sete primeiras, o `loading`, o `decodeImage`, o `decodesImageType`, o `openFont`, o `closeFont` e o `inflate` (fontes WOFF); o Quill pede as outras também.
 
 ## 4 A árvore do motor
 

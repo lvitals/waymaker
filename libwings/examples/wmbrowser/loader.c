@@ -23,7 +23,8 @@
 #include <string.h>
 #include <unistd.h>
 
-#define MAX_THREADS 6		/* at once, as browsers open to one server */
+#define PER_SERVER 6		/* fetches at once from one server, as browsers open to one */
+#define MAX_THREADS 16		/* fetches at once from all of them */
 
 /*
  * The works (decoding, say) that run at once: the processors but one,
@@ -41,16 +42,19 @@ struct Load {
 	void *data;
 	void *worked;
 	int cancelled, started, threadless;	/* threadless: no thread could be made: its failure comes through the pipe too */
+	char *server;		/* the scheme and authority of its URL: what PER_SERVER counts */
 	/* the answer, written by the thread */
 	unsigned char *bytes;
 	size_t size;
 	FetchInfo info;
 	const char *error;
 	Load *next;		/* waiting */
+	Load *nextRunning;	/* started, its answer not read yet */
 };
 
 static int pipeFds[2] = { -1, -1 };
 static Load *waiting, *lastWaiting;
+static Load *runningLoads;
 static int running;
 
 static void freeLoad(Load *load)
@@ -58,6 +62,7 @@ static void freeLoad(Load *load)
 	if (load->worked && load->work)
 		load->work->drop(load->worked);
 	wfree(load->url);
+	wfree(load->server);
 	free(load->bytes);
 	FreeFetchInfo(&load->info);
 	wfree(load);
@@ -106,8 +111,14 @@ static void answered(int fd, int mask, void *data)
 	r = read(fd, &load, sizeof(load));
 	if (r != (ssize_t)sizeof(load))
 		return;
-	if (!load->threadless)
+	if (!load->threadless) {
 		running--;
+		for (Load **p = &runningLoads; *p; p = &(*p)->nextRunning)
+			if (*p == load) {
+				*p = load->nextRunning;
+				break;
+			}
+	}
 	if (!load->cancelled) {
 		/* done keeps the bytes and the info */
 		unsigned char *bytes = load->bytes;
@@ -123,17 +134,47 @@ static void answered(int fd, int mask, void *data)
 	startWaiting();
 }
 
+/* the scheme and authority of a URL ("https://host:port"), a new string */
+static char *serverOf(const char *url)
+{
+	const char *s = strstr(url, "://");
+
+	if (s == NULL)
+		return wstrdup(url);
+	s += 3;
+	return wstrndup(url, (size_t)(s - url) + strcspn(s, "/?#"));
+}
+
+static int runningFrom(const char *server)
+{
+	int n = 0;
+
+	for (Load *l = runningLoads; l; l = l->nextRunning)
+		n += strcmp(l->server, server) == 0;
+	return n;
+}
+
+/* the waiting loads started in their order, each when its server has room and all of them have */
 static void startWaiting(void)
 {
-	while (waiting && running < MAX_THREADS) {
-		Load *load = waiting;
+	Load **p = &waiting;
+
+	while (*p && running < MAX_THREADS) {
+		Load *load = *p;
 		pthread_attr_t attributes;
 		pthread_t thread;
 		int made;
 
-		waiting = load->next;
-		if (waiting == NULL)
+		if (runningFrom(load->server) >= PER_SERVER) {
+			p = &load->next;
+			continue;
+		}
+		*p = load->next;
+		if (lastWaiting == load) {
 			lastWaiting = NULL;
+			for (Load *l = waiting; l; l = l->next)
+				lastWaiting = l;
+		}
 		load->next = NULL;
 		load->started = 1;
 		pthread_attr_init(&attributes);
@@ -142,6 +183,8 @@ static void startWaiting(void)
 		pthread_attr_destroy(&attributes);
 		if (made) {
 			running++;
+			load->nextRunning = runningLoads;
+			runningLoads = load;
 		} else {
 			load->threadless = 1;
 			load->error = "no thread can be made to read it";
@@ -167,6 +210,7 @@ Load *LoadInBackground(const char *url, const LoadWork *work, LoadDone *done, vo
 	}
 	load = wmalloc(sizeof(Load));
 	load->url = wstrdup(url);
+	load->server = serverOf(url);
 	load->work = work;
 	load->done = done;
 	load->data = data;
