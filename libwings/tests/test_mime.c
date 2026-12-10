@@ -106,10 +106,13 @@ static void setUp(void)
 	app("archiver.desktop", "application/gzip;");
 	app("cached.desktop", "");
 	app("ide.desktop", "text/x-csrc;");
+	/* installed, its program not: a handler left by a program removed */
+	writeFile("sys/applications/gone.desktop", "[Desktop Entry]\nType=Application\nName=gone\n"
+		  "TryExec=/nonexistent/gone\nExec=/nonexistent/gone %U\nNoDisplay=true\nMimeType=image/png;\n");
 	writeFile("sys/applications/mimeinfo.cache", "[MIME Cache]\ntext/markdown=cached.desktop;\n");
 	writeFile("sys/applications/mimeapps.list", "[Default Applications]\nimage/png=viewer.desktop;\n");
 	writeFile("config/mimeapps.list",
-		  "[Default Applications]\nimage/png=missing.desktop;painter.desktop;\n"
+		  "[Default Applications]\nimage/png=missing.desktop;gone.desktop;painter.desktop;\n"
 		  "[Removed Associations]\ntext/x-csrc=ide.desktop;\n");
 
 	writeFile("files/notes.txt", "some text\n");
@@ -249,7 +252,7 @@ static const char *appFor(const char *type)
 
 static void testApplications(void)
 {
-	/* the user's default, its first id not installed skipped, before the system's */
+	/* the user's default, its first ids not installed or their program not found skipped, before the system's */
 	CHECK_STR(appFor("image/png"), "painter.desktop");
 	/* no default: the one that says it opens it */
 	CHECK_STR(appFor("text/plain"), "editor.desktop");
@@ -311,7 +314,7 @@ static void testSetDefault(void)
 	CHECK(WMSetDefaultApplicationForMimeType("text/plain", "ide.desktop"));
 	CHECK_STR(appFor("text/plain"), "ide.desktop");
 	text = readAll("config/mimeapps.list");
-	CHECK(strstr(text, "image/png=missing.desktop;painter.desktop;\n") != NULL);
+	CHECK(strstr(text, "image/png=missing.desktop;gone.desktop;painter.desktop;\n") != NULL);
 	CHECK(strstr(text, "[Removed Associations]\ntext/x-csrc=ide.desktop;\n") != NULL);
 	/* again: the same line replaced, not another one */
 	CHECK(WMSetDefaultApplicationForMimeType("text/plain", "editor.desktop"));

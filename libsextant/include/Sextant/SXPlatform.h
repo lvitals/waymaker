@@ -114,6 +114,26 @@ typedef struct SXPlatform {
 	unsigned char *(*deflate)(void *data, const void *bytes, size_t size, SXCompressLevel level, size_t *outSize);
 	/* crc (SX_CRC32_INITIAL for the first piece) continued over size bytes: the CRC-32 of ISO 3309, ZIP's and 7z's */
 	uint32_t (*crc32)(void *data, uint32_t crc, const void *bytes, size_t size);
+
+	/* ---- Pictures (the document engine's books of pictures; NULL: no archive is read as one, none is turned) ---- */
+
+	/*
+	 * The format of the bytes of a picture, told from their start (its
+	 * first kilobyte is enough): its usual short name in capitals ("PNG",
+	 * "JPEG", "GIF", "WEBP", "JXL", "AVIF", "HEIC", "SVG", "BMP", "TIFF"...),
+	 * a string of the platform's that outlives every document; NULL when
+	 * they are no picture the platform knows. Its size: imageSize.
+	 */
+	const char *(*imageFormat)(void *data, const unsigned char *bytes, size_t size);
+	/*
+	 * The picture turned quarterTurns (1 to 3) quarters clockwise and
+	 * encoded again, malloc'ed, *outSize bytes: in its own format when the
+	 * platform writes that one, else in one it writes (its format then
+	 * told by imageFormat). NULL when it cannot be decoded or memory runs
+	 * out.
+	 */
+	unsigned char *(*turnImage)(void *data, const unsigned char *bytes, size_t size, int quarterTurns,
+				    size_t *outSize);
 	void *data;
 } SXPlatform;
 

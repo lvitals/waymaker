@@ -4,10 +4,11 @@
  * What the engine asks of the system, answered by libwings: the fonts of
  * the font database (WSystemFonts.h), the files of file: URLs, the colors
  * of its palette (screen.c: WidgetColors, a desktop theme only when asked
- * for, else WINGs' own), the sizes of the pictures
- * wraster decodes (the raster device, docraster.c, decodes them), the
- * bidi classes of WBidi.h, deflate and CRC-32 (WCompress.h; the document
- * engine's archives). Only translation lives here: the choices are
+ * for, else WINGs' own), the formats and sizes of the pictures wraster
+ * decodes (the raster device, docraster.c, decodes them) and a picture
+ * turned (the document engine's books of pictures), the bidi classes of
+ * WBidi.h, deflate and CRC-32 (WCompress.h; the document engine's
+ * archives). Only translation lives here: the choices are
  * the engine's (which family, which face) or libwings' (which fonts are
  * installed, which colors are on).
  *
@@ -312,6 +313,41 @@ static uint32_t crc32(void *data, uint32_t crc, const void *bytes, size_t size)
 	return WMCrc32(crc, bytes, size);
 }
 
+/* the formats wraster tells: their names are already the platform's ("PNG", "JPEG"...), static strings */
+static const char *imageFormat(void *data, const unsigned char *bytes, size_t size)
+{
+	(void)data;
+	return RGetImageDataFormat(bytes, size);
+}
+
+/* a JPEG turned is encoded again at the quality pictures are saved with (RSaveImage's), its loss unseen */
+#define TURNED_JPEG_QUALITY 90
+#define DEGREES_PER_QUARTER_TURN 90.0f
+
+/* decoded, turned and encoded again: a JPEG as a JPEG, any other picture as a PNG */
+static unsigned char *turnImage(void *data, const unsigned char *bytes, size_t size, int quarterTurns,
+				size_t *outSize)
+{
+	const char *format = RGetImageDataFormat(bytes, size);
+	RImage *image = RDecodeImageData(bytes, size), *turned;
+	unsigned char *out;
+
+	(void)data;
+	if (image == NULL)
+		return NULL;
+	/* RRotateImage turns anticlockwise for a positive angle */
+	turned = RRotateImage(image, -DEGREES_PER_QUARTER_TURN * (float)quarterTurns);
+	RReleaseImage(image);
+	if (turned == NULL)
+		return NULL;
+	if (format && strcmp(format, "JPEG") == 0)
+		out = RSaveJPEGToMemory(turned, TURNED_JPEG_QUALITY, outSize);
+	else
+		out = RSavePNGToMemory(turned, outSize);
+	RReleaseImage(turned);
+	return out;
+}
+
 const SXPlatform *WMSextantPlatform(void)
 {
 	static const SXPlatform platform = {
@@ -326,6 +362,8 @@ const SXPlatform *WMSextantPlatform(void)
 		.inflatePrefix = inflatePrefix,
 		.deflate = deflate,
 		.crc32 = crc32,
+		.imageFormat = imageFormat,
+		.turnImage = turnImage,
 	};
 
 	return &platform;

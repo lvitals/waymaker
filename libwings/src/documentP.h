@@ -82,7 +82,7 @@ WMDocumentLinks *W_FinishBoxDevice(SXDevice *device, WMDocumentStatus *status);
 typedef struct {
 	const unsigned char *data;
 	size_t size;
-	const char *format;	/* as RGetImageDataFormat says: "PNG", "JPEG"... */
+	const char *format;	/* as the platform's imageFormat names it: "PNG", "JPEG"... */
 } W_PageImage;
 
 #define W_DOC_FIELD_BIT(field) (1u << (field))
@@ -99,8 +99,8 @@ struct WMDocumentFormat {
 	W_DocMatch (*probe)(W_DocProbe *probe);
 	/* the document's state made from the file */
 	WMDocumentStatus (*open)(W_DocProbe *probe, void **state);
-	/* a new, empty document (WMDocumentCanWrite) */
-	WMDocumentStatus (*create)(void **state);
+	/* a new, empty document (WMDocumentCanWrite), with the platform it was created with (may be NULL) */
+	WMDocumentStatus (*create)(const SXPlatform *platform, void **state);
 	void (*close)(void *state);
 
 	int (*pageCount)(void *state);
@@ -142,6 +142,14 @@ extern const WMDocumentFormat W_ComicZipFormat, W_ComicTarFormat, W_Comic7zForma
 void *W_DocumentState(WMDocument *doc, const WMDocumentFormat *format);
 /* the platform the document was opened or created with (may be NULL): for the archives it writes */
 const SXPlatform *W_DocumentPlatform(WMDocument *doc);
+/*
+ * For a writer: page drawn at pixelsPerPoint and encoded as a PNG,
+ * malloc'ed, *size bytes; NULL and *status when it cannot be. Drawn and
+ * encoded by libwings' raster device and wraster, as WMRenderDocumentPage,
+ * until pages are drawn on a device the platform gives (ROADMAP S.5)
+ */
+unsigned char *W_DocumentPagePNG(WMDocument *doc, int page, double pixelsPerPoint, size_t *size,
+				 WMDocumentStatus *status);
 /* for a writer: the picture a page of any document is, when it is one */
 int W_DocumentPageImage(WMDocument *doc, int page, W_PageImage *image);
 /* the status of an archive operation as a document's */

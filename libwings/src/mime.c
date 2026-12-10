@@ -1025,7 +1025,13 @@ static Bool listed(WMArray *ids, const char *id)
 	return False;
 }
 
-/* the installed ones of ids, not removed nor in list already, added to list in their order */
+/*
+ * The installed ones of ids, not removed nor in list already, added to list
+ * in their order. Installed: its .desktop file there and usable (its TryExec
+ * found, not Hidden, for this desktop), so a default whose program was
+ * removed gives way to the next one (NoDisplay is no matter: the handlers
+ * of a type are often hidden from the menus)
+ */
 static void addInstalled(WMArray *list, char **ids, WMArray *removed)
 {
 	int i;
@@ -1036,7 +1042,7 @@ static void addInstalled(WMArray *list, char **ids, WMArray *removed)
 		if (ids[i][0] == 0 || listed(removed, ids[i]))
 			continue;
 		e = WMFindApplication(ids[i]);
-		if (e && WMFindInArray(list, NULL, e) == WM_NOTFOUND)
+		if (e && W_DesktopEntryUsable(e) && WMFindInArray(list, NULL, e) == WM_NOTFOUND)
 			WMAddToArray(list, e);
 	}
 }

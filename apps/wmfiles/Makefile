@@ -39,7 +39,8 @@ WINGS_LINK = -L$(WINGS) -L$(SEXTANT) -lwdoc -lsextant -lwings -Wl,-rpath,`cd $(W
 WINGS_LINK_INSTALLED = -L$(WINGS) -L$(SEXTANT) -lwdoc -lsextant -lwings -Wl,-rpath,$(LIBDIR)
 SERVICE = org.waymaker.Files.service
 
-CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
+# WDocument.h is built on Sextant's public headers (Sextant/SXPlatform.h)
+CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I$(SEXTANT)/include $(CPPFLAGS)
 
 OBJS = main.o catalog.o
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po

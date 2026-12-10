@@ -523,6 +523,62 @@ static void testUndo(void)
 	free(path);
 }
 
+/* the platform's turns, counted: the engine asks it, never decodes a picture itself */
+static int turnsAsked;
+
+static unsigned char *countedTurn(void *data, const unsigned char *bytes, size_t size, int quarterTurns,
+				  size_t *outSize)
+{
+	const SXPlatform *wings = WMSextantPlatform();
+
+	(void)data;
+	turnsAsked++;
+	return wings->turnImage(wings->data, bytes, size, quarterTurns, outSize);
+}
+
+static void testPicturesByPlatform(void)
+{
+	const SXPlatform *wings = WMSextantPlatform();
+	SXPlatform counted = *wings, archivesOnly = { .inflate = wings->inflate, .deflate = wings->deflate,
+						      .crc32 = wings->crc32, .data = wings->data };
+	char *path = pathIn("platform.cbz");
+	WMDocumentStatus status;
+	WMDocument *doc, *again;
+	RImage *red = solid(40, 20, 200, 0, 0);
+	WMDocumentSize size;
+
+	counted.turnImage = countedTurn;
+	doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), &counted, &status);
+	CHECK_INT(WMInsertDocumentRImage(doc, 0, red), WMDocumentOK);
+	/* a page turned is turned by the platform when it is saved */
+	CHECK_INT(WMRotateDocumentPage(doc, 0, 1), WMDocumentOK);
+	CHECK_INT(turnsAsked, 0);
+	CHECK_INT(WMSaveDocument(doc, path, NULL), WMDocumentOK);
+	CHECK_INT(turnsAsked, 1);
+	WMCloseDocument(doc);
+
+	/* without the platform's pictures: no archive is a book, no picture is a page, none is turned */
+	CHECK(WMOpenDocument(path, &archivesOnly, &status) == NULL);
+	CHECK_INT(status, WMDocumentErrorFormat);
+	doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), &archivesOnly, &status);
+	CHECK_INT(WMInsertDocumentRImage(doc, 0, red), WMDocumentErrorUnsupported);
+	WMCloseDocument(doc);
+	/* told and measured, not turned */
+	archivesOnly.imageFormat = wings->imageFormat;
+	archivesOnly.imageSize = wings->imageSize;
+	again = WMOpenDocument(path, &archivesOnly, &status);
+	CHECK(again != NULL);
+	if (again) {
+		CHECK_INT(WMGetDocumentPageSize(again, 0, &size), WMDocumentOK);
+		CHECK(size.width == 15 && size.height == 30);
+		CHECK_INT(WMRotateDocumentPage(again, 0, 1), WMDocumentErrorUnsupported);
+		WMCloseDocument(again);
+	}
+	RReleaseImage(red);
+	unlink(path);
+	free(path);
+}
+
 static void testNotADocument(void)
 {
 	char *path = pathIn("plain.txt"), *zip = pathIn("nopictures.zip");
@@ -566,6 +622,7 @@ int main(void)
 	RUN(testSevenZip);
 	RUN(testForeignBook);
 	RUN(testRotate);
+	RUN(testPicturesByPlatform);
 	RUN(testUndo);
 	RUN(testNotADocument);
 	rmdir(directory);

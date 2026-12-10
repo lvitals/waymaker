@@ -9,6 +9,10 @@
  * describes pages by their position, so it is renumbered when the pages
  * are edited. Every other entry is kept as it is when the book is saved.
  *
+ * The pictures are the platform's (SXPlatform.h): their formats and sizes
+ * told by it, a page turned turned by it; the drawing device decodes them.
+ * Without them no archive is a book.
+ *
  * One implementation for every archive format: a format is a handler
  * bound to its WMArchiveFormat (the handlers at the end). Converting
  * between them keeps the entries' names and ComicInfo (comicFamily). CBR
@@ -33,9 +37,9 @@
 #define POINTS_PER_PIXEL (WMDocumentPointsPerInch / WMDocumentCSSPixelsPerInch)
 #define FIRST_PAGE_CAPACITY 32
 #define QUARTER_TURNS 4
-#define DEGREES_PER_QUARTER_TURN 90.0f
-/* a JPEG page turned is encoded again: at the quality pictures are saved with (RSaveImage's), its loss unseen */
-#define TURNED_JPEG_QUALITY 90
+/* a picture without a natural size: the default object size of CSS (CSS Images 3, 5.2), its ratio kept */
+#define DEFAULT_PICTURE_WIDTH 300
+#define DEFAULT_PICTURE_HEIGHT 150
 #define DECIMAL_BASE 10
 
 /* ComicInfo.xml (ComicInfo 2.0, https://anansi-project.github.io/docs/comicinfo/schemas/v2.0) */
@@ -99,6 +103,7 @@ typedef struct {
 } ComicPage;
 
 typedef struct {
+	const SXPlatform *platform;	/* the document's: the formats, sizes and turns of the pictures */
 	WMArchive *archive;	/* the file it was opened from, NULL for a new book */
 	ComicPage *pages;
 	int count, capacity;
@@ -202,6 +207,28 @@ static WMDocumentStatus loadBytes(Comic *comic, ComicPage *page)
 	return W_DocStatusOfArchive(status);
 }
 
+/* the natural size of a picture in pixels, by the platform: a missing dimension from the other and the ratio,
+ * else the default object size's */
+static int pictureSize(const SXPlatform *platform, const unsigned char *bytes, size_t size, int *width, int *height)
+{
+	double w, h, ratio;
+
+	if (platform == NULL || platform->imageSize == NULL ||
+	    !platform->imageSize(platform->data, bytes, size, &w, &h, &ratio))
+		return 0;
+	if (w <= 0 && h <= 0) {
+		w = DEFAULT_PICTURE_WIDTH;
+		h = ratio > 0 ? w / ratio : DEFAULT_PICTURE_HEIGHT;
+	} else if (w <= 0) {
+		w = ratio > 0 ? h * ratio : DEFAULT_PICTURE_WIDTH;
+	} else if (h <= 0) {
+		h = ratio > 0 ? w / ratio : DEFAULT_PICTURE_HEIGHT;
+	}
+	*width = w < 1 ? 1 : (int)(w + 0.5);
+	*height = h < 1 ? 1 : (int)(h + 0.5);
+	return 1;
+}
+
 static WMDocumentStatus measure(Comic *comic, ComicPage *page)
 {
 	WMDocumentStatus result;
@@ -210,17 +237,25 @@ static WMDocumentStatus measure(Comic *comic, ComicPage *page)
 		return WMDocumentOK;
 	if ((result = loadBytes(comic, page)) != WMDocumentOK)
 		return result;
-	if (!RGetImageDataSize(page->bytes, page->size, &page->width, &page->height))
+	if (!pictureSize(comic->platform, page->bytes, page->size, &page->width, &page->height))
 		return WMDocumentErrorUnsupported;
 	return WMDocumentOK;
 }
 
+/* the picture format of bytes, by the platform; NULL when they are no picture */
+static const char *pictureFormat(const SXPlatform *platform, const unsigned char *bytes, size_t size)
+{
+	if (platform == NULL || platform->imageFormat == NULL)
+		return NULL;
+	return platform->imageFormat(platform->data, bytes, size);
+}
+
 /* the picture format of an archive entry, NULL when it is not a picture */
-static const char *entryImageFormat(WMArchive *archive, int index)
+static const char *entryImageFormat(const SXPlatform *platform, WMArchive *archive, int index)
 {
 	size_t size;
 	unsigned char *head = WMReadArchiveEntryPrefix(archive, index, IMAGE_SNIFF_SIZE, &size, NULL);
-	const char *format = head ? RGetImageDataFormat(head, size) : NULL;
+	const char *format = head ? pictureFormat(platform, head, size) : NULL;
 
 	free(head);
 	return format;
@@ -470,9 +505,12 @@ static const char *elementOf(WMDocumentField field)
 /* The handler                                                        */
 /* ------------------------------------------------------------------ */
 
-static Comic *newComic(void)
+static Comic *newComic(const SXPlatform *platform)
 {
-	return QL_Alloc(sizeof(Comic));
+	Comic *comic = QL_Alloc(sizeof(Comic));
+
+	comic->platform = platform;
+	return comic;
 }
 
 static void comicClose(void *state)
@@ -500,7 +538,8 @@ static W_DocMatch comicProbe(W_DocProbe *probe, WMArchiveFormat archiveFormat)
 	if (archive == NULL || WMGetArchiveFormat(archive) != archiveFormat)
 		return W_DocNoMatch;
 	for (i = 0; i < WMArchiveEntryCount(archive); i++)
-		if (WMGetArchiveEntry(archive, i)->kind == WMArchiveEntryFile && entryImageFormat(archive, i))
+		if (WMGetArchiveEntry(archive, i)->kind == WMArchiveEntryFile &&
+		    entryImageFormat(probe->platform, archive, i))
 			return W_DocMatchContainer;
 	return W_DocNoMatch;
 }
@@ -521,7 +560,7 @@ static WMDocumentStatus readComicInfo(Comic *comic, int entry)
 
 static WMDocumentStatus comicOpen(W_DocProbe *probe, void **state)
 {
-	Comic *comic = newComic();
+	Comic *comic = newComic(probe->platform);
 	int i, infoEntry = -1;
 	WMDocumentStatus result = WMDocumentOK;
 
@@ -539,7 +578,7 @@ static WMDocumentStatus comicOpen(W_DocProbe *probe, void **state)
 			continue;	/* folders come back with the names of the files in them */
 		if (strcasecmp(baseName(e->name), COMICINFO_NAME) == 0 && infoEntry < 0) {
 			infoEntry = i;
-		} else if ((format = entryImageFormat(comic->archive, i)) != NULL) {
+		} else if ((format = entryImageFormat(comic->platform, comic->archive, i)) != NULL) {
 			ComicPage *page = newPage(comic, comic->count);
 
 			page->name = QL_Strdup(e->name);
@@ -562,9 +601,9 @@ static WMDocumentStatus comicOpen(W_DocProbe *probe, void **state)
 	return WMDocumentOK;
 }
 
-static WMDocumentStatus comicCreate(void **state)
+static WMDocumentStatus comicCreate(const SXPlatform *platform, void **state)
 {
-	*state = newComic();
+	*state = newComic(platform);
 	return WMDocumentOK;
 }
 
@@ -639,31 +678,27 @@ static SXMatrix turnedPlacement(double w, double h, int rotation)
 	}
 }
 
-/* the page's picture turned and encoded again: a JPEG as a JPEG, anything else as a PNG */
+/* the page's picture turned and encoded again, by the platform (in its format when the platform writes it) */
 static WMDocumentStatus turnPicture(Comic *comic, ComicPage *page)
 {
+	const SXPlatform *platform = comic->platform;
 	WMDocumentStatus result;
-	RImage *image, *turned;
 
 	if (page->turned)
 		return WMDocumentOK;
+	if (platform == NULL || platform->turnImage == NULL)
+		return WMDocumentErrorUnsupported;
 	if ((result = loadBytes(comic, page)) != WMDocumentOK)
 		return result;
-	if ((image = RDecodeImageData(page->bytes, page->size)) == NULL)
-		return RErrorCode == RERR_NOMEMORY ? WMDocumentErrorNoMemory : WMDocumentErrorUnsupported;
-	/* RRotateImage turns anticlockwise for a positive angle */
-	turned = RRotateImage(image, -DEGREES_PER_QUARTER_TURN * (float)page->rotation);
-	RReleaseImage(image);
-	if (turned == NULL)
-		return WMDocumentErrorNoMemory;
-	if (strcmp(page->format, "JPEG") == 0)
-		page->turned = RSaveJPEGToMemory(turned, TURNED_JPEG_QUALITY, &page->turnedSize);
-	else
-		page->turned = RSavePNGToMemory(turned, &page->turnedSize);
-	RReleaseImage(turned);
+	page->turned = platform->turnImage(platform->data, page->bytes, page->size, page->rotation, &page->turnedSize);
 	if (page->turned == NULL)
-		return WMDocumentErrorNoMemory;
-	page->turnedFormat = RGetImageDataFormat(page->turned, page->turnedSize);
+		return WMDocumentErrorUnsupported;
+	page->turnedFormat = pictureFormat(platform, page->turned, page->turnedSize);
+	if (page->turnedFormat == NULL) {
+		free(page->turned);
+		page->turned = NULL;
+		return WMDocumentErrorUnsupported;
+	}
 	return WMDocumentOK;
 }
 
@@ -749,8 +784,12 @@ static void comicFreePage(void *taken)
 
 static WMDocumentStatus comicRotatePage(void *state, int index, int quarterTurns)
 {
-	ComicPage *page = &((Comic *)state)->pages[index];
+	Comic *comic = state;
+	ComicPage *page = &comic->pages[index];
 
+	/* a page turned is saved turned: by the platform */
+	if (comic->platform == NULL || comic->platform->turnImage == NULL)
+		return WMDocumentErrorUnsupported;
 	page->rotation = (page->rotation + quarterTurns) % QUARTER_TURNS;
 	free(page->turned);
 	page->turned = NULL;
@@ -884,7 +923,7 @@ static char *comicInfoText(WMDocument *source, Comic *comic, int pageCount)
 
 	if (comic == NULL) {
 		/* a book of another format: its metadata into a ComicInfo of its own */
-		made = newComic();
+		made = newComic(W_DocumentPlatform(source));
 		for (field = 0; field < WMDocumentFieldCount; field++) {
 			const char *value = WMGetDocumentMetadata(source, (WMDocumentField)field);
 
@@ -937,20 +976,16 @@ static WMDocumentStatus pageBytes(WMDocument *source, int i, const WMDocumentSav
 				  W_PageImage *image, unsigned char **owned)
 {
 	WMDocumentStatus result;
-	RImage *drawn;
 
 	*owned = NULL;
 	if (W_DocumentPageImage(source, i, image))
 		return WMDocumentOK;
-	drawn = WMRenderDocumentPage(source, i, options->rasterPixelsPerInch / WMDocumentPointsPerInch, &result);
-	if (drawn == NULL)
-		return result;
-	*owned = RSavePNGToMemory(drawn, &image->size);
-	RReleaseImage(drawn);
+	*owned = W_DocumentPagePNG(source, i, options->rasterPixelsPerInch / WMDocumentPointsPerInch, &image->size,
+				   &result);
 	if (*owned == NULL)
-		return WMDocumentErrorNoMemory;
+		return result;
 	image->data = *owned;
-	image->format = RGetImageDataFormat(*owned, image->size);
+	image->format = "PNG";
 	return WMDocumentOK;
 }
 

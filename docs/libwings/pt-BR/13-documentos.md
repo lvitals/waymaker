@@ -659,8 +659,18 @@ estado por arquivo aberto, como o 7z guarda suas pastas). Acrescente o valor a
   desses arquivos incluir a WUtil, o WINGs, o WXML, o WCompress ou um
   cabeçalho privado da libwings. A compressão vem da plataforma dada ao
   documento ou ao arquivo compactado (`SXPlatform`: `inflate`,
-  `inflatePrefix`, `deflate`, `crc32`); falta: imagens e desenho pela
-  plataforma.
+  `inflatePrefix`, `deflate`, `crc32`), e também as figuras dos
+  livros: o formato (`imageFormat`, "PNG", "JPEG"...) e o tamanho
+  (`imageSize`) lidos dos bytes, uma página girada decodificada, girada
+  e codificada de novo (`turnImage`; na da libwings: um JPEG continua
+  JPEG, qualquer outra vira PNG). Sem elas nenhum arquivo compactado
+  abre como livro, nenhuma figura vira página e nenhuma página gira
+  (`WMDocumentErrorUnsupported`). O `WMInsertDocumentRImage` é da
+  libwings (`src/docpictures.c`): a `RImage` codificada em PNG e
+  inserida como qualquer arquivo de imagem. Falta: o desenho das páginas
+  pela plataforma (as páginas de outro formato gravadas num livro são
+  desenhadas pelo dispositivo raster da libwings e codificadas pela
+  wraster, como o `WMRenderDocumentPage`).
 - **Testes** com arquivos gerados por outros programas (zip, tar, bsdtar,
   7-Zip e Python durante o desenvolvimento), amostras deles nos testes,
   sanitizers limpos, e arquivos danificados: o leitor de 7z passou por

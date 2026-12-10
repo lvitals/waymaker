@@ -354,7 +354,7 @@ WMDocument *WMCreateDocument(const WMDocumentFormat *format, const SXPlatform *p
 		setStatus(status, WMDocumentErrorNotAllowed);
 		return NULL;
 	}
-	result = format->create(&state);
+	result = format->create(platform, &state);
 	setStatus(status, result);
 	return result == WMDocumentOK ? newDocument(format, state, NULL, platform) : NULL;
 }
@@ -469,6 +469,21 @@ RImage *WMRenderDocumentPage(WMDocument *doc, int page, double pixelsPerPoint, W
 		return NULL;
 	}
 	return image;
+}
+
+unsigned char *W_DocumentPagePNG(WMDocument *doc, int page, double pixelsPerPoint, size_t *size,
+				 WMDocumentStatus *status)
+{
+	RImage *drawn = WMRenderDocumentPage(doc, page, pixelsPerPoint, status);
+	unsigned char *png;
+
+	if (drawn == NULL)
+		return NULL;
+	png = RSavePNGToMemory(drawn, size);
+	RReleaseImage(drawn);
+	if (png == NULL)
+		setStatus(status, WMDocumentErrorNoMemory);
+	return png;
 }
 
 RImage *WMRenderDocumentPageToFit(WMDocument *doc, int page, int maxWidth, int maxHeight, WMDocumentStatus *status)
@@ -687,7 +702,8 @@ static WMDocumentStatus edit(WMDocument *doc, Edit *e)
 WMDocumentStatus WMInsertDocumentImage(WMDocument *doc, int at, const void *data, size_t size)
 {
 	W_PageImage image;
-	int width, height;
+	double width, height, ratio;
+	const SXPlatform *platform = doc->platform;
 	WMDocumentStatus result = checkCapability(doc, WMDocumentCanEditPages);
 
 	if (result != WMDocumentOK)
@@ -696,8 +712,11 @@ WMDocumentStatus WMInsertDocumentImage(WMDocument *doc, int at, const void *data
 		return WMDocumentErrorInvalid;
 	image.data = data;
 	image.size = size;
-	image.format = RGetImageDataFormat(data, size);
-	if (image.format == NULL || !RGetImageDataSize(data, size, &width, &height))
+	/* a picture the platform tells and measures (its drawing device decodes it) */
+	if (platform == NULL || platform->imageFormat == NULL || platform->imageSize == NULL)
+		return WMDocumentErrorUnsupported;
+	image.format = platform->imageFormat(platform->data, data, size);
+	if (image.format == NULL || !platform->imageSize(platform->data, data, size, &width, &height, &ratio))
 		return WMDocumentErrorUnsupported;
 	result = doc->format->insertImage(doc->state, at, &image);
 	if (result == WMDocumentOK) {
@@ -747,22 +766,6 @@ WMDocumentStatus WMInsertDocumentImageFile(WMDocument *doc, int at, const char *
 		return WMDocumentErrorOpen;
 	result = WMInsertDocumentImage(doc, at, data, size);
 	free(data);
-	return result;
-}
-
-WMDocumentStatus WMInsertDocumentRImage(WMDocument *doc, int at, RImage *image)
-{
-	size_t size;
-	unsigned char *png;
-	WMDocumentStatus result;
-
-	if (image == NULL)
-		return WMDocumentErrorInvalid;
-	png = RSavePNGToMemory(image, &size);
-	if (png == NULL)
-		return WMDocumentErrorNoMemory;
-	result = WMInsertDocumentImage(doc, at, png, size);
-	free(png);
 	return result;
 }
 

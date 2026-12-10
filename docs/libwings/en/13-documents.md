@@ -658,8 +658,17 @@ it keeps state per open archive, as 7z keeps its folders). Add its value to
   check-layers` fails if one of these files includes WUtil, WINGs,
   WXML, WCompress or a private header of libwings. Compression comes
   from the platform the document or archive was given (`SXPlatform`:
-  `inflate`, `inflatePrefix`, `deflate`, `crc32`); still to go: images
-  and drawing through the platform.
+  `inflate`, `inflatePrefix`, `deflate`, `crc32`), and so do the
+  pictures of the books: their format (`imageFormat`, "PNG", "JPEG"...)
+  and size (`imageSize`) told from their bytes, a page turned decoded,
+  turned and encoded again (`turnImage`; libwings': a JPEG stays JPEG,
+  any other becomes PNG). Without them no archive opens as a book, no
+  picture is a page and a page cannot be turned
+  (`WMDocumentErrorUnsupported`). `WMInsertDocumentRImage` is libwings'
+  (`src/docpictures.c`): the `RImage` encoded as PNG, then put in as any
+  image file. Still to go: drawing pages through the platform (the
+  pages of another format written into a book are drawn by libwings'
+  raster device and encoded by wraster, as `WMRenderDocumentPage`).
 - **Tests** with files made by other programs (zip, tar, bsdtar, 7-Zip and
   Python during development), fixtures of them in the tests, clean
   sanitizer runs, and damaged files: the 7z reader ran through thousands

@@ -100,6 +100,14 @@ platform they were given (`SXPlatform`: `crc32`, `inflate`,
 platform, `WMSextantPlatform()` of `WEngines.h`, answers with
 `flate.c`. LZMA stays the engine's own: only 7z needs it.
 
+The pictures of the books come through the platform too: their format
+(`imageFormat`) and size (`imageSize`) told from their bytes, a page
+turned decoded, turned and encoded again (`turnImage`). libwings
+answers with wraster (a JPEG turned stays a JPEG, any other picture
+becomes a PNG); without them no archive opens as a book. Pages made
+from an `RImage` are libwings' (`WMInsertDocumentRImage`,
+`src/docpictures.c`), not the engine's.
+
 ### 2.2 Archives — `WINGs/WArchive.h`
 
 `WMArchive` reads, `WMArchiveWriter` writes. Each archive format is a

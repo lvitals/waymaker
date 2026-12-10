@@ -78,7 +78,7 @@ OBJS = $(UTIL_OBJS) $(RASTER_OBJS) $(CORE_OBJS) $(WIDGET_OBJS) $(DOCKAPP_OBJS)
 # the model, its devices and formats, the view; the thumbnails of documents when a program asks for them
 WDOC_OBJS = src/quillbase.o src/lzma.o src/archive.o src/archivezip.o src/archivetar.o src/archive7z.o \
 	src/webportwings.o src/document.o src/docraster.o src/docfont.o src/doctext.o src/doclinks.o src/doccomic.o \
-	src/wdocumentview.o src/docthumbnails.o
+	src/wdocumentview.o src/docthumbnails.o src/docpictures.o
 
 # the interfaces the engines built on libwings (Sextant, the web engine; Quill, the documents)
 # reach it through: nothing of libwings is copied into them, and no private header is used
@@ -412,7 +412,7 @@ install: libwings.a libwdoc.a install-so
 	# library, found where it is installed (PREFIX/lib, where the loader may not look)
 	printf 'prefix=%s\nlibdir=%s\nincludedir=$${prefix}/include\n\nName: libwings\nDescription: The widget toolkit of Waymaker\nVersion: %s\nLibs: -L$${libdir} -Wl,-rpath,$${libdir} -lwings -lm\nCflags: -I$${includedir}\n' '$(PREFIX)' '$(LIBDIR)' '$(VERSION)' \
 		> $(DESTDIR)$(LIBDIR)/pkgconfig/libwings.pc
-	printf 'prefix=%s\nlibdir=%s\nincludedir=$${prefix}/include\n\nName: libwdoc\nDescription: The document engine of Waymaker\nVersion: %s\nRequires: libwings\nLibs: -L$${libdir} -Wl,-rpath,$${libdir} -lwdoc\nCflags: -I$${includedir}\n' '$(PREFIX)' '$(LIBDIR)' '$(VERSION)' \
+	printf 'prefix=%s\nlibdir=%s\nincludedir=$${prefix}/include\n\nName: libwdoc\nDescription: The document engine of Waymaker\nVersion: %s\nRequires: libwings libsextant\nLibs: -L$${libdir} -Wl,-rpath,$${libdir} -lwdoc\nCflags: -I$${includedir}\n' '$(PREFIX)' '$(LIBDIR)' '$(VERSION)' \
 		> $(DESTDIR)$(LIBDIR)/pkgconfig/libwdoc.pc
 
 # the library the programs load, put beside the one installed and renamed over it: the
