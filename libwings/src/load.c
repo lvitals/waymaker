@@ -1,7 +1,8 @@
 /*
  * load.c -- image file formats: detection, PNM/PAM, XPM and dispatch (JPEG in
- * jpeg.c, lossless JPEG XL in jxl.c, lossy JPEG XL, WebP and others through
- * convert.c)
+ * jpeg.c, WebP in webp.c, GIF in gif.c, BMP in bmp.c, TIFF in tiff.c, lossless
+ * JPEG XL in jxl.c; lossy JPEG XL, AVIF, HEIC and the TIFF files tiff.c does
+ * not read through convert.c)
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -15,15 +16,53 @@
 #include <string.h>
 #include <strings.h>
 
-/* JPEG, WebP and lossless JPEG XL read here, the others through djxl or ImageMagick (convert.c) */
+/* JPEG, WebP, GIF, BMP, TIFF and lossless JPEG XL read here, the others through djxl or ImageMagick (convert.c) */
 static char *supportedFormats[] = { "PNG", "JPEG", "SVG", "PPM", "PGM", "PBM", "PAM", "XPM",
 				    "JXL", "WEBP", "AVIF", "HEIC", "GIF", "BMP", "TIFF", NULL };
 
+/* read through a program (convert.c): all of them, or (JPEG XL, TIFF) what the native reader leaves */
 static int converted(const char *format)
 {
-	return strcmp(format, "JXL") == 0 || strcmp(format, "AVIF") == 0 ||
-		strcmp(format, "HEIC") == 0 || strcmp(format, "GIF") == 0 || strcmp(format, "BMP") == 0 ||
+	return strcmp(format, "JXL") == 0 || strcmp(format, "AVIF") == 0 || strcmp(format, "HEIC") == 0 ||
 		strcmp(format, "TIFF") == 0;
+}
+
+/* the formats read from memory by a native decoder (a file of them read whole first) */
+typedef struct {
+	const char *format;
+	RImage *(*decode)(const unsigned char *data, size_t size);
+	int (*size)(const unsigned char *data, size_t size, int *width, int *height);
+} MemoryFormat;
+
+static const MemoryFormat memoryFormats[] = {
+	{ "WEBP", R_DecodeWebP, R_WebPSize },
+	{ "GIF", R_DecodeGIF, R_GIFSize },
+	{ "BMP", R_DecodeBMP, R_BMPSize },
+	{ "TIFF", R_DecodeTIFF, R_TIFFSize },
+};
+
+static const MemoryFormat *memoryFormat(const char *format)
+{
+	for (size_t i = 0; format && i < sizeof(memoryFormats) / sizeof(memoryFormats[0]); i++)
+		if (strcmp(format, memoryFormats[i].format) == 0)
+			return &memoryFormats[i];
+	return NULL;
+}
+
+RImage *R_OpaqueToRGB(RImage *image)
+{
+	size_t n;
+
+	if (image == NULL || image->format != RRGBAFormat)
+		return image;
+	n = (size_t)image->width * (size_t)image->height;
+	for (size_t i = 0; i < n; i++)
+		if (image->data[i * 4 + 3] != 255)
+			return image;
+	for (size_t i = 0; i < n; i++)
+		memmove(image->data + i * 3, image->data + i * 4, 3);
+	image->format = RRGBFormat;
+	return image;
 }
 
 char **RSupportedFileFormats(void)
@@ -174,8 +213,8 @@ int RGetImageDataSize(const void *data, size_t size, int *width, int *height)
 	}
 	if (format && strcmp(format, "JPEG") == 0)
 		return jpegSize(p, size, width, height);
-	if (format && strcmp(format, "WEBP") == 0)
-		return R_WebPSize(p, size, width, height);
+	if (memoryFormat(format))
+		return memoryFormat(format)->size(p, size, width, height);
 	image = RDecodeImageData(data, size);	/* no header to read it from */
 	if (image == NULL)
 		return 0;
@@ -186,7 +225,7 @@ int RGetImageDataSize(const void *data, size_t size, int *width, int *height)
 }
 
 /* the formats read from memory (the others from files only, for now) */
-static char *dataFormats[] = { "PNG", "JPEG", "WEBP", "SVG", NULL };
+static char *dataFormats[] = { "PNG", "JPEG", "WEBP", "GIF", "BMP", "TIFF", "SVG", NULL };
 
 char **RSupportedDataFormats(void)
 {
@@ -205,8 +244,8 @@ RImage *RDecodeImageData(const void *data, size_t size)
 		return RCreateImageFromPNGData(data, size);
 	if (strcmp(format, "JPEG") == 0)
 		return R_DecodeJPEG(data, size, 0, 0);
-	if (strcmp(format, "WEBP") == 0)
-		return R_DecodeWebP(data, size);
+	if (memoryFormat(format))
+		return memoryFormat(format)->decode(data, size);
 	if (strcmp(format, "SVG") == 0)
 		return RRenderSVG(data, size, 0, 0);
 	RErrorCode = RERR_BADFORMAT;
@@ -237,13 +276,16 @@ RImage *RLoadImage(const char *file, int index)
 		return R_LoadPNG(file);
 	if (strcmp(format, "JPEG") == 0)
 		return R_LoadJPEG(file, 0, 0);
-	if (strcmp(format, "WEBP") == 0) {
+	if (memoryFormat(format)) {
 		size_t size = 0;
 		unsigned char *data = R_ReadFile(file, &size);
-		RImage *image = data ? R_DecodeWebP(data, size) : NULL;
+		RImage *image = data ? memoryFormat(format)->decode(data, size) : NULL;
 
 		free(data);
-		return image;
+		/* a kind the native reader leaves (a TIFF of JPEG or fax data): the program's */
+		if (image || RErrorCode != RERR_BADFORMAT || !converted(format))
+			return image;
+		return R_LoadConverted(file, format);
 	}
 	if (strcmp(format, "JXL") == 0) {
 		RImage *image = R_LoadJXL(file);

@@ -245,9 +245,10 @@ too when it is read; it is edited in WMText.
 | PDF editing, creation, signatures | | ✓ | ✓ | incremental save, PDF device, X.509/CMS | 6 |
 | XPS/OXPS, fax G3, PS/EPS, DVI, DjVu | ✓ | ✓ | ✓ | paths, CCITT, PostScript interpreter, TFM/PK, IW44/JB2 | 7 |
 
-Phase 1 also brings pictures decoded from memory (PNG, JPEG, WebP and
-SVG today; PNM, XPM and JPEG XL next; GIF, BMP and TIFF natively, which
-`convert.c` reads through a program today).
+Phase 1 also brings pictures decoded from memory (PNG, JPEG, WebP, GIF,
+BMP, TIFF and SVG today; PNM, XPM and JPEG XL next; what `convert.c` still
+reads through a program: lossy JPEG XL, AVIF, HEIC and TIFF files of JPEG
+or fax data).
 
 JavaScript, `<canvas>` driven by scripts, `<audio>` and `<video>` are
 separate, large items after the HTML5 layout.

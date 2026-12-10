@@ -52,6 +52,7 @@ PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 
 RASTER_OBJS = src/flate.o src/crypto.o src/raster.o src/gradient.o src/transform.o src/rcolor.o \
 	src/png.o src/jpeg.o src/jpegsave.o src/webp.o src/webpdata.o src/prefix.o src/brotli.o src/brotlidata.o \
+	src/gif.o src/bmp.o src/tiff.o \
 	src/jxl.o src/convert.o src/xml.o src/path.o src/svg.o src/load.o src/rgbtable.o
 
 CORE_OBJS = src/fontdata.o src/effects.o src/docktile.o src/fontraster.o src/otfont.o src/type1.o src/fontnames.o src/fontdb.o src/bidi.o src/bidiclass.o src/desktop.o src/userdirs.o src/defaultterminal.o src/iconwatch.o src/mime.o src/desktopsessions.o src/desktopcolors.o src/xdgmenu.o src/sessionpower.o src/dbus.o src/vkeyboard.o src/wkeyboardview.o src/accessibility.o src/accounts.o src/accountchange.o src/icontheme.o src/sysimages.o src/vectoricons.o src/scalableicons.o src/wcolor.o src/wfont.o \

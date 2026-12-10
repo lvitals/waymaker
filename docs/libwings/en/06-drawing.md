@@ -221,7 +221,7 @@ background before the icon, and leave one pixel around it inside the clip.
 `RImage` is an image in memory: RGB or RGBA bytes, row after row.
 
 ```c
-RImage *img = RLoadImage("photo.jpg", 0);              /* PNG, JPEG, WebP, XPM, PPM/PGM/PBM/PAM, SVG */
+RImage *img = RLoadImage("photo.jpg", 0);              /* PNG, JPEG, WebP, GIF, BMP, TIFF, XPM, PPM/PGM/PBM/PAM, SVG */
 RImage *icon = RLoadImageAtSize("logo.svg", 64, 64);    /* SVG rendered at that size */
 RImage *small = RSmoothScaleImage(img, 320, 240);
 RSaveImage(small, "thumb.png", "PNG");

@@ -1,8 +1,9 @@
 /*
  * convert.c -- the formats read through a program of the system
  *
- * Lossy JPEG XL (djxl of libjxl; the lossless one: jxl.c), then WebP, AVIF, HEIC, GIF, BMP, TIFF and the
- * rest (ImageMagick's magick, or convert): the file is turned into a PAM
+ * Lossy JPEG XL (djxl of libjxl; the lossless one: jxl.c), then AVIF, HEIC and
+ * the TIFF files tiff.c does not read: JPEG or fax compressed, YCbCr...
+ * (ImageMagick's magick, or convert): the file is turned into a PAM
  * in $XDG_CACHE_HOME/waymaker, read and removed. Nothing is linked: when no
  * such program is installed these formats are not read. (A PAM: nothing to
  * compress and uncompress, the alpha kept.)

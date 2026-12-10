@@ -38,7 +38,18 @@ RImage *R_LoadJXL(const char *file);
 /* convert.c */
 RImage *R_LoadConverted(const char *file, const char *format);
 
+/* gif.c, bmp.c, tiff.c: a picture in memory decoded (a GIF's first frame, a TIFF's first image); NULL and RErrorCode
+ * (RERR_BADFORMAT: a TIFF of a kind not read natively). Their size from their headers; 0 when they are not one */
+RImage *R_DecodeGIF(const unsigned char *data, size_t size);
+RImage *R_DecodeBMP(const unsigned char *data, size_t size);
+RImage *R_DecodeTIFF(const unsigned char *data, size_t size);
+int R_GIFSize(const unsigned char *data, size_t size, int *width, int *height);
+int R_BMPSize(const unsigned char *data, size_t size, int *width, int *height);
+int R_TIFFSize(const unsigned char *data, size_t size, int *width, int *height);
+
 /* load.c */
+/* an RGBA image whose every pixel is opaque made RGB (the same image); NULL stays NULL */
+RImage *R_OpaqueToRGB(RImage *image);
 RImage *R_LoadPNM(const char *file);
 RImage *R_LoadXPM(const char *file);
 int R_SavePNM(RImage *image, const char *file);

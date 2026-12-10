@@ -526,56 +526,105 @@ static int pictureDifference(const RImage *a, const RImage *b)
 }
 
 /*
- * WebP decoded natively (webp.c): lossy (segments, partitions, the simple
- * filter, fine quantizers), lossless (with alpha, with a palette), lossy
- * with an ALPH chunk, an animation's first frame; each against libwebp's
- * decoding of it (tests/data/webp), within one level of the RGB
- * conversion's rounding. A file cut short gives nothing, without harm.
+ * The pictures of a folder of tests/data, each decoded natively against a
+ * PNG of another decoder's decoding of it, within tolerance levels a
+ * channel: from the file and from memory alike, its format told, its size
+ * read from its header. A file cut short gives nothing, or a picture,
+ * without harm.
  */
-static void testWebP(void)
+static void checkPictures(const char *folder, const char *extension, const char *format,
+			  const char *const *names, size_t count, int tolerance)
 {
-	static const char *const names[] = { "lossy", "simple", "fine", "lossless", "palette", "alpha", "anim" };
 	char path[256];
 
-	for (size_t k = 0; k < sizeof(names) / sizeof(names[0]); k++) {
-		RImage *webp, *reference, *fromMemory;
+	for (size_t k = 0; k < count; k++) {
+		RImage *picture, *reference, *fromMemory;
 		unsigned char *bytes;
 		size_t size = 0;
 		int w = 0, h = 0;
 
-		snprintf(path, sizeof(path), "tests/data/webp/%s.webp", names[k]);
-		webp = RLoadImage(path, 0);
-		snprintf(path, sizeof(path), "tests/data/webp/%s.png", names[k]);
+		snprintf(path, sizeof(path), "tests/data/%s/%s.%s", folder, names[k], extension);
+		picture = RLoadImage(path, 0);
+		snprintf(path, sizeof(path), "tests/data/%s/%s.png", folder, names[k]);
 		reference = RLoadImage(path, 0);
-		CHECK(webp != NULL && reference != NULL);
-		if (webp == NULL || reference == NULL)
+		CHECK(picture != NULL && reference != NULL);
+		if (picture == NULL || reference == NULL) {
+			fprintf(stderr, "  %s/%s\n", folder, names[k]);
+			if (picture)
+				RReleaseImage(picture);
+			if (reference)
+				RReleaseImage(reference);
 			continue;
-		CHECK_INT(webp->width, reference->width);
-		CHECK_INT(webp->height, reference->height);
-		if (webp->width == reference->width && webp->height == reference->height)
-			CHECK(pictureDifference(webp, reference) <= 1);
-		/* from memory, its size from its header */
-		snprintf(path, sizeof(path), "tests/data/webp/%s.webp", names[k]);
+		}
+		CHECK_INT(picture->width, reference->width);
+		CHECK_INT(picture->height, reference->height);
+		if (picture->width == reference->width && picture->height == reference->height
+		    && pictureDifference(picture, reference) > tolerance) {
+			CHECK(0);
+			fprintf(stderr, "  %s/%s differs by %d\n", folder, names[k], pictureDifference(picture, reference));
+		}
+		snprintf(path, sizeof(path), "tests/data/%s/%s.%s", folder, names[k], extension);
 		bytes = readWhole(path, &size);
 		CHECK(bytes != NULL);
 		if (bytes) {
-			CHECK_STR(RGetImageDataFormat(bytes, size), "WEBP");
+			CHECK_STR(RGetImageDataFormat(bytes, size), format);
 			CHECK(RGetImageDataSize(bytes, size, &w, &h));
 			CHECK_INT(w, reference->width);
 			CHECK_INT(h, reference->height);
 			fromMemory = RDecodeImageData(bytes, size);
 			CHECK(fromMemory != NULL);
 			if (fromMemory)
-				CHECK_INT(pictureDifference(fromMemory, webp), 0);
+				CHECK_INT(pictureDifference(fromMemory, picture), 0);
 			RReleaseImage(fromMemory);
-			/* cut in half: nothing, or a picture; never a crash */
 			fromMemory = RDecodeImageData(bytes, size / 2);
 			RReleaseImage(fromMemory);
 			free(bytes);
 		}
-		RReleaseImage(webp);
+		RReleaseImage(picture);
 		RReleaseImage(reference);
 	}
+}
+
+/*
+ * WebP decoded natively (webp.c): lossy (segments, partitions, the simple
+ * filter, fine quantizers), lossless (with alpha, with a palette), lossy
+ * with an ALPH chunk, an animation's first frame; each against libwebp's
+ * decoding of it (tests/data/webp), within one level of the RGB
+ * conversion's rounding
+ */
+static void testWebP(void)
+{
+	static const char *const names[] = { "lossy", "simple", "fine", "lossless", "palette", "alpha", "anim" };
+
+	checkPictures("webp", "webp", "WEBP", names, sizeof(names) / sizeof(names[0]), 1);
+}
+
+/* GIF decoded natively (gif.c): plain, interlaced, transparent, an animation's first frame, a frame smaller than
+ * its screen; exactly as ImageMagick decodes them (tests/data/gif) */
+static void testGIF(void)
+{
+	static const char *const names[] = { "plain", "interlaced", "transparent", "anim", "offset" };
+
+	checkPictures("gif", "gif", "GIF", names, sizeof(names) / sizeof(names[0]), 0);
+}
+
+/* BMP decoded natively (bmp.c): 1, 4, 8 bits by a color table, RLE4 and RLE8, 5-6-5 bitfields (within one level of
+ * the scaling of five and six bits), 24 bits, 32 with alpha, OS/2's core header (tests/data/bmp) */
+static void testBMP(void)
+{
+	static const char *const names[] = { "1bit", "4bit", "rle4", "8bit", "rle8", "565", "24bit", "32alpha", "os2" };
+
+	checkPictures("bmp", "bmp", "BMP", names, sizeof(names) / sizeof(names[0]), 1);
+}
+
+/* TIFF decoded natively (tiff.c): the compressions, the predictor, both byte orders, tiles, planes, palette,
+ * bilevel, 16 bits, alpha both ways, CMYK (within one level of its conversion) (tests/data/tiff) */
+static void testTIFF(void)
+{
+	static const char *const names[] = { "none", "packbits", "deflate", "lzw", "bigendian", "tiled", "planar",
+		"palette4", "bilevel", "gray16", "rgb16", "alpha", "associated", "cmyk" };
+
+	checkPictures("tiff", "tif", "TIFF", names, sizeof(names) / sizeof(names[0]), 1);
 }
 
 static void testJXL(void)
@@ -1066,6 +1115,9 @@ int main(void)
 	RUN(testJPEG);
 	RUN(testJPEGScaled);
 	RUN(testWebP);
+	RUN(testGIF);
+	RUN(testBMP);
+	RUN(testTIFF);
 	RUN(testJXL);
 	RUN(testJPEGSave);
 	RUN(testIconColorScheme);
