@@ -10,23 +10,43 @@
  * for falls on the pixels made. The links come from the layout painted
  * once into a link device (SXText.h) and are kept until the next layout.
  *
+ * Nothing from the network is waited for on the window's thread. A page
+ * of http: or https: is fetched in the background (loader.h) and shown
+ * when it comes, the one shown kept until then. What a page points to
+ * (style sheets, pictures) the engine asks of the view's own copy of the
+ * platform, whose load answers from what has come: what has not is
+ * fetched in the background and, as it comes, the page is laid out
+ * again (once for all that came within RELAYOUT_DELAY). Files are read
+ * at once: they are on this computer.
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "webview.h"
 #include "platform.h"
 #include "fetch.h"
+#include "loader.h"
 
 #include <Sextant/Sextant.h>
 
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define LINE_SCROLL 40		/* what Up, Down and a click on a scroller's arrow move, logical pixels */
 #define DRAG_THRESHOLD 3	/* a press that moves more than this is not a click */
 #define OPAQUE_ARGB 0xff000000u
 /* 8 bits a color component: the screens libwings draws on */
 #define SCREEN_COLOR_BITS 8
+#define RELAYOUT_DELAY 100	/* ms: what comes within it is laid out once */
+
+/* what the page points to, fetched or being fetched */
+typedef struct {
+	char *url;
+	unsigned char *bytes;	/* NULL: not come, or failed */
+	size_t size;
+	Load *load;		/* being fetched */
+} Resource;
 
 struct WebView {
 	int widgetClass;	/* the first two members of every widget */
@@ -34,6 +54,14 @@ struct WebView {
 
 	WMScrollView *scroll;
 	WMView *canvas;
+
+	SXPlatform platform;	/* WingsPlatform's, its load the view's own (viewLoad) */
+	Load *pageLoad;		/* the page asked for, coming */
+	char *asked;		/* its URL */
+	const char *error;	/* why the last page asked for could not be shown */
+	Resource *resources;
+	int resourceCount;
+	WMHandlerID relayoutTimer;
 
 	SXNode *document;
 	char *url;		/* the page's own address, NULL when given as text with none */
@@ -77,7 +105,7 @@ static void dropLayout(WebView *wv)
 static void relayout(WebView *wv)
 {
 	WMRect visible = WMGetScrollViewVisibleRect(wv->scroll);
-	const SXPlatform *platform = WingsPlatform(WMWidgetScreen(wv));
+	const SXPlatform *platform = &wv->platform;
 	double width = WMAX(1, (double)visible.size.width), height = WMAX(1, (double)visible.size.height);
 	double w = 0, h = 0;
 	SXDevice *linkDevice;
@@ -141,7 +169,7 @@ static void paintCanvas(WMView *view, WMPainter *p, void *data)
 		return;
 	}
 	rgba = malloc((size_t)width * (size_t)height * 4);
-	device = rgba ? SXNewRasterDevice(rgba, (int)width, (int)height, scale, WingsPlatform(WMPainterScreen(p)))
+	device = rgba ? SXNewRasterDevice(rgba, (int)width, (int)height, scale, &wv->platform)
 		      : NULL;
 	if (device == NULL) {
 		free(rgba);
@@ -157,7 +185,7 @@ static void paintCanvas(WMView *view, WMPainter *p, void *data)
 }
 
 /* ------------------------------------------------------------------ */
-/* Pages                                                              */
+/* What pages point to                                                */
 /* ------------------------------------------------------------------ */
 
 static void tell(WebView *wv, WebViewEvent event)
@@ -165,6 +193,93 @@ static void tell(WebView *wv, WebViewEvent event)
 	if (wv->action)
 		wv->action(wv, event, wv->actionData);
 }
+
+static Bool fromNetwork(const char *url)
+{
+	return strncasecmp(url, "http:", 5) == 0 || strncasecmp(url, "https:", 6) == 0;
+}
+
+/* the page laid out again with what came; told done when nothing more is coming */
+static void relayoutNow(void *data)
+{
+	WebView *wv = data;
+
+	wv->relayoutTimer = NULL;
+	relayout(wv);
+	if (GetWebViewPending(wv) == 0)
+		tell(wv, WebViewDone);
+}
+
+static void relayoutSoon(WebView *wv)
+{
+	if (wv->relayoutTimer == NULL)
+		wv->relayoutTimer = WMAddTimerHandler(RELAYOUT_DELAY, relayoutNow, wv);
+}
+
+static void resourceCame(const char *url, unsigned char *bytes, size_t size, FetchInfo *info, const char *error,
+			 void *data)
+{
+	WebView *wv = data;
+
+	(void)error;
+	FreeFetchInfo(info);
+	for (int i = 0; i < wv->resourceCount; i++) {
+		Resource *r = &wv->resources[i];
+
+		if (r->load && strcmp(r->url, url) == 0) {
+			r->load = NULL;
+			r->bytes = bytes;	/* NULL: failed, and not asked again */
+			r->size = size;
+			relayoutSoon(wv);
+			return;
+		}
+	}
+	free(bytes);
+}
+
+/* the engine's load: files at once, the network from what has come, the rest asked for */
+static unsigned char *viewLoad(void *data, const char *url, size_t *size)
+{
+	WebView *wv = data;
+	Resource *r;
+	unsigned char *copy;
+
+	if (!fromNetwork(url))
+		return FetchURL(url, size, NULL, NULL);
+	for (int i = 0; i < wv->resourceCount; i++) {
+		r = &wv->resources[i];
+		if (strcmp(r->url, url) != 0)
+			continue;
+		if (r->bytes == NULL || (copy = malloc(r->size + 1)) == NULL)
+			return NULL;	/* coming, or failed */
+		memcpy(copy, r->bytes, r->size);
+		*size = r->size;
+		return copy;
+	}
+	wv->resources = wrealloc(wv->resources, (size_t)(wv->resourceCount + 1) * sizeof(Resource));
+	r = &wv->resources[wv->resourceCount++];
+	memset(r, 0, sizeof(*r));
+	r->url = wstrdup(url);
+	r->load = LoadInBackground(url, resourceCame, wv);
+	return NULL;
+}
+
+/* what the page pointed to forgotten, what is coming of it no longer awaited */
+static void dropResources(WebView *wv)
+{
+	for (int i = 0; i < wv->resourceCount; i++) {
+		CancelLoad(wv->resources[i].load);
+		wfree(wv->resources[i].url);
+		free(wv->resources[i].bytes);
+	}
+	wfree(wv->resources);
+	wv->resources = NULL;
+	wv->resourceCount = 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Pages                                                              */
+/* ------------------------------------------------------------------ */
 
 static void scrollTo(WebView *wv, int x, int y)
 {
@@ -175,6 +290,7 @@ static void scrollTo(WebView *wv, int x, int y)
 static void showDocument(WebView *wv, SXNode *document, const char *url)
 {
 	dropLayout(wv);
+	dropResources(wv);
 	SXFreeNode(wv->document);
 	wfree(wv->url);
 	free(wv->base);
@@ -184,6 +300,8 @@ static void showDocument(WebView *wv, SXNode *document, const char *url)
 	relayout(wv);
 	scrollTo(wv, 0, 0);
 	tell(wv, WebViewLoaded);
+	if (GetWebViewPending(wv) == 0)
+		tell(wv, WebViewDone);
 }
 
 /* the length of url before its fragment */
@@ -223,37 +341,100 @@ static Bool showFragment(WebView *wv, const char *url)
 	return True;
 }
 
+/* the page parsed and shown; False, wv->error set, when it cannot be */
+static Bool showBytes(WebView *wv, unsigned char *bytes, size_t size, FetchInfo *info)
+{
+	/* no scripts run: noscript shows its content; HTTP's charset comes before a <meta> */
+	SXNode *document = SXParseHTMLBytes(bytes, size, info->charset, 0);
+
+	free(bytes);
+	if (document == NULL) {
+		wv->error = "the page's encoding is not one the engine decodes";
+		return False;
+	}
+	/* where it came from, after the redirections: what its links resolve against */
+	showDocument(wv, document, info->url);
+	showFragment(wv, info->url);
+	return True;
+}
+
+static void pageCame(const char *url, unsigned char *bytes, size_t size, FetchInfo *info, const char *error,
+		     void *data)
+{
+	WebView *wv = data;
+
+	(void)url;
+	wv->pageLoad = NULL;
+	wfree(wv->asked);
+	wv->asked = NULL;
+	wv->error = error;
+	if (bytes == NULL || !showBytes(wv, bytes, size, info))
+		tell(wv, WebViewFailed);
+	FreeFetchInfo(info);
+}
+
 Bool LoadWebViewURL(WebView *wv, const char *url, const char **error)
 {
-	const char *ignored;
 	unsigned char *bytes;
 	size_t size = 0;
-	SXNode *document;
 	FetchInfo info;
+	Bool shown;
 
-	if (error == NULL)
-		error = &ignored;
-	*error = NULL;
+	wv->error = NULL;
+	if (error)
+		*error = NULL;
 	if (url == NULL)
 		return False;
 	if (showFragment(wv, url))
 		return True;
-	bytes = FetchURL(url, &size, &info, error);
-	if (bytes == NULL)
-		return False;
-	/* no scripts run: noscript shows its content; HTTP's charset comes before a <meta> */
-	document = SXParseHTMLBytes(bytes, size, info.charset, 0);
-	free(bytes);
-	if (document == NULL) {
-		*error = "the page's encoding is not one the engine decodes";
-		FreeFetchInfo(&info);
-		return False;
+	StopWebView(wv);
+	if (fromNetwork(url)) {
+		wv->pageLoad = LoadInBackground(url, pageCame, wv);
+		if (wv->pageLoad == NULL) {
+			if (error)
+				*error = "the page cannot be asked for";
+			return False;
+		}
+		wv->asked = wstrdup(url);
+		return True;
 	}
-	/* where it came from, after the redirections: what its links resolve against */
-	showDocument(wv, document, info.url);
-	showFragment(wv, info.url);
+	bytes = FetchURL(url, &size, &info, &wv->error);
+	shown = bytes && showBytes(wv, bytes, size, &info);
 	FreeFetchInfo(&info);
-	return True;
+	if (error)
+		*error = wv->error;
+	return shown;
+}
+
+void StopWebView(WebView *wv)
+{
+	CancelLoad(wv->pageLoad);
+	wv->pageLoad = NULL;
+	wfree(wv->asked);
+	wv->asked = NULL;
+	for (int i = 0; i < wv->resourceCount; i++) {
+		CancelLoad(wv->resources[i].load);
+		wv->resources[i].load = NULL;
+	}
+}
+
+int GetWebViewPending(WebView *wv)
+{
+	int count = wv->pageLoad != NULL || wv->relayoutTimer != NULL;
+
+	for (int i = 0; i < wv->resourceCount; i++)
+		count += wv->resources[i].load != NULL;
+	return count;
+}
+
+const char *GetWebViewLoadingURL(WebView *wv)
+{
+	return wv->asked;
+}
+
+const char *GetWebViewError(WebView *wv)
+{
+	return wv->error;
 }
 
 void SetWebViewHTML(WebView *wv, const char *html, const char *baseURL)
@@ -405,6 +586,10 @@ static void handleEvents(WMEvent *event, void *data)
 		keyPressed(wv, event);
 	} else if (event->type == DestroyNotify) {
 		WMRemoveNotificationObserver(wv);
+		StopWebView(wv);
+		if (wv->relayoutTimer)
+			WMDeleteTimerHandler(wv->relayoutTimer);
+		dropResources(wv);
 		dropLayout(wv);
 		SXFreeNode(wv->document);
 		wfree(wv->url);
@@ -434,6 +619,9 @@ WebView *CreateWebView(WMWidget *parent)
 	if (webViewClass == 0)
 		webViewClass = W_RegisterUserWidget();
 	wv->widgetClass = webViewClass;
+	wv->platform = *WingsPlatform(WMWidgetScreen(parent));
+	wv->platform.load = viewLoad;
+	wv->platform.data = wv;
 	wv->view = WMCreateView(WMWidgetView(parent), wv);
 	WMSetViewAcceptsFocus(wv->view, True);
 	WMCreateEventHandler(wv->view, StructureNotifyMask | KeyPressMask, handleEvents, wv);

@@ -22,7 +22,9 @@
  * The platform, one for the life of the program (never freed). scr
  * gives the system colors, read from its palette as it is when asked;
  * the first call that gives one keeps it (NULL: none yet, the engine's
- * own colors).
+ * own colors). Its operations use no data (data is NULL): a copy of
+ * the table may put a load of its own with data of its own, as the web
+ * view does (webview.c).
  */
 const SXPlatform *WingsPlatform(WMScreen *scr);
 

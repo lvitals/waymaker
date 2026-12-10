@@ -22,6 +22,8 @@ typedef struct WebView WebView;
 
 typedef enum {
 	WebViewLoaded,		/* a page is shown: its URL and title are new */
+	WebViewFailed,		/* the page asked for could not be shown: GetWebViewError says why */
+	WebViewDone		/* the page and all it points to have come (or failed): nothing is coming */
 } WebViewEvent;
 
 typedef void WebViewAction(WebView *view, WebViewEvent event, void *data);
@@ -31,11 +33,22 @@ typedef void WebViewLinkAction(WebView *view, const char *uri, void *data);
 WebView *CreateWebView(WMWidget *parent);
 
 /*
- * The page url points to (a file:, http: or https: URL, fetch.h), shown at the
- * URL it came from after redirections. False (the page shown kept) when
- * it cannot be read; error (may be NULL) then says why.
+ * The page url points to (a file:, http: or https: URL, fetch.h), shown
+ * at the URL it came from after redirections; the page shown is kept
+ * until then. A file is read at once; a page of the network comes in
+ * the background, told by WebViewLoaded or WebViewFailed. False when it
+ * cannot even be asked for or, for a file, read: error (may be NULL)
+ * then says why.
  */
 Bool LoadWebViewURL(WebView *view, const char *url, const char **error);
+/* what is coming no longer awaited: the page asked for, and what the page shown points to */
+void StopWebView(WebView *view);
+/* the loads still coming (the page, what it points to) and a layout waiting for what came; 0: all done */
+int GetWebViewPending(WebView *view);
+/* the URL of the page asked for and still coming, NULL none */
+const char *GetWebViewLoadingURL(WebView *view);
+/* why the last page asked for could not be shown (WebViewFailed); NULL when it was */
+const char *GetWebViewError(WebView *view);
 /* a page from its text (UTF-8); baseURL what its links and images resolve against (may be NULL) */
 void SetWebViewHTML(WebView *view, const char *html, const char *baseURL);
 

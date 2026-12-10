@@ -17,6 +17,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <signal.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <time.h>
 
 #define VIEW_WIDTH 400
 #define VIEW_HEIGHT 300
@@ -27,8 +33,10 @@
 static char directory[] = "/tmp/test_webview.XXXXXX";
 static WMWindow *win;
 static WebView *view;
-static int loaded;
+static int loaded, failedLoads, done;
 static char *clicked;
+static pid_t server;
+static int port;
 
 #define BLOCK(color, height) "<div style='height: " #height "px; background: " color "'></div>"
 
@@ -66,6 +74,10 @@ static void action(WebView *v, WebViewEvent event, void *data)
 	(void)data;
 	if (event == WebViewLoaded)
 		loaded++;
+	else if (event == WebViewFailed)
+		failedLoads++;
+	else if (event == WebViewDone)
+		done++;
 }
 
 static void linkAction(WebView *v, const char *uri, void *data)
@@ -87,7 +99,7 @@ static void openView(void)
 	WMMapSubwidgets(win);
 	WMMapWidget(win);
 	WMFlushScreen(tScreen);
-	loaded = 0;
+	loaded = failedLoads = done = 0;
 }
 
 static void closeView(void)
@@ -182,16 +194,153 @@ static void testText(void)
 	closeView();
 }
 
+/* ------------------------------------------------------------------ */
+/* Pages of the network, in the background                            */
+/* ------------------------------------------------------------------ */
+
+/* a page whose style sheet colours its block blue; the page takes a second to come, the sheet another */
+static const char networkPage[] = "<!DOCTYPE html><link rel=stylesheet href='style.css'><title>Net</title>"
+				  "<body style='margin: 0'><div class=box style='height: 100px'></div>";
+static const char networkStyle[] = ".box { background: rgb(0 0 200) }";
+
+static void reply(int fd, const char *type, const char *body)
+{
+	char head[160];
+
+	snprintf(head, sizeof(head), "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %zu\r\n\r\n", type,
+		 strlen(body));
+	if (write(fd, head, strlen(head)) < 0 || write(fd, body, strlen(body)) < 0)
+		return;
+}
+
+static void serve(int listener)
+{
+	for (;;) {
+		int fd = accept(listener, NULL, NULL);
+		char request[2048] = "";
+		ssize_t n;
+
+		if (fd < 0)
+			continue;
+		n = read(fd, request, sizeof(request) - 1);
+		if (n > 0 && strncmp(request, "GET /page ", 10) == 0) {
+			sleep(1);
+			reply(fd, "text/html", networkPage);
+		} else if (n > 0 && strncmp(request, "GET /style.css ", 15) == 0) {
+			sleep(1);
+			reply(fd, "text/css", networkStyle);
+		}
+		/* anything else: closed without an answer */
+		close(fd);
+	}
+}
+
+static void startServer(void)
+{
+	struct sockaddr_in address = { 0 };
+	socklen_t length = sizeof(address);
+	int listener = socket(AF_INET, SOCK_STREAM, 0);
+
+	address.sin_family = AF_INET;
+	address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	if (listener < 0 || bind(listener, (struct sockaddr *)&address, sizeof(address)) != 0 || listen(listener, 8) != 0
+	    || getsockname(listener, (struct sockaddr *)&address, &length) != 0) {
+		perror("test_webview: the server");
+		exit(1);
+	}
+	port = ntohs(address.sin_port);
+	server = fork();
+	if (server == 0) {
+		serve(listener);
+		_exit(0);
+	}
+	close(listener);
+}
+
+/* the event loop run until *count reaches want, at most seconds */
+static void waitFor(const int *count, int want, int seconds)
+{
+	time_t until = time(NULL) + seconds;
+
+	while (*count < want && time(NULL) < until)
+		WHandleEvents(50);
+}
+
+static void testNetwork(void)
+{
+	char *firstURI = writePage("first.html", first);
+	char *page = wstrprintf("http://127.0.0.1:%d/page", port), *nothing = wstrprintf("http://127.0.0.1:%d/none", port);
+	struct timespec before, after;
+	char *title;
+
+	openView();
+	CHECK(LoadWebViewURL(view, firstURI, NULL));
+	CHECK_INT(loaded, 1);
+	CHECK_INT(done, 1);	/* a file and nothing it points to: all there at once */
+
+	/* asked for: the call returns at once, the page shown kept while the new one comes */
+	clock_gettime(CLOCK_MONOTONIC, &before);
+	CHECK(LoadWebViewURL(view, page, NULL));
+	clock_gettime(CLOCK_MONOTONIC, &after);
+	CHECK((after.tv_sec - before.tv_sec) * 1000 + (after.tv_nsec - before.tv_nsec) / 1000000 < 300);
+	CHECK_STR(GetWebViewLoadingURL(view), page);
+	CHECK_STR(GetWebViewURL(view), firstURI);
+	CHECK(GetWebViewPending(view) > 0);
+	CHECK(tPixel(view, 50, 50) == RED);
+
+	/* the page comes: shown at once, its style sheet still coming */
+	waitFor(&loaded, 2, 10);
+	CHECK_INT(loaded, 2);
+	CHECK_STR(GetWebViewURL(view), page);
+	CHECK(GetWebViewLoadingURL(view) == NULL);
+	title = GetWebViewTitle(view);
+	CHECK_STR(title, "Net");
+	wfree(title);
+	CHECK(GetWebViewPending(view) > 0);
+	CHECK(tPixel(view, 50, 50) != BLUE);
+
+	/* the style sheet comes: laid out again */
+	waitFor(&done, 2, 10);
+	CHECK_INT(done, 2);
+	CHECK_INT(GetWebViewPending(view), 0);
+	CHECK(tPixel(view, 50, 50) == BLUE);
+
+	/* a server that does not answer: told, the page shown kept */
+	CHECK(LoadWebViewURL(view, nothing, NULL));
+	waitFor(&failedLoads, 1, 10);
+	CHECK_INT(failedLoads, 1);
+	CHECK(GetWebViewError(view) != NULL);
+	CHECK_STR(GetWebViewURL(view), page);
+
+	/* stopped: never told */
+	CHECK(LoadWebViewURL(view, page, NULL));
+	StopWebView(view);
+	CHECK(GetWebViewLoadingURL(view) == NULL);
+	waitFor(&loaded, 3, 2);
+	CHECK_INT(loaded, 2);
+	CHECK_INT(failedLoads, 1);
+
+	closeView();
+	wfree(firstURI);
+	wfree(page);
+	wfree(nothing);
+}
+
 int main(void)
 {
 	char *path;
 
 	if (mkdtemp(directory) == NULL)
 		return 1;
+	signal(SIGPIPE, SIG_IGN);
+	startServer();
 	tOpenScreen();
 	RUN(testPages);
 	RUN(testText);
+	RUN(testNetwork);
 	tCloseScreen();
+	kill(server, SIGTERM);
+	waitpid(server, NULL, 0);
 	path = pathIn("first.html");
 	unlink(path);
 	wfree(path);

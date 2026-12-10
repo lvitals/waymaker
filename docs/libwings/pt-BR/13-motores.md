@@ -111,7 +111,11 @@ WMAddThumbnailReader(&documents);
   avançar), `platform.c` a plataforma, `fetch.c` o que ele lê: arquivos
   e HTTP/1.1 (redirecionamentos, chunks, gzip e deflate) sobre os
   sockets da libc, e HTTPS pelo OpenSSL (os certificados em que o
-  sistema confia; só o wmbrowser o linka, `-lssl -lcrypto`).
+  sistema confia; só o wmbrowser o linka, `-lssl -lcrypto`). A thread
+  da janela nunca espera a rede: o `loader.c` baixa em threads e entrega
+  o que chega ao laço de eventos (um pipe, `WMAddInputHandler`); a cópia
+  da plataforma da própria view responde ao motor com o que já chegou e
+  refaz o layout da página conforme o resto chega.
 
 `make examples` os compila com as árvores dos motores ao lado
 (`../libsextant`, `../libquill`); `make check-examples` roda os testes

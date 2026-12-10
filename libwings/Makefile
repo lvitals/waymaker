@@ -105,14 +105,16 @@ ENGINE_EXAMPLES = examples/docview/docview examples/wmbrowser/wmbrowser
 DOCVIEW_OBJS = examples/docview/documentview.o examples/docview/platform.o examples/docview/pictures.o \
 	examples/docview/docfont.o
 WMBROWSER_OBJS = examples/wmbrowser/webview.o examples/wmbrowser/platform.o examples/wmbrowser/docfont.o \
-	examples/wmbrowser/fetch.o
+	examples/wmbrowser/fetch.o examples/wmbrowser/loader.o
 DOCVIEW_TESTS = examples/docview/test_archive examples/docview/test_document examples/docview/test_docfont \
 	examples/docview/test_doctext examples/docview/test_documentview
 WMBROWSER_TESTS = examples/wmbrowser/test_csslayout examples/wmbrowser/test_webview examples/wmbrowser/test_fetch
 DOCVIEW_LINK = libwings.a $(QUILL)/libquill.a $(SEXTANT)/libsextant.a $(LIBS)
 # TLS for https: (examples/wmbrowser/fetch.c): OpenSSL, as pkg-config openssl names it
 OPENSSL_LIBS = -lssl -lcrypto
-WMBROWSER_LINK = libwings.a $(SEXTANT)/libsextant.a $(OPENSSL_LIBS) $(LIBS)
+# the loads of wmbrowser run on threads (examples/wmbrowser/loader.c)
+THREAD_LIBS = -pthread
+WMBROWSER_LINK = libwings.a $(SEXTANT)/libsextant.a $(OPENSSL_LIBS) $(THREAD_LIBS) $(LIBS)
 
 TEST_HEADERS = tests/test.h tests/testui.h
 
@@ -456,7 +458,7 @@ examples/wmbrowser/test_fetch: examples/wmbrowser/test_fetch.o $(WMBROWSER_OBJS)
 # each program's own headers, the public ones of libwings and of the engines
 DOCVIEW_HEADERS = examples/docview/documentview.h examples/docview/platform.h examples/docview/docfont.h
 WMBROWSER_HEADERS = examples/wmbrowser/webview.h examples/wmbrowser/platform.h examples/wmbrowser/docfont.h \
-	examples/wmbrowser/fetch.h
+	examples/wmbrowser/fetch.h examples/wmbrowser/loader.h
 EXAMPLE_TEST_HEADERS = tests/test.h tests/testui.h tests/testfont.h
 examples/docview/docview.o: examples/docview/docview.c $(DOCVIEW_HEADERS)
 	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/docview -c -o $@ examples/docview/docview.c
@@ -494,3 +496,5 @@ examples/wmbrowser/fetch.o: examples/wmbrowser/fetch.c $(WMBROWSER_HEADERS)
 	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -c -o $@ examples/wmbrowser/fetch.c
 examples/wmbrowser/test_fetch.o: examples/wmbrowser/test_fetch.c $(WMBROWSER_HEADERS) $(EXAMPLE_TEST_HEADERS)
 	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -Itests -c -o $@ examples/wmbrowser/test_fetch.c
+examples/wmbrowser/loader.o: examples/wmbrowser/loader.c $(WMBROWSER_HEADERS)
+	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -c -o $@ examples/wmbrowser/loader.c

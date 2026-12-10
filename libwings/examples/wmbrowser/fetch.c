@@ -16,7 +16,8 @@
  * socket, and for https: TLS over it (OpenSSL: TLS 1.2 at least, the
  * server's certificate checked against the certificates the system
  * trusts, as OpenSSL was built to find them, and against the host
- * name or address asked for).
+ * name or address asked for). FetchURL may be called from any thread:
+ * its state is its own but for the TLS context, made once.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -36,6 +37,7 @@
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 #include <poll.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -182,30 +184,35 @@ static int connectTo(const char *host, const char *port, const char **error)
 	return fd;
 }
 
-/* the one context of every TLS connection: what is trusted, what is offered */
-static SSL_CTX *tlsContext(void)
+/* the one context of every TLS connection: what is trusted, what is offered; made once, by the first thread */
+static SSL_CTX *context;
+static pthread_once_t contextOnce = PTHREAD_ONCE_INIT;
+
+static void makeContext(void)
 {
-	static SSL_CTX *context;
 	static const unsigned char alpn[] = "\x08http/1.1";
 
-	if (context)
-		return context;
 	context = SSL_CTX_new(TLS_client_method());
 	if (context == NULL)
-		return NULL;
+		return;
 	SSL_CTX_set_min_proto_version(context, TLS1_2_VERSION);
 	SSL_CTX_set_verify(context, SSL_VERIFY_PEER, NULL);
 	/* the system's certificates, where OpenSSL was built to find them (SSL_CERT_FILE, SSL_CERT_DIR over it) */
 	if (SSL_CTX_set_default_verify_paths(context) != 1 || SSL_CTX_set_alpn_protos(context, alpn, sizeof(alpn) - 1) != 0) {
 		SSL_CTX_free(context);
 		context = NULL;
-		return NULL;
+		return;
 	}
 	/*
 	 * A server that closes without TLS's close_notify is no error: the end
 	 * of a body framed by its length or by chunks is checked by HTTP.
 	 */
 	SSL_CTX_set_options(context, SSL_OP_IGNORE_UNEXPECTED_EOF);
+}
+
+static SSL_CTX *tlsContext(void)
+{
+	pthread_once(&contextOnce, makeContext);
 	return context;
 }
 

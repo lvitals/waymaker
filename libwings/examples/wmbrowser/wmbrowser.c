@@ -8,7 +8,11 @@
  * field takes a URL, or the path of a file. Back and Forward walk the pages seen.
  *
  *   PageUp PageDown Space   a screen up or down      Home End   the top or the end
- *   Alt+Left Alt+Right      back, forward
+ *   Alt+Left Alt+Right      back, forward            Escape     stop loading
+ *
+ * Pages of the network come in the background: the window keeps
+ * answering, the page shown stays until the new one comes, and the
+ * status line says what is loading.
  *
  *   wmbrowser [URL|FILE]                       on Wayland
  *   wmbrowser -snapshot PNG URL|FILE           the window, rendered to a PNG without a display
@@ -22,6 +26,8 @@
 #include "webview.h"
 
 #include <ctype.h>
+#include <signal.h>
+#include <time.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -32,6 +38,7 @@
 #define WINDOW_WIDTH 900	/* the first size; the window is resizable */
 #define WINDOW_HEIGHT 680
 #define HISTORY 64		/* the pages Back and Forward can walk */
+#define SNAPSHOT_SECONDS 60	/* -snapshot: the longest wait for a page and what it points to */
 
 static struct {
 	WMScreen *screen;
@@ -44,6 +51,9 @@ static struct {
 	char *before[HISTORY], *after[HISTORY];
 	int beforeCount, afterCount;
 	WMEventHook *nextHook;
+	/* the page asked for, until it is shown or fails: the one it leaves, to remember when it is shown */
+	char *asked, *leaving;
+	Bool remember;
 } app;
 
 /* ------------------------------------------------------------------ */
@@ -85,27 +95,79 @@ static void say(const char *text)
 	WMSetLabelText(app.status, text);
 }
 
-/* url shown; the page shown before it goes into the history when remember */
+static void forgetAsked(void)
+{
+	wfree(app.asked);
+	wfree(app.leaving);
+	app.asked = app.leaving = NULL;
+}
+
+static void failed(const char *url, const char *why)
+{
+	char *text = why ? wstrprintf(_("%s cannot be read: %s"), url, why) : wstrprintf(_("%s cannot be read"), url);
+
+	say(text);
+	wfree(text);
+}
+
+/* the page asked for, shown: the one it left goes into the history when it was to be remembered */
+static void pageShown(void)
+{
+	if (app.remember && app.leaving) {
+		push(app.before, &app.beforeCount, app.leaving);
+		clearList(app.after, &app.afterCount);
+	}
+	forgetAsked();
+	say("");
+	refresh();
+}
+
+static void viewTold(WebView *view, WebViewEvent event, void *data)
+{
+	(void)data;
+	switch (event) {
+	case WebViewLoaded:
+		if (app.asked)
+			pageShown();
+		else
+			refresh();
+		break;
+	case WebViewFailed:
+		if (app.asked)
+			failed(app.asked, GetWebViewError(view));
+		forgetAsked();
+		refresh();
+		break;
+	case WebViewDone:
+		say("");
+		break;
+	}
+}
+
+/* url asked for; the page shown before it goes into the history, once the new one is shown, when remember */
 static Bool go(const char *url, Bool remember)
 {
-	char *previous = GetWebViewURL(app.view) ? wstrdup(GetWebViewURL(app.view)) : NULL;
 	const char *why;
-	Bool ok = LoadWebViewURL(app.view, url, &why);
+	char *text;
+	Bool ok;
 
+	forgetAsked();
+	app.asked = wstrdup(url);
+	app.leaving = GetWebViewURL(app.view) ? wstrdup(GetWebViewURL(app.view)) : NULL;
+	app.remember = remember;
+	ok = LoadWebViewURL(app.view, url, &why);
 	if (!ok) {
-		char *text = why ? wstrprintf(_("%s cannot be read: %s"), url, why) : wstrprintf(_("%s cannot be read"), url);
-
+		failed(url, why);
+		forgetAsked();
+	} else if (app.asked && GetWebViewLoadingURL(app.view) == NULL) {
+		pageShown();	/* a fragment of the page shown: brought into sight at once */
+	} else if (app.asked) {
+		/* still coming: what is asked for shown in the address field and the status line */
+		WMSetTextFieldText(app.address, url);
+		text = wstrprintf(_("Loading %s..."), url);
 		say(text);
 		wfree(text);
-	} else {
-		say("");
-		if (remember && previous) {
-			push(app.before, &app.beforeCount, previous);
-			clearList(app.after, &app.afterCount);
-		}
 	}
-	wfree(previous);
-	refresh();
 	return ok;
 }
 
@@ -211,6 +273,13 @@ static void forwardPushed(WMWidget *w, void *data)
 
 static Bool keyHook(WMEvent *event)
 {
+	if (event->type == KeyPress && event->keysym == WK_Escape && (app.asked || GetWebViewPending(app.view))) {
+		StopWebView(app.view);
+		forgetAsked();
+		say(_("Stopped"));
+		refresh();
+		return True;
+	}
 	if (event->type == KeyPress && (event->state & Mod1Mask)) {
 		if (event->keysym == WK_Left) {
 			goBack();
@@ -261,6 +330,7 @@ static void buildWindow(void)
 
 	app.view = CreateWebView(content);
 	SetWebViewLinkAction(app.view, linkClicked, NULL);
+	SetWebViewAction(app.view, viewTold, NULL);
 	WMAddBoxWidget(content, app.view, True, True);
 
 	app.status = WMCreateLabel(content);
@@ -287,6 +357,8 @@ int main(int argc, char **argv)
 	const char *snapshot = NULL, *page = NULL;
 
 	WMInitializeApplication("WMBrowser", &argc, argv);
+	/* a server that closes while TLS writes ends that load, not the program */
+	signal(SIGPIPE, SIG_IGN);
 	if (argc == 4 && strcmp(argv[1], "-snapshot") == 0) {
 		snapshot = argv[2];
 		page = argv[3];
@@ -308,7 +380,11 @@ int main(int argc, char **argv)
 
 	if (snapshot) {
 		RImage *image;
+		time_t until = time(NULL) + SNAPSHOT_SECONDS;
 
+		/* the page and what it points to, as they come */
+		while (GetWebViewPending(app.view) > 0 && time(NULL) < until)
+			WHandleEvents(100);
 		WMFlushScreen(app.screen);
 		image = WMHeadlessSnapshotSurface(W_ViewSurface(WMWidgetView(app.window)));
 		if (image == NULL || !RSaveImage(image, snapshot, "PNG")) {
