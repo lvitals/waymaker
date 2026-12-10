@@ -312,7 +312,8 @@ static void treeMatchContext(W_CSSCascade *c, const W_DomNode *element, W_CSSMat
 }
 
 typedef struct {
-	char *name;
+	/* the declaration's or the registration's: the cascade's, as the values the style points to are */
+	const char *name;
 	const W_CSSValueList *value;	/* NULL: guaranteed-invalid */
 	int owned;
 } Custom;
@@ -320,8 +321,11 @@ typedef struct {
 struct SXStyle {
 	const W_CSSValueList **values;	/* by property index */
 	char *owned;			/* values[i] is the style's own */
+	/* the custom properties: sorted by name up to customSorted (all of them once computed); the parent's array
+	 * itself when the element declares none and none is registered (customsShared), as most elements */
 	Custom *customs;
-	int customCount;
+	int customCount, customSorted;
+	int customsShared;
 	Rule attributeRule;		/* the style attribute's declarations */
 	int hasAttributeRule;
 	Rule hintRule;			/* the presentational hints given in prose */
@@ -2084,12 +2088,30 @@ static const Registration *registration(const W_CSSCascade *c, const char *name)
 	return NULL;
 }
 
+/* a custom property of a style by name: a binary search in its sorted part, then the rest one by one; -1 none */
 static int findCustom(const W_CSSStyle *s, const char *name)
 {
-	for (int i = 0; i < s->customCount; i++)
+	int lo = 0, hi = s->customSorted - 1;
+
+	while (lo <= hi) {
+		int mid = (lo + hi) / 2, order = strcmp(s->customs[mid].name, name);
+
+		if (order == 0)
+			return mid;
+		if (order < 0)
+			lo = mid + 1;
+		else
+			hi = mid - 1;
+	}
+	for (int i = s->customSorted; i < s->customCount; i++)
 		if (strcmp(s->customs[i].name, name) == 0)
 			return i;
 	return -1;
+}
+
+static int byCustomName(const void *a, const void *b)
+{
+	return strcmp(((const Custom *)a)->name, ((const Custom *)b)->name);
 }
 
 static const W_CSSValueList *inheritedCustom(const Work *w, const char *name)
@@ -2904,10 +2926,13 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 	for (int i = 0; i < style->customCount; i++) {
 		const Registration *r = registration(c, style->customs[i].name);
 		W_CSSValueList out;
-		int j = parent ? findCustom(parent, style->customs[i].name) : -1;
+		int j;
 
-		if (r == NULL || strcmp(r->syntax, "*") == 0 || style->customs[i].value == NULL
-		    || (j >= 0 && parent->customs[j].value == style->customs[i].value))
+		/* only a registered one is computed: looked for in the parent then (inherited as computed there) */
+		if (r == NULL || strcmp(r->syntax, "*") == 0 || style->customs[i].value == NULL)
+			continue;
+		j = parent ? findCustom(parent, style->customs[i].name) : -1;
+		if (j >= 0 && parent->customs[j].value == style->customs[i].value)
 			continue;
 		x.colors = W_CSSSyntaxTakesType(r->syntax, "color");
 		if (W_CSSComputeValues(&x, style->customs[i].value, &out)) {
@@ -3596,18 +3621,23 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 	w.element = element;
 
 	/* custom properties: inherited unless registered otherwise, then those the cascade gives, then worked out */
-	if (parent) {
+	if (parent && customCount == 0 && c->registrationCount == 0) {
+		/* nothing declared, nothing registered: the parent's, as they are */
+		style->customs = parent->customs;
+		style->customCount = style->customSorted = parent->customCount;
+		style->customsShared = 1;
+	} else if (parent && parent->customCount > 0) {
+		/* the inherited ones, in the parent's order (sorted) */
+		style->customs = SX_Alloc(sizeof(Custom) * (size_t)parent->customCount);
 		for (int i = 0; i < parent->customCount; i++) {
-			const Registration *r = registration(c, parent->customs[i].name);
+			const Registration *r = c->registrationCount ? registration(c, parent->customs[i].name) : NULL;
 
 			if (r && !r->inherits)
 				continue;
-			style->customs = SX_Realloc(style->customs, sizeof(Custom) * (size_t)(style->customCount + 1));
-			style->customs[style->customCount].name = SX_Strdup(parent->customs[i].name);
-			style->customs[style->customCount].value = parent->customs[i].value;
-			style->customs[style->customCount].owned = 0;
-			style->customCount++;
+			style->customs[style->customCount] = parent->customs[i];
+			style->customs[style->customCount++].owned = 0;
 		}
+		style->customSorted = style->customCount;
 	}
 	w.declared = SX_Alloc(sizeof(W_CSSValueList *) * (size_t)(style->customCount + customCount + 1));
 	w.state = SX_Alloc((size_t)(style->customCount + customCount + 1));
@@ -3630,7 +3660,7 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 		if (i < 0) {
 			i = style->customCount++;
 			style->customs = SX_Realloc(style->customs, sizeof(Custom) * (size_t)style->customCount);
-			style->customs[i].name = SX_Strdup(customNames[k]);
+			style->customs[i].name = customNames[k];
 			style->customs[i].owned = 0;
 		}
 		if (keyword == KeywordInherit || keyword == KeywordUnset || keyword == KeywordRevert
@@ -3663,11 +3693,16 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 
 		if (r->hasInitial && findCustom(style, r->name) < 0) {
 			style->customs = SX_Realloc(style->customs, sizeof(Custom) * (size_t)(style->customCount + 1));
-			style->customs[style->customCount].name = SX_Strdup(r->name);
+			style->customs[style->customCount].name = r->name;
 			style->customs[style->customCount].value = &r->initial;
 			style->customs[style->customCount].owned = 0;
 			style->customCount++;
 		}
+	}
+	/* sorted for the children and for var() from here on (no index into w.declared is used after this) */
+	if (!style->customsShared && style->customSorted < style->customCount) {
+		qsort(style->customs, (size_t)style->customCount, sizeof(Custom), byCustomName);
+		style->customSorted = style->customCount;
 	}
 	SX_Free(w.state);
 	SX_Free(w.stack);
@@ -3727,14 +3762,15 @@ void W_FreeCSSStyle(W_CSSStyle *style)
 		W_FreeCSSValues((W_CSSValueList *)style->values[p]);
 		SX_Free((W_CSSValueList *)style->values[p]);
 	}
-	for (int i = 0; i < style->customCount; i++) {
-		if (style->customs[i].owned) {
-			W_FreeCSSValues((W_CSSValueList *)style->customs[i].value);
-			SX_Free((W_CSSValueList *)style->customs[i].value);
+	if (!style->customsShared) {
+		for (int i = 0; i < style->customCount; i++) {
+			if (style->customs[i].owned) {
+				W_FreeCSSValues((W_CSSValueList *)style->customs[i].value);
+				SX_Free((W_CSSValueList *)style->customs[i].value);
+			}
 		}
-		SX_Free(style->customs[i].name);
+		SX_Free(style->customs);
 	}
-	SX_Free(style->customs);
 	if (style->hasAttributeRule)
 		freeRule(&style->attributeRule);
 	if (style->hasHintRule)

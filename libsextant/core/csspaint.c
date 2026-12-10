@@ -480,6 +480,100 @@ static void pushRectClip(Painter *p, double x0, double y0, double x1, double y1)
 	SXFreePath(&path);
 }
 
+/* ------------------------------------------------------------------ */
+/* Overflow clipping (Overflow 3, 3)                                  */
+/* ------------------------------------------------------------------ */
+
+static int overflowShows(const char *value)
+{
+	return value == NULL || strcasecmp(value, "visible") == 0;
+}
+
+/*
+ * Whether a box clips what it holds to its padding box, and along which
+ * axes: hidden, scroll and auto clip both (the other axis' visible then
+ * computes to auto, 3.2), clip only its own. The root's overflow is the
+ * viewport's, and so is the body's when the root's is visible (3.3).
+ */
+static int clipsAxes(const Painter *p, const W_CSSBox *box, int *x, int *y)
+{
+	const char *ox, *oy;
+	const W_CSSBox *root = p->l->root;
+
+	if (box->node == NULL || box == root || box->replaced)
+		return 0;
+	if (root && box->parent == root && W_DomIsHTML(box->node, "body")
+	    && overflowShows(W_CSSLayoutIdent(root->style, W_CSSP_OverflowX))
+	    && overflowShows(W_CSSLayoutIdent(root->style, W_CSSP_OverflowY)))
+		return 0;
+	ox = W_CSSLayoutIdent(box->style, W_CSSP_OverflowX);
+	oy = W_CSSLayoutIdent(box->style, W_CSSP_OverflowY);
+	*x = !overflowShows(ox);
+	*y = !overflowShows(oy);
+	if ((*x && strcasecmp(ox, "clip") != 0) || (*y && strcasecmp(oy, "clip") != 0))
+		*x = *y = 1;
+	return *x || *y;
+}
+
+/* what is painted next clipped by the box's padding box when it clips: 1 when it does (popClip then) */
+static int pushOverflowClip(Painter *p, const W_CSSBox *box)
+{
+	int x = 0, y = 0;
+	double x0, y0, x1, y1;
+
+	if (!clipsAxes(p, box, &x, &y))
+		return 0;
+	x0 = box->absX + box->border[W_CSSLeft];
+	y0 = box->absY + box->border[W_CSSTop];
+	x1 = x0 + box->padding[W_CSSLeft] + box->width + box->padding[W_CSSRight];
+	y1 = y0 + box->padding[W_CSSTop] + box->height + box->padding[W_CSSBottom];
+	/* an axis that does not clip: beyond anything painted, either way */
+	if (!x || !y) {
+		double big = fmax(p->l->width, p->l->height) * 2 + fabs(box->absX) + fabs(box->absY) + 1;
+
+		if (!x)
+			x0 = -big, x1 = big;
+		if (!y)
+			y0 = -big, y1 = big;
+	}
+	pushRectClip(p, x0, y0, x1, y1);
+	return 1;
+}
+
+static void popOverflowClip(Painter *p, int pushed)
+{
+	if (pushed)
+		SXPopClip(p->device);
+}
+
+/* the box a box is in for clipping: its containing block when absolutely positioned (NULL: the viewport's) */
+static const W_CSSBox *clippedBy(const W_CSSBox *box)
+{
+	if (box->position == W_CSSPositionAbsolute || box->position == W_CSSPositionFixed)
+		return box->position == W_CSSPositionFixed ? NULL : box->containingBlock;
+	return box->parent;
+}
+
+/* the clips of the boxes a layered box is in, painted apart from their flow: how many pushed */
+static int pushAncestorClips(Painter *p, const W_CSSBox *box)
+{
+	const W_CSSBox *chain[W_CSS_MAX_NESTING];
+	int pushed = 0, count = 0;
+
+	for (const W_CSSBox *b = clippedBy(box); b && count < W_CSS_MAX_NESTING; b = clippedBy(b))
+		chain[count++] = b;
+	/* outermost first */
+	while (count > 0)
+		pushed += pushOverflowClip(p, chain[--count]);
+	return pushed;
+}
+
+static void popClips(Painter *p, int count)
+{
+	while (count-- > 0)
+		SXPopClip(p->device);
+}
+
 /* an image drawn at a rectangle */
 static void drawImageAt(Painter *p, W_CSSImage *image, double x, double y, double width, double height)
 {
@@ -1151,8 +1245,11 @@ static int floatSlots(const W_CSSBox *box)
 /* the backgrounds and borders of a box (when background) and of the blocks in its flow */
 static void paintBlocks(Painter *p, const W_CSSBox *box, int background)
 {
+	int clipped;
+
 	if (background)
 		paintOwn(p, box);
+	clipped = pushOverflowClip(p, box);
 	if (box->tablePart == W_CSSTableBox && visible(box->style))
 		paintTableLayers(p, box);
 	for (const W_CSSBox *child = box->first; child; child = child->next)
@@ -1160,11 +1257,14 @@ static void paintBlocks(Painter *p, const W_CSSBox *box, int background)
 			paintBlocks(p, child, 1);
 	if (box->tablePart == W_CSSTableBox && box->table->collapse && visible(box->style))
 		paintCollapsed(p, box);
+	popOverflowClip(p, clipped);
 }
 
 /* the floats in a box's flow, each painted whole */
 static void paintFloats(Painter *p, const W_CSSBox *box)
 {
+	int clipped = pushOverflowClip(p, box);
+
 	for (int i = 0; i < floatSlots(box); i++) {
 		const W_CSSBox *f = floatAt(box, i);
 
@@ -1174,19 +1274,24 @@ static void paintFloats(Painter *p, const W_CSSBox *box)
 	for (const W_CSSBox *child = box->first; child; child = child->next)
 		if (!layered(p, child))
 			paintFloats(p, child);
+	popOverflowClip(p, clipped);
 }
 
 /* the lines in a box's flow: their inline boxes, text and atomic inlines; the markers */
 static void paintLines(Painter *p, const W_CSSBox *box)
 {
+	int clipped;
+
 	if (box->replaced && visible(box->style))
 		paintReplaced(p, box);
+	clipped = pushOverflowClip(p, box);
 	if (box->inlines)
 		paintInline(p, box, box->absX + box->border[W_CSSLeft] + box->padding[W_CSSLeft],
 			    box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->shift);
 	for (const W_CSSBox *child = box->first; child; child = child->next)
 		if (!layered(p, child))
 			paintLines(p, child);
+	popOverflowClip(p, clipped);
 	if (box->marker)
 		paintFlow(p, box->marker, 1);
 }
@@ -1263,11 +1368,15 @@ static void paintLayer(Painter *p, const W_CSSBox *box);
 static void paintLayers(Painter *p, const Layers *s, int from, int to)
 {
 	for (int i = from; i < to; i++) {
+		/* apart from their flow: the clips of the boxes they are in */
+		int clips = pushAncestorClips(p, s->boxes[i]);
+
 		if (stackingContext(p, s->boxes[i]))
 			paintLayer(p, s->boxes[i]);
 		else
 			/* positioned, z-index auto: painted as a stacking context would be, its layered boxes in ours */
 			paintFlow(p, s->boxes[i], 1);
+		popClips(p, clips);
 	}
 }
 

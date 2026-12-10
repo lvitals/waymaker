@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 /* the screen whose palette gives the system colors */
 static WMScreen *paletteScreen;
@@ -244,6 +245,29 @@ unsigned char *DecodePicture(const unsigned char *bytes, size_t size, double max
 	return decodeImage(NULL, bytes, size, 0, 0, maxPixels, width, height, &scalable);
 }
 
+/*
+ * A picture's MIME type (RFC 6838: image/<subtype>[+suffix], then
+ * parameters) decoded when wraster decodes its subtype from memory, named
+ * as RGetImageDataFormat names it ("image/svg+xml": SVG).
+ */
+static int decodesImageType(void *data, const char *mimeType)
+{
+	const char *subtype, *end;
+	size_t length;
+
+	(void)data;
+	if (strncasecmp(mimeType, "image/", 6) != 0)
+		return 0;
+	subtype = mimeType + 6;
+	for (end = subtype; *end && *end != '+' && *end != ';' && *end != ' ' && *end != '\t'; end++)
+		;
+	length = (size_t)(end - subtype);
+	for (char **format = RSupportedDataFormats(); *format; format++)
+		if (strlen(*format) == length && strncasecmp(*format, subtype, length) == 0)
+			return 1;
+	return 0;
+}
+
 const SXPlatform *WingsPlatform(WMScreen *scr)
 {
 	static const SXPlatform platform = {
@@ -255,6 +279,7 @@ const SXPlatform *WingsPlatform(WMScreen *scr)
 		.bidiClass = bidiClass,
 		.imageSize = imageSize,
 		.decodeImage = decodeImage,
+		.decodesImageType = decodesImageType,
 	};
 
 	if (paletteScreen == NULL)

@@ -162,8 +162,9 @@ glyphs, so they hold at any size and for turned text.
 | `turnImage(data, bytes, size, quarterTurns, &outSize)` | an image turned clockwise and encoded again |
 | `decodeImage(data, bytes, size, w, h, maxPixels, &outW, &outH, &scalable)` | an image's RGBA pixels (a scalable one drawn at w × h) |
 | `encodeImage(data, rgba, w, h, &outSize)` | RGBA pixels encoded as a picture |
+| `decodesImageType(data, mimeType)` | whether `decodeImage` decodes a MIME type: a `<picture>`'s `<source>` of another is passed over |
 
-Sextant itself asks the first seven and `decodeImage`; Quill the others too.
+Sextant itself asks the first seven, `decodeImage` and `decodesImageType`; Quill the others too.
 
 ## 4 The tree of the engine
 

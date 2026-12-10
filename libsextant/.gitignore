@@ -27,3 +27,4 @@ tools/genentities
 tools/gencssdefinitions
 tools/genuastyle
 tools/gencounterstyles
+tools/gencasemap

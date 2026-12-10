@@ -161,6 +161,13 @@ typedef struct SXPlatform {
 	 */
 	unsigned char *(*decodeImage)(void *data, const unsigned char *bytes, size_t size, int width, int height,
 				      double maxPixels, int *outWidth, int *outHeight, int *scalable);
+	/*
+	 * Whether decodeImage decodes pictures of a MIME type ("image/webp",
+	 * parameters and all, as a document names it): a <picture>'s sources
+	 * of a type it does not are passed over for the next (HTML, 4.8.4.3).
+	 * NULL: every type is taken.
+	 */
+	int (*decodesImageType)(void *data, const char *mimeType);
 	void *data;
 } SXPlatform;
 

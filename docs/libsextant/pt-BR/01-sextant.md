@@ -164,8 +164,9 @@ girado.
 | `turnImage(data, bytes, size, quarterTurns, &outSize)` | uma imagem girada no sentido horário e codificada de novo |
 | `decodeImage(data, bytes, size, w, h, maxPixels, &outW, &outH, &scalable)` | os pixels RGBA de uma imagem (uma escalável desenhada em w × h) |
 | `encodeImage(data, rgba, w, h, &outSize)` | pixels RGBA codificados como figura |
+| `decodesImageType(data, mimeType)` | se o `decodeImage` decodifica um tipo MIME: o `<source>` de um `<picture>` de outro tipo é pulado |
 
-O próprio Sextant pede as sete primeiras e o `decodeImage`; o Quill pede as outras também.
+O próprio Sextant pede as sete primeiras, o `decodeImage` e o `decodesImageType`; o Quill pede as outras também.
 
 ## 4 A árvore do motor
 

@@ -456,9 +456,16 @@ examples/wmbrowser/test_fetch: examples/wmbrowser/test_fetch.o $(WMBROWSER_OBJS)
 	$(CC) $(LDFLAGS) -o $@ examples/wmbrowser/test_fetch.o $(WMBROWSER_OBJS) $(WMBROWSER_LINK)
 
 # each program's own headers, the public ones of libwings and of the engines
-DOCVIEW_HEADERS = examples/docview/documentview.h examples/docview/platform.h examples/docview/docfont.h
+# the engines' public headers: a change in them (a platform operation added) builds the programs again
+SEXTANT_API = $(SEXTANT)/include/Sextant/Sextant.h $(SEXTANT)/include/Sextant/SXDOM.h \
+	$(SEXTANT)/include/Sextant/SXGraphics.h $(SEXTANT)/include/Sextant/SXLayout.h \
+	$(SEXTANT)/include/Sextant/SXPlatform.h $(SEXTANT)/include/Sextant/SXRaster.h \
+	$(SEXTANT)/include/Sextant/SXStyle.h $(SEXTANT)/include/Sextant/SXText.h $(SEXTANT)/include/Sextant/SXUnicode.h
+QUILL_API = $(QUILL)/include/Quill/Quill.h $(QUILL)/include/Quill/QLArchive.h $(QUILL)/include/Quill/QLThumbnail.h
+DOCVIEW_HEADERS = examples/docview/documentview.h examples/docview/platform.h examples/docview/docfont.h \
+	$(SEXTANT_API) $(QUILL_API)
 WMBROWSER_HEADERS = examples/wmbrowser/webview.h examples/wmbrowser/platform.h examples/wmbrowser/docfont.h \
-	examples/wmbrowser/fetch.h examples/wmbrowser/loader.h
+	examples/wmbrowser/fetch.h examples/wmbrowser/loader.h $(SEXTANT_API)
 EXAMPLE_TEST_HEADERS = tests/test.h tests/testui.h tests/testfont.h
 examples/docview/docview.o: examples/docview/docview.c $(DOCVIEW_HEADERS)
 	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/docview -c -o $@ examples/docview/docview.c

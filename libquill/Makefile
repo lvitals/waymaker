@@ -89,7 +89,7 @@ check: $(TESTS) check-layers check-exports
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
 # the public API alone, with the test platform of this tree: no include path but the public ones
-tests/test_quill.o: tests/test_quill.c $(PUBLIC_HEADERS) $(TEST_HEADERS)
+tests/test_quill.o: tests/test_quill.c $(HEADERS) $(TEST_HEADERS)
 	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -Iinclude -I$(SEXTANT)/include -c -o $@ tests/test_quill.c
 tests/test_quill: tests/test_quill.o libquill.a $(SEXTANT)/libsextant.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_quill.o libquill.a $(SEXTANT)/libsextant.a $(LIBS)

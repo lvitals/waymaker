@@ -118,7 +118,12 @@ WMAddThumbnailReader(&documents);
   and lays the page out again as the rest comes. Pictures are decoded on
   those threads too (wraster's readers keep no state; `RErrorCode` is per
   thread), at most the processors but one at once, and kept with what was
-  fetched: a new layout or a paint does not decode them again.
+  fetched: a new layout or a paint does not decode them again. The
+  cascade is kept from layout to layout until the width or a style sheet
+  changes, and the page is laid out again no more often than the last
+  layout took. The platform says which picture types it decodes by
+  wraster's `RSupportedDataFormats`, so a `<picture>` falls back to a
+  `<source>` it can show.
 
 `make examples` builds them with the engines' trees beside
 (`../libsextant`, `../libquill`); `make check-examples` runs their tests,

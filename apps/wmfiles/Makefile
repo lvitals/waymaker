@@ -51,6 +51,9 @@ wmfiles: $(OBJS) $(WINGS)/libwings.so $(QUILL)/libquill.so
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(LIBS)
 
 main.o documents.o: documents.h
+# the engines' public headers it includes: a change in them builds it again
+documents.o: $(QUILL)/include/Quill/QLThumbnail.h $(QUILL)/include/Quill/Quill.h $(SEXTANT)/include/Sextant/SXPlatform.h \
+	$(SEXTANT)/include/Sextant/SXGraphics.h
 
 catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 	$(WINGS)/tools/po2c WMFilesCatalogs $@ $(PO_FILES)

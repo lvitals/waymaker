@@ -104,8 +104,15 @@ static int testImageSize(void *data, const unsigned char *bytes, size_t size, do
 	return wings->imageSize(wings->data, bytes, size, width, height, ratio);
 }
 
+/* the pictures these tests decode: PNG alone */
+static int testDecodesType(void *data, const char *mimeType)
+{
+	(void)data;
+	return strcasecmp(mimeType, "image/png") == 0;
+}
+
 static const SXPlatform testPlatform = { .findFont = onlyFont, .genericFamily = onlyFamily, .load = testLoad,
-					    .imageSize = testImageSize };
+					    .imageSize = testImageSize, .decodesImageType = testDecodesType };
 
 static const SXPlatform *platform = &testPlatform;	/* the layout's */
 static const char *prefers;	/* prefers-color-scheme: NULL unknown */
@@ -519,6 +526,43 @@ static void pixelOf(Page *page, int x, int y, int rgb[3])
 	RReleaseImage(image);
 }
 
+/* overflow: hidden clips what overflows the padding box, a positioned box in it too; clip only its own axis */
+static void testOverflowClip(void)
+{
+	Page *page = open("<body style='margin:0; overflow:hidden'>"
+			  "<div style='overflow:hidden; width:50px; height:20px'>"
+			  "<div style='width:100px; height:40px; background:rgb(255, 0, 0)'></div></div>"
+			  "<div style='position:relative; overflow:hidden; width:50px; height:10px; margin-left:100px'>"
+			  "<div style='position:absolute; left:0; top:0; width:100px; height:30px; background:rgb(0, 255, 0)'>"
+			  "</div></div>"
+			  "<div style='overflow-x:clip; width:20px; height:5px'>"
+			  "<div style='width:60px; height:25px; background:rgb(0, 0, 255)'></div></div>");
+	int rgb[3];
+
+	/* red, green, blue: that colour; else the white canvas */
+#define IS(r, g, b) (rgb[0] == (r) && rgb[1] == (g) && rgb[2] == (b))
+	pixelOf(page, 25, 10, rgb);
+	CHECK(IS(255, 0, 0));
+	pixelOf(page, 75, 10, rgb);
+	CHECK(IS(255, 255, 255));
+	pixelOf(page, 25, 25, rgb);
+	CHECK(IS(255, 255, 255));
+	/* the absolutely positioned box, clipped by its containing block */
+	pixelOf(page, 120, 25, rgb);
+	CHECK(IS(0, 255, 0));
+	pixelOf(page, 170, 25, rgb);
+	CHECK(IS(255, 255, 255));
+	pixelOf(page, 120, 35, rgb);
+	CHECK(IS(255, 255, 255));
+	/* clip along x only: below its box the content still shows, beside it not */
+	pixelOf(page, 10, 50, rgb);
+	CHECK(IS(0, 0, 255));
+	pixelOf(page, 40, 40, rgb);
+	CHECK(IS(255, 255, 255));
+#undef IS
+	closePage(page);
+}
+
 static void testPositioning(void)
 {
 	Page *page = open("<body style='margin:0'>"
@@ -641,6 +685,127 @@ static void testPositioning(void)
 		CHECK_INT(rgb[0], 255);
 		closePage(page);
 	}
+}
+
+/* text-transform (Text 3, 2.1): Unicode's case mappings, full ones too; words capitalized; full-width */
+static void testTextTransform(void)
+{
+	Page *page = open("<body style='margin:0; width:4000px'>"
+			  "<p id=u style='text-transform:uppercase'>stra\xc3\x9f" "e \xef\xac\x81x \xc3\xa9t\xc3\xa9</p>"
+			  "<p id=l style='text-transform:lowercase'>\xc3\x89T\xc3\x89 ABC</p>"
+			  "<p id=c style='text-transform:capitalize'>hello wORLD don't (x) "
+			  "<b>sp</b>lit</p>"
+			  "<p id=f style='text-transform:full-width'>a1</p>"
+			  "<p id=n>Ok</p>");
+
+	CHECK_STR(lineText(page, "u", 0), "STRASSE FIX \xc3\x89T\xc3\x89");
+	CHECK_STR(lineText(page, "l", 0), "\xc3\xa9t\xc3\xa9 abc");
+	/* each word's first letter, not after an apostrophe in a word nor across an element in one */
+	CHECK_STR(lineText(page, "c", 0), "Hello WORLD Don't (X) Split");
+	CHECK_STR(lineText(page, "f", 0), "\xef\xbd\x81\xef\xbc\x91");
+	CHECK_STR(lineText(page, "n", 0), "Ok");
+	closePage(page);
+}
+
+/* a row: items side by side at their content's width, stretched to the tallest; growing, shrinking, justified */
+static void testFlexRow(void)
+{
+	Page *page = open("<body style='margin:0'>"
+			  "<div id=row style='display:flex'>"
+			  "<div id=a style='width:100px'></div><div id=b style='width:100px; height:50px'></div>"
+			  "<div id=c style='width:100px; align-self:flex-start'></div></div>"
+			  "<div id=grow style='display:flex'><div id=g1 style='flex:1'></div><div id=g2 style='flex:2'></div>"
+			  "<div id=g3 style='width:200px'></div></div>"
+			  "<div id=shrink style='display:flex'><div id=s1 style='width:400px'></div>"
+			  "<div id=s2 style='width:400px'></div><div id=s3 style='width:400px; min-width:300px'></div></div>"
+			  "<div id=between style='display:flex; justify-content:space-between'><i id=j1 style='width:100px'>"
+			  "</i><i id=j2 style='width:100px'></i><i id=j3 style='width:100px'></i></div>"
+			  "<div id=center style='display:flex; justify-content:center; align-items:center; height:100px'>"
+			  "<i id=k1 style='width:100px; height:20px'></i></div>"
+			  "<div style='display:flex'><i id=m1 style='width:100px'></i><i id=m2 style='width:100px; "
+			  "margin-left:auto'></i></div>"
+			  "<div style='display:flex; flex-direction:row-reverse'><i id=r1 style='width:100px'></i>"
+			  "<i id=r2 style='width:100px'></i></div>"
+			  "<div style='display:flex; gap:10px'><i id=o1 style='width:100px; order:2'></i>"
+			  "<i id=o2 style='width:100px'></i></div>");
+	SXRect r, row = boxOf(page, "row");
+
+	/* side by side, the auto heights stretched to the line's, flex-start keeping its own */
+	CHECK_NEAR(boxOf(page, "a").x, 0);
+	CHECK_NEAR(boxOf(page, "b").x, 100);
+	CHECK_NEAR(boxOf(page, "c").x, 200);
+	CHECK_NEAR(row.height, 50);
+	CHECK_NEAR(boxOf(page, "a").height, 50);
+	CHECK_NEAR(boxOf(page, "c").height, 0);
+	/* the 600px left grown into 1 and 2 parts */
+	CHECK_NEAR(boxOf(page, "g1").width, 200);
+	CHECK_NEAR(boxOf(page, "g2").width, 400);
+	CHECK_NEAR(boxOf(page, "g3").x, 600);
+	/* 1200px shrunk into 800: the third held at its min-width, the others share the rest */
+	CHECK_NEAR(boxOf(page, "s3").width, 300);
+	CHECK_NEAR(boxOf(page, "s1").width, 250);
+	CHECK_NEAR(boxOf(page, "s2").x, 250);
+	/* justified */
+	CHECK_NEAR(boxOf(page, "j2").x, 350);
+	CHECK_NEAR(boxOf(page, "j3").x, 700);
+	r = boxOf(page, "k1");
+	CHECK_NEAR(r.x, 350);
+	CHECK_NEAR(r.y - boxOf(page, "center").y, 40);
+	/* an auto margin takes the free space */
+	CHECK_NEAR(boxOf(page, "m2").x, 700);
+	/* reversed: from the right */
+	CHECK_NEAR(boxOf(page, "r1").x, 700);
+	CHECK_NEAR(boxOf(page, "r2").x, 600);
+	/* order, and the gap between */
+	CHECK_NEAR(boxOf(page, "o2").x, 0);
+	CHECK_NEAR(boxOf(page, "o1").x, 110);
+	closePage(page);
+}
+
+/* lines wrapped, columns, inline content made items */
+static void testFlexLinesAndColumns(void)
+{
+	char html[2048];
+	Page *page;
+
+	snprintf(html, sizeof(html),
+		 "<body style='margin:0; line-height:20px'>"
+		 "<div id=wrap style='display:flex; flex-wrap:wrap'><i id=w1 style='width:300px; height:10px'></i>"
+		 "<i id=w2 style='width:300px; height:30px'></i><i id=w3 style='width:300px; height:5px'></i></div>"
+		 "<div id=column style='display:flex; flex-direction:column; height:300px; justify-content:flex-end'>"
+		 "<i id=c1 style='height:50px'></i><i id=c2 style='height:50px; align-self:center; width:100px'></i>"
+		 "</div>"
+		 "<div id=fill style='display:flex; flex-direction:column; height:200px'><i id=f1 style='flex:1'></i>"
+		 "<i id=f2 style='height:50px'></i></div>"
+		 "<div id=text style='display:flex'><a id=t1>xx</a> <span id=t2>yyy</span>z</div>"
+		 "<span id=inline style='display:inline-flex'><b id=i1>aa</b><b id=i2>b</b></span>");
+	page = open(html);
+	{
+		SXRect wrap = boxOf(page, "wrap"), column = boxOf(page, "column"), fill = boxOf(page, "fill");
+
+		/* two on the first line, as tall as the taller; the third below */
+		CHECK_NEAR(boxOf(page, "w2").x, 300);
+		CHECK_NEAR(boxOf(page, "w3").x, 0);
+		CHECK_NEAR(boxOf(page, "w3").y - wrap.y, 30);
+		CHECK_NEAR(wrap.height, 35);
+		/* a column: at its end, stretched across, or centered */
+		CHECK_NEAR(boxOf(page, "c1").y - column.y, 200);
+		CHECK_NEAR(boxOf(page, "c1").width, 800);
+		CHECK_NEAR(boxOf(page, "c2").y - column.y, 250);
+		CHECK_NEAR(boxOf(page, "c2").x, 350);
+		/* growing down into the height left */
+		CHECK_NEAR(boxOf(page, "f1").height, 150);
+		CHECK_NEAR(boxOf(page, "f2").y - fill.y, 150);
+		/* inline elements are items, side by side; the text between is an item too, white space none */
+		CHECK_NEAR(boxOf(page, "t1").x, 0);
+		CHECK_NEAR(boxOf(page, "t1").width, advance * 2);
+		CHECK_NEAR(boxOf(page, "t2").x, advance * 2);
+		CHECK_NEAR(boxOf(page, "t2").y, boxOf(page, "t1").y);
+		/* inline-flex: on a line, its items side by side */
+		CHECK_NEAR(boxOf(page, "i2").x - boxOf(page, "i1").x, advance * 2);
+		CHECK_NEAR(boxOf(page, "inline").width, advance * 3);
+	}
+	closePage(page);
 }
 
 static void testFloats(void)
@@ -1003,6 +1168,33 @@ static void testHostile(void)
 /* an SVG image of a data: URL, its text as it is (a valid URL's characters, no '#') */
 #define SVG_DATA(attributes, content) \
 	"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' " attributes ">" content "</svg>"
+
+/* the source an img shows (HTML, 4.8.4.3): a picture's source of a type decoded, srcset by density and by sizes */
+static void testImageSources(void)
+{
+	/* red.png is 4 by 2 px, blue.png 2 by 2 */
+	Page *page = open("<body style='margin:0'>"
+			  "<picture><source srcset='blue.png' type='image/webp'><source srcset='red.png' media='print'>"
+			  "<source srcset='red.png 2x, blue.png' type='image/png'><img id=p src='blue.webp'></picture>"
+			  "<img id=x srcset='red.png 2x' src='blue.png'>"
+			  "<img id=w srcset='blue.png 100w, red.png 200w' sizes='(max-width: 10px) 5000px, 50px'>"
+			  "<img id=s src='red.png'>");
+	SXRect r;
+
+	/* the webp and the print sources passed over: the PNG one, its 1x candidate */
+	r = boxOf(page, "p");
+	CHECK_NEAR(r.width, 2);
+	/* src is the 1x candidate: chosen over the 2x */
+	r = boxOf(page, "x");
+	CHECK_NEAR(r.width, 2);
+	/* 50px wide by sizes: 100w is 2x, 200w 4x; the nearest above 1x, shown at half its pixels */
+	r = boxOf(page, "w");
+	CHECK_NEAR(r.width, 1);
+	CHECK_NEAR(r.height, 1);
+	r = boxOf(page, "s");
+	CHECK_NEAR(r.width, 4);
+	closePage(page);
+}
 
 /* the replaced elements' sizes (CSS 2.1, 10.3.2, 10.6.2, 10.4; Sizing 4, aspect-ratio) */
 static void testReplacedSizes(void)
@@ -1548,10 +1740,15 @@ int main(void)
 	RUN(testPaint);
 	RUN(testLists);
 	RUN(testCounters);
+	RUN(testOverflowClip);
 	RUN(testPositioning);
+	RUN(testTextTransform);
+	RUN(testFlexRow);
+	RUN(testFlexLinesAndColumns);
 	RUN(testFloats);
 	RUN(testTables);
 	RUN(testHostileTables);
+	RUN(testImageSources);
 	RUN(testReplacedSizes);
 	RUN(testReplacedPaint);
 	RUN(testBackgroundImages);

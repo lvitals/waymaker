@@ -182,6 +182,14 @@ int RGetImageDataSize(const void *data, size_t size, int *width, int *height)
 	return 1;
 }
 
+/* the formats read from memory (the others from files only, for now) */
+static char *dataFormats[] = { "PNG", "JPEG", "SVG", NULL };
+
+char **RSupportedDataFormats(void)
+{
+	return dataFormats;
+}
+
 RImage *RDecodeImageData(const void *data, size_t size)
 {
 	const char *format = RGetImageDataFormat(data, size);
@@ -196,7 +204,7 @@ RImage *RDecodeImageData(const void *data, size_t size)
 		return R_DecodeJPEG(data, size, 0, 0);
 	if (strcmp(format, "SVG") == 0)
 		return RRenderSVG(data, size, 0, 0);
-	RErrorCode = RERR_BADFORMAT;	/* read from files only, for now */
+	RErrorCode = RERR_BADFORMAT;
 	return NULL;
 }
 

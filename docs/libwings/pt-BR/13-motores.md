@@ -121,7 +121,12 @@ WMAddThumbnailReader(&documents);
   decodificadas nessas threads (os leitores do wraster não guardam
   estado; o `RErrorCode` é por thread), no máximo tantas quantos os
   processadores menos um, e ficam guardadas com o que foi baixado: um
-  layout novo ou uma pintura não as decodifica de novo.
+  layout novo ou uma pintura não as decodifica de novo. A cascata
+  fica de um layout para o outro até mudar a largura ou uma folha de
+  estilo, e a página não é refeita mais vezes do que o último layout
+  levou. A plataforma diz que tipos de figura decodifica pelo
+  `RSupportedDataFormats` da wraster, e um `<picture>` cai para um
+  `<source>` que ela consegue mostrar.
 
 `make examples` os compila com as árvores dos motores ao lado
 (`../libsextant`, `../libquill`); `make check-examples` roda os testes

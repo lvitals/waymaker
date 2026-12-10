@@ -2077,6 +2077,8 @@ static const struct {
 	{ "place-content", ProseCopy, "justify-content", "align-content" },
 	{ "place-items", ProseCopy, "justify-items", "align-items" },
 	{ "place-self", ProseCopy, "justify-self", "align-self" },
+	/* Box Alignment 3, 8.3: the column gap left out is the row gap */
+	{ "gap", ProseCopy, "column-gap", "row-gap" },
 	/* Lists 3, 3.5: "none" is whichever of list-style-type and list-style-image is left out */
 	{ "list-style", ProseNone, "list-style-type", NULL },
 	{ "list-style", ProseNone, "list-style-image", NULL },

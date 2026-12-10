@@ -3,8 +3,9 @@
  *
  * The boxes (CSS Display 3, 2; CSS 2.1, 9.2): each element its style, by
  * the cascade, and by its display the box it generates: none, a block
- * container (block, flow-root, list-item, and for now the inner displays
- * not laid out yet: flex, grid), a table (its wrapper, the table box and
+ * container (block, flow-root, list-item, and for now grid, not laid out
+ * yet), a flex container (its children blockified into flex items, laid
+ * out by cssflex.c), a table (its wrapper, the table box and
  * the boxes inside, the missing ones made anonymous: 17.2.1), an inline
  * box, an atomic inline (inline-block, inline-table and the other
  * inline-level block containers), or none but its children's (contents).
@@ -49,6 +50,7 @@
 #include "csslayoutP.h"
 #include "csscomputeP.h"
 #include "csscounterP.h"
+#include "casemapP.h"
 #include "linebreakP.h"
 
 #include "webbaseP.h"
@@ -62,6 +64,11 @@
 /* U+FFFC OBJECT REPLACEMENT CHARACTER: an atomic inline in the text of its line */
 #define OBJECT_REPLACEMENT 0xFFFC
 #define LINE_FEED 0x0A
+#define RIGHT_SINGLE_QUOTATION_MARK 0x2019
+/* the ASCII graphic characters and their fullwidth forms (U+FF01 to U+FF5E) */
+#define FIRST_FULLWIDTH_ASCII 0x21
+#define LAST_FULLWIDTH_ASCII 0x7E
+#define FULLWIDTH_OFFSET 0xFEE0
 /* how deep elements make boxes of their own: deeper, their text goes into the box around */
 #define MAX_BOX_DEPTH W_CSS_MAX_NESTING
 /* the default object size (Images 3, 5.1; CSS 2.1, 10.3.2 and 10.6.2): a replaced element's with no natural size */
@@ -94,6 +101,9 @@ static const char propertyNames[W_CSSP_Count][32] = {
 	"background-origin", "background-attachment",
 	"break-before", "break-after", "break-inside", "orphans", "widows", "page",
 	"color-scheme",
+	"flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis",
+	"justify-content", "align-items", "align-self", "align-content", "row-gap",
+	"column-gap", "order",
 };
 
 static int propertyIndex[W_CSSP_Count];
@@ -281,6 +291,7 @@ typedef struct {
 	DisplayKind kind;
 	int formattingRoot;		/* its inner display makes a new block formatting context */
 	int table;			/* W_CSSTable*: a table (W_CSSTableBox), or an internal table part */
+	int flex;			/* a flex container (flex, inline-flex) */
 } Display;
 
 static int hasIdent(const W_CSSValueList *list, const char *ident)
@@ -308,7 +319,7 @@ static Display displayOf(const W_CSSStyle *style)
 		{ "table-column", W_CSSTableColumn }, { "table-caption", W_CSSTableCaption },
 	};
 	const W_CSSValueList *v = W_CSSLayoutValue(style, W_CSSP_Display);
-	Display d = { DisplayBlock, 0, W_CSSTableNone };
+	Display d = { DisplayBlock, 0, W_CSSTableNone, 0 };
 
 	if (hasIdent(v, "none"))
 		d.kind = DisplayNone;
@@ -327,6 +338,7 @@ static Display displayOf(const W_CSSStyle *style)
 			d.kind = DisplayInline, d.formattingRoot = 0;
 		if (hasIdent(v, "table") || hasIdent(v, "inline-table"))
 			d.table = W_CSSTableBox;
+		d.flex = hasIdent(v, "flex") || hasIdent(v, "inline-flex");
 		for (size_t i = 0; i < sizeof(parts) / sizeof(parts[0]); i++)
 			if (hasIdent(v, parts[i].name)) {
 				d.table = parts[i].part;
@@ -480,6 +492,7 @@ typedef struct {
 	int segmentBreak;		/* ... that came from a segment break, at index breakAt */
 	int breakAt;
 	int content;			/* something other than collapsible spaces is in it */
+	int inWord;			/* the last character is of a word (capitalize: text-transform) */
 	W_CSSInlineBox *root;
 } InlineBuilder;
 
@@ -605,11 +618,48 @@ static void addTextChar(InlineBuilder *b, unsigned cp, SpaceMode mode, int wrap,
 	b->spaceBefore = 0;
 }
 
+/* text-transform (Text 3, 2.1): the case a style puts its text in, whether it makes it full width */
+typedef enum { TransformNone, TransformUpper, TransformLower, TransformCapitalize } CaseTransform;
+
+static CaseTransform caseTransformOf(const W_CSSStyle *style, int *fullWidth)
+{
+	const W_CSSValueList *v = W_CSSLayoutValue(style, W_CSSP_TextTransform);
+
+	*fullWidth = hasIdent(v, "full-width");
+	return hasIdent(v, "uppercase") ? TransformUpper : hasIdent(v, "lowercase") ? TransformLower
+	    : hasIdent(v, "capitalize") ? TransformCapitalize : TransformNone;
+}
+
+/*
+ * A character of a word, for capitalize: a letter, a digit or a mark by
+ * its line breaking class (UAX #14: the alphabetic, numeric, ideographic,
+ * syllabic and combining ones); an apostrophe inside a word (don't) too.
+ */
+static int wordCharacter(unsigned cp, int inWord)
+{
+	unsigned flags;
+
+	if (cp < 0x80 && ((cp | 0x20) - 'a' < 26 || cp - '0' < 10))
+		return 1;
+	if (cp == '\'' || cp == RIGHT_SINGLE_QUOTATION_MARK)
+		return inWord;
+	switch (W_LineBreakClassOf(cp, &flags)) {
+	case W_LB_AL: case W_LB_HL: case W_LB_NU: case W_LB_CM: case W_LB_ZWJ: case W_LB_SA: case W_LB_ID:
+	case W_LB_AI: case W_LB_CJ: case W_LB_JL: case W_LB_JV: case W_LB_JT: case W_LB_H2: case W_LB_H3:
+	case W_LB_AK: case W_LB_AP: case W_LB_AS: case W_LB_VF: case W_LB_VI:
+		return 1;
+	default:
+		return 0;
+	}
+}
+
 static void addText(InlineBuilder *b, const char *text, size_t length, const W_CSSStyle *style, W_CSSInlineBox *owner)
 {
 	SpaceMode mode = spaceModeOf(style);
 	int wrap = wraps(style);
 	size_t i = 0;
+	int fullWidth;
+	CaseTransform transform = caseTransformOf(style, &fullWidth);
 
 	while (i < length) {
 		unsigned char c = (unsigned char)text[i];
@@ -627,7 +677,25 @@ static void addText(InlineBuilder *b, const char *text, size_t length, const W_C
 		i++;
 		while (extra-- > 0 && i < length)
 			cp = cp << 6 | ((unsigned char)text[i++] & 0x3F);
-		addTextChar(b, cp, mode, wrap, owner);
+		/* full-width: the ASCII graphic characters as their fullwidth forms (U+FF01 to U+FF5E) */
+		if (fullWidth && cp >= FIRST_FULLWIDTH_ASCII && cp <= LAST_FULLWIDTH_ASCII)
+			cp += FULLWIDTH_OFFSET;
+		{
+			unsigned mapped[W_CASE_MAX];
+			int word = wordCharacter(cp, b->inWord), n = 1;
+
+			mapped[0] = cp;
+			if (transform == TransformUpper)
+				n = W_CaseMap(cp, W_CaseUpper, mapped);
+			else if (transform == TransformLower)
+				n = W_CaseMap(cp, W_CaseLower, mapped);
+			else if (transform == TransformCapitalize && word && !b->inWord)
+				/* the first letter of a word in title case */
+				n = W_CaseMap(cp, W_CaseTitle, mapped);
+			b->inWord = word;
+			for (int k = 0; k < n; k++)
+				addTextChar(b, mapped[k], mode, wrap, owner);
+		}
 	}
 }
 
@@ -641,6 +709,7 @@ static void addAtomic(InlineBuilder *b, W_CSSBox *box, W_CSSInlineBox *owner)
 	}
 	in->atomics[in->atomicCount++] = box;
 	addChar(b, OBJECT_REPLACEMENT, 0, owner);
+	b->inWord = 0;
 	b->spaceBefore = 0;
 	b->segmentBreak = 0;
 }
@@ -868,7 +937,7 @@ static void *grow(void *items, int count, size_t size)
  */
 static void anchorOutOfFlow(Builder *g, W_CSSBox *box, W_CSSBox ***list, int *count)
 {
-	if (g->haveInline || g->depth > 0) {
+	if (!g->container->flex && (g->haveInline || g->depth > 0)) {
 		W_CSSInline *in;
 
 		currentOwner(g);
@@ -878,7 +947,8 @@ static void anchorOutOfFlow(Builder *g, W_CSSBox *box, W_CSSBox ***list, int *co
 		in->anchorIndex[in->anchorCount] = in->length;
 		in->anchorBox[in->anchorCount++] = box;
 	} else {
-		box->anchorPrevious = g->container->last;
+		/* in a flex container: where its content box starts, as if it were the only item (Flexbox 1, 4.1) */
+		box->anchorPrevious = g->container->flex ? NULL : g->container->last;
 		*list = grow(*list, *count, sizeof(W_CSSBox *));
 		(*list)[(*count)++] = box;
 	}
@@ -982,9 +1052,13 @@ static W_CSSImage *replacedImage(W_CSSLayout *l, const W_DomNode *node)
 		return l->replacedImage;
 	l->replacedNode = node;
 	l->replacedImage = NULL;
-	if (W_DomIsHTML(node, "img"))
-		l->replacedImage = W_CSSLayoutImage(l, W_DomAttributeValue(node, "src"));
-	else if (node->ns == W_DomNamespaceSVG && strcmp(node->name, "svg") == 0
+	l->replacedDensity = 1;
+	if (W_DomIsHTML(node, "img")) {
+		char *source = W_CSSImageSource(l, node, &l->replacedDensity);
+
+		l->replacedImage = W_CSSLayoutImage(l, source);
+		SX_Free(source);
+	} else if (node->ns == W_DomNamespaceSVG && strcmp(node->name, "svg") == 0
 		 && !(node->parent && node->parent->type == W_DomElement && node->parent->ns == W_DomNamespaceSVG))
 		l->replacedImage = W_CSSInlineSVG(l, node);
 	return l->replacedImage;
@@ -1022,7 +1096,12 @@ static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *st
 		buildPositioned(g, node, style, pseudoText, d);
 		return;
 	}
-	if (floatOf(style, g->container->style) != W_CSSFloatNone) {
+	if (g->container->flex) {
+		/* a flex item: blockified (Display 3, 2.7), not floated, a formatting context of its own (Flexbox 1, 4) */
+		if (d.kind == DisplayInline || d.kind == DisplayAtomic)
+			d.kind = DisplayBlock;
+		d.formattingRoot = 1;
+	} else if (floatOf(style, g->container->style) != W_CSSFloatNone) {
 		buildFloat(g, node, style, pseudoText, d, floatOf(style, g->container->style));
 		return;
 	}
@@ -1219,8 +1298,11 @@ static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSSt
 	g.l = l;
 	g.container = newBox(l, node, style);
 	g.container->formattingRoot = establishesContext(style, d);
-	if ((g.container->replaced = replacedImage(l, node)) != NULL)
+	if ((g.container->replaced = replacedImage(l, node)) != NULL) {
+		g.container->density = l->replacedDensity;
 		return g.container;
+	}
+	g.container->flex = d.flex;
 	if (W_DomIsHTML(node, "img")) {
 		const char *alt = W_DomAttributeValue(node, "alt");
 
@@ -1349,7 +1431,7 @@ static W_CSSBox *tableBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSSt
 		addText(&b, text, strlen(text), style, b.root);
 		box->inlines = finishInline(&b, 0);
 	} else
-		box = buildBlock(l, node, style, (Display) { DisplayBlock, 1, W_CSSTableNone });
+		box = buildBlock(l, node, style, (Display) { DisplayBlock, 1, W_CSSTableNone, 0 });
 	box->tablePart = part;
 	box->formattingRoot = 1;
 	appendBox(parent, box);
@@ -1812,6 +1894,16 @@ static double preferredRatio(const W_CSSBox *box, double natural)
 	return numbers[0] > 0 && numbers[1] > 0 ? numbers[0] / numbers[1] : hasAuto ? natural : 0;
 }
 
+/* a replaced box's natural size and ratio (Images 3, 5.1), its density taken out (HTML, 4.8.4.3) */
+static void naturalSize(const W_CSSBox *box, double *width, double *height, double *ratio)
+{
+	W_CSSImageNaturalSize(box->replaced, width, height, ratio);
+	if (box->density > 0 && *width >= 0)
+		*width /= box->density;
+	if (box->density > 0 && *height >= 0)
+		*height /= box->density;
+}
+
 /*
  * A replaced box's content size (CSS 2.1, 10.3.2, 10.6.2; Images 3, 5.2):
  * what width and height say; for what they leave auto its natural size,
@@ -1825,7 +1917,7 @@ static void replacedSize(W_CSSBox *box, double cbWidth, double cbHeight)
 	double nw, nh, natural, ratio, w, h, minW, maxW, minH, maxH;
 	int autoW, autoH, hasMaxW, hasMaxH;
 
-	W_CSSImageNaturalSize(box->replaced, &nw, &nh, &natural);
+	naturalSize(box, &nw, &nh, &natural);
 	ratio = preferredRatio(box, natural);
 	w = contentSize(box, W_CSSP_Width, cbWidth > 0 ? cbWidth : 0, 1, &autoW, NULL);
 	h = contentSize(box, W_CSSP_Height, cbHeight > 0 ? cbHeight : 0, 0, &autoH, NULL);
@@ -2366,6 +2458,8 @@ static double layoutContent(W_CSSLayout *l, W_CSSBox *box, double cbHeight, Stru
 	int root = box->formattingRoot || box == l->root, next = 0;
 
 	*resolved = NAN;
+	if (box->flex)
+		return W_CSSLayoutFlex(l, box, ownHeight);
 	if (root) {
 		own = SX_Alloc(sizeof(W_CSSFloatContext));
 		memset(own, 0, sizeof(*own));
@@ -2430,6 +2524,68 @@ double W_CSSLayoutContentHeight(W_CSSLayout *l, W_CSSBox *box, double cbHeight)
 	memset(&inner, 0, sizeof(inner));
 	content = layoutContent(l, box, cbHeight, &inner, &resolved);
 	return content + strutValue(&inner);
+}
+
+double W_CSSBoxSize(const W_CSSBox *box, W_CSSLayoutProperty property, double basis, int horizontal, int *isAutoOut,
+		    int *hasValue)
+{
+	return contentSize(box, property, basis, horizontal, isAutoOut, hasValue);
+}
+
+int W_CSSSizeDependsOnBasis(const W_CSSBox *box, W_CSSLayoutProperty property)
+{
+	return box->node && dependsOnBasis(box, property);
+}
+
+double W_CSSDefiniteHeight(const W_CSSBox *box, double cbHeight)
+{
+	return definiteHeight(box, cbHeight);
+}
+
+double W_CSSLayoutSizedBox(W_CSSLayout *l, W_CSSBox *box, double width, double height, double cbHeight)
+{
+	Strut inner;
+	double content, resolved;
+
+	if (box->replaced) {
+		/* its height by its ratio when it is not given */
+		double nw, nh, natural, ratio;
+
+		naturalSize(box, &nw, &nh, &natural);
+		ratio = preferredRatio(box, natural);
+		replacedSize(box, -1, cbHeight);
+		box->width = width;
+		if (height >= 0)
+			box->height = height;
+		else if (ratio > 0)
+			box->height = width / ratio;
+		return box->height;
+	}
+	if (box->tablePart == W_CSSTableWrapper) {
+		/* a table: laid out as a block that wide, its own rules taking its width */
+		Strut strut;
+		double x = box->x, y = box->y, edges = box->margin[W_CSSLeft] + box->margin[W_CSSRight]
+		    + box->border[W_CSSLeft] + box->border[W_CSSRight] + box->padding[W_CSSLeft] + box->padding[W_CSSRight];
+
+		memset(&strut, 0, sizeof(strut));
+		layoutBlock(l, box, width + edges, cbHeight, 0, &strut, &resolved);
+		box->x = x, box->y = y;
+		return box->height;
+	}
+	box->width = width;
+	box->bfcX = box->bfcY = 0;
+	if (height >= 0)
+		box->height = height;
+	else
+		blockHeight(box, 0, cbHeight);
+	memset(&inner, 0, sizeof(inner));
+	content = layoutContent(l, box, cbHeight, &inner, &resolved) + strutValue(&inner);
+	if (height >= 0)
+		box->height = height;
+	else
+		blockHeight(box, content, cbHeight);
+	placeMarker(l, box);
+	return content;
 }
 
 /* the table box in its wrapper, after the captions above it: no margins, laid out by csstable.c */
@@ -2558,7 +2714,8 @@ static void edgesWidth(W_CSSBox *box, double *edges)
 	*edges = box->border[W_CSSLeft] + box->border[W_CSSRight] + box->padding[W_CSSLeft] + box->padding[W_CSSRight];
 }
 
-void W_CSSIntrinsicWidths(W_CSSLayout *l, W_CSSBox *box, double *min, double *max)
+/* the widths a box takes; ownWidth: a width of a length is them, else its content's are */
+static void intrinsicWidths(W_CSSLayout *l, W_CSSBox *box, double *min, double *max, int ownWidth)
 {
 	double edges, width;
 	int autoWidth;
@@ -2583,12 +2740,18 @@ void W_CSSIntrinsicWidths(W_CSSLayout *l, W_CSSBox *box, double *min, double *ma
 	}
 	width = contentSize(box, W_CSSP_Width, 0, 1, &autoWidth, NULL);
 	/* a cell's width is what it asks, its content still its minimum (csstable.c) */
-	if (!autoWidth && box->tablePart != W_CSSTableCell
+	if (ownWidth && !autoWidth && box->tablePart != W_CSSTableCell
 	    && onlyValue(W_CSSLayoutValue(box->style, W_CSSP_Width))->type == W_CSSDimension) {
 		*min = *max = width + edges;
 		return;
 	}
 	*min = *max = 0;
+	if (box->flex) {
+		W_CSSFlexIntrinsicWidths(l, box, min, max);
+		*min += edges;
+		*max += edges;
+		return;
+	}
 	if (box->inlines)
 		W_CSSInlineIntrinsicWidths(l, box, min, max);
 	for (W_CSSBox *child = box->first; child; child = child->next) {
@@ -2619,6 +2782,16 @@ void W_CSSIntrinsicWidths(W_CSSLayout *l, W_CSSBox *box, double *min, double *ma
 	}
 	*min += edges;
 	*max += edges;
+}
+
+void W_CSSIntrinsicWidths(W_CSSLayout *l, W_CSSBox *box, double *min, double *max)
+{
+	intrinsicWidths(l, box, min, max, 1);
+}
+
+void W_CSSContentIntrinsicWidths(W_CSSLayout *l, W_CSSBox *box, double *min, double *max)
+{
+	intrinsicWidths(l, box, min, max, 0);
 }
 
 /* an atomic inline's width by shrink-to-fit (10.3.9), then its content and height (10.6.6) */

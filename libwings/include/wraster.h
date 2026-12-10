@@ -141,6 +141,8 @@ char *RGetImageDataFormat(const void *data, size_t size);
 int RGetImageDataSize(const void *data, size_t size, int *width, int *height);
 /* an image in memory decoded: PNG, JPEG and SVG; NULL and RErrorCode (RERR_BADFORMAT for another format) */
 RImage *RDecodeImageData(const void *data, size_t size);
+/* the formats RDecodeImageData decodes, by RGetImageDataFormat's names; NULL terminated, static */
+char **RSupportedDataFormats(void);
 RImage *RLoadImage(const char *file, int index);
 /* SVG documents at a size (0, 0: their own; one 0: keep the aspect ratio) */
 RImage *RLoadSVG(const char *file, int width, int height);

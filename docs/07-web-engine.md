@@ -245,19 +245,34 @@ types; the thin layer over the core is `libsextant/api/`.
    `border-spacing`, or collapsing borders resolved along each grid line
    by the rules of 17.6.2.1 (the cells and the table taking half of the
    widest), the lines swept once each so a grid of many empty slots costs
-   only its cells. The lines (`libsextant/core/cssinline.c`): white space processed (Text 3, 4),
+   only its cells. Flex containers (`libsextant/core/cssflex.c`; Flexbox 1):
+   their in-flow children blockified into items (a run of text among them
+   an anonymous one), laid out by the algorithm of section 9: the flex
+   base size from `flex-basis` or the content, the automatic minimum of
+   4.5, lines by `flex-wrap`, flexible lengths resolved with freezing
+   (9.7), cross sizes from the content at the main size, lines placed and
+   stretched by `align-content`, items stretched, auto margins taking the
+   free space, `justify-content`, `align-items` and `align-self`
+   (baseline in rows), `order`, `gap`, the reversed directions. The lines (`libsextant/core/cssinline.c`): white space processed (Text 3, 4),
    each character its glyph in the font its style chooses, lines broken
    greedily, inline boxes and `inline-block` on line boxes aligned by
    `vertical-align` (`alignment-baseline`, `baseline-shift`) with each
    box's half-leading, `text-align`, `text-align-last`, `text-indent`,
-   justification at word separators. The fonts (`libsextant/core/cssfont.c`): the
+   justification at word separators. `text-transform` (Text 3, 2.1) by the case
+   mappings of Unicode (`libsextant/core/casemap.c`: the simple ones of
+   `UnicodeData.txt` and the full ones of `SpecialCasing.txt` without
+   conditions, in `libsextant/core/casemapdata.c` made by `tools/gencasemap`),
+   `capitalize` by word starts, `full-width`. The fonts (`libsextant/core/cssfont.c`): the
    families of `font-family` among the fonts the platform has installed
    (as `SXFont`), the generic ones its monospace and interface
    families, the nearest weight and style, then its fallback for a
    character no family has; the cascade takes `ex`, `cap`, `ch`, `ic`
    and `line-height: normal` from the same fonts.
    Replaced elements (CSS 2.1, 10.3.2, 10.6.2; Images 3, 5): an `<img>`
-   whose `src` is an image (its text alternative when it is not), an
+   whose source is an image (HTML 4.8.4.3: the first `<source>` of its
+   `<picture>` whose `media` matches and whose `type` the platform
+   decodes, a candidate of a `srcset` by density or by `sizes`, shown at
+   its density, else `src`) (its text alternative when it is not), an
    outermost `<svg>` of an HTML document written back as XML for the SVG
    renderer; images loaded through the platform, each URL once, `data:`
    ones read by the engine (`libsextant/core/cssimage.c`); which bytes are images,
@@ -283,7 +298,11 @@ types; the thin layer over the core is `libsextant/api/`.
    stacking contexts (the root, positioned boxes of an integer
    `z-index`, `opacity` below 1, painted as a group) each with their
    layers below the flow, then their positioned boxes and layers above
-   it by `z-index` and tree order; scrolled as one (a browser) or
+   it by `z-index` and tree order; what a box with `overflow` other than
+   `visible` holds clipped to its padding box (`clip` along its own axis
+   only; the root's, and the body's propagated, are the viewport's), the
+   positioned boxes painted apart clipped by the boxes they are in
+   (an absolutely positioned one by its containing block's chain); scrolled as one (a browser) or
    paginated (book readers). Backgrounds (Backgrounds 3, 3): the layers of
    `background-image`, the first on top, the color under them clipped as
    the last one; each sized by `background-size` (`cover`, `contain`,

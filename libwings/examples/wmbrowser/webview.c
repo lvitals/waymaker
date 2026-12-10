@@ -5,10 +5,13 @@
  * The page is laid out (SXLayoutDocument) at the width the view shows,
  * zoom logical pixels a CSS pixel, its media a screen that wide in CSS
  * pixels: a new width or zoom lays it out again, the cascade made again
- * for the new medium. What the canvas is asked to paint is drawn then by
- * Sextant's raster device at the screen's resolution, the layout scaled
- * by the zoom and moved so that the part asked for falls on the pixels made. The links come from the layout painted
- * once into a link device (SXText.h) and are kept until the next layout.
+ * for the new medium. The cascade (the style sheets read, their rules
+ * indexed) is kept from one layout to the next while the medium and the
+ * sheets stay: a picture that comes only lays the page out again. What
+ * the canvas is asked to paint is drawn then by Sextant's raster device
+ * at the screen's resolution, the layout scaled by the zoom and moved so
+ * that the part asked for falls on the pixels made. The links come from
+ * the layout painted once into a link device (SXText.h) and are kept until the next layout.
  *
  * Nothing from the network is waited for on the window's thread. A page
  * of http: or https: is fetched in the background (loader.h) and shown
@@ -16,7 +19,9 @@
  * (style sheets, pictures) the engine asks of the view's own copy of the
  * platform, whose load answers from what has come: what has not is
  * fetched in the background and, as it comes, the page is laid out
- * again (once for all that came within RELAYOUT_DELAY). Files are read
+ * again (once for all that came within RELAYOUT_DELAY, or within the
+ * time the last layout took when that was longer: a slow page is not
+ * laid out more often than it can be). Files are read
  * at once: they are on this computer. A picture is decoded once, on the
  * thread that fetched it: each layout makes new images of the bytes, the
  * view's decodeImage gives them the pixels kept (viewDecode).
@@ -31,6 +36,7 @@
 #include <Sextant/Sextant.h>
 
 #include <math.h>
+#include <time.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -41,6 +47,8 @@
 /* 8 bits a color component: the screens libwings draws on */
 #define SCREEN_COLOR_BITS 8
 #define RELAYOUT_DELAY 100	/* ms: what comes within it is laid out once */
+#define MS_PER_SECOND 1000
+#define NS_PER_MS 1000000
 /* the largest picture decoded, in pixels: as Sextant's raster device */
 #define MAX_PICTURE_PIXELS (64.0 * 1024 * 1024)
 
@@ -54,6 +62,7 @@ typedef struct {
 	unsigned char *rgba;
 	int width, height;
 	int askedWidth, askedHeight, scalable;	/* scalable: drawn at the size asked, kept for that size alone */
+	int sheet;		/* asked for by the cascade (a style sheet, an @import): its coming makes it again */
 } Resource;
 
 struct WebView {
@@ -70,11 +79,15 @@ struct WebView {
 	Resource *resources;
 	int resourceCount;
 	WMHandlerID relayoutTimer;
+	int relayoutMs;		/* what the last layout took: what comes within it (RELAYOUT_DELAY at least) waits for the next */
+	int readingSheets;	/* the cascade is reading the page's style sheets: what it asks for is one */
 
 	SXNode *document;
 	char *url;		/* the page's own address, NULL when given as text with none */
 	char *base;		/* what its links resolve against */
-	SXCascade *cascade;
+	SXCascade *cascade;	/* kept from layout to layout while the media and the style sheets stay */
+	double cascadeWidth, cascadeHeight;
+	int stylesStale;	/* a style sheet (or what is not a picture) came, or a new page: the cascade made again */
 	SXLayout *layout;
 	SXLinks *links;
 	double laidWidth;	/* the width shown the layout was made for, logical pixels */
@@ -107,16 +120,30 @@ static void dropLayout(WebView *wv)
 {
 	SXFreeLinks(wv->links);
 	SXFreeLayout(wv->layout);
-	SXFreeCascade(wv->cascade);
 	wv->links = NULL;
 	wv->layout = NULL;
-	wv->cascade = NULL;
 	wv->pressedLink = NULL;
+}
+
+static void dropCascade(WebView *wv)
+{
+	SXFreeCascade(wv->cascade);
+	wv->cascade = NULL;
+}
+
+/* milliseconds of a clock that only goes forward */
+static long monotonicMs(void)
+{
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return (long)t.tv_sec * MS_PER_SECOND + t.tv_nsec / NS_PER_MS;
 }
 
 /* the page laid out at the width shown, in CSS pixels at the zoom, the canvas sized to it */
 static void relayout(WebView *wv)
 {
+	long started = monotonicMs();
 	WMRect visible = WMGetScrollViewVisibleRect(wv->scroll);
 	const SXPlatform *platform = &wv->platform;
 	double width = WMAX(1, (double)visible.size.width / wv->zoom);
@@ -132,9 +159,18 @@ static void relayout(WebView *wv)
 							.color = SCREEN_COLOR_BITS }, .platform = platform };
 		SXLayoutOptions layout = { width, height, wv->base, platform };
 
-		wv->cascade = SXNewCascade(&options);
-		SXCascadeAddHTMLStyle(wv->cascade, wv->document);
-		SXCascadeAddDocumentStyle(wv->cascade, wv->document, wv->base);
+		/* the style sheets read and the rules indexed once, while nothing they depend on changes */
+		if (wv->cascade == NULL || wv->stylesStale || width != wv->cascadeWidth || height != wv->cascadeHeight) {
+			dropCascade(wv);
+			wv->cascade = SXNewCascade(&options);
+			SXCascadeAddHTMLStyle(wv->cascade, wv->document);
+			wv->readingSheets = 1;
+			SXCascadeAddDocumentStyle(wv->cascade, wv->document, wv->base);
+			wv->readingSheets = 0;
+			wv->cascadeWidth = width;
+			wv->cascadeHeight = height;
+			wv->stylesStale = 0;
+		}
 		wv->layout = SXLayoutDocument(wv->cascade, wv->document, &layout);
 	}
 	if (wv->layout) {
@@ -149,6 +185,7 @@ static void relayout(WebView *wv)
 	wv->contentHeight = WMAX((int)visible.size.height, (int)ceil(h * wv->zoom));
 	WMResizeView(wv->canvas, (unsigned)wv->contentWidth, (unsigned)wv->contentHeight);
 	WMRedisplayView(wv->canvas);
+	wv->relayoutMs = (int)(monotonicMs() - started);
 }
 
 /* ------------------------------------------------------------------ */
@@ -228,7 +265,7 @@ static void relayoutNow(void *data)
 static void relayoutSoon(WebView *wv)
 {
 	if (wv->relayoutTimer == NULL)
-		wv->relayoutTimer = WMAddTimerHandler(RELAYOUT_DELAY, relayoutNow, wv);
+		wv->relayoutTimer = WMAddTimerHandler(WMAX(RELAYOUT_DELAY, wv->relayoutMs), relayoutNow, wv);
 }
 
 /* a picture's pixels, decoded on the thread that fetched it */
@@ -282,6 +319,8 @@ static void resourceCame(const char *url, unsigned char *bytes, size_t size, Fet
 				r->scalable = 0;
 				free(picture);
 			}
+			if (r->sheet && bytes)
+				wv->stylesStale = 1;	/* a style sheet: the cascade reads it */
 			relayoutSoon(wv);
 			return;
 		}
@@ -304,6 +343,7 @@ static unsigned char *viewLoad(void *data, const char *url, size_t *size)
 		r = &wv->resources[i];
 		if (strcmp(r->url, url) != 0)
 			continue;
+		r->sheet |= wv->readingSheets;
 		if (r->bytes == NULL || (copy = malloc(r->size + 1)) == NULL)
 			return NULL;	/* coming, or failed */
 		memcpy(copy, r->bytes, r->size);
@@ -314,6 +354,7 @@ static unsigned char *viewLoad(void *data, const char *url, size_t *size)
 	r = &wv->resources[wv->resourceCount++];
 	memset(r, 0, sizeof(*r));
 	r->url = wstrdup(url);
+	r->sheet = wv->readingSheets;
 	/* what is not a picture of pixels (a style sheet, an SVG) the work leaves as it is */
 	r->load = LoadInBackground(url, &decodePicture, resourceCame, wv);
 	return NULL;
@@ -397,6 +438,7 @@ static void scrollTo(WebView *wv, int x, int y)
 static void showDocument(WebView *wv, SXNode *document, const char *url)
 {
 	dropLayout(wv);
+	dropCascade(wv);	/* it reads the page that goes */
 	dropResources(wv);
 	SXFreeNode(wv->document);
 	wfree(wv->url);
@@ -761,6 +803,7 @@ static void handleEvents(WMEvent *event, void *data)
 			WMDeleteTimerHandler(wv->relayoutTimer);
 		dropResources(wv);
 		dropLayout(wv);
+		dropCascade(wv);
 		SXFreeNode(wv->document);
 		wfree(wv->url);
 		free(wv->base);

@@ -18,8 +18,11 @@
 #include "csslayoutP.h"
 #include "urlP.h"
 
+#include "domP.h"
 #include "webbaseP.h"
+
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
@@ -140,6 +143,229 @@ W_CSSImage *W_CSSLayoutImage(W_CSSLayout *l, const char *url)
 	keep(l, image);
 	addToTable(l, image);
 	return image->ok ? image : NULL;
+}
+
+/* ---- the source of an <img>: srcset, sizes, <picture> (HTML, 4.8.4.3) ---- */
+
+static int isSpace(int c)
+{
+	return c == ' ' || c == '\t' || c == '\n' || c == '\f' || c == '\r';
+}
+
+/* a length of sizes (a <length>: px, em, rem, vw, vh, vmin, vmax) in px; 0 when it is not one this reads */
+static int sizeLength(const char *text, size_t n, const W_CSSMediaEnvironment *media, double *px)
+{
+	static const struct {
+		const char *unit;
+		int kind;	/* 0 px, 1 em, 2 vw, 3 vh, 4 vmin, 5 vmax */
+	} units[] = { { "px", 0 }, { "rem", 1 }, { "em", 1 }, { "vw", 2 }, { "vh", 3 }, { "vmin", 4 }, { "vmax", 5 } };
+	char buffer[64], *end;
+	double v, font = media->fontSize > 0 ? media->fontSize : 16;
+
+	if (n == 0 || n >= sizeof(buffer))
+		return 0;
+	memcpy(buffer, text, n);
+	buffer[n] = 0;
+	v = strtod(buffer, &end);
+	if (end == buffer || v < 0)
+		return 0;
+	if (*end == 0)
+		return v == 0 ? (*px = 0, 1) : 0;	/* a unitless length is only 0 */
+	for (size_t i = 0; i < sizeof(units) / sizeof(units[0]); i++) {
+		if (strcasecmp(end, units[i].unit) != 0)
+			continue;
+		switch (units[i].kind) {
+		case 0: *px = v; break;
+		case 1: *px = v * font; break;
+		case 2: *px = v * media->width / 100; break;
+		case 3: *px = v * media->height / 100; break;
+		case 4: *px = v * fmin(media->width, media->height) / 100; break;
+		default: *px = v * fmax(media->width, media->height) / 100; break;
+		}
+		return 1;
+	}
+	return 0;
+}
+
+/* the width sizes gives an image (4.8.4.3.12): the length of its first entry whose condition matches, else 100vw */
+static double sourceSize(const char *sizes, const W_CSSMediaEnvironment *media)
+{
+	const char *s = sizes;
+
+	while (s && *s) {
+		const char *end = s, *last;
+		int depth = 0;
+		double px;
+
+		/* one entry: to the comma outside parentheses */
+		while (*end && !(*end == ',' && depth == 0)) {
+			depth += *end == '(' ? 1 : *end == ')' && depth > 0 ? -1 : 0;
+			end++;
+		}
+		/* its length: the last token, a condition before it */
+		last = end;
+		while (last > s && isSpace(last[-1]))
+			last--;
+		{
+			const char *start = last;
+
+			while (start > s && !isSpace(start[-1]) && start[-1] != ')')
+				start--;
+			if (sizeLength(start, (size_t)(last - start), media, &px)) {
+				const char *c = s;
+				char *condition;
+				int matches;
+
+				while (c < start && isSpace(*c))
+					c++;
+				condition = SX_Strndup(c, (size_t)(start - c));
+				matches = condition[0] == 0 || W_CSSMediaTextMatches(condition, media);
+				SX_Free(condition);
+				if (matches)
+					return px;
+			}
+		}
+		s = *end ? end + 1 : end;
+	}
+	return media->width;
+}
+
+/*
+ * The candidate of a srcset (4.8.4.3.11) nearest the density wanted
+ * (the smallest at or above it, else the largest), a new string; NULL
+ * when it has none. A width descriptor's density is its width over the
+ * source size (sizes), a candidate without descriptors 1x. src (may be
+ * NULL), the img's, is one of 1x when no candidate is 1x or has a width
+ * descriptor (4.8.4.3.6, update the source set).
+ */
+static void consider(const char *url, size_t length, double density, double want, double *bestAbove,
+		     double *bestBelow, char **above, char **below)
+{
+	if (density >= want && density < *bestAbove) {
+		*bestAbove = density;
+		SX_Free(*above);
+		*above = SX_Strndup(url, length);
+	} else if (density < want && density > *bestBelow) {
+		*bestBelow = density;
+		SX_Free(*below);
+		*below = SX_Strndup(url, length);
+	}
+}
+
+static char *pickCandidate(const char *srcset, const char *sizes, const char *src, const W_CSSMediaEnvironment *media,
+			   double *density)
+{
+	const char *s = srcset;
+	double want = media->resolution > 0 ? media->resolution : 1, size = -1;
+	double bestAbove = HUGE_VAL, bestBelow = -1;
+	char *above = NULL, *below = NULL;
+	int widthOr1x = 0;
+
+	while (s && *s) {
+		const char *url, *urlEnd, *d;
+		double candidate = 1;
+		int depth = 0;
+
+		while (isSpace(*s) || *s == ',')
+			s++;
+		if (*s == 0)
+			break;
+		url = s;
+		while (*s && !isSpace(*s))
+			s++;
+		urlEnd = s;
+		/* a URL that ends in commas has no descriptors */
+		if (urlEnd[-1] == ',') {
+			while (urlEnd > url && urlEnd[-1] == ',')
+				urlEnd--;
+		} else {
+			/* its descriptors: to the comma outside parentheses */
+			for (d = s; *s && !(*s == ',' && depth == 0); s++)
+				depth += *s == '(' ? 1 : *s == ')' && depth > 0 ? -1 : 0;
+			while (d < s) {
+				char *end;
+				double v;
+
+				while (d < s && isSpace(*d))
+					d++;
+				v = strtod(d, &end);
+				if (end > d && end < s && (*end == 'w' || *end == 'x')) {
+					if (*end == 'w') {
+						if (size < 0)
+							size = sizes ? sourceSize(sizes, media) : media->width;
+						candidate = size > 0 ? v / size : 1;
+						widthOr1x = 1;
+					} else
+						candidate = v;
+				}
+				while (d < s && !isSpace(*d))
+					d++;
+			}
+		}
+		if (urlEnd == url)
+			continue;
+		widthOr1x |= candidate == 1;
+		consider(url, (size_t)(urlEnd - url), candidate, want, &bestAbove, &bestBelow, &above, &below);
+	}
+	if (src && *src && !widthOr1x)
+		consider(src, strlen(src), 1, want, &bestAbove, &bestBelow, &above, &below);
+	if (above) {
+		SX_Free(below);
+		*density = bestAbove;
+		return above;
+	}
+	*density = below ? bestBelow : 1;
+	return below;
+}
+
+/* whether the platform decodes pictures of a MIME type (none named: any) */
+static int typeDecoded(const W_CSSLayout *l, const char *type)
+{
+	const SXPlatform *p = l->options.platform;
+
+	if (type == NULL || p == NULL || p->decodesImageType == NULL)
+		return 1;
+	while (isSpace(*type))
+		type++;
+	return *type == 0 || p->decodesImageType(p->data, type);
+}
+
+char *W_CSSImageSource(const W_CSSLayout *l, const W_DomNode *img, double *density)
+{
+	const W_CSSMediaEnvironment *media = W_CSSCascadeMedia(l->cascade);
+	const W_DomNode *picture = img->parent;
+	const char *src;
+
+	*density = 1;
+	/* in a picture: the first source before it that matches, is decoded and has a srcset */
+	if (picture && picture->type == W_DomElement && W_DomIsHTML(picture, "picture")) {
+		for (const W_DomNode *n = picture->first; n && n != img; n = n->next) {
+			const char *srcset, *mediaText;
+			char *chosen;
+
+			if (!W_DomIsHTML(n, "source") || (srcset = W_DomAttributeValue(n, "srcset")) == NULL)
+				continue;
+			mediaText = W_DomAttributeValue(n, "media");
+			if (mediaText && !W_CSSMediaTextMatches(mediaText, media))
+				continue;
+			if (!typeDecoded(l, W_DomAttributeValue(n, "type")))
+				continue;
+			chosen = pickCandidate(srcset, W_DomAttributeValue(n, "sizes"), NULL, media, density);
+			if (chosen)
+				return chosen;
+		}
+	}
+	/* its own srcset, src among it */
+	src = W_DomAttributeValue(img, "src");
+	if (W_DomAttributeValue(img, "srcset")) {
+		char *chosen = pickCandidate(W_DomAttributeValue(img, "srcset"), W_DomAttributeValue(img, "sizes"), src,
+					     media, density);
+
+		if (chosen)
+			return chosen;
+	}
+	*density = 1;
+	return src ? SX_Strdup(src) : NULL;
 }
 
 /* ---- an inline <svg>, written back ---- */

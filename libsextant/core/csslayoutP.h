@@ -209,6 +209,9 @@ struct W_CSSBox {
 	double shift;			/* a cell's content moved down by its vertical-align (17.5.4) */
 	/* a replaced element (CSS 2.1, 10.3.2): the image it shows, its content box; NULL none */
 	W_CSSImage *replaced;
+	double density;			/* ... its image pixels a CSS px (a srcset candidate's, HTML 4.8.4.3); 0: 1 */
+	/* a flex container (Flexbox 1): its in-flow children are flex items, laid out by cssflex.c */
+	int flex;
 };
 
 /* the parts of a table (CSS 2.1, 17.2; Display 3, 2.4) */
@@ -336,6 +339,7 @@ struct SXLayout {
 	char *base;			/* the document's base URL: options.base, its <base href> applied */
 	const W_DomNode *replacedNode;	/* the element last asked what image it shows, and that image */
 	W_CSSImage *replacedImage;
+	double replacedDensity;		/* ... its density */
 	double width, height;
 };
 
@@ -343,6 +347,9 @@ struct SXLayout {
 
 /* the image a URL points to, loaded the first time it is asked for; NULL when there is none this layout draws */
 W_CSSImage *W_CSSLayoutImage(W_CSSLayout *layout, const char *url);
+/* the URL an img element shows (HTML, 4.8.4.3): a source of its picture, a candidate of its srcset (by sizes and
+ * the resolution), or its src; a new string (SX_Free), NULL none. *density: its image pixels a CSS px */
+char *W_CSSImageSource(const W_CSSLayout *layout, const W_DomNode *img, double *density);
 /* an <svg> element of an HTML document (outermost) as an image; NULL when it is not one */
 W_CSSImage *W_CSSInlineSVG(W_CSSLayout *layout, const W_DomNode *svg);
 /* its natural width, height (below 0: none) and ratio (width / height, 0: none) (Images 3, 5.1) */
@@ -389,6 +396,8 @@ void W_CSSFreeGenerated(W_CSSLayout *layout);
 void W_CSSLayoutAtomic(W_CSSLayout *layout, W_CSSBox *box, double available, double containingWidth);
 /* the widths an atomic inline's content takes: unbreakable (min) and on one line (max) */
 void W_CSSIntrinsicWidths(W_CSSLayout *layout, W_CSSBox *box, double *min, double *max);
+/* ... its content's alone, a width of its own left out (the automatic minimum of a flex item) */
+void W_CSSContentIntrinsicWidths(W_CSSLayout *layout, W_CSSBox *box, double *min, double *max);
 void W_CSSInlineIntrinsicWidths(W_CSSLayout *layout, W_CSSBox *container, double *min, double *max);
 /* where in a laid out inline formatting context the character at index is: x and the top of its line (blockLevel:
  * the bottom, where a block after the line would be), in the container's content box */
@@ -452,6 +461,9 @@ typedef enum {
 	W_CSSP_BackgroundOrigin, W_CSSP_BackgroundAttachment,
 	W_CSSP_BreakBefore, W_CSSP_BreakAfter, W_CSSP_BreakInside, W_CSSP_Orphans, W_CSSP_Widows, W_CSSP_Page,
 	W_CSSP_ColorScheme,
+	W_CSSP_FlexDirection, W_CSSP_FlexWrap, W_CSSP_FlexGrow, W_CSSP_FlexShrink, W_CSSP_FlexBasis,
+	W_CSSP_JustifyContent, W_CSSP_AlignItems, W_CSSP_AlignSelf, W_CSSP_AlignContent, W_CSSP_RowGap,
+	W_CSSP_ColumnGap, W_CSSP_Order,
 	W_CSSP_Count
 } W_CSSLayoutProperty;
 
@@ -470,5 +482,27 @@ int W_CSSLayoutColor(const W_CSSLayout *layout, const W_CSSStyle *style, W_CSSLa
 /* a color value of the style's (a gradient's stop) in sRGB; 0 when it cannot be drawn */
 int W_CSSLayoutValueColor(const W_CSSLayout *layout, const W_CSSStyle *style, const W_CSSValueList *values,
 			  double rgba[4]);
+
+/* ---- Sizes, for the flex layout (csslayout.c) ---- */
+
+/* a width or height property (or min-, max-) of a box as a content size, box-sizing taken out; *isAuto when it is auto
+ * (or a keyword), *hasValue when it is a size (both may be NULL) */
+double W_CSSBoxSize(const W_CSSBox *box, W_CSSLayoutProperty property, double basis, int horizontal, int *isAuto,
+		    int *hasValue);
+/* whether a size property is a percentage (or holds one): of a basis that is not known, it is auto */
+int W_CSSSizeDependsOnBasis(const W_CSSBox *box, W_CSSLayoutProperty property);
+/* a box laid out at a content width, and a content height (below 0: its own, from its content), its edges known; its
+ * children's percentages of cbHeight (below 0: not known). The height its content takes */
+double W_CSSLayoutSizedBox(W_CSSLayout *layout, W_CSSBox *box, double width, double height, double cbHeight);
+/* the height a box's own height property gives its children as a basis for percentages; -1 when it is auto */
+double W_CSSDefiniteHeight(const W_CSSBox *box, double cbHeight);
+
+/* ---- Flex layout (cssflex.c; Flexbox 1) ---- */
+
+/* a flex container's items laid out in its content box, its width known, its height ownHeight when that is not
+ * below 0 (its height property's): the height its content takes */
+double W_CSSLayoutFlex(W_CSSLayout *layout, W_CSSBox *box, double ownHeight);
+/* the widths a flex container's content takes: its min-content and its max-content (no edges of its own) */
+void W_CSSFlexIntrinsicWidths(W_CSSLayout *layout, W_CSSBox *box, double *min, double *max);
 
 #endif

@@ -10,6 +10,7 @@
 #   make check-layers    the engine builds on the C library alone
 #   make tools           build the maintainer tools (the generators of the tables)
 #   make linebreakdata UCD=.../ucd                      regenerate core/linebreakdata.c (LineBreak, EastAsianWidth, emoji, categories)
+#   make casemapdata UCD=.../ucd                       regenerate core/casemapdata.c (UnicodeData, SpecialCasing)
 #   make encodingdata ENCODINGS_DIR=...                regenerate core/encodingdata.c (encodings.json, index-*.txt)
 #   make htmlentities ENTITIES_JSON=.../entities.json  regenerate core/htmlentities.c (the HTML Standard's)
 #   make htmlstyle RENDERING_HTML=.../rendering.html   regenerate core/htmlstyle.c (the HTML Standard's section 15)
@@ -53,8 +54,8 @@ CORE_OBJS = core/encoding.o core/encodingdata.o core/url.o core/htmltokenizer.o 
 	core/htmlparser.o core/htmlstyle.o core/htmlhints.o core/xmlparser.o core/xmlserializer.o core/dom.o \
 	core/csssyntax.o core/cssselector.o core/csscolor.o core/cssdefinitions.o core/cssgrammar.o \
 	core/cssmedia.o core/csscompute.o core/csscascade.o core/csscounter.o core/csscounterdata.o \
-	core/linebreak.o core/linebreakdata.o core/cssfont.o core/csslayout.o core/cssgenerated.o \
-	core/cssinline.o core/csspaint.o core/csstable.o core/cssimage.o core/cssgradient.o core/csspage.o
+	core/linebreak.o core/linebreakdata.o core/casemap.o core/casemapdata.o core/cssfont.o core/csslayout.o core/cssgenerated.o \
+	core/cssinline.o core/csspaint.o core/csstable.o core/cssflex.o core/cssimage.o core/cssgradient.o core/csspage.o
 # the public API (include/Sextant) on the core
 API_OBJS = api/sextant.o api/sxdom.o api/sxstyle.o api/sxlayout.o
 OBJS = $(BASE_OBJS) $(GRAPHICS_OBJS) $(CORE_OBJS) $(API_OBJS)
@@ -65,7 +66,7 @@ PUBLIC_HEADERS = include/Sextant/Sextant.h include/Sextant/SXDOM.h include/Sexta
 HEADERS = $(PUBLIC_HEADERS) base/webbaseP.h graphics/rasterizerP.h core/encodingP.h core/htmlP.h core/domP.h \
 	core/xmlparserP.h core/xmlserializerP.h core/cssP.h core/cssselectorP.h core/csscolorP.h core/cssdefinitionsP.h \
 	core/cssgrammarP.h core/cssmediaP.h core/csscomputeP.h core/csscascadeP.h core/htmlstyleP.h \
-	core/csscounterP.h core/linebreakP.h core/csslayoutP.h core/cssfontP.h core/urlP.h
+	core/csscounterP.h core/linebreakP.h core/casemapP.h core/csslayoutP.h core/cssfontP.h core/urlP.h
 
 TESTS = tests/test_api tests/test_raster tests/test_webbase tests/test_encoding tests/test_url tests/test_htmltokenizer \
 	tests/test_htmlparser tests/test_xmlparser tests/test_csssyntax tests/test_cssselector \
@@ -78,7 +79,7 @@ TEST_OBJS = tests/test_api.o tests/test_raster.o tests/test_webbase.o tests/test
 TEST_HEADERS = tests/test.h tests/json.h tests/jsreader.h tests/testplatform.h
 
 TOOLS = tools/genlinebreak tools/genencodings tools/genentities tools/gencssdefinitions \
-	tools/genuastyle tools/gencounterstyles
+	tools/genuastyle tools/gencounterstyles tools/gencasemap
 
 all: libsextant.a libsextant.so
 
@@ -176,6 +177,8 @@ tools: $(TOOLS)
 
 tools/genlinebreak: tools/genlinebreak.c
 	$(CC) $(CFLAGS) -o $@ tools/genlinebreak.c
+tools/gencasemap: tools/gencasemap.c
+	$(CC) $(CFLAGS) -o $@ tools/gencasemap.c
 tools/gencounterstyles: tools/gencounterstyles.c
 	$(CC) $(CFLAGS) -o $@ tools/gencounterstyles.c
 tools/genencodings: tools/genencodings.c core/encodingP.h
@@ -189,6 +192,9 @@ tools/genuastyle: tools/genuastyle.c
 
 linebreakdata: tools/genlinebreak
 	tools/genlinebreak $(UCD) > core/linebreakdata.c.new && mv core/linebreakdata.c.new core/linebreakdata.c
+
+casemapdata: tools/gencasemap
+	tools/gencasemap $(UCD) > core/casemapdata.c.new && mv core/casemapdata.c.new core/casemapdata.c
 
 encodingdata: tools/genencodings
 	tools/genencodings $(ENCODINGS_DIR) > core/encodingdata.c.new && mv core/encodingdata.c.new core/encodingdata.c
@@ -238,5 +244,5 @@ clean:
 	rm -f libsextant.a libsextant.so libsextant.so.$(SOVERSION) libsextant.so.$(VERSION) $(OBJS) \
 		$(TESTS) $(TEST_OBJS) $(TOOLS)
 
-.PHONY: all test check check-layers check-version tools linebreakdata encodingdata htmlentities htmlstyle counterstyles \
+.PHONY: all test check check-layers check-version tools linebreakdata casemapdata encodingdata htmlentities htmlstyle counterstyles \
 	cssdefinitions check-exports install install-so uninstall clean
