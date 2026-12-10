@@ -3,9 +3,9 @@
  *
  * HTML and XML read into a tree (SXDOM.h), styled by CSS (SXStyle.h),
  * laid out, cut into pages and painted (SXLayout.h) through a graphics
- * context (SXGraphics.h), its text and links kept by the devices of
- * SXText.h, on what the embedder's platform gives
- * (SXPlatform.h). The engine needs only the C library: whoever embeds
+ * context (SXGraphics.h), drawn into pixels by the raster device
+ * (SXRaster.h), its text and links kept by the devices of SXText.h, on
+ * what the embedder's platform gives (SXPlatform.h). The engine needs only the C library: whoever embeds
  * it gives fonts, files, pictures and colors through the platform, and
  * draws what the devices are told.
  *
@@ -18,6 +18,7 @@
 #include <Sextant/SXGraphics.h>
 #include <Sextant/SXLayout.h>
 #include <Sextant/SXPlatform.h>
+#include <Sextant/SXRaster.h>
 #include <Sextant/SXStyle.h>
 #include <Sextant/SXText.h>
 #include <Sextant/SXUnicode.h>

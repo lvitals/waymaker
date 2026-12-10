@@ -3,12 +3,13 @@
  *
  * The engine (encodings, URLs, HTML, XML, the DOM, CSS, layout, painting)
  * never builds on what depends on where it runs: the fonts installed (as
- * SXFont, SXGraphics.h), the files and the network, the sizes of
- * pictures, the colors of the desktop, the Unicode data it does not carry
- * (bidi classes). Whoever embeds it fills in an SXPlatform, a table of
+ * SXFont, SXGraphics.h), the files and the network, the pictures (their
+ * sizes, their pixels), the colors of the desktop, the Unicode data it
+ * does not carry (bidi classes). Whoever embeds it fills in an SXPlatform, a table of
  * operations, as WebKit's ports fill in its platform layer, and hands it
- * to the engine: libwings gives one (its fonts, local files, its palette,
- * its bidi classes, its compression), a test gives its own.
+ * to the engine: the program that embeds it gives one (its fonts, local
+ * files, its colors, its bidi classes, its compression, its picture
+ * codecs), a test gives its own.
  *
  * Every operation may be NULL: the engine then goes without (no installed
  * font, no resource but data: URLs, no system color). What an operation
@@ -140,16 +141,26 @@ typedef struct SXPlatform {
 	unsigned char *(*turnImage)(void *data, const unsigned char *bytes, size_t size, int quarterTurns,
 				    size_t *outSize);
 	/*
-	 * A picture drawn by the engine, encoded: the platform makes a device
-	 * of width x height points at pixelsPerPoint pixels a point (white
-	 * paper below; its pageToDevice takes points to its pixels), draw
-	 * (context, device) draws on it, and the pixels are encoded in a
-	 * format the platform writes (told by imageFormat), malloc'ed,
-	 * *outSize bytes. NULL when draw returns 0 or memory runs out. A
-	 * book of pictures written from a document of another format.
+	 * Pixels (RGBA, 8 bits a channel, alpha not premultiplied, rows top
+	 * down) encoded in a format the platform writes (told by
+	 * imageFormat), malloc'ed, *outSize bytes. NULL when memory runs out.
+	 * A book of pictures written from a document of another format.
 	 */
-	unsigned char *(*drawPicture)(void *data, double width, double height, double pixelsPerPoint,
-				      int (*draw)(void *context, SXDevice *device), void *context, size_t *outSize);
+	unsigned char *(*encodeImage)(void *data, const unsigned char *rgba, int width, int height, size_t *outSize);
+
+	/* ---- Drawing pictures (the raster device, SXRaster.h; NULL: no image is drawn into pixels) ---- */
+
+	/*
+	 * The pixels of a picture (RGBA as encodeImage's), malloc'ed (the
+	 * engine frees them), *outWidth x *outHeight of them. A picture made
+	 * of pixels gives its own, none when it has more than maxPixels (a
+	 * few bytes may ask for gigabytes); a vector one (SVG) is drawn at
+	 * width x height and sets *scalable, and is asked for again when it
+	 * is drawn at another size. NULL when the bytes are no picture the
+	 * platform decodes or memory runs out.
+	 */
+	unsigned char *(*decodeImage)(void *data, const unsigned char *bytes, size_t size, int width, int height,
+				      double maxPixels, int *outWidth, int *outHeight, int *scalable);
 	void *data;
 } SXPlatform;
 

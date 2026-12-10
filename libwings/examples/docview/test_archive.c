@@ -7,7 +7,7 @@
 
 #include <Quill/QLArchive.h>
 #include <WINGs/WCompress.h>
-#include <WINGs/WEngines.h>
+#include "platform.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -225,7 +225,7 @@ static void checkArchive(QLArchiveFormat format, const char *fileName)
 	const char *longName = "a/very/long/path/that/does/not/fit/in/one/hundred/bytes/of/the/name/field/"
 			       "so/it/needs/the/prefix/or/pax/entrée.txt";
 	QLArchiveStatus status;
-	QLArchiveWriter *w = QLCreateArchiveWriter(path, format, WMSextantPlatform(), &status);
+	QLArchiveWriter *w = QLCreateArchiveWriter(path, format, WingsPlatform(NULL), &status);
 	QLArchive *a;
 	const QLArchiveEntry *e;
 	int i;
@@ -241,7 +241,7 @@ static void checkArchive(QLArchiveFormat format, const char *fileName)
 	CHECK_INT(QLAddArchiveFile(w, "empty", "", 0, QLArchiveCompress, 1000000000), QLArchiveOK);
 	CHECK_INT(QLFinishArchiveWriter(w), QLArchiveOK);
 
-	a = QLOpenArchive(path, WMSextantPlatform(), &status);
+	a = QLOpenArchive(path, WingsPlatform(NULL), &status);
 	CHECK_INT(status, QLArchiveOK);
 	CHECK(a != NULL);
 	if (a == NULL)
@@ -352,7 +352,7 @@ static void checkEntry(QLArchive *a, const char *name, size_t size, uint32_t crc
 static void test7z(void)
 {
 	QLArchiveStatus status;
-	QLArchive *a = QLOpenArchiveData(sevenZipSolid, sizeof(sevenZipSolid), WMSextantPlatform(), &status);
+	QLArchive *a = QLOpenArchiveData(sevenZipSolid, sizeof(sevenZipSolid), WingsPlatform(NULL), &status);
 	const QLArchiveEntry *e;
 	unsigned char *prefix;
 	size_t size;
@@ -375,7 +375,7 @@ static void test7z(void)
 	free(prefix);
 	QLCloseArchive(a);
 
-	a = QLOpenArchiveData(sevenZipBcj, sizeof(sevenZipBcj), WMSextantPlatform(), &status);
+	a = QLOpenArchiveData(sevenZipBcj, sizeof(sevenZipBcj), WingsPlatform(NULL), &status);
 	CHECK_INT(status, QLArchiveOK);
 	if (a) {
 		checkEntry(a, "call.bin", 192, 0x8991c7fau);
@@ -388,7 +388,7 @@ static void testDamaged(void)
 	char *path = pathIn("damaged.zip");
 	unsigned char *text = textBytes(20000), *file;
 	QLArchiveStatus status;
-	QLArchiveWriter *w = QLCreateArchiveWriter(path, QLArchiveZip, WMSextantPlatform(), &status);
+	QLArchiveWriter *w = QLCreateArchiveWriter(path, QLArchiveZip, WingsPlatform(NULL), &status);
 	QLArchive *a;
 	FILE *f;
 	long size;
@@ -406,7 +406,7 @@ static void testDamaged(void)
 
 	/* a changed byte inside the compressed data: the checksum (or the stream) tells */
 	file[40] ^= 0x55;
-	a = QLOpenArchiveData(file, (size_t)size, WMSextantPlatform(), &status);
+	a = QLOpenArchiveData(file, (size_t)size, WingsPlatform(NULL), &status);
 	CHECK(a != NULL);
 	if (a) {
 		CHECK(QLReadArchiveEntry(a, 0, &got, &status) == NULL);
@@ -414,10 +414,10 @@ static void testDamaged(void)
 		QLCloseArchive(a);
 	}
 	/* not an archive */
-	CHECK(QLOpenArchiveData("hello", 5, WMSextantPlatform(), &status) == NULL);
+	CHECK(QLOpenArchiveData("hello", 5, WingsPlatform(NULL), &status) == NULL);
 	CHECK_INT(status, QLArchiveErrorFormat);
 	/* a central directory cut off */
-	CHECK(QLOpenArchiveData(file, (size_t)size - 30, WMSextantPlatform(), &status) == NULL);
+	CHECK(QLOpenArchiveData(file, (size_t)size - 30, WingsPlatform(NULL), &status) == NULL);
 
 	free(file);
 	free(text);
@@ -429,7 +429,7 @@ static void testCancel(void)
 {
 	char *path = pathIn("cancelled.zip");
 	QLArchiveStatus status;
-	QLArchiveWriter *w = QLCreateArchiveWriter(path, QLArchiveZip, WMSextantPlatform(), &status);
+	QLArchiveWriter *w = QLCreateArchiveWriter(path, QLArchiveZip, WingsPlatform(NULL), &status);
 
 	QLAddArchiveFile(w, "a", "a", 1, QLArchiveStore, 0);
 	QLCancelArchiveWriter(w);
@@ -442,7 +442,7 @@ static void testCancel(void)
 /* what the archives do without a platform, or with one that lacks an operation */
 static void testPlatform(void)
 {
-	const SXPlatform *wings = WMSextantPlatform();
+	const SXPlatform *wings = WingsPlatform(NULL);
 	SXPlatform checksumsOnly = { .crc32 = wings->crc32, .data = wings->data };
 	char *tar = pathIn("bare.tar"), *zip = pathIn("bare.zip");
 	unsigned char *text = textBytes(5000), *bytes;

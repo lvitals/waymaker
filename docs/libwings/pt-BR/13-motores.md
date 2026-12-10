@@ -1,188 +1,127 @@
-# 13. Os motores na libwings
+# 13. Programas com os motores
 
-A Waymaker tem dois motores próprios, cada um uma biblioteca à parte que
-não conhece a libwings:
+A Waymaker tem dois motores próprios, cada um uma biblioteca à parte:
 
 - **Sextant**, o motor web (`libsextant/`): HTML e XML, o DOM, CSS,
-  layout e um contexto gráfico para pintar. O guia dele:
+  layout, um contexto gráfico para pintar e um dispositivo raster que
+  gera pixels (`Sextant/SXRaster.h`). O guia dele:
   [`docs/libsextant/pt-BR`](../../libsextant/pt-BR/01-sextant.md).
-- **Quill**, o motor de documentos (`libquill/`): documentos e livros
-  (CBZ, CBT e CB7 hoje), arquivos compactados (ZIP, tar, 7z) e LZMA,
-  sobre o Sextant. O guia dele:
+- **Quill**, o motor de documentos (`libquill/`): documentos e livros,
+  arquivos compactados (ZIP, tar, 7z) e LZMA, sobre o Sextant; páginas
+  desenhadas em pixels (`QLRenderDocumentPage`) e as miniaturas de
+  arquivos (`Quill/QLThumbnail.h`). O guia dele:
   [`docs/libquill/pt-BR`](../../libquill/pt-BR/01-quill.md).
 
-A libwings os liga ao mundo dela em `libwings/src/engines/`, dentro da
-`libwings.so`, e só pelas APIs públicas deles: o que os motores pedem ao
-sistema é respondido com as fontes, os arquivos, as cores, a compressão
-e as imagens da libwings; as páginas deles viram pixels pelo
-rasterizador da libwings; e dois widgets os mostram. Um programa da
-libwings linka só `-lwings`: a `libwings.so` traz consigo a
-`libquill.so` e a `libsextant.so` (instaladas ao lado dela; o
-`libwings.pc` as cita em `Requires.private`).
+A libwings é só o toolkit: não os linka, não inclui nenhum cabeçalho
+deles, e eles não incluem nenhum dela. Cada biblioteca tem a sua API e
+uma responsabilidade. Um **programa** que mostra documentos ou páginas
+web os linka ao lado da libwings e compõe as três:
 
 ```
-programa ── WEngines.h, WDocumentView.h, WWebView.h ──┐
-                                                        ▼
-                          libwings.so: src/engines/ ── Quill.h ──► libquill.so
-                                │                   └─ Sextant/ ─► libsextant.so
-                                ▼
-                     o resto da libwings (fontes, wraster, WPath.h, WCompress.h...)
+programa ──► libwings.so    (widgets, fontes, wraster, WCompress.h, WBidi.h...)
+         ├─► libquill.so  ──► libsextant.so ──► libc
+         └─► libsextant.so
 ```
 
-## 13.1 A plataforma: `WEngines.h`
+```sh
+cc -std=c99 programa.c -lwings -lquill -lsextant
+```
+
+## 13.1 A plataforma
+
+O que os motores precisam do sistema eles pedem a um `SXPlatform`, uma
+tabela de operações que o programa lhes dá (`Sextant/SXPlatform.h`):
+fontes, arquivos, cores do sistema, classes bidi, compressão, os
+formatos, tamanhos e pixels das imagens (`decodeImage`, `encodeImage`,
+`turnImage`). Um programa da libwings a preenche com a API pública da
+libwings:
+
+| operação | libwings |
+|---|---|
+| fontes | `W_FindSystemFont`, `W_FallbackFont`, `W_SystemFamilyForGeneric` (`WINGs/WSystemFonts.h`), arquivos de fonte (`WINGs/WFontFile.h`) |
+| cores do sistema | `WMTextColor`, `WMBaseColor`, `WMSelectedColor`, `WMAccentColor`... da tela |
+| classes bidi | `WINGs/WBidi.h` |
+| inflate, deflate, CRC-32 | `WINGs/WCompress.h` |
+| imagens | wraster: `RGetImageDataFormat`, `RDecodeImageData`, `RRenderSVG`, `RSavePNGToMemory`, `RRotateImage` |
+
+`libwings/examples/docview/platform.c` é uma completa;
+`libwings/examples/wmbrowser/platform.c`, a parte de que a web precisa.
+
+## 13.2 Pixels
+
+O dispositivo raster do Sextant desenha em pixels RGBA (8 bits por
+canal, não pré-multiplicados, papel branco antes):
 
 ```c
-#include <WINGs/WEngines.h>
+unsigned char *rgba = malloc((size_t)largura * altura * 4);
+SXDevice *device = SXNewRasterDevice(rgba, largura, altura, pixelsPorPonto, platform);
 
-const SXPlatform *platform = WMSextantPlatform();     /* uma pela vida do programa */
-QLDocument *doc = QLOpenDocument("livro.cbz", platform, &status);
+SXPaintLayout(layout, device, SXIdentityMatrix);   /* ou QLDrawDocumentPage(doc, pagina, device) */
+SXFinishRasterDevice(device);
 ```
 
-`WMSextantPlatform()` é o `SXPlatform` da libwings: as fontes
-instaladas do banco de fontes dela (`findFont`, `fallbackFont`,
-`genericFamily`), URLs `file:` (`load`), as cores da paleta dela
-(`systemColor`: as da tela como estão, alto contraste incluído, ou sem
-tela as que os padrões dão; relidas a cada
-`WMPaletteDidChangeNotification`), imagens pela wraster (`imageSize`,
-`imageFormat`, `turnImage`: um JPEG girado continua JPEG com qualidade
-90, qualquer outra vira PNG), as classes bidi do `WBidi.h`, o deflate e
-o CRC-32 do `WCompress.h`, e o `drawPicture`: uma figura desenhada pelo
-dispositivo raster abaixo e codificada em PNG.
+Uma página de documento vem desenhada inteira com
+`QLRenderDocumentPage(doc, pagina, pixelsPorPonto, &largura, &altura, &status)`
+ou `QLRenderDocumentPageToFit`. Na tela os pixels passam por
+`WMPaintDeviceARGB` num procedimento de pintura, ou vão para uma `RImage`.
 
-| Declaração | Faz |
-|---|---|
-| `const SXPlatform *WMSextantPlatform(void)` | a plataforma da libwings (nunca liberada) |
-| `RImage *WMRenderDocumentPage(QLDocument *, int page, double pixelsPerPoint, QLDocumentStatus *)` | uma página desenhada sobre papel branco (`QLDrawDocumentPage` no dispositivo raster); `RReleaseImage` |
-| `RImage *WMRenderDocumentPageToFit(QLDocument *, int page, int maxW, int maxH, QLDocumentStatus *)` | a maior que cabe em `maxW × maxH`, para miniaturas |
-| `QLDocumentStatus WMInsertDocumentRImage(QLDocument *, int at, RImage *)` | uma página feita de uma `RImage`, codificada em PNG e inserida como qualquer figura |
-| `void WMReadDocumentThumbnails(void)` | as miniaturas de arquivos (o painel de arquivos, o wmfiles) desenhadas também pelo Quill: a primeira página de um documento, a capa de um livro, feitas em segundo plano sem rodar programa; chame uma vez |
+## 13.3 Widgets do próprio programa
 
-Para mostrar uma página a 100% numa tela, desenhe a `96.0 / 72.0`
-pixels por ponto, vezes o zoom, vezes a escala da tela
-(`WMPainterDeviceScale`).
+A visão de um documento ou de uma página web é um widget do programa,
+feito com a API pública da libwings para widgets próprios
+([capítulo 6](06-desenho.md)): uma estrutura que começa com
+`int widgetClass; WMView *view;`, uma classe de `W_RegisterUserWidget()`,
+a view de `WMCreateView`, um procedimento de pintura
+(`WMSetViewPaintProc`), eventos (`WMCreateEventHandler`), o tamanho
+acompanhado por `WMViewSizeDidChangeNotification`, o foco com
+`WMSetViewAcceptsFocus` e `WMSetFocusToWidget`. Um arquivo vigiado usa
+`WMWatchFolder` (`WINGs/WDesktop.h`).
 
-## 13.2 Documentos: `WDocumentView.h`
+## 13.4 Miniaturas de documentos
 
-O `WMDocumentView` mostra um documento do Quill numa janela: as páginas
-uma sob a outra, roladas como uma só, num zoom ou ajustadas à largura,
-cada uma desenhada quando aparece e guardada desenhada por um tempo. O
-texto é selecionado arrastando (uma palavra com clique duplo) e
-oferecido como seleção primária; Ctrl+C o copia. Um clique num link
-para uma página do documento vai até ela; num link para um endereço
-chama a ação de links. A busca realça a ocorrência e a traz à vista. A
-view é dona do documento: quando o arquivo muda no disco (um evento da
-pasta do arquivo, sem polling) ela o reabre no lugar, mantendo página e
-zoom, a menos que o documento tenha alterações próprias; então avisa o
-programa (`WMDocumentViewFileChanged`) e não o reabre.
+O painel de arquivos e o wmfiles mostram miniaturas pelos leitores que
+um programa acrescenta (`WMAddThumbnailReader`, `WINGs/WINGs.h`), depois
+pelos arquivos `.thumbnailer` instalados. O Quill faz miniaturas de todo
+formato que lê (`QLReadsDocumentFile`, `QLDocumentThumbnail` de
+`Quill/QLThumbnail.h`); o wmfiles junta os dois
+(`apps/wmfiles/documents.c`):
 
 ```c
-WMDocumentView *view = WMCreateDocumentView(box);
+static Bool reads(const char *path, const char *type) { return QLReadsDocumentFile(path, type); }
+static RImage *draw(const char *path, int pixels)
+{
+	int w, h;
+	unsigned char *rgba = QLDocumentThumbnail(path, pixels, &platform, &w, &h);
+	/* ... os pixels numa RImage de RRGBAFormat ... */
+}
+static const WMThumbnailReader documents = { reads, draw };
 
-WMSetDocumentViewAction(view, viewChanged, NULL);     /* página, zoom, seleção, reaberto, arquivo mudou */
-WMSetDocumentViewLinkAction(view, openLink, NULL);    /* WMOpenURI(scr, win, uri) o abre como o desktop */
-WMSetDocumentViewDocument(view, QLOpenDocument(path, WMSextantPlatform(), NULL));
-WMFindInDocumentView(view, "capítulo", SXFindIgnoreCase);
+WMAddThumbnailReader(&documents);
 ```
 
-| Declaração | Faz |
-|---|---|
-| `WMSetDocumentViewDocument` / `WMGetDocumentViewDocument` | o documento mostrado, da view |
-| `WMDocumentViewDocumentChanged` | depois que o programa o editou ou salvou: páginas relidas, o lugar mantido |
-| `WMGetDocumentViewPage`, `WMShowDocumentViewPage`, `WMShowDocumentViewPoint`, `WMScrollDocumentViewScreens` | onde a view está |
-| `WMSetDocumentViewZoom`, `WMSetDocumentViewFit` | o zoom (1: tamanho impresso a 96 pixels por polegada), ou um que ajusta a largura (`WMDocumentViewFitWidth`) ou a página inteira (`WMDocumentViewFitPage`) conforme a view muda de tamanho |
-| `WMFindInDocumentView`, `WMClearDocumentViewFind` | busca pelas páginas, voltando à primeira |
-| `WMGetDocumentViewSelection`, `WMClearDocumentViewSelection` | o texto selecionado |
-| `WMDocumentViewPagePoint` | a página e o ponto sob um ponto da view |
+## 13.5 Os exemplos
 
-`examples/docview.c` é um visualizador e editor completo feito com ele.
+- `libwings/examples/docview/`: visualizador e editor de todo formato
+  que o Quill lê. `documentview.c` é o widget dele (páginas roladas como
+  uma só, zoom, seleção, busca, links, o arquivo aberto de novo quando
+  muda no disco), `platform.c` e `pictures.c` a plataforma e as páginas
+  como `RImage`, `docfont.c` as fontes que ele dá aos motores.
+- `libwings/examples/wmbrowser/`: visualizador de páginas web sobre o
+  Sextant. `webview.c` é o widget dele (links, fragmentos, voltar e
+  avançar), `platform.c` a plataforma.
 
-## 13.3 Páginas web: `WWebView.h`
+`make examples` os compila com as árvores dos motores ao lado
+(`../libsextant`, `../libquill`); `make check-examples` roda os testes
+deles, no backend headless.
 
-O `WMWebView` mostra uma página disposta pelo Sextant: a de uma URL que
-a plataforma lê (`file:`), ou HTML dado como texto, disposta na largura
-da view, um pixel CSS por pixel lógico, o meio uma tela daquela largura.
-Uma largura nova a dispõe de novo; uma altura nova só mostra mais dela.
-O que aparece é desenhado pelo dispositivo raster na resolução da tela.
-Um clique num link avisa o programa; sem ação de links, a própria view
-o segue. Um link para um fragmento da página mostrada rola até o
-elemento que ele nomeia.
+## 13.6 O que mantém assim
 
-```c
-WMWebView *web = WMCreateWebView(box);
-
-WMSetWebViewAction(web, loaded, NULL);         /* WMWebViewLoaded: URL e título novos */
-WMSetWebViewLinkAction(web, followed, NULL);   /* NULL: a view segue os links sozinha */
-if (!WMLoadWebViewURL(web, "file:///home/eu/index.html"))
-	...                                       /* não pôde ser lida: a página mostrada fica */
-WMSetWebViewHTML(web, "<p>Olá</p>", NULL);
-```
-
-| Declaração | Faz |
-|---|---|
-| `Bool WMLoadWebViewURL(WMWebView *, const char *url)` | a página de uma URL; False quando não pode ser lida; um fragmento da página mostrada só rola |
-| `void WMSetWebViewHTML(WMWebView *, const char *html, const char *baseURL)` | uma página a partir do texto |
-| `const char *WMGetWebViewURL(WMWebView *)` | o endereço da página |
-| `char *WMGetWebViewTitle(WMWebView *)` | o `title` dela, espaços colapsados (`wfree`); NULL se não tem |
-| `const char *WMGetWebViewLinkAt(WMWebView *, int x, int y)` | o link num ponto do conteúdo |
-| `WMSetWebViewAction`, `WMSetWebViewLinkAction` | o que o programa fica sabendo |
-
-Teclas: Page Up, Page Down, Espaço, Cima, Baixo, Home, End.
-`examples/wmbrowser.c` é um visualizador de páginas feito com ele: um
-campo de endereço (uma URL ou o caminho de um arquivo), voltar e
-avançar (Alt+Esquerda, Alt+Direita) e `-snapshot` sem tela.
-
-## 13.4 Por dentro de `src/engines/`
-
-| Arquivo | Guarda |
-|---|---|
-| `webportwings.c` | a plataforma, `WMSextantPlatform()` |
-| `docraster.c`, `rasterdeviceP.h` | o dispositivo raster: o contexto gráfico do Sextant desenhado numa `RImage` |
-| `docfont.c`, `docfontP.h` | um arquivo de fonte como `SXFont` |
-| `docpictures.c` | `WMRenderDocumentPage[ToFit]`, `WMInsertDocumentRImage`, o `drawPicture` da plataforma |
-| `wdocumentview.c` | `WMDocumentView` |
-| `wwebview.c` | `WMWebView` |
-| `docthumbnails.c` | as miniaturas de documentos |
-
-O **dispositivo raster** (`W_RasterDevice`) recebe o vocabulário do
-próprio contexto (`SXGraphics.h`) e o traduz para o da libwings
-(`WPath.h`) ao desenhar: o mesmo caminho refeito verbo a verbo,
-gradientes e traços copiados. Compõe como manda a ISO 32000-2, 11.3.6,
-em floats. Imagens em pé são escaladas com média de área; as outras são
-amostradas bilinearmente; a decodificação de uma imagem fica guardada
-na `SXImage`, um SVG renderizado no tamanho em que é desenhado.
-Recortes são máscaras e grupos são camadas do tamanho do alvo.
-`W_FinishRasterDevice` fecha o que a página deixou aberto e diz se
-faltou memória (`WMRenderDocumentPage` devolve então
-`QLDocumentErrorNoMemory`).
-
-Um **`W_DocFont`** (`docfontP.h`) é um arquivo de fonte como `SXFont`
-(`W_DocFontHandle`): uma instalada, guardada pela vida do programa como
-o banco de fontes guarda os arquivos, ou uma da memória,
-`W_DocOpenFont(data, size, faceIndex)`: TrueType, OpenType, CFF puro ou
-Type 1. `W_DocFontGlyph` dá o contorno de um glifo em ems, y para cima,
-e o seu avanço. Os códigos viram glifos pelo arquivo da fonte
-(`WFontFile.h`).
-
-As interfaces da libwings sobre as quais esses arquivos se apoiam são
-públicas (capítulo 8, "Interfaces para os motores"): `WPath.h`,
-`WFontFile.h`, `WSystemFonts.h`, `WBidi.h`, `WCompress.h`, `WXML.h`,
-`WCrypto.h`.
-
-## 13.5 As camadas, conferidas
-
-- O `make check-layers` (libwings) falha se um arquivo fora de
-  `src/engines/` incluir os cabeçalhos dos motores (`Sextant/`,
-  `Quill/`, `WEngines.h`, `WDocumentView.h`, `WWebView.h`), se um
-  arquivo de `src/engines/` incluir um cabeçalho privado de um motor, ou
-  se um teste ou exemplo o fizer.
-- O `make check-exports` (libwings) falha se a `libwings.so` exportar um
-  nome que os cabeçalhos públicos não declaram, ou esconder um que eles
-  declaram (um arquivo que define uma função pública sem incluir o
-  cabeçalho dela). A libwings é compilada com `-fvisibility=hidden`; os
-  cabeçalhos públicos exportam o que declaram.
-- Os motores conferem as próprias camadas nas suas árvores: nenhum
-  inclui nada da libwings, e cada um só exporta o seu prefixo (`SX`,
-  `QL`).
-- Os pixels e os widgets são testados aqui (`tests/test_device.c`,
-  `test_docfont.c`, `test_doctext.c`, `test_csslayout.c`,
-  `test_documentview.c`, `test_webview.c`), sobre o backend headless.
+- `make check-layers` (libwings) falha se um arquivo da libwings, dos
+  testes ou dos exemplos de widgets incluir um cabeçalho de motor
+  (`Sextant/`, `Quill/`); só `examples/docview/` e `examples/wmbrowser/`,
+  que são programas, incluem.
+- `make check-exports` (libwings) falha se a `libwings.so` exportar um
+  nome que os cabeçalhos públicos não declaram, ou esconder um que
+  declaram.
+- Os motores verificam as próprias camadas nas árvores deles: nenhum
+  inclui nada da libwings, e cada um exporta só o seu prefixo (`SX`, `QL`).

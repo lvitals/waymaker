@@ -15,6 +15,7 @@
  *           return;
  *   }
  *   QLDrawDocumentPage(doc, 0, device);   (any SXDevice: pixels, text, links...)
+ *   rgba = QLRenderDocumentPage(doc, 0, 2.0, &width, &height, &status);
  *   QLSetDocumentMetadata(doc, QLDocumentTitle, "A title");
  *   QLSaveDocument(doc, "book.cbt", QLDocumentFormatForFileName("book.cbt"));
  *   QLCloseDocument(doc);
@@ -24,9 +25,9 @@
  * never knows a toolkit. What depends on the system comes from the
  * platform given at open or create (Sextant/SXPlatform.h): the
  * compression of the books kept in archives, the formats, sizes and turns
- * of their pictures, the pages drawn as pictures. NULL gives the formats
- * that need none. libwings gives one (WMSextantPlatform(), WINGs/WEngines.h)
- * and draws pages into RImages.
+ * of their pictures, their pixels and the pages encoded as pictures. NULL
+ * gives the formats that need none. The program that uses Quill gives
+ * the platform; pages come out as pixels through Sextant's raster device.
  *
  * Geometry: pages are measured in points, 1/72 of an inch (the unit of
  * PDF and PostScript), from their top left corner, y going down. A page
@@ -49,6 +50,7 @@
 
 #include <Sextant/SXGraphics.h>	/* the device pages are drawn on */
 #include <Sextant/SXPlatform.h>	/* the platform, SXCompressLevel */
+#include <Sextant/SXRaster.h>	/* pages drawn into pixels */
 #include <Sextant/SXText.h>	/* the text and links of a page */
 
 /* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
@@ -167,6 +169,19 @@ QLDocumentStatus QLGetDocumentPageSize(QLDocument *doc, int page, QLDocumentSize
  * links. A page that is a picture is drawn as one image filling it.
  */
 QLDocumentStatus QLDrawDocumentPage(QLDocument *doc, int page, SXDevice *device);
+/*
+ * The page drawn into pixels on white paper at pixelsPerPoint (Sextant's
+ * raster device, Sextant/SXRaster.h: RGBA, 8 bits a channel, alpha not
+ * premultiplied, rows top down), malloc'ed, *width x *height of them; its
+ * pictures decoded by the document's platform. NULL and *status on
+ * failure. To show a page at 100% on a screen, draw it at 96.0 / 72.0
+ * pixels a point, times the zoom, times the screen's scale.
+ */
+unsigned char *QLRenderDocumentPage(QLDocument *doc, int page, double pixelsPerPoint, int *width, int *height,
+				    QLDocumentStatus *status);
+/* the same, as large as fits in maxWidth x maxHeight pixels: thumbnails */
+unsigned char *QLRenderDocumentPageToFit(QLDocument *doc, int page, int maxWidth, int maxHeight, int *width,
+					 int *height, QLDocumentStatus *status);
 
 /* ------------------------------------------------------------------ */
 /* Text: extraction, search, selection, copy                          */
@@ -216,7 +231,7 @@ SXLinks *QLGetDocumentPageLinks(QLDocument *doc, int page, QLDocumentStatus *sta
  * A page made of a picture, put before page at (QLDocumentPageCount:
  * at the end). From the bytes of an image file, kept as they are (no
  * new compression), any picture the platform tells and measures; or
- * from a file. (libwings adds one from an RImage: WINGs/WEngines.h.)
+ * from a file.
  */
 QLDocumentStatus QLInsertDocumentImage(QLDocument *doc, int at, const void *data, size_t size);
 QLDocumentStatus QLInsertDocumentImageFile(QLDocument *doc, int at, const char *path);

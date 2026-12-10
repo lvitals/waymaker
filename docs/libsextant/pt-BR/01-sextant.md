@@ -12,11 +12,9 @@ cascata e ao layout.
 O Sextant é uma biblioteca à parte, a `libsextant` (`libsextant.a`,
 `libsextant.so`, `pkg-config libsextant`), na árvore `libsextant/`, e
 não conhece toolkit nenhum. O Quill, o motor de documentos, desenha as
-páginas pelo contexto gráfico do Sextant. A libwings liga os dois ao
-mundo dela em `libwings/src/engines/`: a plataforma
-(`WMSextantPlatform()`), o dispositivo que gera pixels, o widget
-`WMWebView`. Essa parte está no guia da libwings,
-[capítulo 13](../../libwings/pt-BR/13-motores.md).
+páginas pelo contexto gráfico do Sextant. Um programa da libwings linka o
+Sextant ao lado da libwings e lhe dá uma plataforma feita da API da
+libwings: o guia da libwings, [capítulo 13](../../libwings/pt-BR/13-motores.md).
 
 O plano do motor está em
 [`docs/07-web-engine.md`](../../07-web-engine.md) (em inglês).
@@ -47,13 +45,13 @@ SXFreeCascade(cascade);
 SXFreeNode(document);
 ```
 
-`platform` é o `SXPlatform` do programa (um programa da libwings passa
-`WMSextantPlatform()`); `device` é um `SXDevice`: pixels, o texto da
+`platform` é o `SXPlatform` do programa; `device` é um `SXDevice`:
+pixels (`SXNewRasterDevice`, [seção 5](#5-o-contexto-gráfico)), o texto da
 página ou os links dela (`SXText.h`), uma gravação. Compile com
 `cc -std=c99 programa.c $(pkg-config --cflags --libs libsextant)`.
 
-O exemplo completo é `libwings/examples/wmbrowser.c` (`make examples`):
-um visualizador de páginas web sobre o `WMWebView`, com links,
+O exemplo completo é `libwings/examples/wmbrowser/` (`make examples`):
+um visualizador de páginas web sobre um widget próprio, com links,
 fragmentos, voltar e avançar, e um modo sem tela (`-snapshot`).
 
 ## 2 Conceitos
@@ -164,9 +162,10 @@ girado.
 | `inflate`, `inflatePrefix`, `deflate`, `crc32` | compressão (RFC 1951) e CRC-32, num `SXCompressLevel` |
 | `imageFormat(data, bytes, size)` | o formato de uma imagem pelos bytes: "PNG", "JPEG"... |
 | `turnImage(data, bytes, size, quarterTurns, &outSize)` | uma imagem girada no sentido horário e codificada de novo |
-| `drawPicture(data, w, h, pixelsPerPoint, draw, context, &outSize)` | uma figura desenhada por `draw` num dispositivo da plataforma, codificada |
+| `decodeImage(data, bytes, size, w, h, maxPixels, &outW, &outH, &scalable)` | os pixels RGBA de uma imagem (uma escalável desenhada em w × h) |
+| `encodeImage(data, rgba, w, h, &outSize)` | pixels RGBA codificados como figura |
 
-O próprio Sextant pede as sete primeiras; o Quill pede as outras também.
+O próprio Sextant pede as sete primeiras e o `decodeImage`; o Quill pede as outras também.
 
 ## 4 A árvore do motor
 
@@ -237,6 +236,28 @@ static void countFill(SXDevice *d, const SXPath *path, SXMatrix ctm, SXFillRule 
 
 static const SXDeviceOps counterOps = { .fillPath = countFill };	/* as outras puladas */
 ```
+
+### Pixels: `SXRaster.h`
+
+O dispositivo raster do Sextant desenha cada operação em pixels RGBA, 8
+bits por canal, não pré-multiplicados, o buffer pintado de branco antes:
+
+```c
+unsigned char *rgba = malloc((size_t)largura * altura * 4);
+SXDevice *device = SXNewRasterDevice(rgba, largura, altura, pixelsPorPonto, platform);
+
+SXPaintLayout(layout, device, SXIdentityMatrix);
+if (!SXFinishRasterDevice(device))        /* libera o dispositivo */
+	;                                  /* faltou memória: os pixels não estão inteiros */
+```
+
+`SXRasterSize(largura, altura, pixelsPorPonto, &l, &a)` dá os pixels de
+uma página desse tamanho em pontos, ou 0 quando é grande demais. As
+figuras viram pixels pelo `decodeImage` da plataforma, decodificadas de
+novo no tamanho desenhado quando são escaláveis (SVG). As formas são
+cobertas com exatidão (nonzero e even-odd), os traços construídos no
+espaço do usuário, os recortes são máscaras, os grupos camadas
+transparentes, e os 16 modos de mistura do PDF os compõem.
 
 ## 6 Convenções do motor
 

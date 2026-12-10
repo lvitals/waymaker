@@ -26,8 +26,7 @@
  * that writes entries to the disk checks them first.
  *
  * What depends on the system comes from the platform given at open or
- * create (Sextant/SXPlatform.h; libwings gives WMSextantPlatform(),
- * WEngines.h): the CRC-32 of ZIP and 7z, deflate. Without it (NULL, or an
+ * create (Sextant/SXPlatform.h, the program's): the CRC-32 of ZIP and 7z, deflate. Without it (NULL, or an
  * operation it lacks) only what needs none works: tar; ZIP and 7z give
  * QLArchiveErrorUnsupported, a deflated entry too; a ZIP written keeps
  * its entries stored. LZMA, LZMA2 and the 7z filters are the archives' own.

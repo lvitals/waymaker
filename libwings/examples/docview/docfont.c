@@ -1,8 +1,8 @@
 /*
- * docfont.c -- the fonts a document draws with
+ * docfont.c -- font files, as the fonts of Sextant's graphics context
  *
- * A W_DocFont is a font file (otfont.c: TrueType, OpenType, bare CFF,
- * Type 1), embedded in a document or installed, as a font the graphics
+ * A DocFont is a font file (WINGs/WFontFile.h: TrueType, OpenType, bare
+ * CFF, Type 1), embedded in a document or installed, as a font the graphics
  * context draws with (its SXFont), and the outlines of its
  * glyphs as SXPath, made the first time each glyph is drawn and kept until
  * the font closes. Outlines are in ems, y up, the pen at the origin: the glyph
@@ -11,7 +11,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "docfontP.h"
+#include "docfont.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,7 +25,7 @@
 #define UNKNOWN_ASCENT 0.8
 #define UNKNOWN_DESCENT (-0.2)
 
-struct W_DocFont {
+struct DocFont {
 	SXFont handle;		/* first: what the graphics context is given */
 	W_FontFile *file;
 	unsigned glyphCount;
@@ -37,13 +37,13 @@ struct W_DocFont {
 
 static const SXFontOps fontOps;
 
-static W_DocFont *wrap(W_FontFile *file)
+static DocFont *wrap(W_FontFile *file)
 {
-	W_DocFont *font;
+	DocFont *font;
 
 	if (file == NULL)
 		return NULL;
-	font = calloc(1, sizeof(W_DocFont));
+	font = calloc(1, sizeof(DocFont));
 	if (font == NULL) {
 		W_CloseFontFile(file);
 		return NULL;
@@ -55,7 +55,7 @@ static W_DocFont *wrap(W_FontFile *file)
 	return font;
 }
 
-W_DocFont *W_DocOpenFont(const unsigned char *data, size_t size, int faceIndex)
+DocFont *DocOpenFont(const unsigned char *data, size_t size, int faceIndex)
 {
 	return wrap(W_OpenFontData(data, size, faceIndex));
 }
@@ -80,7 +80,7 @@ static unsigned char *readFile(const char *path, size_t *size)
 	return data;
 }
 
-W_DocFont *W_DocOpenFontFile(const char *path, int faceIndex)
+DocFont *DocOpenFontFile(const char *path, int faceIndex)
 {
 	W_FontFile *file = W_OpenFontFile(path, faceIndex);
 	unsigned char *data;
@@ -94,9 +94,9 @@ W_DocFont *W_DocOpenFontFile(const char *path, int faceIndex)
 	return wrap(file);
 }
 
-W_DocFont *W_DocUseFontFile(W_FontFile *file)
+DocFont *DocUseFontFile(W_FontFile *file)
 {
-	W_DocFont *font = calloc(1, sizeof(W_DocFont));
+	DocFont *font = calloc(1, sizeof(DocFont));
 
 	if (font == NULL)
 		return NULL;
@@ -108,7 +108,7 @@ W_DocFont *W_DocUseFontFile(W_FontFile *file)
 	return font;
 }
 
-void W_DocCloseFont(W_DocFont *font)
+void DocCloseFont(DocFont *font)
 {
 	if (font == NULL)
 		return;
@@ -127,12 +127,12 @@ void W_DocCloseFont(W_DocFont *font)
 	free(font);
 }
 
-W_FontFile *W_DocFontFile(W_DocFont *font)
+W_FontFile *DocFontFile(DocFont *font)
 {
 	return font->file;
 }
 
-void W_DocFontMetrics(W_DocFont *font, double *ascent, double *descent)
+void DocFontMetrics(DocFont *font, double *ascent, double *descent)
 {
 	int up, down;
 
@@ -197,7 +197,7 @@ static void decodeOutline(const unsigned char *s, double unitsPerEm, SXPath *pat
 		SXPathClose(path);
 }
 
-const SXPath *W_DocFontGlyph(W_DocFont *font, unsigned glyph, double *advance)
+const SXPath *DocFontGlyph(DocFont *font, unsigned glyph, double *advance)
 {
 	const unsigned char *commands;
 	unsigned units;
@@ -232,7 +232,7 @@ const SXPath *W_DocFontGlyph(W_DocFont *font, unsigned glyph, double *advance)
 	return path;
 }
 
-SXFont *W_DocFontHandle(W_DocFont *font)
+SXFont *DocFontHandle(DocFont *font)
 {
 	return &font->handle;
 }
@@ -241,22 +241,22 @@ SXFont *W_DocFontHandle(W_DocFont *font)
 
 static unsigned handleGlyphIndex(SXFont *handle, unsigned codepoint)
 {
-	return W_FontFileGlyphIndex(((W_DocFont *)handle)->file, codepoint);
+	return W_FontFileGlyphIndex(((DocFont *)handle)->file, codepoint);
 }
 
 static const SXPath *handleGlyph(SXFont *handle, unsigned glyph, double *advance)
 {
-	return W_DocFontGlyph((W_DocFont *)handle, glyph, advance);
+	return DocFontGlyph((DocFont *)handle, glyph, advance);
 }
 
 static void handleMetrics(SXFont *handle, SXFontMetrics *m)
 {
-	W_DocFont *font = (W_DocFont *)handle;
+	DocFont *font = (DocFont *)handle;
 	W_FontTypography t;
 	double em = font->unitsPerEm;
 
 	memset(m, 0, sizeof(*m));
-	W_DocFontMetrics(font, &m->ascent, &m->descent);
+	DocFontMetrics(font, &m->ascent, &m->descent);
 	if (em <= 0)
 		return;
 	W_FontFileTypography(font->file, &t);

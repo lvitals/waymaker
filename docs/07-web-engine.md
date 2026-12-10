@@ -5,8 +5,8 @@ paints it through its graphics context. It is a library of its own,
 **libsextant** (`libsextant/`), on the C library alone: what depends on
 the system it asks of the `SXPlatform` it is given. Quill, the document
 engine ([06](06-documents.md)), draws through its graphics context and
-reads its XML with it; libwings joins it in `libwings/src/engines/`
-(the platform, the raster device, `WMWebView`).
+reads its XML with it. It knows nothing of libwings: a program links
+it beside libwings and gives it a platform (`libwings/examples/wmbrowser/`).
 
 The guide for programmers is
 [libsextant/en/01-sextant.md](libsextant/en/01-sextant.md)

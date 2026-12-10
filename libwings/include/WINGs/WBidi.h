@@ -3,8 +3,8 @@
  * to right: the Unicode Bidirectional Algorithm (UAX #9; bidi.c)
  *
  * The classes of the characters and the visual order of a line. libwings
- * lays out its text fields and labels with it; the web engine (Sextant)
- * reaches it only through this header (:dir(), the order of a line).
+ * lays out its text fields and labels with it; a program may ask it for
+ * the classes and the order of its own text.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */

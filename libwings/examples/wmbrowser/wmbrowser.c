@@ -1,9 +1,10 @@
 /*
- * wmbrowser.c -- a web page viewer written with libwings
+ * wmbrowser.c -- a web page viewer: libwings and Sextant composed
  *
- * Shows a page in a WMWebView (WWebView.h): laid out by the web engine,
- * Sextant, at the window's width, its links followed with a click. The
- * pages are what the platform of libwings reads (WMSextantPlatform): the
+ * Shows a page in a WebView (webview.h, a widget of this program's own
+ * made with libwings' public API): laid out by the web engine, Sextant,
+ * at the window's width, its links followed with a click. The pages are
+ * what this program's platform reads (WingsPlatform, platform.h): the
  * files of this computer. The address field takes a URL, or the path of
  * a file. Back and Forward walk the pages seen.
  *
@@ -18,7 +19,8 @@
 #define _XOPEN_SOURCE 700	/* realpath */
 #include <WINGs/WINGs.h>
 #include <WINGs/WBackend.h>
-#include <WINGs/WWebView.h>
+
+#include "webview.h"
 
 #include <ctype.h>
 #include <limits.h>
@@ -37,7 +39,7 @@ static struct {
 	WMWindow *window;
 	WMButton *back, *forward;
 	WMTextField *address;
-	WMWebView *view;
+	WebView *view;
 	WMLabel *status;
 	/* the pages seen: those before the one shown, and those after it (Back walked) */
 	char *before[HISTORY], *after[HISTORY];
@@ -67,8 +69,8 @@ static void clearList(char **list, int *count)
 
 static void refresh(void)
 {
-	const char *url = WMGetWebViewURL(app.view);
-	char *title = WMGetWebViewTitle(app.view);
+	const char *url = GetWebViewURL(app.view);
+	char *title = GetWebViewTitle(app.view);
 	char *windowTitle = wstrprintf("%s - %s", title ? title : (url ? url : _("New Page")), _(APP_NAME));
 
 	WMSetWindowTitle(app.window, windowTitle);
@@ -87,8 +89,8 @@ static void say(const char *text)
 /* url shown; the page shown before it goes into the history when remember */
 static Bool go(const char *url, Bool remember)
 {
-	char *previous = WMGetWebViewURL(app.view) ? wstrdup(WMGetWebViewURL(app.view)) : NULL;
-	Bool ok = WMLoadWebViewURL(app.view, url);
+	char *previous = GetWebViewURL(app.view) ? wstrdup(GetWebViewURL(app.view)) : NULL;
+	Bool ok = LoadWebViewURL(app.view, url);
 
 	if (!ok) {
 		char *text = wstrprintf(_("%s cannot be read"), url);
@@ -109,7 +111,7 @@ static Bool go(const char *url, Bool remember)
 
 static void goBack(void)
 {
-	const char *url = WMGetWebViewURL(app.view);
+	const char *url = GetWebViewURL(app.view);
 	char *to;
 
 	if (app.beforeCount == 0)
@@ -123,7 +125,7 @@ static void goBack(void)
 
 static void goForward(void)
 {
-	const char *url = WMGetWebViewURL(app.view);
+	const char *url = GetWebViewURL(app.view);
 	char *to;
 
 	if (app.afterCount == 0)
@@ -186,7 +188,7 @@ static void addressEnded(void *self, WMNotification *notification)
 /* The window                                                         */
 /* ------------------------------------------------------------------ */
 
-static void linkClicked(WMWebView *view, const char *uri, void *data)
+static void linkClicked(WebView *view, const char *uri, void *data)
 {
 	(void)view;
 	(void)data;
@@ -257,8 +259,8 @@ static void buildWindow(void)
 	WMAddBoxWidget(bar, app.address, True, True);
 	WMAddBoxWidget(content, bar, False, True);
 
-	app.view = WMCreateWebView(content);
-	WMSetWebViewLinkAction(app.view, linkClicked, NULL);
+	app.view = CreateWebView(content);
+	SetWebViewLinkAction(app.view, linkClicked, NULL);
 	WMAddBoxWidget(content, app.view, True, True);
 
 	app.status = WMCreateLabel(content);

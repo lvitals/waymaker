@@ -1,50 +1,56 @@
 /*
- * test_device.c -- the raster device of the document engine (docraster.c)
+ * test_raster.c -- the raster device (Sextant/SXRaster.h)
  *
- * A page is drawn through the device's operations into a small image and
- * single pixels are checked: where shapes, clips and groups reach, and
- * the colours the paints and blend modes give, worked out by hand from
- * the formulas of ISO 32000-2, 11.3.
+ * A page is drawn through the device's operations into a small buffer of
+ * pixels and single pixels are checked: where shapes, clips and groups
+ * reach, and the colours the paints and blend modes give, worked out by
+ * hand from the formulas of ISO 32000-2, 11.3. Only the public headers.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "test.h"
-#include "docfontP.h"
-#include "rasterdeviceP.h"
+
+#include <Sextant/Sextant.h>
 
 #include <stdlib.h>
+#include <string.h>
 
 #define SIDE 20			/* the pixels of the test page, each way */
 #define CHANNEL_TOLERANCE 2	/* rounding through 8 bit channels */
 
 typedef struct {
-	RImage *image;
-	W_RasterDevice raster;
+	unsigned char *rgba;
+	int width;
 	SXDevice *device;
 } Page;
 
+static void openPageWith(Page *page, int width, int height, const SXPlatform *platform)
+{
+	page->rgba = malloc((size_t)width * (size_t)height * 4);
+	page->width = width;
+	page->device = SXNewRasterDevice(page->rgba, width, height, 1, platform);
+}
+
 static void openPage(Page *page, int width, int height)
 {
-	page->image = RCreateImage((unsigned)width, (unsigned)height, 0);
-	W_InitRasterDevice(&page->raster, page->image, 1);
-	page->device = &page->raster.device;
+	openPageWith(page, width, height, NULL);
 }
 
 static int closePage(Page *page)
 {
-	int ok = W_FinishRasterDevice(&page->raster);
+	int ok = SXFinishRasterDevice(page->device);
 
-	RReleaseImage(page->image);
+	free(page->rgba);
 	return ok;
 }
 
-/* the pixel at (x, y) is r, g, b, within rounding */
+/* the pixel at (x, y) is r, g, b, within rounding, and opaque */
 static int pixelIs(const Page *page, int x, int y, int r, int g, int b)
 {
-	const unsigned char *p = page->image->data + ((size_t)y * (size_t)page->image->width + (size_t)x) * 3;
+	const unsigned char *p = page->rgba + ((size_t)y * (size_t)page->width + (size_t)x) * 4;
 
 	return abs(p[0] - r) <= CHANNEL_TOLERANCE && abs(p[1] - g) <= CHANNEL_TOLERANCE
-	    && abs(p[2] - b) <= CHANNEL_TOLERANCE;
+	    && abs(p[2] - b) <= CHANNEL_TOLERANCE && p[3] == 255;
 }
 
 static void fillRectangle(Page *page, double x, double y, double w, double h, const SXPaint *paint)
@@ -145,9 +151,9 @@ static void testUnclosedGroup(void)
 	openPage(&page, SIDE, SIDE);
 	page.device->ops->beginGroup(page.device, 1, SXBlendNormal);
 	fillRectangle(&page, 0, 0, 3, 3, &black);
-	CHECK(W_FinishRasterDevice(&page.raster));
+	CHECK(SXFinishRasterDevice(page.device));
 	CHECK(pixelIs(&page, 1, 1, 0, 0, 0));
-	RReleaseImage(page.image);
+	free(page.rgba);
 }
 
 /* source over a backdrop by a mode: the pixel left */
@@ -308,6 +314,106 @@ static void testImages(void)
 	CHECK(closePage(&page));
 }
 
+/* ---- images decoded by the platform ---- */
+
+/* a "picture" of one byte: 'P' a 2 x 1 picture of pixels (red, blue), 'V' a vector one, drawn green at any size */
+static int decodeCalls, lastWidth, lastHeight;
+
+static unsigned char *testDecode(void *data, const unsigned char *bytes, size_t size, int width, int height,
+				 double maxPixels, int *outWidth, int *outHeight, int *scalable)
+{
+	unsigned char *rgba;
+
+	(void)data;
+	(void)maxPixels;
+	decodeCalls++;
+	lastWidth = width;
+	lastHeight = height;
+	if (size != 1 || (bytes[0] != 'P' && bytes[0] != 'V'))
+		return NULL;
+	if (bytes[0] == 'P') {
+		static const unsigned char pixels[] = { 255, 0, 0, 255, 0, 0, 255, 255 };
+
+		rgba = malloc(sizeof(pixels));
+		memcpy(rgba, pixels, sizeof(pixels));
+		*outWidth = 2, *outHeight = 1, *scalable = 0;
+		return rgba;
+	}
+	rgba = malloc((size_t)width * (size_t)height * 4);
+	for (int i = 0; i < width * height; i++) {
+		rgba[4 * i] = 0, rgba[4 * i + 1] = 255, rgba[4 * i + 2] = 0, rgba[4 * i + 3] = 255;
+	}
+	*outWidth = width, *outHeight = height, *scalable = 1;
+	return rgba;
+}
+
+static const SXPlatform decodingPlatform = { .decodeImage = testDecode };
+
+static void testDecodedImages(void)
+{
+	static const unsigned char picture[] = "P", vector[] = "V", broken[] = "X";
+	SXImage image;
+	Page page;
+
+	openPageWith(&page, SIDE, SIDE, &decodingPlatform);
+	decodeCalls = 0;
+	SXInitImage(&image, picture, 1);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 10, 0, 0, 10, 0, 0 }, 1, SXBlendNormal);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 4, 0, 0, 4, 12, 12 }, 1, SXBlendNormal);
+	CHECK(pixelIs(&page, 0, 5, 255, 0, 0));
+	CHECK(pixelIs(&page, 9, 5, 0, 0, 255));
+	CHECK(pixelIs(&page, 15, 13, 0, 0, 255));
+	CHECK_INT(decodeCalls, 1);	/* pixels decoded once, kept in the image */
+	SXClearImage(&image);
+	/* a vector picture drawn at the size it comes to, again at another */
+	decodeCalls = 0;
+	SXInitImage(&image, vector, 1);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 6, 0, 0, 3, 0, 15 }, 1, SXBlendNormal);
+	CHECK_INT(lastWidth, 6);
+	CHECK_INT(lastHeight, 3);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 6, 0, 0, 3, 7, 15 }, 1, SXBlendNormal);
+	CHECK_INT(decodeCalls, 1);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 2, 0, 0, 2, 16, 0 }, 1, SXBlendNormal);
+	CHECK_INT(decodeCalls, 2);
+	CHECK(pixelIs(&page, 3, 16, 0, 255, 0));
+	CHECK(pixelIs(&page, 17, 1, 0, 255, 0));
+	SXClearImage(&image);
+	/* what the platform cannot decode is not drawn, and not asked for twice */
+	decodeCalls = 0;
+	SXInitImage(&image, broken, 1);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 2, 0, 0, 2, 12, 2 }, 1, SXBlendNormal);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 2, 0, 0, 2, 12, 2 }, 1, SXBlendNormal);
+	CHECK_INT(decodeCalls, 1);
+	CHECK(pixelIs(&page, 12, 2, 255, 255, 255));
+	SXClearImage(&image);
+	CHECK(closePage(&page));
+	/* without a platform, encoded pictures are not drawn */
+	openPage(&page, SIDE, SIDE);
+	SXInitImage(&image, picture, 1);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 10, 0, 0, 10, 0, 0 }, 1, SXBlendNormal);
+	CHECK(pixelIs(&page, 0, 5, 255, 255, 255));
+	SXClearImage(&image);
+	CHECK(closePage(&page));
+}
+
+static void testSizes(void)
+{
+	unsigned char pixel[4];
+	int w = 0, h = 0;
+
+	CHECK(SXRasterSize(10, 5, 2, &w, &h));
+	CHECK_INT(w, 20);
+	CHECK_INT(h, 10);
+	CHECK(SXRasterSize(10.0000001, 0.1, 1, &w, &h));	/* a hair over: that number; under one: one */
+	CHECK_INT(w, 10);
+	CHECK_INT(h, 1);
+	CHECK(!SXRasterSize(0, 5, 1, &w, &h));
+	CHECK(!SXRasterSize(1e9, 1e9, 1, &w, &h));
+	CHECK(SXNewRasterDevice(pixel, 0, 1, 1, NULL) == NULL);
+	CHECK(SXNewRasterDevice(pixel, 1, 1, 0, NULL) == NULL);
+	CHECK(SXNewRasterDevice(NULL, 1, 1, 1, NULL) == NULL);
+}
+
 int main(void)
 {
 	RUN(testFill);
@@ -318,5 +424,7 @@ int main(void)
 	RUN(testStrokes);
 	RUN(testPaints);
 	RUN(testImages);
+	RUN(testDecodedImages);
+	RUN(testSizes);
 	return testsDone();
 }

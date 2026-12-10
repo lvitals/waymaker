@@ -1,16 +1,16 @@
 /*
- * docraster.c -- the raster device: what a page draws, as pixels of an RImage
+ * rasterdevice.c -- the raster device: what a page draws, as pixels (Sextant/SXRaster.h)
  *
  * Every operation comes down to the same step. A shape gives the coverage
- * of each device pixel (path.c's rasterizer); times the coverage of the
- * clip and the paint's constant alpha, that is how much of the source
- * reaches the pixel; the paint gives the source's colour there (a colour,
- * a gradient, a pattern tile, an image); and the source goes onto the
- * layer being drawn by its blend mode and source-over compositing, the
- * transparency model of PDF (ISO 32000-2, 11.3), which CSS Compositing
- * and Blending Level 1 shares.
+ * of each device pixel (rasterizer.c); times the coverage of the clip and
+ * the paint's constant alpha, that is how much of the source reaches the
+ * pixel; the paint gives the source's colour there (a colour, a gradient,
+ * a pattern tile, an image); and the source goes onto the layer being
+ * drawn by its blend mode and source-over compositing, the transparency
+ * model of PDF (ISO 32000-2, 11.3), which CSS Compositing and Blending
+ * Level 1 shares.
  *
- * Layers: the target, white paper, and one transparent RGBA layer the
+ * Layers: the target, white paper, and one transparent layer the
  * target's size for each open group. Closing a group puts its layer onto
  * the one below as a single source, with the group's alpha and blend
  * mode. Its contents were clipped as they were drawn, by every clip open
@@ -20,39 +20,37 @@
  * Clips: a stack of masks, each the clip below it times the coverage of
  * a path, over the pixels that path reaches.
  *
- * Glyphs are their outlines (docfont.c) filled by the nonzero rule.
+ * Glyphs are their outlines (SXFontGlyph) filled by the nonzero rule.
  *
  * Strokes are built in the path's user space and taken to the device
  * after, so a matrix that stretches one way gives the pen the shape PDF
  * gives it.
  *
- * An image (SXImage) is decoded here the first time it is drawn,
- * by wraster, and kept in it: a raster picture once, a vector one (SVG)
- * rendered at the size it comes to on the device, again when that
- * changes; an image of pixels is used as it is. A pattern's tile is an
- * image too, filling the unit square of its space.
+ * An image (SXImage) is decoded by the platform the first time it is
+ * drawn, and kept in it: a picture of pixels once, a vector one (SVG)
+ * drawn at the size it comes to on the device, again when that changes;
+ * an image of pixels is used as it is. A pattern's tile is an image too,
+ * filling the unit square of its space.
  *
  * Images placed upright (no rotation or shear, every page that is a
- * picture) are scaled with RSmoothScaleImage, which averages every
- * source pixel under each target pixel, when that scaled copy is not
- * too large. Others (and those) are a parallelogram filled with the
- * image sampled under the centre of each pixel, bilinearly: only the
- * pixels the clip lets through.
+ * picture) are scaled by averaging every source pixel under each target
+ * pixel, when that scaled copy is not too large. Others (and those) are
+ * a parallelogram filled with the image sampled under the centre of each
+ * pixel, bilinearly: only the pixels the clip lets through.
  *
  * Colour arithmetic is in floats from 0 to 1, alpha not premultiplied,
- * as the pixels of an RImage are kept.
+ * as the pixels are kept.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "rasterdeviceP.h"
+#include <Sextant/SXRaster.h>
+#include "rasterizerP.h"
 
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* the colour of a page nothing has been drawn on */
-static const RColor paperColor = { 0xff, 0xff, 0xff, 0xff };
 /* a matrix term smaller than this does not rotate or shear the image */
 #define UPRIGHT_TOLERANCE 1e-9
 /* the most pixels an upright image is scaled to whole; one placed larger (most of it outside the page) is sampled */
@@ -65,6 +63,30 @@ static const RColor paperColor = { 0xff, 0xff, 0xff, 0xff };
 #define HAIRLINE_PIXELS 1.0
 #define CLIPS_FIRST_CAPACITY 8
 #define GROUPS_FIRST_CAPACITY 4
+/* a length that comes out a hair over a whole number of pixels through rounding is that number */
+#define PIXEL_ROUNDING_TOLERANCE 1e-6
+/* the most pixels a raster device draws into: a side and the whole */
+#define MAX_RASTER_SIDE (1 << 20)
+#define MAX_RASTER_PIXELS (256.0 * 1024 * 1024)
+
+/* ------------------------------------------------------------------ */
+/* Pixels                                                             */
+/* ------------------------------------------------------------------ */
+
+/* RGBA, 8 bits a channel, not premultiplied, rows top down */
+typedef struct {
+	unsigned char *rgba;
+	int width, height;
+} Pixels;
+
+/* width x height transparent pixels; 0 when memory runs out */
+static int newPixels(Pixels *pixels, int width, int height)
+{
+	pixels->width = width;
+	pixels->height = height;
+	pixels->rgba = calloc((size_t)width * (size_t)height, 4);
+	return pixels->rgba != NULL;
+}
 
 /* the luminosity weights of the non-separable blend modes (ISO 32000-2, 11.3.5.3) */
 #define LUMINOSITY_RED 0.3f
@@ -243,24 +265,51 @@ static void composite(float p[4], const float s[3], float sa, SXBlendMode mode)
 	}
 	p[3] = oa;
 }
+
 /* ------------------------------------------------------------------ */
-/* Images: decoded here, kept in the image                            */
+/* The device                                                         */
+/* ------------------------------------------------------------------ */
+
+/* an open transparency group: the layer it is drawn into, then what puts it onto the one below */
+typedef struct {
+	Pixels layer;		/* the target's size, transparent at first */
+	int x0, y0, x1, y1;	/* the pixels drawn into it */
+	double alpha;
+	SXBlendMode blend;
+} Group;
+
+typedef struct {
+	SXDevice device;
+	const SXPlatform *platform;
+	Pixels target;
+	SX_ClipMask page;	/* the clip of the whole target */
+	SX_ClipMask *clips;	/* each one inside the one before it */
+	int clipCount, clipCapacity;
+	Group *groups;
+	int groupCount, groupCapacity;
+	/* clips and groups that could not be kept for want of memory: nothing is drawn until they close */
+	int lostClips, lostGroups;
+	int failed;		/* memory ran out: something was not drawn */
+} RasterDevice;
+
+/* ------------------------------------------------------------------ */
+/* Images: decoded by the platform, kept in the image                 */
 /* ------------------------------------------------------------------ */
 
 /*
- * The largest raster image decoded: one whose header says more pixels is
- * taken as broken (a few bytes may ask for gigabytes); a photograph of a
- * current camera fits
+ * The largest picture of pixels decoded: one whose header says more
+ * pixels is taken as broken (a few bytes may ask for gigabytes); a
+ * photograph of a current camera fits
  */
 #define MAX_IMAGE_PIXELS (64.0 * 1024 * 1024)
-/* the largest rendering of a vector image: the renderer works in floats, 16 bytes a pixel; larger ones scaled up */
+/* the largest drawing of a vector image; larger ones are scaled up */
 #define MAX_VECTOR_PIXELS (4.0 * 1024 * 1024)
 
 /* what this device keeps of an image it decoded */
 typedef struct {
-	RImage *pixels;		/* NULL: not decoded (yet, or it could not be) */
-	int vector;		/* rendered at the size drawn: pixels are of the last size */
-	int tried;		/* a raster image: decoding was tried */
+	Pixels pixels;		/* rgba NULL: not decoded (yet, or it could not be) */
+	int scalable;		/* drawn at the size asked for: pixels are of the last size */
+	int tried;		/* decoding was tried */
 } Decoded;
 
 /* the key of what this device decodes into an image */
@@ -270,31 +319,42 @@ static void freeDecoded(void *data)
 {
 	Decoded *decoded = data;
 
-	if (decoded->pixels)
-		RReleaseImage(decoded->pixels);
+	free(decoded->pixels.rgba);
 	free(decoded);
 }
 
-/* the pixels of image's own (RGBA) as an RImage */
-static RImage *pixelImage(const SXImage *image)
+/* the pixels of a picture at w x h (a vector one's size; a picture of pixels gives its own) */
+static void decode(const RasterDevice *raster, const SXImage *image, Decoded *decoded, int w, int h)
 {
-	RImage *pixels = RCreateImage((unsigned)image->width, (unsigned)image->height, 1);
+	const SXPlatform *platform = raster->platform;
+	int width = 0, height = 0, scalable = 0;
+	unsigned char *rgba;
 
-	if (pixels)
-		memcpy(pixels->data, image->rgba, (size_t)image->width * (size_t)image->height * 4);
-	return pixels;
+	free(decoded->pixels.rgba);
+	decoded->pixels.rgba = NULL;
+	decoded->tried = 1;
+	if (platform == NULL || platform->decodeImage == NULL)
+		return;
+	rgba = platform->decodeImage(platform->data, image->bytes, image->size, w, h, MAX_IMAGE_PIXELS, &width, &height,
+				     &scalable);
+	if (rgba && (width <= 0 || height <= 0)) {
+		free(rgba);
+		rgba = NULL;
+	}
+	decoded->pixels = (Pixels){ rgba, width, height };
+	decoded->scalable = scalable;
 }
 
 /*
  * The pixels image is drawn from when it comes to width x height device
- * pixels: a raster picture's own, a vector one rendered at that size.
- * NULL when it cannot be read. The image keeps them until it is cleared
- * or drawn at another size.
+ * pixels: a picture's own, a vector one drawn at that size. NULL when it
+ * cannot be read. The image keeps them until it is cleared or drawn at
+ * another size.
  */
-static RImage *imagePixels(SXImage *image, double width, double height)
+static const Pixels *imagePixels(const RasterDevice *raster, SXImage *image, double width, double height)
 {
 	Decoded *decoded = image->decoded;
-	const char *format;
+	int w, h;
 
 	if (image->decoder != &rasterDecoder) {
 		if (image->decoded && image->freeDecoded)
@@ -305,123 +365,76 @@ static RImage *imagePixels(SXImage *image, double width, double height)
 		image->freeDecoded = freeDecoded;
 		if (decoded == NULL)
 			return NULL;
-		format = image->bytes ? RGetImageDataFormat(image->bytes, image->size) : NULL;
-		decoded->vector = format && strcmp(format, "SVG") == 0;
 	}
-	if (image->rgba) {
-		if (!decoded->pixels)
-			decoded->pixels = pixelImage(image);
-		return decoded->pixels;
-	}
-	if (image->bytes == NULL)
+	if (image->bytes == NULL || !(width > 0 && height > 0))
 		return NULL;
-	if (decoded->vector) {
-		int w, h;
+	if (width * height > MAX_VECTOR_PIXELS) {
+		double s = sqrt(MAX_VECTOR_PIXELS / (width * height));
 
-		if (!(width > 0 && height > 0))
-			return NULL;
-		if (width * height > MAX_VECTOR_PIXELS) {
-			double s = sqrt(MAX_VECTOR_PIXELS / (width * height));
+		width *= s;
+		height *= s;
+	}
+	w = (int)fmax(1, ceil(width));
+	h = (int)fmax(1, ceil(height));
+	if (!decoded->tried || (decoded->scalable && (decoded->pixels.width != w || decoded->pixels.height != h)))
+		decode(raster, image, decoded, w, h);
+	return decoded->pixels.rgba ? &decoded->pixels : NULL;
+}
 
-			width *= s;
-			height *= s;
+/* what an image is drawn from: its own pixels, or those decoded */
+static const Pixels *sourcePixels(const RasterDevice *raster, SXImage *image, double width, double height,
+				  Pixels *own)
+{
+	if (image->rgba) {
+		*own = (Pixels){ image->rgba, image->width, image->height };
+		return image->width > 0 && image->height > 0 ? own : NULL;
+	}
+	return imagePixels(raster, image, width, height);
+}
+
+/*
+ * The image averaged down (or up) to width x height: each target pixel
+ * the mean of the source area under it, weighted by how much of each
+ * source pixel it covers, colours by their alpha. 0 out of memory.
+ */
+static int scalePixels(const Pixels *from, int width, int height, Pixels *to)
+{
+	double sx = (double)from->width / width, sy = (double)from->height / height;
+
+	if (!newPixels(to, width, height))
+		return 0;
+	for (int y = 0; y < height; y++) {
+		double top = y * sy, bottom = top + sy;
+		int r0 = (int)floor(top), r1 = (int)ceil(bottom);
+
+		if (r1 > from->height)
+			r1 = from->height;
+		for (int x = 0; x < width; x++) {
+			double left = x * sx, right = left + sx, sum[4] = { 0, 0, 0, 0 }, area = 0;
+			int c0 = (int)floor(left), c1 = (int)ceil(right);
+			unsigned char *p = to->rgba + ((size_t)y * (size_t)width + (size_t)x) * 4;
+
+			if (c1 > from->width)
+				c1 = from->width;
+			for (int r = r0; r < r1; r++) {
+				double wy = fmin(bottom, r + 1) - fmax(top, r);
+
+				for (int c = c0; c < c1; c++) {
+					const unsigned char *q = from->rgba + ((size_t)r * (size_t)from->width + (size_t)c) * 4;
+					double w = wy * (fmin(right, c + 1) - fmax(left, c)), a = w * q[3];
+
+					for (int k = 0; k < 3; k++)
+						sum[k] += q[k] * a;
+					sum[3] += a;
+					area += w;
+				}
+			}
+			for (int k = 0; k < 3; k++)
+				p[k] = (unsigned char)lround(sum[3] > 0 ? sum[k] / sum[3] : 0);
+			p[3] = (unsigned char)lround(area > 0 ? sum[3] / area : 0);
 		}
-		w = (int)fmax(1, ceil(width));
-		h = (int)fmax(1, ceil(height));
-		if (decoded->pixels && (int)decoded->pixels->width == w && (int)decoded->pixels->height == h)
-			return decoded->pixels;
-		if (decoded->pixels)
-			RReleaseImage(decoded->pixels);
-		decoded->pixels = RRenderSVG((const char *)image->bytes, image->size, w, h);
-		return decoded->pixels;
 	}
-	if (!decoded->tried) {
-		int w, h;
-
-		decoded->tried = 1;
-		if (!RGetImageDataSize(image->bytes, image->size, &w, &h) || (double)w * h <= MAX_IMAGE_PIXELS)
-			decoded->pixels = RDecodeImageData(image->bytes, image->size);
-	}
-	return decoded->pixels;
-}
-
-
-/* ------------------------------------------------------------------ */
-/* The context's vocabulary (SXGraphics.h) in libwings' (WPath.h)      */
-/* ------------------------------------------------------------------ */
-
-static W_Matrix wingsMatrix(SXMatrix m)
-{
-	return (W_Matrix){ m.a, m.b, m.c, m.d, m.e, m.f };
-}
-
-/* m, a map to the page, taken on to the device's pixels */
-static W_Matrix toDeviceOf(const SXDevice *device, SXMatrix m)
-{
-	return W_MatrixMultiply(wingsMatrix(device->pageToDevice), wingsMatrix(m));
-}
-
-static W_Color wingsColor(SXColor c)
-{
-	return (W_Color){ c.r, c.g, c.b, c.a };
-}
-
-static W_FillRule wingsFillRule(SXFillRule rule)
-{
-	return rule == SXFillEvenOdd ? W_FillEvenOdd : W_FillNonZero;
-}
-
-/* the path said again to libwings: the same verbs, the same points */
-static void wingsPath(const SXPath *path, W_Path *out)
-{
-	const double *p = path->coordinates;
-
-	W_InitPath(out);
-	for (int i = 0; i < path->verbCount; i++)
-		switch ((SXPathVerb)path->verbs[i]) {
-		case SXVerbMove:
-			W_PathMoveTo(out, p[0], p[1]);
-			p += 2;
-			break;
-		case SXVerbLine:
-			W_PathLineTo(out, p[0], p[1]);
-			p += 2;
-			break;
-		case SXVerbCubic:
-			W_PathCubicTo(out, p[0], p[1], p[2], p[3], p[4], p[5]);
-			p += 6;
-			break;
-		case SXVerbClose:
-			W_PathClose(out);
-			break;
-		}
-}
-
-static void wingsGradient(const SXGradient *g, W_Gradient *out)
-{
-	memset(out, 0, sizeof(*out));
-	out->radial = g->radial;
-	out->x1 = g->x1, out->y1 = g->y1, out->x2 = g->x2, out->y2 = g->y2;
-	out->cx = g->cx, out->cy = g->cy, out->r = g->r, out->fx = g->fx, out->fy = g->fy;
-	out->spread = g->spread == SXSpreadReflect ? W_SpreadReflect : g->spread == SXSpreadRepeat ? W_SpreadRepeat
-												  : W_SpreadPad;
-	out->stopCount = g->stopCount < W_GRADIENT_STOPS_MAX ? g->stopCount : W_GRADIENT_STOPS_MAX;
-	for (int i = 0; i < out->stopCount; i++) {
-		out->stops[i].offset = g->stops[i].offset;
-		out->stops[i].color = wingsColor(g->stops[i].color);
-	}
-}
-
-static void wingsStroke(const SXStrokeStyle *s, W_StrokeStyle *out)
-{
-	memset(out, 0, sizeof(*out));
-	out->width = s->width;
-	out->cap = s->cap == SXCapRound ? W_CapRound : s->cap == SXCapSquare ? W_CapSquare : W_CapButt;
-	out->join = s->join == SXJoinRound ? W_JoinRound : s->join == SXJoinBevel ? W_JoinBevel : W_JoinMiter;
-	out->miterLimit = s->miterLimit;
-	out->dash = s->dash;
-	out->dashCount = s->dashCount;
-	out->dashOffset = s->dashOffset;
+	return 1;
 }
 
 /* ------------------------------------------------------------------ */
@@ -440,36 +453,29 @@ typedef enum {
 /* what is drawn: the colour at each device pixel */
 typedef struct {
 	SourceKind kind;
-	W_Color color;
-	const W_Gradient *gradient;	/* gradients: ownGradient */
-	W_Gradient ownGradient;		/* the paint's, in libwings' words */
-	const RImage *image;
-	W_Matrix deviceToSource;	/* device pixels to the gradient's space, the image's pixels or the tile's square */
-	W_Matrix tileToGradient;	/* a gradient tile: its square to the gradient's space */
+	SXColor color;
+	const SXGradient *gradient;
+	const Pixels *image;
+	SXMatrix deviceToSource;	/* device pixels to the gradient's space, the image's pixels or the tile's square */
+	SXMatrix tileToGradient;	/* a gradient tile: its square to the gradient's space */
 	int left, top;			/* pixels: the device pixel of the image's top left one */
 	float alpha;
 	SXBlendMode blend;
 } Source;
 
-static int channels(const RImage *image)
+static void readPixel(const Pixels *image, int x, int y, float out[4])
 {
-	return image->format == RRGBAFormat ? 4 : 3;
-}
+	const unsigned char *p = image->rgba + ((size_t)y * (size_t)image->width + (size_t)x) * 4;
 
-static void readPixel(const RImage *image, int x, int y, float out[4])
-{
-	const unsigned char *p = image->data + ((size_t)y * (size_t)image->width + (size_t)x) * (size_t)channels(image);
-
-	for (int c = 0; c < 3; c++)
+	for (int c = 0; c < 4; c++)
 		out[c] = p[c] / CHANNEL_MAX;
-	out[3] = channels(image) == 4 ? p[3] / CHANNEL_MAX : 1;
 }
 
-static void writePixel(RImage *image, int x, int y, const float in[4])
+static void writePixel(Pixels *image, int x, int y, const float in[4])
 {
-	unsigned char *p = image->data + ((size_t)y * (size_t)image->width + (size_t)x) * (size_t)channels(image);
+	unsigned char *p = image->rgba + ((size_t)y * (size_t)image->width + (size_t)x) * 4;
 
-	for (int c = 0; c < channels(image); c++) {
+	for (int c = 0; c < 4; c++) {
 		float v = in[c] < 0 ? 0 : in[c] > 1 ? 1 : in[c];
 
 		p[c] = (unsigned char)lroundf(v * CHANNEL_MAX);
@@ -487,7 +493,7 @@ static int within(int n, int size, int wrap)
 }
 
 /* the image bilinearly sampled at (u, v) in its pixels; colours weighted by their alpha */
-static void sample(const RImage *image, double u, double v, int wrap, float out[4])
+static void sample(const Pixels *image, double u, double v, int wrap, float out[4])
 {
 	double fx = floor(u - PIXEL_CENTRE), fy = floor(v - PIXEL_CENTRE);
 	float tx = (float)(u - PIXEL_CENTRE - fx), ty = (float)(v - PIXEL_CENTRE - fy);
@@ -509,41 +515,47 @@ static void sample(const RImage *image, double u, double v, int wrap, float out[
 		out[c] = out[3] > 0 ? out[c] / out[3] : 0;
 }
 
+static void colorOf(SXColor c, float out[4])
+{
+	out[0] = c.r;
+	out[1] = c.g;
+	out[2] = c.b;
+	out[3] = c.a;
+}
+
 /* the source's colour and alpha at device pixel (x, y) */
 static void sourceAt(const Source *source, int x, int y, float out[4])
 {
 	double u, v;
 
 	if (source->kind == SourceSolid) {
-		out[0] = source->color.r;
-		out[1] = source->color.g;
-		out[2] = source->color.b;
-		out[3] = source->color.a;
+		colorOf(source->color, out);
 		return;
 	}
 	if (source->kind == SourcePixels) {
 		readPixel(source->image, x - source->left, y - source->top, out);
 		return;
 	}
-	W_MatrixApply(source->deviceToSource, x + PIXEL_CENTRE, y + PIXEL_CENTRE, &u, &v);
+	SXMatrixApply(source->deviceToSource, x + PIXEL_CENTRE, y + PIXEL_CENTRE, &u, &v);
 	if (source->kind == SourceGradientTile)
-		W_MatrixApply(source->tileToGradient, u - floor(u), v - floor(v), &u, &v);
+		SXMatrixApply(source->tileToGradient, u - floor(u), v - floor(v), &u, &v);
 	if (source->kind == SourceGradient || source->kind == SourceGradientTile) {
-		W_Color c = W_GradientColorAt(source->gradient, u, v);
-
-		out[0] = c.r;
-		out[1] = c.g;
-		out[2] = c.b;
-		out[3] = c.a;
+		colorOf(SX_GradientColorAt(source->gradient, u, v), out);
 		return;
 	}
 	sample(source->image, u, v, source->kind == SourceTile, out);
 }
 
-/* the source a paint gives; 0 when there is nothing to draw (a gradient or tile flattened to a line) */
-static int paintSource(const SXDevice *device, const SXPaint *paint, Source *source)
+/* m, a map to the page, taken on to the device's pixels */
+static SXMatrix toDeviceOf(const SXDevice *device, SXMatrix m)
 {
-	W_Matrix toDevice = toDeviceOf(device, paint->paintToPage);
+	return SXMatrixMultiply(device->pageToDevice, m);
+}
+
+/* the source a paint gives; 0 when there is nothing to draw (a gradient or tile flattened to a line) */
+static int paintSource(const RasterDevice *raster, const SXPaint *paint, Source *source, Pixels *own)
+{
+	SXMatrix toDevice = toDeviceOf(&raster->device, paint->paintToPage);
 
 	memset(source, 0, sizeof(*source));
 	source->alpha = (float)paint->alpha;
@@ -551,37 +563,35 @@ static int paintSource(const SXDevice *device, const SXPaint *paint, Source *sou
 	switch (paint->kind) {
 	case SXPaintSolid:
 		source->kind = SourceSolid;
-		source->color = wingsColor(paint->color);
+		source->color = paint->color;
 		return 1;
 	case SXPaintGradient:
 		if (paint->gradient == NULL)
 			return 0;
 		source->kind = SourceGradient;
-		wingsGradient(paint->gradient, &source->ownGradient);
-		source->gradient = &source->ownGradient;
-		return source->gradient->stopCount > 0
-		    && W_MatrixInverse(toDevice, &source->deviceToSource);
+		source->gradient = paint->gradient;
+		return source->gradient->stopCount > 0 && SXMatrixInverse(toDevice, &source->deviceToSource);
 	case SXPaintPattern: {
-		const RImage *tile;
-		W_Matrix inverse;
+		const Pixels *tile;
+		SXMatrix inverse;
 
 		if (paint->tile == NULL && paint->gradient != NULL) {
 			/* a gradient seen through the tile's square, each pixel's centre wrapped into it */
 			source->kind = SourceGradientTile;
-			wingsGradient(paint->gradient, &source->ownGradient);
-			source->gradient = &source->ownGradient;
-			return source->gradient->stopCount > 0 && W_MatrixInverse(toDevice, &source->deviceToSource)
-			    && W_MatrixInverse(wingsMatrix(paint->gradientToTile), &source->tileToGradient);
+			source->gradient = paint->gradient;
+			return source->gradient->stopCount > 0 && SXMatrixInverse(toDevice, &source->deviceToSource)
+			    && SXMatrixInverse(paint->gradientToTile, &source->tileToGradient);
 		}
 		/* the tile fills the unit square of its space: its pixels at the size that square comes to */
-		if (paint->tile == NULL || !W_MatrixInverse(toDevice, &inverse))
+		if (paint->tile == NULL || !SXMatrixInverse(toDevice, &inverse))
 			return 0;
-		tile = imagePixels(paint->tile, hypot(toDevice.a, toDevice.b), hypot(toDevice.c, toDevice.d));
-		if (tile == NULL || tile->width == 0 || tile->height == 0)
+		tile = sourcePixels(raster, paint->tile, hypot(toDevice.a, toDevice.b), hypot(toDevice.c, toDevice.d),
+				    own);
+		if (tile == NULL)
 			return 0;
 		source->kind = SourceTile;
 		source->image = tile;
-		source->deviceToSource = W_MatrixMultiply((W_Matrix){ tile->width, 0, 0, tile->height, 0, 0 }, inverse);
+		source->deviceToSource = SXMatrixMultiply((SXMatrix){ tile->width, 0, 0, tile->height, 0, 0 }, inverse);
 		return 1;
 	}
 	}
@@ -592,23 +602,23 @@ static int paintSource(const SXDevice *device, const SXPaint *paint, Source *sou
 /* Painting                                                           */
 /* ------------------------------------------------------------------ */
 
-static const W_ClipMask *currentClip(const W_RasterDevice *raster)
+static const SX_ClipMask *currentClip(const RasterDevice *raster)
 {
 	return raster->clipCount ? &raster->clips[raster->clipCount - 1] : &raster->page;
 }
 
 /* the layer drawn into: the innermost group's, or the target; NULL while drawing is held back */
-static RImage *currentLayer(const W_RasterDevice *raster)
+static Pixels *currentLayer(RasterDevice *raster)
 {
 	if (raster->lostClips || raster->lostGroups)
 		return NULL;
-	return raster->groupCount ? raster->groups[raster->groupCount - 1].layer : raster->target;
+	return raster->groupCount ? &raster->groups[raster->groupCount - 1].layer : &raster->target;
 }
 
 /* the rectangle cut to the clip's; 0 when nothing of it is left */
-static int clipRectangle(const W_RasterDevice *raster, int *x0, int *y0, int *x1, int *y1)
+static int clipRectangle(const RasterDevice *raster, int *x0, int *y0, int *x1, int *y1)
 {
-	const W_ClipMask *clip = currentClip(raster);
+	const SX_ClipMask *clip = currentClip(raster);
 
 	*x0 = *x0 > clip->x0 ? *x0 : clip->x0;
 	*y0 = *y0 > clip->y0 ? *y0 : clip->y0;
@@ -618,9 +628,9 @@ static int clipRectangle(const W_RasterDevice *raster, int *x0, int *y0, int *x1
 }
 
 /* the pixels drawn into the innermost group grow to take in the rectangle */
-static void markDrawn(W_RasterDevice *raster, int x0, int y0, int x1, int y1)
+static void markDrawn(RasterDevice *raster, int x0, int y0, int x1, int y1)
 {
-	W_RasterGroup *group;
+	Group *group;
 
 	if (raster->groupCount == 0)
 		return;
@@ -644,11 +654,11 @@ static void markDrawn(W_RasterDevice *raster, int x0, int y0, int x1, int y1)
  * row after row array of the rectangle's pixels (NULL: all of each), and
  * through the clip's mask when clipped.
  */
-static void paintArea(W_RasterDevice *raster, int x0, int y0, int x1, int y1, const float *coverage, int clipped,
+static void paintArea(RasterDevice *raster, int x0, int y0, int x1, int y1, const float *coverage, int clipped,
 		      const Source *source)
 {
-	RImage *layer = currentLayer(raster);
-	const W_ClipMask *clip = currentClip(raster);
+	Pixels *layer = currentLayer(raster);
+	const SX_ClipMask *clip = currentClip(raster);
 	int width = x1 - x0;
 
 	if (layer == NULL || x0 >= x1 || y0 >= y1)
@@ -660,7 +670,7 @@ static void paintArea(W_RasterDevice *raster, int x0, int y0, int x1, int y1, co
 			float s[4], p[4];
 
 			if (clipped)
-				amount *= W_ClipMaskAt(clip, x, y);
+				amount *= SX_ClipMaskAt(clip, x, y);
 			if (amount <= 0)
 				continue;
 			sourceAt(source, x, y, s);
@@ -676,21 +686,21 @@ static void paintArea(W_RasterDevice *raster, int x0, int y0, int x1, int y1, co
 
 /* the device pixels a flattened path covers within the clip, as coverage: NULL when there are none, or when
  * memory ran out (then *ranOut is set) */
-static float *clippedCoverage(const W_RasterDevice *raster, const W_FlatPath *flat, W_FillRule rule, int *x0,
+static float *clippedCoverage(const RasterDevice *raster, const SX_FlatPath *flat, SXFillRule rule, int *x0,
 			      int *y0, int *x1, int *y1, int *ranOut)
 {
 	int rowMin, rowMax;
 	float *coverage;
 
 	*ranOut = flat->failed;
-	if (flat->failed || !W_FlatPathPixelBounds(flat, x0, y0, x1, y1) || !clipRectangle(raster, x0, y0, x1, y1))
+	if (flat->failed || !SX_FlatPathPixelBounds(flat, x0, y0, x1, y1) || !clipRectangle(raster, x0, y0, x1, y1))
 		return NULL;
-	coverage = W_FlatPathCoverageIn(flat, *x0, *y0, *x1 - *x0, *y1 - *y0, rule, &rowMin, &rowMax);
+	coverage = SX_FlatPathCoverageIn(flat, *x0, *y0, *x1 - *x0, *y1 - *y0, rule, &rowMin, &rowMax);
 	*ranOut = coverage == NULL;
 	return coverage;
 }
 
-static void fillFlat(W_RasterDevice *raster, const W_FlatPath *flat, W_FillRule rule, const Source *source)
+static void fillFlat(RasterDevice *raster, const SX_FlatPath *flat, SXFillRule rule, const Source *source)
 {
 	int x0, y0, x1, y1, ranOut;
 	float *coverage;
@@ -713,62 +723,57 @@ static void fillFlat(W_RasterDevice *raster, const W_FlatPath *flat, W_FillRule 
 static void rasterFillPath(SXDevice *device, const SXPath *path, SXMatrix ctm, SXFillRule rule,
 			   const SXPaint *paint)
 {
-	W_RasterDevice *raster = (W_RasterDevice *)device;
-	W_FlatPath flat;
-	W_Path said;
+	RasterDevice *raster = (RasterDevice *)device;
+	SX_FlatPath flat;
 	Source source;
+	Pixels own;
 
-	if (currentLayer(raster) == NULL || !paintSource(device, paint, &source))
+	if (currentLayer(raster) == NULL || !paintSource(raster, paint, &source, &own))
 		return;
-	wingsPath(path, &said);
-	W_FlattenPath(&said, toDeviceOf(device, ctm), FLATTEN_TOLERANCE, &flat);
-	W_FreePath(&said);
-	fillFlat(raster, &flat, wingsFillRule(rule), &source);
-	W_FreeFlatPath(&flat);
+	SX_FlattenPath(path, toDeviceOf(device, ctm), FLATTEN_TOLERANCE, &flat);
+	fillFlat(raster, &flat, rule, &source);
+	SX_FreeFlatPath(&flat);
 }
 
 static void rasterStrokePath(SXDevice *device, const SXPath *path, SXMatrix ctm, const SXStrokeStyle *style,
 			     const SXPaint *paint)
 {
-	W_RasterDevice *raster = (W_RasterDevice *)device;
-	W_Matrix toDevice = toDeviceOf(device, ctm);
-	double stretch = W_MatrixMaxStretch(toDevice), scale = W_MatrixScale(toDevice);
-	W_StrokeStyle pen;
-	W_FlatPath line, outline;
-	W_Path said;
+	RasterDevice *raster = (RasterDevice *)device;
+	SXMatrix toDevice = toDeviceOf(device, ctm);
+	double stretch = SX_MatrixMaxStretch(toDevice), scale = SX_MatrixScale(toDevice);
+	SX_Pen pen = { style->width, style->cap, style->join, style->miterLimit, style->dash, style->dashCount,
+		       style->dashOffset, stretch };
+	SX_FlatPath line, outline;
 	Source source;
+	Pixels own;
 
-	if (currentLayer(raster) == NULL || !(scale > 0) || !paintSource(device, paint, &source))
+	if (currentLayer(raster) == NULL || !(scale > 0) || !paintSource(raster, paint, &source, &own))
 		return;
-	wingsStroke(style, &pen);
 	if (pen.width <= 0)
 		pen.width = HAIRLINE_PIXELS / scale;
-	pen.pixelsPerUnit = stretch;
 	/* built in user space, within the tolerance once the most stretched way is taken to the device */
-	wingsPath(path, &said);
-	W_FlattenPath(&said, W_IdentityMatrix, FLATTEN_TOLERANCE / stretch, &line);
-	W_FreePath(&said);
-	W_InitFlatPath(&outline);
-	W_StrokeFlatPath(&line, &pen, &outline);
-	W_TransformFlatPath(&outline, toDevice);
-	fillFlat(raster, &outline, W_FillNonZero, &source);
-	W_FreeFlatPath(&line);
-	W_FreeFlatPath(&outline);
+	SX_FlattenPath(path, SXIdentityMatrix, FLATTEN_TOLERANCE / stretch, &line);
+	SX_InitFlatPath(&outline);
+	SX_StrokeFlatPath(&line, &pen, &outline);
+	SX_TransformFlatPath(&outline, toDevice);
+	fillFlat(raster, &outline, SXFillNonZero, &source);
+	SX_FreeFlatPath(&line);
+	SX_FreeFlatPath(&outline);
 }
 
-static int isUpright(W_Matrix m)
+static int isUpright(SXMatrix m)
 {
 	return fabs(m.b) < UPRIGHT_TOLERANCE && fabs(m.c) < UPRIGHT_TOLERANCE && m.a > 0 && m.d > 0;
 }
 
 /* an image placed upright: averaged down (or up) to the pixels it covers, its corners on whole pixels */
-static void drawUpright(W_RasterDevice *raster, RImage *image, W_Matrix m, Source *source)
+static void drawUpright(RasterDevice *raster, const Pixels *image, SXMatrix m, Source *source)
 {
 	double left = fmax(fmin(round(m.e), INT32_MAX), INT32_MIN), top = fmax(fmin(round(m.f), INT32_MAX), INT32_MIN);
 	double right = fmax(fmin(round(m.e + m.a), INT32_MAX), INT32_MIN);
 	double bottom = fmax(fmin(round(m.f + m.d), INT32_MAX), INT32_MIN);
 	int x0 = (int)left, y0 = (int)top, x1 = (int)right, y1 = (int)bottom;
-	RImage *scaled;
+	Pixels scaled = { NULL, 0, 0 };
 
 	if (x1 <= x0 || y1 <= y0)
 		return;
@@ -777,58 +782,56 @@ static void drawUpright(W_RasterDevice *raster, RImage *image, W_Matrix m, Sourc
 	source->top = y0;
 	if (!clipRectangle(raster, &x0, &y0, &x1, &y1))
 		return;
-	if (right - left == image->width && bottom - top == image->height)
-		scaled = RRetainImage(image);
-	else
-		scaled = RSmoothScaleImage(image, (unsigned)(right - left), (unsigned)(bottom - top));
-	if (scaled == NULL) {
+	if (right - left == image->width && bottom - top == image->height) {
+		source->image = image;
+	} else if (scalePixels(image, (int)(right - left), (int)(bottom - top), &scaled)) {
+		source->image = &scaled;
+	} else {
 		raster->failed = 1;
 		return;
 	}
-	source->image = scaled;
 	paintArea(raster, x0, y0, x1, y1, NULL, 1, source);
-	RReleaseImage(scaled);
+	free(scaled.rgba);
 }
 
-static void rasterDrawImage(SXDevice *device, SXImage *drawn, SXMatrix placement, double alpha,
-			    SXBlendMode mode)
+static void rasterDrawImage(SXDevice *device, SXImage *drawn, SXMatrix placement, double alpha, SXBlendMode mode)
 {
-	W_RasterDevice *raster = (W_RasterDevice *)device;
-	W_Matrix toDevice = toDeviceOf(device, placement), inverse;
+	RasterDevice *raster = (RasterDevice *)device;
+	SXMatrix toDevice = toDeviceOf(device, placement), inverse;
 	Source source = { .alpha = (float)alpha, .blend = mode };
-	RImage *image;
+	const Pixels *image;
+	Pixels own;
 
 	if (currentLayer(raster) == NULL || drawn == NULL)
 		return;
-	image = imagePixels(drawn, hypot(toDevice.a, toDevice.b), hypot(toDevice.c, toDevice.d));
-	source.image = image;
-	if (image == NULL || image->width <= 0 || image->height <= 0)
+	image = sourcePixels(raster, drawn, hypot(toDevice.a, toDevice.b), hypot(toDevice.c, toDevice.d), &own);
+	if (image == NULL)
 		return;
+	source.image = image;
 	if (isUpright(toDevice) && fabs(toDevice.a * toDevice.d) <= MAX_SCALED_PIXELS) {
 		drawUpright(raster, image, toDevice, &source);
-	} else if (W_MatrixInverse(toDevice, &inverse)) {
-		W_Path square;
-		W_FlatPath flat;
-		W_Matrix toPixels = { image->width, 0, 0, image->height, 0, 0 };
+	} else if (SXMatrixInverse(toDevice, &inverse)) {
+		SXPath square;
+		SX_FlatPath flat;
+		SXMatrix toPixels = { image->width, 0, 0, image->height, 0, 0 };
 
 		source.kind = SourceImage;
-		source.deviceToSource = W_MatrixMultiply(toPixels, inverse);
-		W_InitPath(&square);
-		W_PathRectangle(&square, 0, 0, 1, 1);
-		W_FlattenPath(&square, toDevice, FLATTEN_TOLERANCE, &flat);
-		fillFlat(raster, &flat, W_FillNonZero, &source);
-		W_FreeFlatPath(&flat);
-		W_FreePath(&square);
+		source.deviceToSource = SXMatrixMultiply(toPixels, inverse);
+		SXInitPath(&square);
+		SXPathRectangle(&square, 0, 0, 1, 1);
+		SX_FlattenPath(&square, toDevice, FLATTEN_TOLERANCE, &flat);
+		fillFlat(raster, &flat, SXFillNonZero, &source);
+		SX_FreeFlatPath(&flat);
+		SXFreePath(&square);
 	}
 }
 
 static void rasterPushClip(SXDevice *device, const SXPath *path, SXMatrix ctm, SXFillRule rule)
 {
-	W_Path said;
-	W_RasterDevice *raster = (W_RasterDevice *)device;
-	const W_ClipMask *outer = currentClip(raster);
-	W_ClipMask clip = { 0, 0, 0, 0, NULL };
-	W_FlatPath flat;
+	RasterDevice *raster = (RasterDevice *)device;
+	const SX_ClipMask *outer = currentClip(raster);
+	SX_ClipMask clip = { 0, 0, 0, 0, NULL };
+	SX_FlatPath flat;
 	int x0, y0, x1, y1, ranOut = 0;
 
 	if (raster->lostClips || raster->lostGroups) {
@@ -837,7 +840,7 @@ static void rasterPushClip(SXDevice *device, const SXPath *path, SXMatrix ctm, S
 	}
 	if (raster->clipCount == raster->clipCapacity) {
 		int capacity = raster->clipCapacity ? raster->clipCapacity * 2 : CLIPS_FIRST_CAPACITY;
-		W_ClipMask *grown = realloc(raster->clips, sizeof(W_ClipMask) * (size_t)capacity);
+		SX_ClipMask *grown = realloc(raster->clips, sizeof(SX_ClipMask) * (size_t)capacity);
 
 		if (grown == NULL) {
 			raster->failed = 1;
@@ -848,23 +851,21 @@ static void rasterPushClip(SXDevice *device, const SXPath *path, SXMatrix ctm, S
 		raster->clipCapacity = capacity;
 		outer = currentClip(raster);
 	}
-	wingsPath(path, &said);
-	W_FlattenPath(&said, toDeviceOf(device, ctm), FLATTEN_TOLERANCE, &flat);
-	W_FreePath(&said);
+	SX_FlattenPath(path, toDeviceOf(device, ctm), FLATTEN_TOLERANCE, &flat);
 	if (flat.failed) {
 		ranOut = 1;
-	} else if (W_FlatPathPixelBounds(&flat, &x0, &y0, &x1, &y1) && clipRectangle(raster, &x0, &y0, &x1, &y1)) {
+	} else if (SX_FlatPathPixelBounds(&flat, &x0, &y0, &x1, &y1) && clipRectangle(raster, &x0, &y0, &x1, &y1)) {
 		/* the path's coverage over the pixels both it and the outer clip reach, times the outer clip */
-		if (!W_InitClipMask(&clip, x0, y0, x1, y1) || !W_ClipMaskAddPath(&clip, &flat, wingsFillRule(rule)))
+		if (!SX_InitClipMask(&clip, x0, y0, x1, y1) || !SX_ClipMaskAddPath(&clip, &flat, rule))
 			ranOut = 1;
 		else
-			W_ClipMaskIntersect(&clip, outer);
+			SX_ClipMaskIntersect(&clip, outer);
 	}
 	/* else the path covers nothing the outer clip lets through: an empty rectangle, nothing passes */
-	W_FreeFlatPath(&flat);
+	SX_FreeFlatPath(&flat);
 	if (ranOut) {
 		/* a clip that cannot be kept: nothing is drawn until it closes */
-		W_FreeClipMask(&clip);
+		SX_FreeClipMask(&clip);
 		raster->failed = 1;
 		raster->lostClips++;
 		return;
@@ -874,7 +875,7 @@ static void rasterPushClip(SXDevice *device, const SXPath *path, SXMatrix ctm, S
 
 static void rasterPopClip(SXDevice *device)
 {
-	W_RasterDevice *raster = (W_RasterDevice *)device;
+	RasterDevice *raster = (RasterDevice *)device;
 
 	if (raster->lostClips) {
 		raster->lostClips--;
@@ -882,13 +883,13 @@ static void rasterPopClip(SXDevice *device)
 	}
 	if (raster->clipCount == 0)
 		return;
-	W_FreeClipMask(&raster->clips[--raster->clipCount]);
+	SX_FreeClipMask(&raster->clips[--raster->clipCount]);
 }
 
 static void rasterBeginGroup(SXDevice *device, double alpha, SXBlendMode mode)
 {
-	W_RasterDevice *raster = (W_RasterDevice *)device;
-	W_RasterGroup group = { NULL, 0, 0, 0, 0, alpha, mode };
+	RasterDevice *raster = (RasterDevice *)device;
+	Group group = { { NULL, 0, 0 }, 0, 0, 0, 0, alpha, mode };
 
 	if (raster->lostClips || raster->lostGroups) {
 		raster->lostGroups++;
@@ -896,7 +897,7 @@ static void rasterBeginGroup(SXDevice *device, double alpha, SXBlendMode mode)
 	}
 	if (raster->groupCount == raster->groupCapacity) {
 		int capacity = raster->groupCapacity ? raster->groupCapacity * 2 : GROUPS_FIRST_CAPACITY;
-		W_RasterGroup *grown = realloc(raster->groups, sizeof(W_RasterGroup) * (size_t)capacity);
+		Group *grown = realloc(raster->groups, sizeof(Group) * (size_t)capacity);
 
 		if (grown == NULL) {
 			raster->failed = 1;
@@ -906,20 +907,18 @@ static void rasterBeginGroup(SXDevice *device, double alpha, SXBlendMode mode)
 		raster->groups = grown;
 		raster->groupCapacity = capacity;
 	}
-	group.layer = RCreateImage((unsigned)raster->target->width, (unsigned)raster->target->height, 1);
-	if (group.layer == NULL) {
+	if (!newPixels(&group.layer, raster->target.width, raster->target.height)) {
 		raster->failed = 1;
 		raster->lostGroups++;
 		return;
 	}
-	memset(group.layer->data, 0, (size_t)group.layer->width * (size_t)group.layer->height * 4);
 	raster->groups[raster->groupCount++] = group;
 }
 
 static void rasterEndGroup(SXDevice *device)
 {
-	W_RasterDevice *raster = (W_RasterDevice *)device;
-	W_RasterGroup group;
+	RasterDevice *raster = (RasterDevice *)device;
+	Group group;
 	Source source;
 
 	if (raster->lostGroups) {
@@ -931,12 +930,12 @@ static void rasterEndGroup(SXDevice *device)
 	group = raster->groups[--raster->groupCount];
 	memset(&source, 0, sizeof(source));
 	source.kind = SourcePixels;
-	source.image = group.layer;
+	source.image = &group.layer;
 	source.alpha = (float)group.alpha;
 	source.blend = group.blend;
 	/* its contents were clipped as they were drawn */
 	paintArea(raster, group.x0, group.y0, group.x1, group.y1, NULL, 0, &source);
-	RReleaseImage(group.layer);
+	free(group.layer.rgba);
 }
 
 static void rasterFillGlyph(SXDevice *device, SXFont *font, unsigned glyph, SXMatrix glyphToPage,
@@ -962,29 +961,64 @@ static const SXDeviceOps rasterOps = {
 	.fillGlyph = rasterFillGlyph,
 };
 
-void W_InitRasterDevice(W_RasterDevice *raster, RImage *target, double pixelsPerPoint)
+static int drawableSize(int width, int height)
 {
-	memset(raster, 0, sizeof(*raster));
-	raster->device.ops = &rasterOps;
-	raster->device.pageToDevice = (SXMatrix){ pixelsPerPoint, 0, 0, pixelsPerPoint, 0, 0 };
-	raster->target = target;
-	raster->page.x1 = target->width;
-	raster->page.y1 = target->height;
-	RClearImage(target, &paperColor);
+	return width > 0 && height > 0 && width <= MAX_RASTER_SIDE && height <= MAX_RASTER_SIDE
+	    && (double)width * height <= MAX_RASTER_PIXELS;
 }
 
-int W_FinishRasterDevice(W_RasterDevice *raster)
+SXDevice *SXNewRasterDevice(unsigned char *rgba, int width, int height, double pixelsPerPoint,
+			    const SXPlatform *platform)
 {
+	RasterDevice *raster;
+
+	if (rgba == NULL || !drawableSize(width, height) || !(pixelsPerPoint > 0))
+		return NULL;
+	raster = calloc(1, sizeof(RasterDevice));
+	if (raster == NULL)
+		return NULL;
+	raster->device.ops = &rasterOps;
+	raster->device.pageToDevice = (SXMatrix){ pixelsPerPoint, 0, 0, pixelsPerPoint, 0, 0 };
+	raster->platform = platform;
+	raster->target = (Pixels){ rgba, width, height };
+	raster->page.x1 = width;
+	raster->page.y1 = height;
+	/* white paper */
+	memset(rgba, 0xff, (size_t)width * (size_t)height * 4);
+	return &raster->device;
+}
+
+int SXFinishRasterDevice(SXDevice *device)
+{
+	RasterDevice *raster = (RasterDevice *)device;
+	int drawn;
+
+	if (raster == NULL)
+		return 0;
 	/* what a page left open: its groups go onto the page as they would have */
 	raster->lostClips = 0;
 	while (raster->lostGroups || raster->groupCount)
 		rasterEndGroup(&raster->device);
 	while (raster->clipCount)
 		rasterPopClip(&raster->device);
+	drawn = !raster->failed;
 	free(raster->clips);
 	free(raster->groups);
-	raster->clips = NULL;
-	raster->groups = NULL;
-	raster->clipCapacity = raster->groupCapacity = 0;
-	return !raster->failed;
+	free(raster);
+	return drawn;
+}
+
+int SXRasterSize(double width, double height, double pixelsPerPoint, int *pixelWidth, int *pixelHeight)
+{
+	double w, h;
+
+	if (!(width > 0) || !(height > 0) || !(pixelsPerPoint > 0))
+		return 0;
+	w = fmax(1, ceil(width * pixelsPerPoint - PIXEL_ROUNDING_TOLERANCE));
+	h = fmax(1, ceil(height * pixelsPerPoint - PIXEL_ROUNDING_TOLERANCE));
+	if (w > MAX_RASTER_SIDE || h > MAX_RASTER_SIDE || !drawableSize((int)w, (int)h))
+		return 0;
+	*pixelWidth = (int)w;
+	*pixelHeight = (int)h;
+	return 1;
 }

@@ -4,3 +4,5 @@
 -I../../libwings/src
 -Wall
 -Wextra
+-I../../libquill/include
+-I../../libsextant/include

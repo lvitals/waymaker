@@ -1,5 +1,5 @@
 /*
- * test_webview.c -- WMWebView (src/engines/wwebview.c), on the headless backend
+ * test_webview.c -- the web view of wmbrowser (webview.c), on the headless backend
  *
  * Pages of blocks of one colour each are shown, so what the view paints
  * is told by the colour of a pixel; their links are blocks too. A click
@@ -11,7 +11,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "testui.h"
 
-#include <WINGs/WWebView.h>
+#include "webview.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,7 +26,7 @@
 
 static char directory[] = "/tmp/test_webview.XXXXXX";
 static WMWindow *win;
-static WMWebView *view;
+static WebView *view;
 static int loaded;
 static char *clicked;
 
@@ -60,15 +60,15 @@ static char *writePage(const char *name, const char *text)
 	return uri;
 }
 
-static void action(WMWebView *v, WMWebViewEvent event, void *data)
+static void action(WebView *v, WebViewEvent event, void *data)
 {
 	(void)v;
 	(void)data;
-	if (event == WMWebViewLoaded)
+	if (event == WebViewLoaded)
 		loaded++;
 }
 
-static void linkAction(WMWebView *v, const char *uri, void *data)
+static void linkAction(WebView *v, const char *uri, void *data)
 {
 	(void)v;
 	(void)data;
@@ -80,9 +80,9 @@ static void openView(void)
 {
 	win = WMCreateWindow(tScreen, "test");
 	WMResizeWidget(win, VIEW_WIDTH, VIEW_HEIGHT);
-	view = WMCreateWebView(win);
+	view = CreateWebView(win);
 	WMResizeWidget(view, VIEW_WIDTH, VIEW_HEIGHT);
-	WMSetWebViewAction(view, action, NULL);
+	SetWebViewAction(view, action, NULL);
 	WMRealizeWidget(win);
 	WMMapSubwidgets(win);
 	WMMapWidget(win);
@@ -103,20 +103,20 @@ static void testPages(void)
 	char *title, *missing;
 
 	openView();
-	CHECK(WMGetWebViewURL(view) == NULL);
-	CHECK(WMLoadWebViewURL(view, firstURI));
+	CHECK(GetWebViewURL(view) == NULL);
+	CHECK(LoadWebViewURL(view, firstURI));
 	CHECK_INT(loaded, 1);
-	CHECK_STR(WMGetWebViewURL(view), firstURI);
-	title = WMGetWebViewTitle(view);
+	CHECK_STR(GetWebViewURL(view), firstURI);
+	title = GetWebViewTitle(view);
 	CHECK_STR(title, "The first page");
 	wfree(title);
 	WMFlushScreen(tScreen);
 	CHECK(tPixel(view, 50, 50) == RED);
 	CHECK(tPixel(view, 50, 120) == GREEN);
 	/* the links where their blocks are, resolved against the page */
-	CHECK(WMGetWebViewLinkAt(view, 50, 50) != NULL);
-	CHECK_STR(WMGetWebViewLinkAt(view, 50, 50), secondURI);
-	CHECK(WMGetWebViewLinkAt(view, 50, 200) == NULL);
+	CHECK(GetWebViewLinkAt(view, 50, 50) != NULL);
+	CHECK_STR(GetWebViewLinkAt(view, 50, 50), secondURI);
+	CHECK(GetWebViewLinkAt(view, 50, 200) == NULL);
 
 	/* a link to a fragment of the page: scrolled to it, no new page */
 	tClick(view, 50, 120);
@@ -133,22 +133,22 @@ static void testPages(void)
 	tClick(view, 50, 50);
 	WMFlushScreen(tScreen);
 	CHECK_INT(loaded, 2);
-	CHECK_STR(WMGetWebViewURL(view), secondURI);
-	CHECK(WMGetWebViewTitle(view) == NULL);
+	CHECK_STR(GetWebViewURL(view), secondURI);
+	CHECK(GetWebViewTitle(view) == NULL);
 	CHECK(tPixel(view, 50, 20) == GREEN);
 
 	/* what cannot be read leaves the page shown */
 	missing = wfileuri("/nonexistent/missing.html");
-	CHECK(!WMLoadWebViewURL(view, missing));
-	CHECK_STR(WMGetWebViewURL(view), secondURI);
+	CHECK(!LoadWebViewURL(view, missing));
+	CHECK_STR(GetWebViewURL(view), secondURI);
 
 	/* with an action, the program is told instead */
-	CHECK(WMLoadWebViewURL(view, firstURI));
-	WMSetWebViewLinkAction(view, linkAction, NULL);
+	CHECK(LoadWebViewURL(view, firstURI));
+	SetWebViewLinkAction(view, linkAction, NULL);
 	WMFlushScreen(tScreen);
 	tClick(view, 50, 50);
 	CHECK_STR(clicked, secondURI);
-	CHECK_STR(WMGetWebViewURL(view), firstURI);
+	CHECK_STR(GetWebViewURL(view), firstURI);
 	closeView();
 	wfree(missing);
 	wfree(clicked);
@@ -161,24 +161,24 @@ static void testPages(void)
 static void testText(void)
 {
 	openView();
-	WMSetWebViewHTML(view, "<body style='margin: 0'><a href='x/y.html' style='display: block; width: 50%; height: 40px;"
+	SetWebViewHTML(view, "<body style='margin: 0'><a href='x/y.html' style='display: block; width: 50%; height: 40px;"
 			 " background: rgb(0 0 200)'></a>", "https://example.org/a/");
 	CHECK_INT(loaded, 1);
-	CHECK_STR(WMGetWebViewURL(view), "https://example.org/a/");
+	CHECK_STR(GetWebViewURL(view), "https://example.org/a/");
 	WMFlushScreen(tScreen);
 	CHECK(tPixel(view, 10, 10) == BLUE);
-	CHECK_STR(WMGetWebViewLinkAt(view, 10, 10), "https://example.org/a/x/y.html");
+	CHECK_STR(GetWebViewLinkAt(view, 10, 10), "https://example.org/a/x/y.html");
 	CHECK(tPixel(view, VIEW_WIDTH * 3 / 4, 10) != BLUE);
 	/* wider: the block half of the new width */
 	WMResizeWidget(win, VIEW_WIDTH * 2, VIEW_HEIGHT);
 	WMResizeWidget(view, VIEW_WIDTH * 2, VIEW_HEIGHT);
 	WMFlushScreen(tScreen);
 	CHECK(tPixel(view, VIEW_WIDTH * 3 / 4, 10) == BLUE);
-	CHECK(WMGetWebViewLinkAt(view, VIEW_WIDTH * 3 / 4, 10) != NULL);
+	CHECK(GetWebViewLinkAt(view, VIEW_WIDTH * 3 / 4, 10) != NULL);
 	/* none */
-	WMSetWebViewHTML(view, NULL, NULL);
-	CHECK(WMGetWebViewURL(view) == NULL);
-	CHECK(WMGetWebViewLinkAt(view, 10, 10) == NULL);
+	SetWebViewHTML(view, NULL, NULL);
+	CHECK(GetWebViewURL(view) == NULL);
+	CHECK(GetWebViewLinkAt(view, 10, 10) == NULL);
 	closeView();
 }
 

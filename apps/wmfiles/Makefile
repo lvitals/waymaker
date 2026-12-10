@@ -1,8 +1,8 @@
 # wmfiles -- the file manager of Waymaker, on libwings
 #
-# Plain POSIX make; needs only a C99 compiler and libc (and libwings, built
-# from ../../libwings). No GTK, no Qt, no GIO: libwings reads the types and
-# the programs of the files from the freedesktop.org files themselves.
+# Plain POSIX make; needs only a C99 compiler and libc (and libwings, libquill and
+# libsextant, built from their trees). No GTK, no Qt, no GIO: libwings reads the types
+# and the programs of the files from the freedesktop.org files themselves.
 #
 #   make            wmfiles (builds ../../libwings first)
 #   make check      check that it runs (also: make test)
@@ -30,24 +30,27 @@ DATADIR = $(PREFIX)/share
 WINGS = ../../libwings
 SEXTANT = ../../libsextant
 QUILL = ../../libquill
-# the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
-# here the one built in $(WINGS), and installed the one in LIBDIR (install links them so).
-# It brings the engines (libquill.so, libsextant.so): the thumbnails of documents
+# the programs link the shared libraries (one copy in memory for them all): here the ones
+# built in their trees, and installed the ones in LIBDIR (install links them so). libwings for
+# the windows; Quill, the document engine, on Sextant, for the thumbnails of documents
 LIBDIR = $(PREFIX)/lib
-WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
-WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
+WINGS_LINK = -L$(WINGS) -L$(QUILL) -L$(SEXTANT) -lwings -lquill -lsextant -Wl,-rpath,`cd $(WINGS) && pwd` \
+	-Wl,-rpath,`cd $(QUILL) && pwd` -Wl,-rpath,`cd $(SEXTANT) && pwd`
+WINGS_LINK_INSTALLED = -L$(WINGS) -L$(QUILL) -L$(SEXTANT) -lwings -lquill -lsextant -Wl,-rpath,$(LIBDIR)
 SERVICE = org.waymaker.Files.service
 
-# WEngines.h is built on the engines' public headers (Quill/Quill.h, Sextant/SXPlatform.h)
+# documents.c includes Quill's public headers (Quill/QLThumbnail.h, on Sextant/SXPlatform.h)
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I$(SEXTANT)/include -I$(QUILL)/include $(CPPFLAGS)
 
-OBJS = main.o catalog.o
+OBJS = main.o documents.o catalog.o
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 
 all: wmfiles run/applications/wmfiles.desktop
 
-wmfiles: $(OBJS) $(WINGS)/libwings.so
+wmfiles: $(OBJS) $(WINGS)/libwings.so $(QUILL)/libquill.so
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(LIBS)
+
+main.o documents.o: documents.h
 
 catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 	$(WINGS)/tools/po2c WMFilesCatalogs $@ $(PO_FILES)
@@ -63,6 +66,10 @@ $(WINGS)/libwings.a: FORCE
 
 $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
+
+# libquill.so builds libsextant.so first
+$(QUILL)/libquill.so: FORCE
+	cd $(QUILL) && $(MAKE) libquill.so
 
 FORCE:
 
@@ -82,8 +89,10 @@ check: wmfiles
 	./wmfiles --help >/dev/null && echo "all tests passed"
 
 install: wmfiles
-	# first the library it loads
+	# first the libraries it loads
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
+	cd $(SEXTANT) && $(MAKE) install-so PREFIX=$(PREFIX)
+	cd $(QUILL) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(BINDIR) $(DESTDIR)$(DATADIR)/applications \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps $(DESTDIR)$(DATADIR)/dbus-1/services \
 		$(DESTDIR)$(DATADIR)/man/man1

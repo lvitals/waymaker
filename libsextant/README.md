@@ -28,9 +28,10 @@ make install PREFIX=/usr/local      # the libraries, include/Sextant/, libsextan
 | `tools/` | the generators of the tables |
 | `tests/` | the tests, their suites (html5lib, WPT, xmlconf, CSS parsing tests, Unicode; each with its license) and the test platform (`tests/testplatform.h`) |
 
-libwings uses it through `libwings/src/engines/` (the platform of
-libwings, the raster device, `WMWebView`); Quill draws through its
-graphics context.
+It knows nothing of libwings: a program links it beside libwings and
+gives it a platform (`libwings/examples/wmbrowser/`). Quill draws
+through its graphics context; its raster device (`SXRaster.h`) makes
+pixels.
 
 - Guide: [`docs/libsextant/en`](../docs/libsextant/en/01-sextant.md),
   [`docs/libsextant/pt-BR`](../docs/libsextant/pt-BR/01-sextant.md)

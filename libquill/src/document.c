@@ -12,6 +12,7 @@
 #include "quillbaseP.h"
 
 #include <fcntl.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -429,49 +430,83 @@ QLDocumentStatus QLDrawDocumentPage(QLDocument *doc, int page, SXDevice *device)
 	return result == QLDocumentOK ? doc->format->renderPage(doc->state, page, device) : result;
 }
 
-/* a page drawn for the platform's picture: its status kept */
-typedef struct {
-	QLDocument *doc;
-	int page;
-	QLDocumentStatus result;
-} PageDrawing;
-
-static int drawPageOf(void *context, SXDevice *device)
+unsigned char *QLRenderDocumentPage(QLDocument *doc, int page, double pixelsPerPoint, int *width, int *height,
+				    QLDocumentStatus *status)
 {
-	PageDrawing *d = context;
+	QLDocumentSize size;
+	QLDocumentStatus result = QLGetDocumentPageSize(doc, page, &size);
+	unsigned char *rgba = NULL;
+	SXDevice *device = NULL;
+	int w, h;
 
-	d->result = QLDrawDocumentPage(d->doc, d->page, device);
-	return d->result == QLDocumentOK;
+	if (result == QLDocumentOK && !SXRasterSize(size.width, size.height, pixelsPerPoint, &w, &h))
+		result = QLDocumentErrorInvalid;
+	if (result == QLDocumentOK) {
+		rgba = malloc((size_t)w * (size_t)h * 4);
+		device = rgba ? SXNewRasterDevice(rgba, w, h, pixelsPerPoint, doc->platform) : NULL;
+		if (device == NULL)
+			result = QLDocumentErrorNoMemory;
+	}
+	if (result == QLDocumentOK) {
+		result = QLDrawDocumentPage(doc, page, device);
+		if (!SXFinishRasterDevice(device) && result == QLDocumentOK)
+			result = QLDocumentErrorNoMemory;
+	} else if (device) {
+		SXFinishRasterDevice(device);
+	}
+	setStatus(status, result);
+	if (result != QLDocumentOK) {
+		free(rgba);
+		return NULL;
+	}
+	*width = w;
+	*height = h;
+	return rgba;
+}
+
+unsigned char *QLRenderDocumentPageToFit(QLDocument *doc, int page, int maxWidth, int maxHeight, int *width,
+					 int *height, QLDocumentStatus *status)
+{
+	QLDocumentSize size;
+	QLDocumentStatus result = QLGetDocumentPageSize(doc, page, &size);
+
+	if (result == QLDocumentOK && (maxWidth <= 0 || maxHeight <= 0 || size.width <= 0 || size.height <= 0))
+		result = QLDocumentErrorInvalid;
+	if (result != QLDocumentOK) {
+		setStatus(status, result);
+		return NULL;
+	}
+	return QLRenderDocumentPage(doc, page, fmin(maxWidth / size.width, maxHeight / size.height), width, height,
+				    status);
 }
 
 unsigned char *QL_DocumentPagePicture(QLDocument *doc, int page, double pixelsPerPoint, size_t *size,
 				      const char **format, QLDocumentStatus *status)
 {
 	const SXPlatform *platform = doc->platform;
-	PageDrawing drawing = { doc, page, QLDocumentOK };
-	QLDocumentSize pageSize;
-	unsigned char *picture;
+	QLDocumentStatus result = QLDocumentOK;
+	unsigned char *rgba, *picture;
+	int width, height;
 
-	drawing.result = QLGetDocumentPageSize(doc, page, &pageSize);
-	if (drawing.result == QLDocumentOK && !(pixelsPerPoint > 0))
-		drawing.result = QLDocumentErrorInvalid;
-	if (drawing.result == QLDocumentOK &&
-	    (platform == NULL || platform->drawPicture == NULL || platform->imageFormat == NULL))
-		drawing.result = QLDocumentErrorUnsupported;
-	if (drawing.result != QLDocumentOK) {
-		setStatus(status, drawing.result);
+	if (platform == NULL || platform->encodeImage == NULL || platform->imageFormat == NULL) {
+		setStatus(status, QLDocumentErrorUnsupported);
 		return NULL;
 	}
-	picture = platform->drawPicture(platform->data, pageSize.width, pageSize.height, pixelsPerPoint, drawPageOf,
-					&drawing, size);
-	if (picture && (*format = platform->imageFormat(platform->data, picture, *size)) == NULL) {
+	rgba = QLRenderDocumentPage(doc, page, pixelsPerPoint, &width, &height, &result);
+	if (rgba == NULL) {
+		setStatus(status, result);
+		return NULL;
+	}
+	picture = platform->encodeImage(platform->data, rgba, width, height, size);
+	free(rgba);
+	if (picture == NULL)
+		result = QLDocumentErrorNoMemory;
+	else if ((*format = platform->imageFormat(platform->data, picture, *size)) == NULL) {
 		free(picture);
 		picture = NULL;
-		drawing.result = QLDocumentErrorUnsupported;
-	} else if (picture == NULL && drawing.result == QLDocumentOK) {
-		drawing.result = QLDocumentErrorNoMemory;
+		result = QLDocumentErrorUnsupported;
 	}
-	setStatus(status, drawing.result);
+	setStatus(status, result);
 	return picture;
 }
 

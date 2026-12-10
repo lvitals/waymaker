@@ -12,12 +12,10 @@ pictures of the books) Quill asks of a **platform**, Sextant's
 
 Quill is a library of its own, `libquill` (`libquill.a`, `libquill.so`,
 `pkg-config libquill`), in the tree `libquill/`, and knows nothing of a
-toolkit. libwings joins it to its own world in `libwings/src/engines/`:
-the platform (`WMSextantPlatform()`), the pages drawn into an `RImage`,
-the widget `WMDocumentView`, the thumbnails of files. That part is in
-the libwings guide, [chapter 13](../../libwings/en/13-engines.md). A
-program of libwings links `-lwings` alone, which brings `libquill.so`
-and `libsextant.so` with it.
+toolkit, nor libwings it. A program of libwings links Quill beside
+libwings (`-lwings -lquill -lsextant`) and gives it a platform made of
+libwings' API: the libwings guide,
+[chapter 13](../../libwings/en/13-engines.md).
 
 The plan, with every format and the phase that brings it, is in
 [`docs/06-documents.md`](../../06-documents.md).
@@ -55,12 +53,14 @@ QLSaveDocument(doc, "book.cbz", NULL);             /* in its own format */
 QLCloseDocument(doc);
 ```
 
-`platform` is the program's `SXPlatform` (a program of libwings passes
-`WMSextantPlatform()`, and draws a page into an `RImage` with
-`WMRenderDocumentPage`). Build with
+`platform` is the program's `SXPlatform`. A page comes to RGBA pixels
+with `QLRenderDocumentPage(doc, page, pixelsPerPoint, &width, &height,
+&status)` or `QLRenderDocumentPageToFit`, through Sextant's raster
+device; the thumbnail of a file with `QLDocumentThumbnail` of
+`Quill/QLThumbnail.h`. Build with
 `cc -std=c99 program.c $(pkg-config --cflags --libs libquill)`.
 
-The complete example is `libwings/examples/docview.c` (`make examples`): a
+The complete example is `libwings/examples/docview/` (`make examples`): a
 viewer and editor of every registered format, with continuous scrolling,
 zoom, properties, pages inserted, removed and reordered, Save As in any
 writable format, and modes without a display (`-info`, `-convert`,
@@ -75,8 +75,8 @@ document (`QLCreateDocument`). It knows its format, its path
 
 **Platform.** A document and an archive get, when opened or created, the
 `SXPlatform` they will ask for what depends on the system: CRC-32,
-inflate and deflate. A program of libwings passes
-`WMSextantPlatform()`; a test passes its own (`libquill/tests/testplatform.h`). NULL (or a platform
+inflate and deflate. A program of libwings passes one made of
+`WCompress.h`; a test passes its own (`libquill/tests/testplatform.h`). NULL (or a platform
 without an operation) gives what needs none: tar opens and is written;
 ZIP and 7z give `QLArchiveErrorUnsupported`, as does a deflated entry
 without inflate; a ZIP written without deflate keeps its entries
@@ -171,8 +171,8 @@ and stay valid until the next change. Buffers from `QLArchive.h` belong to the c
 | `QLDocumentStatus QLGetDocumentPageSize(QLDocument *, int page, QLDocumentSize *)` | the size in points |
 | `QLDocumentStatus QLDrawDocumentPage(QLDocument *, int page, SXDevice *device)` | the page drawn through a device of Sextant's graphics context (`SXGraphics.h`), in points, y down; the device decides what comes of it |
 
-The device is the program's: pixels (libwings' raster device, behind
-`WMRenderDocumentPage`), the text and the links of the page (Sextant's
+The device is the program's: pixels (Sextant's raster device,
+`SXRaster.h`, behind `QLRenderDocumentPage`), the text and the links of the page (Sextant's
 text and link devices, `SXText.h`, which `QLGetDocumentPageText` and
 `QLGetDocumentPageLinks` use), a list of what was drawn in a test.
 
@@ -230,10 +230,11 @@ for (int i = 0; QLGetDocumentOutlineItem(doc, i, &item); i++)
 
 ### Showing a document
 
-libwings' widget `WMDocumentView` (`<WINGs/WDocumentView.h>`) shows a
-document in a window: its pages scrolled as one, zoom, selection,
-search, links, the file opened again when it changes on disk. See the
-libwings guide, [chapter 13](../../libwings/en/13-engines.md).
+docview's widget (`libwings/examples/docview/documentview.c`, made with
+libwings' public API for widgets) shows a document in a window: its
+pages scrolled as one, zoom, selection, search, links, the file opened
+again when it changes on disk. See the libwings guide,
+[chapter 13](../../libwings/en/13-engines.md).
 
 ### Editing
 
@@ -277,7 +278,8 @@ forms.
 
 Any readable format can be saved in any writable one. What the destination
 cannot hold is converted (for comic books, pages become pictures at
-`rasterPixelsPerInch`, drawn by the platform's `drawPicture`) or left out. Saving is atomic: the old file is
+`rasterPixelsPerInch`, drawn by Sextant's raster device and encoded by
+the platform's `encodeImage`) or left out. Saving is atomic: the old file is
 replaced only once the new one is complete, so saving over the open file
 is safe.
 
@@ -469,8 +471,8 @@ device, those of the PDF imaging model, through `SXFillPath`,
 the fonts are described in the Sextant guide,
 [section 5](../../libsextant/en/01-sextant.md#5-the-graphics-context).
 A picture the platform must draw (a page of another format written into
-a book) is drawn by `platform->drawPicture` through the same device
-table, and comes back encoded.
+a book) is drawn by Sextant's raster device and encoded by
+`platform->encodeImage`.
 
 ### A new format, step by step
 
@@ -542,7 +544,8 @@ it keeps state per open archive, as 7z keeps its folders). Add its value to
 - **Everything of the system through the platform** the document or
   archive was given: compression (`inflate`, `inflatePrefix`,
   `deflate`, `crc32`), the pictures (`imageFormat`, `imageSize`,
-  `turnImage`) and a page drawn as a picture (`drawPicture`). Without
+  `turnImage`, `decodeImage`) and a page encoded as a picture
+(`encodeImage`). Without
   them, what needs them gives `QLDocumentErrorUnsupported`.
 - **Tests** with files made by other programs (zip, tar, bsdtar, 7-Zip and
   Python during development), fixtures of them in the tests, clean

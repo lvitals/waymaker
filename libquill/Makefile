@@ -41,13 +41,13 @@ BASE_OBJS = base/quillbase.o
 # the archives: ZIP, tar, 7z and its LZMA
 ARCHIVE_OBJS = src/archive/archive.o src/archive/zip.o src/archive/tar.o src/archive/7z.o src/archive/lzma.o
 # the model (the table of formats, the checks, undo) and the formats
-DOCUMENT_OBJS = src/document.o src/formats/comic.o
+DOCUMENT_OBJS = src/document.o src/thumbnail.o src/formats/comic.o
 OBJS = $(BASE_OBJS) $(ARCHIVE_OBJS) $(DOCUMENT_OBJS)
 
-PUBLIC_HEADERS = include/Quill/Quill.h include/Quill/QLArchive.h
+PUBLIC_HEADERS = include/Quill/Quill.h include/Quill/QLArchive.h include/Quill/QLThumbnail.h
 HEADERS = $(PUBLIC_HEADERS) base/quillbaseP.h src/documentP.h src/archive/archiveP.h \
 	$(SEXTANT)/include/Sextant/SXPlatform.h $(SEXTANT)/include/Sextant/SXGraphics.h \
-	$(SEXTANT)/include/Sextant/SXText.h $(SEXTANT)/include/Sextant/SXDOM.h $(SEXTANT)/include/Sextant/SXUnicode.h
+	$(SEXTANT)/include/Sextant/SXText.h $(SEXTANT)/include/Sextant/SXRaster.h $(SEXTANT)/include/Sextant/SXDOM.h $(SEXTANT)/include/Sextant/SXUnicode.h
 
 TESTS = tests/test_quill
 TEST_OBJS = tests/test_quill.o

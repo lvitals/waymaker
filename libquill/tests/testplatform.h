@@ -7,8 +7,8 @@
  *   "TPIC", the width and the height (two bytes each, big-endian) and
  *   one byte of color; told and measured from those, turned by swapping
  *   the width and the height on a quarter turn (the turns asked counted);
- * - a page drawn as a picture: a TPIC of the pixels asked, its color the
- *   number of images drawn on it;
+ * - a TPIC decoded: its pixels all of its one grey; pixels encoded: a TPIC
+ *   of their size, its color the red of the first pixel;
  * - the CRC-32 of ZIP and 7z, bit by bit; no deflate, so a ZIP keeps its
  *   entries stored.
  *
@@ -74,33 +74,36 @@ static unsigned char *testTurnImage(void *data, const unsigned char *bytes, size
 	return quarterTurns % 2 ? testPicture((int)h, (int)w, bytes[8]) : testPicture((int)w, (int)h, bytes[8]);
 }
 
-/* the device a page is drawn on: it counts the images */
-typedef struct {
-	SXDevice device;
-	int images;
-} CountingDevice;
-
-static void countImage(SXDevice *device, SXImage *image, SXMatrix placement, double alpha, SXBlendMode blend)
+/* a TPIC's pixels: all of its one grey, opaque */
+static unsigned char *testDecodeImage(void *data, const unsigned char *bytes, size_t size, int width, int height,
+				      double maxPixels, int *outWidth, int *outHeight, int *scalable)
 {
-	(void)image;
-	(void)placement;
-	(void)alpha;
-	(void)blend;
-	((CountingDevice *)device)->images++;
+	double w, h, ratio;
+	unsigned char *rgba;
+
+	(void)width;
+	(void)height;
+	if (!testImageSize(data, bytes, size, &w, &h, &ratio) || w <= 0 || h <= 0 || w * h > maxPixels)
+		return NULL;
+	rgba = malloc((size_t)(w * h * 4));
+	if (rgba == NULL)
+		return NULL;
+	for (size_t i = 0; i < (size_t)(w * h); i++) {
+		rgba[4 * i] = rgba[4 * i + 1] = rgba[4 * i + 2] = bytes[8];
+		rgba[4 * i + 3] = 255;
+	}
+	*outWidth = (int)w;
+	*outHeight = (int)h;
+	*scalable = 0;
+	return rgba;
 }
 
-static const SXDeviceOps countingOps = { .drawImage = countImage };
-
-static unsigned char *testDrawPicture(void *data, double width, double height, double pixelsPerPoint,
-				      int (*draw)(void *context, SXDevice *device), void *context, size_t *outSize)
+/* pixels as a TPIC: its color the red of the first pixel */
+static unsigned char *testEncodeImage(void *data, const unsigned char *rgba, int width, int height, size_t *outSize)
 {
-	CountingDevice d = { { &countingOps, { pixelsPerPoint, 0, 0, pixelsPerPoint, 0, 0 } }, 0 };
-
 	(void)data;
-	if (!draw(context, &d.device))
-		return NULL;
 	*outSize = TPIC_SIZE;
-	return testPicture((int)ceil(width * pixelsPerPoint), (int)ceil(height * pixelsPerPoint), (unsigned char)d.images);
+	return testPicture(width, height, rgba[0]);
 }
 
 static uint32_t testCrc32(void *data, uint32_t crc, const void *bytes, size_t size)
@@ -122,7 +125,8 @@ static const SXPlatform testPlatform = {
 	.imageFormat = testImageFormat,
 	.imageSize = testImageSize,
 	.turnImage = testTurnImage,
-	.drawPicture = testDrawPicture,
+	.encodeImage = testEncodeImage,
+	.decodeImage = testDecodeImage,
 };
 
 #endif

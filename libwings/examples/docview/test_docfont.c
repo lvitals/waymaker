@@ -13,9 +13,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "test.h"
-#include "docfontP.h"
-#include "rasterdeviceP.h"
-#include "fontdata.h"
+#include "docfont.h"
+#include "platform.h"
+
+#include <Sextant/Sextant.h>
 #include "testfont.h"
 
 #include <stdio.h>
@@ -69,33 +70,33 @@ static void testOutlines(void)
 {
 	unsigned char data[512];
 	size_t size = buildFont(data);
-	W_DocFont *font = W_DocOpenFont(data, size, 0);
+	DocFont *font = DocOpenFont(data, size, 0);
 	const SXPath *path;
 	double advance;
 
 	CHECK(font != NULL);
 	if (font == NULL)
 		return;
-	path = W_DocFontGlyph(font, 1, &advance);
+	path = DocFontGlyph(font, 1, &advance);
 	CHECK(path != NULL);
 	CHECK(advance == 0.6);
 	if (path) {
 		CHECK(boundedBy(path, 0, 0, 0.5, 0.7));
 		CHECK_INT(path->verbCount, 5);	/* move, three lines, close */
 	}
-	path = W_DocFontGlyph(font, 2, &advance);
+	path = DocFontGlyph(font, 2, &advance);
 	CHECK(advance == 0.5);	/* defaultWidthX */
 	/* seac: A's square and the accent's, moved by (0.2, 0.8) */
-	path = W_DocFontGlyph(font, 3, &advance);
+	path = DocFontGlyph(font, 3, &advance);
 	CHECK(advance == 0.6);
 	if (path) {
 		CHECK_INT(path->verbCount, 10);
 		CHECK(boundedBy(path, 0, 0, 0.5, 0.9));
 	}
 	/* kept: the same outline the second time */
-	CHECK(W_DocFontGlyph(font, 3, &advance) == path);
-	CHECK(W_DocFontGlyph(font, 99, &advance) == NULL);
-	W_DocCloseFont(font);
+	CHECK(DocFontGlyph(font, 3, &advance) == path);
+	CHECK(DocFontGlyph(font, 99, &advance) == NULL);
+	DocCloseFont(font);
 }
 
 /* Type 1 (Adobe Type 1 Font Format) */
@@ -439,30 +440,28 @@ static void testDrawnGlyph(void)
 {
 	unsigned char data[512];
 	size_t size = buildFont(data);
-	W_DocFont *font = W_DocOpenFont(data, size, 0);
-	RImage *image = RCreateImage(20, 20, 0);
-	W_RasterDevice raster;
+	DocFont *font = DocOpenFont(data, size, 0);
+	unsigned char rgba[20 * 20 * 4];
+	SXDevice *device = SXNewRasterDevice(rgba, 20, 20, 1, WingsPlatform(NULL));
 	SXPaint black = SXSolidPaint(0, 0, 0);
 	/* 10 points a size, the baseline at y 15, y down */
 	SXMatrix glyphToPage = { 10, 0, 0, -10, 2, 15 };
 	const unsigned char *p;
 
-	if (font == NULL || image == NULL) {
+	if (font == NULL || device == NULL) {
 		CHECK(0);
 		return;
 	}
-	W_InitRasterDevice(&raster, image, 1);
-	raster.device.ops->fillGlyph(&raster.device, W_DocFontHandle(font), 1, glyphToPage, &black, "A");
-	CHECK(W_FinishRasterDevice(&raster));
+	SXFillGlyph(device, DocFontHandle(font), 1, glyphToPage, &black, "A");
+	CHECK(SXFinishRasterDevice(device));
 	/* A is 5 x 7 points: x 2 to 7, y 8 to 15 */
-	p = image->data + (10 * 20 + 4) * 3;
+	p = rgba + (10 * 20 + 4) * 4;
 	CHECK(p[0] == 0);
-	p = image->data + (10 * 20 + 8) * 3;
+	p = rgba + (10 * 20 + 8) * 4;
 	CHECK(p[0] == 255);
-	p = image->data + (7 * 20 + 4) * 3;
+	p = rgba + (7 * 20 + 4) * 4;
 	CHECK(p[0] == 255);
-	RReleaseImage(image);
-	W_DocCloseFont(font);
+	DocCloseFont(font);
 }
 
 int main(void)

@@ -8,6 +8,7 @@
 
 #include <WINGs/WINGs.h>
 #include <WINGs/WBackend.h>
+#include <WINGs/WDesktop.h>
 
 #include "wutilP.h"
 #include "fontdata.h"
@@ -438,13 +439,6 @@ typedef void W_ThumbnailReadyProc(const char *path, void *data);
 RImage *W_Thumbnail(const char *path, const char *type, int size, W_ThumbnailReadyProc *ready, void *data);
 void W_ThumbnailsForget(void *data);
 void W_ThumbnailsFinish(void);	/* every one asked made now (tests) */
-/* a library of the program that draws thumbnails itself: reads says it reads a file (by its type or name), draw
- * makes its thumbnail as large as fits in pixels x pixels (NULL: it cannot); added once, kept */
-typedef struct {
-	Bool (*reads)(const char *path, const char *type);
-	RImage *(*draw)(const char *path, int pixels);
-} W_ThumbnailReader;
-void W_AddThumbnailReader(const W_ThumbnailReader *reader);
 char *W_MD5Hex(const char *text);
 char **W_SplitExecLine(const char *exec);	/* desktop.c */
 
@@ -566,7 +560,8 @@ void W_FileJobsFinish(void);	/* every job to its end now (tests) */
 Bool W_FileJobAnswer(int answer, Bool forAll);	/* the question of the job waiting answered (tests) */
 
 /* the changes of a folder as they happen (wfilewatch.c: inotify where there is one) */
-enum { W_FOLDER_ADDED, W_FOLDER_REMOVED, W_FOLDER_CHANGED, W_FOLDER_GONE };
+enum { W_FOLDER_ADDED = WMFolderAdded, W_FOLDER_REMOVED = WMFolderRemoved, W_FOLDER_CHANGED = WMFolderChanged,
+       W_FOLDER_GONE = WMFolderGone };
 typedef struct W_FolderWatch W_FolderWatch;
 /* name: the entry added, removed or changed; NULL with W_FOLDER_GONE (the folder itself) */
 typedef void W_FolderChangeProc(const char *dir, const char *name, int what, void *data);

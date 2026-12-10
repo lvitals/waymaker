@@ -5,10 +5,6 @@
  * a character none of them has. What the faces are made of is in
  * WFontFile.h.
  *
- * Where a program runs decides what these give, so the core of the web
- * engine (Sextant) never includes this header: it asks its platform,
- * whose port on libwings is built on these (webportwings.c).
- *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #ifndef _WSYSTEMFONTS_H_

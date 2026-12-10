@@ -10,8 +10,6 @@
 #include "testui.h"
 #include "WINGsP.h"
 
-#include <Quill/Quill.h>
-#include <WINGs/WEngines.h>
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -1405,6 +1403,31 @@ static void thumbReady(const char *path, void *data)
 }
 
 /* the Thumbnail Managing Standard: MD5 of the URI, made in the background, cached with Thumb::MTime */
+/* a reader of the program's: files named *.test, drawn as a red page of 300 x 400 scaled to fit */
+static int readerDraws;
+
+static Bool testReads(const char *path, const char *type)
+{
+	size_t n = strlen(path);
+
+	(void)type;
+	return n > 5 && strcmp(path + n - 5, ".test") == 0;
+}
+
+static RImage *testDraw(const char *path, int pixels)
+{
+	RImage *image = RCreateImage((unsigned)(pixels * 3 / 4), (unsigned)pixels, False);
+	RColor red = { 200, 0, 0, 255 };
+
+	(void)path;
+	readerDraws++;
+	if (image)
+		RClearImage(image, &red);
+	return image;
+}
+
+static const WMThumbnailReader testReader = { testReads, testDraw };
+
 static void testThumbnails(void)
 {
 	char base[256], *img, *cache, *uri, *md5, *file, *mt, *old = getenv("XDG_CACHE_HOME");
@@ -1452,29 +1475,30 @@ static void testThumbnails(void)
 	CHECK(mt && strcmp(mt, uri) == 0);
 	free(mt);
 
-	/* a comic book: its cover, drawn by the document engine (no thumbnailer is installed here) */
+	/* a file of a format of the program's: its reader draws it (no thumbnailer is installed here) */
 	{
-		char *book = wstrprintf("%s/book.cbz", base);
-		QLDocument *doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), WMSextantPlatform(), NULL);
-		RImage *cover = RCreateImage(300, 400, False);
-		RColor red = { 200, 0, 0, 255 };
+		char *book = wstrprintf("%s/book.test", base);
+		FILE *f = fopen(book, "w");
 
-		WMReadDocumentThumbnails();	/* the program links libwdoc and asks for it */
-		RClearImage(cover, &red);
-		WMInsertDocumentRImage(doc, 0, cover);
-		RReleaseImage(cover);
-		CHECK_INT(QLSaveDocument(doc, book, NULL), QLDocumentOK);
-		QLCloseDocument(doc);
-		thumbsReady = 0;
-		CHECK(W_Thumbnail(book, "application/vnd.comicbook+zip", 64, thumbReady, NULL) == NULL);
+		CHECK(f != NULL);
+		if (f) {
+			fputs("a book", f);
+			fclose(f);
+		}
+		WMAddThumbnailReader(&testReader);
+		WMAddThumbnailReader(&testReader);	/* added once */
+		thumbsReady = readerDraws = 0;
+		CHECK(W_Thumbnail(book, "application/x-test-book", 64, thumbReady, NULL) == NULL);
 		W_ThumbnailsFinish();
 		CHECK(thumbsReady == 1);
-		t = W_Thumbnail(book, "application/vnd.comicbook+zip", 64, thumbReady, NULL);
-		CHECK(t && t->width == 96 && t->height == 128);	/* the normal size, the cover's proportions */
+		CHECK_INT(readerDraws, 1);
+		t = W_Thumbnail(book, "application/x-test-book", 64, thumbReady, NULL);
+		CHECK(t && t->width == 96 && t->height == 128);	/* the normal size, the reader's proportions */
 		if (t) {
 			CHECK(t->data[((size_t)64 * (size_t)t->width + 48) * (t->format == RRGBAFormat ? 4 : 3)] == 200);
 			RReleaseImage(t);
 		}
+		CHECK_INT(readerDraws, 1);	/* kept: not drawn again */
 		wfree(book);
 	}
 

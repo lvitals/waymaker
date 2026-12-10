@@ -29,9 +29,10 @@ make install PREFIX=/usr/local      # the libraries, include/Quill/, libquill.pc
 | `src/archive/` | the archives and LZMA |
 | `tests/` | the tests, on a test platform of their own (`tests/testplatform.h`) |
 
-libwings uses it through `libwings/src/engines/`: the platform of
-libwings, pages drawn into `RImage`s, `WMDocumentView`, the thumbnails
-of documents.
+It knows nothing of libwings: a program links it beside libwings and
+gives it a platform. Pages come to pixels (`QLRenderDocumentPage`), files
+to thumbnails (`QLThumbnail.h`, which wmfiles uses);
+`libwings/examples/docview/` is a whole viewer and editor.
 
 - Guide: [`docs/libquill/en`](../docs/libquill/en/01-quill.md),
   [`docs/libquill/pt-BR`](../docs/libquill/pt-BR/01-quill.md)

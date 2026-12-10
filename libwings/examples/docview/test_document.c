@@ -7,7 +7,7 @@
 
 #include <Quill/QLArchive.h>
 #include <Quill/Quill.h>
-#include <WINGs/WEngines.h>
+#include "platform.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,15 +40,21 @@ static RImage *solid(unsigned width, unsigned height, unsigned char r, unsigned 
 	return image;
 }
 
+/* the bytes of a pixel: RGB, or RGBA as the pages drawn come */
+static size_t channels(const RImage *image)
+{
+	return image->format == RRGBAFormat ? 4 : 3;
+}
+
 /* the red of the middle pixel of a page drawn at its own size */
 static int middleRed(QLDocument *doc, int page)
 {
-	RImage *image = WMRenderDocumentPage(doc, page, 1.0, NULL);
+	RImage *image = RenderDocumentPage(doc, page, 1.0, NULL);
 	int red;
 
 	if (image == NULL)
 		return -1;
-	red = image->data[((size_t)(image->height / 2) * (size_t)image->width + (size_t)(image->width / 2)) * 3];
+	red = image->data[((size_t)(image->height / 2) * (size_t)image->width + (size_t)(image->width / 2)) * channels(image)];
 	RReleaseImage(image);
 	return red;
 }
@@ -57,13 +63,13 @@ static int middleRed(QLDocument *doc, int page)
 static QLDocument *threePages(const QLDocumentFormat *format)
 {
 	QLDocumentStatus status;
-	QLDocument *doc = QLCreateDocument(format, WMSextantPlatform(), &status);
+	QLDocument *doc = QLCreateDocument(format, WingsPlatform(NULL), &status);
 	RImage *red = solid(96, 48, 200, 0, 0), *green = solid(48, 96, 100, 200, 0), *blue = solid(30, 30, 10, 0, 200);
 
 	CHECK_INT(status, QLDocumentOK);
-	CHECK_INT(WMInsertDocumentRImage(doc, 0, red), QLDocumentOK);
-	CHECK_INT(WMInsertDocumentRImage(doc, 1, green), QLDocumentOK);
-	CHECK_INT(WMInsertDocumentRImage(doc, 2, blue), QLDocumentOK);
+	CHECK_INT(InsertDocumentRImage(doc, 0, red), QLDocumentOK);
+	CHECK_INT(InsertDocumentRImage(doc, 1, green), QLDocumentOK);
+	CHECK_INT(InsertDocumentRImage(doc, 2, blue), QLDocumentOK);
 	RReleaseImage(red);
 	RReleaseImage(green);
 	RReleaseImage(blue);
@@ -105,11 +111,11 @@ static void testCreateAndRender(void)
 	/* 96 CSS pixels are an inch: 72 points */
 	CHECK_INT(QLGetDocumentPageSize(doc, 0, &size), QLDocumentOK);
 	CHECK(size.width == 72.0 && size.height == 36.0);
-	image = WMRenderDocumentPage(doc, 0, 2.0, &status);
+	image = RenderDocumentPage(doc, 0, 2.0, &status);
 	CHECK(image && image->width == 144 && image->height == 72);
 	if (image)
 		RReleaseImage(image);
-	image = WMRenderDocumentPageToFit(doc, 1, 20, 20, &status);
+	image = RenderDocumentPageToFit(doc, 1, 20, 20, &status);
 	CHECK(image && image->width <= 20 && image->height == 20);
 	if (image)
 		RReleaseImage(image);
@@ -118,9 +124,9 @@ static void testCreateAndRender(void)
 	CHECK_INT(middleRed(doc, 2), 10);
 
 	/* out of range */
-	CHECK(WMRenderDocumentPage(doc, 3, 1.0, &status) == NULL);
+	CHECK(RenderDocumentPage(doc, 3, 1.0, &status) == NULL);
 	CHECK_INT(status, QLDocumentErrorInvalid);
-	CHECK(WMRenderDocumentPage(doc, 0, 0, &status) == NULL);
+	CHECK(RenderDocumentPage(doc, 0, 0, &status) == NULL);
 	CHECK_INT(QLRemoveDocumentPage(doc, -1), QLDocumentErrorInvalid);
 	CHECK_INT(QLInsertDocumentImage(doc, 0, "not a picture", 13), QLDocumentErrorUnsupported);
 
@@ -188,7 +194,7 @@ static void testSaveAndReopen(void)
 	CHECK_STR(QLGetDocumentPath(doc), path);
 	QLCloseDocument(doc);
 
-	again = QLOpenDocument(path, WMSextantPlatform(), &status);
+	again = QLOpenDocument(path, WingsPlatform(NULL), &status);
 	CHECK_INT(status, QLDocumentOK);
 	CHECK(again != NULL);
 	if (again == NULL)
@@ -207,7 +213,7 @@ static void testSaveAndReopen(void)
 	CHECK_INT(QLSaveDocument(again, path, NULL), QLDocumentOK);
 	CHECK_INT(middleRed(again, 1), 10);
 	QLCloseDocument(again);
-	again = QLOpenDocument(path, WMSextantPlatform(), &status);
+	again = QLOpenDocument(path, WingsPlatform(NULL), &status);
 	CHECK(again && QLDocumentPageCount(again) == 2);
 	if (again)
 		QLCloseDocument(again);
@@ -225,7 +231,7 @@ static void testConvert(void)
 	CHECK_INT(QLSaveDocument(doc, cbt, QLDocumentFormatForFileName(cbt)), QLDocumentOK);
 	CHECK(QLIsDocumentModified(doc));	/* saved in another format: still its own changes unsaved */
 	QLCloseDocument(doc);
-	tar = QLOpenDocument(cbt, WMSextantPlatform(), &status);
+	tar = QLOpenDocument(cbt, WingsPlatform(NULL), &status);
 	CHECK(tar != NULL);
 	if (tar) {
 		CHECK_STR(QLDocumentFormatName(QLGetDocumentFormat(tar)), "CBT");
@@ -235,7 +241,7 @@ static void testConvert(void)
 		CHECK_INT(QLSaveDocument(tar, cbz, QLFindDocumentFormat("CBZ")), QLDocumentOK);
 		QLCloseDocument(tar);
 	}
-	doc = QLOpenDocument(cbz, WMSextantPlatform(), &status);
+	doc = QLOpenDocument(cbz, WingsPlatform(NULL), &status);
 	CHECK(doc && QLDocumentPageCount(doc) == 3);
 	if (doc)
 		QLCloseDocument(doc);
@@ -257,7 +263,7 @@ static void testSevenZip(void)
 	CHECK_INT(QLSaveDocument(doc, cb7, QLFindDocumentFormat("CB7")), QLDocumentOK);
 	QLCloseDocument(doc);
 
-	seven = QLOpenDocument(cb7, WMSextantPlatform(), &status);
+	seven = QLOpenDocument(cb7, WingsPlatform(NULL), &status);
 	CHECK_INT(status, QLDocumentOK);
 	if (seven == NULL)
 		goto done;
@@ -269,14 +275,14 @@ static void testSevenZip(void)
 	CHECK_INT(QLSaveDocument(seven, cb7, NULL), QLDocumentOK);	/* over the file it reads from */
 	QLCloseDocument(seven);
 
-	seven = QLOpenDocument(cb7, WMSextantPlatform(), &status);
+	seven = QLOpenDocument(cb7, WingsPlatform(NULL), &status);
 	CHECK(seven && QLDocumentPageCount(seven) == 3);
 	if (seven) {
 		CHECK_INT(middleRed(seven, 0), 100);
 		CHECK_INT(QLSaveDocument(seven, cbz, QLFindDocumentFormat("CBZ")), QLDocumentOK);
 		QLCloseDocument(seven);
 	}
-	doc = QLOpenDocument(cbz, WMSextantPlatform(), &status);
+	doc = QLOpenDocument(cbz, WingsPlatform(NULL), &status);
 	CHECK(doc && QLDocumentPageCount(doc) == 3);
 	if (doc) {
 		CHECK_INT(middleRed(doc, 0), 100);
@@ -315,7 +321,7 @@ static void testForeignBook(void)
 	images[2] = solid(10, 10, 3, 0, 0);
 	for (i = 0; i < 3; i++)
 		png[i] = RSavePNGToMemory(images[i], &size[i]);
-	w = QLCreateArchiveWriter(path, QLArchiveZip, WMSextantPlatform(), NULL);
+	w = QLCreateArchiveWriter(path, QLArchiveZip, WingsPlatform(NULL), NULL);
 	/* in the archive out of order; their names say: p2, p10, p100 */
 	QLAddArchiveFile(w, "book/p100.png", png[2], size[2], QLArchiveStore, 0);
 	QLAddArchiveFile(w, "book/p2.png", png[0], size[0], QLArchiveStore, 0);
@@ -324,7 +330,7 @@ static void testForeignBook(void)
 	QLAddArchiveFile(w, "ComicInfo.xml", comicInfo, sizeof(comicInfo) - 1, QLArchiveCompress, 0);
 	CHECK_INT(QLFinishArchiveWriter(w), QLArchiveOK);
 
-	doc = QLOpenDocument(path, WMSextantPlatform(), &status);
+	doc = QLOpenDocument(path, WingsPlatform(NULL), &status);
 	CHECK(doc != NULL);
 	if (doc == NULL)
 		return;
@@ -346,7 +352,7 @@ static void testForeignBook(void)
 	CHECK_INT(QLSaveDocument(doc, path, NULL), QLDocumentOK);
 	QLCloseDocument(doc);
 
-	a = QLOpenArchive(path, WMSextantPlatform(), NULL);
+	a = QLOpenArchive(path, WingsPlatform(NULL), NULL);
 	CHECK(a != NULL);
 	if (a) {
 		CHECK(QLFindArchiveEntry(a, "readme.txt") >= 0);
@@ -382,12 +388,12 @@ static void testForeignBook(void)
 /* the red of the pixel at (x, y) of a page drawn at its own size */
 static int redAt(QLDocument *doc, int page, int x, int y)
 {
-	RImage *image = WMRenderDocumentPage(doc, page, 1.0, NULL);
+	RImage *image = RenderDocumentPage(doc, page, 1.0, NULL);
 	int red;
 
 	if (image == NULL)
 		return -1;
-	red = image->data[((size_t)y * (size_t)image->width + (size_t)x) * 3];
+	red = image->data[((size_t)y * (size_t)image->width + (size_t)x) * channels(image)];
 	RReleaseImage(image);
 	return red;
 }
@@ -396,7 +402,7 @@ static void testRotate(void)
 {
 	char *path = pathIn("turned.cbz");
 	QLDocumentStatus status;
-	QLDocument *doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), WMSextantPlatform(), &status), *again;
+	QLDocument *doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), WingsPlatform(NULL), &status), *again;
 	RImage *halves = RCreateImage(96, 48, 0);
 	RColor red = { 250, 0, 0, 255 }, blue = { 0, 0, 250, 255 };
 	QLDocumentSize size;
@@ -404,7 +410,7 @@ static void testRotate(void)
 	/* the left half red, the right half blue: 72 x 36 points */
 	RClearImage(halves, &blue);
 	RFillRectangle(halves, 0, 0, 48, 48, &red);
-	CHECK_INT(WMInsertDocumentRImage(doc, 0, halves), QLDocumentOK);
+	CHECK_INT(InsertDocumentRImage(doc, 0, halves), QLDocumentOK);
 	RReleaseImage(halves);
 
 	/* a quarter turn clockwise: on its side, the left half at the top */
@@ -415,7 +421,7 @@ static void testRotate(void)
 	CHECK_STR(QLDocumentUndoName(doc), "Turn Page");
 	/* saved turned, read back so */
 	CHECK_INT(QLSaveDocument(doc, path, NULL), QLDocumentOK);
-	again = QLOpenDocument(path, WMSextantPlatform(), &status);
+	again = QLOpenDocument(path, WingsPlatform(NULL), &status);
 	CHECK(again != NULL);
 	if (again) {
 		CHECK_INT(QLGetDocumentPageSize(again, 0, &size), QLDocumentOK);
@@ -461,7 +467,7 @@ static void testUndo(void)
 
 	CHECK_INT(QLSaveDocument(doc, path, NULL), QLDocumentOK);
 	QLCloseDocument(doc);
-	doc = QLOpenDocument(path, WMSextantPlatform(), &status);
+	doc = QLOpenDocument(path, WingsPlatform(NULL), &status);
 	if (doc == NULL) {
 		CHECK(0);
 		return;
@@ -489,7 +495,7 @@ static void testUndo(void)
 	{
 		RImage *dark = solid(8, 8, 33, 0, 0);
 
-		CHECK_INT(WMInsertDocumentRImage(doc, 0, dark), QLDocumentOK);
+		CHECK_INT(InsertDocumentRImage(doc, 0, dark), QLDocumentOK);
 		RReleaseImage(dark);
 	}
 	CHECK_INT(QLDocumentPageCount(doc), 4);
@@ -529,7 +535,7 @@ static int turnsAsked;
 static unsigned char *countedTurn(void *data, const unsigned char *bytes, size_t size, int quarterTurns,
 				  size_t *outSize)
 {
-	const SXPlatform *wings = WMSextantPlatform();
+	const SXPlatform *wings = WingsPlatform(NULL);
 
 	(void)data;
 	turnsAsked++;
@@ -538,7 +544,7 @@ static unsigned char *countedTurn(void *data, const unsigned char *bytes, size_t
 
 static void testPicturesByPlatform(void)
 {
-	const SXPlatform *wings = WMSextantPlatform();
+	const SXPlatform *wings = WingsPlatform(NULL);
 	SXPlatform counted = *wings, archivesOnly = { .inflate = wings->inflate, .deflate = wings->deflate,
 						      .crc32 = wings->crc32, .data = wings->data };
 	char *path = pathIn("platform.cbz");
@@ -549,7 +555,7 @@ static void testPicturesByPlatform(void)
 
 	counted.turnImage = countedTurn;
 	doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), &counted, &status);
-	CHECK_INT(WMInsertDocumentRImage(doc, 0, red), QLDocumentOK);
+	CHECK_INT(InsertDocumentRImage(doc, 0, red), QLDocumentOK);
 	/* a page turned is turned by the platform when it is saved */
 	CHECK_INT(QLRotateDocumentPage(doc, 0, 1), QLDocumentOK);
 	CHECK_INT(turnsAsked, 0);
@@ -561,7 +567,7 @@ static void testPicturesByPlatform(void)
 	CHECK(QLOpenDocument(path, &archivesOnly, &status) == NULL);
 	CHECK_INT(status, QLDocumentErrorFormat);
 	doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), &archivesOnly, &status);
-	CHECK_INT(WMInsertDocumentRImage(doc, 0, red), QLDocumentErrorUnsupported);
+	CHECK_INT(InsertDocumentRImage(doc, 0, red), QLDocumentErrorUnsupported);
 	QLCloseDocument(doc);
 	/* told and measured, not turned */
 	archivesOnly.imageFormat = wings->imageFormat;
@@ -588,15 +594,15 @@ static void testNotADocument(void)
 
 	fputs("just text\n", f);
 	fclose(f);
-	CHECK(QLOpenDocument(path, WMSextantPlatform(), &status) == NULL);
+	CHECK(QLOpenDocument(path, WingsPlatform(NULL), &status) == NULL);
 	CHECK_INT(status, QLDocumentErrorFormat);
-	CHECK(QLOpenDocument("/nonexistent/file.cbz", WMSextantPlatform(), &status) == NULL);
+	CHECK(QLOpenDocument("/nonexistent/file.cbz", WingsPlatform(NULL), &status) == NULL);
 	CHECK_INT(status, QLDocumentErrorOpen);
 	/* a ZIP without pictures is no comic book */
-	w = QLCreateArchiveWriter(zip, QLArchiveZip, WMSextantPlatform(), NULL);
+	w = QLCreateArchiveWriter(zip, QLArchiveZip, WingsPlatform(NULL), NULL);
 	QLAddArchiveFile(w, "a.txt", "a", 1, QLArchiveStore, 0);
 	QLFinishArchiveWriter(w);
-	CHECK(QLOpenDocument(zip, WMSextantPlatform(), &status) == NULL);
+	CHECK(QLOpenDocument(zip, WingsPlatform(NULL), &status) == NULL);
 	CHECK_INT(status, QLDocumentErrorFormat);
 	unlink(path);
 	unlink(zip);

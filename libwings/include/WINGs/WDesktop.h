@@ -186,6 +186,8 @@ WMArray *WMApplicationsForMimeType(const char *type);
  */
 Bool WMSetDefaultApplicationForMimeType(const char *type, const char *id);
 
+/* what changed in a folder watched: the entry named added, removed or changed, or the folder itself gone */
+enum { WMFolderAdded, WMFolderRemoved, WMFolderChanged, WMFolderGone };
 /* the changes of a folder as they happen (name NULL: the folder itself went); NULL: it cannot be watched */
 struct W_FolderWatch;
 struct W_FolderWatch *WMWatchFolder(const char *dir,

@@ -3,10 +3,9 @@
  *
  * CRC-32 (ISO 3309, as ZIP, PNG and gzip use it), Adler-32 (RFC 1950),
  * raw deflate streams (RFC 1951) and zlib streams (RFC 1950), written and
- * read without zlib. PNG pictures, ZIP archives and the documents built
- * on them (comic books, EPUB, OpenDocument, XPS) and the streams of PDF
- * files all go through here (the engines through the platform of
- * libwings, WEngines.h). LZMA, for 7z, is Quill's (Quill/QLArchive.h).
+ * read without zlib: the PNG pictures of libwings, and what a program
+ * reads or writes of ZIP archives, the documents built on them and the
+ * streams of PDF files.
  *
  * Every buffer returned is malloc'ed and belongs to the caller (free()).
  * A result of zero bytes is still a valid pointer.

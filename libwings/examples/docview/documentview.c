@@ -1,9 +1,9 @@
 /*
- * wdocumentview.c -- WMDocumentView: the pages of a document, scrolled as one
+ * documentview.c -- the pages of a document, scrolled as one (documentview.h)
  *
  * A scroll view whose content is a canvas as tall as all the pages, one
  * under the other with a gap around each. A page is drawn by the engine
- * (WMRenderDocumentPage) when it comes into sight, at the screen's
+ * (QLRenderDocumentPage, Sextant's raster device) when it comes into sight, at the screen's
  * resolution, and kept among the last CACHED_PAGES drawn. Its text and
  * links (QLGetDocumentPageText, QLGetDocumentPageLinks) are read the
  * first time the pointer or a search needs them and kept until the
@@ -20,10 +20,10 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "WINGsP.h"
+#include "documentview.h"
+#include "platform.h"
 
-#include <WINGs/WDocumentView.h>
-#include <WINGs/WEngines.h>
+#include <WINGs/WDesktop.h>
 
 #include <math.h>
 #include <stdlib.h>
@@ -66,12 +66,12 @@ typedef struct {
 	Bool exists;
 } FileIdentity;
 
-typedef struct W_DocumentView {
-	W_Class widgetClass;
-	W_View *view;
+struct DocumentView {
+	int widgetClass;	/* the first two members of every widget */
+	WMView *view;
 
 	WMScrollView *scroll;
-	W_View *canvas;
+	WMView *canvas;
 
 	QLDocument *doc;
 	/* the layout: every page's size in points, its zoom and its top in the canvas */
@@ -80,8 +80,8 @@ typedef struct W_DocumentView {
 	int *pageTop;
 	int pageCount, contentWidth, contentHeight;
 	double zoom;
-	WMDocumentViewFit fit;
-	int shownPage;		/* the page last told (WMDocumentViewPageChanged) */
+	DocumentViewFit fit;
+	int shownPage;		/* the page last told (DocumentViewPageChanged) */
 
 	CachedPage cache[CACHED_PAGES];
 	unsigned long paintClock;
@@ -101,14 +101,17 @@ typedef struct W_DocumentView {
 
 	/* the file, watched */
 	char *path;
-	W_FolderWatch *watch;
+	struct W_FolderWatch *watch;
 	FileIdentity known;
 
-	WMDocumentViewAction *action;
+	DocumentViewAction *action;
 	void *actionData;
-	WMDocumentViewLinkAction *linkAction;
+	DocumentViewLinkAction *linkAction;
 	void *linkData;
-} DocumentView;
+};
+
+/* the class of the widget, registered with libwings the first time one is made */
+static int documentViewClass;
 
 static void relayout(DocumentView *dv);
 
@@ -137,16 +140,13 @@ static void dropPageContents(DocumentView *dv)
 	dv->pressedLink = NULL;
 }
 
-/* an RImage drawn on paper (opaque) as ARGB pixels */
-static uint32_t *toARGB(RImage *image)
+/* pixels drawn on paper (opaque) as ARGB */
+static uint32_t *toARGB(const unsigned char *rgba, size_t count)
 {
-	int bpp = image->format == RRGBAFormat ? 4 : 3;
-	size_t count = (size_t)image->width * (size_t)image->height;
 	uint32_t *pixels = wmalloc(count * sizeof(uint32_t));
-	const unsigned char *s = image->data;
 
-	for (size_t i = 0; i < count; i++, s += bpp)
-		pixels[i] = OPAQUE_ARGB | (uint32_t)s[0] << 16 | (uint32_t)s[1] << 8 | s[2];
+	for (size_t i = 0; i < count; i++, rgba += 4)
+		pixels[i] = OPAQUE_ARGB | (uint32_t)rgba[0] << 16 | (uint32_t)rgba[1] << 8 | rgba[2];
 	return pixels;
 }
 
@@ -154,7 +154,8 @@ static uint32_t *toARGB(RImage *image)
 static CachedPage *drawnPage(DocumentView *dv, int page, double pixelsPerPoint, QLDocumentStatus *status)
 {
 	CachedPage *slot = &dv->cache[0];
-	RImage *image;
+	unsigned char *rgba;
+	int width, height;
 
 	*status = QLDocumentOK;
 	for (int i = 0; i < CACHED_PAGES; i++) {
@@ -167,17 +168,17 @@ static CachedPage *drawnPage(DocumentView *dv, int page, double pixelsPerPoint, 
 		if (c->lastUse < slot->lastUse)
 			slot = c;
 	}
-	image = WMRenderDocumentPage(dv->doc, page, pixelsPerPoint, status);
-	if (image == NULL)
+	rgba = QLRenderDocumentPage(dv->doc, page, pixelsPerPoint, &width, &height, status);
+	if (rgba == NULL)
 		return NULL;
 	wfree(slot->pixels);
 	slot->page = page;
 	slot->pixelsPerPoint = pixelsPerPoint;
-	slot->pixels = toARGB(image);
-	slot->width = (unsigned)image->width;
-	slot->height = (unsigned)image->height;
+	slot->pixels = toARGB(rgba, (size_t)width * (size_t)height);
+	slot->width = (unsigned)width;
+	slot->height = (unsigned)height;
 	slot->lastUse = ++dv->paintClock;
-	RReleaseImage(image);
+	free(rgba);
 	return slot;
 }
 
@@ -248,11 +249,11 @@ static void measurePages(DocumentView *dv)
 
 static double clampZoom(double zoom)
 {
-	return fmax(WMDocumentViewMinZoom, fmin(WMDocumentViewMaxZoom, zoom));
+	return fmax(DocumentViewMinZoom, fmin(DocumentViewMaxZoom, zoom));
 }
 
 
-static void tell(DocumentView *dv, WMDocumentViewEvent event)
+static void tell(DocumentView *dv, DocumentViewEvent event)
 {
 	if (dv->action)
 		dv->action(dv, event, dv->actionData);
@@ -269,7 +270,7 @@ static double fittedZoom(const DocumentView *dv, WMRect visible, int page)
 	double width = ((int)visible.size.width - 2 * PAGE_GAP) / (dv->sizes[page].width * SCREEN_PIXELS_PER_POINT);
 	double height = ((int)visible.size.height - 2 * PAGE_GAP) / (dv->sizes[page].height * SCREEN_PIXELS_PER_POINT);
 
-	return clampZoom(dv->fit == WMDocumentViewFitPage ? fmin(width, height) : width);
+	return clampZoom(dv->fit == DocumentViewFitPage ? fmin(width, height) : width);
 }
 
 /* the pages placed at their zoom (fitted to the view's size, or the one set), the canvas sized to them */
@@ -279,7 +280,7 @@ static void relayout(DocumentView *dv)
 	int y = PAGE_GAP, widest = 0;
 
 	for (int i = 0; i < dv->pageCount; i++)
-		dv->pageZoom[i] = dv->fit != WMDocumentViewFitNone ? fittedZoom(dv, visible, i) : dv->zoom;
+		dv->pageZoom[i] = dv->fit != DocumentViewFitNone ? fittedZoom(dv, visible, i) : dv->zoom;
 	for (int i = 0; i < dv->pageCount; i++) {
 		dv->pageTop[i] = y;
 		y += pageHeightPixels(dv, i) + PAGE_GAP;
@@ -287,8 +288,8 @@ static void relayout(DocumentView *dv)
 	}
 	dv->contentWidth = WMAX((int)visible.size.width, widest + 2 * PAGE_GAP);
 	dv->contentHeight = WMAX((int)visible.size.height, y);
-	W_ResizeView(dv->canvas, (unsigned)dv->contentWidth, (unsigned)dv->contentHeight);
-	W_InvalidateView(dv->canvas);
+	WMResizeView(dv->canvas, (unsigned)dv->contentWidth, (unsigned)dv->contentHeight);
+	WMRedisplayView(dv->canvas);
 }
 
 /* the page at a height of the canvas: the one whose gap above it or body it is in */
@@ -300,7 +301,7 @@ static int pageAtHeight(const DocumentView *dv, int y)
 	return 0;
 }
 
-int WMGetDocumentViewPage(WMDocumentView *dv)
+int GetDocumentViewPage(DocumentView *dv)
 {
 	WMRect visible = WMGetScrollViewVisibleRect(dv->scroll);
 
@@ -312,7 +313,7 @@ static void scrollTo(DocumentView *dv, int x, int y)
 	WMScrollViewScrollPoint(dv->scroll, wmkpoint(x, y));
 }
 
-void WMShowDocumentViewPoint(WMDocumentView *dv, int page, double x, double y)
+void ShowDocumentViewPoint(DocumentView *dv, int page, double x, double y)
 {
 	WMRect visible = WMGetScrollViewVisibleRect(dv->scroll);
 	int left, top;
@@ -325,12 +326,12 @@ void WMShowDocumentViewPoint(WMDocumentView *dv, int page, double x, double y)
 	scrollTo(dv, left, top);
 }
 
-void WMShowDocumentViewPage(WMDocumentView *dv, int page)
+void ShowDocumentViewPage(DocumentView *dv, int page)
 {
-	WMShowDocumentViewPoint(dv, page, -1, -1);
+	ShowDocumentViewPoint(dv, page, -1, -1);
 }
 
-void WMScrollDocumentViewScreens(WMDocumentView *dv, int screens)
+void ScrollDocumentViewScreens(DocumentView *dv, int screens)
 {
 	WMRect visible = WMGetScrollViewVisibleRect(dv->scroll);
 
@@ -364,47 +365,47 @@ static void centreOn(DocumentView *dv, int page, double x, double y)
 /* the place kept across a new layout: a whole page fitted shows the page in the middle; else that point stays */
 static void keepPlace(DocumentView *dv, int page, double x, double y)
 {
-	if (dv->fit == WMDocumentViewFitPage)
-		WMShowDocumentViewPage(dv, page);
+	if (dv->fit == DocumentViewFitPage)
+		ShowDocumentViewPage(dv, page);
 	else
 		centreOn(dv, page, x, y);
 }
 
 /* a new zoom, what is in the middle of the view staying there */
-static void applyZoom(DocumentView *dv, WMDocumentViewFit fit, double zoom)
+static void applyZoom(DocumentView *dv, DocumentViewFit fit, double zoom)
 {
 	int page;
-	double x, y, before = WMGetDocumentViewZoom(dv);
-	WMDocumentViewFit fitBefore = dv->fit;
+	double x, y, before = GetDocumentViewZoom(dv);
+	DocumentViewFit fitBefore = dv->fit;
 
 	middlePoint(dv, &page, &x, &y);
 	dv->fit = fit;
 	dv->zoom = clampZoom(zoom);
 	relayout(dv);
 	keepPlace(dv, page, x, y);
-	if (WMGetDocumentViewZoom(dv) != before || dv->fit != fitBefore)
-		tell(dv, WMDocumentViewZoomChanged);
+	if (GetDocumentViewZoom(dv) != before || dv->fit != fitBefore)
+		tell(dv, DocumentViewZoomChanged);
 }
 
 /* the zoom set, or when fitting the one of the page in the middle */
-double WMGetDocumentViewZoom(WMDocumentView *dv)
+double GetDocumentViewZoom(DocumentView *dv)
 {
-	if (dv->fit != WMDocumentViewFitNone && dv->pageCount)
-		return dv->pageZoom[WMGetDocumentViewPage(dv)];
+	if (dv->fit != DocumentViewFitNone && dv->pageCount)
+		return dv->pageZoom[GetDocumentViewPage(dv)];
 	return dv->zoom;
 }
 
-void WMSetDocumentViewZoom(WMDocumentView *dv, double zoom)
+void SetDocumentViewZoom(DocumentView *dv, double zoom)
 {
-	applyZoom(dv, WMDocumentViewFitNone, zoom);
+	applyZoom(dv, DocumentViewFitNone, zoom);
 }
 
-WMDocumentViewFit WMGetDocumentViewFit(WMDocumentView *dv)
+DocumentViewFit GetDocumentViewFit(DocumentView *dv)
 {
 	return dv->fit;
 }
 
-void WMSetDocumentViewFit(WMDocumentView *dv, WMDocumentViewFit fit)
+void SetDocumentViewFit(DocumentView *dv, DocumentViewFit fit)
 {
 	applyZoom(dv, fit, dv->zoom);
 }
@@ -436,7 +437,7 @@ static void canvasToPageOf(const DocumentView *dv, int page, int x, int y, doubl
 	*py = (y - dv->pageTop[page]) / pixelsPerPoint(dv, page);
 }
 
-Bool WMDocumentViewPagePoint(WMDocumentView *dv, int x, int y, int *page, double *px, double *py)
+Bool DocumentViewPagePoint(DocumentView *dv, int x, int y, int *page, double *px, double *py)
 {
 	WMPoint view = WMGetViewScreenPosition(dv->view), canvas = WMGetViewScreenPosition(dv->canvas);
 
@@ -460,8 +461,12 @@ static WMRect pageRectToCanvas(const DocumentView *dv, int page, const SXBox *r)
 /* the accent of the palette, alpha as given: a highlight over the paper */
 static WMColor *highlight(WMScreen *scr, unsigned short alpha)
 {
-	return WMCreateRGBAColor(scr, WMRedComponentOfColor(scr->accent), WMGreenComponentOfColor(scr->accent),
-				 WMBlueComponentOfColor(scr->accent), alpha, True);
+	WMColor *accent = WMAccentColor(scr), *c;
+
+	c = WMCreateRGBAColor(scr, WMRedComponentOfColor(accent), WMGreenComponentOfColor(accent),
+			      WMBlueComponentOfColor(accent), alpha, True);
+	WMReleaseColor(accent);
+	return c;
 }
 
 static void paintRange(DocumentView *dv, WMPainter *p, WMColor *color, int page, int first, int count, Bool outline)
@@ -477,20 +482,27 @@ static void paintRange(DocumentView *dv, WMPainter *p, WMColor *color, int page,
 		WMRect r = pageRectToCanvas(dv, page, &boxes[i]);
 
 		WMPaintFillRect(p, color, r.pos.x, r.pos.y, r.size.width, r.size.height);
-		if (outline)
-			WMPaintRect(p, dv->view->screen->accent, r.pos.x, r.pos.y, r.size.width, r.size.height);
+		if (outline) {
+			WMColor *accent = WMAccentColor(WMPainterScreen(p));
+
+			WMPaintRect(p, accent, r.pos.x, r.pos.y, r.size.width, r.size.height);
+			WMReleaseColor(accent);
+		}
 	}
 }
 
 static void paintCanvas(WMView *view, WMPainter *p, void *data)
 {
 	DocumentView *dv = data;
-	WMScreen *scr = view->screen;
+	WMScreen *scr = WMPainterScreen(p);
 	WMSize size = WMGetViewSize(view);
 	WMRect clip = WMPainterGetClip(p);
 	double deviceScale = WMPainterDeviceScale(p);
+	WMColor *desk = WMDarkGrayColor(scr), *shadow = WMBlackColor(scr), *paper = WMWhiteColor(scr);
+	WMColor *ink = WMTextColor(scr);
+	WMFont *font = WMDefaultSystemFont(scr);
 
-	WMPaintFillRect(p, scr->darkGray, 0, 0, size.width, size.height);
+	WMPaintFillRect(p, desk, 0, 0, size.width, size.height);
 	for (int i = 0; i < dv->pageCount; i++) {
 		int x = pageLeft(dv, i), y = dv->pageTop[i], w = pageWidthPixels(dv, i), h = pageHeightPixels(dv, i);
 		QLDocumentStatus status;
@@ -498,16 +510,15 @@ static void paintCanvas(WMView *view, WMPainter *p, void *data)
 
 		if (y + h + SHADOW_OFFSET < clip.pos.y || y > clip.pos.y + (int)clip.size.height)
 			continue;
-		WMPaintFillRect(p, scr->black, x + SHADOW_OFFSET, y + SHADOW_OFFSET, (unsigned)w, (unsigned)h);
+		WMPaintFillRect(p, shadow, x + SHADOW_OFFSET, y + SHADOW_OFFSET, (unsigned)w, (unsigned)h);
 		drawn = drawnPage(dv, i, pixelsPerPoint(dv, i) * deviceScale, &status);
 		if (drawn) {
 			WMPaintDeviceARGB(p, drawn->pixels, drawn->width, drawn->height, drawn->width, x, y);
 		} else {
-			const char *why = _(QLDocumentStatusString(status));
-			WMFont *font = scr->normalFont;
+			const char *why = QLDocumentStatusString(status);
 
-			WMPaintFillRect(p, scr->white, x, y, (unsigned)w, (unsigned)h);
-			WMPaintText(p, font, scr->text, x, y + (h - (int)WMFontHeight(font)) / 2, w, WACenter, True, why,
+			WMPaintFillRect(p, paper, x, y, (unsigned)w, (unsigned)h);
+			WMPaintText(p, font, ink, x, y + (h - (int)WMFontHeight(font)) / 2, w, WACenter, True, why,
 				    (int)strlen(why));
 		}
 		if (i == dv->selectionPage) {
@@ -523,6 +534,11 @@ static void paintCanvas(WMView *view, WMPainter *p, void *data)
 			WMReleaseColor(c);
 		}
 	}
+	WMReleaseColor(desk);
+	WMReleaseColor(shadow);
+	WMReleaseColor(paper);
+	WMReleaseColor(ink);
+	WMReleaseFont(font);
 }
 
 /* ------------------------------------------------------------------ */
@@ -538,18 +554,18 @@ static void setSelection(DocumentView *dv, int page, int first, int count)
 	dv->selectionPage = page;
 	dv->selectionFirst = page < 0 ? 0 : first;
 	dv->selectionCount = page < 0 ? 0 : count;
-	W_InvalidateView(dv->canvas);
-	tell(dv, WMDocumentViewSelectionChanged);
+	WMRedisplayView(dv->canvas);
+	tell(dv, DocumentViewSelectionChanged);
 }
 
-char *WMGetDocumentViewSelection(WMDocumentView *dv)
+char *GetDocumentViewSelection(DocumentView *dv)
 {
 	SXText *text = dv->selectionPage >= 0 ? pageText(dv, dv->selectionPage) : NULL;
 
 	return text ? SXCopyText(text, dv->selectionFirst, dv->selectionCount) : NULL;
 }
 
-void WMClearDocumentViewSelection(WMDocumentView *dv)
+void ClearDocumentViewSelection(DocumentView *dv)
 {
 	setSelection(dv, -1, 0, 0);
 }
@@ -557,7 +573,7 @@ void WMClearDocumentViewSelection(WMDocumentView *dv)
 /* the selection offered as the primary selection (what a middle click pastes) */
 static void offerSelection(DocumentView *dv, WMSelectionType which)
 {
-	char *text = WMGetDocumentViewSelection(dv);
+	char *text = GetDocumentViewSelection(dv);
 
 	if (text) {
 		WMSetSelectionText(dv->canvas, which, text);
@@ -597,10 +613,10 @@ static void selectWord(DocumentView *dv, int page, double x, double y)
 /* Search                                                             */
 /* ------------------------------------------------------------------ */
 
-void WMClearDocumentViewFind(WMDocumentView *dv)
+void ClearDocumentViewFind(DocumentView *dv)
 {
 	if (dv->matchPage >= 0)
-		W_InvalidateView(dv->canvas);
+		WMRedisplayView(dv->canvas);
 	dv->matchPage = -1;
 	dv->matchFirst = dv->matchLength = 0;
 }
@@ -616,13 +632,13 @@ static void showMatch(DocumentView *dv)
 	centreOn(dv, dv->matchPage, (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2);
 }
 
-Bool WMFindInDocumentView(WMDocumentView *dv, const char *needle, unsigned options)
+Bool FindInDocumentView(DocumentView *dv, const char *needle, unsigned options)
 {
 	Bool backwards = (options & SXFindBackwards) != 0;
 	int start, from;
 
 	if (dv->pageCount == 0 || needle == NULL || *needle == 0) {
-		WMClearDocumentViewFind(dv);
+		ClearDocumentViewFind(dv);
 		return False;
 	}
 	/* from the match shown, past it; else from the page in sight */
@@ -630,7 +646,7 @@ Bool WMFindInDocumentView(WMDocumentView *dv, const char *needle, unsigned optio
 		start = dv->matchPage;
 		from = backwards ? dv->matchFirst : dv->matchFirst + dv->matchLength;
 	} else {
-		start = WMGetDocumentViewPage(dv);
+		start = GetDocumentViewPage(dv);
 		from = backwards ? -1 : 0;
 	}
 	/* every page once, round the document, and the first one again for what lies before from */
@@ -645,7 +661,7 @@ Bool WMFindInDocumentView(WMDocumentView *dv, const char *needle, unsigned optio
 			from = backwards ? SXTextLength(text) : 0;
 		at = SXFindText(text, needle, from, options, &length);
 		if (at >= 0) {
-			W_InvalidateView(dv->canvas);
+			WMRedisplayView(dv->canvas);
 			dv->matchPage = page;
 			dv->matchFirst = at;
 			dv->matchLength = length;
@@ -653,7 +669,7 @@ Bool WMFindInDocumentView(WMDocumentView *dv, const char *needle, unsigned optio
 			return True;
 		}
 	}
-	WMClearDocumentViewFind(dv);
+	ClearDocumentViewFind(dv);
 	return False;
 }
 
@@ -676,7 +692,7 @@ static const SXLink *linkAt(DocumentView *dv, int x, int y)
 static void followLink(DocumentView *dv, const SXLink *link)
 {
 	if (link->uri == NULL)
-		WMShowDocumentViewPoint(dv, link->page, link->x, link->y);
+		ShowDocumentViewPoint(dv, link->page, link->x, link->y);
 	else if (dv->linkAction)
 		dv->linkAction(dv, link->uri, dv->linkData);
 }
@@ -709,8 +725,7 @@ static void pressed(DocumentView *dv, WMEvent *event)
 	int page;
 	double px, py;
 
-	if (dv->view->flags.acceptsFocus)
-		W_SetFocusOfTopLevel(W_TopLevelOfView(dv->view), dv->view);
+	WMSetFocusToWidget(dv);
 	dv->pressed = True;
 	dv->dragging = False;
 	dv->pressX = event->x;
@@ -759,7 +774,7 @@ static void released(DocumentView *dv, WMEvent *event)
 	if (dv->pressedLink && dv->pressedLink == linkAt(dv, event->x, event->y))
 		followLink(dv, dv->pressedLink);
 	else
-		WMClearDocumentViewSelection(dv);
+		ClearDocumentViewSelection(dv);
 	dv->pressedLink = NULL;
 }
 
@@ -798,10 +813,10 @@ static void keyPressed(DocumentView *dv, WMEvent *event)
 	switch (event->keysym) {
 	case WK_Page_Down:
 	case WK_space:
-		WMScrollDocumentViewScreens(dv, 1);
+		ScrollDocumentViewScreens(dv, 1);
 		break;
 	case WK_Page_Up:
-		WMScrollDocumentViewScreens(dv, -1);
+		ScrollDocumentViewScreens(dv, -1);
 		break;
 	case WK_Down:
 		scrollTo(dv, visible.pos.x, visible.pos.y + LINE_SCROLL);
@@ -810,10 +825,10 @@ static void keyPressed(DocumentView *dv, WMEvent *event)
 		scrollTo(dv, visible.pos.x, visible.pos.y - LINE_SCROLL);
 		break;
 	case WK_Home:
-		WMShowDocumentViewPage(dv, 0);
+		ShowDocumentViewPage(dv, 0);
 		break;
 	case WK_End:
-		WMShowDocumentViewPage(dv, dv->pageCount - 1);
+		ShowDocumentViewPage(dv, dv->pageCount - 1);
 		break;
 	}
 }
@@ -850,7 +865,7 @@ static void watchFile(DocumentView *dv);
 /* the document opened again from its file, in place */
 static void reload(DocumentView *dv)
 {
-	QLDocument *fresh = QLOpenDocument(dv->path, WMSextantPlatform(), NULL);
+	QLDocument *fresh = QLOpenDocument(dv->path, WingsPlatform(WMWidgetScreen(dv)), NULL);
 	int page;
 	double x, y;
 
@@ -858,7 +873,7 @@ static void reload(DocumentView *dv)
 		return;		/* written halfway: the end of the writing is another event */
 	middlePoint(dv, &page, &x, &y);
 	showDocument(dv, fresh, page, x, y, True);
-	tell(dv, WMDocumentViewReloaded);
+	tell(dv, DocumentViewReloaded);
 }
 
 static const char *baseName(const char *path)
@@ -874,14 +889,14 @@ static void folderChanged(const char *dir, const char *name, int what, void *dat
 	FileIdentity now;
 
 	(void)dir;
-	if (name == NULL || strcmp(name, baseName(dv->path)) != 0 || (what != W_FOLDER_ADDED && what != W_FOLDER_CHANGED))
+	if (name == NULL || strcmp(name, baseName(dv->path)) != 0 || (what != WMFolderAdded && what != WMFolderChanged))
 		return;
 	now = identityOf(dv->path);
 	if (!now.exists || sameFile(&now, &dv->known))
 		return;		/* gone for a moment (a rename coming), or the view's own reading */
 	dv->known = now;
 	if (QLIsDocumentModified(dv->doc))
-		tell(dv, WMDocumentViewFileChanged);
+		tell(dv, DocumentViewFileChanged);
 	else
 		reload(dv);
 }
@@ -889,7 +904,7 @@ static void folderChanged(const char *dir, const char *name, int what, void *dat
 static void unwatchFile(DocumentView *dv)
 {
 	if (dv->watch)
-		W_UnwatchFolder(dv->watch);
+		WMUnwatchFolder(dv->watch);
 	dv->watch = NULL;
 	wfree(dv->path);
 	dv->path = NULL;
@@ -911,7 +926,7 @@ static void watchFile(DocumentView *dv)
 	dv->path = wstrdup(path);
 	dv->known = identityOf(path);
 	dir = strrchr(dv->path, '/') ? wstrndup(dv->path, (size_t)(strrchr(dv->path, '/') - dv->path)) : wstrdup(".");
-	dv->watch = W_WatchFolder(*dir ? dir : "/", folderChanged, dv);
+	dv->watch = WMWatchFolder(*dir ? dir : "/", folderChanged, dv);
 	wfree(dir);
 }
 
@@ -941,22 +956,22 @@ static void showDocument(DocumentView *dv, QLDocument *doc, int page, double x, 
 	if (centred)
 		centreOn(dv, WMIN(page, WMAX(0, dv->pageCount - 1)), x, y);
 	else
-		WMShowDocumentViewPage(dv, page);
+		ShowDocumentViewPage(dv, page);
 	watchFile(dv);
-	dv->shownPage = WMGetDocumentViewPage(dv);
+	dv->shownPage = GetDocumentViewPage(dv);
 }
 
-void WMSetDocumentViewDocument(WMDocumentView *dv, QLDocument *doc)
+void SetDocumentViewDocument(DocumentView *dv, QLDocument *doc)
 {
 	showDocument(dv, doc, 0, 0, 0, False);
 }
 
-QLDocument *WMGetDocumentViewDocument(WMDocumentView *dv)
+QLDocument *GetDocumentViewDocument(DocumentView *dv)
 {
 	return dv->doc;
 }
 
-void WMDocumentViewDocumentChanged(WMDocumentView *dv)
+void DocumentViewDocumentChanged(DocumentView *dv)
 {
 	int page;
 	double x, y;
@@ -965,13 +980,13 @@ void WMDocumentViewDocumentChanged(WMDocumentView *dv)
 	showDocument(dv, dv->doc, page, x, y, True);
 }
 
-void WMSetDocumentViewAction(WMDocumentView *dv, WMDocumentViewAction *action, void *data)
+void SetDocumentViewAction(DocumentView *dv, DocumentViewAction *action, void *data)
 {
 	dv->action = action;
 	dv->actionData = data;
 }
 
-void WMSetDocumentViewLinkAction(WMDocumentView *dv, WMDocumentViewLinkAction *action, void *data)
+void SetDocumentViewLinkAction(DocumentView *dv, DocumentViewLinkAction *action, void *data)
 {
 	dv->linkAction = action;
 	dv->linkData = data;
@@ -984,12 +999,12 @@ void WMSetDocumentViewLinkAction(WMDocumentView *dv, WMDocumentViewLinkAction *a
 static void scrolled(void *self, WMNotification *notification)
 {
 	DocumentView *dv = self;
-	int page = WMGetDocumentViewPage(dv);
+	int page = GetDocumentViewPage(dv);
 
 	(void)notification;
 	if (page != dv->shownPage) {
 		dv->shownPage = page;
-		tell(dv, WMDocumentViewPageChanged);
+		tell(dv, DocumentViewPageChanged);
 	}
 }
 
@@ -1011,49 +1026,50 @@ static void handleEvents(WMEvent *event, void *data)
 	}
 }
 
-static void didResize(W_ViewDelegate *self, WMView *view)
+static void didResize(void *self, WMNotification *notification)
 {
-	DocumentView *dv = view->self;
+	DocumentView *dv = self;
+	WMSize size = WMGetViewSize(dv->view);
 	int page;
 	double x, y;
 
-	(void)self;
+	(void)notification;
 	middlePoint(dv, &page, &x, &y);
-	WMResizeWidget(dv->scroll, view->size.width, view->size.height);
+	WMResizeWidget(dv->scroll, size.width, size.height);
 	relayout(dv);
-	if (dv->fit != WMDocumentViewFitNone)
+	if (dv->fit != DocumentViewFitNone)
 		keepPlace(dv, page, x, y);
 }
 
-static W_ViewDelegate documentViewDelegate = { NULL, NULL, didResize, NULL, NULL };
-
-WMDocumentView *WMCreateDocumentView(WMWidget *parent)
+DocumentView *CreateDocumentView(WMWidget *parent)
 {
 	DocumentView *dv = wmalloc(sizeof(DocumentView));
 
-	dv->widgetClass = WC_DocumentView;
-	dv->view = W_CreateView(W_VIEW(parent));
-	dv->view->self = dv;
-	dv->view->delegate = &documentViewDelegate;
-	dv->view->flags.acceptsFocus = 1;
+	if (documentViewClass == 0)
+		documentViewClass = W_RegisterUserWidget();
+	dv->widgetClass = documentViewClass;
+	dv->view = WMCreateView(WMWidgetView(parent), dv);
+	WMSetViewAcceptsFocus(dv->view, True);
 	dv->zoom = 1;
-	dv->fit = WMDocumentViewFitWidth;
+	dv->fit = DocumentViewFitWidth;
 	dv->selectionPage = dv->matchPage = dv->pressPage = -1;
 	WMCreateEventHandler(dv->view, StructureNotifyMask | KeyPressMask, handleEvents, dv);
+	WMSetViewNotifySizeChanges(dv->view, True);
+	WMAddNotificationObserver(didResize, dv, WMViewSizeDidChangeNotification, dv->view);
 
 	dv->scroll = WMCreateScrollView(dv);
 	WMSetScrollViewRelief(dv->scroll, WRFlat);
 	WMSetScrollViewHasVerticalScroller(dv->scroll, True);
 	WMSetScrollViewHasHorizontalScroller(dv->scroll, True);
 	WMSetScrollViewLineScroll(dv->scroll, LINE_SCROLL);
-	dv->canvas = W_CreateView(WMWidgetView(dv->scroll));
+	dv->canvas = WMCreateView(WMWidgetView(dv->scroll), NULL);
 	WMSetViewPaintProc(dv->canvas, paintCanvas, dv);
 	WMCreateEventHandler(dv->canvas, ButtonPressMask | ButtonReleaseMask | PointerMotionMask, handleCanvasEvents,
 			     dv);
 	WMSetScrollViewContentView(dv->scroll, dv->canvas);
 	WMAddNotificationObserver(scrolled, dv, WMScrollViewDidScrollNotification, dv->scroll);
 	WMMapWidget(dv->scroll);
-	W_MapView(dv->canvas);
+	WMMapView(dv->canvas);
 	measurePages(dv);
 	return dv;
 }

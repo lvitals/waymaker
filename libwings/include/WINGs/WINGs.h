@@ -2133,6 +2133,19 @@ void WMSetFilePanelOKButtonText(WMFilePanel *panel, const char *text);	/* NULL: 
 typedef enum { WFPListView, WFPGridView, WFPColumnView } WMFilePanelView;
 void WMSetFilePanelView(WMFilePanel *panel, WMFilePanelView view);
 WMFilePanelView WMGetFilePanelView(WMFilePanel *panel);
+/*
+ * A reader of the program's for the thumbnails of files (the file panel's,
+ * a file manager's): reads says whether it draws the file, by its MIME
+ * type or its name, without reading it; draw draws it as large as fits in
+ * pixels x pixels (NULL when it cannot). Asked in the order added, after
+ * the images libwings reads itself and before the installed thumbnailers
+ * (.thumbnailer files). The reader is the program's and outlives it.
+ */
+typedef struct {
+	Bool (*reads)(const char *path, const char *type);
+	RImage *(*draw)(const char *path, int pixels);
+} WMThumbnailReader;
+void WMAddThumbnailReader(const WMThumbnailReader *reader);
 void WMSetFilePanelGridView(WMFilePanel *panel, Bool flag);	/* True: the grid, False: the list */
 Bool WMGetFilePanelGridView(WMFilePanel *panel);
 /* the folders the column view shows side by side (FilePanelColumns, 2 by default) */

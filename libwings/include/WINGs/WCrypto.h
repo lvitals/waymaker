@@ -1,10 +1,9 @@
 /*
  * WCrypto.h -- hashes and ciphers, in one place (crypto.c)
  *
- * What libwings and the engines built on it need, written once: the names
- * of thumbnails (MD5), and later the encryption of PDF and 7z, the
- * signatures of PDF and the TLS of the web engine (SHA-1, SHA-2, RC4,
- * AES). Plain C over bytes, no state but the caller's.
+ * What libwings needs, written once, and what programs may use of it:
+ * the names of thumbnails (MD5), SHA-1, SHA-2, RC4, AES. Plain C over
+ * bytes, no state but the caller's.
  *
  * Each hash is used the same way: Init, Update as many times as there are
  * pieces, Final; or the one call that hashes a buffer whole.

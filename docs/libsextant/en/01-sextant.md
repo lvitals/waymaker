@@ -11,9 +11,8 @@ an `SXPlatform` the program gives the cascade and the layout.
 Sextant is a library of its own, `libsextant` (`libsextant.a`,
 `libsextant.so`, `pkg-config libsextant`), in the tree `libsextant/`,
 and knows nothing of a toolkit. Quill, the document engine, draws its
-pages through Sextant's graphics context. libwings joins both to its own
-world in `libwings/src/engines/`: the platform (`WMSextantPlatform()`),
-the device that makes pixels, the widget `WMWebView`. That part is in
+pages through Sextant's graphics context. A program of libwings links
+Sextant beside libwings and gives it a platform made of libwings' API:
 the libwings guide, [chapter 13](../../libwings/en/13-engines.md).
 
 The plan of the engine is in
@@ -45,13 +44,13 @@ SXFreeCascade(cascade);
 SXFreeNode(document);
 ```
 
-`platform` is the program's `SXPlatform` (a program of libwings passes
-`WMSextantPlatform()`); `device` is an `SXDevice`: pixels, the page's
+`platform` is the program's `SXPlatform`; `device` is an `SXDevice`:
+pixels (`SXNewRasterDevice`, [section 5](#5-the-graphics-context)), the page's
 text or its links (`SXText.h`), a recording. Build with
 `cc -std=c99 program.c $(pkg-config --cflags --libs libsextant)`.
 
-The complete example is `libwings/examples/wmbrowser.c`
-(`make examples`): a viewer of web pages on `WMWebView`, with links,
+The complete example is `libwings/examples/wmbrowser/`
+(`make examples`): a viewer of web pages on a widget of its own, with links,
 fragments, back and forward, and a mode without a display
 (`-snapshot`).
 
@@ -161,9 +160,10 @@ glyphs, so they hold at any size and for turned text.
 | `inflate`, `inflatePrefix`, `deflate`, `crc32` | compression (RFC 1951) and CRC-32, at an `SXCompressLevel` |
 | `imageFormat(data, bytes, size)` | an image's format by its bytes: "PNG", "JPEG"... |
 | `turnImage(data, bytes, size, quarterTurns, &outSize)` | an image turned clockwise and encoded again |
-| `drawPicture(data, w, h, pixelsPerPoint, draw, context, &outSize)` | a picture drawn by `draw` through a device of the platform's, encoded |
+| `decodeImage(data, bytes, size, w, h, maxPixels, &outW, &outH, &scalable)` | an image's RGBA pixels (a scalable one drawn at w × h) |
+| `encodeImage(data, rgba, w, h, &outSize)` | RGBA pixels encoded as a picture |
 
-Sextant itself asks the first seven; Quill the others too.
+Sextant itself asks the first seven and `decodeImage`; Quill the others too.
 
 ## 4 The tree of the engine
 
@@ -232,6 +232,27 @@ static void countFill(SXDevice *d, const SXPath *path, SXMatrix ctm, SXFillRule 
 
 static const SXDeviceOps counterOps = { .fillPath = countFill };	/* the others skipped */
 ```
+
+### Pixels: `SXRaster.h`
+
+Sextant's raster device draws every operation into RGBA pixels, 8 bits a
+channel, not premultiplied, the buffer painted white first:
+
+```c
+unsigned char *rgba = malloc((size_t)width * height * 4);
+SXDevice *device = SXNewRasterDevice(rgba, width, height, pixelsPerPoint, platform);
+
+SXPaintLayout(layout, device, SXIdentityMatrix);
+if (!SXFinishRasterDevice(device))        /* frees the device */
+	;                                  /* memory ran out: the pixels are not whole */
+```
+
+`SXRasterSize(width, height, pixelsPerPoint, &w, &h)` gives the pixels of
+a page of that size in points, or 0 when it is too large. Pictures come
+to pixels through the platform's `decodeImage`, decoded again at the size
+drawn when they are scalable (SVG). Shapes are covered exactly
+(nonzero and even-odd), strokes built in user space, clips are masks,
+groups transparent layers, and the 16 blend modes of PDF composite them.
 
 ## 6 Conventions of the engine
 

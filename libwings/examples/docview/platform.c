@@ -1,48 +1,37 @@
 /*
- * webportwings.c -- the web engine's platform on libwings (SXPlatform.h)
+ * platform.c -- Sextant's platform on libwings' public API (platform.h)
  *
- * What the engine asks of the system, answered by libwings: the fonts of
- * the font database (WSystemFonts.h), the files of file: URLs, the colors
- * of its palette (screen.c: WidgetColors, a desktop theme only when asked
- * for, else WINGs' own), the formats and sizes of the pictures wraster
- * decodes (the raster device, docraster.c, decodes them), a picture
- * turned and a page drawn as one (the document engine's books of
- * pictures; docpictures.c), the bidi classes of
- * WBidi.h, deflate and CRC-32 (WCompress.h; the document engine's
- * archives). Only translation lives here: the choices are
- * the engine's (which family, which face) or libwings' (which fonts are
- * installed, which colors are on).
- *
- * The palette is read once and kept until libwings says it
- * changed (WMPaletteDidChangeNotification): no file is read again
- * otherwise.
+ * What the engines ask of the system, answered by libwings: the fonts of
+ * its font database (WINGs/WSystemFonts.h), the files of file: URLs, the
+ * colors of the screen's palette (WMTextColor, WMBaseColor...: as they
+ * are when asked, a new theme included), the pictures wraster reads and
+ * writes (their formats, sizes and pixels; a picture turned; pixels
+ * encoded as PNG), the bidi classes of WINGs/WBidi.h, deflate and CRC-32
+ * (WINGs/WCompress.h; the document engine's archives). Only translation
+ * lives here: the choices are the engines' (which family, which face) or
+ * libwings' (which fonts are installed, which colors are on).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "WINGsP.h"
-#include "docfontP.h"
-#include "rasterdeviceP.h"
-#include <WINGs/WEngines.h>
+#include "platform.h"
+#include "docfont.h"
 
 #include <WINGs/WBidi.h>
 #include <WINGs/WCompress.h>
-#include <WINGs/WINGs.h>
 #include <WINGs/WSystemFonts.h>
 #include <WINGs/WUtil.h>
-#include <wraster.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-/* the palette's colors, read when first asked and again after it changes */
-static W_Palette palette;
-static int paletteRead;
-static int observing;
+/* the screen whose palette gives the system colors */
+static WMScreen *paletteScreen;
 
 /* the installed faces as fonts of the graphics context: one each, kept as the font database keeps the files */
 static struct {
 	W_FontFile **files;
-	W_DocFont **fonts;
+	DocFont **fonts;
 	int count, capacity;
 } faces;
 
@@ -52,17 +41,17 @@ static SXFont *faceFont(W_FontFile *file)
 		return NULL;
 	for (int i = 0; i < faces.count; i++)
 		if (faces.files[i] == file)
-			return W_DocFontHandle(faces.fonts[i]);
+			return DocFontHandle(faces.fonts[i]);
 	if (faces.count == faces.capacity) {
 		faces.capacity = faces.capacity ? faces.capacity * 2 : 16;
 		faces.files = wrealloc(faces.files, sizeof(W_FontFile *) * (size_t)faces.capacity);
-		faces.fonts = wrealloc(faces.fonts, sizeof(W_DocFont *) * (size_t)faces.capacity);
+		faces.fonts = wrealloc(faces.fonts, sizeof(DocFont *) * (size_t)faces.capacity);
 	}
-	faces.fonts[faces.count] = W_DocUseFontFile(file);
+	faces.fonts[faces.count] = DocUseFontFile(file);
 	if (faces.fonts[faces.count] == NULL)
 		return NULL;
 	faces.files[faces.count] = file;
-	return W_DocFontHandle(faces.fonts[faces.count++]);
+	return DocFontHandle(faces.fonts[faces.count++]);
 }
 
 static SXFont *findFont(void *data, const char *family, int style, int *mono)
@@ -117,53 +106,6 @@ static unsigned char *load(void *data, const char *url, size_t *size)
 	return bytes;
 }
 
-static void paletteChanged(void *observer, WMNotification *notification)
-{
-	(void)observer;
-	(void)notification;
-	paletteRead = 0;
-}
-
-static RColor slot(WMColor *color)
-{
-	RColor c = { (unsigned char)(WMRedComponentOfColor(color) >> 8),
-		     (unsigned char)(WMGreenComponentOfColor(color) >> 8),
-		     (unsigned char)(WMBlueComponentOfColor(color) >> 8), 255 };
-
-	return c;
-}
-
-/*
- * The palette libwings shows: the screen's as it is (high contrast and
- * flashing included), or, without a screen, the one the defaults give
- * (WidgetColors and the Widget*Color keys, else WINGs' own).
- */
-static void readPalette(void)
-{
-	WMScreen *scr = W_DefaultScreen();
-
-	if (!observing) {
-		WMAddNotificationObserver(paletteChanged, NULL, WMPaletteDidChangeNotification, NULL);
-		observing = 1;
-	}
-	if (paletteRead)
-		return;
-	paletteRead = 1;
-	if (scr == NULL || scr->base == NULL) {
-		W_ReadPalette(False, False, &palette);
-		return;
-	}
-	palette.back = slot(scr->gray);
-	palette.dark = slot(scr->darkGray);
-	palette.text = slot(scr->text);
-	palette.dim = slot(scr->disabledText);
-	palette.base = slot(scr->base);
-	palette.selected = slot(scr->selected);
-	palette.selectedText = slot(scr->selectedText);
-	palette.accent = slot(scr->accent);
-	palette.control = slot(scr->control);
-}
-
 /*
  * The system colors of CSS Color 4 (6.2) in the palette's terms: the
  * canvas and fields the base of text fields and lists, buttons the face
@@ -173,53 +115,56 @@ static void readPalette(void)
  */
 static int systemColor(void *data, SXSystemColor which, double rgba[4])
 {
-	RColor c;
+	WMScreen *scr = paletteScreen;
+	WMColor *c;
 
 	(void)data;
-	readPalette();
+	if (scr == NULL)
+		return 0;
 	switch (which) {
 	case SXSystemCanvas:
 	case SXSystemField:
-		c = palette.base;
+		c = WMBaseColor(scr);
 		break;
 	case SXSystemCanvasText:
 	case SXSystemFieldText:
 	case SXSystemButtonText:
-		c = palette.text;
+		c = WMTextColor(scr);
 		break;
 	case SXSystemButtonFace:
-		c = palette.control;
+		c = WMGrayColor(scr);
 		break;
 	case SXSystemButtonBorder:
-		c = palette.dark;
+		c = WMDarkGrayColor(scr);
 		break;
 	case SXSystemGrayText:
-		c = palette.dim;
+		c = WMDisabledTextColor(scr);
 		break;
 	case SXSystemHighlight:
 	case SXSystemSelectedItem:
 	case SXSystemMark:
-		c = palette.selected;
+		c = WMSelectedColor(scr);
 		break;
 	case SXSystemHighlightText:
 	case SXSystemSelectedItemText:
 	case SXSystemMarkText:
 	case SXSystemAccentColorText:
-		c = palette.selectedText;
+		c = WMSelectedTextColor(scr);
 		break;
 	case SXSystemAccentColor:
 	case SXSystemLinkText:
 	case SXSystemVisitedText:
 	case SXSystemActiveText:
-		c = palette.accent;
+		c = WMAccentColor(scr);
 		break;
 	default:
 		return 0;
 	}
-	rgba[0] = c.red / 255.0;
-	rgba[1] = c.green / 255.0;
-	rgba[2] = c.blue / 255.0;
+	rgba[0] = WMRedComponentOfColor(c) / 65535.0;
+	rgba[1] = WMGreenComponentOfColor(c) / 65535.0;
+	rgba[2] = WMBlueComponentOfColor(c) / 65535.0;
 	rgba[3] = 1;
+	WMReleaseColor(c);
 	return 1;
 }
 
@@ -350,7 +295,59 @@ static unsigned char *turnImage(void *data, const unsigned char *bytes, size_t s
 	return out;
 }
 
-const SXPlatform *WMSextantPlatform(void)
+/* pixels encoded as a PNG */
+static unsigned char *encodeImage(void *data, const unsigned char *rgba, int width, int height, size_t *outSize)
+{
+	RImage *image = ImageFromRGBA(rgba, width, height);
+	unsigned char *png;
+
+	(void)data;
+	if (image == NULL)
+		return NULL;
+	png = RSavePNGToMemory(image, outSize);
+	RReleaseImage(image);
+	return png;
+}
+
+/* the pictures wraster decodes; an SVG drawn at the size asked for */
+static unsigned char *decodeImage(void *data, const unsigned char *bytes, size_t size, int width, int height,
+				  double maxPixels, int *outWidth, int *outHeight, int *scalable)
+{
+	const char *format = RGetImageDataFormat(bytes, size);
+	RImage *image;
+	unsigned char *rgba;
+	size_t count;
+	int w, h;
+
+	(void)data;
+	if (format == NULL)
+		return NULL;
+	*scalable = strcmp(format, "SVG") == 0;
+	if (*scalable)
+		image = RRenderSVG((const char *)bytes, size, width, height);
+	else if (RGetImageDataSize(bytes, size, &w, &h) && (double)w * h > maxPixels)
+		return NULL;
+	else
+		image = RDecodeImageData(bytes, size);
+	if (image == NULL)
+		return NULL;
+	count = (size_t)image->width * (size_t)image->height;
+	rgba = malloc(count * 4);
+	if (rgba && image->format == RRGBAFormat) {
+		memcpy(rgba, image->data, count * 4);
+	} else if (rgba) {
+		for (size_t i = 0; i < count; i++) {
+			memcpy(rgba + 4 * i, image->data + 3 * i, 3);
+			rgba[4 * i + 3] = 255;
+		}
+	}
+	*outWidth = (int)image->width;
+	*outHeight = (int)image->height;
+	RReleaseImage(image);
+	return rgba;
+}
+
+const SXPlatform *WingsPlatform(WMScreen *scr)
 {
 	static const SXPlatform platform = {
 		.findFont = findFont,
@@ -366,8 +363,11 @@ const SXPlatform *WMSextantPlatform(void)
 		.crc32 = crc32,
 		.imageFormat = imageFormat,
 		.turnImage = turnImage,
-		.drawPicture = W_DrawPicturePNG,
+		.encodeImage = encodeImage,
+		.decodeImage = decodeImage,
 	};
 
+	if (paletteScreen == NULL)
+		paletteScreen = scr;
 	return &platform;
 }

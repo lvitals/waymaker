@@ -10,9 +10,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "test.h"
-#include "docfontP.h"
-#include <WINGs/WEngines.h>
-#include "rasterdeviceP.h"
+#include "docfont.h"
+#include "platform.h"
 
 #include <Sextant/Sextant.h>
 
@@ -30,7 +29,7 @@
 #define FONT_SIZE 16		/* medium */
 #define NEAR(a, b) (fabs((a) - (b)) < 1e-6)
 
-static W_DocFont *mono;
+static DocFont *mono;
 static double advance;		/* of every glyph, px at 16px */
 static double ascent, descent;	/* ems */
 
@@ -41,7 +40,7 @@ static SXFont *onlyFont(void *data, const char *family, int style, int *isMono)
 	(void)family;
 	(void)style;
 	*isMono = 1;
-	return W_DocFontHandle(mono);
+	return DocFontHandle(mono);
 }
 
 static const char *onlyFamily(void *data, int isMono)
@@ -99,7 +98,7 @@ static unsigned char *testLoad(void *data, const char *url, size_t *size)
 static int testImageSize(void *data, const unsigned char *bytes, size_t size, double *width, double *height,
 			 double *ratio)
 {
-	const SXPlatform *wings = WMSextantPlatform();
+	const SXPlatform *wings = WingsPlatform(NULL);
 
 	(void)data;
 	return wings->imageSize(wings->data, bytes, size, width, height, ratio);
@@ -345,8 +344,8 @@ static void testPaint(void)
 	Page *page = open("<body style='margin:0; background:rgb(0, 0, 255)'>"
 			  "<div style='margin:10px; border:4px solid rgb(255, 0, 0); height:20px; "
 			  "background:rgb(0, 255, 0); color:black; font-size:20px'>ab</div>");
-	RImage *image = RCreateImage(VIEWPORT_WIDTH / 4, VIEWPORT_HEIGHT / 10, 0);
-	W_RasterDevice raster;
+	RImage *image = RCreateImage(VIEWPORT_WIDTH / 4, VIEWPORT_HEIGHT / 10, True);
+	SXDevice *raster;
 	int dark = 0;
 
 	CHECK(image != NULL);
@@ -354,10 +353,10 @@ static void testPaint(void)
 		closePage(page);
 		return;
 	}
-	W_InitRasterDevice(&raster, image, 1);
+	raster = SXNewRasterDevice(image->data, (int)image->width, (int)image->height, 1, WingsPlatform(NULL));
 	/* CSS px as points: one each */
-	SXPaintLayout(page->layout, &raster.device, SXIdentityMatrix);
-	CHECK(W_FinishRasterDevice(&raster));
+	SXPaintLayout(page->layout, raster, SXIdentityMatrix);
+	CHECK(SXFinishRasterDevice(raster));
 	{
 		unsigned char *px = image->data;
 		int w = (int)image->width, channels = image->format == RRGBAFormat ? 4 : 3;
@@ -503,15 +502,15 @@ static void testCounters(void)
 /* the red, green and blue of a pixel of a painted page */
 static void pixelOf(Page *page, int x, int y, int rgb[3])
 {
-	RImage *image = RCreateImage(VIEWPORT_WIDTH / 4, VIEWPORT_HEIGHT / 10, 0);
-	W_RasterDevice raster;
+	RImage *image = RCreateImage(VIEWPORT_WIDTH / 4, VIEWPORT_HEIGHT / 10, True);
+	SXDevice *raster;
 
 	rgb[0] = rgb[1] = rgb[2] = -1;
 	if (image == NULL)
 		return;
-	W_InitRasterDevice(&raster, image, 1);
-	SXPaintLayout(page->layout, &raster.device, SXIdentityMatrix);
-	if (W_FinishRasterDevice(&raster)) {
+	raster = SXNewRasterDevice(image->data, (int)image->width, (int)image->height, 1, WingsPlatform(NULL));
+	SXPaintLayout(page->layout, raster, SXIdentityMatrix);
+	if (SXFinishRasterDevice(raster)) {
 		int channels = image->format == RRGBAFormat ? 4 : 3;
 
 		for (int c = 0; c < 3; c++)
@@ -1312,17 +1311,16 @@ static void testPagination(void)
 	n = pagesOf(page, 100, &pages);
 	CHECK_INT(n, 2);
 	if (n == 2) {
-		RImage *image = RCreateImage(50, 100, 0);
-		W_RasterDevice raster;
+		RImage *image = RCreateImage(50, 100, True);
+		SXDevice *raster;
 
-		memset(image->data, 255, 50 * 100 * 3);
-		W_InitRasterDevice(&raster, image, 1);
-		SXPaintPage(page->layout, &pages[1], &raster.device, SXIdentityMatrix);
-		CHECK(W_FinishRasterDevice(&raster));
-		CHECK_INT(image->data[(5 * 50 + 5) * 3 + 1], 255);
-		CHECK_INT(image->data[(5 * 50 + 5) * 3 + 0], 0);
-		CHECK_INT(image->data[(60 * 50 + 5) * 3 + 0], 255);
-		CHECK_INT(image->data[(60 * 50 + 5) * 3 + 2], 255);
+		raster = SXNewRasterDevice(image->data, (int)image->width, (int)image->height, 1, WingsPlatform(NULL));
+		SXPaintPage(page->layout, &pages[1], raster, SXIdentityMatrix);
+		CHECK(SXFinishRasterDevice(raster));
+		CHECK_INT(image->data[(5 * 50 + 5) * 4 + 1], 255);
+		CHECK_INT(image->data[(5 * 50 + 5) * 4 + 0], 0);
+		CHECK_INT(image->data[(60 * 50 + 5) * 4 + 0], 255);
+		CHECK_INT(image->data[(60 * 50 + 5) * 4 + 2], 255);
 		RReleaseImage(image);
 	}
 	wfree(pages);
@@ -1381,7 +1379,7 @@ static SXFont *testFindFont(void *data, const char *family, int style, int *isMo
 	t->asked++;
 	snprintf(t->last, sizeof(t->last), "%s", family);
 	*isMono = 1;
-	return strcasecmp(family, TEST_FAMILY) == 0 ? W_DocFontHandle(mono) : NULL;
+	return strcasecmp(family, TEST_FAMILY) == 0 ? DocFontHandle(mono) : NULL;
 }
 
 static SXFont *testFallbackFont(void *data, unsigned codepoint, int isMono, unsigned *glyph)
@@ -1456,12 +1454,12 @@ static void testPlatformFonts(void)
 	/* a family by its name, any case */
 	memset(&installed, 0, sizeof(installed));
 	font = fontOf("font-family: 'waymaker mono'", &platform, &glyph);
-	CHECK(font == W_DocFontHandle(mono));
-	CHECK(glyph == SXFontGlyphIndex(W_DocFontHandle(mono), 'a') && glyph != 0);
+	CHECK(font == DocFontHandle(mono));
+	CHECK(glyph == SXFontGlyphIndex(DocFontHandle(mono), 'a') && glyph != 0);
 	/* the first installed of a list; a generic family the platform's own */
 	memset(&installed, 0, sizeof(installed));
 	font = fontOf("font-family: Nowhere, monospace", &platform, &glyph);
-	CHECK(font == W_DocFontHandle(mono));
+	CHECK(font == DocFontHandle(mono));
 	CHECK_STR(installed.last, TEST_FAMILY);
 	CHECK(installed.asked == 2);
 	/* none installed: the platform's fallback asked, nothing found */
@@ -1529,15 +1527,15 @@ int main(void)
 {
 	unsigned glyph;
 
-	mono = W_DocOpenFontFile(FONT_FILE, 0);
+	mono = DocOpenFontFile(FONT_FILE, 0);
 	if (mono == NULL) {
 		fprintf(stderr, "  cannot open %s\n", FONT_FILE);
 		return 1;
 	}
-	glyph = W_FontFileGlyphIndex(W_DocFontFile(mono), 'a');
-	W_DocFontGlyph(mono, glyph, &advance);
+	glyph = W_FontFileGlyphIndex(DocFontFile(mono), 'a');
+	DocFontGlyph(mono, glyph, &advance);
 	advance *= FONT_SIZE;
-	W_DocFontMetrics(mono, &ascent, &descent);
+	DocFontMetrics(mono, &ascent, &descent);
 	redPNG = colorPNG(4, 2, 255, 0, 0, &redSize);
 	bluePNG = colorPNG(2, 2, 0, 0, 255, &blueSize);
 	RUN(testPlatformFonts);
@@ -1563,6 +1561,6 @@ int main(void)
 	RUN(testHostile);
 	free(redPNG);
 	free(bluePNG);
-	W_DocCloseFont(mono);
+	DocCloseFont(mono);
 	return testsDone();
 }

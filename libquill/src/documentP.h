@@ -127,10 +127,10 @@ void *QL_DocumentState(QLDocument *doc, const QLDocumentFormat *format);
 /* the platform the document was opened or created with (may be NULL): for the archives it writes */
 const SXPlatform *QL_DocumentPlatform(QLDocument *doc);
 /*
- * For a writer: page drawn as a picture at pixelsPerPoint, by the
- * platform (drawPicture), malloc'ed, *size bytes, *format its format;
- * NULL and *status when it cannot be (QLDocumentErrorUnsupported: the
- * platform draws no pictures).
+ * For a writer: page drawn as a picture at pixelsPerPoint, its pixels
+ * encoded by the platform (encodeImage), malloc'ed, *size bytes, *format
+ * its format; NULL and *status when it cannot be
+ * (QLDocumentErrorUnsupported: the platform encodes no pictures).
  */
 unsigned char *QL_DocumentPagePicture(QLDocument *doc, int page, double pixelsPerPoint, size_t *size,
 				      const char **format, QLDocumentStatus *status);

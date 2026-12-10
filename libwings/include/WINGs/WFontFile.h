@@ -6,9 +6,8 @@
  * glyphs by code, name or CID, outlines, advances and metrics. The fonts
  * installed on the system are in WSystemFonts.h.
  *
- * libwings draws its text with these; the engines built on it (the web
- * engine, Sextant, and the document engine, Quill) reach the same fonts
- * only through this header.
+ * libwings draws its text with these; a program that draws text of its
+ * own reaches the same fonts through this header.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */

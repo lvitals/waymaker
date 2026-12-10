@@ -1,5 +1,5 @@
 /*
- * test_documentview.c -- WMDocumentView (wdocumentview.c), on the headless backend
+ * test_documentview.c -- the document view of docview (documentview.c), on the headless backend
  *
  * A comic book of pages of one colour each is shown, so what the view
  * paints is told by the colour of a pixel. The file is replaced on disk
@@ -11,10 +11,9 @@
  */
 #define _POSIX_C_SOURCE 200809L
 #include "testui.h"
-#include "WINGsP.h"
 
-#include <WINGs/WDocumentView.h>
-#include <WINGs/WEngines.h>
+#include "documentview.h"
+#include "platform.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -30,15 +29,22 @@
 
 static char directory[] = "/tmp/test_documentview.XXXXXX";
 static WMWindow *win;
-static WMDocumentView *view;
-static int told[WMDocumentViewFileChanged + 1];
+static DocumentView *view;
+static int told[DocumentViewFileChanged + 1];
 
 static char *pathIn(const char *name)
 {
 	return wstrprintf("%s/%s", directory, name);
 }
 
-static void action(WMDocumentView *v, WMDocumentViewEvent event, void *data)
+/* the changes of the folders watched, read: they are ready once the file is written */
+static void readFolderChanges(void)
+{
+	while (WHandleEvents(50))
+		;
+}
+
+static void action(DocumentView *v, DocumentViewEvent event, void *data)
 {
 	(void)v;
 	(void)data;
@@ -57,12 +63,12 @@ static RImage *solid(unsigned width, unsigned height, unsigned char r, unsigned 
 /* a book of count pages, each 300 x 400 pixels: red, then green, alternating; saved at path */
 static void writeBook(const char *path, int count)
 {
-	QLDocument *doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), WMSextantPlatform(), NULL);
+	QLDocument *doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), WingsPlatform(NULL), NULL);
 	RImage *red = solid(300, 400, 0xc8, 0, 0), *green = solid(300, 400, 0, 0xc8, 0);
 	char *temporary = wstrprintf("%s.new", path);
 
 	for (int i = 0; i < count; i++)
-		WMInsertDocumentRImage(doc, i, i % 2 ? green : red);
+		InsertDocumentRImage(doc, i, i % 2 ? green : red);
 	CHECK_INT(QLSaveDocument(doc, temporary, NULL), QLDocumentOK);
 	/* as editors save: a new file renamed onto the old one */
 	CHECK(rename(temporary, path) == 0);
@@ -76,13 +82,13 @@ static void openView(const char *path)
 {
 	win = WMCreateWindow(tScreen, "test");
 	WMResizeWidget(win, VIEW_WIDTH, VIEW_HEIGHT);
-	view = WMCreateDocumentView(win);
+	view = CreateDocumentView(win);
 	WMResizeWidget(view, VIEW_WIDTH, VIEW_HEIGHT);
-	WMSetDocumentViewAction(view, action, NULL);
+	SetDocumentViewAction(view, action, NULL);
 	WMRealizeWidget(win);
 	WMMapSubwidgets(win);
 	WMMapWidget(win);
-	WMSetDocumentViewDocument(view, QLOpenDocument(path, WMSextantPlatform(), NULL));
+	SetDocumentViewDocument(view, QLOpenDocument(path, WingsPlatform(NULL), NULL));
 	WMFlushScreen(tScreen);
 	memset(told, 0, sizeof(told));
 }
@@ -102,64 +108,64 @@ static void testLayout(void)
 
 	writeBook(path, 3);
 	openView(path);
-	CHECK(WMGetDocumentViewDocument(view) != NULL);
-	CHECK(WMGetDocumentViewFit(view) == WMDocumentViewFitWidth);
+	CHECK(GetDocumentViewDocument(view) != NULL);
+	CHECK(GetDocumentViewFit(view) == DocumentViewFitWidth);
 	/* fitted: the widest page as wide as the view's width less the gaps (less the scroller) */
-	zoom = WMGetDocumentViewZoom(view);
+	zoom = GetDocumentViewZoom(view);
 	CHECK(zoom > 0 && 300 * zoom <= VIEW_WIDTH - 2 * PAGE_GAP + 1 && 300 * zoom > 0.5 * VIEW_WIDTH);
-	CHECK_INT(WMGetDocumentViewPage(view), 0);
+	CHECK_INT(GetDocumentViewPage(view), 0);
 	/* the first page is red, the background around it is not */
 	CHECK(tPixel(view, VIEW_WIDTH / 2, PAGE_GAP + 20) == RED);
 	CHECK(tPixel(view, 2, 2) != RED);
 	/* a point of the view on the page: its points (300 pixels are 225 points) */
-	CHECK(WMDocumentViewPagePoint(view, VIEW_WIDTH / 2, PAGE_GAP + 10, &page, &x, &y));
+	CHECK(DocumentViewPagePoint(view, VIEW_WIDTH / 2, PAGE_GAP + 10, &page, &x, &y));
 	CHECK_INT(page, 0);
 	CHECK(fabs(x - 112.5) < 3 && y >= 0 && y < 10);
-	CHECK(!WMDocumentViewPagePoint(view, 1, 1, &page, &x, &y));
+	CHECK(!DocumentViewPagePoint(view, 1, 1, &page, &x, &y));
 
 	/* to the second page: green in sight, the program told */
-	WMShowDocumentViewPage(view, 1);
-	CHECK_INT(WMGetDocumentViewPage(view), 1);
-	CHECK(told[WMDocumentViewPageChanged] > 0);
+	ShowDocumentViewPage(view, 1);
+	CHECK_INT(GetDocumentViewPage(view), 1);
+	CHECK(told[DocumentViewPageChanged] > 0);
 	CHECK(tPixel(view, VIEW_WIDTH / 2, VIEW_HEIGHT / 2) == GREEN);
 
 	/* a zoom of its own: no longer fitted, the page in the middle kept */
-	WMSetDocumentViewZoom(view, 0.5);
-	CHECK(WMGetDocumentViewFit(view) == WMDocumentViewFitNone);
-	CHECK(WMGetDocumentViewZoom(view) == 0.5);
-	CHECK(told[WMDocumentViewZoomChanged] > 0);
-	CHECK_INT(WMGetDocumentViewPage(view), 1);
-	WMSetDocumentViewZoom(view, 1000);
-	CHECK(WMGetDocumentViewZoom(view) == WMDocumentViewMaxZoom);
-	WMSetDocumentViewFit(view, WMDocumentViewFitWidth);
-	CHECK(fabs(WMGetDocumentViewZoom(view) - zoom) < 1e-9);
+	SetDocumentViewZoom(view, 0.5);
+	CHECK(GetDocumentViewFit(view) == DocumentViewFitNone);
+	CHECK(GetDocumentViewZoom(view) == 0.5);
+	CHECK(told[DocumentViewZoomChanged] > 0);
+	CHECK_INT(GetDocumentViewPage(view), 1);
+	SetDocumentViewZoom(view, 1000);
+	CHECK(GetDocumentViewZoom(view) == DocumentViewMaxZoom);
+	SetDocumentViewFit(view, DocumentViewFitWidth);
+	CHECK(fabs(GetDocumentViewZoom(view) - zoom) < 1e-9);
 	/* a whole page: the view is wider than tall, so the height decides; the page in the middle at the top */
-	WMShowDocumentViewPage(view, 1);
-	WMSetDocumentViewFit(view, WMDocumentViewFitPage);
-	CHECK(WMGetDocumentViewZoom(view) < zoom);
-	CHECK(400 * WMGetDocumentViewZoom(view) <= VIEW_HEIGHT - 2 * PAGE_GAP + 1);
-	CHECK_INT(WMGetDocumentViewPage(view), 1);
+	ShowDocumentViewPage(view, 1);
+	SetDocumentViewFit(view, DocumentViewFitPage);
+	CHECK(GetDocumentViewZoom(view) < zoom);
+	CHECK(400 * GetDocumentViewZoom(view) <= VIEW_HEIGHT - 2 * PAGE_GAP + 1);
+	CHECK_INT(GetDocumentViewPage(view), 1);
 	CHECK(tPixel(view, VIEW_WIDTH / 2, PAGE_GAP + 2) == GREEN);
 	CHECK(tPixel(view, VIEW_WIDTH / 2, VIEW_HEIGHT - PAGE_GAP - 3) == GREEN);
 	/* the window resized: still a whole page */
 	WMResizeWidget(view, VIEW_WIDTH, VIEW_HEIGHT / 2);
-	CHECK(400 * WMGetDocumentViewZoom(view) <= VIEW_HEIGHT / 2 - 2 * PAGE_GAP + 1);
+	CHECK(400 * GetDocumentViewZoom(view) <= VIEW_HEIGHT / 2 - 2 * PAGE_GAP + 1);
 	WMResizeWidget(view, VIEW_WIDTH, VIEW_HEIGHT);
-	WMSetDocumentViewFit(view, WMDocumentViewFitWidth);
+	SetDocumentViewFit(view, DocumentViewFitWidth);
 
 	/* keys, with the focus: End to the last page, Home back */
 	WMSetFocusToWidget(view);
 	tKey(win, WK_End, NULL, 0);
-	CHECK_INT(WMGetDocumentViewPage(view), 2);
+	CHECK_INT(GetDocumentViewPage(view), 2);
 	tKey(win, WK_Home, NULL, 0);
-	CHECK_INT(WMGetDocumentViewPage(view), 0);
+	CHECK_INT(GetDocumentViewPage(view), 0);
 	tKey(win, WK_Page_Down, NULL, 0);
-	CHECK(WMGetDocumentViewPage(view) >= 0);
+	CHECK(GetDocumentViewPage(view) >= 0);
 
 	/* pictures have no text: nothing found, nothing selected */
-	CHECK(!WMFindInDocumentView(view, "anything", 0));
+	CHECK(!FindInDocumentView(view, "anything", 0));
 	tDrag(view, VIEW_WIDTH / 2 - 40, PAGE_GAP + 20, VIEW_WIDTH / 2 + 40, PAGE_GAP + 80);
-	CHECK(WMGetDocumentViewSelection(view) == NULL);
+	CHECK(GetDocumentViewSelection(view) == NULL);
 	closeView();
 	unlink(path);
 	wfree(path);
@@ -172,35 +178,35 @@ static void testReload(void)
 
 	writeBook(path, 2);
 	openView(path);
-	before = WMGetDocumentViewDocument(view);
-	WMShowDocumentViewPage(view, 1);
+	before = GetDocumentViewDocument(view);
+	ShowDocumentViewPage(view, 1);
 
 	/* replaced on disk: opened again, the page kept */
 	writeBook(path, 4);
-	W_ReadFolderChanges();
-	CHECK(told[WMDocumentViewReloaded] == 1);
-	CHECK(WMGetDocumentViewDocument(view) != before);
-	CHECK_INT(QLDocumentPageCount(WMGetDocumentViewDocument(view)), 4);
-	CHECK_INT(WMGetDocumentViewPage(view), 1);
+	readFolderChanges();
+	CHECK(told[DocumentViewReloaded] == 1);
+	CHECK(GetDocumentViewDocument(view) != before);
+	CHECK_INT(QLDocumentPageCount(GetDocumentViewDocument(view)), 4);
+	CHECK_INT(GetDocumentViewPage(view), 1);
 
 	/* the program's own save: no reload */
 	memset(told, 0, sizeof(told));
-	CHECK_INT(QLRemoveDocumentPage(WMGetDocumentViewDocument(view), 3), QLDocumentOK);
-	CHECK_INT(QLSaveDocument(WMGetDocumentViewDocument(view), path, NULL), QLDocumentOK);
-	WMDocumentViewDocumentChanged(view);
-	W_ReadFolderChanges();
-	CHECK_INT(told[WMDocumentViewReloaded], 0);
-	CHECK_INT(QLDocumentPageCount(WMGetDocumentViewDocument(view)), 3);
+	CHECK_INT(QLRemoveDocumentPage(GetDocumentViewDocument(view), 3), QLDocumentOK);
+	CHECK_INT(QLSaveDocument(GetDocumentViewDocument(view), path, NULL), QLDocumentOK);
+	DocumentViewDocumentChanged(view);
+	readFolderChanges();
+	CHECK_INT(told[DocumentViewReloaded], 0);
+	CHECK_INT(QLDocumentPageCount(GetDocumentViewDocument(view)), 3);
 
 	/* changes of its own not saved: only told */
-	before = WMGetDocumentViewDocument(view);
+	before = GetDocumentViewDocument(view);
 	CHECK_INT(QLRemoveDocumentPage(before, 2), QLDocumentOK);
-	WMDocumentViewDocumentChanged(view);
+	DocumentViewDocumentChanged(view);
 	writeBook(path, 5);
-	W_ReadFolderChanges();
-	CHECK_INT(told[WMDocumentViewReloaded], 0);
-	CHECK_INT(told[WMDocumentViewFileChanged], 1);
-	CHECK(WMGetDocumentViewDocument(view) == before);
+	readFolderChanges();
+	CHECK_INT(told[DocumentViewReloaded], 0);
+	CHECK_INT(told[DocumentViewFileChanged], 1);
+	CHECK(GetDocumentViewDocument(view) == before);
 	CHECK_INT(QLDocumentPageCount(before), 2);
 	closeView();
 	unlink(path);
@@ -211,32 +217,32 @@ static void testReload(void)
 static void testPagesOfSizes(void)
 {
 	char *path = pathIn("sizes.cbz"), *temporary = pathIn("sizes.new.cbz");
-	QLDocument *doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), WMSextantPlatform(), NULL);
+	QLDocument *doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), WingsPlatform(NULL), NULL);
 	RImage *cover = solid(600, 800, 0xc8, 0, 0), *page = solid(300, 400, 0, 0xc8, 0);
 	double zoom;
 
-	WMInsertDocumentRImage(doc, 0, cover);
-	WMInsertDocumentRImage(doc, 1, page);
+	InsertDocumentRImage(doc, 0, cover);
+	InsertDocumentRImage(doc, 1, page);
 	CHECK_INT(QLSaveDocument(doc, temporary, NULL), QLDocumentOK);
 	CHECK(rename(temporary, path) == 0);
 	QLCloseDocument(doc);
 	RReleaseImage(cover);
 	RReleaseImage(page);
 	openView(path);
-	zoom = WMGetDocumentViewZoom(view);
+	zoom = GetDocumentViewZoom(view);
 	/* the second page as wide as the cover: green at both sides of the view, near the gaps */
-	WMShowDocumentViewPage(view, 1);
-	CHECK(fabs(WMGetDocumentViewZoom(view) - 2 * zoom) < 1e-6);
+	ShowDocumentViewPage(view, 1);
+	CHECK(fabs(GetDocumentViewZoom(view) - 2 * zoom) < 1e-6);
 	CHECK(tPixel(view, PAGE_GAP + 3, VIEW_HEIGHT / 2) == GREEN);
 	CHECK(tPixel(view, VIEW_WIDTH / 2 + 100, VIEW_HEIGHT / 2) == GREEN);
 	/* a whole page: the second one fills the height too */
-	WMSetDocumentViewFit(view, WMDocumentViewFitPage);
-	CHECK_INT(WMGetDocumentViewPage(view), 1);
+	SetDocumentViewFit(view, DocumentViewFitPage);
+	CHECK_INT(GetDocumentViewPage(view), 1);
 	CHECK(tPixel(view, VIEW_WIDTH / 2, PAGE_GAP + 2) == GREEN);
 	CHECK(tPixel(view, VIEW_WIDTH / 2, VIEW_HEIGHT - PAGE_GAP - 3) == GREEN);
 	/* a zoom of its own: every page at it, the cover twice as wide again */
-	WMSetDocumentViewZoom(view, 0.5);
-	CHECK(WMGetDocumentViewZoom(view) == 0.5);
+	SetDocumentViewZoom(view, 0.5);
+	CHECK(GetDocumentViewZoom(view) == 0.5);
 	closeView();
 	unlink(path);
 	wfree(path);
@@ -249,11 +255,11 @@ static void testNoDocument(void)
 
 	writeBook(path, 1);
 	openView(path);
-	WMSetDocumentViewDocument(view, NULL);
-	CHECK(WMGetDocumentViewDocument(view) == NULL);
-	CHECK_INT(WMGetDocumentViewPage(view), 0);
-	WMShowDocumentViewPage(view, 3);
-	CHECK(!WMFindInDocumentView(view, "x", 0));
+	SetDocumentViewDocument(view, NULL);
+	CHECK(GetDocumentViewDocument(view) == NULL);
+	CHECK_INT(GetDocumentViewPage(view), 0);
+	ShowDocumentViewPage(view, 3);
+	CHECK(!FindInDocumentView(view, "x", 0));
 	CHECK(tPixel(view, VIEW_WIDTH / 2, VIEW_HEIGHT / 2) != RED);
 	closeView();
 	unlink(path);

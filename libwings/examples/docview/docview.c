@@ -1,8 +1,9 @@
 /*
- * docview.c -- a viewer and editor of documents written with libwings
+ * docview.c -- a viewer and editor of documents: libwings and Quill composed
  *
  * Opens any document the engine reads (Quill/Quill.h) and shows it in a
- * WMDocumentView (WDocumentView.h): its pages one under the other,
+ * DocumentView (documentview.h, a widget of this program's own made
+ * with libwings' public API): its pages one under the other,
  * scrolled as one, text to select and find, links to follow, and the
  * file opened again when it changes on disk. Nothing here knows a
  * format: a format the library gains is read, edited and written by this
@@ -28,8 +29,8 @@
 #include <WINGs/WINGs.h>
 #include <WINGs/WBackend.h>
 #include <Quill/Quill.h>
-#include <WINGs/WEngines.h>
-#include <WINGs/WDocumentView.h>
+#include "platform.h"
+#include "documentview.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -51,7 +52,7 @@ static struct {
 	WMWindow *window;
 	WMList *sideList;
 	Bool sideIsOutline;	/* the side list holds the outline's entries, not page numbers */
-	WMDocumentView *view;
+	DocumentView *view;
 	WMTextField *findField;
 	WMLabel *status;
 	WMPopUpButton *newFormat;
@@ -70,7 +71,7 @@ static void showStatus(void);
 /* the document shown (the view owns it) */
 static QLDocument *document(void)
 {
-	return app.view ? WMGetDocumentViewDocument(app.view) : NULL;
+	return app.view ? GetDocumentViewDocument(app.view) : NULL;
 }
 
 static int pageCount(void)
@@ -80,7 +81,7 @@ static int pageCount(void)
 
 static int currentPage(void)
 {
-	return WMGetDocumentViewPage(app.view);
+	return GetDocumentViewPage(app.view);
 }
 
 /* ------------------------------------------------------------------ */
@@ -141,20 +142,20 @@ static void showStatus(void)
 		text = wstrdup("Open a document, or make a new one");
 		title = wstrdup(APP_NAME);
 	} else {
-		WMDocumentViewFit fit = WMGetDocumentViewFit(app.view);
+		DocumentViewFit fit = GetDocumentViewFit(app.view);
 
 		text = wstrprintf("%s%s    %s    page %d of %d    %d%%%s%s%s", name, modified,
 				  _(QLDocumentFormatDescription(QLGetDocumentFormat(doc))),
 				  pageCount() ? currentPage() + 1 : 0, pageCount(),
-				  (int)(WMGetDocumentViewZoom(app.view) * 100 + 0.5),
-				  fit == WMDocumentViewFitWidth ? " (width)" : fit == WMDocumentViewFitPage ? " (page)" : "",
+				  (int)(GetDocumentViewZoom(app.view) * 100 + 0.5),
+				  fit == DocumentViewFitWidth ? " (width)" : fit == DocumentViewFitPage ? " (page)" : "",
 				  app.notice ? "    " : "", app.notice ? app.notice : "");
 		title = wstrprintf("%s%s — %s", name, modified, APP_NAME);
 	}
 	WMSetLabelText(app.status, text);
 	WMSetWindowTitle(app.window, title);
-	WMSetButtonSelected(app.fitWidthButton, WMGetDocumentViewFit(app.view) == WMDocumentViewFitWidth);
-	WMSetButtonSelected(app.fitPageButton, WMGetDocumentViewFit(app.view) == WMDocumentViewFitPage);
+	WMSetButtonSelected(app.fitWidthButton, GetDocumentViewFit(app.view) == DocumentViewFitWidth);
+	WMSetButtonSelected(app.fitPageButton, GetDocumentViewFit(app.view) == DocumentViewFitPage);
 	row = pageCount() ? sideRowOfPage(currentPage()) : -1;
 	if (row >= 0 && WMGetListSelectedItemRow(app.sideList) != row)
 		WMSelectListItem(app.sideList, row);
@@ -231,8 +232,8 @@ static void refresh(void)
 /* the document was edited: the view reads its pages again and shows the page showAt */
 static void documentChanged(int showAt)
 {
-	WMDocumentViewDocumentChanged(app.view);
-	WMShowDocumentViewPage(app.view, showAt);
+	DocumentViewDocumentChanged(app.view);
+	ShowDocumentViewPage(app.view, showAt);
 	refresh();
 }
 
@@ -245,7 +246,7 @@ static Bool saveSaveChanges(void);
 
 static void setDocument(QLDocument *doc)
 {
-	WMSetDocumentViewDocument(app.view, doc);
+	SetDocumentViewDocument(app.view, doc);
 	setNotice(NULL);
 	refresh();
 }
@@ -257,7 +258,7 @@ static void openFile(const char *path)
 
 	if (!saveSaveChanges())
 		return;
-	doc = QLOpenDocument(path, WMSextantPlatform(), &status);
+	doc = QLOpenDocument(path, WingsPlatform(app.screen), &status);
 	if (doc == NULL) {
 		char *what = wstrprintf("%s cannot be opened.", path);
 
@@ -332,15 +333,15 @@ static Bool saveTo(const char *path)
 	if (format != QLGetDocumentFormat(document())) {
 		/* converted: what the window shows is the new file */
 		int page = currentPage();
-		QLDocument *saved = QLOpenDocument(path, WMSextantPlatform(), &status);
+		QLDocument *saved = QLOpenDocument(path, WingsPlatform(app.screen), &status);
 
 		if (saved) {
 			setDocument(saved);
-			WMShowDocumentViewPage(app.view, page);
+			ShowDocumentViewPage(app.view, page);
 		}
 	} else {
 		/* its own file written: the view takes it as read, not as a change to open again */
-		WMDocumentViewDocumentChanged(app.view);
+		DocumentViewDocumentChanged(app.view);
 	}
 	showStatus();
 	return True;
@@ -387,7 +388,7 @@ static void newDocument(void)
 
 	if (chosen < 0 || chosen >= app.newFormatCount || !saveSaveChanges())
 		return;
-	doc = QLCreateDocument(app.newFormats[chosen], WMSextantPlatform(), &status);
+	doc = QLCreateDocument(app.newFormats[chosen], WingsPlatform(app.screen), &status);
 	if (doc == NULL) {
 		tellError("A new document cannot be made.", status);
 		return;
@@ -580,9 +581,9 @@ static void find(Bool backwards)
 	char *needle = WMGetTextFieldText(app.findField), *notice;
 
 	if (needle == NULL || *needle == 0) {
-		WMClearDocumentViewFind(app.view);
+		ClearDocumentViewFind(app.view);
 		setNotice(NULL);
-	} else if (WMFindInDocumentView(app.view, needle,
+	} else if (FindInDocumentView(app.view, needle,
 					SXFindIgnoreCase | (backwards ? SXFindBackwards : 0))) {
 		setNotice(NULL);
 	} else {
@@ -616,7 +617,7 @@ static void fileChangedOnDisk(void)
 			    "The file changed on disk. Open it again and lose the changes made here?",
 			    "Keep My Changes", "Open Again", NULL) != WAPRAlternate)
 		return;
-	fresh = QLOpenDocument(path, WMSextantPlatform(), &status);
+	fresh = QLOpenDocument(path, WingsPlatform(app.screen), &status);
 	if (fresh == NULL) {
 		tellError("The file cannot be opened again.", status);
 		return;
@@ -625,19 +626,19 @@ static void fileChangedOnDisk(void)
 		int page = currentPage();
 
 		setDocument(fresh);
-		WMShowDocumentViewPage(app.view, page);
+		ShowDocumentViewPage(app.view, page);
 	}
 }
 
-static void viewChanged(WMDocumentView *view, WMDocumentViewEvent event, void *data)
+static void viewChanged(DocumentView *view, DocumentViewEvent event, void *data)
 {
 	(void)view;
 	(void)data;
 	switch (event) {
-	case WMDocumentViewReloaded:
+	case DocumentViewReloaded:
 		refresh();
 		break;
-	case WMDocumentViewFileChanged:
+	case DocumentViewFileChanged:
 		fileChangedOnDisk();
 		break;
 	default:
@@ -646,7 +647,7 @@ static void viewChanged(WMDocumentView *view, WMDocumentViewEvent event, void *d
 	}
 }
 
-static void linkClicked(WMDocumentView *view, const char *uri, void *data)
+static void linkClicked(DocumentView *view, const char *uri, void *data)
 {
 	(void)view;
 	(void)data;
@@ -664,12 +665,12 @@ typedef enum {
 } Action;
 
 /* a fit chosen again lets it go: the zoom stays as it is */
-static void toggleFit(WMDocumentViewFit fit)
+static void toggleFit(DocumentViewFit fit)
 {
-	if (WMGetDocumentViewFit(app.view) == fit)
-		WMSetDocumentViewZoom(app.view, WMGetDocumentViewZoom(app.view));
+	if (GetDocumentViewFit(app.view) == fit)
+		SetDocumentViewZoom(app.view, GetDocumentViewZoom(app.view));
 	else
-		WMSetDocumentViewFit(app.view, fit);
+		SetDocumentViewFit(app.view, fit);
 }
 
 static void perform(Action action)
@@ -693,10 +694,10 @@ static void perform(Action action)
 			saveAs();
 		break;
 	case ActionPrevious:
-		WMShowDocumentViewPage(app.view, currentPage() - 1);
+		ShowDocumentViewPage(app.view, currentPage() - 1);
 		break;
 	case ActionNext:
-		WMShowDocumentViewPage(app.view, currentPage() + 1);
+		ShowDocumentViewPage(app.view, currentPage() + 1);
 		break;
 	case ActionUndo:
 		if (document() && QLCanUndoDocument(document()))
@@ -707,10 +708,10 @@ static void perform(Action action)
 			history(True);
 		break;
 	case ActionFitWidth:
-		toggleFit(WMDocumentViewFitWidth);
+		toggleFit(DocumentViewFitWidth);
 		break;
 	case ActionFitPage:
-		toggleFit(WMDocumentViewFitPage);
+		toggleFit(DocumentViewFitPage);
 		break;
 	case ActionTurnLeft:
 		if (document() && pageCount())
@@ -721,13 +722,13 @@ static void perform(Action action)
 			turnPages(1);
 		break;
 	case ActionZoomOut:
-		WMSetDocumentViewZoom(app.view, WMGetDocumentViewZoom(app.view) / ZOOM_STEP);
+		SetDocumentViewZoom(app.view, GetDocumentViewZoom(app.view) / ZOOM_STEP);
 		break;
 	case ActionActualSize:
-		WMSetDocumentViewZoom(app.view, 1.0);
+		SetDocumentViewZoom(app.view, 1.0);
 		break;
 	case ActionZoomIn:
-		WMSetDocumentViewZoom(app.view, WMGetDocumentViewZoom(app.view) * ZOOM_STEP);
+		SetDocumentViewZoom(app.view, GetDocumentViewZoom(app.view) * ZOOM_STEP);
 		break;
 	case ActionInsert:
 		if (document())
@@ -775,14 +776,14 @@ static void sideRowChosen(WMWidget *w, void *data)
 	if (row < 0 || row == sideRowOfPage(currentPage()))
 		return;
 	if (app.sideIsOutline && QLGetDocumentOutlineItem(document(), row, &item))
-		WMShowDocumentViewPoint(app.view, item.page, item.x, item.y);
+		ShowDocumentViewPoint(app.view, item.page, item.x, item.y);
 	else if (!app.sideIsOutline)
-		WMShowDocumentViewPage(app.view, row);
+		ShowDocumentViewPage(app.view, row);
 }
 
 static void copySelection(void)
 {
-	char *text = WMGetDocumentViewSelection(app.view);
+	char *text = GetDocumentViewSelection(app.view);
 
 	if (text) {
 		WMSetSelectionText(WMWidgetView(app.view), WMSelectionClipboard, text);
@@ -840,16 +841,16 @@ static int keyHook(WMEvent *ev)
 		switch (ev->keysym) {
 		case WK_Page_Down:
 		case WK_space:
-			WMScrollDocumentViewScreens(app.view, 1);
+			ScrollDocumentViewScreens(app.view, 1);
 			return 1;
 		case WK_Page_Up:
-			WMScrollDocumentViewScreens(app.view, -1);
+			ScrollDocumentViewScreens(app.view, -1);
 			return 1;
 		case WK_Home:
-			WMShowDocumentViewPage(app.view, 0);
+			ShowDocumentViewPage(app.view, 0);
 			return 1;
 		case WK_End:
-			WMShowDocumentViewPage(app.view, pageCount() - 1);
+			ShowDocumentViewPage(app.view, pageCount() - 1);
 			return 1;
 		case WK_Left:
 			perform(ActionPrevious);
@@ -987,9 +988,9 @@ static void buildWindow(void)
 	WMSetListAction(app.sideList, sideRowChosen, NULL);
 	WMSetWidgetPreferredSize(app.sideList, SIDE_LIST_WIDTH, 0);
 	WMAddBoxWidget(body, app.sideList, False, True);
-	app.view = WMCreateDocumentView(body);
-	WMSetDocumentViewAction(app.view, viewChanged, NULL);
-	WMSetDocumentViewLinkAction(app.view, linkClicked, NULL);
+	app.view = CreateDocumentView(body);
+	SetDocumentViewAction(app.view, viewChanged, NULL);
+	SetDocumentViewLinkAction(app.view, linkClicked, NULL);
 	WMAddBoxWidget(body, app.view, True, True);
 	WMAddBoxWidget(content, body, True, True);
 
@@ -1014,7 +1015,7 @@ static void showWindow(void)
 static int printInfo(const char *path)
 {
 	QLDocumentStatus status;
-	QLDocument *doc = QLOpenDocument(path, WMSextantPlatform(), &status);
+	QLDocument *doc = QLOpenDocument(path, WingsPlatform(app.screen), &status);
 	const QLDocumentFormat *format;
 	QLDocumentOutlineItem item;
 
@@ -1048,7 +1049,7 @@ static int printInfo(const char *path)
 static int convert(const char *from, const char *to)
 {
 	QLDocumentStatus status;
-	QLDocument *doc = QLOpenDocument(from, WMSextantPlatform(), &status);
+	QLDocument *doc = QLOpenDocument(from, WingsPlatform(app.screen), &status);
 	const QLDocumentFormat *format = QLDocumentFormatForFileName(to);
 
 	if (doc == NULL) {

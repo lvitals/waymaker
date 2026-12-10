@@ -14,6 +14,7 @@
 
 #include <Quill/QLArchive.h>
 #include <Quill/Quill.h>
+#include <Quill/QLThumbnail.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -73,6 +74,23 @@ static void testFormats(void)
 	CHECK_STR(QLDocumentStatusString(QLDocumentErrorFormat), "The file is not a document of a known format");
 }
 
+/* the device a page is drawn on: it counts the images */
+typedef struct {
+	SXDevice device;
+	int images;
+} CountingDevice;
+
+static void countImage(SXDevice *device, SXImage *image, SXMatrix placement, double alpha, SXBlendMode blend)
+{
+	(void)image;
+	(void)placement;
+	(void)alpha;
+	(void)blend;
+	((CountingDevice *)device)->images++;
+}
+
+static const SXDeviceOps countingOps = { .drawImage = countImage };
+
 static void testDraw(void)
 {
 	QLDocument *doc = threePages("CBZ");
@@ -99,6 +117,65 @@ static void testDraw(void)
 	CHECK(links != NULL && SXLinkCount(links) == 0);
 	SXFreeLinks(links);
 	QLCloseDocument(doc);
+}
+
+/* pages into pixels: a page of a picture at one pixel a CSS pixel is that picture */
+static void testRender(void)
+{
+	QLDocument *doc = threePages("CBZ");
+	QLDocumentStatus status;
+	unsigned char *rgba;
+	int width = 0, height = 0;
+
+	rgba = QLRenderDocumentPage(doc, 0, 96.0 / 72.0, &width, &height, &status);
+	CHECK(rgba != NULL && status == QLDocumentOK);
+	CHECK_INT(width, 40);
+	CHECK_INT(height, 20);
+	if (rgba) {
+		CHECK_INT(rgba[0], 1);
+		CHECK_INT(rgba[4 * (40 * 20 - 1)], 1);
+		CHECK_INT(rgba[3], 255);
+	}
+	free(rgba);
+	/* as large as fits: 20 x 40 into 10 x 10 is 5 x 10 */
+	rgba = QLRenderDocumentPageToFit(doc, 1, 10, 10, &width, &height, &status);
+	CHECK(rgba != NULL && status == QLDocumentOK);
+	CHECK_INT(width, 5);
+	CHECK_INT(height, 10);
+	if (rgba)
+		CHECK_INT(rgba[0], 2);
+	free(rgba);
+	CHECK(QLRenderDocumentPage(doc, 7, 1, &width, &height, &status) == NULL);
+	CHECK_INT(status, QLDocumentErrorInvalid);
+	CHECK(QLRenderDocumentPage(doc, 0, 0, &width, &height, &status) == NULL);
+	CHECK_INT(status, QLDocumentErrorInvalid);
+	QLCloseDocument(doc);
+}
+
+/* the thumbnail of a document file: its first page as large as fits */
+static void testThumbnail(void)
+{
+	QLDocument *doc = threePages("CBZ");
+	char *path = pathIn("thumbnail.cbz");
+	unsigned char *rgba;
+	int width = 0, height = 0;
+
+	CHECK_INT(QLSaveDocument(doc, path, QLFindDocumentFormat("CBZ")), QLDocumentOK);
+	QLCloseDocument(doc);
+	CHECK(QLReadsDocumentFile(path, NULL));
+	CHECK(QLReadsDocumentFile("no name", QLDocumentFormatMimeType(QLFindDocumentFormat("CBT"))));
+	CHECK(!QLReadsDocumentFile("notes.txt", "text/plain"));
+	rgba = QLDocumentThumbnail(path, 10, &testPlatform, &width, &height);
+	CHECK(rgba != NULL);
+	CHECK_INT(width, 10);
+	CHECK_INT(height, 5);
+	if (rgba)
+		CHECK_INT(rgba[0], 1);
+	free(rgba);
+	CHECK(QLDocumentThumbnail(path, 0, &testPlatform, &width, &height) == NULL);
+	unlink(path);
+	CHECK(QLDocumentThumbnail(path, 10, &testPlatform, &width, &height) == NULL);
+	free(path);
 }
 
 static void testSaveAndReopen(void)
@@ -262,6 +339,8 @@ int main(void)
 		return 1;
 	RUN(testFormats);
 	RUN(testDraw);
+	RUN(testRender);
+	RUN(testThumbnail);
 	RUN(testSaveAndReopen);
 	RUN(testRotate);
 	RUN(testUndo);

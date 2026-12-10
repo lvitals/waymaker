@@ -10,7 +10,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "test.h"
-#include "docfontP.h"
+#include "docfont.h"
 
 #include <Sextant/SXText.h>
 #include "testfont.h"
@@ -30,7 +30,7 @@
 #define WORD_GAP 3.0			/* 0.3 em: a space */
 #define KERN_GAP 0.5			/* 0.05 em: letters closer or farther, no space */
 
-static W_DocFont *font;
+static DocFont *font;
 
 /* each character of text a glyph at (x, y) on the baseline, along the page's x; where the last ends */
 static double drawWord(SXDevice *d, const char *text, double x, double y, double gap)
@@ -44,7 +44,7 @@ static double drawWord(SXDevice *d, const char *text, double x, double y, double
 
 		memcpy(one, text + at, (size_t)bytes);
 		one[bytes] = 0;
-		SXFillGlyph(d, W_DocFontHandle(font), TEST_FONT_A, glyphToPage, NULL, one);
+		SXFillGlyph(d, DocFontHandle(font), TEST_FONT_A, glyphToPage, NULL, one);
 		x += ADVANCE + gap;
 		at += (size_t)bytes;
 	}
@@ -105,7 +105,7 @@ static void testSpacing(void)
 
 	/* a glyph that stands for two characters (a ligature): its box split between them */
 	d = SXNewTextDevice();
-	SXFillGlyph(d, W_DocFontHandle(font), TEST_FONT_A, (SXMatrix){ SIZE, 0, 0, -SIZE, LEFT, TOP }, NULL, "fi");
+	SXFillGlyph(d, DocFontHandle(font), TEST_FONT_A, (SXMatrix){ SIZE, 0, 0, -SIZE, LEFT, TOP }, NULL, "fi");
 	t = SXFinishTextDevice(d);
 	CHECK_STR(t ? SXTextString(t) : "", "fi\n");
 	if (t) {
@@ -117,7 +117,7 @@ static void testSpacing(void)
 	/* text turned a quarter: reading down the page, still one line */
 	d = SXNewTextDevice();
 	for (int i = 0; i < 4; i++)
-		SXFillGlyph(d, W_DocFontHandle(font), TEST_FONT_A, (SXMatrix){ 0, SIZE, SIZE, 0, LEFT, TOP + i * ADVANCE }, NULL,
+		SXFillGlyph(d, DocFontHandle(font), TEST_FONT_A, (SXMatrix){ 0, SIZE, SIZE, 0, LEFT, TOP + i * ADVANCE }, NULL,
 			       (const char[]){ "down"[i], 0 });
 	t = SXFinishTextDevice(d);
 	CHECK_STR(t ? SXTextString(t) : "", "down\n");
@@ -221,7 +221,7 @@ int main(void)
 	size_t size = buildFont(data);
 
 	setlocale(LC_CTYPE, "C.UTF-8");
-	font = W_DocOpenFont(data, size, 0);
+	font = DocOpenFont(data, size, 0);
 	if (font == NULL) {
 		printf("the test font did not open\n");
 		return 1;
@@ -231,6 +231,6 @@ int main(void)
 	RUN(testSearch);
 	RUN(testSelection);
 	RUN(testLinks);
-	W_DocCloseFont(font);
+	DocCloseFont(font);
 	return testsDone();
 }

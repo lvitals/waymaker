@@ -33,7 +33,7 @@ CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
 PIC = -fPIC
 # only the API is exported: the public headers say so (#pragma GCC visibility)
 VISIBILITY = -fvisibility=hidden
-CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -Iinclude -Ibase -Icore $(CPPFLAGS)
+CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -Iinclude -Ibase -Icore -Igraphics $(CPPFLAGS)
 LDFLAGS =
 LIBS = -lm
 PREFIX = /usr/local
@@ -44,8 +44,10 @@ SOVERSION = 0
 
 # the engine's own base: memory, strings, UTF-8, a table keyed by strings
 BASE_OBJS = base/webbase.o
-# the vocabulary of the graphics context it paints through, and the devices that keep a page's text and links
-GRAPHICS_OBJS = graphics/graphics.o graphics/textdevice.o graphics/linkdevice.o
+# the vocabulary of the graphics context it paints through, the devices that keep a page's text and links, and
+# the raster device, which draws it into pixels with the engine's own rasterizer
+GRAPHICS_OBJS = graphics/graphics.o graphics/textdevice.o graphics/linkdevice.o graphics/rasterizer.o \
+	graphics/rasterdevice.o
 # encodings, URLs, HTML, XML, the DOM, CSS, line breaking, layout, painting
 CORE_OBJS = core/encoding.o core/encodingdata.o core/url.o core/htmltokenizer.o core/htmlentities.o \
 	core/htmlparser.o core/htmlstyle.o core/htmlhints.o core/xmlparser.o core/xmlserializer.o core/dom.o \
@@ -59,17 +61,17 @@ OBJS = $(BASE_OBJS) $(GRAPHICS_OBJS) $(CORE_OBJS) $(API_OBJS)
 
 PUBLIC_HEADERS = include/Sextant/Sextant.h include/Sextant/SXDOM.h include/Sextant/SXStyle.h \
 	include/Sextant/SXLayout.h include/Sextant/SXGraphics.h include/Sextant/SXPlatform.h \
-	include/Sextant/SXUnicode.h include/Sextant/SXText.h
-HEADERS = $(PUBLIC_HEADERS) base/webbaseP.h core/encodingP.h core/htmlP.h core/domP.h \
+	include/Sextant/SXUnicode.h include/Sextant/SXText.h include/Sextant/SXRaster.h
+HEADERS = $(PUBLIC_HEADERS) base/webbaseP.h graphics/rasterizerP.h core/encodingP.h core/htmlP.h core/domP.h \
 	core/xmlparserP.h core/xmlserializerP.h core/cssP.h core/cssselectorP.h core/csscolorP.h core/cssdefinitionsP.h \
 	core/cssgrammarP.h core/cssmediaP.h core/csscomputeP.h core/csscascadeP.h core/htmlstyleP.h \
 	core/csscounterP.h core/linebreakP.h core/csslayoutP.h core/cssfontP.h core/urlP.h
 
-TESTS = tests/test_api tests/test_webbase tests/test_encoding tests/test_url tests/test_htmltokenizer \
+TESTS = tests/test_api tests/test_raster tests/test_webbase tests/test_encoding tests/test_url tests/test_htmltokenizer \
 	tests/test_htmlparser tests/test_xmlparser tests/test_csssyntax tests/test_cssselector \
 	tests/test_csscolor tests/test_cssproperties tests/test_csscascade tests/test_csscounter \
 	tests/test_linebreak
-TEST_OBJS = tests/test_api.o tests/test_webbase.o tests/test_encoding.o tests/test_url.o tests/test_htmltokenizer.o \
+TEST_OBJS = tests/test_api.o tests/test_raster.o tests/test_webbase.o tests/test_encoding.o tests/test_url.o tests/test_htmltokenizer.o \
 	tests/test_htmlparser.o tests/test_xmlparser.o tests/test_csssyntax.o tests/test_cssselector.o \
 	tests/test_csscolor.o tests/test_cssproperties.o tests/test_csscascade.o tests/test_csscounter.o \
 	tests/test_linebreak.o
@@ -112,6 +114,10 @@ tests/test_api.o: tests/test_api.c $(PUBLIC_HEADERS) tests/test.h tests/testplat
 	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -Iinclude -c -o $@ tests/test_api.c
 tests/test_api: tests/test_api.o libsextant.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_api.o libsextant.a $(LIBS)
+tests/test_raster.o: tests/test_raster.c $(PUBLIC_HEADERS) tests/test.h
+	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -Iinclude -c -o $@ tests/test_raster.c
+tests/test_raster: tests/test_raster.o libsextant.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_raster.o libsextant.a $(LIBS)
 tests/test_webbase: tests/test_webbase.o libsextant.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_webbase.o libsextant.a $(LIBS)
 tests/test_encoding: tests/test_encoding.o libsextant.a
@@ -149,7 +155,7 @@ check-layers:
 	@if grep -n -E '#include *"' include/Sextant/*; then \
 		echo "a public header includes a private one"; exit 1; fi
 	@for f in $(OBJS); do \
-		$(CC) $(CFLAGS) -fsyntax-only -D_POSIX_C_SOURCE=200809L -Iinclude -Ibase -Icore $${f%.o}.c || { \
+		$(CC) $(CFLAGS) -fsyntax-only -D_POSIX_C_SOURCE=200809L -Iinclude -Ibase -Icore -Igraphics $${f%.o}.c || { \
 		echo "$${f%.o}.c does not build on the C library alone"; exit 1; }; done
 
 # only the names of the API leave libsextant.so: SX followed by a capital letter

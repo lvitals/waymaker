@@ -8,8 +8,8 @@ FictionBook, Mobipocket, Plucker and comic books (CBZ, CBR, CB7, CBT).
 
 The guide for programmers using the engine is
 [libquill/en/01-quill.md](libquill/en/01-quill.md)
-([pt-BR](libquill/pt-BR/01-quill.md)); how libwings joins it (the
-platform, the pages as pictures, `WMDocumentView`) is
+([pt-BR](libquill/pt-BR/01-quill.md)); how a program of libwings
+composes it (the platform, the pages as pixels, a view of its own) is
 [libwings/en/13-engines.md](libwings/en/13-engines.md)
 ([pt-BR](libwings/pt-BR/13-motores.md)).
 
@@ -47,20 +47,20 @@ platform, the pages as pictures, `WMDocumentView`) is
 
 ```
  applications     docview · wmbrowser · wmfiles (thumbnails) · wmedit
-                                   │
- libwings         src/engines/: WMDocumentView, WMWebView, the platform
-                  (WMSextantPlatform), the raster device, pages as RImages
+                                   │   (each composes the libraries it needs)
+ libwings         the widgets; a program's own views of documents and pages
+                  (examples/docview, examples/wmbrowser), WMAddThumbnailReader
                                    │
  Quill            Quill/Quill.h — QLDocument, formats, pages, metadata, saving
  (libquill)       ├─ fixed-page handlers:  PDF, XPS, PS/EPS, DVI, DjVu, fax, comic books
                   ├─ reflowable handlers:  HTML5, EPUB, FB2, MOBI, Plucker, CHM, MD, ODT
                   └─ Quill/QLArchive.h (ZIP, tar, 7z, RAR) · LZMA
                                    │
- Sextant          SXGraphics.h: the graphics context (SXDevice) · SXText.h: the text
- (libsextant)     and link devices · the HTML5/CSS engine · SXPlatform.h
+ Sextant          SXGraphics.h: the graphics context (SXDevice) · SXRaster.h: pixels ·
+ (libsextant)     SXText.h: the text and link devices · the HTML5/CSS engine · SXPlatform.h
                                    │
  platform         what the program gives: fonts, files, colors, compression, pictures
-                  (libwings' own: WMSextantPlatform)
+                  (a program of libwings fills it with libwings' public API)
 ```
 
 ### 2.0 Three libraries — libsextant, libquill, libwings
@@ -69,20 +69,20 @@ Quill is a library of its own, **libquill** (`libquill.so`,
 `libquill.a`, tree `libquill/`), on **libsextant**, the web engine
 (`libsextant/`), whose graphics context it draws through and whose XML
 it reads and writes. Neither knows libwings: what depends on the system
-they ask of the `SXPlatform` they are given. libwings joins them in
-`libwings/src/engines/`, inside `libwings.so`, through their public APIs
-only; a program links `-lwings` and gets both with it.
+they ask of the `SXPlatform` they are given. libwings knows neither of
+them: a program links them beside it and composes the three
+(`-lwings -lquill -lsextant`).
 
 | library | holds |
 |---|---|
-| libsextant | encodings, URLs, HTML, XML, the DOM, CSS, layout, pagination, the graphics context, the text and link devices |
-| libquill | the document model, its formats, the archives (`QLArchive.h`), LZMA |
-| libwings | WUtil, wraster (pictures, paths, fonts with Type 1 and their standard names), deflate (`WCompress.h`), XML, widgets, panels, thumbnails; in `src/engines/` the platform, the raster device, `WMDocumentView`, `WMWebView`, the thumbnails of documents |
+| libsextant | encodings, URLs, HTML, XML, the DOM, CSS, layout, pagination, the graphics context, the raster device (`SXRaster.h`), the text and link devices |
+| libquill | the document model, its formats, the archives (`QLArchive.h`), LZMA, pages as pixels (`QLRenderDocumentPage`), the thumbnails of documents (`QLThumbnail.h`) |
+| libwings | WUtil, wraster (pictures, paths, fonts with Type 1 and their standard names), deflate (`WCompress.h`), XML, widgets, panels, thumbnails (`WMAddThumbnailReader`) |
 
 libwings makes the thumbnails of the file panel asking the readers a
-program added (`W_AddThumbnailReader`), then the installed
-`.thumbnailer` files. A program that calls `WMReadDocumentThumbnails()`
-once adds Quill there.
+program added (`WMAddThumbnailReader`), then the installed
+`.thumbnailer` files. wmfiles adds one made of Quill's
+(`QLReadsDocumentFile`, `QLDocumentThumbnail`; `apps/wmfiles/documents.c`).
 
 **Tables without relocations.** The data tables of the libraries hold
 no pointers: names are kept in arrays of characters (one per name, or
@@ -105,18 +105,17 @@ output bound, a new output buffer.
 
 Quill does not call `WCompress.h`: the archives ask the
 platform they were given (`SXPlatform`: `crc32`, `inflate`,
-`inflatePrefix`, `deflate`, with `SXCompressLevel`), and libwings'
-platform, `WMSextantPlatform()` of `WEngines.h`, answers with
-`flate.c`. LZMA stays the engine's own: only 7z needs it.
+`inflatePrefix`, `deflate`, with `SXCompressLevel`), and a program of
+libwings answers with `WCompress.h`. LZMA stays the engine's own: only 7z needs it.
 
 The pictures of the books come through the platform too: their format
 (`imageFormat`) and size (`imageSize`) told from their bytes, a page
-turned decoded, turned and encoded again (`turnImage`). libwings
-answers with wraster (a JPEG turned stays a JPEG, any other picture
-becomes a PNG); without them no archive opens as a book. A page of
-another format written into a book is drawn by the platform
-(`drawPicture`) and comes back encoded. Pages made from an `RImage` are
-libwings' (`WMInsertDocumentRImage`, `libwings/src/engines/docpictures.c`).
+turned decoded, turned and encoded again (`turnImage`). A program of
+libwings answers with wraster (a JPEG turned stays a JPEG, any other
+picture becomes a PNG); without them no archive opens as a book. A page
+of another format written into a book is drawn by Sextant's raster
+device and encoded by the platform (`encodeImage`); pictures the device
+draws come to pixels through `decodeImage`.
 
 ### 2.2 Archives — `Quill/QLArchive.h`
 
@@ -147,8 +146,9 @@ their declared size as the bound of their decompression.
   (1/96 inch) per pixel.
 - **Drawing**: `QLDrawDocumentPage(doc, page, device)` draws a page
   through a device of Sextant's graphics context; the handler does not
-  know where it draws. libwings' `WMRenderDocumentPage(doc, page,
-  pixelsPerPoint)` gives an `RImage` through its raster device.
+  know where it draws. `QLRenderDocumentPage(doc, page,
+  pixelsPerPoint, &width, &height, &status)` gives RGBA pixels through
+  Sextant's raster device (`SXRaster.h`).
 - **Editing**: generic operations (insert a picture as a page, remove,
   move, metadata). Operations of one format, such as PDF annotations, get
   a header of their own (`QLDocumentPDF.h`) over the same `QLDocument`.
@@ -182,7 +182,7 @@ begin and end an isolated transparency group with an opacity and one of
 the 16 blend modes, and fill a glyph of a font. Each paint also carries
 a constant opacity and a blend mode.
 
-Fonts (`libwings/src/engines/docfont.c`) are font files read by `libwings/src/otfont.c`, from
+Fonts (`libwings/examples/docview/docfont.c`) are font files read by `libwings/src/otfont.c`, from
 memory as documents embed them: TrueType, OpenType, bare CFF (PDF's
 Type1C and CIDFontType0C) and Type 1 (PFA with a binary or hexadecimal
 private part, as PDF embeds it, and PFB; `libwings/src/type1.c`: eexec and
@@ -197,22 +197,21 @@ drawn.
 
 The context says its geometry in its own words (`SXMatrix`,
 `SXPath`: `libsextant/graphics/graphics.c`); the raster device draws it with
-`libwings/src/path.c` (public header `WPath.h`), the one SVG icons were already
-drawn with. A path keeps segments as drawn, in user space, curves as
-cubics (what a PDF or PostScript device writes out); `W_FlattenPath`
+its own rasterizer (`libsextant/graphics/rasterizer.c`). A path keeps segments as drawn, in user space, curves as
+cubics (what a PDF or PostScript device writes out); `SX_FlattenPath`
 takes it through a matrix to straight pieces within a tolerance in
 device pixels. Strokes (caps, joins, dashes) are
 built in user space and transformed after, so a matrix that stretches
 one way shapes the pen as PDF does. A scanline rasterizer gives exact
 horizontal coverage, nonzero and even-odd.
 
-The raster device (`libwings/src/engines/docraster.c`) turns every operation into the
+The raster device (`libsextant/graphics/rasterdevice.c`, `Sextant/SXRaster.h`) turns every operation into the
 same step: shape coverage times clip coverage times opacity, the
 paint's colour, and the general compositing formula of ISO 32000-2,
-11.3.6. Clips are a stack of masks (`W_ClipMask` of `path.c`), each the
-one below times a path's coverage; SVG's `<clipPath>` is made of the same
-masks, the union of its shapes, in user space or in fractions of the
-element's box, intersected with the clipPath's own clip-path. A group is a transparent layer the target's size, put onto
+11.3.6. Clips are a stack of masks (`SX_ClipMask` of `rasterizer.c`), each the
+one below times a path's coverage (libwings' SVG `<clipPath>`, in
+`libwings/src/path.c`, is made of masks the same way: the union of its shapes, in user space or in fractions of the
+element's box, intersected with the clipPath's own clip-path). A group is a transparent layer the target's size, put onto
 the one below when it ends. A page that leaves groups or clips open
 still comes out whole, and running out of memory is reported, never
 fatal.
@@ -220,7 +219,7 @@ fatal.
 | Device | For |
 |---|---|
 | raster (libwings') | pixels (`RImage`): screen, thumbnails, export to pictures |
-| text (Sextant's, `libsextant/graphics/textdevice.c`, `SXText.h`) | extraction in reading order, search, selection, copy (shown by `WMDocumentView`) |
+| text (Sextant's, `libsextant/graphics/textdevice.c`, `SXText.h`) | extraction in reading order, search, selection, copy (shown by docview's document view) |
 | links (Sextant's, `libsextant/graphics/linkdevice.c`) | links and clickable areas (of a document's page and of a web page) |
 | PDF, PostScript | creation: any document written as PDF or PS |
 
@@ -237,7 +236,7 @@ too when it is read; it is edited in WMText.
 |---|---|---|---|---|---|
 | CBZ / CBT / CB7 | ✓ | ✓ | ✓ | ZIP / tar / 7z + pictures | 1 (done) |
 | CBR | ✓ | ✓ | ✓ | RAR + pictures | 1 |
-| shared graphics and text: paths, glyphs, Type 1 fonts, `WMDocumentView` | | | | `svg.c`, `otfont.c` | 2 |
+| shared graphics and text: paths, glyphs, Type 1 fonts, the document view of docview | | | | `svg.c`, `otfont.c` | 2 |
 | HTML5 | ✓ | ✓ | ✓ | HTML5/CSS engine | 3 |
 | EPUB (OPF, XHTML) | ✓ | ✓ | ✓ | ZIP + XML + HTML/CSS | 4 |
 | FB2, MOBI/PRC, Plucker, CHM | ✓ | ✓ | ✓ | HTML/CSS | 4 |
@@ -255,11 +254,11 @@ separate, large items after the HTML5 layout.
 
 ## 4. Examples
 
-- `libwings/examples/docview.c`: viewer and editor of every registered
-  format. It has no code per format: a new format shows up in it without
-  a change.
-- `libwings/examples/wmbrowser.c`: a viewer of web pages on Sextant
-  (`WMWebView`): links, fragments, back and forward.
+- `libwings/examples/docview/`: viewer and editor of every registered
+  format, with a widget of its own (`documentview.c`). It has no code per
+  format: a new format shows up in it without a change.
+- `libwings/examples/wmbrowser/`: a viewer of web pages on Sextant, with
+  a widget of its own (`webview.c`): links, fragments, back and forward.
 
 ## 5. References read
 
