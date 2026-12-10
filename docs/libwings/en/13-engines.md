@@ -112,7 +112,10 @@ WMAddThumbnailReader(&documents);
   waited for on the window's thread: `loader.c` fetches on threads and
   hands what comes to the event loop (a pipe, `WMAddInputHandler`); the
   view's own copy of the platform answers the engine from what has come
-  and lays the page out again as the rest comes.
+  and lays the page out again as the rest comes. Pictures are decoded on
+  those threads too (wraster's readers keep no state; `RErrorCode` is per
+  thread), at most the processors but one at once, and kept with what was
+  fetched: a new layout or a paint does not decode them again.
 
 `make examples` builds them with the engines' trees beside
 (`../libsextant`, `../libquill`); `make check-examples` runs their tests,

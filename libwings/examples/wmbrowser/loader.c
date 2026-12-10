@@ -2,8 +2,8 @@
  * loader.c -- fetches on threads, their answers on the event loop (loader.h)
  *
  * A load is the window thread's from its start to its end but for the
- * time a thread fetches it: the thread reads only its URL, writes only
- * its answer, then writes the load's address into a pipe and touches it
+ * time a thread fetches it: the thread reads only its URL and its work,
+ * writes only its answer and what the work made, then writes the load's address into a pipe and touches it
  * no more. The window's event loop reads the pipe (WMAddInputHandler),
  * tells done unless the load was cancelled meanwhile, frees it and
  * starts one that waits. Nothing else is shared: cancelled, the queue
@@ -25,10 +25,21 @@
 
 #define MAX_THREADS 6		/* at once, as browsers open to one server */
 
+/*
+ * The works (decoding, say) that run at once: the processors but one,
+ * at least one, so that the window's thread has one of its own. The
+ * fetches, which wait on the network, are not counted.
+ */
+static int workSlots, workBusy;
+static pthread_mutex_t workLock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t workFreed = PTHREAD_COND_INITIALIZER;
+
 struct Load {
 	char *url;
+	const LoadWork *work;
 	LoadDone *done;
 	void *data;
+	void *worked;
 	int cancelled, started, threadless;	/* threadless: no thread could be made: its failure comes through the pipe too */
 	/* the answer, written by the thread */
 	unsigned char *bytes;
@@ -44,6 +55,8 @@ static int running;
 
 static void freeLoad(Load *load)
 {
+	if (load->worked && load->work)
+		load->work->drop(load->worked);
 	wfree(load->url);
 	free(load->bytes);
 	FreeFetchInfo(&load->info);
@@ -65,6 +78,18 @@ static void *fetchThread(void *arg)
 	Load *load = arg;
 
 	load->bytes = FetchURL(load->url, &load->size, &load->info, &load->error);
+	if (load->bytes && load->work) {
+		pthread_mutex_lock(&workLock);
+		while (workBusy >= workSlots)
+			pthread_cond_wait(&workFreed, &workLock);
+		workBusy++;
+		pthread_mutex_unlock(&workLock);
+		load->worked = load->work->work(load->bytes, load->size);
+		pthread_mutex_lock(&workLock);
+		workBusy--;
+		pthread_cond_signal(&workFreed);
+		pthread_mutex_unlock(&workLock);
+	}
 	post(load);
 	return NULL;
 }
@@ -87,10 +112,12 @@ static void answered(int fd, int mask, void *data)
 		/* done keeps the bytes and the info */
 		unsigned char *bytes = load->bytes;
 		FetchInfo info = load->info;
+		void *worked = load->worked;
 
 		load->bytes = NULL;
+		load->worked = NULL;
 		memset(&load->info, 0, sizeof(load->info));
-		load->done(load->url, bytes, load->size, &info, load->error, load->data);
+		load->done(load->url, bytes, load->size, &info, load->error, worked, load->data);
 	}
 	freeLoad(load);
 	startWaiting();
@@ -123,11 +150,15 @@ static void startWaiting(void)
 	}
 }
 
-Load *LoadInBackground(const char *url, LoadDone *done, void *data)
+Load *LoadInBackground(const char *url, const LoadWork *work, LoadDone *done, void *data)
 {
 	Load *load;
 
 	if (pipeFds[0] < 0) {
+		long processors = sysconf(_SC_NPROCESSORS_ONLN);
+
+		/* set before the first thread is made: read by them under workLock */
+		workSlots = processors > 2 ? (int)processors - 1 : 1;
 		if (pipe(pipeFds) != 0)
 			return NULL;
 		fcntl(pipeFds[0], F_SETFD, FD_CLOEXEC);
@@ -136,6 +167,7 @@ Load *LoadInBackground(const char *url, LoadDone *done, void *data)
 	}
 	load = wmalloc(sizeof(Load));
 	load->url = wstrdup(url);
+	load->work = work;
 	load->done = done;
 	load->data = data;
 	if (lastWaiting)

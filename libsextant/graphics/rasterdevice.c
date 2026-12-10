@@ -55,6 +55,8 @@
 #define UPRIGHT_TOLERANCE 1e-9
 /* the most pixels an upright image is scaled to whole; one placed larger (most of it outside the page) is sampled */
 #define MAX_SCALED_PIXELS (16.0 * 1024 * 1024)
+/* the largest image averaged whole and kept for the next drawings at its size */
+#define MAX_KEPT_PIXELS (4.0 * 1024 * 1024)
 #define PIXEL_CENTRE 0.5
 #define CHANNEL_MAX 255.0f
 /* how far a flattened curve may stray from the true one, in device pixels */
@@ -310,6 +312,7 @@ typedef struct {
 	Pixels pixels;		/* rgba NULL: not decoded (yet, or it could not be) */
 	int scalable;		/* drawn at the size asked for: pixels are of the last size */
 	int tried;		/* decoding was tried */
+	Pixels scaled;		/* the pixels averaged to the size they were last drawn upright at (rgba NULL: none) */
 } Decoded;
 
 /* the key of what this device decodes into an image */
@@ -320,6 +323,7 @@ static void freeDecoded(void *data)
 	Decoded *decoded = data;
 
 	free(decoded->pixels.rgba);
+	free(decoded->scaled.rgba);
 	free(decoded);
 }
 
@@ -332,6 +336,8 @@ static void decode(const RasterDevice *raster, const SXImage *image, Decoded *de
 
 	free(decoded->pixels.rgba);
 	decoded->pixels.rgba = NULL;
+	free(decoded->scaled.rgba);
+	decoded->scaled = (Pixels){ NULL, 0, 0 };
 	decoded->tried = 1;
 	if (platform == NULL || platform->decodeImage == NULL)
 		return;
@@ -392,49 +398,153 @@ static const Pixels *sourcePixels(const RasterDevice *raster, SXImage *image, do
 	return imagePixels(raster, image, width, height);
 }
 
+/* what one target pixel takes of the source along one axis: the source pixels it covers and how much of each */
+typedef struct {
+	int first, count;	/* the source pixels, from first */
+	int weights;		/* where its weights start in the list of all */
+} Span;
+
 /*
- * The image averaged down (or up) to width x height: each target pixel
- * the mean of the source area under it, weighted by how much of each
- * source pixel it covers, colours by their alpha. 0 out of memory.
+ * The spans of the target pixels from..from+n of an axis of target size
+ * pixels over a source of sourceSize: target pixel t covers [t s, (t + 1) s),
+ * s = sourceSize / size, each source pixel weighted by the part of it
+ * covered. 0 out of memory.
  */
-static int scalePixels(const Pixels *from, int width, int height, Pixels *to)
+static int makeSpans(int sourceSize, int size, int from, int n, Span **spans, float **weights)
 {
-	double sx = (double)from->width / width, sy = (double)from->height / height;
+	double s = (double)sourceSize / size;
+	size_t total = 0;
+	int at = 0;
 
-	if (!newPixels(to, width, height))
+	*spans = malloc(sizeof(Span) * (size_t)n);
+	if (*spans == NULL)
 		return 0;
-	for (int y = 0; y < height; y++) {
-		double top = y * sy, bottom = top + sy;
-		int r0 = (int)floor(top), r1 = (int)ceil(bottom);
+	for (int i = 0; i < n; i++) {
+		double start = (from + i) * s, end = start + s;
+		int c0 = (int)floor(start), c1 = (int)ceil(end);
 
-		if (r1 > from->height)
-			r1 = from->height;
-		for (int x = 0; x < width; x++) {
-			double left = x * sx, right = left + sx, sum[4] = { 0, 0, 0, 0 }, area = 0;
-			int c0 = (int)floor(left), c1 = (int)ceil(right);
-			unsigned char *p = to->rgba + ((size_t)y * (size_t)width + (size_t)x) * 4;
+		if (c1 > sourceSize)
+			c1 = sourceSize;
+		if (c0 > c1)
+			c0 = c1;
+		(*spans)[i] = (Span){ c0, c1 - c0, 0 };
+		total += (size_t)(c1 - c0);
+	}
+	*weights = malloc(sizeof(float) * (total ? total : 1));
+	if (*weights == NULL) {
+		free(*spans);
+		return 0;
+	}
+	for (int i = 0; i < n; i++) {
+		double start = (from + i) * s, end = start + s;
+		Span *span = &(*spans)[i];
 
-			if (c1 > from->width)
-				c1 = from->width;
-			for (int r = r0; r < r1; r++) {
-				double wy = fmin(bottom, r + 1) - fmax(top, r);
-
-				for (int c = c0; c < c1; c++) {
-					const unsigned char *q = from->rgba + ((size_t)r * (size_t)from->width + (size_t)c) * 4;
-					double w = wy * (fmin(right, c + 1) - fmax(left, c)), a = w * q[3];
-
-					for (int k = 0; k < 3; k++)
-						sum[k] += q[k] * a;
-					sum[3] += a;
-					area += w;
-				}
-			}
-			for (int k = 0; k < 3; k++)
-				p[k] = (unsigned char)lround(sum[3] > 0 ? sum[k] / sum[3] : 0);
-			p[3] = (unsigned char)lround(area > 0 ? sum[3] / area : 0);
-		}
+		span->weights = at;
+		for (int c = span->first; c < span->first + span->count; c++)
+			(*weights)[at++] = (float)(fmin(end, c + 1) - fmax(start, c));
 	}
 	return 1;
+}
+
+/*
+ * The part (x0, y0, w, h) of the image averaged down (or up) to width x
+ * height: each target pixel the mean of the source area under it,
+ * weighted by how much of each source pixel it covers, colours by their
+ * alpha. Only the part is made: what a drawing shows of a large picture.
+ * The weight of a source pixel is the product of its weights along each
+ * axis: the rows are averaged across first, then the columns down. 0 out
+ * of memory.
+ */
+static int scalePixels(const Pixels *from, int width, int height, int x0, int y0, int w, int h, Pixels *to)
+{
+	Span *columns = NULL, *rows = NULL;
+	float *columnWeights = NULL, *rowWeights = NULL, *across = NULL, *columnArea = NULL, *down = NULL;
+	int sourceTop, sourceRows, ok = 0;
+
+	if (!newPixels(to, w, h))
+		return 0;
+	if (!makeSpans(from->width, width, x0, w, &columns, &columnWeights)
+	    || !makeSpans(from->height, height, y0, h, &rows, &rowWeights))
+		goto done;
+	/* the source rows the part reaches */
+	sourceTop = h ? rows[0].first : 0;
+	sourceRows = h ? rows[h - 1].first + rows[h - 1].count - sourceTop : 0;
+	/* each of them averaged across: per target column, the colours times alpha, and alpha, all times the weights */
+	across = malloc(sizeof(float) * 4 * (size_t)w * (size_t)(sourceRows ? sourceRows : 1));
+	columnArea = malloc(sizeof(float) * (size_t)(w ? w : 1));
+	if (across == NULL || columnArea == NULL)
+		goto done;
+	for (int x = 0; x < w; x++) {
+		float area = 0;
+
+		for (int k = 0; k < columns[x].count; k++)
+			area += columnWeights[columns[x].weights + k];
+		columnArea[x] = area;
+	}
+	for (int r = 0; r < sourceRows; r++) {
+		const unsigned char *line = from->rgba + (size_t)(sourceTop + r) * (size_t)from->width * 4;
+		float *out = across + (size_t)r * (size_t)w * 4;
+
+		for (int x = 0; x < w; x++) {
+			const Span *span = &columns[x];
+			const float *weight = columnWeights + span->weights;
+			const unsigned char *q = line + (size_t)span->first * 4;
+			float sum[4] = { 0, 0, 0, 0 };
+
+			for (int k = 0; k < span->count; k++, q += 4) {
+				float a = weight[k] * q[3];
+
+				sum[0] += q[0] * a;
+				sum[1] += q[1] * a;
+				sum[2] += q[2] * a;
+				sum[3] += a;
+			}
+			memcpy(out + (size_t)x * 4, sum, sizeof(sum));
+		}
+	}
+	/* then down, a row of sums at a time: the rows read in their order */
+	down = malloc(sizeof(float) * 4 * (size_t)(w ? w : 1));
+	if (down == NULL)
+		goto done;
+	for (int y = 0; y < h; y++) {
+		const Span *span = &rows[y];
+		const float *weight = rowWeights + span->weights;
+		unsigned char *p = to->rgba + (size_t)y * (size_t)w * 4;
+		float rowArea = 0;
+
+		memset(down, 0, sizeof(float) * 4 * (size_t)w);
+		for (int k = 0; k < span->count; k++) {
+			const float *a = across + (size_t)(span->first - sourceTop + k) * (size_t)w * 4;
+			float wk = weight[k];
+
+			rowArea += wk;
+			for (size_t i = 0; i < (size_t)w * 4; i++)
+				down[i] += wk * a[i];
+		}
+		/* the sums are not negative: + 0.5 rounds them as lround would */
+		for (int x = 0; x < w; x++, p += 4) {
+			const float *sum = down + (size_t)x * 4;
+			float area = rowArea * columnArea[x], toColor = sum[3] > 0 ? 1 / sum[3] : 0;
+
+			for (int c = 0; c < 3; c++)
+				p[c] = (unsigned char)(fminf(255, sum[c] * toColor) + 0.5f);
+			p[3] = (unsigned char)(area > 0 ? fminf(255, sum[3] / area) + 0.5f : 0);
+		}
+	}
+	ok = 1;
+done:
+	free(columns);
+	free(rows);
+	free(columnWeights);
+	free(rowWeights);
+	free(across);
+	free(columnArea);
+	free(down);
+	if (!ok) {
+		free(to->rgba);
+		to->rgba = NULL;
+	}
+	return ok;
 }
 
 /* ------------------------------------------------------------------ */
@@ -766,8 +876,13 @@ static int isUpright(SXMatrix m)
 	return fabs(m.b) < UPRIGHT_TOLERANCE && fabs(m.c) < UPRIGHT_TOLERANCE && m.a > 0 && m.d > 0;
 }
 
-/* an image placed upright: averaged down (or up) to the pixels it covers, its corners on whole pixels */
-static void drawUpright(RasterDevice *raster, const Pixels *image, SXMatrix m, Source *source)
+/*
+ * An image placed upright: averaged down (or up) to the pixels it covers,
+ * its corners on whole pixels. kept (NULL: none, the image's own pixels)
+ * keeps the whole image at that size for the next drawing at it, the
+ * part shown made alone otherwise.
+ */
+static void drawUpright(RasterDevice *raster, const Pixels *image, SXMatrix m, Source *source, Pixels *kept)
 {
 	double left = fmax(fmin(round(m.e), INT32_MAX), INT32_MIN), top = fmax(fmin(round(m.f), INT32_MAX), INT32_MIN);
 	double right = fmax(fmin(round(m.e + m.a), INT32_MAX), INT32_MIN);
@@ -784,14 +899,50 @@ static void drawUpright(RasterDevice *raster, const Pixels *image, SXMatrix m, S
 		return;
 	if (right - left == image->width && bottom - top == image->height) {
 		source->image = image;
-	} else if (scalePixels(image, (int)(right - left), (int)(bottom - top), &scaled)) {
+	} else if (kept && kept->rgba && kept->width == (int)(right - left) && kept->height == (int)(bottom - top)) {
+		source->image = kept;
+	} else if (kept && (right - left) * (bottom - top) <= MAX_KEPT_PIXELS
+		   && scalePixels(image, (int)(right - left), (int)(bottom - top), 0, 0, (int)(right - left),
+				  (int)(bottom - top), &scaled)) {
+		free(kept->rgba);
+		*kept = scaled;
+		scaled.rgba = NULL;
+		source->image = kept;
+	} else if (scalePixels(image, (int)(right - left), (int)(bottom - top), x0 - source->left, y0 - source->top,
+			       x1 - x0, y1 - y0, &scaled)) {
+		/* only the part the clip lets through, its top left pixel the clip's */
 		source->image = &scaled;
+		source->left = x0;
+		source->top = y0;
 	} else {
 		raster->failed = 1;
 		return;
 	}
 	paintArea(raster, x0, y0, x1, y1, NULL, 1, source);
 	free(scaled.rgba);
+}
+
+/* whether the unit square toDevice places reaches what the clip lets through (its bounding box does) */
+static int placedInClip(const RasterDevice *raster, SXMatrix toDevice)
+{
+	double xs[4] = { toDevice.e, toDevice.e + toDevice.a, toDevice.e + toDevice.c, toDevice.e + toDevice.a + toDevice.c };
+	double ys[4] = { toDevice.f, toDevice.f + toDevice.b, toDevice.f + toDevice.d, toDevice.f + toDevice.b + toDevice.d };
+	double minX = xs[0], maxX = xs[0], minY = ys[0], maxY = ys[0];
+	int x0, y0, x1, y1;
+
+	for (int i = 1; i < 4; i++) {
+		minX = fmin(minX, xs[i]);
+		maxX = fmax(maxX, xs[i]);
+		minY = fmin(minY, ys[i]);
+		maxY = fmax(maxY, ys[i]);
+	}
+	if (isnan(minX) || isnan(maxX) || isnan(minY) || isnan(maxY))
+		return 0;
+	x0 = (int)fmax(fmin(floor(minX), INT32_MAX), INT32_MIN);
+	y0 = (int)fmax(fmin(floor(minY), INT32_MAX), INT32_MIN);
+	x1 = (int)fmax(fmin(ceil(maxX), INT32_MAX), INT32_MIN);
+	y1 = (int)fmax(fmin(ceil(maxY), INT32_MAX), INT32_MIN);
+	return clipRectangle(raster, &x0, &y0, &x1, &y1);
 }
 
 static void rasterDrawImage(SXDevice *device, SXImage *drawn, SXMatrix placement, double alpha, SXBlendMode mode)
@@ -804,12 +955,16 @@ static void rasterDrawImage(SXDevice *device, SXImage *drawn, SXMatrix placement
 
 	if (currentLayer(raster) == NULL || drawn == NULL)
 		return;
+	if (!placedInClip(raster, toDevice))
+		return;		/* nothing to draw: nothing to decode */
 	image = sourcePixels(raster, drawn, hypot(toDevice.a, toDevice.b), hypot(toDevice.c, toDevice.d), &own);
 	if (image == NULL)
 		return;
 	source.image = image;
 	if (isUpright(toDevice) && fabs(toDevice.a * toDevice.d) <= MAX_SCALED_PIXELS) {
-		drawUpright(raster, image, toDevice, &source);
+		Decoded *decoded = drawn->rgba == NULL && drawn->decoder == &rasterDecoder ? drawn->decoded : NULL;
+
+		drawUpright(raster, image, toDevice, &source, decoded ? &decoded->scaled : NULL);
 	} else if (SXMatrixInverse(toDevice, &inverse)) {
 		SXPath square;
 		SX_FlatPath flat;

@@ -28,4 +28,13 @@
  */
 const SXPlatform *WingsPlatform(WMScreen *scr);
 
+/*
+ * The RGBA pixels of a picture of pixels (PNG, JPEG...), as the
+ * platform's decodeImage gives them, at most maxPixels; NULL for one it
+ * cannot decode and for a scalable one (SVG: drawn at the size it is
+ * shown at). It may be called from any thread: wraster's readers keep no
+ * state.
+ */
+unsigned char *DecodePicture(const unsigned char *bytes, size_t size, double maxPixels, int *width, int *height);
+
 #endif

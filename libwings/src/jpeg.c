@@ -404,30 +404,29 @@ static int decodeScan(Decoder *d, const unsigned char *p, int len)
 
 /* --- the samples ------------------------------------------------------------------ */
 
-static float idctTable[8][8];	/* [x][u]: C(u)/2 cos((2x+1)u pi/16) */
-/* a block made half as large (4 samples a side): its lowest frequencies at 4 points, [x][u] */
-static float idct4Table[4][4];
-
-static float idctWeight(int x, int u, int n)
-{
-	return (float)((u == 0 ? sqrt(0.5) : 1.0) * 0.5 * cos((2 * x + 1) * u * 3.14159265358979323846 / (2.0 * n)));
-}
-
-static void initIdct(void)
-{
-	static int ready;
-	int x, u;
-
-	if (ready)
-		return;
-	for (x = 0; x < 8; x++)
-		for (u = 0; u < 8; u++)
-			idctTable[x][u] = idctWeight(x, u, 8);
-	for (x = 0; x < 4; x++)
-		for (u = 0; u < 4; u++)
-			idct4Table[x][u] = idctWeight(x, u, 4);
-	ready = 1;
-}
+/*
+ * [x][u]: C(u)/2 cos((2x+1)u pi/16), C(0) = 1/sqrt(2), C(u) = 1 otherwise;
+ * written out, so that decoding reads it and writes nothing (it may run
+ * on any thread). Each value is the float the formula gives, written
+ * with the digits that bring it back (tests/test_raster.c decodes JPEGs).
+ */
+static const float idctTable[8][8] = {
+	{ 0.353553385f, 0.490392625f, 0.461939752f, 0.415734798f, 0.353553385f, 0.277785122f, 0.191341713f, 0.0975451618f },
+	{ 0.353553385f, 0.415734798f, 0.191341713f, -0.0975451618f, -0.353553385f, -0.490392625f, -0.461939752f, -0.277785122f },
+	{ 0.353553385f, 0.277785122f, -0.191341713f, -0.490392625f, -0.353553385f, 0.0975451618f, 0.461939752f, 0.415734798f },
+	{ 0.353553385f, 0.0975451618f, -0.461939752f, -0.277785122f, 0.353553385f, 0.415734798f, -0.191341713f, -0.490392625f },
+	{ 0.353553385f, -0.0975451618f, -0.461939752f, 0.277785122f, 0.353553385f, -0.415734798f, -0.191341713f, 0.490392625f },
+	{ 0.353553385f, -0.277785122f, -0.191341713f, 0.490392625f, -0.353553385f, -0.0975451618f, 0.461939752f, -0.415734798f },
+	{ 0.353553385f, -0.415734798f, 0.191341713f, 0.0975451618f, -0.353553385f, 0.490392625f, -0.461939752f, 0.277785122f },
+	{ 0.353553385f, -0.490392625f, 0.461939752f, -0.415734798f, 0.353553385f, -0.277785122f, 0.191341713f, -0.0975451618f }
+};
+/* a block made half as large (4 samples a side): its lowest frequencies at 4 points, [x][u]: C(u)/2 cos((2x+1)u pi/8) */
+static const float idct4Table[4][4] = {
+	{ 0.353553385f, 0.461939752f, 0.353553385f, 0.191341713f },
+	{ 0.353553385f, 0.191341713f, -0.353553385f, -0.461939752f },
+	{ 0.353553385f, -0.191341713f, -0.353553385f, 0.461939752f },
+	{ 0.353553385f, -0.461939752f, 0.353553385f, -0.191341713f }
+};
 
 static unsigned char clampSample(float v)
 {
@@ -516,7 +515,6 @@ static int makeSamples(Decoder *d, int scale)
 {
 	int i;
 
-	initIdct();
 	for (i = 0; i < d->ncomp; i++) {
 		Component *c = &d->comp[i];
 		int unit = 8 / scale, stride = c->bw * unit, x, y;

@@ -234,6 +234,16 @@ static unsigned char *decodeImage(void *data, const unsigned char *bytes, size_t
 	return rgba;
 }
 
+unsigned char *DecodePicture(const unsigned char *bytes, size_t size, double maxPixels, int *width, int *height)
+{
+	const char *format = RGetImageDataFormat(bytes, size);
+	int scalable;
+
+	if (format == NULL || strcmp(format, "SVG") == 0)
+		return NULL;
+	return decodeImage(NULL, bytes, size, 0, 0, maxPixels, width, height, &scalable);
+}
+
 const SXPlatform *WingsPlatform(WMScreen *scr)
 {
 	static const SXPlatform platform = {

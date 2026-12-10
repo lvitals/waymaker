@@ -115,7 +115,11 @@ WMAddThumbnailReader(&documents);
   da janela nunca espera a rede: o `loader.c` baixa em threads e entrega
   o que chega ao laço de eventos (um pipe, `WMAddInputHandler`); a cópia
   da plataforma da própria view responde ao motor com o que já chegou e
-  refaz o layout da página conforme o resto chega.
+  refaz o layout da página conforme o resto chega. As imagens também são
+  decodificadas nessas threads (os leitores do wraster não guardam
+  estado; o `RErrorCode` é por thread), no máximo tantas quantos os
+  processadores menos um, e ficam guardadas com o que foi baixado: um
+  layout novo ou uma pintura não as decodifica de novo.
 
 `make examples` os compila com as árvores dos motores ao lado
 (`../libsextant`, `../libquill`); `make check-examples` roda os testes

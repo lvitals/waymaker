@@ -8,7 +8,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(__GNUC__)
+__thread int RErrorCode = RERR_NONE;
+#else
 int RErrorCode = RERR_NONE;
+#endif
 
 const char *RMessageForError(int errorCode)
 {

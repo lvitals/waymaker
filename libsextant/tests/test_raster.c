@@ -386,6 +386,45 @@ static void testDecodedImages(void)
 	CHECK_INT(decodeCalls, 1);
 	CHECK(pixelIs(&page, 12, 2, 255, 255, 255));
 	SXClearImage(&image);
+	/* a picture placed outside the page, or outside the clip, is not even decoded */
+	decodeCalls = 0;
+	SXInitImage(&image, picture, 1);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 10, 0, 0, 10, SIDE + 5, 0 }, 1, SXBlendNormal);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 10, 0, 0, 10, 0, -30 }, 1, SXBlendNormal);
+	clipRectangle(&page, 0, 0, 4, 4);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 4, 0, 0, 4, 10, 10 }, 1, SXBlendNormal);
+	page.device->ops->popClip(page.device);
+	CHECK_INT(decodeCalls, 0);
+	SXClearImage(&image);
+	CHECK(closePage(&page));
+	/* drawn again at a size it was drawn at, and at another: the same pixels as the first time */
+	openPageWith(&page, SIDE, SIDE, &decodingPlatform);
+	decodeCalls = 0;
+	SXInitImage(&image, picture, 1);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 8, 0, 0, 4, 0, 0 }, 1, SXBlendNormal);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 8, 0, 0, 4, 0, 6 }, 1, SXBlendNormal);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 12, 0, 0, 4, 0, 12 }, 1, SXBlendNormal);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 8, 0, 0, 4, 12, 0 }, 1, SXBlendNormal);
+	CHECK_INT(decodeCalls, 1);
+	CHECK(pixelIs(&page, 3, 1, 255, 0, 0) && pixelIs(&page, 4, 1, 0, 0, 255));
+	CHECK(pixelIs(&page, 3, 7, 255, 0, 0) && pixelIs(&page, 4, 7, 0, 0, 255));
+	CHECK(pixelIs(&page, 5, 13, 255, 0, 0) && pixelIs(&page, 6, 13, 0, 0, 255));
+	CHECK(pixelIs(&page, 15, 1, 255, 0, 0) && pixelIs(&page, 16, 1, 0, 0, 255));
+	SXClearImage(&image);
+	CHECK(closePage(&page));
+	/* a picture scaled up and clipped: the part the clip lets through, as the whole would be there */
+	openPageWith(&page, SIDE, SIDE, &decodingPlatform);
+	SXInitImage(&image, picture, 1);
+	clipRectangle(&page, 7, 0, 6, SIDE);
+	page.device->ops->drawImage(page.device, &image, (SXMatrix){ 20, 0, 0, 10, 0, 0 }, 1, SXBlendNormal);
+	page.device->ops->popClip(page.device);
+	CHECK(pixelIs(&page, 6, 5, 255, 255, 255));	/* left of the clip */
+	CHECK(pixelIs(&page, 7, 5, 255, 0, 0));
+	CHECK(pixelIs(&page, 9, 5, 255, 0, 0));		/* the red half ends at 10 */
+	CHECK(pixelIs(&page, 10, 5, 0, 0, 255));
+	CHECK(pixelIs(&page, 12, 5, 0, 0, 255));
+	CHECK(pixelIs(&page, 13, 5, 255, 255, 255));	/* right of the clip */
+	SXClearImage(&image);
 	CHECK(closePage(&page));
 	/* without a platform, encoded pictures are not drawn */
 	openPage(&page, SIDE, SIDE);

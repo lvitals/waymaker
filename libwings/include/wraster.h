@@ -109,7 +109,16 @@ enum {
 	RERR_INTERNAL = 128
 };
 
+/*
+ * The error of the last call that failed, on the thread that called it:
+ * pictures may be decoded on any thread (RDecodeImageData and the
+ * readers it uses keep no state), each thread with its own error.
+ */
+#if defined(__GNUC__)
+extern __thread int RErrorCode;
+#else
 extern int RErrorCode;
+#endif
 const char *RMessageForError(int errorCode);
 
 /* --- creation / lifetime ------------------------------------------ */

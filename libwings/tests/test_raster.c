@@ -5,6 +5,7 @@
  */
 #include <wraster.h>
 #include <WINGs/WUtil.h>
+#include <WINGs/WCompress.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -868,8 +869,38 @@ static void testJPEGScaled(void)
 	RReleaseImage(img);
 }
 
+/* the checksums' published check values, and deflate and zlib streams read back */
+static void testChecksums(void)
+{
+	static const char text[] = "a line, a line again, and a line once more: a line";
+	unsigned char *packed, *unpacked;
+	size_t packedSize, size, consumed;
+	uint32_t crc;
+
+	CHECK(WMCrc32(WMCrc32Initial, "123456789", 9) == 0xcbf43926u);
+	crc = WMCrc32(WMCrc32Initial, "1234", 4);
+	CHECK(WMCrc32(crc, "56789", 5) == 0xcbf43926u);	/* in pieces as at once */
+	CHECK(WMAdler32(WMAdler32Initial, "Wikipedia", 9) == 0x11e60398u);
+	packed = WMDeflate(text, sizeof(text), WMCompressDefault, &packedSize);
+	CHECK(packed != NULL && packedSize < sizeof(text));
+	unpacked = packed ? WMInflate(packed, packedSize, 0, &size, &consumed) : NULL;
+	CHECK(unpacked != NULL && size == sizeof(text) && memcmp(unpacked, text, size) == 0 && consumed == packedSize);
+	free(unpacked);
+	free(packed);
+	packed = WMZlibCompress(text, sizeof(text), WMCompressSmallest, &packedSize);
+	unpacked = packed ? WMZlibDecompress(packed, packedSize, 0, &size) : NULL;
+	CHECK(unpacked != NULL && size == sizeof(text) && memcmp(unpacked, text, size) == 0);
+	free(unpacked);
+	if (packed) {
+		packed[packedSize - 1] ^= 1;	/* the Adler-32 at its end checked */
+		CHECK(WMZlibDecompress(packed, packedSize, 0, &size) == NULL);
+	}
+	free(packed);
+}
+
 int main(void)
 {
+	RUN(testChecksums);
 	RUN(testCreate);
 	RUN(testGradients);
 	RUN(testTransforms);

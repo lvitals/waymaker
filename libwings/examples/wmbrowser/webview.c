@@ -17,7 +17,9 @@
  * platform, whose load answers from what has come: what has not is
  * fetched in the background and, as it comes, the page is laid out
  * again (once for all that came within RELAYOUT_DELAY). Files are read
- * at once: they are on this computer.
+ * at once: they are on this computer. A picture is decoded once, on the
+ * thread that fetched it: each layout makes new images of the bytes, the
+ * view's decodeImage gives them the pixels kept (viewDecode).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -39,6 +41,8 @@
 /* 8 bits a color component: the screens libwings draws on */
 #define SCREEN_COLOR_BITS 8
 #define RELAYOUT_DELAY 100	/* ms: what comes within it is laid out once */
+/* the largest picture decoded, in pixels: as Sextant's raster device */
+#define MAX_PICTURE_PIXELS (64.0 * 1024 * 1024)
 
 /* what the page points to, fetched or being fetched */
 typedef struct {
@@ -46,6 +50,10 @@ typedef struct {
 	unsigned char *bytes;	/* NULL: not come, or failed */
 	size_t size;
 	Load *load;		/* being fetched */
+	/* a picture's pixels, decoded once for every layout and every paint (viewDecode) */
+	unsigned char *rgba;
+	int width, height;
+	int askedWidth, askedHeight, scalable;	/* scalable: drawn at the size asked, kept for that size alone */
 } Resource;
 
 struct WebView {
@@ -55,7 +63,7 @@ struct WebView {
 	WMScrollView *scroll;
 	WMView *canvas;
 
-	SXPlatform platform;	/* WingsPlatform's, its load the view's own (viewLoad) */
+	SXPlatform platform;	/* WingsPlatform's, its load and decodeImage the view's own */
 	Load *pageLoad;		/* the page asked for, coming */
 	char *asked;		/* its URL */
 	const char *error;	/* why the last page asked for could not be shown */
@@ -216,10 +224,40 @@ static void relayoutSoon(WebView *wv)
 		wv->relayoutTimer = WMAddTimerHandler(RELAYOUT_DELAY, relayoutNow, wv);
 }
 
+/* a picture's pixels, decoded on the thread that fetched it */
+typedef struct {
+	unsigned char *rgba;
+	int width, height;
+} Picture;
+
+static void *decodeOnThread(const unsigned char *bytes, size_t size)
+{
+	Picture picture = { NULL, 0, 0 }, *made;
+
+	picture.rgba = DecodePicture(bytes, size, MAX_PICTURE_PIXELS, &picture.width, &picture.height);
+	if (picture.rgba == NULL || (made = malloc(sizeof(Picture))) == NULL) {
+		free(picture.rgba);
+		return NULL;
+	}
+	*made = picture;
+	return made;
+}
+
+static void dropPicture(void *worked)
+{
+	Picture *picture = worked;
+
+	free(picture->rgba);
+	free(picture);
+}
+
+static const LoadWork decodePicture = { decodeOnThread, dropPicture };
+
 static void resourceCame(const char *url, unsigned char *bytes, size_t size, FetchInfo *info, const char *error,
-			 void *data)
+			 void *worked, void *data)
 {
 	WebView *wv = data;
+	Picture *picture = worked;
 
 	(void)error;
 	FreeFetchInfo(info);
@@ -230,11 +268,20 @@ static void resourceCame(const char *url, unsigned char *bytes, size_t size, Fet
 			r->load = NULL;
 			r->bytes = bytes;	/* NULL: failed, and not asked again */
 			r->size = size;
+			if (picture) {
+				r->rgba = picture->rgba;
+				r->width = r->askedWidth = picture->width;
+				r->height = r->askedHeight = picture->height;
+				r->scalable = 0;
+				free(picture);
+			}
 			relayoutSoon(wv);
 			return;
 		}
 	}
 	free(bytes);
+	if (picture)
+		dropPicture(picture);
 }
 
 /* the engine's load: files at once, the network from what has come, the rest asked for */
@@ -260,8 +307,60 @@ static unsigned char *viewLoad(void *data, const char *url, size_t *size)
 	r = &wv->resources[wv->resourceCount++];
 	memset(r, 0, sizeof(*r));
 	r->url = wstrdup(url);
-	r->load = LoadInBackground(url, resourceCame, wv);
+	/* what is not a picture of pixels (a style sheet, an SVG) the work leaves as it is */
+	r->load = LoadInBackground(url, &decodePicture, resourceCame, wv);
 	return NULL;
+}
+
+/* the resource whose bytes these are, NULL none: the same bytes, not only the same size */
+static Resource *resourceWithBytes(WebView *wv, const unsigned char *bytes, size_t size)
+{
+	for (int i = 0; i < wv->resourceCount; i++) {
+		Resource *r = &wv->resources[i];
+
+		if (r->bytes && r->size == size && memcmp(r->bytes, bytes, size) == 0)
+			return r;
+	}
+	return NULL;
+}
+
+static unsigned char *copyPixels(const unsigned char *rgba, int width, int height)
+{
+	size_t n = (size_t)width * (size_t)height * 4;
+	unsigned char *copy = malloc(n);
+
+	if (copy)
+		memcpy(copy, rgba, n);
+	return copy;
+}
+
+/* the engine's decodeImage: the pixels a resource keeps, else decoded by WingsPlatform's and kept */
+static unsigned char *viewDecode(void *data, const unsigned char *bytes, size_t size, int width, int height,
+				 double maxPixels, int *outWidth, int *outHeight, int *scalable)
+{
+	WebView *wv = data;
+	const SXPlatform *platform = WingsPlatform(NULL);
+	Resource *r = resourceWithBytes(wv, bytes, size);
+	unsigned char *rgba;
+
+	if (r && r->rgba && (!r->scalable || (r->askedWidth == width && r->askedHeight == height))) {
+		*outWidth = r->width;
+		*outHeight = r->height;
+		*scalable = r->scalable;
+		return copyPixels(r->rgba, r->width, r->height);
+	}
+	rgba = platform->decodeImage(platform->data, bytes, size, width, height, maxPixels, outWidth, outHeight,
+				     scalable);
+	if (r && rgba) {
+		free(r->rgba);
+		r->rgba = copyPixels(rgba, *outWidth, *outHeight);
+		r->width = *outWidth;
+		r->height = *outHeight;
+		r->askedWidth = width;
+		r->askedHeight = height;
+		r->scalable = *scalable;
+	}
+	return rgba;
 }
 
 /* what the page pointed to forgotten, what is coming of it no longer awaited */
@@ -271,6 +370,7 @@ static void dropResources(WebView *wv)
 		CancelLoad(wv->resources[i].load);
 		wfree(wv->resources[i].url);
 		free(wv->resources[i].bytes);
+		free(wv->resources[i].rgba);
 	}
 	wfree(wv->resources);
 	wv->resources = NULL;
@@ -359,11 +459,12 @@ static Bool showBytes(WebView *wv, unsigned char *bytes, size_t size, FetchInfo 
 }
 
 static void pageCame(const char *url, unsigned char *bytes, size_t size, FetchInfo *info, const char *error,
-		     void *data)
+		     void *worked, void *data)
 {
 	WebView *wv = data;
 
 	(void)url;
+	(void)worked;
 	wv->pageLoad = NULL;
 	wfree(wv->asked);
 	wv->asked = NULL;
@@ -389,7 +490,7 @@ Bool LoadWebViewURL(WebView *wv, const char *url, const char **error)
 		return True;
 	StopWebView(wv);
 	if (fromNetwork(url)) {
-		wv->pageLoad = LoadInBackground(url, pageCame, wv);
+		wv->pageLoad = LoadInBackground(url, NULL, pageCame, wv);
 		if (wv->pageLoad == NULL) {
 			if (error)
 				*error = "the page cannot be asked for";
@@ -621,6 +722,7 @@ WebView *CreateWebView(WMWidget *parent)
 	wv->widgetClass = webViewClass;
 	wv->platform = *WingsPlatform(WMWidgetScreen(parent));
 	wv->platform.load = viewLoad;
+	wv->platform.decodeImage = viewDecode;
 	wv->platform.data = wv;
 	wv->view = WMCreateView(WMWidgetView(parent), wv);
 	WMSetViewAcceptsFocus(wv->view, True);
