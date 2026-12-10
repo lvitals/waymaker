@@ -108,7 +108,10 @@ WMAddThumbnailReader(&documents);
   como `RImage`, `docfont.c` as fontes que ele dá aos motores.
 - `libwings/examples/wmbrowser/`: visualizador de páginas web sobre o
   Sextant. `webview.c` é o widget dele (links, fragmentos, voltar e
-  avançar), `platform.c` a plataforma.
+  avançar), `platform.c` a plataforma, `fetch.c` o que ele lê: arquivos
+  e HTTP/1.1 (redirecionamentos, chunks, gzip e deflate) sobre os
+  sockets da libc, e HTTPS pelo OpenSSL (os certificados em que o
+  sistema confia; só o wmbrowser o linka, `-lssl -lcrypto`).
 
 `make examples` os compila com as árvores dos motores ao lado
 (`../libsextant`, `../libquill`); `make check-examples` roda os testes

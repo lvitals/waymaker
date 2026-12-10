@@ -4,9 +4,8 @@
  * Shows a page in a WebView (webview.h, a widget of this program's own
  * made with libwings' public API): laid out by the web engine, Sextant,
  * at the window's width, its links followed with a click. The pages are
- * what this program's platform reads (WingsPlatform, platform.h): the
- * files of this computer. The address field takes a URL, or the path of
- * a file. Back and Forward walk the pages seen.
+ * the files of this computer and of HTTP and HTTPS servers (fetch.h). The address
+ * field takes a URL, or the path of a file. Back and Forward walk the pages seen.
  *
  *   PageUp PageDown Space   a screen up or down      Home End   the top or the end
  *   Alt+Left Alt+Right      back, forward
@@ -90,10 +89,11 @@ static void say(const char *text)
 static Bool go(const char *url, Bool remember)
 {
 	char *previous = GetWebViewURL(app.view) ? wstrdup(GetWebViewURL(app.view)) : NULL;
-	Bool ok = LoadWebViewURL(app.view, url);
+	const char *why;
+	Bool ok = LoadWebViewURL(app.view, url, &why);
 
 	if (!ok) {
-		char *text = wstrprintf(_("%s cannot be read"), url);
+		char *text = why ? wstrprintf(_("%s cannot be read: %s"), url, why) : wstrprintf(_("%s cannot be read"), url);
 
 		say(text);
 		wfree(text);

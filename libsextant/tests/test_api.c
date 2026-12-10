@@ -782,8 +782,30 @@ static void testVersion(void)
 	CHECK_INT(SXVersion(), SX_VERSION_MAJOR * 1000 + SX_VERSION_MINOR);
 }
 
+/* references resolved as links and redirections are followed */
+static void testResolveURL(void)
+{
+	static const char *const cases[][3] = {
+		{ "http://example.org/a/b.html", "c.html", "http://example.org/a/c.html" },
+		{ "http://example.org/a/b.html", "/x?y#z", "http://example.org/x?y#z" },
+		{ "http://example.org/a/b.html", "//other.net/p", "http://other.net/p" },
+		{ "http://example.org/a/b/", "../../c", "http://example.org/c" },
+		{ "https://example.org/a", "http://plain.org/", "http://plain.org/" },
+		{ NULL, "http://example.org/", "http://example.org/" },
+	};
+
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		char *url = SXResolveURL(cases[i][0], cases[i][1]);
+
+		CHECK_STR(url, cases[i][2]);
+		free(url);
+	}
+	CHECK(SXResolveURL("http://example.org/", NULL) == NULL);
+}
+
 int main(void)
 {
+	RUN(testResolveURL);
 	RUN(testMatrices);
 	RUN(testPaths);
 	RUN(testDevices);

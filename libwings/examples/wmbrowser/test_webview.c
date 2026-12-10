@@ -104,7 +104,7 @@ static void testPages(void)
 
 	openView();
 	CHECK(GetWebViewURL(view) == NULL);
-	CHECK(LoadWebViewURL(view, firstURI));
+	CHECK(LoadWebViewURL(view, firstURI, NULL));
 	CHECK_INT(loaded, 1);
 	CHECK_STR(GetWebViewURL(view), firstURI);
 	title = GetWebViewTitle(view);
@@ -139,11 +139,11 @@ static void testPages(void)
 
 	/* what cannot be read leaves the page shown */
 	missing = wfileuri("/nonexistent/missing.html");
-	CHECK(!LoadWebViewURL(view, missing));
+	CHECK(!LoadWebViewURL(view, missing, NULL));
 	CHECK_STR(GetWebViewURL(view), secondURI);
 
 	/* with an action, the program is told instead */
-	CHECK(LoadWebViewURL(view, firstURI));
+	CHECK(LoadWebViewURL(view, firstURI, NULL));
 	SetWebViewLinkAction(view, linkAction, NULL);
 	WMFlushScreen(tScreen);
 	tClick(view, 50, 50);

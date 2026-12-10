@@ -9,6 +9,7 @@
 #include "domP.h"
 #include "encodingP.h"
 #include "htmlP.h"
+#include "urlP.h"
 #include "webbaseP.h"
 #include "xmlparserP.h"
 #include "xmlserializerP.h"
@@ -291,6 +292,11 @@ const char *SXDocumentEncoding(const SXNode *document)
 char *SXDocumentBaseURL(const SXNode *document, const char *url)
 {
 	return W_DocumentBaseURL(document, url);
+}
+
+char *SXResolveURL(const char *base, const char *reference)
+{
+	return reference ? W_ResolveURL(base, reference) : NULL;
 }
 
 /* ---- Building ---- */

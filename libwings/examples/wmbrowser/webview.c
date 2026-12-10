@@ -14,6 +14,7 @@
  */
 #include "webview.h"
 #include "platform.h"
+#include "fetch.h"
 
 #include <Sextant/Sextant.h>
 
@@ -222,27 +223,36 @@ static Bool showFragment(WebView *wv, const char *url)
 	return True;
 }
 
-Bool LoadWebViewURL(WebView *wv, const char *url)
+Bool LoadWebViewURL(WebView *wv, const char *url, const char **error)
 {
-	const SXPlatform *platform = WingsPlatform(WMWidgetScreen(wv));
+	const char *ignored;
 	unsigned char *bytes;
 	size_t size = 0;
 	SXNode *document;
+	FetchInfo info;
 
+	if (error == NULL)
+		error = &ignored;
+	*error = NULL;
 	if (url == NULL)
 		return False;
 	if (showFragment(wv, url))
 		return True;
-	bytes = platform->load(platform->data, url, &size);
+	bytes = FetchURL(url, &size, &info, error);
 	if (bytes == NULL)
 		return False;
-	/* no scripts run: noscript shows its content */
-	document = SXParseHTMLBytes(bytes, size, NULL, 0);
+	/* no scripts run: noscript shows its content; HTTP's charset comes before a <meta> */
+	document = SXParseHTMLBytes(bytes, size, info.charset, 0);
 	free(bytes);
-	if (document == NULL)
+	if (document == NULL) {
+		*error = "the page's encoding is not one the engine decodes";
+		FreeFetchInfo(&info);
 		return False;
-	showDocument(wv, document, url);
-	showFragment(wv, url);
+	}
+	/* where it came from, after the redirections: what its links resolve against */
+	showDocument(wv, document, info.url);
+	showFragment(wv, info.url);
+	FreeFetchInfo(&info);
 	return True;
 }
 
@@ -321,7 +331,7 @@ static void followLink(WebView *wv, const char *uri)
 	if (wv->linkAction)
 		wv->linkAction(wv, own, wv->linkData);
 	else
-		LoadWebViewURL(wv, own);
+		LoadWebViewURL(wv, own, NULL);
 	wfree(own);
 }
 

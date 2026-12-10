@@ -6,7 +6,7 @@
  * describes to a graphics context whose raster device makes pixels
  * (Sextant/SXRaster.h). libwings does not know it. This program gives
  * it a platform made of libwings' public API: the installed fonts of its
- * font database (WINGs/WSystemFonts.h, WINGs/WFontFile.h), file: URLs,
+ * font database (WINGs/WSystemFonts.h, WINGs/WFontFile.h), file:, http: and https: URLs (fetch.h),
  * the colors of the screen's palette, the pictures wraster reads, the
  * bidi classes of WINGs/WBidi.h.
  *

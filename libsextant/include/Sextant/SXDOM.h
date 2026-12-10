@@ -140,6 +140,12 @@ const char *SXDocumentEncoding(const SXNode *document);
 /* the document's base URL: its first <base href> resolved against url (NULL: none); a new string, NULL when there is
  * neither */
 char *SXDocumentBaseURL(const SXNode *document, const char *url);
+/*
+ * reference resolved against base (RFC 3986, 5.2, with the clean-up of
+ * the WHATWG URL Standard), as a link or a redirection is followed; base
+ * NULL: the reference cleaned up only. A new string (free).
+ */
+char *SXResolveURL(const char *base, const char *reference);
 
 /* ---- Building ---- */
 

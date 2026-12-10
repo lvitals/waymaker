@@ -2,7 +2,7 @@
  * platform.c -- the web engine's platform on libwings' public API (platform.h)
  *
  * What the engines ask of the system, answered by libwings: the fonts of
- * its font database (WINGs/WSystemFonts.h), the files of file: URLs, the
+ * its font database (WINGs/WSystemFonts.h), what URLs point to (fetch.h), the
  * colors of the screen's palette (WMTextColor, WMBaseColor...: as they
  * are when asked, a new theme included), the pictures wraster reads
  * (their sizes and pixels), the bidi classes of WINGs/WBidi.h. Only translation
@@ -12,6 +12,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "platform.h"
+#include "fetch.h"
 #include "docfont.h"
 
 #include <WINGs/WBidi.h>
@@ -74,33 +75,11 @@ static const char *genericFamily(void *data, int mono)
 	return W_SystemFamilyForGeneric(mono ? True : False);
 }
 
-/* the bytes of a file: URL; any other scheme is not this port's to read */
+/* the bytes of a URL: files and HTTP (fetch.h) */
 static unsigned char *load(void *data, const char *url, size_t *size)
 {
-	char *path = wpathfromfileuri(url);
-	unsigned char *bytes = NULL;
-	FILE *file;
-	long length;
-
 	(void)data;
-	if (path == NULL)
-		return NULL;
-	file = fopen(path, "rb");
-	wfree(path);
-	if (file == NULL)
-		return NULL;
-	if (fseek(file, 0, SEEK_END) == 0 && (length = ftell(file)) >= 0 && fseek(file, 0, SEEK_SET) == 0) {
-		/* one byte more: an empty file is no failure */
-		bytes = wmalloc((size_t)length + 1);
-		if (fread(bytes, 1, (size_t)length, file) != (size_t)length) {
-			wfree(bytes);
-			bytes = NULL;
-		} else {
-			*size = (size_t)length;
-		}
-	}
-	fclose(file);
-	return bytes;
+	return FetchURL(url, size, NULL, NULL);
 }
 
 /*

@@ -1,7 +1,7 @@
 /*
  * webview.h -- a web page laid out by Sextant, scrolled: the widget of wmbrowser (webview.c)
  *
- * The page of a URL the platform reads (WingsPlatform: file: URLs), or
+ * The page of a URL (file:, http: and https:, fetch.h), or
  * of HTML given as text, laid out by the web engine (Sextant/) at the
  * view's width, one CSS pixel a logical pixel, and drawn by Sextant's
  * raster device as it comes into sight. A click on a link tells the
@@ -30,8 +30,12 @@ typedef void WebViewLinkAction(WebView *view, const char *uri, void *data);
 
 WebView *CreateWebView(WMWidget *parent);
 
-/* the page url points to, read through the platform; False (the page shown kept) when it cannot be read */
-Bool LoadWebViewURL(WebView *view, const char *url);
+/*
+ * The page url points to (a file:, http: or https: URL, fetch.h), shown at the
+ * URL it came from after redirections. False (the page shown kept) when
+ * it cannot be read; error (may be NULL) then says why.
+ */
+Bool LoadWebViewURL(WebView *view, const char *url, const char **error);
 /* a page from its text (UTF-8); baseURL what its links and images resolve against (may be NULL) */
 void SetWebViewHTML(WebView *view, const char *html, const char *baseURL);
 

@@ -104,12 +104,15 @@ ENGINE_CPPFLAGS = -D_POSIX_C_SOURCE=200809L -Iinclude -I$(SEXTANT)/include -I$(Q
 ENGINE_EXAMPLES = examples/docview/docview examples/wmbrowser/wmbrowser
 DOCVIEW_OBJS = examples/docview/documentview.o examples/docview/platform.o examples/docview/pictures.o \
 	examples/docview/docfont.o
-WMBROWSER_OBJS = examples/wmbrowser/webview.o examples/wmbrowser/platform.o examples/wmbrowser/docfont.o
+WMBROWSER_OBJS = examples/wmbrowser/webview.o examples/wmbrowser/platform.o examples/wmbrowser/docfont.o \
+	examples/wmbrowser/fetch.o
 DOCVIEW_TESTS = examples/docview/test_archive examples/docview/test_document examples/docview/test_docfont \
 	examples/docview/test_doctext examples/docview/test_documentview
-WMBROWSER_TESTS = examples/wmbrowser/test_csslayout examples/wmbrowser/test_webview
+WMBROWSER_TESTS = examples/wmbrowser/test_csslayout examples/wmbrowser/test_webview examples/wmbrowser/test_fetch
 DOCVIEW_LINK = libwings.a $(QUILL)/libquill.a $(SEXTANT)/libsextant.a $(LIBS)
-WMBROWSER_LINK = libwings.a $(SEXTANT)/libsextant.a $(LIBS)
+# TLS for https: (examples/wmbrowser/fetch.c): OpenSSL, as pkg-config openssl names it
+OPENSSL_LIBS = -lssl -lcrypto
+WMBROWSER_LINK = libwings.a $(SEXTANT)/libsextant.a $(OPENSSL_LIBS) $(LIBS)
 
 TEST_HEADERS = tests/test.h tests/testui.h
 
@@ -447,10 +450,13 @@ examples/wmbrowser/test_csslayout: examples/wmbrowser/test_csslayout.o $(WMBROWS
 	$(CC) $(LDFLAGS) -o $@ examples/wmbrowser/test_csslayout.o $(WMBROWSER_OBJS) $(WMBROWSER_LINK)
 examples/wmbrowser/test_webview: examples/wmbrowser/test_webview.o $(WMBROWSER_OBJS) libwings.a $(SEXTANT)/libsextant.a
 	$(CC) $(LDFLAGS) -o $@ examples/wmbrowser/test_webview.o $(WMBROWSER_OBJS) $(WMBROWSER_LINK)
+examples/wmbrowser/test_fetch: examples/wmbrowser/test_fetch.o $(WMBROWSER_OBJS) libwings.a $(SEXTANT)/libsextant.a
+	$(CC) $(LDFLAGS) -o $@ examples/wmbrowser/test_fetch.o $(WMBROWSER_OBJS) $(WMBROWSER_LINK)
 
 # each program's own headers, the public ones of libwings and of the engines
 DOCVIEW_HEADERS = examples/docview/documentview.h examples/docview/platform.h examples/docview/docfont.h
-WMBROWSER_HEADERS = examples/wmbrowser/webview.h examples/wmbrowser/platform.h examples/wmbrowser/docfont.h
+WMBROWSER_HEADERS = examples/wmbrowser/webview.h examples/wmbrowser/platform.h examples/wmbrowser/docfont.h \
+	examples/wmbrowser/fetch.h
 EXAMPLE_TEST_HEADERS = tests/test.h tests/testui.h tests/testfont.h
 examples/docview/docview.o: examples/docview/docview.c $(DOCVIEW_HEADERS)
 	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/docview -c -o $@ examples/docview/docview.c
@@ -484,3 +490,7 @@ examples/wmbrowser/test_csslayout.o: examples/wmbrowser/test_csslayout.c $(WMBRO
 	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -Itests -c -o $@ examples/wmbrowser/test_csslayout.c
 examples/wmbrowser/test_webview.o: examples/wmbrowser/test_webview.c $(WMBROWSER_HEADERS) $(EXAMPLE_TEST_HEADERS)
 	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -Itests -c -o $@ examples/wmbrowser/test_webview.c
+examples/wmbrowser/fetch.o: examples/wmbrowser/fetch.c $(WMBROWSER_HEADERS)
+	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -c -o $@ examples/wmbrowser/fetch.c
+examples/wmbrowser/test_fetch.o: examples/wmbrowser/test_fetch.c $(WMBROWSER_HEADERS) $(EXAMPLE_TEST_HEADERS)
+	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -Itests -c -o $@ examples/wmbrowser/test_fetch.c
