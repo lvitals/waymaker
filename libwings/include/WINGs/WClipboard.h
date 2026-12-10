@@ -12,6 +12,11 @@
 #ifndef _WCLIPBOARD_H_
 #define _WCLIPBOARD_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stddef.h>
 
 typedef struct WMClipboard WMClipboard;
@@ -57,5 +62,9 @@ int WMClipboardOffer(WMClipboard *c, int primary, const char *const *types, cons
 int WMClipboardOwned(WMClipboard *c, int primary);
 /* nothing on it */
 int WMClipboardClear(WMClipboard *c, int primary);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

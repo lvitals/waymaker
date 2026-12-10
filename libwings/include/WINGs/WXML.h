@@ -14,6 +14,11 @@
 #ifndef _WXML_H_
 #define _WXML_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stddef.h>
 
 typedef struct W_XMLNode {
@@ -58,5 +63,9 @@ int W_XMLIndex(W_XMLNode *n);
 char *W_XMLWrite(W_XMLNode *root, const char *doctype);
 /* written to path through a temporary file and a rename; 0 on success */
 int W_XMLWriteFile(W_XMLNode *root, const char *doctype, const char *path);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

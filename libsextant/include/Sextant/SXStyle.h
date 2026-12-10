@@ -22,6 +22,11 @@
 #include <Sextant/SXDOM.h>
 #include <Sextant/SXPlatform.h>
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 typedef struct SXCascade SXCascade;
 typedef struct SXStyle SXStyle;
 
@@ -111,5 +116,9 @@ void SXFreeStyle(SXStyle *style);
  * property, or for a custom one, when it has the guaranteed-invalid value.
  */
 char *SXStyleValueText(const SXStyle *style, const char *property);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

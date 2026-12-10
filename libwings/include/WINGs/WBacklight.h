@@ -15,6 +15,11 @@
 #ifndef _WBACKLIGHT_H_
 #define _WBACKLIGHT_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stddef.h>
 #include <WINGs/WUtil.h>
 
@@ -32,5 +37,9 @@ Bool WMLightSet(WMLightKind kind, int percent);
 
 /* tests: a directory standing for / */
 void W_SetBacklightRoot(const char *root);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

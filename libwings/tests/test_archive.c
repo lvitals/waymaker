@@ -5,7 +5,7 @@
  */
 #include "test.h"
 
-#include <WINGs/WArchive.h>
+#include <Quill/QLArchive.h>
 #include <WINGs/WCompress.h>
 #include <WINGs/WEngines.h>
 
@@ -146,7 +146,7 @@ static void testZlib(void)
 
 /* the same text as LZMA and as LZMA2, by Python's lzma module (liblzma) at preset 6 */
 static const char lzmaText[] = "LZMA in libwings: hello hello hello hello!\n";
-static const unsigned char fromLiblzmaProperties[WMLzmaPropertiesSize] = { 0x5d, 0x00, 0x00, 0x80, 0x00 };
+static const unsigned char fromLiblzmaProperties[QLLzmaPropertiesSize] = { 0x5d, 0x00, 0x00, 0x80, 0x00 };
 static const unsigned char fromLiblzma[] = {
 	0x00, 0x26, 0x16, 0x85, 0xbc, 0x45, 0xf0, 0xfa, 0x17, 0x35, 0xc3, 0x1b, 0x92, 0x8b, 0xc7, 0xb8, 0x68, 0xdc, 0x5b,
 	0xd4, 0x6a, 0x9b, 0xdd, 0x49, 0xbf, 0x78, 0x9a, 0x03, 0x0f, 0x59, 0x17, 0xdc, 0x8b, 0xff, 0xff, 0x9f, 0x12, 0x80,
@@ -162,25 +162,25 @@ static const unsigned char fromLiblzma2[] = {
 static void testLzma(void)
 {
 	size_t textLength = sizeof(lzmaText) - 1;
-	unsigned char *out = WMLzmaDecode(fromLiblzmaProperties, fromLiblzma, sizeof(fromLiblzma), textLength);
+	unsigned char *out = QLLzmaDecode(fromLiblzmaProperties, fromLiblzma, sizeof(fromLiblzma), textLength);
 	unsigned char damaged[sizeof(fromLiblzma)];
 
 	CHECK(out && memcmp(out, lzmaText, textLength) == 0);
 	free(out);
-	out = WMLzma2Decode(LZMA2_DICTIONARY_8MIB, fromLiblzma2, sizeof(fromLiblzma2), textLength);
+	out = QLLzma2Decode(LZMA2_DICTIONARY_8MIB, fromLiblzma2, sizeof(fromLiblzma2), textLength);
 	CHECK(out && memcmp(out, lzmaText, textLength) == 0);
 	free(out);
 	/* a size the stream does not hold, a damaged stream, bad properties: refused, never past the buffer */
-	CHECK(WMLzma2Decode(LZMA2_DICTIONARY_8MIB, fromLiblzma2, sizeof(fromLiblzma2), textLength + 1) == NULL);
+	CHECK(QLLzma2Decode(LZMA2_DICTIONARY_8MIB, fromLiblzma2, sizeof(fromLiblzma2), textLength + 1) == NULL);
 	memcpy(damaged, fromLiblzma, sizeof(damaged));
 	damaged[0] = 1;
-	CHECK(WMLzmaDecode(fromLiblzmaProperties, damaged, sizeof(damaged), textLength) == NULL);
+	CHECK(QLLzmaDecode(fromLiblzmaProperties, damaged, sizeof(damaged), textLength) == NULL);
 	for (size_t i = 1; i < sizeof(damaged); i++) {
 		memcpy(damaged, fromLiblzma, sizeof(damaged));
 		damaged[i] ^= 0x55;
-		free(WMLzmaDecode(fromLiblzmaProperties, damaged, sizeof(damaged), textLength));
+		free(QLLzmaDecode(fromLiblzmaProperties, damaged, sizeof(damaged), textLength));
 	}
-	CHECK(WMLzma2Decode(UINT8_MAX, fromLiblzma2, sizeof(fromLiblzma2), textLength) == NULL);
+	CHECK(QLLzma2Decode(UINT8_MAX, fromLiblzma2, sizeof(fromLiblzma2), textLength) == NULL);
 
 	static const size_t sizes[] = { 0, 1, 2, 300, 70000, 1000000 };
 	for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
@@ -188,10 +188,10 @@ static void testLzma(void)
 			unsigned char *data = kind ? randomBytes(sizes[i], 3) : textBytes(sizes[i]);
 
 			for (int level = SXCompressFastest; level <= SXCompressSmallest; level++) {
-				unsigned char properties[WMLzmaPropertiesSize];
+				unsigned char properties[QLLzmaPropertiesSize];
 				size_t packedSize = 0;
-				unsigned char *packed = WMLzmaEncode(data, sizes[i], level, properties, &packedSize);
-				unsigned char *back = packed ? WMLzmaDecode(properties, packed, packedSize, sizes[i]) : NULL;
+				unsigned char *packed = QLLzmaEncode(data, sizes[i], level, properties, &packedSize);
+				unsigned char *back = packed ? QLLzmaDecode(properties, packed, packedSize, sizes[i]) : NULL;
 
 				CHECK(back && memcmp(back, data, sizes[i]) == 0);
 				/* text shrinks well; noise grows by the coder's overhead only */
@@ -217,70 +217,70 @@ static char *pathIn(const char *name)
 }
 
 /* an archive of a text, a binary and a folder, written then read back */
-static void checkArchive(WMArchiveFormat format, const char *fileName)
+static void checkArchive(QLArchiveFormat format, const char *fileName)
 {
 	char *path = pathIn(fileName);
 	size_t textSize = 50000, size;
 	unsigned char *text = textBytes(textSize), *noise = randomBytes(3000, 7), *bytes;
 	const char *longName = "a/very/long/path/that/does/not/fit/in/one/hundred/bytes/of/the/name/field/"
 			       "so/it/needs/the/prefix/or/pax/entrée.txt";
-	WMArchiveStatus status;
-	WMArchiveWriter *w = WMCreateArchiveWriter(path, format, WMSextantPlatform(), &status);
-	WMArchive *a;
-	const WMArchiveEntry *e;
+	QLArchiveStatus status;
+	QLArchiveWriter *w = QLCreateArchiveWriter(path, format, WMSextantPlatform(), &status);
+	QLArchive *a;
+	const QLArchiveEntry *e;
 	int i;
 
 	CHECK(w != NULL);
 	if (w == NULL)
 		return;
-	CHECK_INT(WMAddArchiveFile(w, "mimetype", "application/test", 16, WMArchiveStore, 1000000000), WMArchiveOK);
-	CHECK_INT(WMAddArchiveDirectory(w, "pages", 1000000000), WMArchiveOK);
-	CHECK_INT(WMAddArchiveFile(w, "pages/text.txt", text, textSize, WMArchiveCompress, 1000000000), WMArchiveOK);
-	CHECK_INT(WMAddArchiveFile(w, "pages/noise.bin", noise, 3000, WMArchiveCompress, 1000000000), WMArchiveOK);
-	CHECK_INT(WMAddArchiveFile(w, longName, "x", 1, WMArchiveCompress, 1000000000), WMArchiveOK);
-	CHECK_INT(WMAddArchiveFile(w, "empty", "", 0, WMArchiveCompress, 1000000000), WMArchiveOK);
-	CHECK_INT(WMFinishArchiveWriter(w), WMArchiveOK);
+	CHECK_INT(QLAddArchiveFile(w, "mimetype", "application/test", 16, QLArchiveStore, 1000000000), QLArchiveOK);
+	CHECK_INT(QLAddArchiveDirectory(w, "pages", 1000000000), QLArchiveOK);
+	CHECK_INT(QLAddArchiveFile(w, "pages/text.txt", text, textSize, QLArchiveCompress, 1000000000), QLArchiveOK);
+	CHECK_INT(QLAddArchiveFile(w, "pages/noise.bin", noise, 3000, QLArchiveCompress, 1000000000), QLArchiveOK);
+	CHECK_INT(QLAddArchiveFile(w, longName, "x", 1, QLArchiveCompress, 1000000000), QLArchiveOK);
+	CHECK_INT(QLAddArchiveFile(w, "empty", "", 0, QLArchiveCompress, 1000000000), QLArchiveOK);
+	CHECK_INT(QLFinishArchiveWriter(w), QLArchiveOK);
 
-	a = WMOpenArchive(path, WMSextantPlatform(), &status);
-	CHECK_INT(status, WMArchiveOK);
+	a = QLOpenArchive(path, WMSextantPlatform(), &status);
+	CHECK_INT(status, QLArchiveOK);
 	CHECK(a != NULL);
 	if (a == NULL)
 		return;
-	CHECK_INT(WMGetArchiveFormat(a), format);
-	CHECK_INT(WMArchiveEntryCount(a), 6);
-	e = WMGetArchiveEntry(a, 1);
+	CHECK_INT(QLGetArchiveFormat(a), format);
+	CHECK_INT(QLArchiveEntryCount(a), 6);
+	e = QLGetArchiveEntry(a, 1);
 	CHECK_STR(e->name, "pages/");
-	CHECK_INT(e->kind, WMArchiveEntryDirectory);
-	e = WMGetArchiveEntry(a, 2);
+	CHECK_INT(e->kind, QLArchiveEntryDirectory);
+	e = QLGetArchiveEntry(a, 2);
 	CHECK_STR(e->name, "pages/text.txt");
 	CHECK_INT(e->size, textSize);
 	CHECK(e->modified == 1000000000);
-	if (format == WMArchiveZip)
+	if (format == QLArchiveZip)
 		CHECK(e->storedSize < textSize / 4);
 
-	bytes = WMReadArchiveEntry(a, 2, &size, &status);
+	bytes = QLReadArchiveEntry(a, 2, &size, &status);
 	CHECK(bytes && size == textSize && memcmp(bytes, text, textSize) == 0);
 	free(bytes);
-	bytes = WMReadArchiveEntryPrefix(a, 2, 10, &size, &status);
+	bytes = QLReadArchiveEntryPrefix(a, 2, 10, &size, &status);
 	CHECK(bytes && size == 10 && memcmp(bytes, text, 10) == 0);
 	free(bytes);
-	i = WMFindArchiveEntry(a, "pages/noise.bin");
-	bytes = WMReadArchiveEntry(a, i, &size, &status);
+	i = QLFindArchiveEntry(a, "pages/noise.bin");
+	bytes = QLReadArchiveEntry(a, i, &size, &status);
 	CHECK(bytes && size == 3000 && memcmp(bytes, noise, 3000) == 0);
 	free(bytes);
-	i = WMFindArchiveEntry(a, longName);
+	i = QLFindArchiveEntry(a, longName);
 	CHECK(i >= 0);
-	bytes = WMReadArchiveEntry(a, i, &size, &status);
+	bytes = QLReadArchiveEntry(a, i, &size, &status);
 	CHECK(bytes && size == 1 && bytes[0] == 'x');
 	free(bytes);
-	i = WMFindArchiveEntry(a, "empty");
-	bytes = WMReadArchiveEntry(a, i, &size, &status);
+	i = QLFindArchiveEntry(a, "empty");
+	bytes = QLReadArchiveEntry(a, i, &size, &status);
 	CHECK(bytes && size == 0);
 	free(bytes);
-	CHECK(WMFindArchiveEntry(a, "missing") < 0);
-	CHECK(WMReadArchiveEntry(a, 99, &size, &status) == NULL);
-	CHECK_INT(status, WMArchiveErrorInvalid);
-	WMCloseArchive(a);
+	CHECK(QLFindArchiveEntry(a, "missing") < 0);
+	CHECK(QLReadArchiveEntry(a, 99, &size, &status) == NULL);
+	CHECK_INT(status, QLArchiveErrorInvalid);
+	QLCloseArchive(a);
 
 	free(text);
 	free(noise);
@@ -290,12 +290,12 @@ static void checkArchive(WMArchiveFormat format, const char *fileName)
 
 static void testZip(void)
 {
-	checkArchive(WMArchiveZip, "test.zip");
+	checkArchive(QLArchiveZip, "test.zip");
 }
 
 static void testTar(void)
 {
-	checkArchive(WMArchiveTar, "test.tar");
+	checkArchive(QLArchiveTar, "test.tar");
 }
 
 /*
@@ -337,11 +337,11 @@ static const unsigned char sevenZipBcj[] = {
 	0x00,
 };
 
-static void checkEntry(WMArchive *a, const char *name, size_t size, uint32_t crc)
+static void checkEntry(QLArchive *a, const char *name, size_t size, uint32_t crc)
 {
-	int index = WMFindArchiveEntry(a, name);
+	int index = QLFindArchiveEntry(a, name);
 	size_t got = 0;
-	unsigned char *bytes = index >= 0 ? WMReadArchiveEntry(a, index, &got, NULL) : NULL;
+	unsigned char *bytes = index >= 0 ? QLReadArchiveEntry(a, index, &got, NULL) : NULL;
 
 	CHECK(bytes != NULL);
 	CHECK_INT(got, size);
@@ -351,35 +351,35 @@ static void checkEntry(WMArchive *a, const char *name, size_t size, uint32_t crc
 
 static void test7z(void)
 {
-	WMArchiveStatus status;
-	WMArchive *a = WMOpenArchiveData(sevenZipSolid, sizeof(sevenZipSolid), WMSextantPlatform(), &status);
-	const WMArchiveEntry *e;
+	QLArchiveStatus status;
+	QLArchive *a = QLOpenArchiveData(sevenZipSolid, sizeof(sevenZipSolid), WMSextantPlatform(), &status);
+	const QLArchiveEntry *e;
 	unsigned char *prefix;
 	size_t size;
 
-	checkArchive(WMArchive7z, "test.7z");
+	checkArchive(QLArchive7z, "test.7z");
 
-	CHECK_INT(status, WMArchiveOK);
+	CHECK_INT(status, QLArchiveOK);
 	if (a == NULL)
 		return;
-	CHECK_INT(WMGetArchiveFormat(a), WMArchive7z);
-	CHECK_INT(WMArchiveEntryCount(a), 3);
-	e = WMGetArchiveEntry(a, WMFindArchiveEntry(a, "d/"));
-	CHECK(e && e->kind == WMArchiveEntryDirectory);
+	CHECK_INT(QLGetArchiveFormat(a), QLArchive7z);
+	CHECK_INT(QLArchiveEntryCount(a), 3);
+	e = QLGetArchiveEntry(a, QLFindArchiveEntry(a, "d/"));
+	CHECK(e && e->kind == QLArchiveEntryDirectory);
 	checkEntry(a, "a.txt", 120, 0x88b9ffe5u);
 	checkEntry(a, "d/b.txt", 30, 0xc5a402cau);
-	e = WMGetArchiveEntry(a, WMFindArchiveEntry(a, "a.txt"));
+	e = QLGetArchiveEntry(a, QLFindArchiveEntry(a, "a.txt"));
 	CHECK(e && e->modified == 1767323045);	/* 2026-01-02 03:04:05 UTC */
-	prefix = WMReadArchiveEntryPrefix(a, WMFindArchiveEntry(a, "a.txt"), 5, &size, NULL);
+	prefix = QLReadArchiveEntryPrefix(a, QLFindArchiveEntry(a, "a.txt"), 5, &size, NULL);
 	CHECK(prefix && size == 5 && memcmp(prefix, "hello", 5) == 0);
 	free(prefix);
-	WMCloseArchive(a);
+	QLCloseArchive(a);
 
-	a = WMOpenArchiveData(sevenZipBcj, sizeof(sevenZipBcj), WMSextantPlatform(), &status);
-	CHECK_INT(status, WMArchiveOK);
+	a = QLOpenArchiveData(sevenZipBcj, sizeof(sevenZipBcj), WMSextantPlatform(), &status);
+	CHECK_INT(status, QLArchiveOK);
 	if (a) {
 		checkEntry(a, "call.bin", 192, 0x8991c7fau);
-		WMCloseArchive(a);
+		QLCloseArchive(a);
 	}
 }
 
@@ -387,15 +387,15 @@ static void testDamaged(void)
 {
 	char *path = pathIn("damaged.zip");
 	unsigned char *text = textBytes(20000), *file;
-	WMArchiveStatus status;
-	WMArchiveWriter *w = WMCreateArchiveWriter(path, WMArchiveZip, WMSextantPlatform(), &status);
-	WMArchive *a;
+	QLArchiveStatus status;
+	QLArchiveWriter *w = QLCreateArchiveWriter(path, QLArchiveZip, WMSextantPlatform(), &status);
+	QLArchive *a;
 	FILE *f;
 	long size;
 	size_t got;
 
-	WMAddArchiveFile(w, "t", text, 20000, WMArchiveCompress, 0);
-	WMFinishArchiveWriter(w);
+	QLAddArchiveFile(w, "t", text, 20000, QLArchiveCompress, 0);
+	QLFinishArchiveWriter(w);
 	f = fopen(path, "rb");
 	fseek(f, 0, SEEK_END);
 	size = ftell(f);
@@ -406,18 +406,18 @@ static void testDamaged(void)
 
 	/* a changed byte inside the compressed data: the checksum (or the stream) tells */
 	file[40] ^= 0x55;
-	a = WMOpenArchiveData(file, (size_t)size, WMSextantPlatform(), &status);
+	a = QLOpenArchiveData(file, (size_t)size, WMSextantPlatform(), &status);
 	CHECK(a != NULL);
 	if (a) {
-		CHECK(WMReadArchiveEntry(a, 0, &got, &status) == NULL);
-		CHECK_INT(status, WMArchiveErrorCorrupt);
-		WMCloseArchive(a);
+		CHECK(QLReadArchiveEntry(a, 0, &got, &status) == NULL);
+		CHECK_INT(status, QLArchiveErrorCorrupt);
+		QLCloseArchive(a);
 	}
 	/* not an archive */
-	CHECK(WMOpenArchiveData("hello", 5, WMSextantPlatform(), &status) == NULL);
-	CHECK_INT(status, WMArchiveErrorFormat);
+	CHECK(QLOpenArchiveData("hello", 5, WMSextantPlatform(), &status) == NULL);
+	CHECK_INT(status, QLArchiveErrorFormat);
 	/* a central directory cut off */
-	CHECK(WMOpenArchiveData(file, (size_t)size - 30, WMSextantPlatform(), &status) == NULL);
+	CHECK(QLOpenArchiveData(file, (size_t)size - 30, WMSextantPlatform(), &status) == NULL);
 
 	free(file);
 	free(text);
@@ -428,11 +428,11 @@ static void testDamaged(void)
 static void testCancel(void)
 {
 	char *path = pathIn("cancelled.zip");
-	WMArchiveStatus status;
-	WMArchiveWriter *w = WMCreateArchiveWriter(path, WMArchiveZip, WMSextantPlatform(), &status);
+	QLArchiveStatus status;
+	QLArchiveWriter *w = QLCreateArchiveWriter(path, QLArchiveZip, WMSextantPlatform(), &status);
 
-	WMAddArchiveFile(w, "a", "a", 1, WMArchiveStore, 0);
-	WMCancelArchiveWriter(w);
+	QLAddArchiveFile(w, "a", "a", 1, QLArchiveStore, 0);
+	QLCancelArchiveWriter(w);
 	CHECK(access(path, F_OK) != 0);
 	CHECK(rmdir(directory) == 0);	/* nothing left beside it */
 	CHECK(mkdir(directory, S_IRWXU) == 0);
@@ -446,51 +446,51 @@ static void testPlatform(void)
 	SXPlatform checksumsOnly = { .crc32 = wings->crc32, .data = wings->data };
 	char *tar = pathIn("bare.tar"), *zip = pathIn("bare.zip");
 	unsigned char *text = textBytes(5000), *bytes;
-	WMArchiveStatus status;
-	WMArchiveWriter *w;
-	WMArchive *a;
+	QLArchiveStatus status;
+	QLArchiveWriter *w;
+	QLArchive *a;
 	size_t size;
 
 	/* tar needs nothing */
-	w = WMCreateArchiveWriter(tar, WMArchiveTar, NULL, &status);
+	w = QLCreateArchiveWriter(tar, QLArchiveTar, NULL, &status);
 	CHECK(w != NULL);
-	CHECK_INT(WMAddArchiveFile(w, "t", text, 5000, WMArchiveCompress, 0), WMArchiveOK);
-	CHECK_INT(WMFinishArchiveWriter(w), WMArchiveOK);
-	a = WMOpenArchive(tar, NULL, &status);
-	CHECK_INT(status, WMArchiveOK);
-	bytes = a ? WMReadArchiveEntry(a, 0, &size, &status) : NULL;
+	CHECK_INT(QLAddArchiveFile(w, "t", text, 5000, QLArchiveCompress, 0), QLArchiveOK);
+	CHECK_INT(QLFinishArchiveWriter(w), QLArchiveOK);
+	a = QLOpenArchive(tar, NULL, &status);
+	CHECK_INT(status, QLArchiveOK);
+	bytes = a ? QLReadArchiveEntry(a, 0, &size, &status) : NULL;
 	CHECK(bytes && size == 5000 && memcmp(bytes, text, size) == 0);
 	free(bytes);
-	WMCloseArchive(a);
+	QLCloseArchive(a);
 
 	/* ZIP and 7z keep CRC-32 checksums: not without the platform's */
-	CHECK(WMCreateArchiveWriter(zip, WMArchiveZip, NULL, &status) == NULL);
-	CHECK_INT(status, WMArchiveErrorUnsupported);
-	CHECK(WMCreateArchiveWriter(zip, WMArchive7z, NULL, &status) == NULL);
-	CHECK_INT(status, WMArchiveErrorUnsupported);
+	CHECK(QLCreateArchiveWriter(zip, QLArchiveZip, NULL, &status) == NULL);
+	CHECK_INT(status, QLArchiveErrorUnsupported);
+	CHECK(QLCreateArchiveWriter(zip, QLArchive7z, NULL, &status) == NULL);
+	CHECK_INT(status, QLArchiveErrorUnsupported);
 
 	/* without deflate a ZIP keeps its entries stored, and reads them back */
-	w = WMCreateArchiveWriter(zip, WMArchiveZip, &checksumsOnly, &status);
+	w = QLCreateArchiveWriter(zip, QLArchiveZip, &checksumsOnly, &status);
 	CHECK(w != NULL);
-	CHECK_INT(WMAddArchiveFile(w, "t", text, 5000, WMArchiveCompress, 0), WMArchiveOK);
-	CHECK_INT(WMFinishArchiveWriter(w), WMArchiveOK);
-	a = WMOpenArchive(zip, &checksumsOnly, &status);
-	CHECK(a && WMGetArchiveEntry(a, 0)->storedSize == 5000);
-	bytes = a ? WMReadArchiveEntry(a, 0, &size, &status) : NULL;
+	CHECK_INT(QLAddArchiveFile(w, "t", text, 5000, QLArchiveCompress, 0), QLArchiveOK);
+	CHECK_INT(QLFinishArchiveWriter(w), QLArchiveOK);
+	a = QLOpenArchive(zip, &checksumsOnly, &status);
+	CHECK(a && QLGetArchiveEntry(a, 0)->storedSize == 5000);
+	bytes = a ? QLReadArchiveEntry(a, 0, &size, &status) : NULL;
 	CHECK(bytes && size == 5000 && memcmp(bytes, text, size) == 0);
 	free(bytes);
-	WMCloseArchive(a);
-	CHECK(WMOpenArchive(zip, NULL, &status) == NULL);
-	CHECK_INT(status, WMArchiveErrorUnsupported);
+	QLCloseArchive(a);
+	CHECK(QLOpenArchive(zip, NULL, &status) == NULL);
+	CHECK_INT(status, QLArchiveErrorUnsupported);
 
 	/* a deflated entry needs the platform's inflate */
-	w = WMCreateArchiveWriter(zip, WMArchiveZip, wings, &status);
-	CHECK_INT(WMAddArchiveFile(w, "t", text, 5000, WMArchiveCompress, 0), WMArchiveOK);
-	CHECK_INT(WMFinishArchiveWriter(w), WMArchiveOK);
-	a = WMOpenArchive(zip, &checksumsOnly, &status);
-	CHECK(a && WMReadArchiveEntry(a, 0, &size, &status) == NULL);
-	CHECK_INT(status, WMArchiveErrorUnsupported);
-	WMCloseArchive(a);
+	w = QLCreateArchiveWriter(zip, QLArchiveZip, wings, &status);
+	CHECK_INT(QLAddArchiveFile(w, "t", text, 5000, QLArchiveCompress, 0), QLArchiveOK);
+	CHECK_INT(QLFinishArchiveWriter(w), QLArchiveOK);
+	a = QLOpenArchive(zip, &checksumsOnly, &status);
+	CHECK(a && QLReadArchiveEntry(a, 0, &size, &status) == NULL);
+	CHECK_INT(status, QLArchiveErrorUnsupported);
+	QLCloseArchive(a);
 
 	unlink(tar);
 	unlink(zip);

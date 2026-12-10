@@ -6,6 +6,11 @@
 #ifndef _WCAPTURE_H_
 #define _WCAPTURE_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stdint.h>
 #include <wraster.h>
 
@@ -101,5 +106,9 @@ RImage *shot_orient(const unsigned char *data, int width, int height, int stride
 int shot_box_intersect(ShotBox a, ShotBox b, ShotBox *out);
 /* "X,Y WxH" (slurp's format) */
 int shot_parse_geometry(const char *text, ShotBox *box);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

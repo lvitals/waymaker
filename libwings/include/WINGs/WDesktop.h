@@ -11,6 +11,11 @@
 #ifndef WINGS_WDESKTOP_H
 #define WINGS_WDESKTOP_H
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <sys/types.h>
 #include <WINGs/WUtil.h>
 
@@ -385,5 +390,9 @@ typedef struct {
 /* toolkit: "gtk", "qt", or "desktop" (the toolkit of $XDG_CURRENT_DESKTOP); False if unknown */
 Bool WMGetDesktopColors(const char *toolkit, WMDesktopColors *colors);
 const char *WMDesktopToolkit(void);	/* "qt" on KDE, LXQt..., else "gtk" */
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

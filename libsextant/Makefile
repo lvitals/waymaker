@@ -6,7 +6,7 @@
 # (include/Sextant/SXPlatform.h).
 #
 #   make                 build libsextant.a and libsextant.so
-#   make check           build and run the test suite (and check-layers)
+#   make check           build and run the test suite (and check-layers, check-version, check-exports)
 #   make check-layers    the engine builds on the C library alone
 #   make tools           build the maintainer tools (the generators of the tables)
 #   make linebreakdata UCD=.../ucd                      regenerate core/linebreakdata.c (LineBreak, EastAsianWidth, emoji, categories)
@@ -31,6 +31,8 @@ CC = cc
 AR = ar
 CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
 PIC = -fPIC
+# only the API is exported: the public headers say so (#pragma GCC visibility)
+VISIBILITY = -fvisibility=hidden
 CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -Iinclude -Ibase -Icore $(CPPFLAGS)
 LDFLAGS =
 LIBS = -lm
@@ -42,8 +44,8 @@ SOVERSION = 0
 
 # the engine's own base: memory, strings, UTF-8, a table keyed by strings
 BASE_OBJS = base/webbase.o
-# the vocabulary of the graphics context it paints through
-GRAPHICS_OBJS = graphics/graphics.o
+# the vocabulary of the graphics context it paints through, and the devices that keep a page's text and links
+GRAPHICS_OBJS = graphics/graphics.o graphics/textdevice.o graphics/linkdevice.o
 # encodings, URLs, HTML, XML, the DOM, CSS, line breaking, layout, painting
 CORE_OBJS = core/encoding.o core/encodingdata.o core/url.o core/htmltokenizer.o core/htmlentities.o \
 	core/htmlparser.o core/htmlstyle.o core/htmlhints.o core/xmlparser.o core/xmlserializer.o core/dom.o \
@@ -57,7 +59,7 @@ OBJS = $(BASE_OBJS) $(GRAPHICS_OBJS) $(CORE_OBJS) $(API_OBJS)
 
 PUBLIC_HEADERS = include/Sextant/Sextant.h include/Sextant/SXDOM.h include/Sextant/SXStyle.h \
 	include/Sextant/SXLayout.h include/Sextant/SXGraphics.h include/Sextant/SXPlatform.h \
-	include/Sextant/SXUnicode.h
+	include/Sextant/SXUnicode.h include/Sextant/SXText.h
 HEADERS = $(PUBLIC_HEADERS) base/webbaseP.h core/encodingP.h core/htmlP.h core/domP.h \
 	core/xmlparserP.h core/xmlserializerP.h core/cssP.h core/cssselectorP.h core/csscolorP.h core/cssdefinitionsP.h \
 	core/cssgrammarP.h core/cssmediaP.h core/csscomputeP.h core/csscascadeP.h core/htmlstyleP.h \
@@ -92,7 +94,7 @@ libsextant.so.$(VERSION): $(OBJS)
 $(OBJS): $(HEADERS)
 
 .c.o:
-	$(CC) $(CFLAGS) $(PIC) $(CPPFLAGS_ALL) -c -o $@ $<
+	$(CC) $(CFLAGS) $(PIC) $(VISIBILITY) $(CPPFLAGS_ALL) -c -o $@ $<
 
 # --- tests ---------------------------------------------------------------
 
@@ -101,7 +103,7 @@ $(TEST_OBJS): $(HEADERS) $(TEST_HEADERS)
 
 test: check
 
-check: $(TESTS) check-layers check-version
+check: $(TESTS) check-layers check-version check-exports
 	@failed=0; for t in $(TESTS); do ./$$t || failed=1; done; \
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
@@ -150,6 +152,11 @@ check-layers:
 		$(CC) $(CFLAGS) -fsyntax-only -D_POSIX_C_SOURCE=200809L -Iinclude -Ibase -Icore $${f%.o}.c || { \
 		echo "$${f%.o}.c does not build on the C library alone"; exit 1; }; done
 
+# only the names of the API leave libsextant.so: SX followed by a capital letter
+check-exports: libsextant.so
+	@if nm -D --defined-only libsextant.so.$(VERSION) | awk '$$2 ~ /^[TDRB]$$/ { print $$3 }' | \
+		grep -v -E '^SX[A-Z]'; then echo "libsextant.so exports names that are not its API"; exit 1; fi
+
 # the version the headers say (Sextant.h) is the library's
 check-version:
 	@major=$$(sed -n 's/^#define SX_VERSION_MAJOR //p' include/Sextant/Sextant.h); \
@@ -197,15 +204,18 @@ cssdefinitions: tools/gencssdefinitions
 
 # the library the programs load, put beside the one installed and renamed over it: the
 # programs being run keep the one they loaded
-install: libsextant.a libsextant.so
-	mkdir -p $(DESTDIR)$(LIBDIR)/pkgconfig $(DESTDIR)$(PREFIX)/include/Sextant
-	cp $(PUBLIC_HEADERS) $(DESTDIR)$(PREFIX)/include/Sextant/
-	cp libsextant.a $(DESTDIR)$(LIBDIR)/
+install-so: libsextant.so
+	mkdir -p $(DESTDIR)$(LIBDIR)
 	cp libsextant.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libsextant.so.$(VERSION).new
 	chmod 755 $(DESTDIR)$(LIBDIR)/libsextant.so.$(VERSION).new
 	mv -f $(DESTDIR)$(LIBDIR)/libsextant.so.$(VERSION).new $(DESTDIR)$(LIBDIR)/libsextant.so.$(VERSION)
 	ln -sf libsextant.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libsextant.so.$(SOVERSION).new
 	mv -f $(DESTDIR)$(LIBDIR)/libsextant.so.$(SOVERSION).new $(DESTDIR)$(LIBDIR)/libsextant.so.$(SOVERSION)
+
+install: libsextant.a install-so
+	mkdir -p $(DESTDIR)$(LIBDIR)/pkgconfig $(DESTDIR)$(PREFIX)/include/Sextant
+	cp $(PUBLIC_HEADERS) $(DESTDIR)$(PREFIX)/include/Sextant/
+	cp libsextant.a $(DESTDIR)$(LIBDIR)/
 	ln -sf libsextant.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libsextant.so.new
 	mv -f $(DESTDIR)$(LIBDIR)/libsextant.so.new $(DESTDIR)$(LIBDIR)/libsextant.so
 	printf 'prefix=%s\nlibdir=%s\nincludedir=$${prefix}/include\n\nName: libsextant\nDescription: Sextant, the web engine of Waymaker\nVersion: %s\nLibs: -L$${libdir} -Wl,-rpath,$${libdir} -lsextant -lm\nCflags: -I$${includedir}\n' '$(PREFIX)' '$(LIBDIR)' '$(VERSION)' \
@@ -223,4 +233,4 @@ clean:
 		$(TESTS) $(TEST_OBJS) $(TOOLS)
 
 .PHONY: all test check check-layers check-version tools linebreakdata encodingdata htmlentities htmlstyle counterstyles \
-	cssdefinitions install uninstall clean
+	cssdefinitions check-exports install install-so uninstall clean

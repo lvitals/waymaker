@@ -49,6 +49,7 @@ enum {
 	WC_MenuBar,
 	WC_TabBar,
 	WC_DocumentView,
+	WC_WebView,
 	WC_UserWidget = 128
 };
 

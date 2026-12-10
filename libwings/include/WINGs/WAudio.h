@@ -18,6 +18,11 @@
 #ifndef _WAUDIO_H_
 #define _WAUDIO_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stddef.h>
 
 #define AUDIO_MAX_DEVICES 16
@@ -150,5 +155,9 @@ int audio_event_shown(const char *line);
 int audio_meter_start(const char *source);
 int audio_meter_level(const unsigned char *samples, size_t n);
 void audio_meter_stop(void);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

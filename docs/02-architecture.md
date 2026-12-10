@@ -29,8 +29,26 @@
 
 Dependency rules:
 
-- `libwings` (with its WUtil and wraster parts) depends only on libc and
-  libm. It does **not** depend on wlroots or any Wayland library.
+- `libwings` (with its WUtil and wraster parts) depends only on libc,
+  libm and the two engines below. It does **not** depend on wlroots or
+  any Wayland library.
+- The engines are libraries of their own, in their own trees, and know
+  nothing of libwings: **Sextant** (`libsextant/`, the web engine: HTML,
+  XML, the DOM, CSS, layout, the graphics context) on the C library
+  alone, and **Quill** (`libquill/`, the document engine: documents,
+  books, archives) on the C library and Sextant. What depends on the
+  system they ask of a platform (`SXPlatform`) they are given. libwings
+  joins them in `libwings/src/engines/`, inside `libwings.so`, through
+  their public APIs only: the platform, the raster device, the widgets
+  `WMDocumentView` and `WMWebView`, the thumbnails of documents. A
+  program links `-lwings` alone. Each tree checks its own layers and
+  exports (`make check-layers`, `make check-exports`):
+
+```
+ programs ──► libwings.so ──► libquill.so ──► libsextant.so ──► libc
+                  │  (src/engines/)                ▲
+                  └────────────────────────────────┘
+```
 - Only `src/wl/` includes wlroots headers. The WM logic talks to `src/wl/`
   through a small C API.
 

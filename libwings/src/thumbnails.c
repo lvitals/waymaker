@@ -10,7 +10,7 @@
  *
  * Made in the background, one at a time between the events: the images
  * libwings reads itself, the files the program's readers draw (the
- * document engine, when the program links libwdoc and asks for it:
+ * document engine, Quill, when the program asks for it:
  * WMReadDocumentThumbnails), the others by the installed .thumbnailer
  * files
  * ($XDG_DATA_DIRS/thumbnailers: TryExec, Exec with %i %u %o %s, MimeType),
@@ -406,7 +406,7 @@ static char **thumbnailerArgv(Thumbnailer *t, Request *r, int pixels)
 
 /*
  * The readers of the program: libraries it links that draw thumbnails
- * themselves (the document engine of libwdoc), asked in the order they
+ * themselves (the document engine, Quill), asked in the order they
  * were added, before the installed thumbnailers
  */
 static const W_ThumbnailReader **readers;

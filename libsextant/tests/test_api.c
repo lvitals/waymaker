@@ -13,6 +13,9 @@
 
 #include "testplatform.h"
 
+/* the files of the test site (testFolderPlatform), from the folder the tests run in */
+#define SITE_FOLDER "tests/data/site"
+
 #include <Sextant/Sextant.h>
 
 #include <math.h>
@@ -581,6 +584,143 @@ static void testPaint(void)
 	layDown(&l);
 }
 
+/* ---- the text and link devices ---- */
+
+static void testTextDevice(void)
+{
+	Laid l;
+	SXDevice *device;
+	SXText *text;
+	SXBox boxes[4], box;
+	int length, first, count;
+	char *copy;
+
+	/* two paragraphs, a line apart: two blocks */
+	layOut(&l, "<p style='margin: 0'>AB CD</p><p style='margin: 30px 0 0'>EF", "screen", VIEW_WIDTH, VIEW_HEIGHT);
+	device = SXNewTextDevice();
+	SXPaintLayout(l.layout, device, SXIdentityMatrix);
+	text = SXFinishTextDevice(device);
+	CHECK(text != NULL);
+	if (text) {
+		CHECK_STR(SXTextString(text), "AB CD\n\nEF\n");
+		CHECK_INT(SXTextLength(text), 10);
+		CHECK_INT((int)SXTextCharOffset(text, 3), 3);
+		CHECK_INT((int)SXTextCharOffset(text, 10), 10);
+		box = SXTextCharBox(text, 1);
+		CHECK(box.x0 >= 4 && box.x1 <= 11 && box.y1 > box.y0);
+		copy = SXCopyText(text, 3, 2);
+		CHECK_STR(copy, "CD");
+		free(copy);
+		CHECK(SXCopyText(text, 9, 5) == NULL);
+		CHECK_INT(SXFindText(text, "cd", 0, SXFindIgnoreCase, &length), 3);
+		CHECK_INT(length, 2);
+		CHECK_INT(SXFindText(text, "cd", 0, 0, &length), -1);
+		CHECK_INT(SXFindText(text, "D EF", 0, 0, &length), 4);	/* across the blocks */
+		CHECK_INT(SXFindText(text, "B", 10, SXFindBackwards, &length), 1);
+		CHECK_INT(SXTextCharAt(text, 6, 5), 1);
+		SXTextSelect(text, 1, 5, 6, 45, &first, &count);
+		CHECK(first == 0 && count == 9);
+		CHECK_INT(SXTextRangeBoxes(text, 0, 10, boxes, 4), 2);
+		SXFreeText(text);
+	}
+	layDown(&l);
+}
+
+static void testLinkDevice(void)
+{
+	SXDevice *device = SXNewLinkDevice();
+	char uri[] = "http://t/a";
+	SXLink a = { 0, 0, 10, 10, uri, 0, 0, 0 }, b = { 5, 5, 20, 20, NULL, 3, -1, -1 };
+	SXLinks *links;
+
+	SXAddLink(device, &a);
+	SXAddLink(device, &b);
+	uri[0] = 'X';	/* copied */
+	links = SXFinishLinkDevice(device);
+	CHECK(links != NULL);
+	if (links) {
+		CHECK_INT(SXLinkCount(links), 2);
+		CHECK_STR(SXLinkAt(links, 0)->uri, "http://t/a");
+		CHECK(SXLinkAt(links, 2) == NULL);
+		CHECK(SXLinkAtPoint(links, 7, 7) == SXLinkAt(links, 1));	/* the last given */
+		CHECK(SXLinkAtPoint(links, 2, 2) == SXLinkAt(links, 0));
+		CHECK(SXLinkAtPoint(links, 30, 30) == NULL);
+		SXFreeLinks(links);
+	}
+}
+
+/* the links a page paints: each a with an href, its address resolved */
+static void testPaintLinks(void)
+{
+	Laid l;
+	SXDevice *device;
+	SXLinks *links;
+	const SXLink *a;
+
+	layOut(&l, "<p style='margin: 0'>xx <a href='b.html'>AB</a> C</p>"
+	       "<a href='/d' style='display: block; height: 20px'>D</a><a>no href</a>", "screen", VIEW_WIDTH, VIEW_HEIGHT);
+	device = SXNewLinkDevice();
+	SXPaintLayout(l.layout, device, (SXMatrix){ 1, 0, 0, 1, 0, 100 });
+	links = SXFinishLinkDevice(device);
+	CHECK(links != NULL);
+	if (links) {
+		CHECK_INT(SXLinkCount(links), 2);
+		a = SXLinkAtPoint(links, 17, 105);	/* on "AB": 15 px to 25 px, the line 100 to 110 */
+		CHECK(a != NULL);
+		CHECK_STR(a ? a->uri : NULL, "http://t/b.html");
+		CHECK(a && NEAR(a->x0, 15) && NEAR(a->x1, 25) && a->y0 >= 100 && a->y1 <= 110);
+		a = SXLinkAtPoint(links, 300, 115);	/* the block: the whole width */
+		CHECK_STR(a ? a->uri : NULL, "http://t/d");
+		CHECK(SXLinkAtPoint(links, 2, 105) == NULL);
+		SXFreeLinks(links);
+	}
+	layDown(&l);
+}
+
+/* a page of the test site, its style sheets read from the folder: what it draws, in order */
+static void testDrawListOfSite(void)
+{
+	SXPlatform platform = testFolderPlatform(SITE_FOLDER);
+	const char *html = "<link rel=stylesheet href=style.css><body style='margin: 0; font: 10px/1 Test'>"
+			   "<p>AB</p><a href='next.html'></a>";
+	SXCascadeOptions options = { .media = { .type = "screen", .width = VIEW_WIDTH, .height = VIEW_HEIGHT },
+				     .platform = &platform };
+	SXLayoutOptions layoutOptions = { VIEW_WIDTH, VIEW_HEIGHT, TEST_SITE, &platform };
+	SXNode *document = SXParseHTML(html, strlen(html), 1);
+	SXCascade *cascade = SXNewCascade(&options);
+	SXLayout *layout;
+	TestDrawList list;
+	size_t size = 0;
+	unsigned char *bytes;
+
+	/* the folder's files, and nothing else */
+	bytes = platform.load(platform.data, TEST_SITE "more.css", &size);
+	CHECK(bytes != NULL && size > 0);
+	free(bytes);
+	CHECK(platform.load(platform.data, TEST_SITE "../test_api.c", &size) == NULL);
+	CHECK(platform.load(platform.data, "http://elsewhere/style.css", &size) == NULL);
+
+	SXCascadeAddHTMLStyle(cascade, document);
+	SXCascadeAddDocumentStyle(cascade, document, TEST_SITE);
+	layout = SXLayoutDocument(cascade, document, &layoutOptions);
+	testInitDrawList(&list);
+	SXPaintLayout(layout, &list.device, SXIdentityMatrix);
+	/*
+	 * The blocks first (CSS 2.1, appendix E): the paragraph's background
+	 * (more.css, by the @import of style.css), the link's block; then the
+	 * paragraph's glyphs, red (style.css)
+	 */
+	CHECK_STR(testDrawListText(&list),
+		  "fill 0 0 400 10 #0000FF\n"
+		  "link 0 10 400 20 http://t/next.html\n"
+		  "glyph A 0 8 #FF0000\n"
+		  "glyph B 5 8 #FF0000\n");
+	testFreeDrawList(&list);
+	SXFreeLayout(layout);
+	SXFreeCascade(cascade);
+	SXFreeNode(document);
+}
+
 #define PAGE_HEIGHT 150
 
 static void testPages(void)
@@ -658,6 +798,10 @@ int main(void)
 	RUN(testLayout);
 	RUN(testPaint);
 	RUN(testPages);
+	RUN(testTextDevice);
+	RUN(testLinkDevice);
+	RUN(testPaintLinks);
+	RUN(testDrawListOfSite);
 	RUN(testUtf8);
 	RUN(testVersion);
 	return testsDone();

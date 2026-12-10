@@ -12,6 +12,11 @@
 #ifndef _WBTCONF_H_
 #define _WBTCONF_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #define BT_MAX_DEVICES 48
 
 typedef struct BtDevice {
@@ -48,5 +53,9 @@ int bt_valid_addr(const char *addr);
 void bt_read(BtState *s);
 /* the adapter and the connected devices only (the tile, every few seconds) */
 void bt_read_summary(BtState *s);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

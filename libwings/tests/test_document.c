@@ -5,8 +5,8 @@
  */
 #include "test.h"
 
-#include <WINGs/WArchive.h>
-#include <WINGs/WDocument.h>
+#include <Quill/QLArchive.h>
+#include <Quill/Quill.h>
 #include <WINGs/WEngines.h>
 
 #include <stdio.h>
@@ -41,7 +41,7 @@ static RImage *solid(unsigned width, unsigned height, unsigned char r, unsigned 
 }
 
 /* the red of the middle pixel of a page drawn at its own size */
-static int middleRed(WMDocument *doc, int page)
+static int middleRed(QLDocument *doc, int page)
 {
 	RImage *image = WMRenderDocumentPage(doc, page, 1.0, NULL);
 	int red;
@@ -54,16 +54,16 @@ static int middleRed(WMDocument *doc, int page)
 }
 
 /* a book of three pages: red 96 x 48, green 48 x 96, blue 30 x 30 (CSS pixels) */
-static WMDocument *threePages(const WMDocumentFormat *format)
+static QLDocument *threePages(const QLDocumentFormat *format)
 {
-	WMDocumentStatus status;
-	WMDocument *doc = WMCreateDocument(format, WMSextantPlatform(), &status);
+	QLDocumentStatus status;
+	QLDocument *doc = QLCreateDocument(format, WMSextantPlatform(), &status);
 	RImage *red = solid(96, 48, 200, 0, 0), *green = solid(48, 96, 100, 200, 0), *blue = solid(30, 30, 10, 0, 200);
 
-	CHECK_INT(status, WMDocumentOK);
-	CHECK_INT(WMInsertDocumentRImage(doc, 0, red), WMDocumentOK);
-	CHECK_INT(WMInsertDocumentRImage(doc, 1, green), WMDocumentOK);
-	CHECK_INT(WMInsertDocumentRImage(doc, 2, blue), WMDocumentOK);
+	CHECK_INT(status, QLDocumentOK);
+	CHECK_INT(WMInsertDocumentRImage(doc, 0, red), QLDocumentOK);
+	CHECK_INT(WMInsertDocumentRImage(doc, 1, green), QLDocumentOK);
+	CHECK_INT(WMInsertDocumentRImage(doc, 2, blue), QLDocumentOK);
 	RReleaseImage(red);
 	RReleaseImage(green);
 	RReleaseImage(blue);
@@ -72,38 +72,38 @@ static WMDocument *threePages(const WMDocumentFormat *format)
 
 static void testFormats(void)
 {
-	const WMDocumentFormat *cbz = WMFindDocumentFormat("cbz"), *cbt = WMDocumentFormatForFileName("/x/Book.CBT");
+	const QLDocumentFormat *cbz = QLFindDocumentFormat("cbz"), *cbt = QLDocumentFormatForFileName("/x/Book.CBT");
 	int i;
 
-	CHECK(WMDocumentFormatCount() >= 3);
+	CHECK(QLDocumentFormatCount() >= 3);
 	CHECK(cbz != NULL);
 	CHECK(cbt != NULL);
-	CHECK_STR(WMDocumentFormatName(cbz), "CBZ");
-	CHECK_STR(WMDocumentFormatExtensions(cbz)[0], "cbz");
-	CHECK(WMDocumentFormatForMimeType("application/vnd.comicbook+zip") == cbz);
-	CHECK(WMDocumentFormatCapabilities(cbz) & WMDocumentCanWrite);
-	CHECK(WMDocumentFormatHasField(cbz, WMDocumentTitle));
-	CHECK(!WMDocumentFormatHasField(cbz, WMDocumentCreator));
-	CHECK(WMDocumentFormatForFileName("notes.unknown") == NULL);
-	CHECK(WMDocumentFormatForFileName("no-extension") == NULL);
-	for (i = 0; i < WMDocumentFormatCount(); i++)
-		CHECK(WMDocumentFormatDescription(WMDocumentFormatAt(i)) != NULL);
-	CHECK(WMDocumentFormatAt(-1) == NULL);
-	CHECK(WMDocumentFieldLabel(WMDocumentTitle) != NULL);
+	CHECK_STR(QLDocumentFormatName(cbz), "CBZ");
+	CHECK_STR(QLDocumentFormatExtensions(cbz)[0], "cbz");
+	CHECK(QLDocumentFormatForMimeType("application/vnd.comicbook+zip") == cbz);
+	CHECK(QLDocumentFormatCapabilities(cbz) & QLDocumentCanWrite);
+	CHECK(QLDocumentFormatHasField(cbz, QLDocumentTitle));
+	CHECK(!QLDocumentFormatHasField(cbz, QLDocumentCreator));
+	CHECK(QLDocumentFormatForFileName("notes.unknown") == NULL);
+	CHECK(QLDocumentFormatForFileName("no-extension") == NULL);
+	for (i = 0; i < QLDocumentFormatCount(); i++)
+		CHECK(QLDocumentFormatDescription(QLDocumentFormatAt(i)) != NULL);
+	CHECK(QLDocumentFormatAt(-1) == NULL);
+	CHECK(QLDocumentFieldLabel(QLDocumentTitle) != NULL);
 }
 
 static void testCreateAndRender(void)
 {
-	WMDocument *doc = threePages(WMFindDocumentFormat("CBZ"));
-	WMDocumentSize size;
+	QLDocument *doc = threePages(QLFindDocumentFormat("CBZ"));
+	QLDocumentSize size;
 	RImage *image;
-	WMDocumentStatus status;
+	QLDocumentStatus status;
 
-	CHECK_INT(WMDocumentPageCount(doc), 3);
-	CHECK(WMIsDocumentModified(doc));
-	CHECK(WMGetDocumentPath(doc) == NULL);
+	CHECK_INT(QLDocumentPageCount(doc), 3);
+	CHECK(QLIsDocumentModified(doc));
+	CHECK(QLGetDocumentPath(doc) == NULL);
 	/* 96 CSS pixels are an inch: 72 points */
-	CHECK_INT(WMGetDocumentPageSize(doc, 0, &size), WMDocumentOK);
+	CHECK_INT(QLGetDocumentPageSize(doc, 0, &size), QLDocumentOK);
 	CHECK(size.width == 72.0 && size.height == 36.0);
 	image = WMRenderDocumentPage(doc, 0, 2.0, &status);
 	CHECK(image && image->width == 144 && image->height == 72);
@@ -119,98 +119,98 @@ static void testCreateAndRender(void)
 
 	/* out of range */
 	CHECK(WMRenderDocumentPage(doc, 3, 1.0, &status) == NULL);
-	CHECK_INT(status, WMDocumentErrorInvalid);
+	CHECK_INT(status, QLDocumentErrorInvalid);
 	CHECK(WMRenderDocumentPage(doc, 0, 0, &status) == NULL);
-	CHECK_INT(WMRemoveDocumentPage(doc, -1), WMDocumentErrorInvalid);
-	CHECK_INT(WMInsertDocumentImage(doc, 0, "not a picture", 13), WMDocumentErrorUnsupported);
+	CHECK_INT(QLRemoveDocumentPage(doc, -1), QLDocumentErrorInvalid);
+	CHECK_INT(QLInsertDocumentImage(doc, 0, "not a picture", 13), QLDocumentErrorUnsupported);
 
 	/* pages of pictures: no text, no links */
 	{
-		WMDocumentText *text = WMGetDocumentPageText(doc, 0, &status);
-		WMDocumentLinks *links = WMGetDocumentPageLinks(doc, 0, &status);
+		SXText *text = QLGetDocumentPageText(doc, 0, &status);
+		SXLinks *links = QLGetDocumentPageLinks(doc, 0, &status);
 
-		CHECK(text != NULL && strcmp(WMDocumentTextString(text), "") == 0 && WMDocumentTextLength(text) == 0);
-		CHECK(links != NULL && WMDocumentLinkCount(links) == 0);
-		WMFreeDocumentText(text);
-		WMFreeDocumentLinks(links);
-		CHECK(WMGetDocumentPageText(doc, 3, &status) == NULL);
-		CHECK_INT(status, WMDocumentErrorInvalid);
-		CHECK(WMGetDocumentPageLinks(doc, -1, &status) == NULL);
-		CHECK_INT(status, WMDocumentErrorInvalid);
+		CHECK(text != NULL && strcmp(SXTextString(text), "") == 0 && SXTextLength(text) == 0);
+		CHECK(links != NULL && SXLinkCount(links) == 0);
+		SXFreeText(text);
+		SXFreeLinks(links);
+		CHECK(QLGetDocumentPageText(doc, 3, &status) == NULL);
+		CHECK_INT(status, QLDocumentErrorInvalid);
+		CHECK(QLGetDocumentPageLinks(doc, -1, &status) == NULL);
+		CHECK_INT(status, QLDocumentErrorInvalid);
 	}
-	WMCloseDocument(doc);
+	QLCloseDocument(doc);
 }
 
 static void testEditPages(void)
 {
-	WMDocument *doc = threePages(WMFindDocumentFormat("CBZ"));
+	QLDocument *doc = threePages(QLFindDocumentFormat("CBZ"));
 
-	CHECK_INT(WMMoveDocumentPage(doc, 0, 2), WMDocumentOK);	/* green, blue, red */
+	CHECK_INT(QLMoveDocumentPage(doc, 0, 2), QLDocumentOK);	/* green, blue, red */
 	CHECK_INT(middleRed(doc, 0), 100);
 	CHECK_INT(middleRed(doc, 2), 200);
-	CHECK_INT(WMMoveDocumentPage(doc, 2, 0), WMDocumentOK);	/* red, green, blue */
+	CHECK_INT(QLMoveDocumentPage(doc, 2, 0), QLDocumentOK);	/* red, green, blue */
 	CHECK_INT(middleRed(doc, 0), 200);
-	CHECK_INT(WMRemoveDocumentPage(doc, 1), WMDocumentOK);	/* red, blue */
-	CHECK_INT(WMDocumentPageCount(doc), 2);
+	CHECK_INT(QLRemoveDocumentPage(doc, 1), QLDocumentOK);	/* red, blue */
+	CHECK_INT(QLDocumentPageCount(doc), 2);
 	CHECK_INT(middleRed(doc, 1), 10);
-	WMCloseDocument(doc);
+	QLCloseDocument(doc);
 }
 
 static void testMetadata(void)
 {
-	WMDocument *doc = threePages(WMFindDocumentFormat("CBZ"));
+	QLDocument *doc = threePages(QLFindDocumentFormat("CBZ"));
 
-	CHECK(WMGetDocumentMetadata(doc, WMDocumentTitle) == NULL);
-	CHECK_INT(WMSetDocumentMetadata(doc, WMDocumentTitle, "Ação & <Aventura>"), WMDocumentOK);
-	CHECK_INT(WMSetDocumentMetadata(doc, WMDocumentAuthor, "Ana"), WMDocumentOK);
-	CHECK_INT(WMSetDocumentMetadata(doc, WMDocumentDate, "2026-03-07"), WMDocumentOK);
-	CHECK_INT(WMSetDocumentMetadata(doc, WMDocumentDate, "March"), WMDocumentErrorInvalid);
-	CHECK_INT(WMSetDocumentMetadata(doc, WMDocumentCreator, "x"), WMDocumentErrorNotAllowed);
-	CHECK_STR(WMGetDocumentMetadata(doc, WMDocumentTitle), "Ação & <Aventura>");
-	CHECK_STR(WMGetDocumentMetadata(doc, WMDocumentDate), "2026-03-07");
-	CHECK_INT(WMSetDocumentMetadata(doc, WMDocumentDate, "2025"), WMDocumentOK);
-	CHECK_STR(WMGetDocumentMetadata(doc, WMDocumentDate), "2025");
-	CHECK_INT(WMSetDocumentMetadata(doc, WMDocumentAuthor, NULL), WMDocumentOK);
-	CHECK(WMGetDocumentMetadata(doc, WMDocumentAuthor) == NULL);
-	WMCloseDocument(doc);
+	CHECK(QLGetDocumentMetadata(doc, QLDocumentTitle) == NULL);
+	CHECK_INT(QLSetDocumentMetadata(doc, QLDocumentTitle, "Ação & <Aventura>"), QLDocumentOK);
+	CHECK_INT(QLSetDocumentMetadata(doc, QLDocumentAuthor, "Ana"), QLDocumentOK);
+	CHECK_INT(QLSetDocumentMetadata(doc, QLDocumentDate, "2026-03-07"), QLDocumentOK);
+	CHECK_INT(QLSetDocumentMetadata(doc, QLDocumentDate, "March"), QLDocumentErrorInvalid);
+	CHECK_INT(QLSetDocumentMetadata(doc, QLDocumentCreator, "x"), QLDocumentErrorNotAllowed);
+	CHECK_STR(QLGetDocumentMetadata(doc, QLDocumentTitle), "Ação & <Aventura>");
+	CHECK_STR(QLGetDocumentMetadata(doc, QLDocumentDate), "2026-03-07");
+	CHECK_INT(QLSetDocumentMetadata(doc, QLDocumentDate, "2025"), QLDocumentOK);
+	CHECK_STR(QLGetDocumentMetadata(doc, QLDocumentDate), "2025");
+	CHECK_INT(QLSetDocumentMetadata(doc, QLDocumentAuthor, NULL), QLDocumentOK);
+	CHECK(QLGetDocumentMetadata(doc, QLDocumentAuthor) == NULL);
+	QLCloseDocument(doc);
 }
 
 static void testSaveAndReopen(void)
 {
 	char *path = pathIn("book.cbz");
-	WMDocument *doc = threePages(WMFindDocumentFormat("CBZ")), *again;
-	WMDocumentStatus status;
+	QLDocument *doc = threePages(QLFindDocumentFormat("CBZ")), *again;
+	QLDocumentStatus status;
 
-	WMSetDocumentMetadata(doc, WMDocumentTitle, "Ação & <Aventura>");
-	WMSetDocumentMetadata(doc, WMDocumentDate, "2026-03-07");
-	CHECK_INT(WMSaveDocument(doc, path, NULL), WMDocumentOK);
-	CHECK(!WMIsDocumentModified(doc));
-	CHECK_STR(WMGetDocumentPath(doc), path);
-	WMCloseDocument(doc);
+	QLSetDocumentMetadata(doc, QLDocumentTitle, "Ação & <Aventura>");
+	QLSetDocumentMetadata(doc, QLDocumentDate, "2026-03-07");
+	CHECK_INT(QLSaveDocument(doc, path, NULL), QLDocumentOK);
+	CHECK(!QLIsDocumentModified(doc));
+	CHECK_STR(QLGetDocumentPath(doc), path);
+	QLCloseDocument(doc);
 
-	again = WMOpenDocument(path, WMSextantPlatform(), &status);
-	CHECK_INT(status, WMDocumentOK);
+	again = QLOpenDocument(path, WMSextantPlatform(), &status);
+	CHECK_INT(status, QLDocumentOK);
 	CHECK(again != NULL);
 	if (again == NULL)
 		return;
-	CHECK_STR(WMDocumentFormatName(WMGetDocumentFormat(again)), "CBZ");
-	CHECK_INT(WMDocumentPageCount(again), 3);
+	CHECK_STR(QLDocumentFormatName(QLGetDocumentFormat(again)), "CBZ");
+	CHECK_INT(QLDocumentPageCount(again), 3);
 	CHECK_INT(middleRed(again, 0), 200);
 	CHECK_INT(middleRed(again, 2), 10);
-	CHECK_STR(WMGetDocumentMetadata(again, WMDocumentTitle), "Ação & <Aventura>");
-	CHECK_STR(WMGetDocumentMetadata(again, WMDocumentDate), "2026-03-07");
-	CHECK(!WMIsDocumentModified(again));
+	CHECK_STR(QLGetDocumentMetadata(again, QLDocumentTitle), "Ação & <Aventura>");
+	CHECK_STR(QLGetDocumentMetadata(again, QLDocumentDate), "2026-03-07");
+	CHECK(!QLIsDocumentModified(again));
 
 	/* edited and saved over itself, while it is open */
-	CHECK_INT(WMRemoveDocumentPage(again, 1), WMDocumentOK);
-	CHECK(WMIsDocumentModified(again));
-	CHECK_INT(WMSaveDocument(again, path, NULL), WMDocumentOK);
+	CHECK_INT(QLRemoveDocumentPage(again, 1), QLDocumentOK);
+	CHECK(QLIsDocumentModified(again));
+	CHECK_INT(QLSaveDocument(again, path, NULL), QLDocumentOK);
 	CHECK_INT(middleRed(again, 1), 10);
-	WMCloseDocument(again);
-	again = WMOpenDocument(path, WMSextantPlatform(), &status);
-	CHECK(again && WMDocumentPageCount(again) == 2);
+	QLCloseDocument(again);
+	again = QLOpenDocument(path, WMSextantPlatform(), &status);
+	CHECK(again && QLDocumentPageCount(again) == 2);
 	if (again)
-		WMCloseDocument(again);
+		QLCloseDocument(again);
 	unlink(path);
 	free(path);
 }
@@ -218,27 +218,27 @@ static void testSaveAndReopen(void)
 static void testConvert(void)
 {
 	char *cbz = pathIn("convert.cbz"), *cbt = pathIn("convert.cbt");
-	WMDocument *doc = threePages(WMFindDocumentFormat("CBZ")), *tar;
-	WMDocumentStatus status;
+	QLDocument *doc = threePages(QLFindDocumentFormat("CBZ")), *tar;
+	QLDocumentStatus status;
 
-	WMSetDocumentMetadata(doc, WMDocumentAuthor, "Bia");
-	CHECK_INT(WMSaveDocument(doc, cbt, WMDocumentFormatForFileName(cbt)), WMDocumentOK);
-	CHECK(WMIsDocumentModified(doc));	/* saved in another format: still its own changes unsaved */
-	WMCloseDocument(doc);
-	tar = WMOpenDocument(cbt, WMSextantPlatform(), &status);
+	QLSetDocumentMetadata(doc, QLDocumentAuthor, "Bia");
+	CHECK_INT(QLSaveDocument(doc, cbt, QLDocumentFormatForFileName(cbt)), QLDocumentOK);
+	CHECK(QLIsDocumentModified(doc));	/* saved in another format: still its own changes unsaved */
+	QLCloseDocument(doc);
+	tar = QLOpenDocument(cbt, WMSextantPlatform(), &status);
 	CHECK(tar != NULL);
 	if (tar) {
-		CHECK_STR(WMDocumentFormatName(WMGetDocumentFormat(tar)), "CBT");
-		CHECK_INT(WMDocumentPageCount(tar), 3);
+		CHECK_STR(QLDocumentFormatName(QLGetDocumentFormat(tar)), "CBT");
+		CHECK_INT(QLDocumentPageCount(tar), 3);
 		CHECK_INT(middleRed(tar, 1), 100);
-		CHECK_STR(WMGetDocumentMetadata(tar, WMDocumentAuthor), "Bia");
-		CHECK_INT(WMSaveDocument(tar, cbz, WMFindDocumentFormat("CBZ")), WMDocumentOK);
-		WMCloseDocument(tar);
+		CHECK_STR(QLGetDocumentMetadata(tar, QLDocumentAuthor), "Bia");
+		CHECK_INT(QLSaveDocument(tar, cbz, QLFindDocumentFormat("CBZ")), QLDocumentOK);
+		QLCloseDocument(tar);
 	}
-	doc = WMOpenDocument(cbz, WMSextantPlatform(), &status);
-	CHECK(doc && WMDocumentPageCount(doc) == 3);
+	doc = QLOpenDocument(cbz, WMSextantPlatform(), &status);
+	CHECK(doc && QLDocumentPageCount(doc) == 3);
 	if (doc)
-		WMCloseDocument(doc);
+		QLCloseDocument(doc);
 	unlink(cbz);
 	unlink(cbt);
 	free(cbz);
@@ -249,39 +249,39 @@ static void testConvert(void)
 static void testSevenZip(void)
 {
 	char *cb7 = pathIn("book.cb7"), *cbz = pathIn("back.cbz");
-	WMDocument *doc = threePages(WMFindDocumentFormat("CBZ")), *seven;
-	WMDocumentStatus status;
+	QLDocument *doc = threePages(QLFindDocumentFormat("CBZ")), *seven;
+	QLDocumentStatus status;
 
-	CHECK(WMDocumentFormatForFileName("x.cb7") == WMFindDocumentFormat("CB7"));
-	WMSetDocumentMetadata(doc, WMDocumentTitle, "Sete");
-	CHECK_INT(WMSaveDocument(doc, cb7, WMFindDocumentFormat("CB7")), WMDocumentOK);
-	WMCloseDocument(doc);
+	CHECK(QLDocumentFormatForFileName("x.cb7") == QLFindDocumentFormat("CB7"));
+	QLSetDocumentMetadata(doc, QLDocumentTitle, "Sete");
+	CHECK_INT(QLSaveDocument(doc, cb7, QLFindDocumentFormat("CB7")), QLDocumentOK);
+	QLCloseDocument(doc);
 
-	seven = WMOpenDocument(cb7, WMSextantPlatform(), &status);
-	CHECK_INT(status, WMDocumentOK);
+	seven = QLOpenDocument(cb7, WMSextantPlatform(), &status);
+	CHECK_INT(status, QLDocumentOK);
 	if (seven == NULL)
 		goto done;
-	CHECK_STR(WMDocumentFormatName(WMGetDocumentFormat(seven)), "CB7");
-	CHECK_INT(WMDocumentPageCount(seven), 3);
-	CHECK_STR(WMGetDocumentMetadata(seven, WMDocumentTitle), "Sete");
+	CHECK_STR(QLDocumentFormatName(QLGetDocumentFormat(seven)), "CB7");
+	CHECK_INT(QLDocumentPageCount(seven), 3);
+	CHECK_STR(QLGetDocumentMetadata(seven, QLDocumentTitle), "Sete");
 	CHECK_INT(middleRed(seven, 1), 100);
-	CHECK_INT(WMMoveDocumentPage(seven, 1, 0), WMDocumentOK);
-	CHECK_INT(WMSaveDocument(seven, cb7, NULL), WMDocumentOK);	/* over the file it reads from */
-	WMCloseDocument(seven);
+	CHECK_INT(QLMoveDocumentPage(seven, 1, 0), QLDocumentOK);
+	CHECK_INT(QLSaveDocument(seven, cb7, NULL), QLDocumentOK);	/* over the file it reads from */
+	QLCloseDocument(seven);
 
-	seven = WMOpenDocument(cb7, WMSextantPlatform(), &status);
-	CHECK(seven && WMDocumentPageCount(seven) == 3);
+	seven = QLOpenDocument(cb7, WMSextantPlatform(), &status);
+	CHECK(seven && QLDocumentPageCount(seven) == 3);
 	if (seven) {
 		CHECK_INT(middleRed(seven, 0), 100);
-		CHECK_INT(WMSaveDocument(seven, cbz, WMFindDocumentFormat("CBZ")), WMDocumentOK);
-		WMCloseDocument(seven);
+		CHECK_INT(QLSaveDocument(seven, cbz, QLFindDocumentFormat("CBZ")), QLDocumentOK);
+		QLCloseDocument(seven);
 	}
-	doc = WMOpenDocument(cbz, WMSextantPlatform(), &status);
-	CHECK(doc && WMDocumentPageCount(doc) == 3);
+	doc = QLOpenDocument(cbz, WMSextantPlatform(), &status);
+	CHECK(doc && QLDocumentPageCount(doc) == 3);
 	if (doc) {
 		CHECK_INT(middleRed(doc, 0), 100);
-		CHECK_STR(WMGetDocumentMetadata(doc, WMDocumentTitle), "Sete");
-		WMCloseDocument(doc);
+		CHECK_STR(QLGetDocumentMetadata(doc, QLDocumentTitle), "Sete");
+		QLCloseDocument(doc);
 	}
 done:
 	unlink(cb7);
@@ -298,14 +298,14 @@ static void testForeignBook(void)
 		"<?xml version=\"1.0\"?>\n<ComicInfo><Title>Foreign</Title><Year>1999</Year><Month>4</Month>"
 		"<Pages><Page Image=\"0\" Type=\"FrontCover\" Bookmark=\"Cover\"/>"
 		"<Page Image=\"2\" Type=\"Story\" Bookmark=\"Chapter 1\"/></Pages></ComicInfo>";
-	WMDocumentOutlineItem item;
+	QLDocumentOutlineItem item;
 	RImage *images[3];
 	unsigned char *png[3];
 	size_t size[3];
-	WMArchiveWriter *w;
-	WMArchive *a;
-	WMDocument *doc;
-	WMDocumentStatus status;
+	QLArchiveWriter *w;
+	QLArchive *a;
+	QLDocument *doc;
+	QLDocumentStatus status;
 	int i, info;
 	unsigned char *text;
 	size_t textSize;
@@ -315,44 +315,44 @@ static void testForeignBook(void)
 	images[2] = solid(10, 10, 3, 0, 0);
 	for (i = 0; i < 3; i++)
 		png[i] = RSavePNGToMemory(images[i], &size[i]);
-	w = WMCreateArchiveWriter(path, WMArchiveZip, WMSextantPlatform(), NULL);
+	w = QLCreateArchiveWriter(path, QLArchiveZip, WMSextantPlatform(), NULL);
 	/* in the archive out of order; their names say: p2, p10, p100 */
-	WMAddArchiveFile(w, "book/p100.png", png[2], size[2], WMArchiveStore, 0);
-	WMAddArchiveFile(w, "book/p2.png", png[0], size[0], WMArchiveStore, 0);
-	WMAddArchiveFile(w, "readme.txt", "hello", 5, WMArchiveCompress, 0);
-	WMAddArchiveFile(w, "book/p10.png", png[1], size[1], WMArchiveStore, 0);
-	WMAddArchiveFile(w, "ComicInfo.xml", comicInfo, sizeof(comicInfo) - 1, WMArchiveCompress, 0);
-	CHECK_INT(WMFinishArchiveWriter(w), WMArchiveOK);
+	QLAddArchiveFile(w, "book/p100.png", png[2], size[2], QLArchiveStore, 0);
+	QLAddArchiveFile(w, "book/p2.png", png[0], size[0], QLArchiveStore, 0);
+	QLAddArchiveFile(w, "readme.txt", "hello", 5, QLArchiveCompress, 0);
+	QLAddArchiveFile(w, "book/p10.png", png[1], size[1], QLArchiveStore, 0);
+	QLAddArchiveFile(w, "ComicInfo.xml", comicInfo, sizeof(comicInfo) - 1, QLArchiveCompress, 0);
+	CHECK_INT(QLFinishArchiveWriter(w), QLArchiveOK);
 
-	doc = WMOpenDocument(path, WMSextantPlatform(), &status);
+	doc = QLOpenDocument(path, WMSextantPlatform(), &status);
 	CHECK(doc != NULL);
 	if (doc == NULL)
 		return;
-	CHECK_INT(WMDocumentPageCount(doc), 3);
+	CHECK_INT(QLDocumentPageCount(doc), 3);
 	CHECK_INT(middleRed(doc, 0), 1);
 	CHECK_INT(middleRed(doc, 1), 2);
 	CHECK_INT(middleRed(doc, 2), 3);
-	CHECK_STR(WMGetDocumentMetadata(doc, WMDocumentTitle), "Foreign");
-	CHECK_STR(WMGetDocumentMetadata(doc, WMDocumentDate), "1999-04");
+	CHECK_STR(QLGetDocumentMetadata(doc, QLDocumentTitle), "Foreign");
+	CHECK_STR(QLGetDocumentMetadata(doc, QLDocumentDate), "1999-04");
 	/* the outline: the pages with a Bookmark */
-	CHECK_INT(WMDocumentOutlineCount(doc), 2);
-	CHECK(WMGetDocumentOutlineItem(doc, 1, &item) && strcmp(item.title, "Chapter 1") == 0 && item.page == 2);
+	CHECK_INT(QLDocumentOutlineCount(doc), 2);
+	CHECK(QLGetDocumentOutlineItem(doc, 1, &item) && strcmp(item.title, "Chapter 1") == 0 && item.page == 2);
 	CHECK(item.level == 0 && item.y < 0);
-	CHECK(!WMGetDocumentOutlineItem(doc, 2, &item));
+	CHECK(!QLGetDocumentOutlineItem(doc, 2, &item));
 
 	/* the last page (a Story) to the front: its <Page> follows it; readme.txt is kept */
-	WMMoveDocumentPage(doc, 2, 0);
-	CHECK(WMGetDocumentOutlineItem(doc, 0, &item) && strcmp(item.title, "Chapter 1") == 0 && item.page == 0);
-	CHECK_INT(WMSaveDocument(doc, path, NULL), WMDocumentOK);
-	WMCloseDocument(doc);
+	QLMoveDocumentPage(doc, 2, 0);
+	CHECK(QLGetDocumentOutlineItem(doc, 0, &item) && strcmp(item.title, "Chapter 1") == 0 && item.page == 0);
+	CHECK_INT(QLSaveDocument(doc, path, NULL), QLDocumentOK);
+	QLCloseDocument(doc);
 
-	a = WMOpenArchive(path, WMSextantPlatform(), NULL);
+	a = QLOpenArchive(path, WMSextantPlatform(), NULL);
 	CHECK(a != NULL);
 	if (a) {
-		CHECK(WMFindArchiveEntry(a, "readme.txt") >= 0);
-		CHECK(WMFindArchiveEntry(a, "1.png") >= 0);	/* renamed: the old names no longer sort right */
-		info = WMFindArchiveEntry(a, "ComicInfo.xml");
-		text = info >= 0 ? WMReadArchiveEntry(a, info, &textSize, NULL) : NULL;
+		CHECK(QLFindArchiveEntry(a, "readme.txt") >= 0);
+		CHECK(QLFindArchiveEntry(a, "1.png") >= 0);	/* renamed: the old names no longer sort right */
+		info = QLFindArchiveEntry(a, "ComicInfo.xml");
+		text = info >= 0 ? QLReadArchiveEntry(a, info, &textSize, NULL) : NULL;
 		CHECK(text != NULL);
 		if (text) {
 			text = realloc(text, textSize + 1);
@@ -369,7 +369,7 @@ static void testForeignBook(void)
 			CHECK(strstr((char *)text, "</Pages>\n</ComicInfo>\n") != NULL);
 			free(text);
 		}
-		WMCloseArchive(a);
+		QLCloseArchive(a);
 	}
 	for (i = 0; i < 3; i++) {
 		free(png[i]);
@@ -380,7 +380,7 @@ static void testForeignBook(void)
 }
 
 /* the red of the pixel at (x, y) of a page drawn at its own size */
-static int redAt(WMDocument *doc, int page, int x, int y)
+static int redAt(QLDocument *doc, int page, int x, int y)
 {
 	RImage *image = WMRenderDocumentPage(doc, page, 1.0, NULL);
 	int red;
@@ -395,60 +395,60 @@ static int redAt(WMDocument *doc, int page, int x, int y)
 static void testRotate(void)
 {
 	char *path = pathIn("turned.cbz");
-	WMDocumentStatus status;
-	WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), WMSextantPlatform(), &status), *again;
+	QLDocumentStatus status;
+	QLDocument *doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), WMSextantPlatform(), &status), *again;
 	RImage *halves = RCreateImage(96, 48, 0);
 	RColor red = { 250, 0, 0, 255 }, blue = { 0, 0, 250, 255 };
-	WMDocumentSize size;
+	QLDocumentSize size;
 
 	/* the left half red, the right half blue: 72 x 36 points */
 	RClearImage(halves, &blue);
 	RFillRectangle(halves, 0, 0, 48, 48, &red);
-	CHECK_INT(WMInsertDocumentRImage(doc, 0, halves), WMDocumentOK);
+	CHECK_INT(WMInsertDocumentRImage(doc, 0, halves), QLDocumentOK);
 	RReleaseImage(halves);
 
 	/* a quarter turn clockwise: on its side, the left half at the top */
-	CHECK_INT(WMRotateDocumentPage(doc, 0, 1), WMDocumentOK);
-	CHECK_INT(WMGetDocumentPageSize(doc, 0, &size), WMDocumentOK);
+	CHECK_INT(QLRotateDocumentPage(doc, 0, 1), QLDocumentOK);
+	CHECK_INT(QLGetDocumentPageSize(doc, 0, &size), QLDocumentOK);
 	CHECK(size.width == 36 && size.height == 72);
 	CHECK(redAt(doc, 0, 18, 10) == 250 && redAt(doc, 0, 18, 60) == 0);
-	CHECK_STR(WMDocumentUndoName(doc), "Turn Page");
+	CHECK_STR(QLDocumentUndoName(doc), "Turn Page");
 	/* saved turned, read back so */
-	CHECK_INT(WMSaveDocument(doc, path, NULL), WMDocumentOK);
-	again = WMOpenDocument(path, WMSextantPlatform(), &status);
+	CHECK_INT(QLSaveDocument(doc, path, NULL), QLDocumentOK);
+	again = QLOpenDocument(path, WMSextantPlatform(), &status);
 	CHECK(again != NULL);
 	if (again) {
-		CHECK_INT(WMGetDocumentPageSize(again, 0, &size), WMDocumentOK);
+		CHECK_INT(QLGetDocumentPageSize(again, 0, &size), QLDocumentOK);
 		CHECK(size.width == 36 && size.height == 72);
 		CHECK(redAt(again, 0, 18, 10) == 250 && redAt(again, 0, 18, 60) == 0);
 		/* three more quarters: as it first was */
-		CHECK_INT(WMRotateDocumentPage(again, 0, -1), WMDocumentOK);
-		CHECK_INT(WMGetDocumentPageSize(again, 0, &size), WMDocumentOK);
+		CHECK_INT(QLRotateDocumentPage(again, 0, -1), QLDocumentOK);
+		CHECK_INT(QLGetDocumentPageSize(again, 0, &size), QLDocumentOK);
 		CHECK(size.width == 72 && size.height == 36 && redAt(again, 0, 10, 18) == 250);
-		WMCloseDocument(again);
+		QLCloseDocument(again);
 	}
 	/* half a turn: the left half at the right */
-	CHECK_INT(WMRotateDocumentPage(doc, 0, 1), WMDocumentOK);
+	CHECK_INT(QLRotateDocumentPage(doc, 0, 1), QLDocumentOK);
 	CHECK(redAt(doc, 0, 10, 18) == 0 && redAt(doc, 0, 60, 18) == 250);
-	CHECK_INT(WMRotateDocumentPage(doc, 9, 1), WMDocumentErrorInvalid);
-	WMCloseDocument(doc);
+	CHECK_INT(QLRotateDocumentPage(doc, 9, 1), QLDocumentErrorInvalid);
+	QLCloseDocument(doc);
 
 	/* the whole book turned, one edit undone at once: every page on its side */
-	doc = threePages(WMFindDocumentFormat("CBZ"));
-	CHECK_INT(WMRotateDocument(doc, 1), WMDocumentOK);
+	doc = threePages(QLFindDocumentFormat("CBZ"));
+	CHECK_INT(QLRotateDocument(doc, 1), QLDocumentOK);
 	for (int i = 0; i < 3; i++) {
-		WMDocumentSize before;
+		QLDocumentSize before;
 
-		CHECK_INT(WMGetDocumentPageSize(doc, i, &size), WMDocumentOK);
-		WMUndoDocument(doc);
-		CHECK_INT(WMGetDocumentPageSize(doc, i, &before), WMDocumentOK);
+		CHECK_INT(QLGetDocumentPageSize(doc, i, &size), QLDocumentOK);
+		QLUndoDocument(doc);
+		CHECK_INT(QLGetDocumentPageSize(doc, i, &before), QLDocumentOK);
 		CHECK(size.width == before.height && size.height == before.width);
-		WMRedoDocument(doc);
+		QLRedoDocument(doc);
 	}
-	CHECK_STR(WMDocumentUndoName(doc), "Turn Pages");
-	CHECK_INT(WMUndoDocument(doc), WMDocumentOK);
-	CHECK(!WMCanUndoDocument(doc) || strcmp(WMDocumentUndoName(doc), "Insert Page") == 0);
-	WMCloseDocument(doc);
+	CHECK_STR(QLDocumentUndoName(doc), "Turn Pages");
+	CHECK_INT(QLUndoDocument(doc), QLDocumentOK);
+	CHECK(!QLCanUndoDocument(doc) || strcmp(QLDocumentUndoName(doc), "Insert Page") == 0);
+	QLCloseDocument(doc);
 	unlink(path);
 	free(path);
 }
@@ -456,69 +456,69 @@ static void testRotate(void)
 static void testUndo(void)
 {
 	char *path = pathIn("undo.cbz");
-	WMDocument *doc = threePages(WMFindDocumentFormat("CBZ"));
-	WMDocumentStatus status;
+	QLDocument *doc = threePages(QLFindDocumentFormat("CBZ"));
+	QLDocumentStatus status;
 
-	CHECK_INT(WMSaveDocument(doc, path, NULL), WMDocumentOK);
-	WMCloseDocument(doc);
-	doc = WMOpenDocument(path, WMSextantPlatform(), &status);
+	CHECK_INT(QLSaveDocument(doc, path, NULL), QLDocumentOK);
+	QLCloseDocument(doc);
+	doc = QLOpenDocument(path, WMSextantPlatform(), &status);
 	if (doc == NULL) {
 		CHECK(0);
 		return;
 	}
-	CHECK(!WMIsDocumentModified(doc) && !WMCanUndoDocument(doc) && WMDocumentUndoName(doc) == NULL);
+	CHECK(!QLIsDocumentModified(doc) && !QLCanUndoDocument(doc) && QLDocumentUndoName(doc) == NULL);
 
 	/* a page removed and brought back as it was */
-	CHECK_INT(WMRemoveDocumentPage(doc, 1), WMDocumentOK);
-	CHECK(WMIsDocumentModified(doc) && WMDocumentPageCount(doc) == 2);
-	CHECK_STR(WMDocumentUndoName(doc), "Remove Page");
-	CHECK_INT(WMUndoDocument(doc), WMDocumentOK);
-	CHECK_INT(WMDocumentPageCount(doc), 3);
+	CHECK_INT(QLRemoveDocumentPage(doc, 1), QLDocumentOK);
+	CHECK(QLIsDocumentModified(doc) && QLDocumentPageCount(doc) == 2);
+	CHECK_STR(QLDocumentUndoName(doc), "Remove Page");
+	CHECK_INT(QLUndoDocument(doc), QLDocumentOK);
+	CHECK_INT(QLDocumentPageCount(doc), 3);
 	CHECK_INT(middleRed(doc, 1), 100);
-	CHECK(!WMIsDocumentModified(doc));	/* as saved again */
-	CHECK(WMCanRedoDocument(doc) && strcmp(WMDocumentRedoName(doc), "Remove Page") == 0);
-	CHECK_INT(WMRedoDocument(doc), WMDocumentOK);
-	CHECK_INT(WMDocumentPageCount(doc), 2);
+	CHECK(!QLIsDocumentModified(doc));	/* as saved again */
+	CHECK(QLCanRedoDocument(doc) && strcmp(QLDocumentRedoName(doc), "Remove Page") == 0);
+	CHECK_INT(QLRedoDocument(doc), QLDocumentOK);
+	CHECK_INT(QLDocumentPageCount(doc), 2);
 	CHECK_INT(middleRed(doc, 1), 10);
-	CHECK_INT(WMUndoDocument(doc), WMDocumentOK);
+	CHECK_INT(QLUndoDocument(doc), QLDocumentOK);
 
 	/* moves, metadata, an insert: undone the last first */
-	CHECK_INT(WMMoveDocumentPage(doc, 0, 2), WMDocumentOK);
-	CHECK_INT(WMSetDocumentMetadata(doc, WMDocumentTitle, "Before"), WMDocumentOK);
-	CHECK_INT(WMSetDocumentMetadata(doc, WMDocumentTitle, "After"), WMDocumentOK);
+	CHECK_INT(QLMoveDocumentPage(doc, 0, 2), QLDocumentOK);
+	CHECK_INT(QLSetDocumentMetadata(doc, QLDocumentTitle, "Before"), QLDocumentOK);
+	CHECK_INT(QLSetDocumentMetadata(doc, QLDocumentTitle, "After"), QLDocumentOK);
 	{
 		RImage *dark = solid(8, 8, 33, 0, 0);
 
-		CHECK_INT(WMInsertDocumentRImage(doc, 0, dark), WMDocumentOK);
+		CHECK_INT(WMInsertDocumentRImage(doc, 0, dark), QLDocumentOK);
 		RReleaseImage(dark);
 	}
-	CHECK_INT(WMDocumentPageCount(doc), 4);
-	CHECK_INT(WMUndoDocument(doc), WMDocumentOK);
-	CHECK_INT(WMDocumentPageCount(doc), 3);
-	CHECK_INT(WMUndoDocument(doc), WMDocumentOK);
-	CHECK_STR(WMGetDocumentMetadata(doc, WMDocumentTitle), "Before");
-	CHECK_INT(WMUndoDocument(doc), WMDocumentOK);
-	CHECK(WMGetDocumentMetadata(doc, WMDocumentTitle) == NULL);
-	CHECK_INT(WMUndoDocument(doc), WMDocumentOK);
+	CHECK_INT(QLDocumentPageCount(doc), 4);
+	CHECK_INT(QLUndoDocument(doc), QLDocumentOK);
+	CHECK_INT(QLDocumentPageCount(doc), 3);
+	CHECK_INT(QLUndoDocument(doc), QLDocumentOK);
+	CHECK_STR(QLGetDocumentMetadata(doc, QLDocumentTitle), "Before");
+	CHECK_INT(QLUndoDocument(doc), QLDocumentOK);
+	CHECK(QLGetDocumentMetadata(doc, QLDocumentTitle) == NULL);
+	CHECK_INT(QLUndoDocument(doc), QLDocumentOK);
 	CHECK_INT(middleRed(doc, 0), 200);
-	CHECK(!WMIsDocumentModified(doc));
+	CHECK(!QLIsDocumentModified(doc));
 	/* redone: the insert too */
-	while (WMCanRedoDocument(doc))
-		CHECK_INT(WMRedoDocument(doc), WMDocumentOK);
-	CHECK_INT(WMDocumentPageCount(doc), 4);
+	while (QLCanRedoDocument(doc))
+		CHECK_INT(QLRedoDocument(doc), QLDocumentOK);
+	CHECK_INT(QLDocumentPageCount(doc), 4);
 	CHECK_INT(middleRed(doc, 0), 33);
-	CHECK_STR(WMGetDocumentMetadata(doc, WMDocumentTitle), "After");
+	CHECK_STR(QLGetDocumentMetadata(doc, QLDocumentTitle), "After");
 	/* a new edit after an undo: nothing to redo any more */
-	CHECK_INT(WMUndoDocument(doc), WMDocumentOK);
-	CHECK_INT(WMRemoveDocumentPage(doc, 0), WMDocumentOK);
-	CHECK(!WMCanRedoDocument(doc));
-	CHECK_INT(WMRedoDocument(doc), WMDocumentErrorInvalid);
+	CHECK_INT(QLUndoDocument(doc), QLDocumentOK);
+	CHECK_INT(QLRemoveDocumentPage(doc, 0), QLDocumentOK);
+	CHECK(!QLCanRedoDocument(doc));
+	CHECK_INT(QLRedoDocument(doc), QLDocumentErrorInvalid);
 	/* saved: unmodified; an undo past the save: modified */
-	CHECK_INT(WMSaveDocument(doc, path, NULL), WMDocumentOK);
-	CHECK(!WMIsDocumentModified(doc));
-	CHECK_INT(WMUndoDocument(doc), WMDocumentOK);
-	CHECK(WMIsDocumentModified(doc));
-	WMCloseDocument(doc);
+	CHECK_INT(QLSaveDocument(doc, path, NULL), QLDocumentOK);
+	CHECK(!QLIsDocumentModified(doc));
+	CHECK_INT(QLUndoDocument(doc), QLDocumentOK);
+	CHECK(QLIsDocumentModified(doc));
+	QLCloseDocument(doc);
 	unlink(path);
 	free(path);
 }
@@ -542,37 +542,37 @@ static void testPicturesByPlatform(void)
 	SXPlatform counted = *wings, archivesOnly = { .inflate = wings->inflate, .deflate = wings->deflate,
 						      .crc32 = wings->crc32, .data = wings->data };
 	char *path = pathIn("platform.cbz");
-	WMDocumentStatus status;
-	WMDocument *doc, *again;
+	QLDocumentStatus status;
+	QLDocument *doc, *again;
 	RImage *red = solid(40, 20, 200, 0, 0);
-	WMDocumentSize size;
+	QLDocumentSize size;
 
 	counted.turnImage = countedTurn;
-	doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), &counted, &status);
-	CHECK_INT(WMInsertDocumentRImage(doc, 0, red), WMDocumentOK);
+	doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), &counted, &status);
+	CHECK_INT(WMInsertDocumentRImage(doc, 0, red), QLDocumentOK);
 	/* a page turned is turned by the platform when it is saved */
-	CHECK_INT(WMRotateDocumentPage(doc, 0, 1), WMDocumentOK);
+	CHECK_INT(QLRotateDocumentPage(doc, 0, 1), QLDocumentOK);
 	CHECK_INT(turnsAsked, 0);
-	CHECK_INT(WMSaveDocument(doc, path, NULL), WMDocumentOK);
+	CHECK_INT(QLSaveDocument(doc, path, NULL), QLDocumentOK);
 	CHECK_INT(turnsAsked, 1);
-	WMCloseDocument(doc);
+	QLCloseDocument(doc);
 
 	/* without the platform's pictures: no archive is a book, no picture is a page, none is turned */
-	CHECK(WMOpenDocument(path, &archivesOnly, &status) == NULL);
-	CHECK_INT(status, WMDocumentErrorFormat);
-	doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), &archivesOnly, &status);
-	CHECK_INT(WMInsertDocumentRImage(doc, 0, red), WMDocumentErrorUnsupported);
-	WMCloseDocument(doc);
+	CHECK(QLOpenDocument(path, &archivesOnly, &status) == NULL);
+	CHECK_INT(status, QLDocumentErrorFormat);
+	doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), &archivesOnly, &status);
+	CHECK_INT(WMInsertDocumentRImage(doc, 0, red), QLDocumentErrorUnsupported);
+	QLCloseDocument(doc);
 	/* told and measured, not turned */
 	archivesOnly.imageFormat = wings->imageFormat;
 	archivesOnly.imageSize = wings->imageSize;
-	again = WMOpenDocument(path, &archivesOnly, &status);
+	again = QLOpenDocument(path, &archivesOnly, &status);
 	CHECK(again != NULL);
 	if (again) {
-		CHECK_INT(WMGetDocumentPageSize(again, 0, &size), WMDocumentOK);
+		CHECK_INT(QLGetDocumentPageSize(again, 0, &size), QLDocumentOK);
 		CHECK(size.width == 15 && size.height == 30);
-		CHECK_INT(WMRotateDocumentPage(again, 0, 1), WMDocumentErrorUnsupported);
-		WMCloseDocument(again);
+		CHECK_INT(QLRotateDocumentPage(again, 0, 1), QLDocumentErrorUnsupported);
+		QLCloseDocument(again);
 	}
 	RReleaseImage(red);
 	unlink(path);
@@ -583,21 +583,21 @@ static void testNotADocument(void)
 {
 	char *path = pathIn("plain.txt"), *zip = pathIn("nopictures.zip");
 	FILE *f = fopen(path, "w");
-	WMArchiveWriter *w;
-	WMDocumentStatus status;
+	QLArchiveWriter *w;
+	QLDocumentStatus status;
 
 	fputs("just text\n", f);
 	fclose(f);
-	CHECK(WMOpenDocument(path, WMSextantPlatform(), &status) == NULL);
-	CHECK_INT(status, WMDocumentErrorFormat);
-	CHECK(WMOpenDocument("/nonexistent/file.cbz", WMSextantPlatform(), &status) == NULL);
-	CHECK_INT(status, WMDocumentErrorOpen);
+	CHECK(QLOpenDocument(path, WMSextantPlatform(), &status) == NULL);
+	CHECK_INT(status, QLDocumentErrorFormat);
+	CHECK(QLOpenDocument("/nonexistent/file.cbz", WMSextantPlatform(), &status) == NULL);
+	CHECK_INT(status, QLDocumentErrorOpen);
 	/* a ZIP without pictures is no comic book */
-	w = WMCreateArchiveWriter(zip, WMArchiveZip, WMSextantPlatform(), NULL);
-	WMAddArchiveFile(w, "a.txt", "a", 1, WMArchiveStore, 0);
-	WMFinishArchiveWriter(w);
-	CHECK(WMOpenDocument(zip, WMSextantPlatform(), &status) == NULL);
-	CHECK_INT(status, WMDocumentErrorFormat);
+	w = QLCreateArchiveWriter(zip, QLArchiveZip, WMSextantPlatform(), NULL);
+	QLAddArchiveFile(w, "a.txt", "a", 1, QLArchiveStore, 0);
+	QLFinishArchiveWriter(w);
+	CHECK(QLOpenDocument(zip, WMSextantPlatform(), &status) == NULL);
+	CHECK_INT(status, QLDocumentErrorFormat);
 	unlink(path);
 	unlink(zip);
 	free(path);

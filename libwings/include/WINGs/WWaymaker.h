@@ -6,6 +6,11 @@
 #ifndef _WWAYMAKER_H_
 #define _WWAYMAKER_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <WINGs/WCapture.h>
 
 /* the answers: 1 done, 0 the user gave up (Escape), -1 no Waymaker to ask (*error) */
@@ -51,5 +56,9 @@ int wm_ask_keep_clipboard(const char *path, const char *mime, const char **error
 /* the windows of that app_id kept over the others */
 int wm_ask_keep_on_top(const char *appId, const char **error);
 void wm_ask_close(void);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

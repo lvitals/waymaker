@@ -14,6 +14,11 @@
 #ifndef _WUTIL_H_
 #define _WUTIL_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stddef.h>
 #include <stdarg.h>
 #include <sys/types.h>
@@ -488,6 +493,10 @@ const char *WMApplicationID(void);
 
 #ifdef __cplusplus
 }
+#endif
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
 #endif
 
 #endif /* _WUTIL_H_ */

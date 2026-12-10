@@ -20,6 +20,11 @@
 #ifndef _WINGS_H_
 #define _WINGS_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <WINGs/WUtil.h>
 #include <wraster.h>
 #include <stdint.h>
@@ -2332,6 +2337,10 @@ int WMInhibitLogind(const char *what, const char *who, const char *why, const ch
 
 #ifdef __cplusplus
 }
+#endif
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
 #endif
 
 #endif /* _WINGS_H_ */

@@ -25,7 +25,7 @@
 #define _XOPEN_SOURCE 700
 #include <WINGs/WINGs.h>
 #include <WINGs/WDesktop.h>
-#include <WINGs/WDocument.h>
+#include <WINGs/WEngines.h>
 
 #include <limits.h>
 #include <poll.h>
@@ -429,7 +429,7 @@ int main(int argc, char **argv)
 	if (WMRunServerAskpass(argc, argv))
 		return 0;
 	WMInitializeApplication("wmfiles", &argc, argv);
-	WMReadDocumentThumbnails();	/* the covers of the documents libwdoc reads, drawn here */
+	WMReadDocumentThumbnails();	/* the covers of the documents Quill reads, drawn here */
 	WMAddCatalogs(WMFilesCatalogs);
 	/* after them: in the language of the session */
 	for (i = 1; i < argc; i++)

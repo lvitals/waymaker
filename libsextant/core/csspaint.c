@@ -29,6 +29,8 @@
  */
 #include "csslayoutP.h"
 
+#include "domP.h"
+#include "urlP.h"
 #include "webbaseP.h"
 
 #include <math.h>
@@ -53,6 +55,37 @@ typedef struct {
 	SXMatrix toPage;
 	double cullTop, cullBottom;	/* what is wholly above or below is not painted (a page's slice) */
 } Painter;
+
+/*
+ * The links of the page (HTML, 4.6.1: an a element with an href is a
+ * hyperlink): each box or line fragment of one given to the device as the
+ * area it covers on the page, its address resolved against the
+ * document's base URL. A device that keeps no links is not asked.
+ */
+static void addLink(Painter *p, const W_DomNode *node, double x0, double y0, double x1, double y1)
+{
+	const char *href;
+	double xs[4], ys[4];
+	SXLink link;
+	char *uri;
+
+	if (p->device->ops->addLink == NULL || node == NULL || !W_DomIsHTML(node, "a") ||
+	    (href = W_DomAttributeValue(node, "href")) == NULL || (uri = W_ResolveURL(p->l->base, href)) == NULL)
+		return;
+	SXMatrixApply(p->toPage, x0, y0, &xs[0], &ys[0]);
+	SXMatrixApply(p->toPage, x1, y0, &xs[1], &ys[1]);
+	SXMatrixApply(p->toPage, x0, y1, &xs[2], &ys[2]);
+	SXMatrixApply(p->toPage, x1, y1, &xs[3], &ys[3]);
+	link.x0 = fmin(fmin(xs[0], xs[1]), fmin(xs[2], xs[3]));
+	link.x1 = fmax(fmax(xs[0], xs[1]), fmax(xs[2], xs[3]));
+	link.y0 = fmin(fmin(ys[0], ys[1]), fmin(ys[2], ys[3]));
+	link.y1 = fmax(fmax(ys[0], ys[1]), fmax(ys[2], ys[3]));
+	link.uri = uri;
+	link.page = 0;
+	link.x = link.y = -1;
+	SXAddLink(p->device, &link);
+	SX_Free(uri);
+}
 
 /* whether a band of the canvas is outside what is painted */
 static int culled(const Painter *p, double top, double bottom)
@@ -906,6 +939,8 @@ static void paintOwn(Painter *p, const W_CSSBox *box)
 		paintBackground(p, box->style, x0, y0, x1, y1, box->border, box->padding);
 	if (borders)
 		paintBorders(p, box->style, x0, y0, x1, y1, box->border, all, 0);
+	if (visible(box->style))
+		addLink(p, box->node, x0, y0, x1, y1);
 }
 
 /*
@@ -1045,6 +1080,7 @@ static void paintInline(Painter *p, const W_CSSBox *container, double ox, double
 				border[W_CSSRight] = padding[W_CSSRight] = 0;
 			paintBackground(p, b->style, x0, y0, x1, y1, border, padding);
 			paintBorders(p, b->style, x0, y0, x1, y1, border, drawn, 0);
+			addLink(p, b->node, x0, y0, x1, y1);
 		}
 		for (int r = line->firstRun; r < line->firstRun + line->runCount; r++) {
 			double dx, dy;

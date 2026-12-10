@@ -57,16 +57,16 @@ static RImage *solid(unsigned width, unsigned height, unsigned char r, unsigned 
 /* a book of count pages, each 300 x 400 pixels: red, then green, alternating; saved at path */
 static void writeBook(const char *path, int count)
 {
-	WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), WMSextantPlatform(), NULL);
+	QLDocument *doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), WMSextantPlatform(), NULL);
 	RImage *red = solid(300, 400, 0xc8, 0, 0), *green = solid(300, 400, 0, 0xc8, 0);
 	char *temporary = wstrprintf("%s.new", path);
 
 	for (int i = 0; i < count; i++)
 		WMInsertDocumentRImage(doc, i, i % 2 ? green : red);
-	CHECK_INT(WMSaveDocument(doc, temporary, NULL), WMDocumentOK);
+	CHECK_INT(QLSaveDocument(doc, temporary, NULL), QLDocumentOK);
 	/* as editors save: a new file renamed onto the old one */
 	CHECK(rename(temporary, path) == 0);
-	WMCloseDocument(doc);
+	QLCloseDocument(doc);
 	RReleaseImage(red);
 	RReleaseImage(green);
 	wfree(temporary);
@@ -82,7 +82,7 @@ static void openView(const char *path)
 	WMRealizeWidget(win);
 	WMMapSubwidgets(win);
 	WMMapWidget(win);
-	WMSetDocumentViewDocument(view, WMOpenDocument(path, WMSextantPlatform(), NULL));
+	WMSetDocumentViewDocument(view, QLOpenDocument(path, WMSextantPlatform(), NULL));
 	WMFlushScreen(tScreen);
 	memset(told, 0, sizeof(told));
 }
@@ -168,7 +168,7 @@ static void testLayout(void)
 static void testReload(void)
 {
 	char *path = pathIn("reload.cbz");
-	WMDocument *before;
+	QLDocument *before;
 
 	writeBook(path, 2);
 	openView(path);
@@ -180,28 +180,28 @@ static void testReload(void)
 	W_ReadFolderChanges();
 	CHECK(told[WMDocumentViewReloaded] == 1);
 	CHECK(WMGetDocumentViewDocument(view) != before);
-	CHECK_INT(WMDocumentPageCount(WMGetDocumentViewDocument(view)), 4);
+	CHECK_INT(QLDocumentPageCount(WMGetDocumentViewDocument(view)), 4);
 	CHECK_INT(WMGetDocumentViewPage(view), 1);
 
 	/* the program's own save: no reload */
 	memset(told, 0, sizeof(told));
-	CHECK_INT(WMRemoveDocumentPage(WMGetDocumentViewDocument(view), 3), WMDocumentOK);
-	CHECK_INT(WMSaveDocument(WMGetDocumentViewDocument(view), path, NULL), WMDocumentOK);
+	CHECK_INT(QLRemoveDocumentPage(WMGetDocumentViewDocument(view), 3), QLDocumentOK);
+	CHECK_INT(QLSaveDocument(WMGetDocumentViewDocument(view), path, NULL), QLDocumentOK);
 	WMDocumentViewDocumentChanged(view);
 	W_ReadFolderChanges();
 	CHECK_INT(told[WMDocumentViewReloaded], 0);
-	CHECK_INT(WMDocumentPageCount(WMGetDocumentViewDocument(view)), 3);
+	CHECK_INT(QLDocumentPageCount(WMGetDocumentViewDocument(view)), 3);
 
 	/* changes of its own not saved: only told */
 	before = WMGetDocumentViewDocument(view);
-	CHECK_INT(WMRemoveDocumentPage(before, 2), WMDocumentOK);
+	CHECK_INT(QLRemoveDocumentPage(before, 2), QLDocumentOK);
 	WMDocumentViewDocumentChanged(view);
 	writeBook(path, 5);
 	W_ReadFolderChanges();
 	CHECK_INT(told[WMDocumentViewReloaded], 0);
 	CHECK_INT(told[WMDocumentViewFileChanged], 1);
 	CHECK(WMGetDocumentViewDocument(view) == before);
-	CHECK_INT(WMDocumentPageCount(before), 2);
+	CHECK_INT(QLDocumentPageCount(before), 2);
 	closeView();
 	unlink(path);
 	wfree(path);
@@ -211,15 +211,15 @@ static void testReload(void)
 static void testPagesOfSizes(void)
 {
 	char *path = pathIn("sizes.cbz"), *temporary = pathIn("sizes.new.cbz");
-	WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), WMSextantPlatform(), NULL);
+	QLDocument *doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), WMSextantPlatform(), NULL);
 	RImage *cover = solid(600, 800, 0xc8, 0, 0), *page = solid(300, 400, 0, 0xc8, 0);
 	double zoom;
 
 	WMInsertDocumentRImage(doc, 0, cover);
 	WMInsertDocumentRImage(doc, 1, page);
-	CHECK_INT(WMSaveDocument(doc, temporary, NULL), WMDocumentOK);
+	CHECK_INT(QLSaveDocument(doc, temporary, NULL), QLDocumentOK);
 	CHECK(rename(temporary, path) == 0);
-	WMCloseDocument(doc);
+	QLCloseDocument(doc);
 	RReleaseImage(cover);
 	RReleaseImage(page);
 	openView(path);

@@ -29,6 +29,11 @@
 #ifndef _WPATH_H_
 #define _WPATH_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stddef.h>
 
 /* ------------------------------------------------------------------ */
@@ -242,5 +247,9 @@ typedef struct {
 
 /* the gradient's color at a point of its own space */
 W_Color W_GradientColorAt(const W_Gradient *gradient, double x, double y);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

@@ -17,6 +17,11 @@
 #ifndef _WNETPANEL_H_
 #define _WNETPANEL_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <WINGs/WINGs.h>
 
 /* the tabs, for netpanel_show */
@@ -52,5 +57,9 @@ int netpanel_has(int tab);
 void netpanel_select(int tab);
 void netpanel_active(int on);
 void netpanel_release(void);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

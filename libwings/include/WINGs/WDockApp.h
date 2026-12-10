@@ -14,6 +14,11 @@
 #ifndef _WDOCKAPP_H_
 #define _WDOCKAPP_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <WINGs/WCanvas.h>
 
 #include <WINGs/WINGs.h>
@@ -131,5 +136,9 @@ void dockwindow_set_selection(DockWindow *w, const char *text);
 /* text with a one pixel outline, as the graphs' labels */
 void dockapp_outlined_string(WMPainter *p, WMFont *font, WMColor *fill, WMColor *outline,
 			     int x, int y, const char *text);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

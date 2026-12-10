@@ -29,25 +29,24 @@ BINDIR = $(PREFIX)/bin
 DATADIR = $(PREFIX)/share
 WINGS = ../../libwings
 SEXTANT = ../../libsextant
+QUILL = ../../libquill
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
-# here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
-# and libwdoc.so, the document engine, for the thumbnails of documents, with the web
-# engine it is built on (libsextant.so)
+# here the one built in $(WINGS), and installed the one in LIBDIR (install links them so).
+# It brings the engines (libquill.so, libsextant.so): the thumbnails of documents
 LIBDIR = $(PREFIX)/lib
-WINGS_LINK = -L$(WINGS) -L$(SEXTANT) -lwdoc -lsextant -lwings -Wl,-rpath,`cd $(WINGS) && pwd` \
-	-Wl,-rpath,`cd $(SEXTANT) && pwd`
-WINGS_LINK_INSTALLED = -L$(WINGS) -L$(SEXTANT) -lwdoc -lsextant -lwings -Wl,-rpath,$(LIBDIR)
+WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
+WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 SERVICE = org.waymaker.Files.service
 
-# WDocument.h is built on Sextant's public headers (Sextant/SXPlatform.h)
-CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I$(SEXTANT)/include $(CPPFLAGS)
+# WEngines.h is built on the engines' public headers (Quill/Quill.h, Sextant/SXPlatform.h)
+CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I$(SEXTANT)/include -I$(QUILL)/include $(CPPFLAGS)
 
 OBJS = main.o catalog.o
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 
 all: wmfiles run/applications/wmfiles.desktop
 
-wmfiles: $(OBJS) $(WINGS)/libwings.so $(WINGS)/libwdoc.so
+wmfiles: $(OBJS) $(WINGS)/libwings.so
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(LIBS)
 
 catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
@@ -64,9 +63,6 @@ $(WINGS)/libwings.a: FORCE
 
 $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
-
-$(WINGS)/libwdoc.so: FORCE
-	cd $(WINGS) && $(MAKE) libwdoc.so
 
 FORCE:
 

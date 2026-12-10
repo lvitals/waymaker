@@ -17,6 +17,8 @@
 #include "wutilP.h"
 #include "xkbmap.h"
 
+#include <WINGs/WINGs.h>	/* WMKeysymForName, WMNameForKeysym, WMKeysymToUnicode: exported */
+
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>

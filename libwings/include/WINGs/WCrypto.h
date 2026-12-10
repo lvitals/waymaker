@@ -14,6 +14,11 @@
 #ifndef _WCRYPTO_H_
 #define _WCRYPTO_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -39,5 +44,9 @@ void WMMd5Update(WMMd5 *md5, const void *data, size_t size);
 void WMMd5Final(WMMd5 *md5, unsigned char digest[WMMd5Size]);
 /* the digest of size bytes of data */
 void WMMd5Digest(const void *data, size_t size, unsigned char digest[WMMd5Size]);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

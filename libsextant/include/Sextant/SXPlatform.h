@@ -24,6 +24,11 @@
 
 #include <Sextant/SXGraphics.h>
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 /* the system colors of CSS Color 4 (6.2), what the deprecated ones stand for (appendix A) after them */
 typedef enum {
 	SXSystemAccentColor, SXSystemAccentColorText, SXSystemActiveText, SXSystemButtonBorder,
@@ -134,7 +139,22 @@ typedef struct SXPlatform {
 	 */
 	unsigned char *(*turnImage)(void *data, const unsigned char *bytes, size_t size, int quarterTurns,
 				    size_t *outSize);
+	/*
+	 * A picture drawn by the engine, encoded: the platform makes a device
+	 * of width x height points at pixelsPerPoint pixels a point (white
+	 * paper below; its pageToDevice takes points to its pixels), draw
+	 * (context, device) draws on it, and the pixels are encoded in a
+	 * format the platform writes (told by imageFormat), malloc'ed,
+	 * *outSize bytes. NULL when draw returns 0 or memory runs out. A
+	 * book of pictures written from a document of another format.
+	 */
+	unsigned char *(*drawPicture)(void *data, double width, double height, double pixelsPerPoint,
+				      int (*draw)(void *context, SXDevice *device), void *context, size_t *outSize);
 	void *data;
 } SXPlatform;
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

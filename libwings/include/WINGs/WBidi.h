@@ -11,6 +11,11 @@
 #ifndef _WBIDI_H_
 #define _WBIDI_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <WINGs/WUtil.h>
 
 /* the bidirectional classes (Bidi_Class) */
@@ -48,5 +53,9 @@ void W_BidiFree(W_BidiLine *line);
 
 /* the paragraph's direction (P2, P3): 1 when its first strong letter is right to left */
 int W_BidiParagraphLevel(const char *text, int length);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

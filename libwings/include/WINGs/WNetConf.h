@@ -13,6 +13,11 @@
 #ifndef _WNETCONF_H_
 #define _WNETCONF_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stddef.h>
 
 #define NET_MAX_DEVICES 16
@@ -104,5 +109,9 @@ char *netconf_run(const char *const *args, int want_err, int *status);
 /* reads everything (radio, devices, networks without a new scan, connections) */
 void netconf_read(NetState *s);
 void netconf_read_details(NetDetails *d, const char *iface);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

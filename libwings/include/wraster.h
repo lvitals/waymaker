@@ -14,6 +14,11 @@
 #ifndef RLRASTER_H_
 #define RLRASTER_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stddef.h>
 
 #ifdef __cplusplus
@@ -247,6 +252,10 @@ int RParseColor(const char *spec, RColor *color);
 
 #ifdef __cplusplus
 }
+#endif
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
 #endif
 
 #endif

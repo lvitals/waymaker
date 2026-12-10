@@ -1,5 +1,5 @@
 /*
- * test_doctext.c -- the text and box devices (doctext.c, doclinks.c)
+ * test_doctext.c -- Sextant's text and link devices (Sextant/SXText.h) with a font of libwings
  *
  * Words are drawn through the text device as a page would draw them, one
  * glyph a character, with the test font (testfont.h): every glyph is its
@@ -10,7 +10,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "test.h"
-#include "documentP.h"
+#include "docfontP.h"
+
+#include <Sextant/SXText.h>
 #include "testfont.h"
 
 #include <WINGs/WUtil.h>
@@ -50,46 +52,44 @@ static double drawWord(SXDevice *d, const char *text, double x, double y, double
 }
 
 /* the page of the tests: two lines of a paragraph, then another paragraph */
-static WMDocumentText *samplePage(void)
+static SXText *samplePage(void)
 {
-	SXDevice *d = W_NewTextDevice();
+	SXDevice *d = SXNewTextDevice();
 	double x;
-	WMDocumentStatus status;
 
 	x = drawWord(d, "Hello", LEFT, TOP, 0);
 	drawWord(d, "world", x + WORD_GAP, TOP, 0);
 	drawWord(d, "again", LEFT, TOP + LEADING, 0);
 	drawWord(d, "Far", LEFT, TOP + 10 * LEADING, 0);
-	return W_FinishTextDevice(d, &status);
+	return SXFinishTextDevice(d);
 }
 
 static void testReadingOrder(void)
 {
-	WMDocumentText *t = samplePage();
-	WMDocumentRect box;
+	SXText *t = samplePage();
+	SXBox box;
 
 	CHECK(t != NULL);
 	if (t == NULL)
 		return;
-	CHECK_STR(WMDocumentTextString(t), "Hello world\nagain\n\nFar\n");
-	CHECK_INT(WMDocumentTextLength(t), 23);
+	CHECK_STR(SXTextString(t), "Hello world\nagain\n\nFar\n");
+	CHECK_INT(SXTextLength(t), 23);
 	/* the H: its advance wide, from the descent to the ascent (0.8 and 0.2 em: the font gives none) */
-	box = WMDocumentTextCharBox(t, 0);
+	box = SXTextCharBox(t, 0);
 	CHECK(box.x0 == LEFT && box.x1 == LEFT + ADVANCE);
 	CHECK(fabs(box.y0 - (TOP - 0.8 * SIZE)) < 1e-9 && fabs(box.y1 - (TOP + 0.2 * SIZE)) < 1e-9);
 	/* the space put in covers the gap */
-	box = WMDocumentTextCharBox(t, 5);
+	box = SXTextCharBox(t, 5);
 	CHECK(fabs(box.x0 - (LEFT + 5 * ADVANCE)) < 1e-9 && fabs(box.x1 - (LEFT + 5 * ADVANCE + WORD_GAP)) < 1e-9);
-	CHECK_INT((int)WMDocumentTextCharOffset(t, 6), 6);
-	WMFreeDocumentText(t);
+	CHECK_INT((int)SXTextCharOffset(t, 6), 6);
+	SXFreeText(t);
 }
 
 static void testSpacing(void)
 {
-	SXDevice *d = W_NewTextDevice();
-	WMDocumentText *t;
+	SXDevice *d = SXNewTextDevice();
+	SXText *t;
 	double x;
-	WMDocumentStatus status;
 
 	/* kerned letters stay one word; a space glyph of its own is not doubled */
 	x = drawWord(d, "kern", LEFT, TOP, KERN_GAP);
@@ -99,71 +99,71 @@ static void testSpacing(void)
 	drawWord(d, "column", x + 20 * SIZE, TOP, 0);
 	/* a superscript, a little above the baseline, stays on the line */
 	drawWord(d, "2", x + 20 * SIZE + 6 * ADVANCE, TOP - 0.3 * SIZE, 0);
-	t = W_FinishTextDevice(d, &status);
-	CHECK_STR(t ? WMDocumentTextString(t) : "", "kern ed\n\ncolumn2\n");
-	WMFreeDocumentText(t);
+	t = SXFinishTextDevice(d);
+	CHECK_STR(t ? SXTextString(t) : "", "kern ed\n\ncolumn2\n");
+	SXFreeText(t);
 
 	/* a glyph that stands for two characters (a ligature): its box split between them */
-	d = W_NewTextDevice();
+	d = SXNewTextDevice();
 	SXFillGlyph(d, W_DocFontHandle(font), TEST_FONT_A, (SXMatrix){ SIZE, 0, 0, -SIZE, LEFT, TOP }, NULL, "fi");
-	t = W_FinishTextDevice(d, &status);
-	CHECK_STR(t ? WMDocumentTextString(t) : "", "fi\n");
+	t = SXFinishTextDevice(d);
+	CHECK_STR(t ? SXTextString(t) : "", "fi\n");
 	if (t) {
-		CHECK(fabs(WMDocumentTextCharBox(t, 0).x1 - (LEFT + ADVANCE / 2)) < 1e-9);
-		CHECK(fabs(WMDocumentTextCharBox(t, 1).x0 - (LEFT + ADVANCE / 2)) < 1e-9);
+		CHECK(fabs(SXTextCharBox(t, 0).x1 - (LEFT + ADVANCE / 2)) < 1e-9);
+		CHECK(fabs(SXTextCharBox(t, 1).x0 - (LEFT + ADVANCE / 2)) < 1e-9);
 	}
-	WMFreeDocumentText(t);
+	SXFreeText(t);
 
 	/* text turned a quarter: reading down the page, still one line */
-	d = W_NewTextDevice();
+	d = SXNewTextDevice();
 	for (int i = 0; i < 4; i++)
 		SXFillGlyph(d, W_DocFontHandle(font), TEST_FONT_A, (SXMatrix){ 0, SIZE, SIZE, 0, LEFT, TOP + i * ADVANCE }, NULL,
 			       (const char[]){ "down"[i], 0 });
-	t = W_FinishTextDevice(d, &status);
-	CHECK_STR(t ? WMDocumentTextString(t) : "", "down\n");
-	WMFreeDocumentText(t);
+	t = SXFinishTextDevice(d);
+	CHECK_STR(t ? SXTextString(t) : "", "down\n");
+	SXFreeText(t);
 
 	/* nothing drawn: no text */
-	d = W_NewTextDevice();
-	t = W_FinishTextDevice(d, &status);
-	CHECK(t != NULL && status == WMDocumentOK);
-	CHECK_STR(t ? WMDocumentTextString(t) : "?", "");
-	WMFreeDocumentText(t);
+	d = SXNewTextDevice();
+	t = SXFinishTextDevice(d);
+	CHECK(t != NULL);
+	CHECK_STR(t ? SXTextString(t) : "?", "");
+	SXFreeText(t);
 }
 
 static void testSearch(void)
 {
-	WMDocumentText *t = samplePage();
+	SXText *t = samplePage();
 	int length;
 
 	if (t == NULL) {
 		CHECK(0);
 		return;
 	}
-	CHECK_INT(WMFindDocumentText(t, "world", 0, 0, &length), 6);
+	CHECK_INT(SXFindText(t, "world", 0, 0, &length), 6);
 	CHECK_INT(length, 5);
-	CHECK_INT(WMFindDocumentText(t, "WORLD", 0, 0, &length), -1);
-	CHECK_INT(WMFindDocumentText(t, "WORLD", 0, WMDocumentFindIgnoreCase, &length), 6);
+	CHECK_INT(SXFindText(t, "WORLD", 0, 0, &length), -1);
+	CHECK_INT(SXFindText(t, "WORLD", 0, SXFindIgnoreCase, &length), 6);
 	/* a phrase broken across lines */
-	CHECK_INT(WMFindDocumentText(t, "world again", 0, 0, &length), 6);
+	CHECK_INT(SXFindText(t, "world again", 0, 0, &length), 6);
 	CHECK_INT(length, 11);
 	/* whole words */
-	CHECK_INT(WMFindDocumentText(t, "worl", 0, 0, &length), 6);
-	CHECK_INT(WMFindDocumentText(t, "worl", 0, WMDocumentFindWholeWords, &length), -1);
+	CHECK_INT(SXFindText(t, "worl", 0, 0, &length), 6);
+	CHECK_INT(SXFindText(t, "worl", 0, SXFindWholeWords, &length), -1);
 	/* from a place, forwards and backwards */
-	CHECK_INT(WMFindDocumentText(t, "a", 0, 0, &length), 12);
-	CHECK_INT(WMFindDocumentText(t, "a", 13, 0, &length), 14);
-	CHECK_INT(WMFindDocumentText(t, "a", 14, WMDocumentFindBackwards, &length), 12);
-	CHECK_INT(WMFindDocumentText(t, "a", WMDocumentTextLength(t), WMDocumentFindBackwards, &length), 20);
-	CHECK_INT(WMFindDocumentText(t, "", 0, 0, &length), -1);
-	CHECK_INT(WMFindDocumentText(t, "missing", 0, 0, &length), -1);
-	WMFreeDocumentText(t);
+	CHECK_INT(SXFindText(t, "a", 0, 0, &length), 12);
+	CHECK_INT(SXFindText(t, "a", 13, 0, &length), 14);
+	CHECK_INT(SXFindText(t, "a", 14, SXFindBackwards, &length), 12);
+	CHECK_INT(SXFindText(t, "a", SXTextLength(t), SXFindBackwards, &length), 20);
+	CHECK_INT(SXFindText(t, "", 0, 0, &length), -1);
+	CHECK_INT(SXFindText(t, "missing", 0, 0, &length), -1);
+	SXFreeText(t);
 }
 
 static void testSelection(void)
 {
-	WMDocumentText *t = samplePage();
-	WMDocumentRect boxes[4];
+	SXText *t = samplePage();
+	SXBox boxes[4];
 	int first, count;
 	char *copy;
 
@@ -172,30 +172,29 @@ static void testSelection(void)
 		return;
 	}
 	/* in the e of Hello, the g of again */
-	CHECK_INT(WMDocumentTextCharAt(t, LEFT + 1.5 * ADVANCE, TOP - 2), 1);
-	CHECK_INT(WMDocumentTextCharAt(t, LEFT + 1.5 * ADVANCE, TOP + LEADING - 2), 13);
+	CHECK_INT(SXTextCharAt(t, LEFT + 1.5 * ADVANCE, TOP - 2), 1);
+	CHECK_INT(SXTextCharAt(t, LEFT + 1.5 * ADVANCE, TOP + LEADING - 2), 13);
 	/* past the end of a line: its last character */
-	CHECK_INT(WMDocumentTextCharAt(t, LEFT + 40 * ADVANCE, TOP + LEADING - 2), 16);
-	WMDocumentTextSelect(t, LEFT + 1.5 * ADVANCE, TOP + LEADING - 2, LEFT + 1.5 * ADVANCE, TOP - 2, &first, &count);
+	CHECK_INT(SXTextCharAt(t, LEFT + 40 * ADVANCE, TOP + LEADING - 2), 16);
+	SXTextSelect(t, LEFT + 1.5 * ADVANCE, TOP + LEADING - 2, LEFT + 1.5 * ADVANCE, TOP - 2, &first, &count);
 	CHECK_INT(first, 1);
 	CHECK_INT(count, 13);
-	copy = WMCopyDocumentText(t, first, count);
+	copy = SXCopyText(t, first, count);
 	CHECK_STR(copy, "ello world\nag");
 	wfree(copy);
 	/* the selection's rectangles: one a line */
-	CHECK_INT(WMDocumentTextRangeBoxes(t, first, count, boxes, 4), 2);
+	CHECK_INT(SXTextRangeBoxes(t, first, count, boxes, 4), 2);
 	CHECK(boxes[0].x0 == LEFT + ADVANCE && fabs(boxes[0].x1 - (LEFT + 10 * ADVANCE + WORD_GAP)) < 1e-9);
 	CHECK(boxes[1].x0 == LEFT && boxes[1].x1 == LEFT + 2 * ADVANCE);
-	CHECK_INT(WMDocumentTextRangeBoxes(t, first, count, boxes, 1), 2);	/* how many there are, though only one fits */
-	CHECK(WMCopyDocumentText(t, 20, 10) == NULL);
-	WMFreeDocumentText(t);
+	CHECK_INT(SXTextRangeBoxes(t, first, count, boxes, 1), 2);	/* how many there are, though only one fits */
+	CHECK(SXCopyText(t, 20, 10) == NULL);
+	SXFreeText(t);
 }
 
 static void testLinks(void)
 {
-	SXDevice *d = W_NewBoxDevice();
-	WMDocumentLinks *links;
-	WMDocumentStatus status;
+	SXDevice *d = SXNewLinkDevice();
+	SXLinks *links;
 	char uri[] = "https://example.org/";
 	SXLink web = { 10, 10, 110, 30, uri, 0, 0, 0 };
 	SXLink page = { 50, 20, 150, 40, NULL, 3, -1, -1 };
@@ -203,17 +202,17 @@ static void testLinks(void)
 	SXAddLink(d, &web);
 	SXAddLink(d, &page);
 	uri[0] = 'X';		/* the device keeps its own copy */
-	links = W_FinishBoxDevice(d, &status);
-	CHECK(links != NULL && status == WMDocumentOK);
+	links = SXFinishLinkDevice(d);
+	CHECK(links != NULL);
 	if (links == NULL)
 		return;
-	CHECK_INT(WMDocumentLinkCount(links), 2);
-	CHECK_STR(WMDocumentLinkAt(links, 0)->uri, "https://example.org/");
-	CHECK(WMDocumentLinkAtPoint(links, 20, 15) == WMDocumentLinkAt(links, 0));
-	CHECK(WMDocumentLinkAtPoint(links, 60, 25) == WMDocumentLinkAt(links, 1));	/* the last drawn on top */
-	CHECK(WMDocumentLinkAtPoint(links, 200, 200) == NULL);
-	CHECK(WMDocumentLinkAt(links, 2) == NULL);
-	WMFreeDocumentLinks(links);
+	CHECK_INT(SXLinkCount(links), 2);
+	CHECK_STR(SXLinkAt(links, 0)->uri, "https://example.org/");
+	CHECK(SXLinkAtPoint(links, 20, 15) == SXLinkAt(links, 0));
+	CHECK(SXLinkAtPoint(links, 60, 25) == SXLinkAt(links, 1));	/* the last drawn on top */
+	CHECK(SXLinkAtPoint(links, 200, 200) == NULL);
+	CHECK(SXLinkAt(links, 2) == NULL);
+	SXFreeLinks(links);
 }
 
 int main(void)

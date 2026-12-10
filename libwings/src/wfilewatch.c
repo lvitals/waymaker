@@ -12,6 +12,8 @@
  */
 #include "WINGsP.h"
 
+#include <WINGs/WDesktop.h>	/* WMWatchFolder, WMUnwatchFolder: exported */
+
 #ifdef __linux__
 #include <fcntl.h>
 #include <sys/inotify.h>

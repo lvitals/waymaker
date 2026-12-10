@@ -13,6 +13,11 @@
 #ifndef _WCANVAS_H_
 #define _WCANVAS_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stdint.h>
 
 typedef struct CanvasEdge {
@@ -94,5 +99,9 @@ void canvas_bezel(Canvas *cv, double x, double y, double width, double height,
 
 /* straight RGBA bytes (RImage's layout), width x height x 4 */
 void canvas_to_rgba(const Canvas *cv, unsigned char *rgba);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

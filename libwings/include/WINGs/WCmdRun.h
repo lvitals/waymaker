@@ -12,6 +12,11 @@
 #ifndef _WCMDRUN_H_
 #define _WCMDRUN_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 /*
  * Runs program with args (NULL ended, without argv[0]); its output (stdout,
  * and stderr with want_err) in a new string, NULL when it could not run.
@@ -26,5 +31,9 @@ int cmd_have(const char *program);
 void cmd_launch(const char *program, const char *arg);
 /* the text without terminal escapes (bluetoothctl colors its events), in place */
 void cmd_strip_escapes(char *text);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

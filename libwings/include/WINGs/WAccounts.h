@@ -17,6 +17,11 @@
 #ifndef _WACCOUNTS_H_
 #define _WACCOUNTS_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <WINGs/WINGs.h>
 
 #ifdef __cplusplus
@@ -136,6 +141,10 @@ void W_SetAccountsServiceRoot(const char *dir, const char *loginDefs);
 
 #ifdef __cplusplus
 }
+#endif
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
 #endif
 
 #endif

@@ -14,6 +14,11 @@
 #ifndef _WSYSTEMFONTS_H_
 #define _WSYSTEMFONTS_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <WINGs/WFontFile.h>
 #include <WINGs/WUtil.h>
 
@@ -39,5 +44,9 @@ const char *W_SystemFamilyForGeneric(Bool mono);
 WMArray *W_SystemFontFamilies(void);
 /* family has a face of exactly that style */
 Bool W_SystemFamilyHasStyle(const char *family, int style);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

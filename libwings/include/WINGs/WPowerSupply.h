@@ -19,6 +19,11 @@
 #ifndef _WPOWERSUPPLY_H_
 #define _WPOWERSUPPLY_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stdint.h>
 #include <stddef.h>
 
@@ -77,5 +82,9 @@ void power_supply_read(PowerSupply *ps);
 AdapterStatus power_supply_status(const PowerSupply *ps);
 
 BatteryStatus battery_status_parse(const char *s);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

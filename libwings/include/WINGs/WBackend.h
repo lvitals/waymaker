@@ -17,6 +17,11 @@
 #ifndef _WBACKEND_H_
 #define _WBACKEND_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stdint.h>
 #include <WINGs/WINGs.h>
 
@@ -312,6 +317,10 @@ RImage *WMHeadlessSnapshotSurface(WMSurface *surface);
 
 #ifdef __cplusplus
 }
+#endif
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
 #endif
 
 #endif

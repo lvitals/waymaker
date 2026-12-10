@@ -22,6 +22,11 @@
 #ifndef _WVIRTUALKEYBOARD_H_
 #define _WVIRTUALKEYBOARD_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -142,6 +147,10 @@ void WMKeyboardViewSend(WMKeyboardView *kv, const WMVKOutput *out);
 
 #ifdef __cplusplus
 }
+#endif
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
 #endif
 
 #endif

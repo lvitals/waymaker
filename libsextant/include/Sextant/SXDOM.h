@@ -21,6 +21,11 @@
 
 #include <stddef.h>
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 typedef struct SXNode SXNode;
 
 typedef enum {
@@ -171,5 +176,9 @@ void SXAppendData(SXNode *text, const char *data, size_t length);
  * bytes in *length (may be NULL).
  */
 char *SXSerializeXML(const SXNode *node, size_t *length);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

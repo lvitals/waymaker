@@ -1,7 +1,7 @@
 /*
  * WDocumentView.h -- WMDocumentView: the pages of a document, scrolled as one
  *
- * A widget that shows any document the engine reads (WDocument.h): its
+ * A widget that shows any document the engine reads (Quill/Quill.h): its
  * pages one under the other, at a zoom or fitted to the width or to a
  * whole page, drawn as
  * they come into sight and kept drawn for a while. Text is selected by
@@ -24,8 +24,13 @@
 #ifndef _WDOCUMENTVIEW_H_
 #define _WDOCUMENTVIEW_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <WINGs/WINGs.h>
-#include <WINGs/WDocument.h>
+#include <Quill/Quill.h>
 
 typedef struct W_DocumentView WMDocumentView;
 
@@ -48,8 +53,8 @@ typedef void WMDocumentViewLinkAction(WMDocumentView *view, const char *uri, voi
 WMDocumentView *WMCreateDocumentView(WMWidget *parent);
 
 /* the document shown, NULL for none: the view owns it from now on and closes it when it lets it go */
-void WMSetDocumentViewDocument(WMDocumentView *view, WMDocument *doc);
-WMDocument *WMGetDocumentViewDocument(WMDocumentView *view);
+void WMSetDocumentViewDocument(WMDocumentView *view, QLDocument *doc);
+QLDocument *WMGetDocumentViewDocument(WMDocumentView *view);
 /* the document was edited or saved by the program: its pages read again, the page shown kept */
 void WMDocumentViewDocumentChanged(WMDocumentView *view);
 
@@ -86,8 +91,8 @@ void WMSetDocumentViewFit(WMDocumentView *view, WMDocumentViewFit fit);
 /*
  * The next match of needle after the one shown (or from the page in
  * sight), across the pages and round to the first: highlighted and
- * brought into sight. options: WMDocumentFindIgnoreCase,
- * WMDocumentFindBackwards, WMDocumentFindWholeWords. False when there is
+ * brought into sight. options: SXFindIgnoreCase,
+ * SXFindBackwards, SXFindWholeWords. False when there is
  * none.
  */
 Bool WMFindInDocumentView(WMDocumentView *view, const char *needle, unsigned options);
@@ -99,5 +104,9 @@ void WMClearDocumentViewSelection(WMDocumentView *view);
 
 /* the page under a point of the view (its own coordinates) and the point of that page, in points; False: none */
 Bool WMDocumentViewPagePoint(WMDocumentView *view, int x, int y, int *page, double *px, double *py);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

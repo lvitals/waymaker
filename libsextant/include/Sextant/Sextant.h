@@ -3,7 +3,8 @@
  *
  * HTML and XML read into a tree (SXDOM.h), styled by CSS (SXStyle.h),
  * laid out, cut into pages and painted (SXLayout.h) through a graphics
- * context (SXGraphics.h), on what the embedder's platform gives
+ * context (SXGraphics.h), its text and links kept by the devices of
+ * SXText.h, on what the embedder's platform gives
  * (SXPlatform.h). The engine needs only the C library: whoever embeds
  * it gives fonts, files, pictures and colors through the platform, and
  * draws what the devices are told.
@@ -18,7 +19,13 @@
 #include <Sextant/SXLayout.h>
 #include <Sextant/SXPlatform.h>
 #include <Sextant/SXStyle.h>
+#include <Sextant/SXText.h>
 #include <Sextant/SXUnicode.h>
+
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
 
 /* the version of the headers a program was built with */
 #define SX_VERSION_MAJOR 0
@@ -26,5 +33,9 @@
 
 /* the version of the library a program runs with: major * 1000 + minor */
 int SXVersion(void);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

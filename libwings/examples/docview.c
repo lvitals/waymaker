@@ -1,13 +1,13 @@
 /*
  * docview.c -- a viewer and editor of documents written with libwings
  *
- * Opens any document the engine reads (WDocument.h) and shows it in a
+ * Opens any document the engine reads (Quill/Quill.h) and shows it in a
  * WMDocumentView (WDocumentView.h): its pages one under the other,
  * scrolled as one, text to select and find, links to follow, and the
  * file opened again when it changes on disk. Nothing here knows a
  * format: a format the library gains is read, edited and written by this
  * program without a change. What a format cannot do
- * (WMDocumentFormatCapabilities) is greyed out. The column at the left
+ * (QLDocumentFormatCapabilities) is greyed out. The column at the left
  * is the document's outline, or its pages when it has none.
  *
  *   PageUp PageDown Space     a screen up or down        Home End       first or last page
@@ -27,7 +27,7 @@
  */
 #include <WINGs/WINGs.h>
 #include <WINGs/WBackend.h>
-#include <WINGs/WDocument.h>
+#include <Quill/Quill.h>
 #include <WINGs/WEngines.h>
 #include <WINGs/WDocumentView.h>
 
@@ -60,7 +60,7 @@ static struct {
 	WMButton *undoButton, *redoButton, *turnLeftButton, *turnRightButton;
 	char *notice;		/* said in the status line until the next change: a search without a match */
 
-	const WMDocumentFormat *newFormats[64];	/* the formats that can write, as the pop-up lists them */
+	const QLDocumentFormat *newFormats[64];	/* the formats that can write, as the pop-up lists them */
 	int newFormatCount;
 	WMEventHook *nextHook;
 } app;
@@ -68,14 +68,14 @@ static struct {
 static void showStatus(void);
 
 /* the document shown (the view owns it) */
-static WMDocument *document(void)
+static QLDocument *document(void)
 {
 	return app.view ? WMGetDocumentViewDocument(app.view) : NULL;
 }
 
 static int pageCount(void)
 {
-	return document() ? WMDocumentPageCount(document()) : 0;
+	return document() ? QLDocumentPageCount(document()) : 0;
 }
 
 static int currentPage(void)
@@ -87,9 +87,9 @@ static int currentPage(void)
 /* Messages                                                           */
 /* ------------------------------------------------------------------ */
 
-static void tellError(const char *what, WMDocumentStatus status)
+static void tellError(const char *what, QLDocumentStatus status)
 {
-	char *message = wstrprintf("%s\n\n%s.", what, _(WMDocumentStatusString(status)));
+	char *message = wstrprintf("%s\n\n%s.", what, _(QLDocumentStatusString(status)));
 
 	if (app.window)
 		WMRunAlertPanel(app.screen, app.window, APP_NAME, message, "OK", NULL, NULL);
@@ -119,12 +119,12 @@ static char *baseName(const char *path)
 /* the row of the side list for the page in sight: the page's own, or the last entry of the outline before it */
 static int sideRowOfPage(int page)
 {
-	WMDocumentOutlineItem item;
+	QLDocumentOutlineItem item;
 	int row = -1;
 
 	if (!app.sideIsOutline)
 		return page;
-	for (int i = 0; WMGetDocumentOutlineItem(document(), i, &item); i++)
+	for (int i = 0; QLGetDocumentOutlineItem(document(), i, &item); i++)
 		if (item.page <= page)
 			row = i;
 	return row;
@@ -132,9 +132,9 @@ static int sideRowOfPage(int page)
 
 static void showStatus(void)
 {
-	WMDocument *doc = document();
-	char *text, *title, *name = doc && WMGetDocumentPath(doc) ? baseName(WMGetDocumentPath(doc)) : wstrdup("Untitled");
-	const char *modified = doc && WMIsDocumentModified(doc) ? " (modified)" : "";
+	QLDocument *doc = document();
+	char *text, *title, *name = doc && QLGetDocumentPath(doc) ? baseName(QLGetDocumentPath(doc)) : wstrdup("Untitled");
+	const char *modified = doc && QLIsDocumentModified(doc) ? " (modified)" : "";
 	int row;
 
 	if (doc == NULL) {
@@ -144,7 +144,7 @@ static void showStatus(void)
 		WMDocumentViewFit fit = WMGetDocumentViewFit(app.view);
 
 		text = wstrprintf("%s%s    %s    page %d of %d    %d%%%s%s%s", name, modified,
-				  _(WMDocumentFormatDescription(WMGetDocumentFormat(doc))),
+				  _(QLDocumentFormatDescription(QLGetDocumentFormat(doc))),
 				  pageCount() ? currentPage() + 1 : 0, pageCount(),
 				  (int)(WMGetDocumentViewZoom(app.view) * 100 + 0.5),
 				  fit == WMDocumentViewFitWidth ? " (width)" : fit == WMDocumentViewFitPage ? " (page)" : "",
@@ -176,32 +176,32 @@ static void historyButton(WMButton *button, const char *verb, const char *what)
 /* the buttons of what the document's format can do, and of what its history holds */
 static void enableActions(void)
 {
-	WMDocument *doc = document();
-	unsigned can = doc ? WMDocumentFormatCapabilities(WMGetDocumentFormat(doc)) : 0;
+	QLDocument *doc = document();
+	unsigned can = doc ? QLDocumentFormatCapabilities(QLGetDocumentFormat(doc)) : 0;
 
-	historyButton(app.undoButton, "Undo", doc ? _(WMDocumentUndoName(doc)) : NULL);
-	historyButton(app.redoButton, "Redo", doc ? _(WMDocumentRedoName(doc)) : NULL);
-	WMSetButtonEnabled(app.turnLeftButton, (can & WMDocumentCanEditPages) && pageCount() > 0);
-	WMSetButtonEnabled(app.turnRightButton, (can & WMDocumentCanEditPages) && pageCount() > 0);
-	WMSetButtonEnabled(app.saveButton, (can & WMDocumentCanWrite) != 0);
+	historyButton(app.undoButton, "Undo", doc ? _(QLDocumentUndoName(doc)) : NULL);
+	historyButton(app.redoButton, "Redo", doc ? _(QLDocumentRedoName(doc)) : NULL);
+	WMSetButtonEnabled(app.turnLeftButton, (can & QLDocumentCanEditPages) && pageCount() > 0);
+	WMSetButtonEnabled(app.turnRightButton, (can & QLDocumentCanEditPages) && pageCount() > 0);
+	WMSetButtonEnabled(app.saveButton, (can & QLDocumentCanWrite) != 0);
 	WMSetButtonEnabled(app.saveAsButton, doc != NULL);
-	WMSetButtonEnabled(app.insertButton, (can & WMDocumentCanEditPages) != 0);
-	WMSetButtonEnabled(app.removeButton, (can & WMDocumentCanEditPages) && pageCount() > 0);
-	WMSetButtonEnabled(app.upButton, (can & WMDocumentCanEditPages) && pageCount() > 1);
-	WMSetButtonEnabled(app.downButton, (can & WMDocumentCanEditPages) && pageCount() > 1);
+	WMSetButtonEnabled(app.insertButton, (can & QLDocumentCanEditPages) != 0);
+	WMSetButtonEnabled(app.removeButton, (can & QLDocumentCanEditPages) && pageCount() > 0);
+	WMSetButtonEnabled(app.upButton, (can & QLDocumentCanEditPages) && pageCount() > 1);
+	WMSetButtonEnabled(app.downButton, (can & QLDocumentCanEditPages) && pageCount() > 1);
 	WMSetButtonEnabled(app.propertiesButton, doc != NULL);
 }
 
 /* the side list: the outline's entries, indented by level, or the page numbers */
 static void fillSideList(void)
 {
-	WMDocument *doc = document();
-	WMDocumentOutlineItem item;
+	QLDocument *doc = document();
+	QLDocumentOutlineItem item;
 
 	WMClearList(app.sideList);
-	app.sideIsOutline = doc && WMDocumentOutlineCount(doc) > 0;
+	app.sideIsOutline = doc && QLDocumentOutlineCount(doc) > 0;
 	if (app.sideIsOutline) {
-		for (int i = 0; WMGetDocumentOutlineItem(doc, i, &item); i++) {
+		for (int i = 0; QLGetDocumentOutlineItem(doc, i, &item); i++) {
 			char *row = wstrdup("");
 
 			for (int level = 0; level < item.level; level++)
@@ -243,7 +243,7 @@ static void documentChanged(int showAt)
 /* the document's changes saved or let go, as the person answers; False: cancelled */
 static Bool saveSaveChanges(void);
 
-static void setDocument(WMDocument *doc)
+static void setDocument(QLDocument *doc)
 {
 	WMSetDocumentViewDocument(app.view, doc);
 	setNotice(NULL);
@@ -252,12 +252,12 @@ static void setDocument(WMDocument *doc)
 
 static void openFile(const char *path)
 {
-	WMDocumentStatus status;
-	WMDocument *doc;
+	QLDocumentStatus status;
+	QLDocument *doc;
 
 	if (!saveSaveChanges())
 		return;
-	doc = WMOpenDocument(path, WMSextantPlatform(), &status);
+	doc = QLOpenDocument(path, WMSextantPlatform(), &status);
 	if (doc == NULL) {
 		char *what = wstrprintf("%s cannot be opened.", path);
 
@@ -271,7 +271,7 @@ static void openFile(const char *path)
 static char *chooseFile(Bool saving, const char *title)
 {
 	WMFilePanel *panel = saving ? (WMFilePanel *)WMGetSavePanel(app.screen) : (WMFilePanel *)WMGetOpenPanel(app.screen);
-	const char *path = document() ? WMGetDocumentPath(document()) : NULL;
+	const char *path = document() ? QLGetDocumentPath(document()) : NULL;
 	char *folder = NULL, *slash, *name = NULL;
 
 	if (path) {
@@ -298,8 +298,8 @@ static char *writableExtensions(void)
 
 	for (int i = 0; i < app.newFormatCount; i++) {
 		joined = wstrprintf("%s%s.%s (%s)", list, i ? ", " : "",
-				    WMDocumentFormatExtensions(app.newFormats[i])[0],
-				    _(WMDocumentFormatDescription(app.newFormats[i])));
+				    QLDocumentFormatExtensions(app.newFormats[i])[0],
+				    _(QLDocumentFormatDescription(app.newFormats[i])));
 		wfree(list);
 		list = joined;
 	}
@@ -308,10 +308,10 @@ static char *writableExtensions(void)
 
 static Bool saveTo(const char *path)
 {
-	const WMDocumentFormat *format = WMDocumentFormatForFileName(path);
-	WMDocumentStatus status;
+	const QLDocumentFormat *format = QLDocumentFormatForFileName(path);
+	QLDocumentStatus status;
 
-	if (format == NULL || !(WMDocumentFormatCapabilities(format) & WMDocumentCanWrite)) {
+	if (format == NULL || !(QLDocumentFormatCapabilities(format) & QLDocumentCanWrite)) {
 		char *extensions = writableExtensions(), *message = wstrprintf(
 			"The name of the file says in which format it is saved. Give it one of these extensions:\n\n%s",
 			extensions);
@@ -321,18 +321,18 @@ static Bool saveTo(const char *path)
 		wfree(extensions);
 		return False;
 	}
-	status = WMSaveDocument(document(), path, format);
-	if (status != WMDocumentOK) {
+	status = QLSaveDocument(document(), path, format);
+	if (status != QLDocumentOK) {
 		char *what = wstrprintf("The document cannot be saved as %s.", path);
 
 		tellError(what, status);
 		wfree(what);
 		return False;
 	}
-	if (format != WMGetDocumentFormat(document())) {
+	if (format != QLGetDocumentFormat(document())) {
 		/* converted: what the window shows is the new file */
 		int page = currentPage();
-		WMDocument *saved = WMOpenDocument(path, WMSextantPlatform(), &status);
+		QLDocument *saved = QLOpenDocument(path, WMSextantPlatform(), &status);
 
 		if (saved) {
 			setDocument(saved);
@@ -357,20 +357,20 @@ static Bool saveAs(void)
 
 static Bool save(void)
 {
-	WMDocument *doc = document();
+	QLDocument *doc = document();
 
 	if (doc == NULL)
 		return False;
-	if (WMGetDocumentPath(doc) == NULL || !(WMDocumentFormatCapabilities(WMGetDocumentFormat(doc)) & WMDocumentCanWrite))
+	if (QLGetDocumentPath(doc) == NULL || !(QLDocumentFormatCapabilities(QLGetDocumentFormat(doc)) & QLDocumentCanWrite))
 		return saveAs();
-	return saveTo(WMGetDocumentPath(doc));
+	return saveTo(QLGetDocumentPath(doc));
 }
 
 static Bool saveSaveChanges(void)
 {
 	int answer;
 
-	if (document() == NULL || !WMIsDocumentModified(document()) || app.window == NULL)
+	if (document() == NULL || !QLIsDocumentModified(document()) || app.window == NULL)
 		return True;
 	answer = WMRunAlertPanel(app.screen, app.window, APP_NAME, "The document has changes that are not saved.",
 				 "Save", "Don't Save", "Cancel");
@@ -382,12 +382,12 @@ static Bool saveSaveChanges(void)
 static void newDocument(void)
 {
 	int chosen = WMGetPopUpButtonSelectedItem(app.newFormat);
-	WMDocumentStatus status;
-	WMDocument *doc;
+	QLDocumentStatus status;
+	QLDocument *doc;
 
 	if (chosen < 0 || chosen >= app.newFormatCount || !saveSaveChanges())
 		return;
-	doc = WMCreateDocument(app.newFormats[chosen], WMSextantPlatform(), &status);
+	doc = QLCreateDocument(app.newFormats[chosen], WMSextantPlatform(), &status);
 	if (doc == NULL) {
 		tellError("A new document cannot be made.", status);
 		return;
@@ -415,9 +415,9 @@ static void insertImages(void)
 	names = WMGetFilePanelFileNames(panel);
 	for (int i = 0; names && i < WMGetArrayItemCount(names); i++) {
 		const char *name = WMGetFromArray(names, i);
-		WMDocumentStatus status = WMInsertDocumentImageFile(document(), at, name);
+		QLDocumentStatus status = QLInsertDocumentImageFile(document(), at, name);
 
-		if (status == WMDocumentOK) {
+		if (status == QLDocumentOK) {
 			at++;
 		} else {
 			char *what = wstrprintf("%s cannot be made a page.", name);
@@ -434,9 +434,9 @@ static void insertImages(void)
 static void removePage(void)
 {
 	int page = currentPage();
-	WMDocumentStatus status = WMRemoveDocumentPage(document(), page);
+	QLDocumentStatus status = QLRemoveDocumentPage(document(), page);
 
-	if (status != WMDocumentOK)
+	if (status != QLDocumentOK)
 		tellError("The page cannot be removed.", status);
 	documentChanged(page);
 }
@@ -444,12 +444,12 @@ static void removePage(void)
 static void movePage(int by)
 {
 	int page = currentPage(), to = page + by;
-	WMDocumentStatus status;
+	QLDocumentStatus status;
 
 	if (to < 0 || to >= pageCount())
 		return;
-	status = WMMoveDocumentPage(document(), page, to);
-	if (status != WMDocumentOK)
+	status = QLMoveDocumentPage(document(), page, to);
+	if (status != QLDocumentOK)
 		tellError("The page cannot be moved.", status);
 	documentChanged(to);
 }
@@ -458,9 +458,9 @@ static void movePage(int by)
 static void turnPages(int quarterTurns)
 {
 	int page = currentPage();
-	WMDocumentStatus status = WMRotateDocument(document(), quarterTurns);
+	QLDocumentStatus status = QLRotateDocument(document(), quarterTurns);
 
-	if (status != WMDocumentOK)
+	if (status != QLDocumentOK)
 		tellError("The pages cannot be turned.", status);
 	documentChanged(page);
 }
@@ -469,9 +469,9 @@ static void turnPages(int quarterTurns)
 static void history(Bool redo)
 {
 	int page = currentPage();
-	WMDocumentStatus status = redo ? WMRedoDocument(document()) : WMUndoDocument(document());
+	QLDocumentStatus status = redo ? QLRedoDocument(document()) : QLUndoDocument(document());
 
-	if (status != WMDocumentOK)
+	if (status != QLDocumentOK)
 		tellError(redo ? "The edit cannot be made again." : "The edit cannot be undone.", status);
 	documentChanged(WMIN(page, pageCount() - 1));
 }
@@ -488,39 +488,39 @@ static void propertiesButton(WMWidget *w, void *data)
 
 static void editProperties(void)
 {
-	WMDocument *doc = document();
-	const WMDocumentFormat *format = WMGetDocumentFormat(doc);
-	Bool editable = (WMDocumentFormatCapabilities(format) & WMDocumentCanEditMetadata) != 0;
+	QLDocument *doc = document();
+	const QLDocumentFormat *format = QLGetDocumentFormat(doc);
+	Bool editable = (QLDocumentFormatCapabilities(format) & QLDocumentCanEditMetadata) != 0;
 	WMWindow *panel = WMCreatePanelForWindow(app.window, "properties");
 	WMBox *content = WMCreateWindowBox(panel), *row;
-	WMTextField *fields[WMDocumentFieldCount];
-	WMLabel *labels[WMDocumentFieldCount];
+	WMTextField *fields[QLDocumentFieldCount];
+	WMLabel *labels[QLDocumentFieldCount];
 	WMButton *cancel, *ok;
 	unsigned labelWidth = 0;
 	int field;
 
 	WMSetWindowTitle(panel, "Properties");
-	for (field = 0; field < WMDocumentFieldCount; field++) {
+	for (field = 0; field < QLDocumentFieldCount; field++) {
 		const char *value;
 
 		fields[field] = NULL;
 		labels[field] = NULL;
-		if (!WMDocumentFormatHasField(format, (WMDocumentField)field))
+		if (!QLDocumentFormatHasField(format, (QLDocumentField)field))
 			continue;
 		row = WMCreateRowBox(content);
 		labels[field] = WMCreateLabel(row);
-		WMSetLabelText(labels[field], _(WMDocumentFieldLabel((WMDocumentField)field)));
+		WMSetLabelText(labels[field], _(QLDocumentFieldLabel((QLDocumentField)field)));
 		WMSetLabelTextAlignment(labels[field], WARight);
 		WMAddBoxWidget(row, labels[field], False, False);
 		fields[field] = WMCreateTextField(row);
-		value = WMGetDocumentMetadata(doc, (WMDocumentField)field);
+		value = QLGetDocumentMetadata(doc, (QLDocumentField)field);
 		WMSetTextFieldText(fields[field], value ? value : "");
 		WMSetTextFieldEditable(fields[field], editable);
 		WMAddBoxWidget(row, fields[field], True, True);
 		WMAddBoxWidget(content, row, False, True);
 		labelWidth = WMAX(labelWidth, WMGetWidgetPreferredSize(labels[field]).width);
 	}
-	for (field = 0; field < WMDocumentFieldCount; field++)
+	for (field = 0; field < QLDocumentFieldCount; field++)
 		if (labels[field])
 			WMSetWidgetPreferredSize(labels[field], labelWidth, 0);
 
@@ -547,17 +547,17 @@ static void editProperties(void)
 	propertiesAnswer = 0;
 	WMRunModalLoop(app.screen, WMWidgetView(panel));
 
-	for (field = 0; propertiesAnswer && field < WMDocumentFieldCount; field++) {
+	for (field = 0; propertiesAnswer && field < QLDocumentFieldCount; field++) {
 		char *value;
-		WMDocumentStatus status;
+		QLDocumentStatus status;
 
 		if (fields[field] == NULL)
 			continue;
 		value = WMGetTextFieldText(fields[field]);
-		status = WMSetDocumentMetadata(doc, (WMDocumentField)field, value);
-		if (status != WMDocumentOK) {
+		status = QLSetDocumentMetadata(doc, (QLDocumentField)field, value);
+		if (status != QLDocumentOK) {
 			char *what = wstrprintf("%s: \"%s\" cannot be kept.",
-						_(WMDocumentFieldLabel((WMDocumentField)field)), value);
+						_(QLDocumentFieldLabel((QLDocumentField)field)), value);
 
 			tellError(what, status);
 			wfree(what);
@@ -583,7 +583,7 @@ static void find(Bool backwards)
 		WMClearDocumentViewFind(app.view);
 		setNotice(NULL);
 	} else if (WMFindInDocumentView(app.view, needle,
-					WMDocumentFindIgnoreCase | (backwards ? WMDocumentFindBackwards : 0))) {
+					SXFindIgnoreCase | (backwards ? SXFindBackwards : 0))) {
 		setNotice(NULL);
 	} else {
 		notice = wstrprintf("\"%s\" not found", needle);
@@ -608,15 +608,15 @@ static void findFieldEnded(void *self, WMNotification *notification)
 /* the file changed on disk while the document has changes of its own: the person says which is kept */
 static void fileChangedOnDisk(void)
 {
-	const char *path = WMGetDocumentPath(document());
-	WMDocument *fresh;
-	WMDocumentStatus status;
+	const char *path = QLGetDocumentPath(document());
+	QLDocument *fresh;
+	QLDocumentStatus status;
 
 	if (WMRunAlertPanel(app.screen, app.window, APP_NAME,
 			    "The file changed on disk. Open it again and lose the changes made here?",
 			    "Keep My Changes", "Open Again", NULL) != WAPRAlternate)
 		return;
-	fresh = WMOpenDocument(path, WMSextantPlatform(), &status);
+	fresh = QLOpenDocument(path, WMSextantPlatform(), &status);
 	if (fresh == NULL) {
 		tellError("The file cannot be opened again.", status);
 		return;
@@ -699,11 +699,11 @@ static void perform(Action action)
 		WMShowDocumentViewPage(app.view, currentPage() + 1);
 		break;
 	case ActionUndo:
-		if (document() && WMCanUndoDocument(document()))
+		if (document() && QLCanUndoDocument(document()))
 			history(False);
 		break;
 	case ActionRedo:
-		if (document() && WMCanRedoDocument(document()))
+		if (document() && QLCanRedoDocument(document()))
 			history(True);
 		break;
 	case ActionFitWidth:
@@ -769,12 +769,12 @@ static void buttonPushed(WMWidget *w, void *data)
 static void sideRowChosen(WMWidget *w, void *data)
 {
 	int row = WMGetListSelectedItemRow((WMList *)w);
-	WMDocumentOutlineItem item;
+	QLDocumentOutlineItem item;
 
 	(void)data;
 	if (row < 0 || row == sideRowOfPage(currentPage()))
 		return;
-	if (app.sideIsOutline && WMGetDocumentOutlineItem(document(), row, &item))
+	if (app.sideIsOutline && QLGetDocumentOutlineItem(document(), row, &item))
 		WMShowDocumentViewPoint(app.view, item.page, item.x, item.y);
 	else if (!app.sideIsOutline)
 		WMShowDocumentViewPage(app.view, row);
@@ -924,13 +924,13 @@ static void buildWindow(void)
 	/* two rows: the document (file, history, its pages), then the view (place, zoom, search) */
 	bar = WMCreateRowBox(content);
 	app.newFormat = WMCreatePopUpButton(bar);
-	for (int i = 0; i < WMDocumentFormatCount() && app.newFormatCount < (int)(sizeof(app.newFormats) /
+	for (int i = 0; i < QLDocumentFormatCount() && app.newFormatCount < (int)(sizeof(app.newFormats) /
 										    sizeof(app.newFormats[0])); i++) {
-		const WMDocumentFormat *f = WMDocumentFormatAt(i);
+		const QLDocumentFormat *f = QLDocumentFormatAt(i);
 
-		if (WMDocumentFormatCapabilities(f) & WMDocumentCanWrite) {
+		if (QLDocumentFormatCapabilities(f) & QLDocumentCanWrite) {
 			app.newFormats[app.newFormatCount++] = f;
-			WMAddPopUpButtonItem(app.newFormat, _(WMDocumentFormatDescription(f)));
+			WMAddPopUpButtonItem(app.newFormat, _(QLDocumentFormatDescription(f)));
 		}
 	}
 	WMSetPopUpButtonSelectedItem(app.newFormat, 0);
@@ -1013,52 +1013,52 @@ static void showWindow(void)
 
 static int printInfo(const char *path)
 {
-	WMDocumentStatus status;
-	WMDocument *doc = WMOpenDocument(path, WMSextantPlatform(), &status);
-	const WMDocumentFormat *format;
-	WMDocumentOutlineItem item;
+	QLDocumentStatus status;
+	QLDocument *doc = QLOpenDocument(path, WMSextantPlatform(), &status);
+	const QLDocumentFormat *format;
+	QLDocumentOutlineItem item;
 
 	if (doc == NULL) {
-		fprintf(stderr, "%s: %s\n", path, _(WMDocumentStatusString(status)));
+		fprintf(stderr, "%s: %s\n", path, _(QLDocumentStatusString(status)));
 		return 1;
 	}
-	format = WMGetDocumentFormat(doc);
-	printf("format: %s (%s, %s)\npages: %d\n", WMDocumentFormatName(format), _(WMDocumentFormatDescription(format)),
-	       WMDocumentFormatMimeType(format), WMDocumentPageCount(doc));
-	for (int i = 0; i < WMDocumentFieldCount; i++) {
-		const char *value = WMGetDocumentMetadata(doc, (WMDocumentField)i);
+	format = QLGetDocumentFormat(doc);
+	printf("format: %s (%s, %s)\npages: %d\n", QLDocumentFormatName(format), _(QLDocumentFormatDescription(format)),
+	       QLDocumentFormatMimeType(format), QLDocumentPageCount(doc));
+	for (int i = 0; i < QLDocumentFieldCount; i++) {
+		const char *value = QLGetDocumentMetadata(doc, (QLDocumentField)i);
 
 		if (value)
-			printf("%s: %s\n", _(WMDocumentFieldLabel((WMDocumentField)i)), value);
+			printf("%s: %s\n", _(QLDocumentFieldLabel((QLDocumentField)i)), value);
 	}
-	for (int i = 0; WMGetDocumentOutlineItem(doc, i, &item); i++)
+	for (int i = 0; QLGetDocumentOutlineItem(doc, i, &item); i++)
 		printf("outline: %*s%s (page %d)\n", 2 * item.level, "", item.title, item.page + 1);
-	for (int i = 0; i < WMDocumentPageCount(doc); i++) {
-		WMDocumentSize size;
+	for (int i = 0; i < QLDocumentPageCount(doc); i++) {
+		QLDocumentSize size;
 
-		if (WMGetDocumentPageSize(doc, i, &size) == WMDocumentOK)
+		if (QLGetDocumentPageSize(doc, i, &size) == QLDocumentOK)
 			printf("page %d: %.1f x %.1f pt\n", i + 1, size.width, size.height);
 		else
 			printf("page %d: cannot be read\n", i + 1);
 	}
-	WMCloseDocument(doc);
+	QLCloseDocument(doc);
 	return 0;
 }
 
 static int convert(const char *from, const char *to)
 {
-	WMDocumentStatus status;
-	WMDocument *doc = WMOpenDocument(from, WMSextantPlatform(), &status);
-	const WMDocumentFormat *format = WMDocumentFormatForFileName(to);
+	QLDocumentStatus status;
+	QLDocument *doc = QLOpenDocument(from, WMSextantPlatform(), &status);
+	const QLDocumentFormat *format = QLDocumentFormatForFileName(to);
 
 	if (doc == NULL) {
-		fprintf(stderr, "%s: %s\n", from, _(WMDocumentStatusString(status)));
+		fprintf(stderr, "%s: %s\n", from, _(QLDocumentStatusString(status)));
 		return 1;
 	}
-	status = format ? WMSaveDocument(doc, to, format) : WMDocumentErrorFormat;
-	WMCloseDocument(doc);
-	if (status != WMDocumentOK) {
-		fprintf(stderr, "%s: %s\n", to, _(WMDocumentStatusString(status)));
+	status = format ? QLSaveDocument(doc, to, format) : QLDocumentErrorFormat;
+	QLCloseDocument(doc);
+	if (status != QLDocumentOK) {
+		fprintf(stderr, "%s: %s\n", to, _(QLDocumentStatusString(status)));
 		return 1;
 	}
 	return 0;

@@ -2,7 +2,7 @@
 #
 # Plain POSIX make; needs only a C99 compiler and libc.
 #
-#   make                 build libwings.a and libwings.so, libwdoc.a and libwdoc.so (documents)
+#   make                 build libwings.a and libwings.so (the engines joined in src/engines: ../libsextant, ../libquill)
 #   make check           build and run the test suite
 #   make examples        build the example programs
 #   make tools           build the maintainer tools (font and color generators)
@@ -26,13 +26,24 @@ CC = cc
 AR = ar
 CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
 PIC = -fPIC
-# Sextant, the web engine (../libsextant): only its public headers
+# only the API is exported: the public headers say so (#pragma GCC visibility); check-exports
+VISIBILITY = -fvisibility=hidden
+# the engines, built in their own trees: Sextant, the web (../libsextant), and Quill, the
+# documents (../libquill); only their public headers, and only in src/engines (check-layers)
 SEXTANT = ../libsextant
-SEXTANT_INCLUDES = -I$(SEXTANT)/include
+QUILL = ../libquill
+ENGINE_INCLUDES = -I$(SEXTANT)/include -I$(QUILL)/include
 SEXTANT_HEADERS = $(SEXTANT)/include/Sextant/Sextant.h $(SEXTANT)/include/Sextant/SXDOM.h \
 	$(SEXTANT)/include/Sextant/SXStyle.h $(SEXTANT)/include/Sextant/SXLayout.h \
-	$(SEXTANT)/include/Sextant/SXGraphics.h $(SEXTANT)/include/Sextant/SXPlatform.h
-CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -Iinclude -Isrc $(SEXTANT_INCLUDES) $(CPPFLAGS)
+	$(SEXTANT)/include/Sextant/SXGraphics.h $(SEXTANT)/include/Sextant/SXPlatform.h \
+	$(SEXTANT)/include/Sextant/SXText.h $(SEXTANT)/include/Sextant/SXUnicode.h
+QUILL_HEADERS = $(QUILL)/include/Quill/Quill.h $(QUILL)/include/Quill/QLArchive.h
+# libwings.so needs libquill.so and libsextant.so, found beside it (here: their trees)
+ENGINE_LINK = -L$(QUILL) -L$(SEXTANT) -lquill -lsextant
+ENGINE_RPATH = -Wl,-rpath,`cd $(QUILL) && pwd` -Wl,-rpath,`cd $(SEXTANT) && pwd`
+# what the tests and the programs that link libwings.a add when they use the engines
+ENGINE_ARCHIVES = $(QUILL)/libquill.a $(SEXTANT)/libsextant.a
+CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -Iinclude -Isrc -Isrc/engines $(ENGINE_INCLUDES) $(CPPFLAGS)
 LDFLAGS =
 LIBS = -lm
 PREFIX = /usr/local
@@ -72,13 +83,11 @@ DOCKAPP_OBJS = src/canvas.o src/dockapp.o src/cmdrun.o src/audio.o src/cmdjob.o 
 
 OBJS = $(UTIL_OBJS) $(RASTER_OBJS) $(CORE_OBJS) $(WIDGET_OBJS) $(DOCKAPP_OBJS)
 
-# libwdoc, the document engine (WDocument.h, WDocumentView.h, WArchive.h): a library of
-# its own, on libwings and Sextant (../libsextant), loaded only by the programs that read
-# documents. The archives and LZMA they are built on, the web engine's platform on libwings,
-# the model, its devices and formats, the view; the thumbnails of documents when a program asks for them
-WDOC_OBJS = src/quillbase.o src/lzma.o src/archive.o src/archivezip.o src/archivetar.o src/archive7z.o \
-	src/webportwings.o src/document.o src/docraster.o src/docfont.o src/doctext.o src/doclinks.o src/doccomic.o \
-	src/wdocumentview.o src/docthumbnails.o src/docpictures.o
+# libwings and the engines (WEngines.h): the platform, the graphics context in pixels and
+# the glyphs, the pages as RImages, the widgets of a document and of a web page, the
+# thumbnails of documents. Only these files include the engines' headers
+ENGINES_OBJS = src/engines/webportwings.o src/engines/docraster.o src/engines/docfont.o \
+	src/engines/docpictures.o src/engines/wdocumentview.o src/engines/wwebview.o src/engines/docthumbnails.o
 
 # the interfaces the engines built on libwings (Sextant, the web engine; Quill, the documents)
 # reach it through: nothing of libwings is copied into them, and no private header is used
@@ -89,32 +98,32 @@ PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
 	include/WINGs/WBackend.h include/WINGs/WDesktop.h include/WINGs/WEffects.h include/WINGs/WDock.h include/WINGs/WVirtualKeyboard.h include/WINGs/WAccessibility.h include/WINGs/WAccounts.h \
 	include/WINGs/WCanvas.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h include/WINGs/WAudio.h include/WINGs/WCmdJob.h include/WINGs/WNetConf.h include/WINGs/WNetPanel.h \
 	include/WINGs/WBtConf.h include/WINGs/WBtPanel.h include/WINGs/WPowerSupply.h include/WINGs/WDockApps.h include/WINGs/WBacklight.h include/WINGs/WScreenMap.h include/WINGs/WCapture.h include/WINGs/WWaymaker.h include/WINGs/WClipboard.h include/wraster.h $(ENGINE_HEADERS)
-WDOC_HEADERS = include/WINGs/WArchive.h include/WINGs/WDocument.h include/WINGs/WDocumentView.h include/WINGs/WEngines.h
+WIDGET_ENGINE_HEADERS = include/WINGs/WDocumentView.h include/WINGs/WWebView.h include/WINGs/WEngines.h
 PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/type1.h src/WINGsP.h src/fontdata.h \
 	src/sysimages.h src/bidi.h src/wlwire.h src/xkbmap.h
-WDOC_PRIVATE_HEADERS = src/quillbaseP.h src/archiveP.h src/rasterdeviceP.h src/docfontP.h src/documentP.h $(SEXTANT_HEADERS)
+ENGINES_PRIVATE_HEADERS = src/engines/rasterdeviceP.h src/engines/docfontP.h $(SEXTANT_HEADERS) $(QUILL_HEADERS)
 
 TESTS = tests/test_wutil tests/test_proplist tests/test_raster tests/test_crypto tests/test_core \
-	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_archive tests/test_document tests/test_path tests/test_device tests/test_docfont tests/test_doctext tests/test_documentview tests/test_csslayout
+	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_archive tests/test_document tests/test_path tests/test_device tests/test_docfont tests/test_doctext tests/test_documentview tests/test_webview tests/test_csslayout
 TEST_OBJS = tests/test_wutil.o tests/test_proplist.o tests/test_raster.o tests/test_crypto.o tests/test_core.o \
-	tests/test_widgets.o tests/test_text.o tests/test_panels.o tests/test_fonts.o tests/test_desktop.o tests/test_effects.o tests/test_dock.o tests/test_canvas.o tests/test_vkeyboard.o tests/test_touch.o tests/test_bidi.o tests/test_language.o tests/test_layout.o tests/test_access.o tests/test_accounts.o tests/test_mime.o tests/test_secrets.o tests/test_dbus.o tests/test_archive.o tests/test_document.o tests/test_path.o tests/test_device.o tests/test_docfont.o tests/test_doctext.o tests/test_documentview.o tests/test_csslayout.o
+	tests/test_widgets.o tests/test_text.o tests/test_panels.o tests/test_fonts.o tests/test_desktop.o tests/test_effects.o tests/test_dock.o tests/test_canvas.o tests/test_vkeyboard.o tests/test_touch.o tests/test_bidi.o tests/test_language.o tests/test_layout.o tests/test_access.o tests/test_accounts.o tests/test_mime.o tests/test_secrets.o tests/test_dbus.o tests/test_archive.o tests/test_document.o tests/test_path.o tests/test_device.o tests/test_docfont.o tests/test_doctext.o tests/test_documentview.o tests/test_webview.o tests/test_csslayout.o
 
 EXAMPLES = examples/gallery examples/colorpick examples/fontl examples/puzzle \
 	examples/wmquery examples/wmfile examples/mywidget examples/wmapps examples/calc \
 	examples/wmalert examples/basics examples/containers examples/fontpanel examples/textview \
-	examples/imageview examples/dockapp examples/layout examples/docview
+	examples/imageview examples/dockapp examples/layout examples/docview examples/wmbrowser
 EXAMPLE_OBJS = examples/gallery.o examples/colorpick.o examples/fontl.o examples/puzzle.o \
 	examples/wmquery.o examples/wmfile.o examples/mywidget.o examples/wmapps.o examples/calc.o \
 	examples/wmalert.o examples/basics.o examples/containers.o examples/fontpanel.o examples/textview.o \
-	examples/imageview.o examples/dockapp.o examples/layout.o examples/docview.o
+	examples/imageview.o examples/dockapp.o examples/layout.o examples/docview.o examples/wmbrowser.o
 
 TEST_HEADERS = tests/test.h tests/testui.h
 
-all: libwings.a libwings.so libwdoc.a libwdoc.so
+all: libwings.a libwings.so
 
-libwings.a: $(OBJS)
+libwings.a: $(OBJS) $(ENGINES_OBJS)
 	rm -f $@
-	$(AR) rcs $@ $(OBJS)
+	$(AR) rcs $@ $(OBJS) $(ENGINES_OBJS)
 
 # The programs of Waymaker link libwings.so: one copy in memory for all of them (the
 # tests, wmpowerd and wdm-config link libwings.a)
@@ -122,31 +131,26 @@ libwings.so: libwings.so.$(VERSION)
 	ln -sf libwings.so.$(VERSION) libwings.so.$(SOVERSION)
 	ln -sf libwings.so.$(VERSION) $@
 
-libwings.so.$(VERSION): $(OBJS)
-	$(CC) $(LDFLAGS) -shared -Wl,-soname,libwings.so.$(SOVERSION) -o $@ $(OBJS) $(LIBS)
+# libwings.so needs libquill.so and libsextant.so, and says so (and where they are): a
+# program links -lwings alone
+libwings.so.$(VERSION): $(OBJS) $(ENGINES_OBJS) $(QUILL)/libquill.so $(SEXTANT)/libsextant.so
+	$(CC) $(LDFLAGS) -shared -Wl,-soname,libwings.so.$(SOVERSION) -o $@ $(OBJS) $(ENGINES_OBJS) \
+		$(ENGINE_LINK) $(ENGINE_RPATH) $(LIBS)
 
 $(OBJS): $(PUBLIC_HEADERS) $(PRIVATE_HEADERS)
 
-libwdoc.a: $(WDOC_OBJS)
-	rm -f $@
-	$(AR) rcs $@ $(WDOC_OBJS)
-
-# libwdoc.so needs libwings.so and libsextant.so, and says so: a program links -lwdoc -lsextant -lwings
-libwdoc.so: libwdoc.so.$(VERSION)
-	ln -sf libwdoc.so.$(VERSION) libwdoc.so.$(SOVERSION)
-	ln -sf libwdoc.so.$(VERSION) $@
-
-libwdoc.so.$(VERSION): $(WDOC_OBJS) libwings.so $(SEXTANT)/libsextant.so
-	$(CC) $(LDFLAGS) -shared -Wl,-soname,libwdoc.so.$(SOVERSION) -o $@ $(WDOC_OBJS) -L$(SEXTANT) -lsextant -L. -lwings $(LIBS)
-
-# the web engine, built in its own tree
+# the engines, built in their own trees
 $(SEXTANT)/libsextant.a: FORCE
 	cd $(SEXTANT) && $(MAKE) libsextant.a
 $(SEXTANT)/libsextant.so: FORCE
 	cd $(SEXTANT) && $(MAKE) libsextant.so
+$(QUILL)/libquill.a: FORCE
+	cd $(QUILL) && $(MAKE) libquill.a
+$(QUILL)/libquill.so: FORCE
+	cd $(QUILL) && $(MAKE) libquill.so
 FORCE:
 
-$(WDOC_OBJS): $(PUBLIC_HEADERS) $(PRIVATE_HEADERS) $(WDOC_HEADERS) $(WDOC_PRIVATE_HEADERS)
+$(ENGINES_OBJS): $(PUBLIC_HEADERS) $(PRIVATE_HEADERS) $(WIDGET_ENGINE_HEADERS) $(ENGINES_PRIVATE_HEADERS)
 
 # the translations of libwings, a table made from the .po files (tools/po2c)
 src/catalog.c: tools/po2c $(PO_FILES)
@@ -156,12 +160,12 @@ tools/po2c: tools/po2c.c
 	$(CC) $(CFLAGS) -o $@ tools/po2c.c
 
 pot: tools/po2c
-	tools/po2c -x po/libwings.pot src/*.c
+	tools/po2c -x po/libwings.pot src/*.c src/engines/*.c $(QUILL)/src/*.c $(QUILL)/src/*/*.c
 src/sysimages.o: data/Images.xpm data/defaultIcon.xpm
 src/docktile.o: examples/logo.xpm
 
 .c.o:
-	$(CC) $(CFLAGS) $(PIC) $(CPPFLAGS_ALL) -c -o $@ $<
+	$(CC) $(CFLAGS) $(PIC) $(VISIBILITY) $(CPPFLAGS_ALL) -c -o $@ $<
 
 # --- tests ---------------------------------------------------------------
 
@@ -173,8 +177,8 @@ tests/test_crypto: tests/test_crypto.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_crypto.o libwings.a $(LIBS)
 tests/test_raster: tests/test_raster.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_raster.o libwings.a $(LIBS)
-tests/test_core: tests/test_core.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a
-	$(CC) $(LDFLAGS) -o $@ tests/test_core.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a $(LIBS)
+tests/test_core: tests/test_core.o libwings.a $(ENGINE_ARCHIVES)
+	$(CC) $(LDFLAGS) -o $@ tests/test_core.o libwings.a $(ENGINE_ARCHIVES) $(LIBS)
 tests/test_widgets: tests/test_widgets.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_widgets.o libwings.a $(LIBS)
 tests/test_text: tests/test_text.o libwings.a
@@ -190,35 +194,38 @@ tests/test_secrets: tests/test_secrets.o libwings.a
 tests/test_dbus: tests/test_dbus.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_dbus.o libwings.a $(LIBS)
 
-tests/test_archive: tests/test_archive.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a
-	$(CC) $(LDFLAGS) -o $@ tests/test_archive.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a $(LIBS)
+tests/test_archive: tests/test_archive.o libwings.a $(ENGINE_ARCHIVES)
+	$(CC) $(LDFLAGS) -o $@ tests/test_archive.o libwings.a $(ENGINE_ARCHIVES) $(LIBS)
 
-tests/test_document: tests/test_document.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a
-	$(CC) $(LDFLAGS) -o $@ tests/test_document.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a $(LIBS)
+tests/test_document: tests/test_document.o libwings.a $(ENGINE_ARCHIVES)
+	$(CC) $(LDFLAGS) -o $@ tests/test_document.o libwings.a $(ENGINE_ARCHIVES) $(LIBS)
 
 tests/test_path: tests/test_path.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_path.o libwings.a $(LIBS)
 
-tests/test_device: tests/test_device.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a
-	$(CC) $(LDFLAGS) -o $@ tests/test_device.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a $(LIBS)
+tests/test_device: tests/test_device.o libwings.a $(ENGINE_ARCHIVES)
+	$(CC) $(LDFLAGS) -o $@ tests/test_device.o libwings.a $(ENGINE_ARCHIVES) $(LIBS)
 
-tests/test_docfont: tests/test_docfont.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a
-	$(CC) $(LDFLAGS) -o $@ tests/test_docfont.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a $(LIBS)
+tests/test_docfont: tests/test_docfont.o libwings.a $(ENGINE_ARCHIVES)
+	$(CC) $(LDFLAGS) -o $@ tests/test_docfont.o libwings.a $(ENGINE_ARCHIVES) $(LIBS)
 
-tests/test_doctext: tests/test_doctext.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a
-	$(CC) $(LDFLAGS) -o $@ tests/test_doctext.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a $(LIBS)
+tests/test_doctext: tests/test_doctext.o libwings.a $(ENGINE_ARCHIVES)
+	$(CC) $(LDFLAGS) -o $@ tests/test_doctext.o libwings.a $(ENGINE_ARCHIVES) $(LIBS)
 
-tests/test_documentview: tests/test_documentview.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a
-	$(CC) $(LDFLAGS) -o $@ tests/test_documentview.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a $(LIBS)
+tests/test_documentview: tests/test_documentview.o libwings.a $(ENGINE_ARCHIVES)
+	$(CC) $(LDFLAGS) -o $@ tests/test_documentview.o libwings.a $(ENGINE_ARCHIVES) $(LIBS)
 
-tests/test_csslayout: tests/test_csslayout.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a
-	$(CC) $(LDFLAGS) -o $@ tests/test_csslayout.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a $(LIBS)
+tests/test_webview: tests/test_webview.o libwings.a $(ENGINE_ARCHIVES)
+	$(CC) $(LDFLAGS) -o $@ tests/test_webview.o libwings.a $(ENGINE_ARCHIVES) $(LIBS)
+
+tests/test_csslayout: tests/test_csslayout.o libwings.a $(ENGINE_ARCHIVES)
+	$(CC) $(LDFLAGS) -o $@ tests/test_csslayout.o libwings.a $(ENGINE_ARCHIVES) $(LIBS)
 
 tests/test_fonts: tests/test_fonts.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_fonts.o libwings.a $(LIBS)
 
-tests/test_panels: tests/test_panels.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a
-	$(CC) $(LDFLAGS) -o $@ tests/test_panels.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a $(LIBS)
+tests/test_panels: tests/test_panels.o libwings.a $(ENGINE_ARCHIVES)
+	$(CC) $(LDFLAGS) -o $@ tests/test_panels.o libwings.a $(ENGINE_ARCHIVES) $(LIBS)
 
 tests/test_dock: tests/test_dock.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_dock.o libwings.a $(LIBS)
@@ -249,35 +256,48 @@ tests/fakepasswd: tests/fakepasswd.c
 	$(CC) $(CFLAGS) -o $@ tests/fakepasswd.c
 
 # the tests of private parts include their headers too
-$(TEST_OBJS): $(PUBLIC_HEADERS) $(PRIVATE_HEADERS) $(WDOC_HEADERS) $(WDOC_PRIVATE_HEADERS) $(TEST_HEADERS)
+$(TEST_OBJS): $(PUBLIC_HEADERS) $(PRIVATE_HEADERS) $(WIDGET_ENGINE_HEADERS) $(ENGINES_PRIVATE_HEADERS) $(TEST_HEADERS)
 
 test: check
 
-check: $(TESTS) check-layers
+check: $(TESTS) check-layers check-exports
 	@failed=0; for t in $(TESTS); do ./$$t || failed=1; done; \
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
-# libwings itself (libwings.so) knows nothing of the engines: only the files that join them to
-# it (the platform, the graphics context in pixels, the documents and their view) include
-# Sextant's headers. The engine's own layers are checked in ../libsextant (make check-layers)
-SEXTANT_PRIVATE = (webbase|encoding|html|htmlstyle|dom|xmlparser|css[a-z]*|linebreak|url|graphics|webplatform)P\.h
-SEXTANT_NAMES = Sextant/|$(SEXTANT_PRIVATE)
+# libwings.so exports what its public headers declare, and all of it: the names inside
+# (W_ of WINGsP.h and the others) hidden, and no public function hidden because the file
+# that defines it does not see its declaration. The headers' names are read after the
+# preprocessor (their comments name internals too)
+check-exports: libwings.so libwings.a
+	@for h in $(PUBLIC_HEADERS) $(WIDGET_ENGINE_HEADERS); do echo "#include \"$$h\""; done | \
+		$(CC) -E -P $(CPPFLAGS_ALL) -I. - | grep -o '[A-Za-z_][A-Za-z0-9_]*' | sort -u > .public-names
+	@nm -D --defined-only libwings.so.$(VERSION) | awk '{ print $$3 }' | sort -u > .exported-names
+	@nm --defined-only libwings.a 2>/dev/null | awk '$$2 ~ /^[TDBR]$$/ { print $$3 }' | sort -u > .defined-names
+	@if comm -23 .exported-names .public-names | grep .; then \
+		rm -f .public-names .exported-names .defined-names; \
+		echo "libwings.so exports names no public header declares"; exit 1; fi
+	@if comm -12 .public-names .defined-names | comm -23 - .exported-names | grep .; then \
+		rm -f .public-names .exported-names .defined-names; \
+		echo "libwings.so hides a public name: its file does not include the header that declares it"; exit 1; fi
+	@rm -f .public-names .exported-names .defined-names
 
-# Quill, the document engine, still in libwdoc: its files already build without WUtil and the small XML
-# reader (memory and strings: quillbase.c; UTF-8 and XML: Sextant's public API) nor libwings' compression (the
-# platform's, Sextant/SXPlatform.h)
-QUILL_FILES = src/quillbase.c src/quillbaseP.h src/document.c src/documentP.h src/doccomic.c src/doctext.c \
-	src/doclinks.c src/archive.c src/archiveP.h src/archivezip.c src/archivetar.c src/archive7z.c src/lzma.c \
-	include/WINGs/WArchive.h
-QUILL_FORBIDDEN = WINGs/(WUtil|WINGs|WXML|WCompress)\.h|"(WINGsP|wutilP|xmlP|bidi|fontdata)\.h"
+# libwings knows the engines only in src/engines, the files that join them to it (the
+# platform, the graphics context in pixels, the pages as pictures, the widgets, the
+# thumbnails), and there only by their public API. The engines' own layers are checked in
+# their trees (make check-layers in ../libsextant and ../libquill)
+ENGINE_NAMES = Sextant/|Quill/|WINGs/(WEngines|WDocumentView|WWebView)\.h
+ENGINE_PRIVATE = "[a-z0-9]*P\.h"
+OWN_ENGINES_PRIVATE = "(WINGsP|wutilP|rasterP|rasterdeviceP|docfontP)\.h"
 
 check-layers:
-	@if grep -n -E '#include *[<"]($(SEXTANT_NAMES))' $(OBJS:.o=.c) $(PRIVATE_HEADERS); then \
-		echo "libwings includes the web engine outside the files that join them"; exit 1; fi
-	@if grep -n -E '#include *[<"]$(SEXTANT_PRIVATE)' src/*.c src/*.h tests/*.c tests/*.h examples/*.c; then \
-		echo "libwings includes a private header of the web engine: only its public API (Sextant/*.h)"; exit 1; fi
-	@if grep -n -E '#include *[<"]?($(QUILL_FORBIDDEN))' $(QUILL_FILES); then \
-		echo "the document engine includes what it no longer builds on"; exit 1; fi
+	@if grep -n -E '#include *[<"]($(ENGINE_NAMES))' $(OBJS:.o=.c) $(PRIVATE_HEADERS); then \
+		echo "libwings includes the engines outside src/engines"; exit 1; fi
+	@if grep -n -E '#include *$(ENGINE_PRIVATE)' src/engines/*.c src/engines/*.h | \
+		grep -v -E '#include *$(OWN_ENGINES_PRIVATE)'; then \
+		echo "src/engines includes a private header of an engine: only their public API"; exit 1; fi
+	@if grep -n -E '#include *[<"]?(webbase|encoding|html|dom|xmlparser|css[a-z]*|linebreak|url|graphics|document|archive|quillbase)P\.h' \
+		tests/*.c tests/*.h examples/*.c; then \
+		echo "a test or an example includes a private header of an engine"; exit 1; fi
 
 # --- examples -----------------------------------------------------------
 
@@ -315,15 +335,18 @@ examples/textview: examples/textview.o libwings.a
 examples/imageview: examples/imageview.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ examples/imageview.o libwings.a $(LIBS)
 
-examples/docview: examples/docview.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a
-	$(CC) $(LDFLAGS) -o $@ examples/docview.o libwdoc.a $(SEXTANT)/libsextant.a libwings.a $(LIBS)
+examples/docview: examples/docview.o libwings.a $(ENGINE_ARCHIVES)
+	$(CC) $(LDFLAGS) -o $@ examples/docview.o libwings.a $(ENGINE_ARCHIVES) $(LIBS)
+
+examples/wmbrowser: examples/wmbrowser.o libwings.a $(ENGINE_ARCHIVES)
+	$(CC) $(LDFLAGS) -o $@ examples/wmbrowser.o libwings.a $(ENGINE_ARCHIVES) $(LIBS)
 examples/dockapp: examples/dockapp.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ examples/dockapp.o libwings.a $(LIBS)
 examples/layout: examples/layout.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ examples/layout.o libwings.a $(LIBS)
 examples/wmquery.o examples/wmfile.o examples/wmalert.o: examples/logo.h
 
-$(EXAMPLE_OBJS): $(PUBLIC_HEADERS) $(WDOC_HEADERS)
+$(EXAMPLE_OBJS): $(PUBLIC_HEADERS) $(WIDGET_ENGINE_HEADERS)
 
 # renders every widget to PNG files in gallery/
 gallery: examples/gallery
@@ -388,15 +411,17 @@ keysyms: tools/genkeysyms
 
 # --- install -------------------------------------------------------------
 
-install: libwings.a libwdoc.a install-so
+install: libwings.a install-so
+	cd $(SEXTANT) && $(MAKE) install PREFIX=$(PREFIX)
+	cd $(QUILL) && $(MAKE) install PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(LIBDIR)/pkgconfig $(DESTDIR)$(PREFIX)/include/WINGs
-	cp libwings.a libwdoc.a $(DESTDIR)$(LIBDIR)/
+	cp libwings.a $(DESTDIR)$(LIBDIR)/
 	# -lwings
 	ln -sf libwings.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libwings.so.new
 	mv -f $(DESTDIR)$(LIBDIR)/libwings.so.new $(DESTDIR)$(LIBDIR)/libwings.so
-	# -lwdoc
-	ln -sf libwdoc.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libwdoc.so.new
-	mv -f $(DESTDIR)$(LIBDIR)/libwdoc.so.new $(DESTDIR)$(LIBDIR)/libwdoc.so
+	# libwdoc of before (its engine is libquill and libwings now)
+	rm -f $(DESTDIR)$(LIBDIR)/libwdoc.so $(DESTDIR)$(LIBDIR)/libwdoc.a $(DESTDIR)$(LIBDIR)/pkgconfig/libwdoc.pc \
+		$(DESTDIR)$(PREFIX)/include/WINGs/WArchive.h $(DESTDIR)$(PREFIX)/include/WINGs/WDocument.h
 	# the system fonts (Noto Sans, Adwaita Mono): found in $XDG_DATA_DIRS/fonts
 	mkdir -p $(DESTDIR)$(PREFIX)/share/fonts/waymaker
 	# renamed over those there: the programs open have them mapped, one written over would end them
@@ -406,30 +431,29 @@ install: libwings.a libwdoc.a install-so
 	cp include/wraster.h $(DESTDIR)$(PREFIX)/include/
 	cp include/WINGs/WUtil.h include/WINGs/WINGs.h include/WINGs/WBackend.h include/WINGs/WDesktop.h include/WINGs/WEffects.h include/WINGs/WDock.h include/WINGs/WVirtualKeyboard.h include/WINGs/WAccessibility.h include/WINGs/WAccounts.h \
 		include/WINGs/WCanvas.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h \
-		$(ENGINE_HEADERS) $(WDOC_HEADERS) \
+		$(ENGINE_HEADERS) $(WIDGET_ENGINE_HEADERS) \
 		$(DESTDIR)$(PREFIX)/include/WINGs/
 	# for those who use pkg-config (the build here does not need it): -lwings is the shared
 	# library, found where it is installed (PREFIX/lib, where the loader may not look)
-	printf 'prefix=%s\nlibdir=%s\nincludedir=$${prefix}/include\n\nName: libwings\nDescription: The widget toolkit of Waymaker\nVersion: %s\nLibs: -L$${libdir} -Wl,-rpath,$${libdir} -lwings -lm\nCflags: -I$${includedir}\n' '$(PREFIX)' '$(LIBDIR)' '$(VERSION)' \
+	printf 'prefix=%s\nlibdir=%s\nincludedir=$${prefix}/include\n\nName: libwings\nDescription: The widget toolkit of Waymaker\nVersion: %s\nRequires.private: libsextant libquill\nLibs: -L$${libdir} -Wl,-rpath,$${libdir} -lwings -lm\nCflags: -I$${includedir}\n' '$(PREFIX)' '$(LIBDIR)' '$(VERSION)' \
 		> $(DESTDIR)$(LIBDIR)/pkgconfig/libwings.pc
-	printf 'prefix=%s\nlibdir=%s\nincludedir=$${prefix}/include\n\nName: libwdoc\nDescription: The document engine of Waymaker\nVersion: %s\nRequires: libwings libsextant\nLibs: -L$${libdir} -Wl,-rpath,$${libdir} -lwdoc\nCflags: -I$${includedir}\n' '$(PREFIX)' '$(LIBDIR)' '$(VERSION)' \
-		> $(DESTDIR)$(LIBDIR)/pkgconfig/libwdoc.pc
 
 # the library the programs load, put beside the one installed and renamed over it: the
 # programs being run keep the one they loaded (the programs' installations do it too, a
-# program installed alone finds it)
-install-so: libwings.so libwdoc.so
+# program installed alone finds it). First the engines it loads; it is linked again to find
+# them where they are installed
+install-so: libwings.so
+	cd $(SEXTANT) && $(MAKE) install-so PREFIX=$(PREFIX)
+	cd $(QUILL) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(LIBDIR)
-	cp libwings.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libwings.so.$(VERSION).new
+	$(CC) $(LDFLAGS) -shared -Wl,-soname,libwings.so.$(SOVERSION) -o $(DESTDIR)$(LIBDIR)/libwings.so.$(VERSION).new \
+		$(OBJS) $(ENGINES_OBJS) $(ENGINE_LINK) -Wl,-rpath,$(LIBDIR) $(LIBS)
 	chmod 755 $(DESTDIR)$(LIBDIR)/libwings.so.$(VERSION).new
 	mv -f $(DESTDIR)$(LIBDIR)/libwings.so.$(VERSION).new $(DESTDIR)$(LIBDIR)/libwings.so.$(VERSION)
 	ln -sf libwings.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libwings.so.$(SOVERSION).new
 	mv -f $(DESTDIR)$(LIBDIR)/libwings.so.$(SOVERSION).new $(DESTDIR)$(LIBDIR)/libwings.so.$(SOVERSION)
-	cp libwdoc.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libwdoc.so.$(VERSION).new
-	chmod 755 $(DESTDIR)$(LIBDIR)/libwdoc.so.$(VERSION).new
-	mv -f $(DESTDIR)$(LIBDIR)/libwdoc.so.$(VERSION).new $(DESTDIR)$(LIBDIR)/libwdoc.so.$(VERSION)
-	ln -sf libwdoc.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libwdoc.so.$(SOVERSION).new
-	mv -f $(DESTDIR)$(LIBDIR)/libwdoc.so.$(SOVERSION).new $(DESTDIR)$(LIBDIR)/libwdoc.so.$(SOVERSION)
+	# libwdoc of before: no program loads it now
+	rm -f $(DESTDIR)$(LIBDIR)/libwdoc.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libwdoc.so.$(SOVERSION)
 
 uninstall:
 	rm -f $(DESTDIR)$(LIBDIR)/libwings.so $(DESTDIR)$(LIBDIR)/libwings.so.$(SOVERSION) \
@@ -437,7 +461,7 @@ uninstall:
 	rm -f $(DESTDIR)$(LIBDIR)/libwdoc.so $(DESTDIR)$(LIBDIR)/libwdoc.so.$(SOVERSION) \
 		$(DESTDIR)$(LIBDIR)/libwdoc.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libwdoc.a $(DESTDIR)$(LIBDIR)/pkgconfig/libwdoc.pc \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WArchive.h $(DESTDIR)$(PREFIX)/include/WINGs/WDocument.h \
-		$(DESTDIR)$(PREFIX)/include/WINGs/WDocumentView.h
+		$(DESTDIR)$(PREFIX)/include/WINGs/WDocumentView.h $(DESTDIR)$(PREFIX)/include/WINGs/WWebView.h $(DESTDIR)$(PREFIX)/include/WINGs/WEngines.h
 	rm -f $(DESTDIR)$(PREFIX)/lib/libwings.a $(DESTDIR)$(PREFIX)/lib/pkgconfig/libwings.pc \
 		$(DESTDIR)$(PREFIX)/include/wraster.h $(DESTDIR)$(PREFIX)/include/WINGs/WUtil.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WINGs.h $(DESTDIR)$(PREFIX)/include/WINGs/WBackend.h \
@@ -454,8 +478,8 @@ uninstall:
 
 clean:
 	rm -f libwings.a libwings.so libwings.so.$(SOVERSION) libwings.so.$(VERSION) $(OBJS) \
-		libwdoc.a libwdoc.so libwdoc.so.$(SOVERSION) libwdoc.so.$(VERSION) $(WDOC_OBJS) $(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genkeysyms tools/mkfonts tools/po2c src/catalog.c \
+		$(ENGINES_OBJS) $(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genkeysyms tools/mkfonts tools/po2c src/catalog.c \
 		$(EXAMPLES) $(EXAMPLE_OBJS) tests/*.png
 	rm -rf tests/accounts.tmp tests/sessions.tmp
 
-.PHONY: all test check check-layers keysyms tools fontdata rgbtable bidiclass fonts pot install install-so uninstall clean examples
+.PHONY: all test check check-layers check-exports keysyms tools fontdata rgbtable bidiclass fonts pot install install-so uninstall clean examples

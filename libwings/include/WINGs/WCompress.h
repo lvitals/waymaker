@@ -5,7 +5,8 @@
  * raw deflate streams (RFC 1951) and zlib streams (RFC 1950), written and
  * read without zlib. PNG pictures, ZIP archives and the documents built
  * on them (comic books, EPUB, OpenDocument, XPS) and the streams of PDF
- * files all go through here. LZMA, for 7z, is in WArchive.h (libwdoc).
+ * files all go through here (the engines through the platform of
+ * libwings, WEngines.h). LZMA, for 7z, is Quill's (Quill/QLArchive.h).
  *
  * Every buffer returned is malloc'ed and belongs to the caller (free()).
  * A result of zero bytes is still a valid pointer.
@@ -14,6 +15,11 @@
  */
 #ifndef _WCOMPRESS_H_
 #define _WCOMPRESS_H_
+
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
 
 #include <stddef.h>
 #include <stdint.h>
@@ -62,5 +68,9 @@ unsigned char *WMInflatePrefix(const void *data, size_t size, size_t count, size
 unsigned char *WMZlibCompress(const void *data, size_t size, WMCompressLevel level, size_t *outSize);
 /* a zlib stream decoded and its Adler-32 checked; maxOut as WMInflate */
 unsigned char *WMZlibDecompress(const void *data, size_t size, size_t maxOut, size_t *outSize);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

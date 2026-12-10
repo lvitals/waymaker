@@ -12,6 +12,11 @@
 
 #include <stddef.h>
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 /* the longest UTF-8 sequence of a code point, in bytes */
 #define SX_UTF8_MAX 4
 
@@ -30,5 +35,9 @@ int SXUtf8Decode(const char *s, size_t len, unsigned *codepoint);
 /* codepoint written in UTF-8 into out (SX_UTF8_MAX bytes at least, no NUL put): the bytes written. A surrogate or
  * a value past U+10FFFF is written as U+FFFD */
 int SXUtf8Encode(unsigned codepoint, char *out);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

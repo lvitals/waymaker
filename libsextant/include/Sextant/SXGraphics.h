@@ -20,6 +20,11 @@
 
 #include <stddef.h>
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 /* ------------------------------------------------------------------ */
 /* The vocabulary: geometry, paths, strokes, colors, gradients        */
 /* (graphics/graphics.c)                                              */
@@ -375,5 +380,9 @@ static inline void SXAddLink(SXDevice *d, const SXLink *link)
 	if (d->ops->addLink)
 		d->ops->addLink(d, link);
 }
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

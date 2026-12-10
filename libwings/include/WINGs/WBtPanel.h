@@ -16,6 +16,11 @@
 #ifndef _WBTPANEL_H_
 #define _WBTPANEL_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <WINGs/WINGs.h>
 
 /* opens the window on scr (or brings it forward); with quit_on_close the program ends with it */
@@ -30,5 +35,9 @@ void btpanel_embed(WMScreen *scr, WMWindow *owner, WMWidget *host);
 void btpanel_layout(void);
 void btpanel_active(int on);
 void btpanel_release(void);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

@@ -11,6 +11,11 @@
 #ifndef _WCMDJOB_H_
 #define _WCMDJOB_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 typedef void CmdJobDone(int status, char *out, void *data);
 
 /* program with args (NULL ended, without argv[0]); stdout and stderr together.
@@ -19,5 +24,9 @@ int cmdjob_start(const char *program, const char *const *args, CmdJobDone *done,
 int cmdjob_busy(void);
 /* the one running ended now (SIGTERM): done gets what it said so far, a status not 0 */
 void cmdjob_stop(void);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

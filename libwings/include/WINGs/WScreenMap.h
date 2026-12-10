@@ -23,6 +23,11 @@
 #ifndef _WSCREENMAP_H_
 #define _WSCREENMAP_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <WINGs/WINGs.h>
 
 typedef struct W_ScreenMap WMScreenMap;
@@ -97,5 +102,9 @@ WMSourceChoice WMRunSourceChooser(WMScreen *scr, const char *title, const char *
 				  const WMSourceWindow *windows, int nwindows, int allow,
 				  WMScreenMapChoice preselect, int preselectIndex, Bool cursor,
 				  WMScreenMapWindowImageProc *windowImage, void *data);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

@@ -1,0 +1,442 @@
+/*
+ * wwebview.c -- WMWebView: a web page laid out by Sextant, scrolled
+ *
+ * A scroll view whose content is a canvas as large as the page laid out.
+ * The page is laid out (SXLayoutDocument) at the width the view shows,
+ * one CSS pixel a logical pixel, its media a screen that wide: a new
+ * width lays it out again, the cascade made again for the new medium.
+ * What the canvas is asked to paint is drawn then by the raster device
+ * at the screen's resolution, the layout moved so that the part asked
+ * for falls on the pixels made. The links come from the layout painted
+ * once into a link device (SXText.h) and are kept until the next layout.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "WINGsP.h"
+#include "rasterdeviceP.h"
+
+#include <WINGs/WEngines.h>
+#include <WINGs/WWebView.h>
+
+#include <Sextant/Sextant.h>
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define LINE_SCROLL 40		/* what Up, Down and a click on a scroller's arrow move, logical pixels */
+#define DRAG_THRESHOLD 3	/* a press that moves more than this is not a click */
+#define OPAQUE_ARGB 0xff000000u
+/* 8 bits a color component: the screens libwings draws on */
+#define SCREEN_COLOR_BITS 8
+
+typedef struct W_WebView {
+	W_Class widgetClass;
+	W_View *view;
+
+	WMScrollView *scroll;
+	W_View *canvas;
+
+	SXNode *document;
+	char *url;		/* the page's own address, NULL when given as text with none */
+	char *base;		/* what its links resolve against */
+	SXCascade *cascade;
+	SXLayout *layout;
+	SXLinks *links;
+	double laidWidth;	/* the width the layout was made for */
+	int contentWidth, contentHeight;
+
+	/* a press of the first button: where, on what */
+	Bool pressed;
+	int pressX, pressY;
+	const SXLink *pressedLink;
+
+	WMWebViewAction *action;
+	void *actionData;
+	WMWebViewLinkAction *linkAction;
+	void *linkData;
+} WebView;
+
+/* ------------------------------------------------------------------ */
+/* The layout                                                         */
+/* ------------------------------------------------------------------ */
+
+static void dropLayout(WebView *wv)
+{
+	SXFreeLinks(wv->links);
+	SXFreeLayout(wv->layout);
+	SXFreeCascade(wv->cascade);
+	wv->links = NULL;
+	wv->layout = NULL;
+	wv->cascade = NULL;
+	wv->pressedLink = NULL;
+}
+
+/* the page laid out at the width shown, the canvas sized to it */
+static void relayout(WebView *wv)
+{
+	WMRect visible = WMGetScrollViewVisibleRect(wv->scroll);
+	const SXPlatform *platform = WMSextantPlatform();
+	double width = WMAX(1, (double)visible.size.width), height = WMAX(1, (double)visible.size.height);
+	double w = 0, h = 0;
+	SXDevice *linkDevice;
+
+	dropLayout(wv);
+	wv->laidWidth = width;
+	if (wv->document) {
+		SXCascadeOptions options = { .media = { .type = "screen", .width = width, .height = height,
+							.color = SCREEN_COLOR_BITS }, .platform = platform };
+		SXLayoutOptions layout = { width, height, wv->base, platform };
+
+		wv->cascade = SXNewCascade(&options);
+		SXCascadeAddHTMLStyle(wv->cascade, wv->document);
+		SXCascadeAddDocumentStyle(wv->cascade, wv->document, wv->base);
+		wv->layout = SXLayoutDocument(wv->cascade, wv->document, &layout);
+	}
+	if (wv->layout) {
+		SXLayoutSize(wv->layout, &w, &h);
+		linkDevice = SXNewLinkDevice();
+		if (linkDevice) {
+			SXPaintLayout(wv->layout, linkDevice, (SXMatrix){ 1, 0, 0, 1, 0, 0 });
+			wv->links = SXFinishLinkDevice(linkDevice);
+		}
+	}
+	wv->contentWidth = WMAX((int)visible.size.width, (int)ceil(w));
+	wv->contentHeight = WMAX((int)visible.size.height, (int)ceil(h));
+	W_ResizeView(wv->canvas, (unsigned)wv->contentWidth, (unsigned)wv->contentHeight);
+	W_InvalidateView(wv->canvas);
+}
+
+/* ------------------------------------------------------------------ */
+/* Painting                                                           */
+/* ------------------------------------------------------------------ */
+
+/* an RImage drawn on paper (opaque) as ARGB pixels */
+static uint32_t *toARGB(RImage *image)
+{
+	int bpp = image->format == RRGBAFormat ? 4 : 3;
+	size_t count = (size_t)image->width * (size_t)image->height;
+	uint32_t *pixels = wmalloc(count * sizeof(uint32_t));
+	const unsigned char *s = image->data;
+
+	for (size_t i = 0; i < count; i++, s += bpp)
+		pixels[i] = OPAQUE_ARGB | (uint32_t)s[0] << 16 | (uint32_t)s[1] << 8 | s[2];
+	return pixels;
+}
+
+static void paintCanvas(WMView *view, WMPainter *p, void *data)
+{
+	WebView *wv = data;
+	WMRect clip = WMPainterGetClip(p);
+	double scale = WMPainterDeviceScale(p);
+	unsigned width = (unsigned)ceil(clip.size.width * scale), height = (unsigned)ceil(clip.size.height * scale);
+	W_RasterDevice raster;
+	RImage *image;
+	uint32_t *pixels;
+
+	if (wv->layout == NULL || width == 0 || height == 0) {
+		WMPaintFillRect(p, view->screen->white, clip.pos.x, clip.pos.y, clip.size.width, clip.size.height);
+		return;
+	}
+	image = RCreateImage(width, height, 0);
+	if (image == NULL)
+		return;
+	/* the part asked for moved onto the pixels made: the layout's px are the device's points */
+	W_InitRasterDevice(&raster, image, scale);
+	SXPaintLayout(wv->layout, &raster.device, (SXMatrix){ 1, 0, 0, 1, -clip.pos.x, -clip.pos.y });
+	W_FinishRasterDevice(&raster);
+	pixels = toARGB(image);
+	WMPaintDeviceARGB(p, pixels, width, height, width, clip.pos.x, clip.pos.y);
+	wfree(pixels);
+	RReleaseImage(image);
+}
+
+/* ------------------------------------------------------------------ */
+/* Pages                                                              */
+/* ------------------------------------------------------------------ */
+
+static void tell(WebView *wv, WMWebViewEvent event)
+{
+	if (wv->action)
+		wv->action(wv, event, wv->actionData);
+}
+
+static void scrollTo(WebView *wv, int x, int y)
+{
+	WMScrollViewScrollPoint(wv->scroll, wmkpoint(x, y));
+}
+
+/* the page parsed shown from its top; url its address (may be NULL) */
+static void showDocument(WebView *wv, SXNode *document, const char *url)
+{
+	dropLayout(wv);
+	SXFreeNode(wv->document);
+	wfree(wv->url);
+	free(wv->base);
+	wv->document = document;
+	wv->url = url ? wstrdup(url) : NULL;
+	wv->base = document ? SXDocumentBaseURL(document, url) : NULL;
+	relayout(wv);
+	scrollTo(wv, 0, 0);
+	tell(wv, WMWebViewLoaded);
+}
+
+/* the length of url before its fragment */
+static size_t withoutFragment(const char *url)
+{
+	const char *hash = strchr(url, '#');
+
+	return hash ? (size_t)(hash - url) : strlen(url);
+}
+
+/* a link to a fragment of the page shown: scrolled to the element it names (HTML, 7.4.6.4); False when it is not one */
+static Bool showFragment(WebView *wv, const char *url)
+{
+	size_t length = withoutFragment(url);
+	SXNode *target;
+	SXRect box;
+	char *name;
+
+	if (wv->url == NULL || url[length] != '#' || length != withoutFragment(wv->url) ||
+	    strncmp(url, wv->url, length) != 0)
+		return False;
+	name = wstrdup(url + length + 1);
+	target = name[0] ? SXGetElementById(wv->document, name) : NULL;
+	if (target == NULL && name[0]) {
+		char *selector = wstrconcat("a[name=\"", name);
+		char *quoted = wstrappend(selector, "\"]");
+
+		/* a name with a quote in it is no selector: no such anchor */
+		target = strchr(name, '"') ? NULL : SXQuerySelector(wv->document, quoted);
+		wfree(quoted);
+	}
+	wfree(name);
+	if (target == NULL)
+		scrollTo(wv, 0, 0);	/* the empty fragment, or "top": the top of the page */
+	else if (wv->layout && SXLayoutBorderBox(wv->layout, target, &box))
+		scrollTo(wv, 0, (int)lround(box.y));
+	return True;
+}
+
+Bool WMLoadWebViewURL(WMWebView *wv, const char *url)
+{
+	const SXPlatform *platform = WMSextantPlatform();
+	unsigned char *bytes;
+	size_t size = 0;
+	SXNode *document;
+
+	if (url == NULL)
+		return False;
+	if (showFragment(wv, url))
+		return True;
+	bytes = platform->load(platform->data, url, &size);
+	if (bytes == NULL)
+		return False;
+	/* no scripts run: noscript shows its content */
+	document = SXParseHTMLBytes(bytes, size, NULL, 0);
+	free(bytes);
+	if (document == NULL)
+		return False;
+	showDocument(wv, document, url);
+	showFragment(wv, url);
+	return True;
+}
+
+void WMSetWebViewHTML(WMWebView *wv, const char *html, const char *baseURL)
+{
+	showDocument(wv, html ? SXParseHTML(html, strlen(html), 0) : NULL, baseURL);
+}
+
+const char *WMGetWebViewURL(WMWebView *wv)
+{
+	return wv->url;
+}
+
+char *WMGetWebViewTitle(WMWebView *wv)
+{
+	SXNode *title = wv->document ? SXQuerySelector(wv->document, "title") : NULL;
+	char *text, *out;
+	size_t n = 0;
+	Bool space = False;
+
+	if (title == NULL || (text = SXNodeTextContent(title)) == NULL)
+		return NULL;
+	/* the ASCII white space stripped and collapsed (HTML, 3.1.3, document.title) */
+	out = wmalloc(strlen(text) + 1);
+	for (const char *s = text; *s; s++) {
+		if (strchr(" \t\n\f\r", *s)) {
+			space = n > 0;
+			continue;
+		}
+		if (space)
+			out[n++] = ' ';
+		space = False;
+		out[n++] = *s;
+	}
+	out[n] = 0;
+	free(text);
+	if (n == 0) {
+		wfree(out);
+		return NULL;
+	}
+	return out;
+}
+
+void WMSetWebViewAction(WMWebView *wv, WMWebViewAction *action, void *data)
+{
+	wv->action = action;
+	wv->actionData = data;
+}
+
+void WMSetWebViewLinkAction(WMWebView *wv, WMWebViewLinkAction *action, void *data)
+{
+	wv->linkAction = action;
+	wv->linkData = data;
+}
+
+/* ------------------------------------------------------------------ */
+/* Links                                                              */
+/* ------------------------------------------------------------------ */
+
+static const SXLink *linkAt(WebView *wv, int x, int y)
+{
+	return wv->links ? SXLinkAtPoint(wv->links, x, y) : NULL;
+}
+
+const char *WMGetWebViewLinkAt(WMWebView *wv, int x, int y)
+{
+	const SXLink *link = linkAt(wv, x, y);
+
+	return link ? link->uri : NULL;
+}
+
+static void followLink(WebView *wv, const char *uri)
+{
+	char *own = wstrdup(uri);	/* the page it belongs to may go */
+
+	if (wv->linkAction)
+		wv->linkAction(wv, own, wv->linkData);
+	else
+		WMLoadWebViewURL(wv, own);
+	wfree(own);
+}
+
+/* ------------------------------------------------------------------ */
+/* Events                                                             */
+/* ------------------------------------------------------------------ */
+
+static void handleCanvasEvents(WMEvent *event, void *data)
+{
+	WebView *wv = data;
+
+	switch (event->type) {
+	case ButtonPress:
+		if (event->button != Button1)
+			break;
+		if (wv->view->flags.acceptsFocus)
+			W_SetFocusOfTopLevel(W_TopLevelOfView(wv->view), wv->view);
+		wv->pressed = True;
+		wv->pressX = event->x;
+		wv->pressY = event->y;
+		wv->pressedLink = linkAt(wv, event->x, event->y);
+		break;
+	case ButtonRelease:
+		if (event->button != Button1 || !wv->pressed)
+			break;
+		wv->pressed = False;
+		/* a click: on the link pressed, the pointer not moved away */
+		if (wv->pressedLink && wv->pressedLink == linkAt(wv, event->x, event->y) &&
+		    abs(event->x - wv->pressX) <= DRAG_THRESHOLD && abs(event->y - wv->pressY) <= DRAG_THRESHOLD)
+			followLink(wv, wv->pressedLink->uri);
+		wv->pressedLink = NULL;
+		break;
+	case MotionNotify:
+		WMSetViewCursor(wv->canvas, linkAt(wv, event->x, event->y) ? WCPointer : WCDefault);
+		break;
+	}
+}
+
+static void keyPressed(WebView *wv, WMEvent *event)
+{
+	WMRect visible = WMGetScrollViewVisibleRect(wv->scroll);
+	int screen = WMAX(LINE_SCROLL, (int)visible.size.height - LINE_SCROLL);
+
+	switch (event->keysym) {
+	case WK_Page_Down:
+	case WK_space:
+		scrollTo(wv, visible.pos.x, visible.pos.y + screen);
+		break;
+	case WK_Page_Up:
+		scrollTo(wv, visible.pos.x, visible.pos.y - screen);
+		break;
+	case WK_Down:
+		scrollTo(wv, visible.pos.x, visible.pos.y + LINE_SCROLL);
+		break;
+	case WK_Up:
+		scrollTo(wv, visible.pos.x, visible.pos.y - LINE_SCROLL);
+		break;
+	case WK_Home:
+		scrollTo(wv, 0, 0);
+		break;
+	case WK_End:
+		scrollTo(wv, visible.pos.x, wv->contentHeight);
+		break;
+	}
+}
+
+static void handleEvents(WMEvent *event, void *data)
+{
+	WebView *wv = data;
+
+	if (event->type == KeyPress) {
+		keyPressed(wv, event);
+	} else if (event->type == DestroyNotify) {
+		dropLayout(wv);
+		SXFreeNode(wv->document);
+		wfree(wv->url);
+		free(wv->base);
+		wfree(wv);
+	}
+}
+
+static void didResize(W_ViewDelegate *self, WMView *view)
+{
+	WebView *wv = view->self;
+	WMRect visible;
+
+	(void)self;
+	WMResizeWidget(wv->scroll, view->size.width, view->size.height);
+	visible = WMGetScrollViewVisibleRect(wv->scroll);
+	/* a new width lays the page out again; a new height only shows more of it */
+	if ((double)visible.size.width != wv->laidWidth)
+		relayout(wv);
+}
+
+static W_ViewDelegate webViewDelegate = { NULL, NULL, didResize, NULL, NULL };
+
+WMWebView *WMCreateWebView(WMWidget *parent)
+{
+	WebView *wv = wmalloc(sizeof(WebView));
+
+	wv->widgetClass = WC_WebView;
+	wv->view = W_CreateView(W_VIEW(parent));
+	wv->view->self = wv;
+	wv->view->delegate = &webViewDelegate;
+	wv->view->flags.acceptsFocus = 1;
+	WMCreateEventHandler(wv->view, StructureNotifyMask | KeyPressMask, handleEvents, wv);
+
+	wv->scroll = WMCreateScrollView(wv);
+	WMSetScrollViewRelief(wv->scroll, WRFlat);
+	WMSetScrollViewHasVerticalScroller(wv->scroll, True);
+	WMSetScrollViewHasHorizontalScroller(wv->scroll, True);
+	WMSetScrollViewLineScroll(wv->scroll, LINE_SCROLL);
+	wv->canvas = W_CreateView(WMWidgetView(wv->scroll));
+	WMSetViewPaintProc(wv->canvas, paintCanvas, wv);
+	WMCreateEventHandler(wv->canvas, ButtonPressMask | ButtonReleaseMask | PointerMotionMask, handleCanvasEvents,
+			     wv);
+	WMSetScrollViewContentView(wv->scroll, wv->canvas);
+	WMMapWidget(wv->scroll);
+	W_MapView(wv->canvas);
+	relayout(wv);
+	return wv;
+}

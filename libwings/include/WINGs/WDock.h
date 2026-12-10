@@ -24,6 +24,11 @@
 #ifndef _WDOCK_H_
 #define _WDOCK_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -92,6 +97,10 @@ int WMDockIconSize(int tileSize);
 
 #ifdef __cplusplus
 }
+#endif
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
 #endif
 
 #endif

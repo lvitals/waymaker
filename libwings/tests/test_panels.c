@@ -10,7 +10,7 @@
 #include "testui.h"
 #include "WINGsP.h"
 
-#include <WINGs/WDocument.h>
+#include <Quill/Quill.h>
 #include <WINGs/WEngines.h>
 
 #include <dirent.h>
@@ -1455,7 +1455,7 @@ static void testThumbnails(void)
 	/* a comic book: its cover, drawn by the document engine (no thumbnailer is installed here) */
 	{
 		char *book = wstrprintf("%s/book.cbz", base);
-		WMDocument *doc = WMCreateDocument(WMFindDocumentFormat("CBZ"), WMSextantPlatform(), NULL);
+		QLDocument *doc = QLCreateDocument(QLFindDocumentFormat("CBZ"), WMSextantPlatform(), NULL);
 		RImage *cover = RCreateImage(300, 400, False);
 		RColor red = { 200, 0, 0, 255 };
 
@@ -1463,8 +1463,8 @@ static void testThumbnails(void)
 		RClearImage(cover, &red);
 		WMInsertDocumentRImage(doc, 0, cover);
 		RReleaseImage(cover);
-		CHECK_INT(WMSaveDocument(doc, book, NULL), WMDocumentOK);
-		WMCloseDocument(doc);
+		CHECK_INT(QLSaveDocument(doc, book, NULL), QLDocumentOK);
+		QLCloseDocument(doc);
 		thumbsReady = 0;
 		CHECK(W_Thumbnail(book, "application/vnd.comicbook+zip", 64, thumbReady, NULL) == NULL);
 		W_ThumbnailsFinish();

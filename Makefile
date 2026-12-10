@@ -3,7 +3,7 @@
 # Plain POSIX make; needs only a C99 compiler and libc, plus wlroots 0.20,
 # wayland-server and xkbcommon for the compositor (src/).
 #
-#   make            build libwings, its examples, wterm, WPrefs (apps/WPrefs/), the dockapps (apps/dockapps/),
+#   make            build the engines (libsextant: the web; libquill: the documents), libwings, its examples, wterm, WPrefs (apps/WPrefs/), the dockapps (apps/dockapps/),
 #                   the file chooser of the programs (apps/portal/), the screenshots
 #                   (apps/wmshot/), the clipboard from the command line (apps/wmclip/),
 #                   the screen shared by the programs (apps/wmcast/), the login
@@ -44,6 +44,7 @@ WAYMAKER_ARGS =
 
 all:
 	cd libsextant && $(MAKE) all
+	cd libquill && $(MAKE) all
 	cd libwings && $(MAKE) all examples
 	cd apps/wterm && $(MAKE)
 	cd apps/WPrefs && $(MAKE)
@@ -64,6 +65,7 @@ test: check
 
 check:
 	cd libsextant && $(MAKE) check
+	cd libquill && $(MAKE) check
 	cd libwings && $(MAKE) check
 	cd apps/wterm && $(MAKE) check
 	cd apps/WPrefs && $(MAKE) check
@@ -93,6 +95,7 @@ debug: all
 
 install:
 	cd libsextant && $(MAKE) install PREFIX=$(PREFIX)
+	cd libquill && $(MAKE) install PREFIX=$(PREFIX)
 	cd libwings && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/wterm && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/WPrefs && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
@@ -135,6 +138,7 @@ outdated:
 
 uninstall:
 	cd libwings && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	cd libquill && $(MAKE) uninstall PREFIX=$(PREFIX)
 	cd libsextant && $(MAKE) uninstall PREFIX=$(PREFIX)
 	cd apps/wterm && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	cd apps/WPrefs && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)

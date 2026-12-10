@@ -15,6 +15,11 @@
 #ifndef _WFONTFILE_H_
 #define _WFONTFILE_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <stddef.h>
 
 /* the outline commands of W_FontFileGlyphPath: each a byte followed by points; a point is two zigzag varints
@@ -121,5 +126,9 @@ typedef struct {
 
 /* Fills up to `max` faces of a file; returns how many it has (0: not a font). */
 int W_ReadFontFileInfo(const char *path, W_FontFileInfo *info, int max);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

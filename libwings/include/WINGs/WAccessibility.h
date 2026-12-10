@@ -28,6 +28,11 @@
 #ifndef _WACCESSIBILITY_H_
 #define _WACCESSIBILITY_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <WINGs/WINGs.h>
 
 #ifdef __cplusplus
@@ -95,6 +100,10 @@ const char *W_LastSpokenText(void);
 
 #ifdef __cplusplus
 }
+#endif
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
 #endif
 
 #endif

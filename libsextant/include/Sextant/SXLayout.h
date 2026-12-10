@@ -22,6 +22,11 @@
 #include <Sextant/SXPlatform.h>
 #include <Sextant/SXStyle.h>
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 typedef struct SXLayout SXLayout;
 
 typedef struct {
@@ -46,7 +51,8 @@ void SXFreeLayout(SXLayout *layout);
 
 /* how far the content reaches: the root's margin box, the viewport at least */
 void SXLayoutSize(const SXLayout *layout, double *width, double *height);
-/* the layout painted through device; cssToPage takes CSS px to the device's page */
+/* the layout painted through device; cssToPage takes CSS px to the device's page. Its links (each a with an href,
+ * its address resolved) are given to the device too (SXAddLink: a link device, SXText.h, keeps them) */
 void SXPaintLayout(const SXLayout *layout, SXDevice *device, SXMatrix cssToPage);
 
 /* ---- What the boxes are ---- */
@@ -113,5 +119,9 @@ typedef struct {
  * style root (NULL: no root style); the size the caller's when size is auto */
 void SXPageGeometry(SXCascade *cascade, const SXStyle *root, const char *name, unsigned pseudos,
 		    double defaultWidth, double defaultHeight, SXPageBox *box);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

@@ -30,6 +30,11 @@
 #ifndef _WDOCKAPPS_H_
 #define _WDOCKAPPS_H_
 
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
+
 #include <WINGs/WUtil.h>
 #include <sys/types.h>
 
@@ -81,5 +86,9 @@ Bool WMHasPowerProfiles(void);	/* a power profiles service answers on the system
 
 /* tests: a directory standing for / and the PATH (NULL: the system's) */
 void W_SetDockAppsRoot(const char *root, const char *path);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif
