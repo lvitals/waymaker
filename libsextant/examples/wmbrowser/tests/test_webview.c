@@ -12,6 +12,7 @@
 #include "testui.h"
 
 #include "webview.h"
+#include "form.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -424,6 +425,90 @@ static void testNetwork(void)
 	wfree(nothing);
 }
 
+/* a form's URL (form.h): its entries in tree order, encoded, the action's query replaced */
+static char *submitted(const char *html, const char *submitterId)
+{
+	SXNode *document = SXParseHTML(html, strlen(html), 1);
+	SXNode *form = SXQuerySelector(document, "form");
+	const SXNode *submitter = submitterId ? SXGetElementById(document, submitterId) : NULL;
+	char *url = form ? FormSubmissionURL(form, submitter, "https://example.org/a/", "https://example.org/a/page") : NULL;
+	char *own = url ? wstrdup(url) : NULL;
+
+	free(url);
+	SXFreeNode(document);
+	return own;
+}
+
+static void testFormURL(void)
+{
+	char *url;
+	int submits;
+	SXNode *document;
+
+	url = submitted("<form action='/search?old=1#top'><input name=q value='a b&c'><input type=hidden name=ie "
+			"value=x><input type=checkbox name=c><input type=checkbox name=d checked>"
+			"<input type=radio name=r value=1 checked><input name=off disabled value=1><input value=noname>"
+			"<select name=s><option>one<option value=2 selected>two</select>"
+			"<select name=t><option> first  one </select><textarea name=ta>l1\nl2</textarea>"
+			"<input type=submit id=go name=btn value=Go><input type=submit name=other value=No></form>", "go");
+	CHECK_STR(url, "https://example.org/search?q=a+b%26c&ie=x&d=on&r=1&s=2&t=first+one&ta=l1%0D%0Al2&btn=Go#top");
+	wfree(url);
+	/* no action: the page's own URL; the form's encoding its accept-charset's, what it lacks a reference */
+	url = submitted("<form accept-charset='latin1'><input name=q value='a\xC3\xA7\xE6\x97\xA5'></form>", NULL);
+	CHECK_STR(url, "https://example.org/a/page?q=a%E7%26%2326085%3B");
+	wfree(url);
+	/* POST is not submitted yet; nor is a form leading to another scheme */
+	CHECK(submitted("<form method=post action=x><input name=q></form>", NULL) == NULL);
+	CHECK(submitted("<form action='mailto:a@example.org'><input name=q></form>", NULL) == NULL);
+	/* implicit submission: the default button, the first submit button; one field alone submits without one */
+	{
+		const char *html = "<form id=f><input name=a><button id=b>B</button><input type=submit></form>"
+			       "<form id=g><input name=a></form><form id=h><input name=a><input name=b></form>"
+			       "<form id=i><input name=a><input type=submit disabled></form>";
+
+		document = SXParseHTML(html, strlen(html), 1);
+	}
+	CHECK(FormDefaultButton(SXGetElementById(document, "f"), &submits) == SXGetElementById(document, "b"));
+	CHECK(submits);
+	CHECK(FormDefaultButton(SXGetElementById(document, "g"), &submits) == NULL && submits);
+	CHECK(FormDefaultButton(SXGetElementById(document, "h"), &submits) == NULL && !submits);
+	CHECK(FormDefaultButton(SXGetElementById(document, "i"), &submits) == NULL && !submits);
+	SXFreeNode(document);
+}
+
+/* a text field clicked and typed into, Backspace, Enter submitting the form; a submit button clicked */
+static void testFormTyping(void)
+{
+	openView();
+	SetWebViewLinkAction(view, linkAction, NULL);
+	SetWebViewHTML(view, "<!DOCTYPE html><body style='margin: 0'><form action='/search'>"
+			 "<input type=hidden name=ie value=UTF-8>"
+			 "<input name=q maxlength=6 style='display: block; width: 200px; height: 30px; margin: 0'>"
+			 "<input type=submit name=btn value=Go style='display: block; height: 30px; margin: 0'></form>",
+			 "https://example.org/a/");
+	WMFlushScreen(tScreen);
+	wfree(clicked);
+	clicked = NULL;
+	/* typed before the field is clicked: nothing goes into it */
+	tType(win, "x");
+	tClick(view, 20, 15);
+	tType(win, "a\xC3\xA7 bc");
+	tKey(win, WK_BackSpace, NULL, 0);
+	/* past maxlength: not taken */
+	tType(win, "defgh");
+	tKey(win, WK_Return, NULL, 0);
+	CHECK_STR(clicked, "https://example.org/search?ie=UTF-8&q=a%C3%A7+bde&btn=Go");
+	/* the button clicked, the field left: the same entries */
+	wfree(clicked);
+	clicked = NULL;
+	tClick(view, 10, 45);
+	CHECK_STR(clicked, "https://example.org/search?ie=UTF-8&q=a%C3%A7+bde&btn=Go");
+	wfree(clicked);
+	clicked = NULL;
+	SetWebViewLinkAction(view, NULL, NULL);
+	closeView();
+}
+
 int main(void)
 {
 	char *path;
@@ -438,6 +523,8 @@ int main(void)
 	RUN(testZoom);
 	RUN(testReload);
 	RUN(testNetwork);
+	RUN(testFormURL);
+	RUN(testFormTyping);
 	tCloseScreen();
 	kill(server, SIGTERM);
 	waitpid(server, NULL, 0);

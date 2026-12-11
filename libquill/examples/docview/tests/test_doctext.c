@@ -196,8 +196,8 @@ static void testLinks(void)
 	SXDevice *d = SXNewLinkDevice();
 	SXLinks *links;
 	char uri[] = "https://example.org/";
-	SXLink web = { 10, 10, 110, 30, uri, 0, 0, 0 };
-	SXLink page = { 50, 20, 150, 40, NULL, 3, -1, -1 };
+	SXLink web = { 10, 10, 110, 30, uri, 0, 0, 0, NULL };
+	SXLink page = { 50, 20, 150, 40, NULL, 3, -1, -1, NULL };
 
 	SXAddLink(d, &web);
 	SXAddLink(d, &page);

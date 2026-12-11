@@ -144,6 +144,27 @@ void W_CSSKeepStyle(W_CSSLayout *l, const W_DomNode *node, W_CSSPseudoElement ps
 	entry(l, node, pseudo, 1)->style = style;
 }
 
+W_CSSStyle *W_CSSTakeKeptStyle(W_CSSLayout *l, const W_DomNode *node, W_CSSPseudoElement pseudo,
+			       const W_CSSStyle *parent)
+{
+	W_CSSGenerated *g = entry(l, node, pseudo, 0);
+	W_CSSStyle *style;
+
+	if (g == NULL || g->style == NULL || W_CSSStyleParent(g->style) != parent)
+		return NULL;
+	style = g->style;
+	g->style = NULL;
+	return style;
+}
+
+void W_CSSFreeKeptStyles(W_CSSLayout *l)
+{
+	for (int i = l->generatedCount - 1; i >= 0; i--) {
+		W_FreeCSSStyle(l->generated[i].style);
+		l->generated[i].style = NULL;
+	}
+}
+
 /* ---- counters ---- */
 
 static long sumValues(long a, long b)

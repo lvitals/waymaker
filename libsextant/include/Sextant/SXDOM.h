@@ -137,6 +137,16 @@ int SXDocumentIsQuirks(const SXNode *document);
 /* the name of the character encoding it was read in, the Encoding Standard's ("windows-1252"); "UTF-8" when it was
  * text already */
 const char *SXDocumentEncoding(const SXNode *document);
+/*
+ * text (UTF-8, length bytes) in the encoding a label names ("windows-1252",
+ * "latin1"), as a form is submitted in it (the Encoding Standard's encode,
+ * HTML 4.10.21.8): what that encoding cannot hold written as a character
+ * reference ("&#1234;"); UTF-8 for UTF-16, for replacement and for those
+ * the engine does not encode yet (the multi-byte CJK ones), and for a
+ * label that names none. New bytes (free), *size of them and a NUL after;
+ * NULL when memory runs out
+ */
+unsigned char *SXEncodeText(const char *label, const char *text, size_t length, size_t *size);
 /* the document's base URL: its first <base href> resolved against url (NULL: none); a new string, NULL when there is
  * neither */
 char *SXDocumentBaseURL(const SXNode *document, const char *url);

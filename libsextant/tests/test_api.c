@@ -136,7 +136,7 @@ static void testDevices(void)
 	CountingDevice c;
 	SquareFont f;
 	SXPaint paint = SXSolidPaint(1, 0, 0);
-	SXLink link = { 0, 0, 10, 10, "https://example.org/", 0, -1, -1 };
+	SXLink link = { 0, 0, 10, 10, "https://example.org/", 0, -1, -1, NULL };
 	SXFontMetrics metrics;
 	SXPath path;
 
@@ -477,7 +477,7 @@ static void layOut(Laid *l, const char *html, const char *medium, double width, 
 {
 	SXCascadeOptions options = { .media = { .type = medium, .width = width, .height = height },
 				     .platform = &fontPlatform };
-	SXLayoutOptions layout = { width, height, "http://t/", &fontPlatform };
+	SXLayoutOptions layout = { width, height, "http://t/", &fontPlatform, NULL };
 
 	l->document = SXParseHTML(html, strlen(html), 1);
 	l->cascade = SXNewCascade(&options);
@@ -493,6 +493,53 @@ static void layDown(Laid *l)
 	SXFreeLayout(l->layout);
 	SXFreeCascade(l->cascade);
 	SXFreeNode(l->document);
+}
+
+/* the boxes, lines, markers and generated text of a few elements, as one string in out */
+static void describe(const Laid *l, char *out, size_t size)
+{
+	static const char *const ids[] = { "a", "b", "li", "c" };
+	size_t used = 0;
+
+	out[0] = 0;
+	for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); i++) {
+		SXNode *e = SXGetElementById(l->document, ids[i]);
+		SXRect r = { 0, 0, 0, 0 }, m = { 0, 0, 0, 0 };
+		char *line = e ? SXLayoutLineText(l->layout, e, 0) : NULL;
+		char *marker = e ? SXLayoutMarker(l->layout, e, &m) : NULL;
+
+		if (e)
+			SXLayoutBorderBox(l->layout, e, &r);
+		used += (size_t)snprintf(out + used, size - used, "%s %g %g %g %g %d [%s] [%s] %g;", ids[i], r.x, r.y,
+					 r.width, r.height, e ? SXLayoutLineCount(l->layout, e) : -1, line ? line : "",
+					 marker ? marker : "", m.x);
+		free(line);
+		free(marker);
+		if (used >= size)
+			return;
+	}
+}
+
+/* a layout that takes over the previous one's styles is the same layout (SXLayoutOptions.previous) */
+static void testLayoutPrevious(void)
+{
+	Laid l;
+	SXLayoutOptions options = { VIEW_WIDTH, VIEW_HEIGHT, "http://t/", &fontPlatform, NULL };
+	char first[1024], again[1024];
+
+	layOut(&l, "<style>#a::before { content: counter(n) '. '; counter-increment: n } ol { counter-reset: n }"
+	       "#b { width: 3em; padding: 1ex } #b::after { content: attr(id) }</style>"
+	       "<ol><li id=li>x</ol><p id=a style='font-size: 20px'>A <span>B</span></p>"
+	       "<div id=b>BB BB</div><p id=c style='color: red'>c", "screen", VIEW_WIDTH, VIEW_HEIGHT);
+	describe(&l, first, sizeof(first));
+	CHECK(strstr(first, "[1. A B]") != NULL);
+	for (int i = 0; i < 3; i++) {
+		options.previous = l.layout;
+		l.layout = SXLayoutDocument(l.cascade, l.document, &options);
+		describe(&l, again, sizeof(again));
+		CHECK_STR(again, first);
+	}
+	layDown(&l);
 }
 
 static void testLayout(void)
@@ -630,7 +677,7 @@ static void testLinkDevice(void)
 {
 	SXDevice *device = SXNewLinkDevice();
 	char uri[] = "http://t/a";
-	SXLink a = { 0, 0, 10, 10, uri, 0, 0, 0 }, b = { 5, 5, 20, 20, NULL, 3, -1, -1 };
+	SXLink a = { 0, 0, 10, 10, uri, 0, 0, 0, NULL }, b = { 5, 5, 20, 20, NULL, 3, -1, -1, NULL };
 	SXLinks *links;
 
 	SXAddLink(device, &a);
@@ -685,7 +732,7 @@ static void testDrawListOfSite(void)
 			   "<p>AB</p><a href='next.html'></a>";
 	SXCascadeOptions options = { .media = { .type = "screen", .width = VIEW_WIDTH, .height = VIEW_HEIGHT },
 				     .platform = &platform };
-	SXLayoutOptions layoutOptions = { VIEW_WIDTH, VIEW_HEIGHT, TEST_SITE, &platform };
+	SXLayoutOptions layoutOptions = { VIEW_WIDTH, VIEW_HEIGHT, TEST_SITE, &platform, NULL };
 	SXNode *document = SXParseHTML(html, strlen(html), 1);
 	SXCascade *cascade = SXNewCascade(&options);
 	SXLayout *layout;
@@ -753,6 +800,31 @@ static void testPages(void)
 }
 
 /* ---- UTF-8 (SXUnicode.h) ---- */
+
+/* text encoded as a form is submitted (Encoding Standard, html error mode) */
+static void testEncodeText(void)
+{
+	size_t size;
+	unsigned char *b;
+
+	/* windows-1252: "ação €" in its bytes, the euro its 0x80; what it lacks a character reference */
+	b = SXEncodeText("latin1", "a\xC3\xA7\xC3\xA3o \xE2\x82\xAC \xE6\x97\xA5", 14, &size);
+	CHECK(b != NULL);
+	CHECK_STR((char *)b, "a\xE7\xE3o \x80 &#26085;");
+	CHECK_INT((int)size, 15);
+	free(b);
+	/* UTF-8 as it is; UTF-16's output encoding is UTF-8; an unknown label UTF-8 */
+	b = SXEncodeText("utf-8", "\xE6\x97\xA5", 3, &size);
+	CHECK_STR((char *)b, "\xE6\x97\xA5");
+	free(b);
+	b = SXEncodeText("utf-16le", "\xC3\xA7", 2, &size);
+	CHECK_STR((char *)b, "\xC3\xA7");
+	free(b);
+	b = SXEncodeText("no such encoding", "x", 1, &size);
+	CHECK_STR((char *)b, "x");
+	CHECK_INT((int)size, 1);
+	free(b);
+}
 
 static void testUtf8(void)
 {
@@ -906,6 +978,8 @@ int main(void)
 	RUN(testPaintLinks);
 	RUN(testDrawListOfSite);
 	RUN(testStyleCache);
+	RUN(testLayoutPrevious);
+	RUN(testEncodeText);
 	RUN(testUtf8);
 	RUN(testVersion);
 	return testsDone();

@@ -131,6 +131,8 @@ enum {
 W_CSSStyle *W_CSSComputePageStyle(W_CSSCascade *cascade, const char *page, unsigned pseudos, const char *margin,
 				  const W_CSSStyle *parent);
 void W_FreeCSSStyle(W_CSSStyle *style);
+/* the style a style inherits from (W_CSSComputeStyle's parent), NULL the root's or a page's */
+const W_CSSStyle *W_CSSStyleParent(const W_CSSStyle *style);
 
 /*
  * A property's computed value in the style (by W_CSSPropertyIndex; a

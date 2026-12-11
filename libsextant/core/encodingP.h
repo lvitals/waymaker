@@ -70,6 +70,16 @@ int W_EncodingDecodes(const W_Encoding *encoding);
  */
 char *W_DecodeText(const W_Encoding *encoding, const unsigned char *bytes, size_t size, size_t *length);
 
+/*
+ * text (UTF-8, length bytes) encoded (the Encoding Standard's encode, its
+ * html error mode): a character the encoding cannot hold written as a
+ * character reference, "&#1234;". The encoding's output encoding first:
+ * UTF-16 and replacement are written as UTF-8, and so are those not
+ * encoded yet (the multi-byte CJK ones). New bytes (malloc), *size of
+ * them and a NUL after; NULL when memory runs out.
+ */
+unsigned char *W_EncodeText(const W_Encoding *encoding, const char *text, size_t length, size_t *size);
+
 /* how sure an encoding of HTML is (the HTML Standard's confidence) */
 typedef enum {
 	W_EncodingTentative,	/* from the prescan or the default: a <meta> parsed later may change it */

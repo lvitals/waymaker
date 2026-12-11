@@ -34,8 +34,8 @@ CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -I. -I$(WINGS)/include -I$(SEXTANT)/inc
 LINK = $(WINGS)/libwings.a $(SEXTANT)/libsextant.a $(OPENSSL_LIBS) $(THREAD_LIBS) $(LIBS)
 LINK_DEPS = $(WINGS)/libwings.a $(SEXTANT)/libsextant.a
 
-OBJS = webview.o platform.o docfont.o fetch.o loader.o
-HEADERS = webview.h platform.h docfont.h fetch.h loader.h
+OBJS = webview.o platform.o docfont.o fetch.o loader.o form.o
+HEADERS = webview.h platform.h docfont.h fetch.h loader.h form.h
 
 # the engine's public headers: a change in them (a platform operation added) builds wmbrowser again
 SEXTANT_API = $(SEXTANT)/include/Sextant/Sextant.h $(SEXTANT)/include/Sextant/SXDOM.h \

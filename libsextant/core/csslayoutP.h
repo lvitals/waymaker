@@ -313,6 +313,7 @@ struct SXLayout {
 	W_CSSBox *root;			/* the root element's box; NULL when display: none */
 	W_CSSBox *canvas;		/* the box whose background paints the canvas (the root's or the body's), or NULL */
 	W_CSSStyle **styles;		/* every style computed, freed with the layout (a style refers to its parent's) */
+	W_CSSLayout *previous;		/* while laid out: the layout whose styles are taken over (options.previous) */
 	int styleCount, styleCapacity;
 	W_CSSInlineBox **inlineBoxes;	/* every inline box, freed with the layout */
 	int inlineBoxCount, inlineBoxCapacity;
@@ -399,6 +400,12 @@ void W_CSSFreeInline(W_CSSInline *inlines);
 /* the style kept for an element or pseudo-element, NULL none; keeping one */
 W_CSSStyle *W_CSSKeptStyle(const W_CSSLayout *layout, const W_DomNode *node, W_CSSPseudoElement pseudo);
 void W_CSSKeepStyle(W_CSSLayout *layout, const W_DomNode *node, W_CSSPseudoElement pseudo, W_CSSStyle *style);
+/* the style kept for an element or pseudo-element when it was computed against parent: taken out of the layout's
+ * entries (the caller holds it), NULL when there is none */
+W_CSSStyle *W_CSSTakeKeptStyle(W_CSSLayout *layout, const W_DomNode *node, W_CSSPseudoElement pseudo,
+			       const W_CSSStyle *parent);
+/* the styles still kept freed, the last kept first */
+void W_CSSFreeKeptStyles(W_CSSLayout *layout);
 /* an element's or pseudo-element's counter-reset, counter-increment and counter-set, depth how deep it is;
  * listItem: it is a list item, which increments list-item */
 void W_CSSApplyCounters(W_CSSLayout *layout, const W_CSSStyle *style, int depth, int listItem);

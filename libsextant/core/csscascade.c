@@ -4090,6 +4090,11 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 	return style;
 }
 
+const W_CSSStyle *W_CSSStyleParent(const W_CSSStyle *style)
+{
+	return style->parent;
+}
+
 void W_FreeCSSStyle(W_CSSStyle *style)
 {
 	if (style == NULL)

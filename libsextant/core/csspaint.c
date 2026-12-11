@@ -69,10 +69,16 @@ static void addLink(Painter *p, const W_DomNode *node, double x0, double y0, dou
 	const char *href;
 	double xs[4], ys[4];
 	SXLink link;
-	char *uri;
+	char *uri = NULL;
+	int control;
 
-	if (p->device->ops->addLink == NULL || node == NULL || !W_DomIsHTML(node, "a") ||
-	    (href = W_DomAttributeValue(node, "href")) == NULL || (uri = W_ResolveURL(p->l->base, href)) == NULL)
+	if (p->device->ops->addLink == NULL || node == NULL)
+		return;
+	/* a form's controls too: where they are clicked, leading nowhere */
+	control = W_DomIsHTML(node, "input") || W_DomIsHTML(node, "button") || W_DomIsHTML(node, "select")
+	    || W_DomIsHTML(node, "textarea");
+	if (!control && (!W_DomIsHTML(node, "a") || (href = W_DomAttributeValue(node, "href")) == NULL
+			 || (uri = W_ResolveURL(p->l->base, href)) == NULL))
 		return;
 	SXMatrixApply(p->toPage, x0, y0, &xs[0], &ys[0]);
 	SXMatrixApply(p->toPage, x1, y0, &xs[1], &ys[1]);
@@ -83,8 +89,9 @@ static void addLink(Painter *p, const W_DomNode *node, double x0, double y0, dou
 	link.y0 = fmin(fmin(ys[0], ys[1]), fmin(ys[2], ys[3]));
 	link.y1 = fmax(fmax(ys[0], ys[1]), fmax(ys[2], ys[3]));
 	link.uri = uri;
-	link.page = 0;
+	link.page = control ? -1 : 0;
 	link.x = link.y = -1;
+	link.element = node;
 	SXAddLink(p->device, &link);
 	SX_Free(uri);
 }

@@ -683,10 +683,13 @@ static const SXLink *linkAt(DocumentView *dv, int x, int y)
 	int page;
 	double px, py;
 	SXLinks *links;
+	const SXLink *link;
 
 	if (!canvasToPage(dv, x, y, &page, &px, &py) || (links = pageLinks(dv, page)) == NULL)
 		return NULL;
-	return SXLinkAtPoint(links, px, py);
+	link = SXLinkAtPoint(links, px, py);
+	/* a form control's area leads nowhere: no link here */
+	return link && (link->uri || link->page >= 0) ? link : NULL;
 }
 
 static void followLink(DocumentView *dv, const SXLink *link)

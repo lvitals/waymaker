@@ -405,7 +405,11 @@ static W_CSSStyle *styleFor(W_CSSLayout *l, const W_DomNode *element, const W_CS
 	W_CSSStyle *style = W_CSSKeptStyle(l, element, pseudo);
 
 	if (style == NULL) {
-		style = keepStyle(l, W_CSSComputeStyle(l->cascade, element, parent, pseudo));
+		/* the previous layout's, when made against the same parent: then the same style */
+		style = l->previous ? W_CSSTakeKeptStyle(l->previous, element, pseudo, parent) : NULL;
+		if (style == NULL)
+			style = W_CSSComputeStyle(l->cascade, element, parent, pseudo);
+		keepStyle(l, style);
 		W_CSSKeepStyle(l, element, pseudo, style);
 	}
 	return style;
@@ -3412,6 +3416,36 @@ static int hasBackground(const W_CSSLayout *l, const W_CSSBox *box)
 	return 0;
 }
 
+/*
+ * The previous layout (options.previous) let go of all but its styles,
+ * before the new one is made: its boxes are not kept alongside the new
+ * ones. Its styles stay in its entries, where styleFor takes them.
+ */
+static void takeOver(W_CSSLayout *l, W_CSSLayout *previous)
+{
+	freeBox(previous->root);
+	for (int i = 0; i < previous->positionedCount; i++)
+		freeBox(previous->positioned[i]);
+	for (int i = 0; i < previous->inlineBoxCount; i++)
+		SX_Free(previous->inlineBoxes[i]);
+	previous->root = previous->canvas = NULL;
+	previous->positionedCount = previous->inlineBoxCount = 0;
+	/* every style of it is in its entries: freed from there, those not taken */
+	previous->styleCount = 0;
+	l->previous = previous;
+	l->options.previous = NULL;
+}
+
+/* the previous layout's styles that were not taken, and the rest of it, freed */
+static void dropPrevious(W_CSSLayout *l)
+{
+	if (l->previous == NULL)
+		return;
+	W_CSSFreeKeptStyles(l->previous);
+	W_FreeCSSLayout(l->previous);
+	l->previous = NULL;
+}
+
 W_CSSLayout *W_CSSLayoutDocument(W_CSSCascade *cascade, const W_DomNode *document, const W_CSSLayoutOptions *options)
 {
 	W_CSSLayout *l = SX_Alloc(sizeof(W_CSSLayout));
@@ -3424,6 +3458,8 @@ W_CSSLayout *W_CSSLayoutDocument(W_CSSCascade *cascade, const W_DomNode *documen
 	l->base = W_DocumentBaseURL(document, options->base);
 	l->width = options->viewportWidth;
 	l->height = options->viewportHeight;
+	if (options->previous)
+		takeOver(l, options->previous);
 	if (rootNode) {
 		W_CSSStyle *style = styleFor(l, rootNode, NULL, W_CSSNoPseudoElement);
 		Display d = displayOf(style);
@@ -3463,6 +3499,7 @@ W_CSSLayout *W_CSSLayoutDocument(W_CSSCascade *cascade, const W_DomNode *documen
 					}
 		}
 	}
+	dropPrevious(l);
 	return l;
 }
 

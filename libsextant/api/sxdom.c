@@ -289,6 +289,13 @@ const char *SXDocumentEncoding(const SXNode *document)
 	return document->encoding ? document->encoding : W_EncodingUTF8()->name;
 }
 
+unsigned char *SXEncodeText(const char *label, const char *text, size_t length, size_t *size)
+{
+	const W_Encoding *encoding = label ? W_EncodingForLabel(label, strlen(label)) : NULL;
+
+	return W_EncodeText(encoding ? encoding : W_EncodingUTF8(), text, length, size);
+}
+
 char *SXDocumentBaseURL(const SXNode *document, const char *url)
 {
 	return W_DocumentBaseURL(document, url);

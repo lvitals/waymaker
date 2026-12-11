@@ -38,6 +38,15 @@ typedef struct {
 	 * is drawn, none takes room), no image, no system color
 	 */
 	const SXPlatform *platform;
+	/*
+	 * A layout made before of the same cascade and document, NULL none:
+	 * the new one takes over its computed styles instead of computing
+	 * them again, and frees it (the call owns it). Give one only when
+	 * nothing a style is computed from has changed since: the cascade
+	 * (its sheets, its medium), the document, the fonts the platform
+	 * has (a picture that came, a scroll, are not such a change)
+	 */
+	SXLayout *previous;
 } SXLayoutOptions;
 
 /*

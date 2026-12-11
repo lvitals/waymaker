@@ -35,6 +35,7 @@
 #include "platform.h"
 #include "fetch.h"
 #include "loader.h"
+#include "form.h"
 
 #include <Sextant/Sextant.h>
 
@@ -118,6 +119,7 @@ struct WebView {
 	SXStyleCache *styleCache;	/* the page's style sheets parsed once, for all its cascades */
 	double cascadeWidth, cascadeHeight;
 	int stylesStale;	/* a style sheet (or what is not a picture) came, or a new page: the cascade made again */
+	int onlyPictures;	/* since the last layout only pictures came: its computed styles still hold */
 	SXLayout *layout;
 	SXLinks *links;		/* where the links are with the page scrolled to linksScroll (fixed and sticky ones move) */
 	WMPoint linksScroll;
@@ -133,6 +135,8 @@ struct WebView {
 	Bool pressed;
 	int pressX, pressY;
 	const SXLink *pressedLink;
+	/* the control typed into (form.h): an element of the page shown, NULL none */
+	SXNode *focused;
 
 	WebViewAction *action;
 	void *actionData;
@@ -203,14 +207,17 @@ static void relayout(WebView *wv)
 	double width = WMAX(1, (double)visible.size.width / wv->zoom);
 	double height = WMAX(1, (double)visible.size.height / wv->zoom);
 	double w = 0, h = 0;
+	SXLayout *previous = wv->layout;
 
+	/* the layout let go but for its styles, which the next one may take over (SXLayoutOptions.previous) */
+	wv->layout = NULL;
 	dropLayout(wv);
 	wv->laidWidth = (double)visible.size.width;
 	wv->laidZoom = wv->zoom;
 	if (wv->document) {
 		SXCascadeOptions options = { .media = { .type = "screen", .width = width, .height = height,
 							.color = SCREEN_COLOR_BITS }, .platform = platform };
-		SXLayoutOptions layout = { width, height, wv->base, platform };
+		SXLayoutOptions layout = { width, height, wv->base, platform, NULL };
 
 		/* the style sheets parsed once a page: a cascade made again reads them from the page's cache */
 		if (wv->styleCache == NULL)
@@ -218,6 +225,9 @@ static void relayout(WebView *wv)
 		options.cache = wv->styleCache;
 		/* the style sheets read and the rules indexed once, while nothing they depend on changes */
 		if (wv->cascade == NULL || wv->stylesStale || width != wv->cascadeWidth || height != wv->cascadeHeight) {
+			/* its styles the cascade's that goes: freed first */
+			SXFreeLayout(previous);
+			previous = NULL;
 			dropCascade(wv);
 			wv->cascade = SXNewCascade(&options);
 			SXCascadeAddHTMLStyle(wv->cascade, wv->document);
@@ -228,7 +238,14 @@ static void relayout(WebView *wv)
 			wv->cascadeHeight = height;
 			wv->stylesStale = 0;
 		}
+		/* the styles computed again only when what they are computed from may have changed */
+		layout.previous = wv->onlyPictures ? previous : NULL;
+		if (layout.previous == NULL)
+			SXFreeLayout(previous);
 		wv->layout = SXLayoutDocument(wv->cascade, wv->document, &layout);
+		wv->onlyPictures = 1;
+	} else {
+		SXFreeLayout(previous);
 	}
 	if (wv->layout) {
 		SXLayoutSize(wv->layout, &w, &h);
@@ -253,6 +270,33 @@ static uint32_t *toARGB(const unsigned char *rgba, size_t count)
 	for (size_t i = 0; i < count; i++, rgba += 4)
 		pixels[i] = OPAQUE_ARGB | (uint32_t)rgba[0] << 16 | (uint32_t)rgba[1] << 8 | rgba[2];
 	return pixels;
+}
+
+/*
+ * Where text typed into the focused control goes: a line as high as the
+ * control's last line, after its text (at its start when the control is
+ * empty and shows its placeholder)
+ */
+static void paintCaret(WebView *wv, WMPainter *p)
+{
+	SXRect line;
+	char *value;
+	double x;
+	int lines;
+
+	if (wv->focused == NULL || wv->layout == NULL || (lines = SXLayoutLineCount(wv->layout, wv->focused)) == 0
+	    || !SXLayoutLine(wv->layout, wv->focused, lines - 1, &line))
+		return;
+	value = TextControlValue(wv->focused);
+	x = value && value[0] ? line.x + line.width : line.x;
+	free(value);
+	{
+		WMColor *black = WMBlackColor(WMPainterScreen(p));
+
+		WMPaintFillRect(p, black, (int)floor(x * wv->zoom), (int)floor(line.y * wv->zoom), 1,
+				(unsigned)WMAX(1, ceil(line.height * wv->zoom)));
+		WMReleaseColor(black);
+	}
 }
 
 static void paintCanvas(WMView *view, WMPainter *p, void *data)
@@ -290,6 +334,7 @@ static void paintCanvas(WMView *view, WMPainter *p, void *data)
 	free(rgba);
 	WMPaintDeviceARGB(p, pixels, width, height, width, clip.pos.x, clip.pos.y);
 	wfree(pixels);
+	paintCaret(wv, p);
 }
 
 /* ------------------------------------------------------------------ */
@@ -437,6 +482,8 @@ static void resourceCame(const char *url, unsigned char *bytes, size_t size, Fet
 			}
 			if (r->sheet && bytes)
 				wv->stylesStale = 1;	/* a style sheet: the cascade reads it */
+			if (picture == NULL)
+				wv->onlyPictures = 0;	/* a font, a sheet: a style may compute otherwise */
 			relayoutSoon(wv);
 			return;
 		}
@@ -626,6 +673,7 @@ static void showDocument(WebView *wv, SXNode *document, const char *url)
 	dropStyleCache(wv);
 	dropResources(wv);
 	dropFonts(wv);
+	wv->focused = NULL;	/* an element of the page that goes */
 	SXFreeNode(wv->document);
 	wfree(wv->url);
 	free(wv->base);
@@ -925,6 +973,110 @@ static void followLink(WebView *wv, const char *uri)
 }
 
 /* ------------------------------------------------------------------ */
+/* Forms                                                              */
+/* ------------------------------------------------------------------ */
+
+/* the focused control's text changed: shown at once, its styles computed again (a selector may read its value) */
+static void controlChanged(WebView *wv, const char *value)
+{
+	SetTextControlValue(wv->focused, value);
+	wv->onlyPictures = 0;
+	relayout(wv);
+}
+
+static void focusControl(WebView *wv, SXNode *control)
+{
+	if (wv->focused == control)
+		return;
+	wv->focused = control;
+	WMRedisplayView(wv->canvas);
+}
+
+/* form submitted by submitter (NULL: by the form itself): the page it leads to followed as a link is */
+static void submitForm(WebView *wv, const SXNode *form, const SXNode *submitter)
+{
+	char *url;
+
+	if (form == NULL || (url = FormSubmissionURL(form, submitter, wv->base, wv->url)) == NULL)
+		return;
+	followLink(wv, url);
+	free(url);
+}
+
+/* a control clicked: a text field focused, a submit button submitting its form */
+static void controlClicked(WebView *wv, SXNode *control)
+{
+	if (IsTextControl(control)) {
+		focusControl(wv, control);
+	} else {
+		focusControl(wv, NULL);
+		if (IsSubmitButton(control))
+			submitForm(wv, FormOwner(control), control);
+	}
+}
+
+/* how many characters (code points) a UTF-8 text holds */
+static long characters(const char *text)
+{
+	long n = 0;
+
+	for (; *text; text++)
+		n += ((unsigned char)*text & 0xC0) != 0x80;
+	return n;
+}
+
+/*
+ * A key typed into the focused control: its text put at the end (as
+ * many characters as maxlength allows), Backspace taking the last one
+ * away, Enter submitting the form (implicit submission, 4.10.21.2) or
+ * breaking a textarea's line, Escape leaving the control. 0 when the key
+ * is not the control's (it scrolls the page, say).
+ */
+static int typedIntoControl(WebView *wv, WMEvent *event)
+{
+	char *value = TextControlValue(wv->focused), *changed = NULL;
+	const char *max = SXElementAttribute(wv->focused, "maxlength");
+	int textarea = SXElementIsHTML(wv->focused, "textarea"), used = 1;
+	size_t n = value ? strlen(value) : 0;
+
+	if (value == NULL)
+		return 0;
+	if (event->keysym == WK_Escape) {
+		focusControl(wv, NULL);
+	} else if ((event->keysym == WK_Return || event->keysym == WK_KP_Enter) && !textarea) {
+		const SXNode *form = FormOwner(wv->focused), *button;
+		int submits = 0;
+
+		button = form ? FormDefaultButton(form, &submits) : NULL;
+		if (submits)
+			submitForm(wv, form, button);
+	} else if (event->keysym == WK_BackSpace) {
+		while (n > 0 && ((unsigned char)value[n - 1] & 0xC0) == 0x80)
+			n--;
+		if (n > 0) {
+			value[n - 1] = 0;
+			changed = value;
+		}
+	} else {
+		const char *text = (event->keysym == WK_Return || event->keysym == WK_KP_Enter) ? "\n" : event->text;
+
+		used = text[0] && (unsigned char)text[0] >= 0x20 && text[0] != 0x7F
+		    && !(event->state & (ControlMask | Mod1Mask));
+		if (text[0] == '\n')
+			used = 1;
+		if (used && !(max && atol(max) >= 0 && characters(value) + characters(text) > atol(max))) {
+			changed = wstrconcat(value, text);
+			free(value);
+			value = changed;
+		}
+	}
+	if (changed)
+		controlChanged(wv, changed);
+	free(value);
+	return used;
+}
+
+/* ------------------------------------------------------------------ */
 /* Events                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -949,12 +1101,20 @@ static void handleCanvasEvents(WMEvent *event, void *data)
 		/* a click: on the link pressed, the pointer not moved away */
 		if (wv->pressedLink && wv->pressedLink == linkAt(wv, event->x, event->y) &&
 		    abs(event->x - wv->pressX) <= DRAG_THRESHOLD && abs(event->y - wv->pressY) <= DRAG_THRESHOLD)
-			followLink(wv, wv->pressedLink->uri);
+			wv->pressedLink->uri ? followLink(wv, wv->pressedLink->uri)
+				: controlClicked(wv, (SXNode *)wv->pressedLink->element);
+		else if (wv->pressedLink == NULL)
+			focusControl(wv, NULL);
 		wv->pressedLink = NULL;
 		break;
-	case MotionNotify:
-		WMSetViewCursor(wv->canvas, linkAt(wv, event->x, event->y) ? WCPointer : WCDefault);
+	case MotionNotify: {
+		const SXLink *link = linkAt(wv, event->x, event->y);
+
+		/* a hand over a link, a beam over a text field */
+		WMSetViewCursor(wv->canvas, link == NULL ? WCDefault : link->uri ? WCPointer
+				: IsTextControl(link->element) ? WCText : WCDefault);
 		break;
+	}
 	}
 }
 
@@ -963,6 +1123,8 @@ static void keyPressed(WebView *wv, WMEvent *event)
 	WMRect visible = WMGetScrollViewVisibleRect(wv->scroll);
 	int screen = WMAX(LINE_SCROLL, (int)visible.size.height - LINE_SCROLL);
 
+	if (wv->focused && typedIntoControl(wv, event))
+		return;
 	switch (event->keysym) {
 	case WK_Page_Down:
 	case WK_space:

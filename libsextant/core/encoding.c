@@ -20,6 +20,7 @@
 
 #include <Sextant/SXUnicode.h>
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -504,4 +505,48 @@ const W_Encoding *W_SniffHTMLEncoding(const unsigned char *bytes, size_t size, c
 	if (confidence)
 		*confidence = how;
 	return found;
+}
+
+/* ------------------------------------------------------------------ */
+/* Encoding                                                           */
+/* ------------------------------------------------------------------ */
+
+#define REFERENCE_MAX 10	/* "&#1114111;" */
+
+unsigned char *W_EncodeText(const W_Encoding *encoding, const char *text, size_t length, size_t *size)
+{
+	int asUTF8 = encoding->kind != W_EncodingKindSingleByte && encoding->kind != W_EncodingKindUserDefined;
+	unsigned char *out;
+	size_t n = 0;
+
+	if (length > ((size_t)-1 - 1) / REFERENCE_MAX || (out = malloc(length * REFERENCE_MAX + 1)) == NULL)
+		return NULL;
+	if (asUTF8) {
+		/* UTF-8, and those whose output encoding is UTF-8 (UTF-16, replacement), or not encoded yet */
+		memcpy(out, text, length);
+		n = length;
+	}
+	for (size_t i = 0; !asUTF8 && i < length;) {
+		unsigned c;
+		int byte = -1;
+
+		i += (size_t)SXUtf8Decode(text + i, length - i, &c);
+		if (c < ASCII_LIMIT)
+			byte = (int)c;
+		else if (encoding->kind == W_EncodingKindUserDefined && c >= USER_DEFINED_BASE
+			 && c < USER_DEFINED_BASE + W_ENCODING_HIGH_BYTES)
+			byte = (int)(c - USER_DEFINED_BASE + ASCII_LIMIT);
+		else if (encoding->kind == W_EncodingKindSingleByte)
+			for (int k = 0; k < W_ENCODING_HIGH_BYTES && byte < 0; k++)
+				if (W_EncodingIndexes[encoding->index][k] == c)
+					byte = k + ASCII_LIMIT;
+		if (byte >= 0)
+			out[n++] = (unsigned char)byte;
+		else
+			n += (size_t)sprintf((char *)out + n, "&#%u;", c);
+	}
+	out[n] = 0;
+	if (size)
+		*size = n;
+	return out;
 }

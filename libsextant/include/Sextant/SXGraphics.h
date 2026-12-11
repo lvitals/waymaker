@@ -223,12 +223,18 @@ static inline void SXGetFontMetrics(SXFont *font, SXFontMetrics *metrics)
 
 typedef struct SXDevice SXDevice;
 
-/* a link of a page: where it is clicked and where it leads */
+/*
+ * A link of a page: where it is clicked and where it leads. A web page
+ * gives also the areas of the elements that take input (a form's
+ * controls): element one of them, uri NULL and page -1, leading nowhere.
+ */
 typedef struct {
 	double x0, y0, x1, y1;	/* its area, page points from the top left corner, y down */
 	const char *uri;	/* a web address, a mail address, a file; NULL: a place of the same document */
-	int page;		/* uri NULL: the page of that place (0 the first) */
+	int page;		/* uri NULL: the page of that place (0 the first); -1 none (a control's area) */
 	double x, y;		/* and its point, page points; negative: the page's top left */
+	/* the element it is of (SXDOM.h's SXNode; a web page's: the a, or the control), NULL not known */
+	const struct SXNode *element;
 } SXLink;
 
 /* how a color goes onto what is below it (ISO 32000-2, 11.3.5; CSS Compositing and Blending Level 1) */
