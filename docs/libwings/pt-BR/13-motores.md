@@ -136,8 +136,12 @@ WMAddThumbnailReader(&documents);
   uma lista de fontes espera o arquivo em vez de baixar o formato
   seguinte.
 
-`make examples` os compila com as árvores dos motores ao lado
-(`../libsextant`, `../libquill`); `make check-examples` roda os testes
+Cada um tem seu próprio `Makefile`, que declara as bibliotecas que
+linka (docview: libwings, libquill, libsextant; wmbrowser: libwings,
+libsextant, OpenSSL, threads) e compila seus testes (`tests/`): `make`
+e `make check` em `examples/docview` ou `examples/wmbrowser`. Da
+libwings, `make examples` os compila com as árvores dos motores ao lado
+(`../libsextant`, `../libquill`) e `make check-examples` roda os testes
 deles, no backend headless.
 
 ## 13.6 O que mantém assim

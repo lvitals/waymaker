@@ -24,7 +24,8 @@
 #include <string.h>
 #include <strings.h>
 
-#define FONT_FILE "data/fonts/WaymakerMono-Regular.ttf"
+/* libwings's fonts and test data, from its tree (the Makefile says where) */
+#define FONT_FILE WINGS_DIR "/data/fonts/WaymakerMono-Regular.ttf"
 #define VIEWPORT_WIDTH 800
 #define VIEWPORT_HEIGHT 600
 #define FONT_SIZE 16		/* medium */
@@ -77,8 +78,8 @@ static unsigned char *colorPNG(int width, int height, int r, int g, int b, size_
 }
 
 /* the fonts the pages bring (@font-face): Waymaker Sans as TrueType, WOFF and WOFF 2; the URLs asked for, in order */
-#define SANS_FILE "data/fonts/WaymakerSans-Regular.ttf"
-#define SANS_WOFF2_FILE "tests/data/woff2/WaymakerSans-Regular.woff2"
+#define SANS_FILE WINGS_DIR "/data/fonts/WaymakerSans-Regular.ttf"
+#define SANS_WOFF2_FILE WINGS_DIR "/tests/data/woff2/WaymakerSans-Regular.woff2"
 static unsigned char *sansTTF, *sansWOFF, *sansWOFF2;
 static size_t sansTTFSize, sansWOFFSize, sansWOFF2Size;
 static char asked[1024];

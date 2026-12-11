@@ -132,9 +132,13 @@ WMAddThumbnailReader(&documents);
   platform tells the engine what is still coming (`loading`), so a
   font list waits for its file instead of fetching the next format.
 
-`make examples` builds them with the engines' trees beside
-(`../libsextant`, `../libquill`); `make check-examples` runs their tests,
-on the headless backend.
+Each has its own `Makefile`, which declares the libraries it links
+(docview: libwings, libquill, libsextant; wmbrowser: libwings,
+libsextant, OpenSSL, threads) and builds its tests (`tests/`):
+`make` and `make check` in `examples/docview` or `examples/wmbrowser`.
+From libwings, `make examples` builds them with the engines' trees beside
+(`../libsextant`, `../libquill`) and `make check-examples` runs their
+tests, on the headless backend.
 
 ## 13.6 What keeps it so
 

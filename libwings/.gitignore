@@ -63,11 +63,5 @@ src/catalog.c
 # make gallery
 gallery/
 tests/test_crypto
-examples/docview/docview
-examples/wmbrowser/wmbrowser
-examples/docview/test_*
-!examples/docview/test_*.c
-examples/wmbrowser/test_*
-!examples/wmbrowser/test_*.c
 tools/genwebp
 tools/genbrotli

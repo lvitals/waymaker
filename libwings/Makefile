@@ -100,25 +100,9 @@ EXAMPLE_OBJS = examples/gallery.o examples/colorpick.o examples/fontl.o examples
 	examples/imageview.o examples/dockapp.o examples/layout.o
 
 # docview and wmbrowser: programs of documents and of the web, each with a widget and a
-# platform of its own (examples/docview, examples/wmbrowser), libwings and the engines
-# composed. The engines are linked from their trees, as libwings.a is
-SEXTANT = ../libsextant
-QUILL = ../libquill
-ENGINE_CPPFLAGS = -D_POSIX_C_SOURCE=200809L -Iinclude -I$(SEXTANT)/include -I$(QUILL)/include $(CPPFLAGS)
-ENGINE_EXAMPLES = examples/docview/docview examples/wmbrowser/wmbrowser
-DOCVIEW_OBJS = examples/docview/documentview.o examples/docview/platform.o examples/docview/pictures.o \
-	examples/docview/docfont.o
-WMBROWSER_OBJS = examples/wmbrowser/webview.o examples/wmbrowser/platform.o examples/wmbrowser/docfont.o \
-	examples/wmbrowser/fetch.o examples/wmbrowser/loader.o
-DOCVIEW_TESTS = examples/docview/test_archive examples/docview/test_document examples/docview/test_docfont \
-	examples/docview/test_doctext examples/docview/test_documentview
-WMBROWSER_TESTS = examples/wmbrowser/test_csslayout examples/wmbrowser/test_webview examples/wmbrowser/test_fetch
-DOCVIEW_LINK = libwings.a $(QUILL)/libquill.a $(SEXTANT)/libsextant.a $(LIBS)
-# TLS for https: (examples/wmbrowser/fetch.c): OpenSSL, as pkg-config openssl names it
-OPENSSL_LIBS = -lssl -lcrypto
-# the loads of wmbrowser run on threads (examples/wmbrowser/loader.c)
-THREAD_LIBS = -pthread
-WMBROWSER_LINK = libwings.a $(SEXTANT)/libsextant.a $(OPENSSL_LIBS) $(THREAD_LIBS) $(LIBS)
+# platform of its own, libwings and the engines (../libsextant, ../libquill) composed.
+# Each is built by its own Makefile, which declares the libraries it links, and has its tests
+PROGRAM_EXAMPLES = examples/docview examples/wmbrowser
 
 TEST_HEADERS = tests/test.h tests/testui.h
 
@@ -256,7 +240,7 @@ check-layers:
 
 # --- examples -----------------------------------------------------------
 
-examples: $(EXAMPLES) $(ENGINE_EXAMPLES)
+examples: $(EXAMPLES) program-examples
 
 examples/gallery: examples/gallery.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ examples/gallery.o libwings.a $(LIBS)
@@ -428,96 +412,22 @@ uninstall:
 	rm -rf $(DESTDIR)$(PREFIX)/share/fonts/waymaker
 	-rmdir $(DESTDIR)$(PREFIX)/include/WINGs 2>/dev/null
 
-clean:
+clean: clean-examples
 	rm -f libwings.a libwings.so libwings.so.$(SOVERSION) libwings.so.$(VERSION) $(OBJS) \
 		$(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genkeysyms tools/mkfonts tools/po2c src/catalog.c \
-		$(EXAMPLES) $(EXAMPLE_OBJS) tests/*.png $(ENGINE_EXAMPLES) $(DOCVIEW_TESTS) $(WMBROWSER_TESTS) \
-		examples/docview/*.o examples/wmbrowser/*.o
+		$(EXAMPLES) $(EXAMPLE_OBJS) tests/*.png
 	rm -rf tests/accounts.tmp tests/sessions.tmp
 
-.PHONY: all test check check-layers check-exports keysyms tools fontdata rgbtable bidiclass webpdata brotlidata fonts pot install install-so uninstall clean examples check-examples FORCE
+.PHONY: all test check check-layers check-exports keysyms tools fontdata rgbtable bidiclass webpdata brotlidata fonts pot install install-so uninstall clean examples program-examples check-examples clean-examples FORCE
 
 # --- docview and wmbrowser ----------------------------------------------
+# each has its Makefile, which says what it links and builds its tests
 
-check-examples: $(DOCVIEW_TESTS) $(WMBROWSER_TESTS)
-	@failed=0; for t in $(DOCVIEW_TESTS) $(WMBROWSER_TESTS); do ./$$t || failed=1; done; \
-	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all example tests passed"
+program-examples: FORCE
+	@for d in $(PROGRAM_EXAMPLES); do (cd $$d && $(MAKE)) || exit 1; done
 
-$(SEXTANT)/libsextant.a: FORCE
-	cd $(SEXTANT) && $(MAKE) libsextant.a
-$(QUILL)/libquill.a: FORCE
-	cd $(QUILL) && $(MAKE) libquill.a
-FORCE:
+check-examples: FORCE
+	@for d in $(PROGRAM_EXAMPLES); do (cd $$d && $(MAKE) check) || exit 1; done
 
-examples/docview/docview: examples/docview/docview.o $(DOCVIEW_OBJS) libwings.a $(QUILL)/libquill.a $(SEXTANT)/libsextant.a
-	$(CC) $(LDFLAGS) -o $@ examples/docview/docview.o $(DOCVIEW_OBJS) $(DOCVIEW_LINK)
-examples/wmbrowser/wmbrowser: examples/wmbrowser/wmbrowser.o $(WMBROWSER_OBJS) libwings.a $(SEXTANT)/libsextant.a
-	$(CC) $(LDFLAGS) -o $@ examples/wmbrowser/wmbrowser.o $(WMBROWSER_OBJS) $(WMBROWSER_LINK)
-
-examples/docview/test_archive: examples/docview/test_archive.o $(DOCVIEW_OBJS) libwings.a $(QUILL)/libquill.a $(SEXTANT)/libsextant.a
-	$(CC) $(LDFLAGS) -o $@ examples/docview/test_archive.o $(DOCVIEW_OBJS) $(DOCVIEW_LINK)
-examples/docview/test_document: examples/docview/test_document.o $(DOCVIEW_OBJS) libwings.a $(QUILL)/libquill.a $(SEXTANT)/libsextant.a
-	$(CC) $(LDFLAGS) -o $@ examples/docview/test_document.o $(DOCVIEW_OBJS) $(DOCVIEW_LINK)
-examples/docview/test_docfont: examples/docview/test_docfont.o $(DOCVIEW_OBJS) libwings.a $(QUILL)/libquill.a $(SEXTANT)/libsextant.a
-	$(CC) $(LDFLAGS) -o $@ examples/docview/test_docfont.o $(DOCVIEW_OBJS) $(DOCVIEW_LINK)
-examples/docview/test_doctext: examples/docview/test_doctext.o $(DOCVIEW_OBJS) libwings.a $(QUILL)/libquill.a $(SEXTANT)/libsextant.a
-	$(CC) $(LDFLAGS) -o $@ examples/docview/test_doctext.o $(DOCVIEW_OBJS) $(DOCVIEW_LINK)
-examples/docview/test_documentview: examples/docview/test_documentview.o $(DOCVIEW_OBJS) libwings.a $(QUILL)/libquill.a $(SEXTANT)/libsextant.a
-	$(CC) $(LDFLAGS) -o $@ examples/docview/test_documentview.o $(DOCVIEW_OBJS) $(DOCVIEW_LINK)
-examples/wmbrowser/test_csslayout: examples/wmbrowser/test_csslayout.o $(WMBROWSER_OBJS) libwings.a $(SEXTANT)/libsextant.a
-	$(CC) $(LDFLAGS) -o $@ examples/wmbrowser/test_csslayout.o $(WMBROWSER_OBJS) $(WMBROWSER_LINK)
-examples/wmbrowser/test_webview: examples/wmbrowser/test_webview.o $(WMBROWSER_OBJS) libwings.a $(SEXTANT)/libsextant.a
-	$(CC) $(LDFLAGS) -o $@ examples/wmbrowser/test_webview.o $(WMBROWSER_OBJS) $(WMBROWSER_LINK)
-examples/wmbrowser/test_fetch: examples/wmbrowser/test_fetch.o $(WMBROWSER_OBJS) libwings.a $(SEXTANT)/libsextant.a
-	$(CC) $(LDFLAGS) -o $@ examples/wmbrowser/test_fetch.o $(WMBROWSER_OBJS) $(WMBROWSER_LINK)
-
-# each program's own headers, the public ones of libwings and of the engines
-# the engines' public headers: a change in them (a platform operation added) builds the programs again
-SEXTANT_API = $(SEXTANT)/include/Sextant/Sextant.h $(SEXTANT)/include/Sextant/SXDOM.h \
-	$(SEXTANT)/include/Sextant/SXGraphics.h $(SEXTANT)/include/Sextant/SXLayout.h \
-	$(SEXTANT)/include/Sextant/SXPlatform.h $(SEXTANT)/include/Sextant/SXRaster.h \
-	$(SEXTANT)/include/Sextant/SXStyle.h $(SEXTANT)/include/Sextant/SXText.h $(SEXTANT)/include/Sextant/SXUnicode.h
-QUILL_API = $(QUILL)/include/Quill/Quill.h $(QUILL)/include/Quill/QLArchive.h $(QUILL)/include/Quill/QLThumbnail.h
-DOCVIEW_HEADERS = examples/docview/documentview.h examples/docview/platform.h examples/docview/docfont.h \
-	$(SEXTANT_API) $(QUILL_API)
-WMBROWSER_HEADERS = examples/wmbrowser/webview.h examples/wmbrowser/platform.h examples/wmbrowser/docfont.h \
-	examples/wmbrowser/fetch.h examples/wmbrowser/loader.h $(SEXTANT_API)
-EXAMPLE_TEST_HEADERS = tests/test.h tests/testui.h tests/testfont.h
-examples/docview/docview.o: examples/docview/docview.c $(DOCVIEW_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/docview -c -o $@ examples/docview/docview.c
-examples/docview/documentview.o: examples/docview/documentview.c $(DOCVIEW_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/docview -c -o $@ examples/docview/documentview.c
-examples/docview/platform.o: examples/docview/platform.c $(DOCVIEW_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/docview -c -o $@ examples/docview/platform.c
-examples/docview/pictures.o: examples/docview/pictures.c $(DOCVIEW_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/docview -c -o $@ examples/docview/pictures.c
-examples/docview/docfont.o: examples/docview/docfont.c $(DOCVIEW_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/docview -c -o $@ examples/docview/docfont.c
-examples/docview/test_archive.o: examples/docview/test_archive.c $(DOCVIEW_HEADERS) $(EXAMPLE_TEST_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/docview -Itests -c -o $@ examples/docview/test_archive.c
-examples/docview/test_document.o: examples/docview/test_document.c $(DOCVIEW_HEADERS) $(EXAMPLE_TEST_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/docview -Itests -c -o $@ examples/docview/test_document.c
-examples/docview/test_docfont.o: examples/docview/test_docfont.c $(DOCVIEW_HEADERS) $(EXAMPLE_TEST_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/docview -Itests -c -o $@ examples/docview/test_docfont.c
-examples/docview/test_doctext.o: examples/docview/test_doctext.c $(DOCVIEW_HEADERS) $(EXAMPLE_TEST_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/docview -Itests -c -o $@ examples/docview/test_doctext.c
-examples/docview/test_documentview.o: examples/docview/test_documentview.c $(DOCVIEW_HEADERS) $(EXAMPLE_TEST_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/docview -Itests -c -o $@ examples/docview/test_documentview.c
-examples/wmbrowser/wmbrowser.o: examples/wmbrowser/wmbrowser.c $(WMBROWSER_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -c -o $@ examples/wmbrowser/wmbrowser.c
-examples/wmbrowser/webview.o: examples/wmbrowser/webview.c $(WMBROWSER_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -c -o $@ examples/wmbrowser/webview.c
-examples/wmbrowser/platform.o: examples/wmbrowser/platform.c $(WMBROWSER_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -c -o $@ examples/wmbrowser/platform.c
-examples/wmbrowser/docfont.o: examples/wmbrowser/docfont.c $(WMBROWSER_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -c -o $@ examples/wmbrowser/docfont.c
-examples/wmbrowser/test_csslayout.o: examples/wmbrowser/test_csslayout.c $(WMBROWSER_HEADERS) $(EXAMPLE_TEST_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -Itests -c -o $@ examples/wmbrowser/test_csslayout.c
-examples/wmbrowser/test_webview.o: examples/wmbrowser/test_webview.c $(WMBROWSER_HEADERS) $(EXAMPLE_TEST_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -Itests -c -o $@ examples/wmbrowser/test_webview.c
-examples/wmbrowser/fetch.o: examples/wmbrowser/fetch.c $(WMBROWSER_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -c -o $@ examples/wmbrowser/fetch.c
-examples/wmbrowser/test_fetch.o: examples/wmbrowser/test_fetch.c $(WMBROWSER_HEADERS) $(EXAMPLE_TEST_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -Itests -c -o $@ examples/wmbrowser/test_fetch.c
-examples/wmbrowser/loader.o: examples/wmbrowser/loader.c $(WMBROWSER_HEADERS)
-	$(CC) $(CFLAGS) $(ENGINE_CPPFLAGS) -Iexamples/wmbrowser -c -o $@ examples/wmbrowser/loader.c
+clean-examples: FORCE
+	@for d in $(PROGRAM_EXAMPLES); do (cd $$d && $(MAKE) clean) || exit 1; done

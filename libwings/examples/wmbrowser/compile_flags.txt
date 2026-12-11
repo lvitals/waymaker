@@ -1,0 +1,10 @@
+-std=c99
+-D_POSIX_C_SOURCE=200809L
+-I.
+-I../../include
+-I../../tests
+-I../../../libsextant/include
+-DWINGS_DIR="../.."
+-Wall
+-Wextra
+-Wpedantic
