@@ -16726,7 +16726,7 @@ static struct {
 	Bool changed;	/* differs from what the compositor shows */
 	WMFrame *arrange;	/* the monitors drawn, dragged */
 	WMLabel *none;	/* no Waymaker to ask */
-	WMLabel *monitorL, *useL, *primaryL, *orientL, *resL, *rateL, *scaleL;
+	WMLabel *monitorL, *orientL, *resL, *rateL, *scaleL;
 	WMPopUpButton *monitor, *orient, *res, *rate;
 	WMButton *use, *primary, *scales[NSCALES], *apply;
 	int resW[64], resH[64], nres;	/* the sizes of the resolution list */
@@ -17605,7 +17605,7 @@ static WMLabel *rowLabel(WMFrame *panel, const char *text)
 	WMLabel *l = WMCreateLabel(panel);
 
 	WMSetLabelText(l, text);
-	WMSetLabelTextAlignment(l, WARight);
+	WMSetLabelTextAlignment(l, WALeft);	/* as the names on the other pages */
 	WMResizeWidget(l, 150, 22);
 	return l;
 }
@@ -17632,11 +17632,9 @@ static void createDisplays(void)
 	dp.monitorL = rowLabel(panel, _("Display"));
 	dp.monitor = WMCreatePopUpButton(panel);
 	WMSetPopUpButtonAction(dp.monitor, monitorChosen, NULL);
-	dp.useL = rowLabel(panel, "");
 	dp.use = WMCreateButton(panel, WBTSwitch);
 	WMSetButtonText(dp.use, _("Use this display"));
 	WMSetButtonAction(dp.use, useChanged, NULL);
-	dp.primaryL = rowLabel(panel, "");
 	dp.primary = WMCreateButton(panel, WBTSwitch);
 	WMSetButtonText(dp.primary, _("Primary display (the Dock, fullscreen games)"));
 	WMSetButtonAction(dp.primary, primaryChanged, NULL);
@@ -17670,13 +17668,14 @@ static void createDisplays(void)
 }
 
 /*
- * A column of boxes made with the page's first size: the arrangement of
- * the monitors across the page, then a row for each setting (its name at the
- * left of the page, its control at the right edge, as wide as it fits up to 380),
- * the scales in a row of buttons, Apply at the right end of the controls.
+ * The page as the pages of options: the arrangement of the monitors across
+ * the page, then a titled frame of rows as wide as the page (frameBox): a
+ * name at the left taking the room its control leaves, the control at the
+ * right edge; a switch from the left; the scales in a row of buttons as
+ * wide as the controls; Apply under them at the right edge.
  */
-static WMBox *dpBox, *dpApplyRow;
-static WMLabel *dpGap;	/* before Apply: as wide as the names */
+static WMFrame *dpFrame;
+static WMBox *dpBox;
 static WMBox *dpRows[8];
 
 static WMBox *dpRow(WMLabel *l, WMWidget *w)
@@ -17684,82 +17683,69 @@ static WMBox *dpRow(WMLabel *l, WMWidget *w)
 	WMBox *row = WMCreateRowBox(dpBox);
 
 	WMSetBoxSpacing(row, 10);
-	WMSetLabelWraps(l, True);
-	WMSetLabelTextAlignment(l, WALeft);
-	WMAddBoxWidget(row, l, True, True);
-	if (w)
+	if (l) {
+		WMSetLabelWraps(l, True);
+		WMAddBoxWidget(row, l, True, True);
 		WMAddBoxWidget(row, w, False, False);
+	} else {
+		WMAddBoxWidget(row, w, True, True);	/* a switch: its text from the left */
+	}
 	WMAddBoxWidget(dpBox, row, False, True);
 	return row;
 }
 
 static void relayoutDisplays(void)
 {
-	WMLabel *const names[] = { dp.monitorL, dp.useL, dp.primaryL, dp.orientL, dp.resL, dp.rateL, dp.scaleL };
-	unsigned lw = 150;
-	int cw, i, sw;
+	WMLabel *const names[] = { dp.monitorL, dp.orientL, dp.resL, dp.rateL, dp.scaleL };
+	WMWidget *const controls[] = { (WMWidget *)dp.monitor, (WMWidget *)dp.orient, (WMWidget *)dp.res,
+				       (WMWidget *)dp.rate };
+	int fw = wp.pw - 30, cw, i, sw;	/* inside the frame */
 	size_t k;
 
 	if (dp.arrange == NULL)
 		return;
 	if (dpBox == NULL) {
-		WMBox *row;
+		WMBox *row, *scales;
 
-		dpBox = WMCreateColumnBox(pageBox[S_DISPLAYS]);
-		WMSetBoxSpacing(dpBox, 8);
-		WMMapWidget(dpBox);
-		WMAddBoxWidget(dpBox, dp.arrange, False, True);
-		WMAddBoxSpace(dpBox, 6, False);
+		WMAddBoxWidget(pageBox[S_DISPLAYS], dp.arrange, False, True);
+		dpFrame = WMCreateFrame(wp.panels[S_DISPLAYS]);
+		WMSetFrameTitle(dpFrame, _("Options"));	/* not "Display": the first row is named so */
+		WMMapWidget(dpFrame);
+		dpBox = frameBox(dpFrame, 6);
 		dpRows[0] = dpRow(dp.monitorL, (WMWidget *)dp.monitor);
-		dpRows[1] = dpRow(dp.useL, (WMWidget *)dp.use);
-		dpRows[2] = dpRow(dp.primaryL, (WMWidget *)dp.primary);
+		dpRows[1] = dpRow(NULL, (WMWidget *)dp.use);
+		dpRows[2] = dpRow(NULL, (WMWidget *)dp.primary);
 		dpRows[3] = dpRow(dp.orientL, (WMWidget *)dp.orient);
 		dpRows[4] = dpRow(dp.resL, (WMWidget *)dp.res);
 		dpRows[5] = dpRow(dp.rateL, (WMWidget *)dp.rate);
 		row = dpRows[6] = WMCreateRowBox(dpBox);
 		WMSetBoxSpacing(row, 10);
 		WMSetLabelWraps(dp.scaleL, True);
-		WMSetLabelTextAlignment(dp.scaleL, WALeft);
 		WMAddBoxWidget(row, dp.scaleL, True, True);
-		{
-			WMBox *scales = WMCreateRowBox(row);
-
-			WMSetBoxSpacing(scales, 4);
-			for (i = 0; i < NSCALES; i++)
-				WMAddBoxWidget(scales, dp.scales[i], True, True);
-			WMAddBoxWidget(row, scales, False, True);
-			dpRows[7] = scales;
-		}
+		scales = dpRows[7] = WMCreateRowBox(row);
+		WMSetBoxSpacing(scales, 4);
+		for (i = 0; i < NSCALES; i++)
+			WMAddBoxWidget(scales, dp.scales[i], True, True);
+		WMAddBoxWidget(row, scales, False, True);
 		WMAddBoxWidget(dpBox, row, False, True);
-		WMAddBoxSpace(dpBox, 4, False);
 		row = WMCreateRowBox(dpBox);
-		WMSetBoxSpacing(row, 10);
-		dpGap = WMCreateLabel(row);
-		WMAddBoxWidget(row, dpGap, True, False);
-		dpApplyRow = WMCreateRowBox(row);
-		WMAddBoxSpace(dpApplyRow, 0, True);
-		WMAddBoxWidget(dpApplyRow, dp.apply, False, False);
-		WMAddBoxWidget(row, dpApplyRow, False, True);
+		WMAddBoxSpace(row, 0, True);
+		WMAddBoxWidget(row, dp.apply, False, False);
 		WMAddBoxWidget(dpBox, row, False, True);
-		WMAddBoxWidget(pageBox[S_DISPLAYS], dpBox, False, True);
+		WMAddBoxWidget(pageBox[S_DISPLAYS], dpFrame, False, True);
 	}
-	/* the names' column as wide as the widest name, up to half the page */
-	for (k = 0; k < sizeof(names) / sizeof(names[0]); k++) {
-		WMSetWidgetPreferredSize(names[k], 0, 0);
-		lw = WMAX(lw, WMGetWidgetPreferredSize(names[k]).width);
-	}
-	lw = WMIN(lw, (unsigned)wp.pw / 2);
+	/* the names wrap in the room left: they ask for little of it */
 	for (k = 0; k < sizeof(names) / sizeof(names[0]); k++)
-		WMSetWidgetPreferredSize(names[k], lw, 0);
-	cw = wp.pw - (int)lw - 10;
-	if (cw > 380)
-		cw = 380;
-	WMSetWidgetPreferredSize(dp.monitor, (unsigned)cw, 0);
-	WMSetWidgetPreferredSize(dp.use, (unsigned)cw, 0);
-	WMSetWidgetPreferredSize(dp.primary, (unsigned)cw, 0);
-	WMSetWidgetPreferredSize(dp.orient, (unsigned)cw, 0);
-	WMSetWidgetPreferredSize(dp.res, (unsigned)cw, 0);
-	WMSetWidgetPreferredSize(dp.rate, (unsigned)cw, 0);
+		WMSetWidgetPreferredSize(names[k], 120, 0);
+	/* the controls as wide as the widest choice up to 380, a name's room left */
+	cw = 240;
+	for (k = 0; k < sizeof(controls) / sizeof(controls[0]); k++) {
+		WMSetWidgetPreferredSize(controls[k], 0, 0);
+		cw = WMAX(cw, (int)WMGetWidgetPreferredSize(controls[k]).width);
+	}
+	cw = WMIN(cw, WMIN(380, fw - 10 - 120));
+	for (k = 0; k < sizeof(controls) / sizeof(controls[0]); k++)
+		WMSetWidgetPreferredSize(controls[k], (unsigned)cw, 0);
 	sw = (cw - 4 * (NSCALES - 1)) / NSCALES;
 	for (i = 0; i < NSCALES; i++) {
 		/* at least as wide as its text ("100 %" on one line) */
@@ -17769,18 +17755,16 @@ static void relayoutDisplays(void)
 	for (i = 0; i < NSCALES; i++)
 		WMSetWidgetPreferredSize(dp.scales[i], (unsigned)sw, 0);
 	{
-		/* the scales beside their name when they fit, else under it across the page */
-		Bool fits = NSCALES * sw + 4 * (NSCALES - 1) <= wp.pw - (int)lw - 10;
+		/* the scales beside their name when they fit, else under it across the frame */
+		int need = NSCALES * sw + 4 * (NSCALES - 1);
+		Bool fits = need <= fw - 10 - 120;
 
 		WMSetBoxHorizontal(dpRows[6], fits);
 		WMSetBoxSpacing(dpRows[6], fits ? 10 : 4);
-		/* beside it, as wide as the controls over them: they end at the same right edge */
-		WMSetWidgetPreferredSize(dpRows[7], fits ? (unsigned)WMAX(cw, NSCALES * sw + 4 * (NSCALES - 1)) : 0, 0);
+		WMSetWidgetPreferredSize(dpRows[7], fits ? (unsigned)WMAX(cw, need) : 0, 0);
 	}
-	WMSetWidgetPreferredSize(dpApplyRow, (unsigned)cw, 0);
 	WMSetWidgetPreferredSize(dp.apply, (unsigned)WMAX(100, (int)WMGetButtonPreferredWidth(dp.apply)), 30);
 	WMSetWidgetPreferredSize(dp.arrange, 200, ARRANGE_H);
-	WMSetWidgetPreferredSize(dpGap, lw, 1);
 }
 
 /* --- About: who made Waymaker, its version, the computer it runs on ------------------- */
@@ -19397,8 +19381,8 @@ static void forgetPageBoxes(void)
 {
 	memset(frameBoxes, 0, sizeof(frameBoxes));
 	memset(optionRows, 0, sizeof(optionRows));
-	dpBox = dpApplyRow = NULL;
-	dpGap = NULL;
+	dpBox = NULL;
+	dpFrame = NULL;
 	memset(dpRows, 0, sizeof(dpRows));
 	abBox = abCreditsBox = abSystemBox = abLicenseBox = NULL;
 	thBox = daBox = NULL;
