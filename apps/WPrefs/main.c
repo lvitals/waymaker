@@ -17671,8 +17671,8 @@ static void createDisplays(void)
 
 /*
  * A column of boxes made with the page's first size: the arrangement of
- * the monitors across the page, then a row for each setting (its name in a
- * column as wide as the widest, its control as wide as it fits up to 380),
+ * the monitors across the page, then a row for each setting (its name at the
+ * left of the page, its control at the right edge, as wide as it fits up to 380),
  * the scales in a row of buttons, Apply at the right end of the controls.
  */
 static WMBox *dpBox, *dpApplyRow;
@@ -17685,10 +17685,10 @@ static WMBox *dpRow(WMLabel *l, WMWidget *w)
 
 	WMSetBoxSpacing(row, 10);
 	WMSetLabelWraps(l, True);
-	WMAddBoxWidget(row, l, False, True);
+	WMSetLabelTextAlignment(l, WALeft);
+	WMAddBoxWidget(row, l, True, True);
 	if (w)
 		WMAddBoxWidget(row, w, False, False);
-	WMAddBoxSpace(row, 0, True);
 	WMAddBoxWidget(dpBox, row, False, True);
 	return row;
 }
@@ -17719,7 +17719,8 @@ static void relayoutDisplays(void)
 		row = dpRows[6] = WMCreateRowBox(dpBox);
 		WMSetBoxSpacing(row, 10);
 		WMSetLabelWraps(dp.scaleL, True);
-		WMAddBoxWidget(row, dp.scaleL, False, True);
+		WMSetLabelTextAlignment(dp.scaleL, WALeft);
+		WMAddBoxWidget(row, dp.scaleL, True, True);
 		{
 			WMBox *scales = WMCreateRowBox(row);
 
@@ -17729,18 +17730,16 @@ static void relayoutDisplays(void)
 			WMAddBoxWidget(row, scales, False, True);
 			dpRows[7] = scales;
 		}
-		WMAddBoxSpace(row, 0, True);
 		WMAddBoxWidget(dpBox, row, False, True);
 		WMAddBoxSpace(dpBox, 4, False);
 		row = WMCreateRowBox(dpBox);
 		WMSetBoxSpacing(row, 10);
 		dpGap = WMCreateLabel(row);
-		WMAddBoxWidget(row, dpGap, False, False);
+		WMAddBoxWidget(row, dpGap, True, False);
 		dpApplyRow = WMCreateRowBox(row);
 		WMAddBoxSpace(dpApplyRow, 0, True);
 		WMAddBoxWidget(dpApplyRow, dp.apply, False, False);
 		WMAddBoxWidget(row, dpApplyRow, False, True);
-		WMAddBoxSpace(row, 0, True);
 		WMAddBoxWidget(dpBox, row, False, True);
 		WMAddBoxWidget(pageBox[S_DISPLAYS], dpBox, False, True);
 	}
@@ -17775,7 +17774,8 @@ static void relayoutDisplays(void)
 
 		WMSetBoxHorizontal(dpRows[6], fits);
 		WMSetBoxSpacing(dpRows[6], fits ? 10 : 4);
-		WMSetLabelTextAlignment(dp.scaleL, fits ? WARight : WALeft);
+		/* beside it, as wide as the controls over them: they end at the same right edge */
+		WMSetWidgetPreferredSize(dpRows[7], fits ? (unsigned)WMAX(cw, NSCALES * sw + 4 * (NSCALES - 1)) : 0, 0);
 	}
 	WMSetWidgetPreferredSize(dpApplyRow, (unsigned)cw, 0);
 	WMSetWidgetPreferredSize(dp.apply, (unsigned)WMAX(100, (int)WMGetButtonPreferredWidth(dp.apply)), 30);
