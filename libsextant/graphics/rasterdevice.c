@@ -27,8 +27,9 @@
  * gives it.
  *
  * An image (SXImage) is decoded by the platform the first time it is
- * drawn, and kept in it: a picture of pixels once, a vector one (SVG)
- * drawn at the size it comes to on the device, again when that changes;
+ * drawn, and kept in it (the platform told when it goes, releaseImage):
+ * a picture of pixels once, a vector one (SVG) drawn at the size it
+ * comes to on the device, again when that changes;
  * an image of pixels is used as it is. A pattern's tile is an image too,
  * filling the unit square of its space.
  *
@@ -313,16 +314,29 @@ typedef struct {
 	int scalable;		/* drawn at the size asked for: pixels are of the last size */
 	int tried;		/* decoding was tried */
 	Pixels scaled;		/* the pixels averaged to the size they were last drawn upright at (rgba NULL: none) */
+	/* how pixels goes: the platform's releaseImage (with its data), NULL free */
+	void (*release)(void *data, unsigned char *rgba);
+	void *releaseData;
 } Decoded;
 
 /* the key of what this device decodes into an image */
 static const char rasterDecoder;
 
+/* the pixels decoded given back to the platform that decoded them */
+static void releasePixels(Decoded *decoded)
+{
+	if (decoded->pixels.rgba && decoded->release)
+		decoded->release(decoded->releaseData, decoded->pixels.rgba);
+	else
+		free(decoded->pixels.rgba);
+	decoded->pixels.rgba = NULL;
+}
+
 static void freeDecoded(void *data)
 {
 	Decoded *decoded = data;
 
-	free(decoded->pixels.rgba);
+	releasePixels(decoded);
 	free(decoded->scaled.rgba);
 	free(decoded);
 }
@@ -334,8 +348,7 @@ static void decode(const RasterDevice *raster, const SXImage *image, Decoded *de
 	int width = 0, height = 0, scalable = 0;
 	unsigned char *rgba;
 
-	free(decoded->pixels.rgba);
-	decoded->pixels.rgba = NULL;
+	releasePixels(decoded);
 	free(decoded->scaled.rgba);
 	decoded->scaled = (Pixels){ NULL, 0, 0 };
 	decoded->tried = 1;
@@ -343,12 +356,12 @@ static void decode(const RasterDevice *raster, const SXImage *image, Decoded *de
 		return;
 	rgba = platform->decodeImage(platform->data, image->bytes, image->size, w, h, MAX_IMAGE_PIXELS, &width, &height,
 				     &scalable);
-	if (rgba && (width <= 0 || height <= 0)) {
-		free(rgba);
-		rgba = NULL;
-	}
 	decoded->pixels = (Pixels){ rgba, width, height };
+	decoded->release = platform->releaseImage;
+	decoded->releaseData = platform->data;
 	decoded->scalable = scalable;
+	if (width <= 0 || height <= 0)
+		releasePixels(decoded);
 }
 
 /*

@@ -785,6 +785,11 @@ static void computeList(const W_CSSComputeContext *x, const W_CSSValueList *in, 
 {
 	for (int i = 0; i < in->count; i++)
 		computeOne(x, &in->items[i], out, depth);
+	/* kept as long as the style: no room left for values never added (most lists are of one) */
+	if (out->count > 0 && out->capacity > out->count) {
+		out->items = SX_Realloc(out->items, sizeof(W_CSSValue) * (size_t)out->count);
+		out->capacity = out->count;
+	}
 }
 
 int W_CSSComputeValues(const W_CSSComputeContext *x, const W_CSSValueList *in, W_CSSValueList *out)

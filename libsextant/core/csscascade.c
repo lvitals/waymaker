@@ -24,6 +24,7 @@
 
 #include <limits.h>
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -284,6 +285,9 @@ struct SXCascade {
 	int *unsettled;		/* the other longhands whose initial value each element computes again (settle) */
 	int unsettledCount;
 	int settled;			/* unsettled up to date */
+	/* the styles' blocks of values (ValueBlock), by hash: valueBucketCount buckets (a power of 2), chains */
+	struct ValueBlock **valueBuckets;
+	size_t valueBucketCount, valueBlockCount;
 	struct Scratch *scratch;	/* compute's, kept between elements */
 	int scratchBusy;		/* ... in use (a callback computing another style meanwhile) */
 	char *base;			/* the document's URL, its <base href> applied (W_CSSCascadeAddDocument) */
@@ -319,9 +323,29 @@ typedef struct {
 	int owned;
 } Custom;
 
+/*
+ * A computed style's values by property, in blocks of BLOCK_SIZE properties: a block of the same values is one block,
+ * kept by the cascade for every style that has it. Most of a style's values are its parent's (the inherited ones)
+ * or the initial ones, the same in the same blocks: a style keeps a pointer a block, not a pointer a property.
+ */
+#define BLOCK_BITS 5
+#define BLOCK_SIZE (1 << BLOCK_BITS)
+
+typedef struct ValueBlock {
+	const W_CSSValueList *values[BLOCK_SIZE];	/* past the last property: NULL */
+	struct ValueBlock *next;	/* in its bucket of the cascade's table */
+	size_t hash;
+	int holders;			/* the styles that have it */
+} ValueBlock;
+
 struct SXStyle {
-	const W_CSSValueList **values;	/* by property index */
-	char *owned;			/* values[i] is the style's own */
+	const W_CSSValueList **values;	/* by property index while it is computed; NULL after (blocks) */
+	char *owned;			/* values[i] is the style's own, while it is computed */
+	/* once computed: its values, the cascade's blocks (holdBlock), and the properties whose value is its own */
+	ValueBlock **blocks;
+	int *ownedProperties;
+	int ownedCount;
+	struct SXCascade *cascade;	/* the blocks' */
 	/* the custom properties: sorted by name up to customSorted (all of them once computed); the parent's array
 	 * itself when the element declares none and none is registered (customsShared), as most elements */
 	Custom *customs;
@@ -339,6 +363,14 @@ struct SXStyle {
 	double fontSize, rootFontSize, lineHeight, rootLineHeight;
 	double metrics[4], rootMetrics[4];	/* ex, cap, ch, ic in em */
 };
+
+/* a style's value of a property: from its table while it is computed, from its blocks after */
+static const W_CSSValueList *valueOf(const struct SXStyle *style, int property)
+{
+	if (style->values)
+		return style->values[property];
+	return style->blocks[property >> BLOCK_BITS]->values[property & (BLOCK_SIZE - 1)];
+}
 
 static void freeDeclaration(Declaration *d)
 {
@@ -436,6 +468,8 @@ void W_FreeCSSCascade(W_CSSCascade *c)
 	SX_Free(c->inherited);
 	SX_Free(c->unsettled);
 	SX_Free(c->initialRead);
+	/* none left: the styles were freed first */
+	SX_Free(c->valueBuckets);
 	SX_Free(c);
 }
 
@@ -2607,7 +2641,7 @@ static void setDefault(Work *w, int property, Keyword k)
 	int inherited = W_CSSProperties[property].inherited;
 
 	if (k == KeywordInherit || ((k == KeywordUnset || k == KeywordRevert || k == KeywordRevertLayer) && inherited)) {
-		w->style->values[property] = w->parent ? w->parent->values[property] : initialValue(w->c, property);
+		w->style->values[property] = w->parent ? valueOf(w->parent, property) : initialValue(w->c, property);
 		return;
 	}
 	w->style->values[property] = initialValue(w->c, property);
@@ -2949,7 +2983,7 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 	x.rootCh = parent ? parent->rootMetrics[2] : 0.5;
 	x.rootIc = parent ? parent->rootMetrics[3] : 1;
 	if (fontSize >= 0) {
-		if (parent && style->values[fontSize] == parent->values[fontSize]) {
+		if (parent && style->values[fontSize] == valueOf(parent, fontSize)) {
 			style->fontSize = parent->fontSize;
 		} else {
 			x.percentBasis = parentSize;
@@ -3003,13 +3037,13 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 			x.percentBasis = style->fontSize;
 			if (W_CSSValueInPx(&x, one, &px)) {
 				style->lineHeight = px;
-				if (!(parent && v == parent->values[lineHeight]))
+				if (!(parent && v == valueOf(parent, lineHeight)))
 					setNumeric(style, lineHeight, px, "px");
 			} else {
 				/* a calculation of numbers: a number */
 				W_CSSValueList out;
 
-				if (!(parent && v == parent->values[lineHeight]) && W_CSSComputeValues(&x, v, &out)) {
+				if (!(parent && v == valueOf(parent, lineHeight)) && W_CSSComputeValues(&x, v, &out)) {
 					W_CSSValueList *copy = SX_Alloc(sizeof(W_CSSValueList));
 
 					*copy = out;
@@ -3042,12 +3076,12 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 
 		if (parent && i >= s->touchedCount && s->isTouched[p])
 			continue;	/* done among those given entries */
-		if (v == NULL || p == fontSize || p == lineHeight || (parent && v == parent->values[p])
+		if (v == NULL || p == fontSize || p == lineHeight || (parent && v == valueOf(parent, p))
 		    || v == &c->initialComputed[p])
 			continue;	/* a shorthand, done, inherited or an initial value: computed already */
 		if (p == fontWeight) {
 			const char *ident = identOf(v);
-			double weight = ident ? computeWeight(ident, parent ? numberOf(parent->values[p], 400) : 400) : -1;
+			double weight = ident ? computeWeight(ident, parent ? numberOf(valueOf(parent, p), 400) : 400) : -1;
 
 			if (weight >= 0) {
 				setNumeric(style, p, weight, NULL);
@@ -3059,7 +3093,7 @@ static void computeValues(W_CSSCascade *c, W_CSSStyle *style, const W_CSSStyle *
 
 			if (ident && sameName(ident, "currentcolor")) {
 				/* currentcolor as the color is the parent's (Color 4, 4.4) */
-				style->values[p] = parent ? parent->values[p] : initialOf(c, p);
+				style->values[p] = parent ? valueOf(parent, p) : initialOf(c, p);
 				continue;
 			}
 		}
@@ -3714,6 +3748,115 @@ static void groupLogical(const Entries *e, struct Scratch *s, const W_CSSStyle *
 	}
 }
 
+/* ------------------------------------------------------------------ */
+/* The blocks of values the styles share                              */
+/* ------------------------------------------------------------------ */
+
+#define VALUE_BUCKETS_FIRST 256
+
+static size_t hashBlock(const W_CSSValueList *const *values)
+{
+	size_t h = 0;
+
+	for (int i = 0; i < BLOCK_SIZE; i++)
+		h = (h ^ (size_t)(uintptr_t)values[i]) * (size_t)POINTER_HASH;
+	/* the bits of the pointers that change are the low ones a little up: mixed down to every bit */
+	h ^= h >> 29;
+	h *= (size_t)POINTER_HASH;
+	return h ^ (h >> 17);
+}
+
+/* the buckets twice as many, every block in its new one */
+static void growValueBuckets(W_CSSCascade *c)
+{
+	size_t count = c->valueBucketCount ? c->valueBucketCount * 2 : VALUE_BUCKETS_FIRST;
+	ValueBlock **buckets = SX_Alloc(sizeof(ValueBlock *) * count);
+
+	for (size_t i = 0; i < c->valueBucketCount; i++) {
+		ValueBlock *b = c->valueBuckets[i], *next;
+
+		for (; b; b = next) {
+			next = b->next;
+			b->next = buckets[b->hash & (count - 1)];
+			buckets[b->hash & (count - 1)] = b;
+		}
+	}
+	SX_Free(c->valueBuckets);
+	c->valueBuckets = buckets;
+	c->valueBucketCount = count;
+}
+
+/* the cascade's block of these values (n of them, the rest NULL), held once more: made the first time */
+static ValueBlock *holdBlock(W_CSSCascade *c, const W_CSSValueList *const *values, int n)
+{
+	const W_CSSValueList *full[BLOCK_SIZE] = { NULL };
+	ValueBlock *b;
+	size_t h;
+
+	memcpy(full, values, sizeof(full[0]) * (size_t)n);
+	h = hashBlock(full);
+	if (c->valueBucketCount)
+		for (b = c->valueBuckets[h & (c->valueBucketCount - 1)]; b; b = b->next)
+			if (b->hash == h && memcmp(b->values, full, sizeof(full)) == 0) {
+				b->holders++;
+				return b;
+			}
+	if (c->valueBlockCount >= c->valueBucketCount)
+		growValueBuckets(c);
+	b = SX_Alloc(sizeof(ValueBlock));
+	memcpy(b->values, full, sizeof(full));
+	b->hash = h;
+	b->holders = 1;
+	b->next = c->valueBuckets[h & (c->valueBucketCount - 1)];
+	c->valueBuckets[h & (c->valueBucketCount - 1)] = b;
+	c->valueBlockCount++;
+	return b;
+}
+
+/* a style that had b gone: the last one frees it */
+static void releaseBlock(W_CSSCascade *c, ValueBlock *b)
+{
+	ValueBlock **at;
+
+	if (--b->holders > 0)
+		return;
+	for (at = &c->valueBuckets[b->hash & (c->valueBucketCount - 1)]; *at != b; at = &(*at)->next)
+		;
+	*at = b->next;
+	c->valueBlockCount--;
+	SX_Free(b);
+}
+
+/* a style computed: its table of values turned into the cascade's blocks, its own values listed */
+static void packValues(W_CSSCascade *c, W_CSSStyle *style)
+{
+	int blockCount = (W_CSSPropertyCount + BLOCK_SIZE - 1) / BLOCK_SIZE;
+
+	for (const char *o = style->owned, *end = o + W_CSSPropertyCount; (o = memchr(o, 1, (size_t)(end - o))) != NULL;
+	     o++)
+		style->ownedCount++;
+	if (style->ownedCount) {
+		int n = 0;
+
+		style->ownedProperties = SX_Alloc(sizeof(int) * (size_t)style->ownedCount);
+		for (const char *o = style->owned, *end = o + W_CSSPropertyCount;
+		     (o = memchr(o, 1, (size_t)(end - o))) != NULL; o++)
+			style->ownedProperties[n++] = (int)(o - style->owned);
+	}
+	style->blocks = SX_Alloc(sizeof(ValueBlock *) * (size_t)blockCount);
+	for (int i = 0; i < blockCount; i++) {
+		int first = i * BLOCK_SIZE;
+		int n = W_CSSPropertyCount - first < BLOCK_SIZE ? W_CSSPropertyCount - first : BLOCK_SIZE;
+
+		style->blocks[i] = holdBlock(c, style->values + first, n);
+	}
+	style->cascade = c;
+	SX_Free(style->values);
+	SX_Free(style->owned);
+	style->values = NULL;
+	style->owned = NULL;
+}
+
 static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CSSStyle *parent,
 			   W_CSSPseudoElement pseudo, const Mode *mode)
 {
@@ -3734,7 +3877,7 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 	memcpy(style->values, c->defaults, sizeof(W_CSSValueList *) * (size_t)W_CSSPropertyCount);
 	if (parent)
 		for (int i = 0; i < c->inheritedCount; i++)
-			style->values[c->inherited[i]] = parent->values[c->inherited[i]];
+			style->values[c->inherited[i]] = valueOf(parent, c->inherited[i]);
 	style->owned = SX_Alloc((size_t)W_CSSPropertyCount);
 	style->element = element;
 	style->parent = parent;
@@ -3942,6 +4085,7 @@ static W_CSSStyle *compute(W_CSSCascade *c, const W_DomNode *element, const W_CS
 	SX_Free(customNames);
 	SX_Free(w.declared);
 	SX_Free(entries.items);
+	packValues(c, style);
 	return style;
 }
 
@@ -3949,14 +4093,16 @@ void W_FreeCSSStyle(W_CSSStyle *style)
 {
 	if (style == NULL)
 		return;
-	/* the few values the style owns, found a block of flags at a time */
-	for (const char *o = style->owned, *end = o + W_CSSPropertyCount; (o = memchr(o, 1, (size_t)(end - o))) != NULL;
-	     o++) {
-		int p = (int)(o - style->owned);
+	/* the few values the style owns, then its blocks */
+	for (int i = 0; i < style->ownedCount; i++) {
+		W_CSSValueList *v = (W_CSSValueList *)valueOf(style, style->ownedProperties[i]);
 
-		W_FreeCSSValues((W_CSSValueList *)style->values[p]);
-		SX_Free((W_CSSValueList *)style->values[p]);
+		W_FreeCSSValues(v);
+		SX_Free(v);
 	}
+	if (style->blocks)
+		for (int i = 0; i < (W_CSSPropertyCount + BLOCK_SIZE - 1) / BLOCK_SIZE; i++)
+			releaseBlock(style->cascade, style->blocks[i]);
 	if (!style->customsShared) {
 		for (int i = 0; i < style->customCount; i++) {
 			if (style->customs[i].owned) {
@@ -3972,18 +4118,17 @@ void W_FreeCSSStyle(W_CSSStyle *style)
 		freeRule(&style->hintRule);
 	if (style->hasDefaultRule)
 		freeRule(&style->defaultRule);
-	SX_Free(style->values);
-	SX_Free(style->owned);
+	SX_Free(style->blocks);
+	SX_Free(style->ownedProperties);
 	SX_Free(style);
 }
 
 const W_CSSValueList *W_CSSStyleValue(const W_CSSStyle *style, int property)
 {
 	static const W_CSSValueList none = { NULL, 0, 0 };
+	const W_CSSValueList *v = property >= 0 && property < W_CSSPropertyCount ? valueOf(style, property) : NULL;
 
-	if (property < 0 || property >= W_CSSPropertyCount || style->values[property] == NULL)
-		return &none;
-	return style->values[property];
+	return v ? v : &none;
 }
 
 const W_CSSValueList *W_CSSStyleCustomProperty(const W_CSSStyle *style, const char *name)

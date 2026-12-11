@@ -176,6 +176,16 @@ typedef struct SXPlatform {
 	unsigned char *(*decodeImage)(void *data, const unsigned char *bytes, size_t size, int width, int height,
 				      double maxPixels, int *outWidth, int *outHeight, int *scalable);
 	/*
+	 * The pixels decodeImage gave, no longer drawn from (the image they
+	 * were decoded for is cleared, or drawn at another size): a platform
+	 * that keeps its own (a cache of what it decoded) gives them to the
+	 * engine without a copy, which only reads them, and is told here when
+	 * the engine is done.
+	 * NULL: the engine frees them. data stays valid while an image
+	 * decoded with it remains.
+	 */
+	void (*releaseImage)(void *data, unsigned char *rgba);
+	/*
 	 * Whether decodeImage decodes pictures of a MIME type ("image/webp",
 	 * parameters and all, as a document names it): a <picture>'s sources
 	 * of a type it does not are passed over for the next (HTML, 4.8.4.3).

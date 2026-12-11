@@ -164,11 +164,12 @@ glyphs, so they hold at any size and for turned text.
 | `imageFormat(data, bytes, size)` | an image's format by its bytes: "PNG", "JPEG"... |
 | `turnImage(data, bytes, size, quarterTurns, &outSize)` | an image turned clockwise and encoded again |
 | `decodeImage(data, bytes, size, w, h, maxPixels, &outW, &outH, &scalable)` | an image's RGBA pixels (a scalable one drawn at w × h) |
+| `releaseImage(data, rgba)` | the pixels `decodeImage` gave, no longer drawn from: a platform that keeps them (a cache) lends them without a copy and is told here when the engine is done; NULL: the engine frees them |
 | `encodeImage(data, rgba, w, h, &outSize)` | RGBA pixels encoded as a picture |
 | `decodesImageType(data, mimeType)` | whether `decodeImage` decodes a MIME type: a `<picture>`'s `<source>` of another is passed over |
 | `openFont(data, bytes, size)`, `closeFont(data, font)` | a document's font (`@font-face`) from the bytes of a TrueType or OpenType file (WOFF and WOFF 2 unpacked by the engine) |
 
-Sextant itself asks the first seven, `loading`, `decodeImage`, `decodesImageType`, `openFont`, `closeFont`, `inflate` (WOFF fonts) and `brotliDecode` (WOFF 2 fonts); Quill the others too.
+Sextant itself asks the first seven, `loading`, `decodeImage`, `releaseImage`, `decodesImageType`, `openFont`, `closeFont`, `inflate` (WOFF fonts) and `brotliDecode` (WOFF 2 fonts); Quill the others too.
 
 ## 4 The tree of the engine
 

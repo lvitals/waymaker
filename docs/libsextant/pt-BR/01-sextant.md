@@ -166,11 +166,12 @@ girado.
 | `imageFormat(data, bytes, size)` | o formato de uma imagem pelos bytes: "PNG", "JPEG"... |
 | `turnImage(data, bytes, size, quarterTurns, &outSize)` | uma imagem girada no sentido horário e codificada de novo |
 | `decodeImage(data, bytes, size, w, h, maxPixels, &outW, &outH, &scalable)` | os pixels RGBA de uma imagem (uma escalável desenhada em w × h) |
+| `releaseImage(data, rgba)` | os pixels que o `decodeImage` deu, que não são mais desenhados: a plataforma que os guarda (um cache) os empresta sem cópia e é avisada aqui quando o motor termina; NULL: o motor os libera |
 | `encodeImage(data, rgba, w, h, &outSize)` | pixels RGBA codificados como figura |
 | `decodesImageType(data, mimeType)` | se o `decodeImage` decodifica um tipo MIME: o `<source>` de um `<picture>` de outro tipo é pulado |
 | `openFont(data, bytes, size)`, `closeFont(data, font)` | uma fonte do documento (`@font-face`) a partir dos bytes de um arquivo TrueType ou OpenType (o WOFF e o WOFF 2 o motor desempacota) |
 
-O próprio Sextant pede as sete primeiras, o `loading`, o `decodeImage`, o `decodesImageType`, o `openFont`, o `closeFont` e o `inflate` (fontes WOFF); o Quill pede as outras também.
+O próprio Sextant pede as sete primeiras, o `loading`, o `decodeImage`, o `releaseImage`, o `decodesImageType`, o `openFont`, o `closeFont` e o `inflate` (fontes WOFF); o Quill pede as outras também.
 
 ## 4 A árvore do motor
 

@@ -26,7 +26,8 @@
  * connection cut) is asked for again a little later, a few times. Files are read
  * at once: they are on this computer. A picture is decoded once, on the
  * thread that fetched it: each layout makes new images of the bytes, the
- * view's decodeImage gives them the pixels kept (viewDecode).
+ * view's decodeImage lends them the pixels kept, without a copy, until
+ * the engine gives them back (viewDecode, viewRelease).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -58,6 +59,17 @@
 /* the largest picture decoded, in pixels: as Sextant's raster device */
 #define MAX_PICTURE_PIXELS (64.0 * 1024 * 1024)
 
+/*
+ * A picture's pixels, decoded once: the resource keeps them and the
+ * engine draws from them, without a copy, until it gives them back
+ * (viewRelease)
+ */
+typedef struct {
+	unsigned char *rgba;
+	int width, height;
+	int holders;		/* the resource and each image of the engine drawn from them */
+} Pixels;
+
 /* what the page points to, fetched or being fetched */
 typedef struct {
 	char *url;
@@ -65,8 +77,7 @@ typedef struct {
 	size_t size;
 	Load *load;		/* being fetched */
 	/* a picture's pixels, decoded once for every layout and every paint (viewDecode) */
-	unsigned char *rgba;
-	int width, height;
+	Pixels *pixels;		/* NULL: none */
 	int askedWidth, askedHeight, scalable;	/* scalable: drawn at the size asked, kept for that size alone */
 	int sheet;		/* asked for by the cascade (a style sheet, an @import): its coming makes it again */
 	int attempts;		/* asked again after failing this many times */
@@ -86,6 +97,8 @@ struct WebView {
 	const char *error;	/* why the last page asked for could not be shown */
 	Resource *resources;
 	int resourceCount;
+	Pixels **pixels;	/* every picture's pixels held, by a resource or by the engine */
+	int pixelsCount;
 	/* the page's fonts (@font-face), opened once for all its layouts: the bytes they were opened from */
 	struct PageFont {
 		unsigned char *bytes;
@@ -290,6 +303,38 @@ static void relayoutNow(void *data)
 		tell(wv, WebViewDone);
 }
 
+/* pixels held by their first holder; NULL (rgba freed) out of memory */
+static Pixels *keepPixels(WebView *wv, unsigned char *rgba, int width, int height)
+{
+	Pixels *p = malloc(sizeof(Pixels));
+	Pixels **list = realloc(wv->pixels, (size_t)(wv->pixelsCount + 1) * sizeof(Pixels *));
+
+	if (list)
+		wv->pixels = list;
+	if (p == NULL || list == NULL) {
+		free(p);
+		free(rgba);
+		return NULL;
+	}
+	*p = (Pixels){ rgba, width, height, 1 };
+	wv->pixels[wv->pixelsCount++] = p;
+	return p;
+}
+
+/* a holder of p gone: the last one frees them */
+static void dropPixels(WebView *wv, Pixels *p)
+{
+	if (p == NULL || --p->holders > 0)
+		return;
+	for (int i = 0; i < wv->pixelsCount; i++)
+		if (wv->pixels[i] == p) {
+			wv->pixels[i] = wv->pixels[--wv->pixelsCount];
+			break;
+		}
+	free(p->rgba);
+	free(p);
+}
+
 static void relayoutSoon(WebView *wv)
 {
 	if (wv->relayoutTimer == NULL)
@@ -368,9 +413,10 @@ static void resourceCame(const char *url, unsigned char *bytes, size_t size, Fet
 			r->bytes = bytes;	/* NULL: failed every time, not asked again */
 			r->size = size;
 			if (picture) {
-				r->rgba = picture->rgba;
-				r->width = r->askedWidth = picture->width;
-				r->height = r->askedHeight = picture->height;
+				dropPixels(wv, r->pixels);
+				r->pixels = keepPixels(wv, picture->rgba, picture->width, picture->height);
+				r->askedWidth = picture->width;
+				r->askedHeight = picture->height;
 				r->scalable = 0;
 				free(picture);
 			}
@@ -438,17 +484,7 @@ static Resource *resourceWithBytes(WebView *wv, const unsigned char *bytes, size
 	return NULL;
 }
 
-static unsigned char *copyPixels(const unsigned char *rgba, int width, int height)
-{
-	size_t n = (size_t)width * (size_t)height * 4;
-	unsigned char *copy = malloc(n);
-
-	if (copy)
-		memcpy(copy, rgba, n);
-	return copy;
-}
-
-/* the engine's decodeImage: the pixels a resource keeps, else decoded by WingsPlatform's and kept */
+/* the engine's decodeImage: the pixels a resource keeps, else decoded by WingsPlatform's and kept; lent, not copied */
 static unsigned char *viewDecode(void *data, const unsigned char *bytes, size_t size, int width, int height,
 				 double maxPixels, int *outWidth, int *outHeight, int *scalable)
 {
@@ -457,24 +493,39 @@ static unsigned char *viewDecode(void *data, const unsigned char *bytes, size_t 
 	Resource *r = resourceWithBytes(wv, bytes, size);
 	unsigned char *rgba;
 
-	if (r && r->rgba && (!r->scalable || (r->askedWidth == width && r->askedHeight == height))) {
-		*outWidth = r->width;
-		*outHeight = r->height;
+	if (r && r->pixels && (!r->scalable || (r->askedWidth == width && r->askedHeight == height))) {
+		*outWidth = r->pixels->width;
+		*outHeight = r->pixels->height;
 		*scalable = r->scalable;
-		return copyPixels(r->rgba, r->width, r->height);
+		r->pixels->holders++;
+		return r->pixels->rgba;
 	}
 	rgba = platform->decodeImage(platform->data, bytes, size, width, height, maxPixels, outWidth, outHeight,
 				     scalable);
 	if (r && rgba) {
-		free(r->rgba);
-		r->rgba = copyPixels(rgba, *outWidth, *outHeight);
-		r->width = *outWidth;
-		r->height = *outHeight;
+		dropPixels(wv, r->pixels);
+		r->pixels = keepPixels(wv, rgba, *outWidth, *outHeight);
+		if (r->pixels == NULL)
+			return NULL;
+		r->pixels->holders++;
 		r->askedWidth = width;
 		r->askedHeight = height;
 		r->scalable = *scalable;
 	}
 	return rgba;
+}
+
+/* the engine's releaseImage: pixels viewDecode lent given back, those it did not keep freed */
+static void viewRelease(void *data, unsigned char *rgba)
+{
+	WebView *wv = data;
+
+	for (int i = 0; i < wv->pixelsCount; i++)
+		if (wv->pixels[i]->rgba == rgba) {
+			dropPixels(wv, wv->pixels[i]);
+			return;
+		}
+	free(rgba);
 }
 
 /* what the page pointed to forgotten, what is coming of it no longer awaited */
@@ -531,7 +582,7 @@ static void dropResources(WebView *wv)
 		CancelLoad(wv->resources[i].load);
 		wfree(wv->resources[i].url);
 		free(wv->resources[i].bytes);
-		free(wv->resources[i].rgba);
+		dropPixels(wv, wv->resources[i].pixels);
 	}
 	wfree(wv->resources);
 	wv->resources = NULL;
@@ -926,6 +977,7 @@ static void handleEvents(WMEvent *event, void *data)
 		dropCascade(wv);
 		dropStyleCache(wv);
 		dropFonts(wv);	/* after the layout and the cascade that set text in them */
+		free(wv->pixels);	/* none held: the resources and the layout gave them back */
 		SXFreeNode(wv->document);
 		wfree(wv->url);
 		free(wv->base);
@@ -959,6 +1011,7 @@ WebView *CreateWebView(WMWidget *parent)
 	wv->platform.load = viewLoad;
 	wv->platform.loading = viewLoading;
 	wv->platform.decodeImage = viewDecode;
+	wv->platform.releaseImage = viewRelease;
 	wv->platform.openFont = viewOpenFont;
 	wv->platform.closeFont = viewCloseFont;
 	wv->platform.data = wv;

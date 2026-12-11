@@ -36,8 +36,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __GLIBC__
+#include <malloc.h>	/* mallopt */
+#endif
 
 #define APP_NAME "Web Browser"
+/*
+ * The size from which the C library maps each block of its own (glibc's
+ * default, 128 KiB), kept: glibc raises it to every mapped block freed (up
+ * to 32 MiB), after which the pictures decoded and freed on the loads'
+ * threads stay in their arenas, never given back to the system
+ */
+#define MMAP_THRESHOLD (128 * 1024)
 #define WINDOW_WIDTH 900	/* the first size; the window is resizable */
 #define WINDOW_HEIGHT 680
 #define HISTORY 64		/* the pages Back and Forward can walk */
@@ -444,6 +454,9 @@ int main(int argc, char **argv)
 {
 	const char *snapshot = NULL, *page = NULL;
 
+#ifdef M_MMAP_THRESHOLD
+	mallopt(M_MMAP_THRESHOLD, MMAP_THRESHOLD);
+#endif
 	WMInitializeApplication("WMBrowser", &argc, argv);
 	/* a server that closes while TLS writes ends that load, not the program */
 	signal(SIGPIPE, SIG_IGN);

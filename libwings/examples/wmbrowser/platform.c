@@ -222,16 +222,23 @@ static unsigned char *decodeImage(void *data, const unsigned char *bytes, size_t
 		image = RDecodeImageData(bytes, size);
 	if (image == NULL)
 		return NULL;
+	/* the image's own pixels taken (RReleaseImage frees them with free), not copied: RGB widened in place, from
+	 * the last pixel back */
 	count = (size_t)image->width * (size_t)image->height;
-	rgba = malloc(count * 4);
-	if (rgba && image->format == RRGBAFormat) {
-		memcpy(rgba, image->data, count * 4);
-	} else if (rgba) {
-		for (size_t i = 0; i < count; i++) {
-			memcpy(rgba + 4 * i, image->data + 3 * i, 3);
+	if (image->format == RRGBAFormat) {
+		rgba = image->data;
+	} else if ((rgba = realloc(image->data, count * 4)) != NULL) {
+		for (size_t i = count; i-- > 0;) {
 			rgba[4 * i + 3] = 255;
+			rgba[4 * i + 2] = rgba[3 * i + 2];
+			rgba[4 * i + 1] = rgba[3 * i + 1];
+			rgba[4 * i] = rgba[3 * i];
 		}
+	} else {
+		rgba = NULL;	/* image->data still the image's */
 	}
+	if (rgba)
+		image->data = NULL;
 	*outWidth = (int)image->width;
 	*outHeight = (int)image->height;
 	RReleaseImage(image);

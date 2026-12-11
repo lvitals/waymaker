@@ -218,6 +218,15 @@ static W_CSSValue *pushValue(W_CSSValueList *list)
 	return &list->items[list->count++];
 }
 
+/* a list complete: kept with the style sheet, without room for values never pushed */
+static void fitValues(W_CSSValueList *list)
+{
+	if (list->count > 0 && list->capacity > list->count) {
+		list->items = SX_Realloc(list->items, (size_t)list->count * sizeof(W_CSSValue));
+		list->capacity = list->count;
+	}
+}
+
 static W_CSSItem *pushItem(W_CSSItemList *list)
 {
 	if (list->count == list->capacity) {
@@ -935,11 +944,13 @@ static void consumeUntilClosing(Stream *s, W_CSSValue *out, W_CSSValueType closi
 
 		if (n->type == W_CSSEndOfFile) {
 			out->end = s->index ? s->items[s->index - 1].end : out->end;
+			fitValues(&out->values);
 			return;
 		}
 		if (n->type == closing) {
 			out->end = n->end;
 			discardToken(s);
+			fitValues(&out->values);
 			return;
 		}
 		consumeComponent(s, pushValue(&out->values));
@@ -989,10 +1000,10 @@ static void consumeComponents(Stream *s, W_CSSValueType stop, int nested, W_CSSV
 	for (;;) {
 		W_CSSValueType type = nextType(s);
 
-		if (type == W_CSSEndOfFile || type == stop)
+		if (type == W_CSSEndOfFile || type == stop || (type == W_CSSCloseCurly && nested)) {
+			fitValues(values);
 			return;
-		if (type == W_CSSCloseCurly && nested)
-			return;
+		}
 		consumeComponent(s, pushValue(values));	/* a "}" not nested is a parse error, kept as a token */
 	}
 }
