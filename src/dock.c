@@ -100,6 +100,7 @@ static struct {
 	bool allHidden;	/* joined, everything gone into the Workspaces Dock (its double click) */
 	bool collapsed;	/* its icons hidden (a double click on the main tile) */
 	bool taking, takeMoved;	/* the main tile pressed: maybe the dock moved */
+	int takeEdge;	/* the side it was on when pressed: the windows make room once it is put down on another */
 	struct touch_hold takeHold;	/* pressed with a finger: held before it moves */
 	int takeX, takeY, takeDx, takeDy;
 	long lastMainClick;	/* ms */
@@ -1872,8 +1873,8 @@ static void check_reserved(void)
 	int ins[MAX_WORKSPACES][4], current[4], yard, n = workspace_count(), i;
 	struct wlr_box a;
 
-	if (dock.server == NULL)
-		return;
+	if (dock.server == NULL || (dock.taking && dock.takeMoved))
+		return;	/* carried: each move would resize the maximized windows; done when put down */
 	if (n > MAX_WORKSPACES)
 		n = MAX_WORKSPACES;
 	for (i = 0; i < n; i++)
@@ -2813,10 +2814,7 @@ bool dock_motion(struct wm_server *server, double lx, double ly)
 				dock_go_to(name);	/* onto another monitor */
 			int edge = edge_nearest(&dock.area, lx, ly), room;
 
-			if (edge != dock.edge) {
-				dock.edge = edge;
-				view_arrange_maximized(dock.server);
-			}
+			dock.edge = edge;	/* the windows make room when it is put down */
 			dock.align = ALIGN_FREE;	/* where it is dropped */
 			dock.along = vertical() ? (int)ly - dock.takeDy - dock.area.y : (int)lx - dock.takeDx - dock.area.x;
 			room = (vertical() ? dock.area.height : dock.area.width) - TILE_SIZE * rows;
@@ -3806,6 +3804,10 @@ void dock_drag_release(struct wm_server *server)
 		if (dock.takeHold.cancelled)
 			return;	/* a finger slid off it: neither moved nor clicked */
 		if (dock.takeMoved) {
+			/* carried, the windows did not follow it: they make room where it is put down */
+			layout();
+			if (dock.edge != dock.takeEdge)
+				view_arrange_maximized(server);
 			save();
 			remember_monitor();
 			dock_check_join();
@@ -3922,6 +3924,7 @@ bool dock_button(struct wm_server *server, uint32_t button)
 		} else if (button == 0x110) {
 			dock.taking = true;
 			dock.takeMoved = false;
+			dock.takeEdge = dock.edge;
 			dock.takeX = x;
 			dock.takeY = y;
 			dock.takeDx = t->node ? x - t->node->node.x : TILE_SIZE / 2;
