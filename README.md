@@ -24,6 +24,7 @@ The volume/brightness OSD is Waymaker's own, drawn by libwings.
 make
 sudo make install PREFIX=/usr          # display managers such as GDM and SDDM list the session too
 sudo make uninstall PREFIX=/usr        # the same PREFIX (and SYSCONFDIR) as make install
+make compile_commands                  # compile_commands.json for the editors (clangd), nothing built
 ```
 
 Without `PREFIX`, the installation goes to `/usr/local`. wdm, Waymaker's

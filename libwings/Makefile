@@ -126,6 +126,10 @@ src/catalog.c: tools/po2c $(PO_FILES)
 tools/po2c: tools/po2c.c
 	$(CC) $(CFLAGS) -o $@ tools/po2c.c
 
+# the compilation database of the editors, from what make runs (the top Makefile's compile_commands)
+tools/compdb: tools/compdb.c
+	$(CC) $(CFLAGS) -o $@ tools/compdb.c
+
 pot: tools/po2c
 	tools/po2c -x po/libwings.pot src/*.c
 src/sysimages.o: data/Images.xpm data/defaultIcon.xpm
@@ -275,7 +279,7 @@ gallery: examples/gallery
 
 # --- tools ---------------------------------------------------------------
 
-tools: tools/genfont tools/genrgb tools/genbidi tools/genkeysyms tools/genwebp tools/genbrotli tools/mkfonts tools/po2c
+tools: tools/genfont tools/genrgb tools/genbidi tools/genkeysyms tools/genwebp tools/genbrotli tools/mkfonts tools/po2c tools/compdb
 
 tools/genfont: tools/genfont.c
 	$(CC) $(CFLAGS) -o $@ tools/genfont.c -lm
@@ -400,7 +404,7 @@ uninstall:
 
 clean:
 	rm -f libwings.a libwings.so libwings.so.$(SOVERSION) libwings.so.$(VERSION) $(OBJS) \
-		$(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genkeysyms tools/mkfonts tools/po2c src/catalog.c \
+		$(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genkeysyms tools/mkfonts tools/po2c tools/compdb src/catalog.c \
 		$(EXAMPLES) $(EXAMPLE_OBJS) tests/*.png
 	rm -rf tests/accounts.tmp tests/sessions.tmp
 

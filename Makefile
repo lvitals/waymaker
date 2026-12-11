@@ -20,6 +20,8 @@
 #                   (nothing needs to be closed: the programs being run are replaced, and go on as they were)
 #   make outdated   the programs being run that were replaced, how each is renewed
 #   make uninstall  the same PREFIX and SYSCONFDIR as install
+#   make compile_commands   compile_commands.json, for the editors (clangd...): every file with
+#                   the flags make builds it with (nothing is built)
 #
 # Where it goes: programs, libraries and data under PREFIX (bin, sbin, lib,
 # libexec, share); what the system reads from its configuration directory
@@ -35,6 +37,8 @@
 
 .POSIX:
 
+# the compiler of every part (each says the same; make CC=... changes them all)
+CC = cc
 PREFIX = /usr/local
 # what the system reads only from /etc: not under PREFIX (see above)
 SYSCONFDIR = /etc
@@ -152,6 +156,13 @@ uninstall:
 	$(IN) cd src && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	$(IN) cd themes && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 
+# what make would run (-n: nothing built but the tool; -B: every file), each command with the
+# directory it runs in: LC_ALL=C keeps make's messages as the tool reads them
+compile_commands:
+	cd libwings && $(MAKE) tools/compdb
+	LC_ALL=C $(MAKE) -n -B all check | libwings/tools/compdb "$(CC)" >compile_commands.json.new
+	mv -f compile_commands.json.new compile_commands.json
+
 clean:
 	cd libwings && $(MAKE) clean
 	$(IN) cd apps/wterm && $(MAKE) $(PASS) clean
@@ -170,4 +181,4 @@ clean:
 	$(IN) cd src && $(MAKE) $(PASS) clean
 	$(IN) cd themes && $(MAKE) $(PASS) clean
 
-.PHONY: all test check run debug install outdated uninstall clean
+.PHONY: all test check run debug install outdated uninstall compile_commands clean

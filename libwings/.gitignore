@@ -56,6 +56,7 @@ tools/genbidi
 tools/genkeysyms
 tools/mkfonts
 tools/po2c
+tools/compdb
 
 # made from po/*.po
 src/catalog.c
