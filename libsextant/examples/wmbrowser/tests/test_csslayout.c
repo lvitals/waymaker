@@ -81,6 +81,9 @@ static unsigned char *colorPNG(int width, int height, int r, int g, int b, size_
 #define SANS_FILE WINGS_DIR "/data/fonts/WaymakerSans-Regular.ttf"
 #define SANS_WOFF2_FILE WINGS_DIR "/tests/data/woff2/WaymakerSans-Regular.woff2"
 static unsigned char *sansTTF, *sansWOFF, *sansWOFF2;
+/* an SVG sprite: a symbol a <use> of another document shows */
+#define SPRITE "<svg xmlns='http://www.w3.org/2000/svg'><symbol id='s' viewBox='0 0 10 10' " \
+	"fill='rgb(0, 0, 255)'><rect width='10' height='10'/></symbol></svg>"
 static size_t sansTTFSize, sansWOFFSize, sansWOFF2Size;
 static char asked[1024];
 
@@ -101,6 +104,8 @@ static unsigned char *testLoad(void *data, const char *url, size_t *size)
 		bytes = sansWOFF, *size = sansWOFFSize;
 	else if (strcmp(url, "http://t/sans.woff2") == 0)
 		bytes = sansWOFF2, *size = sansWOFF2Size;
+	else if (strcmp(url, "http://t/sprite.svg") == 0)
+		bytes = (const unsigned char *)SPRITE, *size = strlen(SPRITE);
 	if (bytes == NULL)
 		return NULL;
 	{
@@ -618,6 +623,136 @@ static void testAlignDescendants(void)
 	CHECK_NEAR(boxOf(page, "d").x, 0);
 	CHECK_NEAR(boxOf(page, "e").x, VIEWPORT_WIDTH - 100);
 	CHECK_NEAR(boxOf(page, "f").x, 0);
+	closePage(page);
+}
+
+/* floats side by side in a float as wide as they are, their widths not exact in binary: none pushed below */
+static void testFloatsFit(void)
+{
+	Page *page = open("<!DOCTYPE html><body style='margin:0'><div style='float:left; width:50px; height:5px'></div>"
+			  "<nav style='float:left'><a id=a style='float:left; width:100px; height:5px'></a>"
+			  "<a id=b style='float:left; width:100.2px; height:5px'></a></nav>");
+
+	CHECK_NEAR(boxOf(page, "b").y, boxOf(page, "a").y);
+	CHECK_NEAR(boxOf(page, "b").x, 150);
+	closePage(page);
+}
+
+/* grid-template and grid with areas (Grid 2, 7.4, 7.8): the strings the areas, the sizes after them the rows, what
+ * follows the slash the columns */
+static void testGridTemplateAreas(void)
+{
+	Page *page = open("<!DOCTYPE html><body style='margin:0'>"
+			  "<div style='display:grid; height:200px; grid-template:\"s h\" 30px [mid] \"s m\" 1fr / 100px 1fr'>"
+			  "<div id=s style='grid-area:s'></div><div id=h style='grid-area:h'></div>"
+			  "<div id=m style='grid-area:m'></div></div>"
+			  "<div style='display:grid; grid:\"x y\" 40px \"z z\" / 1fr 3fr; width:400px'>"
+			  "<div id=x style='grid-area:x'></div><div id=y style='grid-area:y'></div>"
+			  "<div id=z style='grid-area:z; height:10px'></div></div>");
+	SXRect s = boxOf(page, "s"), h = boxOf(page, "h"), m = boxOf(page, "m");
+
+	CHECK_NEAR(s.x, 0);
+	CHECK_NEAR(s.width, 100);
+	CHECK_NEAR(s.height, 200);
+	CHECK_NEAR(h.x, 100);
+	CHECK_NEAR(h.height, 30);
+	CHECK_NEAR(m.y, 30);
+	CHECK_NEAR(m.height, 170);
+	CHECK_NEAR(boxOf(page, "y").x, 100);
+	CHECK_NEAR(boxOf(page, "y").width, 300);
+	CHECK_NEAR(boxOf(page, "z").y - boxOf(page, "x").y, 40);
+	CHECK_NEAR(boxOf(page, "z").width, 400);
+	closePage(page);
+}
+
+/* text alone in a flex or grid container: an anonymous item, as high as its line */
+static void testFlexText(void)
+{
+	Page *page = open("<!DOCTYPE html><body style='margin:0; line-height:20px'><div id=a>Text</div>"
+			  "<div id=b style='display:flex; padding:5px; overflow:hidden'>Text</div>"
+			  "<div id=c style='display:grid'>Text</div><div><span id=d style='display:inline-flex'>Text</span></div>");
+
+	CHECK_NEAR(boxOf(page, "b").height, 30);
+	CHECK_NEAR(boxOf(page, "c").height, 20);
+	CHECK(boxOf(page, "d").width > 0);
+	CHECK_NEAR(boxOf(page, "d").height, 20);
+	closePage(page);
+}
+
+/* a flex item stretched across its line: that height definite for its own items, aligned in it (Flexbox 1, 9.8) */
+static void testStretchedFlexItem(void)
+{
+	Page *page = open("<!DOCTYPE html><body style='margin:0; line-height:1; font-size:14px'>"
+			  "<div style='display:flex; height:48px; box-sizing:border-box; padding:4px'>"
+			  "<span style='flex:1; display:flex; align-items:center'><i id=a>Inner</i></span></div>");
+
+	CHECK_NEAR(boxOf(page, "a").y, 17);
+	closePage(page);
+}
+
+/* a button's content and a text field's line in the middle of a height more than they take */
+static void testWidgetContentCentered(void)
+{
+	Page *page = open("<!DOCTYPE html><body style='margin:0; line-height:20px'>"
+			  "<button id=a style='display:block; height:60px; padding:0; border:0'>"
+			  "<span id=b style='display:inline-block; height:20px'>x</span></button>"
+			  "<button id=c style='display:flex; height:60px; padding:0; border:0'>"
+			  "<span id=d style='height:20px'>x</span></button>");
+
+	CHECK_NEAR(boxOf(page, "b").y - boxOf(page, "a").y, 20);
+	/* a flex button: its own alignment, at the top */
+	CHECK_NEAR(boxOf(page, "d").y - boxOf(page, "c").y, 0);
+	closePage(page);
+}
+
+/* how many pixels of a part of the viewport are of a color */
+static int countColor(const RImage *image, int x0, int y0, int x1, int y1, int r, int g, int b)
+{
+	int n = 0;
+
+	for (int y = y0; y < y1; y++)
+		for (int x = x0; x < x1; x++)
+			n += colorAt(image, x, y, r, g, b);
+	return n;
+}
+
+/*
+ * Painted: a field's placeholder in its ::placeholder style; a background
+ * clipped to the text (Backgrounds 4) only inside the glyphs; a symbol of
+ * another file a <use> shows, its viewBox fitted to the use's size and its
+ * own fill; an svg's fill of the page's style sheets
+ */
+static void testPaintedText(void)
+{
+	Page *page = open("<!DOCTYPE html><style>::placeholder { color: rgb(0, 255, 0) }</style>"
+			  "<body style='margin:0; background:rgb(255, 255, 255); font-size:20px'>"
+			  "<input placeholder='MMMM' style='display:block; height:40px; width:200px; border:0; "
+			  "padding:0; background:rgb(255, 255, 255); color:rgb(0, 0, 0)'>"
+			  "<div style='height:40px; width:200px; background:rgb(255, 0, 0); "
+			  "background-clip:text; color:transparent'>MMMM</div>"
+			  "<svg width=40 height=40 style='display:block'><use href='http://t/sprite.svg#s'/></svg>"
+			  "<div style='fill:rgb(255, 0, 255)'><svg width=20 height=20 style='display:block'>"
+			  "<rect width=20 height=20 /></svg></div>");
+	RImage *image = RCreateImage(VIEWPORT_WIDTH, 140, True);
+
+	CHECK(image != NULL);
+	if (image == NULL) {
+		closePage(page);
+		return;
+	}
+	paintScrolled(page, image, 0);
+	/* the placeholder green, none black */
+	CHECK(countColor(image, 0, 0, 200, 40, 0, 255, 0) > 20);
+	CHECK_INT(countColor(image, 0, 0, 200, 40, 0, 0, 0), 0);
+	/* the red in the letters only: some, and the rest of the box white */
+	CHECK(countColor(image, 0, 40, 200, 80, 255, 0, 0) > 20);
+	CHECK(colorAt(image, 190, 75, 255, 255, 255));
+	/* the symbol's 10 by 10 square, its own blue, scaled to the 40 px of the use */
+	CHECK(colorAt(image, 2, 82, 0, 0, 255));
+	CHECK(colorAt(image, 37, 117, 0, 0, 255));
+	/* the fill the page gives the svg, inherited (SVG 2, 13.2: a color as <paint>) */
+	CHECK(colorAt(image, 10, 130, 255, 0, 255));
+	RReleaseImage(image);
 	closePage(page);
 }
 
@@ -2228,6 +2363,12 @@ int main(void)
 	RUN(testWidgetText);
 	RUN(testWidgetLook);
 	RUN(testAlignDescendants);
+	RUN(testFloatsFit);
+	RUN(testGridTemplateAreas);
+	RUN(testFlexText);
+	RUN(testStretchedFlexItem);
+	RUN(testWidgetContentCentered);
+	RUN(testPaintedText);
 	RUN(testFloatAfterMargin);
 	RUN(testPagination);
 	RUN(testPageBox);

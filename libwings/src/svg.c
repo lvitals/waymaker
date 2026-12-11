@@ -559,12 +559,15 @@ static Bool parseColor(const char *s, W_Color *c)
 		p++;
 		for (k = 0; k < 4; k++) {
 			char *end;
+			double n;
 
 			while (isspace((unsigned char)*p) || *p == ',' || *p == '/')
 				p++;
-			v[k] = strtod(p, &end);
+			/* no number: the components missing keep their defaults (alpha 1) */
+			n = strtod(p, &end);
 			if (end == p)
 				break;
+			v[k] = n;
 			if (*end == '%')
 				v[k] = k < 3 ? v[k] * 2.55 : v[k] / 100.0, end++;
 			p = end;
@@ -631,7 +634,7 @@ static void parsePaint(Doc *d, const char *v, Paint *p, const Style *st)
 		v++;
 	if (strcmp(v, "none") == 0) {
 		p->type = PAINT_NONE;
-	} else if (strcmp(v, "currentColor") == 0) {
+	} else if (strcasecmp(v, "currentColor") == 0) {	/* a CSS keyword: in any case */
 		p->type = PAINT_COLOR;
 		p->color = st->color;
 	} else if (strncmp(v, "url(", 4) == 0) {
@@ -1952,6 +1955,50 @@ static void renderChildren(Ctx *ctx, W_XMLNode *n, Canvas *cv, W_Matrix ctm, Sty
 		renderNode(ctx, n->kids[i], cv, ctm, st);
 }
 
+/*
+ * A <symbol> a <use> shows (SVG 2, 5.5 and 5.6): a viewport of the use's
+ * width and height (all of the one around when not given), its viewBox
+ * fitted in as preserveAspectRatio says; its own presentation
+ * attributes over the use's style
+ */
+static void renderSymbol(Ctx *ctx, W_XMLNode *use, W_XMLNode *symbol, Canvas *cv, W_Matrix ctm, Style st)
+{
+	const char *vbs = attr(symbol, "viewBox"), *par = attr(symbol, "preserveAspectRatio");
+	double vb[4], w, h;
+	Bool ok = vbs != NULL;
+
+	computeStyle(ctx->doc, symbol, &st);
+	for (int i = 0; i < 4 && ok; i++)
+		vb[i] = number(&vbs, &ok);
+	w = attr(use, "width") ? length(attr(use, "width"), ctx->vw)
+	    : attr(symbol, "width") ? length(attr(symbol, "width"), ctx->vw) : ctx->vw;
+	h = attr(use, "height") ? length(attr(use, "height"), ctx->vh)
+	    : attr(symbol, "height") ? length(attr(symbol, "height"), ctx->vh) : ctx->vh;
+	if (ok && vb[2] > 0 && vb[3] > 0 && w > 0 && h > 0) {
+		W_Matrix m = W_IdentityMatrix;
+		double sx = w / vb[2], sy = h / vb[3];
+
+		if (par && strncmp(par, "none", 4) == 0) {
+			m.a = sx;
+			m.d = sy;
+		} else {
+			/* the alignment: xMin, xMid (default), xMax and the same for y; meet, or slice to fill */
+			Bool slice = par && strstr(par, "slice") != NULL;
+			double s = slice ? (sx > sy ? sx : sy) : (sx < sy ? sx : sy);
+			double ax = par && strstr(par, "xMin") ? 0 : par && strstr(par, "xMax") ? 1 : 0.5;
+			double ay = par && strstr(par, "YMin") ? 0 : par && strstr(par, "YMax") ? 1 : 0.5;
+
+			m.a = m.d = s;
+			m.e = (w - vb[2] * s) * ax;
+			m.f = (h - vb[3] * s) * ay;
+		}
+		m.e -= vb[0] * m.a;
+		m.f -= vb[1] * m.d;
+		ctm = W_MatrixMultiply(ctm, m);
+	}
+	renderChildren(ctx, symbol, cv, ctm, st);
+}
+
 static void renderNode(Ctx *ctx, W_XMLNode *n, Canvas *cv, W_Matrix ctm, Style st)
 {
 	const char *name = localName(n->name);
@@ -2014,7 +2061,7 @@ static void renderNode(Ctx *ctx, W_XMLNode *n, Canvas *cv, W_Matrix ctm, Style s
 			t.e = length(attr(n, "x"), ctx->vw);
 			t.f = length(attr(n, "y"), ctx->vh);
 			if (isElement(ref, "symbol"))
-				renderChildren(ctx, ref, target, W_MatrixMultiply(ctm, t), st);
+				renderSymbol(ctx, n, ref, target, W_MatrixMultiply(ctm, t), st);
 			else {
 				/* the referenced element, styled as a child of <use> */
 				Style rs = st;

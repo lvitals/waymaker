@@ -93,7 +93,7 @@ static void testFontMetrics(SXFont *font, SXFontMetrics *metrics)
 	metrics->capHeight = TEST_FONT_ASCENT;
 }
 
-static const SXFontOps testFontOps = { testGlyphIndex, testGlyph, testFontMetrics };
+static const SXFontOps testFontOps = { testGlyphIndex, testGlyph, testFontMetrics, NULL };
 
 static TestFont *testFont(void)
 {

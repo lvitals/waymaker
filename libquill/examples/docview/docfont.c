@@ -25,6 +25,9 @@
 #define UNKNOWN_ASCENT 0.8
 #define UNKNOWN_DESCENT (-0.2)
 
+/* the most axis values an instance is asked for */
+#define MAX_VARIATIONS 16
+
 struct DocFont {
 	SXFont handle;		/* first: what the graphics context is given */
 	W_FontFile *file;
@@ -271,8 +274,24 @@ static void handleMetrics(SXFont *handle, SXFontMetrics *m)
 	m->underlineThickness = t.underlineThickness / em;
 }
 
+/* the font at axis values of its own (WINGs/WFontFile.h): its file's instance, with outlines of its own */
+static SXFont *handleInstance(SXFont *handle, const SXFontVariation *values, int count)
+{
+	W_FontAxisValue axes[MAX_VARIATIONS];
+	int n = 0;
+
+	for (int i = 0; i < count && n < MAX_VARIATIONS; i++, n++) {
+		const unsigned char *t = (const unsigned char *)values[i].tag;
+
+		axes[n].tag = (unsigned)t[0] << 24 | (unsigned)t[1] << 16 | (unsigned)t[2] << 8 | t[3];
+		axes[n].value = values[i].value;
+	}
+	return (SXFont *)wrap(W_FontFileInstance(((DocFont *)handle)->file, axes, n));
+}
+
 static const SXFontOps fontOps = {
 	.glyphIndex = handleGlyphIndex,
 	.glyph = handleGlyph,
 	.metrics = handleMetrics,
+	.instance = handleInstance,
 };

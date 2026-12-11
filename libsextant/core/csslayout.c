@@ -1078,7 +1078,7 @@ static void tableInFlow(Builder *g, const W_DomNode *node, const W_CSSStyle *sty
  * NULL when it shows none: an img whose image cannot be had is its text
  * alternative instead (15.4.2).
  */
-static W_CSSImage *replacedImage(W_CSSLayout *l, const W_DomNode *node)
+static W_CSSImage *replacedImage(W_CSSLayout *l, const W_DomNode *node, const W_CSSStyle *style)
 {
 	if (node == NULL || node->type != W_DomElement)
 		return NULL;
@@ -1094,7 +1094,7 @@ static W_CSSImage *replacedImage(W_CSSLayout *l, const W_DomNode *node)
 		SX_Free(source);
 	} else if (node->ns == W_DomNamespaceSVG && strcmp(node->name, "svg") == 0
 		 && !(node->parent && node->parent->type == W_DomElement && node->parent->ns == W_DomNamespaceSVG))
-		l->replacedImage = W_CSSInlineSVG(l, node);
+		l->replacedImage = W_CSSInlineSVG(l, node, style);
 	return l->replacedImage;
 }
 
@@ -1105,7 +1105,7 @@ static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *st
 
 	if (d.kind == DisplayNone)
 		return;
-	if (!pseudoText && replacedImage(g->l, node)) {
+	if (!pseudoText && replacedImage(g->l, node, style)) {
 		/* a replaced element: no children, no contents of its own (Display 3, 2.5), inline ones atomic */
 		if (d.kind == DisplayContents)
 			return;
@@ -1304,6 +1304,12 @@ static int emptyTextarea(const W_DomNode *e)
 	return 1;
 }
 
+/* a field's placeholder, in an inline box of its ::placeholder style (Pseudo-Elements 4, 4.2) */
+static void buildPlaceholder(Builder *g, const W_DomNode *element, const W_CSSStyle *style, const char *text)
+{
+	buildInline(g, element, styleFor(g->l, element, style, W_CSSPseudoPlaceholder), text, NULL);
+}
+
 static void addWidgetText(Builder *g, const W_DomNode *element, const W_CSSStyle *style)
 {
 	const char *type, *value;
@@ -1328,8 +1334,7 @@ static void addWidgetText(Builder *g, const W_DomNode *element, const W_CSSStyle
 	}
 	if (W_DomIsHTML(element, "textarea") && emptyTextarea(element)
 	    && (value = W_DomAttributeValue(element, "placeholder")) != NULL && value[0]) {
-		currentOwner(g);
-		addText(&g->inl, value, strlen(value), style, g->depth > 0 ? g->open[g->depth - 1] : g->inl.root);
+		buildPlaceholder(g, element, style, value);
 		return;
 	}
 	if (!W_DomIsHTML(element, "input"))
@@ -1338,8 +1343,11 @@ static void addWidgetText(Builder *g, const W_DomNode *element, const W_CSSStyle
 	value = W_DomAttributeValue(element, "value");
 	if (!W_HTMLTextEntry(type) && !W_HTMLButton(element))
 		return;
-	if (W_HTMLTextEntry(type) && (value == NULL || value[0] == 0))
-		value = W_DomAttributeValue(element, "placeholder");
+	if (W_HTMLTextEntry(type) && (value == NULL || value[0] == 0)
+	    && (value = W_DomAttributeValue(element, "placeholder")) != NULL && value[0]) {
+		buildPlaceholder(g, element, style, value);
+		return;
+	}
 	if ((value == NULL || value[0] == 0) && !W_HTMLTextEntry(type))
 		return;
 	currentOwner(g);
@@ -1417,7 +1425,9 @@ static void finishContent(Builder *g)
 		W_CSSInline *in = finishInline(&g->inl, 0);
 
 		g->haveInline = 0;
-		if (in && g->container->first) {
+		/* after blocks, or in a flex or grid container (whose text alone is an anonymous item: Flexbox 1, 4;
+		 * Grid 2, 6.1): an anonymous block's */
+		if (in && (g->container->first || g->container->flex || g->container->grid)) {
 			W_CSSBox *anonymous = newBox(g->l, NULL, g->container->style);
 
 			anonymous->inlines = in;
@@ -1438,7 +1448,7 @@ static W_CSSBox *buildBlock(W_CSSLayout *l, const W_DomNode *node, const W_CSSSt
 	g.l = l;
 	g.container = newBox(l, node, style);
 	g.container->formattingRoot = establishesContext(style, d);
-	if ((g.container->replaced = replacedImage(l, node)) != NULL) {
+	if ((g.container->replaced = replacedImage(l, node, style)) != NULL) {
 		g.container->density = l->replacedDensity;
 		return g.container;
 	}
@@ -2236,6 +2246,23 @@ static void blockWidth(W_CSSLayout *l, W_CSSBox *box, double cbWidth)
 	}
 }
 
+/*
+ * A button's content, and a text field's line, in the middle of its
+ * height when the height is more than they take (HTML, Rendering:
+ * "button layout", the anonymous button content box centered; a text
+ * field's line the same, as browsers draw it). A flex or grid button lays
+ * its content out itself.
+ */
+static void centerWidgetContent(W_CSSBox *box, double content)
+{
+	box->shift = 0;
+	if (box->node == NULL || box->flex || box->grid || box->height <= content)
+		return;
+	if (W_HTMLButton(box->node)
+	    || (W_DomIsHTML(box->node, "input") && W_HTMLTextEntry(W_DomAttributeValue(box->node, "type"))))
+		box->shift = (box->height - content) / 2;
+}
+
 /* the used height of a box once its content's height is known (10.6.3, 10.7); contentHeight auto's */
 static void blockHeight(W_CSSBox *box, double contentHeight, double cbHeight)
 {
@@ -2486,6 +2513,13 @@ double W_CSSFloatNextBottom(const W_CSSLayout *l, double y)
 	return nextBottom(l->floatContext, y, 0);
 }
 
+/* width fits in the room between left and right: within the rounding the sums that gave them may carry, a float
+ * shrunk to fit floats beside it taking them all in */
+static int roomFor(double left, double right, double width)
+{
+	return right - left + (fabs(left) + fabs(right) + fabs(width)) * 4 * DBL_EPSILON >= width;
+}
+
 /*
  * The rules of 9.5.1: a left float as high as it can go (never above an
  * earlier float, nor above the line or the block it follows), then as
@@ -2511,13 +2545,13 @@ int W_CSSPlaceFloat(W_CSSLayout *l, W_CSSBox *box, double originX, double origin
 	if (used > 0) {
 		/* in a line: there only beside what the line has already */
 		W_CSSFloatBand(l, y, height, originX, originX + cbWidth, &left, &right);
-		if (right - left - used < width)
+		if (!roomFor(left + used, right, width))
 			return 0;
 	}
 	for (;;) {
 		double below;
 
-		if (!W_CSSFloatBand(l, y, height, originX, originX + cbWidth, &left, &right) || right - left >= width
+		if (!W_CSSFloatBand(l, y, height, originX, originX + cbWidth, &left, &right) || roomFor(left, right, width)
 		    || (below = nextBottom(c, y, height)) < 0)
 			break;
 		y = below;
@@ -2607,7 +2641,7 @@ static void placeBlockFloats(W_CSSLayout *l, W_CSSBox *box, int *next, const W_C
 static double layoutContent(W_CSSLayout *l, W_CSSBox *box, double cbHeight, Strut *strut, double *resolved)
 {
 	double cursor = 0;
-	double ownHeight = definiteHeight(box, cbHeight);
+	double ownHeight = box->sized ? box->height : definiteHeight(box, cbHeight);
 	W_CSSFloatContext *outer = l->floatContext, *own = NULL;
 	int root = box->formattingRoot || box == l->root, next = 0;
 
@@ -2738,12 +2772,15 @@ double W_CSSLayoutSizedBox(W_CSSLayout *l, W_CSSBox *box, double width, double h
 	else
 		blockHeight(box, 0, cbHeight);
 	memset(&inner, 0, sizeof(inner));
+	box->sized = height >= 0;
 	content = layoutContent(l, box, cbHeight, &inner, &resolved) + strutValue(&inner);
+	box->sized = 0;
 	if (height >= 0)
 		box->height = height;
 	else
 		blockHeight(box, content, cbHeight);
 	placeMarker(l, box);
+	centerWidgetContent(box, content);
 	return content;
 }
 
@@ -2861,6 +2898,7 @@ static int layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cbH
 	if (box->height > content)
 		/* a min-height made room: the margins below no longer meet the children's */
 		memset(&inner, 0, sizeof(inner));
+	centerWidgetContent(box, content);
 	*strut = inner;
 	strut->inherited = 0;
 	strutAdd(strut, box->margin[W_CSSBottom]);
@@ -3005,6 +3043,7 @@ void W_CSSLayoutAtomic(W_CSSLayout *l, W_CSSBox *box, double available, double c
 	content = layoutContent(l, box, -1, &inner, &resolved);
 	content += strutValue(&inner);
 	blockHeight(box, content, -1);
+	centerWidgetContent(box, content);
 	/*
 	 * its baseline: its last line box's, the bottom margin edge when it has
 	 * none or is a scroll container (10.8.1; overflow: clip, of Overflow 3,

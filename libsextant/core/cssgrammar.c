@@ -1571,6 +1571,19 @@ static int matchType(Matcher *m, const Node *n, int pos, const Cont *k)
 		((Node *)n)->target = def && def->syntax ? typeSyntax(def) : NULL;
 		((Node *)n)->resolved = 1 + (def && def->syntax);	/* 2: a type of a grammar */
 	}
+	if (strcmp(n->name, "paint") == 0) {
+		/*
+		 * SVG 2, 13.2: the <paint> of fill and stroke, given in its prose (Fill
+		 * and Stroke 3 names its own <paint>, of images, alike): a color, a
+		 * paint server's url with a color to fall back on, the context's paint
+		 */
+		static Node *svgPaint;
+
+		if (svgPaint == NULL)
+			svgPaint = readSyntax("none | <color> | <url> [ none | <color> ]? | context-fill | context-stroke");
+		if (svgPaint && match(m, svgPaint, pos, k))
+			return 1;
+	}
 	if (n->resolved == 2)
 		return n->target ? match(m, n->target, pos, k) : 0;
 	if (strcmp(n->name, "font-src-list") == 0) {
@@ -2618,6 +2631,104 @@ static int expandPosition(const int *longhands, const W_CSSValue *const *items, 
 	return 1;
 }
 
+/* a block of line names, "[a b]" */
+static int isLineNames(const W_CSSValue *v)
+{
+	return v->type == W_CSSBlock && v->bracket == W_CSSOpenSquare;
+}
+
+/* line names put at the end of a track list: into the block that ends it, when one does ("[a] [b]" is "[a b]") */
+static void appendLineNames(W_CSSValueList *list, const W_CSSValue *names)
+{
+	W_CSSValue *last = list->count ? &list->items[list->count - 1] : NULL;
+
+	if (last == NULL || !isLineNames(last)) {
+		if (list->count)
+			appendToken(list, W_CSSWhitespace);
+		appendCopy(list, names);
+		return;
+	}
+	for (int i = 0; i < names->values.count; i++) {
+		if (i == 0 && last->values.count)
+			appendToken(&last->values, W_CSSWhitespace);
+		appendCopy(&last->values, &names->values.items[i]);
+	}
+}
+
+/*
+ * grid-template as areas (Grid 2, 7.4), and grid in that form (7.8): "[ <line-names>? <string>
+ * <track-size>? <line-names>? ]+ [ / <explicit-track-list> ]?". The
+ * strings are grid-template-areas; the size after each string (auto
+ * when there is none), with the line names around it, grid-template-rows;
+ * what follows the slash grid-template-columns, none without one. 0 when
+ * the value is not of that form.
+ */
+static int expandGridAreas(int property, const W_CSSValue *const *items, int count, Expansion *out)
+{
+	W_CSSValueList areas = { 0 }, rows = { 0 }, columns = { 0 };
+	int slash = count, strings = 0, i;
+
+	if (!isProperty(property, "grid-template") && !isProperty(property, "grid"))
+		return 0;
+	for (i = 0; i < count && !isDelim(items[i], '/'); i++)
+		strings += items[i]->type == W_CSSString;
+	slash = i;
+	if (strings == 0 || !matchesItems(propertySyntax(&W_CSSProperties[property]), items, count, NULL))
+		return 0;
+	for (i = 0; i < slash; i++) {
+		if (isLineNames(items[i])) {
+			appendLineNames(&rows, items[i]);
+			continue;
+		}
+		if (items[i]->type != W_CSSString)
+			continue;	/* a size: taken with its string */
+		if (areas.count)
+			appendToken(&areas, W_CSSWhitespace);
+		appendCopy(&areas, items[i]);
+		if (rows.count)
+			appendToken(&rows, W_CSSWhitespace);
+		if (i + 1 < slash && items[i + 1]->type != W_CSSString && !isLineNames(items[i + 1])) {
+			appendCopy(&rows, items[i + 1]);
+		} else {
+			W_CSSValue v;
+
+			memset(&v, 0, sizeof(v));
+			v.type = W_CSSIdent;
+			v.text = "auto";
+			appendCopy(&rows, &v);
+		}
+	}
+	if (slash < count) {
+		columns = spanList(items, slash + 1, count);
+	} else {
+		W_CSSValue v;
+
+		memset(&v, 0, sizeof(v));
+		v.type = W_CSSIdent;
+		v.text = "none";
+		appendCopy(&columns, &v);
+	}
+	addLonghand(out, W_CSSPropertyIndex("grid-template-areas"), &areas);
+	addLonghand(out, W_CSSPropertyIndex("grid-template-rows"), &rows);
+	addLonghand(out, W_CSSPropertyIndex("grid-template-columns"), &columns);
+	if (isProperty(property, "grid")) {
+		/* the grid-template form of grid (7.8): the implicit grid's properties their initial values */
+		static const char *const implicit[] = { "grid-auto-flow", "grid-auto-rows", "grid-auto-columns" };
+
+		for (size_t k = 0; k < sizeof(implicit) / sizeof(implicit[0]); k++) {
+			W_CSSValueList initial = { 0 };
+			W_CSSValue v;
+
+			memset(&v, 0, sizeof(v));
+			v.type = W_CSSIdent;
+			v.text = "initial";
+			appendCopy(&initial, &v);
+			addLonghand(out, W_CSSPropertyIndex(implicit[k]), &initial);
+		}
+	}
+	return 1;
+}
+
 static int expand(int property, const W_CSSValue *const *items, int count, Expansion *out, int depth)
 {
 	const Node *grammar = propertySyntax(&W_CSSProperties[property]);
@@ -2649,6 +2760,8 @@ static int expand(int property, const W_CSSValue *const *items, int count, Expan
 	}
 	if (positionAxes(longhands, longhandCount))
 		return expandPosition(longhands, items, count, out);
+	if (expandGridAreas(property, items, count, out))
+		return 1;
 	{
 		W_CSSValueList stand = { 0 };
 

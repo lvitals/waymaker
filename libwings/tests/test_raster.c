@@ -717,6 +717,35 @@ static void testPNGDecoder(void)
 }
 
 /*
+ * A <use> of a <symbol>: the symbol's viewBox fitted to the use's size,
+ * its own fill (rgb(), opaque without an alpha) over the use's; rgb() with
+ * an alpha half covering
+ */
+static void testSVGSymbol(void)
+{
+	static const char svg[] =
+		"<svg xmlns='http://www.w3.org/2000/svg' width='8' height='4'>"
+		"<defs><symbol id='s' viewBox='0 0 1 1' fill='rgb(0, 0, 255)'><rect width='1' height='1'/></symbol></defs>"
+		"<use href='#s' width='4' height='4'/>"
+		"<rect x='4' width='4' height='4' fill='rgb(255 0 0 / 50%)'/></svg>";
+	RImage *img = RRenderSVG(svg, sizeof(svg) - 1, 8, 4);
+	int ch;
+
+	CHECK(img != NULL);
+	if (img == NULL)
+		return;
+	ch = img->format == RRGBAFormat ? 4 : 3;
+	/* the symbol over the whole 4 by 4 of the use, opaque blue */
+	CHECK_INT(img->data[(3 * 8 + 3) * ch + 2], 255);
+	CHECK_INT(img->data[(3 * 8 + 3) * ch], 0);
+	if (ch == 4) {
+		CHECK_INT(img->data[(3 * 8 + 3) * ch + 3], 255);
+		CHECK(img->data[(1 * 8 + 6) * ch + 3] > 100 && img->data[(1 * 8 + 6) * ch + 3] < 160);
+	}
+	RReleaseImage(img);
+}
+
+/*
  * The style sheet "current-color-scheme" of the icon themes made for KDE:
  * the colors given take the place of the file's (the ink of the text the
  * icon is drawn beside), the classes not given keep the file's, and
@@ -1150,5 +1179,6 @@ int main(void)
 	RUN(testIconInInk);
 	RUN(testSVGImageAndShadow);
 	RUN(testSVGClipPath);
+	RUN(testSVGSymbol);
 	return testsDone();
 }

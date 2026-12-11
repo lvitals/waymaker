@@ -19,6 +19,7 @@
 #include "urlP.h"
 
 #include "domP.h"
+#include "xmlparserP.h"
 #include "webbaseP.h"
 
 #include <math.h>
@@ -37,6 +38,7 @@ struct W_CSSImage {
 	size_t size;
 	SXImage graphic;	/* the image drawn: data, and what a device decoded of it */
 	double width, height, ratio;	/* natural: below 0, 0 when none */
+	W_DomNode *document;		/* an SVG document <use> elements point into: its bytes parsed, once */
 };
 
 /* ---- the table of images by URL ---- */
@@ -413,7 +415,29 @@ static void putEscaped(Buffer *b, const char *s, size_t n, int attribute)
 	put(b, s + start, n - start);
 }
 
-static void writeSVG(Buffer *b, const W_DomNode *n, int depth)
+/* the href of a <use> (SVG 2, or XLink's) */
+static const char *useHref(const W_DomNode *n)
+{
+	if (n->type != W_DomElement || n->ns != W_DomNamespaceSVG || strcmp(n->name, "use") != 0)
+		return NULL;
+	for (int i = 0; i < n->attributeCount; i++)
+		if (strcmp(n->attributes[i].name, "href") == 0
+		    && (n->attributes[i].ns == W_DomAttributeNoNamespace || n->attributes[i].ns == W_DomAttributeXLink))
+			return n->attributes[i].value;
+	return NULL;
+}
+
+/* an element of another document a <use> points to: its fragment, when the href has one and names another document */
+static const char *externalFragment(const char *href)
+{
+	const char *hash = href ? strchr(href, '#') : NULL;
+
+	return hash && hash != href && hash[1] ? hash + 1 : NULL;
+}
+
+/* n written as SVG text; defs (the root's, NULL none) what goes first inside it, inherited (the root's, NULL none)
+ * attributes it is given */
+static void writeSVG(Buffer *b, const W_DomNode *n, int depth, const Buffer *defs, const Buffer *inherited)
 {
 	if (n->type == W_DomText) {
 		putEscaped(b, n->data, n->length, 0);
@@ -425,6 +449,8 @@ static void writeSVG(Buffer *b, const W_DomNode *n, int depth)
 	putString(b, n->name);
 	if (depth == 0)
 		putString(b, " xmlns=\"" W_DOM_SVG_NAMESPACE "\" xmlns:xlink=\"" W_DOM_XLINK_NAMESPACE "\"");
+	if (inherited && inherited->length)
+		put(b, inherited->text, inherited->length);
 	for (int i = 0; i < n->attributeCount; i++) {
 		const W_DomAttribute *a = &n->attributes[i];
 
@@ -437,25 +463,139 @@ static void writeSVG(Buffer *b, const W_DomNode *n, int depth)
 			putString(b, "xml:");
 		putString(b, a->name);
 		putString(b, "=\"");
-		putEscaped(b, a->value, strlen(a->value), 1);
+		if (useHref(n) == a->value && externalFragment(a->value)) {
+			/* into the defs the other document's element is written in */
+			putString(b, "#");
+			putEscaped(b, externalFragment(a->value), strlen(externalFragment(a->value)), 1);
+		} else {
+			putEscaped(b, a->value, strlen(a->value), 1);
+		}
 		put(b, "\"", 1);
 	}
 	put(b, ">", 1);
+	if (defs && defs->length) {
+		putString(b, "<defs>");
+		put(b, defs->text, defs->length);
+		putString(b, "</defs>");
+	}
 	for (const W_DomNode *c = n->first; c; c = c->next)
-		writeSVG(b, c, depth + 1);
+		writeSVG(b, c, depth + 1, NULL, NULL);
 	putString(b, "</");
 	putString(b, n->name);
 	put(b, ">", 1);
 }
 
-W_CSSImage *W_CSSInlineSVG(W_CSSLayout *l, const W_DomNode *svg)
+/* the element of a document with an id, NULL none */
+static const W_DomNode *elementWithId(const W_DomNode *n, const char *id, int depth)
+{
+	const char *own;
+
+	if (depth > MAX_SVG_DEPTH)
+		return NULL;
+	if (n->type == W_DomElement && (own = W_DomAttributeValue(n, "id")) != NULL && strcmp(own, id) == 0)
+		return n;
+	for (const W_DomNode *c = n->first; c; c = c->next) {
+		const W_DomNode *found = elementWithId(c, id, depth + 1);
+
+		if (found)
+			return found;
+	}
+	return NULL;
+}
+
+/*
+ * The elements of other documents the <use> elements in an <svg> point to
+ * (SVG 2, 5.6), written into defs: each document loaded as images are,
+ * parsed once; each element once. Not here yet, they are left out (the
+ * layout made when the document comes has them).
+ */
+static void writeExternal(W_CSSLayout *l, Buffer *defs, const W_DomNode *n, char ***written, int *count, int depth)
+{
+	const char *href = useHref(n), *fragment = externalFragment(href);
+
+	if (depth > MAX_SVG_DEPTH)
+		return;
+	if (fragment) {
+		char *address = SX_Strndup(href, (size_t)(fragment - 1 - href)), *absolute = W_ResolveURL(l->base, address);
+		W_CSSImage *image;
+		int seen = 0;
+
+		for (int i = 0; i < *count; i++)
+			seen |= strcmp((*written)[i], fragment) == 0;
+		W_CSSLayoutImage(l, absolute);
+		image = findImage(l, absolute);
+		if (!seen && image && image->data && image->document == NULL) {
+			W_XMLParseOptions options;
+
+			memset(&options, 0, sizeof(options));
+			options.uri = absolute;
+			image->document = W_ParseXML(image->data, image->size, &options, NULL);
+		}
+		if (!seen && image && image->document) {
+			const W_DomNode *element = elementWithId(image->document, fragment, 0);
+
+			if (element) {
+				writeSVG(defs, element, 1, NULL, NULL);
+				*written = SX_Realloc(*written, sizeof(char *) * (size_t)(*count + 1));
+				(*written)[(*count)++] = SX_Strdup(fragment);
+			}
+		}
+		SX_Free(address);
+		SX_Free(absolute);
+	}
+	for (const W_DomNode *c = n->first; c; c = c->next)
+		writeExternal(l, defs, c, written, count, depth + 1);
+}
+
+/*
+ * What the page gives an <svg> of it to inherit, and the <svg> itself in
+ * its style sheets: its painting properties (SVG 2, 13) and color (for
+ * currentColor), computed, as attributes of its root, which inherits
+ * them. One it has as an attribute of its own is its own (a presentation
+ * attribute, SVG 2, 6.6, over what is inherited).
+ */
+static void inheritedPaint(Buffer *b, const W_DomNode *svg, const W_CSSStyle *style)
+{
+	static const char *const names[] = { "color", "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width",
+		"stroke-opacity", "stroke-linecap", "stroke-linejoin" };
+
+	if (style == NULL)
+		return;
+	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+		char *value;
+
+		if (W_DomAttributeValue(svg, names[i]))
+			continue;
+		value = W_CSSStyleValueText(style, names[i]);
+		if (value && value[0] && strcmp(value, "initial") != 0) {
+			put(b, " ", 1);
+			putString(b, names[i]);
+			putString(b, "=\"");
+			putEscaped(b, value, strlen(value), 1);
+			put(b, "\"", 1);
+		}
+		SX_Free(value);
+	}
+}
+
+W_CSSImage *W_CSSInlineSVG(
+W_CSSLayout *l, const W_DomNode *svg, const W_CSSStyle *style)
 {
 	W_CSSImage *image = SX_Alloc(sizeof(W_CSSImage));
-	Buffer b = { 0 };
+	Buffer b = { 0 }, defs = { 0 }, inherited = { 0 };
+	char **written = NULL;
+	int count = 0;
 
 	memset(image, 0, sizeof(*image));
 	image->width = image->height = -1;
-	writeSVG(&b, svg, 0);
+	writeExternal(l, &defs, svg, &written, &count, 0);
+	inheritedPaint(&inherited, svg, style);
+	writeSVG(&b, svg, 0, &defs, &inherited);
+	SX_Free(inherited.text);
+	for (int i = 0; i < count; i++)
+		SX_Free(written[i]);
+	SX_Free(written);
+	SX_Free(defs.text);
 	image->data = (unsigned char *)b.text;
 	image->size = b.length;
 	identify(l, image);
@@ -484,6 +624,7 @@ void W_CSSFreeImages(W_CSSLayout *l)
 
 		SX_Free(image->url);
 		SXClearImage(&image->graphic);
+		W_FreeDomNode(image->document);
 		W_ReleaseLoaded(l->options.platform, image->data, image->loaded);
 		SX_Free(image);
 	}

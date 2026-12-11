@@ -33,6 +33,7 @@
 #include "urlP.h"
 #include "woffP.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -78,6 +79,13 @@ typedef struct {
 	SXFont *font;			/* loaded: the platform's, closed with these fonts unless local */
 	int tried;			/* its src gone through: font, or none this layout */
 	int local;			/* the font is an installed one (local()) */
+	int weightAuto;		/* font-weight auto (or none given): the font's own weights */
+	/* a variable font: its instances at the weights asked (closed with these fonts); fixed: it has no axes */
+	struct Instance {
+		double weight;
+		SXFont *font;
+	} *instances;
+	int instanceCount, fixed;
 } WebFace;
 
 /* a font a style's text is set in: an installed one, or a face loaded when a character needs it */
@@ -120,6 +128,9 @@ void W_FreeCSSFonts(W_CSSFonts *f)
 	for (int i = 0; i < f->faceCount; i++) {
 		WebFace *w = &f->faces[i];
 
+		for (int k = 0; k < w->instanceCount && f->platform && f->platform->closeFont; k++)
+			f->platform->closeFont(f->platform->data, w->instances[k].font);
+		SX_Free(w->instances);
 		if (w->font && !w->local && f->platform && f->platform->closeFont)
 			f->platform->closeFont(f->platform->data, w->font);
 		SX_Free(w->family);
@@ -230,13 +241,16 @@ static void familyName(const W_CSSValueList *v, char *out, size_t size)
 }
 
 /* a face's font-weight descriptor: normal, bold, a weight, or two (a variable face's range) */
-static void faceWeights(const W_CSSValueList *v, double *min, double *max)
+static void faceWeights(const W_CSSValueList *v, double *min, double *max, int *any)
 {
 	int numbers = 0;
 
 	*min = *max = WEIGHT_NORMAL;
+	*any = v == NULL || v->count == 0;
 	for (int i = 0; v && i < v->count; i++) {
 		const W_CSSValue *x = &v->items[i];
+		if (x->type == W_CSSIdent && strcasecmp(x->text, "auto") == 0)
+			*any = 1;
 		double w = x->type == W_CSSNumber ? x->number
 			   : x->type == W_CSSIdent && strcasecmp(x->text, "bold") == 0 ? WEIGHT_BOLD
 			   : x->type == W_CSSIdent && strcasecmp(x->text, "normal") == 0 ? WEIGHT_NORMAL : -1;
@@ -279,7 +293,7 @@ static void readFaces(W_CSSFonts *f)
 		memset(w, 0, sizeof(*w));
 		w->family = SX_Strdup(name);
 		w->src = src;
-		faceWeights(descriptor(blocks[i], "font-weight"), &w->weightMin, &w->weightMax);
+		faceWeights(descriptor(blocks[i], "font-weight"), &w->weightMin, &w->weightMax, &w->weightAuto);
 		for (int k = 0; style && k < style->count; k++)
 			if (style->items[k].type == W_CSSIdent && (strcasecmp(style->items[k].text, "italic") == 0
 								   || strcasecmp(style->items[k].text, "oblique") == 0))
@@ -628,12 +642,39 @@ static void resolveFamilies(W_CSSFonts *f, const W_CSSStyle *style)
 	}
 }
 
+/*
+ * A face's font at the weight asked: a variable font at that weight, held
+ * within the face's font-weight range (Fonts 4, 4.4 and 5.1), as its
+ * instance (made the first time, kept); the font itself when it does not
+ * vary
+ */
+static SXFont *faceFont(W_CSSFonts *f, WebFace *w, double weight)
+{
+	SXFont *font = loadFace(f, w), *instance;
+	SXFontVariation wght = { { 'w', 'g', 'h', 't' }, 0 };
+
+	if (font == NULL || w->fixed || font->ops->instance == NULL)
+		return font;
+	wght.value = w->weightAuto ? weight : fmin(fmax(weight, w->weightMin), w->weightMax);
+	for (int i = 0; i < w->instanceCount; i++)
+		if (w->instances[i].weight == wght.value)
+			return w->instances[i].font;
+	if ((instance = font->ops->instance(font, &wght, 1)) == NULL) {
+		w->fixed = 1;
+		return font;
+	}
+	w->instances = SX_Realloc(w->instances, sizeof(*w->instances) * (size_t)(w->instanceCount + 1));
+	w->instances[w->instanceCount].weight = wght.value;
+	w->instances[w->instanceCount++].font = instance;
+	return instance;
+}
+
 /* the font of a slot for a character: an installed one, or a face for it loaded now; NULL none */
 static SXFont *slotFont(W_CSSFonts *f, Slot *slot, unsigned cp)
 {
 	if (slot->face == NULL)
 		return slot->font;
-	return faceHas(slot->face, cp) ? loadFace(f, slot->face) : NULL;
+	return faceHas(slot->face, cp) ? faceFont(f, slot->face, f->lastWeight) : NULL;
 }
 
 SXFont *W_CSSFontFor(W_CSSFonts *f, const W_CSSStyle *style, unsigned cp, unsigned *glyph)

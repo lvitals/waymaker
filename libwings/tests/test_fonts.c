@@ -264,6 +264,82 @@ static void testNoCoverageLeak(void)
 	CHECK_INT(leaks, 0);
 }
 
+/* the length of a glyph outline: its commands up to W_PATH_END, each point two varints */
+static size_t pathLength(const unsigned char *p)
+{
+	const unsigned char *start = p;
+
+	while (*p != W_PATH_END) {
+		int points = *p == W_PATH_CURVE ? 3 : 1;
+
+		p++;
+		for (int i = 0; i < points * 2; i++)
+			while (*p++ & 0x80)
+				;
+	}
+	return (size_t)(p - start) + 1;
+}
+
+/*
+ * A variable font (OpenType fvar, gvar, HVAR) at a weight: its default the
+ * outlines and advances of the font itself, a heavier one other outlines
+ * and wider letters
+ */
+static void testVariableFont(void)
+{
+	static const char path[] = "/usr/share/fonts/inter/InterVariable.ttf";
+	W_FontFile *font = access(path, R_OK) == 0 ? W_OpenFontFile(path, 0) : NULL;
+	W_FontAxis axes[8];
+	W_FontAxisValue value = { 0x77676874, 0 };	/* wght */
+	W_FontFile *same, *heavy;
+	unsigned glyph, advance, sameAdvance, heavyAdvance;
+	const unsigned char *outline;
+	unsigned char saved[4096];
+	size_t length;
+	int count, wght = -1;
+
+	if (font == NULL) {
+		printf("  (Inter variable not installed: skipped)\n");
+		return;
+	}
+	count = W_FontFileAxes(font, axes, 8);
+	for (int i = 0; i < count && i < 8; i++)
+		if (axes[i].tag == value.tag)
+			wght = i;
+	CHECK(wght >= 0);
+	if (wght < 0) {
+		W_CloseFontFile(font);
+		return;
+	}
+	glyph = W_FontFileGlyphIndex(font, 'o');
+	outline = W_FontFileGlyphPath(font, glyph, &advance);
+	CHECK(outline != NULL);
+	length = outline ? pathLength(outline) : 0;
+	CHECK(length <= sizeof(saved));
+	if (outline && length <= sizeof(saved))
+		memcpy(saved, outline, length);
+
+	value.value = axes[wght].def;
+	same = W_FontFileInstance(font, &value, 1);
+	value.value = axes[wght].max;
+	heavy = W_FontFileInstance(font, &value, 1);
+	CHECK(same != NULL && heavy != NULL);
+	if (same && heavy && outline && length <= sizeof(saved)) {
+		outline = W_FontFileGlyphPath(same, glyph, &sameAdvance);
+		CHECK_INT(sameAdvance, advance);
+		CHECK(outline && pathLength(outline) == length && memcmp(outline, saved, length) == 0);
+		outline = W_FontFileGlyphPath(heavy, glyph, &heavyAdvance);
+		CHECK(outline != NULL);
+		CHECK(heavyAdvance > advance);
+		CHECK(outline && (pathLength(outline) != length || memcmp(outline, saved, length) != 0));
+	}
+	if (heavy)
+		W_CloseFontFile(heavy);
+	if (same)
+		W_CloseFontFile(same);
+	W_CloseFontFile(font);
+}
+
 int main(void)
 {
 	setup();
@@ -273,6 +349,7 @@ int main(void)
 	RUN(testCache);
 	RUN(testStrongQuotes);
 	RUN(testNoCoverageLeak);
+	RUN(testVariableFont);
 	tCloseScreen();
 	{
 		char cmd[600];

@@ -786,15 +786,35 @@ static void paintArea(RasterDevice *raster, int x0, int y0, int x1, int y1, cons
 {
 	Pixels *layer = currentLayer(raster);
 	const SX_ClipMask *clip = currentClip(raster);
-	int width = x1 - x0, solid = source->kind == SourceSolid;
+	int width = x1 - x0, solid = source->kind == SourceSolid, opaque = 0;
 	double *columns = NULL;
 	float color[4];
+	unsigned char bytes[4];
 
 	if (layer == NULL || x0 >= x1 || y0 >= y1)
 		return;
 	markDrawn(raster, x0, y0, x1, y1);
-	if (solid)
+	if (solid) {
 		colorOf(source->color, color);
+		/* an opaque color painted normally: the bytes a pixel it wholly covers gets, worked out once */
+		opaque = source->blend == SXBlendNormal && color[3] * source->alpha >= 1;
+		if (opaque) {
+			Pixels one = { bytes, 1, 1 };
+			float s[4] = { color[0], color[1], color[2], 1 };
+
+			writePixel(&one, 0, 0, s);
+		}
+	}
+	if (opaque && coverage == NULL && !clipped) {
+		/* every pixel wholly covered: the first row made, the others copies of it */
+		unsigned char *first = layer->rgba + ((size_t)y0 * (size_t)layer->width + (size_t)x0) * 4;
+
+		for (int x = 0; x < width; x++)
+			memcpy(first + (size_t)x * 4, bytes, 4);
+		for (int y = y0 + 1; y < y1; y++)
+			memcpy(layer->rgba + ((size_t)y * (size_t)layer->width + (size_t)x0) * 4, first, (size_t)width * 4);
+		return;
+	}
 	/* a clip without a mask is a rectangle: how much of each column and of each row it lets through, the pixel
 	 * the product (as SX_ClipMaskAt gives it), the columns' worked out once */
 	if (clipped && clip->coverage == NULL) {
@@ -823,6 +843,10 @@ static void paintArea(RasterDevice *raster, int x0, int y0, int x1, int y1, cons
 				amount *= SX_ClipMaskAt(clip, x, y);
 			if (amount <= 0)
 				continue;
+			if (opaque && amount >= 1) {
+				memcpy(layer->rgba + ((size_t)y * (size_t)layer->width + (size_t)x) * 4, bytes, 4);
+				continue;
+			}
 			if (solid)
 				memcpy(s, color, sizeof(s));
 			else

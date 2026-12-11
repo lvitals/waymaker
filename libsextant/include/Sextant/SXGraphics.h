@@ -167,6 +167,12 @@ typedef struct {
 
 typedef struct SXFont SXFont;
 
+/* a value asked of an axis of a variable font: its tag ("wght", "wdth", "slnt"...) and where on the axis */
+typedef struct {
+	char tag[4];
+	double value;
+} SXFontVariation;
+
 typedef struct {
 	/* the glyph of a Unicode character, 0 when the font has none */
 	unsigned (*glyphIndex)(SXFont *font, unsigned codepoint);
@@ -177,6 +183,13 @@ typedef struct {
 	 */
 	const SXPath *(*glyph)(SXFont *font, unsigned glyph, double *advance);
 	void (*metrics)(SXFont *font, SXFontMetrics *metrics);
+	/*
+	 * A variable font at the values given of its axes (the others at
+	 * their defaults): a font of its own, closed with the platform's
+	 * closeFont before this one is; NULL when the font has no axes. NULL
+	 * for a font that never varies.
+	 */
+	SXFont *(*instance)(SXFont *font, const SXFontVariation *values, int count);
 } SXFontOps;
 
 /*

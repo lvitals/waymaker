@@ -64,6 +64,30 @@ unsigned W_FontFileGlyphIndex(W_FontFile *font, unsigned codepoint);	/* 0: none 
  * font has only color bitmaps. */
 const unsigned char *W_FontFileGlyphPath(W_FontFile *font, unsigned glyph, unsigned *advance);
 
+/* an axis of a variable font (OpenType fvar): its tag ('wght' as 0x77676874), its least, default and greatest
+ * values, in its own units (weights for wght, percentages for wdth...) */
+typedef struct {
+	unsigned tag;
+	double min, def, max;
+} W_FontAxis;
+
+/* a value asked of an axis, by its tag */
+typedef struct {
+	unsigned tag;
+	double value;
+} W_FontAxisValue;
+
+/* the axes of a variable font: how many it has, the first max of them put in axes; 0 for a font without */
+int W_FontFileAxes(W_FontFile *font, W_FontAxis *axes, int max);
+/*
+ * A variable TrueType font at the values given of its axes (each held
+ * within the axis's range; the axes not named at their defaults): its
+ * outlines (gvar) and advances (HVAR, or gvar's phantom points) moved
+ * there. A font of its own, closed with W_CloseFontFile before font,
+ * whose bytes it reads. NULL when font has no axes it varies.
+ */
+W_FontFile *W_FontFileInstance(W_FontFile *font, const W_FontAxisValue *values, int count);
+
 /*
  * A font in memory, as a document embeds it: an sfnt (TrueType,
  * OpenType, a collection), a bare CFF font (PDF's FontFile3 of subtype

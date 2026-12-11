@@ -210,6 +210,9 @@ struct W_CSSBox {
 	struct W_CSSTable *table;	/* the wrapper's, the table box's, a cell's: the table */
 	int tableIndex;			/* a row's index in its table's rows, a cell's in its cells */
 	double shift;			/* a cell's content moved down by its vertical-align (17.5.4) */
+	/* laid out at a height a flex or grid container gave it (a stretched item, a flexed main size): that height
+	 * definite for its content (Flexbox 1, 9.8) */
+	int sized;
 	/* a replaced element (CSS 2.1, 10.3.2): the image it shows, its content box; NULL none */
 	W_CSSImage *replaced;
 	double density;			/* ... its image pixels a CSS px (a srcset candidate's, HTML 4.8.4.3); 0: 1 */
@@ -356,8 +359,9 @@ W_CSSImage *W_CSSLayoutImage(W_CSSLayout *layout, const char *url);
 /* the URL an img element shows (HTML, 4.8.4.3): a source of its picture, a candidate of its srcset (by sizes and
  * the resolution), or its src; a new string (SX_Free), NULL none. *density: its image pixels a CSS px */
 char *W_CSSImageSource(const W_CSSLayout *layout, const W_DomNode *img, double *density);
-/* an <svg> element of an HTML document (outermost) as an image; NULL when it is not one */
-W_CSSImage *W_CSSInlineSVG(W_CSSLayout *layout, const W_DomNode *svg);
+/* an <svg> element of an HTML document (outermost) as an image, of its style (what it inherits); NULL when it is
+ * not one */
+W_CSSImage *W_CSSInlineSVG(W_CSSLayout *layout, const W_DomNode *svg, const W_CSSStyle *style);
 /* its natural width, height (below 0: none) and ratio (width / height, 0: none) (Images 3, 5.1) */
 void W_CSSImageNaturalSize(const W_CSSImage *image, double *width, double *height, double *ratio);
 /* what the graphics context draws: its bytes, decoded by the device (the image's, freed with the layout) */

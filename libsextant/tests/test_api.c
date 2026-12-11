@@ -91,7 +91,7 @@ static void squareMetrics(SXFont *font, SXFontMetrics *metrics)
 	metrics->descent = -0.2;
 }
 
-static const SXFontOps squareOps = { squareIndex, squareGlyph, squareMetrics };
+static const SXFontOps squareOps = { squareIndex, squareGlyph, squareMetrics, NULL };
 
 /* ---- a device of the embedder: it counts what it is asked to draw ---- */
 

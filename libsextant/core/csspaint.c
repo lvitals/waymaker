@@ -56,6 +56,10 @@ typedef struct {
 	SXMatrix toPage;
 	double cullTop, cullBottom;	/* what is wholly above or below is not painted (a page's slice) */
 	double scrollX, scrollY;	/* how far the viewport is scrolled: fixed and sticky boxes move with it */
+	/* gathering the outlines of text (background-clip: text) instead of painting: into this path, of the runs
+	 * in this inline box only when it is not NULL */
+	SXPath *outlines;
+	const W_CSSInlineBox *outlinesOf;
 } Painter;
 
 /*
@@ -628,6 +632,50 @@ static void decorate(Painter *p, const W_CSSStyle *style, const W_CSSGlyphRun *r
 			 x1 - x0, thickness, rgba);
 }
 
+/* the outline of a glyph, in ems, put into path through m */
+static void addOutline(SXPath *path, const SXPath *glyph, SXMatrix m)
+{
+	const double *c = glyph->coordinates;
+	double x[3], y[3];
+
+	for (int i = 0; i < glyph->verbCount; i++) {
+		int n = glyph->verbs[i] == SXVerbCubic ? 3 : glyph->verbs[i] == SXVerbClose ? 0 : 1;
+
+		for (int k = 0; k < n; k++, c += 2)
+			SXMatrixApply(m, c[0], c[1], &x[k], &y[k]);
+		if (glyph->verbs[i] == SXVerbMove)
+			SXPathMoveTo(path, x[0], y[0]);
+		else if (glyph->verbs[i] == SXVerbLine)
+			SXPathLineTo(path, x[0], y[0]);
+		else if (glyph->verbs[i] == SXVerbCubic)
+			SXPathCubicTo(path, x[0], y[0], x[1], y[1], x[2], y[2]);
+		else
+			SXPathClose(path);
+	}
+}
+
+/* the outlines of a run's glyphs, whatever its color, into the path gathered (Backgrounds 4, 2.1: text) */
+static void outlineRun(Painter *p, const W_CSSBox *container, const W_CSSGlyphRun *run, double ox, double oy)
+{
+	const W_CSSInline *in = container->inlines;
+	const W_CSSInlineBox *b = run->box;
+	double x = run->x;
+
+	while (p->outlinesOf && b && b != p->outlinesOf)
+		b = b->parent;
+	if (b == NULL || !visible(run->box->style) || run->font == NULL)
+		return;
+	for (int i = run->start; i < run->start + run->count; i++) {
+		SXMatrix glyph = { run->fontSize, 0, 0, -run->fontSize, ox + x, oy + run->baseline };
+		double advance;
+		const SXPath *outline = run->font->ops->glyph(run->font, in->glyphs[i], &advance);
+
+		if (outline)
+			addOutline(p->outlines, outline, glyph);
+		x += in->advances[i] + ((in->text[i] == SPACE || in->text[i] == NO_BREAK_SPACE) ? run->justify : 0);
+	}
+}
+
 static void paintRun(Painter *p, const W_CSSBox *container, const W_CSSGlyphRun *run, double ox, double oy)
 {
 	const W_CSSInline *in = container->inlines;
@@ -635,6 +683,10 @@ static void paintRun(Painter *p, const W_CSSBox *container, const W_CSSGlyphRun 
 	double rgba[4], x = run->x;
 	SXPaint paint;
 
+	if (p->outlines) {
+		outlineRun(p, container, run, ox, oy);
+		return;
+	}
 	if (visible(style) && W_CSSLayoutColor(p->l, style, W_CSSP_Color, rgba) && rgba[3] > 0) {
 		paint = SXSolidPaint(rgba[0], rgba[1], rgba[2]);
 		paint.alpha = rgba[3];
@@ -1203,20 +1255,45 @@ static int layerSource(const Painter *p, const W_CSSStyle *style, int layer, Sou
 	return s->image || s->gradient;
 }
 
-/* the image layers of a background, the first on top (Backgrounds 3, 2.2) */
+/* a layer clipped to the text in its box (Backgrounds 4, 2.1) */
+static int clipsText(const W_CSSStyle *style, int layer)
+{
+	const char *clip = layerWord(style, W_CSSP_BackgroundClip, layer);
+
+	return clip && strcasecmp(clip, "text") == 0;
+}
+
+static int anyClipsText(const W_CSSStyle *style)
+{
+	for (int layer = layerCount(W_CSSLayoutValue(style, W_CSSP_BackgroundImage)) - 1; layer >= 0; layer--)
+		if (clipsText(style, layer))
+			return 1;
+	return 0;
+}
+
+/* the image layers of a background, the first on top (Backgrounds 3, 2.2); those clipped to text within text, the
+ * outlines of the box's text (none: not painted) */
 static void paintImageLayers(Painter *p, const W_CSSStyle *style, const double box[4], const double border[4],
-			     const double padding[4], const double *clip)
+			     const double padding[4], const double *clip, const SXPath *text)
 {
 	for (int layer = layerCount(W_CSSLayoutValue(style, W_CSSP_BackgroundImage)) - 1; layer >= 0; layer--) {
 		Source source;
 
-		if (layerSource(p, style, layer, &source))
+		if (!layerSource(p, style, layer, &source))
+			continue;
+		if (!clipsText(style, layer)) {
 			paintImageLayer(p, style, layer, &source, box, border, padding, clip);
+		} else if (text && text->verbCount) {
+			SXPushClip(p->device, text, p->toPage, SXFillNonZero);
+			paintImageLayer(p, style, layer, &source, box, border, padding, clip ? clip : box);
+			SXPopClip(p->device);
+		}
 	}
 }
 
+/* a background; text the outlines of the text its layers clipped to text are clipped to (NULL: none) */
 static void paintBackground(Painter *p, const W_CSSStyle *style, double x0, double y0, double x1, double y1,
-			    const double border[4], const double padding[4])
+			    const double border[4], const double padding[4], const SXPath *text)
 {
 	double rgba[4], box[4] = { x0, y0, x1, y1 }, area[4];
 	int last = layerCount(W_CSSLayoutValue(style, W_CSSP_BackgroundImage)) - 1;
@@ -1224,9 +1301,15 @@ static void paintBackground(Painter *p, const W_CSSStyle *style, double x0, doub
 	/* the color under the layers, clipped as the last one is (3.10) */
 	if (W_CSSLayoutColor(p->l, style, W_CSSP_BackgroundColor, rgba) && rgba[3] > 0) {
 		boxEdge(layerWord(style, W_CSSP_BackgroundClip, last), box, border, padding, area);
-		fillRect(p, area[0], area[1], area[2] - area[0], area[3] - area[1], rgba);
+		if (!clipsText(style, last)) {
+			fillRect(p, area[0], area[1], area[2] - area[0], area[3] - area[1], rgba);
+		} else if (text && text->verbCount) {
+			SXPushClip(p->device, text, p->toPage, SXFillNonZero);
+			fillRect(p, area[0], area[1], area[2] - area[0], area[3] - area[1], rgba);
+			SXPopClip(p->device);
+		}
 	}
-	paintImageLayers(p, style, box, border, padding, NULL);
+	paintImageLayers(p, style, box, border, padding, NULL, text);
 }
 
 /*
@@ -1483,8 +1566,35 @@ static void paintShadows(Painter *p, const W_CSSBox *box, double x0, double y0, 
 			paintShadow(p, &shadows[i], x0, y0, x1, y1, box->border, &r);
 }
 
+static void paintFloats(Painter *p, const W_CSSBox *box);
+static void paintLines(Painter *p, const W_CSSBox *box);
+static void paintInline(Painter *p, const W_CSSBox *container, double ox, double oy);
+
+/*
+ * The outlines of the text in a box and its in-flow and floated
+ * descendants, or (owner not NULL) in one of the inline boxes of its
+ * lines: what a background clipped to text shows through (Backgrounds 4,
+ * 2.1). Gathered by painting them, nothing drawn.
+ */
+static void textOutlines(const Painter *p, const W_CSSBox *box, const W_CSSInlineBox *owner, SXPath *path)
+{
+	Painter q = *p;
+
+	q.outlines = path;
+	q.outlinesOf = owner;
+	if (owner) {
+		paintInline(&q, box, box->absX + box->border[W_CSSLeft] + box->padding[W_CSSLeft],
+			    box->absY + box->border[W_CSSTop] + box->padding[W_CSSTop] + box->shift);
+		return;
+	}
+	paintFloats(&q, box);
+	paintLines(&q, box);
+}
+
 static void paintOwn(Painter *p, const W_CSSBox *box)
 {
+	if (p->outlines)
+		return;
 	static const int all[4] = { 1, 1, 1, 1 };
 	double x0 = box->absX, y0 = box->absY;
 	double x1 = x0 + box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width + box->padding[W_CSSRight]
@@ -1507,7 +1617,16 @@ static void paintOwn(Painter *p, const W_CSSBox *box)
 		/* inside the corners' curves (Backgrounds 3, 5.3) */
 		if (round)
 			pushRoundedClip(p, x0, y0, x1, y1, &r, none);
-		paintBackground(p, box->style, x0, y0, x1, y1, box->border, box->padding);
+		if (anyClipsText(box->style)) {
+			SXPath text;
+
+			SXInitPath(&text);
+			textOutlines(p, box, NULL, &text);
+			paintBackground(p, box->style, x0, y0, x1, y1, box->border, box->padding, &text);
+			SXFreePath(&text);
+		} else {
+			paintBackground(p, box->style, x0, y0, x1, y1, box->border, box->padding, NULL);
+		}
 		if (round)
 			SXPopClip(p->device);
 		if (box->node)
@@ -1547,7 +1666,7 @@ static void paintTableLayers(Painter *p, const W_CSSBox *box)
 				const W_CSSBox *b = layer == 3 ? cell->parent : cell->parent->parent;
 
 				if (b->node && visible(b->style))
-					paintBackground(p, b->style, x0, y0, x1, y1, none, none);
+					paintBackground(p, b->style, x0, y0, x1, y1, none, none, NULL);
 				continue;
 			}
 			/* each column the cell spans, over its part of the cell (the spacing between two with the start one) */
@@ -1562,7 +1681,7 @@ static void paintTableLayers(Painter *p, const W_CSSBox *box)
 					left = cx + t->columnX[c + 1] + t->columnWidth[c + 1];
 				else if (inside)
 					right = cx + t->columnX[c + 1];
-				paintBackground(p, b->style, fmax(x0, left), y0, fmin(x1, right), y1, none, none);
+				paintBackground(p, b->style, fmax(x0, left), y0, fmin(x1, right), y1, none, none, NULL);
 			}
 		}
 }
@@ -1644,7 +1763,7 @@ static void paintInline(Painter *p, const W_CSSBox *container, double ox, double
 			int drawn[4] = { 1, frag->last, 1, frag->first };
 			double border[4], padding[4];
 
-			if (b->node == NULL || !visible(b->style))
+			if (b->node == NULL || !visible(b->style) || p->outlines)
 				continue;
 			inlineShift(b, &dx, &dy);
 			x0 = ox + dx + frag->x0, x1 = ox + dx + frag->x1;
@@ -1656,7 +1775,16 @@ static void paintInline(Painter *p, const W_CSSBox *container, double ox, double
 				border[W_CSSLeft] = padding[W_CSSLeft] = 0;
 			if (!frag->last)
 				border[W_CSSRight] = padding[W_CSSRight] = 0;
-			paintBackground(p, b->style, x0, y0, x1, y1, border, padding);
+			if (anyClipsText(b->style)) {
+				SXPath text;
+
+				SXInitPath(&text);
+				textOutlines(p, container, b, &text);
+				paintBackground(p, b->style, x0, y0, x1, y1, border, padding, &text);
+				SXFreePath(&text);
+			} else {
+				paintBackground(p, b->style, x0, y0, x1, y1, border, padding, NULL);
+			}
 			paintBorders(p, b->style, x0, y0, x1, y1, border, drawn, 0);
 			addLink(p, b->node, x0, y0, x1, y1);
 		}
@@ -1754,12 +1882,12 @@ static void paintBlocks(Painter *p, const W_CSSBox *box, int background)
 	if (background)
 		paintOwn(p, box);
 	clipped = pushOverflowClip(p, box);
-	if (box->tablePart == W_CSSTableBox && visible(box->style))
+	if (box->tablePart == W_CSSTableBox && visible(box->style) && !p->outlines)
 		paintTableLayers(p, box);
 	for (const W_CSSBox *child = box->first; child; child = child->next)
 		if (!layered(p, child))
 			paintBlocks(p, child, 1);
-	if (box->tablePart == W_CSSTableBox && box->table->collapse && visible(box->style))
+	if (box->tablePart == W_CSSTableBox && box->table->collapse && visible(box->style) && !p->outlines)
 		paintCollapsed(p, box);
 	popOverflowClip(p, clipped);
 }
@@ -1786,7 +1914,7 @@ static void paintLines(Painter *p, const W_CSSBox *box)
 {
 	int clipped;
 
-	if (box->replaced && visible(box->style))
+	if (box->replaced && visible(box->style) && !p->outlines)
 		paintReplaced(p, box);
 	clipped = pushOverflowClip(p, box);
 	if (box->inlines)
@@ -2035,7 +2163,7 @@ static void paintAll(Painter *pp)
 		box[3] = box[1] + borderHeight(r);
 		if (W_CSSLayoutColor(l, c->style, W_CSSP_BackgroundColor, rgba))
 			fillRect(&p, 0, 0, l->width, l->height, rgba);
-		paintImageLayers(&p, c->style, box, r->border, r->padding, all);
+		paintImageLayers(&p, c->style, box, r->border, r->padding, all, NULL);
 	}
 	if (l->root)
 		paintLayer(&p, l->root);
@@ -2046,6 +2174,7 @@ void W_CSSPaintLayoutScrolled(const W_CSSLayout *l, SXDevice *device, SXMatrix c
 {
 	Painter p;
 
+	memset(&p, 0, sizeof(p));
 	p.l = l;
 	p.device = device;
 	p.toPage = cssToPage;
@@ -2072,6 +2201,7 @@ void W_CSSPaintPage(const W_CSSLayout *l, const W_CSSPage *page, SXDevice *devic
 
 	if (page->bottom <= page->top)
 		return;
+	memset(&p, 0, sizeof(p));
 	p.l = l;
 	p.device = device;
 	p.toPage = SXMatrixMultiply(cssToPage, up);

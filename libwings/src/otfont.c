@@ -25,6 +25,7 @@
 #include "type1.h"
 
 #include <fcntl.h>
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -67,6 +68,9 @@ typedef struct {
 	size_t offsets, dataBase, end;
 } Index;
 
+/* how many characters a font keeps the glyphs of (W_FontFileGlyphIndex): the text of a page draws from few */
+#define GLYPH_CACHE 256
+
 struct W_FontFile {
 	Bytes b;
 	void *map;		/* an installed font: the file mapped */
@@ -80,6 +84,11 @@ struct W_FontFile {
 	int lineGap;		/* hhea's */
 	size_t hmtx, cmapSub;	/* chosen cmap subtable */
 	int cmapFormat;
+	/* the glyphs of the characters last asked for, by code point modulo its size: the code point plus one
+	 * (0 empty), its glyph */
+	struct {
+		unsigned key, glyph;
+	} glyphCache[GLYPH_CACHE];
 	size_t cmap, post, postLen;	/* 0: none */
 	/* TrueType */
 	size_t loca, glyf, glyfLen;
@@ -95,6 +104,12 @@ struct W_FontFile {
 	double width;		/* the advance the last charstring gave */
 	/* color bitmaps */
 	size_t cblc, cbdt, cblcLen, cbdtLen;
+	/* variations (fvar, avar, gvar, HVAR; 0: none) and the instance's normalized coordinates (NULL: the default) */
+	size_t fvar, avar, gvar, hvar;
+	int axisCount;
+	double *coords;
+	double variedAdvance;	/* the glyph's advance its phantom points give */
+	Bool haveVariedAdvance;
 
 	/* the path being built */
 	unsigned char *path;
@@ -248,6 +263,450 @@ static void quadTo(Pen *p, double qx, double qy, double x, double y)
 		x + 2.0 / 3.0 * (qx - x), y + 2.0 / 3.0 * (qy - y), x, y);
 }
 
+/* --- font variations (OpenType: fvar, avar, gvar, HVAR) ---------------- */
+
+/* the most axes a variable font is read with */
+#define MAX_AXES 64
+/* gvar's tuple index and count flags */
+#define EMBEDDED_PEAK_TUPLE 0x8000
+#define INTERMEDIATE_REGION 0x4000
+#define PRIVATE_POINT_NUMBERS 0x2000
+#define TUPLE_INDEX_MASK 0x0FFF
+#define SHARED_POINT_NUMBERS 0x8000
+#define TUPLE_COUNT_MASK 0x0FFF
+/* the points a glyph has past its outline's: the left and right side bearings', the top and bottom ones' */
+#define PHANTOM_POINTS 4
+
+static double f2dot14(const Bytes *b, size_t off)
+{
+	return s16(b, off) / 16384.0;
+}
+
+static double fixed1616(const Bytes *b, size_t off)
+{
+	unsigned long v = u32(b, off);
+
+	return ((v & 0x80000000UL) ? (double)v - 4294967296.0 : (double)v) / 65536.0;
+}
+
+/*
+ * How much of a variation applies at the instance's coordinates
+ * (OpenType, "Algorithm for interpolation of instance values"): its peak,
+ * and the region's start and end around it (NULL: from zero to the peak)
+ */
+static double tupleScalar(const W_FontFile *f, const double *peak, const double *start, const double *end)
+{
+	double s = 1;
+
+	for (int i = 0; i < f->axisCount && s != 0; i++) {
+		double c = f->coords[i], p = peak[i];
+
+		if (p == 0 || c == p)
+			continue;
+		if (start) {
+			double a = start[i], e = end[i];
+
+			if (a > p || p > e || (a < 0 && e > 0))
+				continue;	/* a region that makes no sense: no part of it */
+			if (c < a || c > e)
+				return 0;
+			s *= c < p ? (c - a) / (p - a) : (e - c) / (e - p);
+		} else {
+			if (c == 0 || c < fmin(0, p) || c > fmax(0, p))
+				return 0;
+			s *= c / p;
+		}
+	}
+	return s;
+}
+
+/* packed point numbers (gvar): *points a new array of *count of them, or NULL with *count 0 when they are all the
+ * glyph's points; the offset after them */
+static size_t readPoints(const Bytes *b, size_t p, int **points, int *count)
+{
+	unsigned n = u8(b, p++);
+	int last = 0, k = 0;
+
+	if (n & 0x80)
+		n = (n & 0x7F) << 8 | u8(b, p++);
+	*points = NULL;
+	*count = 0;
+	if (n == 0)
+		return p;
+	*points = wmalloc(sizeof(int) * n);
+	while (k < (int)n && p < b->size) {
+		unsigned control = u8(b, p++), run = (control & 0x7F) + 1;
+
+		for (unsigned r = 0; r < run && k < (int)n; r++) {
+			if (control & 0x80) {
+				last += (int)u16(b, p);
+				p += 2;
+			} else {
+				last += (int)u8(b, p++);
+			}
+			(*points)[k++] = last;
+		}
+	}
+	*count = k;
+	return p;
+}
+
+/* count packed deltas (gvar) into out; the offset after them */
+static size_t readDeltas(const Bytes *b, size_t p, int count, double *out)
+{
+	int n = 0;
+
+	while (n < count && p < b->size) {
+		unsigned control = u8(b, p++);
+		int run = (int)(control & 0x3F) + 1;
+
+		for (int r = 0; r < run && n < count; r++) {
+			if (control & 0x80) {
+				out[n++] = 0;
+			} else if (control & 0x40) {
+				out[n++] = s16(b, p);
+				p += 2;
+			} else {
+				out[n++] = (signed char)u8(b, p++);
+			}
+		}
+	}
+	while (n < count)
+		out[n++] = 0;
+	return p;
+}
+
+/* the delta of a point no variation names, between the two that it does (c1 and c2 their positions, d1 and d2 their
+ * deltas) along one axis: as theirs where it lies beyond them, in proportion between */
+static double untouchedDelta(double c, double c1, double c2, double d1, double d2)
+{
+	if (c1 == c2)
+		return d1 == d2 ? d1 : 0;
+	if (c1 > c2) {
+		double t = c1;
+
+		c1 = c2, c2 = t;
+		t = d1, d1 = d2, d2 = t;
+	}
+	if (c <= c1)
+		return d1;
+	if (c >= c2)
+		return d2;
+	return d1 + (c - c1) * (d2 - d1) / (c2 - c1);
+}
+
+/* the deltas of each contour's points a variation does not name, from the named ones before and after them (gvar,
+ * "Inferred deltas for un-referenced point numbers") */
+static void inferDeltas(const double *x, const double *y, double *dx, double *dy, const char *touched, const int *ends,
+			int contours, int points)
+{
+	for (int c = 0, start = 0; c < contours; c++) {
+		int end = ends[c], first = -1, p1;
+
+		if (end < start || end >= points)
+			break;
+		for (int i = start; i <= end && first < 0; i++)
+			if (touched[i])
+				first = i;
+		if (first >= 0) {
+			p1 = first;
+			do {
+				int p2 = p1;
+
+				do
+					p2 = p2 == end ? start : p2 + 1;
+				while (!touched[p2]);
+				for (int i = p1 == end ? start : p1 + 1; i != p2; i = i == end ? start : i + 1) {
+					dx[i] = untouchedDelta(x[i], x[p1], x[p2], dx[p1], dx[p2]);
+					dy[i] = untouchedDelta(y[i], y[p1], y[p2], dy[p1], dy[p2]);
+				}
+				p1 = p2;
+			} while (p1 != first);
+		}
+		start = end + 1;
+	}
+}
+
+/*
+ * A glyph's points moved to the instance (gvar): total of them, its
+ * outline's then the phantom points; ends the last point of each of its
+ * contours, the deltas of the points a variation leaves out inferred
+ * from them (NULL: a composite's, whose points are its components)
+ */
+static void varyPoints(W_FontFile *f, unsigned gid, double *x, double *y, int total, const int *ends, int contours)
+{
+	const Bytes *b = &f->b;
+	size_t g = f->gvar, start, end, data, header, serialized, sharedTuples;
+	int count, sharedCount = 0, *shared = NULL, axes = f->axisCount;
+	double *ox, *oy, *dx, *dy, *xd, *yd;
+	char *touched;
+
+	if (f->coords == NULL || g == 0 || gid >= u16(b, g + 12) || (int)u16(b, g + 4) != axes || total <= 0)
+		return;
+	if (u16(b, g + 14) & 1) {
+		start = (size_t)u32(b, g + 20 + 4 * (size_t)gid);
+		end = (size_t)u32(b, g + 24 + 4 * (size_t)gid);
+	} else {
+		start = 2 * (size_t)u16(b, g + 20 + 2 * (size_t)gid);
+		end = 2 * (size_t)u16(b, g + 22 + 2 * (size_t)gid);
+	}
+	if (end <= start)
+		return;
+	data = g + (size_t)u32(b, g + 16) + start;
+	sharedTuples = g + (size_t)u32(b, g + 8);
+	count = (int)u16(b, data);
+	serialized = data + u16(b, data + 2);
+	header = data + 4;
+	if (count & SHARED_POINT_NUMBERS)
+		serialized = readPoints(b, serialized, &shared, &sharedCount);
+	ox = wmalloc(sizeof(double) * (size_t)total * 6);
+	oy = ox + total, dx = oy + total, dy = dx + total, xd = dy + total, yd = xd + total;
+	touched = wmalloc((size_t)total);
+	memcpy(ox, x, sizeof(double) * (size_t)total);
+	memcpy(oy, y, sizeof(double) * (size_t)total);
+	for (int t = 0; t < (count & TUPLE_COUNT_MASK) && header < b->size; t++) {
+		unsigned size = u16(b, header), index = u16(b, header + 2);
+		double peak[MAX_AXES], from[MAX_AXES], to[MAX_AXES], scalar;
+		size_t p = serialized;
+		int *points = shared, n = sharedCount, own = 0;
+
+		header += 4;
+		serialized += size;
+		for (int a = 0; a < axes; a++)
+			peak[a] = (index & EMBEDDED_PEAK_TUPLE) ? f2dot14(b, header + 2 * (size_t)a)
+			    : f2dot14(b, sharedTuples + 2 * ((size_t)(index & TUPLE_INDEX_MASK) * (size_t)axes + (size_t)a));
+		if (index & EMBEDDED_PEAK_TUPLE)
+			header += 2 * (size_t)axes;
+		if (index & INTERMEDIATE_REGION) {
+			for (int a = 0; a < axes; a++) {
+				from[a] = f2dot14(b, header + 2 * (size_t)a);
+				to[a] = f2dot14(b, header + 2 * (size_t)(axes + a));
+			}
+			header += 4 * (size_t)axes;
+		}
+		scalar = tupleScalar(f, peak, (index & INTERMEDIATE_REGION) ? from : NULL, to);
+		if (scalar == 0)
+			continue;
+		if (index & PRIVATE_POINT_NUMBERS) {
+			p = readPoints(b, p, &points, &n);
+			own = 1;
+		}
+		if (points == NULL) {
+			/* all the points */
+			p = readDeltas(b, p, total, xd);
+			readDeltas(b, p, total, yd);
+			for (int i = 0; i < total; i++) {
+				x[i] += scalar * xd[i];
+				y[i] += scalar * yd[i];
+			}
+		} else {
+			double *pxd = wmalloc(sizeof(double) * (size_t)n * 2), *pyd = pxd + n;
+
+			p = readDeltas(b, p, n, pxd);
+			readDeltas(b, p, n, pyd);
+			memset(dx, 0, sizeof(double) * (size_t)total);
+			memset(dy, 0, sizeof(double) * (size_t)total);
+			memset(touched, 0, (size_t)total);
+			for (int k = 0; k < n; k++)
+				if (points[k] >= 0 && points[k] < total) {
+					dx[points[k]] += pxd[k];
+					dy[points[k]] += pyd[k];
+					touched[points[k]] = 1;
+				}
+			if (ends)
+				inferDeltas(ox, oy, dx, dy, touched, ends, contours, total - PHANTOM_POINTS);
+			for (int i = 0; i < total; i++) {
+				x[i] += scalar * dx[i];
+				y[i] += scalar * dy[i];
+			}
+			wfree(pxd);
+		}
+		if (own)
+			wfree(points);
+	}
+	wfree(shared);
+	wfree(ox);
+	wfree(touched);
+}
+
+/* the advance and left side bearing hmtx gives a glyph */
+static unsigned hmtxAdvance(const W_FontFile *f, unsigned gid)
+{
+	return f->hmtx ? u16(&f->b, f->hmtx + 4 * (size_t)(gid < f->numHMetrics ? gid : f->numHMetrics - 1)) : 0;
+}
+
+static int hmtxBearing(const W_FontFile *f, unsigned gid)
+{
+	if (!f->hmtx)
+		return 0;
+	if (gid < f->numHMetrics)
+		return s16(&f->b, f->hmtx + 4 * (size_t)gid + 2);
+	return s16(&f->b, f->hmtx + 4 * (size_t)f->numHMetrics + 2 * (size_t)(gid - f->numHMetrics));
+}
+
+/* the phantom points of a glyph whose box starts at xMin, the variations put to them; their advance kept for
+ * W_FontFileGlyphPath (the glyph asked for, not a component) */
+static void setPhantoms(W_FontFile *f, unsigned gid, int xMin, double *x, double *y, int at)
+{
+	x[at] = xMin - hmtxBearing(f, gid);
+	x[at + 1] = x[at] + hmtxAdvance(f, gid);
+	x[at + 2] = x[at + 3] = 0;
+	y[at] = y[at + 1] = y[at + 2] = y[at + 3] = 0;
+}
+
+static void keepPhantomAdvance(W_FontFile *f, const double *x, int at)
+{
+	if (f->depth == 1) {
+		f->variedAdvance = x[at + 1] - x[at];
+		f->haveVariedAdvance = True;
+	}
+}
+
+/* an item variation store's delta (OpenType common table formats): of item inner of its data outer */
+static double itemDelta(const W_FontFile *f, size_t store, unsigned outer, unsigned inner)
+{
+	const Bytes *b = &f->b;
+	size_t regions = store + (size_t)u32(b, store + 2), item, rows;
+	unsigned words, regionCount, longWords;
+	double sum = 0;
+
+	if (outer >= u16(b, store + 6))
+		return 0;
+	item = store + (size_t)u32(b, store + 8 + 4 * (size_t)outer);
+	if (inner >= u16(b, item))
+		return 0;
+	words = u16(b, item + 2);
+	longWords = words & 0x8000;
+	words &= 0x7FFF;
+	regionCount = u16(b, item + 4);
+	if (words > regionCount)
+		return 0;
+	rows = item + 6 + 2 * (size_t)regionCount;
+	rows += (size_t)inner * (longWords ? 4 * words + 2 * (regionCount - words) : 2 * words + (regionCount - words));
+	for (unsigned r = 0; r < regionCount; r++) {
+		unsigned region = u16(b, item + 6 + 2 * (size_t)r);
+		double delta, peak[MAX_AXES], from[MAX_AXES], to[MAX_AXES];
+		size_t at;
+
+		if (r < words) {
+			delta = longWords ? fixed1616(b, rows) * 65536.0 : s16(b, rows);
+			rows += longWords ? 4 : 2;
+		} else {
+			delta = longWords ? s16(b, rows) : (signed char)u8(b, rows);
+			rows += longWords ? 2 : 1;
+		}
+		if (delta == 0 || region >= u16(b, regions + 2) || (int)u16(b, regions) != f->axisCount)
+			continue;
+		at = regions + 4 + (size_t)region * (size_t)f->axisCount * 6;
+		for (int a = 0; a < f->axisCount; a++) {
+			from[a] = f2dot14(b, at + 6 * (size_t)a);
+			peak[a] = f2dot14(b, at + 6 * (size_t)a + 2);
+			to[a] = f2dot14(b, at + 6 * (size_t)a + 4);
+		}
+		sum += delta * tupleScalar(f, peak, from, to);
+	}
+	return sum;
+}
+
+/* how much HVAR moves a glyph's advance at the instance */
+static double hvarDelta(const W_FontFile *f, unsigned gid)
+{
+	const Bytes *b = &f->b;
+	size_t h = f->hvar, map = (size_t)u32(b, h + 8);
+	unsigned outer = 0, inner = gid;
+
+	if (map) {
+		unsigned format = u8(b, h + map), entry = u8(b, h + map + 1);
+		unsigned long count = format == 0 ? u16(b, h + map + 2) : u32(b, h + map + 2);
+		size_t entries = h + map + (format == 0 ? 4 : 6);
+		int size = (int)((entry >> 4) & 3) + 1, innerBits = (int)(entry & 0xF) + 1;
+		unsigned long v;
+
+		if (count == 0)
+			return 0;
+		v = offN(b, entries + (size_t)size * (gid < count ? gid : count - 1), size);
+		outer = (unsigned)(v >> innerBits);
+		inner = (unsigned)(v & ((1UL << innerBits) - 1));
+	}
+	return itemDelta(f, h + (size_t)u32(b, h + 4), outer, inner);
+}
+
+int W_FontFileAxes(W_FontFile *f, W_FontAxis *axes, int max)
+{
+	const Bytes *b = &f->b;
+	size_t first, size;
+
+	if (f->fvar == 0)
+		return 0;
+	first = f->fvar + u16(b, f->fvar + 4);
+	size = u16(b, f->fvar + 10);
+	for (int i = 0; i < f->axisCount && i < max; i++) {
+		size_t rec = first + size * (size_t)i;
+
+		axes[i].tag = (unsigned)u32(b, rec);
+		axes[i].min = fixed1616(b, rec + 4);
+		axes[i].def = fixed1616(b, rec + 8);
+		axes[i].max = fixed1616(b, rec + 12);
+	}
+	return f->axisCount;
+}
+
+/* a normalized coordinate through avar's map of axis (piecewise linear between its pairs) */
+static double avarMap(const W_FontFile *f, int axis, double n)
+{
+	const Bytes *b = &f->b;
+	size_t p = f->avar + 8;
+	unsigned count;
+
+	if (f->avar == 0 || axis >= (int)u16(b, f->avar + 6))
+		return n;
+	for (int i = 0; i < axis; i++)
+		p += 2 + 4 * (size_t)u16(b, p);
+	count = u16(b, p);
+	for (unsigned k = 1; k < count; k++) {
+		double from0 = f2dot14(b, p + 2 + 4 * (size_t)(k - 1)), to0 = f2dot14(b, p + 4 + 4 * (size_t)(k - 1));
+		double from1 = f2dot14(b, p + 2 + 4 * (size_t)k), to1 = f2dot14(b, p + 4 + 4 * (size_t)k);
+
+		if (n <= from1)
+			return from1 == from0 ? to1 : to0 + (n - from0) * (to1 - to0) / (from1 - from0);
+	}
+	return n;
+}
+
+W_FontFile *W_FontFileInstance(W_FontFile *f, const W_FontAxisValue *values, int count)
+{
+	W_FontAxis axes[MAX_AXES];
+	W_FontFile *v;
+	int n;
+
+	if (f->type1 || !f->glyf || f->axisCount <= 0 || f->axisCount > MAX_AXES || (!f->gvar && !f->hvar))
+		return NULL;
+	n = W_FontFileAxes(f, axes, MAX_AXES);
+	v = wmalloc(sizeof(W_FontFile));
+	*v = *f;
+	/* the bytes the font's, the path being built and the coordinates its own */
+	v->map = NULL;
+	v->mapSize = 0;
+	v->owned = NULL;
+	v->path = NULL;
+	v->pathLen = v->pathCap = 0;
+	v->coords = wmalloc(sizeof(double) * (size_t)n);
+	for (int i = 0; i < n; i++) {
+		double value = axes[i].def, c = 0;
+
+		for (int k = 0; k < count; k++)
+			if (values[k].tag == axes[i].tag)
+				value = fmin(fmax(values[k].value, axes[i].min), axes[i].max);
+		/* normalized: -1 at the least, 0 at the default, 1 at the greatest; then as avar maps it, in F2Dot14 */
+		if (value < axes[i].def && axes[i].def > axes[i].min)
+			c = (value - axes[i].def) / (axes[i].def - axes[i].min);
+		else if (value > axes[i].def && axes[i].max > axes[i].def)
+			c = (value - axes[i].def) / (axes[i].max - axes[i].def);
+		v->coords[i] = round(avarMap(f, i, c) * 16384.0) / 16384.0;
+	}
+	return v;
+}
+
 /* --- TrueType outlines -------------------------------------------------- */
 
 static Bool glyphRange(W_FontFile *f, unsigned gid, size_t *start, size_t *len)
@@ -272,7 +731,7 @@ static Bool glyphRange(W_FontFile *f, unsigned gid, size_t *start, size_t *len)
 
 static void glyfOutline(W_FontFile *f, Pen *pen, unsigned gid);
 
-static void simpleGlyph(W_FontFile *f, Pen *pen, size_t g, int contours)
+static void simpleGlyph(W_FontFile *f, Pen *pen, unsigned gid, size_t g, int contours)
 {
 	const Bytes *b = &f->b;
 	size_t endPts = g + 10, p;
@@ -289,8 +748,8 @@ static void simpleGlyph(W_FontFile *f, Pen *pen, size_t g, int contours)
 	p = endPts + 2 * (size_t)contours;
 	p += 2 + u16(b, p);	/* instructions */
 	flags = wmalloc((size_t)nPoints);
-	xs = wmalloc(sizeof(double) * (size_t)nPoints);
-	ys = wmalloc(sizeof(double) * (size_t)nPoints);
+	xs = wmalloc(sizeof(double) * (size_t)(nPoints + PHANTOM_POINTS));
+	ys = wmalloc(sizeof(double) * (size_t)(nPoints + PHANTOM_POINTS));
 	for (i = 0; i < nPoints && p < b->size;) {
 		unsigned fl = u8(b, p++), repeat = 0;
 
@@ -325,6 +784,16 @@ static void simpleGlyph(W_FontFile *f, Pen *pen, size_t g, int contours)
 	if (p > b->size) {
 		f->bad = True;
 		goto done;
+	}
+	if (f->coords) {
+		int *ends = wmalloc(sizeof(int) * (size_t)contours);
+
+		for (c = 0; c < contours; c++)
+			ends[c] = (int)u16(b, endPts + 2 * (size_t)c);
+		setPhantoms(f, gid, s16(b, g + 2), xs, ys, nPoints);
+		varyPoints(f, gid, xs, ys, nPoints + PHANTOM_POINTS, ends, contours);
+		keepPhantomAdvance(f, xs, nPoints);
+		wfree(ends);
 	}
 	for (start = 0, c = 0; c < contours; c++) {
 		int end = (int)u16(b, endPts + 2 * (size_t)c), n, k, first;
@@ -387,54 +856,90 @@ done:
 	wfree(ys);
 }
 
-static void compositeGlyph(W_FontFile *f, Pen *pen, size_t p)
+/* a component of a composite glyph: the glyph, where it goes and how it is transformed */
+typedef struct {
+	unsigned flags, glyph;
+	double dx, dy, a, b, c, d;
+} Component;
+
+static void compositeGlyph(W_FontFile *f, Pen *pen, unsigned gid, size_t g)
 {
 	const Bytes *b = &f->b;
+	size_t p = g + 10;
 	unsigned flags;
+	Component *parts = NULL;
+	int count = 0, capacity = 0;
 
 	do {
-		Pen sub = *pen;
-		unsigned comp;
-		double dx, dy, a = 1, bb = 0, c = 0, d = 1;
+		Component k = { 0, 0, 0, 0, 1, 0, 0, 1 };
 
-		flags = u16(b, p);
-		comp = u16(b, p + 2);
+		flags = k.flags = u16(b, p);
+		k.glyph = u16(b, p + 2);
 		p += 4;
 		if (flags & 1) {	/* ARG_1_AND_2_ARE_WORDS */
-			dx = (flags & 2) ? s16(b, p) : (double)u16(b, p);
-			dy = (flags & 2) ? s16(b, p + 2) : (double)u16(b, p + 2);
+			k.dx = (flags & 2) ? s16(b, p) : (double)u16(b, p);
+			k.dy = (flags & 2) ? s16(b, p + 2) : (double)u16(b, p + 2);
 			p += 4;
 		} else {
-			dx = (flags & 2) ? (double)(signed char)u8(b, p) : (double)u8(b, p);
-			dy = (flags & 2) ? (double)(signed char)u8(b, p + 1) : (double)u8(b, p + 1);
+			k.dx = (flags & 2) ? (double)(signed char)u8(b, p) : (double)u8(b, p);
+			k.dy = (flags & 2) ? (double)(signed char)u8(b, p + 1) : (double)u8(b, p + 1);
 			p += 2;
 		}
 		if (!(flags & 2))
-			dx = dy = 0;	/* point matching: not supported, placed at the origin */
+			k.dx = k.dy = 0;	/* point matching: not supported, placed at the origin */
 		if (flags & 8) {	/* WE_HAVE_A_SCALE */
-			a = d = s16(b, p) / 16384.0;
+			k.a = k.d = s16(b, p) / 16384.0;
 			p += 2;
 		} else if (flags & 0x40) {	/* X_AND_Y_SCALE */
-			a = s16(b, p) / 16384.0;
-			d = s16(b, p + 2) / 16384.0;
+			k.a = s16(b, p) / 16384.0;
+			k.d = s16(b, p + 2) / 16384.0;
 			p += 4;
 		} else if (flags & 0x80) {	/* TWO_BY_TWO */
-			a = s16(b, p) / 16384.0;
-			bb = s16(b, p + 2) / 16384.0;
-			c = s16(b, p + 4) / 16384.0;
-			d = s16(b, p + 6) / 16384.0;
+			k.a = s16(b, p) / 16384.0;
+			k.b = s16(b, p + 2) / 16384.0;
+			k.c = s16(b, p + 4) / 16384.0;
+			k.d = s16(b, p + 6) / 16384.0;
 			p += 8;
 		}
+		if (count == capacity) {
+			capacity = capacity ? capacity * 2 : 8;
+			parts = wrealloc(parts, sizeof(Component) * (size_t)capacity);
+		}
+		parts[count++] = k;
+	} while ((flags & 0x20) && p < b->size);
+	if (f->coords) {
+		/* the components' offsets are the points that vary, then the phantom ones */
+		double *x = wmalloc(sizeof(double) * (size_t)(count + PHANTOM_POINTS) * 2), *y = x + count + PHANTOM_POINTS;
+
+		for (int i = 0; i < count; i++) {
+			x[i] = parts[i].dx;
+			y[i] = parts[i].dy;
+		}
+		setPhantoms(f, gid, s16(b, g + 2), x, y, count);
+		varyPoints(f, gid, x, y, count + PHANTOM_POINTS, NULL, 0);
+		keepPhantomAdvance(f, x, count);
+		for (int i = 0; i < count; i++)
+			if (parts[i].flags & 2) {
+				parts[i].dx = x[i];
+				parts[i].dy = y[i];
+			}
+		wfree(x);
+	}
+	for (int i = 0; i < count && !f->bad; i++) {
+		Pen sub = *pen;
+		const Component *k = &parts[i];
+
 		/* compose the component transform with the current one */
-		sub.m[0] = pen->m[0] * a + pen->m[2] * bb;
-		sub.m[1] = pen->m[1] * a + pen->m[3] * bb;
-		sub.m[2] = pen->m[0] * c + pen->m[2] * d;
-		sub.m[3] = pen->m[1] * c + pen->m[3] * d;
-		sub.m[4] = pen->m[0] * dx + pen->m[2] * dy + pen->m[4];
-		sub.m[5] = pen->m[1] * dx + pen->m[3] * dy + pen->m[5];
-		glyfOutline(f, &sub, comp);
+		sub.m[0] = pen->m[0] * k->a + pen->m[2] * k->b;
+		sub.m[1] = pen->m[1] * k->a + pen->m[3] * k->b;
+		sub.m[2] = pen->m[0] * k->c + pen->m[2] * k->d;
+		sub.m[3] = pen->m[1] * k->c + pen->m[3] * k->d;
+		sub.m[4] = pen->m[0] * k->dx + pen->m[2] * k->dy + pen->m[4];
+		sub.m[5] = pen->m[1] * k->dx + pen->m[3] * k->dy + pen->m[5];
+		glyfOutline(f, &sub, k->glyph);
 		pen->commands += sub.commands;
-	} while ((flags & 0x20) && p < b->size && !f->bad);
+	}
+	wfree(parts);
 }
 
 static void glyfOutline(W_FontFile *f, Pen *pen, unsigned gid)
@@ -446,12 +951,18 @@ static void glyfOutline(W_FontFile *f, Pen *pen, unsigned gid)
 		f->depth--;
 		return;
 	}
-	if (len >= 10) {
-		contours = s16(&f->b, g);
-		if (contours >= 0)
-			simpleGlyph(f, pen, g, contours);
-		else
-			compositeGlyph(f, pen, g + 10);
+	contours = len >= 10 ? s16(&f->b, g) : 0;
+	if (contours > 0) {
+		simpleGlyph(f, pen, gid, g, contours);
+	} else if (contours < 0) {
+		compositeGlyph(f, pen, gid, g);
+	} else if (f->coords) {
+		/* no outline: its advance may still vary */
+		double x[PHANTOM_POINTS], y[PHANTOM_POINTS];
+
+		setPhantoms(f, gid, len >= 10 ? s16(&f->b, g + 2) : 0, x, y, 0);
+		varyPoints(f, gid, x, y, PHANTOM_POINTS, NULL, 0);
+		keepPhantomAdvance(f, x, 0);
 	}
 	f->depth--;
 }
@@ -1360,9 +1871,17 @@ static unsigned cmapLookup(W_FontFile *f, size_t sub, unsigned cp)
 
 unsigned W_FontFileGlyphIndex(W_FontFile *f, unsigned cp)
 {
-	unsigned g = f->cmapFormat ? cmapLookup(f, f->cmapSub, cp) : 0;
+	unsigned slot = cp % GLYPH_CACHE, g;
 
-	return g < f->numGlyphs ? g : 0;
+	if (cp != UINT_MAX && f->glyphCache[slot].key == cp + 1)
+		return f->glyphCache[slot].glyph;
+	g = f->cmapFormat ? cmapLookup(f, f->cmapSub, cp) : 0;
+	g = g < f->numGlyphs ? g : 0;
+	if (cp != UINT_MAX) {
+		f->glyphCache[slot].key = cp + 1;
+		f->glyphCache[slot].glyph = g;
+	}
+	return g;
 }
 
 int W_FontFileCmapGlyph(W_FontFile *f, unsigned platform, unsigned encoding, unsigned code, unsigned *glyph)
@@ -1571,6 +2090,11 @@ static Bool openSfnt(W_FontFile *f, int faceIndex, Bool embedded)
 	f->glyf = findTable(&f->b, dir, "glyf", &glyfLen);
 	f->loca = findTable(&f->b, dir, "loca", NULL);
 	f->glyfLen = glyfLen;
+	f->fvar = findTable(&f->b, dir, "fvar", NULL);
+	f->avar = findTable(&f->b, dir, "avar", NULL);
+	f->gvar = findTable(&f->b, dir, "gvar", NULL);
+	f->hvar = findTable(&f->b, dir, "HVAR", NULL);
+	f->axisCount = f->fvar && u16(&f->b, f->fvar + 10) >= 16 ? (int)u16(&f->b, f->fvar + 8) : 0;
 	f->cblc = findTable(&f->b, dir, "CBLC", &f->cblcLen);
 	f->cbdt = findTable(&f->b, dir, "CBDT", &f->cbdtLen);
 	if (!(f->cblc && f->cbdt))
@@ -1672,6 +2196,7 @@ void W_CloseFontFile(W_FontFile *f)
 		munmap(f->map, f->mapSize);
 	W_CloseType1Font(f->type1);
 	wfree(f->owned);
+	wfree(f->coords);
 	wfree(f->path);
 	wfree(f);
 }
@@ -1830,7 +2355,8 @@ const unsigned char *W_FontFileGlyphPath(W_FontFile *f, unsigned gid, unsigned *
 {
 	Pen pen;
 
-	*advance = f->hmtx ? u16(&f->b, f->hmtx + 4 * (size_t)(gid < f->numHMetrics ? gid : f->numHMetrics - 1)) : 0;
+	*advance = hmtxAdvance(f, gid);
+	f->haveVariedAdvance = False;
 	f->pathLen = 0;
 	f->rx = f->ry = 0;
 	f->depth = 0;
@@ -1848,6 +2374,13 @@ const unsigned char *W_FontFileGlyphPath(W_FontFile *f, unsigned gid, unsigned *
 		*advance = width > 0 ? (unsigned)lround(width) : 0;
 	} else if (f->glyf) {
 		glyfOutline(f, &pen, gid);
+		if (f->coords && f->hvar) {
+			double varied = hmtxAdvance(f, gid) + hvarDelta(f, gid);
+
+			*advance = varied > 0 ? (unsigned)lround(varied) : 0;
+		} else if (f->haveVariedAdvance) {
+			*advance = f->variedAdvance > 0 ? (unsigned)lround(f->variedAdvance) : 0;
+		}
 	} else {
 		cffOutline(f, &pen, gid);
 		if (!f->hmtx)	/* a bare CFF font: the width its charstring gives */
