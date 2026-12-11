@@ -234,6 +234,17 @@ static int awaitTLS(Connection *c, int result)
 	}
 }
 
+/* the name the server's certificate must hold: OpenSSL 4 names the call SSL_set1_dnsname, and before it
+ * SSL_set1_host (1.1.0 to 3.x) is the one there is */
+static int setHostName(SSL *ssl, const char *host)
+{
+#if defined(OPENSSL_VERSION_MAJOR) && OPENSSL_VERSION_MAJOR >= 4
+	return SSL_set1_dnsname(ssl, host);
+#else
+	return SSL_set1_host(ssl, host);
+#endif
+}
+
 /* TLS begun on c's socket, the server's certificate checked for host; 0 when it cannot be */
 static int startTLS(Connection *c, const char *host, const char **error)
 {
@@ -249,7 +260,7 @@ static int startTLS(Connection *c, const char *host, const char **error)
 		/* an address: in the certificate's IP addresses, and no server name (RFC 6066, 3) */
 		if (X509_VERIFY_PARAM_set1_ip_asc(SSL_get0_param(c->ssl), host) != 1)
 			return 0;
-	} else if (SSL_set_tlsext_host_name(c->ssl, host) != 1 || SSL_set1_dnsname(c->ssl, host) != 1) {
+	} else if (SSL_set_tlsext_host_name(c->ssl, host) != 1 || setHostName(c->ssl, host) != 1) {
 		return 0;
 	}
 	while ((r = SSL_connect(c->ssl)) != 1)
