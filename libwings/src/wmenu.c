@@ -2315,6 +2315,32 @@ static void launchEntry(void *item, void *data)
 	}
 }
 
+/* a submenu's icon: when a sibling submenu shows the same one (two .directory
+ * files may name one icon), the theme's icon named after the menu
+ * (applications-<name>), if it has one, keeps them apart */
+static const char *submenuIcon(WMAppMenuNode *n, WMAppMenuNode *c)
+{
+	static char own[96];
+	int i, k;
+
+	if (!c->icon || !c->id)
+		return c->icon;
+	for (i = 0; i < n->count; i++) {
+		WMAppMenuNode *o = n->items[i];
+
+		if (o != c && o->kind == WMAppMenuMenu && o->icon && strcmp(o->icon, c->icon) == 0)
+			break;
+	}
+	if (i == n->count)
+		return c->icon;
+	k = snprintf(own, sizeof(own), "applications-%s", c->id);
+	if (k <= 0 || k >= (int)sizeof(own))
+		return c->icon;
+	for (i = 0; own[i]; i++)
+		own[i] = tolower((unsigned char)own[i]);
+	return W_IconExists(own) ? own : c->icon;
+}
+
 /* the items of a menu of the tree (xdgmenu.c): submenus, separators, entries */
 static void fillApplications(WMScreen *scr, WMMenu *menu, WMAppMenuNode *n)
 {
@@ -2329,11 +2355,13 @@ static void fillApplications(WMScreen *scr, WMMenu *menu, WMAppMenuNode *n)
 			WMAddMenuSeparator(menu);
 		} else if (c->kind == WMAppMenuMenu) {
 			WMMenu *sub = WMCreateMenu(scr, name);
+			const char *icon;
 
 			fillApplications(scr, sub, c);
 			it = WMAddMenuSubmenu(menu, name, sub);
+			icon = submenuIcon(n, c);
 			/* the .directory's icon may be missing from the theme (gnome-settings in Adwaita) */
-			if (!c->icon || !WMSetMenuItemIconName(menu, it, c->icon))
+			if (!icon || !WMSetMenuItemIconName(menu, it, icon))
 				WMSetMenuItemIconName(menu, it, "applications-other");
 		} else if (c->path) {
 			char *path = wstrdup(c->path);
