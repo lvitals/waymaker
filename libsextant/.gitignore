@@ -20,6 +20,7 @@ tests/test_csscascade
 tests/test_csscounter
 tests/test_linebreak
 tests/test_jslexer
+tests/test_jsparser
 
 # maintainer tools
 tools/genlinebreak

@@ -149,4 +149,172 @@ double W_JSDecimalToDouble(const char *text, size_t length);
 /* the double nearest the digits of a power-of-two radix (2, 8, 16), ties to even */
 double W_JSRadixToDouble(const char *digits, size_t length, int radix);
 
+/* ---- the syntax tree (jsast.c) ---- */
+
+/*
+ * The memory of a tree: blocks given out in order, all freed at once. Its
+ * names are interned, one copy of each.
+ */
+typedef struct W_JSArenaBlock W_JSArenaBlock;
+
+typedef struct {
+	W_JSArenaBlock *blocks;
+	char *free;
+	size_t left;
+	struct W_JSName **names;	/* the interned names, open addressing */
+	size_t nameSlots, nameCount;
+} W_JSArena;
+
+void W_JSInitArena(W_JSArena *arena);
+void W_JSFreeArena(W_JSArena *arena);
+void *W_JSArenaAlloc(W_JSArena *arena, size_t size);
+/* the one copy of a name (UTF-8, length bytes) in the arena, NUL-ended */
+const char *W_JSIntern(W_JSArena *arena, const char *name, size_t length);
+
+/*
+ * The kinds of node, and what their fields hold (a, b, c, d; a list is
+ * its first node, the rest by next). The names are those of ESTree, the
+ * tree the tools of the language share.
+ */
+#define W_JS_NODE_KINDS(X) \
+	X(Program)		/* a: the statements; flags W_JS_MODULE, W_JS_STRICT */ \
+	X(Identifier)		/* name */ \
+	X(PrivateIdentifier)	/* name, without the # */ \
+	X(NumberLiteral)	/* number */ \
+	X(StringLiteral)	/* units */ \
+	X(BigIntLiteral)	/* name: the digits; op: the radix */ \
+	X(RegExpLiteral)	/* units: the body; name: the flags */ \
+	X(NullLiteral) X(TrueLiteral) X(FalseLiteral) \
+	X(TemplateLiteral)	/* a: the TemplateElements, b: the expressions between them */ \
+	X(TemplateElement)	/* units: cooked (W_JS_COOKED_INVALID: none), raw: raw */ \
+	X(TaggedTemplate)	/* a: the tag, b: the TemplateLiteral */ \
+	X(ThisExpression) X(Super) \
+	X(ArrayExpression)	/* a: the elements, an Elision for a hole */ \
+	X(Elision) \
+	X(ObjectExpression)	/* a: the Properties and SpreadElements */ \
+	X(Property)		/* a: key, b: value; op: W_JSPropInit, Get, Set; flags COMPUTED, SHORTHAND, METHOD */ \
+	X(SpreadElement)	/* a */ \
+	X(FunctionExpression)	/* a: id, b: params, c: body (a list of statements); flags ASYNC, GENERATOR, ... */ \
+	X(ArrowFunction)	/* b: params, c: body (statements; or an expression with EXPRESSION_BODY) */ \
+	X(ClassExpression)	/* a: id, b: superclass, c: the members */ \
+	X(MethodDefinition)	/* a: key, b: the FunctionExpression; op: W_JSMethod*; flags STATIC, COMPUTED */ \
+	X(PropertyDefinition)	/* a: key, b: the value; flags STATIC, COMPUTED */ \
+	X(StaticBlock)		/* a: the statements */ \
+	X(UnaryExpression)	/* op: a W_JSUnary*, a */ \
+	X(UpdateExpression)	/* op: ++ or -- (a W_JSPunctuator), a; flags PREFIX */ \
+	X(BinaryExpression)	/* op: a W_JSPunctuator (or W_JSOpIn, W_JSOpInstanceof), a, b */ \
+	X(LogicalExpression)	/* op: &&, || or ??, a, b */ \
+	X(AssignmentExpression)	/* op: = or a compound one, a: the target (a pattern for =), b */ \
+	X(ConditionalExpression) /* a ? b : c */ \
+	X(CallExpression)	/* a: callee, b: arguments; flags OPTIONAL */ \
+	X(NewExpression)	/* a: callee, b: arguments */ \
+	X(MemberExpression)	/* a: object, b: property; flags COMPUTED, OPTIONAL */ \
+	X(ChainExpression)	/* a: the chain an optional ?. begins */ \
+	X(SequenceExpression)	/* a: the expressions */ \
+	X(YieldExpression)	/* a: argument or none; flags DELEGATE */ \
+	X(AwaitExpression)	/* a */ \
+	X(MetaProperty)		/* name: "new.target" or "import.meta" */ \
+	X(ImportExpression)	/* a: the specifier, b: the options */ \
+	X(ArrayPattern)		/* a: the elements, Elisions for holes, a RestElement last */ \
+	X(ObjectPattern)	/* a: Properties (value a pattern), a RestElement last */ \
+	X(AssignmentPattern)	/* a: target, b: the default */ \
+	X(RestElement)		/* a */ \
+	X(VariableDeclaration)	/* op: W_JSVar, W_JSLet, W_JSConst; a: the VariableDeclarators */ \
+	X(VariableDeclarator)	/* a: the target, b: init */ \
+	X(FunctionDeclaration)	/* as FunctionExpression */ \
+	X(ClassDeclaration)	/* as ClassExpression */ \
+	X(ExpressionStatement)	/* a; name: the directive ("use strict") when it is one */ \
+	X(BlockStatement)	/* a: the statements */ \
+	X(EmptyStatement) X(DebuggerStatement) \
+	X(IfStatement)		/* a: test, b: consequent, c: alternate */ \
+	X(ForStatement)		/* a: init, b: test, c: update, d: body */ \
+	X(ForInStatement)	/* a: left, b: right, c: body */ \
+	X(ForOfStatement)	/* a: left, b: right, c: body; flags AWAIT */ \
+	X(WhileStatement)	/* a: test, b: body */ \
+	X(DoWhileStatement)	/* a: body, b: test */ \
+	X(ContinueStatement)	/* name: the label */ \
+	X(BreakStatement)	/* name: the label */ \
+	X(ReturnStatement)	/* a */ \
+	X(WithStatement)	/* a: object, b: body */ \
+	X(SwitchStatement)	/* a: discriminant, b: the SwitchCases */ \
+	X(SwitchCase)		/* a: test (none: default), b: the statements */ \
+	X(LabeledStatement)	/* name, a: body */ \
+	X(ThrowStatement)	/* a */ \
+	X(TryStatement)		/* a: block, b: the CatchClause, c: finalizer */ \
+	X(CatchClause)		/* a: param, b: body */ \
+	X(ImportDeclaration)	/* a: the specifiers, b: source (StringLiteral), c: the attributes */ \
+	X(ImportSpecifier)	/* a: imported (an Identifier or a StringLiteral), b: local */ \
+	X(ImportDefaultSpecifier) /* b: local */ \
+	X(ImportNamespaceSpecifier) /* b: local */ \
+	X(ImportAttribute)	/* a: key, b: value */ \
+	X(ExportNamedDeclaration) /* a: declaration, b: the specifiers, c: source, d: the attributes */ \
+	X(ExportSpecifier)	/* a: local, b: exported */ \
+	X(ExportDefaultDeclaration) /* a: a declaration or an expression */ \
+	X(ExportAllDeclaration)	/* a: exported (none: *), c: source, d: the attributes */
+
+#define W_JS_NODE_KIND(name) W_JSNode##name,
+typedef enum { W_JS_NODE_KINDS(W_JS_NODE_KIND) W_JSNodeKindCount } W_JSNodeKind;
+#undef W_JS_NODE_KIND
+
+/* the flags of a node */
+#define W_JS_STRICT 0x1		/* a program, a function: strict code */
+#define W_JS_MODULE 0x2
+#define W_JS_ASYNC 0x4
+#define W_JS_GENERATOR 0x8
+#define W_JS_EXPRESSION_BODY 0x10	/* an arrow whose body is an expression */
+#define W_JS_COMPUTED 0x20
+#define W_JS_SHORTHAND 0x40
+#define W_JS_METHOD 0x80
+#define W_JS_STATIC 0x100
+#define W_JS_PREFIX 0x200
+#define W_JS_OPTIONAL 0x400
+#define W_JS_DELEGATE 0x800
+#define W_JS_AWAIT 0x1000
+#define W_JS_PARENTHESIZED 0x2000	/* written in parentheses */
+#define W_JS_SIMPLE_PARAMS 0x4000	/* a function's parameters are identifiers only */
+#define W_JS_TEMPLATE_INVALID 0x8000	/* a template element with no cooked value */
+
+/* a Property's op, a MethodDefinition's */
+enum { W_JSPropInit, W_JSPropGet, W_JSPropSet };
+enum { W_JSMethodMethod, W_JSMethodGet, W_JSMethodSet, W_JSMethodConstructor };
+/* a VariableDeclaration's op */
+enum { W_JSVar, W_JSLet, W_JSConst };
+/* the operators that are words: a BinaryExpression's or UnaryExpression's op past the punctuators */
+enum { W_JSOpIn = W_JSPunctCount, W_JSOpInstanceof, W_JSOpTypeof, W_JSOpVoid, W_JSOpDelete };
+
+typedef struct W_JSNode W_JSNode;
+struct W_JSNode {
+	unsigned short kind;		/* W_JSNodeKind */
+	unsigned short op;
+	unsigned flags;
+	int line, column;
+	size_t start, end;		/* bytes of the source */
+	W_JSNode *a, *b, *c, *d;
+	W_JSNode *next;			/* in a list */
+	const char *name;
+	double number;
+	const uint16_t *units;		/* a string's value, a template's cooked one */
+	const uint16_t *raw;		/* a template's raw value */
+	size_t length, rawLength;	/* ... in code units */
+};
+
+/* the name of a kind ("BinaryExpression") */
+const char *W_JSNodeKindName(W_JSNodeKind kind);
+/* the tree as text, for tests: (Kind fields children...), a new string (SX_Free) */
+char *W_JSNodeText(const W_JSNode *node);
+
+/* ---- the parser (jsparser.c) ---- */
+
+typedef struct {
+	const char *message;		/* NULL: none */
+	int line, column;
+	size_t offset;
+} W_JSSyntaxError;
+
+/*
+ * A source parsed as a Script (module 0) or a Module: its Program in the
+ * arena, or NULL and the first early or syntax error (16.1.6, 16.2.1.1).
+ */
+W_JSNode *W_JSParse(W_JSArena *arena, const char *source, size_t length, int module, W_JSSyntaxError *error);
+
 #endif

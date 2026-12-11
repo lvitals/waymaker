@@ -62,7 +62,7 @@ CORE_OBJS = core/encoding.o core/encodingdata.o core/url.o core/htmltokenizer.o 
 	core/linebreak.o core/linebreakdata.o core/casemap.o core/casemapdata.o core/woff.o core/woff2.o core/woff2data.o core/cssfont.o core/csslayout.o core/cssgenerated.o \
 	core/cssinline.o core/csspaint.o core/csstable.o core/cssalign.o core/cssflex.o core/cssgrid.o core/cssimage.o core/cssgradient.o core/csstransform.o core/cssfilter.o core/cssshape.o core/csspage.o
 # ECMAScript: its lexical grammar and the values of its literals (B.5)
-SCRIPT_OBJS = script/jslexer.o script/jsnumber.o script/jsidentdata.o
+SCRIPT_OBJS = script/jslexer.o script/jsnumber.o script/jsidentdata.o script/jsast.o script/jsparser.o
 # the public API (include/Sextant) on the core
 API_OBJS = api/sextant.o api/sxdom.o api/sxstyle.o api/sxlayout.o
 OBJS = $(BASE_OBJS) $(GRAPHICS_OBJS) $(CORE_OBJS) $(SCRIPT_OBJS) $(API_OBJS)
@@ -79,11 +79,11 @@ HEADERS = $(PUBLIC_HEADERS) base/webbaseP.h graphics/rasterizerP.h core/encoding
 TESTS = tests/test_api tests/test_raster tests/test_webbase tests/test_encoding tests/test_url tests/test_htmltokenizer \
 	tests/test_htmlparser tests/test_xmlparser tests/test_csssyntax tests/test_cssselector \
 	tests/test_csscolor tests/test_cssproperties tests/test_csscascade tests/test_csscounter \
-	tests/test_linebreak tests/test_jslexer
+	tests/test_linebreak tests/test_jslexer tests/test_jsparser
 TEST_OBJS = tests/test_api.o tests/test_raster.o tests/test_webbase.o tests/test_encoding.o tests/test_url.o tests/test_htmltokenizer.o \
 	tests/test_htmlparser.o tests/test_xmlparser.o tests/test_csssyntax.o tests/test_cssselector.o \
 	tests/test_csscolor.o tests/test_cssproperties.o tests/test_csscascade.o tests/test_csscounter.o \
-	tests/test_linebreak.o tests/test_jslexer.o
+	tests/test_linebreak.o tests/test_jslexer.o tests/test_jsparser.o
 TEST_HEADERS = tests/test.h tests/json.h tests/jsreader.h tests/testplatform.h
 
 TOOLS = tools/genlinebreak tools/genencodings tools/genentities tools/gencssdefinitions \
@@ -155,6 +155,9 @@ tests/test_linebreak: tests/test_linebreak.o libsextant.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_linebreak.o libsextant.a $(LIBS)
 tests/test_jslexer: tests/test_jslexer.o libsextant.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_jslexer.o libsextant.a $(LIBS)
+
+tests/test_jsparser: tests/test_jsparser.o libsextant.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_jsparser.o libsextant.a $(LIBS)
 
 # The engine and its tests build on the C library alone: no header of libwings is
 # included, and every file compiles with no include path but the engine's own
