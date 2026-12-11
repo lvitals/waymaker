@@ -552,7 +552,7 @@ void tile_size_update(void)
 	frame_tiles_resized();
 	for (i = 0; i < dock.count; i++)
 		dock.tiles[i]->painted = -1;
-	clip_update();
+	clip_repaint();
 	iconmgr_resize_all();
 }
 
@@ -2106,6 +2106,12 @@ bool dock_held(void)
 	return dock_dragging() || dock.taking;
 }
 
+/* its main tile pressed: carried by the pointer, maybe */
+bool dock_carried(void)
+{
+	return dock.taking;
+}
+
 static bool dock_busy(void)
 {
 	return (dock.menu && WMIsMenuVisible(dock.menu)) || dock_held() || clip_held();
@@ -2788,7 +2794,7 @@ static void tile_balloon(struct tile *t)
 
 bool dock_motion(struct wm_server *server, double lx, double ly)
 {
-	struct tile *t = dock.server ? tile_at(lx, ly) : NULL;
+	struct tile *t;
 
 	(void)server;
 	if (dock.taking) {
@@ -2822,6 +2828,8 @@ bool dock_motion(struct wm_server *server, double lx, double ly)
 		}
 		return true;
 	}
+	/* not carrying it: the tile under the pointer (the whole scene looked at when over one) */
+	t = dock.server ? tile_at(lx, ly) : NULL;
 	behavior_motion(lx, ly, t);
 	if (t != dock.hover) {
 		if (dock.hover) {

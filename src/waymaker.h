@@ -826,6 +826,7 @@ void clip_show(void);
 /* clip.c */
 void clip_init(struct wm_server *server);
 void clip_update(void);
+void clip_repaint(void);	/* drawn again: the colors, the tile size or its preferences changed */
 void clip_output_changed(struct wm_server *server);
 bool clip_at(double lx, double ly);
 bool clip_motion(double lx, double ly);
@@ -951,6 +952,8 @@ bool dock_button(struct wm_server *server, uint32_t button);
 bool dock_dragging(void);
 bool dock_held(void);	/* being moved, or a tile of it dragged: it does not hide */
 bool clip_held(void);
+bool dock_carried(void);	/* the Dock carried by its main tile */
+bool clip_carried(void);	/* the Workspaces Dock carried */
 bool dock_icon_box(struct wm_view *view, struct wlr_box *box);	/* its application's tile on the screen */
 void dock_app_started(struct wm_view *view);	/* the first window of an application: its icon bounces */
 bool dock_app_urgent(struct wm_view *view);	/* a window asks for attention: its icon bounces */

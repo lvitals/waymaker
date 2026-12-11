@@ -2050,7 +2050,7 @@ static void set_toplevel_icon(struct wl_listener *listener, void *data)
 	frame_palette_changed();	/* the tiles, the switch panel */
 	winmenu_palette_changed();	/* the window list */
 	dock_repaint_all();
-	clip_update();
+	clip_repaint();
 }
 
 void view_activation_init(struct wm_server *server)

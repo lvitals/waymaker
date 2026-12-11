@@ -81,7 +81,7 @@ static void palette_changed(void *observer, WMNotification *n)
 	frame_palette_changed();	/* the tiles, the switch panel */
 	winmenu_palette_changed();	/* the window list */
 	dock_repaint_all();
-	clip_update();
+	clip_repaint();
 }
 
 /* --- icons installed, replaced or removed: the Dock, the menus and the panels drawn again -------- */
@@ -140,7 +140,7 @@ void preferences_apply(struct wm_server *server)
 	clip_apply_behavior();
 	workspace_apply_preferences();	/* DynamicWorkspaces: the empty ones go at once; WorkspaceCount */
 	dock_repaint_all();
-	clip_update();
+	clip_repaint();
 	dock_refresh(server);
 	dock_menus_refresh();	/* what is checked in the docks' menus kept on the screen */
 	powerkey_apply(server);	/* PowerButtonAction: the power button ours or the system's */

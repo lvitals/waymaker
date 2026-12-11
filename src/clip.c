@@ -373,9 +373,30 @@ static void place(void)
 	wlr_scene_node_set_position(&clip.node->node, x, y);
 }
 
+/*
+ * What its picture was drawn for: the same again is only placed. Drawing it
+ * (a font loaded, the name laid out) is not done for each move of the pointer
+ * while it or the Dock is carried.
+ */
+static struct {
+	bool valid;
+	int current, count, pushed, hover;
+	char *name;
+} drawn;
+
+static bool drawn_as(int current, int count, const char *name, int pushed, int hover)
+{
+	return drawn.valid && drawn.current == current && drawn.count == count && drawn.pushed == pushed &&
+		drawn.hover == hover && (drawn.name && name ? strcmp(drawn.name, name) == 0 : drawn.name == name);
+}
+
 void clip_update(void)
 {
 	struct wlr_buffer *buffer;
+	int current = workspace_current(), count = workspace_count();
+	int pushed = clip.pushed == CLIP_FORWARD ? 1 : clip.pushed == CLIP_REWIND ? 2 : 0;
+	int hover = clip.hover ? TILE_HOVER : 0;
+	const char *name = workspace_name(current);
 
 	if (clip.server == NULL)
 		return;
@@ -384,17 +405,33 @@ void clip_update(void)
 			wlr_scene_node_set_enabled(&clip.node->node, false);
 		return;
 	}
-	buffer = frame_clip_buffer(workspace_current(), workspace_count(), workspace_name(workspace_current()),
-				   clip.pushed == CLIP_FORWARD ? 1 : clip.pushed == CLIP_REWIND ? 2 : 0,
-				   clip.hover ? TILE_HOVER : 0);
+	if (clip.node && drawn_as(current, count, name, pushed, hover)) {
+		place();
+		return;
+	}
+	buffer = frame_clip_buffer(current, count, name, pushed, hover);
 	if (buffer == NULL)
 		return;
+	free(drawn.name);
+	drawn.name = name ? strdup(name) : NULL;
+	drawn.valid = name == NULL || drawn.name != NULL;
+	drawn.current = current;
+	drawn.count = count;
+	drawn.pushed = pushed;
+	drawn.hover = hover;
 	if (clip.node == NULL)
 		clip.node = wlr_scene_buffer_create(clip.server->dock, buffer);
 	else
 		wlr_scene_buffer_set_buffer(clip.node, buffer);
 	wlr_buffer_drop(buffer);
 	place();
+}
+
+/* drawn again whatever it was drawn for: the colors, the tile size, its preferences changed */
+void clip_repaint(void)
+{
+	drawn.valid = false;
+	clip_update();
 }
 
 /* the hider moved it: the icons that stick to it follow */
@@ -415,6 +452,12 @@ static void hider_moved(void)
 bool clip_held(void)
 {
 	return clip.down || clip.taken;
+}
+
+/* pressed away from its corners: carried by the pointer, maybe */
+bool clip_carried(void)
+{
+	return clip.taken;
 }
 
 static bool menu_open(void)
@@ -786,8 +829,10 @@ bool clip_motion(double lx, double ly)
 					clip.edge = clip.edge == EDGE_NONE ? e : clip.edge;
 			}
 			keep_inside();
-			clip_update();
-			dock_refresh(clip.server);
+			/* only moved while carried, it and the icons stuck to it: laid out (the place the
+			 * windows leave) when put down */
+			place();
+			dock_place_tiles();
 		}
 		return true;
 	}
@@ -927,7 +972,7 @@ static void menu_title(WMWidget *self, void *data)
 	(void)self;
 	(void)data;
 	defaults_set("ShowClipTitle", defaults_bool("ShowClipTitle", false) ? "NO" : "YES");
-	clip_update();
+	clip_repaint();
 }
 
 /* ClipIcon: Grid (the workspaces as squares, SVG) or Classic (Window Maker's paper clip) */
@@ -935,7 +980,7 @@ static void menu_icon(WMWidget *self, void *data)
 {
 	(void)self;
 	defaults_set("ClipIcon", data ? "Grid" : "Classic");
-	clip_update();
+	clip_repaint();
 }
 
 static bool set_title(WMMenuItem *item, const char *title)

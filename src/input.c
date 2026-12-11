@@ -1236,6 +1236,12 @@ static void process_cursor_motion(struct wm_server *server, uint32_t time)
 		wlr_seat_pointer_clear_focus(server->seat);
 		return;
 	}
+	/* the Dock or the Workspaces Dock carried: only it follows the pointer, nothing under it looked for */
+	if (dock_carried() || clip_carried()) {
+		docks_motion(server);
+		wlr_seat_pointer_clear_focus(server->seat);
+		return;
+	}
 	/* an open menu, the dock: not the clients' (but a dockapp's surface is) */
 	{
 		bool ours = embed_pointer(MOTION_EVENT, 0, time);
