@@ -50,6 +50,7 @@
 #include "csslayoutP.h"
 #include "csscomputeP.h"
 #include "csscounterP.h"
+#include "htmlstyleP.h"
 #include "casemapP.h"
 #include "linebreakP.h"
 
@@ -1255,26 +1256,6 @@ static void addTextNode(Builder *g, const W_DomNode *n, const W_CSSStyle *style)
 	addText(&g->inl, n->data, n->length, style, g->depth > 0 ? g->open[g->depth - 1] : g->inl.root);
 }
 
-/* an input type whose widget shows a line of text: its value (HTML, 4.10.5.1) */
-static int textWidget(const char *type)
-{
-	static const char *const types[] = { "text", "search", "tel", "url", "email", "password", "number", "date",
-					     "month", "week", "time", "datetime-local" };
-
-	if (type == NULL || type[0] == 0)
-		return 1;
-	for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++)
-		if (strcasecmp(type, types[i]) == 0)
-			return 1;
-	return 0;
-}
-
-static int buttonWidget(const char *type)
-{
-	return type && (strcasecmp(type, "submit") == 0 || strcasecmp(type, "reset") == 0
-			|| strcasecmp(type, "button") == 0);
-}
-
 /*
  * What an input element's widget shows as its content (HTML, 15.5.15
  * and 15.5.12-14): a text field its value, or its placeholder when it
@@ -1351,14 +1332,19 @@ static void addWidgetText(Builder *g, const W_DomNode *element, const W_CSSStyle
 		return;
 	type = W_DomAttributeValue(element, "type");
 	value = W_DomAttributeValue(element, "value");
-	if (!textWidget(type) && !buttonWidget(type))
+	if (!W_HTMLTextEntry(type) && !W_HTMLButton(element))
 		return;
-	if (textWidget(type) && (value == NULL || value[0] == 0))
+	if (W_HTMLTextEntry(type) && (value == NULL || value[0] == 0))
 		value = W_DomAttributeValue(element, "placeholder");
-	if (value == NULL || value[0] == 0)
+	if ((value == NULL || value[0] == 0) && !W_HTMLTextEntry(type))
 		return;
 	currentOwner(g);
 	owner = g->depth > 0 ? g->open[g->depth - 1] : g->inl.root;
+	if (value == NULL || value[0] == 0) {
+		/* a field with no text is still a line high, as a line a forced break ends (CSS 2.1, 9.4.2) */
+		addChar(&g->inl, LINE_FEED, W_CSS_CHAR_FORCED, owner);
+		return;
+	}
 	if (type && strcasecmp(type, "password") == 0 && value == W_DomAttributeValue(element, "value")) {
 		/* a bullet (U+2022) for each character */
 		for (const char *c = value; *c; c++)
@@ -2192,6 +2178,7 @@ static void blockWidth(W_CSSLayout *l, W_CSSBox *box, double cbWidth)
 		double edges = box->border[W_CSSLeft] + box->border[W_CSSRight] + box->padding[W_CSSLeft]
 		    + box->padding[W_CSSRight];
 		double left = autoLeft ? 0 : box->margin[W_CSSLeft], right = autoRight ? 0 : box->margin[W_CSSRight];
+		int side;
 
 		if (pass == 1) {
 			if (!(hasMax && box->width > maxWidth))
@@ -2215,6 +2202,18 @@ static void blockWidth(W_CSSLayout *l, W_CSSBox *box, double cbWidth)
 				left = rest - right;
 			else if (autoRight)
 				right = rest - left;
+			/* over-constrained, with room to spare: where HTML aligns it (15.2), its margins grown to get there */
+			else if (rest - left - right > 0 && box->node
+				 && (side = W_HTMLDescendantAlignment(box->node)) != 0) {
+				double extra = rest - left - right;
+
+				if (side == 'c')
+					left += extra / 2, right += extra / 2;
+				else if (side == 'r')
+					left += extra;
+				else
+					right += extra;
+			}
 			/* over-constrained: the end margin gives way */
 			else if (rightToLeft(box->parent ? box->parent->style : box->style))
 				left = rest - right;
@@ -3002,9 +3001,14 @@ void W_CSSLayoutAtomic(W_CSSLayout *l, W_CSSBox *box, double available, double c
 	content = layoutContent(l, box, -1, &inner, &resolved);
 	content += strutValue(&inner);
 	blockHeight(box, content, -1);
-	/* its baseline: its last line box's, the bottom margin edge when it has none or clips (10.8.1) */
+	/*
+	 * its baseline: its last line box's, the bottom margin edge when it has
+	 * none or is a scroll container (10.8.1; overflow: clip, of Overflow 3,
+	 * clips without scrolling: the lines keep their baseline)
+	 */
 	{
 		const char *x = W_CSSLayoutIdent(box->style, W_CSSP_OverflowX);
+		int scrolls = x && strcasecmp(x, "visible") != 0 && strcasecmp(x, "clip") != 0;
 		const W_CSSBox *b = box;
 		double offset = box->margin[W_CSSTop] + box->border[W_CSSTop] + box->padding[W_CSSTop];
 		int found = 0;
@@ -3019,7 +3023,7 @@ void W_CSSLayoutAtomic(W_CSSLayout *l, W_CSSBox *box, double available, double c
 			}
 			b = NULL;
 		}
-		while (b && !(x && strcasecmp(x, "visible") != 0)) {
+		while (b && !scrolls) {
 			if (b->inlines && b->inlines->lineCount > 0) {
 				const W_CSSLine *last = &b->inlines->lines[b->inlines->lineCount - 1];
 

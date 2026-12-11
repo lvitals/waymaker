@@ -73,10 +73,28 @@ void W_HTMLPresentationalHints(const W_DomNode *element, int quirks,
  * The rules of the user agent level the standard gives in prose for an
  * element: the margins of the margin collapsing quirks (15.3.9) and the
  * text-align of a th under a parent whose text-align is its initial value
- * (15.3.8), passed to add as the hints are.
+ * (15.3.8), the sizes of text fields and textareas without their
+ * attributes (15.5.15, 15.5.16), and the widgets' own look the standard
+ * leaves to the user agent (appearance: auto), passed to add as the hints
+ * are.
  */
 void W_HTMLElementDefaults(const W_DomNode *element, int quirks, int parentTextAlignInitial,
 			   void (*add)(void *data, const char *property, const char *value), void *data);
+
+/* whether an input of this type attribute (NULL none) shows a line of text: a text field (4.10.5) */
+int W_HTMLTextEntry(const char *type);
+
+/* whether the element is a button: a button element, or an input in the Submit, Reset or Button state */
+int W_HTMLButton(const W_DomNode *element);
+
+/*
+ * The side an element's ancestors align it to when its margins are
+ * over-constrained (15.2, "align descendants"): 'l', 'c' or 'r', from the
+ * nearest center element or element whose align attribute aligns its
+ * descendants (15.3.3, 15.3.8); 0 none, or when it has an align attribute
+ * of its own.
+ */
+int W_HTMLDescendantAlignment(const W_DomNode *element);
 
 /* the border attribute of the table a rule names is not equivalent to zero (W_HTMLStyleBorderNonZero), for the
  * element the rule matched: the table itself, or a cell or row in it */

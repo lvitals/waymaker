@@ -31,4 +31,15 @@ typedef struct {
 unsigned char *FetchURL(const char *url, size_t *size, FetchInfo *info, const char **error);
 void FreeFetchInfo(FetchInfo *info);
 
+/*
+ * The URL of what was typed in an address field when it names a server
+ * without saying how to reach it ("example.org", "example.org:8080/a",
+ * "localhost", "192.0.2.1", "[::1]/"): a new string (wfree), its https:
+ * URL, and in *fallback (may be NULL) its http: URL, for when the https:
+ * one cannot be read. NULL, and *fallback NULL, when the text has a
+ * scheme of its own or does not look like a server's name (spaces, one
+ * word): it is then not a network address.
+ */
+char *GuessWebURL(const char *text, char **fallback);
+
 #endif

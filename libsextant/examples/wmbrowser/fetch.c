@@ -949,3 +949,97 @@ void FreeFetchInfo(FetchInfo *info)
 	wfree(info->charset);
 	memset(info, 0, sizeof(*info));
 }
+
+/* ------------------------------------------------------------------ */
+/* What was typed                                                     */
+/* ------------------------------------------------------------------ */
+
+/* whether [s, end) is a port: digits only, at most 65535 */
+static int isPort(const char *s, const char *end)
+{
+	long n = 0;
+
+	if (s == end)
+		return 0;
+	for (; s < end; s++) {
+		if (!isdigit((unsigned char)*s))
+			return 0;
+		n = n * 10 + (*s - '0');
+		if (n > 65535)
+			return 0;
+	}
+	return 1;
+}
+
+/*
+ * Whether [s, end) names a server: a bracketed IPv6 address, or labels
+ * of letters, digits and hyphens (and the bytes of names in other
+ * scripts) between dots, none empty but a last one after a final dot,
+ * none starting or ending with a hyphen; more than one label, or the
+ * name RFC 6761 keeps for this computer (one word alone is a word, not
+ * a server).
+ */
+static int isHost(const char *s, const char *end)
+{
+	const char *label = s;
+	int labels = 0;
+
+	if (s < end && *s == '[') {
+		char address[INET6_ADDRSTRLEN];
+		unsigned char bytes[16];
+		size_t n = (size_t)(end - s) - 2;
+
+		if (end[-1] != ']' || n == 0 || n >= sizeof(address))
+			return 0;
+		memcpy(address, s + 1, n);
+		address[n] = '\0';
+		return inet_pton(AF_INET6, address, bytes) == 1;
+	}
+	if ((size_t)(end - s) == 9 && strncasecmp(s, "localhost", 9) == 0)
+		return 1;
+	for (; s <= end; s++) {
+		if (s == end || *s == '.') {
+			size_t n = (size_t)(s - label);
+
+			if (n == 0)
+				return s == end && labels > 0;	/* "example.org." */
+			if (n > 63 || *label == '-' || s[-1] == '-')
+				return 0;
+			labels++;
+			label = s + 1;
+		} else if (!isalnum((unsigned char)*s) && *s != '-' && !((unsigned char)*s & 0x80)) {
+			return 0;
+		}
+	}
+	return labels > 1;
+}
+
+char *GuessWebURL(const char *text, char **fallback)
+{
+	const char *host = text, *end, *colon, *s;
+
+	if (fallback)
+		*fallback = NULL;
+	for (s = text; *s; s++)
+		if (isspace((unsigned char)*s) || iscntrl((unsigned char)*s))
+			return NULL;
+	end = host + strcspn(host, "/?#");
+	/* user:password@ is not something to type: a scheme of its own ("mailto:a@b") */
+	if (memchr(host, '@', (size_t)(end - host)))
+		return NULL;
+	/* the port: after the last colon, but not inside an IPv6 address's brackets */
+	colon = end;
+	for (s = end; s > host; s--)
+		if (s[-1] == ':' || s[-1] == ']') {
+			if (s[-1] == ':')
+				colon = s - 1;
+			break;
+		}
+	if (colon < end && !isPort(colon + 1, end))
+		return NULL;	/* "about:blank", "mailto:x": a scheme */
+	if (!isHost(host, colon))
+		return NULL;
+	if (fallback)
+		*fallback = wstrconcat("http://", text);
+	return wstrconcat("https://", text);
+}

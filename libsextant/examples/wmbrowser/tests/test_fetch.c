@@ -483,6 +483,64 @@ static void testFiles(void)
 	wfree(url);
 }
 
+/* text guessed as https:text, with http:text to fall back to */
+static void checkGuessed(const char *text)
+{
+	char *fallback = (char *)"unset", *url = GuessWebURL(text, &fallback);
+	char *https = wstrconcat("https://", text), *http = wstrconcat("http://", text);
+
+	CHECK_STR(url, https);
+	CHECK_STR(fallback, http);
+	wfree(url);
+	wfree(fallback);
+	wfree(https);
+	wfree(http);
+}
+
+static void checkNotGuessed(const char *text)
+{
+	char *fallback = (char *)"unset", *url = GuessWebURL(text, &fallback);
+
+	CHECK(url == NULL);
+	CHECK(fallback == NULL);
+	wfree(url);
+}
+
+static void testGuessWebURL(void)
+{
+	char *fallback;
+
+	checkGuessed("www.example.org");
+	checkGuessed("example.org");
+	checkGuessed("example.org.");
+	checkGuessed("example.org/a/b?c=d#e");
+	checkGuessed("example.org:8080");
+	checkGuessed("example.org:8080/a");
+	checkGuessed("localhost");
+	checkGuessed("localhost:8000/");
+	checkGuessed("192.0.2.1");
+	checkGuessed("[::1]");
+	checkGuessed("[::1]:8080/a");
+	checkGuessed("sub-domain.example.co.uk");
+	/* a scheme of its own, a word, words, not a server */
+	checkNotGuessed("http://example.org");
+	checkNotGuessed("about:blank");
+	checkNotGuessed("mailto:a@example.org");
+	checkNotGuessed("a@example.org");
+	checkNotGuessed("word");
+	checkNotGuessed("two words.org");
+	checkNotGuessed("example..org");
+	checkNotGuessed(".example.org");
+	checkNotGuessed("-a.example.org");
+	checkNotGuessed("example.org:http");
+	checkNotGuessed("example.org:99999");
+	checkNotGuessed("[::g]");
+	checkNotGuessed("");
+	fallback = GuessWebURL("example.org", NULL);
+	CHECK_STR(fallback, "https://example.org");
+	wfree(fallback);
+}
+
 int main(void)
 {
 	int result;
@@ -496,6 +554,7 @@ int main(void)
 	RUN(testFailures);
 	RUN(testTLS);
 	RUN(testFiles);
+	RUN(testGuessWebURL);
 	kill(server, SIGTERM);
 	kill(secureServer, SIGTERM);
 	waitpid(server, NULL, 0);

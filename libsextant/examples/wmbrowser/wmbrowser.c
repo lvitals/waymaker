@@ -5,7 +5,8 @@
  * made with libwings' public API): laid out by the web engine, Sextant,
  * at the window's width, its links followed with a click. The pages are
  * the files of this computer and of HTTP and HTTPS servers (fetch.h). The address
- * field takes a URL, or the path of a file. Back and Forward walk the pages seen,
+ * field takes a URL, the path of a file, or a server's name without its scheme
+ * ("example.org/a"), asked for by https: and, when that cannot be read, by http:. Back and Forward walk the pages seen,
  * Reload asks for the page shown again.
  *
  *   PageUp PageDown Space   a screen up or down      Home End   the top or the end
@@ -26,6 +27,7 @@
 #include <WINGs/WINGs.h>
 #include <WINGs/WBackend.h>
 
+#include "fetch.h"
 #include "webview.h"
 
 #include <ctype.h>
@@ -67,6 +69,8 @@ static struct {
 	WMEventHook *nextHook;
 	/* the page asked for, until it is shown or fails: the one it leaves, to remember when it is shown */
 	char *asked, *leaving;
+	/* the http: URL to ask for when app.asked, the https: one a typed name made, cannot be read */
+	char *fallback;
 	Bool remember;
 } app;
 
@@ -114,7 +118,8 @@ static void forgetAsked(void)
 {
 	wfree(app.asked);
 	wfree(app.leaving);
-	app.asked = app.leaving = NULL;
+	wfree(app.fallback);
+	app.asked = app.leaving = app.fallback = NULL;
 }
 
 static void failed(const char *url, const char *why)
@@ -137,6 +142,20 @@ static void pageShown(void)
 	refresh();
 }
 
+static Bool go(const char *url, const char *fallback, Bool remember);
+
+/* app.asked could not be read: its http: URL asked for instead, remembered as it was to be */
+static Bool fallBack(void)
+{
+	char *url = app.fallback;
+	Bool ok;
+
+	app.fallback = NULL;
+	ok = go(url, NULL, app.remember);
+	wfree(url);
+	return ok;
+}
+
 static void viewTold(WebView *view, WebViewEvent event, void *data)
 {
 	(void)data;
@@ -148,6 +167,10 @@ static void viewTold(WebView *view, WebViewEvent event, void *data)
 			refresh();
 		break;
 	case WebViewFailed:
+		if (app.asked && app.fallback) {
+			fallBack();
+			break;
+		}
 		if (app.asked)
 			failed(app.asked, GetWebViewError(view));
 		forgetAsked();
@@ -164,7 +187,9 @@ static Bool answered(Bool ok, const char *why)
 {
 	char *text;
 
-	if (!ok) {
+	if (!ok && app.fallback) {
+		return fallBack();
+	} else if (!ok) {
 		failed(app.asked, why);
 		forgetAsked();
 	} else if (app.asked && GetWebViewLoadingURL(app.view) == NULL) {
@@ -179,13 +204,18 @@ static Bool answered(Bool ok, const char *why)
 	return ok;
 }
 
-/* url asked for; the page shown before it goes into the history, once the new one is shown, when remember */
-static Bool go(const char *url, Bool remember)
+/*
+ * url asked for, and fallback (NULL none) when it cannot be read; the
+ * page shown before it goes into the history, once the new one is
+ * shown, when remember
+ */
+static Bool go(const char *url, const char *fallback, Bool remember)
 {
 	const char *why;
 
 	forgetAsked();
 	app.asked = wstrdup(url);
+	app.fallback = fallback ? wstrdup(fallback) : NULL;
 	app.leaving = GetWebViewURL(app.view) ? wstrdup(GetWebViewURL(app.view)) : NULL;
 	app.remember = remember;
 	return answered(LoadWebViewURL(app.view, url, &why), why);
@@ -214,7 +244,7 @@ static void goBack(void)
 	to = app.before[--app.beforeCount];
 	if (url)
 		push(app.after, &app.afterCount, url);
-	go(to, False);
+	go(to, NULL, False);
 	wfree(to);
 }
 
@@ -228,7 +258,7 @@ static void goForward(void)
 	to = app.after[--app.afterCount];
 	if (url)
 		push(app.before, &app.beforeCount, url);
-	go(to, False);
+	go(to, NULL, False);
 	wfree(to);
 }
 
@@ -286,22 +316,39 @@ static Bool hasScheme(const char *text)
 	return *s == ':';
 }
 
-/* a URL, or a file's path made its file: URL; a new string */
-static char *toURL(const char *text)
+/*
+ * What was typed, as a URL (a new string): a URL as it is; a file that
+ * exists, its file: URL; a server's name without a scheme, its https:
+ * URL, and its http: one in *fallback (else NULL) for when that cannot
+ * be read; anything else, a file's path.
+ */
+static char *toURL(const char *typed, char **fallback)
 {
 	char resolved[PATH_MAX];
+	char *text = wtrimspace(typed), *url = GuessWebURL(text, fallback), *path;
 
-	if (hasScheme(text))
-		return wstrdup(text);
-	return wfileuri(realpath(text, resolved) ? resolved : text);
+	if (url == NULL && hasScheme(text))
+		return text;
+	path = realpath(text, resolved);
+	if (url == NULL || path) {
+		wfree(url);
+		if (fallback) {
+			wfree(*fallback);
+			*fallback = NULL;
+		}
+		url = wfileuri(path ? path : text);
+	}
+	wfree(text);
+	return url;
 }
 
 static void openPage(const char *text)
 {
-	char *url = toURL(text);
+	char *fallback, *url = toURL(text, &fallback);
 
-	go(url, True);
+	go(url, fallback, True);
 	wfree(url);
+	wfree(fallback);
 }
 
 static void addressEnded(void *self, WMNotification *notification)
@@ -325,7 +372,7 @@ static void linkClicked(WebView *view, const char *uri, void *data)
 {
 	(void)view;
 	(void)data;
-	go(uri, True);
+	go(uri, NULL, True);
 }
 
 static void backPushed(WMWidget *w, void *data)

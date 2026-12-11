@@ -621,6 +621,46 @@ static void embeddedHints(const Out *o, const W_DomNode *e)
 		mapLegacyColorTo(o, e, "bgcolor", "background-color");
 }
 
+/*
+ * An attribute that sizes a widget in characters or lines (the size of a
+ * text field, the cols and rows of a textarea: 15.5.15, 15.5.16), as a
+ * hint for property: so many of unit (ch, the average character's width
+ * the standard asks for as the font gives it to CSS; lh, the line's
+ * height), when it is a number above zero
+ */
+static void characterSize(const Out *o, const W_DomNode *e, const char *attribute, const char *property,
+			  const char *unit)
+{
+	long n;
+	char value[64];
+
+	if (!W_HTMLParseNonNegativeInteger(W_DomAttributeValue(e, attribute), &n) || n == 0)
+		return;
+	snprintf(value, sizeof(value), "%ld%s", n > 100000 ? 100000 : n, unit);
+	add(o, property, value);
+}
+
+int W_HTMLTextEntry(const char *type)
+{
+	static const char *const others[] = { "hidden", "checkbox", "radio", "file", "submit", "image", "reset",
+					      "button", "range", "color" };
+
+	/* the states that show a line of text; a missing or invalid value is the Text state (4.10.5) */
+	for (size_t i = 0; type && i < sizeof(others) / sizeof(others[0]); i++)
+		if (sameName(type, others[i]))
+			return 0;
+	return 1;
+}
+
+int W_HTMLButton(const W_DomNode *e)
+{
+	const char *type = W_DomAttributeValue(e, "type");
+
+	return W_DomIsHTML(e, "button")
+	    || (W_DomIsHTML(e, "input") && type
+		&& (sameName(type, "submit") || sameName(type, "reset") || sameName(type, "button")));
+}
+
 void W_HTMLPresentationalHints(const W_DomNode *e, int quirks,
 			       void (*addHint)(void *data, const char *property, const char *value), void *data)
 {
@@ -660,6 +700,10 @@ void W_HTMLPresentationalHints(const W_DomNode *e, int quirks,
 	} else if (W_DomIsHTML(e, "textarea")) {
 		if (sameName(W_DomAttributeValue(e, "wrap"), "off"))
 			add(&o, "white-space", "pre");
+		characterSize(&o, e, "cols", "width", "ch");
+		characterSize(&o, e, "rows", "height", "lh");
+	} else if (W_DomIsHTML(e, "input") && W_HTMLTextEntry(W_DomAttributeValue(e, "type"))) {
+		characterSize(&o, e, "size", "width", "ch");
 	}
 	tableHints(&o, e, quirks);
 	embeddedHints(&o, e);
@@ -729,6 +773,69 @@ static void marginQuirks(const Out *o, const W_DomNode *e)
 		add(o, "margin-block-end", "0");
 }
 
+/* each side's border: its width, style and color */
+static void widgetBorder(const Out *o, const char *width, const char *style, const char *color)
+{
+	static const char *const sides[] = { "top", "right", "bottom", "left" };
+	char property[32];
+
+	for (int i = 0; i < 4; i++) {
+		snprintf(property, sizeof(property), "border-%s-width", sides[i]);
+		add(o, property, width);
+		snprintf(property, sizeof(property), "border-%s-style", sides[i]);
+		add(o, property, style);
+		snprintf(property, sizeof(property), "border-%s-color", sides[i]);
+		add(o, property, color);
+	}
+}
+
+static void widgetPadding(const Out *o, const char *vertical, const char *horizontal)
+{
+	add(o, "padding-top", vertical);
+	add(o, "padding-bottom", vertical);
+	add(o, "padding-left", horizontal);
+	add(o, "padding-right", horizontal);
+}
+
+/*
+ * The look of a widget, which the standard leaves to the user agent
+ * (appearance: auto; 15.5): a field sunk into the page, in the system's
+ * field colors; a button raised from it, in the system's button colors;
+ * their edges in the color the system gives buttons' borders. Rules of
+ * the user agent level, so that any of the author's takes their place.
+ * And the sizes the standard gives text fields and textareas without
+ * their attributes (15.5.15, 15.5.16): 20 characters wide, 2 lines high.
+ */
+static void widgetDefaults(const Out *o, const W_DomNode *e)
+{
+	int input = W_DomIsHTML(e, "input"), textarea = W_DomIsHTML(e, "textarea");
+	const char *type = input ? W_DomAttributeValue(e, "type") : NULL;
+	long n;
+
+	if (W_HTMLButton(e)) {
+		widgetBorder(o, "2px", "outset", "ButtonBorder");
+		widgetPadding(o, "1px", "6px");
+		add(o, "background-color", "ButtonFace");
+		add(o, "color", "ButtonText");
+	} else if ((input && W_HTMLTextEntry(type)) || textarea) {
+		widgetBorder(o, textarea ? "1px" : "2px", textarea ? "solid" : "inset", "ButtonBorder");
+		widgetPadding(o, textarea ? "2px" : "1px", "2px");
+		add(o, "background-color", "Field");
+		add(o, "color", "FieldText");
+		add(o, "cursor", "text");
+		if (!W_HTMLParseNonNegativeInteger(W_DomAttributeValue(e, textarea ? "cols" : "size"), &n) || n == 0)
+			add(o, "width", "20ch");
+		if (textarea && (!W_HTMLParseNonNegativeInteger(W_DomAttributeValue(e, "rows"), &n) || n == 0))
+			add(o, "height", "2lh");
+		if (textarea)
+			add(o, "font-family", "monospace");
+	} else if (W_DomIsHTML(e, "select")) {
+		widgetBorder(o, "1px", "solid", "ButtonBorder");
+		add(o, "background-color", "Field");
+		add(o, "color", "FieldText");
+	}
+}
+
 void W_HTMLElementDefaults(const W_DomNode *e, int quirks, int parentTextAlignInitial,
 			   void (*addRule)(void *data, const char *property, const char *value), void *data)
 {
@@ -740,6 +847,42 @@ void W_HTMLElementDefaults(const W_DomNode *e, int quirks, int parentTextAlignIn
 		marginQuirks(&o, e);
 	if (W_DomIsHTML(e, "th") && parentTextAlignInitial)
 		add(&o, "text-align", "center");
+	widgetDefaults(&o, e);
+}
+
+/* the side an element aligns its descendants to (15.3.3, 15.3.8), 0 none */
+static int aligns(const W_DomNode *e)
+{
+	static const char *const tableParts[] = { "thead", "tbody", "tfoot", "tr", "td", "th" };
+	const char *align;
+	int applies = W_DomIsHTML(e, "div");
+
+	if (W_DomIsHTML(e, "center"))
+		return 'c';
+	for (size_t i = 0; !applies && i < sizeof(tableParts) / sizeof(tableParts[0]); i++)
+		applies = W_DomIsHTML(e, tableParts[i]);
+	if (!applies || (align = W_DomAttributeValue(e, "align")) == NULL)
+		return 0;
+	if (sameName(align, "center") || sameName(align, "middle"))
+		return 'c';
+	if (sameName(align, "right"))
+		return 'r';
+	if (sameName(align, "left") || sameName(align, "justify"))
+		return 'l';
+	return 0;
+}
+
+int W_HTMLDescendantAlignment(const W_DomNode *e)
+{
+	if (e == NULL || e->type != W_DomElement || (e->ns == W_DomNamespaceHTML && W_DomAttributeValue(e, "align")))
+		return 0;
+	for (e = parentElement(e); e; e = parentElement(e)) {
+		int side = aligns(e);
+
+		if (side)
+			return side;
+	}
+	return 0;
 }
 
 int W_HTMLTableBorderNonZero(const W_DomNode *e)

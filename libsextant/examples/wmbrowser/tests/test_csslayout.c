@@ -553,6 +553,74 @@ static void testWidgetText(void)
 	closePage(page);
 }
 
+/*
+ * The widgets' look and sizes (HTML, 15.5.15, 15.5.16): a field 20
+ * characters wide or its size, a line high even empty, sunk in a 2px
+ * border; a textarea its rows; a button raised; the author's rules first
+ */
+static void testWidgetLook(void)
+{
+	Page *page = open("<!DOCTYPE html><style>input, textarea { line-height:20px }</style>"
+			  "<body style='margin:0; font-size:20px; line-height:20px'><div id=ch style='width:1ch'></div><span id=ok style='display:inline-block'>ok</span>"
+			  "<div><input id=a></div><div><input id=b size=10 value=x></div>"
+			  "<div><input id=c style='border:none; padding:0; width:100px'></div>"
+			  "<div><textarea id=d rows=3 cols=5 style='font-family:inherit'></textarea></div>"
+			  "<div><input id=e type=submit value=ok></div>"
+			  "<div id=f>ab <input id=g style='padding:0; border:0'> cd</div>"
+			  "<div><input id=h type=hidden></div>");
+	double ch = boxOf(page, "ch").width;
+	SXRect r;
+
+	/* 2px of border and 1px of padding above and below a line; 2px of each beside 20 characters */
+	r = boxOf(page, "a");
+	CHECK_NEAR(r.height, 20 + 2 * 3);
+	CHECK_NEAR(r.width, 20 * ch + 2 * 4);
+	CHECK_INT(linesOf(page, "a"), 1);
+	r = boxOf(page, "b");
+	CHECK_NEAR(r.width, 10 * ch + 2 * 4);
+	r = boxOf(page, "c");
+	CHECK_NEAR(r.width, 100);
+	CHECK_NEAR(r.height, 20);
+	/* 3 lines, 5 characters, inside 1px of border and 2px of padding */
+	r = boxOf(page, "d");
+	CHECK_NEAR(r.height, 3 * 20 + 2 * 3);
+	CHECK_NEAR(r.width, 5 * ch + 2 * 3);
+	/* 2px of border, 1px of padding above and below, 6px beside */
+	r = boxOf(page, "e");
+	CHECK_NEAR(r.height, 20 + 2 * 3);
+	CHECK_NEAR(r.width, boxOf(page, "ok").width + 2 * 8);
+	/* a field among text sits on its line: one line high, as the text */
+	CHECK_NEAR(boxOf(page, "f").height, 20);
+	CHECK_NEAR(boxOf(page, "g").y, boxOf(page, "f").y);
+	CHECK_INT(linesOf(page, "h"), 0);
+	closePage(page);
+}
+
+/*
+ * HTML's alignment of descendants (15.2, 15.3.3, 15.3.8): a block
+ * narrower than its line under center or an align attribute moved to
+ * that side, the nearest one winning; not one with an align of its own,
+ * nor one whose margins are auto
+ */
+static void testAlignDescendants(void)
+{
+	Page *page = open("<!DOCTYPE html><body style='margin:0'><center>"
+			  "<table id=a cellspacing=0 cellpadding=0><tr><td style='width:100px'>x</td></tr></table>"
+			  "<div id=b style='width:200px'>b</div>"
+			  "<div align=right><p id=c style='width:100px; margin:0'>c</p></div>"
+			  "<table id=d align=left><tr><td>d</td></tr></table>"
+			  "<div id=e style='width:100px; margin-left:auto; margin-right:0'>e</div></center>"
+			  "<div id=f style='width:100px'>f</div>");
+
+	CHECK_NEAR(boxOf(page, "a").x, (VIEWPORT_WIDTH - 100) / 2.0);
+	CHECK_NEAR(boxOf(page, "b").x, (VIEWPORT_WIDTH - 200) / 2.0);
+	CHECK_NEAR(boxOf(page, "c").x, VIEWPORT_WIDTH - 100);
+	CHECK_NEAR(boxOf(page, "d").x, 0);
+	CHECK_NEAR(boxOf(page, "e").x, VIEWPORT_WIDTH - 100);
+	CHECK_NEAR(boxOf(page, "f").x, 0);
+	closePage(page);
+}
+
 /* the page painted: its background, a border and text */
 static void testPaint(void)
 {
@@ -2158,6 +2226,8 @@ int main(void)
 	RUN(testTransforms);
 	RUN(testEffects);
 	RUN(testWidgetText);
+	RUN(testWidgetLook);
+	RUN(testAlignDescendants);
 	RUN(testFloatAfterMargin);
 	RUN(testPagination);
 	RUN(testPageBox);
