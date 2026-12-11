@@ -74,8 +74,7 @@
 #define MIN_W 640
 #define MIN_H 420
 #define SIDEBAR_W 220	/* at first: 180 to 260 with the window */
-#define COLUMN_W 720	/* the widest a page gets, centered beyond */
-#define WIDE_COLUMN_W 1120	/* the widest the menu editor gets (its menus cascade to the right), centered beyond */
+#define COLUMN_W 1120	/* the widest a page gets (the menu editor's menus cascade to the right), centered beyond */
 #define HEADER_H (wp.headerH > 0 ? wp.headerH : 56)	/* the title and its description, as many lines as it takes */
 #define SEARCH_Y 10	/* the search over the sidebar */
 #define SEARCH_H 30
@@ -1301,7 +1300,6 @@ static struct {
 	int headerH;	/* the title and the page's description over the page */
 	WMButton *defaultPageBtn, *revertPageBtn, *revertAllBtn, *closeBtn;
 	int pw, ph;	/* the size of the pages now */
-	int pwWide;	/* the width of a page that takes the whole content area (the menu editor) */
 	Bool headless;	/* -snapshot: nothing made, nothing started */
 	Bool rebuilding;	/* another language: the contents made again, what is being edited kept */
 	int current;
@@ -3502,13 +3500,6 @@ static Bool titleSizeShown(void)
 	return True;
 }
 
-/* the width of a page: the menu editor's group takes the whole content area (its menus cascade to the
- * right), the others a column; the pages of a group as wide as its title and its tabs over them */
-static int pageWidth(int section)
-{
-	return groupOf(section) >= 0 && groupOf(section) == groupOf(S_MENUEDIT) ? wp.pwWide : wp.pw;
-}
-
 static void relayoutOptions(int section)
 {
 	WMFont *font = WMDefaultSystemFont(wp.scr);
@@ -3519,7 +3510,7 @@ static void relayoutOptions(int section)
 
 	for (f = 0; f < wp.nframes[section]; f++)
 		if (frameBoxes[section][f])
-			layoutOptionFrame(section, f, pageWidth(section), font);
+			layoutOptionFrame(section, f, wp.pw, font);
 	WMReleaseFont(font);
 }
 
@@ -14697,7 +14688,7 @@ static void medBuildButtons(const int *rowOf)
 
 static void relayoutMenuEditor(void)
 {
-	int pw = wp.pwWide, ph = wp.ph - tabsHeight(), lw, i, x, rows, rowOf[7];
+	int pw = wp.pw, ph = wp.ph - tabsHeight(), lw, i, x, rows, rowOf[7];
 	unsigned lx = 70, fw;
 	Bool narrow, changed = False;
 
@@ -18966,11 +18957,9 @@ static void relayout(void)
 		H = MIN_H;
 	sw = W >= 1000 ? 260 : W >= 780 ? 220 : 180;
 	cw = W - sw - 1;	/* after the sidebar and its line */
-	pw = cw - 40 > COLUMN_W ? COLUMN_W : cw - 40;
-	wp.pwWide = WMIN(cw - 40, WIDE_COLUMN_W);
-	/* the menu editor as wide as the window lets it be up to WIDE_COLUMN_W, centered beyond: its title,
-	 * its tabs and the buttons along it too, over every tab of its group (they stay where they are) */
-	hpw = wp.current >= 0 && groupOf(wp.current) == groupOf(S_MENUEDIT) ? wp.pwWide : pw;
+	/* every page as wide as the window lets it be, with the same margins, up to COLUMN_W */
+	pw = WMIN(cw - 40, COLUMN_W);
+	hpw = pw;
 	/* the sidebar's width, the title and the buttons as wide as the page */
 	WMSetWidgetPreferredSize(chrome.side, (unsigned)(sw - 1), 0);
 	WMSetWidgetPreferredSize(chrome.head, (unsigned)hpw, 0);
@@ -19103,7 +19092,7 @@ static void relayout(void)
 	 */
 	for (i = 0; i < S_COUNT; i++) {
 		int top = HEADER_H + (tabOf(i) >= 0 ? tabsHeight() : 0), vh = H - top - BAR_H;
-		int w = pageWidth(i), need = vh;
+		int w = pw, need = vh;
 
 		if (i != wp.current)
 			continue;
