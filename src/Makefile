@@ -29,7 +29,8 @@ OTHER_PREFIXES = /usr /usr/local
 WLR_CFLAGS = -DWLR_USE_UNSTABLE -I/usr/include/wlroots-0.20 -I/usr/include/pixman-1 \
 	-I/usr/include/libdrm
 WLR_LIBS = -lwlroots-0.20 -lpixman-1 -lwayland-server -lwayland-client -lxkbcommon -linput -ldrm -lxcb
-WINGS = ../libwings
+# the libwings tree, given by the top Makefile (or: make WINGS=/path/to/libwings)
+WINGS =
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
 # here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
 LIBDIR = $(PREFIX)/lib
@@ -43,7 +44,7 @@ OBJS = main.o newuser.o output.o view.o input.o frame.o script.o nested.o switch
 # the translations (po/<language>.po), a table made by libwings' po2c
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 
-all: waymaker
+all: FORCE waymaker
 
 waymaker: $(OBJS) $(WINGS)/libwings.so
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(WLR_LIBS) -lm
@@ -55,6 +56,7 @@ $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
 
 FORCE:
+	@test -n "$(WINGS)" || { echo "WINGS is not set: build from the top Makefile, or make WINGS=/path/to/libwings" >&2; exit 1; }
 
 catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 	$(WINGS)/tools/po2c WaymakerCatalogs $@ $(PO_FILES)
@@ -62,7 +64,7 @@ catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
-pot: $(WINGS)/tools/po2c
+pot: FORCE $(WINGS)/tools/po2c
 	$(WINGS)/tools/po2c -x po/waymaker.pot *.c
 
 WINGS_HEADERS = $(WINGS)/include/WINGs/WINGs.h $(WINGS)/include/WINGs/WBackend.h $(WINGS)/include/WINGs/WUtil.h \
@@ -90,14 +92,14 @@ tests/wlglobals: tests/wlglobals.c
 tests/imclient: tests/imclient.c
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ tests/imclient.c
 
-check: waymaker tests/test_frames tests/test_session tests/wlglobals tests/imclient
+check: FORCE waymaker tests/test_frames tests/test_session tests/wlglobals tests/imclient
 	./tests/test_frames
 	./tests/test_session
 
 .c.o:
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<
 
-install: waymaker
+install: FORCE waymaker
 	# first the library it loads
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(DATADIR)/wayland-sessions \

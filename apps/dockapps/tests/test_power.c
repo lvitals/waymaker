@@ -6,7 +6,7 @@
  */
 #include "../batterytext.h"
 #include <WINGs/WPowerSupply.h>
-#include "../../../libwings/tests/test.h"
+#include "test.h"
 
 #include <stdio.h>
 #include <stdlib.h>

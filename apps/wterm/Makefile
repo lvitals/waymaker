@@ -2,7 +2,7 @@
 #
 # Plain POSIX make; needs only a C99 compiler and libc.
 #
-#   make            build wterm (builds ../../libwings first)
+#   make            build wterm (builds $(WINGS) first)
 #   make check      run the tests (also: make test)
 #   make pot        po/wterm.pot from the texts marked _() and N_()
 #   make install PREFIX=/usr/local   (binary, .desktop file and icons)
@@ -20,14 +20,15 @@ LDFLAGS =
 LIBS = -lm
 PREFIX = /usr/local
 DATADIR = $(PREFIX)/share
-WINGS = ../../libwings
+# the libwings tree, given by the top Makefile (or: make WINGS=/path/to/libwings)
+WINGS =
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
 # here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
 LIBDIR = $(PREFIX)/lib
 WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
 WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
-CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
+CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I$(WINGS)/tests $(CPPFLAGS)
 
 OBJS = main.o prefs.o termview.o vt.o sixel.o wcwidth.o pty.o show.o catalog.o
 
@@ -36,7 +37,7 @@ PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 TESTS = tests/test_vt tests/test_termview
 TEST_OBJS = tests/test_vt.o tests/test_termview.o
 
-all: wterm
+all: FORCE wterm
 
 wterm: $(OBJS) $(WINGS)/libwings.so
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(LIBS)
@@ -53,7 +54,7 @@ catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
-pot: $(WINGS)/tools/po2c
+pot: FORCE $(WINGS)/tools/po2c
 	$(WINGS)/tools/po2c -x po/wterm.pot main.c prefs.c termview.c show.c
 
 $(OBJS): vt.h termview.h pty.h prefs.h show.h
@@ -70,14 +71,15 @@ tests/test_termview: tests/test_termview.o termview.o vt.o sixel.o wcwidth.o pty
 	$(CC) $(LDFLAGS) -o $@ tests/test_termview.o termview.o vt.o sixel.o wcwidth.o pty.o $(WINGS)/libwings.a $(LIBS)
 
 FORCE:
+	@test -n "$(WINGS)" || { echo "WINGS is not set: build from the top Makefile, or make WINGS=/path/to/libwings" >&2; exit 1; }
 
 test: check
 
-check: wterm $(TESTS)
+check: FORCE wterm $(TESTS)
 	@failed=0; for t in $(TESTS); do ./$$t || failed=1; done; \
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
-install: wterm
+install: FORCE wterm
 	# first the library it loads
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(DATADIR)/applications \

@@ -2,7 +2,7 @@
 #
 # Plain POSIX make; needs only a C99 compiler and libc.
 #
-#   make            build WPrefs (builds ../../libwings first)
+#   make            build WPrefs (builds $(WINGS) first)
 #   make check      render every section headless (also: make test)
 #   make pot        po/WPrefs.pot from the texts marked _() and N_()
 #   make install PREFIX=/usr/local   (binary, section icons, .desktop file)
@@ -20,7 +20,8 @@ LDFLAGS =
 LIBS = -lm
 PREFIX = /usr/local
 DATADIR = $(PREFIX)/share
-WINGS = ../../libwings
+# the libwings tree, given by the top Makefile (or: make WINGS=/path/to/libwings)
+WINGS =
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
 # here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
 LIBDIR = $(PREFIX)/lib
@@ -49,7 +50,7 @@ OBJS = main.o catalog.o
 # the translations (po/<language>.po), a table made by libwings' po2c
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 
-all: WPrefs
+all: FORCE WPrefs
 
 WPrefs: $(OBJS) $(WINGS)/libwings.so
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(LIBS)
@@ -61,6 +62,7 @@ $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
 
 FORCE:
+	@test -n "$(WINGS)" || { echo "WINGS is not set: build from the top Makefile, or make WINGS=/path/to/libwings" >&2; exit 1; }
 
 catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 	$(WINGS)/tools/po2c WPrefsCatalogs $@ $(PO_FILES)
@@ -68,7 +70,7 @@ catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
-pot: $(WINGS)/tools/po2c
+pot: FORCE $(WINGS)/tools/po2c
 	$(WINGS)/tools/po2c -x po/WPrefs.pot main.c
 
 main.o: dirs.stamp
@@ -86,7 +88,7 @@ test: check
 
 # every page drawn without a display, by its id (the command that opens it: WPrefs mouse...):
 # it opens, lays out and reads the defaults; a name that is no page is refused
-check: WPrefs
+check: FORCE WPrefs
 	@n=0; for s in `./WPrefs --list | awk '{print $$1}'`; do \
 		XDG_CONFIG_HOME=/nonexistent ./WPrefs -snapshot /tmp/wprefs-check-$$$$-$$s.png $$s || exit 1; \
 		rm -f /tmp/wprefs-check-$$$$-$$s.png; n=`expr $$n + 1`; \
@@ -103,7 +105,7 @@ check: WPrefs
 	 LANG=C LANGUAGE= ./WPrefs --find catarin | grep -q '^ *about ' && \
 	 ! ./WPrefs --find zzqqx >/dev/null && echo "WPrefs: the search finds the pages"
 
-install: WPrefs
+install: FORCE WPrefs
 	# first the library it loads
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(DATADIR)/WPrefs $(DESTDIR)$(DATADIR)/applications \

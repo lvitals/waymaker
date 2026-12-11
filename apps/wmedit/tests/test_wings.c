@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "../src/wings/wmedit.h"
-#include "../../../libwings/tests/testui.h"
+#include "testui.h"
 
 #include <stdio.h>
 #include <stdlib.h>

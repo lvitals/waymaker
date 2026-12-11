@@ -3,11 +3,8 @@
  *
  * Elements, attributes, character data, entities and CDATA; comments,
  * processing instructions and DOCTYPE are read past. Used by the SVG
- * renderer (svg.c), the Desktop Menu Specification (xdgmenu.c) and the
- * small files of known shape a document carries (a comic book's
- * ComicInfo.xml). Documents of the web (XHTML, an EPUB's package) go
- * through the conforming parser of the web engine instead. No WUtil
- * here: wraster uses it too.
+ * renderer (svg.c), the Desktop Menu Specification (xdgmenu.c) and other
+ * small files of known shape. No WUtil here: wraster uses it too.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */

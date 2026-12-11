@@ -103,7 +103,8 @@ CONSOLE_OBJS = src/console/colours.o src/console/dialogs.o src/console/explorer.
 
 # the window mode, on libwings: the programs link libwings.so (one copy in
 # memory for them all), here the one built in $(WINGS)
-WINGS = ../../libwings
+# the libwings tree, given by the top Makefile (or: make WINGS=/path/to/libwings)
+WINGS =
 WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
 WINGS_CPPFLAGS = $(CPPFLAGS_ALL) -I$(WINGS)/include
 WINGS_OBJS = src/wings/actions.o src/wings/app.o src/wings/complete.o \
@@ -117,7 +118,7 @@ WINGS_HEADERS = src/wings/wmedit.h src/wings/editview.h src/wings/previewview.h 
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 MAIN_OBJS = src/wings/main.o src/wings/catalog.o
 
-all: wmed wmedit icons
+all: FORCE wmed wmedit icons
 
 # the icons of the languages (the Explorer's), made from their table:
 # one SVG each in data/icons/langs; the other kinds are drawn in
@@ -151,7 +152,7 @@ src/wings/catalog.o: src/wings/catalog.c
 $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
-pot: $(WINGS)/tools/po2c
+pot: FORCE $(WINGS)/tools/po2c
 	$(WINGS)/tools/po2c -x po/wmedit.pot src/wings/*.c src/console/*.c src/text/commands.c
 
 $(WINGS)/libwings.so: FORCE
@@ -213,20 +214,20 @@ tests/test_wings: tests/test_wings.o $(TEXT_ALL) $(WINGS_OBJS) $(WINGS)/libwings
 	$(CC) $(LDFLAGS) -o $@ tests/test_wings.o $(TEXT_ALL) $(WINGS_OBJS) $(WINGS)/libwings.a $(LIBS)
 
 tests/test_wings.o: tests/test_wings.c $(WINGS_HEADERS)
-	$(CC) $(CFLAGS) $(WINGS_CPPFLAGS) -c -o $@ tests/test_wings.c
+	$(CC) $(CFLAGS) $(WINGS_CPPFLAGS) -I$(WINGS)/tests -c -o $@ tests/test_wings.c
 
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE) libwings.a
 
 test: check
 
-check: $(TESTS) icons
+check: FORCE $(TESTS) icons
 	@failed=0; for t in $(TESTS); do ./$$t || failed=1; done; \
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
 # installed: the programs (wmedit linked to the libwings of LIBDIR, its icons
 # looked for in DATADIR), the icons of the files, the .desktop file, its icon
-install: wmed wmedit icons
+install: FORCE wmed wmedit icons
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(BINDIR) $(DESTDIR)$(DATADIR)/applications \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps \
@@ -261,3 +262,4 @@ clean:
 
 .PHONY: all icons test check pot install uninstall clean FORCE
 FORCE:
+	@test -n "$(WINGS)" || { echo "WINGS is not set: build from the top Makefile, or make WINGS=/path/to/libwings" >&2; exit 1; }

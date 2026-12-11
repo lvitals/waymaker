@@ -1,12 +1,12 @@
 # wdm -- the login manager of Waymaker, on libwings
 #
 # Plain POSIX make; needs only a C99 compiler and libc (and libwings, built
-# from ../../libwings). PAM is opened at run time (dlopen): its header,
+# from $(WINGS)). PAM is opened at run time (dlopen): its header,
 # <security/pam_appl.h>, is all the build reads of it; nothing is linked.
 # OpenBSD has no PAM: BSD Authentication, in its libc. The BSDs' libutil
 # (setusercontext, login) is part of their base system.
 #
-#   make            wdm, wdm-greeter, wdm-config (builds ../../libwings first)
+#   make            wdm, wdm-greeter, wdm-config (builds $(WINGS) first)
 #   make check      run the tests (also: make test)
 #   make nested     wdm --nested: the login screen in a window of this desktop,
 #                   then wterm as you (make run at the top runs Waymaker)
@@ -40,7 +40,8 @@ SBINDIR = $(PREFIX)/sbin
 # PAM reads /etc/pam.d on every system (Linux-PAM, OpenPAM), whatever PREFIX and SYSCONFDIR
 # are: $(PREFIX)/etc/pam.d is read by no Linux PAM nor NetBSD's (wdm could log no one in)
 PAMDIR = /etc/pam.d
-WINGS = ../../libwings
+# the libwings tree, given by the top Makefile (or: make WINGS=/path/to/libwings)
+WINGS =
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
 # here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
 LIBDIR = $(PREFIX)/lib
@@ -64,7 +65,7 @@ PO_FILES = po/pt_BR.po
 TESTS = tests/test_wdm tests/test_greeter
 PAM_FILES = wdm-password wdm-fingerprint wdm-smartcard wdm-autologin wdm-greeter
 
-all: wdm wdm-greeter wdm-config
+all: FORCE wdm wdm-greeter wdm-config
 
 # the BSDs' setusercontext, login and logout are in their libutil
 wdm: $(DAEMON_OBJS) $(WINGS)/libwings.so
@@ -83,7 +84,7 @@ catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
-pot: $(WINGS)/tools/po2c
+pot: FORCE $(WINGS)/tools/po2c
 	$(WINGS)/tools/po2c -x po/wdm.pot $(SOURCES)
 
 $(WINGS)/libwings.a: FORCE
@@ -93,6 +94,7 @@ $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
 
 FORCE:
+	@test -n "$(WINGS)" || { echo "WINGS is not set: build from the top Makefile, or make WINGS=/path/to/libwings" >&2; exit 1; }
 
 .c.o:
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<
@@ -118,7 +120,7 @@ tests/test_greeter: tests/test_greeter.o wdm-greeter $(WINGS)/libwings.a
 
 test: check
 
-check: $(TESTS) wdm wdm-config
+check: FORCE $(TESTS) wdm wdm-config
 	@failed=0; for t in $(TESTS); do ./$$t || failed=1; done; \
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
@@ -128,7 +130,7 @@ nested: all
 
 # --- install -------------------------------------------------------------
 
-install: all install-programs install-service
+install: FORCE all install-programs install-service
 
 install-programs: all
 	# first the library they load

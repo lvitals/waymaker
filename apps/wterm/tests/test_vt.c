@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "../vt.h"
-#include "../../../libwings/tests/test.h"
+#include "test.h"
 
 #include <stdlib.h>
 #include <unistd.h>

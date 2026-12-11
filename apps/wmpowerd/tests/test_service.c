@@ -13,7 +13,7 @@
  */
 #include <WINGs/WINGs.h>
 #include <WINGs/WCmdRun.h>
-#include "../../../libwings/tests/test.h"
+#include "test.h"
 
 #include <errno.h>
 #include <limits.h>

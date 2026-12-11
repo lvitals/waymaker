@@ -2,10 +2,10 @@
 # (power-profiles-daemon's interface), on libwings
 #
 # Plain POSIX make; needs only a C99 compiler and libc (and libwings, built
-# from ../../libwings). Nothing is linked: the bus is libwings' own D-Bus,
+# from $(WINGS)). Nothing is linked: the bus is libwings' own D-Bus,
 # /sys is read as files, the BSDs' sysctl(8) run as a program.
 #
-#   make            wmpowerd (builds ../../libwings first)
+#   make            wmpowerd (builds $(WINGS) first)
 #   make check      the drivers on a /sys and a sysctl of the tests, the service on a bus
 #                   of its own where there is a dbus-daemon (also: make test)
 #   make install PREFIX=/usr/local
@@ -45,9 +45,10 @@ BUSPOLICYDIR =
 OTHER_PREFIXES = /usr /usr/local
 STATEDIR = /var/lib/wmpowerd
 VERSION = 0.1
-WINGS = ../../libwings
+# the libwings tree, given by the top Makefile (or: make WINGS=/path/to/libwings)
+WINGS =
 
-CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -DWMPOWERD_VERSION='"$(VERSION)"' \
+CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I$(WINGS)/tests -DWMPOWERD_VERSION='"$(VERSION)"' \
 	-DWMPOWERD_STATE_DIR='"$(STATEDIR)"' $(CPPFLAGS)
 
 OBJS = main.o drivers.o choice.o
@@ -65,7 +66,7 @@ BUS_POLICY_DIR = d="$(BUSPOLICYDIR)"; \
 		[ -n "$$d" ] || d=$$c/dbus-1/system.d; break; done; fi; \
 	[ -n "$$d" ] || d=$(SYSCONFDIR)/dbus-1/system.d
 
-all: wmpowerd
+all: FORCE wmpowerd
 
 wmpowerd: $(OBJS) $(WINGS)/libwings.a
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS)/libwings.a $(LIBS)
@@ -84,6 +85,7 @@ $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE) libwings.a
 
 FORCE:
+	@test -n "$(WINGS)" || { echo "WINGS is not set: build from the top Makefile, or make WINGS=/path/to/libwings" >&2; exit 1; }
 
 .c.o:
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<
@@ -105,14 +107,14 @@ tests/fakesysctl: tests/fakesysctl.c
 
 test: check
 
-check: wmpowerd $(TESTS) $(TEST_TOOLS)
+check: FORCE wmpowerd $(TESTS) $(TEST_TOOLS)
 	./wmpowerd --help >/dev/null
 	failed=0; for t in $(TESTS); do ./$$t || failed=1; done; \
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
 # --- install ---------------------------------------------------------------
 
-install: wmpowerd
+install: FORCE wmpowerd
 	@for dir in $(DESTDIR)$(DATADIR)/dbus-1/system-services /usr/share/dbus-1/system-services \
 		    /usr/local/share/dbus-1/system-services; do \
 		for s in $(SERVICES); do \

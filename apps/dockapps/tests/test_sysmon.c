@@ -7,7 +7,7 @@
 #include "../monface.h"
 #include "../sysmon.h"
 #include "../clockface.h"
-#include "../../../libwings/tests/test.h"
+#include "test.h"
 
 #include <ftw.h>
 #include <signal.h>

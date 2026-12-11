@@ -1,4 +1,0 @@
-libquill.a
-libquill.so*
-*.o
-tests/test_quill

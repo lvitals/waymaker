@@ -3,7 +3,7 @@
 # Plain POSIX make; needs only a C99 compiler and libc, plus wlroots 0.20,
 # wayland-server and xkbcommon for the compositor (src/).
 #
-#   make            build the engines (libsextant: the web; libquill: the documents), libwings, the examples (wmbrowser, docview, the widgets'), wterm, WPrefs (apps/WPrefs/), the dockapps (apps/dockapps/),
+#   make            build libwings, the examples of the widgets, wterm, WPrefs (apps/WPrefs/), the dockapps (apps/dockapps/),
 #                   the file chooser of the programs (apps/portal/), the screenshots
 #                   (apps/wmshot/), the clipboard from the command line (apps/wmclip/),
 #                   the screen shared by the programs (apps/wmcast/), the login
@@ -41,83 +41,77 @@ SYSCONFDIR = /etc
 GDB = gdb
 # arguments of waymaker for make run, e.g. make run WAYMAKER_ARGS="--size 1600x900 --outputs 2"
 WAYMAKER_ARGS =
+# every part is given the tree's folders as full paths (WINGS: libwings; TOP: the tree):
+# no part knows where the others are
+IN = top=`pwd` &&
+PASS = WINGS="$$top/libwings" TOP="$$top"
 
 all:
-	cd libsextant && $(MAKE) all
-	cd libquill && $(MAKE) all
 	cd libwings && $(MAKE) all examples
-	cd libsextant && $(MAKE) examples
-	cd libquill && $(MAKE) examples
-	cd apps/wterm && $(MAKE)
-	cd apps/WPrefs && $(MAKE)
-	cd apps/dockapps && $(MAKE)
-	cd apps/portal && $(MAKE)
-	cd apps/wmshot && $(MAKE)
-	cd apps/wmclip && $(MAKE)
-	cd apps/wmcast && $(MAKE)
-	cd apps/wdm && $(MAKE)
-	cd apps/wmpolkit && $(MAKE)
-	cd apps/wmsecrets && $(MAKE)
-	cd apps/wmfiles && $(MAKE)
-	cd apps/wmedit && $(MAKE)
-	cd apps/wmpowerd && $(MAKE)
-	cd src && $(MAKE)
+	$(IN) cd apps/wterm && $(MAKE) $(PASS)
+	$(IN) cd apps/WPrefs && $(MAKE) $(PASS)
+	$(IN) cd apps/dockapps && $(MAKE) $(PASS)
+	$(IN) cd apps/portal && $(MAKE) $(PASS)
+	$(IN) cd apps/wmshot && $(MAKE) $(PASS)
+	$(IN) cd apps/wmclip && $(MAKE) $(PASS)
+	$(IN) cd apps/wmcast && $(MAKE) $(PASS)
+	$(IN) cd apps/wdm && $(MAKE) $(PASS)
+	$(IN) cd apps/wmpolkit && $(MAKE) $(PASS)
+	$(IN) cd apps/wmsecrets && $(MAKE) $(PASS)
+	$(IN) cd apps/wmfiles && $(MAKE) $(PASS)
+	$(IN) cd apps/wmedit && $(MAKE) $(PASS)
+	$(IN) cd apps/wmpowerd && $(MAKE) $(PASS)
+	$(IN) cd src && $(MAKE) $(PASS)
 
 test: check
 
 check:
-	cd libsextant && $(MAKE) check
-	cd libquill && $(MAKE) check
 	cd libwings && $(MAKE) check
-	cd libsextant && $(MAKE) check-examples
-	cd libquill && $(MAKE) check-examples
-	cd apps/wterm && $(MAKE) check
-	cd apps/WPrefs && $(MAKE) check
-	cd apps/dockapps && $(MAKE) check
-	cd apps/portal && $(MAKE) check
-	cd apps/wmshot && $(MAKE) check
-	cd apps/wmclip && $(MAKE) check
-	cd apps/wmcast && $(MAKE) check
-	cd apps/wdm && $(MAKE) check
-	cd apps/wmpolkit && $(MAKE) check
-	cd apps/wmsecrets && $(MAKE) check
-	cd apps/wmfiles && $(MAKE) check
-	cd apps/wmedit && $(MAKE) check
-	cd apps/wmpowerd && $(MAKE) check
-	cd src && $(MAKE) check
-	cd themes && $(MAKE) check
+	$(IN) cd apps/wterm && $(MAKE) $(PASS) check
+	$(IN) cd apps/WPrefs && $(MAKE) $(PASS) check
+	$(IN) cd apps/dockapps && $(MAKE) $(PASS) check
+	$(IN) cd apps/portal && $(MAKE) $(PASS) check
+	$(IN) cd apps/wmshot && $(MAKE) $(PASS) check
+	$(IN) cd apps/wmclip && $(MAKE) $(PASS) check
+	$(IN) cd apps/wmcast && $(MAKE) $(PASS) check
+	$(IN) cd apps/wdm && $(MAKE) $(PASS) check
+	$(IN) cd apps/wmpolkit && $(MAKE) $(PASS) check
+	$(IN) cd apps/wmsecrets && $(MAKE) $(PASS) check
+	$(IN) cd apps/wmfiles && $(MAKE) $(PASS) check
+	$(IN) cd apps/wmedit && $(MAKE) $(PASS) check
+	$(IN) cd apps/wmpowerd && $(MAKE) $(PASS) check
+	$(IN) cd src && $(MAKE) $(PASS) check
+	$(IN) cd themes && $(MAKE) $(PASS) check
 
 run: all
-	cd src && PATH="$$PWD/../apps/wterm:$$PWD/../apps/wmfiles:$$PWD/../apps/wmedit:$$PWD/../apps/WPrefs:$$PWD/../apps/dockapps:$$PWD/../apps/wmshot:$$PWD/../apps/wmclip:$$PWD/../apps/wmpolkit:$$PWD/../apps/wmsecrets:$$PWD/../libwings/examples:$$PATH" \
-		XDG_DATA_DIRS="$$PWD/../themes/share:$$PWD/data:$$PWD/../apps/portal/run:$$PWD/../apps/wmfiles/run:$$PWD/../apps/WPrefs/data:$$PWD/../apps/dockapps/data:$${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
-		WDM_GREETER="$$PWD/../apps/wdm/wdm-greeter" ../apps/wdm/wdm --nested -- ./waymaker $(WAYMAKER_ARGS) -s wterm
+	$(IN) cd src && PATH="$$top/apps/wterm:$$top/apps/wmfiles:$$top/apps/wmedit:$$top/apps/WPrefs:$$top/apps/dockapps:$$top/apps/wmshot:$$top/apps/wmclip:$$top/apps/wmpolkit:$$top/apps/wmsecrets:$$top/libwings/examples:$$PATH" \
+		XDG_DATA_DIRS="$$top/themes/share:$$top/src/data:$$top/apps/portal/run:$$top/apps/wmfiles/run:$$top/apps/WPrefs/data:$$top/apps/dockapps/data:$${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
+		WDM_GREETER="$$top/apps/wdm/wdm-greeter" $$top/apps/wdm/wdm --nested -- ./waymaker $(WAYMAKER_ARGS) -s wterm
 
 debug: all
-	cd src && PATH="$$PWD/../apps/wterm:$$PWD/../apps/wmfiles:$$PWD/../apps/wmedit:$$PWD/../apps/WPrefs:$$PWD/../apps/dockapps:$$PWD/../apps/wmshot:$$PWD/../apps/wmclip:$$PWD/../apps/wmpolkit:$$PWD/../apps/wmsecrets:$$PWD/../libwings/examples:$$PATH" WAYMAKER_DEBUG=1 \
-		XDG_DATA_DIRS="$$PWD/../themes/share:$$PWD/data:$$PWD/../apps/portal/run:$$PWD/../apps/wmfiles/run:$$PWD/../apps/WPrefs/data:$$PWD/../apps/dockapps/data:$${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
+	$(IN) cd src && PATH="$$top/apps/wterm:$$top/apps/wmfiles:$$top/apps/wmedit:$$top/apps/WPrefs:$$top/apps/dockapps:$$top/apps/wmshot:$$top/apps/wmclip:$$top/apps/wmpolkit:$$top/apps/wmsecrets:$$top/libwings/examples:$$PATH" WAYMAKER_DEBUG=1 \
+		XDG_DATA_DIRS="$$top/themes/share:$$top/src/data:$$top/apps/portal/run:$$top/apps/wmfiles/run:$$top/apps/WPrefs/data:$$top/apps/dockapps/data:$${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 		$(GDB) -ex run --args ./waymaker --debug $(WAYMAKER_ARGS) -s wterm
 
 install:
-	cd libsextant && $(MAKE) install PREFIX=$(PREFIX)
-	cd libquill && $(MAKE) install PREFIX=$(PREFIX)
 	cd libwings && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wterm && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/WPrefs && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/dockapps && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/portal && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wmshot && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wmclip && $(MAKE) install PREFIX=$(PREFIX)
-	cd apps/wmcast && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wdm && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wmpolkit && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wmsecrets && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wmfiles && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wmedit && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd src && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd themes && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wterm && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/WPrefs && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/dockapps && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/portal && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmshot && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmclip && $(MAKE) $(PASS) install PREFIX=$(PREFIX)
+	$(IN) cd apps/wmcast && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wdm && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmpolkit && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmsecrets && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmfiles && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmedit && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd src && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd themes && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	@if [ -z "$(DESTDIR)" ]; then $(MAKE) -s outdated PREFIX=$(PREFIX); fi
 	# the last: where another power profiles service is in the way, it says so and all the rest is installed
-	cd apps/wmpowerd && $(MAKE) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmpowerd && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 
 # the programs of Waymaker being run that were replaced since they began (Linux: /proc tells), how each is renewed
 outdated:
@@ -142,41 +136,38 @@ outdated:
 
 uninstall:
 	cd libwings && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd libquill && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd libsextant && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd apps/wterm && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/WPrefs && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/dockapps && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/portal && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wmshot && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wmclip && $(MAKE) uninstall PREFIX=$(PREFIX)
-	cd apps/wmcast && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wdm && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wmpolkit && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wmsecrets && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wmfiles && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wmedit && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd apps/wmpowerd && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd src && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
-	cd themes && $(MAKE) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wterm && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/WPrefs && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/dockapps && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/portal && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmshot && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmclip && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX)
+	$(IN) cd apps/wmcast && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wdm && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmpolkit && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmsecrets && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmfiles && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmedit && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmpowerd && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd src && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd themes && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 
 clean:
 	cd libwings && $(MAKE) clean
-	cd libsextant && $(MAKE) clean
-	cd apps/wterm && $(MAKE) clean
-	cd apps/WPrefs && $(MAKE) clean
-	cd apps/dockapps && $(MAKE) clean
-	cd apps/portal && $(MAKE) clean
-	cd apps/wmshot && $(MAKE) clean
-	cd apps/wmclip && $(MAKE) clean
-	cd apps/wmcast && $(MAKE) clean
-	cd apps/wdm && $(MAKE) clean
-	cd apps/wmpolkit && $(MAKE) clean
-	cd apps/wmsecrets && $(MAKE) clean
-	cd apps/wmfiles && $(MAKE) clean
-	cd apps/wmedit && $(MAKE) clean
-	cd apps/wmpowerd && $(MAKE) clean
-	cd src && $(MAKE) clean
-	cd themes && $(MAKE) clean
+	$(IN) cd apps/wterm && $(MAKE) $(PASS) clean
+	$(IN) cd apps/WPrefs && $(MAKE) $(PASS) clean
+	$(IN) cd apps/dockapps && $(MAKE) $(PASS) clean
+	$(IN) cd apps/portal && $(MAKE) $(PASS) clean
+	$(IN) cd apps/wmshot && $(MAKE) $(PASS) clean
+	$(IN) cd apps/wmclip && $(MAKE) $(PASS) clean
+	$(IN) cd apps/wmcast && $(MAKE) $(PASS) clean
+	$(IN) cd apps/wdm && $(MAKE) $(PASS) clean
+	$(IN) cd apps/wmpolkit && $(MAKE) $(PASS) clean
+	$(IN) cd apps/wmsecrets && $(MAKE) $(PASS) clean
+	$(IN) cd apps/wmfiles && $(MAKE) $(PASS) clean
+	$(IN) cd apps/wmedit && $(MAKE) $(PASS) clean
+	$(IN) cd apps/wmpowerd && $(MAKE) $(PASS) clean
+	$(IN) cd src && $(MAKE) $(PASS) clean
+	$(IN) cd themes && $(MAKE) $(PASS) clean
 
 .PHONY: all test check run debug install outdated uninstall clean

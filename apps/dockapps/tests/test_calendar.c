@@ -7,7 +7,7 @@
 #include "../clockface.h"
 #include "../matrixrain.h"
 #include "../segment.h"
-#include "../../../libwings/tests/test.h"
+#include "test.h"
 
 #include <string.h>
 

@@ -11,7 +11,7 @@ ISO C99, POSIX threads, plain `make`; no dependencies beyond libwings (the
 window only) and libc.
 
 ```
-make            # wmed, wmedit (builds ../../libwings first) and the icons
+make            # wmed, wmedit (builds libwings first (the top Makefile gives its tree)) and the icons
 make wmed       # the console alone: no libwings
 make check      # the tests: the text (core, text layer) and the window (headless)
 make pot        # po/wmedit.pot from the texts marked _() and N_()

@@ -26,7 +26,6 @@
 #include <WINGs/WINGs.h>
 #include <WINGs/WDesktop.h>
 
-#include "documents.h"
 
 #include <limits.h>
 #include <poll.h>
@@ -430,7 +429,6 @@ int main(int argc, char **argv)
 	if (WMRunServerAskpass(argc, argv))
 		return 0;
 	WMInitializeApplication("wmfiles", &argc, argv);
-	ReadDocumentThumbnails();	/* the covers of the documents Quill reads, drawn here */
 	WMAddCatalogs(WMFilesCatalogs);
 	/* after them: in the language of the session */
 	for (i = 1; i < argc; i++)

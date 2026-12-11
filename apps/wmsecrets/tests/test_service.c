@@ -13,8 +13,8 @@
  */
 #define _XOPEN_SOURCE 700
 #include <WINGs/WINGs.h>
-#include "../../../libwings/src/WINGsP.h"
-#include "../../../libwings/tests/test.h"
+#include "WINGsP.h"
+#include "test.h"
 #include "../wmsecrets.h"
 
 #include <sodium.h>

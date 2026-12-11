@@ -95,5 +95,3 @@ apps/wmedit/src/wings/catalog.c
 dirs.stamp
 dirs.stamp.new
 
-# the progress of the document engine: a working list, not versioned
-ROADMAP-documentos.md

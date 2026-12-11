@@ -276,21 +276,20 @@ static void languageChanged(void *observer, WMNotification *n)
 WMAddNotificationObserver(languageChanged, app, WMLanguageDidChangeNotification, NULL);
 ```
 
-## Interfaces para os motores
+## Interfaces para outras bibliotecas
 
-Os motores construídos sobre a libwings (Sextant, o motor web, e Quill,
-o de documentos) chegam a ela só por cabeçalhos públicos: nada da
-libwings é copiado para eles e nenhum cabeçalho privado dela é incluído.
-Eles são instalados com os outros (`ENGINE_HEADERS` no Makefile);
-qualquer programa pode usá-los também.
+As bibliotecas construídas sobre a libwings chegam a ela só por
+cabeçalhos públicos: nada da libwings é copiado para elas e nenhum
+cabeçalho privado dela é incluído. Eles são instalados com os outros
+(`FORMAT_HEADERS` no Makefile); qualquer programa pode usá-los também.
 
 | Cabeçalho | Dá |
 |---|---|
 | `WCompress.h` | CRC-32, Adler-32, deflate e inflate, streams zlib, decodificação Brotli (`WMBrotliDecode`) |
 | `WPath.h` | matrizes, caminhos, achatamento, traços, a cobertura do rasterizador, máscaras de recorte, gradientes |
 | `WFontFile.h` | arquivos de fonte (TrueType, OpenType, CFF, Type 1) do disco ou da memória, glifos por código, nome ou CID, contornos e métricas |
-| `WSystemFonts.h` | as fontes instaladas (`W_FindSystemFont`, `W_FallbackFont`, `W_SystemFamilyForGeneric`): dependem da máquina, por isso o núcleo do motor web pede à sua plataforma (`SXPlatform.h`, `webportwings.c`) e o `make check-layers` garante isso |
-| `WBidi.h` | o Algoritmo Bidirecional do Unicode: classes, a direção de um parágrafo, a ordem visual de uma linha; o motor web recebe as classes da sua plataforma (`bidiClass` em `SXPlatform.h`), não daqui |
+| `WSystemFonts.h` | as fontes instaladas (`W_FindSystemFont`, `W_FallbackFont`, `W_SystemFamilyForGeneric`) |
+| `WBidi.h` | o Algoritmo Bidirecional do Unicode: classes, a direção de um parágrafo, a ordem visual de uma linha |
 | `WXML.h` | o leitor e gravador pequeno de XML (SVG, menus, arquivos pequenos de forma conhecida) |
 | `WCrypto.h` | hashes e cifras; hoje o MD5 |
 

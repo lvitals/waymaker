@@ -8,7 +8,7 @@
 #include <WINGs/WAudio.h>
 #include "../audioface.h"
 #include "../clockface.h"
-#include "../../../libwings/tests/test.h"
+#include "test.h"
 
 static const char info[] = "{\"server_name\":\"PulseAudio (on PipeWire 1.6.11)\","
 	"\"default_sink_name\":\"usb.out\",\"default_source_name\":\"usb.in\"}";

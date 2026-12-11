@@ -5,7 +5,7 @@
  */
 #include <WINGs/WBtConf.h>
 #include <WINGs/WCmdRun.h>
-#include "../../../libwings/tests/test.h"
+#include "test.h"
 
 #include <string.h>
 

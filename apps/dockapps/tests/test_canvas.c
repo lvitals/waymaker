@@ -9,7 +9,7 @@
 #include "../clockface.h"
 #include "../eyes.h"
 #include "../segment.h"
-#include "../../../libwings/tests/test.h"
+#include "test.h"
 
 #include <math.h>
 #include <stdio.h>

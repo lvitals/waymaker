@@ -7,7 +7,7 @@
 #   share/themes, share/color-schemes   the colors of Waymaker for GTK and Qt programs
 #
 # Nothing to build: share/ is what is installed, as it is, and what make run
-# (../Makefile) puts first in XDG_DATA_DIRS.
+# (the top Makefile) puts first in XDG_DATA_DIRS.
 #
 #   make check      every icon listed by its theme drawn by libwings
 #   make install PREFIX=/usr/local
@@ -23,11 +23,12 @@ CC = cc
 CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
 PREFIX = /usr/local
 DATADIR = $(PREFIX)/share
-WINGS = ../libwings
+# the libwings tree, given by the top Makefile (or: make WINGS=/path/to/libwings)
+WINGS =
 ICONS = $(DESTDIR)$(DATADIR)/icons
 OWN = $(DESTDIR)$(DATADIR)/waymaker
 
-all:
+all: FORCE
 
 tests/test_icons: tests/test_icons.c $(WINGS)/libwings.a
 	$(CC) $(CFLAGS) -D_XOPEN_SOURCE=700 -I$(WINGS)/include -o $@ tests/test_icons.c $(WINGS)/libwings.a -lm
@@ -36,13 +37,14 @@ $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
 
 FORCE:
+	@test -n "$(WINGS)" || { echo "WINGS is not set: build from the top Makefile, or make WINGS=/path/to/libwings" >&2; exit 1; }
 
 test: check
 
-check: tests/test_icons
+check: FORCE tests/test_icons
 	./tests/test_icons share
 
-install:
+install: FORCE
 	mkdir -p $(ICONS) $(OWN) $(DESTDIR)$(DATADIR)/themes $(DESTDIR)$(DATADIR)/color-schemes
 	# replaced whole: an icon taken out of the collection goes
 	rm -rf $(ICONS)/Waymaker $(ICONS)/Waymaker-Dark $(OWN)/Themes $(OWN)/Styles $(OWN)/DesktopThemes

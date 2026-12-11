@@ -1,9 +1,9 @@
 # dockapps -- the dockapps of Waymaker
 #
 # Plain POSIX make; needs only a C99 compiler and libc (and libwings, built
-# from ../../libwings). No cairo, no libwayland, no cmake.
+# from $(WINGS)). No cairo, no libwayland, no cmake.
 #
-#   make            build the dockapps (builds ../../libwings first)
+#   make            build the dockapps (builds $(WINGS) first)
 #   make check      run the tests (also: make test)
 #   make pot        po/apps.pot from the texts marked _() and N_()
 #   make install PREFIX=/usr/local
@@ -20,14 +20,15 @@ CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
 LDFLAGS =
 LIBS = -lm
 PREFIX = /usr/local
-WINGS = ../../libwings
+# the libwings tree, given by the top Makefile (or: make WINGS=/path/to/libwings)
+WINGS =
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
 # here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
 LIBDIR = $(PREFIX)/lib
 WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
 WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
-CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
+CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I$(WINGS)/tests $(CPPFLAGS)
 
 APPS = wayclock wayeyes waycpugraph waymemgraph waynetwork waybattery waycalendar waymatrix wayaudio waybluetooth
 
@@ -41,7 +42,7 @@ HEADERS = segment.h clockface.h eyes.h \
 
 TESTS = tests/test_canvas tests/test_sysmon tests/test_power tests/test_calendar tests/test_audio tests/test_netconf tests/test_btconf
 
-all: $(APPS) waynetgraph
+all: FORCE $(APPS) waynetgraph
 
 # waynetwork was waynetgraph: a Waymaker run from the sources (its apps/ first in
 # PATH) finds the new one for a Dock that keeps the old command, not an old install
@@ -97,6 +98,7 @@ $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
 
 FORCE:
+	@test -n "$(WINGS)" || { echo "WINGS is not set: build from the top Makefile, or make WINGS=/path/to/libwings" >&2; exit 1; }
 
 catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 	$(WINGS)/tools/po2c AppsCatalogs $@ $(PO_FILES)
@@ -104,7 +106,7 @@ catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
-pot: $(WINGS)/tools/po2c
+pot: FORCE $(WINGS)/tools/po2c
 	$(WINGS)/tools/po2c -x po/apps.pot *.c
 
 .c.o:
@@ -145,11 +147,11 @@ tests/test_power: tests/test_power.o batterytext.o $(WINGS)/libwings.a
 
 test: check
 
-check: $(TESTS)
+check: FORCE $(TESTS)
 	@failed=0; for t in $(TESTS); do ./$$t || failed=1; done; \
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
-install: $(APPS)
+install: FORCE $(APPS)
 	# first the library it loads
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps

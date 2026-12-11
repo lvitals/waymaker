@@ -5,7 +5,7 @@
  */
 #define _XOPEN_SOURCE 700
 #include "../wmsecrets.h"
-#include "../../../libwings/tests/test.h"
+#include "test.h"
 
 #include <sodium.h>
 

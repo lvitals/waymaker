@@ -5,7 +5,7 @@ terminal on libwings, running as a native Wayland client. ISO C99, POSIX,
 plain `make`, no dependencies beyond libwings and libc.
 
 ```
-make            # builds ../../libwings first, then wterm
+make            # builds libwings first (the top Makefile gives its tree), then wterm
 make test       # 43 tests: the emulator and the widget (headless backend)
 make install PREFIX=/usr/local   # wterm, wterm.desktop and the icons
 make uninstall PREFIX=/usr/local

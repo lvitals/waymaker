@@ -2,16 +2,16 @@
 # after xdg-desktop-portal-wlr, in libwings
 #
 # Plain POSIX make; needs only a C99 compiler and libc (and libwings, built
-# from ../../libwings). No libpipewire, no sd-bus, no libwayland.
+# from $(WINGS)). No libpipewire, no sd-bus, no libwayland.
 #
-#   make            build it (builds ../../libwings first)
+#   make            build it (builds $(WINGS) first)
 #   make check      the program answers (also: make test)
 #   make install PREFIX=/usr/local
 #   make uninstall PREFIX=/usr/local
 #
 # Installed: the program in $(PREFIX)/libexec, the D-Bus service that starts it
 # ($(PREFIX)/share/dbus-1/services) and its portal file for xdg-desktop-portal
-# ($(PREFIX)/share/xdg-desktop-portal/portals; waymaker-portals.conf, from ../../src,
+# ($(PREFIX)/share/xdg-desktop-portal/portals; waymaker-portals.conf, from the compositor (src),
 # makes it the screen cast of Waymaker sessions).
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -27,7 +27,8 @@ LIBS = -lm
 PREFIX = /usr/local
 LIBEXECDIR = $(PREFIX)/libexec
 DATADIR = $(PREFIX)/share
-WINGS = ../../libwings
+# the libwings tree, given by the top Makefile (or: make WINGS=/path/to/libwings)
+WINGS =
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
 # here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
 LIBDIR = $(PREFIX)/lib
@@ -40,7 +41,7 @@ PROGRAM = xdg-desktop-portal-wmcast
 SERVICE = org.freedesktop.impl.portal.desktop.wmcast.service
 OBJS = main.o pipewire.o
 
-all: $(PROGRAM)
+all: FORCE $(PROGRAM)
 
 $(PROGRAM): $(OBJS) $(WINGS)/libwings.so
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(LIBS)
@@ -52,6 +53,7 @@ $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
 
 FORCE:
+	@test -n "$(WINGS)" || { echo "WINGS is not set: build from the top Makefile, or make WINGS=/path/to/libwings" >&2; exit 1; }
 
 .c.o:
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<
@@ -60,10 +62,10 @@ $(OBJS): pipewire.h
 
 test: check
 
-check: $(PROGRAM)
+check: FORCE $(PROGRAM)
 	./$(PROGRAM) --help >/dev/null && echo "all tests passed"
 
-install: $(PROGRAM)
+install: FORCE $(PROGRAM)
 	# first the library it loads
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(LIBEXECDIR) $(DESTDIR)$(DATADIR)/dbus-1/services \

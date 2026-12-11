@@ -33,7 +33,7 @@ make check
 sudo make install PREFIX=/usr
 ```
 
-Needs a C99 compiler, libc, libwings (`../../libwings`) and **libsodium**
+Needs a C99 compiler, libc, libwings (Waymaker's, given by the top Makefile) and **libsodium**
 (Arch: `libsodium`). D-Bus is spoken by libwings itself: nothing of
 libdbus. Waymaker starts it with the session (found in `PATH`); other
 sessions: `/etc/xdg/autostart/wmsecrets.desktop`, or the systemd user unit

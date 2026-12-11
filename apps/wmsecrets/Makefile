@@ -1,10 +1,10 @@
 # wmsecrets -- the keyring of Waymaker's session (the freedesktop Secret Service), on libwings
 #
 # Plain POSIX make; needs a C99 compiler, libc, libwings (built from
-# ../../libwings) and libsodium (the key from the password and the cipher:
+# $(WINGS)) and libsodium (the key from the password and the cipher:
 # Arch's libsodium). D-Bus is spoken by libwings itself: nothing of libdbus.
 #
-#   make            wmsecrets (builds ../../libwings first)
+#   make            wmsecrets (builds $(WINGS) first)
 #   make check      the keyring file, and the service on a dbus-daemon of its own
 #   make pot        po/wmsecrets.pot from the texts marked _() and N_()
 #   make install PREFIX=/usr/local
@@ -25,21 +25,22 @@ PREFIX = /usr/local
 SYSCONFDIR = /etc
 # the other installations that share the files of SYSCONFDIR (uninstall keeps them for those)
 OTHER_PREFIXES = /usr /usr/local
-WINGS = ../../libwings
+# the libwings tree, given by the top Makefile (or: make WINGS=/path/to/libwings)
+WINGS =
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
 # here the one built in $(WINGS), and installed the one in LIBDIR (install links them so)
 LIBDIR = $(PREFIX)/lib
 WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
 WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
-CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include $(CPPFLAGS)
+CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I$(WINGS)/src -I$(WINGS)/tests $(CPPFLAGS)
 
 OBJS = main.o store.o service.o prompt.o control.o dh.o catalog.o
 HEADERS = wmsecrets.h
 PO_FILES = po/pt_BR.po
 TESTS = tests/test_store tests/test_service
 
-all: wmsecrets
+all: FORCE wmsecrets
 
 wmsecrets: $(OBJS) $(WINGS)/libwings.so
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(LIBS)
@@ -52,7 +53,7 @@ catalog.c: $(WINGS)/tools/po2c $(PO_FILES)
 $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
-pot: $(WINGS)/tools/po2c
+pot: FORCE $(WINGS)/tools/po2c
 	$(WINGS)/tools/po2c -x po/wmsecrets.pot main.c prompt.c service.c
 
 $(WINGS)/libwings.a: FORCE
@@ -62,6 +63,7 @@ $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so
 
 FORCE:
+	@test -n "$(WINGS)" || { echo "WINGS is not set: build from the top Makefile, or make WINGS=/path/to/libwings" >&2; exit 1; }
 
 .c.o:
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -I. -c -o $@ $<
@@ -80,11 +82,11 @@ tests/test_service: tests/test_service.o dh.o $(WINGS)/libwings.a
 
 test: check
 
-check: wmsecrets $(TESTS)
+check: FORCE wmsecrets $(TESTS)
 	@failed=0; for t in $(TESTS); do ./$$t || failed=1; done; \
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
-install: wmsecrets
+install: FORCE wmsecrets
 	# first the library it loads
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(SYSCONFDIR)/xdg/autostart $(DESTDIR)$(PREFIX)/lib/systemd/user \

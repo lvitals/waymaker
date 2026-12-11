@@ -275,21 +275,20 @@ static void languageChanged(void *observer, WMNotification *n)
 WMAddNotificationObserver(languageChanged, app, WMLanguageDidChangeNotification, NULL);
 ```
 
-## Interfaces for the engines
+## Interfaces for other libraries
 
-The engines built on libwings (Sextant, the web engine, and Quill, the
-documents) reach it only through public headers: nothing of libwings is
-copied into them and no private header of it is included. These are
-installed with the others (`ENGINE_HEADERS` in the Makefile); any
-program may use them too.
+Libraries built on libwings reach it only through public headers:
+nothing of libwings is copied into them and no private header of it is
+included. These are installed with the others (`FORMAT_HEADERS` in the
+Makefile); any program may use them too.
 
 | Header | Gives |
 |---|---|
 | `WCompress.h` | CRC-32, Adler-32, deflate and inflate, zlib streams, Brotli decoding (`WMBrotliDecode`) |
 | `WPath.h` | matrices, paths, flattening, strokes, the rasterizer's coverage, clip masks, gradients |
 | `WFontFile.h` | font files (TrueType, OpenType, CFF, Type 1) from disk or memory, glyphs by code, name or CID, outlines and metrics |
-| `WSystemFonts.h` | the installed fonts (`W_FindSystemFont`, `W_FallbackFont`, `W_SystemFamilyForGeneric`): what depends on the machine, so the web engine's core asks its platform instead (`SXPlatform.h`, `webportwings.c`) and `make check-layers` keeps it so |
-| `WBidi.h` | the Unicode Bidirectional Algorithm: classes, a paragraph's direction, the visual order of a line; the web engine gets the classes from its platform (`bidiClass` in `SXPlatform.h`), not from here |
+| `WSystemFonts.h` | the installed fonts (`W_FindSystemFont`, `W_FallbackFont`, `W_SystemFamilyForGeneric`) |
+| `WBidi.h` | the Unicode Bidirectional Algorithm: classes, a paragraph's direction, the visual order of a line |
 | `WXML.h` | the small XML reader and writer (SVG, menus, small files of known shape) |
 | `WCrypto.h` | hashes and ciphers; today MD5 |
 

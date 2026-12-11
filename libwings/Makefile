@@ -4,8 +4,7 @@
 #
 #   make                 build libwings.a and libwings.so
 #   make check           build and run the test suite
-#   make examples        build the example programs of the widgets (the programs of the engines,
-#                        wmbrowser and docview, are examples of ../libsextant and ../libquill)
+#   make examples        build the example programs of the widgets
 #   make tools           build the maintainer tools (font and color generators)
 #   make fontdata FONTDIR=/usr/share/fonts/gnu-free   regenerate src/fontdata.c
 #   make fonts NOTODIR=... ADWAITADIR=... CJKDIR=...  regenerate data/fonts (Waymaker Sans, Mono, Sans CJK, Sans Hebrew)
@@ -204,7 +203,7 @@ $(TEST_OBJS): $(PUBLIC_HEADERS) $(PRIVATE_HEADERS) $(TEST_HEADERS)
 
 test: check
 
-check: $(TESTS) check-layers check-exports
+check: $(TESTS) check-exports
 	@failed=0; for t in $(TESTS); do ./$$t || failed=1; done; \
 	if [ $$failed -ne 0 ]; then echo "FAILED"; exit 1; fi; echo "all tests passed"
 
@@ -224,14 +223,6 @@ check-exports: libwings.so libwings.a
 		rm -f .public-names .exported-names .defined-names; \
 		echo "libwings.so hides a public name: its file does not include the header that declares it"; exit 1; fi
 	@rm -f .public-names .exported-names .defined-names
-
-# libwings is the toolkit alone: no file of it, of its tests or of its examples of widgets
-# includes the engines (Sextant/, Quill/). wmbrowser and docview, the examples of the
-# engines (../libsextant/examples, ../libquill/examples), link libwings beside them
-check-layers:
-	@if grep -n -E '#include *[<"](Sextant|Quill)/' src/*.c src/*.h include/*.h include/WINGs/*.h \
-		tests/*.c tests/*.h examples/*.c; then \
-		echo "libwings includes an engine"; exit 1; fi
 
 # --- examples -----------------------------------------------------------
 
@@ -352,7 +343,7 @@ install: libwings.a install-so
 	# -lwings
 	ln -sf libwings.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libwings.so.new
 	mv -f $(DESTDIR)$(LIBDIR)/libwings.so.new $(DESTDIR)$(LIBDIR)/libwings.so
-	# libwdoc of before, and the engines' headers libwings had (the engines are libquill and libsextant)
+	# libwdoc of before, and headers libwings had in earlier versions
 	rm -f $(DESTDIR)$(LIBDIR)/libwdoc.so $(DESTDIR)$(LIBDIR)/libwdoc.a $(DESTDIR)$(LIBDIR)/pkgconfig/libwdoc.pc \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WArchive.h $(DESTDIR)$(PREFIX)/include/WINGs/WDocument.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WDocumentView.h $(DESTDIR)$(PREFIX)/include/WINGs/WWebView.h \
@@ -413,4 +404,4 @@ clean:
 		$(EXAMPLES) $(EXAMPLE_OBJS) tests/*.png
 	rm -rf tests/accounts.tmp tests/sessions.tmp
 
-.PHONY: all test check check-layers check-exports keysyms tools fontdata rgbtable bidiclass webpdata brotlidata fonts pot install install-so uninstall clean examples FORCE
+.PHONY: all test check check-exports keysyms tools fontdata rgbtable bidiclass webpdata brotlidata fonts pot install install-so uninstall clean examples FORCE

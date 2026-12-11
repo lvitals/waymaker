@@ -156,7 +156,7 @@ program lets the user choose, else every monitor at once.
   picture; `record.c`: the recordings.
 
 ```
-make                 # builds ../../libwings first
+make                 # builds libwings first (the top Makefile gives its tree)
 make check           # orientation of the monitors, the paints, the editor drawn off screen,
                      # the formats, the notification's buttons on a bus of its own
 make check-headless  # against a real Waymaker, headless, on a bus of its own: captures,

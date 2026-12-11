@@ -1,7 +1,7 @@
 #!/bin/sh
 # headless.sh -- wmclip against a real Waymaker, headless, on a bus of its own
 #
-#   make check       (needs ../../src/waymaker built, dbus-run-session)
+#   make check       (needs TOP: src/waymaker built, dbus-run-session)
 #
 # Waymaker runs with the headless backend and the pixman renderer under a
 # private session bus, so nothing reaches the desktop of whoever runs it.
@@ -15,7 +15,12 @@
 
 set -u
 here=$(cd "$(dirname "$0")/.." && pwd)
-top=$(cd "$here/../.." && pwd)
+# Waymaker's tree, given by the Makefile (TOP)
+top=${TOP:-}
+if [ -z "$top" ]; then
+	echo "tests/headless.sh: TOP (Waymaker's tree) not given: skipped"
+	exit 0
+fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/wmclip-headless.XXXXXX")
 failed=0
 

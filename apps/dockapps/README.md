@@ -36,7 +36,7 @@ heat|alpha` (CPU and network), `--font SPEC` and `--no-label` (memory and
 network); `--help` lists them. Escape or Q in a dockapp's window quits it; in the windows a dockapp opens, Ctrl + / Ctrl - / Ctrl 0 zoom the text, the window keeping its size, and the content follows the window when it is resized or maximized.
 
 ```
-make            # builds ../../libwings first
+make            # builds libwings first (the top Makefile gives its tree)
 make check      # the tests
 make install PREFIX=/usr/local
 ```

@@ -1,3 +1,0 @@
-docview
-tests/test_*
-!tests/test_*.c

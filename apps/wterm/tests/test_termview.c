@@ -9,7 +9,7 @@
  */
 #include "../termview.h"
 #include "../vt.h"
-#include "../../../libwings/tests/testui.h"
+#include "testui.h"
 #include <WINGs/WDesktop.h>
 
 #include <stdlib.h>

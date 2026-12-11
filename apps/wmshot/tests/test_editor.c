@@ -7,7 +7,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <wraster.h>
-#include "../../../libwings/tests/test.h"
+#include "test.h"
 
 #include <stdio.h>
 #include <stdlib.h>
