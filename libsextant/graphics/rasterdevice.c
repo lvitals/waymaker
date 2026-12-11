@@ -52,6 +52,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
 /* a matrix term smaller than this does not rotate or shear the image */
 #define UPRIGHT_TOLERANCE 1e-9
 /* the most pixels an upright image is scaled to whole; one placed larger (most of it outside the page) is sampled */
@@ -1163,6 +1167,203 @@ static void rasterEndGroup(SXDevice *device)
 	free(group.layer.rgba);
 }
 
+/*
+ * Filters on a group (Filter Effects 1, 12 and 15): a color matrix on
+ * its pixels as they are; a Gaussian blur, as three box blurs (15:
+ * the box width from the standard deviation), on premultiplied colors;
+ * a shadow, the shape's alpha in its color, blurred and moved, under it.
+ * Blurs and shadows reach past what was drawn: the group grows to hold
+ * them, within the target.
+ */
+
+#define BLUR_REACH 3			/* a blur reaches three standard deviations out */
+
+static float clamp01(double v)
+{
+	return v < 0 ? 0.0f : v > 1 ? 1.0f : (float)v;
+}
+
+static unsigned char byteOf(float v)
+{
+	return (unsigned char)(clamp01(v) * 255.0f + 0.5f);
+}
+
+static void colorMatrix(Pixels *layer, int x0, int y0, int x1, int y1, const double m[20])
+{
+	for (int y = y0; y < y1; y++)
+		for (int x = x0; x < x1; x++) {
+			unsigned char *p = layer->rgba + ((size_t)y * (size_t)layer->width + (size_t)x) * 4;
+			double in[4] = { p[0] / 255.0, p[1] / 255.0, p[2] / 255.0, p[3] / 255.0 };
+
+			for (int row = 0; row < 4; row++) {
+				const double *r = m + row * 5;
+
+				p[row] = byteOf((float)(r[0] * in[0] + r[1] * in[1] + r[2] * in[2] + r[3] * in[3] + r[4]));
+			}
+		}
+}
+
+/* one pass of a box blur 2 half + 1 wide along rows (dx 1) or columns, of a premultiplied w x h buffer */
+static void boxPass(float *buf, float *line, int w, int h, int half, int alongRows)
+{
+	int n = alongRows ? w : h, lines = alongRows ? h : w;
+	float scale = 1.0f / (float)(2 * half + 1);
+
+	for (int l = 0; l < lines; l++) {
+		float sum[4] = { 0, 0, 0, 0 };
+
+		for (int i = 0; i < n; i++)
+			memcpy(line + i * 4, buf + (alongRows ? ((size_t)l * w + i) : ((size_t)i * w + l)) * 4,
+			       4 * sizeof(float));
+		for (int i = -half; i <= half; i++)
+			if (i >= 0 && i < n)
+				for (int c = 0; c < 4; c++)
+					sum[c] += line[i * 4 + c];
+		for (int i = 0; i < n; i++) {
+			float *out = buf + (alongRows ? ((size_t)l * w + i) : ((size_t)i * w + l)) * 4;
+			int add = i + half + 1, drop = i - half;
+
+			for (int c = 0; c < 4; c++)
+				out[c] = sum[c] * scale;
+			for (int c = 0; c < 4; c++) {
+				if (add < n)
+					sum[c] += line[add * 4 + c];
+				if (drop >= 0)
+					sum[c] -= line[drop * 4 + c];
+			}
+		}
+	}
+}
+
+/* a Gaussian blur of standard deviation sigma device pixels, of a premultiplied w x h buffer; 0 when memory ran out */
+static int gaussian(float *buf, int w, int h, double sigma)
+{
+	/* the box width that three passes make into the Gaussian (Filter Effects 1, 15.13) */
+	int d = (int)floor(sigma * 3 * sqrt(2 * M_PI) / 4 + 0.5), half = d / 2;
+	float *line;
+
+	if (half < 1)
+		return 1;
+	line = malloc(sizeof(float) * 4 * (size_t)(w > h ? w : h));
+	if (line == NULL)
+		return 0;
+	for (int pass = 0; pass < 3; pass++) {
+		boxPass(buf, line, w, h, half, 1);
+		boxPass(buf, line, w, h, half, 0);
+	}
+	free(line);
+	return 1;
+}
+
+/* the group's pixels of x0, y0 to x1, y1 as premultiplied floats (malloc'ed), moved by dx, dy; NULL out of memory */
+static float *premultiplied(const Pixels *layer, int x0, int y0, int x1, int y1, int dx, int dy)
+{
+	int w = x1 - x0, h = y1 - y0;
+	float *buf = calloc((size_t)w * (size_t)h * 4, sizeof(float));
+
+	if (buf == NULL)
+		return NULL;
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x++) {
+			int sx = x0 + x - dx, sy = y0 + y - dy;
+			const unsigned char *p;
+			float a, *o = buf + ((size_t)y * w + x) * 4;
+
+			if (sx < 0 || sy < 0 || sx >= layer->width || sy >= layer->height)
+				continue;
+			p = layer->rgba + ((size_t)sy * (size_t)layer->width + (size_t)sx) * 4;
+			a = p[3] / 255.0f;
+			o[0] = p[0] / 255.0f * a, o[1] = p[1] / 255.0f * a, o[2] = p[2] / 255.0f * a, o[3] = a;
+		}
+	return buf;
+}
+
+static void putPremultiplied(Pixels *layer, int x0, int y0, int x1, int y1, const float *buf)
+{
+	int w = x1 - x0;
+
+	for (int y = y0; y < y1; y++)
+		for (int x = x0; x < x1; x++) {
+			const float *i = buf + ((size_t)(y - y0) * w + (x - x0)) * 4;
+			unsigned char *p = layer->rgba + ((size_t)y * (size_t)layer->width + (size_t)x) * 4;
+			float a = i[3];
+
+			p[3] = byteOf(a);
+			for (int c = 0; c < 3; c++)
+				p[c] = a > 0 ? byteOf(i[c] / a) : 0;
+		}
+}
+
+static void rasterFilterGroup(SXDevice *device, const SXFilter *steps, int count, SXMatrix ctm)
+{
+	RasterDevice *raster = (RasterDevice *)device;
+	SXMatrix m = SXMatrixMultiply(device->pageToDevice, ctm);
+	double scale = sqrt(fabs(m.a * m.d - m.b * m.c));
+	Group *g;
+
+	if (raster->lostGroups || raster->groupCount == 0)
+		return;
+	g = &raster->groups[raster->groupCount - 1];
+	for (int s = 0; s < count && g->x0 < g->x1; s++) {
+		const SXFilter *f = &steps[s];
+		double sigma = f->radius * scale;
+		int dx = 0, dy = 0, reach = (int)ceil(BLUR_REACH * sigma), x0, y0, x1, y1;
+		float *buf, *shadow;
+
+		if (f->kind == SXFilterColorMatrix) {
+			colorMatrix(&g->layer, g->x0, g->y0, g->x1, g->y1, f->matrix);
+			continue;
+		}
+		if (f->kind == SXFilterShadow) {
+			dx = (int)lround(m.a * f->dx + m.c * f->dy);
+			dy = (int)lround(m.b * f->dx + m.d * f->dy);
+		}
+		/* what it reaches, within the target */
+		x0 = g->x0 + (dx < 0 ? dx : 0) - reach, y0 = g->y0 + (dy < 0 ? dy : 0) - reach;
+		x1 = g->x1 + (dx > 0 ? dx : 0) + reach, y1 = g->y1 + (dy > 0 ? dy : 0) + reach;
+		x0 = x0 < 0 ? 0 : x0, y0 = y0 < 0 ? 0 : y0;
+		x1 = x1 > g->layer.width ? g->layer.width : x1, y1 = y1 > g->layer.height ? g->layer.height : y1;
+		if (x0 >= x1 || y0 >= y1)
+			continue;
+		buf = premultiplied(&g->layer, x0, y0, x1, y1, 0, 0);
+		if (buf == NULL) {
+			raster->failed = 1;
+			return;
+		}
+		if (f->kind == SXFilterBlur) {
+			if (!gaussian(buf, x1 - x0, y1 - y0, sigma))
+				raster->failed = 1;
+		} else {
+			shadow = premultiplied(&g->layer, x0, y0, x1, y1, dx, dy);
+			if (shadow == NULL) {
+				free(buf);
+				raster->failed = 1;
+				return;
+			}
+			/* the shape in the shadow's color */
+			for (size_t i = 0; i < (size_t)(x1 - x0) * (size_t)(y1 - y0); i++) {
+				float a = shadow[i * 4 + 3] * f->color.a;
+
+				shadow[i * 4] = f->color.r * a, shadow[i * 4 + 1] = f->color.g * a;
+				shadow[i * 4 + 2] = f->color.b * a, shadow[i * 4 + 3] = a;
+			}
+			if (!gaussian(shadow, x1 - x0, y1 - y0, sigma))
+				raster->failed = 1;
+			/* the group over its shadow */
+			for (size_t i = 0; i < (size_t)(x1 - x0) * (size_t)(y1 - y0); i++) {
+				float under = 1 - buf[i * 4 + 3];
+
+				for (int c = 0; c < 4; c++)
+					buf[i * 4 + c] += shadow[i * 4 + c] * under;
+			}
+			free(shadow);
+		}
+		putPremultiplied(&g->layer, x0, y0, x1, y1, buf);
+		free(buf);
+		g->x0 = x0, g->y0 = y0, g->x1 = x1, g->y1 = y1;
+	}
+}
+
 static void rasterFillGlyph(SXDevice *device, SXFont *font, unsigned glyph, SXMatrix glyphToPage,
 			    const SXPaint *paint, const char *text)
 {
@@ -1183,6 +1384,7 @@ static const SXDeviceOps rasterOps = {
 	.popClip = rasterPopClip,
 	.beginGroup = rasterBeginGroup,
 	.endGroup = rasterEndGroup,
+	.filterGroup = rasterFilterGroup,
 	.fillGlyph = rasterFillGlyph,
 };
 

@@ -704,8 +704,32 @@ static Node *typeSyntax(const W_CSSTypeDefinition *t)
 	return cachedSyntax(&typeNodes, &typeRead, W_CSSTypeCount, (int)(t - W_CSSTypes), t->syntax);
 }
 
+/*
+ * The functions whose grammar their specification's text widens: the
+ * grammar the definitions give, as it reads with the text. circle()
+ * takes <radial-size>, which in CSS Images 4 is no lone percentage;
+ * Shapes 1, 3.1 lets circle() have one, of the reference box's
+ * diagonal over the square root of two.
+ */
+static const struct {
+	const char *function, *syntax;
+} widenedFunctions[] = {
+	{ "circle", "circle( [ <radial-extent> | <length-percentage [0,\xE2\x88\x9E]> ]? [ at <position> ]? )" },
+};
+
 static Node *functionSyntax(const W_CSSTypeDefinition *f)
 {
+	static Node *widened[COUNT(widenedFunctions)];
+	static char read[COUNT(widenedFunctions)];
+
+	for (size_t i = 0; i < COUNT(widenedFunctions); i++)
+		if (strcmp(W_CSS_STRING(f->name), widenedFunctions[i].function) == 0) {
+			if (!read[i]) {
+				widened[i] = readSyntax(widenedFunctions[i].syntax);
+				read[i] = 1;
+			}
+			return widened[i];
+		}
 	return cachedSyntax(&functionNodes, &functionRead, W_CSSFunctionCount, (int)(f - W_CSSFunctions), f->syntax);
 }
 
@@ -2636,6 +2660,38 @@ static int expand(int property, const W_CSSValue *const *items, int count, Expan
 			SX_Free(v.items);
 			W_FreeCSSValues(&stand);
 			return ok;
+		}
+	}
+	/* the corners of a box, "X{1,4} [ / X{1,4} ]?" (Backgrounds 3, 5.1): four longhands that each take a pair, the
+	 * values across before the slash and those down after it (the same when it is left out), each set given to the
+	 * corners by the rule of the sides */
+	if (longhandCount == 4 && grammar->kind == NodeSequence && grammar->count >= 1 && grammar->children[0]->min == 1
+	    && grammar->children[0]->max == 4) {
+		static const int box[4][4] = { { 0, 0, 0, 0 }, { 0, 1, 0, 1 }, { 0, 1, 2, 1 }, { 0, 1, 2, 3 } };
+		int slash = -1, across, down, fits = 1;
+
+		for (int i = 0; i < count; i++)
+			if (isDelim(items[i], '/'))
+				fits = slash < 0, slash = i;
+		across = slash < 0 ? count : slash;
+		down = slash < 0 ? count : count - slash - 1;
+		fits = fits && across >= 1 && across <= 4 && down >= 1 && down <= 4;
+		for (int i = 0; i < 4 && fits; i++) {
+			const W_CSSValue *pair[2];
+
+			pair[0] = items[box[across - 1][i]];
+			pair[1] = items[(slash < 0 ? 0 : slash + 1) + box[down - 1][i]];
+			fits = validFor(longhands[i], pair, 2);
+		}
+		if (fits && matchesItems(grammar, items, count, NULL)) {
+			for (int i = 0; i < 4; i++) {
+				const W_CSSValue *pair[2];
+
+				pair[0] = items[box[across - 1][i]];
+				pair[1] = items[(slash < 0 ? 0 : slash + 1) + box[down - 1][i]];
+				assign(longhands[i], pair, 2, out, depth);
+			}
+			return 1;
 		}
 	}
 	/* the sides of a box, "<'margin-top'>{1,4}" (alone or one of the alternatives): one value for all, top and

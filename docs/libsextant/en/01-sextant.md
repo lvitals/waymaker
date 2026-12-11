@@ -207,6 +207,7 @@ page (`ctm`, an `SXMatrix`). The vocabulary is Sextant's own:
 | `beginGroup(device, alpha, blend)` / `endGroup(device)` | what follows composited as one isolated group |
 | `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | a glyph of an `SXFont`; `text` is what it stands for, for the devices that keep text |
 | `addLink(device, link)` | an `SXLink`: its box and a `uri`, or with `uri` NULL a `page` of the same document and its point |
+| `filterGroup(device, steps, count, ctm)` | the innermost open group filtered before it goes onto the page, step by step: an `SXFilter` is a color matrix (r, g, b, a of sRGB, not premultiplied), a Gaussian blur, or a shadow of the group's shape under it, its lengths in the user space `ctm` maps (Filter Effects 1; CSS `filter`, `box-shadow`); a device without it composites the group unfiltered |
 
 An `SXPaint` is a solid color, an `SXGradient` (linear or radial, pad,
 reflect or repeat) or a pattern tile repeated over the plane, filling

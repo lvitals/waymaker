@@ -210,6 +210,7 @@ nunca achatados), `SXFillRule`, `SXStrokeStyle`, `SXColor`,
 | `beginGroup(device, alpha, blend)` / `endGroup(device)` | o que vem depois composto como um grupo isolado |
 | `fillGlyph(device, font, glyph, glyphToPage, paint, text)` | um glifo de uma `SXFont`; `text` é o que ele representa, para os dispositivos que guardam texto |
 | `addLink(device, link)` | um `SXLink`: a caixa dele e uma `uri`, ou com `uri` NULL uma `page` do mesmo documento e o ponto dela |
+| `filterGroup(device, steps, count, ctm)` | o grupo aberto mais interno filtrado antes de ir para a página, passo a passo: um `SXFilter` é uma matriz de cor (r, g, b, a em sRGB, sem pré-multiplicar), um desfoque gaussiano ou uma sombra da forma do grupo por baixo dele, os comprimentos no espaço do usuário que `ctm` mapeia (Filter Effects 1; `filter` e `box-shadow` do CSS); um dispositivo sem ela compõe o grupo sem filtro |
 
 Um `SXPaint` é uma cor sólida, um `SXGradient` (linear ou radial, pad,
 reflect ou repeat) ou um ladrilho de padrão repetido pelo plano, que

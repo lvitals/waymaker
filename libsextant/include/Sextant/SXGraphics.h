@@ -110,6 +110,24 @@ typedef struct {
 	float r, g, b, a;	/* sRGB, 0 to 1, alpha not premultiplied */
 } SXColor;
 
+/*
+ * A step of a filter on a group (Filter Effects 1): its pixels' colors
+ * through a matrix, blurred, or with a shadow of their shape under them.
+ */
+typedef enum {
+	SXFilterColorMatrix,	/* each pixel's r, g, b, a (sRGB, 0 to 1, not premultiplied) times matrix, clamped */
+	SXFilterBlur,		/* a Gaussian blur of standard deviation radius */
+	SXFilterShadow		/* the shape's shadow, of color, blurred by radius, moved by dx, dy, under it */
+} SXFilterKind;
+
+typedef struct {
+	SXFilterKind kind;
+	double matrix[20];	/* rows r, g, b, a of five: four factors and a constant */
+	double radius;		/* in user space */
+	double dx, dy;		/* in user space */
+	SXColor color;
+} SXFilter;
+
 typedef enum {
 	SXSpreadPad,		/* the end colors go on */
 	SXSpreadReflect,	/* the gradient goes back and forth */
@@ -312,6 +330,9 @@ typedef struct {
 			  const SXPaint *paint, const char *text);
 	/* a link: its area on the page and where it leads (the strings are copied by the device that keeps them) */
 	void (*addLink)(SXDevice *device, const SXLink *link);
+	/* the innermost group open filtered, step by step, before it goes onto the page; the steps' lengths in the user
+	 * space ctm maps to the page */
+	void (*filterGroup)(SXDevice *device, const SXFilter *steps, int count, SXMatrix ctm);
 } SXDeviceOps;
 
 struct SXDevice {
@@ -366,6 +387,12 @@ static inline void SXEndGroup(SXDevice *d)
 {
 	if (d->ops->endGroup)
 		d->ops->endGroup(d);
+}
+
+static inline void SXFilterGroup(SXDevice *d, const SXFilter *steps, int count, SXMatrix ctm)
+{
+	if (d->ops->filterGroup)
+		d->ops->filterGroup(d, steps, count, ctm);
 }
 
 static inline void SXFillGlyph(SXDevice *d, SXFont *font, unsigned glyph, SXMatrix glyphToPage,

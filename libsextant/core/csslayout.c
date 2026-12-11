@@ -58,6 +58,7 @@
 #include <float.h>
 #include <limits.h>
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
@@ -106,6 +107,12 @@ static const char propertyNames[W_CSSP_Count][32] = {
 	"column-gap", "order", "grid-template-columns", "grid-template-rows", "grid-template-areas",
 	"grid-auto-columns", "grid-auto-rows", "grid-auto-flow", "grid-row-start", "grid-row-end",
 	"grid-column-start", "grid-column-end", "justify-items", "justify-self",
+	"transform", "transform-origin", "translate", "rotate", "scale",
+	"outline-style", "outline-width", "outline-color", "outline-offset",
+	"border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius",
+	"border-bottom-left-radius",
+	"filter", "clip-path", "box-shadow-color", "box-shadow-offset", "box-shadow-blur",
+	"box-shadow-spread", "box-shadow-position",
 };
 
 static int propertyIndex[W_CSSP_Count];
@@ -350,6 +357,23 @@ static Display displayOf(const W_CSSStyle *style)
 				d.formattingRoot = parts[i].part == W_CSSTableCell || parts[i].part == W_CSSTableCaption;
 			}
 	}
+	return d;
+}
+
+/* the display of an element's own box: an inline widget an inline-block one (HTML, 15.5.12, 15.5.13, 15.5.16:
+ * meter, progress, select and textarea "are expected to render as an inline-block box") */
+static Display elementDisplay(const W_DomNode *e, const W_CSSStyle *style)
+{
+	static const char *const widgets[] = { "meter", "progress", "select", "textarea" };
+	Display d = displayOf(style);
+
+	if (d.kind != DisplayInline || d.formattingRoot || e == NULL)
+		return d;
+	for (size_t i = 0; i < sizeof(widgets) / sizeof(widgets[0]); i++)
+		if (W_DomIsHTML(e, widgets[i])) {
+			d.kind = DisplayAtomic;
+			d.formattingRoot = 1;
+		}
 	return d;
 }
 
@@ -835,7 +859,7 @@ static void generatePseudo(W_CSSLayout *l, const W_DomNode *element, const W_CSS
  */
 static void generate(W_CSSLayout *l, const W_DomNode *element, const W_CSSStyle *style, int depth)
 {
-	Display d = displayOf(style);
+	Display d = elementDisplay(element, style);
 
 	W_CSSApplyCounters(l, style, depth, isListItem(style));
 	if (d.kind == DisplayContents) {
@@ -1072,7 +1096,7 @@ static W_CSSImage *replacedImage(W_CSSLayout *l, const W_DomNode *node)
 static void buildElement(Builder *g, const W_DomNode *node, const W_CSSStyle *style, const char *pseudoText,
 			 W_CSSInlineBox *owner)
 {
-	Display d = displayOf(style);
+	Display d = elementDisplay(pseudoText ? NULL : node, style);
 
 	if (d.kind == DisplayNone)
 		return;
@@ -1231,6 +1255,120 @@ static void addTextNode(Builder *g, const W_DomNode *n, const W_CSSStyle *style)
 	addText(&g->inl, n->data, n->length, style, g->depth > 0 ? g->open[g->depth - 1] : g->inl.root);
 }
 
+/* an input type whose widget shows a line of text: its value (HTML, 4.10.5.1) */
+static int textWidget(const char *type)
+{
+	static const char *const types[] = { "text", "search", "tel", "url", "email", "password", "number", "date",
+					     "month", "week", "time", "datetime-local" };
+
+	if (type == NULL || type[0] == 0)
+		return 1;
+	for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++)
+		if (strcasecmp(type, types[i]) == 0)
+			return 1;
+	return 0;
+}
+
+static int buttonWidget(const char *type)
+{
+	return type && (strcasecmp(type, "submit") == 0 || strcasecmp(type, "reset") == 0
+			|| strcasecmp(type, "button") == 0);
+}
+
+/*
+ * What an input element's widget shows as its content (HTML, 15.5.15
+ * and 15.5.12-14): a text field its value, or its placeholder when it
+ * has none, a password's characters as bullets; a button its value.
+ * The rest (check boxes, ranges, colors) show no text.
+ */
+/* the option a drop-down select shows: the last one selected, else the first (HTML, 4.10.7, its selectedness
+ * setting algorithm), through its option groups */
+static const W_DomNode *shownOption(const W_DomNode *select)
+{
+	const W_DomNode *first = NULL, *selected = NULL;
+
+	for (const W_DomNode *n = select->first; n; n = n->next) {
+		const W_DomNode *in = W_DomIsHTML(n, "optgroup") ? n->first : n;
+
+		for (; in; in = W_DomIsHTML(n, "optgroup") ? in->next : NULL) {
+			if (!W_DomIsHTML(in, "option"))
+				continue;
+			if (first == NULL)
+				first = in;
+			if (W_DomAttributeValue(in, "selected"))
+				selected = in;
+		}
+	}
+	return selected ? selected : first;
+}
+
+/* a select shown as a drop-down box: neither multiple nor of a size above one (HTML, 15.5.13) */
+static int dropDown(const W_DomNode *e)
+{
+	const char *size = W_DomAttributeValue(e, "size");
+
+	return W_DomIsHTML(e, "select") && W_DomAttributeValue(e, "multiple") == NULL && (size == NULL || atoi(size) <= 1);
+}
+
+/* whether a textarea holds no text: its placeholder shows (HTML, 4.10.11) */
+static int emptyTextarea(const W_DomNode *e)
+{
+	for (const W_DomNode *n = e->first; n; n = n->next)
+		if (n->type == W_DomText && n->length > 0)
+			return 0;
+	return 1;
+}
+
+static void addWidgetText(Builder *g, const W_DomNode *element, const W_CSSStyle *style)
+{
+	const char *type, *value;
+	W_CSSInlineBox *owner;
+
+	if (dropDown(element)) {
+		/* the shown option's label, or its text */
+		const W_DomNode *option = shownOption(element);
+
+		if (option == NULL)
+			return;
+		currentOwner(g);
+		owner = g->depth > 0 ? g->open[g->depth - 1] : g->inl.root;
+		if ((value = W_DomAttributeValue(option, "label")) != NULL && value[0]) {
+			addText(&g->inl, value, strlen(value), style, owner);
+			return;
+		}
+		for (const W_DomNode *n = option->first; n; n = n->next)
+			if (n->type == W_DomText)
+				addText(&g->inl, n->data, n->length, style, owner);
+		return;
+	}
+	if (W_DomIsHTML(element, "textarea") && emptyTextarea(element)
+	    && (value = W_DomAttributeValue(element, "placeholder")) != NULL && value[0]) {
+		currentOwner(g);
+		addText(&g->inl, value, strlen(value), style, g->depth > 0 ? g->open[g->depth - 1] : g->inl.root);
+		return;
+	}
+	if (!W_DomIsHTML(element, "input"))
+		return;
+	type = W_DomAttributeValue(element, "type");
+	value = W_DomAttributeValue(element, "value");
+	if (!textWidget(type) && !buttonWidget(type))
+		return;
+	if (textWidget(type) && (value == NULL || value[0] == 0))
+		value = W_DomAttributeValue(element, "placeholder");
+	if (value == NULL || value[0] == 0)
+		return;
+	currentOwner(g);
+	owner = g->depth > 0 ? g->open[g->depth - 1] : g->inl.root;
+	if (type && strcasecmp(type, "password") == 0 && value == W_DomAttributeValue(element, "value")) {
+		/* a bullet (U+2022) for each character */
+		for (const char *c = value; *c; c++)
+			if (((unsigned char)*c & 0xC0) != 0x80)
+				addText(&g->inl, "\xE2\x80\xA2", 3, style, owner);
+		return;
+	}
+	addText(&g->inl, value, strlen(value), style, owner);
+}
+
 static void buildChildren(Builder *g, const W_DomNode *element, const W_CSSStyle *style, W_CSSInlineBox *owner)
 {
 	const W_DomNode *n, *pending = NULL;
@@ -1238,6 +1376,12 @@ static void buildChildren(Builder *g, const W_DomNode *element, const W_CSSStyle
 	if (!rendersChildren(element))
 		return;
 	buildPseudo(g, element, style, W_CSSPseudoBefore, owner);
+	addWidgetText(g, element, style);
+	if (dropDown(element)) {
+		/* its options are in the box that drops down, not on the page */
+		buildPseudo(g, element, style, W_CSSPseudoAfter, owner);
+		return;
+	}
 	for (n = element->first; n; n = n->next) {
 		if (n->type == W_DomText) {
 			/* white space after an internal table box: gone if another follows (17.2.1, 1), else kept */
@@ -1259,7 +1403,7 @@ static void buildChildren(Builder *g, const W_DomNode *element, const W_CSSStyle
 
 			g->l->depth++;
 			childStyle = styleFor(g->l, n, style, W_CSSNoPseudoElement);
-			d = displayOf(childStyle);
+			d = elementDisplay(n, childStyle);
 			if (pending && d.kind != DisplayNone) {
 				if (!internalTablePart(childStyle, d, g->container->style))
 					addTextNode(g, pending, style);
@@ -1471,7 +1615,7 @@ static void tableChild(TableBuilder *t, int level, W_CSSBox *container, const W_
 		       const char *text)
 {
 	W_CSSLayout *l = t->l;
-	Display d = displayOf(style);
+	Display d = elementDisplay(text ? NULL : node, style);
 	int part = internalTablePart(style, d, container->style) ? d.table : W_CSSTableNone;
 
 	if (d.kind == DisplayNone)
@@ -2207,7 +2351,7 @@ static void placeMarker(W_CSSLayout *l, W_CSSBox *box)
 		m->x = -(box->padding[W_CSSLeft] + box->border[W_CSSLeft]) - marginWidth + m->margin[W_CSSLeft];
 }
 
-static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cbHeight, double cursor, Strut *strut,
+static int layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cbHeight, double cursor, Strut *strut,
 			double *resolvedAbove);
 
 /* the box placed below the margins of strut, which are then resolved: above the parent when they are inherited */
@@ -2500,11 +2644,14 @@ static double layoutContent(W_CSSLayout *l, W_CSSBox *box, double cbHeight, Stru
 			int wasInherited = strut->inherited;
 
 			placeBlockFloats(l, box, &next, previous, cursor, strut);
-			layoutBlock(l, child, box->width, ownHeight, cursor, strut, &childResolved);
+			int through = layoutBlock(l, child, box->width, ownHeight, cursor, strut, &childResolved);
+
 			if (!isnan(childResolved) && wasInherited && isnan(*resolved))
 				*resolved = childResolved;
-			cursor = child->y + child->border[W_CSSTop] + child->padding[W_CSSTop] + child->height
-			    + child->padding[W_CSSBottom] + child->border[W_CSSBottom];
+			/* margins collapsed through it: the cursor where it was, the margins still pending */
+			if (!through)
+				cursor = child->y + child->border[W_CSSTop] + child->padding[W_CSSTop] + child->height
+				    + child->padding[W_CSSBottom] + child->border[W_CSSBottom];
 			previous = child;
 		}
 	}
@@ -2619,7 +2766,7 @@ static void layoutTableBox(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double
  * and the box resolves it, *resolvedAbove gets its value and the box
  * sits at cursor: the margins went above the parent.
  */
-static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cbHeight, double cursor, Strut *strut,
+static int layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cbHeight, double cursor, Strut *strut,
 			double *resolvedAbove)
 {
 	int topSeparated, bottomSeparated, autoHeight;
@@ -2628,7 +2775,7 @@ static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cb
 
 	if (box->tablePart == W_CSSTableBox) {
 		layoutTableBox(l, box, cbWidth, cbHeight, cursor, strut, resolvedAbove);
-		return;
+		return 0;
 	}
 	if (box->replaced) {
 		W_CSSBoxEdges(box, cbWidth);
@@ -2678,15 +2825,18 @@ static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cb
 		} else {
 			blockHeight(box, 0, cbHeight);
 			if (!bottomSeparated && box->height == 0) {
-				/* empty: every margin collapses through it (8.3.1), and goes on */
+				/* empty: every margin collapses through it (8.3.1), and goes on; its top border edge where a
+				 * bottom border would put it, after the margins above (an inherited strut's go above the
+				 * parent): where its floats were placed */
 				int inherited = strut->inherited;
+				double above = inherited ? 0 : strutValue(strut);
 
 				*strut = inner;
 				strut->inherited = inherited;
 				strutAdd(strut, box->margin[W_CSSBottom]);
-				box->y = cursor;
+				box->y = cursor + above;
 				placeMarker(l, box);
-				return;
+				return 1;
 			}
 			/* nothing inside, but a height or a bottom edge: the margins go above the box */
 			{
@@ -2712,6 +2862,7 @@ static void layoutBlock(W_CSSLayout *l, W_CSSBox *box, double cbWidth, double cb
 	strut->inherited = 0;
 	strutAdd(strut, box->margin[W_CSSBottom]);
 	placeMarker(l, box);
+	return 0;
 }
 
 /* ------------------------------------------------------------------ */

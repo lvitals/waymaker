@@ -445,6 +445,114 @@ static void testScrolledPositions(void)
 	closePage(page);
 }
 
+/* transformed (Transforms 1 and 2): moved, scaled and turned about its origin, the flow left where it was */
+static void testTransforms(void)
+{
+	Page *page = open("<body style='margin:0; background:rgb(0, 0, 255)'>"
+			  "<div style='width:100px; height:50px; background:rgb(255, 0, 0); "
+			  "transform:translate(200px, 10px) scale(2)'></div>"
+			  "<div style='width:100px; height:20px; background:rgb(0, 255, 0); "
+			  "transform:rotate(90deg); transform-origin:0 0; translate:100px'></div>"
+			  "<div style='width:10px; height:10px; margin-left:400px; background:rgb(255, 255, 0); "
+			  "transform:frobnicate(2)'></div>");
+	RImage *image = RCreateImage(VIEWPORT_WIDTH, VIEWPORT_HEIGHT, True);
+
+	CHECK(image != NULL);
+	if (image == NULL) {
+		closePage(page);
+		return;
+	}
+	paintScrolled(page, image, 0);
+	/* scaled about its center (250, 35): 150 to 350 across, -15 to 85 down */
+	CHECK(colorAt(image, 160, 5, 255, 0, 0));
+	CHECK(colorAt(image, 340, 80, 255, 0, 0));
+	CHECK(colorAt(image, 50, 25, 0, 0, 255));
+	/* moved 100 right, then turned a quarter about its top left corner (0, 50): 80 to 100 across, 50 to 150 down */
+	CHECK(colorAt(image, 90, 140, 0, 255, 0));
+	CHECK(colorAt(image, 50, 60, 0, 0, 255));
+	/* a transform that is no transform list: none */
+	CHECK(colorAt(image, 405, 75, 255, 255, 0));
+	RReleaseImage(image);
+	closePage(page);
+}
+
+/* a float after a block's bottom margin (CSS 2.1, 8.3.1 and 9.5.1): below the margin, whether it comes alone, in
+ * an empty anonymous block (white space around it) or holding a margin of its own */
+static void testFloatAfterMargin(void)
+{
+	static const char *const cases[] = {
+		"<body style='margin:0'><p id=p style='margin:0 0 16px'>a</p>\n"
+		"<div id=f style='float:right; width:30px; height:10px'></div>\n</body>",
+		"<body style='margin:0'><p id=p style='margin:0 0 16px'>a</p>"
+		"<div id=f style='float:right; width:30px; height:10px'></div></body>",
+		"<body style='margin:0'><p id=p style='margin:0 0 16px'>a</p>\n"
+		"<div id=f style='float:right; width:30px'><p style='margin:16px 0'>x</p></div>\n</body>",
+	};
+
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		Page *page = open(cases[i]);
+		SXRect p = boxOf(page, "p"), f = boxOf(page, "f");
+
+		CHECK_NEAR(f.y, p.y + p.height + 16);
+		closePage(page);
+	}
+}
+
+/* painted as a group: filtered (Filter Effects 1), clipped to a basic shape (Masking 1), its corners rounded
+ * (Backgrounds 3, 5) */
+static void testEffects(void)
+{
+	Page *page = open("<body style='margin:0; background:rgb(0, 0, 255)'>"
+			  "<div style='width:100px; height:50px; background:rgb(255, 0, 0); filter:invert(1)'></div>"
+			  "<div style='width:100px; height:50px; background:rgb(255, 0, 0); filter:grayscale(1)'></div>"
+			  "<div style='width:100px; height:100px; background:rgb(255, 0, 0); clip-path:circle(50%)'></div>"
+			  "<div style='width:100px; height:100px; background:rgb(0, 255, 0); border-radius:50px'></div>"
+			  "<div style='width:100px; height:50px; box-shadow:20px 10px rgb(255, 255, 0)'></div>");
+	RImage *image = RCreateImage(VIEWPORT_WIDTH, VIEWPORT_HEIGHT, True);
+
+	CHECK(image != NULL);
+	if (image == NULL) {
+		closePage(page);
+		return;
+	}
+	paintScrolled(page, image, 0);
+	/* red inverted: cyan */
+	CHECK(colorAt(image, 50, 25, 0, 255, 255));
+	/* red in gray: its luminance (0.2126) */
+	CHECK(colorAt(image, 50, 75, 54, 54, 54));
+	/* clipped to the circle: its middle red, its corner the body's blue */
+	CHECK(colorAt(image, 50, 150, 255, 0, 0));
+	CHECK(colorAt(image, 3, 103, 0, 0, 255));
+	/* round: the same */
+	CHECK(colorAt(image, 50, 250, 0, 255, 0));
+	CHECK(colorAt(image, 3, 203, 0, 0, 255));
+	/* the shadow: moved 20 right and 10 down, under the box (which has no background), not inside it */
+	CHECK(colorAt(image, 110, 330, 255, 255, 0));
+	CHECK(colorAt(image, 50, 325, 0, 0, 255));
+	RReleaseImage(image);
+	closePage(page);
+}
+
+/* the widgets' text (HTML, 15.5): a field its value or placeholder, a drop-down box its selected option alone */
+static void testWidgetText(void)
+{
+	Page *page = open("<body style='margin:0; font-size:20px; line-height:20px'>"
+			  "<div><input id=a value='hello'></div><div><input id=b placeholder='name'></div>"
+			  "<div><input id=c type=checkbox></div>"
+			  "<div><select id=d><option>one<option selected>two<option>three</select></div>"
+			  "<div><select id=e multiple><option>one<option>two</select></div>");
+
+	CHECK_INT(linesOf(page, "a"), 1);
+	CHECK_INT(linesOf(page, "b"), 1);
+	CHECK_INT(linesOf(page, "c"), 0);
+	/* one line, of the selected option */
+	CHECK_INT(linesOf(page, "d"), 1);
+	CHECK(boxOf(page, "d").height < 40);
+	/* a list box shows its options */
+	CHECK(boxOf(page, "e").height >= 40);
+	closePage(page);
+}
+
 /* the page painted: its background, a border and text */
 static void testPaint(void)
 {
@@ -2047,6 +2155,10 @@ int main(void)
 	RUN(testBackgroundImages);
 	RUN(testGradients);
 	RUN(testScrolledPositions);
+	RUN(testTransforms);
+	RUN(testEffects);
+	RUN(testWidgetText);
+	RUN(testFloatAfterMargin);
 	RUN(testPagination);
 	RUN(testPageBox);
 	RUN(testHostile);

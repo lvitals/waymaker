@@ -59,7 +59,7 @@ CORE_OBJS = core/encoding.o core/encodingdata.o core/url.o core/htmltokenizer.o 
 	core/csssyntax.o core/cssselector.o core/csscolor.o core/cssdefinitions.o core/cssgrammar.o \
 	core/cssmedia.o core/csscompute.o core/csscascade.o core/csscounter.o core/csscounterdata.o \
 	core/linebreak.o core/linebreakdata.o core/casemap.o core/casemapdata.o core/woff.o core/woff2.o core/woff2data.o core/cssfont.o core/csslayout.o core/cssgenerated.o \
-	core/cssinline.o core/csspaint.o core/csstable.o core/cssalign.o core/cssflex.o core/cssgrid.o core/cssimage.o core/cssgradient.o core/csspage.o
+	core/cssinline.o core/csspaint.o core/csstable.o core/cssalign.o core/cssflex.o core/cssgrid.o core/cssimage.o core/cssgradient.o core/csstransform.o core/cssfilter.o core/cssshape.o core/csspage.o
 # the public API (include/Sextant) on the core
 API_OBJS = api/sextant.o api/sxdom.o api/sxstyle.o api/sxlayout.o
 OBJS = $(BASE_OBJS) $(GRAPHICS_OBJS) $(CORE_OBJS) $(API_OBJS)

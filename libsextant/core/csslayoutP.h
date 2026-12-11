@@ -372,6 +372,25 @@ void W_CSSFreeImages(W_CSSLayout *layout);
 int W_CSSGradient(const W_CSSLayout *layout, const W_CSSStyle *style, const W_CSSValue *image, double w, double h,
 		  SXGradient *gradient, SXMatrix *toBox, double solid[4]);
 
+/* whether a box is transformed: transform, translate, rotate or scale other than none (csstransform.c) */
+int W_CSSTransformed(const W_CSSStyle *style);
+/*
+ * The matrix of a box's transform (CSS Transforms 1 and 2), its border box
+ * at x, y of w by h px, the reference box: what maps its coordinates to its
+ * parent's; 0 when it has none (or its list cannot be read: none)
+ */
+int W_CSSTransformMatrix(const W_CSSStyle *style, double x, double y, double w, double h, SXMatrix *m);
+
+/* whether a box is filtered: filter other than none (cssfilter.c) */
+int W_CSSFiltered(const W_CSSStyle *style);
+/* the steps of its filter (Filter Effects 1), at most max: how many; 0 when it has none or one not drawn here */
+int W_CSSFilterSteps(const W_CSSLayout *layout, const W_CSSStyle *style, SXFilter *steps, int max);
+
+/* whether a box is clipped by clip-path: other than none (cssshape.c) */
+int W_CSSClipped(const W_CSSStyle *style);
+/* the path clip-path clips a box to (CSS Masking 1, 5), on the canvas, and its fill rule; 0 none drawn here */
+int W_CSSClipPath(const W_CSSBox *box, SXPath *path, SXFillRule *rule);
+
 /* the inline formatting context of a container: its lines laid out at its content width, the first at top (cssinline.c) */
 void W_CSSLayoutInline(W_CSSLayout *layout, W_CSSBox *container, double top);
 void W_CSSFreeInline(W_CSSInline *inlines);
@@ -471,6 +490,12 @@ typedef enum {
 	W_CSSP_ColumnGap, W_CSSP_Order, W_CSSP_GridTemplateColumns, W_CSSP_GridTemplateRows, W_CSSP_GridTemplateAreas,
 	W_CSSP_GridAutoColumns, W_CSSP_GridAutoRows, W_CSSP_GridAutoFlow, W_CSSP_GridRowStart, W_CSSP_GridRowEnd,
 	W_CSSP_GridColumnStart, W_CSSP_GridColumnEnd, W_CSSP_JustifyItems, W_CSSP_JustifySelf,
+	W_CSSP_Transform, W_CSSP_TransformOrigin, W_CSSP_Translate, W_CSSP_Rotate, W_CSSP_Scale,
+	W_CSSP_OutlineStyle, W_CSSP_OutlineWidth, W_CSSP_OutlineColor, W_CSSP_OutlineOffset,
+	W_CSSP_BorderTopLeftRadius, W_CSSP_BorderTopRightRadius, W_CSSP_BorderBottomRightRadius,
+	W_CSSP_BorderBottomLeftRadius,
+	W_CSSP_Filter, W_CSSP_ClipPath, W_CSSP_BoxShadowColor, W_CSSP_BoxShadowOffset, W_CSSP_BoxShadowBlur,
+	W_CSSP_BoxShadowSpread, W_CSSP_BoxShadowPosition,
 	W_CSSP_Count
 } W_CSSLayoutProperty;
 

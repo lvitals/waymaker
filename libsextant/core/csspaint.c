@@ -44,6 +44,7 @@
 #define DOUBLE_BANDS 3			/* double: a band, a gap and a band, each a third of the width */
 #define DASH_WIDTHS 3			/* dashed: dashes and gaps three widths long */
 #define SHADE_DARKER (1.0 / 3)		/* groove, ridge, inset, outset: the dark shade a third darker */
+#define FILTER_STEPS 32			/* the most filter functions a box's filter list is drawn with */
 
 /* the word separators justification stretches (as cssinline.c) */
 #define SPACE 0x20
@@ -92,6 +93,18 @@ static void addLink(Painter *p, const W_DomNode *node, double x0, double y0, dou
 static int culled(const Painter *p, double top, double bottom)
 {
 	return bottom <= p->cullTop || top >= p->cullBottom;
+}
+
+static double borderWidth(const W_CSSBox *box)
+{
+	return box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width + box->padding[W_CSSRight]
+	    + box->border[W_CSSRight];
+}
+
+static double borderHeight(const W_CSSBox *box)
+{
+	return box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height + box->padding[W_CSSBottom]
+	    + box->border[W_CSSBottom];
 }
 
 static int identIs(const W_CSSStyle *style, W_CSSLayoutProperty property, const char *ident)
@@ -229,23 +242,270 @@ static void strokeSide(Painter *p, int side, double x0, double y0, double x1, do
 
 /* the borders of a border box; drawn: which sides (an inline box cut across lines has no start or end side);
  * collapsing: a table's collapsed border, where inset is ridge and outset groove (CSS 2.1, 17.6.2.1) */
-static void paintBorders(Painter *p, const W_CSSStyle *style, double x0, double y0, double x1, double y1,
-			 const double w[4], const int drawn[4], int collapsing)
-{
-	for (int side = 0; side < 4; side++) {
-		const char *s = W_CSSLayoutIdent(style, borderStyles[side]);
+/* ---- Rounded corners (Backgrounds 3, 5) ---- */
 
+/* the corners' radii, top left, top right, bottom right, bottom left: across (x) and down (y) */
+enum { CornerTL, CornerTR, CornerBR, CornerBL };
+typedef struct {
+	double x[4], y[4];
+} Radii;
+
+#define KAPPA 0.5522847498307936	/* a quarter ellipse's control points, as a share of its radius */
+
+/* the radii of a border box w by h; 0 when it has square corners. Too big, they are all reduced by one factor until
+ * no two meet past a side (5.5) */
+static int radiiOf(const W_CSSStyle *style, double w, double h, Radii *r)
+{
+	static const W_CSSLayoutProperty corners[4] = { W_CSSP_BorderTopLeftRadius, W_CSSP_BorderTopRightRadius,
+							 W_CSSP_BorderBottomRightRadius, W_CSSP_BorderBottomLeftRadius };
+	double f = 1, sums[4][2];
+	int any = 0;
+
+	for (int i = 0; i < 4; i++) {
+		const W_CSSValueList *v = W_CSSLayoutValue(style, corners[i]);
+		const W_CSSValue *a[2];
+		int n = 0;
+
+		for (int k = 0; k < v->count && n < 2; k++)
+			if (v->items[k].type != W_CSSWhitespace)
+				a[n++] = &v->items[k];
+		r->x[i] = r->y[i] = 0;
+		if (n == 0 || !W_CSSLayoutValueInPx(a[0], w, &r->x[i]) || !W_CSSLayoutValueInPx(a[n - 1], h, &r->y[i])
+		    || r->x[i] <= 0 || r->y[i] <= 0) {
+			r->x[i] = r->y[i] = 0;
+			continue;
+		}
+		any = 1;
+	}
+	if (!any)
+		return 0;
+	sums[0][0] = r->x[CornerTL] + r->x[CornerTR], sums[0][1] = w;
+	sums[1][0] = r->x[CornerBL] + r->x[CornerBR], sums[1][1] = w;
+	sums[2][0] = r->y[CornerTL] + r->y[CornerBL], sums[2][1] = h;
+	sums[3][0] = r->y[CornerTR] + r->y[CornerBR], sums[3][1] = h;
+	for (int i = 0; i < 4; i++)
+		if (sums[i][0] > 0)
+			f = fmin(f, sums[i][1] / sums[i][0]);
+	for (int i = 0; i < 4; i++)
+		r->x[i] *= f, r->y[i] *= f;
+	return 1;
+}
+
+/* the radii of a curve inside by the widths of its sides (top, right, bottom, left); negative: outside */
+static void insetRadii(const Radii *r, const double inset[4], Radii *out)
+{
+	static const int across[4] = { W_CSSLeft, W_CSSRight, W_CSSRight, W_CSSLeft };
+	static const int down[4] = { W_CSSTop, W_CSSTop, W_CSSBottom, W_CSSBottom };
+
+	for (int i = 0; i < 4; i++) {
+		int round = r->x[i] > 0 && r->y[i] > 0;
+
+		out->x[i] = round ? fmax(0, r->x[i] - inset[across[i]]) : 0;
+		out->y[i] = round ? fmax(0, r->y[i] - inset[down[i]]) : 0;
+	}
+}
+
+static void addRounded(SXPath *path, double x0, double y0, double x1, double y1, const Radii *r)
+{
+	const double *rx = r->x, *ry = r->y, k = 1 - KAPPA;
+
+	SXPathMoveTo(path, x0 + rx[CornerTL], y0);
+	SXPathLineTo(path, x1 - rx[CornerTR], y0);
+	SXPathCubicTo(path, x1 - k * rx[CornerTR], y0, x1, y0 + k * ry[CornerTR], x1, y0 + ry[CornerTR]);
+	SXPathLineTo(path, x1, y1 - ry[CornerBR]);
+	SXPathCubicTo(path, x1, y1 - k * ry[CornerBR], x1 - k * rx[CornerBR], y1, x1 - rx[CornerBR], y1);
+	SXPathLineTo(path, x0 + rx[CornerBL], y1);
+	SXPathCubicTo(path, x0 + k * rx[CornerBL], y1, x0, y1 - k * ry[CornerBL], x0, y1 - ry[CornerBL]);
+	SXPathLineTo(path, x0, y0 + ry[CornerTL]);
+	SXPathCubicTo(path, x0, y0 + k * ry[CornerTL], x0 + k * rx[CornerTL], y0, x0 + rx[CornerTL], y0);
+	SXPathClose(path);
+}
+
+/* the box x0, y0, x1, y1 of corners r, inside by inset (top, right, bottom, left): its path */
+static void addInset(SXPath *path, double x0, double y0, double x1, double y1, const Radii *r, const double inset[4])
+{
+	Radii in;
+
+	insetRadii(r, inset, &in);
+	addRounded(path, x0 + inset[W_CSSLeft], y0 + inset[W_CSSTop], x1 - inset[W_CSSRight], y1 - inset[W_CSSBottom],
+		   &in);
+}
+
+/* clipped to the rounded box, inside by inset */
+static void pushRoundedClip(Painter *p, double x0, double y0, double x1, double y1, const Radii *r,
+			    const double inset[4])
+{
+	SXPath path;
+
+	SXInitPath(&path);
+	addInset(&path, x0, y0, x1, y1, r, inset);
+	SXPushClip(p->device, &path, p->toPage, SXFillNonZero);
+	SXFreePath(&path);
+}
+
+/* the band of the border between the shares a and b of its widths in */
+static void fillRing(Painter *p, double x0, double y0, double x1, double y1, const double w[4], const Radii *r, double a,
+		     double b, const double rgba[4])
+{
+	double outer[4], inner[4];
+	SXPath path;
+	SXPaint paint = SXSolidPaint(rgba[0], rgba[1], rgba[2]);
+
+	paint.alpha = rgba[3];
+	for (int i = 0; i < 4; i++)
+		outer[i] = w[i] * a, inner[i] = w[i] * b;
+	SXInitPath(&path);
+	addInset(&path, x0, y0, x1, y1, r, outer);
+	addInset(&path, x0, y0, x1, y1, r, inner);
+	SXFillPath(p->device, &path, p->toPage, SXFillEvenOdd, &paint);
+	SXFreePath(&path);
+}
+
+/* dots or dashes along the middle of the border */
+static void strokeRing(Painter *p, double x0, double y0, double x1, double y1, const double w[4], const Radii *r,
+		       double width, int dotted, const double rgba[4])
+{
+	double middle[4], dash[2];
+	SXPath path;
+	SXStrokeStyle stroke;
+	SXPaint paint = SXSolidPaint(rgba[0], rgba[1], rgba[2]);
+
+	paint.alpha = rgba[3];
+	for (int i = 0; i < 4; i++)
+		middle[i] = w[i] / 2;
+	memset(&stroke, 0, sizeof(stroke));
+	stroke.width = width;
+	stroke.join = SXJoinRound;
+	if (dotted) {
+		dash[0] = 0;
+		dash[1] = 2 * width;
+		stroke.cap = SXCapRound;
+	} else {
+		dash[0] = dash[1] = DASH_WIDTHS * width;
+		stroke.cap = SXCapButt;
+	}
+	stroke.dash = dash;
+	stroke.dashCount = 2;
+	SXInitPath(&path);
+	addInset(&path, x0, y0, x1, y1, r, middle);
+	SXStrokePath(p->device, &path, p->toPage, &stroke, &paint);
+	SXFreePath(&path);
+}
+
+/* clipped to the part of the box a side's border has: from its corners to the middle, the corners split at 45 degrees */
+static void pushSideClip(Painter *p, int side, double x0, double y0, double x1, double y1)
+{
+	double m = fmin(x1 - x0, y1 - y0) / 2, pts[8];
+
+	switch (side) {
+	case W_CSSTop:
+		pts[0] = x0, pts[1] = y0, pts[2] = x1, pts[3] = y0, pts[4] = x1 - m, pts[5] = y0 + m, pts[6] = x0 + m,
+		pts[7] = y0 + m;
+		break;
+	case W_CSSRight:
+		pts[0] = x1, pts[1] = y0, pts[2] = x1, pts[3] = y1, pts[4] = x1 - m, pts[5] = y1 - m, pts[6] = x1 - m,
+		pts[7] = y0 + m;
+		break;
+	case W_CSSBottom:
+		pts[0] = x1, pts[1] = y1, pts[2] = x0, pts[3] = y1, pts[4] = x0 + m, pts[5] = y1 - m, pts[6] = x1 - m,
+		pts[7] = y1 - m;
+		break;
+	default:
+		pts[0] = x0, pts[1] = y1, pts[2] = x0, pts[3] = y0, pts[4] = x0 + m, pts[5] = y0 + m, pts[6] = x0 + m,
+		pts[7] = y1 - m;
+		break;
+	}
+	{
+		SXPath path;
+
+		SXInitPath(&path);
+		SXPathMoveTo(&path, pts[0], pts[1]);
+		for (int i = 1; i < 4; i++)
+			SXPathLineTo(&path, pts[2 * i], pts[2 * i + 1]);
+		SXPathClose(&path);
+		SXPushClip(p->device, &path, p->toPage, SXFillNonZero);
+		SXFreePath(&path);
+	}
+}
+
+/* one side's border, of style s and color rgba, around the rounded box (all of it when whole: the sides all alike) */
+static void paintRoundedSide(Painter *p, int side, const char *s, const double rgba[4], double x0, double y0, double x1,
+			     double y1, const double w[4], const Radii *r, int whole)
+{
+	double dark[4];
+	int topLeft = side == W_CSSTop || side == W_CSSLeft;
+
+	shade(rgba, SHADE_DARKER, dark);
+	if (!whole)
+		pushSideClip(p, side, x0, y0, x1, y1);
+	if (strcasecmp(s, "double") == 0 && w[side] >= DOUBLE_BANDS) {
+		fillRing(p, x0, y0, x1, y1, w, r, 0, 1.0 / DOUBLE_BANDS, rgba);
+		fillRing(p, x0, y0, x1, y1, w, r, 1 - 1.0 / DOUBLE_BANDS, 1, rgba);
+	} else if (strcasecmp(s, "dotted") == 0 || strcasecmp(s, "dashed") == 0) {
+		strokeRing(p, x0, y0, x1, y1, w, r, w[side], strcasecmp(s, "dotted") == 0, rgba);
+	} else if (strcasecmp(s, "inset") == 0 || strcasecmp(s, "outset") == 0) {
+		fillRing(p, x0, y0, x1, y1, w, r, 0, 1, topLeft == (strcasecmp(s, "inset") == 0) ? dark : rgba);
+	} else if (strcasecmp(s, "groove") == 0 || strcasecmp(s, "ridge") == 0) {
+		int groove = strcasecmp(s, "groove") == 0;
+
+		fillRing(p, x0, y0, x1, y1, w, r, 0, 0.5, topLeft == groove ? dark : rgba);
+		fillRing(p, x0, y0, x1, y1, w, r, 0.5, 1, topLeft == groove ? rgba : dark);
+	} else {
+		fillRing(p, x0, y0, x1, y1, w, r, 0, 1, rgba);
+	}
+	if (!whole)
+		SXPopClip(p->device);
+}
+
+/* the edges of the box x0, y0, x1, y1 (a border, an outline): r its rounded corners, NULL square */
+static void paintEdges(Painter *p, const W_CSSStyle *style, const W_CSSLayoutProperty styles[4],
+		       const W_CSSLayoutProperty colors[4], double x0, double y0, double x1, double y1, const double w[4],
+		       const int drawn[4], int collapsing, const Radii *r)
+{
+	const char *styleOf[4];
+	double rgbaOf[4][4];
+	int shown[4], alike = 1;
+
+	for (int side = 0; side < 4; side++) {
+		const char *s = W_CSSLayoutIdent(style, styles[side]);
+		double *rgba = rgbaOf[side];
+
+		shown[side] = 0;
 		if (collapsing && s && strcasecmp(s, "inset") == 0)
 			s = "ridge";
 		else if (collapsing && s && strcasecmp(s, "outset") == 0)
 			s = "groove";
-		double rgba[4], dark[4];
-		int topLeft = side == W_CSSTop || side == W_CSSLeft;
-
 		if (!drawn[side] || w[side] <= 0 || s == NULL || strcasecmp(s, "none") == 0 || strcasecmp(s, "hidden") == 0)
 			continue;
-		if (!W_CSSLayoutColor(p->l, style, borderColors[side], rgba) || rgba[3] <= 0)
+		if (strcasecmp(s, "auto") == 0)
+			s = "solid";
+		/* an outline of color auto (or invert, where it cannot): currentColor (UI 4, 3.3) */
+		if (!W_CSSLayoutColor(p->l, style, colors[side], rgba) && !W_CSSLayoutColor(p->l, style, W_CSSP_Color, rgba))
 			continue;
+		if (rgba[3] <= 0)
+			continue;
+		styleOf[side] = s;
+		shown[side] = 1;
+	}
+	for (int side = 1; side < 4; side++)
+		if (!shown[0] || !shown[side] || strcasecmp(styleOf[0], styleOf[side]) != 0 || w[0] != w[side]
+		    || memcmp(rgbaOf[0], rgbaOf[side], sizeof(rgbaOf[0])) != 0)
+			alike = 0;
+	for (int side = 0; side < 4; side++) {
+		const char *s = styleOf[side];
+		const double *rgba = rgbaOf[side];
+		double dark[4];
+		int topLeft = side == W_CSSTop || side == W_CSSLeft;
+
+		if (!shown[side])
+			continue;
+		if (r) {
+			/* around the corners: all at once when the sides are alike, each in its part of the box otherwise */
+			paintRoundedSide(p, side, s, rgba, x0, y0, x1, y1, w, r, alike);
+			if (alike)
+				break;
+			continue;
+		}
 		shade(rgba, SHADE_DARKER, dark);
 		if (strcasecmp(s, "double") == 0 && w[side] >= DOUBLE_BANDS) {
 			sideBand(p, side, x0, y0, x1, y1, w, 0, 1.0 / DOUBLE_BANDS, rgba);
@@ -264,6 +524,40 @@ static void paintBorders(Painter *p, const W_CSSStyle *style, double x0, double 
 		} else
 			sideBand(p, side, x0, y0, x1, y1, w, 0, 1, rgba);
 	}
+}
+
+static void paintBorders(Painter *p, const W_CSSStyle *style, double x0, double y0, double x1, double y1,
+			 const double w[4], const int drawn[4], int collapsing)
+{
+	Radii r;
+	int round = !collapsing && radiiOf(style, x1 - x0, y1 - y0, &r);
+
+	paintEdges(p, style, borderStyles, borderColors, x0, y0, x1, y1, w, drawn, collapsing, round ? &r : NULL);
+}
+
+/* the outline (UI 4, 3): outside the border box by outline-offset, outline-width wide, one style and color, its
+ * corners the border's grown by as much */
+static void paintOutline(Painter *p, const W_CSSStyle *style, double x0, double y0, double x1, double y1)
+{
+	static const W_CSSLayoutProperty styles[4] = { W_CSSP_OutlineStyle, W_CSSP_OutlineStyle, W_CSSP_OutlineStyle,
+							W_CSSP_OutlineStyle };
+	static const W_CSSLayoutProperty colors[4] = { W_CSSP_OutlineColor, W_CSSP_OutlineColor, W_CSSP_OutlineColor,
+							W_CSSP_OutlineColor };
+	static const int all[4] = { 1, 1, 1, 1 };
+	const char *s = W_CSSLayoutIdent(style, W_CSSP_OutlineStyle);
+	int isAuto, round;
+	double width = W_CSSLayoutLength(style, W_CSSP_OutlineWidth, 0, &isAuto), out, w[4], grow[4];
+	Radii r, grown;
+
+	if (s == NULL || strcasecmp(s, "none") == 0 || width <= 0)
+		return;
+	out = W_CSSLayoutLength(style, W_CSSP_OutlineOffset, 0, &isAuto) + width;
+	w[0] = w[1] = w[2] = w[3] = width;
+	grow[0] = grow[1] = grow[2] = grow[3] = -out;
+	round = radiiOf(style, x1 - x0, y1 - y0, &r);
+	if (round)
+		insetRadii(&r, grow, &grown);
+	paintEdges(p, style, styles, colors, x0 - out, y0 - out, x1 + out, y1 + out, w, all, 0, round ? &grown : NULL);
 }
 
 /* ------------------------------------------------------------------ */
@@ -942,9 +1236,21 @@ static void paintReplaced(Painter *p, const W_CSSBox *box)
 	double cw = box->width, ch = box->height, nw, nh, ratio, w = cw, h = ch, dx, dy;
 	const W_CSSValueList *position = W_CSSLayoutValue(box->style, W_CSSP_ObjectPosition);
 	int n;
+	Radii r;
+	int round;
 
 	if (cw <= 0 || ch <= 0 || culled(p, y, y + ch))
 		return;
+	/* its content trimmed to the curve of its content edge (Backgrounds 3, 5.3) */
+	round = radiiOf(box->style, borderWidth(box), borderHeight(box), &r);
+	if (round) {
+		double inset[4];
+
+		for (int i = 0; i < 4; i++)
+			inset[i] = box->border[i] + box->padding[i];
+		pushRoundedClip(p, box->absX, box->absY, box->absX + borderWidth(box), box->absY + borderHeight(box), &r,
+				inset);
+	}
 	W_CSSImageNaturalSize(box->replaced, &nw, &nh, &ratio);
 	if (fit && strcasecmp(fit, "fill") != 0 && ratio > 0) {
 		int cover = strcasecmp(fit, "cover") == 0;
@@ -973,6 +1279,8 @@ static void paintReplaced(Painter *p, const W_CSSBox *box)
 	} else {
 		drawImageAt(p, box->replaced, x + dx, y + dy, w, h);
 	}
+	if (round)
+		SXPopClip(p->device);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1017,6 +1325,157 @@ static void ownBorders(const Painter *p, const W_CSSBox *box, int *background, i
 	}
 }
 
+/* ---- Box shadows (Backgrounds 3, 6) ---- */
+
+#define SHADOWS 32			/* the most shadows of a box drawn */
+
+typedef struct {
+	double dx, dy, blur, spread, rgba[4];
+	int inset;
+} Shadow;
+
+/* the shadows of box-shadow's longhands (Backgrounds 4, 6.1: a list each, a shadow a layer of them, the shorter
+ * lists repeated), in the order given (the first on top); how many */
+static int shadowsOf(const Painter *p, const W_CSSStyle *style, Shadow *out, int max)
+{
+	const W_CSSValueList *offsets = W_CSSLayoutValue(style, W_CSSP_BoxShadowOffset);
+	const W_CSSValueList *colors = W_CSSLayoutValue(style, W_CSSP_BoxShadowColor);
+	const W_CSSValueList *blurs = W_CSSLayoutValue(style, W_CSSP_BoxShadowBlur);
+	const W_CSSValueList *spreads = W_CSSLayoutValue(style, W_CSSP_BoxShadowSpread);
+	const W_CSSValueList *positions = W_CSSLayoutValue(style, W_CSSP_BoxShadowPosition);
+	int layers, n = 0;
+
+	if (offsets->count == 0)
+		return 0;
+	layers = layerCount(offsets);
+	for (int layer = 0; layer < layers && n < max; layer++) {
+		Shadow *s = &out[n];
+		const W_CSSValue *v[2];
+		int k = layerValues(offsets, layer, v, 2);
+
+		memset(s, 0, sizeof(*s));
+		/* none: no shadow in this layer */
+		if (k == 0 || (k == 1 && v[0]->type == W_CSSIdent) || !W_CSSLayoutValueInPx(v[0], 0, &s->dx)
+		    || (k == 2 && !W_CSSLayoutValueInPx(v[1], 0, &s->dy)))
+			continue;
+		if (k == 1)
+			s->dy = s->dx;
+		if (layerValues(blurs, layer, v, 1) == 1)
+			W_CSSLayoutValueInPx(v[0], 0, &s->blur);
+		s->blur = fmax(0, s->blur);
+		if (layerValues(spreads, layer, v, 1) == 1)
+			W_CSSLayoutValueInPx(v[0], 0, &s->spread);
+		s->inset = layerValues(positions, layer, v, 1) == 1 && v[0]->type == W_CSSIdent
+		    && strcasecmp(v[0]->text, "inset") == 0;
+		if (layerValues(colors, layer, v, 1) == 1) {
+			W_CSSValueList single = { (W_CSSValue *)v[0], 1, 1 };
+
+			if (!W_CSSLayoutValueColor(p->l, style, &single, s->rgba))
+				continue;
+		} else if (!W_CSSLayoutColor(p->l, style, W_CSSP_Color, s->rgba)) {
+			continue;
+		}
+		if (s->rgba[3] > 0)
+			n++;
+	}
+	return n;
+}
+
+/* the radii of a shape spread out (or in, negative) from the border box's (6.1.1: by the spread, less where a
+ * radius is under it) */
+static void spreadRadii(const Radii *r, double spread, Radii *out)
+{
+	for (int i = 0; i < 4; i++) {
+		double rx = r->x[i], ry = r->y[i];
+
+		if (rx <= 0 || ry <= 0 || spread == 0) {
+			out->x[i] = rx > 0 && ry > 0 ? fmax(0, rx + spread) : 0;
+			out->y[i] = rx > 0 && ry > 0 ? fmax(0, ry + spread) : 0;
+			continue;
+		}
+		if (spread > 0) {
+			/* a small radius grows less than the spread (6.1.1, the cubic ratio) */
+			double kx = rx / spread < 1 ? 1 + pow(rx / spread - 1, 3) : 1;
+			double ky = ry / spread < 1 ? 1 + pow(ry / spread - 1, 3) : 1;
+
+			out->x[i] = rx + spread * kx, out->y[i] = ry + spread * ky;
+		} else {
+			out->x[i] = fmax(0, rx + spread), out->y[i] = fmax(0, ry + spread);
+		}
+	}
+}
+
+/* one shadow: its shape filled in a group, blurred, clipped to the outside of the border box (outer) or to the
+ * padding box (inset) */
+static void paintShadow(Painter *p, const Shadow *s, double x0, double y0, double x1, double y1, const double border[4],
+			const Radii *r)
+{
+	static const double none[4];
+	SXPaint paint = SXSolidPaint(s->rgba[0], s->rgba[1], s->rgba[2]);
+	SXFilter blur;
+	SXPath clip, shape;
+	Radii shaped, inner;
+	double e = s->inset ? -s->spread : s->spread;
+	/* past all the shadow reaches: the outside of a shape, for a clip */
+	double far = fabs(s->dx) + fabs(s->dy) + fabs(s->spread) + 2 * s->blur + 1;
+
+	paint.alpha = s->rgba[3];
+	SXInitPath(&clip);
+	SXInitPath(&shape);
+	if (s->inset) {
+		/* inside the padding box: all but its shape, the padding box shrunk by the spread */
+		double pad[4] = { x0 + border[W_CSSLeft], y0 + border[W_CSSTop], x1 - border[W_CSSRight],
+				  y1 - border[W_CSSBottom] };
+
+		insetRadii(r, border, &inner);
+		addRounded(&clip, pad[0], pad[1], pad[2], pad[3], &inner);
+		spreadRadii(&inner, e, &shaped);
+		SXPathRectangle(&shape, pad[0] - far, pad[1] - far, pad[2] - pad[0] + 2 * far,
+				pad[3] - pad[1] + 2 * far);
+		if (pad[2] - pad[0] - 2 * s->spread > 0 && pad[3] - pad[1] - 2 * s->spread > 0)
+			addRounded(&shape, pad[0] + s->spread + s->dx, pad[1] + s->spread + s->dy,
+				   pad[2] - s->spread + s->dx, pad[3] - s->spread + s->dy, &shaped);
+	} else {
+		/* outside the border box: a far rectangle with the box taken out */
+		SXPathRectangle(&clip, x0 - far, y0 - far, x1 - x0 + 2 * far, y1 - y0 + 2 * far);
+		addInset(&clip, x0, y0, x1, y1, r, none);
+		spreadRadii(r, e, &shaped);
+		if (x1 - x0 + 2 * s->spread > 0 && y1 - y0 + 2 * s->spread > 0)
+			addRounded(&shape, x0 - s->spread + s->dx, y0 - s->spread + s->dy, x1 + s->spread + s->dx,
+				   y1 + s->spread + s->dy, &shaped);
+	}
+	SXPushClip(p->device, &clip, p->toPage, SXFillEvenOdd);
+	SXBeginGroup(p->device, 1, SXBlendNormal);
+	SXFillPath(p->device, &shape, p->toPage, SXFillEvenOdd, &paint);
+	if (s->blur > 0) {
+		/* the blur radius is twice the standard deviation (6.1.1) */
+		memset(&blur, 0, sizeof(blur));
+		blur.kind = SXFilterBlur;
+		blur.radius = s->blur / 2;
+		SXFilterGroup(p->device, &blur, 1, p->toPage);
+	}
+	SXEndGroup(p->device);
+	SXPopClip(p->device);
+	SXFreePath(&clip);
+	SXFreePath(&shape);
+}
+
+/* the box's shadows of one kind (outer: under its background; inset: over it), the last given first */
+static void paintShadows(Painter *p, const W_CSSBox *box, double x0, double y0, double x1, double y1, int inset)
+{
+	Shadow shadows[SHADOWS];
+	Radii r;
+	int n = shadowsOf(p, box->style, shadows, SHADOWS);
+
+	if (n == 0)
+		return;
+	if (!radiiOf(box->style, x1 - x0, y1 - y0, &r))
+		memset(&r, 0, sizeof(r));
+	for (int i = n - 1; i >= 0; i--)
+		if (shadows[i].inset == inset)
+			paintShadow(p, &shadows[i], x0, y0, x1, y1, box->border, &r);
+}
+
 static void paintOwn(Painter *p, const W_CSSBox *box)
 {
 	static const int all[4] = { 1, 1, 1, 1 };
@@ -1030,10 +1489,27 @@ static void paintOwn(Painter *p, const W_CSSBox *box)
 	if (culled(p, y0, y1))
 		return;
 	ownBorders(p, box, &background, &borders);
-	if (background)
+	if (background) {
+		static const double none[4];
+		Radii r;
+		int round = radiiOf(box->style, x1 - x0, y1 - y0, &r);
+
+		/* its outer shadows under it, its inset ones over it (Backgrounds 3, 6.1) */
+		if (box->node)
+			paintShadows(p, box, x0, y0, x1, y1, 0);
+		/* inside the corners' curves (Backgrounds 3, 5.3) */
+		if (round)
+			pushRoundedClip(p, x0, y0, x1, y1, &r, none);
 		paintBackground(p, box->style, x0, y0, x1, y1, box->border, box->padding);
+		if (round)
+			SXPopClip(p->device);
+		if (box->node)
+			paintShadows(p, box, x0, y0, x1, y1, 1);
+	}
 	if (borders)
 		paintBorders(p, box->style, x0, y0, x1, y1, box->border, all, 0);
+	if (box->node && visible(box->style))
+		paintOutline(p, box->style, x0, y0, x1, y1);
 	if (visible(box->style))
 		addLink(p, box->node, x0, y0, x1, y1);
 }
@@ -1210,17 +1686,36 @@ static double opacityOf(const W_CSSBox *box)
 	return o ? fmin(1, fmax(0, o->number)) : 1;
 }
 
+/* clipped by clip-path (CSS Masking 1, 5): its own element, not a box made for a table around it */
+static int clipped(const W_CSSBox *box)
+{
+	return box->node != NULL && box->tablePart != W_CSSTableBox && W_CSSClipped(box->style);
+}
+
+/* filtered (Filter Effects 1, 5): its own element, not a box made for a table around it */
+static int filtered(const W_CSSBox *box)
+{
+	return box->node != NULL && box->tablePart != W_CSSTableBox && W_CSSFiltered(box->style);
+}
+
+/* transformed (Transforms 1, 3): its own element, not a box made for a table around it */
+static int transformed(const W_CSSBox *box)
+{
+	return box->node != NULL && box->tablePart != W_CSSTableBox && W_CSSTransformed(box->style);
+}
+
 static int positioned(const W_CSSBox *box)
 {
 	return box->position != W_CSSPositionStatic;
 }
 
-/* a stacking context (CSS 2.1, 9.9.1; Color 4, 3.2 for opacity; Positioned Layout 3, 3.4 and 3.5): the root, a
- * positioned box of an integer z-index, a fixed or sticky one, a box less than opaque */
+/* a stacking context (CSS 2.1, 9.9.1; Color 4, 3.2 for opacity; Positioned Layout 3, 3.4 and 3.5; Transforms 1, 3):
+ * the root, a positioned box of an integer z-index, a fixed or sticky one, a box less than opaque, a transformed one */
 static int stackingContext(const Painter *p, const W_CSSBox *box)
 {
 	return box == p->l->root || (positioned(box) && box->hasZIndex) || box->position == W_CSSPositionFixed
-	    || box->position == W_CSSPositionSticky || opacityOf(box) < 1;
+	    || box->position == W_CSSPositionSticky || opacityOf(box) < 1 || transformed(box) || filtered(box)
+	    || clipped(box);
 }
 
 /* painted in a layer of its stacking context rather than with the flow: positioned, or a stacking context */
@@ -1411,10 +1906,8 @@ static void scrollShift(const Painter *p, const W_CSSBox *box, double *dx, doubl
 	}
 	if (box->position != W_CSSPositionSticky || cb == NULL)
 		return;
-	w = box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width + box->padding[W_CSSRight]
-	    + box->border[W_CSSRight];
-	h = box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height + box->padding[W_CSSBottom]
-	    + box->border[W_CSSBottom];
+	w = borderWidth(box);
+	h = borderHeight(box);
 	cbX0 = cb->absX + cb->border[W_CSSLeft] + cb->padding[W_CSSLeft];
 	cbY0 = cb->absY + cb->border[W_CSSTop] + cb->padding[W_CSSTop];
 	cbX1 = cbX0 + cb->width;
@@ -1462,12 +1955,37 @@ static void paintLayers(Painter *p, const Layers *s, int from, int to)
 static void paintLayer(Painter *p, const W_CSSBox *box)
 {
 	double opacity = opacityOf(box);
+	SXMatrix toPage = p->toPage, transform;
+	double cullTop = p->cullTop, cullBottom = p->cullBottom;
 	Layers s;
 	int zero, positive;
+	SXFilter steps[FILTER_STEPS];
+	int filters = filtered(box) ? W_CSSFilterSteps(p->l, box->style, steps, FILTER_STEPS) : 0;
+	int clip = 0;
 
 	if (opacity <= 0)
 		return;
-	if (opacity < 1)
+	/* transformed: its coordinates mapped into its parent's; where it lands no band of the canvas says */
+	if (transformed(box) && W_CSSTransformMatrix(box->style, box->absX, box->absY, borderWidth(box), borderHeight(box),
+						  &transform)) {
+		p->toPage = SXMatrixMultiply(toPage, transform);
+		p->cullTop = -HUGE_VAL;
+		p->cullBottom = HUGE_VAL;
+	}
+	/* clipped to its clip-path, the box and all it holds (CSS Masking 1, 5) */
+	if (clipped(box)) {
+		SXPath path;
+		SXFillRule rule;
+
+		SXInitPath(&path);
+		if (W_CSSClipPath(box, &path, &rule)) {
+			SXPushClip(p->device, &path, p->toPage, rule);
+			clip = 1;
+		}
+		SXFreePath(&path);
+	}
+	/* less than opaque, or filtered: painted as a group, filtered, then put on the page with its opacity */
+	if (opacity < 1 || filters > 0)
 		SXBeginGroup(p->device, opacity, SXBlendNormal);
 	memset(&s, 0, sizeof(s));
 	collectLayers(p, box, &s);
@@ -1482,8 +2000,15 @@ static void paintLayer(Painter *p, const W_CSSBox *box)
 	paintFlow(p, box, 0);
 	paintLayers(p, &s, zero, s.count);
 	SX_Free(s.boxes);
-	if (opacity < 1)
+	if (opacity < 1 || filters > 0) {
+		SXFilterGroup(p->device, steps, filters, p->toPage);
 		SXEndGroup(p->device);
+	}
+	if (clip)
+		SXPopClip(p->device);
+	p->toPage = toPage;
+	p->cullTop = cullTop;
+	p->cullBottom = cullBottom;
 }
 
 static void paintAll(Painter *pp)
@@ -1494,17 +2019,16 @@ static void paintAll(Painter *pp)
 	if (l->canvas) {
 		double rgba[4];
 
-		const W_CSSBox *c = l->canvas;
-		/* its images placed as on the box it takes them from, over the whole canvas (Backgrounds 3, 2.11.1) */
-		double box[4] = { c->absX, c->absY, 0, 0 }, all[4] = { 0, 0, l->width, l->height };
+		const W_CSSBox *c = l->canvas, *r = l->root ? l->root : c;
+		/* its images placed as on the root, even when they are the body's (Backgrounds 3, 2.11.1 and 2.11.2), over the
+		 * whole canvas */
+		double box[4] = { r->absX, r->absY, 0, 0 }, all[4] = { 0, 0, l->width, l->height };
 
-		box[2] = box[0] + c->border[W_CSSLeft] + c->padding[W_CSSLeft] + c->width + c->padding[W_CSSRight]
-		    + c->border[W_CSSRight];
-		box[3] = box[1] + c->border[W_CSSTop] + c->padding[W_CSSTop] + c->height + c->padding[W_CSSBottom]
-		    + c->border[W_CSSBottom];
+		box[2] = box[0] + borderWidth(r);
+		box[3] = box[1] + borderHeight(r);
 		if (W_CSSLayoutColor(l, c->style, W_CSSP_BackgroundColor, rgba))
 			fillRect(&p, 0, 0, l->width, l->height, rgba);
-		paintImageLayers(&p, c->style, box, c->border, c->padding, all);
+		paintImageLayers(&p, c->style, box, r->border, r->padding, all);
 	}
 	if (l->root)
 		paintLayer(&p, l->root);

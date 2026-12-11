@@ -582,6 +582,11 @@ static void testProse(void)
 	checkOne("p { grid-area: a }", "grid-column-end", "a");
 	checkOne("p { grid-area: a / 2 }", "grid-row-end", "a");
 	checkOne("p { grid-area: a / 2 }", "grid-column-end", "auto");
+	/* the corners (Backgrounds 3, 5.1): the values across, then those down after the slash, by the rule of the sides */
+	checkOne("p { border-radius: 8px }", "border-bottom-left-radius", "8px 8px");
+	checkOne("p { border-radius: 1px 2px }", "border-top-right-radius", "2px 2px");
+	checkOne("p { border-radius: 1px 2px 3px / 4px 5px }", "border-bottom-right-radius", "3px 4px");
+	checkOne("p { border-radius: 1px 2px 3px / 4px 5px }", "border-bottom-left-radius", "2px 5px");
 	checkOne("p { place-items: center }", "justify-items", "center");
 	checkOne("p { list-style: none }", "list-style-type", "none");
 	checkOne("p { list-style: none square }", "list-style-image", "none");
