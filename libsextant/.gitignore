@@ -19,9 +19,11 @@ tests/test_cssproperties
 tests/test_csscascade
 tests/test_csscounter
 tests/test_linebreak
+tests/test_jslexer
 
 # maintainer tools
 tools/genlinebreak
+tools/genjsidentifiers
 tools/genencodings
 tools/genentities
 tools/gencssdefinitions

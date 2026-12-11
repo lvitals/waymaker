@@ -14,6 +14,7 @@
 #   make tools           build the maintainer tools (the generators of the tables)
 #   make linebreakdata UCD=.../ucd                      regenerate core/linebreakdata.c (LineBreak, EastAsianWidth, emoji, categories)
 #   make casemapdata UCD=.../ucd                       regenerate core/casemapdata.c (UnicodeData, SpecialCasing)
+#   make jsidentdata UCD=.../ucd                       regenerate script/jsidentdata.c (ID_Start, ID_Continue, Zs)
 #   make encodingdata ENCODINGS_DIR=...                regenerate core/encodingdata.c (encodings.json, index-*.txt)
 #   make htmlentities ENTITIES_JSON=.../entities.json  regenerate core/htmlentities.c (the HTML Standard's)
 #   make htmlstyle RENDERING_HTML=.../rendering.html   regenerate core/htmlstyle.c (the HTML Standard's section 15)
@@ -38,7 +39,7 @@ CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
 PIC = -fPIC
 # only the API is exported: the public headers say so (#pragma GCC visibility)
 VISIBILITY = -fvisibility=hidden
-CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -Iinclude -Ibase -Icore -Igraphics $(CPPFLAGS)
+CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -Iinclude -Ibase -Icore -Igraphics -Iscript $(CPPFLAGS)
 LDFLAGS =
 LIBS = -lm
 PREFIX = /usr/local
@@ -60,9 +61,11 @@ CORE_OBJS = core/encoding.o core/encodingdata.o core/url.o core/htmltokenizer.o 
 	core/cssmedia.o core/csscompute.o core/csscascade.o core/csscounter.o core/csscounterdata.o \
 	core/linebreak.o core/linebreakdata.o core/casemap.o core/casemapdata.o core/woff.o core/woff2.o core/woff2data.o core/cssfont.o core/csslayout.o core/cssgenerated.o \
 	core/cssinline.o core/csspaint.o core/csstable.o core/cssalign.o core/cssflex.o core/cssgrid.o core/cssimage.o core/cssgradient.o core/csstransform.o core/cssfilter.o core/cssshape.o core/csspage.o
+# ECMAScript: its lexical grammar and the values of its literals (B.5)
+SCRIPT_OBJS = script/jslexer.o script/jsnumber.o script/jsidentdata.o
 # the public API (include/Sextant) on the core
 API_OBJS = api/sextant.o api/sxdom.o api/sxstyle.o api/sxlayout.o
-OBJS = $(BASE_OBJS) $(GRAPHICS_OBJS) $(CORE_OBJS) $(API_OBJS)
+OBJS = $(BASE_OBJS) $(GRAPHICS_OBJS) $(CORE_OBJS) $(SCRIPT_OBJS) $(API_OBJS)
 
 PUBLIC_HEADERS = include/Sextant/Sextant.h include/Sextant/SXDOM.h include/Sextant/SXStyle.h \
 	include/Sextant/SXLayout.h include/Sextant/SXGraphics.h include/Sextant/SXPlatform.h \
@@ -70,20 +73,21 @@ PUBLIC_HEADERS = include/Sextant/Sextant.h include/Sextant/SXDOM.h include/Sexta
 HEADERS = $(PUBLIC_HEADERS) base/webbaseP.h graphics/rasterizerP.h core/encodingP.h core/htmlP.h core/domP.h \
 	core/xmlparserP.h core/xmlserializerP.h core/cssP.h core/cssselectorP.h core/csscolorP.h core/cssdefinitionsP.h \
 	core/cssgrammarP.h core/cssmediaP.h core/csscomputeP.h core/csscascadeP.h core/htmlstyleP.h \
-	core/csscounterP.h core/linebreakP.h core/casemapP.h core/woffP.h core/csslayoutP.h core/cssfontP.h core/urlP.h
+	core/csscounterP.h core/linebreakP.h core/casemapP.h core/woffP.h core/csslayoutP.h core/cssfontP.h core/urlP.h \
+	script/jsP.h
 
 TESTS = tests/test_api tests/test_raster tests/test_webbase tests/test_encoding tests/test_url tests/test_htmltokenizer \
 	tests/test_htmlparser tests/test_xmlparser tests/test_csssyntax tests/test_cssselector \
 	tests/test_csscolor tests/test_cssproperties tests/test_csscascade tests/test_csscounter \
-	tests/test_linebreak
+	tests/test_linebreak tests/test_jslexer
 TEST_OBJS = tests/test_api.o tests/test_raster.o tests/test_webbase.o tests/test_encoding.o tests/test_url.o tests/test_htmltokenizer.o \
 	tests/test_htmlparser.o tests/test_xmlparser.o tests/test_csssyntax.o tests/test_cssselector.o \
 	tests/test_csscolor.o tests/test_cssproperties.o tests/test_csscascade.o tests/test_csscounter.o \
-	tests/test_linebreak.o
+	tests/test_linebreak.o tests/test_jslexer.o
 TEST_HEADERS = tests/test.h tests/json.h tests/jsreader.h tests/testplatform.h
 
 TOOLS = tools/genlinebreak tools/genencodings tools/genentities tools/gencssdefinitions \
-	tools/genuastyle tools/gencounterstyles tools/gencasemap tools/genwoff2
+	tools/genuastyle tools/gencounterstyles tools/gencasemap tools/genwoff2 tools/genjsidentifiers
 
 all: libsextant.a libsextant.so
 
@@ -149,18 +153,20 @@ tests/test_csscounter: tests/test_csscounter.o libsextant.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_csscounter.o libsextant.a $(LIBS)
 tests/test_linebreak: tests/test_linebreak.o libsextant.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_linebreak.o libsextant.a $(LIBS)
+tests/test_jslexer: tests/test_jslexer.o libsextant.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_jslexer.o libsextant.a $(LIBS)
 
 # The engine and its tests build on the C library alone: no header of libwings is
 # included, and every file compiles with no include path but the engine's own
 CORE_FORBIDDEN = WINGs/|wraster\.h|"(WINGsP|wutilP|documentP|docfontP|rasterP|rasterdeviceP|fontdata|bidi|archiveP|otfont|type1|pathP|xmlP)\.h"
 
 check-layers:
-	@if grep -n -E '#include *[<"]?($(CORE_FORBIDDEN))' include/Sextant/* api/* base/* core/* graphics/* tests/*.c tests/*.h tools/*.c; then \
+	@if grep -n -E '#include *[<"]?($(CORE_FORBIDDEN))' include/Sextant/* api/* base/* core/* graphics/* script/* tests/*.c tests/*.h tools/*.c; then \
 		echo "the web engine includes libwings"; exit 1; fi
 	@if grep -n -E '#include *"' include/Sextant/*; then \
 		echo "a public header includes a private one"; exit 1; fi
 	@for f in $(OBJS); do \
-		$(CC) $(CFLAGS) -fsyntax-only -D_POSIX_C_SOURCE=200809L -Iinclude -Ibase -Icore -Igraphics $${f%.o}.c || { \
+		$(CC) $(CFLAGS) -fsyntax-only -D_POSIX_C_SOURCE=200809L -Iinclude -Ibase -Icore -Igraphics -Iscript $${f%.o}.c || { \
 		echo "$${f%.o}.c does not build on the C library alone"; exit 1; }; done
 
 # only the names of the API leave libsextant.so: SX followed by a capital letter
@@ -195,12 +201,17 @@ tools/genuastyle: tools/genuastyle.c
 	$(CC) $(CFLAGS) -o $@ tools/genuastyle.c
 tools/genwoff2: tools/genwoff2.c
 	$(CC) $(CFLAGS) -o $@ tools/genwoff2.c
+tools/genjsidentifiers: tools/genjsidentifiers.c
+	$(CC) $(CFLAGS) -o $@ tools/genjsidentifiers.c
 
 linebreakdata: tools/genlinebreak
 	tools/genlinebreak $(UCD) > core/linebreakdata.c.new && mv core/linebreakdata.c.new core/linebreakdata.c
 
 casemapdata: tools/gencasemap
 	tools/gencasemap $(UCD) > core/casemapdata.c.new && mv core/casemapdata.c.new core/casemapdata.c
+
+jsidentdata: tools/genjsidentifiers
+	tools/genjsidentifiers $(UCD) > script/jsidentdata.c.new && mv script/jsidentdata.c.new script/jsidentdata.c
 
 encodingdata: tools/genencodings
 	tools/genencodings $(ENCODINGS_DIR) > core/encodingdata.c.new && mv core/encodingdata.c.new core/encodingdata.c
@@ -253,7 +264,7 @@ clean: clean-examples
 	rm -f libsextant.a libsextant.so libsextant.so.$(SOVERSION) libsextant.so.$(VERSION) $(OBJS) \
 		$(TESTS) $(TEST_OBJS) $(TOOLS)
 
-.PHONY: all test check check-layers check-version tools linebreakdata casemapdata encodingdata htmlentities htmlstyle counterstyles woff2data \
+.PHONY: all test check check-layers check-version tools linebreakdata casemapdata encodingdata htmlentities htmlstyle counterstyles woff2data jsidentdata \
 	cssdefinitions check-exports install install-so uninstall clean examples check-examples clean-examples FORCE
 
 # --- the example program ------------------------------------------------

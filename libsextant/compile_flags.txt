@@ -3,6 +3,8 @@
 -Iinclude
 -Ibase
 -Icore
+-Igraphics
+-Iscript
 -Wall
 -Wextra
 -Wpedantic
