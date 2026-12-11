@@ -1,8 +1,9 @@
-# wmbrowser -- web browser, an example program of libwings
+# wmbrowser -- web browser, an example program of libsextant
 #
-# The web engine (Sextant, ../../../libsextant) parses and lays out the pages, libwings
-# shows them; the program fetches them itself (fetch.c, loader.c), with OpenSSL for
-# https: and threads for the loads. Each library is built in its own tree.
+# The web engine (Sextant, this tree: ../..) parses and lays out the
+# pages, libwings (../../../libwings) shows them; the program fetches
+# them itself (fetch.c, loader.c), with OpenSSL for https: and threads
+# for the loads. Each library is built in its own tree.
 #
 # Plain POSIX make; needs a C99 compiler, libc and OpenSSL.
 #
@@ -26,8 +27,8 @@ OPENSSL_LIBS = -lssl -lcrypto
 THREAD_LIBS = -pthread
 
 # the libraries wmbrowser uses, each from its tree
-WINGS = ../..
-SEXTANT = ../../../libsextant
+WINGS = ../../../libwings
+SEXTANT = ../..
 
 CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -I. -I$(WINGS)/include -I$(SEXTANT)/include $(CPPFLAGS)
 LINK = $(WINGS)/libwings.a $(SEXTANT)/libsextant.a $(OPENSSL_LIBS) $(THREAD_LIBS) $(LIBS)

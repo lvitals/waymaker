@@ -3,7 +3,7 @@
 # Plain POSIX make; needs only a C99 compiler and libc, plus wlroots 0.20,
 # wayland-server and xkbcommon for the compositor (src/).
 #
-#   make            build the engines (libsextant: the web; libquill: the documents), libwings, its examples, wterm, WPrefs (apps/WPrefs/), the dockapps (apps/dockapps/),
+#   make            build the engines (libsextant: the web; libquill: the documents), libwings, the examples (wmbrowser, docview, the widgets'), wterm, WPrefs (apps/WPrefs/), the dockapps (apps/dockapps/),
 #                   the file chooser of the programs (apps/portal/), the screenshots
 #                   (apps/wmshot/), the clipboard from the command line (apps/wmclip/),
 #                   the screen shared by the programs (apps/wmcast/), the login
@@ -46,6 +46,8 @@ all:
 	cd libsextant && $(MAKE) all
 	cd libquill && $(MAKE) all
 	cd libwings && $(MAKE) all examples
+	cd libsextant && $(MAKE) examples
+	cd libquill && $(MAKE) examples
 	cd apps/wterm && $(MAKE)
 	cd apps/WPrefs && $(MAKE)
 	cd apps/dockapps && $(MAKE)
@@ -67,6 +69,8 @@ check:
 	cd libsextant && $(MAKE) check
 	cd libquill && $(MAKE) check
 	cd libwings && $(MAKE) check
+	cd libsextant && $(MAKE) check-examples
+	cd libquill && $(MAKE) check-examples
 	cd apps/wterm && $(MAKE) check
 	cd apps/WPrefs && $(MAKE) check
 	cd apps/dockapps && $(MAKE) check

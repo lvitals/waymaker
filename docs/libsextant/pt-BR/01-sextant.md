@@ -50,7 +50,7 @@ pixels (`SXNewRasterDevice`, [seção 5](#5-o-contexto-gráfico)), o texto da
 página ou os links dela (`SXText.h`), uma gravação. Compile com
 `cc -std=c99 programa.c $(pkg-config --cflags --libs libsextant)`.
 
-O exemplo completo é `libwings/examples/wmbrowser/` (`make examples`):
+O exemplo completo é `libsextant/examples/wmbrowser/` (`make examples`):
 um visualizador de páginas web sobre um widget próprio, com links,
 fragmentos, voltar e avançar, e um modo sem tela (`-snapshot`).
 
@@ -157,6 +157,7 @@ girado.
 | `fallbackFont(data, codepoint, mono, &glyph)` | uma fonte que tem um caractere que nenhuma das escolhidas tem |
 | `genericFamily(data, mono)` | a família que `monospace` ou a da interface representam |
 | `load(data, url, &size)` | os bytes de uma URL absoluta (URLs `data:` nunca chegam aqui) |
+| `releaseLoaded(data, bytes)` | os bytes que o `load` deu, com que o motor terminou: a plataforma que os guarda os empresta sem cópia e é avisada aqui; NULL: o motor os libera |
 | `loading(data, url)` | se os bytes que o `load` não deu estão a caminho: o motor espera por eles |
 | `systemColor(data, which, rgba)` | uma cor do sistema (CSS Color 4, 6.2) |
 | `imageSize(data, bytes, size, &w, &h, &ratio)` | o tamanho natural de uma imagem |

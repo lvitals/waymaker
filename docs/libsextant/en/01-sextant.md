@@ -49,7 +49,7 @@ pixels (`SXNewRasterDevice`, [section 5](#5-the-graphics-context)), the page's
 text or its links (`SXText.h`), a recording. Build with
 `cc -std=c99 program.c $(pkg-config --cflags --libs libsextant)`.
 
-The complete example is `libwings/examples/wmbrowser/`
+The complete example is `libsextant/examples/wmbrowser/`
 (`make examples`): a viewer of web pages on a widget of its own, with links,
 fragments, back and forward, and a mode without a display
 (`-snapshot`).
@@ -155,6 +155,7 @@ glyphs, so they hold at any size and for turned text.
 | `fallbackFont(data, codepoint, mono, &glyph)` | a font that has a character none of the chosen ones has |
 | `genericFamily(data, mono)` | the family `monospace` or the interface's stands for |
 | `load(data, url, &size)` | the bytes of an absolute URL (`data:` URLs never come here) |
+| `releaseLoaded(data, bytes)` | the bytes `load` gave, which the engine is done with: a platform that keeps them lends them without a copy and is told here; NULL: the engine frees them |
 | `loading(data, url)` | whether bytes `load` did not give are on their way: the engine waits for them |
 | `systemColor(data, which, rgba)` | a system color (CSS Color 4, 6.2) |
 | `imageSize(data, bytes, size, &w, &h, ...)` | an image's natural size |

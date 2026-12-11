@@ -82,12 +82,20 @@ typedef struct SXPlatform {
 	 * when none is installed */
 	const char *(*genericFamily)(void *data, int mono);
 	/*
-	 * The bytes an absolute URL points to, malloc'ed (the engine frees them), their count in
-	 * *size; NULL when they cannot be had (a scheme the platform does
-	 * not read, a file that is not there). data: URLs never come here:
-	 * the engine reads them itself.
+	 * The bytes an absolute URL points to, malloc'ed (the engine frees
+	 * them, or gives them back: releaseLoaded), their count in *size;
+	 * NULL when they cannot be had (a scheme the platform does not read,
+	 * a file that is not there). data: URLs never come here: the engine
+	 * reads them itself.
 	 */
 	unsigned char *(*load)(void *data, const char *url, size_t *size);
+	/*
+	 * The bytes load gave, which the engine is done with: a platform that
+	 * keeps them (what it fetched) gives them to the engine without a
+	 * copy, which only reads them, and is told here. NULL: the engine
+	 * frees them.
+	 */
+	void (*releaseLoaded)(void *data, unsigned char *bytes);
 	/*
 	 * Whether the bytes of url, which load did not give, are on their way
 	 * (a platform that loads in the background and lays the page out again

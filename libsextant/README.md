@@ -26,10 +26,11 @@ make install PREFIX=/usr/local      # the libraries, include/Sextant/, libsextan
 | `core/` | encodings, URLs, HTML, XML, the DOM, CSS, line breaking, layout, painting |
 | `graphics/` | the graphics context's vocabulary; the text and link devices |
 | `tools/` | the generators of the tables |
+| `examples/` | wmbrowser, a web browser on the engine and libwings, with its own `Makefile` and tests (`make examples`, `make check-examples`) |
 | `tests/` | the tests, their suites (html5lib, WPT, xmlconf, CSS parsing tests, Unicode; each with its license) and the test platform (`tests/testplatform.h`) |
 
 It knows nothing of libwings: a program links it beside libwings and
-gives it a platform (`libwings/examples/wmbrowser/`). Quill draws
+gives it a platform (`examples/wmbrowser/`). Quill draws
 through its graphics context; its raster device (`SXRaster.h`) makes
 pixels.
 

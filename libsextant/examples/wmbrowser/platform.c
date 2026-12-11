@@ -1,19 +1,20 @@
 /*
- * platform.c -- Sextant's platform on libwings' public API (platform.h)
+ * platform.c -- the web engine's platform on libwings' public API (platform.h)
  *
  * What the engines ask of the system, answered by libwings: the fonts of
- * its font database (WINGs/WSystemFonts.h), the files of file: URLs, the
+ * its font database (WINGs/WSystemFonts.h), what URLs point to (fetch.h), the
  * colors of the screen's palette (WMTextColor, WMBaseColor...: as they
- * are when asked, a new theme included), the pictures wraster reads and
- * writes (their formats, sizes and pixels; a picture turned; pixels
- * encoded as PNG), the bidi classes of WINGs/WBidi.h, deflate and CRC-32
- * (WINGs/WCompress.h; the document engine's archives). Only translation
- * lives here: the choices are the engines' (which family, which face) or
- * libwings' (which fonts are installed, which colors are on).
+ * are when asked, a new theme included), the pictures wraster reads
+ * (their sizes and pixels), the fonts a page brings (opened from their
+ * bytes by the font file reader; WOFF tables inflated by WCompress.h),
+ * the bidi classes of WINGs/WBidi.h. Only translation lives here: the
+ * choices are the engines' (which family, which face) or libwings'
+ * (which fonts are installed, which colors are on).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "platform.h"
+#include "fetch.h"
 #include "docfont.h"
 
 #include <WINGs/WBidi.h>
@@ -24,6 +25,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 /* the screen whose palette gives the system colors */
 static WMScreen *paletteScreen;
@@ -77,33 +79,11 @@ static const char *genericFamily(void *data, int mono)
 	return W_SystemFamilyForGeneric(mono ? True : False);
 }
 
-/* the bytes of a file: URL; any other scheme is not this port's to read */
+/* the bytes of a URL: files and HTTP (fetch.h) */
 static unsigned char *load(void *data, const char *url, size_t *size)
 {
-	char *path = wpathfromfileuri(url);
-	unsigned char *bytes = NULL;
-	FILE *file;
-	long length;
-
 	(void)data;
-	if (path == NULL)
-		return NULL;
-	file = fopen(path, "rb");
-	wfree(path);
-	if (file == NULL)
-		return NULL;
-	if (fseek(file, 0, SEEK_END) == 0 && (length = ftell(file)) >= 0 && fseek(file, 0, SEEK_SET) == 0) {
-		/* one byte more: an empty file is no failure */
-		bytes = wmalloc((size_t)length + 1);
-		if (fread(bytes, 1, (size_t)length, file) != (size_t)length) {
-			wfree(bytes);
-			bytes = NULL;
-		} else {
-			*size = (size_t)length;
-		}
-	}
-	fclose(file);
-	return bytes;
+	return FetchURL(url, size, NULL, NULL);
 }
 
 /*
@@ -220,21 +200,86 @@ static SXBidiClass bidiClass(void *data, unsigned codepoint)
 	return SXBidiON;
 }
 
-/* ---- compression: libwings' deflate and CRC-32 (WCompress.h) ---- */
-
-static WMCompressLevel compressLevel(SXCompressLevel level)
+/* the pictures wraster decodes; an SVG drawn at the size asked for */
+static unsigned char *decodeImage(void *data, const unsigned char *bytes, size_t size, int width, int height,
+				  double maxPixels, int *outWidth, int *outHeight, int *scalable)
 {
-	switch (level) {
-	case SXCompressFastest:
-		return WMCompressFastest;
-	case SXCompressSmallest:
-		return WMCompressSmallest;
-	case SXCompressDefault:
-		break;
+	const char *format = RGetImageDataFormat(bytes, size);
+	RImage *image;
+	unsigned char *rgba;
+	size_t count;
+	int w, h, alpha;
+
+	(void)data;
+	if (format == NULL)
+		return NULL;
+	*scalable = strcmp(format, "SVG") == 0;
+	if (*scalable)
+		image = RRenderSVG((const char *)bytes, size, width, height);
+	else if (RGetImageDataSize(bytes, size, &w, &h) && (double)w * h > maxPixels)
+		return NULL;
+	else
+		image = RDecodeImageData(bytes, size);
+	if (image == NULL)
+		return NULL;
+	/* the image's own pixels taken, not copied: RGB widened in place, from the last pixel back */
+	*outWidth = (int)image->width;
+	*outHeight = (int)image->height;
+	alpha = image->format == RRGBAFormat;
+	count = (size_t)image->width * (size_t)image->height;
+	rgba = RReleaseImageTakingData(image);
+	if (rgba && !alpha) {
+		unsigned char *wider = realloc(rgba, count * 4);
+
+		if (wider == NULL) {
+			free(rgba);
+			return NULL;
+		}
+		rgba = wider;
+		for (size_t i = count; i-- > 0;) {
+			rgba[4 * i + 3] = 255;
+			rgba[4 * i + 2] = rgba[3 * i + 2];
+			rgba[4 * i + 1] = rgba[3 * i + 1];
+			rgba[4 * i] = rgba[3 * i];
+		}
 	}
-	return WMCompressDefault;
+	return rgba;
 }
 
+unsigned char *DecodePicture(const unsigned char *bytes, size_t size, double maxPixels, int *width, int *height)
+{
+	const char *format = RGetImageDataFormat(bytes, size);
+	int scalable;
+
+	if (format == NULL || strcmp(format, "SVG") == 0)
+		return NULL;
+	return decodeImage(NULL, bytes, size, 0, 0, maxPixels, width, height, &scalable);
+}
+
+/*
+ * A picture's MIME type (RFC 6838: image/<subtype>[+suffix], then
+ * parameters) decoded when wraster decodes its subtype from memory, named
+ * as RGetImageDataFormat names it ("image/svg+xml": SVG).
+ */
+static int decodesImageType(void *data, const char *mimeType)
+{
+	const char *subtype, *end;
+	size_t length;
+
+	(void)data;
+	if (strncasecmp(mimeType, "image/", 6) != 0)
+		return 0;
+	subtype = mimeType + 6;
+	for (end = subtype; *end && *end != '+' && *end != ';' && *end != ' ' && *end != '\t'; end++)
+		;
+	length = (size_t)(end - subtype);
+	for (char **format = RSupportedDataFormats(); *format; format++)
+		if (strlen(*format) == length && strncasecmp(*format, subtype, length) == 0)
+			return 1;
+	return 0;
+}
+
+/* a raw deflate stream decoded (the tables of a WOFF font) */
 static unsigned char *inflate(void *data, const void *bytes, size_t size, size_t maxOut, size_t *outSize,
 			      size_t *consumed)
 {
@@ -249,109 +294,19 @@ static unsigned char *brotliDecode(void *data, const void *bytes, size_t size, s
 	return WMBrotliDecode(bytes, size, maxOut, outSize);
 }
 
-static unsigned char *inflatePrefix(void *data, const void *bytes, size_t size, size_t count, size_t *outSize)
+/* a document's font from the bytes of its file (W_OpenFontData copies them) */
+static SXFont *openFont(void *data, const unsigned char *bytes, size_t size)
 {
+	DocFont *font = DocOpenFont(bytes, size, 0);
+
 	(void)data;
-	return WMInflatePrefix(bytes, size, count, outSize);
+	return font ? DocFontHandle(font) : NULL;
 }
 
-static unsigned char *deflate(void *data, const void *bytes, size_t size, SXCompressLevel level, size_t *outSize)
+static void closeFont(void *data, SXFont *font)
 {
 	(void)data;
-	return WMDeflate(bytes, size, compressLevel(level), outSize);
-}
-
-static uint32_t crc32(void *data, uint32_t crc, const void *bytes, size_t size)
-{
-	(void)data;
-	return WMCrc32(crc, bytes, size);
-}
-
-/* the formats wraster tells: their names are already the platform's ("PNG", "JPEG"...), static strings */
-static const char *imageFormat(void *data, const unsigned char *bytes, size_t size)
-{
-	(void)data;
-	return RGetImageDataFormat(bytes, size);
-}
-
-/* a JPEG turned is encoded again at the quality pictures are saved with (RSaveImage's), its loss unseen */
-#define TURNED_JPEG_QUALITY 90
-#define DEGREES_PER_QUARTER_TURN 90.0f
-
-/* decoded, turned and encoded again: a JPEG as a JPEG, any other picture as a PNG */
-static unsigned char *turnImage(void *data, const unsigned char *bytes, size_t size, int quarterTurns,
-				size_t *outSize)
-{
-	const char *format = RGetImageDataFormat(bytes, size);
-	RImage *image = RDecodeImageData(bytes, size), *turned;
-	unsigned char *out;
-
-	(void)data;
-	if (image == NULL)
-		return NULL;
-	/* RRotateImage turns anticlockwise for a positive angle */
-	turned = RRotateImage(image, -DEGREES_PER_QUARTER_TURN * (float)quarterTurns);
-	RReleaseImage(image);
-	if (turned == NULL)
-		return NULL;
-	if (format && strcmp(format, "JPEG") == 0)
-		out = RSaveJPEGToMemory(turned, TURNED_JPEG_QUALITY, outSize);
-	else
-		out = RSavePNGToMemory(turned, outSize);
-	RReleaseImage(turned);
-	return out;
-}
-
-/* pixels encoded as a PNG */
-static unsigned char *encodeImage(void *data, const unsigned char *rgba, int width, int height, size_t *outSize)
-{
-	RImage *image = ImageFromRGBA(rgba, width, height);
-	unsigned char *png;
-
-	(void)data;
-	if (image == NULL)
-		return NULL;
-	png = RSavePNGToMemory(image, outSize);
-	RReleaseImage(image);
-	return png;
-}
-
-/* the pictures wraster decodes; an SVG drawn at the size asked for */
-static unsigned char *decodeImage(void *data, const unsigned char *bytes, size_t size, int width, int height,
-				  double maxPixels, int *outWidth, int *outHeight, int *scalable)
-{
-	const char *format = RGetImageDataFormat(bytes, size);
-	RImage *image;
-	unsigned char *rgba;
-	size_t count;
-	int w, h;
-
-	(void)data;
-	if (format == NULL)
-		return NULL;
-	*scalable = strcmp(format, "SVG") == 0;
-	if (*scalable)
-		image = RRenderSVG((const char *)bytes, size, width, height);
-	else if (RGetImageDataSize(bytes, size, &w, &h) && (double)w * h > maxPixels)
-		return NULL;
-	else
-		image = RDecodeImageData(bytes, size);
-	if (image == NULL)
-		return NULL;
-	count = (size_t)image->width * (size_t)image->height;
-	rgba = malloc(count * 4);
-	if (rgba && image->format == RRGBAFormat) {
-		memcpy(rgba, image->data, count * 4);
-	} else if (rgba) {
-		for (size_t i = 0; i < count; i++) {
-			memcpy(rgba + 4 * i, image->data + 3 * i, 3);
-			rgba[4 * i + 3] = 255;
-		}
-	}
-	*outWidth = (int)image->width;
-	*outHeight = (int)image->height;
-	RReleaseImage(image);
-	return rgba;
+	DocCloseFont(DocFontOfHandle(font));
 }
 
 const SXPlatform *WingsPlatform(WMScreen *scr)
@@ -364,15 +319,12 @@ const SXPlatform *WingsPlatform(WMScreen *scr)
 		.systemColor = systemColor,
 		.bidiClass = bidiClass,
 		.imageSize = imageSize,
+		.decodeImage = decodeImage,
+		.decodesImageType = decodesImageType,
+		.openFont = openFont,
 		.inflate = inflate,
 		.brotliDecode = brotliDecode,
-		.inflatePrefix = inflatePrefix,
-		.deflate = deflate,
-		.crc32 = crc32,
-		.imageFormat = imageFormat,
-		.turnImage = turnImage,
-		.encodeImage = encodeImage,
-		.decodeImage = decodeImage,
+		.closeFont = closeFont,
 	};
 
 	if (paletteScreen == NULL)

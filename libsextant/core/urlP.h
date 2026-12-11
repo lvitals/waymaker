@@ -14,6 +14,8 @@
 #ifndef WINGS_URLP_H
 #define WINGS_URLP_H
 
+#include <Sextant/SXPlatform.h>
+
 #include <stddef.h>
 
 /* reference resolved against base (NULL: none, the reference then cleaned up only): a new string (SX_Free) */
@@ -29,5 +31,8 @@ int W_URLIsAbsolute(const char *reference);
  * when url is not a data: URL or its base64 is not valid.
  */
 unsigned char *W_ReadDataURL(const char *url, size_t *size, char **type);
+
+/* bytes the engine read: given back to the platform when its load gave them (loaded), freed when the engine's own */
+void W_ReleaseLoaded(const SXPlatform *platform, unsigned char *bytes, int loaded);
 
 #endif

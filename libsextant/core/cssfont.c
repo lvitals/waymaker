@@ -406,8 +406,9 @@ static int readableFormat(const SXPlatform *platform, const W_CSSValue *format)
 	return 0;
 }
 
-/* the font of a font file's bytes (the engine's to free): sfnt as it is, WOFF and WOFF 2 unpacked; NULL when not one */
-static SXFont *openFontBytes(W_CSSFonts *f, unsigned char *bytes, size_t size)
+/* the font of a font file's bytes (freed, or given back to the platform when its load gave them: loaded): sfnt as it
+ * is, WOFF and WOFF 2 unpacked; NULL when not one */
+static SXFont *openFontBytes(W_CSSFonts *f, unsigned char *bytes, size_t size, int loaded)
 {
 	SXFont *font = NULL;
 
@@ -436,7 +437,7 @@ static SXFont *openFontBytes(W_CSSFonts *f, unsigned char *bytes, size_t size)
 	default:
 		break;
 	}
-	SX_Free(bytes);
+	W_ReleaseLoaded(f->platform, bytes, loaded);
 	return font;
 }
 
@@ -491,11 +492,12 @@ static SXFont *loadFace(W_CSSFonts *f, WebFace *w)
 		if (url && *url) {
 			size_t size = 0;
 			unsigned char *bytes = W_ReadDataURL(url, &size, NULL);
+			int loaded = 0;
 
 			if (bytes == NULL && f->platform->load && strncasecmp(url, "data:", 5) != 0)
-				bytes = f->platform->load(f->platform->data, url, &size);
+				loaded = (bytes = f->platform->load(f->platform->data, url, &size)) != NULL;
 			if (bytes)
-				w->font = openFontBytes(f, bytes, size);
+				w->font = openFontBytes(f, bytes, size, loaded);
 			else if (f->platform->loading && f->platform->loading(f->platform->data, url))
 				break;	/* coming: the next layout has it, the entries after it not asked for */
 		}

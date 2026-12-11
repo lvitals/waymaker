@@ -28,11 +28,12 @@ make install PREFIX=/usr/local      # the libraries, include/Quill/, libquill.pc
 | `src/formats/` | the handlers of the formats |
 | `src/archive/` | the archives and LZMA |
 | `tests/` | the tests, on a test platform of their own (`tests/testplatform.h`) |
+| `examples/` | docview, a viewer and editor of documents on the engines and libwings, with its own `Makefile` and tests (`make examples`, `make check-examples`) |
 
 It knows nothing of libwings: a program links it beside libwings and
 gives it a platform. Pages come to pixels (`QLRenderDocumentPage`), files
 to thumbnails (`QLThumbnail.h`, which wmfiles uses);
-`libwings/examples/docview/` is a whole viewer and editor.
+`examples/docview/` is a whole viewer and editor.
 
 - Guide: [`docs/libquill/en`](../docs/libquill/en/01-quill.md),
   [`docs/libquill/pt-BR`](../docs/libquill/pt-BR/01-quill.md)

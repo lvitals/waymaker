@@ -1054,17 +1054,18 @@ static char *loadSheet(W_CSSCascade *c, const char *url)
 	unsigned char *bytes;
 	size_t size = 0;
 	char *text;
+	int loaded = 0;
 
 	if (url == NULL)
 		return NULL;
 	bytes = W_ReadDataURL(url, &size, NULL);
 	if (bytes == NULL && strncasecmp(url, "data:", 5) != 0 && W_URLIsAbsolute(url) && platform
 	    && platform->load)
-		bytes = platform->load(platform->data, url, &size);
+		loaded = (bytes = platform->load(platform->data, url, &size)) != NULL;
 	if (bytes == NULL)
 		return NULL;
 	text = W_DecodeCSSStylesheet(bytes, size, NULL, NULL, NULL, NULL);
-	SX_Free(bytes);
+	W_ReleaseLoaded(platform, bytes, loaded);
 	return text;
 }
 

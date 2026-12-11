@@ -2,9 +2,9 @@
  * pictures.c -- the pages of the engines as libwings' pictures (RImage), and back (platform.h)
  *
  * Quill draws a page into pixels through Sextant's raster device
- * (QLRenderDocumentPage); here they become an RImage, which libwings
- * paints. A page made from an RImage is encoded as a PNG, then put in
- * as any image file.
+ * (QLRenderDocumentPage); here they become an RImage, taken and not
+ * copied, which libwings paints. A page made from an RImage is encoded
+ * as a PNG, then put in as any image file.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -25,14 +25,14 @@ RImage *ImageFromRGBA(const unsigned char *rgba, int width, int height)
 	return image;
 }
 
-/* Quill's pixels as an RImage; status set to running out of memory when it cannot be made */
+/* Quill's pixels as an RImage, taken, not copied; status set to running out of memory when it cannot be made */
 static RImage *pagePicture(unsigned char *rgba, int width, int height, QLDocumentStatus *status)
 {
-	RImage *image = ImageFromRGBA(rgba, width, height);
+	/* rgba freed with the image, or at once when it cannot be one */
+	RImage *image = rgba ? RCreateImageWithData((unsigned)width, (unsigned)height, 1, rgba) : NULL;
 
 	if (rgba && image == NULL && status)
 		*status = QLDocumentErrorNoMemory;
-	free(rgba);
 	return image;
 }
 

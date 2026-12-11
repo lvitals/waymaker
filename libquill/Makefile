@@ -9,6 +9,8 @@
 #   make                 build libquill.a and libquill.so (builds ../libsextant first)
 #   make check           build and run the test suite (and check-layers, check-exports)
 #   make check-layers    the engine builds on the C library and Sextant's public API alone
+#   make examples        build the example program, docview (examples/docview: libwings beside, its own Makefile)
+#   make check-examples  build and run its tests
 #   make install PREFIX=/usr/local
 #
 # Sanitizers:  make clean check CFLAGS="-std=c99 -g -O1 -fsanitize=address,undefined" \
@@ -145,7 +147,22 @@ uninstall:
 	for h in $(PUBLIC_HEADERS); do rm -f $(DESTDIR)$(PREFIX)/include/Quill/$${h##*/}; done
 	-rmdir $(DESTDIR)$(PREFIX)/include/Quill 2>/dev/null
 
-clean:
+clean: clean-examples
 	rm -f libquill.a libquill.so libquill.so.$(SOVERSION) libquill.so.$(VERSION) $(OBJS) $(TESTS) $(TEST_OBJS)
 
-.PHONY: all test check check-layers check-exports install install-so uninstall clean FORCE
+.PHONY: all test check check-layers check-exports install install-so uninstall clean examples check-examples clean-examples FORCE
+
+# --- the example program ------------------------------------------------
+# docview, the viewer of documents: a program on the engine and libwings, with its own
+# Makefile (the libraries it links) and tests.
+# The engine never depends on it (check-layers reads no file of examples/)
+EXAMPLE_PROGRAMS = examples/docview
+
+examples: FORCE
+	@for d in $(EXAMPLE_PROGRAMS); do (cd $$d && $(MAKE)) || exit 1; done
+
+check-examples: FORCE
+	@for d in $(EXAMPLE_PROGRAMS); do (cd $$d && $(MAKE) check) || exit 1; done
+
+clean-examples: FORCE
+	@for d in $(EXAMPLE_PROGRAMS); do (cd $$d && $(MAKE) clean) || exit 1; done

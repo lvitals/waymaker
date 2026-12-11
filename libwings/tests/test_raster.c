@@ -56,6 +56,31 @@ static void testCreate(void)
 	RReleaseImage(img);
 }
 
+/* pixels taken by an image and given back, without a copy; a copy when the image is still held */
+static void testAdoptedPixels(void)
+{
+	unsigned char *data = malloc(4 * 3 * 2), *back;
+	RImage *img, *held;
+
+	memset(data, 7, 4 * 3 * 2);
+	img = RCreateImageWithData(4, 2, 0, data);
+	CHECK(img != NULL);
+	CHECK(img->data == data);
+	CHECK(!RImageHasAlpha(img));
+	CHECK(pixelIs(img, 3, 1, 7, 7, 7));
+	back = RReleaseImageTakingData(img);
+	CHECK(back == data);
+	img = RCreateImageWithData(4, 2, 0, back);
+	held = RRetainImage(img);
+	back = RReleaseImageTakingData(img);
+	CHECK(back != NULL && back != held->data);
+	CHECK(back && memcmp(back, held->data, 4 * 3 * 2) == 0);
+	RReleaseImage(held);
+	free(back);
+	CHECK(RCreateImageWithData(0, 2, 1, malloc(8)) == NULL);	/* the data freed (no leak under sanitizers) */
+	CHECK(RReleaseImageTakingData(NULL) == NULL);
+}
+
 static void testGradients(void)
 {
 	RColor black = rgb(0, 0, 0), white = rgb(255, 255, 255), red = rgb(255, 0, 0);
@@ -1105,6 +1130,7 @@ int main(void)
 	RUN(testChecksums);
 	RUN(testBrotli);
 	RUN(testCreate);
+	RUN(testAdoptedPixels);
 	RUN(testGradients);
 	RUN(testTransforms);
 	RUN(testCompositing);

@@ -125,6 +125,12 @@ const char *RMessageForError(int errorCode);
 RImage *RCreateImage(unsigned width, unsigned height, int alpha);
 RImage *RCreateImageFromData(unsigned width, unsigned height, int alpha,
 			     const unsigned char *data);	/* copies */
+/* data (malloc'ed, width x height x 3 or 4 bytes) taken, not copied: freed with the image; NULL (data freed) when
+ * the size is not one an image has or memory runs out */
+RImage *RCreateImageWithData(unsigned width, unsigned height, int alpha, unsigned char *data);
+/* the image released, its pixels kept and given (malloc'ed, the caller frees them): without a copy when nothing
+ * else holds the image, copied when something does; NULL when memory runs out */
+unsigned char *RReleaseImageTakingData(RImage *image);
 RImage *RRetainImage(RImage *image);
 void RReleaseImage(RImage *image);
 RImage *RCloneImage(RImage *image);

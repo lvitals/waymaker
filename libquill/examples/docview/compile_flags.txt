@@ -2,9 +2,9 @@
 -D_POSIX_C_SOURCE=200809L
 -I.
 -I../../include
--I../../tests
 -I../../../libsextant/include
--DWINGS_DIR="../.."
+-I../../../libwings/include
+-I../../../libwings/tests
 -Wall
 -Wextra
 -Wpedantic

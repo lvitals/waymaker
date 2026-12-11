@@ -14,4 +14,4 @@ the Recommendation (5):
 Unpacked by Sextant (`core/woff2.c`), every table but glyf, loca and head
 is the same, byte for byte, as `woff2_decompress` gives, and every glyph
 the same points, contours, instructions and bounding box.
-`examples/wmbrowser/tests/test_csslayout.c` lays text out in it.
+`../libsextant/examples/wmbrowser/tests/test_csslayout.c` lays text out in it.

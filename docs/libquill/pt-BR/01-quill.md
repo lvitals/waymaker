@@ -60,7 +60,7 @@ Sextant; a miniatura de um arquivo com o `QLDocumentThumbnail` de
 `Quill/QLThumbnail.h`. Compile com
 `cc -std=c99 programa.c $(pkg-config --cflags --libs libquill)`.
 
-O exemplo completo é `libwings/examples/docview/` (`make examples`): um
+O exemplo completo é `libquill/examples/docview/` (`make examples`): um
 visualizador e editor de qualquer formato registrado, com rolagem contínua,
 zoom, propriedades, inserção, remoção e reordenação de páginas, Salvar como
 em qualquer formato gravável, e modos sem tela (`-info`, `-convert`,
@@ -232,7 +232,7 @@ entrada são o ponto da sua página em pontos, negativos para o topo.
 
 ### Mostrar um documento
 
-O widget do docview (`libwings/examples/docview/documentview.c`, feito
+O widget do docview (`libquill/examples/docview/documentview.c`, feito
 com a API pública de widgets da libwings) mostra um documento numa janela: as páginas roladas como uma só, zoom,
 seleção, busca, links, o arquivo aberto de novo quando muda no disco.
 Veja o guia da libwings, [capítulo 13](../../libwings/pt-BR/13-motores.md).

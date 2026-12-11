@@ -60,7 +60,7 @@ device; the thumbnail of a file with `QLDocumentThumbnail` of
 `Quill/QLThumbnail.h`. Build with
 `cc -std=c99 program.c $(pkg-config --cflags --libs libquill)`.
 
-The complete example is `libwings/examples/docview/` (`make examples`): a
+The complete example is `libquill/examples/docview/` (`make examples`): a
 viewer and editor of every registered format, with continuous scrolling,
 zoom, properties, pages inserted, removed and reordered, Save As in any
 writable format, and modes without a display (`-info`, `-convert`,
@@ -230,7 +230,7 @@ for (int i = 0; QLGetDocumentOutlineItem(doc, i, &item); i++)
 
 ### Showing a document
 
-docview's widget (`libwings/examples/docview/documentview.c`, made with
+docview's widget (`libquill/examples/docview/documentview.c`, made with
 libwings' public API for widgets) shows a document in a window: its
 pages scrolled as one, zoom, selection, search, links, the file opened
 again when it changes on disk. See the libwings guide,

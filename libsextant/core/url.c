@@ -444,3 +444,11 @@ unsigned char *W_ReadDataURL(const char *url, size_t *size, char **type)
 	}
 	return body;
 }
+
+void W_ReleaseLoaded(const SXPlatform *platform, unsigned char *bytes, int loaded)
+{
+	if (bytes && loaded && platform && platform->releaseLoaded)
+		platform->releaseLoaded(platform->data, bytes);
+	else
+		SX_Free(bytes);
+}

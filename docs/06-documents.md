@@ -49,7 +49,7 @@ composes it (the platform, the pages as pixels, a view of its own) is
  applications     docview · wmbrowser · wmfiles (thumbnails) · wmedit
                                    │   (each composes the libraries it needs)
  libwings         the widgets; a program's own views of documents and pages
-                  (examples/docview, examples/wmbrowser), WMAddThumbnailReader
+                  (libquill/examples/docview, libsextant/examples/wmbrowser), WMAddThumbnailReader
                                    │
  Quill            Quill/Quill.h — QLDocument, formats, pages, metadata, saving
  (libquill)       ├─ fixed-page handlers:  PDF, XPS, PS/EPS, DVI, DjVu, fax, comic books
@@ -182,7 +182,7 @@ begin and end an isolated transparency group with an opacity and one of
 the 16 blend modes, and fill a glyph of a font. Each paint also carries
 a constant opacity and a blend mode.
 
-Fonts (`libwings/examples/docview/docfont.c`) are font files read by `libwings/src/otfont.c`, from
+Fonts (`libquill/examples/docview/docfont.c`) are font files read by `libwings/src/otfont.c`, from
 memory as documents embed them: TrueType, OpenType, bare CFF (PDF's
 Type1C and CIDFontType0C) and Type 1 (PFA with a binary or hexadecimal
 private part, as PDF embeds it, and PFB; `libwings/src/type1.c`: eexec and
@@ -255,10 +255,10 @@ separate, large items after the HTML5 layout.
 
 ## 4. Examples
 
-- `libwings/examples/docview/`: viewer and editor of every registered
+- `libquill/examples/docview/`: viewer and editor of every registered
   format, with a widget of its own (`documentview.c`). It has no code per
   format: a new format shows up in it without a change.
-- `libwings/examples/wmbrowser/`: a viewer of web pages on Sextant, with
+- `libsextant/examples/wmbrowser/`: a viewer of web pages on Sextant, with
   a widget of its own (`webview.c`): links, fragments, back and forward.
 
 ## 5. References read

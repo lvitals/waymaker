@@ -44,8 +44,8 @@ libwings:
 | inflate, deflate, CRC-32, Brotli | `WINGs/WCompress.h` |
 | imagens | wraster: `RGetImageDataFormat`, `RDecodeImageData`, `RRenderSVG`, `RSavePNGToMemory`, `RRotateImage` |
 
-`libwings/examples/docview/platform.c` é uma completa;
-`libwings/examples/wmbrowser/platform.c`, a parte de que a web precisa.
+`libquill/examples/docview/platform.c` é uma completa;
+`libsextant/examples/wmbrowser/platform.c`, a parte de que a web precisa.
 
 ## 13.2 Pixels
 
@@ -101,12 +101,12 @@ WMAddThumbnailReader(&documents);
 
 ## 13.5 Os exemplos
 
-- `libwings/examples/docview/`: visualizador e editor de todo formato
+- `libquill/examples/docview/`: visualizador e editor de todo formato
   que o Quill lê. `documentview.c` é o widget dele (páginas roladas como
   uma só, zoom, seleção, busca, links, o arquivo aberto de novo quando
   muda no disco), `platform.c` e `pictures.c` a plataforma e as páginas
   como `RImage`, `docfont.c` as fontes que ele dá aos motores.
-- `libwings/examples/wmbrowser/`: visualizador de páginas web sobre o
+- `libsextant/examples/wmbrowser/`: visualizador de páginas web sobre o
   Sextant. `webview.c` é o widget dele (links, fragmentos, voltar e
   avançar, recarregar mantendo a rolagem, e zoom: a página disposta na
   largura que o zoom deixa em pixels CSS e pintada em escala, como o
@@ -136,20 +136,21 @@ WMAddThumbnailReader(&documents);
   uma lista de fontes espera o arquivo em vez de baixar o formato
   seguinte.
 
-Cada um tem seu próprio `Makefile`, que declara as bibliotecas que
-linka (docview: libwings, libquill, libsextant; wmbrowser: libwings,
-libsextant, OpenSSL, threads) e compila seus testes (`tests/`): `make`
-e `make check` em `examples/docview` ou `examples/wmbrowser`. Da
-libwings, `make examples` os compila com as árvores dos motores ao lado
-(`../libsextant`, `../libquill`) e `make check-examples` roda os testes
-deles, no backend headless.
+Cada um fica na árvore do motor que demonstra (o wmbrowser em
+`libsextant/examples/`, o docview em `libquill/examples/`) e tem seu
+próprio `Makefile`, que declara as bibliotecas que linka (docview:
+libwings, libquill, libsextant; wmbrowser: libwings, libsextant,
+OpenSSL, threads) e compila seus testes (`tests/`): `make` e `make
+check` na pasta dele, ou `make examples` e `make check-examples` na
+árvore do motor. Os testes rodam no backend headless.
 
 ## 13.6 O que mantém assim
 
 - `make check-layers` (libwings) falha se um arquivo da libwings, dos
   testes ou dos exemplos de widgets incluir um cabeçalho de motor
-  (`Sextant/`, `Quill/`); só `examples/docview/` e `examples/wmbrowser/`,
-  que são programas, incluem.
+  (`Sextant/`, `Quill/`); o wmbrowser e o docview, programas nas árvores
+  dos motores, incluem. O check-layers dos motores não lê nenhum arquivo
+  dos `examples/` deles.
 - `make check-exports` (libwings) falha se a `libwings.so` exportar um
   nome que os cabeçalhos públicos não declaram, ou esconder um que
   declaram.

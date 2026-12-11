@@ -4,8 +4,8 @@
 #
 #   make                 build libwings.a and libwings.so
 #   make check           build and run the test suite
-#   make examples        build the example programs (docview and wmbrowser with the engines beside)
-#   make check-examples  build and run the tests of docview and wmbrowser
+#   make examples        build the example programs of the widgets (the programs of the engines,
+#                        wmbrowser and docview, are examples of ../libsextant and ../libquill)
 #   make tools           build the maintainer tools (font and color generators)
 #   make fontdata FONTDIR=/usr/share/fonts/gnu-free   regenerate src/fontdata.c
 #   make fonts NOTODIR=... ADWAITADIR=... CJKDIR=...  regenerate data/fonts (Waymaker Sans, Mono, Sans CJK, Sans Hebrew)
@@ -98,11 +98,6 @@ EXAMPLE_OBJS = examples/gallery.o examples/colorpick.o examples/fontl.o examples
 	examples/wmquery.o examples/wmfile.o examples/mywidget.o examples/wmapps.o examples/calc.o \
 	examples/wmalert.o examples/basics.o examples/containers.o examples/fontpanel.o examples/textview.o \
 	examples/imageview.o examples/dockapp.o examples/layout.o
-
-# docview and wmbrowser: programs of documents and of the web, each with a widget and a
-# platform of its own, libwings and the engines (../libsextant, ../libquill) composed.
-# Each is built by its own Makefile, which declares the libraries it links, and has its tests
-PROGRAM_EXAMPLES = examples/docview examples/wmbrowser
 
 TEST_HEADERS = tests/test.h tests/testui.h
 
@@ -231,8 +226,8 @@ check-exports: libwings.so libwings.a
 	@rm -f .public-names .exported-names .defined-names
 
 # libwings is the toolkit alone: no file of it, of its tests or of its examples of widgets
-# includes the engines (Sextant/, Quill/). docview and wmbrowser (examples/docview,
-# examples/wmbrowser) are programs that link them beside it
+# includes the engines (Sextant/, Quill/). wmbrowser and docview, the examples of the
+# engines (../libsextant/examples, ../libquill/examples), link libwings beside them
 check-layers:
 	@if grep -n -E '#include *[<"](Sextant|Quill)/' src/*.c src/*.h include/*.h include/WINGs/*.h \
 		tests/*.c tests/*.h examples/*.c; then \
@@ -240,7 +235,7 @@ check-layers:
 
 # --- examples -----------------------------------------------------------
 
-examples: $(EXAMPLES) program-examples
+examples: $(EXAMPLES)
 
 examples/gallery: examples/gallery.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ examples/gallery.o libwings.a $(LIBS)
@@ -412,22 +407,10 @@ uninstall:
 	rm -rf $(DESTDIR)$(PREFIX)/share/fonts/waymaker
 	-rmdir $(DESTDIR)$(PREFIX)/include/WINGs 2>/dev/null
 
-clean: clean-examples
+clean:
 	rm -f libwings.a libwings.so libwings.so.$(SOVERSION) libwings.so.$(VERSION) $(OBJS) \
 		$(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genkeysyms tools/mkfonts tools/po2c src/catalog.c \
 		$(EXAMPLES) $(EXAMPLE_OBJS) tests/*.png
 	rm -rf tests/accounts.tmp tests/sessions.tmp
 
-.PHONY: all test check check-layers check-exports keysyms tools fontdata rgbtable bidiclass webpdata brotlidata fonts pot install install-so uninstall clean examples program-examples check-examples clean-examples FORCE
-
-# --- docview and wmbrowser ----------------------------------------------
-# each has its Makefile, which says what it links and builds its tests
-
-program-examples: FORCE
-	@for d in $(PROGRAM_EXAMPLES); do (cd $$d && $(MAKE)) || exit 1; done
-
-check-examples: FORCE
-	@for d in $(PROGRAM_EXAMPLES); do (cd $$d && $(MAKE) check) || exit 1; done
-
-clean-examples: FORCE
-	@for d in $(PROGRAM_EXAMPLES); do (cd $$d && $(MAKE) clean) || exit 1; done
+.PHONY: all test check check-layers check-exports keysyms tools fontdata rgbtable bidiclass webpdata brotlidata fonts pot install install-so uninstall clean examples FORCE

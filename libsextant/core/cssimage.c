@@ -33,6 +33,7 @@ struct W_CSSImage {
 	char *url;			/* as it was looked up: absolute when there is a base; NULL an inline <svg> */
 	int ok;				/* an image the platform reads */
 	unsigned char *data;		/* its bytes, kept for the device that draws them */
+	int loaded;			/* ... the platform's load's: given back to it (W_ReleaseLoaded) */
 	size_t size;
 	SXImage graphic;	/* the image drawn: data, and what a device decoded of it */
 	double width, height, ratio;	/* natural: below 0, 0 when none */
@@ -113,7 +114,7 @@ static void identify(const W_CSSLayout *l, W_CSSImage *image)
 	if (image->ok) {
 		SXInitImage(&image->graphic, image->data, image->size);
 	} else {
-		SX_Free(image->data);
+		W_ReleaseLoaded(platform, image->data, image->loaded);
 		image->data = NULL;
 	}
 }
@@ -137,8 +138,10 @@ W_CSSImage *W_CSSLayoutImage(W_CSSLayout *l, const char *url)
 	image->width = image->height = -1;
 	image->data = W_ReadDataURL(absolute, &image->size, NULL);
 	if (image->data == NULL && l->options.platform && l->options.platform->load
-	    && strncasecmp(absolute, "data:", 5) != 0)
+	    && strncasecmp(absolute, "data:", 5) != 0) {
 		image->data = l->options.platform->load(l->options.platform->data, absolute, &image->size);
+		image->loaded = image->data != NULL;
+	}
 	identify(l, image);
 	keep(l, image);
 	addToTable(l, image);
@@ -481,7 +484,7 @@ void W_CSSFreeImages(W_CSSLayout *l)
 
 		SX_Free(image->url);
 		SXClearImage(&image->graphic);
-		SX_Free(image->data);
+		W_ReleaseLoaded(l->options.platform, image->data, image->loaded);
 		SX_Free(image);
 	}
 	SX_Free(l->images);

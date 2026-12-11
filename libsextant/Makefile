@@ -8,6 +8,9 @@
 #   make                 build libsextant.a and libsextant.so
 #   make check           build and run the test suite (and check-layers, check-version, check-exports)
 #   make check-layers    the engine builds on the C library alone
+#   make examples        build the example program, wmbrowser (examples/wmbrowser: libwings and
+#                        OpenSSL beside, its own Makefile)
+#   make check-examples  build and run its tests
 #   make tools           build the maintainer tools (the generators of the tables)
 #   make linebreakdata UCD=.../ucd                      regenerate core/linebreakdata.c (LineBreak, EastAsianWidth, emoji, categories)
 #   make casemapdata UCD=.../ucd                       regenerate core/casemapdata.c (UnicodeData, SpecialCasing)
@@ -246,9 +249,25 @@ uninstall:
 	for h in $(PUBLIC_HEADERS); do rm -f $(DESTDIR)$(PREFIX)/include/Sextant/$${h##*/}; done
 	-rmdir $(DESTDIR)$(PREFIX)/include/Sextant 2>/dev/null
 
-clean:
+clean: clean-examples
 	rm -f libsextant.a libsextant.so libsextant.so.$(SOVERSION) libsextant.so.$(VERSION) $(OBJS) \
 		$(TESTS) $(TEST_OBJS) $(TOOLS)
 
 .PHONY: all test check check-layers check-version tools linebreakdata casemapdata encodingdata htmlentities htmlstyle counterstyles woff2data \
-	cssdefinitions check-exports install install-so uninstall clean
+	cssdefinitions check-exports install install-so uninstall clean examples check-examples clean-examples FORCE
+
+# --- the example program ------------------------------------------------
+# wmbrowser, the web browser: a program on the engine and libwings, with its own
+# Makefile (the libraries it links) and tests.
+# The engine never depends on it (check-layers reads no file of examples/)
+EXAMPLE_PROGRAMS = examples/wmbrowser
+
+examples: FORCE
+	@for d in $(EXAMPLE_PROGRAMS); do (cd $$d && $(MAKE)) || exit 1; done
+
+check-examples: FORCE
+	@for d in $(EXAMPLE_PROGRAMS); do (cd $$d && $(MAKE) check) || exit 1; done
+
+clean-examples: FORCE
+	@for d in $(EXAMPLE_PROGRAMS); do (cd $$d && $(MAKE) clean) || exit 1; done
+FORCE:

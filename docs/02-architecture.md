@@ -41,8 +41,8 @@ Dependency rules:
   is the toolkit alone and knows neither: each library has its own API
   and one responsibility, and a program that needs the engines links
   them beside libwings and composes them (wmfiles: Quill's thumbnails
-  in the file panel; `libwings/examples/docview/` and
-  `libwings/examples/wmbrowser/`). Each tree checks its own layers and
+  in the file panel; `libquill/examples/docview/` and
+  `libsextant/examples/wmbrowser/`). Each tree checks its own layers and
   exports (`make check-layers`, `make check-exports`):
 
 ```

@@ -83,6 +83,51 @@ RImage *RRetainImage(RImage *image)
 	return image;
 }
 
+RImage *RCreateImageWithData(unsigned width, unsigned height, int alpha, unsigned char *data)
+{
+	RImage *image;
+
+	if (data == NULL || width == 0 || height == 0 || width > 32767 || height > 32767) {
+		free(data);
+		RErrorCode = RERR_BADIMAGEFILE;
+		return NULL;
+	}
+	image = calloc(1, sizeof(RImage));
+	if (image == NULL) {
+		free(data);
+		RErrorCode = RERR_NOMEMORY;
+		return NULL;
+	}
+	image->width = (int)width;
+	image->height = (int)height;
+	image->format = alpha ? RRGBAFormat : RRGBFormat;
+	image->refCount = 1;
+	image->data = data;
+	return image;
+}
+
+unsigned char *RReleaseImageTakingData(RImage *image)
+{
+	unsigned char *data;
+	size_t size;
+
+	if (image == NULL)
+		return NULL;
+	if (image->refCount == 1) {
+		data = image->data;
+		free(image);
+		return data;
+	}
+	size = (size_t)image->width * (size_t)image->height * (image->format == RRGBAFormat ? 4 : 3);
+	data = malloc(size);
+	if (data)
+		memcpy(data, image->data, size);
+	else
+		RErrorCode = RERR_NOMEMORY;
+	RReleaseImage(image);
+	return data;
+}
+
 void RReleaseImage(RImage *image)
 {
 	if (image == NULL)

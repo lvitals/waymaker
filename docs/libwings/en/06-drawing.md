@@ -231,7 +231,7 @@ RReleaseImage(img);
 
 | Group | Functions |
 |---|---|
-| creating | `RCreateImage(w, h, alpha)`, `RCreateImageFromData`, `RCloneImage`, `RGetSubImage`, `RCreateImageFromXPMData`, `RCreateImageFromPNGData` |
+| creating | `RCreateImage(w, h, alpha)`, `RCreateImageFromData` (copies), `RCreateImageWithData` (takes the pixels, no copy), `RCloneImage`, `RGetSubImage`, `RCreateImageFromXPMData`, `RCreateImageFromPNGData` |
 | loading | `RLoadImage`, `RLoadImageAtSize`, `RLoadSVG`, `RRenderSVG`, `RLoadSVGWithColors`, `RRenderSVGWithColors`, `RLoadIconAtSize`, `RSupportedFileFormats`, `RGetImageFileFormat` |
 | saving | `RSaveImage(img, file, "PNG")`, `RSavePNGToMemory`, `RSavePNGWithText`, `RPNGText`, `RSaveJPEG`, `RSaveJPEGToMemory` |
 | pixels | `RGetPixel`, `RPutPixel`, `ROperatePixel`, `RPutPixels`, `ROperatePixels` |
@@ -241,7 +241,7 @@ RReleaseImage(img);
 | geometry | `RScaleImage`, `RSmoothScaleImage`, `RSetSmoothScaleFilter`, `RRotateImage`, `RFlipImage`, `RMakeTiledImage`, `RMakeCenteredImage` |
 | gradients | `RRenderGradient`, `RRenderMultiGradient`, `RRenderInterwovenGradient` |
 | colors | `RParseColor`, `RRGBtoHSV`, `RHSVtoRGB` |
-| references | `RRetainImage`, `RReleaseImage`; errors: `RMessageForError` |
+| references | `RRetainImage`, `RReleaseImage`, `RReleaseImageTakingData` (released, its pixels kept: no copy when nothing else holds it); errors: `RMessageForError` |
 
 `RIconColors` gives an SVG icon of the KDE kind (`currentColor` classes) the
 colors of where it is drawn.

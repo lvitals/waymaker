@@ -1,8 +1,9 @@
-# docview -- viewer of documents, an example program of libwings
+# docview -- viewer of documents, an example program of libquill
 #
-# The document engine (Quill, ../../../libquill) reads the documents, the web engine
-# (Sextant, ../../../libsextant) lays them out and libwings shows them: three libraries,
-# each built in its own tree, that docview links beside each other.
+# The document engine (Quill, this tree: ../..) reads the documents, the
+# web engine (Sextant, ../../../libsextant) lays them out and libwings
+# (../../../libwings) shows them: three libraries, each built in its own
+# tree, that docview links beside each other.
 #
 # Plain POSIX make; needs only a C99 compiler and libc.
 #
@@ -22,9 +23,9 @@ LDFLAGS =
 LIBS = -lm
 
 # the libraries docview uses, each from its tree
-WINGS = ../..
+WINGS = ../../../libwings
 SEXTANT = ../../../libsextant
-QUILL = ../../../libquill
+QUILL = ../..
 
 CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -I. -I$(WINGS)/include -I$(SEXTANT)/include \
 	-I$(QUILL)/include $(CPPFLAGS)
