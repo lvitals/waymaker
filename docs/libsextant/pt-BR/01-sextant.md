@@ -122,6 +122,7 @@ são de `malloc`: o Sextant os libera.
 | `SXLayout *SXLayoutDocument(cascade, document, const SXLayoutOptions *)` | o documento disposto: viewport, URL base, plataforma |
 | `void SXLayoutSize(layout, double *width, double *height)` | até onde o conteúdo vai |
 | `void SXPaintLayout(layout, SXDevice *, SXMatrix cssToPage)` | pintado por um dispositivo, na ordem do CSS 2.1, apêndice E; cada `a` com `href` dado ao dispositivo como link (`addLink`), o endereço resolvido |
+| `void SXPaintLayoutScrolled(layout, SXDevice *, SXMatrix cssToPage, double scrollX, double scrollY)` | o mesmo, como a viewport o mostra rolada até `scrollX`, `scrollY` px CSS: cada caixa `position: fixed` movida com a viewport, cada `sticky` presa às bordas que seus insets dão, dentro do bloco de contenção (Positioned Layout 3); `SXPaintLayout` é este sem rolagem |
 | `SXLayoutBorderBox`, `SXLayoutLineCount`, `SXLayoutLine`, `SXLayoutLineText`, `SXLayoutMarker` | a caixa de um elemento, as linhas e o texto delas, o marcador de um item de lista |
 | `int SXLayoutColor(layout, element, property, double rgba[4])` | uma cor usada |
 | `int SXPaginate(layout, double height, SXPage **pages)` | o layout cortado em páginas (disponha com o meio "print", a área da página como viewport) |

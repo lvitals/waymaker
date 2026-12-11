@@ -79,6 +79,9 @@ void SetWebViewLinkAction(WebView *view, WebViewLinkAction *action, void *data);
 void SetWebViewZoom(WebView *view, double zoom);
 double GetWebViewZoom(WebView *view);
 
+/* the page scrolled to x, y (logical pixels of its content), as far as it goes */
+void ScrollWebViewTo(WebView *view, int x, int y);
+
 /* the link at a point of the view's content (logical pixels), NULL none; the view keeps the string */
 const char *GetWebViewLinkAt(WebView *view, int x, int y);
 

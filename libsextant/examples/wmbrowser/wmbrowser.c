@@ -17,7 +17,8 @@
  * status line says what is loading.
  *
  *   wmbrowser [URL|FILE]                       on Wayland
- *   wmbrowser -snapshot PNG URL|FILE           the window, rendered to a PNG without a display
+ *   wmbrowser -snapshot PNG URL|FILE [Y]       the window, rendered to a PNG without a display (the page
+ *                                              scrolled Y pixels down)
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -447,12 +448,13 @@ static void showWindow(void)
 
 static void usage(const char *program)
 {
-	fprintf(stderr, "usage: %s [URL|FILE]\n       %s -snapshot PNG URL|FILE\n", program, program);
+	fprintf(stderr, "usage: %s [URL|FILE]\n       %s -snapshot PNG URL|FILE [Y]\n", program, program);
 }
 
 int main(int argc, char **argv)
 {
 	const char *snapshot = NULL, *page = NULL;
+	int scrollY = 0;
 
 #ifdef M_MMAP_THRESHOLD
 	mallopt(M_MMAP_THRESHOLD, MMAP_THRESHOLD);
@@ -460,9 +462,11 @@ int main(int argc, char **argv)
 	WMInitializeApplication("WMBrowser", &argc, argv);
 	/* a server that closes while TLS writes ends that load, not the program */
 	signal(SIGPIPE, SIG_IGN);
-	if (argc == 4 && strcmp(argv[1], "-snapshot") == 0) {
+	if ((argc == 4 || argc == 5) && strcmp(argv[1], "-snapshot") == 0) {
 		snapshot = argv[2];
 		page = argv[3];
+		if (argc == 5)
+			scrollY = atoi(argv[4]);
 	} else if (argc == 2 && argv[1][0] != '-') {
 		page = argv[1];
 	} else if (argc != 1) {
@@ -486,6 +490,7 @@ int main(int argc, char **argv)
 		/* the page and what it points to, as they come */
 		while (GetWebViewPending(app.view) > 0 && time(NULL) < until)
 			WHandleEvents(100);
+		ScrollWebViewTo(app.view, 0, scrollY);
 		WMFlushScreen(app.screen);
 		image = WMHeadlessSnapshotSurface(W_ViewSurface(WMWidgetView(app.window)));
 		if (image == NULL || !RSaveImage(image, snapshot, "PNG")) {

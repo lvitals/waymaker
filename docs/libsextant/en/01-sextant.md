@@ -121,6 +121,7 @@ library's: `free()`. The bytes a platform's `load` returns are
 | `SXLayout *SXLayoutDocument(cascade, document, const SXLayoutOptions *)` | the document laid out: viewport, base URL, platform |
 | `void SXLayoutSize(layout, double *width, double *height)` | how far the content reaches |
 | `void SXPaintLayout(layout, SXDevice *, SXMatrix cssToPage)` | painted through a device, in the order of CSS 2.1, appendix E; each `a` with an `href` given to the device as a link (`addLink`), its address resolved |
+| `void SXPaintLayoutScrolled(layout, SXDevice *, SXMatrix cssToPage, double scrollX, double scrollY)` | the same, as the viewport shows it scrolled to `scrollX`, `scrollY` CSS px: each `position: fixed` box moved with the viewport, each `sticky` one stuck to the edges its insets give, inside its containing block (Positioned Layout 3); `SXPaintLayout` is this unscrolled |
 | `SXLayoutBorderBox`, `SXLayoutLineCount`, `SXLayoutLine`, `SXLayoutLineText`, `SXLayoutMarker` | an element's box, its lines and their text, a list item's marker |
 | `int SXLayoutColor(layout, element, property, double rgba[4])` | a used color |
 | `int SXPaginate(layout, double height, SXPage **pages)` | the layout cut into pages (lay it out with the medium "print", the page area as the viewport) |

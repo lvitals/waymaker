@@ -119,7 +119,8 @@ struct WebView {
 	double cascadeWidth, cascadeHeight;
 	int stylesStale;	/* a style sheet (or what is not a picture) came, or a new page: the cascade made again */
 	SXLayout *layout;
-	SXLinks *links;
+	SXLinks *links;		/* where the links are with the page scrolled to linksScroll (fixed and sticky ones move) */
+	WMPoint linksScroll;
 	double laidWidth;	/* the width shown the layout was made for, logical pixels */
 	double laidZoom;	/* and the zoom */
 	double zoom;		/* logical pixels a CSS pixel */
@@ -177,6 +178,22 @@ static long monotonicMs(void)
 	return (long)t.tv_sec * MS_PER_SECOND + t.tv_nsec / NS_PER_MS;
 }
 
+/* the links of the layout, with the page scrolled as it is shown */
+static void makeLinks(WebView *wv)
+{
+	WMRect visible = WMGetScrollViewVisibleRect(wv->scroll);
+	SXDevice *linkDevice = SXNewLinkDevice();
+
+	SXFreeLinks(wv->links);
+	wv->links = NULL;
+	wv->linksScroll = visible.pos;
+	if (linkDevice == NULL)
+		return;
+	SXPaintLayoutScrolled(wv->layout, linkDevice, (SXMatrix){ 1, 0, 0, 1, 0, 0 }, visible.pos.x / wv->zoom,
+			      visible.pos.y / wv->zoom);
+	wv->links = SXFinishLinkDevice(linkDevice);
+}
+
 /* the page laid out at the width shown, in CSS pixels at the zoom, the canvas sized to it */
 static void relayout(WebView *wv)
 {
@@ -186,7 +203,6 @@ static void relayout(WebView *wv)
 	double width = WMAX(1, (double)visible.size.width / wv->zoom);
 	double height = WMAX(1, (double)visible.size.height / wv->zoom);
 	double w = 0, h = 0;
-	SXDevice *linkDevice;
 
 	dropLayout(wv);
 	wv->laidWidth = (double)visible.size.width;
@@ -216,11 +232,7 @@ static void relayout(WebView *wv)
 	}
 	if (wv->layout) {
 		SXLayoutSize(wv->layout, &w, &h);
-		linkDevice = SXNewLinkDevice();
-		if (linkDevice) {
-			SXPaintLayout(wv->layout, linkDevice, (SXMatrix){ 1, 0, 0, 1, 0, 0 });
-			wv->links = SXFinishLinkDevice(linkDevice);
-		}
+		makeLinks(wv);
 	}
 	wv->contentWidth = WMAX((int)visible.size.width, (int)ceil(w * wv->zoom));
 	wv->contentHeight = WMAX((int)visible.size.height, (int)ceil(h * wv->zoom));
@@ -252,6 +264,7 @@ static void paintCanvas(WMView *view, WMPainter *p, void *data)
 	unsigned char *rgba;
 	SXDevice *device;
 	uint32_t *pixels;
+	WMRect visible;
 
 	(void)view;
 	if (wv->layout == NULL || width == 0 || height == 0) {
@@ -269,7 +282,9 @@ static void paintCanvas(WMView *view, WMPainter *p, void *data)
 		return;
 	}
 	/* the part asked for moved onto the pixels made: a layout px is zoom of the device's points */
-	SXPaintLayout(wv->layout, device, (SXMatrix){ wv->zoom, 0, 0, wv->zoom, -clip.pos.x, -clip.pos.y });
+	visible = WMGetScrollViewVisibleRect(wv->scroll);
+	SXPaintLayoutScrolled(wv->layout, device, (SXMatrix){ wv->zoom, 0, 0, wv->zoom, -clip.pos.x, -clip.pos.y },
+			      visible.pos.x / wv->zoom, visible.pos.y / wv->zoom);
 	SXFinishRasterDevice(device);
 	pixels = toARGB(rgba, (size_t)width * (size_t)height);
 	free(rgba);
@@ -598,6 +613,11 @@ static void scrollTo(WebView *wv, int x, int y)
 	WMScrollViewScrollPoint(wv->scroll, wmkpoint(x, y));
 }
 
+void ScrollWebViewTo(WebView *wv, int x, int y)
+{
+	scrollTo(wv, x, y);
+}
+
 /* the page parsed shown from its top; url its address (may be NULL) */
 static void showDocument(WebView *wv, SXNode *document, const char *url)
 {
@@ -878,6 +898,11 @@ double GetWebViewZoom(WebView *wv)
 
 static const SXLink *linkAt(WebView *wv, int x, int y)
 {
+	WMRect visible = WMGetScrollViewVisibleRect(wv->scroll);
+
+	/* scrolled since they were found: found again where fixed and sticky boxes are now */
+	if (wv->layout && (visible.pos.x != wv->linksScroll.x || visible.pos.y != wv->linksScroll.y))
+		makeLinks(wv);
 	return wv->links ? SXLinkAtPoint(wv->links, x / wv->zoom, y / wv->zoom) : NULL;
 }
 

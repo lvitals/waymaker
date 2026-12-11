@@ -54,6 +54,13 @@ void SXLayoutSize(const SXLayout *layout, double *width, double *height);
 /* the layout painted through device; cssToPage takes CSS px to the device's page. Its links (each a with an href,
  * its address resolved) are given to the device too (SXAddLink: a link device, SXText.h, keeps them) */
 void SXPaintLayout(const SXLayout *layout, SXDevice *device, SXMatrix cssToPage);
+/*
+ * ... as the viewport shows it scrolled to scrollX, scrollY px of the
+ * canvas: a fixed box (laid out in the viewport) moved with it, a sticky
+ * one stuck to its edges where its insets say, inside its containing
+ * block (Positioned Layout 3). SXPaintLayout paints it unscrolled.
+ */
+void SXPaintLayoutScrolled(const SXLayout *layout, SXDevice *device, SXMatrix cssToPage, double scrollX, double scrollY);
 
 /* ---- What the boxes are ---- */
 

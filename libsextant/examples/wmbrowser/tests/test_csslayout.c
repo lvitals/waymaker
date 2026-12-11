@@ -392,6 +392,59 @@ static void testDisplay(void)
 	closePage(page);
 }
 
+/* the page as the viewport shows it scrolled to y: device pixels the viewport's, the color of one of them */
+static void paintScrolled(Page *page, RImage *image, double y)
+{
+	SXDevice *raster = SXNewRasterDevice(image->data, (int)image->width, (int)image->height, 1, WingsPlatform(NULL));
+
+	SXPaintLayoutScrolled(page->layout, raster, (SXMatrix){ 1, 0, 0, 1, 0, -y }, 0, y);
+	CHECK(SXFinishRasterDevice(raster));
+}
+
+static int colorAt(const RImage *image, int x, int y, int r, int g, int b)
+{
+	int channels = image->format == RRGBAFormat ? 4 : 3;
+	const unsigned char *px = image->data + ((size_t)y * (size_t)image->width + (size_t)x) * (size_t)channels;
+
+	return px[0] == r && px[1] == g && px[2] == b;
+}
+
+/* scrolled (Positioned Layout 3): a fixed box stays in the viewport, a sticky one sticks to its inset edge inside
+ * its containing block, and goes with it when that leaves */
+static void testScrolledPositions(void)
+{
+	Page *page = open("<body style='margin:0; height:3000px; background:rgb(0, 0, 255)'>"
+			  "<div style='position:fixed; top:0; left:0; width:100px; height:50px; "
+			  "background:rgb(255, 0, 0)'></div>"
+			  "<div style='height:1000px; margin-top:100px'><div style='height:200px'></div>"
+			  "<div style='position:sticky; top:60px; height:30px; width:100px; margin-left:200px; "
+			  "background:rgb(0, 255, 0)'></div></div>");
+	RImage *image = RCreateImage(VIEWPORT_WIDTH, VIEWPORT_HEIGHT, True);
+
+	CHECK(image != NULL);
+	if (image == NULL) {
+		closePage(page);
+		return;
+	}
+	/* not scrolled: each where the flow and its offsets put it */
+	paintScrolled(page, image, 0);
+	CHECK(colorAt(image, 50, 25, 255, 0, 0));
+	CHECK(colorAt(image, 250, 315, 0, 255, 0));
+	CHECK(colorAt(image, 250, 75, 0, 0, 255));
+	/* 500 down: the fixed box still at the top; the sticky one 60px under it, its insets' edge */
+	paintScrolled(page, image, 500);
+	CHECK(colorAt(image, 50, 25, 255, 0, 0));
+	CHECK(colorAt(image, 250, 75, 0, 255, 0));
+	CHECK(colorAt(image, 250, 95, 0, 0, 255));
+	/* 1050 down: the sticky box at the end of its containing block (1070 to 1100), carried up with it */
+	paintScrolled(page, image, 1050);
+	CHECK(colorAt(image, 50, 25, 255, 0, 0));
+	CHECK(colorAt(image, 250, 35, 0, 255, 0));
+	CHECK(colorAt(image, 250, 75, 0, 0, 255));
+	RReleaseImage(image);
+	closePage(page);
+}
+
 /* the page painted: its background, a border and text */
 static void testPaint(void)
 {
@@ -1993,6 +2046,7 @@ int main(void)
 	RUN(testReplacedPaint);
 	RUN(testBackgroundImages);
 	RUN(testGradients);
+	RUN(testScrolledPositions);
 	RUN(testPagination);
 	RUN(testPageBox);
 	RUN(testHostile);

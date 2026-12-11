@@ -54,6 +54,7 @@ typedef struct {
 	SXDevice *device;
 	SXMatrix toPage;
 	double cullTop, cullBottom;	/* what is wholly above or below is not painted (a page's slice) */
+	double scrollX, scrollY;	/* how far the viewport is scrolled: fixed and sticky boxes move with it */
 } Painter;
 
 /*
@@ -1214,11 +1215,12 @@ static int positioned(const W_CSSBox *box)
 	return box->position != W_CSSPositionStatic;
 }
 
-/* a stacking context (CSS 2.1, 9.9.1; Color 4, 3.2 for opacity): the root, a positioned box of an integer
- * z-index, a box less than opaque */
+/* a stacking context (CSS 2.1, 9.9.1; Color 4, 3.2 for opacity; Positioned Layout 3, 3.4 and 3.5): the root, a
+ * positioned box of an integer z-index, a fixed or sticky one, a box less than opaque */
 static int stackingContext(const Painter *p, const W_CSSBox *box)
 {
-	return box == p->l->root || (positioned(box) && box->hasZIndex) || opacityOf(box) < 1;
+	return box == p->l->root || (positioned(box) && box->hasZIndex) || box->position == W_CSSPositionFixed
+	    || box->position == W_CSSPositionSticky || opacityOf(box) < 1;
 }
 
 /* painted in a layer of its stacking context rather than with the flow: positioned, or a stacking context */
@@ -1363,6 +1365,70 @@ static int compareLayers(const void *a, const void *b)
 	return x->order < y->order ? -1 : x->order > y->order;
 }
 
+/*
+ * What scrolling moves a layered box by (Positioned Layout 3): a fixed
+ * box, laid out in the viewport, goes with it; a sticky one stays where
+ * the flow put it until its inset edges meet the viewport's (its sticky
+ * view rectangle), then sticks there, never leaving the content box of
+ * its containing block (its margin box inside it). The viewport is the
+ * scrollport: the boxes of overflow scroll none of their own.
+ */
+static int insetOf(const W_CSSStyle *style, W_CSSLayoutProperty property, double basis, double *px)
+{
+	const W_CSSValueList *v = W_CSSLayoutValue(style, property);
+
+	return v->count == 1 && v->items[0].type != W_CSSIdent && W_CSSLayoutValueInPx(&v->items[0], basis, px);
+}
+
+/* one axis of a sticky box: its border box from start to end, its margins, its containing block's content box from
+ * cbStart to cbEnd, the scrollport from viewStart, size long; the insets at the start and end (has*: not auto) */
+static double stickOne(double start, double end, double marginStart, double marginEnd, double cbStart, double cbEnd,
+		       double viewStart, double size, int hasStart, double insetStart, int hasEnd, double insetEnd)
+{
+	double shift = 0, s;
+
+	/* past the end edge: moved back, its margin box not out of the start of its containing block */
+	if (hasEnd && (s = viewStart + size - insetEnd - end) < 0)
+		shift = fmin(0, fmax(s, cbStart - (start - marginStart)));
+	/* before the start edge: moved on, not out of the end of its containing block; the start edge wins */
+	if (hasStart && (s = viewStart + insetStart - start) > 0)
+		shift = fmax(0, fmin(s, cbEnd - (end + marginEnd)));
+	return shift;
+}
+
+static void scrollShift(const Painter *p, const W_CSSBox *box, double *dx, double *dy)
+{
+	double vw = p->l->options.viewportWidth, vh = p->l->options.viewportHeight;
+	double w, h, cbX0, cbY0, cbX1, cbY1, top, right, bottom, left;
+	const W_CSSBox *cb = box->parent;
+	int hasTop, hasRight, hasBottom, hasLeft;
+
+	*dx = *dy = 0;
+	if (box->position == W_CSSPositionFixed) {
+		*dx = p->scrollX;
+		*dy = p->scrollY;
+		return;
+	}
+	if (box->position != W_CSSPositionSticky || cb == NULL)
+		return;
+	w = box->border[W_CSSLeft] + box->padding[W_CSSLeft] + box->width + box->padding[W_CSSRight]
+	    + box->border[W_CSSRight];
+	h = box->border[W_CSSTop] + box->padding[W_CSSTop] + box->height + box->padding[W_CSSBottom]
+	    + box->border[W_CSSBottom];
+	cbX0 = cb->absX + cb->border[W_CSSLeft] + cb->padding[W_CSSLeft];
+	cbY0 = cb->absY + cb->border[W_CSSTop] + cb->padding[W_CSSTop];
+	cbX1 = cbX0 + cb->width;
+	cbY1 = cbY0 + cb->height;
+	hasTop = insetOf(box->style, W_CSSP_Top, vh, &top);
+	hasBottom = insetOf(box->style, W_CSSP_Bottom, vh, &bottom);
+	hasLeft = insetOf(box->style, W_CSSP_Left, vw, &left);
+	hasRight = insetOf(box->style, W_CSSP_Right, vw, &right);
+	*dy = stickOne(box->absY, box->absY + h, box->margin[W_CSSTop], box->margin[W_CSSBottom], cbY0, cbY1,
+		       p->scrollY, vh, hasTop, top, hasBottom, bottom);
+	*dx = stickOne(box->absX, box->absX + w, box->margin[W_CSSLeft], box->margin[W_CSSRight], cbX0, cbX1,
+		       p->scrollX, vw, hasLeft, left, hasRight, right);
+}
+
 static void paintLayer(Painter *p, const W_CSSBox *box);
 
 static void paintLayers(Painter *p, const Layers *s, int from, int to)
@@ -1370,12 +1436,19 @@ static void paintLayers(Painter *p, const Layers *s, int from, int to)
 	for (int i = from; i < to; i++) {
 		/* apart from their flow: the clips of the boxes they are in */
 		int clips = pushAncestorClips(p, s->boxes[i]);
+		SXMatrix toPage = p->toPage;
+		double dx, dy;
 
+		/* moved by the scroll after the clips of the boxes it is in, which stay */
+		scrollShift(p, s->boxes[i], &dx, &dy);
+		if (dx != 0 || dy != 0)
+			p->toPage = SXMatrixMultiply(toPage, (SXMatrix){ 1, 0, 0, 1, dx, dy });
 		if (stackingContext(p, s->boxes[i]))
 			paintLayer(p, s->boxes[i]);
 		else
 			/* positioned, z-index auto: painted as a stacking context would be, its layered boxes in ours */
 			paintFlow(p, s->boxes[i], 1);
+		p->toPage = toPage;
 		popClips(p, clips);
 	}
 }
@@ -1437,7 +1510,8 @@ static void paintAll(Painter *pp)
 		paintLayer(&p, l->root);
 }
 
-void W_CSSPaintLayout(const W_CSSLayout *l, SXDevice *device, SXMatrix cssToPage)
+void W_CSSPaintLayoutScrolled(const W_CSSLayout *l, SXDevice *device, SXMatrix cssToPage, double scrollX,
+			      double scrollY)
 {
 	Painter p;
 
@@ -1446,7 +1520,14 @@ void W_CSSPaintLayout(const W_CSSLayout *l, SXDevice *device, SXMatrix cssToPage
 	p.toPage = cssToPage;
 	p.cullTop = -HUGE_VAL;
 	p.cullBottom = HUGE_VAL;
+	p.scrollX = scrollX;
+	p.scrollY = scrollY;
 	paintAll(&p);
+}
+
+void W_CSSPaintLayout(const W_CSSLayout *l, SXDevice *device, SXMatrix cssToPage)
+{
+	W_CSSPaintLayoutScrolled(l, device, cssToPage, 0, 0);
 }
 
 /*
@@ -1465,6 +1546,7 @@ void W_CSSPaintPage(const W_CSSLayout *l, const W_CSSPage *page, SXDevice *devic
 	p.toPage = SXMatrixMultiply(cssToPage, up);
 	p.cullTop = page->top;
 	p.cullBottom = page->bottom;
+	p.scrollX = p.scrollY = 0;
 	pushRectClip(&p, 0, page->top, l->width, page->bottom);
 	paintAll(&p);
 	SXPopClip(device);

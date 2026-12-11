@@ -79,3 +79,8 @@ void SXPageGeometry(SXCascade *cascade, const SXStyle *root, const char *name, u
 {
 	W_CSSPageGeometry(cascade, root, name, pseudos, defaultWidth, defaultHeight, box);
 }
+
+void SXPaintLayoutScrolled(const SXLayout *layout, SXDevice *device, SXMatrix cssToPage, double scrollX, double scrollY)
+{
+	W_CSSPaintLayoutScrolled(layout, device, cssToPage, scrollX, scrollY);
+}

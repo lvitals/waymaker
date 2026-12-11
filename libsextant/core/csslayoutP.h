@@ -46,6 +46,9 @@ void W_CSSLayoutSize(const W_CSSLayout *layout, double *width, double *height);
 
 /* the layout painted through device; cssToPage takes CSS pixels to the page */
 void W_CSSPaintLayout(const W_CSSLayout *layout, SXDevice *device, SXMatrix cssToPage);
+/* ... with the viewport scrolled to scrollX, scrollY px: the fixed and sticky boxes where that puts them */
+void W_CSSPaintLayoutScrolled(const W_CSSLayout *layout, SXDevice *device, SXMatrix cssToPage, double scrollX,
+			      double scrollY);
 
 /* ---- Pages (csspage.c; Paged Media 3, Fragmentation 3) ---- */
 
