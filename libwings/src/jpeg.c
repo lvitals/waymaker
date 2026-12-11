@@ -8,7 +8,9 @@
  * not read.
  *
  * Every coefficient is kept until the last scan, then each block is
- * dequantized and turned back (a separable IDCT), and the colors made.
+ * dequantized and turned back (a separable IDCT in floats, each sample
+ * the formula's sum in its order, a row's 8 worked side by side so that
+ * the compiler may make them one vector), and the colors made.
  * When the image is wanted at an eighth of its size or less (thumbnails),
  * a block's DC alone gives its pixel and the IDCT is skipped.
  *
@@ -16,7 +18,6 @@
  */
 #include "rasterP.h"
 
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -420,6 +421,17 @@ static const float idctTable[8][8] = {
 	{ 0.353553385f, -0.415734798f, 0.191341713f, 0.0975451618f, -0.353553385f, 0.490392625f, -0.461939752f, 0.277785122f },
 	{ 0.353553385f, -0.490392625f, 0.461939752f, -0.415734798f, 0.353553385f, -0.277785122f, 0.191341713f, -0.0975451618f }
 };
+/* the same, [u][x]: a frequency's weights at the 8 points in a row, so that a pass reads them in order */
+static const float idctColumns[8][8] = {
+	{ 0.353553385f, 0.353553385f, 0.353553385f, 0.353553385f, 0.353553385f, 0.353553385f, 0.353553385f, 0.353553385f },
+	{ 0.490392625f, 0.415734798f, 0.277785122f, 0.0975451618f, -0.0975451618f, -0.277785122f, -0.415734798f, -0.490392625f },
+	{ 0.461939752f, 0.191341713f, -0.191341713f, -0.461939752f, -0.461939752f, -0.191341713f, 0.191341713f, 0.461939752f },
+	{ 0.415734798f, -0.0975451618f, -0.490392625f, -0.277785122f, 0.277785122f, 0.490392625f, 0.0975451618f, -0.415734798f },
+	{ 0.353553385f, -0.353553385f, -0.353553385f, 0.353553385f, 0.353553385f, -0.353553385f, -0.353553385f, 0.353553385f },
+	{ 0.277785122f, -0.490392625f, 0.0975451618f, 0.415734798f, -0.415734798f, -0.0975451618f, 0.490392625f, -0.277785122f },
+	{ 0.191341713f, -0.461939752f, 0.461939752f, -0.191341713f, -0.191341713f, 0.461939752f, -0.461939752f, 0.191341713f },
+	{ 0.0975451618f, -0.277785122f, 0.415734798f, -0.490392625f, 0.490392625f, -0.415734798f, 0.277785122f, -0.0975451618f }
+};
 /* a block made half as large (4 samples a side): its lowest frequencies at 4 points, [x][u]: C(u)/2 cos((2x+1)u pi/8) */
 static const float idct4Table[4][4] = {
 	{ 0.353553385f, 0.461939752f, 0.353553385f, 0.191341713f },
@@ -428,13 +440,27 @@ static const float idct4Table[4][4] = {
 	{ 0.353553385f, -0.461939752f, 0.353553385f, -0.191341713f }
 };
 
+/*
+ * v + 128 rounded to the nearest integer, ties to even (lrintf's in the
+ * default rounding mode), held to 0..255: between 0 and 255 a float plus
+ * 2^23, whose step there is 1, is rounded so by the addition itself
+ * (without a call to the C library for each sample)
+ */
 static unsigned char clampSample(float v)
 {
-	int i = (int)lrintf(v + 128.0f);
+	float t = v + 128.0f;
 
-	return (unsigned char)(i < 0 ? 0 : i > 255 ? 255 : i);
+	/* held first (0 and 255 round to themselves), so that a row's samples go without a branch */
+	t = t < 0.0f ? 0.0f : t;
+	t = t > 255.0f ? 255.0f : t;
+	return (unsigned char)(int)((float)(t + 8388608.0f) - 8388608.0f);
 }
 
+/*
+ * Each sample is the sum of the same products, added in the same order,
+ * as the formula written per sample gives it; the sums of a row of 8 are
+ * made side by side, so that the compiler may work them in one vector.
+ */
 static void idctBlock(const short *blk, const unsigned short *q, unsigned char *out, int stride)
 {
 	float f[64], tmp[64];
@@ -454,29 +480,28 @@ static void idctBlock(const short *blk, const unsigned short *q, unsigned char *
 	}
 	/* the rows: tmp[v][x] = sum over u, up to the last coefficient that is not 0 */
 	for (y = 0; y < 8; y++) {
+		float s[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 		int last = 7;
 
 		while (last >= 0 && f[y * 8 + last] == 0)
 			last--;
 		if (last >= 0)
 			rows = y + 1;
-		for (x = 0; x < 8; x++) {
-			float s = 0;
-
-			for (u = 0; u <= last; u++)
-				s += idctTable[x][u] * f[y * 8 + u];
-			tmp[y * 8 + x] = s;
-		}
+		for (u = 0; u <= last; u++)
+			for (x = 0; x < 8; x++)
+				s[x] += idctColumns[u][x] * f[y * 8 + u];
+		memcpy(tmp + y * 8, s, sizeof(s));
 	}
 	/* the columns, without the rows of zeros at the bottom */
-	for (x = 0; x < 8; x++)
-		for (y = 0; y < 8; y++) {
-			float s = 0;
+	for (y = 0; y < 8; y++) {
+		float s[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 
-			for (u = 0; u < rows; u++)
-				s += idctTable[y][u] * tmp[u * 8 + x];
-			out[y * stride + x] = clampSample(s);
-		}
+		for (u = 0; u < rows; u++)
+			for (x = 0; x < 8; x++)
+				s[x] += idctTable[y][u] * tmp[u * 8 + x];
+		for (x = 0; x < 8; x++)
+			out[y * stride + x] = clampSample(s[x]);
+	}
 }
 
 /*
@@ -551,9 +576,17 @@ static RImage *makeImage(Decoder *d, int scale)
 	RImage *img = RCreateImage((unsigned)w, (unsigned)h, 0);
 	int rgb = d->ncomp == 3 && ((d->adobe && d->transform == 0) ||
 				    (d->comp[0].id == 'R' && d->comp[1].id == 'G' && d->comp[2].id == 'B'));
+	/* each component's column under each pixel, worked out once */
+	int *columns = img ? malloc(sizeof(int) * (size_t)w * (size_t)d->ncomp) : NULL;
 
-	if (img == NULL)
+	if (columns == NULL) {
+		if (img)
+			RReleaseImage(img);
 		return NULL;
+	}
+	for (i = 0; i < d->ncomp; i++)
+		for (x = 0; x < w; x++)
+			columns[i * w + x] = x * d->comp[i].h / d->hmax;
 	for (y = 0; y < h; y++) {
 		unsigned char *out = img->data + (size_t)y * (size_t)w * 3;
 		const unsigned char *rows[4];
@@ -565,11 +598,25 @@ static RImage *makeImage(Decoder *d, int scale)
 			stride[i] = c->bw * (8 / scale);
 			rows[i] = c->pixels + (size_t)(y * c->v / d->vmax) * (size_t)stride[i];
 		}
+		if (d->ncomp == 3 && !rgb) {
+			/* YCbCr, the most of them: the same sums as below, without the cases */
+			const int *c0 = columns, *c1 = columns + w, *c2 = columns + 2 * w;
+
+			for (x = 0; x < w; x++) {
+				int Y = rows[0][c0[x]] << 16, cb = rows[1][c1[x]] - 128, cr = rows[2][c2[x]] - 128;
+
+				out[0] = clamp255((Y + 91881 * cr + 32768) >> 16);
+				out[1] = clamp255((Y - 22554 * cb - 46802 * cr + 32768) >> 16);
+				out[2] = clamp255((Y + 116130 * cb + 32768) >> 16);
+				out += 3;
+			}
+			continue;
+		}
 		for (x = 0; x < w; x++) {
 			int s[4] = { 0, 0, 0, 255 };
 
 			for (i = 0; i < d->ncomp; i++)
-				s[i] = rows[i][x * d->comp[i].h / d->hmax];
+				s[i] = rows[i][columns[i * w + x]];
 			if (d->ncomp < 3) {
 				out[0] = out[1] = out[2] = (unsigned char)s[0];
 			} else if (rgb) {
@@ -605,6 +652,7 @@ static RImage *makeImage(Decoder *d, int scale)
 			out += 3;
 		}
 	}
+	free(columns);
 	return img;
 }
 
