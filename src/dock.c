@@ -1516,7 +1516,10 @@ static void layout(void)
 		}
 	}
 	for (i = 0; i < dock.count; i++) {
-		paint(dock.tiles[i]);
+		/* carried, the tiles only move: their look (which application has the focus, looked
+		 * up among the installed ones) is kept until it is put down */
+		if (!(dock.taking && dock.takeMoved))
+			paint(dock.tiles[i]);
 		if (place_tile(dock.tiles[i], clipShown))
 			gliding = true;
 	}
