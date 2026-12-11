@@ -146,4 +146,5 @@ void preferences_apply(struct wm_server *server)
 	powerkey_apply(server);	/* PowerButtonAction: the power button ours or the system's */
 	lid_apply(server);	/* LidCloseAction: the lid ours or the system's */
 	idle_apply();	/* ScreenBlankDelay, AutoSuspendOn...: from now */
+	shake_apply(server);	/* ShakeCursor */
 }

@@ -930,16 +930,55 @@ static void frame_release(struct wm_server *server)
  * The cursor's image by its name, set only when it is another: each set
  * is a new picture of the cursor on every monitor, a frame drawn again,
  * and the pointer over a frame or the background asks for its image at
- * every motion. A client's own image (wl_pointer.set_cursor) forgets it.
+ * every motion. A client's own image (wl_pointer.set_cursor) forgets it,
+ * and is kept to be set again after the pointer was enlarged (shake.c),
+ * which shows the named images at its scale.
  */
 static char cursorName[64];
+static struct {
+	struct wlr_surface *surface;	/* the client's image; NULL with no name: hidden */
+	int32_t x, y;
+	struct wl_listener destroy;
+} clientCursor;
 
 void input_set_cursor(struct wm_server *server, const char *name)
 {
 	if (strcmp(cursorName, name) == 0)
 		return;
 	snprintf(cursorName, sizeof(cursorName), "%s", name);
-	wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, name);
+	if (!shake_show(server, name))
+		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, name);
+}
+
+/* the image of the pointer by its name; NULL: the client's own */
+const char *input_cursor_name(void)
+{
+	return cursorName[0] ? cursorName : NULL;
+}
+
+/* its client hid it */
+bool input_cursor_hidden(void)
+{
+	return cursorName[0] == '\0' && clientCursor.surface == NULL;
+}
+
+/* the pointer at its size again: its image as it was asked */
+void input_restore_cursor(struct wm_server *server)
+{
+	if (cursorName[0])
+		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, cursorName);
+	else if (clientCursor.surface)
+		wlr_cursor_set_surface(server->cursor, clientCursor.surface, clientCursor.x, clientCursor.y);
+	else
+		wlr_cursor_unset_image(server->cursor);
+}
+
+static void client_cursor_gone(struct wl_listener *listener, void *data)
+{
+	(void)listener;
+	(void)data;
+	wl_list_remove(&clientCursor.destroy.link);
+	clientCursor.surface = NULL;
 }
 
 /* the window whose whole title shows in a balloon (WindowTitleBalloons) */
@@ -1311,6 +1350,7 @@ static void cursor_motion(struct wl_listener *listener, void *data)
 	hotcorners_resist(server, &dx, &dy);	/* a hot corner on the edge between two monitors holds it */
 	wlr_cursor_move(server->cursor, &event->pointer->base, dx, dy);
 	process_cursor_motion(server, event->time_msec);
+	shake_motion(server, event->time_msec);
 }
 
 static void cursor_motion_absolute(struct wl_listener *listener, void *data)
@@ -1321,6 +1361,7 @@ static void cursor_motion_absolute(struct wl_listener *listener, void *data)
 
 	wlr_cursor_warp_absolute(server->cursor, &event->pointer->base, event->x, event->y);
 	process_cursor_motion(server, event->time_msec);
+	shake_motion(server, event->time_msec);
 }
 
 /* --- the workspace: its buttons, the wheel, selecting windows ------------------- */
@@ -1834,8 +1875,18 @@ static void request_set_cursor(struct wl_listener *listener, void *data)
 
 	if (server->seat->pointer_state.focused_client != event->seat_client)
 		return;
-	wlr_cursor_set_surface(server->cursor, event->surface, event->hotspot_x, event->hotspot_y);
+	if (clientCursor.surface)
+		wl_list_remove(&clientCursor.destroy.link);
+	clientCursor.surface = event->surface;
+	clientCursor.x = event->hotspot_x;
+	clientCursor.y = event->hotspot_y;
+	if (event->surface) {
+		clientCursor.destroy.notify = client_cursor_gone;
+		wl_signal_add(&event->surface->events.destroy, &clientCursor.destroy);
+	}
 	cursorName[0] = '\0';	/* the client's image: ours to be set again */
+	if (event->surface == NULL || !shake_show(server, NULL))
+		wlr_cursor_set_surface(server->cursor, event->surface, event->hotspot_x, event->hotspot_y);
 }
 
 /* wp_cursor_shape_v1: libwings and GTK name their cursors this way */

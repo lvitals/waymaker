@@ -2098,9 +2098,6 @@ msgstr "Escala"
 msgid "Waymaker Preferences"
 msgstr "Preferencias de Waymaker"
 
-msgid "Balloon Help"
-msgstr "Globos de ayuda"
-
 msgid "Revert Page"
 msgstr "Revertir página"
 
@@ -2914,3 +2911,18 @@ msgstr "Cada altavoz dice dónde está. Haga clic en uno para oírlo solo."
 
 msgid "The speakers of the output"
 msgstr "Los altavoces de la salida"
+
+msgid "Finding the pointer"
+msgstr "Encontrar el puntero"
+
+msgid "Shaking the mouse makes the pointer bigger, to find it"
+msgstr "Agitar el ratón agranda el puntero, para encontrarlo"
+
+msgid "Largest size (times its own)"
+msgstr "Tamaño máximo (veces el propio)"
+
+msgid "Strokes in half a second (fewer: sooner)"
+msgstr "Idas y vueltas en medio segundo (menos: antes)"
+
+msgid "characters"
+msgstr "caracteres"

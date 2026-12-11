@@ -2098,9 +2098,6 @@ msgstr "Échelle"
 msgid "Waymaker Preferences"
 msgstr "Préférences de Waymaker"
 
-msgid "Balloon Help"
-msgstr "Bulles d’aide"
-
 msgid "Revert Page"
 msgstr "Rétablir la page"
 
@@ -2914,3 +2911,18 @@ msgstr "Chaque haut-parleur dit où il se trouve. Cliquez sur l’un d’eux pou
 
 msgid "The speakers of the output"
 msgstr "Les haut-parleurs de la sortie"
+
+msgid "Finding the pointer"
+msgstr "Retrouver le pointeur"
+
+msgid "Shaking the mouse makes the pointer bigger, to find it"
+msgstr "Secouer la souris agrandit le pointeur, pour le retrouver"
+
+msgid "Largest size (times its own)"
+msgstr "Taille maximale (fois la sienne)"
+
+msgid "Strokes in half a second (fewer: sooner)"
+msgstr "Allers-retours en une demi-seconde (moins : plus tôt)"
+
+msgid "characters"
+msgstr "caractères"

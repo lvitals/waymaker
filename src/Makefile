@@ -39,7 +39,7 @@ WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
 CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -I. -I$(WINGS)/include $(WLR_CFLAGS) $(CPPFLAGS)
 
-OBJS = main.o newuser.o output.o view.o input.o frame.o script.o nested.o switcher.o embed.o rootmenu.o winmenu.o workspace.o defaults.o kbdmove.o selection.o background.o prefs.o clip.o sound.o dock.o hider.o snap.o constraint.o iconmgr.o reopen.o layer.o effects.o keys.o moveresize.o hotcorners.o balloons.o session.o touch.o osk.o imrelay.o catalog.o osd.o mediakeys.o powerkey.o idle.o lid.o screensaver.o notify.o filemanager.o shot.o sysevents.o xwayland.o
+OBJS = main.o newuser.o output.o view.o input.o frame.o script.o nested.o switcher.o embed.o rootmenu.o winmenu.o workspace.o defaults.o kbdmove.o selection.o background.o prefs.o clip.o sound.o dock.o hider.o snap.o constraint.o iconmgr.o reopen.o layer.o effects.o shake.o keys.o moveresize.o hotcorners.o balloons.o session.o touch.o osk.o imrelay.o catalog.o osd.o mediakeys.o powerkey.o idle.o lid.o screensaver.o notify.o filemanager.o shot.o sysevents.o xwayland.o
 
 # the translations (po/<language>.po), a table made by libwings' po2c
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po

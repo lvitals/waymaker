@@ -2098,9 +2098,6 @@ msgstr "קנה מידה"
 msgid "Waymaker Preferences"
 msgstr "העדפות Waymaker"
 
-msgid "Balloon Help"
-msgstr "בועות עזרה"
-
 msgid "Revert Page"
 msgstr "שחזור העמוד"
 
@@ -2914,3 +2911,18 @@ msgstr "כל רמקול אומר היכן הוא. לחצו על אחד כדי ל
 
 msgid "The speakers of the output"
 msgstr "הרמקולים של הפלט"
+
+msgid "Finding the pointer"
+msgstr "מציאת הסמן"
+
+msgid "Shaking the mouse makes the pointer bigger, to find it"
+msgstr "ניעור העכבר מגדיל את הסמן, כדי למצוא אותו"
+
+msgid "Largest size (times its own)"
+msgstr "הגודל המרבי (פי גודלו)"
+
+msgid "Strokes in half a second (fewer: sooner)"
+msgstr "תנועות הלוך ושוב בחצי שנייה (פחות: מוקדם יותר)"
+
+msgid "characters"
+msgstr "תווים"

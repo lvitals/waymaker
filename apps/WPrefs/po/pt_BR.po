@@ -2098,9 +2098,6 @@ msgstr "Escala"
 msgid "Waymaker Preferences"
 msgstr "Preferências do Waymaker"
 
-msgid "Balloon Help"
-msgstr "Balões de ajuda"
-
 msgid "Revert Page"
 msgstr "Reverter página"
 
@@ -2158,8 +2155,8 @@ msgstr "estilo tema gtk kde cores aparência visual"
 msgid "font text size typeface monospace bold title"
 msgstr "fonte texto tamanho tipo de letra monoespaçada negrito título"
 
-msgid "pointer speed acceleration double click left handed wheel scroll buttons move resize modifier"
-msgstr "ponteiro velocidade aceleração clique duplo canhoto roda rolagem botões"
+msgid "pointer speed acceleration double click left handed wheel scroll buttons move resize modifier shake find cursor bigger"
+msgstr "ponteiro velocidade aceleração clique duplo canhoto roda rolagem botões mover redimensionar modificador agitar encontrar cursor maior"
 
 msgid "trackpad tap click gesture swipe pinch fingers scroll natural"
 msgstr "trackpad toque clique gesto deslizar pinça dedos rolagem natural"
@@ -3517,3 +3514,18 @@ msgstr "Cada alto-falante diz onde está. Clique em um para ouvi-lo sozinho."
 
 msgid "The speakers of the output"
 msgstr "Os alto-falantes da saída"
+
+msgid "Finding the pointer"
+msgstr "Encontrar o ponteiro"
+
+msgid "Shaking the mouse makes the pointer bigger, to find it"
+msgstr "Agitar o mouse aumenta o ponteiro, para encontrá-lo"
+
+msgid "Largest size (times its own)"
+msgstr "Tamanho máximo (vezes o normal)"
+
+msgid "Strokes in half a second (fewer: sooner)"
+msgstr "Idas e voltas em meio segundo (menos: mais cedo)"
+
+msgid "characters"
+msgstr "caracteres"

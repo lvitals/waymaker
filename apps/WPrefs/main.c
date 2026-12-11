@@ -5,7 +5,7 @@
  * the desktop, the windows, the devices, the system), the page at the right
  * with its title and the command that opens it (WPrefs mouse), Default Page
  * (its defaults, saved with Save), Revert Page,
- * Revert All, Save and Close at the bottom, Balloon Help. Every page has an
+ * Revert All, Save and Close at the bottom. Every page has an
  * id that opens it from a terminal, a key shortcut, a menu or the Dock; About
  * tells who made Waymaker and what it runs on. It edits $XDG_CONFIG_HOME/waymaker/
  * Waymaker, the domain of Waymaker, with Window Maker's keys and values;
@@ -87,15 +87,15 @@ static int barHeight;	/* relayout: the buttons at the bottom, as tall as their f
  * line, then the title over its description and its tabs, the page that
  * scrolls, the buttons; the title and the buttons as wide as the page,
  * centered. What is hidden (the tabs of a single page, the command, the
- * balloons' switch, the pages not shown) takes no room.
+ * pages not shown) takes no room.
  */
 static struct {
 	WMBox *box;	/* fills the window */
 	WMBox *side;	/* the search and the list of pages */
 	WMBox *main;
 	WMBox *head;	/* the title, the description, the tabs: as wide as the page */
-	WMBox *bar;	/* the balloons' switch and the buttons: as wide as the page, in one row or two */
-	WMBox *barTop;	/* the switch, the page's buttons (and Save, Close when they fit beside them) */
+	WMBox *bar;	/* the buttons: as wide as the page, in one row or two */
+	WMBox *barTop;	/* the page's buttons (and Save, Close when they fit beside them) */
 	WMBox *barLow;	/* Save and Close under them, when the page is too narrow for one row */
 	Bool twoRows;
 	WMLabel *searchGap;	/* the search's margins, as the sidebar is wide */
@@ -519,7 +519,7 @@ static const struct {
 	  N_("font text size typeface monospace bold title") },
 	{ "mouse", N_("Mouse"), N_("Mouse Preferences"), "mouse.svg",
 	  N_("Pointer speed, buttons and the wheel."),
-	  N_("pointer speed acceleration double click left handed wheel scroll buttons move resize modifier") },
+	  N_("pointer speed acceleration double click left handed wheel scroll buttons move resize modifier shake find cursor bigger") },
 	{ "touchpad", N_("Touchpad"), N_("Touchpad and Gestures"), "touchpad.svg",
 	  N_("Tapping, scrolling and gestures."),
 	  N_("trackpad tap click gesture swipe pinch fingers scroll natural") },
@@ -844,6 +844,12 @@ static Option options[] = {
 	  NULL, N_("Pointer"), NULL, NULL, NULL, NULL, 0 },
 	{ S_MOUSE, "MouseMiddleEmulation", N_("Both buttons together are the middle one"), "NO", SWITCH, NULL, NULL,
 	  N_("Pointer"), NULL, NULL, NULL, NULL, 0 },
+	{ S_MOUSE, "ShakeCursor", N_("Shaking the mouse makes the pointer bigger, to find it"), "NO", SWITCH, NULL, NULL,
+	  N_("Finding the pointer"), NULL, NULL, NULL, NULL, 0 },
+	{ S_MOUSE, "ShakeCursorSize", N_("Largest size (times its own)"), "3.0", SLIDER, NULL, NULL,
+	  N_("Finding the pointer"), NULL, NULL, NULL, NULL, 0 },
+	{ S_MOUSE, "ShakeCursorStrokes", N_("Strokes in half a second (fewer: sooner)"), "2.5", SLIDER, NULL, NULL,
+	  N_("Finding the pointer"), NULL, NULL, NULL, NULL, 0 },
 	{ S_MOUSE, "MouseModifierKey", N_("Key held to move and resize windows with the mouse"), "", CHOICE,
 	  mouseModifierKeys, mouseModifierKeyTitles, N_("Moving windows"), NULL, NULL, NULL, NULL, 0 },
 	{ S_MOUSE, "MouseLeftButtonAction", N_("Left button"), "SelectWindows", CHOICE, rootActions, rootActionTitles,
@@ -1293,7 +1299,7 @@ static struct {
 	int tabsGroup;	/* the group whose tabs it holds, -1: none yet */
 	int lastTab[16];	/* of each group, the tab shown last: its entry in the sidebar opens it */
 	int headerH;	/* the title and the page's description over the page */
-	WMButton *balloon, *defaultPageBtn, *revertPageBtn, *revertAllBtn, *closeBtn;
+	WMButton *defaultPageBtn, *revertPageBtn, *revertAllBtn, *closeBtn;
 	int pw, ph;	/* the size of the pages now */
 	int pwWide;	/* the width of a page that takes the whole content area (the menu editor) */
 	Bool headless;	/* -snapshot: nothing made, nothing started */
@@ -2381,13 +2387,15 @@ static const struct {
 	{ "WMShot.TextSize", 10, 50, 1, 1, "px" },
 	{ "WMShot.Transparency", 5, 95, 5, 1, "%" },
 	{ "WMShot.CaretBlinkTime", 200, 1500, 10, 1, "ms" },
-	{ "WindowListEntryLength", 10, 120, 5, 1, "characters" },
+	{ "WindowListEntryLength", 10, 120, 5, 1, N_("characters") },
 	{ "DockRevealDelay", 0, 2000, 50, 1, "ms" },
 	{ "DockHideDelay", 0, 2000, 50, 1, "ms" },
 	{ "DockMarkGlow", 0, 100, 5, 1, "%" },
 	{ "IconSize", 24, 256, 8, 1, N_("pixels") },
 	{ "DoubleClickTime", 100, 1000, 25, 1, "ms" },
 	{ "MouseSpeed", 0, 40, 1, 10, "" },
+	{ "ShakeCursorSize", 15, 60, 5, 10, "" },
+	{ "ShakeCursorStrokes", 25, 80, 5, 10, "" },
 	{ "TouchpadSpeed", 0, 40, 1, 10, "" },
 	{ "KeyboardRepeatDelay", 100, 1500, 25, 1, "ms" },
 	{ "KeyboardRepeatRate", 5, 80, 1, 1, N_("a second") },
@@ -3494,6 +3502,13 @@ static Bool titleSizeShown(void)
 	return True;
 }
 
+/* the width of a page: the menu editor's group takes the whole content area (its menus cascade to the
+ * right), the others a column; the pages of a group as wide as its title and its tabs over them */
+static int pageWidth(int section)
+{
+	return groupOf(section) >= 0 && groupOf(section) == groupOf(S_MENUEDIT) ? wp.pwWide : wp.pw;
+}
+
 static void relayoutOptions(int section)
 {
 	WMFont *font = WMDefaultSystemFont(wp.scr);
@@ -3504,7 +3519,7 @@ static void relayoutOptions(int section)
 
 	for (f = 0; f < wp.nframes[section]; f++)
 		if (frameBoxes[section][f])
-			layoutOptionFrame(section, f, wp.pw, font);
+			layoutOptionFrame(section, f, pageWidth(section), font);
 	WMReleaseFont(font);
 }
 
@@ -18671,12 +18686,6 @@ static void quit(WMWidget *w, void *data)
 	exit(0);
 }
 
-static void toggleBalloons(WMWidget *w, void *data)
-{
-	(void)data;
-	WMSetBalloonEnabled(wp.scr, WMGetButtonSelected((WMButton *)w));
-}
-
 /* started by its name: the directory of PATH it was found in */
 static void findInPath(const char *name, char *dir, size_t size)
 {
@@ -18944,14 +18953,12 @@ static void relayoutDisplays(void);
  * sidebar along the left (narrower in a narrow window), the page as a
  * column centered in the rest (as wide as the window lets it be, up to a
  * comfortable width), its title over it, scrolling when it needs more than
- * the window has, the buttons under it at its right edge (Balloon Help only
- * when there is room for it).
+ * the window has, the buttons under it at its right edge.
  */
 static void relayout(void)
 {
 	int W = (int)WMWidgetWidth(wp.win), H = (int)WMWidgetHeight(wp.win), i;
 	int sw, cw, ch, pw, bh = 30, hpw;
-	Bool balloon;
 
 	if (W < MIN_W)
 		W = MIN_W;
@@ -19057,14 +19064,6 @@ static void relayout(void)
 		}
 		WMSetWidgetPreferredSize(chrome.barTop, (unsigned)hpw, (unsigned)bh);
 		WMSetWidgetPreferredSize(chrome.barLow, (unsigned)hpw, (unsigned)bh);
-		/* the switch of the balloons at the left of the first row when its text fits (measured: any
-		 * language, any font) */
-		WMSetWidgetPreferredSize(wp.balloon, 0, 0);
-		balloon = hpw >= WMIN(top, hpw) + (int)WMGetWidgetPreferredSize(wp.balloon).width + 16;
-		if (balloon)
-			WMMapWidget(wp.balloon);
-		else
-			WMUnmapWidget(wp.balloon);
 		/* the bar as tall as its rows and their margins */
 		barHeight = (two ? 2 * bh + 8 : bh) + 22;
 	}
@@ -19104,7 +19103,7 @@ static void relayout(void)
 	 */
 	for (i = 0; i < S_COUNT; i++) {
 		int top = HEADER_H + (tabOf(i) >= 0 ? tabsHeight() : 0), vh = H - top - BAR_H;
-		int w = i == S_MENUEDIT ? wp.pwWide : pw, need = vh;
+		int w = pageWidth(i), need = vh;
 
 		if (i != wp.current)
 			continue;
@@ -19256,7 +19255,7 @@ static void createChrome(void)
 		WMReparentWidget(wp.scrolls[i], chrome.main, 0, 0);
 		WMAddBoxSubview(chrome.main, WMWidgetView(wp.scrolls[i]), True, True, WMBoxNaturalSize, 0, 0);
 	}
-	/* the buttons at the bottom right, the balloons' switch at the left when it fits */
+	/* the buttons at the bottom right */
 	wrap = WMCreateRowBox(chrome.main);
 	WMAddBoxSpace(wrap, 0, True);
 	chrome.bar = WMCreateColumnBox(wrap);
@@ -19264,7 +19263,6 @@ static void createChrome(void)
 	WMAddBoxSpace(chrome.bar, 0, True);
 	chrome.barTop = WMCreateRowBox(chrome.bar);
 	WMSetBoxSpacing(chrome.barTop, 8);
-	WMAddBoxWidget(chrome.barTop, wp.balloon, False, False);
 	WMAddBoxSpace(chrome.barTop, 0, True);
 	WMAddBoxWidget(chrome.barTop, wp.defaultPageBtn, False, False);
 	WMAddBoxWidget(chrome.barTop, wp.revertPageBtn, False, False);
@@ -19395,9 +19393,6 @@ static void createContents(void)
 		WMSetScrollViewContentView(wp.scrolls[i], WMWidgetView(wp.pages[i]));
 	}
 
-	wp.balloon = WMCreateButton(wp.win, WBTSwitch);
-	WMSetButtonText(wp.balloon, _("Balloon Help"));
-	WMSetButtonAction(wp.balloon, toggleBalloons, NULL);
 	wp.defaultPageBtn = command(_("Default Page"), defaultPage);
 	wp.revertPageBtn = command(_("Revert Page"), revertPage);
 	wp.revertAllBtn = command(_("Revert All"), revertAll);

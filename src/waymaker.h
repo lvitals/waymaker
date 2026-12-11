@@ -518,6 +518,17 @@ void input_apply_mouse(struct wm_server *server);
 void input_apply_keyboard(struct wm_server *server);
 bool input_edge_flip(struct wm_server *server);
 void input_set_cursor(struct wm_server *server, const char *name);	/* by name, only when another */
+const char *input_cursor_name(void);	/* NULL: the client's own image */
+bool input_cursor_hidden(void);	/* by its client */
+void input_restore_cursor(struct wm_server *server);	/* the image asked, at its size */
+
+/* shake.c -- ShakeCursor, ShakeCursorSize, ShakeCursorStrokes, ShakeCursorSpeed, ShakeCursorAmplitude */
+void shake_init(struct wm_server *server);
+void shake_apply(struct wm_server *server);
+void shake_finish(void);
+void shake_motion(struct wm_server *server, uint32_t time);
+bool shake_magnified(void);
+bool shake_show(struct wm_server *server, const char *name);	/* enlarged now: shown so, else false */
 
 /* constraint.c: pointer-constraints and relative-pointer */
 void constraint_init(struct wm_server *server);

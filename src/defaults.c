@@ -58,7 +58,10 @@
  *     mediakeys.c),
  *   ScreenBlankDelay (300 seconds; 0 never), IdleDimScreen (YES),
  *     AutoSuspendOnBattery (900 seconds; 0 never), AutoSuspendOnAC (0),
- *     PowerSaverOnLowBattery (YES): when nobody uses the computer (idle.c).
+ *     PowerSaverOnLowBattery (YES): when nobody uses the computer (idle.c),
+ *   ShakeCursor (NO), ShakeCursorSize (3.0), ShakeCursorStrokes (2.5),
+ *     ShakeCursorSpeed (500 pixels a second), ShakeCursorAmplitude (30
+ *     pixels): the pointer bigger while the mouse is shaken (shake.c).
  *
  * Keys are written as Window Maker writes them: modifiers and a key name
  * joined by '+' (Shift, Control, Mod1 or Alt, Mod4 or Super, and Mod for

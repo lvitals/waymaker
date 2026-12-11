@@ -1083,6 +1083,7 @@ int main(int argc, char **argv)
 	dock_init(&server);
 	preferences_init(&server);
 	effects_init(&server);
+	shake_init(&server);	/* the pointer enlarged by shaking it (after the preferences) */
 	reopen_init(&server);
 	iconmgr_init(&server);
 	iconmgr_pointer_init(&server);
@@ -1230,6 +1231,7 @@ int main(int argc, char **argv)
 	shot_finish();
 	screensaver_finish();
 	idle_finish();
+	shake_finish();
 	wl_list_remove(&server.cursor_motion.link);
 	wl_list_remove(&server.cursor_motion_absolute.link);
 	wl_list_remove(&server.cursor_button.link);

@@ -820,7 +820,7 @@ msgstr ""
 msgid "Pointer speed, buttons and the wheel."
 msgstr ""
 
-msgid "pointer speed acceleration double click left handed wheel scroll buttons move resize modifier"
+msgid "pointer speed acceleration double click left handed wheel scroll buttons move resize modifier shake find cursor bigger"
 msgstr ""
 
 msgid "Touchpad"
@@ -1343,6 +1343,18 @@ msgid "Natural scrolling (the content follows the wheel)"
 msgstr ""
 
 msgid "Both buttons together are the middle one"
+msgstr ""
+
+msgid "Shaking the mouse makes the pointer bigger, to find it"
+msgstr ""
+
+msgid "Finding the pointer"
+msgstr ""
+
+msgid "Largest size (times its own)"
+msgstr ""
+
+msgid "Strokes in half a second (fewer: sooner)"
 msgstr ""
 
 msgid "Key held to move and resize windows with the mouse"
@@ -2153,6 +2165,9 @@ msgid "OK"
 msgstr ""
 
 msgid "Theme font"
+msgstr ""
+
+msgid "characters"
 msgstr ""
 
 msgid "pixels"
@@ -3377,9 +3392,6 @@ msgid "Type what you are looking for: a page, an option, a word of it."
 msgstr ""
 
 msgid "The command that opens this page: in a terminal, a key shortcut, a menu or the dock."
-msgstr ""
-
-msgid "Balloon Help"
 msgstr ""
 
 msgid "Revert Page"

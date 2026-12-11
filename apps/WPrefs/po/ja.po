@@ -2098,9 +2098,6 @@ msgstr "拡大率"
 msgid "Waymaker Preferences"
 msgstr "Waymaker の設定"
 
-msgid "Balloon Help"
-msgstr "吹き出しヘルプ"
-
 msgid "Revert Page"
 msgstr "ページを元に戻す"
 
@@ -2914,3 +2911,18 @@ msgstr "各スピーカーが自分の位置を読み上げます。クリック
 
 msgid "The speakers of the output"
 msgstr "出力のスピーカー"
+
+msgid "Finding the pointer"
+msgstr "ポインターを見つける"
+
+msgid "Shaking the mouse makes the pointer bigger, to find it"
+msgstr "マウスを振るとポインターが大きくなり、見つけやすくなる"
+
+msgid "Largest size (times its own)"
+msgstr "最大サイズ (元の何倍か)"
+
+msgid "Strokes in half a second (fewer: sooner)"
+msgstr "0.5 秒間の往復回数 (少ないほど早く)"
+
+msgid "characters"
+msgstr "文字"
