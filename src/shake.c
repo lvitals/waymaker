@@ -320,6 +320,14 @@ void shake_motion(struct wm_server *server, uint32_t time)
 	wl_event_source_timer_update(sh.settle, SETTLE_MS);
 }
 
+/* another theme or size of the pointer: the big images loaded again from it, the pointer enlarged shown with them */
+void shake_theme_changed(struct wm_server *server)
+{
+	drop_theme();
+	if (shake_magnified())
+		shake_show(server, input_cursor_name());
+}
+
 void shake_apply(struct wm_server *server)
 {
 	double most = number("ShakeCursorSize", 3.0, 1.5, 6.0);

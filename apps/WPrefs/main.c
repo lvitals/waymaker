@@ -438,6 +438,75 @@ static void findSoundThemes(void)
 	wfree(copy);
 }
 
+/*
+ * CursorTheme: the cursor themes installed (icons/NAME/cursors where
+ * libXcursor looks: $XDG_DATA_HOME/icons, ~/.icons, $XDG_DATA_DIRS/icons),
+ * by the Name of their index.theme; the first, empty: the system's default.
+ */
+#define MAX_CURSOR_THEMES 64
+static const char *cursorChoices[MAX_CURSOR_THEMES + 1] = { "", NULL };
+static const char *cursorTitles[MAX_CURSOR_THEMES + 1] = { N_("Default of the system"), NULL };
+
+static void addCursorThemes(const char *base)
+{
+	DIR *d = opendir(base);
+	struct dirent *de;
+	int n = 0;
+
+	while (cursorChoices[n])
+		n++;
+	while (d && (de = readdir(d)) != NULL && n < MAX_CURSOR_THEMES) {
+		char *cursors, *index;
+		WMKeyFile *kf;
+		const char *name;
+		struct stat st;
+		int k;
+		Bool have = False;
+
+		if (de->d_name[0] == '.')
+			continue;
+		cursors = wstrprintf("%s/%s/cursors", base, de->d_name);
+		have = stat(cursors, &st) != 0 || !S_ISDIR(st.st_mode);
+		wfree(cursors);
+		for (k = 0; k < n && !have; k++)
+			have = strcmp(cursorChoices[k], de->d_name) == 0;
+		if (have)
+			continue;
+		index = wstrprintf("%s/%s/index.theme", base, de->d_name);
+		kf = WMReadKeyFile(index);
+		wfree(index);
+		name = kf ? WMKeyFileString(kf, "Icon Theme", "Name") : NULL;
+		cursorChoices[n] = wstrdup(de->d_name);
+		cursorTitles[n] = wstrdup(name && *name ? name : de->d_name);
+		if (kf)
+			WMFreeKeyFile(kf);
+		n++;
+		cursorChoices[n] = cursorTitles[n] = NULL;
+	}
+	if (d)
+		closedir(d);
+}
+
+static void findCursorThemes(void)
+{
+	WMArray *dirs = wxdgsearchpath(WXDGData, "icons");	/* the data home first */
+	char *own = wstrprintf("%s/.icons", wgethomedir());
+	int i;
+
+	for (i = 0; i < WMGetArrayItemCount(dirs); i++) {
+		addCursorThemes(WMGetFromArray(dirs, i));
+		if (i == 0)
+			addCursorThemes(own);	/* after the data home, before the system's: as libXcursor */
+	}
+	wfree(own);
+	WMFreeArray(dirs);
+}
+
+/* CursorSize: the sizes the cursor themes are drawn at */
+static const char *const cursorSizes[] = { "24", "32", "48", "64", "96", NULL };
+static const char *const cursorSizeTitles[] = { N_("Usual (24)"), N_("Large (32)"), N_("Larger (48)"),
+						N_("Very large (64)"), N_("Largest (96)"), NULL };
+
 /* WindowPlaceOrigin: where placing starts, from the free space's top left (around the Clip) */
 static const char *const origins[] = { "(0, 0)", "(64, 0)", "(0, 64)", "(64, 64)", "(128, 0)", "(0, 128)", NULL };
 static const char *const originTitles[] = { N_("The top left corner"), N_("Right of the Clip"), N_("Under the Clip"),
@@ -836,6 +905,10 @@ static Option options[] = {
 	{ S_MOUSE, "MouseAccelProfile", N_("Acceleration"), "Adaptive", CHOICE, accelProfiles, accelProfileTitles,
 	  N_("Pointer"), NULL, NULL, NULL, NULL, 0 },
 	{ S_MOUSE, "DoubleClickTime", N_("Double click"), "250", SLIDER, NULL, NULL, N_("Pointer"), NULL, NULL,
+	  NULL, NULL, 0 },
+	{ S_MOUSE, "CursorTheme", N_("Cursor theme"), "", CHOICE, cursorChoices, cursorTitles, N_("Pointer"), NULL, NULL,
+	  NULL, NULL, 0 },
+	{ S_MOUSE, "CursorSize", N_("Cursor size"), "24", CHOICE, cursorSizes, cursorSizeTitles, N_("Pointer"), NULL, NULL,
 	  NULL, NULL, 0 },
 	{ S_MOUSE, "MouseLeftHanded", N_("Left handed (the buttons swapped)"), "NO", SWITCH, NULL, NULL, N_("Pointer"), NULL,
 	  NULL, NULL, NULL, 0 },
@@ -16119,33 +16192,123 @@ static void syncKde(Bool dark, const char *theme)
 	wfree(scheme.id);
 }
 
-/* the icons of the toolkit itself (Waymaker's, or their dark variant): made for its programs alone */
-static Bool toolkitIcons(const char *id)
-{
-	char *dark = wstrprintf("%s-Dark", WMDefaultIconThemeName());
-	Bool own = strcmp(id, WMDefaultIconThemeName()) == 0 || strcmp(id, dark) == 0;
-
-	wfree(dark);
-	return own;
-}
-
 /*
  * The icons given to the applications: the settings (GTK through the
  * portal), kdeglobals (Qt and KDE ones), and GTK's settings.ini where there
- * is one (read before the others when no settings daemon runs). Not the
- * toolkit's own: they are not a whole theme (an application would lack
- * many), the applications keep theirs.
+ * is one (read before the others when no settings daemon runs). Waymaker's
+ * own too: what they lack comes from the themes they inherit (Breeze).
  */
 static void syncIcons(const char *id)
 {
 	char *set[] = { "gsettings", "set", "org.gnome.desktop.interface", "icon-theme", (char *)id, NULL };
 
-	if (wp.headless || id == NULL || *id == 0 || toolkitIcons(id))
+	if (wp.headless || id == NULL || *id == 0)
 		return;
 	runQuietly(set);
 	setKdeValue("[Icons]", "Theme", id);
 	setConfigValue("gtk-3.0/settings.ini", "[Settings]", "gtk-icon-theme-name", id, True);
 	setConfigValue("gtk-4.0/settings.ini", "[Settings]", "gtk-icon-theme-name", id, True);
+}
+
+/*
+ * The pointer of the applications, the compositor's (CursorTheme,
+ * CursorSize): the settings (GTK through the portal), GTK's settings.ini
+ * where there is one, kcminputrc (Qt and KDE ones). The system's default
+ * is the theme named default, which libXcursor and the toolkits look up
+ * as the compositor does.
+ */
+static void syncCursor(void)
+{
+	Option *t = optionByKey("CursorTheme"), *z = optionByKey("CursorSize");
+	char *theme = (char *)(t && *t->value ? t->value : "default"), *size = (char *)(z && *z->value ? z->value : "24");
+	char *setTheme[] = { "gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", theme, NULL };
+	char *setSize[] = { "gsettings", "set", "org.gnome.desktop.interface", "cursor-size", size, NULL };
+
+	if (wp.headless)
+		return;
+	runQuietly(setTheme);
+	runQuietly(setSize);
+	setConfigValue("gtk-3.0/settings.ini", "[Settings]", "gtk-cursor-theme-name", theme, True);
+	setConfigValue("gtk-3.0/settings.ini", "[Settings]", "gtk-cursor-theme-size", size, True);
+	setConfigValue("gtk-4.0/settings.ini", "[Settings]", "gtk-cursor-theme-name", theme, True);
+	setConfigValue("gtk-4.0/settings.ini", "[Settings]", "gtk-cursor-theme-size", size, True);
+	setConfigValue("kcminputrc", "[Mouse]", "cursorTheme", theme, False);
+	setConfigValue("kcminputrc", "[Mouse]", "cursorSize", size, False);
+}
+
+/* a font of the preferences ("Waymaker Sans:bold:pixelsize=12") taken apart: its family, its size in points, bold */
+static void fontParts(const char *name, char *family, size_t size, int *points, Bool *bold)
+{
+	const char *colon = strchr(name, ':'), *p;
+	size_t n = colon ? (size_t)(colon - name) : strlen(name);
+	double pt = 10;
+
+	snprintf(family, size, "%.*s", (int)n, name);
+	*bold = False;
+	for (p = colon; p && *p; p = strchr(p + 1, ':')) {
+		const char *f = p + 1;
+		size_t len = strcspn(f, ":");
+
+		if (len > 10 && strncasecmp(f, "pixelsize=", 10) == 0)
+			pt = atof(f + 10) * 72.0 / 96.0;	/* the points of that many pixels at 96 dots an inch */
+		else if (len > 5 && strncasecmp(f, "size=", 5) == 0)
+			pt = atof(f + 5);
+		else if ((len == 4 && strncasecmp(f, "bold", 4) == 0) ||
+			 (len == 10 && strncasecmp(f, "style=Bold", 10) == 0))
+			*bold = True;
+	}
+	*points = pt < 1 ? 1 : (int)lround(pt);
+}
+
+/* what Qt writes of a font in kdeglobals (QFont::toString): the family, its points, the weight */
+static char *kdeFont(const char *family, int points, Bool bold)
+{
+	return wstrprintf("%s,%d,-1,5,%d,0,0,0,0,0,0,0,0,0,0,1", family, points, bold ? 700 : 400);
+}
+
+/*
+ * The fonts of the applications, those of every libwings program
+ * (SystemFont, MonospaceFont): the settings (GTK through the portal),
+ * GTK's settings.ini where there is one, kdeglobals (Qt and KDE ones).
+ */
+static void syncFonts(void)
+{
+	Option *sys = optionByKey("SystemFont"), *mono = optionByKey("MonospaceFont");
+	const char *sysName = sys && *sys->value ? sys->value : fontDefault("SystemFont");
+	const char *monoName = mono && *mono->value ? mono->value : fontDefault("MonospaceFont");
+	char family[128], monoFamily[128], *pango, *monoPango, *kde;
+	int points, monoPoints;
+	Bool bold, monoBold;
+
+	if (wp.headless || sysName == NULL || monoName == NULL)
+		return;
+	fontParts(sysName, family, sizeof(family), &points, &bold);
+	fontParts(monoName, monoFamily, sizeof(monoFamily), &monoPoints, &monoBold);
+	pango = wstrprintf("%s%s %d", family, bold ? " Bold" : "", points);
+	monoPango = wstrprintf("%s%s %d", monoFamily, monoBold ? " Bold" : "", monoPoints);
+	{
+		char *setFont[] = { "gsettings", "set", "org.gnome.desktop.interface", "font-name", pango, NULL };
+		char *setMono[] = { "gsettings", "set", "org.gnome.desktop.interface", "monospace-font-name", monoPango,
+				    NULL };
+
+		runQuietly(setFont);
+		runQuietly(setMono);
+	}
+	setConfigValue("gtk-3.0/settings.ini", "[Settings]", "gtk-font-name", pango, True);
+	setConfigValue("gtk-4.0/settings.ini", "[Settings]", "gtk-font-name", pango, True);
+	kde = kdeFont(family, points, bold);
+	setKdeValue("[General]", "font", kde);
+	setKdeValue("[General]", "menuFont", kde);
+	setKdeValue("[General]", "toolBarFont", kde);
+	wfree(kde);
+	kde = kdeFont(family, points > 2 ? points - 2 : points, False);
+	setKdeValue("[General]", "smallestReadableFont", kde);
+	wfree(kde);
+	kde = kdeFont(monoFamily, monoPoints, monoBold);
+	setKdeValue("[General]", "fixed", kde);
+	wfree(kde);
+	wfree(pango);
+	wfree(monoPango);
 }
 
 static char *automaticIcons(int theme, Bool dark);
@@ -16169,6 +16332,9 @@ static void syncDesktop(Bool dark, const char *theme)
 	if (!wp.headless) {
 		runQuietly(scheme);
 		runQuietly(gtkTheme);
+		/* settings.ini: read before the settings when no settings daemon runs */
+		setConfigValue("gtk-3.0/settings.ini", "[Settings]", "gtk-theme-name", gtk, True);
+		setConfigValue("gtk-4.0/settings.ini", "[Settings]", "gtk-theme-name", gtk, True);
 		syncKde(dark, theme);
 		{
 			/* Automatic: those of the theme in use, in its variant (light or dark now) */
@@ -16180,6 +16346,9 @@ static void syncDesktop(Bool dark, const char *theme)
 			syncIcons(icons ? icons : automatic);
 			wfree(automatic);
 		}
+		/* the pointer and the fonts of the desktop: the applications as the theme applied leaves it */
+		syncCursor();
+		syncFonts();
 	}
 	wfree(gtk);
 }
@@ -18503,9 +18672,18 @@ static void saveOne(Option *o)
 	writeDefaults();
 }
 
+/* the option of that key changed and not saved yet */
+static Bool changed(const char *key)
+{
+	Option *o = optionByKey(key);
+
+	return o && strcmp(o->value, o->saved) != 0;
+}
+
 static void save(WMWidget *w, void *data)
 {
 	int i;
+	Bool cursor, fonts;
 
 	Option *autologin = optionByKey(AUTOLOGIN_KEY);
 
@@ -18522,11 +18700,18 @@ static void save(WMWidget *w, void *data)
 		}
 	}
 	readDefaults();
+	cursor = changed("CursorTheme") || changed("CursorSize");
+	fonts = changed("SystemFont") || changed("MonospaceFont");
 	for (i = 0; i < NOPTIONS; i++)
 		if (&options[i] != autologin)
 			storeOption(&options[i]);
 	writeDefaults();
 	saveMenu();
+	/* to the applications too, once the compositor and the libwings programs have them */
+	if (cursor)
+		syncCursor();
+	if (fonts)
+		syncFonts();
 }
 
 /* the applications menu as saved */
@@ -19756,6 +19941,7 @@ int main(int argc, char **argv)
 	wfree(path);
 	fillUserSessions();
 	findSoundThemes();
+	findCursorThemes();
 	findPowerChoices();
 	findLidChoices();
 	loadValues();

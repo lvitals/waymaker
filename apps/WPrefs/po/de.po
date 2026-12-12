@@ -2926,3 +2926,27 @@ msgstr "Bewegungen in einer halben Sekunde (weniger: früher)"
 
 msgid "characters"
 msgstr "Zeichen"
+
+msgid "Cursor theme"
+msgstr "Zeigerthema"
+
+msgid "Cursor size"
+msgstr "Zeigergröße"
+
+msgid "Default of the system"
+msgstr "Systemstandard"
+
+msgid "Usual (24)"
+msgstr "Normal (24)"
+
+msgid "Large (32)"
+msgstr "Groß (32)"
+
+msgid "Larger (48)"
+msgstr "Größer (48)"
+
+msgid "Very large (64)"
+msgstr "Sehr groß (64)"
+
+msgid "Largest (96)"
+msgstr "Riesig (96)"

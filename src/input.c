@@ -755,6 +755,7 @@ void input_apply_mouse(struct wm_server *server)
 {
 	int i;
 
+	input_apply_cursor_theme(server);
 	/* ModifierKey (empty: the session's): Mod in the key bindings */
 	server->modifier = modifier_named(defaults_string("ModifierKey", ""));
 	if (server->modifier == 0)
@@ -971,6 +972,45 @@ void input_restore_cursor(struct wm_server *server)
 		wlr_cursor_set_surface(server->cursor, clientCursor.surface, clientCursor.x, clientCursor.y);
 	else
 		wlr_cursor_unset_image(server->cursor);
+}
+
+/*
+ * CursorTheme (empty: the system's default theme) and CursorSize (24): the
+ * images of the pointer. Another one loaded at once: the pointer shown with
+ * it before the old one goes (the cursor keeps the manager it was set
+ * from), the shaken pointer and the X11 programs' with it too. The programs
+ * started from now on are told in XCURSOR_THEME and XCURSOR_SIZE, as
+ * libXcursor and libwayland-cursor read them.
+ */
+void input_apply_cursor_theme(struct wm_server *server)
+{
+	const char *theme = defaults_string("CursorTheme", "");
+	int size = defaults_int("CursorSize", 24);
+	struct wlr_xcursor_manager *old = server->cursor_mgr, *mgr;
+	char text[16];
+
+	if (size < 8 || size > 256)
+		size = 24;
+	if (old && old->size == (uint32_t)size &&
+	    ((old->name == NULL && *theme == 0) || (old->name && strcmp(old->name, theme) == 0)))
+		return;
+	mgr = wlr_xcursor_manager_create(*theme ? theme : NULL, (uint32_t)size);
+	if (mgr == NULL)
+		return;
+	server->cursor_mgr = mgr;
+	if (*theme)
+		setenv("XCURSOR_THEME", theme, 1);
+	else
+		unsetenv("XCURSOR_THEME");
+	snprintf(text, sizeof(text), "%d", size);
+	setenv("XCURSOR_SIZE", text, 1);
+	if (old == NULL)
+		return;
+	shake_theme_changed(server);
+	if (!shake_magnified())
+		input_restore_cursor(server);
+	xwayland_apply_cursor(server);
+	wlr_xcursor_manager_destroy(old);
 }
 
 static void client_cursor_gone(struct wl_listener *listener, void *data)
@@ -1986,7 +2026,7 @@ void input_init(struct wm_server *server)
 	wl_signal_add(&server->inhibit->events.new_inhibitor, &server->new_inhibitor);
 	server->cursor = wlr_cursor_create();
 	wlr_cursor_attach_output_layout(server->cursor, server->output_layout);
-	server->cursor_mgr = wlr_xcursor_manager_create(NULL, 24);
+	server->cursor_mgr = NULL;	/* the preferences' theme: input_apply_cursor_theme, once they are read */
 	server->cursor_motion.notify = cursor_motion;
 	wl_signal_add(&server->cursor->events.motion, &server->cursor_motion);
 	server->cursor_motion_absolute.notify = cursor_motion_absolute;

@@ -486,8 +486,8 @@ static pid_t start_session_bus(void)
 static void share_environment(void)
 {
 	spawn("dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE "
-	      "2>/dev/null || systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP "
-	      "XDG_SESSION_TYPE 2>/dev/null; "
+	      "XCURSOR_THEME XCURSOR_SIZE 2>/dev/null || systemctl --user import-environment WAYLAND_DISPLAY DISPLAY "
+	      "XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XCURSOR_THEME XCURSOR_SIZE 2>/dev/null; "
 	      "for u in xdg-desktop-portal-gtk xdg-desktop-portal-gnome xdg-desktop-portal-wlr xdg-desktop-portal; do "
 	      "systemctl --user reset-failed $u.service 2>/dev/null; "
 	      "systemctl --user try-restart $u.service 2>/dev/null; done");

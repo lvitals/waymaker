@@ -2926,3 +2926,27 @@ msgstr "Idas y vueltas en medio segundo (menos: antes)"
 
 msgid "characters"
 msgstr "caracteres"
+
+msgid "Cursor theme"
+msgstr "Tema del cursor"
+
+msgid "Cursor size"
+msgstr "Tamaño del cursor"
+
+msgid "Default of the system"
+msgstr "Predeterminado del sistema"
+
+msgid "Usual (24)"
+msgstr "Normal (24)"
+
+msgid "Large (32)"
+msgstr "Grande (32)"
+
+msgid "Larger (48)"
+msgstr "Más grande (48)"
+
+msgid "Very large (64)"
+msgstr "Muy grande (64)"
+
+msgid "Largest (96)"
+msgstr "Enorme (96)"

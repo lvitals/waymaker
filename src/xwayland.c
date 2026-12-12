@@ -538,15 +538,15 @@ static void allow_root(struct wlr_xwayland *xwayland)
 	xcb_flush(x);
 }
 
-/* Xwayland is up: our seat and our pointer for its programs */
-static void ready(struct wl_listener *listener, void *data)
+static bool xwayland_up;	/* ready: its pointer can be set */
+
+/* the pointer X11 windows show where they set none: the default one of the theme now */
+void xwayland_apply_cursor(struct wm_server *server)
 {
-	struct wm_server *server = wl_container_of(listener, server, xwayland_ready);
 	struct wlr_xcursor *cursor;
 
-	(void)data;
-	allow_root(server->xwayland);
-	wlr_xwayland_set_seat(server->xwayland, server->seat);
+	if (!xwayland_up || server->xwayland == NULL)
+		return;
 	if (wlr_xcursor_manager_load(server->cursor_mgr, 1) &&
 	    (cursor = wlr_xcursor_manager_get_xcursor(server->cursor_mgr, "default", 1)) != NULL) {
 		struct wlr_xcursor_image *image = cursor->images[0];
@@ -554,6 +554,18 @@ static void ready(struct wl_listener *listener, void *data)
 		wlr_xwayland_set_cursor(server->xwayland, wlr_xcursor_image_get_buffer(image), (int32_t)image->hotspot_x,
 					(int32_t)image->hotspot_y);
 	}
+}
+
+/* Xwayland is up: our seat and our pointer for its programs */
+static void ready(struct wl_listener *listener, void *data)
+{
+	struct wm_server *server = wl_container_of(listener, server, xwayland_ready);
+
+	(void)data;
+	allow_root(server->xwayland);
+	wlr_xwayland_set_seat(server->xwayland, server->seat);
+	xwayland_up = true;
+	xwayland_apply_cursor(server);
 }
 
 void xwayland_init(struct wm_server *server)

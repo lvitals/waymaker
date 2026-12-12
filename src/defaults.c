@@ -61,7 +61,10 @@
  *     PowerSaverOnLowBattery (YES): when nobody uses the computer (idle.c),
  *   ShakeCursor (NO), ShakeCursorSize (3.0), ShakeCursorStrokes (2.5),
  *     ShakeCursorSpeed (500 pixels a second), ShakeCursorAmplitude (30
- *     pixels): the pointer bigger while the mouse is shaken (shake.c).
+ *     pixels): the pointer bigger while the mouse is shaken (shake.c),
+ *   CursorTheme (empty: the system's default), CursorSize (24): the images
+ *     of the pointer, for the programs too (XCURSOR_THEME, XCURSOR_SIZE;
+ *     input.c).
  *
  * Keys are written as Window Maker writes them: modifiers and a key name
  * joined by '+' (Shift, Control, Mod1 or Alt, Mod4 or Super, and Mod for

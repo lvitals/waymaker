@@ -409,6 +409,7 @@ void xwayland_finish(struct wm_server *server);
 void xwayland_configure(struct wm_view *view);	/* its X window where the frame is */
 void xwayland_sync(struct wm_server *server);	/* every X window where its frame is (moved frames) */
 void xwayland_activate(struct wm_view *view, bool activated);
+void xwayland_apply_cursor(struct wm_server *server);	/* the pointer of the X11 programs, of the theme now */
 void xwayland_set_state(struct wm_view *view);	/* _NET_WM_STATE from maximized, fullscreen, minimized */
 
 /* input.c */
@@ -521,6 +522,7 @@ void input_set_cursor(struct wm_server *server, const char *name);	/* by name, o
 const char *input_cursor_name(void);	/* NULL: the client's own image */
 bool input_cursor_hidden(void);	/* by its client */
 void input_restore_cursor(struct wm_server *server);	/* the image asked, at its size */
+void input_apply_cursor_theme(struct wm_server *server);	/* CursorTheme, CursorSize */
 
 /* shake.c -- ShakeCursor, ShakeCursorSize, ShakeCursorStrokes, ShakeCursorSpeed, ShakeCursorAmplitude */
 void shake_init(struct wm_server *server);
@@ -528,6 +530,7 @@ void shake_apply(struct wm_server *server);
 void shake_finish(void);
 void shake_motion(struct wm_server *server, uint32_t time);
 bool shake_magnified(void);
+void shake_theme_changed(struct wm_server *server);	/* another CursorTheme or CursorSize */
 bool shake_show(struct wm_server *server, const char *name);	/* enlarged now: shown so, else false */
 
 /* constraint.c: pointer-constraints and relative-pointer */

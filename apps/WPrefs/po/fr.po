@@ -2926,3 +2926,27 @@ msgstr "Allers-retours en une demi-seconde (moins : plus tôt)"
 
 msgid "characters"
 msgstr "caractères"
+
+msgid "Cursor theme"
+msgstr "Thème du curseur"
+
+msgid "Cursor size"
+msgstr "Taille du curseur"
+
+msgid "Default of the system"
+msgstr "Celui du système"
+
+msgid "Usual (24)"
+msgstr "Normale (24)"
+
+msgid "Large (32)"
+msgstr "Grande (32)"
+
+msgid "Larger (48)"
+msgstr "Plus grande (48)"
+
+msgid "Very large (64)"
+msgstr "Très grande (64)"
+
+msgid "Largest (96)"
+msgstr "Énorme (96)"

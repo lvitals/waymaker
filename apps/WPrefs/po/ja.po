@@ -2926,3 +2926,27 @@ msgstr "0.5 秒間の往復回数 (少ないほど早く)"
 
 msgid "characters"
 msgstr "文字"
+
+msgid "Cursor theme"
+msgstr "カーソルのテーマ"
+
+msgid "Cursor size"
+msgstr "カーソルの大きさ"
+
+msgid "Default of the system"
+msgstr "システムの既定"
+
+msgid "Usual (24)"
+msgstr "標準 (24)"
+
+msgid "Large (32)"
+msgstr "大 (32)"
+
+msgid "Larger (48)"
+msgstr "より大きい (48)"
+
+msgid "Very large (64)"
+msgstr "とても大きい (64)"
+
+msgid "Largest (96)"
+msgstr "最大 (96)"

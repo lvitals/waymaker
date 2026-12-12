@@ -3,7 +3,7 @@ Name=Waymaker
 Comment=The icons of Waymaker
 Comment[pt_BR]=Os ícones do Waymaker
 Example=folder
-Inherits=hicolor
+Inherits=breeze,hicolor
 FollowsColorScheme=true
 Directories=16x16/actions,16x16/apps,16x16/categories,16x16/devices,16x16/mimetypes,16x16/places,16x16/status,symbolic/actions,symbolic/apps,symbolic/categories,symbolic/devices,symbolic/emotes,symbolic/mimetypes,symbolic/places,symbolic/status,scalable/actions,scalable/apps,scalable/categories,scalable/devices,scalable/emblems,scalable/mimetypes,scalable/places,scalable/status
 

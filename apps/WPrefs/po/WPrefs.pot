@@ -607,6 +607,24 @@ msgstr ""
 msgid "freedesktop"
 msgstr ""
 
+msgid "Default of the system"
+msgstr ""
+
+msgid "Usual (24)"
+msgstr ""
+
+msgid "Large (32)"
+msgstr ""
+
+msgid "Larger (48)"
+msgstr ""
+
+msgid "Very large (64)"
+msgstr ""
+
+msgid "Largest (96)"
+msgstr ""
+
 msgid "The top left corner"
 msgstr ""
 
@@ -1334,6 +1352,12 @@ msgid "Acceleration"
 msgstr ""
 
 msgid "Double click"
+msgstr ""
+
+msgid "Cursor theme"
+msgstr ""
+
+msgid "Cursor size"
 msgstr ""
 
 msgid "Left handed (the buttons swapped)"

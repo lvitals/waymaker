@@ -2926,3 +2926,27 @@ msgstr "תנועות הלוך ושוב בחצי שנייה (פחות: מוקדם
 
 msgid "characters"
 msgstr "תווים"
+
+msgid "Cursor theme"
+msgstr "ערכת סמן"
+
+msgid "Cursor size"
+msgstr "גודל הסמן"
+
+msgid "Default of the system"
+msgstr "ברירת המחדל של המערכת"
+
+msgid "Usual (24)"
+msgstr "רגיל (24)"
+
+msgid "Large (32)"
+msgstr "גדול (32)"
+
+msgid "Larger (48)"
+msgstr "גדול יותר (48)"
+
+msgid "Very large (64)"
+msgstr "גדול מאוד (64)"
+
+msgid "Largest (96)"
+msgstr "ענק (96)"
