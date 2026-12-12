@@ -1367,8 +1367,42 @@ char *TVLinkAtCell(TermView *tv, int row, int col)
 }
 
 /*
- * The pointer over the text: the hand over a link; the text's I-beam when
- * the mouse selects (no program takes it, or Shift is held); else the shape
+ * Whether the pointer is over text, or over the row where what is typed
+ * goes (the cursor's): a row up to its last character, the cursor's row
+ * whole. Empty rows, the empty end of a row, the border: none of them.
+ */
+static Bool blankCell(VTCell *c);
+
+static Bool pointerOverText(TermView *tv)
+{
+	int px = tv->pointerX - textX(tv), py = tv->pointerY - tv->cfg.border;
+	int row, col, x, cx, cy, cvis;
+	VTLine *l;
+
+	if (!tv->pointerIn || px < 0 || py < 0)
+		return False;
+	col = px / tv->cw;
+	row = py / tv->ch;
+	if (col >= vt_cols(tv->vt) || row >= vt_rows(tv->vt))
+		return False;
+	row -= tv->viewOffset;
+	vt_cursor(tv->vt, &cx, &cy, &cvis);
+	if (cvis && row == cy)
+		return True;
+	l = vt_line(tv->vt, row);
+	if (l == NULL)
+		return False;
+	if (l->wrapped)	/* it goes on in the next row: filled to its end */
+		return True;
+	for (x = l->width - 1; x >= 0 && blankCell(&l->cells[x]); x--)
+		;
+	return col <= x;
+}
+
+/*
+ * The pointer over the text: the hand over a link; when the mouse selects
+ * (no program takes it, or Shift is held), the text's I-beam over the text
+ * and the row being typed, the arrow over the empty rest; else the shape
  * the program asked for (OSC 22), or the arrow of a program that takes the
  * mouse and says no more: it draws its own menus and lists.
  */
@@ -1386,12 +1420,16 @@ static void updatePointerShape(TermView *tv)
 
 	if (tv->hover.uri)
 		shape = WCPointer;
-	else if (tv->selecting || (reported && tv->shiftHeld))
+	else if (tv->selecting)
 		shape = WCText;
+	else if (reported && tv->shiftHeld)
+		shape = pointerOverText(tv) ? WCText : WCDefault;
 	else if (asked != VT_POINTER_NONE)
 		shape = shapes[asked];
+	else if (reported)
+		shape = WCDefault;
 	else
-		shape = reported ? WCDefault : WCText;
+		shape = pointerOverText(tv) ? WCText : WCDefault;
 	if (shape != tv->pointerShape) {
 		tv->pointerShape = shape;
 		WMSetViewCursor(tv->textView, shape);
@@ -3511,9 +3549,9 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	tv->textView = WMCreateView(tv->view, NULL);
 	WMSetViewPaintProc(tv->textView, paintText, tv);
 	WMSetViewTransparent(tv->textView, True);
-	WMSetWidgetCursor(tv, WCText);
-	WMSetViewCursor(tv->textView, WCText);
-	tv->pointerShape = WCText;
+	WMSetWidgetCursor(tv, WCDefault);
+	WMSetViewCursor(tv->textView, WCDefault);
+	tv->pointerShape = WCDefault;
 	WMMapView(tv->textView);
 	makeScroller(tv);
 	WMCreateEventHandler(tv->view, KeyPressMask | KeyReleaseMask, handleKey, tv);

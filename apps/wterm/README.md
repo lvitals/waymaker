@@ -208,9 +208,10 @@ copied elsewhere.
 - The pointer over the text (OSC 22: `text`, `default`, `pointer`,
   `crosshair`, the resize ones..., as CSS or the cursor themes name them;
   `>` pushes one, `<` brings the one before back, an empty name resets).
-  Unasked, it is the I-beam where the mouse selects, and the arrow while a
-  program takes the mouse (modes 1000 to 1003), Shift held giving the I-beam
-  back as it gives the selection.
+  Unasked, where the mouse selects it is the I-beam over the text and over
+  the row being typed (the cursor's), the arrow over the empty rest; while a
+  program takes the mouse (modes 1000 to 1003) it is the arrow, Shift held
+  giving the I-beam back over the text as it gives the selection.
 - Pictures: sixels (DCS `q`) and the kitty graphics protocol (APC `G`:
   direct, file or temporary file transmission; RGB, RGBA, PNG, zlib;
   transmit, show, put again, query, delete by id or all). The cells hold
