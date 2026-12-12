@@ -19,6 +19,10 @@ static attr_t *sat;
 static short *lo, *hi;		/* the columns changed in each row */
 static size_t *rowoff;		/* where each row starts */
 static attr_t *at;
+/* the cells that take typed text (scr_input), until drawn over; and the
+   mouse, at a cell of the whole screen (-1: not known) */
+static unsigned char *input;
+static int px = -1, py = -1;
 #define ROW(y)		(ch + rowoff[y])
 
 int
@@ -34,6 +38,7 @@ scr_init(int cols, int rows)
 	mem_free(at);
 	mem_free(sch);
 	mem_free(sat);
+	mem_free(input);
 	scr_cols = full = cols;
 	ox = 0;
 	scr_rows = rows;
@@ -43,11 +48,13 @@ scr_init(int cols, int rows)
 	at = mem_alloc(n * sizeof(attr_t));
 	sch = mem_alloc(n * sizeof(cell_t));
 	sat = mem_alloc(n * sizeof(attr_t));
-	if(!ch || !at || !lo || !rowoff || !sch || !sat)
+	input = mem_alloc(n);
+	if(!ch || !at || !lo || !rowoff || !sch || !sat || !input)
 		return 0;
 	for(n = 0; n < (size_t)cols * rows; n++) {
 		ch[n] = ' ';
 		at[n] = S_TEXT;
+		input[n] = 0;
 	}
 	hi = lo + rows;
 	for(y = 0, n = 0; y < rows; y++, n += cols)
@@ -123,6 +130,7 @@ scr_scroll(int x1, int x2, int y1, int y2, int k)
 	for(y = from; y != to; y += step) {
 		memmove(ROW(y) + x1, ROW(y + k) + x1, (size_t)n * sizeof(cell_t));
 		memmove(at + rowoff[y] + x1, at + rowoff[y + k] + x1, (size_t)n * sizeof(attr_t));
+		memmove(input + rowoff[y] + x1, input + rowoff[y + k] + x1, (size_t)n);
 	}
 	for(y = y1; y <= y2; y++) {	/* changed(x1, x2, y), not called */
 		if(lo[y] > x1)
@@ -135,6 +143,7 @@ scr_scroll(int x1, int x2, int y1, int y2, int k)
 static void
 set(size_t i, int x, int y, cell_t c, int a)
 {
+	input[i] = 0;	/* drawn over: what it is now says */
 	if(ch[i] == c && at[i] == a)
 		return;
 	ch[i] = c;
@@ -219,6 +228,7 @@ scr_fill(int x1, int y1, int x2, int y2, rune c, int a)
 	for(y = y1 < 0 ? 0 : y1; y <= y2 && y < scr_rows; y++) {
 		int b = xb;
 
+		memset(input + rowoff[y] + xa, 0, (size_t)(xb - xa + 1));
 		q = ch + rowoff[y] + xa;
 		r = at + rowoff[y] + xa;
 		for(x = xa, any = 0; x <= b; x++, q++, r++)
@@ -269,6 +279,34 @@ scr_attr(int x1, int y1, int x2, int y2, int keep, int add)
 }
 
 void
+scr_input(int x1, int y1, int x2, int y2)
+{
+	int y;
+
+	if(x1 < 0)
+		x1 = 0;
+	if(x2 >= scr_cols)
+		x2 = scr_cols - 1;
+	if(y1 < 0)
+		y1 = 0;
+	if(y2 >= scr_rows)
+		y2 = scr_rows - 1;
+	if(x1 > x2)
+		return;
+	for(y = y1; y <= y2; y++)
+		memset(input + rowoff[y] + x1 + ox, 1, (size_t)(x2 - x1 + 1));
+}
+
+void
+scr_pointer(int x, int y)
+{
+	px = x;
+	py = y;
+	if((unsigned)x < (unsigned)full && (unsigned)y < (unsigned)scr_rows)
+		term_pointer(input[rowoff[y] + x]);
+}
+
+void
 scr_flush(void)
 {
 	int y, x;
@@ -303,5 +341,7 @@ scr_flush(void)
 		lo[y] = (short)full;
 		hi[y] = -1;
 	}
+	if(px >= 0)	/* what is under the mouse may have changed */
+		scr_pointer(px, py);
 	/* sent with the cursor (term_cursor): one frame */
 }

@@ -120,6 +120,8 @@ struct TermView {
 	int pointerX, pointerY;
 	Bool pointerIn;
 	Bool ctrlHeld;	/* the links show only with Ctrl held, as they open with it */
+	Bool shiftHeld;	/* the mouse selects with Shift held, even when the program takes it */
+	WMCursorShape pointerShape;	/* the text view's, set last */
 	void (*prefsAction)(TermView *, void *);
 	void *prefsData;
 
@@ -1364,6 +1366,38 @@ char *TVLinkAtCell(TermView *tv, int row, int col)
 	return uri;
 }
 
+/*
+ * The pointer over the text: the hand over a link; the text's I-beam when
+ * the mouse selects (no program takes it, or Shift is held); else the shape
+ * the program asked for (OSC 22), or the arrow of a program that takes the
+ * mouse and says no more: it draws its own menus and lists.
+ */
+static void updatePointerShape(TermView *tv)
+{
+	static const WMCursorShape shapes[] = {
+		[VT_POINTER_DEFAULT] = WCDefault, [VT_POINTER_TEXT] = WCText, [VT_POINTER_HAND] = WCPointer,
+		[VT_POINTER_MOVE] = WCMove, [VT_POINTER_RESIZE_H] = WCResizeH, [VT_POINTER_RESIZE_V] = WCResizeV,
+		[VT_POINTER_WAIT] = WCWait, [VT_POINTER_CROSSHAIR] = WCCrosshair,
+		[VT_POINTER_NOT_ALLOWED] = WCNotAllowed
+	};
+	int asked = vt_pointer_shape(tv->vt);
+	Bool reported = vt_mouse_mode(tv->vt) != VT_MOUSE_NONE;
+	WMCursorShape shape;
+
+	if (tv->hover.uri)
+		shape = WCPointer;
+	else if (tv->selecting || (reported && tv->shiftHeld))
+		shape = WCText;
+	else if (asked != VT_POINTER_NONE)
+		shape = shapes[asked];
+	else
+		shape = reported ? WCDefault : WCText;
+	if (shape != tv->pointerShape) {
+		tv->pointerShape = shape;
+		WMSetViewCursor(tv->textView, shape);
+	}
+}
+
 /* the link under the pointer found again: as it moves, as the text changes, as Ctrl is held or let go */
 static void updateHover(TermView *tv)
 {
@@ -1377,6 +1411,7 @@ static void updateHover(TermView *tv)
 	    (uri == NULL || (strcmp(uri, tv->hover.uri) == 0 && link == tv->hover.link &&
 			     (link || (r0 == tv->hover.r0 && c0 == tv->hover.c0 && r1 == tv->hover.r1 && c1 == tv->hover.c1))))) {
 		wfree(uri);
+		updatePointerShape(tv);
 		return;
 	}
 	wfree(tv->hover.uri);
@@ -1387,7 +1422,7 @@ static void updateHover(TermView *tv)
 	tv->hover.r1 = r1;
 	tv->hover.c1 = c1;
 	/* the hand of a link, as in a browser: the text's view is the one under the pointer */
-	WMSetViewCursor(tv->textView, uri ? WCPointer : WCText);
+	updatePointerShape(tv);
 	WMSetBalloonTextForView(uri, tv->textView);	/* the address, before it is opened */
 	redrawAll(tv);
 }
@@ -2048,6 +2083,7 @@ static void handleMouse(WMEvent *ev, void *data)
 	tv->pointerY = ev->y;
 	tv->pointerIn = True;
 	tv->ctrlHeld = (ev->state & ControlMask) != 0;
+	tv->shiftHeld = (ev->state & ShiftMask) != 0;
 	switch (ev->type) {
 	case ButtonPress:
 		WMSetFocusToView(tv->view);
@@ -2634,8 +2670,11 @@ static void handleKey(WMEvent *ev, void *data)
 		/* Ctrl held over a link shows it (the hand, underlined) */
 		Bool held = ks == WK_Control_L || ks == WK_Control_R ? ev->type == KeyPress : (st & ControlMask) != 0;
 
-		if (held != tv->ctrlHeld) {
+		Bool shift = ks == WK_Shift_L || ks == WK_Shift_R ? ev->type == KeyPress : (st & ShiftMask) != 0;
+
+		if (held != tv->ctrlHeld || shift != tv->shiftHeld) {
 			tv->ctrlHeld = held;
+			tv->shiftHeld = shift;
 			updateHover(tv);
 		}
 	}
@@ -2830,8 +2869,8 @@ static void handleFocus(WMEvent *ev, void *data)
 			tv->preedit = NULL;
 			redrawAll(tv);
 		}
-		if (tv->ctrlHeld) {	/* its release goes elsewhere */
-			tv->ctrlHeld = False;
+		if (tv->ctrlHeld || tv->shiftHeld) {	/* their release goes elsewhere */
+			tv->ctrlHeld = tv->shiftHeld = False;
 			updateHover(tv);
 		}
 		if (vt_focus_events(tv->vt))
@@ -3080,6 +3119,8 @@ static void ptyInput(int fd, int mask, void *data)
 	}
 	if (tv->pointerIn)
 		updateHover(tv);
+	else	/* a mode or a shape asked: shown when the pointer comes in */
+		updatePointerShape(tv);
 	paintOutput(tv);
 	updateTextInput(tv);
 }
@@ -3472,6 +3513,7 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	WMSetViewTransparent(tv->textView, True);
 	WMSetWidgetCursor(tv, WCText);
 	WMSetViewCursor(tv->textView, WCText);
+	tv->pointerShape = WCText;
 	WMMapView(tv->textView);
 	makeScroller(tv);
 	WMCreateEventHandler(tv->view, KeyPressMask | KeyReleaseMask, handleKey, tv);

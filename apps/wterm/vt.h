@@ -70,6 +70,16 @@ typedef struct {
 /* mouse reporting modes */
 enum { VT_MOUSE_NONE, VT_MOUSE_X10 = 9, VT_MOUSE_NORMAL = 1000, VT_MOUSE_BUTTON = 1002, VT_MOUSE_ANY = 1003 };
 
+/*
+ * The pointer's shape a program asked for (OSC 22), over the cells;
+ * VT_POINTER_NONE: not asked, the terminal chooses.
+ */
+enum {
+	VT_POINTER_NONE, VT_POINTER_DEFAULT, VT_POINTER_TEXT, VT_POINTER_HAND, VT_POINTER_MOVE,
+	VT_POINTER_RESIZE_H, VT_POINTER_RESIZE_V, VT_POINTER_WAIT, VT_POINTER_CROSSHAIR,
+	VT_POINTER_NOT_ALLOWED
+};
+
 typedef struct VT VT;
 
 typedef struct {
@@ -152,6 +162,7 @@ int vt_synchronized(VT *vt);
 int vt_bracketed_paste(VT *vt);
 int vt_mouse_mode(VT *vt);
 int vt_mouse_sgr(VT *vt);
+int vt_pointer_shape(VT *vt);	/* VT_POINTER_* */
 int vt_focus_events(VT *vt);
 int vt_reverse_video(VT *vt);
 int vt_cursor_blink(VT *vt);

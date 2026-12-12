@@ -19,6 +19,7 @@
 /* DA1: a VT220 (62) with sixels (4) and ANSI colors (22) */
 #define DA1 "\033[?62;4;22c"
 #define SB_START 1024	/* the first room of an unlimited scrollback, doubled as it fills */
+#define POINTER_STACK 16
 #define MAX_OSC (1u << 20)	/* the clipboard's base64: some 768 KiB of text */
 #define KEY_STACK 8
 #define TITLE_STACK 10	/* as xterm */
@@ -89,6 +90,9 @@ struct VT {
 	/* the kitty keyboard protocol: a stack of flags (VT_KEYS_*) for each
 	   screen, main and alternate; the top is in force, none: 0 */
 	int keyFlags[2][KEY_STACK], nKeyFlags[2];
+	/* OSC 22: the pointer's shapes, the top in force (VT_POINTER_*); none: the terminal chooses */
+	unsigned char pointer[POINTER_STACK];
+	int nPointer;
 
 	struct {
 		int insert, autowrap, origin, appCursor, appKeypad, cursorVisible;
@@ -393,6 +397,7 @@ void vt_reset(VT *vt)
 	vt->gl = 0;
 	vt->promptPending = vt->prompted = vt->redrawing = 0;
 	vt->nKeyFlags[0] = vt->nKeyFlags[1] = 0;
+	vt->nPointer = 0;
 	resetTabs(vt);
 	if (vt->altActive) {
 		vt->screen = vt->mainScreen;
@@ -907,6 +912,7 @@ int vt_key_flags(VT *vt)
 int vt_bracketed_paste(VT *vt) { return vt->m.bracketed; }
 int vt_mouse_mode(VT *vt) { return vt->m.mouse; }
 int vt_mouse_sgr(VT *vt) { return vt->m.mouseSgr; }
+int vt_pointer_shape(VT *vt) { return vt->nPointer > 0 ? vt->pointer[vt->nPointer - 1] : VT_POINTER_NONE; }
 int vt_focus_events(VT *vt) { return vt->m.focusEvents; }
 int vt_reverse_video(VT *vt) { return vt->m.reverse; }
 int vt_cursor_blink(VT *vt) { return vt->m.cursorBlink; }
@@ -2200,6 +2206,74 @@ const char *vt_link_uri(VT *vt, unsigned link)
 	return vt->links[link - 1].uri;
 }
 
+/* a pointer's name, as CSS and the cursor themes give them; one not known: the default arrow */
+static int pointerShape(const char *name, size_t len)
+{
+	static const struct {
+		const char *name;
+		int shape;
+	} names[] = {
+		{ "default", VT_POINTER_DEFAULT }, { "left_ptr", VT_POINTER_DEFAULT }, { "arrow", VT_POINTER_DEFAULT },
+		{ "top_left_arrow", VT_POINTER_DEFAULT },
+		{ "text", VT_POINTER_TEXT }, { "xterm", VT_POINTER_TEXT }, { "ibeam", VT_POINTER_TEXT },
+		{ "vertical-text", VT_POINTER_TEXT },
+		{ "pointer", VT_POINTER_HAND }, { "hand", VT_POINTER_HAND }, { "hand1", VT_POINTER_HAND },
+		{ "hand2", VT_POINTER_HAND },
+		{ "move", VT_POINTER_MOVE }, { "fleur", VT_POINTER_MOVE }, { "grab", VT_POINTER_MOVE },
+		{ "grabbing", VT_POINTER_MOVE }, { "all-scroll", VT_POINTER_MOVE },
+		{ "ew-resize", VT_POINTER_RESIZE_H }, { "col-resize", VT_POINTER_RESIZE_H },
+		{ "e-resize", VT_POINTER_RESIZE_H }, { "w-resize", VT_POINTER_RESIZE_H },
+		{ "sb_h_double_arrow", VT_POINTER_RESIZE_H },
+		{ "ns-resize", VT_POINTER_RESIZE_V }, { "row-resize", VT_POINTER_RESIZE_V },
+		{ "n-resize", VT_POINTER_RESIZE_V }, { "s-resize", VT_POINTER_RESIZE_V },
+		{ "sb_v_double_arrow", VT_POINTER_RESIZE_V },
+		{ "wait", VT_POINTER_WAIT }, { "watch", VT_POINTER_WAIT }, { "progress", VT_POINTER_WAIT },
+		{ "crosshair", VT_POINTER_CROSSHAIR }, { "cross", VT_POINTER_CROSSHAIR },
+		{ "tcross", VT_POINTER_CROSSHAIR }, { "cell", VT_POINTER_CROSSHAIR },
+		{ "not-allowed", VT_POINTER_NOT_ALLOWED }, { "no-drop", VT_POINTER_NOT_ALLOWED },
+		{ "crossed_circle", VT_POINTER_NOT_ALLOWED }
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+		if (strlen(names[i].name) == len && strncmp(names[i].name, name, len) == 0)
+			return names[i].shape;
+	return VT_POINTER_DEFAULT;
+}
+
+/*
+ * OSC 22 ; [=|>|<] name[,name...]: the pointer's shape over the cells. A
+ * name alone or after = replaces the one in force, > pushes it, < goes back
+ * to the one pushed before; an empty name: the terminal chooses again. Of a
+ * list the first name. A query (?) is not answered.
+ */
+static void oscPointer(VT *vt, const char *s)
+{
+	char op = '=';
+	size_t len;
+
+	if (*s == '=' || *s == '>' || *s == '<')
+		op = *s++;
+	if (*s == '?')
+		return;
+	if (op == '<') {
+		if (vt->nPointer > 0)
+			vt->nPointer--;
+		return;
+	}
+	len = strcspn(s, ",");
+	if (op == '=' && vt->nPointer > 0)
+		vt->nPointer--;
+	if (len == 0) {
+		if (op == '=')
+			vt->nPointer = 0;
+		return;
+	}
+	if (vt->nPointer == POINTER_STACK)	/* the oldest dropped */
+		memmove(vt->pointer, vt->pointer + 1, --vt->nPointer);
+	vt->pointer[vt->nPointer++] = (unsigned char)pointerShape(s, len);
+}
+
 static void oscDispatch(VT *vt)
 {
 	char *s = vt->osc, *semi;
@@ -2230,6 +2304,10 @@ static void oscDispatch(VT *vt)
 	}
 	if (code == 133) {
 		oscShell(vt, s);
+		return;
+	}
+	if (code == 22) {
+		oscPointer(vt, s);
 		return;
 	}
 	if (code == 9 || code == 777) {

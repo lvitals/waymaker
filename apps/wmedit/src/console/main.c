@@ -407,10 +407,13 @@ main(int argc, char **argv)
 				continue;
 			}
 		}
-		do	/* a move of the mouse matters only to an open menu, and
-			   onto a button or off one (its hover) */
+		do {	/* a move of the mouse matters only to an open menu, and
+			   onto a button or off one (its hover); the pointer
+			   follows the cell under it */
 			key = term_key();
-		while(key == K_MOUSE && term_mouse.kind == M_MOVE && st.menu < 0 &&
+			if(key == K_MOUSE)
+				scr_pointer(term_mouse.x, term_mouse.y);
+		} while(key == K_MOUSE && term_mouse.kind == M_MOVE && st.menu < 0 &&
 		    !explorer_mouse_matters(term_mouse.x, term_mouse.y) &&
 		    !tabs_mouse_matters(term_mouse.x, term_mouse.y) &&
 		    !ui_hover_moved(term_mouse.x, term_mouse.y));

@@ -24,6 +24,7 @@ const char plat_options[] = "";
 static struct termios saved;
 static char out[16384];
 static int nout, curat = -1, isopen;
+static int pointer = -1;	/* the shape asked last (term_pointer); -1: none */
 static volatile sig_atomic_t resized;
 
 
@@ -192,6 +193,7 @@ term_open(int *cols, int *rows)
 	   apart, 2 the keys let go, 8 all keys so, the modifiers too, 16 their
 	   text): Alt held is known; a terminal without it ignores it */
 	emits("\033[?1049h\033[?1003;1004;1006;2004h\033[>4;1m\033[>27u\033[H\033[2J");
+	pointer = -1;
 	return 1;
 }
 
@@ -209,6 +211,8 @@ term_close(void)
 {
 	if(!isopen)
 		return;
+	if(pointer >= 0)	/* the terminal's own again */
+		emits("\033]22;\033\\");
 	emits("\033[0m\033[0 q\033[?25h\033]0;\a\033[<u\033[>4;0m\033[?1003;1004;1006;2004l\033[?1049l");
 	term_flush();
 	tcsetattr(0, TCSAFLUSH, &saved);
@@ -318,6 +322,18 @@ term_write(int x, int y, const cell_t *ch, const attr_t *at, int n)
 		else
 			emit(b, utf8(ch[i], b));
 	}
+}
+
+void
+term_pointer(int text)
+{
+	text = text != 0;
+	if(!isopen || text == pointer)
+		return;
+	pointer = text;
+	emits(text ? "\033]22;text\033\\" : "\033]22;default\033\\");
+	if(!framing)	/* in a frame: sent with it (term_cursor) */
+		term_flush();
 }
 
 void

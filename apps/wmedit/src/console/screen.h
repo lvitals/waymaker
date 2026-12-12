@@ -20,6 +20,12 @@ void scr_frame(int x1, int y1, int x2, int y2, int at);
 /* the looks of the cells: (at & keep) | set */
 void scr_attr(int x1, int y1, int x2, int y2, int keep, int set);
 void scr_flush(void);	/* the cells that changed, to the terminal: then term_cursor sends them */
+/* the cells x1..x2 of rows y1..y2 take typed text (the text, an edit
+ * line): the pointer is the I-beam over them, until a cell is drawn over */
+void scr_input(int x1, int y1, int x2, int y2);
+/* the mouse at x, y of the whole screen: the pointer of the cell under it
+ * (scr_flush looks again, the cells may have changed) */
+void scr_pointer(int x, int y);
 /* columns x1 to x2 of rows y1 to y2 moved k up (k < 0: down): the rows
  * left behind keep what they had, to be drawn again */
 void scr_scroll(int x1, int x2, int y1, int y2, int k);

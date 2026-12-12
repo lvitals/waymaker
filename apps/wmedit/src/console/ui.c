@@ -412,6 +412,7 @@ ui_edit(int id, int x, int y, int w, struct edl *e, int at)
 		e->off = enext(e, e->off);
 	scr_fill(x, y, x + w - 1, y, ' ', at);
 	scr_ntext(x, y, e->s + e->off, e->len - e->off, at, x + w);
+	scr_input(x, y, x + w - 1, y);
 	if(f) {
 		ui_cx = x + ewidth(e, e->off, e->cur);
 		ui_cy = y;

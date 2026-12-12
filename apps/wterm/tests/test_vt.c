@@ -305,6 +305,31 @@ static void testLinks(void)
 	vt_free(vt);
 }
 
+/* OSC 22: the pointer's shape a program asks for, replaced, pushed, popped, reset */
+static void testPointerShape(void)
+{
+	VT *vt = make(10, 3);
+
+	CHECK_INT(vt_pointer_shape(vt), VT_POINTER_NONE);
+	feed(vt, "\033]22;text\033\\");
+	CHECK_INT(vt_pointer_shape(vt), VT_POINTER_TEXT);
+	feed(vt, "\033]22;left_ptr\007");
+	CHECK_INT(vt_pointer_shape(vt), VT_POINTER_DEFAULT);
+	feed(vt, "\033]22;>pointer,hand2\033\\");
+	CHECK_INT(vt_pointer_shape(vt), VT_POINTER_HAND);
+	feed(vt, "\033]22;<\033\\");
+	CHECK_INT(vt_pointer_shape(vt), VT_POINTER_DEFAULT);
+	feed(vt, "\033]22;no-such-shape\033\\");
+	CHECK_INT(vt_pointer_shape(vt), VT_POINTER_DEFAULT);
+	feed(vt, "\033]22;ew-resize\033\\");
+	CHECK_INT(vt_pointer_shape(vt), VT_POINTER_RESIZE_H);
+	feed(vt, "\033]22;\033\\");
+	CHECK_INT(vt_pointer_shape(vt), VT_POINTER_NONE);
+	feed(vt, "\033]22;text\033\\\033c");
+	CHECK_INT(vt_pointer_shape(vt), VT_POINTER_NONE);
+	vt_free(vt);
+}
+
 static void testAltScreenAndModes(void)
 {
 	VT *vt = make(10, 3);
@@ -987,6 +1012,7 @@ int main(void)
 	RUN(testUnderlines);
 	RUN(testLinks);
 	RUN(testAltScreenAndModes);
+	RUN(testPointerShape);
 	RUN(testReplies);
 	RUN(testSyncAndModes);
 	RUN(testColors);

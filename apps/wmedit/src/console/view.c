@@ -727,6 +727,9 @@ found:	/* the cursor in a row not drawn: looked for */
 					ui_cx = -1;
 				break;
 			}
+	/* the text takes what is typed: the I-beam over it, the arrow over
+	   the margin and the bars */
+	scr_input(margin, y, margin + view_cols - 1, y + h - 1);
 	/* the scrollbar, always, when it moved: by the lines (the rows shown
 	   of them), or by the bytes while they are not counted (the bytes
 	   shown of them) */
