@@ -14,7 +14,7 @@
 #define WAYMAKER_APPS_MONFACE_H
 
 #include <WINGs/WCanvas.h>
-#include "segment.h"
+#include "look.h"
 #include "sysmon.h"
 
 #define MON_WINDOW_WIDTH 540

@@ -25,6 +25,70 @@ struct DockApp {
 
 static int dockAppClass;
 
+/* the look of the dockapp (WDockLook.h), its domain followed */
+static WMDockLook look;
+static Bool lookRead;
+static WMScreen *lookScreen;
+
+WMScreen *dockapp_look_screen(void)
+{
+	return lookScreen;
+}
+static const char *W_DockLookChanged = "W_DockLookChanged";
+
+const WMDockLook *dockapp_look(void)
+{
+	if (!lookRead) {
+		WMDefaultDockLook(&look);
+		lookRead = True;
+	}
+	return &look;
+}
+
+WMUserDefaults *dockapp_defaults(const char *name)
+{
+	char *path = name ? wdefaultspathfordomain(name) : NULL;
+	WMUserDefaults *db = path ? WMGetDefaultsFromPath(path) : NULL;	/* one per path: the dockapp's is ours */
+
+	wfree(path);
+	return db;
+}
+
+static void readLook(DockApp *app)
+{
+	lookScreen = app->screen;
+	WMReadDockLook(app->screen, dockapp_defaults(app->spec->name), &look);
+	lookRead = True;
+}
+
+/* the domain changed on disk: what it keeps read again, the dockapp and its windows drawn again */
+static void domainChanged(void *data)
+{
+	DockApp *app = data;
+	WMUserDefaults *db = dockapp_defaults(app->spec->name);
+
+	if (db)
+		WMSynchronizeUserDefaults(db);
+	readLook(app);
+	if (app->spec->settings_changed)
+		app->spec->settings_changed(app, app->spec->data);
+	WMPostNotificationName(W_DockLookChanged, app, NULL);
+	dockapp_redraw(app);
+}
+
+/* other colors of the theme: the palette that follows it made again */
+static void appPaletteChanged(void *observer, WMNotification *n)
+{
+	DockApp *app = observer;
+
+	(void)n;
+	if (look.palette != WMDockPaletteByName("Theme"))
+		return;
+	readLook(app);
+	WMPostNotificationName(W_DockLookChanged, app, NULL);
+	dockapp_redraw(app);
+}
+
 WMScreen *dockapp_screen(DockApp *app)
 {
 	return app->screen;
@@ -38,6 +102,7 @@ void dockapp_redraw(DockApp *app)
 
 /* the title of a spec: English (N_), shown in the language of the session */
 static void windowLanguageChanged(void *observer, WMNotification *n);
+static void windowLookChanged(void *observer, WMNotification *n);
 static void windowScrollersChanged(void *observer, WMNotification *n);
 static void listScrollerShown(DockWindow *w);
 
@@ -189,6 +254,9 @@ int dockapp_run(int *argc, char **argv, const DockAppSpec *spec)
 		app->win = WMCreateDockAppWindow(app->screen, spec->name);
 	WMSetWindowTitle(app->win, titleOf(spec->title, spec->name));
 	WMAddNotificationObserver(appLanguageChanged, app, WMLanguageDidChangeNotification, NULL);
+	WMAddNotificationObserver(appPaletteChanged, app, WMPaletteDidChangeNotification, NULL);
+	readLook(app);
+	WMWatchDefaultsDomain(spec->name, domainChanged, app);
 	WMSetWindowCloseAction(app->win, close_window, app);
 	WMSetWindowZoomEnabled(app->win, False);
 	WMResizeWidget(app->win, w, h);
@@ -559,6 +627,7 @@ static DockWindow *create_window(DockApp *app, const DockWindowSpec *spec, int o
 	}
 	WMSetWindowTitle(w->win, titleOf(spec->title, spec->name));
 	WMAddNotificationObserver(windowLanguageChanged, w, WMLanguageDidChangeNotification, NULL);
+	WMAddNotificationObserver(windowLookChanged, w, W_DockLookChanged, NULL);
 	WMAddNotificationObserver(windowScrollersChanged, w, WMScrollerDefaultsDidChangeNotification, app->screen);
 	WMSetWindowCloseAction(w->win, window_close, w);
 	WMResizeWidget(w->win, spec->width, spec->height);
@@ -638,6 +707,13 @@ static void windowLanguageChanged(void *observer, WMNotification *n)
 	(void)n;
 	WMSetWindowTitle(w->win, titleOf(w->spec->title, w->spec->name));
 	dockwindow_redraw(w);
+}
+
+/* another look: drawn in it */
+static void windowLookChanged(void *observer, WMNotification *n)
+{
+	(void)n;
+	dockwindow_redraw(observer);
 }
 
 /* the list's scroller as the system shows them (ScrollerVisibility), as thin either way: the room is the same */

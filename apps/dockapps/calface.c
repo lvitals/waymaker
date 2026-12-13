@@ -5,16 +5,16 @@
  */
 #include "calface.h"
 #include "clockface.h"
-#include "segment.h"
+#include "look.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
 
-#define DIM 0xff1d6a6au	/* labels: between the lit and the unlit segments */
-#define SUNDAY 0xffffaa22u	/* the Sundays, as the red days of a paper calendar */
-#define OTHER_MONTH 0xff114444u	/* the days of the months around: dim, still legible */
+#define DIM LOOK_DIM	/* labels: between the lit and the unlit segments */
+#define SUNDAY LOOK_ACCENT	/* the Sundays, as the red days of a paper calendar */
+#define OTHER_MONTH LOOK_FAINT	/* the days of the months around: dim, still legible */
 
 /* --- dates ------------------------------------------------------------------- */
 
@@ -191,6 +191,12 @@ static void big_text(Canvas *cv, double cx, double base, double width, double he
 	SegmentParam p;
 	double adv, total;
 
+	if (!look_segments()) {
+		double dh = WMDockLookFitHeight(LOOK_SCREEN, LOOK_DIGITS, s, width, height * 0.92);
+
+		WMDockLookStringCentred(cv, LOOK_SCREEN, LOOK_DIGITS, cx, base, dh, color, 0, s);
+		return;
+	}
 	for (;; k -= 0.02) {
 		p = segment_param_scaled(&segment_param_8x12, k);
 		p.width *= 1.35;
@@ -222,14 +228,22 @@ void calface_tile_draw(Canvas *cv, CalDate today, const CalNames *names)
 	canvas_bezel(cv, 0, 0, w, top, 1, 0);
 	canvas_fill_rect(cv, 1, 1, w - 2, top - 2, CLOCK_COLOR_BACKGROUND);
 	big_text(cv, w / 2, 13 * s, w - 8 * s, 11 * s, 1.0 * s, day_color, names->wday[wday]);
-	p = segment_param_scaled(&segment_param_8x12, 1.55 * s);
-	p.width *= 2.1;	/* a heavy stroke: the day is read first */
-	adv = p.hlength + p.width + 3 * s;
-	gh = 2 * p.vlength + p.width;
-	snprintf(day, sizeof(day), "%02d", today.day % 100);
-	for (i = 0; i < 2; i++)
-		segment_digit(cv, &p, w / 2 - (2 * adv - 3 * s) / 2 + i * adv, top - (top - 16 * s - gh) / 2 - 2 * s,
-			      day_color, 0xff071919u, (unsigned)(day[i] - '0'));	/* its dark segments fainter: heavy, they would read as an 8 */
+	if (!look_segments()) {
+		/* the day in the look's digits, as large as the panel leaves */
+		snprintf(day, sizeof(day), "%02d", today.day % 100);
+		big_text(cv, w / 2, top - 3.5 * s, w - 12 * s, top - 17 * s, 0, day_color, day);
+	} else {
+		p = segment_param_scaled(&segment_param_8x12, 1.55 * s);
+		p.width *= 2.1;	/* a heavy stroke: the day is read first */
+		adv = p.hlength + p.width + 3 * s;
+		gh = 2 * p.vlength + p.width;
+		snprintf(day, sizeof(day), "%02d", today.day % 100);
+		/* its dark segments fainter: heavy, they would read as an 8 */
+		for (i = 0; i < 2; i++)
+			segment_digit(cv, &p, w / 2 - (2 * adv - 3 * s) / 2 + i * adv,
+				      top - (top - 16 * s - gh) / 2 - 2 * s, day_color, look_mix(LOOK_BACK, LOOK_UNLIT, 0.6),
+				      (unsigned)(day[i] - '0'));
+	}
 
 	/* the display below: the month */
 	canvas_fill_rect(cv, 1, top + 1, w - 2, h - 2, CLOCK_COLOR_BACKGROUND);
@@ -352,12 +366,12 @@ void calface_month_draw(Canvas *cv, CalDate shown, CalDate today, int first_week
 		double gx1 = floor(w - l.margin - 1), gy1 = floor(h - l.margin - 1);
 
 		if (gx1 > gx && gy1 > gy) {
-			canvas_fill_rect(cv, 0, 0, w, gy, 0xff222222u);
-			canvas_fill_rect(cv, 0, gy1, w, h - gy1, 0xff222222u);
-			canvas_fill_rect(cv, 0, gy, gx, gy1 - gy, 0xff222222u);
-			canvas_fill_rect(cv, gx1, gy, w - gx1, gy1 - gy, 0xff222222u);
+			canvas_fill_rect(cv, 0, 0, w, gy, look_window());
+			canvas_fill_rect(cv, 0, gy1, w, h - gy1, look_window());
+			canvas_fill_rect(cv, 0, gy, gx, gy1 - gy, look_window());
+			canvas_fill_rect(cv, gx1, gy, w - gx1, gy1 - gy, look_window());
 		} else {
-			canvas_fill_rect(cv, 0, 0, w, h, 0xff222222u);
+			canvas_fill_rect(cv, 0, 0, w, h, look_window());
 		}
 	}
 	canvas_bezel(cv, 0, 0, w, h, 1, 1);

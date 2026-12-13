@@ -6,16 +6,16 @@
 #include "audioface.h"
 #include "clockface.h"
 #include "monface.h"
-#include "segment.h"
+#include "look.h"
 
 #include <WINGs/WUtil.h>
 #include <stdio.h>
 #include <string.h>
 
-#define WINDOW_BACK 0xff222222u
-#define DIM 0xff1d6a6au
-#define AMBER 0xffffaa22u
-#define RED 0xffff5040u
+#define WINDOW_BACK look_window()
+#define DIM LOOK_DIM
+#define AMBER LOOK_ACCENT
+#define RED LOOK_ALERT
 #define RED_DIM 0xff4a1712u
 
 

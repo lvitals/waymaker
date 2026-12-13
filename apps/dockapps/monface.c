@@ -10,13 +10,13 @@
 #include <stdio.h>
 #include <string.h>
 
-#define WINDOW_BACK 0xff222222u	/* around the panels, as waycalendar's month */
-#define DIM 0xff1d6a6au	/* labels: between the lit and the unlit segments */
-#define AMBER 0xffffaa22u
-#define RED 0xffff5040u
-#define TX_COLOR 0xffffaa22u	/* sent traffic: amber beside the cyan received */
-#define TX_FILL 0x995a3f14u	/* sent over received in a graph: received still shows through */
-#define CHOSEN_BACK 0xff1d4a4au	/* behind a chosen address or program, as a text field shows a selection */
+#define WINDOW_BACK look_window()	/* around the panels, as waycalendar's month */
+#define DIM LOOK_DIM	/* labels: between the lit and the unlit segments */
+#define AMBER LOOK_ACCENT
+#define RED LOOK_ALERT
+#define TX_COLOR LOOK_ACCENT	/* sent traffic: amber beside the cyan received */
+#define TX_FILL (0x99000000u | (look_mix(LOOK_BACK, LOOK_ACCENT, 0.35) & 0xffffffu))	/* sent over received in a graph: received still shows through */
+#define CHOSEN_BACK look_mix(LOOK_BACK, LOOK_LIT, 0.2)	/* behind a chosen address or program, as a text field shows a selection */
 
 #define MARGIN 10
 #define GAP 8
@@ -158,7 +158,7 @@ static void history(Canvas *cv, double x, double y, double w, double h, const do
 	}
 }
 
-#define GUIDE 0xff163a39u	/* the guides of the windows' graphs: a shade above the panel */
+#define GUIDE look_mix(LOOK_BACK, LOOK_LIT, 0.13)	/* the guides of the windows' graphs: a shade above the panel */
 
 /*
  * A history across the whole of w (the windows' graphs: wider than the
@@ -321,7 +321,7 @@ void monface_mem_tile(Canvas *cv, const SysMem *m)
 	TileScale saved;
 	double w = tile_begin(cv, &saved);
 	double parts[3], pct = m->total ? 100.0 * (double)m->used / (double)m->total : 0;
-	uint32_t colors[3] = { CLOCK_COLOR_LED, DIM, 0xff12403fu };
+	uint32_t colors[3] = { CLOCK_COLOR_LED, DIM, LOOK_FAINT };
 	SegmentParam p = tile_font(1.0);
 	char used[16];
 
@@ -759,7 +759,7 @@ void monface_mem_window(Canvas *cv, const SysMem *m, const SysProcs *p)
 	parts[2] = (double)m->cached;
 	colors[0] = mon_level_color(pct);
 	colors[1] = DIM;
-	colors[2] = 0xff12403fu;
+	colors[2] = LOOK_FAINT;
 	mon_text(cv, BODY, x, y + 18, BODY_ADV, DIM, "RAM");
 	stacked(cv, x + 6 * BODY_ADV, y + 8, w - 2 * MARGIN - 16 - 6 * BODY_ADV, 11, parts, colors, 3, (double)m->total);
 	values[0] = m->used;
@@ -935,7 +935,7 @@ void monface_net_window(Canvas *cv, const SysNet *n, const SysProcs *p)
 			max = peak(f->txHistory, SYS_HISTORY);
 		if (max < 1024)
 			max = 1024;
-		canvas_fill_rect(cv, gx, y + 5, gw, block - 14, 0xff0c0c0cu);
+		canvas_fill_rect(cv, gx, y + 5, gw, block - 14, look_mix(LOOK_BACK, 0xff000000u, 0.3));
 		graph(cv, gx + 1, y + 6, gw - 2, block - 16, f->rxHistory, max, CLOCK_COLOR_LED, DIM, 1);
 		graph(cv, gx + 1, y + 6, gw - 2, block - 16, f->txHistory, max, TX_COLOR, TX_FILL, 0);
 		y += block;

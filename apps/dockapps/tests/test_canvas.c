@@ -8,7 +8,7 @@
 #include <WINGs/WCanvas.h>
 #include "../clockface.h"
 #include "../eyes.h"
-#include "../segment.h"
+#include "../look.h"
 #include "test.h"
 
 #include <math.h>

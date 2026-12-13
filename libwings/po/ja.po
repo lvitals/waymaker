@@ -2112,3 +2112,63 @@ msgstr "プロパティを変更"
 
 msgid "Turn Pages"
 msgstr "ページを回転"
+
+msgid "Amber"
+msgstr "アンバー"
+
+msgid "Red LED"
+msgstr "赤色LED"
+
+msgid "Phosphor"
+msgstr "蛍光"
+
+msgid "Ice"
+msgstr "アイス"
+
+msgid "Violet"
+msgstr "バイオレット"
+
+msgid "Graphite"
+msgstr "グラファイト"
+
+msgid "LCD"
+msgstr "液晶"
+
+msgid "Paper"
+msgstr "ペーパー"
+
+msgid "Theme"
+msgstr "テーマ"
+
+msgid "Your own"
+msgstr "カスタム"
+
+msgid "Segments"
+msgstr "セグメント"
+
+msgid "Dot matrix"
+msgstr "ドットマトリクス"
+
+msgid "System font"
+msgstr "システムフォント"
+
+msgid "Fine"
+msgstr "細字"
+
+msgid "Dial and time"
+msgstr "文字盤と時刻"
+
+msgid "Dial"
+msgstr "文字盤"
+
+msgid "Clean dial"
+msgstr "シンプルな文字盤"
+
+msgid "Time"
+msgstr "時刻"
+
+msgid "Time with seconds"
+msgstr "秒付きの時刻"
+
+msgid "Time and date"
+msgstr "時刻と日付"

@@ -2112,3 +2112,63 @@ msgstr "שינוי מאפיינים"
 
 msgid "Turn Pages"
 msgstr "סיבוב עמודים"
+
+msgid "Amber"
+msgstr "ענבר"
+
+msgid "Red LED"
+msgstr "LED אדום"
+
+msgid "Phosphor"
+msgstr "זרחן"
+
+msgid "Ice"
+msgstr "קרח"
+
+msgid "Violet"
+msgstr "סגול"
+
+msgid "Graphite"
+msgstr "גרפיט"
+
+msgid "LCD"
+msgstr "LCD"
+
+msgid "Paper"
+msgstr "נייר"
+
+msgid "Theme"
+msgstr "ערכת נושא"
+
+msgid "Your own"
+msgstr "משלך"
+
+msgid "Segments"
+msgstr "מקטעים"
+
+msgid "Dot matrix"
+msgstr "מטריצת נקודות"
+
+msgid "System font"
+msgstr "גופן המערכת"
+
+msgid "Fine"
+msgstr "דק"
+
+msgid "Dial and time"
+msgstr "חוגה ושעה"
+
+msgid "Dial"
+msgstr "חוגה"
+
+msgid "Clean dial"
+msgstr "חוגה נקייה"
+
+msgid "Time"
+msgstr "שעה"
+
+msgid "Time with seconds"
+msgstr "שעה עם שניות"
+
+msgid "Time and date"
+msgstr "שעה ותאריך"

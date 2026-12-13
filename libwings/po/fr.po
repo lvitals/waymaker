@@ -2112,3 +2112,63 @@ msgstr "Modifier les propriétés"
 
 msgid "Turn Pages"
 msgstr "Faire pivoter les pages"
+
+msgid "Amber"
+msgstr "Ambre"
+
+msgid "Red LED"
+msgstr "LED rouge"
+
+msgid "Phosphor"
+msgstr "Phosphore"
+
+msgid "Ice"
+msgstr "Glace"
+
+msgid "Violet"
+msgstr "Violet"
+
+msgid "Graphite"
+msgstr "Graphite"
+
+msgid "LCD"
+msgstr "LCD"
+
+msgid "Paper"
+msgstr "Papier"
+
+msgid "Theme"
+msgstr "Thème"
+
+msgid "Your own"
+msgstr "Personnalisées"
+
+msgid "Segments"
+msgstr "Segments"
+
+msgid "Dot matrix"
+msgstr "Matrice de points"
+
+msgid "System font"
+msgstr "Police du système"
+
+msgid "Fine"
+msgstr "Fin"
+
+msgid "Dial and time"
+msgstr "Cadran et heure"
+
+msgid "Dial"
+msgstr "Cadran"
+
+msgid "Clean dial"
+msgstr "Cadran épuré"
+
+msgid "Time"
+msgstr "Heure"
+
+msgid "Time with seconds"
+msgstr "Heure avec secondes"
+
+msgid "Time and date"
+msgstr "Heure et date"

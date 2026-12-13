@@ -15,7 +15,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "segment.h"
+#include <WINGs/WSegment.h>
 
 #include <math.h>
 

@@ -13,7 +13,7 @@
 #define WAYMAKER_APPS_MATRIXRAIN_H
 
 #include <WINGs/WCanvas.h>
-#include "segment.h"
+#include "look.h"
 
 #include <stdint.h>
 
@@ -54,7 +54,10 @@ void matrix_draw(const MatrixRain *m, Canvas *cv);
 void matrix_draw_hint(Canvas *cv, const char *text, double alpha);
 void matrix_draw_failure(Canvas *cv);
 
-#define MATRIX_COLOR 0xff55ffffu	/* wayclock's lit segment */
-#define MATRIX_COLOR_HEAD 0xffe0ffffu	/* the head of a stream (cmatrix's white) */
+#include "look.h"
+
+#define MATRIX_COLOR LOOK_LIT	/* wayclock's lit segment */
+/* the head of a stream (cmatrix's white): the lit color brighter, or darker on a light display */
+#define MATRIX_COLOR_HEAD look_mix(LOOK_LIT, look_light() ? 0xff000000u : 0xffffffffu, 0.75)
 
 #endif

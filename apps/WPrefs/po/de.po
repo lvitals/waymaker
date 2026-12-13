@@ -2950,3 +2950,27 @@ msgstr "Sehr groß (64)"
 
 msgid "Largest (96)"
 msgstr "Riesig (96)"
+
+msgid "Appearance of %s"
+msgstr "Aussehen von %s"
+
+msgid "What you choose shows at once in the Dock. A display, its colors and its digits: pick them as the faces of a watch."
+msgstr "Was Sie wählen, zeigt sich sofort im Dock. Eine Anzeige, ihre Farben und Ziffern: wählen Sie sie wie die Zifferblätter einer Uhr."
+
+msgid "Face"
+msgstr "Zifferblatt"
+
+msgid "Your own:"
+msgstr "Eigene:"
+
+msgid "Lit"
+msgstr "Leuchtend"
+
+msgid "Second"
+msgstr "Zweitfarbe"
+
+msgid "Digits"
+msgstr "Ziffern"
+
+msgid "Appearance..."
+msgstr "Aussehen..."

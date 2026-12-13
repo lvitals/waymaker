@@ -155,7 +155,7 @@ void matrix_draw(const MatrixRain *m, Canvas *cv)
 	if (m->bezel)
 		canvas_fill_rect(cv, 1, 1, cv->width - 2, cv->height - 2, CLOCK_COLOR_BACKGROUND);
 	else
-		canvas_fill_rect(cv, 0, 0, cv->width, cv->height, 0xff000000u);
+		canvas_fill_rect(cv, 0, 0, cv->width, cv->height, look_mix(LOOK_BACK, look_light() ? LOOK_BACK : 0xff000000u, 0.5));
 	/* cmatrix shows the lines 1 to LINES; line 0 is where streams begin */
 	for (i = 1; i <= m->lines; i++)
 		for (j = 0; j < m->cols; j++) {

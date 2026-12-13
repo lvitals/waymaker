@@ -352,3 +352,6 @@ msgstr "צג חובר"
 
 msgid "Monitor disconnected"
 msgstr "צג נותק"
+
+msgid "Appearance..."
+msgstr "מראה..."

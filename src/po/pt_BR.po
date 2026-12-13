@@ -352,3 +352,6 @@ msgstr "Monitor conectado"
 
 msgid "Monitor disconnected"
 msgstr "Monitor desconectado"
+
+msgid "Appearance..."
+msgstr "Aparência..."

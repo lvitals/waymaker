@@ -2950,3 +2950,27 @@ msgstr "גדול מאוד (64)"
 
 msgid "Largest (96)"
 msgstr "ענק (96)"
+
+msgid "Appearance of %s"
+msgstr "המראה של %s"
+
+msgid "What you choose shows at once in the Dock. A display, its colors and its digits: pick them as the faces of a watch."
+msgstr "מה שתבחרו מופיע מיד ב־Dock. תצוגה, צבעיה וספרותיה: בחרו אותם כמו פני שעון."
+
+msgid "Face"
+msgstr "פני שעון"
+
+msgid "Your own:"
+msgstr "משלך:"
+
+msgid "Lit"
+msgstr "דולק"
+
+msgid "Second"
+msgstr "משני"
+
+msgid "Digits"
+msgstr "ספרות"
+
+msgid "Appearance..."
+msgstr "מראה..."

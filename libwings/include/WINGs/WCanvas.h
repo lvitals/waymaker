@@ -100,6 +100,9 @@ void canvas_bezel(Canvas *cv, double x, double y, double width, double height,
 /* straight RGBA bytes (RImage's layout), width x height x 4 */
 void canvas_to_rgba(const Canvas *cv, unsigned char *rgba);
 
+/* argb (straight) over the pixel at x, y of the buffer (not scaled), coverage of it (0 to 1): a glyph's */
+void canvas_blend(Canvas *cv, int x, int y, uint32_t argb, double coverage);
+
 #if defined(__GNUC__)
 #pragma GCC visibility pop
 #endif

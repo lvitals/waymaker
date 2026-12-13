@@ -9,7 +9,7 @@
 #include "batteryface.h"
 #include "batterytext.h"
 #include "clockface.h"
-#include "segment.h"
+#include "look.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -61,6 +61,13 @@ static void big_text(Canvas *cv, double cx, double base, double width, double he
 	SegmentParam p;
 	double adv, total, x, gh;
 
+	if (!look_segments()) {
+		/* the look's digits, as large as fits; their bottom where the segments' would be */
+		double dh = WMDockLookFitHeight(LOOK_SCREEN, LOOK_DIGITS, s, width, height * 0.88);
+
+		WMDockLookStringCentred(cv, LOOK_SCREEN, LOOK_DIGITS, cx, base, dh, on, off, s);
+		return;
+	}
 	for (;; k -= 0.02) {
 		p = heavy(k);
 		adv = p.hlength + p.width + 2.2 * k;

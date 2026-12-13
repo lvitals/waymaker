@@ -34,9 +34,11 @@
  * shows the digits alone, then the digits alone with the seconds, then both
  * again without the seconds.
  */
-typedef enum { VIEW_BOTH, VIEW_DIAL, VIEW_DIGITS, VIEW_DIGITS_SECONDS, VIEW_COUNT } View;
+typedef enum { VIEW_BOTH, VIEW_DIAL, VIEW_DIGITS, VIEW_DIGITS_SECONDS, VIEW_MINIMAL, VIEW_DATE, VIEW_COUNT } View;
 
-static const char *const view_names[VIEW_COUNT] = { "Both", "Dial", "Digits", "DigitsSeconds" };
+/* the faces WPrefs offers too (WDockApps.h): the clean dial and the date only there; a click on them adds
+ * or takes away the seconds */
+static const char *const view_names[VIEW_COUNT] = { "Both", "Dial", "Digits", "DigitsSeconds", "Minimal", "Date" };
 
 static WMUserDefaults *prefs;
 static int seconds;
@@ -45,18 +47,17 @@ static View view;
 static void draw(DockApp *app, Canvas *cv, void *data)
 {
 	static const ClockView face[VIEW_COUNT] = {
-		CLOCK_VIEW_BOTH, CLOCK_VIEW_DIAL, CLOCK_VIEW_DIGITS, CLOCK_VIEW_DIGITS
+		CLOCK_VIEW_BOTH, CLOCK_VIEW_DIAL, CLOCK_VIEW_DIGITS, CLOCK_VIEW_DIGITS, CLOCK_VIEW_MINIMAL, CLOCK_VIEW_DATE
 	};
 	struct timeval tv;
 	struct tm tm;
 
-	(void)app;
 	(void)data;
 	if (gettimeofday(&tv, NULL) != 0)
 		memset(&tv, 0, sizeof(tv));
 	localtime_r(&tv.tv_sec, &tm);
-	clockface_draw(cv, tm.tm_hour, tm.tm_min, tm.tm_sec,
-		       view == VIEW_BOTH ? seconds : view == VIEW_DIGITS_SECONDS, face[view]);
+	clockface_draw_full(cv, dockapp_screen(app), &tm,
+			    view == VIEW_BOTH || view >= VIEW_MINIMAL ? seconds : view == VIEW_DIGITS_SECONDS, face[view]);
 }
 
 static void keep(void)
@@ -90,6 +91,10 @@ static void button(DockApp *app, unsigned b, double x, double y, void *data)
 		seconds = 0;
 		view = VIEW_BOTH;
 		break;
+	case VIEW_MINIMAL:
+	case VIEW_DATE:
+		seconds = !seconds;
+		break;
 	default:
 		view = VIEW_BOTH;
 		break;
@@ -98,12 +103,35 @@ static void button(DockApp *app, unsigned b, double x, double y, void *data)
 	dockapp_redraw(app);
 }
 
+/* what WayClock keeps: ShowSeconds, View */
+static void read_prefs(void)
+{
+	char *name;
+	int i;
+
+	if (prefs == NULL)
+		return;
+	if (WMGetUDObjectForKey(prefs, "ShowSeconds"))
+		seconds = WMGetUDBoolForKey(prefs, "ShowSeconds") != 0;
+	name = WMGetUDStringForKey(prefs, "View");
+	for (i = 0; name && i < VIEW_COUNT; i++)
+		if (strcmp(name, view_names[i]) == 0)
+			view = (View)i;
+}
+
+/* another face chosen in WPrefs or the Dock's menu (the host has read the file again) */
+static void settings_changed(DockApp *app, void *data)
+{
+	(void)app;
+	(void)data;
+	read_prefs();
+}
+
 extern const WMCatalog AppsCatalogs[];
 
 int main(int argc, char **argv)
 {
 	DockAppSpec spec;
-	char *path = wdefaultspathfordomain("WayClock");
 	int i, j, set = -1;
 
 	WMAddCatalogs(AppsCatalogs);	/* the texts in the language of the session */
@@ -129,17 +157,8 @@ int main(int argc, char **argv)
 			i--;
 		}
 	}
-	prefs = path ? WMGetDefaultsFromPath(path) : NULL;
-	wfree(path);
-	if (prefs && WMGetUDObjectForKey(prefs, "ShowSeconds"))
-		seconds = WMGetUDBoolForKey(prefs, "ShowSeconds") != 0;
-	if (prefs) {
-		char *name = WMGetUDStringForKey(prefs, "View");
-
-		for (i = 0; name && i < VIEW_COUNT; i++)
-			if (strcmp(name, view_names[i]) == 0)
-				view = (View)i;
-	}
+	prefs = dockapp_defaults("WayClock");	/* the host's: it follows the file */
+	read_prefs();
 	if (set >= 0) {
 		seconds = set;
 		keep();
@@ -149,6 +168,7 @@ int main(int argc, char **argv)
 	spec.title = N_("Clock");
 	spec.draw = draw;
 	spec.button = button;
+	spec.settings_changed = settings_changed;
 	spec.align_second = 1;
 	return dockapp_run(&argc, argv, &spec);
 }

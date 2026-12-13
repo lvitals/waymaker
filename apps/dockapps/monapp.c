@@ -156,7 +156,7 @@ static void draw_window(DockWindow *w, Canvas *cv, void *data)
 
 	(void)w;
 	(void)data;
-	canvas_clear(cv, 0xff222222u);
+	canvas_clear(cv, look_window());
 	monface_programs_room(dockwindow_list_room(w), dockwindow_list_left(w));
 	canvas_set_scale(cv, k, 0, 0);
 	switch (mon.kind) {

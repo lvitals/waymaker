@@ -34,10 +34,10 @@ APPS = wayclock wayeyes waycpugraph waymemgraph waynetwork waybattery waycalenda
 
 # drawing (on the canvas of libwings, WCanvas.h): the tests use these alone; and the
 # translations of every dockapp (po/<language>.po, a table made by libwings' po2c)
-DRAW_OBJS = segment.o clockface.o eyes.o catalog.o
+DRAW_OBJS = clockface.o eyes.o catalog.o
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 
-HEADERS = segment.h clockface.h eyes.h \
+HEADERS = look.h clockface.h eyes.h \
 	batterytext.h batteryface.h calface.h matrixrain.h sysmon.h monface.h monapp.h audioface.h
 
 TESTS = tests/test_canvas tests/test_sysmon tests/test_power tests/test_calendar tests/test_audio tests/test_netconf tests/test_btconf
@@ -112,9 +112,9 @@ pot: FORCE $(WINGS)/tools/po2c
 .c.o:
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<
 
-segment.o clockface.o eyes.o monapp.o monface.o sysmon.o audioface.o wayaudio.o waybluetooth.o batterytext.o batteryface.o calface.o matrixrain.o \
+clockface.o eyes.o monapp.o monface.o sysmon.o audioface.o wayaudio.o waybluetooth.o batterytext.o batteryface.o calface.o matrixrain.o \
 wayclock.o wayeyes.o waycpugraph.o waymemgraph.o waynetwork.o waybattery.o waycalendar.o \
-waymatrix.o: $(HEADERS)
+waymatrix.o: $(HEADERS) $(WINGS)/include/WINGs/WDockLook.h $(WINGS)/include/WINGs/WDockApp.h
 
 # the state of the sound read into their own structures: rebuilt when it changes
 audioface.o wayaudio.o tests/test_audio.o: $(WINGS)/include/WINGs/WAudio.h

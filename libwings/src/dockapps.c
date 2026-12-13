@@ -27,31 +27,42 @@ void W_SetDockAppsRoot(const char *root, const char *path)
 	searchPath = path;
 }
 
+/* what wayclock shows (View in WayClock) */
+static const WMDockAppFace clockFaces[] = {
+	{ "Both", N_("Dial and time") },
+	{ "Dial", N_("Dial") },
+	{ "Minimal", N_("Clean dial") },
+	{ "Digits", N_("Time") },
+	{ "DigitsSeconds", N_("Time with seconds") },
+	{ "Date", N_("Time and date") },
+};
+
 static const WMDockAppInfo apps[] = {
 	{ "wayclock", N_("Clock"), N_("A dial and the time in large digits; a click changes what it shows."),
-	  "wayclock", WMNeedNothing, NULL, False },
+	  "wayclock", WMNeedNothing, NULL, False, "WayClock", WMDockLookColors | WMDockLookDigits, "View", clockFaces,
+	  sizeof(clockFaces) / sizeof(clockFaces[0]) },
 	{ "waycalendar", N_("Calendar"), N_("The day and the month; a click opens the month."), "waycalendar",
-	  WMNeedNothing, NULL, False },
+	  WMNeedNothing, NULL, False, "WayCalendar", WMDockLookColors | WMDockLookDigits, NULL, NULL, 0 },
 	{ "waycpugraph", N_("Processor"),
 	  N_("The use of the processor and of each core; a click opens the programs using the most."),
-	  "waycpugraph", WMNeedProc, NULL, False },
+	  "waycpugraph", WMNeedProc, NULL, False, "WayCPUGraph", WMDockLookColors, NULL, NULL, 0 },
 	{ "waymemgraph", N_("Memory"),
 	  N_("The memory and the swap in use; a click opens every part and the programs holding the most."),
-	  "waymemgraph", WMNeedProc, NULL, False },
+	  "waymemgraph", WMNeedProc, NULL, False, "WayMemGraph", WMDockLookColors, NULL, NULL, 0 },
 	{ "waynetwork", N_("Network"),
 	  N_("What is received and sent; a click opens the interfaces, the middle button the Network Settings."),
-	  "waynetwork", WMNeedProc, NULL, False },
+	  "waynetwork", WMNeedProc, NULL, False, "WayNetwork", WMDockLookColors, NULL, NULL, 0 },
 	{ "waybattery", N_("Battery"), N_("The charge, charging or not, and the time left."), "waybattery",
-	  WMNeedBattery, NULL, False },
+	  WMNeedBattery, NULL, False, "WayBattery", WMDockLookColors | WMDockLookDigits, NULL, NULL, 0 },
 	{ "wayaudio", N_("Sound"), N_("The volume of the output and the input; a click opens the mixer."),
-	  "wayaudio", WMNeedSoundServer, NULL, False },
+	  "wayaudio", WMNeedSoundServer, NULL, False, "WayAudio", WMDockLookColors, NULL, NULL, 0 },
 	{ "waybluetooth", N_("Bluetooth"),
 	  N_("Bluetooth on or off and the device connected; a click opens the Bluetooth Settings."), "waybluetooth",
-	  WMNeedBluetooth, NULL, False },
+	  WMNeedBluetooth, NULL, False, "WayBluetooth", WMDockLookColors, NULL, NULL, 0 },
 	{ "wayeyes", N_("Eyes"), N_("Two eyes that follow the pointer across the screen."), "wayeyes",
-	  WMNeedNothing, NULL, False },
+	  WMNeedNothing, NULL, False, NULL, 0, NULL, NULL, 0 },
 	{ "waymatrix", N_("Matrix"), N_("A rain of glyphs; a double click fills the screen with it."),
-	  "waymatrix", WMNeedNothing, NULL, False },
+	  "waymatrix", WMNeedNothing, NULL, False, "WayMatrix", WMDockLookColors, NULL, NULL, 0 },
 };
 #define NAPPS ((int)(sizeof(apps) / sizeof(apps[0])))
 
@@ -61,7 +72,7 @@ static const WMDockAppInfo apps[] = {
 
 typedef struct {
 	WMDockAppInfo info;
-	char *strings[5];	/* what info points to */
+	char *strings[6];	/* what info points to */
 } External;
 
 static External external[MAX_EXTERNAL];
@@ -74,7 +85,7 @@ static void freeExternal(void)
 	int i, j;
 
 	for (i = 0; i < nexternal; i++) {
-		for (j = 0; j < 5; j++)
+		for (j = 0; j < 6; j++)
 			wfree(external[i].strings[j]);
 	}
 	memset(external, 0, sizeof(external));
@@ -141,6 +152,16 @@ static void readExternal(const char *path)
 	e->info.command = e->strings[4];
 	e->info.need = needOf(WMKeyFileString(kf, g, "X-Waymaker-Needs"));
 	e->info.external = True;
+	{
+		const char *domain = WMKeyFileString(kf, g, "X-Waymaker-Domain"), *looks = WMKeyFileString(kf, g, "X-Waymaker-Looks");
+
+		if (domain && *domain) {
+			e->strings[5] = wstrdup(domain);
+			e->info.domain = e->strings[5];
+			e->info.looks = (looks && strstr(looks, "colors") ? WMDockLookColors : 0) |
+					(looks && strstr(looks, "digits") ? WMDockLookDigits : 0);
+		}
+	}
 	WMFreeKeyFile(kf);
 }
 

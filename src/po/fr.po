@@ -352,3 +352,6 @@ msgstr "Écran branché"
 
 msgid "Monitor disconnected"
 msgstr "Écran débranché"
+
+msgid "Appearance..."
+msgstr "Apparence..."

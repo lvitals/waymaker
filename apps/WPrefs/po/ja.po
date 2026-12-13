@@ -2950,3 +2950,27 @@ msgstr "とても大きい (64)"
 
 msgid "Largest (96)"
 msgstr "最大 (96)"
+
+msgid "Appearance of %s"
+msgstr "%s の外観"
+
+msgid "What you choose shows at once in the Dock. A display, its colors and its digits: pick them as the faces of a watch."
+msgstr "選んだものはすぐにドックに表示されます。表示、その色と数字を、腕時計の文字盤のように選べます。"
+
+msgid "Face"
+msgstr "文字盤"
+
+msgid "Your own:"
+msgstr "カスタム:"
+
+msgid "Lit"
+msgstr "点灯"
+
+msgid "Second"
+msgstr "2番目の色"
+
+msgid "Digits"
+msgstr "数字"
+
+msgid "Appearance..."
+msgstr "外観..."

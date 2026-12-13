@@ -3113,6 +3113,32 @@ static void menu_collapse(WMWidget *self, void *data)
 	toggle_collapsed();
 }
 
+/* a dockapp of ours whose look can be chosen: by its command, or by its app_id (its domain) */
+static const WMDockAppInfo *look_of(struct tile *t)
+{
+	const WMDockAppInfo *info = WMDockAppFind(t->command ? t->command : t->name);
+	int i;
+
+	for (i = 0; info == NULL && t->name && i < WMDockAppCount(); i++)
+		if (WMDockAppAt(i)->domain && strcasecmp(WMDockAppAt(i)->domain, t->name) == 0)
+			info = WMDockAppAt(i);
+	return info && info->domain && info->looks ? info : NULL;
+}
+
+/* its look in WPrefs: the colors, the digits, the face (WDockLook.h) */
+static void menu_look(WMWidget *self, void *data)
+{
+	const WMDockAppInfo *info = dock.menu_tile ? look_of(dock.menu_tile) : NULL;
+	char line[160];
+
+	(void)self;
+	(void)data;
+	if (info == NULL)
+		return;
+	snprintf(line, sizeof(line), "WPrefs dockapps %s", info->program);
+	spawn(line);
+}
+
 static void open_menu(struct tile *t, int x, int y)
 {
 	WMScreen *scr = frame_screen();
@@ -3152,6 +3178,8 @@ static void open_menu(struct tile *t, int x, int y)
 	/* where its windows open: its own choice, kept with its tile */
 	if ((t->docked || t->clipped) && !t->dockapp)
 		add_window_monitor_items(dock.menu, t);
+	if (t->dockapp && look_of(t))
+		WMAddMenuItem(dock.menu, _("Appearance..."), menu_look, NULL);
 	if (t->running) {
 		WMAddMenuSeparator(dock.menu);
 		WMAddMenuItem(dock.menu, _("Close"), menu_close, NULL);

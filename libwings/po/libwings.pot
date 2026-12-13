@@ -2091,3 +2091,63 @@ msgstr ""
 
 msgid "Turn Pages"
 msgstr ""
+
+msgid "Dial and time"
+msgstr ""
+
+msgid "Dial"
+msgstr ""
+
+msgid "Clean dial"
+msgstr ""
+
+msgid "Time"
+msgstr ""
+
+msgid "Time with seconds"
+msgstr ""
+
+msgid "Time and date"
+msgstr ""
+
+msgid "Amber"
+msgstr ""
+
+msgid "Red LED"
+msgstr ""
+
+msgid "Phosphor"
+msgstr ""
+
+msgid "Ice"
+msgstr ""
+
+msgid "Violet"
+msgstr ""
+
+msgid "Graphite"
+msgstr ""
+
+msgid "LCD"
+msgstr ""
+
+msgid "Paper"
+msgstr ""
+
+msgid "Theme"
+msgstr ""
+
+msgid "Segments"
+msgstr ""
+
+msgid "Dot matrix"
+msgstr ""
+
+msgid "System font"
+msgstr ""
+
+msgid "Fine"
+msgstr ""
+
+msgid "Your own"
+msgstr ""

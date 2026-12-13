@@ -18,6 +18,25 @@ libbase, libwayland, xkbcommon or cmake.
 | `wayaudio` | new | the default output and input volume beside a speaker and a microphone, the output in large digits (MUTE in red); the wheel turns it up and down, the middle button mutes, a click opens the mixer: every output and input (a dot makes it the default), mute, volume (a click on the bar sets it, the wheel turns it), every program playing or recording with its volume, mute and device (a click moves it to the next). Through `pactl` (PulseAudio or PipeWire), `pactl subscribe` for changes |
 | `waybluetooth` | new | the Bluetooth rune (dim when off, amber while searching), the device connected and its battery, or the state (ON, OFF, LINK), in wayclock's segments; the middle button turns Bluetooth on or off; a click (or `waybluetooth --settings`, alone) opens the **Bluetooth Settings**, as GNOME's: on/off, visible under its name, the devices (connected first, their kind and battery), Search (20 s), Set Up (pair, trust, connect), Connect, Disconnect, Remove. Through `bluetoothctl` |
 
+## Looks
+
+Every dockapp but wayeyes has a look, chosen in WPrefs › Desktop ›
+Dockapps (Appearance...) or from its tile's menu in the Dock (Appearance...,
+which runs `WPrefs dockapps PROGRAM`): a palette among ten (the cyan VFD it
+had, amber, a red LED, green phosphor, ice, violet, graphite, a green LCD,
+paper, the theme's colors) or three colors of one's own; for the clock, the
+calendar and the battery, the style of the digits (segments, a dot matrix,
+the system font of the theme, fine rounded strokes); for the clock its
+face (the dial and the time, the dial, a clean dial as a watch's, the time,
+with the seconds, the time and the date). Each choice shows at once: it is
+kept in the dockapp's domain (`~/.config/waymaker/WayClock`: Palette,
+Digits, LitColor, BackColor, AccentColor, View) and the dockapp follows
+the file as the system tells it changed. The palettes, the digits and the
+segments are libwings' (`WDockLook.h`, `WSegment.h`), so WPrefs draws the
+same samples and a dockapp made apart can have a look too
+(`X-Waymaker-Domain` and `X-Waymaker-Looks=colors;digits` in its desktop
+entry, `dockapp_look()` in its drawing).
+
 ## Runtime dependencies
 
 The dockapps link nothing but libwings and libc: Waymaker stays
@@ -55,7 +74,7 @@ dockapp's own.
 
 | File | Role |
 |---|---|
-| `segment.c` | wayclock's font: seven segment digits and letters (`primitives/segment_display.c`), fourteen segments for every letter |
+| `look.h` | the colors of the displays, from the look chosen for each dockapp (`WDockLook.h` of libwings) |
 | `sysmon.c`, `monface.c`, `monapp.c` | `/proc` and `/sys` readers (CPU, memory, network, programs), the monitors' tiles and windows, their host |
 | `audioface.c` | wayaudio's tile and mixer (the sound itself: `WAudio.h` of libwings, pactl's JSON read, its commands run without a shell) |
 | `batterytext.c`, `batteryface.c` | the picture of waybattery |
@@ -89,6 +108,9 @@ Exec=wmdoom
 Icon=wmdoom
 # optional, what it needs to be of use: proc, battery, sound, bluetooth
 X-Waymaker-Needs=
+# optional, its look chosen in WPrefs (WDockLook.h): its defaults domain, and what of it
+X-Waymaker-Domain=WMDoom
+X-Waymaker-Looks=colors;digits
 ```
 
 `Exec` is the command WPrefs' Start runs; `Icon` a theme icon (installed in

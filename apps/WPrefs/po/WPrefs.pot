@@ -3049,10 +3049,37 @@ msgstr ""
 msgid "A dockapp kept in the docks (%s)"
 msgstr ""
 
+msgid "Lit"
+msgstr ""
+
+msgid "Background"
+msgstr ""
+
+msgid "Second"
+msgstr ""
+
+msgid "Appearance of %s"
+msgstr ""
+
+msgid "What you choose shows at once in the Dock. A display, its colors and its digits: pick them as the faces of a watch."
+msgstr ""
+
+msgid "Face"
+msgstr ""
+
+msgid "Your own:"
+msgstr ""
+
+msgid "Digits"
+msgstr ""
+
 msgid "Start"
 msgstr ""
 
 msgid "Stop"
+msgstr ""
+
+msgid "Appearance..."
 msgstr ""
 
 msgid "Open the workspaces menu"
@@ -3155,9 +3182,6 @@ msgid "Remove Picture"
 msgstr ""
 
 msgid "Add Picture"
-msgstr ""
-
-msgid "Background"
 msgstr ""
 
 msgid "Dark"

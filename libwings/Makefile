@@ -67,7 +67,7 @@ WIDGET_OBJS = src/wwindow.o src/wframe.o src/decoration.o src/wlabel.o src/wbutt
 	src/wscreenmap.o
 
 # the dockapp API: a canvas to draw on, the host a dockapp runs in, programs run without a shell
-DOCKAPP_OBJS = src/canvas.o src/dockapp.o src/cmdrun.o src/audio.o src/cmdjob.o src/netconf.o src/netpanel.o \
+DOCKAPP_OBJS = src/canvas.o src/segment.o src/docklook.o src/dockapp.o src/cmdrun.o src/audio.o src/cmdjob.o src/netconf.o src/netpanel.o \
 	src/btconf.o src/btpanel.o src/power.o src/dockapps.o src/backlight.o src/capture.o src/clipboard.o src/waymakerask.o
 
 OBJS = $(UTIL_OBJS) $(RASTER_OBJS) $(CORE_OBJS) $(WIDGET_OBJS) $(DOCKAPP_OBJS)
@@ -79,15 +79,15 @@ FORMAT_HEADERS = include/WINGs/WCompress.h include/WINGs/WPath.h include/WINGs/W
 
 PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
 	include/WINGs/WBackend.h include/WINGs/WDesktop.h include/WINGs/WEffects.h include/WINGs/WDock.h include/WINGs/WVirtualKeyboard.h include/WINGs/WAccessibility.h include/WINGs/WAccounts.h \
-	include/WINGs/WCanvas.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h include/WINGs/WAudio.h include/WINGs/WCmdJob.h include/WINGs/WNetConf.h include/WINGs/WNetPanel.h \
+	include/WINGs/WCanvas.h include/WINGs/WSegment.h include/WINGs/WDockLook.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h include/WINGs/WAudio.h include/WINGs/WCmdJob.h include/WINGs/WNetConf.h include/WINGs/WNetPanel.h \
 	include/WINGs/WBtConf.h include/WINGs/WBtPanel.h include/WINGs/WPowerSupply.h include/WINGs/WDockApps.h include/WINGs/WBacklight.h include/WINGs/WScreenMap.h include/WINGs/WCapture.h include/WINGs/WWaymaker.h include/WINGs/WClipboard.h include/wraster.h $(FORMAT_HEADERS)
 PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/type1.h src/WINGsP.h src/fontdata.h \
 	src/sysimages.h src/bidi.h src/wlwire.h src/xkbmap.h
 
 TESTS = tests/test_wutil tests/test_proplist tests/test_raster tests/test_crypto tests/test_core \
-	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_path
+	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_path tests/test_docklook
 TEST_OBJS = tests/test_wutil.o tests/test_proplist.o tests/test_raster.o tests/test_crypto.o tests/test_core.o \
-	tests/test_widgets.o tests/test_text.o tests/test_panels.o tests/test_fonts.o tests/test_desktop.o tests/test_effects.o tests/test_dock.o tests/test_canvas.o tests/test_vkeyboard.o tests/test_touch.o tests/test_bidi.o tests/test_language.o tests/test_layout.o tests/test_access.o tests/test_accounts.o tests/test_mime.o tests/test_secrets.o tests/test_dbus.o tests/test_path.o
+	tests/test_widgets.o tests/test_text.o tests/test_panels.o tests/test_fonts.o tests/test_desktop.o tests/test_effects.o tests/test_dock.o tests/test_canvas.o tests/test_vkeyboard.o tests/test_touch.o tests/test_bidi.o tests/test_language.o tests/test_layout.o tests/test_access.o tests/test_accounts.o tests/test_mime.o tests/test_secrets.o tests/test_dbus.o tests/test_path.o tests/test_docklook.o
 
 EXAMPLES = examples/gallery examples/colorpick examples/fontl examples/puzzle \
 	examples/wmquery examples/wmfile examples/mywidget examples/wmapps examples/calc \
@@ -189,6 +189,8 @@ tests/test_effects: tests/test_effects.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_effects.o libwings.a $(LIBS)
 tests/test_canvas: tests/test_canvas.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_canvas.o libwings.a $(LIBS)
+tests/test_docklook: tests/test_docklook.o libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_docklook.o libwings.a $(LIBS)
 tests/test_touch: tests/test_touch.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_touch.o libwings.a $(LIBS)
 
@@ -360,7 +362,7 @@ install: libwings.a install-so
 		cp $$f $$t.new && chmod 644 $$t.new && mv -f $$t.new $$t || exit 1; done
 	cp include/wraster.h $(DESTDIR)$(PREFIX)/include/
 	cp include/WINGs/WUtil.h include/WINGs/WINGs.h include/WINGs/WBackend.h include/WINGs/WDesktop.h include/WINGs/WEffects.h include/WINGs/WDock.h include/WINGs/WVirtualKeyboard.h include/WINGs/WAccessibility.h include/WINGs/WAccounts.h \
-		include/WINGs/WCanvas.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h \
+		include/WINGs/WCanvas.h include/WINGs/WSegment.h include/WINGs/WDockLook.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h \
 		$(FORMAT_HEADERS) \
 		$(DESTDIR)$(PREFIX)/include/WINGs/
 	# for those who use pkg-config (the build here does not need it): -lwings is the shared

@@ -352,3 +352,6 @@ msgstr "モニターが接続されました"
 
 msgid "Monitor disconnected"
 msgstr "モニターが切断されました"
+
+msgid "Appearance..."
+msgstr "外観..."

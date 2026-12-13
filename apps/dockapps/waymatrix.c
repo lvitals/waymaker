@@ -127,7 +127,7 @@ static void draw_screen(DockWindow *w, Canvas *cv, void *data)
 		matrix_destroy(screen_rain);
 		screen_rain = matrix_create(cv->width, cv->height, k < 1.5 ? 1.5 : k, (uint32_t)now_ms());
 		if (screen_rain == NULL) {
-			canvas_fill_rect(cv, 0, 0, cv->width, cv->height, 0xff000000u);
+			canvas_fill_rect(cv, 0, 0, cv->width, cv->height, look_mix(LOOK_BACK, look_light() ? LOOK_BACK : 0xff000000u, 0.5));
 			return;
 		}
 		screen_rain->bezel = 0;

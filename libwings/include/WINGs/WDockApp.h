@@ -20,6 +20,7 @@
 #endif
 
 #include <WINGs/WCanvas.h>
+#include <WINGs/WDockLook.h>
 
 #include <WINGs/WINGs.h>
 
@@ -49,6 +50,13 @@ typedef struct DockAppSpec {
 	int align_second;
 
 	void *data;
+	/*
+	 * optional: its defaults domain ($XDG_CONFIG_HOME/waymaker/<name>) changed on
+	 * disk, WPrefs or the Dock's menu chose another look or face: read again
+	 * what it keeps there (WMSynchronizeUserDefaults has the file read again).
+	 * dockapp_look() is already the new look, the picture is drawn again after
+	 */
+	void (*settings_changed)(DockApp *app, void *data);
 } DockAppSpec;
 
 /* runs the dockapp until it quits; returns the exit status */
@@ -57,6 +65,16 @@ int dockapp_run(int *argc, char **argv, const DockAppSpec *spec);
 void dockapp_redraw(DockApp *app);
 void dockapp_quit(DockApp *app);
 WMScreen *dockapp_screen(DockApp *app);
+/*
+ * the look chosen for the dockapp (WDockLook.h): its palette and digits,
+ * kept in its defaults domain (named after spec->name) and followed as it
+ * changes; the default before dockapp_run and for the tests
+ */
+const WMDockLook *dockapp_look(void);
+/* the screen of the dockapp running, whose system font draws the look's Text digits; NULL before dockapp_run */
+WMScreen *dockapp_look_screen(void);
+/* the defaults of its domain, shared with the host (it reads them again when they change) */
+WMUserDefaults *dockapp_defaults(const char *name);
 
 /*
  * A window of the dockapp's own (wayclock's calendar of the month): a

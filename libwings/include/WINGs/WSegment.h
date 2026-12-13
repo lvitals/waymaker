@@ -1,23 +1,16 @@
 /*
- * segment.h -- seven segment digits, as on a VFD or LED display
- *
- * The segment display, drawn on a Canvas
- * instead of cairo.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
+ * WSegment.h -- seven and fourteen segment characters, as on a VFD or LED
+ * display, drawn on a Canvas (the dockapps; their looks, WDockLook.h)
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#ifndef WAYMAKER_APPS_SEGMENT_H
-#define WAYMAKER_APPS_SEGMENT_H
+#ifndef _WSEGMENT_H_
+#define _WSEGMENT_H_
+
+/* the API, and only it, is exported from the library (built with -fvisibility=hidden) */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
 
 #include <WINGs/WCanvas.h>
 
@@ -60,5 +53,9 @@ void segment_alpha_string(Canvas *cv, const SegmentParam *param, double x, doubl
 			  uint32_t color_on, uint32_t color_off, const char *s);
 /* the same shapes k times larger */
 SegmentParam segment_param_scaled(const SegmentParam *param, double k);
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 
 #endif

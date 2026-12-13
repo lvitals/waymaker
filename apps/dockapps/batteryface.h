@@ -14,8 +14,11 @@
 #include <WINGs/WPowerSupply.h>
 
 #define BATTERY_LOW_PERCENT 15	/* discharging at or below: the display turns amber */
-#define BATTERY_COLOR_LOW 0xffffaa22u
-#define BATTERY_COLOR_LOW_OFF 0xff2a1b08u
+#include "look.h"
+
+/* a low charge: the look's second color */
+#define BATTERY_COLOR_LOW LOOK_ACCENT
+#define BATTERY_COLOR_LOW_OFF look_mix(LOOK_BACK, LOOK_ACCENT, 0.12)
 
 /*
  * Above, the battery with its charge and a bolt while on mains power, and

@@ -17,16 +17,21 @@
 #ifndef WAYMAKER_APPS_CLOCKFACE_H
 #define WAYMAKER_APPS_CLOCKFACE_H
 
+#include "look.h"
+
 #include <WINGs/WCanvas.h>
 
-#define CLOCK_COLOR_LED 0xff55ffffu	/* a lit element of the VFD display */
-#define CLOCK_COLOR_OFF 0xff0a2525u	/* an element turned off: a faint trace */
-#define CLOCK_COLOR_BACKGROUND 0xff111111u
+/* the display in the look chosen (look.h) */
+#define CLOCK_COLOR_LED LOOK_LIT
+#define CLOCK_COLOR_OFF LOOK_UNLIT
+#define CLOCK_COLOR_BACKGROUND LOOK_BACK
 
 typedef enum {
 	CLOCK_VIEW_BOTH,	/* the dial above, the digits below */
 	CLOCK_VIEW_DIAL,	/* the dial alone, over the whole canvas */
-	CLOCK_VIEW_DIGITS	/* the digits alone, over the whole canvas */
+	CLOCK_VIEW_DIGITS,	/* the digits alone, over the whole canvas */
+	CLOCK_VIEW_MINIMAL,	/* a clean dial, as a watch's: dots for the hours, rounded hands */
+	CLOCK_VIEW_DATE	/* the time large, the weekday and the day above it */
 } ClockView;
 
 /* the top of the digits in CLOCK_VIEW_BOTH, a fraction of the canvas: a click above it is on the dial */
@@ -34,5 +39,12 @@ typedef enum {
 
 /* the dial with its hands (seconds too) and HH:MM (HH:MM:SS with seconds) in large digits, on a square canvas */
 void clockface_draw(Canvas *cv, int hour, int min, int sec, int seconds, ClockView view);
+/*
+ * the same with the date (CLOCK_VIEW_DATE) and the screen, whose system font
+ * draws the digits in the look's Text style and the letters of its Fine one
+ * (NULL: none)
+ */
+struct tm;
+void clockface_draw_full(Canvas *cv, WMScreen *scr, const struct tm *tm, int seconds, ClockView view);
 
 #endif

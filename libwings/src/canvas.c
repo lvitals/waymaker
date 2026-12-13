@@ -528,3 +528,10 @@ double canvas_frame_height(const Canvas *cv)
 {
 	return cv->frameHeight > 0 ? cv->frameHeight : cv->height;
 }
+
+void canvas_blend(Canvas *cv, int x, int y, uint32_t argb, double coverage)
+{
+	if (x < 0 || y < 0 || (unsigned)x >= cv->width || (unsigned)y >= cv->height)
+		return;
+	blend_pixel(&cv->pixels[(size_t)y * cv->width + (unsigned)x], argb, (float)coverage);
+}

@@ -22,6 +22,9 @@
  *   Exec=wmdoom                  (the command that starts it)
  *   Icon=wmdoom                  (a theme icon or a path)
  *   X-Waymaker-Needs=proc        (optional: proc, battery, sound, bluetooth)
+ *   X-Waymaker-Domain=WMDoom     (optional: its defaults domain, where its look is kept)
+ *   X-Waymaker-Looks=colors;digits  (optional: what of its look WPrefs offers; it reads
+ *                                it with dockapp_look() of WDockApp.h)
  *
  * named after its program (wmdoom.desktop). Hidden=true leaves it out.
  *
@@ -46,6 +49,17 @@ typedef enum {
 	WMNeedBluetooth	/* bluetoothctl and an adapter */
 } WMDockAppNeed;
 
+/* the faces of a dockapp: what it shows, as a watch's */
+typedef struct WMDockAppFace {
+	const char *name;	/* the value of its faceKey: Both */
+	const char *title;	/* N_() */
+} WMDockAppFace;
+
+enum {
+	WMDockLookColors = 1,	/* a palette, or colors of the user's own */
+	WMDockLookDigits = 2	/* the style of its digits */
+};
+
 typedef struct {
 	const char *program;	/* what runs it: wayclock */
 	const char *title;	/* N_(): translated where shown */
@@ -54,6 +68,12 @@ typedef struct {
 	WMDockAppNeed need;
 	const char *command;	/* the whole command (Exec of a dockapp of the folder), NULL: program */
 	Bool external;	/* from the dockapps folder: title and description already in the user's language */
+	/* its look (WDockLook.h): chosen in WPrefs › Desktop › Dockapps and its tile's menu in the Dock */
+	const char *domain;	/* its defaults domain (WayClock), where the look is kept; NULL: none */
+	unsigned looks;	/* what can be chosen: WMDockLookColors, WMDockLookDigits */
+	const char *faceKey;	/* the key of the face it shows (View); NULL: it has one */
+	const struct WMDockAppFace *faces;	/* its faces, the first the default */
+	int nfaces;
 } WMDockAppInfo;
 
 typedef enum {

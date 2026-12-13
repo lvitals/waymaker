@@ -342,3 +342,6 @@ msgstr ""
 
 msgid "The name of workspace %d:"
 msgstr ""
+
+msgid "Appearance..."
+msgstr ""

@@ -6,7 +6,7 @@
 #include "../calface.h"
 #include "../clockface.h"
 #include "../matrixrain.h"
-#include "../segment.h"
+#include "../look.h"
 #include "test.h"
 
 #include <string.h>
