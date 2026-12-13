@@ -395,6 +395,8 @@ WMFont *W_ScaledFont(WMFont *font, double scale);
 /* antialiased round capped segment (a disc when the ends meet), logical units */
 void W_PaintCapsule(WMPainter *p, uint32_t color, double x0, double y0, double x1, double y1,
 		    double radius);
+/* the close button of the title bars (decoration.c), at size x size */
+void W_PaintCloseButton(WMScreen *scr, WMPainter *p, int x, int y, int size, Bool pushed);
 /* antialiased polygon, logical units, a vertical gradient from top (at y0) to bottom (at y1) */
 void W_PaintSmoothPolygon(WMPainter *p, const double *xy, int n, uint32_t top, uint32_t bottom, double y0,
 			  double y1);

@@ -307,9 +307,8 @@ static void paintMacButton(const WMDecoration *d, WMPainter *p, int kind, double
 }
 
 /* NeXTSTEP / Window Maker: raised square buttons with black symbols (the text of the palette) */
-static void paintWMakerButton(WMScreen *scr, const WMDecoration *d, WMPainter *p, int kind, int x, int y, int s)
+static void paintWMakerButton(WMScreen *scr, WMPainter *p, int kind, int x, int y, int s, Bool pushed, Bool maximized)
 {
-	Bool pushed = d->pressed == kind;
 	uint32_t black = W_ColorToPixel(scr->text);	/* the ink of the palette: black, white on a dark one */
 	/* the symbols scale with the button: 15 pixels is the Window Maker size */
 	int in = (s * 4 + 7) / 15, bar = s >= 19 ? 3 : 2;
@@ -326,7 +325,7 @@ static void paintWMakerButton(WMScreen *scr, const WMDecoration *d, WMPainter *p
 		WMPaintFillRect(p, scr->text, x + in, y + s - in - bar, (unsigned)(s - 2 * in), (unsigned)bar);
 		break;
 	default:	/* a square: maximize; two squares: restore */
-		if (d->maximized) {
+		if (maximized) {
 			int q = (s - 2 * in) * 2 / 3 + 1, o = s - 2 * in - q;
 
 			WMPaintRect(p, scr->text, x + in + o, y + in, (unsigned)q, (unsigned)q);
@@ -339,6 +338,12 @@ static void paintWMakerButton(WMScreen *scr, const WMDecoration *d, WMPainter *p
 		}
 		break;
 	}
+}
+
+/* the close button of the title bars, elsewhere (a torn off menu): the same drawing */
+void W_PaintCloseButton(WMScreen *scr, WMPainter *p, int x, int y, int size, Bool pushed)
+{
+	paintWMakerButton(scr, p, WMDecoButtonClose, x, y, size, pushed, False);
 }
 
 /*
@@ -462,7 +467,7 @@ void WMPaintDecorationTitle(WMScreen *scr, const WMDecoration *d, uint32_t *pixe
 		if (dc->mac)
 			paintMacButton(d, &p, kind, x, y, size);
 		else
-			paintWMakerButton(scr, d, &p, kind, (int)x, (int)y, (int)size);
+			paintWMakerButton(scr, &p, kind, (int)x, (int)y, (int)size, d->pressed == kind, d->maximized);
 	}
 	/* the title centered on the window, kept between the buttons */
 	left = shownLeft(dc, d) ? (int)(pad + shownLeft(dc, d) * (size + gap)) : TITLE_EDGE;

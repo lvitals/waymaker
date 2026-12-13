@@ -55,7 +55,6 @@
 #define INDICATOR_GAP 4	/* a check mark's picture: clear of the entry's text */
 #define CLOSE_INSET 3	/* the close button of a torn off menu: inside the title by this */
 #define CLOSE_EDGE 4	/* and this far from its right end */
-#define CROSS_INSET 4	/* its cross, inside it */
 #define SUBMENU_ARROW_LEAD 2	/* the arrow of a submenu, in its column */
 #define SUBMENU_ARROW_W 5
 #define SUBMENU_ARROW_H 8
@@ -392,14 +391,8 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 		if (m->torn) {
 			/* the close button of a torn off menu */
 			int s = m->titleH - 2 * CLOSE_INSET, bx = w - s - CLOSE_EDGE, by = CLOSE_INSET;
-			/* as the buttons of title bars: the ink of the palette (black, white on a dark theme)
-			 * on the face of buttons, so the cross shows on any theme */
-			uint32_t black = W_ColorToPixel(scr->text);
-
-			WMPaintFillRect(p, scr->control, bx, by, (unsigned)s, (unsigned)s);
-			WMPaintRelief(p, bx, by, (unsigned)s, (unsigned)s, WRRaised);
-			W_PaintCapsule(p, black, bx + CROSS_INSET, by + CROSS_INSET, bx + s - CROSS_INSET, by + s - CROSS_INSET, 0.8);
-			W_PaintCapsule(p, black, bx + CROSS_INSET, by + s - CROSS_INSET, bx + s - CROSS_INSET, by + CROSS_INSET, 0.8);
+			/* drawn as the close button of the title bars */
+			W_PaintCloseButton(scr, p, bx, by, s, False);
 		}
 	}
 	y = m->titleH;
@@ -478,7 +471,9 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 					y + h / 2 - SUBMENU_ARROW_H / 2, SUBMENU_ARROW_W, 3);
 		y += h;
 	}
-	/* the frame */
+	/* the frame: a line on both sides (the left one over the highlight, so it shows on a light
+	 * background) and below */
+	WMPaintLine(p, scr->black, 0, 0, 0, (int)view->size.height - 1);
 	WMPaintLine(p, scr->black, w - 1, 0, w - 1, (int)view->size.height - 1);
 	WMPaintLine(p, scr->black, 0, (int)view->size.height - 1, w - 1, (int)view->size.height - 1);
 	WMReleaseColor(titleColor);
@@ -521,6 +516,8 @@ static void openSubmenu(WMMenu *m, int index)
 		int ax = area.pos.x, ay = area.pos.y;
 		int ar = ax + (int)area.size.width, ab = ay + (int)area.size.height;
 		int mw = screenWidth(m), sw, sh, x, y;
+		/* the sides overlap: one line of the frame between them */
+		int edge = W_ScreenLength(m->view, 1);
 		Bool left = m->openLeft;
 
 		ensureView(sub);
@@ -531,16 +528,16 @@ static void openSubmenu(WMMenu *m, int index)
 		sw = screenWidth(sub);
 		sh = screenHeight(sub);
 		if (left) {
-			x = pos.x - sw;
+			x = pos.x - sw + edge;
 			if (x < ax) {
-				x = pos.x + mw;
+				x = pos.x + mw - edge;
 				left = False;
 			}
 		} else {
-			/* beside it: its black right edge stays as the border between them */
-			x = pos.x + mw;
+			/* beside it */
+			x = pos.x + mw - edge;
 			if (x + sw > ar && pos.x - sw >= ax) {
-				x = pos.x - sw;
+				x = pos.x - sw + edge;
 				left = True;
 			}
 		}
