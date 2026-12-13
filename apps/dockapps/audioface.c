@@ -25,16 +25,69 @@ static void panel(Canvas *cv, double x, double y, double w, double h)
 	canvas_bezel(cv, x, y, w, h, 1, 0);
 }
 
-/* a volume as a VU meter of AUDIO_BAR_MAX; above it the last block amber */
+/* a rectangle with round ends (a pill), filled */
+static void pill(Canvas *cv, double x, double y, double w, double h, uint32_t color)
+{
+	double r = h / 2;
+
+	if (w < h)
+		w = h;
+	canvas_clear_path(cv);
+	canvas_rectangle(cv, x + r, y, w - 2 * r, h);
+	canvas_ellipse(cv, x + r, y + r, r, r, 0);
+	canvas_ellipse(cv, x + w - r, y + r, r, r, 0);
+	canvas_fill(cv, color);
+}
+
+/* a rectangle with rounded corners of radius r, filled */
+static void rounded(Canvas *cv, double x, double y, double w, double h, double r, uint32_t color)
+{
+	canvas_clear_path(cv);
+	canvas_rectangle(cv, x + r, y, w - 2 * r, h);
+	canvas_rectangle(cv, x, y + r, r, h - 2 * r);
+	canvas_rectangle(cv, x + w - r, y + r, r, h - 2 * r);
+	canvas_ellipse(cv, x + r, y + r, r, r, 0);
+	canvas_ellipse(cv, x + w - r, y + r, r, r, 0);
+	canvas_ellipse(cv, x + r, y + h - r, r, r, 0);
+	canvas_ellipse(cv, x + w - r, y + h - r, r, r, 0);
+	canvas_fill(cv, color);
+}
+
+/*
+ * A volume of AUDIO_BAR_MAX. In segments a VU meter, the last block amber
+ * above 100%; in a font's style a slider as the system's: a groove, the level
+ * in the selection color (red muted, the part above 100% the alert's) and a
+ * knob at its end.
+ */
 static void volume_bar(Canvas *cv, double x, double y, double w, double h, int volume, int mute)
 {
 	int blocks = (int)(w / 3), i;
 
+	if (!look_segments()) {
+		double cy = y + h / 2, gh = h * 0.42, r = h * 0.62;
+		double v = volume < 0 ? 0 : volume > AUDIO_BAR_MAX ? AUDIO_BAR_MAX : volume;
+		double end = x + r + (w - 2 * r) * v / AUDIO_BAR_MAX, full = x + r + (w - 2 * r) * 100.0 / AUDIO_BAR_MAX;
+		uint32_t on = mute ? look_mix(CLOCK_COLOR_BACKGROUND, RED, 0.55) : look_select();
+
+		pill(cv, x, cy - gh / 2, w, gh, look_mix(CLOCK_COLOR_BACKGROUND, CLOCK_COLOR_LED, 0.14));
+		if (v > 0)
+			pill(cv, x, cy - gh / 2, end - x, gh, on);
+		if (!mute && v > 100)
+			pill(cv, full, cy - gh / 2, end - full, gh, RED);
+		/* the knob: a ring of the background around it, clear of the groove */
+		canvas_clear_path(cv);
+		canvas_ellipse(cv, end, cy, r, r, 0);
+		canvas_fill(cv, CLOCK_COLOR_BACKGROUND);
+		canvas_clear_path(cv);
+		canvas_ellipse(cv, end, cy, r - 1.2 * (r / 6), r - 1.2 * (r / 6), 0);
+		canvas_fill(cv, on);
+		return;
+	}
 	for (i = 0; i < blocks; i++) {
 		double at = (double)AUDIO_BAR_MAX * (i + 0.5) / blocks;
-		uint32_t on = mute ? RED_DIM : volume > AUDIO_BAR_MAX && i == blocks - 1 ? AMBER : CLOCK_COLOR_LED;
+		uint32_t lit = mute ? RED_DIM : volume > AUDIO_BAR_MAX && i == blocks - 1 ? AMBER : look_select();
 
-		canvas_fill_rect(cv, x + i * 3, y, 2, h, at <= volume ? on : CLOCK_COLOR_OFF);
+		canvas_fill_rect(cv, x + i * 3, y, 2, h, at <= volume ? lit : CLOCK_COLOR_OFF);
 	}
 }
 
@@ -250,11 +303,43 @@ const AudioHit *audioface_hit(const AudioHits *hits, double x, double y)
 	return NULL;
 }
 
+/* the text's height: the segments' body */
+static double text_height(void)
+{
+	return 2 * L.body.vlength + L.body.width;
+}
+
+/*
+ * A name in n characters of the segments, upper case without accents, its
+ * end cut with a dot; in a font's style as it is, its end cut with an ellipsis
+ * where it would pass n segments' characters.
+ */
 static void cut(char *out, size_t size, const char *text, int n)
 {
 	char s[256];
 	int i;
 
+	if (!look_segments()) {
+		double room = L.adv * n;
+		size_t len;
+
+		snprintf(out, size, "%s", text ? text : "");
+		if (WMDockLookCellsWidth(LOOK_SCREEN, LOOK_DIGITS, text_height(), out) <= room)
+			return;
+		for (len = strlen(out); len > 0;) {
+			do
+				len--;
+			while (len > 0 && (out[len] & 0xc0) == 0x80);
+			while (len > 0 && out[len - 1] == ' ')
+				len--;
+			if (len + 4 > size)
+				continue;
+			memcpy(out + len, "\xe2\x80\xa6", 4);	/* … */
+			if (WMDockLookCellsWidth(LOOK_SCREEN, LOOK_DIGITS, text_height(), out) <= room)
+				return;
+		}
+		return;
+	}
 	/* the segment font has no accents */
 	audio_ascii(s, sizeof(s), text);
 
@@ -278,15 +363,26 @@ static void controls(Canvas *cv, AudioHits *hits, AudioKind dir, int stream, int
 	double mx = bx - 10 * L.k - L.muteW, half = L.row / 2;
 	char pct[16];
 
-	/* the mute box: an M, red when muted */
-	canvas_fill_rect(cv, mx, y - 8 * L.k, L.muteW, 16 * L.k, mute ? RED_DIM : CLOCK_COLOR_OFF);
-	mon_text_aligned(cv, &L.body, mx + 4 * L.k, baseline(y), L.adv, 0, mute ? RED : DIM, "M");
+	if (look_segments()) {
+		/* the mute box: an M, red when muted */
+		canvas_fill_rect(cv, mx, y - 8 * L.k, L.muteW, 16 * L.k, mute ? RED_DIM : CLOCK_COLOR_OFF);
+		mon_text_aligned(cv, &L.body, mx + 4 * L.k, baseline(y), L.adv, 0, mute ? RED : DIM, "M");
+	} else {
+		/* a round button with a speaker, struck out and red when muted */
+		double s = 0.95 * L.k, sx = mx + L.muteW / 2 - 4.5 * s, sy = y - 5 * s;
+
+		rounded(cv, mx, y - 8 * L.k, L.muteW, 16 * L.k, 4 * L.k,
+			mute ? look_mix(CLOCK_COLOR_BACKGROUND, RED, 0.22) : look_mix(CLOCK_COLOR_BACKGROUND, CLOCK_COLOR_LED, 0.08));
+		speaker(cv, sx, sy, s, mute ? RED : DIM);
+		if (mute)
+			canvas_line(cv, mx + 3 * L.k, y + 6 * L.k, mx + L.muteW - 3 * L.k, y - 6 * L.k, 1.4 * L.k, RED);
+	}
 	add(hits, AUDIO_HIT_MUTE, dir, stream, item, mx, y - half, L.muteW, L.row);
 	volume_bar(cv, bx, y - 5 * L.k, L.barW, 10 * L.k, volume, mute);
 	add(hits, AUDIO_HIT_VOLUME, dir, stream, item, bx, y - half, L.barW, L.row);
 	snprintf(pct, sizeof(pct), "%d%%", volume);
 	mon_text_aligned(cv, &L.body, right - L.adv * (double)strlen(pct), baseline(y), L.adv, 1,
-			 mute ? RED : volume > 100 ? AMBER : CLOCK_COLOR_LED, pct);
+			 mute ? RED : volume > 100 ? AMBER : look_segments() ? CLOCK_COLOR_LED : DIM, pct);
 }
 
 static double heading(Canvas *cv, double y, int n, const char *text)
@@ -307,14 +403,29 @@ static double device_section(Canvas *cv, AudioHits *hits, double y, const AudioD
 	for (i = 0; i < n; i++) {
 		double my = y + i * L.row + L.row / 2;
 
-		/* the default's mark: a lit dot; others a dark one to click */
-		canvas_clear_path(cv);
-		canvas_ellipse(cv, x + 5 * L.k, my, 4.5 * L.k, 4.5 * L.k, 0);
-		canvas_fill(cv, d[i].isDefault ? CLOCK_COLOR_LED : CLOCK_COLOR_OFF);
+		if (look_segments()) {
+			/* the default's mark: a lit dot; others a dark one to click */
+			canvas_clear_path(cv);
+			canvas_ellipse(cv, x + 5 * L.k, my, 4.5 * L.k, 4.5 * L.k, 0);
+			canvas_fill(cv, d[i].isDefault ? CLOCK_COLOR_LED : CLOCK_COLOR_OFF);
+		} else {
+			/* the default chosen as in a list: its row in a tint of the selection, a radio button */
+			if (d[i].isDefault)
+				rounded(cv, x - 4 * L.k, my - L.row / 2 + 1.5 * L.k, L.nameRoom + 26 * L.k, L.row - 3 * L.k, 4 * L.k,
+					look_mix(CLOCK_COLOR_BACKGROUND, look_select(), 0.16));
+			canvas_ellipse_ring(cv, x + 5 * L.k, my, 5 * L.k, 5 * L.k, 1.3 * L.k, 1.3 * L.k,
+					    d[i].isDefault ? look_select() : DIM);
+			if (d[i].isDefault) {
+				canvas_clear_path(cv);
+				canvas_ellipse(cv, x + 5 * L.k, my, 2.6 * L.k, 2.6 * L.k, 0);
+				canvas_fill(cv, look_select());
+			}
+		}
 		cut(name, sizeof(name), d[i].desc, (int)(L.nameRoom / L.adv));
 		add(hits, AUDIO_HIT_DEFAULT, dir, 0, i, x - 2, my - L.row / 2, 18 * L.k + L.adv * (double)strlen(name),
 		    L.row);
-		mon_text(cv, &L.body, x + 18 * L.k, baseline(my), L.adv, d[i].isDefault ? CLOCK_COLOR_LED : DIM, name);
+		mon_text(cv, &L.body, x + 18 * L.k, baseline(my), L.adv,
+			 d[i].isDefault || !look_segments() ? CLOCK_COLOR_LED : DIM, name);
 		controls(cv, hits, dir, 0, i, my, d[i].volume, d[i].mute);
 	}
 	if (n == 0)
@@ -353,7 +464,17 @@ static double stream_section(Canvas *cv, AudioHits *hits, double y, const AudioS
 		mon_text(cv, &L.body, x, baseline(my), L.adv, CLOCK_COLOR_LED, name);
 		/* where it goes: > and the device, a click sends it to the next one */
 		device_name(dev, sizeof(dev), d, nd, st[i].device, devChars);
-		mon_text(cv, &L.body, devx, baseline(my), L.adv, nd > 1 ? AMBER : DIM, ">");
+		if (look_segments()) {
+			mon_text(cv, &L.body, devx, baseline(my), L.adv, nd > 1 ? AMBER : DIM, ">");
+		} else {
+			/* an arrow to the device, in the selection color when a click moves it */
+			uint32_t a = nd > 1 ? look_select() : DIM;
+			double ax = devx, aw = L.adv * 0.9, ah = 3 * L.k;
+
+			canvas_line(cv, ax, my, ax + aw, my, 1.3 * L.k, a);
+			canvas_line(cv, ax + aw - ah, my - ah, ax + aw + 0.4 * L.k, my + 0.4 * L.k, 1.3 * L.k, a);
+			canvas_line(cv, ax + aw - ah, my + ah, ax + aw + 0.4 * L.k, my - 0.4 * L.k, 1.3 * L.k, a);
+		}
 		mon_text(cv, &L.body, devx + L.adv * 1.5, baseline(my), L.adv, DIM, dev);
 		if (nd > 1)
 			add(hits, AUDIO_HIT_MOVE, dir, 1, i, devx - 2, my - L.row / 2, L.adv * (1.5 + (double)strlen(dev)),

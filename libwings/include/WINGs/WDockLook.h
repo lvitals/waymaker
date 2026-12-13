@@ -106,6 +106,9 @@ void WMDockLookStringCentred(Canvas *cv, WMScreen *scr, WMDockDigits digits, dou
  */
 void WMDockLookCells(Canvas *cv, WMScreen *scr, WMDockDigits digits, double x, double baseline, double height,
 		     double cell, double advance, int align, uint32_t on, uint32_t off, const char *text);
+/* the width WMDockLookCells gives text in a font's style before it fits it in the cells' room; -1 in the
+ * other styles (their width is the cells') or without a screen */
+double WMDockLookCellsWidth(WMScreen *scr, WMDockDigits digits, double height, const char *text);
 /* the largest height text fits in width x height (as WMDockLookString draws it) */
 double WMDockLookFitHeight(WMScreen *scr, WMDockDigits digits, const char *text, double width, double height);
 

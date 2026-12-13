@@ -58,6 +58,13 @@ static inline int look_light(void)
 	return ((b >> 16 & 0xff) * 3 + (b >> 8 & 0xff) * 6 + (b & 0xff)) / 10 > 128;
 }
 
+/* what is chosen or set (the default device, a level): the theme's selection color with the theme's
+ * palettes, the lit color with the others */
+static inline uint32_t look_select(void)
+{
+	return WMDockPaletteIsTheme(LOOK->palette) ? LOOK_ACCENT : LOOK_LIT;
+}
+
 /* around the panels of a window: a shade off the display's background */
 static inline uint32_t look_window(void)
 {

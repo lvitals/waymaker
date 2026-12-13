@@ -996,6 +996,22 @@ void WMDockLookStringCentred(Canvas *cv, WMScreen *scr, WMDockDigits digits, dou
 	WMDockLookString(cv, scr, digits, cx - w / 2, baseline, height, on, off, text, True);
 }
 
+/* a font's capitals look larger than segments as tall: the text of the cells this much of their height */
+#define CELLS_FONT_SCALE 0.84
+
+double WMDockLookCellsWidth(WMScreen *scr, WMDockDigits digits, double height, const char *text)
+{
+	Ctx c;
+	double w;
+
+	if (scr == NULL || (digits != WMDockDigitsText && digits != WMDockDigitsFine) || text == NULL)
+		return -1;
+	ctxInitWeight(&c, NULL, scr, digits, height * CELLS_FONT_SCALE, 0, 0, False, True);
+	w = ctxString(&c, 0, 0, text) - trailing(&c);
+	ctxEnd(&c);
+	return w;
+}
+
 void WMDockLookCells(Canvas *cv, WMScreen *scr, WMDockDigits digits, double x, double baseline, double height,
 		     double cell, double advance, int align, uint32_t on, uint32_t off, const char *text)
 {
@@ -1007,7 +1023,7 @@ void WMDockLookCells(Canvas *cv, WMScreen *scr, WMDockDigits digits, double x, d
 	if ((digits == WMDockDigitsText || digits == WMDockDigitsFine) && scr) {
 		/* a font's text: as one reads it, its own widths, regular as the windows'; in the room the
 		 * cells had, smaller when wider, at their left, middle or right */
-		double room, w, h = height * 0.84;	/* a font's capitals look larger than segments as tall */
+		double room, w, h = height * CELLS_FONT_SCALE;
 		size_t chars = 0;
 
 		for (i = 0; i < len; i++)
