@@ -120,7 +120,9 @@ Bool W_ReadPalette(Bool highContrast, Bool flashing, W_Palette *p)
 	Bool themed;
 
 	readDesktopColors(ud);
-	if (!paletteColor(ud, "WidgetAccentColor", &accent))
+	Bool ownAccent = paletteColor(ud, "WidgetAccentColor", &accent);
+
+	if (!ownAccent)
 		accent = (RColor){ 0x35, 0x84, 0xe4, 255 };
 	if (!paletteColor(ud, "WidgetBackColor", &back)) {
 		/* WINGs' own */
@@ -129,8 +131,12 @@ Bool W_ReadPalette(Bool highContrast, Bool flashing, W_Palette *p)
 		light = base = sel = W;
 		shadow = text = selText = B;
 		/* a style of that look may choose the color of the chosen rows */
-		if (paletteColor(ud, "WidgetSelectedColor", &sel))
+		if (paletteColor(ud, "WidgetSelectedColor", &sel)) {
 			selText = sel.red * 299 + sel.green * 587 + sel.blue * 114 < 128 * 1000 ? W : B;
+			/* its accent the same color, unless it chooses one: one tone for what is chosen */
+			if (!ownAccent)
+				accent = sel;
+		}
 		paletteColor(ud, "WidgetSelectedTextColor", &selText);
 		dark = dim = (RColor){ 0x51, 0x55, 0x51, 255 };
 		control = back;
