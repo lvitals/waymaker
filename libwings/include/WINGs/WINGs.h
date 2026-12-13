@@ -1709,6 +1709,14 @@ RImage *WMRenderDefaultsTexture(const char *key, unsigned width, unsigned height
 WMColor *WMCreateDefaultsColor(WMScreen *scr, const char *key, WMColor *fallback);
 /* the color of a texture of the defaults ((solid, c), the first of a gradient...) */
 WMColor *WMCreateDefaultsTextureColor(WMScreen *scr, const char *key, WMColor *fallback);
+/*
+ * A text's color as it reads on what is under it (a style's colors may not
+ * read on its own gradients): ink where it reads on the mean of what is under
+ * it, else moved toward white or black as little as it takes; on the part
+ * (x, y, w, h) of back, or on a color
+ */
+WMColor *WMCreateReadableColor(WMScreen *scr, WMColor *ink, RImage *back, int x, int y, int w, int h);
+WMColor *WMCreateReadableColorOn(WMScreen *scr, WMColor *ink, WMColor *back);
 Bool WMGetMenuItemHasSubmenu(WMMenuItem *item);
 
 WMPopUpButton *WMCreatePopUpButton(WMWidget *parent);

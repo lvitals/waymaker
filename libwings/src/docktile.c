@@ -800,6 +800,7 @@ void WMPaintClipTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, c
 	WMPainter *p;
 	char num[16];
 	const RColor *rc = &clip->titleColor;
+	RColor shown;	/* the title color as it reads on the tile */
 
 	WMPaintDockTile(scr, pixels, size, stride, NULL, clip->flags & (WMTileHover | WMTilePressed));
 	p = WMCreateImagePainter(scr, pixels, (unsigned)size, (unsigned)size, (unsigned)(stride / 4), 1.0);
@@ -809,10 +810,20 @@ void WMPaintClipTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, c
 	white = rgba(scr, 255, 255, 255, 255);
 	dark = rgba(scr, 0, 0, 0, 60);
 	light = rgba(scr, 255, 255, 255, 80);
-	title = rgba(scr, rc->red, rc->green, rc->blue, 255);
+	{
+		/* ClipTitleColor where it reads on the tile under the number, else moved until it does */
+		WMColor *c = rgba(scr, rc->red, rc->green, rc->blue, 255);
+
+		title = W_CreateReadableColorOnPixels(scr, c, pixels, stride / 4, 0, 0, size / 2, size / 3);
+		WMReleaseColor(c);
+		shown.red = (unsigned char)(WMRedComponentOfColor(title) >> 8);
+		shown.green = (unsigned char)(WMGreenComponentOfColor(title) >> 8);
+		shown.blue = (unsigned char)(WMBlueComponentOfColor(title) >> 8);
+		shown.alpha = 255;
+	}
 	if (clip->style == WMClipGrid) {
 		char svg[16384];
-		size_t len = grid_svg(svg, sizeof(svg), clip->workspace, clip->count, pushed, rc, True);
+		size_t len = grid_svg(svg, sizeof(svg), clip->workspace, clip->count, pushed, &shown, True);
 		WMPixmap *pix = len ? pixmap_of(scr, svg_image(svg, len, size)) : NULL;
 
 		if (pix) {

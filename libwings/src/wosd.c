@@ -196,6 +196,17 @@ static WMColor *faint(WMScreen *scr, WMColor *color)
 				 WMBlueComponentOfColor(color), FAINT * 257, True);
 }
 
+/* the style's ink where it reads on its texture, else moved until it does; its track after it */
+static void readable(WMScreen *scr, WMColor **ink, WMColor **track, RImage *texture, int width, int height)
+{
+	WMColor *c = WMCreateReadableColor(scr, *ink, texture, 0, 0, width, height);
+
+	WMReleaseColor(*ink);
+	*ink = c;
+	WMReleaseColor(*track);
+	*track = faint(scr, c);
+}
+
 void WMPaintOSD(WMPainter *p, WMScreen *scr, WMFont *font, WMOSDKind kind, int percent, Bool muted, int width,
 		int height)
 {
@@ -210,6 +221,7 @@ void WMPaintOSD(WMPainter *p, WMScreen *scr, WMFont *font, WMOSDKind kind, int p
 	percent = percent < 0 ? 0 : percent > 100 ? 100 : percent;
 	if (texture) {
 		WMPaintRImage(p, texture, 0, 0);
+		readable(scr, &ink, &track, texture, width, height);
 		RReleaseImage(texture);
 	} else {
 		WMPaintFillRect(p, th ? scr->control : scr->black, 0, 0, (unsigned)width, (unsigned)height);
@@ -257,6 +269,7 @@ void WMPaintOSDCountdown(WMPainter *p, WMScreen *scr, WMFont *font, WMFont *digi
 
 	if (texture) {
 		WMPaintRImage(p, texture, 0, 0);
+		readable(scr, &ink, &track, texture, width, height);
 		RReleaseImage(texture);
 	} else {
 		WMPaintFillRect(p, th ? scr->control : scr->black, 0, 0, (unsigned)width, (unsigned)height);

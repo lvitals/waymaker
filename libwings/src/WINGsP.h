@@ -657,6 +657,9 @@ void W_PaintTextAndImage(WMPainter *p, WMView *view, int wrap, WMColor *textColo
  */
 /* a key of Window Maker's style: the defaults, then the session's domain (texture.c) */
 WMPropList *W_GetStyleObject(const char *key);
+/* ink as it reads on a part of ARGB32 pixels (stride in pixels) */
+WMColor *W_CreateReadableColorOnPixels(WMScreen *scr, WMColor *ink, const uint32_t *pixels, size_t stride, int x,
+				       int y, int w, int h);
 Bool W_ViewHasOwnColor(W_View *view);
 WMColor *W_ViewTextColor(W_View *view);	/* the palette's text, or black or white on an own color */
 void W_PaintViewRelief(WMPainter *p, W_View *view, int x, int y, unsigned width, unsigned height,

@@ -153,9 +153,21 @@ static void fillMenu(WMMenu *m)
 		m->fillAction(m, m->fillData);
 }
 
+/* Window Maker's "normal" menu style: each entry raised (not flat, nor one texture behind them all) */
+static Bool raisedEntries(void)
+{
+	WMPropList *v = W_GetStyleObject("MenuStyle");
+	const char *style = v && WMIsPLString(v) ? WMGetFromPLString(v) : NULL;
+
+	return !(style && (strcasecmp(style, "singletexture") == 0 || strcasecmp(style, "flat") == 0));
+}
+
+/* a separator between raised entries: one line, no room around it (their edges are a groove already) */
 static int itemHeight(WMMenu *m, WMMenuItem *item)
 {
-	return WMMenuItemIsSeparator(item) ? SEPARATOR_H : m->itemH;
+	if (!WMMenuItemIsSeparator(item))
+		return m->itemH;
+	return raisedEntries() && !m->editing ? 1 : SEPARATOR_H;
 }
 
 /* the size its entries ask for */
@@ -354,7 +366,7 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 {
 	WMMenu *m = data;
 	WMScreen *scr = m->screen;
-	int w = (int)view->size.width, i, y;
+	int w = (int)view->size.width, i, y, textSpan = 0;
 	/* the style of the defaults (a Window Maker theme), else the classic look */
 	/* without a style: NeXT's menu (white title on black, black text, white highlight); under a
 	 * theme of widget colors the same parts in the colors of the theme, so they read on it */
@@ -365,30 +377,35 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 	WMColor *hiColor = WMCreateDefaultsColor(scr, "HighlightColor", th ? scr->selected : scr->white);
 	WMColor *hiTextColor = WMCreateDefaultsColor(scr, "HighlightTextColor", th ? scr->selectedText : scr->black);
 	WMColor *backColor = WMCreateDefaultsTextureColor(scr, "MenuTextBack", scr->gray);
+	WMColor *hiInk = WMCreateReadableColorOn(scr, hiTextColor, hiColor);
 	WMPropList *styleObj = W_GetStyleObject("MenuStyle");
 	const char *style = styleObj && WMIsPLString(styleObj) ? WMGetFromPLString(styleObj) : NULL;
 	Bool single = style && strcasecmp(style, "singletexture") == 0, flat = style && strcasecmp(style, "flat") == 0;
-	RImage *texture;
+	RImage *texture, *singleBack = NULL;
 
 	if (single && (int)view->size.height > m->titleH) {
-		/* one texture behind every entry */
-		texture = WMRenderDefaultsTexture("MenuTextBack", (unsigned)w, view->size.height - (unsigned)m->titleH);
-		if (texture) {
-			WMPaintRImage(p, texture, 0, m->titleH);
-			RReleaseImage(texture);
-		}
+		/* one texture behind every entry; kept for the colors of their texts */
+		singleBack = WMRenderDefaultsTexture("MenuTextBack", (unsigned)w, view->size.height - (unsigned)m->titleH);
+		if (singleBack)
+			WMPaintRImage(p, singleBack, 0, m->titleH);
 	}
 	if (m->title) {
+		WMColor *ink;
+
 		texture = WMRenderDefaultsTexture("MenuTitleBack", (unsigned)w, (unsigned)m->titleH);
 		if (texture) {
 			WMPaintRImage(p, texture, 0, 0);
+			ink = WMCreateReadableColor(scr, titleColor, texture, PAD, 0,
+						    WMWidthOfString(m->titleFont, m->title, -1), m->titleH);
 			RReleaseImage(texture);
 		} else {
 			WMPaintFillRect(p, scr->themed ? scr->control : scr->black, 0, 0, (unsigned)w, (unsigned)m->titleH);
+			ink = WMRetainColor(titleColor);
 		}
 		WMPaintRelief(p, 0, 0, (unsigned)w, (unsigned)m->titleH, WRRaised);
-		WMPaintString(p, m->titleFont, titleColor, PAD, (m->titleH - (int)WMFontHeight(m->titleFont)) / 2,
+		WMPaintString(p, m->titleFont, ink, PAD, (m->titleH - (int)WMFontHeight(m->titleFont)) / 2,
 			      m->title, -1);
+		WMReleaseColor(ink);
 		if (m->torn) {
 			/* the close button of a torn off menu */
 			int s = m->titleH - 2 * CLOSE_INSET, bx = w - s - CLOSE_EDGE, by = CLOSE_INSET;
@@ -396,6 +413,15 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			W_PaintCloseButton(scr, p, bx, by, s, m->closePushed);
 		}
 	}
+	/* where the entries' texts are, from their icons to the end of the longest: their color read there,
+	 * the same for each */
+	for (i = 0; i < WMGetArrayItemCount(m->items); i++) {
+		char *t = WMGetMenuItemTitle(WMGetFromArray(m->items, i));
+		int tw = t ? WMWidthOfString(m->font, t, -1) : 0;
+
+		textSpan = tw > textSpan ? tw : textSpan;
+	}
+	textSpan += (m->indicators ? INDICATOR_W : 0) + (m->hasIcons ? m->iconSize + PAD : 0);
 	y = m->titleH;
 	for (i = 0; i < WMGetArrayItemCount(m->items); i++) {
 		WMMenuItem *it = WMGetFromArray(m->items, i);
@@ -403,37 +429,52 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 		Bool hi = i == m->highlighted && (selectable(it) || (m->editing && !WMMenuItemIsSeparator(it)));
 		char *t = WMGetMenuItemTitle(it);
 		WMPixmap *icon;
+		WMColor *ink, *normal;
 
+		texture = NULL;
 		if (hi) {
 			WMPaintFillRect(p, hiColor, 0, y, (unsigned)w, (unsigned)h);
 		} else if (!single) {
 			texture = WMRenderDefaultsTexture("MenuTextBack", (unsigned)w, (unsigned)h);
-			if (texture) {
+			if (texture)
 				WMPaintRImage(p, texture, 0, y);
-				RReleaseImage(texture);
-			} else {
+			else
 				WMPaintFillRect(p, scr->gray, 0, y, (unsigned)w, (unsigned)h);
-			}
 		}
 		if (WMMenuItemIsSeparator(it)) {
-			/* between raised entries the band itself is the groove (the dark edge of the one above,
-			 * the white edge of the one below); else one thin line, soft (a dark band read as a
-			 * thick rule) */
-			if (flat || single)
+			/* between raised entries one line, black, between the dark edge of the one above and the
+			 * white edge of the one below; else one thin line, soft (a dark band read as a thick rule) */
+			if (h == 1)
+				WMPaintFillRect(p, scr->black, 0, y, (unsigned)w, 1);
+			else if (flat || single)
 				WMPaintFillRect(p, scr->separator ? scr->separator : scr->darkGray, SEPARATOR_INSET,
 						y + h / 2, (unsigned)WMAX(w - 2 * SEPARATOR_INSET, 1), 1);
 			if (m->editing && i == m->highlighted)	/* chosen in an editor */
 				WMPaintFillRect(p, hiColor, 0, y, (unsigned)w, (unsigned)h);
+			if (texture)
+				RReleaseImage(texture);
 			y += h;
 			continue;
 		}
+		/* the text's color where it reads on what is under it: the style's colors may not on its gradients */
+		if (hi)
+			normal = WMRetainColor(hiInk);
+		else if (texture)
+			normal = WMCreateReadableColor(scr, textColor, texture, PAD, 0, textSpan, h);
+		else if (singleBack)
+			normal = WMCreateReadableColor(scr, textColor, singleBack, PAD, y - m->titleH, textSpan, h);
+		else
+			normal = WMCreateReadableColorOn(scr, textColor, backColor);
+		if (texture)
+			RReleaseImage(texture);
+		ink = !WMGetMenuItemEnabled(it) ? disabledColor : normal;
 		/* each entry raised, as Window Maker's "normal" menu style (not flat nor one texture) */
 		if (!flat && !single) {
 			WMPaintLine(p, scr->white, 0, y, w - 1, y);
 			WMPaintLine(p, scr->darkGray, 0, y + h - 1, w - 1, y + h - 1);
 		}
 		if (m->indicators) {
-			paintIndicator(p, it, !WMGetMenuItemEnabled(it) ? disabledColor : hi ? hiTextColor : textColor, x, y, h);
+			paintIndicator(p, it, ink, x, y, h);
 			x += INDICATOR_W;
 		}
 		if (m->hasIcons) {
@@ -442,9 +483,9 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			if (!WMGetMenuItemEnabled(it))
 				icon = itemIcon(m, it, W_MENU_ICON_DISABLED, disabledColor, backColor);
 			else if (hi)
-				icon = itemIcon(m, it, W_MENU_ICON_HIGHLIGHTED, hiTextColor, hiColor);
+				icon = itemIcon(m, it, W_MENU_ICON_HIGHLIGHTED, hiInk, hiColor);
 			else
-				icon = itemIcon(m, it, W_MENU_ICON_NORMAL, textColor, backColor);
+				icon = itemIcon(m, it, W_MENU_ICON_NORMAL, normal, backColor);
 			if (icon) {
 				WMSize s = WMGetPixmapSize(icon);
 
@@ -454,7 +495,6 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			x += m->iconSize + PAD;
 		}
 		if (t) {
-			WMColor *ink = !WMGetMenuItemEnabled(it) ? disabledColor : hi ? hiTextColor : textColor;
 			int ty = y + (h - (int)WMFontHeight(m->font)) / 2, k = WMGetMenuItemMnemonic(it);
 
 			WMPaintString(p, m->font, ink, x, ty, t, -1);
@@ -465,15 +505,18 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 		if (WMGetMenuItemShortcut(it)) {
 			const char *key = WMGetMenuItemShortcut(it);
 
-			WMPaintString(p, m->font, !WMGetMenuItemEnabled(it) ? disabledColor : hi ? hiTextColor : textColor,
-				      w - PAD - (m->hasSubmenus ? ARROW_W : 0) - WMWidthOfString(m->font, key, -1),
+			WMPaintString(p, m->font, ink, w - PAD - (m->hasSubmenus ? ARROW_W : 0) - WMWidthOfString(m->font, key, -1),
 				      y + (h - (int)WMFontHeight(m->font)) / 2, key, -1);
 		}
 		if (WMGetMenuItemHasSubmenu(it))
-			W_PaintTriangle(p, !WMGetMenuItemEnabled(it) ? disabledColor : hi ? hiTextColor : textColor, w - ARROW_W + SUBMENU_ARROW_LEAD,
-					y + h / 2 - SUBMENU_ARROW_H / 2, SUBMENU_ARROW_W, 3);
+			W_PaintTriangle(p, ink, w - ARROW_W + SUBMENU_ARROW_LEAD, y + h / 2 - SUBMENU_ARROW_H / 2,
+					SUBMENU_ARROW_W, 3);
+		WMReleaseColor(normal);
 		y += h;
 	}
+	if (singleBack)
+		RReleaseImage(singleBack);
+	WMReleaseColor(hiInk);
 	/* the frame: a line on both sides (the left one over the highlight, so it shows on a light
 	 * background) and below */
 	WMPaintLine(p, scr->black, 0, 0, 0, (int)view->size.height - 1);

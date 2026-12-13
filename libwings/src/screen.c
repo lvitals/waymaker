@@ -94,6 +94,24 @@ static RColor mixRGB(RColor a, RColor b, float t)
 	return c;
 }
 
+/* the lightness of a color, as the eye has it (0 to 255) */
+static int lightnessRGB(RColor c)
+{
+	return (c.red * 299 + c.green * 587 + c.blue * 114) / 1000;
+}
+
+/* c moved toward black on a light face (white on a dark one) until it stands apart from it */
+static RColor apartFrom(RColor c, RColor face)
+{
+	const RColor W = { 255, 255, 255, 255 }, B = { 0, 0, 0, 255 };
+	Bool lightFace = lightnessRGB(face) > 128;
+	int i;
+
+	for (i = 0; i < 10 && abs(lightnessRGB(c) - lightnessRGB(face)) < 70; i++)
+		c = mixRGB(c, lightFace ? B : W, 0.15f);
+	return c;
+}
+
 static void setPaletteColor(WMScreen *scr, WMColor **slot, RColor c)
 {
 	if (*slot == NULL) {
@@ -133,9 +151,10 @@ Bool W_ReadPalette(Bool highContrast, Bool flashing, W_Palette *p)
 		/* a style of that look may choose the color of the chosen rows */
 		if (paletteColor(ud, "WidgetSelectedColor", &sel)) {
 			selText = sel.red * 299 + sel.green * 587 + sel.blue * 114 < 128 * 1000 ? W : B;
-			/* its accent the same color, unless it chooses one: one tone for what is chosen */
+			/* its accent the same color, unless it chooses one: one tone for what is chosen; apart
+			 * from the face, where it is drawn on it (a light selection darker on the gray) */
 			if (!ownAccent)
-				accent = sel;
+				accent = apartFrom(sel, back);
 		}
 		paletteColor(ud, "WidgetSelectedTextColor", &selText);
 		dark = dim = (RColor){ 0x51, 0x55, 0x51, 255 };

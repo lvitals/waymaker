@@ -455,7 +455,6 @@ void WMPaintDecorationTitle(WMScreen *scr, const WMDecoration *d, uint32_t *pixe
 	texture = WMRenderDefaultsTexture(d->focused ? "FTitleBack" : owner ? "PTitleBack" : "UTitleBack", d->width, (unsigned)th);
 	if (texture) {
 		WMPaintRImage(&p, texture, 0, 0);
-		RReleaseImage(texture);
 	} else {
 		WMPaintFillRect(&p, back, 0, 0, d->width, (unsigned)th);
 	}
@@ -479,7 +478,16 @@ void WMPaintDecorationTitle(WMScreen *scr, const WMDecoration *d, uint32_t *pixe
 	if (tx < left)
 		tx = left;
 	WMPainterPushClip(&p, left, 0, (unsigned)WMAX(1, right - left), (unsigned)th);
-	WMPaintString(&p, dc->font, text, tx, (th - (int)WMFontHeight(dc->font)) / 2, title, -1);
+	{
+		/* the style's color where it reads on its texture there, else moved until it does */
+		WMColor *ink = texture ? WMCreateReadableColor(scr, text, texture, tx, 0, tw, th)
+				       : WMCreateReadableColorOn(scr, text, back);
+
+		WMPaintString(&p, dc->font, ink, tx, (th - (int)WMFontHeight(dc->font)) / 2, title, -1);
+		WMReleaseColor(ink);
+	}
+	if (texture)
+		RReleaseImage(texture);
 	WMPainterPopClip(&p);
 	if (d->selected && !scr->themed && dc->border[2] == NULL) {
 		/* selected: a white border inside the title bar, as the selected frames of Window Maker */

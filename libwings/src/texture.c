@@ -18,6 +18,7 @@
  */
 #include "WINGsP.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -343,4 +344,133 @@ WMColor *WMCreateDefaultsColor(WMScreen *scr, const char *key, WMColor *fallback
 		return WMCreateRGBColor(scr, (unsigned short)(c.red * 257), (unsigned short)(c.green * 257),
 					(unsigned short)(c.blue * 257), True);
 	return WMRetainColor(fallback);
+}
+
+/* --- text that reads on a texture ------------------------------------------- */
+
+/*
+ * A style of Window Maker sets the color of a text and the texture under it
+ * apart: on a gradient the text may fall where the texture is as dark (or as
+ * light) as it is. The text keeps its color where it reads on what is under
+ * it (a contrast of READABLE_CONTRAST); else it goes toward white or black, as
+ * little as it takes, to the color that reads on the most of it.
+ */
+#define READABLE_CONTRAST 4.5
+#define READABLE_SAMPLES 4096	/* of what is under the text, at most */
+
+/* the relative luminance of 8 bit sRGB */
+static double channelLinear(unsigned v)
+{
+	double c = v / 255.0;
+
+	return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+}
+
+static double luminanceRGB(unsigned r, unsigned g, unsigned b)
+{
+	return 0.2126 * channelLinear(r) + 0.7152 * channelLinear(g) + 0.0722 * channelLinear(b);
+}
+
+static double contrastOf(double a, double b)
+{
+	return a > b ? (a + 0.05) / (b + 0.05) : (b + 0.05) / (a + 0.05);
+}
+
+/* how much of what is under it (luminances) a text of luminance l reads on */
+static double coverage(double l, const double *under, int n)
+{
+	int i, ok = 0;
+
+	for (i = 0; i < n; i++)
+		ok += contrastOf(l, under[i]) >= READABLE_CONTRAST;
+	return (double)ok / n;
+}
+
+static WMColor *readableOn(WMScreen *scr, WMColor *ink, const double *under, int n)
+{
+	unsigned r = WMRedComponentOfColor(ink) >> 8, g = WMGreenComponentOfColor(ink) >> 8,
+		 b = WMBlueComponentOfColor(ink) >> 8, bestTo = 0;
+	double best = coverage(luminanceRGB(r, g, b), under, n), bestT = 0;
+	int to, step;
+
+	/* toward white, toward black: the least change that reads on it all, else on the most */
+	for (step = 1; step <= 10 && best < 1.0; step++) {
+		double t = step / 10.0;
+
+		for (to = 0; to <= 1; to++) {
+			unsigned end = to ? 0 : 255;
+			double c = coverage(luminanceRGB((unsigned)(r + (end - (double)r) * t + 0.5),
+							 (unsigned)(g + (end - (double)g) * t + 0.5),
+							 (unsigned)(b + (end - (double)b) * t + 0.5)), under, n);
+
+			if (c > best + 0.02) {
+				best = c;
+				bestT = t;
+				bestTo = end;
+			}
+		}
+	}
+	if (bestT == 0)
+		return WMRetainColor(ink);
+	return WMCreateRGBColor(scr, (unsigned short)((r + (bestTo - (double)r) * bestT) * 257),
+				(unsigned short)((g + (bestTo - (double)g) * bestT) * 257),
+				(unsigned short)((b + (bestTo - (double)b) * bestT) * 257), True);
+}
+
+/* every step pixels of (x, y, w, h) in a w x h grid of at most READABLE_SAMPLES */
+static int sampleStep(int w, int h)
+{
+	int step = 1;
+
+	while ((long)(w / step + 1) * (h / step + 1) > READABLE_SAMPLES)
+		step++;
+	return step;
+}
+
+WMColor *WMCreateReadableColor(WMScreen *scr, WMColor *ink, RImage *back, int x, int y, int w, int h)
+{
+	double under[READABLE_SAMPLES];
+	int bpp, i, j, x1, y1, step, n = 0;
+
+	if (ink == NULL || back == NULL)
+		return ink ? WMRetainColor(ink) : NULL;
+	bpp = back->format == RRGBAFormat ? 4 : 3;
+	x1 = x + w > back->width ? back->width : x + w;
+	y1 = y + h > back->height ? back->height : y + h;
+	x = x < 0 ? 0 : x;
+	y = y < 0 ? 0 : y;
+	step = sampleStep(x1 - x, y1 - y);
+	for (j = y; j < y1; j += step)
+		for (i = x; i < x1 && n < READABLE_SAMPLES; i += step) {
+			const unsigned char *d = back->data + ((size_t)j * (size_t)back->width + (size_t)i) * (size_t)bpp;
+
+			under[n++] = luminanceRGB(d[0], d[1], d[2]);
+		}
+	return n ? readableOn(scr, ink, under, n) : WMRetainColor(ink);
+}
+
+WMColor *WMCreateReadableColorOn(WMScreen *scr, WMColor *ink, WMColor *back)
+{
+	double l;
+
+	if (ink == NULL || back == NULL)
+		return ink ? WMRetainColor(ink) : NULL;
+	l = luminanceRGB(WMRedComponentOfColor(back) >> 8, WMGreenComponentOfColor(back) >> 8,
+			 WMBlueComponentOfColor(back) >> 8);
+	return readableOn(scr, ink, &l, 1);
+}
+
+WMColor *W_CreateReadableColorOnPixels(WMScreen *scr, WMColor *ink, const uint32_t *pixels, size_t stride, int x,
+				       int y, int w, int h)
+{
+	double under[READABLE_SAMPLES];
+	int i, j, step = sampleStep(w, h), n = 0;
+
+	for (j = y; j < y + h; j += step)
+		for (i = x; i < x + w && n < READABLE_SAMPLES; i += step) {
+			uint32_t px = pixels[(size_t)j * stride + (size_t)i];
+
+			under[n++] = luminanceRGB(px >> 16 & 0xff, px >> 8 & 0xff, px & 0xff);
+		}
+	return n ? readableOn(scr, ink, under, n) : WMRetainColor(ink);
 }
