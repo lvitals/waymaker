@@ -16083,36 +16083,54 @@ static void copyKdeScheme(const char *colors, const char *scheme)
 	const char *cfgHome = getenv("XDG_CONFIG_HOME");
 	char *cfg, *path, *tmp, line[1024];
 	FILE *in, *src, *out;
-	Bool skip = False, general = False;
+	Bool skip = False, general = False, named = False, any = False;
 
 	cfg = wexpandpath(cfgHome && *cfgHome ? cfgHome : "~/.config");
 	path = wstrprintf("%s/kdeglobals", cfg);
 	tmp = wstrprintf("%s/kdeglobals.waymaker", cfg);
 	out = fopen(tmp, "w");
 	if (out) {
-		/* what was there, without the groups of the old scheme and its name */
+		/*
+		 * What was there, without the groups of the old scheme and its name.
+		 * Its blank lines too: one is written before each group, so that
+		 * applying a theme again and again does not pile them up.
+		 */
 		in = fopen(path, "r");
 		while (in && fgets(line, sizeof(line), in)) {
+			if (line[strspn(line, " \t\r\n")] == 0)
+				continue;
 			if (line[0] == '[') {
 				skip = isSchemeGroup(line);
 				general = strncmp(line, "[General]", 9) == 0;
-				if (!skip)
-					fputs(line, out);
-				if (general)
+				if (!skip) {
+					fprintf(out, "%s%s", any ? "\n" : "", line);
+					any = True;
+				}
+				if (general) {
 					fprintf(out, "ColorScheme=%s\n", scheme);
+					named = True;
+				}
 				continue;
 			}
 			if (skip || (general && (strncmp(line, "ColorScheme=", 12) == 0 ||
 						 strncmp(line, "ColorSchemeHash=", 16) == 0)))
 				continue;
 			fputs(line, out);
+			any = True;
 		}
 		if (in)
 			fclose(in);
+		/* the name of the scheme, the reason [General] is there when the file had none */
+		if (!named) {
+			fprintf(out, "%s[General]\nColorScheme=%s\n", any ? "\n" : "", scheme);
+			any = True;
+		}
 		/* then those of the new one */
 		src = fopen(colors, "r");
 		skip = True;
 		while (src && fgets(line, sizeof(line), src)) {
+			if (line[strspn(line, " \t\r\n")] == 0)
+				continue;
 			if (line[0] == '[') {
 				skip = !isSchemeGroup(line);
 				if (!skip)

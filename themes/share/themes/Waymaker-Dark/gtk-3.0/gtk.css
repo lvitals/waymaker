@@ -29,3 +29,19 @@ headerbar, .titlebar { background-image: none; background-color: @headerbar_bg_c
 .view, textview text, iconview, treeview.view, entry, list { background-color: @theme_base_color; color: @theme_text_color; }
 menu, .menu, popover.background, popover > contents { background-color: @theme_base_color; color: @theme_text_color; }
 selection, *:selected, menuitem:hover, modelbutton:hover { background-color: @theme_selected_bg_color; color: @theme_selected_fg_color; }
+
+/* the item under the pointer in menu bars, menus and popovers: in the
+ * colors of the selection, the window in the background or not. Above the
+ * rules of the theme imported, which give menu bars a colored text and
+ * popovers a hover of their own background. */
+menu menuitem:backdrop, .menu menuitem:backdrop, .context-menu menuitem:backdrop { color: @theme_text_color; }
+menu menuitem:disabled, .menu menuitem:disabled, .context-menu menuitem:disabled,
+menu menuitem:disabled:backdrop, .menu menuitem:disabled:backdrop, .context-menu menuitem:disabled:backdrop { color: @insensitive_fg_color; }
+menubar > menuitem:hover, .menubar > menuitem:hover,
+menu menuitem:hover, .menu menuitem:hover, .context-menu menuitem:hover,
+menu menuitem:backdrop:hover, .menu menuitem:backdrop:hover, .context-menu menuitem:backdrop:hover,
+modelbutton.flat:hover, .menuitem.button.flat:hover,
+modelbutton.flat:backdrop:hover, .menuitem.button.flat:backdrop:hover {
+	background-color: @theme_selected_bg_color; background-image: none; box-shadow: none;
+	color: @theme_selected_fg_color;
+}

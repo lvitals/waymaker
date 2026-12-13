@@ -29,3 +29,16 @@ headerbar, .titlebar { background-image: none; background-color: @headerbar_bg_c
 .view, textview text, iconview, treeview.view, entry, list { background-color: @theme_base_color; color: @theme_text_color; }
 menu, .menu, popover.background, popover > contents { background-color: @theme_base_color; color: @theme_text_color; }
 selection, *:selected, menuitem:hover, modelbutton:hover { background-color: @theme_selected_bg_color; color: @theme_selected_fg_color; }
+
+/* the item under the pointer in menu bars and menus: in the colors of the
+ * selection. Above the rules of the theme imported, which give menu bars a
+ * colored text and menus a hover close to their background. */
+menubar > item:selected,
+popover.menu modelbutton:selected, popover.menu modelbutton:selected:active,
+modelbutton.flat:hover {
+	background-color: @theme_selected_bg_color; background-image: none; box-shadow: none;
+	color: @theme_selected_fg_color;
+}
+popover.menu modelbutton check, popover.menu modelbutton radio,
+popover.menu modelbutton check:hover, popover.menu modelbutton radio:hover,
+popover.menu modelbutton check:active, popover.menu modelbutton radio:active { color: inherit; }
