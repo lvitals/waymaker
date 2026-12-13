@@ -366,6 +366,7 @@ struct wlr_box *view_geometry(struct wm_view *view);
 struct wm_view *view_frame_at(struct wm_server *server, double lx, double ly);
 void view_toggle_maximized(struct wm_view *view);
 void view_arrange_maximized(struct wm_server *server);
+void view_arrange_fullscreen(struct wm_server *server);	/* the monitors changed: fullscreen windows fill theirs again */
 void view_arrange_omnipresent(struct wm_server *server);	/* only those on every workspace */
 void view_rearrange(struct wm_view *view);	/* a maximized or tiled one: its room again */
 void view_minimize(struct wm_view *view);

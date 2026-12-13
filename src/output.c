@@ -1242,6 +1242,7 @@ static void outputs_changed(struct wm_server *server)
 	clip_output_changed(server);
 	layer_output_changed(server);
 	rescue_views(server);
+	view_arrange_fullscreen(server);
 }
 
 /*

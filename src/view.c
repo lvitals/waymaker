@@ -700,6 +700,39 @@ void view_rearrange(struct wm_view *view)
 	}
 }
 
+/*
+ * The monitors changed (one came, went, another mode): a fullscreen window
+ * fills its monitor again. One made before any monitor was placed (the
+ * login screen, started while the monitors wait for their background) was
+ * told no size at all: it gets the monitor's now. Under the login screen
+ * the monitor its window asked for, elsewhere the one it is on.
+ */
+void view_arrange_fullscreen(struct wm_server *server)
+{
+	struct wm_view *view;
+
+	wl_list_for_each(view, &server->views, link) {
+		struct wlr_output *head = NULL;
+		struct wlr_box b;
+
+		if (!view->mapped || !view->fullscreen)
+			continue;
+		if (server->greeter && view->toplevel && view->toplevel->requested.fullscreen_output &&
+		    wlr_output_layout_get(server->output_layout, view->toplevel->requested.fullscreen_output))
+			head = view->toplevel->requested.fullscreen_output;
+		if (head == NULL)
+			head = fullscreen_head(view);
+		if (head == NULL)
+			continue;
+		wlr_output_layout_get_box(server->output_layout, head, &b);
+		if (wlr_box_empty(&b))
+			continue;
+		wlr_scene_node_set_position(&view->scene_tree->node, b.x, b.y);
+		view_set_size(view, b.width, b.height);
+		frame_update(view);
+	}
+}
+
 /* the room for maximized windows changed (the dock hides, or not): they fill it again, tiled ones their part */
 void view_arrange_maximized(struct wm_server *server)
 {

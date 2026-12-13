@@ -316,7 +316,19 @@ static ShmBuffer *acquireBuffer(WSurf *ws, unsigned w, unsigned h)
 		if (b->buffer == 0)
 			return createBuffer(ws->wb, b, w, h) ? b : NULL;
 	}
-	/* all busy: the compositor is slow; draw over the oldest */
+	/*
+	 * All busy: the compositor is slow (or its terminal is not shown).
+	 * Drawn over the oldest when it has this size; another size made anew,
+	 * never rows of one width written into a buffer of another (the
+	 * picture slanted, and past the end of the buffer when it is smaller).
+	 * A busy wl_shm buffer may be destroyed: the compositor keeps its own
+	 * mapping of the pool for as long as it uses it.
+	 */
+	if (ws->buffers[0].width != w || ws->buffers[0].height != h) {
+		destroyBuffer(ws->wb, &ws->buffers[0]);
+		if (!createBuffer(ws->wb, &ws->buffers[0], w, h))
+			return NULL;
+	}
 	return &ws->buffers[0];
 }
 
