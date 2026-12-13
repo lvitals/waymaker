@@ -416,10 +416,12 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			}
 		}
 		if (WMMenuItemIsSeparator(it)) {
-			/* one thin line, soft, in the menu's background between the entries
-			 * (a dark band read as a thick rule) */
-			WMPaintFillRect(p, scr->separator ? scr->separator : scr->darkGray, SEPARATOR_INSET, y + h / 2,
-					(unsigned)WMAX(w - 2 * SEPARATOR_INSET, 1), 1);
+			/* between raised entries the band itself is the groove (the dark edge of the one above,
+			 * the white edge of the one below); else one thin line, soft (a dark band read as a
+			 * thick rule) */
+			if (flat || single)
+				WMPaintFillRect(p, scr->separator ? scr->separator : scr->darkGray, SEPARATOR_INSET,
+						y + h / 2, (unsigned)WMAX(w - 2 * SEPARATOR_INSET, 1), 1);
 			if (m->editing && i == m->highlighted)	/* chosen in an editor */
 				WMPaintFillRect(p, hiColor, 0, y, (unsigned)w, (unsigned)h);
 			y += h;
@@ -477,6 +479,8 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 	WMPaintLine(p, scr->black, 0, 0, 0, (int)view->size.height - 1);
 	WMPaintLine(p, scr->black, w - 1, 0, w - 1, (int)view->size.height - 1);
 	WMPaintLine(p, scr->black, 0, (int)view->size.height - 1, w - 1, (int)view->size.height - 1);
+	if (m->title == NULL)	/* no title to close it at the top: the line there too */
+		WMPaintLine(p, scr->black, 0, 0, w - 1, 0);
 	WMReleaseColor(titleColor);
 	WMReleaseColor(textColor);
 	WMReleaseColor(disabledColor);
