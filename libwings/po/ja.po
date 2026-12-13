@@ -2172,3 +2172,9 @@ msgstr "秒付きの時刻"
 
 msgid "Time and date"
 msgstr "時刻と日付"
+
+msgid "Theme, light"
+msgstr "テーマ（ライト）"
+
+msgid "Theme, dark"
+msgstr "テーマ（ダーク）"

@@ -27,6 +27,9 @@
 /* text in the segment font, x at the left, y at the baseline; returns where it ends */
 double mon_text(Canvas *cv, const SegmentParam *p, double x, double y, double advance, uint32_t color,
 		const char *s);
+/* the same, a font's text of the look at the left (align < 0), middle (0) or right (> 0) of the cells' room */
+double mon_text_aligned(Canvas *cv, const SegmentParam *p, double x, double y, double advance, int align,
+			uint32_t color, const char *s);
 /* the color of a use: cyan, amber from 60%, red from 85% */
 uint32_t mon_level_color(double percent);
 

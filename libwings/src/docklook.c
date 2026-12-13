@@ -36,7 +36,9 @@ typedef struct {
 	uint32_t unlit, dim, faint;	/* 0: mixed from the three */
 } PaletteDef;
 
-#define THEME_PALETTE 9
+#define THEME_PALETTE 9	/* the theme's face, text and accent */
+#define THEME_LIGHT 10	/* the theme's accent on a light face: the theme's when it is light */
+#define THEME_DARK 11	/* on a dark one */
 
 static const PaletteDef palettes[] = {
 	/* the VFD the dockapps had from the start: its traces as they were */
@@ -51,6 +53,8 @@ static const PaletteDef palettes[] = {
 	{ "Paper", N_("Paper"), 0xff2a2a2au, 0xfff2efe8u, 0xffc8452cu, 0, 0, 0 },
 	/* the text, the face and the accent of the theme of the screen */
 	{ "Theme", N_("Theme"), 0xfff2f2f2u, 0xff1c1c1eu, 0xff4ea3ffu, 0, 0, 0 },
+	{ "ThemeLight", N_("Theme, light"), 0xff1d1d1fu, 0xfff2f2f4u, 0xff2a6fdbu, 0, 0, 0 },
+	{ "ThemeDark", N_("Theme, dark"), 0xffececefu, 0xff1f1f23u, 0xff4ea3ffu, 0, 0, 0 },
 };
 
 #define NPALETTES ((int)(sizeof(palettes) / sizeof(palettes[0])))
@@ -98,20 +102,46 @@ static uint32_t mix(uint32_t a, uint32_t b, double t)
 	return out;
 }
 
+/* the lightness of a color, 0 to 1 */
+static double lightness(uint32_t argb)
+{
+	return (0.2126 * (argb >> 16 & 0xff) + 0.7152 * (argb >> 8 & 0xff) + 0.0722 * (argb & 0xff)) / 255.0;
+}
+
 void WMMakeDockPalette(uint32_t lit, uint32_t back, uint32_t accent, WMDockPalette *c)
 {
+	Bool light = lightness(back) > 0.5;
+
 	c->lit = lit | 0xff000000u;
 	c->back = back | 0xff000000u;
 	c->accent = accent | 0xff000000u;
-	c->unlit = mix(c->back, c->lit, 0.10);
-	c->dim = mix(c->back, c->lit, 0.38);
-	c->faint = mix(c->back, c->lit, 0.24);
+	/* dark ink on a light face fades fast: its shades nearer the ink to be read */
+	c->unlit = mix(c->back, c->lit, light ? 0.07 : 0.10);
+	c->dim = mix(c->back, c->lit, light ? 0.60 : 0.38);
+	c->faint = mix(c->back, c->lit, light ? 0.42 : 0.24);
+}
+
+Bool WMDockPaletteIsTheme(int index)
+{
+	return index == THEME_PALETTE || index == THEME_LIGHT || index == THEME_DARK;
 }
 
 static uint32_t argbOf(WMColor *c)
 {
 	return 0xff000000u | (uint32_t)(WMRedComponentOfColor(c) >> 8) << 16 |
 	       (uint32_t)(WMGreenComponentOfColor(c) >> 8) << 8 | (uint32_t)(WMBlueComponentOfColor(c) >> 8);
+}
+
+/* the accent, darker on a light face (lighter on a dark one) until it is read on it */
+static uint32_t readableAccent(uint32_t accent, uint32_t face)
+{
+	Bool light = lightness(face) > 0.5;
+	uint32_t to = light ? 0xff000000u : 0xffffffffu;
+	int i;
+
+	for (i = 0; i < 10 && fabs(lightness(accent) - lightness(face)) < 0.35; i++)
+		accent = mix(accent, to, 0.15);
+	return accent;
 }
 
 void WMGetDockPalette(WMScreen *scr, int index, WMDockPalette *c)
@@ -121,6 +151,19 @@ void WMGetDockPalette(WMScreen *scr, int index, WMDockPalette *c)
 	if (index == THEME_PALETTE && scr) {
 		/* the widgets' face, their text and the accent: a display as the theme's windows */
 		WMMakeDockPalette(argbOf(WMTextColor(scr)), argbOf(WMGrayColor(scr)), argbOf(WMAccentColor(scr)), c);
+		return;
+	}
+	if ((index == THEME_LIGHT || index == THEME_DARK) && scr) {
+		/* the theme's face and text when the theme is as light (or dark) as asked; else the
+		 * neutral ones of the table; the theme's accent always */
+		uint32_t face = argbOf(WMGrayColor(scr)), ink = argbOf(WMTextColor(scr));
+		Bool themeLight = lightness(face) > 0.5;
+
+		if (themeLight != (index == THEME_LIGHT)) {
+			face = d->back;
+			ink = d->lit;
+		}
+		WMMakeDockPalette(ink, face, readableAccent(argbOf(WMAccentColor(scr)), face), c);
 		return;
 	}
 	WMMakeDockPalette(d->lit, d->back, d->accent, c);
@@ -179,6 +222,8 @@ void WMReadDockLook(WMScreen *scr, WMUserDefaults *db, WMDockLook *look)
 	if (name == NULL)
 		return;
 	look->palette = WMDockPaletteByName(name);
+	if (WMGetUDStringForKey(db, "Digits") == NULL && WMDockPaletteIsTheme(look->palette))
+		look->digits = WMDockDigitsText;	/* the theme's look: its font too, unless chosen otherwise */
 	if (look->palette != WMDockPaletteCustom) {
 		WMGetDockPalette(scr, look->palette, &look->colors);
 	} else {
@@ -228,6 +273,7 @@ typedef struct {
 	Bool draw;
 	WMFont *font;	/* the system font at the digits' height (Text, letters of Fine) */
 	double fontDigit;	/* the advance of a digit of it, in units */
+	Bool regular;	/* the font's regular weight for Text too: text read in a window, not a display */
 } Ctx;
 
 /* the 5 x 7 dots of a character: a row each, its 5 bits from the left (16 the leftmost) */
@@ -676,10 +722,11 @@ static double fineChar(Ctx *c, unsigned ch, double x, double base)
 
 /* --- strings ---------------------------------------------------------------- */
 
-static void ctxInit(Ctx *c, Canvas *cv, WMScreen *scr, WMDockDigits digits, double h, uint32_t on, uint32_t off,
-		    Bool draw)
+static void ctxInitWeight(Ctx *c, Canvas *cv, WMScreen *scr, WMDockDigits digits, double h, uint32_t on, uint32_t off,
+			  Bool draw, Bool regular)
 {
 	memset(c, 0, sizeof(*c));
+	c->regular = regular;
 	c->cv = cv;
 	c->scr = scr;
 	c->digits = digits < WMDockDigitsCount ? digits : WMDockDigitsSegments;
@@ -691,7 +738,7 @@ static void ctxInit(Ctx *c, Canvas *cv, WMScreen *scr, WMDockDigits digits, doub
 	if (c->digits == WMDockDigitsText && scr == NULL)
 		c->digits = WMDockDigitsFine;
 	if (scr && (c->digits == WMDockDigitsText || c->digits == WMDockDigitsFine) && h * c->k >= 3) {
-		c->font = fontFor(scr, h * c->k, c->digits == WMDockDigitsText);
+		c->font = fontFor(scr, h * c->k, c->digits == WMDockDigitsText && !c->regular);
 		if (c->font) {
 			int i;
 
@@ -703,6 +750,12 @@ static void ctxInit(Ctx *c, Canvas *cv, WMScreen *scr, WMDockDigits digits, doub
 			}
 		}
 	}
+}
+
+static void ctxInit(Ctx *c, Canvas *cv, WMScreen *scr, WMDockDigits digits, double h, uint32_t on, uint32_t off,
+		    Bool draw)
+{
+	ctxInitWeight(c, cv, scr, digits, h, on, off, draw, False);
 }
 
 /* the letters of Latin-1 without their accents, from U+00C0 */
@@ -725,7 +778,7 @@ static double ctxString(Ctx *c, double x, double base, const char *text)
 		if (cp >= 0x80) {
 			/* beyond ASCII (an accented weekday): the system font draws it, if there is one */
 			if (c->font == NULL && c->scr)
-				c->font = fontFor(c->scr, c->h * c->k, c->digits == WMDockDigitsText);
+				c->font = fontFor(c->scr, c->h * c->k, c->digits == WMDockDigitsText && !c->regular);
 			x += c->font ? fontGlyph(c, cp, x, base, 0) : c->h * 0.5;
 			continue;
 		}
@@ -792,11 +845,36 @@ void WMDockLookStringCentred(Canvas *cv, WMScreen *scr, WMDockDigits digits, dou
 }
 
 void WMDockLookCells(Canvas *cv, WMScreen *scr, WMDockDigits digits, double x, double baseline, double height,
-		     double cell, double advance, uint32_t on, uint32_t off, const char *text)
+		     double cell, double advance, int align, uint32_t on, uint32_t off, const char *text)
 {
 	size_t i = 0, len = text ? strlen(text) : 0;
 	Ctx c;
 
+	if (cv == NULL || len == 0)
+		return;
+	if ((digits == WMDockDigitsText || digits == WMDockDigitsFine) && scr) {
+		/* a font's text: as one reads it, its own widths, regular as the windows'; in the room the
+		 * cells had, smaller when wider, at their left, middle or right */
+		double room, w, h = height * 0.84;	/* a font's capitals look larger than segments as tall */
+		size_t chars = 0;
+
+		for (i = 0; i < len; i++)
+			chars += ((unsigned char)text[i] & 0xc0) != 0x80;
+		room = (double)chars * advance - (advance - cell) * 0.3;	/* most of the last gap too */
+		ctxInitWeight(&c, cv, scr, digits, h, on, off, False, True);
+		w = ctxString(&c, 0, baseline, text) - trailing(&c);
+		ctxEnd(&c);
+		if (w > room && w > 0) {
+			h = h * room / w;
+			w = room;
+		}
+		x += align < 0 ? 0 : align > 0 ? room - w : (room - w) / 2;
+		ctxInitWeight(&c, cv, scr, digits, h, on, off, True, True);
+		ctxString(&c, x, baseline, text);
+		ctxEnd(&c);
+		return;
+	}
+	i = 0;
 	ctxInit(&c, cv, scr, digits, height, on, off, False);
 	while (i < len) {
 		unsigned cp;

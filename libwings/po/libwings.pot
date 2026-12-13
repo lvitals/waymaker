@@ -2151,3 +2151,9 @@ msgstr ""
 
 msgid "Your own"
 msgstr ""
+
+msgid "Theme, light"
+msgstr ""
+
+msgid "Theme, dark"
+msgstr ""

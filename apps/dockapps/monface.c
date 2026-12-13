@@ -32,14 +32,14 @@
 
 /* --- pieces ---------------------------------------------------------------- */
 
-double mon_text(Canvas *cv, const SegmentParam *p, double x, double y, double advance, uint32_t color,
-		const char *s)
+double mon_text_aligned(Canvas *cv, const SegmentParam *p, double x, double y, double advance, int align,
+			uint32_t color, const char *s)
 {
 	double gw = p->hlength + p->width, gh = 2 * p->vlength + p->width, d = p->width * 1.2;
 
 	if (!look_segments()) {
 		/* the look's style, in the same cells */
-		look_string(cv, p, x, y, advance, color, 0, s);
+		look_string_aligned(cv, p, x, y, advance, align, color, 0, s);
 		return x + advance * (double)strlen(s);
 	}
 	for (; *s; s++, x += advance) {
@@ -79,18 +79,24 @@ double mon_text(Canvas *cv, const SegmentParam *p, double x, double y, double ad
 	return x;
 }
 
+double mon_text(Canvas *cv, const SegmentParam *p, double x, double y, double advance, uint32_t color, const char *s)
+{
+	return mon_text_aligned(cv, p, x, y, advance, -1, color, s);
+}
+
 /* text centred on x */
 static void text_center(Canvas *cv, const SegmentParam *p, double x, double y, double advance, uint32_t color,
 			const char *s)
 {
-	mon_text(cv, p, x - (advance * (double)strlen(s) - (advance - p->hlength - p->width)) / 2, y, advance, color, s);
+	mon_text_aligned(cv, p, x - (advance * (double)strlen(s) - (advance - p->hlength - p->width)) / 2, y, advance, 0,
+			 color, s);
 }
 
 /* text ending at x */
 static void text_right(Canvas *cv, const SegmentParam *p, double x, double y, double advance, uint32_t color,
 		       const char *s)
 {
-	mon_text(cv, p, x - advance * (double)strlen(s), y, advance, color, s);
+	mon_text_aligned(cv, p, x - advance * (double)strlen(s), y, advance, 1, color, s);
 }
 
 uint32_t mon_level_color(double percent)
@@ -277,8 +283,8 @@ static void tile_display(Canvas *cv, double w, const char *text, uint32_t color)
 		if (adv * (double)strlen(text) - 2 * k <= w - 6 || k <= 0.8)
 			break;
 	}
-	mon_text(cv, &p, (w - (adv * (double)strlen(text) - 2 * k)) / 2, w - (h - (2 * p.vlength + p.width)) / 2 - 1,
-		 adv, color, text);
+	mon_text_aligned(cv, &p, (w - (adv * (double)strlen(text) - 2 * k)) / 2, w - (h - (2 * p.vlength + p.width)) / 2 - 1,
+			 adv, 0, color, text);
 }
 
 /* a percentage in the display */

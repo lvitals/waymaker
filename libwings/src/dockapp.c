@@ -84,7 +84,7 @@ static void appPaletteChanged(void *observer, WMNotification *n)
 	DockApp *app = observer;
 
 	(void)n;
-	if (look.palette != WMDockPaletteByName("Theme"))
+	if (!WMDockPaletteIsTheme(look.palette))
 		return;
 	readLook(app);
 	WMPostNotificationName(W_DockLookChanged, app, NULL);

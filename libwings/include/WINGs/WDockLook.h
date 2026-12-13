@@ -67,6 +67,8 @@ int WMDockPaletteCount(void);
 const char *WMDockPaletteName(int index);	/* the key kept: "Cyan" */
 const char *WMDockPaletteTitle(int index);	/* N_(): translated where shown */
 int WMDockPaletteByName(const char *name);	/* -1 (Custom) when none */
+/* one of the theme's palettes (Theme, Theme light, Theme dark): it follows the theme, its font fits it */
+Bool WMDockPaletteIsTheme(int index);
 /* its colors; scr: the theme's palette follows the theme of the screen (NULL: its default) */
 void WMGetDockPalette(WMScreen *scr, int index, WMDockPalette *colors);
 /* a whole palette from three colors (0xRRGGBB or 0xAARRGGBB): the traces and labels mixed from them */
@@ -97,10 +99,13 @@ void WMDockLookStringCentred(Canvas *cv, WMScreen *scr, WMDockDigits digits, dou
 /*
  * text laid out as the segments' windows lay it: a character every advance,
  * each in the middle of a cell cell wide (smaller when it would not fit
- * there), so their columns and the room they take stay as they were
+ * there), so their columns and the room they take stay as they were. In a
+ * font's style (Text, Fine) the text keeps the font's own widths, in its
+ * regular weight, in the room the cells take: at its left (align < 0), its
+ * middle (0) or its right (> 0), smaller when wider than it
  */
 void WMDockLookCells(Canvas *cv, WMScreen *scr, WMDockDigits digits, double x, double baseline, double height,
-		     double cell, double advance, uint32_t on, uint32_t off, const char *text);
+		     double cell, double advance, int align, uint32_t on, uint32_t off, const char *text);
 /* the largest height text fits in width x height (as WMDockLookString draws it) */
 double WMDockLookFitHeight(WMScreen *scr, WMDockDigits digits, const char *text, double width, double height);
 

@@ -11358,6 +11358,9 @@ static void lkCardLook(int gallery, int i, WMDockLook *out, int *face, const cha
 		else
 			WMMakeDockPalette(lk.own[0], lk.own[1], lk.own[2], &out->colors);
 		*title = _(WMDockPaletteTitle(out->palette));
+		if (WMDockPaletteIsTheme(out->palette) && !WMDockPaletteIsTheme(lk.look.palette) &&
+		    out->digits == WMDockDigitsSegments && (lk.info->looks & WMDockLookDigits))
+			out->digits = WMDockDigitsText;	/* the theme's colors with its font (the digits below can change it) */
 	} else {
 		out->digits = (WMDockDigits)i;
 		*title = _(WMDockDigitsTitle(out->digits));

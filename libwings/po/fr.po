@@ -2172,3 +2172,9 @@ msgstr "Heure avec secondes"
 
 msgid "Time and date"
 msgstr "Heure et date"
+
+msgid "Theme, light"
+msgstr "Thème, clair"
+
+msgid "Theme, dark"
+msgstr "Thème, sombre"

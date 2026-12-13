@@ -22,9 +22,10 @@ libbase, libwayland, xkbcommon or cmake.
 
 Every dockapp but wayeyes has a look, chosen in WPrefs › Desktop ›
 Dockapps (Appearance...) or from its tile's menu in the Dock (Appearance...,
-which runs `WPrefs dockapps PROGRAM`): a palette among ten (the cyan VFD it
+which runs `WPrefs dockapps PROGRAM`): a palette among twelve (the cyan VFD it
 had, amber, a red LED, green phosphor, ice, violet, graphite, a green LCD,
-paper, the theme's colors) or three colors of one's own; the style of
+paper; the theme's colors, and its accent on a light or a dark face, which
+bring the system font with them unless the digits are chosen too) or three colors of one's own; the style of
 the digits and letters (segments, a dot matrix, the system font of the
 theme, fine rounded strokes), on the tile and in its windows (the month,
 the monitors, the mixer) alike; for the clock its

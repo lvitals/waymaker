@@ -71,14 +71,21 @@ static inline uint32_t look_window(void)
  */
 static inline int look_segments(void);
 
-static inline void look_string(Canvas *cv, const SegmentParam *p, double x, double y, double advance, uint32_t on,
-			       uint32_t off, const char *s)
+/* align: where a font's text keeps in the cells' room, its left (< 0), middle (0) or right (> 0) */
+static inline void look_string_aligned(Canvas *cv, const SegmentParam *p, double x, double y, double advance,
+				       int align, uint32_t on, uint32_t off, const char *s)
 {
 	if (look_segments())
 		segment_alpha_string(cv, p, x, y, advance, on, off, s);
 	else
 		WMDockLookCells(cv, LOOK_SCREEN, LOOK_DIGITS, x, y, 2 * p->vlength + p->width, p->hlength + p->width,
-				advance, on, off, s);
+				advance, align, on, off, s);
+}
+
+static inline void look_string(Canvas *cv, const SegmentParam *p, double x, double y, double advance, uint32_t on,
+			       uint32_t off, const char *s)
+{
+	look_string_aligned(cv, p, x, y, advance, -1, on, off, s);
 }
 
 static inline void look_alpha(Canvas *cv, const SegmentParam *p, double x, double y, uint32_t on, uint32_t off, char c)
@@ -88,7 +95,7 @@ static inline void look_alpha(Canvas *cv, const SegmentParam *p, double x, doubl
 	if (look_segments())
 		segment_alpha(cv, p, x, y, on, off, c);
 	else
-		look_string(cv, p, x, y, 0, on, off, s);
+		look_string_aligned(cv, p, x, y, 0, 0, on, off, s);
 }
 
 static inline void look_digit(Canvas *cv, const SegmentParam *p, double x, double y, uint32_t on, uint32_t off,
@@ -99,7 +106,7 @@ static inline void look_digit(Canvas *cv, const SegmentParam *p, double x, doubl
 	if (look_segments())
 		segment_digit(cv, p, x, y, on, off, digit);
 	else
-		look_string(cv, p, x, y, 0, on, off, s);
+		look_string_aligned(cv, p, x, y, 0, 0, on, off, s);
 }
 
 /* the default look's digits are the segments the faces were made for; any other is drawn by WDockLook.h */

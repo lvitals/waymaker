@@ -176,7 +176,7 @@ static void centred_text(Canvas *cv, const char *text, double cx, double y, doub
 	SegmentParam p = segment_param_scaled(&segment_param_8x12, k);
 	double advance = 9 * k;
 
-	look_string(cv, &p, cx - advance * (double)strlen(text) / 2 + k, y, advance, on, 0, text);
+	look_string_aligned(cv, &p, cx - advance * (double)strlen(text) / 2 + k, y, advance, 0, on, 0, text);
 }
 
 void matrix_draw_hint(Canvas *cv, const char *text, double alpha)

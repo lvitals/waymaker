@@ -114,7 +114,7 @@ void audioface_tile(Canvas *cv, const AudioState *s)
 		if ((total <= w - 6 && 2 * p.vlength + p.width <= h - 5) || k <= 0.7)
 			break;
 	}
-	mon_text(cv, &p, (w - total) / 2, top + (h + 2 * p.vlength + p.width) / 2 - 0.5, adv, color, text);
+	mon_text_aligned(cv, &p, (w - total) / 2, top + (h + 2 * p.vlength + p.width) / 2 - 0.5, adv, 0, color, text);
 }
 
 /* --- the window ---------------------------------------------------------------- */
@@ -280,13 +280,13 @@ static void controls(Canvas *cv, AudioHits *hits, AudioKind dir, int stream, int
 
 	/* the mute box: an M, red when muted */
 	canvas_fill_rect(cv, mx, y - 8 * L.k, L.muteW, 16 * L.k, mute ? RED_DIM : CLOCK_COLOR_OFF);
-	mon_text(cv, &L.body, mx + 4 * L.k, baseline(y), L.adv, mute ? RED : DIM, "M");
+	mon_text_aligned(cv, &L.body, mx + 4 * L.k, baseline(y), L.adv, 0, mute ? RED : DIM, "M");
 	add(hits, AUDIO_HIT_MUTE, dir, stream, item, mx, y - half, L.muteW, L.row);
 	volume_bar(cv, bx, y - 5 * L.k, L.barW, 10 * L.k, volume, mute);
 	add(hits, AUDIO_HIT_VOLUME, dir, stream, item, bx, y - half, L.barW, L.row);
 	snprintf(pct, sizeof(pct), "%d%%", volume);
-	mon_text(cv, &L.body, right - L.adv * (double)strlen(pct), baseline(y), L.adv,
-		 mute ? RED : volume > 100 ? AMBER : CLOCK_COLOR_LED, pct);
+	mon_text_aligned(cv, &L.body, right - L.adv * (double)strlen(pct), baseline(y), L.adv, 1,
+			 mute ? RED : volume > 100 ? AMBER : CLOCK_COLOR_LED, pct);
 }
 
 static double heading(Canvas *cv, double y, int n, const char *text)
