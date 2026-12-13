@@ -117,7 +117,7 @@ void WMMakeDockPalette(uint32_t lit, uint32_t back, uint32_t accent, WMDockPalet
 	c->accent = accent | 0xff000000u;
 	/* dark ink on a light face fades fast: its shades nearer the ink to be read */
 	c->unlit = mix(c->back, c->lit, light ? 0.07 : 0.10);
-	c->dim = mix(c->back, c->lit, light ? 0.60 : 0.38);
+	c->dim = mix(c->back, c->lit, light ? 0.72 : 0.38);
 	c->faint = mix(c->back, c->lit, light ? 0.42 : 0.24);
 }
 
@@ -149,8 +149,10 @@ void WMGetDockPalette(WMScreen *scr, int index, WMDockPalette *c)
 	const PaletteDef *d = &palettes[index >= 0 && index < NPALETTES ? index : 0];
 
 	if (index == THEME_PALETTE && scr) {
-		/* the widgets' face, their text and the accent: a display as the theme's windows */
-		WMMakeDockPalette(argbOf(WMTextColor(scr)), argbOf(WMGrayColor(scr)), argbOf(WMAccentColor(scr)), c);
+		/* the widgets' face, their text and the accent, darker (or lighter) until it is read on the face */
+		uint32_t face = argbOf(WMGrayColor(scr));
+
+		WMMakeDockPalette(argbOf(WMTextColor(scr)), face, readableAccent(argbOf(WMAccentColor(scr)), face), c);
 		return;
 	}
 	if ((index == THEME_LIGHT || index == THEME_DARK) && scr) {
