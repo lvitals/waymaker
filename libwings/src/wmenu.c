@@ -94,6 +94,7 @@ struct W_Menu {
 	struct W_Menu *owner;	/* the menu it was added to (and that destroys it) */
 	W_View *ownerTop;	/* the window it belongs to */
 	Bool torn;	/* torn off: kept on the screen, with a close button */
+	Bool closePushed;	/* that button drawn pushed in: pressed, the pointer over it */
 	char *path;	/* torn off: the titles of the menus down to the one it copies, \n separated */
 	Bool pressTitle, moving;	/* the title is being dragged */
 	int grabX, grabY;	/* where in the menu the title was taken */
@@ -392,7 +393,7 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			/* the close button of a torn off menu */
 			int s = m->titleH - 2 * CLOSE_INSET, bx = w - s - CLOSE_EDGE, by = CLOSE_INSET;
 			/* drawn as the close button of the title bars */
-			W_PaintCloseButton(scr, p, bx, by, s, False);
+			W_PaintCloseButton(scr, p, bx, by, s, m->closePushed);
 		}
 	}
 	y = m->titleH;
@@ -932,6 +933,28 @@ static void closeButton(WMMenu *m, int *x, int *y, int *size)
 	*y = 3;
 }
 
+static WMMenu *closeHeld;	/* the torn off menu whose close button is held down */
+
+/* the pointer at rx, ry of the screen over the close button of closeHeld */
+static Bool overCloseButton(WMMenu *m, int rx, int ry)
+{
+	int x, y, bx, by, bs;
+
+	if (menuAtRoot(m, rx, ry, &x, &y) != closeHeld)
+		return False;
+	closeButton(closeHeld, &bx, &by, &bs);
+	return x >= bx && x < bx + bs && y >= by && y < by + bs;
+}
+
+/* drawn pushed in or out, as the pointer goes over the held button or off it */
+static void pushCloseButton(Bool pushed)
+{
+	if (closeHeld->closePushed == pushed)
+		return;
+	closeHeld->closePushed = pushed;
+	W_InvalidateView(closeHeld->view);
+}
+
 /* the entries of m into c (a torn off copy), the submenus shared */
 static void copyItems(WMMenu *c, WMMenu *m)
 {
@@ -1361,6 +1384,10 @@ static void handleMenuEvents(WMEvent *ev, void *data)
 	}
 	switch (ev->type) {
 	case MotionNotify:
+		if (closeHeld) {
+			pushCloseButton(overCloseButton(m, ev->x_root, ev->y_root));
+			break;
+		}
 		if (m->tearing) {	/* the copy follows the pointer */
 			if (m->tearing->moving)
 				moveMenuView(m->tearing->view, ev->x_root - m->tearing->grabX,
@@ -1423,7 +1450,9 @@ static void handleMenuEvents(WMEvent *ev, void *data)
 
 			closeButton(t, &bx, &by, &bs);
 			if (t->torn && x >= bx && x < bx + bs) {
-				WMAddIdleHandler(destroyLater, t);	/* not inside its own handler */
+				/* as the buttons of title bars: pushed in while held, closes at the release over it */
+				closeHeld = t;
+				pushCloseButton(True);
 				break;
 			}
 			if (t->torn && t->titleClickTime && ev->time - t->titleClickTime < DOUBLE_CLICK) {
@@ -1466,6 +1495,16 @@ static void handleMenuEvents(WMEvent *ev, void *data)
 			target->armed = True;
 		break;
 	case ButtonRelease:
+		if (closeHeld) {
+			WMMenu *t = closeHeld;
+			Bool over = overCloseButton(m, ev->x_root, ev->y_root);
+
+			pushCloseButton(False);
+			closeHeld = NULL;
+			if (over)
+				WMAddIdleHandler(destroyLater, t);	/* not inside its own handler */
+			break;
+		}
 		{
 			/*
 			 * A click on the title of a menu not torn off (no drag): it is torn
@@ -1714,6 +1753,8 @@ void WMDestroyMenu(WMMenu *m)
 	}
 	if (m->parent && m->parent->openSub == m)
 		m->parent->openSub = NULL;
+	if (closeHeld == m)
+		closeHeld = NULL;
 	/* the menu it was torn from may still point at it as the copy being dragged */
 	if (m->source && m->source->tearing == m)
 		m->source->tearing = NULL;
