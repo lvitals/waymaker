@@ -62,6 +62,8 @@ void calface_month_draw(Canvas *cv, CalDate shown, CalDate today, int first_week
 			const CalNames *names);
 /* where a click at x, y fell in a window of width x height */
 CalHit calface_month_hit(int width, int height, int x, int y);
+/* the button held (CAL_HIT_NONE: none): drawn pushed in until it is let go */
+void calface_month_press(CalHit hit);
 /* the same with the zoom of the content (canvas_zoom) */
 CalHit calface_month_hit_zoomed(int width, int height, double zoom, int x, int y);
 /* the largest zoom of the content that still grows the month in width x height (1 or more):

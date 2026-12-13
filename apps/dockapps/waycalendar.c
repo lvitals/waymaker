@@ -64,19 +64,52 @@ static void go(DockWindow *w, CalHit hit)
 	dockwindow_redraw(w);
 }
 
+/* the button of the navigation held down, CAL_HIT_NONE: none */
+static CalHit held;
+
 static int month_button(DockWindow *w, unsigned button, int x, int y, void *data)
 {
 	(void)data;
 	unsigned width, height;
 
 	dockwindow_size(w, &width, &height);
-	if (button == 1)
-		go(w, calface_month_hit_zoomed((int)width, (int)height, dockwindow_zoom(w), x, y));
+	if (button == 1) {
+		/* pushed in while held: what it does when let go on it (month_drag) */
+		held = calface_month_hit_zoomed((int)width, (int)height, dockwindow_zoom(w), x, y);
+		calface_month_press(held);
+		if (held != CAL_HIT_NONE)
+			dockwindow_redraw(w);
+	}
 	else if (button == 4)	/* the wheel: up, an earlier month */
 		go(w, CAL_HIT_PREV_MONTH);
 	else if (button == 5)
 		go(w, CAL_HIT_NEXT_MONTH);
 	return 1;
+}
+
+/* held: pushed in while the pointer is on it, out when it leaves; let go on it, it acts */
+static void month_drag(DockWindow *w, int x, int y, int released, void *data)
+{
+	unsigned width, height;
+	CalHit over;
+
+	(void)data;
+	if (held == CAL_HIT_NONE)
+		return;
+	dockwindow_size(w, &width, &height);
+	over = calface_month_hit_zoomed((int)width, (int)height, dockwindow_zoom(w), x, y);
+	if (released) {
+		CalHit hit = held;
+
+		held = CAL_HIT_NONE;
+		calface_month_press(CAL_HIT_NONE);
+		if (over == hit)
+			go(w, hit);
+		dockwindow_redraw(w);
+		return;
+	}
+	calface_month_press(over == held ? held : CAL_HIT_NONE);
+	dockwindow_redraw(w);
 }
 
 static int month_key(DockWindow *w, unsigned keysym, void *data)
@@ -101,7 +134,7 @@ static double month_max_zoom(DockWindow *w, unsigned width, unsigned height, voi
 
 static const DockWindowSpec month_spec = {
 	"WayCalendar", N_("Calendar"), CALFACE_MONTH_WIDTH, CALFACE_MONTH_HEIGHT, 1, 0,
-	draw_month, month_button, month_key, NULL, NULL, NULL, month_max_zoom, NULL,
+	draw_month, month_button, month_key, NULL, month_drag, NULL, month_max_zoom, NULL,
 };
 
 static void tile_button(DockApp *app, unsigned button, double x, double y, void *data)

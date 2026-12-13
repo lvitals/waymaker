@@ -95,7 +95,7 @@ static inline void look_alpha(Canvas *cv, const SegmentParam *p, double x, doubl
 	if (look_segments())
 		segment_alpha(cv, p, x, y, on, off, c);
 	else
-		look_string_aligned(cv, p, x, y, 0, 0, on, off, s);
+		look_string_aligned(cv, p, x, y, p->hlength + p->width, 0, on, off, s);
 }
 
 static inline void look_digit(Canvas *cv, const SegmentParam *p, double x, double y, uint32_t on, uint32_t off,
@@ -106,7 +106,7 @@ static inline void look_digit(Canvas *cv, const SegmentParam *p, double x, doubl
 	if (look_segments())
 		segment_digit(cv, p, x, y, on, off, digit);
 	else
-		look_string_aligned(cv, p, x, y, 0, 0, on, off, s);
+		look_string_aligned(cv, p, x, y, p->hlength + p->width, 0, on, off, s);
 }
 
 /* the default look's digits are the segments the faces were made for; any other is drawn by WDockLook.h */

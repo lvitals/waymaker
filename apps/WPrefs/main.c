@@ -11293,7 +11293,7 @@ static void dockAppsStop(void)
 #define LOOK_CARD 72
 #define LOOK_GAP 16
 #define LOOK_TITLE_H 36	/* two lines of a name */
-#define LOOK_PER_ROW 6
+#define LOOK_PER_ROW 6	/* the most cards a row, the window as wide as it needs */
 #define LOOK_PREVIEW 128
 #define LOOK_GALLERIES 3	/* the faces, the palettes, the digits */
 #define LOOK_MAX_CARDS 16
@@ -11320,6 +11320,11 @@ static struct {
 	WMHandlerID input;
 	Bool again;	/* chosen again while it drew: drawn again after */
 	double scale;	/* device pixels per unit of the painters: the pictures drawn as large */
+	WMScrollView *scroll;	/* the choices scroll in it */
+	WMFrame *page;
+	WMBox *column;
+	int perRow;	/* cards a row: as many as the width takes */
+	Bool laying;
 } lk = { .fd = -1, .scale = 1 };
 
 static uint32_t lkArgb(WMColor *c)
@@ -11583,20 +11588,20 @@ static void lkPaintPicture(WMPainter *p, const LookPicture *pic, const WMDockLoo
 
 static unsigned lkGalleryWidth(void)
 {
-	return LOOK_PER_ROW * LOOK_CARD + (LOOK_PER_ROW - 1) * LOOK_GAP + 8;
+	return lk.perRow * LOOK_CARD + (lk.perRow - 1) * LOOK_GAP + 8;
 }
 
 static unsigned lkGalleryHeight(int gallery)
 {
-	int rows = (lkCards(gallery) + LOOK_PER_ROW - 1) / LOOK_PER_ROW;
+	int rows = (lkCards(gallery) + lk.perRow - 1) / lk.perRow;
 
 	return (unsigned)(rows * (LOOK_CARD + LOOK_TITLE_H + 10) + 4);
 }
 
 static void lkCardRect(int i, int *x, int *y)
 {
-	*x = 4 + (i % LOOK_PER_ROW) * (LOOK_CARD + LOOK_GAP);
-	*y = 4 + (i / LOOK_PER_ROW) * (LOOK_CARD + LOOK_TITLE_H + 10);
+	*x = 4 + (i % lk.perRow) * (LOOK_CARD + LOOK_GAP);
+	*y = 4 + (i / lk.perRow) * (LOOK_CARD + LOOK_TITLE_H + 10);
 }
 
 static void lkPaintGallery(WMView *view, WMPainter *p, void *data)
@@ -11805,12 +11810,49 @@ static void lkGallery(WMBox *box, int gallery, const char *heading)
 	lk.gallery[gallery] = area;
 }
 
+/* the choices laid out at the width shown: as many cards a row as it takes, the rest scrolls */
+static void lkLayoutPage(void)
+{
+	WMRect visible;
+	WMSize need;
+	int m = WMDefaultMargin, colW, colH, per, g;
+
+	if (lk.scroll == NULL || lk.laying)
+		return;
+	lk.laying = True;
+	visible = WMGetScrollViewVisibleRect(lk.scroll);
+	per = ((int)visible.size.width - 2 * m - 8 + LOOK_GAP) / (LOOK_CARD + LOOK_GAP);
+	per = WMAX(2, WMIN(per, LOOK_PER_ROW));
+	if (per != lk.perRow) {
+		lk.perRow = per;
+		for (g = 0; g < LOOK_GALLERIES; g++)
+			if (lk.gallery[g])
+				WMSetWidgetPreferredSize(lk.gallery[g], lkGalleryWidth(), lkGalleryHeight(g));
+	}
+	need = WMGetWidgetPreferredSize(lk.column);
+	colW = WMAX((int)visible.size.width - 2 * m, (int)need.width);
+	colH = WMAX((int)WMGetWidgetHeightForWidth(lk.column, (unsigned)colW), (int)need.height);
+	WMResizeWidget(lk.page, (unsigned)(colW + 2 * m), (unsigned)(colH + 2 * m));
+	WMMoveWidget(lk.column, m, m);
+	WMResizeWidget(lk.column, (unsigned)colW, (unsigned)colH);
+	WMRelayoutBox(lk.column);
+	lkRedisplay();
+	lk.laying = False;
+}
+
+static void lkScrollResized(void *observer, WMNotification *n)
+{
+	(void)observer;
+	(void)n;
+	lkLayoutPage();
+}
+
 /* the window of the dockapp's look, made for it (another dockapp: made again) */
 static void lookOpen(const WMDockAppInfo *info)
 {
 	static const char *const wellNames[3] = { N_("Lit"), N_("Background"), N_("Second") };
 	static Bool ending;
-	WMBox *box, *row, *col;
+	WMBox *box, *row, *col, *outer;
 	WMLabel *l;
 	WMButton *b;
 	char *path, text[200];
@@ -11828,8 +11870,10 @@ static void lookOpen(const WMDockAppInfo *info)
 		return;
 	}
 	if (lk.win) {
+		WMRemoveNotificationObserver(&lk);
 		WMDestroyWidget(lk.win);
 		lk.win = NULL;
+		lk.scroll = NULL;
 	}
 	if (lk.pid > 0) {
 		/* drawing another dockapp's: its pictures are not wanted */
@@ -11856,12 +11900,26 @@ static void lookOpen(const WMDockAppInfo *info)
 	lk.own[1] = lk.look.colors.back;
 	lk.own[2] = lk.look.colors.accent;
 
-	lk.win = WMCreateWindowWithStyle(wp.scr, "dockapplook", WMTitledWindowMask | WMClosableWindowMask);
+	lk.win = WMCreateWindowWithStyle(wp.scr, "dockapplook",
+					 WMTitledWindowMask | WMClosableWindowMask | WMResizableWindowMask);
 	snprintf(text, sizeof(text), _("Appearance of %s"), info->external ? info->title : _(info->title));
 	WMSetWindowTitle(lk.win, text);
-	WMSetWindowFixedSize(lk.win, True);
 	WMSetWindowCloseAction(lk.win, lkClose, NULL);
-	box = WMCreateWindowBox(lk.win);
+
+	/* the choices scroll from edge to edge; Default and Close stay under them */
+	outer = WMCreateColumnBox(lk.win);
+	WMSetBoxSpacing(outer, 0);
+	WMSetWindowLayout(lk.win, outer);
+	lk.scroll = WMCreateScrollView(outer);
+	WMSetScrollViewRelief(lk.scroll, WRFlat);
+	WMSetScrollViewHasVerticalScroller(lk.scroll, True);
+	WMSetScrollViewHasHorizontalScroller(lk.scroll, True);
+	WMSetWidgetPreferredSize(lk.scroll, 240, 160);	/* the smallest: the rest scrolls */
+	WMAddBoxWidget(outer, lk.scroll, True, True);
+	lk.page = WMCreateFrame(lk.win);
+	WMSetFrameRelief(lk.page, WRFlat);
+	lk.column = box = WMCreateColumnBox(lk.page);
+	WMMapWidget(box);
 
 	/* above: the dockapp as the Dock shows it with what is chosen, large, beside its name */
 	row = WMCreateRowBox(box);
@@ -11887,22 +11945,21 @@ static void lookOpen(const WMDockAppInfo *info)
 	WMSetLabelTextColor(l, WMSecondaryTextColor(wp.scr));
 	WMSetLabelText(l, _("What you choose shows at once in the Dock. A display, its colors and its digits: "
 			    "pick them as the faces of a watch."));
-	WMSetWidgetPreferredSize(l, lkGalleryWidth() - LOOK_PREVIEW - 16, 0);
+	WMSetWidgetPreferredSize(l, LOOK_CARD * 2, 0);	/* wrapped at the room left beside the preview */
 	WMAddBoxWidget(col, l, False, True);
 	WMMapSubwidgets(col);
 	WMAddBoxWidget(row, col, True, True);
 	WMMapSubwidgets(row);
 	WMAddBoxWidget(box, row, False, True);
 
+	lk.perRow = LOOK_PER_ROW;
 	lkGallery(box, 0, _("Face"));
 	lkGallery(box, 1, _("Colors"));
 	if (lkCards(1)) {
-		/* one's own: three colors, the traces mixed from them */
+		/* one's own: three colors, the traces mixed from them; each name beside its well */
+		lkHeading(box, _("Your own:"));
 		row = WMCreateRowBox(box);
 		WMSetBoxSpacing(row, 8);
-		l = WMCreateLabel(row);
-		WMSetLabelText(l, _("Your own:"));
-		WMAddBoxWidget(row, l, False, False);
 		for (i = 0; i < 3; i++) {
 			if (i > 0)
 				WMAddBoxSpace(row, 8, False);
@@ -11920,8 +11977,10 @@ static void lookOpen(const WMDockAppInfo *info)
 		WMAddBoxWidget(box, row, False, True);
 	}
 	lkGallery(box, 2, _("Digits"));
+	WMMapSubwidgets(box);
 
-	row = WMCreateRowBox(box);
+	row = WMCreateRowBox(outer);
+	WMSetBoxBorderWidth(row, WMDefaultMargin);
 	b = WMCreateButton(row, WBTMomentaryPush);
 	WMSetButtonText(b, _("Default"));
 	WMSetButtonAction(b, lkDefault, NULL);
@@ -11932,11 +11991,27 @@ static void lookOpen(const WMDockAppInfo *info)
 	WMSetButtonAction(b, lkClose, NULL);
 	WMAddBoxWidget(row, b, False, False);
 	WMMapSubwidgets(row);
-	WMAddBoxWidget(box, row, False, True);
-	WMMapSubwidgets(box);
-	WMSetWindowLayout(lk.win, box);
+	WMAddBoxWidget(outer, row, False, True);
+
+	WMSetScrollViewContentView(lk.scroll, WMWidgetView(lk.page));
+	WMSetViewNotifySizeChanges(WMWidgetView(lk.scroll), True);
+	WMAddNotificationObserver(lkScrollResized, &lk, WMViewSizeDidChangeNotification, WMWidgetView(lk.scroll));
+
+	/* at first as large as the choices need, within most of the screen: the rest scrolls */
+	{
+		WMSize need = WMGetWidgetPreferredSize(box), bottom = WMGetWidgetPreferredSize(row);
+		int sw = (int)WMScreenWidth(wp.scr), sh = (int)WMScreenHeight(wp.scr);
+		int w = (int)need.width + 2 * WMDefaultMargin + 16, h = (int)need.height + 2 * WMDefaultMargin + (int)bottom.height;
+
+		if (sw > 0 && w > sw * 9 / 10)
+			w = sw * 9 / 10;
+		if (sh > 0 && h > sh * 8 / 10)
+			h = sh * 8 / 10;
+		WMResizeWidget(lk.win, (unsigned)WMAX(w, 280), (unsigned)WMAX(h, 240));
+	}
 	WMRealizeWidget(lk.win);
 	WMMapSubwidgets(lk.win);
+	lkLayoutPage();
 	WMMapWidget(lk.win);
 	lkRender();
 }

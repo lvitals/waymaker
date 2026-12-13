@@ -340,13 +340,40 @@ static double text_width(size_t n, double advance)
 	return n * advance;
 }
 
-static void nav_button(Canvas *cv, const MonthLayout *l, double x, const char *arrows)
-{
-	double cw = 13.5 * l->k, len = (double)strlen(arrows);
+/* the button held down (calface_month_press): drawn pushed in */
+static CalHit pressed;
 
-	canvas_bezel(cv, x, l->margin, l->nav_w, l->header_h, 1, 1);
-	look_string_aligned(cv, &l->big, x + (l->nav_w - text_width((size_t)len, cw)) / 2 + l->k,
-			     l->margin + l->header_h / 2 + 11 * l->k, cw, 0, CLOCK_COLOR_LED, 0, arrows);
+void calface_month_press(CalHit hit)
+{
+	pressed = hit;
+}
+
+/*
+ * A button of the navigation: one chevron (a month) or two (a year), pointing
+ * left (dir -1) or right, drawn as strokes in the middle of the button,
+ * whatever the style of the digits; held, pushed in and its chevrons a pixel
+ * lower and to the right, as the buttons of the windows.
+ */
+static void nav_button(Canvas *cv, const MonthLayout *l, double x, int dir, int count, CalHit hit)
+{
+	int down = pressed == hit;
+	double cx = x + l->nav_w / 2 + (down ? l->k : 0), cy = l->margin + l->header_h / 2 + (down ? l->k : 0);
+	double s = l->header_h * 0.17, sw = l->header_h * 0.075, gap = s * 1.1;
+	int i;
+
+	if (sw < 1.2 * l->k)
+		sw = 1.2 * l->k;
+	if (down)
+		canvas_fill_rect(cv, x + 1, l->margin + 1, l->nav_w - 2, l->header_h - 2,
+				 look_mix(CLOCK_COLOR_BACKGROUND, CLOCK_COLOR_LED, 0.22));
+	canvas_bezel(cv, x, l->margin, l->nav_w, l->header_h, 1, !down);
+	for (i = 0; i < count; i++) {
+		/* the tips: one in the middle, or two either side of it */
+		double tip = cx + (count == 2 ? (i ? gap / 2 : -gap / 2) : 0) + dir * s / 2;
+
+		canvas_line(cv, tip - dir * s, cy - s, tip, cy, sw, CLOCK_COLOR_LED);
+		canvas_line(cv, tip, cy, tip - dir * s, cy + s, sw, CLOCK_COLOR_LED);
+	}
 }
 
 void calface_month_draw(Canvas *cv, CalDate shown, CalDate today, int first_weekday,
@@ -377,12 +404,14 @@ void calface_month_draw(Canvas *cv, CalDate shown, CalDate today, int first_week
 	canvas_bezel(cv, 0, 0, w, h, 1, 1);
 
 	/* the navigation: << < MONTH YEAR > >> */
-	nav_button(cv, &l, l.margin, "<<");
-	nav_button(cv, &l, l.margin + l.nav_w + 2 * k, "<");
-	nav_button(cv, &l, w - l.margin - 2 * l.nav_w - 2 * k, ">");
-	nav_button(cv, &l, w - l.margin - l.nav_w, ">>");
+	nav_button(cv, &l, l.margin, -1, 2, CAL_HIT_PREV_YEAR);
+	nav_button(cv, &l, l.margin + l.nav_w + 2 * k, -1, 1, CAL_HIT_PREV_MONTH);
+	nav_button(cv, &l, w - l.margin - 2 * l.nav_w - 2 * k, 1, 1, CAL_HIT_NEXT_MONTH);
+	nav_button(cv, &l, w - l.margin - l.nav_w, 1, 2, CAL_HIT_NEXT_YEAR);
+	/* the month: back to today when clicked, darker while held */
 	canvas_fill_rect(cv, l.title_x0 + 1, l.margin + 1, l.title_x1 - l.title_x0 - 2, l.header_h - 2,
-			 CLOCK_COLOR_BACKGROUND);
+			 pressed == CAL_HIT_TODAY ? look_mix(CLOCK_COLOR_BACKGROUND, look_light() ? 0xff000000u : 0xffffffffu, 0.1)
+						  : CLOCK_COLOR_BACKGROUND);
 	canvas_bezel(cv, l.title_x0, l.margin, l.title_x1 - l.title_x0, l.header_h, 1, 0);
 	snprintf(title, sizeof(title), "%s %04d", names->month[(shown.month - 1) % 12], shown.year % 10000);
 	look_string_aligned(cv, &l.big, (l.title_x0 + l.title_x1 - text_width(strlen(title), 13.5 * k)) / 2 + k,

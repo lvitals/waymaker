@@ -467,6 +467,8 @@ static double digitRatio[2];	/* a digit's height of the font's size, regular and
 static WMScreen *ratioScreen;
 static Bool observing;
 
+static void forgetMasks(void);
+
 static void forgetFonts(void *observer, WMNotification *n)
 {
 	int i;
@@ -479,6 +481,7 @@ static void forgetFonts(void *observer, WMNotification *n)
 		fontCache[i].font = NULL;
 	}
 	digitRatio[0] = digitRatio[1] = 0;
+	forgetMasks();	/* drawn with the fonts gone */
 }
 
 static WMFont *fontFor(WMScreen *scr, double pixels, Bool bold)
@@ -752,6 +755,168 @@ static void ctxInitWeight(Ctx *c, Canvas *cv, WMScreen *scr, WMDockDigits digits
 	}
 }
 
+/* --- the characters drawn once ----------------------------------------------------------
+ *
+ * A dot matrix or fine strokes fill tens of shapes a character: a window of
+ * the month or the Matrix' rain on a screen, hundreds of them a frame, would
+ * fill them every frame. Each is filled once for its style, size and weight,
+ * on a canvas of its own, its coverage kept; then only the coverage is laid,
+ * in the color asked, the pen on a whole pixel.
+ */
+#define MASKS 2048
+#define MASK_PROBES 8
+
+typedef struct {
+	unsigned cp;
+	unsigned char digits, regular, used;
+	int size;	/* the height in 1/8 device pixels */
+	WMFont *font;	/* the font it was drawn with (not retained: a key only) */
+	int left, top, width, height;	/* the coverage's box, from the pen */
+	unsigned char *alpha;
+} Mask;
+
+static Mask masks[MASKS];
+
+static void forgetMasks(void)
+{
+	int i;
+
+	for (i = 0; i < MASKS; i++) {
+		free(masks[i].alpha);
+		masks[i].alpha = NULL;
+		masks[i].used = 0;
+	}
+}
+
+static double charAt(Ctx *c, unsigned cp, double x, double base);
+
+/* the coverage of a character, filled now if not yet */
+static const Mask *maskOf(Ctx *c, unsigned cp)
+{
+	int size = (int)floor(c->h * c->k * 8 + 0.5), i, slot = -1;
+	unsigned hash = (cp * 2654435761u) ^ ((unsigned)size * 40503u) ^ ((unsigned)c->digits << 3) ^ (unsigned)c->regular;
+	int padX, padTop, padBottom, w, h, x0, y0, x1, y1, row, col;
+	Canvas *cv;
+	Ctx m;
+	double adv;
+	Mask *k;
+
+	for (i = 0; i < MASK_PROBES; i++) {
+		k = &masks[(hash + (unsigned)i) % MASKS];
+		if (!k->used) {
+			if (slot < 0)
+				slot = (int)((hash + (unsigned)i) % MASKS);
+			continue;
+		}
+		if (k->cp == cp && k->size == size && k->digits == c->digits && k->regular == c->regular &&
+		    k->font == c->font)
+			return k;
+	}
+	if (slot < 0)
+		slot = (int)(hash % MASKS);	/* all taken: the first goes */
+	k = &masks[slot];
+	free(k->alpha);
+	memset(k, 0, sizeof(*k));
+
+	/* the character on a canvas of its own, white, its pen at (padX, padTop) */
+	m = *c;
+	m.draw = False;
+	adv = charAt(&m, cp, 0, 0);
+	padX = (int)ceil(c->h * c->k * 0.6) + 2;
+	padTop = (int)ceil(c->h * c->k * 1.4) + 2;
+	padBottom = (int)ceil(c->h * c->k * 0.6) + 2;
+	w = (int)ceil(adv * c->k) + 2 * padX;
+	h = padTop + padBottom;
+	if (w <= 0 || h <= 0 || w > 4096 || h > 4096 || (cv = canvas_create((unsigned)w, (unsigned)h)) == NULL)
+		return NULL;
+	canvas_set_scale(cv, c->k, padX, padTop);
+	m.cv = cv;
+	m.on = 0xffffffffu;
+	m.off = 0;
+	m.draw = True;
+	charAt(&m, cp, 0, 0);
+
+	/* only what it covers kept */
+	x0 = w, y0 = h, x1 = -1, y1 = -1;
+	for (row = 0; row < h; row++)
+		for (col = 0; col < w; col++)
+			if (cv->pixels[(size_t)row * (unsigned)w + (unsigned)col] >> 24) {
+				x0 = col < x0 ? col : x0;
+				x1 = col > x1 ? col : x1;
+				y0 = row < y0 ? row : y0;
+				y1 = row > y1 ? row : y1;
+			}
+	k->cp = cp;
+	k->size = size;
+	k->digits = (unsigned char)c->digits;
+	k->regular = (unsigned char)c->regular;
+	k->font = c->font;
+	k->used = 1;
+	if (x1 >= x0) {
+		k->left = x0 - padX;
+		k->top = y0 - padTop;
+		k->width = x1 - x0 + 1;
+		k->height = y1 - y0 + 1;
+		k->alpha = malloc((size_t)k->width * (size_t)k->height);
+		if (k->alpha == NULL) {
+			k->width = k->height = 0;
+		} else {
+			for (row = 0; row < k->height; row++)
+				for (col = 0; col < k->width; col++)
+					k->alpha[row * k->width + col] =
+						(unsigned char)(cv->pixels[(size_t)(y0 + row) * (unsigned)w + (unsigned)(x0 + col)] >> 24);
+		}
+	}
+	canvas_destroy(cv);
+	return k;
+}
+
+/* a character at its pen: from the masks when its style fills shapes, as it is drawn otherwise */
+static double drawChar(Ctx *c, unsigned cp, double x, double base)
+{
+	Ctx m;
+	const Mask *k;
+	double adv, ox, oy;
+	int px, py, row, col;
+
+	if (!c->draw || c->digits == WMDockDigitsSegments || c->digits == WMDockDigitsText ||
+	    (c->digits == WMDockDigitsDots && (c->off >> 24) != 0) || cp == ' ')
+		return charAt(c, cp, x, base);
+	m = *c;
+	m.draw = False;
+	adv = charAt(&m, cp, x, base);
+	k = maskOf(c, cp);
+	if (k == NULL)
+		return charAt(c, cp, x, base);
+	ox = c->cv->scale > 0 ? c->cv->offsetX : 0;
+	oy = c->cv->scale > 0 ? c->cv->offsetY : 0;
+	px = (int)floor(x * c->k + ox + 0.5) + k->left;
+	py = (int)floor(base * c->k + oy + 0.5) + k->top;
+	for (row = 0; row < k->height; row++)
+		for (col = 0; col < k->width; col++) {
+			unsigned a = k->alpha[row * k->width + col];
+
+			if (a)
+				canvas_blend(c->cv, px + col, py + row, c->on, a / 255.0);
+		}
+	return adv;
+}
+
+/* one character of the style, as drawn by hand */
+static double charAt(Ctx *c, unsigned cp, double x, double base)
+{
+	switch (c->digits) {
+	case WMDockDigitsDots:
+		return dotsChar(c, cp, x, base);
+	case WMDockDigitsText:
+		return textChar(c, cp, x, base);
+	case WMDockDigitsFine:
+		return fineChar(c, cp, x, base);
+	default:
+		return segmentsChar(c, cp, x, base);
+	}
+}
+
 static void ctxInit(Ctx *c, Canvas *cv, WMScreen *scr, WMDockDigits digits, double h, uint32_t on, uint32_t off,
 		    Bool draw)
 {
@@ -782,20 +947,7 @@ static double ctxString(Ctx *c, double x, double base, const char *text)
 			x += c->font ? fontGlyph(c, cp, x, base, 0) : c->h * 0.5;
 			continue;
 		}
-		switch (c->digits) {
-		case WMDockDigitsDots:
-			x += dotsChar(c, cp, x, base);
-			break;
-		case WMDockDigitsText:
-			x += textChar(c, cp, x, base);
-			break;
-		case WMDockDigitsFine:
-			x += fineChar(c, cp, x, base);
-			break;
-		default:
-			x += segmentsChar(c, cp, x, base);
-			break;
-		}
+		x += drawChar(c, cp, x, base);
 	}
 	return x - x0;
 }
@@ -869,6 +1021,7 @@ void WMDockLookCells(Canvas *cv, WMScreen *scr, WMDockDigits digits, double x, d
 			w = room;
 		}
 		x += align < 0 ? 0 : align > 0 ? room - w : (room - w) / 2;
+		baseline -= (height - h) / 2;	/* smaller: in the middle of the height the cells had */
 		ctxInitWeight(&c, cv, scr, digits, h, on, off, True, True);
 		ctxString(&c, x, baseline, text);
 		ctxEnd(&c);
