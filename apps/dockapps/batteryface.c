@@ -143,9 +143,18 @@ void batteryface_draw_mode(Canvas *cv, const PowerSupply *ps, int time_large)
 	if (fill > 0)
 		canvas_fill_rect(cv, 11 * s, 6 * s, fill < 1 ? 1 : fill, 8 * s, on);
 	if (online) {
-		/* a dark halo cuts the bolt out of the charge */
-		bolt(cv, 26 * s, 10 * s, 1.25 * s, CLOCK_COLOR_BACKGROUND);
-		bolt(cv, 26 * s, 10 * s, 0.85 * s, on);
+		/*
+		 * A thin halo, the bolt shifted a pixel each way, cuts it out of
+		 * the charge; the bolt itself stays full size and lit
+		 */
+		double d = s < 1 ? 1 : s;
+		int dx, dy;
+
+		for (dy = -1; dy <= 1; dy++)
+			for (dx = -1; dx <= 1; dx++)
+				if (dx || dy)
+					bolt(cv, 26 * s + dx * d, 10 * s + dy * d, 0.9 * s, CLOCK_COLOR_BACKGROUND);
+		bolt(cv, 26 * s, 10 * s, 0.9 * s, on);
 	}
 
 	/* what it does when there is no time to tell: AC on mains (full, or not charging) */
