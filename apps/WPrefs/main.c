@@ -11282,31 +11282,45 @@ static void dockAppsStop(void)
 /* --- Dockapps › Appearance: the look of a dockapp, as a watch's faces (WDockLook.h) ------------
  *
  * A window of its own beside the page (Appearance... of the page, the
- * Dock's menu of the dockapp: WPrefs dockapps wayclock): the face it shows
- * (wayclock's dials, the date), the palettes as small displays to click,
- * colors of one's own, and the styles of the digits drawn in the palette
- * chosen. Each choice is saved at once in the dockapp's domain: the
- * dockapp follows its file and shows it in the Dock as it is chosen.
+ * Dock's menu of the dockapp: WPrefs dockapps wayclock): its faces (wayclock's
+ * dials, the date), the palettes, colors of one's own and the styles of the
+ * digits, each a card to click. Every card is the dockapp itself as the Dock
+ * shows it: the dockapp draws them, on no display (WMDOCKAPP_RENDER of
+ * WDockApp.h), in the background while the window goes on. Each choice is
+ * saved at once in the dockapp's domain: the dockapp follows its file and
+ * shows it in the Dock as it is chosen.
  */
-#define LOOK_CARD_W 84
-#define LOOK_CARD_H 50
-#define LOOK_GAP 14
-#define LOOK_TITLE_H 20
+#define LOOK_CARD 72
+#define LOOK_GAP 16
+#define LOOK_TITLE_H 36	/* two lines of a name */
 #define LOOK_PER_ROW 6
-#define LOOK_PREVIEW_W 132
-#define LOOK_PREVIEW_H 80
-#define LOOK_SAMPLE "12:45"
+#define LOOK_PREVIEW 128
+#define LOOK_GALLERIES 3	/* the faces, the palettes, the digits */
+#define LOOK_MAX_CARDS 16
+
+typedef struct {
+	unsigned width, height;
+	uint32_t *pixels;	/* premultiplied ARGB, as the dockapp drew it; NULL: not yet */
+} LookPicture;
 
 static struct {
 	WMWindow *win;
 	const WMDockAppInfo *info;
 	WMUserDefaults *db;
 	WMDockLook look;
+	int face;	/* the face kept, its index in info->faces */
 	uint32_t own[3];	/* the user's own colors: lit, background, second */
-	WMWidget *preview, *palettes, *digits;
-	WMPopUpButton *face;
+	WMWidget *preview, *gallery[LOOK_GALLERIES];
 	WMColorWell *wells[3];
-} lk;
+	/* the pictures the dockapp drew: the preview, then the cards of each gallery */
+	LookPicture shown, cards[LOOK_GALLERIES][LOOK_MAX_CARDS];
+	char dir[256];	/* where it draws them */
+	pid_t pid;	/* drawing them, 0: not */
+	int fd;
+	WMHandlerID input;
+	Bool again;	/* chosen again while it drew: drawn again after */
+	double scale;	/* device pixels per unit of the painters: the pictures drawn as large */
+} lk = { .fd = -1, .scale = 1 };
 
 static uint32_t lkArgb(WMColor *c)
 {
@@ -11320,77 +11334,266 @@ static WMColor *lkColor(uint32_t argb)
 				(unsigned short)((argb & 0xff) * 257), True);
 }
 
-/* a sample of a look, width x height of the view at (x, y), sharp at the painter's scale */
-static void lkPaintSample(WMPainter *p, const WMDockLook *look, int x, int y, unsigned width, unsigned height)
+static int lkCards(int gallery)
 {
-	double scale = WMPainterDeviceScale(p);
-	unsigned cw, ch;
-	Canvas *cv;
-
-	if (scale <= 0)
-		scale = 1;
-	cw = (unsigned)(width * scale + 0.5);
-	ch = (unsigned)(height * scale + 0.5);
-	cv = canvas_create(cw, ch);
-	if (cv == NULL)
-		return;
-	canvas_set_scale(cv, scale, 0, 0);
-	WMDrawDockLookSample(cv, wp.scr, look, LOOK_SAMPLE);
-	WMPaintScaledARGB(p, cv->pixels, cw, ch, cw, x, y, width, height);
-	canvas_destroy(cv);
+	if (gallery == 0)
+		return lk.info && lk.info->faceKey && lk.info->faces ? WMIN(lk.info->nfaces, LOOK_MAX_CARDS) : 0;
+	if (gallery == 1)
+		return lk.info && (lk.info->looks & WMDockLookColors) ? WMDockPaletteCount() + 1 : 0;
+	return lk.info && (lk.info->looks & WMDockLookDigits) ? WMDockDigitsCount : 0;
 }
 
-/* the look of card i of a gallery: a palette (the last, the user's own), or a style of digits */
-static Bool lkCardLook(int gallery, int i, WMDockLook *out, const char **title)
+/* the look and face of card i of a gallery: a face, a palette (the last the user's own), a style of digits */
+static void lkCardLook(int gallery, int i, WMDockLook *out, int *face, const char **title)
 {
 	*out = lk.look;
+	*face = lk.face;
 	if (gallery == 0) {
-		if (i > WMDockPaletteCount())
-			return False;
+		*face = i;
+		*title = _(lk.info->faces[i].title);
+	} else if (gallery == 1) {
 		out->palette = i < WMDockPaletteCount() ? i : WMDockPaletteCustom;
 		if (i < WMDockPaletteCount())
 			WMGetDockPalette(wp.scr, i, &out->colors);
 		else
 			WMMakeDockPalette(lk.own[0], lk.own[1], lk.own[2], &out->colors);
 		*title = _(WMDockPaletteTitle(out->palette));
-		return True;
+	} else {
+		out->digits = (WMDockDigits)i;
+		*title = _(WMDockDigitsTitle(out->digits));
 	}
-	if (i >= WMDockDigitsCount)
-		return False;
-	out->digits = (WMDockDigits)i;
-	*title = _(WMDockDigitsTitle(out->digits));
-	return True;
-}
-
-static int lkCards(int gallery)
-{
-	return gallery == 0 ? WMDockPaletteCount() + 1 : WMDockDigitsCount;
 }
 
 static Bool lkChosen(int gallery, int i)
 {
 	if (gallery == 0)
+		return lk.face == i;
+	if (gallery == 1)
 		return lk.look.palette == (i < WMDockPaletteCount() ? i : WMDockPaletteCustom);
 	return (int)lk.look.digits == i;
 }
 
-/* a gallery's rows of cards, as wide as LOOK_PER_ROW of them */
+/* --- the pictures, drawn by the dockapp ---------------------------------------------------- */
+
+static void lkForget(LookPicture *pic)
+{
+	free(pic->pixels);
+	pic->pixels = NULL;
+}
+
+static void lkForgetAll(void)
+{
+	int g, i;
+
+	lkForget(&lk.shown);
+	for (g = 0; g < LOOK_GALLERIES; g++)
+		for (i = 0; i < LOOK_MAX_CARDS; i++)
+			lkForget(&lk.cards[g][i]);
+}
+
+static Bool lkLoad(int n, LookPicture *pic)
+{
+	char path[300];
+	unsigned w, h;
+	uint32_t *px;
+	FILE *f;
+
+	snprintf(path, sizeof(path), "%s/%d.argb", lk.dir, n);
+	f = fopen(path, "rb");
+	if (f == NULL)
+		return False;
+	if (fscanf(f, "%u %u", &w, &h) != 2 || fgetc(f) != '\n' || w == 0 || h == 0 || w > 1024 || h > 1024 ||
+	    (px = malloc((size_t)w * h * sizeof(uint32_t))) == NULL) {
+		fclose(f);
+		unlink(path);
+		return False;
+	}
+	if (fread(px, sizeof(uint32_t), (size_t)w * h, f) != (size_t)w * h) {
+		free(px);
+		px = NULL;
+	}
+	fclose(f);
+	unlink(path);
+	if (px == NULL)
+		return False;
+	lkForget(pic);
+	pic->width = w;
+	pic->height = h;
+	pic->pixels = px;
+	return True;
+}
+
+static void lkRedisplay(void)
+{
+	int g;
+
+	if (lk.win == NULL)
+		return;
+	WMRedisplayWidget(lk.preview);
+	for (g = 0; g < LOOK_GALLERIES; g++)
+		if (lk.gallery[g])
+			WMRedisplayWidget(lk.gallery[g]);
+}
+
+static void lkRender(void);
+
+/* the dockapp said done (or ended): its pictures read */
+static void lkRendered(int fd, int mask, void *data)
+{
+	char buf[256];
+	ssize_t n = read(fd, buf, sizeof(buf) - 1);
+	int g, i, k = 0;
+
+	(void)mask;
+	(void)data;
+	if (n > 0) {
+		buf[n] = 0;
+		if (strstr(buf, "done") == NULL)
+			return;
+	}
+	WMDeleteInputHandler(lk.input);
+	lk.input = NULL;
+	close(lk.fd);
+	lk.fd = -1;
+	waitpid(lk.pid, NULL, 0);
+	lk.pid = 0;
+	lkLoad(k++, &lk.shown);
+	for (g = 0; g < LOOK_GALLERIES; g++)
+		for (i = 0; i < lkCards(g); i++)
+			lkLoad(k++, &lk.cards[g][i]);
+	lkRedisplay();
+	if (lk.again) {
+		lk.again = False;
+		lkRender();
+	}
+}
+
+/* a line of the file the dockapp reads: the size, its look and face */
+static void lkLine(FILE *f, unsigned size, const WMDockLook *look, int face)
+{
+	fprintf(f, "%u;Palette=%s;Digits=%s", size, WMDockPaletteName(look->palette), WMDockDigitsName(look->digits));
+	fprintf(f, ";LitColor=#%06x;BackColor=#%06x;AccentColor=#%06x", (unsigned)(look->colors.lit & 0xffffff),
+		(unsigned)(look->colors.back & 0xffffff), (unsigned)(look->colors.accent & 0xffffff));
+	if (lk.info->faceKey && lk.info->faces && face >= 0 && face < lk.info->nfaces)
+		fprintf(f, ";%s=%s", lk.info->faceKey, lk.info->faces[face].name);
+	fputc('\n', f);
+}
+
+/* the dockapp draws the preview and every card, in the background */
+static void lkRender(void)
+{
+	const char *command = lk.info->command ? lk.info->command : lk.info->program;
+	unsigned card = (unsigned)(LOOK_CARD * lk.scale + 0.5), big = (unsigned)(LOOK_PREVIEW * lk.scale + 0.5);
+	char path[300];
+	int fds[2], g, i;
+	FILE *f;
+
+	if (lk.pid > 0) {
+		lk.again = True;
+		return;
+	}
+	if (lk.dir[0] == 0) {
+		const char *run = getenv("XDG_RUNTIME_DIR");
+
+		snprintf(lk.dir, sizeof(lk.dir), "%s/wprefs-look-XXXXXX", run && *run ? run : "/tmp");
+		if (mkdtemp(lk.dir) == NULL) {
+			lk.dir[0] = 0;
+			return;
+		}
+	}
+	snprintf(path, sizeof(path), "%s/looks", lk.dir);
+	if ((f = fopen(path, "w")) == NULL)
+		return;
+	lkLine(f, big, &lk.look, lk.face);
+	for (g = 0; g < LOOK_GALLERIES; g++)
+		for (i = 0; i < lkCards(g); i++) {
+			WMDockLook look;
+			const char *title;
+			int face;
+
+			lkCardLook(g, i, &look, &face, &title);
+			lkLine(f, card, &look, face);
+		}
+	fclose(f);
+	if (pipe(fds) != 0)
+		return;
+	lk.pid = fork();
+	if (lk.pid == 0) {
+		dup2(fds[1], 1);
+		close(fds[0]);
+		close(fds[1]);
+		setenv("WMDOCKAPP_RENDER", lk.dir, 1);
+		if (lk.info->command)	/* a dockapp of the folder: its Exec, which may have arguments */
+			execl("/bin/sh", "/bin/sh", "-c", command, (char *)NULL);
+		else
+			execlp(command, command, (char *)NULL);
+		_exit(127);
+	}
+	close(fds[1]);
+	if (lk.pid < 0) {
+		lk.pid = 0;
+		close(fds[0]);
+		return;
+	}
+	lk.fd = fds[0];
+	fcntl(lk.fd, F_SETFD, FD_CLOEXEC);
+	lk.input = WMAddInputHandler(lk.fd, WIReadMask, lkRendered, NULL);
+}
+
+static void lkRemoveDir(void)
+{
+	char path[300];
+
+	if (lk.dir[0] == 0)
+		return;
+	snprintf(path, sizeof(path), "%s/looks", lk.dir);
+	unlink(path);
+	rmdir(lk.dir);
+	lk.dir[0] = 0;
+}
+
+/* the picture, or while the dockapp draws it a sample of the look */
+static void lkPaintPicture(WMPainter *p, const LookPicture *pic, const WMDockLook *look, int x, int y, unsigned size)
+{
+	double scale = WMPainterDeviceScale(p);
+
+	if (scale > 0 && fabs(scale - lk.scale) > 0.01) {
+		lk.scale = scale;	/* another output: drawn again as sharp */
+		lkRender();
+	}
+	if (pic->pixels) {
+		WMPaintScaledARGB(p, pic->pixels, pic->width, pic->height, pic->width, x, y, size, size);
+	} else {
+		unsigned cw = (unsigned)(size * (scale > 0 ? scale : 1) + 0.5);
+		Canvas *cv = canvas_create(cw, cw);
+
+		if (cv == NULL)
+			return;
+		canvas_set_scale(cv, scale > 0 ? scale : 1, 0, 0);
+		WMDrawDockLookSample(cv, wp.scr, look, "");
+		WMPaintScaledARGB(p, cv->pixels, cw, cw, cw, x, y, size, size);
+		canvas_destroy(cv);
+	}
+}
+
+/* --- the window ---------------------------------------------------------------------------- */
+
 static unsigned lkGalleryWidth(void)
 {
-	return LOOK_PER_ROW * LOOK_CARD_W + (LOOK_PER_ROW - 1) * LOOK_GAP + 8;
+	return LOOK_PER_ROW * LOOK_CARD + (LOOK_PER_ROW - 1) * LOOK_GAP + 8;
 }
 
 static unsigned lkGalleryHeight(int gallery)
 {
 	int rows = (lkCards(gallery) + LOOK_PER_ROW - 1) / LOOK_PER_ROW;
 
-	return (unsigned)(rows * (LOOK_CARD_H + LOOK_TITLE_H + 8) + (rows - 1) * 6 + 8);
+	return (unsigned)(rows * (LOOK_CARD + LOOK_TITLE_H + 10) + 4);
 }
 
 static void lkCardRect(int i, int *x, int *y)
 {
-	*x = 4 + (i % LOOK_PER_ROW) * (LOOK_CARD_W + LOOK_GAP);
-	*y = 4 + (i / LOOK_PER_ROW) * (LOOK_CARD_H + LOOK_TITLE_H + 14);
+	*x = 4 + (i % LOOK_PER_ROW) * (LOOK_CARD + LOOK_GAP);
+	*y = 4 + (i / LOOK_PER_ROW) * (LOOK_CARD + LOOK_TITLE_H + 10);
 }
 
 static void lkPaintGallery(WMView *view, WMPainter *p, void *data)
@@ -11403,23 +11606,39 @@ static void lkPaintGallery(WMView *view, WMPainter *p, void *data)
 	for (i = 0; i < lkCards(gallery); i++) {
 		WMDockLook look;
 		const char *title;
-		int x, y, tw;
+		int x, y, tw, face;
 		Bool chosen = lkChosen(gallery, i);
 		WMFont *f = chosen ? bold : font;
 
-		if (!lkCardLook(gallery, i, &look, &title))
-			break;
+		lkCardLook(gallery, i, &look, &face, &title);
 		lkCardRect(i, &x, &y);
 		if (chosen) {
 			/* a ring round the one chosen, a gap from it */
-			WMPaintFillRect(p, ring, x - 4, y - 4, LOOK_CARD_W + 8, 3);
-			WMPaintFillRect(p, ring, x - 4, y + LOOK_CARD_H + 1, LOOK_CARD_W + 8, 3);
-			WMPaintFillRect(p, ring, x - 4, y - 1, 3, LOOK_CARD_H + 2);
-			WMPaintFillRect(p, ring, x + LOOK_CARD_W + 1, y - 1, 3, LOOK_CARD_H + 2);
+			WMPaintFillRect(p, ring, x - 4, y - 4, LOOK_CARD + 8, 3);
+			WMPaintFillRect(p, ring, x - 4, y + LOOK_CARD + 1, LOOK_CARD + 8, 3);
+			WMPaintFillRect(p, ring, x - 4, y - 1, 3, LOOK_CARD + 2);
+			WMPaintFillRect(p, ring, x + LOOK_CARD + 1, y - 1, 3, LOOK_CARD + 2);
 		}
-		lkPaintSample(p, &look, x, y, LOOK_CARD_W, LOOK_CARD_H);
+		lkPaintPicture(p, &lk.cards[gallery][i], &look, x, y, LOOK_CARD);
+		WMPainterPushClip(p, x - LOOK_GAP / 2, y + LOOK_CARD, LOOK_CARD + LOOK_GAP, LOOK_TITLE_H + 6);
 		tw = WMWidthOfString(f, title, -1);
-		WMPaintString(p, f, chosen ? ink : dim, x + (LOOK_CARD_W - tw) / 2, y + LOOK_CARD_H + 7, title, -1);
+		if (tw <= LOOK_CARD + LOOK_GAP - 4 || strchr(title, ' ') == NULL) {
+			WMPaintString(p, f, chosen ? ink : dim, x + (LOOK_CARD - tw) / 2, y + LOOK_CARD + 7, title, -1);
+		} else {
+			/* too wide: two lines, broken at the space nearest the middle */
+			const char *best = NULL, *s;
+			int len = (int)strlen(title), lh = (int)WMFontHeight(f);
+
+			for (s = title; (s = strchr(s, ' ')) != NULL; s++)
+				if (best == NULL || abs((int)(s - title) * 2 - len) < abs((int)(best - title) * 2 - len))
+					best = s;
+			tw = WMWidthOfString(f, title, (int)(best - title));
+			WMPaintString(p, f, chosen ? ink : dim, x + (LOOK_CARD - tw) / 2, y + LOOK_CARD + 6, title,
+				      (int)(best - title));
+			tw = WMWidthOfString(f, best + 1, -1);
+			WMPaintString(p, f, chosen ? ink : dim, x + (LOOK_CARD - tw) / 2, y + LOOK_CARD + 6 + lh, best + 1, -1);
+		}
+		WMPainterPopClip(p);
 	}
 	WMReleaseFont(font);
 	WMReleaseFont(bold);
@@ -11429,26 +11648,25 @@ static void lkPaintPreview(WMView *view, WMPainter *p, void *data)
 {
 	(void)view;
 	(void)data;
-	lkPaintSample(p, &lk.look, 0, 0, LOOK_PREVIEW_W, LOOK_PREVIEW_H);
+	lkPaintPicture(p, &lk.shown, &lk.look, 0, 0, LOOK_PREVIEW);
 }
 
-static void lkRedisplay(void)
-{
-	if (lk.win == NULL)
-		return;
-	WMRedisplayWidget(lk.preview);
-	WMRedisplayWidget(lk.palettes);
-	if (lk.digits)
-		WMRedisplayWidget(lk.digits);
-}
-
-/* the dockapp's domain as it is on disk (it changes it too: wayclock's clicks), then ours in it, saved */
+/* what was chosen kept in the dockapp's domain, as it is on disk (its clicks change it too) */
 static void lkSave(void)
 {
 	if (lk.db == NULL)
 		return;
 	WMWriteDockLook(lk.db, &lk.look);
+	if (lk.info->faceKey && lk.info->faces && lk.face >= 0 && lk.face < lk.info->nfaces)
+		WMSetUDStringForKey(lk.db, lk.info->faces[lk.face].name, lk.info->faceKey);
 	WMSaveUserDefaults(lk.db);
+}
+
+static void lkChose(void)
+{
+	lkSave();
+	lkRedisplay();	/* the ring at once */
+	lkRender();	/* the cards in what was chosen: the others drawn again */
 }
 
 static void lkGalleryClicked(WMEvent *ev, void *data)
@@ -11460,18 +11678,17 @@ static void lkGalleryClicked(WMEvent *ev, void *data)
 	for (i = 0; i < lkCards(gallery); i++) {
 		WMDockLook look;
 		const char *title;
-		int x, y;
+		int x, y, face;
 
 		lkCardRect(i, &x, &y);
-		if (ev->x < x - 4 || ev->x > x + LOOK_CARD_W + 4 || ev->y < y - 4 || ev->y > y + LOOK_CARD_H + LOOK_TITLE_H)
+		if (ev->x < x - 4 || ev->x > x + LOOK_CARD + 4 || ev->y < y - 4 || ev->y > y + LOOK_CARD + LOOK_TITLE_H)
 			continue;
-		if (!lkCardLook(gallery, i, &look, &title))
-			return;
+		lkCardLook(gallery, i, &look, &face, &title);
 		if (lk.db)
 			WMSynchronizeUserDefaults(lk.db);
 		lk.look = look;
-		lkSave();
-		lkRedisplay();
+		lk.face = face;
+		lkChose();
 		return;
 	}
 }
@@ -11490,21 +11707,7 @@ static void lkWellChanged(WMWidget *w, void *data)
 		WMSynchronizeUserDefaults(lk.db);
 	lk.look.palette = WMDockPaletteCustom;
 	WMMakeDockPalette(lk.own[0], lk.own[1], lk.own[2], &lk.look.colors);
-	lkSave();
-	lkRedisplay();
-}
-
-static void lkFaceChanged(WMWidget *w, void *data)
-{
-	int i = WMGetPopUpButtonSelectedItem(lk.face);
-
-	(void)w;
-	(void)data;
-	if (lk.db == NULL || lk.info == NULL || i < 0 || i >= lk.info->nfaces)
-		return;
-	WMSynchronizeUserDefaults(lk.db);
-	WMSetUDStringForKey(lk.db, lk.info->faces[i].name, lk.info->faceKey);
-	WMSaveUserDefaults(lk.db);
+	lkChose();
 }
 
 /* the face kept, the first when none or one unknown */
@@ -11513,7 +11716,7 @@ static int lkFaceIndex(void)
 	char *name = lk.db && lk.info->faceKey ? WMGetUDStringForKey(lk.db, lk.info->faceKey) : NULL;
 	int i;
 
-	for (i = 0; name && i < lk.info->nfaces; i++)
+	for (i = 0; name && lk.info->faces && i < lk.info->nfaces; i++)
 		if (strcmp(name, lk.info->faces[i].name) == 0)
 			return i;
 	return 0;
@@ -11523,7 +11726,7 @@ static void lkWells(void)
 {
 	int i;
 
-	for (i = 0; i < 3; i++) {
+	for (i = 0; i < 3 && lk.wells[i]; i++) {
 		WMColor *c = lkColor(lk.own[i]);
 
 		WMSetColorWellColor(lk.wells[i], c);
@@ -11540,6 +11743,7 @@ static void lkDefault(WMWidget *w, void *data)
 		return;
 	WMSynchronizeUserDefaults(lk.db);
 	WMDefaultDockLook(&lk.look);
+	lk.face = 0;
 	WMRemoveUDObjectForKey(lk.db, "Palette");
 	WMRemoveUDObjectForKey(lk.db, "Digits");
 	WMRemoveUDObjectForKey(lk.db, "LitColor");
@@ -11548,9 +11752,8 @@ static void lkDefault(WMWidget *w, void *data)
 	if (lk.info->faceKey)
 		WMRemoveUDObjectForKey(lk.db, lk.info->faceKey);
 	WMSaveUserDefaults(lk.db);
-	if (lk.face)
-		WMSetPopUpButtonSelectedItem(lk.face, 0);
 	lkRedisplay();
+	lkRender();
 }
 
 static void lkClose(WMWidget *w, void *data)
@@ -11561,7 +11764,17 @@ static void lkClose(WMWidget *w, void *data)
 		WMUnmapWidget(lk.win);
 }
 
-static WMLabel *lkHeading(WMBox *box, const char *text)
+/* WPrefs ends: the folder the pictures were drawn in goes */
+static void lkEnd(void)
+{
+	if (lk.pid > 0) {
+		kill(lk.pid, SIGTERM);
+		waitpid(lk.pid, NULL, 0);
+	}
+	lkRemoveDir();
+}
+
+static void lkHeading(WMBox *box, const char *text)
 {
 	WMLabel *l = WMCreateLabel(box);
 	WMFont *bold = WMBoldSystemFontOfSize(wp.scr, 13);
@@ -11572,24 +11785,28 @@ static WMLabel *lkHeading(WMBox *box, const char *text)
 		WMReleaseFont(bold);
 	}
 	WMAddBoxWidget(box, l, False, True);
-	return l;
 }
 
-static WMWidget *lkGallery(WMBox *box, int gallery)
+static void lkGallery(WMBox *box, int gallery, const char *heading)
 {
-	WMWidget *area = WMCreateDrawingArea(box);
+	WMWidget *area;
 
+	if (lkCards(gallery) == 0)
+		return;
+	lkHeading(box, heading);
+	area = WMCreateDrawingArea(box);
 	WMSetWidgetPreferredSize(area, lkGalleryWidth(), lkGalleryHeight(gallery));
 	WMSetViewPaintProc(WMWidgetView(area), lkPaintGallery, (void *)(intptr_t)gallery);
 	WMCreateEventHandler(WMWidgetView(area), ButtonPressMask, lkGalleryClicked, (void *)(intptr_t)gallery);
 	WMAddBoxWidget(box, area, False, False);
-	return area;
+	lk.gallery[gallery] = area;
 }
 
 /* the window of the dockapp's look, made for it (another dockapp: made again) */
 static void lookOpen(const WMDockAppInfo *info)
 {
 	static const char *const wellNames[3] = { N_("Lit"), N_("Background"), N_("Second") };
+	static Bool ending;
 	WMBox *box, *row, *col;
 	WMLabel *l;
 	WMButton *b;
@@ -11598,14 +11815,32 @@ static void lookOpen(const WMDockAppInfo *info)
 
 	if (info == NULL || info->domain == NULL || info->looks == 0)
 		return;
+	if (!ending) {
+		atexit(lkEnd);
+		ending = True;
+	}
 	if (lk.win && lk.info == info) {
 		WMMapWidget(lk.win);
 		WMRaiseWidget(lk.win);
 		return;
 	}
-	if (lk.win)
+	if (lk.win) {
 		WMDestroyWidget(lk.win);
-	memset(&lk, 0, sizeof(lk));
+		lk.win = NULL;
+	}
+	if (lk.pid > 0) {
+		/* drawing another dockapp's: its pictures are not wanted */
+		WMDeleteInputHandler(lk.input);
+		close(lk.fd);
+		kill(lk.pid, SIGTERM);
+		waitpid(lk.pid, NULL, 0);
+		lk.pid = 0;
+		lk.fd = -1;
+	}
+	lkForgetAll();
+	memset(lk.gallery, 0, sizeof(lk.gallery));
+	memset(lk.wells, 0, sizeof(lk.wells));
+	lk.again = False;
 	lk.info = info;
 	path = wdefaultspathfordomain(info->domain);
 	lk.db = path ? WMGetDefaultsFromPath(path) : NULL;
@@ -11613,6 +11848,7 @@ static void lookOpen(const WMDockAppInfo *info)
 	if (lk.db)
 		WMSynchronizeUserDefaults(lk.db);
 	WMReadDockLook(wp.scr, lk.db, &lk.look);
+	lk.face = lkFaceIndex();
 	lk.own[0] = lk.look.colors.lit;
 	lk.own[1] = lk.look.colors.back;
 	lk.own[2] = lk.look.colors.accent;
@@ -11624,11 +11860,11 @@ static void lookOpen(const WMDockAppInfo *info)
 	WMSetWindowCloseAction(lk.win, lkClose, NULL);
 	box = WMCreateWindowBox(lk.win);
 
-	/* above: the look as chosen, large, beside the name and what the choices do */
+	/* above: the dockapp as the Dock shows it with what is chosen, large, beside its name */
 	row = WMCreateRowBox(box);
 	WMSetBoxSpacing(row, 16);
 	lk.preview = WMCreateDrawingArea(row);
-	WMSetWidgetPreferredSize(lk.preview, LOOK_PREVIEW_W, LOOK_PREVIEW_H);
+	WMSetWidgetPreferredSize(lk.preview, LOOK_PREVIEW, LOOK_PREVIEW);
 	WMSetViewPaintProc(WMWidgetView(lk.preview), lkPaintPreview, NULL);
 	WMAddBoxWidget(row, lk.preview, False, False);
 	col = WMCreateColumnBox(row);
@@ -11648,32 +11884,16 @@ static void lookOpen(const WMDockAppInfo *info)
 	WMSetLabelTextColor(l, WMSecondaryTextColor(wp.scr));
 	WMSetLabelText(l, _("What you choose shows at once in the Dock. A display, its colors and its digits: "
 			    "pick them as the faces of a watch."));
-	WMSetWidgetPreferredSize(l, lkGalleryWidth() - LOOK_PREVIEW_W - 16, 0);
+	WMSetWidgetPreferredSize(l, lkGalleryWidth() - LOOK_PREVIEW - 16, 0);
 	WMAddBoxWidget(col, l, False, True);
-	if (info->faces && info->nfaces > 0 && info->faceKey) {
-		WMBox *frow = WMCreateRowBox(col);
-
-		WMSetBoxSpacing(frow, 8);
-		l = WMCreateLabel(frow);
-		WMSetLabelText(l, _("Face"));
-		WMAddBoxWidget(frow, l, False, False);
-		lk.face = WMCreatePopUpButton(frow);
-		for (i = 0; i < info->nfaces; i++)
-			WMAddPopUpButtonItem(lk.face, _(info->faces[i].title));
-		WMSetPopUpButtonSelectedItem(lk.face, lkFaceIndex());
-		WMSetPopUpButtonAction(lk.face, lkFaceChanged, NULL);
-		WMAddBoxWidget(frow, lk.face, False, False);
-		WMMapSubwidgets(frow);
-		WMAddBoxWidget(col, frow, False, False);
-	}
 	WMMapSubwidgets(col);
 	WMAddBoxWidget(row, col, True, True);
 	WMMapSubwidgets(row);
 	WMAddBoxWidget(box, row, False, True);
 
-	if (info->looks & WMDockLookColors) {
-		lkHeading(box, _("Colors"));
-		lk.palettes = lkGallery(box, 0);
+	lkGallery(box, 0, _("Face"));
+	lkGallery(box, 1, _("Colors"));
+	if (lkCards(1)) {
 		/* one's own: three colors, the traces mixed from them */
 		row = WMCreateRowBox(box);
 		WMSetBoxSpacing(row, 8);
@@ -11696,10 +11916,7 @@ static void lookOpen(const WMDockAppInfo *info)
 		WMMapSubwidgets(row);
 		WMAddBoxWidget(box, row, False, True);
 	}
-	if (info->looks & WMDockLookDigits) {
-		lkHeading(box, _("Digits"));
-		lk.digits = lkGallery(box, 1);
-	}
+	lkGallery(box, 2, _("Digits"));
 
 	row = WMCreateRowBox(box);
 	b = WMCreateButton(row, WBTMomentaryPush);
@@ -11718,6 +11935,16 @@ static void lookOpen(const WMDockAppInfo *info)
 	WMRealizeWidget(lk.win);
 	WMMapSubwidgets(lk.win);
 	WMMapWidget(lk.win);
+	lkRender();
+}
+
+/* the tests: the cards the dockapp draws there before the snapshot */
+static void lookWaitDrawn(void)
+{
+	int i;
+
+	for (i = 0; i < 300 && (lk.pid > 0 || lk.again); i++)
+		WHandleEvents(20);
 }
 
 /* the dockapp a program names (WPrefs dockapps wayclock, the Dock's menu): chosen in the list, its look opened */
@@ -20482,6 +20709,10 @@ int main(int argc, char **argv)
 		what = getenv("WPREFS_TEST_LOOK");	/* the tests: the look of a dockapp opened over the page */
 	if (section == S_DOCKAPPS && what)
 		lookOpenProgram(what);
+	if (snap && what) {
+		WMFlushScreen(wp.scr);	/* painted once: the scale of its painters known */
+		lookWaitDrawn();
+	}
 	if (snap) {
 		RImage *img;
 

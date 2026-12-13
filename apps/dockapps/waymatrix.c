@@ -77,6 +77,9 @@ static void draw(DockApp *app, Canvas *cv, void *data)
 			return;
 		rain->asynch = asynch;
 		rain->changes = changes;
+		/* already falling: a tile never empty, its preview neither */
+		for (int i = 0; i < 24; i++)
+			matrix_step(rain);
 	}
 	matrix_draw(rain, cv);
 }

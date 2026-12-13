@@ -345,7 +345,7 @@ static void nav_button(Canvas *cv, const MonthLayout *l, double x, const char *a
 	double cw = 13.5 * l->k, len = (double)strlen(arrows);
 
 	canvas_bezel(cv, x, l->margin, l->nav_w, l->header_h, 1, 1);
-	segment_alpha_string(cv, &l->big, x + (l->nav_w - text_width((size_t)len, cw)) / 2 + l->k,
+	look_string(cv, &l->big, x + (l->nav_w - text_width((size_t)len, cw)) / 2 + l->k,
 			     l->margin + l->header_h / 2 + 11 * l->k, cw, CLOCK_COLOR_LED, 0, arrows);
 }
 
@@ -385,7 +385,7 @@ void calface_month_draw(Canvas *cv, CalDate shown, CalDate today, int first_week
 			 CLOCK_COLOR_BACKGROUND);
 	canvas_bezel(cv, l.title_x0, l.margin, l.title_x1 - l.title_x0, l.header_h, 1, 0);
 	snprintf(title, sizeof(title), "%s %04d", names->month[(shown.month - 1) % 12], shown.year % 10000);
-	segment_alpha_string(cv, &l.big, (l.title_x0 + l.title_x1 - text_width(strlen(title), 13.5 * k)) / 2 + k,
+	look_string(cv, &l.big, (l.title_x0 + l.title_x1 - text_width(strlen(title), 13.5 * k)) / 2 + k,
 			     l.margin + l.header_h / 2 + 11 * k, 13.5 * k, CLOCK_COLOR_LED, 0, title);
 
 	/* the grid panel */
@@ -399,7 +399,7 @@ void calface_month_draw(Canvas *cv, CalDate shown, CalDate today, int first_week
 		int wd = (first_weekday + col) % 7;
 		double x = l.grid_x + col * l.cell_w + (l.cell_w - text_width(3, 9 * k)) / 2;
 
-		segment_alpha_string(cv, &l.label, x, l.names_y, 9 * k, wd == 0 ? SUNDAY : CLOCK_COLOR_LED, 0,
+		look_string(cv, &l.label, x, l.names_y, 9 * k, wd == 0 ? SUNDAY : CLOCK_COLOR_LED, 0,
 				     names->wday[wd]);
 	}
 	canvas_fill_rect(cv, l.margin + 4 * k, l.grid_y - 3 * k, w - 2 * l.margin - 8 * k, k < 1 ? 1 : k,
@@ -413,7 +413,7 @@ void calface_month_draw(Canvas *cv, CalDate shown, CalDate today, int first_week
 		int week = cal_iso_week(monday.year, monday.month, monday.day);
 
 		for (i = 0; i < 2; i++)
-			segment_digit(cv, &l.week, l.margin + (l.week_w - 14 * k) / 2 + i * 7 * k, base - 2 * k, DIM, 0,
+			look_digit(cv, &l.week, l.margin + (l.week_w - 14 * k) / 2 + i * 7 * k, base - 2 * k, DIM, 0,
 				      (unsigned)(i == 0 ? week / 10 : week % 10));
 		for (col = 0; col < 7; col++) {
 			CalDate d = grid[row * 7 + col];
@@ -434,8 +434,8 @@ void calface_month_draw(Canvas *cv, CalDate shown, CalDate today, int first_week
 				on = CLOCK_COLOR_BACKGROUND;
 			}
 			if (d.day >= 10)
-				segment_digit(cv, &l.digit, tx, base, on, 0, (unsigned)d.day / 10);
-			segment_digit(cv, &l.digit, tx + 9 * k, base, on, 0, (unsigned)d.day % 10);
+				look_digit(cv, &l.digit, tx, base, on, 0, (unsigned)d.day / 10);
+			look_digit(cv, &l.digit, tx + 9 * k, base, on, 0, (unsigned)d.day % 10);
 		}
 	}
 }

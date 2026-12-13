@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <locale.h>
 #include <sys/time.h>
 #include <time.h>
 
@@ -44,6 +45,22 @@ static WMUserDefaults *prefs;
 static int seconds;
 static View view;
 
+/* the names of the days (the date face) in the language chosen (WMGetLanguage), its locale when the
+ * system has it, else the locale's; followed when another is chosen */
+static void follow_language(void)
+{
+	static char used[48] = "-";
+	const char *lang = WMGetLanguage();
+	char name[64];
+
+	if (strcmp(lang, used) == 0)
+		return;
+	snprintf(used, sizeof(used), "%s", lang);
+	snprintf(name, sizeof(name), "%s.UTF-8", *lang ? lang : "C");
+	if (!*lang || setlocale(LC_TIME, name) == NULL)
+		setlocale(LC_TIME, *lang ? "" : "C");
+}
+
 static void draw(DockApp *app, Canvas *cv, void *data)
 {
 	static const ClockView face[VIEW_COUNT] = {
@@ -56,6 +73,7 @@ static void draw(DockApp *app, Canvas *cv, void *data)
 	if (gettimeofday(&tv, NULL) != 0)
 		memset(&tv, 0, sizeof(tv));
 	localtime_r(&tv.tv_sec, &tm);
+	follow_language();
 	clockface_draw_full(cv, dockapp_screen(app), &tm,
 			    view == VIEW_BOTH || view >= VIEW_MINIMAL ? seconds : view == VIEW_DIGITS_SECONDS, face[view]);
 }

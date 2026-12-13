@@ -24,16 +24,20 @@ Every dockapp but wayeyes has a look, chosen in WPrefs › Desktop ›
 Dockapps (Appearance...) or from its tile's menu in the Dock (Appearance...,
 which runs `WPrefs dockapps PROGRAM`): a palette among ten (the cyan VFD it
 had, amber, a red LED, green phosphor, ice, violet, graphite, a green LCD,
-paper, the theme's colors) or three colors of one's own; for the clock, the
-calendar and the battery, the style of the digits (segments, a dot matrix,
-the system font of the theme, fine rounded strokes); for the clock its
+paper, the theme's colors) or three colors of one's own; the style of
+the digits and letters (segments, a dot matrix, the system font of the
+theme, fine rounded strokes), on the tile and in its windows (the month,
+the monitors, the mixer) alike; for the clock its
 face (the dial and the time, the dial, a clean dial as a watch's, the time,
 with the seconds, the time and the date). Each choice shows at once: it is
 kept in the dockapp's domain (`~/.config/waymaker/WayClock`: Palette,
 Digits, LitColor, BackColor, AccentColor, View) and the dockapp follows
-the file as the system tells it changed. The palettes, the digits and the
-segments are libwings' (`WDockLook.h`, `WSegment.h`), so WPrefs draws the
-same samples and a dockapp made apart can have a look too
+the file as the system tells it changed. Every card WPrefs shows is the dockapp
+itself: run with `WMDOCKAPP_RENDER=DIR`, the libwings host draws it once
+for each look listed in `DIR/looks`, on no display, without saving them,
+and quits (`WDockApp.h`). The palettes, the digits and the segments are
+libwings' (`WDockLook.h`, `WSegment.h`), so a dockapp made apart can have
+a look too
 (`X-Waymaker-Domain` and `X-Waymaker-Looks=colors;digits` in its desktop
 entry, `dockapp_look()` in its drawing).
 

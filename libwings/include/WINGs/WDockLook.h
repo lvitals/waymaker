@@ -94,6 +94,13 @@ double WMDockLookString(Canvas *cv, WMScreen *scr, WMDockDigits digits, double x
 /* the same, centred on cx */
 void WMDockLookStringCentred(Canvas *cv, WMScreen *scr, WMDockDigits digits, double cx, double baseline,
 			     double height, uint32_t on, uint32_t off, const char *text);
+/*
+ * text laid out as the segments' windows lay it: a character every advance,
+ * each in the middle of a cell cell wide (smaller when it would not fit
+ * there), so their columns and the room they take stay as they were
+ */
+void WMDockLookCells(Canvas *cv, WMScreen *scr, WMDockDigits digits, double x, double baseline, double height,
+		     double cell, double advance, uint32_t on, uint32_t off, const char *text);
 /* the largest height text fits in width x height (as WMDockLookString draws it) */
 double WMDockLookFitHeight(WMScreen *scr, WMDockDigits digits, const char *text, double width, double height);
 

@@ -260,6 +260,19 @@ static const unsigned char *dotRows(unsigned c)
 	static const unsigned char percent[7] = { 0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03 };
 	static const unsigned char plus[7] = { 0, 0x04, 0x04, 0x1f, 0x04, 0x04, 0 };
 	static const unsigned char blank[7] = { 0 };
+	static const unsigned char less[7] = { 0x02, 0x04, 0x08, 0x10, 0x08, 0x04, 0x02 };
+	static const unsigned char greater[7] = { 0x08, 0x04, 0x02, 0x01, 0x02, 0x04, 0x08 };
+	static const unsigned char equal[7] = { 0, 0, 0x1f, 0, 0x1f, 0, 0 };
+	static const unsigned char lparen[7] = { 0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02 };
+	static const unsigned char rparen[7] = { 0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08 };
+	static const unsigned char bang[7] = { 0x04, 0x04, 0x04, 0x04, 0x04, 0, 0x04 };
+	static const unsigned char question[7] = { 0x0e, 0x11, 0x01, 0x02, 0x04, 0, 0x04 };
+	static const unsigned char hash[7] = { 0x0a, 0x0a, 0x1f, 0x0a, 0x1f, 0x0a, 0x0a };
+	static const unsigned char under[7] = { 0, 0, 0, 0, 0, 0, 0x1f };
+	static const unsigned char comma[7] = { 0, 0, 0, 0, 0x0c, 0x04, 0x08 };
+	static const unsigned char quote[7] = { 0x0c, 0x04, 0x08, 0, 0, 0, 0 };
+	static const unsigned char star[7] = { 0, 0x04, 0x15, 0x0e, 0x15, 0x04, 0 };
+	static const unsigned char amp[7] = { 0x0c, 0x12, 0x14, 0x08, 0x15, 0x12, 0x0d };
 
 	if (c >= '0' && c <= '9')
 		return digits[c - '0'];
@@ -273,6 +286,19 @@ static const unsigned char *dotRows(unsigned c)
 	case '%': return percent;
 	case '+': return plus;
 	case ' ': return blank;
+	case '<': return less;
+	case '>': return greater;
+	case '=': return equal;
+	case '(': return lparen;
+	case ')': return rparen;
+	case '!': return bang;
+	case '?': return question;
+	case '#': return hash;
+	case '_': return under;
+	case ',': return comma;
+	case '\'': return quote;
+	case '*': return star;
+	case '&': return amp;
 	default: return NULL;
 	}
 }
@@ -377,21 +403,75 @@ static double segmentsChar(Ctx *c, unsigned ch, double x, double base)
 
 /* --- the system font, laid into the canvas ---------------------------------- */
 
+/*
+ * The system font at the height of a digit: made once for each size (the
+ * windows of the dockapps draw hundreds of characters a frame), forgotten
+ * when the system fonts change.
+ */
+#define FONT_CACHE 16
+
+static struct {
+	WMScreen *scr;
+	Bool bold;
+	int size;
+	WMFont *font;
+} fontCache[FONT_CACHE];
+static int fontNext;
+static double digitRatio[2];	/* a digit's height of the font's size, regular and bold; 0: not measured */
+static WMScreen *ratioScreen;
+static Bool observing;
+
+static void forgetFonts(void *observer, WMNotification *n)
+{
+	int i;
+
+	(void)observer;
+	(void)n;
+	for (i = 0; i < FONT_CACHE; i++) {
+		if (fontCache[i].font)
+			WMReleaseFont(fontCache[i].font);
+		fontCache[i].font = NULL;
+	}
+	digitRatio[0] = digitRatio[1] = 0;
+}
+
 static WMFont *fontFor(WMScreen *scr, double pixels, Bool bold)
 {
-	WMFont *ref = bold ? WMBoldSystemFontOfSize(scr, 100) : WMSystemFontOfSize(scr, 100), *font;
-	const W_Glyph *g;
-	double ratio = 0.72;
-	int size;
+	int size, i;
+	WMFont *font;
 
-	if (ref == NULL)
-		return NULL;
-	g = W_FontGlyph(ref, '0');
-	if (g && g->height > 0)
-		ratio = g->height / 100.0;
-	WMReleaseFont(ref);
-	size = (int)(pixels / ratio + 0.5) > 4 ? (int)(pixels / ratio + 0.5) : 4;
+	if (!observing) {
+		WMAddNotificationObserver(forgetFonts, NULL, WMSystemFontsDidChangeNotification, NULL);
+		observing = True;
+	}
+	if (ratioScreen != scr) {
+		digitRatio[0] = digitRatio[1] = 0;
+		ratioScreen = scr;
+	}
+	if (digitRatio[bold ? 1 : 0] <= 0) {
+		WMFont *ref = bold ? WMBoldSystemFontOfSize(scr, 100) : WMSystemFontOfSize(scr, 100);
+		const W_Glyph *g = ref ? W_FontGlyph(ref, '0') : NULL;
+
+		digitRatio[bold ? 1 : 0] = g && g->height > 0 ? g->height / 100.0 : 0.72;
+		if (ref)
+			WMReleaseFont(ref);
+	}
+	size = (int)(pixels / digitRatio[bold ? 1 : 0] + 0.5);
+	if (size < 4)
+		size = 4;
+	for (i = 0; i < FONT_CACHE; i++)
+		if (fontCache[i].font && fontCache[i].scr == scr && fontCache[i].bold == bold && fontCache[i].size == size)
+			return WMRetainFont(fontCache[i].font);
 	font = bold ? WMBoldSystemFontOfSize(scr, size) : WMSystemFontOfSize(scr, size);
+	if (font == NULL)
+		return NULL;
+	if (fontCache[fontNext].font)
+		WMReleaseFont(fontCache[fontNext].font);
+	fontCache[fontNext].scr = scr;
+	fontCache[fontNext].bold = bold;
+	fontCache[fontNext].size = size;
+	fontCache[fontNext].font = WMRetainFont(font);
+	fontNext = (fontNext + 1) % FONT_CACHE;
 	return font;
 }
 
@@ -709,6 +789,44 @@ void WMDockLookStringCentred(Canvas *cv, WMScreen *scr, WMDockDigits digits, dou
 	double w = WMDockLookString(cv, scr, digits, 0, baseline, height, on, off, text, False);
 
 	WMDockLookString(cv, scr, digits, cx - w / 2, baseline, height, on, off, text, True);
+}
+
+void WMDockLookCells(Canvas *cv, WMScreen *scr, WMDockDigits digits, double x, double baseline, double height,
+		     double cell, double advance, uint32_t on, uint32_t off, const char *text)
+{
+	size_t i = 0, len = text ? strlen(text) : 0;
+	Ctx c;
+
+	ctxInit(&c, cv, scr, digits, height, on, off, False);
+	while (i < len) {
+		unsigned cp;
+		int n = wutf8_decode(text + i, len - i, &cp);
+		char one[8];
+		double w;
+
+		if (n <= 0 || n >= (int)sizeof(one))
+			break;
+		memcpy(one, text + i, (size_t)n);
+		one[n] = 0;
+		i += (size_t)n;
+		if (cp != ' ' && cv) {
+			c.draw = False;
+			w = ctxString(&c, 0, baseline, one) - trailing(&c);
+			if (w > cell && w > 0) {
+				/* wider than its cell (an M in dots, a W of the font): smaller, in the middle of it */
+				Ctx s;
+
+				ctxInit(&s, cv, scr, digits, height * cell / w, on, off, True);
+				ctxString(&s, x, baseline, one);
+				ctxEnd(&s);
+			} else {
+				c.draw = True;
+				ctxString(&c, x + (cell - w) / 2, baseline, one);
+			}
+		}
+		x += advance;
+	}
+	ctxEnd(&c);
 }
 
 double WMDockLookFitHeight(WMScreen *scr, WMDockDigits digits, const char *text, double width, double height)

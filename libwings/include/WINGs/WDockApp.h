@@ -59,7 +59,13 @@ typedef struct DockAppSpec {
 	void (*settings_changed)(DockApp *app, void *data);
 } DockAppSpec;
 
-/* runs the dockapp until it quits; returns the exit status */
+/*
+ * runs the dockapp until it quits; returns the exit status. With
+ * WMDOCKAPP_RENDER=DIR in its environment it draws its previews instead (the
+ * cards of WPrefs' Appearance): one tick, then draw for each line of
+ * DIR/looks ("SIZE;Palette=...;Digits=...;View=..."), into DIR/N.argb,
+ * on no display and saving nothing; "done" on its output
+ */
 int dockapp_run(int *argc, char **argv, const DockAppSpec *spec);
 /* asks for a repaint */
 void dockapp_redraw(DockApp *app);

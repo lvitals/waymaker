@@ -37,6 +37,11 @@ double mon_text(Canvas *cv, const SegmentParam *p, double x, double y, double ad
 {
 	double gw = p->hlength + p->width, gh = 2 * p->vlength + p->width, d = p->width * 1.2;
 
+	if (!look_segments()) {
+		/* the look's style, in the same cells */
+		look_string(cv, p, x, y, advance, color, 0, s);
+		return x + advance * (double)strlen(s);
+	}
 	for (; *s; s++, x += advance) {
 		switch (*s) {
 		case ' ':

@@ -11,6 +11,8 @@
 #include <string.h>
 #include <sys/time.h>
 
+#include <WINGs/WBackend.h>	/* the previews: a screen of no display */
+
 struct DockApp {
 	/* these two fields must come first, in this order (a libwings widget) */
 	int widgetClass;
@@ -231,6 +233,66 @@ static void tick(void *data)
 	dockapp_redraw(app);
 }
 
+/*
+ * The previews of the looks (WPrefs › Dockapps › Appearance): with
+ * WMDOCKAPP_RENDER naming a folder, the dockapp draws itself once for each
+ * line of its file looks, on no display, and quits. A line is the size in
+ * pixels, then KEY=VALUE pairs set in its domain for the picture only (never
+ * saved): Palette, Digits, the colors, its face (View); separated by ;. The
+ * pictures go to <n>.argb (n from 0): "width height\n", then the
+ * premultiplied ARGB pixels. "done" on the output tells they are there.
+ */
+static int renderLooks(DockApp *app, const char *dir)
+{
+	WMUserDefaults *db = dockapp_defaults(app->spec->name);
+	char path[1024], line[1024];
+	FILE *in, *out;
+	int n = 0;
+
+	app->screen = WMCreateScreen(WMCreateHeadlessBackend(DOCKAPP_SIZE, DOCKAPP_SIZE));
+	if (app->screen == NULL)
+		return EXIT_FAILURE;
+	snprintf(path, sizeof(path), "%s/looks", dir);
+	if ((in = fopen(path, "r")) == NULL)
+		return EXIT_FAILURE;
+	if (app->spec->tick)
+		app->spec->tick(app, app->spec->data);	/* what it shows read once, as the first second does */
+	while (fgets(line, sizeof(line), in)) {
+		char *save = NULL, *field = strtok_r(line, ";\n", &save);
+		int size = field ? atoi(field) : 0;
+		Canvas *cv;
+
+		if (size < 8 || size > 1024)
+			break;
+		while ((field = strtok_r(NULL, ";\n", &save)) != NULL) {
+			char *eq = strchr(field, '=');
+
+			if (eq && db) {
+				*eq = 0;
+				WMSetUDStringForKey(db, eq + 1, field);
+			}
+		}
+		readLook(app);
+		if (app->spec->settings_changed)
+			app->spec->settings_changed(app, app->spec->data);
+		cv = canvas_create((unsigned)size, (unsigned)size);
+		if (cv == NULL)
+			break;
+		app->spec->draw(app, cv, app->spec->data);
+		snprintf(path, sizeof(path), "%s/%d.argb", dir, n++);
+		if ((out = fopen(path, "wb")) != NULL) {
+			fprintf(out, "%u %u\n", cv->width, cv->height);
+			fwrite(cv->pixels, sizeof(uint32_t), (size_t)cv->width * cv->height, out);
+			fclose(out);
+		}
+		canvas_destroy(cv);
+	}
+	fclose(in);
+	printf("done\n");
+	fflush(stdout);
+	return EXIT_SUCCESS;
+}
+
 int dockapp_run(int *argc, char **argv, const DockAppSpec *spec)
 {
 	DockApp *app = calloc(1, sizeof(*app));
@@ -241,6 +303,8 @@ int dockapp_run(int *argc, char **argv, const DockAppSpec *spec)
 		return EXIT_FAILURE;
 	app->spec = spec;
 	WMInitializeApplication(spec->name, argc, argv);
+	if (getenv("WMDOCKAPP_RENDER"))
+		return renderLooks(app, getenv("WMDOCKAPP_RENDER"));
 	app->screen = WMOpenScreen(NULL);
 	if (app->screen == NULL) {
 		fprintf(stderr, "%s: cannot open the display\n", spec->name);

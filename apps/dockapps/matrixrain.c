@@ -163,7 +163,7 @@ void matrix_draw(const MatrixRain *m, Canvas *cv)
 
 			if (blank(c->val))
 				continue;
-			segment_alpha(cv, &m->glyph, x0 + j * m->char_width, (m->bezel ? 2 : 0) + i * m->char_height,
+			look_alpha(cv, &m->glyph, x0 + j * m->char_width, (m->bezel ? 2 : 0) + i * m->char_height,
 				      c->is_head ? MATRIX_COLOR_HEAD : MATRIX_COLOR, 0, (char)c->val);
 		}
 	if (m->bezel)
@@ -176,7 +176,7 @@ static void centred_text(Canvas *cv, const char *text, double cx, double y, doub
 	SegmentParam p = segment_param_scaled(&segment_param_8x12, k);
 	double advance = 9 * k;
 
-	segment_alpha_string(cv, &p, cx - advance * (double)strlen(text) / 2 + k, y, advance, on, 0, text);
+	look_string(cv, &p, cx - advance * (double)strlen(text) / 2 + k, y, advance, on, 0, text);
 }
 
 void matrix_draw_hint(Canvas *cv, const char *text, double alpha)
