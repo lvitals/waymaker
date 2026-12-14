@@ -21,7 +21,7 @@
  * it shows on this workspace (as the Dock's: hider.c), hiding toward the
  * nearest side of the screen. Each workspace has its own (ClipBehaviors,
  * an array, one per workspace, the first workspace's first): one not said
- * is Always on Top.
+ * is raised and lowered under the pointer (AutoRaiseLower).
  * Its menu also has Dynamic Workspaces (DynamicWorkspaces: past the last
  * workspace a new one is made, the empty ones at the end go once left:
  * workspace.c), the icon (ClipIcon: Grid, an SVG of one hollow
@@ -50,10 +50,11 @@ enum { CLIP_IDLE, CLIP_FORWARD, CLIP_REWIND };
 static struct {
 	struct wm_server *server;
 	struct wlr_scene_buffer *node;
+	struct wlr_scene_buffer *ghost;	/* carried beside the Dock: where it goes, dimmed */
 	struct wlr_box area;	/* the output it is on */
 	int px, py;	/* where it is on it */
 	int edge;	/* the side it is fixed to, EDGE_NONE: free */
-	bool joined;	/* the head of the Dock: placed, hidden and shown with it (dock.c) */
+	bool joined;	/* in a cell of the Dock, as one of its icons: placed, hidden and shown with it (dock.c) */
 	int joinOffX, joinOffY;	/* how far out the Dock is hidden now */
 	bool collapsed;	/* its icons hidden */
 	int x0, y0, x1, y1;	/* the cells its icons take on this workspace, itself at 0,0 */
@@ -686,7 +687,7 @@ void clip_output_changed(struct wm_server *server)
 		return;
 	keep_inside();
 	clip_update();
-	dock_check_join();	/* the places known now: on the Dock's line, its head */
+	dock_check_join();	/* the places known now: beside the Dock, joined to it */
 }
 
 /* the icon yard leaves the corner when the Workspaces Dock is there and shown */
@@ -832,7 +833,7 @@ bool clip_motion(double lx, double ly)
 			/* only moved while carried, it and the icons stuck to it: laid out (the place the
 			 * windows leave) when put down */
 			place();
-			dock_place_tiles();
+			dock_clip_moving();	/* its icons turn as it goes (ArrangeDockIcons) */
 		}
 		return true;
 	}
@@ -1094,8 +1095,10 @@ bool clip_button(struct wm_server *server, uint32_t button, bool pressed)
 
 		if (clip.taken) {
 			clip.taken = false;
-			if (clip.hold.cancelled)
+			if (clip.hold.cancelled) {
+				clip_show_ghost(false, 0, 0);
 				return true;	/* a finger slid off it: neither moved nor clicked */
+			}
 			if (clip.moved) {
 				save();
 				dock_clip_dropped();	/* on the Dock's line: joined to it */
@@ -1170,7 +1173,7 @@ bool clip_axis(struct wm_server *server, double delta)
 }
 
 /*
- * Joined to the Dock (dock.c places it at the head of the Dock, x, y on the
+ * Joined to the Dock (dock.c places it in a cell of the Dock, x, y on the
  * screen, and says how far the Dock is out), or apart again.
  */
 void clip_join(bool joined, int edge, int x, int y, int offx, int offy, const struct wlr_box *area, float opacity)
@@ -1240,15 +1243,15 @@ void clip_set_edge(int edge)
 	dock_refresh(clip.server);
 }
 
-/* ClipBehaviors = (OnTop, DodgeWindows, ...): the workspace's; not said, Always on Top */
+/* ClipBehaviors = (OnTop, DodgeWindows, ...): the workspace's; not said, AutoRaiseLower */
 int clip_workspace_behavior(int workspace)
 {
 	WMPropList *list = defaults_get("ClipBehaviors"), *v;
 
 	if (list && WMIsPLArray(list) && workspace >= 0 && workspace < WMGetPropListItemCount(list) &&
 	    (v = WMGetFromPLArray(list, workspace)) != NULL && WMIsPLString(v))
-		return dock_behavior_named(WMGetFromPLString(v), DOCK_ON_TOP);
-	return DOCK_ON_TOP;
+		return dock_behavior_named(WMGetFromPLString(v), DOCK_AUTO_RAISE);
+	return DOCK_AUTO_RAISE;
 }
 
 /* chosen in its menu for a workspace: ClipBehaviors written, the ones before it as they show now */
@@ -1317,7 +1320,7 @@ void clip_init(struct wm_server *server)
 	clip.collapseTimer = wl_event_loop_add_timer(wl_display_get_event_loop(server->display), collapse_now, NULL);
 	clip_output_changed(server);
 	clip_apply_behavior();
-	dock_check_join();	/* on the Dock's line: its head */
+	dock_check_join();	/* beside the Dock: joined to it */
 }
 
 /* Window Maker's ClipRaiseLowerKey */
@@ -1327,8 +1330,33 @@ void clip_raise_lower(void)
 		hider_raise_lower(&clip.hider);
 }
 
-/* joined at the head of the Dock: its node, which the Dock's copies on the other monitors show too */
+/* joined to the Dock: its node, which the Dock's copies on the other monitors show too */
 struct wlr_scene_buffer *clip_joined_node(void)
 {
 	return clip.server && clip.joined && enabled() ? clip.node : NULL;
+}
+
+/*
+ * Carried beside the Dock, the place it will take there (x, y), dimmed, as
+ * an icon carried to a dock shows its own (dock.c: show_ghost), over the
+ * Workspaces Dock carried (held near that place, it would hide it); not
+ * shown when show is false.
+ */
+void clip_show_ghost(bool show, int x, int y)
+{
+	if (!show || clip.node == NULL || clip.node->buffer == NULL) {
+		if (clip.ghost) {
+			wlr_scene_node_destroy(&clip.ghost->node);
+			clip.ghost = NULL;
+		}
+		return;
+	}
+	if (clip.ghost == NULL) {
+		clip.ghost = wlr_scene_buffer_create(clip.node->node.parent, clip.node->buffer);
+		if (clip.ghost == NULL)
+			return;
+		wlr_scene_buffer_set_opacity(clip.ghost, 0.45f);
+		wlr_scene_node_place_above(&clip.ghost->node, &clip.node->node);	/* seen over it, held near */
+	}
+	wlr_scene_node_set_position(&clip.ghost->node, x, y);
 }

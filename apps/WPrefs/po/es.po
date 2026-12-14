@@ -1525,8 +1525,8 @@ msgstr "Aplicaciones en ejecución"
 msgid "Glow (0: off)"
 msgstr "Brillo (0: apagado)"
 
-msgid "Wrap the Dock's icons around the screen edges"
-msgstr "Doblar los iconos del Dock en los bordes"
+msgid "Arrange the docks' icons to stay on the screen as the docks move"
+msgstr "Ordenar los iconos de los docks para que sigan en la pantalla al moverlos"
 
 msgid "Save the session (the running applications) when quitting"
 msgstr "Guardar la sesión (las aplicaciones en ejecución) al salir"

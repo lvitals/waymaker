@@ -62,15 +62,16 @@ static void testFramedWindow(void)
 	/* WorkspaceBack of Window Maker in the empty corner */
 	CHECK_INT(rgb(img, 790, 590), 0x505075);
 	/*
-	 * the window: cascaded at 32, 32 from the free space; the Clip, Always
-	 * on Top in the top left corner, keeps a tile free along both sides it
-	 * is against (dock.c: clip_insets), so 32 + 64 in x and in y; its title
-	 * bar starts there, black when focused
+	 * the window: cascaded at 32, 32 from the free space; the Clip in the top
+	 * left corner, fixed to the left side, Auto Raise & Lower by default and
+	 * without icons, keeps a tile free along that side only (dock.c:
+	 * clip_insets), so 32 + 64 in x, 32 in y; its title bar starts there,
+	 * black when focused
 	 */
 	for (y = 0; y < 200 && titleTop < 0; y++)
 		if (rgb(img, 200, y) != 0x505075)
 			titleTop = y;
-	CHECK_INT(titleTop, 32 + 64);
+	CHECK_INT(titleTop, 32);
 	for (y = titleTop; y < titleTop + 60; y++)
 		if (rgb(img, 200, y) == 0x000000)
 			title++;

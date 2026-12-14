@@ -837,12 +837,12 @@ static Option options[] = {
 	  NULL, NULL, NULL, NULL, 0 },
 	/*
 	 * The Workspaces Dock: its own behavior on each workspace (ClipBehaviors,
-	 * one per workspace; not said: Always on Top). Two rows: the workspace, and
+	 * one per workspace; not said: AutoRaiseLower). Two rows: the workspace, and
 	 * how it shows there; ClipBehaviors itself has no row (no frame).
 	 */
 	{ S_DOCK, "ClipBehaviorWorkspace", N_("Workspaces dock (the Clip): workspace"), "0", CHOICE, clipWorkspaces,
 	  clipWorkspaceTitles, N_("Showing"), NULL, NULL, NULL, NULL, 0 },
-	{ S_DOCK, "ClipBehaviorShown", N_("Workspaces dock on that workspace"), "OnTop", CHOICE, behaviors, behaviorTitles,
+	{ S_DOCK, "ClipBehaviorShown", N_("Workspaces dock on that workspace"), "AutoRaiseLower", CHOICE, behaviors, behaviorTitles,
 	  N_("Showing"), NULL, NULL, NULL, NULL, 0 },
 	{ S_DOCK, "ClipBehaviors", N_("Workspaces dock on each workspace"), "", PLIST, NULL, NULL, NULL, NULL, NULL, NULL,
 	  NULL, 0 },
@@ -1245,8 +1245,9 @@ static Option options[] = {
 	  activeMarkTitles, N_("Running applications"), NULL, NULL, NULL, NULL, 0 },
 	{ S_DOCK, "DockMarkGlow", N_("Glow (0: off)"), "40", SLIDER, NULL, NULL,
 	  N_("Running applications"), NULL, NULL, NULL, NULL, 0 },
-	{ S_DOCK, "WrapAppiconsInDock", N_("Wrap the Dock's icons around the screen edges"), "YES", SWITCH, NULL,
-	  NULL, N_("Docked applications"), NULL, NULL, NULL, NULL, 0 },
+	/* moved where some icons would be off the screen, a dock's icons turn to show them all */
+	{ S_DOCK, "ArrangeDockIcons", N_("Arrange the docks' icons to stay on the screen as the docks move"), "YES",
+	  SWITCH, NULL, NULL, N_("Docked applications"), NULL, NULL, NULL, NULL, 0 },
 	{ S_SESSION, "SaveSessionOnExit", N_("Save the session (the running applications) when quitting"), "NO",
 	  SWITCH, NULL, NULL, N_("Session"), NULL, NULL, NULL, NULL, 0 },
 	/* what the capture keys run: edited in Keyboard Shortcuts, beside their key (keyCommand) */
@@ -1758,7 +1759,7 @@ static void drawWorkspaceTile(int current, int count)
 /*
  * --- the Workspaces Dock on each workspace (ClipBehaviors) ---------------------------------
  * ClipBehaviors = (OnTop, DodgeWindows, ...): the first workspace's first.
- * One not in it (or unknown): Always on Top, as the compositor does (clip.c). The page
+ * One not in it (or unknown): AutoRaiseLower, as the compositor does (clip.c). The page
  * shows one workspace at a time (ClipBehaviorWorkspace, the current one at
  * first) and how the Workspaces Dock shows there (ClipBehaviorShown); both
  * are only the page's, never saved.
@@ -1785,7 +1786,7 @@ static WMPropList *clipBehaviorList(void)
 static const char *clipBehaviorOf(int workspace)
 {
 	WMPropList *list = clipBehaviorList(), *v;
-	const char *found = "OnTop";
+	const char *found = "AutoRaiseLower";
 	int i;
 
 	if (list && workspace >= 0 && workspace < WMGetPropListItemCount(list) &&

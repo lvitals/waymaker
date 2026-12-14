@@ -1525,8 +1525,8 @@ msgstr "実行中のアプリケーション"
 msgid "Glow (0: off)"
 msgstr "グロー (0: オフ)"
 
-msgid "Wrap the Dock's icons around the screen edges"
-msgstr "ドックのアイコンを画面端で折り返す"
+msgid "Arrange the docks' icons to stay on the screen as the docks move"
+msgstr "ドックを動かしてもアイコンが画面内に収まるよう並べ替える"
 
 msgid "Save the session (the running applications) when quitting"
 msgstr "終了時にセッション (実行中のアプリ) を保存"

@@ -122,8 +122,8 @@ msgstr "חופשי"
 msgid "Position"
 msgstr "מיקום"
 
-msgid "Waymaker: a click opens the preferences, a double click hides the docked icons"
-msgstr "Waymaker: לחיצה פותחת את ההעדפות, לחיצה כפולה מסתירה את הסמלים שבמעגן"
+msgid "Waymaker: a click opens the main menu, a double click hides the docked icons"
+msgstr "Waymaker: לחיצה פותחת את התפריט הראשי, לחיצה כפולה מסתירה את הסמלים שבמעגן"
 
 msgid "Dock"
 msgstr "מעגן"

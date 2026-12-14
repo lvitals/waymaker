@@ -1525,8 +1525,8 @@ msgstr "Laufende Anwendungen"
 msgid "Glow (0: off)"
 msgstr "Leuchten (0: aus)"
 
-msgid "Wrap the Dock's icons around the screen edges"
-msgstr "Dock-Symbole um die Bildschirmränder führen"
+msgid "Arrange the docks' icons to stay on the screen as the docks move"
+msgstr "Symbole der Docks beim Verschieben auf dem Bildschirm halten"
 
 msgid "Save the session (the running applications) when quitting"
 msgstr "Sitzung (laufende Anwendungen) beim Beenden speichern"

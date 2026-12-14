@@ -14,6 +14,8 @@
  *     Top); Window Maker's
  *     default is NO), NoWindowOverIcons (NO: maximized windows cover the
  *     appicons), DontConfirmKill (NO),
+ *   ArrangeDockIcons (YES: a dock moved where some of its icons would be off
+ *     the screen turns them, mirrored or a quarter round, to show them all),
  *   WorkspaceNameDisplayPosition (center; none, top, bottom, topleft,
  *     topright, bottomleft, bottomright),
  *   RootMenuKey (F12), WindowListKey (F11), WindowMenuKey (Control+Escape),

@@ -122,8 +122,8 @@ msgstr "自由"
 msgid "Position"
 msgstr "位置"
 
-msgid "Waymaker: a click opens the preferences, a double click hides the docked icons"
-msgstr "Waymaker: クリックで設定を開き、ダブルクリックでドックのアイコンを隠す"
+msgid "Waymaker: a click opens the main menu, a double click hides the docked icons"
+msgstr "Waymaker: クリックでメインメニューを開き、ダブルクリックでドックのアイコンを隠す"
 
 msgid "Dock"
 msgstr "ドック"

@@ -597,6 +597,76 @@ void rootmenu_open(struct wm_server *server, int x, int y, bool keyboard)
 	embed_run();
 }
 
+/*
+ * Beside a tile (the Dock's main tile), on the side named (EDGE_LEFT: left
+ * of it...), lined up with it; EDGE_NONE: the side of the monitor with the
+ * most room. Whole on the monitor of the tile. A second time closes it.
+ */
+void rootmenu_open_beside(struct wm_server *server, const struct wlr_box *tile, int side)
+{
+	WMMenu *menu = root_menu();
+	struct wlr_box b;
+	WMSize size;
+	int w, h, x, y;
+
+	if (WMIsMenuVisible(menu)) {
+		WMCloseMenu(menu);
+		embed_run();
+		return;
+	}
+	size = WMGetMenuSize(menu);
+	w = (int)size.width;
+	h = (int)size.height;
+	if (monitor_at(server, tile->x + tile->width / 2, tile->y + tile->height / 2, &b) == NULL) {
+		rootmenu_open(server, tile->x + tile->width / 2, tile->y + tile->height / 2, false);
+		return;
+	}
+	if (side == EDGE_NONE) {
+		/* the roomiest of the four, sideways first when as roomy (a menu is taller than wide) */
+		int room[4] = { tile->x - b.x - w, b.x + b.width - tile->x - tile->width - w,
+				tile->y - b.y - h, b.y + b.height - tile->y - tile->height - h };
+		int e;
+
+		side = EDGE_RIGHT;
+		for (e = EDGE_LEFT; e <= EDGE_BOTTOM; e++)
+			if (room[e] > room[side] + (e >= EDGE_TOP ? 0 : -1))
+				side = e;
+	}
+	switch (side) {
+	case EDGE_LEFT:
+		x = tile->x - w;
+		y = tile->y;
+		break;
+	case EDGE_RIGHT:
+		x = tile->x + tile->width;
+		y = tile->y;
+		break;
+	case EDGE_TOP:
+		x = tile->x;
+		y = tile->y - h;
+		break;
+	default:
+		x = tile->x;
+		y = tile->y + tile->height;
+		break;
+	}
+	/* lined up with the tile, toward the inside of the monitor when it does not fit */
+	if (x + w > b.x + b.width)
+		x = side == EDGE_TOP || side == EDGE_BOTTOM ? tile->x + tile->width - w : b.x + b.width - w;
+	if (y + h > b.y + b.height)
+		y = side == EDGE_LEFT || side == EDGE_RIGHT ? tile->y + tile->height - h : b.y + b.height - h;
+	if (x + w > b.x + b.width)
+		x = b.x + b.width - w;
+	if (y + h > b.y + b.height)
+		y = b.y + b.height - h;
+	if (x < b.x)
+		x = b.x;
+	if (y < b.y)
+		y = b.y;
+	WMPopUpMenuFromView(menu, NULL, x, y);
+	embed_run();
+}
+
 /* the SHORTCUT keys of the menu's entries, everywhere: true when one ran */
 bool rootmenu_shortcut(struct wm_server *server, uint32_t mods, xkb_keysym_t sym)
 {

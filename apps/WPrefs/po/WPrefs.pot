@@ -2053,7 +2053,7 @@ msgstr ""
 msgid "Glow (0: off)"
 msgstr ""
 
-msgid "Wrap the Dock's icons around the screen edges"
+msgid "Arrange the docks' icons to stay on the screen as the docks move"
 msgstr ""
 
 msgid "Save the session (the running applications) when quitting"

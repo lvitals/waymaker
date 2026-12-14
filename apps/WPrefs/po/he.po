@@ -1525,8 +1525,8 @@ msgstr "יישומים פועלים"
 msgid "Glow (0: off)"
 msgstr "זוהר (0: כבוי)"
 
-msgid "Wrap the Dock's icons around the screen edges"
-msgstr "גלישת הסמלים של המעגן סביב קצוות המסך"
+msgid "Arrange the docks' icons to stay on the screen as the docks move"
+msgstr "סידור סמלי המעגנים כך שיישארו על המסך בעת הזזתם"
 
 msgid "Save the session (the running applications) when quitting"
 msgstr "שמירת ההפעלה (היישומים הפועלים) ביציאה"

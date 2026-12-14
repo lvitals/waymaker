@@ -1280,7 +1280,10 @@ static void testPlacement(void)
 /*
  * The Workspaces Dock fixed to a side, Always on Top: a strip along each
  * side it is against is kept free, both in a corner, with icons or not.
- * Float on Top (the Dock and the Clip): none, the Dock's column neither. A window placed in the center goes to the middle of what is left.
+ * Float on Top (the Dock and the Clip): none, the Dock's column neither;
+ * nothing said (Auto Raise & Lower) and no icons, the strip along the side
+ * it is fixed to only. A
+ * window placed in the center goes to the middle of what is left.
  */
 static void testClipKeepsPlace(void)
 {
@@ -1294,9 +1297,9 @@ static void testClipKeepsPlace(void)
 		/* Float on Top, both docks: over the windows, nothing kept free */
 		{ "ClipBehaviors = (FloatOnTop); DockBehavior = FloatOnTop;", "Position = \"0,0\"; Edge = Left;", "\"1,0\"",
 		  0, 0, 0 },
-		/* nothing said: Always on Top in the corner, the strips along both its sides */
-		{ "", "Position = \"0,0\"; Edge = Left;", NULL, 64, 64, 64 },
-		{ "", "", NULL, 64, 64, 64 },
+		/* nothing said: Auto Raise & Lower in the corner, no icons: the side it is fixed to */
+		{ "", "Position = \"0,0\"; Edge = Left;", NULL, 64, 0, 64 },
+		{ "", "", NULL, 64, 0, 64 },
 	};
 	char dir[256], sub[300], prefs[320], state[320];
 	int i;

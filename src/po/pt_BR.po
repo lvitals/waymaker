@@ -122,8 +122,8 @@ msgstr "Livre"
 msgid "Position"
 msgstr "Posição"
 
-msgid "Waymaker: a click opens the preferences, a double click hides the docked icons"
-msgstr "Waymaker: um clique abre as preferências, um clique duplo esconde os ícones do Dock"
+msgid "Waymaker: a click opens the main menu, a double click hides the docked icons"
+msgstr "Waymaker: um clique abre o menu principal, um clique duplo esconde os ícones do Dock"
 
 msgid "Dock"
 msgstr "Dock"

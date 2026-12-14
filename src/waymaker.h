@@ -433,6 +433,8 @@ bool embed_key(xkb_keysym_t sym, const char *text, bool pressed, uint32_t mods, 
 /* rootmenu.c */
 void rootmenu_init(struct wm_server *server);
 void rootmenu_open(struct wm_server *server, int x, int y, bool keyboard);
+/* beside a tile, on that side of it (EDGE_LEFT...; EDGE_NONE: the roomiest) */
+void rootmenu_open_beside(struct wm_server *server, const struct wlr_box *tile, int side);
 void menu_origin(struct wm_server *server, int px, int py, int w, int h, int *x, int *y);
 void rootmenu_restore(struct wm_server *server);
 void rootmenu_save(struct wm_server *server);
@@ -835,7 +837,7 @@ void clip_set_workspace_behavior(int workspace, int behavior);
 void clip_behavior_sync(void);	/* another workspace shown: its behavior */
 void clip_workspace_shown(void);	/* another workspace shown: hidden or shown as there, at once */
 bool clip_enabled(void);
-/* joined at the head of the Dock: its node (the Dock's copies show it too); else NULL */
+/* joined to the Dock: its node (the Dock's copies show it too); else NULL */
 struct wlr_scene_buffer *clip_joined_node(void);
 void clip_show(void);
 /* clip.c */
@@ -914,6 +916,8 @@ char *state_path(void);	/* $XDG_CONFIG_HOME/waymaker/WMState */
 void dock_refresh(struct wm_server *server);
 void dock_workspace_shown(void);	/* another workspace shown: hidden or shown as there, at once */
 void dock_place_tiles(void);	/* a frame of a dock's slide: its tiles only moved */
+void dock_clip_moving(void);	/* the Workspaces Dock carried: its icons turn and follow */
+void clip_show_ghost(bool show, int x, int y);	/* the Workspaces Dock carried: where it goes, dimmed */
 void dock_repaint_all(void);
 void dock_output_changed(struct wm_server *server);
 void dock_usable_area(struct wm_server *server, struct wlr_box *box);
