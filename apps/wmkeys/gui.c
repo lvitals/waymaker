@@ -121,7 +121,12 @@ char *gui_open_file(const char *title, const char *folder)
 {
 	WMOpenPanel *panel = WMGetOpenPanel(app.scr);
 
-	if (panel && WMRunModalFilePanelForDirectory(panel, app.win, folder ? folder : getenv("HOME"), title, NULL))
+	if (panel == NULL)
+		return NULL;
+	/* the title on its window; no name proposed: a file is chosen */
+	if (title)
+		WMSetWindowTitle(WMGetFilePanelWindow(panel), title);
+	if (WMRunModalFilePanelForDirectory(panel, app.win, folder ? folder : getenv("HOME"), NULL, NULL))
 		return WMGetFilePanelFileName(panel);
 	return NULL;
 }
@@ -132,9 +137,10 @@ char *gui_save_file(const char *title, const char *folder, const char *name)
 
 	if (panel == NULL)
 		return NULL;
-	if (name)
-		WMSetFilePanelFileName(panel, name);
-	if (WMRunModalFilePanelForDirectory(panel, app.win, folder ? folder : getenv("HOME"), title, NULL))
+	/* the title on its window, the name proposed in its field */
+	if (title)
+		WMSetWindowTitle(WMGetFilePanelWindow(panel), title);
+	if (WMRunModalFilePanelForDirectory(panel, app.win, folder ? folder : getenv("HOME"), name, NULL))
 		return WMGetFilePanelFileName(panel);
 	return NULL;
 }
@@ -1119,6 +1125,8 @@ static struct {
 	Place accounts, agents, projects;
 	WMArray *clients, *tokens, *grants;
 	WMArray *secrets;	/* WMSecretItem*: the secrets of projects */	/* WMSecretItem* */
+	WMArray *projectPlaces;	/* ProjectPlace*: a place for each project */
+	Bool projectsShown;	/* the place that says there is none, in the sidebar */
 	WMArray *accountRows;	/* WMSecretItem* (not owned): the accounts' rows, each client then its profiles */
 	WMArray *texts;	/* char*: the texts the rows show */
 	WMPropList *providers;	/* the broker's Providers */
@@ -1212,13 +1220,18 @@ static void agentsRow(Place *p, int i, Row *out)
 		out->description = keep(wstrprintf(_("until %s"), gui_date(atol(exp))));
 }
 
-/* --- the secrets of projects: their names, never their values (only a command allowed gets them) */
+/* --- the secrets of projects: a place for each project, by its folder; their names, and their values
+ * only when the person asks and allows it on the screen ------------------------------------------- */
 
-static int secretsCount(Place *p)
-{
-	(void)p;
-	return ac.secrets ? (int)WMGetArrayItemCount(ac.secrets) : 0;
-}
+typedef struct {
+	Place place;	/* first: the place is the project */
+	char *name;	/* as the keyring has it, no environment */
+	char *folder;	/* where wmkeys knows it (~ for the home), "" when nowhere */
+	WMArray *items;	/* WMSecretItem* of ac.secrets, not owned */
+	Bool added;	/* in the sidebar */
+} ProjectPlace;
+
+static void secretsOpen(Place *p, int i);
 
 /* "name/environment": the project and its environment apart */
 static char *projectOf(WMSecretItem *it, const char **env)
@@ -1229,33 +1242,191 @@ static char *projectOf(WMSecretItem *it, const char **env)
 	return slash ? wstrndup(full, (size_t)(slash - full)) : wstrdup(full);
 }
 
+/* a folder written for the person: the home as ~ */
+static char *folderShown(const char *dir)
+{
+	const char *home = getenv("HOME");
+	size_t n = home ? strlen(home) : 0;
+
+	if (n > 1 && strncmp(dir, home, n) == 0 && (dir[n] == '/' || dir[n] == 0))
+		return wstrprintf("~%s", dir + n);
+	return wstrdup(dir);
+}
+
+/* the folders of a project, joined (new; "" when wmkeys knows none) */
+static char *foldersOf(const char *name)
+{
+	WMPropList *folders = project_folders(name);
+	char *out = wstrdup(""), *one, *t;
+	int i;
+
+	for (i = 0; i < WMGetPropListItemCount(folders); i++) {
+		one = folderShown(WMGetFromPLString(WMGetFromPLArray(folders, i)));
+		t = wstrprintf("%s%s%s", out, i ? ", " : "", one);
+		wfree(out);
+		wfree(one);
+		out = t;
+	}
+	WMReleasePropList(folders);
+	return out;
+}
+
+static int secretsCount(Place *p)
+{
+	ProjectPlace *pp = (ProjectPlace *)p;
+
+	return p == &ac.projects || pp->items == NULL ? 0 : (int)WMGetArrayItemCount(pp->items);
+}
+
+static WMSecretItem *secretAt(Place *p, int i)
+{
+	ProjectPlace *pp = (ProjectPlace *)p;
+
+	return i >= 0 && i < secretsCount(p) ? WMGetFromArray(pp->items, i) : NULL;
+}
+
 static void secretsRow(Place *p, int i, Row *out)
 {
-	WMSecretItem *s = WMGetFromArray(ac.secrets, i);
+	WMSecretItem *s = secretAt(p, i);
 	const char *env;
 	char *project = projectOf(s, &env);
 
-	(void)p;
 	out->icon = "dialog-password";
 	out->sealed = True;
 	out->title = attrOr(s, NAME_ATTRIBUTE, "?");
-	out->subtitle = keep(env ? wstrprintf(_("%s, environment %s"), project, env) : wstrdup(project));
+	out->subtitle = env ? keep(wstrprintf(_("environment %s"), env)) : _("every environment");
 	out->description = s->modified ? keep(wstrprintf(_("changed %s"), gui_date(s->modified))) : NULL;
 	wfree(project);
 }
 
 static void secretsDelete(Place *p, int i)
 {
-	WMSecretItem *s = WMGetFromArray(ac.secrets, i);
+	WMSecretItem *s = secretAt(p, i);
 	char *text;
 
-	(void)p;
 	if (s == NULL)
 		return;
 	text = wstrprintf(_("The commands of the project \"%s\" will no longer get %s."), attrOr(s, PROJECT_ATTRIBUTE, "?"),
 			  attrOr(s, NAME_ATTRIBUTE, "?"));
 	askDelete(_("Delete Secret"), text, s->path);
 	wfree(text);
+}
+
+/* the whole project removed from wmkeys: every secret of it (all its environments) deleted from the
+ * keyring, its folders forgotten; the folders and their files themselves untouched */
+static void removeProject(ProjectPlace *pp)
+{
+	char *text, *name, *why = NULL;
+	WMArray *paths;
+	int i, n = secretsCount(&pp->place);
+
+	text = wstrprintf(_("The %d secrets of the project \"%s\" are deleted from the keyring, in every environment, and "
+			    "wmkeys forgets its folder%s%s.\n\nThe folder and its files are not touched. Commands run there no "
+			    "longer get these secrets; a backup made before still has them."),
+			  n, pp->name, *pp->folder ? " " : "", pp->folder);
+	if (WMRunAlertPanel(app.scr, app.win, _("Remove Project"), text, _("Remove"), _("Cancel"), NULL) != WAPRDefault) {
+		wfree(text);
+		return;
+	}
+	wfree(text);
+	/* the paths first: the place changes as the keyring says each is gone */
+	paths = WMCreateArrayWithDestructor(n, wfree);
+	for (i = 0; i < n; i++)
+		WMAddToArray(paths, wstrdup(((WMSecretItem *)WMGetFromArray(pp->items, i))->path));
+	name = wstrdup(pp->name);
+	for (i = 0; i < (int)WMGetArrayItemCount(paths); i++)
+		WMSecretsDelete(WMGetFromArray(paths, i), doneOrSay, (void *)(intptr_t)_("Remove Project"));
+	WMFreeArray(paths);
+	if (!project_forget(name, &why)) {
+		gui_error(_("Remove Project"), why);
+		wfree(why);
+	}
+	wfree(name);
+}
+
+static void removeProjectChosen(WMWidget *w, void *data)
+{
+	(void)w;
+	removeProject(data);
+}
+
+/* a project's properties: its name, the place found by it when asked (the place may be gone by then) */
+typedef struct {
+	Panel *panel;
+	char *name;
+} ProjectAsked;
+
+static void projectAskedClosed(void *data)
+{
+	ProjectAsked *pa = data;
+
+	wfree(pa->name);
+	wfree(pa);
+}
+
+static void removeProjectClicked(WMWidget *w, void *data)
+{
+	ProjectAsked *pa = data;
+	ProjectPlace *found = NULL;
+	int i;
+
+	(void)w;
+	for (i = 0; i < (int)WMGetArrayItemCount(ac.projectPlaces) && found == NULL; i++)
+		if (strcmp(((ProjectPlace *)WMGetFromArray(ac.projectPlaces, i))->name, pa->name) == 0)
+			found = WMGetFromArray(ac.projectPlaces, i);
+	panel_close(pa->panel);
+	if (found)
+		removeProject(found);
+}
+
+static void projectMenu(Place *p, WMMenu *m)
+{
+	WMAddMenuItem(m, _("Remove Project\xe2\x80\xa6"), removeProjectChosen, p);
+}
+
+static void projectProperties(Place *p)
+{
+	ProjectPlace *pp = (ProjectPlace *)p;
+	Panel *panel = panel_new(_("Project"), "folder", pp->name, *pp->folder ? pp->folder : NULL);
+	char count[32];
+
+	snprintf(count, sizeof(count), "%d", secretsCount(p));
+	panel_field(panel, _("Project"), pp->name);
+	panel_field(panel, _("Folder"), *pp->folder ? pp->folder : _("not known (kept with wmkeys set-secret)"));
+	panel_field(panel, _("Secrets"), count);
+	panel_note(panel, _("Its secrets go to a command run in its folder: wmkeys run -- COMMAND."));
+	{
+		WMBox *row = panel_row(panel);
+
+		ProjectAsked *pa = wmalloc(sizeof(ProjectAsked));
+
+		pa->panel = panel;
+		pa->name = wstrdup(pp->name);
+		panel_on_close(panel, projectAskedClosed, pa);
+		panel_button(row, _("Remove Project\xe2\x80\xa6"), removeProjectClicked, pa);
+		WMAddBoxSpace(row, 0, True);
+		WMMapSubwidgets(row);
+	}
+	panel_show(panel);
+}
+
+static void freeProjectPlace(ProjectPlace *pp)
+{
+	view_remove_place(&pp->place);
+	wfree(pp->place.name);
+	wfree(pp->name);
+	wfree(pp->folder);
+	WMFreeArray(pp->items);
+	wfree(pp);
+}
+
+/* by folder, then by name: those of one folder side by side */
+static int byFolder(const void *a, const void *b)
+{
+	const ProjectPlace *x = *(ProjectPlace *const *)a, *y = *(ProjectPlace *const *)b;
+	int c = strcmp(*x->folder ? x->folder : "\xff", *y->folder ? y->folder : "\xff");
+
+	return c ? c : strcmp(x->name, y->name);
 }
 
 /* by project, then by name */
@@ -1265,6 +1436,90 @@ static int bySecret(const void *a, const void *b)
 	int c = strcmp(attrOr(x, PROJECT_ATTRIBUTE, ""), attrOr(y, PROJECT_ATTRIBUTE, ""));
 
 	return c ? c : strcmp(attrOr(x, NAME_ATTRIBUTE, ""), attrOr(y, NAME_ATTRIBUTE, ""));
+}
+
+/* the places of the projects as the secrets are now: those gone removed, the new ones added, in the
+ * order of their folders; with none, the place that says how to keep some */
+static void projectsChanged(void)
+{
+	WMArray *now = WMCreateArray(8);
+	int i, j;
+
+	WMSortArray(ac.secrets, bySecret);
+	for (i = 0; i < (int)WMGetArrayItemCount(ac.secrets); i++) {
+		WMSecretItem *s = WMGetFromArray(ac.secrets, i);
+		const char *env;
+		char *name = projectOf(s, &env);
+		ProjectPlace *pp = NULL;
+
+		for (j = 0; j < (int)WMGetArrayItemCount(now) && pp == NULL; j++)
+			if (strcmp(((ProjectPlace *)WMGetFromArray(now, j))->name, name) == 0)
+				pp = WMGetFromArray(now, j);
+		if (pp == NULL) {
+			pp = wmalloc(sizeof(ProjectPlace));
+			pp->name = wstrdup(name);
+			pp->folder = foldersOf(name);
+			pp->items = WMCreateArray(8);
+			pp->place.section = SECTION_PROJECTS;
+			pp->place.name = wstrdup(name);
+			pp->place.icon = "folder";
+			pp->place.count = secretsCount;
+			pp->place.row = secretsRow;
+			pp->place.open = secretsOpen;
+			pp->place.delete_item = secretsDelete;
+			pp->place.properties = projectProperties;
+			pp->place.menu = projectMenu;
+			WMAddToArray(now, pp);
+		}
+		WMAddToArray(pp->items, s);
+		wfree(name);
+	}
+	WMSortArray(now, byFolder);
+	/* the places there already keep their place (and the one shown); the others come and go */
+	for (i = (int)WMGetArrayItemCount(ac.projectPlaces) - 1; i >= 0; i--) {
+		ProjectPlace *old = WMGetFromArray(ac.projectPlaces, i);
+		Bool kept = False;
+
+		for (j = 0; j < (int)WMGetArrayItemCount(now) && !kept; j++) {
+			ProjectPlace *pp = WMGetFromArray(now, j);
+
+			if (strcmp(pp->name, old->name) == 0 && strcmp(pp->folder, old->folder) == 0) {
+				WMFreeArray(old->items);
+				old->items = pp->items;
+				pp->items = NULL;
+				WMReplaceInArray(now, j, old);
+				wfree(pp->place.name);
+				wfree(pp->name);
+				wfree(pp->folder);
+				wfree(pp);
+				kept = True;
+			}
+		}
+		if (!kept)
+			freeProjectPlace(old);
+	}
+	WMEmptyArray(ac.projectPlaces);
+	for (i = 0; i < (int)WMGetArrayItemCount(now); i++) {
+		ProjectPlace *pp = WMGetFromArray(now, i);
+
+		WMAddToArray(ac.projectPlaces, pp);
+		if (!pp->added) {
+			pp->added = True;
+			view_add_place(&pp->place);
+		} else {
+			view_changed(&pp->place);
+		}
+	}
+	WMFreeArray(now);
+	if (WMGetArrayItemCount(ac.projectPlaces) && ac.projectsShown) {
+		view_remove_place(&ac.projects);
+		ac.projectsShown = False;
+	} else if (WMGetArrayItemCount(ac.projectPlaces) == 0 && !ac.projectsShown) {
+		view_add_place(&ac.projects);
+		ac.projectsShown = True;
+	} else if (ac.projectsShown) {
+		view_changed(&ac.projects);
+	}
 }
 
 static void sealedFound(WMArray *items, const char *why, void *data)
@@ -1310,10 +1565,9 @@ static void sealedFound(WMArray *items, const char *why, void *data)
 				WMAddToArray(ac.accountRows, k);
 		}
 	}
-	WMSortArray(ac.secrets, bySecret);
 	view_changed(&ac.accounts);
 	view_changed(&ac.agents);
-	view_changed(&ac.projects);
+	projectsChanged();
 	if (ac.again) {
 		ac.again = False;
 		sealedRefresh();
@@ -1892,38 +2146,184 @@ static void sealedChosen(WMWidget *w, void *data)
 	}
 }
 
-static void deleteSecretClicked(WMWidget *w, void *data)
+typedef struct SecretPanel SecretPanel;
+
+/* a question to the broker for the value: its panel, NULL once the panel is closed */
+typedef struct {
+	SecretPanel *sp;
+	Bool copy;	/* the value then copied, not shown */
+} Revealing;
+
+struct SecretPanel {
+	Panel *panel;
+	WMSecretItem *it;
+	WMTextField *value;
+	WMButton *show;
+	Bool loaded;	/* the value is in the field */
+	Revealing *asking;
+};
+
+static void secretPanelClosed(void *data)
 {
-	Sealed *s = data;
-	char *text = wstrprintf(_("The commands of the project \"%s\" will no longer get %s."),
-				attrOr(s->it, PROJECT_ATTRIBUTE, "?"), attrOr(s->it, NAME_ATTRIBUTE, "?"));
+	SecretPanel *sp = data;
+
+	if (sp->asking)
+		sp->asking->sp = NULL;
+	if (sp->loaded)
+		WMSetTextFieldText(sp->value, "");
+	WMFreeSecretItem(sp->it);
+	wfree(sp);
+}
+
+static void valueCame(WMPropList *answer, const char *why, void *data)
+{
+	Revealing *r = data;
+	SecretPanel *sp = r->sp;
+	const char *value;
+
+	if (sp == NULL) {
+		wfree(r);
+		return;
+	}
+	sp->asking = NULL;
+	value = answer ? pl_get_str(pl_get(answer, "Secrets"), attrOr(sp->it, NAME_ATTRIBUTE, "")) : NULL;
+	if (value == NULL) {
+		WMSetButtonSelected(sp->show, False);
+		if (why)
+			gui_error(_("Project Secret"), why);
+		wfree(r);
+		return;
+	}
+	WMSetTextFieldText(sp->value, value);
+	sp->loaded = True;
+	if (r->copy) {
+		gui_copy(value);
+	} else {
+		WMSetTextFieldSecure(sp->value, False);
+		WMSetButtonSelected(sp->show, True);
+	}
+	wfree(r);
+}
+
+/* the value asked of the broker: the person allows it on the screen */
+static void askValue(SecretPanel *sp, Bool copy)
+{
+	Revealing *r;
+	char *project;
+	const char *env;
+	WMPropList *request;
+
+	if (sp->asking)
+		return;
+	r = wmalloc(sizeof(Revealing));
+	r->sp = sp;
+	r->copy = copy;
+	sp->asking = r;
+	project = projectOf(sp->it, &env);
+	request = pl_dict("Op", "ShowSecret", "Project", attrOr(sp->it, PROJECT_ATTRIBUTE, project), "Name",
+			  attrOr(sp->it, NAME_ATTRIBUTE, ""), NULL);
+	wfree(project);
+	broker_call(request, valueCame, r);
+	WMReleasePropList(request);
+}
+
+static void showValueClicked(WMWidget *w, void *data)
+{
+	SecretPanel *sp = data;
 
 	(void)w;
-	askDelete(_("Delete Secret"), text, s->it->path);
+	if (!WMGetButtonSelected(sp->show)) {
+		WMSetTextFieldSecure(sp->value, True);
+		return;
+	}
+	if (sp->loaded) {
+		WMSetTextFieldSecure(sp->value, False);
+		return;
+	}
+	WMSetButtonSelected(sp->show, False);	/* pressed once it came */
+	askValue(sp, False);
+}
+
+static void copyValueClicked(WMWidget *w, void *data)
+{
+	SecretPanel *sp = data;
+	char *text;
+
+	(void)w;
+	if (!sp->loaded) {
+		askValue(sp, True);
+		return;
+	}
+	text = WMGetTextFieldText(sp->value);
+	gui_copy(text);
+	memset(text, 0, strlen(text));
 	wfree(text);
-	panel_close(s->panel);
+}
+
+static void deleteSecretClicked(WMWidget *w, void *data)
+{
+	SecretPanel *sp = data;
+	char *text = wstrprintf(_("The commands of the project \"%s\" will no longer get %s."),
+				attrOr(sp->it, PROJECT_ATTRIBUTE, "?"), attrOr(sp->it, NAME_ATTRIBUTE, "?"));
+
+	(void)w;
+	askDelete(_("Delete Secret"), text, sp->it->path);
+	wfree(text);
+	panel_close(sp->panel);
 }
 
 static void secretsOpen(Place *p, int i)
 {
-	WMSecretItem *it = WMGetFromArray(ac.secrets, i);
+	WMSecretItem *it = secretAt(p, i);
+	SecretPanel *sp;
 	const char *env;
-	char *project = projectOf(it, &env);
-	Sealed *s = sealedPanel(it, _("Project Secret"), "dialog-password", attrOr(it, NAME_ATTRIBUTE, "?"), project);
+	char *project, *folder;
 	WMBox *row;
 
-	(void)p;
-	panel_field(s->panel, _("Project"), project);
-	panel_field(s->panel, _("Environment"), env ? env : _("none"));
-	panel_field(s->panel, _("Kept"), it->created ? gui_date(it->created) : NULL);
-	panel_field(s->panel, _("Changed"), it->modified ? gui_date(it->modified) : NULL);
-	panel_warning(s->panel, _("Its value is sealed: only a command you allow on the screen gets it "
-				  "(wmkeys run -- COMMAND, in the project's folder)."));
-	row = panel_row(s->panel);
-	panel_button(row, _("Delete"), deleteSecretClicked, s);
+	if (it == NULL)
+		return;
+	project = projectOf(it, &env);
+	folder = foldersOf(project);
+	sp = wmalloc(sizeof(SecretPanel));
+	sp->it = copyItem(it);
+	sp->panel = panel_new(_("Project Secret"), "dialog-password", attrOr(it, NAME_ATTRIBUTE, "?"), project);
+	panel_on_close(sp->panel, secretPanelClosed, sp);
+	sp->value = panel_entry(sp->panel, _("Value"), "", True);
+	WMSetTextFieldEditable(sp->value, False);
+	/* bullets while it is sealed: something is there, not yet shown */
+	WMSetTextFieldPlaceholder(sp->value, "\xe2\x97\x8f\xe2\x97\x8f\xe2\x97\x8f\xe2\x97\x8f\xe2\x97\x8f\xe2\x97\x8f\xe2\x97\x8f\xe2\x97\x8f\xe2\x97\x8f\xe2\x97\x8f\xe2\x97\x8f\xe2\x97\x8f");
+	/* against the field: its key shows it (asked of the broker, allowed on the screen), then Copy */
+	row = panel_joined(sp->value);
+	sp->show = WMCreateButton(row, WBTToggle);
+	{
+		WMPixmap *pix = WMCreatePixmapFromIconName(app.scr, "view-reveal-symbolic", 16);
+
+		if (pix) {
+			WMSetButtonImage(sp->show, pix);
+			WMSetButtonImagePosition(sp->show, WIPImageOnly);
+			WMReleasePixmap(pix);
+		} else {
+			WMSetButtonText(sp->show, _("Show"));
+		}
+	}
+	WMSetBalloonTextForView(_("Show the value (you allow it on the screen)"), WMWidgetView(sp->show));
+	WMSetButtonAction(sp->show, showValueClicked, sp);
+	WMAddBoxWidget(row, sp->show, False, False);
+	panel_button(row, _("Copy"), copyValueClicked, sp);
+	WMMapSubwidgets(row);
+	panel_field(sp->panel, _("Project"), project);
+	panel_field(sp->panel, _("Folder"), *folder ? folder : _("not known (kept with wmkeys set-secret)"));
+	panel_field(sp->panel, _("Environment"), env ? env : _("every environment"));
+	panel_field(sp->panel, _("Kept"), it->created ? gui_date(it->created) : NULL);
+	panel_field(sp->panel, _("Changed"), it->modified ? gui_date(it->modified) : NULL);
+	panel_note(sp->panel, _("Its value is sealed: it is shown, or given to a command (wmkeys run -- COMMAND), "
+				   "only when you allow it on the screen."));
+	row = panel_row(sp->panel);
+	panel_button(row, _("Delete"), deleteSecretClicked, sp);
 	WMAddBoxSpace(row, 0, True);
 	WMMapSubwidgets(row);
-	panel_show(s->panel);
+	panel_show(sp->panel);
+	wfree(folder);
 	wfree(project);
 }
 
@@ -2513,17 +2913,16 @@ void passwords_start(void)
 	ac.agents.menu = agentsMenu;
 	ac.agents.delete_item = agentsDelete;
 	ac.agents.make = grant_new;
-	ac.projects.section = SECTION_ACCOUNTS;
+	ac.projects.section = SECTION_PROJECTS;
 	ac.projects.name = wstrdup(_("Projects"));
 	ac.projects.icon = "folder";
 	ac.projects.empty = _("No project secret yet: in a project's folder, wmkeys import-env");
 	ac.projects.count = secretsCount;
-	ac.projects.row = secretsRow;
-	ac.projects.open = secretsOpen;
-	ac.projects.delete_item = secretsDelete;
 	view_add_place(&ac.accounts);
 	view_add_place(&ac.agents);
 	view_add_place(&ac.projects);
+	ac.projectsShown = True;
+	ac.projectPlaces = WMCreateArray(8);
 	providersPlace.section = SECTION_ACCOUNTS;
 	providersPlace.name = wstrdup(_("Providers"));
 	providersPlace.icon = "network-workgroup";
@@ -2538,4 +2937,174 @@ void passwords_start(void)
 	keyringsRefresh();
 	sealedRefresh();
 	askProviders();
+}
+
+/* --- backups: the keyring and the files of the keys, sealed in a file by a passphrase the person types
+ * on the broker's window (never here, never by a program); restored the same way -------------------- */
+
+#define MAX_BACKUP ((size_t)64 << 20)	/* the broker's longest line */
+
+static void backupCame(WMPropList *answer, const char *why, void *data)
+{
+	char *path = data, *text, *tmp;
+	WMPropList *sealed = answer ? pl_get(answer, "Backup") : NULL;
+	int fd = -1;
+	Bool ok = False;
+
+	if (sealed && WMIsPLData(sealed)) {
+		/* beside it first, then in its place: a backup there already is never half replaced */
+		tmp = wstrprintf("%s.part", path);
+		fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+		ok = fd >= 0 && write(fd, WMGetPLDataBytes(sealed), (size_t)WMGetPLDataLength(sealed)) ==
+					(ssize_t)WMGetPLDataLength(sealed) && fsync(fd) == 0;
+		if (fd >= 0)
+			close(fd);
+		ok = ok && rename(tmp, path) == 0;
+		if (!ok)
+			unlink(tmp);
+		wfree(tmp);
+	}
+	if (ok) {
+		text = wstrprintf(_("The backup was written to %s.\n\nKeep its passphrase apart from it: without the passphrase "
+				    "nothing can be restored."), path);
+		WMShowAlertPanel(app.scr, app.win, _("Back Up"), text, _("OK"), NULL, NULL, NULL, NULL);
+		wfree(text);
+	} else if (why || sealed) {
+		gui_error(_("Back Up"), why ? why : _("The backup could not be written there."));
+	}
+	wfree(path);
+}
+
+void gui_backup(void)
+{
+	char *name, *path;
+	int skipped = 0;
+	WMPropList *request, *files;
+
+	name = backup_file_name();
+	path = gui_save_file(_("Back Up Passwords and Keys"), NULL, name);
+	wfree(name);
+	if (path == NULL)
+		return;
+	files = keys_files(&skipped);
+	request = pl_dict("Op", "Backup", NULL);
+	pl_put(request, "Files", files);
+	broker_call(request, backupCame, path);
+	{
+		int i;
+
+		for (i = 0; i < WMGetPropListItemCount(files); i++) {
+			WMPropList *d = pl_get(WMGetFromPLArray(files, i), "Data");
+
+			if (d && WMIsPLData(d))
+				memset((void *)WMGetPLDataBytes(d), 0, (size_t)WMGetPLDataLength(d));
+		}
+	}
+	WMReleasePropList(request);
+}
+
+/* the files of a restored backup written back; those there already only when replace */
+static void writeFiles(WMPropList *files, Bool replace, int *written, int *kept, int *failed)
+{
+	const char *home = getenv("HOME");
+	int i;
+
+	*written = *kept = *failed = 0;
+	for (i = 0; files && WMIsPLArray(files) && i < WMGetPropListItemCount(files); i++) {
+		Bool there;
+
+		if (home && *home == '/' && keys_write_back(home, WMGetFromPLArray(files, i), replace, &there))
+			(*written)++;
+		else if (home && *home == '/' && there)
+			(*kept)++;
+		else
+			(*failed)++;
+	}
+}
+
+static void wipeFiles(WMPropList *files)
+{
+	int i;
+
+	for (i = 0; files && WMIsPLArray(files) && i < WMGetPropListItemCount(files); i++) {
+		WMPropList *d = pl_get(WMGetFromPLArray(files, i), "Data");
+
+		if (d && WMIsPLData(d))
+			memset((void *)WMGetPLDataBytes(d), 0, (size_t)WMGetPLDataLength(d));
+	}
+}
+
+static void restoreCame(WMPropList *answer, const char *why, void *data)
+{
+	WMPropList *files = answer ? pl_get(answer, "Files") : NULL;
+	int written, kept, failed, n;
+	char *text;
+
+	(void)data;
+	if (answer == NULL) {
+		if (why)
+			gui_error(_("Restore"), why);
+		return;
+	}
+	writeFiles(files, False, &written, &kept, &failed);
+	if (kept) {
+		/* the person says whether those there give way to the backup's */
+		text = wstrprintf(_("%d files of your keys are there already (SSH, GnuPG, wmkeys). Replace them with "
+				    "those of the backup?"), kept);
+		if (WMRunAlertPanel(app.scr, app.win, _("Restore"), text, _("Keep Mine"), _("Replace"), NULL) == WAPRAlternate) {
+			int again, still;
+
+			writeFiles(files, True, &again, &still, &n);
+			written += again;
+			kept = 0;
+			failed = n;
+		}
+		wfree(text);
+	}
+	text = wstrprintf(_("Keyring: %s items made, %s replaced.\nFiles of your keys: %d written, %d kept as they were, "
+			    "%d failed."),
+			  pl_get_str(answer, "Made") ? pl_get_str(answer, "Made") : "0",
+			  pl_get_str(answer, "Replaced") ? pl_get_str(answer, "Replaced") : "0", written, kept, failed);
+	WMShowAlertPanel(app.scr, app.win, _("Restore"), text, _("OK"), NULL, NULL, NULL, NULL);
+	wfree(text);
+	wipeFiles(files);
+	sealedRefresh();
+}
+
+void gui_restore(void)
+{
+	char *path = gui_open_file(_("Restore a Backup"), NULL), *bytes;
+	struct stat st;
+	WMPropList *request;
+
+	if (path == NULL)
+		return;
+	if (stat(path, &st) != 0 || !S_ISREG(st.st_mode) || (size_t)st.st_size > MAX_BACKUP ||
+	    (bytes = gui_read_file(path, (size_t)st.st_size + 1)) == NULL) {
+		gui_error(_("Restore"), _("The backup can not be read."));
+		wfree(path);
+		return;
+	}
+	request = pl_dict("Op", "Restore", NULL);
+	pl_put(request, "Backup", WMCreatePLDataWithBytes((unsigned char *)bytes, (unsigned)st.st_size));
+	wfree(bytes);
+	wfree(path);
+	broker_call(request, restoreCame, NULL);
+	WMReleasePropList(request);
+}
+
+char *backup_file_name(void)
+{
+	char host[256] = "", when[32], *s;
+	time_t now = time(NULL);
+
+	if (gethostname(host, sizeof(host) - 1) != 0 || *host == 0)
+		snprintf(host, sizeof(host), "%s", "computer");
+	host[sizeof(host) - 1] = 0;
+	/* a name of the network kept to what a file's name takes everywhere */
+	for (s = host; *s; s++)
+		if (!((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9') || *s == '-' || *s == '_'))
+			*s = '-';
+	strftime(when, sizeof(when), "%Y-%m-%d_%H-%M-%S", localtime(&now));
+	return wstrprintf("wmkeys-backup-%s-%s.wmkb", host, when);
 }

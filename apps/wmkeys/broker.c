@@ -38,6 +38,9 @@
  *                                           the person allows it
  *   SecretNames   Project                   the names it has (Names), no
  *                                           value
+ *   ShowSecret    Project, Name             its value (Secrets) for the window
+ *                                           to show, allowed on the screen each
+ *                                           time
  *   Proxy         Project, Name, To,        an address of this computer (URL)
  *                 Header                    whose requests go to To with the
  *                                           secret put in Header's {}: allowed
@@ -72,6 +75,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
+#include <sys/inotify.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -116,6 +121,8 @@ WMScreen *broker_screen(void)
 	return screen;
 }
 
+static void endIfReplaced(void);
+
 static void freeConn(Conn *c)
 {
 	proxy_close_all(c);
@@ -125,6 +132,7 @@ static void freeConn(Conn *c)
 	proto_reader_free(&c->in);
 	close(c->fd);
 	wfree(c);
+	endIfReplaced();
 }
 
 /* an answer for the connection (taken), when it is still there */
@@ -143,6 +151,58 @@ static void replyTaken(Conn *c, WMPropList *answer)
 {
 	reply(answer, c);
 	WMReleasePropList(answer);
+}
+
+/* --- replaced: a new broker installed over this one ----------------------------------------- */
+
+/* Once its program is replaced (installed anew), the broker ends as soon as no one waits for it:
+ * the keyring's helper starts the new one at the next connection, so what is asked is never asked
+ * of an older broker that does not know it. The system says so (inotify), nothing is looked at
+ * again and again. */
+
+static Bool replaced;
+
+static void endIfReplaced(void)
+{
+	if (replaced && WMGetArrayItemCount(conns) == 0)
+		exit(0);
+}
+
+static void programChanged(int fd, int mask, void *data)
+{
+	char events[4096], exe[PATH_MAX];
+	ssize_t n;
+
+	(void)mask;
+	(void)data;
+	while ((n = read(fd, events, sizeof(events))) > 0)
+		;
+	n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+	if (n > 0) {
+		exe[n] = 0;
+		/* the program it runs no longer there under its name: replaced, or removed */
+		if (strstr(exe, " (deleted)") != NULL) {
+			replaced = True;
+			endIfReplaced();
+		}
+	}
+}
+
+static void watchProgram(void)
+{
+	char exe[PATH_MAX];
+	ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+	int fd;
+
+	if (n <= 0 || (fd = inotify_init1(IN_CLOEXEC | IN_NONBLOCK)) < 0)
+		return;
+	exe[n] = 0;
+	/* the link count changed (the name taken from it), or it moved away */
+	if (inotify_add_watch(fd, exe, IN_ATTRIB | IN_MOVE_SELF | IN_DELETE_SELF) < 0) {
+		close(fd);
+		return;
+	}
+	WMAddInputHandler(fd, WIReadMask, programChanged, NULL);
 }
 
 /* --- grants ---------------------------------------------------------------------------- */
@@ -786,7 +846,7 @@ static void secretsFound(WMPropList *answer, const char *why, void *data)
 	out = WMCreatePLDictionary(NULL, NULL);
 	pl_put(out, "Secrets", given);
 	pl_put(out, "Missing", missing);
-	audit_secrets("given", s->asked.project, s->asked.names, s->asked.command, s->conn->pid);
+	audit_secrets(s->asked.show ? "shown" : "given", s->asked.project, s->asked.names, s->asked.command, s->conn->pid);
 	reply(out, s->conn);
 	wipeValues(pl_get(out, "Secrets"));
 	WMReleasePropList(out);
@@ -811,7 +871,7 @@ static void runConfirmed(int hours, void *data)
 		freeSecrets(s);
 		return;
 	}
-	if (hours > 0) {
+	if (hours > 0 && !s->asked.show) {
 		Allowed *a = wmalloc(sizeof(Allowed));
 
 		a->key = wstrdup(s->key);
@@ -969,6 +1029,27 @@ static void proxySecret(Conn *c, WMPropList *request)
 		fetchSecrets(s);
 	else
 		confirm_run(&s->asked, runConfirmed, s);
+}
+
+/* ShowSecret: Project, Name; its value for the window of wmkeys to show, once the person allows it on
+ * the screen, each time (Secrets, Missing) */
+static void showSecret(Conn *c, WMPropList *request)
+{
+	const char *project = pl_get_str(request, "Project"), *name = pl_get_str(request, "Name");
+	WMPropList *names, *n;
+	Secrets *s;
+
+	if (!projectName(project) || !variableName(name)) {
+		replyTaken(c, answer_error(_("A project's name and the names of its secrets are needed")));
+		return;
+	}
+	n = pl_str(name);
+	names = WMCreatePLArray(n, NULL);
+	WMReleasePropList(n);
+	s = secretsAsked(c, project, names);
+	WMReleasePropList(names);
+	s->asked.show = True;
+	confirm_run(&s->asked, runConfirmed, s);
 }
 
 static void namesFound(WMPropList *answer, const char *why, void *data)
@@ -1272,6 +1353,8 @@ static void handle(Conn *c, WMPropList *request)
 		runSecrets(c, request);
 	else if (strcmp(op, "SecretNames") == 0)
 		secretNames(c, request);
+	else if (strcmp(op, "ShowSecret") == 0)
+		showSecret(c, request);
 	else if (strcmp(op, "Proxy") == 0)
 		proxySecret(c, request);
 	else if (strcmp(op, "Backup") == 0)
@@ -1366,6 +1449,7 @@ int main(int argc, char **argv)
 	}
 	conns = WMCreateArray(8);
 	WMAddInputHandler(LISTEN_FD, WIReadMask, accepted, NULL);
+	watchProgram();
 	for (;;) {
 		if (screen)
 			WMProcessEvents(screen, -1);

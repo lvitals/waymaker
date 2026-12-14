@@ -739,6 +739,17 @@ static void testProxy(void)
 	FILE *f;
 	size_t have = 0, n;
 
+	/* shown on the window, as the person allows it */
+	{
+		WMPropList *a = ask(pl_dict("Op", "ShowSecret", "Project", "demo", "Name", "API_KEY", NULL));
+
+		CHECK(a != NULL && pl_get_str(pl_get(a, "Secrets"), "API_KEY") &&
+		      strcmp(pl_get_str(pl_get(a, "Secrets"), "API_KEY"), "k-456") == 0);
+		if (a)
+			WMReleasePropList(a);
+		a = ask(pl_dict("Op", "ShowSecret", "Project", "demo", "Name", "bad name", NULL));
+		CHECK(a == NULL);
+	}
 	snprintf(wm, sizeof(wm), "%s", self);
 	*strrchr(wm, '/') = 0;
 	snprintf(wm + strlen(wm), sizeof(wm) - strlen(wm), "/../wmkeys");

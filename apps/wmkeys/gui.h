@@ -25,7 +25,7 @@ extern App app;
 
 /* --- places (view.c) ------------------------------------------------------------------------ */
 
-enum { SECTION_PASSWORDS, SECTION_ACCOUNTS, SECTION_KEYS, SECTION_CERTIFICATES, SECTION_COUNT };
+enum { SECTION_PASSWORDS, SECTION_ACCOUNTS, SECTION_PROJECTS, SECTION_KEYS, SECTION_CERTIFICATES, SECTION_COUNT };
 
 /* a row as it is shown: the strings borrowed from the place until it changes */
 typedef struct {
@@ -119,6 +119,8 @@ WMPopUpButton *panel_choice(Panel *p, const char *label, const char *const *item
 WMList *panel_list(Panel *p, int rows);
 void panel_text(Panel *p, const char *text, int rows);	/* a text that can be selected (a public key) */
 WMLabel *panel_warning(Panel *p, const char *text);
+WMLabel *panel_note(Panel *p, const char *text);	/* as a warning, in the gray of what is said in passing */
+
 void panel_picture(Panel *p, const char *path);	/* its icon: a picture of the item */
 void panel_heading(Panel *p, const char *heading, const char *subheading);
 WMWindow *panel_window(Panel *p);
@@ -142,6 +144,17 @@ void panel_close(Panel *p);
 /* --- what the pages share (gui.c) ------------------------------------------------------------ */
 
 void gui_error(const char *title, const char *why);
+
+/* the files of the person's keys for a backup (SSH, GnuPG, wmkeys' own): {Path from the home, Mode, Data} each
+ * (new); those not taken counted */
+WMPropList *keys_files(int *skipped);
+/* a file of a backup written back under the home, never over one there unless replace (kept said) */
+Bool keys_write_back(const char *home, WMPropList *f, Bool replace, Bool *kept);
+/* the keyring and the keys sealed in a file by a passphrase typed on the screen; and opened back */
+/* the name a backup made now is given: wmkeys-backup-HOST-YYYY-MM-DD_HH-MM-SS.wmkb (new) */
+char *backup_file_name(void);
+void gui_backup(void);
+void gui_restore(void);
 void gui_copy(const char *text);	/* on the clipboard */
 char *gui_read_file(const char *path, size_t max);	/* new, NULL when it can not be read */
 char *gui_open_file(const char *title, const char *folder);	/* new, NULL: cancelled */
@@ -194,6 +207,10 @@ void project_free(Project *p);
 const char *project_root(Project *p);
 Bool project_known(Project *p);
 char *project_name(Project *p);	/* in the keyring: its name, "name/environment" (new) */
+/* the folders wmkeys knows the project by, its name as the keyring has it (no environment): an array (new) */
+WMPropList *project_folders(const char *name);
+/* the folders of a project forgotten by wmkeys (its own file of the projects; the folders themselves untouched) */
+Bool project_forget(const char *name, char **why);
 void project_set_name(Project *p, const char *name);
 WMPropList *project_files(Project *p);	/* its files' names, from its folder (new) */
 void project_set_files(Project *p, WMPropList *files);

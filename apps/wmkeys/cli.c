@@ -27,7 +27,7 @@
  *   wmkeys run [--env NAME] [--project NAME] [--] COMMAND...
  *        the command, given every secret the project has, once the
  *        person allows it on the screen
- *   wmkeys backup [--keyring-only] FILE
+ *   wmkeys backup [--keyring-only] [FILE]
  *        the keyring and the files of the keys (SSH, GnuPG, wmkeys), sealed
  *        by a passphrase the person types on the broker's window
  *   wmkeys restore [--replace] FILE
@@ -820,7 +820,7 @@ static void addFiles(WMPropList *files, const char *home, const char *dir, int *
 }
 
 /* the folders of the person's keys, as their programs name them */
-static WMPropList *keyFiles(int *skipped)
+WMPropList *keys_files(int *skipped)
 {
 	const char *home = getenv("HOME"), *gnupg = getenv("GNUPGHOME");
 	WMPropList *files = WMCreatePLArray(NULL);
@@ -852,7 +852,7 @@ static WMPropList *sealedBackup(int argc, char **argv, int *skipped)
 	WMPropList *request = pl_dict("Op", "Backup", NULL), *answer, *sealed;
 
 	*skipped = 0;
-	pl_put(request, "Files", flag(argc, argv, "--keyring-only") ? WMCreatePLArray(NULL) : keyFiles(skipped));
+	pl_put(request, "Files", flag(argc, argv, "--keyring-only") ? WMCreatePLArray(NULL) : keys_files(skipped));
 	printf("%s", _("Type the backup's passphrase in the window that opens.\n"));
 	fflush(stdout);
 	answer = ask(request);
@@ -865,22 +865,25 @@ static WMPropList *sealedBackup(int argc, char **argv, int *skipped)
 	return answer;
 }
 
-/* backup [--keyring-only] FILE: the keyring and the files of the keys, sealed by a passphrase the
+/* backup [--keyring-only] [FILE]: the keyring and the files of the keys, sealed by a passphrase the
  * person types on the broker's window */
 static int backup(int argc, char **argv)
 {
-	const char *path = operand(argc, argv);
+	/* no FILE: one named by the computer and the time, in the folder it is run in */
+	char *named = operand(argc, argv) ? NULL : backup_file_name();
+	const char *path = named ? named : operand(argc, argv);
 	WMPropList *answer, *sealed;
 	int skipped, fd, status = 0;
 
-	if (path == NULL)
-		return 2;
 	if (access(path, F_OK) == 0) {
 		fprintf(stderr, _("wmkeys: %s is there already: choose another name\n"), path);
+		wfree(named);
 		return 1;
 	}
-	if ((answer = sealedBackup(argc, argv, &skipped)) == NULL)
+	if ((answer = sealedBackup(argc, argv, &skipped)) == NULL) {
+		wfree(named);
 		return 1;
+	}
 	sealed = pl_get(answer, "Backup");
 	fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
 	if (fd < 0 || write(fd, WMGetPLDataBytes(sealed), (size_t)WMGetPLDataLength(sealed)) !=
@@ -895,12 +898,13 @@ static int backup(int argc, char **argv)
 	if (fd >= 0)
 		close(fd);
 	WMReleasePropList(answer);
+	wfree(named);
 	return status;
 }
 
 /* a file of a backup written back under the home: its folders made (0700), never over one there
  * unless replace; True when written */
-static Bool writeBack(const char *home, WMPropList *f, Bool replace, Bool *kept)
+Bool keys_write_back(const char *home, WMPropList *f, Bool replace, Bool *kept)
 {
 	const char *rel = pl_get_str(f, "Path"), *mode = pl_get_str(f, "Mode");
 	WMPropList *data = pl_get(f, "Data");
@@ -966,7 +970,7 @@ static int restoreBytes(const unsigned char *bytes, size_t len, Bool replace)
 		WMPropList *f = WMGetFromPLArray(files, i), *data = pl_get(f, "Data");
 		Bool there;
 
-		if (writeBack(home, f, replace, &there))
+		if (keys_write_back(home, f, replace, &there))
 			written++;
 		else if (there)
 			kept++;
@@ -1188,7 +1192,7 @@ static void usage(FILE *to)
 		  "                                       a value read (not shown) and kept\n"
 		  "  run [--env NAME] [--project NAME] [--] COMMAND...\n"
 		  "                                       the command, given the project's secrets once you allow it\n\n"
-		  "  backup [--keyring-only] FILE        the keyring and the files of your keys (SSH, GnuPG, wmkeys),\n"
+		  "  backup [--keyring-only] [FILE]      the keyring and the files of your keys (SSH, GnuPG, wmkeys),\n"
 		  "                                       sealed by a passphrase you type in the window that opens\n"
 		  "  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n"
 		  "                                       the files written back (those there kept, unless --replace)\n"

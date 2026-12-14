@@ -197,13 +197,20 @@ static void showFirst(void)
 		showPassphrase(q);
 		return;
 	}
-	fillChoices(q->run != NULL, q->run && q->run->keep);
+	fillChoices(q->run != NULL, q->run && (q->run->keep || q->run->show));
 	if (q->run && q->run->keep) {
 		WMSetWindowTitle(c.win, _("Project Secrets"));
 		WMSetLabelText(c.title, _("Keep Secrets of a Project?"));
 		text = wstrprintf(_("%s asks to keep these secrets of the project \"%s\":\n%s\n\nThose the project already has "
 				    "are replaced: a value changed (an address) could send the others elsewhere.\n\nThe command:\n%s\n\n"
 				    "in %s"),
+				  q->run->program, q->run->project, q->run->names, q->run->command, q->run->folder);
+		at = 0;
+	} else if (q->run && q->run->show) {
+		WMSetWindowTitle(c.win, _("Project Secrets"));
+		WMSetLabelText(c.title, _("Show a Secret?"));
+		text = wstrprintf(_("%s asks to show the secret of the project \"%s\" on the screen:\n%s\n\nThe command:\n%s\n\nin %s\n\n"
+				    "Allow it only if you asked for it yourself: whoever reads the screen sees it."),
 				  q->run->program, q->run->project, q->run->names, q->run->command, q->run->folder);
 		at = 0;
 	} else if (q->run && q->run->proxyTo) {

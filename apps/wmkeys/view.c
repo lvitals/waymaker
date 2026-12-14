@@ -71,6 +71,8 @@ static const char *sectionName(int section)
 		return _("Passwords");
 	case SECTION_ACCOUNTS:
 		return _("Accounts and Agents");
+	case SECTION_PROJECTS:
+		return _("Projects");
 	case SECTION_KEYS:
 		return _("Keys");
 	}
@@ -763,6 +765,20 @@ static void pasteChosen(WMWidget *w, void *data)
 		gui_error(_("Import"), _("Nothing was copied."));
 }
 
+static void backupChosen(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	gui_backup();
+}
+
+static void restoreChosen(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	gui_restore();
+}
+
 static void moreClicked(WMWidget *w, void *data)
 {
 	(void)w;
@@ -778,6 +794,9 @@ static void moreClicked(WMWidget *w, void *data)
 		WMSetMenuItemShortcut(item, "Ctrl+I");
 		item = WMAddMenuItem(v.moreMenu, _("Paste"), pasteChosen, NULL);
 		WMSetMenuItemShortcut(item, "Ctrl+V");
+		WMAddMenuSeparator(v.moreMenu);
+		WMAddMenuItem(v.moreMenu, _("Back Up Passwords and Keys\xe2\x80\xa6"), backupChosen, NULL);
+		WMAddMenuItem(v.moreMenu, _("Restore from a Backup\xe2\x80\xa6"), restoreChosen, NULL);
 		WMAddMenuSeparator(v.moreMenu);
 		WMAddMenuItem(v.moreMenu, _("Preferences"), moreChosen, (void *)(intptr_t)MORE_PREFERENCES);
 		item = WMAddMenuItem(v.moreMenu, _("Keyboard Shortcuts"), moreChosen, (void *)(intptr_t)MORE_SHORTCUTS);
@@ -1555,6 +1574,16 @@ void panel_text(Panel *p, const char *text, int rows)
 	WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_LETTERS + VALUE_LETTERS),
 				 (unsigned)(WMFontHeight(WMDefaultSystemFont(app.scr)) * rows));
 	WMAddBoxWidget(p->box, l, False, True);
+}
+
+WMLabel *panel_note(Panel *p, const char *text)
+{
+	WMLabel *l = panel_warning(p, text);
+	WMColor *gray = WMCreateRGBColor(app.scr, 0x5e << 8, 0x5c << 8, 0x64 << 8, True);
+
+	WMSetLabelTextColor(l, gray);
+	WMReleaseColor(gray);
+	return l;
 }
 
 WMLabel *panel_warning(Panel *p, const char *text)

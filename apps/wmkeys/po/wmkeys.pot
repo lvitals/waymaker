@@ -13,6 +13,9 @@ msgstr ""
 msgid "Accounts and Agents"
 msgstr ""
 
+msgid "Projects"
+msgstr ""
+
 msgid "Keys"
 msgstr ""
 
@@ -101,6 +104,12 @@ msgid "Sync and Publish Keys…"
 msgstr ""
 
 msgid "Paste"
+msgstr ""
+
+msgid "Back Up Passwords and Keys…"
+msgstr ""
+
+msgid "Restore from a Backup…"
 msgstr ""
 
 msgid "Preferences"
@@ -379,13 +388,43 @@ msgstr ""
 msgid "until %s"
 msgstr ""
 
-msgid "%s, environment %s"
+msgid "environment %s"
+msgstr ""
+
+msgid "every environment"
 msgstr ""
 
 msgid "changed %s"
 msgstr ""
 
 msgid "The commands of the project \"%s\" will no longer get %s."
+msgstr ""
+
+msgid "The %d secrets of the project \"%s\" are deleted from the keyring, in every environment, and wmkeys forgets its folder%s%s.\n\nThe folder and its files are not touched. Commands run there no longer get these secrets; a backup made before still has them."
+msgstr ""
+
+msgid "Remove Project"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Remove Project…"
+msgstr ""
+
+msgid "Project"
+msgstr ""
+
+msgid "Folder"
+msgstr ""
+
+msgid "not known (kept with wmkeys set-secret)"
+msgstr ""
+
+msgid "Secrets"
+msgstr ""
+
+msgid "Its secrets go to a command run in its folder: wmkeys run -- COMMAND."
 msgstr ""
 
 msgid "Accounts"
@@ -550,13 +589,16 @@ msgstr ""
 msgid "Project Secret"
 msgstr ""
 
-msgid "Project"
+msgid "Value"
+msgstr ""
+
+msgid "Show"
+msgstr ""
+
+msgid "Show the value (you allow it on the screen)"
 msgstr ""
 
 msgid "Environment"
-msgstr ""
-
-msgid "none"
 msgstr ""
 
 msgid "Kept"
@@ -565,7 +607,7 @@ msgstr ""
 msgid "Changed"
 msgstr ""
 
-msgid "Its value is sealed: only a command you allow on the screen gets it (wmkeys run -- COMMAND, in the project's folder)."
+msgid "Its value is sealed: it is shown, or given to a command (wmkeys run -- COMMAND), only when you allow it on the screen."
 msgstr ""
 
 msgid "New Agent Access…"
@@ -667,9 +709,6 @@ msgstr ""
 msgid "The provider is removed; the accounts kept with it can not be authorized again until it is described anew."
 msgstr ""
 
-msgid "Remove"
-msgstr ""
-
 msgid "OAuth Provider"
 msgstr ""
 
@@ -751,9 +790,6 @@ msgstr ""
 msgid "No agent may ask for anything"
 msgstr ""
 
-msgid "Projects"
-msgstr ""
-
 msgid "No project secret yet: in a project's folder, wmkeys import-env"
 msgstr ""
 
@@ -761,6 +797,39 @@ msgid "Providers"
 msgstr ""
 
 msgid "No provider yet: + then OAuth Provider"
+msgstr ""
+
+msgid "The backup was written to %s.\n\nKeep its passphrase apart from it: without the passphrase nothing can be restored."
+msgstr ""
+
+msgid "Back Up"
+msgstr ""
+
+msgid "The backup could not be written there."
+msgstr ""
+
+msgid "Back Up Passwords and Keys"
+msgstr ""
+
+msgid "Restore"
+msgstr ""
+
+msgid "%d files of your keys are there already (SSH, GnuPG, wmkeys). Replace them with those of the backup?"
+msgstr ""
+
+msgid "Keep Mine"
+msgstr ""
+
+msgid "Replace"
+msgstr ""
+
+msgid "Keyring: %s items made, %s replaced.\nFiles of your keys: %d written, %d kept as they were, %d failed."
+msgstr ""
+
+msgid "Restore a Backup"
+msgstr ""
+
+msgid "The backup can not be read."
 msgstr ""
 
 msgid "the grant can not be read"
@@ -865,7 +934,7 @@ msgstr ""
 msgid "the backup could not be sent whole"
 msgstr ""
 
-msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n\n  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--file FILE]... [FILE]...\n                                       the project's secrets read from its files (never changed)\n                                       and kept in the keyring\n  set-secret [--env NAME] [--project NAME] NAME\n                                       a value read (not shown) and kept\n  run [--env NAME] [--project NAME] [--] COMMAND...\n                                       the command, given the project's secrets once you allow it\n\n  backup [--keyring-only] FILE        the keyring and the files of your keys (SSH, GnuPG, wmkeys),\n                                       sealed by a passphrase you type in the window that opens\n  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n                                       the files written back (those there kept, unless --replace)\n  send [--keyring-only] HOST:PORT     a backup sent to a computer where wmkeys receive waits\n  receive [--port N] [--replace]      a backup awaited from wmkeys send, then restored\n\n  proxy --secret NAME --to URL --url-variable VAR [--header 'NAME: {}'] -- COMMAND\n                                       the command run with VAR set to an address of this computer;\n                                       its requests there go to URL with the secret in the header\n                                       (Authorization: Bearer {}): the command never gets it\n"
+msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n\n  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--file FILE]... [FILE]...\n                                       the project's secrets read from its files (never changed)\n                                       and kept in the keyring\n  set-secret [--env NAME] [--project NAME] NAME\n                                       a value read (not shown) and kept\n  run [--env NAME] [--project NAME] [--] COMMAND...\n                                       the command, given the project's secrets once you allow it\n\n  backup [--keyring-only] [FILE]      the keyring and the files of your keys (SSH, GnuPG, wmkeys),\n                                       sealed by a passphrase you type in the window that opens\n  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n                                       the files written back (those there kept, unless --replace)\n  send [--keyring-only] HOST:PORT     a backup sent to a computer where wmkeys receive waits\n  receive [--port N] [--replace]      a backup awaited from wmkeys send, then restored\n\n  proxy --secret NAME --to URL --url-variable VAR [--header 'NAME: {}'] -- COMMAND\n                                       the command run with VAR set to an address of this computer;\n                                       its requests there go to URL with the secret in the header\n                                       (Authorization: Bearer {}): the command never gets it\n"
 msgstr ""
 
 msgid "no folder for the configuration (HOME)"
@@ -2026,6 +2095,12 @@ msgstr ""
 msgid "%s asks to keep these secrets of the project \"%s\":\n%s\n\nThose the project already has are replaced: a value changed (an address) could send the others elsewhere.\n\nThe command:\n%s\n\nin %s"
 msgstr ""
 
+msgid "Show a Secret?"
+msgstr ""
+
+msgid "%s asks to show the secret of the project \"%s\" on the screen:\n%s\n\nThe command:\n%s\n\nin %s\n\nAllow it only if you asked for it yourself: whoever reads the screen sees it."
+msgstr ""
+
 msgid "Use a Secret for a Command?"
 msgstr ""
 
@@ -2057,9 +2132,6 @@ msgid "The two are not the same."
 msgstr ""
 
 msgid "The same again:"
-msgstr ""
-
-msgid "Restore a Backup"
 msgstr ""
 
 msgid "Restore a Backup?"

@@ -486,3 +486,55 @@ WMPropList *env_plain(EnvFile *f, Project *p)
 {
 	return valued(f, p, False);
 }
+
+WMPropList *project_folders(const char *name)
+{
+	char *path = wxdguserdir(WXDGConfig, CONFIG_SUB);
+	WMPropList *all = path ? WMReadPropListFromFile(path) : NULL, *keys, *out = WMCreatePLArray(NULL);
+	int i;
+
+	wfree(path);
+	if (all == NULL || !WMIsPLDictionary(all)) {
+		if (all)
+			WMReleasePropList(all);
+		return out;
+	}
+	keys = WMGetPLDictionaryKeys(all);
+	for (i = 0; i < WMGetPropListItemCount(keys); i++) {
+		WMPropList *folder = WMGetFromPLArray(keys, i);
+		const char *dir = WMGetFromPLString(folder), *named = pl_get_str(WMGetFromPLDictionary(all, folder), "Project");
+		const char *base = strrchr(dir, '/');
+
+		base = base && base[1] ? base + 1 : dir;
+		if (strcmp(named && *named ? named : base, name) == 0)
+			WMAddToPLArray(out, folder);
+	}
+	WMReleasePropList(keys);
+	WMReleasePropList(all);
+	return out;
+}
+
+Bool project_forget(const char *name, char **why)
+{
+	char *path = wxdguserdir(WXDGConfig, CONFIG_SUB);
+	WMPropList *all = path ? WMReadPropListFromFile(path) : NULL, *folders = project_folders(name);
+	Bool ok = True;
+	int i;
+
+	*why = NULL;
+	if (all && WMIsPLDictionary(all) && WMGetPropListItemCount(folders) > 0) {
+		for (i = 0; i < WMGetPropListItemCount(folders); i++)
+			WMRemoveFromPLDictionary(all, WMGetFromPLArray(folders, i));
+		if (!WMWritePropListToFile(all, path)) {
+			*why = wstrprintf(_("%s can not be written"), path);
+			ok = False;
+		} else {
+			chmod(path, 0600);
+		}
+	}
+	if (all)
+		WMReleasePropList(all);
+	WMReleasePropList(folders);
+	wfree(path);
+	return ok;
+}
