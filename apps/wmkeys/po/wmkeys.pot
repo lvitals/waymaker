@@ -874,6 +874,9 @@ msgstr ""
 msgid "Value of %s: "
 msgstr ""
 
+msgid "wmkeys: %s is in the projects \"%s\" and \"%s\": the one of \"%s\" is given\n"
+msgstr ""
+
 msgid "wmkeys: the project \"%s\" has no variable to give (wmkeys import-env; wmkeys vars)\n"
 msgstr ""
 

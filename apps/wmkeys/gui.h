@@ -211,6 +211,8 @@ char *project_name(Project *p);	/* in the keyring: its name, "name/environment" 
 WMPropList *project_folders(const char *name);
 /* the folders of a project forgotten by wmkeys (its own file of the projects; the folders themselves untouched) */
 Bool project_forget(const char *name, char **why);
+/* the folders of the projects wmkeys knows under a folder (itself one, or not), in their order: an array (new) */
+WMPropList *project_under(const char *folder);
 void project_set_name(Project *p, const char *name);
 WMPropList *project_files(Project *p);	/* its files' names, from its folder (new) */
 void project_set_files(Project *p, WMPropList *files);

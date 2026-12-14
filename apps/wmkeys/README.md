@@ -96,6 +96,15 @@ of its files. A variable already in the environment is not replaced by one of a 
     wmkeys run --folder ~/projects/api -- make migrate
     wmkeys run --only 'DATABASE_*' --only APP_ENV -- bin/console doctrine:migrations:migrate
 
+Run in a folder that holds several projects (one compose file for all of them), and the folder
+being no project itself, `run` and `vars` take every project wmkeys knows under it, in the order of
+their folders: each asks to be allowed on the screen, and a name two of them have is given once, the
+first one's (wmkeys says which).
+
+    cd ~/projects          # api/ and web/ imported, a compose.yaml for both
+    wmkeys vars
+    wmkeys run -- podman-compose up -d
+
 ### Containers
 
 A container gets only the variables it is told the names of. `--pass FLAG` puts `FLAG NAME` in

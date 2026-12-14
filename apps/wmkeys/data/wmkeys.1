@@ -74,7 +74,9 @@ Keeps one value, read without being shown.
 Runs the command with the variables of the project of the folder (the
 current one, or DIR): its secrets, once allowed on the screen, and the
 other values its files still have. A variable of the environment is not
-replaced by one of the files.
+replaced by one of the files. In a folder that is no project but holds
+some, the variables of every project under it are given (a name two have,
+the first one's).
 .B \-\-only
 gives only the names that match.
 .B \-\-pass

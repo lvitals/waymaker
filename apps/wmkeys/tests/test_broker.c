@@ -633,6 +633,28 @@ static void testProjectSecrets(void)
 		text = readAll(out);
 		CHECK_STR(text, "TOKEN\nPORT\n");
 		wfree(text);
+		/* from the folder above two projects: the variables of both, a name in both given once (the first) */
+		{
+			char proj2[300], env2[320];
+
+			snprintf(proj2, sizeof(proj2), "%s/proj2", work);
+			mkdir(proj2, 0700);
+			snprintf(env2, sizeof(env2), "%s/.env", proj2);
+			appendFile(env2, "OTHER=o-1\nTOKEN=t-999");
+			snprintf(cmd, sizeof(cmd), "cd %s && %s import-env --project two >/dev/null", proj2, wm);
+			CHECK(system(cmd) == 0);
+			snprintf(cmd, sizeof(cmd), "cd %s && %s run -- sh -c 'printf %%s \"$TOKEN:$OTHER:$PORT\" > %s' 2>/dev/null", work,
+				 wm, out);
+			CHECK(system(cmd) == 0);
+			text = readAll(out);
+			CHECK_STR(text, "t-789:o-1:8080");
+			wfree(text);
+			snprintf(cmd, sizeof(cmd), "cd %s && %s vars --names > %s 2>/dev/null", work, wm, out);
+			CHECK(system(cmd) == 0);
+			text = readAll(out);
+			CHECK_STR(text, "TOKEN\nPORT\nOTHER\n");
+			wfree(text);
+		}
 		/* the project's folder as it was: its file, nothing added */
 		text = readAll(env);
 		CHECK(strncmp(text, written, strlen(written)) == 0);

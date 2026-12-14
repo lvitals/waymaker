@@ -757,75 +757,136 @@ static char **passed(char **command, int count, const char *flag, WMArray *names
 	return out;
 }
 
+/* the projects a command run here gets: the one of the folder (or --project); or, when the folder is
+ * in no project wmkeys knows, every project it knows under it, in the order of their folders */
+static WMArray *projectsOf(ProjectArgs *a)
+{
+	WMArray *out = WMCreateArrayWithDestructor(4, (void (*)(void *))project_free);
+	Project *p = projectOf(a);
+	WMPropList *under;
+	int i;
+
+	if (a->project || project_known(p)) {
+		WMAddToArray(out, p);
+		return out;
+	}
+	under = project_under(a->folder ? a->folder : ".");
+	if (WMGetPropListItemCount(under) == 0) {
+		WMAddToArray(out, p);
+	} else {
+		project_free(p);
+		for (i = 0; i < WMGetPropListItemCount(under); i++)
+			WMAddToArray(out, project_find(WMGetFromPLString(WMGetFromPLArray(under, i)), a->env));
+	}
+	WMReleasePropList(under);
+	return out;
+}
+
+/* a variable given already by another project: said, and the first kept */
+static Bool givenBefore(WMPropList *seen, const char *var, const char *project)
+{
+	const char *by = pl_get_str(seen, var);
+
+	if (by == NULL)
+		return False;
+	if (strcmp(by, project) != 0)
+		fprintf(stderr, _("wmkeys: %s is in the projects \"%s\" and \"%s\": the one of \"%s\" is given\n"), var, by,
+			project, by);
+	return True;
+}
+
 /* run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...: the command
- * given the variables of the project of the folder: its secrets (once the person allows it on the
- * screen) and the other values its files still have; --pass puts FLAG NAME in place of {} for each
- * (names only: podman run --pass -e -- podman run {} image) */
+ * given the variables of the project of the folder (of the projects under it, when it is none): their
+ * secrets, once the person allows it on the screen, and the other values their files still have;
+ * --pass puts FLAG NAME in place of {} for each (names only: run --pass -e -- podman run {} image) */
 static int runCommand(int argc, char **argv)
 {
 	ProjectArgs a;
-	Project *p;
-	char *name, **args;
-	WMPropList *answer = NULL, *names, *request, *secrets = NULL, *keys, *plain;
-	WMArray *given = WMCreateArrayWithDestructor(16, wfree);
-	int i, at;
+	WMArray *projects, *given = WMCreateArrayWithDestructor(16, wfree);
+	WMPropList *seen = WMCreatePLDictionary(NULL, NULL);
+	char **args, *first = NULL;
+	int i, j, at, status = 0;
 
 	if (!projectArgs(argc, argv, &a, True)) {
 		freeProjectArgs(&a);
 		WMFreeArray(given);
+		WMReleasePropList(seen);
 		return 2;
 	}
 	at = a.command;
-	p = projectOf(&a);
-	name = project_name(p);
-	plain = plainValues(p);
-	project_free(p);
-	/* the secrets: their names first (no value), those wanted then asked for */
-	answer = ask(pl_dict("Op", "SecretNames", "Project", name, NULL));
-	names = wantedNames(&a, answer ? pl_get(answer, "Names") : NULL);
-	if (answer)
-		WMReleasePropList(answer);
-	answer = NULL;
-	keys = WMGetPLDictionaryKeys(plain);
-	if (WMGetPropListItemCount(names) == 0 && WMGetPropListItemCount(keys) == 0) {
-		fprintf(stderr, _("wmkeys: the project \"%s\" has no variable to give (wmkeys import-env; wmkeys vars)\n"), name);
-		goto failed;
-	}
-	if (WMGetPropListItemCount(names) > 0) {
-		request = pl_dict("Op", "RunSecrets", "Project", name, NULL);
-		pl_put(request, "Names", WMRetainPropList(names));
-		if ((answer = ask(request)) == NULL)
-			goto failed;
-		secrets = pl_get(answer, "Secrets");
-	}
-	/* the other values: those of the environment stay as they are */
-	for (i = 0; i < WMGetPropListItemCount(keys); i++) {
-		const char *n = WMGetFromPLString(WMGetFromPLArray(keys, i));
+	projects = projectsOf(&a);
+	for (j = 0; j < (int)WMGetArrayItemCount(projects) && status == 0; j++) {
+		Project *p = WMGetFromArray(projects, j);
+		char *name = project_name(p);
+		WMPropList *plain = plainValues(p), *answer, *names, *mine, *secrets = NULL, *keys;
 
-		if (!wanted(&a, n) || (secrets && pl_get(secrets, n)))
-			continue;
-		if (getenv(n) == NULL)
-			setenv(n, pl_get_str(plain, n), 1);
-		WMAddToArray(given, wstrdup(n));
-	}
-	WMReleasePropList(keys);
-	keys = secrets ? WMGetPLDictionaryKeys(secrets) : NULL;
-	for (i = 0; keys && i < WMGetPropListItemCount(keys); i++) {
-		const char *n = WMGetFromPLString(WMGetFromPLArray(keys, i));
+		if (first == NULL)
+			first = wstrdup(name);
+		/* the secrets: their names first (no value), those wanted and not given yet then asked for */
+		answer = ask(pl_dict("Op", "SecretNames", "Project", name, NULL));
+		names = wantedNames(&a, answer ? pl_get(answer, "Names") : NULL);
+		if (answer)
+			WMReleasePropList(answer);
+		answer = NULL;
+		mine = WMCreatePLArray(NULL);
+		for (i = 0; i < WMGetPropListItemCount(names); i++)
+			if (!givenBefore(seen, WMGetFromPLString(WMGetFromPLArray(names, i)), name))
+				WMAddToPLArray(mine, WMGetFromPLArray(names, i));
+		if (WMGetPropListItemCount(mine) > 0) {
+			WMPropList *request = pl_dict("Op", "RunSecrets", "Project", name, NULL);
 
-		setenv(n, pl_get_str(secrets, n), 1);
-		WMAddToArray(given, wstrdup(n));
-	}
-	if (keys)
+			pl_put(request, "Names", WMRetainPropList(mine));
+			if ((answer = ask(request)) == NULL)
+				status = 1;
+			else
+				secrets = pl_get(answer, "Secrets");
+		}
+		keys = secrets ? WMGetPLDictionaryKeys(secrets) : NULL;
+		for (i = 0; keys && i < WMGetPropListItemCount(keys); i++) {
+			const char *n = WMGetFromPLString(WMGetFromPLArray(keys, i));
+
+			setenv(n, pl_get_str(secrets, n), 1);
+			pl_put_str(seen, n, name);
+			WMAddToArray(given, wstrdup(n));
+		}
+		if (keys)
+			WMReleasePropList(keys);
+		/* the other values: those of the environment stay as they are */
+		keys = WMGetPLDictionaryKeys(plain);
+		for (i = 0; status == 0 && i < WMGetPropListItemCount(keys); i++) {
+			const char *n = WMGetFromPLString(WMGetFromPLArray(keys, i));
+
+			if (!wanted(&a, n) || givenBefore(seen, n, name))
+				continue;
+			if (getenv(n) == NULL)
+				setenv(n, pl_get_str(plain, n), 1);
+			pl_put_str(seen, n, name);
+			WMAddToArray(given, wstrdup(n));
+		}
 		WMReleasePropList(keys);
-	if (secrets)
-		wipeSecrets(secrets);
-	if (answer)
-		WMReleasePropList(answer);
-	wipeSecrets(plain);
-	WMReleasePropList(plain);
-	WMReleasePropList(names);
-	wfree(name);
+		if (secrets)
+			wipeSecrets(secrets);
+		if (answer)
+			WMReleasePropList(answer);
+		wipeSecrets(plain);
+		WMReleasePropList(plain);
+		WMReleasePropList(names);
+		WMReleasePropList(mine);
+		wfree(name);
+	}
+	WMFreeArray(projects);
+	WMReleasePropList(seen);
+	if (status == 0 && WMGetArrayItemCount(given) == 0) {
+		fprintf(stderr, _("wmkeys: the project \"%s\" has no variable to give (wmkeys import-env; wmkeys vars)\n"),
+			first ? first : "?");
+		status = 1;
+	}
+	wfree(first);
+	if (status != 0) {
+		freeProjectArgs(&a);
+		WMFreeArray(given);
+		return status;
+	}
 	WMSortArray(given, byText);
 	args = passed(argv + at, argc - at, a.pass, given);
 	freeProjectArgs(&a);
@@ -838,89 +899,74 @@ static int runCommand(int argc, char **argv)
 	execvp(args[0], args);
 	fprintf(stderr, "wmkeys: %s: %s\n", args[0], strerror(errno));
 	return errno == ENOENT ? 127 : 126;
-
-failed:
-	WMReleasePropList(keys);
-	wipeSecrets(plain);
-	WMReleasePropList(plain);
-	WMReleasePropList(names);
-	wfree(name);
-	freeProjectArgs(&a);
-	WMFreeArray(given);
-	return 1;
 }
 
-/* the name is one of the array's */
-static Bool named(WMPropList *names, const char *name)
-{
-	int i;
-
-	for (i = 0; i < WMGetPropListItemCount(names); i++)
-		if (strcmp(WMGetFromPLString(WMGetFromPLArray(names, i)), name) == 0)
-			return True;
-	return False;
-}
-
-/* vars [--folder DIR] [--env NAME] [--names]: the variables the project of the folder gives a command, by name
- * (no value): the secrets of the keyring, the other values of its files */
+/* vars [--folder DIR] [--env NAME] [--names]: the variables the project of the folder (the projects
+ * under it, when it is none) gives a command, by name (no value): the secrets of the keyring, the
+ * other values of their files */
 static int listVars(int argc, char **argv)
 {
 	ProjectArgs a;
 	Bool namesOnly = flag(argc, argv, "--names");
-	Project *p;
-	char *name, *root;
-	WMPropList *answer, *names, *plain, *keys;
-	int i;
+	WMArray *projects;
+	WMPropList *seen = WMCreatePLDictionary(NULL, NULL);
+	int i, j;
 
 	if (!projectArgs(argc, argv, &a, False)) {
 		freeProjectArgs(&a);
+		WMReleasePropList(seen);
 		return 2;
 	}
-	p = projectOf(&a);
-	name = project_name(p);
-	root = wstrdup(project_root(p));
-	plain = plainValues(p);
-	project_free(p);
-	answer = ask(pl_dict("Op", "SecretNames", "Project", name, NULL));
-	names = wantedNames(&a, answer ? pl_get(answer, "Names") : NULL);
-	/* --names: the names alone, one a line, for other tools (a compose file's environment) */
-	if (namesOnly) {
-		WMPropList *all = WMCreatePLArray(NULL), *k = WMGetPLDictionaryKeys(plain);
+	projects = projectsOf(&a);
+	for (j = 0; j < (int)WMGetArrayItemCount(projects); j++) {
+		Project *p = WMGetFromArray(projects, j);
+		char *name = project_name(p);
+		WMPropList *plain = plainValues(p), *answer, *names, *keys;
+		Bool any = False;
 
-		for (i = 0; i < WMGetPropListItemCount(names); i++)
-			WMAddToPLArray(all, WMGetFromPLArray(names, i));
-		for (i = 0; i < WMGetPropListItemCount(k); i++)
-			if (wanted(&a, WMGetFromPLString(WMGetFromPLArray(k, i))) &&
-			    !named(names, WMGetFromPLString(WMGetFromPLArray(k, i))))
-				WMAddToPLArray(all, WMGetFromPLArray(k, i));
-		for (i = 0; i < WMGetPropListItemCount(all); i++)
-			printf("%s\n", WMGetFromPLString(WMGetFromPLArray(all, i)));
-		WMReleasePropList(all);
-		WMReleasePropList(k);
-		goto done;
+		answer = ask(pl_dict("Op", "SecretNames", "Project", name, NULL));
+		names = wantedNames(&a, answer ? pl_get(answer, "Names") : NULL);
+		keys = WMGetPLDictionaryKeys(plain);
+		if (!namesOnly) {
+			printf(_("Project %s (folder %s)\n"), name, project_root(p));
+			printf("%s", _("Secrets in the keyring:\n"));
+		}
+		/* --names: the names alone, one a line, each once (for a compose file's environment) */
+		for (i = 0; i < WMGetPropListItemCount(names); i++) {
+			const char *n = WMGetFromPLString(WMGetFromPLArray(names, i));
+
+			if (namesOnly && givenBefore(seen, n, name))
+				continue;
+			pl_put_str(seen, n, name);
+			printf(namesOnly ? "%s\n" : "  %s\n", n);
+			any = True;
+		}
+		if (!namesOnly && !any)
+			printf("  %s\n", _("(none)"));
+		if (!namesOnly)
+			printf("%s", _("Other values of its files:\n"));
+		any = False;
+		for (i = 0; i < WMGetPropListItemCount(keys); i++) {
+			const char *n = WMGetFromPLString(WMGetFromPLArray(keys, i));
+
+			if (!wanted(&a, n) || (namesOnly && givenBefore(seen, n, name)))
+				continue;
+			pl_put_str(seen, n, name);
+			printf(namesOnly ? "%s\n" : "  %s\n", n);
+			any = True;
+		}
+		if (!namesOnly && !any)
+			printf("  %s\n", _("(none)"));
+		WMReleasePropList(keys);
+		wipeSecrets(plain);
+		WMReleasePropList(plain);
+		WMReleasePropList(names);
+		if (answer)
+			WMReleasePropList(answer);
+		wfree(name);
 	}
-	printf(_("Project %s (folder %s)\n"), name, root);
-	printf("%s", _("Secrets in the keyring:\n"));
-	for (i = 0; i < WMGetPropListItemCount(names); i++)
-		printf("  %s\n", WMGetFromPLString(WMGetFromPLArray(names, i)));
-	if (WMGetPropListItemCount(names) == 0)
-		printf("  %s\n", _("(none)"));
-	keys = WMGetPLDictionaryKeys(plain);
-	printf("%s", _("Other values of its files:\n"));
-	for (i = 0; i < WMGetPropListItemCount(keys); i++)
-		if (wanted(&a, WMGetFromPLString(WMGetFromPLArray(keys, i))))
-			printf("  %s\n", WMGetFromPLString(WMGetFromPLArray(keys, i)));
-	if (WMGetPropListItemCount(keys) == 0)
-		printf("  %s\n", _("(none)"));
-	WMReleasePropList(keys);
-done:
-	wipeSecrets(plain);
-	WMReleasePropList(plain);
-	WMReleasePropList(names);
-	if (answer)
-		WMReleasePropList(answer);
-	wfree(root);
-	wfree(name);
+	WMFreeArray(projects);
+	WMReleasePropList(seen);
 	freeProjectArgs(&a);
 	return 0;
 }

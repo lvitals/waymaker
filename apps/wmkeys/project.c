@@ -538,3 +538,34 @@ Bool project_forget(const char *name, char **why)
 	wfree(path);
 	return ok;
 }
+
+WMPropList *project_under(const char *from)
+{
+	char *dir = realpath(from ? from : ".", NULL), *path = wxdguserdir(WXDGConfig, CONFIG_SUB);
+	WMPropList *all = path ? WMReadPropListFromFile(path) : NULL, *keys, *out = WMCreatePLArray(NULL);
+	size_t n = dir ? strlen(dir) : 0;
+	int i;
+
+	wfree(path);
+	if (dir && all && WMIsPLDictionary(all)) {
+		keys = WMGetPLDictionaryKeys(all);
+		for (i = 0; i < WMGetPropListItemCount(keys); i++) {
+			const char *folder = WMGetFromPLString(WMGetFromPLArray(keys, i));
+
+			int at = 0;
+
+			if (strncmp(folder, dir, n) != 0 || (n > 1 && folder[n] != '/'))
+				continue;
+			/* in the order of their folders */
+			while (at < WMGetPropListItemCount(out) &&
+			       strcmp(WMGetFromPLString(WMGetFromPLArray(out, at)), folder) < 0)
+				at++;
+			WMInsertInPLArray(out, at, WMGetFromPLArray(keys, i));
+		}
+		WMReleasePropList(keys);
+	}
+	if (all)
+		WMReleasePropList(all);
+	free(dir);
+	return out;
+}

@@ -2182,3 +2182,6 @@ msgstr "--pass precisa de {} no comando, onde os nomes entram"
 
 msgid "Secrets in the keyring:\n"
 msgstr "Segredos no chaveiro:\n"
+
+msgid "wmkeys: %s is in the projects \"%s\" and \"%s\": the one of \"%s\" is given\n"
+msgstr "wmkeys: %s está nos projetos \"%s\" e \"%s\": vai o de \"%s\"\n"
