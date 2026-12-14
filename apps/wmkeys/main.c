@@ -51,6 +51,15 @@ int main(int argc, char **argv)
 		fprintf(stderr, "wmkeys: %s\n", _("no display: the window needs a Wayland session (or a command: wmkeys --help)"));
 		return 1;
 	}
+	{
+		/* the theme's, else hicolor's (installed with wmkeys) */
+		WMPixmap *icon = WMCreatePixmapFromIconName(app.scr, "wmkeys", 64);
+
+		if (icon) {
+			WMSetApplicationIconPixmap(app.scr, icon);
+			WMReleasePixmap(icon);
+		}
+	}
 	/* the window first: the places come into it as each is read */
 	view_open();
 	passwords_start();

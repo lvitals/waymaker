@@ -108,7 +108,8 @@ check: FORCE wmkeys wmkeys-broker tests/wmkeys-broker-test $(TESTS)
 install: FORCE wmkeys wmkeys-broker
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(LIBEXECDIR) \
-		$(DESTDIR)$(PREFIX)/share/applications $(DESTDIR)$(PREFIX)/share/man/man1
+		$(DESTDIR)$(PREFIX)/share/applications $(DESTDIR)$(PREFIX)/share/man/man1 \
+		$(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) $(DATA_FLAGS) -c -o oauth.installed.o oauth.c
 	# put beside them, then renamed over them: those being run are replaced too, and go on as they were
 	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/wmkeys.new $(OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
@@ -119,10 +120,12 @@ install: FORCE wmkeys wmkeys-broker
 	mv -f $(DESTDIR)$(LIBEXECDIR)/wmkeys-broker.new $(DESTDIR)$(LIBEXECDIR)/wmkeys-broker
 	cp data/wmkeys.desktop $(DESTDIR)$(PREFIX)/share/applications/wmkeys.desktop
 	cp data/wmkeys.1 $(DESTDIR)$(PREFIX)/share/man/man1/wmkeys.1
+	cp data/icons/hicolor/scalable/apps/wmkeys.svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/wmkeys.svg
 
 uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/wmkeys $(DESTDIR)$(LIBEXECDIR)/wmkeys-broker \
-		$(DESTDIR)$(PREFIX)/share/applications/wmkeys.desktop $(DESTDIR)$(PREFIX)/share/man/man1/wmkeys.1
+		$(DESTDIR)$(PREFIX)/share/applications/wmkeys.desktop $(DESTDIR)$(PREFIX)/share/man/man1/wmkeys.1 \
+		$(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/wmkeys.svg
 
 clean:
 	rm -f wmkeys wmkeys-broker $(OBJS) $(BROKER_OBJS) oauth.installed.o catalog.c $(TESTS) tests/wmkeys-broker-test tests/*.o

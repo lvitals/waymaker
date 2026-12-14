@@ -130,10 +130,16 @@ this file once everything is checked.
 - [x] Accounts, Agents, Providers places; panels; grants
 - [x] Agents item menu: Delete (revoke the access)
 - [x] Accounts item menu: Delete (forget a client, revoke a profile)
+- [x] Without the helper the places, the dialogs and `wmkeys request` say
+      why: which keyring serves the session, or the broker not installed
 
 ## Closing
 
+- [x] Its own icon (hicolor, installed; the .desktop and the window use it);
+      panels fall back to it when the theme lacks theirs; dialogs show it
+- [x] Checks line up: with the values when the page has labelled fields,
+      else at its edge; in dialogs under the fields
 - [x] Build with no warnings, `make check`
-- [x] Translate po/pt_BR (593 texts)
+- [x] Translate po/pt_BR (594 texts)
 - [x] README of wmkeys
 - [ ] Remove this ROADMAP.md

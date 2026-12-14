@@ -45,6 +45,10 @@ may use **without ever holding their keys**.
   its issuer fills its addresses (OpenID Connect Discovery), or they are
   written as its documentation gives them; public clients use PKCE with
   no secret.
+  This needs wmsecrets to serve the session (it starts the broker, from
+  `$(LIBEXECDIR)/wmkeys-broker`): with another keyring holding the
+  Secret Service, wmkeys and `wmkeys request` say which one, and the
+  Accounts and Agents places say why they are empty.
 
 ```
 make

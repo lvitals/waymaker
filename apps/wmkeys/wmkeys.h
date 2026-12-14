@@ -61,6 +61,7 @@ void proto_reader_init(LineReader *r, int fd);
 void proto_reader_free(LineReader *r);
 /* a request and its answer, waited for (the command line): NULL with *why when it failed */
 WMPropList *proto_ask(WMPropList *request, char **why);
+const char *helper_why(void);	/* why the keyring's helper does not answer: which keyring serves the session */
 
 WMPropList *pl_str(const char *s);
 void pl_put(WMPropList *d, const char *key, WMPropList *value);	/* value taken */

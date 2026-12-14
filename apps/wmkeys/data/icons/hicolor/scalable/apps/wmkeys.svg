@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- wmkeys: a key on a keyring's tag, the passwords and keys of the session.
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5e6b7c"/>
+      <stop offset="1" stop-color="#3d4654"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f9f06b"/>
+      <stop offset="0.55" stop-color="#f6d32d"/>
+      <stop offset="1" stop-color="#e5a50a"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#deddda"/>
+      <stop offset="1" stop-color="#9a9996"/>
+    </linearGradient>
+  </defs>
+  <!-- the tile -->
+  <rect x="3" y="3" width="42" height="42" rx="9" fill="url(#tile)"/>
+  <rect x="3" y="3" width="42" height="42" rx="9" fill="url(#sheen)"/>
+  <rect x="3.5" y="3.5" width="41" height="41" rx="8.5" fill="none" stroke="#000000" stroke-opacity="0.25"/>
+  <!-- the ring the key hangs on -->
+  <circle cx="35" cy="13" r="7.4" fill="none" stroke="url(#ring)" stroke-width="2.2"/>
+  <!-- the key: its bow, its shaft, its teeth -->
+  <g transform="translate(-3 3) rotate(45 24 24)">
+    <path d="M24 9.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15zm0 4.2a3.3 3.3 0 1 0 0 6.6a3.3 3.3 0 1 0 0-6.6z"
+          fill="url(#gold)" stroke="#986a44" stroke-width="0.9" fill-rule="evenodd"/>
+    <path d="M22.2 24.2h3.6v15.3h-3.6z" fill="url(#gold)" stroke="#986a44" stroke-width="0.9"/>
+    <path d="M25.8 31.2h3.8v2.4h-3.8zM25.8 35.6h2.8v2.4h-2.8z" fill="url(#gold)" stroke="#986a44" stroke-width="0.9"/>
+  </g>
+  <!-- the ring over the bow again, through its hole -->
+  <path d="M27.7 14.5a7.4 7.4 0 0 0 1.6 5.2" fill="none" stroke="url(#ring)" stroke-width="2.2"/>
+</svg>

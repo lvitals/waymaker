@@ -137,8 +137,11 @@ msgstr "Cancelar"
 msgid "The keyring's helper did not answer"
 msgstr "O auxiliar do chaveiro não respondeu"
 
-msgid "The keyring's helper is not reachable: wmsecrets must serve the session, with wmkeys installed"
-msgstr "O auxiliar do chaveiro não está acessível: o wmsecrets precisa atender a sessão, com o wmkeys instalado"
+msgid "The session's keyring is %s, not wmsecrets: the accounts and the agents' access are kept sealed by wmsecrets alone. Turn %s off for the session (its autostart, its socket) and start wmsecrets; then move its passwords over."
+msgstr "O chaveiro da sessão é o %s, não o wmsecrets: as contas e o acesso dos agentes são guardados selados só pelo wmsecrets. Desative o %s na sessão (sua inicialização automática, seu socket) e inicie o wmsecrets; depois passe as senhas dele para o wmsecrets."
+
+msgid "wmsecrets serves the session, but its helper does not answer: is wmkeys installed (sudo make install, which puts wmkeys-broker where wmsecrets starts it)?"
+msgstr "O wmsecrets atende a sessão, mas seu auxiliar não responde: o wmkeys está instalado (sudo make install, que põe o wmkeys-broker onde o wmsecrets o inicia)?"
 
 msgid "Keyring"
 msgstr "Chaveiro"
@@ -1601,8 +1604,8 @@ msgstr "Obter chaves automaticamente dos servidores de chaves"
 msgid "Automatically synchronize modified keys with key servers"
 msgstr "Sincronizar automaticamente as chaves modificadas com os servidores de chaves"
 
-msgid "The keyring's helper is not reachable (is wmsecrets running, and wmkeys installed?)"
-msgstr "O auxiliar do chaveiro não está acessível (o wmsecrets está rodando, e o wmkeys instalado?)"
+msgid "No keyring serves the session: start wmsecrets. The accounts and the agents' access are kept sealed by it alone."
+msgstr "Nenhum chaveiro atende a sessão: inicie o wmsecrets. As contas e o acesso dos agentes são guardados selados só por ele."
 
 msgid "The keyring's helper could not be asked"
 msgstr "Não foi possível consultar o auxiliar do chaveiro"

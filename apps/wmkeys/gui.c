@@ -198,13 +198,26 @@ Form *form_new(const char *title, const char *message)
 	WMSetWindowCloseAction(f->win, formCancel, f);
 	f->box = WMCreateWindowBox(f->win);
 	f->secure = WMCreateArray(2);
-	if (message) {
-		WMLabel *l = WMCreateLabel(f->box);
+	{
+		/* the program's icon beside what is asked, as its panels and alerts have it */
+		WMBox *head = WMCreateRowBox(f->box);
+		WMLabel *icon = WMCreateLabel(head), *l;
+		WMPixmap *pix = WMCreatePixmapFromIconName(app.scr, "wmkeys", 48);
 
+		WMSetLabelImagePosition(icon, WIPImageOnly);
+		WMSetWidgetPreferredSize(icon, 48, 48);
+		if (pix) {
+			WMSetLabelImage(icon, pix);
+			WMReleasePixmap(pix);
+		}
+		WMAddBoxWidget(head, icon, False, False);
+		l = WMCreateLabel(head);
 		WMSetLabelWraps(l, True);
-		WMSetLabelText(l, message);
-		WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), FIELD_LETTERS + 14), 0);
-		WMAddBoxWidget(f->box, l, False, True);
+		WMSetLabelText(l, message ? message : title);
+		WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), FIELD_LETTERS + 8), 0);
+		WMAddBoxWidget(head, l, True, True);
+		WMMapSubwidgets(head);
+		WMAddBoxWidget(f->box, head, False, True);
 	}
 	return f;
 }
@@ -254,11 +267,16 @@ WMPopUpButton *form_choice(Form *f, const char *label, const char *const *items,
 
 WMButton *form_check(Form *f, const char *label, Bool on)
 {
-	WMButton *b = WMCreateButton(f->box, WBTSwitch);
+	/* under the fields, past their labels */
+	WMBox *row = WMCreateRowBox(f->box);
+	WMButton *b = WMCreateButton(row, WBTSwitch);
 
+	WMAddBoxSpace(row, (int)WMLettersWidth(WMDefaultSystemFont(app.scr), 12) + WMDefaultSpacing, False);
 	WMSetButtonText(b, label);
 	WMSetButtonSelected(b, on);
-	WMAddBoxWidget(f->box, b, False, True);
+	WMAddBoxWidget(row, b, True, True);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(f->box, row, False, True);
 	return b;
 }
 
@@ -345,8 +363,7 @@ void broker_call(WMPropList *request, BrokerDone *done, void *data)
 	}
 	wfree(path);
 	if (fd < 0) {
-		done(NULL, _("The keyring's helper is not reachable: wmsecrets must serve the session, with wmkeys "
-			     "installed"), data);
+		done(NULL, helper_why(), data);
 		return;
 	}
 	fcntl(fd, F_SETFD, FD_CLOEXEC);
@@ -1213,8 +1230,19 @@ static Place providersPlace;
 
 static void providersCame(WMPropList *answer, const char *why, void *data)
 {
-	(void)why;
 	(void)data;
+	if (answer == NULL) {
+		/* no helper: the places say why, instead of looking empty (a copy: the next why replaces it) */
+		static char *noHelper;
+
+		wfree(noHelper);
+		noHelper = wstrdup(why ? why : helper_why());
+		ac.accounts.empty = ac.agents.empty = providersPlace.empty = noHelper;
+		view_changed(&ac.accounts);
+		view_changed(&ac.agents);
+		view_changed(&providersPlace);
+		return;
+	}
 	if (answer && pl_get(answer, "Providers")) {
 		if (ac.providers)
 			WMReleasePropList(ac.providers);
@@ -1386,7 +1414,7 @@ void account_import(const char *given)
 		askProviders();
 		gui_error(_("OAuth Account"), ac.providers ? _("Describe its provider first (+, OAuth Provider): any provider "
 								  "of OAuth 2.0.") :
-			  _("The keyring's helper is not reachable: wmsecrets must serve the session, with wmkeys installed"));
+			  helper_why());
 		return;
 	}
 	im = wmalloc(sizeof(Importing));

@@ -1,0 +1,1784 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "unknown command (wmkeys --help)"
+msgstr ""
+
+msgid "no display: the window needs a Wayland session (or a command: wmkeys --help)"
+msgstr ""
+
+msgid "Passwords"
+msgstr ""
+
+msgid "Accounts and Agents"
+msgstr ""
+
+msgid "Keys"
+msgstr ""
+
+msgid "Certificates"
+msgstr ""
+
+msgid "Filter items:"
+msgstr ""
+
+msgid "Properties"
+msgstr ""
+
+msgid "Nothing found"
+msgstr ""
+
+msgid "This collection seems to be empty"
+msgstr ""
+
+msgid "Copy secret"
+msgstr ""
+
+msgid "Export…"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Configure Key for Secure Shell…"
+msgstr ""
+
+msgid "Import"
+msgstr ""
+
+msgid "The file can not be read"
+msgstr ""
+
+msgid "Import from File"
+msgstr ""
+
+msgid "Secure Shell Key — to reach other computers"
+msgstr ""
+
+msgid "OpenPGP Key — to encrypt mail and files"
+msgstr ""
+
+msgid "Password Keyring — for the passwords of programs and networks"
+msgstr ""
+
+msgid "Password — a password or a secret kept safe"
+msgstr ""
+
+msgid "Private Key — to request a certificate"
+msgstr ""
+
+msgid "OAuth Provider — any service that signs in with OAuth 2.0"
+msgstr ""
+
+msgid "OAuth Account — mail and other services, without its password"
+msgstr ""
+
+msgid "Agent Access — short-lived tokens for a program"
+msgstr ""
+
+msgid "Import from File…"
+msgstr ""
+
+msgid "Keyboard Shortcuts"
+msgstr ""
+
+msgid "Ctrl+N\tnew: the + menu\nCtrl+I\timport from a file\nCtrl+V\timport what was copied\nCtrl+F\tsearch (or type in the list)\nEnter\tthe item's properties\nEscape\tthe search closed\nRight click, or its ⋮\tan item's or a place's menu"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Passwords and Keys"
+msgstr ""
+
+msgid "wmkeys: the keyrings of the session, OpenPGP and SSH keys, certificates, and accounts an agent may use without ever holding their keys."
+msgstr ""
+
+msgid "Nothing was copied."
+msgstr ""
+
+msgid "What was copied is not a key wmkeys imports (an OpenPGP key, a certificate)."
+msgstr ""
+
+msgid "Find Remote Keys…"
+msgstr ""
+
+msgid "Sync and Publish Keys…"
+msgstr ""
+
+msgid "Paste"
+msgstr ""
+
+msgid "Preferences"
+msgstr ""
+
+msgid "About Passwords and Keys"
+msgstr ""
+
+msgid "Search for a key or password"
+msgstr ""
+
+msgid "It failed"
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "The keyring's helper did not answer"
+msgstr ""
+
+msgid "Keyring"
+msgstr ""
+
+msgid "Password or secret"
+msgstr ""
+
+msgid "Network password"
+msgstr ""
+
+msgid "Stored note"
+msgstr ""
+
+msgid "Keyring password"
+msgstr ""
+
+msgid "Encryption key password"
+msgstr ""
+
+msgid "Key storage password"
+msgstr ""
+
+msgid "Network credentials"
+msgstr ""
+
+msgid "(no name)"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "\"%s\" is deleted from the keyring, for good."
+msgstr ""
+
+msgid "Delete Password"
+msgstr ""
+
+msgid "Delete Secret"
+msgstr ""
+
+msgid "Key"
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "Show password"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Use"
+msgstr ""
+
+msgid "Access a website"
+msgstr ""
+
+msgid "Access a network share or resource"
+msgstr ""
+
+msgid "Saved password or login"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "Network Credentials"
+msgstr ""
+
+msgid "Server"
+msgstr ""
+
+msgid "Login"
+msgstr ""
+
+msgid "Details"
+msgstr ""
+
+msgid "Created"
+msgstr ""
+
+msgid "Modified"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "The keyring \"%s\" is deleted, with every password in it."
+msgstr ""
+
+msgid "Delete Keyring"
+msgstr ""
+
+msgid "Unlock"
+msgstr ""
+
+msgid "Lock"
+msgstr ""
+
+msgid "Set as Default"
+msgstr ""
+
+msgid "Change Password"
+msgstr ""
+
+msgid "Are you sure you want to permanently delete \"%s\"?"
+msgstr ""
+
+msgid "Locked"
+msgstr ""
+
+msgid "Unlocked"
+msgstr ""
+
+msgid "Set as default"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Created on"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "Default"
+msgstr ""
+
+msgid "Yes: new passwords are kept in it"
+msgstr ""
+
+msgid "No"
+msgstr ""
+
+msgid "Rename"
+msgstr ""
+
+msgid "Locked: unlock it (its menu) to see its passwords"
+msgstr ""
+
+msgid "This keyring is empty"
+msgstr ""
+
+msgid "New Keyring"
+msgstr ""
+
+msgid "A name for the new keyring (its password is asked next):"
+msgstr ""
+
+msgid "Create"
+msgstr ""
+
+msgid "New Password"
+msgstr ""
+
+msgid "A password or a secret, kept in a keyring."
+msgstr ""
+
+msgid "Keyring:"
+msgstr ""
+
+msgid "Description:"
+msgstr ""
+
+msgid "Password:"
+msgstr ""
+
+msgid "User:"
+msgstr ""
+
+msgid "Where:"
+msgstr ""
+
+msgid "a site, a server (optional)"
+msgstr ""
+
+msgid "Add"
+msgstr ""
+
+msgid "%s, in test mode"
+msgstr ""
+
+msgid "OAuth client"
+msgstr ""
+
+msgid "Profile \"%s\""
+msgstr ""
+
+msgid "expired: authorize again"
+msgstr ""
+
+msgid "expires in %ld h"
+msgstr ""
+
+msgid "authorized %s"
+msgstr ""
+
+msgid "until revoked"
+msgstr ""
+
+msgid "expired"
+msgstr ""
+
+msgid "until %s"
+msgstr ""
+
+msgid "Accounts"
+msgstr ""
+
+msgid "Import Client"
+msgstr ""
+
+msgid "Give the client's ID, as its provider shows it."
+msgstr ""
+
+msgid "OAuth Account"
+msgstr ""
+
+msgid "Describe its provider first (+, OAuth Provider): any provider of OAuth 2.0."
+msgstr ""
+
+msgid "The client is kept sealed in the keyring: no program reads it but the keyring's helper."
+msgstr ""
+
+msgid "Make a client of a desktop program in the provider's console (or import the JSON it gives, from a file). It is kept sealed in the keyring; the account's password is never asked: you allow it in the browser."
+msgstr ""
+
+msgid "Account:"
+msgstr ""
+
+msgid "you@example.com"
+msgstr ""
+
+msgid "Provider:"
+msgstr ""
+
+msgid "Client ID:"
+msgstr ""
+
+msgid "Client secret:"
+msgstr ""
+
+msgid "none for a public client"
+msgstr ""
+
+msgid "Its program is in test mode (its tokens expire soon)"
+msgstr ""
+
+msgid "Delete the JSON file once it is kept"
+msgstr ""
+
+msgid "Authorize"
+msgstr ""
+
+msgid "The browser opens the provider's page: sign in as %s and allow it. The token goes straight to the keyring."
+msgstr ""
+
+msgid "Authorize a Profile"
+msgstr ""
+
+msgid "Profile:"
+msgstr ""
+
+msgid "Open the Browser"
+msgstr ""
+
+msgid "The OAuth client of %s is forgotten; its profiles stay until revoked."
+msgstr ""
+
+msgid "Forget Client"
+msgstr ""
+
+msgid "Test"
+msgstr ""
+
+msgid "The provider accepted the token."
+msgstr ""
+
+msgid "The profile \"%s\" of %s is revoked at the provider and forgotten, with the agents' access to it."
+msgstr ""
+
+msgid "Revoke"
+msgstr ""
+
+msgid "Account"
+msgstr ""
+
+msgid "Its OAuth client is sealed: read by the keyring's helper alone"
+msgstr ""
+
+msgid "Provider"
+msgstr ""
+
+msgid "Client"
+msgstr ""
+
+msgid "Test mode"
+msgstr ""
+
+msgid "yes"
+msgstr ""
+
+msgid "no"
+msgstr ""
+
+msgid "Imported"
+msgstr ""
+
+msgid "Forget"
+msgstr ""
+
+msgid "Provider's Console"
+msgstr ""
+
+msgid "Authorize a Profile…"
+msgstr ""
+
+msgid "Profile"
+msgstr ""
+
+msgid "Scopes"
+msgstr ""
+
+msgid "Authorized"
+msgstr ""
+
+msgid "Refresh token"
+msgstr ""
+
+msgid "sealed: never given to a program"
+msgstr ""
+
+msgid "Agent Access…"
+msgstr ""
+
+msgid "The agent \"%s\" can no longer ask for tokens of %s. Tokens it already has end within the hour."
+msgstr ""
+
+msgid "Revoke Access"
+msgstr ""
+
+msgid "What the Agents Took"
+msgstr ""
+
+msgid "No agent has asked for anything yet."
+msgstr ""
+
+msgid "Agent Access"
+msgstr ""
+
+msgid "Asked by"
+msgstr ""
+
+msgid "Allowed"
+msgstr ""
+
+msgid "Until"
+msgstr ""
+
+msgid "revoked"
+msgstr ""
+
+msgid "Grant"
+msgstr ""
+
+msgid "New Agent Access…"
+msgstr ""
+
+msgid "Import an OAuth Client…"
+msgstr ""
+
+msgid "Save the Grant"
+msgstr ""
+
+msgid "The file could not be written"
+msgstr ""
+
+msgid "Access Allowed"
+msgstr ""
+
+msgid "Give the agent this grant (it is shown once). With it the agent asks for an access token:\n\n    WMKEYS_GRANT=<grant> wmkeys token\n    wmkeys token --grant-file FILE\n\nthen calls the provider's API with \"Authorization: Bearer <token>\". The grant is worth nothing outside this computer; revoke it here at any time."
+msgstr ""
+
+msgid "Save to a File…"
+msgstr ""
+
+msgid "agent"
+msgstr ""
+
+msgid "Authorize a profile of an account first (+, OAuth Account)."
+msgstr ""
+
+msgid "1 day"
+msgstr ""
+
+msgid "7 days"
+msgstr ""
+
+msgid "30 days"
+msgstr ""
+
+msgid "90 days"
+msgstr ""
+
+msgid "365 days"
+msgstr ""
+
+msgid "New Agent Access"
+msgstr ""
+
+msgid "The agent gets short-lived access tokens of this account and profile, never its keys. Give it the least profile that does the task."
+msgstr ""
+
+msgid "Agent:"
+msgstr ""
+
+msgid "a name: triage, report..."
+msgstr ""
+
+msgid "For:"
+msgstr ""
+
+msgid "Ask"
+msgstr ""
+
+msgid "1 profile"
+msgstr ""
+
+msgid "%d profiles"
+msgstr ""
+
+msgid "scopes"
+msgstr ""
+
+msgid "Discover"
+msgstr ""
+
+msgid "Edit Profile"
+msgstr ""
+
+msgid "New Profile"
+msgstr ""
+
+msgid "A profile is what an agent may be allowed: the scopes asked of the provider (the least that does the task)."
+msgstr ""
+
+msgid "Name:"
+msgstr ""
+
+msgid "mail-read"
+msgstr ""
+
+msgid "Scopes:"
+msgstr ""
+
+msgid "the scopes, separated by spaces"
+msgstr ""
+
+msgid "Remove Provider"
+msgstr ""
+
+msgid "The provider is removed; the accounts kept with it can not be authorized again until it is described anew."
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "OAuth Provider"
+msgstr ""
+
+msgid "New OAuth Provider"
+msgstr ""
+
+msgid "Any provider of OAuth 2.0: give its issuer and Discover fills its addresses (OpenID Connect), or write them as its documentation gives them."
+msgstr ""
+
+msgid "Addresses"
+msgstr ""
+
+msgid "Issuer"
+msgstr ""
+
+msgid "Authorization"
+msgstr ""
+
+msgid "Token"
+msgstr ""
+
+msgid "Revocation"
+msgstr ""
+
+msgid "Test address"
+msgstr ""
+
+msgid "an address of its API a token is tried on"
+msgstr ""
+
+msgid "Console"
+msgstr ""
+
+msgid "where its clients are made"
+msgstr ""
+
+msgid "Clients and sign in"
+msgstr ""
+
+msgid "Client's key"
+msgstr ""
+
+msgid "the key of its JSON the client is under, if any"
+msgstr ""
+
+msgid "Who signed in"
+msgstr ""
+
+msgid "Parameters"
+msgstr ""
+
+msgid "name=value; name=value"
+msgstr ""
+
+msgid "Test mode days"
+msgstr ""
+
+msgid "how long its tokens last in test mode, if they expire"
+msgstr ""
+
+msgid "Profiles"
+msgstr ""
+
+msgid "Add…"
+msgstr ""
+
+msgid "Edit…"
+msgstr ""
+
+msgid "New OAuth Provider…"
+msgstr ""
+
+msgid "No account yet: + then OAuth Account"
+msgstr ""
+
+msgid "Agents"
+msgstr ""
+
+msgid "No agent may ask for anything"
+msgstr ""
+
+msgid "Providers"
+msgstr ""
+
+msgid "No provider yet: + then OAuth Provider"
+msgstr ""
+
+msgid "the grant can not be read"
+msgstr ""
+
+msgid "no grant: set WMKEYS_GRANT, or give --grant-file FILE"
+msgstr ""
+
+msgid "could not be written"
+msgstr ""
+
+msgid "can not be read"
+msgstr ""
+
+msgid "kept: you may delete %s now\n"
+msgstr ""
+
+msgid "wmkeys: the browser opens: sign in as %s and allow it\n"
+msgstr ""
+
+msgid "done"
+msgstr ""
+
+msgid "  (test mode)"
+msgstr ""
+
+msgid "no such grant"
+msgstr ""
+
+msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n"
+msgstr ""
+
+msgid "A password is asked"
+msgstr ""
+
+msgid "security key"
+msgstr ""
+
+msgid "The program could not be started: is OpenSSH installed?"
+msgstr ""
+
+msgid "Ed25519"
+msgstr ""
+
+msgid "ECDSA 256 bits"
+msgstr ""
+
+msgid "ECDSA 384 bits"
+msgstr ""
+
+msgid "ECDSA 521 bits"
+msgstr ""
+
+msgid "RSA 2048 bits"
+msgstr ""
+
+msgid "RSA 3072 bits"
+msgstr ""
+
+msgid "RSA 4096 bits"
+msgstr ""
+
+msgid "Couldn’t generate Secure Shell key"
+msgstr ""
+
+msgid "New Secure Shell Key"
+msgstr ""
+
+msgid "The passphrases differ."
+msgstr ""
+
+msgid "A Secure Shell (SSH) key lets you connect securely to other computers."
+msgstr ""
+
+msgid "Your email address, or a reminder of what this key is for."
+msgstr ""
+
+msgid "Encryption Type:"
+msgstr ""
+
+msgid "Passphrase:"
+msgstr ""
+
+msgid "Confirm:"
+msgstr ""
+
+msgid "Set up a computer to recognize the new key afterwards"
+msgstr ""
+
+msgid "Generate"
+msgstr ""
+
+msgid "Save the Private Key"
+msgstr ""
+
+msgid "Save the Public Key"
+msgstr ""
+
+msgid "Export"
+msgstr ""
+
+msgid "Change Passphrase"
+msgstr ""
+
+msgid "Set Up on a Server"
+msgstr ""
+
+msgid "The key was added to the server: ssh signs in with it now."
+msgstr ""
+
+msgid "The public key is added to the server's authorized keys; its password is asked once, in a window."
+msgstr ""
+
+msgid "Server:"
+msgstr ""
+
+msgid "user@host"
+msgstr ""
+
+msgid "Port:"
+msgstr ""
+
+msgid "Set Up"
+msgstr ""
+
+msgid "The key \"%s\" is deleted, its private half too: the servers that know only it can no longer be reached with it."
+msgstr ""
+
+msgid "Delete SSH Key"
+msgstr ""
+
+msgid "Import SSH Key"
+msgstr ""
+
+msgid "Import a Private SSH Key"
+msgstr ""
+
+msgid "A key of that name is there already."
+msgstr ""
+
+msgid "The file could not be copied"
+msgstr ""
+
+msgid "Add to the Agent"
+msgstr ""
+
+msgid "Secure Shell key"
+msgstr ""
+
+msgid "Public Secure Shell key"
+msgstr ""
+
+msgid "Remote Access"
+msgstr ""
+
+msgid "The public key could not be read"
+msgstr ""
+
+msgid "The authorized keys could not be written"
+msgstr ""
+
+msgid "Secure Shell Key"
+msgstr ""
+
+msgid "Use your SSH key to connect to other computers"
+msgstr ""
+
+msgid "Only its public half is here"
+msgstr ""
+
+msgid "Algorithm"
+msgstr ""
+
+msgid "Key size"
+msgstr ""
+
+msgid "Location"
+msgstr ""
+
+msgid "Fingerprint"
+msgstr ""
+
+msgid "Public Key"
+msgstr ""
+
+msgid "Copy to clipboard"
+msgstr ""
+
+msgid "Allow access remotely with this key"
+msgstr ""
+
+msgid "Configure a remote server to accept this key"
+msgstr ""
+
+msgid "Configure…"
+msgstr ""
+
+msgid "Export Private Key…"
+msgstr ""
+
+msgid "Fingerprint Details"
+msgstr ""
+
+msgid "OpenSSH Keys"
+msgstr ""
+
+msgid "No Secure Shell key yet: + then Secure Shell Key"
+msgstr ""
+
+msgid "GnuPG could not be started"
+msgstr ""
+
+msgid "The passphrase of %s:"
+msgstr ""
+
+msgid "your key"
+msgstr ""
+
+msgid "GnuPG could not be started: is it installed?"
+msgstr ""
+
+msgid "The current passphrase of %s:"
+msgstr ""
+
+msgid "Wrong passphrase. The passphrase of %s:"
+msgstr ""
+
+msgid "GnuPG no longer has it: the key changed meanwhile."
+msgstr ""
+
+msgid "Never"
+msgstr ""
+
+msgid "Photo ID"
+msgstr ""
+
+msgid "Show personal"
+msgstr ""
+
+msgid "Show trusted"
+msgstr ""
+
+msgid "Show any"
+msgstr ""
+
+msgid "Revoked"
+msgstr ""
+
+msgid "Expired"
+msgstr ""
+
+msgid "Disabled"
+msgstr ""
+
+msgid "Issued by %s"
+msgstr ""
+
+msgid "Personal certificate"
+msgstr ""
+
+msgid "Certificate"
+msgstr ""
+
+msgid "Distrusted"
+msgstr ""
+
+msgid "Certificate authority"
+msgstr ""
+
+msgid "Personal PGP key"
+msgstr ""
+
+msgid "PGP key"
+msgstr ""
+
+msgid "Never expires"
+msgstr ""
+
+msgid "Expiration date:"
+msgstr ""
+
+msgid "YYYY-MM-DD"
+msgstr ""
+
+msgid "The expiration date must be a day to come (YYYY-MM-DD)."
+msgstr ""
+
+msgid "RSA"
+msgstr ""
+
+msgid "DSA ElGamal"
+msgstr ""
+
+msgid "DSA (sign only)"
+msgstr ""
+
+msgid "RSA (sign only)"
+msgstr ""
+
+msgid "ECC (Ed25519 and Curve25519)"
+msgstr ""
+
+msgid "New PGP Key"
+msgstr ""
+
+msgid "The passwords don't match"
+msgstr ""
+
+msgid "Name must be at least 5 characters long."
+msgstr ""
+
+msgid "Passphrase for New PGP Key"
+msgstr ""
+
+msgid "Enter the passphrase for your new key twice."
+msgstr ""
+
+msgid "New PGP key"
+msgstr ""
+
+msgid "A PGP key allows you to encrypt email or files to other people."
+msgstr ""
+
+msgid "Full Name:"
+msgstr ""
+
+msgid "Email Address:"
+msgstr ""
+
+msgid "Comment:"
+msgstr ""
+
+msgid "Key Strength (bits):"
+msgstr ""
+
+msgid "Sign Key"
+msgstr ""
+
+msgid "No keys usable for signing"
+msgstr ""
+
+msgid "You have no personal PGP keys that can be used to indicate your trust of this key."
+msgstr ""
+
+msgid "By signing you indicate your trust that this key belongs to:\n%s\n\nNot at all: you believe the key is owned by the person who claims to own it, but you could not or did not verify this to be a fact.\nCasually: you have done a casual verification (you read the key fingerprint to the owner over the phone).\nVery carefully: you are absolutely sure that this key is genuine (a hard to forge photo identification, the email address checked)."
+msgstr ""
+
+msgid "Not at all"
+msgstr ""
+
+msgid "Casually"
+msgstr ""
+
+msgid "Very Carefully"
+msgstr ""
+
+msgid "How carefully have you checked this key?"
+msgstr ""
+
+msgid "Others may not see this signature"
+msgstr ""
+
+msgid "I can revoke this signature at a later date"
+msgstr ""
+
+msgid "Signer:"
+msgstr ""
+
+msgid "Sign"
+msgstr ""
+
+msgid "Revoke Key"
+msgstr ""
+
+msgid "Revoke: %s"
+msgstr ""
+
+msgid "The subkey is revoked for good: it should no longer be used."
+msgstr ""
+
+msgid "The key is revoked for good: it should no longer be used. Publish it afterwards so that the others know."
+msgstr ""
+
+msgid "No reason"
+msgstr ""
+
+msgid "Compromised"
+msgstr ""
+
+msgid "Superseded"
+msgstr ""
+
+msgid "Not Used"
+msgstr ""
+
+msgid "Reason:"
+msgstr ""
+
+msgid "Optional description of revocation"
+msgstr ""
+
+msgid "Change Expiry Date"
+msgstr ""
+
+msgid "Change"
+msgstr ""
+
+msgid "Add User ID"
+msgstr ""
+
+msgid "Must be at least 5 characters long"
+msgstr ""
+
+msgid "Create the new user ID"
+msgstr ""
+
+msgid "Optional email address"
+msgstr ""
+
+msgid "Key Comment:"
+msgstr ""
+
+msgid "Optional comment describing key"
+msgstr ""
+
+msgid "ElGamal (encrypt only)"
+msgstr ""
+
+msgid "Ed25519 (sign only)"
+msgstr ""
+
+msgid "Curve25519 (encrypt only)"
+msgstr ""
+
+msgid "Add Subkey"
+msgstr ""
+
+msgid "Generate a new subkey"
+msgstr ""
+
+msgid "All Usages"
+msgstr ""
+
+msgid "Sign Only"
+msgstr ""
+
+msgid "Encrypt Only"
+msgstr ""
+
+msgid "Key Type:"
+msgstr ""
+
+msgid "Key Usage (RSA):"
+msgstr ""
+
+msgid "Key Length:"
+msgstr ""
+
+msgid "Add Photo ID"
+msgstr ""
+
+msgid "Are you sure you want to permanently delete subkey %s?"
+msgstr ""
+
+msgid "Are you sure you want to permanently delete the \"%s\" user ID?"
+msgstr ""
+
+msgid "Make Primary"
+msgstr ""
+
+msgid "Owner trust"
+msgstr ""
+
+msgid "Enter new passphrase"
+msgstr ""
+
+msgid "New Passphrase:"
+msgstr ""
+
+msgid "Confirm Passphrase:"
+msgstr ""
+
+msgid "Export Secret Key"
+msgstr ""
+
+msgid "p11-kit's trust could not be started"
+msgstr ""
+
+msgid "\"%s\" is a private key. Deleted, what was encrypted to it can no longer be read: make sure you have a backup."
+msgstr ""
+
+msgid "Primary"
+msgstr ""
+
+msgid "Make primary"
+msgstr ""
+
+msgid "Local"
+msgstr ""
+
+msgid "Encrypt"
+msgstr ""
+
+msgid "Certify"
+msgstr ""
+
+msgid "Authenticate"
+msgstr ""
+
+msgid "%s · %s %d · Created %s"
+msgstr ""
+
+msgid "Expires: %s"
+msgstr ""
+
+msgid "Change expiration date"
+msgstr ""
+
+msgid "Signatures"
+msgstr ""
+
+msgid "The owner of the key revoked the key. It should no longer be used."
+msgstr ""
+
+msgid "This key expired."
+msgstr ""
+
+msgid "Enable"
+msgstr ""
+
+msgid "Disable"
+msgstr ""
+
+msgid "Revoke key signature"
+msgstr ""
+
+msgid "Owner"
+msgstr ""
+
+msgid "Comment"
+msgstr ""
+
+msgid "Key ID"
+msgstr ""
+
+msgid "Expires"
+msgstr ""
+
+msgid "Change expiration date…"
+msgstr ""
+
+msgid "Names and Signatures"
+msgstr ""
+
+msgid "User IDs"
+msgstr ""
+
+msgid "Only trusted"
+msgstr ""
+
+msgid "No signatures available"
+msgstr ""
+
+msgid "Add user ID…"
+msgstr ""
+
+msgid "Photos"
+msgstr ""
+
+msgid "No photo"
+msgstr ""
+
+msgid "Add photo…"
+msgstr ""
+
+msgid "Subkeys"
+msgstr ""
+
+msgid "No subkey"
+msgstr ""
+
+msgid "Add subkey…"
+msgstr ""
+
+msgid "Trust"
+msgstr ""
+
+msgid "Signature trust: I trust signatures from this key on other keys"
+msgstr ""
+
+msgid "Sign key"
+msgstr ""
+
+msgid "Sign key…"
+msgstr ""
+
+msgid "Marginal"
+msgstr ""
+
+msgid "Full"
+msgstr ""
+
+msgid "Ultimate"
+msgstr ""
+
+msgid "Change passphrase"
+msgstr ""
+
+msgid "Export public key"
+msgstr ""
+
+msgid "Export secret key"
+msgstr ""
+
+msgid "Copy public key"
+msgstr ""
+
+msgid "Publish to key servers"
+msgstr ""
+
+msgid "Update from key servers"
+msgstr ""
+
+msgid "Revoke key…"
+msgstr ""
+
+msgid "Delete key"
+msgstr ""
+
+msgid "Subject"
+msgstr ""
+
+msgid "Also known as"
+msgstr ""
+
+msgid "Not valid before"
+msgstr ""
+
+msgid "Not valid after"
+msgstr ""
+
+msgid "SHA-256"
+msgstr ""
+
+msgid "SHA-1"
+msgstr ""
+
+msgid "MD5"
+msgstr ""
+
+msgid "Key type"
+msgstr ""
+
+msgid "Serial number"
+msgstr ""
+
+msgid "Key usage"
+msgstr ""
+
+msgid "Extended key usage"
+msgstr ""
+
+msgid "Chain length"
+msgstr ""
+
+msgid "Signature"
+msgstr ""
+
+msgid "Validity timespan"
+msgstr ""
+
+msgid "Fingerprints"
+msgstr ""
+
+msgid "Public key info"
+msgstr ""
+
+msgid "Miscellaneous"
+msgstr ""
+
+msgid "General"
+msgstr ""
+
+msgid "Certificate authority the system trusts"
+msgstr ""
+
+msgid "Personal certificate: its private key is here"
+msgstr ""
+
+msgid "Request Certificate…"
+msgstr ""
+
+msgid "Private key"
+msgstr ""
+
+msgid "Public key"
+msgstr ""
+
+msgid "GnuPG could not read it"
+msgstr ""
+
+msgid "It holds no OpenPGP key."
+msgstr ""
+
+msgid "Import Data"
+msgstr ""
+
+msgid "These keys are imported into your keyring: check their fingerprint with their owners before you trust them."
+msgstr ""
+
+msgid "Import All"
+msgstr ""
+
+msgid "Request Certificate"
+msgstr ""
+
+msgid "The request is saved: give it to the authority that signs certificates, then import the certificate it sends back."
+msgstr ""
+
+msgid "Give the common name (CN) placed in the certificate request (no commas)."
+msgstr ""
+
+msgid "Create a certificate request file"
+msgstr ""
+
+msgid "New Private Key"
+msgstr ""
+
+msgid "Create a certificate request file for this private key."
+msgstr ""
+
+msgid "Create a new private key: used to request a certificate."
+msgstr ""
+
+msgid "Name (CN):"
+msgstr ""
+
+msgid "The common name (CN) placed in the certificate request"
+msgstr ""
+
+msgid "Organization:"
+msgstr ""
+
+msgid "Email:"
+msgstr ""
+
+msgid "RSA 2048"
+msgstr ""
+
+msgid "RSA 3072"
+msgstr ""
+
+msgid "RSA 4096"
+msgstr ""
+
+msgid "Key type:"
+msgstr ""
+
+msgid "GnuPG keys"
+msgstr ""
+
+msgid "Default Trust"
+msgstr ""
+
+msgid "Key Servers"
+msgstr ""
+
+msgid "Publish"
+msgstr ""
+
+msgid "The key was sent to the key server."
+msgstr ""
+
+msgid "No key server has been chosen for publishing: choose one in the Preferences."
+msgstr ""
+
+msgid "Update"
+msgstr ""
+
+msgid "(no name given)"
+msgstr ""
+
+msgid "The key was imported into your keyring: check its fingerprint with its owner before you trust it."
+msgstr ""
+
+msgid "Choose the key to import first."
+msgstr ""
+
+msgid "%d keys found"
+msgstr ""
+
+msgid "No keys found: %s"
+msgstr ""
+
+msgid "No keys found"
+msgstr ""
+
+msgid "Remote keys containing “%s”"
+msgstr ""
+
+msgid "Remote Keys"
+msgstr ""
+
+msgid "Double click on a key to import it into your local keyring, or choose it and Import."
+msgstr ""
+
+msgid "Searching"
+msgstr ""
+
+msgid "Asking the key servers…"
+msgstr ""
+
+msgid "No keys found yet"
+msgstr ""
+
+msgid "No key server was chosen to search"
+msgstr ""
+
+msgid "Find Remote Keys"
+msgstr ""
+
+msgid "No key server is known: add one in the Preferences."
+msgstr ""
+
+msgid "This will find keys for others on the Internet. These keys can then be imported into your local key ring."
+msgstr ""
+
+msgid "Search terms:"
+msgstr ""
+
+msgid "Where to search: %s"
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
+msgid "Sync Keys"
+msgstr ""
+
+msgid "%d key is selected for synchronizing"
+msgstr ""
+
+msgid "%d keys are selected for synchronizing"
+msgstr ""
+
+msgid "This will publish the keys in your key ring so they’re available for others to use. You’ll also get any changes others have made since you received their keys."
+msgstr ""
+
+msgid "This will retrieve any changes others have made since you received their keys. No key server has been chosen for publishing, so your keys will not be made available to others."
+msgstr ""
+
+msgid "Sync"
+msgstr ""
+
+msgid "LDAP Key Server"
+msgstr ""
+
+msgid "HTTP Key Server"
+msgstr ""
+
+msgid "Add Key Server"
+msgstr ""
+
+msgid "A key server of OpenPGP: its kind and its address."
+msgstr ""
+
+msgid "HTTPS Key Server (hkps)"
+msgstr ""
+
+msgid "HTTP Key Server (hkp)"
+msgstr ""
+
+msgid "LDAP Key Server over TLS"
+msgstr ""
+
+msgid "Key Server Type:"
+msgstr ""
+
+msgid "URL:"
+msgstr ""
+
+msgid "The servers GnuPG asks: every program that uses it sees the same."
+msgstr ""
+
+msgid "GnuPG's own servers, until you choose yours."
+msgstr ""
+
+msgid "No key server"
+msgstr ""
+
+msgid "Add Keyserver…"
+msgstr ""
+
+msgid "Key Synchronization"
+msgstr ""
+
+msgid "None: Don’t publish keys"
+msgstr ""
+
+msgid "Publish keys to"
+msgstr ""
+
+msgid "Automatically retrieve keys from key servers"
+msgstr ""
+
+msgid "Automatically synchronize modified keys with key servers"
+msgstr ""
+
+msgid "No keyring serves the session: start wmsecrets. The accounts and the agents' access are kept sealed by it alone."
+msgstr ""
+
+msgid "The session's keyring is %s, not wmsecrets: the accounts and the agents' access are kept sealed by wmsecrets alone. Turn %s off for the session (its autostart, its socket) and start wmsecrets; then move its passwords over."
+msgstr ""
+
+msgid "wmsecrets serves the session, but its helper does not answer: is wmkeys installed (sudo make install, which puts wmkeys-broker where wmsecrets starts it)?"
+msgstr ""
+
+msgid "The keyring's helper could not be asked"
+msgstr ""
+
+msgid "This grant is not valid (revoked?)"
+msgstr ""
+
+msgid "This grant has expired: ask for another"
+msgstr ""
+
+msgid "This is not a grant of wmkeys"
+msgstr ""
+
+msgid "The person did not allow it"
+msgstr ""
+
+msgid "Access of the agent \"%s\" to %s (%s)"
+msgstr ""
+
+msgid "The profile \"%s\" of %s is not authorized: authorize it in wmkeys first"
+msgstr ""
+
+msgid "an unknown program"
+msgstr ""
+
+msgid "the program %ld"
+msgstr ""
+
+msgid "An agent's name, an account and a profile are needed"
+msgstr ""
+
+msgid "A provider's name is letters, digits, - _ and ."
+msgstr ""
+
+msgid "Only the providers you added can be removed"
+msgstr ""
+
+msgid "A provider needs its authorization and token addresses, both https://"
+msgstr ""
+
+msgid "The provider could not be written"
+msgstr ""
+
+msgid "No operation"
+msgstr ""
+
+msgid "Unknown operation"
+msgstr ""
+
+msgid "The authorization of %s for \"%s\" was refused by the provider (expired or revoked): authorize it again in wmkeys."
+msgstr ""
+
+msgid "An account must be authorized again"
+msgstr ""
+
+msgid "The provider refused it"
+msgstr ""
+
+msgid "The account's OAuth client is not in the keyring"
+msgstr ""
+
+msgid "No token \"%s\" of %s in the keyring: authorize it in wmkeys"
+msgstr ""
+
+msgid "An account, a known provider and the client's JSON are needed"
+msgstr ""
+
+msgid "This JSON has no client_id (the client of a desktop program)"
+msgstr ""
+
+msgid "OAuth client of %s (%s)"
+msgstr ""
+
+msgid "The provider gave no refresh token"
+msgstr ""
+
+msgid "The provider refused the authorization"
+msgstr ""
+
+msgid "Authorized as %s, but the account asked for is %s: nothing was kept."
+msgstr ""
+
+msgid "Token \"%s\" of %s"
+msgstr ""
+
+msgid "Not authorized"
+msgstr ""
+
+msgid "You can close this page and go back to wmkeys."
+msgstr ""
+
+msgid "The authorization was not given (%s)"
+msgstr ""
+
+msgid "another answer came"
+msgstr ""
+
+msgid "No authorization came from the browser"
+msgstr ""
+
+msgid "Import the account's OAuth client first"
+msgstr ""
+
+msgid "The provider has no such profile"
+msgstr ""
+
+msgid "There is no display to open the browser on (nor $BROWSER)"
+msgstr ""
+
+msgid "No port of this computer to wait for the browser on"
+msgstr ""
+
+msgid "The browser could not be opened"
+msgstr ""
+
+msgid "An account and a profile are needed"
+msgstr ""
+
+msgid "The provider refused: the API is not enabled, or the profile lacks the scope"
+msgstr ""
+
+msgid "The provider refused the token"
+msgstr ""
+
+msgid "The issuer does not describe itself (OpenID Connect Discovery)"
+msgstr ""
+
+msgid "An issuer is needed (https://...)"
+msgstr ""
+
+msgid "The server could not be reached"
+msgstr ""
+
+msgid "The server's certificate could not be trusted"
+msgstr ""
+
+msgid "The request could not be sent"
+msgstr ""
+
+msgid "The answer is too long"
+msgstr ""
+
+msgid "Out of memory"
+msgstr ""
+
+msgid "The server stopped answering"
+msgstr ""
+
+msgid "The server's answer is not HTTP"
+msgstr ""
+
+msgid "The server's answer is malformed"
+msgstr ""
+
+msgid "No answer"
+msgstr ""
+
+msgid "Not an address that is asked (https: only)"
+msgstr ""
+
+msgid "The keyring does not answer"
+msgstr ""
+
+msgid "The keyring stayed locked"
+msgstr ""
+
+msgid "Allow an Agent?"
+msgstr ""
+
+msgid "%d days"
+msgstr ""
+
+msgid "Refuse"
+msgstr ""
+
+msgid "Allow"
+msgstr ""
+
+msgid "%s asks that the agent \"%s\" may use the account %s with the profile \"%s\".\n\nThe agent gets short-lived access tokens only, never the account's keys; you can revoke it in wmkeys."
+msgstr ""
+
+msgid "A program"
+msgstr ""

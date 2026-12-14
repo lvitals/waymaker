@@ -964,6 +964,7 @@ struct Panel {
 	WMBox *box;	/* where what is added goes: the window's, or the tab begun last */
 	WMBox *top;	/* the window's */
 	WMTabView *tabs;	/* its pages, once panel_tab began one */
+	WMBox *labelledIn;	/* the box (page) that has labelled fields: its checks line up with their values */
 	WMBox *header;
 	WMLabel *icon, *heading, *subheading;
 	WMButton *actions;	/* its menu button: what can be done, as Seahorse's panels */
@@ -999,7 +1000,9 @@ Panel *panel_new(const char *title, const char *iconName, const char *heading, c
 	WMSetLabelImagePosition(l, WIPImageOnly);
 	WMSetWidgetPreferredSize(l, 48, 48);
 	p->icon = l;
-	if ((pix = WMCreatePixmapFromIconName(app.scr, iconName, 48)) != NULL) {
+	/* the theme without that icon: the program's own */
+	if ((pix = WMCreatePixmapFromIconName(app.scr, iconName, 48)) != NULL ||
+	    (pix = WMCreatePixmapFromIconName(app.scr, "wmkeys", 48)) != NULL) {
 		WMSetLabelImage(l, pix);
 		WMReleasePixmap(pix);
 	}
@@ -1054,6 +1057,7 @@ static WMBox *labelled(Panel *p, const char *label)
 	WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_LETTERS), 0);
 	WMAddBoxWidget(row, l, False, False);
 	WMAddBoxWidget(p->box, row, False, True);
+	p->labelledIn = p->box;
 	return row;
 }
 
@@ -1213,7 +1217,9 @@ WMButton *panel_check(Panel *p, const char *label, Bool on, WMAction *action, vo
 	WMBox *row = WMCreateRowBox(p->box);
 	WMButton *b;
 
-	WMAddBoxSpace(row, (int)WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_LETTERS) + WMDefaultSpacing, False);
+	/* under the values when the page has labelled fields, else at its edge, as the rows beside it */
+	if (p->labelledIn == p->box)
+		WMAddBoxSpace(row, (int)WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_LETTERS) + WMDefaultSpacing, False);
 	b = WMCreateButton(row, WBTSwitch);
 	WMSetButtonText(b, label);
 	WMSetButtonSelected(b, on);

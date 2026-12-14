@@ -230,6 +230,81 @@ static int connectBroker(void)
 	return fd;
 }
 
+/* --- why the keyring's helper is not there ---------------------------------------------------------- */
+
+/* the program that serves the session's Secret Service, by its process (new; NULL: none) */
+static char *keyringServer(void)
+{
+	WMDBus *bus = WMDBusOpenSession();
+	WMPropList *args;
+	unsigned serial;
+	char *name = NULL;
+	int i;
+
+	if (bus == NULL)
+		return NULL;
+	args = WMCreatePLArray(WMCreatePLString("org.freedesktop.secrets"), NULL);
+	serial = WMDBusCall(bus, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+			    "GetConnectionUnixProcessID", "s", args);
+	WMReleasePropList(args);
+	/* the bus answers at once; what came before the answer (its greeting) passed over */
+	for (i = 0; serial && i < 16; i++) {
+		WMDBusMessage *m = WMDBusRead(bus);
+
+		if (m == NULL)
+			break;
+		if (WMDBusMessageReplySerial(m) == serial) {
+			WMPropList *a = WMDBusMessageArguments(m);
+			const char *pid = !WMDBusMessageIsError(m) && a && WMGetPropListItemCount(a) > 0 &&
+						  WMIsPLString(WMGetFromPLArray(a, 0)) ?
+					  WMGetFromPLString(WMGetFromPLArray(a, 0)) : NULL;
+
+			if (pid) {
+				/* its program's file name, whole (its comm is cut at 15 letters) */
+				char *path = wstrprintf("/proc/%s/exe", pid), exe[4096];
+				ssize_t n = readlink(path, exe, sizeof(exe) - 1);
+
+				if (n > 0) {
+					char *slash;
+
+					exe[n] = 0;
+					slash = strrchr(exe, '/');
+					name = wstrdup(slash ? slash + 1 : exe);
+				}
+				wfree(path);
+			}
+			if (a)
+				WMReleasePropList(a);
+			WMDBusFreeMessage(m);
+			break;
+		}
+		WMDBusFreeMessage(m);
+	}
+	WMDBusClose(bus);
+	return name;
+}
+
+/* what to tell the person when the helper does not answer: which keyring serves the session */
+const char *helper_why(void)
+{
+	static char *why;
+	char *server = keyringServer();
+
+	wfree(why);
+	if (server == NULL)
+		why = wstrdup(_("No keyring serves the session: start wmsecrets. The accounts and the agents' access are "
+				"kept sealed by it alone."));
+	else if (strncmp(server, "wmsecrets", 9) != 0)
+		why = wstrprintf(_("The session's keyring is %s, not wmsecrets: the accounts and the agents' access are "
+				   "kept sealed by wmsecrets alone. Turn %s off for the session (its autostart, its "
+				   "socket) and start wmsecrets; then move its passwords over."), server, server);
+	else
+		why = wstrdup(_("wmsecrets serves the session, but its helper does not answer: is wmkeys installed "
+				"(sudo make install, which puts wmkeys-broker where wmsecrets starts it)?"));
+	wfree(server);
+	return why;
+}
+
 WMPropList *proto_ask(WMPropList *request, char **why)
 {
 	int fd = connectBroker();
@@ -240,7 +315,7 @@ WMPropList *proto_ask(WMPropList *request, char **why)
 
 	*why = NULL;
 	if (fd < 0) {
-		*why = wstrdup(_("The keyring's helper is not reachable (is wmsecrets running, and wmkeys installed?)"));
+		*why = wstrdup(helper_why());
 		return NULL;
 	}
 	if (!proto_write(fd, request)) {
