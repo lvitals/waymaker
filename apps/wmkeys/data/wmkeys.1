@@ -82,8 +82,14 @@ puts FLAG NAME in place of each {} argument, for every variable given
 (names only, never values), as containers take them:
 .B wmkeys run \-\-pass \-e \-\- podman run \-\-rm {} IMAGE
 .TP
-.BR vars " [\-\-folder DIR] [\-\-env NAME]"
-The names of the variables the project gives, never their values.
+.BR vars " [\-\-folder DIR] [\-\-env NAME] [\-\-names]"
+The names of the variables the project gives, never their values;
+.B \-\-names
+writes them alone, one a line (a compose file's
+.B environment
+names them with no value, and takes the values
+.B wmkeys run
+gives).
 .TP
 .BR proxy " \-\-secret NAME \-\-to URL \-\-url\-variable VAR [\-\-header 'NAME: {}'] \-\- COMMAND..."
 Runs the command with VAR set to an address of this computer; the broker

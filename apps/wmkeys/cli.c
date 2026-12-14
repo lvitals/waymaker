@@ -29,7 +29,7 @@
  *        its secrets once the person allows it on the screen, the other
  *        values its files still have; --pass FLAG puts FLAG NAME in
  *        place of {} for each (names only)
- *   wmkeys vars [--folder DIR] [--env NAME]
+ *   wmkeys vars [--folder DIR] [--env NAME] [--names]
  *        the names of the variables the project gives, no value
  *   wmkeys backup [--keyring-only] [FILE]
  *        the keyring and the files of the keys (SSH, GnuPG, wmkeys), sealed
@@ -444,6 +444,8 @@ static Bool projectArgs(int argc, char **argv, ProjectArgs *a, Bool command)
 			a->pass = argv[++i];
 		} else if (strcmp(argv[i], "--folder") == 0 && i + 1 < argc) {
 			a->folder = argv[++i];
+		} else if (strcmp(argv[i], "--names") == 0 && !command) {
+			/* vars: its own flag */
 		} else if (strncmp(argv[i], "--", 2) == 0) {
 			return False;
 		} else if (command) {
@@ -830,7 +832,7 @@ static int runCommand(int argc, char **argv)
 	if (args == NULL) {
 		fprintf(stderr, "wmkeys: %s\n", _("--pass needs {} in the command, where the names go"));
 		WMFreeArray(given);
-		return 2;
+		return 1;
 	}
 	core_limit_restore();
 	execvp(args[0], args);
@@ -848,11 +850,23 @@ failed:
 	return 1;
 }
 
-/* vars [--folder DIR] [--env NAME]: the variables the project of the folder gives a command, by name
+/* the name is one of the array's */
+static Bool named(WMPropList *names, const char *name)
+{
+	int i;
+
+	for (i = 0; i < WMGetPropListItemCount(names); i++)
+		if (strcmp(WMGetFromPLString(WMGetFromPLArray(names, i)), name) == 0)
+			return True;
+	return False;
+}
+
+/* vars [--folder DIR] [--env NAME] [--names]: the variables the project of the folder gives a command, by name
  * (no value): the secrets of the keyring, the other values of its files */
 static int listVars(int argc, char **argv)
 {
 	ProjectArgs a;
+	Bool namesOnly = flag(argc, argv, "--names");
 	Project *p;
 	char *name, *root;
 	WMPropList *answer, *names, *plain, *keys;
@@ -869,6 +883,22 @@ static int listVars(int argc, char **argv)
 	project_free(p);
 	answer = ask(pl_dict("Op", "SecretNames", "Project", name, NULL));
 	names = wantedNames(&a, answer ? pl_get(answer, "Names") : NULL);
+	/* --names: the names alone, one a line, for other tools (a compose file's environment) */
+	if (namesOnly) {
+		WMPropList *all = WMCreatePLArray(NULL), *k = WMGetPLDictionaryKeys(plain);
+
+		for (i = 0; i < WMGetPropListItemCount(names); i++)
+			WMAddToPLArray(all, WMGetFromPLArray(names, i));
+		for (i = 0; i < WMGetPropListItemCount(k); i++)
+			if (wanted(&a, WMGetFromPLString(WMGetFromPLArray(k, i))) &&
+			    !named(names, WMGetFromPLString(WMGetFromPLArray(k, i))))
+				WMAddToPLArray(all, WMGetFromPLArray(k, i));
+		for (i = 0; i < WMGetPropListItemCount(all); i++)
+			printf("%s\n", WMGetFromPLString(WMGetFromPLArray(all, i)));
+		WMReleasePropList(all);
+		WMReleasePropList(k);
+		goto done;
+	}
 	printf(_("Project %s (folder %s)\n"), name, root);
 	printf("%s", _("Secrets in the keyring:\n"));
 	for (i = 0; i < WMGetPropListItemCount(names); i++)
@@ -883,6 +913,7 @@ static int listVars(int argc, char **argv)
 	if (WMGetPropListItemCount(keys) == 0)
 		printf("  %s\n", _("(none)"));
 	WMReleasePropList(keys);
+done:
 	wipeSecrets(plain);
 	WMReleasePropList(plain);
 	WMReleasePropList(names);
@@ -1378,7 +1409,8 @@ static void usage(FILE *to)
 		  "                                       the command, given the project's variables (its secrets once you\n"
 		  "                                       allow it); --pass FLAG puts FLAG NAME in place of {} for each\n"
 		  "                                       (podman run: --pass -e -- podman run {} IMAGE)\n"
-		  "  vars [--folder DIR] [--env NAME]    the names of the project's variables, no value\n\n"
+		  "  vars [--folder DIR] [--env NAME] [--names]\n"
+		  "                                       the names of the project's variables, no value (--names: one a line)\n\n"
 		  "  backup [--keyring-only] [FILE]      the keyring and the files of your keys (SSH, GnuPG, wmkeys),\n"
 		  "                                       sealed by a passphrase you type in the window that opens\n"
 		  "  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n"

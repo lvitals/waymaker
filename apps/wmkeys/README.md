@@ -106,8 +106,25 @@ environment, never on the command line.
     wmkeys run --pass -e -- docker run --rm {} my-image
     wmkeys run --only 'AWS_*' --pass -e -- podman run --rm {} my-image
 
-With compose, the file names the variables (`environment: {APP_SECRET: ${APP_SECRET}}`, no
-`env_file` of values) and `wmkeys run -- podman compose up` gives them.
+With compose (`podman-compose`, `podman compose`, `docker compose`) there is no `{}`: the compose
+file says which variables a service gets. Name them in its `environment`, with no value, and
+compose takes each value from the environment `wmkeys run` gave it:
+
+    services:
+      app:
+        environment:
+          - APP_ENV
+          - APP_SECRET
+          - DATABASE_URL
+
+    wmkeys run -- podman-compose up -d
+
+`wmkeys vars --names` writes the names one a line, to make that list:
+
+    wmkeys vars --names | sed 's/^/      - /'
+
+A program that also reads `.env` files (Symfony, Laravel, Node's dotenv) takes the variables of the
+environment over those of the files, so the values that came from the keyring are the ones used.
 
 ### Agents
 

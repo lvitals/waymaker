@@ -621,12 +621,17 @@ static void testProjectSecrets(void)
 		wfree(text);
 		/* --pass with no place for the names */
 		snprintf(cmd, sizeof(cmd), "cd %s && %s run --pass -e -- true 2>/dev/null", proj, wm);
-		CHECK(WEXITSTATUS(system(cmd)) == 2);
+		CHECK(WEXITSTATUS(system(cmd)) == 1);
 		/* the names, no value */
 		snprintf(cmd, sizeof(cmd), "%s vars --folder %s > %s", wm, proj, out);
 		CHECK(system(cmd) == 0);
 		text = readAll(out);
 		CHECK(strstr(text, "TOKEN") && strstr(text, "PORT") && strstr(text, "t-789") == NULL && strstr(text, "8080") == NULL);
+		wfree(text);
+		snprintf(cmd, sizeof(cmd), "%s vars --names --folder %s > %s", wm, proj, out);
+		CHECK(system(cmd) == 0);
+		text = readAll(out);
+		CHECK_STR(text, "TOKEN\nPORT\n");
 		wfree(text);
 		/* the project's folder as it was: its file, nothing added */
 		text = readAll(env);
