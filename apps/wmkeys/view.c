@@ -1376,6 +1376,8 @@ void panel_indent(Panel *p, WMBox *row)
 {
 	WMLabel *l = WMCreateLabel(row);
 
+	/* only room: the ground under it shows, the card's or the page's */
+	panel_plain(l);
 	WMAddBoxWidget(row, l, False, False);
 	WMAddToArray(p->indents, l);
 }
