@@ -1661,8 +1661,9 @@ static bool layout_place(struct tile *t, int *x, int *y)
 /*
  * The lines through a dock's tile (its row and its column) without holes:
  * the icons on each side of it moved up against it, in their order, when
- * one leaves or goes elsewhere (over the other dock's cells). Not while a
- * tile is carried (the place it would take opens). True when one moved.
+ * one leaves or goes elsewhere (over the other dock's cells). A tile carried
+ * has left its place: the others close it at once, and open the one it
+ * would take (pushed). True when one moved.
  */
 static void place_joined(bool moveOnly);
 
@@ -1671,7 +1672,7 @@ static bool compact_lines(int g)
 	bool moved = false;
 	int d, step;
 
-	if (dock.carried || dock_dragging() ||
+	if (dock.taking || (dock_dragging() && !dock.carried) ||
 	    (dock.joined && !joined() && !defaults_bool("DisableClip", false)))
 		return false;	/* (the Workspaces Dock joined, not started yet: its cell kept) */
 	for (d = 0; d < 4; d++) {
@@ -1679,7 +1680,7 @@ static bool compact_lines(int g)
 
 		for (step = 1; step <= MAX_CELL; step++) {
 			int cx = armDir[d][0] * step, cy = armDir[d][1] * step;
-			struct tile *t = grid_tile_at(g, cx, cy, NULL);
+			struct tile *t = grid_tile_at(g, cx, cy, dock.carried);
 			/* the Workspaces Dock joined: on the Dock's line as one of its icons */
 			bool joinedHere = g == G_DOCK && joined() && dock.joinCx == cx && dock.joinCy == cy;
 
@@ -1995,7 +1996,7 @@ static void layout(void)
 		for (g = G_DOCK; g <= G_CLIP; g++)
 			if (compact_lines(g))
 				moved = true;
-		if (moved && !(dock.taking && dock.takeMoved))
+		if (moved && !(dock.taking && dock.takeMoved) && !dock.carried)
 			save();	/* their new cells kept (carried: when put down) */
 		for (i = 0; i < dock.count; i++) {
 			struct tile *t = dock.tiles[i];
