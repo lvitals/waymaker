@@ -31,6 +31,7 @@
 #define SIDE_ICON 16
 #define BADGE 14
 #define ROWS_SHOWN 9
+#define EMPTY_ICON 64	/* over the words of an empty place */
 #define LABEL_LETTERS 14
 #define VALUE_LETTERS 44
 #define MORE_WIDTH 36	/* the button of options at the right of each row */
@@ -51,6 +52,9 @@ static struct {
 	Place *current, *menuPlace;
 	int *shown;	/* the item of each row of the list (the search keeps some) */
 	int nshown;
+	WMBox *empty;	/* said instead of the list when nothing is in it: its icon over its words */
+	WMLabel *emptyIcon, *emptyText;
+	Bool emptyShown;
 	WMFont *bold, *small, *heading;
 } v;
 
@@ -358,6 +362,33 @@ static Bool matches(const char *text, const char *wanted)
 	return False;
 }
 
+/* nothing to list: the words wrapped in the middle of the space, the place's icon over them; NULL: the list */
+static void showEmpty(const char *text, const char *iconName)
+{
+	Bool shown = text != NULL;
+
+	if (text) {
+		WMPixmap *pix = iconName ? WMCreatePixmapFromIconName(app.scr, iconName, EMPTY_ICON) : NULL;
+
+		WMSetLabelImage(v.emptyIcon, pix);
+		if (pix)
+			WMReleasePixmap(pix);
+		WMSetLabelText(v.emptyText, text);
+		/* its lines for the width it has: measured again */
+		WMSetBoxSubviewSize(v.empty, WMWidgetView(v.emptyText), False, WMBoxNaturalSize);
+	}
+	v.emptyShown = shown;
+	if (shown) {
+		WMUnmapWidget(v.items);
+		WMMapWidget(v.empty);
+	} else {
+		WMUnmapWidget(v.empty);
+		WMMapWidget(v.items);
+	}
+	WMSetBoxSubviewSize(v.right, WMWidgetView(v.items), !shown, shown ? 0 : WMBoxNaturalSize);
+	WMSetBoxSubviewSize(v.right, WMWidgetView(v.empty), shown, shown ? WMBoxNaturalSize : 0);
+}
+
 static void showItems(void)
 {
 	Place *pl = v.current;
@@ -378,12 +409,8 @@ static void showItems(void)
 		v.shown[v.nshown++] = i;
 		WMAddListItem(v.items, row.title ? row.title : "");
 	}
-	if (v.nshown == 0) {
-		WMListItem *item = WMAddListItem(v.items, *wanted ? _("Nothing found") : pl && pl->empty ? pl->empty :
-						  _("This collection seems to be empty"));
-
-		item->disabled = 1;
-	}
+	showEmpty(v.nshown == 0 ? *wanted ? _("Nothing found") : pl && pl->empty ? pl->empty :
+				  _("This collection seems to be empty") : NULL, *wanted ? "system-search-symbolic" : pl ? pl->icon : NULL);
 	WMSetLabelText(v.title, pl ? pl->name : "");
 	if (v.placeMore)
 		WMSetButtonEnabled(v.placeMore, pl && (pl->menu || pl->filters || pl->properties));
@@ -941,6 +968,31 @@ void view_open(void)
 	WMCreateEventHandler(WMWidgetView(v.items), KeyPressMask, listKey, NULL);
 	WMSetWidgetPreferredSize(v.items, (unsigned)WMLettersWidth(font, CONTENT_LETTERS), (unsigned)(ITEM_ROW * ROWS_SHOWN));
 	WMAddBoxWidget(right, v.items, True, True);
+	/* the list said empty: in the middle, its words wrapped to the space */
+	v.empty = WMCreateColumnBox(right);
+	/* the list's size: the window keeps its own when the list gives its place to it */
+	WMSetWidgetPreferredSize(v.empty, (unsigned)WMLettersWidth(font, CONTENT_LETTERS), (unsigned)(ITEM_ROW * ROWS_SHOWN));
+	WMSetBoxSpacing(v.empty, WMDefaultSpacing);
+	WMSetBoxBorderWidth(v.empty, WMDefaultMargin);
+	WMAddBoxSpace(v.empty, 0, True);
+	v.emptyIcon = WMCreateLabel(v.empty);
+	WMSetLabelImagePosition(v.emptyIcon, WIPImageOnly);
+	WMSetWidgetPreferredSize(v.emptyIcon, EMPTY_ICON, EMPTY_ICON);
+	WMAddBoxWidget(v.empty, v.emptyIcon, False, True);
+	v.emptyText = WMCreateLabel(v.empty);
+	WMSetLabelWraps(v.emptyText, True);
+	WMSetLabelTextAlignment(v.emptyText, WACenter);
+	{
+		WMColor *dim = WMSecondaryTextColor(app.scr);
+
+		WMSetLabelTextColor(v.emptyText, dim);
+		WMReleaseColor(dim);
+	}
+	WMSetWidgetPreferredSize(v.emptyText, (unsigned)WMLettersWidth(font, VALUE_LETTERS), 0);
+	WMAddBoxWidget(v.empty, v.emptyText, False, True);
+	WMAddBoxSpace(v.empty, 0, True);
+	WMMapSubwidgets(v.empty);
+	WMAddBoxWidget(right, v.empty, False, True);
 	WMMapSubwidgets(right);
 	WMAddBoxWidget(main, right, True, True);
 	WMMapSubwidgets(main);
