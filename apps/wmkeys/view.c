@@ -1112,10 +1112,21 @@ struct Panel {
 	WMButton *actions;	/* its menu button: what can be done, as Seahorse's panels */
 	WMMenu *menu;
 	WMArray *rows;	/* RowList*: freed with it */
+	WMArray *branches;	/* PanelBranch*: freed with it */
 	void (*closed)(void *data);
 	void *data;
 	Bool closing;
 };
+
+/* a check and the checks under it, shown or not (panel_branch) */
+struct PanelBranch {
+	Panel *p;
+	WMBox *card, *children;
+	WMButton *arrow;
+	Bool open;
+};
+
+static void branchFit(PanelBranch *b);
 
 static void panelClosed(WMWidget *w, void *data)
 {
@@ -1461,6 +1472,13 @@ void panel_show(Panel *p)
 		WMMapSubwidgets(WMWidgetOfView(WMGetTabViewItemView(WMGetTabViewItemAtIndex(p->tabs, i))));
 	if (p->tabs)
 		WMSelectFirstTabViewItem(p->tabs);
+	/* the branches as they were made: open or closed */
+	for (i = 0; p->branches && i < (int)WMGetArrayItemCount(p->branches); i++) {
+		PanelBranch *b = WMGetFromArray(p->branches, i);
+
+		WMMapSubwidgets(b->children);
+		branchFit(b);
+	}
 	WMSetWindowLayout(p->win, p->top);
 	WMRealizeWidget(p->win);
 	WMMapSubwidgets(p->top);
@@ -1479,6 +1497,8 @@ void panel_close(Panel *p)
 		p->closed(p->data);
 	freeRows(p);
 	WMFreeArray(p->labels);
+	if (p->branches)
+		WMFreeArray(p->branches);
 	WMFreeArray(p->indents);
 	WMFreeArray(p->cards);
 	if (p->menu)
@@ -1534,6 +1554,139 @@ WMButton *panel_check(Panel *p, const char *label, Bool on, WMAction *action, vo
 	WMMapSubwidgets(row);
 	WMAddBoxWidget(card, row, False, True);
 	return b;
+}
+
+/* --- a branch: a check with an arrow, the checks under it shown or hidden by the arrow ------------- */
+
+#define BRANCH_ARROW 22	/* the arrow's room, and how far the checks under it are in */
+
+static void branchArrow(PanelBranch *b)
+{
+	WMPixmap *pix = WMCreatePixmapFromIconName(app.scr, b->open ? "pan-down-symbolic" : "pan-end-symbolic", 16);
+
+	if (pix) {
+		WMSetButtonImage(b->arrow, pix);
+		WMSetButtonImagePosition(b->arrow, WIPImageOnly);
+		WMReleasePixmap(pix);
+	} else {
+		WMSetButtonText(b->arrow, b->open ? "\xe2\x96\xbe" : "\xe2\x96\xb8");
+	}
+	WMSetBalloonTextForView(b->open ? _("Hide what is under it") : _("Show what is under it"), WMWidgetView(b->arrow));
+}
+
+/* the checks under it as the arrow says: shown or not, the window fitted to them */
+static void branchFit(PanelBranch *b)
+{
+	if (b->open)
+		WMMapWidget(b->children);
+	else
+		WMUnmapWidget(b->children);
+	WMSetBoxSubviewSize(b->card, WMWidgetView(b->children), False, b->open ? WMBoxNaturalSize : 0);
+}
+
+static void branchToggled(WMWidget *w, void *data)
+{
+	PanelBranch *b = data;
+
+	(void)w;
+	b->open = !b->open;
+	branchArrow(b);
+	branchFit(b);
+	WMSetWindowLayout(b->p->win, b->p->top);
+}
+
+WMButton *panel_branch(Panel *p, const char *label, Bool on, Bool open, WMAction *action, void *data, PanelBranch **branch)
+{
+	PanelBranch *b = wmalloc(sizeof(PanelBranch));
+	WMBox *card = cardOf(p), *row = WMCreateRowBox(card);
+	WMButton *check;
+
+	b->p = p;
+	b->card = card;
+	b->open = open;
+	panel_plain(row);
+	panel_indent(p, row);
+	b->arrow = WMCreateButton(row, WBTMomentaryPush);
+	WMSetButtonBordered(b->arrow, False);
+	panel_plain(b->arrow);
+	WMSetWidgetPreferredSize(b->arrow, BRANCH_ARROW, 0);
+	WMSetButtonAction(b->arrow, branchToggled, b);
+	branchArrow(b);
+	WMAddBoxWidget(row, b->arrow, False, False);
+	check = WMCreateButton(row, WBTSwitch);
+	panel_plain(check);
+	WMSetButtonText(check, label);
+	WMSetButtonSelected(check, on);
+	WMSetButtonAction(check, action, data);
+	WMAddBoxWidget(row, check, True, True);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(card, row, False, True);
+	b->children = WMCreateColumnBox(card);
+	panel_plain(b->children);
+	WMSetBoxSpacing(b->children, CARD_SPACING);
+	WMAddBoxWidget(card, b->children, False, True);
+	if (p->branches == NULL)
+		p->branches = WMCreateArrayWithDestructor(2, wfree);
+	WMAddToArray(p->branches, b);
+	*branch = b;
+	return check;
+}
+
+WMButton *panel_check_beside(Panel *p, const char *label, Bool on, WMAction *action, void *data)
+{
+	WMBox *card = cardOf(p), *row = WMCreateRowBox(card);
+	WMLabel *room = WMCreateLabel(row);
+	WMButton *b;
+
+	panel_plain(row);
+	panel_indent(p, row);
+	/* where a branch has its arrow */
+	panel_plain(room);
+	WMSetWidgetPreferredSize(room, BRANCH_ARROW, 1);
+	WMAddBoxWidget(row, room, False, False);
+	b = WMCreateButton(row, WBTSwitch);
+	panel_plain(b);
+	WMSetButtonText(b, label);
+	WMSetButtonSelected(b, on);
+	WMSetButtonAction(b, action, data);
+	WMAddBoxWidget(row, b, True, True);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(card, row, False, True);
+	return b;
+}
+
+WMButton *panel_leaf(PanelBranch *b, const char *label, const char *detail, Bool on, WMAction *action, void *data)
+{
+	WMBox *row = WMCreateRowBox(b->children);
+	WMLabel *in = WMCreateLabel(row), *more;
+	WMButton *check;
+
+	panel_plain(row);
+	/* in from the branch's check: past its arrow */
+	panel_plain(in);
+	WMSetWidgetPreferredSize(in, BRANCH_ARROW * 2, 1);
+	WMAddBoxWidget(row, in, False, False);
+	check = WMCreateButton(row, WBTSwitch);
+	panel_plain(check);
+	WMSetButtonText(check, label);
+	WMSetButtonSelected(check, on);
+	WMSetButtonAction(check, action, data);
+	WMAddBoxWidget(row, check, False, False);
+	if (detail && *detail) {
+		WMColor *dim = WMSecondaryTextColor(app.scr);
+
+		more = WMCreateLabel(row);
+		panel_plain(more);
+		WMSetLabelText(more, detail);
+		WMSetLabelTextColor(more, dim);
+		if (v.small)
+			WMSetLabelFont(more, v.small);
+		WMReleaseColor(dim);
+		WMAddBoxWidget(row, more, True, True);
+	}
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(b->children, row, False, True);
+	return check;
 }
 
 WMPopUpButton *panel_choice(Panel *p, const char *label, const char *const *items, int selected, WMAction *action,

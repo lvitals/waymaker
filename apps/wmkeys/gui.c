@@ -3622,6 +3622,7 @@ typedef struct {
 	WMButton *passwords, *accounts, *projects, *ssh, *gnupg, *wmkeys;
 	WMArray *projectChecks;	/* WMButton*: each project's */
 	WMArray *projectNames;	/* char*: their names */
+	PanelBranch *branch;	/* Projects: the projects under it */
 } BackupChoice;
 
 static void backupChoiceClosed(void *data)
@@ -3660,16 +3661,13 @@ static void backupProjectToggled(WMWidget *w, void *data)
 /* a project listed in the panel, once */
 static void addProjectChoice(BackupChoice *bc, const char *name, const char *folder)
 {
-	char *label;
 	int i;
 
 	for (i = 0; i < (int)WMGetArrayItemCount(bc->projectNames); i++)
 		if (strcmp(WMGetFromArray(bc->projectNames, i), name) == 0)
 			return;
-	label = folder && *folder ? wstrprintf("%s  (%s)", name, folder) : wstrdup(name);
-	WMAddToArray(bc->projectChecks, panel_check(bc->panel, label, True, backupProjectToggled, bc));
+	WMAddToArray(bc->projectChecks, panel_leaf(bc->branch, name, folder, True, backupProjectToggled, bc));
 	WMAddToArray(bc->projectNames, wstrdup(name));
-	wfree(label);
 }
 
 static void addPart(WMPropList *parts, const char *name)
@@ -3750,9 +3748,9 @@ void gui_backup(void)
 			      _("All of it, or the parts chosen: sealed by a passphrase you type on the broker's window"));
 	panel_on_close(bc->panel, backupChoiceClosed, bc);
 	panel_section(bc->panel, _("The keyring"));
-	bc->passwords = panel_check(bc->panel, _("Passwords"), True, NULL, NULL);
-	bc->accounts = panel_check(bc->panel, _("Accounts and agents"), True, NULL, NULL);
-	bc->projects = panel_check(bc->panel, _("Projects"), True, backupProjectsToggled, bc);
+	bc->passwords = panel_check_beside(bc->panel, _("Passwords"), True, NULL, NULL);
+	bc->accounts = panel_check_beside(bc->panel, _("Accounts and agents"), True, NULL, NULL);
+	bc->projects = panel_branch(bc->panel, _("Projects"), True, False, backupProjectsToggled, bc, &bc->branch);
 	/* the projects wmkeys knows by their folders (the keyring locked or not), then those the keyring shows */
 	{
 		WMPropList *folders = project_under("/");
@@ -3773,6 +3771,13 @@ void gui_backup(void)
 		ProjectPlace *pp = WMGetFromArray(ac.projectPlaces, i);
 
 		addProjectChoice(bc, pp->name, pp->folder);
+	}
+	/* how many under the arrow, said by its name */
+	if (WMGetArrayItemCount(bc->projectChecks) > 0) {
+		char *label = wstrprintf(_("Projects (%d)"), (int)WMGetArrayItemCount(bc->projectChecks));
+
+		WMSetButtonText(bc->projects, label);
+		wfree(label);
 	}
 	if (WMGetArrayItemCount(bc->projectChecks) == 0)
 		panel_note(bc->panel, _("No project in sight (the keyring may be locked): marked, every project the keyring has goes."));

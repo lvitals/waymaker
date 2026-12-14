@@ -130,6 +130,12 @@ msgstr ""
 msgid "Add New Items"
 msgstr ""
 
+msgid "Hide what is under it"
+msgstr ""
+
+msgid "Show what is under it"
+msgstr ""
+
 msgid "Opens the menu"
 msgstr ""
 
@@ -932,6 +938,9 @@ msgid "The keyring"
 msgstr ""
 
 msgid "Accounts and agents"
+msgstr ""
+
+msgid "Projects (%d)"
 msgstr ""
 
 msgid "No project in sight (the keyring may be locked): marked, every project the keyring has goes."

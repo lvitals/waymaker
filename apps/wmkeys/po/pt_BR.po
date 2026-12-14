@@ -2470,3 +2470,12 @@ msgstr "\nem "
 
 msgid "The backup will hold:\n%s\nAsked by: %s\nThe command: %s%s%s\n\nChoose a passphrase: it alone opens the backup, from any computer. Keep it apart from the backup; without it nothing can be restored."
 msgstr "O backup vai ter:\n%s\nPedido por: %s\nO comando: %s%s%s\n\nEscolha uma frase-senha: só ela abre o backup, em qualquer computador. Guarde-a separada do backup; sem ela nada pode ser restaurado."
+
+msgid "Projects (%d)"
+msgstr "Projetos (%d)"
+
+msgid "Hide what is under it"
+msgstr "Esconder o que está dentro"
+
+msgid "Show what is under it"
+msgstr "Mostrar o que está dentro"
