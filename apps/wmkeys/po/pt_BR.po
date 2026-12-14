@@ -1283,11 +1283,17 @@ msgstr "Adicionar subchave…"
 msgid "Trust"
 msgstr "Confiança"
 
-msgid "Signature trust: I trust signatures from this key on other keys"
-msgstr "Confiança nas assinaturas: confio nas assinaturas desta chave em outras chaves"
+msgid "I trust signatures from this key on other keys"
+msgstr "Confio nas assinaturas desta chave em outras chaves"
 
-msgid "Sign key"
-msgstr "Assinar chave"
+msgid "You have signed this key"
+msgstr "Você assinou esta chave"
+
+msgid "You have not signed this key"
+msgstr "Você não assinou esta chave"
+
+msgid "Revoke Signature"
+msgstr "Revogar assinatura"
 
 msgid "Sign key…"
 msgstr "Assinar chave…"

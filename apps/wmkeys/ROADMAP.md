@@ -139,6 +139,12 @@ this file once everything is checked.
       panels fall back to it when the theme lacks theirs; dialogs show it
 - [x] Checks line up: with the values when the page has labelled fields,
       else at its edge; in dialogs under the fields
+- [x] Fields on cards (a lighter, rounded ground), as Seahorse's: the name at
+      the left, the value at the right; names as wide as the longest of
+      their card (a long one wraps), nothing cut; Trust as Seahorse's
+      (owner trust; signature: trust, signed or not, Sign or Revoke)
+- [x] A value read once shown grows its card and the window; empty places
+      say why in the middle, wrapped
 - [x] Build with no warnings, `make check`
 - [x] Translate po/pt_BR (594 texts)
 - [x] README of wmkeys

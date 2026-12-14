@@ -107,6 +107,7 @@ void panel_section(Panel *p, const char *title);	/* a bold line over what follow
 WMLabel *panel_field(Panel *p, const char *label, const char *value);	/* a name and its value */
 void panel_field_set(Panel *p, WMLabel *field, const char *value);	/* its value changed once shown */
 WMTextField *panel_entry(Panel *p, const char *label, const char *value, Bool secure);
+WMBox *panel_joined(WMTextField *t);	/* the box of a field: buttons added to it sit against it */
 WMBox *panel_row(Panel *p);	/* a row of its own (buttons...) */
 WMBox *panel_box(Panel *p);	/* its column: a widget of one's own added in it */
 WMButton *panel_button(WMBox *row, const char *text, WMAction *action, void *data);
@@ -132,6 +133,8 @@ int rows_selected(RowList *rl);	/* -1: none */
 void panel_on_close(Panel *p, void (*closed)(void *data), void *data);
 void panel_tab(Panel *p, const char *title);	/* what follows in a page of its own, its name a tab */
 void panel_tabs_end(Panel *p);	/* what follows under the pages */
+void panel_indent(Panel *p, WMBox *row);	/* a row of its own begun under the values of the fields */
+void panel_plain(WMWidget *w);	/* a widget of one's own in a row of a card: the card's ground shows through it */
 void panel_show(Panel *p);
 void panel_close(Panel *p);
 

@@ -1216,6 +1216,12 @@ msgstr ""
 msgid "Disable"
 msgstr ""
 
+msgid "You have signed this key"
+msgstr ""
+
+msgid "You have not signed this key"
+msgstr ""
+
 msgid "Revoke key signature"
 msgstr ""
 
@@ -1270,15 +1276,6 @@ msgstr ""
 msgid "Trust"
 msgstr ""
 
-msgid "Signature trust: I trust signatures from this key on other keys"
-msgstr ""
-
-msgid "Sign key"
-msgstr ""
-
-msgid "Sign key…"
-msgstr ""
-
 msgid "Marginal"
 msgstr ""
 
@@ -1286,6 +1283,18 @@ msgid "Full"
 msgstr ""
 
 msgid "Ultimate"
+msgstr ""
+
+msgid "Signature"
+msgstr ""
+
+msgid "I trust signatures from this key on other keys"
+msgstr ""
+
+msgid "Sign key…"
+msgstr ""
+
+msgid "Revoke Signature"
 msgstr ""
 
 msgid "Change passphrase"
@@ -1346,9 +1355,6 @@ msgid "Extended key usage"
 msgstr ""
 
 msgid "Chain length"
-msgstr ""
-
-msgid "Signature"
 msgstr ""
 
 msgid "Validity timespan"

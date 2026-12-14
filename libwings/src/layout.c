@@ -100,9 +100,16 @@ WMSize WMGetWidgetPreferredSize(WMWidget *w)
 	default:
 		break;	/* the size it was given */
 	}
-	/* one side given, the other measured */
-	if (view->preferred.width)
+	/* one side given, the other measured: a text that wraps as tall as it is at the width given */
+	if (view->preferred.width) {
 		size.width = view->preferred.width;
+		if (!view->preferred.height) {
+			int h = W_PreferredHeightForWidth(w, (int)size.width);
+
+			if (h >= 0)
+				size.height = (unsigned)h;
+		}
+	}
 	if (view->preferred.height)
 		size.height = view->preferred.height;
 	return size;

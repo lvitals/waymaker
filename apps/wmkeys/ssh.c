@@ -825,6 +825,7 @@ static void sshOpen(Place *p, int i)
 		{
 			WMLabel *l = WMCreateLabel(row);
 
+			panel_plain(l);
 			WMSetLabelText(l, _("Configure a remote server to accept this key"));
 			WMAddBoxWidget(row, l, True, True);
 		}

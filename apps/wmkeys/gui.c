@@ -34,6 +34,7 @@
 #include <unistd.h>
 
 #define FIELD_LETTERS 36
+#define FORM_LABEL_MAX 26	/* letters: a longer name of a field wraps */
 #define MAX_JSON (256u << 10)
 
 App app;
@@ -162,6 +163,7 @@ struct Form {
 	FormDone *done;
 	void *data;
 	WMArray *secure;	/* the secure fields: wiped when it closes */
+	WMArray *labels;	/* WMLabel*: the names of its fields, and the empty ones its checks begin with */
 };
 
 static void formClose(Form *f, Bool ok)
@@ -172,6 +174,7 @@ static void formClose(Form *f, Bool ok)
 	for (i = 0; i < (int)WMGetArrayItemCount(f->secure); i++)
 		WMSetTextFieldText(WMGetFromArray(f->secure, i), "");
 	WMFreeArray(f->secure);
+	WMFreeArray(f->labels);
 	WMUnmapWidget(f->win);
 	WMDestroyWidget(f->win);
 	wfree(f);
@@ -198,6 +201,7 @@ Form *form_new(const char *title, const char *message)
 	WMSetWindowCloseAction(f->win, formCancel, f);
 	f->box = WMCreateWindowBox(f->win);
 	f->secure = WMCreateArray(2);
+	f->labels = WMCreateArray(6);
 	{
 		/* the program's icon beside what is asked, as its panels and alerts have it */
 		WMBox *head = WMCreateRowBox(f->box);
@@ -229,7 +233,8 @@ static WMBox *formRow(Form *f, const char *label)
 
 	WMSetLabelText(l, label);
 	WMSetLabelTextAlignment(l, WARight);
-	WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), 12), 0);
+	WMSetLabelWraps(l, True);
+	WMAddToArray(f->labels, l);
 	WMAddBoxWidget(row, l, False, False);
 	WMAddBoxWidget(f->box, row, False, True);
 	return row;
@@ -269,9 +274,12 @@ WMButton *form_check(Form *f, const char *label, Bool on)
 {
 	/* under the fields, past their labels */
 	WMBox *row = WMCreateRowBox(f->box);
-	WMButton *b = WMCreateButton(row, WBTSwitch);
+	WMLabel *indent = WMCreateLabel(row);
+	WMButton *b;
 
-	WMAddBoxSpace(row, (int)WMLettersWidth(WMDefaultSystemFont(app.scr), 12) + WMDefaultSpacing, False);
+	WMAddBoxWidget(row, indent, False, False);
+	WMAddToArray(f->labels, indent);
+	b = WMCreateButton(row, WBTSwitch);
 	WMSetButtonText(b, label);
 	WMSetButtonSelected(b, on);
 	WMAddBoxWidget(row, b, True, True);
@@ -280,9 +288,35 @@ WMButton *form_check(Form *f, const char *label, Bool on)
 	return b;
 }
 
+/* the names of the fields as wide as the longest (a longer one than FORM_LABEL_MAX letters wraps), nothing cut */
+static void formAlign(Form *f)
+{
+	WMFont *font = WMDefaultSystemFont(app.scr);
+	int i, width = 0, most = WMLettersWidth(font, FORM_LABEL_MAX);
+
+	for (i = 0; i < (int)WMGetArrayItemCount(f->labels); i++) {
+		WMLabel *l = WMGetFromArray(f->labels, i);
+		char *text = WMGetLabelText(l);
+
+		/* as it would be by itself, its margins too */
+		WMSetWidgetPreferredSize(l, 0, 0);
+		if (text && *text)
+			width = WMAX(width, WMIN(most, (int)WMGetWidgetPreferredSize(l).width));
+	}
+	for (i = 0; i < (int)WMGetArrayItemCount(f->labels); i++) {
+		WMLabel *l = WMGetFromArray(f->labels, i);
+
+		WMSetWidgetPreferredSize(l, (unsigned)width, 0);
+		WMSetBoxSubviewSize((WMBox *)WMWidgetOfView(WMGetViewParent(WMWidgetView(l))), WMWidgetView(l), False,
+				    width);
+	}
+	WMReleaseFont(font);
+}
+
 void form_show(Form *f, const char *okText, FormDone *done, void *data)
 {
 	WMBox *row = WMCreateRowBox(f->box);
+	formAlign(f);
 
 	f->done = done;
 	f->data = data;
@@ -619,10 +653,21 @@ static void keyringOpen(Place *p, int i)
 	panel_tab(ip->panel, _("Key"));
 	ip->label = panel_entry(ip->panel, _("Description"), it->label, False);
 	ip->secret = panel_entry(ip->panel, _("Password"), "", True);
-	row = panel_row(ip->panel);
-	WMAddBoxSpace(row, (int)WMLettersWidth(WMDefaultSystemFont(app.scr), 14), False);
-	ip->show = WMCreateButton(row, WBTSwitch);
-	WMSetButtonText(ip->show, _("Show password"));
+	/* against the field, as Seahorse's: its key shows it (pressed: shown), then Copy */
+	row = panel_joined(ip->secret);
+	ip->show = WMCreateButton(row, WBTToggle);
+	{
+		WMPixmap *pix = WMCreatePixmapFromIconName(app.scr, "view-reveal-symbolic", 16);
+
+		if (pix) {
+			WMSetButtonImage(ip->show, pix);
+			WMSetButtonImagePosition(ip->show, WIPImageOnly);
+			WMReleasePixmap(pix);
+		} else {
+			WMSetButtonText(ip->show, _("Show password"));
+		}
+	}
+	WMSetBalloonTextForView(_("Show password"), WMWidgetView(ip->show));
 	WMSetButtonAction(ip->show, showClicked, ip);
 	WMAddBoxWidget(row, ip->show, False, False);
 	panel_button(row, _("Copy"), copyClicked, ip);

@@ -33,6 +33,10 @@
 #define ROWS_SHOWN 9
 #define EMPTY_ICON 64	/* over the words of an empty place */
 #define LABEL_LETTERS 14
+#define LABEL_MAX_LETTERS 26	/* a longer name of a field wraps */
+#define CARD_RADIUS 8	/* the corners of a card */
+#define CARD_PADDING 12	/* between its edge and its fields */
+#define CARD_SPACING 10	/* between its rows */
 #define VALUE_LETTERS 44
 #define MORE_WIDTH 36	/* the button of options at the right of each row */
 
@@ -1016,7 +1020,10 @@ struct Panel {
 	WMBox *box;	/* where what is added goes: the window's, or the tab begun last */
 	WMBox *top;	/* the window's */
 	WMTabView *tabs;	/* its pages, once panel_tab began one */
-	WMBox *labelledIn;	/* the box (page) that has labelled fields: its checks line up with their values */
+	WMBox *card;	/* the card the fields go on now, NULL: none open */
+	WMArray *cards;	/* WMBox*: mapped with the panel */
+	WMArray *labels;	/* WMLabel*: the names of its fields, as wide as the longest of their page */
+	WMArray *indents;	/* WMLabel*, empty: what lines a row up with the values (checks...) */
 	WMBox *header;
 	WMLabel *icon, *heading, *subheading;
 	WMButton *actions;	/* its menu button: what can be done, as Seahorse's panels */
@@ -1047,6 +1054,9 @@ Panel *panel_new(const char *title, const char *iconName, const char *heading, c
 	WMSetWindowCloseAction(p->win, panelClosed, p);
 	p->box = WMCreateWindowBox(p->win);
 	p->top = p->box;
+	p->labels = WMCreateArray(8);
+	p->cards = WMCreateArray(4);
+	p->indents = WMCreateArray(2);
 	row = WMCreateRowBox(p->box);
 	l = WMCreateLabel(row);
 	WMSetLabelImagePosition(l, WIPImageOnly);
@@ -1086,9 +1096,70 @@ Panel *panel_new(const char *title, const char *iconName, const char *heading, c
 	return p;
 }
 
+/* --- cards: the fields of a panel grouped on a lighter, rounded ground, as Seahorse's ------------ */
+
+/* a rectangle with round corners, filled */
+static void roundRect(WMPainter *pt, WMColor *color, double x, double y, double w, double h, double r)
+{
+	WMPaintFillRect(pt, color, (int)(x + r), (int)y, (unsigned)(w - 2 * r), (unsigned)h);
+	WMPaintFillRect(pt, color, (int)x, (int)(y + r), (unsigned)w, (unsigned)(h - 2 * r));
+	WMPaintCapsule(pt, color, x + r, y + r, x + r, y + r, r);
+	WMPaintCapsule(pt, color, x + w - r, y + r, x + w - r, y + r, r);
+	WMPaintCapsule(pt, color, x + r, y + h - r, x + r, y + h - r, r);
+	WMPaintCapsule(pt, color, x + w - r, y + h - r, x + w - r, y + h - r, r);
+}
+
+static void cardPaint(WMView *view, WMPainter *pt, void *data)
+{
+	WMSize s = WMGetViewSize(view);
+	WMColor *edge = WMSeparatorColor(app.scr), *ground = WMBaseColor(app.scr);
+
+	(void)data;
+	roundRect(pt, edge, 0, 0, s.width, s.height, CARD_RADIUS);
+	roundRect(pt, ground, 1, 1, s.width - 2.0, s.height - 2.0, CARD_RADIUS - 1);
+	WMReleaseColor(edge);
+	WMReleaseColor(ground);
+}
+
+/* a widget on a card: the card's ground shows through it */
+void panel_plain(WMWidget *w)
+{
+	WMSetViewTransparent(WMWidgetView(w), True);
+}
+
+/* the card the next fields go on: begun when there is none open (a section, a tab, a list closes it) */
+static WMBox *cardOf(Panel *p)
+{
+	if (p->card == NULL) {
+		p->card = WMCreateColumnBox(p->box);
+		WMSetBoxBorderWidth(p->card, CARD_PADDING);
+		WMSetBoxSpacing(p->card, CARD_SPACING);
+		WMSetViewTransparent(WMWidgetView(p->card), True);
+		WMSetViewPaintProc(WMWidgetView(p->card), cardPaint, NULL);
+		WMAddBoxWidget(p->box, p->card, False, True);
+		WMAddToArray(p->cards, p->card);
+	}
+	return p->card;
+}
+
+/* a row on the open card, else in the page itself (the buttons under a panel) */
+static WMBox *rowIn(Panel *p)
+{
+	WMBox *in = p->card ? p->card : p->box;
+	WMBox *row = WMCreateRowBox(in);
+
+	if (p->card)
+		panel_plain(row);
+	WMAddBoxWidget(in, row, False, True);
+	return row;
+}
+
 void panel_section(Panel *p, const char *title)
 {
-	WMLabel *l = WMCreateLabel(p->box);
+	WMLabel *l;
+
+	p->card = NULL;
+	l = WMCreateLabel(p->box);
 
 	WMSetLabelFont(l, v.heading ? v.heading : WMBoldSystemFontOfSize(app.scr, 12));
 	WMSetLabelText(l, title);
@@ -1098,18 +1169,19 @@ void panel_section(Panel *p, const char *title)
 
 static WMBox *labelled(Panel *p, const char *label)
 {
-	WMBox *row = WMCreateRowBox(p->box);
+	WMBox *card = cardOf(p), *row = WMCreateRowBox(card);
 	WMLabel *l = WMCreateLabel(row);
-	WMColor *dim = WMSecondaryTextColor(app.scr);
 
+	/* its name at the left of the card, its value at the right */
+	panel_plain(row);
+	panel_plain(l);
 	WMSetLabelText(l, label);
-	WMSetLabelTextColor(l, dim);
-	WMReleaseColor(dim);
-	WMSetLabelTextAlignment(l, WARight);
+	WMSetLabelTextAlignment(l, WALeft);
 	WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_LETTERS), 0);
 	WMAddBoxWidget(row, l, False, False);
-	WMAddBoxWidget(p->box, row, False, True);
-	p->labelledIn = p->box;
+	WMAddBoxWidget(card, row, False, True);
+	WMSetLabelWraps(l, True);
+	WMAddToArray(p->labels, l);
 	return row;
 }
 
@@ -1118,6 +1190,8 @@ WMLabel *panel_field(Panel *p, const char *label, const char *value)
 	WMBox *row = labelled(p, label);
 	WMLabel *l = WMCreateLabel(row);
 
+	panel_plain(l);
+	WMSetLabelTextAlignment(l, WARight);
 	WMSetLabelWraps(l, True);
 	WMSetLabelText(l, value && *value ? value : "-");
 	WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), VALUE_LETTERS), 0);
@@ -1131,35 +1205,54 @@ void panel_field_set(Panel *p, WMLabel *field, const char *value)
 {
 	WMView *row = WMGetViewParent(WMWidgetView(field));
 
+	WMView *card = WMGetViewParent(row);
+
 	WMSetLabelText(field, value && *value ? value : "-");
-	(void)p;
-	WMSetBoxSubviewSize((WMBox *)WMWidgetOfView(WMGetViewParent(row)), row, False, WMBoxNaturalSize);
+	WMSetBoxSubviewSize((WMBox *)WMWidgetOfView(card), row, False, WMBoxNaturalSize);
+	/* its card on the page too, and the window grown when it needs more (a value read once shown) */
+	if (WMGetFirstInArray(p->cards, WMWidgetOfView(card)) != WM_NOTFOUND)
+		WMSetBoxSubviewSize((WMBox *)WMWidgetOfView(WMGetViewParent(card)), card, False, WMBoxNaturalSize);
+	if (p->tabs)
+		WMSetBoxSubviewSize(p->top, WMWidgetView(p->tabs), True, WMBoxNaturalSize);
+	WMRelayoutWindow(p->win);
 }
 
 WMTextField *panel_entry(Panel *p, const char *label, const char *value, Bool secure)
 {
 	WMBox *row = labelled(p, label);
-	WMTextField *t = WMCreateTextField(row);
+	/* the field in a box of its own: buttons put beside it (panel_joined) touch it */
+	WMBox *join = WMCreateRowBox(row);
+	WMTextField *t = WMCreateTextField(join);
 
+	WMSetBoxSpacing(join, 0);
+	panel_plain(join);
 	WMSetTextFieldSecure(t, secure);
 	WMSetTextFieldText(t, value ? value : "");
+	/* its beginning shown, not its end */
+	WMSetTextFieldCursorPosition(t, 0);
 	WMSetWidgetPreferredSize(t, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), VALUE_LETTERS), 0);
-	WMAddBoxWidget(row, t, True, True);
+	WMAddBoxWidget(join, t, True, True);
+	WMMapSubwidgets(join);
+	WMAddBoxWidget(row, join, True, True);
 	WMMapSubwidgets(row);
 	return t;
 }
 
+/* the box of a field: what is added to it sits against the field (its own buttons) */
+WMBox *panel_joined(WMTextField *t)
+{
+	return (WMBox *)WMWidgetOfView(WMGetViewParent(WMWidgetView(t)));
+}
+
 WMBox *panel_box(Panel *p)
 {
+	p->card = NULL;
 	return p->box;
 }
 
 WMBox *panel_row(Panel *p)
 {
-	WMBox *row = WMCreateRowBox(p->box);
-
-	WMAddBoxWidget(p->box, row, False, True);
-	return row;
+	return rowIn(p);
 }
 
 WMButton *panel_button(WMBox *row, const char *text, WMAction *action, void *data)
@@ -1185,8 +1278,10 @@ void panel_tab(Panel *p, const char *title)
 		WMSetTabViewSeparators(p->tabs, True);
 		WMAddBoxWidget(p->top, p->tabs, True, True);
 	}
+	p->card = NULL;
 	page = WMCreateColumnBox(p->tabs);
 	WMSetBoxBorderWidth(page, WMDefaultSpacing);
+	WMSetBoxSpacing(page, WMDefaultSpacing);
 	WMAddTabViewItemWithView(p->tabs, WMWidgetView(page), WMGetTabViewItemCount(p->tabs), title);
 	p->box = page;
 }
@@ -1194,6 +1289,7 @@ void panel_tab(Panel *p, const char *title)
 /* what follows under the pages, in the window itself */
 void panel_tabs_end(Panel *p)
 {
+	p->card = NULL;
 	p->box = p->top;
 }
 void panel_on_close(Panel *p, void (*closedProc)(void *data), void *data)
@@ -1202,10 +1298,80 @@ void panel_on_close(Panel *p, void (*closedProc)(void *data), void *data)
 	p->data = data;
 }
 
+/* the box a widget's row is in: the page of a field */
+static WMView *pageOf(WMWidget *w)
+{
+	return WMGetViewParent(WMGetViewParent(WMWidgetView(w)));
+}
+
+static WMBox *rowOf(WMWidget *w)
+{
+	return (WMBox *)WMWidgetOfView(WMGetViewParent(WMWidgetView(w)));
+}
+
+/* the names of a card as wide as its longest (natural: each measured, its margins too), nothing cut */
+static int pageLabelsWidth(Panel *p, const int *natural, WMView *page)
+{
+	int i, width = 0;
+
+	for (i = 0; i < (int)WMGetArrayItemCount(p->labels); i++)
+		if (pageOf(WMGetFromArray(p->labels, i)) == page)
+			width = WMAX(width, natural[i]);
+	return width;
+}
+
+/* a row begun under the values of the page's fields (a check, its buttons): lined up when shown */
+void panel_indent(Panel *p, WMBox *row)
+{
+	WMLabel *l = WMCreateLabel(row);
+
+	WMAddBoxWidget(row, l, False, False);
+	WMAddToArray(p->indents, l);
+}
+
+static void alignLabels(Panel *p)
+{
+	int i, n = (int)WMGetArrayItemCount(p->labels), *natural = wmalloc(sizeof(int) * (size_t)(n + 1));
+	int most = WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_MAX_LETTERS);
+
+	/* first each as it would be by itself (up to LABEL_MAX_LETTERS: a longer one wraps) */
+	for (i = 0; i < n; i++) {
+		WMLabel *l = WMGetFromArray(p->labels, i);
+
+		WMSetWidgetPreferredSize(l, 0, 0);
+		natural[i] = WMIN(most, (int)WMGetWidgetPreferredSize(l).width);
+	}
+	for (i = 0; i < (int)WMGetArrayItemCount(p->labels); i++) {
+		WMLabel *l = WMGetFromArray(p->labels, i);
+		int width = pageLabelsWidth(p, natural, pageOf(l));
+
+		WMSetWidgetPreferredSize(l, (unsigned)width, 0);
+		WMSetBoxSubviewSize(rowOf(l), WMWidgetView(l), False, WMBoxNaturalSize);
+	}
+	for (i = 0; i < (int)WMGetArrayItemCount(p->indents); i++) {
+		WMLabel *l = WMGetFromArray(p->indents, i);
+		int width = pageLabelsWidth(p, natural, pageOf(l));
+
+		if (width > 0) {
+			WMSetWidgetPreferredSize(l, (unsigned)width, 1);
+			WMSetBoxSubviewSize(rowOf(l), WMWidgetView(l), False, width);
+		} else {
+			/* a page without names: the row begins at its edge, as the others */
+			WMRemoveBoxSubview(rowOf(l), WMWidgetView(l));
+			WMDestroyWidget(l);
+		}
+	}
+	WMEmptyArray(p->indents);
+	wfree(natural);
+}
+
 void panel_show(Panel *p)
 {
 	int i;
 
+	alignLabels(p);
+	for (i = 0; i < (int)WMGetArrayItemCount(p->cards); i++)
+		WMMapSubwidgets(WMGetFromArray(p->cards, i));
 	for (i = 0; p->tabs && i < WMGetTabViewItemCount(p->tabs); i++)
 		WMMapSubwidgets(WMWidgetOfView(WMGetTabViewItemView(WMGetTabViewItemAtIndex(p->tabs, i))));
 	if (p->tabs)
@@ -1227,6 +1393,9 @@ void panel_close(Panel *p)
 	if (p->closed)
 		p->closed(p->data);
 	freeRows(p);
+	WMFreeArray(p->labels);
+	WMFreeArray(p->indents);
+	WMFreeArray(p->cards);
 	if (p->menu)
 		WMDestroyMenu(p->menu);
 	WMUnmapWidget(p->win);
@@ -1266,19 +1435,19 @@ WMMenuItem *panel_action(Panel *p, const char *title, WMAction *action, void *da
 
 WMButton *panel_check(Panel *p, const char *label, Bool on, WMAction *action, void *data)
 {
-	WMBox *row = WMCreateRowBox(p->box);
+	WMBox *card = cardOf(p), *row = WMCreateRowBox(card);
 	WMButton *b;
 
-	/* under the values when the page has labelled fields, else at its edge, as the rows beside it */
-	if (p->labelledIn == p->box)
-		WMAddBoxSpace(row, (int)WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_LETTERS) + WMDefaultSpacing, False);
+	panel_plain(row);
+	panel_indent(p, row);
 	b = WMCreateButton(row, WBTSwitch);
+	panel_plain(b);
 	WMSetButtonText(b, label);
 	WMSetButtonSelected(b, on);
 	WMSetButtonAction(b, action, data);
 	WMAddBoxWidget(row, b, True, True);
 	WMMapSubwidgets(row);
-	WMAddBoxWidget(p->box, row, False, True);
+	WMAddBoxWidget(card, row, False, True);
 	return b;
 }
 
@@ -1294,14 +1463,16 @@ WMPopUpButton *panel_choice(Panel *p, const char *label, const char *const *item
 	if (selected >= 0 && selected < i)
 		WMSetPopUpButtonSelectedItem(b, selected);
 	WMSetPopUpButtonAction(b, action, data);
-	WMAddBoxWidget(row, b, False, False);
+	/* at the right, as the values of the card */
 	WMAddBoxSpace(row, 0, True);
+	WMAddBoxWidget(row, b, False, False);
 	WMMapSubwidgets(row);
 	return b;
 }
 
 WMList *panel_list(Panel *p, int rows)
 {
+	p->card = NULL;
 	WMList *l = WMCreateList(p->box);
 
 	WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_LETTERS + VALUE_LETTERS),
@@ -1312,6 +1483,7 @@ WMList *panel_list(Panel *p, int rows)
 
 void panel_text(Panel *p, const char *text, int rows)
 {
+	p->card = NULL;
 	WMLabel *l = WMCreateLabel(p->box);
 
 	WMSetLabelWraps(l, True);
@@ -1325,6 +1497,7 @@ void panel_text(Panel *p, const char *text, int rows)
 
 WMLabel *panel_warning(Panel *p, const char *text)
 {
+	p->card = NULL;
 	WMLabel *l = WMCreateLabel(p->box);
 	WMColor *red = WMCreateRGBColor(app.scr, 0xc0 << 8, 0x1c << 8, 0x28 << 8, True);
 
@@ -1417,6 +1590,7 @@ RowList *panel_rows(Panel *p, int rows, int iconSize, RowProc *row, RowMenuProc 
 	rl->menu = menu;
 	rl->data = data;
 	rl->empty = empty;
+	p->card = NULL;
 	rl->list = WMCreateList(p->box);
 	WMSetListUserDrawProc(rl->list, drawListRow);
 	WMSetListUserDrawItemHeight(rl->list, (unsigned)height);

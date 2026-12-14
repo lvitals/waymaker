@@ -1701,6 +1701,7 @@ typedef struct {
 	WMLabel *banner, *expires, *trustLabel;
 	RowList *uids, *sigs, *photos, *subs;
 	WMButton *onlyTrusted, *sigTrust, *sign, *revokeSig;
+	WMLabel *signState;	/* whether the person signed it */
 	WMPopUpButton *ownerTrust;
 	WMArray *sigsOf;	/* WMArray* of Sig*, for each of the key's uids in order */
 	WMArray *texts;
@@ -2086,6 +2087,18 @@ static void loadPhoto(KeyPanel *kp)
 }
 
 /* what the panel shows, as the key is now */
+/* a button of a row shown, or taken out of it (the row closes up) */
+static void shownInRow(WMButton *b, Bool shown)
+{
+	WMView *view = WMWidgetView(b);
+
+	if (shown)
+		WMMapWidget(b);
+	else
+		WMUnmapWidget(b);
+	WMSetBoxSubviewSize((WMBox *)WMWidgetOfView(WMGetViewParent(view)), view, False, shown ? WMBoxNaturalSize : 0);
+}
+
 static void keyPanelRefresh(KeyPanel *kp)
 {
 	PKey *k = panelKey(kp);
@@ -2116,8 +2129,10 @@ static void keyPanelRefresh(KeyPanel *kp)
 	if (kp->sign) {
 		Bool mine = signedByMe(kp, k);
 
-		WMSetButtonEnabled(kp->sign, !mine);
-		WMSetButtonEnabled(kp->revokeSig, mine);
+		/* only what can be done: sign it, or take the signature back */
+		shownInRow(kp->sign, !mine);
+		shownInRow(kp->revokeSig, mine);
+		WMSetLabelText(kp->signState, mine ? _("You have signed this key") : _("You have not signed this key"));
 	}
 }
 
@@ -2366,20 +2381,7 @@ static void openKeyPanel(PKey *k)
 
 	/* its trust */
 	panel_tab(kp->panel, _("Trust"));
-	if (!k->secret) {
-		kp->sigTrust = panel_check(kp->panel, _("Signature trust: I trust signatures from this key on other keys"),
-					   trustIndex(k->trust) >= 2, sigTrustChosen, kp);
-		row = panel_row(kp->panel);
-		{
-			WMLabel *l = WMCreateLabel(row);
-
-			WMSetLabelText(l, _("Sign key"));
-			WMAddBoxWidget(row, l, True, True);
-		}
-		kp->sign = panel_button(row, _("Sign key\xe2\x80\xa6"), actChosen, act(kp, ACT_SIGN));
-		kp->revokeSig = panel_button(row, _("Revoke"), actChosen, act(kp, ACT_REVOKE_SIG));
-		WMMapSubwidgets(row);
-	}
+	panel_section(kp->panel, _("Trust"));
 	levels[0] = _("Unknown");
 	levels[1] = _("Never");
 	levels[2] = _("Marginal");
@@ -2387,6 +2389,21 @@ static void openKeyPanel(PKey *k)
 	levels[4] = k->secret ? _("Ultimate") : NULL;
 	levels[5] = NULL;
 	kp->ownerTrust = panel_choice(kp->panel, _("Owner trust"), levels, trustIndex(k->trust), ownerTrustChosen, kp);
+	if (!k->secret) {
+		/* as Seahorse's: whether its signatures count, then whether the person signed it, with what changes that */
+		panel_section(kp->panel, _("Signature"));
+		kp->sigTrust = panel_check(kp->panel, _("I trust signatures from this key on other keys"),
+					   trustIndex(k->trust) >= 2, sigTrustChosen, kp);
+		row = panel_row(kp->panel);
+		panel_indent(kp->panel, row);
+		kp->signState = WMCreateLabel(row);
+		panel_plain(kp->signState);
+		WMSetLabelWraps(kp->signState, True);
+		WMAddBoxWidget(row, kp->signState, True, True);
+		kp->sign = panel_button(row, _("Sign key\xe2\x80\xa6"), actChosen, act(kp, ACT_SIGN));
+		kp->revokeSig = panel_button(row, _("Revoke Signature"), actChosen, act(kp, ACT_REVOKE_SIG));
+		WMMapSubwidgets(row);
+	}
 
 	/* what can be done with it: its menu */
 	if (k->secret)
