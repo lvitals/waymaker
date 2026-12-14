@@ -78,6 +78,8 @@ In the project's folder:
     wmkeys import-env --secret 'DB_*' --secret API_KEY .env.local
                                                # those names secrets; the others stay in the file
     wmkeys set-secret NAME                     # one value, read without being shown
+    wmkeys set-secret --show NAME              # one value that is no secret (an address), seen as typed
+    wmkeys import-env --only NAME              # one variable of the files, the others left as kept
 
 Once imported, the values need not be in `.env` any more: what is a secret comes from the keyring.
 The values that are not secrets are read from the project's files when they are there.

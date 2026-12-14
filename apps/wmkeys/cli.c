@@ -17,12 +17,12 @@
  *   wmkeys list
  *        the accounts, their profiles and the grants (no secret)
  *   wmkeys providers
- *   wmkeys import-env [--env NAME] [--project NAME] [--secret PATTERN]...
+ *   wmkeys import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--only PATTERN]...
  *                     [--file FILE]... [FILE]...
  *        the values of the project's secrets, read from its files (never
  *        changed), kept in the keyring, sealed; what is said of the
  *        project kept by wmkeys ($XDG_CONFIG_HOME/wmkeys/projects)
- *   wmkeys set-secret [--env NAME] [--project NAME] NAME
+ *   wmkeys set-secret [--env NAME] [--project NAME] [--show] NAME
  *        a value read (not shown) and kept
  *   wmkeys run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...
  *        the command, given the variables of the project of the folder:
@@ -408,6 +408,7 @@ typedef struct {
 	WMArray *only;	/* run: --only PATTERN, each; none: every variable */
 	const char *pass;	/* run: --pass FLAG, put before each name in place of {} */
 	const char *folder;	/* --folder DIR: the project found from there, not from here */
+	Bool show;	/* set-secret: --show, the value seen as it is typed (an address, no secret) */
 	int command;	/* run: where the command begins */
 } ProjectArgs;
 
@@ -444,6 +445,8 @@ static Bool projectArgs(int argc, char **argv, ProjectArgs *a, Bool command)
 			a->pass = argv[++i];
 		} else if (strcmp(argv[i], "--folder") == 0 && i + 1 < argc) {
 			a->folder = argv[++i];
+		} else if (strcmp(argv[i], "--show") == 0 && !command) {
+			a->show = True;
 		} else if (strcmp(argv[i], "--names") == 0 && !command) {
 			/* vars: its own flag */
 		} else if (strncmp(argv[i], "--", 2) == 0) {
@@ -534,6 +537,25 @@ static char *joinedKeys(WMPropList *d)
 /* import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--file FILE]... [FILE]...:
  * the values of the project's secrets, read from its files, kept in the keyring; the files are
  * not changed; what is said of the project (its files, its secrets) is kept by wmkeys */
+static Bool wanted(ProjectArgs *a, const char *name);
+
+/* the dictionary left with the variables --only names (all of them when it names none) */
+static void onlyWanted(ProjectArgs *a, WMPropList *values)
+{
+	WMPropList *keys = WMGetPLDictionaryKeys(values);
+	int i;
+
+	for (i = 0; i < WMGetPropListItemCount(keys); i++) {
+		WMPropList *k = WMGetFromPLArray(keys, i);
+
+		if (!wanted(a, WMGetFromPLString(k))) {
+			wipeText(WMGetFromPLString(WMGetFromPLDictionary(values, k)));
+			WMRemoveFromPLDictionary(values, k);
+		}
+	}
+	WMReleasePropList(keys);
+}
+
 static int importEnv(int argc, char **argv)
 {
 	ProjectArgs a;
@@ -573,6 +595,9 @@ static int importEnv(int argc, char **argv)
 		}
 		wfree(path);
 	}
+	/* --only: those variables alone */
+	onlyWanted(&a, all);
+	onlyWanted(&a, plain);
 	if (read == 0) {
 		status = 1;
 	} else if (WMGetPropListItemCount(all) == 0) {
@@ -608,7 +633,7 @@ static int importEnv(int argc, char **argv)
 }
 
 /* a line read from the terminal without showing it, or from what is piped (new) */
-static char *readValue(const char *name)
+static char *readValue(const char *name, Bool show)
 {
 	char buf[16384];
 	struct termios old, quiet;
@@ -616,18 +641,25 @@ static char *readValue(const char *name)
 	char *value;
 
 	if (tty) {
-		fprintf(stderr, _("Value of %s: "), name);
+		if (show) {
+			fprintf(stderr, _("Value of %s (Enter to end): "), name);
+		} else {
+			/* nothing is shown as it is typed, not even dots: said, or it seems stuck */
+			fprintf(stderr, _("Value of %s (not shown as you type; paste or type it, then Enter): "), name);
+		}
 		fflush(stderr);
 		tcgetattr(STDIN_FILENO, &old);
 		quiet = old;
-		quiet.c_lflag &= ~(tcflag_t)ECHO;
+		if (!show)
+			quiet.c_lflag &= ~(tcflag_t)ECHO;
 		tcsetattr(STDIN_FILENO, TCSAFLUSH, &quiet);
 	}
 	if (fgets(buf, sizeof(buf), stdin) == NULL)
 		buf[0] = 0;
 	if (tty) {
 		tcsetattr(STDIN_FILENO, TCSAFLUSH, &old);
-		fputc('\n', stderr);
+		if (!show)
+			fputc('\n', stderr);
 	}
 	buf[strcspn(buf, "\r\n")] = 0;
 	value = wstrdup(buf);
@@ -653,7 +685,15 @@ static int setSecret(int argc, char **argv)
 	p = projectOf(&a);
 	project_keep_secret(p, a.name);
 	name = project_name(p);
-	value = readValue(a.name);
+	value = readValue(a.name, a.show);
+	if (*value == 0) {
+		fprintf(stderr, "wmkeys: %s\n", _("no value given: nothing kept"));
+		wfree(value);
+		wfree(name);
+		project_free(p);
+		freeProjectArgs(&a);
+		return 1;
+	}
 	secrets = pl_dict(a.name, value, NULL);
 	wipeText(value);
 	wfree(value);
@@ -663,6 +703,8 @@ static int setSecret(int argc, char **argv)
 		fprintf(stderr, "wmkeys: %s\n", why);
 		wfree(why);
 		status = 1;
+	} else {
+		printf(_("%s kept in the keyring, project \"%s\" (%s)\n"), a.name, name, project_root(p));
 	}
 	wipeSecrets(secrets);
 	WMReleasePropList(secrets);
@@ -1446,10 +1488,10 @@ static void usage(FILE *to)
 		  "  revoke-grant ID\n"
 		  "  list                                 the accounts, profiles and grants\n"
 		  "  providers                            the providers and their profiles\n\n"
-		  "  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--file FILE]... [FILE]...\n"
+		  "  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--only PATTERN]... [--file FILE]... [FILE]...\n"
 		  "                                       the project's secrets read from its files (never changed)\n"
 		  "                                       and kept in the keyring\n"
-		  "  set-secret [--env NAME] [--project NAME] NAME\n"
+		  "  set-secret [--env NAME] [--project NAME] [--show] NAME\n"
 		  "                                       a value read (not shown) and kept\n"
 		  "  run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...\n"
 		  "                                       the command, given the project's variables (its secrets once you\n"

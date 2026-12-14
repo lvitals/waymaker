@@ -631,7 +631,29 @@ static void testProjectSecrets(void)
 		snprintf(cmd, sizeof(cmd), "%s vars --names --folder %s > %s", wm, proj, out);
 		CHECK(system(cmd) == 0);
 		text = readAll(out);
-		CHECK_STR(text, "TOKEN\nPORT\n");
+		CHECK(strstr(text, "TOKEN\n") && strstr(text, "PORT\n") && strstr(text, "t-789") == NULL);
+		wfree(text);
+		/* a value with slashes and a colon (an address), typed in */
+		snprintf(cmd, sizeof(cmd), "cd %s && printf 'http://localhost:3050/\\n' | %s set-secret ADDRESS_URL && %s run --only ADDRESS_URL -- sh -c 'printf %%s \"$ADDRESS_URL\" > %s'",
+			 proj, wm, wm, out);
+		CHECK(system(cmd) == 0);
+		text = readAll(out);
+		CHECK_STR(text, "http://localhost:3050/");
+		wfree(text);
+		/* no value typed: nothing kept */
+		snprintf(cmd, sizeof(cmd), "cd %s && printf '\\n' | %s set-secret EMPTY_ONE 2>/dev/null", proj, wm);
+		CHECK(system(cmd) != 0);
+		/* import-env --only: that variable alone, the others as they were */
+		appendFile(env, "\nTOKEN_NEW=n-1");
+		snprintf(cmd, sizeof(cmd), "cd %s && %s import-env --only TOKEN_NEW > %s", proj, wm, out);
+		CHECK(system(cmd) == 0);
+		text = readAll(out);
+		CHECK(strstr(text, ": TOKEN_NEW\n") != NULL);
+		wfree(text);
+		snprintf(cmd, sizeof(cmd), "cd %s && %s run --only TOKEN_NEW -- sh -c 'printf %%s \"$TOKEN_NEW\" > %s'", proj, wm, out);
+		CHECK(system(cmd) == 0);
+		text = readAll(out);
+		CHECK_STR(text, "n-1");
 		wfree(text);
 		/* from the folder above two projects: the variables of both, a name in both given once (the first) */
 		{
@@ -652,7 +674,8 @@ static void testProjectSecrets(void)
 			snprintf(cmd, sizeof(cmd), "cd %s && %s vars --names > %s 2>/dev/null", work, wm, out);
 			CHECK(system(cmd) == 0);
 			text = readAll(out);
-			CHECK_STR(text, "TOKEN\nPORT\nOTHER\n");
+			/* each name once */
+			CHECK(count(text, "TOKEN\n") == 1 && count(text, "PORT\n") == 1 && count(text, "OTHER\n") == 1);
 			wfree(text);
 		}
 		/* the project's folder as it was: its file, nothing added */
