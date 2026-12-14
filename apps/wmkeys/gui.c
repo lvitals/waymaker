@@ -1407,6 +1407,7 @@ typedef struct {
 	char *from;	/* the file it was read from; NULL: added here */
 	Bool keep;	/* kept in the keyring */
 	Bool edited;	/* changed or added here: it stays when the files chosen change */
+	char *about;	/* its row's line under the name */
 } ImportVar;
 
 typedef struct {
@@ -1418,7 +1419,7 @@ typedef struct {
 	WMArray *checks;	/* WMButton*: each file's */
 	WMButton *useFiles;	/* the files chosen kept as the project's, for later updates */
 	WMArray *vars;	/* ImportVar* */
-	WMList *list;
+	RowList *rows;
 	WMTextField *varName, *varValue;
 	WMButton *show, *keep;
 	WMLabel *summary;
@@ -1443,6 +1444,7 @@ static void freeImportVar(void *data)
 	}
 	wfree(v->name);
 	wfree(v->from);
+	wfree(v->about);
 	wfree(v);
 }
 
@@ -1495,13 +1497,59 @@ static ImportVar *varNamed(WMArray *vars, const char *name)
 	return NULL;
 }
 
-/* a row of the list: the name, whether it is kept, where it came from; never its value */
-static char *varRow(ImportVar *v)
+/* a row of the list: the name, and under it whether it is kept and where it came from; never its value */
+static void varRowProc(void *data, int i, Row *out)
 {
-	return wstrprintf("%s   \xe2\x80\x94 %s, %s%s", *v->name ? v->name : _("(no name)"),
-			  v->keep ? _("kept in the keyring") : _("left to the files"),
-			  v->from ? v->from : _("added here"),
-			  !*v->value ? _(", no value") : v->edited && v->from ? _(", edited") : "");
+	ProjectImport *im = data;
+	ImportVar *v = WMGetFromArray(im->vars, i);
+
+	wfree(v->about);
+	v->about = wstrprintf("%s \xc2\xb7 %s", v->keep ? _("kept in the keyring") : _("left to the files"),
+			      v->from ? v->from : _("added here"));
+	out->icon = v->keep ? "dialog-password" : "text-x-generic";
+	out->title = *v->name ? v->name : _("(no name)");
+	out->subtitle = v->about;
+	out->description = !*v->value ? _("no value") : v->edited && v->from ? _("edited") : NULL;
+}
+
+static void removeVarAt(ProjectImport *im, int i);
+static void commitVar(ProjectImport *im);
+static void showVar(ProjectImport *im, int i);
+static void fillVars(ProjectImport *im);
+
+static void varKeepChosen(WMWidget *w, void *data)
+{
+	ProjectImport *im = data;
+	ImportVar *v = im->at >= 0 ? WMGetFromArray(im->vars, im->at) : NULL;
+
+	(void)w;
+	if (v == NULL)
+		return;
+	v->keep = !v->keep;
+	v->edited = True;
+	WMSetButtonSelected(im->keep, v->keep);
+	fillVars(im);
+}
+
+static void varRemoveChosen(WMWidget *w, void *data)
+{
+	ProjectImport *im = data;
+
+	(void)w;
+	removeVarAt(im, im->at);
+}
+
+/* a row's menu (its button, a right click): kept or not, removed */
+static void varRowMenu(void *data, int i, WMMenu *m)
+{
+	ProjectImport *im = data;
+	ImportVar *v = WMGetFromArray(im->vars, i);
+
+	commitVar(im);
+	showVar(im, i);
+	WMAddMenuItem(m, v->keep ? _("Leave to the Files") : _("Keep in the Keyring"), varKeepChosen, im);
+	WMAddMenuSeparator(m);
+	WMAddMenuItem(m, _("Remove"), varRemoveChosen, im);
 }
 
 static void importSummary(ProjectImport *im)
@@ -1523,17 +1571,9 @@ static void importSummary(ProjectImport *im)
 
 static void fillVars(ProjectImport *im)
 {
-	int i;
-
-	WMClearList(im->list);
-	for (i = 0; i < (int)WMGetArrayItemCount(im->vars); i++) {
-		char *row = varRow(WMGetFromArray(im->vars, i));
-
-		WMAddListItem(im->list, row);
-		wfree(row);
-	}
+	rows_reload(im->rows, (int)WMGetArrayItemCount(im->vars));
 	if (im->at >= 0 && im->at < (int)WMGetArrayItemCount(im->vars))
-		WMSelectListItem(im->list, im->at);
+		WMSelectListItem(rows_list(im->rows), im->at);
 	importSummary(im);
 }
 
@@ -1653,7 +1693,7 @@ static void importChecked(WMWidget *w, void *data)
 static void varChosen(WMWidget *w, void *data)
 {
 	ProjectImport *im = data;
-	int row = WMGetListSelectedItemRow(im->list);
+	int row = rows_selected(im->rows);
 
 	(void)w;
 	commitVar(im);
@@ -1696,16 +1736,21 @@ static void addVarClicked(WMWidget *w, void *data)
 	WMSetFocusToWidget(im->varName);
 }
 
+static void removeVarAt(ProjectImport *im, int i)
+{
+	if (i < 0 || i >= (int)WMGetArrayItemCount(im->vars))
+		return;
+	WMDeleteFromArray(im->vars, i);
+	showVar(im, -1);
+	fillVars(im);
+}
+
 static void removeVarClicked(WMWidget *w, void *data)
 {
 	ProjectImport *im = data;
 
 	(void)w;
-	if (im->at < 0)
-		return;
-	WMDeleteFromArray(im->vars, im->at);
-	showVar(im, -1);
-	fillVars(im);
+	removeVarAt(im, im->at);
 }
 
 static void importingClosed(void *data)
@@ -1840,7 +1885,8 @@ static void importClicked(WMWidget *w, void *data)
 	panel_close(im->panel);
 }
 
-/* the panel of a folder's project: its files to choose, their variables to edit or add, then Import */
+/* the panel of a folder's project, in pages: the project and its files; its variables, edited or added.
+ * Under them, always seen: how many go, and Import */
 static void importPanel(const char *root, Bool update)
 {
 	ProjectImport *im = wmalloc(sizeof(ProjectImport));
@@ -1859,11 +1905,13 @@ static void importPanel(const char *root, Bool update)
 	im->vars = WMCreateArrayWithDestructor(32, freeImportVar);
 	im->panel = panel_new(update ? _("Update the Project") : _("Import a Project"), "folder", name, root);
 	panel_on_close(im->panel, importingClosed, im);
+
+	/* the project: its name, its environment, the files its variables come from */
+	panel_tab(im->panel, _("Project"));
 	im->name = panel_entry(im->panel, _("Project"), name, False);
 	WMSetTextFieldPlaceholder(im->name, base && base[1] ? base + 1 : root);
 	im->env = panel_entry(im->panel, _("Environment"), "", False);
 	WMSetTextFieldPlaceholder(im->env, _("none (dev, test, prod...)"));
-
 	panel_section(im->panel, _("Files of variables"));
 	for (i = 0; i < (int)WMGetArrayItemCount(im->files); i++) {
 		const char *f = WMGetFromArray(im->files, i);
@@ -1874,15 +1922,16 @@ static void importPanel(const char *root, Bool update)
 		WMAddToArray(im->checks, panel_check(im->panel, f, on, importChecked, im));
 	}
 	if (WMGetArrayItemCount(im->files) == 0)
-		panel_note(im->panel, _("This folder has no file of variables (.env, .env.*): add the variables below."));
-	im->useFiles = panel_check(im->panel, _("Update from these files later (off for an example file)"), True, NULL, NULL);
+		panel_note(im->panel, _("This folder has no file of variables (.env, .env.*): add the variables in Variables."));
+	panel_section(im->panel, _("Later"));
+	im->useFiles = panel_check(im->panel, _("Update from these files later"), True, NULL, NULL);
+	panel_note(im->panel, _("Off for an example file (.env.example): its values then never come back over the ones "
+				"kept. The project's files are never changed."));
 
-	panel_section(im->panel, _("Variables"));
-	im->list = WMCreateList(panel_box(im->panel));
-	WMSetWidgetPreferredSize(im->list, 1, (unsigned)(WMGetListItemHeight(im->list) * 8));
-	WMSetListAction(im->list, varChosen, im);
-	WMAddBoxWidget(panel_box(im->panel), im->list, True, True);
-	im->summary = panel_note(im->panel, "");
+	/* its variables: the list, the one chosen edited under it */
+	panel_tab(im->panel, _("Variables"));
+	im->rows = panel_rows(im->panel, 7, 16, varRowProc, varRowMenu, im, _("No variable: add one."));
+	WMSetListAction(rows_list(im->rows), varChosen, im);
 	im->varName = panel_entry(im->panel, _("Name"), "", False);
 	im->varValue = panel_entry(im->panel, _("Value"), "", True);
 	row = panel_joined(im->varValue);
@@ -1901,20 +1950,21 @@ static void importPanel(const char *root, Bool update)
 	WMSetBalloonTextForView(_("Show the value"), WMWidgetView(im->show));
 	WMSetButtonAction(im->show, varShowClicked, im);
 	WMAddBoxWidget(row, im->show, False, False);
-	panel_button(row, _("Apply"), varApplied, im);
 	WMMapSubwidgets(row);
 	im->keep = panel_check(im->panel, _("Keep in the keyring"), True, varApplied, im);
 	row = panel_row(im->panel);
 	panel_button(row, _("Add Variable"), addVarClicked, im);
 	panel_button(row, _("Remove"), removeVarClicked, im);
 	WMAddBoxSpace(row, 0, True);
+	panel_button(row, _("Apply"), varApplied, im);
 	WMMapSubwidgets(row);
 
-	panel_note(im->panel, _("The broker's window then shows what is new, what changes and what is the same, before "
-				"anything is kept. The project's files are never changed."));
+	/* under the pages: how many go, then the broker's window says what changes */
+	panel_tabs_end(im->panel);
+	im->summary = panel_note(im->panel, "");
 	row = panel_row(im->panel);
 	WMAddBoxSpace(row, 0, True);
-	panel_button(row, update ? _("Update") : _("Import"), importClicked, im);
+	panel_button(row, update ? _("Update\xe2\x80\xa6") : _("Import\xe2\x80\xa6"), importClicked, im);
 	WMMapSubwidgets(row);
 	readVars(im);
 	panel_show(im->panel);
@@ -3564,32 +3614,177 @@ static void backupCame(WMPropList *answer, const char *why, void *data)
 	wfree(path);
 }
 
-void gui_backup(void)
-{
-	char *name, *path;
-	int skipped = 0;
-	WMPropList *request, *files;
+/* the parts of a backup chosen in a panel: the keyring's (passwords, accounts and agents, projects, each
+ * project apart), the files' (SSH, OpenPGP and certificates, wmkeys' own); then the file, then the
+ * passphrase on the broker's window */
+typedef struct {
+	Panel *panel;
+	WMButton *passwords, *accounts, *projects, *ssh, *gnupg, *wmkeys;
+	WMArray *projectChecks;	/* WMButton*: each project's */
+	WMArray *projectNames;	/* char*: their names */
+} BackupChoice;
 
+static void backupChoiceClosed(void *data)
+{
+	BackupChoice *bc = data;
+
+	WMFreeArray(bc->projectChecks);
+	WMFreeArray(bc->projectNames);
+	wfree(bc);
+}
+
+/* a project's box follows Projects: all of them on or off */
+static void backupProjectsToggled(WMWidget *w, void *data)
+{
+	BackupChoice *bc = data;
+	int i;
+
+	(void)w;
+	for (i = 0; i < (int)WMGetArrayItemCount(bc->projectChecks); i++)
+		WMSetButtonSelected(WMGetFromArray(bc->projectChecks, i), WMGetButtonSelected(bc->projects));
+}
+
+/* a project's box: Projects on while any project is */
+static void backupProjectToggled(WMWidget *w, void *data)
+{
+	BackupChoice *bc = data;
+	Bool any = False;
+	int i;
+
+	(void)w;
+	for (i = 0; i < (int)WMGetArrayItemCount(bc->projectChecks); i++)
+		any |= WMGetButtonSelected(WMGetFromArray(bc->projectChecks, i));
+	WMSetButtonSelected(bc->projects, any);
+}
+
+/* a project listed in the panel, once */
+static void addProjectChoice(BackupChoice *bc, const char *name, const char *folder)
+{
+	char *label;
+	int i;
+
+	for (i = 0; i < (int)WMGetArrayItemCount(bc->projectNames); i++)
+		if (strcmp(WMGetFromArray(bc->projectNames, i), name) == 0)
+			return;
+	label = folder && *folder ? wstrprintf("%s  (%s)", name, folder) : wstrdup(name);
+	WMAddToArray(bc->projectChecks, panel_check(bc->panel, label, True, backupProjectToggled, bc));
+	WMAddToArray(bc->projectNames, wstrdup(name));
+	wfree(label);
+}
+
+static void addPart(WMPropList *parts, const char *name)
+{
+	WMPropList *n = pl_str(name);
+
+	WMAddToPLArray(parts, n);
+	WMReleasePropList(n);
+}
+
+static void backupChosen(WMWidget *w, void *data)
+{
+	BackupChoice *bc = data;
+	WMPropList *request, *parts = WMCreatePLArray(NULL), *projects = WMCreatePLArray(NULL), *files;
+	unsigned which = 0;
+	int i, skipped = 0, someProjects = 0;
+	char *name, *path;
+
+	(void)w;
+	if (WMGetButtonSelected(bc->passwords))
+		addPart(parts, "passwords");
+	if (WMGetButtonSelected(bc->accounts))
+		addPart(parts, "accounts");
+	for (i = 0; i < (int)WMGetArrayItemCount(bc->projectChecks); i++) {
+		if (WMGetButtonSelected(WMGetFromArray(bc->projectChecks, i))) {
+			addPart(projects, WMGetFromArray(bc->projectNames, i));
+			someProjects++;
+		}
+	}
+	if (someProjects || (WMGetButtonSelected(bc->projects) && WMGetArrayItemCount(bc->projectChecks) == 0))
+		addPart(parts, "projects");
+	which |= WMGetButtonSelected(bc->ssh) ? KEYS_SSH : 0;
+	which |= WMGetButtonSelected(bc->gnupg) ? KEYS_GNUPG : 0;
+	which |= WMGetButtonSelected(bc->wmkeys) ? KEYS_WMKEYS : 0;
+	if (WMGetPropListItemCount(parts) == 0 && which == 0) {
+		gui_error(_("Back Up"), _("Choose at least one part to back up."));
+		WMReleasePropList(parts);
+		WMReleasePropList(projects);
+		return;
+	}
 	name = backup_file_name();
 	path = gui_save_file(_("Back Up Passwords and Keys"), NULL, name);
 	wfree(name);
-	if (path == NULL)
+	if (path == NULL) {
+		WMReleasePropList(parts);
+		WMReleasePropList(projects);
 		return;
-	files = keys_files(&skipped);
+	}
+	files = which ? keys_files(which, &skipped) : WMCreatePLArray(NULL);
 	request = pl_dict("Op", "Backup", NULL);
 	pl_put(request, "Files", files);
+	pl_put(request, "Parts", parts);
+	/* all the projects: none named (those made later taken too) */
+	if (someProjects && someProjects < (int)WMGetArrayItemCount(bc->projectChecks))
+		pl_put(request, "Projects", projects);
+	else
+		WMReleasePropList(projects);
 	broker_call(request, backupCame, path);
-	{
-		int i;
+	for (i = 0; i < WMGetPropListItemCount(files); i++) {
+		WMPropList *d = pl_get(WMGetFromPLArray(files, i), "Data");
 
-		for (i = 0; i < WMGetPropListItemCount(files); i++) {
-			WMPropList *d = pl_get(WMGetFromPLArray(files, i), "Data");
-
-			if (d && WMIsPLData(d))
-				memset((void *)WMGetPLDataBytes(d), 0, (size_t)WMGetPLDataLength(d));
-		}
+		if (d && WMIsPLData(d))
+			memset((void *)WMGetPLDataBytes(d), 0, (size_t)WMGetPLDataLength(d));
 	}
 	WMReleasePropList(request);
+	panel_close(bc->panel);
+}
+
+void gui_backup(void)
+{
+	BackupChoice *bc = wmalloc(sizeof(BackupChoice));
+	WMBox *row;
+	int i;
+
+	bc->projectChecks = WMCreateArray(8);
+	bc->projectNames = WMCreateArrayWithDestructor(8, wfree);
+	bc->panel = panel_new(_("Back Up"), "document-save", _("Back Up Passwords and Keys"),
+			      _("All of it, or the parts chosen: sealed by a passphrase you type on the broker's window"));
+	panel_on_close(bc->panel, backupChoiceClosed, bc);
+	panel_section(bc->panel, _("The keyring"));
+	bc->passwords = panel_check(bc->panel, _("Passwords"), True, NULL, NULL);
+	bc->accounts = panel_check(bc->panel, _("Accounts and agents"), True, NULL, NULL);
+	bc->projects = panel_check(bc->panel, _("Projects"), True, backupProjectsToggled, bc);
+	/* the projects wmkeys knows by their folders (the keyring locked or not), then those the keyring shows */
+	{
+		WMPropList *folders = project_under("/");
+
+		for (i = 0; i < WMGetPropListItemCount(folders); i++) {
+			const char *dir = WMGetFromPLString(WMGetFromPLArray(folders, i));
+			Project *p = project_find(dir, NULL);
+			char *name = project_name(p), *shown = folderShown(dir);
+
+			addProjectChoice(bc, name, shown);
+			wfree(shown);
+			wfree(name);
+			project_free(p);
+		}
+		WMReleasePropList(folders);
+	}
+	for (i = 0; ac.projectPlaces && i < (int)WMGetArrayItemCount(ac.projectPlaces); i++) {
+		ProjectPlace *pp = WMGetFromArray(ac.projectPlaces, i);
+
+		addProjectChoice(bc, pp->name, pp->folder);
+	}
+	if (WMGetArrayItemCount(bc->projectChecks) == 0)
+		panel_note(bc->panel, _("No project in sight (the keyring may be locked): marked, every project the keyring has goes."));
+	panel_section(bc->panel, _("Files of your keys"));
+	bc->ssh = panel_check(bc->panel, _("SSH keys (~/.ssh)"), True, NULL, NULL);
+	bc->gnupg = panel_check(bc->panel, _("OpenPGP keys and certificates (GnuPG)"), True, NULL, NULL);
+	bc->wmkeys = panel_check(bc->panel, _("wmkeys' settings (projects, providers)"), True, NULL, NULL);
+	row = panel_row(bc->panel);
+	WMAddBoxSpace(row, 0, True);
+	panel_button(row, _("Back Up\xe2\x80\xa6"), backupChosen, bc);
+	WMMapSubwidgets(row);
+	panel_show(bc->panel);
 }
 
 /* the files of a restored backup written back; those there already only when replace */

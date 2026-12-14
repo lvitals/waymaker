@@ -421,10 +421,16 @@ msgstr ""
 msgid "added here"
 msgstr ""
 
-msgid ", no value"
+msgid "no value"
 msgstr ""
 
-msgid ", edited"
+msgid "edited"
+msgstr ""
+
+msgid "Leave to the Files"
+msgstr ""
+
+msgid "Keep in the Keyring"
 msgstr ""
 
 msgid "%d variables: %d to keep in the keyring, %d to keep still with no value."
@@ -472,13 +478,22 @@ msgstr ""
 msgid "Files of variables"
 msgstr ""
 
-msgid "This folder has no file of variables (.env, .env.*): add the variables below."
+msgid "This folder has no file of variables (.env, .env.*): add the variables in Variables."
 msgstr ""
 
-msgid "Update from these files later (off for an example file)"
+msgid "Later"
+msgstr ""
+
+msgid "Update from these files later"
+msgstr ""
+
+msgid "Off for an example file (.env.example): its values then never come back over the ones kept. The project's files are never changed."
 msgstr ""
 
 msgid "Variables"
+msgstr ""
+
+msgid "No variable: add one."
 msgstr ""
 
 msgid "Value"
@@ -490,19 +505,19 @@ msgstr ""
 msgid "Show the value"
 msgstr ""
 
-msgid "Apply"
-msgstr ""
-
 msgid "Keep in the keyring"
 msgstr ""
 
 msgid "Add Variable"
 msgstr ""
 
-msgid "The broker's window then shows what is new, what changes and what is the same, before anything is kept. The project's files are never changed."
+msgid "Apply"
 msgstr ""
 
-msgid "Update"
+msgid "Update…"
+msgstr ""
+
+msgid "Import…"
 msgstr ""
 
 msgid "The Project's Folder"
@@ -904,7 +919,37 @@ msgstr ""
 msgid "The backup could not be written there."
 msgstr ""
 
+msgid "Choose at least one part to back up."
+msgstr ""
+
 msgid "Back Up Passwords and Keys"
+msgstr ""
+
+msgid "All of it, or the parts chosen: sealed by a passphrase you type on the broker's window"
+msgstr ""
+
+msgid "The keyring"
+msgstr ""
+
+msgid "Accounts and agents"
+msgstr ""
+
+msgid "No project in sight (the keyring may be locked): marked, every project the keyring has goes."
+msgstr ""
+
+msgid "Files of your keys"
+msgstr ""
+
+msgid "SSH keys (~/.ssh)"
+msgstr ""
+
+msgid "OpenPGP keys and certificates (GnuPG)"
+msgstr ""
+
+msgid "wmkeys' settings (projects, providers)"
+msgstr ""
+
+msgid "Back Up…"
 msgstr ""
 
 msgid "Restore"
@@ -1030,6 +1075,9 @@ msgstr ""
 msgid "Other values of its files:\n"
 msgstr ""
 
+msgid "wmkeys: %s is no part of a backup (passwords, accounts, projects, ssh, gnupg, wmkeys)\n"
+msgstr ""
+
 msgid "Type the backup's passphrase in the window that opens.\n"
 msgstr ""
 
@@ -1087,7 +1135,7 @@ msgstr ""
 msgid "the backup could not be sent whole"
 msgstr ""
 
-msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n\n  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--only PATTERN]... [--file FILE]...\n             [--choose] [--yes] [--fill] [FILE]...\n                                       the project's secrets read from its files (never changed) and\n                                       kept in the keyring: the files chosen (--choose), what they hold\n                                       listed, then what changes shown before it is kept\n                                       (--fill: an example file, its empty secrets asked for)\n  update-env [--env NAME] [--only PATTERN]... [--yes]\n                                       a project imported already, brought up to date with its files:\n                                       what is new, updated, the same, said\n  set-secret [--env NAME] [--project NAME] [--show] NAME\n                                       a value read (not shown) and kept\n  run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...\n                                       the command, given the project's variables (its secrets once you\n                                       allow it); --pass FLAG puts FLAG NAME in place of {} for each\n                                       (podman run: --pass -e -- podman run {} IMAGE)\n  vars [--folder DIR] [--env NAME] [--names]\n                                       the names of the project's variables, no value (--names: one a line)\n\n  backup [--keyring-only] [FILE]      the keyring and the files of your keys (SSH, GnuPG, wmkeys),\n                                       sealed by a passphrase you type in the window that opens\n  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n                                       the files written back (those there kept, unless --replace)\n  send [--keyring-only] HOST:PORT     a backup sent to a computer where wmkeys receive waits\n  receive [--port N] [--replace]      a backup awaited from wmkeys send, then restored\n\n  proxy --secret NAME --to URL --url-variable VAR [--header 'NAME: {}'] -- COMMAND\n                                       the command run with VAR set to an address of this computer;\n                                       its requests there go to URL with the secret in the header\n                                       (Authorization: Bearer {}): the command never gets it\n"
+msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n\n  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--only PATTERN]... [--file FILE]...\n             [--choose] [--yes] [--fill] [FILE]...\n                                       the project's secrets read from its files (never changed) and\n                                       kept in the keyring: the files chosen (--choose), what they hold\n                                       listed, then what changes shown before it is kept\n                                       (--fill: an example file, its empty secrets asked for)\n  update-env [--env NAME] [--only PATTERN]... [--yes]\n                                       a project imported already, brought up to date with its files:\n                                       what is new, updated, the same, said\n  set-secret [--env NAME] [--project NAME] [--show] NAME\n                                       a value read (not shown) and kept\n  run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...\n                                       the command, given the project's variables (its secrets once you\n                                       allow it); --pass FLAG puts FLAG NAME in place of {} for each\n                                       (podman run: --pass -e -- podman run {} IMAGE)\n  vars [--folder DIR] [--env NAME] [--names]\n                                       the names of the project's variables, no value (--names: one a line)\n\n  backup [--keyring-only] [--parts LIST] [--project NAME]... [FILE]\n                                       the keyring and the files of your keys, sealed by a passphrase you\n                                       type in the window that opens; all, or the parts listed: passwords,\n                                       accounts, projects, ssh, gnupg, wmkeys (--project: those alone)\n  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n                                       the files written back (those there kept, unless --replace)\n  send [--keyring-only] HOST:PORT     a backup sent to a computer where wmkeys receive waits\n  receive [--port N] [--replace]      a backup awaited from wmkeys send, then restored\n\n  proxy --secret NAME --to URL --url-variable VAR [--header 'NAME: {}'] -- COMMAND\n                                       the command run with VAR set to an address of this computer;\n                                       its requests there go to URL with the secret in the header\n                                       (Authorization: Bearer {}): the command never gets it\n"
 msgstr ""
 
 msgid "no folder for the configuration (HOME)"
@@ -1849,6 +1897,9 @@ msgstr ""
 msgid "No key server has been chosen for publishing: choose one in the Preferences."
 msgstr ""
 
+msgid "Update"
+msgstr ""
+
 msgid "(no name given)"
 msgstr ""
 
@@ -2011,7 +2062,10 @@ msgstr ""
 msgid "an unknown program"
 msgstr ""
 
-msgid "the program %ld"
+msgid "A program named \"%s\" (process %ld; the system does not show its executable)"
+msgstr ""
+
+msgid "The program %ld"
 msgstr ""
 
 msgid "not known"
@@ -2056,10 +2110,25 @@ msgstr ""
 msgid "A project's name is needed"
 msgstr ""
 
+msgid "The keyring running (wmsecrets) started before this version was installed: sign out and in again, or start it again (pkill -x wmsecrets; setsid -f wmsecrets; its password is then asked once)"
+msgstr ""
+
 msgid "The keyring gave nothing"
 msgstr ""
 
-msgid "the keyring (%d items) and %d files of your keys"
+msgid "Nothing to back up in the parts chosen"
+msgstr ""
+
+msgid "%d passwords"
+msgstr ""
+
+msgid "%d items of accounts and agents"
+msgstr ""
+
+msgid "%d secrets of projects"
+msgstr ""
+
+msgid "%d files of your keys (SSH, GnuPG, wmkeys)"
 msgstr ""
 
 msgid "A backup's files are each a path under your home and its bytes"
@@ -2308,7 +2377,10 @@ msgstr ""
 msgid "Restore a Backup?"
 msgstr ""
 
-msgid "%s asks to restore a backup of wmkeys in this keyring: what it holds replaces what has the same name.\n\nThe command:\n%s\n\nin %s\n\nType the backup's passphrase."
+msgid "%s asks to restore a backup of wmkeys in this keyring: what it holds replaces what has the same name.\n\nThe command: %s%s%s\n\nType the backup's passphrase."
+msgstr ""
+
+msgid "\nin "
 msgstr ""
 
 msgid "Make a Backup"
@@ -2317,5 +2389,5 @@ msgstr ""
 msgid "Make a Backup?"
 msgstr ""
 
-msgid "%s asks for a backup of %s.\n\nThe command:\n%s\n\nin %s\n\nChoose a passphrase: it alone opens the backup, from any computer. Keep it apart from the backup; without it nothing can be restored."
+msgid "The backup will hold:\n%s\nAsked by: %s\nThe command: %s%s%s\n\nChoose a passphrase: it alone opens the backup, from any computer. Keep it apart from the backup; without it nothing can be restored."
 msgstr ""

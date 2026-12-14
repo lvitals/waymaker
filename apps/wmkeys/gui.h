@@ -147,7 +147,9 @@ void gui_error(const char *title, const char *why);
 
 /* the files of the person's keys for a backup (SSH, GnuPG, wmkeys' own): {Path from the home, Mode, Data} each
  * (new); those not taken counted */
-WMPropList *keys_files(int *skipped);
+/* the files of a backup's parts */
+enum { KEYS_SSH = 1, KEYS_GNUPG = 2, KEYS_WMKEYS = 4, KEYS_ALL = 7 };
+WMPropList *keys_files(unsigned parts, int *skipped);
 /* a file of a backup written back under the home, never over one there unless replace (kept said) */
 Bool keys_write_back(const char *home, WMPropList *f, Bool replace, Bool *kept);
 /* the keyring and the keys sealed in a file by a passphrase typed on the screen; and opened back */

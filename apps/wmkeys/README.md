@@ -169,6 +169,8 @@ itself untouched).
 ## Backups
 
     wmkeys backup [--keyring-only] [FILE]      # no FILE: wmkeys-backup-HOST-DATE_TIME.wmkb
+    wmkeys backup --parts projects --project api      # one project's secrets alone
+    wmkeys backup --parts passwords,accounts,ssh,gnupg # the parts listed
     wmkeys restore [--replace] FILE
     wmkeys receive [--port N]            # on the new computer
     wmkeys send [--keyring-only] HOST:PORT

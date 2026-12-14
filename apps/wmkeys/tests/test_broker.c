@@ -749,6 +749,20 @@ static void testBackup(void)
 	wfree(text);
 	/* not written over one there */
 	CHECK(system(cmd) != 0);
+	/* by parts: the SSH files alone; a part that is none, and a project with nothing, refused */
+	{
+		char parts[340];
+
+		snprintf(parts, sizeof(parts), "%s/ssh-only.wmkb", work);
+		snprintf(cmd, sizeof(cmd), "%s backup --parts ssh %s >/dev/null", wm, parts);
+		CHECK(system(cmd) == 0);
+		snprintf(cmd, sizeof(cmd), "%s backup --parts nope %s/x.wmkb >/dev/null 2>&1", wm, work);
+		CHECK(system(cmd) != 0);
+		snprintf(cmd, sizeof(cmd), "%s backup --parts projects --project no-such %s/y.wmkb >/dev/null 2>&1", wm, work);
+		CHECK(system(cmd) != 0);
+		snprintf(cmd, sizeof(cmd), "%s backup --parts projects --project demo %s/demo.wmkb >/dev/null", wm, work);
+		CHECK(system(cmd) == 0);
+	}
 
 	/* lost: a secret changed, the key gone; restored */
 	a = keepSecrets("demo", "API_KEY", "changed", NULL, NULL);

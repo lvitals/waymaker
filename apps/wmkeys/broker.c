@@ -46,9 +46,13 @@
  *                                           secret put in Header's {}: allowed
  *                                           on the screen, never given; it lasts
  *                                           as long as the connection
- *   Backup        Files                     every item of the keyring and the
- *                                           files, sealed by a passphrase
- *                                           typed on the screen (Backup)
+ *   Backup        Files, Parts, Projects    the items of the keyring of the
+ *                                           parts asked for (passwords,
+ *                                           accounts, projects; all when not
+ *                                           said; of the projects, those named)
+ *                                           and the files, sealed by a
+ *                                           passphrase typed on the screen
+ *                                           (Backup)
  *   Restore       Backup                    opened by the passphrase typed on
  *                                           the screen: its items kept, its
  *                                           files given (Files, Made,
@@ -412,14 +416,39 @@ static char *procLink(pid_t pid, const char *what)
 }
 
 /* the program at the other end of the connection: its path, or its number (new) */
+/* the name a process gives itself (/proc/PID/comm): readable even when its executable is not (a process that
+ * keeps its memory from others, as wmkeys' window does); NULL when none */
+static char *commOf(pid_t pid)
+{
+	char path[64], name[64] = "";
+	FILE *f;
+
+	snprintf(path, sizeof(path), "/proc/%ld/comm", (long)pid);
+	if ((f = fopen(path, "r")) == NULL)
+		return NULL;
+	if (fgets(name, sizeof(name), f) == NULL)
+		name[0] = 0;
+	fclose(f);
+	name[strcspn(name, "\n")] = 0;
+	return *name ? wstrdup(name) : NULL;
+}
+
 static char *requesterOf(pid_t pid)
 {
 	char *exe = procLink(pid, "exe"), *out;
 
 	if (pid <= 0)
 		return wstrdup(_("an unknown program"));
-	if (exe == NULL)
-		return wstrprintf(_("the program %ld"), (long)pid);
+	if (exe == NULL) {
+		/* its own name only: a program may give itself any, so said as such */
+		char *name = commOf(pid);
+
+		out = name ? wstrprintf(_("A program named \"%s\" (process %ld; the system does not show its executable)"), name,
+					(long)pid)
+			   : wstrprintf(_("The program %ld"), (long)pid);
+		wfree(name);
+		return out;
+	}
 	out = wstrprintf("%s (%ld)", exe, (long)pid);
 	wfree(exe);
 	return out;
@@ -1201,6 +1230,7 @@ typedef struct {
 	WMPropList *files;	/* Backup: those given; Restore: those it holds */
 	WMPropList *items;	/* the keyring's (Backup), the backup's (Restore) */
 	WMPropList *all;	/* Restore: what the backup holds */
+	WMPropList *parts, *projects;	/* Backup: the parts and the projects asked for (NULL: all) */
 	unsigned char *sealed;	/* Restore: the backup */
 	size_t sealedLen;
 	BackupAsked asked;
@@ -1222,6 +1252,10 @@ static void wipeAll(WMPropList *list, const char *key)
 
 static void freeBacking(Backing *b)
 {
+	if (b->parts)
+		WMReleasePropList(b->parts);
+	if (b->projects)
+		WMReleasePropList(b->projects);
 	if (b->items) {
 		wipeAll(b->items, "Secret");
 		WMReleasePropList(b->items);
@@ -1251,8 +1285,6 @@ static Backing *backingOf(Conn *c)
 	b->asked.program = requesterOf(c->pid);
 	b->asked.command = commandOf(c->pid);
 	b->asked.folder = procLink(c->pid, "cwd");
-	if (b->asked.folder == NULL)
-		b->asked.folder = wstrdup(_("a folder not known"));
 	return b;
 }
 
@@ -1312,34 +1344,121 @@ static Bool backupPassed(const char *passphrase, void *data)
 	return True;
 }
 
+/* the part of the keyring an item is in: "passwords" (not sealed), "projects" (a project's secret) or
+ * "accounts" (the sealed ones of accounts and agents) */
+static const char *partOf(WMPropList *item)
+{
+	WMPropList *attrs = pl_get(item, "Attributes");
+	const char *kind = pl_get_str(attrs, KIND_ATTRIBUTE);
+
+	if (pl_get_str(attrs, WMSecretSealedAttribute) == NULL)
+		return "passwords";
+	return kind && strcmp(kind, KIND_SECRET) == 0 ? "projects" : "accounts";
+}
+
+/* a string is one of an array's (an array not given: any is) */
+static Bool listed(WMPropList *list, const char *s)
+{
+	int i;
+
+	if (list == NULL || !WMIsPLArray(list))
+		return True;
+	for (i = 0; i < WMGetPropListItemCount(list); i++) {
+		WMPropList *e = WMGetFromPLArray(list, i);
+
+		if (WMIsPLString(e) && strcmp(WMGetFromPLString(e), s) == 0)
+			return True;
+	}
+	return False;
+}
+
+/* the keyring's why, said for the person: a keyring older than the broker, which knows no Export nor Import,
+ * is one started before wmkeys was installed again */
+static const char *keyringWhy(const char *why)
+{
+	if (why && strcmp(why, "Unknown operation") == 0)
+		return _("The keyring running (wmsecrets) started before this version was installed: sign out and in again, "
+			 "or start it again (pkill -x wmsecrets; setsid -f wmsecrets; its password is then asked once)");
+	return why;
+}
+
 static void exported(WMPropList *answer, const char *why, void *data)
 {
 	Backing *b = data;
 	WMPropList *items = answer ? pl_get(answer, "Items") : NULL;
+	int i, passwords = 0, accounts = 0, projects = 0, files = b->files ? WMGetPropListItemCount(b->files) : 0;
 
 	if (why || items == NULL || !WMIsPLArray(items)) {
-		replyTaken(b->conn, answer_error(why ? why : _("The keyring gave nothing")));
+		replyTaken(b->conn, answer_error(why ? keyringWhy(why) : _("The keyring gave nothing")));
 		freeBacking(b);
 		return;
 	}
-	b->items = WMRetainPropList(items);
-	b->asked.what = wstrprintf(_("the keyring (%d items) and %d files of your keys"), WMGetPropListItemCount(items),
-				   b->files ? WMGetPropListItemCount(b->files) : 0);
+	/* the parts asked for only; of the projects, those named (all when none is) */
+	b->items = WMCreatePLArray(NULL);
+	for (i = 0; i < WMGetPropListItemCount(items); i++) {
+		WMPropList *item = WMGetFromPLArray(items, i);
+		const char *part = partOf(item);
+
+		if (!listed(b->parts, part))
+			continue;
+		if (strcmp(part, "projects") == 0) {
+			const char *project = pl_get_str(pl_get(item, "Attributes"), PROJECT_ATTRIBUTE);
+			char *base = project ? wstrndup(project, strcspn(project, "/")) : wstrdup("");
+			Bool wanted = listed(b->projects, base) || (project && listed(b->projects, project));
+
+			wfree(base);
+			if (!wanted)
+				continue;
+			projects++;
+		} else if (strcmp(part, "passwords") == 0) {
+			passwords++;
+		} else {
+			accounts++;
+		}
+		WMAddToPLArray(b->items, item);
+	}
+	if (WMGetPropListItemCount(b->items) == 0 && files == 0) {
+		replyTaken(b->conn, answer_error(_("Nothing to back up in the parts chosen")));
+		freeBacking(b);
+		return;
+	}
+	{
+		char *lines = wstrdup(""), *t;
+		const int counts[4] = { passwords, accounts, projects, files };
+		const char *said[4] = { N_("%d passwords"), N_("%d items of accounts and agents"), N_("%d secrets of projects"),
+					N_("%d files of your keys (SSH, GnuPG, wmkeys)") };
+
+		for (i = 0; i < 4; i++) {
+			char *one;
+
+			if (counts[i] == 0)
+				continue;
+			one = wstrprintf(_(said[i]), counts[i]);
+			t = wstrprintf("%s\xe2\x80\xa2 %s\n", lines, one);
+			wfree(one);
+			wfree(lines);
+			lines = t;
+		}
+		b->asked.what = lines;
+	}
 	confirm_passphrase(&b->asked, backupPassed, b);
 }
 
-/* Backup: Files; the keyring's items and the files, sealed by a passphrase typed on the screen */
+/* Backup: Files; Parts (passwords, accounts, projects; all when not given), Projects (their names; all when
+ * not given): those of the keyring and the files, sealed by a passphrase typed on the screen */
 static void makeBackup(Conn *c, WMPropList *request)
 {
-	WMPropList *files = pl_get(request, "Files");
+	WMPropList *files = pl_get(request, "Files"), *parts = pl_get(request, "Parts"), *projects = pl_get(request, "Projects");
 	Backing *b;
 
-	if (!filesValid(files)) {
+	if (!filesValid(files) || (parts && !WMIsPLArray(parts)) || (projects && !WMIsPLArray(projects))) {
 		replyTaken(c, answer_error(_("A backup's files are each a path under your home and its bytes")));
 		return;
 	}
 	b = backingOf(c);
 	b->files = files ? WMDeepCopyPropList(files) : NULL;
+	b->parts = parts ? WMRetainPropList(parts) : NULL;
+	b->projects = projects ? WMRetainPropList(projects) : NULL;
 	wipeAll(files, "Data");
 	keyring_send(pl_dict("Op", "Export", NULL), exported, b);
 }
@@ -1350,7 +1469,7 @@ static void imported(WMPropList *answer, const char *why, void *data)
 	WMPropList *out;
 
 	if (why) {
-		replyTaken(b->conn, answer_error(why));
+		replyTaken(b->conn, answer_error(keyringWhy(why)));
 	} else {
 		out = pl_dict("Made", pl_get_str(answer, "Made"), "Replaced", pl_get_str(answer, "Replaced"), NULL);
 		pl_put(out, "Files", b->files ? WMRetainPropList(b->files) : WMCreatePLArray(NULL));

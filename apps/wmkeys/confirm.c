@@ -85,6 +85,7 @@ static char *keepText(RunAsked *r)
 
 static void showFirst(void);
 static void showPassphrase(Question *q);
+static void passSay(const char *text, Bool error);
 
 static Question *shown(void)
 {
@@ -331,7 +332,7 @@ static void passAnswered(const char *passphrase)
 		return;
 	if (passphrase && !q->passDone(passphrase, q->data)) {
 		/* not the one: asked again */
-		WMSetLabelText(c.pwError, _("The passphrase is not right."));
+		passSay(_("The passphrase is not right."), True);
 		wipeField(c.pass);
 		WMSetFocusToWidget(c.pass);
 		return;
@@ -346,6 +347,17 @@ static void passAnswered(const char *passphrase)
 	showFirst();
 }
 
+/* under the fields: the hint in gray, an error in red; two lines kept for it, the window never cut */
+static void passSay(const char *text, Bool error)
+{
+	WMColor *color = error ? WMCreateRGBColor(WMWidgetScreen(c.pw), 0xc000, 0x1c00, 0x2800, True)
+			       : WMSecondaryTextColor(WMWidgetScreen(c.pw));
+
+	WMSetLabelTextColor(c.pwError, color);
+	WMReleaseColor(color);
+	WMSetLabelText(c.pwError, text);
+}
+
 static void passAllowed(WMWidget *w, void *data)
 {
 	Question *q = shown();
@@ -356,10 +368,10 @@ static void passAllowed(WMWidget *w, void *data)
 	if (q && !q->backup->restore && strlen(pass) < BACKUP_MIN_PASSPHRASE) {
 		char *t = wstrprintf(_("At least %d letters: a few words you remember."), BACKUP_MIN_PASSPHRASE);
 
-		WMSetLabelText(c.pwError, t);
+		passSay(t, True);
 		wfree(t);
 	} else if (q && !q->backup->restore && strcmp(pass, again) != 0) {
-		WMSetLabelText(c.pwError, _("The two are not the same."));
+		passSay(_("The two are not the same."), True);
 	} else if (q) {
 		passAnswered(pass);
 	}
@@ -390,7 +402,7 @@ static void makePassphrase(WMScreen *scr)
 	WMBox *row, *text;
 	WMLabel *icon, *l;
 	WMPixmap *pix;
-	WMColor *red;
+	int labelWidth;
 
 	c.pw = WMCreateWindowWithStyle(scr, "wmkeys-broker-passphrase", WMTitledWindowMask | WMClosableWindowMask);
 	WMSetWindowLevel(c.pw, WMModalPanelWindowLevel);
@@ -418,9 +430,14 @@ static void makePassphrase(WMScreen *scr)
 	WMMapSubwidgets(row);
 	WMAddBoxWidget(c.pwBox, row, False, True);
 
+	labelWidth = WMWidthOfString(font, _("Passphrase:"), (int)strlen(_("Passphrase:")));
+	if (WMWidthOfString(font, _("The same again:"), (int)strlen(_("The same again:"))) > labelWidth)
+		labelWidth = WMWidthOfString(font, _("The same again:"), (int)strlen(_("The same again:")));
+	labelWidth += WMDefaultSpacing;
 	row = WMCreateRowBox(c.pwBox);
 	l = WMCreateLabel(row);
 	WMSetLabelText(l, _("Passphrase:"));
+	WMSetWidgetPreferredSize(l, (unsigned)labelWidth, 0);
 	WMAddBoxWidget(row, l, False, False);
 	c.pass = WMCreateTextField(row);
 	WMSetTextFieldSecure(c.pass, True);
@@ -430,6 +447,7 @@ static void makePassphrase(WMScreen *scr)
 	c.againRow = WMCreateRowBox(c.pwBox);
 	l = WMCreateLabel(c.againRow);
 	WMSetLabelText(l, _("The same again:"));
+	WMSetWidgetPreferredSize(l, (unsigned)labelWidth, 0);
 	WMAddBoxWidget(c.againRow, l, False, False);
 	c.again = WMCreateTextField(c.againRow);
 	WMSetTextFieldSecure(c.again, True);
@@ -438,9 +456,7 @@ static void makePassphrase(WMScreen *scr)
 	WMAddBoxWidget(c.pwBox, c.againRow, False, True);
 	c.pwError = WMCreateLabel(c.pwBox);
 	WMSetLabelWraps(c.pwError, True);
-	red = WMCreateRGBColor(scr, 0xc000, 0x1c00, 0x2800, True);
-	WMSetLabelTextColor(c.pwError, red);
-	WMReleaseColor(red);
+	WMSetWidgetPreferredSize(c.pwError, (unsigned)WMLettersWidth(font, PANEL_LETTERS), WMFontHeight(font) * 2 + 4);
 	WMAddBoxWidget(c.pwBox, c.pwError, False, True);
 
 	row = WMCreateRowBox(c.pwBox);
@@ -475,22 +491,28 @@ static void showPassphrase(Question *q)
 		WMSetWindowTitle(c.pw, _("Restore a Backup"));
 		WMSetLabelText(c.pwTitle, _("Restore a Backup?"));
 		text = wstrprintf(_("%s asks to restore a backup of wmkeys in this keyring: what it holds replaces what "
-				    "has the same name.\n\nThe command:\n%s\n\nin %s\n\nType the backup's passphrase."),
-				  b->program, b->command, b->folder);
+				    "has the same name.\n\nThe command: %s%s%s\n\nType the backup's passphrase."),
+				  b->program, b->command, b->folder ? _("\nin ") : "", b->folder ? b->folder : "");
 		WMUnmapWidget(c.againRow);
 	} else {
 		WMSetWindowTitle(c.pw, _("Make a Backup"));
 		WMSetLabelText(c.pwTitle, _("Make a Backup?"));
-		text = wstrprintf(_("%s asks for a backup of %s.\n\nThe command:\n%s\n\nin %s\n\nChoose a passphrase: it "
-				    "alone opens the backup, from any computer. Keep it apart from the backup; without it "
-				    "nothing can be restored."),
-				  b->program, b->what, b->command, b->folder);
+		text = wstrprintf(_("The backup will hold:\n%s\nAsked by: %s\nThe command: %s%s%s\n\nChoose a passphrase: it alone opens "
+				    "the backup, from any computer. Keep it apart from the backup; without it nothing can be "
+				    "restored."),
+				  b->what, b->program, b->command, b->folder ? _("\nin ") : "", b->folder ? b->folder : "");
 		WMMapWidget(c.againRow);
 	}
 	WMSetBoxSubviewSize(c.pwBox, WMWidgetView(c.againRow), False, b->restore ? 0 : WMBoxNaturalSize);
 	WMSetLabelText(c.pwMessage, text);
 	wfree(text);
-	WMSetLabelText(c.pwError, "");
+	if (b->restore) {
+		passSay("", False);
+	} else {
+		text = wstrprintf(_("At least %d letters: a few words you remember."), BACKUP_MIN_PASSPHRASE);
+		passSay(text, False);
+		wfree(text);
+	}
 	WMSetWindowLayout(c.pw, c.pwBox);
 	WMMapWidget(c.pw);
 	WMSetFocusToWidget(c.pass);

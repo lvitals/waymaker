@@ -36,9 +36,11 @@
  *        place of {} for each (names only)
  *   wmkeys vars [--folder DIR] [--env NAME] [--names]
  *        the names of the variables the project gives, no value
- *   wmkeys backup [--keyring-only] [FILE]
+ *   wmkeys backup [--keyring-only] [--parts LIST] [--project NAME]... [FILE]
  *        the keyring and the files of the keys (SSH, GnuPG, wmkeys), sealed
  *        by a passphrase the person types on the broker's window
+ *        (--parts passwords,accounts,projects,ssh,gnupg,wmkeys: those
+ *        alone; --project NAME: of the projects, those named)
  *   wmkeys restore [--replace] FILE
  *        a backup opened by its passphrase, typed there: the items to the
  *        keyring, the files back (those there kept, unless --replace)
@@ -1298,7 +1300,7 @@ static void addFiles(WMPropList *files, const char *home, const char *dir, int *
 }
 
 /* the folders of the person's keys, as their programs name them */
-WMPropList *keys_files(int *skipped)
+WMPropList *keys_files(unsigned parts, int *skipped)
 {
 	const char *home = getenv("HOME"), *gnupg = getenv("GNUPGHOME");
 	WMPropList *files = WMCreatePLArray(NULL);
@@ -1306,12 +1308,19 @@ WMPropList *keys_files(int *skipped)
 
 	if (home == NULL || *home != '/')
 		return files;
-	dir = wstrprintf("%s/.ssh", home);
-	addFiles(files, home, dir, skipped);
-	wfree(dir);
-	dir = gnupg && *gnupg ? wstrdup(gnupg) : wstrprintf("%s/.gnupg", home);
-	addFiles(files, home, dir, skipped);
-	wfree(dir);
+	if (parts & KEYS_SSH) {
+		dir = wstrprintf("%s/.ssh", home);
+		addFiles(files, home, dir, skipped);
+		wfree(dir);
+	}
+	/* the OpenPGP keys and the certificates (gpgsm) both */
+	if (parts & KEYS_GNUPG) {
+		dir = gnupg && *gnupg ? wstrdup(gnupg) : wstrprintf("%s/.gnupg", home);
+		addFiles(files, home, dir, skipped);
+		wfree(dir);
+	}
+	if (!(parts & KEYS_WMKEYS))
+		return files;
 	if ((dir = wxdguserdir(WXDGConfig, "wmkeys")) != NULL) {
 		addFiles(files, home, dir, skipped);
 		wfree(dir);
@@ -1323,14 +1332,87 @@ WMPropList *keys_files(int *skipped)
 	return files;
 }
 
+/* the parts of a backup: those of the keyring (passwords, accounts, projects), the files' (ssh, gnupg,
+ * wmkeys) */
+static const struct {
+	const char *name;
+	unsigned files;	/* KEYS_*, 0: a part of the keyring */
+} backupParts[] = {
+	{ "passwords", 0 }, { "accounts", 0 }, { "projects", 0 },
+	{ "ssh", KEYS_SSH }, { "gnupg", KEYS_GNUPG }, { "wmkeys", KEYS_WMKEYS },
+};
+
+/* --parts LIST (comma apart; all when not given) and --project NAME, each: the request's Parts and
+ * Projects, the files' parts; False when a part is no part (said) */
+static Bool backupAsked(int argc, char **argv, WMPropList *request, unsigned *files)
+{
+	const char *list = option(argc, argv, "--parts");
+	WMPropList *parts, *projects = WMCreatePLArray(NULL);
+	char *copy, *at, *next;
+	int i;
+
+	*files = flag(argc, argv, "--keyring-only") ? 0 : KEYS_ALL;
+	for (i = 2; i < argc - 1; i++) {
+		if (strcmp(argv[i], "--project") == 0) {
+			WMPropList *n = pl_str(argv[++i]);
+
+			WMAddToPLArray(projects, n);
+			WMReleasePropList(n);
+		}
+	}
+	if (WMGetPropListItemCount(projects))
+		pl_put(request, "Projects", projects);
+	else
+		WMReleasePropList(projects);
+	if (list == NULL)
+		return True;
+	parts = WMCreatePLArray(NULL);
+	*files = 0;
+	copy = wstrdup(list);
+	for (at = copy; at && *at; at = next) {
+		Bool known = False;
+
+		next = strchr(at, ',');
+		if (next)
+			*next++ = 0;
+		for (i = 0; i < (int)(sizeof(backupParts) / sizeof(backupParts[0])); i++) {
+			if (strcmp(at, backupParts[i].name) != 0)
+				continue;
+			known = True;
+			if (backupParts[i].files) {
+				*files |= backupParts[i].files;
+			} else {
+				WMPropList *n = pl_str(at);
+
+				WMAddToPLArray(parts, n);
+				WMReleasePropList(n);
+			}
+		}
+		if (!known && *at) {
+			fprintf(stderr, _("wmkeys: %s is no part of a backup (passwords, accounts, projects, ssh, gnupg, wmkeys)\n"), at);
+			wfree(copy);
+			WMReleasePropList(parts);
+			return False;
+		}
+	}
+	wfree(copy);
+	pl_put(request, "Parts", parts);
+	return True;
+}
+
 /* the keyring and the files of the keys sealed by the broker (the passphrase typed on its window):
  * its answer (new; Backup), NULL when it failed (said) */
 static WMPropList *sealedBackup(int argc, char **argv, int *skipped)
 {
 	WMPropList *request = pl_dict("Op", "Backup", NULL), *answer, *sealed;
+	unsigned files;
 
 	*skipped = 0;
-	pl_put(request, "Files", flag(argc, argv, "--keyring-only") ? WMCreatePLArray(NULL) : keys_files(skipped));
+	if (!backupAsked(argc, argv, request, &files)) {
+		WMReleasePropList(request);
+		return NULL;
+	}
+	pl_put(request, "Files", files ? keys_files(files, skipped) : WMCreatePLArray(NULL));
 	printf("%s", _("Type the backup's passphrase in the window that opens.\n"));
 	fflush(stdout);
 	answer = ask(request);
@@ -1680,8 +1762,10 @@ static void usage(FILE *to)
 		  "                                       (podman run: --pass -e -- podman run {} IMAGE)\n"
 		  "  vars [--folder DIR] [--env NAME] [--names]\n"
 		  "                                       the names of the project's variables, no value (--names: one a line)\n\n"
-		  "  backup [--keyring-only] [FILE]      the keyring and the files of your keys (SSH, GnuPG, wmkeys),\n"
-		  "                                       sealed by a passphrase you type in the window that opens\n"
+		  "  backup [--keyring-only] [--parts LIST] [--project NAME]... [FILE]\n"
+		  "                                       the keyring and the files of your keys, sealed by a passphrase you\n"
+		  "                                       type in the window that opens; all, or the parts listed: passwords,\n"
+		  "                                       accounts, projects, ssh, gnupg, wmkeys (--project: those alone)\n"
 		  "  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n"
 		  "                                       the files written back (those there kept, unless --replace)\n"
 		  "  send [--keyring-only] HOST:PORT     a backup sent to a computer where wmkeys receive waits\n"
