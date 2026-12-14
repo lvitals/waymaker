@@ -232,7 +232,7 @@ static int connectBroker(void)
 
 /* --- why the keyring's helper is not there ---------------------------------------------------------- */
 
-/* the program that serves the session's Secret Service, by its process (new; NULL: none) */
+/* the program that serves the session's Secret Service, by its process (new; NULL: none): wmsecrets or another */
 static char *keyringServer(void)
 {
 	WMDBus *bus = WMDBusOpenSession();
@@ -295,9 +295,9 @@ const char *helper_why(void)
 		why = wstrdup(_("No keyring serves the session: start wmsecrets. The accounts and the agents' access are "
 				"kept sealed by it alone."));
 	else if (strncmp(server, "wmsecrets", 9) != 0)
-		why = wstrprintf(_("The session's keyring is %s, not wmsecrets: the accounts and the agents' access are "
-				   "kept sealed by wmsecrets alone. Turn %s off for the session (its autostart, its "
-				   "socket) and start wmsecrets; then move its passwords over."), server, server);
+		why = wstrdup(_("Another keyring serves the session, not wmsecrets: the accounts and the agents' access "
+				"are kept sealed by wmsecrets alone. Install wmsecrets and end the other keyring: the bus "
+				"then starts wmsecrets when a program asks for a keyring. Move its passwords over first."));
 	else
 		why = wstrdup(_("wmsecrets serves the session, but its helper does not answer: is wmkeys installed "
 				"(sudo make install, which puts wmkeys-broker where wmsecrets starts it)?"));

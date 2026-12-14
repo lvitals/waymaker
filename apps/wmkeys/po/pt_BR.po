@@ -137,8 +137,8 @@ msgstr "Cancelar"
 msgid "The keyring's helper did not answer"
 msgstr "O auxiliar do chaveiro não respondeu"
 
-msgid "The session's keyring is %s, not wmsecrets: the accounts and the agents' access are kept sealed by wmsecrets alone. Turn %s off for the session (its autostart, its socket) and start wmsecrets; then move its passwords over."
-msgstr "O chaveiro da sessão é o %s, não o wmsecrets: as contas e o acesso dos agentes são guardados selados só pelo wmsecrets. Desative o %s na sessão (sua inicialização automática, seu socket) e inicie o wmsecrets; depois passe as senhas dele para o wmsecrets."
+msgid "Another keyring serves the session, not wmsecrets: the accounts and the agents' access are kept sealed by wmsecrets alone. Install wmsecrets and end the other keyring: the bus then starts wmsecrets when a program asks for a keyring. Move its passwords over first."
+msgstr "Outro chaveiro atende a sessão, não o wmsecrets: as contas e o acesso dos agentes são guardados selados só pelo wmsecrets. Instale o wmsecrets e encerre o outro chaveiro: o barramento passa a iniciar o wmsecrets quando um programa pedir um chaveiro. Antes, passe as senhas dele para o wmsecrets."
 
 msgid "wmsecrets serves the session, but its helper does not answer: is wmkeys installed (sudo make install, which puts wmkeys-broker where wmsecrets starts it)?"
 msgstr "O wmsecrets atende a sessão, mas seu auxiliar não responde: o wmkeys está instalado (sudo make install, que põe o wmkeys-broker onde o wmsecrets o inicia)?"

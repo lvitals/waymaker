@@ -96,7 +96,7 @@ install: FORCE wmsecrets
 	# first the library it loads
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(SYSCONFDIR)/xdg/autostart $(DESTDIR)$(PREFIX)/lib/systemd/user \
-		$(DESTDIR)$(PREFIX)/share/man/man1
+		$(DESTDIR)$(PREFIX)/share/man/man1 $(DESTDIR)$(PREFIX)/share/dbus-1/services
 	# the helper where this PREFIX puts it
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) $(HELPER_FLAGS) -I. -c -o helper.installed.o helper.c
 	# put beside it, then renamed over it: one being run is replaced too, and goes on as it was
@@ -105,11 +105,15 @@ install: FORCE wmsecrets
 	mv -f $(DESTDIR)$(PREFIX)/bin/wmsecrets.new $(DESTDIR)$(PREFIX)/bin/wmsecrets
 	cp data/wmsecrets.desktop $(DESTDIR)$(SYSCONFDIR)/xdg/autostart/wmsecrets.desktop
 	sed -e 's|@BINDIR@|$(PREFIX)/bin|g' data/wmsecrets.service > $(DESTDIR)$(PREFIX)/lib/systemd/user/wmsecrets.service
+	# asked for before it runs (or after it ended): the bus starts it, not another keyring
+	sed -e 's|@BINDIR@|$(PREFIX)/bin|g' data/org.freedesktop.secrets.service > \
+		$(DESTDIR)$(PREFIX)/share/dbus-1/services/org.freedesktop.secrets.service
 	cp data/wmsecrets.1 $(DESTDIR)$(PREFIX)/share/man/man1/wmsecrets.1
 
 uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/wmsecrets \
-		$(DESTDIR)$(PREFIX)/lib/systemd/user/wmsecrets.service $(DESTDIR)$(PREFIX)/share/man/man1/wmsecrets.1
+		$(DESTDIR)$(PREFIX)/lib/systemd/user/wmsecrets.service $(DESTDIR)$(PREFIX)/share/man/man1/wmsecrets.1 \
+		$(DESTDIR)$(PREFIX)/share/dbus-1/services/org.freedesktop.secrets.service
 	# SYSCONFDIR's file is shared with an installation in another PREFIX: kept while it is there
 	@other=; [ -n "$(DESTDIR)" ] || for p in $(OTHER_PREFIXES); do \
 		[ "$$p" = "$(PREFIX)" ] || [ ! -e "$$p/bin/wmsecrets" ] || other=$$p; done; \
