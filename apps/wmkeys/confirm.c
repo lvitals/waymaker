@@ -18,6 +18,8 @@
 #define _XOPEN_SOURCE 700
 #include "broker.h"
 
+#include <sodium.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,8 +29,10 @@
 
 typedef struct {
 	GrantAsked *asked;	/* a grant, or: */
-	RunAsked *run;	/* secrets for a command */
+	RunAsked *run;	/* secrets for a command, or: */
+	BackupAsked *backup;	/* a passphrase for a backup */
 	ConfirmDone *done;
+	PassphraseDone *passDone;
 	void *data;
 } Question;
 
@@ -44,9 +48,16 @@ static struct {
 	WMPopUpButton *days;
 	WMButton *allow, *deny;
 	WMArray *queue;	/* Question*: the first one shown */
+	/* the window of a passphrase */
+	WMWindow *pw;
+	WMBox *pwBox, *againRow;
+	WMLabel *pwTitle, *pwMessage, *pwError;
+	WMTextField *pass, *again;
+	WMButton *pwAllow, *pwDeny;
 } c;
 
 static void showFirst(void);
+static void showPassphrase(Question *q);
 
 static Question *shown(void)
 {
@@ -182,6 +193,10 @@ static void showFirst(void)
 
 	if (q == NULL)
 		return;
+	if (q->backup) {
+		showPassphrase(q);
+		return;
+	}
 	fillChoices(q->run != NULL, q->run && q->run->keep);
 	if (q->run && q->run->keep) {
 		WMSetWindowTitle(c.win, _("Project Secrets"));
@@ -190,6 +205,15 @@ static void showFirst(void)
 				    "are replaced: a value changed (an address) could send the others elsewhere.\n\nThe command:\n%s\n\n"
 				    "in %s"),
 				  q->run->program, q->run->project, q->run->names, q->run->command, q->run->folder);
+		at = 0;
+	} else if (q->run && q->run->proxyTo) {
+		WMSetWindowTitle(c.win, _("Project Secrets"));
+		WMSetLabelText(c.title, _("Use a Secret for a Command?"));
+		text = wstrprintf(_("%s asks to use the secret of the project \"%s\":\n%s\n\nfor the command:\n%s\n\nin %s\n\n"
+				    "The command does not get it: its requests go through wmkeys, which adds it and sends them "
+				    "to %s only."),
+				  q->run->program, q->run->project, q->run->names, q->run->command, q->run->folder,
+				  q->run->proxyTo);
 		at = 0;
 	} else if (q->run) {
 		WMSetWindowTitle(c.win, _("Project Secrets"));
@@ -250,4 +274,221 @@ void confirm_grant(GrantAsked *asked, ConfirmDone *done, void *data)
 void confirm_run(RunAsked *asked, ConfirmDone *done, void *data)
 {
 	ask(NULL, asked, done, data);
+}
+
+/* --- a passphrase: typed here, on the broker's own window -------------------------------------- */
+
+static void wipeField(WMTextField *t)
+{
+	char *s = WMGetTextFieldText(t);
+
+	if (s) {
+		volatile char *p = s;
+
+		while (*p)
+			*p++ = 0;
+		wfree(s);
+	}
+	WMSetTextFieldText(t, "");
+}
+
+static void passAnswered(const char *passphrase)
+{
+	Question *q = shown();
+
+	if (q == NULL)
+		return;
+	if (passphrase && !q->passDone(passphrase, q->data)) {
+		/* not the one: asked again */
+		WMSetLabelText(c.pwError, _("The passphrase is not right."));
+		wipeField(c.pass);
+		WMSetFocusToWidget(c.pass);
+		return;
+	}
+	WMDeleteFromArray(c.queue, 0);
+	wipeField(c.pass);
+	wipeField(c.again);
+	WMUnmapWidget(c.pw);
+	if (passphrase == NULL)
+		q->passDone(NULL, q->data);
+	wfree(q);
+	showFirst();
+}
+
+static void passAllowed(WMWidget *w, void *data)
+{
+	Question *q = shown();
+	char *pass = WMGetTextFieldText(c.pass), *again = WMGetTextFieldText(c.again);
+
+	(void)w;
+	(void)data;
+	if (q && !q->backup->restore && strlen(pass) < BACKUP_MIN_PASSPHRASE) {
+		char *t = wstrprintf(_("At least %d letters: a few words you remember."), BACKUP_MIN_PASSPHRASE);
+
+		WMSetLabelText(c.pwError, t);
+		wfree(t);
+	} else if (q && !q->backup->restore && strcmp(pass, again) != 0) {
+		WMSetLabelText(c.pwError, _("The two are not the same."));
+	} else if (q) {
+		passAnswered(pass);
+	}
+	wipeField(c.again);
+	{
+		volatile char *p = pass;
+
+		while (*p)
+			*p++ = 0;
+		p = again;
+		while (*p)
+			*p++ = 0;
+	}
+	wfree(pass);
+	wfree(again);
+}
+
+static void passDenied(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	passAnswered(NULL);
+}
+
+static void makePassphrase(WMScreen *scr)
+{
+	WMFont *font = WMDefaultSystemFont(scr);
+	WMBox *row, *text;
+	WMLabel *icon, *l;
+	WMPixmap *pix;
+	WMColor *red;
+
+	c.pw = WMCreateWindowWithStyle(scr, "wmkeys-broker-passphrase", WMTitledWindowMask | WMClosableWindowMask);
+	WMSetWindowLevel(c.pw, WMModalPanelWindowLevel);
+	WMSetWindowCloseAction(c.pw, passDenied, NULL);
+	c.pwBox = WMCreateWindowBox(c.pw);
+	row = WMCreateRowBox(c.pwBox);
+	icon = WMCreateLabel(row);
+	WMSetLabelImagePosition(icon, WIPImageOnly);
+	WMSetWidgetPreferredSize(icon, ICON_SIZE, ICON_SIZE);
+	if ((pix = WMCreatePixmapFromIconName(scr, "document-save", ICON_SIZE)) != NULL) {
+		WMSetLabelImage(icon, pix);
+		WMReleasePixmap(pix);
+	}
+	WMAddBoxWidget(row, icon, False, False);
+	text = WMCreateColumnBox(row);
+	c.pwTitle = WMCreateLabel(text);
+	WMSetLabelFont(c.pwTitle, WMBoldSystemFontOfSize(scr, WMPanelTitlePixels));
+	WMAddBoxWidget(text, c.pwTitle, False, True);
+	c.pwMessage = WMCreateLabel(text);
+	WMSetLabelWraps(c.pwMessage, True);
+	WMSetWidgetPreferredSize(c.pwMessage, (unsigned)WMLettersWidth(font, PANEL_LETTERS), 0);
+	WMAddBoxWidget(text, c.pwMessage, False, True);
+	WMAddBoxWidget(row, text, True, True);
+	WMMapSubwidgets(text);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(c.pwBox, row, False, True);
+
+	row = WMCreateRowBox(c.pwBox);
+	l = WMCreateLabel(row);
+	WMSetLabelText(l, _("Passphrase:"));
+	WMAddBoxWidget(row, l, False, False);
+	c.pass = WMCreateTextField(row);
+	WMSetTextFieldSecure(c.pass, True);
+	WMAddBoxWidget(row, c.pass, True, True);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(c.pwBox, row, False, True);
+	c.againRow = WMCreateRowBox(c.pwBox);
+	l = WMCreateLabel(c.againRow);
+	WMSetLabelText(l, _("The same again:"));
+	WMAddBoxWidget(c.againRow, l, False, False);
+	c.again = WMCreateTextField(c.againRow);
+	WMSetTextFieldSecure(c.again, True);
+	WMAddBoxWidget(c.againRow, c.again, True, True);
+	WMMapSubwidgets(c.againRow);
+	WMAddBoxWidget(c.pwBox, c.againRow, False, True);
+	c.pwError = WMCreateLabel(c.pwBox);
+	WMSetLabelWraps(c.pwError, True);
+	red = WMCreateRGBColor(scr, 0xc000, 0x1c00, 0x2800, True);
+	WMSetLabelTextColor(c.pwError, red);
+	WMReleaseColor(red);
+	WMAddBoxWidget(c.pwBox, c.pwError, False, True);
+
+	row = WMCreateRowBox(c.pwBox);
+	WMAddBoxSpace(row, 0, True);
+	c.pwDeny = WMCreateButton(row, WBTMomentaryPush);
+	WMSetButtonText(c.pwDeny, _("Refuse"));
+	WMSetButtonAction(c.pwDeny, passDenied, NULL);
+	WMSetButtonKeyEquivalent(c.pwDeny, WK_Escape, 0);
+	WMAddBoxWidget(row, c.pwDeny, False, False);
+	c.pwAllow = WMCreateButton(row, WBTMomentaryPush);
+	WMSetButtonText(c.pwAllow, _("Allow"));
+	WMSetButtonAction(c.pwAllow, passAllowed, NULL);
+	WMAddBoxWidget(row, c.pwAllow, False, False);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(c.pwBox, row, False, True);
+	WMSetWindowFixedSize(c.pw, True);
+	WMSetWindowLayout(c.pw, c.pwBox);
+	WMRealizeWidget(c.pw);
+	WMMapSubwidgets(c.pwBox);
+	WMMapWidget(c.pwBox);
+	WMReleaseFont(font);
+}
+
+static void showPassphrase(Question *q)
+{
+	BackupAsked *b = q->backup;
+	char *text;
+
+	if (c.pw == NULL)
+		makePassphrase(broker_screen());
+	if (b->restore) {
+		WMSetWindowTitle(c.pw, _("Restore a Backup"));
+		WMSetLabelText(c.pwTitle, _("Restore a Backup?"));
+		text = wstrprintf(_("%s asks to restore a backup of wmkeys in this keyring: what it holds replaces what "
+				    "has the same name.\n\nThe command:\n%s\n\nin %s\n\nType the backup's passphrase."),
+				  b->program, b->command, b->folder);
+		WMUnmapWidget(c.againRow);
+	} else {
+		WMSetWindowTitle(c.pw, _("Make a Backup"));
+		WMSetLabelText(c.pwTitle, _("Make a Backup?"));
+		text = wstrprintf(_("%s asks for a backup of %s.\n\nThe command:\n%s\n\nin %s\n\nChoose a passphrase: it "
+				    "alone opens the backup, from any computer. Keep it apart from the backup; without it "
+				    "nothing can be restored."),
+				  b->program, b->what, b->command, b->folder);
+		WMMapWidget(c.againRow);
+	}
+	WMSetBoxSubviewSize(c.pwBox, WMWidgetView(c.againRow), False, b->restore ? 0 : WMBoxNaturalSize);
+	WMSetLabelText(c.pwMessage, text);
+	wfree(text);
+	WMSetLabelText(c.pwError, "");
+	WMSetWindowLayout(c.pw, c.pwBox);
+	WMMapWidget(c.pw);
+	WMSetFocusToWidget(c.pass);
+}
+
+void confirm_passphrase(BackupAsked *asked, PassphraseDone *done, void *data)
+{
+	WMScreen *scr = broker_screen();
+	Question *q;
+
+	if (scr == NULL) {
+		done(NULL, data);
+		return;
+	}
+	if (c.queue == NULL) {
+		make(scr);
+		c.queue = WMCreateArray(4);
+	}
+	q = wmalloc(sizeof(Question));
+	q->backup = asked;
+	q->passDone = done;
+	q->data = data;
+	WMAddToArray(c.queue, q);
+	if (WMGetArrayItemCount(c.queue) == 1)
+		showFirst();
+}
+
+void confirm_backup_cost(unsigned long long *ops, size_t *mem)
+{
+	*ops = crypto_pwhash_OPSLIMIT_SENSITIVE;
+	*mem = crypto_pwhash_MEMLIMIT_SENSITIVE;
 }

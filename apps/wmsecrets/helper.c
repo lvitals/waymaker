@@ -30,9 +30,15 @@
  *   Put     Attributes Label Secret the sealed item of exactly these
  *                                   attributes given them, or made
  *   Delete  Attributes              the sealed items that have them deleted
+ *   Export                          every item, sealed or not, with its
+ *                                   secret: a backup (Items)
+ *   Import  Items                   a backup's items: each replaces the one of
+ *                                   exactly its attributes, or is made
  *
- * The sealed attribute is added to every Attributes asked: the helper
- * reaches no other item. Anything but Unlock fails with Error Locked
+ * The sealed attribute is added to the Attributes of Search, Get, Put and
+ * Delete: those reach no other item. Export and Import reach them all:
+ * the helper asks the person on its own screen first, and seals a backup
+ * by a passphrase typed there. Anything but Unlock fails with Error Locked
  * while the keyring is locked.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -311,6 +317,96 @@ static void deleteItems(WMPropList *request)
 	WMReleasePropList(a);
 }
 
+/* every item, sealed or not, with its secret: what a backup holds (the helper asks the person
+ * first, on its own screen) */
+static void exportItems(WMPropList *request)
+{
+	WMPropList *items = WMCreatePLArray(NULL), *a;
+	int i;
+
+	for (i = 0; i < (int)WMGetArrayItemCount(h.store->items); i++) {
+		Item *it = WMGetFromArray(h.store->items, i);
+		WMPropList *d = WMCreatePLDictionary(NULL, NULL);
+
+		put(d, "Label", str(it->label));
+		put(d, "Attributes", it->attributes ? WMRetainPropList(it->attributes) : WMCreatePLDictionary(NULL, NULL));
+		put(d, "ContentType", str(it->contentType ? it->contentType : "text/plain"));
+		put(d, "Created", number(it->created));
+		put(d, "Modified", number(it->modified));
+		put(d, "Secret", WMCreatePLDataWithBytes(it->secret ? it->secret : (const unsigned char *)"",
+						      (unsigned)it->secretLen));
+		WMAddToPLArray(items, d);
+		WMReleasePropList(d);
+	}
+	a = answerTo(request);
+	put(a, "Items", items);
+	sendMessage(a);
+	for (i = 0; i < WMGetPropListItemCount(items); i++) {
+		WMPropList *s = get(WMGetFromPLArray(items, i), "Secret");
+
+		store_wipe((void *)WMGetPLDataBytes(s), (size_t)WMGetPLDataLength(s));
+	}
+	WMReleasePropList(a);
+}
+
+/* the item of exactly these attributes, sealed or not; NULL when none */
+static Item *exactlyAny(WMPropList *attrs)
+{
+	int i, n = WMGetPropListItemCount(attrs);
+
+	for (i = 0; i < (int)WMGetArrayItemCount(h.store->items); i++) {
+		Item *it = WMGetFromArray(h.store->items, i);
+
+		if ((int)it->nhashes == n && store_matches(h.store, it, attrs))
+			return it;
+	}
+	return NULL;
+}
+
+/* items of a backup: each replaces the one of exactly its attributes, or is made */
+static void importItems(WMPropList *request)
+{
+	WMPropList *items = get(request, "Items"), *a;
+	int i, made = 0, replaced = 0;
+
+	if (items == NULL || !WMIsPLArray(items)) {
+		sendError(request, "No items");
+		return;
+	}
+	for (i = 0; i < WMGetPropListItemCount(items); i++) {
+		WMPropList *d = WMGetFromPLArray(items, i), *attrs = get(d, "Attributes"), *secret = get(d, "Secret");
+		const char *label = getString(d, "Label"), *type = getString(d, "ContentType");
+		Item *it;
+
+		if (attrs == NULL || !WMIsPLDictionary(attrs) || secret == NULL || !WMIsPLData(secret))
+			continue;
+		if ((it = exactlyAny(attrs)) != NULL) {
+			store_set_secret(h.store, it, WMGetPLDataBytes(secret), (size_t)WMGetPLDataLength(secret), type);
+			if (label) {
+				wfree(it->label);
+				it->label = wstrdup(label);
+			}
+			service_item_signal("ItemChanged", it);
+			replaced++;
+		} else {
+			it = store_add(h.store, label ? label : "", attrs, WMGetPLDataBytes(secret),
+				       (size_t)WMGetPLDataLength(secret), type);
+			service_item_signal("ItemCreated", it);
+			made++;
+		}
+		store_wipe((void *)WMGetPLDataBytes(secret), (size_t)WMGetPLDataLength(secret));
+	}
+	if ((made || replaced) && store_save(h.store) != STORE_OK) {
+		sendError(request, "The keyring could not be written");
+		return;
+	}
+	a = answerTo(request);
+	put(a, "Made", number(made));
+	put(a, "Replaced", number(replaced));
+	sendMessage(a);
+	WMReleasePropList(a);
+}
+
 static void handle(WMPropList *request)
 {
 	const char *op = getString(request, "Op");
@@ -329,6 +425,10 @@ static void handle(WMPropList *request)
 		putItem(request);
 	} else if (strcmp(op, "Delete") == 0) {
 		deleteItems(request);
+	} else if (strcmp(op, "Export") == 0) {
+		exportItems(request);
+	} else if (strcmp(op, "Import") == 0) {
+		importItems(request);
 	} else {
 		sendError(request, "Unknown operation");
 	}

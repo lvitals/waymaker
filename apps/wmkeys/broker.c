@@ -38,6 +38,18 @@
  *                                           the person allows it
  *   SecretNames   Project                   the names it has (Names), no
  *                                           value
+ *   Proxy         Project, Name, To,        an address of this computer (URL)
+ *                 Header                    whose requests go to To with the
+ *                                           secret put in Header's {}: allowed
+ *                                           on the screen, never given; it lasts
+ *                                           as long as the connection
+ *   Backup        Files                     every item of the keyring and the
+ *                                           files, sealed by a passphrase
+ *                                           typed on the screen (Backup)
+ *   Restore       Backup                    opened by the passphrase typed on
+ *                                           the screen: its items kept, its
+ *                                           files given (Files, Made,
+ *                                           Replaced)
  *
  * An agent is given a grant, never a refresh token or a client's
  * secret: what it holds is worth an access token at a time (an hour or
@@ -106,6 +118,7 @@ WMScreen *broker_screen(void)
 
 static void freeConn(Conn *c)
 {
+	proxy_close_all(c);
 	WMRemoveFromArray(conns, c);
 	if (c->input)
 		WMDeleteInputHandler(c->input);
@@ -549,6 +562,8 @@ typedef struct {
 	int at;
 	RunAsked asked;
 	char *key;
+	char *header;	/* Proxy: the header line, {} where the secret goes */
+	KeyringDone *found;	/* what is done with the values found (NULL: given) */
 } Secrets;
 
 /* a variable's name: a letter or _, then letters, digits, _ */
@@ -595,6 +610,8 @@ static void freeSecrets(Secrets *s)
 	wfree(s->asked.folder);
 	wfree(s->asked.project);
 	wfree(s->asked.names);
+	wfree(s->asked.proxyTo);
+	wfree(s->header);
 	wfree(s->key);
 	wfree(s);
 }
@@ -780,7 +797,7 @@ static void fetchSecrets(Secrets *s)
 {
 	WMPropList *attrs = pl_dict(KIND_ATTRIBUTE, KIND_SECRET, PROJECT_ATTRIBUTE, s->asked.project, NULL);
 
-	keyring_ask("Get", attrs, NULL, NULL, 0, secretsFound, s);
+	keyring_ask("Get", attrs, NULL, NULL, 0, s->found ? s->found : secretsFound, s);
 	WMReleasePropList(attrs);
 }
 
@@ -847,6 +864,113 @@ static void runSecrets(Conn *c, WMPropList *request)
 		confirm_run(&s->asked, runConfirmed, s);
 }
 
+/* a header line to hold a secret: "Name: ... {} ...", {} once, its name a token (RFC 9110, 5.1) */
+static Bool headerForm(const char *h)
+{
+	const char *colon = h ? strchr(h, ':') : NULL, *s;
+
+	if (colon == NULL || colon == h || strlen(h) > 512 || strpbrk(h, "\r\n") || strstr(h, "{}") == NULL ||
+	    strstr(h, "{}") < colon || strstr(strstr(h, "{}") + 2, "{}"))
+		return False;
+	for (s = h; s < colon; s++)
+		if (!((*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z') || (*s >= '0' && *s <= '9') ||
+		      (*s && strchr("!#$%&'*+-.^_`|~", *s))))
+			return False;
+	return True;
+}
+
+/* an address a proxy may send to: https:, or http: to this computer (RFC 8252's loopback) */
+static Bool proxyTarget(const char *to)
+{
+	return to && strlen(to) <= 1024 && strpbrk(to, " \r\n\"") == NULL &&
+	       (strncmp(to, "https://", 8) == 0 || strncmp(to, "http://127.0.0.1:", 17) == 0 || strncmp(to, "http://[::1]:", 13) == 0);
+}
+
+static void proxySecretFound(WMPropList *answer, const char *why, void *data)
+{
+	Secrets *s = data;
+	WMPropList *items = answer ? pl_get(answer, "Items") : NULL;
+	const char *wanted = WMGetFromPLString(WMGetFromPLArray(s->names, 0));
+	char *value = NULL, *line, *url, *at, *failed = NULL;
+	int j;
+
+	if (why) {
+		replyTaken(s->conn, answer_error(why));
+		freeSecrets(s);
+		return;
+	}
+	for (j = 0; items && WMIsPLArray(items) && j < WMGetPropListItemCount(items) && value == NULL; j++) {
+		WMPropList *item = WMGetFromPLArray(items, j), *secret = pl_get(item, "Secret");
+		const char *has = pl_get_str(pl_get(item, "Attributes"), NAME_ATTRIBUTE);
+
+		if (has && strcmp(has, wanted) == 0 && secret && WMIsPLData(secret))
+			value = wstrndup((const char *)WMGetPLDataBytes(secret), (size_t)WMGetPLDataLength(secret));
+	}
+	if (value == NULL || strpbrk(value, "\r\n") || strlen(value) == 0) {
+		char *text = value ? wstrdup(_("The secret can not be put in a header (it has lines)"))
+				   : wstrprintf(_("The project \"%s\" has no secret %s"), s->asked.project, wanted);
+
+		if (value) {
+			wipe_string(value);
+		}
+		replyTaken(s->conn, answer_error(text));
+		wfree(text);
+		freeSecrets(s);
+		return;
+	}
+	at = strstr(s->header, "{}");
+	line = wstrprintf("%.*s%s%s", (int)(at - s->header), s->header, value, at + 2);
+	wipe_string(value);
+	url = proxy_open(s->conn, s->asked.proxyTo, line, &failed);
+	wipe_string(line);
+	if (url == NULL) {
+		replyTaken(s->conn, answer_error(failed));
+		wfree(failed);
+	} else {
+		audit_secrets("used through a proxy", s->asked.project, s->asked.names, s->asked.command, s->conn->pid);
+		replyTaken(s->conn, pl_dict("URL", url, NULL));
+		wfree(url);
+	}
+	freeSecrets(s);
+}
+
+/* Proxy: Project, Name, To, Header; once the person allows the command, an address of this computer
+ * (URL) whose requests are sent to To with Header, the secret in place of its {}: the command never
+ * gets it. The address lasts as long as the connection that asked for it. */
+static void proxySecret(Conn *c, WMPropList *request)
+{
+	const char *project = pl_get_str(request, "Project"), *name = pl_get_str(request, "Name"),
+		   *to = pl_get_str(request, "To"), *header = pl_get_str(request, "Header");
+	WMPropList *names;
+	Secrets *s;
+	char *key;
+
+	if (!projectName(project) || !variableName(name) || !proxyTarget(to) || !headerForm(header)) {
+		replyTaken(c, answer_error(_("A project, a secret's name, an address (https:) and a header with {} are needed")));
+		return;
+	}
+	if (allowedRuns == NULL)
+		allowedRuns = WMCreateArray(4);
+	{
+		WMPropList *n = pl_str(name);
+
+		names = WMCreatePLArray(n, NULL);
+		WMReleasePropList(n);
+	}
+	s = secretsAsked(c, project, names);
+	WMReleasePropList(names);
+	s->asked.proxyTo = wstrdup(to);
+	s->header = wstrdup(header);
+	s->found = proxySecretFound;
+	key = wstrprintf("%s\n%s\n%s", s->key, to, header);
+	wfree(s->key);
+	s->key = key;
+	if (allowedStill(s->key))
+		fetchSecrets(s);
+	else
+		confirm_run(&s->asked, runConfirmed, s);
+}
+
 static void namesFound(WMPropList *answer, const char *why, void *data)
 {
 	Conn *c = data;
@@ -888,6 +1012,233 @@ static void secretNames(Conn *c, WMPropList *request)
 	WMReleasePropList(attrs);
 }
 
+/* --- backups --------------------------------------------------------------------------- */
+
+/* A backup holds every item of the keyring and the files of the person's keys the program gives
+ * (SSH, GnuPG, wmkeys' own). It is sealed here, by a passphrase the person types on the broker's
+ * own window: the program that asks gets the sealed bytes only. Restored the same way: the
+ * passphrase typed here; the items go to the keyring, the files back to the program, to be
+ * written where they were. */
+
+typedef struct {
+	Conn *conn;
+	WMPropList *files;	/* Backup: those given; Restore: those it holds */
+	WMPropList *items;	/* the keyring's (Backup), the backup's (Restore) */
+	WMPropList *all;	/* Restore: what the backup holds */
+	unsigned char *sealed;	/* Restore: the backup */
+	size_t sealedLen;
+	BackupAsked asked;
+} Backing;
+
+static void wipeData(WMPropList *d)
+{
+	if (d && WMIsPLData(d))
+		wipe((void *)WMGetPLDataBytes(d), (size_t)WMGetPLDataLength(d));
+}
+
+static void wipeAll(WMPropList *list, const char *key)
+{
+	int i;
+
+	for (i = 0; list && WMIsPLArray(list) && i < WMGetPropListItemCount(list); i++)
+		wipeData(pl_get(WMGetFromPLArray(list, i), key));
+}
+
+static void freeBacking(Backing *b)
+{
+	if (b->items) {
+		wipeAll(b->items, "Secret");
+		WMReleasePropList(b->items);
+	}
+	if (b->files) {
+		wipeAll(b->files, "Data");
+		WMReleasePropList(b->files);
+	}
+	if (b->all)
+		WMReleasePropList(b->all);
+	if (b->sealed) {
+		wipe(b->sealed, b->sealedLen);
+		wfree(b->sealed);
+	}
+	wfree(b->asked.program);
+	wfree(b->asked.command);
+	wfree(b->asked.folder);
+	wfree(b->asked.what);
+	wfree(b);
+}
+
+static Backing *backingOf(Conn *c)
+{
+	Backing *b = wmalloc(sizeof(Backing));
+
+	b->conn = c;
+	b->asked.program = requesterOf(c->pid);
+	b->asked.command = commandOf(c->pid);
+	b->asked.folder = procLink(c->pid, "cwd");
+	if (b->asked.folder == NULL)
+		b->asked.folder = wstrdup(_("a folder not known"));
+	return b;
+}
+
+/* files as a backup holds them: Path (under the person's home, no ..), Mode, Data */
+static Bool filesValid(WMPropList *files)
+{
+	int i;
+
+	if (files == NULL)
+		return True;
+	if (!WMIsPLArray(files))
+		return False;
+	for (i = 0; i < WMGetPropListItemCount(files); i++) {
+		WMPropList *f = WMGetFromPLArray(files, i);
+		const char *path = pl_get_str(f, "Path");
+
+		if (path == NULL || *path == 0 || *path == '/' || strstr(path, "..") || pl_get(f, "Data") == NULL ||
+		    !WMIsPLData(pl_get(f, "Data")))
+			return False;
+	}
+	return True;
+}
+
+static Bool backupPassed(const char *passphrase, void *data)
+{
+	Backing *b = data;
+	WMPropList *all, *out;
+	char when[32], *text, *why = NULL;
+	WMData *sealed;
+
+	if (passphrase == NULL) {
+		audit_secrets("backup refused", NULL, b->asked.what, b->asked.command, b->conn->pid);
+		replyTaken(b->conn, answer_error(_("The person did not allow it")));
+		freeBacking(b);
+		return True;
+	}
+	snprintf(when, sizeof(when), "%ld", (long)time(NULL));
+	all = pl_dict("Version", "1", "Created", when, NULL);
+	pl_put(all, "Items", WMRetainPropList(b->items));
+	pl_put(all, "Files", b->files ? WMRetainPropList(b->files) : WMCreatePLArray(NULL));
+	text = WMGetPropListDescription(all, False);
+	WMReleasePropList(all);
+	sealed = backup_seal(text, strlen(text), passphrase, &why);
+	wipe(text, strlen(text));
+	wfree(text);
+	if (sealed == NULL) {
+		replyTaken(b->conn, answer_error(why));
+		wfree(why);
+	} else {
+		out = WMCreatePLDictionary(NULL, NULL);
+		pl_put(out, "Backup", WMCreatePLData(sealed));
+		WMReleaseData(sealed);
+		audit_secrets("backup made", NULL, b->asked.what, b->asked.command, b->conn->pid);
+		replyTaken(b->conn, out);
+	}
+	freeBacking(b);
+	return True;
+}
+
+static void exported(WMPropList *answer, const char *why, void *data)
+{
+	Backing *b = data;
+	WMPropList *items = answer ? pl_get(answer, "Items") : NULL;
+
+	if (why || items == NULL || !WMIsPLArray(items)) {
+		replyTaken(b->conn, answer_error(why ? why : _("The keyring gave nothing")));
+		freeBacking(b);
+		return;
+	}
+	b->items = WMRetainPropList(items);
+	b->asked.what = wstrprintf(_("the keyring (%d items) and %d files of your keys"), WMGetPropListItemCount(items),
+				   b->files ? WMGetPropListItemCount(b->files) : 0);
+	confirm_passphrase(&b->asked, backupPassed, b);
+}
+
+/* Backup: Files; the keyring's items and the files, sealed by a passphrase typed on the screen */
+static void makeBackup(Conn *c, WMPropList *request)
+{
+	WMPropList *files = pl_get(request, "Files");
+	Backing *b;
+
+	if (!filesValid(files)) {
+		replyTaken(c, answer_error(_("A backup's files are each a path under your home and its bytes")));
+		return;
+	}
+	b = backingOf(c);
+	b->files = files ? WMDeepCopyPropList(files) : NULL;
+	wipeAll(files, "Data");
+	keyring_send(pl_dict("Op", "Export", NULL), exported, b);
+}
+
+static void imported(WMPropList *answer, const char *why, void *data)
+{
+	Backing *b = data;
+	WMPropList *out;
+
+	if (why) {
+		replyTaken(b->conn, answer_error(why));
+	} else {
+		out = pl_dict("Made", pl_get_str(answer, "Made"), "Replaced", pl_get_str(answer, "Replaced"), NULL);
+		pl_put(out, "Files", b->files ? WMRetainPropList(b->files) : WMCreatePLArray(NULL));
+		audit_secrets("backup restored", NULL, NULL, b->asked.command, b->conn->pid);
+		reply(out, b->conn);
+		WMReleasePropList(out);
+	}
+	freeBacking(b);
+}
+
+static Bool restorePassed(const char *passphrase, void *data)
+{
+	Backing *b = data;
+	char *plain, *why = NULL;
+	WMPropList *request;
+
+	if (passphrase == NULL) {
+		audit_secrets("restore refused", NULL, NULL, b->asked.command, b->conn->pid);
+		replyTaken(b->conn, answer_error(_("The person did not allow it")));
+		freeBacking(b);
+		return True;
+	}
+	plain = backup_open(b->sealed, b->sealedLen, passphrase, &why);
+	if (plain == NULL && why == NULL)
+		return False;	/* not the passphrase: asked again */
+	if (plain)
+		b->all = WMCreatePropListFromDescription(plain);
+	if (plain) {
+		wipe(plain, strlen(plain));
+		wfree(plain);
+	}
+	if (b->all == NULL || !WMIsPLDictionary(b->all) || !WMIsPLArray(pl_get(b->all, "Items")) ||
+	    !filesValid(pl_get(b->all, "Files"))) {
+		replyTaken(b->conn, answer_error(why ? why : _("This backup is damaged")));
+		wfree(why);
+		freeBacking(b);
+		return True;
+	}
+	b->items = WMRetainPropList(pl_get(b->all, "Items"));
+	b->files = pl_get(b->all, "Files") ? WMRetainPropList(pl_get(b->all, "Files")) : NULL;
+	request = pl_dict("Op", "Import", NULL);
+	pl_put(request, "Items", WMRetainPropList(b->items));
+	keyring_send(request, imported, b);
+	return True;
+}
+
+/* Restore: Backup; opened by the passphrase typed on the screen, its items kept, its Files given */
+static void restoreBackup(Conn *c, WMPropList *request)
+{
+	WMPropList *data = pl_get(request, "Backup");
+	Backing *b;
+
+	if (data == NULL || !WMIsPLData(data) || !backup_is(WMGetPLDataBytes(data), (size_t)WMGetPLDataLength(data))) {
+		replyTaken(c, answer_error(_("This is not a backup of wmkeys")));
+		return;
+	}
+	b = backingOf(c);
+	b->sealedLen = (size_t)WMGetPLDataLength(data);
+	b->sealed = wmalloc(b->sealedLen);
+	memcpy(b->sealed, WMGetPLDataBytes(data), b->sealedLen);
+	b->asked.restore = True;
+	confirm_passphrase(&b->asked, restorePassed, b);
+}
+
 /* --- connections ----------------------------------------------------------------------- */
 
 static void handle(Conn *c, WMPropList *request)
@@ -921,6 +1272,12 @@ static void handle(Conn *c, WMPropList *request)
 		runSecrets(c, request);
 	else if (strcmp(op, "SecretNames") == 0)
 		secretNames(c, request);
+	else if (strcmp(op, "Proxy") == 0)
+		proxySecret(c, request);
+	else if (strcmp(op, "Backup") == 0)
+		makeBackup(c, request);
+	else if (strcmp(op, "Restore") == 0)
+		restoreBackup(c, request);
 	else
 		replyTaken(c, answer_error(_("Unknown operation")));
 }
@@ -999,6 +1356,10 @@ int main(int argc, char **argv)
 	}
 	unsetenv("WMKEYS_FROM_KEYRING");
 	fcntl(LISTEN_FD, F_SETFD, FD_CLOEXEC);
+	if (!backup_init()) {
+		fprintf(stderr, "wmkeys-broker: libsodium could not start\n");
+		return 1;
+	}
 	if (!https_init()) {
 		fprintf(stderr, "wmkeys-broker: TLS could not start\n");
 		return 1;

@@ -221,3 +221,20 @@ void keyring_ask(const char *op, WMPropList *attributes, const char *label, cons
 	WMAddToArray(k.pending, p);
 	sendPending(p, p->request);
 }
+
+/* a request of its own (Export, Import), taken */
+void keyring_send(WMPropList *request, KeyringDone *done, void *data)
+{
+	Pending *p = wmalloc(sizeof(Pending));
+
+	p->request = request;
+	p->done = done;
+	p->data = data;
+	if (k.fd < 0) {
+		done(NULL, _("The keyring does not answer"), data);
+		freePending(p);
+		return;
+	}
+	WMAddToArray(k.pending, p);
+	sendPending(p, p->request);
+}

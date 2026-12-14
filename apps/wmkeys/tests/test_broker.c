@@ -24,6 +24,7 @@
 
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <netinet/in.h>
 #include <signal.h>
@@ -203,6 +204,20 @@ static void serve(int fd)
 			respond(fd, 400, "{\"error\":\"invalid_grant\"}");
 	} else if (strncmp(line, "POST /revoke", 12) == 0) {
 		respond(fd, 200, "{}");
+	} else if (strncmp(line, "POST /v1/echo?x=1 ", 18) == 0) {
+		/* what came through the proxy: its Authorization lines and its body */
+		char *out = wstrdup("auth="), *at = buf, *t;
+
+		while ((at = strstr(at, "\r\nAuthorization: ")) != NULL && at < body) {
+			at += 17;
+			t = wstrprintf("%s[%.*s]", out, (int)strcspn(at, "\r"), at);
+			wfree(out);
+			out = t;
+		}
+		t = wstrprintf("%s body=%s", out, body);
+		respond(fd, 200, t);
+		wfree(t);
+		wfree(out);
 	} else if (strncmp(line, "GET /api", 8) == 0) {
 		respond(fd, strstr(buf, "Bearer at-") ? 200 : 401, "{}");
 	} else {
@@ -598,6 +613,214 @@ static void testProjectSecrets(void)
 	}
 }
 
+/* a backup: the keyring and the files of the keys, sealed; restored, both back as they were */
+static void testBackup(void)
+{
+	char wm[PATH_MAX + 16], home[300], key[340], file[320], cmd[2400], *text;
+	WMPropList *a;
+
+	snprintf(wm, sizeof(wm), "%s", self);
+	*strrchr(wm, '/') = 0;
+	snprintf(wm + strlen(wm), sizeof(wm) - strlen(wm), "/../wmkeys");
+	snprintf(home, sizeof(home), "%s/home", work);
+	snprintf(key, sizeof(key), "%s/.ssh", home);
+	mkdir(home, 0700);
+	mkdir(key, 0700);
+	snprintf(key, sizeof(key), "%s/.ssh/id_test", home);
+	appendFile(key, "PRIVATE-KEY-BYTES");
+	chmod(key, 0600);
+	snprintf(file, sizeof(file), "%s/kept.wmkb", work);
+
+	snprintf(cmd, sizeof(cmd), "%s backup %s >/dev/null", wm, file);
+	CHECK(system(cmd) == 0);
+	text = readAll(file);
+	CHECK(strncmp(text, "WMKEYSBACKUP", 12) == 0);
+	CHECK(strstr(text, "k-456") == NULL && strstr(text, "PRIVATE-KEY") == NULL);
+	wfree(text);
+	/* not written over one there */
+	CHECK(system(cmd) != 0);
+
+	/* lost: a secret changed, the key gone; restored */
+	a = keepSecrets("demo", "API_KEY", "changed", NULL, NULL);
+	if (a)
+		WMReleasePropList(a);
+	unlink(key);
+	snprintf(cmd, sizeof(cmd), "%s restore %s >/dev/null", wm, file);
+	CHECK(system(cmd) == 0);
+	text = readAll(key);
+	CHECK_STR(text, "PRIVATE-KEY-BYTES\n");
+	wfree(text);
+	{
+		struct stat st;
+
+		CHECK(stat(key, &st) == 0 && (st.st_mode & 0777) == 0600);
+	}
+	a = askSecrets("demo", "API_KEY", NULL, NULL);
+	CHECK(a != NULL && pl_get_str(pl_get(a, "Secrets"), "API_KEY") &&
+	      strcmp(pl_get_str(pl_get(a, "Secrets"), "API_KEY"), "k-456") == 0);
+	if (a)
+		WMReleasePropList(a);
+
+	/* a byte changed: not opened (the passphrase "not right", then refused) */
+	{
+		int fd = open(file, O_RDWR);
+		unsigned char c;
+
+		CHECK(fd >= 0 && pread(fd, &c, 1, 100) == 1);
+		c ^= 1;
+		CHECK(pwrite(fd, &c, 1, 100) == 1);
+		close(fd);
+	}
+	CHECK(system(cmd) != 0);
+	snprintf(cmd, sizeof(cmd), "printf 'not a backup' > %s/x && %s restore %s/x 2>/dev/null >/dev/null", work, wm, work);
+	CHECK(system(cmd) != 0);
+}
+
+/* the command run through the proxy: a request to the address it was given ($BASE), with a key of its
+ * own that must not go on; what it got written out */
+static int proxyClient(void)
+{
+	const char *base = getenv("BASE");
+	char request[1024], answer[4096], code[64];
+	struct sockaddr_in addr;
+	size_t have = 0;
+	ssize_t n;
+	int fd, p;
+
+	printf("BASE=%s\n", base ? base : "");
+	if (base == NULL || sscanf(base, "http://127.0.0.1:%d/%63s", &p, code) != 2)
+		return 1;
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons((unsigned short)p);
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	if ((fd = socket(AF_INET, SOCK_STREAM, 0)) < 0 || connect(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0)
+		return 1;
+	snprintf(request, sizeof(request), "POST /%s/echo?x=1 HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer fake\r\n"
+		 "Content-Length: 5\r\n\r\nhello", code);
+	if (write(fd, request, strlen(request)) < 0)
+		return 1;
+	while ((n = read(fd, answer + have, sizeof(answer) - 1 - have)) > 0)
+		have += (size_t)n;
+	answer[have] = 0;
+	close(fd);
+	printf("%s\n", answer);
+	return 0;
+}
+
+/* an address of the proxy asked for directly: its answer's status line */
+static int statusOf(const char *url)
+{
+	char request[512], answer[256] = "";
+	char code[64];
+	struct sockaddr_in addr;
+	int fd, p, status = 0;
+
+	if (sscanf(url, "http://127.0.0.1:%d/%63s", &p, code) != 2)
+		return -1;
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons((unsigned short)p);
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	if ((fd = socket(AF_INET, SOCK_STREAM, 0)) < 0 || connect(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0)
+		return -1;
+	snprintf(request, sizeof(request), "GET /%s/echo HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n", code);
+	if (write(fd, request, strlen(request)) > 0 && read(fd, answer, sizeof(answer) - 1) > 0)
+		sscanf(answer, "HTTP/1.1 %d", &status);
+	close(fd);
+	return status;
+}
+
+/* a secret used through the proxy: the server gets it, the command gets only an address, which ends
+ * with it */
+static void testProxy(void)
+{
+	char wm[PATH_MAX + 16], cmd[PATH_MAX * 2 + 512], out[8192] = "", *base;
+	FILE *f;
+	size_t have = 0, n;
+
+	snprintf(wm, sizeof(wm), "%s", self);
+	*strrchr(wm, '/') = 0;
+	snprintf(wm + strlen(wm), sizeof(wm) - strlen(wm), "/../wmkeys");
+	snprintf(cmd, sizeof(cmd), "WMKEYS_TEST_PROXY=1 %s proxy --project demo --secret API_KEY --to http://127.0.0.1:%d/v1/ "
+		 "--url-variable BASE -- %s", wm, port, self);
+	f = popen(cmd, "r");
+	CHECK(f != NULL);
+	while (f && (n = fread(out + have, 1, sizeof(out) - 1 - have, f)) > 0)
+		have += n;
+	out[have] = 0;
+	CHECK(f && pclose(f) == 0);
+	/* the server got the secret, once, and not the command's own key */
+	CHECK(strstr(out, "auth=[Bearer k-456] body=hello") != NULL);
+	CHECK(strstr(out, "fake") == NULL);
+	/* the command was given an address, not the secret */
+	base = strstr(out, "BASE=");
+	CHECK(base && strncmp(base, "BASE=http://127.0.0.1:", 22) == 0);
+	if (base) {
+		char url[256];
+
+		sscanf(base + 5, "%255s", url);
+		CHECK(strstr(url, "k-456") == NULL);
+		/* gone with the command */
+		CHECK(statusOf(url) == 404);
+	}
+	/* not a secret of the project; not an address allowed; a header with no place for it */
+	snprintf(cmd, sizeof(cmd), "%s proxy --project demo --secret NOPE --to http://127.0.0.1:%d/ --url-variable B -- true "
+		 "2>/dev/null", wm, port);
+	CHECK(system(cmd) != 0);
+	snprintf(cmd, sizeof(cmd), "%s proxy --project demo --secret API_KEY --to http://example.org/ --url-variable B -- true "
+		 "2>/dev/null", wm);
+	CHECK(system(cmd) != 0);
+	snprintf(cmd, sizeof(cmd), "%s proxy --project demo --secret API_KEY --to http://127.0.0.1:%d/ --header 'X-Key: k' "
+		 "--url-variable B -- true 2>/dev/null", wm, port);
+	CHECK(system(cmd) != 0);
+}
+
+/* a backup sent over the network to a computer that awaits it, restored there */
+static void testSendReceive(void)
+{
+	char wm[PATH_MAX + 16], cmd[PATH_MAX + 256], line[512] = "", key[340], *text;
+	FILE *f;
+	int p = 0;
+	WMPropList *a;
+
+	snprintf(wm, sizeof(wm), "%s", self);
+	*strrchr(wm, '/') = 0;
+	snprintf(wm + strlen(wm), sizeof(wm) - strlen(wm), "/../wmkeys");
+	snprintf(key, sizeof(key), "%s/home/.ssh/id_test", work);
+	snprintf(cmd, sizeof(cmd), "timeout 60 %s receive", wm);
+	f = popen(cmd, "r");
+	CHECK(f != NULL);
+	if (f == NULL)
+		return;
+	/* the line ends with :PORT, in any language */
+	if (fgets(line, sizeof(line), f) == NULL || strrchr(line, ':') == NULL || sscanf(strrchr(line, ':') + 1, "%d", &p) != 1)
+		p = 0;
+	CHECK(p > 0);
+	/* lost here: sent again from "the other computer" */
+	unlink(key);
+	a = keepSecrets("demo", "API_KEY", "changed-again", NULL, NULL);
+	if (a)
+		WMReleasePropList(a);
+	snprintf(cmd, sizeof(cmd), "%s send --keyring-only 127.0.0.1:%d >/dev/null", wm, p);
+	CHECK(p > 0 && system(cmd) == 0);
+	while (fgets(line, sizeof(line), f) != NULL)
+		;
+	CHECK(pclose(f) == 0);
+	a = askSecrets("demo", "API_KEY", NULL, NULL);
+	CHECK(a != NULL && pl_get_str(pl_get(a, "Secrets"), "API_KEY") &&
+	      strcmp(pl_get_str(pl_get(a, "Secrets"), "API_KEY"), "changed-again") == 0);
+	if (a)
+		WMReleasePropList(a);
+	/* --keyring-only: no file sent */
+	text = readAll(key);
+	CHECK(text == NULL || *text == 0);
+	wfree(text);
+	/* nothing awaits: not sent */
+	snprintf(cmd, sizeof(cmd), "%s send --keyring-only 127.0.0.1:%d >/dev/null 2>&1", wm, p);
+	CHECK(system(cmd) != 0);
+}
+
 int main(int argc, char **argv)
 {
 	const char *built = getenv("WMSECRETS");
@@ -605,6 +828,8 @@ int main(int argc, char **argv)
 
 	if (getenv("WMKEYS_TEST_BROWSER") && argc > 1)
 		return browserMain(argv[argc - 1]);
+	if (getenv("WMKEYS_TEST_PROXY"))
+		return proxyClient();
 	if (realpath(argv[0], self) == NULL)
 		return 1;
 	snprintf(path, sizeof(path), "%s", self);
@@ -633,6 +858,9 @@ int main(int argc, char **argv)
 	snprintf(path, sizeof(path), "%s/config", work);
 	setenv("XDG_CONFIG_HOME", path, 1);
 	setenv("XDG_RUNTIME_DIR", runDir, 1);
+	snprintf(path, sizeof(path), "%s/home", work);
+	setenv("HOME", path, 1);
+	unsetenv("GNUPGHOME");
 	setenv("BROWSER", self, 1);
 	snprintf(path, sizeof(path), "%s/browser", work);
 	setenv("WMKEYS_TEST_BROWSER", path, 1);
@@ -646,6 +874,9 @@ int main(int argc, char **argv)
 	writeProvider();
 	RUN(testAgentsWay);
 	RUN(testProjectSecrets);
+	RUN(testBackup);
+	RUN(testProxy);
+	RUN(testSendReceive);
 	if (serverPid > 0) {
 		kill(serverPid, SIGTERM);
 		waitpid(serverPid, NULL, 0);

@@ -49,9 +49,11 @@ typedef struct {
 	size_t requestLen;
 	Bool tls;
 	HttpsDone *done;
+	HttpsRawDone *rawDone;	/* https_send: the answer's header lines given too */
 	void *data;
 	/* answered (the thread's) */
 	int status;
+	char *head;	/* its header lines (https_send), after the status line */
 	char *body;
 	size_t len;
 	const char *why;
@@ -318,6 +320,11 @@ static void run(Job *j)
 	}
 	j->status = atoi(strchr(all, ' ') ? strchr(all, ' ') + 1 : "0");
 	headLen = (size_t)(head + 4 - all);
+	if (j->rawDone) {
+		const char *lines = strstr(all, "\r\n");
+
+		j->head = lines && lines < head ? strndup(lines + 2, (size_t)(head + 2 - (lines + 2))) : strdup("");
+	}
 	j->len = have - headLen;
 	if (contentLength >= 0 && (size_t)contentLength < j->len)
 		j->len = (size_t)contentLength;
@@ -374,6 +381,7 @@ static void freeJob(Job *j)
 		wipe(j->body, j->len);
 		free(j->body);
 	}
+	free(j->head);
 	wfree(j);
 }
 
@@ -385,8 +393,12 @@ static void jobDone(int fd, int mask, void *data)
 	(void)data;
 	if (read(fd, &j, sizeof(j)) != (ssize_t)sizeof(j))
 		return;
-	j->done(j->status, j->body ? j->body : "", j->len, j->status ? NULL : _(j->why ? j->why : N_("No answer")),
-		j->data);
+	if (j->rawDone)
+		j->rawDone(j->status, j->head ? j->head : "", j->body ? j->body : "", j->len,
+			   j->status ? NULL : _(j->why ? j->why : N_("No answer")), j->data);
+	else
+		j->done(j->status, j->body ? j->body : "", j->len, j->status ? NULL : _(j->why ? j->why : N_("No answer")),
+			j->data);
 	freeJob(j);
 }
 
@@ -495,6 +507,51 @@ void https_request(const char *url, const char *form, const char *bearer, HttpsD
 	if (pthread_create(&t, &attr, thread, j) != 0) {
 		pthread_attr_destroy(&attr);
 		done(0, "", 0, _("Out of memory"), data);
+		freeJob(j);
+		return;
+	}
+	pthread_attr_destroy(&attr);
+}
+
+void https_send(const char *url, const char *method, const char *headers, const char *body, size_t bodyLen,
+		HttpsRawDone *done, void *data)
+{
+	Job *j = wmalloc(sizeof(Job));
+	pthread_t t;
+	pthread_attr_t attr;
+	WMData *req;
+	char line[512], zero = 0;
+
+	j->rawDone = done;
+	j->data = data;
+	if (!https_init() || !parseURL(j, url)) {
+		done(0, "", "", 0, _("Not an address that is asked (https: only)"), data);
+		freeJob(j);
+		return;
+	}
+	req = WMCreateDataWithCapacity((unsigned)(1024 + bodyLen));
+	WMAppendDataBytes(req, method, (unsigned)strlen(method));
+	WMAppendDataBytes(req, " ", 1);
+	WMAppendDataBytes(req, j->path, (unsigned)strlen(j->path));
+	snprintf(line, sizeof(line), " HTTP/1.1\r\nHost: %s\r\n", j->host);
+	WMAppendDataBytes(req, line, (unsigned)strlen(line));
+	if (headers)
+		WMAppendDataBytes(req, headers, (unsigned)strlen(headers));
+	snprintf(line, sizeof(line), "Content-Length: %lu\r\nConnection: close\r\n\r\n", (unsigned long)bodyLen);
+	WMAppendDataBytes(req, line, (unsigned)strlen(line));
+	if (bodyLen)
+		WMAppendDataBytes(req, body, (unsigned)bodyLen);
+	j->requestLen = WMGetDataLength(req);
+	j->request = wmalloc(j->requestLen + 1);
+	memcpy(j->request, WMDataBytes(req), j->requestLen);
+	WMAppendDataBytes(req, &zero, 1);
+	wipe((void *)WMDataBytes(req), WMGetDataLength(req));
+	WMReleaseData(req);
+	pthread_attr_init(&attr);
+	pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+	if (pthread_create(&t, &attr, thread, j) != 0) {
+		pthread_attr_destroy(&attr);
+		done(0, "", "", 0, _("Out of memory"), data);
 		freeJob(j);
 		return;
 	}

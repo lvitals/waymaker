@@ -22,7 +22,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-#define MAX_LINE (4u << 20)	/* a message is at most this long */
+#define MAX_LINE (64u << 20)	/* a message is at most this long (a backup carries files) */
 #define ASK_TIMEOUT_MS (10 * 60 * 1000)	/* the person may be asked meanwhile (a grant, an authorization) */
 
 static void wipe(void *p, size_t n)
@@ -305,7 +305,9 @@ const char *helper_why(void)
 	return why;
 }
 
-WMPropList *proto_ask(WMPropList *request, char **why)
+/* as proto_ask, the connection kept open when held is given (closed by the caller): what the broker
+ * gave for as long as it lasts */
+WMPropList *proto_ask_held(WMPropList *request, char **why, int *held)
 {
 	int fd = connectBroker();
 	LineReader r;
@@ -338,7 +340,10 @@ WMPropList *proto_ask(WMPropList *request, char **why)
 		answer = proto_read(&r, &closed);
 	}
 	proto_reader_free(&r);
-	close(fd);
+	if (held && answer && pl_get_str(answer, "Error") == NULL)
+		*held = fd;
+	else
+		close(fd);
 	if (answer == NULL) {
 		*why = wstrdup(_("The keyring's helper did not answer"));
 		return NULL;
@@ -349,4 +354,9 @@ WMPropList *proto_ask(WMPropList *request, char **why)
 		return NULL;
 	}
 	return answer;
+}
+
+WMPropList *proto_ask(WMPropList *request, char **why)
+{
+	return proto_ask_held(request, why, NULL);
 }

@@ -23,6 +23,8 @@ LDFLAGS =
 LIBS = -lm
 # TLS for the providers (https.c): OpenSSL, as pkg-config openssl names it
 OPENSSL_LIBS = -lssl -lcrypto -lpthread
+# the key of a backup from its passphrase, and its cipher (Arch: libsodium); the broker alone
+SODIUM_LIBS = -lsodium
 PREFIX = /usr/local
 LIBEXECDIR = $(PREFIX)/libexec
 DATADIR = $(PREFIX)/share/wmkeys
@@ -36,7 +38,7 @@ CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I. $(CPPFLAGS)
 DATA_FLAGS = -DWMKEYS_DATADIR='"$(DATADIR)"'
 
 OBJS = main.o view.o gui.o cli.o tools.o ssh.o pgp.o keyservers.o project.o proto.o catalog.o
-BROKER_OBJS = broker.o oauth.o https.o json.o keyring.o confirm.o proto.o catalog.o
+BROKER_OBJS = broker.o backup.o proxy.o oauth.o https.o json.o keyring.o confirm.o proto.o catalog.o
 HEADERS = wmkeys.h broker.h gui.h
 PO_FILES = po/pt_BR.po
 TESTS = tests/test_json tests/test_env tests/test_broker
@@ -47,7 +49,7 @@ wmkeys: $(OBJS) $(WINGS)/libwings.so
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(LIBS)
 
 wmkeys-broker: $(BROKER_OBJS) $(WINGS)/libwings.so
-	$(CC) $(LDFLAGS) -o $@ $(BROKER_OBJS) $(WINGS_LINK) $(OPENSSL_LIBS) $(LIBS)
+	$(CC) $(LDFLAGS) -o $@ $(BROKER_OBJS) $(WINGS_LINK) $(OPENSSL_LIBS) $(SODIUM_LIBS) $(LIBS)
 
 $(OBJS) $(BROKER_OBJS): $(HEADERS)
 
@@ -61,7 +63,7 @@ $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
 pot: FORCE $(WINGS)/tools/po2c
-	$(WINGS)/tools/po2c -x po/wmkeys.pot main.c view.c gui.c cli.c project.c tools.c ssh.c pgp.c keyservers.c proto.c broker.c oauth.c https.c keyring.c confirm.c
+	$(WINGS)/tools/po2c -x po/wmkeys.pot main.c view.c gui.c cli.c project.c tools.c ssh.c pgp.c keyservers.c proto.c broker.c backup.c proxy.c oauth.c https.c keyring.c confirm.c
 
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
@@ -96,13 +98,13 @@ tests/test_broker: tests/test_broker.o proto.o json.o $(WINGS)/libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_broker.o proto.o json.o $(WINGS)/libwings.a $(LIBS)
 
 # the broker of the tests: the person always allows (no screen to click on); never installed
-TEST_BROKER_OBJS = broker.o oauth.o https.o json.o keyring.o tests/confirm_allow.o proto.o catalog.o
+TEST_BROKER_OBJS = broker.o backup.o proxy.o oauth.o https.o json.o keyring.o tests/confirm_allow.o proto.o catalog.o
 
 tests/confirm_allow.o: tests/confirm_allow.c $(HEADERS)
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ tests/confirm_allow.c
 
 tests/wmkeys-broker-test: $(TEST_BROKER_OBJS) $(WINGS)/libwings.so
-	$(CC) $(LDFLAGS) -o $@ $(TEST_BROKER_OBJS) $(WINGS_LINK) $(OPENSSL_LIBS) $(LIBS)
+	$(CC) $(LDFLAGS) -o $@ $(TEST_BROKER_OBJS) $(WINGS_LINK) $(OPENSSL_LIBS) $(SODIUM_LIBS) $(LIBS)
 
 test: check
 
@@ -120,7 +122,7 @@ install: FORCE wmkeys wmkeys-broker
 	# put beside them, then renamed over them: those being run are replaced too, and go on as they were
 	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/wmkeys.new $(OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
 	$(CC) $(LDFLAGS) -o $(DESTDIR)$(LIBEXECDIR)/wmkeys-broker.new `echo $(BROKER_OBJS) | sed s/oauth.o/oauth.installed.o/` \
-		$(WINGS_LINK_INSTALLED) $(OPENSSL_LIBS) $(LIBS)
+		$(WINGS_LINK_INSTALLED) $(OPENSSL_LIBS) $(SODIUM_LIBS) $(LIBS)
 	chmod 755 $(DESTDIR)$(PREFIX)/bin/wmkeys.new $(DESTDIR)$(LIBEXECDIR)/wmkeys-broker.new
 	mv -f $(DESTDIR)$(PREFIX)/bin/wmkeys.new $(DESTDIR)$(PREFIX)/bin/wmkeys
 	mv -f $(DESTDIR)$(LIBEXECDIR)/wmkeys-broker.new $(DESTDIR)$(LIBEXECDIR)/wmkeys-broker

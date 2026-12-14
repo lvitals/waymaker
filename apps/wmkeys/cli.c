@@ -27,19 +27,43 @@
  *   wmkeys run [--env NAME] [--project NAME] [--] COMMAND...
  *        the command, given every secret the project has, once the
  *        person allows it on the screen
+ *   wmkeys backup [--keyring-only] FILE
+ *        the keyring and the files of the keys (SSH, GnuPG, wmkeys), sealed
+ *        by a passphrase the person types on the broker's window
+ *   wmkeys restore [--replace] FILE
+ *        a backup opened by its passphrase, typed there: the items to the
+ *        keyring, the files back (those there kept, unless --replace)
+ *   wmkeys send [--keyring-only] HOST:PORT, wmkeys receive [--port N]
+ *        a backup from one computer to another, sealed by the passphrase
+ *        typed on the one and opened by the same typed on the other
+ *   wmkeys proxy --secret NAME --to URL --url-variable VAR [--header H] -- CMD
+ *        the command given an address of this computer, not the secret:
+ *        the broker puts it in each request it sends there, to URL only
  *
  * The exit status is 0 when it worked, 1 when it failed (why on the
  * standard error), 2 for arguments it does not know.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#define _DEFAULT_SOURCE
 #define _XOPEN_SOURCE 700
 #include "gui.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <arpa/inet.h>
+#include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <signal.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
@@ -74,7 +98,8 @@ static const char *operand(int argc, char **argv)
 
 	for (i = 2; i < argc; i++) {
 		if (strncmp(argv[i], "--", 2) == 0) {
-			if (strcmp(argv[i], "--testing") != 0 && strcmp(argv[i], "--json") != 0)
+			if (strcmp(argv[i], "--testing") != 0 && strcmp(argv[i], "--json") != 0 &&
+			    strcmp(argv[i], "--keyring-only") != 0 && strcmp(argv[i], "--replace") != 0)
 				i++;
 			continue;
 		}
@@ -256,28 +281,28 @@ static struct {
 	Bool done;
 	WMArray *items;
 	char *why;
-} wait;
+} awaited;
 
 static void found(WMArray *items, const char *why, void *data)
 {
 	(void)data;
-	wait.items = items;
-	wait.why = why ? wstrdup(why) : NULL;
-	wait.done = True;
+	awaited.items = items;
+	awaited.why = why ? wstrdup(why) : NULL;
+	awaited.done = True;
 }
 
 static void deleted(const char *why, void *data)
 {
 	(void)data;
-	wait.why = why ? wstrdup(why) : NULL;
-	wait.done = True;
+	awaited.why = why ? wstrdup(why) : NULL;
+	awaited.done = True;
 }
 
 static void run(void)
 {
-	while (!wait.done)
+	while (!awaited.done)
 		WHandleEvents(-1);
-	wait.done = False;
+	awaited.done = False;
 }
 
 static WMArray *search(WMPropList *attrs)
@@ -285,12 +310,12 @@ static WMArray *search(WMPropList *attrs)
 	WMSecretsSearch(attrs, found, NULL);
 	WMReleasePropList(attrs);
 	run();
-	if (wait.items == NULL) {
-		fprintf(stderr, "wmkeys: %s\n", wait.why ? wait.why : _("It failed"));
-		wfree(wait.why);
-		wait.why = NULL;
+	if (awaited.items == NULL) {
+		fprintf(stderr, "wmkeys: %s\n", awaited.why ? awaited.why : _("It failed"));
+		wfree(awaited.why);
+		awaited.why = NULL;
 	}
-	return wait.items;
+	return awaited.items;
 }
 
 static const char *at(WMSecretItem *it, const char *key)
@@ -355,10 +380,10 @@ static int revokeGrant(const char *id)
 	for (i = 0; i < (int)WMGetArrayItemCount(items); i++) {
 		WMSecretsDelete(((WMSecretItem *)WMGetFromArray(items, i))->path, deleted, NULL);
 		run();
-		if (wait.why) {
-			fprintf(stderr, "wmkeys: %s\n", wait.why);
-			wfree(wait.why);
-			wait.why = NULL;
+		if (awaited.why) {
+			fprintf(stderr, "wmkeys: %s\n", awaited.why);
+			wfree(awaited.why);
+			awaited.why = NULL;
 			status = 1;
 		}
 	}
@@ -374,6 +399,7 @@ typedef struct {
 	WMArray *secrets;	/* --secret PATTERN, each */
 	WMArray *files;	/* --file FILE, each (and import-env's operands) */
 	const char *name;	/* set-secret's NAME */
+	const char *to, *header, *variable;	/* proxy's --to, --header, --url-variable */
 	int command;	/* run: where the command begins */
 } ProjectArgs;
 
@@ -397,6 +423,12 @@ static Bool projectArgs(int argc, char **argv, ProjectArgs *a, Bool command)
 			WMAddToArray(a->secrets, argv[++i]);
 		} else if (strcmp(argv[i], "--file") == 0 && i + 1 < argc) {
 			WMAddToArray(a->files, argv[++i]);
+		} else if (strcmp(argv[i], "--to") == 0 && i + 1 < argc) {
+			a->to = argv[++i];
+		} else if (strcmp(argv[i], "--header") == 0 && i + 1 < argc) {
+			a->header = argv[++i];
+		} else if (strcmp(argv[i], "--url-variable") == 0 && i + 1 < argc) {
+			a->variable = argv[++i];
 		} else if (strncmp(argv[i], "--", 2) == 0) {
 			return False;
 		} else if (command) {
@@ -678,6 +710,462 @@ static int runCommand(int argc, char **argv)
 	return errno == ENOENT ? 127 : 126;
 }
 
+/* proxy --secret NAME --to URL --url-variable VAR [--header 'Name: {}'] -- COMMAND: the command run
+ * with VAR set to an address of this computer; its requests there go to URL with the secret put in
+ * the header by the broker (Authorization: Bearer {}, as RFC 6750 has it, when none is said). The
+ * command never gets the secret; the address ends with the command. */
+static int proxyCommand(int argc, char **argv)
+{
+	ProjectArgs a;
+	Project *p;
+	char *name, *why = NULL;
+	WMPropList *request, *answer;
+	int at, held = -1, status;
+	pid_t pid;
+
+	if (!projectArgs(argc, argv, &a, True) || WMGetArrayItemCount(a.secrets) != 1 || a.to == NULL ||
+	    a.variable == NULL) {
+		freeProjectArgs(&a);
+		return 2;
+	}
+	at = a.command;
+	p = projectOf(&a);
+	name = project_name(p);
+	project_free(p);
+	request = pl_dict("Op", "Proxy", "Project", name, "Name", WMGetFromArray(a.secrets, 0), "To", a.to, "Header",
+			  a.header ? a.header : "Authorization: Bearer {}", NULL);
+	setenv(a.variable, "", 1);
+	answer = proto_ask_held(request, &why, &held);
+	WMReleasePropList(request);
+	wfree(name);
+	if (answer == NULL) {
+		fprintf(stderr, "wmkeys: %s\n", why ? why : _("It failed"));
+		wfree(why);
+		freeProjectArgs(&a);
+		return 1;
+	}
+	setenv(a.variable, pl_get_str(answer, "URL") ? pl_get_str(answer, "URL") : "", 1);
+	WMReleasePropList(answer);
+	freeProjectArgs(&a);
+	core_limit_restore();
+	pid = fork();
+	if (pid == 0) {
+		close(held);
+		execvp(argv[at], argv + at);
+		fprintf(stderr, "wmkeys: %s: %s\n", argv[at], strerror(errno));
+		_exit(errno == ENOENT ? 127 : 126);
+	}
+	if (pid < 0) {
+		fprintf(stderr, "wmkeys: %s\n", strerror(errno));
+		close(held);
+		return 1;
+	}
+	/* the command takes the keyboard's interrupt; its end is awaited, then the address ends */
+	signal(SIGINT, SIG_IGN);
+	signal(SIGQUIT, SIG_IGN);
+	while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+		;
+	close(held);
+	return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + (WIFSIGNALED(status) ? WTERMSIG(status) : 0);
+}
+
+/* --- backups -------------------------------------------------------------------------------- */
+
+#define MAX_BACKUP_FILE (16u << 20)	/* a file of keys larger than this is not one */
+#define MAX_SENT (64u << 20)		/* a backup larger than this is not one (the broker's longest line) */
+#define HOST_LEN 1025		/* an address written out, at most (RFC 2553's NI_MAXHOST) */
+#define SERVICE_LEN 32
+
+/* the files under a folder of the person's keys (its sockets, locks and the like passed over),
+ * each {Path: from the home; Mode; Data} added */
+static void addFiles(WMPropList *files, const char *home, const char *dir, int *skipped)
+{
+	DIR *d = opendir(dir);
+	struct dirent *e;
+
+	if (d == NULL)
+		return;
+	while ((e = readdir(d)) != NULL) {
+		char *path;
+		struct stat st;
+
+		if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+			continue;
+		path = wstrprintf("%s/%s", dir, e->d_name);
+		if (lstat(path, &st) == 0 && S_ISDIR(st.st_mode)) {
+			addFiles(files, home, path, skipped);
+		} else if (lstat(path, &st) == 0 && S_ISREG(st.st_mode)) {
+			size_t n = strlen(home);
+			char *bytes;
+
+			if (strncmp(path, home, n) != 0 || path[n] != '/' || st.st_size > (off_t)MAX_BACKUP_FILE ||
+			    (bytes = gui_read_file(path, (size_t)st.st_size + 1)) == NULL) {
+				(*skipped)++;
+			} else {
+				char mode[8];
+				WMPropList *f;
+
+				snprintf(mode, sizeof(mode), "%o", (unsigned)(st.st_mode & 07777));
+				f = pl_dict("Path", path + n + 1, "Mode", mode, NULL);
+				pl_put(f, "Data", WMCreatePLDataWithBytes((unsigned char *)bytes, (unsigned)st.st_size));
+				memset(bytes, 0, (size_t)st.st_size);
+				wfree(bytes);
+				WMAddToPLArray(files, f);
+				WMReleasePropList(f);
+			}
+		}
+		wfree(path);
+	}
+	closedir(d);
+}
+
+/* the folders of the person's keys, as their programs name them */
+static WMPropList *keyFiles(int *skipped)
+{
+	const char *home = getenv("HOME"), *gnupg = getenv("GNUPGHOME");
+	WMPropList *files = WMCreatePLArray(NULL);
+	char *dir;
+
+	if (home == NULL || *home != '/')
+		return files;
+	dir = wstrprintf("%s/.ssh", home);
+	addFiles(files, home, dir, skipped);
+	wfree(dir);
+	dir = gnupg && *gnupg ? wstrdup(gnupg) : wstrprintf("%s/.gnupg", home);
+	addFiles(files, home, dir, skipped);
+	wfree(dir);
+	if ((dir = wxdguserdir(WXDGConfig, "wmkeys")) != NULL) {
+		addFiles(files, home, dir, skipped);
+		wfree(dir);
+	}
+	if ((dir = wxdguserdir(WXDGData, "wmkeys")) != NULL) {
+		addFiles(files, home, dir, skipped);
+		wfree(dir);
+	}
+	return files;
+}
+
+/* the keyring and the files of the keys sealed by the broker (the passphrase typed on its window):
+ * its answer (new; Backup), NULL when it failed (said) */
+static WMPropList *sealedBackup(int argc, char **argv, int *skipped)
+{
+	WMPropList *request = pl_dict("Op", "Backup", NULL), *answer, *sealed;
+
+	*skipped = 0;
+	pl_put(request, "Files", flag(argc, argv, "--keyring-only") ? WMCreatePLArray(NULL) : keyFiles(skipped));
+	printf("%s", _("Type the backup's passphrase in the window that opens.\n"));
+	fflush(stdout);
+	answer = ask(request);
+	sealed = answer ? pl_get(answer, "Backup") : NULL;
+	if (answer && (sealed == NULL || !WMIsPLData(sealed))) {
+		fprintf(stderr, "wmkeys: %s\n", _("the broker gave no backup"));
+		WMReleasePropList(answer);
+		return NULL;
+	}
+	return answer;
+}
+
+/* backup [--keyring-only] FILE: the keyring and the files of the keys, sealed by a passphrase the
+ * person types on the broker's window */
+static int backup(int argc, char **argv)
+{
+	const char *path = operand(argc, argv);
+	WMPropList *answer, *sealed;
+	int skipped, fd, status = 0;
+
+	if (path == NULL)
+		return 2;
+	if (access(path, F_OK) == 0) {
+		fprintf(stderr, _("wmkeys: %s is there already: choose another name\n"), path);
+		return 1;
+	}
+	if ((answer = sealedBackup(argc, argv, &skipped)) == NULL)
+		return 1;
+	sealed = pl_get(answer, "Backup");
+	fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+	if (fd < 0 || write(fd, WMGetPLDataBytes(sealed), (size_t)WMGetPLDataLength(sealed)) !=
+			      (ssize_t)WMGetPLDataLength(sealed) || fsync(fd) != 0) {
+		fprintf(stderr, "wmkeys: %s: %s\n", path, _("the backup can not be written"));
+		status = 1;
+	} else {
+		printf(_("Backup written to %s (%u bytes).\n"), path, WMGetPLDataLength(sealed));
+		if (skipped)
+			printf(_("%d files were not taken (too large, outside your home, or not readable).\n"), skipped);
+	}
+	if (fd >= 0)
+		close(fd);
+	WMReleasePropList(answer);
+	return status;
+}
+
+/* a file of a backup written back under the home: its folders made (0700), never over one there
+ * unless replace; True when written */
+static Bool writeBack(const char *home, WMPropList *f, Bool replace, Bool *kept)
+{
+	const char *rel = pl_get_str(f, "Path"), *mode = pl_get_str(f, "Mode");
+	WMPropList *data = pl_get(f, "Data");
+	char *path, *slash;
+	int fd;
+	Bool ok;
+
+	*kept = False;
+	if (rel == NULL || *rel == '/' || strstr(rel, "..") || data == NULL || !WMIsPLData(data))
+		return False;
+	path = wstrprintf("%s/%s", home, rel);
+	if (!replace && access(path, F_OK) == 0) {
+		*kept = True;
+		wfree(path);
+		return False;
+	}
+	slash = strrchr(path, '/');
+	*slash = 0;
+	{
+		char *s;
+
+		for (s = path + 1; *s; s++)
+			if (*s == '/') {
+				*s = 0;
+				mkdir(path, 0700);
+				*s = '/';
+			}
+		mkdir(path, 0700);
+	}
+	*slash = '/';
+	fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, mode ? (mode_t)strtol(mode, NULL, 8) & 0777 : 0600);
+	ok = fd >= 0 && write(fd, WMGetPLDataBytes(data), (size_t)WMGetPLDataLength(data)) ==
+				(ssize_t)WMGetPLDataLength(data) && fsync(fd) == 0;
+	if (fd >= 0)
+		close(fd);
+	if (ok && mode)
+		chmod(path, (mode_t)strtol(mode, NULL, 8) & 0777);
+	wfree(path);
+	return ok;
+}
+
+/* a backup (its bytes) opened by the passphrase typed on the broker's window; its items to the
+ * keyring, its files back where they were (those there kept, unless replace) */
+static int restoreBytes(const unsigned char *bytes, size_t len, Bool replace)
+{
+	const char *home = getenv("HOME");
+	WMPropList *request, *answer, *files;
+	int i, written = 0, kept = 0, failed = 0;
+
+	if (home == NULL || *home != '/') {
+		fprintf(stderr, "wmkeys: %s\n", _("no home to restore the files in (HOME)"));
+		return 1;
+	}
+	request = pl_dict("Op", "Restore", NULL);
+	pl_put(request, "Backup", WMCreatePLDataWithBytes(bytes, (unsigned)len));
+	printf("%s", _("Type the backup's passphrase in the window that opens.\n"));
+	fflush(stdout);
+	answer = ask(request);
+	if (answer == NULL)
+		return 1;
+	files = pl_get(answer, "Files");
+	for (i = 0; files && WMIsPLArray(files) && i < WMGetPropListItemCount(files); i++) {
+		WMPropList *f = WMGetFromPLArray(files, i), *data = pl_get(f, "Data");
+		Bool there;
+
+		if (writeBack(home, f, replace, &there))
+			written++;
+		else if (there)
+			kept++;
+		else
+			failed++;
+		if (data && WMIsPLData(data))
+			memset((void *)WMGetPLDataBytes(data), 0, (size_t)WMGetPLDataLength(data));
+	}
+	printf(_("Keyring: %s items made, %s replaced. Files: %d written, %d already there (kept), %d failed.\n"),
+	       pl_get_str(answer, "Made") ? pl_get_str(answer, "Made") : "0",
+	       pl_get_str(answer, "Replaced") ? pl_get_str(answer, "Replaced") : "0", written, kept, failed);
+	if (kept)
+		printf("%s", _("Those already there were kept: restore --replace writes over them.\n"));
+	WMReleasePropList(answer);
+	return failed ? 1 : 0;
+}
+
+/* restore [--replace] FILE: the backup opened by the passphrase typed on the broker's window; its
+ * items to the keyring, its files back where they were (those there kept, unless --replace) */
+static int restore(int argc, char **argv)
+{
+	const char *path = operand(argc, argv);
+	struct stat st;
+	char *bytes;
+	int status;
+
+	if (path == NULL)
+		return 2;
+	if (stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > (off_t)MAX_SENT ||
+	    (bytes = gui_read_file(path, (size_t)st.st_size + 1)) == NULL) {
+		fprintf(stderr, "wmkeys: %s: %s\n", path, _("the backup can not be read"));
+		return 1;
+	}
+	status = restoreBytes((unsigned char *)bytes, (size_t)st.st_size, flag(argc, argv, "--replace"));
+	wfree(bytes);
+	return status;
+}
+
+/* --- from one computer to another --------------------------------------------------------- */
+
+/* A backup goes over the network as it is: sealed (Argon2id, XChaCha20-Poly1305) by the passphrase
+ * typed on the sending computer's screen, opened by the same typed on the receiving one's. What
+ * comes is opened by that passphrase only, so one sent by anyone else is refused; and what goes
+ * by is only as readable as a backup file is. */
+
+/* receive [--port N] [--replace]: one backup awaited on the network, then restored */
+static int receive(int argc, char **argv)
+{
+	const char *port = option(argc, argv, "--port");
+	struct addrinfo hints, *ai = NULL;
+	struct sockaddr_storage at;
+	socklen_t atLen = sizeof(at);
+	unsigned char *bytes;
+	size_t have = 0;
+	int listener, peer, status, yes = 1;
+	char host[HOST_LEN], service[SERVICE_LEN];
+
+	memset(&hints, 0, sizeof(hints));
+	hints.ai_family = AF_INET6;
+	hints.ai_socktype = SOCK_STREAM;
+	hints.ai_flags = AI_PASSIVE;
+	if (getaddrinfo(NULL, port ? port : "0", &hints, &ai) != 0 || ai == NULL) {
+		fprintf(stderr, "wmkeys: %s\n", _("not a port"));
+		return 2;
+	}
+	listener = socket(ai->ai_family, ai->ai_socktype | SOCK_CLOEXEC, 0);
+	if (listener >= 0) {
+		int no = 0;
+
+		setsockopt(listener, IPPROTO_IPV6, IPV6_V6ONLY, &no, sizeof(no));
+		setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+	}
+	if (listener < 0 || bind(listener, ai->ai_addr, ai->ai_addrlen) != 0 || listen(listener, 1) != 0 ||
+	    getsockname(listener, (struct sockaddr *)&at, &atLen) != 0 ||
+	    getnameinfo((struct sockaddr *)&at, atLen, NULL, 0, service, sizeof(service), NI_NUMERICSERV) != 0) {
+		fprintf(stderr, "wmkeys: %s: %s\n", _("can not listen"), strerror(errno));
+		freeaddrinfo(ai);
+		if (listener >= 0)
+			close(listener);
+		return 1;
+	}
+	freeaddrinfo(ai);
+	printf(_("Waiting on port %s. On the other computer: wmkeys send THIS-COMPUTER:%s\n"), service, service);
+	{
+		struct ifaddrs *ifs, *i;
+
+		if (getifaddrs(&ifs) == 0) {
+			for (i = ifs; i; i = i->ifa_next) {
+				if (i->ifa_addr == NULL || !(i->ifa_flags & IFF_UP) || (i->ifa_flags & IFF_LOOPBACK) ||
+				    (i->ifa_addr->sa_family != AF_INET && i->ifa_addr->sa_family != AF_INET6) ||
+				    getnameinfo(i->ifa_addr, i->ifa_addr->sa_family == AF_INET ? sizeof(struct sockaddr_in) :
+				    sizeof(struct sockaddr_in6), host, sizeof(host), NULL, 0, NI_NUMERICHOST) != 0)
+					continue;
+				printf(strchr(host, ':') ? "  [%s]:%s\n" : "  %s:%s\n", host, service);
+			}
+			freeifaddrs(ifs);
+		}
+	}
+	fflush(stdout);
+	atLen = sizeof(at);
+	peer = accept(listener, (struct sockaddr *)&at, &atLen);
+	close(listener);
+	if (peer < 0) {
+		fprintf(stderr, "wmkeys: %s\n", strerror(errno));
+		return 1;
+	}
+	if (getnameinfo((struct sockaddr *)&at, atLen, host, sizeof(host), NULL, 0, NI_NUMERICHOST) == 0)
+		printf(_("A backup comes from %s.\n"), host);
+	bytes = wmalloc(MAX_SENT);
+	for (;;) {
+		ssize_t n = read(peer, bytes + have, MAX_SENT - have);
+
+		if (n < 0 && errno == EINTR)
+			continue;
+		if (n <= 0)
+			break;
+		have += (size_t)n;
+		if (have == MAX_SENT)
+			break;
+	}
+	close(peer);
+	if (have == 0 || have == MAX_SENT) {
+		fprintf(stderr, "wmkeys: %s\n", _("what came is not a backup"));
+		wfree(bytes);
+		return 1;
+	}
+	status = restoreBytes(bytes, have, flag(argc, argv, "--replace"));
+	wfree(bytes);
+	return status;
+}
+
+/* send [--keyring-only] HOST:PORT: a backup made (the passphrase typed here) and sent to a computer
+ * that awaits it (wmkeys receive) */
+static int sendTo(int argc, char **argv)
+{
+	const char *to = operand(argc, argv), *colon;
+	char *host;
+	struct addrinfo hints, *ai = NULL, *a;
+	WMPropList *answer, *sealed;
+	int fd = -1, skipped, status = 1;
+
+	if (to == NULL || (colon = strrchr(to, ':')) == NULL || colon[1] == 0)
+		return 2;
+	host = to[0] == '[' && colon > to && colon[-1] == ']' ? wstrndup(to + 1, (size_t)(colon - to - 2)) :
+								  wstrndup(to, (size_t)(colon - to));
+	memset(&hints, 0, sizeof(hints));
+	hints.ai_socktype = SOCK_STREAM;
+	if (getaddrinfo(host, colon + 1, &hints, &ai) != 0) {
+		fprintf(stderr, "wmkeys: %s: %s\n", to, _("not an address"));
+		wfree(host);
+		return 2;
+	}
+	wfree(host);
+	answer = sealedBackup(argc, argv, &skipped);
+	if (answer == NULL) {
+		freeaddrinfo(ai);
+		return 1;
+	}
+	for (a = ai; a && fd < 0; a = a->ai_next) {
+		fd = socket(a->ai_family, a->ai_socktype | SOCK_CLOEXEC, a->ai_protocol);
+		if (fd >= 0 && connect(fd, a->ai_addr, a->ai_addrlen) != 0) {
+			close(fd);
+			fd = -1;
+		}
+	}
+	freeaddrinfo(ai);
+	sealed = pl_get(answer, "Backup");
+	if (fd < 0) {
+		fprintf(stderr, "wmkeys: %s: %s\n", to, _("can not be reached (is wmkeys receive waiting there?)"));
+	} else {
+		const unsigned char *p = WMGetPLDataBytes(sealed);
+		size_t left = (size_t)WMGetPLDataLength(sealed);
+
+		signal(SIGPIPE, SIG_IGN);
+		while (left > 0) {
+			ssize_t n = write(fd, p, left);
+
+			if (n < 0 && errno == EINTR)
+				continue;
+			if (n <= 0)
+				break;
+			p += n;
+			left -= (size_t)n;
+		}
+		if (left == 0 && shutdown(fd, SHUT_WR) == 0) {
+			printf(_("Sent (%u bytes). On the other computer, type the same passphrase.\n"),
+			       WMGetPLDataLength(sealed));
+			status = 0;
+		} else {
+			fprintf(stderr, "wmkeys: %s: %s\n", to, _("the backup could not be sent whole"));
+		}
+		close(fd);
+	}
+	if (skipped)
+		printf(_("%d files were not taken (too large, outside your home, or not readable).\n"), skipped);
+	WMReleasePropList(answer);
+	return status;
+}
+
 static void usage(FILE *to)
 {
 	fprintf(to, "%s",
@@ -699,7 +1187,17 @@ static void usage(FILE *to)
 		  "  set-secret [--env NAME] [--project NAME] NAME\n"
 		  "                                       a value read (not shown) and kept\n"
 		  "  run [--env NAME] [--project NAME] [--] COMMAND...\n"
-		  "                                       the command, given the project's secrets once you allow it\n"));
+		  "                                       the command, given the project's secrets once you allow it\n\n"
+		  "  backup [--keyring-only] FILE        the keyring and the files of your keys (SSH, GnuPG, wmkeys),\n"
+		  "                                       sealed by a passphrase you type in the window that opens\n"
+		  "  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n"
+		  "                                       the files written back (those there kept, unless --replace)\n"
+		  "  send [--keyring-only] HOST:PORT     a backup sent to a computer where wmkeys receive waits\n"
+		  "  receive [--port N] [--replace]      a backup awaited from wmkeys send, then restored\n\n"
+		  "  proxy --secret NAME --to URL --url-variable VAR [--header 'NAME: {}'] -- COMMAND\n"
+		  "                                       the command run with VAR set to an address of this computer;\n"
+		  "                                       its requests there go to URL with the secret in the header\n"
+		  "                                       (Authorization: Bearer {}): the command never gets it\n"));
 }
 
 int cli_main(int argc, char **argv)
@@ -733,6 +1231,16 @@ int cli_main(int argc, char **argv)
 		status = setSecret(argc, argv);
 	else if (strcmp(cmd, "run") == 0)
 		status = runCommand(argc, argv);
+	else if (strcmp(cmd, "backup") == 0)
+		status = backup(argc, argv);
+	else if (strcmp(cmd, "restore") == 0)
+		status = restore(argc, argv);
+	else if (strcmp(cmd, "proxy") == 0)
+		status = proxyCommand(argc, argv);
+	else if (strcmp(cmd, "send") == 0)
+		status = sendTo(argc, argv);
+	else if (strcmp(cmd, "receive") == 0)
+		status = receive(argc, argv);
 	else if (strcmp(cmd, "--help") == 0 || strcmp(cmd, "-h") == 0 || strcmp(cmd, "help") == 0) {
 		usage(stdout);
 		return 0;

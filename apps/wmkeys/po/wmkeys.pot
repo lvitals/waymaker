@@ -379,6 +379,15 @@ msgstr ""
 msgid "until %s"
 msgstr ""
 
+msgid "%s, environment %s"
+msgstr ""
+
+msgid "changed %s"
+msgstr ""
+
+msgid "The commands of the project \"%s\" will no longer get %s."
+msgstr ""
+
 msgid "Accounts"
 msgstr ""
 
@@ -536,6 +545,27 @@ msgid "revoked"
 msgstr ""
 
 msgid "Grant"
+msgstr ""
+
+msgid "Project Secret"
+msgstr ""
+
+msgid "Project"
+msgstr ""
+
+msgid "Environment"
+msgstr ""
+
+msgid "none"
+msgstr ""
+
+msgid "Kept"
+msgstr ""
+
+msgid "Changed"
+msgstr ""
+
+msgid "Its value is sealed: only a command you allow on the screen gets it (wmkeys run -- COMMAND, in the project's folder)."
 msgstr ""
 
 msgid "New Agent Access…"
@@ -721,6 +751,12 @@ msgstr ""
 msgid "No agent may ask for anything"
 msgstr ""
 
+msgid "Projects"
+msgstr ""
+
+msgid "No project secret yet: in a project's folder, wmkeys import-env"
+msgstr ""
+
 msgid "Providers"
 msgstr ""
 
@@ -772,7 +808,64 @@ msgstr ""
 msgid "wmkeys: the project \"%s\" has no secret in the keyring (wmkeys import-env)\n"
 msgstr ""
 
-msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n\n  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--file FILE]... [FILE]...\n                                       the project's secrets read from its files (never changed)\n                                       and kept in the keyring\n  set-secret [--env NAME] [--project NAME] NAME\n                                       a value read (not shown) and kept\n  run [--env NAME] [--project NAME] [--] COMMAND...\n                                       the command, given the project's secrets once you allow it\n"
+msgid "Type the backup's passphrase in the window that opens.\n"
+msgstr ""
+
+msgid "the broker gave no backup"
+msgstr ""
+
+msgid "wmkeys: %s is there already: choose another name\n"
+msgstr ""
+
+msgid "the backup can not be written"
+msgstr ""
+
+msgid "Backup written to %s (%u bytes).\n"
+msgstr ""
+
+msgid "%d files were not taken (too large, outside your home, or not readable).\n"
+msgstr ""
+
+msgid "no home to restore the files in (HOME)"
+msgstr ""
+
+msgid "Keyring: %s items made, %s replaced. Files: %d written, %d already there (kept), %d failed.\n"
+msgstr ""
+
+msgid "Those already there were kept: restore --replace writes over them.\n"
+msgstr ""
+
+msgid "the backup can not be read"
+msgstr ""
+
+msgid "not a port"
+msgstr ""
+
+msgid "can not listen"
+msgstr ""
+
+msgid "Waiting on port %s. On the other computer: wmkeys send THIS-COMPUTER:%s\n"
+msgstr ""
+
+msgid "A backup comes from %s.\n"
+msgstr ""
+
+msgid "what came is not a backup"
+msgstr ""
+
+msgid "not an address"
+msgstr ""
+
+msgid "can not be reached (is wmkeys receive waiting there?)"
+msgstr ""
+
+msgid "Sent (%u bytes). On the other computer, type the same passphrase.\n"
+msgstr ""
+
+msgid "the backup could not be sent whole"
+msgstr ""
+
+msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n\n  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--file FILE]... [FILE]...\n                                       the project's secrets read from its files (never changed)\n                                       and kept in the keyring\n  set-secret [--env NAME] [--project NAME] NAME\n                                       a value read (not shown) and kept\n  run [--env NAME] [--project NAME] [--] COMMAND...\n                                       the command, given the project's secrets once you allow it\n\n  backup [--keyring-only] FILE        the keyring and the files of your keys (SSH, GnuPG, wmkeys),\n                                       sealed by a passphrase you type in the window that opens\n  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n                                       the files written back (those there kept, unless --replace)\n  send [--keyring-only] HOST:PORT     a backup sent to a computer where wmkeys receive waits\n  receive [--port N] [--replace]      a backup awaited from wmkeys send, then restored\n\n  proxy --secret NAME --to URL --url-variable VAR [--header 'NAME: {}'] -- COMMAND\n                                       the command run with VAR set to an address of this computer;\n                                       its requests there go to URL with the secret in the header\n                                       (Authorization: Bearer {}): the command never gets it\n"
 msgstr ""
 
 msgid "no folder for the configuration (HOME)"
@@ -1732,13 +1825,64 @@ msgstr ""
 msgid "A project's name and the names of its secrets are needed"
 msgstr ""
 
+msgid "The secret can not be put in a header (it has lines)"
+msgstr ""
+
+msgid "The project \"%s\" has no secret %s"
+msgstr ""
+
+msgid "A project, a secret's name, an address (https:) and a header with {} are needed"
+msgstr ""
+
 msgid "A project's name is needed"
+msgstr ""
+
+msgid "The keyring gave nothing"
+msgstr ""
+
+msgid "the keyring (%d items) and %d files of your keys"
+msgstr ""
+
+msgid "A backup's files are each a path under your home and its bytes"
+msgstr ""
+
+msgid "This backup is damaged"
+msgstr ""
+
+msgid "This is not a backup of wmkeys"
 msgstr ""
 
 msgid "No operation"
 msgstr ""
 
 msgid "Unknown operation"
+msgstr ""
+
+msgid "Not enough memory for the backup's key"
+msgstr ""
+
+msgid "This backup asks for a cost wmkeys does not give"
+msgstr ""
+
+msgid "No answer"
+msgstr ""
+
+msgid "Not an HTTP request"
+msgstr ""
+
+msgid "No such address"
+msgstr ""
+
+msgid "The request is too long"
+msgstr ""
+
+msgid "A request's length is needed (Content-Length)"
+msgstr ""
+
+msgid "The request's head is too long"
+msgstr ""
+
+msgid "No port of this computer's loopback could be opened"
 msgstr ""
 
 msgid "The authorization of %s for \"%s\" was refused by the provider (expired or revoked): authorize it again in wmkeys."
@@ -1846,9 +1990,6 @@ msgstr ""
 msgid "The server's answer is malformed"
 msgstr ""
 
-msgid "No answer"
-msgstr ""
-
 msgid "Not an address that is asked (https: only)"
 msgstr ""
 
@@ -1885,6 +2026,12 @@ msgstr ""
 msgid "%s asks to keep these secrets of the project \"%s\":\n%s\n\nThose the project already has are replaced: a value changed (an address) could send the others elsewhere.\n\nThe command:\n%s\n\nin %s"
 msgstr ""
 
+msgid "Use a Secret for a Command?"
+msgstr ""
+
+msgid "%s asks to use the secret of the project \"%s\":\n%s\n\nfor the command:\n%s\n\nin %s\n\nThe command does not get it: its requests go through wmkeys, which adds it and sends them to %s only."
+msgstr ""
+
 msgid "Give Secrets to a Command?"
 msgstr ""
 
@@ -1898,4 +2045,34 @@ msgid "%s asks that the agent \"%s\" may use the account %s with the profile \"%
 msgstr ""
 
 msgid "A program"
+msgstr ""
+
+msgid "The passphrase is not right."
+msgstr ""
+
+msgid "At least %d letters: a few words you remember."
+msgstr ""
+
+msgid "The two are not the same."
+msgstr ""
+
+msgid "The same again:"
+msgstr ""
+
+msgid "Restore a Backup"
+msgstr ""
+
+msgid "Restore a Backup?"
+msgstr ""
+
+msgid "%s asks to restore a backup of wmkeys in this keyring: what it holds replaces what has the same name.\n\nThe command:\n%s\n\nin %s\n\nType the backup's passphrase."
+msgstr ""
+
+msgid "Make a Backup"
+msgstr ""
+
+msgid "Make a Backup?"
+msgstr ""
+
+msgid "%s asks for a backup of %s.\n\nThe command:\n%s\n\nin %s\n\nChoose a passphrase: it alone opens the backup, from any computer. Keep it apart from the backup; without it nothing can be restored."
 msgstr ""

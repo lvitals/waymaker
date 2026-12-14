@@ -1116,8 +1116,9 @@ void password_new(void)
 /* --- the accounts and the agents (sealed) ------------------------------------------------------- */
 
 static struct {
-	Place accounts, agents;
-	WMArray *clients, *tokens, *grants;	/* WMSecretItem* */
+	Place accounts, agents, projects;
+	WMArray *clients, *tokens, *grants;
+	WMArray *secrets;	/* WMSecretItem*: the secrets of projects */	/* WMSecretItem* */
 	WMArray *accountRows;	/* WMSecretItem* (not owned): the accounts' rows, each client then its profiles */
 	WMArray *texts;	/* char*: the texts the rows show */
 	WMPropList *providers;	/* the broker's Providers */
@@ -1211,6 +1212,61 @@ static void agentsRow(Place *p, int i, Row *out)
 		out->description = keep(wstrprintf(_("until %s"), gui_date(atol(exp))));
 }
 
+/* --- the secrets of projects: their names, never their values (only a command allowed gets them) */
+
+static int secretsCount(Place *p)
+{
+	(void)p;
+	return ac.secrets ? (int)WMGetArrayItemCount(ac.secrets) : 0;
+}
+
+/* "name/environment": the project and its environment apart */
+static char *projectOf(WMSecretItem *it, const char **env)
+{
+	const char *full = attrOr(it, PROJECT_ATTRIBUTE, "?"), *slash = strchr(full, '/');
+
+	*env = slash ? slash + 1 : NULL;
+	return slash ? wstrndup(full, (size_t)(slash - full)) : wstrdup(full);
+}
+
+static void secretsRow(Place *p, int i, Row *out)
+{
+	WMSecretItem *s = WMGetFromArray(ac.secrets, i);
+	const char *env;
+	char *project = projectOf(s, &env);
+
+	(void)p;
+	out->icon = "dialog-password";
+	out->sealed = True;
+	out->title = attrOr(s, NAME_ATTRIBUTE, "?");
+	out->subtitle = keep(env ? wstrprintf(_("%s, environment %s"), project, env) : wstrdup(project));
+	out->description = s->modified ? keep(wstrprintf(_("changed %s"), gui_date(s->modified))) : NULL;
+	wfree(project);
+}
+
+static void secretsDelete(Place *p, int i)
+{
+	WMSecretItem *s = WMGetFromArray(ac.secrets, i);
+	char *text;
+
+	(void)p;
+	if (s == NULL)
+		return;
+	text = wstrprintf(_("The commands of the project \"%s\" will no longer get %s."), attrOr(s, PROJECT_ATTRIBUTE, "?"),
+			  attrOr(s, NAME_ATTRIBUTE, "?"));
+	askDelete(_("Delete Secret"), text, s->path);
+	wfree(text);
+}
+
+/* by project, then by name */
+static int bySecret(const void *a, const void *b)
+{
+	WMSecretItem *x = *(WMSecretItem *const *)a, *y = *(WMSecretItem *const *)b;
+	int c = strcmp(attrOr(x, PROJECT_ATTRIBUTE, ""), attrOr(y, PROJECT_ATTRIBUTE, ""));
+
+	return c ? c : strcmp(attrOr(x, NAME_ATTRIBUTE, ""), attrOr(y, NAME_ATTRIBUTE, ""));
+}
+
 static void sealedFound(WMArray *items, const char *why, void *data)
 {
 	int i, j;
@@ -1221,6 +1277,9 @@ static void sealedFound(WMArray *items, const char *why, void *data)
 	WMFreeArray(ac.clients);
 	WMFreeArray(ac.tokens);
 	WMFreeArray(ac.grants);
+	if (ac.secrets)
+		WMFreeArray(ac.secrets);
+	ac.secrets = WMCreateArrayWithDestructor(8, (void (*)(void *))WMFreeSecretItem);
 	ac.clients = WMCreateArrayWithDestructor(4, (void (*)(void *))WMFreeSecretItem);
 	ac.tokens = WMCreateArrayWithDestructor(4, (void (*)(void *))WMFreeSecretItem);
 	ac.grants = WMCreateArrayWithDestructor(4, (void (*)(void *))WMFreeSecretItem);
@@ -1230,7 +1289,8 @@ static void sealedFound(WMArray *items, const char *why, void *data)
 		WMSecretItem *it = WMGetFromArray(items, i);
 		const char *kind = attr(it, KIND_ATTRIBUTE);
 		WMArray *to = kind == NULL ? NULL : strcmp(kind, KIND_CLIENT) == 0 ? ac.clients :
-			      strcmp(kind, KIND_TOKEN) == 0 ? ac.tokens : strcmp(kind, KIND_GRANT) == 0 ? ac.grants : NULL;
+			      strcmp(kind, KIND_TOKEN) == 0 ? ac.tokens : strcmp(kind, KIND_GRANT) == 0 ? ac.grants :
+			      strcmp(kind, KIND_SECRET) == 0 ? ac.secrets : NULL;
 
 		if (to) {
 			WMAddToArray(to, it);
@@ -1250,8 +1310,10 @@ static void sealedFound(WMArray *items, const char *why, void *data)
 				WMAddToArray(ac.accountRows, k);
 		}
 	}
+	WMSortArray(ac.secrets, bySecret);
 	view_changed(&ac.accounts);
 	view_changed(&ac.agents);
+	view_changed(&ac.projects);
 	if (ac.again) {
 		ac.again = False;
 		sealedRefresh();
@@ -1283,9 +1345,10 @@ static void providersCame(WMPropList *answer, const char *why, void *data)
 
 		wfree(noHelper);
 		noHelper = wstrdup(why ? why : helper_why());
-		ac.accounts.empty = ac.agents.empty = providersPlace.empty = noHelper;
+		ac.accounts.empty = ac.agents.empty = ac.projects.empty = providersPlace.empty = noHelper;
 		view_changed(&ac.accounts);
 		view_changed(&ac.agents);
+		view_changed(&ac.projects);
 		view_changed(&providersPlace);
 		return;
 	}
@@ -1827,6 +1890,41 @@ static void sealedChosen(WMWidget *w, void *data)
 		account_import(NULL);
 		break;
 	}
+}
+
+static void deleteSecretClicked(WMWidget *w, void *data)
+{
+	Sealed *s = data;
+	char *text = wstrprintf(_("The commands of the project \"%s\" will no longer get %s."),
+				attrOr(s->it, PROJECT_ATTRIBUTE, "?"), attrOr(s->it, NAME_ATTRIBUTE, "?"));
+
+	(void)w;
+	askDelete(_("Delete Secret"), text, s->it->path);
+	wfree(text);
+	panel_close(s->panel);
+}
+
+static void secretsOpen(Place *p, int i)
+{
+	WMSecretItem *it = WMGetFromArray(ac.secrets, i);
+	const char *env;
+	char *project = projectOf(it, &env);
+	Sealed *s = sealedPanel(it, _("Project Secret"), "dialog-password", attrOr(it, NAME_ATTRIBUTE, "?"), project);
+	WMBox *row;
+
+	(void)p;
+	panel_field(s->panel, _("Project"), project);
+	panel_field(s->panel, _("Environment"), env ? env : _("none"));
+	panel_field(s->panel, _("Kept"), it->created ? gui_date(it->created) : NULL);
+	panel_field(s->panel, _("Changed"), it->modified ? gui_date(it->modified) : NULL);
+	panel_warning(s->panel, _("Its value is sealed: only a command you allow on the screen gets it "
+				  "(wmkeys run -- COMMAND, in the project's folder)."));
+	row = panel_row(s->panel);
+	panel_button(row, _("Delete"), deleteSecretClicked, s);
+	WMAddBoxSpace(row, 0, True);
+	WMMapSubwidgets(row);
+	panel_show(s->panel);
+	wfree(project);
 }
 
 static void agentsMenu(Place *p, WMMenu *m)
@@ -2415,8 +2513,17 @@ void passwords_start(void)
 	ac.agents.menu = agentsMenu;
 	ac.agents.delete_item = agentsDelete;
 	ac.agents.make = grant_new;
+	ac.projects.section = SECTION_ACCOUNTS;
+	ac.projects.name = wstrdup(_("Projects"));
+	ac.projects.icon = "folder";
+	ac.projects.empty = _("No project secret yet: in a project's folder, wmkeys import-env");
+	ac.projects.count = secretsCount;
+	ac.projects.row = secretsRow;
+	ac.projects.open = secretsOpen;
+	ac.projects.delete_item = secretsDelete;
 	view_add_place(&ac.accounts);
 	view_add_place(&ac.agents);
+	view_add_place(&ac.projects);
 	providersPlace.section = SECTION_ACCOUNTS;
 	providersPlace.name = wstrdup(_("Providers"));
 	providersPlace.icon = "network-workgroup";

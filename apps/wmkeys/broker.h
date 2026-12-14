@@ -25,6 +25,11 @@ typedef void HttpsDone(int status, const char *body, size_t len, const char *why
 /* a request to an https: address (http: to this computer's loopback alone); form: a body
  * application/x-www-form-urlencoded, NULL for a GET; bearer: an access token to send */
 void https_request(const char *url, const char *form, const char *bearer, HttpsDone *done, void *data);
+/* any request (method, header lines each ended by CRLF, a body): the answer's status, its header lines and
+ * its body (whole: a stream arrives at once); status 0 with why when none came */
+typedef void HttpsRawDone(int status, const char *head, const char *body, size_t len, const char *why, void *data);
+void https_send(const char *url, const char *method, const char *headers, const char *body, size_t bodyLen,
+		HttpsRawDone *done, void *data);
 Bool https_init(void);
 /* a value written for a form or a query (new) */
 char *url_encode(const char *s);
@@ -42,6 +47,7 @@ Bool keyring_open(int fd);	/* the pair's end; False when it is not there */
 /* Search, Get, Put, Delete (helper.c of wmsecrets): the keyring unlocked first when it must */
 void keyring_ask(const char *op, WMPropList *attributes, const char *label, const unsigned char *secret, size_t len,
 		 KeyringDone *done, void *data);
+void keyring_send(WMPropList *request, KeyringDone *done, void *data);	/* a request of its own (Export, Import), taken */
 
 /* --- the OAuth providers and accounts (oauth.c) ------------------------------------------ */
 
@@ -90,11 +96,42 @@ typedef struct {
 	char *project;
 	char *names;	/* the names asked, joined by ", " */
 	Bool keep;	/* to be kept (replaced when there), not given */
+	char *proxyTo;	/* not given: put by the broker into the requests the command sends here, to this address */
 } RunAsked;
 
 /* the person asked on the screen: allowed, and for how many hours the same command in the same
  * folder is not asked again (0: this time only); -1: refused */
 void confirm_run(RunAsked *asked, ConfirmDone *done, void *data);
+
+/* a backup made, or restored: the passphrase typed by the person on the screen (never by the program
+ * that asks) */
+typedef struct {
+	char *program, *command, *folder;
+	Bool restore;
+	char *what;	/* what it holds, said to the person */
+} BackupAsked;
+
+/* the passphrase typed (NULL: refused): True when it opens what it must (the window closes), False
+ * to ask again (not the right one) */
+typedef Bool PassphraseDone(const char *passphrase, void *data);
+void confirm_passphrase(BackupAsked *asked, PassphraseDone *done, void *data);
+#define BACKUP_MIN_PASSPHRASE 12	/* letters, at least */
+/* the cost of a backup's key made now (Argon2id: operations, memory): libsodium's sensitive one;
+ * the broker of the tests makes it small */
+void confirm_backup_cost(unsigned long long *ops, size_t *mem);
+
+/* --- a backup sealed by a passphrase (backup.c) ------------------------------------------- */
+
+Bool backup_init(void);	/* libsodium ready */
+WMData *backup_seal(const char *plain, size_t len, const char *passphrase, char **why);	/* new; NULL: why */
+Bool backup_is(const unsigned char *data, size_t len);
+/* what it holds (new); NULL: why said, or why NULL: not the passphrase */
+char *backup_open(const unsigned char *data, size_t len, const char *passphrase, char **why);
+/* a proxy to an address (https:), the header line given (its secret in it) put into each request sent
+ * through it: its address on the loopback (new), until the owner's connection closes; NULL: why said */
+char *proxy_open(void *owner, const char *to, const char *header, char **why);
+void proxy_close_all(void *owner);
+
 WMScreen *broker_screen(void);	/* the screen, opened the first time; NULL without a display */
 
 #endif
