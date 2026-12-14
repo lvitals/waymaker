@@ -922,6 +922,7 @@ void ssh_start(void)
 	ssh.place.export_item = sshExportItem;
 	ssh.place.delete_item = sshDeleteItem;
 	ssh.place.remote_setup = sshRemoteSetup;
+	ssh.place.make = ssh_new;
 	view_add_place(&ssh.place);
 	/* its changes, by whatever program, as they happen */
 	mkdir(dir, 0700);

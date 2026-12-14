@@ -2968,6 +2968,7 @@ static void startPage(Page *p, Kind kind, int section, const char *name, const c
 	p->place.open = keysOpen;
 	p->place.export_item = keysExport;
 	p->place.delete_item = kind == KIND_TRUST ? NULL : keysDelete;
+	p->place.make = kind == KIND_PGP ? pgp_new : kind == KIND_X509 ? certificate_request : NULL;
 	if (kind == KIND_PGP) {
 		p->place.filters = pgpFilters;
 		p->place.filter = FILTER_ANY;

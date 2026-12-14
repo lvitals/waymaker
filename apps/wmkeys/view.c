@@ -229,6 +229,15 @@ static void propertiesChosen(WMWidget *w, void *data)
 		v.menuPlace->properties(v.menuPlace);
 }
 
+/* the button of an empty place: a new item of its kind, as its entry of the + menu makes it */
+static void emptyAddClicked(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	if (v.current && v.current->make)
+		v.current->make();
+}
+
 /* the place's own menu: what it does, its filters, its properties */
 static WMMenu *placeMenu(Place *pl)
 {
@@ -424,7 +433,7 @@ static void showItems(void)
 	}
 	showEmpty(v.nshown == 0 ? *wanted ? _("Nothing found") : pl && pl->empty ? pl->empty :
 				  _("This collection seems to be empty") : NULL, *wanted ? "system-search-symbolic" : pl ? pl->icon : NULL,
-		  !*wanted && pl && !pl->locked);
+		  !*wanted && pl && pl->make && !pl->locked);
 	WMSetLabelText(v.title, pl ? pl->name : "");
 	if (v.placeMore)
 		WMSetButtonEnabled(v.placeMore, pl && (pl->menu || pl->filters || pl->properties));
@@ -677,6 +686,7 @@ static void addClicked(WMWidget *w, void *data)
 	};
 	int i;
 
+	(void)w;
 	(void)data;
 	if (v.addMenu == NULL) {
 		v.addMenu = WMCreateMenu(app.scr, NULL);
@@ -690,8 +700,7 @@ static void addClicked(WMWidget *w, void *data)
 		WMSetMenuItemIconName(v.addMenu, WMAddMenuItem(v.addMenu, _("Import from File\xe2\x80\xa6"), importFile, NULL),
 				      "document-open");
 	}
-	/* under the button clicked: the + one, or the one of an empty place */
-	popUnder(v.addMenu, w ? (WMButton *)w : v.add);
+	popUnder(v.addMenu, v.add);
 }
 
 enum { MORE_FIND, MORE_SYNC, MORE_PREFERENCES, MORE_SHORTCUTS, MORE_ABOUT };
@@ -1040,7 +1049,7 @@ void view_open(void)
 	v.emptyAdd = WMCreateButton(v.emptyAddRow, WBTMomentaryPush);
 	WMSetButtonText(v.emptyAdd, _("Add New Items"));
 	WMSetButtonImageDefault(v.emptyAdd);
-	WMSetButtonAction(v.emptyAdd, addClicked, NULL);
+	WMSetButtonAction(v.emptyAdd, emptyAddClicked, NULL);
 	WMAddBoxWidget(v.emptyAddRow, v.emptyAdd, False, False);
 	WMAddBoxSpace(v.emptyAddRow, 0, True);
 	WMMapSubwidgets(v.emptyAddRow);

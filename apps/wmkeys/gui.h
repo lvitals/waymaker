@@ -52,6 +52,7 @@ struct Place {
 	void (*delete_item)(Place *p, int index);
 	void (*remote_setup)(Place *p, int index);
 	void (*properties)(Place *p);	/* the place's own panel, NULL: none */
+	void (*make)(void);	/* a new item of its kind, as the + menu makes it (its empty view's button); NULL: none */
 	const char *const *filters;	/* its filters, NULL ended, in its menu; NULL: none */
 	int filter;
 	void *data;

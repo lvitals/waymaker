@@ -981,6 +981,7 @@ static void collectionsFound(WMArray *collections, const char *why, void *data)
 			k->place.copy_secret = keyringCopy;
 			k->place.delete_item = keyringDelete;
 			k->place.properties = keyringProperties;
+			k->place.make = password_new;
 			WMAddToArray(kr.keyrings, k);
 		}
 		wfree(k->place.name);
@@ -1445,6 +1446,12 @@ static void importAnswered(Form *f, Bool ok, void *data)
 	memset(json, 0, strlen(json));
 	wfree(json);
 	wfree(account);
+}
+
+/* an account: from the file of its client, asked */
+static void accountNew(void)
+{
+	account_import(NULL);
 }
 
 void account_import(const char *given)
@@ -2397,6 +2404,7 @@ void passwords_start(void)
 	ac.accounts.open = accountsOpen;
 	ac.accounts.menu = accountsMenu;
 	ac.accounts.delete_item = accountsDelete;
+	ac.accounts.make = accountNew;
 	ac.agents.section = SECTION_ACCOUNTS;
 	ac.agents.name = wstrdup(_("Agents"));
 	ac.agents.icon = "system-users";
@@ -2406,6 +2414,7 @@ void passwords_start(void)
 	ac.agents.open = agentsOpen;
 	ac.agents.menu = agentsMenu;
 	ac.agents.delete_item = agentsDelete;
+	ac.agents.make = grant_new;
 	view_add_place(&ac.accounts);
 	view_add_place(&ac.agents);
 	providersPlace.section = SECTION_ACCOUNTS;
@@ -2416,6 +2425,7 @@ void passwords_start(void)
 	providersPlace.row = providersRow;
 	providersPlace.open = providersOpen;
 	providersPlace.menu = providersMenu;
+	providersPlace.make = provider_new;
 	view_add_place(&providersPlace);
 	WMSecretsWatch(keyringChanged, &kr);
 	keyringsRefresh();
