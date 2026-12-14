@@ -44,6 +44,10 @@
  *   wmkeys restore [--replace] FILE
  *        a backup opened by its passphrase, typed there: the items to the
  *        keyring, the files back (those there kept, unless --replace)
+ *   wmkeys import-keyring [FILE]
+ *        another secrets daemon's keyring file (by default
+ *        $XDG_DATA_HOME/keyrings/login.keyring), its password typed on the
+ *        broker's window, what changes said there; the file never changed
  *   wmkeys send [--keyring-only] HOST:PORT, wmkeys receive [--port N]
  *        a backup from one computer to another, sealed by the passphrase
  *        typed on the one and opened by the same typed on the other
@@ -1730,6 +1734,57 @@ static int sendTo(int argc, char **argv)
 	return status;
 }
 
+/* labels under their heading, one a line (they have spaces) */
+static void saidLabels(const char *heading, WMPropList *labels)
+{
+	int i;
+
+	if (labels == NULL || !WMIsPLArray(labels) || WMGetPropListItemCount(labels) == 0)
+		return;
+	printf("%s (%d):\n", heading, WMGetPropListItemCount(labels));
+	for (i = 0; i < WMGetPropListItemCount(labels); i++) {
+		const char *l = WMGetFromPLString(WMGetFromPLArray(labels, i));
+
+		printf("  %s\n", *l ? l : _("(no name)"));
+	}
+}
+
+/* import-keyring [FILE]: another secrets daemon's keyring file (by default its login keyring,
+ * $XDG_DATA_HOME/keyrings/login.keyring), opened by its password on the broker's window; what changes
+ * said there, then kept; the file never changed */
+static int importKeyring(int argc, char **argv)
+{
+	const char *given = operand(argc, argv);
+	char *path = given ? wstrdup(given) : wxdguserdir(WXDGData, "keyrings/login.keyring"), *bytes;
+	const char *base;
+	struct stat st;
+	WMPropList *request, *answer;
+
+	if (path == NULL || stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > (off_t)MAX_SENT ||
+	    (bytes = gui_read_file(path, (size_t)st.st_size + 1)) == NULL) {
+		fprintf(stderr, "wmkeys: %s: %s\n", path ? path : "keyrings/login.keyring", _("the keyring file can not be read"));
+		wfree(path);
+		return 1;
+	}
+	base = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;
+	request = pl_dict("Op", "ImportKeyring", "File", path, NULL);
+	pl_put(request, "Data", WMCreatePLDataWithBytes((unsigned char *)bytes, (unsigned)st.st_size));
+	memset(bytes, 0, (size_t)st.st_size);
+	wfree(bytes);
+	printf(_("Type the password of %s in the window that opens.\n"), base);
+	fflush(stdout);
+	answer = ask(request);
+	wfree(path);
+	if (answer == NULL)
+		return 1;
+	saidLabels(_("New"), pl_get(answer, "Made"));
+	saidLabels(_("Updated"), pl_get(answer, "Changed"));
+	saidLabels(_("Already the same"), pl_get(answer, "Same"));
+	printf("%s", _("The keyring file was not changed.\n"));
+	WMReleasePropList(answer);
+	return 0;
+}
+
 static void usage(FILE *to)
 {
 	fprintf(to, "%s",
@@ -1768,6 +1823,8 @@ static void usage(FILE *to)
 		  "                                       accounts, projects, ssh, gnupg, wmkeys (--project: those alone)\n"
 		  "  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n"
 		  "                                       the files written back (those there kept, unless --replace)\n"
+		  "  import-keyring [FILE]               another program's keyring file ($XDG_DATA_HOME/keyrings/login.keyring),\n"
+		  "                                       its password typed in the window that opens; never changed\n"
 		  "  send [--keyring-only] HOST:PORT     a backup sent to a computer where wmkeys receive waits\n"
 		  "  receive [--port N] [--replace]      a backup awaited from wmkeys send, then restored\n\n"
 		  "  proxy --secret NAME --to URL --url-variable VAR [--header 'NAME: {}'] -- COMMAND\n"
@@ -1817,6 +1874,8 @@ int cli_main(int argc, char **argv)
 		status = listVars(argc, argv);
 	else if (strcmp(cmd, "proxy") == 0)
 		status = proxyCommand(argc, argv);
+	else if (strcmp(cmd, "import-keyring") == 0)
+		status = importKeyring(argc, argv);
 	else if (strcmp(cmd, "send") == 0)
 		status = sendTo(argc, argv);
 	else if (strcmp(cmd, "receive") == 0)

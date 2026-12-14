@@ -100,6 +100,7 @@ typedef struct {
 	/* keep: what changes, by name (", " joined; NULL: none): new, changed, the same (not written again), in the
 	 * keyring but not in what is kept (left as they are) */
 	char *made, *changed, *same, *absent;
+	char *from;	/* keep: what is kept comes from this keyring file, not a project's */
 	Bool show;	/* shown on the screen of wmkeys, not given to a command */
 } RunAsked;
 
@@ -112,6 +113,7 @@ void confirm_run(RunAsked *asked, ConfirmDone *done, void *data);
 typedef struct {
 	char *program, *command, *folder;
 	Bool restore;
+	Bool foreign;	/* the password of another keyring's file (what: its name), not a backup's passphrase */
 	char *what;	/* what it holds, said to the person */
 } BackupAsked;
 
@@ -131,6 +133,11 @@ WMData *backup_seal(const char *plain, size_t len, const char *passphrase, char 
 Bool backup_is(const unsigned char *data, size_t len);
 /* what it holds (new); NULL: why said, or why NULL: not the passphrase */
 char *backup_open(const unsigned char *data, size_t len, const char *passphrase, char **why);
+
+/* a keyring file of another secrets daemon (keyringfile.c): its items (Label, Attributes, ContentType, Secret; new)
+ * and its name (new); NULL: why said, or why NULL: not its password */
+Bool keyringfile_is(const unsigned char *data, size_t len);
+WMPropList *keyringfile_open(const unsigned char *data, size_t len, const char *password, char **name, char **why);
 /* a proxy to an address (https:), the header line given (its secret in it) put into each request sent
  * through it: its address on the loopback (new), until the owner's connection closes; NULL: why said */
 char *proxy_open(void *owner, const char *to, const char *header, char **why);

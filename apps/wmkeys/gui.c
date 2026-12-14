@@ -3897,3 +3897,53 @@ char *backup_file_name(void)
 	strftime(when, sizeof(when), "%Y-%m-%d_%H-%M-%S", localtime(&now));
 	return wstrprintf("wmkeys-backup-%s-%s.wmkb", host, when);
 }
+
+/* --- another secrets daemon's keyring file brought in: chosen here, its password typed on the broker's
+ * window, what changes said and allowed there ------------------------------------------------------ */
+
+static void keyringBrought(WMPropList *answer, const char *why, void *data)
+{
+	char *made, *changed, *same, *text;
+
+	(void)data;
+	if (answer == NULL) {
+		if (why)
+			gui_error(_("Import a Keyring"), why);
+		return;
+	}
+	made = namesSaid(_("New"), pl_get(answer, "Made"));
+	changed = namesSaid(_("Updated"), pl_get(answer, "Changed"));
+	same = namesSaid(_("Already the same"), pl_get(answer, "Same"));
+	text = wstrprintf(_("%s%s%s\nThe keyring file was not changed."), made, changed, same);
+	WMShowAlertPanel(app.scr, app.win, _("Import a Keyring"), text, _("OK"), NULL, NULL, NULL, NULL);
+	wfree(text);
+	wfree(made);
+	wfree(changed);
+	wfree(same);
+	keyringsRefresh();
+}
+
+void gui_import_keyring(void)
+{
+	char *dir = wxdguserdir(WXDGData, "keyrings"), *path, *bytes;
+	struct stat st;
+	WMPropList *request;
+
+	path = gui_open_file(_("Another Program's Keyring File"), dir && access(dir, R_OK) == 0 ? dir : NULL);
+	wfree(dir);
+	if (path == NULL)
+		return;
+	if (stat(path, &st) != 0 || !S_ISREG(st.st_mode) || (size_t)st.st_size > MAX_BACKUP ||
+	    (bytes = gui_read_file(path, (size_t)st.st_size + 1)) == NULL) {
+		gui_error(_("Import a Keyring"), _("The keyring file can not be read."));
+		wfree(path);
+		return;
+	}
+	request = pl_dict("Op", "ImportKeyring", "File", path, NULL);
+	pl_put(request, "Data", WMCreatePLDataWithBytes((unsigned char *)bytes, (unsigned)st.st_size));
+	memset(bytes, 0, (size_t)st.st_size);
+	wfree(bytes);
+	wfree(path);
+	broker_call(request, keyringBrought, NULL);
+	WMReleasePropList(request);
+}

@@ -82,6 +82,9 @@ msgstr ""
 msgid "Project Variables — a project's .env, kept in the keyring"
 msgstr ""
 
+msgid "Another Program's Keyring — its passwords brought here (login.keyring)"
+msgstr ""
+
 msgid "Import from File…"
 msgstr ""
 
@@ -982,6 +985,18 @@ msgstr ""
 msgid "The backup can not be read."
 msgstr ""
 
+msgid "Import a Keyring"
+msgstr ""
+
+msgid "%s%s%s\nThe keyring file was not changed."
+msgstr ""
+
+msgid "Another Program's Keyring File"
+msgstr ""
+
+msgid "The keyring file can not be read."
+msgstr ""
+
 msgid "the grant can not be read"
 msgstr ""
 
@@ -1144,7 +1159,16 @@ msgstr ""
 msgid "the backup could not be sent whole"
 msgstr ""
 
-msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n\n  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--only PATTERN]... [--file FILE]...\n             [--choose] [--yes] [--fill] [FILE]...\n                                       the project's secrets read from its files (never changed) and\n                                       kept in the keyring: the files chosen (--choose), what they hold\n                                       listed, then what changes shown before it is kept\n                                       (--fill: an example file, its empty secrets asked for)\n  update-env [--env NAME] [--only PATTERN]... [--yes]\n                                       a project imported already, brought up to date with its files:\n                                       what is new, updated, the same, said\n  set-secret [--env NAME] [--project NAME] [--show] NAME\n                                       a value read (not shown) and kept\n  run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...\n                                       the command, given the project's variables (its secrets once you\n                                       allow it); --pass FLAG puts FLAG NAME in place of {} for each\n                                       (podman run: --pass -e -- podman run {} IMAGE)\n  vars [--folder DIR] [--env NAME] [--names]\n                                       the names of the project's variables, no value (--names: one a line)\n\n  backup [--keyring-only] [--parts LIST] [--project NAME]... [FILE]\n                                       the keyring and the files of your keys, sealed by a passphrase you\n                                       type in the window that opens; all, or the parts listed: passwords,\n                                       accounts, projects, ssh, gnupg, wmkeys (--project: those alone)\n  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n                                       the files written back (those there kept, unless --replace)\n  send [--keyring-only] HOST:PORT     a backup sent to a computer where wmkeys receive waits\n  receive [--port N] [--replace]      a backup awaited from wmkeys send, then restored\n\n  proxy --secret NAME --to URL --url-variable VAR [--header 'NAME: {}'] -- COMMAND\n                                       the command run with VAR set to an address of this computer;\n                                       its requests there go to URL with the secret in the header\n                                       (Authorization: Bearer {}): the command never gets it\n"
+msgid "the keyring file can not be read"
+msgstr ""
+
+msgid "Type the password of %s in the window that opens.\n"
+msgstr ""
+
+msgid "The keyring file was not changed.\n"
+msgstr ""
+
+msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n\n  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--only PATTERN]... [--file FILE]...\n             [--choose] [--yes] [--fill] [FILE]...\n                                       the project's secrets read from its files (never changed) and\n                                       kept in the keyring: the files chosen (--choose), what they hold\n                                       listed, then what changes shown before it is kept\n                                       (--fill: an example file, its empty secrets asked for)\n  update-env [--env NAME] [--only PATTERN]... [--yes]\n                                       a project imported already, brought up to date with its files:\n                                       what is new, updated, the same, said\n  set-secret [--env NAME] [--project NAME] [--show] NAME\n                                       a value read (not shown) and kept\n  run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...\n                                       the command, given the project's variables (its secrets once you\n                                       allow it); --pass FLAG puts FLAG NAME in place of {} for each\n                                       (podman run: --pass -e -- podman run {} IMAGE)\n  vars [--folder DIR] [--env NAME] [--names]\n                                       the names of the project's variables, no value (--names: one a line)\n\n  backup [--keyring-only] [--parts LIST] [--project NAME]... [FILE]\n                                       the keyring and the files of your keys, sealed by a passphrase you\n                                       type in the window that opens; all, or the parts listed: passwords,\n                                       accounts, projects, ssh, gnupg, wmkeys (--project: those alone)\n  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n                                       the files written back (those there kept, unless --replace)\n  import-keyring [FILE]               another program's keyring file ($XDG_DATA_HOME/keyrings/login.keyring),\n                                       its password typed in the window that opens; never changed\n  send [--keyring-only] HOST:PORT     a backup sent to a computer where wmkeys receive waits\n  receive [--port N] [--replace]      a backup awaited from wmkeys send, then restored\n\n  proxy --secret NAME --to URL --url-variable VAR [--header 'NAME: {}'] -- COMMAND\n                                       the command run with VAR set to an address of this computer;\n                                       its requests there go to URL with the secret in the header\n                                       (Authorization: Bearer {}): the command never gets it\n"
 msgstr ""
 
 msgid "no folder for the configuration (HOME)"
@@ -2149,6 +2173,12 @@ msgstr ""
 msgid "This is not a backup of wmkeys"
 msgstr ""
 
+msgid "This is not a keyring file this broker reads (version 0, AES)"
+msgstr ""
+
+msgid "a keyring file"
+msgstr ""
+
 msgid "No operation"
 msgstr ""
 
@@ -2180,6 +2210,12 @@ msgid "The request's head is too long"
 msgstr ""
 
 msgid "No port of this computer's loopback could be opened"
+msgstr ""
+
+msgid "The keyring file could not be opened"
+msgstr ""
+
+msgid "This keyring file is damaged"
 msgstr ""
 
 msgid "The authorization of %s for \"%s\" was refused by the provider (expired or revoked): authorize it again in wmkeys."
@@ -2296,6 +2332,9 @@ msgstr ""
 msgid "The keyring stayed locked"
 msgstr ""
 
+msgid "%s asks to bring into this keyring the items of the keyring \"%s\" (%s).\n"
+msgstr ""
+
 msgid "%s asks to keep secrets of the project \"%s\".\n"
 msgstr ""
 
@@ -2383,13 +2422,19 @@ msgstr ""
 msgid "The same again:"
 msgstr ""
 
+msgid "Import a Keyring?"
+msgstr ""
+
+msgid "%s asks to bring into this keyring the items of the keyring file:\n%s\n\nThe command: %s%s%s\n\nType that keyring's password (often the login's when it was made). Nothing is kept before you see what changes; the file is never changed."
+msgstr ""
+
+msgid "\nin "
+msgstr ""
+
 msgid "Restore a Backup?"
 msgstr ""
 
 msgid "%s asks to restore a backup of wmkeys in this keyring: what it holds replaces what has the same name.\n\nThe command: %s%s%s\n\nType the backup's passphrase."
-msgstr ""
-
-msgid "\nin "
 msgstr ""
 
 msgid "Make a Backup"

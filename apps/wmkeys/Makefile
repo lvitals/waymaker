@@ -38,7 +38,7 @@ CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I. $(CPPFLAGS)
 DATA_FLAGS = -DWMKEYS_DATADIR='"$(DATADIR)"'
 
 OBJS = main.o view.o gui.o cli.o tools.o ssh.o pgp.o keyservers.o project.o proto.o catalog.o
-BROKER_OBJS = broker.o backup.o proxy.o oauth.o https.o json.o keyring.o confirm.o proto.o catalog.o
+BROKER_OBJS = broker.o backup.o proxy.o keyringfile.o oauth.o https.o json.o keyring.o confirm.o proto.o catalog.o
 HEADERS = wmkeys.h broker.h gui.h
 PO_FILES = po/pt_BR.po
 TESTS = tests/test_json tests/test_env tests/test_broker
@@ -63,7 +63,7 @@ $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
 pot: FORCE $(WINGS)/tools/po2c
-	$(WINGS)/tools/po2c -x po/wmkeys.pot main.c view.c gui.c cli.c project.c tools.c ssh.c pgp.c keyservers.c proto.c broker.c backup.c proxy.c oauth.c https.c keyring.c confirm.c
+	$(WINGS)/tools/po2c -x po/wmkeys.pot main.c view.c gui.c cli.c project.c tools.c ssh.c pgp.c keyservers.c proto.c broker.c backup.c proxy.c keyringfile.c oauth.c https.c keyring.c confirm.c
 
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
@@ -95,10 +95,10 @@ tests/test_broker.o: tests/test_broker.c $(HEADERS) $(WINGS)/tests/test.h
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -I$(WINGS)/tests -c -o $@ tests/test_broker.c
 
 tests/test_broker: tests/test_broker.o proto.o json.o $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ tests/test_broker.o proto.o json.o $(WINGS)/libwings.a $(LIBS)
+	$(CC) $(LDFLAGS) -o $@ tests/test_broker.o proto.o json.o $(WINGS)/libwings.a -lcrypto $(LIBS)
 
 # the broker of the tests: the person always allows (no screen to click on); never installed
-TEST_BROKER_OBJS = broker.o backup.o proxy.o oauth.o https.o json.o keyring.o tests/confirm_allow.o proto.o catalog.o
+TEST_BROKER_OBJS = broker.o backup.o proxy.o keyringfile.o oauth.o https.o json.o keyring.o tests/confirm_allow.o proto.o catalog.o
 
 tests/confirm_allow.o: tests/confirm_allow.c $(HEADERS)
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ tests/confirm_allow.c

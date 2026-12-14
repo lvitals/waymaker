@@ -24,6 +24,7 @@
 
 #include <arpa/inet.h>
 #include <errno.h>
+#include <openssl/evp.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <netinet/in.h>
@@ -956,6 +957,160 @@ static void testSendReceive(void)
 	CHECK(system(cmd) != 0);
 }
 
+/* --- another keyring's file -------------------------------------------------------------------- */
+
+typedef struct {
+	unsigned char *b;
+	size_t n, size;
+} Buf;
+
+static void put(Buf *b, const void *p, size_t n)
+{
+	if (b->n + n > b->size) {
+		b->size = (b->n + n) * 2 + 64;
+		b->b = wrealloc(b->b, b->size);
+	}
+	memcpy(b->b + b->n, p, n);
+	b->n += n;
+}
+
+static void put32(Buf *b, unsigned v)
+{
+	unsigned char c[4] = { (unsigned char)(v >> 24), (unsigned char)(v >> 16), (unsigned char)(v >> 8), (unsigned char)v };
+
+	put(b, c, 4);
+}
+
+static void putStr(Buf *b, const char *s)
+{
+	if (s == NULL) {
+		put32(b, 0xffffffffu);
+		return;
+	}
+	put32(b, (unsigned)strlen(s));
+	put(b, s, strlen(s));
+}
+
+/* a keyring file as the other daemons write it (version 0): two items, sealed by the password */
+static void writeKeyringFile(const char *path, const char *password)
+{
+	Buf head = { 0 }, items = { 0 }, plain = { 0 };
+	unsigned char salt[8] = { 1, 2, 3, 4, 5, 6, 7, 8 }, digest[32], key[16], iv[16], md5[16], *sealed;
+	unsigned int n = 0, i, iterations = 3;
+	int out = 0, last = 0;
+	EVP_CIPHER_CTX *c;
+	FILE *f;
+
+	put(&head, "GnomeKeyring\n\r\0\n", 16);
+	put(&head, "\0\0\0\0", 4);
+	putStr(&head, "login");
+	put32(&head, 0), put32(&head, 0), put32(&head, 0), put32(&head, 0);	/* its times */
+	put32(&head, 0);	/* flags */
+	put32(&head, 0);	/* lock timeout */
+	put32(&head, iterations);
+	put(&head, salt, 8);
+	for (i = 0; i < 4; i++)
+		put32(&head, 0);
+	put32(&head, 2);
+	/* the header's items: id, type, hashed attributes (none here) */
+	put32(&head, 1), put32(&head, 1), put32(&head, 0);
+	put32(&head, 2), put32(&head, 0), put32(&head, 0);
+
+	/* the items sealed: a network password, and one of a program's with a number attribute */
+	putStr(&items, "Mail of ana");
+	putStr(&items, "m-1");
+	put32(&items, 0), put32(&items, 0), put32(&items, 0), put32(&items, 0);
+	putStr(&items, NULL);
+	for (i = 0; i < 4; i++)
+		put32(&items, 0);
+	put32(&items, 2);
+	putStr(&items, "user"), put32(&items, 0), putStr(&items, "ana");
+	putStr(&items, "server"), put32(&items, 0), putStr(&items, "mail.example");
+	put32(&items, 1);	/* an access list: flags, name, path, reserved, reserved */
+	put32(&items, 7), putStr(&items, "mail"), putStr(&items, "/usr/bin/mail"), putStr(&items, NULL), put32(&items, 0);
+
+	putStr(&items, "Token of the app");
+	putStr(&items, "a-2");
+	put32(&items, 0), put32(&items, 0), put32(&items, 0), put32(&items, 0);
+	putStr(&items, NULL);
+	for (i = 0; i < 4; i++)
+		put32(&items, 0);
+	put32(&items, 2);
+	putStr(&items, "xdg:schema"), put32(&items, 0), putStr(&items, "org.example.App");
+	putStr(&items, "id"), put32(&items, 1), put32(&items, 7);
+	put32(&items, 0);
+	while ((items.n + 16) % 16)
+		put(&items, "", 1);
+
+	EVP_Digest(items.b, items.n, md5, &n, EVP_md5(), NULL);
+	put(&plain, md5, 16);
+	put(&plain, items.b, items.n);
+	EVP_Digest(NULL, 0, digest, &n, EVP_sha256(), NULL);
+	{
+		EVP_MD_CTX *md = EVP_MD_CTX_new();
+
+		EVP_DigestInit_ex(md, EVP_sha256(), NULL);
+		EVP_DigestUpdate(md, password, strlen(password));
+		EVP_DigestUpdate(md, salt, 8);
+		EVP_DigestFinal_ex(md, digest, &n);
+		for (i = 1; i < iterations; i++) {
+			EVP_DigestInit_ex(md, EVP_sha256(), NULL);
+			EVP_DigestUpdate(md, digest, n);
+			EVP_DigestFinal_ex(md, digest, &n);
+		}
+		EVP_MD_CTX_free(md);
+	}
+	memcpy(key, digest, 16);
+	memcpy(iv, digest + 16, 16);
+	sealed = wmalloc(plain.n);
+	c = EVP_CIPHER_CTX_new();
+	EVP_EncryptInit_ex(c, EVP_aes_128_cbc(), NULL, key, iv);
+	EVP_CIPHER_CTX_set_padding(c, 0);
+	EVP_EncryptUpdate(c, sealed, &out, plain.b, (int)plain.n);
+	EVP_EncryptFinal_ex(c, sealed + out, &last);
+	EVP_CIPHER_CTX_free(c);
+	put32(&head, (unsigned)plain.n);
+	put(&head, sealed, plain.n);
+	f = fopen(path, "w");
+	fwrite(head.b, 1, head.n, f);
+	fclose(f);
+	wfree(sealed);
+	wfree(head.b);
+	wfree(items.b);
+	wfree(plain.b);
+}
+
+/* another keyring's file brought in: its items new, then the same; another password's, refused */
+static void testImportKeyring(void)
+{
+	char wm[PATH_MAX + 16], file[320], other[320], out[320], cmd[2400], *text;
+
+	snprintf(wm, sizeof(wm), "%s", self);
+	*strrchr(wm, '/') = 0;
+	snprintf(wm + strlen(wm), sizeof(wm) - strlen(wm), "/../wmkeys");
+	snprintf(file, sizeof(file), "%s/login.keyring", work);
+	snprintf(other, sizeof(other), "%s/other.keyring", work);
+	snprintf(out, sizeof(out), "%s/out", work);
+	/* the password the broker of the tests types */
+	writeKeyringFile(file, "correct horse battery staple");
+	writeKeyringFile(other, "another password");
+	snprintf(cmd, sizeof(cmd), "LC_ALL=C LANGUAGE=C %s import-keyring %s > %s", wm, file, out);
+	CHECK(system(cmd) == 0);
+	text = readAll(out);
+	CHECK(strstr(text, "New (2):") && strstr(text, "Mail of ana") && strstr(text, "Token of the app"));
+	CHECK(strstr(text, "m-1") == NULL && strstr(text, "a-2") == NULL);
+	wfree(text);
+	/* again: nothing new, nothing changed */
+	CHECK(system(cmd) == 0);
+	text = readAll(out);
+	CHECK(strstr(text, "Already the same (2):") && strstr(text, "New") == NULL);
+	wfree(text);
+	snprintf(cmd, sizeof(cmd), "%s import-keyring %s >/dev/null 2>&1", wm, other);
+	CHECK(system(cmd) != 0);
+	snprintf(cmd, sizeof(cmd), "%s import-keyring %s/out >/dev/null 2>&1", wm, work);
+	CHECK(system(cmd) != 0);
+}
+
 int main(int argc, char **argv)
 {
 	const char *built = getenv("WMSECRETS");
@@ -1012,6 +1167,7 @@ int main(int argc, char **argv)
 	RUN(testBackup);
 	RUN(testProxy);
 	RUN(testSendReceive);
+	RUN(testImportKeyring);
 	if (serverPid > 0) {
 		kill(serverPid, SIGTERM);
 		waitpid(serverPid, NULL, 0);

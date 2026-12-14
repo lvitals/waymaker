@@ -41,6 +41,10 @@
  *   ShowSecret    Project, Name             its value (Secrets) for the window
  *                                           to show, allowed on the screen each
  *                                           time
+ *   ImportKeyring Data, File                another keyring's file, opened by
+ *                                           its password typed on the screen,
+ *                                           what changes allowed there (Made,
+ *                                           Changed, Same: labels)
  *   Proxy         Project, Name, To,        an address of this computer (URL)
  *                 Header                    whose requests go to To with the
  *                                           secret put in Header's {}: allowed
@@ -1534,6 +1538,238 @@ static void restoreBackup(Conn *c, WMPropList *request)
 	confirm_passphrase(&b->asked, restorePassed, b);
 }
 
+/* --- another keyring's file brought in --------------------------------------------------------- */
+
+/* The file of a keyring another secrets daemon kept (keyringfile.c), opened by its password typed on the
+ * broker's window; what it holds compared with what this keyring has (an item the same attributes:
+ * the same, or changed), said on the screen, then the new and the changed ones kept. The file itself is
+ * never written. */
+
+typedef struct {
+	Conn *conn;
+	unsigned char *data;
+	size_t len;
+	WMPropList *items;	/* those of the file */
+	WMPropList *write;	/* the new and the changed ones */
+	WMPropList *made, *changed, *same;	/* their labels */
+	BackupAsked asked;
+	RunAsked run;
+} Bringing;
+
+static void wipeItems(WMPropList *items)
+{
+	int i;
+
+	for (i = 0; items && i < WMGetPropListItemCount(items); i++)
+		wipeData(pl_get(WMGetFromPLArray(items, i), "Secret"));
+}
+
+static void freeBringing(Bringing *b)
+{
+	if (b->data) {
+		wipe(b->data, b->len);
+		wfree(b->data);
+	}
+	if (b->items) {
+		wipeItems(b->items);
+		WMReleasePropList(b->items);
+	}
+	if (b->write)
+		WMReleasePropList(b->write);
+	if (b->made)
+		WMReleasePropList(b->made);
+	if (b->changed)
+		WMReleasePropList(b->changed);
+	if (b->same)
+		WMReleasePropList(b->same);
+	wfree(b->asked.program);
+	wfree(b->asked.command);
+	wfree(b->asked.folder);
+	wfree(b->asked.what);
+	wfree(b->run.project);
+	wfree(b->run.names);
+	wfree(b->run.made);
+	wfree(b->run.changed);
+	wfree(b->run.same);
+	wfree(b);
+}
+
+/* labels, ", " joined (new); NULL when there is none */
+static char *joinedLabels(WMPropList *labels)
+{
+	char *out = NULL, *t;
+	int i;
+
+	for (i = 0; i < WMGetPropListItemCount(labels); i++) {
+		const char *l = WMGetFromPLString(WMGetFromPLArray(labels, i));
+
+		t = out ? wstrprintf("%s, %s", out, *l ? l : _("(no name)")) : wstrdup(*l ? l : _("(no name)"));
+		wfree(out);
+		out = t;
+	}
+	return out;
+}
+
+static void addLabel(WMPropList *to, WMPropList *item)
+{
+	const char *label = pl_get_str(item, "Label");
+	WMPropList *l = pl_str(label ? label : "");
+
+	WMAddToPLArray(to, l);
+	WMReleasePropList(l);
+}
+
+static void broughtKept(WMPropList *answer, const char *why, void *data)
+{
+	Bringing *b = data;
+	WMPropList *out;
+
+	(void)answer;
+	if (why) {
+		replyTaken(b->conn, answer_error(keyringWhy(why)));
+	} else {
+		out = WMCreatePLDictionary(NULL, NULL);
+		pl_put(out, "Made", WMRetainPropList(b->made));
+		pl_put(out, "Changed", WMRetainPropList(b->changed));
+		pl_put(out, "Same", WMRetainPropList(b->same));
+		audit_secrets("keyring brought", b->run.project, NULL, b->asked.command, b->conn->pid);
+		replyTaken(b->conn, out);
+	}
+	freeBringing(b);
+}
+
+static void broughtConfirmed(int hours, void *data)
+{
+	Bringing *b = data;
+	WMPropList *request;
+
+	if (hours < 0) {
+		replyTaken(b->conn, answer_error(_("The person did not allow it")));
+		freeBringing(b);
+		return;
+	}
+	if (WMGetPropListItemCount(b->write) == 0) {
+		broughtKept(NULL, NULL, b);
+		return;
+	}
+	request = pl_dict("Op", "Import", NULL);
+	pl_put(request, "Items", WMRetainPropList(b->write));
+	keyring_send(request, broughtKept, b);
+}
+
+/* what the file holds against what this keyring has: an item of the same attributes the same (its secret
+ * too) or changed; else new */
+static void broughtCompared(WMPropList *answer, const char *why, void *data)
+{
+	Bringing *b = data;
+	WMPropList *have = answer ? pl_get(answer, "Items") : NULL;
+	int i, j;
+
+	if (why || have == NULL || !WMIsPLArray(have)) {
+		replyTaken(b->conn, answer_error(why ? keyringWhy(why) : _("The keyring gave nothing")));
+		freeBringing(b);
+		return;
+	}
+	b->write = WMCreatePLArray(NULL);
+	b->made = WMCreatePLArray(NULL);
+	b->changed = WMCreatePLArray(NULL);
+	b->same = WMCreatePLArray(NULL);
+	for (i = 0; i < WMGetPropListItemCount(b->items); i++) {
+		WMPropList *item = WMGetFromPLArray(b->items, i), *secret = pl_get(item, "Secret"), *found = NULL;
+
+		for (j = 0; j < WMGetPropListItemCount(have) && found == NULL; j++)
+			if (WMIsPropListEqualTo(pl_get(WMGetFromPLArray(have, j), "Attributes"), pl_get(item, "Attributes")))
+				found = WMGetFromPLArray(have, j);
+		if (found == NULL) {
+			addLabel(b->made, item);
+			WMAddToPLArray(b->write, item);
+		} else {
+			WMPropList *now = pl_get(found, "Secret");
+
+			if (now && WMIsPLData(now) && WMGetPLDataLength(now) == WMGetPLDataLength(secret) &&
+			    same_bytes(WMGetPLDataBytes(now), WMGetPLDataBytes(secret), (size_t)WMGetPLDataLength(now))) {
+				addLabel(b->same, item);
+			} else {
+				addLabel(b->changed, item);
+				WMAddToPLArray(b->write, item);
+			}
+		}
+	}
+	wipeItems(have);
+	b->run.program = b->asked.program;
+	b->run.command = b->asked.command;
+	b->run.folder = b->asked.folder ? b->asked.folder : (char *)_("a folder not known");
+	b->run.keep = True;
+	b->run.from = b->asked.what;
+	b->run.made = joinedLabels(b->made);
+	b->run.changed = joinedLabels(b->changed);
+	b->run.same = joinedLabels(b->same);
+	{
+		WMPropList *all = WMCreatePLArray(NULL);
+
+		for (i = 0; i < WMGetPropListItemCount(b->items); i++)
+			addLabel(all, WMGetFromPLArray(b->items, i));
+		b->run.names = joinedLabels(all);
+		if (b->run.names == NULL)
+			b->run.names = wstrdup(_("(none)"));
+		WMReleasePropList(all);
+	}
+	confirm_run(&b->run, broughtConfirmed, b);
+}
+
+static Bool keyringPassed(const char *password, void *data)
+{
+	Bringing *b = data;
+	char *name = NULL, *why = NULL;
+
+	if (password == NULL) {
+		replyTaken(b->conn, answer_error(_("The person did not allow it")));
+		freeBringing(b);
+		return True;
+	}
+	b->items = keyringfile_open(b->data, b->len, password, &name, &why);
+	if (b->items == NULL && why == NULL) {
+		wfree(name);
+		return False;	/* not its password: asked again */
+	}
+	if (b->items == NULL) {
+		replyTaken(b->conn, answer_error(why));
+		wfree(why);
+		wfree(name);
+		freeBringing(b);
+		return True;
+	}
+	b->run.project = name ? name : wstrdup(b->asked.what);
+	keyring_send(pl_dict("Op", "Export", NULL), broughtCompared, b);
+	return True;
+}
+
+/* ImportKeyring: Data (a keyring file's bytes), File (its name, said); opened by its password typed on
+ * the screen, what changes said there, then kept (Made, Changed, Same: labels) */
+static void importKeyring(Conn *c, WMPropList *request)
+{
+	WMPropList *data = pl_get(request, "Data");
+	const char *file = pl_get_str(request, "File");
+	Bringing *b;
+
+	if (data == NULL || !WMIsPLData(data) || !keyringfile_is(WMGetPLDataBytes(data), (size_t)WMGetPLDataLength(data))) {
+		replyTaken(c, answer_error(_("This is not a keyring file this broker reads (version 0, AES)")));
+		return;
+	}
+	b = wmalloc(sizeof(Bringing));
+	b->conn = c;
+	b->len = (size_t)WMGetPLDataLength(data);
+	b->data = wmalloc(b->len);
+	memcpy(b->data, WMGetPLDataBytes(data), b->len);
+	b->asked.program = requesterOf(c->pid);
+	b->asked.command = commandOf(c->pid);
+	b->asked.folder = procLink(c->pid, "cwd");
+	b->asked.restore = True;
+	b->asked.foreign = True;
+	b->asked.what = wstrdup(file && *file ? file : _("a keyring file"));
+	confirm_passphrase(&b->asked, keyringPassed, b);
+}
+
 /* --- connections ----------------------------------------------------------------------- */
 
 static void handle(Conn *c, WMPropList *request)
@@ -1575,6 +1811,8 @@ static void handle(Conn *c, WMPropList *request)
 		makeBackup(c, request);
 	else if (strcmp(op, "Restore") == 0)
 		restoreBackup(c, request);
+	else if (strcmp(op, "ImportKeyring") == 0)
+		importKeyring(c, request);
 	else
 		replyTaken(c, answer_error(_("Unknown operation")));
 }

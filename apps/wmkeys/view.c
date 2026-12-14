@@ -638,7 +638,7 @@ static void importFile(WMWidget *w, void *data)
 	}
 }
 
-enum { MAKE_SSH, MAKE_PGP, MAKE_KEYRING, MAKE_PASSWORD, MAKE_PRIVATE, MAKE_PROVIDER, MAKE_ACCOUNT, MAKE_GRANT, MAKE_PROJECT };
+enum { MAKE_SSH, MAKE_PGP, MAKE_KEYRING, MAKE_PASSWORD, MAKE_PRIVATE, MAKE_PROVIDER, MAKE_ACCOUNT, MAKE_GRANT, MAKE_PROJECT, MAKE_KEYRING_FILE };
 
 static void makeChosen(WMWidget *w, void *data)
 {
@@ -671,6 +671,9 @@ static void makeChosen(WMWidget *w, void *data)
 	case MAKE_PROJECT:
 		project_import();
 		break;
+	case MAKE_KEYRING_FILE:
+		gui_import_keyring();
+		break;
 	}
 }
 
@@ -689,6 +692,7 @@ static void addClicked(WMWidget *w, void *data)
 		{ N_("OAuth Account \xe2\x80\x94 mail and other services, without its password"), "avatar-default", MAKE_ACCOUNT },
 		{ N_("Agent Access \xe2\x80\x94 short-lived tokens for a program"), "system-users", MAKE_GRANT },
 		{ N_("Project Variables \xe2\x80\x94 a project's .env, kept in the keyring"), "folder", MAKE_PROJECT },
+		{ N_("Another Program's Keyring \xe2\x80\x94 its passwords brought here (login.keyring)"), "document-open", MAKE_KEYRING_FILE },
 	};
 	int i;
 

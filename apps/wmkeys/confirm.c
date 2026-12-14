@@ -60,7 +60,9 @@ static struct {
  * the same (not written again), those the files no longer have (left as they are) */
 static char *keepText(RunAsked *r)
 {
-	char *text = wstrprintf(_("%s asks to keep secrets of the project \"%s\".\n"), r->program, r->project), *t;
+	char *text = r->from ? wstrprintf(_("%s asks to bring into this keyring the items of the keyring \"%s\" (%s).\n"), r->program,
+					  r->project, r->from)
+			     : wstrprintf(_("%s asks to keep secrets of the project \"%s\".\n"), r->program, r->project), *t;
 	const char *kinds[4] = { r->made, r->changed, r->same, r->absent };
 	const char *said[4] = { N_("New:"), N_("Changed (the value kept now is replaced):"), N_("The same (not written again):"),
 				 N_("In the keyring, not in the files (left as they are):") };
@@ -487,7 +489,15 @@ static void showPassphrase(Question *q)
 
 	if (c.pw == NULL)
 		makePassphrase(broker_screen());
-	if (b->restore) {
+	if (b->foreign) {
+		WMSetWindowTitle(c.pw, _("Import a Keyring"));
+		WMSetLabelText(c.pwTitle, _("Import a Keyring?"));
+		text = wstrprintf(_("%s asks to bring into this keyring the items of the keyring file:\n%s\n\nThe command: %s%s%s\n\n"
+				    "Type that keyring's password (often the login's when it was made). Nothing is kept before you "
+				    "see what changes; the file is never changed."),
+				  b->program, b->what, b->command, b->folder ? _("\nin ") : "", b->folder ? b->folder : "");
+		WMUnmapWidget(c.againRow);
+	} else if (b->restore) {
 		WMSetWindowTitle(c.pw, _("Restore a Backup"));
 		WMSetLabelText(c.pwTitle, _("Restore a Backup?"));
 		text = wstrprintf(_("%s asks to restore a backup of wmkeys in this keyring: what it holds replaces what "

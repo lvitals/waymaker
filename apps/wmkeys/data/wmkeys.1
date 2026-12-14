@@ -98,6 +98,12 @@ Runs the command with VAR set to an address of this computer; the broker
 puts the secret in each request sent there and sends it to URL only. The
 command never gets the secret; the address ends with it.
 .TP
+.BR import\-keyring " [FILE]"
+Another secrets daemon's keyring file (by default
+.IR $XDG_DATA_HOME/keyrings/login.keyring ),
+opened by its password typed on the broker's window; what changes is shown
+there before it is kept. The file is never changed.
+.TP
 .BR backup " [\-\-keyring\-only] [FILE]"
 The keyring and the files of the keys (SSH, GnuPG, wmkeys), sealed by a
 passphrase typed in the broker's window (Argon2id, XChaCha20\-Poly1305).

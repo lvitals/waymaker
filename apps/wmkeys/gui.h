@@ -170,6 +170,7 @@ char *gui_open_file(const char *title, const char *folder);	/* new, NULL: cancel
 char *gui_save_file(const char *title, const char *folder, const char *name);
 char *gui_choose_folder(const char *title);	/* a folder chosen (new), NULL: cancelled */
 void project_import(void);	/* a folder chosen, its project's variables imported (the Projects place) */
+void gui_import_keyring(void);	/* another program's keyring file brought into the keyring */
 
 Bool gui_write_private(const char *path, const char *text);	/* 0600 */
 const char *gui_date(long when);	/* static: the date as the person reads it, "-" for none */

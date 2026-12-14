@@ -166,6 +166,16 @@ Projects shows a place for each project, by its folder: its secrets' names; the 
 when allowed on the screen; Remove Project (its secrets and what wmkeys knows of it; the folder
 itself untouched).
 
+## Another program's keyring
+
+    wmkeys import-keyring [FILE]          # by default $XDG_DATA_HOME/keyrings/login.keyring
+
+The keyring file another secrets daemon kept (format version 0, AES) is opened by its password,
+typed on the broker's window (often the login's when it was made); what it holds is compared with
+this keyring (new, changed, the same) and shown there before anything is kept. The items keep their
+labels and attributes, so the programs that look for them find them. The file is never changed. In the
+window: + then Another Program's Keyring.
+
 ## Backups
 
     wmkeys backup [--keyring-only] [FILE]      # no FILE: wmkeys-backup-HOST-DATE_TIME.wmkb
