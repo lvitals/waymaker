@@ -1679,8 +1679,9 @@ static bool compact_lines(int g)
  * against, a column down from the bottom), its icons turn to where they all
  * show, as it moves: mirrored or turned a quarter (the eight ways of the grid
  * around the dock's tile), the way that shows the most of them; fixed to a
- * side and being moved, the most of them along it too, after the main tile
- * (a column down a side, a row rightward along the top or the bottom). As
+ * side, along it whatever the size of the icons (a line longer than the side
+ * scrolls), after the main tile (a column down a side, a row rightward along
+ * the top or the bottom). As
  * they are when all show and it is not being moved: an icon put anywhere
  * beside it stays there.
  * Joined, the Workspaces Dock is one of the Dock's cells, and turns with
@@ -1710,29 +1711,58 @@ static int arrange_cells(int g, int *cells[][2], int max)
 	return n;
 }
 
-/* how many of them show (on the screen, beside nothing of the other dock, in the room of their
- * arm); along: how many are on the line of the side the dock is fixed to, and after the main
- * tile in reading order (worth less) */
-static int arrange_score(int g, int *cells[][2], int n, int *along)
+/* how the icons of a dock show turned one way: reach, how many are on the screen or scroll
+ * in along their arm (an arm with room on the screen); shown, how many are on the screen
+ * now; line, how many are on the line of the side the dock is fixed to; order, how many
+ * are after the main tile in reading order (down a side, rightward along the top or bottom) */
+struct arrange_score {
+	int reach, shown, line, order;
+};
+
+static void arrange_score(int g, int *cells[][2], int n, struct arrange_score *s)
 {
-	int i, shown = 0, edge = g == G_DOCK ? dock.edge : clip_edge();
+	int i, edge = g == G_DOCK ? dock.edge : clip_edge();
 	bool v = edge == EDGE_LEFT || edge == EDGE_RIGHT;
 
-	*along = 0;
+	memset(s, 0, sizeof(*s));
 	for (i = 0; i < n; i++) {
-		int cx = *cells[i][0], cy = *cells[i][1], arm = arm_of(cx, cy);
+		int cx = *cells[i][0], cy = *cells[i][1], arm = arm_of(cx, cy), room = arm < 0 ? 0 : arm_room(g, arm);
 		bool joinedCell = cells[i][0] == &dock.joinCx;
+		bool free = joinedCell || !cell_of_other(g, cx, cy);
+		bool shown = cell_on_screen(g, cx, cy) && free && (arm < 0 || arm_distance(arm, cx, cy) <= room);
 
-		if (cell_on_screen(g, cx, cy) && (joinedCell || !cell_of_other(g, cx, cy)) &&
-		    (arm < 0 || arm_distance(arm, cx, cy) <= arm_room(g, arm)))
-			shown++;
+		if (shown)
+			s->shown++;
+		/* (the Workspaces Dock joined never scrolls: on the screen or not) */
+		if (shown || (free && !joinedCell && arm >= 0 && room > 0))
+			s->reach++;
 		if (edge != EDGE_NONE && (v ? cx == 0 : cy == 0))
-			*along += 2;
-		/* after the main tile, read in order: down a side, rightward along the top or bottom */
+			s->line++;
 		if (edge != EDGE_NONE && (v ? cy > 0 : cx > 0))
-			(*along)++;
+			s->order++;
 	}
-	return shown;
+}
+
+/*
+ * a is better than b: fixed to a side, all of them at hand first (scrolling
+ * in along their arm), then along the side, then the most on the screen,
+ * then in reading order; whatever the size of the icons, a line too long for
+ * the side stays along it and scrolls. Free, the most on the screen.
+ */
+static bool arrange_better(int edge, const struct arrange_score *a, const struct arrange_score *b)
+{
+	int ka[4] = { a->reach, a->line, a->shown, a->order }, kb[4] = { b->reach, b->line, b->shown, b->order }, i;
+
+	if (edge == EDGE_NONE) {
+		ka[0] = a->shown;
+		kb[0] = b->shown;
+		ka[1] = a->reach;
+		kb[1] = b->reach;
+	}
+	for (i = 0; i < 4; i++)
+		if (ka[i] != kb[i])
+			return ka[i] > kb[i];
+	return false;
 }
 
 /* the cells from where they were (x0, y0) turned the way w: 4 swaps x and y, 1 mirrors x, 2 mirrors y */
@@ -1756,7 +1786,8 @@ static void arrange_apply(int *cells[][2], const int (*from)[2], int n, int w)
 /* true when they turned */
 static bool smart_arrange(int g)
 {
-	int *cells[MAX_TILES + 1][2], from[MAX_TILES + 1][2], n, i, w, best = 0, bestShown, bestAlong, along, shown;
+	int *cells[MAX_TILES + 1][2], from[MAX_TILES + 1][2], n, i, w, best = 0, edge = g == G_DOCK ? dock.edge : clip_edge();
+	struct arrange_score bestScore, score;
 	struct wlr_box area;
 
 	if (!grid_shown(g) || (g == G_CLIP && !clip_enabled()))
@@ -1767,10 +1798,11 @@ static bool smart_arrange(int g)
 	n = arrange_cells(g, cells, MAX_TILES + 1);
 	if (n == 0)
 		return false;
-	bestShown = arrange_score(g, cells, n, &bestAlong);
-	/* all show: as they are, but for the dock moved (fixed to a side, in reading order along it) */
-	if (bestShown == n && ((g == G_DOCK ? dock.edge : clip_edge()) == EDGE_NONE ||
-			       !(g == G_DOCK ? dock.taking && dock.takeMoved : clip_carried())))
+	arrange_score(g, cells, n, &bestScore);
+	/* all at hand (free: all on the screen): as they are, but for the dock moved (fixed to a
+	 * side, in reading order along it) */
+	if (edge == EDGE_NONE ? bestScore.shown == n :
+	    bestScore.reach == n && !(g == G_DOCK ? dock.taking && dock.takeMoved : clip_carried()))
 		return false;
 	for (i = 0; i < n; i++) {
 		from[i][0] = *cells[i][0];
@@ -1778,11 +1810,10 @@ static bool smart_arrange(int g)
 	}
 	for (w = 1; w < 8; w++) {
 		arrange_apply(cells, (const int (*)[2])from, n, w);
-		shown = arrange_score(g, cells, n, &along);
-		if (shown > bestShown || (shown == bestShown && along > bestAlong)) {
+		arrange_score(g, cells, n, &score);
+		if (arrange_better(edge, &score, &bestScore)) {
 			best = w;
-			bestShown = shown;
-			bestAlong = along;
+			bestScore = score;
 		}
 	}
 	arrange_apply(cells, (const int (*)[2])from, n, best);
