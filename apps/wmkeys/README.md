@@ -62,3 +62,40 @@ Makefile); OpenSSL for `wmkeys-broker` alone (its HTTPS). At run time:
 `ssh-copy-id` (OpenSSH) and `trust` (p11-kit) for what they serve; a
 part whose program is missing says so when used. The commands are in
 `wmkeys --help` and `man wmkeys`.
+
+## Project secrets
+
+Secrets of a project are kept sealed in the keyring; wmkeys never writes in a project's folder. What
+it knows of each project (its name, its files, which variables are secrets, its environments) is in
+`$XDG_CONFIG_HOME/wmkeys/projects`.
+
+    wmkeys import-env [--env NAME] [--project NAME] [--secret PATTERN]... [FILE]...
+    wmkeys set-secret [--env NAME] NAME
+    wmkeys run [--env NAME] -- COMMAND...
+
+`run` gives the values to the command once the person allows it on the screen (this time, or for
+some hours for the same command in the same folder). With Docker or Podman, pass names only:
+`wmkeys run -- docker run --rm -e API_KEY image`.
+
+An agent can use a secret without getting it:
+
+    wmkeys proxy --secret NAME --to https://api.example.com --url-variable BASE_URL \
+                 [--header 'Authorization: Bearer {}'] -- COMMAND
+
+The command gets an address of the loopback; the broker puts the secret in each request and sends
+it to that address only. The address ends with the command.
+
+In the window, Projects shows a place for each project, by its folder: its secrets' names, the
+value shown only when allowed on the screen, and Remove Project (the folder itself untouched).
+
+## Backups
+
+    wmkeys backup [--keyring-only] [FILE]
+    wmkeys restore [--replace] FILE
+    wmkeys receive [--port N]            # on the new computer
+    wmkeys send [--keyring-only] HOST:PORT
+
+A backup holds the keyring and the files of the keys (SSH, GnuPG, wmkeys' own), sealed by a
+passphrase typed on the broker's window (Argon2id, XChaCha20-Poly1305). Without the passphrase
+nothing can be restored. The window does the same from its menu: Back Up Passwords and Keys,
+Restore from a Backup.
