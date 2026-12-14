@@ -29,6 +29,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#define _DEFAULT_SOURCE	/* syscall: the pidfd of a dockapp, its end told (Linux) */
 #include <WINGs/WINGs.h>
 #include <WINGs/WBackend.h>
 #include <WINGs/WDesktop.h>
@@ -59,6 +60,7 @@
 #include <signal.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <sys/statvfs.h>
 #include <sys/un.h>
@@ -2188,14 +2190,15 @@ static void defaultsChanged(void *observer, WMNotification *n)
 }
 
 static void readDefaults(void);
+static void dockAppsStateChanged(const char *name);
 
 static void defaultsFolderChanged(const char *dir, const char *name, int what, void *data)
 {
 	(void)dir;
-	(void)name;
 	(void)what;
 	(void)data;
 	readDefaults();
+	dockAppsStateChanged(name);	/* the docks written: Dockapps shows what they keep */
 }
 
 static char *defaultsPath(void);
@@ -10976,11 +10979,12 @@ static void relayoutPower(void)
  * shows, and whether it runs, can run, or why not (not installed, no
  * battery, no Bluetooth adapter). Start runs it (the Dock takes it and keeps
  * it, started again with the session); Stop ends it (its tile stays, not
- * running). Read again every two seconds while the page shows.
+ * running). What runs is read when the page shows and when the window
+ * takes the focus again (started meanwhile from the Dock or a terminal);
+ * each one running is then watched (a pidfd): its end shows at once.
  */
 #define DOCKAPP_ROWS 48
 #define DOCKAPP_ROW_H 52
-#define DOCKAPP_TICK_MS 2000
 
 typedef struct {
 	char command[256];
@@ -10989,6 +10993,8 @@ typedef struct {
 	WMDockAppState state;
 	const char *why;
 	pid_t pid;
+	int pidfd;	/* readable when it ends; -1: not watched */
+	WMHandlerID ended;
 	WMPixmap *icon;
 } DockAppRow;
 
@@ -10998,8 +11004,8 @@ static struct {
 	WMLabel *info;
 	DockAppRow rows[DOCKAPP_ROWS];
 	int n;
-	WMHandlerID timer;
 	Bool created;
+	Bool shown;
 } da;
 
 static const char *daPlString(WMPropList *dict, const char *key)
@@ -11024,6 +11030,7 @@ static void daAdd(const char *command, const WMDockAppInfo *info)
 			return;
 	r = &da.rows[da.n++];
 	memset(r, 0, sizeof(*r));
+	r->pidfd = -1;
 	snprintf(r->command, sizeof(r->command), "%s", command);
 	p = command;
 	n = strcspn(p, " \t");
@@ -11052,6 +11059,8 @@ static void daAddKept(WMPropList *apps)
 	}
 }
 
+static void daUnwatchAll(void);
+
 static void daRead(void)
 {
 	char *path = wdefaultspathfordomain("WMState");
@@ -11059,6 +11068,7 @@ static void daRead(void)
 	int i;
 
 	wfree(path);
+	daUnwatchAll();
 	for (i = 0; i < da.n; i++)
 		if (da.rows[i].icon)
 			WMReleasePixmap(da.rows[i].icon);
@@ -11099,17 +11109,78 @@ static void daRead(void)
 	}
 }
 
-/* which run now */
+static void daUnwatch(DockAppRow *r)
+{
+	if (r->ended) {
+		WMDeleteInputHandler(r->ended);
+		r->ended = NULL;
+	}
+	if (r->pidfd >= 0)
+		close(r->pidfd);
+	r->pidfd = -1;
+}
+
+static void daUnwatchAll(void)
+{
+	int i;
+
+	for (i = 0; i < da.n; i++)
+		daUnwatch(&da.rows[i]);
+}
+
+static void daUpdateButtons(void);
+static void daWatch(DockAppRow *r);
+
+/* a dockapp running ended: shown stopped, or running still when another of it runs */
+static void daEnded(int fd, int mask, void *data)
+{
+	int i;
+
+	(void)mask;
+	(void)data;
+	for (i = 0; i < da.n; i++) {
+		DockAppRow *r = &da.rows[i];
+
+		if (r->pidfd != fd)
+			continue;
+		daUnwatch(r);
+		r->pid = WMProgramRunning(r->program);
+		daWatch(r);
+		WMRedisplayWidget(da.list);
+		daUpdateButtons();
+		return;
+	}
+}
+
+/* its end told by the kernel (a pidfd); where there is none it is seen at the next focus or showing */
+static void daWatch(DockAppRow *r)
+{
+	if (r->pid == 0 || r->pidfd >= 0)
+		return;
+#ifdef SYS_pidfd_open
+	r->pidfd = (int)syscall(SYS_pidfd_open, r->pid, 0);
+	if (r->pidfd >= 0) {
+		fcntl(r->pidfd, F_SETFD, FD_CLOEXEC);
+		r->ended = WMAddInputHandler(r->pidfd, WIReadMask, daEnded, NULL);
+	}
+#endif
+}
+
+/* which run now, each watched */
 static Bool daRunning(void)
 {
 	Bool changed = False;
 	int i;
 
 	for (i = 0; i < da.n; i++) {
-		pid_t pid = wp.headless ? 0 : WMProgramRunning(da.rows[i].program);
+		DockAppRow *r = &da.rows[i];
+		pid_t pid = wp.headless ? 0 : WMProgramRunning(r->program);
 
-		changed = changed || (pid != 0) != (da.rows[i].pid != 0);
-		da.rows[i].pid = pid;
+		changed = changed || (pid != 0) != (r->pid != 0);
+		if (pid != r->pid)
+			daUnwatch(r);
+		r->pid = pid;
+		daWatch(r);
 	}
 	return changed;
 }
@@ -11215,11 +11286,12 @@ static void drawDockAppRow(WMList *list, int index, WMPainter *p, char *text, in
 	WMReleaseColor(dim);
 }
 
-static void daTick(void *data)
+/* the window took the focus again: one may have started or ended meanwhile (the Dock, a terminal) */
+static void daFocused(WMEvent *ev, void *data)
 {
 	(void)data;
-	if (!da.created)
-		return;	/* the page made again meanwhile */
+	if (ev->type != FocusIn || !da.created || !da.shown)
+		return;
 	if (daRunning())
 		WMRedisplayWidget(da.list);
 	daUpdateButtons();
@@ -11232,30 +11304,56 @@ static void daSelectedRow(WMWidget *w, void *data)
 	daUpdateButtons();
 }
 
-/* its own process, not ours: it outlives WPrefs (the compositor takes it into the Dock) */
+/*
+ * Its own process, not ours: it outlives WPrefs (the compositor takes it
+ * into the Dock). The child between tells the pid it started: shown running
+ * at once, and watched for its end.
+ */
 static void daStart(WMWidget *w, void *data)
 {
 	DockAppRow *r = daSelected();
-	pid_t pid;
+	char command[300];
+	pid_t pid, started = 0;
+	int fds[2];
 
 	(void)w;
 	(void)data;
-	if (r == NULL || r->pid || r->state != WMDockAppAvailable)
+	if (r == NULL || r->pid || r->state != WMDockAppAvailable || pipe(fds) != 0)
 		return;
+	snprintf(command, sizeof(command), "exec %s", r->command);	/* the shell becomes it: its pid is the dockapp's */
 	pid = fork();
 	if (pid == 0) {
+		pid_t child;
+
+		close(fds[0]);
 		setsid();
-		if (fork() == 0) {
-			execl("/bin/sh", "/bin/sh", "-c", r->command, (char *)NULL);
+		child = fork();
+		if (child == 0) {
+			close(fds[1]);
+			execl("/bin/sh", "/bin/sh", "-c", command, (char *)NULL);
 			_exit(127);
 		}
+		if (child > 0 && write(fds[1], &child, sizeof(child)) != (ssize_t)sizeof(child))
+			_exit(1);
 		_exit(0);
 	}
-	if (pid > 0)
+	close(fds[1]);
+	if (pid > 0) {
+		if (read(fds[0], &started, sizeof(started)) != (ssize_t)sizeof(started))
+			started = 0;
 		waitpid(pid, NULL, 0);
-	WMAddTimerHandler(500, daTick, NULL);	/* running a moment later */
+	}
+	close(fds[0]);
+	if (started > 0) {
+		daUnwatch(r);
+		r->pid = started;
+		daWatch(r);
+	}
+	WMRedisplayWidget(da.list);
+	daUpdateButtons();
 }
 
+/* asked to end: its end, told by its pidfd, shows it stopped */
 static void daStop(WMWidget *w, void *data)
 {
 	DockAppRow *r = daSelected();
@@ -11265,24 +11363,42 @@ static void daStop(WMWidget *w, void *data)
 	if (r == NULL || r->pid == 0)
 		return;
 	kill(r->pid, SIGTERM);
-	WMAddTimerHandler(300, daTick, NULL);
+	if (r->pidfd < 0 && kill(r->pid, 0) != 0) {
+		/* not watched: shown stopped when already gone */
+		r->pid = 0;
+		WMRedisplayWidget(da.list);
+		daUpdateButtons();
+	}
 }
 
 static void dockAppsShown(Bool shown)
 {
+	static Bool focusWatched;
+
 	if (!da.created)
 		return;
-	if (da.timer) {
-		WMDeleteTimerHandler(da.timer);
-		da.timer = NULL;
-	}
-	if (!shown)
+	da.shown = shown;
+	if (!shown) {
+		daUnwatchAll();	/* read again when it shows */
 		return;
+	}
+	if (!focusWatched && !wp.headless) {
+		WMCreateEventHandler(WMWidgetView(wp.win), FocusChangeMask, daFocused, NULL);
+		focusWatched = True;
+	}
 	daRead();	/* installed since, or a dock changed */
 	daRunning();
 	daFill();
-	if (!wp.headless)
-		da.timer = WMAddPersistentTimerHandler(DOCKAPP_TICK_MS, daTick, NULL);
+}
+
+/* WMState written (a dockapp put in a dock or taken out): the rows read again while the page shows */
+static void dockAppsStateChanged(const char *name)
+{
+	if (!da.created || !da.shown || name == NULL || strcmp(name, "WMState") != 0)
+		return;
+	daRead();
+	daRunning();
+	daFill();
 }
 
 static void dockAppsStop(void)
