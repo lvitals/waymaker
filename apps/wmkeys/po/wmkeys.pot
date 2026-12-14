@@ -79,19 +79,13 @@ msgstr ""
 msgid "Import from File…"
 msgstr ""
 
-msgid "Keyboard Shortcuts"
-msgstr ""
-
-msgid "Ctrl+N\tnew: the + menu\nCtrl+I\timport from a file\nCtrl+V\timport what was copied\nCtrl+F\tsearch (or type in the list)\nEnter\tthe item's properties\nEscape\tthe search closed\nRight click, or its ⋮\tan item's or a place's menu"
-msgstr ""
-
-msgid "Close"
-msgstr ""
-
 msgid "Passwords and Keys"
 msgstr ""
 
 msgid "wmkeys: the keyrings of the session, OpenPGP and SSH keys, certificates, and accounts an agent may use without ever holding their keys."
+msgstr ""
+
+msgid "Close"
 msgstr ""
 
 msgid "Nothing was copied."
@@ -112,10 +106,58 @@ msgstr ""
 msgid "Preferences"
 msgstr ""
 
+msgid "Keyboard Shortcuts"
+msgstr ""
+
 msgid "About Passwords and Keys"
 msgstr ""
 
 msgid "Search for a key or password"
+msgstr ""
+
+msgid "Add New Items"
+msgstr ""
+
+msgid "Opens the menu"
+msgstr ""
+
+msgid "Makes a new key or item"
+msgstr ""
+
+msgid "Imports an item from a file"
+msgstr ""
+
+msgid "Imports what was copied"
+msgstr ""
+
+msgid "Searches"
+msgstr ""
+
+msgid "Lists the shortcuts"
+msgstr ""
+
+msgid "Quits"
+msgstr ""
+
+msgid "Selects the place above"
+msgstr ""
+
+msgid "Selects the place below"
+msgstr ""
+
+msgid "Shows the item's properties"
+msgstr ""
+
+msgid "Closes the search"
+msgstr ""
+
+msgid "Shortcuts"
+msgstr ""
+
+msgid "Overview"
+msgstr ""
+
+msgid "Navigation"
 msgstr ""
 
 msgid "It failed"

@@ -58,6 +58,8 @@ static struct {
 	int nshown;
 	WMBox *empty;	/* said instead of the list when nothing is in it: its icon over its words */
 	WMLabel *emptyIcon, *emptyText;
+	WMBox *emptyAddRow;	/* under the words of an empty place that takes new items: the + menu */
+	WMButton *emptyAdd;
 	Bool emptyShown;
 	WMFont *bold, *small, *heading;
 } v;
@@ -366,10 +368,17 @@ static Bool matches(const char *text, const char *wanted)
 	return False;
 }
 
-/* nothing to list: the words wrapped in the middle of the space, the place's icon over them; NULL: the list */
-static void showEmpty(const char *text, const char *iconName)
+/* nothing to list: the words wrapped in the middle of the space, the place's icon over them, the button
+ * of the + menu under them when new items can be added there; NULL: the list */
+static void showEmpty(const char *text, const char *iconName, Bool addable)
 {
 	Bool shown = text != NULL;
+
+	if (addable)
+		WMMapWidget(v.emptyAddRow);
+	else
+		WMUnmapWidget(v.emptyAddRow);
+	WMSetBoxSubviewSize(v.empty, WMWidgetView(v.emptyAddRow), False, addable ? WMBoxNaturalSize : 0);
 
 	if (text) {
 		WMPixmap *pix = iconName ? WMCreatePixmapFromIconName(app.scr, iconName, EMPTY_ICON) : NULL;
@@ -414,7 +423,8 @@ static void showItems(void)
 		WMAddListItem(v.items, row.title ? row.title : "");
 	}
 	showEmpty(v.nshown == 0 ? *wanted ? _("Nothing found") : pl && pl->empty ? pl->empty :
-				  _("This collection seems to be empty") : NULL, *wanted ? "system-search-symbolic" : pl ? pl->icon : NULL);
+				  _("This collection seems to be empty") : NULL, *wanted ? "system-search-symbolic" : pl ? pl->icon : NULL,
+		  !*wanted && pl && !pl->locked);
 	WMSetLabelText(v.title, pl ? pl->name : "");
 	if (v.placeMore)
 		WMSetButtonEnabled(v.placeMore, pl && (pl->menu || pl->filters || pl->properties));
@@ -667,7 +677,6 @@ static void addClicked(WMWidget *w, void *data)
 	};
 	int i;
 
-	(void)w;
 	(void)data;
 	if (v.addMenu == NULL) {
 		v.addMenu = WMCreateMenu(app.scr, NULL);
@@ -681,10 +690,13 @@ static void addClicked(WMWidget *w, void *data)
 		WMSetMenuItemIconName(v.addMenu, WMAddMenuItem(v.addMenu, _("Import from File\xe2\x80\xa6"), importFile, NULL),
 				      "document-open");
 	}
-	popUnder(v.addMenu, v.add);
+	/* under the button clicked: the + one, or the one of an empty place */
+	popUnder(v.addMenu, w ? (WMButton *)w : v.add);
 }
 
 enum { MORE_FIND, MORE_SYNC, MORE_PREFERENCES, MORE_SHORTCUTS, MORE_ABOUT };
+
+static void shortcuts_show(void);
 
 static void moreChosen(WMWidget *w, void *data)
 {
@@ -700,10 +712,7 @@ static void moreChosen(WMWidget *w, void *data)
 		preferences_show();
 		break;
 	case MORE_SHORTCUTS:
-		WMShowAlertPanel(app.scr, app.win, _("Keyboard Shortcuts"),
-				 _("Ctrl+N\tnew: the + menu\nCtrl+I\timport from a file\nCtrl+V\timport what was copied\n"
-				   "Ctrl+F\tsearch (or type in the list)\nEnter\tthe item's properties\nEscape\tthe search closed\n"
-				   "Right click, or its \xe2\x8b\xae\tan item's or a place's menu"), _("Close"), NULL, NULL, NULL, NULL);
+		shortcuts_show();
 		break;
 	case MORE_ABOUT:
 		WMShowAlertPanel(app.scr, app.win, _("Passwords and Keys"),
@@ -762,7 +771,8 @@ static void moreClicked(WMWidget *w, void *data)
 		WMSetMenuItemShortcut(item, "Ctrl+V");
 		WMAddMenuSeparator(v.moreMenu);
 		WMAddMenuItem(v.moreMenu, _("Preferences"), moreChosen, (void *)(intptr_t)MORE_PREFERENCES);
-		WMAddMenuItem(v.moreMenu, _("Keyboard Shortcuts"), moreChosen, (void *)(intptr_t)MORE_SHORTCUTS);
+		item = WMAddMenuItem(v.moreMenu, _("Keyboard Shortcuts"), moreChosen, (void *)(intptr_t)MORE_SHORTCUTS);
+		WMSetMenuItemShortcut(item, "Ctrl+?");
 		WMAddMenuItem(v.moreMenu, _("About Passwords and Keys"), moreChosen, (void *)(intptr_t)MORE_ABOUT);
 	}
 	popUnder(v.moreMenu, v.more);
@@ -804,8 +814,25 @@ static void placeMoreClicked(WMWidget *w, void *data)
 
 static void pasteChosen(WMWidget *w, void *data);
 
-/* the window's keys: Ctrl+F the search, Ctrl+N the + menu, Ctrl+I import, Ctrl+V paste, Escape the
- * search closed; a letter typed in the list searches */
+/* the place above or below the one shown, in the sidebar (its sections' names passed over) */
+static void stepPlace(int by)
+{
+	int n = WMGetListNumberOfRows(v.sidebar), at = WMGetListSelectedItemRow(v.sidebar), i;
+
+	for (i = at + by; i >= 0 && i < n; i += by) {
+		WMListItem *item = WMGetListItem(v.sidebar, i);
+
+		if (item && item->clientData) {
+			WMSelectListItem(v.sidebar, i);
+			placeChosen(NULL, NULL);
+			return;
+		}
+	}
+}
+
+/* the window's keys (the shortcuts' window lists them): Ctrl+F the search, Ctrl+N the + menu, Ctrl+I
+ * import, Ctrl+V paste, Ctrl+Q quit, Ctrl+? or Ctrl+F1 the shortcuts, F10 the menu, Alt+Up and
+ * Alt+Down the places, Escape the search closed; a letter typed in the list searches */
 static void windowKey(WMEvent *ev, void *data)
 {
 	unsigned key = ev->baseKeysym ? ev->baseKeysym : ev->keysym;
@@ -827,10 +854,24 @@ static void windowKey(WMEvent *ev, void *data)
 		case 'v':
 			pasteChosen(NULL, NULL);
 			break;
+		case 'q':
+			exit(0);
+		case WK_F1:
+			shortcuts_show();
+			break;
 		}
+		if (ev->keysym == '?')
+			shortcuts_show();
 		return;
 	}
-	if (key == WK_Escape && v.searching)
+	if (ev->state & Mod1Mask) {
+		if (key == WK_Up || key == WK_Down)
+			stepPlace(key == WK_Up ? -1 : 1);
+		return;
+	}
+	if (key == WK_F10)
+		moreClicked(NULL, NULL);
+	else if (key == WK_Escape && v.searching)
 		showSearch(False);
 }
 
@@ -994,6 +1035,16 @@ void view_open(void)
 	}
 	WMSetWidgetPreferredSize(v.emptyText, (unsigned)WMLettersWidth(font, VALUE_LETTERS), 0);
 	WMAddBoxWidget(v.empty, v.emptyText, False, True);
+	v.emptyAddRow = WMCreateRowBox(v.empty);
+	WMAddBoxSpace(v.emptyAddRow, 0, True);
+	v.emptyAdd = WMCreateButton(v.emptyAddRow, WBTMomentaryPush);
+	WMSetButtonText(v.emptyAdd, _("Add New Items"));
+	WMSetButtonImageDefault(v.emptyAdd);
+	WMSetButtonAction(v.emptyAdd, addClicked, NULL);
+	WMAddBoxWidget(v.emptyAddRow, v.emptyAdd, False, False);
+	WMAddBoxSpace(v.emptyAddRow, 0, True);
+	WMMapSubwidgets(v.emptyAddRow);
+	WMAddBoxWidget(v.empty, v.emptyAddRow, False, True);
 	WMAddBoxSpace(v.empty, 0, True);
 	WMMapSubwidgets(v.empty);
 	WMAddBoxWidget(right, v.empty, False, True);
@@ -1685,4 +1736,185 @@ void panel_heading(Panel *p, const char *heading, const char *subheading)
 		WMSetLabelText(p->heading, heading);
 	if (subheading && p->subheading)
 		WMSetLabelText(p->subheading, subheading);
+}
+
+/* --- the shortcuts: the window's keys, each drawn as the keys to press, grouped as they are used ---- */
+
+#define KEY_PAD 12	/* between a key's sides and its name */
+#define KEY_VPAD 7	/* above and under its name */
+#define KEY_RADIUS 5
+#define KEY_GAP 8	/* around the + between keys, the / between two ways */
+
+typedef struct {
+	const char *keys;	/* "Ctrl+N"; two ways to press it: "Ctrl+?|Ctrl+F1" */
+	const char *what;
+} Shortcut;
+
+static const Shortcut generalKeys[] = {
+	{ "F10", N_("Opens the menu") },
+	{ "Ctrl+N", N_("Makes a new key or item") },
+	{ "Ctrl+I", N_("Imports an item from a file") },
+	{ "Ctrl+V", N_("Imports what was copied") },
+	{ "Ctrl+F", N_("Searches") },
+	{ "Ctrl+?|Ctrl+F1", N_("Lists the shortcuts") },
+	{ "Ctrl+Q", N_("Quits") },
+	{ NULL, NULL },
+};
+
+static const Shortcut moveKeys[] = {
+	{ "Alt+\xe2\x86\x91", N_("Selects the place above") },
+	{ "Alt+\xe2\x86\x93", N_("Selects the place below") },
+	{ "Enter", N_("Shows the item's properties") },
+	{ "Esc", N_("Closes the search") },
+	{ NULL, NULL },
+};
+
+static WMWindow *shortcutsWin;
+
+static int keyHeight(WMFont *font)
+{
+	return (int)WMFontHeight(font) + 2 * KEY_VPAD;
+}
+
+static int keyWidth(WMFont *font, const char *name, int len)
+{
+	int w = WMWidthOfString(font, name, len) + 2 * KEY_PAD;
+
+	return w < keyHeight(font) ? keyHeight(font) : w;
+}
+
+/* the keys of a shortcut drawn from x, or only measured (p NULL): its width */
+static int paintKeys(WMPainter *p, WMFont *font, const char *keys, int x, int y)
+{
+	int x0 = x, h = keyHeight(font), sep = WMWidthOfString(font, "+", 1);
+	WMColor *edge = NULL, *ground = NULL, *ink = NULL, *dim = NULL;
+	const char *s = keys;
+
+	if (p) {
+		edge = WMSeparatorColor(app.scr);
+		ground = WMBaseColor(app.scr);
+		ink = WMTextColor(app.scr);
+		dim = WMSecondaryTextColor(app.scr);
+	}
+	while (*s) {
+		int len = (int)strcspn(s, "+|"), w;
+
+		/* "+" alone is the key itself, not what joins two */
+		if (len == 0 && *s == '+')
+			len = 1;
+		w = keyWidth(font, s, len);
+		if (p) {
+			/* its lower edge a little deeper: a key that stands up */
+			roundRect(p, edge, x, y, w, h, KEY_RADIUS);
+			roundRect(p, ground, x + 1, y + 1, w - 2.0, h - 3.0, KEY_RADIUS - 1);
+			WMPaintString(p, font, ink, x + (w - WMWidthOfString(font, s, len)) / 2,
+				      y + (h - 2 - (int)WMFontHeight(font)) / 2, s, len);
+		}
+		x += w;
+		s += len;
+		if (*s == '+' || *s == '|') {
+			const char *mark = *s == '+' ? "+" : "/";
+
+			if (p)
+				WMPaintString(p, font, dim, x + KEY_GAP, y + (h - (int)WMFontHeight(font)) / 2, mark, 1);
+			x += 2 * KEY_GAP + (*s == '+' ? sep : WMWidthOfString(font, "/", 1));
+			s++;
+		}
+	}
+	if (p) {
+		WMReleaseColor(edge);
+		WMReleaseColor(ground);
+		WMReleaseColor(ink);
+		WMReleaseColor(dim);
+	}
+	return x - x0;
+}
+
+static void keysPaint(WMView *view, WMPainter *p, void *data)
+{
+	WMFont *font = WMDefaultSystemFont(app.scr);
+	WMSize s = WMGetViewSize(view);
+
+	paintKeys(p, font, data, 0, ((int)s.height - keyHeight(font)) / 2);
+	WMReleaseFont(font);
+}
+
+/* a group: its name over its shortcuts, their keys in a column as wide as the widest */
+static void shortcutGroup(WMBox *in, const char *title, const Shortcut *list)
+{
+	WMBox *col = WMCreateColumnBox(in);
+	WMFont *font = WMDefaultSystemFont(app.scr);
+	WMLabel *l;
+	int i, wide = 0;
+
+	WMSetBoxSpacing(col, WMDefaultSpacing);
+	l = WMCreateLabel(col);
+	WMSetLabelFont(l, v.heading);
+	WMSetLabelText(l, title);
+	WMAddBoxWidget(col, l, False, True);
+	WMAddBoxSpace(col, WMSmallSpacing, False);
+	for (i = 0; list[i].keys; i++) {
+		int w = paintKeys(NULL, font, list[i].keys, 0, 0);
+
+		if (w > wide)
+			wide = w;
+	}
+	for (i = 0; list[i].keys; i++) {
+		WMBox *row = WMCreateRowBox(col);
+		WMWidget *keys = WMCreateDrawingArea((WMWidget *)row);
+
+		WMSetBoxSpacing(row, WMLargeSpacing + WMDefaultSpacing);
+		WMSetWidgetPreferredSize(keys, (unsigned)wide, (unsigned)keyHeight(font));
+		WMSetViewPaintProc(WMWidgetView(keys), keysPaint, (void *)list[i].keys);
+		WMAddBoxWidget(row, keys, False, True);
+		l = WMCreateLabel(row);
+		WMSetLabelText(l, _(list[i].what));
+		WMAddBoxWidget(row, l, True, True);
+		WMMapSubwidgets(row);
+		WMAddBoxWidget(col, row, False, True);
+	}
+	WMAddBoxSpace(col, 0, True);
+	WMMapSubwidgets(col);
+	WMAddBoxWidget(in, col, True, True);
+	WMReleaseFont(font);
+}
+
+static void shortcutsClosed(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	WMUnmapWidget(shortcutsWin);
+}
+
+static void shortcutsKey(WMEvent *ev, void *data)
+{
+	(void)data;
+	if (ev->type == KeyPress && ev->keysym == WK_Escape)
+		WMCloseWindow(shortcutsWin);
+}
+
+static void shortcuts_show(void)
+{
+	WMBox *box, *row;
+
+	if (shortcutsWin == NULL) {
+		shortcutsWin = WMCreateWindowWithStyle(app.scr, "wmkeys-shortcuts", WMTitledWindowMask | WMClosableWindowMask);
+		WMSetWindowTitle(shortcutsWin, _("Shortcuts"));
+		WMSetWindowCloseAction(shortcutsWin, shortcutsClosed, NULL);
+		box = WMCreateWindowBox(shortcutsWin);
+		WMSetBoxBorderWidth(box, WMDefaultMargin + WMDefaultSpacing);
+		row = WMCreateRowBox(box);
+		WMSetBoxSpacing(row, 3 * WMLargeSpacing);
+		shortcutGroup(row, _("Overview"), generalKeys);
+		shortcutGroup(row, _("Navigation"), moveKeys);
+		WMMapSubwidgets(row);
+		WMAddBoxWidget(box, row, True, True);
+		WMSetWindowLayout(shortcutsWin, box);
+		WMRealizeWidget(shortcutsWin);
+		WMMapSubwidgets(box);
+		WMMapWidget(box);
+		WMCreateEventHandler(WMWidgetView(shortcutsWin), KeyPressMask, shortcutsKey, NULL);
+	}
+	WMMapWidget(shortcutsWin);
+	WMRaiseWidget(shortcutsWin);
 }

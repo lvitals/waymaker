@@ -89,9 +89,6 @@ msgstr "Importar de arquivo…"
 msgid "Keyboard Shortcuts"
 msgstr "Atalhos de teclado"
 
-msgid "Ctrl+N\tnew: the + menu\nCtrl+I\timport from a file\nCtrl+V\timport what was copied\nCtrl+F\tsearch (or type in the list)\nEnter\tthe item's properties\nEscape\tthe search closed\nRight click, or its ⋮\tan item's or a place's menu"
-msgstr "Ctrl+N\tnovo: o menu +\nCtrl+I\timportar de um arquivo\nCtrl+V\timportar o que foi copiado\nCtrl+F\tpesquisar (ou digite na lista)\nEnter\tas propriedades do item\nEsc\tfecha a pesquisa\nClique direito, ou o ⋮\to menu de um item ou de um local"
-
 msgid "Close"
 msgstr "Fechar"
 
@@ -1795,3 +1792,48 @@ msgstr "%s pede que o agente \"%s\" possa usar a conta %s com o perfil \"%s\".\n
 
 msgid "A program"
 msgstr "Um programa"
+
+msgid "Shortcuts"
+msgstr "Atalhos"
+
+msgid "Overview"
+msgstr "Visão geral"
+
+msgid "Navigation"
+msgstr "Navegação"
+
+msgid "Opens the menu"
+msgstr "Abre o menu"
+
+msgid "Makes a new key or item"
+msgstr "Cria uma nova chave ou item"
+
+msgid "Imports an item from a file"
+msgstr "Importa um item de arquivo"
+
+msgid "Imports what was copied"
+msgstr "Importa o que foi copiado"
+
+msgid "Searches"
+msgstr "Pesquisa"
+
+msgid "Lists the shortcuts"
+msgstr "Lista de atalhos"
+
+msgid "Quits"
+msgstr "Sai"
+
+msgid "Selects the place above"
+msgstr "Seleciona o local anterior"
+
+msgid "Selects the place below"
+msgstr "Seleciona o próximo local"
+
+msgid "Shows the item's properties"
+msgstr "Mostra as propriedades do item"
+
+msgid "Closes the search"
+msgstr "Fecha a pesquisa"
+
+msgid "Add New Items"
+msgstr "Adicionar novos itens"
