@@ -24,9 +24,13 @@
  *        project kept by wmkeys ($XDG_CONFIG_HOME/wmkeys/projects)
  *   wmkeys set-secret [--env NAME] [--project NAME] NAME
  *        a value read (not shown) and kept
- *   wmkeys run [--env NAME] [--project NAME] [--] COMMAND...
- *        the command, given every secret the project has, once the
- *        person allows it on the screen
+ *   wmkeys run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...
+ *        the command, given the variables of the project of the folder:
+ *        its secrets once the person allows it on the screen, the other
+ *        values its files still have; --pass FLAG puts FLAG NAME in
+ *        place of {} for each (names only)
+ *   wmkeys vars [--folder DIR] [--env NAME]
+ *        the names of the variables the project gives, no value
  *   wmkeys backup [--keyring-only] [FILE]
  *        the keyring and the files of the keys (SSH, GnuPG, wmkeys), sealed
  *        by a passphrase the person types on the broker's window
@@ -56,6 +60,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <fnmatch.h>
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <netdb.h>
@@ -400,6 +405,9 @@ typedef struct {
 	WMArray *files;	/* --file FILE, each (and import-env's operands) */
 	const char *name;	/* set-secret's NAME */
 	const char *to, *header, *variable;	/* proxy's --to, --header, --url-variable */
+	WMArray *only;	/* run: --only PATTERN, each; none: every variable */
+	const char *pass;	/* run: --pass FLAG, put before each name in place of {} */
+	const char *folder;	/* --folder DIR: the project found from there, not from here */
 	int command;	/* run: where the command begins */
 } ProjectArgs;
 
@@ -411,6 +419,7 @@ static Bool projectArgs(int argc, char **argv, ProjectArgs *a, Bool command)
 	memset(a, 0, sizeof(*a));
 	a->secrets = WMCreateArray(4);
 	a->files = WMCreateArray(4);
+	a->only = WMCreateArray(4);
 	for (i = 2; i < argc; i++) {
 		if (strcmp(argv[i], "--") == 0 && command) {
 			a->command = i + 1;
@@ -429,6 +438,12 @@ static Bool projectArgs(int argc, char **argv, ProjectArgs *a, Bool command)
 			a->header = argv[++i];
 		} else if (strcmp(argv[i], "--url-variable") == 0 && i + 1 < argc) {
 			a->variable = argv[++i];
+		} else if (strcmp(argv[i], "--only") == 0 && i + 1 < argc) {
+			WMAddToArray(a->only, argv[++i]);
+		} else if (strcmp(argv[i], "--pass") == 0 && i + 1 < argc) {
+			a->pass = argv[++i];
+		} else if (strcmp(argv[i], "--folder") == 0 && i + 1 < argc) {
+			a->folder = argv[++i];
 		} else if (strncmp(argv[i], "--", 2) == 0) {
 			return False;
 		} else if (command) {
@@ -445,12 +460,13 @@ static void freeProjectArgs(ProjectArgs *a)
 {
 	WMFreeArray(a->secrets);
 	WMFreeArray(a->files);
+	WMFreeArray(a->only);
 }
 
 /* the project of the folder, changed by the options given */
 static Project *projectOf(ProjectArgs *a)
 {
-	Project *p = project_find(".", a->env);
+	Project *p = project_find(a->folder ? a->folder : ".", a->env);
 	int i;
 
 	if (a->project)
@@ -654,60 +670,228 @@ static int setSecret(int argc, char **argv)
 	return status;
 }
 
-/* run [--env NAME] [--project NAME] [--] COMMAND...: the command given every secret the project
- * has in the keyring, once the person allows it; it replaces wmkeys (its status is the command's) */
+/* a variable asked for: one of --only's patterns, or any when none is given */
+static Bool wanted(ProjectArgs *a, const char *name)
+{
+	int i;
+
+	if (WMGetArrayItemCount(a->only) == 0)
+		return True;
+	for (i = 0; i < (int)WMGetArrayItemCount(a->only); i++)
+		if (fnmatch(WMGetFromArray(a->only, i), name, 0) == 0)
+			return True;
+	return False;
+}
+
+/* the values of the project's files that are not secrets, those its files still have (name -> value,
+ * new); the files read only, a file not there passed over */
+static WMPropList *plainValues(Project *p)
+{
+	WMPropList *files = project_files(p), *out = WMCreatePLDictionary(NULL, NULL);
+	int i;
+
+	for (i = 0; i < WMGetPropListItemCount(files); i++) {
+		char *path = project_file_path(p, WMGetFromPLString(WMGetFromPLArray(files, i))), *why = NULL;
+		EnvFile *f = access(path, R_OK) == 0 ? env_read(path, &why) : NULL;
+
+		if (f) {
+			WMPropList *plain = env_plain(f, p);
+
+			WMMergePLDictionaries(out, plain, False);
+			WMReleasePropList(plain);
+			env_free(f);
+		}
+		wfree(why);
+		wfree(path);
+	}
+	WMReleasePropList(files);
+	return out;
+}
+
+static int byText(const void *a, const void *b)
+{
+	return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+/* the names of a dictionary's keys a wants, sorted (an array of strings, new) */
+static WMPropList *wantedNames(ProjectArgs *a, WMPropList *names)
+{
+	WMPropList *out = WMCreatePLArray(NULL);
+	int i;
+
+	for (i = 0; names && i < WMGetPropListItemCount(names); i++) {
+		WMPropList *n = WMGetFromPLArray(names, i);
+
+		if (WMIsPLString(n) && wanted(a, WMGetFromPLString(n)))
+			WMAddToPLArray(out, n);
+	}
+	return out;
+}
+
+/* the command's arguments, each {} given way to FLAG NAME for each name (NULL ended, new; the
+ * strings borrowed); NULL: --pass with no {} */
+static char **passed(char **command, int count, const char *flag, WMArray *names)
+{
+	int i, j, at = 0, n = (int)WMGetArrayItemCount(names), holes = 0;
+	char **out;
+
+	for (i = 0; i < count; i++)
+		if (strcmp(command[i], "{}") == 0)
+			holes++;
+	if (flag && holes == 0)
+		return NULL;
+	out = wmalloc(sizeof(char *) * (size_t)(count + holes * 2 * n + 1));
+	for (i = 0; i < count; i++) {
+		if (flag && strcmp(command[i], "{}") == 0) {
+			for (j = 0; j < n; j++) {
+				out[at++] = (char *)flag;
+				out[at++] = WMGetFromArray(names, j);
+			}
+		} else {
+			out[at++] = command[i];
+		}
+	}
+	out[at] = NULL;
+	return out;
+}
+
+/* run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...: the command
+ * given the variables of the project of the folder: its secrets (once the person allows it on the
+ * screen) and the other values its files still have; --pass puts FLAG NAME in place of {} for each
+ * (names only: podman run --pass -e -- podman run {} image) */
 static int runCommand(int argc, char **argv)
 {
 	ProjectArgs a;
 	Project *p;
-	char *name;
-	WMPropList *answer, *names, *request, *secrets, *keys;
+	char *name, **args;
+	WMPropList *answer = NULL, *names, *request, *secrets = NULL, *keys, *plain;
+	WMArray *given = WMCreateArrayWithDestructor(16, wfree);
 	int i, at;
 
 	if (!projectArgs(argc, argv, &a, True)) {
 		freeProjectArgs(&a);
+		WMFreeArray(given);
 		return 2;
 	}
 	at = a.command;
 	p = projectOf(&a);
 	name = project_name(p);
+	plain = plainValues(p);
 	project_free(p);
-	freeProjectArgs(&a);
+	/* the secrets: their names first (no value), those wanted then asked for */
 	answer = ask(pl_dict("Op", "SecretNames", "Project", name, NULL));
-	if (answer == NULL) {
-		wfree(name);
-		return 1;
-	}
-	names = pl_get(answer, "Names");
-	if (names == NULL || WMGetPropListItemCount(names) == 0) {
-		fprintf(stderr, _("wmkeys: the project \"%s\" has no secret in the keyring (wmkeys import-env)\n"), name);
+	names = wantedNames(&a, answer ? pl_get(answer, "Names") : NULL);
+	if (answer)
 		WMReleasePropList(answer);
-		wfree(name);
-		return 1;
+	answer = NULL;
+	keys = WMGetPLDictionaryKeys(plain);
+	if (WMGetPropListItemCount(names) == 0 && WMGetPropListItemCount(keys) == 0) {
+		fprintf(stderr, _("wmkeys: the project \"%s\" has no variable to give (wmkeys import-env; wmkeys vars)\n"), name);
+		goto failed;
 	}
-	request = pl_dict("Op", "RunSecrets", "Project", name, NULL);
-	pl_put(request, "Names", WMRetainPropList(names));
-	WMReleasePropList(answer);
-	answer = ask(request);
-	wfree(name);
-	if (answer == NULL)
-		return 1;
-	secrets = pl_get(answer, "Secrets");
+	if (WMGetPropListItemCount(names) > 0) {
+		request = pl_dict("Op", "RunSecrets", "Project", name, NULL);
+		pl_put(request, "Names", WMRetainPropList(names));
+		if ((answer = ask(request)) == NULL)
+			goto failed;
+		secrets = pl_get(answer, "Secrets");
+	}
+	/* the other values: those of the environment stay as they are */
+	for (i = 0; i < WMGetPropListItemCount(keys); i++) {
+		const char *n = WMGetFromPLString(WMGetFromPLArray(keys, i));
+
+		if (!wanted(&a, n) || (secrets && pl_get(secrets, n)))
+			continue;
+		if (getenv(n) == NULL)
+			setenv(n, pl_get_str(plain, n), 1);
+		WMAddToArray(given, wstrdup(n));
+	}
+	WMReleasePropList(keys);
 	keys = secrets ? WMGetPLDictionaryKeys(secrets) : NULL;
 	for (i = 0; keys && i < WMGetPropListItemCount(keys); i++) {
 		const char *n = WMGetFromPLString(WMGetFromPLArray(keys, i));
 
 		setenv(n, pl_get_str(secrets, n), 1);
+		WMAddToArray(given, wstrdup(n));
 	}
 	if (keys)
 		WMReleasePropList(keys);
 	if (secrets)
 		wipeSecrets(secrets);
-	WMReleasePropList(answer);
+	if (answer)
+		WMReleasePropList(answer);
+	wipeSecrets(plain);
+	WMReleasePropList(plain);
+	WMReleasePropList(names);
+	wfree(name);
+	WMSortArray(given, byText);
+	args = passed(argv + at, argc - at, a.pass, given);
+	freeProjectArgs(&a);
+	if (args == NULL) {
+		fprintf(stderr, "wmkeys: %s\n", _("--pass needs {} in the command, where the names go"));
+		WMFreeArray(given);
+		return 2;
+	}
 	core_limit_restore();
-	execvp(argv[at], argv + at);
-	fprintf(stderr, "wmkeys: %s: %s\n", argv[at], strerror(errno));
+	execvp(args[0], args);
+	fprintf(stderr, "wmkeys: %s: %s\n", args[0], strerror(errno));
 	return errno == ENOENT ? 127 : 126;
+
+failed:
+	WMReleasePropList(keys);
+	wipeSecrets(plain);
+	WMReleasePropList(plain);
+	WMReleasePropList(names);
+	wfree(name);
+	freeProjectArgs(&a);
+	WMFreeArray(given);
+	return 1;
+}
+
+/* vars [--folder DIR] [--env NAME]: the variables the project of the folder gives a command, by name
+ * (no value): the secrets of the keyring, the other values of its files */
+static int listVars(int argc, char **argv)
+{
+	ProjectArgs a;
+	Project *p;
+	char *name, *root;
+	WMPropList *answer, *names, *plain, *keys;
+	int i;
+
+	if (!projectArgs(argc, argv, &a, False)) {
+		freeProjectArgs(&a);
+		return 2;
+	}
+	p = projectOf(&a);
+	name = project_name(p);
+	root = wstrdup(project_root(p));
+	plain = plainValues(p);
+	project_free(p);
+	answer = ask(pl_dict("Op", "SecretNames", "Project", name, NULL));
+	names = wantedNames(&a, answer ? pl_get(answer, "Names") : NULL);
+	printf(_("Project %s (folder %s)\n"), name, root);
+	printf("%s", _("Secrets in the keyring:\n"));
+	for (i = 0; i < WMGetPropListItemCount(names); i++)
+		printf("  %s\n", WMGetFromPLString(WMGetFromPLArray(names, i)));
+	if (WMGetPropListItemCount(names) == 0)
+		printf("  %s\n", _("(none)"));
+	keys = WMGetPLDictionaryKeys(plain);
+	printf("%s", _("Other values of its files:\n"));
+	for (i = 0; i < WMGetPropListItemCount(keys); i++)
+		if (wanted(&a, WMGetFromPLString(WMGetFromPLArray(keys, i))))
+			printf("  %s\n", WMGetFromPLString(WMGetFromPLArray(keys, i)));
+	if (WMGetPropListItemCount(keys) == 0)
+		printf("  %s\n", _("(none)"));
+	WMReleasePropList(keys);
+	wipeSecrets(plain);
+	WMReleasePropList(plain);
+	WMReleasePropList(names);
+	if (answer)
+		WMReleasePropList(answer);
+	wfree(root);
+	wfree(name);
+	freeProjectArgs(&a);
+	return 0;
 }
 
 /* proxy --secret NAME --to URL --url-variable VAR [--header 'Name: {}'] -- COMMAND: the command run
@@ -1190,8 +1374,11 @@ static void usage(FILE *to)
 		  "                                       and kept in the keyring\n"
 		  "  set-secret [--env NAME] [--project NAME] NAME\n"
 		  "                                       a value read (not shown) and kept\n"
-		  "  run [--env NAME] [--project NAME] [--] COMMAND...\n"
-		  "                                       the command, given the project's secrets once you allow it\n\n"
+		  "  run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...\n"
+		  "                                       the command, given the project's variables (its secrets once you\n"
+		  "                                       allow it); --pass FLAG puts FLAG NAME in place of {} for each\n"
+		  "                                       (podman run: --pass -e -- podman run {} IMAGE)\n"
+		  "  vars [--folder DIR] [--env NAME]    the names of the project's variables, no value\n\n"
 		  "  backup [--keyring-only] [FILE]      the keyring and the files of your keys (SSH, GnuPG, wmkeys),\n"
 		  "                                       sealed by a passphrase you type in the window that opens\n"
 		  "  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n"
@@ -1239,6 +1426,8 @@ int cli_main(int argc, char **argv)
 		status = backup(argc, argv);
 	else if (strcmp(cmd, "restore") == 0)
 		status = restore(argc, argv);
+	else if (strcmp(cmd, "vars") == 0)
+		status = listVars(argc, argv);
 	else if (strcmp(cmd, "proxy") == 0)
 		status = proxyCommand(argc, argv);
 	else if (strcmp(cmd, "send") == 0)

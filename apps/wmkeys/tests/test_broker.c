@@ -602,7 +602,31 @@ static void testProjectSecrets(void)
 			 proj, wm, wm, out);
 		CHECK(system(cmd) == 0);
 		text = readAll(out);
-		CHECK_STR(text, "t-789:none");
+		/* the secret from the keyring, the other value from the file */
+		CHECK_STR(text, "t-789:8080");
+		wfree(text);
+		/* from elsewhere, by its folder: the names put for the command (podman run -e NAME ...) */
+		snprintf(cmd, sizeof(cmd), "cd %s && %s run --folder %s --pass -e -- sh -c 'printf \"%%s \" \"$@\" > %s' sh {}", work, wm,
+			 proj, out);
+		CHECK(system(cmd) == 0);
+		text = readAll(out);
+		CHECK_STR(text, "-e PORT -e TOKEN ");
+		wfree(text);
+		/* only those asked for */
+		snprintf(cmd, sizeof(cmd), "cd %s && %s run --only 'TOK*' --pass -e -- sh -c 'printf \"%%s \" \"$@\" > %s' sh {}", proj, wm,
+			 out);
+		CHECK(system(cmd) == 0);
+		text = readAll(out);
+		CHECK_STR(text, "-e TOKEN ");
+		wfree(text);
+		/* --pass with no place for the names */
+		snprintf(cmd, sizeof(cmd), "cd %s && %s run --pass -e -- true 2>/dev/null", proj, wm);
+		CHECK(WEXITSTATUS(system(cmd)) == 2);
+		/* the names, no value */
+		snprintf(cmd, sizeof(cmd), "%s vars --folder %s > %s", wm, proj, out);
+		CHECK(system(cmd) == 0);
+		text = readAll(out);
+		CHECK(strstr(text, "TOKEN") && strstr(text, "PORT") && strstr(text, "t-789") == NULL && strstr(text, "8080") == NULL);
 		wfree(text);
 		/* the project's folder as it was: its file, nothing added */
 		text = readAll(env);

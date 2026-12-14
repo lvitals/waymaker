@@ -54,6 +54,61 @@ The accounts, profiles and grants.
 .TP
 .B providers
 The providers known.
+.TP
+.BR import\-env " [\-\-env NAME] [\-\-project NAME] [\-\-secret PATTERN]... [\-\-file FILE]... [FILE]..."
+Reads the variables of the project's files (by default
+.I .env
+or
+.IR .env.NAME )
+and keeps those that are secrets in the keyring, sealed; with no
+.BR \-\-secret ,
+every value is one. The files are never changed; what wmkeys knows of the
+project is kept in
+.IR $XDG_CONFIG_HOME/wmkeys/projects ,
+by its folder.
+.TP
+.BR set\-secret " [\-\-env NAME] [\-\-project NAME] NAME"
+Keeps one value, read without being shown.
+.TP
+.BR run " [\-\-folder DIR] [\-\-env NAME] [\-\-only PATTERN]... [\-\-pass FLAG] [\-\-] COMMAND..."
+Runs the command with the variables of the project of the folder (the
+current one, or DIR): its secrets, once allowed on the screen, and the
+other values its files still have. A variable of the environment is not
+replaced by one of the files.
+.B \-\-only
+gives only the names that match.
+.B \-\-pass
+puts FLAG NAME in place of each {} argument, for every variable given
+(names only, never values), as containers take them:
+.B wmkeys run \-\-pass \-e \-\- podman run \-\-rm {} IMAGE
+.TP
+.BR vars " [\-\-folder DIR] [\-\-env NAME]"
+The names of the variables the project gives, never their values.
+.TP
+.BR proxy " \-\-secret NAME \-\-to URL \-\-url\-variable VAR [\-\-header 'NAME: {}'] \-\- COMMAND..."
+Runs the command with VAR set to an address of this computer; the broker
+puts the secret in each request sent there and sends it to URL only. The
+command never gets the secret; the address ends with it.
+.TP
+.BR backup " [\-\-keyring\-only] [FILE]"
+The keyring and the files of the keys (SSH, GnuPG, wmkeys), sealed by a
+passphrase typed in the broker's window (Argon2id, XChaCha20\-Poly1305).
+With no FILE, one named by the computer, the date and the time.
+.TP
+.BR restore " [\-\-replace] FILE"
+A backup opened by its passphrase: its items in the keyring, its files
+written back (those there kept, unless
+.BR \-\-replace ).
+.TP
+.BR send " [\-\-keyring\-only] HOST:PORT"
+A backup made here and sent to a computer where
+.B wmkeys receive
+waits.
+.TP
+.BR receive " [\-\-port N] [\-\-replace]"
+Waits for a backup from
+.BR "wmkeys send" ,
+then restores it.
 .SH ENVIRONMENT
 .TP
 .B WMKEYS_GRANT
@@ -63,6 +118,10 @@ The grant of
 .B BROWSER
 Opens the provider's page when there is no display.
 .SH FILES
+.TP
+.I $XDG_CONFIG_HOME/wmkeys/projects
+The projects wmkeys knows, by folder: their names, files, the patterns of
+their secrets and their environments (never a value).
 .TP
 .I $XDG_STATE_HOME/waymaker/wmkeys.log
 What the agents asked for, and when (never a secret).

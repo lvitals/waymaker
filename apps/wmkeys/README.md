@@ -67,15 +67,49 @@ part whose program is missing says so when used. The commands are in
 
 Secrets of a project are kept sealed in the keyring; wmkeys never writes in a project's folder. What
 it knows of each project (its name, its files, which variables are secrets, its environments) is in
-`$XDG_CONFIG_HOME/wmkeys/projects`.
+`$XDG_CONFIG_HOME/wmkeys/projects`, by folder.
 
-    wmkeys import-env [--env NAME] [--project NAME] [--secret PATTERN]... [FILE]...
-    wmkeys set-secret [--env NAME] NAME
-    wmkeys run [--env NAME] -- COMMAND...
+### Importing a project's variables
 
-`run` gives the values to the command once the person allows it on the screen (this time, or for
-some hours for the same command in the same folder). With Docker or Podman, pass names only:
-`wmkeys run -- docker run --rm -e API_KEY image`.
+In the project's folder:
+
+    wmkeys import-env                          # .env: every value kept as a secret
+    wmkeys import-env --env test               # .env.test, as the environment "test"
+    wmkeys import-env --secret 'DB_*' --secret API_KEY .env.local
+                                               # those names secrets; the others stay in the file
+    wmkeys set-secret NAME                     # one value, read without being shown
+
+Once imported, the values need not be in `.env` any more: what is a secret comes from the keyring.
+The values that are not secrets are read from the project's files when they are there.
+
+    wmkeys vars                                # the names it gives, never the values
+
+### Running with them
+
+`run` finds the project by the folder it is run in (the deepest folder wmkeys knows), or by
+`--folder DIR`, and gives the command its variables: the secrets once the person allows it on the
+screen (this time, or for some hours for the same command in the same folder), and the other values
+of its files. A variable already in the environment is not replaced by one of a file.
+
+    wmkeys run -- composer serve
+    wmkeys run --env test -- vendor/bin/phpunit
+    wmkeys run --folder ~/projects/api -- make migrate
+    wmkeys run --only 'DATABASE_*' --only APP_ENV -- bin/console doctrine:migrations:migrate
+
+### Containers
+
+A container gets only the variables it is told the names of. `--pass FLAG` puts `FLAG NAME` in
+place of the argument `{}` for each variable given, names only: the values go through the
+environment, never on the command line.
+
+    wmkeys run --pass -e -- podman run --rm {} my-image
+    wmkeys run --pass -e -- docker run --rm {} my-image
+    wmkeys run --only 'AWS_*' --pass -e -- podman run --rm {} my-image
+
+With compose, the file names the variables (`environment: {APP_SECRET: ${APP_SECRET}}`, no
+`env_file` of values) and `wmkeys run -- podman compose up` gives them.
+
+### Agents
 
 An agent can use a secret without getting it:
 
@@ -85,12 +119,15 @@ An agent can use a secret without getting it:
 The command gets an address of the loopback; the broker puts the secret in each request and sends
 it to that address only. The address ends with the command.
 
-In the window, Projects shows a place for each project, by its folder: its secrets' names, the
-value shown only when allowed on the screen, and Remove Project (the folder itself untouched).
+### In the window
+
+Projects shows a place for each project, by its folder: its secrets' names; the value shown only
+when allowed on the screen; Remove Project (its secrets and what wmkeys knows of it; the folder
+itself untouched).
 
 ## Backups
 
-    wmkeys backup [--keyring-only] [FILE]
+    wmkeys backup [--keyring-only] [FILE]      # no FILE: wmkeys-backup-HOST-DATE_TIME.wmkb
     wmkeys restore [--replace] FILE
     wmkeys receive [--port N]            # on the new computer
     wmkeys send [--keyring-only] HOST:PORT
