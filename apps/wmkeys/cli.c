@@ -18,10 +18,15 @@
  *        the accounts, their profiles and the grants (no secret)
  *   wmkeys providers
  *   wmkeys import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--only PATTERN]...
- *                     [--file FILE]... [FILE]...
+ *                     [--file FILE]... [--choose] [--yes] [--fill] [FILE]...
  *        the values of the project's secrets, read from its files (never
  *        changed), kept in the keyring, sealed; what is said of the
  *        project kept by wmkeys ($XDG_CONFIG_HOME/wmkeys/projects)
+ *        (on a terminal the files are chosen the first time, or with
+ *        --choose, and what they hold is listed before it goes; the
+ *        broker's window shows what is new, changed and the same)
+ *   wmkeys update-env [--env NAME] [--only PATTERN]... [--yes]
+ *        a project imported already, brought up to date with its files
  *   wmkeys set-secret [--env NAME] [--project NAME] [--show] NAME
  *        a value read (not shown) and kept
  *   wmkeys run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...
@@ -409,6 +414,8 @@ typedef struct {
 	const char *pass;	/* run: --pass FLAG, put before each name in place of {} */
 	const char *folder;	/* --folder DIR: the project found from there, not from here */
 	Bool show;	/* set-secret: --show, the value seen as it is typed (an address, no secret) */
+	Bool yes, choose;	/* import-env: --yes (no question), --choose (the files chosen again) */
+	Bool fill;	/* import-env: --fill, the secrets with no value in the files asked for (an example file) */
 	int command;	/* run: where the command begins */
 } ProjectArgs;
 
@@ -447,6 +454,12 @@ static Bool projectArgs(int argc, char **argv, ProjectArgs *a, Bool command)
 			a->folder = argv[++i];
 		} else if (strcmp(argv[i], "--show") == 0 && !command) {
 			a->show = True;
+		} else if (strcmp(argv[i], "--yes") == 0 && !command) {
+			a->yes = True;
+		} else if (strcmp(argv[i], "--choose") == 0 && !command) {
+			a->choose = True;
+		} else if (strcmp(argv[i], "--fill") == 0 && !command) {
+			a->fill = True;
 		} else if (strcmp(argv[i], "--names") == 0 && !command) {
 			/* vars: its own flag */
 		} else if (strncmp(argv[i], "--", 2) == 0) {
@@ -496,12 +509,20 @@ static Project *projectOf(ProjectArgs *a)
 }
 
 /* the values of names kept in the keyring, the person allowing it on the screen; True when kept */
-static Bool keepSecrets(const char *project, WMPropList *secrets)
+/* the values of names kept in the keyring, the person allowing it on the screen: the broker's answer
+ * (new; Made, Changed, Same, Absent), NULL when not kept (said) */
+static WMPropList *keptSecrets(const char *project, WMPropList *secrets)
 {
-	WMPropList *request = pl_dict("Op", "PutSecrets", "Project", project, NULL), *answer;
+	WMPropList *request = pl_dict("Op", "PutSecrets", "Project", project, NULL);
 
 	pl_put(request, "Secrets", WMRetainPropList(secrets));
-	answer = ask(request);
+	return ask(request);
+}
+
+static Bool keepSecrets(const char *project, WMPropList *secrets)
+{
+	WMPropList *answer = keptSecrets(project, secrets);
+
 	if (answer == NULL)
 		return False;
 	WMReleasePropList(answer);
@@ -516,22 +537,6 @@ static void wipeSecrets(WMPropList *secrets)
 	for (i = 0; i < WMGetPropListItemCount(keys); i++)
 		wipeText(WMGetFromPLString(WMGetFromPLDictionary(secrets, WMGetFromPLArray(keys, i))));
 	WMReleasePropList(keys);
-}
-
-/* the names of a dictionary's keys, joined (new) */
-static char *joinedKeys(WMPropList *d)
-{
-	WMPropList *keys = WMGetPLDictionaryKeys(d);
-	char *out = wstrdup(""), *t;
-	int i;
-
-	for (i = 0; i < WMGetPropListItemCount(keys); i++) {
-		t = wstrprintf("%s%s%s", out, i ? " " : "", WMGetFromPLString(WMGetFromPLArray(keys, i)));
-		wfree(out);
-		out = t;
-	}
-	WMReleasePropList(keys);
-	return out;
 }
 
 /* import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--file FILE]... [FILE]...:
@@ -556,26 +561,162 @@ static void onlyWanted(ProjectArgs *a, WMPropList *values)
 	WMReleasePropList(keys);
 }
 
-static int importEnv(int argc, char **argv)
+/* a line read from the terminal (new; "" at its end) */
+static char *readLine(void)
+{
+	char buf[1024];
+
+	if (fgets(buf, sizeof(buf), stdin) == NULL)
+		buf[0] = 0;
+	buf[strcspn(buf, "\r\n")] = 0;
+	return wstrdup(buf);
+}
+
+/* yes, unless the person says no (n, N, não...) */
+static Bool askYes(const char *question)
+{
+	char *answer;
+	Bool yes;
+
+	printf("%s ", question);
+	fflush(stdout);
+	answer = readLine();
+	yes = *answer == 0 || strchr("sSyY", *answer) != NULL;
+	wfree(answer);
+	return yes;
+}
+
+/* the files of the project chosen among those of its folder: their numbers, Enter keeping those it has */
+static Bool chooseFiles(Project *p)
+{
+	WMArray *found = project_env_files(project_root(p));
+	WMPropList *now = project_files(p), *chosen;
+	char *answer, *at, *end;
+	int i;
+	Bool ok = True;
+
+	if (WMGetArrayItemCount(found) == 0) {
+		fprintf(stderr, _("wmkeys: %s has no file of variables (.env, .env.*): give one with --file\n"), project_root(p));
+		WMFreeArray(found);
+		WMReleasePropList(now);
+		return False;
+	}
+	printf(_("Files of variables in %s:\n"), project_root(p));
+	for (i = 0; i < (int)WMGetArrayItemCount(found); i++) {
+		const char *f = WMGetFromArray(found, i);
+		Bool in = False;
+		int j;
+
+		for (j = 0; j < WMGetPropListItemCount(now); j++)
+			in |= strcmp(WMGetFromPLString(WMGetFromPLArray(now, j)), f) == 0;
+		printf("  %d) %s%s\n", i + 1, f, in ? _("  (chosen)") : "");
+	}
+	printf("%s", _("Which to import? Their numbers, apart (a later file's value wins); Enter: those chosen. "));
+	fflush(stdout);
+	answer = readLine();
+	if (*answer) {
+		chosen = WMCreatePLArray(NULL);
+		for (at = answer; *at; at = end) {
+			long n = strtol(at, &end, 10);
+
+			if (end == at) {
+				end = at + 1;
+				continue;
+			}
+			if (n < 1 || n > (long)WMGetArrayItemCount(found)) {
+				fprintf(stderr, _("wmkeys: %ld is not one of the numbers\n"), n);
+				ok = False;
+				break;
+			}
+			{
+				WMPropList *f = pl_str(WMGetFromArray(found, (int)n - 1));
+
+				WMAddToPLArray(chosen, f);
+				WMReleasePropList(f);
+			}
+		}
+		if (ok && WMGetPropListItemCount(chosen) > 0)
+			project_set_files(p, chosen);
+		WMReleasePropList(chosen);
+	}
+	wfree(answer);
+	WMFreeArray(found);
+	WMReleasePropList(now);
+	return ok;
+}
+
+/* a list of names written under its heading, when it has any */
+static void saidNames(const char *heading, WMPropList *names)
+{
+	int i;
+
+	if (names == NULL || !WMIsPLArray(names) || WMGetPropListItemCount(names) == 0)
+		return;
+	printf("%s (%d):", heading, WMGetPropListItemCount(names));
+	for (i = 0; i < WMGetPropListItemCount(names); i++)
+		printf(" %s", WMGetFromPLString(WMGetFromPLArray(names, i)));
+	printf("\n");
+}
+
+static void saidKeys(const char *heading, WMPropList *values)
+{
+	WMPropList *keys = WMGetPLDictionaryKeys(values);
+
+	saidNames(heading, keys);
+	WMReleasePropList(keys);
+}
+
+static char *readValue(const char *name, Bool show);
+
+/* import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--only PATTERN]... [--file FILE]...
+ * [--choose] [--yes] [FILE]...; update-env the same for a project imported already, with its files.
+ * The files are chosen (on a terminal, the first time or with --choose), what they have is shown, the
+ * person says yes, and the broker shows on the screen what changes before keeping it. */
+static int importEnv(int argc, char **argv, Bool update)
 {
 	ProjectArgs a;
 	Project *p;
-	WMPropList *files, *all, *plain;
+	WMPropList *files, *all, *plain, *answer, *before = NULL;
 	char *why = NULL, *name;
 	int i, status = 0, read = 0;
+	Bool tty = isatty(STDIN_FILENO) && isatty(STDOUT_FILENO);
 
 	if (!projectArgs(argc, argv, &a, False)) {
 		freeProjectArgs(&a);
 		return 2;
 	}
 	p = projectOf(&a);
+	{
+		/* the project's files as kept, before those given here */
+		Project *kept = project_find(a.folder ? a.folder : ".", a.env);
+
+		before = project_files(kept);
+		project_free(kept);
+	}
+	if (update && !project_known(p)) {
+		fprintf(stderr, _("wmkeys: %s is in no project imported yet: wmkeys import-env\n"), project_root(p));
+		WMReleasePropList(before);
+		project_free(p);
+		freeProjectArgs(&a);
+		return 1;
+	}
+	/* the files: those given, or chosen on a terminal (the first time, or --choose) */
+	if (tty && !a.yes && WMGetArrayItemCount(a.files) == 0 && (a.choose || (!update && !project_known(p))) &&
+	    !chooseFiles(p)) {
+		WMReleasePropList(before);
+		project_free(p);
+		freeProjectArgs(&a);
+		return 1;
+	}
 	name = project_name(p);
 	files = project_files(p);
 	all = WMCreatePLDictionary(NULL, NULL);
 	plain = WMCreatePLDictionary(NULL, NULL);
+	printf(_("Project \"%s\" (%s)\n"), name, project_root(p));
 	/* in order: a later file's value is the one the readers keep */
 	for (i = 0; i < WMGetPropListItemCount(files); i++) {
-		char *path = project_file_path(p, WMGetFromPLString(WMGetFromPLArray(files, i)));
+		const char *file = WMGetFromPLString(WMGetFromPLArray(files, i));
+		char *path = project_file_path(p, file);
 		EnvFile *f = env_read(path, &why);
 
 		if (f == NULL) {
@@ -585,6 +726,29 @@ static int importEnv(int argc, char **argv)
 		} else {
 			WMPropList *s = env_secrets(f, p), *o = env_plain(f, p);
 
+			onlyWanted(&a, s);
+			onlyWanted(&a, o);
+			/* --fill: those it names with no value (an example file's), asked for; Enter leaves one out */
+			if (a.fill) {
+				int j;
+
+				for (j = 0; j < env_count(f); j++) {
+					const char *var = env_name(f, j);
+
+					if (*env_value(f, j) || !project_is_secret(p, var) || !wanted(&a, var) || pl_get(all, var) ||
+					    pl_get(s, var))
+						continue;
+					{
+						char *value = readValue(var, False);
+
+						if (*value)
+							pl_put_str(s, var, value);
+						memset(value, 0, strlen(value));
+						wfree(value);
+					}
+				}
+			}
+			printf(_("  %s: %d secrets, %d other values\n"), file, WMGetPropListItemCount(s), WMGetPropListItemCount(o));
 			/* their values now the merged ones': wiped with them */
 			WMMergePLDictionaries(all, s, False);
 			WMMergePLDictionaries(plain, o, False);
@@ -595,32 +759,43 @@ static int importEnv(int argc, char **argv)
 		}
 		wfree(path);
 	}
-	/* --only: those variables alone */
-	onlyWanted(&a, all);
-	onlyWanted(&a, plain);
 	if (read == 0) {
 		status = 1;
-	} else if (WMGetPropListItemCount(all) == 0) {
+		goto out;
+	}
+	if (WMGetPropListItemCount(all) == 0) {
 		printf(_("Project \"%s\": no secret with a value in its files\n"), name);
-	} else if (!keepSecrets(name, all)) {
+		goto out;
+	}
+	/* what goes, by name, before it goes */
+	saidKeys(_("To keep in the keyring"), all);
+	saidKeys(_("Not secrets (left to the files)"), plain);
+	if (tty && !a.yes && !askYes(_("Go on? The broker's window then shows what changes. [Y/n]"))) {
+		printf("%s", _("Nothing was kept.\n"));
+		goto out;
+	}
+	if ((answer = keptSecrets(name, all)) == NULL) {
 		status = 1;
-	} else if (!project_save(p, &why)) {
+		goto out;
+	}
+	/* --fill: an example file, not the project's files for later updates */
+	if (a.fill)
+		project_set_files(p, before);
+	if (!project_save(p, &why)) {
 		fprintf(stderr, "wmkeys: %s\n", why);
 		wfree(why);
 		status = 1;
-	} else {
-		char *kept = joinedKeys(all);
-
-		printf(_("Project \"%s\" (%s): kept in the keyring: %s\n"), name, project_root(p), kept);
-		wfree(kept);
-		if (WMGetPropListItemCount(plain)) {
-			kept = joinedKeys(plain);
-			printf(_("Not secrets (left to the files): %s\n"), kept);
-			wfree(kept);
-		}
-		printf("%s", _("The project's files were not changed: their values can be taken out of them, "
-			       "\"wmkeys run -- COMMAND\" gives them to the command.\n"));
 	}
+	saidNames(_("New"), pl_get(answer, "Made"));
+	saidNames(_("Updated"), pl_get(answer, "Changed"));
+	saidNames(_("Already the same"), pl_get(answer, "Same"));
+	saidNames(_("In the keyring, not in the files (left as they are)"), pl_get(answer, "Absent"));
+	WMReleasePropList(answer);
+	printf("%s", _("The project's files were not changed: their values can be taken out of them, "
+		       "\"wmkeys run -- COMMAND\" gives them to the command.\n"));
+out:
+	if (before)
+		WMReleasePropList(before);
 	wipeSecrets(all);
 	WMReleasePropList(all);
 	wipeSecrets(plain);
@@ -1488,9 +1663,15 @@ static void usage(FILE *to)
 		  "  revoke-grant ID\n"
 		  "  list                                 the accounts, profiles and grants\n"
 		  "  providers                            the providers and their profiles\n\n"
-		  "  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--only PATTERN]... [--file FILE]... [FILE]...\n"
-		  "                                       the project's secrets read from its files (never changed)\n"
-		  "                                       and kept in the keyring\n"
+		  "  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--only PATTERN]... [--file FILE]...\n"
+		  "             [--choose] [--yes] [--fill] [FILE]...\n"
+		  "                                       the project's secrets read from its files (never changed) and\n"
+		  "                                       kept in the keyring: the files chosen (--choose), what they hold\n"
+		  "                                       listed, then what changes shown before it is kept\n"
+		  "                                       (--fill: an example file, its empty secrets asked for)\n"
+		  "  update-env [--env NAME] [--only PATTERN]... [--yes]\n"
+		  "                                       a project imported already, brought up to date with its files:\n"
+		  "                                       what is new, updated, the same, said\n"
 		  "  set-secret [--env NAME] [--project NAME] [--show] NAME\n"
 		  "                                       a value read (not shown) and kept\n"
 		  "  run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...\n"
@@ -1537,7 +1718,9 @@ int cli_main(int argc, char **argv)
 	else if (strcmp(cmd, "providers") == 0)
 		status = providers();
 	else if (strcmp(cmd, "import-env") == 0)
-		status = importEnv(argc, argv);
+		status = importEnv(argc, argv, False);
+	else if (strcmp(cmd, "update-env") == 0)
+		status = importEnv(argc, argv, True);
 	else if (strcmp(cmd, "set-secret") == 0)
 		status = setSecret(argc, argv);
 	else if (strcmp(cmd, "run") == 0)

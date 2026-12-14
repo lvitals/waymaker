@@ -56,6 +56,33 @@ static struct {
 	WMButton *pwAllow, *pwDeny;
 } c;
 
+/* what a keep changes, said by kind: the new, the changed (a value changed could send the others elsewhere),
+ * the same (not written again), those the files no longer have (left as they are) */
+static char *keepText(RunAsked *r)
+{
+	char *text = wstrprintf(_("%s asks to keep secrets of the project \"%s\".\n"), r->program, r->project), *t;
+	const char *kinds[4] = { r->made, r->changed, r->same, r->absent };
+	const char *said[4] = { N_("New:"), N_("Changed (the value kept now is replaced):"), N_("The same (not written again):"),
+				 N_("In the keyring, not in the files (left as they are):") };
+	int i;
+
+	for (i = 0; i < 4; i++) {
+		if (kinds[i] == NULL)
+			continue;
+		t = wstrprintf("%s\n%s\n%s\n", text, _(said[i]), kinds[i]);
+		wfree(text);
+		text = t;
+	}
+	if (r->made == NULL && r->changed == NULL && r->same == NULL)
+		t = wstrprintf("%s\n%s\n%s\n", text, _("Secrets:"), r->names);
+	else
+		t = wstrdup(text);
+	wfree(text);
+	text = wstrprintf(_("%s\nThe command:\n%s\n\nin %s"), t, r->command, r->folder);
+	wfree(t);
+	return text;
+}
+
 static void showFirst(void);
 static void showPassphrase(Question *q);
 
@@ -200,11 +227,8 @@ static void showFirst(void)
 	fillChoices(q->run != NULL, q->run && (q->run->keep || q->run->show));
 	if (q->run && q->run->keep) {
 		WMSetWindowTitle(c.win, _("Project Secrets"));
-		WMSetLabelText(c.title, _("Keep Secrets of a Project?"));
-		text = wstrprintf(_("%s asks to keep these secrets of the project \"%s\":\n%s\n\nThose the project already has "
-				    "are replaced: a value changed (an address) could send the others elsewhere.\n\nThe command:\n%s\n\n"
-				    "in %s"),
-				  q->run->program, q->run->project, q->run->names, q->run->command, q->run->folder);
+		WMSetLabelText(c.title, q->run->made || q->run->changed ? _("Keep Secrets of a Project?") : _("Nothing to Change"));
+		text = keepText(q->run);
 		at = 0;
 	} else if (q->run && q->run->show) {
 		WMSetWindowTitle(c.win, _("Project Secrets"));

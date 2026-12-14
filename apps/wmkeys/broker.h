@@ -97,6 +97,9 @@ typedef struct {
 	char *names;	/* the names asked, joined by ", " */
 	Bool keep;	/* to be kept (replaced when there), not given */
 	char *proxyTo;	/* not given: put by the broker into the requests the command sends here, to this address */
+	/* keep: what changes, by name (", " joined; NULL: none): new, changed, the same (not written again), in the
+	 * keyring but not in what is kept (left as they are) */
+	char *made, *changed, *same, *absent;
 	Bool show;	/* shown on the screen of wmkeys, not given to a command */
 } RunAsked;
 

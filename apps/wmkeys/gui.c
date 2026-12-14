@@ -131,6 +131,25 @@ char *gui_open_file(const char *title, const char *folder)
 	return NULL;
 }
 
+char *gui_choose_folder(const char *title)
+{
+	WMOpenPanel *panel = WMGetOpenPanel(app.scr);
+	char *path = NULL;
+
+	if (panel == NULL)
+		return NULL;
+	if (title)
+		WMSetWindowTitle(WMGetFilePanelWindow(panel), title);
+	/* folders only, this once: the panel is shared, files chosen again after */
+	WMSetFilePanelCanChooseDirectories(panel, True);
+	WMSetFilePanelCanChooseFiles(panel, False);
+	if (WMRunModalFilePanelForDirectory(panel, app.win, getenv("HOME"), NULL, NULL))
+		path = WMGetFilePanelFileName(panel);
+	WMSetFilePanelCanChooseFiles(panel, True);
+	WMSetFilePanelCanChooseDirectories(panel, False);
+	return path;
+}
+
 char *gui_save_file(const char *title, const char *folder, const char *name)
 {
 	WMSavePanel *panel = WMGetSavePanel(app.scr);
@@ -1379,9 +1398,576 @@ static void removeProjectClicked(WMWidget *w, void *data)
 		removeProject(found);
 }
 
+/* --- a project imported from its files, or brought up to date with them: the files chosen, their
+ * variables listed, edited or added (an example file's filled in here), then the broker's window says
+ * what changes and the person allows it --------------------------------------------------------------- */
+
+typedef struct {
+	char *name, *value;
+	char *from;	/* the file it was read from; NULL: added here */
+	Bool keep;	/* kept in the keyring */
+	Bool edited;	/* changed or added here: it stays when the files chosen change */
+} ImportVar;
+
+typedef struct {
+	Panel *panel;
+	char *root;	/* the project's folder */
+	Bool update;
+	WMTextField *name, *env;
+	WMArray *files;	/* char*: the files of variables of the folder */
+	WMArray *checks;	/* WMButton*: each file's */
+	WMButton *useFiles;	/* the files chosen kept as the project's, for later updates */
+	WMArray *vars;	/* ImportVar* */
+	WMList *list;
+	WMTextField *varName, *varValue;
+	WMButton *show, *keep;
+	WMLabel *summary;
+	int at;	/* the variable in the fields, -1: none */
+} ProjectImport;
+
+/* what goes when the person says so */
+typedef struct {
+	Project *p;
+	char *name;
+	Bool update;
+	WMPropList *empty;	/* names to keep with no value: not kept, said */
+} Keeping;
+
+static void freeImportVar(void *data)
+{
+	ImportVar *v = data;
+
+	if (v->value) {
+		memset(v->value, 0, strlen(v->value));
+		wfree(v->value);
+	}
+	wfree(v->name);
+	wfree(v->from);
+	wfree(v);
+}
+
+/* a variable's name: a letter or _, then letters, digits, _ */
+static Bool variableNamed(const char *s)
+{
+	if (s == NULL || !((*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z') || *s == '_'))
+		return False;
+	for (s++; *s; s++)
+		if (!((*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z') || (*s >= '0' && *s <= '9') || *s == '_'))
+			return False;
+	return True;
+}
+
+/* the project as the panel says it: its folder, environment and name; its files too when withFiles (new) */
+static Project *importingProject(ProjectImport *im, Bool withFiles)
+{
+	char *env = WMGetTextFieldText(im->env), *name = WMGetTextFieldText(im->name);
+	Project *p = project_find(im->root, *env ? env : NULL);
+	int i;
+
+	if (*name)
+		project_set_name(p, name);
+	if (withFiles) {
+		WMPropList *files = WMCreatePLArray(NULL);
+
+		for (i = 0; i < (int)WMGetArrayItemCount(im->checks); i++) {
+			if (WMGetButtonSelected(WMGetFromArray(im->checks, i))) {
+				WMPropList *f = pl_str(WMGetFromArray(im->files, i));
+
+				WMAddToPLArray(files, f);
+				WMReleasePropList(f);
+			}
+		}
+		project_set_files(p, files);
+		WMReleasePropList(files);
+	}
+	wfree(env);
+	wfree(name);
+	return p;
+}
+
+static ImportVar *varNamed(WMArray *vars, const char *name)
+{
+	int i;
+
+	for (i = 0; i < (int)WMGetArrayItemCount(vars); i++)
+		if (strcmp(((ImportVar *)WMGetFromArray(vars, i))->name, name) == 0)
+			return WMGetFromArray(vars, i);
+	return NULL;
+}
+
+/* a row of the list: the name, whether it is kept, where it came from; never its value */
+static char *varRow(ImportVar *v)
+{
+	return wstrprintf("%s   \xe2\x80\x94 %s, %s%s", *v->name ? v->name : _("(no name)"),
+			  v->keep ? _("kept in the keyring") : _("left to the files"),
+			  v->from ? v->from : _("added here"),
+			  !*v->value ? _(", no value") : v->edited && v->from ? _(", edited") : "");
+}
+
+static void importSummary(ProjectImport *im)
+{
+	int i, keep = 0, empty = 0;
+	char *text;
+
+	for (i = 0; i < (int)WMGetArrayItemCount(im->vars); i++) {
+		ImportVar *v = WMGetFromArray(im->vars, i);
+
+		keep += v->keep && *v->value;
+		empty += v->keep && !*v->value;
+	}
+	text = wstrprintf(_("%d variables: %d to keep in the keyring, %d to keep still with no value."),
+			  (int)WMGetArrayItemCount(im->vars), keep, empty);
+	WMSetLabelText(im->summary, text);
+	wfree(text);
+}
+
+static void fillVars(ProjectImport *im)
+{
+	int i;
+
+	WMClearList(im->list);
+	for (i = 0; i < (int)WMGetArrayItemCount(im->vars); i++) {
+		char *row = varRow(WMGetFromArray(im->vars, i));
+
+		WMAddListItem(im->list, row);
+		wfree(row);
+	}
+	if (im->at >= 0 && im->at < (int)WMGetArrayItemCount(im->vars))
+		WMSelectListItem(im->list, im->at);
+	importSummary(im);
+}
+
+/* the fields into the variable they show */
+static void commitVar(ProjectImport *im)
+{
+	ImportVar *v;
+	char *name, *value;
+
+	if (im->at < 0 || im->at >= (int)WMGetArrayItemCount(im->vars))
+		return;
+	v = WMGetFromArray(im->vars, im->at);
+	name = WMGetTextFieldText(im->varName);
+	value = WMGetTextFieldText(im->varValue);
+	if (strcmp(name, v->name) != 0 || strcmp(value, v->value) != 0 || WMGetButtonSelected(im->keep) != v->keep) {
+		wfree(v->name);
+		v->name = name;
+		memset(v->value, 0, strlen(v->value));
+		wfree(v->value);
+		v->value = value;
+		v->keep = WMGetButtonSelected(im->keep);
+		v->edited = True;
+	} else {
+		wfree(name);
+		memset(value, 0, strlen(value));
+		wfree(value);
+	}
+}
+
+/* the variable at i in the fields (-1: none) */
+static void showVar(ProjectImport *im, int i)
+{
+	ImportVar *v = i >= 0 && i < (int)WMGetArrayItemCount(im->vars) ? WMGetFromArray(im->vars, i) : NULL;
+
+	im->at = v ? i : -1;
+	WMSetTextFieldText(im->varName, v ? v->name : "");
+	WMSetTextFieldText(im->varValue, v ? v->value : "");
+	WMSetButtonSelected(im->keep, v ? v->keep : False);
+	WMSetTextFieldEditable(im->varName, v != NULL);
+	WMSetTextFieldEditable(im->varValue, v != NULL);
+	WMSetButtonEnabled(im->keep, v != NULL);
+}
+
+/* the variables of the files chosen, in their order (a later file's value wins); those edited or added
+ * here stay as they are */
+static void readVars(ProjectImport *im)
+{
+	Project *p = importingProject(im, True);
+	WMArray *now = WMCreateArrayWithDestructor(32, freeImportVar);
+	WMPropList *files = project_files(p);
+	int i, j;
+
+	commitVar(im);
+	for (i = 0; i < WMGetPropListItemCount(files); i++) {
+		const char *file = WMGetFromPLString(WMGetFromPLArray(files, i));
+		char *path = project_file_path(p, file), *why = NULL;
+		EnvFile *f = env_read(path, &why);
+
+		for (j = 0; j < env_count(f); j++) {
+			ImportVar *v = varNamed(now, env_name(f, j));
+
+			if (v == NULL) {
+				v = wmalloc(sizeof(ImportVar));
+				v->name = wstrdup(env_name(f, j));
+				v->value = wstrdup("");
+				v->keep = project_is_secret(p, v->name);
+				WMAddToArray(now, v);
+			}
+			memset(v->value, 0, strlen(v->value));
+			wfree(v->value);
+			v->value = wstrdup(env_value(f, j));
+			wfree(v->from);
+			v->from = wstrdup(file);
+		}
+		if (f)
+			env_free(f);
+		wfree(why);
+		wfree(path);
+	}
+	/* what was edited or added here wins */
+	for (i = 0; i < (int)WMGetArrayItemCount(im->vars); i++) {
+		ImportVar *mine = WMGetFromArray(im->vars, i), *v;
+
+		if (!mine->edited)
+			continue;
+		if ((v = varNamed(now, mine->name)) != NULL) {
+			memset(v->value, 0, strlen(v->value));
+			wfree(v->value);
+			v->value = wstrdup(mine->value);
+			v->keep = mine->keep;
+			v->edited = True;
+		} else {
+			v = wmalloc(sizeof(ImportVar));
+			v->name = wstrdup(mine->name);
+			v->value = wstrdup(mine->value);
+			v->from = mine->from ? wstrdup(mine->from) : NULL;
+			v->keep = mine->keep;
+			v->edited = True;
+			WMAddToArray(now, v);
+		}
+	}
+	WMReleasePropList(files);
+	project_free(p);
+	WMFreeArray(im->vars);
+	im->vars = now;
+	im->at = -1;
+	fillVars(im);
+	showVar(im, -1);
+}
+
+static void importChecked(WMWidget *w, void *data)
+{
+	(void)w;
+	readVars(data);
+}
+
+static void varChosen(WMWidget *w, void *data)
+{
+	ProjectImport *im = data;
+	int row = WMGetListSelectedItemRow(im->list);
+
+	(void)w;
+	commitVar(im);
+	showVar(im, row);
+	fillVars(im);
+}
+
+/* what the fields say kept now, so the list says it too */
+static void varApplied(WMWidget *w, void *data)
+{
+	ProjectImport *im = data;
+
+	(void)w;
+	commitVar(im);
+	fillVars(im);
+}
+
+static void varShowClicked(WMWidget *w, void *data)
+{
+	ProjectImport *im = data;
+
+	(void)w;
+	WMSetTextFieldSecure(im->varValue, !WMGetButtonSelected(im->show));
+}
+
+static void addVarClicked(WMWidget *w, void *data)
+{
+	ProjectImport *im = data;
+	ImportVar *v = wmalloc(sizeof(ImportVar));
+
+	(void)w;
+	commitVar(im);
+	v->name = wstrdup("");
+	v->value = wstrdup("");
+	v->keep = True;
+	v->edited = True;
+	WMAddToArray(im->vars, v);
+	showVar(im, (int)WMGetArrayItemCount(im->vars) - 1);
+	fillVars(im);
+	WMSetFocusToWidget(im->varName);
+}
+
+static void removeVarClicked(WMWidget *w, void *data)
+{
+	ProjectImport *im = data;
+
+	(void)w;
+	if (im->at < 0)
+		return;
+	WMDeleteFromArray(im->vars, im->at);
+	showVar(im, -1);
+	fillVars(im);
+}
+
+static void importingClosed(void *data)
+{
+	ProjectImport *im = data;
+
+	WMSetTextFieldText(im->varValue, "");
+	WMFreeArray(im->vars);
+	WMFreeArray(im->files);
+	WMFreeArray(im->checks);
+	wfree(im->root);
+	wfree(im);
+}
+
+static void wipeValuesOf(WMPropList *values)
+{
+	WMPropList *keys = WMGetPLDictionaryKeys(values);
+	int i;
+
+	for (i = 0; i < WMGetPropListItemCount(keys); i++) {
+		char *v = WMGetFromPLString(WMGetFromPLDictionary(values, WMGetFromPLArray(keys, i)));
+
+		if (v)
+			memset(v, 0, strlen(v));
+	}
+	WMReleasePropList(keys);
+	WMReleasePropList(values);
+}
+
+/* a list of names for the person: its heading and the names, nothing when it has none (new) */
+static char *namesSaid(const char *heading, WMPropList *names)
+{
+	char *out, *t;
+	int i;
+
+	if (names == NULL || !WMIsPLArray(names) || WMGetPropListItemCount(names) == 0)
+		return wstrdup("");
+	out = wstrprintf("%s (%d):", heading, WMGetPropListItemCount(names));
+	for (i = 0; i < WMGetPropListItemCount(names); i++) {
+		t = wstrprintf("%s %s", out, WMGetFromPLString(WMGetFromPLArray(names, i)));
+		wfree(out);
+		out = t;
+	}
+	t = wstrprintf("%s\n", out);
+	wfree(out);
+	return t;
+}
+
+static void keptCame(WMPropList *answer, const char *why, void *data)
+{
+	Keeping *k = data;
+	char *made, *changed, *same, *absent, *empty, *text, *saving = NULL;
+	const char *title = k->update ? _("Update the Project") : _("Import a Project");
+
+	if (answer == NULL) {
+		if (why)
+			gui_error(title, why);
+	} else {
+		if (!project_save(k->p, &saving)) {
+			gui_error(title, saving);
+			wfree(saving);
+		}
+		made = namesSaid(_("New"), pl_get(answer, "Made"));
+		changed = namesSaid(_("Updated"), pl_get(answer, "Changed"));
+		same = namesSaid(_("Already the same"), pl_get(answer, "Same"));
+		absent = namesSaid(_("In the keyring, not in the files (left as they are)"), pl_get(answer, "Absent"));
+		empty = namesSaid(_("With no value (not kept)"), k->empty);
+		text = wstrprintf(_("Project \"%s\":\n\n%s%s%s%s%s\nThe project's files were not changed."), k->name, made,
+				  changed, same, absent, empty);
+		WMShowAlertPanel(app.scr, app.win, title, text, _("OK"), NULL, NULL, NULL, NULL);
+		wfree(text);
+		wfree(made);
+		wfree(changed);
+		wfree(same);
+		wfree(absent);
+		wfree(empty);
+		sealedRefresh();
+	}
+	project_free(k->p);
+	WMReleasePropList(k->empty);
+	wfree(k->name);
+	wfree(k);
+}
+
+static void importClicked(WMWidget *w, void *data)
+{
+	ProjectImport *im = data;
+	WMPropList *secrets = WMCreatePLDictionary(NULL, NULL), *empty = WMCreatePLArray(NULL), *request;
+	Keeping *k;
+	char *full, *bad = NULL;
+	int i;
+
+	(void)w;
+	commitVar(im);
+	for (i = 0; i < (int)WMGetArrayItemCount(im->vars) && bad == NULL; i++) {
+		ImportVar *v = WMGetFromArray(im->vars, i);
+
+		if (!v->keep)
+			continue;
+		if (!variableNamed(v->name)) {
+			bad = wstrprintf(_("\"%s\" is not a variable's name: letters, digits and _, not a digit first."), v->name);
+		} else if (!*v->value) {
+			WMPropList *n = pl_str(v->name);
+
+			WMAddToPLArray(empty, n);
+			WMReleasePropList(n);
+		} else {
+			pl_put_str(secrets, v->name, v->value);
+		}
+	}
+	if (bad || WMGetPropListItemCount(secrets) == 0) {
+		gui_error(im->update ? _("Update the Project") : _("Import a Project"),
+			  bad ? bad : _("Nothing to keep: mark a variable to keep and give it a value."));
+		wfree(bad);
+		wipeValuesOf(secrets);
+		WMReleasePropList(empty);
+		return;
+	}
+	k = wmalloc(sizeof(Keeping));
+	/* its files the project's only when asked: an example file's values are no update for later */
+	k->p = importingProject(im, WMGetButtonSelected(im->useFiles));
+	k->update = im->update;
+	k->empty = empty;
+	full = project_name(k->p);
+	k->name = wstrdup(full);
+	request = pl_dict("Op", "PutSecrets", "Project", full, NULL);
+	pl_put(request, "Secrets", WMRetainPropList(secrets));
+	broker_call(request, keptCame, k);
+	WMReleasePropList(request);
+	wipeValuesOf(secrets);
+	wfree(full);
+	panel_close(im->panel);
+}
+
+/* the panel of a folder's project: its files to choose, their variables to edit or add, then Import */
+static void importPanel(const char *root, Bool update)
+{
+	ProjectImport *im = wmalloc(sizeof(ProjectImport));
+	Project *p = project_find(root, NULL);
+	WMPropList *chosen = project_files(p);
+	const char *base = strrchr(root, '/');
+	char *name = project_name(p);
+	WMBox *row;
+	int i, j;
+
+	im->root = wstrdup(root);
+	im->update = update;
+	im->at = -1;
+	im->files = project_env_files(root);
+	im->checks = WMCreateArray(8);
+	im->vars = WMCreateArrayWithDestructor(32, freeImportVar);
+	im->panel = panel_new(update ? _("Update the Project") : _("Import a Project"), "folder", name, root);
+	panel_on_close(im->panel, importingClosed, im);
+	im->name = panel_entry(im->panel, _("Project"), name, False);
+	WMSetTextFieldPlaceholder(im->name, base && base[1] ? base + 1 : root);
+	im->env = panel_entry(im->panel, _("Environment"), "", False);
+	WMSetTextFieldPlaceholder(im->env, _("none (dev, test, prod...)"));
+
+	panel_section(im->panel, _("Files of variables"));
+	for (i = 0; i < (int)WMGetArrayItemCount(im->files); i++) {
+		const char *f = WMGetFromArray(im->files, i);
+		Bool on = False;
+
+		for (j = 0; j < WMGetPropListItemCount(chosen); j++)
+			on |= strcmp(WMGetFromPLString(WMGetFromPLArray(chosen, j)), f) == 0;
+		WMAddToArray(im->checks, panel_check(im->panel, f, on, importChecked, im));
+	}
+	if (WMGetArrayItemCount(im->files) == 0)
+		panel_note(im->panel, _("This folder has no file of variables (.env, .env.*): add the variables below."));
+	im->useFiles = panel_check(im->panel, _("Update from these files later (off for an example file)"), True, NULL, NULL);
+
+	panel_section(im->panel, _("Variables"));
+	im->list = WMCreateList(panel_box(im->panel));
+	WMSetWidgetPreferredSize(im->list, 1, (unsigned)(WMGetListItemHeight(im->list) * 8));
+	WMSetListAction(im->list, varChosen, im);
+	WMAddBoxWidget(panel_box(im->panel), im->list, True, True);
+	im->summary = panel_note(im->panel, "");
+	im->varName = panel_entry(im->panel, _("Name"), "", False);
+	im->varValue = panel_entry(im->panel, _("Value"), "", True);
+	row = panel_joined(im->varValue);
+	im->show = WMCreateButton(row, WBTToggle);
+	{
+		WMPixmap *pix = WMCreatePixmapFromIconName(app.scr, "view-reveal-symbolic", 16);
+
+		if (pix) {
+			WMSetButtonImage(im->show, pix);
+			WMSetButtonImagePosition(im->show, WIPImageOnly);
+			WMReleasePixmap(pix);
+		} else {
+			WMSetButtonText(im->show, _("Show"));
+		}
+	}
+	WMSetBalloonTextForView(_("Show the value"), WMWidgetView(im->show));
+	WMSetButtonAction(im->show, varShowClicked, im);
+	WMAddBoxWidget(row, im->show, False, False);
+	panel_button(row, _("Apply"), varApplied, im);
+	WMMapSubwidgets(row);
+	im->keep = panel_check(im->panel, _("Keep in the keyring"), True, varApplied, im);
+	row = panel_row(im->panel);
+	panel_button(row, _("Add Variable"), addVarClicked, im);
+	panel_button(row, _("Remove"), removeVarClicked, im);
+	WMAddBoxSpace(row, 0, True);
+	WMMapSubwidgets(row);
+
+	panel_note(im->panel, _("The broker's window then shows what is new, what changes and what is the same, before "
+				"anything is kept. The project's files are never changed."));
+	row = panel_row(im->panel);
+	WMAddBoxSpace(row, 0, True);
+	panel_button(row, update ? _("Update") : _("Import"), importClicked, im);
+	WMMapSubwidgets(row);
+	readVars(im);
+	panel_show(im->panel);
+	WMReleasePropList(chosen);
+	wfree(name);
+	project_free(p);
+}
+
+/* a folder chosen, its project's panel */
+void project_import(void)
+{
+	char *root = gui_choose_folder(_("The Project's Folder"));
+
+	if (root) {
+		importPanel(root, False);
+		wfree(root);
+	}
+}
+
+static void importProjectChosen(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	project_import();
+}
+
+/* a project imported already, brought up to date with its files: its first folder's panel */
+static void updateProjectChosen(WMWidget *w, void *data)
+{
+	ProjectPlace *pp = data;
+	WMPropList *folders = project_folders(pp->name);
+
+	(void)w;
+	if (WMGetPropListItemCount(folders) == 0)
+		gui_error(_("Update the Project"), _("wmkeys knows no folder of this project (kept with wmkeys set-secret)."));
+	else
+		importPanel(WMGetFromPLString(WMGetFromPLArray(folders, 0)), True);
+	WMReleasePropList(folders);
+}
+
 static void projectMenu(Place *p, WMMenu *m)
 {
+	WMAddMenuItem(m, _("Update from Its Files\xe2\x80\xa6"), updateProjectChosen, p);
+	WMAddMenuItem(m, _("Import a Project\xe2\x80\xa6"), importProjectChosen, NULL);
+	WMAddMenuSeparator(m);
 	WMAddMenuItem(m, _("Remove Project\xe2\x80\xa6"), removeProjectChosen, p);
+}
+
+/* the place that says there is no project yet: a project imported */
+static void placeholderMenu(Place *p, WMMenu *m)
+{
+	(void)p;
+	WMAddMenuItem(m, _("Import a Project\xe2\x80\xa6"), importProjectChosen, NULL);
 }
 
 static void projectProperties(Place *p)
@@ -1469,6 +2055,7 @@ static void projectsChanged(void)
 			pp->place.delete_item = secretsDelete;
 			pp->place.properties = projectProperties;
 			pp->place.menu = projectMenu;
+			pp->place.make = project_import;
 			WMAddToArray(now, pp);
 		}
 		WMAddToArray(pp->items, s);
@@ -2918,6 +3505,8 @@ void passwords_start(void)
 	ac.projects.icon = "folder";
 	ac.projects.empty = _("No project secret yet: in a project's folder, wmkeys import-env");
 	ac.projects.count = secretsCount;
+	ac.projects.make = project_import;
+	ac.projects.menu = placeholderMenu;
 	view_add_place(&ac.accounts);
 	view_add_place(&ac.agents);
 	view_add_place(&ac.projects);

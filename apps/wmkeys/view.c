@@ -638,7 +638,7 @@ static void importFile(WMWidget *w, void *data)
 	}
 }
 
-enum { MAKE_SSH, MAKE_PGP, MAKE_KEYRING, MAKE_PASSWORD, MAKE_PRIVATE, MAKE_PROVIDER, MAKE_ACCOUNT, MAKE_GRANT };
+enum { MAKE_SSH, MAKE_PGP, MAKE_KEYRING, MAKE_PASSWORD, MAKE_PRIVATE, MAKE_PROVIDER, MAKE_ACCOUNT, MAKE_GRANT, MAKE_PROJECT };
 
 static void makeChosen(WMWidget *w, void *data)
 {
@@ -668,6 +668,9 @@ static void makeChosen(WMWidget *w, void *data)
 	case MAKE_GRANT:
 		grant_new();
 		break;
+	case MAKE_PROJECT:
+		project_import();
+		break;
 	}
 }
 
@@ -685,6 +688,7 @@ static void addClicked(WMWidget *w, void *data)
 		{ N_("OAuth Provider \xe2\x80\x94 any service that signs in with OAuth 2.0"), "network-workgroup", MAKE_PROVIDER },
 		{ N_("OAuth Account \xe2\x80\x94 mail and other services, without its password"), "avatar-default", MAKE_ACCOUNT },
 		{ N_("Agent Access \xe2\x80\x94 short-lived tokens for a program"), "system-users", MAKE_GRANT },
+		{ N_("Project Variables \xe2\x80\x94 a project's .env, kept in the keyring"), "folder", MAKE_PROJECT },
 	};
 	int i;
 

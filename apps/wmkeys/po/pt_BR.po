@@ -722,8 +722,8 @@ msgstr "  (modo de teste)"
 msgid "no such grant"
 msgstr "essa concessão não existe"
 
-msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n\n  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--only PATTERN]... [--file FILE]... [FILE]...\n                                       the project's secrets read from its files (never changed)\n                                       and kept in the keyring\n  set-secret [--env NAME] [--project NAME] [--show] NAME\n                                       a value read (not shown) and kept\n  run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...\n                                       the command, given the project's variables (its secrets once you\n                                       allow it); --pass FLAG puts FLAG NAME in place of {} for each\n                                       (podman run: --pass -e -- podman run {} IMAGE)\n  vars [--folder DIR] [--env NAME] [--names]\n                                       the names of the project's variables, no value (--names: one a line)\n\n  backup [--keyring-only] [FILE]      the keyring and the files of your keys (SSH, GnuPG, wmkeys),\n                                       sealed by a passphrase you type in the window that opens\n  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n                                       the files written back (those there kept, unless --replace)\n  send [--keyring-only] HOST:PORT     a backup sent to a computer where wmkeys receive waits\n  receive [--port N] [--replace]      a backup awaited from wmkeys send, then restored\n\n  proxy --secret NAME --to URL --url-variable VAR [--header 'NAME: {}'] -- COMMAND\n                                       the command run with VAR set to an address of this computer;\n                                       its requests there go to URL with the secret in the header\n                                       (Authorization: Bearer {}): the command never gets it\n"
-msgstr "Uso: wmkeys [COMANDO [OPÇÕES]]\nSem comando, a janela: senhas, contas, agentes, chaves SSH e OpenPGP, certificados.\n\n  token [--grant-file ARQUIVO] [--json]   um token de acesso para a concessão ($WMKEYS_GRANT)\n  request --agent NOME --account ENDEREÇO --profile PERFIL [--days N] [--save ARQUIVO]\n                                       uma concessão, permitida pela pessoa na tela\n  import-client --account ENDEREÇO --provider NOME [--testing] ARQUIVO\n  authorize --account ENDEREÇO --profile PERFIL\n  test --account ENDEREÇO --profile PERFIL\n  revoke --account ENDEREÇO --profile PERFIL\n  revoke-grant ID\n  list                                 as contas, os perfis e as concessões\n  providers                            os provedores e os perfis deles\n\n  import-env [--env NOME] [--project NOME] [--secret PADRÃO]... [--only PADRÃO]... [--file ARQUIVO]... [ARQUIVO]...\n                                       os segredos do projeto lidos dos seus arquivos (nunca alterados)\n                                       e guardados no chaveiro\n  set-secret [--env NOME] [--project NOME] [--show] NOME\n                                       um valor lido (sem mostrar) e guardado\n  run [--folder PASTA] [--env NOME] [--only PADRÃO]... [--pass OPÇÃO] [--] COMANDO...\n                                       o comando, com as variáveis do projeto (os segredos depois que\n                                       você permitir); --pass OPÇÃO põe OPÇÃO NOME no lugar de {} para cada\n                                       (podman run: --pass -e -- podman run {} IMAGEM)\n  vars [--folder PASTA] [--env NOME] [--names]\n                                       os nomes das variáveis do projeto, sem valores (--names: um por linha)\n\n  backup [--keyring-only] [ARQUIVO]   o chaveiro e os arquivos das suas chaves (SSH, GnuPG, wmkeys),\n                                       selados por uma frase-senha digitada na janela que se abre\n  restore [--replace] ARQUIVO         um backup aberto pela frase-senha: os itens no chaveiro,\n                                       os arquivos de volta (os que existem mantidos, salvo --replace)\n  send [--keyring-only] HOST:PORTA    um backup enviado a um computador onde wmkeys receive espera\n  receive [--port N] [--replace]      um backup esperado de wmkeys send, depois restaurado\n\n  proxy --secret NOME --to URL --url-variable VAR [--header 'NOME: {}'] -- COMANDO\n                                       o comando com VAR apontando para um endereço deste computador;\n                                       as requisições vão para URL com o segredo no cabeçalho\n                                       (Authorization: Bearer {}): o comando nunca o recebe\n"
+msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n\n  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--only PATTERN]... [--file FILE]...\n             [--choose] [--yes] [--fill] [FILE]...\n                                       the project's secrets read from its files (never changed) and\n                                       kept in the keyring: the files chosen (--choose), what they hold\n                                       listed, then what changes shown before it is kept\n                                       (--fill: an example file, its empty secrets asked for)\n  update-env [--env NAME] [--only PATTERN]... [--yes]\n                                       a project imported already, brought up to date with its files:\n                                       what is new, updated, the same, said\n  set-secret [--env NAME] [--project NAME] [--show] NAME\n                                       a value read (not shown) and kept\n  run [--folder DIR] [--env NAME] [--only PATTERN]... [--pass FLAG] [--] COMMAND...\n                                       the command, given the project's variables (its secrets once you\n                                       allow it); --pass FLAG puts FLAG NAME in place of {} for each\n                                       (podman run: --pass -e -- podman run {} IMAGE)\n  vars [--folder DIR] [--env NAME] [--names]\n                                       the names of the project's variables, no value (--names: one a line)\n\n  backup [--keyring-only] [FILE]      the keyring and the files of your keys (SSH, GnuPG, wmkeys),\n                                       sealed by a passphrase you type in the window that opens\n  restore [--replace] FILE            a backup opened by its passphrase: the keyring's items kept,\n                                       the files written back (those there kept, unless --replace)\n  send [--keyring-only] HOST:PORT     a backup sent to a computer where wmkeys receive waits\n  receive [--port N] [--replace]      a backup awaited from wmkeys send, then restored\n\n  proxy --secret NAME --to URL --url-variable VAR [--header 'NAME: {}'] -- COMMAND\n                                       the command run with VAR set to an address of this computer;\n                                       its requests there go to URL with the secret in the header\n                                       (Authorization: Bearer {}): the command never gets it\n"
+msgstr "Uso: wmkeys [COMANDO [OPÇÕES]]\nSem comando, a janela: senhas, contas, agentes, chaves SSH e OpenPGP, certificados.\n\n  token [--grant-file ARQUIVO] [--json]   um token de acesso para a concessão ($WMKEYS_GRANT)\n  request --agent NOME --account ENDEREÇO --profile PERFIL [--days N] [--save ARQUIVO]\n                                       uma concessão, permitida pela pessoa na tela\n  import-client --account ENDEREÇO --provider NOME [--testing] ARQUIVO\n  authorize --account ENDEREÇO --profile PERFIL\n  test --account ENDEREÇO --profile PERFIL\n  revoke --account ENDEREÇO --profile PERFIL\n  revoke-grant ID\n  list                                 as contas, os perfis e as concessões\n  providers                            os provedores e os perfis deles\n\n  import-env [--env NOME] [--project NOME] [--secret PADRÃO]... [--only PADRÃO]... [--file ARQUIVO]...\n             [--choose] [--yes] [--fill] [ARQUIVO]...\n                                       os segredos do projeto lidos dos seus arquivos (nunca alterados) e\n                                       guardados no chaveiro: os arquivos escolhidos (--choose), o que têm\n                                       listado, depois o que muda mostrado antes de guardar\n                                       (--fill: um arquivo de exemplo, os segredos vazios são perguntados)\n  update-env [--env NOME] [--only PADRÃO]... [--yes]\n                                       um projeto já importado, atualizado com os seus arquivos: o que é\n                                       novo, atualizado e igual é informado\n  set-secret [--env NOME] [--project NOME] [--show] NOME\n                                       um valor lido (sem mostrar) e guardado\n  run [--folder PASTA] [--env NOME] [--only PADRÃO]... [--pass OPÇÃO] [--] COMANDO...\n                                       o comando, com as variáveis do projeto (os segredos depois que\n                                       você permitir); --pass OPÇÃO põe OPÇÃO NOME no lugar de {} para cada\n                                       (podman run: --pass -e -- podman run {} IMAGEM)\n  vars [--folder PASTA] [--env NOME] [--names]\n                                       os nomes das variáveis do projeto, sem valores (--names: um por linha)\n\n  backup [--keyring-only] [ARQUIVO]   o chaveiro e os arquivos das suas chaves (SSH, GnuPG, wmkeys),\n                                       selados por uma frase-senha digitada na janela que se abre\n  restore [--replace] ARQUIVO         um backup aberto pela frase-senha: os itens no chaveiro,\n                                       os arquivos de volta (os que existem mantidos, salvo --replace)\n  send [--keyring-only] HOST:PORTA    um backup enviado a um computador onde wmkeys receive espera\n  receive [--port N] [--replace]      um backup esperado de wmkeys send, depois restaurado\n\n  proxy --secret NOME --to URL --url-variable VAR [--header 'NOME: {}'] -- COMANDO\n                                       o comando com VAR apontando para um endereço deste computador;\n                                       as requisições vão para URL com o segredo no cabeçalho\n                                       (Authorization: Bearer {}): o comando nunca o recebe\n"
 
 msgid "A password is asked"
 msgstr "Uma senha é pedida"
@@ -2197,3 +2197,171 @@ msgstr "Valor de %s (Enter para terminar): "
 
 msgid "Value of %s (not shown as you type; paste or type it, then Enter): "
 msgstr "Valor de %s (não aparece enquanto você digita; cole ou digite e tecle Enter): "
+
+msgid "The files chosen have no secret with a value."
+msgstr "Os arquivos escolhidos não têm segredo com valor."
+
+msgid "%s asks to keep secrets of the project \"%s\".\n"
+msgstr "%s pede para guardar segredos do projeto \"%s\".\n"
+
+msgid "none (dev, test, prod...)"
+msgstr "nenhum (dev, test, prod...)"
+
+msgid "Import a Project"
+msgstr "Importar um projeto"
+
+msgid "Not secrets (left to the files)"
+msgstr "Não são segredos (ficam nos arquivos)"
+
+msgid "This folder has no file of variables (.env, .env.*)."
+msgstr "Esta pasta não tem arquivo de variáveis (.env, .env.*)."
+
+msgid "Import a Project…"
+msgstr "Importar um projeto…"
+
+msgid "Already the same"
+msgstr "Já iguais"
+
+msgid "The broker's window then shows what is new, what changes and what is the same, before anything is kept. The project's files are never changed."
+msgstr "Em seguida a janela do intermediário mostra o que é novo, o que muda e o que é igual, antes de guardar qualquer coisa. Os arquivos do projeto nunca são alterados."
+
+msgid "Which to import? Their numbers, apart (a later file's value wins); Enter: those chosen. "
+msgstr "Quais importar? Os números, separados (vale o valor do arquivo mais abaixo); Enter: os escolhidos. "
+
+msgid "The files chosen have no value."
+msgstr "Os arquivos escolhidos não têm valores."
+
+msgid "Updated"
+msgstr "Atualizados"
+
+msgid "The same (not written again):"
+msgstr "Iguais (não são gravados de novo):"
+
+msgid "In the keyring, not in the files (left as they are)"
+msgstr "No chaveiro, mas não nos arquivos (ficam como estão)"
+
+msgid "  (chosen)"
+msgstr "  (escolhido)"
+
+msgid "Project \"%s\" (%s)\n"
+msgstr "Projeto \"%s\" (%s)\n"
+
+msgid "To keep in the keyring"
+msgstr "Para guardar no chaveiro"
+
+msgid "In the keyring, not in the files (left as they are):"
+msgstr "No chaveiro, mas não nos arquivos (ficam como estão):"
+
+msgid "  %s: %d secrets, %d other values\n"
+msgstr "  %s: %d segredos, %d outros valores\n"
+
+msgid "Secrets:"
+msgstr "Segredos:"
+
+msgid "Changed (the value kept now is replaced):"
+msgstr "Alterados (o valor guardado hoje é substituído):"
+
+msgid "Files of variables in %s:\n"
+msgstr "Arquivos de variáveis em %s:\n"
+
+msgid "Go on? The broker's window then shows what changes. [Y/n]"
+msgstr "Continuar? Em seguida a janela do intermediário mostra o que muda. [S/n]"
+
+msgid "wmkeys: %s has no file of variables (.env, .env.*): give one with --file\n"
+msgstr "wmkeys: %s não tem arquivo de variáveis (.env, .env.*): informe um com --file\n"
+
+msgid "The Project's Folder"
+msgstr "A pasta do projeto"
+
+msgid "What they hold"
+msgstr "O que eles têm"
+
+msgid "Project \"%s\":\n\n%s%s%s%s\nThe project's files were not changed."
+msgstr "Projeto \"%s\":\n\n%s%s%s%s\nOs arquivos do projeto não foram alterados."
+
+msgid "Update the Project"
+msgstr "Atualizar o projeto"
+
+msgid "Nothing was kept.\n"
+msgstr "Nada foi guardado.\n"
+
+msgid "Update from Its Files…"
+msgstr "Atualizar dos arquivos…"
+
+msgid "wmkeys knows no folder of this project (kept with wmkeys set-secret)."
+msgstr "O wmkeys não conhece a pasta deste projeto (guardado com wmkeys set-secret)."
+
+msgid "New"
+msgstr "Novos"
+
+msgid "New:"
+msgstr "Novos:"
+
+msgid "wmkeys: %s is in no project imported yet: wmkeys import-env\n"
+msgstr "wmkeys: %s não está em nenhum projeto importado ainda: wmkeys import-env\n"
+
+msgid "wmkeys: %ld is not one of the numbers\n"
+msgstr "wmkeys: %ld não é um dos números\n"
+
+msgid "%s\nThe command:\n%s\n\nin %s"
+msgstr "%s\nO comando:\n%s\n\nem %s"
+
+msgid "Nothing to Change"
+msgstr "Nada para mudar"
+
+msgid "Files of variables"
+msgstr "Arquivos de variáveis"
+
+msgid ", no value"
+msgstr ", sem valor"
+
+msgid "Add Variable"
+msgstr "Adicionar variável"
+
+msgid "Variables"
+msgstr "Variáveis"
+
+msgid ", edited"
+msgstr ", editada"
+
+msgid "Project \"%s\":\n\n%s%s%s%s%s\nThe project's files were not changed."
+msgstr "Projeto \"%s\":\n\n%s%s%s%s%s\nOs arquivos do projeto não foram alterados."
+
+msgid "Apply"
+msgstr "Aplicar"
+
+msgid "left to the files"
+msgstr "fica nos arquivos"
+
+msgid "Show the value"
+msgstr "Mostrar o valor"
+
+msgid "Update from these files later (off for an example file)"
+msgstr "Atualizar depois a partir destes arquivos (desligue para um arquivo de exemplo)"
+
+msgid "This folder has no file of variables (.env, .env.*): add the variables below."
+msgstr "Esta pasta não tem arquivo de variáveis (.env, .env.*): adicione as variáveis abaixo."
+
+msgid "added here"
+msgstr "adicionada aqui"
+
+msgid "kept in the keyring"
+msgstr "guardada no chaveiro"
+
+msgid "With no value (not kept)"
+msgstr "Sem valor (não guardadas)"
+
+msgid "\"%s\" is not a variable's name: letters, digits and _, not a digit first."
+msgstr "\"%s\" não é nome de variável: letras, dígitos e _, sem começar por dígito."
+
+msgid "Nothing to keep: mark a variable to keep and give it a value."
+msgstr "Nada para guardar: marque uma variável para guardar e dê um valor a ela."
+
+msgid "Keep in the keyring"
+msgstr "Guardar no chaveiro"
+
+msgid "%d variables: %d to keep in the keyring, %d to keep still with no value."
+msgstr "%d variáveis: %d para guardar no chaveiro, %d para guardar ainda sem valor."
+
+msgid "Project Variables — a project's .env, kept in the keyring"
+msgstr "Variáveis de projeto — o .env de um projeto, guardado no chaveiro"

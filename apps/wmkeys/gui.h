@@ -159,6 +159,9 @@ void gui_copy(const char *text);	/* on the clipboard */
 char *gui_read_file(const char *path, size_t max);	/* new, NULL when it can not be read */
 char *gui_open_file(const char *title, const char *folder);	/* new, NULL: cancelled */
 char *gui_save_file(const char *title, const char *folder, const char *name);
+char *gui_choose_folder(const char *title);	/* a folder chosen (new), NULL: cancelled */
+void project_import(void);	/* a folder chosen, its project's variables imported (the Projects place) */
+
 Bool gui_write_private(const char *path, const char *text);	/* 0600 */
 const char *gui_date(long when);	/* static: the date as the person reads it, "-" for none */
 
@@ -213,6 +216,8 @@ WMPropList *project_folders(const char *name);
 Bool project_forget(const char *name, char **why);
 /* the folders of the projects wmkeys knows under a folder (itself one, or not), in their order: an array (new) */
 WMPropList *project_under(const char *folder);
+/* the files of variables of a folder, as they are named (.env, .env.local, .env.test...), sorted (new) */
+WMArray *project_env_files(const char *folder);
 void project_set_name(Project *p, const char *name);
 WMPropList *project_files(Project *p);	/* its files' names, from its folder (new) */
 void project_set_files(Project *p, WMPropList *files);
@@ -229,5 +234,9 @@ EnvFile *env_read(const char *path, char **why);	/* NULL: why (new) said */
 void env_free(EnvFile *f);
 WMPropList *env_secrets(EnvFile *f, Project *p);	/* name -> value: the secrets with a value of their own (new) */
 WMPropList *env_plain(EnvFile *f, Project *p);	/* the other values (new) */
+/* every variable of the file, in its order, empty or naming others as written (an example file's too) */
+int env_count(EnvFile *f);
+const char *env_name(EnvFile *f, int i);
+const char *env_value(EnvFile *f, int i);
 
 #endif

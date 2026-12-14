@@ -624,6 +624,7 @@ typedef struct {
 	char *key;
 	char *header;	/* Proxy: the header line, {} where the secret goes */
 	KeyringDone *found;	/* what is done with the values found (NULL: given) */
+	WMPropList *diff;	/* PutSecrets: Made, Changed, Same, Absent (names) */
 } Secrets;
 
 /* a variable's name: a letter or _, then letters, digits, _ */
@@ -671,6 +672,12 @@ static void freeSecrets(Secrets *s)
 	wfree(s->asked.project);
 	wfree(s->asked.names);
 	wfree(s->asked.proxyTo);
+	wfree(s->asked.made);
+	wfree(s->asked.changed);
+	wfree(s->asked.same);
+	wfree(s->asked.absent);
+	if (s->diff)
+		WMReleasePropList(s->diff);
 	wfree(s->header);
 	wfree(s->key);
 	wfree(s);
@@ -750,7 +757,13 @@ static void putNext(Secrets *s)
 	if (s->at >= WMGetPropListItemCount(s->names)) {
 		audit_secrets("stored", s->asked.project, s->asked.names, s->asked.command, s->conn->pid);
 		snprintf(count, sizeof(count), "%d", s->at);
-		replyTaken(s->conn, pl_dict("Count", count, NULL));
+		{
+			WMPropList *out = pl_dict("Count", count, NULL);
+
+			if (s->diff)
+				WMMergePLDictionaries(out, s->diff, False);
+			replyTaken(s->conn, out);
+		}
 		freeSecrets(s);
 		return;
 	}
@@ -777,7 +790,84 @@ static void keepConfirmed(int hours, void *data)
 	putNext(s);
 }
 
-/* PutSecrets: Project, Secrets (name -> value); allowed on the screen, then kept */
+/* the names of an array, ", " joined (new); NULL when it has none */
+static char *joinedOrNull(WMPropList *names)
+{
+	return WMGetPropListItemCount(names) ? joinedNames(names) : NULL;
+}
+
+/* what the project keeps already, compared with what comes: new, changed, the same, absent; those to
+ * write (new and changed) then asked on the screen. The comparison is said to the person only, and to
+ * the program once the person allowed it: no program learns a value by trying one. */
+static void keptFound(WMPropList *answer, const char *why, void *data)
+{
+	Secrets *s = data;
+	WMPropList *items = answer ? pl_get(answer, "Items") : NULL, *names = WMGetPLDictionaryKeys(s->values);
+	WMPropList *made = WMCreatePLArray(NULL), *changed = WMCreatePLArray(NULL), *same = WMCreatePLArray(NULL),
+		   *absent = WMCreatePLArray(NULL), *write = WMCreatePLArray(NULL);
+	int i, j;
+
+	if (why) {
+		replyTaken(s->conn, answer_error(why));
+		WMReleasePropList(names);
+		WMReleasePropList(made);
+		WMReleasePropList(changed);
+		WMReleasePropList(same);
+		WMReleasePropList(absent);
+		WMReleasePropList(write);
+		freeSecrets(s);
+		return;
+	}
+	for (i = 0; i < WMGetPropListItemCount(names); i++) {
+		WMPropList *name = WMGetFromPLArray(names, i);
+		const char *value = pl_get_str(s->values, WMGetFromPLString(name));
+		int found = -1;
+
+		for (j = 0; items && WMIsPLArray(items) && j < WMGetPropListItemCount(items) && found < 0; j++) {
+			WMPropList *item = WMGetFromPLArray(items, j), *secret = pl_get(item, "Secret");
+			const char *has = pl_get_str(pl_get(item, "Attributes"), NAME_ATTRIBUTE);
+
+			if (has && strcmp(has, WMGetFromPLString(name)) == 0)
+				found = secret && WMIsPLData(secret) && value && strlen(value) == (size_t)WMGetPLDataLength(secret) &&
+						same_bytes(WMGetPLDataBytes(secret), value, strlen(value))
+					? 1 : 0;
+		}
+		if (found < 0)
+			WMAddToPLArray(made, name);
+		else if (found == 0)
+			WMAddToPLArray(changed, name);
+		else
+			WMAddToPLArray(same, name);
+		if (found <= 0)
+			WMAddToPLArray(write, name);
+	}
+	for (j = 0; items && WMIsPLArray(items) && j < WMGetPropListItemCount(items); j++) {
+		const char *has = pl_get_str(pl_get(WMGetFromPLArray(items, j), "Attributes"), NAME_ATTRIBUTE);
+
+		if (has && pl_get(s->values, has) == NULL) {
+			WMPropList *n = pl_str(has);
+
+			WMAddToPLArray(absent, n);
+			WMReleasePropList(n);
+		}
+	}
+	WMReleasePropList(names);
+	WMReleasePropList(s->names);
+	s->names = write;
+	s->diff = WMCreatePLDictionary(NULL, NULL);
+	pl_put(s->diff, "Made", made);
+	pl_put(s->diff, "Changed", changed);
+	pl_put(s->diff, "Same", same);
+	pl_put(s->diff, "Absent", absent);
+	s->asked.made = joinedOrNull(made);
+	s->asked.changed = joinedOrNull(changed);
+	s->asked.same = joinedOrNull(same);
+	s->asked.absent = joinedOrNull(absent);
+	confirm_run(&s->asked, keepConfirmed, s);
+}
+
+/* PutSecrets: Project, Secrets (name -> value); what changes shown and allowed on the screen, then the
+ * new and changed ones kept (Made, Changed, Same, Absent: names) */
 static void putSecrets(Conn *c, WMPropList *request)
 {
 	const char *project = pl_get_str(request, "Project");
@@ -805,7 +895,12 @@ static void putSecrets(Conn *c, WMPropList *request)
 	WMReleasePropList(names);
 	s->values = WMDeepCopyPropList(values);
 	s->asked.keep = True;
-	confirm_run(&s->asked, keepConfirmed, s);
+	{
+		WMPropList *attrs = pl_dict(KIND_ATTRIBUTE, KIND_SECRET, PROJECT_ATTRIBUTE, project, NULL);
+
+		keyring_ask("Get", attrs, NULL, NULL, 0, keptFound, s);
+		WMReleasePropList(attrs);
+	}
 }
 
 static void secretsFound(WMPropList *answer, const char *why, void *data)

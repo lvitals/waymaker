@@ -655,6 +655,42 @@ static void testProjectSecrets(void)
 		text = readAll(out);
 		CHECK_STR(text, "n-1");
 		wfree(text);
+		/* update-env: what changed said, by name */
+		appendFile(env, "\nTOKEN_NEW=n-2");
+		snprintf(cmd, sizeof(cmd), "cd %s && %s update-env > %s", proj, wm, out);
+		CHECK(system(cmd) == 0);
+		text = readAll(out);
+		/* updated, alone: "(1): TOKEN_NEW", in any language */
+		CHECK(strstr(text, "(1): TOKEN_NEW\n") != NULL);
+		CHECK(count(text, "TOKEN_NEW") >= 2 && strstr(text, "n-2") == NULL);
+		wfree(text);
+		snprintf(cmd, sizeof(cmd), "cd %s && %s run --only TOKEN_NEW -- sh -c 'printf %%s \"$TOKEN_NEW\" > %s'", proj, wm, out);
+		CHECK(system(cmd) == 0);
+		text = readAll(out);
+		CHECK_STR(text, "n-2");
+		wfree(text);
+		snprintf(cmd, sizeof(cmd), "cd %s && %s update-env > /dev/null 2>&1", work, wm);
+		CHECK(system(cmd) != 0);
+		/* an example file: the secrets it leaves empty typed in (--fill), the file not the project's after */
+		{
+			char proj3[300], ex[320], *conf;
+
+			snprintf(proj3, sizeof(proj3), "%s/proj3", work);
+			mkdir(proj3, 0700);
+			snprintf(ex, sizeof(ex), "%s/.env.example", proj3);
+			appendFile(ex, "FILL_A=\nFILL_B=example");
+			snprintf(cmd, sizeof(cmd), "cd %s && printf 'v-a\\n' | %s import-env --project three --fill .env.example >/dev/null && "
+				 "%s run -- sh -c 'printf %%s \"$FILL_A:$FILL_B\" > %s'", proj3, wm, wm, out);
+			CHECK(system(cmd) == 0);
+			text = readAll(out);
+			CHECK_STR(text, "v-a:example");
+			wfree(text);
+			conf = wstrprintf("%s/config/wmkeys/projects", work);
+			text = readAll(conf);
+			CHECK(strstr(text, "three") && strstr(text, ".env.example") == NULL);
+			wfree(text);
+			wfree(conf);
+		}
 		/* from the folder above two projects: the variables of both, a name in both given once (the first) */
 		{
 			char proj2[300], env2[320];

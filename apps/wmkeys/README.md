@@ -73,7 +73,14 @@ it knows of each project (its name, its files, which variables are secrets, its 
 
 In the project's folder:
 
-    wmkeys import-env                          # .env: every value kept as a secret
+    wmkeys import-env                          # on a terminal: the .env files of the folder listed to choose,
+                                               # what they hold listed, then a yes; the broker's window shows
+                                               # what is new, changed and the same before it keeps anything
+    wmkeys import-env --choose                 # the files chosen again
+    wmkeys import-env --fill .env.example      # an example file: each secret it leaves empty asked for; not
+                                               # kept as the project's file (no update from it later)
+    wmkeys update-env                          # a project imported already, up to date with its files: new,
+                                               # updated, the same and those no longer in the files are said
     wmkeys import-env --env test               # .env.test, as the environment "test"
     wmkeys import-env --secret 'DB_*' --secret API_KEY .env.local
                                                # those names secrets; the others stay in the file
@@ -148,6 +155,12 @@ The command gets an address of the loopback; the broker puts the secret in each 
 it to that address only. The address ends with the command.
 
 ### In the window
+
+In the window, Import a Project… (in the menu of Projects, or its button when there is none) asks
+for the folder, then shows its `.env` files to choose and lists their variables, empty ones too: each
+can be edited, kept in the keyring or not, and new ones added (an example file filled in there; its
+"Update from these files later" off, so that its values never come back over the real ones); Update from Its Files…
+(a project's menu) does the same for a project imported already.
 
 Projects shows a place for each project, by its folder: its secrets' names; the value shown only
 when allowed on the screen; Remove Project (its secrets and what wmkeys knows of it; the folder

@@ -40,6 +40,7 @@
 #include "gui.h"
 
 #include <fnmatch.h>
+#include <dirent.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -568,4 +569,47 @@ WMPropList *project_under(const char *from)
 		WMReleasePropList(all);
 	free(dir);
 	return out;
+}
+
+WMArray *project_env_files(const char *folder)
+{
+	WMArray *out = WMCreateArrayWithDestructor(8, wfree);
+	DIR *d = opendir(folder);
+	struct dirent *e;
+	int i;
+
+	if (d == NULL)
+		return out;
+	while ((e = readdir(d)) != NULL) {
+		char *path;
+		struct stat st;
+
+		if (strcmp(e->d_name, ".env") != 0 && strncmp(e->d_name, ".env.", 5) != 0)
+			continue;
+		path = wstrprintf("%s/%s", folder, e->d_name);
+		if (stat(path, &st) == 0 && S_ISREG(st.st_mode)) {
+			/* in the order of their names */
+			for (i = 0; i < (int)WMGetArrayItemCount(out) && strcmp(WMGetFromArray(out, i), e->d_name) < 0; i++)
+				;
+			WMInsertInArray(out, i, wstrdup(e->d_name));
+		}
+		wfree(path);
+	}
+	closedir(d);
+	return out;
+}
+
+int env_count(EnvFile *f)
+{
+	return f ? (int)WMGetArrayItemCount(f->vars) : 0;
+}
+
+const char *env_name(EnvFile *f, int i)
+{
+	return ((EnvVar *)WMGetFromArray(f->vars, i))->name;
+}
+
+const char *env_value(EnvFile *f, int i)
+{
+	return ((EnvVar *)WMGetFromArray(f->vars, i))->value;
 }
