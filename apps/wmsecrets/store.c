@@ -335,6 +335,7 @@ static Bool readItems(Store *s, const char *text)
 	s->label = wstrdup(plGet(all, "Label") ? plGet(all, "Label") : "Login");
 	s->created = plGet(all, "Created") ? atol(plGet(all, "Created")) : 0;
 	s->modified = plGet(all, "Modified") ? atol(plGet(all, "Modified")) : 0;
+	s->ownPassword = plGet(all, "OwnPassword") && strcmp(plGet(all, "OwnPassword"), "YES") == 0;
 	WMEmptyArray(s->items);
 	s->nextId = plGet(all, "NextId") ? atoi(plGet(all, "NextId")) : 1;
 	list = plGetList(all, "Items");
@@ -451,6 +452,8 @@ static char *plainText(Store *s)
 	plPut(all, "Created", plNumber(s->created));
 	plPut(all, "Modified", plNumber(s->modified));
 	plPut(all, "NextId", plNumber(s->nextId));
+	if (s->ownPassword)
+		plPut(all, "OwnPassword", WMCreatePLString("YES"));
 	for (i = 0; i < (int)WMGetArrayItemCount(s->items); i++) {
 		Item *it = WMGetFromArray(s->items, i);
 		WMPropList *d = WMCreatePLDictionary(NULL, NULL);
@@ -573,6 +576,20 @@ int store_rekey(Store *s, const char *password)
 	sodium_free(s->key);
 	s->key = key;
 	return store_save(s);
+}
+
+/* whether the file is sealed with this password: opened apart, the keyring as it was */
+int store_check(Store *s, const char *password)
+{
+	Store *other;
+	int r;
+
+	if (!s->exists)
+		return STORE_ERROR;
+	other = store_open(s->path);
+	r = other->exists ? store_unlock(other, password) : STORE_ERROR;
+	store_free(other);
+	return r;
 }
 
 Item *store_item(Store *s, int id)

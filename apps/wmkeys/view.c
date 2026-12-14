@@ -1,0 +1,1456 @@
+/*
+ * view.c -- the window of wmkeys: the sidebar of places, their items, the panels
+ *
+ * At the left, under the + button (what can be made or imported) and the
+ * menu of the program, the places grouped by section: the keyrings
+ * (a padlock at those locked; their own menu on a right click: unlock,
+ * lock, make the default, change the password, delete), the accounts
+ * and the agents, the OpenPGP and SSH keys, the certificates. At the
+ * right, the name of the place, the filter of its items when it has one,
+ * the field that finds an item, and its items: a row each, drawn here
+ * from what its page says of it (Row). An item opened shows its panel:
+ * a window of its own, its icon and name at the top, what it is, what
+ * can be done with it.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#define _XOPEN_SOURCE 700
+#include "gui.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <unistd.h>
+
+#define SIDEBAR_LETTERS 24
+#define CONTENT_LETTERS 64
+#define SIDE_ROW 34
+#define ITEM_ROW 58
+#define ITEM_ICON 32
+#define SIDE_ICON 16
+#define BADGE 14
+#define ROWS_SHOWN 9
+#define LABEL_LETTERS 14
+#define VALUE_LETTERS 44
+#define MORE_WIDTH 36	/* the button of options at the right of each row */
+
+static struct {
+	WMBox *box;
+	WMList *sidebar, *items;
+	WMLabel *title;
+	WMLabel *appName;
+	WMTextField *search;
+	WMBox *searchRow, *right;	/* the search: shown when asked for (its button, Ctrl+F, typing) */
+	Bool searching;
+	WMButton *add, *more, *find, *placeMore;
+	WMMenu *addMenu, *moreMenu, *placeMenu, *itemMenu;
+	int menuItem;	/* the item its menu is of */
+	int moreX;	/* where the rows' options begin, in the list */
+	WMArray *places;	/* Place*, in their sections' order */
+	Place *current, *menuPlace;
+	int *shown;	/* the item of each row of the list (the search keeps some) */
+	int nshown;
+	WMFont *bold, *small, *heading;
+} v;
+
+static const char *sectionName(int section)
+{
+	switch (section) {
+	case SECTION_PASSWORDS:
+		return _("Passwords");
+	case SECTION_ACCOUNTS:
+		return _("Accounts and Agents");
+	case SECTION_KEYS:
+		return _("Keys");
+	}
+	return _("Certificates");
+}
+
+/* --- icons ------------------------------------------------------------------------------------- */
+
+typedef struct {
+	char *name;
+	int size;
+	WMPixmap *pix;
+} Icon;
+
+static WMArray *icons;
+
+static WMPixmap *icon(const char *name, int size)
+{
+	Icon *ic;
+	int i;
+
+	if (name == NULL)
+		return NULL;
+	if (icons == NULL)
+		icons = WMCreateArray(16);
+	for (i = 0; i < (int)WMGetArrayItemCount(icons); i++) {
+		ic = WMGetFromArray(icons, i);
+		if (ic->size == size && strcmp(ic->name, name) == 0)
+			return ic->pix;
+	}
+	ic = wmalloc(sizeof(Icon));
+	ic->name = wstrdup(name);
+	ic->size = size;
+	ic->pix = WMCreatePixmapFromIconName(app.scr, name, size);
+	WMAddToArray(icons, ic);
+	return ic->pix;
+}
+
+/* the text cut with an ellipsis to fit width (new) */
+static char *fitted(WMFont *font, const char *text, int width)
+{
+	size_t n = strlen(text);
+	char *s;
+
+	if (width <= 0)
+		return wstrdup("");
+	if (WMWidthOfString(font, text, (int)n) <= width)
+		return wstrdup(text);
+	s = wmalloc(n + 4);
+	while (n > 0) {
+		n--;
+		while (n > 0 && ((unsigned char)text[n] & 0xc0) == 0x80)
+			n--;	/* not inside a letter of UTF-8 */
+		memcpy(s, text, n);
+		memcpy(s + n, "\xe2\x80\xa6", 4);
+		if (WMWidthOfString(font, s, (int)strlen(s)) <= width)
+			return s;
+	}
+	strcpy(s, "\xe2\x80\xa6");
+	return s;
+}
+
+/* --- the sidebar ------------------------------------------------------------------------------- */
+
+static void drawPlace(WMList *list, int index, WMPainter *p, char *text, int state, WMRect *r)
+{
+	WMListItem *item = WMGetListItem(list, index);
+	Place *pl = item ? item->clientData : NULL;
+	int x = r->pos.x, y = r->pos.y, w = (int)r->size.width, h = (int)r->size.height;
+	WMFont *font = WMDefaultSystemFont(app.scr);
+	WMColor *ink;
+	WMPixmap *pix;
+	char *name;
+
+	(void)text;
+	if (pl == NULL) {
+		/* a section's name, over its places */
+		WMColor *dim = WMSecondaryTextColor(app.scr);
+
+		WMPaintString(p, v.heading, dim, x + 12, y + h - (int)WMFontHeight(v.heading) - 4, item->text, -1);
+		WMReleaseColor(dim);
+		WMReleaseFont(font);
+		return;
+	}
+	ink = WMListItemTextColor(app.scr, state & WLDSSelected);
+	if ((pix = icon(pl->icon, SIDE_ICON)) != NULL)
+		WMPaintPixmap(p, pix, x + 14, y + (h - SIDE_ICON) / 2);
+	if (pl->locked && (pix = icon("changes-prevent-symbolic", SIDE_ICON)) != NULL)
+		WMPaintPixmap(p, pix, x + w - SIDE_ICON - 10, y + (h - SIDE_ICON) / 2);
+	name = fitted(font, pl->name, w - 44 - (pl->locked ? SIDE_ICON + 14 : 8));
+	WMPaintString(p, font, ink, x + 40, y + (h - (int)WMFontHeight(font)) / 2, name, -1);
+	wfree(name);
+	WMReleaseColor(ink);
+	WMReleaseFont(font);
+}
+
+static void fillSidebar(void)
+{
+	int s, i, at = -1;
+
+	WMClearList(v.sidebar);
+	for (s = 0; s < SECTION_COUNT; s++) {
+		Bool any = False;
+
+		for (i = 0; i < (int)WMGetArrayItemCount(v.places); i++) {
+			Place *p = WMGetFromArray(v.places, i);
+			WMListItem *item;
+
+			if (p->section != s)
+				continue;
+			if (!any) {
+				item = WMAddListItem(v.sidebar, sectionName(s));
+				item->disabled = 1;
+				any = True;
+			}
+			item = WMAddListItem(v.sidebar, p->name);
+			item->clientData = p;
+			if (p == v.current)
+				at = WMGetListNumberOfRows(v.sidebar) - 1;
+		}
+	}
+	if (at >= 0)
+		WMSelectListItem(v.sidebar, at);
+}
+
+static void showItems(void);
+
+static void placeChosen(WMWidget *w, void *data)
+{
+	WMListItem *item = WMGetListSelectedItem(v.sidebar);
+
+	(void)w;
+	(void)data;
+	if (item && item->clientData && item->clientData != v.current) {
+		v.current = item->clientData;
+		WMSetTextFieldText(v.search, "");
+		showItems();
+	}
+}
+
+static void filterChosen(WMWidget *w, void *data)
+{
+	(void)w;
+	if (v.menuPlace) {
+		v.menuPlace->filter = (int)(intptr_t)data;
+		if (v.menuPlace == v.current)
+			showItems();
+	}
+}
+
+static void propertiesChosen(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	if (v.menuPlace && v.menuPlace->properties)
+		v.menuPlace->properties(v.menuPlace);
+}
+
+/* the place's own menu: what it does, its filters, its properties */
+static WMMenu *placeMenu(Place *pl)
+{
+	int i;
+
+	v.menuPlace = pl;
+	if (v.placeMenu == NULL)
+		v.placeMenu = WMCreateMenu(app.scr, NULL);
+	WMRemoveAllMenuItems(v.placeMenu);
+	if (pl->menu)
+		pl->menu(pl, v.placeMenu);
+	if (pl->filters) {
+		if (WMGetMenuItemCount(v.placeMenu) > 0)
+			WMAddMenuSeparator(v.placeMenu);
+		WMSetMenuItemEnabled(WMAddMenuItem(v.placeMenu, _("Filter items:"), NULL, NULL), False);
+		for (i = 0; pl->filters[i]; i++) {
+			WMMenuItem *item = WMAddMenuItem(v.placeMenu, _(pl->filters[i]), filterChosen, (void *)(intptr_t)i);
+
+			WMSetMenuItemState(item, i == pl->filter);
+		}
+	}
+	if (pl->properties) {
+		if (WMGetMenuItemCount(v.placeMenu) > 0)
+			WMAddMenuSeparator(v.placeMenu);
+		WMAddMenuItem(v.placeMenu, _("Properties"), propertiesChosen, NULL);
+	}
+	WMMenuChanged(v.placeMenu);
+	return WMGetMenuItemCount(v.placeMenu) > 0 ? v.placeMenu : NULL;
+}
+
+/* the place's own menu, at the pointer */
+static void sidebarClicked(WMEvent *ev, void *data)
+{
+	int row;
+	WMListItem *item;
+	WMMenu *menu;
+
+	(void)data;
+	if (ev->type != ButtonPress || ev->button != 3)
+		return;
+	row = WMGetListRowAtY(v.sidebar, ev->y);
+	item = row >= 0 ? WMGetListItem(v.sidebar, row) : NULL;
+	if (item == NULL || item->clientData == NULL)
+		return;
+	WMSelectListItem(v.sidebar, row);
+	placeChosen(NULL, NULL);
+	if ((menu = placeMenu(item->clientData)) != NULL)
+		WMPopUpMenuFromView(menu, WMWidgetView(v.sidebar), ev->x_root, ev->y_root);
+}
+
+/* --- the items ---------------------------------------------------------------------------------- */
+
+/* a row painted as Seahorse's: its icon, its title over its subtitle, its kind at the right, then its
+ * options (a menu button) when more; where those begin given back */
+static int paintRow(WMPainter *p, WMRect *r, Row *row, int state, int iconSize, Bool more)
+{
+	int x = r->pos.x, y = r->pos.y, w = (int)r->size.width, h = (int)r->size.height, right, dw = 0;
+	int text = x + 16 + (iconSize ? iconSize + 16 : 0);
+	WMFont *font = WMDefaultSystemFont(app.scr);
+	WMColor *ink, *dim;
+	WMPixmap *pix;
+	char *s;
+
+	ink = WMListItemTextColor(app.scr, state & WLDSSelected);
+	dim = (state & WLDSSelected) ? WMListItemTextColor(app.scr, WLDSSelected) : WMSecondaryTextColor(app.scr);
+	if (iconSize && (pix = icon(row->icon, iconSize)) != NULL)
+		WMPaintPixmap(p, pix, x + 16, y + (h - iconSize) / 2);
+	if (iconSize && row->sealed && (pix = icon("changes-prevent-symbolic", BADGE)) != NULL)
+		WMPaintPixmap(p, pix, x + 16 + iconSize - BADGE + 4, y + (h + iconSize) / 2 - BADGE + 2);
+	right = x + w - 12;
+	if (more) {
+		right = x + w - MORE_WIDTH;
+		if ((pix = icon("view-more-symbolic", SIDE_ICON)) != NULL)
+			WMPaintPixmap(p, pix, right + (MORE_WIDTH - SIDE_ICON) / 2, y + (h - SIDE_ICON) / 2);
+		else
+			WMPaintString(p, font, dim, right + (MORE_WIDTH - WMWidthOfString(font, "\xe2\x8b\xae", -1)) / 2,
+				      y + (h - (int)WMFontHeight(font)) / 2, "\xe2\x8b\xae", -1);
+		right -= 4;
+	}
+	if (row->description && *row->description) {
+		s = fitted(v.small, row->description, w / 3);
+		dw = WMWidthOfString(v.small, s, -1);
+		WMPaintString(p, v.small, dim, right - dw,
+			      y + (row->subtitle && *row->subtitle ? h / 2 - (int)WMFontHeight(font) + 3 :
+				   (h - (int)WMFontHeight(v.small)) / 2), s, -1);
+		wfree(s);
+		dw += 16;
+	}
+	if (row->subtitle && *row->subtitle) {
+		s = fitted(font, row->title ? row->title : "", right - dw - text);
+		WMPaintString(p, font, ink, text, y + h / 2 - (int)WMFontHeight(font) + 1, s, -1);
+		wfree(s);
+		s = fitted(v.small, row->subtitle, right - text);
+		WMPaintString(p, v.small, dim, text, y + h / 2 + 3, s, -1);
+		wfree(s);
+	} else {
+		s = fitted(font, row->title ? row->title : "", right - dw - text);
+		WMPaintString(p, font, ink, text, y + (h - (int)WMFontHeight(font)) / 2, s, -1);
+		wfree(s);
+	}
+	WMReleaseColor(ink);
+	WMReleaseColor(dim);
+	WMReleaseFont(font);
+	return more ? x + w - MORE_WIDTH : 0;
+}
+
+static void drawItem(WMList *list, int index, WMPainter *p, char *text, int state, WMRect *r)
+{
+	Place *pl = v.current;
+	Row row;
+
+	(void)list;
+	if (pl == NULL || index >= v.nshown) {
+		/* nothing in the place (or found): said in the middle */
+		WMFont *font = WMDefaultSystemFont(app.scr);
+		WMColor *dim = WMSecondaryTextColor(app.scr);
+
+		if (text)
+			WMPaintString(p, font, dim, r->pos.x + ((int)r->size.width - WMWidthOfString(font, text, -1)) / 2,
+				      r->pos.y + ((int)r->size.height - (int)WMFontHeight(font)) / 2, text, -1);
+		WMReleaseColor(dim);
+		WMReleaseFont(font);
+		return;
+	}
+	memset(&row, 0, sizeof(row));
+	pl->row(pl, v.shown[index], &row);
+	v.moreX = paintRow(p, r, &row, state, ITEM_ICON, True);
+}
+
+static Bool matches(const char *text, const char *wanted)
+{
+	size_t n = strlen(wanted);
+
+	for (; text && *text; text++)
+		if (strncasecmp(text, wanted, n) == 0)
+			return True;
+	return False;
+}
+
+static void showItems(void)
+{
+	Place *pl = v.current;
+	char *wanted = WMGetTextFieldText(v.search);
+	int i, n = pl ? pl->count(pl) : 0;
+
+	WMClearList(v.items);
+	wfree(v.shown);
+	v.shown = wmalloc(sizeof(int) * (size_t)(n + 1));
+	v.nshown = 0;
+	for (i = 0; i < n; i++) {
+		Row row;
+
+		memset(&row, 0, sizeof(row));
+		pl->row(pl, i, &row);
+		if (*wanted && !matches(row.title, wanted) && !matches(row.subtitle, wanted) && !matches(row.description, wanted))
+			continue;
+		v.shown[v.nshown++] = i;
+		WMAddListItem(v.items, row.title ? row.title : "");
+	}
+	if (v.nshown == 0) {
+		WMListItem *item = WMAddListItem(v.items, *wanted ? _("Nothing found") : pl && pl->empty ? pl->empty :
+						  _("This collection seems to be empty"));
+
+		item->disabled = 1;
+	}
+	WMSetLabelText(v.title, pl ? pl->name : "");
+	if (v.placeMore)
+		WMSetButtonEnabled(v.placeMore, pl && (pl->menu || pl->filters || pl->properties));
+	wfree(wanted);
+}
+
+static void itemOpened(WMWidget *w, void *data)
+{
+	int row = WMGetListSelectedItemRow(v.items);
+
+	(void)w;
+	(void)data;
+	if (v.current && v.current->open && row >= 0 && row < v.nshown)
+		v.current->open(v.current, v.shown[row]);
+}
+
+enum { ITEM_COPY, ITEM_EXPORT, ITEM_DELETE, ITEM_PROPERTIES, ITEM_REMOTE };
+
+static void itemChosen(WMWidget *w, void *data)
+{
+	Place *pl = v.current;
+	int i;
+
+	(void)w;
+	if (pl == NULL || v.menuItem < 0 || v.menuItem >= v.nshown)
+		return;
+	i = v.shown[v.menuItem];
+	switch ((int)(intptr_t)data) {
+	case ITEM_COPY:
+		pl->copy_secret(pl, i);
+		break;
+	case ITEM_EXPORT:
+		pl->export_item(pl, i);
+		break;
+	case ITEM_DELETE:
+		pl->delete_item(pl, i);
+		break;
+	case ITEM_PROPERTIES:
+		if (pl->open)
+			pl->open(pl, i);
+		break;
+	case ITEM_REMOTE:
+		pl->remote_setup(pl, i);
+		break;
+	}
+}
+
+/* the item's menu at the pointer, as Seahorse's: what its kind can do, then its properties */
+static void itemMenuAt(int row, int x_root, int y_root)
+{
+	Place *pl = v.current;
+
+	if (pl == NULL || row < 0 || row >= v.nshown)
+		return;
+	WMSelectListItem(v.items, row);
+	v.menuItem = row;
+	if (v.itemMenu == NULL)
+		v.itemMenu = WMCreateMenu(app.scr, NULL);
+	WMRemoveAllMenuItems(v.itemMenu);
+	if (pl->copy_secret)
+		WMAddMenuItem(v.itemMenu, _("Copy secret"), itemChosen, (void *)(intptr_t)ITEM_COPY);
+	if (pl->export_item)
+		WMAddMenuItem(v.itemMenu, _("Export\xe2\x80\xa6"), itemChosen, (void *)(intptr_t)ITEM_EXPORT);
+	if (pl->delete_item)
+		WMAddMenuItem(v.itemMenu, _("Delete"), itemChosen, (void *)(intptr_t)ITEM_DELETE);
+	if (WMGetMenuItemCount(v.itemMenu) > 0)
+		WMAddMenuSeparator(v.itemMenu);
+	WMAddMenuItem(v.itemMenu, _("Properties"), itemChosen, (void *)(intptr_t)ITEM_PROPERTIES);
+	if (pl->remote_setup)
+		WMAddMenuItem(v.itemMenu, _("Configure Key for Secure Shell\xe2\x80\xa6"), itemChosen, (void *)(intptr_t)ITEM_REMOTE);
+	WMMenuChanged(v.itemMenu);
+	WMPopUpMenuFromView(v.itemMenu, WMWidgetView(v.items), x_root, y_root);
+}
+
+/* a right click on a row, or a click on its options at the right: its menu */
+static void itemsClicked(WMEvent *ev, void *data)
+{
+	int row;
+
+	(void)data;
+	if (ev->type != ButtonPress || (ev->button != 1 && ev->button != 3))
+		return;
+	row = WMGetListRowAtY(v.items, ev->y);
+	if (row < 0 || row >= v.nshown)
+		return;
+	if (ev->button == 3 || (v.moreX > 0 && ev->x >= v.moreX))
+		itemMenuAt(row, ev->x_root, ev->y_root);
+}
+
+static void searchChanged(struct WMTextFieldDelegate *self, WMNotification *notif)
+{
+	(void)self;
+	(void)notif;
+	showItems();
+}
+
+static WMTextFieldDelegate searchDelegate = { NULL, NULL, searchChanged, NULL, NULL, NULL };
+
+/* --- the places ------------------------------------------------------------------------------- */
+
+void view_add_place(Place *p)
+{
+	int i;
+
+	for (i = 0; i < (int)WMGetArrayItemCount(v.places); i++)
+		if (((Place *)WMGetFromArray(v.places, i))->section > p->section)
+			break;
+	WMInsertInArray(v.places, i, p);
+	if (v.current == NULL)
+		v.current = p;
+	if (v.sidebar) {
+		fillSidebar();
+		if (v.current == p)
+			showItems();
+	}
+}
+
+void view_remove_place(Place *p)
+{
+	WMRemoveFromArray(v.places, p);
+	if (v.current == p) {
+		v.current = WMGetArrayItemCount(v.places) ? WMGetFromArray(v.places, 0) : NULL;
+		if (v.sidebar)
+			showItems();
+	}
+	if (v.sidebar)
+		fillSidebar();
+}
+
+void view_changed(Place *p)
+{
+	if (v.sidebar == NULL)
+		return;
+	if (p == v.current) {
+		int row = WMGetListSelectedItemRow(v.items), position = WMGetListPosition(v.items);
+
+		showItems();
+		WMSetListPosition(v.items, position);
+		if (row >= 0 && row < v.nshown)
+			WMSelectListItem(v.items, row);
+	}
+	WMRedisplayWidget(v.sidebar);
+}
+
+void view_select(Place *p)
+{
+	v.current = p;
+	if (v.sidebar) {
+		fillSidebar();
+		showItems();
+	}
+}
+
+Place *view_current(void)
+{
+	return v.current;
+}
+
+/* --- the menus ---------------------------------------------------------------------------------- */
+
+static void popUnder(WMMenu *menu, WMButton *button)
+{
+	WMPoint at = WMGetViewScreenPosition(WMWidgetView(button));
+	int below = (int)(WMWidgetHeight(button) * WMGetWindowZoom(app.win) + 0.5);
+
+	WMPopUpMenu(menu, button, at.x, at.y + below);
+}
+
+void view_import(const char *path)
+{
+	char *text = gui_read_file(path, 1u << 20);
+	if (text == NULL) {
+		gui_error(_("Import"), _("The file can not be read"));
+	} else if (strstr(text, "OPENSSH PRIVATE KEY") || strstr(text, "BEGIN RSA PRIVATE KEY") ||
+		   strstr(text, "BEGIN EC PRIVATE KEY") || strstr(text, "BEGIN DSA PRIVATE KEY")) {
+		ssh_import(path);
+	} else if (strstr(text, "BEGIN PGP") || strstr(path, ".gpg") || strstr(path, ".asc") || strstr(path, ".pgp")) {
+		pgp_import(path);
+	} else if (text[0] == '{' || strstr(path, ".json")) {
+		account_import(path);
+	} else {
+		/* PEM, DER, PKCS#12: gpgsm knows them */
+		certificate_import(path);
+	}
+	if (text) {
+		memset(text, 0, strlen(text));
+		wfree(text);
+	}
+}
+
+static void importFile(WMWidget *w, void *data)
+{
+	char *path = gui_open_file(_("Import from File"), NULL);
+
+	(void)w;
+	(void)data;
+	if (path) {
+		view_import(path);
+		wfree(path);
+	}
+}
+
+enum { MAKE_SSH, MAKE_PGP, MAKE_KEYRING, MAKE_PASSWORD, MAKE_PRIVATE, MAKE_PROVIDER, MAKE_ACCOUNT, MAKE_GRANT };
+
+static void makeChosen(WMWidget *w, void *data)
+{
+	(void)w;
+	switch ((int)(intptr_t)data) {
+	case MAKE_SSH:
+		ssh_new();
+		break;
+	case MAKE_PGP:
+		pgp_new();
+		break;
+	case MAKE_KEYRING:
+		keyring_new();
+		break;
+	case MAKE_PASSWORD:
+		password_new();
+		break;
+	case MAKE_PRIVATE:
+		certificate_request();
+		break;
+	case MAKE_PROVIDER:
+		provider_new();
+		break;
+	case MAKE_ACCOUNT:
+		account_import(NULL);
+		break;
+	case MAKE_GRANT:
+		grant_new();
+		break;
+	}
+}
+
+static void addClicked(WMWidget *w, void *data)
+{
+	static const struct {
+		const char *title, *icon;
+		int what;
+	} entries[] = {
+		{ N_("Secure Shell Key \xe2\x80\x94 to reach other computers"), "network-server", MAKE_SSH },
+		{ N_("OpenPGP Key \xe2\x80\x94 to encrypt mail and files"), "security-high", MAKE_PGP },
+		{ N_("Password Keyring \xe2\x80\x94 for the passwords of programs and networks"), "folder", MAKE_KEYRING },
+		{ N_("Password \xe2\x80\x94 a password or a secret kept safe"), "dialog-password", MAKE_PASSWORD },
+		{ N_("Private Key \xe2\x80\x94 to request a certificate"), "application-certificate", MAKE_PRIVATE },
+		{ N_("OAuth Provider \xe2\x80\x94 any service that signs in with OAuth 2.0"), "network-workgroup", MAKE_PROVIDER },
+		{ N_("OAuth Account \xe2\x80\x94 mail and other services, without its password"), "avatar-default", MAKE_ACCOUNT },
+		{ N_("Agent Access \xe2\x80\x94 short-lived tokens for a program"), "system-users", MAKE_GRANT },
+	};
+	int i;
+
+	(void)w;
+	(void)data;
+	if (v.addMenu == NULL) {
+		v.addMenu = WMCreateMenu(app.scr, NULL);
+		WMSetMenuIconSize(v.addMenu, 24);
+		for (i = 0; i < (int)(sizeof(entries) / sizeof(entries[0])); i++) {
+			WMMenuItem *item = WMAddMenuItem(v.addMenu, _(entries[i].title), makeChosen, (void *)(intptr_t)entries[i].what);
+
+			WMSetMenuItemIconName(v.addMenu, item, entries[i].icon);
+		}
+		WMAddMenuSeparator(v.addMenu);
+		WMSetMenuItemIconName(v.addMenu, WMAddMenuItem(v.addMenu, _("Import from File\xe2\x80\xa6"), importFile, NULL),
+				      "document-open");
+	}
+	popUnder(v.addMenu, v.add);
+}
+
+enum { MORE_FIND, MORE_SYNC, MORE_PREFERENCES, MORE_SHORTCUTS, MORE_ABOUT };
+
+static void moreChosen(WMWidget *w, void *data)
+{
+	(void)w;
+	switch ((int)(intptr_t)data) {
+	case MORE_FIND:
+		keyservers_find();
+		break;
+	case MORE_SYNC:
+		keyservers_sync();
+		break;
+	case MORE_PREFERENCES:
+		preferences_show();
+		break;
+	case MORE_SHORTCUTS:
+		WMShowAlertPanel(app.scr, app.win, _("Keyboard Shortcuts"),
+				 _("Ctrl+N\tnew: the + menu\nCtrl+I\timport from a file\nCtrl+V\timport what was copied\n"
+				   "Ctrl+F\tsearch (or type in the list)\nEnter\tthe item's properties\nEscape\tthe search closed\n"
+				   "Right click, or its \xe2\x8b\xae\tan item's or a place's menu"), _("Close"), NULL, NULL, NULL, NULL);
+		break;
+	case MORE_ABOUT:
+		WMShowAlertPanel(app.scr, app.win, _("Passwords and Keys"),
+				 _("wmkeys: the keyrings of the session, OpenPGP and SSH keys, certificates, and accounts an agent may "
+				   "use without ever holding their keys."), _("Close"), NULL, NULL, NULL, NULL);
+		break;
+	}
+}
+
+/* what was copied (a key, a certificate), imported */
+static void pasted(WMView *view, WMSelectionType selection, const char *mimeType, WMData *data, void *cdata)
+{
+	char *text;
+
+	(void)view;
+	(void)selection;
+	(void)mimeType;
+	(void)cdata;
+	if (data == NULL || WMGetDataLength(data) == 0) {
+		gui_error(_("Import"), _("Nothing was copied."));
+		return;
+	}
+	text = wstrndup(WMDataBytes(data), WMGetDataLength(data));
+	if (strstr(text, "BEGIN PGP"))
+		pgp_import_text(text);
+	else if (strstr(text, "BEGIN CERTIFICATE") || strstr(text, "BEGIN PKCS7"))
+		certificate_import_text(text);
+	else
+		gui_error(_("Import"), _("What was copied is not a key wmkeys imports (an OpenPGP key, a certificate)."));
+	memset(text, 0, strlen(text));
+	wfree(text);
+}
+
+static void pasteChosen(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	if (!WMRequestSelection(WMWidgetView(app.win), WMSelectionClipboard, "text/plain;charset=utf-8", pasted, NULL))
+		gui_error(_("Import"), _("Nothing was copied."));
+}
+
+static void moreClicked(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	if (v.moreMenu == NULL) {
+		WMMenuItem *item;
+
+		v.moreMenu = WMCreateMenu(app.scr, NULL);
+		WMAddMenuItem(v.moreMenu, _("Find Remote Keys\xe2\x80\xa6"), moreChosen, (void *)(intptr_t)MORE_FIND);
+		WMAddMenuItem(v.moreMenu, _("Sync and Publish Keys\xe2\x80\xa6"), moreChosen, (void *)(intptr_t)MORE_SYNC);
+		WMAddMenuSeparator(v.moreMenu);
+		item = WMAddMenuItem(v.moreMenu, _("Import from File\xe2\x80\xa6"), importFile, NULL);
+		WMSetMenuItemShortcut(item, "Ctrl+I");
+		item = WMAddMenuItem(v.moreMenu, _("Paste"), pasteChosen, NULL);
+		WMSetMenuItemShortcut(item, "Ctrl+V");
+		WMAddMenuSeparator(v.moreMenu);
+		WMAddMenuItem(v.moreMenu, _("Preferences"), moreChosen, (void *)(intptr_t)MORE_PREFERENCES);
+		WMAddMenuItem(v.moreMenu, _("Keyboard Shortcuts"), moreChosen, (void *)(intptr_t)MORE_SHORTCUTS);
+		WMAddMenuItem(v.moreMenu, _("About Passwords and Keys"), moreChosen, (void *)(intptr_t)MORE_ABOUT);
+	}
+	popUnder(v.moreMenu, v.more);
+}
+
+/* the search shown (its field focused) or hidden (what it found forgotten) */
+static void showSearch(Bool flag)
+{
+	v.searching = flag;
+	if (flag) {
+		WMMapWidget(v.searchRow);
+		WMSetFocusToWidget(v.search);
+	} else {
+		WMUnmapWidget(v.searchRow);
+		if (WMGetTextFieldText(v.search)[0]) {
+			WMSetTextFieldText(v.search, "");
+			showItems();
+		}
+	}
+	WMSetBoxSubviewSize(v.right, WMWidgetView(v.searchRow), False, WMBoxNaturalSize);
+}
+
+static void findClicked(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	showSearch(!v.searching);
+}
+
+static void placeMoreClicked(WMWidget *w, void *data)
+{
+	WMMenu *menu;
+
+	(void)w;
+	(void)data;
+	if (v.current && (menu = placeMenu(v.current)) != NULL)
+		popUnder(menu, v.placeMore);
+}
+
+static void pasteChosen(WMWidget *w, void *data);
+
+/* the window's keys: Ctrl+F the search, Ctrl+N the + menu, Ctrl+I import, Ctrl+V paste, Escape the
+ * search closed; a letter typed in the list searches */
+static void windowKey(WMEvent *ev, void *data)
+{
+	unsigned key = ev->baseKeysym ? ev->baseKeysym : ev->keysym;
+
+	(void)data;
+	if (ev->type != KeyPress)
+		return;
+	if (ev->state & ControlMask) {
+		switch (key) {
+		case 'f':
+			showSearch(!v.searching);
+			break;
+		case 'n':
+			addClicked(NULL, NULL);
+			break;
+		case 'i':
+			importFile(NULL, NULL);
+			break;
+		case 'v':
+			pasteChosen(NULL, NULL);
+			break;
+		}
+		return;
+	}
+	if (key == WK_Escape && v.searching)
+		showSearch(False);
+}
+
+static void listKey(WMEvent *ev, void *data)
+{
+	(void)data;
+	if (ev->type != KeyPress || (ev->state & (ControlMask | Mod1Mask)))
+		return;
+	if (ev->keysym == WK_Return) {
+		itemOpened(NULL, NULL);
+	} else if ((unsigned char)ev->text[0] > ' ' && ev->text[0] != 0x7f && !v.searching) {
+		showSearch(True);
+		WMSetTextFieldText(v.search, ev->text);
+		WMSetTextFieldCursorPosition(v.search, (unsigned)strlen(ev->text));
+		showItems();
+	}
+}
+
+/* --- the window ------------------------------------------------------------------------------- */
+
+static WMButton *iconButton(WMWidget *parent, const char *name, const char *fallback, WMAction *action)
+{
+	WMButton *b = WMCreateButton(parent, WBTMomentaryPush);
+	WMPixmap *pix = icon(name, SIDE_ICON);
+
+	if (pix) {
+		WMSetButtonImage(b, pix);
+		WMSetButtonImagePosition(b, WIPImageOnly);
+	} else {
+		WMSetButtonText(b, fallback);
+	}
+	WMSetButtonAction(b, action, NULL);
+	return b;
+}
+
+static void closed(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	exit(0);
+}
+
+void view_open(void)
+{
+	WMBox *main, *left, *right, *row;
+	WMFrame *line;
+	WMColor *side, *sep;
+	WMFont *font = WMDefaultSystemFont(app.scr);
+
+	if (v.places == NULL)
+		v.places = WMCreateArray(8);
+	v.bold = WMBoldSystemFontOfSize(app.scr, 15);
+	v.small = WMSystemFontOfSize(app.scr, 11);
+	v.heading = WMBoldSystemFontOfSize(app.scr, 12);
+	app.win = WMCreateWindow(app.scr, "wmkeys");
+	WMSetWindowTitle(app.win, _("Passwords and Keys"));
+	WMSetWindowCloseAction(app.win, closed, NULL);
+	v.box = WMCreateWindowBox(app.win);
+	WMSetBoxBorderWidth(v.box, 0);
+	main = WMCreateRowBox(v.box);
+	WMSetBoxSpacing(main, 0);
+	WMAddBoxWidget(v.box, main, True, True);
+
+	/* the sidebar: + and the menu over the places */
+	left = WMCreateColumnBox(main);
+	WMSetBoxBorderWidth(left, WMSmallSpacing);
+	WMSetBoxSpacing(left, WMSmallSpacing);
+	row = WMCreateRowBox(left);
+	WMSetBoxSpacing(row, WMSmallSpacing);
+	v.add = iconButton((WMWidget *)row, "list-add-symbolic", "+", addClicked);
+	WMAddBoxWidget(row, v.add, False, False);
+	{
+		WMLabel *name = WMCreateLabel(row);
+
+		WMSetLabelText(name, _("Passwords and Keys"));
+		WMSetLabelFont(name, v.heading);
+		WMSetLabelTextAlignment(name, WACenter);
+		WMAddBoxWidget(row, name, True, True);
+		v.appName = name;
+	}
+	v.more = iconButton((WMWidget *)row, "open-menu-symbolic", "\xe2\x98\xb0", moreClicked);
+	WMAddBoxWidget(row, v.more, False, False);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(left, row, False, True);
+	v.sidebar = WMCreateList(left);
+	WMSetListFlat(v.sidebar, True);
+	WMSetListUserDrawProc(v.sidebar, drawPlace);
+	WMSetListUserDrawItemHeight(v.sidebar, SIDE_ROW);
+	WMSetListAction(v.sidebar, placeChosen, NULL);
+	WMCreateEventHandler(WMWidgetView(v.sidebar), ButtonPressMask, sidebarClicked, NULL);
+	WMSetWidgetPreferredSize(v.sidebar, (unsigned)WMLettersWidth(font, SIDEBAR_LETTERS), (unsigned)(SIDE_ROW * ROWS_SHOWN));
+	WMAddBoxWidget(left, v.sidebar, True, True);
+	WMMapSubwidgets(left);
+	WMAddBoxWidget(main, left, False, True);
+	side = WMSidebarColor(app.scr);
+	WMSetWidgetBackgroundColor(left, side);
+	WMSetWidgetBackgroundColor(v.sidebar, side);
+	WMSetWidgetBackgroundColor(row, side);
+	WMSetWidgetBackgroundColor(v.appName, side);
+	WMReleaseColor(side);
+
+	line = WMCreateFrame(main);
+	WMSetFrameRelief(line, WRFlat);
+	sep = WMSeparatorColor(app.scr);
+	WMSetWidgetBackgroundColor(line, sep);
+	WMReleaseColor(sep);
+	WMSetWidgetPreferredSize(line, 1, 1);
+	WMAddBoxWidget(main, line, False, True);
+
+	/* the items: the place's name, the search and the place's menu; the search under them, when asked
+	 * for; its rows */
+	right = WMCreateColumnBox(main);
+	WMSetBoxBorderWidth(right, WMDefaultMargin);
+	v.right = right;
+	row = WMCreateRowBox(right);
+	WMAddBoxSpace(row, 2 * SIDE_ICON + 2 * WMSmallSpacing + 16, False);
+	v.title = WMCreateLabel(row);
+	WMSetLabelFont(v.title, v.bold);
+	WMSetLabelTextAlignment(v.title, WACenter);
+	WMAddBoxWidget(row, v.title, True, True);
+	v.find = iconButton((WMWidget *)row, "system-search-symbolic", "\xf0\x9f\x94\x8d", findClicked);
+	WMAddBoxWidget(row, v.find, False, False);
+	v.placeMore = iconButton((WMWidget *)row, "view-more-symbolic", "\xe2\x8b\xae", placeMoreClicked);
+	WMAddBoxWidget(row, v.placeMore, False, False);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(right, row, False, True);
+	v.searchRow = WMCreateRowBox(right);
+	v.search = WMCreateTextField(v.searchRow);
+	WMSetTextFieldPlaceholder(v.search, _("Search for a key or password"));
+	WMSetTextFieldDelegate(v.search, &searchDelegate);
+	WMAddBoxWidget(v.searchRow, v.search, True, True);
+	WMMapSubwidgets(v.searchRow);
+	WMAddBoxWidget(right, v.searchRow, False, True);
+	v.items = WMCreateList(right);
+	WMSetListUserDrawProc(v.items, drawItem);
+	WMSetListUserDrawItemHeight(v.items, ITEM_ROW);
+	WMSetListDoubleAction(v.items, itemOpened, NULL);
+	WMCreateEventHandler(WMWidgetView(v.items), ButtonPressMask, itemsClicked, NULL);
+	WMCreateEventHandler(WMWidgetView(v.items), KeyPressMask, listKey, NULL);
+	WMSetWidgetPreferredSize(v.items, (unsigned)WMLettersWidth(font, CONTENT_LETTERS), (unsigned)(ITEM_ROW * ROWS_SHOWN));
+	WMAddBoxWidget(right, v.items, True, True);
+	WMMapSubwidgets(right);
+	WMAddBoxWidget(main, right, True, True);
+	WMMapSubwidgets(main);
+
+	fillSidebar();
+	showItems();
+	WMSetWindowLayout(app.win, v.box);
+	WMRealizeWidget(app.win);
+	WMMapSubwidgets(v.box);
+	WMMapWidget(v.box);
+	showSearch(False);
+	WMCreateEventHandler(WMWidgetView(app.win), KeyPressMask, windowKey, NULL);
+	WMMapWidget(app.win);
+	WMReleaseFont(font);
+}
+
+/* --- panels ------------------------------------------------------------------------------------ */
+
+struct Panel {
+	WMWindow *win;
+	WMBox *box;	/* where what is added goes: the window's, or the tab begun last */
+	WMBox *top;	/* the window's */
+	WMTabView *tabs;	/* its pages, once panel_tab began one */
+	WMBox *header;
+	WMLabel *icon, *heading, *subheading;
+	WMButton *actions;	/* its menu button: what can be done, as Seahorse's panels */
+	WMMenu *menu;
+	WMArray *rows;	/* RowList*: freed with it */
+	void (*closed)(void *data);
+	void *data;
+	Bool closing;
+};
+
+static void panelClosed(WMWidget *w, void *data)
+{
+	(void)w;
+	panel_close(data);
+}
+
+Panel *panel_new(const char *title, const char *iconName, const char *heading, const char *subheading)
+{
+	Panel *p = wmalloc(sizeof(Panel));
+	WMBox *row, *text;
+	WMLabel *l;
+	WMPixmap *pix;
+	WMColor *dim;
+
+	p->win = WMCreateWindowWithStyle(app.scr, "wmkeys-panel", WMTitledWindowMask | WMClosableWindowMask |
+					 WMResizableWindowMask);
+	WMSetWindowTitle(p->win, title);
+	WMSetWindowCloseAction(p->win, panelClosed, p);
+	p->box = WMCreateWindowBox(p->win);
+	p->top = p->box;
+	row = WMCreateRowBox(p->box);
+	l = WMCreateLabel(row);
+	WMSetLabelImagePosition(l, WIPImageOnly);
+	WMSetWidgetPreferredSize(l, 48, 48);
+	p->icon = l;
+	if ((pix = WMCreatePixmapFromIconName(app.scr, iconName, 48)) != NULL) {
+		WMSetLabelImage(l, pix);
+		WMReleasePixmap(pix);
+	}
+	WMAddBoxWidget(row, l, False, False);
+	text = WMCreateColumnBox(row);
+	WMSetBoxSpacing(text, WMTightSpacing);
+	l = WMCreateLabel(text);
+	WMSetLabelFont(l, v.bold ? v.bold : WMBoldSystemFontOfSize(app.scr, 15));
+	WMSetLabelWraps(l, True);
+	WMSetLabelText(l, heading);
+	p->heading = l;
+	WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), VALUE_LETTERS), 0);
+	WMAddBoxWidget(text, l, False, True);
+	if (subheading && *subheading) {
+		l = WMCreateLabel(text);
+		WMSetLabelWraps(l, True);
+		dim = WMSecondaryTextColor(app.scr);
+		WMSetLabelTextColor(l, dim);
+		WMReleaseColor(dim);
+		WMSetLabelText(l, subheading);
+		p->subheading = l;
+		WMAddBoxWidget(text, l, False, True);
+	}
+	WMMapSubwidgets(text);
+	WMAddBoxWidget(row, text, True, True);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(p->box, row, False, True);
+	p->header = row;
+	return p;
+}
+
+void panel_section(Panel *p, const char *title)
+{
+	WMLabel *l = WMCreateLabel(p->box);
+
+	WMSetLabelFont(l, v.heading ? v.heading : WMBoldSystemFontOfSize(app.scr, 12));
+	WMSetLabelText(l, title);
+	WMAddBoxSpace(p->box, WMSmallSpacing, False);
+	WMAddBoxWidget(p->box, l, False, True);
+}
+
+static WMBox *labelled(Panel *p, const char *label)
+{
+	WMBox *row = WMCreateRowBox(p->box);
+	WMLabel *l = WMCreateLabel(row);
+	WMColor *dim = WMSecondaryTextColor(app.scr);
+
+	WMSetLabelText(l, label);
+	WMSetLabelTextColor(l, dim);
+	WMReleaseColor(dim);
+	WMSetLabelTextAlignment(l, WARight);
+	WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_LETTERS), 0);
+	WMAddBoxWidget(row, l, False, False);
+	WMAddBoxWidget(p->box, row, False, True);
+	return row;
+}
+
+WMLabel *panel_field(Panel *p, const char *label, const char *value)
+{
+	WMBox *row = labelled(p, label);
+	WMLabel *l = WMCreateLabel(row);
+
+	WMSetLabelWraps(l, True);
+	WMSetLabelText(l, value && *value ? value : "-");
+	WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), VALUE_LETTERS), 0);
+	WMAddBoxWidget(row, l, True, True);
+	WMMapSubwidgets(row);
+	return l;
+}
+
+/* a field's value changed once shown: its row measured again (a value that wraps) */
+void panel_field_set(Panel *p, WMLabel *field, const char *value)
+{
+	WMView *row = WMGetViewParent(WMWidgetView(field));
+
+	WMSetLabelText(field, value && *value ? value : "-");
+	(void)p;
+	WMSetBoxSubviewSize((WMBox *)WMWidgetOfView(WMGetViewParent(row)), row, False, WMBoxNaturalSize);
+}
+
+WMTextField *panel_entry(Panel *p, const char *label, const char *value, Bool secure)
+{
+	WMBox *row = labelled(p, label);
+	WMTextField *t = WMCreateTextField(row);
+
+	WMSetTextFieldSecure(t, secure);
+	WMSetTextFieldText(t, value ? value : "");
+	WMSetWidgetPreferredSize(t, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), VALUE_LETTERS), 0);
+	WMAddBoxWidget(row, t, True, True);
+	WMMapSubwidgets(row);
+	return t;
+}
+
+WMBox *panel_box(Panel *p)
+{
+	return p->box;
+}
+
+WMBox *panel_row(Panel *p)
+{
+	WMBox *row = WMCreateRowBox(p->box);
+
+	WMAddBoxWidget(p->box, row, False, True);
+	return row;
+}
+
+WMButton *panel_button(WMBox *row, const char *text, WMAction *action, void *data)
+{
+	WMButton *b = WMCreateButton(row, WBTMomentaryPush);
+
+	WMSetButtonText(b, text);
+	WMSetButtonAction(b, action, data);
+	WMAddBoxWidget(row, b, False, False);
+	return b;
+}
+
+
+/* a page of its own from here on, its name in the row of tabs (as Seahorse's long panels: a
+ * window that fits the screen, each part one click away) */
+void panel_tab(Panel *p, const char *title)
+{
+	WMBox *page;
+
+	if (p->tabs == NULL) {
+		p->tabs = WMCreateTabView(p->top);
+		WMSetTabViewType(p->tabs, WTTopTabsUnderline);
+		WMSetTabViewSeparators(p->tabs, True);
+		WMAddBoxWidget(p->top, p->tabs, True, True);
+	}
+	page = WMCreateColumnBox(p->tabs);
+	WMSetBoxBorderWidth(page, WMDefaultSpacing);
+	WMAddTabViewItemWithView(p->tabs, WMWidgetView(page), WMGetTabViewItemCount(p->tabs), title);
+	p->box = page;
+}
+
+/* what follows under the pages, in the window itself */
+void panel_tabs_end(Panel *p)
+{
+	p->box = p->top;
+}
+void panel_on_close(Panel *p, void (*closedProc)(void *data), void *data)
+{
+	p->closed = closedProc;
+	p->data = data;
+}
+
+void panel_show(Panel *p)
+{
+	int i;
+
+	for (i = 0; p->tabs && i < WMGetTabViewItemCount(p->tabs); i++)
+		WMMapSubwidgets(WMWidgetOfView(WMGetTabViewItemView(WMGetTabViewItemAtIndex(p->tabs, i))));
+	if (p->tabs)
+		WMSelectFirstTabViewItem(p->tabs);
+	WMSetWindowLayout(p->win, p->top);
+	WMRealizeWidget(p->win);
+	WMMapSubwidgets(p->top);
+	WMMapWidget(p->top);
+	WMMapWidget(p->win);
+}
+
+static void freeRows(Panel *p);
+
+void panel_close(Panel *p)
+{
+	if (p->closing)
+		return;
+	p->closing = True;
+	if (p->closed)
+		p->closed(p->data);
+	freeRows(p);
+	if (p->menu)
+		WMDestroyMenu(p->menu);
+	WMUnmapWidget(p->win);
+	WMDestroyWidget(p->win);
+	wfree(p);
+}
+
+static void panelActions(WMWidget *w, void *data)
+{
+	Panel *p = data;
+
+	(void)w;
+	popUnder(p->menu, p->actions);
+}
+
+WMMenuItem *panel_action(Panel *p, const char *title, WMAction *action, void *data)
+{
+	if (p->menu == NULL) {
+		p->menu = WMCreateMenu(app.scr, NULL);
+		p->actions = WMCreateButton(p->header, WBTMomentaryPush);
+		if (icon("view-more-symbolic", SIDE_ICON)) {
+			WMSetButtonImage(p->actions, icon("view-more-symbolic", SIDE_ICON));
+			WMSetButtonImagePosition(p->actions, WIPImageOnly);
+		} else {
+			WMSetButtonText(p->actions, "\xe2\x8b\xae");
+		}
+		WMSetButtonAction(p->actions, panelActions, p);
+		WMAddBoxWidget(p->header, p->actions, False, False);
+		WMMapWidget(p->actions);
+	}
+	if (title == NULL) {
+		WMAddMenuSeparator(p->menu);
+		return NULL;
+	}
+	return WMAddMenuItem(p->menu, title, action, data);
+}
+
+WMButton *panel_check(Panel *p, const char *label, Bool on, WMAction *action, void *data)
+{
+	WMBox *row = WMCreateRowBox(p->box);
+	WMButton *b;
+
+	WMAddBoxSpace(row, (int)WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_LETTERS) + WMDefaultSpacing, False);
+	b = WMCreateButton(row, WBTSwitch);
+	WMSetButtonText(b, label);
+	WMSetButtonSelected(b, on);
+	WMSetButtonAction(b, action, data);
+	WMAddBoxWidget(row, b, True, True);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(p->box, row, False, True);
+	return b;
+}
+
+WMPopUpButton *panel_choice(Panel *p, const char *label, const char *const *items, int selected, WMAction *action,
+			    void *data)
+{
+	WMBox *row = labelled(p, label);
+	WMPopUpButton *b = WMCreatePopUpButton(row);
+	int i;
+
+	for (i = 0; items[i]; i++)
+		WMAddPopUpButtonItem(b, items[i]);
+	if (selected >= 0 && selected < i)
+		WMSetPopUpButtonSelectedItem(b, selected);
+	WMSetPopUpButtonAction(b, action, data);
+	WMAddBoxWidget(row, b, False, False);
+	WMAddBoxSpace(row, 0, True);
+	WMMapSubwidgets(row);
+	return b;
+}
+
+WMList *panel_list(Panel *p, int rows)
+{
+	WMList *l = WMCreateList(p->box);
+
+	WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_LETTERS + VALUE_LETTERS),
+				 (unsigned)(WMGetListItemHeight(l) * rows + 4));
+	WMAddBoxWidget(p->box, l, True, True);
+	return l;
+}
+
+void panel_text(Panel *p, const char *text, int rows)
+{
+	WMLabel *l = WMCreateLabel(p->box);
+
+	WMSetLabelWraps(l, True);
+	WMSetLabelSelectable(l, True);
+	WMSetLabelFont(l, WMSystemFontOfSize(app.scr, 11));
+	WMSetLabelText(l, text);
+	WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_LETTERS + VALUE_LETTERS),
+				 (unsigned)(WMFontHeight(WMDefaultSystemFont(app.scr)) * rows));
+	WMAddBoxWidget(p->box, l, False, True);
+}
+
+WMLabel *panel_warning(Panel *p, const char *text)
+{
+	WMLabel *l = WMCreateLabel(p->box);
+	WMColor *red = WMCreateRGBColor(app.scr, 0xc0 << 8, 0x1c << 8, 0x28 << 8, True);
+
+	WMSetLabelWraps(l, True);
+	WMSetLabelTextColor(l, red);
+	WMReleaseColor(red);
+	WMSetLabelText(l, text);
+	WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_LETTERS + VALUE_LETTERS), 0);
+	WMAddBoxWidget(p->box, l, False, True);
+	return l;
+}
+
+WMWindow *panel_window(Panel *p)
+{
+	return p->win;
+}
+
+/* --- rows of a panel: as the window's, each with its own menu ------------------------------------- */
+
+struct RowList {
+	WMList *list;
+	int count, iconSize, moreX;
+	RowProc *row;
+	RowMenuProc *menu;
+	void *data;
+	WMMenu *popup;
+	const char *empty;
+};
+
+static WMArray *rowLists;	/* RowList*: their lists, to find one from its list */
+
+static RowList *rowListOf(WMList *list)
+{
+	int i;
+
+	for (i = 0; rowLists && i < (int)WMGetArrayItemCount(rowLists); i++)
+		if (((RowList *)WMGetFromArray(rowLists, i))->list == list)
+			return WMGetFromArray(rowLists, i);
+	return NULL;
+}
+
+static void drawListRow(WMList *list, int index, WMPainter *p, char *text, int state, WMRect *r)
+{
+	RowList *rl = rowListOf(list);
+	Row row;
+
+	if (rl == NULL)
+		return;
+	if (index >= rl->count) {
+		WMColor *dim = WMSecondaryTextColor(app.scr);
+
+		WMPaintString(p, v.small, dim, r->pos.x + 16, r->pos.y + ((int)r->size.height - (int)WMFontHeight(v.small)) / 2,
+			      text ? text : "", -1);
+		WMReleaseColor(dim);
+		return;
+	}
+	memset(&row, 0, sizeof(row));
+	rl->row(rl->data, index, &row);
+	rl->moreX = paintRow(p, r, &row, state, rl->iconSize, rl->menu != NULL);
+}
+
+static void rowListClicked(WMEvent *ev, void *data)
+{
+	RowList *rl = data;
+	int row;
+
+	if (ev->type != ButtonPress || (ev->button != 1 && ev->button != 3) || rl->menu == NULL)
+		return;
+	row = WMGetListRowAtY(rl->list, ev->y);
+	if (row < 0 || row >= rl->count || (ev->button == 1 && (rl->moreX <= 0 || ev->x < rl->moreX)))
+		return;
+	WMSelectListItem(rl->list, row);
+	if (rl->popup == NULL)
+		rl->popup = WMCreateMenu(app.scr, NULL);
+	WMRemoveAllMenuItems(rl->popup);
+	rl->menu(rl->data, row, rl->popup);
+	if (WMGetMenuItemCount(rl->popup) == 0)
+		return;
+	WMMenuChanged(rl->popup);
+	WMPopUpMenuFromView(rl->popup, WMWidgetView(rl->list), ev->x_root, ev->y_root);
+}
+
+RowList *panel_rows(Panel *p, int rows, int iconSize, RowProc *row, RowMenuProc *menu, void *data, const char *empty)
+{
+	RowList *rl = wmalloc(sizeof(RowList));
+	int height = iconSize > 16 ? ITEM_ROW : 44;
+
+	rl->iconSize = iconSize;
+	rl->row = row;
+	rl->menu = menu;
+	rl->data = data;
+	rl->empty = empty;
+	rl->list = WMCreateList(p->box);
+	WMSetListUserDrawProc(rl->list, drawListRow);
+	WMSetListUserDrawItemHeight(rl->list, (unsigned)height);
+	WMSetWidgetPreferredSize(rl->list, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), LABEL_LETTERS + VALUE_LETTERS),
+				 (unsigned)(height * rows + 4));
+	WMCreateEventHandler(WMWidgetView(rl->list), ButtonPressMask, rowListClicked, rl);
+	WMAddBoxWidget(p->box, rl->list, True, True);
+	if (rowLists == NULL)
+		rowLists = WMCreateArray(4);
+	WMAddToArray(rowLists, rl);
+	if (p->rows == NULL)
+		p->rows = WMCreateArray(2);
+	WMAddToArray(p->rows, rl);
+	return rl;
+}
+
+void rows_reload(RowList *rl, int count)
+{
+	int i;
+
+	rl->count = count;
+	WMClearList(rl->list);
+	for (i = 0; i < count; i++)
+		WMAddListItem(rl->list, "");
+	if (count == 0 && rl->empty)
+		WMAddListItem(rl->list, rl->empty)->disabled = 1;
+}
+
+WMList *rows_list(RowList *rl)
+{
+	return rl->list;
+}
+
+int rows_selected(RowList *rl)
+{
+	int i = WMGetListSelectedItemRow(rl->list);
+
+	return i >= 0 && i < rl->count ? i : -1;
+}
+
+static void freeRows(Panel *p)
+{
+	int i;
+
+	for (i = 0; p->rows && i < (int)WMGetArrayItemCount(p->rows); i++) {
+		RowList *rl = WMGetFromArray(p->rows, i);
+
+		WMRemoveFromArray(rowLists, rl);
+		if (rl->popup)
+			WMDestroyMenu(rl->popup);
+		wfree(rl);
+	}
+	if (p->rows)
+		WMFreeArray(p->rows);
+	p->rows = NULL;
+}
+
+/* its icon replaced by a picture of the item (a photo ID), scaled to it */
+void panel_picture(Panel *p, const char *path)
+{
+	RImage *image = RLoadImage(path, 0), *scaled = NULL;
+	WMPixmap *pix = NULL;
+
+	if (image) {
+		/* its proportions kept, at most 96 high */
+		unsigned w = image->width, h = image->height;
+
+		if (h > 96) {
+			w = w * 96 / h;
+			h = 96;
+		}
+		scaled = RScaleImage(image, w ? w : 1, h);
+		if (scaled)
+			pix = WMCreatePixmapFromRImage(app.scr, scaled, 0);
+		if (scaled)
+			RReleaseImage(scaled);
+		RReleaseImage(image);
+	}
+	if (pix) {
+		WMSize size = WMGetPixmapSize(pix);
+
+
+		WMSetWidgetPreferredSize(p->icon, (unsigned)size.width, (unsigned)size.height);
+		WMSetLabelImage(p->icon, pix);
+		WMReleasePixmap(pix);
+	}
+}
+
+void panel_heading(Panel *p, const char *heading, const char *subheading)
+{
+	if (heading)
+		WMSetLabelText(p->heading, heading);
+	if (subheading && p->subheading)
+		WMSetLabelText(p->subheading, subheading);
+}

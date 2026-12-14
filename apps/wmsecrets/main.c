@@ -17,6 +17,8 @@
  *                             with it the first time), then waits for the
  *                             session (control.c)
  *   --keyring FILE            another file than ~/.local/share/waymaker/keyring
+ *   --helper PROGRAM          the keyring's helper, the only one given sealed
+ *                             items (helper.c), when not the one installed
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -31,6 +33,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <unistd.h>
 
 #define SESSION_WAIT_MS (10 * 60 * 1000)	/* the login's daemon waits this long for its session */
@@ -44,11 +49,12 @@ static struct {
 	int listener;
 	WMHandlerID listenInput, waitTimer;
 	Bool serving;
+	char *helper;	/* --helper: NULL, the one installed */
 } m = { .listener = -1 };
 
 static void usage(FILE *f)
 {
-	fprintf(f, "usage: wmsecrets [--login] [--keyring FILE]\n");
+	fprintf(f, "usage: wmsecrets [--login] [--keyring FILE] [--helper PROGRAM]\n");
 }
 
 static void loop(void)
@@ -109,6 +115,7 @@ static void sessionCame(int fd, int mask, void *data)
 		return;
 	}
 	m.serving = True;
+	helper_listen(m.store, m.helper);
 	if (m.waitTimer)
 		WMDeleteTimerHandler(m.waitTimer);
 	m.waitTimer = NULL;
@@ -186,6 +193,8 @@ int main(int argc, char **argv)
 			login = True;
 		} else if (strcmp(argv[i], "--keyring") == 0 && i + 1 < argc) {
 			path = wstrdup(argv[++i]);
+		} else if (strcmp(argv[i], "--helper") == 0 && i + 1 < argc) {
+			m.helper = wstrdup(argv[++i]);
 		} else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
 			usage(stdout);
 			return 0;
@@ -200,6 +209,10 @@ int main(int argc, char **argv)
 		struct rlimit none = { 0, 0 };
 
 		setrlimit(RLIMIT_CORE, &none);
+#ifdef __linux__
+		/* nor read by another program of the person (ptrace, /proc/PID/mem): the key and the secrets are in it */
+		prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
+#endif
 	}
 	if (!store_init()) {
 		fprintf(stderr, "wmsecrets: libsodium could not start\n");
@@ -225,6 +238,7 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	m.serving = True;
+	helper_listen(m.store, m.helper);
 	loop();
 	return 0;
 }

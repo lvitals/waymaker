@@ -26,6 +26,7 @@
  */
 #define _XOPEN_SOURCE 700
 #include "wmsecrets.h"
+#include <WINGs/WSecrets.h>
 
 #include <sodium.h>
 
@@ -47,6 +48,8 @@
 #define IF_SESSION "org.freedesktop.Secret.Session"
 #define IF_PROMPT "org.freedesktop.Secret.Prompt"
 #define IF_PROPS "org.freedesktop.DBus.Properties"
+#define IF_WAYMAKER "org.waymaker.Secrets"	/* what the standard lacks: the password changed */
+#define ERR_SEALED "org.waymaker.Secrets.Error.Sealed"
 #define ERR_LOCKED "org.freedesktop.Secret.Error.IsLocked"
 #define ERR_NO_OBJECT "org.freedesktop.Secret.Error.NoSuchObject"
 #define ERR_NO_SESSION "org.freedesktop.Secret.Error.NoSession"
@@ -66,9 +69,12 @@ typedef struct {
 
 typedef struct {
 	int id;
+	int kind;	/* PROMPT_UNLOCK: the keyring unlocked; PROMPT_CHANGE: its password changed */
 	char *owner;
 	WMPropList *objects;	/* what Unlock was asked for: told back when unlocked */
 	Bool shown;
+	void (*finished)(Bool unlocked, void *data);	/* the helper's: told instead of a signal on the bus */
+	void *finishedData;
 } Prompt;
 
 static struct {
@@ -325,6 +331,63 @@ static Bool saved(WMDBusMessage *m)
 	return False;
 }
 
+/* --- the collection's changes ------------------------------------------------------------ */
+
+static WMPropList *boolean(Bool b);
+
+/* the collection locked, unlocked, renamed or sealed with another password: said on the bus */
+static void collectionChanged(void)
+{
+	WMPropList *changed = WMCreatePLDictionary(NULL, NULL), *k = str("Locked"), *v = variant("b", boolean(!sv.store->unlocked));
+	WMPropList *args;
+
+	WMPutInPLDictionary(changed, k, v);
+	WMReleasePropList(k);
+	WMReleasePropList(v);
+	args = list(str(IF_COLLECTION), changed, WMCreatePLArray(NULL), NULL);
+	WMDBusSignal(sv.bus, COLLECTION, IF_PROPS, "PropertiesChanged", "sa{sv}as", args);
+	WMReleasePropList(args);
+	args = list(str(COLLECTION), NULL);
+	WMDBusSignal(sv.bus, BASE, IF_SERVICE, "CollectionChanged", "o", args);
+	WMReleasePropList(args);
+}
+
+/* --- sealed items ------------------------------------------------------------------------ */
+
+/* an item kept from the programs of the session: its secret given only to the keyring's helper (helper.c) */
+Bool service_sealed(Item *it)
+{
+	static WMPropList *sealed;
+
+	if (sealed == NULL) {
+		WMPropList *k = str(WMSecretSealedAttribute), *v = str("yes");
+
+		sealed = WMCreatePLDictionary(k, v, NULL);
+		WMReleasePropList(k);
+		WMReleasePropList(v);
+	}
+	return store_matches(sv.store, it, sealed);
+}
+
+/* attributes that would seal an item: only the helper makes those */
+static Bool sealing(WMPropList *attrs)
+{
+	WMPropList *k;
+	Bool has;
+
+	if (attrs == NULL || !WMIsPLDictionary(attrs))
+		return False;
+	k = str(WMSecretSealedAttribute);
+	has = WMGetFromPLDictionary(attrs, k) != NULL;
+	WMReleasePropList(k);
+	return has;
+}
+
+void service_item_signal(const char *member, Item *it)
+{
+	signalItem(member, it);
+}
+
 /* --- prompts ------------------------------------------------------------------------- */
 
 static void showNext(void);
@@ -335,11 +398,15 @@ static void complete(Prompt *p, Bool dismissed)
 	char path[64];
 	WMPropList *args;
 
-	snprintf(path, sizeof(path), PROMPTS "%d", p->id);
-	args = list(str(dismissed ? "YES" : "NO"),
-		    variant("ao", dismissed || p->objects == NULL ? WMCreatePLArray(NULL) : WMRetainPropList(p->objects)), NULL);
-	WMDBusSignal(sv.bus, path, IF_PROMPT, "Completed", "bv", args);
-	WMReleasePropList(args);
+	if (p->finished) {
+		p->finished(!dismissed, p->finishedData);
+	} else {
+		snprintf(path, sizeof(path), PROMPTS "%d", p->id);
+		args = list(str(dismissed ? "YES" : "NO"),
+			    variant("ao", dismissed || p->objects == NULL ? WMCreatePLArray(NULL) : WMRetainPropList(p->objects)), NULL);
+		WMDBusSignal(sv.bus, path, IF_PROMPT, "Completed", "bv", args);
+		WMReleasePropList(args);
+	}
 	if (sv.showing == p) {
 		sv.showing = NULL;
 		prompt_close();
@@ -356,16 +423,45 @@ static void forgetLogin(void)
 	}
 }
 
+/* the passwords typed for a change: the one it has checked (or unlocking it), then sealed with the new one */
+static void changeAnswered(Prompt *p, const char *password, const char *newPassword)
+{
+	int r = sv.store->unlocked ? store_check(sv.store, password) : store_unlock(sv.store, password);
+
+	if (r == STORE_WRONG) {
+		prompt_wrong();
+		return;
+	}
+	if (r != STORE_OK || newPassword == NULL) {
+		complete(p, True);
+		return;
+	}
+	/* chosen by the person: a login with another password no longer seals it with that one */
+	sv.store->ownPassword = True;
+	if (store_rekey(sv.store, newPassword) != STORE_OK) {
+		complete(p, True);
+		return;
+	}
+	forgetLogin();
+	collectionChanged();
+	complete(p, False);
+}
+
 /* the password typed in the prompt shown */
-static void answered(const char *password, void *data)
+static void answered(const char *password, const char *newPassword, void *data)
 {
 	Prompt *p = data;
+	Bool wasLocked = !sv.store->unlocked;
 	int r;
 
 	if (sv.showing != p)
 		return;
 	if (password == NULL) {
 		complete(p, True);
+		return;
+	}
+	if (p->kind == PROMPT_CHANGE && sv.store->exists) {
+		changeAnswered(p, password, newPassword);
 		return;
 	}
 	r = store_unlock(sv.store, password);
@@ -378,17 +474,21 @@ static void answered(const char *password, void *data)
 		return;
 	}
 	if (sv.login) {
-		/* the account's password changed: the keyring sealed with the login's from now on */
-		store_rekey(sv.store, sv.login);
+		/* the account's password changed: the keyring sealed with the login's from now on, unless the person
+		 * chose one of its own */
+		if (!sv.store->ownPassword)
+			store_rekey(sv.store, sv.login);
 		forgetLogin();
 	}
+	if (wasLocked)
+		collectionChanged();
 	complete(p, False);
 }
 
 /* the first prompt asked to be shown, when none is: on the screen, or over at once when it can not be */
 static void showNext(void)
 {
-	int i;
+	int i, kind;
 
 	if (sv.showing)
 		return;
@@ -397,7 +497,7 @@ static void showNext(void)
 
 		if (!p->shown)
 			continue;
-		if (sv.store->unlocked) {	/* another prompt unlocked it meanwhile */
+		if (p->kind == PROMPT_UNLOCK && sv.store->unlocked) {	/* another prompt unlocked it meanwhile */
 			complete(p, False);
 			return;
 		}
@@ -406,7 +506,13 @@ static void showNext(void)
 			return;
 		}
 		sv.showing = p;
-		prompt_show(!sv.store->exists ? PROMPT_CREATE : sv.login ? PROMPT_OLD : PROMPT_UNLOCK, answered, p);
+		if (!sv.store->exists)
+			kind = PROMPT_CREATE;
+		else if (p->kind == PROMPT_CHANGE)
+			kind = PROMPT_CHANGE;
+		else
+			kind = sv.login ? PROMPT_OLD : PROMPT_UNLOCK;
+		prompt_show(kind, answered, p);
 		return;
 	}
 }
@@ -415,7 +521,7 @@ static void promptCall(WMDBusMessage *m, const char *member, const char *path)
 {
 	Prompt *p = promptOf(path);
 
-	if (p == NULL) {
+	if (p == NULL || p->finished) {
 		fail(m, ERR_NO_OBJECT, "no such prompt");
 		return;
 	}
@@ -431,16 +537,40 @@ static void promptCall(WMDBusMessage *m, const char *member, const char *path)
 	}
 }
 
-/* a prompt made for Unlock: its path (new) */
-static char *newPrompt(const char *owner, WMPropList *objects)
+static Prompt *addPrompt(int kind, const char *owner, WMPropList *objects)
 {
 	Prompt *p = wmalloc(sizeof(Prompt));
 
 	p->id = ++sv.nextPrompt;
+	p->kind = kind;
 	p->owner = wstrdup(owner ? owner : "");
 	p->objects = objects ? WMRetainPropList(objects) : WMCreatePLArray(NULL);
 	WMAddToArray(sv.prompts, p);
+	return p;
+}
+
+/* a prompt made for Unlock or ChangePassword: its path (new) */
+static char *newPrompt(int kind, const char *owner, WMPropList *objects)
+{
+	Prompt *p = addPrompt(kind, owner, objects);
+
 	return wstrprintf(PROMPTS "%d", p->id);
+}
+
+/* the keyring unlocked for the helper: the person asked at once when it is locked */
+void service_unlock(void (*done)(Bool unlocked, void *data), void *data)
+{
+	Prompt *p;
+
+	if (sv.store->unlocked) {
+		done(True, data);
+		return;
+	}
+	p = addPrompt(PROMPT_UNLOCK, "", NULL);
+	p->finished = done;
+	p->finishedData = data;
+	p->shown = True;
+	showNext();
 }
 
 /* --- the service ------------------------------------------------------------------- */
@@ -504,7 +634,7 @@ static void serviceCall(WMDBusMessage *m, const char *member, WMPropList *args)
 		if (sv.store->unlocked) {
 			reply(m, "aoo", list(objects ? WMRetainPropList(objects) : WMCreatePLArray(NULL), str("/"), NULL));
 		} else {
-			char *path = newPrompt(sender, objects);
+			char *path = newPrompt(PROMPT_UNLOCK, sender, objects);
 
 			reply(m, "aoo", list(WMCreatePLArray(NULL), str(path), NULL));
 			wfree(path);
@@ -512,7 +642,11 @@ static void serviceCall(WMDBusMessage *m, const char *member, WMPropList *args)
 	} else if (strcmp(member, "Lock") == 0) {
 		WMPropList *objects = arg(args, 0);
 
+		Bool was = sv.store->unlocked;
+
 		store_lock(sv.store);
+		if (was)
+			collectionChanged();
 		reply(m, "aoo", list(objects ? WMRetainPropList(objects) : WMCreatePLArray(NULL), str("/"), NULL));
 	} else if (strcmp(member, "GetSecrets") == 0) {
 		WMPropList *items = arg(args, 0), *all;
@@ -532,8 +666,8 @@ static void serviceCall(WMDBusMessage *m, const char *member, WMPropList *args)
 			WMPropList *p = WMGetFromPLArray(items, i), *s;
 			Item *it = WMIsPLString(p) ? itemOf(WMGetFromPLString(p)) : NULL;
 
-			if (it == NULL)
-				continue;
+			if (it == NULL || service_sealed(it))
+				continue;	/* a sealed one is the helper's alone */
 			s = secretOf(it, session);
 			WMPutInPLDictionary(all, p, s);
 			WMReleasePropList(s);
@@ -545,6 +679,17 @@ static void serviceCall(WMDBusMessage *m, const char *member, WMPropList *args)
 		reply(m, "o", list(str(name && (strcmp(name, "default") == 0 || strcmp(name, "login") == 0) ? COLLECTION : "/"), NULL));
 	} else if (strcmp(member, "SetAlias") == 0) {
 		reply(m, "", NULL);
+	} else if (strcmp(member, "ChangePassword") == 0) {
+		const char *path = argString(args, 0);
+		char *prompt;
+
+		if (path == NULL || !isCollection(path)) {
+			fail(m, ERR_NO_OBJECT, "no such collection");
+			return;
+		}
+		prompt = newPrompt(PROMPT_CHANGE, sender, NULL);
+		reply(m, "o", list(str(prompt), NULL));
+		wfree(prompt);
 	} else {
 		fail(m, ERR_UNKNOWN, member);
 	}
@@ -598,6 +743,12 @@ static void collectionCall(WMDBusMessage *m, const char *member, WMPropList *arg
 		}
 		if (attrs && !WMIsPLDictionary(attrs))
 			attrs = NULL;
+		if (sealing(attrs)) {
+			store_wipe(value, len);
+			wfree(value);
+			fail(m, ERR_SEALED, "sealed items are made by the keyring's helper only");
+			return;
+		}
 		if (replace && strcasecmp(replace, "YES") == 0 && attrs)
 			it = sameAttributes(attrs);
 		if (it == NULL) {
@@ -630,6 +781,10 @@ static void collectionCall(WMDBusMessage *m, const char *member, WMPropList *arg
 
 static void itemCall(WMDBusMessage *m, const char *member, WMPropList *args, Item *it)
 {
+	if (service_sealed(it) && (strcmp(member, "GetSecret") == 0 || strcmp(member, "SetSecret") == 0)) {
+		fail(m, ERR_SEALED, "the secret of a sealed item is the keyring's helper's alone");
+		return;
+	}
 	if (strcmp(member, "GetSecret") == 0) {
 		const char *session = argString(args, 0);
 
@@ -743,6 +898,8 @@ static void propertiesCall(WMDBusMessage *m, const char *member, WMPropList *arg
 
 		if (!sv.store->unlocked) {
 			fail(m, ERR_LOCKED, "the keyring is locked");
+		} else if (it && (service_sealed(it) || sealing(value))) {
+			fail(m, ERR_SEALED, "a sealed item is changed by the keyring's helper only");
 		} else if (it && name && strcmp(name, "Label") == 0 && value && WMIsPLString(value)) {
 			wfree(it->label);
 			it->label = wstrdup(WMGetFromPLString(value));
@@ -882,6 +1039,7 @@ int service_start(Store *store, const char *loginPassword)
 
 void service_stop(void)
 {
+	helper_stop();
 	if (sv.input)
 		WMDeleteInputHandler(sv.input);
 	sv.input = NULL;

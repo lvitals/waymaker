@@ -8,7 +8,8 @@
 #                   (apps/wmshot/), the clipboard from the command line (apps/wmclip/),
 #                   the screen shared by the programs (apps/wmcast/), the login
 #                   manager (apps/wdm/), the authentication agent (apps/wmpolkit/), the keyring
-#                   (apps/wmsecrets/: also libsodium), the file
+#                   (apps/wmsecrets/: also libsodium), its passwords and keys (apps/wmkeys/: its helper
+#                   also OpenSSL), the file
 #                   manager (apps/wmfiles/), the text editor (apps/wmedit/), the power profiles service (apps/wmpowerd/) and
 #                   the compositor; every program of Waymaker lives in apps/
 #   make test       run every test suite (also: make check)
@@ -62,6 +63,7 @@ all:
 	$(IN) cd apps/wdm && $(MAKE) $(PASS)
 	$(IN) cd apps/wmpolkit && $(MAKE) $(PASS)
 	$(IN) cd apps/wmsecrets && $(MAKE) $(PASS)
+	$(IN) cd apps/wmkeys && $(MAKE) $(PASS)
 	$(IN) cd apps/wmfiles && $(MAKE) $(PASS)
 	$(IN) cd apps/wmedit && $(MAKE) $(PASS)
 	$(IN) cd apps/wmpowerd && $(MAKE) $(PASS)
@@ -81,6 +83,7 @@ check:
 	$(IN) cd apps/wdm && $(MAKE) $(PASS) check
 	$(IN) cd apps/wmpolkit && $(MAKE) $(PASS) check
 	$(IN) cd apps/wmsecrets && $(MAKE) $(PASS) check
+	$(IN) cd apps/wmkeys && $(MAKE) $(PASS) check
 	$(IN) cd apps/wmfiles && $(MAKE) $(PASS) check
 	$(IN) cd apps/wmedit && $(MAKE) $(PASS) check
 	$(IN) cd apps/wmpowerd && $(MAKE) $(PASS) check
@@ -88,12 +91,12 @@ check:
 	$(IN) cd themes && $(MAKE) $(PASS) check
 
 run: all
-	$(IN) cd src && PATH="$$top/apps/wterm:$$top/apps/wmfiles:$$top/apps/wmedit:$$top/apps/WPrefs:$$top/apps/dockapps:$$top/apps/wmshot:$$top/apps/wmclip:$$top/apps/wmpolkit:$$top/apps/wmsecrets:$$top/libwings/examples:$$PATH" \
+	$(IN) cd src && PATH="$$top/apps/wterm:$$top/apps/wmfiles:$$top/apps/wmedit:$$top/apps/WPrefs:$$top/apps/dockapps:$$top/apps/wmshot:$$top/apps/wmclip:$$top/apps/wmpolkit:$$top/apps/wmsecrets:$$top/apps/wmkeys:$$top/libwings/examples:$$PATH" \
 		XDG_DATA_DIRS="$$top/themes/share:$$top/src/data:$$top/apps/portal/run:$$top/apps/wmfiles/run:$$top/apps/WPrefs/data:$$top/apps/dockapps/data:$${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 		WDM_GREETER="$$top/apps/wdm/wdm-greeter" $$top/apps/wdm/wdm --nested -- ./waymaker $(WAYMAKER_ARGS) -s wterm
 
 debug: all
-	$(IN) cd src && PATH="$$top/apps/wterm:$$top/apps/wmfiles:$$top/apps/wmedit:$$top/apps/WPrefs:$$top/apps/dockapps:$$top/apps/wmshot:$$top/apps/wmclip:$$top/apps/wmpolkit:$$top/apps/wmsecrets:$$top/libwings/examples:$$PATH" WAYMAKER_DEBUG=1 \
+	$(IN) cd src && PATH="$$top/apps/wterm:$$top/apps/wmfiles:$$top/apps/wmedit:$$top/apps/WPrefs:$$top/apps/dockapps:$$top/apps/wmshot:$$top/apps/wmclip:$$top/apps/wmpolkit:$$top/apps/wmsecrets:$$top/apps/wmkeys:$$top/libwings/examples:$$PATH" WAYMAKER_DEBUG=1 \
 		XDG_DATA_DIRS="$$top/themes/share:$$top/src/data:$$top/apps/portal/run:$$top/apps/wmfiles/run:$$top/apps/WPrefs/data:$$top/apps/dockapps/data:$${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 		$(GDB) -ex run --args ./waymaker --debug $(WAYMAKER_ARGS) -s wterm
 
@@ -109,6 +112,7 @@ install:
 	$(IN) cd apps/wdm && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	$(IN) cd apps/wmpolkit && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	$(IN) cd apps/wmsecrets && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmkeys && $(MAKE) $(PASS) install PREFIX=$(PREFIX)
 	$(IN) cd apps/wmfiles && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	$(IN) cd apps/wmedit && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	$(IN) cd src && $(MAKE) $(PASS) install PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
@@ -150,6 +154,7 @@ uninstall:
 	$(IN) cd apps/wdm && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	$(IN) cd apps/wmpolkit && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	$(IN) cd apps/wmsecrets && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
+	$(IN) cd apps/wmkeys && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX)
 	$(IN) cd apps/wmfiles && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	$(IN) cd apps/wmedit && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
 	$(IN) cd apps/wmpowerd && $(MAKE) $(PASS) uninstall PREFIX=$(PREFIX) SYSCONFDIR=$(SYSCONFDIR)
@@ -175,6 +180,7 @@ clean:
 	$(IN) cd apps/wdm && $(MAKE) $(PASS) clean
 	$(IN) cd apps/wmpolkit && $(MAKE) $(PASS) clean
 	$(IN) cd apps/wmsecrets && $(MAKE) $(PASS) clean
+	$(IN) cd apps/wmkeys && $(MAKE) $(PASS) clean
 	$(IN) cd apps/wmfiles && $(MAKE) $(PASS) clean
 	$(IN) cd apps/wmedit && $(MAKE) $(PASS) clean
 	$(IN) cd apps/wmpowerd && $(MAKE) $(PASS) clean

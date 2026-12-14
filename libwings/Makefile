@@ -78,7 +78,7 @@ FORMAT_HEADERS = include/WINGs/WCompress.h include/WINGs/WPath.h include/WINGs/W
 	include/WINGs/WXML.h include/WINGs/WCrypto.h
 
 PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
-	include/WINGs/WBackend.h include/WINGs/WDesktop.h include/WINGs/WEffects.h include/WINGs/WDock.h include/WINGs/WVirtualKeyboard.h include/WINGs/WAccessibility.h include/WINGs/WAccounts.h \
+	include/WINGs/WBackend.h include/WINGs/WDesktop.h include/WINGs/WEffects.h include/WINGs/WDock.h include/WINGs/WVirtualKeyboard.h include/WINGs/WAccessibility.h include/WINGs/WAccounts.h include/WINGs/WSecrets.h \
 	include/WINGs/WCanvas.h include/WINGs/WSegment.h include/WINGs/WDockLook.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h include/WINGs/WAudio.h include/WINGs/WCmdJob.h include/WINGs/WNetConf.h include/WINGs/WNetPanel.h \
 	include/WINGs/WBtConf.h include/WINGs/WBtPanel.h include/WINGs/WPowerSupply.h include/WINGs/WDockApps.h include/WINGs/WBacklight.h include/WINGs/WScreenMap.h include/WINGs/WCapture.h include/WINGs/WWaymaker.h include/WINGs/WClipboard.h include/wraster.h $(FORMAT_HEADERS)
 PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/type1.h src/WINGsP.h src/fontdata.h \
@@ -361,7 +361,7 @@ install: libwings.a install-so
 		t=$(DESTDIR)$(PREFIX)/share/fonts/waymaker/$${f##*/}; \
 		cp $$f $$t.new && chmod 644 $$t.new && mv -f $$t.new $$t || exit 1; done
 	cp include/wraster.h $(DESTDIR)$(PREFIX)/include/
-	cp include/WINGs/WUtil.h include/WINGs/WINGs.h include/WINGs/WBackend.h include/WINGs/WDesktop.h include/WINGs/WEffects.h include/WINGs/WDock.h include/WINGs/WVirtualKeyboard.h include/WINGs/WAccessibility.h include/WINGs/WAccounts.h \
+	cp include/WINGs/WUtil.h include/WINGs/WINGs.h include/WINGs/WBackend.h include/WINGs/WDesktop.h include/WINGs/WEffects.h include/WINGs/WDock.h include/WINGs/WVirtualKeyboard.h include/WINGs/WAccessibility.h include/WINGs/WAccounts.h include/WINGs/WSecrets.h \
 		include/WINGs/WCanvas.h include/WINGs/WSegment.h include/WINGs/WDockLook.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h \
 		$(FORMAT_HEADERS) \
 		$(DESTDIR)$(PREFIX)/include/WINGs/
@@ -396,7 +396,7 @@ uninstall:
 		$(DESTDIR)$(PREFIX)/include/WINGs/WDesktop.h $(DESTDIR)$(PREFIX)/include/WINGs/WEffects.h $(DESTDIR)$(PREFIX)/include/WINGs/WDock.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WCanvas.h $(DESTDIR)$(PREFIX)/include/WINGs/WDockApp.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WCmdRun.h $(DESTDIR)$(PREFIX)/include/WINGs/WVirtualKeyboard.h \
-		$(DESTDIR)$(PREFIX)/include/WINGs/WAccessibility.h $(DESTDIR)$(PREFIX)/include/WINGs/WAccounts.h \
+		$(DESTDIR)$(PREFIX)/include/WINGs/WAccessibility.h $(DESTDIR)$(PREFIX)/include/WINGs/WAccounts.h $(DESTDIR)$(PREFIX)/include/WINGs/WSecrets.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WCompress.h $(DESTDIR)$(PREFIX)/include/WINGs/WPath.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WFontFile.h $(DESTDIR)$(PREFIX)/include/WINGs/WSystemFonts.h \
 		$(DESTDIR)$(PREFIX)/include/WINGs/WBidi.h \

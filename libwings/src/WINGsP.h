@@ -634,12 +634,15 @@ WMSize W_TextFieldPreferredSize(WMWidget *field);
 WMSize W_SliderPreferredSize(WMWidget *slider);
 WMSize W_MenuBarPreferredSize(WMWidget *bar);
 WMSize W_TabBarPreferredSize(WMWidget *bar);
+WMSize W_TabViewPreferredSize(WMWidget *tabView);	/* its largest page under its tabs */
+Bool W_TabViewMeasures(WMWidget *tabView);	/* each of its pages measures itself */
 WMSize W_ListPreferredSize(WMWidget *list);
 WMSize W_BoxPreferredSize(WMWidget *box);
 /* the height at this width of what wraps (a label's text); -1: the preferred one */
 int W_LabelHeightForWidth(WMWidget *label, int width);
 int W_ButtonHeightForWidth(WMWidget *button, int width);
 int W_BoxHeightForWidth(WMWidget *box, int width);
+int W_TabViewHeightForWidth(WMWidget *tabView, int width);
 int W_PreferredHeightForWidth(WMWidget *w, int width);
 Bool W_WidgetMeasures(WMWidget *w);	/* False: its size is the one it was given */
 void W_RelayoutBox(WMWidget *box);	/* again, even at the same size (texts changed) */

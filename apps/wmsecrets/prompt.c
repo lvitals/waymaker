@@ -27,7 +27,7 @@ static struct {
 	WMWindow *win;
 	WMBox *box;
 	WMLabel *title, *message, *info;
-	WMTextField *field, *again;
+	WMTextField *field, *again, *third;	/* third: the new password again (a change) */
 	WMButton *ok, *cancel;
 	int kind;
 	PromptDone *done;
@@ -84,25 +84,38 @@ static void accept(WMWidget *w, void *data)
 		wfree(password);
 		return;
 	}
-	if (p.kind == PROMPT_CREATE) {
-		char *again = WMGetTextFieldText(p.again);
-		Bool same = strcmp(password, again) == 0;
+	if (p.kind == PROMPT_CREATE || p.kind == PROMPT_CHANGE) {
+		/* the new password: the same typed twice, not empty */
+		WMTextField *first = p.kind == PROMPT_CREATE ? p.field : p.again;
+		WMTextField *second = p.kind == PROMPT_CREATE ? p.again : p.third;
+		char *chosen = WMGetTextFieldText(first), *again = WMGetTextFieldText(second);
+		Bool same = strcmp(chosen, again) == 0, empty = *chosen == 0;
 
+		store_wipe(chosen, strlen(chosen));
+		wfree(chosen);
 		store_wipe(again, strlen(again));
 		wfree(again);
-		if (*password == 0 || !same) {
-			tell(*password == 0 ? _("Choose a password for the keyring.") : _("The two passwords are not the same."), True);
+		if (empty || !same) {
+			tell(empty ? _("Choose a password for the keyring.") : _("The two passwords are not the same."), True);
 			store_wipe(password, strlen(password));
 			wfree(password);
-			wipeField(p.again);
-			WMSetFocusToWidget(*password ? p.again : p.field);
+			wipeField(second);
+			WMSetFocusToWidget(empty ? first : second);
 			return;
 		}
 	}
 	WMSetButtonEnabled(p.ok, False);
-	tell(_("Unlocking\xe2\x80\xa6"), False);
+	tell(p.kind == PROMPT_CHANGE ? _("Changing the password\xe2\x80\xa6") : _("Unlocking\xe2\x80\xa6"), False);
 	WMFlushScreen(prompt_screen);
-	done(password, p.data);	/* the key made from it takes a moment */
+	if (p.kind == PROMPT_CHANGE) {
+		char *chosen = WMGetTextFieldText(p.again);
+
+		done(password, chosen, p.data);	/* the keys made from them take a moment */
+		store_wipe(chosen, strlen(chosen));
+		wfree(chosen);
+	} else {
+		done(password, NULL, p.data);	/* the key made from it takes a moment */
+	}
 	store_wipe(password, strlen(password));
 	wfree(password);
 }
@@ -114,7 +127,7 @@ static void dismiss(WMWidget *w, void *data)
 	(void)w;
 	(void)data;
 	if (done)
-		done(NULL, p.data);
+		done(NULL, NULL, p.data);
 }
 
 static void fieldEnded(struct WMTextFieldDelegate *self, WMNotification *notification)
@@ -167,6 +180,10 @@ static void make(void)
 	WMSetTextFieldSecure(p.again, True);
 	WMSetTextFieldDelegate(p.again, &fieldDelegate);
 	WMAddBoxWidget(p.box, p.again, False, True);
+	p.third = WMCreateTextField(p.box);
+	WMSetTextFieldSecure(p.third, True);
+	WMSetTextFieldDelegate(p.third, &fieldDelegate);
+	WMAddBoxWidget(p.box, p.third, False, True);
 	p.info = WMCreateLabel(p.box);
 	WMSetLabelWraps(p.info, True);
 	WMSetWidgetPreferredSize(p.info, 1, 0);	/* wrapped at the window's width: a long message makes it taller, not wider */
@@ -199,7 +216,7 @@ void prompt_show(int kind, PromptDone *done, void *data)
 {
 	if (!prompt_available()) {
 		if (done)
-			done(NULL, data);
+			done(NULL, NULL, data);
 		return;
 	}
 	if (p.win == NULL)
@@ -209,6 +226,8 @@ void prompt_show(int kind, PromptDone *done, void *data)
 	p.data = data;
 	wipeField(p.field);
 	wipeField(p.again);
+	wipeField(p.third);
+	WMUnmapWidget(p.third);
 	tell("", False);
 	WMSetButtonEnabled(p.ok, True);
 	if (kind == PROMPT_CREATE) {
@@ -220,6 +239,17 @@ void prompt_show(int kind, PromptDone *done, void *data)
 		WMSetTextFieldPlaceholder(p.again, _("The same password again"));
 		WMMapWidget(p.again);
 		WMSetButtonText(p.ok, _("Create"));
+	} else if (kind == PROMPT_CHANGE) {
+		WMSetWindowTitle(p.win, _("Change Keyring Password"));
+		WMSetLabelText(p.title, _("Change Keyring Password"));
+		WMSetLabelText(p.message, _("Type the password the keyring has now, then the new one twice. When it is not "
+					    "the password of your login, the keyring is no longer unlocked when you sign in."));
+		WMSetTextFieldPlaceholder(p.field, _("Current password"));
+		WMSetTextFieldPlaceholder(p.again, _("New password"));
+		WMSetTextFieldPlaceholder(p.third, _("The new password again"));
+		WMMapWidget(p.again);
+		WMMapWidget(p.third);
+		WMSetButtonText(p.ok, _("Change"));
 	} else {
 		WMSetWindowTitle(p.win, _("Unlock Keyring"));
 		WMSetLabelText(p.title, _("Unlock Keyring"));
@@ -254,5 +284,6 @@ void prompt_close(void)
 		return;
 	wipeField(p.field);
 	wipeField(p.again);
+	wipeField(p.third);
 	WMUnmapWidget(p.win);
 }

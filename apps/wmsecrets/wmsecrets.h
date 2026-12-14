@@ -39,6 +39,7 @@ typedef struct {
 	size_t mem;
 	char *label;
 	long created, modified;
+	Bool ownPassword;	/* a password chosen for it, not the login's: kept when the login's differs */
 	int nextId;
 	WMArray *items;	/* Item*: while locked, their ids and hashes only */
 } Store;
@@ -53,6 +54,7 @@ int store_unlock(Store *s, const char *password);	/* made with it when there is 
 void store_lock(Store *s);
 int store_save(Store *s);
 int store_rekey(Store *s, const char *password);	/* sealed again with another password */
+int store_check(Store *s, const char *password);	/* STORE_OK: the file is sealed with this password */
 char *store_default_path(void);	/* new */
 Item *store_item(Store *s, int id);
 Item *store_add(Store *s, const char *label, WMPropList *attributes, const unsigned char *secret, size_t len,
@@ -83,10 +85,10 @@ unsigned char *aes128_cbc_decrypt(const unsigned char *key, const unsigned char 
 
 /* --- the prompt (prompt.c) ------------------------------------------------------- */
 
-/* done: the password typed (NULL: dismissed); the window stays until prompt_close */
-typedef void PromptDone(const char *password, void *data);
+/* done: the password typed (NULL: dismissed), and for a change the new one; the window stays until prompt_close */
+typedef void PromptDone(const char *password, const char *newPassword, void *data);
 
-enum { PROMPT_UNLOCK, PROMPT_CREATE, PROMPT_OLD };
+enum { PROMPT_UNLOCK, PROMPT_CREATE, PROMPT_OLD, PROMPT_CHANGE };
 void prompt_show(int kind, PromptDone *done, void *data);
 void prompt_wrong(void);	/* the password typed was wrong: said, asked again */
 void prompt_close(void);
@@ -97,6 +99,17 @@ Bool prompt_available(void);	/* a display to show it on */
 /* on the session bus, the keyring given: 1; 0 without a bus; -1 when the name is another program's */
 int service_start(Store *store, const char *loginPassword);
 void service_stop(void);
+/* the keyring's own helper: an item made, changed or deleted by it (ItemCreated...) signalled */
+void service_item_signal(const char *member, Item *it);
+/* the keyring unlocked for the helper: done(True) once it is, done(False) when the person cancelled */
+void service_unlock(void (*done)(Bool unlocked, void *data), void *data);
+Bool service_sealed(Item *it);	/* kept from the programs of the session: given only to the helper */
+
+/* --- the keyring's own helper (helper.c) ---------------------------------------- */
+
+/* the helper's socket made, the helper started by its first connection (path NULL: the installed one; none: no helper) */
+void helper_listen(Store *store, const char *path);
+void helper_stop(void);
 
 /* --- the login's daemon and the session (control.c) ------------------------------ */
 

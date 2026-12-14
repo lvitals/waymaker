@@ -1,0 +1,2351 @@
+/*
+ * gui.c -- the keyrings, the accounts, the agents; what the pages share
+ *
+ * Passwords: a place for each keyring of the Secret Service (WSecrets.h:
+ * wmsecrets, or any keyring of the standard), its items in rows; an item
+ * opened shows its panel (its name and password, shown or copied,
+ * changed; its attributes; deleted). A keyring's own menu unlocks or
+ * locks it, makes it the default, changes its password, deletes it.
+ *
+ * Accounts and Agents: the sealed items (their secrets the broker's
+ * alone; the window sees their attributes). An account is the OAuth
+ * client of a provider and the profiles authorized with it: imported,
+ * authorized in the browser, tested, revoked. An agent's access is a
+ * grant of one account and profile, asked for (the person allows it in
+ * the broker's own window), revoked; the log of what the agents took.
+ *
+ * Everything is asked without waiting: the answers come in the main
+ * loop; the keyring's signals refresh what is shown.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#define _XOPEN_SOURCE 700
+#include "gui.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <time.h>
+#include <unistd.h>
+
+#define FIELD_LETTERS 36
+#define MAX_JSON (256u << 10)
+
+App app;
+
+/* --- what the pages share ------------------------------------------------------------------ */
+
+void gui_error(const char *title, const char *why)
+{
+	WMShowAlertPanel(app.scr, app.win, title, why ? why : _("It failed"), _("OK"), NULL, NULL, NULL, NULL);
+}
+
+static char *clip;	/* what is on the clipboard while it is ours */
+
+static WMData *convertClip(WMView *view, WMSelectionType selection, const char *type, void *cdata)
+{
+	(void)view;
+	(void)selection;
+	(void)type;
+	(void)cdata;
+	return clip ? WMCreateDataWithBytes(clip, (unsigned)strlen(clip)) : NULL;
+}
+
+static void lostClip(WMView *view, WMSelectionType selection, void *data)
+{
+	(void)view;
+	(void)selection;
+	(void)data;
+	if (clip) {
+		memset(clip, 0, strlen(clip));	/* a password: gone once another copy took its place */
+		wfree(clip);
+	}
+	clip = NULL;
+}
+
+void gui_copy(const char *text)
+{
+	static const char *const types[] = { "text/plain;charset=utf-8", "text/plain", "UTF8_STRING", NULL };
+	static WMSelectionProcs procs = { convertClip, lostClip, NULL };
+
+	lostClip(NULL, WMSelectionClipboard, NULL);
+	clip = wstrdup(text);
+	WMCreateSelectionHandlerWithTypes(WMWidgetView(app.win), WMSelectionClipboard, &procs, NULL, types);
+}
+
+char *gui_read_file(const char *path, size_t max)
+{
+	int fd = open(path, O_RDONLY | O_CLOEXEC);
+	char *text;
+	size_t have = 0;
+
+	if (fd < 0)
+		return NULL;
+	text = wmalloc(max + 1);
+	for (;;) {
+		ssize_t n = read(fd, text + have, max - have);
+
+		if (n < 0 && errno == EINTR)
+			continue;
+		if (n <= 0)
+			break;
+		have += (size_t)n;
+		if (have == max)
+			break;
+	}
+	close(fd);
+	text[have] = 0;
+	return text;
+}
+
+Bool gui_write_private(const char *path, const char *text)
+{
+	int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+	size_t len = strlen(text);
+	Bool ok;
+
+	if (fd < 0)
+		return False;
+	fchmod(fd, 0600);
+	ok = write(fd, text, len) == (ssize_t)len;
+	return close(fd) == 0 && ok;
+}
+
+char *gui_open_file(const char *title, const char *folder)
+{
+	WMOpenPanel *panel = WMGetOpenPanel(app.scr);
+
+	if (panel && WMRunModalFilePanelForDirectory(panel, app.win, folder ? folder : getenv("HOME"), title, NULL))
+		return WMGetFilePanelFileName(panel);
+	return NULL;
+}
+
+char *gui_save_file(const char *title, const char *folder, const char *name)
+{
+	WMSavePanel *panel = WMGetSavePanel(app.scr);
+
+	if (panel == NULL)
+		return NULL;
+	if (name)
+		WMSetFilePanelFileName(panel, name);
+	if (WMRunModalFilePanelForDirectory(panel, app.win, folder ? folder : getenv("HOME"), title, NULL))
+		return WMGetFilePanelFileName(panel);
+	return NULL;
+}
+
+const char *gui_date(long when)
+{
+	static char buf[4][32];
+	static int which;
+	time_t t = (time_t)when;
+	struct tm tm;
+
+	if (when <= 0)
+		return "-";
+	which = (which + 1) % 4;
+	localtime_r(&t, &tm);
+	strftime(buf[which], sizeof(buf[which]), "%Y-%m-%d %H:%M", &tm);
+	return buf[which];
+}
+
+/* --- forms: a few fields asked in a window ------------------------------------------------- */
+
+struct Form {
+	WMWindow *win;
+	WMBox *box;
+	WMButton *ok, *cancel;
+	FormDone *done;
+	void *data;
+	WMArray *secure;	/* the secure fields: wiped when it closes */
+};
+
+static void formClose(Form *f, Bool ok)
+{
+	int i;
+
+	f->done(f, ok, f->data);
+	for (i = 0; i < (int)WMGetArrayItemCount(f->secure); i++)
+		WMSetTextFieldText(WMGetFromArray(f->secure, i), "");
+	WMFreeArray(f->secure);
+	WMUnmapWidget(f->win);
+	WMDestroyWidget(f->win);
+	wfree(f);
+}
+
+static void formOk(WMWidget *w, void *data)
+{
+	(void)w;
+	formClose(data, True);
+}
+
+static void formCancel(WMWidget *w, void *data)
+{
+	(void)w;
+	formClose(data, False);
+}
+
+Form *form_new(const char *title, const char *message)
+{
+	Form *f = wmalloc(sizeof(Form));
+
+	f->win = WMCreateWindowWithStyle(app.scr, "wmkeys-form", WMTitledWindowMask | WMClosableWindowMask);
+	WMSetWindowTitle(f->win, title);
+	WMSetWindowCloseAction(f->win, formCancel, f);
+	f->box = WMCreateWindowBox(f->win);
+	f->secure = WMCreateArray(2);
+	if (message) {
+		WMLabel *l = WMCreateLabel(f->box);
+
+		WMSetLabelWraps(l, True);
+		WMSetLabelText(l, message);
+		WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), FIELD_LETTERS + 14), 0);
+		WMAddBoxWidget(f->box, l, False, True);
+	}
+	return f;
+}
+
+static WMBox *formRow(Form *f, const char *label)
+{
+	WMBox *row = WMCreateRowBox(f->box);
+	WMLabel *l = WMCreateLabel(row);
+
+	WMSetLabelText(l, label);
+	WMSetLabelTextAlignment(l, WARight);
+	WMSetWidgetPreferredSize(l, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), 12), 0);
+	WMAddBoxWidget(row, l, False, False);
+	WMAddBoxWidget(f->box, row, False, True);
+	return row;
+}
+
+WMTextField *form_text(Form *f, const char *label, const char *value, Bool secure)
+{
+	WMBox *row = formRow(f, label);
+	WMTextField *t = WMCreateTextField(row);
+
+	WMSetTextFieldSecure(t, secure);
+	WMSetTextFieldText(t, value ? value : "");
+	WMSetWidgetPreferredSize(t, (unsigned)WMLettersWidth(WMDefaultSystemFont(app.scr), FIELD_LETTERS), 0);
+	WMAddBoxWidget(row, t, True, True);
+	WMMapSubwidgets(row);
+	if (secure)
+		WMAddToArray(f->secure, t);
+	return t;
+}
+
+WMPopUpButton *form_choice(Form *f, const char *label, const char *const *items, int selected)
+{
+	WMBox *row = formRow(f, label);
+	WMPopUpButton *p = WMCreatePopUpButton(row);
+	int i;
+
+	for (i = 0; items && items[i]; i++)
+		WMAddPopUpButtonItem(p, items[i]);
+	if (i > 0)
+		WMSetPopUpButtonSelectedItem(p, selected >= 0 && selected < i ? selected : 0);
+	WMAddBoxWidget(row, p, True, True);
+	WMMapSubwidgets(row);
+	return p;
+}
+
+WMButton *form_check(Form *f, const char *label, Bool on)
+{
+	WMButton *b = WMCreateButton(f->box, WBTSwitch);
+
+	WMSetButtonText(b, label);
+	WMSetButtonSelected(b, on);
+	WMAddBoxWidget(f->box, b, False, True);
+	return b;
+}
+
+void form_show(Form *f, const char *okText, FormDone *done, void *data)
+{
+	WMBox *row = WMCreateRowBox(f->box);
+
+	f->done = done;
+	f->data = data;
+	WMAddBoxSpace(row, 0, True);
+	f->cancel = WMCreateButton(row, WBTMomentaryPush);
+	WMSetButtonText(f->cancel, _("Cancel"));
+	WMSetButtonAction(f->cancel, formCancel, f);
+	WMSetButtonKeyEquivalent(f->cancel, WK_Escape, 0);
+	WMAddBoxWidget(row, f->cancel, False, False);
+	f->ok = WMCreateButton(row, WBTMomentaryPush);
+	WMSetButtonText(f->ok, okText);
+	WMSetButtonAction(f->ok, formOk, f);
+	WMSetButtonImageDefault(f->ok);
+	WMAddBoxWidget(row, f->ok, False, False);
+	WMAddBoxWidget(f->box, row, False, True);
+	WMMapSubwidgets(row);
+	WMSetWindowLayout(f->win, f->box);
+	WMRealizeWidget(f->win);
+	WMMapSubwidgets(f->box);
+	WMMapWidget(f->box);
+	WMMapWidget(f->win);
+}
+
+char *form_value(WMTextField *t)
+{
+	return WMGetTextFieldText(t);
+}
+
+/* --- the broker, without waiting ------------------------------------------------------------ */
+
+typedef struct {
+	int fd;
+	LineReader in;
+	WMHandlerID input;
+	BrokerDone *done;
+	void *data;
+} Call;
+
+static void callReadable(int fd, int mask, void *data)
+{
+	Call *c = data;
+	Bool closed = False;
+	WMPropList *answer = proto_read(&c->in, &closed);
+
+	(void)fd;
+	(void)mask;
+	if (answer == NULL && !closed)
+		return;
+	WMDeleteInputHandler(c->input);
+	proto_reader_free(&c->in);
+	close(c->fd);
+	if (answer == NULL)
+		c->done(NULL, _("The keyring's helper did not answer"), c->data);
+	else if (pl_get_str(answer, "Error"))
+		c->done(NULL, pl_get_str(answer, "Error"), c->data);
+	else
+		c->done(answer, NULL, c->data);
+	if (answer)
+		WMReleasePropList(answer);
+	wfree(c);
+}
+
+void broker_call(WMPropList *request, BrokerDone *done, void *data)
+{
+	char *path = keys_socket_path();
+	struct sockaddr_un addr;
+	Call *c;
+	int fd = -1;
+
+	if (path && strlen(path) < sizeof(addr.sun_path) && (fd = socket(AF_UNIX, SOCK_STREAM, 0)) >= 0) {
+		memset(&addr, 0, sizeof(addr));
+		addr.sun_family = AF_UNIX;
+		memcpy(addr.sun_path, path, strlen(path) + 1);
+		if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0 || !proto_write(fd, request)) {
+			close(fd);
+			fd = -1;
+		}
+	}
+	wfree(path);
+	if (fd < 0) {
+		done(NULL, _("The keyring's helper is not reachable: wmsecrets must serve the session, with wmkeys "
+			     "installed"), data);
+		return;
+	}
+	fcntl(fd, F_SETFD, FD_CLOEXEC);
+	c = wmalloc(sizeof(Call));
+	c->fd = fd;
+	c->done = done;
+	c->data = data;
+	proto_reader_init(&c->in, fd);
+	c->input = WMAddInputHandler(fd, WIReadMask, callReadable, c);
+}
+
+static const char *attr(WMSecretItem *it, const char *key)
+{
+	return pl_get_str(it->attributes, key);
+}
+
+static const char *attrOr(WMSecretItem *it, const char *key, const char *otherwise)
+{
+	const char *v = attr(it, key);
+
+	return v ? v : otherwise;
+}
+
+static Bool sealed(WMSecretItem *it)
+{
+	return attr(it, WMSecretSealedAttribute) != NULL;
+}
+
+static WMSecretItem *copyItem(WMSecretItem *it)
+{
+	WMSecretItem *c = wmalloc(sizeof(WMSecretItem));
+
+	c->path = wstrdup(it->path);
+	c->collection = wstrdup(it->collection);
+	c->label = wstrdup(it->label);
+	c->attributes = WMDeepCopyPropList(it->attributes);
+	c->locked = it->locked;
+	c->created = it->created;
+	c->modified = it->modified;
+	return c;
+}
+
+static void doneOrSay(const char *why, void *data)
+{
+	if (why)
+		gui_error(data ? data : _("Keyring"), why);
+}
+
+/* --- the keyrings ---------------------------------------------------------------------------------- */
+
+typedef struct {
+	Place place;
+	char *path;
+	Bool isDefault;
+	long created;
+	WMArray *items;	/* WMSecretItem*, its rows */
+	WMArray *rows;	/* char*: the texts of the rows, kept while shown */
+} Keyring;
+
+static struct {
+	WMArray *keyrings;	/* Keyring* */
+	Bool asking, again;
+} kr;
+
+static void keyringsRefresh(void);
+static void sealedRefresh(void);
+
+/* the kind of an item, by the schema it was made with */
+static const char *kindOf(WMSecretItem *it)
+{
+	const char *schema = attr(it, "xdg:schema");
+
+	if (schema == NULL || strcmp(schema, "org.freedesktop.Secret.Generic") == 0 || strcmp(schema, "org.waymaker.Password") == 0)
+		return _("Password or secret");
+	if (strstr(schema, "NetworkPassword") || strcmp(schema, "org.waymaker.Server") == 0)
+		return _("Network password");
+	if (strstr(schema, "Note"))
+		return _("Stored note");
+	if (strstr(schema, "ChainedKeyring"))
+		return _("Keyring password");
+	if (strstr(schema, "EncryptionKey"))
+		return _("Encryption key password");
+	if (strstr(schema, "PkPassword") || strstr(schema, "PrivateKey"))
+		return _("Key storage password");
+	if (strstr(schema, "Network") || strstr(schema, "nm-") || strstr(schema, "NetworkManager"))
+		return _("Network credentials");
+	return strrchr(schema, '.') ? strrchr(schema, '.') + 1 : schema;
+}
+
+/* who the password is of: the attribute that says so, when one does */
+static const char *userOf(WMSecretItem *it)
+{
+	static const char *const keys[] = { "user", "username", "account", "login", "email", "uri", "server", "host", NULL };
+	int i;
+
+	for (i = 0; keys[i]; i++)
+		if (attr(it, keys[i]) && *attr(it, keys[i]))
+			return attr(it, keys[i]);
+	return NULL;
+}
+
+static int keyringCount(Place *p)
+{
+	Keyring *k = (Keyring *)p;
+
+	return (int)WMGetArrayItemCount(k->items);
+}
+
+static void keyringRow(Place *p, int i, Row *out)
+{
+	Keyring *k = (Keyring *)p;
+	WMSecretItem *it = WMGetFromArray(k->items, i);
+
+	out->icon = "dialog-password";
+	out->title = *it->label ? it->label : _("(no name)");
+	out->subtitle = userOf(it);
+	out->description = kindOf(it);
+}
+
+/* --- a password's panel ----------------------------------------------------------------------- */
+
+typedef struct {
+	Panel *panel;
+	WMSecretItem *it;
+	WMTextField *label, *secret;
+	WMButton *show;
+	Bool loaded;
+} ItemPanel;
+
+static void itemPanelClosed(void *data)
+{
+	ItemPanel *ip = data;
+
+	if (ip->secret)
+		WMSetTextFieldText(ip->secret, "");
+	WMFreeSecretItem(ip->it);
+	wfree(ip);
+}
+
+static void secretLoaded(const unsigned char *secret, size_t len, const char *type, const char *why, void *data)
+{
+	ItemPanel *ip = data;
+	char *text;
+
+	(void)type;
+	if (secret == NULL) {
+		gui_error(_("Password"), why);
+		return;
+	}
+	text = wstrndup((const char *)secret, len);
+	WMSetTextFieldText(ip->secret, text);
+	memset(text, 0, len);
+	wfree(text);
+	ip->loaded = True;
+}
+
+static void showClicked(WMWidget *w, void *data)
+{
+	ItemPanel *ip = data;
+
+	(void)w;
+	WMSetTextFieldSecure(ip->secret, !WMGetButtonSelected(ip->show));
+}
+
+static void copyClicked(WMWidget *w, void *data)
+{
+	ItemPanel *ip = data;
+	char *text = WMGetTextFieldText(ip->secret);
+
+	(void)w;
+	gui_copy(text);
+	memset(text, 0, strlen(text));
+	wfree(text);
+}
+
+static void saveClicked(WMWidget *w, void *data)
+{
+	ItemPanel *ip = data;
+	char *label = WMGetTextFieldText(ip->label), *secret = WMGetTextFieldText(ip->secret);
+
+	(void)w;
+	if (strcmp(label, ip->it->label) != 0)
+		WMSecretsSetLabel(ip->it->path, label, doneOrSay, NULL);
+	if (ip->loaded)
+		WMSecretsSetSecret(ip->it->path, (const unsigned char *)secret, strlen(secret), NULL, doneOrSay, NULL);
+	memset(secret, 0, strlen(secret));
+	wfree(secret);
+	wfree(label);
+	panel_close(ip->panel);
+}
+
+static void deleteAnswered(WMAlertPanel *alert, int result, void *data)
+{
+	char *path = data;
+
+	(void)alert;
+	if (result == WAPRDefault)
+		WMSecretsDelete(path, doneOrSay, NULL);
+	wfree(path);
+}
+
+static void askDelete(const char *title, const char *text, const char *path)
+{
+	WMShowAlertPanel(app.scr, app.win, title, text, _("Delete"), _("Cancel"), NULL, deleteAnswered, wstrdup(path));
+}
+
+static void deleteClicked(WMWidget *w, void *data)
+{
+	ItemPanel *ip = data;
+	char *text = wstrprintf(_("\"%s\" is deleted from the keyring, for good."), ip->it->label);
+
+	(void)w;
+	askDelete(_("Delete Password"), text, ip->it->path);
+	wfree(text);
+	panel_close(ip->panel);
+}
+
+/* what the password is used for, as Seahorse tells it: a network's or a website's, or saved */
+static Bool networkUse(WMSecretItem *it)
+{
+	const char *schema = attr(it, "xdg:schema");
+
+	return schema && (strstr(schema, "NetworkPassword") || strcmp(schema, "org.waymaker.Server") == 0);
+}
+
+static Bool webUse(WMSecretItem *it)
+{
+	const char *protocol = attr(it, "protocol");
+
+	return networkUse(it) && protocol && (strcmp(protocol, "http") == 0 || strcmp(protocol, "https") == 0);
+}
+
+static void itemCopySecret(WMWidget *w, void *data)
+{
+	copyClicked(w, data);
+}
+
+static void keyringOpen(Place *p, int i)
+{
+	Keyring *k = (Keyring *)p;
+	WMSecretItem *it = WMGetFromArray(k->items, i);
+	ItemPanel *ip = wmalloc(sizeof(ItemPanel));
+	WMPropList *keys;
+	WMBox *row;
+	int a;
+
+	ip->it = copyItem(it);
+	ip->panel = panel_new(_("Password"), "dialog-password", *it->label ? it->label : _("(no name)"), kindOf(it));
+	panel_action(ip->panel, _("Copy secret"), itemCopySecret, ip);
+	panel_action(ip->panel, NULL, NULL, NULL);
+	panel_action(ip->panel, _("Delete Secret"), deleteClicked, ip);
+
+	panel_tab(ip->panel, _("Key"));
+	ip->label = panel_entry(ip->panel, _("Description"), it->label, False);
+	ip->secret = panel_entry(ip->panel, _("Password"), "", True);
+	row = panel_row(ip->panel);
+	WMAddBoxSpace(row, (int)WMLettersWidth(WMDefaultSystemFont(app.scr), 14), False);
+	ip->show = WMCreateButton(row, WBTSwitch);
+	WMSetButtonText(ip->show, _("Show password"));
+	WMSetButtonAction(ip->show, showClicked, ip);
+	WMAddBoxWidget(row, ip->show, False, False);
+	panel_button(row, _("Copy"), copyClicked, ip);
+	WMMapSubwidgets(row);
+	panel_field(ip->panel, _("Use"), webUse(it) ? _("Access a website") :
+					 networkUse(it) ? _("Access a network share or resource") : _("Saved password or login"));
+	panel_field(ip->panel, _("Type"), networkUse(it) ? _("Network Credentials") : _("Password"));
+	if (networkUse(it)) {
+		panel_field(ip->panel, _("Server"), attr(it, "server"));
+		panel_field(ip->panel, _("Login"), attr(it, "user"));
+	}
+
+	panel_tab(ip->panel, _("Details"));
+	keys = it->attributes ? WMGetPLDictionaryKeys(it->attributes) : NULL;
+	for (a = 0; keys && a < WMGetPropListItemCount(keys); a++) {
+		const char *name = WMGetFromPLString(WMGetFromPLArray(keys, a));
+
+		panel_field(ip->panel, name, attr(it, name));
+	}
+	if (keys)
+		WMReleasePropList(keys);
+	panel_field(ip->panel, _("Created"), gui_date(it->created));
+	panel_field(ip->panel, _("Modified"), gui_date(it->modified));
+
+	panel_tabs_end(ip->panel);
+	row = panel_row(ip->panel);
+	WMAddBoxSpace(row, 0, True);
+	panel_button(row, _("Save"), saveClicked, ip);
+	WMMapSubwidgets(row);
+	panel_on_close(ip->panel, itemPanelClosed, ip);
+	panel_show(ip->panel);
+	WMSecretsGetSecret(it->path, secretLoaded, ip);
+}
+
+/* --- a keyring's own menu ------------------------------------------------------------------------ */
+
+enum { KR_UNLOCK, KR_LOCK, KR_DEFAULT, KR_PASSWORD, KR_DELETE };
+
+static void keyringChosen(WMWidget *w, void *data)
+{
+	Keyring *k = (Keyring *)view_current();
+	char *text;
+
+	(void)w;
+	if (k == NULL || k->place.section != SECTION_PASSWORDS)
+		return;
+	switch ((int)(intptr_t)data) {
+	case KR_UNLOCK:
+		WMSecretsUnlock(k->path, doneOrSay, NULL);
+		break;
+	case KR_LOCK:
+		WMSecretsLock(k->path, doneOrSay, NULL);
+		break;
+	case KR_DEFAULT:
+		WMSecretsSetDefault(k->path, doneOrSay, NULL);
+		break;
+	case KR_PASSWORD:
+		WMSecretsChangePassword(k->path, doneOrSay, NULL);
+		break;
+	case KR_DELETE:
+		text = wstrprintf(_("The keyring \"%s\" is deleted, with every password in it."), k->place.name);
+		askDelete(_("Delete Keyring"), text, k->path);
+		wfree(text);
+		break;
+	}
+}
+
+static void keyringMenu(Place *p, WMMenu *m)
+{
+	Keyring *k = (Keyring *)p;
+
+	if (p->locked)
+		WMAddMenuItem(m, _("Unlock"), keyringChosen, (void *)(intptr_t)KR_UNLOCK);
+	else
+		WMAddMenuItem(m, _("Lock"), keyringChosen, (void *)(intptr_t)KR_LOCK);
+	if (!k->isDefault)
+		WMAddMenuItem(m, _("Set as Default"), keyringChosen, (void *)(intptr_t)KR_DEFAULT);
+	WMAddMenuItem(m, _("Change Password"), keyringChosen, (void *)(intptr_t)KR_PASSWORD);
+	WMAddMenuSeparator(m);
+	WMAddMenuItem(m, _("Delete"), keyringChosen, (void *)(intptr_t)KR_DELETE);
+}
+
+static Keyring *keyringOf(const char *path)
+{
+	int i;
+
+	for (i = 0; i < (int)WMGetArrayItemCount(kr.keyrings); i++) {
+		Keyring *k = WMGetFromArray(kr.keyrings, i);
+
+		if (strcmp(k->path, path) == 0)
+			return k;
+	}
+	return NULL;
+}
+
+static void itemsFound(WMArray *items, const char *why, void *data)
+{
+	int i;
+
+	(void)why;
+	(void)data;
+	for (i = 0; i < (int)WMGetArrayItemCount(kr.keyrings); i++) {
+		Keyring *k = WMGetFromArray(kr.keyrings, i);
+
+		WMEmptyArray(k->items);
+	}
+	for (i = 0; items && i < (int)WMGetArrayItemCount(items); i++) {
+		WMSecretItem *it = WMGetFromArray(items, i);
+		Keyring *k = keyringOf(it->collection);
+
+		if (k == NULL && strncmp(it->collection, "/org/freedesktop/secrets/aliases/", 33) == 0) {
+			int j;
+
+			for (j = 0; j < (int)WMGetArrayItemCount(kr.keyrings); j++)
+				if (((Keyring *)WMGetFromArray(kr.keyrings, j))->isDefault)
+					k = WMGetFromArray(kr.keyrings, j);
+		}
+		/* the sealed ones are the accounts' and the agents' */
+		if (k && !sealed(it)) {
+			WMAddToArray(k->items, it);
+			WMReplaceInArray(items, i, NULL);
+		}
+	}
+	if (items)
+		WMFreeArray(items);
+	for (i = 0; i < (int)WMGetArrayItemCount(kr.keyrings); i++)
+		view_changed(WMGetFromArray(kr.keyrings, i));
+	kr.asking = False;
+	if (kr.again) {
+		kr.again = False;
+		keyringsRefresh();
+	}
+}
+
+static void freeKeyring(Keyring *k)
+{
+	view_remove_place(&k->place);
+	wfree(k->place.name);
+	wfree(k->path);
+	WMFreeArray(k->items);
+	wfree(k);
+}
+
+
+/* --- the item menu's: its secret copied, the item deleted ---------------------------------------- */
+
+static void secretCopied(const unsigned char *secret, size_t len, const char *type, const char *why, void *data)
+{
+	char *text;
+
+	(void)type;
+	(void)data;
+	if (secret == NULL) {
+		gui_error(_("Copy secret"), why);
+		return;
+	}
+	text = wstrndup((const char *)secret, len);
+	gui_copy(text);
+	memset(text, 0, len);
+	wfree(text);
+}
+
+static void keyringCopy(Place *p, int i)
+{
+	WMSecretItem *it = WMGetFromArray(((Keyring *)p)->items, i);
+
+	if (it)
+		WMSecretsGetSecret(it->path, secretCopied, NULL);
+}
+
+static void keyringDelete(Place *p, int i)
+{
+	WMSecretItem *it = WMGetFromArray(((Keyring *)p)->items, i);
+	char *text;
+
+	if (it == NULL)
+		return;
+	text = wstrprintf(_("Are you sure you want to permanently delete \"%s\"?"), *it->label ? it->label : _("(no name)"));
+	askDelete(_("Delete Password"), text, it->path);
+	wfree(text);
+}
+
+/* --- a keyring's properties, as Seahorse's -------------------------------------------------------- */
+
+typedef struct KeyringPanel KeyringPanel;
+
+typedef struct {
+	KeyringPanel *kp;
+	int what;
+} KeyringAct;
+
+struct KeyringPanel {
+	Panel *panel;
+	char *path;
+	WMTextField *name;
+	KeyringAct acts[4];
+};
+
+static void keyringPanelClosed(void *data)
+{
+	KeyringPanel *kp = data;
+
+	wfree(kp->path);
+	wfree(kp);
+}
+
+enum { KP_DEFAULT, KP_PASSWORD, KP_LOCK, KP_RENAME };
+
+static void keyringActed(WMWidget *w, void *data)
+{
+	KeyringAct *a = data;
+	char *name;
+
+	(void)w;
+	switch (a->what) {
+	case KP_DEFAULT:
+		WMSecretsSetDefault(a->kp->path, doneOrSay, NULL);
+		break;
+	case KP_PASSWORD:
+		WMSecretsChangePassword(a->kp->path, doneOrSay, NULL);
+		break;
+	case KP_LOCK: {
+		Keyring *k = keyringOf(a->kp->path);
+
+		if (k && k->place.locked)
+			WMSecretsUnlock(a->kp->path, doneOrSay, NULL);
+		else
+			WMSecretsLock(a->kp->path, doneOrSay, NULL);
+		break;
+	}
+	case KP_RENAME:
+		name = WMGetTextFieldText(a->kp->name);
+		if (*name)
+			WMSecretsSetLabel(a->kp->path, name, doneOrSay, NULL);
+		wfree(name);
+		break;
+	}
+	panel_close(a->kp->panel);
+}
+
+static void keyringProperties(Place *p)
+{
+	Keyring *k = (Keyring *)p;
+	KeyringPanel *kp = wmalloc(sizeof(KeyringPanel));
+	WMBox *row;
+	int i;
+
+	kp->path = wstrdup(k->path);
+	kp->panel = panel_new(_("Keyring"), "folder", k->place.name,
+			      k->place.locked ? _("Locked") : _("Unlocked"));
+	for (i = 0; i < 4; i++) {
+		kp->acts[i].kp = kp;
+		kp->acts[i].what = i;
+	}
+	row = panel_row(kp->panel);
+	WMAddBoxSpace(row, 0, True);
+	if (!k->isDefault)
+		panel_button(row, _("Set as default"), keyringActed, &kp->acts[KP_DEFAULT]);
+	panel_button(row, _("Change Password"), keyringActed, &kp->acts[KP_PASSWORD]);
+	panel_button(row, k->place.locked ? _("Unlock") : _("Lock"), keyringActed, &kp->acts[KP_LOCK]);
+	WMMapSubwidgets(row);
+	kp->name = panel_entry(kp->panel, _("Name"), k->place.name, False);
+	panel_field(kp->panel, _("Created on"), k->created ? gui_date(k->created) : _("Unknown"));
+	panel_field(kp->panel, _("Default"), k->isDefault ? _("Yes: new passwords are kept in it") : _("No"));
+	row = panel_row(kp->panel);
+	WMAddBoxSpace(row, 0, True);
+	panel_button(row, _("Rename"), keyringActed, &kp->acts[KP_RENAME]);
+	WMMapSubwidgets(row);
+	panel_on_close(kp->panel, keyringPanelClosed, kp);
+	panel_show(kp->panel);
+}
+static void collectionsFound(WMArray *collections, const char *why, void *data)
+{
+	int i, j;
+
+	(void)why;
+	(void)data;
+	if (collections == NULL) {
+		kr.asking = False;
+		return;
+	}
+	/* the keyrings gone, forgotten */
+	for (i = (int)WMGetArrayItemCount(kr.keyrings) - 1; i >= 0; i--) {
+		Keyring *k = WMGetFromArray(kr.keyrings, i);
+		Bool there = False;
+
+		for (j = 0; j < (int)WMGetArrayItemCount(collections); j++)
+			if (strcmp(((WMSecretCollection *)WMGetFromArray(collections, j))->path, k->path) == 0)
+				there = True;
+		if (!there) {
+			WMDeleteFromArray(kr.keyrings, i);
+			freeKeyring(k);
+		}
+	}
+	/* the others as they are now, the new ones added */
+	for (j = 0; j < (int)WMGetArrayItemCount(collections); j++) {
+		WMSecretCollection *c = WMGetFromArray(collections, j);
+		Keyring *k = keyringOf(c->path);
+		Bool made = k == NULL;
+
+		if (made) {
+			k = wmalloc(sizeof(Keyring));
+			k->path = wstrdup(c->path);
+			k->items = WMCreateArrayWithDestructor(16, (void (*)(void *))WMFreeSecretItem);
+			k->place.section = SECTION_PASSWORDS;
+			k->place.icon = "folder";
+			k->place.count = keyringCount;
+			k->place.row = keyringRow;
+			k->place.open = keyringOpen;
+			k->place.menu = keyringMenu;
+			k->place.copy_secret = keyringCopy;
+			k->place.delete_item = keyringDelete;
+			k->place.properties = keyringProperties;
+			WMAddToArray(kr.keyrings, k);
+		}
+		wfree(k->place.name);
+		k->place.name = wstrdup(*c->label ? c->label : strrchr(c->path, '/') + 1);
+		k->place.locked = c->locked;
+		k->place.empty = c->locked ? _("Locked: unlock it (its menu) to see its passwords") : _("This keyring is empty");
+		k->isDefault = c->isDefault;
+		k->created = c->created;
+		if (made)
+			view_add_place(&k->place);
+		else
+			view_changed(&k->place);
+	}
+	WMFreeArray(collections);
+	WMSecretsSearch(NULL, itemsFound, NULL);
+}
+
+static void keyringsRefresh(void)
+{
+	if (kr.asking) {
+		kr.again = True;
+		return;
+	}
+	kr.asking = True;
+	WMSecretsGetCollections(collectionsFound, NULL);
+}
+
+static void keyringChanged(const char *path, void *data)
+{
+	(void)path;
+	(void)data;
+	keyringsRefresh();
+	sealedRefresh();
+}
+
+/* --- making them -------------------------------------------------------------------------------- */
+
+static void keyringMade(const char *path, const char *why, void *data)
+{
+	(void)path;
+	(void)data;
+	if (why)
+		gui_error(_("New Keyring"), why);
+}
+
+static void keyringNamed(WMInputPanel *panel, const char *text, void *data)
+{
+	(void)panel;
+	(void)data;
+	if (text && *text)
+		WMSecretsCreateCollection(text, NULL, keyringMade, NULL);
+}
+
+void keyring_new(void)
+{
+	WMShowInputPanel(app.scr, app.win, _("New Keyring"), _("A name for the new keyring (its password is asked "
+							       "next):"), "", _("Create"), _("Cancel"), keyringNamed, NULL);
+}
+
+typedef struct {
+	WMPopUpButton *keyring;
+	WMTextField *label, *secret, *user, *where;
+	WMArray *paths;	/* char*: the keyrings offered */
+} Adding;
+
+static void passwordSaved(const char *path, const char *why, void *data)
+{
+	(void)path;
+	(void)data;
+	if (why)
+		gui_error(_("New Password"), why);
+}
+
+static void passwordAnswered(Form *f, Bool ok, void *data)
+{
+	Adding *a = data;
+
+	(void)f;
+	if (ok) {
+		char *label = form_value(a->label), *secret = form_value(a->secret), *user = form_value(a->user);
+		char *where = form_value(a->where);
+		int i = WMGetPopUpButtonSelectedItem(a->keyring);
+		WMPropList *attrs = pl_dict("xdg:schema", "org.freedesktop.Secret.Generic", NULL);
+
+		if (*user)
+			pl_put_str(attrs, "user", user);
+		if (*where)
+			pl_put_str(attrs, "server", where);
+		WMSecretsCreateItem(i >= 0 && i < (int)WMGetArrayItemCount(a->paths) ? WMGetFromArray(a->paths, i) : NULL,
+				    *label ? label : _("Password"), attrs, (const unsigned char *)secret, strlen(secret), NULL, False,
+				    passwordSaved, NULL);
+		WMReleasePropList(attrs);
+		memset(secret, 0, strlen(secret));
+		wfree(label);
+		wfree(secret);
+		wfree(user);
+		wfree(where);
+	}
+	WMFreeArray(a->paths);
+	wfree(a);
+}
+
+void password_new(void)
+{
+	Adding *a = wmalloc(sizeof(Adding));
+	Form *f = form_new(_("New Password"), _("A password or a secret, kept in a keyring."));
+	Place *current = view_current();
+	const char **names;
+	int i, n = (int)WMGetArrayItemCount(kr.keyrings), at = 0;
+
+	a->paths = WMCreateArrayWithDestructor(4, wfree);
+	names = wmalloc(sizeof(char *) * ((size_t)n + 1));
+	for (i = 0; i < n; i++) {
+		Keyring *k = WMGetFromArray(kr.keyrings, i);
+
+		names[i] = k->place.name;
+		WMAddToArray(a->paths, wstrdup(k->path));
+		if (&k->place == current || (current == NULL && k->isDefault))
+			at = i;
+	}
+	names[n] = NULL;
+	a->keyring = form_choice(f, _("Keyring:"), names, at);
+	wfree(names);
+	a->label = form_text(f, _("Description:"), "", False);
+	a->secret = form_text(f, _("Password:"), "", True);
+	a->user = form_text(f, _("User:"), "", False);
+	a->where = form_text(f, _("Where:"), "", False);
+	WMSetTextFieldPlaceholder(a->where, _("a site, a server (optional)"));
+	form_show(f, _("Add"), passwordAnswered, a);
+}
+
+/* --- the accounts and the agents (sealed) ------------------------------------------------------- */
+
+static struct {
+	Place accounts, agents;
+	WMArray *clients, *tokens, *grants;	/* WMSecretItem* */
+	WMArray *accountRows;	/* WMSecretItem* (not owned): the accounts' rows, each client then its profiles */
+	WMArray *texts;	/* char*: the texts the rows show */
+	WMPropList *providers;	/* the broker's Providers */
+	Bool asking, again;
+} ac;
+
+static WMSecretItem *accountRow(int i)
+{
+	return i >= 0 && i < (int)WMGetArrayItemCount(ac.accountRows) ? WMGetFromArray(ac.accountRows, i) : NULL;
+}
+
+static const char *keep(char *text)
+{
+	WMAddToArray(ac.texts, text);
+	return text;
+}
+
+static const char *providerName(const char *provider)
+{
+	const char *name = pl_get_str(pl_get(ac.providers, provider), "Name");
+
+	return name ? name : provider ? provider : "?";
+}
+
+static int testingDays(const char *provider)
+{
+	const char *days = pl_get_str(pl_get(ac.providers, provider), "TestingDays");
+
+	return days ? atoi(days) : 0;
+}
+
+static int accountsCount(Place *p)
+{
+	(void)p;
+	return (int)WMGetArrayItemCount(ac.accountRows);
+}
+
+static void accountsRow(Place *p, int i, Row *out)
+{
+	WMSecretItem *it = accountRow(i);
+	const char *kind = attr(it, KIND_ATTRIBUTE);
+	Bool testing = strcmp(attrOr(it, TESTING_ATTRIBUTE, "no"), "yes") == 0;
+
+	(void)p;
+	if (strcmp(kind, KIND_CLIENT) == 0) {
+		out->icon = "avatar-default";
+		out->title = attrOr(it, ACCOUNT_ATTRIBUTE, "?");
+		out->subtitle = keep(testing ? wstrprintf(_("%s, in test mode"), providerName(attr(it, PROVIDER_ATTRIBUTE))) :
+				     wstrdup(providerName(attr(it, PROVIDER_ATTRIBUTE))));
+		out->description = _("OAuth client");
+	} else {
+		long when = atol(attrOr(it, AUTHORIZED_ATTRIBUTE, "0"));
+		int days = testingDays(attr(it, PROVIDER_ATTRIBUTE));
+
+		out->icon = "dialog-password";
+		out->sealed = True;
+		out->title = keep(wstrprintf(_("Profile \"%s\""), attrOr(it, PROFILE_ATTRIBUTE, "?")));
+		out->subtitle = attrOr(it, ACCOUNT_ATTRIBUTE, "");
+		if (testing && days > 0 && when > 0) {
+			long left = when + days * 86400L - (long)time(NULL);
+
+			out->description = left <= 0 ? _("expired: authorize again") :
+					   keep(wstrprintf(_("expires in %ld h"), left / 3600));
+		} else {
+			out->description = keep(wstrprintf(_("authorized %s"), gui_date(when)));
+		}
+	}
+}
+
+static int agentsCount(Place *p)
+{
+	(void)p;
+	return ac.grants ? (int)WMGetArrayItemCount(ac.grants) : 0;
+}
+
+static void agentsRow(Place *p, int i, Row *out)
+{
+	WMSecretItem *g = WMGetFromArray(ac.grants, i);
+	const char *exp = attr(g, EXPIRES_ATTRIBUTE);
+
+	(void)p;
+	out->icon = "system-users";
+	out->sealed = True;
+	out->title = attrOr(g, AGENT_ATTRIBUTE, "?");
+	out->subtitle = keep(wstrprintf("%s \xe2\x80\x94 %s", attrOr(g, ACCOUNT_ATTRIBUTE, "?"), attrOr(g, PROFILE_ATTRIBUTE, "?")));
+	if (exp == NULL || strcmp(exp, "never") == 0)
+		out->description = _("until revoked");
+	else if (atol(exp) < (long)time(NULL))
+		out->description = _("expired");
+	else
+		out->description = keep(wstrprintf(_("until %s"), gui_date(atol(exp))));
+}
+
+static void sealedFound(WMArray *items, const char *why, void *data)
+{
+	int i, j;
+
+	(void)why;
+	(void)data;
+	ac.asking = False;
+	WMFreeArray(ac.clients);
+	WMFreeArray(ac.tokens);
+	WMFreeArray(ac.grants);
+	ac.clients = WMCreateArrayWithDestructor(4, (void (*)(void *))WMFreeSecretItem);
+	ac.tokens = WMCreateArrayWithDestructor(4, (void (*)(void *))WMFreeSecretItem);
+	ac.grants = WMCreateArrayWithDestructor(4, (void (*)(void *))WMFreeSecretItem);
+	WMEmptyArray(ac.accountRows);
+	WMEmptyArray(ac.texts);
+	for (i = 0; items && i < (int)WMGetArrayItemCount(items); i++) {
+		WMSecretItem *it = WMGetFromArray(items, i);
+		const char *kind = attr(it, KIND_ATTRIBUTE);
+		WMArray *to = kind == NULL ? NULL : strcmp(kind, KIND_CLIENT) == 0 ? ac.clients :
+			      strcmp(kind, KIND_TOKEN) == 0 ? ac.tokens : strcmp(kind, KIND_GRANT) == 0 ? ac.grants : NULL;
+
+		if (to) {
+			WMAddToArray(to, it);
+			WMReplaceInArray(items, i, NULL);
+		}
+	}
+	if (items)
+		WMFreeArray(items);
+	for (i = 0; i < (int)WMGetArrayItemCount(ac.clients); i++) {
+		WMSecretItem *c = WMGetFromArray(ac.clients, i);
+
+		WMAddToArray(ac.accountRows, c);
+		for (j = 0; j < (int)WMGetArrayItemCount(ac.tokens); j++) {
+			WMSecretItem *k = WMGetFromArray(ac.tokens, j);
+
+			if (strcmp(attrOr(k, ACCOUNT_ATTRIBUTE, ""), attrOr(c, ACCOUNT_ATTRIBUTE, "")) == 0)
+				WMAddToArray(ac.accountRows, k);
+		}
+	}
+	view_changed(&ac.accounts);
+	view_changed(&ac.agents);
+	if (ac.again) {
+		ac.again = False;
+		sealedRefresh();
+	}
+}
+
+static void sealedRefresh(void)
+{
+	WMPropList *sealedOnly;
+
+	if (ac.asking) {
+		ac.again = True;
+		return;
+	}
+	ac.asking = True;
+	sealedOnly = pl_dict(WMSecretSealedAttribute, "yes", NULL);
+	WMSecretsSearch(sealedOnly, sealedFound, NULL);
+	WMReleasePropList(sealedOnly);
+}
+
+static Place providersPlace;
+
+static void providersCame(WMPropList *answer, const char *why, void *data)
+{
+	(void)why;
+	(void)data;
+	if (answer && pl_get(answer, "Providers")) {
+		if (ac.providers)
+			WMReleasePropList(ac.providers);
+		ac.providers = WMRetainPropList(pl_get(answer, "Providers"));
+		view_changed(&ac.accounts);
+		view_changed(&providersPlace);
+	}
+}
+
+static void askProviders(void)
+{
+	WMPropList *r = pl_dict("Op", "Providers", NULL);
+
+	broker_call(r, providersCame, NULL);
+	WMReleasePropList(r);
+}
+
+static void brokerAnswered(WMPropList *answer, const char *why, void *data)
+{
+	(void)answer;
+	if (why)
+		gui_error(data ? data : _("Accounts"), why);
+	sealedRefresh();
+}
+
+/* the names of a dictionary's keys, NULL ended (new; the strings the array's) */
+static const char **namesOf(WMPropList *dict, WMPropList **keysOut)
+{
+	WMPropList *keys = dict && WMIsPLDictionary(dict) ? WMGetPLDictionaryKeys(dict) : WMCreatePLArray(NULL);
+	const char **names = wmalloc(sizeof(char *) * ((size_t)WMGetPropListItemCount(keys) + 1));
+	int i;
+
+	for (i = 0; i < WMGetPropListItemCount(keys); i++)
+		names[i] = WMGetFromPLString(WMGetFromPLArray(keys, i));
+	names[i] = NULL;
+	*keysOut = keys;
+	return names;
+}
+
+/* --- importing a client ----------------------------------------------------------------------- */
+
+typedef struct {
+	char *path;	/* the JSON file; NULL: the client given in the form */
+	WMTextField *account, *clientId, *clientSecret;
+	WMPopUpButton *provider;
+	WMButton *testing, *forget;
+	WMPropList *keys;
+	const char **names;
+} Importing;
+
+static void freeImporting(Importing *im)
+{
+	WMReleasePropList(im->keys);
+	wfree(im->names);
+	wfree(im->path);
+	wfree(im);
+}
+
+static void imported(WMPropList *answer, const char *why, void *data)
+{
+	Importing *im = data;
+
+	(void)answer;
+	if (why) {
+		gui_error(_("Import Client"), why);
+	} else if (im->forget && WMGetButtonSelected(im->forget)) {
+		/* kept in the keyring: the file on the disk is a copy of the secret no longer needed */
+		struct stat st;
+		int fd = open(im->path, O_WRONLY | O_CLOEXEC);
+
+		if (fd >= 0 && fstat(fd, &st) == 0) {
+			char zero[512] = { 0 };
+			off_t left = st.st_size;
+
+			while (left > 0) {
+				size_t n = left < (off_t)sizeof(zero) ? (size_t)left : sizeof(zero);
+
+				if (write(fd, zero, n) <= 0)
+					break;
+				left -= (off_t)n;
+			}
+			fsync(fd);
+		}
+		if (fd >= 0)
+			close(fd);
+		unlink(im->path);
+	}
+	freeImporting(im);
+	sealedRefresh();
+}
+
+/* text as a JSON string, quoted, added to d */
+static void jsonString(WMData *d, const char *s)
+{
+	WMAppendDataBytes(d, "\"", 1);
+	for (; *s; s++) {
+		if (*s == '"' || *s == '\\')
+			WMAppendDataBytes(d, "\\", 1);
+		if ((unsigned char)*s >= 0x20)
+			WMAppendDataBytes(d, s, 1);
+	}
+	WMAppendDataBytes(d, "\"", 1);
+}
+
+/* the client given in the form, as the JSON a provider's console gives (new; NULL: no ID) */
+static char *clientJson(Importing *im)
+{
+	char *id = form_value(im->clientId), *secret = form_value(im->clientSecret), *out = NULL, zero = 0;
+	WMData *d = WMCreateDataWithCapacity(256);
+
+	if (*id) {
+		WMAppendDataBytes(d, "{\"client_id\":", 13);
+		jsonString(d, id);
+		if (*secret) {
+			WMAppendDataBytes(d, ",\"client_secret\":", 17);
+			jsonString(d, secret);
+		}
+		WMAppendDataBytes(d, "}", 1);
+		WMAppendDataBytes(d, &zero, 1);
+		out = wstrdup(WMDataBytes(d));
+		memset((void *)WMDataBytes(d), 0, WMGetDataLength(d));
+	}
+	WMReleaseData(d);
+	memset(secret, 0, strlen(secret));
+	wfree(secret);
+	wfree(id);
+	return out;
+}
+
+static void importAnswered(Form *f, Bool ok, void *data)
+{
+	Importing *im = data;
+	char *json, *account;
+	int p = WMGetPopUpButtonSelectedItem(im->provider);
+	WMPropList *r;
+
+	(void)f;
+	if (ok && im->path == NULL) {
+		if ((json = clientJson(im)) == NULL) {
+			gui_error(_("Import Client"), _("Give the client's ID, as its provider shows it."));
+			freeImporting(im);
+			return;
+		}
+	} else if (!ok || (json = gui_read_file(im->path, MAX_JSON)) == NULL) {
+		if (ok)
+			gui_error(_("Import Client"), _("The file can not be read"));
+		freeImporting(im);
+		return;
+	}
+	account = form_value(im->account);
+	r = pl_dict("Op", "ImportClient", "Account", account, "Provider", p >= 0 && im->names[p] ? im->names[p] : "",
+		    "Testing", WMGetButtonSelected(im->testing) ? "yes" : "no", "Json", json, NULL);
+	broker_call(r, imported, im);
+	WMReleasePropList(r);
+	memset(json, 0, strlen(json));
+	wfree(json);
+	wfree(account);
+}
+
+void account_import(const char *given)
+{
+	Importing *im;
+	Form *f;
+	char *path = given ? wstrdup(given) : NULL;
+	const char **shown;
+	int i;
+
+	if (ac.providers == NULL || WMGetPropListItemCount(ac.providers) == 0) {
+		askProviders();
+		gui_error(_("OAuth Account"), ac.providers ? _("Describe its provider first (+, OAuth Provider): any provider "
+								  "of OAuth 2.0.") :
+			  _("The keyring's helper is not reachable: wmsecrets must serve the session, with wmkeys installed"));
+		return;
+	}
+	im = wmalloc(sizeof(Importing));
+	im->path = path;
+	im->names = namesOf(ac.providers, &im->keys);
+	for (i = 0; im->names[i]; i++)
+		;
+	shown = wmalloc(sizeof(char *) * ((size_t)i + 1));
+	for (i = 0; im->names[i]; i++)
+		shown[i] = providerName(im->names[i]);
+	shown[i] = NULL;
+	f = form_new(_("OAuth Account"), path ? _("The client is kept sealed in the keyring: no program reads it but the keyring's "
+						    "helper.") :
+		     _("Make a client of a desktop program in the provider's console (or import the JSON it gives, from a "
+		       "file). It is kept sealed in the keyring; the account's password is never asked: you allow it in the "
+		       "browser."));
+	im->account = form_text(f, _("Account:"), "", False);
+	WMSetTextFieldPlaceholder(im->account, _("you@example.com"));
+	im->provider = form_choice(f, _("Provider:"), shown, 0);
+	wfree(shown);
+	if (path == NULL) {
+		im->clientId = form_text(f, _("Client ID:"), "", False);
+		im->clientSecret = form_text(f, _("Client secret:"), "", True);
+		WMSetTextFieldPlaceholder(im->clientSecret, _("none for a public client"));
+	}
+	im->testing = form_check(f, _("Its program is in test mode (its tokens expire soon)"), False);
+	if (path)
+		im->forget = form_check(f, _("Delete the JSON file once it is kept"), True);
+	form_show(f, _("Import"), importAnswered, im);
+}
+
+/* --- authorizing a profile ------------------------------------------------------------------- */
+
+typedef struct {
+	char *account;
+	WMPopUpButton *profile;
+	WMPropList *keys;
+	const char **names;
+} Authorizing;
+
+static void authorized(WMPropList *answer, const char *why, void *data)
+{
+	(void)answer;
+	(void)data;
+	if (why)
+		gui_error(_("Authorize"), why);
+	sealedRefresh();
+}
+
+static void authorizeAnswered(Form *f, Bool ok, void *data)
+{
+	Authorizing *a = data;
+	int i = WMGetPopUpButtonSelectedItem(a->profile);
+
+	(void)f;
+	if (ok && i >= 0 && a->names[i]) {
+		WMPropList *r = pl_dict("Op", "Authorize", "Account", a->account, "Profile", a->names[i], NULL);
+
+		broker_call(r, authorized, NULL);
+		WMReleasePropList(r);
+	}
+	WMReleasePropList(a->keys);
+	wfree(a->names);
+	wfree(a->account);
+	wfree(a);
+}
+
+static void authorizeAccount(WMSecretItem *client)
+{
+	WMPropList *profiles = pl_get(pl_get(ac.providers, attr(client, PROVIDER_ATTRIBUTE)), "Profiles");
+	Authorizing *a = wmalloc(sizeof(Authorizing));
+	const char **shown;
+	char *text;
+	Form *f;
+	int i;
+
+	a->account = wstrdup(attrOr(client, ACCOUNT_ATTRIBUTE, ""));
+	a->names = namesOf(profiles, &a->keys);
+	for (i = 0; a->names[i]; i++)
+		;
+	shown = wmalloc(sizeof(char *) * ((size_t)i + 1));
+	for (i = 0; a->names[i]; i++) {
+		const char *d = pl_get_str(pl_get(profiles, a->names[i]), "Description");
+
+		shown[i] = d ? keep(wstrprintf("%s \xe2\x80\x94 %s", a->names[i], _(d))) : a->names[i];
+	}
+	shown[i] = NULL;
+	text = wstrprintf(_("The browser opens the provider's page: sign in as %s and allow it. The token goes "
+			    "straight to the keyring."), a->account);
+	f = form_new(_("Authorize a Profile"), text);
+	wfree(text);
+	a->profile = form_choice(f, _("Profile:"), shown, 0);
+	wfree(shown);
+	form_show(f, _("Open the Browser"), authorizeAnswered, a);
+}
+
+/* --- an account's panel, a profile's panel, an agent's panel -------------------------------------- */
+
+typedef struct {
+	Panel *panel;
+	WMSecretItem *it;
+} Sealed;
+
+static void sealedClosed(void *data)
+{
+	Sealed *s = data;
+
+	WMFreeSecretItem(s->it);
+	wfree(s);
+}
+
+static Sealed *sealedPanel(WMSecretItem *it, const char *title, const char *icon, const char *heading, const char *sub)
+{
+	Sealed *s = wmalloc(sizeof(Sealed));
+
+	s->it = copyItem(it);
+	s->panel = panel_new(title, icon, heading, sub);
+	panel_on_close(s->panel, sealedClosed, s);
+	return s;
+}
+
+static void authorizeClicked(WMWidget *w, void *data)
+{
+	Sealed *s = data;
+
+	(void)w;
+	authorizeAccount(s->it);
+	panel_close(s->panel);
+}
+
+static void consoleClicked(WMWidget *w, void *data)
+{
+	Sealed *s = data;
+	const char *url = pl_get_str(pl_get(ac.providers, attr(s->it, PROVIDER_ATTRIBUTE)), "ConsoleURL");
+
+	(void)w;
+	if (url)
+		WMOpenURI(app.scr, app.win, url);
+}
+
+static void forgetClientClicked(WMWidget *w, void *data)
+{
+	Sealed *s = data;
+	char *text = wstrprintf(_("The OAuth client of %s is forgotten; its profiles stay until revoked."),
+				attrOr(s->it, ACCOUNT_ATTRIBUTE, "?"));
+
+	(void)w;
+	askDelete(_("Forget Client"), text, s->it->path);
+	wfree(text);
+	panel_close(s->panel);
+}
+
+static void tested(WMPropList *answer, const char *why, void *data)
+{
+	(void)answer;
+	(void)data;
+	if (why)
+		gui_error(_("Test"), why);
+	else
+		WMShowAlertPanel(app.scr, app.win, _("Test"), _("The provider accepted the token."), _("OK"), NULL, NULL, NULL,
+				 NULL);
+}
+
+static void testClicked(WMWidget *w, void *data)
+{
+	Sealed *s = data;
+	WMPropList *r = pl_dict("Op", "Test", "Account", attrOr(s->it, ACCOUNT_ATTRIBUTE, ""), "Profile",
+				attrOr(s->it, PROFILE_ATTRIBUTE, ""), "Provider", attrOr(s->it, PROVIDER_ATTRIBUTE, ""), NULL);
+
+	(void)w;
+	broker_call(r, tested, NULL);
+	WMReleasePropList(r);
+}
+
+static void revokeAnswered(WMAlertPanel *alert, int result, void *data)
+{
+	WMPropList *r = data;
+
+	(void)alert;
+	if (result == WAPRDefault)
+		broker_call(r, brokerAnswered, NULL);
+	WMReleasePropList(r);
+}
+
+static void revokeProfileClicked(WMWidget *w, void *data)
+{
+	Sealed *s = data;
+	char *text = wstrprintf(_("The profile \"%s\" of %s is revoked at the provider and forgotten, with the agents' "
+				  "access to it."), attrOr(s->it, PROFILE_ATTRIBUTE, "?"), attrOr(s->it, ACCOUNT_ATTRIBUTE, "?"));
+
+	(void)w;
+	WMShowAlertPanel(app.scr, app.win, _("Revoke"), text, _("Revoke"), _("Cancel"), NULL, revokeAnswered,
+			 pl_dict("Op", "Revoke", "Account", attrOr(s->it, ACCOUNT_ATTRIBUTE, ""), "Profile",
+				 attrOr(s->it, PROFILE_ATTRIBUTE, ""), NULL));
+	wfree(text);
+	panel_close(s->panel);
+}
+
+static void grantForClicked(WMWidget *w, void *data)
+{
+	Sealed *s = data;
+
+	(void)w;
+	panel_close(s->panel);
+	grant_new();
+}
+
+
+/* the item menu's Delete: a client forgotten, a profile revoked at its provider */
+static void accountsDelete(Place *p, int i)
+{
+	WMSecretItem *it = accountRow(i);
+	char *text;
+
+	(void)p;
+	if (it == NULL)
+		return;
+	if (strcmp(attrOr(it, KIND_ATTRIBUTE, ""), KIND_CLIENT) == 0) {
+		text = wstrprintf(_("The OAuth client of %s is forgotten; its profiles stay until revoked."),
+				  attrOr(it, ACCOUNT_ATTRIBUTE, "?"));
+		askDelete(_("Forget Client"), text, it->path);
+	} else {
+		text = wstrprintf(_("The profile \"%s\" of %s is revoked at the provider and forgotten, with the agents' "
+				    "access to it."), attrOr(it, PROFILE_ATTRIBUTE, "?"), attrOr(it, ACCOUNT_ATTRIBUTE, "?"));
+		WMShowAlertPanel(app.scr, app.win, _("Revoke"), text, _("Revoke"), _("Cancel"), NULL, revokeAnswered,
+				 pl_dict("Op", "Revoke", "Account", attrOr(it, ACCOUNT_ATTRIBUTE, ""), "Profile",
+					 attrOr(it, PROFILE_ATTRIBUTE, ""), NULL));
+	}
+	wfree(text);
+}
+static void accountsOpen(Place *p, int i)
+{
+	WMSecretItem *it = accountRow(i);
+	Sealed *s;
+	WMBox *row;
+
+	(void)p;
+	if (strcmp(attrOr(it, KIND_ATTRIBUTE, ""), KIND_CLIENT) == 0) {
+		s = sealedPanel(it, _("Account"), "avatar-default", attrOr(it, ACCOUNT_ATTRIBUTE, "?"),
+				_("Its OAuth client is sealed: read by the keyring's helper alone"));
+		panel_field(s->panel, _("Provider"), providerName(attr(it, PROVIDER_ATTRIBUTE)));
+		panel_field(s->panel, _("Client"), attr(it, CLIENT_ID_ATTRIBUTE));
+		panel_field(s->panel, _("Test mode"), strcmp(attrOr(it, TESTING_ATTRIBUTE, "no"), "yes") == 0 ? _("yes") : _("no"));
+		panel_field(s->panel, _("Imported"), gui_date(it->created));
+		row = panel_row(s->panel);
+		panel_button(row, _("Forget"), forgetClientClicked, s);
+		WMAddBoxSpace(row, 0, True);
+		panel_button(row, _("Provider's Console"), consoleClicked, s);
+		panel_button(row, _("Authorize a Profile\xe2\x80\xa6"), authorizeClicked, s);
+	} else {
+		char *heading = wstrprintf(_("Profile \"%s\""), attrOr(it, PROFILE_ATTRIBUTE, "?"));
+
+		s = sealedPanel(it, _("Profile"), "dialog-password", heading, attrOr(it, ACCOUNT_ATTRIBUTE, ""));
+		wfree(heading);
+		panel_field(s->panel, _("Scopes"), attr(it, SCOPES_ATTRIBUTE));
+		panel_field(s->panel, _("Authorized"), gui_date(atol(attrOr(it, AUTHORIZED_ATTRIBUTE, "0"))));
+		panel_field(s->panel, _("Refresh token"), _("sealed: never given to a program"));
+		row = panel_row(s->panel);
+		panel_button(row, _("Revoke"), revokeProfileClicked, s);
+		WMAddBoxSpace(row, 0, True);
+		panel_button(row, _("Test"), testClicked, s);
+		panel_button(row, _("Agent Access\xe2\x80\xa6"), grantForClicked, s);
+	}
+	WMMapSubwidgets(row);
+	panel_show(s->panel);
+}
+
+static void revokeGrantClicked(WMWidget *w, void *data)
+{
+	Sealed *s = data;
+	char *text = wstrprintf(_("The agent \"%s\" can no longer ask for tokens of %s. Tokens it already has end within "
+				  "the hour."), attrOr(s->it, AGENT_ATTRIBUTE, "?"), attrOr(s->it, ACCOUNT_ATTRIBUTE, "?"));
+
+	(void)w;
+	askDelete(_("Revoke Access"), text, s->it->path);
+	wfree(text);
+	panel_close(s->panel);
+}
+
+static void showLog(void)
+{
+	const char *state = getenv("XDG_STATE_HOME"), *home = getenv("HOME");
+	char *path = state && *state ? wstrprintf("%s/waymaker/wmkeys.log", state) :
+		     wstrprintf("%s/.local/state/waymaker/wmkeys.log", home ? home : "");
+	char *all = gui_read_file(path, 1u << 20), *start;
+	int lines = 0;
+
+	wfree(path);
+	if (all == NULL || *all == 0) {
+		gui_error(_("What the Agents Took"), _("No agent has asked for anything yet."));
+		wfree(all);
+		return;
+	}
+	for (start = all + strlen(all); start > all; start--)
+		if (start[-1] == '\n' && ++lines > 16)
+			break;
+	WMShowAlertPanel(app.scr, app.win, _("What the Agents Took"), start, _("Close"), NULL, NULL, NULL, NULL);
+	wfree(all);
+}
+
+static void logClicked(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	showLog();
+}
+
+
+/* the item menu's Delete: the agent's access revoked */
+static void agentsDelete(Place *p, int i)
+{
+	WMSecretItem *g = WMGetFromArray(ac.grants, i);
+	char *text;
+
+	(void)p;
+	if (g == NULL)
+		return;
+	text = wstrprintf(_("The agent \"%s\" can no longer ask for tokens of %s. Tokens it already has end within the hour."),
+			  attrOr(g, AGENT_ATTRIBUTE, "?"), attrOr(g, ACCOUNT_ATTRIBUTE, "?"));
+	askDelete(_("Revoke Access"), text, g->path);
+	wfree(text);
+}
+static void agentsOpen(Place *p, int i)
+{
+	WMSecretItem *g = WMGetFromArray(ac.grants, i);
+	const char *exp = attr(g, EXPIRES_ATTRIBUTE);
+	char *sub = wstrprintf("%s \xe2\x80\x94 %s", attrOr(g, ACCOUNT_ATTRIBUTE, "?"), attrOr(g, PROFILE_ATTRIBUTE, "?"));
+	Sealed *s = sealedPanel(g, _("Agent Access"), "system-users", attrOr(g, AGENT_ATTRIBUTE, "?"), sub);
+	WMBox *row;
+
+	(void)p;
+	wfree(sub);
+	panel_field(s->panel, _("Asked by"), attr(g, REQUESTER_ATTRIBUTE));
+	panel_field(s->panel, _("Allowed"), gui_date(atol(attrOr(g, CREATED_ATTRIBUTE, "0"))));
+	panel_field(s->panel, _("Until"), exp == NULL || strcmp(exp, "never") == 0 ? _("revoked") : gui_date(atol(exp)));
+	panel_field(s->panel, _("Grant"), attr(g, GRANT_ATTRIBUTE));
+	row = panel_row(s->panel);
+	panel_button(row, _("Revoke"), revokeGrantClicked, s);
+	WMAddBoxSpace(row, 0, True);
+	panel_button(row, _("What the Agents Took"), logClicked, s);
+	WMMapSubwidgets(row);
+	panel_show(s->panel);
+}
+
+enum { AG_NEW, AG_LOG, AC_IMPORT };
+
+static void sealedChosen(WMWidget *w, void *data)
+{
+	(void)w;
+	switch ((int)(intptr_t)data) {
+	case AG_NEW:
+		grant_new();
+		break;
+	case AG_LOG:
+		showLog();
+		break;
+	case AC_IMPORT:
+		account_import(NULL);
+		break;
+	}
+}
+
+static void agentsMenu(Place *p, WMMenu *m)
+{
+	(void)p;
+	WMAddMenuItem(m, _("New Agent Access\xe2\x80\xa6"), sealedChosen, (void *)(intptr_t)AG_NEW);
+	WMAddMenuItem(m, _("What the Agents Took"), sealedChosen, (void *)(intptr_t)AG_LOG);
+}
+
+static void accountsMenu(Place *p, WMMenu *m)
+{
+	(void)p;
+	WMAddMenuItem(m, _("Import an OAuth Client\xe2\x80\xa6"), sealedChosen, (void *)(intptr_t)AC_IMPORT);
+}
+
+/* --- a grant for an agent ---------------------------------------------------------------------- */
+
+typedef struct {
+	WMTextField *agent;
+	WMPopUpButton *profile, *days;
+	WMArray *tokens;	/* the token items offered, not owned */
+} Granting;
+
+static const int grantDays[] = { 1, 7, 30, 90, 365, 0 };
+
+static void givenAnswered(WMAlertPanel *alert, int result, void *data)
+{
+	char *grant = data;
+
+	(void)alert;
+	if (result == WAPRDefault) {
+		gui_copy(grant);
+	} else if (result == WAPRAlternate) {
+		char *path = gui_save_file(_("Save the Grant"), NULL, "wmkeys-grant");
+
+		if (path && !gui_write_private(path, grant))
+			gui_error(_("Save the Grant"), _("The file could not be written"));
+		wfree(path);
+	}
+	memset(grant, 0, strlen(grant));
+	wfree(grant);
+}
+
+static void grantSaved(WMPropList *answer, const char *why, void *data)
+{
+	(void)data;
+	sealedRefresh();
+	if (why) {
+		gui_error(_("Agent Access"), why);
+		return;
+	}
+	WMShowAlertPanel(app.scr, app.win, _("Access Allowed"),
+			 _("Give the agent this grant (it is shown once). With it the agent asks for an access token:\n\n"
+			   "    WMKEYS_GRANT=<grant> wmkeys token\n    wmkeys token --grant-file FILE\n\n"
+			   "then calls the provider's API with \"Authorization: Bearer <token>\". The grant is worth nothing "
+			   "outside this computer; revoke it here at any time."),
+			 _("Copy"), _("Save to a File\xe2\x80\xa6"), _("Close"), givenAnswered, wstrdup(pl_get_str(answer, "Grant")));
+}
+
+static void grantAnswered(Form *f, Bool ok, void *data)
+{
+	Granting *g = data;
+	int i = WMGetPopUpButtonSelectedItem(g->profile), d = WMGetPopUpButtonSelectedItem(g->days);
+
+	(void)f;
+	if (ok && i >= 0 && i < (int)WMGetArrayItemCount(g->tokens)) {
+		WMSecretItem *k = WMGetFromArray(g->tokens, i);
+		char *agent = form_value(g->agent), days[16];
+		WMPropList *r;
+
+		snprintf(days, sizeof(days), "%d", d >= 0 && d < 6 ? grantDays[d] : 30);
+		r = pl_dict("Op", "RequestGrant", "Agent", *agent ? agent : _("agent"), "Account", attrOr(k, ACCOUNT_ATTRIBUTE, ""),
+			    "Profile", attrOr(k, PROFILE_ATTRIBUTE, ""), "Days", days, NULL);
+		broker_call(r, grantSaved, NULL);
+		WMReleasePropList(r);
+		wfree(agent);
+	}
+	WMFreeArray(g->tokens);
+	wfree(g);
+}
+
+void grant_new(void)
+{
+	int i, n = ac.tokens ? (int)WMGetArrayItemCount(ac.tokens) : 0;
+	const char **names, *dn[7];
+	Granting *g;
+	Form *f;
+
+	if (n == 0) {
+		gui_error(_("Agent Access"), _("Authorize a profile of an account first (+, OAuth Account)."));
+		return;
+	}
+	g = wmalloc(sizeof(Granting));
+	g->tokens = WMCreateArray(n);
+	names = wmalloc(sizeof(char *) * ((size_t)n + 1));
+	for (i = 0; i < n; i++) {
+		WMSecretItem *k = WMGetFromArray(ac.tokens, i);
+
+		WMAddToArray(g->tokens, k);
+		names[i] = keep(wstrprintf("%s \xe2\x80\x94 %s", attrOr(k, ACCOUNT_ATTRIBUTE, "?"), attrOr(k, PROFILE_ATTRIBUTE, "?")));
+	}
+	names[n] = NULL;
+	dn[0] = _("1 day");
+	dn[1] = _("7 days");
+	dn[2] = _("30 days");
+	dn[3] = _("90 days");
+	dn[4] = _("365 days");
+	dn[5] = _("until revoked");
+	dn[6] = NULL;
+	f = form_new(_("New Agent Access"), _("The agent gets short-lived access tokens of this account and profile, "
+					      "never its keys. Give it the least profile that does the task."));
+	g->agent = form_text(f, _("Agent:"), "", False);
+	WMSetTextFieldPlaceholder(g->agent, _("a name: triage, report..."));
+	g->profile = form_choice(f, _("Account:"), names, 0);
+	g->days = form_choice(f, _("For:"), dn, 2);
+	wfree(names);
+	form_show(f, _("Ask"), grantAnswered, g);
+}
+
+/* --- the providers: the person's own, described here --------------------------------------------- */
+
+static WMPropList *providerKeys;	/* the ids of ac.providers, as the rows */
+
+static int providersCount(Place *p)
+{
+	(void)p;
+	if (providerKeys)
+		WMReleasePropList(providerKeys);
+	providerKeys = ac.providers ? WMGetPLDictionaryKeys(ac.providers) : NULL;
+	return providerKeys ? WMGetPropListItemCount(providerKeys) : 0;
+}
+
+static void providersRow(Place *p, int i, Row *out)
+{
+	const char *id = providerKeys && i < WMGetPropListItemCount(providerKeys) ?
+			 WMGetFromPLString(WMGetFromPLArray(providerKeys, i)) : "";
+	WMPropList *d = pl_get(ac.providers, id), *profiles = pl_get(d, "Profiles");
+	int n = profiles && WMIsPLDictionary(profiles) ? WMGetPropListItemCount(profiles) : 0;
+
+	(void)p;
+	out->icon = "network-workgroup";
+	out->title = providerName(id);
+	out->subtitle = pl_get_str(d, "TokenURL");
+	out->description = keep(n == 1 ? wstrdup(_("1 profile")) : wstrprintf(_("%d profiles"), n));
+}
+
+typedef struct {
+	Panel *panel;
+	char *id;	/* NULL: a new one */
+	Bool own;
+	WMTextField *name, *issuer, *auth, *token, *revoke, *test, *console, *clientKey, *identity, *params, *days;
+	WMList *profiles;
+	WMPropList *profileDict;	/* name -> {Scopes; Description} */
+} Editing;
+
+static void editingClosed(void *data)
+{
+	Editing *e = data;
+
+	wfree(e->id);
+	WMReleasePropList(e->profileDict);
+	wfree(e);
+}
+
+static void fillProfiles(Editing *e)
+{
+	WMPropList *keys = WMGetPLDictionaryKeys(e->profileDict);
+	int i;
+
+	WMClearList(e->profiles);
+	for (i = 0; i < WMGetPropListItemCount(keys); i++) {
+		const char *name = WMGetFromPLString(WMGetFromPLArray(keys, i));
+		WMPropList *scopes = pl_get(pl_get(e->profileDict, name), "Scopes");
+		char *row = wstrprintf("%s  \xe2\x80\x94  %d %s", name, scopes ? WMGetPropListItemCount(scopes) : 0, _("scopes"));
+
+		WMAddListItem(e->profiles, row);
+		wfree(row);
+	}
+	WMReleasePropList(keys);
+}
+
+/* words split at spaces and commas: a new array of strings */
+static WMPropList *wordsOf(const char *text)
+{
+	WMPropList *a = WMCreatePLArray(NULL);
+	char *copy = wstrdup(text ? text : ""), *save = NULL, *w;
+
+	for (w = strtok_r(copy, " ,\t\n", &save); w; w = strtok_r(NULL, " ,\t\n", &save)) {
+		WMPropList *s = WMCreatePLString(w);
+
+		WMAddToPLArray(a, s);
+		WMReleasePropList(s);
+	}
+	wfree(copy);
+	return a;
+}
+
+static char *wordsText(WMPropList *a)
+{
+	WMData *out = WMCreateDataWithCapacity(64);
+	char zero = 0, *s;
+	int i;
+
+	for (i = 0; a && WMIsPLArray(a) && i < WMGetPropListItemCount(a); i++) {
+		const char *w = WMGetFromPLString(WMGetFromPLArray(a, i));
+
+		if (i)
+			WMAppendDataBytes(out, " ", 1);
+		WMAppendDataBytes(out, w, (unsigned)strlen(w));
+	}
+	WMAppendDataBytes(out, &zero, 1);
+	s = wstrdup(WMDataBytes(out));
+	WMReleaseData(out);
+	return s;
+}
+
+/* name=value; name=value: a new dictionary */
+static WMPropList *pairsOf(const char *text)
+{
+	WMPropList *d = WMCreatePLDictionary(NULL, NULL);
+	char *copy = wstrdup(text ? text : ""), *save = NULL, *one;
+
+	for (one = strtok_r(copy, ";&\n", &save); one; one = strtok_r(NULL, ";&\n", &save)) {
+		char *eq = strchr(one, '='), *k, *v;
+
+		if (eq == NULL)
+			continue;
+		*eq = 0;
+		k = wtrimspace(one);
+		v = wtrimspace(eq + 1);
+		if (*k)
+			pl_put_str(d, k, v);
+		wfree(k);
+		wfree(v);
+	}
+	wfree(copy);
+	return d;
+}
+
+static char *pairsText(WMPropList *d)
+{
+	WMPropList *keys = d && WMIsPLDictionary(d) ? WMGetPLDictionaryKeys(d) : NULL;
+	WMData *out = WMCreateDataWithCapacity(64);
+	char zero = 0, *s;
+	int i;
+
+	for (i = 0; keys && i < WMGetPropListItemCount(keys); i++) {
+		const char *k = WMGetFromPLString(WMGetFromPLArray(keys, i)), *v = pl_get_str(d, k);
+		char *one = wstrprintf("%s%s=%s", i ? "; " : "", k, v ? v : "");
+
+		WMAppendDataBytes(out, one, (unsigned)strlen(one));
+		wfree(one);
+	}
+	if (keys)
+		WMReleasePropList(keys);
+	WMAppendDataBytes(out, &zero, 1);
+	s = wstrdup(WMDataBytes(out));
+	WMReleaseData(out);
+	return s;
+}
+
+static void discoveredAnswer(WMPropList *answer, const char *why, void *data)
+{
+	Editing *e = data;
+
+	if (why) {
+		gui_error(_("Discover"), why);
+		return;
+	}
+	WMSetTextFieldText(e->auth, pl_get_str(answer, "AuthorizationURL"));
+	WMSetTextFieldText(e->token, pl_get_str(answer, "TokenURL"));
+	if (pl_get_str(answer, "RevocationURL"))
+		WMSetTextFieldText(e->revoke, pl_get_str(answer, "RevocationURL"));
+	if (pl_get_str(answer, "UserInfoURL") && *WMGetTextFieldText(e->test) == 0)
+		WMSetTextFieldText(e->test, pl_get_str(answer, "UserInfoURL"));
+}
+
+static void discoverClicked(WMWidget *w, void *data)
+{
+	Editing *e = data;
+	char *issuer = WMGetTextFieldText(e->issuer);
+	WMPropList *r = pl_dict("Op", "Discover", "Issuer", issuer, NULL);
+
+	(void)w;
+	broker_call(r, discoveredAnswer, e);
+	WMReleasePropList(r);
+	wfree(issuer);
+}
+
+typedef struct {
+	Editing *e;
+	char *old;	/* the profile changed, NULL: a new one */
+	WMTextField *name, *scopes, *description;
+} ProfileEditing;
+
+static void profileAnswered(Form *f, Bool ok, void *data)
+{
+	ProfileEditing *pe = data;
+	char *name = form_value(pe->name), *scopes = form_value(pe->scopes), *description = form_value(pe->description);
+
+	(void)f;
+	if (ok && *name) {
+		WMPropList *d = WMCreatePLDictionary(NULL, NULL), *k;
+
+		if (pe->old) {
+			k = pl_str(pe->old);
+			WMRemoveFromPLDictionary(pe->e->profileDict, k);
+			WMReleasePropList(k);
+		}
+		pl_put(d, "Scopes", wordsOf(scopes));
+		if (*description)
+			pl_put_str(d, "Description", description);
+		pl_put(pe->e->profileDict, name, d);
+		fillProfiles(pe->e);
+	}
+	wfree(name);
+	wfree(scopes);
+	wfree(description);
+	wfree(pe->old);
+	wfree(pe);
+}
+
+static void editProfile(Editing *e, const char *old)
+{
+	ProfileEditing *pe = wmalloc(sizeof(ProfileEditing));
+	WMPropList *d = old ? pl_get(e->profileDict, old) : NULL;
+	char *scopes = wordsText(pl_get(d, "Scopes"));
+	Form *f = form_new(old ? _("Edit Profile") : _("New Profile"),
+			   _("A profile is what an agent may be allowed: the scopes asked of the provider (the least that "
+			     "does the task)."));
+
+	pe->e = e;
+	pe->old = old ? wstrdup(old) : NULL;
+	pe->name = form_text(f, _("Name:"), old ? old : "", False);
+	WMSetTextFieldPlaceholder(pe->name, _("mail-read"));
+	pe->scopes = form_text(f, _("Scopes:"), scopes, False);
+	WMSetTextFieldPlaceholder(pe->scopes, _("the scopes, separated by spaces"));
+	pe->description = form_text(f, _("Description:"), pl_get_str(d, "Description"), False);
+	wfree(scopes);
+	form_show(f, old ? _("Save") : _("Add"), profileAnswered, pe);
+}
+
+static const char *selectedProfile(Editing *e)
+{
+	WMListItem *item = WMGetListSelectedItem(e->profiles);
+	static char name[256];
+
+	if (item == NULL)
+		return NULL;
+	snprintf(name, sizeof(name), "%.*s", (int)strcspn(item->text, " "), item->text);
+	return name;
+}
+
+static void addProfileClicked(WMWidget *w, void *data)
+{
+	(void)w;
+	editProfile(data, NULL);
+}
+
+static void editProfileClicked(WMWidget *w, void *data)
+{
+	Editing *e = data;
+	const char *name = selectedProfile(e);
+
+	(void)w;
+	if (name)
+		editProfile(e, name);
+}
+
+static void removeProfileClicked(WMWidget *w, void *data)
+{
+	Editing *e = data;
+	const char *name = selectedProfile(e);
+
+	(void)w;
+	if (name) {
+		WMPropList *k = pl_str(name);
+
+		WMRemoveFromPLDictionary(e->profileDict, k);
+		WMReleasePropList(k);
+		fillProfiles(e);
+	}
+}
+
+static void providerSaved(WMPropList *answer, const char *why, void *data)
+{
+	(void)answer;
+	if (why)
+		gui_error(data ? _("Remove Provider") : _("Provider"), why);
+	askProviders();
+}
+
+/* the id a provider's file is named by: its name, in letters, digits and - (new) */
+static char *idOf(const char *name)
+{
+	char *id = wmalloc(strlen(name) + 1), *o = id;
+
+	for (; *name; name++) {
+		char c = *name;
+
+		if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+			*o++ = c;
+		else if (c >= 'A' && c <= 'Z')
+			*o++ = (char)(c - 'A' + 'a');
+		else if (o > id && o[-1] != '-')
+			*o++ = '-';
+	}
+	while (o > id && o[-1] == '-')
+		o--;
+	*o = 0;
+	return id;
+}
+
+static void saveProviderClicked(WMWidget *w, void *data)
+{
+	Editing *e = data;
+	char *name = WMGetTextFieldText(e->name), *id = e->id ? wstrdup(e->id) : idOf(name), *t;
+	WMPropList *d = pl_dict("Name", name, NULL), *r;
+	struct {
+		WMTextField *field;
+		const char *key;
+	} fields[] = { { e->issuer, "Issuer" }, { e->auth, "AuthorizationURL" }, { e->token, "TokenURL" },
+		       { e->revoke, "RevocationURL" }, { e->test, "TestURL" }, { e->console, "ConsoleURL" },
+		       { e->clientKey, "ClientKey" }, { e->days, "TestingDays" } };
+	int i;
+
+	(void)w;
+	for (i = 0; i < (int)(sizeof(fields) / sizeof(fields[0])); i++) {
+		t = WMGetTextFieldText(fields[i].field);
+		if (*t)
+			pl_put_str(d, fields[i].key, t);
+		wfree(t);
+	}
+	t = WMGetTextFieldText(e->identity);
+	pl_put(d, "IdentityScopes", wordsOf(t));
+	wfree(t);
+	t = WMGetTextFieldText(e->params);
+	pl_put(d, "AuthorizationParameters", pairsOf(t));
+	wfree(t);
+	pl_put(d, "Profiles", WMRetainPropList(e->profileDict));
+	r = pl_dict("Op", "SaveProvider", "Id", id, NULL);
+	pl_put(r, "Provider", d);
+	broker_call(r, providerSaved, NULL);
+	WMReleasePropList(r);
+	wfree(id);
+	wfree(name);
+	panel_close(e->panel);
+}
+
+static void removeProviderAnswered(WMAlertPanel *alert, int result, void *data)
+{
+	char *id = data;
+
+	(void)alert;
+	if (result == WAPRDefault) {
+		WMPropList *r = pl_dict("Op", "SaveProvider", "Id", id, "Remove", "YES", NULL);
+
+		broker_call(r, providerSaved, (void *)1);
+		WMReleasePropList(r);
+	}
+	wfree(id);
+}
+
+static void removeProviderClicked(WMWidget *w, void *data)
+{
+	Editing *e = data;
+
+	(void)w;
+	WMShowAlertPanel(app.scr, app.win, _("Remove Provider"),
+			 _("The provider is removed; the accounts kept with it can not be authorized again until it is "
+			   "described anew."), _("Remove"), _("Cancel"), NULL, removeProviderAnswered, wstrdup(e->id));
+	panel_close(e->panel);
+}
+
+static void editProvider(const char *id)
+{
+	Editing *e = wmalloc(sizeof(Editing));
+	WMPropList *d = id ? pl_get(ac.providers, id) : NULL, *profiles = pl_get(d, "Profiles");
+	WMBox *row;
+	char *t;
+
+	e->id = id ? wstrdup(id) : NULL;
+	e->own = id == NULL || (pl_get_str(d, "Own") && strcmp(pl_get_str(d, "Own"), "YES") == 0);
+	e->profileDict = profiles && WMIsPLDictionary(profiles) ? WMDeepCopyPropList(profiles) : WMCreatePLDictionary(NULL, NULL);
+	e->panel = panel_new(_("OAuth Provider"), "network-workgroup", id ? providerName(id) : _("New OAuth Provider"),
+			     _("Any provider of OAuth 2.0: give its issuer and Discover fills its addresses (OpenID "
+			       "Connect), or write them as its documentation gives them."));
+	panel_tab(e->panel, _("Addresses"));
+	e->name = panel_entry(e->panel, _("Name"), pl_get_str(d, "Name"), False);
+	e->issuer = panel_entry(e->panel, _("Issuer"), pl_get_str(d, "Issuer"), False);
+	WMSetTextFieldPlaceholder(e->issuer, "https://accounts.example.com");
+	row = panel_row(e->panel);
+	WMAddBoxSpace(row, 0, True);
+	panel_button(row, _("Discover"), discoverClicked, e);
+	WMMapSubwidgets(row);
+	e->auth = panel_entry(e->panel, _("Authorization"), pl_get_str(d, "AuthorizationURL"), False);
+	e->token = panel_entry(e->panel, _("Token"), pl_get_str(d, "TokenURL"), False);
+	e->revoke = panel_entry(e->panel, _("Revocation"), pl_get_str(d, "RevocationURL"), False);
+	e->test = panel_entry(e->panel, _("Test address"), pl_get_str(d, "TestURL"), False);
+	WMSetTextFieldPlaceholder(e->test, _("an address of its API a token is tried on"));
+	e->console = panel_entry(e->panel, _("Console"), pl_get_str(d, "ConsoleURL"), False);
+	WMSetTextFieldPlaceholder(e->console, _("where its clients are made"));
+	panel_tab(e->panel, _("Clients and sign in"));
+	e->clientKey = panel_entry(e->panel, _("Client's key"), pl_get_str(d, "ClientKey"), False);
+	WMSetTextFieldPlaceholder(e->clientKey, _("the key of its JSON the client is under, if any"));
+	t = wordsText(pl_get(d, "IdentityScopes"));
+	e->identity = panel_entry(e->panel, _("Who signed in"), id ? t : "openid email", False);
+	wfree(t);
+	t = pairsText(pl_get(d, "AuthorizationParameters"));
+	e->params = panel_entry(e->panel, _("Parameters"), t, False);
+	WMSetTextFieldPlaceholder(e->params, _("name=value; name=value"));
+	wfree(t);
+	e->days = panel_entry(e->panel, _("Test mode days"), pl_get_str(d, "TestingDays"), False);
+	WMSetTextFieldPlaceholder(e->days, _("how long its tokens last in test mode, if they expire"));
+	panel_tab(e->panel, _("Profiles"));
+	e->profiles = WMCreateList(panel_box(e->panel));
+	WMSetWidgetPreferredSize(e->profiles, 1, (unsigned)(WMGetListItemHeight(e->profiles) * 6));
+	WMSetListDoubleAction(e->profiles, editProfileClicked, e);
+	WMAddBoxWidget(panel_box(e->panel), e->profiles, True, True);
+	fillProfiles(e);
+	row = panel_row(e->panel);
+	panel_button(row, _("Add\xe2\x80\xa6"), addProfileClicked, e);
+	panel_button(row, _("Edit\xe2\x80\xa6"), editProfileClicked, e);
+	panel_button(row, _("Remove"), removeProfileClicked, e);
+	WMMapSubwidgets(row);
+	panel_tabs_end(e->panel);
+	row = panel_row(e->panel);
+	if (id && e->own)
+		panel_button(row, _("Remove Provider"), removeProviderClicked, e);
+	WMAddBoxSpace(row, 0, True);
+	panel_button(row, id ? _("Save") : _("Add"), saveProviderClicked, e);
+	WMMapSubwidgets(row);
+	panel_on_close(e->panel, editingClosed, e);
+	panel_show(e->panel);
+}
+
+static void providersOpen(Place *p, int i)
+{
+	(void)p;
+	if (providerKeys && i < WMGetPropListItemCount(providerKeys))
+		editProvider(WMGetFromPLString(WMGetFromPLArray(providerKeys, i)));
+}
+
+void provider_new(void)
+{
+	editProvider(NULL);
+}
+
+static void providersChosen(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	provider_new();
+}
+
+static void providersMenu(Place *p, WMMenu *m)
+{
+	(void)p;
+	WMAddMenuItem(m, _("New OAuth Provider\xe2\x80\xa6"), providersChosen, NULL);
+}
+
+/* --- the start ----------------------------------------------------------------------------------- */
+
+void passwords_start(void)
+{
+	kr.keyrings = WMCreateArray(4);
+	ac.accountRows = WMCreateArray(8);
+	ac.texts = WMCreateArrayWithDestructor(16, wfree);
+	ac.accounts.section = SECTION_ACCOUNTS;
+	ac.accounts.name = wstrdup(_("Accounts"));
+	ac.accounts.icon = "avatar-default";
+	ac.accounts.empty = _("No account yet: + then OAuth Account");
+	ac.accounts.count = accountsCount;
+	ac.accounts.row = accountsRow;
+	ac.accounts.open = accountsOpen;
+	ac.accounts.menu = accountsMenu;
+	ac.accounts.delete_item = accountsDelete;
+	ac.agents.section = SECTION_ACCOUNTS;
+	ac.agents.name = wstrdup(_("Agents"));
+	ac.agents.icon = "system-users";
+	ac.agents.empty = _("No agent may ask for anything");
+	ac.agents.count = agentsCount;
+	ac.agents.row = agentsRow;
+	ac.agents.open = agentsOpen;
+	ac.agents.menu = agentsMenu;
+	ac.agents.delete_item = agentsDelete;
+	view_add_place(&ac.accounts);
+	view_add_place(&ac.agents);
+	providersPlace.section = SECTION_ACCOUNTS;
+	providersPlace.name = wstrdup(_("Providers"));
+	providersPlace.icon = "network-workgroup";
+	providersPlace.empty = _("No provider yet: + then OAuth Provider");
+	providersPlace.count = providersCount;
+	providersPlace.row = providersRow;
+	providersPlace.open = providersOpen;
+	providersPlace.menu = providersMenu;
+	view_add_place(&providersPlace);
+	WMSecretsWatch(keyringChanged, &kr);
+	keyringsRefresh();
+	sealedRefresh();
+	askProviders();
+}

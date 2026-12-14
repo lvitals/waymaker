@@ -1,0 +1,550 @@
+/*
+ * test_broker.c -- an agent's way to an account, from end to end
+ *
+ * On a dbus-daemon of its own: the wmsecrets of the tree ($WMSECRETS)
+ * with the broker of the tests (tests/wmkeys-broker-test: the person
+ * always allows), a provider of the test's on the loopback (its token
+ * endpoint, its revocation, an API), and this program as the browser
+ * ($BROWSER: it answers the authorization page as the provider would).
+ *
+ * The client imported, a profile authorized (PKCE, state, the account
+ * read from the ID token), a grant asked for and given, an access token
+ * taken with it and never the refresh token; a forged grant, a profile
+ * not authorized, a provider not known: refused. The API reached with
+ * the token. Revoked: at the provider, and the grant worthless. The log
+ * of what the agents took holds no secret.
+ *
+ * Skipped where there is no dbus-daemon or no wmsecrets built.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#define _XOPEN_SOURCE 700
+#include "../broker.h"
+#include "test.h"
+
+#include <arpa/inet.h>
+#include <errno.h>
+#include <limits.h>
+#include <netinet/in.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#define ACCOUNT "me@example.com"
+#define CODE "the-code"
+#define REFRESH "rt-secret-1"
+
+static char work[256], runDir[300], keyring[300], address[400], serverLog[320];
+static char self[PATH_MAX], broker[PATH_MAX + 32], wmsecrets[PATH_MAX];
+static pid_t busPid = -1, serverPid = -1;
+static int port;
+
+static void pause_ms(int ms)
+{
+	struct timespec t = { ms / 1000, (long)(ms % 1000) * 1000000L };
+
+	nanosleep(&t, NULL);
+}
+
+static void appendFile(const char *path, const char *text)
+{
+	FILE *f = fopen(path, "a");
+
+	if (f) {
+		fputs(text, f);
+		fputc('\n', f);
+		fclose(f);
+	}
+}
+
+static char *readAll(const char *path)
+{
+	FILE *f = fopen(path, "r");
+	char *text = wmalloc(1 << 16);
+	size_t n = 0;
+
+	if (f) {
+		n = fread(text, 1, (1 << 16) - 1, f);
+		fclose(f);
+	}
+	text[n] = 0;
+	return text;
+}
+
+/* %XX and + of a query, in place */
+static void urlDecode(char *s)
+{
+	char *o = s;
+
+	for (; *s; s++) {
+		if (*s == '%' && s[1] && s[2]) {
+			char hex[3] = { s[1], s[2], 0 };
+
+			*o++ = (char)strtol(hex, NULL, 16);
+			s += 2;
+		} else {
+			*o++ = *s == '+' ? ' ' : *s;
+		}
+	}
+	*o = 0;
+}
+
+/* the value of name in query (new, decoded), NULL when not there */
+static char *param(const char *query, const char *name)
+{
+	size_t n = strlen(name);
+	const char *p = query;
+
+	while (p && *p) {
+		if (strncmp(p, name, n) == 0 && p[n] == '=') {
+			char *v = wstrndup(p + n + 1, strcspn(p + n + 1, "& \r\n"));
+
+			urlDecode(v);
+			return v;
+		}
+		p = strchr(p, '&');
+		if (p)
+			p++;
+	}
+	return NULL;
+}
+
+/* --- the browser: the provider's page answered as the person allowing it would ------------ */
+
+static int browserMain(const char *url)
+{
+	const char *query = strchr(url, '?');
+	char *redirect = query ? param(query + 1, "redirect_uri") : NULL;
+	char *state = query ? param(query + 1, "state") : NULL, request[1024];
+	struct sockaddr_in addr;
+	int fd, p;
+
+	appendFile(getenv("WMKEYS_TEST_BROWSER"), url);
+	if (redirect == NULL || state == NULL || sscanf(redirect, "http://127.0.0.1:%d", &p) != 1)
+		return 1;
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons((unsigned short)p);
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	if ((fd = socket(AF_INET, SOCK_STREAM, 0)) < 0 || connect(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0)
+		return 1;
+	snprintf(request, sizeof(request), "GET /?state=%s&code=" CODE " HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n", state);
+	if (write(fd, request, strlen(request)) < 0)
+		return 1;
+	while (read(fd, request, sizeof(request)) > 0)
+		;
+	close(fd);
+	return 0;
+}
+
+/* --- the provider ------------------------------------------------------------------------- */
+
+static void respond(int fd, int status, const char *body)
+{
+	char head[256];
+
+	snprintf(head, sizeof(head), "HTTP/1.1 %d X\r\nContent-Type: application/json\r\nContent-Length: %zu\r\n"
+		 "Connection: close\r\n\r\n", status, strlen(body));
+	if (write(fd, head, strlen(head)) < 0 || write(fd, body, strlen(body)) < 0)
+		return;
+}
+
+static void serve(int fd)
+{
+	char buf[16384], *body, *line, *idToken, *payload;
+	size_t have = 0;
+	ssize_t n;
+	long length = 0;
+
+	/* the head, then as much body as it says */
+	for (;;) {
+		n = read(fd, buf + have, sizeof(buf) - 1 - have);
+		if (n <= 0)
+			break;
+		have += (size_t)n;
+		buf[have] = 0;
+		if ((body = strstr(buf, "\r\n\r\n")) != NULL) {
+			char *cl = strstr(buf, "Content-Length: ");
+
+			length = cl ? atol(cl + 16) : 0;
+			if ((long)(have - (size_t)(body + 4 - buf)) >= length)
+				break;
+		}
+	}
+	buf[have] = 0;
+	body = strstr(buf, "\r\n\r\n");
+	body = body ? body + 4 : buf + have;
+	line = wstrndup(buf, strcspn(buf, "\r\n"));
+	{
+		char *entry = wstrprintf("%s %s%s", line, body, strstr(buf, "Bearer at-") ? " BEARER" : "");
+
+		appendFile(serverLog, entry);
+		wfree(entry);
+	}
+	if (strncmp(line, "POST /token", 11) == 0 && strstr(body, "grant_type=authorization_code")) {
+		Bool ok = strstr(body, "code=" CODE) && strstr(body, "code_verifier=") && strstr(body, "client_secret=cs-1");
+
+		payload = base64url_encode((const unsigned char *)"{\"email\":\"" ACCOUNT "\"}", strlen("{\"email\":\"" ACCOUNT "\"}"));
+		idToken = wstrprintf("{\"access_token\":\"at-1\",\"expires_in\":3600,\"refresh_token\":\"" REFRESH "\","
+				     "\"scope\":\"s.read\",\"id_token\":\"eyJhbGciOiJub25lIn0.%s.sig\"}", payload);
+		respond(fd, ok ? 200 : 400, ok ? idToken : "{\"error\":\"invalid_request\"}");
+		wfree(idToken);
+		wfree(payload);
+	} else if (strncmp(line, "POST /token", 11) == 0 && strstr(body, "grant_type=refresh_token")) {
+		if (strstr(body, "refresh_token=" REFRESH))
+			respond(fd, 200, "{\"access_token\":\"at-2\",\"expires_in\":3600}");
+		else
+			respond(fd, 400, "{\"error\":\"invalid_grant\"}");
+	} else if (strncmp(line, "POST /revoke", 12) == 0) {
+		respond(fd, 200, "{}");
+	} else if (strncmp(line, "GET /api", 8) == 0) {
+		respond(fd, strstr(buf, "Bearer at-") ? 200 : 401, "{}");
+	} else {
+		respond(fd, 404, "{}");
+	}
+	wfree(line);
+	close(fd);
+}
+
+static Bool startProvider(void)
+{
+	struct sockaddr_in addr;
+	socklen_t len = sizeof(addr);
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	if (fd < 0 || bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0 || listen(fd, 8) < 0 ||
+	    getsockname(fd, (struct sockaddr *)&addr, &len) < 0)
+		return False;
+	port = ntohs(addr.sin_port);
+	serverPid = fork();
+	if (serverPid == 0) {
+		for (;;) {
+			int c = accept(fd, NULL, NULL);
+
+			if (c >= 0)
+				serve(c);
+		}
+	}
+	close(fd);
+	return serverPid > 0;
+}
+
+static void writeProvider(void)
+{
+	char dir[400], path[480], *text;
+
+	snprintf(dir, sizeof(dir), "%s/data", work);
+	mkdir(dir, 0700);
+	snprintf(dir, sizeof(dir), "%s/data/wmkeys", work);
+	mkdir(dir, 0700);
+	snprintf(dir, sizeof(dir), "%s/data/wmkeys/providers", work);
+	mkdir(dir, 0700);
+	snprintf(path, sizeof(path), "%s/test.oauth", dir);
+	text = wstrprintf("{ Name = Test; ClientKey = installed;"
+			  " AuthorizationURL = \"https://accounts.example.com/auth\";"
+			  " TokenURL = \"http://127.0.0.1:%d/token\"; RevocationURL = \"http://127.0.0.1:%d/revoke\";"
+			  " TestURL = \"http://127.0.0.1:%d/api\"; IdentityScopes = (openid, email);"
+			  " AuthorizationParameters = { access_type = offline; };"
+			  " Profiles = { read = { Description = \"Read\"; Scopes = (\"s.read\"); };"
+			  " write = { Scopes = (\"s.write\"); }; }; }", port, port, port);
+	appendFile(path, text);
+	wfree(text);
+}
+
+/* --- the session: a bus, wmsecrets with the broker of the tests ------------------------------------ */
+
+static Bool startBus(void)
+{
+	char socket[320], arg[sizeof(address) + 16];
+	struct stat st;
+	int i;
+
+	snprintf(socket, sizeof(socket), "%s/bus", work);
+	snprintf(address, sizeof(address), "unix:path=%s", socket);
+	snprintf(arg, sizeof(arg), "--address=%s", address);
+	busPid = fork();
+	if (busPid == 0) {
+		execlp("dbus-daemon", "dbus-daemon", "--session", "--nofork", arg, (char *)NULL);
+		_exit(127);
+	}
+	for (i = 0; i < 400 && stat(socket, &st) != 0; i++)
+		pause_ms(5);
+	setenv("DBUS_SESSION_BUS_ADDRESS", address, 1);
+	return stat(socket, &st) == 0;
+}
+
+/* wmsecrets with argv, input on its input; its exit status */
+static int runSecrets(const char *input, const char *const *argv)
+{
+	int in[2], status = -1, i;
+	pid_t pid;
+
+	if (pipe(in) != 0)
+		return -2;
+	pid = fork();
+	if (pid == 0) {
+		dup2(in[0], 0);
+		close(in[0]);
+		close(in[1]);
+		execv(wmsecrets, (char *const *)argv);
+		_exit(127);
+	}
+	close(in[0]);
+	if (input && write(in[1], input, strlen(input)) < 0)
+		status = -3;
+	close(in[1]);
+	for (i = 0; i < 1000; i++) {
+		if (waitpid(pid, &status, WNOHANG) == pid)
+			return WIFEXITED(status) ? WEXITSTATUS(status) : -4;
+		pause_ms(10);
+	}
+	kill(pid, SIGKILL);
+	waitpid(pid, NULL, 0);
+	return -5;
+}
+
+static Bool startSession(void)
+{
+	const char *login[] = { "wmsecrets", "--login", "--keyring", keyring, "--helper", broker, NULL };
+	const char *session[] = { "wmsecrets", "--keyring", keyring, NULL };
+	char control[400];
+	struct stat st;
+	int i;
+
+	if (!startBus() || runSecrets("pw", login) != 0)
+		return False;
+	snprintf(control, sizeof(control), "%s/wmsecrets/control", runDir);
+	for (i = 0; i < 1000 && stat(control, &st) != 0; i++)
+		pause_ms(10);
+	return runSecrets(NULL, session) == 0;
+}
+
+/* --- asking the broker ------------------------------------------------------------------------ */
+
+static char why[512];
+
+/* the request (taken) asked; its answer (new), NULL with why */
+static WMPropList *ask(WMPropList *request)
+{
+	char *w = NULL;
+	WMPropList *answer = proto_ask(request, &w);
+
+	WMReleasePropList(request);
+	snprintf(why, sizeof(why), "%s", w ? w : "");
+	wfree(w);
+	return answer;
+}
+
+static int count(const char *text, const char *what)
+{
+	int n = 0;
+
+	for (; (text = strstr(text, what)) != NULL; text++)
+		n++;
+	return n;
+}
+
+static void testAgentsWay(void)
+{
+	WMPropList *a;
+	char *grant = NULL, *forged, *log, *path;
+
+	CHECK(startSession());
+
+	/* what the window lists */
+	a = ask(pl_dict("Op", "Providers", NULL));
+	CHECK(a != NULL && pl_get(pl_get(a, "Providers"), "test") != NULL);
+	if (a)
+		WMReleasePropList(a);
+
+	/* a provider of the person's: kept, listed as theirs, removed; only https */
+	{
+		WMPropList *p = pl_dict("Name", "Other", "AuthorizationURL", "https://other.example/auth", "TokenURL",
+					"https://other.example/token", NULL), *r = pl_dict("Op", "SaveProvider", "Id", "other", NULL);
+
+		pl_put(r, "Provider", WMDeepCopyPropList(p));
+		a = ask(r);
+		CHECK(a != NULL);
+		if (a)
+			WMReleasePropList(a);
+		a = ask(pl_dict("Op", "Providers", NULL));
+		CHECK(a != NULL && pl_get_str(pl_get(pl_get(a, "Providers"), "other"), "Own") &&
+		      strcmp(pl_get_str(pl_get(pl_get(a, "Providers"), "other"), "Own"), "YES") == 0);
+		if (a)
+			WMReleasePropList(a);
+		a = ask(pl_dict("Op", "SaveProvider", "Id", "../evil", "Remove", "YES", NULL));
+		CHECK(a == NULL && *why);
+		a = ask(pl_dict("Op", "SaveProvider", "Id", "other", "Remove", "YES", NULL));
+		CHECK(a != NULL);
+		if (a)
+			WMReleasePropList(a);
+		a = ask(pl_dict("Op", "Providers", NULL));
+		CHECK(a != NULL && pl_get(pl_get(a, "Providers"), "other") == NULL);
+		if (a)
+			WMReleasePropList(a);
+		pl_put_str(p, "TokenURL", "http://other.example/token");
+		r = pl_dict("Op", "SaveProvider", "Id", "other", NULL);
+		pl_put(r, "Provider", p);
+		a = ask(r);
+		CHECK(a == NULL && *why);
+	}
+
+	/* the client: refused when it is not one, kept when it is */
+	a = ask(pl_dict("Op", "ImportClient", "Account", ACCOUNT, "Provider", "test", "Json", "{\"web\": {}}", NULL));
+	CHECK(a == NULL && *why);
+	a = ask(pl_dict("Op", "ImportClient", "Account", ACCOUNT, "Provider", "nowhere", "Json", "{}", NULL));
+	CHECK(a == NULL);
+	a = ask(pl_dict("Op", "ImportClient", "Account", ACCOUNT, "Provider", "test", "Testing", "yes", "Json",
+			"{\"installed\": {\"client_id\": \"cid-1\", \"client_secret\": \"cs-1\"}}", NULL));
+	CHECK(a != NULL);
+	if (a)
+		WMReleasePropList(a);
+
+	/* an agent before anything is authorized: refused */
+	a = ask(pl_dict("Op", "RequestGrant", "Agent", "bot", "Account", ACCOUNT, "Profile", "read", NULL));
+	CHECK(a == NULL);
+
+	/* authorized in the "browser": PKCE and state on the page, the code exchanged */
+	a = ask(pl_dict("Op", "Authorize", "Account", ACCOUNT, "Profile", "read", NULL));
+	CHECK(a != NULL);
+	if (a == NULL)
+		fprintf(stderr, "  authorize: %s\n", why);
+	else
+		WMReleasePropList(a);
+	snprintf(why, sizeof(why), "%s/browser", work);
+	log = readAll(why);
+	CHECK(strstr(log, "code_challenge_method=S256") && strstr(log, "code_challenge=") && strstr(log, "access_type=offline"));
+	CHECK(strstr(log, "scope=openid") && strstr(log, "s.read") && strstr(log, "login_hint=me%40example.com"));
+	wfree(log);
+
+	/* a grant asked for (allowed: the broker of the tests) */
+	a = ask(pl_dict("Op", "RequestGrant", "Agent", "bot", "Account", ACCOUNT, "Profile", "read", "Days", "1", NULL));
+	CHECK(a != NULL && pl_get_str(a, "Grant") && strncmp(pl_get_str(a, "Grant"), GRANT_PREFIX ".", 5) == 0);
+	if (a) {
+		grant = wstrdup(pl_get_str(a, "Grant") ? pl_get_str(a, "Grant") : "");
+		WMReleasePropList(a);
+	}
+	if (grant == NULL || *grant == 0) {
+		wfree(grant);
+		return;
+	}
+
+	/* the agent's token: the one in memory, no refresh; the refresh token never given */
+	a = ask(pl_dict("Op", "Token", "Grant", grant, NULL));
+	CHECK(a != NULL);
+	if (a) {
+		CHECK_STR(pl_get_str(a, "Token"), "at-1");
+		CHECK_STR(pl_get_str(a, "Account"), ACCOUNT);
+		CHECK(strstr(WMGetPropListDescription(a, False), REFRESH) == NULL);
+		WMReleasePropList(a);
+	}
+	log = readAll(serverLog);
+	CHECK_INT(count(log, "grant_type=refresh_token"), 0);
+	wfree(log);
+
+	/* a grant forged from the real one (its secret changed): refused */
+	forged = wstrdup(grant);
+	forged[strlen(forged) - 1] = forged[strlen(forged) - 1] == 'A' ? 'B' : 'A';
+	a = ask(pl_dict("Op", "Token", "Grant", forged, NULL));
+	CHECK(a == NULL);
+	a = ask(pl_dict("Op", "Token", "Grant", "wmk1.nothing.here", NULL));
+	CHECK(a == NULL);
+	a = ask(pl_dict("Op", "Token", "Grant", "not-a-grant", NULL));
+	CHECK(a == NULL);
+	wfree(forged);
+
+	/* the API reached with the token */
+	a = ask(pl_dict("Op", "Test", "Account", ACCOUNT, "Profile", "read", "Provider", "test", NULL));
+	CHECK(a != NULL && pl_get_str(a, "Test") && strcmp(pl_get_str(a, "Test"), "200") == 0);
+	if (a)
+		WMReleasePropList(a);
+
+	/* revoked: at the provider (the refresh token), the grant no longer worth anything */
+	a = ask(pl_dict("Op", "Revoke", "Account", ACCOUNT, "Profile", "read", NULL));
+	CHECK(a != NULL);
+	if (a)
+		WMReleasePropList(a);
+	log = readAll(serverLog);
+	CHECK(strstr(log, "POST /revoke") && strstr(log, "token=" REFRESH));
+	wfree(log);
+	a = ask(pl_dict("Op", "Token", "Grant", grant, NULL));
+	CHECK(a == NULL);
+
+	/* the log: who took what, and no secret */
+	path = wstrprintf("%s/state/waymaker/wmkeys.log", work);
+	log = readAll(path);
+	CHECK(strstr(log, "token") && strstr(log, "bot") && strstr(log, "granted") && strstr(log, "refused"));
+	CHECK(strstr(log, "at-1") == NULL && strstr(log, REFRESH) == NULL && strstr(log, strrchr(grant, '.') + 1) == NULL);
+	wfree(log);
+	wfree(path);
+	memset(grant, 0, strlen(grant));
+	wfree(grant);
+}
+
+int main(int argc, char **argv)
+{
+	const char *built = getenv("WMSECRETS");
+	char cmd[400], path[PATH_MAX];
+
+	if (getenv("WMKEYS_TEST_BROWSER") && argc > 1)
+		return browserMain(argv[argc - 1]);
+	if (realpath(argv[0], self) == NULL)
+		return 1;
+	snprintf(path, sizeof(path), "%s", self);
+	*strrchr(path, '/') = 0;
+	snprintf(broker, sizeof(broker), "%s/wmkeys-broker-test", path);
+	if (built == NULL || realpath(built, wmsecrets) == NULL || access(wmsecrets, X_OK) != 0) {
+		printf("%-28s skipped: no wmsecrets built ($WMSECRETS)\n", __FILE__);
+		return 0;
+	}
+	if (system("command -v dbus-daemon >/dev/null 2>&1") != 0) {
+		printf("%-28s skipped: no dbus-daemon\n", __FILE__);
+		return 0;
+	}
+	WMInitializeApplication("test_broker", NULL, NULL);
+	snprintf(work, sizeof(work), "/tmp/wmkeys-broker-%ld", (long)getpid());
+	mkdir(work, 0700);
+	snprintf(runDir, sizeof(runDir), "%s/run", work);
+	mkdir(runDir, 0700);
+	snprintf(keyring, sizeof(keyring), "%s/keyring", work);
+	snprintf(serverLog, sizeof(serverLog), "%s/provider", work);
+	snprintf(path, sizeof(path), "%s/data", work);
+	setenv("XDG_DATA_HOME", path, 1);
+	setenv("XDG_DATA_DIRS", "/nonexistent", 1);
+	snprintf(path, sizeof(path), "%s/state", work);
+	setenv("XDG_STATE_HOME", path, 1);
+	setenv("XDG_RUNTIME_DIR", runDir, 1);
+	setenv("BROWSER", self, 1);
+	snprintf(path, sizeof(path), "%s/browser", work);
+	setenv("WMKEYS_TEST_BROWSER", path, 1);
+	setenv("WMSECRETS_TEST_FAST", "1", 1);
+	unsetenv("WAYLAND_DISPLAY");
+	signal(SIGPIPE, SIG_IGN);
+	if (!startProvider()) {
+		printf("%-28s skipped: no loopback port\n", __FILE__);
+		return 0;
+	}
+	writeProvider();
+	RUN(testAgentsWay);
+	if (serverPid > 0) {
+		kill(serverPid, SIGTERM);
+		waitpid(serverPid, NULL, 0);
+	}
+	if (busPid > 0) {
+		kill(busPid, SIGTERM);
+		waitpid(busPid, NULL, 0);
+	}
+	snprintf(cmd, sizeof(cmd), "rm -rf %s", work);
+	if (system(cmd) != 0)
+		fprintf(stderr, "could not remove %s\n", work);
+	return testsDone();
+}

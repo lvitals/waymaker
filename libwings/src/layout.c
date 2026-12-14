@@ -2,6 +2,7 @@
  * layout.c -- the size a widget needs for what it shows
  *
  * Labels and buttons from their text in their font and their image,
+ * tab views from their largest page under the row of tabs,
  * pop-up buttons from their longest item, text fields from their font,
  * boxes from what they hold. A widget given a size of its own
  * (WMSetWidgetPreferredSize) keeps it; one this does not know keeps the
@@ -39,6 +40,8 @@ Bool W_WidgetMeasures(WMWidget *w)
 	case WC_MenuBar:
 	case WC_TabBar:
 		return True;
+	case WC_TabView:
+		return W_TabViewMeasures(w);	/* its pages boxes: the largest of them */
 	case WC_Frame:
 		return frameContent(view) != NULL;	/* a frame filled by a box: the box and its edges */
 	default:
@@ -74,6 +77,9 @@ WMSize WMGetWidgetPreferredSize(WMWidget *w)
 		break;
 	case WC_TabBar:
 		size = W_TabBarPreferredSize(w);
+		break;
+	case WC_TabView:
+		size = W_TabViewPreferredSize(w);
 		break;
 	case WC_List:
 		size = W_ListPreferredSize(w);
@@ -138,6 +144,8 @@ int W_PreferredHeightForWidth(WMWidget *w, int width)
 		return W_ButtonHeightForWidth(w, width);
 	case WC_Box:
 		return W_BoxHeightForWidth(w, width);
+	case WC_TabView:
+		return W_TabViewHeightForWidth(w, width);
 	case WC_Frame:
 		if ((c = frameContent(W_VIEW(w))) == NULL)
 			return -1;

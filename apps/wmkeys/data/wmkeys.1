@@ -1,0 +1,73 @@
+.TH WMKEYS 1 "2026" "waymaker" "User Commands"
+.SH NAME
+wmkeys \- the passwords and keys of the session
+.SH SYNOPSIS
+.B wmkeys
+.br
+.B wmkeys
+.I command
+.RI [ options ]
+.SH DESCRIPTION
+Without arguments,
+.B wmkeys
+opens its window: the keyrings of the Secret Service and their passwords,
+the OAuth accounts and providers, the agents' access, the OpenSSH keys of
+~/.ssh, the GnuPG keys and the certificates.
+.PP
+Any provider of OAuth 2.0 is described in the window (+, OAuth Provider):
+its issuer fills its addresses (OpenID Connect Discovery), or they are
+written as its documentation gives them. Providers are files
+.I NAME.oauth
+in $XDG_DATA_HOME/wmkeys/providers (the person's) and in
+$XDG_DATA_DIRS/wmkeys/providers.
+.PP
+The OAuth clients and refresh tokens are sealed in the keyring: only the
+helper
+.B wmkeys-broker
+reads them. An agent gets a grant, allowed on screen, and with it asks
+for access tokens that last an hour; the grant is revoked at any time.
+.SH COMMANDS
+.TP
+.BR token " [" \-\-grant\-file " FILE] [" \-\-json ]
+An access token for the grant in $WMKEYS_GRANT or FILE.
+.TP
+.BR request " \-\-agent NAME \-\-account ADDRESS \-\-profile PROFILE [\-\-days N] [\-\-save FILE]"
+Asks for a grant; the person allows it in a window.
+.TP
+.BR import\-client " \-\-account ADDRESS \-\-provider NAME [\-\-testing] FILE"
+Keeps an OAuth client (its JSON) sealed.
+.TP
+.BR authorize " \-\-account ADDRESS \-\-profile PROFILE"
+Authorizes a profile in the browser.
+.TP
+.BR test " \-\-account ADDRESS \-\-profile PROFILE"
+Tries the profile's token on the provider.
+.TP
+.BR revoke " \-\-account ADDRESS \-\-profile PROFILE"
+Revokes a profile at the provider and forgets it.
+.TP
+.BI revoke\-grant " ID"
+Revokes an agent's grant.
+.TP
+.B list
+The accounts, profiles and grants.
+.TP
+.B providers
+The providers known.
+.SH ENVIRONMENT
+.TP
+.B WMKEYS_GRANT
+The grant of
+.BR "wmkeys token" .
+.TP
+.B BROWSER
+Opens the provider's page when there is no display.
+.SH FILES
+.TP
+.I $XDG_STATE_HOME/waymaker/wmkeys.log
+What the agents asked for, and when (never a secret).
+.SH SEE ALSO
+.BR wmsecrets (1),
+.BR ssh\-keygen (1),
+.BR gpg (1),
+.BR gpgsm (1)

@@ -931,3 +931,82 @@ void WMDestroyTabViewItem(WMTabViewItem *item)
 	/* the view belongs to the widget tree and is destroyed with it */
 	wfree(item);
 }
+
+/* --- what it needs (layout.c): its largest page, the row of tabs above it -------------------------- */
+
+static WMSize pageNeeds(W_View *v)
+{
+	return v->self && W_WidgetMeasures(v->self) ? WMGetWidgetPreferredSize(v->self) : v->size;
+}
+
+/* the width of the names in a row, nothing scrolled */
+static int tabsWidth(TabView *tPtr)
+{
+	int i, n = itemCount(tPtr), total = 0;
+
+	for (i = 0; i < n; i++) {
+		const char *label = itemAt(tPtr, i)->label;
+
+		if (underlined(tPtr))
+			total += (label ? WMWidthOfString(tPtr->boldFont, label, -1) : 0) +
+				 2 * (tPtr->flags.separators ? UL_PAD_SEP : UL_PAD_MIN);
+		else
+			total += (label ? WMWidthOfString(tPtr->font, label, -1) : 0) + 2 * (TAB_SLANT + TAB_PADDING) - overlap(tPtr);
+	}
+	return hasTabs(tPtr) ? total + 2 * (underlined(tPtr) ? 0 : SIDE_MARGIN) + overlap(tPtr) : 0;
+}
+
+WMSize W_TabViewPreferredSize(WMWidget *w)
+{
+	TabView *tPtr = (TabView *)w;
+	int i, b = pageBorder(tPtr), width = 0, height = 0;
+	WMSize s;
+
+	for (i = 0; i < itemCount(tPtr); i++) {
+		W_View *v = itemAt(tPtr, i)->view;
+
+		if (v == NULL)
+			continue;
+		s = pageNeeds(v);
+		width = WMAX(width, (int)s.width);
+		height = WMAX(height, (int)s.height);
+	}
+	s.width = (unsigned)WMAX(tabsWidth(tPtr), width + 3 * b);
+	s.height = (unsigned)(height + tPtr->tabHeight + 3 * b);
+	return s;
+}
+
+/* at this width the pages wrap their texts: as tall as the tallest of them */
+int W_TabViewHeightForWidth(WMWidget *w, int width)
+{
+	TabView *tPtr = (TabView *)w;
+	int i, b = pageBorder(tPtr), inner = width - 3 * b, height = 0;
+
+	for (i = 0; i < itemCount(tPtr); i++) {
+		W_View *v = itemAt(tPtr, i)->view;
+		int h;
+
+		if (v == NULL)
+			continue;
+		h = v->self && W_WidgetMeasures(v->self) ? W_PreferredHeightForWidth(v->self, inner) : -1;
+		height = WMAX(height, h >= 0 ? h : (int)pageNeeds(v).height);
+	}
+	return height + tPtr->tabHeight + 3 * b;
+}
+
+/* it measures itself when each of its pages does (boxes...); else it keeps the size it was given */
+Bool W_TabViewMeasures(WMWidget *w)
+{
+	TabView *tPtr = (TabView *)w;
+	int i;
+
+	if (itemCount(tPtr) == 0)
+		return False;
+	for (i = 0; i < itemCount(tPtr); i++) {
+		W_View *v = itemAt(tPtr, i)->view;
+
+		if (v == NULL || v->self == NULL || !W_WidgetMeasures(v->self))
+			return False;
+	}
+	return True;
+}

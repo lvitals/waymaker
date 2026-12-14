@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Passwords and Keys
+Name[pt_BR]=Senhas e chaves
+Comment=Manage the keyrings, passwords, OAuth accounts, agents' access, SSH and OpenPGP keys, and certificates
+Comment[pt_BR]=Gerencia chaveiros, senhas, contas OAuth, acesso de agentes, chaves SSH e OpenPGP e certificados
+Exec=wmkeys
+Icon=dialog-password
+Terminal=false
+Categories=Utility;Security;
+Keywords=password;keyring;secret;ssh;gpg;pgp;oauth;certificate;agent;

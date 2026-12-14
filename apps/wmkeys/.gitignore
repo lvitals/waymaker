@@ -1,0 +1,7 @@
+wmkeys
+wmkeys-broker
+*.o
+catalog.c
+tests/test_json
+tests/test_broker
+tests/wmkeys-broker-test

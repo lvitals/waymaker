@@ -35,7 +35,10 @@ WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I$(WINGS)/src -I$(WINGS)/tests $(CPPFLAGS)
 
-OBJS = main.o store.o service.o prompt.o control.o dh.o catalog.o
+OBJS = main.o store.o service.o prompt.o control.o dh.o helper.o catalog.o
+# where the keyring's helper is (wmkeys-broker, of apps/wmkeys): the only program given sealed items
+LIBEXECDIR = $(PREFIX)/libexec
+HELPER_FLAGS = -DWMSECRETS_HELPER='"$(LIBEXECDIR)/wmkeys-broker"'
 HEADERS = wmsecrets.h
 PO_FILES = po/pt_BR.po
 TESTS = tests/test_store tests/test_service
@@ -54,7 +57,7 @@ $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
 pot: FORCE $(WINGS)/tools/po2c
-	$(WINGS)/tools/po2c -x po/wmsecrets.pot main.c prompt.c service.c
+	$(WINGS)/tools/po2c -x po/wmsecrets.pot main.c prompt.c service.c helper.c
 
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
@@ -64,6 +67,9 @@ $(WINGS)/libwings.so: FORCE
 
 FORCE:
 	@test -n "$(WINGS)" || { echo "WINGS is not set: build from the top Makefile, or make WINGS=/path/to/libwings" >&2; exit 1; }
+
+helper.o: helper.c $(HEADERS)
+	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) $(HELPER_FLAGS) -I. -c -o $@ helper.c
 
 .c.o:
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -I. -c -o $@ $<
@@ -91,8 +97,10 @@ install: FORCE wmsecrets
 	cd $(WINGS) && $(MAKE) install-so PREFIX=$(PREFIX)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(SYSCONFDIR)/xdg/autostart $(DESTDIR)$(PREFIX)/lib/systemd/user \
 		$(DESTDIR)$(PREFIX)/share/man/man1
+	# the helper where this PREFIX puts it
+	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) $(HELPER_FLAGS) -I. -c -o helper.installed.o helper.c
 	# put beside it, then renamed over it: one being run is replaced too, and goes on as it was
-	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/wmsecrets.new $(OBJS) $(WINGS_LINK_INSTALLED) $(LIBS)
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/wmsecrets.new `echo $(OBJS) | sed s/helper.o/helper.installed.o/` $(WINGS_LINK_INSTALLED) $(LIBS)
 	chmod 755 $(DESTDIR)$(PREFIX)/bin/wmsecrets.new
 	mv -f $(DESTDIR)$(PREFIX)/bin/wmsecrets.new $(DESTDIR)$(PREFIX)/bin/wmsecrets
 	cp data/wmsecrets.desktop $(DESTDIR)$(SYSCONFDIR)/xdg/autostart/wmsecrets.desktop
@@ -109,6 +117,6 @@ uninstall:
 	else rm -f $(DESTDIR)$(SYSCONFDIR)/xdg/autostart/wmsecrets.desktop; fi
 
 clean:
-	rm -f wmsecrets $(OBJS) catalog.c $(TESTS) tests/*.o
+	rm -f wmsecrets $(OBJS) helper.installed.o catalog.c $(TESTS) tests/*.o
 
 .PHONY: all test check pot install uninstall clean FORCE

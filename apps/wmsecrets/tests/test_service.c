@@ -16,6 +16,7 @@
 #include "WINGsP.h"
 #include "test.h"
 #include "../wmsecrets.h"
+#include <WINGs/WSecrets.h>
 
 #include <sodium.h>
 
@@ -23,7 +24,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -93,6 +97,39 @@ static int run(const char *input, const char *a1, const char *a2, const char *a3
 		close(in[0]);
 		close(in[1]);
 		execl("./wmsecrets", "wmsecrets", a1, a2, a3, (char *)NULL);
+		_exit(127);
+	}
+	close(in[0]);
+	if (input && write(in[1], input, strlen(input)) < 0)
+		status = -3;
+	close(in[1]);
+	if (!wait)
+		return -1;
+	for (i = 0; i < 1000; i++) {
+		if (waitpid(pid, &status, WNOHANG) == pid)
+			return WIFEXITED(status) ? WEXITSTATUS(status) : -4;
+		pause_ms(10);
+	}
+	kill(pid, SIGKILL);
+	waitpid(pid, NULL, 0);
+	return -5;
+}
+
+/* ./wmsecrets with the arguments of argv (argv[0] its name), what to write on its input; as run() */
+static int runArgs(const char *input, const char *const *argv, Bool wait)
+{
+	int in[2];
+	pid_t pid;
+	int status = -1, i;
+
+	if (pipe(in) != 0)
+		return -2;
+	pid = fork();
+	if (pid == 0) {
+		dup2(in[0], 0);
+		close(in[0]);
+		close(in[1]);
+		execv("./wmsecrets", (char *const *)argv);
 		_exit(127);
 	}
 	close(in[0]);
@@ -480,9 +517,234 @@ static void testWithoutLogin(void)
 	stopBus();
 }
 
-int main(void)
+/* --- sealed items and the keyring's helper (helper.c) ------------------------------------ */
+
+static char helperProgram[PATH_MAX], helperOut[320];
+
+/* a message on the pair: its length, then the property list */
+static void helperSend(int fd, const char *text)
+{
+	size_t len = strlen(text);
+	unsigned char head[4] = { (unsigned char)(len >> 24), (unsigned char)(len >> 16), (unsigned char)(len >> 8),
+				  (unsigned char)len };
+
+	if (write(fd, head, 4) != 4 || write(fd, text, len) != (ssize_t)len)
+		_exit(3);
+}
+
+static WMPropList *helperRead(int fd)
+{
+	unsigned char head[4];
+	size_t len, have = 0;
+	char *text;
+	WMPropList *pl;
+
+	if (read(fd, head, 4) != 4)
+		return NULL;
+	len = ((size_t)head[0] << 24) | ((size_t)head[1] << 16) | ((size_t)head[2] << 8) | head[3];
+	text = wmalloc(len + 1);
+	while (have < len) {
+		ssize_t n = read(fd, text + have, len - have);
+
+		if (n <= 0)
+			break;
+		have += (size_t)n;
+	}
+	text[have] = 0;
+	pl = WMCreatePropListFromDescription(text);
+	wfree(text);
+	return pl;
+}
+
+static const char *plString(WMPropList *d, const char *key)
+{
+	WMPropList *k = WMCreatePLString(key), *v = d && WMIsPLDictionary(d) ? WMGetFromPLDictionary(d, k) : NULL;
+
+	WMReleasePropList(k);
+	return v && WMIsPLString(v) ? WMGetFromPLString(v) : NULL;
+}
+
+/*
+ * The test program as the keyring's helper (started by wmsecrets): the
+ * connection that started it accepted on 3; on the pair (4) a sealed item
+ * kept, then read back; what it read written to a file for the test
+ */
+static int helperMain(void)
+{
+	WMPropList *a, *items, *item, *k, *secret;
+	FILE *f;
+	int conn = accept(3, NULL, NULL);
+	const char *out = getenv("WMSECRETS_TEST_HELPER_OUT");
+
+	if (conn >= 0)
+		close(conn);
+	helperSend(4, "{Id = 1; Op = Unlock;}");
+	a = helperRead(4);
+	if (a == NULL || plString(a, "Error"))
+		return 4;
+	WMReleasePropList(a);
+	helperSend(4, "{Id = 2; Op = Put; Label = Token; Attributes = {account = \"a@b\"; kind = refresh;}; "
+		      "Secret = <746f6b313233>;}");
+	a = helperRead(4);
+	if (a == NULL || plString(a, "Error"))
+		return 5;
+	WMReleasePropList(a);
+	helperSend(4, "{Id = 3; Op = Get; Attributes = {account = \"a@b\";};}");
+	a = helperRead(4);
+	k = WMCreatePLString("Items");
+	items = a ? WMGetFromPLDictionary(a, k) : NULL;
+	WMReleasePropList(k);
+	item = items && WMIsPLArray(items) && WMGetPropListItemCount(items) == 1 ? WMGetFromPLArray(items, 0) : NULL;
+	k = WMCreatePLString("Secret");
+	secret = item ? WMGetFromPLDictionary(item, k) : NULL;
+	WMReleasePropList(k);
+	if (out && (f = fopen(out, "w")) != NULL) {
+		if (secret && WMIsPLData(secret))
+			fwrite(WMGetPLDataBytes(secret), 1, (size_t)WMGetPLDataLength(secret), f);
+		fclose(f);
+	}
+	return 0;
+}
+
+/* a property list of attributes as a{ss} arguments: account=a@b, and the sealed one when asked */
+static WMPropList *accountAttrs(Bool sealed)
+{
+	WMPropList *k = WMCreatePLString("account"), *v = WMCreatePLString("a@b");
+	WMPropList *d = WMCreatePLDictionary(k, v, NULL);
+
+	WMReleasePropList(k);
+	WMReleasePropList(v);
+	if (sealed) {
+		k = WMCreatePLString(WMSecretSealedAttribute);
+		v = WMCreatePLString("yes");
+		WMPutInPLDictionary(d, k, v);
+		WMReleasePropList(k);
+		WMReleasePropList(v);
+	}
+	return d;
+}
+
+/* the helper started by a connection, given a sealed item; the programs on the bus see it, never its secret */
+static void testSealed(void)
+{
+	char other[320], socketPath[320], text[64] = "";
+	const char *argv[] = { "wmsecrets", "--login", "--keyring", other, "--helper", helperProgram, NULL };
+	struct sockaddr_un addr;
+	WMPropList *out, *item, *session;
+	Bool err;
+	FILE *f;
+	int fd, i;
+
+	snprintf(other, sizeof(other), "%s/sealed-keyring", work);
+	snprintf(helperOut, sizeof(helperOut), "%s/helper-out", work);
+	setenv("WMSECRETS_TEST_HELPER_OUT", helperOut, 1);
+	CHECK(startBus());
+	CHECK_INT(runArgs("pw", argv, True), 0);
+	CHECK(controlReady());
+	CHECK_INT(run(NULL, "--keyring", other, NULL, True), 0);
+
+	/* a program reaching the helper: it is started */
+	snprintf(socketPath, sizeof(socketPath), "%s/run/waymaker/keys", work);
+	for (i = 0; i < 200 && access(socketPath, F_OK) != 0; i++)
+		pause_ms(10);
+	memset(&addr, 0, sizeof(addr));
+	addr.sun_family = AF_UNIX;
+	if (strlen(socketPath) < sizeof(addr.sun_path))
+		memcpy(addr.sun_path, socketPath, strlen(socketPath) + 1);
+	fd = socket(AF_UNIX, SOCK_STREAM, 0);
+	CHECK(fd >= 0 && connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0);
+	if (fd >= 0)
+		close(fd);
+	for (i = 0; i < 500; i++) {
+		if ((f = fopen(helperOut, "r")) != NULL) {
+			size_t n = fread(text, 1, sizeof(text) - 1, f);
+
+			text[n] = 0;
+			fclose(f);
+			if (n > 0)
+				break;
+		}
+		pause_ms(10);
+	}
+	CHECK_STR(text, "tok123");	/* kept by the helper, read back by it */
+
+	raw = WMDBusOpenSession();
+	CHECK(raw != NULL);
+	if (raw == NULL)
+		return;
+	/* found on the bus, its label and attributes shown */
+	out = call(BASE, "org.freedesktop.Secret.Service", "SearchItems", "a{ss}",
+		   WMCreatePLArray(accountAttrs(False), NULL), &err);
+	CHECK(!err && countOf(out, 0) == 1);
+	item = out && countOf(out, 0) == 1 ? WMRetainPropList(WMGetFromPLArray(WMGetFromPLArray(out, 0), 0)) : NULL;
+	if (out)
+		WMReleasePropList(out);
+	if (item == NULL) {
+		WMDBusClose(raw);
+		raw = NULL;
+		stopBus();
+		return;
+	}
+	out = call(BASE, "org.freedesktop.Secret.Service", "OpenSession", "sv",
+		   WMCreatePLArray(WMCreatePLString("plain"), WMDBusVariant("s", WMCreatePLString("")), NULL), &err);
+	session = WMCreatePLString(stringOf(out, 1));
+	if (out)
+		WMReleasePropList(out);
+	/* its secret: left out of GetSecrets, refused by GetSecret */
+	out = call(BASE, "org.freedesktop.Secret.Service", "GetSecrets", "aoo",
+		   WMCreatePLArray(WMCreatePLArray(WMRetainPropList(item), NULL), WMRetainPropList(session), NULL), &err);
+	CHECK(!err && out && WMGetPropListItemCount(WMGetFromPLArray(out, 0)) == 0);
+	if (out)
+		WMReleasePropList(out);
+	out = call(WMGetFromPLString(item), "org.freedesktop.Secret.Item", "GetSecret", "o",
+		   WMCreatePLArray(WMRetainPropList(session), NULL), &err);
+	CHECK(err);
+	if (out)
+		WMReleasePropList(out);
+	/* nor changed: its attributes, its secret */
+	out = call(WMGetFromPLString(item), "org.freedesktop.DBus.Properties", "Set", "ssv",
+		   WMCreatePLArray(WMCreatePLString("org.freedesktop.Secret.Item"), WMCreatePLString("Attributes"),
+				   WMDBusVariant("a{ss}", accountAttrs(False)), NULL), &err);
+	CHECK(err);
+	if (out)
+		WMReleasePropList(out);
+	/* nor made by a program */
+	{
+		WMPropList *props = WMCreatePLDictionary(NULL, NULL), *k = WMCreatePLString("org.freedesktop.Secret.Item.Attributes");
+		WMPropList *v = WMDBusVariant("a{ss}", accountAttrs(True)), *secret;
+
+		WMPutInPLDictionary(props, k, v);
+		WMReleasePropList(k);
+		WMReleasePropList(v);
+		secret = WMCreatePLArray(WMRetainPropList(session), WMCreatePLDataWithBytes((const unsigned char *)"", 0),
+					 WMCreatePLDataWithBytes((const unsigned char *)"evil", 4), WMCreatePLString("text/plain"), NULL);
+		out = call(BASE "/collection/login", "org.freedesktop.Secret.Collection", "CreateItem", "a{sv}(oayays)b",
+			   WMCreatePLArray(props, secret, WMCreatePLString("YES"), NULL), &err);
+		CHECK(err);
+		if (out)
+			WMReleasePropList(out);
+	}
+	/* deleted by the person (the keyring's manager): allowed */
+	out = call(WMGetFromPLString(item), "org.freedesktop.Secret.Item", "Delete", "", NULL, &err);
+	CHECK(!err);
+	if (out)
+		WMReleasePropList(out);
+	WMReleasePropList(session);
+	WMReleasePropList(item);
+	WMDBusClose(raw);
+	raw = NULL;
+	stopBus();
+}
+
+int main(int argc, char **argv)
 {
 	char cmd[400], run_[300];
+
+	(void)argc;
+	if (getenv("WMKEYS_FROM_KEYRING"))
+		return helperMain();
+	if (realpath(argv[0], helperProgram) == NULL)
+		return 1;
 
 	if (system("command -v dbus-daemon >/dev/null 2>&1") != 0) {
 		printf("%-30s skipped: no dbus-daemon\n", __FILE__);
@@ -501,6 +763,7 @@ int main(void)
 	RUN(testLogin);
 	RUN(testPasswordChanged);
 	RUN(testWithoutLogin);
+	RUN(testSealed);
 	snprintf(cmd, sizeof(cmd), "rm -rf %s", work);
 	if (system(cmd) != 0)
 		fprintf(stderr, "could not remove %s\n", work);

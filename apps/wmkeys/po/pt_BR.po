@@ -1,0 +1,1788 @@
+# Portuguese (Brazil) translation of wmkeys.
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: wmkeys\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "unknown command (wmkeys --help)"
+msgstr "comando desconhecido (wmkeys --help)"
+
+msgid "no display: the window needs a Wayland session (or a command: wmkeys --help)"
+msgstr "sem tela: a janela precisa de uma sessão Wayland (ou de um comando: wmkeys --help)"
+
+msgid "Passwords"
+msgstr "Senhas"
+
+msgid "Accounts and Agents"
+msgstr "Contas e agentes"
+
+msgid "Keys"
+msgstr "Chaves"
+
+msgid "Certificates"
+msgstr "Certificados"
+
+msgid "Filter items:"
+msgstr "Filtrar itens:"
+
+msgid "Properties"
+msgstr "Propriedades"
+
+msgid "Nothing found"
+msgstr "Nada encontrado"
+
+msgid "This collection seems to be empty"
+msgstr "Esta coleção parece estar vazia"
+
+msgid "Copy secret"
+msgstr "Copiar segredo"
+
+msgid "Export…"
+msgstr "Exportar…"
+
+msgid "Delete"
+msgstr "Excluir"
+
+msgid "Configure Key for Secure Shell…"
+msgstr "Configurar chave para Secure Shell…"
+
+msgid "Import"
+msgstr "Importar"
+
+msgid "The file can not be read"
+msgstr "O arquivo não pode ser lido"
+
+msgid "Import from File"
+msgstr "Importar de arquivo"
+
+msgid "Secure Shell Key — to reach other computers"
+msgstr "Chave Secure Shell — para acessar outros computadores"
+
+msgid "OpenPGP Key — to encrypt mail and files"
+msgstr "Chave OpenPGP — para criptografar e-mails e arquivos"
+
+msgid "Password Keyring — for the passwords of programs and networks"
+msgstr "Chaveiro de senhas — para as senhas de programas e redes"
+
+msgid "Password — a password or a secret kept safe"
+msgstr "Senha — uma senha ou um segredo guardado com segurança"
+
+msgid "Private Key — to request a certificate"
+msgstr "Chave privada — para solicitar um certificado"
+
+msgid "OAuth Provider — any service that signs in with OAuth 2.0"
+msgstr "Provedor OAuth — qualquer serviço que faça login com OAuth 2.0"
+
+msgid "OAuth Account — mail and other services, without its password"
+msgstr "Conta OAuth — e-mail e outros serviços, sem a senha da conta"
+
+msgid "Agent Access — short-lived tokens for a program"
+msgstr "Acesso de agente — tokens de curta duração para um programa"
+
+msgid "Import from File…"
+msgstr "Importar de arquivo…"
+
+msgid "Keyboard Shortcuts"
+msgstr "Atalhos de teclado"
+
+msgid "Ctrl+N\tnew: the + menu\nCtrl+I\timport from a file\nCtrl+V\timport what was copied\nCtrl+F\tsearch (or type in the list)\nEnter\tthe item's properties\nEscape\tthe search closed\nRight click, or its ⋮\tan item's or a place's menu"
+msgstr "Ctrl+N\tnovo: o menu +\nCtrl+I\timportar de um arquivo\nCtrl+V\timportar o que foi copiado\nCtrl+F\tpesquisar (ou digite na lista)\nEnter\tas propriedades do item\nEsc\tfecha a pesquisa\nClique direito, ou o ⋮\to menu de um item ou de um local"
+
+msgid "Close"
+msgstr "Fechar"
+
+msgid "Passwords and Keys"
+msgstr "Senhas e chaves"
+
+msgid "wmkeys: the keyrings of the session, OpenPGP and SSH keys, certificates, and accounts an agent may use without ever holding their keys."
+msgstr "wmkeys: os chaveiros da sessão, chaves OpenPGP e SSH, certificados e contas que um agente pode usar sem jamais ter as chaves delas."
+
+msgid "Nothing was copied."
+msgstr "Nada foi copiado."
+
+msgid "What was copied is not a key wmkeys imports (an OpenPGP key, a certificate)."
+msgstr "O que foi copiado não é uma chave que o wmkeys importa (uma chave OpenPGP, um certificado)."
+
+msgid "Find Remote Keys…"
+msgstr "Encontrar chaves remotas…"
+
+msgid "Sync and Publish Keys…"
+msgstr "Sincronizar e publicar chaves…"
+
+msgid "Paste"
+msgstr "Colar"
+
+msgid "Preferences"
+msgstr "Preferências"
+
+msgid "About Passwords and Keys"
+msgstr "Sobre Senhas e chaves"
+
+msgid "Search for a key or password"
+msgstr "Pesquisar uma chave ou senha"
+
+msgid "It failed"
+msgstr "Falhou"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "The keyring's helper did not answer"
+msgstr "O auxiliar do chaveiro não respondeu"
+
+msgid "The keyring's helper is not reachable: wmsecrets must serve the session, with wmkeys installed"
+msgstr "O auxiliar do chaveiro não está acessível: o wmsecrets precisa atender a sessão, com o wmkeys instalado"
+
+msgid "Keyring"
+msgstr "Chaveiro"
+
+msgid "Password or secret"
+msgstr "Senha ou segredo"
+
+msgid "Network password"
+msgstr "Senha de rede"
+
+msgid "Stored note"
+msgstr "Nota guardada"
+
+msgid "Keyring password"
+msgstr "Senha de chaveiro"
+
+msgid "Encryption key password"
+msgstr "Senha de chave de criptografia"
+
+msgid "Key storage password"
+msgstr "Senha de armazenamento de chave"
+
+msgid "Network credentials"
+msgstr "Credenciais de rede"
+
+msgid "(no name)"
+msgstr "(sem nome)"
+
+msgid "Password"
+msgstr "Senha"
+
+msgid "\"%s\" is deleted from the keyring, for good."
+msgstr "\"%s\" é excluído do chaveiro, definitivamente."
+
+msgid "Delete Password"
+msgstr "Excluir senha"
+
+msgid "Delete Secret"
+msgstr "Excluir segredo"
+
+msgid "Key"
+msgstr "Chave"
+
+msgid "Description"
+msgstr "Descrição"
+
+msgid "Show password"
+msgstr "Mostrar senha"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Use"
+msgstr "Uso"
+
+msgid "Access a website"
+msgstr "Acessar um site"
+
+msgid "Access a network share or resource"
+msgstr "Acessar um compartilhamento ou recurso de rede"
+
+msgid "Saved password or login"
+msgstr "Senha ou login salvo"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Network Credentials"
+msgstr "Credenciais de rede"
+
+msgid "Server"
+msgstr "Servidor"
+
+msgid "Login"
+msgstr "Login"
+
+msgid "Details"
+msgstr "Detalhes"
+
+msgid "Created"
+msgstr "Criado"
+
+msgid "Modified"
+msgstr "Modificado"
+
+msgid "Save"
+msgstr "Salvar"
+
+msgid "The keyring \"%s\" is deleted, with every password in it."
+msgstr "O chaveiro \"%s\" é excluído, com todas as senhas nele."
+
+msgid "Delete Keyring"
+msgstr "Excluir chaveiro"
+
+msgid "Unlock"
+msgstr "Desbloquear"
+
+msgid "Lock"
+msgstr "Bloquear"
+
+msgid "Set as Default"
+msgstr "Definir como padrão"
+
+msgid "Change Password"
+msgstr "Alterar senha"
+
+msgid "Are you sure you want to permanently delete \"%s\"?"
+msgstr "Tem certeza de que deseja excluir \"%s\" permanentemente?"
+
+msgid "Locked"
+msgstr "Bloqueado"
+
+msgid "Unlocked"
+msgstr "Desbloqueado"
+
+msgid "Set as default"
+msgstr "Definir como padrão"
+
+msgid "Name"
+msgstr "Nome"
+
+msgid "Created on"
+msgstr "Criado em"
+
+msgid "Unknown"
+msgstr "Desconhecido"
+
+msgid "Default"
+msgstr "Padrão"
+
+msgid "Yes: new passwords are kept in it"
+msgstr "Sim: as senhas novas são guardadas nele"
+
+msgid "No"
+msgstr "Não"
+
+msgid "Rename"
+msgstr "Renomear"
+
+msgid "Locked: unlock it (its menu) to see its passwords"
+msgstr "Bloqueado: desbloqueie-o (pelo menu dele) para ver as senhas"
+
+msgid "This keyring is empty"
+msgstr "Este chaveiro está vazio"
+
+msgid "New Keyring"
+msgstr "Novo chaveiro"
+
+msgid "A name for the new keyring (its password is asked next):"
+msgstr "Um nome para o novo chaveiro (a senha dele é pedida em seguida):"
+
+msgid "Create"
+msgstr "Criar"
+
+msgid "New Password"
+msgstr "Nova senha"
+
+msgid "A password or a secret, kept in a keyring."
+msgstr "Uma senha ou um segredo, guardado num chaveiro."
+
+msgid "Keyring:"
+msgstr "Chaveiro:"
+
+msgid "Description:"
+msgstr "Descrição:"
+
+msgid "Password:"
+msgstr "Senha:"
+
+msgid "User:"
+msgstr "Usuário:"
+
+msgid "Where:"
+msgstr "Onde:"
+
+msgid "a site, a server (optional)"
+msgstr "um site, um servidor (opcional)"
+
+msgid "Add"
+msgstr "Adicionar"
+
+msgid "%s, in test mode"
+msgstr "%s, em modo de teste"
+
+msgid "OAuth client"
+msgstr "Cliente OAuth"
+
+msgid "Profile \"%s\""
+msgstr "Perfil \"%s\""
+
+msgid "expired: authorize again"
+msgstr "expirado: autorize de novo"
+
+msgid "expires in %ld h"
+msgstr "expira em %ld h"
+
+msgid "authorized %s"
+msgstr "autorizado em %s"
+
+msgid "until revoked"
+msgstr "até ser revogado"
+
+msgid "expired"
+msgstr "expirado"
+
+msgid "until %s"
+msgstr "até %s"
+
+msgid "Accounts"
+msgstr "Contas"
+
+msgid "Import Client"
+msgstr "Importar cliente"
+
+msgid "Give the client's ID, as its provider shows it."
+msgstr "Informe o ID do cliente, como o provedor o mostra."
+
+msgid "OAuth Account"
+msgstr "Conta OAuth"
+
+msgid "Describe its provider first (+, OAuth Provider): any provider of OAuth 2.0."
+msgstr "Descreva primeiro o provedor (+, Provedor OAuth): qualquer provedor de OAuth 2.0."
+
+msgid "The client is kept sealed in the keyring: no program reads it but the keyring's helper."
+msgstr "O cliente fica selado no chaveiro: nenhum programa o lê, só o auxiliar do chaveiro."
+
+msgid "Make a client of a desktop program in the provider's console (or import the JSON it gives, from a file). It is kept sealed in the keyring; the account's password is never asked: you allow it in the browser."
+msgstr "Crie um cliente de programa de desktop no console do provedor (ou importe de um arquivo o JSON que ele fornece). Ele fica selado no chaveiro; a senha da conta nunca é pedida: você autoriza no navegador."
+
+msgid "Account:"
+msgstr "Conta:"
+
+msgid "you@example.com"
+msgstr "voce@example.com"
+
+msgid "Provider:"
+msgstr "Provedor:"
+
+msgid "Client ID:"
+msgstr "ID do cliente:"
+
+msgid "Client secret:"
+msgstr "Segredo do cliente:"
+
+msgid "none for a public client"
+msgstr "nenhum para um cliente público"
+
+msgid "Its program is in test mode (its tokens expire soon)"
+msgstr "O programa está em modo de teste (os tokens dele expiram logo)"
+
+msgid "Delete the JSON file once it is kept"
+msgstr "Excluir o arquivo JSON depois de guardado"
+
+msgid "Authorize"
+msgstr "Autorizar"
+
+msgid "The browser opens the provider's page: sign in as %s and allow it. The token goes straight to the keyring."
+msgstr "O navegador abre a página do provedor: entre como %s e autorize. O token vai direto para o chaveiro."
+
+msgid "Authorize a Profile"
+msgstr "Autorizar um perfil"
+
+msgid "Profile:"
+msgstr "Perfil:"
+
+msgid "Open the Browser"
+msgstr "Abrir o navegador"
+
+msgid "The OAuth client of %s is forgotten; its profiles stay until revoked."
+msgstr "O cliente OAuth de %s é esquecido; os perfis dele ficam até serem revogados."
+
+msgid "Forget Client"
+msgstr "Esquecer cliente"
+
+msgid "Test"
+msgstr "Testar"
+
+msgid "The provider accepted the token."
+msgstr "O provedor aceitou o token."
+
+msgid "The profile \"%s\" of %s is revoked at the provider and forgotten, with the agents' access to it."
+msgstr "O perfil \"%s\" de %s é revogado no provedor e esquecido, junto com o acesso dos agentes a ele."
+
+msgid "Revoke"
+msgstr "Revogar"
+
+msgid "Account"
+msgstr "Conta"
+
+msgid "Its OAuth client is sealed: read by the keyring's helper alone"
+msgstr "O cliente OAuth está selado: só o auxiliar do chaveiro o lê"
+
+msgid "Provider"
+msgstr "Provedor"
+
+msgid "Client"
+msgstr "Cliente"
+
+msgid "Test mode"
+msgstr "Modo de teste"
+
+msgid "yes"
+msgstr "sim"
+
+msgid "no"
+msgstr "não"
+
+msgid "Imported"
+msgstr "Importado"
+
+msgid "Forget"
+msgstr "Esquecer"
+
+msgid "Provider's Console"
+msgstr "Console do provedor"
+
+msgid "Authorize a Profile…"
+msgstr "Autorizar um perfil…"
+
+msgid "Profile"
+msgstr "Perfil"
+
+msgid "Scopes"
+msgstr "Escopos"
+
+msgid "Authorized"
+msgstr "Autorizado"
+
+msgid "Refresh token"
+msgstr "Token de atualização"
+
+msgid "sealed: never given to a program"
+msgstr "selado: nunca entregue a um programa"
+
+msgid "Agent Access…"
+msgstr "Acesso de agente…"
+
+msgid "The agent \"%s\" can no longer ask for tokens of %s. Tokens it already has end within the hour."
+msgstr "O agente \"%s\" não pode mais pedir tokens de %s. Os tokens que ele já tem expiram em até uma hora."
+
+msgid "Revoke Access"
+msgstr "Revogar acesso"
+
+msgid "What the Agents Took"
+msgstr "O que os agentes pegaram"
+
+msgid "No agent has asked for anything yet."
+msgstr "Nenhum agente pediu nada ainda."
+
+msgid "Agent Access"
+msgstr "Acesso de agente"
+
+msgid "Asked by"
+msgstr "Pedido por"
+
+msgid "Allowed"
+msgstr "Permitido"
+
+msgid "Until"
+msgstr "Até"
+
+msgid "revoked"
+msgstr "revogado"
+
+msgid "Grant"
+msgstr "Concessão"
+
+msgid "New Agent Access…"
+msgstr "Novo acesso de agente…"
+
+msgid "Import an OAuth Client…"
+msgstr "Importar um cliente OAuth…"
+
+msgid "Save the Grant"
+msgstr "Salvar a concessão"
+
+msgid "The file could not be written"
+msgstr "O arquivo não pôde ser gravado"
+
+msgid "Access Allowed"
+msgstr "Acesso permitido"
+
+msgid "Give the agent this grant (it is shown once). With it the agent asks for an access token:\n\n    WMKEYS_GRANT=<grant> wmkeys token\n    wmkeys token --grant-file FILE\n\nthen calls the provider's API with \"Authorization: Bearer <token>\". The grant is worth nothing outside this computer; revoke it here at any time."
+msgstr "Entregue ao agente esta concessão (ela é mostrada uma vez só). Com ela o agente pede um token de acesso:\n\n    WMKEYS_GRANT=<concessão> wmkeys token\n    wmkeys token --grant-file ARQUIVO\n\ne então chama a API do provedor com \"Authorization: Bearer <token>\". A concessão não vale nada fora deste computador; revogue-a aqui a qualquer momento."
+
+msgid "Save to a File…"
+msgstr "Salvar num arquivo…"
+
+msgid "agent"
+msgstr "agente"
+
+msgid "Authorize a profile of an account first (+, OAuth Account)."
+msgstr "Autorize primeiro um perfil de uma conta (+, Conta OAuth)."
+
+msgid "1 day"
+msgstr "1 dia"
+
+msgid "7 days"
+msgstr "7 dias"
+
+msgid "30 days"
+msgstr "30 dias"
+
+msgid "90 days"
+msgstr "90 dias"
+
+msgid "365 days"
+msgstr "365 dias"
+
+msgid "New Agent Access"
+msgstr "Novo acesso de agente"
+
+msgid "The agent gets short-lived access tokens of this account and profile, never its keys. Give it the least profile that does the task."
+msgstr "O agente recebe tokens de acesso de curta duração desta conta e deste perfil, nunca as chaves dela. Dê a ele o menor perfil que faça a tarefa."
+
+msgid "Agent:"
+msgstr "Agente:"
+
+msgid "a name: triage, report..."
+msgstr "um nome: triagem, relatório..."
+
+msgid "For:"
+msgstr "Por:"
+
+msgid "Ask"
+msgstr "Pedir"
+
+msgid "1 profile"
+msgstr "1 perfil"
+
+msgid "%d profiles"
+msgstr "%d perfis"
+
+msgid "scopes"
+msgstr "escopos"
+
+msgid "Discover"
+msgstr "Descobrir"
+
+msgid "Edit Profile"
+msgstr "Editar perfil"
+
+msgid "New Profile"
+msgstr "Novo perfil"
+
+msgid "A profile is what an agent may be allowed: the scopes asked of the provider (the least that does the task)."
+msgstr "Um perfil é o que um agente pode receber: os escopos pedidos ao provedor (o mínimo que faça a tarefa)."
+
+msgid "Name:"
+msgstr "Nome:"
+
+msgid "mail-read"
+msgstr "ler-email"
+
+msgid "Scopes:"
+msgstr "Escopos:"
+
+msgid "the scopes, separated by spaces"
+msgstr "os escopos, separados por espaços"
+
+msgid "Remove Provider"
+msgstr "Remover provedor"
+
+msgid "The provider is removed; the accounts kept with it can not be authorized again until it is described anew."
+msgstr "O provedor é removido; as contas guardadas com ele não podem ser autorizadas de novo até que ele seja descrito outra vez."
+
+msgid "Remove"
+msgstr "Remover"
+
+msgid "OAuth Provider"
+msgstr "Provedor OAuth"
+
+msgid "New OAuth Provider"
+msgstr "Novo provedor OAuth"
+
+msgid "Any provider of OAuth 2.0: give its issuer and Discover fills its addresses (OpenID Connect), or write them as its documentation gives them."
+msgstr "Qualquer provedor de OAuth 2.0: informe o emissor e Descobrir preenche os endereços (OpenID Connect), ou escreva-os como a documentação dele os dá."
+
+msgid "Addresses"
+msgstr "Endereços"
+
+msgid "Issuer"
+msgstr "Emissor"
+
+msgid "Authorization"
+msgstr "Autorização"
+
+msgid "Token"
+msgstr "Token"
+
+msgid "Revocation"
+msgstr "Revogação"
+
+msgid "Test address"
+msgstr "Endereço de teste"
+
+msgid "an address of its API a token is tried on"
+msgstr "um endereço da API dele onde um token é testado"
+
+msgid "Console"
+msgstr "Console"
+
+msgid "where its clients are made"
+msgstr "onde os clientes dele são criados"
+
+msgid "Clients and sign in"
+msgstr "Clientes e login"
+
+msgid "Client's key"
+msgstr "Chave do cliente"
+
+msgid "the key of its JSON the client is under, if any"
+msgstr "a chave do JSON sob a qual o cliente está, se houver"
+
+msgid "Who signed in"
+msgstr "Quem entrou"
+
+msgid "Parameters"
+msgstr "Parâmetros"
+
+msgid "name=value; name=value"
+msgstr "nome=valor; nome=valor"
+
+msgid "Test mode days"
+msgstr "Dias no modo de teste"
+
+msgid "how long its tokens last in test mode, if they expire"
+msgstr "quanto duram os tokens dele no modo de teste, se expirarem"
+
+msgid "Profiles"
+msgstr "Perfis"
+
+msgid "Add…"
+msgstr "Adicionar…"
+
+msgid "Edit…"
+msgstr "Editar…"
+
+msgid "New OAuth Provider…"
+msgstr "Novo provedor OAuth…"
+
+msgid "No account yet: + then OAuth Account"
+msgstr "Nenhuma conta ainda: + e depois Conta OAuth"
+
+msgid "Agents"
+msgstr "Agentes"
+
+msgid "No agent may ask for anything"
+msgstr "Nenhum agente pode pedir nada"
+
+msgid "Providers"
+msgstr "Provedores"
+
+msgid "No provider yet: + then OAuth Provider"
+msgstr "Nenhum provedor ainda: + e depois Provedor OAuth"
+
+msgid "the grant can not be read"
+msgstr "a concessão não pode ser lida"
+
+msgid "no grant: set WMKEYS_GRANT, or give --grant-file FILE"
+msgstr "sem concessão: defina WMKEYS_GRANT, ou informe --grant-file ARQUIVO"
+
+msgid "could not be written"
+msgstr "não pôde ser gravado"
+
+msgid "can not be read"
+msgstr "não pode ser lido"
+
+msgid "kept: you may delete %s now\n"
+msgstr "guardado: você já pode excluir %s\n"
+
+msgid "wmkeys: the browser opens: sign in as %s and allow it\n"
+msgstr "wmkeys: o navegador abre: entre como %s e autorize\n"
+
+msgid "done"
+msgstr "pronto"
+
+msgid "  (test mode)"
+msgstr "  (modo de teste)"
+
+msgid "no such grant"
+msgstr "essa concessão não existe"
+
+msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n"
+msgstr "Uso: wmkeys [COMANDO [OPÇÕES]]\nSem comando, a janela: senhas, contas, agentes, chaves SSH e OpenPGP, certificados.\n\n  token [--grant-file ARQUIVO] [--json]   um token de acesso para a concessão ($WMKEYS_GRANT)\n  request --agent NOME --account ENDEREÇO --profile PERFIL [--days N] [--save ARQUIVO]\n                                       uma concessão, permitida pela pessoa na tela\n  import-client --account ENDEREÇO --provider NOME [--testing] ARQUIVO\n  authorize --account ENDEREÇO --profile PERFIL\n  test --account ENDEREÇO --profile PERFIL\n  revoke --account ENDEREÇO --profile PERFIL\n  revoke-grant ID\n  list                                 as contas, os perfis e as concessões\n  providers                            os provedores e os perfis deles\n"
+
+msgid "A password is asked"
+msgstr "Uma senha é pedida"
+
+msgid "security key"
+msgstr "chave de segurança"
+
+msgid "The program could not be started: is OpenSSH installed?"
+msgstr "O programa não pôde ser iniciado: o OpenSSH está instalado?"
+
+msgid "Ed25519"
+msgstr "Ed25519"
+
+msgid "ECDSA 256 bits"
+msgstr "ECDSA 256 bits"
+
+msgid "ECDSA 384 bits"
+msgstr "ECDSA 384 bits"
+
+msgid "ECDSA 521 bits"
+msgstr "ECDSA 521 bits"
+
+msgid "RSA 2048 bits"
+msgstr "RSA 2048 bits"
+
+msgid "RSA 3072 bits"
+msgstr "RSA 3072 bits"
+
+msgid "RSA 4096 bits"
+msgstr "RSA 4096 bits"
+
+msgid "Couldn’t generate Secure Shell key"
+msgstr "Não foi possível gerar a chave Secure Shell"
+
+msgid "New Secure Shell Key"
+msgstr "Nova chave Secure Shell"
+
+msgid "The passphrases differ."
+msgstr "As frases-senha são diferentes."
+
+msgid "A Secure Shell (SSH) key lets you connect securely to other computers."
+msgstr "Uma chave Secure Shell (SSH) permite que você se conecte com segurança a outros computadores."
+
+msgid "Your email address, or a reminder of what this key is for."
+msgstr "Seu endereço de e-mail, ou um lembrete do uso desta chave."
+
+msgid "Encryption Type:"
+msgstr "Tipo de criptografia:"
+
+msgid "Passphrase:"
+msgstr "Frase-senha:"
+
+msgid "Confirm:"
+msgstr "Confirmar:"
+
+msgid "Set up a computer to recognize the new key afterwards"
+msgstr "Configurar depois um computador para reconhecer a nova chave"
+
+msgid "Generate"
+msgstr "Gerar"
+
+msgid "Save the Private Key"
+msgstr "Salvar a chave privada"
+
+msgid "Save the Public Key"
+msgstr "Salvar a chave pública"
+
+msgid "Export"
+msgstr "Exportar"
+
+msgid "Change Passphrase"
+msgstr "Alterar frase-senha"
+
+msgid "Set Up on a Server"
+msgstr "Configurar num servidor"
+
+msgid "The key was added to the server: ssh signs in with it now."
+msgstr "A chave foi adicionada ao servidor: o ssh agora entra com ela."
+
+msgid "The public key is added to the server's authorized keys; its password is asked once, in a window."
+msgstr "A chave pública é adicionada às chaves autorizadas do servidor; a senha dele é pedida uma vez, numa janela."
+
+msgid "Server:"
+msgstr "Servidor:"
+
+msgid "user@host"
+msgstr "usuario@maquina"
+
+msgid "Port:"
+msgstr "Porta:"
+
+msgid "Set Up"
+msgstr "Configurar"
+
+msgid "The key \"%s\" is deleted, its private half too: the servers that know only it can no longer be reached with it."
+msgstr "A chave \"%s\" é excluída, a parte privada também: os servidores que só conhecem ela não poderão mais ser acessados com ela."
+
+msgid "Delete SSH Key"
+msgstr "Excluir chave SSH"
+
+msgid "Import SSH Key"
+msgstr "Importar chave SSH"
+
+msgid "Import a Private SSH Key"
+msgstr "Importar uma chave SSH privada"
+
+msgid "A key of that name is there already."
+msgstr "Já existe uma chave com esse nome."
+
+msgid "The file could not be copied"
+msgstr "O arquivo não pôde ser copiado"
+
+msgid "Add to the Agent"
+msgstr "Adicionar ao agente"
+
+msgid "Secure Shell key"
+msgstr "Chave Secure Shell"
+
+msgid "Public Secure Shell key"
+msgstr "Chave Secure Shell pública"
+
+msgid "Remote Access"
+msgstr "Acesso remoto"
+
+msgid "The public key could not be read"
+msgstr "A chave pública não pôde ser lida"
+
+msgid "The authorized keys could not be written"
+msgstr "As chaves autorizadas não puderam ser gravadas"
+
+msgid "Secure Shell Key"
+msgstr "Chave Secure Shell"
+
+msgid "Use your SSH key to connect to other computers"
+msgstr "Use sua chave SSH para se conectar a outros computadores"
+
+msgid "Only its public half is here"
+msgstr "Só a parte pública dela está aqui"
+
+msgid "Algorithm"
+msgstr "Algoritmo"
+
+msgid "Key size"
+msgstr "Tamanho da chave"
+
+msgid "Location"
+msgstr "Local"
+
+msgid "Fingerprint"
+msgstr "Impressão digital"
+
+msgid "Public Key"
+msgstr "Chave pública"
+
+msgid "Copy to clipboard"
+msgstr "Copiar para a área de transferência"
+
+msgid "Allow access remotely with this key"
+msgstr "Permitir acesso remoto com esta chave"
+
+msgid "Configure a remote server to accept this key"
+msgstr "Configurar um servidor remoto para aceitar esta chave"
+
+msgid "Configure…"
+msgstr "Configurar…"
+
+msgid "Export Private Key…"
+msgstr "Exportar chave privada…"
+
+msgid "Fingerprint Details"
+msgstr "Detalhes da impressão digital"
+
+msgid "OpenSSH Keys"
+msgstr "Chaves OpenSSH"
+
+msgid "No Secure Shell key yet: + then Secure Shell Key"
+msgstr "Nenhuma chave Secure Shell ainda: + e depois Chave Secure Shell"
+
+msgid "GnuPG could not be started"
+msgstr "O GnuPG não pôde ser iniciado"
+
+msgid "The passphrase of %s:"
+msgstr "A frase-senha de %s:"
+
+msgid "your key"
+msgstr "sua chave"
+
+msgid "GnuPG could not be started: is it installed?"
+msgstr "O GnuPG não pôde ser iniciado: ele está instalado?"
+
+msgid "The current passphrase of %s:"
+msgstr "A frase-senha atual de %s:"
+
+msgid "Wrong passphrase. The passphrase of %s:"
+msgstr "Frase-senha incorreta. A frase-senha de %s:"
+
+msgid "GnuPG no longer has it: the key changed meanwhile."
+msgstr "O GnuPG não tem mais isso: a chave mudou nesse meio-tempo."
+
+msgid "Never"
+msgstr "Nunca"
+
+msgid "Photo ID"
+msgstr "Foto de identificação"
+
+msgid "Show personal"
+msgstr "Mostrar pessoais"
+
+msgid "Show trusted"
+msgstr "Mostrar confiáveis"
+
+msgid "Show any"
+msgstr "Mostrar todas"
+
+msgid "Revoked"
+msgstr "Revogada"
+
+msgid "Expired"
+msgstr "Expirada"
+
+msgid "Disabled"
+msgstr "Desativada"
+
+msgid "Issued by %s"
+msgstr "Emitido por %s"
+
+msgid "Personal certificate"
+msgstr "Certificado pessoal"
+
+msgid "Certificate"
+msgstr "Certificado"
+
+msgid "Distrusted"
+msgstr "Não confiável"
+
+msgid "Certificate authority"
+msgstr "Autoridade certificadora"
+
+msgid "Personal PGP key"
+msgstr "Chave PGP pessoal"
+
+msgid "PGP key"
+msgstr "Chave PGP"
+
+msgid "Never expires"
+msgstr "Nunca expira"
+
+msgid "Expiration date:"
+msgstr "Data de expiração:"
+
+msgid "YYYY-MM-DD"
+msgstr "AAAA-MM-DD"
+
+msgid "The expiration date must be a day to come (YYYY-MM-DD)."
+msgstr "A data de expiração precisa ser um dia futuro (AAAA-MM-DD)."
+
+msgid "RSA"
+msgstr "RSA"
+
+msgid "DSA ElGamal"
+msgstr "DSA ElGamal"
+
+msgid "DSA (sign only)"
+msgstr "DSA (somente assinatura)"
+
+msgid "RSA (sign only)"
+msgstr "RSA (somente assinatura)"
+
+msgid "ECC (Ed25519 and Curve25519)"
+msgstr "ECC (Ed25519 e Curve25519)"
+
+msgid "New PGP Key"
+msgstr "Nova chave PGP"
+
+msgid "The passwords don't match"
+msgstr "As senhas não coincidem"
+
+msgid "Name must be at least 5 characters long."
+msgstr "O nome precisa ter pelo menos 5 caracteres."
+
+msgid "Passphrase for New PGP Key"
+msgstr "Frase-senha da nova chave PGP"
+
+msgid "Enter the passphrase for your new key twice."
+msgstr "Digite duas vezes a frase-senha da sua nova chave."
+
+msgid "New PGP key"
+msgstr "Nova chave PGP"
+
+msgid "A PGP key allows you to encrypt email or files to other people."
+msgstr "Uma chave PGP permite que você criptografe e-mails ou arquivos para outras pessoas."
+
+msgid "Full Name:"
+msgstr "Nome completo:"
+
+msgid "Email Address:"
+msgstr "Endereço de e-mail:"
+
+msgid "Comment:"
+msgstr "Comentário:"
+
+msgid "Key Strength (bits):"
+msgstr "Força da chave (bits):"
+
+msgid "Sign Key"
+msgstr "Assinar chave"
+
+msgid "No keys usable for signing"
+msgstr "Nenhuma chave usável para assinar"
+
+msgid "You have no personal PGP keys that can be used to indicate your trust of this key."
+msgstr "Você não tem chaves PGP pessoais que possam ser usadas para indicar sua confiança nesta chave."
+
+msgid "By signing you indicate your trust that this key belongs to:\n%s\n\nNot at all: you believe the key is owned by the person who claims to own it, but you could not or did not verify this to be a fact.\nCasually: you have done a casual verification (you read the key fingerprint to the owner over the phone).\nVery carefully: you are absolutely sure that this key is genuine (a hard to forge photo identification, the email address checked)."
+msgstr "Ao assinar, você indica sua confiança de que esta chave pertence a:\n%s\n\nDe forma alguma: você acredita que a chave é da pessoa que diz ser a dona, mas não pôde ou não verificou isso.\nCasualmente: você fez uma verificação casual (leu a impressão digital da chave para o dono pelo telefone).\nCom muito cuidado: você tem certeza absoluta de que esta chave é genuína (uma identificação com foto difícil de falsificar, o endereço de e-mail conferido)."
+
+msgid "Not at all"
+msgstr "De forma alguma"
+
+msgid "Casually"
+msgstr "Casualmente"
+
+msgid "Very Carefully"
+msgstr "Com muito cuidado"
+
+msgid "How carefully have you checked this key?"
+msgstr "Com que cuidado você verificou esta chave?"
+
+msgid "Others may not see this signature"
+msgstr "Outros não poderão ver esta assinatura"
+
+msgid "I can revoke this signature at a later date"
+msgstr "Posso revogar esta assinatura numa data posterior"
+
+msgid "Signer:"
+msgstr "Assinante:"
+
+msgid "Sign"
+msgstr "Assinar"
+
+msgid "Revoke Key"
+msgstr "Revogar chave"
+
+msgid "Revoke: %s"
+msgstr "Revogar: %s"
+
+msgid "The subkey is revoked for good: it should no longer be used."
+msgstr "A subchave é revogada definitivamente: ela não deve mais ser usada."
+
+msgid "The key is revoked for good: it should no longer be used. Publish it afterwards so that the others know."
+msgstr "A chave é revogada definitivamente: ela não deve mais ser usada. Publique-a depois para que os outros saibam."
+
+msgid "No reason"
+msgstr "Nenhum motivo"
+
+msgid "Compromised"
+msgstr "Comprometida"
+
+msgid "Superseded"
+msgstr "Substituída"
+
+msgid "Not Used"
+msgstr "Não usada"
+
+msgid "Reason:"
+msgstr "Motivo:"
+
+msgid "Optional description of revocation"
+msgstr "Descrição opcional da revogação"
+
+msgid "Change Expiry Date"
+msgstr "Alterar data de expiração"
+
+msgid "Change"
+msgstr "Alterar"
+
+msgid "Add User ID"
+msgstr "Adicionar ID de usuário"
+
+msgid "Must be at least 5 characters long"
+msgstr "Precisa ter pelo menos 5 caracteres"
+
+msgid "Create the new user ID"
+msgstr "Criar o novo ID de usuário"
+
+msgid "Optional email address"
+msgstr "Endereço de e-mail opcional"
+
+msgid "Key Comment:"
+msgstr "Comentário da chave:"
+
+msgid "Optional comment describing key"
+msgstr "Comentário opcional descrevendo a chave"
+
+msgid "ElGamal (encrypt only)"
+msgstr "ElGamal (somente criptografia)"
+
+msgid "Ed25519 (sign only)"
+msgstr "Ed25519 (somente assinatura)"
+
+msgid "Curve25519 (encrypt only)"
+msgstr "Curve25519 (somente criptografia)"
+
+msgid "Add Subkey"
+msgstr "Adicionar subchave"
+
+msgid "Generate a new subkey"
+msgstr "Gerar uma nova subchave"
+
+msgid "All Usages"
+msgstr "Todos os usos"
+
+msgid "Sign Only"
+msgstr "Somente assinatura"
+
+msgid "Encrypt Only"
+msgstr "Somente criptografia"
+
+msgid "Key Type:"
+msgstr "Tipo de chave:"
+
+msgid "Key Usage (RSA):"
+msgstr "Uso da chave (RSA):"
+
+msgid "Key Length:"
+msgstr "Tamanho da chave:"
+
+msgid "Add Photo ID"
+msgstr "Adicionar foto de identificação"
+
+msgid "Are you sure you want to permanently delete subkey %s?"
+msgstr "Tem certeza de que deseja excluir permanentemente a subchave %s?"
+
+msgid "Are you sure you want to permanently delete the \"%s\" user ID?"
+msgstr "Tem certeza de que deseja excluir permanentemente o ID de usuário \"%s\"?"
+
+msgid "Make Primary"
+msgstr "Tornar primário"
+
+msgid "Owner trust"
+msgstr "Confiança no dono"
+
+msgid "Enter new passphrase"
+msgstr "Digite a nova frase-senha"
+
+msgid "New Passphrase:"
+msgstr "Nova frase-senha:"
+
+msgid "Confirm Passphrase:"
+msgstr "Confirmar frase-senha:"
+
+msgid "Export Secret Key"
+msgstr "Exportar chave secreta"
+
+msgid "p11-kit's trust could not be started"
+msgstr "O trust do p11-kit não pôde ser iniciado"
+
+msgid "\"%s\" is a private key. Deleted, what was encrypted to it can no longer be read: make sure you have a backup."
+msgstr "\"%s\" é uma chave privada. Excluída, o que foi criptografado para ela não poderá mais ser lido: confira se você tem uma cópia de segurança."
+
+msgid "Primary"
+msgstr "Primário"
+
+msgid "Make primary"
+msgstr "Tornar primário"
+
+msgid "Local"
+msgstr "Local"
+
+msgid "Encrypt"
+msgstr "Criptografar"
+
+msgid "Certify"
+msgstr "Certificar"
+
+msgid "Authenticate"
+msgstr "Autenticar"
+
+msgid "%s · %s %d · Created %s"
+msgstr "%s · %s %d · Criada em %s"
+
+msgid "Expires: %s"
+msgstr "Expira: %s"
+
+msgid "Change expiration date"
+msgstr "Alterar data de expiração"
+
+msgid "Signatures"
+msgstr "Assinaturas"
+
+msgid "The owner of the key revoked the key. It should no longer be used."
+msgstr "O dono da chave a revogou. Ela não deve mais ser usada."
+
+msgid "This key expired."
+msgstr "Esta chave expirou."
+
+msgid "Enable"
+msgstr "Ativar"
+
+msgid "Disable"
+msgstr "Desativar"
+
+msgid "Revoke key signature"
+msgstr "Revogar assinatura da chave"
+
+msgid "Owner"
+msgstr "Dono"
+
+msgid "Comment"
+msgstr "Comentário"
+
+msgid "Key ID"
+msgstr "ID da chave"
+
+msgid "Expires"
+msgstr "Expira"
+
+msgid "Change expiration date…"
+msgstr "Alterar data de expiração…"
+
+msgid "Names and Signatures"
+msgstr "Nomes e assinaturas"
+
+msgid "User IDs"
+msgstr "IDs de usuário"
+
+msgid "Only trusted"
+msgstr "Somente confiáveis"
+
+msgid "No signatures available"
+msgstr "Nenhuma assinatura disponível"
+
+msgid "Add user ID…"
+msgstr "Adicionar ID de usuário…"
+
+msgid "Photos"
+msgstr "Fotos"
+
+msgid "No photo"
+msgstr "Nenhuma foto"
+
+msgid "Add photo…"
+msgstr "Adicionar foto…"
+
+msgid "Subkeys"
+msgstr "Subchaves"
+
+msgid "No subkey"
+msgstr "Nenhuma subchave"
+
+msgid "Add subkey…"
+msgstr "Adicionar subchave…"
+
+msgid "Trust"
+msgstr "Confiança"
+
+msgid "Signature trust: I trust signatures from this key on other keys"
+msgstr "Confiança nas assinaturas: confio nas assinaturas desta chave em outras chaves"
+
+msgid "Sign key"
+msgstr "Assinar chave"
+
+msgid "Sign key…"
+msgstr "Assinar chave…"
+
+msgid "Marginal"
+msgstr "Marginal"
+
+msgid "Full"
+msgstr "Total"
+
+msgid "Ultimate"
+msgstr "Absoluta"
+
+msgid "Change passphrase"
+msgstr "Alterar frase-senha"
+
+msgid "Export public key"
+msgstr "Exportar chave pública"
+
+msgid "Export secret key"
+msgstr "Exportar chave secreta"
+
+msgid "Copy public key"
+msgstr "Copiar chave pública"
+
+msgid "Publish to key servers"
+msgstr "Publicar nos servidores de chaves"
+
+msgid "Update from key servers"
+msgstr "Atualizar dos servidores de chaves"
+
+msgid "Revoke key…"
+msgstr "Revogar chave…"
+
+msgid "Delete key"
+msgstr "Excluir chave"
+
+msgid "Subject"
+msgstr "Assunto"
+
+msgid "Also known as"
+msgstr "Também conhecido como"
+
+msgid "Not valid before"
+msgstr "Não válido antes de"
+
+msgid "Not valid after"
+msgstr "Não válido depois de"
+
+msgid "SHA-256"
+msgstr "SHA-256"
+
+msgid "SHA-1"
+msgstr "SHA-1"
+
+msgid "MD5"
+msgstr "MD5"
+
+msgid "Key type"
+msgstr "Tipo de chave"
+
+msgid "Serial number"
+msgstr "Número de série"
+
+msgid "Key usage"
+msgstr "Uso da chave"
+
+msgid "Extended key usage"
+msgstr "Uso estendido da chave"
+
+msgid "Chain length"
+msgstr "Comprimento da cadeia"
+
+msgid "Signature"
+msgstr "Assinatura"
+
+msgid "Validity timespan"
+msgstr "Período de validade"
+
+msgid "Fingerprints"
+msgstr "Impressões digitais"
+
+msgid "Public key info"
+msgstr "Informações da chave pública"
+
+msgid "Miscellaneous"
+msgstr "Diversos"
+
+msgid "General"
+msgstr "Geral"
+
+msgid "Certificate authority the system trusts"
+msgstr "Autoridade certificadora em que o sistema confia"
+
+msgid "Personal certificate: its private key is here"
+msgstr "Certificado pessoal: a chave privada dele está aqui"
+
+msgid "Request Certificate…"
+msgstr "Solicitar certificado…"
+
+msgid "Private key"
+msgstr "Chave privada"
+
+msgid "Public key"
+msgstr "Chave pública"
+
+msgid "GnuPG could not read it"
+msgstr "O GnuPG não conseguiu ler isso"
+
+msgid "It holds no OpenPGP key."
+msgstr "Não contém nenhuma chave OpenPGP."
+
+msgid "Import Data"
+msgstr "Importar dados"
+
+msgid "These keys are imported into your keyring: check their fingerprint with their owners before you trust them."
+msgstr "Estas chaves são importadas para o seu chaveiro: confira a impressão digital delas com os donos antes de confiar nelas."
+
+msgid "Import All"
+msgstr "Importar todas"
+
+msgid "Request Certificate"
+msgstr "Solicitar certificado"
+
+msgid "The request is saved: give it to the authority that signs certificates, then import the certificate it sends back."
+msgstr "A solicitação foi salva: entregue-a à autoridade que assina certificados e depois importe o certificado que ela devolver."
+
+msgid "Give the common name (CN) placed in the certificate request (no commas)."
+msgstr "Informe o nome comum (CN) colocado na solicitação de certificado (sem vírgulas)."
+
+msgid "Create a certificate request file"
+msgstr "Criar um arquivo de solicitação de certificado"
+
+msgid "New Private Key"
+msgstr "Nova chave privada"
+
+msgid "Create a certificate request file for this private key."
+msgstr "Criar um arquivo de solicitação de certificado para esta chave privada."
+
+msgid "Create a new private key: used to request a certificate."
+msgstr "Criar uma nova chave privada: usada para solicitar um certificado."
+
+msgid "Name (CN):"
+msgstr "Nome (CN):"
+
+msgid "The common name (CN) placed in the certificate request"
+msgstr "O nome comum (CN) colocado na solicitação de certificado"
+
+msgid "Organization:"
+msgstr "Organização:"
+
+msgid "Email:"
+msgstr "E-mail:"
+
+msgid "RSA 2048"
+msgstr "RSA 2048"
+
+msgid "RSA 3072"
+msgstr "RSA 3072"
+
+msgid "RSA 4096"
+msgstr "RSA 4096"
+
+msgid "Key type:"
+msgstr "Tipo de chave:"
+
+msgid "GnuPG keys"
+msgstr "Chaves GnuPG"
+
+msgid "Default Trust"
+msgstr "Confiança padrão"
+
+msgid "Key Servers"
+msgstr "Servidores de chaves"
+
+msgid "Publish"
+msgstr "Publicar"
+
+msgid "The key was sent to the key server."
+msgstr "A chave foi enviada ao servidor de chaves."
+
+msgid "No key server has been chosen for publishing: choose one in the Preferences."
+msgstr "Nenhum servidor de chaves foi escolhido para publicar: escolha um nas Preferências."
+
+msgid "Update"
+msgstr "Atualizar"
+
+msgid "(no name given)"
+msgstr "(sem nome informado)"
+
+msgid "The key was imported into your keyring: check its fingerprint with its owner before you trust it."
+msgstr "A chave foi importada para o seu chaveiro: confira a impressão digital dela com o dono antes de confiar nela."
+
+msgid "Choose the key to import first."
+msgstr "Escolha primeiro a chave a importar."
+
+msgid "%d keys found"
+msgstr "%d chaves encontradas"
+
+msgid "No keys found: %s"
+msgstr "Nenhuma chave encontrada: %s"
+
+msgid "No keys found"
+msgstr "Nenhuma chave encontrada"
+
+msgid "Remote keys containing “%s”"
+msgstr "Chaves remotas contendo “%s”"
+
+msgid "Remote Keys"
+msgstr "Chaves remotas"
+
+msgid "Double click on a key to import it into your local keyring, or choose it and Import."
+msgstr "Clique duas vezes numa chave para importá-la para o seu chaveiro local, ou escolha-a e clique em Importar."
+
+msgid "Searching"
+msgstr "Pesquisando"
+
+msgid "Asking the key servers…"
+msgstr "Consultando os servidores de chaves…"
+
+msgid "No keys found yet"
+msgstr "Nenhuma chave encontrada ainda"
+
+msgid "No key server was chosen to search"
+msgstr "Nenhum servidor de chaves foi escolhido para pesquisar"
+
+msgid "Find Remote Keys"
+msgstr "Encontrar chaves remotas"
+
+msgid "No key server is known: add one in the Preferences."
+msgstr "Nenhum servidor de chaves conhecido: adicione um nas Preferências."
+
+msgid "This will find keys for others on the Internet. These keys can then be imported into your local key ring."
+msgstr "Isto vai encontrar chaves de outras pessoas na Internet. Essas chaves podem então ser importadas para o seu chaveiro local."
+
+msgid "Search terms:"
+msgstr "Termos de pesquisa:"
+
+msgid "Where to search: %s"
+msgstr "Onde pesquisar: %s"
+
+msgid "Search"
+msgstr "Pesquisar"
+
+msgid "Sync Keys"
+msgstr "Sincronizar chaves"
+
+msgid "%d key is selected for synchronizing"
+msgstr "%d chave está selecionada para sincronização"
+
+msgid "%d keys are selected for synchronizing"
+msgstr "%d chaves estão selecionadas para sincronização"
+
+msgid "This will publish the keys in your key ring so they’re available for others to use. You’ll also get any changes others have made since you received their keys."
+msgstr "Isto vai publicar as chaves do seu chaveiro para que fiquem disponíveis para outras pessoas usarem. Você também vai receber as alterações que os outros fizeram desde que você recebeu as chaves deles."
+
+msgid "This will retrieve any changes others have made since you received their keys. No key server has been chosen for publishing, so your keys will not be made available to others."
+msgstr "Isto vai obter as alterações que os outros fizeram desde que você recebeu as chaves deles. Nenhum servidor de chaves foi escolhido para publicar, então suas chaves não ficarão disponíveis para os outros."
+
+msgid "Sync"
+msgstr "Sincronizar"
+
+msgid "LDAP Key Server"
+msgstr "Servidor de chaves LDAP"
+
+msgid "HTTP Key Server"
+msgstr "Servidor de chaves HTTP"
+
+msgid "Add Key Server"
+msgstr "Adicionar servidor de chaves"
+
+msgid "A key server of OpenPGP: its kind and its address."
+msgstr "Um servidor de chaves OpenPGP: o tipo e o endereço dele."
+
+msgid "HTTPS Key Server (hkps)"
+msgstr "Servidor de chaves HTTPS (hkps)"
+
+msgid "HTTP Key Server (hkp)"
+msgstr "Servidor de chaves HTTP (hkp)"
+
+msgid "LDAP Key Server over TLS"
+msgstr "Servidor de chaves LDAP com TLS"
+
+msgid "Key Server Type:"
+msgstr "Tipo de servidor de chaves:"
+
+msgid "URL:"
+msgstr "URL:"
+
+msgid "The servers GnuPG asks: every program that uses it sees the same."
+msgstr "Os servidores que o GnuPG consulta: todo programa que o usa vê os mesmos."
+
+msgid "GnuPG's own servers, until you choose yours."
+msgstr "Os servidores do próprio GnuPG, até você escolher os seus."
+
+msgid "No key server"
+msgstr "Nenhum servidor de chaves"
+
+msgid "Add Keyserver…"
+msgstr "Adicionar servidor de chaves…"
+
+msgid "Key Synchronization"
+msgstr "Sincronização de chaves"
+
+msgid "None: Don’t publish keys"
+msgstr "Nenhum: não publicar chaves"
+
+msgid "Publish keys to"
+msgstr "Publicar chaves em"
+
+msgid "Automatically retrieve keys from key servers"
+msgstr "Obter chaves automaticamente dos servidores de chaves"
+
+msgid "Automatically synchronize modified keys with key servers"
+msgstr "Sincronizar automaticamente as chaves modificadas com os servidores de chaves"
+
+msgid "The keyring's helper is not reachable (is wmsecrets running, and wmkeys installed?)"
+msgstr "O auxiliar do chaveiro não está acessível (o wmsecrets está rodando, e o wmkeys instalado?)"
+
+msgid "The keyring's helper could not be asked"
+msgstr "Não foi possível consultar o auxiliar do chaveiro"
+
+msgid "This grant is not valid (revoked?)"
+msgstr "Esta concessão não é válida (revogada?)"
+
+msgid "This grant has expired: ask for another"
+msgstr "Esta concessão expirou: peça outra"
+
+msgid "This is not a grant of wmkeys"
+msgstr "Isto não é uma concessão do wmkeys"
+
+msgid "The person did not allow it"
+msgstr "A pessoa não permitiu"
+
+msgid "Access of the agent \"%s\" to %s (%s)"
+msgstr "Acesso do agente \"%s\" a %s (%s)"
+
+msgid "The profile \"%s\" of %s is not authorized: authorize it in wmkeys first"
+msgstr "O perfil \"%s\" de %s não está autorizado: autorize-o primeiro no wmkeys"
+
+msgid "an unknown program"
+msgstr "um programa desconhecido"
+
+msgid "the program %ld"
+msgstr "o programa %ld"
+
+msgid "An agent's name, an account and a profile are needed"
+msgstr "São necessários o nome de um agente, uma conta e um perfil"
+
+msgid "A provider's name is letters, digits, - _ and ."
+msgstr "O nome de um provedor tem letras, dígitos, - _ e ."
+
+msgid "Only the providers you added can be removed"
+msgstr "Só os provedores que você adicionou podem ser removidos"
+
+msgid "A provider needs its authorization and token addresses, both https://"
+msgstr "Um provedor precisa dos endereços de autorização e de token, ambos https://"
+
+msgid "The provider could not be written"
+msgstr "O provedor não pôde ser gravado"
+
+msgid "No operation"
+msgstr "Nenhuma operação"
+
+msgid "Unknown operation"
+msgstr "Operação desconhecida"
+
+msgid "The authorization of %s for \"%s\" was refused by the provider (expired or revoked): authorize it again in wmkeys."
+msgstr "A autorização de %s para \"%s\" foi recusada pelo provedor (expirada ou revogada): autorize de novo no wmkeys."
+
+msgid "An account must be authorized again"
+msgstr "Uma conta precisa ser autorizada de novo"
+
+msgid "The provider refused it"
+msgstr "O provedor recusou"
+
+msgid "The account's OAuth client is not in the keyring"
+msgstr "O cliente OAuth da conta não está no chaveiro"
+
+msgid "No token \"%s\" of %s in the keyring: authorize it in wmkeys"
+msgstr "Nenhum token \"%s\" de %s no chaveiro: autorize-o no wmkeys"
+
+msgid "An account, a known provider and the client's JSON are needed"
+msgstr "São necessários uma conta, um provedor conhecido e o JSON do cliente"
+
+msgid "This JSON has no client_id (the client of a desktop program)"
+msgstr "Este JSON não tem client_id (o cliente de um programa de desktop)"
+
+msgid "OAuth client of %s (%s)"
+msgstr "Cliente OAuth de %s (%s)"
+
+msgid "The provider gave no refresh token"
+msgstr "O provedor não forneceu token de atualização"
+
+msgid "The provider refused the authorization"
+msgstr "O provedor recusou a autorização"
+
+msgid "Authorized as %s, but the account asked for is %s: nothing was kept."
+msgstr "Autorizado como %s, mas a conta pedida é %s: nada foi guardado."
+
+msgid "Token \"%s\" of %s"
+msgstr "Token \"%s\" de %s"
+
+msgid "Not authorized"
+msgstr "Não autorizado"
+
+msgid "You can close this page and go back to wmkeys."
+msgstr "Você pode fechar esta página e voltar ao wmkeys."
+
+msgid "The authorization was not given (%s)"
+msgstr "A autorização não foi dada (%s)"
+
+msgid "another answer came"
+msgstr "chegou outra resposta"
+
+msgid "No authorization came from the browser"
+msgstr "Nenhuma autorização veio do navegador"
+
+msgid "Import the account's OAuth client first"
+msgstr "Importe primeiro o cliente OAuth da conta"
+
+msgid "The provider has no such profile"
+msgstr "O provedor não tem esse perfil"
+
+msgid "There is no display to open the browser on (nor $BROWSER)"
+msgstr "Não há tela onde abrir o navegador (nem $BROWSER)"
+
+msgid "No port of this computer to wait for the browser on"
+msgstr "Nenhuma porta deste computador para aguardar o navegador"
+
+msgid "The browser could not be opened"
+msgstr "O navegador não pôde ser aberto"
+
+msgid "An account and a profile are needed"
+msgstr "São necessários uma conta e um perfil"
+
+msgid "The provider refused: the API is not enabled, or the profile lacks the scope"
+msgstr "O provedor recusou: a API não está ativada, ou falta o escopo no perfil"
+
+msgid "The provider refused the token"
+msgstr "O provedor recusou o token"
+
+msgid "The issuer does not describe itself (OpenID Connect Discovery)"
+msgstr "O emissor não se descreve (OpenID Connect Discovery)"
+
+msgid "An issuer is needed (https://...)"
+msgstr "É necessário um emissor (https://...)"
+
+msgid "The server could not be reached"
+msgstr "O servidor não pôde ser alcançado"
+
+msgid "The server's certificate could not be trusted"
+msgstr "Não foi possível confiar no certificado do servidor"
+
+msgid "The request could not be sent"
+msgstr "A solicitação não pôde ser enviada"
+
+msgid "The answer is too long"
+msgstr "A resposta é longa demais"
+
+msgid "Out of memory"
+msgstr "Memória esgotada"
+
+msgid "The server stopped answering"
+msgstr "O servidor parou de responder"
+
+msgid "The server's answer is not HTTP"
+msgstr "A resposta do servidor não é HTTP"
+
+msgid "The server's answer is malformed"
+msgstr "A resposta do servidor está malformada"
+
+msgid "No answer"
+msgstr "Nenhuma resposta"
+
+msgid "Not an address that is asked (https: only)"
+msgstr "Não é um endereço aceito (somente https:)"
+
+msgid "The keyring does not answer"
+msgstr "O chaveiro não responde"
+
+msgid "The keyring stayed locked"
+msgstr "O chaveiro continuou bloqueado"
+
+msgid "Allow an Agent?"
+msgstr "Permitir um agente?"
+
+msgid "%d days"
+msgstr "%d dias"
+
+msgid "Refuse"
+msgstr "Recusar"
+
+msgid "Allow"
+msgstr "Permitir"
+
+msgid "%s asks that the agent \"%s\" may use the account %s with the profile \"%s\".\n\nThe agent gets short-lived access tokens only, never the account's keys; you can revoke it in wmkeys."
+msgstr "%s pede que o agente \"%s\" possa usar a conta %s com o perfil \"%s\".\n\nO agente recebe só tokens de acesso de curta duração, nunca as chaves da conta; você pode revogar isso no wmkeys."
+
+msgid "A program"
+msgstr "Um programa"
