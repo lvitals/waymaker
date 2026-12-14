@@ -598,29 +598,22 @@ void rootmenu_open(struct wm_server *server, int x, int y, bool keyboard)
 }
 
 /*
- * Beside a tile (the Dock's main tile), on the side named (EDGE_LEFT: left
- * of it...), lined up with it; EDGE_NONE: the side of the monitor with the
- * most room. Whole on the monitor of the tile. A second time closes it.
+ * A menu beside a tile (of the Dock, the Workspaces Dock, the icon yard),
+ * on the side named (EDGE_LEFT: left of it...), lined up with it;
+ * EDGE_NONE: the side of the monitor with the most room. Whole on the
+ * monitor of the tile. False when the tile is on no monitor.
  */
-void rootmenu_open_beside(struct wm_server *server, const struct wlr_box *tile, int side)
+bool menu_popup_beside(struct wm_server *server, WMMenu *menu, const struct wlr_box *tile, int side)
 {
-	WMMenu *menu = root_menu();
 	struct wlr_box b;
 	WMSize size;
 	int w, h, x, y;
 
-	if (WMIsMenuVisible(menu)) {
-		WMCloseMenu(menu);
-		embed_run();
-		return;
-	}
+	if (monitor_at(server, tile->x + tile->width / 2, tile->y + tile->height / 2, &b) == NULL)
+		return false;
 	size = WMGetMenuSize(menu);
 	w = (int)size.width;
 	h = (int)size.height;
-	if (monitor_at(server, tile->x + tile->width / 2, tile->y + tile->height / 2, &b) == NULL) {
-		rootmenu_open(server, tile->x + tile->width / 2, tile->y + tile->height / 2, false);
-		return;
-	}
 	if (side == EDGE_NONE) {
 		/* the roomiest of the four, sideways first when as roomy (a menu is taller than wide) */
 		int room[4] = { tile->x - b.x - w, b.x + b.width - tile->x - tile->width - w,
@@ -664,6 +657,23 @@ void rootmenu_open_beside(struct wm_server *server, const struct wlr_box *tile, 
 	if (y < b.y)
 		y = b.y;
 	WMPopUpMenuFromView(menu, NULL, x, y);
+	return true;
+}
+
+/* the root menu beside the Dock's main tile; a second time closes it */
+void rootmenu_open_beside(struct wm_server *server, const struct wlr_box *tile, int side)
+{
+	WMMenu *menu = root_menu();
+
+	if (WMIsMenuVisible(menu)) {
+		WMCloseMenu(menu);
+		embed_run();
+		return;
+	}
+	if (!menu_popup_beside(server, menu, tile, side)) {
+		rootmenu_open(server, tile->x + tile->width / 2, tile->y + tile->height / 2, false);
+		return;
+	}
 	embed_run();
 }
 

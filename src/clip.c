@@ -338,6 +338,9 @@ bool clip_collapsed(void)
 
 bool clip_lowered(void)
 {
+	/* joined, on the Dock's level: under the windows only when the Dock is */
+	if (clip.joined)
+		return dock_lowered();
 	return hider_lowered(&clip.hider);
 }
 
@@ -369,7 +372,7 @@ static void place(void)
 		return;
 	wlr_scene_node_set_enabled(&clip.node->node, clip_opacity() > 0.0f);
 	wlr_scene_buffer_set_opacity(clip.node, clip_opacity());
-	wlr_scene_node_reparent(&clip.node->node, hider_lowered(&clip.hider) ? clip.server->icons : clip.server->dock);
+	wlr_scene_node_reparent(&clip.node->node, clip_lowered() ? clip.server->icons : clip.server->dock);
 	clip_origin(&x, &y);
 	wlr_scene_node_set_position(&clip.node->node, x, y);
 }
@@ -1078,8 +1081,14 @@ static void open_menu(int x, int y)
 	}
 	if (WMIsMenuVisible(clip.menu))
 		WMCloseMenu(clip.menu);
-	else
-		WMPopUpMenuAtPoint(clip.menu, NULL, x, y);
+	else {
+		/* beside its tile, toward the inside of the screen, as the Dock's menus */
+		struct wlr_box box = { 0, 0, TILE_SIZE, TILE_SIZE };
+
+		clip_origin(&box.x, &box.y);
+		if (!menu_popup_beside(clip.server, clip.menu, &box, edge_away(clip.edge)))
+			WMPopUpMenuAtPoint(clip.menu, NULL, x, y);
+	}
 	embed_run();
 }
 

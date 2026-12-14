@@ -435,6 +435,9 @@ void rootmenu_init(struct wm_server *server);
 void rootmenu_open(struct wm_server *server, int x, int y, bool keyboard);
 /* beside a tile, on that side of it (EDGE_LEFT...; EDGE_NONE: the roomiest) */
 void rootmenu_open_beside(struct wm_server *server, const struct wlr_box *tile, int side);
+/* any menu beside a tile, as the root menu: false when the tile is on no monitor */
+struct W_Menu;
+bool menu_popup_beside(struct wm_server *server, struct W_Menu *menu, const struct wlr_box *tile, int side);
 void menu_origin(struct wm_server *server, int px, int py, int w, int h, int *x, int *y);
 void rootmenu_restore(struct wm_server *server);
 void rootmenu_save(struct wm_server *server);
@@ -788,6 +791,7 @@ bool hider_window_over(struct wm_server *server, const struct wlr_box *box);
 enum { EDGE_LEFT, EDGE_RIGHT, EDGE_TOP, EDGE_BOTTOM, EDGE_NONE };	/* a dock's side; NONE: free (the Workspaces Dock) */
 const char *edge_name(int edge);
 int edge_from_name(const char *name, int fallback);
+int edge_away(int edge);	/* the side of a tile its menu opens on, toward the inside */
 int edge_nearest(const struct wlr_box *area, double x, double y);
 int edge_distance(const struct wlr_box *area, int edge, double x, double y);
 bool edge_touched(const struct wlr_box *area, int edge, double x, double y, int from, int to);
@@ -831,6 +835,7 @@ bool clip_keeps_place_on(int workspace);	/* that workspace's ClipBehaviors */
 void clip_origin(int *x, int *y);
 bool clip_collapsed(void);
 bool clip_lowered(void);
+bool dock_lowered(void);
 /* ClipBehaviors: how the Workspaces Dock shows on each workspace */
 int clip_workspace_behavior(int workspace);
 void clip_set_workspace_behavior(int workspace, int behavior);

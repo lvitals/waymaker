@@ -465,6 +465,15 @@ int edge_from_name(const char *name, int fallback)
 	return fallback;
 }
 
+/* the side of a tile a menu opens on: away from the side of the screen its dock is
+ * fixed to (over it at the bottom...); free, EDGE_NONE: where there is most room */
+int edge_away(int edge)
+{
+	static const int away[] = { EDGE_RIGHT, EDGE_LEFT, EDGE_BOTTOM, EDGE_TOP, EDGE_NONE };
+
+	return edge >= EDGE_LEFT && edge <= EDGE_NONE ? away[edge] : EDGE_NONE;
+}
+
 /* the side of the area nearest to a point */
 int edge_nearest(const struct wlr_box *area, double x, double y)
 {

@@ -2674,6 +2674,12 @@ static bool at_yard_edge(double lx, double ly)
 		edge_touched(&dock.area, edge, lx, ly, run.x, run.x + run.width);
 }
 
+/* under the windows now (Auto Raise & Lower, or lowered by its key) */
+bool dock_lowered(void)
+{
+	return hider_lowered(&dock.hider);
+}
+
 struct hider *dock_waits_at(const char *monitor, double x, double y)
 {
 	if (dock.server == NULL || strcmp(monitor, dock.monitor) != 0)
@@ -3181,12 +3187,11 @@ static void main_sunk(bool sunk)
 static int main_click(void *data)
 {
 	struct wlr_box tile = { 0, 0, TILE_SIZE, TILE_SIZE };
-	static const int away[] = { EDGE_RIGHT, EDGE_LEFT, EDGE_BOTTOM, EDGE_TOP, EDGE_NONE };
 
 	(void)data;
 	main_sunk(false);	/* the click done: up again as the menu opens */
 	dock_origin(&tile.x, &tile.y);
-	rootmenu_open_beside(dock.server, &tile, away[dock.edge]);
+	rootmenu_open_beside(dock.server, &tile, edge_away(dock.edge));
 	return 0;
 }
 
@@ -3655,6 +3660,22 @@ static void menu_look(WMWidget *self, void *data)
 	spawn(line);
 }
 
+/* a tile's menu beside it, toward the inside of the screen, as the root menu of the main
+ * tile; at the pointer when the tile is not on the screen */
+static void popup_beside(struct tile *t, int x, int y)
+{
+	struct wlr_box box = { 0, 0, TILE_SIZE, TILE_SIZE };
+	int edge = t->main || t->docked ? dock.edge : t->clipped ? clip_edge() : yard_edge();
+
+	if (t->node) {
+		box.x = t->node->node.x - t->bounceDx;
+		box.y = t->node->node.y - t->bounceDy;
+		if (menu_popup_beside(dock.server, dock.menu, &box, edge_away(edge)))
+			return;
+	}
+	WMPopUpMenuAtPoint(dock.menu, NULL, x, y);
+}
+
 static void open_menu(struct tile *t, int x, int y)
 {
 	WMScreen *scr = frame_screen();
@@ -3680,7 +3701,7 @@ static void open_menu(struct tile *t, int x, int y)
 				      menu_join, NULL);
 		WMAddMenuSeparator(dock.menu);
 		dock_add_behavior_items(dock.menu, false);
-		WMPopUpMenuAtPoint(dock.menu, NULL, x, y);
+		popup_beside(t, x, y);
 		embed_run();
 		return;
 	}
@@ -3714,7 +3735,7 @@ static void open_menu(struct tile *t, int x, int y)
 		WMAddMenuSeparator(dock.menu);
 		add_yard_items(dock.menu);
 	}
-	WMPopUpMenuAtPoint(dock.menu, NULL, x, y);
+	popup_beside(t, x, y);
 	embed_run();
 }
 
