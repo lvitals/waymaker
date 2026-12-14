@@ -871,6 +871,36 @@ static struct tile *grid_tile_at(int g, int cx, int cy, struct tile *except)
 	return NULL;
 }
 
+/* the Workspaces Dock joined is in that cell of the Dock's grid */
+static bool join_at(int g, int cx, int cy)
+{
+	return g == G_DOCK && joined() && cx == dock.joinCx && cy == dock.joinCy;
+}
+
+/* an icon in that cell, or the Workspaces Dock joined there: either goes out of the way of one carried */
+static bool grid_taken(int g, int cx, int cy, struct tile *except)
+{
+	return grid_tile_at(g, cx, cy, except) != NULL || join_at(g, cx, cy);
+}
+
+/* the Workspaces Dock joined is in the line pushed out of the way of the tile carried */
+static bool join_pushed(void)
+{
+	int cx, cy, k;
+
+	if (dock.pushGrid != G_DOCK || dock.pushCell < 0 || (dock.pushDx == 0 && dock.pushDy == 0) || !joined())
+		return false;
+	cx = CELL_X(dock.pushCell);
+	cy = CELL_Y(dock.pushCell);
+	for (k = 0; k <= MAX_CELL * 2 && grid_taken(G_DOCK, cx, cy, dock.carried); k++) {
+		if (join_at(G_DOCK, cx, cy))
+			return true;
+		cx += dock.pushDx;
+		cy += dock.pushDy;
+	}
+	return false;
+}
+
 /* the cells the Dock's icons are kept in (not scrolled), and the Workspaces Dock's joined to it */
 static void dock_cells(int *x0, int *y0, int *x1, int *y1)
 {
@@ -1036,7 +1066,7 @@ static bool cell_attached(int g, int cx, int cy, struct tile *except)
 	for (k = 0; k < 4; k++) {
 		int nx = cx + armDir[k][0], ny = cy + armDir[k][1];
 
-		if ((nx == 0 && ny == 0) || grid_tile_at(g, nx, ny, except))
+		if ((nx == 0 && ny == 0) || grid_taken(g, nx, ny, except))
 			return true;
 	}
 	return false;
@@ -1574,7 +1604,8 @@ static bool pushed(struct tile *t)
 		return false;
 	cx = CELL_X(dock.pushCell);
 	cy = CELL_Y(dock.pushCell);
-	for (k = 0; k <= MAX_CELL * 2 && (o = grid_tile_at(g, cx, cy, dock.carried)) != NULL; k++) {
+	for (k = 0; k <= MAX_CELL * 2 && grid_taken(g, cx, cy, dock.carried); k++) {
+		o = grid_tile_at(g, cx, cy, dock.carried);
 		if (o == t)
 			return true;
 		cx += dock.pushDx;
@@ -1916,6 +1947,10 @@ static void place_joined(bool moveOnly)
 		return;
 	}
 	join_cell(&cx, &cy);
+	if (join_pushed()) {
+		cx += dock.pushDx;	/* out of the way of the tile carried, as the icons beside it */
+		cy += dock.pushDy;
+	}
 	clip_join(true, dock.edge, hx + TILE_SIZE * cx, hy + TILE_SIZE * cy, ox - hx, oy - hy, &dock.area,
 		  faded(&dock.hider, dock.fade));
 }
@@ -4094,25 +4129,29 @@ static int grid_cell_at(int g, int tx, int ty, int *pdx, int *pdy)
 			cy -= back * armDir[arm][1];
 		}
 	}
-	if (!cell_on_screen(g, cx, cy) || cell_of_other(g, cx, cy))
+	/* the Workspaces Dock joined is one of the Dock's icons: put over it, it goes out of the way */
+	if (!cell_on_screen(g, cx, cy) || (cell_of_other(g, cx, cy) && !join_at(g, cx, cy)))
 		return -1;
 	grid_unview(g, cx, cy, &cx, &cy);	/* the arm scrolled: the cell shown there */
 	if (abs(cx) > MAX_CELL || abs(cy) > MAX_CELL || !cell_attached(g, cx, cy, t))
 		return -1;
 	if (arm_of(cx, cy) >= 0 && arm_room(g, arm_of(cx, cy)) == 0)	/* an arm with no room (past the other dock) */
 		return -1;
-	if (grid_tile_at(g, cx, cy, t)) {
+	if (grid_taken(g, cx, cy, t)) {
 		int dx = abs(cx) >= abs(cy) ? (cx > 0 ? 1 : -1) : 0, dy = dx ? 0 : (cy > 0 ? 1 : -1);
 		int ex = cx, ey = cy, k, vx, vy, arm = arm_of(cx, cy);
 		bool alongLine;
 
-		for (k = 0; k <= MAX_CELL * 2 && grid_tile_at(g, ex, ey, t); k++) {
+		for (k = 0; k <= MAX_CELL * 2 && grid_taken(g, ex, ey, t); k++) {
+			/* the Workspaces Dock never scrolls: pushed, it stays on the screen */
+			if (join_at(g, ex, ey) && !cell_on_screen(g, ex + dx, ey + dy))
+				return -1;
 			ex += dx;
 			ey += dy;
 		}
 		/* the last one pushed out of sight along the line is fine: it scrolls */
 		alongLine = arm >= 0 && armDir[arm][0] == dx && armDir[arm][1] == dy;
-		if (grid_tile_at(g, ex, ey, t) || abs(ex) > MAX_CELL || abs(ey) > MAX_CELL)
+		if (grid_taken(g, ex, ey, t) || abs(ex) > MAX_CELL || abs(ey) > MAX_CELL)
 			return -1;
 		grid_view(g, ex, ey, &vx, &vy);
 		if (!alongLine && (!cell_on_screen(g, vx, vy) || cell_of_other(g, vx, vy)))
@@ -4363,16 +4402,24 @@ void dock_drag_release(struct wm_server *server)
 		if (pdx || pdy) {
 			/* the icons pushed out of the way stay where they went */
 			struct tile *chain[2 * MAX_CELL + 1], *o;
-			int n = 0, i, ex = CELL_X(cell), ey = CELL_Y(cell);
+			int n = 0, k, i, ex = CELL_X(cell), ey = CELL_Y(cell);
+			bool joinMoves = false;
 
-			while (n < 2 * MAX_CELL + 1 && (o = grid_tile_at(g, ex, ey, t)) != NULL) {
-				chain[n++] = o;
+			for (k = 0; k <= 2 * MAX_CELL && n < 2 * MAX_CELL + 1 && grid_taken(g, ex, ey, t); k++) {
+				if ((o = grid_tile_at(g, ex, ey, t)) != NULL)
+					chain[n++] = o;
+				else
+					joinMoves = true;	/* the Workspaces Dock joined, in the line */
 				ex += pdx;
 				ey += pdy;
 			}
 			for (i = 0; i < n; i++) {
 				chain[i]->cx += pdx;
 				chain[i]->cy += pdy;
+			}
+			if (joinMoves) {
+				dock.joinCx += pdx;
+				dock.joinCy += pdy;
 			}
 		}
 		if (entry_of(t) == NULL && t->command == NULL)
