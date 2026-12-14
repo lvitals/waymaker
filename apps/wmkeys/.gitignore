@@ -3,5 +3,6 @@ wmkeys-broker
 *.o
 catalog.c
 tests/test_json
+tests/test_env
 tests/test_broker
 tests/wmkeys-broker-test

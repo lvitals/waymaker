@@ -68,6 +68,8 @@ WMPropList *answer_error(const char *why);	/* {Error = why} new */
 void notify_person(const char *summary, const char *body);	/* a notification of the session */
 void audit(const char *what, const char *grant, const char *agent, const char *account, const char *profile,
 	   pid_t pid);
+/* secrets of a project stored, given, refused: their names only, never their values */
+void audit_secrets(const char *what, const char *project, const char *names, const char *command, pid_t pid);
 
 /* --- grants: what lets an agent ask (broker.c) --------------------------------------------- */
 
@@ -80,6 +82,19 @@ typedef struct {
 /* the person asked on the screen (confirm.c): allowed with these days (-1: refused) */
 typedef void ConfirmDone(int days, void *data);
 void confirm_grant(GrantAsked *asked, ConfirmDone *done, void *data);
+/* secrets of a project asked by a command: what the system says of the program, not what it says */
+typedef struct {
+	char *program;	/* its path and number */
+	char *command;	/* its command line */
+	char *folder;	/* the folder it runs in */
+	char *project;
+	char *names;	/* the names asked, joined by ", " */
+	Bool keep;	/* to be kept (replaced when there), not given */
+} RunAsked;
+
+/* the person asked on the screen: allowed, and for how many hours the same command in the same
+ * folder is not asked again (0: this time only); -1: refused */
+void confirm_run(RunAsked *asked, ConfirmDone *done, void *data);
 WMScreen *broker_screen(void);	/* the screen, opened the first time; NULL without a display */
 
 #endif

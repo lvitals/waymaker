@@ -128,6 +128,30 @@ static void testRekeyed(void)
 	store_free(s);
 }
 
+/* the cost of the keys raised: the keyring sealed at the lower one is sealed again at it, when
+ * unlocked; a password only checked leaves the file as it was */
+static void testCostRaised(void)
+{
+	Store *s = store_open(path);
+	unsigned long long ops;
+
+	ops = s->ops;
+	store_set_limits(ops + 1, crypto_pwhash_MEMLIMIT_MIN);
+	CHECK_INT(store_check(s, "correct horse"), STORE_OK);
+	store_free(s);
+	s = store_open(path);
+	CHECK(s->ops == ops);
+	CHECK_INT(store_unlock(s, "correct horse"), STORE_OK);
+	CHECK(s->ops == ops + 1);
+	store_free(s);
+	s = store_open(path);
+	CHECK(s->ops == ops + 1);
+	CHECK_INT(store_unlock(s, "correct horse"), STORE_OK);
+	CHECK(store_item(s, 2) != NULL);
+	store_free(s);
+	store_set_limits(crypto_pwhash_OPSLIMIT_MIN, crypto_pwhash_MEMLIMIT_MIN);
+}
+
 /* a byte of the file changed: it does not open (the header is sealed with the items) */
 static void testTampered(void)
 {
@@ -300,6 +324,7 @@ int main(void)
 	snprintf(path, sizeof(path), "%s/sub/keyring", dir);
 	RUN(testMadeAndOpened);
 	RUN(testRekeyed);
+	RUN(testCostRaised);
 	RUN(testTampered);
 	RUN(testAes);
 	RUN(testHkdf);

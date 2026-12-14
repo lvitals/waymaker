@@ -40,6 +40,7 @@ typedef struct {
 	char *label;
 	long created, modified;
 	Bool ownPassword;	/* a password chosen for it, not the login's: kept when the login's differs */
+	Bool checking;	/* opened only to check a password: never written */
 	int nextId;
 	WMArray *items;	/* Item*: while locked, their ids and hashes only */
 } Store;

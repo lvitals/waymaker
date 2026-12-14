@@ -39,6 +39,9 @@
 #define EXPIRES_ATTRIBUTE "expires"	/* seconds since the epoch, "never" */
 #define CREATED_ATTRIBUTE "created"
 #define REQUESTER_ATTRIBUTE "requester"	/* the program that asked for it */
+#define KIND_SECRET "project-secret"	/* a variable of a project (an API key, a password): given to a command the person allows */
+#define PROJECT_ATTRIBUTE "project"
+#define NAME_ATTRIBUTE "name"	/* the variable's name */
 
 #define GRANT_PREFIX "wmk1"	/* a grant: wmk1.<id>.<secret>, the secret only its hash kept */
 

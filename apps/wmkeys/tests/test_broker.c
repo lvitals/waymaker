@@ -490,6 +490,114 @@ static void testAgentsWay(void)
 	wfree(grant);
 }
 
+/* the values given to a command for these names: the answer (new), NULL with why */
+static WMPropList *askSecrets(const char *project, const char *n1, const char *n2, const char *n3)
+{
+	WMPropList *r = pl_dict("Op", "RunSecrets", "Project", project, NULL), *names = WMCreatePLArray(NULL);
+	const char *all[3] = { n1, n2, n3 };
+	int i;
+
+	for (i = 0; i < 3; i++)
+		if (all[i]) {
+			WMPropList *n = pl_str(all[i]);
+
+			WMAddToPLArray(names, n);
+			WMReleasePropList(n);
+		}
+	pl_put(r, "Names", names);
+	return ask(r);
+}
+
+static WMPropList *keepSecrets(const char *project, const char *k1, const char *v1, const char *k2, const char *v2)
+{
+	WMPropList *r = pl_dict("Op", "PutSecrets", "Project", project, NULL);
+
+	pl_put(r, "Secrets", pl_dict(k1, v1, k2, v2, NULL));
+	return ask(r);
+}
+
+/* a project's variables: kept sealed, given to a command once allowed, each project its own */
+static void testProjectSecrets(void)
+{
+	WMPropList *a, *s;
+	char *log, *path;
+
+	a = keepSecrets("demo", "API_KEY", "k-123", "DB_PASS", "p w\"x");
+	CHECK(a != NULL && pl_get_str(a, "Count") && strcmp(pl_get_str(a, "Count"), "2") == 0);
+	if (a)
+		WMReleasePropList(a);
+
+	a = askSecrets("demo", "API_KEY", "DB_PASS", "NOPE");
+	s = pl_get(a, "Secrets");
+	CHECK(a != NULL && pl_get_str(s, "API_KEY") && strcmp(pl_get_str(s, "API_KEY"), "k-123") == 0);
+	CHECK(pl_get_str(s, "DB_PASS") && strcmp(pl_get_str(s, "DB_PASS"), "p w\"x") == 0);
+	CHECK(pl_get(a, "Missing") && WMGetPropListItemCount(pl_get(a, "Missing")) == 1 && pl_get_str(s, "NOPE") == NULL);
+	if (a)
+		WMReleasePropList(a);
+
+	/* replaced, not doubled */
+	a = keepSecrets("demo", "API_KEY", "k-456", NULL, NULL);
+	CHECK(a != NULL);
+	if (a)
+		WMReleasePropList(a);
+	a = askSecrets("demo", "API_KEY", NULL, NULL);
+	CHECK(a != NULL && strcmp(pl_get_str(pl_get(a, "Secrets"), "API_KEY") ? pl_get_str(pl_get(a, "Secrets"), "API_KEY") : "", "k-456") == 0);
+	if (a)
+		WMReleasePropList(a);
+
+	/* another project has its own: none of demo's */
+	a = askSecrets("other", "API_KEY", NULL, NULL);
+	CHECK(a != NULL && pl_get_str(pl_get(a, "Secrets"), "API_KEY") == NULL);
+	if (a)
+		WMReleasePropList(a);
+
+	/* refused by the person; names that are not variables'; nothing given */
+	a = askSecrets("refused", "API_KEY", NULL, NULL);
+	CHECK(a == NULL && *why);
+	a = askSecrets("demo", "1X", NULL, NULL);
+	CHECK(a == NULL);
+	a = keepSecrets("demo", "A B", "x", NULL, NULL);
+	CHECK(a == NULL);
+
+	/* the log names them, never their values */
+	path = wstrprintf("%s/state/waymaker/wmkeys.log", work);
+	log = readAll(path);
+	CHECK(strstr(log, "stored project=\"demo\"") && strstr(log, "given project=\"demo\"") && strstr(log, "refused project"));
+	CHECK(strstr(log, "k-123") == NULL && strstr(log, "k-456") == NULL);
+	wfree(log);
+	wfree(path);
+
+	/* the command line: a project's secrets imported from its file (not changed), a command given
+	 * them; what is not a secret left to the file */
+	{
+		char wm[PATH_MAX + 16], proj[300], env[320], out[320], cmd[2400], *text;
+		const char *written = "TOKEN=t-789\nPORT=8080\nBASE=http://x/${TOKEN}";
+
+		snprintf(wm, sizeof(wm), "%s", self);
+		*strrchr(wm, '/') = 0;
+		snprintf(wm + strlen(wm), sizeof(wm) - strlen(wm), "/../wmkeys");
+		snprintf(proj, sizeof(proj), "%s/proj", work);
+		mkdir(proj, 0700);
+		snprintf(env, sizeof(env), "%s/vars.env", proj);
+		snprintf(out, sizeof(out), "%s/out", work);
+		appendFile(env, written);
+		snprintf(cmd, sizeof(cmd),
+			 "cd %s && %s import-env --project cli --secret 'TOK*' vars.env >/dev/null && "
+			 "%s run -- sh -c 'printf %%s \"$TOKEN:${PORT:-none}\" > %s'",
+			 proj, wm, wm, out);
+		CHECK(system(cmd) == 0);
+		text = readAll(out);
+		CHECK_STR(text, "t-789:none");
+		wfree(text);
+		/* the project's folder as it was: its file, nothing added */
+		text = readAll(env);
+		CHECK(strncmp(text, written, strlen(written)) == 0);
+		wfree(text);
+		snprintf(cmd, sizeof(cmd), "test \"$(ls -A %s)\" = vars.env", proj);
+		CHECK(system(cmd) == 0);
+	}
+}
+
 int main(int argc, char **argv)
 {
 	const char *built = getenv("WMSECRETS");
@@ -522,6 +630,8 @@ int main(int argc, char **argv)
 	setenv("XDG_DATA_DIRS", "/nonexistent", 1);
 	snprintf(path, sizeof(path), "%s/state", work);
 	setenv("XDG_STATE_HOME", path, 1);
+	snprintf(path, sizeof(path), "%s/config", work);
+	setenv("XDG_CONFIG_HOME", path, 1);
 	setenv("XDG_RUNTIME_DIR", runDir, 1);
 	setenv("BROWSER", self, 1);
 	snprintf(path, sizeof(path), "%s/browser", work);
@@ -535,6 +645,7 @@ int main(int argc, char **argv)
 	}
 	writeProvider();
 	RUN(testAgentsWay);
+	RUN(testProjectSecrets);
 	if (serverPid > 0) {
 		kill(serverPid, SIGTERM);
 		waitpid(serverPid, NULL, 0);

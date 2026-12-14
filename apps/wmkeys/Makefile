@@ -35,11 +35,11 @@ WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I. $(CPPFLAGS)
 DATA_FLAGS = -DWMKEYS_DATADIR='"$(DATADIR)"'
 
-OBJS = main.o view.o gui.o cli.o tools.o ssh.o pgp.o keyservers.o proto.o catalog.o
+OBJS = main.o view.o gui.o cli.o tools.o ssh.o pgp.o keyservers.o project.o proto.o catalog.o
 BROKER_OBJS = broker.o oauth.o https.o json.o keyring.o confirm.o proto.o catalog.o
 HEADERS = wmkeys.h broker.h gui.h
 PO_FILES = po/pt_BR.po
-TESTS = tests/test_json tests/test_broker
+TESTS = tests/test_json tests/test_env tests/test_broker
 
 all: FORCE wmkeys wmkeys-broker
 
@@ -61,7 +61,7 @@ $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
 pot: FORCE $(WINGS)/tools/po2c
-	$(WINGS)/tools/po2c -x po/wmkeys.pot main.c view.c gui.c cli.c tools.c ssh.c pgp.c keyservers.c proto.c broker.c oauth.c https.c keyring.c confirm.c
+	$(WINGS)/tools/po2c -x po/wmkeys.pot main.c view.c gui.c cli.c project.c tools.c ssh.c pgp.c keyservers.c proto.c broker.c oauth.c https.c keyring.c confirm.c
 
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
@@ -82,6 +82,12 @@ tests/test_json.o: tests/test_json.c $(HEADERS) $(WINGS)/tests/test.h
 
 tests/test_json: tests/test_json.o json.o proto.o $(WINGS)/libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_json.o json.o proto.o $(WINGS)/libwings.a $(LIBS)
+
+tests/test_env.o: tests/test_env.c $(HEADERS) $(WINGS)/tests/test.h
+	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -I$(WINGS)/tests -c -o $@ tests/test_env.c
+
+tests/test_env: tests/test_env.o project.o proto.o $(WINGS)/libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_env.o project.o proto.o $(WINGS)/libwings.a $(LIBS)
 
 tests/test_broker.o: tests/test_broker.c $(HEADERS) $(WINGS)/tests/test.h
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -I$(WINGS)/tests -c -o $@ tests/test_broker.c

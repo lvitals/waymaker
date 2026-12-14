@@ -1,13 +1,17 @@
 /*
- * confirm.c -- the person asked whether an agent may have access
+ * confirm.c -- the person asked whether an agent may have access, or a command a project's secrets
  *
  * A grant is made only when the person allows it on the screen: a
  * window of the broker's own (no other program of the session can
  * press its buttons: the compositor gives input to the person alone),
  * saying which program asks, for which agent, account and profile, and
  * for how long (the person may shorten it, or make it last until
- * revoked). One at a time; the others wait their turn. Without a
- * display, refused.
+ * revoked). A command that asks for the secrets of a project is shown
+ * the same way: which program, its command line and its folder (as the
+ * system has them, not as it says), the project and the names; allowed
+ * this time only, or for some hours for the same command in the same
+ * folder. One at a time; the others wait their turn. Without a display,
+ * refused.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -22,18 +26,21 @@
 #define ICON_SIZE 48
 
 typedef struct {
-	GrantAsked *asked;
+	GrantAsked *asked;	/* a grant, or: */
+	RunAsked *run;	/* secrets for a command */
 	ConfirmDone *done;
 	void *data;
 } Question;
 
 static const int choices[] = { 1, 7, 30, 90, 365, 0 };	/* days; 0: until revoked */
 #define NCHOICES ((int)(sizeof(choices) / sizeof(choices[0])))
+static const int runChoices[] = { 0, 1, 8 };	/* hours the same command is not asked again; 0: this time only */
+#define NRUNCHOICES ((int)(sizeof(runChoices) / sizeof(runChoices[0])))
 
 static struct {
 	WMWindow *win;
 	WMBox *box;
-	WMLabel *message;
+	WMLabel *title, *message;
 	WMPopUpButton *days;
 	WMButton *allow, *deny;
 	WMArray *queue;	/* Question*: the first one shown */
@@ -41,13 +48,17 @@ static struct {
 
 static void showFirst(void);
 
+static Question *shown(void)
+{
+	return c.queue && WMGetArrayItemCount(c.queue) ? WMGetFromArray(c.queue, 0) : NULL;
+}
+
 static void answer(int days)
 {
-	Question *q;
+	Question *q = shown();
 
-	if (c.queue == NULL || WMGetArrayItemCount(c.queue) == 0)
+	if (q == NULL)
 		return;
-	q = WMGetFromArray(c.queue, 0);
 	WMDeleteFromArray(c.queue, 0);
 	WMUnmapWidget(c.win);
 	q->done(days, q->data);
@@ -58,10 +69,14 @@ static void answer(int days)
 static void allowed(WMWidget *w, void *data)
 {
 	int i = WMGetPopUpButtonSelectedItem(c.days);
+	Question *q = shown();
 
 	(void)w;
 	(void)data;
-	answer(i >= 0 && i < NCHOICES ? choices[i] : 1);
+	if (q && q->run)
+		answer(i >= 0 && i < NRUNCHOICES ? runChoices[i] : 0);
+	else
+		answer(i >= 0 && i < NCHOICES ? choices[i] : 1);
 }
 
 static void denied(WMWidget *w, void *data)
@@ -75,13 +90,10 @@ static void make(WMScreen *scr)
 {
 	WMFont *font = WMDefaultSystemFont(scr);
 	WMBox *row, *text;
-	WMLabel *icon, *title;
+	WMLabel *icon;
 	WMPixmap *pix;
-	char label[64];
-	int i;
 
 	c.win = WMCreateWindowWithStyle(scr, "wmkeys-broker", WMTitledWindowMask | WMClosableWindowMask);
-	WMSetWindowTitle(c.win, _("Agent Access"));
 	WMSetWindowLevel(c.win, WMModalPanelWindowLevel);
 	WMSetWindowCloseAction(c.win, denied, NULL);
 	c.box = WMCreateWindowBox(c.win);
@@ -95,10 +107,9 @@ static void make(WMScreen *scr)
 	}
 	WMAddBoxWidget(row, icon, False, False);
 	text = WMCreateColumnBox(row);
-	title = WMCreateLabel(text);
-	WMSetLabelFont(title, WMBoldSystemFontOfSize(scr, WMPanelTitlePixels));
-	WMSetLabelText(title, _("Allow an Agent?"));
-	WMAddBoxWidget(text, title, False, True);
+	c.title = WMCreateLabel(text);
+	WMSetLabelFont(c.title, WMBoldSystemFontOfSize(scr, WMPanelTitlePixels));
+	WMAddBoxWidget(text, c.title, False, True);
 	c.message = WMCreateLabel(text);
 	WMSetLabelWraps(c.message, True);
 	WMSetWidgetPreferredSize(c.message, (unsigned)WMLettersWidth(font, PANEL_LETTERS), 0);
@@ -115,15 +126,6 @@ static void make(WMScreen *scr)
 		WMAddBoxWidget(row, l, False, False);
 	}
 	c.days = WMCreatePopUpButton(row);
-	for (i = 0; i < NCHOICES; i++) {
-		if (choices[i] == 0)
-			snprintf(label, sizeof(label), "%s", _("until revoked"));
-		else if (choices[i] == 1)
-			snprintf(label, sizeof(label), "%s", _("1 day"));
-		else
-			snprintf(label, sizeof(label), _("%d days"), choices[i]);
-		WMAddPopUpButtonItem(c.days, label);
-	}
 	WMAddBoxWidget(row, c.days, False, False);
 	WMAddBoxSpace(row, 0, True);
 	c.deny = WMCreateButton(row, WBTMomentaryPush);
@@ -145,24 +147,71 @@ static void make(WMScreen *scr)
 	WMReleaseFont(font);
 }
 
+/* the choices of how long, for the question shown */
+static void fillChoices(Bool run, Bool keep)
+{
+	char label[64];
+	int i, n = run ? keep ? 1 : NRUNCHOICES : NCHOICES;
+
+	while (WMGetPopUpButtonNumberOfItems(c.days) > 0)
+		WMRemovePopUpButtonItem(c.days, 0);
+	for (i = 0; i < n; i++) {
+		int v = run ? runChoices[i] : choices[i];
+
+		if (run && v == 0)
+			snprintf(label, sizeof(label), "%s", _("this time only"));
+		else if (run && v == 1)
+			snprintf(label, sizeof(label), "%s", _("1 hour"));
+		else if (run)
+			snprintf(label, sizeof(label), _("%d hours"), v);
+		else if (v == 0)
+			snprintf(label, sizeof(label), "%s", _("until revoked"));
+		else if (v == 1)
+			snprintf(label, sizeof(label), "%s", _("1 day"));
+		else
+			snprintf(label, sizeof(label), _("%d days"), v);
+		WMAddPopUpButtonItem(c.days, label);
+	}
+}
+
 static void showFirst(void)
 {
-	Question *q;
+	Question *q = shown();
 	char *text;
 	int i, at = 2;
 
-	if (c.queue == NULL || WMGetArrayItemCount(c.queue) == 0)
+	if (q == NULL)
 		return;
-	q = WMGetFromArray(c.queue, 0);
-	text = wstrprintf(_("%s asks that the agent \"%s\" may use the account %s with the profile \"%s\".\n\nThe agent "
-			    "gets short-lived access tokens only, never the account's keys; you can revoke it in wmkeys."),
-			  q->asked->requester ? q->asked->requester : _("A program"), q->asked->agent, q->asked->account,
-			  q->asked->profile);
+	fillChoices(q->run != NULL, q->run && q->run->keep);
+	if (q->run && q->run->keep) {
+		WMSetWindowTitle(c.win, _("Project Secrets"));
+		WMSetLabelText(c.title, _("Keep Secrets of a Project?"));
+		text = wstrprintf(_("%s asks to keep these secrets of the project \"%s\":\n%s\n\nThose the project already has "
+				    "are replaced: a value changed (an address) could send the others elsewhere.\n\nThe command:\n%s\n\n"
+				    "in %s"),
+				  q->run->program, q->run->project, q->run->names, q->run->command, q->run->folder);
+		at = 0;
+	} else if (q->run) {
+		WMSetWindowTitle(c.win, _("Project Secrets"));
+		WMSetLabelText(c.title, _("Give Secrets to a Command?"));
+		text = wstrprintf(_("%s asks for the secrets of the project \"%s\":\n%s\n\nfor the command:\n%s\n\nin %s\n\n"
+				    "The command gets their values: allow only a command you know."),
+				  q->run->program, q->run->project, q->run->names, q->run->command, q->run->folder);
+		at = 0;
+	} else {
+		WMSetWindowTitle(c.win, _("Agent Access"));
+		WMSetLabelText(c.title, _("Allow an Agent?"));
+		text = wstrprintf(_("%s asks that the agent \"%s\" may use the account %s with the profile \"%s\".\n\nThe "
+				    "agent gets short-lived access tokens only, never the account's keys; you can revoke it in "
+				    "wmkeys."),
+				  q->asked->requester ? q->asked->requester : _("A program"), q->asked->agent,
+				  q->asked->account, q->asked->profile);
+		for (i = 0; i < NCHOICES; i++)
+			if (choices[i] == q->asked->days)
+				at = i;
+	}
 	WMSetLabelText(c.message, text);
 	wfree(text);
-	for (i = 0; i < NCHOICES; i++)
-		if (choices[i] == q->asked->days)
-			at = i;
 	WMSetPopUpButtonSelectedItem(c.days, at);
 	WMSetWindowLayout(c.win, c.box);
 	WMMapWidget(c.win);
@@ -170,7 +219,7 @@ static void showFirst(void)
 	WMSetFocusToWidget(c.deny);
 }
 
-void confirm_grant(GrantAsked *asked, ConfirmDone *done, void *data)
+static void ask(GrantAsked *asked, RunAsked *run, ConfirmDone *done, void *data)
 {
 	WMScreen *scr = broker_screen();
 	Question *q;
@@ -185,9 +234,20 @@ void confirm_grant(GrantAsked *asked, ConfirmDone *done, void *data)
 	}
 	q = wmalloc(sizeof(Question));
 	q->asked = asked;
+	q->run = run;
 	q->done = done;
 	q->data = data;
 	WMAddToArray(c.queue, q);
 	if (WMGetArrayItemCount(c.queue) == 1)
 		showFirst();
+}
+
+void confirm_grant(GrantAsked *asked, ConfirmDone *done, void *data)
+{
+	ask(asked, NULL, done, data);
+}
+
+void confirm_run(RunAsked *asked, ConfirmDone *done, void *data)
+{
+	ask(NULL, asked, done, data);
 }

@@ -22,9 +22,16 @@
 
 extern const WMCatalog WMKeysCatalogs[];
 
+static struct rlimit coreLimit;	/* as it was given: what a command run gets back */
+
+void core_limit_restore(void)
+{
+	setrlimit(RLIMIT_CORE, &coreLimit);
+}
+
 int main(int argc, char **argv)
 {
-	struct rlimit none = { 0, 0 };
+	struct rlimit none;
 	int status;
 
 	/* OpenSSH's askpass, set by tools.c: its question has one argument */
@@ -32,7 +39,11 @@ int main(int argc, char **argv)
 		return tool_askpass(argc, argv);
 	WMInitializeApplication("wmkeys", &argc, argv);
 	WMAddCatalogs(WMKeysCatalogs);
-	/* passwords are shown here: no core with them, no other program reading them */
+	/* passwords are shown here: no core with them, no other program reading them (the hard limit
+	 * kept: a command run gets its own back) */
+	getrlimit(RLIMIT_CORE, &coreLimit);
+	none.rlim_cur = 0;
+	none.rlim_max = coreLimit.rlim_max;
 	setrlimit(RLIMIT_CORE, &none);
 #ifdef __linux__
 	prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);

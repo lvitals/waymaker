@@ -183,5 +183,32 @@ void tool_set_self(const char *argv0);
 
 /* the command line (cli.c): its exit status, -1 when the arguments are not a command */
 int cli_main(int argc, char **argv);
+void core_limit_restore(void);	/* the limit of core files as wmkeys was given it (main.c) */
+
+/* --- a project's variables, their values in the keyring (project.c) ------------------------------- */
+
+/* what wmkeys knows of a project (its own file: nothing is written in the project) */
+typedef struct Project Project;
+Project *project_find(const char *folder, const char *env);	/* the one the folder is in; a new one when none */
+void project_free(Project *p);
+const char *project_root(Project *p);
+Bool project_known(Project *p);
+char *project_name(Project *p);	/* in the keyring: its name, "name/environment" (new) */
+void project_set_name(Project *p, const char *name);
+WMPropList *project_files(Project *p);	/* its files' names, from its folder (new) */
+void project_set_files(Project *p, WMPropList *files);
+char *project_file_path(Project *p, const char *file);	/* new */
+char *project_file_name(Project *p, const char *path);	/* a path given, as the project names it (new) */
+Bool project_is_secret(Project *p, const char *name);
+void project_add_secret(Project *p, const char *pattern);
+void project_keep_secret(Project *p, const char *name);
+Bool project_save(Project *p, char **why);	/* why: new */
+
+/* a file of variables, only read */
+typedef struct EnvFile EnvFile;
+EnvFile *env_read(const char *path, char **why);	/* NULL: why (new) said */
+void env_free(EnvFile *f);
+WMPropList *env_secrets(EnvFile *f, Project *p);	/* name -> value: the secrets with a value of their own (new) */
+WMPropList *env_plain(EnvFile *f, Project *p);	/* the other values (new) */
 
 #endif

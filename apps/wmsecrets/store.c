@@ -13,7 +13,8 @@
  *   associated data: a property list (the label of the keyring, its
  *   dates, each item's label, attributes, secret, content type, dates)
  *
- * The key: Argon2id of the password (crypto_pwhash), 32 bytes in memory
+ * The key: Argon2id of the password (crypto_pwhash) at libsodium's moderate cost (a keyring
+ * sealed at a lower one is sealed again at it when unlocked), 32 bytes in memory
  * locked and guarded (sodium_malloc), wiped when the keyring is locked
  * with the secrets. Written whole to a file beside it, then renamed.
  *
@@ -50,8 +51,9 @@ int store_init(void)
 	if (sodium_init() < 0)
 		return 0;
 	if (limitOps == 0) {
-		limitOps = crypto_pwhash_OPSLIMIT_INTERACTIVE;
-		limitMem = crypto_pwhash_MEMLIMIT_INTERACTIVE;
+		/* a copy of the file is attacked offline: each guess costs 256 MiB and about a second */
+		limitOps = crypto_pwhash_OPSLIMIT_MODERATE;
+		limitMem = crypto_pwhash_MEMLIMIT_MODERATE;
 	}
 	return 1;
 }
@@ -433,6 +435,10 @@ int store_unlock(Store *s, const char *password)
 	memcpy(s->key, key, KEY);
 	store_wipe(key, KEY);
 	s->unlocked = True;
+	/* sealed at a cost lower than the one of now (an older keyring): sealed again at this one, the
+	 * password at hand */
+	if (!s->checking && (s->ops < limitOps || s->mem < limitMem))
+		store_rekey(s, password);
 	return STORE_OK;
 }
 
@@ -548,6 +554,17 @@ int store_save(Store *s)
 		ok = 0;
 	if (ok && rename(tmp, s->path) != 0)
 		ok = 0;
+	/* the folder too: the new name outlasts a crash */
+	if (ok && (slash = strrchr(tmp, '/')) != NULL) {
+		int dir;
+
+		*slash = 0;
+		if ((dir = open(tmp, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) >= 0) {
+			fsync(dir);
+			close(dir);
+		}
+		*slash = '/';
+	}
 	if (!ok)
 		unlink(tmp);
 	wfree(tmp);
@@ -587,6 +604,7 @@ int store_check(Store *s, const char *password)
 	if (!s->exists)
 		return STORE_ERROR;
 	other = store_open(s->path);
+	other->checking = True;
 	r = other->exists ? store_unlock(other, password) : STORE_ERROR;
 	store_free(other);
 	return r;

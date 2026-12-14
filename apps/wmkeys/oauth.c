@@ -1051,7 +1051,28 @@ static void makeFolders(const char *path)
 	wfree(p);
 }
 
+static void auditLine(const char *line);
+
 void audit(const char *what, const char *grant, const char *agent, const char *account, const char *profile, pid_t pid)
+{
+	char *line = wstrprintf("%s grant=%s agent=\"%s\" account=%s profile=%s pid=%ld\n", what, grant ? grant : "-",
+				agent ? agent : "-", account ? account : "-", profile ? profile : "-", (long)pid);
+
+	auditLine(line);
+	wfree(line);
+}
+
+void audit_secrets(const char *what, const char *project, const char *names, const char *command, pid_t pid)
+{
+	char *line = wstrprintf("%s project=\"%s\" names=\"%s\" command=\"%s\" pid=%ld\n", what, project ? project : "-",
+				names ? names : "-", command ? command : "-", (long)pid);
+
+	auditLine(line);
+	wfree(line);
+}
+
+/* a line of the log, its time before it */
+static void auditLine(const char *text)
 {
 	const char *state = getenv("XDG_STATE_HOME"), *home = getenv("HOME");
 	char *dir = state && *state ? wstrprintf("%s/waymaker", state) : wstrprintf("%s/.local/state/waymaker", home ? home : "");
@@ -1064,9 +1085,7 @@ void audit(const char *what, const char *grant, const char *agent, const char *a
 	gmtime_r(&now, &tm);
 	strftime(when, sizeof(when), "%Y-%m-%dT%H:%M:%SZ", &tm);
 	if ((fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600)) >= 0) {
-		char *line = wstrprintf("%s %s grant=%s agent=\"%s\" account=%s profile=%s pid=%ld\n", when, what,
-					grant ? grant : "-", agent ? agent : "-", account ? account : "-", profile ? profile : "-",
-					(long)pid);
+		char *line = wstrprintf("%s %s", when, text);
 
 		if (write(fd, line, strlen(line)) < 0) {
 			/* the other end is gone: nothing more to tell it */

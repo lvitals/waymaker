@@ -754,7 +754,34 @@ msgstr ""
 msgid "no such grant"
 msgstr ""
 
-msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n"
+msgid "Project \"%s\": no secret with a value in its files\n"
+msgstr ""
+
+msgid "Project \"%s\" (%s): kept in the keyring: %s\n"
+msgstr ""
+
+msgid "Not secrets (left to the files): %s\n"
+msgstr ""
+
+msgid "The project's files were not changed: their values can be taken out of them, \"wmkeys run -- COMMAND\" gives them to the command.\n"
+msgstr ""
+
+msgid "Value of %s: "
+msgstr ""
+
+msgid "wmkeys: the project \"%s\" has no secret in the keyring (wmkeys import-env)\n"
+msgstr ""
+
+msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n\n  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--file FILE]... [FILE]...\n                                       the project's secrets read from its files (never changed)\n                                       and kept in the keyring\n  set-secret [--env NAME] [--project NAME] NAME\n                                       a value read (not shown) and kept\n  run [--env NAME] [--project NAME] [--] COMMAND...\n                                       the command, given the project's secrets once you allow it\n"
+msgstr ""
+
+msgid "no folder for the configuration (HOME)"
+msgstr ""
+
+msgid "%s can not be written"
+msgstr ""
+
+msgid "%s can not be read"
 msgstr ""
 
 msgid "A password is asked"
@@ -1675,6 +1702,9 @@ msgstr ""
 msgid "the program %ld"
 msgstr ""
 
+msgid "not known"
+msgstr ""
+
 msgid "An agent's name, an account and a profile are needed"
 msgstr ""
 
@@ -1688,6 +1718,21 @@ msgid "A provider needs its authorization and token addresses, both https://"
 msgstr ""
 
 msgid "The provider could not be written"
+msgstr ""
+
+msgid "a folder not known"
+msgstr ""
+
+msgid "A project's name and its secrets are needed"
+msgstr ""
+
+msgid "A secret's name is letters, digits and _ (not a digit first), its value a text"
+msgstr ""
+
+msgid "A project's name and the names of its secrets are needed"
+msgstr ""
+
+msgid "A project's name is needed"
 msgstr ""
 
 msgid "No operation"
@@ -1813,16 +1858,40 @@ msgstr ""
 msgid "The keyring stayed locked"
 msgstr ""
 
-msgid "Allow an Agent?"
+msgid "Refuse"
+msgstr ""
+
+msgid "Allow"
+msgstr ""
+
+msgid "this time only"
+msgstr ""
+
+msgid "1 hour"
+msgstr ""
+
+msgid "%d hours"
 msgstr ""
 
 msgid "%d days"
 msgstr ""
 
-msgid "Refuse"
+msgid "Project Secrets"
 msgstr ""
 
-msgid "Allow"
+msgid "Keep Secrets of a Project?"
+msgstr ""
+
+msgid "%s asks to keep these secrets of the project \"%s\":\n%s\n\nThose the project already has are replaced: a value changed (an address) could send the others elsewhere.\n\nThe command:\n%s\n\nin %s"
+msgstr ""
+
+msgid "Give Secrets to a Command?"
+msgstr ""
+
+msgid "%s asks for the secrets of the project \"%s\":\n%s\n\nfor the command:\n%s\n\nin %s\n\nThe command gets their values: allow only a command you know."
+msgstr ""
+
+msgid "Allow an Agent?"
 msgstr ""
 
 msgid "%s asks that the agent \"%s\" may use the account %s with the profile \"%s\".\n\nThe agent gets short-lived access tokens only, never the account's keys; you can revoke it in wmkeys."

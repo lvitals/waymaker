@@ -30,6 +30,14 @@
  *                                           or removed
  *   Discover      Issuer                    the addresses of an OpenID
  *                                           provider, as it describes them
+ *   PutSecrets    Project Secrets           a project's variables (name ->
+ *                                           value) kept, sealed, once the
+ *                                           person allows it
+ *   RunSecrets    Project Names             their values (Secrets, Missing)
+ *                                           for the command that asks, once
+ *                                           the person allows it
+ *   SecretNames   Project                   the names it has (Names), no
+ *                                           value
  *
  * An agent is given a grant, never a refresh token or a client's
  * secret: what it holds is worth an access token at a time (an hour or
@@ -314,21 +322,82 @@ static void profileFound(WMPropList *answer, const char *why, void *data)
 	confirm_grant(&a->asked, confirmed, a);
 }
 
-/* the program at the other end of the connection: its path, or its number (new) */
-static char *requesterOf(pid_t pid)
+/* what /proc/PID/<what> links to (new), NULL when it can not be read */
+static char *procLink(pid_t pid, const char *what)
 {
-	char link[64], path[1024];
+	char link[64], path[4096];
 	ssize_t n;
 
 	if (pid <= 0)
-		return wstrdup(_("an unknown program"));
-	snprintf(link, sizeof(link), "/proc/%ld/exe", (long)pid);
+		return NULL;
+	snprintf(link, sizeof(link), "/proc/%ld/%s", (long)pid, what);
 	n = readlink(link, path, sizeof(path) - 1);
-	if (n > 0) {
-		path[n] = 0;
-		return wstrprintf("%s (%ld)", path, (long)pid);
+	if (n <= 0)
+		return NULL;
+	path[n] = 0;
+	return wstrdup(path);
+}
+
+/* the program at the other end of the connection: its path, or its number (new) */
+static char *requesterOf(pid_t pid)
+{
+	char *exe = procLink(pid, "exe"), *out;
+
+	if (pid <= 0)
+		return wstrdup(_("an unknown program"));
+	if (exe == NULL)
+		return wstrprintf(_("the program %ld"), (long)pid);
+	out = wstrprintf("%s (%ld)", exe, (long)pid);
+	wfree(exe);
+	return out;
+}
+
+/* its command line, as the system has it (new): each argument with a space or a quote quoted */
+static char *commandOf(pid_t pid)
+{
+	char path[64], buf[16384];
+	WMData *out;
+	size_t at;
+	ssize_t n = -1;
+	int fd;
+	char *text;
+
+	if (pid > 0) {
+		snprintf(path, sizeof(path), "/proc/%ld/cmdline", (long)pid);
+		if ((fd = open(path, O_RDONLY | O_CLOEXEC)) >= 0) {
+			n = read(fd, buf, sizeof(buf) - 1);
+			close(fd);
+		}
 	}
-	return wstrprintf(_("the program %ld"), (long)pid);
+	if (n <= 0)
+		return wstrdup(_("not known"));
+	buf[n] = 0;
+	out = WMCreateDataWithCapacity((unsigned)n + 16);
+	for (at = 0; at < (size_t)n; at += strlen(buf + at) + 1) {
+		const char *arg = buf + at;
+		Bool quote = *arg == 0 || strpbrk(arg, " \t\n'\"\\$`") != NULL;
+
+		if (at)
+			WMAppendDataBytes(out, " ", 1);
+		if (quote) {
+			const char *s;
+
+			WMAppendDataBytes(out, "'", 1);
+			for (s = arg; *s; s++) {
+				if (*s == '\'')
+					WMAppendDataBytes(out, "'\\''", 4);
+				else
+					WMAppendDataBytes(out, s, 1);
+			}
+			WMAppendDataBytes(out, "'", 1);
+		} else {
+			WMAppendDataBytes(out, arg, (unsigned)strlen(arg));
+		}
+	}
+	WMAppendDataBytes(out, "", 1);
+	text = wstrdup(WMDataBytes(out));
+	WMReleaseData(out);
+	return text;
 }
 
 static void requestGrant(Conn *c, WMPropList *request)
@@ -458,6 +527,367 @@ static void saveProvider(Conn *c, WMPropList *request)
 	wfree(own);
 }
 
+/* --- the secrets of projects ------------------------------------------------------------- */
+
+/* A project's variables (API keys, passwords, addresses) are sealed items: no program of the
+ * session reads them on the bus. A command gets them only when the person allows it on the
+ * screen, seeing its command line and its folder as the system has them; the same command in the
+ * same folder may then go unasked for some hours. Keeping or replacing them is allowed on the
+ * screen too: a value replaced (an address) could send the others elsewhere. */
+
+typedef struct {
+	char *key;	/* the program, its command line, its folder, the project and the names */
+	long until;
+} Allowed;
+
+static WMArray *allowedRuns;
+
+typedef struct {
+	Conn *conn;
+	WMPropList *names;	/* an array of the names asked, or kept */
+	WMPropList *values;	/* PutSecrets: name -> value, wiped once kept */
+	int at;
+	RunAsked asked;
+	char *key;
+} Secrets;
+
+/* a variable's name: a letter or _, then letters, digits, _ */
+static Bool variableName(const char *s)
+{
+	if (s == NULL || !((*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z') || *s == '_'))
+		return False;
+	for (s++; *s; s++)
+		if (!((*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z') || (*s >= '0' && *s <= '9') || *s == '_'))
+			return False;
+	return True;
+}
+
+static Bool projectName(const char *s)
+{
+	return s && *s && strlen(s) <= 128 && strpbrk(s, "\n\r\"") == NULL;
+}
+
+static void wipeValues(WMPropList *values)
+{
+	WMPropList *keys = values ? WMGetPLDictionaryKeys(values) : NULL;
+	int i;
+
+	for (i = 0; keys && i < WMGetPropListItemCount(keys); i++) {
+		WMPropList *v = WMGetFromPLDictionary(values, WMGetFromPLArray(keys, i));
+
+		if (v && WMIsPLString(v))
+			wipe(WMGetFromPLString(v), strlen(WMGetFromPLString(v)));
+	}
+	if (keys)
+		WMReleasePropList(keys);
+}
+
+static void freeSecrets(Secrets *s)
+{
+	if (s->names)
+		WMReleasePropList(s->names);
+	if (s->values) {
+		wipeValues(s->values);
+		WMReleasePropList(s->values);
+	}
+	wfree(s->asked.program);
+	wfree(s->asked.command);
+	wfree(s->asked.folder);
+	wfree(s->asked.project);
+	wfree(s->asked.names);
+	wfree(s->key);
+	wfree(s);
+}
+
+/* the names of the request (an array of variables' names), joined for the person; NULL: not names */
+static char *joinedNames(WMPropList *names)
+{
+	WMData *out;
+	char *text;
+	int i;
+
+	if (names == NULL || !WMIsPLArray(names) || WMGetPropListItemCount(names) == 0)
+		return NULL;
+	out = WMCreateDataWithCapacity(256);
+	for (i = 0; i < WMGetPropListItemCount(names); i++) {
+		WMPropList *n = WMGetFromPLArray(names, i);
+
+		if (!WMIsPLString(n) || !variableName(WMGetFromPLString(n))) {
+			WMReleaseData(out);
+			return NULL;
+		}
+		if (i)
+			WMAppendDataBytes(out, ", ", 2);
+		WMAppendDataBytes(out, WMGetFromPLString(n), (unsigned)strlen(WMGetFromPLString(n)));
+	}
+	WMAppendDataBytes(out, "", 1);
+	text = wstrdup(WMDataBytes(out));
+	WMReleaseData(out);
+	return text;
+}
+
+/* what the system says of the program that asks, and the question's key */
+static Secrets *secretsAsked(Conn *c, const char *project, WMPropList *names)
+{
+	Secrets *s = wmalloc(sizeof(Secrets));
+	char *exe = procLink(c->pid, "exe");
+
+	s->conn = c;
+	s->names = WMRetainPropList(names);
+	s->asked.project = wstrdup(project);
+	s->asked.names = joinedNames(names);
+	s->asked.program = requesterOf(c->pid);
+	s->asked.command = commandOf(c->pid);
+	s->asked.folder = procLink(c->pid, "cwd");
+	if (s->asked.folder == NULL)
+		s->asked.folder = wstrdup(_("a folder not known"));
+	s->key = wstrprintf("%s\n%s\n%s\n%s\n%s", exe ? exe : "", s->asked.command, s->asked.folder, project,
+			    s->asked.names);
+	wfree(exe);
+	return s;
+}
+
+static void putNext(Secrets *s);
+
+static void secretKept(WMPropList *answer, const char *why, void *data)
+{
+	Secrets *s = data;
+
+	(void)answer;
+	if (why) {
+		replyTaken(s->conn, answer_error(why));
+		freeSecrets(s);
+		return;
+	}
+	s->at++;
+	putNext(s);
+}
+
+/* the next one kept (replaced when there), then the answer */
+static void putNext(Secrets *s)
+{
+	const char *name, *value;
+	WMPropList *attrs;
+	char *label, count[16];
+
+	if (s->at >= WMGetPropListItemCount(s->names)) {
+		audit_secrets("stored", s->asked.project, s->asked.names, s->asked.command, s->conn->pid);
+		snprintf(count, sizeof(count), "%d", s->at);
+		replyTaken(s->conn, pl_dict("Count", count, NULL));
+		freeSecrets(s);
+		return;
+	}
+	name = WMGetFromPLString(WMGetFromPLArray(s->names, s->at));
+	value = pl_get_str(s->values, name);
+	attrs = pl_dict(KIND_ATTRIBUTE, KIND_SECRET, PROJECT_ATTRIBUTE, s->asked.project, NAME_ATTRIBUTE, name, NULL);
+	label = wstrprintf("%s (%s)", name, s->asked.project);
+	keyring_ask("Put", attrs, label, (const unsigned char *)(value ? value : ""), value ? strlen(value) : 0, secretKept,
+		    s);
+	wfree(label);
+	WMReleasePropList(attrs);
+}
+
+static void keepConfirmed(int hours, void *data)
+{
+	Secrets *s = data;
+
+	if (hours < 0) {
+		audit_secrets("keeping refused", s->asked.project, s->asked.names, s->asked.command, s->conn->pid);
+		replyTaken(s->conn, answer_error(_("The person did not allow it")));
+		freeSecrets(s);
+		return;
+	}
+	putNext(s);
+}
+
+/* PutSecrets: Project, Secrets (name -> value); allowed on the screen, then kept */
+static void putSecrets(Conn *c, WMPropList *request)
+{
+	const char *project = pl_get_str(request, "Project");
+	WMPropList *values = pl_get(request, "Secrets"), *names;
+	char *joined = NULL;
+	Secrets *s;
+	int i;
+
+	if (!projectName(project) || values == NULL || !WMIsPLDictionary(values) ||
+	    WMGetPropListItemCount(values) == 0) {
+		replyTaken(c, answer_error(_("A project's name and its secrets are needed")));
+		return;
+	}
+	names = WMGetPLDictionaryKeys(values);
+	for (i = 0; i < WMGetPropListItemCount(names); i++)
+		if (!WMIsPLString(WMGetFromPLDictionary(values, WMGetFromPLArray(names, i))))
+			break;
+	if (i < WMGetPropListItemCount(names) || (joined = joinedNames(names)) == NULL) {
+		WMReleasePropList(names);
+		replyTaken(c, answer_error(_("A secret's name is letters, digits and _ (not a digit first), its value a text")));
+		return;
+	}
+	wfree(joined);
+	s = secretsAsked(c, project, names);
+	WMReleasePropList(names);
+	s->values = WMDeepCopyPropList(values);
+	s->asked.keep = True;
+	confirm_run(&s->asked, keepConfirmed, s);
+}
+
+static void secretsFound(WMPropList *answer, const char *why, void *data)
+{
+	Secrets *s = data;
+	WMPropList *items = answer ? pl_get(answer, "Items") : NULL, *out, *given, *missing;
+	int i, j;
+
+	if (why) {
+		replyTaken(s->conn, answer_error(why));
+		freeSecrets(s);
+		return;
+	}
+	given = WMCreatePLDictionary(NULL, NULL);
+	missing = WMCreatePLArray(NULL);
+	for (i = 0; i < WMGetPropListItemCount(s->names); i++) {
+		WMPropList *name = WMGetFromPLArray(s->names, i);
+		const char *wanted = WMGetFromPLString(name);
+		Bool found = False;
+
+		for (j = 0; items && WMIsPLArray(items) && j < WMGetPropListItemCount(items) && !found; j++) {
+			WMPropList *item = WMGetFromPLArray(items, j), *secret = pl_get(item, "Secret");
+			const char *has = pl_get_str(pl_get(item, "Attributes"), NAME_ATTRIBUTE);
+
+			if (has && strcmp(has, wanted) == 0 && secret && WMIsPLData(secret)) {
+				char *value = wstrndup((const char *)WMGetPLDataBytes(secret), (size_t)WMGetPLDataLength(secret));
+				WMPropList *v = pl_str(value);
+
+				wipe_string(value);
+				WMPutInPLDictionary(given, name, v);
+				WMReleasePropList(v);
+				found = True;
+			}
+		}
+		if (!found)
+			WMAddToPLArray(missing, name);
+	}
+	out = WMCreatePLDictionary(NULL, NULL);
+	pl_put(out, "Secrets", given);
+	pl_put(out, "Missing", missing);
+	audit_secrets("given", s->asked.project, s->asked.names, s->asked.command, s->conn->pid);
+	reply(out, s->conn);
+	wipeValues(pl_get(out, "Secrets"));
+	WMReleasePropList(out);
+	freeSecrets(s);
+}
+
+static void fetchSecrets(Secrets *s)
+{
+	WMPropList *attrs = pl_dict(KIND_ATTRIBUTE, KIND_SECRET, PROJECT_ATTRIBUTE, s->asked.project, NULL);
+
+	keyring_ask("Get", attrs, NULL, NULL, 0, secretsFound, s);
+	WMReleasePropList(attrs);
+}
+
+static void runConfirmed(int hours, void *data)
+{
+	Secrets *s = data;
+
+	if (hours < 0) {
+		audit_secrets("refused", s->asked.project, s->asked.names, s->asked.command, s->conn->pid);
+		replyTaken(s->conn, answer_error(_("The person did not allow it")));
+		freeSecrets(s);
+		return;
+	}
+	if (hours > 0) {
+		Allowed *a = wmalloc(sizeof(Allowed));
+
+		a->key = wstrdup(s->key);
+		a->until = (long)time(NULL) + hours * 3600L;
+		WMAddToArray(allowedRuns, a);
+	}
+	fetchSecrets(s);
+}
+
+/* allowed a while ago for this very command, folder, project and names, and not over */
+static Bool allowedStill(const char *key)
+{
+	long now = (long)time(NULL);
+	Bool yes = False;
+	int i;
+
+	for (i = (int)WMGetArrayItemCount(allowedRuns) - 1; i >= 0; i--) {
+		Allowed *a = WMGetFromArray(allowedRuns, i);
+
+		if (a->until <= now) {
+			WMDeleteFromArray(allowedRuns, i);
+			wfree(a->key);
+			wfree(a);
+		} else if (strcmp(a->key, key) == 0) {
+			yes = True;
+		}
+	}
+	return yes;
+}
+
+/* RunSecrets: Project, Names; their values, once the person allows the command (Secrets, Missing) */
+static void runSecrets(Conn *c, WMPropList *request)
+{
+	const char *project = pl_get_str(request, "Project");
+	WMPropList *names = pl_get(request, "Names");
+	char *joined;
+	Secrets *s;
+
+	if (!projectName(project) || (joined = joinedNames(names)) == NULL) {
+		replyTaken(c, answer_error(_("A project's name and the names of its secrets are needed")));
+		return;
+	}
+	wfree(joined);
+	if (allowedRuns == NULL)
+		allowedRuns = WMCreateArray(4);
+	s = secretsAsked(c, project, names);
+	if (allowedStill(s->key))
+		fetchSecrets(s);
+	else
+		confirm_run(&s->asked, runConfirmed, s);
+}
+
+static void namesFound(WMPropList *answer, const char *why, void *data)
+{
+	Conn *c = data;
+	WMPropList *items = answer ? pl_get(answer, "Items") : NULL, *names = WMCreatePLArray(NULL), *out;
+	int i;
+
+	if (why) {
+		WMReleasePropList(names);
+		replyTaken(c, answer_error(why));
+		return;
+	}
+	for (i = 0; items && WMIsPLArray(items) && i < WMGetPropListItemCount(items); i++) {
+		const char *name = pl_get_str(pl_get(WMGetFromPLArray(items, i), "Attributes"), NAME_ATTRIBUTE);
+
+		if (name && variableName(name)) {
+			WMPropList *n = pl_str(name);
+
+			WMAddToPLArray(names, n);
+			WMReleasePropList(n);
+		}
+	}
+	out = WMCreatePLDictionary(NULL, NULL);
+	pl_put(out, "Names", names);
+	replyTaken(c, out);
+}
+
+/* SecretNames: Project; the names it has in the keyring (Names), never their values */
+static void secretNames(Conn *c, WMPropList *request)
+{
+	const char *project = pl_get_str(request, "Project");
+	WMPropList *attrs;
+
+	if (!projectName(project)) {
+		replyTaken(c, answer_error(_("A project's name is needed")));
+		return;
+	}
+	attrs = pl_dict(KIND_ATTRIBUTE, KIND_SECRET, PROJECT_ATTRIBUTE, project, NULL);
+	keyring_ask("Search", attrs, NULL, NULL, 0, namesFound, c);
+	WMReleasePropList(attrs);
+}
+
 /* --- connections ----------------------------------------------------------------------- */
 
 static void handle(Conn *c, WMPropList *request)
@@ -485,6 +915,12 @@ static void handle(Conn *c, WMPropList *request)
 		saveProvider(c, request);
 	else if (strcmp(op, "Discover") == 0)
 		oauth_discover(request, reply, c);
+	else if (strcmp(op, "PutSecrets") == 0)
+		putSecrets(c, request);
+	else if (strcmp(op, "RunSecrets") == 0)
+		runSecrets(c, request);
+	else if (strcmp(op, "SecretNames") == 0)
+		secretNames(c, request);
 	else
 		replyTaken(c, answer_error(_("Unknown operation")));
 }

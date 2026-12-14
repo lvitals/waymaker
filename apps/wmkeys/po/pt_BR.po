@@ -722,8 +722,8 @@ msgstr "  (modo de teste)"
 msgid "no such grant"
 msgstr "essa concessão não existe"
 
-msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n"
-msgstr "Uso: wmkeys [COMANDO [OPÇÕES]]\nSem comando, a janela: senhas, contas, agentes, chaves SSH e OpenPGP, certificados.\n\n  token [--grant-file ARQUIVO] [--json]   um token de acesso para a concessão ($WMKEYS_GRANT)\n  request --agent NOME --account ENDEREÇO --profile PERFIL [--days N] [--save ARQUIVO]\n                                       uma concessão, permitida pela pessoa na tela\n  import-client --account ENDEREÇO --provider NOME [--testing] ARQUIVO\n  authorize --account ENDEREÇO --profile PERFIL\n  test --account ENDEREÇO --profile PERFIL\n  revoke --account ENDEREÇO --profile PERFIL\n  revoke-grant ID\n  list                                 as contas, os perfis e as concessões\n  providers                            os provedores e os perfis deles\n"
+msgid "Usage: wmkeys [COMMAND [OPTIONS]]\nWithout a command, the window: passwords, accounts, agents, SSH and OpenPGP keys, certificates.\n\n  token [--grant-file FILE] [--json]   an access token for the grant ($WMKEYS_GRANT)\n  request --agent NAME --account ADDRESS --profile PROFILE [--days N] [--save FILE]\n                                       a grant, allowed by the person on the screen\n  import-client --account ADDRESS --provider NAME [--testing] FILE\n  authorize --account ADDRESS --profile PROFILE\n  test --account ADDRESS --profile PROFILE\n  revoke --account ADDRESS --profile PROFILE\n  revoke-grant ID\n  list                                 the accounts, profiles and grants\n  providers                            the providers and their profiles\n\n  import-env [--env NAME] [--project NAME] [--secret PATTERN]... [--file FILE]... [FILE]...\n                                       the project's secrets read from its files (never changed)\n                                       and kept in the keyring\n  set-secret [--env NAME] [--project NAME] NAME\n                                       a value read (not shown) and kept\n  run [--env NAME] [--project NAME] [--] COMMAND...\n                                       the command, given the project's secrets once you allow it\n"
+msgstr "Uso: wmkeys [COMANDO [OPÇÕES]]\nSem comando, a janela: senhas, contas, agentes, chaves SSH e OpenPGP, certificados.\n\n  token [--grant-file ARQUIVO] [--json]   um token de acesso para a concessão ($WMKEYS_GRANT)\n  request --agent NOME --account ENDEREÇO --profile PERFIL [--days N] [--save ARQUIVO]\n                                       uma concessão, permitida pela pessoa na tela\n  import-client --account ENDEREÇO --provider NOME [--testing] ARQUIVO\n  authorize --account ENDEREÇO --profile PERFIL\n  test --account ENDEREÇO --profile PERFIL\n  revoke --account ENDEREÇO --profile PERFIL\n  revoke-grant ID\n  list                                 as contas, os perfis e as concessões\n  providers                            os provedores e os perfis deles\n\n  import-env [--env NOME] [--project NOME] [--secret PADRÃO]... [--file ARQUIVO]... [ARQUIVO]...\n                                       os segredos do projeto lidos dos seus arquivos (nunca alterados)\n                                       e guardados no chaveiro\n  set-secret [--env NOME] [--project NOME] NOME\n                                       um valor lido (sem mostrar) e guardado\n  run [--env NOME] [--project NOME] [--] COMANDO...\n                                       o comando, com os segredos do projeto depois que você permitir\n"
 
 msgid "A password is asked"
 msgstr "Uma senha é pedida"
@@ -1837,3 +1837,72 @@ msgstr "Fecha a pesquisa"
 
 msgid "Add New Items"
 msgstr "Adicionar novos itens"
+
+msgid "1 hour"
+msgstr "1 hora"
+
+msgid "%d hours"
+msgstr "%d horas"
+
+msgid "this time only"
+msgstr "só desta vez"
+
+msgid "a folder not known"
+msgstr "uma pasta desconhecida"
+
+msgid "not known"
+msgstr "desconhecido"
+
+msgid "A project's name and its secrets are needed"
+msgstr "São necessários o nome do projeto e os seus segredos"
+
+msgid "A project's name and the names of its secrets are needed"
+msgstr "São necessários o nome do projeto e os nomes dos seus segredos"
+
+msgid "A project's name is needed"
+msgstr "É necessário o nome do projeto"
+
+msgid "A secret's name is letters, digits and _ (not a digit first), its value a text"
+msgstr "O nome de um segredo tem letras, dígitos e _ (sem começar por dígito), e o valor é um texto"
+
+msgid "Project Secrets"
+msgstr "Segredos de projeto"
+
+msgid "Give Secrets to a Command?"
+msgstr "Entregar segredos a um comando?"
+
+msgid "Keep Secrets of a Project?"
+msgstr "Guardar segredos de um projeto?"
+
+msgid "%s asks for the secrets of the project \"%s\":\n%s\n\nfor the command:\n%s\n\nin %s\n\nThe command gets their values: allow only a command you know."
+msgstr "%s pede os segredos do projeto \"%s\":\n%s\n\npara o comando:\n%s\n\nem %s\n\nO comando recebe os valores: permita só um comando que você conhece."
+
+msgid "%s asks to keep these secrets of the project \"%s\":\n%s\n\nThose the project already has are replaced: a value changed (an address) could send the others elsewhere.\n\nThe command:\n%s\n\nin %s"
+msgstr "%s pede para guardar estes segredos do projeto \"%s\":\n%s\n\nOs que o projeto já tem são substituídos: um valor trocado (um endereço) poderia mandar os outros para outro lugar.\n\nO comando:\n%s\n\nem %s"
+
+msgid "no folder for the configuration (HOME)"
+msgstr "sem pasta para a configuração (HOME)"
+
+msgid "%s can not be read"
+msgstr "%s não pode ser lido"
+
+msgid "%s can not be written"
+msgstr "%s não pode ser gravado"
+
+msgid "Not secrets (left to the files): %s\n"
+msgstr "Não são segredos (ficam nos arquivos): %s\n"
+
+msgid "Project \"%s\": no secret with a value in its files\n"
+msgstr "Projeto \"%s\": nenhum segredo com valor nos seus arquivos\n"
+
+msgid "Project \"%s\" (%s): kept in the keyring: %s\n"
+msgstr "Projeto \"%s\" (%s): guardados no chaveiro: %s\n"
+
+msgid "The project's files were not changed: their values can be taken out of them, \"wmkeys run -- COMMAND\" gives them to the command.\n"
+msgstr "Os arquivos do projeto não foram alterados: os valores podem ser retirados deles, \"wmkeys run -- COMANDO\" os entrega ao comando.\n"
+
+msgid "Value of %s: "
+msgstr "Valor de %s: "
+
+msgid "wmkeys: the project \"%s\" has no secret in the keyring (wmkeys import-env)\n"
+msgstr "wmkeys: o projeto \"%s\" não tem segredo no chaveiro (wmkeys import-env)\n"
