@@ -4066,9 +4066,10 @@ static void tryPage(WMPainter *p, int x, int y, int w, int h, int scroll)
 	WMColor *base = WMBaseColor(wp.scr), *text = WMTextColor(wp.scr), *gray = WMGrayColor(wp.scr);
 	WMColor *line = tryMix(base, text, 30), *edge = tryMix(gray, text, 35), *head = tryMix(base, text, 55);
 	int k, n = 12, step = 12, period = n * step, off = ((scroll % period) + period) % period;
+	int r = WMInterfaceCornerRadius(wp.scr, WICSmall);	/* a page of the interface: its corners, none in NeXTSTEP */
 
-	tryRoundRect(p, edge, x - 1, y - 1, w + 2, h + 2, 5);
-	tryRoundRect(p, base, x, y, w, h, 4);
+	tryRoundRect(p, edge, x - 1, y - 1, w + 2, h + 2, r ? r + 1 : 0);
+	tryRoundRect(p, base, x, y, w, h, r);
 	WMPainterPushClip(p, x + 1, y + 2, (unsigned)(w - 2), (unsigned)(h - 4));
 	for (k = -1; k * step < h + period; k++) {
 		int i = ((k % n) + n) % n, ly = y + 6 + k * step + off - period;
