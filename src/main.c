@@ -63,6 +63,8 @@ extern char **environ;
  *            programs open close (autostart and the Dock start theirs again)
  *   SIGRTMIN+1  the virtual keyboard shown, or hidden (waymaker --keyboard,
  *            WPrefs' "Show the keyboard"): a tablet without a text field
+ *   SIGRTMIN+2  the main menu opened, or closed (waymaker --root-menu, the
+ *            command of the Dock's main tile can be it)
  */
 static char **startEnv;	/* the environment as it came, for a restart */
 static bool restarting;
@@ -139,6 +141,13 @@ static int keyboard_signal(int signal, void *data)
 	(void)signal;
 	(void)data;
 	osk_toggle();
+	return 0;
+}
+
+static int root_menu_signal(int signal, void *data)
+{
+	(void)signal;
+	dock_root_menu(data);
 	return 0;
 }
 
@@ -712,6 +721,8 @@ static void usage(FILE *out)
 	      "  --restart           tell it to restart with the waymaker installed now\n"
 	      "                      (after make install; the open programs close)\n"
 	      "  --keyboard          show the virtual keyboard of this session, or hide it\n"
+	      "  --root-menu         open the main menu of this session (beside the Dock's\n"
+	      "                      main tile when the pointer is on it), or close it\n"
 	      "  -h, --help\n"
 	      "\n"
 	      "keys: Mod+Return terminal, Alt+Tab or Mod+Tab the switch panel (Shift+Tab back,\n"
@@ -873,6 +884,8 @@ int main(int argc, char **argv)
 			return control(SIGUSR2, "restarting");
 		if (strcmp(argv[i], "--keyboard") == 0)
 			return control(SIGRTMIN + 1, "virtual keyboard shown or hidden");
+		if (strcmp(argv[i], "--root-menu") == 0)
+			return control(SIGRTMIN + 2, "main menu opened or closed");
 	}
 	save_start_env();
 	memset(&server, 0, sizeof(server));
@@ -966,6 +979,7 @@ int main(int argc, char **argv)
 		wl_event_loop_add_signal(loop, SIGHUP, quit_signal, server.display);
 		wl_event_loop_add_signal(loop, SIGUSR1, reload_signal, NULL);
 		wl_event_loop_add_signal(loop, SIGRTMIN + 1, keyboard_signal, NULL);
+		wl_event_loop_add_signal(loop, SIGRTMIN + 2, root_menu_signal, &server);
 		wl_event_loop_add_signal(loop, SIGUSR2, restart_signal, server.display);
 		if (server.greeter)
 			wl_event_loop_add_signal(loop, SIGCHLD, greeter_exited, &server);

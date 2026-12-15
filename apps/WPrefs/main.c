@@ -9035,10 +9035,12 @@ static void iconWellMake(IconWell *w, WMWidget *parent, void (*changed)(void))
  * copied into $XDG_DATA_HOME/waymaker/logos, the only ones that can be
  * removed. That folder is watched: what is put there or taken away shows.
  * DockMainAction: its click runs DockMainCommand (at first About of WPrefs)
- * or opens the main menu beside it. Saved with the page; the compositor
+ * or opens the main menu beside it, as waymaker --root-menu does there (the
+ * field shows that command then). Saved with the page; the compositor
  * applies them as it reads them.
  */
 #define DOCK_MAIN_COMMAND "WPrefs about"	/* what its click runs unless another command is given */
+#define DOCK_MAIN_MENU_COMMAND "waymaker --root-menu"	/* what its click does when it opens the main menu */
 #define LOGO_SIZE 48
 #define LOGO_LINE 3	/* the line around the one chosen */
 #define LOGO_RING (LOGO_LINE + 2)	/* it and the space between it and the logo */
@@ -9094,7 +9096,7 @@ static void showDockMain(void)
 	menu = strcasecmp(action->value, "Menu") == 0;
 	WMSetPopUpButtonSelectedItem(dk.action, menu ? 1 : 0);
 	dk.filling = True;
-	WMSetTextFieldText(dk.command, *command->value ? command->value : DOCK_MAIN_COMMAND);
+	WMSetTextFieldText(dk.command, menu ? DOCK_MAIN_MENU_COMMAND : *command->value ? command->value : DOCK_MAIN_COMMAND);
 	dk.filling = False;
 	WMSetTextFieldEditable(dk.command, !menu);
 	WMSetLabelText(dk.commandHint, menu ? _("A double click still hides the docked icons.") :

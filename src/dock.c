@@ -3240,20 +3240,26 @@ static bool main_opens_menu(void)
  * at the top, over it at the bottom, right of it on the left side; free,
  * where there is most room. A second click closes it.
  */
-static int main_click(void *data)
+static void main_menu_beside(void)
 {
 	struct wlr_box tile = { 0, 0, TILE_SIZE, TILE_SIZE };
+
+	dock_origin(&tile.x, &tile.y);
+	rootmenu_open_beside(dock.server, &tile, edge_away(dock.edge));
+}
+
+static int main_click(void *data)
+{
 	const char *command;
 
 	(void)data;
 	main_sunk(false);	/* the click done: up again as the menu opens */
-	if (!main_opens_menu()) {
-		command = defaults_string("DockMainCommand", "WPrefs about");
-		spawn(*command ? command : "WPrefs about");
+	if (main_opens_menu()) {
+		main_menu_beside();	/* what waymaker --root-menu does there */
 		return 0;
 	}
-	dock_origin(&tile.x, &tile.y);
-	rootmenu_open_beside(dock.server, &tile, edge_away(dock.edge));
+	command = defaults_string("DockMainCommand", "WPrefs about");
+	spawn(*command ? command : "WPrefs about");
 	return 0;
 }
 
@@ -3335,6 +3341,21 @@ static struct tile *tile_at(double lx, double ly)
 bool dock_tile_at(double lx, double ly)
 {
 	return dock.server && tile_at(lx, ly) != NULL;
+}
+
+/*
+ * waymaker --root-menu (the command of the main tile can be it): the main
+ * menu beside the main tile when the pointer is on it, as the tile's click
+ * opens it; else at the pointer. Open: it closes.
+ */
+void dock_root_menu(struct wm_server *server)
+{
+	struct tile *t = dock.server ? tile_at(server->cursor->x, server->cursor->y) : NULL;
+
+	if (t && t->main)
+		main_menu_beside();
+	else
+		rootmenu_open(server, (int)server->cursor->x, (int)server->cursor->y, false);
 }
 
 /* the pointer over the dock: the tile under it lights up; true when over a tile */

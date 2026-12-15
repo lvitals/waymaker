@@ -941,6 +941,7 @@ void layer_clicked(struct wlr_surface *surface);
 bool layer_keyboard_exclusive(void);
 bool dock_motion(struct wm_server *server, double lx, double ly);
 bool dock_tile_at(double lx, double ly);	/* a tile shown under the pointer */
+void dock_root_menu(struct wm_server *server);	/* waymaker --root-menu */
 /* dockapps: zwlmaker_icon_manager_v1 (iconmgr.c), their surfaces on tiles of the Dock */
 struct tile;
 struct icon;
