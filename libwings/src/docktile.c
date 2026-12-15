@@ -153,11 +153,50 @@ static void paint_disc(WMPainter *p, WMColor *c, double cx, double cy, double r)
  * when its application does not run, one when it runs; engraved (a light
  * edge under and right of each), or lit in the accent color.
  */
+/*
+ * The soft look: the radius of a tile's outer corners (WMTileRound*), the
+ * same at every corner; 0 in NeXTSTEP's look
+ */
+static double corner_radius(WMScreen *scr, int size)
+{
+	return scr->look.soft ? WMInterfaceCornerRadius(scr, WICControl) * size / 64.0 : 0;
+}
+
+/*
+ * The soft look: how far the dots go up so that a rounded corner beside them
+ * keeps two pixels and a half off them and their engraving; the same on
+ * every tile, so they stay in line (at most 3 / 64 of the tile: a pixel
+ * still between them and the icon above)
+ */
+static double dots_lift(WMScreen *scr, int size)
+{
+	double m = size / 64.0, cr = corner_radius(scr, size), rd = 1.5 * m, lift;
+
+	for (lift = 0; cr > 0 && lift < 3 * m; lift += 0.25) {
+		double y = size - 4.5 * m - lift, x = 5.5 * m;
+		int e;
+		Bool clear = True;
+
+		for (e = 0; e < 2; e++) {	/* the dot, then its engraving a little right and down */
+			double dx = x + 0.6 * m * e, dy = y + 0.6 * m * e;
+
+			if (dx - rd >= cr || dy + rd <= size - cr)
+				continue;	/* past the corner's square */
+			if (hypot(cr - dx, size - cr - dy) + rd + 2.5 > cr)
+				clear = False;
+		}
+		if (clear)
+			return lift;
+	}
+	return cr > 0 ? 3 * m : 0;
+}
+
 static void paint_dots(WMPainter *p, int size, int count, const Tones *k, WMColor *accent)
 {
 	double m = size / 64.0, r = 1.5 * m, y = size - 4.5 * m;	/* in the strip under the icon, clear of it */
 	int i;
 
+	y -= dots_lift(p->screen, size);	/* the soft look: off a rounded corner */
 	for (i = 0; i < count; i++) {
 		double x = (5.5 + 5.0 * i) * m;
 
@@ -471,6 +510,52 @@ static void paint_mark_glow(uint32_t *pixels, size_t stride, int size, const flo
  * (its width rounded and centred, clear of the tile's 2 pixel relief at
  * any size), or a line around it; on the tile, or alone for its glow.
  */
+/*
+ * The line around the icon of a running application: two pixels wide, two
+ * in from the edge; at a rounded outer corner (the soft look) along its
+ * curve, so the corner does not cut it.
+ */
+static void paint_outline(WMPainter *p, int size, int flags, WMColor *ink)
+{
+	static const int corner[4] = { WMTileRoundTopLeft, WMTileRoundTopRight, WMTileRoundBottomLeft,
+				       WMTileRoundBottomRight };
+	double cr = corner_radius(p->screen, size);
+	int side[4], i;
+
+	for (i = 0; i < 4; i++)
+		side[i] = (flags & corner[i]) && cr > 2 ? (int)ceil(cr) + 1 : 0;
+	if (!(side[0] || side[1] || side[2] || side[3])) {
+		WMPaintRect(p, ink, 2, 2, (unsigned)size - 4, (unsigned)size - 4);
+		WMPaintRect(p, ink, 3, 3, (unsigned)size - 6, (unsigned)size - 6);
+		return;
+	}
+	/* the square line outside the rounded corners' squares, the curve inside them */
+	WMPainterPushClip(p, side[0], 0, (unsigned)(size - side[0] - side[1]), (unsigned)size / 2);
+	WMPaintRect(p, ink, 2, 2, (unsigned)size - 4, (unsigned)size - 4);
+	WMPaintRect(p, ink, 3, 3, (unsigned)size - 6, (unsigned)size - 6);
+	WMPainterPopClip(p);
+	WMPainterPushClip(p, side[2], size / 2, (unsigned)(size - side[2] - side[3]), (unsigned)(size - size / 2));
+	WMPaintRect(p, ink, 2, 2, (unsigned)size - 4, (unsigned)size - 4);
+	WMPaintRect(p, ink, 3, 3, (unsigned)size - 6, (unsigned)size - 6);
+	WMPainterPopClip(p);
+	WMPainterPushClip(p, 0, side[0], (unsigned)size / 2, (unsigned)(size - side[0] - side[2]));
+	WMPaintRect(p, ink, 2, 2, (unsigned)size - 4, (unsigned)size - 4);
+	WMPaintRect(p, ink, 3, 3, (unsigned)size - 6, (unsigned)size - 6);
+	WMPainterPopClip(p);
+	WMPainterPushClip(p, size / 2, side[1], (unsigned)(size - size / 2), (unsigned)(size - side[1] - side[3]));
+	WMPaintRect(p, ink, 2, 2, (unsigned)size - 4, (unsigned)size - 4);
+	WMPaintRect(p, ink, 3, 3, (unsigned)size - 6, (unsigned)size - 6);
+	WMPainterPopClip(p);
+	for (i = 0; i < 4; i++) {
+		if (!side[i])
+			continue;
+		WMPainterPushClip(p, (i & 1) ? size - side[i] : 0, (i & 2) ? size - side[i] : 0, (unsigned)side[i],
+				  (unsigned)side[i]);
+		W_PaintRoundRectOutline(p, W_ColorToPixel(ink), 2, 2, size - 4, size - 4, cr - 2, 2);
+		WMPainterPopClip(p);
+	}
+}
+
 static void paint_running_mark(WMPainter *p, int size, int flags, const Tones *tones, WMColor *accent, WMColor *ink,
 			       Bool outline)
 {
@@ -480,10 +565,8 @@ static void paint_running_mark(WMPainter *p, int size, int flags, const Tones *t
 		paint_dots(p, size, 1, tones, accent);
 	if (flags & WMTileRunningMark)
 		WMPaintFillRect(p, ink, (size - w) / 2, y, (unsigned)w, (unsigned)h);
-	if (outline) {
-		WMPaintRect(p, ink, 2, 2, (unsigned)size - 4, (unsigned)size - 4);
-		WMPaintRect(p, ink, 3, 3, (unsigned)size - 6, (unsigned)size - 6);
-	}
+	if (outline)
+		paint_outline(p, size, flags, ink);
 }
 
 /*
@@ -506,7 +589,7 @@ static void round_outer_corners(WMPainter *p, int size, int flags, uint32_t lit,
 {
 	static const int corner[4] = { WMTileRoundTopLeft, WMTileRoundTopRight, WMTileRoundBottomLeft,
 				       WMTileRoundBottomRight };
-	double r = WMInterfaceCornerRadius(p->screen, WICControl) * size / 64.0;
+	double r = corner_radius(p->screen, size);
 	int side = (int)r + 2, i;
 
 	if (r < 1)
@@ -577,6 +660,13 @@ void WMPaintDockTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, W
 		WMPaintReliefWithColors(p, 0, 0, (unsigned)size, (unsigned)size,
 					(flags & WMTilePressed) ? WRSunken : WRRaised, tones.shadow, tones.dark, tones.face,
 					tones.light);
+	/* the soft look: the outer corners rounded now, under the icon and the marks: nothing of them cut,
+	 * the dots where they are on every tile */
+	if (scr->look.soft)
+		round_outer_corners(p, size, flags, tones.rim ? W_ColorToPixel(tones.rim) :
+				    W_MixPixels(W_ColorToPixel(tones.light), W_ColorToPixel(tones.face), 0.55),
+				    tones.rim ? W_ColorToPixel(tones.rim) :
+				    W_MixPixels(W_ColorToPixel(tones.shadow), W_ColorToPixel(tones.face), 0.5));
 	{
 		/*
 		 * The marks: Window Maker's three dots (docked, not running); a running
@@ -638,11 +728,6 @@ void WMPaintDockTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, W
 		if (accent)
 			WMReleaseColor(accent);
 	}
-	if (scr->look.soft)
-		round_outer_corners(p, size, flags, tones.rim ? W_ColorToPixel(tones.rim) :
-				    W_MixPixels(W_ColorToPixel(tones.light), W_ColorToPixel(tones.face), 0.55),
-				    tones.rim ? W_ColorToPixel(tones.rim) :
-				    W_MixPixels(W_ColorToPixel(tones.shadow), W_ColorToPixel(tones.face), 0.5));
 	tones_release(&tones);
 	WMDestroyPainter(p);
 }

@@ -22,6 +22,7 @@
 #define NEXT_TITLE 0xa7764b09u
 #define NEXT_RESIZEBAR 0x23553b9du
 #define NEXT_DOCK 0x0a2ef6b2u
+#define NEXT_OSD 0x6511bb7du
 
 /* the window that has the keyboard (event.c) */
 void W_SetKeyWindow(WMScreen *scr, WMView *top);
@@ -109,6 +110,7 @@ static void makeWindow(void)
 	button = WMCreateButton(win, WBTMomentaryPush);
 	place(button, 10, 10, 90, 24);
 	WMSetButtonText(button, "OK");
+	WMSetButtonKeyEquivalent(button, WK_Return, 0);	/* the default button: the accent in the soft look */
 	check = WMCreateButton(win, WBTSwitch);
 	place(check, 110, 10, 100, 20);
 	WMSetButtonText(check, "Check");
@@ -189,6 +191,7 @@ static uint32_t digestDecoration(Bool title, Bool focused)
 }
 
 static uint32_t dockColumn(const char *file);
+static uint32_t osdPicture(const char *file);
 
 /* no InterfaceStyle, and InterfaceStyle = nextstep: the drawings of WINGs, to the pixel */
 static void testNeXTStepKept(void)
@@ -220,6 +223,7 @@ static void testNeXTStepKept(void)
 		checkDigest("NEXT_TITLE", digestDecoration(True, True) ^ digestDecoration(True, False), NEXT_TITLE);
 		checkDigest("NEXT_RESIZEBAR", digestDecoration(False, True), NEXT_RESIZEBAR);
 		checkDigest("NEXT_DOCK", dockColumn(getenv("WINGS_LOOK_DOCK_NEXT")), NEXT_DOCK);
+		checkDigest("NEXT_OSD", osdPicture(getenv("WINGS_LOOK_OSD_NEXT")), NEXT_OSD);
 		WMDestroyWidget(win);
 		if (getenv("WINGS_LOOK_PRINT"))
 			break;
@@ -231,6 +235,51 @@ static void testNeXTStepKept(void)
  * them: the clip, the main tile, then tiles in each state; saved to `file`
  * when given. Returns the digest of the column.
  */
+/* opaque pixels saved as a PNG (to look at) */
+static void savePixels(const char *file, const uint32_t *px, int w, int h)
+{
+	RImage *img = RCreateImage((unsigned)w, (unsigned)h, False);
+	int i;
+
+	for (i = 0; img && i < w * h; i++) {
+		img->data[3 * i] = (unsigned char)(px[i] >> 16);
+		img->data[3 * i + 1] = (unsigned char)(px[i] >> 8);
+		img->data[3 * i + 2] = (unsigned char)px[i];
+	}
+	if (img) {
+		RSaveImage(img, file, "PNG");
+		RReleaseImage(img);
+	}
+}
+
+/* a level shown on the screen (WMPaintOSD) over the desktop's color; saved to `file` when given */
+static uint32_t osdPicture(const char *file)
+{
+	WMFont *font = WMBoldSystemFontOfSize(tScreen, 15);
+	WMSize s = WMOSDSize(tScreen, font);
+	int w = (int)s.width, h = (int)s.height, i, k;
+	uint32_t *px = wmalloc((size_t)w * h * 4), sum;
+	WMPainter *p = WMCreateImagePainter(tScreen, px, s.width, s.height, s.width, 1.0);
+
+	memset(px, 0, (size_t)w * h * 4);
+	WMPaintOSD(p, tScreen, font, WMOSDVolume, 60, False, w, h);
+	WMDestroyPainter(p);
+	for (i = 0; i < w * h; i++) {
+		uint32_t src = px[i], a = src >> 24, out = 0;
+
+		for (k = 0; k < 24; k += 8)
+			out |= (((src >> k) & 0xff) + ((0x50506eu >> k) & 0xff) * (255 - a) / 255) << k;
+		px[i] = 0xff000000u | out;
+	}
+	sum = digestPixels(px, (size_t)w * h);
+	if (file)
+		savePixels(file, px, w, h);
+	wfree(px);
+	if (font)
+		WMReleaseFont(font);
+	return sum;
+}
+
 static uint32_t dockColumn(const char *file)
 {
 	static const int states[] = { WMTileNotRunning, WMTileRunningDot, WMTileRunningMark | WMTileActive, WMTileHover,
@@ -267,19 +316,8 @@ static uint32_t dockColumn(const char *file)
 		}
 	}
 	sum = digestPixels(col, (size_t)S * S * N);
-	if (file) {
-		RImage *img = RCreateImage(S, S * N, False);
-
-		for (i = 0; img && i < S * S * N; i++) {
-			img->data[3 * i] = (unsigned char)(col[i] >> 16);
-			img->data[3 * i + 1] = (unsigned char)(col[i] >> 8);
-			img->data[3 * i + 2] = (unsigned char)col[i];
-		}
-		if (img) {
-			RSaveImage(img, file, "PNG");
-			RReleaseImage(img);
-		}
-	}
+	if (file)
+		savePixels(file, col, S, S * N);
 	if (logo)
 		WMReleasePixmap(logo);
 	wfree(col);
@@ -312,6 +350,7 @@ static void testSoftLook(void)
 	CHECK(digestScreen() != NEXT_WIDGETS);
 	/* the dock: its tiles as in NeXTSTEP, side by side; only the outer corners of its ends rounded */
 	CHECK(dockColumn(getenv("WINGS_LOOK_DOCK")) != NEXT_DOCK);
+	CHECK(osdPicture(getenv("WINGS_LOOK_OSD")) != NEXT_OSD);	/* the panels' colors, the level in the accent */
 	{
 		uint32_t soft[64 * 64], square[64 * 64];
 
@@ -379,6 +418,42 @@ static void testSoftLook(void)
 	WMSetUDFloatForKey(ud, 1.5f, "InterfaceCornerScale");
 	WMReloadWidgetTheme(tScreen);
 	CHECK_INT(WMInterfaceCornerRadius(tScreen, WICControl), 9);
+	{
+		/*
+		 * The largest corners: the three dots of a dock's end tile where they are on any tile and
+		 * whole: every pixel they paint on a tile in the middle opaque on the end tile too (the
+		 * corner cut before them)
+		 */
+		static const int marks[] = { WMTileNotRunning };
+		int sizes[] = { 48, 56, 64 }, s, k, i;
+
+		for (s = 0; s < 3; s++) {
+			int n = sizes[s];
+			size_t bytes = (size_t)n * n * 4;
+			uint32_t *bare = wmalloc(bytes), *middle = wmalloc(bytes), *end = wmalloc(bytes);
+
+			for (k = 0; k < 1; k++) {
+				Bool same = True;
+
+				memset(bare, 0, bytes);
+				memset(middle, 0, bytes);
+				memset(end, 0, bytes);
+				WMPaintDockTile(tScreen, bare, n, (size_t)n * 4, NULL, 0);
+				WMPaintDockTile(tScreen, middle, n, (size_t)n * 4, NULL, marks[k]);
+				WMPaintDockTile(tScreen, end, n, (size_t)n * 4, NULL, marks[k] | WMTileRoundBottomLeft);
+				for (i = 0; i < n * n; i++)
+					if (middle[i] != bare[i] && (end[i] >> 24) != 255) {
+						if (same && getenv("WINGS_LOOK_PRINT"))
+							fprintf(stderr, "size %d mark %d at %d,%d\n", n, k, i % n, i / n);
+						same = False;
+					}
+				CHECK(same);
+			}
+			wfree(bare);
+			wfree(middle);
+			wfree(end);
+		}
+	}
 	WMSetUDFloatForKey(ud, 9.0f, "InterfaceCornerScale");
 	WMReloadWidgetTheme(tScreen);
 	CHECK_INT(WMInterfaceCornerRadius(tScreen, WICControl), 6);

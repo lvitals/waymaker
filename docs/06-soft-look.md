@@ -79,6 +79,7 @@ pass of its own.
 - [x] `tests/test_look.c`: digests of the widgets, the focus, a menu, the title and resize bars
 - [x] checked with `InterfaceStyle` unset and set to `nextstep`
 - [x] the dock's tiles: a digest of a column (the clip, the main tile, each state, its ends)
+- [x] an on-screen display: its digest in NeXTSTEP's look, a picture of the soft one
 
 ### Phase 1 — setting and geometry
 - [x] `InterfaceStyle`, `InterfaceCornerScale` read from WMGLOBAL (`look.c`)
@@ -103,7 +104,8 @@ pass of its own.
 
 ### Phase 4 — widgets
 - [x] buttons (face lit from above, border, pressed)
-- [ ] the default button filled with the accent
+- [x] the default button (what Return does: a key equivalent, or a panel's) filled with the accent,
+  white text, a darker accent edge, no return arrow
 - [x] switches and radio buttons (accent when checked)
 - [x] text fields, pop up buttons (chevrons as indicator)
 - [x] lists, browsers, scroll views, text views (cards)
@@ -126,7 +128,10 @@ pass of its own.
   `W_SetViewRoundKind`, untitled frames with a relief; square against its parent's edge
 - [x] wdm: the panels rounded; the person's InterfaceStyle and InterfaceCornerScale worn with
   their theme
-- [ ] balloons, on-screen displays, notifications
+- [x] balloons: their shape and tip kept, in the panels' colors (base, text, a quiet line)
+- [x] on-screen displays: the capsule on the base, the text's ink, the level in the accent
+- [x] notifications (compositor): rounded cards in the panels' colors, clear outside, a critical
+  one edged in red; their buttons rounded
 - [ ] soft shadows under windows and menus (compositor)
 
 ### Phase 5b — the dock
@@ -142,6 +147,10 @@ divisions, are quieter: their tones moved toward the tile's face. The compositor
 - [x] the compositor: the outer corners of the Dock's tiles, its dockapps, the Workspaces Dock
   and its icons, joined or not; drawn again as the tiles around change
 - [x] the divisions softer (the relief in tones nearer the face), the end arcs in the same tones
+- [x] the marks never cut, at any corner scale: the corners rounded before the icon and the marks
+  are drawn; the dots a little higher on every tile (in line), as much as keeps the curve two
+  pixels and a half off them, at most 3 / 64 of the tile (checked at 48, 56 and 64 pixels); the
+  line around a running application's icon along the curve
 - [x] the tiles in the middle unchanged; the digest of the NeXTSTEP column unchanged
 - [ ] checked in the compositor (`make run`) on each side of the screen and at every tile size
 

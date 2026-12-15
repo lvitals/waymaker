@@ -1607,6 +1607,8 @@ struct wlr_buffer *frame_notification_buffer(const char *app, const char *summar
 	int bodyStart[NOTE_BODY_LINES], bodyLen[NOTE_BODY_LINES], sumStart[2], sumLen[2];
 	int nbody = 0, nsum = 0, tx, tw, h, y, i, ih = 0, buttonH;
 	bool bodyMore = false, sumMore = false, hasApp = app && *app;
+	bool soft = WMGetInterfaceStyle(paintScreen) == WISSoft;
+	double r = WMInterfaceCornerRadius(paintScreen, WICCard), br = WMInterfaceCornerRadius(paintScreen, WICControl);
 	struct pixel_buffer *pb;
 	WMPainter *p;
 	WMColor *back, *edge, *white, *dim, *red, *button;
@@ -1636,16 +1638,28 @@ struct wlr_buffer *frame_notification_buffer(const char *app, const char *summar
 		return NULL;
 	}
 	p = WMCreateImagePainter(paintScreen, pb->data, (unsigned)width, (unsigned)h, (unsigned)width, 1.0);
-	back = rgba(34, 34, 40, 240);
-	edge = critical ? rgba(210, 60, 60, 255) : rgba(90, 90, 100, 255);
-	white = rgba(255, 255, 255, 255);
-	dim = rgba(170, 170, 180, 255);
 	red = rgba(210, 60, 60, 255);
-	button = rgba(60, 60, 70, 255);
-	WMPaintFillRect(p, back, 0, 0, (unsigned)width, (unsigned)h);
-	WMPaintRect(p, edge, 0, 0, (unsigned)width, (unsigned)h);
-	if (critical)
-		WMPaintFillRect(p, red, 0, 0, 4, (unsigned)h);
+	if (soft) {
+		/* the soft look: a rounded card in the panels' colors (clear outside it), a critical one
+		 * edged in red */
+		back = WMBaseColor(paintScreen);
+		edge = critical ? WMRetainColor(red) : WMSeparatorColor(paintScreen);
+		white = WMTextColor(paintScreen);
+		dim = WMSecondaryTextColor(paintScreen);
+		button = WMGrayColor(paintScreen);
+		WMPaintRoundRect(p, back, 0, 0, width, h, r);
+		WMPaintRoundRectOutline(p, edge, 0, 0, width, h, r, critical ? 2 : 1);
+	} else {
+		back = rgba(34, 34, 40, 240);
+		edge = critical ? rgba(210, 60, 60, 255) : rgba(90, 90, 100, 255);
+		white = rgba(255, 255, 255, 255);
+		dim = rgba(170, 170, 180, 255);
+		button = rgba(60, 60, 70, 255);
+		WMPaintFillRect(p, back, 0, 0, (unsigned)width, (unsigned)h);
+		WMPaintRect(p, edge, 0, 0, (unsigned)width, (unsigned)h);
+		if (critical)
+			WMPaintFillRect(p, red, 0, 0, 4, (unsigned)h);
+	}
 	if (pix) {
 		WMSize ps = WMGetPixmapSize(pix);
 
@@ -1669,8 +1683,13 @@ struct wlr_buffer *frame_notification_buffer(const char *app, const char *summar
 		int bx = NOTE_PAD + i * (bw + 6), by = h - NOTE_PAD - buttonH;
 		int lw = WMWidthOfString(font, labels[i], -1);
 
-		WMPaintFillRect(p, button, bx, by, (unsigned)bw, (unsigned)buttonH);
-		WMPaintRect(p, edge, bx, by, (unsigned)bw, (unsigned)buttonH);
+		if (soft) {
+			WMPaintRoundRect(p, button, bx, by, bw, buttonH, br);
+			WMPaintRoundRectOutline(p, edge, bx, by, bw, buttonH, br, 1);
+		} else {
+			WMPaintFillRect(p, button, bx, by, (unsigned)bw, (unsigned)buttonH);
+			WMPaintRect(p, edge, bx, by, (unsigned)bw, (unsigned)buttonH);
+		}
 		paint_line(p, font, white, lw < bw - 8 ? bx + (bw - lw) / 2 : bx + 4, by + 5, bw - 8, labels[i],
 			   (int)strlen(labels[i]), false);
 		buttons[i].x = bx;

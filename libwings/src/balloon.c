@@ -114,6 +114,13 @@ static void drawBalloon(WMPainter *p, W_Balloon *bal, WMScreen *scr, const char 
 	WMColor *ink = scr->themed ? scr->text : bal->textColor;
 	WMColor *line = scr->themed ? scr->text : scr->black;
 	uint32_t fill = W_ColorToPixel(back), edge = W_ColorToPixel(line);
+
+	/* the soft look: the shape kept, in the panels' colors: the base, the text, a quiet line */
+	if (scr->look.soft) {
+		ink = scr->text;
+		fill = W_ColorToPixel(scr->base);
+		edge = W_MixPixels(fill, W_ColorToPixel(scr->text), 0.3);
+	}
 	int x, y, tx = TEXT_X, ty = TEXT_Y, tw = w - 2 * TEXT_X;
 
 	for (y = 0; y < h; y++) {

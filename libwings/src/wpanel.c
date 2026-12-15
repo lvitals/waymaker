@@ -50,6 +50,7 @@ static void setDefaultButtonLook(WMScreen *scr, WMButton *b)
 	WMSetButtonImage(b, W_SysPixmap(scr, W_SYSIMG_BUTTON_ARROW));
 	WMSetButtonAltImage(b, W_SysPixmap(scr, W_SYSIMG_BUTTON_ARROW_PUSHED));
 	WMSetButtonImagePosition(b, WIPRight);
+	W_SetButtonDefault(b, True);
 }
 
 static WMWindow *createPanelWindow(WMScreen *scr, WMWindow *owner, const char *name)

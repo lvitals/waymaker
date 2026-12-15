@@ -892,6 +892,7 @@ void W_SelectionViewDestroyed(W_View *view);
 
 /* buttons: keyboard equivalents (wbutton.c) */
 Bool W_HandleButtonKeyEquivalent(W_View *top, WMEvent *event);
+void W_SetButtonDefault(WMButton *bPtr, Bool isDefault);	/* what Return does: drawn so in the soft look */
 
 /* scroller helpers */
 int W_ListLineRoom(WMList *lPtr);

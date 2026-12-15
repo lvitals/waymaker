@@ -207,6 +207,30 @@ static void readable(WMScreen *scr, WMColor **ink, WMColor **track, RImage *text
 	*track = faint(scr, c);
 }
 
+/*
+ * The back of an on-screen display (the texture taken, released): the menu
+ * title's, its ink where it reads on it; in the soft look the panels'
+ * colors, the text on the base
+ */
+static void paintBack(WMPainter *p, WMScreen *scr, WMColor **ink, WMColor **track, RImage *texture, int width,
+		      int height)
+{
+	if (scr->look.soft) {
+		WMReleaseColor(*ink);
+		WMReleaseColor(*track);
+		*ink = WMRetainColor(scr->text);
+		*track = faint(scr, *ink);
+		WMPaintFillRect(p, scr->base, 0, 0, (unsigned)width, (unsigned)height);
+	} else if (texture) {
+		WMPaintRImage(p, texture, 0, 0);
+		readable(scr, ink, track, texture, width, height);
+	} else {
+		WMPaintFillRect(p, scr->themed ? scr->control : scr->black, 0, 0, (unsigned)width, (unsigned)height);
+	}
+	if (texture)
+		RReleaseImage(texture);
+}
+
 void WMPaintOSD(WMPainter *p, WMScreen *scr, WMFont *font, WMOSDKind kind, int percent, Bool muted, int width,
 		int height)
 {
@@ -219,13 +243,7 @@ void WMPaintOSD(WMPainter *p, WMScreen *scr, WMFont *font, WMOSDKind kind, int p
 	char num[8];
 
 	percent = percent < 0 ? 0 : percent > 100 ? 100 : percent;
-	if (texture) {
-		WMPaintRImage(p, texture, 0, 0);
-		readable(scr, &ink, &track, texture, width, height);
-		RReleaseImage(texture);
-	} else {
-		WMPaintFillRect(p, th ? scr->control : scr->black, 0, 0, (unsigned)width, (unsigned)height);
-	}
+	paintBack(p, scr, &ink, &track, texture, width, height);
 	cutToCapsule(p, width, height, W_ColorToPixel(track));
 
 	WMPaintCapsule(p, track, bar0, height / 2.0, bar1, height / 2.0, BAR_RADIUS);
@@ -233,7 +251,8 @@ void WMPaintOSD(WMPainter *p, WMScreen *scr, WMFont *font, WMOSDKind kind, int p
 		WMPainterSetOpacity(p, opacity * MUTED);
 	symbol(p, ink, kind, percent, muted, PAD, (height - ICON) / 2);
 	if (percent > 0)
-		WMPaintCapsule(p, ink, bar0, height / 2.0, bar0 + (bar1 - bar0) * percent / 100.0, height / 2.0, BAR_RADIUS);
+		WMPaintCapsule(p, scr->look.soft ? scr->accent : ink, bar0, height / 2.0,
+			       bar0 + (bar1 - bar0) * percent / 100.0, height / 2.0, BAR_RADIUS);	/* soft: the level in the accent */
 	if (font) {
 		snprintf(num, sizeof(num), "%d", percent);
 		WMPaintString(p, font, ink, width - PAD - WMWidthOfString(font, num, (int)strlen(num)),
@@ -267,13 +286,7 @@ void WMPaintOSDCountdown(WMPainter *p, WMScreen *scr, WMFont *font, WMFont *digi
 	int x = PAD + height / 2;
 	char num[16];
 
-	if (texture) {
-		WMPaintRImage(p, texture, 0, 0);
-		readable(scr, &ink, &track, texture, width, height);
-		RReleaseImage(texture);
-	} else {
-		WMPaintFillRect(p, th ? scr->control : scr->black, 0, 0, (unsigned)width, (unsigned)height);
-	}
+	paintBack(p, scr, &ink, &track, texture, width, height);
 	cutToCapsule(p, width, height, W_ColorToPixel(track));
 	if (font && text && *text) {
 		WMPaintString(p, font, ink, x, (height - (int)WMFontHeight(font)) / 2, text, -1);

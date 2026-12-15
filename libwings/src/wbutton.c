@@ -46,6 +46,7 @@ typedef struct W_Button {
 		unsigned int enabled:1;
 		unsigned int dimsWhenDisabled:1;
 		unsigned int bordered:1;
+		unsigned int isDefault:1;	/* what Return does (W_SetButtonDefault): filled with the accent in the soft look */
 		unsigned int springLoaded:1;
 		unsigned int pushIn:1;
 		unsigned int pushLight:1;
@@ -128,6 +129,17 @@ static void paintButton(WMView *view, WMPainter *p, void *data)
 		}
 	}
 
+	/*
+	 * The soft look: the default button (what Return does) filled with the
+	 * accent, its text white; its return arrow (a NeXTSTEP sign) left out
+	 */
+	if (scr->look.soft && bPtr->flags.isDefault && bPtr->flags.bordered && bPtr->flags.enabled && backColor == NULL) {
+		backColor = scr->accent;
+		textColor = scr->nextWhite;
+		if (image && (image == W_SysPixmap(scr, W_SYSIMG_BUTTON_ARROW) ||
+			      image == W_SysPixmap(scr, W_SYSIMG_BUTTON_ARROW_PUSHED)))
+			image = NULL;
+	}
 	/* a theme: bordered buttons stand a shade apart from the window */
 	if (backColor == NULL && bPtr->flags.bordered && relief != WRFlat && !WMIsColorEqualToColor(scr->control, scr->gray) &&
 	    !W_ViewHasOwnColor(view))
@@ -135,6 +147,11 @@ static void paintButton(WMView *view, WMPainter *p, void *data)
 	W_PaintTextAndImage(p, view, True, textColor, bPtr->font ? bPtr->font : scr->normalFont,
 			    relief, W_BezelButton, caption, bPtr->flags.alignment, image, bPtr->flags.imagePosition,
 			    backColor, offset);
+	/* the soft look: the default button's edge a darker accent */
+	if (scr->look.soft && backColor == scr->accent && bPtr->flags.isDefault)
+		W_PaintRoundRectOutline(p, W_MixPixels(W_ColorToPixel(scr->accent), 0xff000000u, 0.25), 0, 0,
+					view->size.width, view->size.height,
+					W_BezelRadius(scr, W_BezelButton, view->size.width, view->size.height), 1);
 	/* the soft look: the ring of the accent along its edge */
 	if (scr->look.soft) {
 		if (view->flags.acceptsFocus && W_FocusedViewIsKey(view) && bPtr->flags.bordered)
@@ -667,10 +684,19 @@ void WMSetButtonPeriodicDelay(WMButton *bPtr, float delay, float interval)
 	bPtr->periodicInterval = interval;
 }
 
+void W_SetButtonDefault(WMButton *bPtr, Bool isDefault)
+{
+	if (bPtr->flags.isDefault == (unsigned)(isDefault != False))
+		return;
+	bPtr->flags.isDefault = isDefault != False;
+	W_InvalidateView(bPtr->view);
+}
+
 void WMSetButtonKeyEquivalent(WMButton *bPtr, unsigned int keysym, unsigned int modifiers)
 {
 	bPtr->keySym = keysym;
 	bPtr->keyMods = modifiers;
+	W_SetButtonDefault(bPtr, modifiers == 0 && (keysym == WK_Return || keysym == WK_KP_Enter));
 }
 
 static Bool findEquivalent(W_View *view, WMEvent *event)
