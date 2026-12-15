@@ -10,6 +10,8 @@
  */
 #include "testui.h"
 
+#include <WINGs/WDock.h>
+
 #include <stdint.h>
 #include <stdlib.h>
 
@@ -19,6 +21,7 @@
 #define NEXT_MENU 0xb3151a04u
 #define NEXT_TITLE 0xa7764b09u
 #define NEXT_RESIZEBAR 0x23553b9du
+#define NEXT_DOCK 0x0a2ef6b2u
 
 /* the window that has the keyboard (event.c) */
 void W_SetKeyWindow(WMScreen *scr, WMView *top);
@@ -185,6 +188,8 @@ static uint32_t digestDecoration(Bool title, Bool focused)
 	return sum;
 }
 
+static uint32_t dockColumn(const char *file);
+
 /* no InterfaceStyle, and InterfaceStyle = nextstep: the drawings of WINGs, to the pixel */
 static void testNeXTStepKept(void)
 {
@@ -214,10 +219,72 @@ static void testNeXTStepKept(void)
 
 		checkDigest("NEXT_TITLE", digestDecoration(True, True) ^ digestDecoration(True, False), NEXT_TITLE);
 		checkDigest("NEXT_RESIZEBAR", digestDecoration(False, True), NEXT_RESIZEBAR);
+		checkDigest("NEXT_DOCK", dockColumn(getenv("WINGS_LOOK_DOCK_NEXT")), NEXT_DOCK);
 		WMDestroyWidget(win);
 		if (getenv("WINGS_LOOK_PRINT"))
 			break;
 	}
+}
+
+/*
+ * A column of dock tiles over the desktop's color, as the compositor shows
+ * them: the clip, the main tile, then tiles in each state; saved to `file`
+ * when given. Returns the digest of the column.
+ */
+static uint32_t dockColumn(const char *file)
+{
+	static const int states[] = { WMTileNotRunning, WMTileRunningDot, WMTileRunningMark | WMTileActive, WMTileHover,
+				      WMTilePressed | WMTileRunningDot };
+	enum { S = 64, N = 7 };
+	uint32_t *col = wmalloc((size_t)S * S * N * 4), *tile = wmalloc((size_t)S * S * 4), sum;
+	WMPixmap *logo = WMCreateDockLogoPixmap(tScreen, WMDockIconSize(S));
+	WMClipTile clip;
+	int t, i;
+
+	for (i = 0; i < S * S * N; i++)
+		col[i] = 0xff50506eu;	/* the desktop */
+	for (t = 0; t < N; t++) {
+		memset(tile, 0, (size_t)S * S * 4);
+		if (t == 0) {
+			memset(&clip, 0, sizeof(clip));
+			clip.style = WMClipGrid;
+			clip.count = 4;
+			clip.titleColor.alpha = 255;
+			clip.flags = WMTileRoundTopLeft | WMTileRoundTopRight;	/* the head of the column */
+			WMPaintClipTile(tScreen, tile, S, S * 4, &clip);
+		} else {
+			/* its end: the last tile's outer corners */
+			WMPaintDockTile(tScreen, tile, S, S * 4, logo, (t == 1 ? 0 : states[t - 2]) |
+					(t == N - 1 ? WMTileRoundBottomLeft | WMTileRoundBottomRight : 0));
+		}
+		for (i = 0; i < S * S; i++) {
+			uint32_t s = tile[i], d = col[t * S * S + i], a = s >> 24, out = 0;
+			int k;
+
+			for (k = 0; k < 24; k += 8)
+				out |= (((s >> k) & 0xff) + ((d >> k) & 0xff) * (255 - a) / 255) << k;
+			col[t * S * S + i] = 0xff000000u | out;
+		}
+	}
+	sum = digestPixels(col, (size_t)S * S * N);
+	if (file) {
+		RImage *img = RCreateImage(S, S * N, False);
+
+		for (i = 0; img && i < S * S * N; i++) {
+			img->data[3 * i] = (unsigned char)(col[i] >> 16);
+			img->data[3 * i + 1] = (unsigned char)(col[i] >> 8);
+			img->data[3 * i + 2] = (unsigned char)col[i];
+		}
+		if (img) {
+			RSaveImage(img, file, "PNG");
+			RReleaseImage(img);
+		}
+	}
+	if (logo)
+		WMReleasePixmap(logo);
+	wfree(col);
+	wfree(tile);
+	return sum;
 }
 
 /* InterfaceStyle = macos: rounded corners in the color behind, the radii from one table */
@@ -243,6 +310,20 @@ static void testSoftLook(void)
 	CHECK(tPixel(button, (int)WMWidgetWidth(button) / 2, 0) != back);
 	CHECK(tPixel(field, (int)WMWidgetWidth(field) / 2, 0) != back);
 	CHECK(digestScreen() != NEXT_WIDGETS);
+	/* the dock: its tiles as in NeXTSTEP, side by side; only the outer corners of its ends rounded */
+	CHECK(dockColumn(getenv("WINGS_LOOK_DOCK")) != NEXT_DOCK);
+	{
+		uint32_t soft[64 * 64], square[64 * 64];
+
+		memset(soft, 0, sizeof(soft));
+		WMPaintDockTile(tScreen, soft, 64, 64 * 4, NULL, WMTileNotRunning);
+		CHECK((soft[0] >> 24) == 255 && (soft[64 * 64 - 1] >> 24) == 255);	/* the middle: square */
+		memset(square, 0, sizeof(square));
+		WMPaintDockTile(tScreen, square, 64, 64 * 4, NULL, WMTileNotRunning | WMTileRoundBottomLeft);
+		CHECK((square[64 * 63] >> 24) == 0);	/* the corner named */
+		CHECK((square[0] >> 24) == 255 && (square[64 * 64 - 1] >> 24) == 255);	/* the others kept */
+		CHECK(square[32 * 64 + 32] == soft[32 * 64 + 32]);
+	}
 	/* the frame: its outer corners transparent, the top ones on the title bar, the bottom ones on the resize bar */
 	{
 		WMDecoration d;
@@ -268,11 +349,24 @@ static void testSoftLook(void)
 	WMSetFocusToWidget(list);
 	WMFlushScreen(tScreen);
 	{
-		WMMenu *menu = WMCreateMenu(tScreen, "Menu");
+		WMMenu *menu = WMCreateMenu(tScreen, "Menu"), *sub = WMCreateMenu(tScreen, "Programs");
+		WMEvent ev;
 
+		WMAddMenuItem(sub, "Terminal", NULL, NULL);
+		WMAddMenuSubmenu(menu, "Programs", sub);
 		WMAddMenuItem(menu, "Open", NULL, NULL);
+		WMAddMenuSeparator(menu);
 		WMAddMenuItem(menu, "Close", NULL, NULL);
 		WMPopUpMenu(menu, win, 480, 20);
+		/* the pointer on the second entry: it is lit */
+		memset(&ev, 0, sizeof(ev));
+		ev.type = MotionNotify;
+		ev.window = WMGetMenuView(menu);
+		ev.x = 30;
+		ev.y = (int)WMGetViewSize(WMGetMenuView(menu)).height * 2 / 5 + 4;
+		WMHandleEvent(&ev);
+		/* a copy torn off beside it: the close button in its title */
+		WMTearOffMenu(menu, 480, 220);
 		if (getenv("WINGS_LOOK_SNAPSHOT"))
 			tSnapshot(tScreen, getenv("WINGS_LOOK_SNAPSHOT"));
 		WMCloseMenu(menu);

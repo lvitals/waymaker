@@ -1758,3 +1758,70 @@ void W_ClearRoundCorners(WMPainter *p, double x, double y, double w, double h, d
 		}
 	}
 }
+
+
+/*
+ * What lies under the corners of a rounded view, kept before it paints and
+ * put back after outside its curve: the view inside another shows what is
+ * behind it there (a picture, a gradient), not one color.
+ */
+struct W_RoundCorners {
+	RoundShape s;
+	int x0[4], y0[4], x1[4], y1[4];
+	uint32_t *px;
+};
+
+W_RoundCorners *W_SaveRoundCorners(WMPainter *p, double w, double h, double r)
+{
+	W_RoundCorners *c;
+	int x0, y0, x1, y1, k, i, j;
+	size_t n = 0;
+	RoundShape s;
+
+	if (!roundShape(p, 0, 0, w, h, r, &s) || s.r <= 0 || !roundBounds(p, &s, 0, &x0, &y0, &x1, &y1))
+		return NULL;
+	c = wmalloc(sizeof(*c));
+	c->s = s;
+	for (k = 0; k < 4; k++) {
+		double sx = k & 1 ? s.cx + s.hw - s.r : s.cx - s.hw, sy = k & 2 ? s.cy + s.hh - s.r : s.cy - s.hh;
+
+		c->x0[k] = WMAX(x0, (int)floor(sx));
+		c->y0[k] = WMAX(y0, (int)floor(sy));
+		c->x1[k] = WMAX(c->x0[k], WMIN(x1, (int)ceil(sx + s.r)));
+		c->y1[k] = WMAX(c->y0[k], WMIN(y1, (int)ceil(sy + s.r)));
+		n += (size_t)(c->x1[k] - c->x0[k]) * (size_t)(c->y1[k] - c->y0[k]);
+	}
+	c->px = wmalloc(n ? n * sizeof(uint32_t) : 1);
+	n = 0;
+	for (k = 0; k < 4; k++)
+		for (j = c->y0[k]; j < c->y1[k]; j++)
+			for (i = c->x0[k]; i < c->x1[k]; i++)
+				c->px[n++] = p->pixels[(size_t)j * p->stride + (size_t)i];
+	return c;
+}
+
+void W_RestoreRoundCorners(WMPainter *p, W_RoundCorners *c)
+{
+	const RoundShape *s;
+	int k, i, j;
+	size_t n = 0;
+
+	if (c == NULL)
+		return;
+	s = &c->s;
+	for (k = 0; k < 4; k++) {
+		for (j = c->y0[k]; j < c->y1[k]; j++) {
+			for (i = c->x0[k]; i < c->x1[k]; i++, n++) {
+				double cov = roundCoverage(i + 0.5, j + 0.5, s->cx, s->cy, s->hw, s->hh, s->r);
+				uint32_t *d = p->pixels + (size_t)j * p->stride + (size_t)i;
+
+				if (cov <= 0)
+					*d = c->px[n];
+				else if (cov < 1)
+					*d = W_MixPixels(c->px[n], *d, cov);
+			}
+		}
+	}
+	wfree(c->px);
+	wfree(c);
+}

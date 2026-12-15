@@ -642,6 +642,8 @@ void tile_size_update(void)
 }
 
 static struct tile *tile_of_view(struct wm_view *view);
+static int tile_corners(const struct tile *t);
+
 static int tile_flags(struct tile *t)
 {
 	int flags = 0;
@@ -688,6 +690,7 @@ static int tile_flags(struct tile *t)
 				break;
 			}
 	}
+	flags |= tile_corners(t);	/* the dock's ends, rounded in the soft look */
 	return flags;
 }
 
@@ -1425,6 +1428,98 @@ static int dock_cell_list(int cells[][2])
 	return n;
 }
 
+/* the cells of the Workspaces Dock on its own: itself at 0,0 and its icons (scrolled) */
+static int clip_cell_list(int cells[][2])
+{
+	int n = 0, i, vx, vy;
+
+	cells[n][0] = cells[n][1] = 0;
+	n++;
+	for (i = 0; i < dock.count && grid_shown(G_CLIP); i++) {
+		struct tile *t = dock.tiles[i];
+
+		if (!in_grid(G_CLIP, t) || !t->placed || t == dock.carried || !grid_view(G_CLIP, t->cx, t->cy, &vx, &vy))
+			continue;
+		cells[n][0] = vx;
+		cells[n][1] = vy;
+		n++;
+	}
+	return n;
+}
+
+static bool cell_taken(int cells[][2], int n, int cx, int cy)
+{
+	int i;
+
+	for (i = 0; i < n; i++)
+		if (cells[i][0] == cx && cells[i][1] == cy)
+			return true;
+	return false;
+}
+
+/*
+ * The outer corners of a tile in its dock's shape (TILE_ROUND_*): where no
+ * tile is beside it on either side of the corner, nor the screen's edge.
+ * The tiles in the middle have none; the ends of the dock have two. g is the
+ * grid the tile is in, cx, cy its cell as shown (the dock's head at 0,0).
+ */
+static int outer_corners(int g, int cx, int cy)
+{
+	int cells[MAX_DOCK_CELLS][2], n, x, y, corners = 0;
+	bool l, r, t, b;
+	struct wlr_box a;
+
+	if (g == G_DOCK || joined()) {
+		n = dock_cell_list(cells);
+		if (g == G_CLIP) {
+			int hx, hy;
+
+			join_cell(&hx, &hy);
+			cx += hx;
+			cy += hy;
+		}
+		dock_home(&x, &y);	/* where it is shown, not hidden */
+		a = dock.area;
+	} else {
+		n = clip_cell_list(cells);
+		clip_home(&x, &y);
+		clip_monitor_area(&a);
+	}
+	x += TILE_SIZE * cx;
+	y += TILE_SIZE * cy;
+	/* a side is closed by a tile beside it or by the screen's edge */
+	l = cell_taken(cells, n, cx - 1, cy) || x <= a.x;
+	r = cell_taken(cells, n, cx + 1, cy) || x + TILE_SIZE >= a.x + a.width;
+	t = cell_taken(cells, n, cx, cy - 1) || y <= a.y;
+	b = cell_taken(cells, n, cx, cy + 1) || y + TILE_SIZE >= a.y + a.height;
+	if (!l && !t)
+		corners |= TILE_ROUND_TOP_LEFT;
+	if (!r && !t)
+		corners |= TILE_ROUND_TOP_RIGHT;
+	if (!l && !b)
+		corners |= TILE_ROUND_BOTTOM_LEFT;
+	if (!r && !b)
+		corners |= TILE_ROUND_BOTTOM_RIGHT;
+	return corners;
+}
+
+/* a tile's outer corners: the main tile's, a docked or clipped one's (a dockapp too); none in the icon yard */
+static int tile_corners(const struct tile *t)
+{
+	int g = t->docked ? G_DOCK : G_CLIP, vx, vy;
+
+	if (t->main)
+		return outer_corners(G_DOCK, 0, 0);
+	if (!(t->docked || in_clip_now(t)) || !t->placed || !grid_view(g, t->cx, t->cy, &vx, &vy))
+		return 0;
+	return outer_corners(g, vx, vy);
+}
+
+int dock_clip_corners(void)
+{
+	return dock.server ? outer_corners(G_CLIP, 0, 0) : 0;
+}
+
 /* how far the Dock goes to hide, its icons with it */
 static void dock_set_distance(void)
 {
@@ -2053,6 +2148,8 @@ static void layout(void)
 		if (place_tile(dock.tiles[i], clipShown))
 			gliding = true;
 	}
+	if (!(dock.taking && dock.takeMoved))
+		clip_update();	/* the Workspaces Dock's corners follow the tiles beside it */
 	follow_all();
 	update_marks();
 	if (gliding && dock.glideTimer)

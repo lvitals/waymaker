@@ -168,6 +168,7 @@ typedef struct W_View {
 	WMViewPaintProc *paintProc;
 	void *paintData;
 	WMViewPaintProc *overPaintProc;	/* after the views inside it (W_SetViewOverPaintProc), with the paint data */
+	unsigned char roundKind;	/* the soft look: its corners rounded as this W_BezelKind + 1, what is behind showing there (0: none) */
 
 	/* top level only */
 	WMSurface *surface;
@@ -726,6 +727,11 @@ void W_PaintRoundRectOutline(WMPainter *p, uint32_t color, double x, double y, d
 			     double width);
 void W_PaintRoundCorners(WMPainter *p, uint32_t color, double x, double y, double w, double h, double r);
 void W_ClearRoundCorners(WMPainter *p, double x, double y, double w, double h, double r);	/* made transparent */
+typedef struct W_RoundCorners W_RoundCorners;
+W_RoundCorners *W_SaveRoundCorners(WMPainter *p, double w, double h, double r);
+void W_RestoreRoundCorners(WMPainter *p, W_RoundCorners *c);	/* and frees them */
+void W_SetViewRoundKind(W_View *view, int kind);	/* W_BezelKind, or -1: square */
+void W_RoundViewCorners(WMPainter *p, W_View *view, double x, double y, double w, double h, double r);	/* look.c */
 uint32_t W_MixPixels(uint32_t a, uint32_t b, double t);	/* a toward b by t */
 uint32_t W_ScalePixel(uint32_t px, double alpha);	/* made translucent */
 W_View *W_ViewPaintedBy(W_View *view);

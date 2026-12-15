@@ -603,7 +603,7 @@ void wdm_utmp(const char *user, int vt, pid_t pid, int login)
 static const char *const themeKeys[] = {
 	"WidgetBackColor", "WidgetTextColor", "WidgetBaseColor", "WidgetSelectedColor", "WidgetSelectedTextColor",
 	"WidgetAccentColor", "SystemFont", "BoldSystemFont", "MonospaceFont", "DefaultFontSize", "ScrollerStyle",
-	"ScrollerPosition", "ScrollerVisibility", NULL,
+	"ScrollerPosition", "ScrollerVisibility", "InterfaceStyle", "InterfaceCornerScale", NULL,
 };
 
 static void sendSection(int out, const char *name, const char *data, size_t len)

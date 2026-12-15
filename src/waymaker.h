@@ -735,7 +735,11 @@ enum { TILE_HOVER = 1, TILE_PRESSED = 2, TILE_NOT_RUNNING = 4, TILE_RUNNING_MARK
        TILE_NO_ICON = 64, TILE_OUTLINE = 128 /* a dark line around the icon (IconOutline) */,
        TILE_ACTIVE = 256 /* its application has the focus (HighlightActiveApp): its mark in the accent */,
        TILE_RUNNING_OUTLINE = 512 /* a running application: a line around the icon */,
-       TILE_NOT_RUNNING_LINE = 1024 /* docked, not running: a long line under the icon */ };
+       TILE_NOT_RUNNING_LINE = 1024 /* docked, not running: a long line under the icon */,
+       /* an outer corner of a dock's shape: rounded in the soft look */
+       TILE_ROUND_TOP_LEFT = 2048, TILE_ROUND_TOP_RIGHT = 4096, TILE_ROUND_BOTTOM_LEFT = 8192,
+       TILE_ROUND_BOTTOM_RIGHT = 16384 };
+int dock_clip_corners(void);	/* the outer corners of the Workspaces Dock's tile (TILE_ROUND_*) */
 void dock_init(struct wm_server *server);
 enum { DOCK_ON_TOP, DOCK_AUTO_RAISE, DOCK_AUTO_HIDE, DOCK_DODGE, DOCK_FLOAT };	/* FLOAT: on top, its place not kept free */
 /* hider.c: how a dock shows */

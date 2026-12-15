@@ -95,6 +95,14 @@ static void handleEvents(WMEvent *event, void *data)
 	}
 }
 
+/* untitled and not flat, the whole frame is its relief: rounded in the soft look, what is behind in its corners */
+static void updateRound(Frame *fPtr)
+{
+	Bool titled = fPtr->caption && *fPtr->caption && fPtr->titlePosition != WTPNoTitle;
+
+	W_SetViewRoundKind(fPtr->view, !titled && fPtr->relief != WRFlat ? W_BezelGroup : -1);
+}
+
 WMFrame *WMCreateFrame(WMWidget *parent)
 {
 	Frame *fPtr = wmalloc(sizeof(Frame));
@@ -106,6 +114,7 @@ WMFrame *WMCreateFrame(WMWidget *parent)
 	fPtr->titlePosition = DEFAULT_TITLE_POSITION;
 	WMSetViewPaintProc(fPtr->view, paintFrame, fPtr);
 	WMCreateEventHandler(fPtr->view, StructureNotifyMask, handleEvents, fPtr);
+	updateRound(fPtr);
 	W_ResizeView(fPtr->view, DEFAULT_WIDTH, DEFAULT_HEIGHT);
 	return fPtr;
 }
@@ -113,12 +122,14 @@ WMFrame *WMCreateFrame(WMWidget *parent)
 void WMSetFrameTitlePosition(WMFrame *fPtr, WMTitlePosition position)
 {
 	fPtr->titlePosition = position;
+	updateRound(fPtr);
 	W_InvalidateView(fPtr->view);
 }
 
 void WMSetFrameRelief(WMFrame *fPtr, WMReliefType relief)
 {
 	fPtr->relief = relief;
+	updateRound(fPtr);
 	W_InvalidateView(fPtr->view);
 }
 
@@ -126,6 +137,7 @@ void WMSetFrameTitle(WMFrame *fPtr, const char *title)
 {
 	wfree(fPtr->caption);
 	fPtr->caption = title ? wstrdup(title) : NULL;
+	updateRound(fPtr);
 	W_InvalidateView(fPtr->view);
 }
 

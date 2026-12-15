@@ -212,3 +212,18 @@ void W_PaintViewBezel(WMPainter *p, W_View *view, W_BezelKind kind, int x, int y
 	else
 		W_PaintViewRelief(p, view, x, y, width, height, relief);
 }
+
+/*
+ * The corners of a view outside a rounding: made transparent on a top level
+ * (a menu, a balloon: what is under it shows), in the color behind it
+ * inside another view (a menu drawn in a window, as the menu editor's).
+ */
+void W_RoundViewCorners(WMPainter *p, W_View *view, double x, double y, double w, double h, double r)
+{
+	uint32_t under;
+
+	if (view->parent == NULL)
+		W_ClearRoundCorners(p, x, y, w, h, r);
+	else if (behind(view, &under))
+		W_PaintRoundCorners(p, under, x, y, w, h, r);
+}

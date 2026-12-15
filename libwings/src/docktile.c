@@ -486,6 +486,42 @@ static void paint_running_mark(WMPainter *p, int size, int flags, const Tones *t
 	}
 }
 
+/*
+ * The soft look: the tiles as in NeXTSTEP, only the outer corners of the
+ * dock's shape (its two ends) rounded, discreetly; transparent outside the
+ * curve. The compositor names them: it knows where the tile is among the others.
+ */
+/* a tone of the relief moved toward the tile's face by t (0: as it is, 1: the face) */
+static WMColor *toward_face(WMScreen *scr, const Tones *k, WMColor *c, double t)
+{
+	uint32_t px = W_MixPixels(W_ColorToPixel(c), W_ColorToPixel(k->face), t);
+
+	return WMCreateRGBColor(scr, (unsigned short)(((px >> 16) & 0xff) * 257), (unsigned short)(((px >> 8) & 0xff) * 257),
+				(unsigned short)((px & 0xff) * 257), True);
+}
+
+#define ROUND_CORNERS (WMTileRoundTopLeft | WMTileRoundTopRight | WMTileRoundBottomLeft | WMTileRoundBottomRight)
+
+static void round_outer_corners(WMPainter *p, int size, int flags, uint32_t lit, uint32_t dark)
+{
+	static const int corner[4] = { WMTileRoundTopLeft, WMTileRoundTopRight, WMTileRoundBottomLeft,
+				       WMTileRoundBottomRight };
+	double r = WMInterfaceCornerRadius(p->screen, WICControl) * size / 64.0;
+	int side = (int)r + 2, i;
+
+	if (r < 1)
+		return;
+	for (i = 0; i < 4; i++) {
+		if (!(flags & corner[i]))
+			continue;
+		WMPainterPushClip(p, (i & 1) ? size - side : 0, (i & 2) ? size - side : 0, (unsigned)side, (unsigned)side);
+		W_ClearRoundCorners(p, 0, 0, size, size, r);
+		/* the curve in the relief's color there: lit at the top, dark at the bottom */
+		W_PaintRoundRectOutline(p, i & 2 ? dark : lit, 0, 0, size, size, r, 1);
+		WMPainterPopClip(p);
+	}
+}
+
 void WMPaintDockTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, WMPixmap *icon, int flags)
 {
 	RColor from = { 0xa6, 0xa6, 0xb6, 255 }, to = { 0x51, 0x55, 0x61, 255 };
@@ -527,6 +563,16 @@ void WMPaintDockTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, W
 		WMPaintRect(p, tones.rim, 0, 0, (unsigned)size, (unsigned)size);
 		WMPaintLine(p, edge, 1, 1, size - 2, 1);
 		WMPaintLine(p, edge, 1, 1, 1, size - 2);
+	} else if (scr->look.soft) {
+		/* the soft look: the same relief, its lines nearer the face: the divisions quieter */
+		WMColor *shadow = toward_face(scr, &tones, tones.shadow, 0.5), *dark = toward_face(scr, &tones, tones.dark, 0.6);
+		WMColor *light = toward_face(scr, &tones, tones.light, 0.55);
+
+		WMPaintReliefWithColors(p, 0, 0, (unsigned)size, (unsigned)size,
+					(flags & WMTilePressed) ? WRSunken : WRRaised, shadow, dark, tones.face, light);
+		WMReleaseColor(shadow);
+		WMReleaseColor(dark);
+		WMReleaseColor(light);
 	} else
 		WMPaintReliefWithColors(p, 0, 0, (unsigned)size, (unsigned)size,
 					(flags & WMTilePressed) ? WRSunken : WRRaised, tones.shadow, tones.dark, tones.face,
@@ -592,6 +638,11 @@ void WMPaintDockTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, W
 		if (accent)
 			WMReleaseColor(accent);
 	}
+	if (scr->look.soft)
+		round_outer_corners(p, size, flags, tones.rim ? W_ColorToPixel(tones.rim) :
+				    W_MixPixels(W_ColorToPixel(tones.light), W_ColorToPixel(tones.face), 0.55),
+				    tones.rim ? W_ColorToPixel(tones.rim) :
+				    W_MixPixels(W_ColorToPixel(tones.shadow), W_ColorToPixel(tones.face), 0.5));
 	tones_release(&tones);
 	WMDestroyPainter(p);
 }
@@ -802,7 +853,7 @@ void WMPaintClipTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, c
 	const RColor *rc = &clip->titleColor;
 	RColor shown;	/* the title color as it reads on the tile */
 
-	WMPaintDockTile(scr, pixels, size, stride, NULL, clip->flags & (WMTileHover | WMTilePressed));
+	WMPaintDockTile(scr, pixels, size, stride, NULL, clip->flags & (WMTileHover | WMTilePressed | ROUND_CORNERS));
 	p = WMCreateImagePainter(scr, pixels, (unsigned)size, (unsigned)size, (unsigned)(stride / 4), 1.0);
 	if (p == NULL)
 		return;
@@ -883,6 +934,14 @@ void WMPaintClipTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, c
 			free(shown);
 		}
 		WMReleaseFont(font);
+	}
+	if (scr->look.soft) {
+		/* the corners drawn over the tile's cut again, the arcs in its soft relief: its tones toward
+		 * the face, taken in the middle of the tile */
+		uint32_t face = pixels[(size_t)(size / 2) * (stride / 4) + (size_t)(size / 8)];
+
+		round_outer_corners(p, size, clip->flags, W_MixPixels(W_ColorToPixel(white), face, 0.55),
+				    W_MixPixels(W_ColorToPixel(black), face, 0.5));
 	}
 	WMReleaseColor(black);
 	WMReleaseColor(white);

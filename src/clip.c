@@ -399,7 +399,7 @@ void clip_update(void)
 	struct wlr_buffer *buffer;
 	int current = workspace_current(), count = workspace_count();
 	int pushed = clip.pushed == CLIP_FORWARD ? 1 : clip.pushed == CLIP_REWIND ? 2 : 0;
-	int hover = clip.hover ? TILE_HOVER : 0;
+	int hover = (clip.hover ? TILE_HOVER : 0) | dock_clip_corners();	/* its outer corners too: drawn again as they change */
 	const char *name = workspace_name(current);
 
 	if (clip.server == NULL)

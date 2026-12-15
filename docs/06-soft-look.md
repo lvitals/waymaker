@@ -78,6 +78,7 @@ pass of its own.
 ### Phase 0 — the NeXTSTEP look fixed
 - [x] `tests/test_look.c`: digests of the widgets, the focus, a menu, the title and resize bars
 - [x] checked with `InterfaceStyle` unset and set to `nextstep`
+- [x] the dock's tiles: a digest of a column (the clip, the main tile, each state, its ends)
 
 ### Phase 1 — setting and geometry
 - [x] `InterfaceStyle`, `InterfaceCornerScale` read from WMGLOBAL (`look.c`)
@@ -91,13 +92,14 @@ pass of its own.
 - [x] `WMPaintRoundRectOutline` (a line of any width)
 - [x] corners outside a shape in the color behind it (`W_PaintRoundCorners`)
 - [x] corners made transparent on a surface of its own (`W_ClearRoundCorners`)
+- [x] a view's corners clear on a top level, in the color behind inside a window (`W_RoundViewCorners`)
 - [x] accent focus ring (`W_PaintFocusRect`, `W_PaintFocusRing`)
 - [x] a border drawn over the views inside (`W_SetViewOverPaintProc`)
 
 ### Phase 3 — the style layer
 - [x] `W_PaintBezel`, `W_PaintViewBezel` by kind of widget
 - [x] the reliefs of the widgets moved to it, the digests unchanged
-- [ ] the virtual keyboard, the dock tiles, the NeXTSTEP scroller's arrows (kept as they are)
+- [ ] the virtual keyboard, the NeXTSTEP scroller's arrows (kept as they are)
 
 ### Phase 4 — widgets
 - [x] buttons (face lit from above, border, pressed)
@@ -109,14 +111,39 @@ pass of its own.
 - [x] sliders, progress indicators (pills, the progress in the accent)
 - [x] color wells
 - [x] the lit row of menus and pop up buttons a rounded piece
-- [ ] chosen rows of lists and browsers as rounded pieces
+- [x] chosen rows of lists and browsers as rounded pieces, the text clear of their ends
 
 ### Phase 5 — frames, menus and surfaces
 - [x] title bar: rounded top corners (transparent), no relief
 - [x] resize bar: rounded bottom corners, no grips
 - [x] menus: rounded panel with clear corners, the lit item a piece of the accent
+- [x] menus polished: the title on the menu's color with a thin line under it, no textures, white
+  text on the accent, separators as thin lines clear of the sides, thin chevrons for submenus
+- [x] menus drawn inside a window (the menu editor of WPrefs): corners in the window's color, the
+  chosen separator a rounded piece
+- [x] a torn off menu: the round close button of the title bars (its symbol while pressed)
+- [x] a rounded view inside another keeps what is behind in its corners (a picture too):
+  `W_SetViewRoundKind`, untitled frames with a relief; square against its parent's edge
+- [x] wdm: the panels rounded; the person's InterfaceStyle and InterfaceCornerScale worn with
+  their theme
 - [ ] balloons, on-screen displays, notifications
 - [ ] soft shadows under windows and menus (compositor)
+
+### Phase 5b — the dock
+
+The dock keeps its look: the tiles stay the NeXTSTEP squares, side by side with no space between
+them, their reliefs as divisions. Only the outer corners of its shape (its two ends, and where a
+tile has no neighbour on either side of a corner) are rounded, discreetly (the control radius at
+a 64 pixel tile); a corner against the screen's edge stays square. The relief's lines, the
+divisions, are quieter: their tones moved toward the tile's face. The compositor names the corners
+(`WMTileRound*`, from the cells it knows); the tile only cuts them.
+
+- [x] `WMTileRoundTopLeft`, `...TopRight`, `...BottomLeft`, `...BottomRight` (NeXTSTEP ignores them)
+- [x] the compositor: the outer corners of the Dock's tiles, its dockapps, the Workspaces Dock
+  and its icons, joined or not; drawn again as the tiles around change
+- [x] the divisions softer (the relief in tones nearer the face), the end arcs in the same tones
+- [x] the tiles in the middle unchanged; the digest of the NeXTSTEP column unchanged
+- [ ] checked in the compositor (`make run`) on each side of the screen and at every tile size
 
 ### Phase 6 — settings in WPrefs
 - [x] Appearance › Interface: one style for everything, applied as it is chosen (InterfaceStyle, TitleBarStyle and ScrollerStyle written to WMGLOBAL together)

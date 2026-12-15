@@ -372,13 +372,18 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 	/* without a style: NeXT's menu (white title on black, black text, white highlight); under a
 	 * theme of widget colors the same parts in the colors of the theme, so they read on it */
 	Bool th = scr->themed, soft = scr->look.soft;
-	WMColor *titleColor = WMCreateDefaultsColor(scr, "MenuTitleColor", th ? scr->text : scr->white);
+	/* the soft look: the title on the face of the entries, in the text's color; the lit entry in the accent */
+	WMColor *titleColor = soft ? WMRetainColor(scr->text) :
+		WMCreateDefaultsColor(scr, "MenuTitleColor", th ? scr->text : scr->white);
 	WMColor *textColor = WMCreateDefaultsColor(scr, "MenuTextColor", th ? scr->text : scr->black);
 	WMColor *disabledColor = WMCreateDefaultsColor(scr, "MenuDisabledColor", th ? scr->disabledText : scr->darkGray);
-	WMColor *hiColor = WMCreateDefaultsColor(scr, "HighlightColor", soft ? scr->accent : th ? scr->selected : scr->white);
-	WMColor *hiTextColor = WMCreateDefaultsColor(scr, "HighlightTextColor", soft ? scr->nextWhite : th ? scr->selectedText : scr->black);
+	WMColor *hiColor = soft ? WMRetainColor(scr->accent) :
+		WMCreateDefaultsColor(scr, "HighlightColor", th ? scr->selected : scr->white);
+	WMColor *hiTextColor = soft ? WMRetainColor(scr->nextWhite) :
+		WMCreateDefaultsColor(scr, "HighlightTextColor", th ? scr->selectedText : scr->black);
 	WMColor *backColor = WMCreateDefaultsTextureColor(scr, "MenuTextBack", scr->gray);
-	WMColor *hiInk = WMCreateReadableColorOn(scr, hiTextColor, hiColor);
+	/* the soft look: white on the accent, as the accent is chosen for */
+	WMColor *hiInk = soft ? WMRetainColor(hiTextColor) : WMCreateReadableColorOn(scr, hiTextColor, hiColor);
 	WMPropList *styleObj = W_GetStyleObject("MenuStyle");
 	const char *style = styleObj && WMIsPLString(styleObj) ? WMGetFromPLString(styleObj) : NULL;
 	Bool single = style && strcasecmp(style, "singletexture") == 0, flat = soft || (style && strcasecmp(style, "flat") == 0);
@@ -393,14 +398,16 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 	if (m->title) {
 		WMColor *ink;
 
-		texture = WMRenderDefaultsTexture("MenuTitleBack", (unsigned)w, (unsigned)m->titleH);
+		/* the soft look: no textures, the title on the menu's own color */
+		texture = soft ? NULL : WMRenderDefaultsTexture("MenuTitleBack", (unsigned)w, (unsigned)m->titleH);
 		if (texture) {
 			WMPaintRImage(p, texture, 0, 0);
 			ink = WMCreateReadableColor(scr, titleColor, texture, PAD, 0,
 						    WMWidthOfString(m->titleFont, m->title, -1), m->titleH);
 			RReleaseImage(texture);
 		} else {
-			WMPaintFillRect(p, scr->themed ? scr->control : scr->black, 0, 0, (unsigned)w, (unsigned)m->titleH);
+			WMPaintFillRect(p, soft ? backColor : scr->themed ? scr->control : scr->black, 0, 0, (unsigned)w,
+					(unsigned)m->titleH);
 			ink = WMRetainColor(titleColor);
 		}
 		if (soft)	/* the soft look: a thin line between the title and the entries */
@@ -445,7 +452,7 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 		} else if (hi) {
 			WMPaintFillRect(p, hiColor, 0, y, (unsigned)w, (unsigned)h);
 		} else if (!single) {
-			texture = WMRenderDefaultsTexture("MenuTextBack", (unsigned)w, (unsigned)h);
+			texture = soft ? NULL : WMRenderDefaultsTexture("MenuTextBack", (unsigned)w, (unsigned)h);
 			if (texture)
 				WMPaintRImage(p, texture, 0, y);
 			else
@@ -454,12 +461,19 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 		if (WMMenuItemIsSeparator(it)) {
 			/* between raised entries one line, black, between the dark edge of the one above and the
 			 * white edge of the one below; else one thin line, soft (a dark band read as a thick rule) */
-			if (h == 1)
+			if (soft)	/* a soft line clear of the sides, whatever its height */
+				W_PaintBlendRect(p, SEPARATOR_INSET + SOFT_INSET, y + h / 2,
+						 (unsigned)WMAX(w - 2 * (SEPARATOR_INSET + SOFT_INSET), 1), 1,
+						 W_MixPixels(W_ColorToPixel(scr->gray), W_ColorToPixel(scr->text), 0.22));
+			else if (h == 1)
 				WMPaintFillRect(p, scr->black, 0, y, (unsigned)w, 1);
 			else if (flat || single)
 				WMPaintFillRect(p, scr->separator ? scr->separator : scr->darkGray, SEPARATOR_INSET,
 						y + h / 2, (unsigned)WMAX(w - 2 * SEPARATOR_INSET, 1), 1);
-			if (m->editing && i == m->highlighted)	/* chosen in an editor */
+			if (m->editing && i == m->highlighted && soft)	/* chosen in an editor */
+				WMPaintRoundRect(p, hiColor, SOFT_INSET, y, w - 2 * SOFT_INSET, h, WMIN(h / 2.0,
+						 WMInterfaceCornerRadius(scr, WICSmall)));
+			else if (m->editing && i == m->highlighted)
 				WMPaintFillRect(p, hiColor, 0, y, (unsigned)w, (unsigned)h);
 			if (texture)
 				RReleaseImage(texture);
@@ -518,7 +532,13 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			WMPaintString(p, m->font, ink, w - PAD - (m->hasSubmenus ? ARROW_W : 0) - WMWidthOfString(m->font, key, -1),
 				      y + (h - (int)WMFontHeight(m->font)) / 2, key, -1);
 		}
-		if (WMGetMenuItemHasSubmenu(it))
+		if (WMGetMenuItemHasSubmenu(it) && soft) {
+			/* the soft look: a thin chevron */
+			double cx = w - ARROW_W + SUBMENU_ARROW_LEAD + SUBMENU_ARROW_W / 2.0, cy = y + h / 2.0, a = SUBMENU_ARROW_H / 2.0;
+
+			WMPaintCapsule(p, ink, cx - a / 2, cy - a, cx + a / 2, cy, 0.75);
+			WMPaintCapsule(p, ink, cx + a / 2, cy, cx - a / 2, cy + a, 0.75);
+		} else if (WMGetMenuItemHasSubmenu(it))
 			W_PaintTriangle(p, ink, w - ARROW_W + SUBMENU_ARROW_LEAD, y + h / 2 - SUBMENU_ARROW_H / 2,
 					SUBMENU_ARROW_W, 3);
 		WMReleaseColor(normal);
@@ -528,10 +548,10 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 		RReleaseImage(singleBack);
 	WMReleaseColor(hiInk);
 	if (soft) {
-		/* the soft look: rounded, its corners clear, a thin line along them */
+		/* the soft look: rounded, its corners clear (the color behind it, in a window), a thin line along them */
 		double r = WMInterfaceCornerRadius(scr, WICMenu);
 
-		W_ClearRoundCorners(p, 0, 0, w, view->size.height, r);
+		W_RoundViewCorners(p, view, 0, 0, w, view->size.height, r);
 		W_PaintRoundRectOutline(p, W_MixPixels(W_ColorToPixel(scr->gray), W_ColorToPixel(scr->text), 0.35), 0, 0, w,
 					view->size.height, r, 1);
 	} else {

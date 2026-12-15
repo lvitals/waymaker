@@ -235,8 +235,21 @@ void W_PaintViewTree(W_View *view, WMPainter *p)
 	if (view->fade)
 		p->opacity = p->opacity * (255u - view->fade) / 255u;
 
+	W_RoundCorners *corners = NULL;
+
 	WMPainterPushClip(p, 0, 0, view->size.width, view->size.height);
 	if (p->clip.size.width > 0 && p->clip.size.height > 0) {
+		/* the soft look, a rounded view inside another: what is behind kept for its corners (square
+		 * against its parent's edge, as a bar along it) */
+		if (view->roundKind && view->parent && view->screen->look.soft && view->pos.x > 0 && view->pos.y > 0 &&
+		    view->pos.x + (int)view->size.width < (int)view->parent->size.width &&
+		    view->pos.y + (int)view->size.height < (int)view->parent->size.height) {
+			int r = W_BezelRadius(view->screen, (W_BezelKind)(view->roundKind - 1), view->size.width,
+					      view->size.height);
+
+			if (r > 0)
+				corners = W_SaveRoundCorners(p, view->size.width, view->size.height, r);
+		}
 		if (!view->flags.transparent) {
 			if (view->backImage) {
 				/* tiled background pixmap */
@@ -263,6 +276,7 @@ void W_PaintViewTree(W_View *view, WMPainter *p)
 		W_PainterSetOrigin(p, origin.x, origin.y);
 		if (view->overPaintProc)
 			view->overPaintProc(view, p, view->paintData);
+		W_RestoreRoundCorners(p, corners);
 	}
 	WMPainterPopClip(p);
 	p->opacity = opacity;
@@ -796,6 +810,16 @@ void WMSetViewPaintProc(WMView *view, WMViewPaintProc *proc, void *clientData)
 }
 
 /* drawn over the views inside it: a border they must not cover (the soft look's rounded corners) */
+void W_SetViewRoundKind(W_View *view, int kind)
+{
+	unsigned char k = kind < 0 ? 0 : (unsigned char)(kind + 1);
+
+	if (view->roundKind == k)
+		return;
+	view->roundKind = k;
+	W_InvalidateView(view);
+}
+
 void W_SetViewOverPaintProc(WMView *view, WMViewPaintProc *proc)
 {
 	view->overPaintProc = proc;

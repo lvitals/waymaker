@@ -124,7 +124,10 @@ static void paintRowBack(List *lPtr, WMPainter *p, Bool selected, int x, int y, 
 	WMPaintFillRect(p, lPtr->view->backColor, x, y, (unsigned)w, (unsigned)h);
 	if (!selected)
 		return;
-	if (insetSelection(lPtr))
+	if (scr->look.soft)	/* the soft look: a rounded piece inset from the edges */
+		WMPaintRoundRect(p, scr->selected, x + LIT_INSET_X, y + LIT_INSET_Y, WMAX(1, w - 2 * LIT_INSET_X),
+				 WMAX(1, h - 2 * LIT_INSET_Y), WMInterfaceCornerRadius(scr, WICSmall));
+	else if (insetSelection(lPtr))
 		WMPaintFillRect(p, scr->selected, x + LIT_INSET_X, y + LIT_INSET_Y,
 				(unsigned)WMAX(1, w - 2 * LIT_INSET_X), (unsigned)WMAX(1, h - 2 * LIT_INSET_Y));
 	else
@@ -190,7 +193,8 @@ static void paintItem(List *lPtr, WMPainter *p, int i, int y, int x0, int width,
 		paintRowBack(lPtr, p, item->selected, x0, y, width, lPtr->itemHeight);
 		WMPaintString(p, scr->normalFont,
 			      W_ListItemTextColor(scr, (item->disabled ? WLDSDisabled : 0) | (item->selected ? WLDSSelected : 0)),
-			      x0 + W_TEXT_INSET + (insetSelection(lPtr) ? LIT_INSET_X : 0), y, item->text, (int)strlen(item->text));
+			      x0 + W_TEXT_INSET + (insetSelection(lPtr) || scr->look.soft ? LIT_INSET_X : 0), y, item->text,
+			      (int)strlen(item->text));
 		WMPainterPopClip(p);
 	}
 	if (focused && i == lPtr->lastClicked)

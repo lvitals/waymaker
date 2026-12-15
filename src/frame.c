@@ -1344,7 +1344,8 @@ struct wlr_buffer *frame_clip_buffer(int current, int count, const char *name, i
 	clip.titleColor.alpha = 255;
 	RParseColor(defaults_string("ClipTitleColor", "black"), &clip.titleColor);
 	clip.font = frame_defaults_font("ClipTitleFont", 10);
-	clip.flags = flags & (TILE_HOVER | TILE_PRESSED);
+	clip.flags = flags & (TILE_HOVER | TILE_PRESSED | TILE_ROUND_TOP_LEFT | TILE_ROUND_TOP_RIGHT | TILE_ROUND_BOTTOM_LEFT |
+			      TILE_ROUND_BOTTOM_RIGHT);
 	WMPaintClipTile(paintScreen, pb->data, TILE_SIZE, pb->stride, &clip);
 	if (clip.font)
 		WMReleaseFont(clip.font);

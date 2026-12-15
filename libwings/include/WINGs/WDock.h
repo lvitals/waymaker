@@ -49,7 +49,13 @@ enum {
 	WMTileOutline = 128,	/* a dark line around the icon (WMPaintIconOutline) */
 	WMTileActive = 256,	/* its application has the focus: its running mark in the accent color (alone: a line around) */
 	WMTileRunningOutline = 512,	/* a running application: a line around the icon inside the tile */
-	WMTileNotRunningLine = 1024	/* docked, not running: a long line under the icon (instead of the three dots) */
+	WMTileNotRunningLine = 1024,	/* docked, not running: a long line under the icon (instead of the three dots) */
+	/* an outer corner of the dock's whole shape (no tile beside it there, nor the screen's edge):
+	 * rounded in the soft look (InterfaceStyle = macos), square in NeXTSTEP's */
+	WMTileRoundTopLeft = 2048,
+	WMTileRoundTopRight = 4096,
+	WMTileRoundBottomLeft = 8192,
+	WMTileRoundBottomRight = 16384
 };
 
 /*
