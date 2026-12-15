@@ -89,7 +89,7 @@ WMPixmap *WMCreateWorkspaceGridPixmap(WMScreen *scr, int size, int current, int 
 /* the paper clip, size x size, sharp at any size (an SVG drawn for it) */
 WMPixmap *WMCreateClipIconPixmap(WMScreen *scr, int size);
 
-/* the main tile's picture: the "waymaker" icon of the theme, else the GNUstep logo of Window Maker */
+/* the main tile's picture: the "waymaker" icon (installed with Waymaker), else the GNUstep logo of Window Maker */
 WMPixmap *WMCreateDockLogoPixmap(WMScreen *scr, int size);
 
 /* the room an icon takes on a tile of size: 48 of 64 */

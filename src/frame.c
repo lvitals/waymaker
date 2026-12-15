@@ -1252,7 +1252,7 @@ static WMPixmap *main_logo(void)
 	return logo;
 }
 
-/* the GNUstep logo of the main tile as the icon of our panels (Kill's confirmation) */
+/* the logo of the main tile as the icon of our panels (Kill's confirmation) */
 void frame_set_app_icon(void)
 {
 	if (main_logo())

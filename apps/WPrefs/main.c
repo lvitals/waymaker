@@ -570,7 +570,7 @@ static const struct {
 	  N_("edit menu entries launcher items applications root menu editor") },
 	{ "dock", N_("Dock"), N_("Dock Preferences"), "dock.svg",
 	  N_("The Dock and the Clip, and how they show."),
-	  N_("clip autohide launcher running indicator monitor") },
+	  N_("clip autohide launcher running indicator monitor icon logo command shortcut waymaker gnustep") },
 	{ "icons", N_("Icons"), N_("Icon Preferences"), "icons.svg",
 	  N_("Size and place of the icons of open programs."),
 	  N_("appicon icon yard size position single click launch") },
@@ -847,6 +847,12 @@ static Option options[] = {
 	{ S_DOCK, "ClipBehaviorShown", N_("Workspaces dock on that workspace"), "AutoRaiseLower", CHOICE, behaviors, behaviorTitles,
 	  N_("Showing"), NULL, NULL, NULL, NULL, 0 },
 	{ S_DOCK, "ClipBehaviors", N_("Workspaces dock on each workspace"), "", PLIST, NULL, NULL, NULL, NULL, NULL, NULL,
+	  NULL, 0 },
+	/* the main tile: its icon, what its click does, its command (the page's own frame, Main Tile) */
+	{ S_DOCK, "DockMainIcon", N_("The icon of the main tile"), "", CUSTOM, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_DOCK, "DockMainAction", N_("A click on the main tile"), "Command", CUSTOM, NULL, NULL, NULL, NULL, NULL, NULL,
+	  NULL, 0 },
+	{ S_DOCK, "DockMainCommand", N_("The command of the main tile"), "", CUSTOM, NULL, NULL, NULL, NULL, NULL, NULL,
 	  NULL, 0 },
 	{ S_DOCK, "DockRevealDelay", N_("A hidden dock shows after"), "400", SLIDER, NULL, NULL,
 	  N_("Showing"), NULL, NULL, NULL, NULL, 0 },
@@ -1501,6 +1507,7 @@ static void setValue(Option *o, const char *value)
 }
 
 static void showFont(Option *o);
+static void showDockMain(void);
 static void tryOptionChanged(const Option *o);
 static void soundOptionChanged(void);
 static Option *optionByKey(const char *key);
@@ -1646,8 +1653,10 @@ static void showValues(int section)
 		showDisplays();
 	if (section == S_WORKSPACE)
 		showWorkspaceCount();
-	if (section == S_DOCK)
+	if (section == S_DOCK) {
 		showClipBehaviors();
+		showDockMain();
+	}
 	if (section == S_DEFAULTAPPS)
 		defaultAppsShown();
 }
@@ -9016,6 +9025,235 @@ static void iconWellMake(IconWell *w, WMWidget *parent, void (*changed)(void))
 	w->name = WMCreateLabel(parent);
 	WMSetWidgetPreferredSize(w->name, 60, 0);
 	w->changed = changed;
+}
+
+/*
+ * --- the Dock's main tile: its icon and what its click does ---------------------------
+ * DockMainIcon: the icon it shows (empty: the Waymaker logo;
+ * one of the logos offered, a file, one of the theme through the Icon
+ * Chooser). DockMainAction: its click runs DockMainCommand (at first About of
+ * WPrefs) or opens the main menu beside it. Saved with the page; the
+ * compositor applies them as it reads them.
+ */
+#define DOCK_MAIN_LOGO "waymaker"	/* its own icon (WMCreateDockLogoPixmap) */
+#define DOCK_MAIN_COMMAND "WPrefs about"	/* what its click runs unless another command is given */
+#define DOCK_LOGO_SIZE 32
+#define DOCK_NLOGOS 2
+
+/* the logos offered: icons of the system, installed with Waymaker */
+static const char *const dockLogos[DOCK_NLOGOS] = { DOCK_MAIN_LOGO, "gnustep-logo" };
+static const char *const dockLogoTitles[DOCK_NLOGOS] = { N_("Waymaker"), N_("GNUstep") };
+static const char *const dockMainActions[] = { "Command", "Menu", NULL };
+static const char *const dockMainActionTitles[] = { N_("Runs a command"), N_("Opens the main menu"), NULL };
+
+static struct {
+	WMFrame *frame;
+	IconWell icon;
+	WMButton *logos[DOCK_NLOGOS];
+	WMButton *chooseFile, *defaultIcon;
+	WMLabel *actionL, *commandL, *commandHint;
+	WMPopUpButton *action;
+	WMTextField *command;
+	Bool filling;	/* the field set by the page, not typed */
+} dk;
+
+/* the icon, the click and the command as the page has them now (saved or not) */
+static void showDockMain(void)
+{
+	Option *icon = optionByKey("DockMainIcon"), *action = optionByKey("DockMainAction"),
+		*command = optionByKey("DockMainCommand");
+	const char *shown;
+	Bool menu;
+	int k;
+
+	if (dk.frame == NULL || icon == NULL || action == NULL || command == NULL)
+		return;
+	iconWellShow(&dk.icon, icon->value, DOCK_MAIN_LOGO);
+	shown = *icon->value ? icon->value : DOCK_MAIN_LOGO;
+	for (k = 0; k < DOCK_NLOGOS; k++)
+		WMSetButtonSelected(dk.logos[k], strcmp(shown, dockLogos[k]) == 0);
+	WMSetButtonEnabled(dk.defaultIcon, *icon->value != 0);
+	menu = strcasecmp(action->value, "Menu") == 0;
+	WMSetPopUpButtonSelectedItem(dk.action, menu ? 1 : 0);
+	dk.filling = True;
+	WMSetTextFieldText(dk.command, *command->value ? command->value : DOCK_MAIN_COMMAND);
+	dk.filling = False;
+	WMSetTextFieldEditable(dk.command, !menu);
+	WMSetLabelText(dk.commandHint, menu ? _("A double click still hides the docked icons.") :
+		       _("WPrefs about: who made Waymaker, its version, the computer."));
+}
+
+/* the icon chosen; its own logo again: the key goes */
+static void dkSetIcon(const char *icon)
+{
+	Option *o = optionByKey("DockMainIcon");
+
+	if (o == NULL)
+		return;
+	setValue(o, icon && strcmp(icon, DOCK_MAIN_LOGO) != 0 ? icon : "");
+	showDockMain();
+}
+
+static void dkIconChosen(void)
+{
+	dkSetIcon(dk.icon.value);
+}
+
+static void dkLogoClicked(WMWidget *w, void *data)
+{
+	int k = WMGetButtonTag((WMButton *)w);
+
+	(void)data;
+	if (k >= 0 && k < DOCK_NLOGOS)
+		dkSetIcon(dockLogos[k]);
+}
+
+static void dkChooseFile(WMWidget *w, void *data)
+{
+	WMOpenPanel *panel = WMGetOpenPanel(wp.scr);
+
+	(void)w;
+	(void)data;
+	if (panel && WMRunModalFilePanelForDirectory(panel, wp.win, getenv("HOME"), _("Icon File"), NULL)) {
+		char *f = WMGetFilePanelFileName(panel);
+
+		if (f && *f)
+			dkSetIcon(f);
+		free(f);
+	}
+}
+
+static void dkDefaultIcon(WMWidget *w, void *data)
+{
+	(void)w;
+	(void)data;
+	dkSetIcon(NULL);
+}
+
+static void dkActionChosen(WMWidget *w, void *data)
+{
+	Option *o = optionByKey("DockMainAction");
+	int i = WMGetPopUpButtonSelectedItem(dk.action);
+
+	(void)w;
+	(void)data;
+	if (o && i >= 0 && i < 2)
+		setValue(o, dockMainActions[i]);
+	showDockMain();
+}
+
+/* the command typed; the default one: the key goes */
+static void dkCommandChanged(void *observer, WMNotification *n)
+{
+	Option *o = optionByKey("DockMainCommand");
+	char *text;
+
+	(void)observer;
+	if (dk.filling || o == NULL)
+		return;
+	text = WMGetTextFieldText((WMTextField *)WMGetNotificationObject(n));
+	setValue(o, text && strcmp(text, DOCK_MAIN_COMMAND) != 0 ? text : "");
+	wfree(text);
+}
+
+/* a label as wide as its text, in a row */
+static WMLabel *dkLabel(WMWidget *parent, const char *text)
+{
+	WMFont *font = WMDefaultSystemFont(wp.scr);
+	WMLabel *l = WMCreateLabel(parent);
+
+	WMSetLabelText(l, text);
+	WMSetWidgetPreferredSize(l, (unsigned)WMWidthOfString(font, text, -1) + 8, 0);
+	WMReleaseFont(font);
+	return l;
+}
+
+static void createDockMain(void)
+{
+	WMBox *box, *row;
+	int k;
+
+	/* made again (another language): the old widgets went with their page */
+	wfree(dk.icon.value);
+	WMRemoveNotificationObserver(&dk);
+	memset(&dk, 0, sizeof(dk));
+	dk.frame = WMCreateFrame(wp.panels[S_DOCK]);
+	WMSetFrameTitle(dk.frame, _("Main Tile"));
+	box = frameBox(dk.frame, 8);
+
+	/* its icon: the one it shows (a click: the Icon Chooser), the logos offered */
+	row = WMCreateRowBox(box);
+	WMSetBoxSpacing(row, 6);
+	iconWellMake(&dk.icon, (WMWidget *)row, dkIconChosen);
+	WMAddBoxWidget(row, dk.icon.square, False, False);
+	WMSetWidgetPreferredSize(dk.icon.name, 110, 0);
+	WMAddBoxWidget(row, dk.icon.name, False, True);
+	for (k = 0; k < DOCK_NLOGOS; k++) {
+		WMPixmap *pix = WMCreatePixmapFromIconName(wp.scr, dockLogos[k], DOCK_LOGO_SIZE);
+
+		dk.logos[k] = WMCreateButton(row, WBTOnOff);
+		WMSetButtonTag(dk.logos[k], k);
+		WMSetButtonAction(dk.logos[k], dkLogoClicked, NULL);
+		if (pix) {
+			WMSetButtonImage(dk.logos[k], pix);
+			WMSetButtonImagePosition(dk.logos[k], WIPImageOnly);
+			WMReleasePixmap(pix);
+		} else {
+			WMSetButtonText(dk.logos[k], _(dockLogoTitles[k]));	/* not installed: its name */
+		}
+		WMSetBalloonTextForView(_(dockLogoTitles[k]), WMWidgetView(dk.logos[k]));
+		WMSetWidgetAccessibleName(dk.logos[k], _(dockLogoTitles[k]));
+		WMSetWidgetPreferredSize(dk.logos[k], 44, 44);
+		WMAddBoxWidget(row, dk.logos[k], False, False);
+	}
+	WMAddBoxSpace(row, 0, True);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(box, row, False, True);
+
+	row = WMCreateRowBox(box);
+	WMSetBoxSpacing(row, 6);
+	dk.chooseFile = WMCreateButton(row, WBTMomentaryPush);
+	WMSetButtonText(dk.chooseFile, _("Choose an Icon File..."));
+	WMSetButtonAction(dk.chooseFile, dkChooseFile, NULL);
+	WMAddBoxWidget(row, dk.chooseFile, False, False);
+	dk.defaultIcon = WMCreateButton(row, WBTMomentaryPush);
+	WMSetButtonText(dk.defaultIcon, _("Waymaker Logo"));
+	WMSetButtonAction(dk.defaultIcon, dkDefaultIcon, NULL);
+	WMAddBoxWidget(row, dk.defaultIcon, False, False);
+	WMAddBoxSpace(row, 0, True);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(box, row, False, True);
+
+	/* its click */
+	row = WMCreateRowBox(box);
+	WMSetBoxSpacing(row, 10);
+	dk.actionL = dkLabel((WMWidget *)row, _("A click"));
+	WMAddBoxWidget(row, dk.actionL, False, True);
+	dk.action = WMCreatePopUpButton(row);
+	for (k = 0; dockMainActionTitles[k]; k++)
+		WMAddPopUpButtonItem(dk.action, _(dockMainActionTitles[k]));
+	WMSetPopUpButtonAction(dk.action, dkActionChosen, NULL);
+	WMSetWidgetAccessibleName(dk.action, _("A click"));
+	WMAddBoxWidget(row, dk.action, True, True);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(box, row, False, True);
+
+	row = WMCreateRowBox(box);
+	WMSetBoxSpacing(row, 10);
+	dk.commandL = dkLabel((WMWidget *)row, _("Command"));
+	WMAddBoxWidget(row, dk.commandL, False, True);
+	dk.command = WMCreateTextField(row);
+	WMSetWidgetAccessibleName(dk.command, _("Command"));
+	WMAddNotificationObserver(dkCommandChanged, &dk, WMTextDidChangeNotification, dk.command);
+	WMAddBoxWidget(row, dk.command, True, True);
+	WMMapSubwidgets(row);
+	WMAddBoxWidget(box, row, False, True);
+	dk.commandHint = WMCreateLabel(box);
+	WMSetLabelWraps(dk.commandHint, True);
+	WMSetLabelTextAlignment(dk.commandHint, WALeft);
+	WMSetLabelTextColor(dk.commandHint, WMSecondaryTextColor(wp.scr));
+	WMAddBoxWidget(box, dk.commandHint, False, True);
+	showDockMain();
 }
 
 /*
@@ -20326,6 +20564,8 @@ static void buildPageBox(int i)
 		WMAddBoxWidget(box, us.othersF, False, True);
 	if (i == S_DEFAULTAPPS)
 		WMAddBoxWidget(box, dfa.frame, False, True);
+	if (i == S_DOCK && dk.frame)
+		WMAddBoxWidget(box, dk.frame, False, True);
 	WMReleaseFont(font);
 }
 
@@ -20515,6 +20755,8 @@ static void createContents(void)
 			createDefaultApps();
 		if (i == S_DOCKAPPS)
 			createDockApps();
+		if (i == S_DOCK)
+			createDockMain();
 		if (isNetSection(i) || i == S_BLUETOOTH)
 			createConnection(i);
 		if (i == S_MOUSE || i == S_TOUCHPAD || i == S_TOUCH)

@@ -15,8 +15,10 @@
  * on more clicks), or starts it when none is open; the middle button starts
  * another instance; the right button has a menu (start, keep in or remove
  * from the dock, close its windows, and how the dock behaves). The main tile
- * opens the main menu (the root menu) beside it, toward the inside of the
- * screen; its right button, the dock's menu.
+ * runs its command (DockMainCommand: WPrefs about), or opens the main menu
+ * (the root menu) beside it, toward the inside of the screen (DockMainAction
+ * Menu); its icon is DockMainIcon's when given; its right button, the dock's
+ * menu.
  *
  * DockBehavior: OnTop (over the windows, always shown), AutoRaiseLower (under
  * the windows, raised while the pointer is over it) or AutoHide (out of the
@@ -291,6 +293,17 @@ static WMPropList *get(WMPropList *dict, const char *key)
 	v = WMGetFromPLDictionary(dict, k);
 	WMReleasePropList(k);
 	return v;
+}
+
+/* the icon a tile shows; the main tile's: DockMainIcon (an icon name or a file), NULL: its logo */
+static const char *tile_icon_of(struct tile *t)
+{
+	const char *chosen;
+
+	if (!t->main)
+		return t->icon;
+	chosen = defaults_string("DockMainIcon", "");
+	return *chosen ? chosen : NULL;
 }
 
 char *state_path(void)
@@ -688,7 +701,7 @@ static void paint(struct tile *t)
 		flags |= TILE_NO_ICON;
 	if (t->node && t->painted == flags)
 		return;
-	buffer = frame_tile_buffer(t->main ? NULL : t->content ? "" : t->icon, flags);
+	buffer = frame_tile_buffer(t->content ? "" : tile_icon_of(t), flags);
 	if (buffer == NULL)
 		return;
 	if (t->node == NULL) {
@@ -3213,19 +3226,32 @@ static void main_sunk(bool sunk)
 		}
 }
 
+/* DockMainAction: Command (DockMainCommand, at first WPrefs about) or Menu */
+static bool main_opens_menu(void)
+{
+	return strcasecmp(defaults_string("DockMainAction", "Command"), "Menu") == 0;
+}
+
 /*
- * The single click on the main tile, once no second one came: the main menu
- * of Waymaker (the root menu), beside the tile, toward the inside of the
- * screen: left of it on the right side, under it at the top, over it at the
- * bottom, right of it on the left side; free, where there is most room. A
- * second click closes it.
+ * The single click on the main tile, once no second one came: its command
+ * (DockMainCommand: About of WPrefs, who made Waymaker, unless another is
+ * given), or the main menu of Waymaker (the root menu), beside the tile,
+ * toward the inside of the screen: left of it on the right side, under it
+ * at the top, over it at the bottom, right of it on the left side; free,
+ * where there is most room. A second click closes it.
  */
 static int main_click(void *data)
 {
 	struct wlr_box tile = { 0, 0, TILE_SIZE, TILE_SIZE };
+	const char *command;
 
 	(void)data;
 	main_sunk(false);	/* the click done: up again as the menu opens */
+	if (!main_opens_menu()) {
+		command = defaults_string("DockMainCommand", "WPrefs about");
+		spawn(*command ? command : "WPrefs about");
+		return 0;
+	}
 	dock_origin(&tile.x, &tile.y);
 	rootmenu_open_beside(dock.server, &tile, edge_away(dock.edge));
 	return 0;
@@ -3324,7 +3350,8 @@ static void tile_balloon(struct tile *t)
 	}
 	if (t->main) {
 		if (defaults_bool("HelpBalloons", false))
-			text = _("Waymaker: a click opens the main menu, a double click hides the docked icons");
+			text = main_opens_menu() ? _("Waymaker: a click opens the main menu, a double click hides the docked icons") :
+				_("Waymaker: a click runs its command, a double click hides the docked icons");
 	} else if (defaults_bool("AppIconBalloons", false)) {
 		WMDesktopEntry *entry = entry_of(t);
 
@@ -3696,6 +3723,14 @@ static void menu_look(WMWidget *self, void *data)
 	spawn(line);
 }
 
+/* the main tile's icon and what its click does: in WPrefs (Dock) */
+static void menu_settings(WMWidget *self, void *data)
+{
+	(void)self;
+	(void)data;
+	spawn("WPrefs dock");
+}
+
 /* a tile's menu beside it, toward the inside of the screen, as the root menu of the main
  * tile; at the pointer when the tile is not on the screen */
 static void popup_beside(struct tile *t, int x, int y)
@@ -3737,6 +3772,8 @@ static void open_menu(struct tile *t, int x, int y)
 				      menu_join, NULL);
 		WMAddMenuSeparator(dock.menu);
 		dock_add_behavior_items(dock.menu, false);
+		WMAddMenuSeparator(dock.menu);
+		WMAddMenuItem(dock.menu, _("Icon and Click..."), menu_settings, NULL);
 		popup_beside(t, x, y);
 		embed_run();
 		return;
@@ -3930,7 +3967,7 @@ static int kaboom_step(void *data)
 /* the icon flies apart in pieces from (x, y), as Window Maker removes a docked icon (UndockAnimation: how) */
 static void kaboom(struct tile *t, int x, int y)
 {
-	struct wlr_buffer *buffer = frame_tile_buffer(t->icon, tile_flags(t) & ~(TILE_HOVER | TILE_PRESSED));
+	struct wlr_buffer *buffer = frame_tile_buffer(tile_icon_of(t), tile_flags(t) & ~(TILE_HOVER | TILE_PRESSED));
 	void *data;
 	uint32_t format;
 	size_t stride;

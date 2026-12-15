@@ -355,3 +355,9 @@ msgstr "צג נותק"
 
 msgid "Appearance..."
 msgstr "מראה..."
+
+msgid "Icon and Click..."
+msgstr "סמל ולחיצה..."
+
+msgid "Waymaker: a click runs its command, a double click hides the docked icons"
+msgstr "Waymaker: לחיצה מריצה את הפקודה שלו, לחיצה כפולה מסתירה את הסמלים שבמעגן"

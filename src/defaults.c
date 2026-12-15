@@ -66,7 +66,10 @@
  *     pixels): the pointer bigger while the mouse is shaken (shake.c),
  *   CursorTheme (empty: the system's default), CursorSize (24): the images
  *     of the pointer, for the programs too (XCURSOR_THEME, XCURSOR_SIZE;
- *     input.c).
+ *     input.c),
+ *   DockMainIcon (empty: the Waymaker logo; an icon name or a file),
+ *     DockMainAction (Command; Menu: the main menu beside it),
+ *     DockMainCommand (WPrefs about): the Dock's main tile (dock.c).
  *
  * Keys are written as Window Maker writes them: modifiers and a key name
  * joined by '+' (Shift, Control, Mod1 or Alt, Mod4 or Super, and Mod for

@@ -2131,8 +2131,8 @@ msgstr "lista de janelas submenu rolagem teclas vi menu raiz"
 msgid "edit menu entries launcher items applications root menu editor"
 msgstr "editar entradas do menu lançador itens aplicativos menu raiz editor"
 
-msgid "clip autohide launcher running indicator monitor"
-msgstr "clip ocultar automaticamente lançador indicador em execução monitor"
+msgid "clip autohide launcher running indicator monitor icon logo command shortcut waymaker gnustep"
+msgstr "clip ocultar automaticamente lançador indicador em execução monitor ícone logo comando atalho waymaker gnustep"
 
 msgid "Icons"
 msgstr "Ícones"
@@ -3577,3 +3577,45 @@ msgstr "Dígitos"
 
 msgid "Appearance..."
 msgstr "Aparência..."
+
+msgid "Choose an Icon File..."
+msgstr "Escolher um arquivo de ícone..."
+
+msgid "Icon File"
+msgstr "Arquivo de ícone"
+
+msgid "Waymaker"
+msgstr "Waymaker"
+
+msgid "GNUstep"
+msgstr "GNUstep"
+
+msgid "Main Tile"
+msgstr "Ícone principal"
+
+msgid "Runs a command"
+msgstr "Executa um comando"
+
+msgid "Opens the main menu"
+msgstr "Abre o menu principal"
+
+msgid "Waymaker Logo"
+msgstr "Logo do Waymaker"
+
+msgid "A click"
+msgstr "Um clique"
+
+msgid "A double click still hides the docked icons."
+msgstr "Um clique duplo continua escondendo os ícones do dock."
+
+msgid "WPrefs about: who made Waymaker, its version, the computer."
+msgstr "WPrefs about: quem fez o Waymaker, a versão dele, o computador."
+
+msgid "The icon of the main tile"
+msgstr "O ícone principal do dock"
+
+msgid "A click on the main tile"
+msgstr "Um clique no ícone principal"
+
+msgid "The command of the main tile"
+msgstr "O comando do ícone principal"

@@ -355,3 +355,9 @@ msgstr "モニターが切断されました"
 
 msgid "Appearance..."
 msgstr "外観..."
+
+msgid "Icon and Click..."
+msgstr "アイコンとクリック..."
+
+msgid "Waymaker: a click runs its command, a double click hides the docked icons"
+msgstr "Waymaker: クリックでコマンドを実行、ダブルクリックでドックのアイコンを隠す"

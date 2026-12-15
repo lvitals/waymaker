@@ -19,7 +19,7 @@
 
 #include "WINGsP.h"
 
-/* the GNUstep logo of Window Maker's main tile, when the icon theme has no "waymaker" */
+/* the GNUstep logo of Window Maker's main tile, when no icon theme has "waymaker" */
 #include "../examples/logo.xpm"
 
 static WMColor *rgba(WMScreen *scr, int r, int g, int b, int a)

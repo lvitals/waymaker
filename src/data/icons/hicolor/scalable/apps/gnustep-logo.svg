@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The GNUstep logo of Window Maker's dock (libwings/examples/logo.xpm, 45x45),
+     measured on its pixels: a black disc joined to a black band along the
+     bottom and the right, a white step inside an inner circle, its top and
+     left edges shaded as the bevel of the original.
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="45" height="45" viewBox="0 0 45 45">
+  <defs>
+    <clipPath id="inner"><circle cx="22.5" cy="23" r="20.8"/></clipPath>
+  </defs>
+  <!-- the grey rim around the black, as the original's outline -->
+  <g fill="#000000" stroke="#555555" stroke-width="1.4">
+    <circle cx="22.5" cy="23" r="21.6"/>
+    <rect x="30.9" y="7.8" width="14.1" height="37.2"/>
+    <rect x="0" y="37.8" width="45" height="7.2"/>
+  </g>
+  <g fill="#000000">
+    <circle cx="22.5" cy="23" r="21.6"/>
+    <rect x="30.9" y="7.8" width="14.1" height="37.2"/>
+    <rect x="0" y="37.8" width="45" height="7.2"/>
+  </g>
+  <g clip-path="url(#inner)">
+    <path d="M30 8 H46 V46 H-1 V37 H15 V23 H30 Z" fill="#555555"/>
+    <path d="M31 9 H46 V46 H-1 V38 H16 V24 H31 Z" fill="#ffffff"/>
+  </g>
+</svg>

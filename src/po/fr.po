@@ -355,3 +355,9 @@ msgstr "Écran débranché"
 
 msgid "Appearance..."
 msgstr "Apparence..."
+
+msgid "Icon and Click..."
+msgstr "Icône et clic..."
+
+msgid "Waymaker: a click runs its command, a double click hides the docked icons"
+msgstr "Waymaker : un clic lance sa commande, un double clic masque les icônes du dock"

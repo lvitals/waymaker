@@ -355,3 +355,9 @@ msgstr "Bildschirm getrennt"
 
 msgid "Appearance..."
 msgstr "Aussehen..."
+
+msgid "Icon and Click..."
+msgstr "Symbol und Klick..."
+
+msgid "Waymaker: a click runs its command, a double click hides the docked icons"
+msgstr "Waymaker: ein Klick führt seinen Befehl aus, ein Doppelklick blendet die angedockten Symbole aus"

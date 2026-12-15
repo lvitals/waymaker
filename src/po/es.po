@@ -355,3 +355,9 @@ msgstr "Monitor desconectado"
 
 msgid "Appearance..."
 msgstr "Apariencia..."
+
+msgid "Icon and Click..."
+msgstr "Icono y clic..."
+
+msgid "Waymaker: a click runs its command, a double click hides the docked icons"
+msgstr "Waymaker: un clic ejecuta su comando, un doble clic oculta los iconos acoplados"
