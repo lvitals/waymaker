@@ -105,8 +105,8 @@ Rules:
   and has white text, a darker accent edge, and no return arrow.
 - **Switches and radio buttons:** the accent when checked.
 - **Text fields:** rounded.
-- **Pop up buttons:** chevrons as the indicator. In the list, the lit row is
-  a rounded piece, and the chosen item has a check mark at its left. The
+- **Pop up buttons:** chevrons as the indicator. In the list, the lit row fills
+  its whole width, and the chosen item has a check mark at its left. The
   check sits in a column outside the button, so the item's text lies over
   the button's text.
 - **Lists, browsers, scroll views and text views:** shown as cards. A chosen
@@ -124,7 +124,8 @@ Rules:
 - **Panel:** rounded, with clear corners.
 - **Title:** on the menu's own color, with a thin line under it and no
   texture.
-- **Lit item:** a rounded piece of the accent, with white text.
+- **Lit item:** fills the whole row, side to side, in the accent, with
+  white text.
 - **Separators:** thin lines that stop short of the sides.
 - **Submenu indicator:** a thin chevron.
 - **Menus drawn inside a window** (the menu editor of WPrefs): the corners

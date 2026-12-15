@@ -27,7 +27,6 @@
 #define TEXT_LEAD 6
 #define TEXT_TO_INDICATOR 6
 #define INDICATOR_EDGE 4
-#define SOFT_ROW_INSET 4	/* the soft look: a lit row this far from the menu's sides */
 #define CHEVRON 3	/* the soft look: the half width of the chevrons of the indicator */
 #define CHECK_ROOM 18	/* the soft look: a column at the left of the menu for the check of the item chosen */
 #define DEFAULT_HEIGHT 20
@@ -252,10 +251,9 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			continue;
 		}
 		if (scr->look.soft) {
-			/* the lit row a rounded piece inside the menu's edge */
+			/* the lit row fills it whole, side to side */
 			if (hl)
-				WMPaintRoundRect(p, scr->selected, SOFT_ROW_INSET, y + 1, width - 2 * SOFT_ROW_INSET, itemHeight - 2,
-						 WMInterfaceCornerRadius(scr, WICSmall));
+				WMPaintFillRect(p, scr->selected, 0, y, (unsigned)width, (unsigned)itemHeight);
 		} else {
 			if (hl)
 				WMPaintFillRect(p, scr->selected, W_RELIEF_LEAD, y + W_RELIEF_LEAD, (unsigned)(width - W_RELIEF_SIZE), (unsigned)(itemHeight - W_RELIEF_SIZE));

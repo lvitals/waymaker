@@ -47,7 +47,7 @@
 #define ARROW_W 14
 #define SEPARATOR_H 7	/* room around its line */
 #define SEPARATOR_INSET 4	/* its line apart from the edges */
-#define SOFT_INSET 4	/* the soft look: a lit entry this far from the sides */
+#define SOFT_INSET 4	/* the soft look: a separator's line this much further from the sides */
 #define MIN_WIDTH 110
 #define ROW_PAD 6	/* an entry, the title: a line of their font and this much */
 #define ICON_PAD 4	/* an entry with an icon: at least the icon and this much */
@@ -439,7 +439,7 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 		WMColor *ink, *normal;
 
 		texture = NULL;
-		if (hi && !soft) {
+		if (hi) {	/* the lit entry fills its whole row, side to side */
 			WMPaintFillRect(p, hiColor, 0, y, (unsigned)w, (unsigned)h);
 		} else if (!single) {
 			texture = WMRenderDefaultsTexture("MenuTextBack", (unsigned)w, (unsigned)h);
@@ -448,9 +448,6 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			else
 				WMPaintFillRect(p, scr->gray, 0, y, (unsigned)w, (unsigned)h);
 		}
-		if (hi && soft)	/* the soft look: the lit entry a rounded piece inside the menu's sides */
-			WMPaintRoundRect(p, hiColor, SOFT_INSET, y + 1, w - 2 * SOFT_INSET, h - 2,
-					 WMInterfaceCornerRadius(scr, WICSmall));
 		if (WMMenuItemIsSeparator(it)) {
 			/* between raised entries one line, black, between the dark edge of the one above and the
 			 * white edge of the one below; else one thin line, soft (a dark band read as a thick rule) */
@@ -463,10 +460,7 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			else if (flat || single)
 				WMPaintFillRect(p, scr->separator ? scr->separator : scr->darkGray, SEPARATOR_INSET,
 						y + h / 2, (unsigned)WMAX(w - 2 * SEPARATOR_INSET, 1), 1);
-			if (m->editing && i == m->highlighted && soft)	/* chosen in an editor */
-				WMPaintRoundRect(p, hiColor, SOFT_INSET, y, w - 2 * SOFT_INSET, h, WMIN(h / 2.0,
-						 WMInterfaceCornerRadius(scr, WICSmall)));
-			else if (m->editing && i == m->highlighted)
+			if (m->editing && i == m->highlighted)	/* chosen in an editor */
 				WMPaintFillRect(p, hiColor, 0, y, (unsigned)w, (unsigned)h);
 			if (texture)
 				RReleaseImage(texture);
