@@ -371,19 +371,15 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 	/* the style of the defaults (a Window Maker theme), else the classic look */
 	/* without a style: NeXT's menu (white title on black, black text, white highlight); under a
 	 * theme of widget colors the same parts in the colors of the theme, so they read on it */
+	/* the soft look changes only the shapes: the colors and textures are those of the style or theme */
 	Bool th = scr->themed, soft = scr->look.soft;
-	/* the soft look: the title on the face of the entries, in the text's color; the lit entry in the accent */
-	WMColor *titleColor = soft ? WMRetainColor(scr->text) :
-		WMCreateDefaultsColor(scr, "MenuTitleColor", th ? scr->text : scr->white);
+	WMColor *titleColor = WMCreateDefaultsColor(scr, "MenuTitleColor", th ? scr->text : scr->white);
 	WMColor *textColor = WMCreateDefaultsColor(scr, "MenuTextColor", th ? scr->text : scr->black);
 	WMColor *disabledColor = WMCreateDefaultsColor(scr, "MenuDisabledColor", th ? scr->disabledText : scr->darkGray);
-	WMColor *hiColor = soft ? WMRetainColor(scr->accent) :
-		WMCreateDefaultsColor(scr, "HighlightColor", th ? scr->selected : scr->white);
-	WMColor *hiTextColor = soft ? WMRetainColor(scr->nextWhite) :
-		WMCreateDefaultsColor(scr, "HighlightTextColor", th ? scr->selectedText : scr->black);
+	WMColor *hiColor = WMCreateDefaultsColor(scr, "HighlightColor", th ? scr->selected : scr->white);
+	WMColor *hiTextColor = WMCreateDefaultsColor(scr, "HighlightTextColor", th ? scr->selectedText : scr->black);
 	WMColor *backColor = WMCreateDefaultsTextureColor(scr, "MenuTextBack", scr->gray);
-	/* the soft look: white on the accent, as the accent is chosen for */
-	WMColor *hiInk = soft ? WMRetainColor(hiTextColor) : WMCreateReadableColorOn(scr, hiTextColor, hiColor);
+	WMColor *hiInk = WMCreateReadableColorOn(scr, hiTextColor, hiColor);
 	WMPropList *styleObj = W_GetStyleObject("MenuStyle");
 	const char *style = styleObj && WMIsPLString(styleObj) ? WMGetFromPLString(styleObj) : NULL;
 	Bool single = style && strcasecmp(style, "singletexture") == 0, flat = soft || (style && strcasecmp(style, "flat") == 0);
@@ -398,15 +394,14 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 	if (m->title) {
 		WMColor *ink;
 
-		/* the soft look: no textures, the title on the menu's own color */
-		texture = soft ? NULL : WMRenderDefaultsTexture("MenuTitleBack", (unsigned)w, (unsigned)m->titleH);
+		texture = WMRenderDefaultsTexture("MenuTitleBack", (unsigned)w, (unsigned)m->titleH);
 		if (texture) {
 			WMPaintRImage(p, texture, 0, 0);
 			ink = WMCreateReadableColor(scr, titleColor, texture, PAD, 0,
 						    WMWidthOfString(m->titleFont, m->title, -1), m->titleH);
 			RReleaseImage(texture);
 		} else {
-			WMPaintFillRect(p, soft ? backColor : scr->themed ? scr->control : scr->black, 0, 0, (unsigned)w,
+			WMPaintFillRect(p, scr->themed ? scr->control : scr->black, 0, 0, (unsigned)w,
 					(unsigned)m->titleH);
 			ink = WMRetainColor(titleColor);
 		}
@@ -444,20 +439,18 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 		WMColor *ink, *normal;
 
 		texture = NULL;
-		if (hi && soft) {
-			/* the soft look: the lit entry a rounded piece inside the menu's sides */
-			WMPaintFillRect(p, backColor, 0, y, (unsigned)w, (unsigned)h);
-			WMPaintRoundRect(p, hiColor, SOFT_INSET, y + 1, w - 2 * SOFT_INSET, h - 2,
-					 WMInterfaceCornerRadius(scr, WICSmall));
-		} else if (hi) {
+		if (hi && !soft) {
 			WMPaintFillRect(p, hiColor, 0, y, (unsigned)w, (unsigned)h);
 		} else if (!single) {
-			texture = soft ? NULL : WMRenderDefaultsTexture("MenuTextBack", (unsigned)w, (unsigned)h);
+			texture = WMRenderDefaultsTexture("MenuTextBack", (unsigned)w, (unsigned)h);
 			if (texture)
 				WMPaintRImage(p, texture, 0, y);
 			else
 				WMPaintFillRect(p, scr->gray, 0, y, (unsigned)w, (unsigned)h);
 		}
+		if (hi && soft)	/* the soft look: the lit entry a rounded piece inside the menu's sides */
+			WMPaintRoundRect(p, hiColor, SOFT_INSET, y + 1, w - 2 * SOFT_INSET, h - 2,
+					 WMInterfaceCornerRadius(scr, WICSmall));
 		if (WMMenuItemIsSeparator(it)) {
 			/* between raised entries one line, black, between the dark edge of the one above and the
 			 * white edge of the one below; else one thin line, soft (a dark band read as a thick rule) */
