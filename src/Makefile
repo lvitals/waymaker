@@ -107,9 +107,7 @@ install: FORCE waymaker
 	rm -f $(DESTDIR)$(PREFIX)/bin/waymaker
 	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/waymaker $(OBJS) $(WINGS_LINK_INSTALLED) $(WLR_LIBS) -lm
 	cp waymaker.desktop $(DESTDIR)$(DATADIR)/wayland-sessions/
-	# the main tile's logo, and the others WPrefs offers for it (Dock)
-	cp data/icons/hicolor/scalable/apps/waymaker.svg data/icons/hicolor/scalable/apps/gnustep-logo.svg \
-		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/
+	cp data/icons/hicolor/scalable/apps/waymaker.svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/
 	mkdir -p $(DESTDIR)$(DATADIR)/waymaker/Backgrounds
 	cp data/waymaker/Backgrounds/* $(DESTDIR)$(DATADIR)/waymaker/Backgrounds/
 	mkdir -p $(DESTDIR)$(SYSCONFDIR)/xdg/menus
@@ -119,8 +117,7 @@ install: FORCE waymaker
 
 uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/waymaker $(DESTDIR)$(DATADIR)/wayland-sessions/waymaker.desktop \
-		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/waymaker.svg \
-		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/gnustep-logo.svg
+		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/waymaker.svg
 	rm -rf $(DESTDIR)$(DATADIR)/waymaker/Backgrounds
 	rm -f $(DESTDIR)$(DATADIR)/xdg-desktop-portal/waymaker-portals.conf
 	# SYSCONFDIR's file is shared with an installation in another PREFIX: kept while it is there

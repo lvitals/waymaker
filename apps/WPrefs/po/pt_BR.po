@@ -2131,8 +2131,8 @@ msgstr "lista de janelas submenu rolagem teclas vi menu raiz"
 msgid "edit menu entries launcher items applications root menu editor"
 msgstr "editar entradas do menu lançador itens aplicativos menu raiz editor"
 
-msgid "clip autohide launcher running indicator monitor icon logo command shortcut waymaker gnustep"
-msgstr "clip ocultar automaticamente lançador indicador em execução monitor ícone logo comando atalho waymaker gnustep"
+msgid "clip autohide launcher running indicator monitor icon logo command shortcut waymaker"
+msgstr "clip ocultar automaticamente lançador indicador em execução monitor ícone logo comando atalho waymaker"
 
 msgid "Icons"
 msgstr "Ícones"
@@ -3583,12 +3583,6 @@ msgstr "Escolher um arquivo de ícone..."
 
 msgid "Icon File"
 msgstr "Arquivo de ícone"
-
-msgid "Waymaker"
-msgstr "Waymaker"
-
-msgid "GNUstep"
-msgstr "GNUstep"
 
 msgid "Main Tile"
 msgstr "Ícone principal"

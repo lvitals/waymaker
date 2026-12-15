@@ -570,7 +570,7 @@ static const struct {
 	  N_("edit menu entries launcher items applications root menu editor") },
 	{ "dock", N_("Dock"), N_("Dock Preferences"), "dock.svg",
 	  N_("The Dock and the Clip, and how they show."),
-	  N_("clip autohide launcher running indicator monitor icon logo command shortcut waymaker gnustep") },
+	  N_("clip autohide launcher running indicator monitor icon logo command shortcut waymaker") },
 	{ "icons", N_("Icons"), N_("Icon Preferences"), "icons.svg",
 	  N_("Size and place of the icons of open programs."),
 	  N_("appicon icon yard size position single click launch") },
@@ -9030,26 +9030,19 @@ static void iconWellMake(IconWell *w, WMWidget *parent, void (*changed)(void))
 /*
  * --- the Dock's main tile: its icon and what its click does ---------------------------
  * DockMainIcon: the icon it shows (empty: the Waymaker logo;
- * one of the logos offered, a file, one of the theme through the Icon
- * Chooser). DockMainAction: its click runs DockMainCommand (at first About of
- * WPrefs) or opens the main menu beside it. Saved with the page; the
+ * a file, or one of the theme through the Icon Chooser). DockMainAction:
+ * its click runs DockMainCommand (at first About of WPrefs) or opens the
+ * main menu beside it. Saved with the page; the
  * compositor applies them as it reads them.
  */
 #define DOCK_MAIN_LOGO "waymaker"	/* its own icon (WMCreateDockLogoPixmap) */
 #define DOCK_MAIN_COMMAND "WPrefs about"	/* what its click runs unless another command is given */
-#define DOCK_LOGO_SIZE 32
-#define DOCK_NLOGOS 2
-
-/* the logos offered: icons of the system, installed with Waymaker */
-static const char *const dockLogos[DOCK_NLOGOS] = { DOCK_MAIN_LOGO, "gnustep-logo" };
-static const char *const dockLogoTitles[DOCK_NLOGOS] = { N_("Waymaker"), N_("GNUstep") };
 static const char *const dockMainActions[] = { "Command", "Menu", NULL };
 static const char *const dockMainActionTitles[] = { N_("Runs a command"), N_("Opens the main menu"), NULL };
 
 static struct {
 	WMFrame *frame;
 	IconWell icon;
-	WMButton *logos[DOCK_NLOGOS];
 	WMButton *chooseFile, *defaultIcon;
 	WMLabel *actionL, *commandL, *commandHint;
 	WMPopUpButton *action;
@@ -9062,16 +9055,11 @@ static void showDockMain(void)
 {
 	Option *icon = optionByKey("DockMainIcon"), *action = optionByKey("DockMainAction"),
 		*command = optionByKey("DockMainCommand");
-	const char *shown;
 	Bool menu;
-	int k;
 
 	if (dk.frame == NULL || icon == NULL || action == NULL || command == NULL)
 		return;
 	iconWellShow(&dk.icon, icon->value, DOCK_MAIN_LOGO);
-	shown = *icon->value ? icon->value : DOCK_MAIN_LOGO;
-	for (k = 0; k < DOCK_NLOGOS; k++)
-		WMSetButtonSelected(dk.logos[k], strcmp(shown, dockLogos[k]) == 0);
 	WMSetButtonEnabled(dk.defaultIcon, *icon->value != 0);
 	menu = strcasecmp(action->value, "Menu") == 0;
 	WMSetPopUpButtonSelectedItem(dk.action, menu ? 1 : 0);
@@ -9097,15 +9085,6 @@ static void dkSetIcon(const char *icon)
 static void dkIconChosen(void)
 {
 	dkSetIcon(dk.icon.value);
-}
-
-static void dkLogoClicked(WMWidget *w, void *data)
-{
-	int k = WMGetButtonTag((WMButton *)w);
-
-	(void)data;
-	if (k >= 0 && k < DOCK_NLOGOS)
-		dkSetIcon(dockLogos[k]);
 }
 
 static void dkChooseFile(WMWidget *w, void *data)
@@ -9181,31 +9160,13 @@ static void createDockMain(void)
 	WMSetFrameTitle(dk.frame, _("Main Tile"));
 	box = frameBox(dk.frame, 8);
 
-	/* its icon: the one it shows (a click: the Icon Chooser), the logos offered */
+	/* its icon: the one it shows (a click: the Icon Chooser) */
 	row = WMCreateRowBox(box);
 	WMSetBoxSpacing(row, 6);
 	iconWellMake(&dk.icon, (WMWidget *)row, dkIconChosen);
 	WMAddBoxWidget(row, dk.icon.square, False, False);
 	WMSetWidgetPreferredSize(dk.icon.name, 110, 0);
 	WMAddBoxWidget(row, dk.icon.name, False, True);
-	for (k = 0; k < DOCK_NLOGOS; k++) {
-		WMPixmap *pix = WMCreatePixmapFromIconName(wp.scr, dockLogos[k], DOCK_LOGO_SIZE);
-
-		dk.logos[k] = WMCreateButton(row, WBTOnOff);
-		WMSetButtonTag(dk.logos[k], k);
-		WMSetButtonAction(dk.logos[k], dkLogoClicked, NULL);
-		if (pix) {
-			WMSetButtonImage(dk.logos[k], pix);
-			WMSetButtonImagePosition(dk.logos[k], WIPImageOnly);
-			WMReleasePixmap(pix);
-		} else {
-			WMSetButtonText(dk.logos[k], _(dockLogoTitles[k]));	/* not installed: its name */
-		}
-		WMSetBalloonTextForView(_(dockLogoTitles[k]), WMWidgetView(dk.logos[k]));
-		WMSetWidgetAccessibleName(dk.logos[k], _(dockLogoTitles[k]));
-		WMSetWidgetPreferredSize(dk.logos[k], 44, 44);
-		WMAddBoxWidget(row, dk.logos[k], False, False);
-	}
 	WMAddBoxSpace(row, 0, True);
 	WMMapSubwidgets(row);
 	WMAddBoxWidget(box, row, False, True);
