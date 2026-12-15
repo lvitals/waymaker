@@ -64,7 +64,7 @@ WIDGET_OBJS = src/wwindow.o src/wframe.o src/decoration.o src/wlabel.o src/wbutt
 	src/wprogressindicator.o src/wslider.o src/wmenubar.o src/wtabbar.o src/wcolorwell.o src/wscrollview.o \
 	src/wsplitview.o src/wtabview.o src/wbrowser.o src/wruler.o src/wtext.o src/layout.o \
 	src/wosd.o src/wpanel.o src/wfilepanel.o src/wopenwith.o src/wfileops.o src/wfilewatch.o src/wfilejobs.o src/thumbnails.o src/devices.o src/remote.o src/secrets.o src/wfontpanel.o src/wcolorpanel.o src/wiconpanel.o \
-	src/wscreenmap.o
+	src/wscreenmap.o src/look.o
 
 # the dockapp API: a canvas to draw on, the host a dockapp runs in, programs run without a shell
 DOCKAPP_OBJS = src/canvas.o src/segment.o src/docklook.o src/dockapp.o src/cmdrun.o src/audio.o src/cmdjob.o src/netconf.o src/netpanel.o \
@@ -85,9 +85,9 @@ PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/type1.h src/WINGsP.h src/fontda
 	src/sysimages.h src/bidi.h src/wlwire.h src/xkbmap.h
 
 TESTS = tests/test_wutil tests/test_proplist tests/test_raster tests/test_crypto tests/test_core \
-	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_path tests/test_docklook
+	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_path tests/test_docklook tests/test_look
 TEST_OBJS = tests/test_wutil.o tests/test_proplist.o tests/test_raster.o tests/test_crypto.o tests/test_core.o \
-	tests/test_widgets.o tests/test_text.o tests/test_panels.o tests/test_fonts.o tests/test_desktop.o tests/test_effects.o tests/test_dock.o tests/test_canvas.o tests/test_vkeyboard.o tests/test_touch.o tests/test_bidi.o tests/test_language.o tests/test_layout.o tests/test_access.o tests/test_accounts.o tests/test_mime.o tests/test_secrets.o tests/test_dbus.o tests/test_path.o tests/test_docklook.o
+	tests/test_widgets.o tests/test_text.o tests/test_panels.o tests/test_fonts.o tests/test_desktop.o tests/test_effects.o tests/test_dock.o tests/test_canvas.o tests/test_vkeyboard.o tests/test_touch.o tests/test_bidi.o tests/test_language.o tests/test_layout.o tests/test_access.o tests/test_accounts.o tests/test_mime.o tests/test_secrets.o tests/test_dbus.o tests/test_path.o tests/test_docklook.o tests/test_look.o
 
 EXAMPLES = examples/gallery examples/colorpick examples/fontl examples/puzzle \
 	examples/wmquery examples/wmfile examples/mywidget examples/wmapps examples/calc \
@@ -152,6 +152,8 @@ tests/test_core: tests/test_core.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_core.o libwings.a $(LIBS)
 tests/test_widgets: tests/test_widgets.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_widgets.o libwings.a $(LIBS)
+tests/test_look: tests/test_look.o libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_look.o libwings.a $(LIBS)
 tests/test_text: tests/test_text.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_text.o libwings.a $(LIBS)
 tests/test_desktop: tests/test_desktop.o libwings.a

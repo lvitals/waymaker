@@ -167,6 +167,7 @@ typedef struct W_View {
 	WMPixmap *backImage;
 	WMViewPaintProc *paintProc;
 	void *paintData;
+	WMViewPaintProc *overPaintProc;	/* after the views inside it (W_SetViewOverPaintProc), with the paint data */
 
 	/* top level only */
 	WMSurface *surface;
@@ -309,6 +310,11 @@ typedef struct W_Screen {
 	WMHashTable *fontCache;	/* name -> WMFont */
 	int strongQuotes;	/* WMStrongQuotes: which fonts draw " and ' readable (wfont.c) */
 	int scrollerStyle;	/* WMScrollerStyle of new scrollers */
+	struct {
+		Bool soft;	/* InterfaceStyle macos (look.c) */
+		Bool own;	/* WMSetInterfaceStyle: the program's, the defaults not read */
+		double scale;	/* InterfaceCornerScale */
+	} look;
 	Bool scrollersLeft, scrollersAlways;	/* ScrollerPosition left, ScrollerVisibility always (WMGLOBAL) */
 	double defaultZoom;	/* zoom of new windows and of Ctrl 0 (WMGLOBAL UIZoom) */
 	W_DecoConfig deco;
@@ -606,6 +612,19 @@ int W_ScreenLength(W_View *view, unsigned length);
 Bool W_WindowZoomKey(W_View *top, WMEvent *event);
 uint32_t W_ColorToPixel(WMColor *color);
 
+typedef enum {
+	W_BezelButton,	/* a push button, raised; sunken or pushed: held down */
+	W_BezelPopUp,	/* a pop up button */
+	W_BezelField,	/* a text field */
+	W_BezelCard,	/* a list, a scroll view, a text, a browser's column */
+	W_BezelGroup,	/* a frame around other widgets (groove, ridge) */
+	W_BezelTab,	/* a tab of a tab view */
+	W_BezelTrack,	/* the groove of a slider, of a progress indicator: a pill */
+	W_BezelKnob,	/* what slides or is pressed in a small place (a slider's knob, a scroller's arrow) */
+	W_BezelWell,	/* a color well */
+	W_BezelPanel	/* a large raised area: a key board, a dragged icon, a menu's title */
+} W_BezelKind;
+
 /*
  * --- what W_PaintTextAndImage draws and what the widgets measure agree on ---
  * A relief takes W_RELIEF_LEAD at the top and the left, W_RELIEF_SIZE in
@@ -649,7 +668,7 @@ void W_RelayoutBox(WMWidget *box);	/* again, even at the same size (texts change
 void W_RelayoutBoxesIn(W_View *view);	/* the boxes under a view, however deep; the hidden ones when they show */
 uint32_t W_RGBAToPixel(unsigned r, unsigned g, unsigned b, unsigned a);
 void W_PaintTextAndImage(WMPainter *p, WMView *view, int wrap, WMColor *textColor,
-			 WMFont *font, WMReliefType relief, const char *text,
+			 WMFont *font, WMReliefType relief, W_BezelKind kind, const char *text,
 			 WMAlignment alignment, WMPixmap *image, WMImagePosition position,
 			 WMColor *backColor, int ofs);
 /*
@@ -699,6 +718,30 @@ WMPixmap *W_GetMenuItemInkedIcon(WMMenuItem *item, int state, uint32_t text, uin
 void W_SetMenuItemInkedIcon(WMMenuItem *item, int state, uint32_t text, uint32_t back, WMPixmap *pix);
 void W_PaintFillPolygon(WMPainter *p, WMColor *color, const WMPoint *pts, int n);
 void W_PaintFocusRect(WMPainter *p, int x, int y, unsigned width, unsigned height);
+void W_PaintFocusRing(WMPainter *p, int x, int y, unsigned width, unsigned height, double radius);
+/* the rounded primitives of the soft look: premultiplied pixels, logical coordinates (painter.c) */
+void W_PaintRoundRect(WMPainter *p, uint32_t top, uint32_t bottom, double x, double y, double w, double h,
+		      double r);
+void W_PaintRoundRectOutline(WMPainter *p, uint32_t color, double x, double y, double w, double h, double r,
+			     double width);
+void W_PaintRoundCorners(WMPainter *p, uint32_t color, double x, double y, double w, double h, double r);
+void W_ClearRoundCorners(WMPainter *p, double x, double y, double w, double h, double r);	/* made transparent */
+uint32_t W_MixPixels(uint32_t a, uint32_t b, double t);	/* a toward b by t */
+uint32_t W_ScalePixel(uint32_t px, double alpha);	/* made translucent */
+W_View *W_ViewPaintedBy(W_View *view);
+void W_SetViewOverPaintProc(WMView *view, WMViewPaintProc *proc);	/* view.c */
+
+/*
+ * The borders of the widgets (look.c): WINGs' reliefs in the NeXTSTEP look
+ * (W_PaintBezel as WMPaintRelief, W_PaintViewBezel as W_PaintViewRelief),
+ * rounded by the kind of widget in the soft look. Drawn after what is
+ * inside: the corners outside the rounding take the color behind.
+ */
+void W_PaintBezel(WMPainter *p, W_View *view, W_BezelKind kind, int x, int y, unsigned width, unsigned height,
+		  WMReliefType relief);
+void W_PaintViewBezel(WMPainter *p, W_View *view, W_BezelKind kind, int x, int y, unsigned width,
+		      unsigned height, WMReliefType relief);
+int W_BezelRadius(WMScreen *scr, W_BezelKind kind, unsigned width, unsigned height);	/* 0 in the NeXTSTEP look */
 /* the text of a list's row in that state (not retained) */
 WMColor *W_ListItemTextColor(WMScreen *scr, int state);
 
@@ -780,6 +823,7 @@ Bool W_ReadPalette(Bool highContrast, Bool flashing, W_Palette *palette);
 void W_InitSystemPixmaps(WMScreen *scr);
 void W_RecolorSystemPixmaps(WMScreen *scr);	/* drawn again in the colors of the palette */
 void W_RestyleScrollers(WMScreen *scr);	/* the open scrollers not styled by the program, in ScrollerStyle */
+Bool W_LoadLookDefaults(WMScreen *scr);	/* InterfaceStyle, InterfaceCornerScale: True when they changed (look.c) */
 /* ScrollerVisibility: overlay (thin, over the content, thin pixels) or in its own column; WMList, WMScrollView,
  * WMText place them so, at the side of ScrollerPosition, again on WMScrollerDefaultsDidChangeNotification */
 void W_SetScrollerShown(WMScroller *sPtr, Bool overlay, int thin);

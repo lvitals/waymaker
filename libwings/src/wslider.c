@@ -127,6 +127,14 @@ static void paintKnob(Slider *sPtr, WMPainter *p, int x0, int y0)
 	k.light = mixPixel(face, 0xffffffffu, 0.75);
 	k.dark = mixPixel(face, 0xff000000u, 0.4);
 	k.outline = mixPixel(face, 0xff000000u, 0.72);
+	if (scr->look.soft) {
+		/* a rounded knob, lit from above, its line a shade toward the text */
+		double r = W_BezelRadius(scr, W_BezelKnob, (unsigned)k.w, (unsigned)k.h);
+
+		W_PaintRoundRect(p, k.top, k.bottom, x0, y0, k.w, k.h, r);
+		W_PaintRoundRectOutline(p, mixPixel(face, W_ColorToPixel(scr->text), 0.35), x0, y0, k.w, k.h, r, 1);
+		return;
+	}
 	W_PaintSmoothShader(p, x0, y0, (int)k.w, (int)k.h, shadeKnob, &k);
 }
 
@@ -160,6 +168,9 @@ static void paintSlider(WMView *view, WMPainter *p, void *data)
 			mixPixel(face, W_ColorToPixel(scr->text), 0.12);
 		W_PaintSmoothShader(p, 0, 0, w, h, shadeTrack, &t);
 	}
+	/* the soft look: the track a pill under the marks and the knob */
+	if (scr->look.soft)
+		W_PaintBezel(p, view, W_BezelTrack, 0, 0, (unsigned)w, (unsigned)h, WRSunken);
 
 	if (sPtr->tickMarks >= 2) {
 		/*
@@ -184,7 +195,8 @@ static void paintSlider(WMView *view, WMPainter *p, void *data)
 		paintKnob(sPtr, p, 1, pos);
 	else
 		paintKnob(sPtr, p, pos, 1);
-	WMPaintRelief(p, 0, 0, (unsigned)w, (unsigned)h, WRSunken);
+	if (!scr->look.soft)
+		WMPaintRelief(p, 0, 0, (unsigned)w, (unsigned)h, WRSunken);
 }
 
 static int getSliderPart(Slider *sPtr, int x, int y)

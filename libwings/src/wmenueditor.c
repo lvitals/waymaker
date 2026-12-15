@@ -599,7 +599,7 @@ static void paintMenuView(WMView *view, WMPainter *p, void *data)
 		int y = W_MenuItemTop(m, e->pressIndex), h = W_MenuItemHeight(m, e->pressIndex);
 
 		W_PaintBlendRect(p, 0, y, (unsigned)w, (unsigned)h, translucent(view->screen->darkGray, 170));
-		WMPaintRelief(p, 0, y, (unsigned)w, (unsigned)h, WRSunken);
+		W_PaintBezel(p, view, W_BezelCard, 0, y, (unsigned)w, (unsigned)h, WRSunken);
 	}
 	if (e->dropMenu != level)
 		return;

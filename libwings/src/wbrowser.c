@@ -110,7 +110,7 @@ static void drawTitle(Browser *bPtr, WMPainter *p, int column)
 				 mixPixel(W_ColorToPixel(scr->control), W_ColorToPixel(scr->text), 0.14));
 	else
 		WMPaintFillRect(p, scr->darkGray, x, 0, bPtr->columnSize.width, (unsigned)th);
-	WMPaintRelief(p, x, 0, bPtr->columnSize.width, (unsigned)th, WRSunken);
+	W_PaintBezel(p, bPtr->view, W_BezelField, x, 0, bPtr->columnSize.width, (unsigned)th, WRSunken);
 	if (title) {
 		char *buf = wstrdup(title);
 		int len = (int)strlen(buf);
@@ -139,7 +139,7 @@ static void paintBrowser(WMView *view, WMPainter *p, void *data)
 		for (i = 0; i < bPtr->maxVisibleColumns; i++)
 			drawTitle(bPtr, p, i + bPtr->firstVisibleColumn);
 	if (bPtr->flags.hasScroller && !bPtr->flags.overlay)
-		WMPaintRelief(p, 0, (int)view->size.height - SCROLLER_WIDTH - 2, view->size.width,
+		W_PaintBezel(p, view, W_BezelCard, 0, (int)view->size.height - SCROLLER_WIDTH - 2, view->size.width,
 			      SCROLLER_WIDTH + 2, WRSunken);
 }
 

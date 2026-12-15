@@ -90,8 +90,20 @@ static void paintProgressIndicator(WMView *view, WMPainter *p, void *data)
 	m.fillEdge = mixPixel(m.fill, 0xff000000u, 0.35);
 	m.tickOnFill = mixPixel(m.fill, 0xffffffffu, 0.6);
 	m.tickOnTrack = mixPixel(m.track, text, 0.5);
+	if (scr->look.soft) {
+		/* the soft look: a pill, the part done a pill of the accent inside it */
+		double r = sh / 2.0, in = METER_INSET;
+		uint32_t fill = W_ColorToPixel(scr->accent);
+
+		W_PaintRoundRect(p, m.track, m.track, 0, 0, sw, sh, r);
+		if (m.fillW > 0)
+			W_PaintRoundRect(p, mixPixel(fill, 0xffffffffu, 0.2), fill, in, in, WMAX(m.fillW, m.h), m.h,
+					 m.h / 2.0);
+		W_PaintBezel(p, view, W_BezelTrack, 0, 0, (unsigned)sw, (unsigned)sh, WRSunken);
+		return;
+	}
 	W_PaintSmoothShader(p, METER_INSET, METER_INSET, sw - 2 * METER_INSET, sh - 2 * METER_INSET, shadeMeter, &m);
-	WMPaintRelief(p, 0, 0, (unsigned)sw, (unsigned)sh, WRSunken);
+	W_PaintBezel(p, view, W_BezelTrack, 0, 0, (unsigned)sw, (unsigned)sh, WRSunken);
 }
 
 static void handleEvents(WMEvent *event, void *data)

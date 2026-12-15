@@ -2974,3 +2974,30 @@ msgstr "数字"
 
 msgid "Appearance..."
 msgstr "外観..."
+
+msgid "Interface"
+msgstr "インターフェース"
+
+msgid "Style of everything (programs, title bars, scroll bars)"
+msgstr "すべてのプログラム、タイトルバー、スクロールバーのスタイル"
+
+msgid "Rounded corners (macOS)"
+msgstr "角の丸み (macOS)"
+
+msgid "NeXTSTEP (square, raised edges)"
+msgstr "NeXTSTEP (角ばった形、浮き出た縁)"
+
+msgid "macOS (rounded corners, soft borders)"
+msgstr "macOS (丸い角、柔らかい縁)"
+
+msgid "Smaller"
+msgstr "小さめ"
+
+msgid "Usual"
+msgstr "標準"
+
+msgid "Larger"
+msgstr "大きめ"
+
+msgid "Largest"
+msgstr "最大"

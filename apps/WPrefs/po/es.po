@@ -2974,3 +2974,30 @@ msgstr "Dígitos"
 
 msgid "Appearance..."
 msgstr "Apariencia..."
+
+msgid "Interface"
+msgstr "Interfaz"
+
+msgid "Style of everything (programs, title bars, scroll bars)"
+msgstr "Estilo general (programas, títulos, desplazamiento)"
+
+msgid "Rounded corners (macOS)"
+msgstr "Esquinas redondeadas (macOS)"
+
+msgid "NeXTSTEP (square, raised edges)"
+msgstr "NeXTSTEP (cuadrado, bordes en relieve)"
+
+msgid "macOS (rounded corners, soft borders)"
+msgstr "macOS (esquinas redondeadas, bordes suaves)"
+
+msgid "Smaller"
+msgstr "Más pequeñas"
+
+msgid "Usual"
+msgstr "Normales"
+
+msgid "Larger"
+msgstr "Más grandes"
+
+msgid "Largest"
+msgstr "Las más grandes"

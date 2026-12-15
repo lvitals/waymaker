@@ -87,7 +87,7 @@ static W_DecoConfig *config(WMScreen *scr)
 	ud = WMGetStandardUserDefaults();
 	style = ud ? WMGetUDStringForKey(ud, "TitleBarStyle") : NULL;
 	layout = ud ? WMGetUDStringForKey(ud, "TitleBarButtons") : NULL;
-	dc->mac = style && strcasecmp(style, "macos") == 0;
+	dc->mac = style && *style ? strcasecmp(style, "macos") == 0 : scr->look.soft;	/* unset: as InterfaceStyle */
 	dc->macSize = ud && WMGetUDObjectForKey(ud, "TitleBarButtonSize") ?
 		WMGetUDIntegerForKey(ud, "TitleBarButtonSize") : MAC_BUTTON;
 	if (dc->macSize < MIN_MAC_BUTTON || dc->macSize > MAX_MAC_BUTTON)
@@ -353,7 +353,7 @@ void W_PaintCloseButton(WMScreen *scr, WMPainter *p, int x, int y, int size, Boo
  * FrameFocusedBorderColor and FrameSelectedBorderColor, when the style names
  * them.
  */
-static void paintBorder(WMScreen *scr, W_DecoConfig *dc, const WMDecoration *d, WMPainter *p, int h)
+static void paintBorder(WMScreen *scr, W_DecoConfig *dc, const WMDecoration *d, WMPainter *p, int h, Bool top)
 {
 	WMColor *c;
 
@@ -362,6 +362,19 @@ static void paintBorder(WMScreen *scr, W_DecoConfig *dc, const WMDecoration *d, 
 	else
 		c = d->selected && dc->border[2] ? dc->border[2] : d->focused && dc->border[1] ? dc->border[1] :
 			dc->border[0];
+	if (scr->look.soft) {
+		/*
+		 * The soft look: the outer corners of the frame rounded, the top ones
+		 * on the title bar, the bottom ones on the resize bar; the border along
+		 * them. The shape reaches past the bar on the window's side.
+		 */
+		double r = WMIN(WMInterfaceCornerRadius(scr, WICWindow), h), y = top ? 0 : -2 * r;
+
+		W_ClearRoundCorners(p, 0, y, d->width, h + 2 * r, r);
+		if (c)
+			W_PaintRoundRectOutline(p, W_ColorToPixel(c), 0, y, d->width, h + 2 * r, r, 1);
+		return;
+	}
 	if (c)
 		WMPaintRect(p, c, 0, 0, d->width, (unsigned)h);
 }
@@ -408,11 +421,22 @@ RColor WMDecorationSideColor(WMScreen *scr, const WMDecoration *d)
  * The relief of a bar, raised. With sides along the window, its top and
  * bottom edges only, its outer columns of the color of the sides under them.
  */
-static void paintBarRelief(WMScreen *scr, const WMDecoration *d, WMPainter *p, int h)
+static void paintBarRelief(WMScreen *scr, const WMDecoration *d, WMPainter *p, int h, Bool top)
 {
 	int w = (int)d->width;
 	WMColor *c = sideColor(scr, d);
 
+	if (scr->look.soft) {
+		/* the soft look: no edges, a thin line where the bar meets the window; the sides as theirs */
+		uint32_t line = W_MixPixels(W_ColorToPixel(scr->gray), W_ColorToPixel(scr->text), 0.25);
+
+		W_PaintBlendRect(p, 0, top ? h - 1 : 0, d->width, 1, line);
+		if (d->sides && w >= 2 * SIDE_WIDTH + 2) {
+			WMPaintFillRect(p, c, 0, 0, SIDE_WIDTH, (unsigned)h);
+			WMPaintFillRect(p, c, w - SIDE_WIDTH, 0, SIDE_WIDTH, (unsigned)h);
+		}
+		return;
+	}
 	if (!d->sides || w < 2 * SIDE_WIDTH + 2) {
 		WMPaintRelief(p, 0, 0, d->width, (unsigned)h, WRRaised);
 		return;
@@ -458,7 +482,7 @@ void WMPaintDecorationTitle(WMScreen *scr, const WMDecoration *d, uint32_t *pixe
 	} else {
 		WMPaintFillRect(&p, back, 0, 0, d->width, (unsigned)th);
 	}
-	paintBarRelief(scr, d, &p, th);
+	paintBarRelief(scr, d, &p, th, True);
 	buttonMetrics(dc, &size, &gap, &pad);
 	for (kind = WMDecoButtonMiniaturize; kind <= WMDecoButtonMaximize; kind++) {
 		if (!buttonPosition(dc, d, kind, &x, &y))
@@ -494,7 +518,7 @@ void WMPaintDecorationTitle(WMScreen *scr, const WMDecoration *d, uint32_t *pixe
 		WMPaintRect(&p, scr->white, 0, 0, d->width, (unsigned)th);
 		WMPaintRect(&p, scr->white, 1, 1, d->width - 2, (unsigned)th - 2);
 	}
-	paintBorder(scr, dc, d, &p, th);
+	paintBorder(scr, dc, d, &p, th, True);
 }
 
 void WMPaintDecorationResizeBar(WMScreen *scr, const WMDecoration *d, uint32_t *pixels, unsigned stride,
@@ -514,13 +538,15 @@ void WMPaintDecorationResizeBar(WMScreen *scr, const WMDecoration *d, uint32_t *
 			WMPaintFillRect(&p, scr->gray, 0, 0, d->width, (unsigned)rh);
 		}
 	}
-	paintBarRelief(scr, d, &p, rh);
-	/* the two grips */
-	WMPaintLine(&p, scr->darkGray, GRIP_WIDTH, 1, GRIP_WIDTH, rh - 2);
-	WMPaintLine(&p, scr->white, GRIP_WIDTH + 1, 1, GRIP_WIDTH + 1, rh - 2);
-	WMPaintLine(&p, scr->darkGray, w - GRIP_WIDTH - 2, 1, w - GRIP_WIDTH - 2, rh - 2);
-	WMPaintLine(&p, scr->white, w - GRIP_WIDTH - 1, 1, w - GRIP_WIDTH - 1, rh - 2);
-	paintBorder(scr, config(scr), d, &p, rh);
+	paintBarRelief(scr, d, &p, rh, False);
+	if (!scr->look.soft) {
+		/* the two grips; the soft look has none */
+		WMPaintLine(&p, scr->darkGray, GRIP_WIDTH, 1, GRIP_WIDTH, rh - 2);
+		WMPaintLine(&p, scr->white, GRIP_WIDTH + 1, 1, GRIP_WIDTH + 1, rh - 2);
+		WMPaintLine(&p, scr->darkGray, w - GRIP_WIDTH - 2, 1, w - GRIP_WIDTH - 2, rh - 2);
+		WMPaintLine(&p, scr->white, w - GRIP_WIDTH - 1, 1, w - GRIP_WIDTH - 1, rh - 2);
+	}
+	paintBorder(scr, config(scr), d, &p, rh, False);
 }
 
 /* --- a layout not saved: the preview of an editor ---------------------------- */

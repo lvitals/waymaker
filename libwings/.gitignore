@@ -17,6 +17,7 @@ tests/*.png
 tests/test_bidi
 tests/test_canvas
 tests/test_docklook
+tests/test_look
 tests/test_language
 tests/test_layout
 tests/test_touch

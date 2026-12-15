@@ -27,6 +27,8 @@
 #define TEXT_LEAD 6
 #define TEXT_TO_INDICATOR 6
 #define INDICATOR_EDGE 4
+#define SOFT_ROW_INSET 4	/* the soft look: a lit row this far from the menu's sides */
+#define CHEVRON 3	/* the soft look: the half width of the chevrons of the indicator */
 #define DEFAULT_HEIGHT 20
 #define MIN_ROWS 3		/* a scrolling menu: an arrow at each end and an item between */
 #define MIN_SPAN_ROWS 10	/* the rows a menu may show from a window shorter than them */
@@ -101,7 +103,14 @@ static void paintPopUpButton(WMView *view, WMPainter *p, void *data)
 		room = 0;
 	if (!WMIsColorEqualToColor(scr->control, scr->gray))
 		WMPaintFillRect(p, scr->control, 0, 0, (unsigned)w, (unsigned)h);	/* a theme: a shade apart */
-	WMPaintRelief(p, 0, 0, (unsigned)w, (unsigned)h, WRRaised);
+	if (scr->look.soft) {
+		/* a button's face lit from above */
+		uint32_t face = W_ColorToPixel(scr->control);
+
+		W_PaintRoundRect(p, W_MixPixels(face, 0xffffffffu, 0.3), face, 0, 0, w, h,
+				 W_BezelRadius(scr, W_BezelPopUp, (unsigned)w, (unsigned)h));
+	}
+	W_PaintBezel(p, view, W_BezelPopUp, 0, 0, (unsigned)w, (unsigned)h, WRRaised);
 	indicator = W_SysPixmap(scr, bPtr->flags.pullsDown ? W_SYSIMG_PULLDOWN_INDICATOR :
 				W_SYSIMG_POPUP_INDICATOR);
 	is = WMGetPixmapSize(indicator);
@@ -116,6 +125,22 @@ static void paintPopUpButton(WMView *view, WMPainter *p, void *data)
 			    w - TEXT_LEAD - room - TEXT_TO_INDICATOR - (int)is.width - INDICATOR_EDGE, WALeft, False,
 			    caption, (int)strlen(caption));
 		WMPainterPopClip(p);
+	}
+	if (scr->look.soft) {
+		/* chevrons in the indicator's place: up and down to choose, down to pull */
+		WMColor *ink = bPtr->flags.enabled ? scr->text : scr->disabledText;
+		double cx = w - is.width / 2.0 - INDICATOR_EDGE, cy = h / 2.0, a = CHEVRON;
+
+		if (!bPtr->flags.pullsDown) {
+			WMPaintCapsule(p, ink, cx - a, cy - 1.5, cx, cy - 1.5 - a, 0.7);
+			WMPaintCapsule(p, ink, cx, cy - 1.5 - a, cx + a, cy - 1.5, 0.7);
+			cy += 1.5;
+		} else {
+			cy -= a / 2;
+		}
+		WMPaintCapsule(p, ink, cx - a, cy, cx, cy + a, 0.7);
+		WMPaintCapsule(p, ink, cx, cy + a, cx + a, cy, 0.7);
+		return;
 	}
 	WMPaintPixmap(p, indicator, w - (int)is.width - INDICATOR_EDGE, (h - (int)is.height) / 2);
 }
@@ -176,7 +201,8 @@ static void paintArrow(WMPainter *p, WMScreen *scr, int index, int y, int width,
 	WMPixmap *arrow = W_SysPixmap(scr, index);
 	WMSize as = WMGetPixmapSize(arrow);
 
-	WMPaintRelief(p, 0, y, (unsigned)width, (unsigned)itemHeight, WRRaised);
+	if (!scr->look.soft)	/* the soft look: rows without borders */
+		WMPaintRelief(p, 0, y, (unsigned)width, (unsigned)itemHeight, WRRaised);
 	WMPaintPixmap(p, arrow, (width - (int)as.width) / 2, y + (itemHeight - (int)as.height) / 2);
 }
 
@@ -205,14 +231,22 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 		hl = i == bPtr->highlightedItem && WMGetMenuItemEnabled(item);
 
 		if (WMMenuItemIsSeparator(item)) {
-			WMPaintRelief(p, 0, y, (unsigned)width, (unsigned)itemHeight, WRRaised);
+			if (!scr->look.soft)
+				WMPaintRelief(p, 0, y, (unsigned)width, (unsigned)itemHeight, WRRaised);
 			WMPaintFillRect(p, scr->separator ? scr->separator : scr->darkGray, INDICATOR_EDGE, y + itemHeight / 2,
 					(unsigned)(width - 2 * INDICATOR_EDGE), 1);	/* one thin line */
 			continue;
 		}
-		if (hl)
-			WMPaintFillRect(p, scr->selected, W_RELIEF_LEAD, y + W_RELIEF_LEAD, (unsigned)(width - W_RELIEF_SIZE), (unsigned)(itemHeight - W_RELIEF_SIZE));
-		WMPaintRelief(p, 0, y, (unsigned)width, (unsigned)itemHeight, WRRaised);
+		if (scr->look.soft) {
+			/* the lit row a rounded piece inside the menu's edge */
+			if (hl)
+				WMPaintRoundRect(p, scr->selected, SOFT_ROW_INSET, y + 1, width - 2 * SOFT_ROW_INSET, itemHeight - 2,
+						 WMInterfaceCornerRadius(scr, WICSmall));
+		} else {
+			if (hl)
+				WMPaintFillRect(p, scr->selected, W_RELIEF_LEAD, y + W_RELIEF_LEAD, (unsigned)(width - W_RELIEF_SIZE), (unsigned)(itemHeight - W_RELIEF_SIZE));
+			WMPaintRelief(p, 0, y, (unsigned)width, (unsigned)itemHeight, WRRaised);
+		}
 		paintItemImage(p, item, TEXT_LEAD, y, itemHeight);
 		if (title) {
 			WMPainterPushClip(p, 2 * W_RELIEF_LEAD, y, (unsigned)(width - 4 * W_RELIEF_LEAD), (unsigned)itemHeight);
@@ -227,6 +261,8 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			WMPaintPixmap(p, ind, width - (int)is.width - INDICATOR_EDGE, y + (itemHeight - (int)is.height) / 2);
 		}
 	}
+	if (scr->look.soft)
+		W_PaintBezel(p, view, W_BezelPanel, 0, 0, view->size.width, view->size.height, WRRaised);
 }
 
 /* --- menu ------------------------------------------------------------- */

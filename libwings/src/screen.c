@@ -280,7 +280,8 @@ static Bool loadScrollerDefaults(WMScreen *scr)
 	int oldStyle = scr->scrollerStyle;
 	Bool oldLeft = scr->scrollersLeft, oldAlways = scr->scrollersAlways;
 
-	scr->scrollerStyle = style && strcasecmp(style, "macos") == 0 ? WSMacStyle : WSNeXTStepStyle;
+	/* unset: as InterfaceStyle */
+	scr->scrollerStyle = (style && *style ? strcasecmp(style, "macos") == 0 : scr->look.soft) ? WSMacStyle : WSNeXTStepStyle;
 	scr->scrollersLeft = side && strcasecmp(side, "left") == 0;
 	scr->scrollersAlways = shown && strcasecmp(shown, "always") == 0;
 	return scr->scrollerStyle != oldStyle || scr->scrollersLeft != oldLeft || scr->scrollersAlways != oldAlways;
@@ -294,13 +295,18 @@ static void reloadLook(WMScreen *scr, Bool withLanguage)
 	WMUserDefaults *ud = WMGetStandardUserDefaults();
 	W_View *top;
 	WMArrayIterator iter;
-	Bool colors, language, fonts;
+	Bool colors, language, fonts, look;
 
 	if (ud)
 		W_ReloadGlobalDefaults(ud);
+	look = W_LoadLookDefaults(scr);
 	if (loadScrollerDefaults(scr)) {
 		W_RestyleScrollers(scr);	/* every window's in the new style, not only the next ones */
 		WMPostNotificationName(WMScrollerDefaultsDidChangeNotification, scr, NULL);
+	}
+	if (look) {
+		W_ReleaseDecorations(scr);	/* TitleBarStyle unset follows it: read again */
+		WMPostNotificationName(WMInterfaceStyleDidChangeNotification, scr, NULL);
 	}
 	colors = loadPalette(scr);
 	/* another icon theme (a dark palette's dark icons): the icons made again as for new colors */
@@ -311,7 +317,7 @@ static void reloadLook(WMScreen *scr, Bool withLanguage)
 	}
 	language = withLanguage && WMReloadLanguage();
 	fonts = W_RefreshFonts(scr);	/* the language too: the families of its letters */
-	if (!colors && !language && !fonts)
+	if (!colors && !language && !fonts && !look)
 		return;
 	if (colors) {
 		W_RecolorSystemPixmaps(scr);
@@ -544,6 +550,7 @@ WMScreen *WMCreateScreen(WMBackend *backend)
 	{
 		WMUserDefaults *ud = WMGetStandardUserDefaults();
 
+		W_LoadLookDefaults(scr);
 		loadScrollerDefaults(scr);
 		/* UIZoom = 1.25; the zoom of new windows, and of Ctrl 0 */
 		scr->defaultZoom = ud && WMGetUDObjectForKey(ud, "UIZoom") ? WMGetUDFloatForKey(ud, "UIZoom") : 1.0;

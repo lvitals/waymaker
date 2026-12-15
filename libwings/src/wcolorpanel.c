@@ -627,7 +627,7 @@ static void paintPalette(WMView *view, WMPainter *p, void *data)
 	ensurePalette(panel);
 	if (panel->palettePixmap)
 		WMPaintPixmap(p, panel->palettePixmap, 0, 0);
-	WMPaintRelief(p, 0, 0, view->size.width, view->size.height, WRSunken);
+	W_PaintBezel(p, view, W_BezelCard, 0, 0, view->size.width, view->size.height, WRSunken);
 }
 
 static void paletteEvents(WMEvent *ev, void *data)

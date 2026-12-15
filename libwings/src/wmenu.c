@@ -47,6 +47,7 @@
 #define ARROW_W 14
 #define SEPARATOR_H 7	/* room around its line */
 #define SEPARATOR_INSET 4	/* its line apart from the edges */
+#define SOFT_INSET 4	/* the soft look: a lit entry this far from the sides */
 #define MIN_WIDTH 110
 #define ROW_PAD 6	/* an entry, the title: a line of their font and this much */
 #define ICON_PAD 4	/* an entry with an icon: at least the icon and this much */
@@ -370,17 +371,17 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 	/* the style of the defaults (a Window Maker theme), else the classic look */
 	/* without a style: NeXT's menu (white title on black, black text, white highlight); under a
 	 * theme of widget colors the same parts in the colors of the theme, so they read on it */
-	Bool th = scr->themed;
+	Bool th = scr->themed, soft = scr->look.soft;
 	WMColor *titleColor = WMCreateDefaultsColor(scr, "MenuTitleColor", th ? scr->text : scr->white);
 	WMColor *textColor = WMCreateDefaultsColor(scr, "MenuTextColor", th ? scr->text : scr->black);
 	WMColor *disabledColor = WMCreateDefaultsColor(scr, "MenuDisabledColor", th ? scr->disabledText : scr->darkGray);
-	WMColor *hiColor = WMCreateDefaultsColor(scr, "HighlightColor", th ? scr->selected : scr->white);
-	WMColor *hiTextColor = WMCreateDefaultsColor(scr, "HighlightTextColor", th ? scr->selectedText : scr->black);
+	WMColor *hiColor = WMCreateDefaultsColor(scr, "HighlightColor", soft ? scr->accent : th ? scr->selected : scr->white);
+	WMColor *hiTextColor = WMCreateDefaultsColor(scr, "HighlightTextColor", soft ? scr->nextWhite : th ? scr->selectedText : scr->black);
 	WMColor *backColor = WMCreateDefaultsTextureColor(scr, "MenuTextBack", scr->gray);
 	WMColor *hiInk = WMCreateReadableColorOn(scr, hiTextColor, hiColor);
 	WMPropList *styleObj = W_GetStyleObject("MenuStyle");
 	const char *style = styleObj && WMIsPLString(styleObj) ? WMGetFromPLString(styleObj) : NULL;
-	Bool single = style && strcasecmp(style, "singletexture") == 0, flat = style && strcasecmp(style, "flat") == 0;
+	Bool single = style && strcasecmp(style, "singletexture") == 0, flat = soft || (style && strcasecmp(style, "flat") == 0);
 	RImage *texture, *singleBack = NULL;
 
 	if (single && (int)view->size.height > m->titleH) {
@@ -402,7 +403,11 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			WMPaintFillRect(p, scr->themed ? scr->control : scr->black, 0, 0, (unsigned)w, (unsigned)m->titleH);
 			ink = WMRetainColor(titleColor);
 		}
-		WMPaintRelief(p, 0, 0, (unsigned)w, (unsigned)m->titleH, WRRaised);
+		if (soft)	/* the soft look: a thin line between the title and the entries */
+			W_PaintBlendRect(p, 0, m->titleH - 1, (unsigned)w, 1,
+					 W_MixPixels(W_ColorToPixel(scr->gray), W_ColorToPixel(scr->text), 0.25));
+		else
+			WMPaintRelief(p, 0, 0, (unsigned)w, (unsigned)m->titleH, WRRaised);
 		WMPaintString(p, m->titleFont, ink, PAD, (m->titleH - (int)WMFontHeight(m->titleFont)) / 2,
 			      m->title, -1);
 		WMReleaseColor(ink);
@@ -432,7 +437,12 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 		WMColor *ink, *normal;
 
 		texture = NULL;
-		if (hi) {
+		if (hi && soft) {
+			/* the soft look: the lit entry a rounded piece inside the menu's sides */
+			WMPaintFillRect(p, backColor, 0, y, (unsigned)w, (unsigned)h);
+			WMPaintRoundRect(p, hiColor, SOFT_INSET, y + 1, w - 2 * SOFT_INSET, h - 2,
+					 WMInterfaceCornerRadius(scr, WICSmall));
+		} else if (hi) {
 			WMPaintFillRect(p, hiColor, 0, y, (unsigned)w, (unsigned)h);
 		} else if (!single) {
 			texture = WMRenderDefaultsTexture("MenuTextBack", (unsigned)w, (unsigned)h);
@@ -517,13 +527,22 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 	if (singleBack)
 		RReleaseImage(singleBack);
 	WMReleaseColor(hiInk);
-	/* the frame: a line on both sides (the left one over the highlight, so it shows on a light
-	 * background) and below */
-	WMPaintLine(p, scr->black, 0, 0, 0, (int)view->size.height - 1);
-	WMPaintLine(p, scr->black, w - 1, 0, w - 1, (int)view->size.height - 1);
-	WMPaintLine(p, scr->black, 0, (int)view->size.height - 1, w - 1, (int)view->size.height - 1);
-	if (m->title == NULL)	/* no title to close it at the top: the line there too */
-		WMPaintLine(p, scr->black, 0, 0, w - 1, 0);
+	if (soft) {
+		/* the soft look: rounded, its corners clear, a thin line along them */
+		double r = WMInterfaceCornerRadius(scr, WICMenu);
+
+		W_ClearRoundCorners(p, 0, 0, w, view->size.height, r);
+		W_PaintRoundRectOutline(p, W_MixPixels(W_ColorToPixel(scr->gray), W_ColorToPixel(scr->text), 0.35), 0, 0, w,
+					view->size.height, r, 1);
+	} else {
+		/* the frame: a line on both sides (the left one over the highlight, so it shows on a light
+		 * background) and below */
+		WMPaintLine(p, scr->black, 0, 0, 0, (int)view->size.height - 1);
+		WMPaintLine(p, scr->black, w - 1, 0, w - 1, (int)view->size.height - 1);
+		WMPaintLine(p, scr->black, 0, (int)view->size.height - 1, w - 1, (int)view->size.height - 1);
+		if (m->title == NULL)	/* no title to close it at the top: the line there too */
+			WMPaintLine(p, scr->black, 0, 0, w - 1, 0);
+	}
 	WMReleaseColor(titleColor);
 	WMReleaseColor(textColor);
 	WMReleaseColor(disabledColor);

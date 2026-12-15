@@ -293,6 +293,21 @@ typedef enum {
 	WSMacStyle	/* no arrows, flat track, round knob */
 } WMScrollerStyle;
 
+/* the look of every widget; the default comes from the InterfaceStyle user default */
+typedef enum {
+	WISNeXTStep,	/* the reliefs of WINGs: square, a light and a dark edge */
+	WISSoft	/* rounded corners, thin borders, a ring of the accent around the keyboard's focus */
+} WMInterfaceStyle;
+
+/* the radii of the soft look, smallest to largest (WMInterfaceCornerRadius) */
+typedef enum {
+	WICSmall,	/* checks, a chosen row, a tab */
+	WICControl,	/* buttons, fields, pop up buttons */
+	WICCard,	/* boxes, lists, tab views */
+	WICMenu,	/* menus, balloons, pop overs */
+	WICWindow	/* windows, panels */
+} WMInterfaceCorner;
+
 typedef enum {
 	WSDecrementPage,
 	WSIncrementPage,
@@ -922,6 +937,10 @@ void WMPaintCapsule(WMPainter *p, WMColor *color, double x0, double y0, double x
 /* antialiased filled triangle; fractional coordinates; the color may be translucent */
 void WMPaintTriangle(WMPainter *p, WMColor *color, double x0, double y0, double x1, double y1, double x2,
 		     double y2);
+/* antialiased rectangle with rounded corners, filled or a line along its inside; fractional coordinates */
+void WMPaintRoundRect(WMPainter *p, WMColor *color, double x, double y, double width, double height, double radius);
+void WMPaintRoundRectOutline(WMPainter *p, WMColor *color, double x, double y, double width, double height,
+			     double radius, double lineWidth);
 void WMPainterPushClip(WMPainter *p, int x, int y, unsigned width, unsigned height);
 void WMPainterPopClip(WMPainter *p);
 /* the area being repainted, in the coordinates of the view being painted */
@@ -1276,6 +1295,21 @@ void WMSetDefaultScrollerStyle(WMScreen *scr, WMScrollerStyle style);
  * (object: the screen) tells when WMReloadWidgetPalette found them changed.
  */
 WMScrollerStyle WMGetDefaultScrollerStyle(WMScreen *scr);
+/*
+ * The look of every program (WMGLOBAL, set in WPrefs): InterfaceStyle
+ * nextstep (unset: the same) or macos, the soft look; InterfaceCornerScale
+ * (0.5 to 1.5) makes all its radii larger or smaller. ScrollerStyle and
+ * TitleBarStyle left unset follow it. The windows are drawn again when
+ * WMReloadWidgetPalette finds it changed, and
+ * WMInterfaceStyleDidChangeNotification (object: the screen) tells the
+ * program, for what it draws itself. WMSetInterfaceStyle: the program's own,
+ * kept over the defaults.
+ */
+WMInterfaceStyle WMGetInterfaceStyle(WMScreen *scr);
+void WMSetInterfaceStyle(WMScreen *scr, WMInterfaceStyle style);
+/* the radius of a kind of corner in logical pixels: 0 in the NeXTSTEP look */
+int WMInterfaceCornerRadius(WMScreen *scr, WMInterfaceCorner corner);
+extern const char *WMInterfaceStyleDidChangeNotification;
 Bool WMDefaultScrollersOnLeft(WMScreen *scr);
 Bool WMDefaultScrollersAlwaysShown(WMScreen *scr);
 extern const char *WMScrollerDefaultsDidChangeNotification;

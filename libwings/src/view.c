@@ -261,6 +261,8 @@ void W_PaintViewTree(W_View *view, WMPainter *p)
 			W_PaintViewTree(child, p);
 		}
 		W_PainterSetOrigin(p, origin.x, origin.y);
+		if (view->overPaintProc)
+			view->overPaintProc(view, p, view->paintData);
 	}
 	WMPainterPopClip(p);
 	p->opacity = opacity;
@@ -790,6 +792,13 @@ void WMSetViewPaintProc(WMView *view, WMViewPaintProc *proc, void *clientData)
 {
 	view->paintProc = proc;
 	view->paintData = clientData;
+	W_InvalidateView(view);
+}
+
+/* drawn over the views inside it: a border they must not cover (the soft look's rounded corners) */
+void W_SetViewOverPaintProc(WMView *view, WMViewPaintProc *proc)
+{
+	view->overPaintProc = proc;
 	W_InvalidateView(view);
 }
 

@@ -130,7 +130,7 @@ static void paintIcon(WMView *view, WMPainter *p, void *data)
 	(void)data;
 	if (view->backImage == NULL && view->self == NULL) {
 		/* no image: a small framed square */
-		WMPaintRelief(p, 0, 0, view->size.width, view->size.height, WRRaised);
+		W_PaintBezel(p, view, W_BezelPanel, 0, 0, view->size.width, view->size.height, WRRaised);
 	}
 }
 

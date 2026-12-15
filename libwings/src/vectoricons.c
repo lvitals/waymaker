@@ -388,6 +388,7 @@ typedef struct {
 typedef struct {
 	const Switch *look;
 	Rgb field0, field1, border, mark;
+	Bool soft;	/* the soft look: a rounder box, filled with the accent when chosen */
 } SwitchInk;
 
 static double roundBoxDistance(double px, double py, double half, double r)
@@ -405,7 +406,7 @@ static uint32_t shadeSwitch(double u, double v, void *data)
 	const Switch *look = ink->look;
 	double s = look->size, c = s / 2, half = c - 1.5, px = u - c, py = v - c, d;
 
-	d = look->round ? sqrt(px * px + py * py) - half : roundBoxDistance(px, py, half, 2.5);
+	d = look->round ? sqrt(px * px + py * py) - half : roundBoxDistance(px, py, half, ink->soft ? 4.0 : 2.5);
 	if (d > 0)
 		return CLEAR;
 	switch (look->mark) {
@@ -443,8 +444,22 @@ static void drawSwitch(WMPainter *p, int x, int y, void *data)
 	ink.field1 = mix(base, text, 0.08);
 	ink.border = mix(base, text, 0.6);
 	ink.mark = rgb(scr ? W_ColorToPixel(scr->mark) : 0xff000000u);
+	ink.soft = scr && scr->look.soft;
+	if (ink.soft) {
+		ink.border = mix(base, text, 0.35);
+		if (look->mark != MARK_NONE) {
+			/* chosen: the accent, the mark in the light of the field */
+			Rgb accent = rgb(W_ColorToPixel(scr->accent));
+
+			ink.field0 = mix(accent, rgb(0xffffffffu), 0.12);
+			ink.field1 = accent;
+			ink.border = mix(accent, rgb(0xff000000u), 0.2);
+			ink.mark = rgb(0xffffffffu);
+		}
+	}
 	W_PaintCachedShader(p, x, y, (int)look->size, (int)look->size, shadeSwitch, &ink,
-			    &look->cache, opaque(base) ^ (opaque(text) * 31u) ^ (opaque(ink.mark) * 1009u));
+			    &look->cache, opaque(base) ^ (opaque(text) * 31u) ^ (opaque(ink.mark) * 1009u) ^
+			    (opaque(ink.field1) * 7919u) ^ (ink.soft ? 0x5a5a5a5au : 0u));
 }
 
 void W_PaintBranchArrow(WMPainter *p, WMColor *color, int x, int y)

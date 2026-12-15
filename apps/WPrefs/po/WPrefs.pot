@@ -664,6 +664,24 @@ msgstr ""
 msgid "Largest, for touch (20 pixels)"
 msgstr ""
 
+msgid "NeXTSTEP (square, raised edges)"
+msgstr ""
+
+msgid "macOS (rounded corners, soft borders)"
+msgstr ""
+
+msgid "Smaller"
+msgstr ""
+
+msgid "Usual"
+msgstr ""
+
+msgid "Larger"
+msgstr ""
+
+msgid "Largest"
+msgstr ""
+
 msgid "NeXTSTEP (arrows, a raised knob)"
 msgstr ""
 
@@ -763,7 +781,7 @@ msgstr ""
 msgid "The Dock and the Clip, and how they show."
 msgstr ""
 
-msgid "clip autohide launcher running indicator monitor"
+msgid "clip autohide launcher running indicator monitor icon logo command shortcut waymaker"
 msgstr ""
 
 msgid "Icons"
@@ -1234,6 +1252,15 @@ msgstr ""
 msgid "Workspaces dock on each workspace"
 msgstr ""
 
+msgid "The icon of the main tile"
+msgstr ""
+
+msgid "A click on the main tile"
+msgstr ""
+
+msgid "The command of the main tile"
+msgstr ""
+
 msgid "A hidden dock shows after"
 msgstr ""
 
@@ -1292,6 +1319,15 @@ msgid "Over-amplification: the volume up to 150% (the sound may distort)"
 msgstr ""
 
 msgid "Open programs (not in a dock) line up from the"
+msgstr ""
+
+msgid "Style of everything (programs, title bars, scroll bars)"
+msgstr ""
+
+msgid "Interface"
+msgstr ""
+
+msgid "Rounded corners (macOS)"
 msgstr ""
 
 msgid "Workspace background"
@@ -2881,6 +2917,42 @@ msgstr ""
 msgid "Click to choose another icon"
 msgstr ""
 
+msgid "Runs a command"
+msgstr ""
+
+msgid "Opens the main menu"
+msgstr ""
+
+msgid "A double click still hides the docked icons."
+msgstr ""
+
+msgid "WPrefs about: who made Waymaker, its version, the computer."
+msgstr ""
+
+msgid "Main Tile"
+msgstr ""
+
+msgid "Add an Image"
+msgstr ""
+
+msgid "That image could not be read."
+msgstr ""
+
+msgid "That image could not be copied."
+msgstr ""
+
+msgid "That image could not be removed."
+msgstr ""
+
+msgid "Add an Image..."
+msgstr ""
+
+msgid "A click"
+msgstr ""
+
+msgid "Command"
+msgstr ""
+
 msgid "The default application could not be saved."
 msgstr ""
 
@@ -3218,9 +3290,6 @@ msgid "New Entry"
 msgstr ""
 
 msgid "The change could not be written (see the files in ~/.config/menus and ~/.local/share)."
-msgstr ""
-
-msgid "Command"
 msgstr ""
 
 msgid "New Menu"

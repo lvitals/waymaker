@@ -240,7 +240,7 @@ static void paintList(WMView *view, WMPainter *p, void *data)
 	}
 	WMPainterPopClip(p);
 	if (!lPtr->flags.flat)
-		WMPaintRelief(p, 0, 0, view->size.width, view->size.height, WRSunken);
+		W_PaintBezel(p, view, W_BezelCard, 0, 0, view->size.width, view->size.height, WRSunken);
 }
 
 static void redisplay(List *lPtr)

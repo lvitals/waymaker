@@ -355,7 +355,7 @@ static void drawArrowButton(TabView *tPtr, WMPainter *p, Bool left, Bool active)
 	held = on && tPtr->flags.pressedArrow == (left ? 1 : 2);
 	WMPaintFillRect(p, held ? (themed ? scr->gray : scr->white) : (themed ? scr->control : scr->gray),
 			x, y, (unsigned)w, (unsigned)h);
-	WMPaintRelief(p, x, y, (unsigned)w, (unsigned)h, held ? WRPushed : WRRaised);
+	W_PaintBezel(p, tPtr->view, W_BezelKnob, x, y, (unsigned)w, (unsigned)h, held ? WRPushed : WRRaised);
 	ink = W_ColorToPixel(!on ? scr->disabledText : themed ? scr->mark : (held ? scr->darkGray : scr->black));
 	/* the arrow in the middle, a pixel lower and to the right while held, as a button's text */
 	x0 = x + (w - UL_ARROW_SIZE) / 2 + (held ? 1 : 0);
@@ -429,12 +429,81 @@ static void paintUnderlineTabs(TabView *tPtr, WMPainter *p)
 	}
 }
 
+/*
+ * The soft look: the tabs side by side in one rounded strip (the chosen one
+ * lighter, raised in its own rounded piece) above a card for the page, at
+ * the places of the NeXTSTEP tabs, so pointing at them works the same.
+ */
+static void paintSoftTabs(TabView *tPtr, WMPainter *p)
+{
+	WMScreen *scr = tPtr->view->screen;
+	int first = tPtr->firstVisible, count = tPtr->visibleTabs, sel = tPtr->selectedItem, i, x0, x1;
+	int y = TAB_RAISE, h = tPtr->tabHeight - TAB_RAISE - 1, labelY = TAB_RAISE + TAB_TOP_PADDING;
+	uint32_t face = W_ColorToPixel(scr->control), text = W_ColorToPixel(scr->text);
+	uint32_t strip = W_MixPixels(face, text, 0.06), line = W_MixPixels(face, text, 0.3);
+	double r;
+
+	if (count <= 0 || h <= 0)
+		return;
+	if (tPtr->flags.dontFitAll) {
+		drawScrollStub(tPtr, p, False, first + count < itemCount(tPtr));
+		drawScrollStub(tPtr, p, True, first > 0);
+	}
+	x0 = positionOfTab(tPtr, first);
+	x1 = positionOfTab(tPtr, first + count - 1) + itemAt(tPtr, first + count - 1)->tabWidth;
+	r = W_BezelRadius(scr, W_BezelTab, (unsigned)(x1 - x0), (unsigned)h);
+	W_PaintRoundRect(p, strip, strip, x0, y, x1 - x0, h, r);
+	W_PaintRoundRectOutline(p, line, x0, y, x1 - x0, h, r, 1);
+	for (i = first; i < first + count; i++) {
+		int x = positionOfTab(tPtr, i), tw = itemAt(tPtr, i)->tabWidth;
+
+		if (i == sel) {
+			uint32_t lit = W_ColorToPixel(scr->base);
+
+			W_PaintRoundRect(p, lit, lit, x + 1, y + 1, tw - 2, h - 2, WMAX(r - 1, 2));
+			W_PaintRoundRectOutline(p, line, x, y, tw, h, r, 1);
+		} else if (i > first && i - 1 != sel) {
+			/* a thin line between two tabs not chosen */
+			W_PaintBlendRect(p, x, y + h / 4, 1, (unsigned)(h / 2), line);
+		}
+	}
+	for (i = first; i < first + count; i++) {
+		TabViewItem *item = itemAt(tPtr, i);
+		int lw;
+
+		if (!item->label)
+			continue;
+		lw = WMWidthOfString(tPtr->font, item->label, -1);
+		WMPaintString(p, tPtr->font, tPtr->flags.enabled && item->enabled ? scr->text : scr->disabledText,
+			      positionOfTab(tPtr, i) + (item->tabWidth - lw) / 2, labelY, item->label, -1);
+	}
+}
+
+/* the soft look: the page's card over what it holds, its rounded corners not covered */
+static void overPaintTabView(WMView *view, WMPainter *p, void *data)
+{
+	TabView *tPtr = data;
+	int w = (int)view->size.width, h = (int)view->size.height, top;
+
+	if (!view->screen->look.soft || underlined(tPtr) || tPtr->flags.type == WTNoTabsNoBorder)
+		return;
+	top = tPtr->flags.type == WTTopTabsBevelBorder ? tPtr->tabHeight - 1 : 0;
+	if (h > top)
+		W_PaintBezel(p, view, W_BezelCard, 0, top, (unsigned)w, (unsigned)(h - top),
+			     tPtr->flags.type == WTNoTabsLineBorder ? WRSimple : WRGroove);
+}
+
 static void paintTabView(WMView *view, WMPainter *p, void *data)
 {
 	TabView *tPtr = data;
 	WMScreen *scr = view->screen;
 	int w = (int)view->size.width, h = (int)view->size.height, th = tPtr->tabHeight, i;
 
+	if (scr->look.soft && !underlined(tPtr)) {
+		if (tPtr->flags.type == WTTopTabsBevelBorder)
+			paintSoftTabs(tPtr, p);
+		return;	/* the page: overPaintTabView */
+	}
 	if (underlined(tPtr)) {
 		paintUnderlineTabs(tPtr, p);
 	} else if (tPtr->flags.type == WTTopTabsBevelBorder) {
@@ -642,6 +711,7 @@ WMTabView *WMCreateTabView(WMWidget *parent)
 	tPtr->flags.enabled = 1;
 	tPtr->tabHeight = tabHeightFor(tPtr);
 	WMSetViewPaintProc(tPtr->view, paintTabView, tPtr);
+	W_SetViewOverPaintProc(tPtr->view, overPaintTabView);
 	WMCreateEventHandler(tPtr->view, StructureNotifyMask, handleEvents, tPtr);
 	WMCreateEventHandler(tPtr->view, ButtonPressMask | ButtonReleaseMask | KeyPressMask, handleActionEvents, tPtr);
 	W_ResizeView(tPtr->view, DEFAULT_SIZE, DEFAULT_SIZE);

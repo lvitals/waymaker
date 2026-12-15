@@ -65,7 +65,7 @@ static void paintColorWell(WMView *view, WMPainter *p, void *data)
 	if (cPtr->flags.bordered) {
 		if (cPtr->flags.active)
 			WMPaintFillRect(p, scr->white, 1, 1, (unsigned)(w - 2), (unsigned)(h - 2));
-		WMPaintRelief(p, 0, 0, (unsigned)w, (unsigned)h, cPtr->flags.active ? WRSunken : WRRaised);
+		W_PaintBezel(p, view, W_BezelWell, 0, 0, (unsigned)w, (unsigned)h, cPtr->flags.active ? WRSunken : WRRaised);
 	}
 }
 
@@ -75,7 +75,7 @@ static void paintColorView(WMView *view, WMPainter *p, void *data)
 
 	if (cPtr->color)
 		WMPaintColorSwatch(p, cPtr->color, SWATCH_INSET, SWATCH_INSET, view->size.width - 2 * SWATCH_INSET, view->size.height - 2 * SWATCH_INSET);
-	WMPaintRelief(p, 0, 0, view->size.width, view->size.height, WRSunken);
+	W_PaintBezel(p, view, W_BezelField, 0, 0, view->size.width, view->size.height, WRSunken);
 }
 
 static void layout(ColorWell *cPtr)

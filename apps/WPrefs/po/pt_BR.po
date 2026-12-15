@@ -3619,3 +3619,30 @@ msgstr "Um clique no ícone principal"
 
 msgid "The command of the main tile"
 msgstr "O comando do ícone principal"
+
+msgid "Interface"
+msgstr "Interface"
+
+msgid "Style of everything (programs, title bars, scroll bars)"
+msgstr "Estilo geral (programas, títulos, rolagem)"
+
+msgid "Rounded corners (macOS)"
+msgstr "Cantos arredondados (macOS)"
+
+msgid "NeXTSTEP (square, raised edges)"
+msgstr "NeXTSTEP (quadrado, bordas em relevo)"
+
+msgid "macOS (rounded corners, soft borders)"
+msgstr "macOS (cantos arredondados, bordas suaves)"
+
+msgid "Smaller"
+msgstr "Menores"
+
+msgid "Usual"
+msgstr "Normais"
+
+msgid "Larger"
+msgstr "Maiores"
+
+msgid "Largest"
+msgstr "Os maiores"

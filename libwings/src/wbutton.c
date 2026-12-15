@@ -133,8 +133,17 @@ static void paintButton(WMView *view, WMPainter *p, void *data)
 	    !W_ViewHasOwnColor(view))
 		backColor = scr->control;
 	W_PaintTextAndImage(p, view, True, textColor, bPtr->font ? bPtr->font : scr->normalFont,
-			    relief, caption, bPtr->flags.alignment, image, bPtr->flags.imagePosition,
+			    relief, W_BezelButton, caption, bPtr->flags.alignment, image, bPtr->flags.imagePosition,
 			    backColor, offset);
+	/* the soft look: the ring of the accent along its edge */
+	if (scr->look.soft) {
+		if (view->flags.acceptsFocus && W_FocusedViewIsKey(view) && bPtr->flags.bordered)
+			W_PaintFocusRing(p, 0, 0, view->size.width, view->size.height,
+					 W_BezelRadius(scr, W_BezelButton, view->size.width, view->size.height));
+		else if (view->flags.acceptsFocus && W_FocusedViewIsKey(view))
+			W_PaintFocusRect(p, 0, 0, view->size.width, view->size.height);
+		return;
+	}
 	/* reached with the keyboard (Tab): the dotted ring inside it */
 	if (view->flags.acceptsFocus && W_FocusedViewIsKey(view) && view->size.width > 2 * FOCUS_INSET &&
 	    view->size.height > 2 * FOCUS_INSET)

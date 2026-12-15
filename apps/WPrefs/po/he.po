@@ -2974,3 +2974,30 @@ msgstr "ספרות"
 
 msgid "Appearance..."
 msgstr "מראה..."
+
+msgid "Interface"
+msgstr "ממשק"
+
+msgid "Style of everything (programs, title bars, scroll bars)"
+msgstr "סגנון כל התוכניות, פסי הכותרת ופסי הגלילה"
+
+msgid "Rounded corners (macOS)"
+msgstr "פינות מעוגלות (macOS)"
+
+msgid "NeXTSTEP (square, raised edges)"
+msgstr "NeXTSTEP (מרובע, שוליים בולטים)"
+
+msgid "macOS (rounded corners, soft borders)"
+msgstr "macOS (פינות מעוגלות, שוליים רכים)"
+
+msgid "Smaller"
+msgstr "קטנות יותר"
+
+msgid "Usual"
+msgstr "רגילות"
+
+msgid "Larger"
+msgstr "גדולות יותר"
+
+msgid "Largest"
+msgstr "הגדולות ביותר"

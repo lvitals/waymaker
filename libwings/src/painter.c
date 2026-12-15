@@ -364,12 +364,23 @@ void WMPaintStipple(WMPainter *p, WMColor *color, int x, int y, unsigned width, 
 				plot(p, x + i, y + j, px);
 }
 
+/* the soft look's focus: a ring of the accent along the inside of a rounded rectangle */
+void W_PaintFocusRing(WMPainter *p, int x, int y, unsigned width, unsigned height, double radius)
+{
+	W_PaintRoundRectOutline(p, W_ScalePixel(W_ColorToPixel(p->screen->accent), 0.75), x, y, width, height,
+				radius, 2);
+}
+
 /* Dotted rectangle marking keyboard focus, in the mark of the palette (black, a gray with a theme). */
 void W_PaintFocusRect(WMPainter *p, int x, int y, unsigned width, unsigned height)
 {
 	uint32_t px = W_ColorToPixel(p->screen->mark);
 	int i;
 
+	if (p->screen->look.soft) {
+		W_PaintFocusRing(p, x, y, width, height, WMInterfaceCornerRadius(p->screen, WICSmall));
+		return;
+	}
 	for (i = 0; i < (int)width; i += 2) {
 		plot(p, x + i, y, px);
 		plot(p, x + i, y + (int)height - 1, px);
@@ -1044,7 +1055,7 @@ void WMPaintText(WMPainter *p, WMFont *font, WMColor *color, int x, int y, int w
 }
 
 void W_PaintTextAndImage(WMPainter *p, WMView *view, int wrap, WMColor *textColor,
-			 WMFont *font, WMReliefType relief, const char *text,
+			 WMFont *font, WMReliefType relief, W_BezelKind kind, const char *text,
 			 WMAlignment alignment, WMPixmap *image, WMImagePosition position,
 			 WMColor *backColor, int ofs)
 {
@@ -1053,6 +1064,14 @@ void W_PaintTextAndImage(WMPainter *p, WMView *view, int wrap, WMColor *textColo
 
 	if (backColor)
 		WMPaintFillRect(p, backColor, 0, 0, view->size.width, view->size.height);
+	/* the soft look: a button's face lit from above (its corners rounded by the bezel, last) */
+	if (view->screen->look.soft && kind == W_BezelButton && relief != WRFlat) {
+		WMColor *own = backColor ? backColor : W_ViewPaintedBy(view)->backColor;
+		uint32_t face = W_ColorToPixel(own ? own : view->screen->gray);
+
+		W_PaintRoundRect(p, W_MixPixels(face, 0xffffffffu, 0.3), face, 0, 0, view->size.width, view->size.height,
+				 W_BezelRadius(view->screen, kind, view->size.width, view->size.height));
+	}
 
 	if (relief == WRFlat) {
 		x = 0;
@@ -1113,7 +1132,7 @@ void W_PaintTextAndImage(WMPainter *p, WMView *view, int wrap, WMColor *textColo
 			    alignment, wrap, text, (int)strlen(text));
 	}
 
-	W_PaintViewRelief(p, view, 0, 0, view->size.width, view->size.height, relief);
+	W_PaintViewBezel(p, view, kind, 0, 0, view->size.width, view->size.height, relief);
 }
 
 /* Fills a polygon with the even-odd rule, sampling pixel centers. */
@@ -1546,4 +1565,196 @@ void W_PaintViewRelief(WMPainter *p, W_View *view, int x, int y, unsigned width,
 					paintedBy(view)->backColor, scr->nextWhite);
 	else
 		WMPaintRelief(p, x, y, width, height, relief);
+}
+
+/* --- rounded rectangles (the soft look) -------------------------------- */
+
+/*
+ * How much of the device pixel centered at (px, py) a rectangle with
+ * rounded corners covers, 0 to 1: its signed distance, half a pixel of
+ * smoothing on each side of the edge. All in device pixels.
+ */
+static double roundCoverage(double px, double py, double cx, double cy, double hw, double hh, double r)
+{
+	double qx = fabs(px - cx) - (hw - r), qy = fabs(py - cy) - (hh - r);
+	double ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0;
+	double d = sqrt(ox * ox + oy * oy) + WMIN(WMAX(qx, qy), 0.0) - r;
+
+	return d <= -0.5 ? 1.0 : d >= 0.5 ? 0.0 : 0.5 - d;
+}
+
+typedef struct {
+	double cx, cy, hw, hh, r;
+} RoundShape;
+
+/* a logical rectangle (fractions allowed) and its radius, in device pixels */
+static Bool roundShape(WMPainter *p, double x, double y, double w, double h, double r, RoundShape *s)
+{
+	double sc = p->scale;
+
+	if (w <= 0 || h <= 0)
+		return False;
+	s->hw = w * sc / 2;
+	s->hh = h * sc / 2;
+	s->cx = (x + p->ox) * sc + s->hw;
+	s->cy = (y + p->oy) * sc + s->hh;
+	s->r = W_CLAMP(r * sc, 0, WMIN(s->hw, s->hh));
+	return True;
+}
+
+/* the device pixels of a shape, clipped: False when none */
+static Bool roundBounds(WMPainter *p, const RoundShape *s, double grow, int *x0, int *y0, int *x1, int *y1)
+{
+	int cx0, cy0, cx1, cy1;
+
+	deviceRect(p, p->clip, &cx0, &cy0, &cx1, &cy1);
+	*x0 = WMAX(cx0, (int)floor(s->cx - s->hw - grow));
+	*y0 = WMAX(cy0, (int)floor(s->cy - s->hh - grow));
+	*x1 = WMIN(cx1, (int)ceil(s->cx + s->hw + grow));
+	*y1 = WMIN(cy1, (int)ceil(s->cy + s->hh + grow));
+	return *x0 < *x1 && *y0 < *y1;
+}
+
+static inline void blendCoverage(WMPainter *p, int x, int y, uint32_t color, double cov)
+{
+	uint32_t *d;
+
+	if (cov <= 0)
+		return;
+	d = p->pixels + (size_t)y * p->stride + (size_t)x;
+	*d = blendOver(*d, scalePixel(color, (unsigned)(W_CLAMP(cov, 0, 1) * p->opacity + 0.5)));
+}
+
+/*
+ * A rectangle with rounded corners, filled from `top` at its top to
+ * `bottom` at its bottom (premultiplied pixels; the same for one color).
+ */
+void W_PaintRoundRect(WMPainter *p, uint32_t top, uint32_t bottom, double x, double y, double w, double h,
+		      double r)
+{
+	RoundShape s;
+	int x0, y0, x1, y1, i, j;
+
+	if (!roundShape(p, x, y, w, h, r, &s) || !roundBounds(p, &s, 1, &x0, &y0, &x1, &y1))
+		return;
+	for (j = y0; j < y1; j++) {
+		double t = (j + 0.5 - (s.cy - s.hh)) / (2 * s.hh);
+		uint32_t color = top == bottom ? top : mixPixels(top, bottom, t);
+
+		for (i = x0; i < x1; i++)
+			blendCoverage(p, i, j, color, roundCoverage(i + 0.5, j + 0.5, s.cx, s.cy, s.hw, s.hh, s.r));
+	}
+}
+
+/* the line along the inside of a rounded rectangle, `width` logical pixels wide */
+void W_PaintRoundRectOutline(WMPainter *p, uint32_t color, double x, double y, double w, double h, double r,
+			     double width)
+{
+	RoundShape s;
+	double in;
+	int x0, y0, x1, y1, i, j;
+
+	if (width <= 0 || !roundShape(p, x, y, w, h, r, &s) || !roundBounds(p, &s, 1, &x0, &y0, &x1, &y1))
+		return;
+	in = width * p->scale;
+	for (j = y0; j < y1; j++) {
+		for (i = x0; i < x1; i++) {
+			double outer = roundCoverage(i + 0.5, j + 0.5, s.cx, s.cy, s.hw, s.hh, s.r);
+			double inner = 0;
+
+			if (outer <= 0)
+				continue;
+			if (s.hw > in && s.hh > in)
+				inner = roundCoverage(i + 0.5, j + 0.5, s.cx, s.cy, s.hw - in, s.hh - in,
+						      WMAX(s.r - in, 0));
+			blendCoverage(p, i, j, color, outer - inner);
+		}
+	}
+}
+
+/*
+ * The four corners of a rectangle outside its rounding, in `color`: what
+ * was painted there (a face, a border of the NeXTSTEP size) gives way to
+ * the color behind the shape.
+ */
+void W_PaintRoundCorners(WMPainter *p, uint32_t color, double x, double y, double w, double h, double r)
+{
+	RoundShape s;
+	int x0, y0, x1, y1, i, j, k;
+
+	if (!roundShape(p, x, y, w, h, r, &s) || s.r <= 0 || !roundBounds(p, &s, 0, &x0, &y0, &x1, &y1))
+		return;
+	for (k = 0; k < 4; k++) {
+		/* each corner's square of side r */
+		double sx = k & 1 ? s.cx + s.hw - s.r : s.cx - s.hw, sy = k & 2 ? s.cy + s.hh - s.r : s.cy - s.hh;
+		int a0 = WMAX(x0, (int)floor(sx)), b0 = WMAX(y0, (int)floor(sy));
+		int a1 = WMIN(x1, (int)ceil(sx + s.r)), b1 = WMIN(y1, (int)ceil(sy + s.r));
+
+		for (j = b0; j < b1; j++)
+			for (i = a0; i < a1; i++)
+				blendCoverage(p, i, j, color, 1.0 - roundCoverage(i + 0.5, j + 0.5, s.cx, s.cy, s.hw, s.hh, s.r));
+	}
+}
+
+void WMPaintRoundRect(WMPainter *p, WMColor *color, double x, double y, double width, double height, double radius)
+{
+	uint32_t c;
+
+	if (color == NULL)
+		return;
+	c = W_ColorToPixel(color);
+	W_PaintRoundRect(p, c, c, x, y, width, height, radius);
+}
+
+void WMPaintRoundRectOutline(WMPainter *p, WMColor *color, double x, double y, double width, double height,
+			     double radius, double lineWidth)
+{
+	if (color)
+		W_PaintRoundRectOutline(p, W_ColorToPixel(color), x, y, width, height, radius, lineWidth);
+}
+
+uint32_t W_MixPixels(uint32_t a, uint32_t b, double t)
+{
+	return mixPixels(a, b, t);
+}
+
+uint32_t W_ScalePixel(uint32_t px, double alpha)
+{
+	return scalePixel(px, (unsigned)(W_CLAMP(alpha, 0, 1) * 255 + 0.5));
+}
+
+/* the view whose color shows under a view drawn transparent */
+W_View *W_ViewPaintedBy(W_View *view)
+{
+	return paintedBy(view);
+}
+
+/*
+ * The four corners of a rectangle outside its rounding made transparent:
+ * a surface of its own (a frame's bar, a menu) shows what is under it
+ * there. A rectangle reaching past the painter rounds only the corners
+ * inside it.
+ */
+void W_ClearRoundCorners(WMPainter *p, double x, double y, double w, double h, double r)
+{
+	RoundShape s;
+	int x0, y0, x1, y1, i, j, k;
+
+	if (!roundShape(p, x, y, w, h, r, &s) || s.r <= 0 || !roundBounds(p, &s, 0, &x0, &y0, &x1, &y1))
+		return;
+	for (k = 0; k < 4; k++) {
+		double sx = k & 1 ? s.cx + s.hw - s.r : s.cx - s.hw, sy = k & 2 ? s.cy + s.hh - s.r : s.cy - s.hh;
+		int a0 = WMAX(x0, (int)floor(sx)), b0 = WMAX(y0, (int)floor(sy));
+		int a1 = WMIN(x1, (int)ceil(sx + s.r)), b1 = WMIN(y1, (int)ceil(sy + s.r));
+
+		for (j = b0; j < b1; j++) {
+			for (i = a0; i < a1; i++) {
+				double cov = roundCoverage(i + 0.5, j + 0.5, s.cx, s.cy, s.hw, s.hh, s.r);
+				uint32_t *d = p->pixels + (size_t)j * p->stride + (size_t)i;
+
+				if (cov < 1)
+					*d = scalePixel(*d, (unsigned)(cov * 255 + 0.5));
+			}
+		}
+	}
 }

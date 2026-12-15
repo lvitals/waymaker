@@ -60,7 +60,7 @@ static void paintLabel(WMView *view, WMPainter *p, void *data)
 	    lPtr->imagePosition == WIPNoImage && strchr(lPtr->caption, '\n') == NULL)
 		paintSelection(lPtr, p);
 	W_PaintTextAndImage(p, view, !lPtr->noWrap, lPtr->textColor ? lPtr->textColor : W_ViewTextColor(view),
-			    lPtr->font ? lPtr->font : scr->normalFont, lPtr->relief, lPtr->caption,
+			    lPtr->font ? lPtr->font : scr->normalFont, lPtr->relief, W_BezelField, lPtr->caption,
 			    lPtr->alignment, lPtr->image, lPtr->imagePosition, NULL, 0);
 }
 

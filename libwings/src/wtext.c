@@ -1074,7 +1074,17 @@ static void paintText(WMView *view, WMPainter *p, void *data)
 {
 	Text *tPtr = data;
 
-	WMPaintRelief(p, 0, 0, view->size.width, view->size.height, tPtr->relief);
+	if (!view->screen->look.soft)
+		WMPaintRelief(p, 0, 0, view->size.width, view->size.height, tPtr->relief);
+}
+
+/* the soft look: the border over the document, its rounded corners not covered */
+static void overPaintText(WMView *view, WMPainter *p, void *data)
+{
+	Text *tPtr = data;
+
+	if (view->screen->look.soft)
+		W_PaintBezel(p, view, W_BezelCard, 0, 0, view->size.width, view->size.height, tPtr->relief);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1922,6 +1932,7 @@ WMText *WMCreateTextForDocumentType(WMWidget *parent, WMAction *parser, WMAction
 	normalize(tPtr);
 
 	WMSetViewPaintProc(tPtr->view, paintText, tPtr);
+	W_SetViewOverPaintProc(tPtr->view, overPaintText);
 	WMSetViewPaintProc(tPtr->docView, paintDocument, tPtr);
 	WMCreateEventHandler(tPtr->view, StructureNotifyMask, handleEvents, tPtr);
 	WMCreateEventHandler(tPtr->view, KeyPressMask | FocusChangeMask | ButtonPressMask,

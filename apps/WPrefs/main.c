@@ -524,6 +524,13 @@ static const char *const titleButtonSizes[] = { "12", "14", "16", "18", "20", NU
 static const char *const titleButtonSizeTitles[] = { N_("Small (12 pixels)"), N_("Medium (14 pixels)"),
 	N_("Large (16 pixels)"), N_("Larger, for touch (18 pixels)"), N_("Largest, for touch (20 pixels)"), NULL };
 
+/* InterfaceStyle, InterfaceCornerScale (WMGLOBAL): the look of every program; the style sets the title bars and the scroll bars too */
+static const char *const interfaceStyles[] = { "nextstep", "macos", NULL };
+static const char *const interfaceStyleTitles[] = { N_("NeXTSTEP (square, raised edges)"),
+	N_("macOS (rounded corners, soft borders)"), NULL };
+static const char *const cornerScales[] = { "0.75", "1", "1.25", "1.5", NULL };
+static const char *const cornerScaleTitles[] = { N_("Smaller"), N_("Usual"), N_("Larger"), N_("Largest"), NULL };
+
 /* ScrollerStyle, ScrollerPosition, ScrollerVisibility (WMGLOBAL): the scroll bars of every program */
 static const char *const scrollerStyles[] = { "nextstep", "macos", NULL };
 static const char *const scrollerStyleTitles[] = { N_("NeXTSTEP (arrows, a raised knob)"), N_("macOS (no arrows, a round knob)"),
@@ -885,6 +892,10 @@ static Option options[] = {
 	  SWITCH, NULL, NULL, N_("Sounds"), NULL, NULL, NULL, NULL, 0 },
 	{ S_ICONS, "IconPosition", N_("Open programs (not in a dock) line up from the"), "blh", CHOICE, iconPositions, iconPositionTitles,
 	  N_("Icon yard"), NULL, NULL, NULL, NULL, 0 },
+	{ S_APPEARANCE, "InterfaceStyle", N_("Style of everything (programs, title bars, scroll bars)"), "nextstep", CHOICE,
+	  interfaceStyles, interfaceStyleTitles, N_("Interface"), NULL, NULL, NULL, NULL, 0 },
+	{ S_APPEARANCE, "InterfaceCornerScale", N_("Rounded corners (macOS)"), "1", CHOICE, cornerScales, cornerScaleTitles,
+	  N_("Interface"), NULL, NULL, NULL, NULL, 0 },
 	{ S_APPEARANCE, "WorkspaceBack", N_("Workspace background"), "(solid, \"rgb:50/50/75\")", PLIST, NULL, NULL,
 	  NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_FONTS, "SystemFont", N_("Interface (every program)"), "", FONT, NULL, NULL, N_("System fonts"), NULL, NULL, NULL,
@@ -1418,6 +1429,8 @@ static Bool isGlobalKey(const char *key)
 		/* the scroll bars of every program */
 		strcmp(key, "ScrollerStyle") == 0 || strcmp(key, "ScrollerPosition") == 0 ||
 		strcmp(key, "ScrollerVisibility") == 0 ||
+		/* the look of every program */
+		strcmp(key, "InterfaceStyle") == 0 || strcmp(key, "InterfaceCornerScale") == 0 ||
 		/* the title bars: the compositor's and those programs draw themselves */
 		strcmp(key, "TitleBarStyle") == 0 || strcmp(key, "TitleBarButtons") == 0 ||
 		strcmp(key, "TitleBarButtonSize") == 0;
@@ -3754,10 +3767,46 @@ static void applyScrollers(void)
 	WMReloadWidgetPalette(wp.scr);
 }
 
+/*
+ * The look of every program, applied as it is chosen: InterfaceStyle sets the
+ * title bars and the scroll bars to the same style (each may be changed
+ * after), all written to WMGLOBAL at once; the programs and the compositor
+ * read it again and draw in it, this window first.
+ */
+static void applyInterface(const Option *o)
+{
+	static const char *const keys[] = { "InterfaceStyle", "InterfaceCornerScale", "TitleBarStyle", "ScrollerStyle", NULL };
+	int i;
+
+	if (strcmp(o->key, "InterfaceStyle") == 0) {
+		setValue(optionByKey("TitleBarStyle"), o->value);
+		setValue(optionByKey("ScrollerStyle"), o->value);
+		showValues(S_WINDOWS);
+		showTitleButtons();
+	}
+	if (wp.headless || wp.global == NULL)
+		return;
+	for (i = 0; keys[i]; i++) {
+		Option *k = optionByKey(keys[i]);
+
+		if (k == NULL)
+			continue;
+		WMSetUDStringForKey(wp.global, k->value, keys[i]);
+		free(k->saved);
+		k->saved = strdup(k->value);
+	}
+	WMSaveUserDefaults(wp.global);
+	WMReloadWidgetPalette(wp.scr);
+}
+
 static void tryOptionChanged(const Option *o)
 {
 	int i;
 
+	if (strncmp(o->key, "Interface", 9) == 0) {
+		applyInterface(o);
+		return;
+	}
 	if (strncmp(o->key, "Scroller", 8) == 0)
 		applyScrollers();
 
@@ -20779,10 +20828,8 @@ static void buildPageBox(int i)
 		WMAddBoxWidget(box, us.accountF, False, True);
 		WMAddBoxWidget(box, us.pictureF, False, True);
 	}
-	if (i == S_APPEARANCE) {
-		WMAddBoxWidget(box, ap.styleF, False, True);
-		WMAddBoxWidget(box, ap.backF, False, True);
-	}
+	if (i == S_APPEARANCE)
+		WMAddBoxWidget(box, ap.styleF, False, True);	/* then Interface, the background last */
 	if (i == S_KEYS && keysBox)
 		WMAddBoxWidget(box, keysBox, True, True);	/* the list as tall as the page */
 	for (f = 0; f < wp.nframes[i]; f++) {
@@ -20794,6 +20841,8 @@ static void buildPageBox(int i)
 			buildOptionFrame(i, f, font);
 		WMAddBoxWidget(box, wp.frames[i][f], False, True);
 	}
+	if (i == S_APPEARANCE)
+		WMAddBoxWidget(box, ap.backF, False, True);
 	if (i == S_SOUND)
 		WMAddBoxWidget(box, snd.apps, False, True);
 	if (i == S_USERS)
@@ -20963,8 +21012,10 @@ static void createContents(void)
 			createKeys();
 		else if (i == S_DISPLAYS)
 			createDisplays();
-		else if (i == S_APPEARANCE)
+		else if (i == S_APPEARANCE) {
 			createAppearance();
+			layoutSection(i);	/* Interface: the rows of the table */
+		}
 		else if (i == S_THEMES)
 			createThemes();
 		else if (i == S_MENUEDIT)

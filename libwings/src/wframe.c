@@ -75,7 +75,7 @@ static void paintFrame(WMView *view, WMPainter *p, void *data)
 	}
 
 	if (fh > 0)
-		W_PaintViewRelief(p, view, 0, fy, view->size.width, (unsigned)fh, fPtr->relief);
+		W_PaintViewBezel(p, view, W_BezelGroup, 0, fy, view->size.width, (unsigned)fh, fPtr->relief);
 	if (drawTitle) {
 		/* the title cuts the relief: clear behind it, then draw */
 		WMPaintFillRect(p, view->backColor, tx, ty, (unsigned)tw, (unsigned)th);

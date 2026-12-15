@@ -177,7 +177,17 @@ static void paintScrollView(WMView *view, WMPainter *p, void *data)
 {
 	ScrollView *sPtr = data;
 
-	WMPaintRelief(p, 0, 0, view->size.width, view->size.height, sPtr->flags.relief);
+	if (!view->screen->look.soft)
+		WMPaintRelief(p, 0, 0, view->size.width, view->size.height, sPtr->flags.relief);
+}
+
+/* the soft look: the border over the content, its rounded corners not covered */
+static void overPaintScrollView(WMView *view, WMPainter *p, void *data)
+{
+	ScrollView *sPtr = data;
+
+	if (view->screen->look.soft)
+		W_PaintBezel(p, view, W_BezelCard, 0, 0, view->size.width, view->size.height, sPtr->flags.relief);
 }
 
 static void didResize(W_ViewDelegate *self, WMView *view)
@@ -255,6 +265,7 @@ WMScrollView *WMCreateScrollView(WMWidget *parent)
 	sPtr->flags.relief = WRSunken;
 
 	WMSetViewPaintProc(sPtr->view, paintScrollView, sPtr);
+	W_SetViewOverPaintProc(sPtr->view, overPaintScrollView);
 	WMCreateEventHandler(sPtr->view, StructureNotifyMask, handleEvents, sPtr);
 	WMCreateEventHandler(sPtr->viewport, ButtonPressMask, handleWheel, sPtr);
 	W_ResizeView(sPtr->view, DEFAULT_WIDTH, DEFAULT_HEIGHT);

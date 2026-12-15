@@ -543,7 +543,7 @@ static void paintTextField(WMView *view, WMPainter *p, void *data)
 
 	if (tPtr->flags.bordered) {
 		if (tPtr->flags.beveled)
-			WMPaintRelief(p, 0, 0, (unsigned)w, (unsigned)h, WRSunken);
+			W_PaintBezel(p, view, W_BezelField, 0, 0, (unsigned)w, (unsigned)h, WRSunken);
 		else
 			WMPaintRect(p, scr->black, 0, 0, (unsigned)w, (unsigned)h);
 	}
