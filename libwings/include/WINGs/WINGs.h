@@ -1309,6 +1309,10 @@ WMInterfaceStyle WMGetInterfaceStyle(WMScreen *scr);
 void WMSetInterfaceStyle(WMScreen *scr, WMInterfaceStyle style);
 /* the radius of a kind of corner in logical pixels: 0 in the NeXTSTEP look */
 int WMInterfaceCornerRadius(WMScreen *scr, WMInterfaceCorner corner);
+/* a small window drawn in that look whatever look is in use (a settings page's choice): its title
+ * bar, a field, two buttons; width x height at x, y */
+void WMPaintInterfacePreview(WMScreen *scr, WMPainter *p, int x, int y, int width, int height,
+			     WMInterfaceStyle style);
 extern const char *WMInterfaceStyleDidChangeNotification;
 Bool WMDefaultScrollersOnLeft(WMScreen *scr);
 Bool WMDefaultScrollersAlwaysShown(WMScreen *scr);

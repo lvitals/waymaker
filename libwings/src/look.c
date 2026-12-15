@@ -227,3 +227,98 @@ void W_RoundViewCorners(WMPainter *p, W_View *view, double x, double y, double w
 	else if (behind(view, &under))
 		W_PaintRoundCorners(p, under, x, y, w, h, r);
 }
+
+/* --- a picture of each look: the choice of a settings page ------------------------------ */
+
+/* a line of text, as a picture this small shows it: a bar of the ink, its ends round */
+static void textBar(WMPainter *p, uint32_t ink, double x, double cy, double w)
+{
+	W_PaintRoundRect(p, ink, ink, x, cy - 1.5, w, 3, 1.5);
+}
+
+/* a push button, the default one (what Return does) as each look marks it */
+static void previewButton(WMPainter *p, int x, int y, int w, int h, Bool isDefault)
+{
+	WMScreen *scr = p->screen;
+	uint32_t face = W_ColorToPixel(scr->gray), text = W_ColorToPixel(scr->text), ink = text;
+
+	if (scr->look.soft) {
+		uint32_t fill = isDefault ? W_ColorToPixel(scr->accent) : face;
+		double r = W_BezelRadius(scr, W_BezelButton, (unsigned)w, (unsigned)h);
+
+		W_PaintRoundRect(p, W_MixPixels(fill, 0xffffffffu, 0.3), fill, x, y, w, h, r);
+		W_PaintRoundRectOutline(p, isDefault ? W_MixPixels(fill, 0xff000000u, 0.25) : W_MixPixels(face, text, 0.3),
+					x, y, w, h, r, 1);
+		if (isDefault)
+			ink = W_ColorToPixel(scr->nextWhite);
+		textBar(p, W_ScalePixel(ink, 0.8), x + w / 4.0, y + h / 2.0, w / 2.0);
+		return;
+	}
+	WMPaintFillRect(p, scr->gray, x, y, (unsigned)w, (unsigned)h);
+	WMPaintRelief(p, x, y, (unsigned)w, (unsigned)h, WRRaised);
+	textBar(p, W_ScalePixel(ink, 0.8), x + w / 5.0, y + h / 2.0, w * (isDefault ? 0.4 : 0.6));
+	if (isDefault) {
+		WMPixmap *arrow = W_SysPixmap(scr, W_SYSIMG_BUTTON_ARROW);
+
+		if (arrow) {
+			WMSize s = WMGetPixmapSize(arrow);
+
+			WMPaintPixmap(p, arrow, x + w - (int)s.width - 5, y + (h - (int)s.height) / 2);
+		}
+	}
+}
+
+void WMPaintInterfacePreview(WMScreen *scr, WMPainter *p, int x, int y, int width, int height,
+			     WMInterfaceStyle style)
+{
+	Bool was = scr->look.soft;
+	WMDecoration d;
+	uint32_t face, text, base;
+	int th, by, bw, bh = 20, pad = 12;
+	double r;
+
+	scr->look.soft = style == WISSoft;
+	face = W_ColorToPixel(scr->gray);
+	text = W_ColorToPixel(scr->text);
+	base = W_ColorToPixel(scr->base);
+	r = WMInterfaceCornerRadius(scr, WICWindow);
+	/* the title bar as the compositor draws it in that look, no title */
+	memset(&d, 0, sizeof(d));
+	d.title = "";
+	d.width = (unsigned)width;
+	d.focused = True;
+	WMPaintDecorationTitlePreview(scr, p, x, y, &d, scr->look.soft ? "macos" : "nextstep", NULL, 0);
+	th = WMDecorationTitleHeight(scr);
+	/* the window: the face under the bar, rounded at the bottom in the soft look */
+	WMPainterPushClip(p, x, y + th, (unsigned)width, (unsigned)WMAX(height - th, 1));
+	if (scr->look.soft) {
+		W_PaintRoundRect(p, face, face, x, y, width, height, r);
+		W_PaintRoundRectOutline(p, W_MixPixels(face, text, 0.35), x, y, width, height, r, 1);
+	} else {
+		WMPaintFillRect(p, scr->gray, x, y + th, (unsigned)width, (unsigned)(height - th));
+		WMPaintRect(p, scr->black, x, y, (unsigned)width, (unsigned)height);
+	}
+	WMPainterPopClip(p);
+	/* a label and its field */
+	textBar(p, W_ScalePixel(text, 0.7), x + pad, y + th + pad + 10, width / 5.0);
+	{
+		int fx = x + pad + width / 5 + 8, fy = y + th + pad, fw = width - (fx - x) - pad;
+
+		if (scr->look.soft) {
+			double fr = W_BezelRadius(scr, W_BezelField, (unsigned)fw, 20);
+
+			W_PaintRoundRect(p, base, base, fx, fy, fw, 20, fr);
+			W_PaintRoundRectOutline(p, W_MixPixels(face, text, 0.3), fx, fy, fw, 20, fr, 1);
+		} else {
+			WMPaintFillRect(p, scr->base, fx, fy, (unsigned)fw, 20);
+			WMPaintRelief(p, fx, fy, (unsigned)fw, 20, WRSunken);
+		}
+		textBar(p, W_ScalePixel(text, 0.45), fx + 6, fy + 10, fw / 2.0);
+	}
+	/* two buttons at the bottom right, the default one last */
+	bw = (width - 2 * pad - 8) / 3;
+	by = y + height - pad - bh;
+	previewButton(p, x + width - pad - 2 * bw - 8, by, bw, bh, False);
+	previewButton(p, x + width - pad - bw, by, bw, bh, True);
+	scr->look.soft = was;
+}

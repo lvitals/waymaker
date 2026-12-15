@@ -132,7 +132,8 @@ pass of its own.
 - [x] on-screen displays: the capsule on the base, the text's ink, the level in the accent
 - [x] notifications (compositor): rounded cards in the panels' colors, clear outside, a critical
   one edged in red; their buttons rounded
-- [ ] soft shadows under windows and menus (compositor)
+- [ ] soft shadows under windows and menus (compositor): see 6, made once and kept, off on the
+  software renderer unless asked
 
 ### Phase 5b — the dock
 
@@ -158,8 +159,38 @@ divisions, are quieter: their tones moved toward the tile's face. The compositor
 - [x] Appearance › Interface: one style for everything, applied as it is chosen (InterfaceStyle, TitleBarStyle and ScrollerStyle written to WMGLOBAL together)
 - [x] the corner scale (smaller, usual, larger, largest)
 - [x] translations (pt_BR, es, fr, de, ja, he)
-- [ ] a preview of both looks beside the choice
+- [x] a picture of each look beside the choice (`WMPaintInterfacePreview`: a small window drawn in
+  that look whatever look is in use), the one in use ringed in the accent; a click chooses it
 
 ### Phase 7 — finishing
 - [ ] the programs' own drawings (WPrefs, wterm, dockapps) take `WMInterfaceCornerRadius`
 - [ ] screenshots of both looks in the documentation
+
+## 6. Shadows, transparency and blur: what they cost
+
+Waymaker is made for limited hardware: what the soft look adds must cost nothing while nothing
+moves, and little when something does. The compositor draws with the GPU when there is one
+(wlroots chooses the renderer) and with pixman, on the CPU, when there is none.
+
+| Effect | Memory | Work | Decision |
+|---|---|---|---|
+| Shadow under windows and menus | one picture of a corner and one of an edge per radius, a few KB, shared by every window | none per frame: the scene shows the pieces as it shows any buffer; made again only when the radius or the theme changes | yes, in the soft look; a setting to turn it off; off by default on pixman |
+| Transparency of menus and panels (a whole surface at an opacity) | none | a blend of the surface over what is under it, only where it changes (the damage stays the same) | optional, off by default |
+| Blur behind menus and panels | a copy of what is behind each blurred surface | every frame where anything behind changes: read back, several passes, the damaged area grown by the blur's radius; on pixman, CPU work on each change | no |
+
+How the shadow is made, so that it stays cheap:
+
+- nine pieces around the frame (four corners, four edges; nothing under the window, which hides
+  it): the corners drawn once as a gaussian falloff, the edges a one pixel strip stretched by the
+  scene; no shadow is ever blurred at run time;
+- the pieces drawn with the frame's own nodes, moved with it, so a move or a resize only places
+  them again;
+- under the focused window a little deeper than under the others (two sets of pieces, chosen, not
+  drawn);
+- none under a maximized or a full screen window, nor while windows are moved fast on pixman, if
+  measuring says it matters.
+
+- [ ] the shadow pieces (libwings: drawn once per radius and depth) and the frame's nine nodes
+- [ ] `WindowShadow` (on, off; off by default on pixman) in WPrefs › Appearance › Interface
+- [ ] measured on limited hardware: frames per second and CPU while moving a window, with and
+  without

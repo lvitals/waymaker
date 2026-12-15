@@ -3381,6 +3381,85 @@ static int frameTitleHeight(WMFont *font)
 	return WMAX(20, (int)WMFontHeight(font) + 6);
 }
 
+/*
+ * Beside the choice of InterfaceStyle a picture of each look, the one in use
+ * ringed in the accent: a small window drawn by libwings in that look (its
+ * title bar, a field, two buttons). A click on one chooses it.
+ */
+#define LOOK_PICTURE_H 112
+#define LOOK_PICTURE_GAP 16
+
+static struct {
+	WMWidget *area;
+	Option *option;
+} ip;
+
+/* the place of picture i (0 NeXTSTEP, 1 macOS) in the area */
+static WMRect lookPicture(int i)
+{
+	WMSize s = WMGetViewSize(WMWidgetView(ip.area));
+	int w = WMIN(220, ((int)s.width - LOOK_PICTURE_GAP) / 2 - 8);
+	int x0 = ((int)s.width - 2 * w - LOOK_PICTURE_GAP) / 2;
+
+	return wmkrect(x0 + i * (w + LOOK_PICTURE_GAP), 6, (unsigned)WMAX(w, 40), LOOK_PICTURE_H - 12);
+}
+
+static void paintLooks(WMView *view, WMPainter *p, void *data)
+{
+	int i;
+
+	(void)view;
+	(void)data;
+	for (i = 0; i < 2; i++) {
+		WMRect r = lookPicture(i);
+		Bool chosen = ip.option && strcmp(ip.option->value, interfaceStyles[i]) == 0;
+
+		WMPaintInterfacePreview(wp.scr, p, r.pos.x, r.pos.y, (int)r.size.width, (int)r.size.height,
+					i ? WISSoft : WISNeXTStep);
+		if (chosen) {
+			WMColor *accent = WMAccentColor(wp.scr);
+
+			WMPaintRoundRectOutline(p, accent, r.pos.x - 4, r.pos.y - 4, r.size.width + 8, r.size.height + 8, 8, 2);
+			WMReleaseColor(accent);
+		}
+	}
+}
+
+static void looksEvent(WMEvent *event, void *data)
+{
+	int i;
+
+	(void)data;
+	if (event->type != ButtonRelease || event->button != Button1 || ip.option == NULL)
+		return;
+	for (i = 0; i < 2; i++) {
+		WMRect r = lookPicture(i);
+
+		if (event->x >= r.pos.x && event->x < r.pos.x + (int)r.size.width && event->y >= r.pos.y &&
+		    event->y < r.pos.y + (int)r.size.height && strcmp(ip.option->value, interfaceStyles[i]) != 0) {
+			setValue(ip.option, interfaceStyles[i]);
+			showValues(S_APPEARANCE);
+			tryOptionChanged(ip.option);
+			WMRedisplayWidget(ip.area);
+		}
+	}
+}
+
+/* the pictures, under the rows of the frame that holds InterfaceStyle */
+static void addLookPictures(int section, int f, WMBox *box)
+{
+	Option *o = optionByKey("InterfaceStyle");
+
+	if (o == NULL || o->section != section || o->frameIndex != f)
+		return;
+	ip.option = o;
+	ip.area = WMCreateDrawingArea((WMWidget *)wp.frames[section][f]);
+	WMSetWidgetPreferredSize(ip.area, 200, LOOK_PICTURE_H);
+	WMSetViewPaintProc(WMWidgetView(ip.area), paintLooks, NULL);
+	WMCreateEventHandler(WMWidgetView(ip.area), ButtonReleaseMask, looksEvent, NULL);
+	WMAddBoxWidget(box, ip.area, False, True);
+}
+
 static void buildOptionFrame(int section, int f, WMFont *font)
 {
 	WMBox *box = WMCreateColumnBox(wp.frames[section][f]), *row;
@@ -3447,6 +3526,7 @@ static void buildOptionFrame(int section, int f, WMFont *font)
 		}
 		WMAddBoxWidget(box, row, False, True);
 	}
+	addLookPictures(section, f, box);
 	frameBoxes[section][f] = box;
 }
 
@@ -3784,6 +3864,8 @@ static void applyInterface(const Option *o)
 		showValues(S_WINDOWS);
 		showTitleButtons();
 	}
+	if (ip.area)
+		WMRedisplayWidget(ip.area);	/* the ring on the look chosen */
 	if (wp.headless || wp.global == NULL)
 		return;
 	for (i = 0; keys[i]; i++) {
@@ -21110,6 +21192,7 @@ static void destroyContents(void)
 		if (tryAreas[i].timer)
 			WMDeleteTimerHandler(tryAreas[i].timer);
 	ntryAreas = nfontDefaults = nsliderValues = 0;
+	memset(&ip, 0, sizeof(ip));	/* the look pictures: made again with the pages */
 	soundStop();
 	powerStop();
 	th.list = NULL;
