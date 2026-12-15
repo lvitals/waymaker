@@ -9028,39 +9028,69 @@ static void iconWellMake(IconWell *w, WMWidget *parent, void (*changed)(void))
 }
 
 /*
- * --- the Dock's main tile: its icon and what its click does ---------------------------
- * DockMainIcon: the icon it shows (empty: the Waymaker logo;
- * a file, or one of the theme through the Icon Chooser). DockMainAction:
- * its click runs DockMainCommand (at first About of WPrefs) or opens the
- * main menu beside it. Saved with the page; the
- * compositor applies them as it reads them.
+ * --- the Dock's main tile: its logo and what its click does ---------------------------
+ * DockMainIcon: the logo it shows, one of a gallery: Waymaker's own first
+ * (empty: drawn by libwings), then those installed with WPrefs (logos/,
+ * beside it in the build tree, else installed), then those the user added:
+ * copied into $XDG_DATA_HOME/waymaker/logos, the only ones that can be
+ * removed. That folder is watched: what is put there or taken away shows.
+ * DockMainAction: its click runs DockMainCommand (at first About of WPrefs)
+ * or opens the main menu beside it. Saved with the page; the compositor
+ * applies them as it reads them.
  */
-#define DOCK_MAIN_LOGO "waymaker"	/* its own icon (WMCreateDockLogoPixmap) */
 #define DOCK_MAIN_COMMAND "WPrefs about"	/* what its click runs unless another command is given */
+#define LOGO_SIZE 48
+#define LOGO_LINE 3	/* the line around the one chosen */
+#define LOGO_RING (LOGO_LINE + 2)	/* it and the space between it and the logo */
+#define LOGO_GAP (2 * LOGO_RING + 2)	/* room for it between two logos */
+#define MAX_LOGOS 64
 static const char *const dockMainActions[] = { "Command", "Menu", NULL };
 static const char *const dockMainActionTitles[] = { N_("Runs a command"), N_("Opens the main menu"), NULL };
 
 static struct {
 	WMFrame *frame;
-	IconWell icon;
-	WMButton *chooseFile, *defaultIcon;
+	WMWidget *grid;	/* the logos, in rows as wide as the page */
+	WMButton *logos[MAX_LOGOS];
+	char *files[MAX_LOGOS];	/* NULL: Waymaker's own */
+	Bool own[MAX_LOGOS];	/* added by the user: can be removed */
+	int nlogos;
+	int cell, cols;	/* each logo square, as many in a row */
+	Bool read;	/* the logos read: when the page first shows */
+	Bool placed;	/* laid out with the page: what changes is laid out again */
+	char *userDir;	/* where those added are copied */
+	struct W_FolderWatch *watch;
+	WMButton *add, *remove;
 	WMLabel *actionL, *commandL, *commandHint;
 	WMPopUpButton *action;
 	WMTextField *command;
 	Bool filling;	/* the field set by the page, not typed */
 } dk;
 
-/* the icon, the click and the command as the page has them now (saved or not) */
+/* the logo of the gallery DockMainIcon names (empty: Waymaker's own), -1: another icon */
+static int dkSelected(void)
+{
+	Option *o = optionByKey("DockMainIcon");
+	int i;
+
+	for (i = 0; o && i < dk.nlogos; i++)
+		if (dk.files[i] ? strcmp(dk.files[i], o->value) == 0 : *o->value == 0)
+			return i;
+	return -1;
+}
+
+/* the logo, the click and the command as the page has them now (saved or not) */
 static void showDockMain(void)
 {
-	Option *icon = optionByKey("DockMainIcon"), *action = optionByKey("DockMainAction"),
-		*command = optionByKey("DockMainCommand");
+	Option *action = optionByKey("DockMainAction"), *command = optionByKey("DockMainCommand");
+	int sel;
 	Bool menu;
 
-	if (dk.frame == NULL || icon == NULL || action == NULL || command == NULL)
+	if (dk.frame == NULL || action == NULL || command == NULL)
 		return;
-	iconWellShow(&dk.icon, icon->value, DOCK_MAIN_LOGO);
-	WMSetButtonEnabled(dk.defaultIcon, *icon->value != 0);
+	sel = dkSelected();
+	if (dk.grid)
+		WMRedisplayWidget(dk.grid);	/* the line around the one chosen */
+	WMSetButtonEnabled(dk.remove, sel >= 0 && dk.own[sel]);
 	menu = strcasecmp(action->value, "Menu") == 0;
 	WMSetPopUpButtonSelectedItem(dk.action, menu ? 1 : 0);
 	dk.filling = True;
@@ -9071,42 +9101,274 @@ static void showDockMain(void)
 		       _("WPrefs about: who made Waymaker, its version, the computer."));
 }
 
-/* the icon chosen; its own logo again: the key goes */
-static void dkSetIcon(const char *icon)
+/* the logo chosen (NULL: Waymaker's own) */
+static void dkSetLogo(const char *file)
 {
 	Option *o = optionByKey("DockMainIcon");
 
 	if (o == NULL)
 		return;
-	setValue(o, icon && strcmp(icon, DOCK_MAIN_LOGO) != 0 ? icon : "");
+	setValue(o, file ? file : "");
 	showDockMain();
 }
 
-static void dkIconChosen(void)
+static void dkLogoClicked(WMWidget *w, void *data)
 {
-	dkSetIcon(dk.icon.value);
+	int i = WMGetButtonTag((WMButton *)w);
+
+	(void)data;
+	if (i >= 0 && i < dk.nlogos)
+		dkSetLogo(dk.files[i]);
+	else
+		showDockMain();
 }
 
-static void dkChooseFile(WMWidget *w, void *data)
+/* where logo i is in the grid */
+static void dkLogoAt(int i, int *x, int *y)
+{
+	*x = LOGO_RING + i % dk.cols * (dk.cell + LOGO_GAP);
+	*y = LOGO_RING + i / dk.cols * (dk.cell + LOGO_GAP);
+}
+
+/* the logos in rows, as many in each as the page holds */
+static void relayoutDockMain(void)
+{
+	int width = WMAX(1, wp.pw - USERS_FRAME_PAD), rows, i;
+
+	if (dk.grid == NULL)
+		return;
+	dk.cell = LOGO_SIZE + 8;
+	dk.cols = WMAX(1, (width - 2 * LOGO_RING + LOGO_GAP) / (dk.cell + LOGO_GAP));
+	for (i = 0; i < dk.nlogos; i++) {
+		int x, y;
+
+		dkLogoAt(i, &x, &y);
+		WMMoveWidget(dk.logos[i], x, y);
+		WMResizeWidget(dk.logos[i], (unsigned)dk.cell, (unsigned)dk.cell);
+	}
+	rows = WMAX(1, (dk.nlogos + dk.cols - 1) / dk.cols);
+	WMSetWidgetPreferredSize(dk.grid, 1, (unsigned)(rows * (dk.cell + LOGO_GAP) - LOGO_GAP + 2 * LOGO_RING));
+	dk.placed = True;
+	WMRedisplayWidget(dk.grid);
+}
+
+/* the logo chosen: a line around it, its picture as it is (no other background) */
+static void paintDockLogos(WMView *view, WMPainter *p, void *data)
+{
+	int sel = dkSelected(), x, y, s, t = LOGO_LINE;
+
+	(void)view;
+	(void)data;
+	if (sel < 0 || dk.cell <= 0)
+		return;
+	dkLogoAt(sel, &x, &y);
+	x -= LOGO_RING;
+	y -= LOGO_RING;
+	s = dk.cell + 2 * LOGO_RING;
+	WMPaintFillRect(p, WMSelectedColor(wp.scr), x, y, (unsigned)s, (unsigned)t);
+	WMPaintFillRect(p, WMSelectedColor(wp.scr), x, y + s - t, (unsigned)s, (unsigned)t);
+	WMPaintFillRect(p, WMSelectedColor(wp.scr), x, y, (unsigned)t, (unsigned)s);
+	WMPaintFillRect(p, WMSelectedColor(wp.scr), x + s - t, y, (unsigned)t, (unsigned)s);
+}
+
+/* a logo of the gallery, as a button (False: not an image); path kept by it */
+static Bool dkAddLogo(char *path, Bool own)
+{
+	WMPixmap *pix = path ? WMCreatePixmapFromIconName(wp.scr, path, LOGO_SIZE) :
+		WMCreateDockLogoPixmap(wp.scr, LOGO_SIZE);
+	WMButton *b;
+	const char *slash = path ? strrchr(path, '/') : NULL;
+
+	if (pix == NULL)
+		return False;
+	b = WMCreateButton(dk.grid, WBTMomentaryPush);
+	WMSetButtonImage(b, pix);
+	WMSetButtonImagePosition(b, WIPImageOnly);
+	WMReleasePixmap(pix);
+	WMSetButtonTag(b, dk.nlogos);
+	WMSetButtonAction(b, dkLogoClicked, NULL);
+	WMSetWidgetAccessibleName(b, slash ? slash + 1 : "Waymaker");
+	WMRealizeWidget(b);
+	WMMapWidget(b);
+	dk.logos[dk.nlogos] = b;
+	dk.files[dk.nlogos] = path;
+	dk.own[dk.nlogos] = own;
+	dk.nlogos++;
+	return True;
+}
+
+static void dkReadFolder(const char *given, Bool own)
+{
+	char *folder = realpath(given, NULL);	/* absolute: the value the compositor reads */
+	DIR *dir = folder ? opendir(folder) : NULL;
+	struct dirent *e;
+	char **names = NULL;
+	size_t n = 0, cap = 0, i;
+
+	while (dir && (e = readdir(dir)) != NULL) {
+		if (e->d_name[0] == '.')
+			continue;
+		if (n == cap) {
+			cap = cap ? 2 * cap : 16;
+			names = wrealloc(names, cap * sizeof(*names));
+		}
+		names[n++] = wstrdup(e->d_name);
+	}
+	if (dir)
+		closedir(dir);
+	if (n)
+		qsort(names, n, sizeof(*names), byName);
+	for (i = 0; i < n; i++) {
+		char *path = wstrprintf("%s/%s", folder, names[i]);
+
+		if (dk.nlogos >= MAX_LOGOS || !dkAddLogo(path, own))
+			wfree(path);
+		wfree(names[i]);
+	}
+	wfree(names);
+	free(folder);
+}
+
+/* the gallery read again: Waymaker's own, those installed, the user's */
+static void dkReadLogos(void)
+{
+	char installed[1024];
+	int i;
+
+	for (i = 0; i < dk.nlogos; i++) {
+		WMDestroyWidget(dk.logos[i]);
+		wfree(dk.files[i]);
+	}
+	dk.nlogos = 0;
+	dkAddLogo(NULL, False);
+	snprintf(installed, sizeof(installed), "%s/logos", wp.programDir);
+	if (access(installed, R_OK) != 0)
+		snprintf(installed, sizeof(installed), "%s/logos", WPREFS_DATADIR);
+	dkReadFolder(installed, False);
+	if (dk.userDir)
+		dkReadFolder(dk.userDir, True);
+	relayoutDockMain();
+	showDockMain();
+	if (dk.placed)
+		relayout();	/* the frame as tall as its rows */
+}
+
+static void dkFolderChanged(const char *dir, const char *name, int what, void *data)
+{
+	(void)dir;
+	(void)name;
+	(void)data;
+	if (what == WMFolderGone && dk.watch) {
+		WMUnwatchFolder(dk.watch);
+		dk.watch = NULL;
+	}
+	dkReadLogos();
+}
+
+/* the gallery read and shown, the first time the page shows: not at every opening of WPrefs */
+static void showDockLogos(void)
+{
+	char *dir, *real = NULL;
+
+	if (dk.read || dk.frame == NULL)
+		return;
+	dk.read = True;
+	dir = wxdguserdir(WXDGData, "waymaker/logos");
+	if (dir && (wmkdirhier(dir) || access(dir, R_OK) == 0))
+		real = realpath(dir, NULL);	/* named as the files read from it are */
+	if (real) {
+		dk.userDir = wstrdup(real);
+		dk.watch = WMWatchFolder(dk.userDir, dkFolderChanged, NULL);
+	}
+	free(real);
+	wfree(dir);
+	dkReadLogos();
+}
+
+/* a copy of the file in the user's folder, by its name (another free one when taken): new string, NULL: not copied */
+static char *dkCopyLogo(const char *file)
+{
+	const char *base = strrchr(file, '/') ? strrchr(file, '/') + 1 : file, *dot = strrchr(base, '.');
+	int len = dot && dot != base ? (int)(dot - base) : (int)strlen(base), in, out = -1, k;
+	char buf[8192], *path = NULL;
+	ssize_t r = 0;
+
+	if (dk.userDir == NULL || (in = open(file, O_RDONLY | O_CLOEXEC)) < 0)
+		return NULL;
+	wmkdirhier(dk.userDir);
+	for (k = 1; k < 1000 && out < 0; k++) {
+		wfree(path);
+		path = k == 1 ? wstrprintf("%s/%s", dk.userDir, base) :
+			wstrprintf("%s/%.*s-%d%s", dk.userDir, len, base, k, dot && dot != base ? dot : "");
+		out = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+		if (out < 0 && errno != EEXIST)
+			break;
+	}
+	while (out >= 0 && (r = read(in, buf, sizeof(buf))) > 0)
+		if (write(out, buf, (size_t)r) != r) {
+			r = -1;
+			break;
+		}
+	close(in);
+	if (out < 0 || close(out) != 0 || r < 0) {
+		if (out >= 0)
+			unlink(path);
+		wfree(path);
+		return NULL;
+	}
+	return path;
+}
+
+static void dkAlert(const char *text)
+{
+	WMShowAlertPanel(wp.scr, wp.win, _("Main Tile"), text, _("OK"), NULL, NULL, NULL, NULL);
+}
+
+static void dkAddImage(WMWidget *w, void *data)
 {
 	WMOpenPanel *panel = WMGetOpenPanel(wp.scr);
+	char *f, *copy;
+	WMPixmap *pix;
 
 	(void)w;
 	(void)data;
-	if (panel && WMRunModalFilePanelForDirectory(panel, wp.win, getenv("HOME"), _("Icon File"), NULL)) {
-		char *f = WMGetFilePanelFileName(panel);
-
+	if (panel == NULL || !WMRunModalFilePanelForDirectory(panel, wp.win, getenv("HOME"), _("Add an Image"), NULL))
+		return;
+	f = WMGetFilePanelFileName(panel);
+	pix = f && *f ? WMCreatePixmapFromIconName(wp.scr, f, LOGO_SIZE) : NULL;
+	if (pix == NULL) {
 		if (f && *f)
-			dkSetIcon(f);
+			dkAlert(_("That image could not be read."));
 		free(f);
+		return;
 	}
+	WMReleasePixmap(pix);
+	copy = dkCopyLogo(f);
+	free(f);
+	if (copy == NULL) {
+		dkAlert(_("That image could not be copied."));
+		return;
+	}
+	dkSetLogo(copy);	/* the one added is chosen */
+	wfree(copy);
+	dkReadLogos();	/* shown now, not only when the folder tells */
 }
 
-static void dkDefaultIcon(WMWidget *w, void *data)
+/* the logo chosen, one the user added: its file goes, Waymaker's own shown again */
+static void dkRemoveImage(WMWidget *w, void *data)
 {
+	int i = dkSelected();
+
 	(void)w;
 	(void)data;
-	dkSetIcon(NULL);
+	if (i < 0 || !dk.own[i])
+		return;
+	if (unlink(dk.files[i]) != 0 && errno != ENOENT) {
+		dkAlert(_("That image could not be removed."));
+		return;
+	}
+	dkSetLogo(NULL);
+	dkReadLogos();
 }
 
 static void dkActionChosen(WMWidget *w, void *data)
@@ -9149,45 +9411,46 @@ static WMLabel *dkLabel(WMWidget *parent, const char *text)
 
 static void createDockMain(void)
 {
-	WMBox *box, *row;
-	int k;
+	WMBox *box, *row, *clickRow, *commandRow;
+	WMSize a, c;
+	int i, k;
 
-	/* made again (another language): the old widgets went with their page */
-	wfree(dk.icon.value);
+	/* made again (another language): the old widgets went with their page, the logos read again */
+	for (i = 0; i < dk.nlogos; i++)
+		wfree(dk.files[i]);
+	if (dk.watch)
+		WMUnwatchFolder(dk.watch);
+	wfree(dk.userDir);
 	WMRemoveNotificationObserver(&dk);
 	memset(&dk, 0, sizeof(dk));
 	dk.frame = WMCreateFrame(wp.panels[S_DOCK]);
 	WMSetFrameTitle(dk.frame, _("Main Tile"));
-	box = frameBox(dk.frame, 8);
+	box = frameBox(dk.frame, WMDefaultSpacing);
 
-	/* its icon: the one it shows (a click: the Icon Chooser) */
+	/* the logos: a click chooses one */
+	dk.grid = WMCreateDrawingArea(box);
+	WMSetViewPaintProc(WMWidgetView(dk.grid), paintDockLogos, NULL);
+	WMAddBoxWidget(box, dk.grid, False, True);
+
+	/* another image added, the one chosen removed (only those added) */
 	row = WMCreateRowBox(box);
-	WMSetBoxSpacing(row, 6);
-	iconWellMake(&dk.icon, (WMWidget *)row, dkIconChosen);
-	WMAddBoxWidget(row, dk.icon.square, False, False);
-	WMSetWidgetPreferredSize(dk.icon.name, 110, 0);
-	WMAddBoxWidget(row, dk.icon.name, False, True);
+	WMSetBoxSpacing(row, WMDefaultSpacing);
+	dk.add = WMCreateButton(row, WBTMomentaryPush);
+	WMSetButtonText(dk.add, _("Add an Image..."));
+	WMSetButtonAction(dk.add, dkAddImage, NULL);
+	WMAddBoxWidget(row, dk.add, False, False);
+	dk.remove = WMCreateButton(row, WBTMomentaryPush);
+	WMSetButtonText(dk.remove, _("Remove"));
+	WMSetButtonAction(dk.remove, dkRemoveImage, NULL);
+	WMAddBoxWidget(row, dk.remove, False, False);
 	WMAddBoxSpace(row, 0, True);
 	WMMapSubwidgets(row);
 	WMAddBoxWidget(box, row, False, True);
-
-	row = WMCreateRowBox(box);
-	WMSetBoxSpacing(row, 6);
-	dk.chooseFile = WMCreateButton(row, WBTMomentaryPush);
-	WMSetButtonText(dk.chooseFile, _("Choose an Icon File..."));
-	WMSetButtonAction(dk.chooseFile, dkChooseFile, NULL);
-	WMAddBoxWidget(row, dk.chooseFile, False, False);
-	dk.defaultIcon = WMCreateButton(row, WBTMomentaryPush);
-	WMSetButtonText(dk.defaultIcon, _("Waymaker Logo"));
-	WMSetButtonAction(dk.defaultIcon, dkDefaultIcon, NULL);
-	WMAddBoxWidget(row, dk.defaultIcon, False, False);
-	WMAddBoxSpace(row, 0, True);
-	WMMapSubwidgets(row);
-	WMAddBoxWidget(box, row, False, True);
+	WMAddBoxSpace(box, WMSmallSpacing, False);	/* the logo apart from its click */
 
 	/* its click */
-	row = WMCreateRowBox(box);
-	WMSetBoxSpacing(row, 10);
+	clickRow = row = WMCreateRowBox(box);
+	WMSetBoxSpacing(row, WMDefaultSpacing);
 	dk.actionL = dkLabel((WMWidget *)row, _("A click"));
 	WMAddBoxWidget(row, dk.actionL, False, True);
 	dk.action = WMCreatePopUpButton(row);
@@ -9196,19 +9459,26 @@ static void createDockMain(void)
 	WMSetPopUpButtonAction(dk.action, dkActionChosen, NULL);
 	WMSetWidgetAccessibleName(dk.action, _("A click"));
 	WMAddBoxWidget(row, dk.action, True, True);
-	WMMapSubwidgets(row);
 	WMAddBoxWidget(box, row, False, True);
 
-	row = WMCreateRowBox(box);
-	WMSetBoxSpacing(row, 10);
+	commandRow = row = WMCreateRowBox(box);
+	WMSetBoxSpacing(row, WMDefaultSpacing);
 	dk.commandL = dkLabel((WMWidget *)row, _("Command"));
 	WMAddBoxWidget(row, dk.commandL, False, True);
 	dk.command = WMCreateTextField(row);
 	WMSetWidgetAccessibleName(dk.command, _("Command"));
 	WMAddNotificationObserver(dkCommandChanged, &dk, WMTextDidChangeNotification, dk.command);
 	WMAddBoxWidget(row, dk.command, True, True);
-	WMMapSubwidgets(row);
 	WMAddBoxWidget(box, row, False, True);
+
+	/* the two labels as wide as the wider: the pop-up and the field start together */
+	a = WMGetWidgetPreferredSize(dk.actionL);
+	c = WMGetWidgetPreferredSize(dk.commandL);
+	WMSetWidgetPreferredSize(dk.actionL, a.width > c.width ? a.width : c.width, 0);
+	WMSetWidgetPreferredSize(dk.commandL, a.width > c.width ? a.width : c.width, 0);
+	WMMapSubwidgets(clickRow);
+	WMMapSubwidgets(commandRow);
+
 	dk.commandHint = WMCreateLabel(box);
 	WMSetLabelWraps(dk.commandHint, True);
 	WMSetLabelTextAlignment(dk.commandHint, WALeft);
@@ -19478,6 +19748,8 @@ static void showSection(int section)
 	}
 	if (section == S_USERS)
 		showGallery();
+	if (section == S_DOCK)
+		showDockLogos();
 	WMSetLabelText(wp.header, pageTitle(section));
 	WMSetLabelText(wp.description, _(sections[section].description));
 	snprintf(command, sizeof(command), "WPrefs %s", sections[section].id);
@@ -20425,6 +20697,7 @@ static void relayout(void)
 	relayoutSound();	/* after the options: its frames over theirs */
 	relayoutPower();
 	relayoutUsers();
+	relayoutDockMain();
 	dfa.placed = True;
 	relayoutDockApps();
 	/*

@@ -118,6 +118,9 @@ install: FORCE WPrefs
 	cp $(ICONS) $(DESTDIR)$(DATADIR)/WPrefs/
 	mkdir -p $(DESTDIR)$(DATADIR)/WPrefs/faces
 	cp faces/*.svg $(DESTDIR)$(DATADIR)/WPrefs/faces/
+	rm -rf $(DESTDIR)$(DATADIR)/WPrefs/logos	# a logo renamed or taken away goes from there too
+	mkdir -p $(DESTDIR)$(DATADIR)/WPrefs/logos
+	cp logos/*.svg $(DESTDIR)$(DATADIR)/WPrefs/logos/
 	cp data/DefaultApps $(DESTDIR)$(DATADIR)/WPrefs/
 	cp xpm/WPrefs.xpm $(DESTDIR)$(DATADIR)/WPrefs/
 	cp xpm/WPrefs.xpm $(DESTDIR)$(DATADIR)/pixmaps/

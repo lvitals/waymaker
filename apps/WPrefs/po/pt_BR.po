@@ -3578,11 +3578,11 @@ msgstr "Dígitos"
 msgid "Appearance..."
 msgstr "Aparência..."
 
-msgid "Choose an Icon File..."
-msgstr "Escolher um arquivo de ícone..."
+msgid "Add an Image..."
+msgstr "Adicionar imagem..."
 
-msgid "Icon File"
-msgstr "Arquivo de ícone"
+msgid "Add an Image"
+msgstr "Adicionar imagem"
 
 msgid "Main Tile"
 msgstr "Ícone principal"
@@ -3593,8 +3593,14 @@ msgstr "Executa um comando"
 msgid "Opens the main menu"
 msgstr "Abre o menu principal"
 
-msgid "Waymaker Logo"
-msgstr "Logo do Waymaker"
+msgid "That image could not be read."
+msgstr "Essa imagem não pôde ser lida."
+
+msgid "That image could not be copied."
+msgstr "Essa imagem não pôde ser copiada."
+
+msgid "That image could not be removed."
+msgstr "Essa imagem não pôde ser removida."
 
 msgid "A click"
 msgstr "Um clique"
