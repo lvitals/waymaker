@@ -286,3 +286,9 @@ msgstr "wterm: -show にはファイルが必要です\n"
 
 msgid "wterm: cannot read %s: %s\n"
 msgstr "wterm: %s を読み込めません: %s\n"
+
+msgid "Opacity"
+msgstr "不透明度"
+
+msgid "How much the background hides what is behind the window: all of it at 100%; less, it shows through. The text stays solid."
+msgstr "背景がウィンドウの後ろをどれだけ隠すか: 100% ですべて、それ未満では透けて見えます。文字は不透明のままです。"

@@ -2981,8 +2981,8 @@ msgstr "Oberfläche"
 msgid "Style of everything (programs, title bars, scroll bars)"
 msgstr "Gesamtstil (Programme, Titel, Bildlauf)"
 
-msgid "Rounded corners (macOS)"
-msgstr "Abgerundete Ecken (macOS)"
+msgid "Rounded corners"
+msgstr "Abgerundete Ecken"
 
 msgid "NeXTSTEP (square, raised edges)"
 msgstr "NeXTSTEP (eckig, erhabene Kanten)"
@@ -3001,3 +3001,15 @@ msgstr "Größer"
 
 msgid "Largest"
 msgstr "Am größten"
+
+msgid "Window shadow"
+msgstr "Fensterschatten"
+
+msgid "Menu translucency"
+msgstr "Menütransparenz"
+
+msgid "Light"
+msgstr "Leicht"
+
+msgid "Strong"
+msgstr "Stark"

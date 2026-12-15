@@ -286,3 +286,9 @@ msgstr "wterm: -show demande un fichier\n"
 
 msgid "wterm: cannot read %s: %s\n"
 msgstr "wterm: impossible de lire %s : %s\n"
+
+msgid "Opacity"
+msgstr "Opacité"
+
+msgid "How much the background hides what is behind the window: all of it at 100%; less, it shows through. The text stays solid."
+msgstr "Combien le fond cache ce qui est derrière la fenêtre : tout à 100 % ; moins, on voit à travers. Le texte reste net."

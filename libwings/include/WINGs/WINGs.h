@@ -898,6 +898,8 @@ WMPixmap *WMGetSystemPixmap(WMScreen *scr, int image);	/* retained, release it *
 /* Coordinates are relative to the view being painted; output is clipped. */
 WMScreen *WMPainterScreen(WMPainter *p);
 void WMPaintFillRect(WMPainter *p, WMColor *color, int x, int y, unsigned width, unsigned height);
+/* the rectangle made the color, its alpha too, not blended: a see-through background painted again */
+void WMPaintSetRect(WMPainter *p, WMColor *color, int x, int y, unsigned width, unsigned height);
 void WMPaintRect(WMPainter *p, WMColor *color, int x, int y, unsigned width, unsigned height);
 void WMPaintLine(WMPainter *p, WMColor *color, int x1, int y1, int x2, int y2);
 void WMPaintPoint(WMPainter *p, WMColor *color, int x, int y);

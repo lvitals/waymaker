@@ -53,6 +53,7 @@ typedef struct {
 	int cursorBlinkTime;	/* milliseconds */
 	Bool boldIsBright;	/* bold text in colors 0-7 uses 8-15 */
 	int wheelScrollLines;
+	int opacity;	/* the background, in percent: 100 opaque; less, what is behind the window shows through */
 	const char *cutChars;	/* characters that end a word for double click selection */
 	const char *highlightColor, *highlightTextColor;	/* selection; NULL: reverse video */
 	const char *keys[TV_ACTION_COUNT];	/* bindings; NULL: TVDefaultKeys */

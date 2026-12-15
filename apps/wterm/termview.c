@@ -59,6 +59,7 @@ struct TermView {
 	/* as configured: what a program's change goes back to (OSC 104, 110...) */
 	WMColor *basePalette[256];
 	WMColor *baseFg, *baseBg, *baseCursor;
+	WMColor *bgSeen;	/* the background at cfg.opacity: NULL, opaque */
 	struct {
 		uint32_t rgb;
 		WMColor *color;
@@ -263,6 +264,12 @@ static void makePalette(TermView *tv, const TermConfig *cfg)
 	tv->baseFg = WMRetainColor(tv->fg);
 	tv->baseBg = WMRetainColor(tv->bg);
 	tv->baseCursor = WMRetainColor(tv->cursorColor);
+	if (cfg->opacity > 0 && cfg->opacity < 100) {
+		int o = WMAX(cfg->opacity, 50);	/* never so little that what is behind gets in the way of the text */
+
+		tv->bgSeen = WMCreateRGBAColor(scr, WMRedComponentOfColor(tv->bg), WMGreenComponentOfColor(tv->bg),
+					       WMBlueComponentOfColor(tv->bg), (unsigned short)(o * 65535 / 100), True);
+	}
 }
 
 static void releasePalette(TermView *tv)
@@ -283,6 +290,8 @@ static void releasePalette(TermView *tv)
 	WMReleaseColor(tv->cursorColor);
 	WMReleaseColor(tv->hlBg);
 	WMReleaseColor(tv->hlFg);
+	WMReleaseColor(tv->bgSeen);
+	tv->bgSeen = NULL;
 	tv->fg = tv->bg = tv->cursorColor = tv->hlBg = tv->hlFg = NULL;
 }
 
@@ -749,7 +758,10 @@ static void paintCell(TermView *tv, WMPainter *p, VTCell *cell, int row, int col
 		if (fgc == bgc)
 			fgc = tv->bg;
 	}
-	WMPaintFillRect(p, bgc, x, y, (unsigned)(tv->cw * width), (unsigned)tv->ch);
+	if (bgc == tv->bg && tv->bgSeen)
+		WMPaintSetRect(p, tv->bgSeen, x, y, (unsigned)(tv->cw * width), (unsigned)tv->ch);
+	else
+		WMPaintFillRect(p, bgc, x, y, (unsigned)(tv->cw * width), (unsigned)tv->ch);
 	if (cell->image)
 		paintImageTile(tv, p, cell, x, y);
 	if (cell->ch && cell->ch != ' ' && !hidden) {
@@ -806,7 +818,12 @@ static void paintBackground(WMView *view, WMPainter *p, void *data)
 	TermView *tv = data;
 	WMSize size = WMGetViewSize(view);
 
-	WMPaintFillRect(p, colorOf(tv, VT_DEFAULT_BG, False), 0, 0, size.width, size.height);
+	WMColor *bg = colorOf(tv, VT_DEFAULT_BG, False);
+
+	if (bg == tv->bg && tv->bgSeen)
+		WMPaintSetRect(p, tv->bgSeen, 0, 0, size.width, size.height);	/* see-through: not blended over the window */
+	else
+		WMPaintFillRect(p, bg, 0, 0, size.width, size.height);
 }
 
 /*

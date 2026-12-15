@@ -29,6 +29,7 @@
 #define INDICATOR_EDGE 4
 #define SOFT_ROW_INSET 4	/* the soft look: a lit row this far from the menu's sides */
 #define CHEVRON 3	/* the soft look: the half width of the chevrons of the indicator */
+#define CHECK_ROOM 18	/* the soft look: a column at the left of the menu for the check of the item chosen */
 #define DEFAULT_HEIGHT 20
 #define MIN_ROWS 3		/* a scrolling menu: an arrow at each end and an item between */
 #define MIN_SPAN_ROWS 10	/* the rows a menu may show from a window shorter than them */
@@ -206,13 +207,26 @@ static void paintArrow(WMPainter *p, WMScreen *scr, int index, int y, int width,
 	WMPaintPixmap(p, arrow, (width - (int)as.width) / 2, y + (itemHeight - (int)as.height) / 2);
 }
 
+/* the soft look: the menu's column for the check, at the left of its text (a pop up, not a pull down) */
+static int checkRoom(PopUpButton *bPtr)
+{
+	return bPtr->view->screen->look.soft && !bPtr->flags.pullsDown ? CHECK_ROOM : 0;
+}
+
+/* a check mark, as the soft look marks the item chosen, centered on cx, cy */
+static void paintCheck(WMPainter *p, WMColor *ink, double cx, double cy)
+{
+	WMPaintCapsule(p, ink, cx - 4, cy, cx - 1.2, cy + 3, 0.9);
+	WMPaintCapsule(p, ink, cx - 1.2, cy + 3, cx + 4, cy - 3.5, 0.9);
+}
+
 static void paintMenu(WMView *view, WMPainter *p, void *data)
 {
 	PopUpButton *bPtr = data;
 	WMScreen *scr = view->screen;
 	int itemHeight = (int)bPtr->view->size.height, width = (int)view->size.width;
 	int yo = (itemHeight - (int)WMFontHeight(scr->normalFont)) / 2;
-	int r, room = imageRoom(bPtr);
+	int r, cr = checkRoom(bPtr), room = imageRoom(bPtr);
 
 	for (r = 0; r < bPtr->visibleRows; r++) {
 		int i = rowContent(bPtr, r), y = r * itemHeight;
@@ -247,14 +261,16 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 				WMPaintFillRect(p, scr->selected, W_RELIEF_LEAD, y + W_RELIEF_LEAD, (unsigned)(width - W_RELIEF_SIZE), (unsigned)(itemHeight - W_RELIEF_SIZE));
 			WMPaintRelief(p, 0, y, (unsigned)width, (unsigned)itemHeight, WRRaised);
 		}
-		paintItemImage(p, item, TEXT_LEAD, y, itemHeight);
+		paintItemImage(p, item, TEXT_LEAD + cr, y, itemHeight);
 		if (title) {
 			WMPainterPushClip(p, 2 * W_RELIEF_LEAD, y, (unsigned)(width - 4 * W_RELIEF_LEAD), (unsigned)itemHeight);
 			WMPaintString(p, scr->normalFont, !WMGetMenuItemEnabled(item) ? scr->disabledText : hl ? scr->selectedText :
-				      scr->text, TEXT_LEAD + room, y + yo, title, (int)strlen(title));
+				      scr->text, TEXT_LEAD + cr + room, y + yo, title, (int)strlen(title));
 			WMPainterPopClip(p);
 		}
-		if (!bPtr->flags.pullsDown && i == bPtr->selectedItemIndex) {
+		if (cr && i == bPtr->selectedItemIndex) {
+			paintCheck(p, hl ? scr->selectedText : scr->text, (TEXT_LEAD + cr) / 2.0 + 1, y + itemHeight / 2.0);
+		} else if (!bPtr->flags.pullsDown && i == bPtr->selectedItemIndex) {
 			WMPixmap *ind = W_SysPixmap(scr, W_SYSIMG_POPUP_INDICATOR);
 			WMSize is = WMGetPixmapSize(ind);
 
@@ -348,6 +364,9 @@ static void openMenu(PopUpButton *bPtr)
 
 	if (count == 0 || h <= 0)
 		return;
+	/* the soft look: the column of the check at the left, out of the button, its text over the button's */
+	width += (unsigned)checkRoom(bPtr);
+	pos.x -= W_ScreenLength(bPtr->view, (unsigned)checkRoom(bPtr));
 	/* as wide as the button, or as its items need when that is more (a button made narrow) */
 	W_ResizeView(bPtr->menuView, width, (unsigned)(count * h));
 	/* at the zoom of the window (large text): the list as large as the button it opens from;
@@ -406,6 +425,8 @@ static void openMenu(PopUpButton *bPtr)
 
 		if (pos.x + wide > right)
 			pos.x = WMAX(area.pos.x, right - wide);
+		if (pos.x < area.pos.x)
+			pos.x = area.pos.x;	/* the column of the check out of the button, not off the monitor */
 		if (y + total > bottom)
 			y = bottom - total;
 		if (y < top)

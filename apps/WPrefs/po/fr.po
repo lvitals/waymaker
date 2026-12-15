@@ -2981,8 +2981,8 @@ msgstr "Interface"
 msgid "Style of everything (programs, title bars, scroll bars)"
 msgstr "Style général (programmes, titres, défilement)"
 
-msgid "Rounded corners (macOS)"
-msgstr "Coins arrondis (macOS)"
+msgid "Rounded corners"
+msgstr "Coins arrondis"
 
 msgid "NeXTSTEP (square, raised edges)"
 msgstr "NeXTSTEP (carré, bords en relief)"
@@ -3001,3 +3001,15 @@ msgstr "Plus grands"
 
 msgid "Largest"
 msgstr "Les plus grands"
+
+msgid "Window shadow"
+msgstr "Ombre des fenêtres"
+
+msgid "Menu translucency"
+msgstr "Transparence des menus"
+
+msgid "Light"
+msgstr "Légère"
+
+msgid "Strong"
+msgstr "Forte"

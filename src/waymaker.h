@@ -201,6 +201,10 @@ struct wm_view {
 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_handle;	/* the window to capture (shot.c) */
 	struct wlr_scene_buffer *title, *resizebar;	/* drawn by libwings */
 	struct wlr_scene_rect *sides[2];	/* the frame's sides along the window, outside it: left, right */
+	struct wlr_scene_tree *shadow;	/* the soft look: under the frame, its pieces around it (WindowShadow) */
+	struct wlr_scene_buffer *shadow_piece[8];
+	int shadow_set;	/* the pieces shown: 0 none, 1 an unfocused window's, 2 the focused one's */
+	unsigned shadow_gen;	/* of the cache they came from */
 	struct wlr_xdg_toplevel_decoration_v1 *decoration;
 	struct wlr_server_decoration *kde_decoration;	/* when the client speaks KDE's protocol instead */
 	bool ssd;	/* the frame is ours */
@@ -551,8 +555,10 @@ void snap_resist(struct wm_server *server, double *dx, double *dy);
 bool snap_release(struct wm_server *server);
 void snap_cancel(void);
 void frame_apply_fonts(struct wm_server *server);
+void frame_shadow_reset(void);	/* the windows' shadows made again from the look of now */
 void menus_apply_fonts(void);
 void menus_apply_behaviour(void);
+void embed_apply_opacity(void);	/* TranslucentMenus on the menus shown */
 bool rootmenu_close_open(void);
 
 /* workspace.c */

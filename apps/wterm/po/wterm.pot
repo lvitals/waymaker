@@ -226,19 +226,13 @@ msgstr ""
 msgid "The 16 colors programs choose from: the eight usual ones, then their bright ones."
 msgstr ""
 
+msgid "Opacity"
+msgstr ""
+
+msgid "How much the background hides what is behind the window: all of it at 100%; less, it shows through. The text stays solid."
+msgstr ""
+
 msgid "Close"
-msgstr ""
-
-msgid "The program of %s could not be started."
-msgstr ""
-
-msgid "No program opens %s."
-msgstr ""
-
-msgid "Open Link"
-msgstr ""
-
-msgid "OK"
 msgstr ""
 
 msgid "%d of %d"
@@ -254,6 +248,9 @@ msgid "Next"
 msgstr ""
 
 msgid "Match Case"
+msgstr ""
+
+msgid "Open Link"
 msgstr ""
 
 msgid "Copy Link"

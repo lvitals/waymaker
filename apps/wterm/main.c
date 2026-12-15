@@ -181,6 +181,7 @@ static void loadDefaults(TermConfig *cfg, const char **title)
 		if ((s = defString(ud, TVActionNames[i])) != NULL)
 			cfg->keys[i] = s;
 	defInt(ud, "saveLines", &cfg->saveLines);
+	defInt(ud, "opacity", &cfg->opacity);
 	defBool(ud, "unlimitedScrollback", &cfg->unlimitedScrollback);
 	defInt(ud, "internalBorder", &cfg->border);
 	defInt(ud, "cursorBlinkTime", &cfg->cursorBlinkTime);
@@ -243,6 +244,7 @@ static void printConfig(const TermConfig *cfg, const char *title)
 	       cfg->cursorBlinkTime > 0 ? cfg->cursorBlinkTime : 500);
 	printf("  visualBell = %s;\n", cfg->visualBell ? "YES" : "NO");
 	printf("  saveLines = %d;\n", cfg->saveLines);
+	printf("  opacity = %d;   /* the background, in percent: 100 opaque */\n", cfg->opacity);
 	printf("  unlimitedScrollback = %s;   /* YES: every line kept, saveLines ignored */\n",
 	       cfg->unlimitedScrollback ? "YES" : "NO");
 	printf("  scrollBar = %s;\n", cfg->scrollBar ? "YES" : "NO");
@@ -491,6 +493,7 @@ int main(int argc, char **argv)
 	config.cols = 100;
 	config.rows = 30;
 	config.saveLines = 1000;
+	config.opacity = 100;
 	config.scrollBar = True;
 	config.scrollTtyOutput = False;
 	config.scrollTtyKeypress = True;

@@ -682,6 +682,12 @@ msgstr ""
 msgid "Largest"
 msgstr ""
 
+msgid "Light"
+msgstr ""
+
+msgid "Strong"
+msgstr ""
+
 msgid "NeXTSTEP (arrows, a raised knob)"
 msgstr ""
 
@@ -1327,7 +1333,13 @@ msgstr ""
 msgid "Interface"
 msgstr ""
 
-msgid "Rounded corners (macOS)"
+msgid "Rounded corners"
+msgstr ""
+
+msgid "Window shadow"
+msgstr ""
+
+msgid "Menu translucency"
 msgstr ""
 
 msgid "Workspace background"

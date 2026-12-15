@@ -22,6 +22,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <wlr/types/wlr_output_layout.h>
 
 #include <WINGs/WINGs.h>
@@ -282,6 +283,43 @@ static void tick_update(void)
 	wl_event_source_timer_update(embed.tick, ms < 0 ? 0 : ms > 0 ? ms : 1);
 }
 
+/*
+ * TranslucentMenus (NO by default; Light, Medium, Strong): the compositor's
+ * menus a little see-through, never so much that they read less well. The
+ * whole surface at one opacity: the scene blends it only where something
+ * changes, no copy, no blur.
+ */
+static const struct {
+	const char *name;
+	float opacity;
+} menuLevels[] = { { "Light", 0.95f }, { "Medium", 0.90f }, { "Strong", 0.84f }, { "YES", 0.95f } };
+static float menu_opacity(const struct embed_surface *es)
+{
+	WMSurfaceKind k = es->surface->kind;
+	const char *s;
+	size_t i;
+
+	if (k != WMSurfacePopup && k != WMSurfaceMenu && k != WMSurfaceAttachedMenu)
+		return 1;
+	s = defaults_string("TranslucentMenus", "NO");
+	for (i = 0; i < sizeof(menuLevels) / sizeof(menuLevels[0]); i++)
+		if (strcasecmp(s, menuLevels[i].name) == 0)
+			return menuLevels[i].opacity;
+	return 1.0f;
+}
+
+/* TranslucentMenus changed: the menus shown take it */
+void embed_apply_opacity(void)
+{
+	struct embed_surface *es;
+
+	wl_list_for_each(es, &embed.surfaces, link) {
+		wlr_scene_buffer_set_opacity(es->node, menu_opacity(es));
+		if (es->title)
+			wlr_scene_buffer_set_opacity(es->title, menu_opacity(es));
+	}
+}
+
 static void eMapSurface(WMBackend *b, WMSurface *s, Bool mapped)
 {
 	struct embed_surface *es = ES(s);
@@ -296,6 +334,7 @@ static void eMapSurface(WMBackend *b, WMSurface *s, Bool mapped)
 		wlr_scene_node_raise_to_top(&es->node->node);
 		if (es->title)
 			wlr_scene_node_raise_to_top(&es->title->node);
+		wlr_scene_buffer_set_opacity(es->node, menu_opacity(es));
 	}
 	wlr_scene_node_set_enabled(&es->node->node, mapped);
 	if (es->title)

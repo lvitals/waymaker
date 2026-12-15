@@ -29,6 +29,7 @@ void frame_apply_fonts(struct wm_server *server)
 	WMReloadWidgetPalette(frame_screen());
 	if (name)
 		WMSetDecorationFont(frame_screen(), name);
+	frame_shadow_reset();	/* the radius, the look: the shadows made again */
 	wl_list_for_each(v, &server->views, link) {
 		v->painted.valid = false;
 		if (v->mapped)
@@ -129,6 +130,7 @@ void preferences_apply(struct wm_server *server)
 	displays_apply(server);	/* first: the rest follows the monitors */
 	background_apply(server);
 	frame_apply_fonts(server);
+	embed_apply_opacity();
 	menus_apply_fonts();
 	menus_apply_behaviour();
 	input_apply_mouse(server);

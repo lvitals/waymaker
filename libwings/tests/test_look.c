@@ -406,6 +406,15 @@ static void testSoftLook(void)
 		WMHandleEvent(&ev);
 		/* a copy torn off beside it: the close button in its title */
 		WMTearOffMenu(menu, 480, 220);
+		/* the pop up button's list open: the item chosen checked at its left */
+		memset(&ev, 0, sizeof(ev));
+		ev.type = ButtonPress;
+		ev.button = Button1;
+		ev.window = WMWidgetView(popup);
+		ev.x = 20;
+		ev.y = (int)WMWidgetHeight(popup) / 2;
+		WMHandleEvent(&ev);
+		WMFlushScreen(tScreen);
 		if (getenv("WINGS_LOOK_SNAPSHOT"))
 			tSnapshot(tScreen, getenv("WINGS_LOOK_SNAPSHOT"));
 		WMCloseMenu(menu);

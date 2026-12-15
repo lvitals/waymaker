@@ -1825,3 +1825,45 @@ void W_RestoreRoundCorners(WMPainter *p, W_RoundCorners *c)
 	wfree(c->px);
 	wfree(c);
 }
+
+/*
+ * The shadow of a window with corners of radius r, for the compositor to cut
+ * in pieces (WBackend.h): a size x size picture, the window's shape the
+ * middle of it, extent pixels from each side; black falling off from its
+ * edge as a gaussian, alpha at the edge, nothing at extent pixels; nothing
+ * under the shape itself (a window drawn translucent stays clear). Drawn
+ * once per radius and depth, not per frame.
+ */
+void WMPaintWindowShadow(uint32_t *pixels, int size, size_t stride, int extent, double r, double alpha)
+{
+	double c = size / 2.0, h = c - extent, sigma = extent / 2.5;
+	int x, y;
+
+	if (extent <= 0 || h <= 0)
+		return;
+	r = WMIN(r, h);
+	for (y = 0; y < size; y++) {
+		uint32_t *row = pixels + (size_t)y * stride;
+
+		for (x = 0; x < size; x++) {
+			double qx = fabs(x + 0.5 - c) - (h - r), qy = fabs(y + 0.5 - c) - (h - r);
+			double ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0;
+			double d = sqrt(ox * ox + oy * oy) + WMIN(WMAX(qx, qy), 0.0) - r;
+			double outside = d <= -0.5 ? 0 : d >= 0.5 ? 1 : d + 0.5;
+			double a = alpha * exp(-(d > 0 ? d * d : 0) / (2 * sigma * sigma)) * outside;
+
+			if (d >= extent)
+				a = 0;
+			row[x] = (uint32_t)(a * 255 + 0.5) << 24;	/* black, premultiplied */
+		}
+	}
+}
+
+/* the pixels of the rectangle made the color, its alpha too: not blended over what was there
+ * (a translucent background, painted again and again, stays as translucent) */
+void WMPaintSetRect(WMPainter *p, WMColor *color, int x, int y, unsigned width, unsigned height)
+{
+	if (color == NULL || width == 0 || height == 0)
+		return;
+	W_PaintSetRect(p, x, y, width, height, W_ColorToPixel(color));
+}

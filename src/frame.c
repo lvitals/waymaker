@@ -225,6 +225,190 @@ void frame_sides(struct wm_view *view, int height, int rh)
 	place_rect(view, 1, w, th, s, down, rgba);
 }
 
+/*
+ * The shadow of a window in the soft look (WindowShadow): eight pieces
+ * around the frame, cut from one picture libwings draws once per depth
+ * (WMPaintWindowShadow): four corners, four edges of one pixel the scene
+ * stretches. Nothing is drawn per frame or per move: the pieces are placed
+ * again when the frame changes, made again only when the look does (the
+ * radius, a theme). The focused window's deeper. They take no clicks.
+ */
+/* WindowShadow: NO, Light, Medium (the default; YES too), Strong: how far and how dark, the
+ * focused window's and the others' */
+static const struct {
+	const char *name;
+	int extent[2];	/* unfocused, focused */
+	double alpha[2];
+} shadowLevels[] = {
+	{ "Light", { 7, 12 }, { 0.14, 0.24 } },
+	{ "Medium", { 10, 18 }, { 0.20, 0.34 } },
+	{ "Strong", { 14, 26 }, { 0.28, 0.48 } },
+};
+
+/* the level chosen, -1: none */
+static int shadow_level(void)
+{
+	const char *s = defaults_string("WindowShadow", "Medium");
+	size_t i;
+
+	for (i = 0; i < sizeof(shadowLevels) / sizeof(shadowLevels[0]); i++)
+		if (strcasecmp(s, shadowLevels[i].name) == 0)
+			return (int)i;
+	return defaults_bool("WindowShadow", true) ? 1 : -1;	/* YES, NO, as before the levels */
+}
+
+static struct {
+	struct wlr_buffer *piece[8];	/* top left, top, top right, left, right, bottom left, bottom, bottom right */
+	int extent, radius, corner;	/* corner: a corner piece's side (extent + radius) */
+	bool made;
+} shadowSets[2];
+static unsigned shadowGen = 1;
+
+/* the pieces made again from the look of now (a theme, a radius changed) */
+void frame_shadow_reset(void)
+{
+	int s, i;
+
+	for (s = 0; s < 2; s++) {
+		for (i = 0; i < 8; i++)
+			if (shadowSets[s].piece[i])
+				wlr_buffer_drop(shadowSets[s].piece[i]);
+		memset(&shadowSets[s], 0, sizeof(shadowSets[s]));
+	}
+	shadowGen++;
+}
+
+static bool shadow_takes_no_input(struct wlr_scene_buffer *buffer, double *sx, double *sy)
+{
+	(void)buffer;
+	(void)sx;
+	(void)sy;
+	return false;
+}
+
+/* WindowShadow (Medium by default): in the soft look only, whatever draws the screen */
+static bool shadow_wanted(void)
+{
+	return WMGetInterfaceStyle(paintScreen) == WISSoft && shadow_level() >= 0;
+}
+
+/* the pieces of set s (0 unfocused, 1 focused), made the first time */
+static bool shadow_set(int s)
+{
+	int level = shadow_level(), extent, radius, c, t, i;
+	uint32_t *pic;
+	/* x, y, width, height of each piece in the picture, in corners (c) and middles (1) */
+	int box[8][4];
+
+	if (shadowSets[s].made)
+		return shadowSets[s].piece[0] != NULL;
+	shadowSets[s].made = true;
+	if (level < 0)
+		return false;
+	extent = shadowLevels[level].extent[s];
+	radius = WMInterfaceCornerRadius(paintScreen, WICWindow);
+	c = extent + radius;
+	t = 2 * c + 1;
+	pic = calloc((size_t)t * (size_t)t, 4);
+	if (pic == NULL)
+		return false;
+	WMPaintWindowShadow(pic, t, (size_t)t, extent, radius, shadowLevels[level].alpha[s]);
+	{
+		int b[8][4] = { { 0, 0, c, c }, { c, 0, 1, c }, { c + 1, 0, c, c }, { 0, c, c, 1 },
+				{ c + 1, c, c, 1 }, { 0, c + 1, c, c }, { c, c + 1, 1, c }, { c + 1, c + 1, c, c } };
+
+		memcpy(box, b, sizeof(box));
+	}
+	for (i = 0; i < 8; i++) {
+		struct pixel_buffer *pb = pixbuf_create(box[i][2], box[i][3]);
+		int y;
+
+		if (pb == NULL)
+			break;
+		for (y = 0; y < box[i][3]; y++)
+			memcpy(pb->data + (size_t)y * box[i][2], pic + (size_t)(box[i][1] + y) * t + box[i][0],
+			       (size_t)box[i][2] * 4);
+		shadowSets[s].piece[i] = &pb->base;	/* kept: every window shows it */
+	}
+	free(pic);
+	if (i < 8) {
+		while (i-- > 0) {
+			wlr_buffer_drop(shadowSets[s].piece[i]);
+			shadowSets[s].piece[i] = NULL;
+		}
+		return false;
+	}
+	shadowSets[s].extent = extent;
+	shadowSets[s].radius = radius;
+	shadowSets[s].corner = c;
+	return true;
+}
+
+/* the shadow around the frame fx, fy, fw x fh (in the frame's tree), or none */
+static void frame_shadow(struct wm_view *view, bool shown, int fx, int fy, int fw, int fh)
+{
+	int s = view->focused ? 1 : 0, i, e, r, c, dy;
+	int at[8][4];
+
+	if (!shown || !shadow_wanted() || !shadow_set(s)) {
+		if (view->shadow)
+			wlr_scene_node_set_enabled(&view->shadow->node, false);
+		return;
+	}
+	if (view->shadow == NULL) {
+		view->shadow = wlr_scene_tree_create(view->scene_tree);
+		if (view->shadow == NULL)
+			return;
+	}
+	wlr_scene_node_lower_to_bottom(&view->shadow->node);	/* under the bars and the window */
+	if (view->shadow_set != s + 1 || view->shadow_gen != shadowGen) {
+		for (i = 0; i < 8; i++) {
+			if (view->shadow_piece[i] == NULL) {
+				view->shadow_piece[i] = wlr_scene_buffer_create(view->shadow, shadowSets[s].piece[i]);
+				if (view->shadow_piece[i])
+					view->shadow_piece[i]->point_accepts_input = shadow_takes_no_input;
+			} else {
+				wlr_scene_buffer_set_buffer(view->shadow_piece[i], shadowSets[s].piece[i]);
+			}
+		}
+		view->shadow_set = s + 1;
+		view->shadow_gen = shadowGen;
+	}
+	e = shadowSets[s].extent;
+	r = shadowSets[s].radius;
+	c = shadowSets[s].corner;
+	/* lit from above: a little more under it, the shape shortened from the top (under the frame,
+	 * where nothing shows) rather than moved down, so no gap opens under the frame */
+	dy = e / 6;
+	fy += dy;
+	fh -= dy;
+	{
+		int mw = fw - 2 * r, mh = fh - 2 * r;	/* the stretched middles */
+		int a[8][4] = {
+			{ fx - e, fy - e, c, c }, { fx + r, fy - e, mw, c }, { fx + fw - r, fy - e, c, c },
+			{ fx - e, fy + r, c, mh }, { fx + fw - r, fy + r, c, mh },
+			{ fx - e, fy + fh - r, c, c }, { fx + r, fy + fh - r, mw, c },
+			{ fx + fw - r, fy + fh - r, c, c },
+		};
+
+		memcpy(at, a, sizeof(at));
+	}
+	for (i = 0; i < 8; i++) {
+		struct wlr_scene_buffer *b = view->shadow_piece[i];
+
+		if (b == NULL)
+			continue;
+		if (at[i][2] <= 0 || at[i][3] <= 0) {
+			wlr_scene_node_set_enabled(&b->node, false);
+			continue;
+		}
+		wlr_scene_node_set_enabled(&b->node, true);
+		wlr_scene_node_set_position(&b->node, at[i][0], at[i][1]);
+		wlr_scene_buffer_set_dest_size(b, at[i][2], at[i][3]);
+	}
+	wlr_scene_node_set_enabled(&view->shadow->node, true);
+}
+
 /* (re)draws the frame and places the parts around the window geometry */
 static void frame_layout(struct wm_view *view)
 {
@@ -236,6 +420,10 @@ static void frame_layout(struct wm_view *view)
 	 * the xdg surface already puts its surface at minus the geometry offset:
 	 * the shadows of client side decorations stay outside) */
 	wlr_scene_node_set_position(&view->content->node, 0, th);
+	/* the shadow first: placed again even when nothing is to be painted */
+	frame_shadow(view, view->ssd && !view->fullscreen && !view->maximized && geo->width > 0,
+		     -frame_side_width(view), 0, geo->width + 2 * frame_side_width(view),
+		     th + (view->shaded ? 0 : geo->height) + rh);
 	if (!view->ssd || view->fullscreen) {
 		frame_sides(view, 0, 0);
 		if (view->title)
@@ -1193,7 +1381,7 @@ struct wlr_buffer *frame_text_buffer(const char *text, const char *fontKey, int 
 	for (dy = -2; dy <= 2; dy++)
 		for (dx = -2; dx <= 2; dx++)
 			if (dx || dy)
-				WMPaintString(p, font, shadow, 4 + dx, 4 + dy, text, -1);
+				WMPaintString(p, font, shadow, 4 + dx, 4 , text, -1);
 	WMPaintString(p, font, white, 4, 4, text, -1);
 	WMReleaseColor(white);
 	WMReleaseColor(shadow);

@@ -113,6 +113,8 @@ pass of its own.
 - [x] sliders, progress indicators (pills, the progress in the accent)
 - [x] color wells
 - [x] the lit row of menus and pop up buttons a rounded piece
+- [x] the item chosen in a pop up button's list checked at its left, in a column out of the button
+  (its text over the button's), not the NeXTSTEP square
 - [x] chosen rows of lists and browsers as rounded pieces, the text clear of their ends
 
 ### Phase 5 — frames, menus and surfaces
@@ -132,8 +134,8 @@ pass of its own.
 - [x] on-screen displays: the capsule on the base, the text's ink, the level in the accent
 - [x] notifications (compositor): rounded cards in the panels' colors, clear outside, a critical
   one edged in red; their buttons rounded
-- [ ] soft shadows under windows and menus (compositor): see 6, made once and kept, off on the
-  software renderer unless asked
+- [x] soft shadows under the windows (compositor): see 6, made once and kept, off on the software
+  renderer unless asked
 
 ### Phase 5b — the dock
 
@@ -174,23 +176,30 @@ moves, and little when something does. The compositor draws with the GPU when th
 
 | Effect | Memory | Work | Decision |
 |---|---|---|---|
-| Shadow under windows and menus | one picture of a corner and one of an edge per radius, a few KB, shared by every window | none per frame: the scene shows the pieces as it shows any buffer; made again only when the radius or the theme changes | yes, in the soft look; a setting to turn it off; off by default on pixman |
-| Transparency of menus and panels (a whole surface at an opacity) | none | a blend of the surface over what is under it, only where it changes (the damage stays the same) | optional, off by default |
-| Blur behind menus and panels | a copy of what is behind each blurred surface | every frame where anything behind changes: read back, several passes, the damaged area grown by the blur's radius; on pixman, CPU work on each change | no |
+| Shadow under windows and menus | one picture of a corner and one of an edge per radius, a few KB, shared by every window | none per frame: the scene shows the pieces as it shows any buffer; made again only when the radius or the theme changes | yes, in the soft look; a switch to turn it off, the same on every system and renderer |
+| Transparency of menus (a whole surface at an opacity) and of wterm's background | none | a blend of the surface over what is under it, only where it changes (the damage stays the same) | a switch, off by default; menus at a fixed light opacity |
+| Blur behind menus and panels | a copy of what is behind each blurred surface | every frame where anything behind changes: read back, several passes, the damaged area grown by the blur's radius; on pixman, CPU work on each change | no: dropped |
 
 How the shadow is made, so that it stays cheap:
 
-- nine pieces around the frame (four corners, four edges; nothing under the window, which hides
+- eight pieces around the frame (four corners, four edges; nothing under the window, which hides
   it): the corners drawn once as a gaussian falloff, the edges a one pixel strip stretched by the
   scene; no shadow is ever blurred at run time;
 - the pieces drawn with the frame's own nodes, moved with it, so a move or a resize only places
   them again;
 - under the focused window a little deeper than under the others (two sets of pieces, chosen, not
   drawn);
-- none under a maximized or a full screen window, nor while windows are moved fast on pixman, if
+- none under a maximized or a full screen window; none while windows are moved fast, if
   measuring says it matters.
 
-- [ ] the shadow pieces (libwings: drawn once per radius and depth) and the frame's nine nodes
-- [ ] `WindowShadow` (on, off; off by default on pixman) in WPrefs › Appearance › Interface
+- [x] the shadow pieces (libwings `WMPaintWindowShadow`: drawn once per radius and depth) and the
+  frame's eight nodes, the shape shortened at the top rather than moved down (no gap under the frame)
+- [x] `WindowShadow` (NO, Light, Medium by default, Strong; the `Waymaker` domain), a pop up in WPrefs ›
+  Appearance › Interface, saved as it is chosen so that it is seen at once: the same whatever draws
+  the screen (a GPU or not), on any system
+- [x] `TranslucentMenus` (NO by default, Light 95 %, Medium 90 %, Strong 84 %): the compositor's
+  menus never so see-through that they read less well; a pop up, saved as it is chosen; no blur
+- [x] wterm: `opacity` (50–100 %, 100 by default) of its background, a slider in its preferences; the
+  text stays solid (`WMPaintSetRect`: the background set, not blended, so it never darkens)
 - [ ] measured on limited hardware: frames per second and CPU while moving a window, with and
   without

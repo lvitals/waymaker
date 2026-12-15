@@ -2981,8 +2981,8 @@ msgstr "ממשק"
 msgid "Style of everything (programs, title bars, scroll bars)"
 msgstr "סגנון כל התוכניות, פסי הכותרת ופסי הגלילה"
 
-msgid "Rounded corners (macOS)"
-msgstr "פינות מעוגלות (macOS)"
+msgid "Rounded corners"
+msgstr "פינות מעוגלות"
 
 msgid "NeXTSTEP (square, raised edges)"
 msgstr "NeXTSTEP (מרובע, שוליים בולטים)"
@@ -3001,3 +3001,15 @@ msgstr "גדולות יותר"
 
 msgid "Largest"
 msgstr "הגדולות ביותר"
+
+msgid "Window shadow"
+msgstr "צל החלונות"
+
+msgid "Menu translucency"
+msgstr "שקיפות התפריטים"
+
+msgid "Light"
+msgstr "קל"
+
+msgid "Strong"
+msgstr "חזק"

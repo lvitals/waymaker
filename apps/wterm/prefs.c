@@ -40,6 +40,8 @@ static struct {
 	WMButton *scrollBar, *system, *ttyOutput, *ttyKeypress, *unlimited;
 	WMPopUpButton *side, *style, *shown;
 	WMTextField *saveLines;
+	WMSlider *opacity;
+	WMLabel *opacityValue;
 	WMFontPanel *fontPanel;
 
 	WMScrollView *scroll;	/* the options, its scroll bars hidden until the pointer reaches them */
@@ -386,6 +388,27 @@ static void shownChosen(WMWidget *self, void *data)
 	apply();
 }
 
+/* the background's opacity: shown as a percent, applied while the knob moves, saved */
+static void showOpacity(void)
+{
+	char text[16];
+
+	snprintf(text, sizeof(text), "%d%%", pr.cfg->opacity);
+	WMSetLabelText(pr.opacityValue, text);
+}
+
+static void opacityMoved(WMWidget *self, void *data)
+{
+	WMUserDefaults *ud = WMGetStandardUserDefaults();
+
+	(void)data;
+	pr.cfg->opacity = WMGetSliderValue((WMSlider *)self);
+	showOpacity();
+	if (ud)
+		WMSetUDIntegerForKey(ud, pr.cfg->opacity, "opacity");
+	apply();
+}
+
 /* only the next windows: the scrollback of this one keeps its length */
 static void saveLinesEdited(void *observer, WMNotification *n)
 {
@@ -682,6 +705,21 @@ static void makeWindow(void)
 		pr.colors[i] = well(row, S_COLOR0 + i);
 		help(pr.colors[i], _(paletteNames[i]));
 	}
+	row = labeledRow(col, _("Opacity"),
+			 _("How much the background hides what is behind the window: all of it at 100%; less, it shows through. The text stays solid."));
+	pr.opacity = WMCreateSlider(row);
+	WMSetSliderMinValue(pr.opacity, 50);
+	WMSetSliderMaxValue(pr.opacity, 100);
+	WMSetSliderValue(pr.opacity, WMAX(50, WMIN(pr.cfg->opacity, 100)));
+	WMSetSliderContinuous(pr.opacity, True);
+	WMSetSliderAction(pr.opacity, opacityMoved, NULL);
+	WMSetWidgetPreferredSize(pr.opacity, 200, 0);
+	help(pr.opacity, _("How much the background hides what is behind the window: all of it at 100%; less, it shows through. The text stays solid."));
+	WMAddBoxWidget(row, pr.opacity, False, False);
+	pr.opacityValue = WMCreateLabel(row);
+	WMSetWidgetPreferredSize(pr.opacityValue, 48, 0);
+	WMAddBoxWidget(row, pr.opacityValue, False, False);
+	showOpacity();
 	showColors();
 	alignLabels();
 

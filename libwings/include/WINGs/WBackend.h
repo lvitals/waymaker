@@ -232,6 +232,9 @@ void WMPaintDecorationTitle(WMScreen *scr, const WMDecoration *d, uint32_t *pixe
 /* a buffer of width x WMDecorationResizeBarHeight() logical pixels */
 void WMPaintDecorationResizeBar(WMScreen *scr, const WMDecoration *d, uint32_t *pixels, unsigned stride,
 				double scale);
+/* the shadow of a window with corners of radius r: size x size, its shape extent pixels in from each side,
+ * black falling off from alpha at its edge to nothing at extent; nothing under the shape (painter.c) */
+void WMPaintWindowShadow(uint32_t *pixels, int size, size_t stride, int extent, double r, double alpha);
 /*
  * A painter on pixels of the caller: premultiplied ARGB32, `stride` pixels a
  * row, a logical size of width x height drawn at `scale` (the buffer is

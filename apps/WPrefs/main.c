@@ -530,6 +530,11 @@ static const char *const interfaceStyleTitles[] = { N_("NeXTSTEP (square, raised
 	N_("macOS (rounded corners, soft borders)"), NULL };
 static const char *const cornerScales[] = { "0.75", "1", "1.25", "1.5", NULL };
 static const char *const cornerScaleTitles[] = { N_("Smaller"), N_("Usual"), N_("Larger"), N_("Largest"), NULL };
+/* WindowShadow (the soft look) and TranslucentMenus: how much; NO, none */
+static const char *const shadowLevels[] = { "NO", "Light", "Medium", "Strong", NULL };
+static const char *const shadowLevelTitles[] = { N_("Off"), N_("Light"), N_("Medium"), N_("Strong"), NULL };
+static const char *const menuLevels[] = { "NO", "Light", "Medium", "Strong", NULL };
+static const char *const menuLevelTitles[] = { N_("Off"), N_("Light"), N_("Medium"), N_("Strong"), NULL };
 
 /* ScrollerStyle, ScrollerPosition, ScrollerVisibility (WMGLOBAL): the scroll bars of every program */
 static const char *const scrollerStyles[] = { "nextstep", "macos", NULL };
@@ -894,7 +899,11 @@ static Option options[] = {
 	  N_("Icon yard"), NULL, NULL, NULL, NULL, 0 },
 	{ S_APPEARANCE, "InterfaceStyle", N_("Style of everything (programs, title bars, scroll bars)"), "nextstep", CHOICE,
 	  interfaceStyles, interfaceStyleTitles, N_("Interface"), NULL, NULL, NULL, NULL, 0 },
-	{ S_APPEARANCE, "InterfaceCornerScale", N_("Rounded corners (macOS)"), "1", CHOICE, cornerScales, cornerScaleTitles,
+	{ S_APPEARANCE, "InterfaceCornerScale", N_("Rounded corners"), "1", CHOICE, cornerScales, cornerScaleTitles,
+	  N_("Interface"), NULL, NULL, NULL, NULL, 0 },
+	{ S_APPEARANCE, "WindowShadow", N_("Window shadow"), "Medium", CHOICE, shadowLevels, shadowLevelTitles,
+	  N_("Interface"), NULL, NULL, NULL, NULL, 0 },
+	{ S_APPEARANCE, "TranslucentMenus", N_("Menu translucency"), "NO", CHOICE, menuLevels, menuLevelTitles,
 	  N_("Interface"), NULL, NULL, NULL, NULL, 0 },
 	{ S_APPEARANCE, "WorkspaceBack", N_("Workspace background"), "(solid, \"rgb:50/50/75\")", PLIST, NULL, NULL,
 	  NULL, NULL, NULL, NULL, NULL, 0 },
@@ -1611,6 +1620,8 @@ static void showTitleButtons(void);
 
 static void defaultAppsShown(void);
 
+static void showLookCards(void);
+
 static void showValues(int section)
 {
 	int i;
@@ -1670,6 +1681,8 @@ static void showValues(int section)
 		showClipBehaviors();
 		showDockMain();
 	}
+	if (section == S_APPEARANCE)
+		showLookCards();
 	if (section == S_DEFAULTAPPS)
 		defaultAppsShown();
 }
@@ -1690,7 +1703,9 @@ static long long fileStamp(const struct stat *st)
  */
 static Bool liveKey(const char *key)
 {
-	return strcmp(key, "DynamicWorkspaces") == 0 || strcmp(key, "WorkspaceCount") == 0;
+	return strcmp(key, "DynamicWorkspaces") == 0 || strcmp(key, "WorkspaceCount") == 0 ||
+		/* seen on the screen as they are chosen */
+		strcmp(key, "WindowShadow") == 0 || strcmp(key, "TranslucentMenus") == 0;
 }
 
 /* how many workspaces the compositor keeps now (WMState), 0 when it does not say */
@@ -3382,102 +3397,174 @@ static int frameTitleHeight(WMFont *font)
 }
 
 /*
- * Beside the choice of InterfaceStyle a picture of each look, the one in use
- * ringed in the accent: a small window drawn by libwings in that look (its
- * title bar, a field, two buttons). A click on one chooses it.
+ * InterfaceStyle chosen as the Style is, above it: a card for each look, a
+ * small window libwings draws in that look (its title bar, a field, two
+ * buttons) over its name; the one in use pushed in. A click chooses it.
  */
-#define LOOK_PICTURE_H 112
-#define LOOK_PICTURE_GAP 16
+#define LOOK_CARD_W 170
+#define LOOK_CARD_H 120
+#define LOOK_PICTURE_W 150
+#define LOOK_PICTURE_H 84
+#define LOOK_PICTURE_SCALE 0.6	/* the window drawn larger, then made small: a miniature */
 
 static struct {
-	WMWidget *area;
+	WMButton *card[2];	/* NeXTSTEP, macOS */
 	Option *option;
 } ip;
 
-/* the place of picture i (0 NeXTSTEP, 1 macOS) in the area */
-static WMRect lookPicture(int i)
+static WMPixmap *lookPicture(WMInterfaceStyle style)
 {
-	WMSize s = WMGetViewSize(WMWidgetView(ip.area));
-	int w = WMIN(220, ((int)s.width - LOOK_PICTURE_GAP) / 2 - 8);
-	int x0 = ((int)s.width - 2 * w - LOOK_PICTURE_GAP) / 2;
-
-	return wmkrect(x0 + i * (w + LOOK_PICTURE_GAP), 6, (unsigned)WMAX(w, 40), LOOK_PICTURE_H - 12);
-}
-
-static void paintLooks(WMView *view, WMPainter *p, void *data)
-{
+	uint32_t *pixels = wmalloc(sizeof(uint32_t) * LOOK_PICTURE_W * LOOK_PICTURE_H);
+	int w = (int)(LOOK_PICTURE_W / LOOK_PICTURE_SCALE + 0.5), h = (int)(LOOK_PICTURE_H / LOOK_PICTURE_SCALE + 0.5);
+	WMPainter *p = WMCreateImagePainter(wp.scr, pixels, (unsigned)w, (unsigned)h, LOOK_PICTURE_W, LOOK_PICTURE_SCALE);
+	WMColor *back = WMGrayColor(wp.scr);
+	RImage *img;
+	WMPixmap *pix = NULL;
 	int i;
 
-	(void)view;
-	(void)data;
-	for (i = 0; i < 2; i++) {
-		WMRect r = lookPicture(i);
-		Bool chosen = ip.option && strcmp(ip.option->value, interfaceStyles[i]) == 0;
+	WMPaintFillRect(p, back, 0, 0, (unsigned)w, (unsigned)h);	/* the card's own color around the window */
+	WMReleaseColor(back);
+	WMPaintInterfacePreview(wp.scr, p, 6, 6, w - 12, h - 12, style);
+	WMDestroyPainter(p);
+	img = RCreateImage(LOOK_PICTURE_W, LOOK_PICTURE_H, 0);
+	for (i = 0; img && i < LOOK_PICTURE_W * LOOK_PICTURE_H; i++) {
+		unsigned char *d = img->data + (size_t)i * 3;
 
-		WMPaintInterfacePreview(wp.scr, p, r.pos.x, r.pos.y, (int)r.size.width, (int)r.size.height,
-					i ? WISSoft : WISNeXTStep);
-		if (chosen) {
-			WMColor *accent = WMAccentColor(wp.scr);
-
-			WMPaintRoundRectOutline(p, accent, r.pos.x - 4, r.pos.y - 4, r.size.width + 8, r.size.height + 8, 8, 2);
-			WMReleaseColor(accent);
-		}
+		d[0] = (unsigned char)(pixels[i] >> 16);
+		d[1] = (unsigned char)(pixels[i] >> 8);
+		d[2] = (unsigned char)pixels[i];
 	}
+	wfree(pixels);
+	if (img) {
+		pix = WMCreatePixmapFromRImage(wp.scr, img, 0);
+		RReleaseImage(img);
+	}
+	return pix;
 }
 
-static void looksEvent(WMEvent *event, void *data)
+/* the card of the look in use pushed in; what only the soft look has, dimmed in the other */
+static void showLookCards(void)
 {
+	static const char *const softOnly[] = { "InterfaceCornerScale", "WindowShadow", NULL };
+	Bool soft;
 	int i;
 
-	(void)data;
-	if (event->type != ButtonRelease || event->button != Button1 || ip.option == NULL)
+	if (ip.option == NULL)
 		return;
-	for (i = 0; i < 2; i++) {
-		WMRect r = lookPicture(i);
+	for (i = 0; i < 2; i++)
+		if (ip.card[i])
+			WMSetButtonSelected(ip.card[i], strcmp(ip.option->value, interfaceStyles[i]) == 0);
+	soft = strcmp(ip.option->value, interfaceStyles[1]) == 0;
+	for (i = 0; softOnly[i]; i++) {
+		Option *o = optionByKey(softOnly[i]);
 
-		if (event->x >= r.pos.x && event->x < r.pos.x + (int)r.size.width && event->y >= r.pos.y &&
-		    event->y < r.pos.y + (int)r.size.height && strcmp(ip.option->value, interfaceStyles[i]) != 0) {
-			setValue(ip.option, interfaceStyles[i]);
-			showValues(S_APPEARANCE);
-			tryOptionChanged(ip.option);
-			WMRedisplayWidget(ip.area);
+		if (o == NULL || o->widget == NULL)
+			continue;
+		if (o->kind == CHOICE)
+			WMSetPopUpButtonEnabled((WMPopUpButton *)o->widget, soft);
+		else if (o->kind == SWITCH || o->kind == NOT_SWITCH)
+			WMSetButtonEnabled((WMButton *)o->widget, soft);
+		if (o->labelWidget) {
+			WMColor *dim = soft ? NULL : WMDisabledTextColor(wp.scr);
+
+			WMSetLabelTextColor(o->labelWidget, dim);
+			WMReleaseColor(dim);
 		}
 	}
 }
 
-/* the pictures, under the rows of the frame that holds InterfaceStyle */
-static void addLookPictures(int section, int f, WMBox *box)
+static void lookClicked(WMWidget *w, void *data)
 {
+	int i = (int)(intptr_t)data;
+
+	(void)w;
+	if (ip.option == NULL || strcmp(ip.option->value, interfaceStyles[i]) == 0) {
+		showLookCards();	/* clicked again: stays chosen */
+		return;
+	}
+	setValue(ip.option, interfaceStyles[i]);
+	showValues(S_APPEARANCE);
+	tryOptionChanged(ip.option);
+}
+
+/* the cards, first in the frame that holds InterfaceStyle, in place of its pop up, in the middle;
+ * under them a column as wide as both, in the middle too, for the frame's other options: returned
+ * (NULL: not this frame) */
+#define LOOK_COLUMN_W (2 * LOOK_CARD_W + 16)
+static WMBox *addLookCards(int section, int f, WMBox *box)
+{
+	static const char *const names[] = { "NeXTSTEP", "macOS" };
 	Option *o = optionByKey("InterfaceStyle");
+	WMBox *row, *col;
+	int i;
 
 	if (o == NULL || o->section != section || o->frameIndex != f)
-		return;
+		return NULL;
 	ip.option = o;
-	ip.area = WMCreateDrawingArea((WMWidget *)wp.frames[section][f]);
-	WMSetWidgetPreferredSize(ip.area, 200, LOOK_PICTURE_H);
-	WMSetViewPaintProc(WMWidgetView(ip.area), paintLooks, NULL);
-	WMCreateEventHandler(WMWidgetView(ip.area), ButtonReleaseMask, looksEvent, NULL);
-	WMAddBoxWidget(box, ip.area, False, True);
+	row = WMCreateRowBox(box);
+	WMSetBoxSpacing(row, 16);
+	WMAddBoxSpace(row, 0, True);
+	for (i = 0; i < 2; i++) {
+		WMButton *b = WMCreateButton(row, WBTOnOff);
+		WMPixmap *pix = lookPicture(i ? WISSoft : WISNeXTStep);
+
+		if (pix) {
+			WMSetButtonImage(b, pix);
+			WMReleasePixmap(pix);
+		}
+		WMSetButtonText(b, names[i]);	/* names of the looks, the same in every language */
+		WMSetButtonImagePosition(b, WIPAbove);
+		WMResizeWidget(b, LOOK_CARD_W, LOOK_CARD_H);
+		WMSetWidgetPreferredSize(b, LOOK_CARD_W, LOOK_CARD_H);
+		WMSetButtonAction(b, lookClicked, (void *)(intptr_t)i);
+		WMAddBoxWidget(row, b, False, False);
+		ip.card[i] = b;
+	}
+	WMGroupButtons(ip.card[0], ip.card[1]);
+	WMAddBoxSpace(row, 0, True);
+	WMAddBoxWidget(box, row, False, True);
+	WMMapWidget(row);
+	row = WMCreateRowBox(box);
+	WMAddBoxSpace(row, 0, True);
+	col = WMCreateColumnBox(row);
+	WMSetBoxSpacing(col, 6);
+	WMSetWidgetPreferredSize(col, LOOK_COLUMN_W, 0);
+	WMAddBoxWidget(row, col, False, True);
+	WMMapWidget(col);
+	WMAddBoxSpace(row, 0, True);
+	WMAddBoxWidget(box, row, False, True);
+	WMMapWidget(row);
+	showLookCards();
+	return col;
 }
 
 static void buildOptionFrame(int section, int f, WMFont *font)
 {
-	WMBox *box = WMCreateColumnBox(wp.frames[section][f]), *row;
+	WMBox *box = WMCreateColumnBox(wp.frames[section][f]), *row, *col, *into;
 	int i;
 
 	WMSetBoxSpacing(box, 6);
 	WMSetViewExpandsToParent(WMWidgetView(box), frameTitleHeight(font), 15, 15, 8);
 	WMMapWidget(box);
+	col = addLookCards(section, f, box);
+	into = col ? col : box;	/* under the look cards, in the middle; or the frame's width */
 	for (i = 0; i < NOPTIONS; i++) {
 		Option *o = &options[i];
 
 		if (o->section != section || o->widget == NULL || o->frameIndex != f)
 			continue;
-		if (o->kind == SWITCH || o->kind == NOT_SWITCH) {
-			WMAddBoxWidget(box, o->widget, False, True);
+		if (o == ip.option) {
+			/* chosen by the cards over the frame: its pop up kept, not shown */
+			WMUnmapWidget(o->widget);
+			if (o->labelWidget)
+				WMUnmapWidget(o->labelWidget);
 			continue;
 		}
-		row = WMCreateRowBox(box);
+		if (o->kind == SWITCH || o->kind == NOT_SWITCH) {
+			WMAddBoxWidget(into, o->widget, False, True);
+			continue;
+		}
+		row = WMCreateRowBox(into);
 		WMSetBoxSpacing(row, 10);
 		optionRows[i] = row;
 		if (o->kind == CUSTOM && (o->widget == (WMWidget *)ocr.list || o->widget == tb.area)) {
@@ -3524,9 +3611,8 @@ static void buildOptionFrame(int section, int f, WMFont *font)
 			if (shotFolderButton && strcmp(o->key, "WMShot.SaveDirectory") == 0)
 				WMAddBoxWidget(row, shotFolderButton, False, False);
 		}
-		WMAddBoxWidget(box, row, False, True);
+		WMAddBoxWidget(into, row, False, True);
 	}
-	addLookPictures(section, f, box);
 	frameBoxes[section][f] = box;
 }
 
@@ -3559,12 +3645,14 @@ static int layoutOptionFrame(int section, int f, int fw, WMFont *font)
 	}
 	for (i = 0; i < NOPTIONS; i++) {
 		Option *o = &options[i];
-		int cw;
+		int cw, ow = fw;	/* the room of its row: under the look cards, their width */
 
 		if (o->section != section || o->widget == NULL || o->frameIndex != f ||
 		    o->kind == SWITCH || o->kind == NOT_SWITCH)
 			continue;
-		cw = controlWidth(o, fw, font);
+		if (ip.option && o->section == ip.option->section && o->frameIndex == ip.option->frameIndex)
+			ow = LOOK_COLUMN_W + 30;
+		cw = controlWidth(o, ow, font);
 		if (o->kind == CHOICE && optionRows[i]) {
 			/* the pop-up's own measure of its longest choice; when it leaves its label no room,
 			 * the label goes over it and it takes the whole line */
@@ -3573,10 +3661,10 @@ static int layoutOptionFrame(int section, int f, int fw, WMFont *font)
 
 			WMSetWidgetPreferredSize(o->widget, 0, 0);
 			natural = WMGetWidgetPreferredSize(o->widget).width;
-			over = (int)natural > fw - 30 - 10 - 150;
+			over = (int)natural > ow - 30 - 10 - 150;
 			WMSetBoxHorizontal(optionRows[i], !over);
 			WMSetBoxSpacing(optionRows[i], over ? 2 : 10);
-			cw = over ? WMIN((int)natural, fw - 30) : WMAX(cw, (int)natural);
+			cw = over ? WMIN((int)natural, ow - 30) : WMAX(cw, (int)natural);
 		}
 		if (section == S_SCREENSHOTS) {
 			/* one column for every control of the page: the same left edge, up to the frame's
@@ -3864,8 +3952,7 @@ static void applyInterface(const Option *o)
 		showValues(S_WINDOWS);
 		showTitleButtons();
 	}
-	if (ip.area)
-		WMRedisplayWidget(ip.area);	/* the ring on the look chosen */
+	showLookCards();	/* the card of the look chosen */
 	if (wp.headless || wp.global == NULL)
 		return;
 	for (i = 0; keys[i]; i++) {

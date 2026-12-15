@@ -2981,8 +2981,8 @@ msgstr "インターフェース"
 msgid "Style of everything (programs, title bars, scroll bars)"
 msgstr "すべてのプログラム、タイトルバー、スクロールバーのスタイル"
 
-msgid "Rounded corners (macOS)"
-msgstr "角の丸み (macOS)"
+msgid "Rounded corners"
+msgstr "角の丸み"
 
 msgid "NeXTSTEP (square, raised edges)"
 msgstr "NeXTSTEP (角ばった形、浮き出た縁)"
@@ -3001,3 +3001,15 @@ msgstr "大きめ"
 
 msgid "Largest"
 msgstr "最大"
+
+msgid "Window shadow"
+msgstr "ウィンドウの影"
+
+msgid "Menu translucency"
+msgstr "メニューの透明度"
+
+msgid "Light"
+msgstr "弱"
+
+msgid "Strong"
+msgstr "強"
