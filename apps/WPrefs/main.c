@@ -169,6 +169,9 @@ static const char *const positionTitles[] = { N_("Disabled"), N_("Center"), N_("
 static const char *const titleDoubleClicks[] = { "Maximize", "Shade", "FullScreen", "None", NULL };
 static const char *const titleDoubleClickTitles[] = { N_("Maximizes the window"),
 	N_("Shades it: only the title bar left"), N_("Makes it full screen"), N_("Does nothing"), NULL };
+/* TitleJustify: where the title stands in its bar */
+static const char *const titleJustifies[] = { "left", "center", "right", NULL };
+static const char *const titleJustifyTitles[] = { N_("Left"), N_("Center"), N_("Right"), NULL };
 static const char *const shadeStyles[] = { "Roll", "Blind", NULL };
 static const char *const shadeStyleTitles[] = { N_("Rolls it up under the title bar"),
 	N_("Pulls it up from the bottom, as a blind"), NULL };
@@ -801,6 +804,8 @@ static Option options[] = {
 	  windowMonitorTitles, N_("New windows"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "TitleBarStyle", N_("Buttons"), "nextstep", CHOICE, titleStyles, titleStyleTitles,
 	  N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
+	{ S_WINDOWS, "TitleJustify", N_("Window titles"), "center", CHOICE, titleJustifies, titleJustifyTitles,
+	  N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "TitleBarButtonSize", N_("Size of the round buttons (macOS)"), "14", CHOICE, titleButtonSizes,
 	  titleButtonSizeTitles, N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "TitleBarButtons", N_("Drag the buttons to place them at the left or at the right of the title."),
@@ -1363,7 +1368,6 @@ static Option options[] = {
 	{ S_TEXTURES, "FrameBorderColor", "FrameBorderColor", "", TEXT, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_TEXTURES, "FrameFocusedBorderColor", "FrameFocusedBorderColor", "", TEXT, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_TEXTURES, "FrameSelectedBorderColor", "FrameSelectedBorderColor", "", TEXT, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_TEXTURES, "TitleJustify", "TitleJustify", "center", TEXT, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_TEXTURES, "MenuStyle", "MenuStyle", "normal", TEXT, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	/* Users: the person's own for the login screen (WDMUser), and their automatic login (the system's) */
 	{ S_USERS, "WDMUser.Session", N_("Session at login"), "", CHOICE, userSessions, userSessionTitles,
@@ -5351,7 +5355,7 @@ static const char *const colorTitles[] = { N_("Title of the focused window"), N_
 	N_("...of the focused window"), N_("...of the selected windows"), NULL };
 
 static struct {
-	WMPopUpButton *element, *type, *colorElement, *justify, *menuStyle;
+	WMPopUpButton *element, *type, *colorElement, *menuStyle;
 	WMColorWell *c1, *c2, *color;
 	WMTextField *image;
 	WMLabel *preview, *other;
@@ -5524,13 +5528,12 @@ static void chooserChanged(WMWidget *w, void *data)
 	showColor();
 }
 
-static const char *const justifies[] = { "left", "center", "right", NULL };
 static const char *const menuStyles[] = { "normal", "singletexture", "flat", NULL };
 
 static void styleOptionChanged(WMWidget *w, void *data)
 {
 	Option *o = optionByKey(data);
-	const char *const *values = strcmp(data, "TitleJustify") == 0 ? justifies : menuStyles;
+	const char *const *values = menuStyles;
 	int i = WMGetPopUpButtonSelectedItem((WMPopUpButton *)w);
 
 	if (o && i >= 0)
@@ -5539,14 +5542,11 @@ static void styleOptionChanged(WMWidget *w, void *data)
 
 static void showTextures(void)
 {
-	Option *j = optionByKey("TitleJustify"), *m = optionByKey("MenuStyle");
+	Option *m = optionByKey("MenuStyle");
 	int i;
 
 	if (tx.element == NULL)
 		return;
-	for (i = 0; justifies[i]; i++)
-		if (j && strcasecmp(j->value, justifies[i]) == 0)
-			WMSetPopUpButtonSelectedItem(tx.justify, i);
 	for (i = 0; menuStyles[i]; i++)
 		if (m && strcasecmp(m->value, menuStyles[i]) == 0)
 			WMSetPopUpButtonSelectedItem(tx.menuStyle, i);
@@ -5676,9 +5676,6 @@ static void createTextures(void)
 	f = WMCreateFrame(panel);
 	WMSetFrameTitle(f, _("Options"));
 	texBoxes[2] = frameBox(f, 8);
-	tx.justify = texPopUp(f, (const char *const[]){ N_("Left"), N_("Center"), N_("Right"), NULL }, 0, 0, 160,
-			      styleOptionChanged, "TitleJustify");
-	texRow(texBoxes[2], f, _("Window titles"), tx.justify, NULL);
 	tx.menuStyle = texPopUp(f, (const char *const[]){ N_("Each entry its texture"), N_("One texture for all"),
 							  N_("Flat"), NULL }, 0, 0, 160, styleOptionChanged, "MenuStyle");
 	texRow(texBoxes[2], f, _("Menus"), tx.menuStyle, NULL);
@@ -5706,11 +5703,11 @@ static void relayoutTextures(void)
 		WMSetWidgetPreferredSize(texNames[i], lw, 0);
 	{
 		/* the lists as wide as their choices, never past the frame */
-		WMPopUpButton *const pops[] = { tx.element, tx.type, tx.colorElement, tx.justify, tx.menuStyle };
-		static const int made[] = { 300, 200, 300, 160, 160 };
+		WMPopUpButton *const pops[] = { tx.element, tx.type, tx.colorElement, tx.menuStyle };
+		static const int made[] = { 300, 200, 300, 160 };
 		int room = wp.pw - 30 - (int)lw - 8;
 
-		for (i = 0; i < 5; i++) {
+		for (i = 0; i < 4; i++) {
 			int natural;
 
 			WMSetWidgetPreferredSize(pops[i], 0, 0);
@@ -20527,21 +20524,38 @@ static void menuDefaults(void)
 			 _("Restore"), _("Cancel"), NULL, menuDefaultsConfirmed, NULL));
 }
 
+/* a key's default: the theme in use says it, when it has the key; the row's fallback otherwise. New */
+static char *themeDefault(WMPropList *style, const Option *o)
+{
+	WMPropList *v = style && inList(styleKeys, o->key) ? styleValue(style, o->key) : NULL;
+
+	if (v && WMIsPLString(v))
+		return wstrdup(WMGetFromPLString(v));
+	return v ? WMGetPropListDescription(v, False) : wstrdup(o->fallback);
+}
+
 static void defaultPage(WMWidget *w, void *data)
 {
+	/* a theme's keys (colors, textures, the titles' place) go back to the theme chosen, not to the compositor's own */
+	WMPropList *style = styleOf(themeInUse());
 	int i;
 
 	(void)w;
 	(void)data;
 	for (i = 0; i < NOPTIONS; i++) {
 		Option *o = &options[i];
+		char *value;
 
 		if (o->section != wp.current || liveKey(o->key) || pageOnlyKey(o->key) ||
 		    strcmp(o->key, AUTOLOGIN_KEY) == 0)
 			continue;
-		setValue(o, o->fallback);
+		value = themeDefault(style, o);
+		setValue(o, value);
+		wfree(value);
 		tryOptionChanged(o);
 	}
+	if (style)
+		WMReleasePropList(style);
 	if (wp.current == S_MENUEDIT) {
 		menuDefaults();
 		return;

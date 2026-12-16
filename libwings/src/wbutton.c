@@ -133,11 +133,16 @@ static void paintButton(WMView *view, WMPainter *p, void *data)
 	 * The soft look: the default button (what Return does) filled with the
 	 * accent, its text white; its return arrow (a NeXTSTEP sign) left out
 	 */
-	if (scr->look.soft && bPtr->flags.isDefault && bPtr->flags.bordered && bPtr->flags.enabled && backColor == NULL) {
-		backColor = scr->accent;
-		textColor = scr->nextWhite;
+	if (scr->look.soft && bPtr->flags.isDefault && bPtr->flags.bordered) {
+		/* held down too: the accent stays (the push its pressed relief), not the light of NeXTSTEP */
+		if (bPtr->flags.enabled && (backColor == NULL || (bPtr->flags.pushed && bPtr->flags.pushLight))) {
+			backColor = scr->accent;
+			textColor = scr->nextWhite;
+		}
+		/* the arrow, whether shown held, dimmed or as it is */
 		if (image && (image == W_SysPixmap(scr, W_SYSIMG_BUTTON_ARROW) ||
-			      image == W_SysPixmap(scr, W_SYSIMG_BUTTON_ARROW_PUSHED)))
+			      image == W_SysPixmap(scr, W_SYSIMG_BUTTON_ARROW_PUSHED) ||
+			      (image == bPtr->dimage && bPtr->image == W_SysPixmap(scr, W_SYSIMG_BUTTON_ARROW))))
 			image = NULL;
 	}
 	/* a theme: bordered buttons stand a shade apart from the window */
