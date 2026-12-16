@@ -585,22 +585,33 @@ static WMColor *toward_face(WMScreen *scr, const Tones *k, WMColor *c, double t)
 
 #define ROUND_CORNERS (WMTileRoundTopLeft | WMTileRoundTopRight | WMTileRoundBottomLeft | WMTileRoundBottomRight)
 
-static void round_outer_corners(WMPainter *p, int size, int flags, uint32_t lit, uint32_t dark)
+/*
+ * The curve follows the tile's border: its two outer lines (a light tile's
+ * rim and white edge, or the relief's lines) taken from the middle of the
+ * straight edge, the top's at the top corners, the bottom's at the bottom ones
+ */
+static void round_outer_corners(WMPainter *p, uint32_t *pixels, size_t stride, int size, int flags)
 {
 	static const int corner[4] = { WMTileRoundTopLeft, WMTileRoundTopRight, WMTileRoundBottomLeft,
 				       WMTileRoundBottomRight };
 	double r = corner_radius(p->screen, size);
-	int side = (int)r + 2, i;
+	int side = (int)r + 2, i, k;
+	uint32_t line[2][2];	/* [top, bottom][outer, inner] */
+	size_t row = stride / 4;
 
-	if (r < 1)
+	if (r < 2 || size < 8)
 		return;
+	for (k = 0; k < 2; k++) {
+		line[0][k] = pixels[(size_t)k * row + (size_t)(size / 2)];
+		line[1][k] = pixels[(size_t)(size - 1 - k) * row + (size_t)(size / 2)];
+	}
 	for (i = 0; i < 4; i++) {
 		if (!(flags & corner[i]))
 			continue;
 		WMPainterPushClip(p, (i & 1) ? size - side : 0, (i & 2) ? size - side : 0, (unsigned)side, (unsigned)side);
 		W_ClearRoundCorners(p, 0, 0, size, size, r);
-		/* the curve in the relief's color there: lit at the top, dark at the bottom */
-		W_PaintRoundRectOutline(p, i & 2 ? dark : lit, 0, 0, size, size, r, 1);
+		W_PaintRoundRectOutline(p, line[i >> 1][1], 1, 1, size - 2, size - 2, r - 1, 1);
+		W_PaintRoundRectOutline(p, line[i >> 1][0], 0, 0, size, size, r, 1);
 		WMPainterPopClip(p);
 	}
 }
@@ -663,10 +674,7 @@ void WMPaintDockTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, W
 	/* the soft look: the outer corners rounded now, under the icon and the marks: nothing of them cut,
 	 * the dots where they are on every tile */
 	if (scr->look.soft)
-		round_outer_corners(p, size, flags, tones.rim ? W_ColorToPixel(tones.rim) :
-				    W_MixPixels(W_ColorToPixel(tones.light), W_ColorToPixel(tones.face), 0.55),
-				    tones.rim ? W_ColorToPixel(tones.rim) :
-				    W_MixPixels(W_ColorToPixel(tones.shadow), W_ColorToPixel(tones.face), 0.5));
+		round_outer_corners(p, pixels, stride, size, flags);
 	{
 		/*
 		 * The marks: Window Maker's three dots (docked, not running); a running
@@ -1020,14 +1028,9 @@ void WMPaintClipTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, c
 		}
 		WMReleaseFont(font);
 	}
-	if (scr->look.soft) {
-		/* the corners drawn over the tile's cut again, the arcs in its soft relief: its tones toward
-		 * the face, taken in the middle of the tile */
-		uint32_t face = pixels[(size_t)(size / 2) * (stride / 4) + (size_t)(size / 8)];
-
-		round_outer_corners(p, size, clip->flags, W_MixPixels(W_ColorToPixel(white), face, 0.55),
-				    W_MixPixels(W_ColorToPixel(black), face, 0.5));
-	}
+	/* the corners drawn over the tile's cut again, the arcs in its border's lines */
+	if (scr->look.soft)
+		round_outer_corners(p, pixels, stride, size, clip->flags);
 	WMReleaseColor(black);
 	WMReleaseColor(white);
 	WMReleaseColor(dark);
