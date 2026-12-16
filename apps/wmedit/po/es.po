@@ -943,3 +943,27 @@ msgstr ": no se puede abrir "
 
 msgid ": no language named "
 msgstr ": no hay ningún lenguaje llamado "
+
+msgid "text"
+msgstr "texto"
+
+msgid "keyword"
+msgstr "palabra clave"
+
+msgid "type, function"
+msgstr "tipo, función"
+
+msgid "string"
+msgstr "cadena"
+
+msgid "comment"
+msgstr "comentario"
+
+msgid "number, constant"
+msgstr "número, constante"
+
+msgid "preprocessor"
+msgstr "preprocesador"
+
+msgid "deleted"
+msgstr "eliminado"

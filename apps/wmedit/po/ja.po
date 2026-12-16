@@ -943,3 +943,27 @@ msgstr ": 開けません: "
 
 msgid ": no language named "
 msgstr ": その名前の言語はありません: "
+
+msgid "text"
+msgstr "テキスト"
+
+msgid "keyword"
+msgstr "キーワード"
+
+msgid "type, function"
+msgstr "型、関数"
+
+msgid "string"
+msgstr "文字列"
+
+msgid "comment"
+msgstr "コメント"
+
+msgid "number, constant"
+msgstr "数値、定数"
+
+msgid "preprocessor"
+msgstr "プリプロセッサ"
+
+msgid "deleted"
+msgstr "削除"

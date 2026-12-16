@@ -883,6 +883,30 @@ msgstr ""
 msgid "Options:"
 msgstr ""
 
+msgid "text"
+msgstr ""
+
+msgid "keyword"
+msgstr ""
+
+msgid "type, function"
+msgstr ""
+
+msgid "string"
+msgstr ""
+
+msgid "comment"
+msgstr ""
+
+msgid "number, constant"
+msgstr ""
+
+msgid "preprocessor"
+msgstr ""
+
+msgid "deleted"
+msgstr ""
+
 msgid ": cannot open "
 msgstr ""
 

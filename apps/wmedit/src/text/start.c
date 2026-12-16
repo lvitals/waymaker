@@ -116,6 +116,8 @@ static int
 lex_file(const char *name, const char *lang)
 {
 	static const char cls_char[HL_COUNT] = { '.', 'K', 'T', 'S', 'C', 'N', 'P', 'D' };
+	static const char *const cls_name[HL_COUNT] = { N_("text"), N_("keyword"), N_("type, function"),
+		N_("string"), N_("comment"), N_("number, constant"), N_("preprocessor"), N_("deleted") };
 	char cwd[PATH_MAX_], path[PATH_MAX_], *line = 0, *out = 0;
 	unsigned char *cls = 0;
 	pos_t ls, le, len, cap = 0;
@@ -145,8 +147,15 @@ lex_file(const char *name, const char *lang)
 	plat_print(lang_name(id));
 	plat_print(" (");
 	plat_print(syns[id]->name);
-	plat_print(")\r\n# . text  K keyword  T type, function  S string  C comment"
-	    "  N number, constant  P preprocessor  D deleted\r\n");
+	plat_print(")\r\n#");
+	for(i = 0; i < HL_COUNT; i++) {	/* the legend: each class, its letter */
+		char c[4] = { ' ', cls_char[i], ' ', 0 };
+
+		plat_print(i ? " " : "");
+		plat_print(c);
+		plat_print(_(cls_name[i]));
+	}
+	plat_print("\r\n");
 	len = buf_len();
 	for(ls = 0; ls < len; ls = le + 1) {
 		le = buf_lineend(ls);

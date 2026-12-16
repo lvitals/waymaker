@@ -943,3 +943,27 @@ msgstr ": לא ניתן לפתוח: "
 
 msgid ": no language named "
 msgstr ": אין שפה בשם "
+
+msgid "text"
+msgstr "טקסט"
+
+msgid "keyword"
+msgstr "מילת מפתח"
+
+msgid "type, function"
+msgstr "טיפוס, פונקציה"
+
+msgid "string"
+msgstr "מחרוזת"
+
+msgid "comment"
+msgstr "הערה"
+
+msgid "number, constant"
+msgstr "מספר, קבוע"
+
+msgid "preprocessor"
+msgstr "קדם־מעבד"
+
+msgid "deleted"
+msgstr "נמחק"
