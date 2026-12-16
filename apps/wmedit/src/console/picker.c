@@ -480,6 +480,7 @@ picker_trash(const char *path)
 		error(msg, path);
 		return;
 	}
+	doc_close_within(path);	/* its tabs: what they showed is gone */
 	loaded = 0;	/* listed again, without it */
 }
 

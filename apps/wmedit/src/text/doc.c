@@ -173,6 +173,46 @@ doc_close(void)
 	face_again();
 }
 
+/* d first in docs, the active one (no jump: not the user's going there) */
+static void
+to_front(struct doc *d)
+{
+	struct doc **pp;
+
+	for(pp = &docs; *pp && *pp != d; pp = &(*pp)->next)
+		;
+	if(*pp == 0 || d == docs)
+		return;
+	*pp = d->next;
+	d->next = docs;
+	docs = d;
+	B = &d->b;
+}
+
+void
+doc_close_within(const char *path)
+{
+	struct doc *d, *was = docs;
+	int closed;
+
+	do {
+		closed = 0;
+		for(d = docs; d; d = d->next)
+			if(d->path && fs_within(d->path, path)) {
+				if(d == was)
+					was = 0;
+				to_front(d);
+				doc_close();
+				closed = 1;
+				break;
+			}
+	} while(closed);
+	if(was)	/* the one that was active, if it stays */
+		to_front(was);
+	rows_stale = 1;
+	face_again();
+}
+
 void
 doc_activate(struct doc *d)
 {

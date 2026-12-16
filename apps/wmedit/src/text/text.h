@@ -117,6 +117,8 @@ int doc_open(const char *path);	/* 0: an error was said */
 void doc_reload(const char *path);
 int doc_reopen(int enc);	/* the active one, read again in enc */
 void doc_close(void);		/* the active one */
+/* the documents of path, or of what is in it (it was deleted): closed */
+void doc_close_within(const char *path);
 void doc_activate(struct doc *d);
 struct doc *doc_nth(int i);	/* the i-th of docs (the active one: 0) */
 /* what tells d apart from the others open of its name: the last parts of

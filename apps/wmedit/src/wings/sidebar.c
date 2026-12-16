@@ -613,6 +613,8 @@ static void trashDone(WMAlertPanel *panel, int result, void *data)
 		return;
 	if ((r = forever ? plat_delete(S.pending) : plat_trash(S.pending)) != NULL)
 		why(forever ? _("Cannot delete") : _("Cannot move to the Trash"), r, S.pending);
+	else
+		doc_close_within(S.pending);	/* its tabs: what they showed is gone */
 	refreshTo(NULL);
 	app_update();
 }

@@ -840,10 +840,10 @@ fs_trash_refused(const char *path)
 	const char *home = getenv("HOME");
 	struct doc *d;
 
-	if(file_kind(path) != 2) {	/* a file: not one open */
+	if(file_kind(path) != 2) {	/* a file: open, with no changes not saved */
 		for(d = docs; d; d = d->next)
-			if(d->path && strcmp(d->path, path) == 0) {
-				error("The file is open in the editor: ", path);
+			if(d->path && strcmp(d->path, path) == 0 && buf_dirty(&d->b)) {
+				error("The file has changes not saved: ", path);
 				return 1;
 			}
 		return 0;
@@ -858,8 +858,8 @@ fs_trash_refused(const char *path)
 		return 1;
 	}
 	for(d = docs; d; d = d->next)
-		if(d->path && fs_within(d->path, path)) {
-			error("A file open in the editor is in it: ", d->path);
+		if(d->path && fs_within(d->path, path) && buf_dirty(&d->b)) {
+			error("A file with changes not saved is in it: ", d->path);
 			return 1;
 		}
 	return 0;

@@ -626,11 +626,16 @@ static void testExplorer(void)
 	snprintf(path, sizeof path, "%s/renamed.c", src);
 	CHECK(exists(path));
 	CHECK(docs && D->path && strcmp(D->path, path) == 0);
-	/* open: not deleted; closed: Delete Permanently, once asked */
+	/* open with changes not saved: not deleted; saved: Delete Permanently,
+	 * once asked, and its tab closed */
+	tType(NULL, "x");
+	settle();
 	rowMenu(sidebar_row_of(path), "Delete Permanently");
 	CHECK(sidebar_alert() == NULL);
 	CHECK(exists(path));
-	doc_close();
+	while (nerr)
+		error_drop();
+	CHECK(doc_save(path));
 	app_update_now();
 	rowMenu(sidebar_row_of(path), "Delete Permanently");
 	CHECK(sidebar_alert() != NULL);
@@ -639,6 +644,7 @@ static void testExplorer(void)
 	settle();
 	CHECK(!exists(path));
 	CHECK(sidebar_row_of(path) < 0);
+	CHECK(!docs || !D->path || strcmp(D->path, path) != 0);
 
 	/* Ctrl+C on a file, Ctrl+V on a folder: a copy there */
 	WMSetFocusToWidget(sidebar_list());

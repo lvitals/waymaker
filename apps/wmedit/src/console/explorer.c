@@ -436,6 +436,8 @@ draw_delete(void)
 	if(r == 0 && !fs_trash_refused(xdel)) {	/* again: things may have changed */
 		if((fail = plat_delete(xdel)) != 0)
 			why(N_("Cannot delete"), fail, xdel);
+		else
+			doc_close_within(xdel);	/* its tabs: what they showed is gone */
 		if(xclip && fs_within(xclip, xdel)) {	/* gone: nothing to paste */
 			mem_free(xclip);
 			xclip = 0;
