@@ -5,23 +5,75 @@
 #include "../core/mem.h"
 #include "../lang/syntax.h"
 
+#define _(text)	text_tr(text)
+#define N_(text)	text
+
 /* --- the arguments ------------------------------------------------------- */
+
+/* the options of both modes: the flags, their help (N_: translated where
+ * printed; the flags for the names of their values) */
+static const char *const options[] = {
+	N_("-g, --goto <FILE:LINE[:CHARACTER]>"), N_("Open a file at the specified line and character position"),
+	"-h, --help", N_("Print this help message"),
+	N_("    --lex <FILE> [LANGUAGE]"), N_("Print the colour of each character of FILE"),
+	"", N_("(to write a language: src/lang/lang_def.h)"),
+	"-n, --no-line-numbers", N_("Do not count nor show the line numbers"),
+	"-v, --version", N_("Print the version number"),
+	0
+};
+
+/* the flags of an option as printed: the names of their values translated */
+static const char *
+flags_of(const char *flags)
+{
+	return *flags ? _(flags) : flags;
+}
+
+/* an option and its help, the help in column col */
+static void
+option(const char *flags, const char *help, int col)
+{
+	char pad[64];
+	int n;
+
+	flags = flags_of(flags);	/* none: the help of the one before, on */
+	n = col - 4 - utf8_width(flags);
+	if(n < 2)
+		n = 2;
+	if(n > (int)sizeof pad - 1)
+		n = (int)sizeof pad - 1;
+	memset(pad, ' ', (size_t)n);
+	pad[n] = 0;
+	plat_print("    ");
+	plat_print(flags);
+	plat_print(pad);
+	plat_print(_(help));
+	plat_print("\r\n");
+}
 
 static void
 usage(void)
 {
-	plat_print("Usage: ");
+	int i, w, col = 42;	/* the help's column: past the widest flags */
+
+	for(i = 0; options[i]; i += 2)
+		if((w = 4 + utf8_width(flags_of(options[i])) + 2) > col)
+			col = w;
+	for(i = 0; plat_options[i]; i += 2)
+		if((w = 4 + utf8_width(flags_of(plat_options[i])) + 2) > col)
+			col = w;
+	plat_print(_("Usage: "));
 	plat_print(plat_name);
-	plat_print(" [OPTIONS] [FILE|DIR]...\r\n"
-	    "A DIR is the project's folder (Open, Save As, Open File in Project, Search in Project)\r\n"
-	    "Options:\r\n"
-	    "    -g, --goto <FILE:LINE[:CHARACTER]>    Open a file at the specified line and character position\r\n"
-	    "    -h, --help                            Print this help message\r\n"
-	    "        --lex <FILE> [LANGUAGE]           Print the colour of each character of FILE\r\n"
-	    "                                          (to write a language: src/lang/lang_def.h)\r\n"
-	    "    -n, --no-line-numbers                 Do not count nor show the line numbers\r\n"
-	    "    -v, --version                         Print the version number\r\n");
-	plat_print(plat_options);
+	plat_print(_(" [OPTIONS] [FILE|DIR]..."));
+	plat_print("\r\n");
+	plat_print(_("A DIR is the project's folder (Open, Save As, Open File in Project, Search in Project)"));
+	plat_print("\r\n");
+	plat_print(_("Options:"));
+	plat_print("\r\n");
+	for(i = 0; options[i]; i += 2)
+		option(options[i], options[i + 1], col);
+	for(i = 0; plat_options[i]; i += 2)
+		option(plat_options[i], plat_options[i + 1], col);
 	plat_print("\r\n");
 }
 
@@ -74,7 +126,7 @@ lex_file(const char *name, const char *lang)
 	path_normalize(path);
 	if(file_kind(path) != 1 || !doc_open(path) || nerr) {
 		plat_print(plat_name);
-		plat_print(": cannot open ");
+		plat_print(_(": cannot open "));
 		plat_print(name);
 		plat_print("\r\n");
 		return 1;
@@ -82,7 +134,7 @@ lex_file(const char *name, const char *lang)
 	id = lang ? lang_find(lang) : D->lang;
 	if(lang && id == 0 && strcmp(lang, "text") != 0) {
 		plat_print(plat_name);
-		plat_print(": no language named ");
+		plat_print(_(": no language named "));
 		plat_print(lang);
 		plat_print("\r\n");
 		return 1;
@@ -168,7 +220,8 @@ text_start(int argc, char **argv)
 			}
 			if(strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--version") == 0) {
 				plat_print(plat_name);
-				plat_print(" version 1.0\r\n");
+				plat_print(_(" version "));
+				plat_print("1.0\r\n");
 				return 0;
 			}
 		}

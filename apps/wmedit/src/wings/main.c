@@ -13,8 +13,10 @@
 #include <unistd.h>
 
 const char plat_name[] = "wmedit";
-const char plat_options[] =
-    "    -f, --foreground                      Stay attached to the terminal until the window closes\r\n";
+const char *const plat_options[] = {
+	"-f, --foreground", N_("Stay attached to the terminal until the window closes"),
+	NULL
+};
 extern const WMCatalog WMEditCatalogs[];	/* catalog.c, made from po/ */
 
 static void quit(void)
@@ -79,14 +81,14 @@ int main(int argc, char **argv)
 	int r, foreground;
 
 	foreground = takeForeground(&argc, argv);
+	WMAddCatalogs(WMEditCatalogs);	/* the texts in the language of the session */
+	text_tr = WMLocalizedString;	/* the text layer's too (--help, its errors) */
 	if ((r = text_start(argc, argv)) >= 0)
 		return r;
 	if (!foreground)
 		detach();
 	WMInitializeApplication("WMEdit", &argc, argv);
 	WMSetApplicationID("wmedit");
-	WMAddCatalogs(WMEditCatalogs);	/* the texts in the language of the session */
-	text_tr = WMLocalizedString;	/* the text layer's too */
 	screen = WMOpenScreen(NULL);
 	if (screen == NULL) {
 		fprintf(stderr, "%s: no display\n", plat_name);

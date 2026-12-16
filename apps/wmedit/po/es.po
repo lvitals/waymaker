@@ -895,3 +895,51 @@ msgstr "byte"
 
 msgid "bytes"
 msgstr "bytes"
+
+msgid "Usage: "
+msgstr "Uso: "
+
+msgid " [OPTIONS] [FILE|DIR]..."
+msgstr " [OPCIONES] [ARCHIVO|CARPETA]..."
+
+msgid "A DIR is the project's folder (Open, Save As, Open File in Project, Search in Project)"
+msgstr "Una CARPETA es la carpeta del proyecto (Abrir, Guardar como, Abrir archivo del proyecto, Buscar en el proyecto)"
+
+msgid "Options:"
+msgstr "Opciones:"
+
+msgid "-g, --goto <FILE:LINE[:CHARACTER]>"
+msgstr "-g, --goto <ARCHIVO:LÍNEA[:CARÁCTER]>"
+
+msgid "Open a file at the specified line and character position"
+msgstr "Abre un archivo en la línea y el carácter indicados"
+
+msgid "Print this help message"
+msgstr "Muestra este mensaje de ayuda"
+
+msgid "    --lex <FILE> [LANGUAGE]"
+msgstr "    --lex <ARCHIVO> [LENGUAJE]"
+
+msgid "Print the colour of each character of FILE"
+msgstr "Muestra el color de cada carácter de ARCHIVO"
+
+msgid "(to write a language: src/lang/lang_def.h)"
+msgstr "(para escribir un lenguaje: src/lang/lang_def.h)"
+
+msgid "Do not count nor show the line numbers"
+msgstr "No cuenta ni muestra los números de línea"
+
+msgid "Print the version number"
+msgstr "Muestra el número de versión"
+
+msgid "Stay attached to the terminal until the window closes"
+msgstr "Permanece unido al terminal hasta que se cierre la ventana"
+
+msgid " version "
+msgstr " versión "
+
+msgid ": cannot open "
+msgstr ": no se puede abrir "
+
+msgid ": no language named "
+msgstr ": no hay ningún lenguaje llamado "

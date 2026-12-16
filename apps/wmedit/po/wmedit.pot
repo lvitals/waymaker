@@ -115,6 +115,9 @@ msgstr ""
 msgid "Search the text of the project (a regular expression)"
 msgstr ""
 
+msgid "Stay attached to the terminal until the window closes"
+msgstr ""
+
 msgid "Zoom In"
 msgstr ""
 
@@ -842,6 +845,51 @@ msgid "Invalid Settings: Cannot write "
 msgstr ""
 
 msgid "Invalid Settings: Not written correctly "
+msgstr ""
+
+msgid "-g, --goto <FILE:LINE[:CHARACTER]>"
+msgstr ""
+
+msgid "Open a file at the specified line and character position"
+msgstr ""
+
+msgid "Print this help message"
+msgstr ""
+
+msgid "    --lex <FILE> [LANGUAGE]"
+msgstr ""
+
+msgid "Print the colour of each character of FILE"
+msgstr ""
+
+msgid "(to write a language: src/lang/lang_def.h)"
+msgstr ""
+
+msgid "Do not count nor show the line numbers"
+msgstr ""
+
+msgid "Print the version number"
+msgstr ""
+
+msgid "Usage: "
+msgstr ""
+
+msgid " [OPTIONS] [FILE|DIR]..."
+msgstr ""
+
+msgid "A DIR is the project's folder (Open, Save As, Open File in Project, Search in Project)"
+msgstr ""
+
+msgid "Options:"
+msgstr ""
+
+msgid ": cannot open "
+msgstr ""
+
+msgid ": no language named "
+msgstr ""
+
+msgid " version "
 msgstr ""
 
 msgid "The project's folder is in it: "

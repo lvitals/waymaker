@@ -895,3 +895,51 @@ msgstr "octet"
 
 msgid "bytes"
 msgstr "octets"
+
+msgid "Usage: "
+msgstr "Utilisation : "
+
+msgid " [OPTIONS] [FILE|DIR]..."
+msgstr " [OPTIONS] [FICHIER|DOSSIER]..."
+
+msgid "A DIR is the project's folder (Open, Save As, Open File in Project, Search in Project)"
+msgstr "Un DOSSIER est le dossier du projet (Ouvrir, Enregistrer sous, Ouvrir un fichier du projet, Rechercher dans le projet)"
+
+msgid "Options:"
+msgstr "Options :"
+
+msgid "-g, --goto <FILE:LINE[:CHARACTER]>"
+msgstr "-g, --goto <FICHIER:LIGNE[:CARACTÈRE]>"
+
+msgid "Open a file at the specified line and character position"
+msgstr "Ouvre un fichier à la ligne et au caractère indiqués"
+
+msgid "Print this help message"
+msgstr "Affiche ce message d'aide"
+
+msgid "    --lex <FILE> [LANGUAGE]"
+msgstr "    --lex <FICHIER> [LANGAGE]"
+
+msgid "Print the colour of each character of FILE"
+msgstr "Affiche la couleur de chaque caractère de FICHIER"
+
+msgid "(to write a language: src/lang/lang_def.h)"
+msgstr "(pour écrire un langage : src/lang/lang_def.h)"
+
+msgid "Do not count nor show the line numbers"
+msgstr "Ne compte ni n'affiche les numéros de ligne"
+
+msgid "Print the version number"
+msgstr "Affiche le numéro de version"
+
+msgid "Stay attached to the terminal until the window closes"
+msgstr "Reste attaché au terminal jusqu'à la fermeture de la fenêtre"
+
+msgid " version "
+msgstr " version "
+
+msgid ": cannot open "
+msgstr " : impossible d'ouvrir "
+
+msgid ": no language named "
+msgstr " : aucun langage nommé "

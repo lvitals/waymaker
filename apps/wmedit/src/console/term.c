@@ -19,7 +19,7 @@
 
 struct mouse term_mouse;
 const char plat_name[] = "wmed";
-const char plat_options[] = "";
+const char *const plat_options[] = { 0 };
 
 static struct termios saved;
 static char out[16384];
