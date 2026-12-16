@@ -2,7 +2,7 @@
 #include "ui.h"
 
 kcode ui_key;
-int ui_focus, ui_cx, ui_cy, ui_again, ui_nograb;
+int ui_focus, ui_cx, ui_cy, ui_cbar, ui_again, ui_nograb;
 const char *ui_clip;
 size_t ui_cliplen;
 
@@ -35,6 +35,7 @@ ui_pass(kcode key)
 		hy = term_mouse.y;
 	}
 	ui_cx = ui_cy = -1;
+	ui_cbar = 0;
 	ui_again = 0;
 	seen = 0;
 	depth = inside = 0;

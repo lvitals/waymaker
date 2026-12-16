@@ -20,6 +20,7 @@ struct edl {
 extern kcode ui_key;		/* the key of the pass, 0 once used */
 extern int ui_focus;		/* the id of the focused widget */
 extern int ui_cx, ui_cy;	/* where the cursor goes; -1: hidden */
+extern int ui_cbar;	/* the cursor a bar: text selected, the block would hide its first character */
 extern int ui_again;		/* another pass is wanted */
 extern int ui_nograb;		/* the next modal keeps no focus: one is on it */
 extern const char *ui_clip;	/* what Ctrl+V pastes in an edit line */

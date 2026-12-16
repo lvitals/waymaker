@@ -727,6 +727,8 @@ found:	/* the cursor in a row not drawn: looked for */
 					ui_cx = -1;
 				break;
 			}
+	if(focus && ui_cx >= 0)
+		ui_cbar = has_sel();
 	/* the text takes what is typed: the I-beam over it, the arrow over
 	   the margin and the bars */
 	scr_input(margin, y, margin + view_cols - 1, y + h - 1);

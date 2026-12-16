@@ -206,6 +206,8 @@ term_set_theme(int theme)
 	curat = -1;
 }
 
+static int cur_bar;	/* the cursor a bar (DECSCUSR), not the terminal's own shape */
+
 void
 term_close(void)
 {
@@ -217,6 +219,7 @@ term_close(void)
 	term_flush();
 	tcsetattr(0, TCSAFLUSH, &saved);
 	isopen = 0;
+	cur_bar = 0;	/* the terminal's shape again */
 }
 
 static void
@@ -346,10 +349,15 @@ term_pointer(int text)
 }
 
 void
-term_cursor(int x, int y, int visible)
+term_cursor(int x, int y, int visible, int bar)
 {
 	char b[48];
 
+	bar = bar != 0;
+	if(visible && bar != cur_bar) {	/* a blinking bar, or the terminal's own */
+		emits(bar ? "\033[5 q" : "\033[0 q");
+		cur_bar = bar;
+	}
 	if(!visible) {
 		if(cur_on || framing)
 			emits("\033[?25l");

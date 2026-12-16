@@ -115,7 +115,9 @@ void term_close(void);
 int term_size(int *cols, int *rows);	/* after K_RESIZE */
 /* n cells of row y from column x: their characters and looks */
 void term_write(int x, int y, const cell_t *ch, const attr_t *at, int n);
-void term_cursor(int x, int y, int visible);
+/* the cursor: where it is, shown or not; a bar (DECSCUSR), or the
+ * terminal's own shape */
+void term_cursor(int x, int y, int visible, int bar);
 /* the pointer over the cells (OSC 22): the text's I-beam, or the arrow;
  * a terminal that has not got it ignores it */
 void term_pointer(int text);

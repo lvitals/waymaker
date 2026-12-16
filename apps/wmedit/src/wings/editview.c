@@ -367,18 +367,23 @@ static void paintMargin(Row *r, pos_t line, Bool first)
 		      w - k * ev->cw, r->y, t, k);
 }
 
-/* the cursor, a bar before its character (a frame round it in overtype) */
+/* the cursor, a bar before its character (a frame round it in overtype);
+ * at the start of the selection the bar stands just outside it, so the
+ * first character selected shows whole */
 static void paintCursor(Row *r, pos_t at, Bool own)
 {
 	EditView *ev = r->ev;
-	int x = colX(ev, col_of(r->rs, at));
+	int x = colX(ev, col_of(r->rs, at)), w = WMAX(2, ev->cw / 6);
 
 	if (x < ev->textX - 1 || x >= r->width)
 		return;
-	if (own && D->overtype)
+	if (own && D->overtype) {
 		WMPaintRect(r->p, ev->text, x, r->y, (unsigned)ev->cw - 1, (unsigned)ev->ch - 1);
-	else
-		WMPaintFillRect(r->p, ev->text, x, r->y, (unsigned)WMAX(2, ev->cw / 6), (unsigned)ev->ch);
+		return;
+	}
+	if (at == r->s1 && r->s2 != POS_NONE && r->s2 > at)
+		x -= w;
+	WMPaintFillRect(r->p, ev->text, x, r->y, (unsigned)w, (unsigned)ev->ch);
 }
 
 static void paintRow(Row *r, pos_t line)

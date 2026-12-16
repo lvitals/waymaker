@@ -366,7 +366,7 @@ main(int argc, char **argv)
 		/* Flush every incremental update before waiting for a key, so
 		   a held arrow never outruns the visible cursor. */
 		scr_flush();
-		term_cursor(ui_cx, ui_cy, ui_cx >= 0);
+		term_cursor(ui_cx, ui_cy, ui_cx >= 0, ui_cbar);
 		if(docs)
 			term_title(docs->name, buf_dirty(B));
 		file_idle();
