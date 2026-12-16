@@ -153,7 +153,7 @@ $(WINGS)/tools/po2c: $(WINGS)/tools/po2c.c
 	cd $(WINGS) && $(MAKE) tools/po2c
 
 pot: FORCE $(WINGS)/tools/po2c
-	$(WINGS)/tools/po2c -x po/wmedit.pot src/wings/*.c src/console/*.c src/text/commands.c src/text/tree.c
+	$(WINGS)/tools/po2c -x po/wmedit.pot src/wings/*.c src/console/*.c src/text/commands.c src/text/doc.c src/text/tree.c
 
 $(WINGS)/libwings.so: FORCE
 	cd $(WINGS) && $(MAKE) libwings.so

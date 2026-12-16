@@ -805,3 +805,42 @@ msgstr "Não foi possível copiar"
 
 msgid "Cannot make the file: "
 msgstr "Não foi possível criar o arquivo: "
+
+msgid "Delete the folder \"%s\" and all that is in it permanently?"
+msgstr "Excluir permanentemente a pasta \"%s\" e tudo o que há nela?"
+
+msgid "Delete the file \"%s\" permanently?"
+msgstr "Excluir permanentemente o arquivo \"%s\"?"
+
+msgid "It does not go to the Trash: it cannot be undone."
+msgstr "Não vai para a Lixeira: não pode ser desfeito."
+
+msgid "Is a directory: "
+msgstr "É uma pasta: "
+
+msgid "Cannot open "
+msgstr "Não foi possível abrir "
+
+msgid "Out of memory, the file was cut: "
+msgstr "Memória insuficiente, o arquivo foi cortado: "
+
+msgid "Line %s has a character not in %s (selected), not saved: "
+msgstr "A linha %s tem um caractere fora de %s (selecionado), não salvo: "
+
+msgid "Cannot write "
+msgstr "Não foi possível gravar "
+
+msgid "Cannot work in the folder "
+msgstr "Não foi possível trabalhar na pasta "
+
+msgid "Not saved yet: "
+msgstr "Ainda não salvo: "
+
+msgid "Save or undo the changes before reopening: "
+msgstr "Salve ou desfaça as alterações antes de reabrir: "
+
+msgid "Deleted by another program (save to keep it): "
+msgstr "Excluído por outro programa (salve para mantê-lo): "
+
+msgid "Changed on the disk by another program; the unsaved changes here are kept (save to overwrite it): "
+msgstr "Alterado no disco por outro programa; as alterações não salvas aqui são mantidas (salve para sobrescrevê-lo): "

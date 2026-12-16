@@ -421,16 +421,15 @@ do_delete(int r)
 static void
 draw_delete(void)
 {
-	static char line[PATH_MAX_ + 80];
+	static char line[PATH_MAX_ + 160];
 	const char *msg[2], *fail;
 	int dir = file_kind(xdel) == 2, r;
 
-	strcpy(line, dir ? "Delete the folder \"" : "Delete the file \"");
-	strcat(line, path_last(xdel));
-	strcat(line, dir ? "\" and all that is in it permanently?" : "\" permanently?");
+	snprintf(line, sizeof line, dir ? _("Delete the folder \"%s\" and all that is in it permanently?") :
+		 _("Delete the file \"%s\" permanently?"), path_last(xdel));
 	msg[0] = line;
-	msg[1] = "It does not go to the Trash: it cannot be undone.";
-	r = msgbox("Delete Permanently", msg, 2, MB_YESNO, S_ALERT);
+	msg[1] = _("It does not go to the Trash: it cannot be undone.");
+	r = msgbox(_("Delete Permanently"), msg, 2, MB_YESNO, S_ALERT);
 	if(r < 0)
 		return;
 	if(r == 0 && !fs_trash_refused(xdel)) {	/* again: things may have changed */

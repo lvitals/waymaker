@@ -478,6 +478,15 @@ msgstr ""
 msgid "Choose a folder or a file in the tree to delete"
 msgstr ""
 
+msgid "Delete the folder \"%s\" and all that is in it permanently?"
+msgstr ""
+
+msgid "Delete the file \"%s\" permanently?"
+msgstr ""
+
+msgid "It does not go to the Trash: it cannot be undone."
+msgstr ""
+
 msgid "There is one of that name already: "
 msgstr ""
 
@@ -758,6 +767,36 @@ msgid "Highlight"
 msgstr ""
 
 msgid "Out of memory"
+msgstr ""
+
+msgid "Is a directory: "
+msgstr ""
+
+msgid "Cannot open "
+msgstr ""
+
+msgid "Out of memory, the file was cut: "
+msgstr ""
+
+msgid "Line %s has a character not in %s (selected), not saved: "
+msgstr ""
+
+msgid "Cannot write "
+msgstr ""
+
+msgid "Cannot work in the folder "
+msgstr ""
+
+msgid "Not saved yet: "
+msgstr ""
+
+msgid "Save or undo the changes before reopening: "
+msgstr ""
+
+msgid "Deleted by another program (save to keep it): "
+msgstr ""
+
+msgid "Changed on the disk by another program; the unsaved changes here are kept (save to overwrite it): "
 msgstr ""
 
 msgid "The project's folder is in it: "

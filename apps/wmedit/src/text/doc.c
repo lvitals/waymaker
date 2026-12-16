@@ -1,11 +1,14 @@
 /* The documents: opened, saved, closed, read again; the errors to say;
  * the project's folder. */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "text.h"
 #include "project.h"
 #include "../core/path.h"
 #include "../core/mem.h"
+
+#define _(text)	text_tr(text)
 
 int ndocs;
 char no_line_numbers;
@@ -85,7 +88,7 @@ doc_add(void)
 	struct doc *d = mem_alloc(sizeof *d);
 
 	if(d == 0) {
-		error("Out of memory", 0);
+		error(_("Out of memory"), 0);
 		return 0;
 	}
 	memset(d, 0, sizeof *d);
@@ -136,7 +139,7 @@ doc_open(const char *path)
 			return 1;
 		}
 	if(kind == 2) {
-		error("Is a directory: ", path);
+		error(_("Is a directory: "), path);
 		return 0;
 	}
 	/* a pristine Untitled one gives its place */
@@ -149,12 +152,12 @@ doc_open(const char *path)
 	if(kind == 1) {
 		r = buf_load(path, ENC_AUTO);
 		if(r == B_NOFILE) {
-			error("Cannot open ", path);
+			error(_("Cannot open "), path);
 			doc_close();
 			return 0;
 		}
 		if(r == B_NOMEM)
-			error("Out of memory, the file was cut: ", path);
+			error(_("Out of memory, the file was cut: "), path);
 	}
 	doc_language();
 	return 1;
@@ -245,14 +248,12 @@ doc_save(const char *path)
 	int r = buf_save(path);
 
 	if(r == B_ENCODE) {	/* nothing written: the character shown */
-		char msg[120];
+		char msg[240], line[24];
 		pos_t at = buf_bad;
 
-		strcpy(msg, "Line ");
-		udec(msg + strlen(msg), buf_lineno(at) + 1);
-		strcat(msg, " has a character not in ");
-		strcat(msg, enc_name(B->enc));
-		strcat(msg, " (selected), not saved: ");
+		line[udec(line, buf_lineno(at) + 1)] = 0;
+		snprintf(msg, sizeof msg, _("Line %s has a character not in %s (selected), not saved: "),
+			 line, enc_name(B->enc));
 		error(msg, path);
 		jump_push();
 		mc_clear();
@@ -263,7 +264,7 @@ doc_save(const char *path)
 		return 0;
 	}
 	if(r != B_OK) {
-		error("Cannot write ", path);
+		error(_("Cannot write "), path);
 		return 0;
 	}
 	if(D->path == 0 || strcmp(D->path, path))
@@ -367,7 +368,7 @@ project_set(const char *dir)
 	size_t n = strlen(dir);
 
 	if(n + 2 > sizeof path || !plat_chdir(dir)) {
-		error("Cannot work in the folder ", dir);
+		error(_("Cannot work in the folder "), dir);
 		return 0;
 	}
 	memcpy(path, dir, n + 1);
@@ -389,20 +390,20 @@ doc_reopen(int enc)
 	int r;
 
 	if(D->path == 0) {
-		error("Not saved yet: ", D->name);
+		error(_("Not saved yet: "), D->name);
 		return 0;
 	}
 	if(buf_dirty(B)) {
-		error("Save or undo the changes before reopening: ", D->path);
+		error(_("Save or undo the changes before reopening: "), D->path);
 		return 0;
 	}
 	r = buf_load(D->path, enc);
 	if(r == B_NOFILE) {
-		error("Cannot open ", D->path);
+		error(_("Cannot open "), D->path);
 		return 0;
 	}
 	if(r == B_NOMEM)
-		error("Out of memory, the file was cut: ", D->path);
+		error(_("Out of memory, the file was cut: "), D->path);
 	mc_clear();
 	jump_forget(D);
 	if(D->cur > buf_len())
@@ -428,12 +429,12 @@ doc_disk_changed(void)
 		return DISK_SAME;
 	D->warned = stamp;	/* once for each change */
 	if(stamp == 0) {
-		error("Deleted by another program (save to keep it): ", D->path);
+		error(_("Deleted by another program (save to keep it): "), D->path);
 		return DISK_DELETED;
 	}
 	if(buf_dirty(B)) {
-		error("Changed on the disk by another program; the unsaved "
-		    "changes here are kept (save to overwrite it): ", D->path);
+		error(_("Changed on the disk by another program; the unsaved changes here are kept (save to overwrite it): "),
+		      D->path);
 		return DISK_CHANGED_DIRTY;
 	}
 	return DISK_CHANGED;
