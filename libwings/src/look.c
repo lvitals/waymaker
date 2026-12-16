@@ -274,7 +274,7 @@ void WMPaintInterfacePreview(WMScreen *scr, WMPainter *p, int x, int y, int widt
 	Bool was = scr->look.soft;
 	WMDecoration d;
 	uint32_t face, text, base;
-	int th, by, bw, bh = 20, pad = 12;
+	int th, by, bw, bh = 20, pad = 12, fh = 20, gap = 8, row;
 	double r;
 
 	scr->look.soft = style == WISSoft;
@@ -299,21 +299,21 @@ void WMPaintInterfacePreview(WMScreen *scr, WMPainter *p, int x, int y, int widt
 		WMPaintRect(p, scr->black, x, y, (unsigned)width, (unsigned)height);
 	}
 	WMPainterPopClip(p);
-	/* a label and its field */
-	textBar(p, W_ScalePixel(text, 0.7), x + pad, y + th + pad + 10, width / 5.0);
-	{
-		int fx = x + pad + width / 5 + 8, fy = y + th + pad, fw = width - (fx - x) - pad;
+	/* labels and their fields, as many as fit above the buttons with a gap between them */
+	for (row = 0; th + pad + (row + 1) * (fh + gap) + gap + bh + pad <= height; row++) {
+		int fx = x + pad + width / 5 + 8, fy = y + th + pad + row * (fh + gap), fw = width - (fx - x) - pad;
 
+		textBar(p, W_ScalePixel(text, 0.7), x + pad, fy + fh / 2.0, width / (row % 2 ? 7.0 : 5.0));
 		if (scr->look.soft) {
-			double fr = W_BezelRadius(scr, W_BezelField, (unsigned)fw, 20);
+			double fr = W_BezelRadius(scr, W_BezelField, (unsigned)fw, (unsigned)fh);
 
-			W_PaintRoundRect(p, base, base, fx, fy, fw, 20, fr);
-			W_PaintRoundRectOutline(p, W_MixPixels(face, text, 0.3), fx, fy, fw, 20, fr, 1);
+			W_PaintRoundRect(p, base, base, fx, fy, fw, fh, fr);
+			W_PaintRoundRectOutline(p, W_MixPixels(face, text, 0.3), fx, fy, fw, fh, fr, 1);
 		} else {
-			WMPaintFillRect(p, scr->base, fx, fy, (unsigned)fw, 20);
-			WMPaintRelief(p, fx, fy, (unsigned)fw, 20, WRSunken);
+			WMPaintFillRect(p, scr->base, fx, fy, (unsigned)fw, (unsigned)fh);
+			WMPaintRelief(p, fx, fy, (unsigned)fw, (unsigned)fh, WRSunken);
 		}
-		textBar(p, W_ScalePixel(text, 0.45), fx + 6, fy + 10, fw / 2.0);
+		textBar(p, W_ScalePixel(text, 0.45), fx + 6, fy + fh / 2.0, fw / (row % 2 ? 3.0 : 2.0));
 	}
 	/* two buttons at the bottom right, the default one last */
 	bw = (width - 2 * pad - 8) / 3;

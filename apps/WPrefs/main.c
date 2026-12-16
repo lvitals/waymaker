@@ -2802,6 +2802,8 @@ static void paintTitleButtons(WMView *view, WMPainter *p, void *data)
 {
 	WMDecoration d;
 	int bx, by, th = WMDecorationTitleHeight(wp.scr);
+	/* the soft look rounds the corners of the bar: the window and its line follow them */
+	int r = WMIN(WMInterfaceCornerRadius(wp.scr, WICWindow), th);
 	WMColor *body, *line;
 
 	(void)view;
@@ -2812,8 +2814,15 @@ static void paintTitleButtons(WMView *view, WMPainter *p, void *data)
 	/* the window under it, with a line around */
 	body = WMBaseColor(wp.scr);
 	line = WMSeparatorColor(wp.scr);
-	WMPaintFillRect(p, body, bx, by + th, d.width, TB_BODY);
-	WMPaintRect(p, line, bx - 1, by - 1, d.width + 2, (unsigned)(th + TB_BODY + 2));
+	if (r > 0) {
+		WMPainterPushClip(p, bx, by + th, d.width, TB_BODY);
+		WMPaintRoundRect(p, body, bx, by, d.width, th + TB_BODY, r);
+		WMPainterPopClip(p);
+		WMPaintRoundRectOutline(p, line, bx - 1, by - 1, d.width + 2, th + TB_BODY + 2, r + 1, 1);
+	} else {
+		WMPaintFillRect(p, body, bx, by + th, d.width, TB_BODY);
+		WMPaintRect(p, line, bx - 1, by - 1, d.width + 2, (unsigned)(th + TB_BODY + 2));
+	}
 	WMReleaseColor(body);
 	WMReleaseColor(line);
 	WMPaintDecorationTitlePreview(wp.scr, p, bx, by, &d, tbStyle(), tb.option->value, tbSize());
@@ -3412,27 +3421,64 @@ static struct {
 	Option *option;
 } ip;
 
+/* a premultiplied picture made smaller by the average of what each pixel covers: thin lines stay, lighter */
+static void shrinkPixels(const uint32_t *src, int sw, int sh, uint32_t *dst, int dw, int dh)
+{
+	double fx = (double)sw / dw, fy = (double)sh / dh;
+	int x, y, i, j, c;
+
+	for (y = 0; y < dh; y++)
+		for (x = 0; x < dw; x++) {
+			double x0 = x * fx, x1 = x0 + fx, y0 = y * fy, y1 = y0 + fy, sum[4] = { 0, 0, 0, 0 }, area = 0;
+			uint32_t px = 0;
+
+			for (j = (int)y0; j < sh && j < y1; j++) {
+				double wy = WMIN(y1, j + 1.0) - WMAX(y0, (double)j);
+
+				for (i = (int)x0; i < sw && i < x1; i++) {
+					double wgt = wy * (WMIN(x1, i + 1.0) - WMAX(x0, (double)i));
+					uint32_t s = src[j * sw + i];
+
+					for (c = 0; c < 4; c++)
+						sum[c] += wgt * ((s >> (8 * c)) & 0xff);
+					area += wgt;
+				}
+			}
+			for (c = 0; area > 0 && c < 4; c++)
+				px |= (uint32_t)(sum[c] / area + 0.5) << (8 * c);
+			dst[y * dw + x] = px;
+		}
+}
+
 static WMPixmap *lookPicture(WMInterfaceStyle style)
 {
-	uint32_t *pixels = wmalloc(sizeof(uint32_t) * LOOK_PICTURE_W * LOOK_PICTURE_H);
+	/* the window drawn at its size, then made small: a miniature where no line falls between two pixels */
 	int w = (int)(LOOK_PICTURE_W / LOOK_PICTURE_SCALE + 0.5), h = (int)(LOOK_PICTURE_H / LOOK_PICTURE_SCALE + 0.5);
-	WMPainter *p = WMCreateImagePainter(wp.scr, pixels, (unsigned)w, (unsigned)h, LOOK_PICTURE_W, LOOK_PICTURE_SCALE);
-	WMColor *back = WMGrayColor(wp.scr);
+	uint32_t *large = wmalloc(sizeof(uint32_t) * (size_t)w * (size_t)h);
+	uint32_t *pixels = wmalloc(sizeof(uint32_t) * LOOK_PICTURE_W * LOOK_PICTURE_H);
+	WMPainter *p = WMCreateImagePainter(wp.scr, large, (unsigned)w, (unsigned)h, (unsigned)w, 1.0);
 	RImage *img;
 	WMPixmap *pix = NULL;
 	int i;
 
-	WMPaintFillRect(p, back, 0, 0, (unsigned)w, (unsigned)h);	/* the card's own color around the window */
-	WMReleaseColor(back);
-	WMPaintInterfacePreview(wp.scr, p, 6, 6, w - 12, h - 12, style);
+	/* the window fills the picture as the pictures of the styles above; around its rounded corners
+	 * nothing: the card shows, raised or pushed in */
+	memset(large, 0, sizeof(uint32_t) * (size_t)w * (size_t)h);
+	WMPaintInterfacePreview(wp.scr, p, 0, 0, w, h, style);
 	WMDestroyPainter(p);
-	img = RCreateImage(LOOK_PICTURE_W, LOOK_PICTURE_H, 0);
+	shrinkPixels(large, w, h, pixels, LOOK_PICTURE_W, LOOK_PICTURE_H);
+	wfree(large);
+	img = RCreateImage(LOOK_PICTURE_W, LOOK_PICTURE_H, True);
 	for (i = 0; img && i < LOOK_PICTURE_W * LOOK_PICTURE_H; i++) {
-		unsigned char *d = img->data + (size_t)i * 3;
+		uint32_t px = pixels[i];
+		unsigned al = px >> 24;
+		unsigned char *d = img->data + (size_t)i * 4;
 
-		d[0] = (unsigned char)(pixels[i] >> 16);
-		d[1] = (unsigned char)(pixels[i] >> 8);
-		d[2] = (unsigned char)pixels[i];
+		/* the painter's pixels are premultiplied */
+		d[0] = (unsigned char)(al ? ((px >> 16) & 0xff) * 255 / al : 0);
+		d[1] = (unsigned char)(al ? ((px >> 8) & 0xff) * 255 / al : 0);
+		d[2] = (unsigned char)(al ? (px & 0xff) * 255 / al : 0);
+		d[3] = (unsigned char)al;
 	}
 	wfree(pixels);
 	if (img) {
