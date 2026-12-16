@@ -361,3 +361,12 @@ msgstr "סמל ולחיצה..."
 
 msgid "Waymaker: a click runs its command, a double click hides the docked icons"
 msgstr "Waymaker: לחיצה מריצה את הפקודה שלו, לחיצה כפולה מסתירה את הסמלים שבמעגן"
+
+msgid "No Title Bar"
+msgstr "ללא שורת כותרת"
+
+msgid "No Resize Bar"
+msgstr "ללא פס שינוי גודל"
+
+msgid "No Border"
+msgstr "ללא מסגרת"

@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -89,6 +90,71 @@ static void testFramedWindow(void)
 	unlink(shot);
 }
 
+/* the rows a window takes at x = 200 (its frame with it), on the screen of
+ * a waymaker with these preferences (a folder for XDG_CONFIG_HOME): 0 if
+ * none was seen */
+static int windowRows(const char *config)
+{
+	pid_t pid;
+	int status, y, top = -1, bottom = -1;
+	RImage *img;
+
+	snprintf(shot, sizeof(shot), "/tmp/waymaker-test-%ld.png", (long)getpid());
+	unlink(shot);
+	pid = fork();
+	if (pid == 0) {
+		setenv("XDG_CONFIG_HOME", config, 1);
+		if (freopen("/dev/null", "w", stderr) == NULL)
+			_exit(127);
+		execl("./waymaker", "./waymaker", "--size", "800x600", "--screenshot", shot, "--screenshot-delay", "2000",
+		      "-s", "../apps/wterm/wterm -geometry 50x10 -e sleep 10", (char *)NULL);
+		_exit(127);
+	}
+	if (pid <= 0)
+		return 0;
+	waitpid(pid, &status, 0);
+	img = RLoadImage(shot, 0);
+	unlink(shot);
+	if (img == NULL)
+		return 0;
+	for (y = 0; y < img->height; y++)
+		if (rgb(img, 200, y) != 0x505075) {
+			if (top < 0)
+				top = y;
+			bottom = y;
+		}
+	RReleaseImage(img);
+	return top < 0 ? 0 : bottom - top + 1;
+}
+
+/* WMWindowAttributes: "*" without title bar, resize bar and sides takes
+ * the frame away (the window alone, shorter by both bars) */
+static void testWindowAttributes(void)
+{
+	char dir[] = "/tmp/waymaker-attr-XXXXXX", sub[300], file[340];
+	int framed, bare;
+	FILE *f;
+
+	if (mkdtemp(dir) == NULL)
+		return;
+	snprintf(sub, sizeof(sub), "%s/waymaker", dir);
+	mkdir(sub, 0700);
+	framed = windowRows(dir);
+	snprintf(file, sizeof(file), "%s/WMWindowAttributes", sub);
+	f = fopen(file, "w");
+	CHECK(f != NULL);
+	if (f == NULL)
+		return;
+	fputs("{ \"*\" = { NoTitlebar = YES; NoResizebar = YES; NoBorder = YES; }; }\n", f);
+	fclose(f);
+	bare = windowRows(dir);
+	CHECK(framed > 0 && bare > 0);
+	CHECK(bare < framed - 20);	/* the title bar and the resize bar gone */
+	unlink(file);
+	rmdir(sub);
+	rmdir(dir);
+}
+
 int main(void)
 {
 	if (access("./waymaker", X_OK) != 0 || access("../apps/wterm/wterm", X_OK) != 0) {
@@ -96,5 +162,6 @@ int main(void)
 		return 0;
 	}
 	RUN(testFramedWindow);
+	RUN(testWindowAttributes);
 	return testsDone();
 }

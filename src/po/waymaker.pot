@@ -345,3 +345,12 @@ msgstr ""
 
 msgid "Appearance..."
 msgstr ""
+
+msgid "No Title Bar"
+msgstr ""
+
+msgid "No Resize Bar"
+msgstr ""
+
+msgid "No Border"
+msgstr ""

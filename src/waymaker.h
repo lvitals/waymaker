@@ -190,6 +190,9 @@ struct wm_output {
 	bool planned_kept;	/* planned_mode is the one on the screen now (the login screen's) */
 };
 
+/* the attributes of a window (attributes.c, Window Maker's WMWindowAttributes) */
+enum { ATTR_NO_TITLEBAR, ATTR_NO_RESIZEBAR, ATTR_NO_BORDER, ATTR_COUNT };
+
 struct wm_view {
 	int last_width, last_height;	/* its size at the last commit: grown past the output, moved back inside */
 	struct wl_list link;
@@ -208,6 +211,8 @@ struct wm_view {
 	struct wlr_xdg_toplevel_decoration_v1 *decoration;
 	struct wlr_server_decoration *kde_decoration;	/* when the client speaks KDE's protocol instead */
 	bool ssd;	/* the frame is ours */
+	bool attr[ATTR_COUNT];	/* WMWindowAttributes (attributes.c): ATTR_* */
+	bool attr_loaded;
 	int frame_width;
 	struct wlr_box saved;	/* frame position and window size before maximizing */
 	bool maximized, fullscreen, minimized, focused, mapped;
@@ -311,6 +316,14 @@ bool output_named(struct wlr_output *o, const char *value);	/* by that identity 
 void frame_init(struct wm_server *server);
 void frame_decoration_init(struct wm_server *server);
 void frame_apply_decoration_mode(struct wm_view *view);
+/* its frame as its attributes and its program want it now: drawn again, the window placed in it */
+void view_frame_changed(struct wm_view *view);
+
+/* attributes.c */
+void attributes_load(struct wm_view *view);	/* read for a window as it opens */
+bool attributes_bare(struct wm_view *view);	/* no title bar, resize bar nor sides: no frame */
+void attributes_set(struct wm_view *view, int which, bool on);	/* for its class, kept */
+bool xwayland_wants_frame(struct wm_view *view);
 void frame_forget_decorations(struct wm_view *view);
 void frame_update(struct wm_view *view);
 void frame_sides(struct wm_view *view, int height, int rh);

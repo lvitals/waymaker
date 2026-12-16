@@ -49,6 +49,12 @@ static bool wants_frame(struct wlr_xwayland_surface *xs)
 	return true;
 }
 
+/* a frame of ours: as the program asks, unless its attributes take it away */
+bool xwayland_wants_frame(struct wm_view *view)
+{
+	return wants_frame(view->xsurface) && !attributes_bare(view);
+}
+
 /*
  * Where its frame goes for a window position the program asked for: by its
  * win_gravity (ICCCM 4.1.2.3), the frame's point of that gravity where the
@@ -214,7 +220,8 @@ static void surface_map(struct wl_listener *listener, void *data)
 	}
 	view->x.unmanaged = false;
 	view->x.surface_tree = wlr_scene_subsurface_tree_create(view->content, xs->surface);
-	view->ssd = wants_frame(xs);
+	attributes_load(view);	/* WMWindowAttributes: by its WM_CLASS */
+	view->ssd = xwayland_wants_frame(view);
 	view->x.want_width = xs->width;
 	view->x.want_height = xs->height;
 	view->x.sent = (struct wlr_box){ 0 };
@@ -423,7 +430,7 @@ static void set_class(struct wl_listener *listener, void *data)
 static void set_decorations(struct wl_listener *listener, void *data)
 {
 	struct wm_view *view = wl_container_of(listener, view, x.set_decorations);
-	bool ssd = wants_frame(view->xsurface);
+	bool ssd = xwayland_wants_frame(view);
 
 	(void)data;
 	if (!view->mapped || view->x.unmanaged || ssd == view->ssd)

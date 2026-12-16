@@ -361,3 +361,12 @@ msgstr "Icono y clic..."
 
 msgid "Waymaker: a click runs its command, a double click hides the docked icons"
 msgstr "Waymaker: un clic ejecuta su comando, un doble clic oculta los iconos acoplados"
+
+msgid "No Title Bar"
+msgstr "Sin barra de título"
+
+msgid "No Resize Bar"
+msgstr "Sin barra de redimensionar"
+
+msgid "No Border"
+msgstr "Sin borde"

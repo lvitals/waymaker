@@ -39,7 +39,7 @@
 
 enum { W_MAXIMIZE, W_MINIATURIZE, W_SHADE, W_FULLSCREEN, W_HIDE, W_HIDE_OTHERS, W_MOVE_RESIZE, W_SELECT,
        W_MOVE_TO, W_OPTIONS, W_LAUNCH, W_CLOSE, W_KILL, W_COUNT };
-enum { O_TOP, O_BOTTOM, O_OMNIPRESENT, O_COUNT };
+enum { O_TOP, O_BOTTOM, O_OMNIPRESENT, O_NO_TITLEBAR, O_NO_RESIZEBAR, O_NO_BORDER, O_COUNT };
 
 static struct {
 	struct wm_server *server;
@@ -241,6 +241,22 @@ static void do_at_bottom(struct wm_view *v)
 	view_set_level(v, v->level < 0 ? 0 : -1);
 }
 
+/* WMWindowAttributes for the window's class, kept (attributes.c) */
+static void do_no_titlebar(struct wm_view *v)
+{
+	attributes_set(v, ATTR_NO_TITLEBAR, !v->attr[ATTR_NO_TITLEBAR]);
+}
+
+static void do_no_resizebar(struct wm_view *v)
+{
+	attributes_set(v, ATTR_NO_RESIZEBAR, !v->attr[ATTR_NO_RESIZEBAR]);
+}
+
+static void do_no_border(struct wm_view *v)
+{
+	attributes_set(v, ATTR_NO_BORDER, !v->attr[ATTR_NO_BORDER]);
+}
+
 static void window_action(WMWidget *self, void *data)
 {
 	void (*action)(struct wm_view *) = (void (*)(struct wm_view *))data;
@@ -261,6 +277,7 @@ static void (*const actions[])(struct wm_view *) = {
 };
 static void (*const optionActions[])(struct wm_view *) = {
 	[O_TOP] = do_on_top, [O_BOTTOM] = do_at_bottom, [O_OMNIPRESENT] = do_omnipresent,
+	[O_NO_TITLEBAR] = do_no_titlebar, [O_NO_RESIZEBAR] = do_no_resizebar, [O_NO_BORDER] = do_no_border,
 };
 
 static void run_entry(WMWidget *self, void *data)
@@ -297,7 +314,8 @@ static const char *const icons[W_COUNT] = {
 	"window-maximize", "window-minimize", "go-up", "view-fullscreen", "view-conceal", NULL, "transform-move",
 	"edit-select-all", "go-next", "preferences-system-windows", "list-add", "window-close", "process-stop"
 };
-static const char *const optionTitles[O_COUNT] = { N_("Keep on Top"), N_("Keep at Bottom"), N_("Omnipresent") };
+static const char *const optionTitles[O_COUNT] = { N_("Keep on Top"), N_("Keep at Bottom"), N_("Omnipresent"),
+	N_("No Title Bar"), N_("No Resize Bar"), N_("No Border") };
 
 static void build_window_menu(WMScreen *scr)
 {
@@ -307,8 +325,11 @@ static void build_window_menu(WMScreen *scr)
 	wm.menu = WMCreateMenu(scr, NULL);
 	wm.options = WMCreateMenu(scr, NULL);
 	WMSetMenuShowsIndicators(wm.options, True);
-	for (i = 0; i < O_COUNT; i++)
+	for (i = 0; i < O_COUNT; i++) {
+		if (i == O_NO_TITLEBAR)	/* the frame's, for the window's class */
+			WMAddMenuSeparator(wm.options);
 		wm.optionItems[i] = add(wm.options, _(optionTitles[i]), NULL, run_option, i);
+	}
 	for (i = 0; i < W_COUNT; i++) {
 		if (i == W_MOVE_TO) {
 			wm.items[i] = WMAddMenuItem(wm.menu, _(titles[i]), NULL, NULL);
@@ -376,6 +397,11 @@ static void update_window_menu(struct wm_view *v)
 	WMSetMenuItemState(wm.optionItems[O_TOP], v->level > 0);
 	WMSetMenuItemState(wm.optionItems[O_BOTTOM], v->level < 0);
 	WMSetMenuItemState(wm.optionItems[O_OMNIPRESENT], v->omnipresent);
+	if (!v->attr_loaded)
+		attributes_load(v);
+	WMSetMenuItemState(wm.optionItems[O_NO_TITLEBAR], v->attr[ATTR_NO_TITLEBAR]);
+	WMSetMenuItemState(wm.optionItems[O_NO_RESIZEBAR], v->attr[ATTR_NO_RESIZEBAR]);
+	WMSetMenuItemState(wm.optionItems[O_NO_BORDER], v->attr[ATTR_NO_BORDER]);
 	WMSetMenuItemTitle(wm.items[W_SELECT], v->selected ? _("Deselect") : _("Select"));
 	WMSetMenuItemEnabled(wm.items[W_MOVE_RESIZE], !v->maximized && !v->fullscreen);
 	/* the workspaces, shared with workspace.c, made for this window */

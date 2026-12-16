@@ -114,12 +114,13 @@ void frame_init(struct wm_server *server)
 /* none while fullscreen: the window starts at the top of the monitor */
 int frame_title_height(struct wm_view *view)
 {
-	return view->ssd && !view->fullscreen ? WMDecorationTitleHeight(paintScreen) : 0;
+	return view->ssd && !view->fullscreen && !view->attr[ATTR_NO_TITLEBAR] ? WMDecorationTitleHeight(paintScreen) : 0;
 }
 
 int frame_resize_height(struct wm_view *view)
 {
-	return view->ssd && !view->maximized && !view->fullscreen && !view->shaded ? frame_bottom_height(view) : 0;
+	return view->ssd && !view->maximized && !view->fullscreen && !view->shaded && !view->attr[ATTR_NO_RESIZEBAR] ?
+		frame_bottom_height(view) : 0;
 }
 
 /*
@@ -137,7 +138,7 @@ int frame_bottom_height(struct wm_view *view)
 /* the sides of the frame along the window: none without our frame, nor maximized (the screen's edge) */
 int frame_side_width(struct wm_view *view)
 {
-	return view->ssd && !view->fullscreen && !view->maximized ? WMDecorationSideWidth(paintScreen) : 0;
+	return view->ssd && !view->fullscreen && !view->maximized && !view->attr[ATTR_NO_BORDER] ? WMDecorationSideWidth(paintScreen) : 0;
 }
 
 /* the bars: as wide as the window and its sides */
@@ -207,7 +208,7 @@ static void place_rect(struct wm_view *view, int i, int x, int y, int w, int h, 
  */
 void frame_sides(struct wm_view *view, int height, int rh)
 {
-	bool show = view->ssd && !view->fullscreen && !view->maximized && height > 0;
+	bool show = view->ssd && !view->fullscreen && !view->maximized && height > 0 && frame_side_width(view) > 0;
 	int s = frame_side_width(view), w = view->frame_width, th = frame_title_height(view);
 	int down = height - th - rh, i;
 	WMDecoration d;
@@ -464,7 +465,10 @@ static void frame_layout(struct wm_view *view)
 	free(view->painted.title);
 	view->painted.title = d.title ? strdup(d.title) : NULL;
 	{
-		struct pixel_buffer *pb = pixbuf_create((int)d.width, th);
+		struct pixel_buffer *pb = th > 0 ? pixbuf_create((int)d.width, th) : NULL;
+
+		if (th == 0 && view->title)	/* NoTitlebar */
+			wlr_scene_node_set_enabled(&view->title->node, false);
 
 		if (pb) {
 			WMPaintDecorationTitle(paintScreen, &d, pb->data, d.width, 1.0);
@@ -564,6 +568,8 @@ void frame_apply_decoration_mode(struct wm_view *view)
 	} else {
 		return;
 	}
+	if (attributes_bare(view))	/* WMWindowAttributes: no frame (a program's splash) */
+		own = true;
 	if (view->ssd != !own) {
 		view->ssd = !own;
 		if (view->scene_tree)
@@ -613,6 +619,25 @@ static void new_toplevel_decoration(struct wl_listener *listener, void *data)
 	view->deco_destroy.notify = deco_destroy;
 	wl_signal_add(&deco->events.destroy, &view->deco_destroy);
 	frame_apply_decoration_mode(view);
+}
+
+/* its attributes changed (the window menu's Options): the frame as they and the program say */
+void view_frame_changed(struct wm_view *view)
+{
+	if (view->xsurface) {
+		if (view->x.unmanaged)
+			return;
+		view->ssd = xwayland_wants_frame(view);
+	} else {
+		frame_apply_decoration_mode(view);
+	}
+	view->painted.valid = false;
+	if (view->scene_tree)
+		frame_update(view);
+	if (view->maximized && view->mapped)
+		view_rearrange(view);	/* the bars' height in or out */
+	if (view->xsurface && view->mapped)
+		xwayland_configure(view);
 }
 
 /* --- org_kde_kwin_server_decoration: what GTK 3 and 4 speak ------------------- */
