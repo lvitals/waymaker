@@ -39,6 +39,8 @@ void app_zoom(int step);
  * (0 the left, 1 the right); each kept in the settings */
 void app_set_explorer(int shown);
 void app_set_explorer_side(int side);
+/* the changes of a file (diffview.c) shown in place of the text, or the text again */
+void app_show_diff(Bool shown);
 void app_quit(void);
 
 /* actions.c: what the menus and the shortcuts do */
@@ -136,6 +138,15 @@ const char *sidebar_root(void);	/* the project's folder, "" when none */
 void sidebar_reveal(void);	/* the active document's file chosen in the tree */
 WMInputPanel *sidebar_input(void);	/* the panel asking (a name), NULL: none */
 WMAlertPanel *sidebar_alert(void);	/* the panel asking (the Trash), NULL: none */
+
+/* diffview.c: a file's changes beside what git's index keeps of it, in
+ * place of the text */
+WMView *diffview_create(WMWidget *parent);
+Bool diffview_show(const char *path);	/* False: not shown (said why) */
+void diffview_hide(void);
+Bool diffview_shown(void);
+void diffview_update(void);	/* another document active: hidden */
+void diffview_apply_settings(void);	/* the font and the colours of the text */
 
 /* prefs.c: File > Preferences, a panel of the window; its controls for the tests */
 void prefs_show(void);

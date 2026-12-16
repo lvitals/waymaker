@@ -33,7 +33,7 @@
 #define GAP 6		/* between the icon and the name */
 
 enum {
-	SB_OPEN, SB_NEWFILE, SB_NEWFOLDER, SB_CUT, SB_COPY, SB_PASTE, SB_COPYPATH, SB_COPYREL,
+	SB_OPEN, SB_CHANGES, SB_NEWFILE, SB_NEWFOLDER, SB_CUT, SB_COPY, SB_PASTE, SB_COPYPATH, SB_COPYREL,
 	SB_RENAME, SB_TRASH, SB_DELETE, SB_COPYTO, SB_MOVETO, SB_SETPROJECT, SB_COLLAPSE, SB_REVEAL,
 	SB_HIDDEN, SB_IGNORED, SB_RIGHT, SB_PROPERTIES
 };
@@ -445,6 +445,7 @@ static void activate(int r)
 		return;
 	}
 	strcpy(S.sel, path);
+	diffview_hide();	/* the text, not its changes */
 	strcpy(S.followed, path);	/* shown already */
 	if (doc_open(path))	/* an error is said */
 		focusEditor();
@@ -807,6 +808,12 @@ static void perform(int a, int r)
 	case SB_REVEAL:
 		reveal();
 		break;
+	case SB_CHANGES:
+		if (n == NULL || n->dir)
+			break;
+		rowPath(r, path);
+		diffview_show(path);	/* an error is said */
+		break;
 	case SB_HIDDEN:
 		show_hidden = (char)!show_hidden;
 		refreshTo(NULL);
@@ -835,6 +842,7 @@ static const struct {
 	const char *title, *keys, *icon;
 } menuItems[] = {
 	{ SB_OPEN, N_("Open"), "Enter", "document-open" },
+	{ SB_CHANGES, N_("Open Changes"), NULL, NULL },
 	{ -1, NULL, NULL, NULL },
 	{ SB_NEWFILE, N_("New File..."), NULL, "document-new" },
 	{ SB_NEWFOLDER, N_("New Folder..."), NULL, "folder-new" },
@@ -889,6 +897,9 @@ static void menuFill(WMMenu *m, void *data)
 			break;
 		case SB_PASTE:
 			WMSetMenuItemEnabled(item, S.xclip != NULL);
+			break;
+		case SB_CHANGES:	/* a file git does not have as it is */
+			WMSetMenuItemEnabled(item, row && !nodeAt(S.menuRow)->dir && nodeAt(S.menuRow)->vcs != VCS_CLEAN);
 			break;
 		case SB_REVEAL:
 			WMSetMenuItemEnabled(item, docs && D->path && fs_within(D->path, S.root));

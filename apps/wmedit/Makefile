@@ -89,7 +89,7 @@ TEXT_OBJS = src/text/blocks.o src/text/commands.o src/text/complete.o src/text/c
 	src/text/fuzzy.o src/text/highlight.o src/text/jumps.o \
 	src/text/numbers.o src/text/palette.o src/text/preview.o src/text/rows.o \
 	src/text/scan.o src/text/search.o src/text/settings.o src/text/start.o \
-	src/text/tree.o src/text/vcs.o src/text/walk.o
+	src/text/tree.o src/text/vcs.o src/text/objects.o src/text/diff.o src/text/walk.o
 TEXT_ALL = $(CORE_OBJS) $(PLATFORM_OBJS) $(LANG_OBJS) $(LANGS) $(TEXT_OBJS)
 
 # the console mode
@@ -110,7 +110,7 @@ WINGS_CPPFLAGS = $(CPPFLAGS_ALL) -I$(WINGS)/include
 WINGS_OBJS = src/wings/actions.o src/wings/app.o src/wings/complete.o \
 	src/wings/dialogs.o src/wings/editview.o src/wings/findbar.o \
 	src/wings/finder.o src/wings/icons.o src/wings/menus.o \
-	src/wings/prefs.o src/wings/previewview.o src/wings/reloadbar.o src/wings/sidebar.o src/wings/statusbar.o src/wings/tabs.o
+	src/wings/diffview.o src/wings/prefs.o src/wings/previewview.o src/wings/reloadbar.o src/wings/sidebar.o src/wings/statusbar.o src/wings/tabs.o
 WINGS_HEADERS = src/wings/wmedit.h src/wings/editview.h src/wings/previewview.h \
 	src/text/text.h src/text/project.h src/core/buf.h src/core/utf8.h src/lang/lang.h
 
@@ -166,6 +166,8 @@ src/wings/complete.o: src/wings/complete.c $(WINGS_HEADERS)
 	$(CC) $(CFLAGS) $(WINGS_CPPFLAGS) -c -o $@ src/wings/complete.c
 src/wings/dialogs.o: src/wings/dialogs.c $(WINGS_HEADERS)
 	$(CC) $(CFLAGS) $(WINGS_CPPFLAGS) -c -o $@ src/wings/dialogs.c
+src/wings/diffview.o: src/wings/diffview.c $(WINGS_HEADERS)
+	$(CC) $(CFLAGS) $(WINGS_CPPFLAGS) -c -o $@ src/wings/diffview.c
 src/wings/editview.o: src/wings/editview.c $(WINGS_HEADERS)
 	$(CC) $(CFLAGS) $(WINGS_CPPFLAGS) -c -o $@ src/wings/editview.c
 src/wings/findbar.o: src/wings/findbar.c $(WINGS_HEADERS)

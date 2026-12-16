@@ -35,6 +35,7 @@ struct ventry {
 static struct {
 	char top[PATH_MAX_ + 2];	/* the work tree's folder, ended by a '/' */
 	char index[PATH_MAX_ + 2];
+	char objects[PATH_MAX_ + 2];	/* the folder of the objects, ended by a '/' */
 	pos_t stamp;		/* of the index read */
 	int ok;			/* read */
 	int hashlen;		/* 20 SHA-1, 32 SHA-256 */
@@ -236,6 +237,10 @@ hash_length(const char *gitdir)
 				strcat(common, "/");
 		}
 		free(s);
+	}
+	if(strlen(common) + 9 < sizeof R.objects) {
+		strcpy(R.objects, common);
+		strcat(R.objects, "objects/");
 	}
 	strcpy(path, common);
 	strcat(path, "config");
@@ -566,4 +571,50 @@ vcs_status(const char *rel, int isdir)
 			return VCS_MODIFIED;
 	}
 	return state;
+}
+
+unsigned char *
+vcs_blob(const char *rel, size_t *n)
+{
+	size_t len = strlen(rel);
+	int i, type;
+	unsigned char *p;
+
+	if(!R.ok)
+		return 0;
+	i = lower_bound(rel, len);
+	if(i >= R.n || R.e[i].len != len || memcmp(R.names + R.e[i].name, rel, len) != 0 ||
+	   (R.e[i].mode >> 12) == 016)
+		return 0;
+	p = git_object(R.objects, R.e[i].hash, R.hashlen, &type, n);
+	if(p && type != 3) {	/* not a blob */
+		free(p);
+		return 0;
+	}
+	return p;
+}
+
+int
+vcs_top(const char *path, char *top)
+{
+	char probe[PATH_MAX_ + 8];
+	size_t cut = strlen(path);
+
+	if(cut + 6 > sizeof probe)
+		return 0;
+	while(cut > 0) {
+		while(cut > 0 && !issep(path[cut - 1]))	/* the folder it is in */
+			cut--;
+		if(cut == 0)
+			break;
+		memcpy(probe, path, cut);
+		strcpy(probe + cut, ".git");
+		if(file_kind(probe) != 0) {
+			memcpy(top, path, cut);
+			top[cut] = 0;
+			return 1;
+		}
+		cut--;	/* past the separator */
+	}
+	return 0;
 }

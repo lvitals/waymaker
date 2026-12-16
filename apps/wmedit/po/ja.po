@@ -760,3 +760,15 @@ msgstr "エクスプローラーで表示"
 
 msgid "Open Containing Folder"
 msgstr "含まれているフォルダーを開く"
+
+msgid "Open Changes"
+msgstr "変更を開く"
+
+msgid "Index"
+msgstr "インデックス"
+
+msgid "Working Tree"
+msgstr "作業ツリー"
+
+msgid "No changes"
+msgstr "変更はありません"

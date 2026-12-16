@@ -1224,6 +1224,143 @@ static void testQuickOpen(void)
 	closeAll();
 }
 
+/* a repository made by hand, as git writes one (no git run): its index
+ * with one file, the object of what it keeps, loose (zlib with stored
+ * blocks) */
+static void putBE32(FILE *f, unsigned long v)
+{
+	fputc((int)(v >> 24 & 0xff), f);
+	fputc((int)(v >> 16 & 0xff), f);
+	fputc((int)(v >> 8 & 0xff), f);
+	fputc((int)(v & 0xff), f);
+}
+
+static void makeRepo(const char *top, const char *name, const char *kept)
+{
+	unsigned char hash[20];
+	char path[512], head[64], body[4096];
+	unsigned long a = 1, b = 0;
+	size_t n, i, k;
+	FILE *f;
+
+	memset(hash, 0x5a, sizeof hash);	/* any name: the index says which */
+	snprintf(path, sizeof path, "%s/.git", top);
+	mkdir(path, 0755);
+	snprintf(path, sizeof path, "%s/.git/objects", top);
+	mkdir(path, 0755);
+	snprintf(path, sizeof path, "%s/.git/objects/5a", top);
+	mkdir(path, 0755);
+	snprintf(path, sizeof path, "%s/.git/objects/5a/", top);
+	for (i = 1; i < 20; i++)
+		strcat(path, "5a");
+	k = (size_t)snprintf(head, sizeof head, "blob %zu", strlen(kept)) + 1;
+	n = k + strlen(kept);
+	memcpy(body, head, k);
+	memcpy(body + k, kept, strlen(kept));
+	for (i = 0; i < n; i++) {	/* adler32 */
+		a = (a + (unsigned char)body[i]) % 65521;
+		b = (b + a) % 65521;
+	}
+	f = fopen(path, "wb");
+	fputc(0x78, f);
+	fputc(0x01, f);
+	fputc(1, f);	/* the last block, stored */
+	fputc((int)(n & 0xff), f);
+	fputc((int)(n >> 8), f);
+	fputc((int)(~n & 0xff), f);
+	fputc((int)(~n >> 8 & 0xff), f);
+	fwrite(body, 1, n, f);
+	putBE32(f, b << 16 | a);
+	fclose(f);
+	snprintf(path, sizeof path, "%s/.git/index", top);
+	f = fopen(path, "wb");
+	fwrite("DIRC", 1, 4, f);
+	putBE32(f, 2);
+	putBE32(f, 1);
+	for (i = 0; i < 6; i++)	/* the times, dev, ino: none like the file's */
+		putBE32(f, 0);
+	putBE32(f, 0100644);
+	putBE32(f, 0);
+	putBE32(f, 0);
+	putBE32(f, (unsigned long)strlen(kept));
+	fwrite(hash, 1, 20, f);
+	fputc(0, f);
+	fputc((int)strlen(name), f);
+	fwrite(name, 1, strlen(name), f);
+	for (i = 62 + strlen(name); i < ((62 + strlen(name) + 8) & ~(size_t)7); i++)
+		fputc(0, f);
+	memset(hash, 0, sizeof hash);	/* its own hash: not checked */
+	fwrite(hash, 1, 20, f);
+	fclose(f);
+}
+
+static void removeTree(const char *path)
+{
+	char cmd[600];
+
+	snprintf(cmd, sizeof cmd, "rm -rf '%s'", path);
+	if (system(cmd) != 0)
+		fprintf(stderr, "not removed: %s\n", path);
+}
+
+/* Open Changes: what the index keeps at the left, the file now at the
+ * right, the rows of each beside the other; Esc: the text again */
+static void testDiff(void)
+{
+	char top[300], path[400];
+	int i, changed = 0;
+
+	closeAll();
+	snprintf(top, sizeof top, "%s/repo", dir);
+	mkdir(top, 0755);
+	makeRepo(top, "f.c", "int a;\nint b;\nint c;\nint d;\n");
+	snprintf(path, sizeof path, "%s/f.c", top);
+	writeFile(path, "int a;\nint B;\nint c;\nint d;\nint e;\n");
+	snprintf(top + strlen(top), sizeof top - strlen(top), "/");
+	CHECK(vcs_open(top));
+	CHECK_INT(vcs_status("f.c", 0), VCS_MODIFIED);
+	{
+		size_t n;
+		unsigned char *kept = vcs_blob("f.c", &n);
+
+		CHECK(kept && n == 28 && memcmp(kept, "int a;\nint b;\nint c;\nint d;\n", n) == 0);
+		free(kept);
+	}
+	{	/* the rows: b beside B, e beside a gap */
+		struct diff d;
+		const char *a = "int a;\nint b;\nint c;\nint d;\n", *b = "int a;\nint B;\nint c;\nint d;\nint e;\n";
+
+		CHECK(diff_make(&d, a, strlen(a), b, strlen(b)));
+		CHECK_INT(d.nrows, 5);
+		for (i = 0; i < d.nrows; i++)
+			changed += d.row[i].changed;
+		CHECK_INT(changed, 2);
+		CHECK(d.row[1].changed && d.row[1].a == 1 && d.row[1].b == 1);
+		CHECK(d.row[4].changed && d.row[4].a == -1 && d.row[4].b == 4);
+		CHECK_INT(d.nchanges, 2);
+		diff_free(&d);
+	}
+	CHECK(diffview_show(path));
+	settle();
+	CHECK(diffview_shown());
+	CHECK(!WMWidgetIsMapped(editor));
+	if (getenv("WMEDIT_DIFF_SNAPSHOT"))
+		tSnapshot(tScreen, getenv("WMEDIT_DIFF_SNAPSHOT"));
+	key(WK_Escape, "\x1b", 0);
+	CHECK(!diffview_shown());
+	CHECK(WMWidgetIsMapped(editor));
+	/* Enter: the file opened, at the line chosen (the first change) */
+	CHECK(diffview_show(path));
+	settle();
+	key(WK_Return, "\r", 0);
+	CHECK(!diffview_shown());
+	CHECK(docs && D->path && strcmp(path_last(D->path), "f.c") == 0);
+	CHECK_INT((int)buf_lineno(D->cur), 1);
+	closeAll();
+	snprintf(top, sizeof top, "%s/repo", dir);
+	removeTree(top);
+}
+
 /* Exit: the documents without changes closed, then the end */
 static void testExit(void)
 {
@@ -1260,6 +1397,7 @@ int main(void)
 	RUN(testScroll);
 	RUN(testStatusBar);
 	RUN(testExplorer);
+	RUN(testDiff);
 	RUN(testTheme);
 	RUN(testQuickOpen);
 	RUN(testPrefs);

@@ -760,3 +760,15 @@ msgstr "Mostrar en el Explorador"
 
 msgid "Open Containing Folder"
 msgstr "Abrir la carpeta contenedora"
+
+msgid "Open Changes"
+msgstr "Abrir cambios"
+
+msgid "Index"
+msgstr "Índice"
+
+msgid "Working Tree"
+msgstr "Árbol de trabajo"
+
+msgid "No changes"
+msgstr "Sin cambios"

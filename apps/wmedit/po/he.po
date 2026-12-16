@@ -760,3 +760,15 @@ msgstr "הצגה בסייר"
 
 msgid "Open Containing Folder"
 msgstr "פתיחת התיקייה המכילה"
+
+msgid "Open Changes"
+msgstr "פתיחת השינויים"
+
+msgid "Index"
+msgstr "אינדקס"
+
+msgid "Working Tree"
+msgstr "עץ העבודה"
+
+msgid "No changes"
+msgstr "אין שינויים"

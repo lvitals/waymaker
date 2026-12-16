@@ -134,6 +134,40 @@ void vcs_pass(void);		/* the files looked at again, when asked of */
 /* a file or a folder of the work tree opened, rel from its folder:
  * VCS_UNTRACKED when the index has none (of a folder: none under it) */
 int vcs_status(const char *rel, int isdir);
+/* what the index keeps of file rel (as vcs_status has it), malloc'ed (*n
+ * bytes): 0 if none */
+unsigned char *vcs_blob(const char *rel, size_t *n);
+/* the work tree path is in (a .git in one of its folders): that folder,
+ * ended by a '/', in top; 0 if none */
+int vcs_top(const char *path, char *top);
+/* objects.c: an object of the repository (its folder of objects, ended by
+ * a '/'), loose or in a pack: its type (1 commit, 2 tree, 3 blob, 4 tag)
+ * and its bytes, malloc'ed; 0 if not found or not read */
+unsigned char *git_object(const char *objects, const unsigned char *hash, int hlen, int *type, size_t *n);
+
+/* --- diff.c: two texts compared a line at a time -------------------------- */
+
+struct diff_text {
+	const char *s;		/* not kept: the caller's */
+	size_t n;
+	int nlines;
+	size_t *start, *len;	/* of each line, its newline not counted */
+	unsigned *hash;
+};
+/* a row: a line of each side (-1: none there, a gap), changed or the same */
+struct diff_row {
+	int a, b;
+	char changed;
+};
+struct diff {
+	struct diff_text a, b;	/* a: the first text (the one kept), b: the second */
+	struct diff_row *row;
+	int nrows, cap;
+	int nchanges;		/* the runs of changed rows */
+	char whole;		/* too many edits: the middle all said changed */
+};
+int diff_make(struct diff *d, const char *a, size_t an, const char *b, size_t bn);	/* 0: no memory */
+void diff_free(struct diff *d);
 
 /* --- tree.c: a folder as a tree, and what is done to files ----------------
  *

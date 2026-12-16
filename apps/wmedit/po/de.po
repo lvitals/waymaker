@@ -760,3 +760,15 @@ msgstr "Im Explorer anzeigen"
 
 msgid "Open Containing Folder"
 msgstr "Enthaltenden Ordner öffnen"
+
+msgid "Open Changes"
+msgstr "Änderungen öffnen"
+
+msgid "Index"
+msgstr "Index"
+
+msgid "Working Tree"
+msgstr "Arbeitsverzeichnis"
+
+msgid "No changes"
+msgstr "Keine Änderungen"

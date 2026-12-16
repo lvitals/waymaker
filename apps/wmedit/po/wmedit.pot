@@ -747,3 +747,15 @@ msgstr ""
 
 msgid "Open Containing Folder"
 msgstr ""
+
+msgid "Open Changes"
+msgstr ""
+
+msgid "Index"
+msgstr ""
+
+msgid "Working Tree"
+msgstr ""
+
+msgid "No changes"
+msgstr ""

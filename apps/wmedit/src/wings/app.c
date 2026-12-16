@@ -242,6 +242,7 @@ void app_apply_settings(void)
 		EVSetFont(editor, font);
 		WMReleaseFont(font);
 	}
+	diffview_apply_settings();
 	rows_stale = 1;
 	bar_stale = 1;
 	app_update();
@@ -301,6 +302,7 @@ void app_update_now(void)
 		WMDeleteIdleHandler(updating);
 		updating = NULL;
 	}
+	diffview_update();
 	EVUpdate(editor);
 	tabs_update();
 	reloadbar_update();
@@ -399,6 +401,7 @@ static void checkFiles(void *data)
 static WMSplitView *split;
 static WMWidget *side;
 static WMBox *pane;	/* the tabs and the text, in a column */
+static WMView *diff;	/* a file's changes, in place of the text */
 static WMHandlerID keepWidth;
 
 #define SIDE_MIN 120
@@ -482,6 +485,19 @@ void app_set_explorer_side(int s)
 	placeSide();
 }
 
+void app_show_diff(Bool shown)
+{
+	if (shown) {
+		WMUnmapWidget(editor);
+		WMMapView(diff);
+	} else {
+		WMUnmapView(diff);
+		WMMapWidget(editor);
+		WMSetFocusToView(EVView(editor));
+	}
+	WMRelayoutBox(pane);
+}
+
 /* ------------------------------------------------------------------ */
 /* The window                                                         */
 /* ------------------------------------------------------------------ */
@@ -552,6 +568,8 @@ void app_create(WMScreen *screen, void (*quit)(void))
 	WMAddBoxWidget(pane, tabs_create(pane), False, True);
 	editor = EVCreate((WMWidget *)pane);
 	WMAddBoxWidget(pane, editor, True, True);
+	diff = diffview_create((WMWidget *)pane);
+	WMAddBoxSubview(pane, diff, True, True, WMBoxNaturalSize, 0, 0);
 	WMSetSplitViewConstrainProc(split, constrainSplit);
 	WMSetSplitViewResizeSubviewsProc(split, splitResized);
 	WMAddNotificationObserver(dividerMoved, NULL, WMSplitViewDidResizeSubviewsNotification, split);
@@ -574,6 +592,7 @@ void app_create(WMScreen *screen, void (*quit)(void))
 	WMRealizeWidget(win);
 	WMMapSubwidgets(box);
 	WMMapSubwidgets(pane);
+	WMUnmapView(diff);	/* the changes of a file: when asked for */
 	WMMapWidget(pane);
 	WMUnmapWidget(w);	/* the find bar: when asked for */
 	WMUnmapWidget(reload);	/* File Changed: when another program changed the file */

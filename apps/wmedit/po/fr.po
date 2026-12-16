@@ -760,3 +760,15 @@ msgstr "Afficher dans l'explorateur"
 
 msgid "Open Containing Folder"
 msgstr "Ouvrir le dossier parent"
+
+msgid "Open Changes"
+msgstr "Ouvrir les modifications"
+
+msgid "Index"
+msgstr "Index"
+
+msgid "Working Tree"
+msgstr "Arbre de travail"
+
+msgid "No changes"
+msgstr "Aucune modification"
