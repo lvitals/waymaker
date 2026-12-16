@@ -1340,10 +1340,24 @@ static void testDiff(void)
 		CHECK_INT(d.nchanges, 2);
 		diff_free(&d);
 	}
+	WMResizeWidget(win, 780, WMWidgetHeight(win));	/* all of it in the snapshot */
+	settle();
 	CHECK(diffview_show(path));
 	settle();
 	CHECK(diffview_shown());
 	CHECK(!WMWidgetIsMapped(editor));
+	{	/* the divider dragged: the left side wider; the close button closes */
+		WMView *v = diffview_view();
+		WMPoint at = WMGetViewScreenPosition(v), w = WMGetViewScreenPosition(WMWidgetView(win));
+		int d = diffview_divider(), y = (int)WMGetViewSize(v).height / 2;
+
+		CHECK(d > 0);
+		at.x -= w.x;	/* from the window's corner */
+		at.y -= w.y;
+		tDrag(win, at.x + d, at.y + y, at.x + d + 120, at.y + y);
+		settle();
+		CHECK(diffview_divider() > d + 100);
+	}
 	if (getenv("WMEDIT_DIFF_SNAPSHOT"))
 		tSnapshot(tScreen, getenv("WMEDIT_DIFF_SNAPSHOT"));
 	{	/* the file written again: the comparison follows it */
@@ -1370,6 +1384,20 @@ static void testDiff(void)
 	key(WK_Escape, "\x1b", 0);
 	CHECK(!diffview_shown());
 	CHECK(WMWidgetIsMapped(editor));
+	{	/* the close button, at the right of the heading */
+		WMView *v;
+		WMPoint at;
+
+		CHECK(diffview_show(path));
+		settle();
+		v = diffview_view();
+		at = WMGetViewScreenPosition(v);
+		at.x -= WMGetViewScreenPosition(WMWidgetView(win)).x;
+		at.y -= WMGetViewScreenPosition(WMWidgetView(win)).y;
+		tClick(win, at.x + (int)WMGetViewSize(v).width - 12, at.y + 12);
+		settle();
+		CHECK(!diffview_shown());
+	}
 	/* Enter: the file opened, at the line chosen (the first change) */
 	writeFile(path, "int a;\nint X;\nint c;\nint d;\nint e;\nint f;\n");
 	CHECK(diffview_show(path));

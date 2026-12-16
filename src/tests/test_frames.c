@@ -4,7 +4,7 @@
  * Starts waymaker with the headless backend and a wterm inside, waits for
  * its --screenshot and checks what it shows: Window Maker's background,
  * the frame of the focused window (black title bar, the close button at
- * the left), the resize bar.
+ * the left), the resize bar, the soft shadow around it.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -35,7 +35,7 @@ static void testFramedWindow(void)
 	pid_t pid;
 	int status;
 	RImage *img;
-	int x, y, titleTop = -1, title = 0, resize = -1;
+	int x, y, titleTop = -1, title = 0, resize = -1, shadowTop = -1, button = -1;
 
 	snprintf(shot, sizeof(shot), "/tmp/waymaker-test-%ld.png", (long)getpid());
 	unlink(shot);
@@ -67,18 +67,26 @@ static void testFramedWindow(void)
 	 * left corner, fixed to the left side, Auto Raise & Lower by default and
 	 * without icons, keeps a tile free along that side only (dock.c:
 	 * clip_insets), so 32 + 64 in x, 32 in y; its title bar starts there,
-	 * black when focused
+	 * black when focused; the soft look's shadow (WindowShadow) above it
 	 */
-	for (y = 0; y < 200 && titleTop < 0; y++)
-		if (rgb(img, 200, y) != 0x505075)
+	for (y = 0; y < 200 && titleTop < 0; y++) {
+		if (shadowTop < 0 && rgb(img, 200, y) != 0x505075)
+			shadowTop = y;
+		if (rgb(img, 200, y) == 0x000000)
 			titleTop = y;
+	}
 	CHECK_INT(titleTop, 32);
+	CHECK(shadowTop >= 0 && shadowTop < titleTop);	/* the shadow over the title bar */
 	for (y = titleTop; y < titleTop + 60; y++)
 		if (rgb(img, 200, y) == 0x000000)
 			title++;
 	CHECK(title >= 18);	/* the title bar, 25 pixels by default, minus its relief */
-	/* the close button at the left: the NeXTSTEP gray square */
-	CHECK_INT(rgb(img, 32 + 64 + 5, titleTop + 4), 0xaeaaae);
+	/* the close button at the left of the title bar (TitleBarStyle: a round
+	 * one by default): not of the title's colour, in its first tile */
+	for (x = 32 + 64; x < 32 + 64 + 30 && button < 0; x++)
+		if (rgb(img, x, titleTop + 12) != 0x000000)
+			button = x;
+	CHECK(button >= 0);
 	/* the gray resize bar under the window */
 	for (y = 599; y > titleTop && resize < 0; y--)
 		if (rgb(img, 200, y) == 0xaeaaae)

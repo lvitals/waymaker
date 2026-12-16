@@ -13,6 +13,10 @@
  * (inotify, through libwings), the comparison made again when the file
  * is written or the index is (git add, a commit), where it was kept.
  *
+ * The line between the two sides is dragged to give one more room (the
+ * pointer over it the resize cursor); the parts kept while the program
+ * runs.
+ *
  * The keys: the arrows, Page Up and Down, Home and End move; F7 and
  * Alt+Down the next change, Shift+F7 and Alt+Up the one before; Enter
  * (or a double click) the text at that line; Esc closes.
@@ -30,6 +34,8 @@
 #define RULER 14	/* the changes in small, at the right edge */
 #define PADX 6
 #define CLICK_TIME 400
+#define GRIP 4		/* the divider caught this far from it */
+#define SIDE_MIN 12	/* the columns of text a side keeps at least */
 
 static struct {
 	WMView *view;
@@ -51,6 +57,10 @@ static struct {
 	unsigned long lastClick;
 	struct doc *active;	/* the active document when shown: another, closed */
 	Bool dragRuler;
+	Bool dragSplit;		/* the divider dragged */
+	double split;		/* the left side's part of the width (0: a half) */
+	Bool overClose;		/* the pointer over the close button */
+	WMCursorShape cursor;
 	struct W_FolderWatch *fileWatch, *indexWatch;	/* the file's folder, git's */
 	char indexName[64];	/* the index's name in its folder */
 	WMHandlerID again;	/* the comparison made again, when idle */
@@ -289,10 +299,23 @@ static int gutter(void)
 	return (digits(n) + 1) * S.cw + PADX;
 }
 
+/* the left side's width: its part of the width, each side with room for some text */
+static int leftWidth(void)
+{
+	int width = (int)WMGetViewSize(S.view).width - RULER, least = gutter() + (SIDE_MIN + 1) * S.cw;
+	int half = (int)(width * (S.split > 0 ? S.split : 0.5));
+
+	if (half > width - least)
+		half = width - least;
+	if (half < least)
+		half = least;
+	return half < width ? half : width / 2;
+}
+
 /* where a side starts and how wide it is (0 the left, 1 the right) */
 static void sideBox(int side, int *x, int *w)
 {
-	int width = (int)WMGetViewSize(S.view).width - RULER, half = width / 2;
+	int width = (int)WMGetViewSize(S.view).width - RULER, half = leftWidth();
 
 	*x = side ? half + 1 : 0;
 	*w = side ? width - half - 1 : half;
@@ -426,6 +449,31 @@ static void paintRuler(WMPainter *p, int y0, int h)
 	}
 }
 
+/* the close button, at the right of the heading: a square as high as it */
+static void closeBox(int *x, int *y, int *size)
+{
+	int hh = headHeight();
+
+	*size = hh - 6;
+	*x = (int)WMGetViewSize(S.view).width - *size - 3;
+	*y = 3;
+}
+
+static void paintClose(WMPainter *p)
+{
+	int x, y, n;
+	double c, cy, k;
+
+	closeBox(&x, &y, &n);
+	if (S.overClose)
+		WMPaintRoundRect(p, S.line, x, y, n, n, 4);
+	c = x + n / 2.0;
+	cy = y + n / 2.0;
+	k = n / 5.0;
+	WMPaintCapsule(p, S.text, c - k, cy - k, c + k, cy + k, 0.8);
+	WMPaintCapsule(p, S.text, c - k, cy + k, c + k, cy - k, 0.8);
+}
+
 static void paintHead(WMPainter *p)
 {
 	char s[PATH_MAX_ + 64];
@@ -443,15 +491,15 @@ static void paintHead(WMPainter *p)
 	sideBox(1, &x, &w);
 	snprintf(s, sizeof s, "%s (%s)", S.name, _("Working Tree"));
 	WMPaintString(p, f, S.text, x + PADX, ty, s, -1);
+	{
+		int cx, cy, cn;
+
+		closeBox(&cx, &cy, &cn);
+		w = cx - x - PADX;	/* before the close button */
+	}
 	snprintf(s, sizeof s, "+%d", S.adds);
 	WMPaintString(p, f, S.addMark, x + w - PADX - WMWidthOfString(f, s, -1), ty, s, -1);
-	/* the close button: an x at the right */
-	{
-		int cx = width - RULER / 2 - 1, cy = hh / 2, k = 4;
-
-		WMPaintLine(p, S.text, cx - k, cy - k, cx + k, cy + k);
-		WMPaintLine(p, S.text, cx - k, cy + k, cx + k, cy - k);
-	}
+	paintClose(p);
 }
 
 static void paint(WMView *view, WMPainter *p, void *data)
@@ -475,7 +523,7 @@ static void paint(WMView *view, WMPainter *p, void *data)
 			      hh + S.ch, say, -1);
 	}
 	sideBox(1, &x, &w);
-	WMPaintLine(p, S.gap, x - 1, hh, x - 1, (int)size.height);
+	WMPaintLine(p, S.dragSplit ? S.text : S.gap, x - 1, 0, x - 1, (int)size.height);
 	paintRuler(p, hh, (int)size.height - hh);
 }
 
@@ -624,6 +672,50 @@ static void handleKey(WMEvent *e, void *data)
 	}
 }
 
+/* the pointer at x, y over the divider, over the close button */
+static Bool atDivider(int x)
+{
+	int dx, w;
+
+	sideBox(1, &dx, &w);
+	return x >= dx - 1 - GRIP && x <= dx - 1 + GRIP;
+}
+
+static Bool atClose(int x, int y)
+{
+	int cx, cy, n;
+
+	closeBox(&cx, &cy, &n);
+	return x >= cx && x < cx + n && y >= cy && y < cy + n;
+}
+
+/* the pointer moved without a button: its cursor, the close button lit */
+static void hover(int x, int y, Bool inside)
+{
+	Bool close = inside && atClose(x, y);
+	WMCursorShape c = inside && !close && atDivider(x) ? WCResizeH : WCDefault;
+
+	if (c != S.cursor) {
+		S.cursor = c;
+		WMSetViewCursor(S.view, c);
+	}
+	if (close != S.overClose) {
+		S.overClose = close;
+		WMRedisplayView(S.view);
+	}
+}
+
+/* the divider where the pointer is */
+static void splitAt(int x)
+{
+	int width = (int)WMGetViewSize(S.view).width - RULER;
+
+	if (width > 0) {
+		S.split = (double)x / width;
+		WMRedisplayView(S.view);
+	}
+}
+
 static void handleMouse(WMEvent *e, void *data)
 {
 	int width = (int)WMGetViewSize(S.view).width;
@@ -653,12 +745,17 @@ static void handleMouse(WMEvent *e, void *data)
 		}
 		if (e->button != Button1)
 			return;
-		if (e->x >= width - RULER) {
-			if (e->y < headHeight()) {	/* the close button */
-				diffview_hide();
-				app_update();
-				return;
-			}
+		if (atClose(e->x, e->y)) {
+			diffview_hide();
+			app_update();
+			return;
+		}
+		if (atDivider(e->x)) {
+			S.dragSplit = True;
+			WMRedisplayView(S.view);
+			return;
+		}
+		if (e->x >= width - RULER && e->y >= headHeight()) {
 			S.dragRuler = True;
 			rulerAt(e->y);
 			return;
@@ -675,11 +772,24 @@ static void handleMouse(WMEvent *e, void *data)
 		}
 		break;
 	case MotionNotify:
-		if (S.dragRuler)
+		if (S.dragSplit)
+			splitAt(e->x);
+		else if (S.dragRuler)
 			rulerAt(e->y);
+		else
+			hover(e->x, e->y, True);
+		break;
+	case LeaveNotify:
+		if (!S.dragSplit)
+			hover(0, 0, False);
 		break;
 	case ButtonRelease:
+		if (S.dragSplit) {
+			S.dragSplit = False;
+			WMRedisplayView(S.view);
+		}
 		S.dragRuler = False;
+		hover(e->x, e->y, True);
 		break;
 	}
 }
@@ -769,7 +879,7 @@ WMView *diffview_create(WMWidget *parent)
 	S.view = WMCreateView(WMWidgetView(parent), NULL);
 	WMSetViewPaintProc(S.view, paint, NULL);
 	WMCreateEventHandler(S.view, KeyPressMask, handleKey, NULL);
-	WMCreateEventHandler(S.view, ButtonPressMask | ButtonReleaseMask | ButtonMotionMask, handleMouse, NULL);
+	WMCreateEventHandler(S.view, ButtonPressMask | ButtonReleaseMask | PointerMotionMask | LeaveWindowMask, handleMouse, NULL);
 	WMSetViewNotifySizeChanges(S.view, True);
 	WMAddNotificationObserver(didResize, NULL, WMViewSizeDidChangeNotification, S.view);
 	return S.view;
@@ -837,4 +947,18 @@ void diffview_counts(int *adds, int *dels)
 {
 	*adds = S.shown ? S.adds : 0;
 	*dels = S.shown ? S.dels : 0;
+}
+
+/* the divider's x in the view, for the tests */
+int diffview_divider(void)
+{
+	int x, w;
+
+	sideBox(1, &x, &w);
+	return x - 1;
+}
+
+WMView *diffview_view(void)
+{
+	return S.view;
 }
