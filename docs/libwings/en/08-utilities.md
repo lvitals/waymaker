@@ -198,7 +198,7 @@ Use `WMGetUDObjectForKey` to tell "absent" from "0" or "NO".
 | `UIZoom` | the zoom new windows start with |
 | `WidgetColors` | `gtk`, `qt` or `desktop`: colors from the desktop's theme |
 | `WidgetBackColor`, `WidgetTextColor`, `WidgetBaseColor`, `WidgetSelectedColor`, `WidgetSelectedTextColor`, `WidgetAccentColor` | colors of the theme (WPrefs writes them); without `WidgetBackColor`, the NeXT gray, whose chosen rows `WidgetSelectedColor` still colors |
-| `ScrollerStyle` | `nextstep` (default) or `macos` |
+| `ScrollerStyle` | `nextstep` or `macos`; unset, as `InterfaceStyle` (`macos` by default) |
 | `ScrollerPosition`, `ScrollerVisibility` | `right` (default) or `left`; `automatic` (default: over the content, shown as it scrolls) or `always` (their own column): every list, scroll view, text and browser; a program placing its own asks `WMDefaultScrollersOnLeft`, `WMDefaultScrollersAlwaysShown` |
 | `StrongQuotes` | `YES` (monospace), `All`, `NO` |
 | `Language` | the session's language |

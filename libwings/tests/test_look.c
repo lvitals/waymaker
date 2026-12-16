@@ -193,12 +193,14 @@ static uint32_t digestDecoration(Bool title, Bool focused)
 static uint32_t dockColumn(const char *file);
 static uint32_t osdPicture(const char *file);
 
-/* no InterfaceStyle, and InterfaceStyle = nextstep: the drawings of WINGs, to the pixel */
+/* InterfaceStyle = nextstep: the drawings of WINGs, to the pixel (and NeXTStep in every letter case) */
 static void testNeXTStepKept(void)
 {
-	const char *styles[] = { NULL, "nextstep" };
+	const char *styles[] = { "nextstep", "NeXTSTEP" };
 	int i;
 
+	setStyle(NULL);
+	CHECK(WMGetInterfaceStyle(tScreen) == WISSoft);	/* unset: the soft look */
 	for (i = 0; i < 2; i++) {
 		WMMenu *menu;
 
@@ -469,7 +471,7 @@ static void testSoftLook(void)
 	WMRemoveUDObjectForKey(ud, "InterfaceCornerScale");
 
 	/* back to NeXTSTEP: nothing of the soft look left */
-	setStyle(NULL);
+	setStyle("nextstep");
 	CHECK(WMGetInterfaceStyle(tScreen) == WISNeXTStep);
 	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSNeXTStepStyle);
 	CHECK_INT(WMInterfaceCornerRadius(tScreen, WICControl), 0);

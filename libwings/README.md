@@ -211,13 +211,14 @@ set in `~/.config/waymaker/WMGLOBAL`:
 }
 ```
 
-The default keeps the NeXTSTEP look of Window Maker (raised square buttons
-with black symbols: × close, − minimize, □ maximize), with close on the
-left and minimize and maximize on the right.
+The default follows `InterfaceStyle`, the soft look (macOS) unless it is
+set to `nextstep`: round colored buttons, their symbols showing under the
+pointer, close on the left and minimize and maximize on the right.
+`TitleBarStyle = nextstep` keeps the look of Window Maker (raised square
+buttons with black symbols: × close, − minimize, □ maximize).
 `TitleBarButtons` moves any button to either side, e.g.
 `"minimize:maximize,close"` for the classic Window Maker placement.
-`TitleBarStyle = macos` gives round colored buttons instead, their symbols
-showing under the pointer. Double clicking the title bar maximizes.
+Double clicking the title bar maximizes.
 
 **Backends.** A `WMBackend` shows the surfaces and feeds input with
 `WMHandleEvent()`. The headless backend keeps everything in memory, queues

@@ -233,7 +233,7 @@ void frame_sides(struct wm_view *view, int height, int rh)
  * again when the frame changes, made again only when the look does (the
  * radius, a theme). The focused window's deeper. They take no clicks.
  */
-/* WindowShadow: NO, Light, Medium (the default; YES too), Strong: how far and how dark, the
+/* WindowShadow: NO, Light (the default), Medium (YES too), Strong: how far and how dark, the
  * focused window's and the others' */
 static const struct {
 	const char *name;
@@ -248,13 +248,13 @@ static const struct {
 /* the level chosen, -1: none */
 static int shadow_level(void)
 {
-	const char *s = defaults_string("WindowShadow", "Medium");
+	const char *s = defaults_string("WindowShadow", "Light");
 	size_t i;
 
 	for (i = 0; i < sizeof(shadowLevels) / sizeof(shadowLevels[0]); i++)
 		if (strcasecmp(s, shadowLevels[i].name) == 0)
 			return (int)i;
-	return defaults_bool("WindowShadow", true) ? 1 : -1;	/* YES, NO, as before the levels */
+	return defaults_bool("WindowShadow", true) ? 1 : -1;	/* YES (Medium), NO, as before the levels */
 }
 
 static struct {

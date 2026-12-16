@@ -64,7 +64,8 @@ Bool W_LoadLookDefaults(WMScreen *scr)
 
 	if (!scr->look.own) {
 		style = ud ? WMGetUDStringForKey(ud, "InterfaceStyle") : NULL;
-		soft = style && strcasecmp(style, "macos") == 0;
+		/* unset: the soft look (macOS); NeXTSTEP's only when it is asked */
+		soft = !(style && strcasecmp(style, "nextstep") == 0);
 	}
 	if (ud && WMGetUDStringForKey(ud, "InterfaceCornerScale"))
 		scale = parseScale(WMGetUDStringForKey(ud, "InterfaceCornerScale"));

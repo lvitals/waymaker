@@ -10,9 +10,9 @@ edge. The soft look is a second look for every program at once:
 - optional effects: a shadow under the windows and lightly translucent
   menus.
 
-One setting switches everything. The NeXTSTEP look does not change: with
-the setting unset, or set to `nextstep`, every pixel is the one drawn before
-the soft look existed. A test enforces this (section 8).
+One setting switches everything, and the soft look is the default. The
+NeXTSTEP look does not change: set to `nextstep`, every pixel is the one
+drawn before the soft look existed. A test enforces this (section 8).
 
 | NeXTSTEP | Soft (macOS) |
 |---|---|
@@ -48,7 +48,7 @@ The settings are property lists in `$XDG_CONFIG_HOME/waymaker`.
 
 | Key | Values | Default |
 |---|---|---|
-| `InterfaceStyle` | `nextstep`, `macos` | `nextstep` |
+| `InterfaceStyle` | `nextstep`, `macos` | `macos` |
 | `InterfaceCornerScale` | `0.5` to `1.5` (WPrefs offers `0.75`, `1`, `1.25`, `1.5`) | `1` |
 | `TitleBarStyle` | `nextstep`, `macos`; unset follows `InterfaceStyle` | unset |
 | `ScrollerStyle` | `nextstep`, `macos`; unset follows `InterfaceStyle` | unset |
@@ -57,7 +57,7 @@ The settings are property lists in `$XDG_CONFIG_HOME/waymaker`.
 
 | Key | Values | Default |
 |---|---|---|
-| `WindowShadow` | `NO`, `Light`, `Medium`, `Strong` (`YES` means `Medium`) | `Medium` |
+| `WindowShadow` | `NO`, `Light`, `Medium`, `Strong` (`YES` means `Medium`) | `Light` |
 | `TranslucentMenus` | `NO`, `Light` (95 %), `Medium` (90 %), `Strong` (84 %) | `NO` |
 
 **`WTerm`** (the terminal):
@@ -271,7 +271,8 @@ Inside libwings:
 - **NeXTSTEP digests:** it holds digests of the NeXTSTEP drawings: the
   widgets, the focus, a menu, the title and resize bars, a column of dock
   tiles, and an on-screen display. They are checked with `InterfaceStyle`
-  unset and set to `nextstep`, and any difference fails the test.
+  set to `nextstep` (the other tests draw in it too), and any difference
+  fails the test; unset gives the soft look.
   `WINGS_LOOK_PRINT=1` prints the digests to set them again after a wanted
   change.
 - **Soft look:** it draws the same widgets in the soft look and checks the

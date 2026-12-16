@@ -804,13 +804,13 @@ static Option options[] = {
 	  windowMonitorTitles, N_("New windows"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "TitleJustify", N_("Window titles"), "center", CHOICE, titleJustifies, titleJustifyTitles,
 	  N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
-	{ S_WINDOWS, "TitleBarStyle", N_("Buttons"), "nextstep", CHOICE, titleStyles, titleStyleTitles,
+	{ S_WINDOWS, "TitleBarStyle", N_("Buttons"), "macos", CHOICE, titleStyles, titleStyleTitles,
 	  N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "TitleBarButtonSize", N_("Size of the round buttons (macOS)"), "14", CHOICE, titleButtonSizes,
 	  titleButtonSizeTitles, N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "TitleBarButtons", N_("Drag the buttons to place them at the left or at the right of the title."),
 	  "close:minimize,maximize", CUSTOM, NULL, NULL, N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
-	{ S_WINDOWS, "ScrollerStyle", N_("Style"), "nextstep", CHOICE, scrollerStyles, scrollerStyleTitles,
+	{ S_WINDOWS, "ScrollerStyle", N_("Style"), "macos", CHOICE, scrollerStyles, scrollerStyleTitles,
 	  N_("Scroll bars"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "ScrollerPosition", N_("Position"), "right", CHOICE, scrollerPositions, scrollerPositionTitles,
 	  N_("Scroll bars"), NULL, NULL, NULL, NULL, 0 },
@@ -902,11 +902,11 @@ static Option options[] = {
 	  SWITCH, NULL, NULL, N_("Sounds"), NULL, NULL, NULL, NULL, 0 },
 	{ S_ICONS, "IconPosition", N_("Open programs (not in a dock) line up from the"), "blh", CHOICE, iconPositions, iconPositionTitles,
 	  N_("Icon yard"), NULL, NULL, NULL, NULL, 0 },
-	{ S_THEMES, "InterfaceStyle", N_("Style of everything (programs, title bars, scroll bars)"), "nextstep", CHOICE,
+	{ S_THEMES, "InterfaceStyle", N_("Style of everything (programs, title bars, scroll bars)"), "macos", CHOICE,
 	  interfaceStyles, interfaceStyleTitles, N_("Interface"), NULL, NULL, NULL, NULL, 0 },
 	{ S_THEMES, "InterfaceCornerScale", N_("Rounded corners"), "1", CHOICE, cornerScales, cornerScaleTitles,
 	  N_("Interface"), NULL, NULL, NULL, NULL, 0 },
-	{ S_THEMES, "WindowShadow", N_("Window shadow"), "Medium", CHOICE, shadowLevels, shadowLevelTitles,
+	{ S_THEMES, "WindowShadow", N_("Window shadow"), "Light", CHOICE, shadowLevels, shadowLevelTitles,
 	  N_("Interface"), NULL, NULL, NULL, NULL, 0 },
 	{ S_THEMES, "TranslucentMenus", N_("Menu translucency"), "NO", CHOICE, menuLevels, menuLevelTitles,
 	  N_("Interface"), NULL, NULL, NULL, NULL, 0 },
@@ -1581,6 +1581,22 @@ static void loadValues(void)
 			setValue(o, n);
 			free(o->saved);
 			o->saved = strdup(n);
+		}
+	}
+	/* the title bars' and the scroll bars' style not set: they follow InterfaceStyle (macOS when unset) */
+	{
+		static const char *const followers[] = { "TitleBarStyle", "ScrollerStyle", NULL };
+		Option *look = optionByKey("InterfaceStyle");
+		int k;
+
+		for (k = 0; look && followers[k]; k++) {
+			Option *o = optionByKey(followers[k]);
+
+			if (o && stored(followers[k]) == NULL) {
+				setValue(o, look->value);
+				free(o->saved);
+				o->saved = strdup(o->value);
+			}
 		}
 	}
 }
