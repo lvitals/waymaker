@@ -1362,31 +1362,62 @@ struct wlr_buffer *frame_workspace_map_window_buffer(struct wlr_surface *surface
  * The name of a workspace as Window Maker shows it when it changes: large
  * bold white letters with a dark outline, no background.
  */
+#define TEXT_OUTLINE 1.6	/* how far the outline reaches past the letters */
+#define TEXT_PAD 4	/* room around the letters for the outline */
+
 struct wlr_buffer *frame_text_buffer(const char *text, const char *fontKey, int size, int *width, int *height)
 {
 	WMFont *font = frame_defaults_font(fontKey, size);
-	int tw = WMWidthOfString(font, text, (int)strlen(text)), th = (int)WMFontHeight(font), w = tw + 8, h = th + 8;
+	int tw = WMWidthOfString(font, text, (int)strlen(text)), th = (int)WMFontHeight(font);
+	int w = tw + 2 * TEXT_PAD, h = th + 2 * TEXT_PAD, reach = (int)ceil(TEXT_OUTLINE + 1), x, y, dx, dy;
 	struct pixel_buffer *pb = pixbuf_create(w, h);
-	WMColor *white, *shadow;
+	unsigned char *letters;
+	WMColor *white;
 	WMPainter *p;
-	int dx, dy;
 
 	if (pb == NULL) {
 		WMReleaseFont(font);
 		return NULL;
 	}
+	/* the letters alone, white */
 	p = WMCreateImagePainter(paintScreen, pb->data, (unsigned)w, (unsigned)h, (unsigned)w, 1.0);
 	white = rgba(255, 255, 255, 255);
-	shadow = rgba(0, 0, 0, 200);
-	for (dy = -2; dy <= 2; dy++)
-		for (dx = -2; dx <= 2; dx++)
-			if (dx || dy)
-				WMPaintString(p, font, shadow, 4 + dx, 4 , text, -1);
-	WMPaintString(p, font, white, 4, 4, text, -1);
+	WMPaintString(p, font, white, TEXT_PAD, TEXT_PAD, text, -1);
 	WMReleaseColor(white);
-	WMReleaseColor(shadow);
 	WMDestroyPainter(p);
 	WMReleaseFont(font);
+	/*
+	 * the outline: around every point, the most covered of the letters near it, fading
+	 * over the last pixel of its reach (a round pen, its edge smooth, nothing summed twice)
+	 */
+	letters = malloc((size_t)w * (size_t)h);
+	if (letters) {
+		for (y = 0; y < h; y++)
+			for (x = 0; x < w; x++)
+				letters[y * w + x] = (unsigned char)(pb->data[y * w + x] >> 24);
+		for (y = 0; y < h; y++)
+			for (x = 0; x < w; x++) {
+				uint32_t px = pb->data[y * w + x], ta = px >> 24, ink = px & 0xff, a;
+				double edge = 0;
+
+				for (dy = -reach; dy <= reach && edge < 255; dy++)
+					for (dx = -reach; dx <= reach; dx++) {
+						int sx = x + dx, sy = y + dy;
+						double weight = TEXT_OUTLINE + 1 - sqrt((double)(dx * dx + dy * dy)), e;
+
+						if (weight <= 0 || sx < 0 || sy < 0 || sx >= w || sy >= h)
+							continue;
+						e = letters[sy * w + sx] * (weight > 1 ? 1 : weight);
+						if (e > edge)
+							edge = e;
+					}
+				/* the white letters over the dark outline (premultiplied) */
+				edge *= 0.85;
+				a = ta + (uint32_t)lround(edge * (255 - ta) / 255.0);
+				pb->data[y * w + x] = (a << 24) | (ink << 16) | (ink << 8) | ink;
+			}
+		free(letters);
+	}
 	*width = w;
 	*height = h;
 	return &pb->base;
