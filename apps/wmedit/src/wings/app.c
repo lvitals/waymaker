@@ -194,6 +194,7 @@ static void themeWidgets(void)
 	WMUserDefaults *ud = WMGetStandardUserDefaults();
 	WMPropList *dict, *k, *v;
 	const unsigned long *p;
+	unsigned long sel;
 
 	if (theme == laid || (theme == THEME_SYSTEM && laid < 0))
 		return;
@@ -202,6 +203,9 @@ static void themeWidgets(void)
 		WMSetUDGlobalOverrides(ud, NULL);
 	} else {
 		p = theme == THEME_DARK ? palette_dark : palette_light;
+		/* the selector: the palette's blue a little over the base when dark,
+		 * light enough for the text over it to read */
+		sel = theme == THEME_DARK ? colour_blend(p[PAL_BLUE], p[PAL_BG], 5, 8) : 0xcce4f7;
 		dict = WMCreatePLDictionary(NULL, NULL);
 		k = WMCreatePLString("WidgetColors");	/* not the GTK or Qt theme's */
 		v = WMCreatePLString("none");
@@ -213,7 +217,7 @@ static void themeWidgets(void)
 		putColour(dict, "WidgetTextColor", p[PAL_FG]);
 		putColour(dict, "WidgetBaseColor", p[PAL_BG]);
 		putColour(dict, "WidgetAccentColor", p[PAL_BLUE]);
-		putColour(dict, "WidgetSelectedColor", theme == THEME_DARK ? 0x04395e : 0xcce4f7);
+		putColour(dict, "WidgetSelectedColor", sel);
 		putColour(dict, "WidgetSelectedTextColor", p[PAL_FG]);
 		/* the menus, opened from the bar or by the right button */
 		putSolid(dict, "MenuTextBack", colour_blend(p[PAL_BG], p[PAL_FG], theme == THEME_DARK ? 14 : 15, 16));
@@ -221,7 +225,7 @@ static void themeWidgets(void)
 		putColour(dict, "MenuTextColor", p[PAL_FG]);
 		putColour(dict, "MenuTitleColor", p[PAL_FG]);
 		putColour(dict, "MenuDisabledColor", colour_blend(p[PAL_FG], p[PAL_BG], 9, 16));
-		putColour(dict, "HighlightColor", theme == THEME_DARK ? 0x04395e : 0xcce4f7);
+		putColour(dict, "HighlightColor", sel);
 		putColour(dict, "HighlightTextColor", p[PAL_FG]);
 		WMSetUDGlobalOverrides(ud, dict);
 		WMReleasePropList(dict);
