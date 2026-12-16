@@ -809,7 +809,7 @@ static void perform(int a, int r)
 		reveal();
 		break;
 	case SB_CHANGES:
-		if (n == NULL || n->dir)
+		if (n == NULL || n->dir || n->vcs != VCS_MODIFIED)
 			break;
 		rowPath(r, path);
 		diffview_show(path);	/* an error is said */
@@ -898,8 +898,8 @@ static void menuFill(WMMenu *m, void *data)
 		case SB_PASTE:
 			WMSetMenuItemEnabled(item, S.xclip != NULL);
 			break;
-		case SB_CHANGES:	/* a file git does not have as it is */
-			WMSetMenuItemEnabled(item, row && !nodeAt(S.menuRow)->dir && nodeAt(S.menuRow)->vcs != VCS_CLEAN);
+		case SB_CHANGES:	/* a file git has, modified (a new one: nothing to compare) */
+			WMSetMenuItemEnabled(item, row && !nodeAt(S.menuRow)->dir && nodeAt(S.menuRow)->vcs == VCS_MODIFIED);
 			break;
 		case SB_REVEAL:
 			WMSetMenuItemEnabled(item, docs && D->path && fs_within(D->path, S.root));
