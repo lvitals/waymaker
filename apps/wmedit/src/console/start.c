@@ -13,7 +13,8 @@ app_start(int argc, char **argv, int *cols, int *rows)
 		return r;
 	if(!term_open(cols, rows)) {
 		plat_print(plat_name);
-		plat_print(": the terminal cannot be used\r\n");
+		plat_print(_(": the terminal cannot be used"));
+		plat_print("\r\n");
 		return 1;
 	}
 	term_set_theme(settings_theme());	/* the colours, as they were */

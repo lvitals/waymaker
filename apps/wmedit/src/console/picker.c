@@ -98,7 +98,7 @@ refresh(void)
 			mem_free(ents);
 			names = 0;
 			ents = 0;
-			error("Out of memory", 0);
+			error(_("Out of memory"), 0);
 			return;
 		}
 	}
@@ -199,7 +199,7 @@ update_path(char *path)
 	if(n == 0)
 		return 0;
 	if(st.pname.s[n - 1] == path_sep) {
-		error("No such directory: ", path);
+		error(_("No such directory: "), path);
 		return 0;
 	}
 	/* a name with a directory in it: the picker goes there */

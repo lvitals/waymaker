@@ -350,7 +350,8 @@ main(int argc, char **argv)
 	if(!scr_init(cols, rows)) {
 		term_close();
 		plat_print(plat_name);
-		plat_print(": out of memory\r\n");
+		plat_print(_(": out of memory"));
+		plat_print("\r\n");
 		return 1;
 	}
 	ui_focus = ID_EDITOR;

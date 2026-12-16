@@ -378,7 +378,7 @@ do_clip(int r, int cut)
 	char path[PATH_MAX_ + 2];
 
 	if(row_path(r, path) != 1) {
-		error("Choose a file or a folder in the tree", 0);
+		error(_("Choose a file or a folder in the tree"), 0);
 		return;
 	}
 	mem_free(xclip);
@@ -465,7 +465,7 @@ ask_begin(int k, int r)
 		edl_set_chosen(&answer, dir);
 	} else {
 		if(row_path(r, path) != 1) {
-			error("Choose a file or a folder in the tree", 0);
+			error(_("Choose a file or a folder in the tree"), 0);
 			return;
 		}
 		strcpy(ask_path, path);

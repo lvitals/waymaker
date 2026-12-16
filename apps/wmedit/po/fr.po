@@ -868,3 +868,30 @@ msgstr "Réglages invalides : écriture impossible "
 
 msgid "Invalid Settings: Not written correctly "
 msgstr "Réglages invalides : mal écrits "
+
+msgid ": out of memory"
+msgstr " : mémoire insuffisante"
+
+msgid ": the terminal cannot be used"
+msgstr " : le terminal ne peut pas être utilisé"
+
+msgid "A binary file: its changes are not shown: "
+msgstr "Un fichier binaire : ses modifications ne sont pas affichées : "
+
+msgid "No such directory: "
+msgstr "Dossier inexistant : "
+
+msgid "Not in a git repository: "
+msgstr "Pas dans un dépôt git : "
+
+msgid "The file could not be read: "
+msgstr "Le fichier n'a pas pu être lu : "
+
+msgid "The version git keeps could not be read: "
+msgstr "La version gardée par git n'a pas pu être lue : "
+
+msgid "byte"
+msgstr "octet"
+
+msgid "bytes"
+msgstr "octets"

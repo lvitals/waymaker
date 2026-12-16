@@ -868,3 +868,30 @@ msgstr "הגדרות לא תקינות: לא ניתן לכתוב: "
 
 msgid "Invalid Settings: Not written correctly "
 msgstr "הגדרות לא תקינות: לא נכתבו כראוי: "
+
+msgid ": out of memory"
+msgstr ": אין די זיכרון"
+
+msgid ": the terminal cannot be used"
+msgstr ": לא ניתן להשתמש במסוף"
+
+msgid "A binary file: its changes are not shown: "
+msgstr "קובץ בינארי: השינויים בו אינם מוצגים: "
+
+msgid "No such directory: "
+msgstr "אין תיקייה כזו: "
+
+msgid "Not in a git repository: "
+msgstr "לא במאגר git: "
+
+msgid "The file could not be read: "
+msgstr "לא ניתן היה לקרוא את הקובץ: "
+
+msgid "The version git keeps could not be read: "
+msgstr "לא ניתן היה לקרוא את הגרסה ש־git שומר: "
+
+msgid "byte"
+msgstr "בייט"
+
+msgid "bytes"
+msgstr "בייטים"

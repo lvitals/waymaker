@@ -895,7 +895,8 @@ fs_size_text(pos_t n, char *out)
 		out[o++] = d[i];
 	}
 	out[o] = 0;
-	strcat(out, n == 1 ? " byte" : " bytes");
+	strcat(out, " ");
+	strcat(out, n == 1 ? _("byte") : _("bytes"));
 	if(u >= 0)
 		strcat(out, ")");
 }

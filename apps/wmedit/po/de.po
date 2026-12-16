@@ -868,3 +868,30 @@ msgstr "Ungültige Einstellungen: Schreiben nicht möglich: "
 
 msgid "Invalid Settings: Not written correctly "
 msgstr "Ungültige Einstellungen: nicht korrekt geschrieben: "
+
+msgid ": out of memory"
+msgstr ": nicht genug Speicher"
+
+msgid ": the terminal cannot be used"
+msgstr ": das Terminal kann nicht verwendet werden"
+
+msgid "A binary file: its changes are not shown: "
+msgstr "Eine Binärdatei: ihre Änderungen werden nicht angezeigt: "
+
+msgid "No such directory: "
+msgstr "Ordner nicht vorhanden: "
+
+msgid "Not in a git repository: "
+msgstr "Nicht in einem Git-Repository: "
+
+msgid "The file could not be read: "
+msgstr "Die Datei konnte nicht gelesen werden: "
+
+msgid "The version git keeps could not be read: "
+msgstr "Die von Git gespeicherte Version konnte nicht gelesen werden: "
+
+msgid "byte"
+msgstr "Byte"
+
+msgid "bytes"
+msgstr "Bytes"

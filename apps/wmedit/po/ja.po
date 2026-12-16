@@ -868,3 +868,30 @@ msgstr "設定が無効です: 書き込めません: "
 
 msgid "Invalid Settings: Not written correctly "
 msgstr "設定が無効です: 正しく書き込まれませんでした: "
+
+msgid ": out of memory"
+msgstr ": メモリが足りません"
+
+msgid ": the terminal cannot be used"
+msgstr ": 端末を使用できません"
+
+msgid "A binary file: its changes are not shown: "
+msgstr "バイナリファイルのため、変更は表示されません: "
+
+msgid "No such directory: "
+msgstr "そのフォルダはありません: "
+
+msgid "Not in a git repository: "
+msgstr "git リポジトリの中ではありません: "
+
+msgid "The file could not be read: "
+msgstr "ファイルを読み込めませんでした: "
+
+msgid "The version git keeps could not be read: "
+msgstr "git が保持しているバージョンを読み込めませんでした: "
+
+msgid "byte"
+msgstr "バイト"
+
+msgid "bytes"
+msgstr "バイト"

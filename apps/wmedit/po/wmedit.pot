@@ -472,6 +472,21 @@ msgstr ""
 msgid "It can be restored from the Trash of the system."
 msgstr ""
 
+msgid "Not in a git repository: "
+msgstr ""
+
+msgid "The version git keeps could not be read: "
+msgstr ""
+
+msgid "The file could not be read: "
+msgstr ""
+
+msgid "A binary file: its changes are not shown: "
+msgstr ""
+
+msgid "Out of memory"
+msgstr ""
+
 msgid "Choose a folder or a file in the tree to move to the Trash"
 msgstr ""
 
@@ -553,7 +568,13 @@ msgstr ""
 msgid "A text, or a regular expression"
 msgstr ""
 
+msgid ": out of memory"
+msgstr ""
+
 msgid "Part of a file was lost: another program cut it"
+msgstr ""
+
+msgid "No such directory: "
 msgstr ""
 
 msgid "Not a name for a folder: "
@@ -605,6 +626,9 @@ msgid "File name:"
 msgstr ""
 
 msgid "Save As…"
+msgstr ""
+
+msgid ": the terminal cannot be used"
 msgstr ""
 
 msgid "Tabs"
@@ -766,9 +790,6 @@ msgstr ""
 msgid "Highlight"
 msgstr ""
 
-msgid "Out of memory"
-msgstr ""
-
 msgid "Is a directory: "
 msgstr ""
 
@@ -836,6 +857,12 @@ msgid "The file has changes not saved: "
 msgstr ""
 
 msgid "A file with changes not saved is in it: "
+msgstr ""
+
+msgid "byte"
+msgstr ""
+
+msgid "bytes"
 msgstr ""
 
 msgid "A folder cannot be moved into itself: "

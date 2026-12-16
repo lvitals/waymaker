@@ -136,7 +136,7 @@ load(void)
 
 	forget();
 	if(!vcs_top(V.path, top) || !vcs_open(top)) {
-		error("Not in a git repository: ", V.path);
+		error(_("Not in a git repository: "), V.path);
 		return 0;
 	}
 	index = vcs_index_path();
@@ -146,7 +146,7 @@ load(void)
 	V.fstamp = file_stamp(V.path);
 	V.a = (char *)vcs_blob(V.path + strlen(top), &V.an);
 	if(V.a == 0 && vcs_status(V.path + strlen(top), 0) != VCS_UNTRACKED) {
-		error("The version git keeps could not be read: ", V.path);
+		error(_("The version git keeps could not be read: "), V.path);
 		return 0;
 	}
 	if(V.a == 0)		/* new: all of it added */
@@ -154,17 +154,17 @@ load(void)
 	/* the document's text when it has changes not saved, else the file's */
 	V.b = V.doc && buf_dirty(DBUF(V.doc)) ? doc_text(V.doc, &V.bn) : file_text(V.path, &V.bn);
 	if(V.a == 0 || V.b == 0) {
-		error("The file could not be read: ", V.path);
+		error(_("The file could not be read: "), V.path);
 		forget();
 		return 0;
 	}
 	if(binary(V.a, V.an) || binary(V.b, V.bn)) {
-		error("A binary file: its changes are not shown: ", V.path);
+		error(_("A binary file: its changes are not shown: "), V.path);
 		forget();
 		return 0;
 	}
 	if(!diff_make(&V.d, V.a, V.an, V.b, V.bn)) {
-		error("Out of memory", 0);
+		error(_("Out of memory"), 0);
 		forget();
 		return 0;
 	}
