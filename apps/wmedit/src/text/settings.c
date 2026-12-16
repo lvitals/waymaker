@@ -37,6 +37,8 @@
 #include "text.h"
 #include "../core/mem.h"
 
+#define _(text)	text_tr(text)
+
 static char expand;		/* Tab puts in spaces (a text not indented yet) */
 
 static const struct {
@@ -586,7 +588,7 @@ settings_read(const char *path)
 				*nums[i].v = (int)got_num[i];
 		ok = 1;
 	} else if(len != -1)
-		error("Invalid Settings: Invalid JSON", 0);
+		error(_("Invalid Settings: Invalid JSON"), 0);
 	mem_free(buf);
 	return ok;
 }
@@ -597,7 +599,7 @@ settings_open(void)
 	char path[PATH_MAX_];
 
 	if(!plat_config(path, sizeof path)) {
-		error("Invalid Settings: No folder for them", 0);
+		error(_("Invalid Settings: No folder for them"), 0);
 		return;
 	}
 	if(file_kind(path) != 1)
@@ -650,11 +652,11 @@ settings_save(void)
 	}
 	len = make_json(buf);
 	if(!check_json(buf, len)) {	/* before: what is to be written */
-		error("Invalid Settings: Invalid JSON", 0);	/* not written */
+		error(_("Invalid Settings: Invalid JSON"), 0);	/* not written */
 		return;
 	}
 	if((h = file_open(path, 1)) < 0) {
-		error("Invalid Settings: Cannot write ", path);
+		error(_("Invalid Settings: Cannot write "), path);
 		return;
 	}
 	ok = file_write(h, buf, len) == len;
@@ -663,7 +665,7 @@ settings_save(void)
 	/* after: what the file holds now */
 	n = ok ? readfile(path, back, (int)sizeof back) : -1;
 	if(!ok || n != len || memcmp(back, buf, (size_t)len) != 0 || !check_json(back, n))
-		error("Invalid Settings: Not written correctly ", path);
+		error(_("Invalid Settings: Not written correctly "), path);
 	else
 		doc_reload(path);	/* open in the editor: as it is now */
 }

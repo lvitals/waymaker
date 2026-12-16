@@ -844,3 +844,27 @@ msgstr "Excluído por outro programa (salve para mantê-lo): "
 
 msgid "Changed on the disk by another program; the unsaved changes here are kept (save to overwrite it): "
 msgstr "Alterado no disco por outro programa; as alterações não salvas aqui são mantidas (salve para sobrescrevê-lo): "
+
+msgid "The command ran too long and was stopped"
+msgstr "O comando demorou demais e foi interrompido"
+
+msgid "The command could not be run"
+msgstr "Não foi possível executar o comando"
+
+msgid "The command failed: "
+msgstr "O comando falhou: "
+
+msgid "The command failed with status %d"
+msgstr "O comando falhou com o status %d"
+
+msgid "Invalid Settings: Invalid JSON"
+msgstr "Configurações inválidas: JSON inválido"
+
+msgid "Invalid Settings: No folder for them"
+msgstr "Configurações inválidas: sem pasta para elas"
+
+msgid "Invalid Settings: Cannot write "
+msgstr "Configurações inválidas: não foi possível gravar "
+
+msgid "Invalid Settings: Not written correctly "
+msgstr "Configurações inválidas: não gravadas corretamente "

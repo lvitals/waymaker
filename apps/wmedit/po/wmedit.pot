@@ -799,6 +799,30 @@ msgstr ""
 msgid "Changed on the disk by another program; the unsaved changes here are kept (save to overwrite it): "
 msgstr ""
 
+msgid "The command ran too long and was stopped"
+msgstr ""
+
+msgid "The command could not be run"
+msgstr ""
+
+msgid "The command failed: "
+msgstr ""
+
+msgid "The command failed with status %d"
+msgstr ""
+
+msgid "Invalid Settings: Invalid JSON"
+msgstr ""
+
+msgid "Invalid Settings: No folder for them"
+msgstr ""
+
+msgid "Invalid Settings: Cannot write "
+msgstr ""
+
+msgid "Invalid Settings: Not written correctly "
+msgstr ""
+
 msgid "The project's folder is in it: "
 msgstr ""
 

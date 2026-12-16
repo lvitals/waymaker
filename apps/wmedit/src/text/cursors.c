@@ -6,6 +6,8 @@
 #include "text.h"
 #include "../core/mem.h"
 
+#define _(text)	text_tr(text)
+
 int mc_active = -1;	/* the cursor moving now (-1: none) */
 char mc_batch;		/* the edits of all the cursors: one undo */
 
@@ -41,7 +43,7 @@ mc_room(int n)
 	while(cap < n)
 		cap *= 2;
 	if((p = realloc(D->mc, (size_t)cap * sizeof *p)) == 0) {
-		error("Out of memory", 0);
+		error(_("Out of memory"), 0);
 		return 0;
 	}
 	D->mc = p;
@@ -306,7 +308,7 @@ mc_cut(int cut)
 		return 0;	/* no selection: as with one cursor */
 	total += sel_end() - sel_begin() + 1;
 	if((s = mem_alloc(total)) == 0) {
-		error("Out of memory", 0);
+		error(_("Out of memory"), 0);
 		return 1;
 	}
 	args[0] = &s;

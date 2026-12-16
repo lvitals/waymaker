@@ -4,10 +4,13 @@
  * ls).  It runs in the folder of the document.  A command that fails
  * (its status is not 0) changes nothing: what it said is shown.  The
  * change is undone in one step. */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "text.h"
 #include "../core/mem.h"
+
+#define _(text)	text_tr(text)
 
 /* the first line of what the command said, for the message */
 static void
@@ -17,21 +20,20 @@ say(int status, const char *e, size_t n)
 	size_t i, k;
 
 	if(status == -2) {
-		error("The command ran too long and was stopped", 0);
+		error(_("The command ran too long and was stopped"), 0);
 		return;
 	}
 	if(status < 0) {
-		error("The command could not be run", 0);
+		error(_("The command could not be run"), 0);
 		return;
 	}
-	strcpy(msg, "The command failed: ");
+	snprintf(msg, sizeof msg, "%s", _("The command failed: "));
 	k = strlen(msg);
 	for(i = 0; i < n && e[i] != '\n' && k < sizeof msg - 1; i++)
 		msg[k++] = e[i] == '\t' || e[i] == '\r' ? ' ' : e[i];
 	if(i == 0) {	/* it said nothing: its status */
-		strcpy(msg, "The command failed with status ");
+		snprintf(msg, sizeof msg, _("The command failed with status %d"), status);
 		k = strlen(msg);
-		k += (size_t)udec(msg + k, (pos_t)status);
 	}
 	msg[k] = 0;
 	error(msg, 0);
@@ -57,7 +59,7 @@ filter_run(const char *cmd)
 		a = sel_begin();
 		n = sel_end() - a;
 		if((in = mem_alloc(n)) == 0) {
-			error("Out of memory", 0);
+			error(_("Out of memory"), 0);
 			return;
 		}
 		buf_copy(a, n, in);

@@ -6,6 +6,8 @@
 #include "text.h"
 #include "../core/mem.h"
 
+#define _(text)	text_tr(text)
+
 pos_t hit = POS_NONE;	/* the start of the last match found */
 char *clip;
 pos_t cliplen;
@@ -82,7 +84,7 @@ edit(pos_t off, pos_t ndel, const char *s, pos_t n, int kind)
 	} else
 		rows_stale = 1;		/* two edits: all of it */
 	if(!buf_replace(off, ndel, s, n, D->cur, kind)) {
-		error("Out of memory", 0);
+		error(_("Out of memory"), 0);
 		return 0;
 	}
 	rows_cut(off);
@@ -295,7 +297,7 @@ move_lines(int dir)
 	n1 = m - a;		/* the first part, and the second */
 	n2 = e - m;
 	if((s = mem_alloc(e - a + 1)) == 0) {
-		error("Out of memory", 0);
+		error(_("Out of memory"), 0);
 		return;
 	}
 	buf_copy(m, n2, s);
@@ -353,7 +355,7 @@ cmd_cut(int cut)
 		e = sel_end();
 	}
 	if((s = mem_alloc(e - a + 2)) == 0) {
-		error("Out of memory", 0);
+		error(_("Out of memory"), 0);
 		return;
 	}
 	buf_copy(a, e - a, s);
