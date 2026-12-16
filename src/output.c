@@ -17,6 +17,7 @@
 #include <xf86drm.h>
 #include <xf86drmMode.h>
 #include <wlr/backend/drm.h>
+#include <wlr/backend/multi.h>
 
 #ifndef MIN
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -952,6 +953,36 @@ static char *displays_state_path(void)
 	return path;
 }
 
+/*
+ * The display connectors of the computer's graphics devices, plugged in or
+ * not (the kernel's DRM, as on Linux so on the BSDs): more than one, a
+ * monitor can come and go. -1: no device of ours to ask (nested, off screen).
+ */
+static void count_connectors(struct wlr_backend *backend, void *data)
+{
+	int *n = data, fd;
+	drmModeRes *res;
+
+	if (!wlr_backend_is_drm(backend) || (fd = wlr_drm_backend_get_non_master_fd(backend)) < 0)
+		return;
+	if ((res = drmModeGetResources(fd)) != NULL) {
+		*n = (*n < 0 ? 0 : *n) + res->count_connectors;
+		drmModeFreeResources(res);
+	}
+	close(fd);
+}
+
+static int display_connectors(struct wm_server *server)
+{
+	int n = -1;
+
+	if (wlr_backend_is_multi(server->backend))
+		wlr_multi_for_each_backend(server->backend, count_connectors, &n);
+	else
+		count_connectors(server->backend, &n);
+	return n;
+}
+
 /* what is on the screen, for WPrefs */
 static void output_manager_update(struct wm_server *server);
 
@@ -994,9 +1025,19 @@ static void displays_write_state(struct wm_server *server)
 		WMAddToPLArray(list, d);
 		WMReleasePropList(d);
 	}
-	if (displays_state_path())
-		WMWritePropListToFile(list, displays_state_path());
-	WMReleasePropList(list);
+	if (displays_state_path()) {
+		/* the monitors there are; the connectors they can be plugged in (unknown: not said) */
+		WMPropList *state = WMCreatePLDictionary(NULL, NULL);
+		int connectors = display_connectors(server);
+
+		put(state, "Monitors", list);
+		if (connectors >= 0)
+			put_int(state, "Connectors", connectors);
+		WMWritePropListToFile(state, displays_state_path());
+		WMReleasePropList(state);
+	} else {
+		WMReleasePropList(list);
+	}
 	output_manager_update(server);	/* the clients of wlr-output-management see it too */
 }
 

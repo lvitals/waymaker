@@ -16,6 +16,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <unistd.h>
 
 static const char *sysroot = "";	/* tests: a directory standing for / */
@@ -389,6 +390,20 @@ Bool WMHasBattery(void)
  * (SW_LID, the first bit of its switches in /sys). Without /sys (the
  * BSDs) none is known.
  */
+Bool WMIsWritableDisk(const char *path)
+{
+	struct statvfs fs;
+
+	if (path == NULL)
+		path = getenv("HOME");
+	return path && statvfs(path, &fs) == 0 && !(fs.f_flag & ST_RDONLY) && fs.f_blocks > 0;
+}
+
+Bool WMHasWritableDisk(void)
+{
+	return WMIsWritableDisk("/") || WMIsWritableDisk(NULL);
+}
+
 Bool WMHasLid(void)
 {
 	char dir[1024], path[1200], value[256];

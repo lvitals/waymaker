@@ -2670,22 +2670,37 @@ static void numberChanged(void *observer, WMNotification *n)
  * sound server's pactl, suspending on battery without a battery, the power
  * saver without a power profiles service, the lid without one.
  */
+static WMPropList *readDisplaysState(int *connectors);
+
 static Bool optionHidden(const Option *o)
 {
-	static int battery = -1, profiles = -1, pactl = -1, lid = -1;
+	static int battery = -1, profiles = -1, pactl = -1, lid = -1, disk = -1, connectors = -2;
 
 	if (battery < 0) {
 		battery = WMHasBattery();
 		lid = WMHasLid();
 		profiles = WMHasPowerProfiles();
 		pactl = WMHasSoundServerClient();
+		disk = WMHasWritableDisk();
 	}
 	if (strcmp(o->key, "AllowVolumeAbove100") == 0)
 		return !pactl;
 	if (strcmp(o->key, "BatteryLowLevel") == 0 || strcmp(o->key, "BatteryCriticalLevel") == 0 ||
 	    strcmp(o->key, "NotifyPower") == 0)
 		return !battery;
-	/* the notifications of what this computer has: its network (NetworkManager's), Bluetooth */
+	/* the notifications of what this computer has: its network (NetworkManager's), Bluetooth, room for
+	 * another monitor (more than one display connector, as the compositor counts them), a disk to fill */
+	if (strcmp(o->key, "NotifyMonitors") == 0) {
+		if (connectors == -2) {
+			WMPropList *monitors = readDisplaysState(&connectors);
+
+			if (monitors)
+				WMReleasePropList(monitors);
+		}
+		return connectors >= 0 && connectors <= 1;
+	}
+	if (strcmp(o->key, "NotifyDisks") == 0)
+		return !disk;
 	if (strcmp(o->key, "NotifyNetwork") == 0)
 		return sectionHidden[S_NETWORK] && sectionHidden[S_WIRED] && sectionHidden[S_VPN];
 	if (strcmp(o->key, "NotifyBluetooth") == 0)
@@ -19251,11 +19266,39 @@ static void refillMonitorPopUp(const char *key)
 	WMSetPopUpButtonSelectedItem(p, choiceIndex(o));
 }
 
+/*
+ * waymaker-displays: the monitors there are (a new array; NULL: none said)
+ * and the display connectors they can be plugged in (-1: not said: no
+ * Waymaker, or one without a graphics device of its own, nested)
+ */
+static WMPropList *readDisplaysState(int *connectors)
+{
+	WMPropList *state = WMReadPropListFromFile(displaysStatePath()), *list = NULL, *k, *v;
+
+	if (connectors)
+		*connectors = -1;
+	if (state && WMIsPLDictionary(state)) {
+		k = WMCreatePLString("Monitors");
+		v = WMGetFromPLDictionary(state, k);
+		WMReleasePropList(k);
+		if (v && WMIsPLArray(v))
+			list = WMRetainPropList(v);
+		k = WMCreatePLString("Connectors");
+		v = WMGetFromPLDictionary(state, k);
+		WMReleasePropList(k);
+		if (v && WMIsPLString(v) && connectors)
+			*connectors = atoi(WMGetFromPLString(v));
+	}
+	if (state)
+		WMReleasePropList(state);
+	return list;
+}
+
 static long long monitorsSeen;	/* the time of the waymaker-displays read last (nanoseconds) */
 
 static void fillMonitorChoices(void)
 {
-	WMPropList *list = WMReadPropListFromFile(displaysStatePath());
+	WMPropList *list = readDisplaysState(NULL);
 	struct stat st;
 
 	monitorsSeen = stat(displaysStatePath(), &st) == 0 ? fileStamp(&st) : 0;
@@ -19304,7 +19347,7 @@ static WMPropList *displaysValue(void);
 
 static void loadMonitors(void)
 {
-	WMPropList *list = WMReadPropListFromFile(displaysStatePath());
+	WMPropList *list = readDisplaysState(NULL);
 	int i, k;
 
 	freeMonitors();

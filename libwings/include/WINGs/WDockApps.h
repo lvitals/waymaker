@@ -100,6 +100,10 @@ pid_t WMProgramRunning(const char *program);
 Bool WMHasBattery(void);	/* a battery of the computer (not a mouse's) */
 Bool WMHasBluetooth(void);	/* bluetoothctl, and an adapter */
 Bool WMHasLid(void);	/* a laptop's lid that tells when it closes */
+/* the system's disk or the home folder (path; NULL: $HOME) on one that can fill up: written to, of a size
+ * (not a read-only system, nor a pseudo file system); statvfs, as POSIX has it */
+Bool WMIsWritableDisk(const char *path);
+Bool WMHasWritableDisk(void);
 Bool WMHasSoundServerClient(void);	/* pactl */
 Bool WMHasNetworkManagerClient(void);	/* nmcli */
 Bool WMHasPowerProfiles(void);	/* a power profiles service answers on the system bus (WMReadPowerProfiles) */

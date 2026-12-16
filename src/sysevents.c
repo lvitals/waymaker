@@ -14,7 +14,8 @@
  *   Both read again when they change: the kernel says so (its uevents of
  *     the power_supply class, on Linux), and so does UPower on the system
  *     bus where it runs (sysbus.c).
- *   the disks: the system's and the home folder's, little room left
+ *   the disks: the system's and the home folder's (those written to:
+ *     not a read-only or a pseudo file system), little room left
  *     (under DiskLowPercent, 5 %, or under 1 GiB free), said once until
  *     there is room again; read every 10 min.
  *   the monitors: one connected or disconnected (output.c).
@@ -42,6 +43,7 @@
 
 #include <WINGs/WINGs.h>
 #include <WINGs/WPowerSupply.h>
+#include <WINGs/WDockApps.h>
 
 #define DISK_POLL_MS (10 * 60 * 1000)
 #define DISK_FIRST_MS 60000	/* the first look, once the session has settled */
@@ -267,7 +269,7 @@ static void disk_check(int i, const char *path, const char *where)
 	bool low;
 	char body[256];
 
-	if (path == NULL || stat(path, &st) != 0 || statvfs(path, &fs) != 0 || fs.f_blocks == 0)
+	if (!WMIsWritableDisk(path) || stat(path, &st) != 0 || statvfs(path, &fs) != 0)
 		return;
 	if (i > 0 && st.st_dev == se.disks[0].dev)
 		return;	/* the home folder on the system's disk: told once */
@@ -367,7 +369,8 @@ void sysevents_init(struct wm_server *server)
 			battery_check();	/* low already at the start: said now */
 		}
 	}
-	se.diskTimer = wl_event_loop_add_timer(loop, disk_tick, NULL);
+	if (WMHasWritableDisk())	/* a read-only system, a live one: no disk of its own to fill */
+		se.diskTimer = wl_event_loop_add_timer(loop, disk_tick, NULL);
 	if (se.diskTimer)
 		wl_event_source_timer_update(se.diskTimer, DISK_FIRST_MS);
 }
