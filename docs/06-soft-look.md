@@ -20,7 +20,7 @@ the soft look existed. A test enforces this (section 8).
 
 ## 1. Choosing the look
 
-Choose the look in **WPrefs › Appearance › Style and Background ›
+Choose the look in **WPrefs › Appearance › Style and Themes ›
 Interface**:
 
 - **The look:** two pictures show a small window drawn in each look, with

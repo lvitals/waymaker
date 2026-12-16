@@ -2143,14 +2143,14 @@ msgstr "ícone de aplicativo pátio de ícones tamanho posição clique único i
 msgid "monitor screen resolution refresh rate scale orientation rotate primary arrange hidpi"
 msgstr "monitor tela resolução taxa de atualização escala orientação girar principal organizar hidpi"
 
-msgid "background wallpaper picture dark light style color accent"
-msgstr "fundo papel de parede imagem escuro claro estilo cor destaque"
+msgid "background wallpaper picture color fill zoom stretch center tile"
+msgstr "fundo papel de parede imagem cor preenchimento ampliar esticar centralizar lado a lado"
 
 msgid "title bar gradient texture color menu icon background frame border justify"
 msgstr "barra de título degradê textura cor menu ícone fundo moldura borda alinhar"
 
-msgid "style theme gtk kde colors look"
-msgstr "estilo tema gtk kde cores aparência visual"
+msgid "style dark light theme gtk kde colors look accent interface rounded corners shadow menu translucency"
+msgstr "estilo escuro claro tema gtk kde cores aparência visual destaque interface cantos arredondados sombra menu transparência"
 
 msgid "font text size typeface monospace bold title"
 msgstr "fonte texto tamanho tipo de letra monoespaçada negrito título"
@@ -2341,14 +2341,14 @@ msgstr "Uso: WPrefs [PÁGINA]\n       WPrefs --section PÁGINA\n       WPrefs --
 msgid "WPrefs: no page \"%s\". The pages:\n"
 msgstr "WPrefs: não há a página \"%s\". As páginas:\n"
 
-msgid "Light or dark style and the desktop background."
-msgstr "Estilo claro ou escuro e o fundo da área de trabalho."
+msgid "The desktop background: a picture or a color."
+msgstr "O fundo da área de trabalho: uma imagem ou uma cor."
 
-msgid "Choose and apply a theme."
-msgstr "Escolha e aplique um tema."
+msgid "Light or dark style, the look of the interface and the themes."
+msgstr "Estilo claro ou escuro, a aparência da interface e os temas."
 
-msgid "Style and Background"
-msgstr "Estilo e fundo"
+msgid "Style and Themes"
+msgstr "Estilo e temas"
 
 msgid "The color of the background around the picture, or the whole of it without one: click to choose it."
 msgstr "A cor do fundo ao redor da imagem, ou de todo ele quando não há imagem: clique para escolher."

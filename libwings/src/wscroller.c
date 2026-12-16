@@ -159,6 +159,15 @@ static Bool themed(WMScreen *scr)
 
 static uint32_t mixPixel(uint32_t a, uint32_t b, double t);
 
+/* an opaque pixel seen through at alpha: premultiplied, as the painter blends it (its channels
+ * left whole they overflow into the next one over a light background) */
+static uint32_t translucentPixel(uint32_t px, unsigned alpha)
+{
+	unsigned r = ((px >> 16) & 0xff) * alpha / 255, g = ((px >> 8) & 0xff) * alpha / 255, b = (px & 0xff) * alpha / 255;
+
+	return ((uint32_t)alpha << 24) | (r << 16) | (g << 8) | b;
+}
+
 enum { KNOB_NONE, KNOB_BEFORE, KNOB_AFTER };
 
 typedef struct {
@@ -300,7 +309,7 @@ static void paintMacScroller(Scroller *sPtr, WMPainter *p)
 	double r = active ? MAC_KNOB_ACTIVE : MAC_KNOB_IDLE, across;
 	uint32_t knob = active ? 0xff7f7f7fu : 0xffc1c1c1u;
 	uint32_t track = sPtr->troughColor ? W_ColorToPixel(sPtr->troughColor) : 0xfffafafau;
-	uint32_t edge = 0xffe4e4e4u, hoverTrack = sPtr->troughColor ? track : 0xe0dbdbdbu;
+	uint32_t edge = 0xffe4e4e4u, hoverTrack = sPtr->troughColor ? track : translucentPixel(0xffdbdbdbu, 0xe0);
 	/* a theme, light or dark, and no colors of the program's: the track in the window's color, the knob
 	 * between it and the text, as macOS draws them in either appearance */
 	Bool themeColors = themed(view->screen) && sPtr->knobColor == NULL;
@@ -311,7 +320,7 @@ static void paintMacScroller(Scroller *sPtr, WMPainter *p)
 		track = back;
 		edge = mixPixel(back, ink, 0.12);
 		knob = mixPixel(back, ink, active ? 0.6 : 0.35);
-		hoverTrack = (mixPixel(back, ink, 0.06) & 0x00ffffffu) | 0xe0000000u;
+		hoverTrack = translucentPixel(mixPixel(back, ink, 0.06), 0xe0);
 	} else if (sPtr->knobColor) {
 		knob = W_ColorToPixel(active ? sPtr->knobLight : sPtr->knobColor);
 	}

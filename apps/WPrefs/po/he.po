@@ -2110,14 +2110,14 @@ msgstr "שמירה"
 msgid "Close"
 msgstr "סגירה"
 
-msgid "Light or dark style and the desktop background."
-msgstr "סגנון בהיר או כהה ורקע שולחן העבודה."
+msgid "The desktop background: a picture or a color."
+msgstr "רקע שולחן העבודה: תמונה או צבע."
 
-msgid "Choose and apply a theme."
-msgstr "בחירת ערכת נושא והחלתה."
+msgid "Light or dark style, the look of the interface and the themes."
+msgstr "סגנון בהיר או כהה, מראה הממשק וערכות הנושא."
 
-msgid "Style and Background"
-msgstr "סגנון ורקע"
+msgid "Style and Themes"
+msgstr "סגנון וערכות נושא"
 
 msgid "The color of the background around the picture, or the whole of it without one: click to choose it."
 msgstr "צבע הרקע סביב התמונה, או של כולו בלי תמונה: לחצו כדי לבחור."

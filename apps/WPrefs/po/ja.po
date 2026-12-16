@@ -2110,14 +2110,14 @@ msgstr "保存"
 msgid "Close"
 msgstr "閉じる"
 
-msgid "Light or dark style and the desktop background."
-msgstr "ライト/ダークのスタイルとデスクトップの背景。"
+msgid "The desktop background: a picture or a color."
+msgstr "デスクトップの背景：画像または色。"
 
-msgid "Choose and apply a theme."
-msgstr "テーマを選んで適用。"
+msgid "Light or dark style, the look of the interface and the themes."
+msgstr "ライトまたはダークのスタイル、インターフェースの見た目とテーマ。"
 
-msgid "Style and Background"
-msgstr "スタイルと背景"
+msgid "Style and Themes"
+msgstr "スタイルとテーマ"
 
 msgid "The color of the background around the picture, or the whole of it without one: click to choose it."
 msgstr "画像の周りの背景色、画像がないときは背景全体の色：クリックして選びます。"

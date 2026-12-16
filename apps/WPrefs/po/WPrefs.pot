@@ -817,10 +817,10 @@ msgstr ""
 msgid "Appearance Preferences"
 msgstr ""
 
-msgid "Light or dark style and the desktop background."
+msgid "The desktop background: a picture or a color."
 msgstr ""
 
-msgid "background wallpaper picture dark light style color accent"
+msgid "background wallpaper picture color fill zoom stretch center tile"
 msgstr ""
 
 msgid "Textures and Colors"
@@ -835,10 +835,10 @@ msgstr ""
 msgid "Themes"
 msgstr ""
 
-msgid "Choose and apply a theme."
+msgid "Light or dark style, the look of the interface and the themes."
 msgstr ""
 
-msgid "style theme gtk kde colors look"
+msgid "style dark light theme gtk kde colors look accent interface rounded corners shadow menu translucency"
 msgstr ""
 
 msgid "Fonts"
@@ -1087,7 +1087,10 @@ msgstr ""
 msgid "default applications programs web browser mail music video photos terminal files screenshot open with mime type association category"
 msgstr ""
 
-msgid "Style and Background"
+msgid "Background"
+msgstr ""
+
+msgid "Style and Themes"
 msgstr ""
 
 msgid "Desktop"
@@ -3134,9 +3137,6 @@ msgid "A dockapp kept in the docks (%s)"
 msgstr ""
 
 msgid "Lit"
-msgstr ""
-
-msgid "Background"
 msgstr ""
 
 msgid "Second"

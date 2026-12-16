@@ -2110,14 +2110,14 @@ msgstr "Guardar"
 msgid "Close"
 msgstr "Cerrar"
 
-msgid "Light or dark style and the desktop background."
-msgstr "Estilo claro u oscuro y el fondo del escritorio."
+msgid "The desktop background: a picture or a color."
+msgstr "El fondo del escritorio: una imagen o un color."
 
-msgid "Choose and apply a theme."
-msgstr "Elija y aplique un tema."
+msgid "Light or dark style, the look of the interface and the themes."
+msgstr "Estilo claro u oscuro, el aspecto de la interfaz y los temas."
 
-msgid "Style and Background"
-msgstr "Estilo y fondo"
+msgid "Style and Themes"
+msgstr "Estilo y temas"
 
 msgid "The color of the background around the picture, or the whole of it without one: click to choose it."
 msgstr "El color del fondo alrededor de la imagen, o de todo él sin imagen: haga clic para elegirlo."

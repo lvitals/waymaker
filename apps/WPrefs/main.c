@@ -590,14 +590,14 @@ static const struct {
 	  N_("Arrange the monitors, their resolution and scale."),
 	  N_("monitor screen resolution refresh rate scale orientation rotate primary arrange hidpi") },
 	{ "appearance", N_("Appearance"), N_("Appearance Preferences"), "appearance.svg",
-	  N_("Light or dark style and the desktop background."),
-	  N_("background wallpaper picture dark light style color accent") },
+	  N_("The desktop background: a picture or a color."),
+	  N_("background wallpaper picture color fill zoom stretch center tile") },
 	{ "textures", N_("Textures and Colors"), N_("Textures and Colors"), "textures.svg",
 	  N_("Textures and colors of title bars, menus and icons."),
 	  N_("title bar gradient texture color menu icon background frame border justify") },
 	{ "themes", N_("Themes"), N_("Themes"), "themes.svg",
-	  N_("Choose and apply a theme."),
-	  N_("style theme gtk kde colors look") },
+	  N_("Light or dark style, the look of the interface and the themes."),
+	  N_("style dark light theme gtk kde colors look accent interface rounded corners shadow menu translucency") },
 	{ "fonts", N_("Fonts"), N_("Font Preferences"), "fonts.svg",
 	  N_("The fonts of titles, menus and the rest."),
 	  N_("font text size typeface monospace bold title") },
@@ -702,7 +702,7 @@ static struct {
 	const char *tabTitles[MAX_TABS];
 } pageGroups[] = {
 	{ N_("Appearance"), S_APPEARANCE, NULL, 5, { S_APPEARANCE, S_THEMES, S_TEXTURES, S_FONTS, S_CONFIG },
-	  { N_("Style and Background"), N_("Themes"), N_("Textures and Colors"), N_("Fonts"), N_("Effects") } },
+	  { N_("Background"), N_("Style and Themes"), N_("Textures and Colors"), N_("Fonts"), N_("Effects") } },
 	{ N_("Desktop"), S_WORKSPACE, NULL, 5, { S_WORKSPACE, S_DOCK, S_ICONS, S_HOTCORNERS, S_DOCKAPPS },
 	  { N_("Behavior"), N_("Dock"), N_("Icons"), N_("Hot Corners"), N_("Dockapps") } },
 	{ N_("Menus"), S_MENU, NULL, 2, { S_MENU, S_MENUEDIT }, { N_("Behavior"), N_("Applications Menu") } },
@@ -897,13 +897,13 @@ static Option options[] = {
 	  SWITCH, NULL, NULL, N_("Sounds"), NULL, NULL, NULL, NULL, 0 },
 	{ S_ICONS, "IconPosition", N_("Open programs (not in a dock) line up from the"), "blh", CHOICE, iconPositions, iconPositionTitles,
 	  N_("Icon yard"), NULL, NULL, NULL, NULL, 0 },
-	{ S_APPEARANCE, "InterfaceStyle", N_("Style of everything (programs, title bars, scroll bars)"), "nextstep", CHOICE,
+	{ S_THEMES, "InterfaceStyle", N_("Style of everything (programs, title bars, scroll bars)"), "nextstep", CHOICE,
 	  interfaceStyles, interfaceStyleTitles, N_("Interface"), NULL, NULL, NULL, NULL, 0 },
-	{ S_APPEARANCE, "InterfaceCornerScale", N_("Rounded corners"), "1", CHOICE, cornerScales, cornerScaleTitles,
+	{ S_THEMES, "InterfaceCornerScale", N_("Rounded corners"), "1", CHOICE, cornerScales, cornerScaleTitles,
 	  N_("Interface"), NULL, NULL, NULL, NULL, 0 },
-	{ S_APPEARANCE, "WindowShadow", N_("Window shadow"), "Medium", CHOICE, shadowLevels, shadowLevelTitles,
+	{ S_THEMES, "WindowShadow", N_("Window shadow"), "Medium", CHOICE, shadowLevels, shadowLevelTitles,
 	  N_("Interface"), NULL, NULL, NULL, NULL, 0 },
-	{ S_APPEARANCE, "TranslucentMenus", N_("Menu translucency"), "NO", CHOICE, menuLevels, menuLevelTitles,
+	{ S_THEMES, "TranslucentMenus", N_("Menu translucency"), "NO", CHOICE, menuLevels, menuLevelTitles,
 	  N_("Interface"), NULL, NULL, NULL, NULL, 0 },
 	{ S_APPEARANCE, "WorkspaceBack", N_("Workspace background"), "(solid, \"rgb:50/50/75\")", PLIST, NULL, NULL,
 	  NULL, NULL, NULL, NULL, NULL, 0 },
@@ -1681,7 +1681,7 @@ static void showValues(int section)
 		showClipBehaviors();
 		showDockMain();
 	}
-	if (section == S_APPEARANCE)
+	if (section == S_THEMES)
 		showLookCards();
 	if (section == S_DEFAULTAPPS)
 		defaultAppsShown();
@@ -3483,7 +3483,7 @@ static void lookClicked(WMWidget *w, void *data)
 		return;
 	}
 	setValue(ip.option, interfaceStyles[i]);
-	showValues(S_APPEARANCE);
+	showValues(S_THEMES);
 	tryOptionChanged(ip.option);
 }
 
@@ -3502,7 +3502,7 @@ static WMBox *addLookCards(int section, int f, WMBox *box)
 		return NULL;
 	ip.option = o;
 	row = WMCreateRowBox(box);
-	WMSetBoxSpacing(row, 16);
+	WMSetBoxSpacing(row, 0);	/* 16 between the cards only: none at the edges */
 	WMAddBoxSpace(row, 0, True);
 	for (i = 0; i < 2; i++) {
 		WMButton *b = WMCreateButton(row, WBTOnOff);
@@ -3517,6 +3517,8 @@ static WMBox *addLookCards(int section, int f, WMBox *box)
 		WMResizeWidget(b, LOOK_CARD_W, LOOK_CARD_H);
 		WMSetWidgetPreferredSize(b, LOOK_CARD_W, LOOK_CARD_H);
 		WMSetButtonAction(b, lookClicked, (void *)(intptr_t)i);
+		if (i > 0)
+			WMAddBoxSpace(row, 16, False);
 		WMAddBoxWidget(row, b, False, False);
 		ip.card[i] = b;
 	}
@@ -14754,20 +14756,38 @@ static WMButton *styleCard(WMWidget *parent, const char *title, Bool dark)
 
 static WMBox *apStyleBox, *apBackBox, *apGrid;
 
+/* Style, light or dark: on the page of the themes, its two cards in the middle */
+static void createStyle(void)
+{
+	WMBox *row;
+
+	ap.styleF = WMCreateFrame(wp.panels[S_THEMES]);
+	WMSetFrameTitle(ap.styleF, _("Style"));
+	ap.light = styleCard((WMWidget *)ap.styleF, _("Default"), False);
+	ap.dark = styleCard((WMWidget *)ap.styleF, _("Dark"), True);
+	WMGroupButtons(ap.light, ap.dark);
+	WMSetButtonSelected(isDark() ? ap.dark : ap.light, True);
+	apStyleBox = frameBox(ap.styleF, 6);
+	row = WMCreateRowBox(apStyleBox);
+	WMSetBoxSpacing(row, 0);	/* 16 between the cards only: none at the edges */
+	WMAddBoxSpace(row, 0, True);
+	WMSetWidgetPreferredSize(ap.light, WMWidgetWidth(ap.light), WMWidgetHeight(ap.light));
+	WMSetWidgetPreferredSize(ap.dark, WMWidgetWidth(ap.dark), WMWidgetHeight(ap.dark));
+	WMAddBoxWidget(row, ap.light, False, False);
+	WMAddBoxSpace(row, 16, False);
+	WMAddBoxWidget(row, ap.dark, False, False);
+	WMAddBoxSpace(row, 0, True);
+	WMAddBoxWidget(apStyleBox, row, False, True);
+}
+
 static void createAppearance(void)
 {
 	WMFrame *panel = wp.panels[S_APPEARANCE];
 	int i, k;
 
 	ap.option = optionByKey("WorkspaceBack");
-	ap.styleF = WMCreateFrame(panel);
-	WMSetFrameTitle(ap.styleF, _("Style"));
 	ap.backF = WMCreateFrame(panel);
 	WMSetFrameTitle(ap.backF, _("Background"));
-	ap.light = styleCard((WMWidget *)ap.styleF, _("Default"), False);
-	ap.dark = styleCard((WMWidget *)ap.styleF, _("Dark"), True);
-	WMGroupButtons(ap.light, ap.dark);
-	WMSetButtonSelected(isDark() ? ap.dark : ap.light, True);
 
 	ap.add = WMCreateButton(ap.backF, WBTMomentaryPush);
 	WMSetButtonText(ap.add, _("Add Picture..."));
@@ -14820,20 +14840,9 @@ static void createAppearance(void)
 		loadThumbnails();
 	}
 	markChosen();
-	/* Style: the two cards in the middle; Background: the controls in the middle, the pictures in rows */
+	/* Background: the controls in the middle, the pictures in rows */
 	{
 		WMBox *row;
-
-		apStyleBox = frameBox(ap.styleF, 6);
-		row = WMCreateRowBox(apStyleBox);
-		WMSetBoxSpacing(row, 16);
-		WMAddBoxSpace(row, 0, True);
-		WMSetWidgetPreferredSize(ap.light, WMWidgetWidth(ap.light), WMWidgetHeight(ap.light));
-		WMSetWidgetPreferredSize(ap.dark, WMWidgetWidth(ap.dark), WMWidgetHeight(ap.dark));
-		WMAddBoxWidget(row, ap.light, False, False);
-		WMAddBoxWidget(row, ap.dark, False, False);
-		WMAddBoxSpace(row, 0, True);
-		WMAddBoxWidget(apStyleBox, row, False, True);
 
 		apBackBox = frameBox(ap.backF, 12);
 		row = WMCreateRowBox(apBackBox);
@@ -17421,9 +17430,12 @@ static void applyStyle(WMPropList *style, const char *name, int kind)
 }
 
 /* the other variant of the theme: its icons too, unless others were chosen in place of the theme's */
+static void selectThemeRow(int theme);
+
 static void applyPaired(const char *name)
 {
 	int i = pairedTheme(name), used = themeInUse();
+	int shown = th.list ? themeOfRow(WMGetListSelectedItemRow(th.list)) : -1;
 	WMPropList *style = i >= 0 ? WMReadPropListFromFile(th.themes[i].path) : NULL;
 	char *was = used >= 0 ? iconsOfTheme(used) : NULL, *icons = i >= 0 ? iconsOfTheme(i) : NULL;
 	const char *now = chosenIcons();
@@ -17436,6 +17448,8 @@ static void applyPaired(const char *name)
 		applyStyle(style, name, th.themes[i].kind);
 		WMReleasePropList(style);
 		showIconThemes();
+		if (th.list && (shown < 0 || shown == used))
+			selectThemeRow(i);	/* the row chosen goes with the theme in use; another one looked at stays */
 		if (th.list)
 			WMRedisplayWidget(th.list);
 	}
@@ -18476,11 +18490,11 @@ static void createThemes(void)
  * with Apply under it at the right: one box that turns from a row to a
  * column.
  */
-static WMBox *thBox;
+static WMBox *thBox, *thLookBox;	/* the themes; under them Style and Interface side by side */
 
 static void relayoutThemes(void)
 {
-	int pvw = 334, pvh = 194;
+	int pvw = 334, pvh = 194, f;
 	Bool narrow;
 
 	if (th.list == NULL)
@@ -18509,11 +18523,23 @@ static void relayoutThemes(void)
 		WMAddBoxWidget(row, th.icons, True, True);
 		WMAddBoxWidget(side, row, False, True);
 		WMAddBoxWidget(thBox, side, False, True);
-		WMAddBoxWidget(pageBox[S_THEMES], thBox, True, True);	/* the list as tall as the page */
+		WMAddBoxWidget(pageBox[S_THEMES], thBox, False, True);
+		thLookBox = WMCreateRowBox(pageBox[S_THEMES]);
+		WMSetBoxSpacing(thLookBox, PAGE_GAP);
+		WMMapWidget(thLookBox);
+		WMReparentWidget(ap.styleF, thLookBox, 0, 0);
+		WMAddBoxWidget(thLookBox, ap.styleF, True, True);
+		for (f = 0; f < wp.nframes[S_THEMES]; f++) {
+			WMReparentWidget(wp.frames[S_THEMES][f], thLookBox, 0, 0);
+			WMAddBoxWidget(thLookBox, wp.frames[S_THEMES][f], True, True);
+		}
+		WMAddBoxWidget(pageBox[S_THEMES], thLookBox, False, True);
 	}
 	WMSetWidgetPreferredSize(th.load, (unsigned)WMAX(100, (int)WMGetButtonPreferredWidth(th.load)), 30);
 	narrow = wp.pw < 200 + 12 + pvw;
 	WMSetBoxHorizontal(thBox, !narrow);
+	/* Style and Interface side by side when both have the room of their cards */
+	WMSetBoxHorizontal(thLookBox, wp.pw >= 2 * (LOOK_COLUMN_W + 30) + PAGE_GAP);
 	WMSetWidgetPreferredSize(th.list, 200, (unsigned)(narrow ? 200 : pvh + 50));
 }
 
@@ -20199,7 +20225,7 @@ static void fillSidebar(void)
 			continue;	/* in the tabs of its group */
 		wp.rowSection[wp.nrows++] = section;
 		/* a group by its title; found by the search, a page by its own (the title of its tab when it is
-		 * the group's first: Style and Background, not Appearance) */
+		 * the group's first: Background, not Appearance) */
 		if (tabOf(section) == 0)
 			WMAddListItem(wp.sidebar, wp.filtering && tabTitleIsUnique(groupOf(section), 0) ?
 				      _(pageGroups[groupOf(section)].tabTitles[0]) : _(pageGroups[groupOf(section)].title));
@@ -20998,8 +21024,6 @@ static void buildPageBox(int i)
 		WMAddBoxWidget(box, us.accountF, False, True);
 		WMAddBoxWidget(box, us.pictureF, False, True);
 	}
-	if (i == S_APPEARANCE)
-		WMAddBoxWidget(box, ap.styleF, False, True);	/* then Interface, the background last */
 	if (i == S_KEYS && keysBox)
 		WMAddBoxWidget(box, keysBox, True, True);	/* the list as tall as the page */
 	for (f = 0; f < wp.nframes[i]; f++) {
@@ -21009,7 +21033,8 @@ static void buildPageBox(int i)
 			rows += options[k].section == i && options[k].widget && options[k].frameIndex == f;
 		if (rows > 0 && !fixedFrame[i][f] && frameBoxes[i][f] == NULL)
 			buildOptionFrame(i, f, font);
-		WMAddBoxWidget(box, wp.frames[i][f], False, True);
+		if (i != S_THEMES)	/* Interface beside Style, under the themes (relayoutThemes) */
+			WMAddBoxWidget(box, wp.frames[i][f], False, True);
 	}
 	if (i == S_APPEARANCE)
 		WMAddBoxWidget(box, ap.backF, False, True);
@@ -21182,12 +21207,13 @@ static void createContents(void)
 			createKeys();
 		else if (i == S_DISPLAYS)
 			createDisplays();
-		else if (i == S_APPEARANCE) {
+		else if (i == S_APPEARANCE)
 			createAppearance();
+		else if (i == S_THEMES) {
+			createStyle();
+			createThemes();
 			layoutSection(i);	/* Interface: the rows of the table */
 		}
-		else if (i == S_THEMES)
-			createThemes();
 		else if (i == S_MENUEDIT)
 			createMenuEditor();
 		else if (i == S_TEXTURES)
