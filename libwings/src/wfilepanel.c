@@ -9114,10 +9114,15 @@ static void rememberView(WMFilePanel *panel)
 		WMReleasePropList(dk);
 	}
 	{
-		WMPropList *vk = WMCreatePLString("View");
+		static const char *const windowKeys[] = { "View", "GridIconSize", "ListIconSize" };
+		size_t i;
 
-		WMRemoveFromPLDictionary(d, vk);	/* the window's, not the folder's */
-		WMReleasePropList(vk);
+		for (i = 0; i < sizeof(windowKeys) / sizeof(windowKeys[0]); i++) {
+			WMPropList *vk = WMCreatePLString(windowKeys[i]);
+
+			WMRemoveFromPLDictionary(d, vk);	/* the window's, not the folder's */
+			WMReleasePropList(vk);
+		}
 	}
 	WMReleasePropList(d);
 	wfree(dir);
@@ -9212,8 +9217,13 @@ static void applyFolderView(WMFilePanel *panel, const char *dir, Bool first)
 		view = nameIndex(getString(def, "View"), viewNames, 3, view);
 	sortKey = nameIndex(getString(d, "SortBy"), sortNames, COL_COUNT, panel->sortKey);
 	groupBy = nameIndex(getString(d, "GroupBy"), groupNames, 5, panel->groupBy);
-	gridZoom = zoomOfSize(getString(d, "GridIconSize"), gridZooms, GRID_ZOOMS, panel->gridZoom);
-	listZoom = zoomOfSize(getString(d, "ListIconSize"), listZooms, LIST_ZOOMS, panel->listZoom);
+	/* the size of the icons is the window's: the same from folder to folder, the last one chosen */
+	gridZoom = panel->gridZoom;
+	listZoom = panel->listZoom;
+	if (first && def && WMIsPLDictionary(def)) {
+		gridZoom = zoomOfSize(getString(def, "GridIconSize"), gridZooms, GRID_ZOOMS, gridZoom);
+		listZoom = zoomOfSize(getString(def, "ListIconSize"), listZooms, LIST_ZOOMS, listZoom);
+	}
 	descending = (v = getString(d, "Descending")) ? strcasecmp(v, "YES") == 0 : panel->sortDescending;
 	foldersFirst = (v = getString(d, "FoldersFirst")) ? strcasecmp(v, "YES") == 0 : panel->foldersFirst;
 	hidden = (v = getString(d, "HiddenFiles")) ? strcasecmp(v, "YES") == 0 : panel->flags.showAllFiles;
