@@ -299,7 +299,7 @@ void WMSetScrollerColors(WMScroller *sPtr, WMColor *trough, WMColor *knob)
 	W_InvalidateView(sPtr->view);
 }
 
-/* modern: a flat track and a round knob that darkens under the pointer */
+/* modern: a flat track and a round knob that darkens under the pointer, in the color of the selection while it is dragged */
 static void paintMacScroller(Scroller *sPtr, WMPainter *p)
 {
 	WMView *view = sPtr->view;
@@ -324,6 +324,9 @@ static void paintMacScroller(Scroller *sPtr, WMPainter *p)
 	} else if (sPtr->knobColor) {
 		knob = W_ColorToPixel(active ? sPtr->knobLight : sPtr->knobColor);
 	}
+	/* held and dragged: in the color of the selection, as what is chosen */
+	if (sPtr->flags.draggingKnob)
+		knob = W_ColorToPixel(view->screen->selected);
 
 	if (!sPtr->flags.overlay) {
 		W_PaintSetRect(p, 0, 0, (unsigned)w, (unsigned)h, track);
@@ -710,14 +713,19 @@ static void handleActionEvents(WMEvent *event, void *data)
 		} else if (event->button < Button4 || event->button > Button7) {	/* the wheel the other way: no press */
 			handlePush(sPtr, event->x, event->y,
 				   (event->state & Mod1Mask) || event->button == Button2);
+			if (sPtr->flags.draggingKnob && sPtr->flags.modernStyle)
+				W_InvalidateView(sPtr->view);	/* the knob in the selection's color */
 			if (sPtr->flags.hitPart == WSIncrementLine || sPtr->flags.hitPart == WSDecrementLine)
 				sPtr->timerID = WMAddTimerHandler(AUTOSCROLL_INITIAL_DELAY, autoScroll, sPtr);
 		}
 		break;
 
 	case ButtonRelease:
-		if (sPtr->flags.draggingKnob)
+		if (sPtr->flags.draggingKnob) {
 			notifyAction(sPtr);
+			if (sPtr->flags.modernStyle)
+				W_InvalidateView(sPtr->view);	/* back to its own color */
+		}
 		stopTimer(sPtr);
 		sPtr->flags.incrDown = 0;
 		sPtr->flags.decrDown = 0;

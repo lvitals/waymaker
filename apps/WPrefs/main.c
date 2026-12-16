@@ -2682,8 +2682,14 @@ static Bool optionHidden(const Option *o)
 	}
 	if (strcmp(o->key, "AllowVolumeAbove100") == 0)
 		return !pactl;
-	if (strcmp(o->key, "BatteryLowLevel") == 0 || strcmp(o->key, "BatteryCriticalLevel") == 0)
+	if (strcmp(o->key, "BatteryLowLevel") == 0 || strcmp(o->key, "BatteryCriticalLevel") == 0 ||
+	    strcmp(o->key, "NotifyPower") == 0)
 		return !battery;
+	/* the notifications of what this computer has: its network (NetworkManager's), Bluetooth */
+	if (strcmp(o->key, "NotifyNetwork") == 0)
+		return sectionHidden[S_NETWORK] && sectionHidden[S_WIRED] && sectionHidden[S_VPN];
+	if (strcmp(o->key, "NotifyBluetooth") == 0)
+		return sectionHidden[S_BLUETOOTH];
 	if (strcmp(o->key, "AutoSuspendOnBattery") == 0)
 		return !battery;
 	if (strcmp(o->key, "PowerSaverOnLowBattery") == 0)

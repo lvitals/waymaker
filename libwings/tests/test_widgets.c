@@ -87,6 +87,34 @@ static void testScroller(void)
 	closeWindow();
 }
 
+/* modern: the knob held with the pointer in the selection's color, its own again once let go */
+static void testModernScrollerHeld(void)
+{
+	WMScroller *s;
+	WMColor *sel;
+	unsigned long selected, idle;
+
+	newWindow(300, 100);
+	s = WMCreateScroller(win);
+	WMSetScrollerStyle(s, WSModernStyle);
+	WMResizeWidget(s, 200, 14);	/* horizontal: wider than tall */
+	WMMoveWidget(s, 10, 40);
+	WMSetScrollerParameters(s, 0.0f, 0.5f);
+	showWindow();
+	sel = WMSelectedColor(WMWidgetScreen(s));
+	selected = WMColorPixel(sel) & 0xffffff;
+	WMReleaseColor(sel);
+	idle = tPixel(s, 40, 7);	/* in the knob, the first half */
+	CHECK(idle != selected);
+	tPress(s, 40, 7, Button1);
+	CHECK_INT(tPixel(s, 40, 7), selected);
+	tMotion(s, 60, 7, Button1Mask);
+	CHECK_INT(tPixel(s, 60, 7), selected);	/* dragged: still */
+	tRelease(s, 60, 7, Button1);
+	CHECK(tPixel(s, 60, 7) != selected);
+	closeWindow();
+}
+
 /* --- list ----------------------------------------------------------------- */
 
 static int listActions, listDoubles;
@@ -1984,6 +2012,7 @@ int main(void)
 {
 	tOpenScreen();
 	RUN(testScroller);
+	RUN(testModernScrollerHeld);
 	RUN(testList);
 	RUN(testListUserDrawnBackground);
 	RUN(testListReorder);
