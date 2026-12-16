@@ -22,6 +22,7 @@
 
 #include <sodium.h>
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -97,8 +98,7 @@ Bool backup_is(const unsigned char *data, size_t len)
 
 char *backup_open(const unsigned char *data, size_t len, const char *passphrase, char **why)
 {
-	unsigned long long ops, plainLen;
-	size_t mem;
+	unsigned long long ops, mem, plainLen;
 	unsigned char *key;
 	char *plain, *out;
 
@@ -107,15 +107,15 @@ char *backup_open(const unsigned char *data, size_t len, const char *passphrase,
 		return NULL;
 	}
 	ops = getU64(data + MAGIC_LEN + 1 + SALT);
-	mem = (size_t)getU64(data + MAGIC_LEN + 1 + SALT + 8);
+	mem = getU64(data + MAGIC_LEN + 1 + SALT + 8);
 	/* a cost no backup of wmkeys has: refused, not tried */
 	if (ops < crypto_pwhash_OPSLIMIT_MIN || ops > crypto_pwhash_OPSLIMIT_MAX || mem < crypto_pwhash_MEMLIMIT_MIN ||
-	    (unsigned long long)mem > 4ULL * crypto_pwhash_MEMLIMIT_SENSITIVE) {
+	    mem > 4ULL * crypto_pwhash_MEMLIMIT_SENSITIVE || mem > SIZE_MAX) {
 		*why = wstrdup(_("This backup asks for a cost wmkeys does not give"));
 		return NULL;
 	}
 	if ((key = sodium_malloc(KEY)) == NULL ||
-	    crypto_pwhash(key, KEY, passphrase, strlen(passphrase), data + MAGIC_LEN + 1, ops, mem,
+	    crypto_pwhash(key, KEY, passphrase, strlen(passphrase), data + MAGIC_LEN + 1, ops, (size_t)mem,
 			  crypto_pwhash_ALG_ARGON2ID13) != 0) {
 		if (key)
 			sodium_free(key);
