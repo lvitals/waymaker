@@ -772,3 +772,99 @@ msgstr "Arbre de travail"
 
 msgid "No changes"
 msgstr "Aucune modification"
+
+msgid "Out of memory"
+msgstr "Mémoire insuffisante"
+
+msgid "The project's folder is in it: "
+msgstr "Le dossier du projet s'y trouve : "
+
+msgid "The home folder is in it: "
+msgstr "Le dossier personnel s'y trouve : "
+
+msgid "Not a name for a file or a folder: "
+msgstr "Nom invalide pour un fichier ou un dossier : "
+
+msgid "The file has changes not saved: "
+msgstr "Le fichier a des modifications non enregistrées : "
+
+msgid "A file with changes not saved is in it: "
+msgstr "Un fichier avec des modifications non enregistrées s'y trouve : "
+
+msgid "A folder cannot be moved into itself: "
+msgstr "Un dossier ne peut pas être déplacé dans lui-même : "
+
+msgid "A folder cannot be copied into itself: "
+msgstr "Un dossier ne peut pas être copié dans lui-même : "
+
+msgid "Cannot move"
+msgstr "Déplacement impossible"
+
+msgid "Cannot copy"
+msgstr "Copie impossible"
+
+msgid "Cannot make the file: "
+msgstr "Impossible de créer le fichier : "
+
+msgid "Delete the folder \"%s\" and all that is in it permanently?"
+msgstr "Supprimer définitivement le dossier « %s » et tout ce qu'il contient ?"
+
+msgid "Delete the file \"%s\" permanently?"
+msgstr "Supprimer définitivement le fichier « %s » ?"
+
+msgid "It does not go to the Trash: it cannot be undone."
+msgstr "Il ne va pas à la corbeille : c'est irréversible."
+
+msgid "Is a directory: "
+msgstr "C'est un dossier : "
+
+msgid "Cannot open "
+msgstr "Impossible d'ouvrir "
+
+msgid "Out of memory, the file was cut: "
+msgstr "Mémoire insuffisante, le fichier a été tronqué : "
+
+msgid "Line %s has a character not in %s (selected), not saved: "
+msgstr "La ligne %s contient un caractère absent de %s (sélectionné), non enregistré : "
+
+msgid "Cannot write "
+msgstr "Impossible d'écrire "
+
+msgid "Cannot work in the folder "
+msgstr "Impossible de travailler dans le dossier "
+
+msgid "Not saved yet: "
+msgstr "Pas encore enregistré : "
+
+msgid "Save or undo the changes before reopening: "
+msgstr "Enregistrez ou annulez les modifications avant de rouvrir : "
+
+msgid "Deleted by another program (save to keep it): "
+msgstr "Supprimé par un autre programme (enregistrez pour le garder) : "
+
+msgid "Changed on the disk by another program; the unsaved changes here are kept (save to overwrite it): "
+msgstr "Modifié sur le disque par un autre programme ; les modifications non enregistrées ici sont conservées (enregistrez pour l'écraser) : "
+
+msgid "The command ran too long and was stopped"
+msgstr "La commande a duré trop longtemps et a été arrêtée"
+
+msgid "The command could not be run"
+msgstr "La commande n'a pas pu être exécutée"
+
+msgid "The command failed: "
+msgstr "La commande a échoué : "
+
+msgid "The command failed with status %d"
+msgstr "La commande a échoué avec le code %d"
+
+msgid "Invalid Settings: Invalid JSON"
+msgstr "Réglages invalides : JSON invalide"
+
+msgid "Invalid Settings: No folder for them"
+msgstr "Réglages invalides : aucun dossier pour eux"
+
+msgid "Invalid Settings: Cannot write "
+msgstr "Réglages invalides : écriture impossible "
+
+msgid "Invalid Settings: Not written correctly "
+msgstr "Réglages invalides : mal écrits "

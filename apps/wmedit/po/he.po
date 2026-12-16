@@ -772,3 +772,99 @@ msgstr "עץ העבודה"
 
 msgid "No changes"
 msgstr "אין שינויים"
+
+msgid "Out of memory"
+msgstr "אין די זיכרון"
+
+msgid "The project's folder is in it: "
+msgstr "תיקיית הפרויקט נמצאת בתוכה: "
+
+msgid "The home folder is in it: "
+msgstr "תיקיית הבית נמצאת בתוכה: "
+
+msgid "Not a name for a file or a folder: "
+msgstr "זה אינו שם תקין לקובץ או לתיקייה: "
+
+msgid "The file has changes not saved: "
+msgstr "בקובץ יש שינויים שלא נשמרו: "
+
+msgid "A file with changes not saved is in it: "
+msgstr "יש בתוכה קובץ עם שינויים שלא נשמרו: "
+
+msgid "A folder cannot be moved into itself: "
+msgstr "אי אפשר להעביר תיקייה לתוך עצמה: "
+
+msgid "A folder cannot be copied into itself: "
+msgstr "אי אפשר להעתיק תיקייה לתוך עצמה: "
+
+msgid "Cannot move"
+msgstr "לא ניתן להעביר"
+
+msgid "Cannot copy"
+msgstr "לא ניתן להעתיק"
+
+msgid "Cannot make the file: "
+msgstr "לא ניתן ליצור את הקובץ: "
+
+msgid "Delete the folder \"%s\" and all that is in it permanently?"
+msgstr "למחוק לצמיתות את התיקייה \"%s\" ואת כל מה שבתוכה?"
+
+msgid "Delete the file \"%s\" permanently?"
+msgstr "למחוק לצמיתות את הקובץ \"%s\"?"
+
+msgid "It does not go to the Trash: it cannot be undone."
+msgstr "הוא לא עובר לאשפה: לא ניתן לבטל."
+
+msgid "Is a directory: "
+msgstr "זוהי תיקייה: "
+
+msgid "Cannot open "
+msgstr "לא ניתן לפתוח: "
+
+msgid "Out of memory, the file was cut: "
+msgstr "אין די זיכרון, הקובץ נחתך: "
+
+msgid "Line %s has a character not in %s (selected), not saved: "
+msgstr "בשורה %s יש תו שאינו קיים ב־%s (מסומן), לא נשמר: "
+
+msgid "Cannot write "
+msgstr "לא ניתן לכתוב: "
+
+msgid "Cannot work in the folder "
+msgstr "לא ניתן לעבוד בתיקייה: "
+
+msgid "Not saved yet: "
+msgstr "עדיין לא נשמר: "
+
+msgid "Save or undo the changes before reopening: "
+msgstr "יש לשמור או לבטל את השינויים לפני פתיחה מחדש: "
+
+msgid "Deleted by another program (save to keep it): "
+msgstr "נמחק על ידי תוכנה אחרת (יש לשמור כדי להשאיר אותו): "
+
+msgid "Changed on the disk by another program; the unsaved changes here are kept (save to overwrite it): "
+msgstr "שונה בדיסק על ידי תוכנה אחרת; השינויים שלא נשמרו כאן נשמרים (יש לשמור כדי לדרוס אותו): "
+
+msgid "The command ran too long and was stopped"
+msgstr "הפקודה רצה זמן רב מדי ונעצרה"
+
+msgid "The command could not be run"
+msgstr "לא ניתן היה להריץ את הפקודה"
+
+msgid "The command failed: "
+msgstr "הפקודה נכשלה: "
+
+msgid "The command failed with status %d"
+msgstr "הפקודה נכשלה עם מצב %d"
+
+msgid "Invalid Settings: Invalid JSON"
+msgstr "הגדרות לא תקינות: JSON לא תקין"
+
+msgid "Invalid Settings: No folder for them"
+msgstr "הגדרות לא תקינות: אין תיקייה עבורן"
+
+msgid "Invalid Settings: Cannot write "
+msgstr "הגדרות לא תקינות: לא ניתן לכתוב: "
+
+msgid "Invalid Settings: Not written correctly "
+msgstr "הגדרות לא תקינות: לא נכתבו כראוי: "

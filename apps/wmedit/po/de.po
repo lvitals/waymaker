@@ -772,3 +772,99 @@ msgstr "Arbeitsverzeichnis"
 
 msgid "No changes"
 msgstr "Keine Änderungen"
+
+msgid "Out of memory"
+msgstr "Nicht genug Speicher"
+
+msgid "The project's folder is in it: "
+msgstr "Der Projektordner liegt darin: "
+
+msgid "The home folder is in it: "
+msgstr "Der persönliche Ordner liegt darin: "
+
+msgid "Not a name for a file or a folder: "
+msgstr "Kein gültiger Name für eine Datei oder einen Ordner: "
+
+msgid "The file has changes not saved: "
+msgstr "Die Datei hat ungespeicherte Änderungen: "
+
+msgid "A file with changes not saved is in it: "
+msgstr "Darin liegt eine Datei mit ungespeicherten Änderungen: "
+
+msgid "A folder cannot be moved into itself: "
+msgstr "Ein Ordner kann nicht in sich selbst verschoben werden: "
+
+msgid "A folder cannot be copied into itself: "
+msgstr "Ein Ordner kann nicht in sich selbst kopiert werden: "
+
+msgid "Cannot move"
+msgstr "Verschieben nicht möglich"
+
+msgid "Cannot copy"
+msgstr "Kopieren nicht möglich"
+
+msgid "Cannot make the file: "
+msgstr "Datei kann nicht erstellt werden: "
+
+msgid "Delete the folder \"%s\" and all that is in it permanently?"
+msgstr "Den Ordner „%s“ und alles darin endgültig löschen?"
+
+msgid "Delete the file \"%s\" permanently?"
+msgstr "Die Datei „%s“ endgültig löschen?"
+
+msgid "It does not go to the Trash: it cannot be undone."
+msgstr "Es kommt nicht in den Papierkorb und kann nicht rückgängig gemacht werden."
+
+msgid "Is a directory: "
+msgstr "Ist ein Ordner: "
+
+msgid "Cannot open "
+msgstr "Öffnen nicht möglich: "
+
+msgid "Out of memory, the file was cut: "
+msgstr "Nicht genug Speicher, die Datei wurde abgeschnitten: "
+
+msgid "Line %s has a character not in %s (selected), not saved: "
+msgstr "Zeile %s enthält ein Zeichen, das es in %s nicht gibt (ausgewählt), nicht gespeichert: "
+
+msgid "Cannot write "
+msgstr "Schreiben nicht möglich: "
+
+msgid "Cannot work in the folder "
+msgstr "Arbeiten im Ordner nicht möglich: "
+
+msgid "Not saved yet: "
+msgstr "Noch nicht gespeichert: "
+
+msgid "Save or undo the changes before reopening: "
+msgstr "Vor dem erneuten Öffnen die Änderungen speichern oder rückgängig machen: "
+
+msgid "Deleted by another program (save to keep it): "
+msgstr "Von einem anderen Programm gelöscht (speichern, um sie zu behalten): "
+
+msgid "Changed on the disk by another program; the unsaved changes here are kept (save to overwrite it): "
+msgstr "Von einem anderen Programm auf dem Datenträger geändert; die ungespeicherten Änderungen hier bleiben erhalten (speichern, um sie zu überschreiben): "
+
+msgid "The command ran too long and was stopped"
+msgstr "Der Befehl lief zu lange und wurde abgebrochen"
+
+msgid "The command could not be run"
+msgstr "Der Befehl konnte nicht ausgeführt werden"
+
+msgid "The command failed: "
+msgstr "Der Befehl ist fehlgeschlagen: "
+
+msgid "The command failed with status %d"
+msgstr "Der Befehl ist mit Status %d fehlgeschlagen"
+
+msgid "Invalid Settings: Invalid JSON"
+msgstr "Ungültige Einstellungen: ungültiges JSON"
+
+msgid "Invalid Settings: No folder for them"
+msgstr "Ungültige Einstellungen: kein Ordner dafür"
+
+msgid "Invalid Settings: Cannot write "
+msgstr "Ungültige Einstellungen: Schreiben nicht möglich: "
+
+msgid "Invalid Settings: Not written correctly "
+msgstr "Ungültige Einstellungen: nicht korrekt geschrieben: "

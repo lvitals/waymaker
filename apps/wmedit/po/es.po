@@ -772,3 +772,99 @@ msgstr "Árbol de trabajo"
 
 msgid "No changes"
 msgstr "Sin cambios"
+
+msgid "Out of memory"
+msgstr "Memoria insuficiente"
+
+msgid "The project's folder is in it: "
+msgstr "La carpeta del proyecto está dentro: "
+
+msgid "The home folder is in it: "
+msgstr "La carpeta personal está dentro: "
+
+msgid "Not a name for a file or a folder: "
+msgstr "No es un nombre válido para un archivo o una carpeta: "
+
+msgid "The file has changes not saved: "
+msgstr "El archivo tiene cambios sin guardar: "
+
+msgid "A file with changes not saved is in it: "
+msgstr "Hay dentro un archivo con cambios sin guardar: "
+
+msgid "A folder cannot be moved into itself: "
+msgstr "Una carpeta no se puede mover dentro de sí misma: "
+
+msgid "A folder cannot be copied into itself: "
+msgstr "Una carpeta no se puede copiar dentro de sí misma: "
+
+msgid "Cannot move"
+msgstr "No se puede mover"
+
+msgid "Cannot copy"
+msgstr "No se puede copiar"
+
+msgid "Cannot make the file: "
+msgstr "No se puede crear el archivo: "
+
+msgid "Delete the folder \"%s\" and all that is in it permanently?"
+msgstr "¿Eliminar permanentemente la carpeta \"%s\" y todo lo que contiene?"
+
+msgid "Delete the file \"%s\" permanently?"
+msgstr "¿Eliminar permanentemente el archivo \"%s\"?"
+
+msgid "It does not go to the Trash: it cannot be undone."
+msgstr "No va a la Papelera: no se puede deshacer."
+
+msgid "Is a directory: "
+msgstr "Es una carpeta: "
+
+msgid "Cannot open "
+msgstr "No se puede abrir "
+
+msgid "Out of memory, the file was cut: "
+msgstr "Memoria insuficiente, el archivo se cortó: "
+
+msgid "Line %s has a character not in %s (selected), not saved: "
+msgstr "La línea %s tiene un carácter que no existe en %s (seleccionado), no se guardó: "
+
+msgid "Cannot write "
+msgstr "No se puede escribir "
+
+msgid "Cannot work in the folder "
+msgstr "No se puede trabajar en la carpeta "
+
+msgid "Not saved yet: "
+msgstr "Aún no guardado: "
+
+msgid "Save or undo the changes before reopening: "
+msgstr "Guarde o deshaga los cambios antes de volver a abrir: "
+
+msgid "Deleted by another program (save to keep it): "
+msgstr "Eliminado por otro programa (guarde para conservarlo): "
+
+msgid "Changed on the disk by another program; the unsaved changes here are kept (save to overwrite it): "
+msgstr "Modificado en el disco por otro programa; los cambios sin guardar de aquí se conservan (guarde para sobrescribirlo): "
+
+msgid "The command ran too long and was stopped"
+msgstr "El comando tardó demasiado y se detuvo"
+
+msgid "The command could not be run"
+msgstr "No se pudo ejecutar el comando"
+
+msgid "The command failed: "
+msgstr "El comando falló: "
+
+msgid "The command failed with status %d"
+msgstr "El comando falló con el estado %d"
+
+msgid "Invalid Settings: Invalid JSON"
+msgstr "Configuración no válida: JSON no válido"
+
+msgid "Invalid Settings: No folder for them"
+msgstr "Configuración no válida: no hay carpeta para ella"
+
+msgid "Invalid Settings: Cannot write "
+msgstr "Configuración no válida: no se puede escribir "
+
+msgid "Invalid Settings: Not written correctly "
+msgstr "Configuración no válida: no se escribió correctamente "
