@@ -15,9 +15,9 @@ sharp at any scale.
 | `WMPaintLine`, `WMPaintPoint` | a 1 pixel line, a point |
 | `WMPaintCapsule(p, color, x0, y0, x1, y1, radius)` | an anti-aliased thick segment with round ends (a disc when both ends meet) |
 | `WMPaintTriangle` | an anti-aliased filled triangle |
-| `WMPaintRelief(p, x, y, w, h, relief)` | the WINGs bevels: `WRRaised`, `WRSunken`, `WRGroove`, `WRRidge`, `WRSimple`, `WRPushed` |
+| `WMPaintRelief(p, x, y, w, h, relief)` | the bevels: `WRRaised`, `WRSunken`, `WRGroove`, `WRRidge`, `WRSimple`, `WRPushed` |
 | `WMPaintReliefWithColors` | the same with tones of one's own |
-| `WMPaintStipple` | NeXT's stipple |
+| `WMPaintStipple` | the classic stipple |
 | `WMPaintColorSwatch` | a color over a checkerboard (translucent colors) |
 | `WMPaintString(p, font, color, x, y, text, len)` | text; `y` is the top of the line |
 | `WMPaintImageString` | text over a background color |
@@ -159,7 +159,7 @@ from another; text is UTF-8.
 | `WMGetAvailableFontFamilies`, `WMGetAvailableFontSizes` | for a font chooser |
 | `WMSetWidgetDefaultFont`, `WMSetWidgetDefaultBoldFont` | the program's widget fonts |
 | `WMSetStrongQuotes(scr, which)` | the double quote drawn readable (monospace fonts by default) |
-| `WMGetScaleBaseFromSystemFont` | WINGs' scale base |
+| `WMGetScaleBaseFromSystemFont` | the scale base of the system font |
 | `WMIsAntialiasingEnabled` | always true |
 
 `WINGS_FONTS=builtin` keeps every generic name on the built-in faces (for
@@ -187,7 +187,7 @@ WMReleasePixmap(icon);
 | `WMCreatePixmapWithRenderer(scr, image, render, data, freeData)` | a picture made again at the size it takes on the device |
 | `WMCreateBlendedPixmapFromFile`, `WMCreateScaledBlendedPixmapFromFile`, `WMCreateBlendedPixmapFromRImage` | flattened over a color |
 | `WMCreatePixmap(scr, w, h, depth, masked)` | an empty one |
-| `WMGetSystemPixmap(scr, WSIReturnArrow ...)` | WINGs' system images (arrows, check marks, switches) |
+| `WMGetSystemPixmap(scr, WSIReturnArrow ...)` | the system images (arrows, check marks, switches) |
 | `WMCreatePixmapForApplication(scr, entry, size)`, `WMCreatePixmapForAppId(scr, appId, size)` | a program's icon |
 | `WMGetPixmapSize`, `WMGetPixmapRImage` | reading |
 | `WMSetPixmapOutlined(pixmap, flag)` | the outline over something light (below) |
@@ -248,7 +248,7 @@ colors of where it is drawn.
 
 ## Textures
 
-Window Maker's textures (solid, gradients, multi and interwoven gradients,
+The textures of the themes (solid, gradients, multi and interwoven gradients,
 tiled and scaled images), as property lists:
 
 ```c
@@ -268,5 +268,5 @@ defaults (a style key such as `FTitleBack`); `WMCreateDefaultsColor`,
 | `WMPaintBalloon`, `WMBalloonSizeForText` | a balloon pointing at something |
 | `WMPaintOSD`, `WMOSDSize` | the volume/brightness capsule (`WMOSDVolume`, `WMOSDMicrophone`, `WMOSDBrightness`, `WMOSDKeyboardLight`) |
 | `WMPaintOSDCountdown`, `WMOSDCountdownSize` | a capsule with a countdown |
-| `WMPaintDecorationTitle`, `WMPaintDecorationResizeBar` | Window Maker title and resize bars (`WBackend.h`) |
+| `WMPaintDecorationTitle`, `WMPaintDecorationResizeBar` | the title and resize bars (`WBackend.h`) |
 | `WMPaintDockTile`, `WMPaintClipTile` | dock tiles ([chapter 10](10-dockapps.md)) |

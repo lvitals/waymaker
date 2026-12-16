@@ -1,21 +1,21 @@
 # Waymaker
 
-**Waymaker** is a window manager for **Wayland** **rewritten from scratch in
-C99**: a **stacking** (floating) compositor based on Window Maker — its design,
-behaviour and look: dock, clip, appicons, miniwindows, menus with a title,
-workspaces, textures, themes and WPrefs — modernized for current desktops
+**Waymaker** is a window manager for **Wayland**, an independent system
+**written from scratch in C99**: a **stacking** (floating) compositor
+inspired by Window Maker's way of working — dock, clip, appicons,
+miniwindows, menus with a title, workspaces, textures, themes and a
+preferences program — made for current desktops
 (`.desktop` applications, menus with icons, icon themes, SVG, HiDPI, UTF-8, installed fonts).
 
 It is not a tiling compositor. It has no taskbar.
 
 ## Where the code comes from
 
-Nothing is copied as it is: every file is written anew in ISO C99 and POSIX,
-following the project below.
-
-The Wayland layer is Waymaker's own, written in C99 on wlroots 0.20: scene
-graph, decoration rendering, outputs, input and protocols. Waymaker has no
-taskbar and no tray; Window Maker's *switchpanel* is its window switcher.
+Every file is Waymaker's own, written in ISO C99 and POSIX; no code of
+Window Maker is taken. The compositor is written on wlroots 0.20 (scene
+graph, decoration rendering, outputs, input and protocols); the toolkit,
+libwings, depends on nothing but libc and libm. Waymaker has no taskbar and
+no tray; its switch panel is the window switcher.
 The volume/brightness OSD is Waymaker's own, drawn by libwings.
 
 ## Install
@@ -160,14 +160,14 @@ writable by the user, `busctl` (systemd-logind) for the brightness; see
 talks to the power profiles service on the system bus, Waymaker's
 `wmpowerd`; see [Power mode](#power-mode).
 Configuration follows the XDG base directories
-(`$XDG_CONFIG_HOME/waymaker`, default `~/.config/waymaker`) and keeps Window
-Maker's property list file format.
+(`$XDG_CONFIG_HOME/waymaker`, default `~/.config/waymaker`) and is written in
+property lists, the format Window Maker users know.
 
 ## Components
 
 ```
 waymaker/
-├── libwings/     the widget toolkit: WUtil, wraster and every WINGs widget,
+├── libwings/     the widget toolkit: WUtil, wraster, widgets and panels,
 │                 C99 + POSIX, no dependencies; headless and Wayland client
 │                 backends, examples and tests                              [done]
 ├── apps/         the programs of Waymaker, each in a folder of its own; every
@@ -180,7 +180,7 @@ waymaker/
 │   ├── wmcast/   the screen shared by the programs (ScreenCast portal) after
 │   │             xdg-desktop-portal-wlr: libwings' panel, PipeWire's own
 │   │             protocol in C99                                         [started]
-│   ├── WPrefs/   the preferences, after Window Maker's WPrefs.app, on libwings [started]
+│   ├── WPrefs/   the preferences, on libwings [started]
 │   ├── wdm/      the login manager: the login screen, PAM, the sessions, its
 │   │             accessibility and screen keyboard, on libwings             [started]
 │   ├── wmpolkit/ the authentication agent of the session (polkit), on libwings [started]
@@ -216,8 +216,8 @@ and [apps/wmshot/README.md](apps/wmshot/README.md) for the screenshots.
 
 ## Documents
 
-- [docs/01-source-analysis.md](docs/01-source-analysis.md): inventory of both code bases and what is reused
+- [docs/01-code-base.md](docs/01-code-base.md): the code base, its parts and their size
 - [docs/02-architecture.md](docs/02-architecture.md): layers, process, event and rendering flow
 - [docs/03-libwings.md](docs/03-libwings.md): design of the widget toolkit
-- [docs/04-feature-mapping.md](docs/04-feature-mapping.md): each Window Maker feature and how it maps to Wayland
+- [docs/04-feature-mapping.md](docs/04-feature-mapping.md): each feature and how it is done on Wayland
 - [docs/05-decisions.md](docs/05-decisions.md): decision records and open questions

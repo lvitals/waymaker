@@ -2,7 +2,7 @@
 
 ## Menus — `WMMenu`
 
-Menus in the look of Window Maker: a title bar, raised entries, icons at the
+Menus with a title bar, raised entries, icons at the
 left, submenus to the right, a tear-off copy that stays on the screen. They
 are popups: shown, they take the pointer until an entry is picked or the menu
 is closed.
@@ -57,12 +57,12 @@ WMPopUpMenuAtPoint(menu, WMWidgetView(win), event->x_root, event->y_root);
 | `WMGetTornOffMenusState`, `WMRestoreTornOffMenus` | save and restore them |
 | `WMSetMenusTearOffInside(scr, True)` | torn off menus kept inside the program's one window (a kiosk, a login screen) |
 | `WMSetMenuFonts`, `WMSetMenuDefaultFonts`, `WMSetMenuIconSize` | look (by default the session's menu style) |
-| `WMSetMenuBehaviour(wrapInside, scrollable, speed, alignSubmenus, viKeys)` | Window Maker's menu preferences, for every menu |
+| `WMSetMenuBehaviour(wrapInside, scrollable, speed, alignSubmenus, viKeys)` | the menu preferences, for every menu |
 
 ### Menus from a description
 
-A menu can be read from a property list in the format of Window Maker's root
-menu:
+A menu can be read from a property list in the format of the root
+menu (`WMRootMenu`):
 
 ```
 ("Tools",

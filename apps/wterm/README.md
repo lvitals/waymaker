@@ -29,7 +29,7 @@ wterm -show photo.jpg drawing.svg       # the pictures, in the terminal this run
 
 Options follow rxvt-unicode: `-geometry`, `-fn` (an `xft:` prefix is
 accepted), `-fg`, `-bg`, `-cr`, `-color0`…`-color15`, `-sl`, `-sb/+sb`,
-`-sr/+sr`, `-sp/+sp`, `-ss nextstep|macos`, `-si/+si`, `-sk/+sk`, `-b`, `-T`/`-title`, `-name`, `-tn`, `-cd`,
+`-sr/+sr`, `-sp/+sp`, `-ss classic|modern`, `-si/+si`, `-sk/+sk`, `-b`, `-T`/`-title`, `-name`, `-tn`, `-cd`,
 `-ls/+ls`, `-hold/+hold`, `-vb/+vb`, `-bc/+bc`, `-e`, `-print-config`. `wterm -help` lists them.
 
 `wterm -show FILE...` opens no window: it shows the pictures in the
@@ -56,8 +56,8 @@ system's (`scrollBarSystem`) turned off lets the terminal have its own;
 `-sr`, `-sp` and `-ss` on the command line do the same.
 
 Everything is set in `$XDG_CONFIG_HOME/waymaker/WTerm` (default
-`~/.config/waymaker/WTerm`), then `/etc/xdg/waymaker/WTerm`, in the property
-list format of Window Maker (`/* comments */` allowed). Start from the
+`~/.config/waymaker/WTerm`), then `/etc/xdg/waymaker/WTerm`, as a property
+list (`/* comments */` allowed). Start from the
 complete file wterm prints with every setting at its current value:
 
 ```
@@ -87,11 +87,11 @@ wterm -print-config > ~/.config/waymaker/WTerm
 | `scrollBarSystem` | `YES` | the side, style and showing of the system's (WPrefs); `scrollBar_right`, `scrollBarPinned` and `scrollStyle` ignored |
 | `scrollBar`, `scrollBar_right` | `YES`, `YES` | have one; on the right |
 | `scrollBarPinned` | `NO` | `NO`: drawn over the text without taking space, hidden, faded in when the pointer reaches the edge, faded out after; a thin line shows the position as the pointer moves over the text or it scrolls; `YES`: its own column, as rxvt-unicode |
-| `scrollBarWidth` | `14` (`10` macos, `20` pinned) | pixels; the NeXTSTEP knob needs at least 14 to keep its shape |
+| `scrollBarWidth` | `14` (`10` modern, `20` pinned) | pixels; the classic knob needs at least 14 to keep its shape |
 | `scrollBarFadeTime`, `scrollBarHideDelay` | `150`, `800` | fade duration and how long it stays, in ms |
-| `troughColor`, `scrollColor` | `#555555`, the NeXTSTEP gray | behind the knob (darker, so the knob stands out); the knob |
+| `troughColor`, `scrollColor` | `#555555`, the classic gray | behind the knob (darker, so the knob stands out); the knob |
 | `scrollBarAutoHide` | `YES` | pinned only: shown only when there is scrollback (hidden for full screen programs) |
-| `scrollStyle` | `nextstep` | `nextstep` or `macos` |
+| `scrollStyle` | `classic` | `classic` or `modern` |
 | `scrollTtyOutput`, `scrollTtyKeypress` | `NO`, `YES` | jump to the bottom on output / on a key |
 | `wheelScrollLines` | `3` | lines per wheel step |
 | `internalBorder` | `2` | pixels around the text |
@@ -105,7 +105,7 @@ wterm -print-config > ~/.config/waymaker/WTerm
 | `keyFind` | `"Ctrl+Shift+F"` | the search bar |
 | `keyNewWindow` | `"Ctrl+Shift+N"` | a new window, in the folder the shell said it is in (OSC 7) |
 | `keyPreviousPrompt`, `keyNextPrompt` | `"Ctrl+Shift+Up"`, `"Ctrl+Shift+Down"` | from prompt to prompt (OSC 133) |
-| `TitleBarStyle`, `TitleBarButtons` | `nextstep`, `"close:minimize,maximize"` | title bar (also in `WMGLOBAL`) |
+| `TitleBarStyle`, `TitleBarButtons` | `classic`, `"close:minimize,maximize"` | title bar (also in `WMGLOBAL`) |
 | `TitleBarFont`, `TitleBarFontSize`, `TitleBarHeight` | `"Sans:bold"`, `14`, `25` | |
 
 A key binding is a list of keys separated by spaces: modifiers `Ctrl`,
@@ -128,8 +128,8 @@ other installed fonts, CJK included. Zooming (Ctrl+plus, Ctrl+minus,
 Ctrl+0) changes only the text size: the window stays as it is and holds
 more or fewer columns and rows. On a HiDPI output the text is rendered at
 the output scale, fractional ones included. The scroll bar can be hidden
-(`+sb`, `scrollBar = NO`) and drawn in the NeXTSTEP (default) or macOS
-style (`-ss macos`, `scrollStyle = macos`).
+(`+sb`, `scrollBar = NO`) and drawn in the classic (default) or modern
+style (`-ss modern`, `scrollStyle = modern`).
 
 The title bar buttons are shared by every libwings application; see
 `TitleBarStyle` and `TitleBarButtons` in [../../libwings/README.md](../../libwings/README.md).

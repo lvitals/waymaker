@@ -1,7 +1,7 @@
-# 06 — The soft look (InterfaceStyle)
+# 06 — The modern look (InterfaceStyle)
 
-Waymaker draws in the NeXTSTEP look: square reliefs with a light and a dark
-edge. The soft look is a second look for every program at once:
+Waymaker draws in the classic look: square reliefs with a light and a dark
+edge. The modern look is a second look for every program at once:
 
 - rounded corners on windows, buttons, fields, menus, panels and cards;
 - thin borders and quieter lines;
@@ -10,13 +10,13 @@ edge. The soft look is a second look for every program at once:
 - optional effects: a shadow under the windows and lightly translucent
   menus.
 
-One setting switches everything, and the soft look is the default. The
-NeXTSTEP look does not change: set to `nextstep`, every pixel is the one
-drawn before the soft look existed. A test enforces this (section 8).
+One setting switches everything, and the modern look is the default. The
+classic look does not change: set to `classic`, every pixel is the one
+drawn before the modern look existed. A test enforces this (section 8).
 
-| NeXTSTEP | Soft (macOS) |
+| Classic | Modern |
 |---|---|
-| ![The NeXTSTEP look](images/soft-look/nextstep.png) | ![The soft look](images/soft-look/macos.png) |
+| ![The classic look](images/modern-look/classic.png) | ![The modern look](images/modern-look/modern.png) |
 
 ## 1. Choosing the look
 
@@ -31,7 +31,7 @@ Interface**:
 
 Choosing a look also sets the style of the title bars and of the scroll
 bars. Both can be changed afterwards, one by one, in Windows. While
-NeXTSTEP is chosen, the options that exist only in the soft look (the
+the classic look is chosen, the options that exist only in the modern look (the
 corners and the shadow) are dimmed. The shadow and the menu translucency
 are saved as soon as they are chosen, so their effect shows on the screen
 without pressing Save.
@@ -48,10 +48,10 @@ The settings are property lists in `$XDG_CONFIG_HOME/waymaker`.
 
 | Key | Values | Default |
 |---|---|---|
-| `InterfaceStyle` | `nextstep`, `macos` | `macos` |
+| `InterfaceStyle` | `classic`, `modern` | `modern` |
 | `InterfaceCornerScale` | `0.5` to `1.5` (WPrefs offers `0.75`, `1`, `1.25`, `1.5`) | `1` |
-| `TitleBarStyle` | `nextstep`, `macos`; unset follows `InterfaceStyle` | unset |
-| `ScrollerStyle` | `nextstep`, `macos`; unset follows `InterfaceStyle` | unset |
+| `TitleBarStyle` | `classic`, `modern`; unset follows `InterfaceStyle` | unset |
+| `ScrollerStyle` | `classic`, `modern`; unset follows `InterfaceStyle` | unset |
 
 **`Waymaker`** (the compositor):
 
@@ -72,7 +72,7 @@ The wdm greeter wears the person's own `InterfaceStyle` and
 ## 3. Geometry
 
 Every radius comes from one table, multiplied by `InterfaceCornerScale`
-(`WMInterfaceCornerRadius`). In the NeXTSTEP look every radius is 0.
+(`WMInterfaceCornerRadius`). In the classic look every radius is 0.
 
 | Corner | Radius | Used by |
 |---|---|---|
@@ -86,8 +86,8 @@ Rules:
 
 - **Concentric.** A shape inside another has the outer radius minus the
   distance between their edges, never less than 2.
-- **Same rectangles.** The soft look draws in the rectangles of the
-  NeXTSTEP look, so the sizes and layouts of programs do not change.
+- **Same rectangles.** The modern look draws in the rectangles of the
+  classic look, so the sizes and layouts of programs do not change.
 - **Colors from the palette.** Borders mix the face with the text. The ring
   and the chosen state use `accent`. There are no fixed colors.
 - **What is behind the corners.** Views paint into their top level's
@@ -96,7 +96,7 @@ Rules:
   a window), so a rounded view over a picture keeps the picture in its
   corners. A view placed against its parent's edge keeps square corners.
 
-## 4. What the soft look changes
+## 4. What the modern look changes
 
 ### Widgets
 
@@ -155,8 +155,8 @@ Rules:
 
 The dock keeps its character:
 
-- **Tiles:** the NeXTSTEP squares, side by side with no space between
-  them. Their reliefs are the divisions, and in the soft look those lines
+- **Tiles:** the classic squares, side by side with no space between
+  them. Their reliefs are the divisions, and in the modern look those lines
   are quieter, their tones moved toward the tile's face.
 - **Rounded corners:** only the outer corners of the dock's shape are
   rounded, discreetly (the control radius at a 64 pixel tile). These are
@@ -165,7 +165,7 @@ The dock keeps its character:
   not change.
 - **Who decides:** the compositor knows the cells, so it names the corners
   to round (`WMTileRoundTopLeft`, `…TopRight`, `…BottomLeft`,
-  `…BottomRight`); the tile only cuts them. The NeXTSTEP look ignores these
+  `…BottomRight`); the tile only cuts them. The classic look ignores these
   flags.
 - **Coverage:** the same rules apply to the Dock, its dockapps, and the
   Workspaces Dock and its icons, joined or not. Corners are drawn again when
@@ -180,16 +180,16 @@ The dock keeps its character:
 ### Programs' own drawings
 
 Pictures that stand for the interface use the common radii. For example,
-the page in the touchpad's test area of WPrefs is square in NeXTSTEP and
-rounded in the soft look. Pictures of physical devices (a touchpad, a
+the page in the touchpad's test area of WPrefs is square in the classic look and
+rounded in the modern look. Pictures of physical devices (a touchpad, a
 screen) and of fingers keep their own shapes.
 
 ## 5. What stays as it is
 
-- **Everything in the NeXTSTEP look.**
+- **Everything in the classic look.**
 - **The virtual keyboard:** keeps its keys in both looks. Its layout is
   that of a physical keyboard, not of a window.
-- **The NeXTSTEP scroller's arrows:** they belong to the NeXTSTEP scroll
+- **The classic scroller's arrows:** they belong to the classic scroll
   bar, which stays available in either look.
 
 ## 6. Shadows, translucency and blur
@@ -197,12 +197,12 @@ screen) and of fingers keep their own shapes.
 Waymaker is made for limited hardware and for any system: Linux
 distributions and the BSDs, with or without a graphics card. The renderer
 (GPU, or pixman on the CPU) is whatever wlroots chooses, and nothing below
-depends on it. What the soft look adds costs nothing while nothing moves,
+depends on it. What the modern look adds costs nothing while nothing moves,
 and little when something does.
 
 | Effect | Memory | Work | Decision |
 |---|---|---|---|
-| Shadow under the windows | the pieces of one shadow per depth, a few KB, shared by every window | none per frame; made again only when the radius, the level or the theme changes | yes, in the soft look; four levels, or off |
+| Shadow under the windows | the pieces of one shadow per depth, a few KB, shared by every window | none per frame; made again only when the radius, the level or the theme changes | yes, in the modern look; four levels, or off |
 | Translucent menus, and wterm's background | none | a blend of the surface over what is under it, only where something changes | off by default; light levels only, so that menus read as well |
 | Blur behind menus and panels | a copy of what is behind each blurred surface | every frame where anything behind changes: read back, several passes, a larger damaged area | dropped |
 
@@ -223,7 +223,7 @@ How the shadow stays cheap:
 - **Lit from above.** The shadow's shape is shortened at the top, under the
   title bar, rather than moved down, so no gap opens under the frame.
 - **Where there is none:** no shadow under a maximized or a full screen
-  window, and none in the NeXTSTEP look.
+  window, and none in the classic look.
 
 Translucency:
 
@@ -239,7 +239,7 @@ Translucency:
 |---|---|
 | `WMGetInterfaceStyle`, `WMSetInterfaceStyle` | the look in use; a program may keep its own |
 | `WMInterfaceStyleDidChangeNotification` | sent when the look changes |
-| `WMInterfaceCornerRadius(scr, corner)` | the radius of a kind of corner, scaled; 0 in NeXTSTEP |
+| `WMInterfaceCornerRadius(scr, corner)` | the radius of a kind of corner, scaled; 0 in the classic look |
 | `WMPaintRoundRect`, `WMPaintRoundRectOutline` | rounded shapes, antialiased |
 | `WMPaintSetRect` | a rectangle set to a color with its alpha, not blended |
 | `WMPaintInterfacePreview` | a small window drawn in a given look, whatever look is in use |
@@ -257,7 +257,7 @@ Inside libwings:
 - **Rounded views:** `W_RoundViewCorners` and `W_SetViewRoundKind` round a
   view's corners on a top level or inside a window.
 - **Bezels:** `W_PaintBezel` takes the place of the reliefs in the widgets.
-  In the NeXTSTEP look it calls `WMPaintRelief` as before; in the soft look
+  In the classic look it calls `WMPaintRelief` as before; in the modern look
   it draws by the kind of widget.
 - **Focus:** `W_PaintFocusRect` draws the dotted rectangle or the accent
   ring.
@@ -268,16 +268,16 @@ Inside libwings:
 
 `libwings/tests/test_look.c`:
 
-- **NeXTSTEP digests:** it holds digests of the NeXTSTEP drawings: the
+- **Classic digests:** it holds digests of the classic drawings: the
   widgets, the focus, a menu, the title and resize bars, a column of dock
   tiles, and an on-screen display. They are checked with `InterfaceStyle`
-  set to `nextstep` (the other tests draw in it too), and any difference
-  fails the test; unset gives the soft look.
+  set to `classic` (the other tests draw in it too), and any difference
+  fails the test; unset gives the modern look.
   `WINGS_LOOK_PRINT=1` prints the digests to set them again after a wanted
   change.
-- **Soft look:** it draws the same widgets in the soft look and checks the
+- **Modern look:** it draws the same widgets in the modern look and checks the
   corners, the dock's ends and the marks at every tile size.
-- **Pictures to look at:** `WINGS_LOOK_SNAPSHOT=file.png` saves the soft
+- **Pictures to look at:** `WINGS_LOOK_SNAPSHOT=file.png` saves the modern
   screen with a menu, a torn off menu and an open pop up list.
   `WINGS_LOOK_DOCK`, `WINGS_LOOK_DOCK_NEXT`, `WINGS_LOOK_OSD` and
   `WINGS_LOOK_OSD_NEXT` save the dock column and the on-screen display in
@@ -285,7 +285,7 @@ Inside libwings:
 
 ### Checking in a session
 
-In a session (`make run`), with the soft look chosen:
+In a session (`make run`), with the modern look chosen:
 
 - move the dock to each side of the screen and try every tile size: only
   the outer corners are rounded, never against the screen's edge, and the
@@ -293,7 +293,7 @@ In a session (`make run`), with the soft look chosen:
 - try each shadow level, and focus another window: the shadow follows at
   once;
 - try each menu translucency level on the root menu and on a window menu;
-- switch back to NeXTSTEP: everything is as before, with no shadow.
+- switch back to the classic look: everything is as before, with no shadow.
 
 ### Measuring on limited hardware
 

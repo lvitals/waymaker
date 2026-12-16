@@ -204,7 +204,7 @@ WMSetListUserDrawItemHeight(list, 24);
 
 ## Browser — `WMBrowser`
 
-Colunas de listas para uma hierarquia (o navegador de arquivos do NeXT). Um
+Colunas de listas para uma hierarquia (um navegador de arquivos em colunas). Um
 delegate preenche cada coluna quando ela é necessária:
 
 ```c
@@ -259,7 +259,7 @@ essas opções mudam.
 `WMScroller` sozinho: `WMSetScrollerParameters(s, valor, proporçãoDoKnob)`,
 `WMGetScrollerValue`, `WMGetScrollerKnobProportion`, `WMGetScrollerHitPart`,
 `WMSetScrollerAction`, `WMSetScrollerArrowsPosition`, `WMSetScrollerStyle`
-(`WSNeXTStepStyle` ou `WSMacStyle`), `WMSetDefaultScrollerStyle`,
+(`WSClassicStyle` ou `WSModernStyle`), `WMSetDefaultScrollerStyle`,
 `WMSetScrollerOverlay`, `WMFlashScroller`, `WMSetScrollerFadeTimes`,
 `WMSetScrollerThickness`, `WMSetScrollerColors`. `WMScrollerWidth` vale 20.
 As barras de rolagem do sistema (WPrefs): `WMGetDefaultScrollerStyle`,

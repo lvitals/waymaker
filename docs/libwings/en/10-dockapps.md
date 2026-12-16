@@ -149,7 +149,7 @@ Programs that show docks or launchers draw the same tiles as Waymaker:
 | `WMCreateClipIconPixmap`, `WMCreateDockLogoPixmap`, `WMCreateWorkspaceGridPixmap` | their pictures at any size |
 | `WMDockIconSize(tileSize)` | the icon's room on a tile |
 
-## Window Maker's animations — `WEffects.h`
+## Animations — `WEffects.h`
 
 The motion of the effects without a display: each is a small state stepped
 frame by frame; whoever shows it draws the frame and waits its delay.

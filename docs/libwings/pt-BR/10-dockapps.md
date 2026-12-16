@@ -151,7 +151,7 @@ Waymaker:
 | `WMCreateClipIconPixmap`, `WMCreateDockLogoPixmap`, `WMCreateWorkspaceGridPixmap` | as imagens deles em qualquer tamanho |
 | `WMDockIconSize(tamanhoDoLadrilho)` | o espaço do ícone num ladrilho |
 
-## As animações do Window Maker — `WEffects.h`
+## Animações — `WEffects.h`
 
 O movimento dos efeitos, sem tela: cada um é um pequeno estado avançado
 quadro a quadro; quem o exibe desenha o quadro e espera o intervalo dele.

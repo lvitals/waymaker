@@ -15,9 +15,9 @@ imagens ficam nítidos em qualquer escala.
 | `WMPaintLine`, `WMPaintPoint` | uma linha de 1 pixel, um ponto |
 | `WMPaintCapsule(p, cor, x0, y0, x1, y1, raio)` | um segmento grosso com anti-aliasing e pontas redondas (um disco quando as pontas coincidem) |
 | `WMPaintTriangle` | um triângulo preenchido com anti-aliasing |
-| `WMPaintRelief(p, x, y, w, h, relevo)` | os chanfros do WINGs: `WRRaised`, `WRSunken`, `WRGroove`, `WRRidge`, `WRSimple`, `WRPushed` |
+| `WMPaintRelief(p, x, y, w, h, relevo)` | os chanfros: `WRRaised`, `WRSunken`, `WRGroove`, `WRRidge`, `WRSimple`, `WRPushed` |
 | `WMPaintReliefWithColors` | o mesmo com tons próprios |
-| `WMPaintStipple` | o pontilhado do NeXT |
+| `WMPaintStipple` | o pontilhado clássico |
 | `WMPaintColorSwatch` | uma cor sobre um quadriculado (cores translúcidas) |
 | `WMPaintString(p, fonte, cor, x, y, texto, tam)` | texto; `y` é o topo da linha |
 | `WMPaintImageString` | texto sobre uma cor de fundo |
@@ -160,7 +160,7 @@ falta numa fonte é buscado em outra; o texto é UTF-8.
 | `WMGetAvailableFontFamilies`, `WMGetAvailableFontSizes` | para um seletor de fontes |
 | `WMSetWidgetDefaultFont`, `WMSetWidgetDefaultBoldFont` | as fontes dos widgets do programa |
 | `WMSetStrongQuotes(scr, quais)` | as aspas duplas desenhadas legíveis (fontes monoespaçadas por padrão) |
-| `WMGetScaleBaseFromSystemFont` | a base de escala do WINGs |
+| `WMGetScaleBaseFromSystemFont` | a base de escala da fonte do sistema |
 | `WMIsAntialiasingEnabled` | sempre verdadeiro |
 
 `WINGS_FONTS=builtin` mantém todos os nomes genéricos nas fontes embutidas
@@ -188,7 +188,7 @@ WMReleasePixmap(icon);
 | `WMCreatePixmapWithRenderer(scr, imagem, render, data, freeData)` | uma imagem refeita no tamanho que ocupa no dispositivo |
 | `WMCreateBlendedPixmapFromFile`, `WMCreateScaledBlendedPixmapFromFile`, `WMCreateBlendedPixmapFromRImage` | achatados sobre uma cor |
 | `WMCreatePixmap(scr, w, h, profundidade, máscara)` | um vazio |
-| `WMGetSystemPixmap(scr, WSIReturnArrow ...)` | as imagens de sistema do WINGs (setas, marcas, caixas de seleção) |
+| `WMGetSystemPixmap(scr, WSIReturnArrow ...)` | as imagens de sistema (setas, marcas, caixas de seleção) |
 | `WMCreatePixmapForApplication(scr, entrada, tamanho)`, `WMCreatePixmapForAppId(scr, appId, tamanho)` | o ícone de um programa |
 | `WMGetPixmapSize`, `WMGetPixmapRImage` | leitura |
 | `WMSetPixmapOutlined(pixmap, flag)` | o contorno sobre algo claro (abaixo) |
@@ -250,7 +250,7 @@ as cores do lugar onde é desenhado.
 
 ## Texturas
 
-As texturas do Window Maker (sólidas, degradês, degradês múltiplos e
+As texturas dos temas (sólidas, degradês, degradês múltiplos e
 entrelaçados, imagens lado a lado e escaladas), como property lists:
 
 ```c
@@ -270,5 +270,5 @@ configurações do programa (uma chave de estilo como `FTitleBack`);
 | `WMPaintBalloon`, `WMBalloonSizeForText` | um balão apontando para algo |
 | `WMPaintOSD`, `WMOSDSize` | a cápsula de volume/brilho (`WMOSDVolume`, `WMOSDMicrophone`, `WMOSDBrightness`, `WMOSDKeyboardLight`) |
 | `WMPaintOSDCountdown`, `WMOSDCountdownSize` | uma cápsula com contagem regressiva |
-| `WMPaintDecorationTitle`, `WMPaintDecorationResizeBar` | barras de título e de redimensionar do Window Maker (`WBackend.h`) |
+| `WMPaintDecorationTitle`, `WMPaintDecorationResizeBar` | barras de título e de redimensionar (`WBackend.h`) |
 | `WMPaintDockTile`, `WMPaintClipTile` | ladrilhos da Dock ([capítulo 10](10-dockapps.md)) |

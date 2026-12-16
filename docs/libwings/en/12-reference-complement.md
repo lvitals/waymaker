@@ -75,11 +75,11 @@ form of `WMCreateSelectionHandlerWithTypes`);
 | `WMSetWindowLayout(win, box)` | the box that fills the window (`WMCreateWindowBox` calls it) |
 | `WMAddBoxSubviewAtEnd` | a view added from the far end of a box, with limits |
 | `WMCreateDockAppWindow`, `WMSetDockAppFollowsPointer` | a dockapp window made by hand (the host of `WDockApp.h` does it) |
-| `WMCreateSimpleApplicationScreen` | the same as `WMCreateScreen` (the name WINGs' simple programs used) |
-| `WMCreateScaledAlertPanel`, `WMCreateScaledInputPanel` | the panels at WINGs' scale (the same as the plain ones now) |
+| `WMCreateSimpleApplicationScreen` | the same as `WMCreateScreen` (another name for it) |
+| `WMCreateScaledAlertPanel`, `WMCreateScaledInputPanel` | the same as the plain panels |
 | `WMRetainFont` | another reference to a font |
 | `wmkpoint`, `wmksize`, `wmkrect`, `WMIN`, `WMAX` | small helpers: a point, a size, a rectangle, the least and the most of two |
-| `WMDecorationSideColor`, `WMDecorationRepaintsOnHover` | the color of a frame's sides; whether hovering the title bar buttons repaints them (the macOS style) |
+| `WMDecorationSideColor`, `WMDecorationRepaintsOnHover` | the color of a frame's sides; whether hovering the title bar buttons repaints them (the modern style) |
 | `W_ScaledLength(length, scale)` | the device pixels of a logical length |
 | `W_GetScrollerWidth` | the thickness of scrollers (20) |
 

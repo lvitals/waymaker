@@ -12,7 +12,7 @@ A `WMBackend` shows the surfaces libwings draws and feeds input back through
 
 The Wayland backend speaks the protocol itself (no libwayland): `wl_shm`,
 `xdg-shell`, server side decorations when the compositor offers them (its
-own Window Maker title bar otherwise), fractional scale with viewporter,
+own title bar otherwise), fractional scale with viewporter,
 cursor shapes, text input (on-screen keyboards), activation tokens,
 keyboard-shortcuts-inhibit, xdg-foreign, the Waymaker dockapp tiles, and a
 keyboard with the system's layouts, dead keys and compose.
@@ -26,7 +26,7 @@ the `WMSurface` of a top level view.
 
 ### Window decorations
 
-The title and resize bars of Window Maker, as both the compositor and the
+The title and resize bars, as both the compositor and the
 Wayland backend draw them: `WMDecorationTitleHeight`,
 `WMDecorationResizeBarHeight`, `WMDecorationSideWidth`,
 `WMPaintDecorationTitle`, `WMPaintDecorationResizeBar`,

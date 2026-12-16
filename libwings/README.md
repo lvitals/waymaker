@@ -1,9 +1,9 @@
 # libwings
 
-The widget toolkit of Waymaker: the WINGs toolkit of Window Maker, rewritten
-without X11. It keeps the `WM*` API, the widgets, the panels and the look of
-WINGs, and depends on nothing but an ISO C99 compiler, a POSIX.1-2008 libc
-and `make`.
+The widget toolkit of Waymaker, written from scratch for Wayland. Its API
+takes the naming of WINGs, Window Maker's toolkit (the `WM*` prefix, the
+`WINGs/` headers), but none of its code; it depends on nothing but an ISO
+C99 compiler, a POSIX.1-2008 libc and `make`.
 
 ```
 make            # libwings.a
@@ -27,8 +27,8 @@ Tested with gcc 15 and clang, `-std=c99 -Wall -Wextra -Wpedantic`, no warnings.
 
 | Part | Headers | Contents |
 |---|---|---|
-| WUtil | `WINGs/WUtil.h` | memory, strings, UTF-8, `WMArray`, `WMHashTable`, `WMData`, notifications and notification queues, timers / idle / fd handlers on `poll(2)`, property lists (OpenStep text format, as Window Maker writes them), user defaults |
-| wraster | `wraster.h` | `RImage`, drawing and compositing, the wrlib gradients (same fixed point stepping), scaling, rotation, flipping, tiling, HSV, X11 color names; PNG reader (own inflate, every color type, Adam7) and writer, XPM and PPM/PGM/PBM/PAM; lossless JPEG XL (`src/jxl.c`) |
+| WUtil | `WINGs/WUtil.h` | memory, strings, UTF-8, `WMArray`, `WMHashTable`, `WMData`, notifications and notification queues, timers / idle / fd handlers on `poll(2)`, property lists (OpenStep text format), user defaults |
+| wraster | `wraster.h` | `RImage`, drawing and compositing, gradients, scaling, rotation, flipping, tiling, HSV, X11 color names; PNG reader (own inflate, every color type, Adam7) and writer, XPM and PPM/PGM/PBM/PAM; lossless JPEG XL (`src/jxl.c`) |
 | core | `WINGs/WINGs.h` | screen, views, event dispatch (crossing events, implicit grabs, focus, Tab cycling, responder chain), modal loops, software painter, fonts, colors, pixmaps, balloons, selections, drag and drop |
 | widgets | `WINGs/WINGs.h` | window/panel, frame, label, button (all types), text field, scroller, list, pop up button and menu items, box, progress indicator, slider, color well, scroll view, split view, tab view, browser, ruler, text |
 | panels | `WINGs/WINGs.h` | alert, input and generic panels; open/save panel; font panel; color panel (wheel, gray, RGB, CMYK, HSB, palette, color list, screen picker, opacity) |
@@ -42,8 +42,7 @@ Tested with gcc 15 and clang, `-std=c99 -Wall -Wextra -Wpedantic`, no warnings.
 
 ## How it works
 
-**Views without windows.** In WINGs every view was an X window. Here only top
-level views (windows, panels, menus, balloons, drag icons) own a surface;
+**Views without windows.** Only top level views (windows, panels, menus, balloons, drag icons) own a surface;
 every other view is a rectangle painted into its top level and found by hit
 testing. Damage is collected per top level and repainted once per loop
 iteration.
@@ -51,7 +50,8 @@ iteration.
 **Painter.** Widgets draw through `WMPainter` (`WMPaintFillRect`,
 `WMPaintRelief`, `WMPaintString`, `WMPaintPixmap`, clipping, ...) into
 premultiplied ARGB32 buffers, the layout of `WL_SHM_FORMAT_ARGB8888`. The
-reliefs, stipples, system images and colors are those of WINGs.
+reliefs, stipples, system images and colors are libwings' own, in the
+classic or the modern look.
 
 **Responsive windows, by default.** A new window is built from rows and
 columns, not coordinates: `WMCreateWindowBox(win)` gives a column that
@@ -96,7 +96,7 @@ punctuation, currency, arrows and letterlike symbols; the monospace faces
 add Hebrew, Armenian, Georgian, math, technical symbols, box drawing,
 blocks, geometric shapes, dingbats and braille. A code point missing in
 one family is taken from the other, then U+FFFD. Font names use the
-fontconfig syntax WINGs used (`"Sans:bold:pixelsize=12"`, `"Mono:size=10"`).
+fontconfig syntax (`"Sans:bold:pixelsize=12"`, `"Mono:size=10"`).
 Below 32 pixels the partial coverage of the edges is raised (stem
 darkening, as FreeType and the desktops do): a one pixel stem that falls
 across two pixels, a quote or an l, stays dark instead of two grey ones.
@@ -131,7 +131,7 @@ family, then from an installed font that has it (Noto CJK for Chinese,
 Japanese, Korean...). Text is UTF-8; no color emoji (bitmap fonts), no
 complex shaping or bidi.
 
-The fonts of the widgets come from `WMGLOBAL`, as in WINGs:
+The fonts of the widgets come from `WMGLOBAL`:
 
 ```
 {
@@ -139,7 +139,7 @@ The fonts of the widgets come from `WMGLOBAL`, as in WINGs:
   MonospaceFont = "Hack";          /* "Mono", "monospace"; default: Waymaker Mono */
   BoldSystemFont = "Inter:bold";
   DefaultFontSize = 13;            /* pixels; default 12 */
-  ScrollerStyle = nextstep;        /* or macos */
+  ScrollerStyle = classic;         /* or modern */
   UIZoom = 1.25;                   /* zoom of new windows and of Ctrl 0; default 1 */
 }
 ```)
@@ -159,12 +159,12 @@ takes no space, stays hidden, and fades in when the pointer reaches it or
 the owner calls `WMFlashScroller()` (the content scrolled), then fades out
 after a delay (`WMSetScrollerFadeTimes()`). Both styles fade, through the
 painter opacity (`WMPainterSetOpacity()`), which any widget can use.
-`WMSetScrollerThickness()` sets the width (at least 14 pixels in the NeXTSTEP style, so the knob keeps its relief and dimple). `WMSetScrollerColors()` sets the trough and knob colors (the
-NeXTSTEP stipple and relief are shaded from them).
+`WMSetScrollerThickness()` sets the width (at least 14 pixels in the classic style, so the knob keeps its relief and dimple). `WMSetScrollerColors()` sets the trough and knob colors (the
+classic stipple and relief are shaded from them).
 
 **Colors of the GTK and Qt themes.** A theme recolors libwings, it never
-reshapes it: reliefs, NeXT check marks, stippled scrollers, tabs and title
-bar buttons keep the WINGs shapes; only the tones change. The colors come
+reshapes it: reliefs, check marks, stippled scrollers, tabs and title
+bar buttons keep their shapes; only the tones change. The colors come
 from `WidgetBackColor`, `WidgetTextColor`, `WidgetBaseColor`,
 `WidgetSelectedColor`, `WidgetSelectedTextColor` and `WidgetAccentColor`
 in `WMGLOBAL` (WPrefs writes them with its themes), or, with
@@ -190,9 +190,9 @@ in `WDesktop.h`, `src/desktopcolors.c`):
 
 What a program paints in colors of its own stays as it made it under any
 theme: a widget given `WMSetWidgetBackgroundColor()` keeps that color,
-NeXT's edges around it and black or white text, whichever reads on it (the
+the classic edges around it and black or white text, whichever reads on it (the
 tiles of `puzzle`); `WMWhiteColor()` and `WMBlackColor()` are white and
-black, as in WINGs (the theme's edges are `WMLightEdgeColor()` and
+black (the theme's edges are `WMLightEdgeColor()` and
 `WMShadowColor()`). Menus and client side title bars of every program
 wear the style of the session (`MenuStyle`, `MenuTitleBack`,
 `HighlightColor`, `MenuTitleFont`... of Waymaker's domain), so a menu of
@@ -203,7 +203,7 @@ set in `~/.config/waymaker/WMGLOBAL`:
 
 ```
 {
-  TitleBarStyle = nextstep;                    /* or macos */
+  TitleBarStyle = classic;                     /* or modern */
   TitleBarButtons = "close:minimize,maximize";  /* left:right */
   TitleBarFont = "Sans:bold";                  /* any family, with :bold or :italic */
   TitleBarFontSize = 14;                       /* pixels */
@@ -211,13 +211,13 @@ set in `~/.config/waymaker/WMGLOBAL`:
 }
 ```
 
-The default follows `InterfaceStyle`, the soft look (macOS) unless it is
-set to `nextstep`: round colored buttons, their symbols showing under the
+The default follows `InterfaceStyle`, the modern look unless it is
+set to `classic`: round colored buttons, their symbols showing under the
 pointer, close on the left and minimize and maximize on the right.
-`TitleBarStyle = nextstep` keeps the look of Window Maker (raised square
+`TitleBarStyle = classic` gives the classic look (raised square
 buttons with black symbols: × close, − minimize, □ maximize).
 `TitleBarButtons` moves any button to either side, e.g.
-`"minimize:maximize,close"` for the classic Window Maker placement.
+`"minimize:maximize,close"` for the classic placement.
 Double clicking the title bar maximizes.
 
 **Backends.** A `WMBackend` shows the surfaces and feeds input with
@@ -227,13 +227,12 @@ the tests and the gallery use it. The Wayland client backend speaks the
 wire protocol itself (no libwayland): `WMOpenScreen(NULL)` connects to
 `$WAYLAND_DISPLAY` (or the display named). It uses server side
 decorations when the compositor offers `xdg-decoration` and otherwise draws
-a Window Maker title bar and resize bar itself. The `embedded` backend
-(inside the compositor) is the next step; nothing in the toolkit changes
-for it.
+its own title bar and resize bar. The `embedded` backend lives in the
+compositor (`src/embed.c`); nothing in the toolkit changes for it.
 
-**Events.** `WMEvent` replaces `XEvent` and keeps the X names and values for
-types, masks, modifiers and keysyms (`WK_Return` = `XK_Return`), so ported
-code changes little. Pointer events go to the deepest view that selected
+**Events.** `WMEvent` carries types, masks and modifiers with the familiar
+names (`KeyPress`, `ButtonPressMask`, `ControlMask`) and keysyms as `WK_*`,
+with the values of the XKB keysyms (`WK_Return`). Pointer events go to the deepest view that selected
 them, with an implicit grab while a button is held and Enter/Leave pairs as
 X generates them. Keys go to the focused view and up the responder chain to
 the window, which handles button key equivalents.
@@ -241,8 +240,7 @@ the window, which handles button key equivalents.
 **Configuration** follows the XDG base directories: user defaults live in
 `$XDG_CONFIG_HOME/waymaker/<domain>` (default `~/.config/waymaker`), system
 ones in `$XDG_CONFIG_DIRS/waymaker` (default `/etc/xdg/waymaker`), data in
-`$XDG_DATA_HOME/waymaker`. The file format is the property list format of
-Window Maker.
+`$XDG_DATA_HOME/waymaker`. The file format is the property list (OpenStep text format).
 
 **Applications and icons** (`WINGs/WDesktop.h`): `.desktop` files as the
 Desktop Entry Specification defines them (localized keys, `Exec` field
@@ -256,8 +254,8 @@ at a size); `WMCreatePixmapFromIconName()` gives a theme icon as a pixmap.
 `WMPaintPixmap()` outlines every icon painted over something light, in any
 widget or window (`WMSetPixmapOutlined()`, `IconOutline`).
 
-**Window Maker's animations** (`WINGs/WEffects.h`, `tests/test_effects.c`):
-the motion of Window Maker's effects without a display, stepped frame by
+**Animations** (`WINGs/WEffects.h`, `tests/test_effects.c`):
+the motion of the window manager's effects without a display, stepped frame by
 frame by whoever draws them: the iconification styles Zoom, Twist, Flip
 (and random) from a window to its icon and back, the window birth zoom,
 the kaboom of an icon removed from a dock, the bounce of an appicon whose
@@ -285,31 +283,20 @@ Waymaker (`apps/dockapps/`) and wmdoom are built on it:
     cc -std=c99 -o mydockapp mydockapp.c $(pkg-config --cflags --libs libwings)
 
 **The docks' look** (`WINGs/WDock.h`, `tests/test_dock.c`): the tiles of
-Window Maker's Dock and appicons (`WMPaintDockTile()`: IconBack, raised or
+the Dock and the appicons (`WMPaintDockTile()`: IconBack, raised or
 sunken, the icon with an optional dark outline for light themes, the
 dots, the running mark), the Clip (`WMPaintClipTile()`: the paper clip or
 the workspaces as a grid, the corners and arrows, the workspace's number
 and name), `WMPaintIconOutline()`, and their pictures at any size: the
 paper clip (`WMCreateClipIconPixmap()`, an SVG made for it) and the main
 tile's logo (`WMCreateDockLogoPixmap()`).
-`WMMenu` draws menus in the look of Window Maker with those icons;
+`WMMenu` draws menus with a title bar and those icons;
 `WMCreateApplicationsMenu()` builds the applications menu (see
 `examples/wmapps`).
 
-## Differences from the WINGs API
+## Notable functions
 
-| WINGs | libwings |
-|---|---|
-| `WMCreateScreen(Display *, int)` | `WMCreateScreen(WMBackend *)` |
-| `XEvent`, `WMHandleEvent(XEvent *)` | `WMEvent`, `WMHandleEvent(WMEvent *)` |
-| `Drawable`, `GC`, `WMDrawString(scr, d, ...)` | `WMPainter`, `WMPaintString(p, ...)`; `WMSetViewPaintProc()` for custom views |
-| `WMListDrawProc(..., Drawable d, ...)` | `WMListDrawProc(..., WMPainter *p, ...)` |
-| selections by `Atom` | `WMSelectionPrimary` / `WMSelectionClipboard` and MIME types |
-| `WMCreatePixmapFromXPixmaps()`, `WMScreenDisplay()`, `WMWidgetXID()` | removed |
-| `~/GNUstep/Defaults` | XDG directories (above) |
-| `XK_*` keysyms | `WK_*` with the same values |
-
-Additions: `WMSetFocusToView`, `WMSetButtonKeyEquivalent`, `WMProcessEvents`,
+`WMSetFocusToView`, `WMSetButtonKeyEquivalent`, `WMProcessEvents`,
 `WMFlushScreen`, `WMMonospaceFontOfSize`, `WMGetAvailableFontFamilies/Sizes`,
 `WMSelectTextRange` and friends for `WMText`, `WMFilePanelConfirm/Cancel`,
 `WMGet*PanelWindow`, `WMOpenScreen`, `WMSetViewHandlesTab`, `WMRedisplayViewRect`,
@@ -321,8 +308,7 @@ the layout: `WMGetWidgetPreferredSize`, `WMSetWidgetPreferredSize`,
 
 ## Not here yet
 
-- the `embedded` backend, and drag and drop between applications on the
-  client backend (roadmap F4b);
+- drag and drop between applications on the client backend (roadmap F4b);
 - input method preedit (`text-input-v3`) and fractional scaling on Wayland;
 - `WAJustified` text is laid out flush left;
 - the color panel's screen picker needs a backend with `grabScreenColor`
@@ -334,9 +320,9 @@ the layout: `WMGetWidgetPreferredSize`, `WMSetWidgetPreferredSize`,
 include/          public headers (WUtil.h, WINGs.h, WBackend.h, WDockApp.h, wraster.h...)
 data/fonts/       Waymaker Sans and Waymaker Mono, with their license (tools/mkfonts.c)
 src/              the library
-data/             Images.xpm and defaultIcon.xpm of WINGs, compiled in
+data/             Images.xpm and defaultIcon.xpm, compiled in
 tests/            unit tests (test.h, testui.h helpers)
-examples/         gallery.c and the WINGs examples (colorpick, fontl, puzzle,
+examples/         gallery.c and example programs (colorpick, fontl, puzzle,
                   wmquery, wmfile, mywidget, dockapp: the smallest dockapp)
 tools/            genkeysyms.c (keysym names from keysymdef.h),
                   genfont.c (OpenType/CFF reader that writes the glyph outlines of
@@ -345,5 +331,6 @@ tools/            genkeysyms.c (keysym names from keysymdef.h),
 
 The generated files (`src/fontdata.c`, `src/rgbtable.c`) are committed;
 `make fontdata FONTDIR=/usr/share/fonts/gnu-free` and
-`make rgbtable RGB_H=.../WINGs/rgb.h` regenerate them.
+`make rgbtable RGB_H=.../rgb.h` (a C table of the X11 color names)
+regenerate them.
 

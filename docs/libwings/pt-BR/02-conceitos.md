@@ -188,7 +188,7 @@ App *app = WMGetHangedData(list);
 
 ## Memória e posse
 
-A libwings segue as regras do WINGs, e o cabeçalho diz qual vale para cada
+A libwings tem regras fixas de posse, e o cabeçalho diz qual vale para cada
 função:
 
 - **"new string" / "new array"**: quem chama é dono do resultado e o libera

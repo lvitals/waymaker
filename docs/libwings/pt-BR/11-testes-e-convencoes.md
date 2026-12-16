@@ -12,7 +12,7 @@ entrada por `WMHandleEvent`. O programa escolhe um ao criar a tela:
 
 O backend Wayland fala o protocolo sozinho (sem libwayland): `wl_shm`,
 `xdg-shell`, decorações do lado do servidor quando o compositor as oferece
-(senão, a própria barra de título do Window Maker), escala fracionária com
+(senão, a própria barra de título), escala fracionária com
 viewporter, formatos de ponteiro, entrada de texto (teclados na tela),
 tokens de ativação, keyboard-shortcuts-inhibit, xdg-foreign, os ladrilhos de
 dockapp do Waymaker, e um teclado com os layouts do sistema, teclas mortas e
@@ -26,7 +26,7 @@ mandar. `W_ViewSurface(view)` dá a `WMSurface` de uma view de nível superior.
 
 ### Decorações de janela
 
-As barras de título e de redimensionar do Window Maker, como o compositor e o
+As barras de título e de redimensionar, como o compositor e o
 backend Wayland as desenham: `WMDecorationTitleHeight`,
 `WMDecorationResizeBarHeight`, `WMDecorationSideWidth`,
 `WMPaintDecorationTitle`, `WMPaintDecorationResizeBar`,

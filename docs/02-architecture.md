@@ -4,23 +4,25 @@
 
 ```
 ┌───────────────────────────────────────────────────────────────────┐
-│ WPrefs.app · util/ · third party applications using libwings      │  client processes
+│ apps/: WPrefs · wterm · wmedit · wmshot · wdm · dockapps · …      │  client processes
+│ third party applications using libwings                           │
 └──────────────┬────────────────────────────────────────────────────┘
                │ libwings ("client" backend: wire protocol, wl_shm, xdg-shell)
 ═══════════════╪═════════════════ Wayland protocol ═════════════════
                ▼
 ┌───────────────────────────────────────────────────────────────────┐
-│ waymaker (compositor)                                             │
+│ waymaker (compositor, src/)                                       │
 │ ┌───────────────────────────────────────────────────────────────┐ │
-│ │ WM logic (port of wmaker/src)                                 │ │
-│ │ window · framewin · menu · dock · appicon · workspace ·       │ │
-│ │ placement · stacking · switchpanel · winspector · defaults    │ │
+│ │ window management                                             │ │
+│ │ view · frame · rootmenu · winmenu · dock · clip · workspace · │ │
+│ │ moveresize · snap · switcher · attributes · defaults          │ │
 │ └───────┬───────────────────────────────┬───────────────────────┘ │
-│         │ libwings ("embedded" backend) │                         │
+│         │ libwings ("embedded" backend, │ wlroots 0.20            │
+│         │ embed.c)                      │                         │
 │ ┌───────▼──────────────┐   ┌────────────▼──────────────────────┐  │
-│ │ libwings             │   │ wl/ (Wayland layer, wlroots 0.20) │  │
-│ │ widgets · painter    │   │ server · output · input · xdg ·   │  │
-│ │ WUtil · wraster      │   │ layer · lock · xwayland · scene   │  │
+│ │ libwings             │   │ main · output · input · layer ·   │  │
+│ │ widgets · painter    │   │ xwayland · scene                  │  │
+│ │ WUtil · wraster      │   │                                   │  │
 │ └──────────────────────┘   └────────────┬──────────────────────┘  │
 │                                         ▼                         │
 │                          wlroots 0.20 · pixman · xkbcommon        │
@@ -31,57 +33,58 @@ Dependency rules:
 
 - `libwings` (with its WUtil and wraster parts) depends only on libc
   and libm. It does **not** depend on wlroots or any Wayland library.
-- Only `src/wl/` includes wlroots headers. The WM logic talks to `src/wl/`
-  through a small C API.
+- Only the compositor (`src/`) includes wlroots headers.
 
 ## 2. Process and event loop
 
 One process, one thread, one loop: the `wl_event_loop` of the `wl_display`.
 The WUtil timers and fd handlers (`WMAddTimerHandler`, `WMAddInputHandler`,
-used by the WM and the toolkit) are registered in that loop by the embedded
-backend, replacing the `poll(2)` loop libwings uses on its own.
+used by the compositor and the toolkit) run from that loop through the
+embedded backend (`src/embed.c`), in place of the `poll(2)` loop libwings
+uses on its own.
 
-Defaults files are watched with inotify, as in Window Maker, and reloaded
-live. There is no control protocol between WPrefs and the compositor: WPrefs
-writes `$XDG_CONFIG_HOME/waymaker/WindowMaker` and the compositor reloads it.
+The settings files are watched (inotify where the system has it, looked at
+by `stat` otherwise) and read again live. There is no control protocol
+between WPrefs and the compositor: WPrefs writes
+`$XDG_CONFIG_HOME/waymaker/Waymaker` and the compositor reloads it.
 
 ## 3. Scene graph
 
+The trees under the scene root, from the bottom (`src/main.c`):
+
 ```
 scene root
-├── background        (WorkspaceBack per output/workspace)
+├── background        WorkspaceBack: a color, a gradient or an image
 ├── layer: background (layer-shell)
 ├── layer: bottom
-├── WMDesktopLevel
-├── WMSunkenLevel
-├── WMNormalLevel     ← ordinary windows; each window is its own tree:
+├── windows_bottom    "Keep at bottom"
+├── icons             appicons of the icon yard
+├── menus_low         torn off menus lowered under the windows
+├── windows           ordinary windows; each window is its own tree:
 │     └── window tree
-│           ├── frame: titlebar (buffer) · buttons (buffers) · resizebar (buffer)
-│           └── surface tree (client xdg_surface)
-├── WMFloatingLevel
-├── WMDockLevel       ← dock, clip, drawers, appicons, miniwindows
-├── WMSubmenuLevel / WMMainMenuLevel
-├── WMStatusLevel
+│           ├── frame: title bar · buttons · resize bar (buffers)
+│           └── surface tree (client xdg_surface or X11 surface)
+├── windows_top       "Keep on top"
+├── dock              the Dock, the Clip and the appicons
 ├── layer: top
-├── WMFullscreenLevel
-├── WMModalLevel      ← modal panels (alerts)
-├── WMPopUpLevel      ← balloons, switchpanel, geomview
-├── layer: overlay
-├── WMScreensaverLevel
-└── session lock
+├── fullscreen        fullscreen windows
+├── unmanaged         X11 menus over their windows
+├── menus             libwings surfaces: menus, panels (embed.c)
+├── overlay           the switch panel
+└── layer: overlay
 ```
 
-The levels come from the enum in `src/WindowMaker.h` (`WMBackLevel` to
-`WMOuterSpaceLevel`); ordering lives in `src/stacking.c`. `XRestackWindows`
-becomes `wlr_scene_node_reparent` + `wlr_scene_node_place_above/below`.
+A window's level moves its tree between `windows_bottom`, `windows`,
+`windows_top` and `fullscreen` (`view_set_level`); stacking inside a level
+is `wlr_scene_node_raise_to_top` and `wlr_scene_node_place_above/below`.
 
 ## 4. Rendering
 
-Everything that belongs to Window Maker (decorations, menus, icons, dock,
-panels) is drawn on the CPU and handed over as a `wlr_buffer`:
+Everything Waymaker draws itself (decorations, menus, icons, dock, panels)
+is drawn on the CPU and handed over as a `wlr_buffer`:
 
 ```
-theme texture (WTexture)
+theme texture
   → wraster RImage (gradient / pixmap / tile)          [cached per size]
   → libwings painter (reliefs, text, icons, same buffer)
   → premultiplied ARGB8888 buffer → wlr_scene_buffer_set_buffer()
@@ -97,36 +100,35 @@ theme texture (WTexture)
 
 Client content does not go through the CPU: wlroots composes it on the GPU.
 
-## 5. Window identity (replacing `WM_CLASS`)
+## 5. Window identity
 
-Window Maker groups by `WM_INSTANCE.WM_CLASS`. In Waymaker:
+Appicons group the windows of a program, and window attributes are found by
+an `instance.class` key (`src/attributes.c`):
 
-| Origin | Appicon key |
-|---|---|
-| native xdg-toplevel | `app_id` (e.g. `org.gnome.Nautilus` → instance `Nautilus`, class `org.gnome`) |
-| XWayland | original `WM_CLASS` |
+| Window | Class | Instance |
+|---|---|---|
+| native xdg-toplevel | `app_id` | the `xdg-toplevel-tag-v1` tag, else the title |
+| XWayland | `WM_CLASS` class | `WM_CLASS` instance |
 
-`WMWindowAttributes` keeps the `instance.class` format; for Wayland clients
-the instance is the `app_id` and the class is `Wayland`. Old themes and
-attributes keep working for X applications.
+The keys are tried as `instance.class`, `class`, `instance`, then `*`.
 
 ## 6. Directory layout
 
 ```
 waymaker/
-├── Makefile          top level (F0)
-├── libwings/         toolkit: WUtil, wraster, widgets, panels, backends   [done]
-│   ├── include/      WINGs/WUtil.h, WINGs/WINGs.h, WINGs/WBackend.h, wraster.h
-│   ├── src/          library sources (headless backend included)
+├── Makefile          top level: builds and tests everything
+├── libwings/         toolkit: WUtil, wraster, widgets, panels, backends
+│   ├── include/      WINGs/*.h (WINGs.h, WUtil.h, WBackend.h, …), wraster.h
+│   ├── src/          library sources (headless and Wayland client backends)
 │   ├── tests/        make check
-│   ├── examples/     gallery
-│   └── tools/        genfont.c, genrgb.c
-├── src/
-│   ├── wl/           server, output, input, xdg, layer, lock, xwayland, decoration
-│   └── *.c           WM logic (window, framewin, menu, dock, …)
-├── WPrefs.app/
-├── util/
-├── protocol/         XMLs + waymaker-dockapp-v1.xml
-├── data/             themes, pixmaps, menus, default WMGLOBAL
-└── tests/
+│   ├── examples/     gallery and example programs
+│   ├── tools/        generators in C99 (genfont.c, genrgb.c, po2c.c, …)
+│   └── data/         fonts and images compiled in
+├── src/              the compositor (flat: view.c, frame.c, dock.c, …)
+│   └── tests/
+├── apps/             WPrefs, wterm, wmedit, wmshot, wdm, dockapps, portal, …
+├── protocols/        Waymaker's own protocols (waymaker-dockapp-pointer-v1.xml)
+├── themes/           themes, icons and color schemes installed with Waymaker
+├── util/             small tools (xpm2svg.c)
+└── docs/
 ```

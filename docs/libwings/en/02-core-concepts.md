@@ -186,7 +186,7 @@ App *app = WMGetHangedData(list);
 
 ## Memory and ownership
 
-libwings follows the rules of WINGs, and the header says which applies to each
+libwings has fixed rules of ownership, and the header says which applies to each
 function:
 
 - **"new string" / "new array"**: the caller owns the result and frees it

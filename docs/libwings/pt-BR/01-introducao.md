@@ -9,9 +9,9 @@ cofre (wmsecrets), o agente de autenticação (wmpolkit), a tela de login
 (wdm), as dockapps e o próprio compositor, que a usa para desenhar barras de
 título, menus, docks e avisos na tela.
 
-Ela descende do WINGs, o toolkit do Window Maker, e mantém os nomes `WM*`,
-os widgets e o visual NeXTSTEP, mas foi reescrita para não ter
-dependências:
+Ela foi escrita do zero para o Waymaker. Os nomes `WM*` seguem o WINGs,
+o toolkit do Window Maker, mas nenhum código dele foi aproveitado; ela
+desenha no visual clássico ou no moderno e não tem dependências:
 
 - **Só ISO C99 e POSIX.1-2008.** Sem GTK, Qt, cairo, FreeType, libwayland,
   libpng nem biblioteca de D-Bus. A libwings fala o protocolo Wayland, lê
@@ -25,7 +25,7 @@ dependências:
 - **Nítida em qualquer escala.** Fontes, ícones e SVG são renderizados na
   resolução real do dispositivo (escala da saída × zoom da janela).
 - **Com temas.** As cores seguem o tema escolhido (no WPrefs, ou os temas
-  GTK e Qt do desktop); as formas continuam as do WINGs.
+  GTK e Qt do desktop); as formas continuam as da própria libwings.
 
 ## Os cabeçalhos
 
@@ -46,7 +46,7 @@ dependências:
 | `WINGs/WCapture.h`, `WINGs/WWaymaker.h`, `WINGs/WScreenMap.h` | captura de tela, perguntas ao compositor Waymaker, o seletor de monitor/janela |
 | `WINGs/WVirtualKeyboard.h` | um teclado na tela |
 | `WINGs/WDockApp.h`, `WINGs/WCanvas.h`, `WINGs/WDockApps.h` | o hospedeiro de dockapps, um canvas com anti-aliasing, o registro de dockapps |
-| `WINGs/WDock.h`, `WINGs/WEffects.h` | o visual das docks e as animações do Window Maker |
+| `WINGs/WDock.h`, `WINGs/WEffects.h` | o visual das docks e as animações do gerenciador de janelas |
 
 A maioria dos programas inclui só `WINGs/WINGs.h` (que inclui `WUtil.h` e
 `wraster.h`).

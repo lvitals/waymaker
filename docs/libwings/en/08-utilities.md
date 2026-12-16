@@ -119,7 +119,7 @@ Used by selections, drag and drop and property lists.
 
 ## Property lists
 
-The text format of Window Maker (and OpenStep) for structured data: strings,
+The text format of OpenStep for structured data: strings,
 data, arrays and dictionaries.
 
 ```
@@ -197,8 +197,8 @@ Use `WMGetUDObjectForKey` to tell "absent" from "0" or "NO".
 | `SystemFont`, `BoldSystemFont`, `MonospaceFont`, `DefaultFontSize` | the system's fonts |
 | `UIZoom` | the zoom new windows start with |
 | `WidgetColors` | `gtk`, `qt` or `desktop`: colors from the desktop's theme |
-| `WidgetBackColor`, `WidgetTextColor`, `WidgetBaseColor`, `WidgetSelectedColor`, `WidgetSelectedTextColor`, `WidgetAccentColor` | colors of the theme (WPrefs writes them); without `WidgetBackColor`, the NeXT gray, whose chosen rows `WidgetSelectedColor` still colors |
-| `ScrollerStyle` | `nextstep` or `macos`; unset, as `InterfaceStyle` (`macos` by default) |
+| `WidgetBackColor`, `WidgetTextColor`, `WidgetBaseColor`, `WidgetSelectedColor`, `WidgetSelectedTextColor`, `WidgetAccentColor` | colors of the theme (WPrefs writes them); without `WidgetBackColor`, the classic gray, whose chosen rows `WidgetSelectedColor` still colors |
+| `ScrollerStyle` | `classic` or `modern`; unset, as `InterfaceStyle` (`modern` by default) |
 | `ScrollerPosition`, `ScrollerVisibility` | `right` (default) or `left`; `automatic` (default: over the content, shown as it scrolls) or `always` (their own column): every list, scroll view, text and browser; a program placing its own asks `WMDefaultScrollersOnLeft`, `WMDefaultScrollersAlwaysShown` |
 | `StrongQuotes` | `YES` (monospace), `All`, `NO` |
 | `Language` | the session's language |

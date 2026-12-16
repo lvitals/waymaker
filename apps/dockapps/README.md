@@ -1,8 +1,8 @@
 # apps — the dockapps of Waymaker
 
-Small 64 × 64 programs in the manner of Window Maker's dockapps, ported
-from the `apps/` of [wlmaker](https://github.com/phkaeser/wlmaker) and from
-classic Window Maker dockapps to C99 on libwings. They need only a C99 compiler, libc and `make`: no cairo,
+Small 64 × 64 programs for the Dock, ported from the `apps/` of
+[wlmaker](https://github.com/phkaeser/wlmaker) and from classic dockapps
+to C99 on libwings. They need only a C99 compiler, libc and `make`: no cairo,
 libbase, libwayland, xkbcommon or cmake.
 
 | Program | Original | Shows |

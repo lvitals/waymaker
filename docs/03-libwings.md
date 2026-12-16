@@ -1,18 +1,20 @@
 # 03 — libwings: the widget toolkit
 
-**libwings** is the WINGs toolkit of Window Maker rewritten in C99 without
-X11. It keeps the public **`WM*` API**, every widget and panel and the WINGs
-look, so code written for WINGs (the WM itself, WPrefs, third party
-applications) ports with small changes. Status and usage:
+**libwings** is Waymaker's own widget toolkit, written from scratch in C99
+for Wayland. Its API borrows the naming of WINGs, Window Maker's toolkit
+(the `WM*` prefix, `WINGs/` headers), and its look the bevels of that
+desktop, but none of its code. The compositor, WPrefs and every program of
+Waymaker are built on it. Status and usage:
 [libwings/README.md](../libwings/README.md).
 
 ## 1. Principles
 
-1. **API compatibility.** `WINGs.h` and `WUtil.h` keep names, types and
-   semantics. What is X by nature (`Display`, `Window`, `Atom`, `XEvent`,
-   `Drawable`, `GC`) left the public API and has a replacement.
-2. **Same look.** Reliefs, default colors, system images, metrics and
-   spacing are those of WINGs; layouts follow the original source.
+1. **One API for everything.** `WINGs.h` and `WUtil.h` hold the widgets
+   and the utilities every program uses; nothing of X11 is in them (no
+   `Display`, `Window`, `Atom`, `XEvent`, `Drawable` or `GC`).
+2. **A look of its own.** Reliefs, default colors, system images, metrics
+   and spacing are defined by libwings, in the classic look of beveled
+   gray widgets or the modern one ([06-modern-look.md](06-modern-look.md)).
 3. **C99 and POSIX only**, built with `make`, compiled with
    `-std=c99 -Wall -Wextra -Wpedantic` without warnings.
 4. **No dependencies.** No X11, Cairo, Pango, Fontconfig, FreeType, zlib,
@@ -33,13 +35,13 @@ core     WMScreen · WMView · events · focus · timers · WMPainter · WMFont 
    ▼                                     ▼
 WMBackend (table of functions)         WUtil (arrays, proplists, notifications, poll loop)
    ├── headless   in memory (tests, tools)            wraster (RImage, gradients, codecs)
-   ├── embedded   wlr_buffer given to the compositor        [F4b]
-   └── client     Wayland wire protocol, wl_shm, xdg-shell  [F4b]
+   ├── embedded   wlr_buffer given to the compositor (src/embed.c)
+   └── client     Wayland wire protocol, wl_shm, xdg-shell
 ```
 
 ### 2.1 Views without windows
 
-In WINGs each `WMView` is an X child window. In libwings a `WMView` is a
+A `WMView` is a
 rectangle in a tree; only top level views (window, panel, menu, balloon,
 drag icon) own a backend surface (`WMSurface`, premultiplied ARGB32).
 
@@ -53,15 +55,17 @@ drag icon) own a backend surface (`WMSurface`, premultiplied ARGB32).
 
 Widgets draw with `WMPainter` in view coordinates, clipped to the view:
 
-| WINGs (X) | libwings |
+| Function | Draws |
 |---|---|
-| `XFillRectangle`, `XDrawLine`, `XDrawRectangle` | `WMPaintFillRect`, `WMPaintLine`, `WMPaintRect` |
-| `W_DrawRelief` / `W_DrawReliefWithGC` | `WMPaintRelief(p, x, y, w, h, WRRaised/WRSunken/WRGroove/WRRidge/WRPushed/WRSimple)` |
-| `XCopyArea` of a `WMPixmap` | `WMPaintPixmap` (alpha blended) |
-| `WMDrawString` (Xft) | `WMPaintString` (built-in glyphs, UTF-8) |
-| stipple GC | `WMPaintStipple` (the 0xaa/0x55 bitmap) |
-| `XSetClipRectangles` | `WMPainterPushClip` / `WMPainterPopClip` |
-| GCs, double buffering pixmaps | not needed: every view draws into its top level buffer |
+| `WMPaintFillRect`, `WMPaintLine`, `WMPaintRect` | rectangles and lines |
+| `WMPaintRelief(p, x, y, w, h, WRRaised/WRSunken/WRGroove/WRRidge/WRPushed/WRSimple)` | the bevels |
+| `WMPaintPixmap` | a pixmap, alpha blended |
+| `WMPaintString` | text in a `WMFont`, UTF-8 |
+| `WMPaintStipple` | the 0xaa/0x55 stipple |
+| `WMPainterPushClip` / `WMPainterPopClip` | clipping |
+
+Every view draws into its top level buffer: no graphics contexts, no
+double buffering pixmaps.
 
 Custom widgets register a paint procedure with `WMSetViewPaintProc`.
 
@@ -87,11 +91,11 @@ new scale with `W_SetSurfaceScale()`, which reallocates and repaints.
 
 ### 2.4 Events
 
-`WMEvent` replaces `XEvent` with the fields widgets use: type, view, window,
+`WMEvent` has the fields widgets use: type, view, window,
 time, position (view and screen), state, button, keysym and UTF-8 text,
-size, detail. Type, mask, modifier and keysym constants keep the X names and
-values (`KeyPress`, `ButtonPressMask`, `ControlMask`, `WK_Return` =
-`XK_Return`).
+size, detail. Type, mask and modifier constants use the familiar names
+(`KeyPress`, `ButtonPressMask`, `ControlMask`); keysyms are `WK_*`, with the
+values of the XKB keysyms the compositor's keymap gives (`WK_Return`).
 
 The dispatcher keeps an implicit grab while a button is held, generates
 Enter/Leave pairs along the view chains (and for the grab view), tracks the
@@ -132,7 +136,7 @@ the buttons); on the content it goes to the toolkit as above.
 
 ### 2.5 Backends
 
-| | `headless` | `embedded` (F4b) | `client` (F4b) |
+| | `headless` | `embedded` (`src/embed.c`) | `client` |
 |---|---|---|---|
 | Used by | tests, tools, gallery | compositor (dialogs, inspector, menus, balloons, switchpanel) | WPrefs, util, applications |
 | Surface | memory buffer | `wlr_buffer` in a `wlr_scene_buffer` | `wl_surface` + `wl_shm` |
@@ -147,11 +151,11 @@ hooks and `grabScreenColor`.
 
 ### 2.6 Layout: responsive by default
 
-WINGs placed every widget at coordinates with sizes in pixels, chosen for
-one font in one language: a longer translation or a larger font cut the
-text (a button's label wrapped and clipped), and a window resized left its
-content in the corner. libwings keeps those calls for the old code, and
-new windows are laid out instead:
+Widgets placed at coordinates with sizes in pixels suit one font in one
+language: a longer translation or a larger font cuts the text (a button's
+label wrapped and clipped), and a window resized leaves its content in the
+corner. libwings still accepts coordinates (`WMMoveWidget`,
+`WMResizeWidget`), but windows are laid out instead:
 
 - every widget answers the size it needs for what it shows
   (`WMGetWidgetPreferredSize`, `src/layout.c`): labels and buttons from
@@ -236,12 +240,12 @@ made of boxes; coordinates only inside a drawing area of one's own.
 | D | `filepanel fontpanel colorpanel` | done |
 | E | `dragsource dragdestination selection inputmethod` | inside the application done; between applications in the backends (F4b) |
 
-## 4. WINGs effects kept
+## 4. The look
 
-- 3D reliefs with the WINGs colors (gray `#aeaaae`, dark `#515551`, white, black)
+- 3D reliefs in the classic colors (gray `#aeaaae`, dark `#515551`, white, black)
 - buttons with alternate image and text, momentary, push on/off, toggle,
   on/off, switch, radio (grouped), tristate; continuous repeat
-- NeXT style scroller: arrows together, proportional knob dragged from where
+- classic scroller: arrows together, proportional knob dragged from where
   it was grabbed, page by clicking the slot, auto repeat
 - rounded, pointed help balloons with antialiased edges
 - browser with titled columns and branch arrows
@@ -251,26 +255,12 @@ made of boxes; coordinates only inside a drawing area of one's own.
 - text field selection, blinking cursor, horizontal scrolling
 - drag image that follows the pointer
 
-## 5. API changes
-
-| Before | After |
-|---|---|
-| `WMCreateScreen(Display *dpy, int screen)` | `WMCreateScreen(WMBackend *backend)`; `WMCreateSimpleApplicationScreen(backend)` |
-| `WMScreenDisplay()`, `WMWidgetXID()`, `WMCreatePixmapFromXPixmaps()` | removed |
-| `XEvent` everywhere | `WMEvent` |
-| `Drawable d` in draw procedures | `WMPainter *p` |
-| selections by `Atom` | `WMSelectionPrimary` / `WMSelectionClipboard` + MIME type |
-| `RContext *WMScreenRContext()` | removed; `RImage` needs no context |
-| `WMSetWindowLevel()` (X) | kept as a hint for the backend |
-| `~/GNUstep/Defaults` | `$XDG_CONFIG_HOME/waymaker` |
-
-## 6. Acceptance criteria
+## 5. Acceptance criteria
 
 - ☑ No dependency besides libc and libm (`ldd` of any program linked with
   `libwings.a` shows only those).
 - ☑ Every widget and panel has tests that drive it through events; the suite
   is clean under AddressSanitizer and UndefinedBehaviorSanitizer.
-- ☐ `WINGs/Examples/*.c` and `WINGs/Tests/*.c` ported and running on the
-  `client` backend (F4b).
-- ☐ Screenshot comparison with WINGs under X: ≤ 1% of the pixels differ per
-  widget, text antialiasing excluded.
+- ☑ The example programs (`examples/`) run on the `client` backend.
+- ☑ Every widget renders to a picture on the headless backend
+  (`make gallery`), to be looked at after a change to the drawing.

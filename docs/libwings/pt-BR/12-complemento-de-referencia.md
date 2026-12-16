@@ -75,11 +75,11 @@ simples de `WMCreateSelectionHandlerWithTypes`);
 | `WMSetWindowLayout(win, box)` | a caixa que preenche a janela (`WMCreateWindowBox` a chama) |
 | `WMAddBoxSubviewAtEnd` | uma view adicionada a partir da outra ponta de uma caixa, com limites |
 | `WMCreateDockAppWindow`, `WMSetDockAppFollowsPointer` | uma janela de dockapp feita à mão (o hospedeiro de `WDockApp.h` faz isso) |
-| `WMCreateSimpleApplicationScreen` | o mesmo que `WMCreateScreen` (o nome que os programas simples do WINGs usavam) |
-| `WMCreateScaledAlertPanel`, `WMCreateScaledInputPanel` | os painéis na escala do WINGs (iguais aos simples hoje) |
+| `WMCreateSimpleApplicationScreen` | o mesmo que `WMCreateScreen` (outro nome para ela) |
+| `WMCreateScaledAlertPanel`, `WMCreateScaledInputPanel` | os mesmos que os painéis simples |
 | `WMRetainFont` | outra referência a uma fonte |
 | `wmkpoint`, `wmksize`, `wmkrect`, `WMIN`, `WMAX` | auxiliares: um ponto, um tamanho, um retângulo, o menor e o maior de dois |
-| `WMDecorationSideColor`, `WMDecorationRepaintsOnHover` | a cor das laterais de uma moldura; se passar o mouse nos botões da barra de título os repinta (o estilo macOS) |
+| `WMDecorationSideColor`, `WMDecorationRepaintsOnHover` | a cor das laterais de uma moldura; se passar o mouse nos botões da barra de título os repinta (o estilo moderno) |
 | `W_ScaledLength(comprimento, escala)` | os pixels do dispositivo de um comprimento lógico |
 | `W_GetScrollerWidth` | a espessura dos scrollers (20) |
 
