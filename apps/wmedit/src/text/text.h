@@ -108,6 +108,9 @@ extern char no_line_numbers;	/* -n: the documents open without them */
 /* doc.c */
 /* an error to show: msg, then name (or 0); the oldest go past ERR_MAX */
 void error(const char *msg, const char *name);
+/* the texts of the text layer in the user's language: the program's own
+ * catalog, given at its start (none: as they are, in English) */
+extern const char *(*text_tr)(const char *msgid);
 extern char *errors[ERR_MAX];
 extern int nerr;
 void error_drop(void);		/* the first, shown, let go */

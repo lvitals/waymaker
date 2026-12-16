@@ -64,6 +64,15 @@ msgstr ""
 msgid "Convert"
 msgstr ""
 
+msgid "Index"
+msgstr ""
+
+msgid "Working Tree"
+msgstr ""
+
+msgid "No changes"
+msgstr ""
+
 msgid "Not found, or not an expression"
 msgstr ""
 
@@ -358,6 +367,9 @@ msgstr ""
 msgid "Open"
 msgstr ""
 
+msgid "Open Changes"
+msgstr ""
+
 msgid "New File..."
 msgstr ""
 
@@ -427,6 +439,27 @@ msgstr ""
 msgid "Width: %d"
 msgstr ""
 
+msgid "Close Others"
+msgstr ""
+
+msgid "Close to the Right"
+msgstr ""
+
+msgid "Close Saved"
+msgstr ""
+
+msgid "Close All"
+msgstr ""
+
+msgid "Copy File Name"
+msgstr ""
+
+msgid "Reveal in Explorer"
+msgstr ""
+
+msgid "Open Containing Folder"
+msgstr ""
+
 msgid "Yes"
 msgstr ""
 
@@ -434,9 +467,6 @@ msgid "No"
 msgstr ""
 
 msgid "Go to Line:Column…"
-msgstr ""
-
-msgid "File Changed"
 msgstr ""
 
 msgid "It can be restored from the Trash of the system."
@@ -727,35 +757,35 @@ msgstr ""
 msgid "Highlight"
 msgstr ""
 
-msgid "Close Others"
+msgid "Out of memory"
 msgstr ""
 
-msgid "Close to the Right"
+msgid "The project's folder is in it: "
 msgstr ""
 
-msgid "Close Saved"
+msgid "The home folder is in it: "
 msgstr ""
 
-msgid "Close All"
+msgid "Not a name for a file or a folder: "
 msgstr ""
 
-msgid "Copy File Name"
+msgid "The file has changes not saved: "
 msgstr ""
 
-msgid "Reveal in Explorer"
+msgid "A file with changes not saved is in it: "
 msgstr ""
 
-msgid "Open Containing Folder"
+msgid "A folder cannot be moved into itself: "
 msgstr ""
 
-msgid "Open Changes"
+msgid "A folder cannot be copied into itself: "
 msgstr ""
 
-msgid "Index"
+msgid "Cannot move"
 msgstr ""
 
-msgid "Working Tree"
+msgid "Cannot copy"
 msgstr ""
 
-msgid "No changes"
+msgid "Cannot make the file: "
 msgstr ""

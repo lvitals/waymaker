@@ -13,6 +13,14 @@ char *errors[ERR_MAX];
 int nerr;
 char project_dir[PATH_MAX_];
 
+static const char *
+as_is(const char *msgid)
+{
+	return msgid;
+}
+
+const char *(*text_tr)(const char *msgid) = as_is;
+
 void
 error(const char *msg, const char *name)
 {

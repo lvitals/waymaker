@@ -7,11 +7,14 @@
  *
  * The Explorer of both modes is made of it: wmed's (console/explorer.c)
  * and wmedit's side bar (wings/sidebar.c). */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "project.h"
 #include "../core/mem.h"
 #include "../lang/lang.h"
+
+#define _(text)	text_tr(text)
 
 #define FOUND_MAX	300000	/* the search: the most entries found */
 #define SEARCH_ROWS	1000	/* the search: the most rows, the best */
@@ -634,11 +637,11 @@ tree_set_root(struct tree *t, const char *dir)
 	if(path[0] == 0)
 		path[0] = path_sep, path[1] = 0;
 	if(file_kind(path) != 2) {
-		error("No such folder: ", path);
+		error(_("No such folder: "), path);
 		return 0;
 	}
 	if((n = node_new(0, path, 1)) == 0) {
-		error("Out of memory", 0);
+		error(_("Out of memory"), 0);
 		return 0;
 	}
 	search_free(t);	/* the search was of the one before */
@@ -796,11 +799,11 @@ move_refused(const char *path)
 
 	plat_cwd(cwd, sizeof cwd);
 	if(fs_within(cwd, path)) {
-		error("The project's folder is in it: ", path);
+		error(_("The project's folder is in it: "), path);
 		return 1;
 	}
 	if(home && fs_within(home, path)) {
-		error("The home folder is in it: ", path);
+		error(_("The home folder is in it: "), path);
 		return 1;
 	}
 	return 0;
@@ -815,7 +818,7 @@ fs_bad_name(const char *name)
 		if(issep(*p))
 			break;
 	if(*name == 0 || *p || strcmp(name, ".") == 0 || strcmp(name, "..") == 0) {
-		error("Not a name for a file or a folder: ", name);
+		error(_("Not a name for a file or a folder: "), name);
 		return 1;
 	}
 	return 0;
@@ -824,12 +827,9 @@ fs_bad_name(const char *name)
 static void
 why(const char *what, const char *reason, const char *path)
 {
-	char msg[200];
+	char msg[260];
 
-	strcpy(msg, what);
-	strcat(msg, " (");
-	strncat(msg, reason, 120);
-	strcat(msg, "): ");
+	snprintf(msg, sizeof msg, "%s (%.120s): ", what, reason);
 	error(msg, path);
 }
 
@@ -843,23 +843,23 @@ fs_trash_refused(const char *path)
 	if(file_kind(path) != 2) {	/* a file: open, with no changes not saved */
 		for(d = docs; d; d = d->next)
 			if(d->path && strcmp(d->path, path) == 0 && buf_dirty(&d->b)) {
-				error("The file has changes not saved: ", path);
+				error(_("The file has changes not saved: "), path);
 				return 1;
 			}
 		return 0;
 	}
 	plat_cwd(cwd, sizeof cwd);
 	if(fs_within(cwd, path)) {
-		error("The project's folder is in it: ", path);
+		error(_("The project's folder is in it: "), path);
 		return 1;
 	}
 	if(home && fs_within(home, path)) {
-		error("The home folder is in it: ", path);
+		error(_("The home folder is in it: "), path);
 		return 1;
 	}
 	for(d = docs; d; d = d->next)
 		if(d->path && fs_within(d->path, path) && buf_dirty(&d->b)) {
-			error("A file with changes not saved is in it: ", d->path);
+			error(_("A file with changes not saved is in it: "), d->path);
 			return 1;
 		}
 	return 0;
@@ -945,23 +945,23 @@ fs_transfer(const char *from, const char *to, int move, char *done)
 		if(move)
 			return 1;	/* there already */
 		if(!fs_copy_name(from, dst)) {
-			error("No name is free for a copy of ", from);
+			error(_("No name is free for a copy of "), from);
 			return 0;
 		}
 	}
 	if(fs_within(dst, from)) {
-		error(move ? "A folder cannot be moved into itself: " :
-		    "A folder cannot be copied into itself: ", from);
+		error(move ? _("A folder cannot be moved into itself: ") :
+		    _("A folder cannot be copied into itself: "), from);
 		return 0;
 	}
 	if(file_kind(dst) != 0) {
-		error("There is one of that name already: ", dst);
+		error(_("There is one of that name already: "), dst);
 		return 0;
 	}
 	if(move && move_refused(from))
 		return 0;
 	if((r = move ? plat_move(from, dst) : plat_copy(from, dst)) != 0) {
-		why(move ? "Cannot move" : "Cannot copy", r, from);
+		why(move ? _("Cannot move") : _("Cannot copy"), r, from);
 		return 0;
 	}
 	if(move)
@@ -993,11 +993,11 @@ fs_make_file(const char *path)
 	int h;
 
 	if(file_kind(path) != 0) {
-		error("There is one of that name already: ", path);
+		error(_("There is one of that name already: "), path);
 		return 0;
 	}
 	if((h = file_open(path, 1)) < 0 || file_close(h) != 0) {
-		error("Cannot make the file: ", path);
+		error(_("Cannot make the file: "), path);
 		return 0;
 	}
 	return 1;

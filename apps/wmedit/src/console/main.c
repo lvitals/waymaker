@@ -339,10 +339,12 @@ draw(kcode key)
 int
 main(int argc, char **argv)
 {
-	int cols, rows, i, r = app_start(argc, argv, &cols, &rows);
+	int cols, rows, i, r;
 	int changed;
 	kcode key = K_NONE;
 
+	text_tr = tr;	/* the text layer's messages in the user's language */
+	r = app_start(argc, argv, &cols, &rows);
 	if(r >= 0)
 		return r;
 	if(!scr_init(cols, rows)) {

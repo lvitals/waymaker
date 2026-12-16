@@ -86,6 +86,7 @@ int main(int argc, char **argv)
 	WMInitializeApplication("WMEdit", &argc, argv);
 	WMSetApplicationID("wmedit");
 	WMAddCatalogs(WMEditCatalogs);	/* the texts in the language of the session */
+	text_tr = WMLocalizedString;	/* the text layer's too */
 	screen = WMOpenScreen(NULL);
 	if (screen == NULL) {
 		fprintf(stderr, "%s: no display\n", plat_name);

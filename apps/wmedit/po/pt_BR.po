@@ -772,3 +772,36 @@ msgstr "Árvore de trabalho"
 
 msgid "No changes"
 msgstr "Nenhuma alteração"
+
+msgid "Out of memory"
+msgstr "Memória insuficiente"
+
+msgid "The project's folder is in it: "
+msgstr "A pasta do projeto está dentro dela: "
+
+msgid "The home folder is in it: "
+msgstr "A pasta pessoal está dentro dela: "
+
+msgid "Not a name for a file or a folder: "
+msgstr "Nome inválido para um arquivo ou pasta: "
+
+msgid "The file has changes not saved: "
+msgstr "O arquivo tem alterações não salvas: "
+
+msgid "A file with changes not saved is in it: "
+msgstr "Há um arquivo com alterações não salvas dentro dela: "
+
+msgid "A folder cannot be moved into itself: "
+msgstr "Uma pasta não pode ser movida para dentro de si mesma: "
+
+msgid "A folder cannot be copied into itself: "
+msgstr "Uma pasta não pode ser copiada para dentro de si mesma: "
+
+msgid "Cannot move"
+msgstr "Não foi possível mover"
+
+msgid "Cannot copy"
+msgstr "Não foi possível copiar"
+
+msgid "Cannot make the file: "
+msgstr "Não foi possível criar o arquivo: "
