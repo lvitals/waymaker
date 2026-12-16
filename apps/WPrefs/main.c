@@ -802,9 +802,9 @@ static Option options[] = {
 	  NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "NewWindowMonitor", N_("Open them on the monitor"), "Pointer", CHOICE, windowMonitorChoices,
 	  windowMonitorTitles, N_("New windows"), NULL, NULL, NULL, NULL, 0 },
-	{ S_WINDOWS, "TitleBarStyle", N_("Buttons"), "nextstep", CHOICE, titleStyles, titleStyleTitles,
-	  N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "TitleJustify", N_("Window titles"), "center", CHOICE, titleJustifies, titleJustifyTitles,
+	  N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
+	{ S_WINDOWS, "TitleBarStyle", N_("Buttons"), "nextstep", CHOICE, titleStyles, titleStyleTitles,
 	  N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "TitleBarButtonSize", N_("Size of the round buttons (macOS)"), "14", CHOICE, titleButtonSizes,
 	  titleButtonSizeTitles, N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
@@ -2333,7 +2333,8 @@ static void choiceChanged(WMWidget *w, void *data)
 	}
 	if (strcmp(o->key, "ClipBehaviorWorkspace") == 0)
 		showClipBehaviors();
-	if (strcmp(o->key, "TitleBarStyle") == 0 || strcmp(o->key, "TitleBarButtonSize") == 0)
+	if (strcmp(o->key, "TitleBarStyle") == 0 || strcmp(o->key, "TitleBarButtonSize") == 0 ||
+	    strcmp(o->key, "TitleJustify") == 0)
 		showTitleButtons();
 	if (strcmp(o->key, "ModifierKey") == 0) {
 		markConflicts();	/* Mod+1 and Super+1 are one key, or two */
@@ -2781,6 +2782,13 @@ static int tbSize(void)
 	return o ? atoi(o->value) : 0;
 }
 
+static const char *tbJustify(void)
+{
+	Option *o = optionByKey("TitleJustify");
+
+	return o ? o->value : NULL;
+}
+
 /* the title bar drawn: where it is in the area, and how it is */
 static void tbDecoration(WMDecoration *d, int *bx, int *by)
 {
@@ -2829,7 +2837,7 @@ static void paintTitleButtons(WMView *view, WMPainter *p, void *data)
 	}
 	WMReleaseColor(body);
 	WMReleaseColor(line);
-	WMPaintDecorationTitlePreview(wp.scr, p, bx, by, &d, tbStyle(), tb.option->value, tbSize());
+	WMPaintDecorationTitlePreview(wp.scr, p, bx, by, &d, tbStyle(), tb.option->value, tbSize(), tbJustify());
 }
 
 /* the button dragged to where the pointer is: at the left half of the bar among those at the left, else at the right */

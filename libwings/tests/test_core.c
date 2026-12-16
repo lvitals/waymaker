@@ -169,11 +169,11 @@ static void testDecoration(void)
 		mini = (int)(w - pad - size - gap - size / 2);
 		d.hover = True;
 		d.hoverButton = WMDecoButtonClose;
-		WMPaintDecorationTitlePreview(tScreen, p, 0, 0, &d, "macos", NULL, 0);
+		WMPaintDecorationTitlePreview(tScreen, p, 0, 0, &d, "macos", NULL, 0, NULL);
 		CHECK(((title[(size_t)cy * w + close] >> 16) & 0xff) < 0x80);	/* the dark x, not the red */
 		CHECK_INT(title[(size_t)cy * w + mini] & 0xffffff, 0xfebc2e);	/* plain yellow: no bar */
 		d.hoverButton = WMDecoButtonMiniaturize;
-		WMPaintDecorationTitlePreview(tScreen, p, 0, 0, &d, "macos", NULL, 0);
+		WMPaintDecorationTitlePreview(tScreen, p, 0, 0, &d, "macos", NULL, 0, NULL);
 		CHECK_INT(title[(size_t)cy * w + close] & 0xffffff, 0xff5f57);	/* plain red: no x */
 		CHECK(((title[(size_t)cy * w + mini] >> 16) & 0xff) < 0xc0);	/* the dark bar, not the yellow */
 		d.hover = False;

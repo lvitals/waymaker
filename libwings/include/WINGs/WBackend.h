@@ -253,10 +253,11 @@ int WMDecorationResizeBarArea(WMScreen *scr, const WMDecoration *d, double x);
 /*
  * A layout not saved, for an editor's preview: style "nextstep" or "macos",
  * buttons as TitleBarButtons ("close:minimize,maximize"); NULL: as configured;
- * size of the round buttons as TitleBarButtonSize, 0: as configured.
+ * size of the round buttons as TitleBarButtonSize, 0: as configured; the
+ * title placed as TitleJustify ("left", "center", "right"), NULL: as configured.
  */
 void WMPaintDecorationTitlePreview(WMScreen *scr, WMPainter *p, int x, int y, const WMDecoration *d, const char *style,
-				   const char *buttons, int size);
+				   const char *buttons, int size, const char *justify);
 int WMDecorationButtonAtPreview(WMScreen *scr, const WMDecoration *d, const char *style, const char *buttons,
 				int size, double x, double y);
 void WMDecorationButtonMetrics(WMScreen *scr, const char *style, int buttonSize, double *size, double *gap,

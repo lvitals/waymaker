@@ -287,7 +287,7 @@ void WMPaintInterfacePreview(WMScreen *scr, WMPainter *p, int x, int y, int widt
 	d.title = "";
 	d.width = (unsigned)width;
 	d.focused = True;
-	WMPaintDecorationTitlePreview(scr, p, x, y, &d, scr->look.soft ? "macos" : "nextstep", NULL, 0);
+	WMPaintDecorationTitlePreview(scr, p, x, y, &d, scr->look.soft ? "macos" : "nextstep", NULL, 0, NULL);
 	th = WMDecorationTitleHeight(scr);
 	/* the window: the face under the bar, rounded at the bottom in the soft look */
 	WMPainterPushClip(p, x, y + th, (unsigned)width, (unsigned)WMAX(height - th, 1));

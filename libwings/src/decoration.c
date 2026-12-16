@@ -73,6 +73,12 @@ static void parseButtonLayout(W_DecoConfig *dc, const char *spec)
 }
 
 /* the settings, read once per screen */
+/* TitleJustify: -1 left, 1 right, 0 centered (also when not set) */
+static int justifyOf(const char *j)
+{
+	return j && strcasecmp(j, "left") == 0 ? -1 : j && strcasecmp(j, "right") == 0 ? 1 : 0;
+}
+
 static W_DecoConfig *config(WMScreen *scr)
 {
 	W_DecoConfig *dc = &scr->deco;
@@ -120,7 +126,7 @@ static W_DecoConfig *config(WMScreen *scr)
 	{
 		const char *j = ud ? WMGetUDStringForKey(ud, "TitleJustify") : NULL;
 
-		dc->justify = j && strcasecmp(j, "left") == 0 ? -1 : j && strcasecmp(j, "right") == 0 ? 1 : 0;
+		dc->justify = justifyOf(j);
 	}
 	dc->titleHeight = h < min ? min : h;
 	return dc;
@@ -571,6 +577,7 @@ typedef struct {
 	Bool mac;
 	int macSize;
 	int left[3], nLeft, right[3], nRight;
+	int justify;
 } SavedLayout;
 
 /* the style and the buttons given in place of the configured ones until restoreLayout (NULL: kept) */
@@ -584,6 +591,7 @@ static W_DecoConfig *withLayout(WMScreen *scr, const char *style, const char *bu
 	memcpy(saved->right, dc->right, sizeof(saved->right));
 	saved->nLeft = dc->nLeft;
 	saved->nRight = dc->nRight;
+	saved->justify = dc->justify;
 	if (style)
 		dc->mac = strcasecmp(style, "macos") == 0;
 	if (buttons)
@@ -601,14 +609,19 @@ static void restoreLayout(W_DecoConfig *dc, const SavedLayout *saved)
 	memcpy(dc->right, saved->right, sizeof(saved->right));
 	dc->nLeft = saved->nLeft;
 	dc->nRight = saved->nRight;
+	dc->justify = saved->justify;
 }
 
-/* a title bar of d->width x WMDecorationTitleHeight() at x, y of a painter, as it would be with that style and those buttons */
+/* a title bar of d->width x WMDecorationTitleHeight() at x, y of a painter, as it would be with that style, those buttons
+ * and the title placed so (TitleJustify) */
 void WMPaintDecorationTitlePreview(WMScreen *scr, WMPainter *p, int x, int y, const WMDecoration *d, const char *style,
-				   const char *buttons, int size)
+				   const char *buttons, int size, const char *justify)
 {
 	SavedLayout saved;
 	W_DecoConfig *dc = withLayout(scr, style, buttons, size, &saved);
+
+	if (justify)
+		dc->justify = justifyOf(justify);
 	unsigned w = d->width ? d->width : 1, h = (unsigned)dc->titleHeight;
 	/* drawn at the painter's scale (an output scale, a zoom) and copied one to one: sharp */
 	double scale = WMPainterDeviceScale(p);
