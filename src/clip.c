@@ -46,6 +46,7 @@
 #define DRAG_DISTANCE 4
 
 enum { CLIP_IDLE, CLIP_FORWARD, CLIP_REWIND };
+enum { ALONG_FREE, ALONG_START, ALONG_CENTER, ALONG_END };
 
 static struct {
 	struct wm_server *server;
@@ -54,6 +55,7 @@ static struct {
 	struct wlr_box area;	/* the output it is on */
 	int px, py;	/* where it is on it */
 	int edge;	/* the side it is fixed to, EDGE_NONE: free */
+	int align;	/* ALONG_START, ALONG_CENTER, ALONG_END of that side; ALONG_FREE: where it was put */
 	bool joined;	/* in a cell of the Dock, as one of its icons: placed, hidden and shown with it (dock.c) */
 	int joinOffX, joinOffY;	/* how far out the Dock is hidden now */
 	bool collapsed;	/* its icons hidden */
@@ -499,8 +501,40 @@ static void set_distance(void)
 	hider_set_distance(&clip.hider, depth_from(hide_edge()));
 }
 
+static int clamp_int(int v, int lo, int hi)
+{
+	return v > hi ? hi : v < lo ? lo : v;
+}
+
+/*
+ * Fixed to a side at its start, its center or its end (as the Dock): its
+ * tile there, its icons along the side counted. Not joined: the Dock places it.
+ */
+static void align_along(void)
+{
+	bool v = !horizontal();
+	int length = v ? clip.area.height : clip.area.width, cells, lo, hi, along;
+
+	if (clip.joined || clip.edge == EDGE_NONE || clip.align == ALONG_FREE || length <= 0)
+		return;
+	cells = length / TILE_SIZE > 1 ? length / TILE_SIZE : 1;
+	lo = clamp_int(v ? clip.y0 : clip.x0, -(cells - 1), 0);
+	hi = clamp_int(v ? clip.y1 : clip.x1, 0, cells - 1);
+	if (clip.align == ALONG_START)
+		along = -lo * TILE_SIZE;
+	else if (clip.align == ALONG_CENTER)
+		along = (length - TILE_SIZE * (hi - lo + 1)) / 2 - lo * TILE_SIZE;
+	else
+		along = length - TILE_SIZE * (hi + 1);
+	if (v)
+		clip.py = along;
+	else
+		clip.px = along;
+}
+
 static void keep_inside(void)
 {
+	align_along();
 	if (clip.px > clip.area.width - TILE_SIZE)
 		clip.px = clip.area.width - TILE_SIZE;
 	if (clip.py > clip.area.height - TILE_SIZE)
@@ -569,6 +603,8 @@ static void save(void)
 	put_string(d, "Collapsed", clip.collapsed ? "YES" : "NO");
 	put_string(d, "AutoCollapse", clip.autoCollapse ? "YES" : "NO");
 	put_string(d, "Edge", edge_name(clip.edge));
+	put_string(d, "Align", clip.align == ALONG_START ? "Start" : clip.align == ALONG_CENTER ? "Center" :
+		   clip.align == ALONG_END ? "End" : "Free");
 	k = WMCreatePLString("Clip");
 	WMPutInPLDictionary(state, k, d);
 	WMReleasePropList(k);
@@ -592,6 +628,14 @@ static void load(void)
 	/* never placed yet: in the top left corner, fixed to the left side */
 	clip.edge = edge_from_name(v && WMIsPLString(v) ? WMGetFromPLString(v) : NULL,
 				   dict_get(d, "Position") ? EDGE_NONE : EDGE_LEFT);
+	v = dict_get(d, "Align");
+	if (v && WMIsPLString(v)) {
+		const char *s = WMGetFromPLString(v);
+
+		clip.align = strcasecmp(s, "Start") == 0 ? ALONG_START : strcasecmp(s, "Center") == 0 ? ALONG_CENTER :
+			strcasecmp(s, "End") == 0 ? ALONG_END : ALONG_FREE;
+	} else
+		clip.align = dict_get(d, "Position") ? ALONG_FREE : ALONG_START;	/* never placed: the top */
 	v = dict_get(d, "Collapsed");
 	clip.collapsed = v && WMIsPLString(v) && WMGetFromPLString(v)[0] == 'Y';
 	v = dict_get(d, "AutoCollapse");
@@ -733,7 +777,10 @@ void clip_set_extent(int x0, int y0, int x1, int y1)
 	clip.y0 = y0;
 	clip.x1 = x1;
 	clip.y1 = y1;
-	set_distance();
+	if (clip.align != ALONG_FREE && clip.edge != EDGE_NONE && !clip.joined)
+		keep_inside();	/* at the center or the end of its side: its icons counted again */
+	else
+		set_distance();
 }
 
 /* the pointer over it (not while it is hidden) */
@@ -823,7 +870,8 @@ bool clip_motion(double lx, double ly)
 			}
 			clip.px = (int)lx - clip.dx - clip.area.x;
 			clip.py = (int)ly - clip.dy - clip.area.y;
-			/* near a side: fixed to it; away from all: free */
+			/* near a side: fixed to it, where it is put along it; away from all: free */
+			clip.align = ALONG_FREE;
 			clip.edge = EDGE_NONE;
 			for (e = EDGE_LEFT; e <= EDGE_BOTTOM; e++) {
 				double ex = clip.area.x + clip.px + (e == EDGE_RIGHT ? TILE_SIZE : 0);
@@ -1240,16 +1288,32 @@ bool clip_set_collapsed(bool collapsed)
 	return true;
 }
 
-/* fixed to a side from its menu, or free */
+/* fixed to a side from its menu, at the place along it it had (its start, if free); or free */
 void clip_set_edge(int edge)
 {
 	if (edge < EDGE_LEFT || edge > EDGE_NONE)
 		return;
 	clip.edge = edge;
+	clip.align = edge == EDGE_NONE ? ALONG_FREE : clip.align == ALONG_FREE ? ALONG_START : clip.align;
 	keep_inside();
 	save();
 	clip_update();
 	dock_refresh(clip.server);
+}
+
+/* at the start (0), the center (1) or the end (2) of the side it is fixed to, from its menu */
+void clip_set_place(int place)
+{
+	if (clip.edge == EDGE_NONE || place < 0 || place > 2)
+		return;
+	clip.align = ALONG_START + place;
+	clip_set_edge(clip.edge);
+}
+
+/* that place along its side, -1: where it was put, or free */
+int clip_place(void)
+{
+	return clip.edge == EDGE_NONE || clip.align == ALONG_FREE ? -1 : clip.align - ALONG_START;
 }
 
 /* ClipBehaviors = (OnTop, DodgeWindows, ...): the workspace's; not said, AutoRaiseLower */

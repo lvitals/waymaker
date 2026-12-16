@@ -2899,6 +2899,7 @@ static void dock_set_place(int edge, int align)
 #define MENU_CLIP_EDGE 100	/* choose_edge: a side of the Workspaces Dock's */
 #define MENU_PLACE 200	/* choose_edge, choose_yard: a place along the side it is on */
 #define MENU_YARD_DEFAULT 300	/* choose_yard */
+#define MENU_CLIP_PLACE 400	/* choose_edge: a place along the side the Workspaces Dock is on */
 
 static void choose_edge(WMWidget *self, void *data)
 {
@@ -2906,7 +2907,9 @@ static void choose_edge(WMWidget *self, void *data)
 
 	(void)self;
 	/* the menu may be torn off: the Dock's other half (side or place) is the one it has now */
-	if (v >= MENU_PLACE) {
+	if (v >= MENU_CLIP_PLACE) {
+		clip_set_place(v - MENU_CLIP_PLACE);	/* the Workspaces Dock's */
+	} else if (v >= MENU_PLACE) {
 		if (dock.edge != EDGE_NONE)
 			dock_set_place(dock.edge, ALIGN_START + v - MENU_PLACE);
 	} else if (v >= MENU_CLIP_EDGE)
@@ -3144,6 +3147,15 @@ void dock_add_position_items(struct W_Menu *menu, bool clip)
 		for (i = EDGE_LEFT; i <= EDGE_NONE; i++) {
 			dock_mark_item(WMAddMenuItem(sub, _(titles[i]), choose_edge,
 						     (void *)(intptr_t)(MENU_CLIP_EDGE + i)));
+			if (i < EDGE_NONE && clip_edge() == sides[i].edge)
+				s = i;
+		}
+		/* the places along its side, as the Dock's: none when free */
+		if (clip_edge() != EDGE_NONE) {
+			WMAddMenuSeparator(sub);
+			for (p = 0; p < 3; p++)
+				dock_mark_item(WMAddMenuItem(sub, _(sides[s].places[p]), choose_edge,
+							     (void *)(intptr_t)(MENU_CLIP_PLACE + p)));
 		}
 	} else {
 		for (i = 0; i < 4; i++) {
@@ -3213,7 +3225,13 @@ bool dock_mark_item(WMMenuItem *item)
 
 		state = behavior_now(which) == (int)(c - choices[which]);
 	} else if (action == choose_edge) {
-		if (v >= MENU_PLACE) {
+		if (v >= MENU_CLIP_PLACE) {
+			place = v - MENU_CLIP_PLACE;
+			for (side = 0; side < 3 && sides[side].edge != clip_edge(); side++)
+				;
+			changed = mark_place(item, side, place);
+			state = clip_place() == place;
+		} else if (v >= MENU_PLACE) {
 			place = v - MENU_PLACE;
 			for (side = 0; side < 3 && sides[side].edge != dock.edge; side++)
 				;

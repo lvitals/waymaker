@@ -827,6 +827,8 @@ bool dock_mark_item(struct W_MenuItem *item);	/* true: it changed */
 void dock_mark_menu(struct W_Menu *menu, bool (*mark)(struct W_MenuItem *item));
 int clip_edge(void);
 void clip_set_edge(int edge);
+void clip_set_place(int place);	/* 0 start, 1 center, 2 end of its side */
+int clip_place(void);	/* -1: free, or where it was put along its side */
 void clip_join(bool joined, int edge, int x, int y, int offx, int offy, const struct wlr_box *area, float opacity);
 void clip_join_move(int offx, int offy, float opacity);
 void clip_step_inside(int edge);
