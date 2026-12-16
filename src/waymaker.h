@@ -831,6 +831,7 @@ void clip_set_place(int place);	/* 0 start, 1 center, 2 end of its side */
 int clip_place(void);	/* -1: free, or where it was put along its side */
 void clip_join(bool joined, int edge, int x, int y, int offx, int offy, const struct wlr_box *area, float opacity);
 void clip_join_move(int offx, int offy, float opacity);
+void clip_join_scrolled(bool out);	/* joined: its cell scrolled out of sight along the Dock's line */
 void clip_step_inside(int edge);
 bool clip_set_collapsed(bool collapsed);
 float clip_opacity(void);

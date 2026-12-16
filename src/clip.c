@@ -41,6 +41,7 @@
 #include <wlr/types/wlr_keyboard.h>
 
 #include <WINGs/WINGs.h>
+#include <WINGs/WBackend.h>
 
 #define CLIP_BUTTON_SIZE 23
 #define DRAG_DISTANCE 4
@@ -52,11 +53,13 @@ static struct {
 	struct wm_server *server;
 	struct wlr_scene_buffer *node;
 	struct wlr_scene_buffer *ghost;	/* carried beside the Dock: where it goes, dimmed */
+	struct wlr_scene_buffer *ghostRing;	/* and a line in the accent around that place */
 	struct wlr_box area;	/* the output it is on */
 	int px, py;	/* where it is on it */
 	int edge;	/* the side it is fixed to, EDGE_NONE: free */
 	int align;	/* ALONG_START, ALONG_CENTER, ALONG_END of that side; ALONG_FREE: where it was put */
 	bool joined;	/* in a cell of the Dock, as one of its icons: placed, hidden and shown with it (dock.c) */
+	bool scrolledOut;	/* joined: its cell of the Dock scrolled out of sight along the Dock's line */
 	int joinOffX, joinOffY;	/* how far out the Dock is hidden now */
 	bool collapsed;	/* its icons hidden */
 	int x0, y0, x1, y1;	/* the cells its icons take on this workspace, itself at 0,0 */
@@ -372,7 +375,7 @@ static void place(void)
 
 	if (clip.node == NULL || !enabled())
 		return;
-	wlr_scene_node_set_enabled(&clip.node->node, clip_opacity() > 0.0f);
+	wlr_scene_node_set_enabled(&clip.node->node, clip_opacity() > 0.0f && !(clip.joined && clip.scrolledOut));
 	wlr_scene_buffer_set_opacity(clip.node, clip_opacity());
 	wlr_scene_node_reparent(&clip.node->node, clip_lowered() ? clip.server->icons : clip.server->dock);
 	clip_origin(&x, &y);
@@ -791,7 +794,7 @@ bool clip_at(double lx, double ly)
 	/* joined, it shows as the Dock does; else not while out of the screen or faded out */
 	if (clip.node == NULL || !enabled() || (!clip.joined && clip.hider.offset >= clip.hider.distance))
 		return false;
-	if (clip_opacity() <= 0.0f)
+	if (clip_opacity() <= 0.0f || (clip.joined && clip.scrolledOut))
 		return false;
 	clip_origin(&x, &y);
 	return lx >= x && ly >= y && lx < x + TILE_SIZE && ly < y + TILE_SIZE;
@@ -1257,6 +1260,16 @@ void clip_join(bool joined, int edge, int x, int y, int offx, int offy, const st
 	clip_update();
 }
 
+/* joined, its cell of the Dock scrolled out of sight along the Dock's line (dock.c), or in it again */
+void clip_join_scrolled(bool out)
+{
+	out = out && clip.joined;
+	if (out == clip.scrolledOut)
+		return;
+	clip.scrolledOut = out;
+	place();
+}
+
 /* joined, a frame of the Dock's slide: as far out and as faded as the Dock, only moved */
 void clip_join_move(int offx, int offy, float opacity)
 {
@@ -1409,11 +1422,24 @@ struct wlr_scene_buffer *clip_joined_node(void)
 	return clip.server && clip.joined && enabled() ? clip.node : NULL;
 }
 
+/* a line in the theme's accent around the place it will take: seen under the Workspaces Dock carried */
+static void paint_ring(WMScreen *scr, uint32_t *pixels, size_t stride, void *data)
+{
+	WMPainter *p = WMCreateImagePainter(scr, pixels, TILE_SIZE, TILE_SIZE, (unsigned)(stride / 4), 1.0);
+
+	(void)data;
+	if (p == NULL)
+		return;
+	WMPaintRoundRectOutline(p, WMAccentColor(scr), 0, 0, TILE_SIZE, TILE_SIZE,
+				WMInterfaceCornerRadius(scr, WICControl) * TILE_SIZE / 64.0, 3);
+	WMDestroyPainter(p);
+}
+
 /*
  * Carried beside the Dock, the place it will take there (x, y), dimmed, as
  * an icon carried to a dock shows its own (dock.c: show_ghost), over the
- * Workspaces Dock carried (held near that place, it would hide it); not
- * shown when show is false.
+ * Workspaces Dock carried (held near that place, it would hide it), with a
+ * line in the accent around it; not shown when show is false.
  */
 void clip_show_ghost(bool show, int x, int y)
 {
@@ -1421,6 +1447,10 @@ void clip_show_ghost(bool show, int x, int y)
 		if (clip.ghost) {
 			wlr_scene_node_destroy(&clip.ghost->node);
 			clip.ghost = NULL;
+		}
+		if (clip.ghostRing) {
+			wlr_scene_node_destroy(&clip.ghostRing->node);
+			clip.ghostRing = NULL;
 		}
 		return;
 	}
@@ -1431,5 +1461,17 @@ void clip_show_ghost(bool show, int x, int y)
 		wlr_scene_buffer_set_opacity(clip.ghost, 0.45f);
 		wlr_scene_node_place_above(&clip.ghost->node, &clip.node->node);	/* seen over it, held near */
 	}
+	if (clip.ghostRing == NULL) {
+		struct wlr_buffer *ring = frame_paint_buffer(TILE_SIZE, TILE_SIZE, paint_ring, NULL);
+
+		if (ring) {
+			clip.ghostRing = wlr_scene_buffer_create(clip.node->node.parent, ring);
+			wlr_buffer_drop(ring);
+			if (clip.ghostRing)
+				wlr_scene_node_place_above(&clip.ghostRing->node, &clip.ghost->node);
+		}
+	}
 	wlr_scene_node_set_position(&clip.ghost->node, x, y);
+	if (clip.ghostRing)
+		wlr_scene_node_set_position(&clip.ghostRing->node, x, y);
 }
