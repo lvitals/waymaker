@@ -3019,3 +3019,69 @@ msgstr "クラシック"
 
 msgid "Modern"
 msgstr "モダン"
+
+msgid "Notifications"
+msgstr "通知"
+
+msgid "Notification Preferences"
+msgstr "通知の設定"
+
+msgid "Do not disturb, the applications that notify and the events of the system."
+msgstr "おやすみモード、通知するアプリケーション、システムのイベント。"
+
+msgid "notifications notify banner popup message alert do not disturb quiet mute silence sound content applications system events network wifi wired ethernet vpn bluetooth battery charger power low disk monitor connected disconnected"
+msgstr "通知 バナー ポップアップ メッセージ アラート おやすみモード 応答不可 消音 ミュート サウンド 内容 アプリケーション システム イベント ネットワーク wifi 有線 イーサネット vpn bluetooth バッテリー 充電器 電源 残量 ディスク モニター 接続 切断"
+
+msgid "Do not disturb: only the urgent notifications show"
+msgstr "おやすみモード: 緊急の通知のみ表示"
+
+msgid "A sound with each notification (when the sounds are on, in Sound)"
+msgstr "通知ごとにサウンドを鳴らす (「サウンド」でサウンドがオンのとき)"
+
+msgid "Each notification shows for"
+msgstr "各通知の表示時間"
+
+msgid "Show the notifications of the applications"
+msgstr "アプリケーションの通知を表示"
+
+msgid "Show the message, not only its title"
+msgstr "タイトルだけでなくメッセージも表示"
+
+msgid "Show the notifications of the system"
+msgstr "システムの通知を表示"
+
+msgid "Wi-Fi, Ethernet and VPN: connected, disconnected, failed"
+msgstr "Wi-Fi、イーサネット、VPN: 接続、切断、失敗"
+
+msgid "Bluetooth devices connected and disconnected"
+msgstr "Bluetooth デバイスの接続と切断"
+
+msgid "Battery low or charged, the charger plugged in or out"
+msgstr "バッテリー残量低下・充電完了、充電器の接続・取り外し"
+
+msgid "Monitors connected and disconnected"
+msgstr "モニターの接続と切断"
+
+msgid "Little room left on the disks"
+msgstr "ディスクの空き容量不足"
+
+msgid "The battery is low at"
+msgstr "バッテリー残量低下のしきい値"
+
+msgid "The battery is critically low at"
+msgstr "バッテリー残量危険のしきい値"
+
+msgid "Allow"
+msgstr "許可"
+
+msgid "Don't Allow"
+msgstr "許可しない"
+
+msgid "Allowed"
+msgstr "許可"
+
+msgid "Not allowed"
+msgstr "不許可"
+
+msgid "The applications that asked to notify (each one asks the first time it does)"
+msgstr "通知を求めたアプリケーション (初回の通知時にそれぞれ確認します)"

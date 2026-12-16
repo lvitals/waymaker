@@ -4,18 +4,6 @@ msgstr "Content-Type: text/plain; charset=UTF-8\n"
 msgid "Workspaces dock: its arrows change the workspace, a double click hides its icons, the right button its menu"
 msgstr ""
 
-msgid "Workspaces Dock"
-msgstr ""
-
-msgid "Workspaces"
-msgstr ""
-
-msgid "Rename Workspace"
-msgstr ""
-
-msgid "Workspace Map"
-msgstr ""
-
 msgid "Show Icons"
 msgstr ""
 
@@ -32,6 +20,18 @@ msgid "Separate from the Dock"
 msgstr ""
 
 msgid "Join the Dock"
+msgstr ""
+
+msgid "Workspaces Dock"
+msgstr ""
+
+msgid "Workspaces"
+msgstr ""
+
+msgid "Rename Workspace"
+msgstr ""
+
+msgid "Workspace Map"
 msgstr ""
 
 msgid "Icon"
@@ -115,16 +115,22 @@ msgstr ""
 msgid "Position"
 msgstr ""
 
+msgid "Separate the Workspaces Dock"
+msgstr ""
+
+msgid "Join the Workspaces Dock"
+msgstr ""
+
 msgid "Waymaker: a click opens the main menu, a double click hides the docked icons"
+msgstr ""
+
+msgid "Waymaker: a click runs its command, a double click hides the docked icons"
 msgstr ""
 
 msgid "Dock"
 msgstr ""
 
-msgid "Separate the Workspaces Dock"
-msgstr ""
-
-msgid "Join the Workspaces Dock"
+msgid "Icon and Click..."
 msgstr ""
 
 msgid "Launch another"
@@ -139,7 +145,13 @@ msgstr ""
 msgid "Keep in Dock"
 msgstr ""
 
+msgid "Appearance..."
+msgstr ""
+
 msgid "Close"
+msgstr ""
+
+msgid "Screenshot in"
 msgstr ""
 
 msgid "Run"
@@ -154,7 +166,19 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
+msgid "Allow"
+msgstr ""
+
+msgid "Don't Allow"
+msgstr ""
+
+msgid "%s wants to show notifications"
+msgstr ""
+
 msgid "System"
+msgstr ""
+
+msgid "You can change it later in the Notifications preferences."
 msgstr ""
 
 msgid "Power Off"
@@ -197,6 +221,87 @@ msgid "Suspend"
 msgstr ""
 
 msgid "Hibernate"
+msgstr ""
+
+msgid "The device was disconnected."
+msgstr ""
+
+msgid "The VPN service stopped."
+msgstr ""
+
+msgid "No address could be obtained."
+msgstr ""
+
+msgid "The connection took too long."
+msgstr ""
+
+msgid "The VPN service took too long to start."
+msgstr ""
+
+msgid "The VPN service could not start."
+msgstr ""
+
+msgid "No password was given."
+msgstr ""
+
+msgid "The login was refused."
+msgstr ""
+
+msgid "A connection it depends on failed."
+msgstr ""
+
+msgid "The device was removed."
+msgstr ""
+
+msgid "Connected to Wi-Fi"
+msgstr ""
+
+msgid "Wi-Fi disconnected"
+msgstr ""
+
+msgid "Could not connect to Wi-Fi"
+msgstr ""
+
+msgid "Wired network connected"
+msgstr ""
+
+msgid "Wired network disconnected"
+msgstr ""
+
+msgid "Could not connect to the wired network"
+msgstr ""
+
+msgid "VPN connected"
+msgstr ""
+
+msgid "VPN disconnected"
+msgstr ""
+
+msgid "VPN connection failed"
+msgstr ""
+
+msgid "Connected to the network through Bluetooth"
+msgstr ""
+
+msgid "Bluetooth network disconnected"
+msgstr ""
+
+msgid "Could not connect to the network through Bluetooth"
+msgstr ""
+
+msgid "Mobile broadband connected"
+msgstr ""
+
+msgid "Mobile broadband disconnected"
+msgstr ""
+
+msgid "Could not connect to mobile broadband"
+msgstr ""
+
+msgid "Bluetooth device connected"
+msgstr ""
+
+msgid "Bluetooth device disconnected"
 msgstr ""
 
 msgid "%d %%, about %d h %02d min left"
@@ -310,6 +415,15 @@ msgstr ""
 msgid "Omnipresent"
 msgstr ""
 
+msgid "No Title Bar"
+msgstr ""
+
+msgid "No Resize Bar"
+msgstr ""
+
+msgid "No Border"
+msgstr ""
+
 msgid "Unmaximize"
 msgstr ""
 
@@ -341,16 +455,4 @@ msgid "Map"
 msgstr ""
 
 msgid "The name of workspace %d:"
-msgstr ""
-
-msgid "Appearance..."
-msgstr ""
-
-msgid "No Title Bar"
-msgstr ""
-
-msgid "No Resize Bar"
-msgstr ""
-
-msgid "No Border"
 msgstr ""

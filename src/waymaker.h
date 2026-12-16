@@ -629,7 +629,7 @@ void osd_hide(void);
 
 /* notify.c: notifications, of the programs (org.freedesktop.Notifications) and of the system */
 struct RImage;
-enum wm_note_kind { NOTE_BATTERY, NOTE_POWER, NOTE_DISPLAY, NOTE_DISK, NOTE_KINDS };
+enum wm_note_kind { NOTE_BATTERY, NOTE_POWER, NOTE_DISPLAY, NOTE_DISK, NOTE_NETWORK, NOTE_VPN, NOTE_BLUETOOTH, NOTE_KINDS };
 enum wm_note_urgency { NOTE_LOW, NOTE_NORMAL, NOTE_CRITICAL };
 struct wlr_buffer *frame_notification_buffer(const char *app, const char *summary, const char *body,
 					     const char *icon, struct RImage *image, bool critical,
@@ -639,8 +639,9 @@ void filemanager_init(struct wm_server *server);
 void filemanager_finish(void);
 void notify_init(struct wm_server *server);
 void notify_finish(void);
+/* sound: a name of the Sound Theme Specification (power-plug...), NULL: the one of every card */
 void notify_system(enum wm_note_kind kind, enum wm_note_urgency urgency, const char *icon, const char *summary,
-		   const char *body);
+		   const char *body, const char *sound);
 void notify_withdraw(enum wm_note_kind kind);
 bool notify_button(struct wm_server *server, uint32_t button, bool pressed);
 void notify_outputs_changed(void);
@@ -650,6 +651,9 @@ void notify_output_added(struct wlr_output *output);
 void notify_output_removed(struct wlr_output *output);
 void sysevents_init(struct wm_server *server);	/* sysevents.c: the battery, the mains power, the disks */
 void sysevents_finish(void);
+void sysevents_power_changed(void);	/* the batteries or the charger changed (sysbus.c, the kernel): read again */
+void sysbus_init(struct wm_server *server);	/* sysbus.c: the network, Bluetooth and the power on the system bus */
+void sysbus_finish(void);
 bool mediakeys_press(struct wm_server *server, struct wlr_keyboard *keyboard, uint32_t keycode, xkb_keysym_t sym);
 void mediakeys_release(uint32_t keycode);
 

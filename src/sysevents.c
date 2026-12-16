@@ -1,21 +1,26 @@
 /*
  * sysevents.c -- what the system has to say: the notifications of its events
  *
- * Read on timers (no daemon asked, nothing linked), told by notify.c:
+ * Told by notify.c (nothing linked):
  *
  *   the battery: low (BatteryLowLevel, 10 %) then critical
  *     (BatteryCriticalLevel, 5 %) while it runs on it, the critical one
  *     staying until the charger is plugged in; charged (full) while
  *     plugged in. The batteries of the computer only, not those of the
- *     mouse or the headphones; read every 30 s.
+ *     mouse or the headphones.
  *   the mains power: the charger plugged in or out (with the charge, and
  *     the time left on the battery when it is known).
+ *
+ *   Both read again when they change: the kernel says so (its uevents of
+ *     the power_supply class, on Linux), and so does UPower on the system
+ *     bus where it runs (sysbus.c).
  *   the disks: the system's and the home folder's, little room left
  *     (under DiskLowPercent, 5 %, or under 1 GiB free), said once until
  *     there is room again; read every 10 min.
  *   the monitors: one connected or disconnected (output.c).
  *
- * DisableSystemNotifications = YES says none of them.
+ * Which of them show: notify.c (DisableSystemNotifications, NotifyPower,
+ * NotifyDisks, NotifyMonitors, DoNotDisturb).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -28,12 +33,16 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <time.h>
+#include <unistd.h>
+#ifdef __linux__
+#include <sys/socket.h>
+#include <linux/netlink.h>
+#endif
 #include <wlr/types/wlr_output.h>
 
 #include <WINGs/WINGs.h>
 #include <WINGs/WPowerSupply.h>
 
-#define BATTERY_POLL_MS 30000
 #define DISK_POLL_MS (10 * 60 * 1000)
 #define DISK_FIRST_MS 60000	/* the first look, once the session has settled */
 #define QUIET_SECONDS 5	/* the monitors found at the start are not news */
@@ -44,7 +53,8 @@ enum { LEVEL_OK, LEVEL_LOW, LEVEL_CRITICAL };
 static struct {
 	struct wm_server *server;
 	PowerSupply *ps;
-	struct wl_event_source *batteryTimer, *diskTimer;
+	struct wl_event_source *ueventSource, *diskTimer;
+	int uevent;	/* the kernel's uevents, -1: none */
 	bool read;	/* the battery read once: what changes after that is news */
 	bool onBattery, charged;
 	int level;	/* LEVEL_* said while on the battery */
@@ -53,11 +63,6 @@ static struct {
 		bool low;	/* said */
 	} disks[2];
 } se;
-
-static bool quiet(void)
-{
-	return defaults_bool("DisableSystemNotifications", false);
-}
 
 /* --- the battery and the mains power ----------------------------------------------------- */
 
@@ -146,22 +151,16 @@ static void battery_check(void)
 		critical = low;
 	level = !battery || percent < 0 ? LEVEL_OK : percent <= critical ? LEVEL_CRITICAL :
 						     percent <= low ? LEVEL_LOW : LEVEL_OK;
-	if (quiet()) {
-		se.read = true;
-		se.onBattery = battery;
-		se.level = level;
-		se.charged = full;
-		return;
-	}
 	/* the charger plugged in or out */
 	if (se.read && battery != se.onBattery) {
 		charge_text(text, sizeof(text), percent, minutes, battery);
 		if (battery)
-			notify_system(NOTE_POWER, NOTE_LOW, battery_icon(percent, false), _("Running on battery"), text);
+			notify_system(NOTE_POWER, NOTE_LOW, battery_icon(percent, false), _("Running on battery"), text,
+				      "power-unplug");
 		else {
 			notify_withdraw(NOTE_BATTERY);
 			notify_system(NOTE_POWER, NOTE_LOW, battery_icon(percent, true), _("Charger connected"),
-				      text);
+				      text, "power-plug");
 		}
 	}
 	/* low, then critical: each said once while on the battery */
@@ -171,12 +170,14 @@ static void battery_check(void)
 			char body[256];
 
 			snprintf(body, sizeof(body), _("%s. Connect the charger now or save your work."), text);
-			notify_system(NOTE_BATTERY, NOTE_CRITICAL, "battery-empty", _("Battery critically low"), body);
+			notify_system(NOTE_BATTERY, NOTE_CRITICAL, "battery-empty", _("Battery critically low"), body,
+				      NULL);
 		} else {
 			char body[256];
 
 			snprintf(body, sizeof(body), _("%s. Connect the charger."), text);
-			notify_system(NOTE_BATTERY, NOTE_NORMAL, "battery-caution", _("Battery low"), body);
+			notify_system(NOTE_BATTERY, NOTE_NORMAL, "battery-caution", _("Battery low"), body,
+				      "battery-low");
 		}
 	}
 	if (level == LEVEL_OK && se.level != LEVEL_OK)
@@ -184,20 +185,76 @@ static void battery_check(void)
 	/* charged, while plugged in (not said at the start) */
 	if (se.read && full && !se.charged)
 		notify_system(NOTE_BATTERY, NOTE_LOW, "battery-full-charged", _("Battery charged"),
-			      _("You can unplug the charger."));
+			      _("You can unplug the charger."), "battery-full");
 	se.read = true;
 	se.onBattery = battery;
 	se.level = level;
 	se.charged = full;
 }
 
-static int battery_tick(void *data)
+/* the batteries or the charger changed (UPower said so, or the kernel): read again */
+void sysevents_power_changed(void)
 {
+	if (se.ps)
+		battery_check();
+}
+
+#ifdef __linux__
+/* a uevent of the kernel: "change@/devices/...\0ACTION=change\0SUBSYSTEM=power_supply\0..." */
+static int uevent_readable(int fd, uint32_t mask, void *data)
+{
+	char buf[8192];
+	ssize_t n;
+	bool power = false;
+
 	(void)data;
-	battery_check();
-	wl_event_source_timer_update(se.batteryTimer, BATTERY_POLL_MS);
+	if (mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR)) {
+		wl_event_source_remove(se.ueventSource);
+		se.ueventSource = NULL;
+		close(se.uevent);
+		se.uevent = -1;
+		return 0;
+	}
+	while ((n = recv(fd, buf, sizeof(buf) - 1, MSG_DONTWAIT)) > 0) {
+		ssize_t i = 0;
+
+		buf[n] = 0;
+		while (i < n) {
+			if (strcmp(buf + i, "SUBSYSTEM=power_supply") == 0)
+				power = true;
+			i += (ssize_t)strlen(buf + i) + 1;
+		}
+	}
+	if (power)
+		sysevents_power_changed();
 	return 0;
 }
+
+/* the kernel's uevents (as its own, not udev's: nothing between) */
+static void uevent_open(struct wl_event_loop *loop)
+{
+	struct sockaddr_nl addr = { .nl_family = AF_NETLINK, .nl_groups = 1 };
+	int fd = socket(AF_NETLINK, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, NETLINK_KOBJECT_UEVENT);
+
+	if (fd < 0)
+		return;
+	if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+		close(fd);
+		return;
+	}
+	se.uevent = fd;
+	se.ueventSource = wl_event_loop_add_fd(loop, fd, WL_EVENT_READABLE, uevent_readable, NULL);
+	if (se.ueventSource == NULL) {
+		close(fd);
+		se.uevent = -1;
+	}
+}
+#else
+static void uevent_open(struct wl_event_loop *loop)
+{
+	(void)loop;	/* no uevents: UPower's signals alone (sysbus.c) */
+}
+#endif
 
 /* --- the disks ------------------------------------------------------------------------- */
 
@@ -219,12 +276,12 @@ static void disk_check(int i, const char *path, const char *where)
 	avail = (double)fs.f_bavail * (double)fs.f_frsize;
 	/* a few percent of a large disk is still a lot: the percentage counts under 20 GiB free */
 	low = avail < 1.0 * GIB || (avail * 100.0 < total * percent && avail < 20.0 * GIB);
-	if (low && !se.disks[i].low && !quiet()) {
+	if (low && !se.disks[i].low) {
 		if (avail >= GIB)
 			snprintf(body, sizeof(body), _("Only %.1f GB free on %s."), avail / GIB, where);
 		else
 			snprintf(body, sizeof(body), _("Only %.0f MB free on %s."), avail / (1024.0 * 1024.0), where);
-		notify_system(NOTE_DISK, NOTE_NORMAL, "drive-harddisk", _("Low disk space"), body);
+		notify_system(NOTE_DISK, NOTE_NORMAL, "drive-harddisk", _("Low disk space"), body, NULL);
 	}
 	/* room again (a margin, so it does not come and go): said again the next time */
 	if (!low && avail > 1.5 * GIB && avail * 100.0 >= total * percent * 1.2)
@@ -250,7 +307,7 @@ static bool monitors_news(void)
 {
 	struct timespec now;
 
-	if (se.server == NULL || se.server->nested || quiet())
+	if (se.server == NULL || se.server->nested)
 		return false;
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	return now.tv_sec - se.server->started.tv_sec >= QUIET_SECONDS;
@@ -273,7 +330,8 @@ void notify_output_added(struct wlr_output *output)
 	if (!monitors_news())
 		return;
 	monitor_name(output, name, sizeof(name));
-	notify_system(NOTE_DISPLAY, NOTE_LOW, "video-display", _("Monitor connected"), name);
+	notify_system(NOTE_DISPLAY, NOTE_LOW, "video-display", _("Monitor connected"), name,
+		      "device-added");
 }
 
 void notify_output_removed(struct wlr_output *output)
@@ -284,7 +342,8 @@ void notify_output_removed(struct wlr_output *output)
 	if (!monitors_news())
 		return;
 	monitor_name(output, name, sizeof(name));
-	notify_system(NOTE_DISPLAY, NOTE_LOW, "video-display", _("Monitor disconnected"), name);
+	notify_system(NOTE_DISPLAY, NOTE_LOW, "video-display", _("Monitor disconnected"), name,
+		      "device-removed");
 }
 
 /* --- the start and the end ------------------------------------------------------------------ */
@@ -294,6 +353,7 @@ void sysevents_init(struct wm_server *server)
 	struct wl_event_loop *loop = wl_display_get_event_loop(server->display);
 
 	se.server = server;
+	se.uevent = -1;
 	if (!server->nested) {
 		se.ps = power_supply_create(POWER_SUPPLY_DIR);
 		if (se.ps == NULL)
@@ -303,9 +363,8 @@ void sysevents_init(struct wm_server *server)
 			se.ps = NULL;	/* a desktop computer: no battery to watch */
 		}
 		if (se.ps) {
-			se.batteryTimer = wl_event_loop_add_timer(loop, battery_tick, NULL);
-			if (se.batteryTimer)
-				battery_tick(NULL);	/* low already at the start: said now */
+			uevent_open(loop);
+			battery_check();	/* low already at the start: said now */
 		}
 	}
 	se.diskTimer = wl_event_loop_add_timer(loop, disk_tick, NULL);
@@ -315,11 +374,15 @@ void sysevents_init(struct wm_server *server)
 
 void sysevents_finish(void)
 {
-	if (se.batteryTimer)
-		wl_event_source_remove(se.batteryTimer);
+	if (se.ueventSource)
+		wl_event_source_remove(se.ueventSource);
+	if (se.uevent >= 0)
+		close(se.uevent);
+	se.ueventSource = NULL;
+	se.uevent = -1;
 	if (se.diskTimer)
 		wl_event_source_remove(se.diskTimer);
-	se.batteryTimer = se.diskTimer = NULL;
+	se.diskTimer = NULL;
 	if (se.ps)
 		power_supply_destroy(se.ps);
 	se.ps = NULL;

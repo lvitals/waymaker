@@ -3019,3 +3019,69 @@ msgstr "קלאסי"
 
 msgid "Modern"
 msgstr "מודרני"
+
+msgid "Notifications"
+msgstr "התראות"
+
+msgid "Notification Preferences"
+msgstr "העדפות התראות"
+
+msgid "Do not disturb, the applications that notify and the events of the system."
+msgstr "נא לא להפריע, היישומים שמתריעים ואירועי המערכת."
+
+msgid "notifications notify banner popup message alert do not disturb quiet mute silence sound content applications system events network wifi wired ethernet vpn bluetooth battery charger power low disk monitor connected disconnected"
+msgstr "התראות התראה באנר הודעה אזהרה נא לא להפריע שקט השתקה צליל תוכן יישומים מערכת אירועים רשת wifi אלחוטית קווית ethernet vpn bluetooth סוללה מטען חשמל נמוכה דיסק צג מחובר מנותק"
+
+msgid "Do not disturb: only the urgent notifications show"
+msgstr "נא לא להפריע: רק התראות דחופות מוצגות"
+
+msgid "A sound with each notification (when the sounds are on, in Sound)"
+msgstr "צליל עם כל התראה (כשהצלילים פעילים, בצליל)"
+
+msgid "Each notification shows for"
+msgstr "כל התראה מוצגת למשך"
+
+msgid "Show the notifications of the applications"
+msgstr "הצגת ההתראות של היישומים"
+
+msgid "Show the message, not only its title"
+msgstr "הצגת ההודעה, לא רק הכותרת שלה"
+
+msgid "Show the notifications of the system"
+msgstr "הצגת ההתראות של המערכת"
+
+msgid "Wi-Fi, Ethernet and VPN: connected, disconnected, failed"
+msgstr "Wi-Fi,‏ Ethernet ו־VPN: מחובר, מנותק, נכשל"
+
+msgid "Bluetooth devices connected and disconnected"
+msgstr "התקני Bluetooth שהתחברו והתנתקו"
+
+msgid "Battery low or charged, the charger plugged in or out"
+msgstr "סוללה חלשה או טעונה, המטען חובר או נותק"
+
+msgid "Monitors connected and disconnected"
+msgstr "צגים שחוברו ונותקו"
+
+msgid "Little room left on the disks"
+msgstr "מעט מקום פנוי בדיסקים"
+
+msgid "The battery is low at"
+msgstr "הסוללה חלשה ב־"
+
+msgid "The battery is critically low at"
+msgstr "הסוללה חלשה באופן קריטי ב־"
+
+msgid "Allow"
+msgstr "לאפשר"
+
+msgid "Don't Allow"
+msgstr "לא לאפשר"
+
+msgid "Allowed"
+msgstr "מאושר"
+
+msgid "Not allowed"
+msgstr "לא מאושר"
+
+msgid "The applications that asked to notify (each one asks the first time it does)"
+msgstr "היישומים שביקשו להתריע (כל אחד מבקש בפעם הראשונה)"

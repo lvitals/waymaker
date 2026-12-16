@@ -1175,6 +1175,7 @@ int main(int argc, char **argv)
 	if (!server.greeter && !server.screenshot && !(server.nested && shared_bus))
 		filemanager_init(&server);	/* "show in folder" by wmfiles when nothing else serves it */
 	sysevents_init(&server);	/* the battery, the charger, the disks: told by notify.c */
+	sysbus_init(&server);	/* the network, Bluetooth and UPower on the system bus: told by notify.c */
 	/* nested, or driven by a script (tests): programs with profiles never touch the user's own */
 	if ((server.nested || script) && !shared_bus)
 		launchers = profile_launchers();
@@ -1239,6 +1240,7 @@ int main(int argc, char **argv)
 	osk_finish();
 	powerkey_finish();
 	lid_finish();
+	sysbus_finish();
 	sysevents_finish();
 	notify_finish();
 	filemanager_finish();

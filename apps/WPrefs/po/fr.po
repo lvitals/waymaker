@@ -3019,3 +3019,69 @@ msgstr "Classique"
 
 msgid "Modern"
 msgstr "Moderne"
+
+msgid "Notifications"
+msgstr "Notifications"
+
+msgid "Notification Preferences"
+msgstr "Préférences des notifications"
+
+msgid "Do not disturb, the applications that notify and the events of the system."
+msgstr "Ne pas déranger, les applications qui notifient et les événements du système."
+
+msgid "notifications notify banner popup message alert do not disturb quiet mute silence sound content applications system events network wifi wired ethernet vpn bluetooth battery charger power low disk monitor connected disconnected"
+msgstr "notifications notifier bannière bulle message alerte ne pas déranger silence muet son contenu applications système événements réseau wifi filaire ethernet vpn bluetooth batterie chargeur alimentation faible disque moniteur écran connecté déconnecté"
+
+msgid "Do not disturb: only the urgent notifications show"
+msgstr "Ne pas déranger : seules les notifications urgentes s'affichent"
+
+msgid "A sound with each notification (when the sounds are on, in Sound)"
+msgstr "Un son à chaque notification (quand les sons sont activés, dans Son)"
+
+msgid "Each notification shows for"
+msgstr "Chaque notification s'affiche pendant"
+
+msgid "Show the notifications of the applications"
+msgstr "Afficher les notifications des applications"
+
+msgid "Show the message, not only its title"
+msgstr "Afficher le message, pas seulement son titre"
+
+msgid "Show the notifications of the system"
+msgstr "Afficher les notifications du système"
+
+msgid "Wi-Fi, Ethernet and VPN: connected, disconnected, failed"
+msgstr "Wi-Fi, Ethernet et VPN : connecté, déconnecté, échec"
+
+msgid "Bluetooth devices connected and disconnected"
+msgstr "Appareils Bluetooth connectés et déconnectés"
+
+msgid "Battery low or charged, the charger plugged in or out"
+msgstr "Batterie faible ou chargée, chargeur branché ou débranché"
+
+msgid "Monitors connected and disconnected"
+msgstr "Moniteurs connectés et déconnectés"
+
+msgid "Little room left on the disks"
+msgstr "Peu d'espace libre sur les disques"
+
+msgid "The battery is low at"
+msgstr "La batterie est faible à"
+
+msgid "The battery is critically low at"
+msgstr "La batterie est critique à"
+
+msgid "Allow"
+msgstr "Autoriser"
+
+msgid "Don't Allow"
+msgstr "Ne pas autoriser"
+
+msgid "Allowed"
+msgstr "Autorisée"
+
+msgid "Not allowed"
+msgstr "Non autorisée"
+
+msgid "The applications that asked to notify (each one asks the first time it does)"
+msgstr "Les applications qui ont demandé à notifier (chacune le demande la première fois)"

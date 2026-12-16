@@ -6,8 +6,9 @@
  * window-minimized, desktop-switch-left, service-login...), each with
  * a few alternatives, looked up in $XDG_DATA_DIRS/sounds/<SoundTheme>/stereo
  * then in the freedesktop theme, and played by the first player found
- * (pw-play, paplay, canberra-gtk-play), which runs on its own. Off unless
- * DisableSound = NO.
+ * (pw-play, paplay, canberra-gtk-play), which runs on its own. An event not
+ * named here is a name of the specification itself (power-plug,
+ * network-connectivity-lost...). Off unless DisableSound = NO.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -34,6 +35,7 @@ static const struct {
 	{ "workspace-left", { "desktop-switch-left", "desktop-switch", NULL } },
 	{ "workspace-right", { "desktop-switch-right", "desktop-switch", NULL } },
 	{ "warning", { "dialog-warning", NULL } },
+	{ "message", { "message-new-instant", "message", "dialog-information", NULL } },
 };
 
 static bool find_sound(const char *theme, const char *name, char *out, size_t size)
@@ -84,25 +86,26 @@ static const char *player(void)
 void sound_play(const char *event)
 {
 	const char *theme = defaults_string("SoundTheme", "freedesktop"), *play;
+	const char *own[2] = { event, NULL };
+	const char *const *names = own;
 	char file[1200], line[1400];
 	size_t i;
 	int k;
 
-	if (defaults_bool("DisableSound", true) || (play = player()) == NULL)
+	if (event == NULL || *event == 0 || strchr(event, '/') || strchr(event, '\'') ||
+	    defaults_bool("DisableSound", true) || (play = player()) == NULL)
 		return;
-	for (i = 0; i < sizeof(events) / sizeof(events[0]); i++) {
-		if (strcmp(events[i].event, event) != 0)
-			continue;
-		for (k = 0; k < 4 && events[i].names[k]; k++)
-			if (find_sound(theme, events[i].names[k], file, sizeof(file)) ||
-			    find_sound("freedesktop", events[i].names[k], file, sizeof(file))) {
-				if (strcmp(play, "canberra-gtk-play") == 0)
-					snprintf(line, sizeof(line), "%s -f '%s'", play, file);
-				else
-					snprintf(line, sizeof(line), "%s '%s'", play, file);
-				spawn(line);
-				return;
-			}
-		return;
-	}
+	for (i = 0; i < sizeof(events) / sizeof(events[0]); i++)
+		if (strcmp(events[i].event, event) == 0)
+			names = events[i].names;
+	for (k = 0; k < 4 && names[k]; k++)
+		if (find_sound(theme, names[k], file, sizeof(file)) ||
+		    find_sound("freedesktop", names[k], file, sizeof(file))) {
+			if (strcmp(play, "canberra-gtk-play") == 0)
+				snprintf(line, sizeof(line), "%s -f '%s'", play, file);
+			else
+				snprintf(line, sizeof(line), "%s '%s'", play, file);
+			spawn(line);
+			return;
+		}
 }

@@ -370,3 +370,96 @@ msgstr "ללא פס שינוי גודל"
 
 msgid "No Border"
 msgstr "ללא מסגרת"
+
+msgid "Connected to Wi-Fi"
+msgstr "מחובר ל־Wi-Fi"
+
+msgid "Wi-Fi disconnected"
+msgstr "Wi-Fi מנותק"
+
+msgid "Could not connect to Wi-Fi"
+msgstr "לא ניתן להתחבר ל־Wi-Fi"
+
+msgid "Wired network connected"
+msgstr "רשת קווית מחוברת"
+
+msgid "Wired network disconnected"
+msgstr "רשת קווית מנותקת"
+
+msgid "Could not connect to the wired network"
+msgstr "לא ניתן להתחבר לרשת הקווית"
+
+msgid "VPN connected"
+msgstr "VPN מחובר"
+
+msgid "VPN disconnected"
+msgstr "VPN מנותק"
+
+msgid "VPN connection failed"
+msgstr "חיבור VPN נכשל"
+
+msgid "Connected to the network through Bluetooth"
+msgstr "מחובר לרשת דרך Bluetooth"
+
+msgid "Bluetooth network disconnected"
+msgstr "רשת Bluetooth מנותקת"
+
+msgid "Could not connect to the network through Bluetooth"
+msgstr "לא ניתן להתחבר לרשת דרך Bluetooth"
+
+msgid "Mobile broadband connected"
+msgstr "פס רחב סלולרי מחובר"
+
+msgid "Mobile broadband disconnected"
+msgstr "פס רחב סלולרי מנותק"
+
+msgid "Could not connect to mobile broadband"
+msgstr "לא ניתן להתחבר לפס רחב סלולרי"
+
+msgid "Bluetooth device connected"
+msgstr "התקן Bluetooth התחבר"
+
+msgid "Bluetooth device disconnected"
+msgstr "התקן Bluetooth התנתק"
+
+msgid "The device was disconnected."
+msgstr "ההתקן נותק."
+
+msgid "The VPN service stopped."
+msgstr "שירות ה־VPN נעצר."
+
+msgid "No address could be obtained."
+msgstr "לא ניתן היה לקבל כתובת."
+
+msgid "The connection took too long."
+msgstr "החיבור ארך זמן רב מדי."
+
+msgid "The VPN service took too long to start."
+msgstr "שירות ה־VPN התחיל לאט מדי."
+
+msgid "The VPN service could not start."
+msgstr "שירות ה־VPN לא הצליח להתחיל."
+
+msgid "No password was given."
+msgstr "לא ניתנה סיסמה."
+
+msgid "The login was refused."
+msgstr "הכניסה נדחתה."
+
+msgid "A connection it depends on failed."
+msgstr "חיבור שהוא תלוי בו נכשל."
+
+msgid "The device was removed."
+msgstr "ההתקן הוסר."
+
+msgid "Allow"
+msgstr "לאפשר"
+
+msgid "Don't Allow"
+msgstr "לא לאפשר"
+
+msgid "%s wants to show notifications"
+msgstr "%s מבקש להציג התראות"
+
+msgid "You can change it later in the Notifications preferences."
+msgstr "אפשר לשנות זאת בהמשך בהעדפות ההתראות."

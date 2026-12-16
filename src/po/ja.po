@@ -370,3 +370,96 @@ msgstr "リサイズバーなし"
 
 msgid "No Border"
 msgstr "枠なし"
+
+msgid "Connected to Wi-Fi"
+msgstr "Wi-Fi に接続しました"
+
+msgid "Wi-Fi disconnected"
+msgstr "Wi-Fi を切断しました"
+
+msgid "Could not connect to Wi-Fi"
+msgstr "Wi-Fi に接続できませんでした"
+
+msgid "Wired network connected"
+msgstr "有線ネットワークに接続しました"
+
+msgid "Wired network disconnected"
+msgstr "有線ネットワークを切断しました"
+
+msgid "Could not connect to the wired network"
+msgstr "有線ネットワークに接続できませんでした"
+
+msgid "VPN connected"
+msgstr "VPN に接続しました"
+
+msgid "VPN disconnected"
+msgstr "VPN を切断しました"
+
+msgid "VPN connection failed"
+msgstr "VPN 接続に失敗しました"
+
+msgid "Connected to the network through Bluetooth"
+msgstr "Bluetooth 経由でネットワークに接続しました"
+
+msgid "Bluetooth network disconnected"
+msgstr "Bluetooth ネットワークを切断しました"
+
+msgid "Could not connect to the network through Bluetooth"
+msgstr "Bluetooth 経由でネットワークに接続できませんでした"
+
+msgid "Mobile broadband connected"
+msgstr "モバイルブロードバンドに接続しました"
+
+msgid "Mobile broadband disconnected"
+msgstr "モバイルブロードバンドを切断しました"
+
+msgid "Could not connect to mobile broadband"
+msgstr "モバイルブロードバンドに接続できませんでした"
+
+msgid "Bluetooth device connected"
+msgstr "Bluetooth デバイスが接続されました"
+
+msgid "Bluetooth device disconnected"
+msgstr "Bluetooth デバイスが切断されました"
+
+msgid "The device was disconnected."
+msgstr "デバイスが切断されました。"
+
+msgid "The VPN service stopped."
+msgstr "VPN サービスが停止しました。"
+
+msgid "No address could be obtained."
+msgstr "アドレスを取得できませんでした。"
+
+msgid "The connection took too long."
+msgstr "接続に時間がかかりすぎました。"
+
+msgid "The VPN service took too long to start."
+msgstr "VPN サービスの起動に時間がかかりすぎました。"
+
+msgid "The VPN service could not start."
+msgstr "VPN サービスを起動できませんでした。"
+
+msgid "No password was given."
+msgstr "パスワードが入力されませんでした。"
+
+msgid "The login was refused."
+msgstr "ログインが拒否されました。"
+
+msgid "A connection it depends on failed."
+msgstr "依存する接続が失敗しました。"
+
+msgid "The device was removed."
+msgstr "デバイスが取り外されました。"
+
+msgid "Allow"
+msgstr "許可"
+
+msgid "Don't Allow"
+msgstr "許可しない"
+
+msgid "%s wants to show notifications"
+msgstr "%s が通知の表示を求めています"
+
+msgid "You can change it later in the Notifications preferences."
+msgstr "あとで通知の設定で変更できます。"

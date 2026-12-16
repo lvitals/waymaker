@@ -88,6 +88,12 @@ msgstr ""
 msgid "Does nothing"
 msgstr ""
 
+msgid "Left"
+msgstr ""
+
+msgid "Right"
+msgstr ""
+
 msgid "Rolls it up under the title bar"
 msgstr ""
 
@@ -1087,6 +1093,18 @@ msgstr ""
 msgid "default applications programs web browser mail music video photos terminal files screenshot open with mime type association category"
 msgstr ""
 
+msgid "Notifications"
+msgstr ""
+
+msgid "Notification Preferences"
+msgstr ""
+
+msgid "Do not disturb, the applications that notify and the events of the system."
+msgstr ""
+
+msgid "notifications notify banner popup message alert do not disturb quiet mute silence sound content applications system events network wifi wired ethernet vpn bluetooth battery charger power low disk monitor connected disconnected"
+msgstr ""
+
 msgid "Background"
 msgstr ""
 
@@ -1150,10 +1168,13 @@ msgstr ""
 msgid "Open them on the monitor"
 msgstr ""
 
-msgid "Buttons"
+msgid "Window titles"
 msgstr ""
 
 msgid "Title bar and frame"
+msgstr ""
+
+msgid "Buttons"
 msgstr ""
 
 msgid "Size of the round buttons (modern)"
@@ -1358,9 +1379,6 @@ msgid "Interface, bold (titles of panels)"
 msgstr ""
 
 msgid "Monospace (terminals)"
-msgstr ""
-
-msgid "Window titles"
 msgstr ""
 
 msgid "Main menu titles"
@@ -1595,6 +1613,54 @@ msgid "When the lid is closed"
 msgstr ""
 
 msgid "Lid"
+msgstr ""
+
+msgid "Do not disturb: only the urgent notifications show"
+msgstr ""
+
+msgid "A sound with each notification (when the sounds are on, in Sound)"
+msgstr ""
+
+msgid "Each notification shows for"
+msgstr ""
+
+msgid "Show the notifications of the applications"
+msgstr ""
+
+msgid "Applications"
+msgstr ""
+
+msgid "Show the message, not only its title"
+msgstr ""
+
+msgid "The applications that asked to notify (each one asks the first time it does)"
+msgstr ""
+
+msgid "Show the notifications of the system"
+msgstr ""
+
+msgid "Wi-Fi, Ethernet and VPN: connected, disconnected, failed"
+msgstr ""
+
+msgid "Bluetooth devices connected and disconnected"
+msgstr ""
+
+msgid "Battery low or charged, the charger plugged in or out"
+msgstr ""
+
+msgid "Monitors connected and disconnected"
+msgstr ""
+
+msgid "Little room left on the disks"
+msgstr ""
+
+msgid "The battery is low at"
+msgstr ""
+
+msgid "Battery"
+msgstr ""
+
+msgid "The battery is critically low at"
 msgstr ""
 
 msgid "Mod"
@@ -2323,6 +2389,21 @@ msgstr ""
 msgid "Math equations"
 msgstr ""
 
+msgid "Allowed"
+msgstr ""
+
+msgid "Not allowed"
+msgstr ""
+
+msgid "Allow"
+msgstr ""
+
+msgid "Don't Allow"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
 msgid "Default"
 msgstr ""
 
@@ -2330,6 +2411,12 @@ msgid "Choose..."
 msgstr ""
 
 msgid "Click to choose the color in the color panel."
+msgstr ""
+
+msgid "Classic"
+msgstr ""
+
+msgid "Modern"
 msgstr ""
 
 msgid "Double tap"
@@ -2467,9 +2554,6 @@ msgstr ""
 msgid "Run a command..."
 msgstr ""
 
-msgid "Remove"
-msgstr ""
-
 msgid "Add"
 msgstr ""
 
@@ -2564,12 +2648,6 @@ msgid "Browse..."
 msgstr ""
 
 msgid "Image"
-msgstr ""
-
-msgid "Left"
-msgstr ""
-
-msgid "Right"
 msgstr ""
 
 msgid "Each entry its texture"
@@ -3079,9 +3157,6 @@ msgstr ""
 msgid "Other Application..."
 msgstr ""
 
-msgid "Applications"
-msgstr ""
-
 msgid "Add Category..."
 msgstr ""
 
@@ -3098,9 +3173,6 @@ msgid "Screen"
 msgstr ""
 
 msgid "Keyboard light"
-msgstr ""
-
-msgid "Battery"
 msgstr ""
 
 msgid "Battery %d"
@@ -3536,10 +3608,4 @@ msgid "Suspend when inactive for"
 msgstr ""
 
 msgid "WPrefs: no page \"%s\". The pages:\n"
-msgstr ""
-
-msgid "Classic"
-msgstr ""
-
-msgid "Modern"
 msgstr ""

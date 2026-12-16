@@ -552,7 +552,7 @@ static const char *const scrollerVisibilityTitles[] = { N_("When scrolling (over
 enum { S_WINDOWS, S_FOCUS, S_WORKSPACE, S_HOTCORNERS, S_MENU, S_MENUEDIT, S_DOCK, S_ICONS, S_DISPLAYS, S_APPEARANCE,
        S_TEXTURES, S_THEMES, S_FONTS, S_MOUSE, S_TOUCHPAD, S_TOUCH, S_KEYBOARD, S_CONFIG, S_KEYS, S_PATHS, S_SWITCHING,
        S_LANGUAGE, S_SOUND, S_SESSION, S_ABOUT, S_NETWORK, S_BLUETOOTH, S_POWER, S_DOCKAPPS, S_WIRED, S_VPN,
-       S_SCREENSHOTS, S_USERS, S_DEFAULTAPPS, S_COUNT };
+       S_SCREENSHOTS, S_USERS, S_DEFAULTAPPS, S_NOTIFICATIONS, S_COUNT };
 
 /*
  * A page: its id opens it from anywhere (WPrefs mouse, a key shortcut, a
@@ -672,6 +672,11 @@ static const struct {
 	  N_("The applications that open links, files and folders."),
 	  N_("default applications programs web browser mail music video photos terminal files screenshot open with "
 	     "mime type association category") },
+	{ "notifications", N_("Notifications"), N_("Notification Preferences"), "notifications.svg",
+	  N_("Do not disturb, the applications that notify and the events of the system."),
+	  N_("notifications notify banner popup message alert do not disturb quiet mute silence sound content "
+	     "applications system events network wifi wired ethernet vpn bluetooth battery charger power low disk "
+	     "monitor connected disconnected") },
 };
 
 /*
@@ -681,7 +686,7 @@ static const struct {
 static int sidebarOrder[] = {
 	S_APPEARANCE, S_THEMES, S_TEXTURES, S_FONTS, S_CONFIG,
 	S_WORKSPACE, S_DOCK, S_ICONS, S_HOTCORNERS, S_DOCKAPPS, S_MENU, S_MENUEDIT,
-	S_WINDOWS, S_FOCUS, S_SWITCHING, S_KEYS, S_DEFAULTAPPS,
+	S_WINDOWS, S_FOCUS, S_SWITCHING, S_KEYS, S_DEFAULTAPPS, S_NOTIFICATIONS,
 	S_DISPLAYS, S_MOUSE, S_TOUCHPAD, S_TOUCH, S_KEYBOARD, S_NETWORK, S_WIRED, S_VPN, S_BLUETOOTH,
 	S_LANGUAGE, S_SOUND, S_POWER, S_SESSION, S_USERS, S_SCREENSHOTS, S_PATHS, S_ABOUT,
 };
@@ -1051,6 +1056,35 @@ static Option options[] = {
 	  powerTitles, N_("Power button"), NULL, NULL, NULL, NULL, 0 },
 	{ S_POWER, "LidCloseAction", N_("When the lid is closed"), "System", CHOICE, lidChoices, lidTitles, N_("Lid"),
 	  NULL, NULL, NULL, NULL, 0 },
+	/* the notifications (src/notify.c): what shows, of the applications and of the system */
+	{ S_NOTIFICATIONS, "DoNotDisturb", N_("Do not disturb: only the urgent notifications show"), "NO", SWITCH,
+	  NULL, NULL, N_("Notifications"), NULL, NULL, NULL, NULL, 0 },
+	{ S_NOTIFICATIONS, "NotificationSound", N_("A sound with each notification (when the sounds are on, in Sound)"),
+	  "YES", SWITCH, NULL, NULL, N_("Notifications"), NULL, NULL, NULL, NULL, 0 },
+	{ S_NOTIFICATIONS, "NotificationTimeout", N_("Each notification shows for"), "6000", SLIDER, NULL, NULL,
+	  N_("Notifications"), NULL, NULL, NULL, NULL, 0 },
+	{ S_NOTIFICATIONS, "DisableNotifications", N_("Show the notifications of the applications"), "NO", NOT_SWITCH,
+	  NULL, NULL, N_("Applications"), NULL, NULL, NULL, NULL, 0 },
+	{ S_NOTIFICATIONS, "NotificationShowContent", N_("Show the message, not only its title"), "YES", SWITCH, NULL,
+	  NULL, N_("Applications"), NULL, NULL, NULL, NULL, 0 },
+	{ S_NOTIFICATIONS, "NotificationApps",
+	  N_("The applications that asked to notify (each one asks the first time it does)"), "", PLIST, NULL, NULL, N_("Applications"), NULL, NULL, NULL, NULL, 0 },
+	{ S_NOTIFICATIONS, "DisableSystemNotifications", N_("Show the notifications of the system"), "NO", NOT_SWITCH,
+	  NULL, NULL, N_("System"), NULL, NULL, NULL, NULL, 0 },
+	{ S_NOTIFICATIONS, "NotifyNetwork", N_("Wi-Fi, Ethernet and VPN: connected, disconnected, failed"), "YES",
+	  SWITCH, NULL, NULL, N_("System"), NULL, NULL, NULL, NULL, 0 },
+	{ S_NOTIFICATIONS, "NotifyBluetooth", N_("Bluetooth devices connected and disconnected"), "YES", SWITCH, NULL,
+	  NULL, N_("System"), NULL, NULL, NULL, NULL, 0 },
+	{ S_NOTIFICATIONS, "NotifyPower", N_("Battery low or charged, the charger plugged in or out"), "YES", SWITCH,
+	  NULL, NULL, N_("System"), NULL, NULL, NULL, NULL, 0 },
+	{ S_NOTIFICATIONS, "NotifyMonitors", N_("Monitors connected and disconnected"), "YES", SWITCH, NULL, NULL,
+	  N_("System"), NULL, NULL, NULL, NULL, 0 },
+	{ S_NOTIFICATIONS, "NotifyDisks", N_("Little room left on the disks"), "YES", SWITCH, NULL, NULL, N_("System"),
+	  NULL, NULL, NULL, NULL, 0 },
+	{ S_NOTIFICATIONS, "BatteryLowLevel", N_("The battery is low at"), "10", SLIDER, NULL, NULL, N_("Battery"),
+	  NULL, NULL, NULL, NULL, 0 },
+	{ S_NOTIFICATIONS, "BatteryCriticalLevel", N_("The battery is critically low at"), "5", SLIDER, NULL, NULL,
+	  N_("Battery"), NULL, NULL, NULL, NULL, 0 },
 	/* Mod of the shortcuts: a popup over the list (createKeys) */
 	{ S_KEYS, "ModifierKey", N_("Mod"), "Mod1", CHOICE, modifierKeys, modifierKeyTitles, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "RootMenuKey", N_("Open applications menu"), "F12", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
@@ -1635,6 +1669,7 @@ static void hotCornersRedraw(void);
 static void relayoutHotCorners(void);
 
 static void showOcrLanguages(void);
+static void showNotifyApps(void);
 static void showShotColor(void);
 static void showTitleButtons(void);
 
@@ -1705,6 +1740,8 @@ static void showValues(int section)
 		showLookCards();
 	if (section == S_DEFAULTAPPS)
 		defaultAppsShown();
+	if (section == S_NOTIFICATIONS)
+		showNotifyApps();
 }
 
 /* when a file was written, in nanoseconds: two writes in the same second both seen */
@@ -2534,6 +2571,9 @@ static const struct {
 	{ "TouchpadSpeed", 0, 40, 1, 10, "" },
 	{ "KeyboardRepeatDelay", 100, 1500, 25, 1, "ms" },
 	{ "KeyboardRepeatRate", 5, 80, 1, 1, N_("a second") },
+	{ "NotificationTimeout", 2000, 30000, 500, 1, "ms" },
+	{ "BatteryLowLevel", 5, 30, 1, 1, "%" },
+	{ "BatteryCriticalLevel", 2, 15, 1, 1, "%" },
 };
 
 /* the labels of the sliders' values, beside them */
@@ -2635,6 +2675,8 @@ static Bool optionHidden(const Option *o)
 	}
 	if (strcmp(o->key, "AllowVolumeAbove100") == 0)
 		return !pactl;
+	if (strcmp(o->key, "BatteryLowLevel") == 0 || strcmp(o->key, "BatteryCriticalLevel") == 0)
+		return !battery;
 	if (strcmp(o->key, "AutoSuspendOnBattery") == 0)
 		return !battery;
 	if (strcmp(o->key, "PowerSaverOnLowBattery") == 0)
@@ -3157,6 +3199,216 @@ static void ocrClicked(WMWidget *w, void *data)
 	WMRedisplayWidget(ocr.list);
 }
 
+/*
+ * The applications that asked to notify (NotificationApps: a dictionary of
+ * their desktop-entry id, or their name, and YES or NO): asked by the
+ * compositor the first time each one notifies, its answer kept there. A row
+ * each, by name, with its icon and whether it may; Allow, Don't Allow and
+ * Remove (asked again the next time it notifies) for the row selected.
+ */
+#define NOTIFY_APP_ICON 24
+
+static struct {
+	WMList *list;
+	WMButton *allow, *deny, *remove;
+	WMBox *buttons;	/* under the list */
+	int n;
+	char **keys;	/* by row */
+	Bool *allowed;
+	WMPixmap **icons;	/* made when first painted; NULL: not yet or none */
+	Bool *iconTried;
+	Option *option;
+} na;
+
+static int naCompare(const void *a, const void *b)
+{
+	const char *ka = *(char *const *)a, *kb = *(char *const *)b;
+	WMDesktopEntry *ea = WMFindApplication(ka), *eb = WMFindApplication(kb);
+	int r = strcoll(ea ? WMDesktopEntryName(ea) : ka, eb ? WMDesktopEntryName(eb) : kb);
+
+	return r ? r : strcmp(ka, kb);
+}
+
+static void naFree(void)
+{
+	int i;
+
+	for (i = 0; i < na.n; i++) {
+		if (na.icons[i])
+			WMReleasePixmap(na.icons[i]);
+		wfree(na.keys[i]);
+	}
+	wfree(na.keys);
+	wfree(na.allowed);
+	wfree(na.icons);
+	wfree(na.iconTried);
+	na.keys = NULL;
+	na.allowed = na.iconTried = NULL;
+	na.icons = NULL;
+	na.n = 0;
+}
+
+/* a row: the application's icon, its name, and whether it may at the right */
+static void drawNotifyAppRow(WMList *list, int index, WMPainter *p, char *text, int state, WMRect *rect)
+{
+	WMScreen *scr = WMWidgetScreen(list);
+	Bool in = index >= 0 && index < na.n, selected = (state & WLDSSelected) != 0;
+	WMColor *ink = WMListItemTextColor(scr, state & (WLDSSelected | WLDSDisabled));
+	WMColor *dim = selected ? NULL : WMDisabledTextColor(scr);
+	WMFont *font = WMDefaultSystemFont(scr);
+	int x = rect->pos.x + 6, h = (int)rect->size.height, right = rect->pos.x + (int)rect->size.width - 8;
+
+	if (in && !na.iconTried[index]) {
+		WMDesktopEntry *e = WMFindApplication(na.keys[index]);
+		const char *icon = e ? WMDesktopEntryIcon(e) : NULL;
+
+		na.iconTried[index] = True;
+		na.icons[index] = WMCreateScalableIconPixmap(scr, icon && *icon ? icon : "application-x-executable",
+							     NOTIFY_APP_ICON);
+	}
+	if (in && na.icons[index])
+		WMPaintPixmap(p, na.icons[index], x, rect->pos.y + (h - NOTIFY_APP_ICON) / 2);
+	x += NOTIFY_APP_ICON + 10;
+	if (font) {
+		int y = rect->pos.y + (h - (int)WMFontHeight(font)) / 2;
+
+		if (in) {
+			const char *s = na.allowed[index] ? _("Allowed") : _("Not allowed");
+
+			right -= WMWidthOfString(font, s, (int)strlen(s));
+			WMPaintString(p, font, dim ? dim : ink, right, y, s, -1);
+		}
+		WMPaintString(p, font, ink, x, y, text ? text : "", -1);
+		WMReleaseFont(font);
+	}
+	if (dim)
+		WMReleaseColor(dim);
+	WMReleaseColor(ink);
+}
+
+static unsigned notifyAppRowHeight(void)
+{
+	WMFont *font = WMDefaultSystemFont(wp.scr);
+	unsigned h = NOTIFY_APP_ICON + 8;
+
+	if (font) {
+		h = WMAX(h, WMFontHeight(font) + 8);
+		WMReleaseFont(font);
+	}
+	return h;
+}
+
+static void notifyAppSelected(WMWidget *w, void *data)
+{
+	int row = WMGetListSelectedItemRow(na.list);
+
+	(void)w;
+	(void)data;
+	WMSetButtonEnabled(na.allow, row >= 0 && row < na.n && !na.allowed[row]);
+	WMSetButtonEnabled(na.deny, row >= 0 && row < na.n && na.allowed[row]);
+	WMSetButtonEnabled(na.remove, row >= 0 && row < na.n);
+}
+
+/* the list as the value says */
+static void showNotifyApps(void)
+{
+	WMPropList *apps, *keys;
+	char *selected = NULL;
+	int i, row;
+
+	if (na.list == NULL || na.option == NULL)
+		return;
+	row = WMGetListSelectedItemRow(na.list);
+	if (row >= 0 && row < na.n)
+		selected = wstrdup(na.keys[row]);
+	naFree();
+	apps = WMCreatePropListFromDescription(*na.option->value ? na.option->value : "{}");
+	keys = apps && WMIsPLDictionary(apps) ? WMGetPLDictionaryKeys(apps) : NULL;
+	na.n = keys ? WMGetPropListItemCount(keys) : 0;
+	na.keys = wmalloc(sizeof(char *) * (size_t)(na.n + 1));
+	na.allowed = wmalloc(sizeof(Bool) * (size_t)(na.n + 1));
+	na.icons = wmalloc(sizeof(WMPixmap *) * (size_t)(na.n + 1));
+	na.iconTried = wmalloc(sizeof(Bool) * (size_t)(na.n + 1));
+	for (i = 0; i < na.n; i++)
+		na.keys[i] = wstrdup(WMGetFromPLString(WMGetFromPLArray(keys, i)));
+	qsort(na.keys, (size_t)na.n, sizeof(na.keys[0]), naCompare);
+	WMClearList(na.list);
+	row = -1;
+	for (i = 0; i < na.n; i++) {
+		WMPropList *k = WMCreatePLString(na.keys[i]), *v = WMGetFromPLDictionary(apps, k);
+		WMDesktopEntry *e = WMFindApplication(na.keys[i]);
+
+		na.allowed[i] = v && WMIsPLString(v) && strcasecmp(WMGetFromPLString(v), "YES") == 0;
+		WMAddListItem(na.list, e ? WMDesktopEntryName(e) : na.keys[i]);
+		if (selected && strcmp(selected, na.keys[i]) == 0)
+			row = i;
+		WMReleasePropList(k);
+	}
+	if (row >= 0)
+		WMSelectListItem(na.list, row);
+	wfree(selected);
+	if (keys)
+		WMReleasePropList(keys);
+	if (apps)
+		WMReleasePropList(apps);
+	notifyAppSelected(NULL, NULL);
+	WMRedisplayWidget(na.list);
+}
+
+/* the row selected allowed (1), not allowed (0) or forgotten (-1): the value written again */
+static void notifyAppDecide(WMWidget *w, void *data)
+{
+	int row = WMGetListSelectedItemRow(na.list), what = (int)(intptr_t)data;
+	WMPropList *apps, *k;
+	char *desc;
+
+	(void)w;
+	if (row < 0 || row >= na.n)
+		return;
+	apps = WMCreatePropListFromDescription(*na.option->value ? na.option->value : "{}");
+	if (apps == NULL || !WMIsPLDictionary(apps)) {
+		if (apps)
+			WMReleasePropList(apps);
+		apps = WMCreatePLDictionary(NULL, NULL);
+	}
+	k = WMCreatePLString(na.keys[row]);
+	if (what < 0) {
+		WMRemoveFromPLDictionary(apps, k);
+	} else {
+		WMPropList *v = WMCreatePLString(what ? "YES" : "NO");
+
+		WMPutInPLDictionary(apps, k, v);
+		WMReleasePropList(v);
+	}
+	desc = WMGetPropListDescription(apps, False);
+	setValue(na.option, WMGetPropListItemCount(apps) ? desc : "");
+	wfree(desc);
+	WMReleasePropList(k);
+	WMReleasePropList(apps);
+	showNotifyApps();
+}
+
+/* Allow, Don't Allow, Remove: in a row under the list, at its right */
+static void createNotifyAppButtons(WMWidget *parent)
+{
+	static const char *const titles[] = { N_("Allow"), N_("Don't Allow"), N_("Remove") };
+	static const int what[] = { 1, 0, -1 };
+	WMButton **b[] = { &na.allow, &na.deny, &na.remove };
+	int i;
+
+	na.buttons = WMCreateRowBox(parent);
+	WMSetBoxSpacing(na.buttons, 8);
+	WMAddBoxSpace(na.buttons, 0, True);
+	for (i = 0; i < 3; i++) {
+		*b[i] = WMCreateButton(na.buttons, WBTMomentaryPush);
+		WMSetButtonText(*b[i], _(titles[i]));
+		WMSetButtonAction(*b[i], notifyAppDecide, (void *)(intptr_t)what[i]);
+		WMSetButtonEnabled(*b[i], False);
+		WMAddBoxWidget(na.buttons, *b[i], False, False);
+	}
+	WMMapSubwidgets(na.buttons);
+}
+
 /* the rows of a section in titled frames, one after another (Window Maker's look) */
 static void layoutSection(int section)
 {
@@ -3283,6 +3535,7 @@ static void layoutSection(int section)
 			y += 28;
 			break;
 		}
+		case PLIST:	/* those with a widget of their page's own; the others have no row */
 		case CUSTOM:
 			if (strcmp(o->key, "TitleBarButtons") == 0) {
 				WMLabel *l = WMCreateLabel(frame);
@@ -3328,6 +3581,22 @@ static void layoutSection(int section)
 				o->labelWidget = l;
 				o->frameIndex = wp.nframes[section] - 1;
 				y += 130;
+			}
+			if (strcmp(o->key, "NotificationApps") == 0) {
+				WMLabel *l = WMCreateLabel(frame);
+
+				WMSetLabelText(l, _(o->label));
+				na.list = WMCreateList(frame);
+				WMSetListAllowEmptySelection(na.list, True);
+				WMSetListUserDrawProc(na.list, drawNotifyAppRow);
+				WMSetListUserDrawItemHeight(na.list, (unsigned short)notifyAppRowHeight());
+				WMSetListAction(na.list, notifyAppSelected, NULL);
+				createNotifyAppButtons((WMWidget *)frame);
+				na.option = o;
+				o->widget = na.list;
+				o->labelWidget = l;
+				o->frameIndex = wp.nframes[section] - 1;
+				y += 260;
 			}
 			break;
 		case COUNTER:
@@ -3643,8 +3912,9 @@ static void buildOptionFrame(int section, int f, WMFont *font)
 		row = WMCreateRowBox(into);
 		WMSetBoxSpacing(row, 10);
 		optionRows[i] = row;
-		if (o->kind == CUSTOM && (o->widget == (WMWidget *)ocr.list || o->widget == tb.area)) {
-			/* a list (the languages read): its label over it, as wide as the frame */
+		if (o->widget == (WMWidget *)ocr.list || o->widget == (WMWidget *)na.list || o->widget == tb.area) {
+			/* a list (the languages read, the applications that notify): its label over it, as wide as the
+			 * frame; the applications' buttons under it */
 			WMSetBoxHorizontal(row, False);
 			WMSetBoxSpacing(row, 4);
 			if (o->labelWidget) {
@@ -3653,6 +3923,10 @@ static void buildOptionFrame(int section, int f, WMFont *font)
 				WMAddBoxWidget(row, o->labelWidget, False, True);
 			}
 			WMAddBoxWidget(row, o->widget, False, True);
+			if (o->widget == (WMWidget *)na.list && na.buttons) {
+				WMReparentWidget(na.buttons, row, 0, 0);
+				WMAddBoxWidget(row, na.buttons, False, True);
+			}
 		} else if (o->kind == COUNTER) {
 			/* no label: the drawing and its buttons, centered */
 			WMAddBoxSpace(row, 0, True);
@@ -3800,12 +4074,15 @@ static int layoutOptionFrame(int section, int f, int fw, WMFont *font)
 			WMSetWidgetPreferredSize(o->widget, 60, 28);	/* as the other color wells */
 			if (shotColorBox)
 				WMSetWidgetPreferredSize(shotColorBox, (unsigned)cw, 28);	/* the page's column */
-		} else if (o->kind == CUSTOM) {
-			/* the frame's width, five rows at a time */
+		} else if (o->kind == CUSTOM || o->widget == (WMWidget *)na.list) {
+			/* the frame's width, five rows at a time (the applications: seven) */
 			if (o->labelWidget)
 				WMSetWidgetPreferredSize(o->labelWidget, (unsigned)(fw - 30), 0);
 			WMSetWidgetPreferredSize(o->widget, (unsigned)(fw - 30),
-						 (unsigned)(5 * WMGetListItemHeight((WMList *)o->widget) + 4));
+						 (unsigned)((o->widget == (WMWidget *)na.list ? 7 : 5) *
+							    WMGetListItemHeight((WMList *)o->widget) + 4));
+			if (o->widget == (WMWidget *)na.list && na.buttons)
+				WMSetWidgetPreferredSize(na.buttons, (unsigned)(fw - 30), 0);
 		} else {
 			WMSetWidgetPreferredSize(o->widget, (unsigned)cw, 0);
 		}

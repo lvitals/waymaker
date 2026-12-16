@@ -370,3 +370,96 @@ msgstr "Sem barra de redimensionar"
 
 msgid "No Border"
 msgstr "Sem borda"
+
+msgid "Connected to Wi-Fi"
+msgstr "Conectado ao Wi-Fi"
+
+msgid "Wi-Fi disconnected"
+msgstr "Wi-Fi desconectado"
+
+msgid "Could not connect to Wi-Fi"
+msgstr "Não foi possível conectar ao Wi-Fi"
+
+msgid "Wired network connected"
+msgstr "Rede cabeada conectada"
+
+msgid "Wired network disconnected"
+msgstr "Rede cabeada desconectada"
+
+msgid "Could not connect to the wired network"
+msgstr "Não foi possível conectar à rede cabeada"
+
+msgid "VPN connected"
+msgstr "VPN conectada"
+
+msgid "VPN disconnected"
+msgstr "VPN desconectada"
+
+msgid "VPN connection failed"
+msgstr "Falha na conexão VPN"
+
+msgid "Connected to the network through Bluetooth"
+msgstr "Conectado à rede pelo Bluetooth"
+
+msgid "Bluetooth network disconnected"
+msgstr "Rede Bluetooth desconectada"
+
+msgid "Could not connect to the network through Bluetooth"
+msgstr "Não foi possível conectar à rede pelo Bluetooth"
+
+msgid "Mobile broadband connected"
+msgstr "Banda larga móvel conectada"
+
+msgid "Mobile broadband disconnected"
+msgstr "Banda larga móvel desconectada"
+
+msgid "Could not connect to mobile broadband"
+msgstr "Não foi possível conectar à banda larga móvel"
+
+msgid "Bluetooth device connected"
+msgstr "Dispositivo Bluetooth conectado"
+
+msgid "Bluetooth device disconnected"
+msgstr "Dispositivo Bluetooth desconectado"
+
+msgid "The device was disconnected."
+msgstr "O dispositivo foi desconectado."
+
+msgid "The VPN service stopped."
+msgstr "O serviço de VPN parou."
+
+msgid "No address could be obtained."
+msgstr "Não foi possível obter um endereço."
+
+msgid "The connection took too long."
+msgstr "A conexão demorou demais."
+
+msgid "The VPN service took too long to start."
+msgstr "O serviço de VPN demorou demais para iniciar."
+
+msgid "The VPN service could not start."
+msgstr "O serviço de VPN não pôde iniciar."
+
+msgid "No password was given."
+msgstr "Nenhuma senha foi informada."
+
+msgid "The login was refused."
+msgstr "O login foi recusado."
+
+msgid "A connection it depends on failed."
+msgstr "Uma conexão da qual ela depende falhou."
+
+msgid "The device was removed."
+msgstr "O dispositivo foi removido."
+
+msgid "Allow"
+msgstr "Permitir"
+
+msgid "Don't Allow"
+msgstr "Não permitir"
+
+msgid "%s wants to show notifications"
+msgstr "%s quer mostrar notificações"
+
+msgid "You can change it later in the Notifications preferences."
+msgstr "Você pode mudar isso depois nas preferências de Notificações."

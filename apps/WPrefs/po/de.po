@@ -3019,3 +3019,69 @@ msgstr "Klassisch"
 
 msgid "Modern"
 msgstr "Modern"
+
+msgid "Notifications"
+msgstr "Benachrichtigungen"
+
+msgid "Notification Preferences"
+msgstr "Benachrichtigungseinstellungen"
+
+msgid "Do not disturb, the applications that notify and the events of the system."
+msgstr "Nicht stören, die Anwendungen, die benachrichtigen, und die Ereignisse des Systems."
+
+msgid "notifications notify banner popup message alert do not disturb quiet mute silence sound content applications system events network wifi wired ethernet vpn bluetooth battery charger power low disk monitor connected disconnected"
+msgstr "benachrichtigungen benachrichtigen banner meldung nachricht hinweis nicht stören ruhe stumm stummschalten ton inhalt anwendungen system ereignisse netzwerk wlan kabel ethernet vpn bluetooth akku batterie ladegerät strom niedrig festplatte monitor verbunden getrennt"
+
+msgid "Do not disturb: only the urgent notifications show"
+msgstr "Nicht stören: nur dringende Benachrichtigungen erscheinen"
+
+msgid "A sound with each notification (when the sounds are on, in Sound)"
+msgstr "Ein Ton bei jeder Benachrichtigung (wenn die Töne an sind, unter Klang)"
+
+msgid "Each notification shows for"
+msgstr "Jede Benachrichtigung erscheint für"
+
+msgid "Show the notifications of the applications"
+msgstr "Die Benachrichtigungen der Anwendungen zeigen"
+
+msgid "Show the message, not only its title"
+msgstr "Die Nachricht zeigen, nicht nur ihren Titel"
+
+msgid "Show the notifications of the system"
+msgstr "Die Benachrichtigungen des Systems zeigen"
+
+msgid "Wi-Fi, Ethernet and VPN: connected, disconnected, failed"
+msgstr "WLAN, Ethernet und VPN: verbunden, getrennt, fehlgeschlagen"
+
+msgid "Bluetooth devices connected and disconnected"
+msgstr "Bluetooth-Geräte verbunden und getrennt"
+
+msgid "Battery low or charged, the charger plugged in or out"
+msgstr "Akku schwach oder geladen, Ladegerät ein- oder ausgesteckt"
+
+msgid "Monitors connected and disconnected"
+msgstr "Monitore angeschlossen und getrennt"
+
+msgid "Little room left on the disks"
+msgstr "Wenig Platz auf den Festplatten"
+
+msgid "The battery is low at"
+msgstr "Der Akku ist schwach bei"
+
+msgid "The battery is critically low at"
+msgstr "Der Akku ist kritisch schwach bei"
+
+msgid "Allow"
+msgstr "Erlauben"
+
+msgid "Don't Allow"
+msgstr "Nicht erlauben"
+
+msgid "Allowed"
+msgstr "Erlaubt"
+
+msgid "Not allowed"
+msgstr "Nicht erlaubt"
+
+msgid "The applications that asked to notify (each one asks the first time it does)"
+msgstr "Die Anwendungen, die benachrichtigen wollten (jede fragt beim ersten Mal)"

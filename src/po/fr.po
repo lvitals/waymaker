@@ -370,3 +370,96 @@ msgstr "Sans barre de redimensionnement"
 
 msgid "No Border"
 msgstr "Sans bordure"
+
+msgid "Connected to Wi-Fi"
+msgstr "Connecté au Wi-Fi"
+
+msgid "Wi-Fi disconnected"
+msgstr "Wi-Fi déconnecté"
+
+msgid "Could not connect to Wi-Fi"
+msgstr "Impossible de se connecter au Wi-Fi"
+
+msgid "Wired network connected"
+msgstr "Réseau filaire connecté"
+
+msgid "Wired network disconnected"
+msgstr "Réseau filaire déconnecté"
+
+msgid "Could not connect to the wired network"
+msgstr "Impossible de se connecter au réseau filaire"
+
+msgid "VPN connected"
+msgstr "VPN connecté"
+
+msgid "VPN disconnected"
+msgstr "VPN déconnecté"
+
+msgid "VPN connection failed"
+msgstr "Échec de la connexion VPN"
+
+msgid "Connected to the network through Bluetooth"
+msgstr "Connecté au réseau par Bluetooth"
+
+msgid "Bluetooth network disconnected"
+msgstr "Réseau Bluetooth déconnecté"
+
+msgid "Could not connect to the network through Bluetooth"
+msgstr "Impossible de se connecter au réseau par Bluetooth"
+
+msgid "Mobile broadband connected"
+msgstr "Haut débit mobile connecté"
+
+msgid "Mobile broadband disconnected"
+msgstr "Haut débit mobile déconnecté"
+
+msgid "Could not connect to mobile broadband"
+msgstr "Impossible de se connecter au haut débit mobile"
+
+msgid "Bluetooth device connected"
+msgstr "Appareil Bluetooth connecté"
+
+msgid "Bluetooth device disconnected"
+msgstr "Appareil Bluetooth déconnecté"
+
+msgid "The device was disconnected."
+msgstr "L'appareil a été déconnecté."
+
+msgid "The VPN service stopped."
+msgstr "Le service VPN s'est arrêté."
+
+msgid "No address could be obtained."
+msgstr "Aucune adresse n'a pu être obtenue."
+
+msgid "The connection took too long."
+msgstr "La connexion a pris trop de temps."
+
+msgid "The VPN service took too long to start."
+msgstr "Le service VPN a mis trop de temps à démarrer."
+
+msgid "The VPN service could not start."
+msgstr "Le service VPN n'a pas pu démarrer."
+
+msgid "No password was given."
+msgstr "Aucun mot de passe n'a été donné."
+
+msgid "The login was refused."
+msgstr "La connexion a été refusée."
+
+msgid "A connection it depends on failed."
+msgstr "Une connexion dont elle dépend a échoué."
+
+msgid "The device was removed."
+msgstr "L'appareil a été retiré."
+
+msgid "Allow"
+msgstr "Autoriser"
+
+msgid "Don't Allow"
+msgstr "Ne pas autoriser"
+
+msgid "%s wants to show notifications"
+msgstr "%s veut afficher des notifications"
+
+msgid "You can change it later in the Notifications preferences."
+msgstr "Vous pourrez le changer plus tard dans les préférences des notifications."
