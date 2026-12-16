@@ -461,7 +461,7 @@ ask_begin(int k, int r)
 	} else if(k == ASK_NEWFILE) {	/* the editor's name, to be changed */
 		row_folder(r, ask_path);
 		fs_untitled(ask_path, dir);
-		edl_set(&answer, dir);
+		edl_set_chosen(&answer, dir);
 	} else {
 		if(row_path(r, path) != 1) {
 			error("Choose a file or a folder in the tree", 0);
@@ -516,6 +516,12 @@ ask_done(void)
 		if(!fs_make_file(path))
 			return 0;
 		changed_to(path);
+		diffview_hide();
+		if(doc_open(path)) {	/* a new file: written in at once (an error is said) */
+			strcpy(followed, path);
+			ui_steal(ID_EDITOR);
+			cursor_visible();
+		}
 		return 1;
 	case ASK_PASTE:
 		if(*name == 0)
@@ -1136,7 +1142,8 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 	if(ask && (k == 27 || (k == 13 && ui_focus == ID_X_NAME))) {
 		if(k == 27 || ask_done()) {
 			ask = ASK_NONE;
-			ui_steal(ID_X_LIST);
+			if(ui_focus == ID_X_NAME)	/* not gone to a file opened */
+				ui_steal(ID_X_LIST);
 		}
 		ui_key = 0;
 		k = 0;
@@ -1264,7 +1271,8 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 					rootClosed = !rootClosed;
 					stale = 1;
 				}
-				ui_steal(ID_X_LIST);
+				if(!ask)	/* a name asked: the field keeps the focus */
+					ui_steal(ID_X_LIST);
 				ui_key = 0;
 			} else if(ms->kind == M_PRESS && ms->button == MB_RIGHT) {
 				ui_steal(ID_X_LIST);

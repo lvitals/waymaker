@@ -330,6 +330,14 @@ edl_set(struct edl *e, const char *s)
 	e->s[n] = 0;
 	e->len = e->cur = (int)n;
 	e->off = 0;
+	e->all = 0;
+}
+
+void
+edl_set_chosen(struct edl *e, const char *s)
+{
+	edl_set(e, s);
+	e->all = e->len > 0;
 }
 
 static int
@@ -357,8 +365,31 @@ ui_edit(int id, int x, int y, int w, struct edl *e, int at)
 		for(i = e->off; i < e->len && x + ewidth(e, e->off, enext(e, i)) <= term_mouse.x; i = enext(e, i))
 			;
 		e->cur = i;
+		e->all = 0;
 		ui_key = 0;
 		k = 0;
+	}
+	if(f && k && e->all) {	/* all of it chosen: a key replaces it or leaves it */
+		c = K_CODE(k);
+		if(k == 8 || k == K_DEL || k == (K_CTRL | 'U')) {
+			edelete(e, 0, e->len);
+			changed = 1;
+			ui_key = k = 0;
+			ui_again = 1;
+		} else if(k == K_LEFT || k == K_HOME) {
+			e->cur = 0;
+			ui_key = k = 0;
+			ui_again = 1;
+		} else if(k == K_RIGHT || k == K_END) {
+			ui_key = k = 0;
+			ui_again = 1;
+		} else if(k == (K_CTRL | 'V') || k == (K_SHIFT | K_INS) || k == K_PASTE ||
+		    (!(k & (K_CTRL | K_ALT)) && c >= ' ' && c < K_UP && c != 127))
+			edelete(e, 0, e->len);	/* then put in, below */
+		else
+			c = 0;	/* not for it: still chosen */
+		if(c)
+			e->all = 0;
 	}
 	if(f && k) {
 		c = K_CODE(k);
@@ -411,7 +442,7 @@ ui_edit(int id, int x, int y, int w, struct edl *e, int at)
 	while(e->off < e->cur && ewidth(e, e->off, e->cur) > w - 1)
 		e->off = enext(e, e->off);
 	scr_fill(x, y, x + w - 1, y, ' ', at);
-	scr_ntext(x, y, e->s + e->off, e->len - e->off, at, x + w);
+	scr_ntext(x, y, e->s + e->off, e->len - e->off, e->all && f ? S_SELECTION : at, x + w);
 	scr_input(x, y, x + w - 1, y);
 	if(f) {
 		ui_cx = x + ewidth(e, e->off, e->cur);

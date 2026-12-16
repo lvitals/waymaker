@@ -14,6 +14,7 @@
 struct edl {
 	char s[EDL_MAX];
 	int len, cur, off;	/* off: the first byte shown */
+	int all;		/* all of it chosen: what is typed replaces it */
 };
 
 extern kcode ui_key;		/* the key of the pass, 0 once used */
@@ -51,6 +52,7 @@ int ui_button_sole(int id, int x, int y, const char *s, int at);
 int ui_check(int id, int x, int y, const char *s, char *v, int at);
 int ui_edit(int id, int x, int y, int w, struct edl *e, int at);	/* 1: changed */
 void edl_set(struct edl *e, const char *s);
+void edl_set_chosen(struct edl *e, const char *s);	/* set, all of it chosen */
 /* a list of n items in w by h cells; *sel is the selected one, *top the
  * first shown: 1 when the selection moved, 2 when an item is activated */
 int ui_list(int id, int x, int y, int w, int h, int n,
