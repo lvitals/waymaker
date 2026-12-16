@@ -3050,20 +3050,8 @@ msgstr "הצגת ההודעה, לא רק הכותרת שלה"
 msgid "Show the notifications of the system"
 msgstr "הצגת ההתראות של המערכת"
 
-msgid "Wi-Fi, Ethernet and VPN: connected, disconnected, failed"
-msgstr "Wi-Fi,‏ Ethernet ו־VPN: מחובר, מנותק, נכשל"
-
-msgid "Bluetooth devices connected and disconnected"
-msgstr "התקני Bluetooth שהתחברו והתנתקו"
-
-msgid "Battery low or charged, the charger plugged in or out"
-msgstr "סוללה חלשה או טעונה, המטען חובר או נותק"
-
 msgid "Monitors connected and disconnected"
 msgstr "צגים שחוברו ונותקו"
-
-msgid "Little room left on the disks"
-msgstr "מעט מקום פנוי בדיסקים"
 
 msgid "The battery is low at"
 msgstr "הסוללה חלשה ב־"
@@ -3085,3 +3073,24 @@ msgstr "לא מאושר"
 
 msgid "The applications that asked to notify (each one asks the first time it does)"
 msgstr "היישומים שביקשו להתריע (כל אחד מבקש בפעם הראשונה)"
+
+msgid "Battery and charger"
+msgstr "סוללה ומטען"
+
+msgid "Monitors"
+msgstr "צגים"
+
+msgid "Disks"
+msgstr "דיסקים"
+
+msgid "Wi-Fi, Ethernet and VPN connected, disconnected or failed"
+msgstr "Wi-Fi,‏ Ethernet ו־VPN שהתחברו, התנתקו או נכשלו"
+
+msgid "Devices connected and disconnected"
+msgstr "התקנים שהתחברו והתנתקו"
+
+msgid "The battery low or charged, the charger plugged in or out"
+msgstr "הסוללה חלשה או טעונה, המטען חובר או נותק"
+
+msgid "Little room left on the system disk or in the home folder"
+msgstr "מעט מקום פנוי בדיסק המערכת או בתיקייה האישית"

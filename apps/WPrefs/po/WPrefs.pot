@@ -1639,19 +1639,13 @@ msgstr ""
 msgid "Show the notifications of the system"
 msgstr ""
 
-msgid "Wi-Fi, Ethernet and VPN: connected, disconnected, failed"
+msgid "Battery and charger"
 msgstr ""
 
-msgid "Bluetooth devices connected and disconnected"
+msgid "Monitors"
 msgstr ""
 
-msgid "Battery low or charged, the charger plugged in or out"
-msgstr ""
-
-msgid "Monitors connected and disconnected"
-msgstr ""
-
-msgid "Little room left on the disks"
+msgid "Disks"
 msgstr ""
 
 msgid "The battery is low at"
@@ -2402,6 +2396,21 @@ msgid "Don't Allow"
 msgstr ""
 
 msgid "Remove"
+msgstr ""
+
+msgid "Wi-Fi, Ethernet and VPN connected, disconnected or failed"
+msgstr ""
+
+msgid "Devices connected and disconnected"
+msgstr ""
+
+msgid "The battery low or charged, the charger plugged in or out"
+msgstr ""
+
+msgid "Monitors connected and disconnected"
+msgstr ""
+
+msgid "Little room left on the system disk or in the home folder"
 msgstr ""
 
 msgid "Default"

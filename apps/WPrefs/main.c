@@ -1071,15 +1071,15 @@ static Option options[] = {
 	  N_("The applications that asked to notify (each one asks the first time it does)"), "", PLIST, NULL, NULL, N_("Applications"), NULL, NULL, NULL, NULL, 0 },
 	{ S_NOTIFICATIONS, "DisableSystemNotifications", N_("Show the notifications of the system"), "NO", NOT_SWITCH,
 	  NULL, NULL, N_("System"), NULL, NULL, NULL, NULL, 0 },
-	{ S_NOTIFICATIONS, "NotifyNetwork", N_("Wi-Fi, Ethernet and VPN: connected, disconnected, failed"), "YES",
+	{ S_NOTIFICATIONS, "NotifyNetwork", N_("Network"), "YES",
 	  SWITCH, NULL, NULL, N_("System"), NULL, NULL, NULL, NULL, 0 },
-	{ S_NOTIFICATIONS, "NotifyBluetooth", N_("Bluetooth devices connected and disconnected"), "YES", SWITCH, NULL,
+	{ S_NOTIFICATIONS, "NotifyBluetooth", N_("Bluetooth"), "YES", SWITCH, NULL,
 	  NULL, N_("System"), NULL, NULL, NULL, NULL, 0 },
-	{ S_NOTIFICATIONS, "NotifyPower", N_("Battery low or charged, the charger plugged in or out"), "YES", SWITCH,
+	{ S_NOTIFICATIONS, "NotifyPower", N_("Battery and charger"), "YES", SWITCH,
 	  NULL, NULL, N_("System"), NULL, NULL, NULL, NULL, 0 },
-	{ S_NOTIFICATIONS, "NotifyMonitors", N_("Monitors connected and disconnected"), "YES", SWITCH, NULL, NULL,
+	{ S_NOTIFICATIONS, "NotifyMonitors", N_("Monitors"), "YES", SWITCH, NULL, NULL,
 	  N_("System"), NULL, NULL, NULL, NULL, 0 },
-	{ S_NOTIFICATIONS, "NotifyDisks", N_("Little room left on the disks"), "YES", SWITCH, NULL, NULL, N_("System"),
+	{ S_NOTIFICATIONS, "NotifyDisks", N_("Disks"), "YES", SWITCH, NULL, NULL, N_("System"),
 	  NULL, NULL, NULL, NULL, 0 },
 	{ S_NOTIFICATIONS, "BatteryLowLevel", N_("The battery is low at"), "10", SLIDER, NULL, NULL, N_("Battery"),
 	  NULL, NULL, NULL, NULL, 0 },
@@ -1670,6 +1670,9 @@ static void relayoutHotCorners(void);
 
 static void showOcrLanguages(void);
 static void showNotifyApps(void);
+static void showNotifyDepends(void);
+static void reloadNotifyKindIcons(void);
+static void notifyPageGone(void);
 static void showShotColor(void);
 static void showTitleButtons(void);
 
@@ -1740,8 +1743,10 @@ static void showValues(int section)
 		showLookCards();
 	if (section == S_DEFAULTAPPS)
 		defaultAppsShown();
-	if (section == S_NOTIFICATIONS)
+	if (section == S_NOTIFICATIONS) {
 		showNotifyApps();
+		showNotifyDepends();
+	}
 }
 
 /* when a file was written, in nanoseconds: two writes in the same second both seen */
@@ -2366,6 +2371,8 @@ static void switchChanged(WMWidget *w, void *data)
 		hotCornersRedraw();	/* on or off: the corners drawn so */
 	if (o->section == S_SOUND)
 		soundOptionChanged();	/* over-amplification: how far the sliders go */
+	if (o->section == S_NOTIFICATIONS)
+		showNotifyDepends();
 }
 
 static void markConflicts(void);
@@ -3409,6 +3416,165 @@ static void createNotifyAppButtons(WMWidget *parent)
 	WMMapSubwidgets(na.buttons);
 }
 
+/*
+ * The kinds of the system's events (NotifyNetwork...): a card each in a
+ * thin line, its switch first, then the picture of what it is about (the
+ * pages' own icons), its name over what it tells in the dimmer ink. The
+ * switches dimmed while the system's notifications are off, as the
+ * applications' own while theirs are.
+ */
+static const struct {
+	const char *key, *icon, *detail;
+} notifyKinds[] = {
+	{ "NotifyNetwork", "network.svg", N_("Wi-Fi, Ethernet and VPN connected, disconnected or failed") },
+	{ "NotifyBluetooth", "bluetooth.svg", N_("Devices connected and disconnected") },
+	{ "NotifyPower", "power.svg", N_("The battery low or charged, the charger plugged in or out") },
+	{ "NotifyMonitors", "display.svg", N_("Monitors connected and disconnected") },
+	{ "NotifyDisks", "disks.svg", N_("Little room left on the system disk or in the home folder") },
+};
+#define NNOTIFY_KINDS ((int)(sizeof(notifyKinds) / sizeof(notifyKinds[0])))
+
+static struct {
+	WMFrame *card;
+	WMBox *row;
+	WMLabel *icon, *title, *detail;
+} notifyKindRows[NNOTIFY_KINDS];
+
+static WMPixmap *sectionIcon32(const char *file);
+
+static int notifyKind(const char *key)
+{
+	int k;
+
+	for (k = 0; k < NNOTIFY_KINDS; k++)
+		if (strcmp(notifyKinds[k].key, key) == 0)
+			return k;
+	return -1;
+}
+
+/* the icons again, in the colors of a theme just applied */
+static void reloadNotifyKindIcons(void)
+{
+	int k;
+
+	for (k = 0; k < NNOTIFY_KINDS; k++)
+		if (notifyKindRows[k].icon) {
+			WMPixmap *pix = sectionIcon32(notifyKinds[k].icon);
+
+			WMSetLabelImage(notifyKindRows[k].icon, pix);
+			if (pix)
+				WMReleasePixmap(pix);
+		}
+}
+
+/* the card of a kind, in a thin line: its switch, its icon, its name over what it tells */
+#define NOTIFY_CARD_PAD 8	/* inside the card's line, over and under */
+
+static void addNotifyKindRow(WMBox *into, Option *o, int k)
+{
+	WMFrame *card = WMCreateFrame(into);
+	WMBox *row = WMCreateRowBox(card), *col;
+	WMLabel *icon, *title, *detail;
+	WMFont *bold = WMDefaultBoldSystemFont(wp.scr);
+	WMPixmap *pix, *box;
+
+	WMSetViewExpandsToParent(WMWidgetView(row), NOTIFY_CARD_PAD, 12, 12, NOTIFY_CARD_PAD);
+	WMSetBoxSpacing(row, 12);
+	/* the switch its box alone: its name is the title beside the icon */
+	WMReparentWidget(o->widget, row, 0, 0);
+	WMSetButtonText((WMButton *)o->widget, "");
+	box = WMGetSystemPixmap(wp.scr, WSISwitchOff);
+	WMSetWidgetPreferredSize(o->widget, box ? WMGetPixmapSize(box).width + 4 : 22, 0);
+	if (box)
+		WMReleasePixmap(box);
+	WMAddBoxWidget(row, o->widget, False, True);
+	icon = WMCreateLabel(row);
+	WMSetLabelImagePosition(icon, WIPImageOnly);
+	WMSetWidgetPreferredSize(icon, 34, 34);
+	pix = sectionIcon32(notifyKinds[k].icon);
+	WMSetLabelImage(icon, pix);
+	if (pix)
+		WMReleasePixmap(pix);
+	WMAddBoxWidget(row, icon, False, True);
+	col = WMCreateColumnBox(row);
+	WMSetBoxSpacing(col, 2);
+	title = WMCreateLabel(col);
+	WMSetLabelText(title, _(o->label));
+	if (bold)
+		WMSetLabelFont(title, bold);
+	WMSetLabelTextAlignment(title, WALeft);
+	WMSetLabelWraps(title, True);
+	WMSetWidgetPreferredSize(title, 120, 0);	/* it wraps in the room left */
+	WMAddBoxWidget(col, title, False, True);
+	detail = WMCreateLabel(col);
+	WMSetLabelText(detail, _(notifyKinds[k].detail));
+	WMSetLabelTextAlignment(detail, WALeft);
+	WMSetLabelWraps(detail, True);
+	WMSetWidgetPreferredSize(detail, 120, 0);
+	WMAddBoxWidget(col, detail, False, True);
+	WMMapSubwidgets(col);
+	WMAddBoxWidget(row, col, True, True);
+	WMMapSubwidgets(row);
+	WMMapWidget(row);
+	WMAddBoxWidget(into, card, False, True);
+	notifyKindRows[k].card = card;
+	notifyKindRows[k].row = row;
+	notifyKindRows[k].icon = icon;
+	notifyKindRows[k].title = title;
+	notifyKindRows[k].detail = detail;
+	if (bold)
+		WMReleaseFont(bold);
+}
+
+/* the cards as tall as their texts take at the frame's width */
+static void layoutNotifyKindRows(int fw)
+{
+	int k;
+
+	for (k = 0; k < NNOTIFY_KINDS; k++)
+		if (notifyKindRows[k].card) {
+			unsigned h = WMGetWidgetHeightForWidth(notifyKindRows[k].row, (unsigned)(fw - 30 - 24));
+
+			WMSetWidgetPreferredSize(notifyKindRows[k].card, (unsigned)(fw - 30), h + 2 * NOTIFY_CARD_PAD);
+		}
+}
+
+/* the page's widgets destroyed (made again in another language): what pointed at them forgotten */
+static void notifyPageGone(void)
+{
+	naFree();
+	memset(&na, 0, sizeof(na));
+	memset(notifyKindRows, 0, sizeof(notifyKindRows));
+}
+
+/* what depends on a switch of the page dimmed while it is off */
+static void showNotifyDepends(void)
+{
+	static const char *const appKeys[] = { "NotificationShowContent", NULL };
+	Option *apps = optionByKey("DisableNotifications"), *sys = optionByKey("DisableSystemNotifications");
+	Bool appsOn = apps == NULL || !isYes(apps->value), sysOn = sys == NULL || !isYes(sys->value);
+	WMColor *dim = WMDisabledTextColor(wp.scr);
+	int k;
+
+	for (k = 0; appKeys[k]; k++) {
+		Option *o = optionByKey(appKeys[k]);
+
+		if (o && o->widget)
+			WMSetButtonEnabled((WMButton *)o->widget, appsOn);
+	}
+	for (k = 0; k < NNOTIFY_KINDS; k++) {
+		Option *o = optionByKey(notifyKinds[k].key);
+
+		if (o && o->widget)
+			WMSetButtonEnabled((WMButton *)o->widget, sysOn);
+		if (notifyKindRows[k].title)
+			WMSetLabelTextColor(notifyKindRows[k].title, sysOn ? NULL : dim);
+		if (notifyKindRows[k].detail)
+			WMSetLabelTextColor(notifyKindRows[k].detail, dim);
+	}
+	WMReleaseColor(dim);
+}
+
 /* the rows of a section in titled frames, one after another (Window Maker's look) */
 static void layoutSection(int section)
 {
@@ -3906,6 +4072,10 @@ static void buildOptionFrame(int section, int f, WMFont *font)
 			continue;
 		}
 		if (o->kind == SWITCH || o->kind == NOT_SWITCH) {
+			if (o->section == S_NOTIFICATIONS && notifyKind(o->key) >= 0) {
+				addNotifyKindRow(into, o, notifyKind(o->key));
+				continue;
+			}
 			WMAddBoxWidget(into, o->widget, False, True);
 			continue;
 		}
@@ -3973,6 +4143,8 @@ static int layoutOptionFrame(int section, int f, int fw, WMFont *font)
 
 	if (frameBoxes[section][f] == NULL)
 		buildOptionFrame(section, f, font);
+	if (section == S_NOTIFICATIONS)
+		layoutNotifyKindRows(fw);
 	if (section == S_SCREENSHOTS) {
 		/* the buttons beside the controls (Choose..., Default) and the sliders' values as wide
 		 * as the widest of the buttons: the controls end together */
@@ -20998,6 +21170,7 @@ static void reloadSectionIcons(void)
 			WMReleasePixmap(wp.groupIcons[i]);
 		wp.groupIcons[i] = pageGroups[i].icon ? sectionIcon32(pageGroups[i].icon) : NULL;
 	}
+	reloadNotifyKindIcons();
 	if (wp.sidebar)
 		WMRedisplayWidget(wp.sidebar);
 }
@@ -21668,6 +21841,7 @@ static void destroyContents(void)
 			WMDeleteTimerHandler(tryAreas[i].timer);
 	ntryAreas = nfontDefaults = nsliderValues = 0;
 	memset(&ip, 0, sizeof(ip));	/* the look pictures: made again with the pages */
+	notifyPageGone();	/* the applications' list, the rows of the system's events: made again */
 	soundStop();
 	powerStop();
 	th.list = NULL;

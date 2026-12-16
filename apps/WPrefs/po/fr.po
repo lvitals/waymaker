@@ -3050,20 +3050,8 @@ msgstr "Afficher le message, pas seulement son titre"
 msgid "Show the notifications of the system"
 msgstr "Afficher les notifications du système"
 
-msgid "Wi-Fi, Ethernet and VPN: connected, disconnected, failed"
-msgstr "Wi-Fi, Ethernet et VPN : connecté, déconnecté, échec"
-
-msgid "Bluetooth devices connected and disconnected"
-msgstr "Appareils Bluetooth connectés et déconnectés"
-
-msgid "Battery low or charged, the charger plugged in or out"
-msgstr "Batterie faible ou chargée, chargeur branché ou débranché"
-
 msgid "Monitors connected and disconnected"
 msgstr "Moniteurs connectés et déconnectés"
-
-msgid "Little room left on the disks"
-msgstr "Peu d'espace libre sur les disques"
 
 msgid "The battery is low at"
 msgstr "La batterie est faible à"
@@ -3085,3 +3073,24 @@ msgstr "Non autorisée"
 
 msgid "The applications that asked to notify (each one asks the first time it does)"
 msgstr "Les applications qui ont demandé à notifier (chacune le demande la première fois)"
+
+msgid "Battery and charger"
+msgstr "Batterie et chargeur"
+
+msgid "Monitors"
+msgstr "Moniteurs"
+
+msgid "Disks"
+msgstr "Disques"
+
+msgid "Wi-Fi, Ethernet and VPN connected, disconnected or failed"
+msgstr "Wi-Fi, Ethernet et VPN connectés, déconnectés ou en échec"
+
+msgid "Devices connected and disconnected"
+msgstr "Appareils connectés et déconnectés"
+
+msgid "The battery low or charged, the charger plugged in or out"
+msgstr "La batterie faible ou chargée, le chargeur branché ou débranché"
+
+msgid "Little room left on the system disk or in the home folder"
+msgstr "Peu d'espace libre sur le disque système ou dans le dossier personnel"

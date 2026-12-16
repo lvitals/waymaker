@@ -32,7 +32,7 @@ ICONS = icons/windows.svg icons/focus.svg icons/workspaces.svg icons/hot-corners
 	icons/applications-menu.svg icons/dock.svg icons/icons.svg icons/display.svg icons/appearance.svg \
 	icons/textures.svg icons/themes.svg icons/fonts.svg icons/mouse.svg icons/touchpad.svg icons/touchscreen.svg \
 	icons/keyboard.svg icons/effects.svg icons/shortcuts.svg icons/paths.svg icons/switching.svg icons/region.svg \
-	icons/sound.svg icons/notifications.svg icons/session.svg icons/screenshots.svg icons/network.svg icons/bluetooth.svg icons/power.svg icons/dockapps.svg \
+	icons/sound.svg icons/notifications.svg icons/disks.svg icons/session.svg icons/screenshots.svg icons/network.svg icons/bluetooth.svg icons/power.svg icons/dockapps.svg \
 	icons/wired.svg icons/vpn.svg icons/about.svg icons/system.svg icons/users.svg icons/default-apps.svg \
 	icons/default-apps-add.svg icons/default-apps-edit.svg icons/default-apps-remove.svg icons/default-apps-alert.svg \
 	icons/default-apps-choose.svg icons/default-apps-revert.svg icons/users-add.svg icons/users-edit.svg \
