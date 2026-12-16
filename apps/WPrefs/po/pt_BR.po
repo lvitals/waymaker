@@ -2110,8 +2110,8 @@ msgstr "Salvar"
 msgid "Close"
 msgstr "Fechar"
 
-msgid "maximize snap tile placement move resize drag edge resistance attraction title bar buttons close minimize macos scroll bar scrollbar scroller nextstep"
-msgstr "maximizar encaixar lado a lado posicionamento mover redimensionar arrastar borda resistência atração barra de título botões fechar minimizar macos rolagem barra de rolagem nextstep"
+msgid "maximize snap tile placement move resize drag edge resistance attraction title bar buttons close minimize modern scroll bar scrollbar scroller classic"
+msgstr "maximizar encaixar lado a lado posicionamento mover redimensionar arrastar borda resistência atração barra de título botões fechar minimizar moderno rolagem barra de rolagem clássico"
 
 msgid "click to focus sloppy follow pointer raise active window"
 msgstr "clique para focar foco segue o ponteiro elevar janela ativa"
@@ -3175,11 +3175,11 @@ msgstr "Essa conta não existe mais."
 msgid "The account was not changed."
 msgstr "A conta não foi alterada."
 
-msgid "Window Maker (square buttons)"
-msgstr "Window Maker (botões quadrados)"
+msgid "Classic (square buttons)"
+msgstr "Clássico (botões quadrados)"
 
-msgid "macOS (round colored buttons)"
-msgstr "macOS (botões redondos coloridos)"
+msgid "Modern (round colored buttons)"
+msgstr "Moderno (botões redondos coloridos)"
 
 msgid "Buttons"
 msgstr "Botões"
@@ -3190,8 +3190,8 @@ msgstr "Arraste os botões para colocá-los à esquerda ou à direita do título
 msgid "Window Title"
 msgstr "Título da janela"
 
-msgid "Size of the round buttons (macOS)"
-msgstr "Tamanho dos botões redondos (macOS)"
+msgid "Size of the round buttons (modern)"
+msgstr "Tamanho dos botões redondos (moderno)"
 
 msgid "Small (12 pixels)"
 msgstr "Pequeno (12 pixels)"
@@ -3385,11 +3385,11 @@ msgstr "Posição"
 msgid "Show them"
 msgstr "Mostrá-las"
 
-msgid "NeXTSTEP (arrows, a raised knob)"
-msgstr "NeXTSTEP (setas, botão em relevo)"
+msgid "Classic (arrows, a raised knob)"
+msgstr "Clássico (setas, botão em relevo)"
 
-msgid "macOS (no arrows, a round knob)"
-msgstr "macOS (sem setas, botão redondo)"
+msgid "Modern (no arrows, a round knob)"
+msgstr "Moderno (sem setas, botão redondo)"
 
 msgid "At the right"
 msgstr "À direita"
@@ -3629,11 +3629,11 @@ msgstr "Estilo geral (programas, títulos, rolagem)"
 msgid "Rounded corners"
 msgstr "Cantos arredondados"
 
-msgid "NeXTSTEP (square, raised edges)"
-msgstr "NeXTSTEP (quadrado, bordas em relevo)"
+msgid "Classic (square, raised edges)"
+msgstr "Clássico (quadrado, bordas em relevo)"
 
-msgid "macOS (rounded corners, soft borders)"
-msgstr "macOS (cantos arredondados, bordas suaves)"
+msgid "Modern (rounded corners, soft borders)"
+msgstr "Moderno (cantos arredondados, bordas suaves)"
 
 msgid "Smaller"
 msgstr "Menores"
@@ -3658,3 +3658,9 @@ msgstr "Leve"
 
 msgid "Strong"
 msgstr "Forte"
+
+msgid "Classic"
+msgstr "Clássico"
+
+msgid "Modern"
+msgstr "Moderno"

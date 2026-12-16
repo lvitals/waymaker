@@ -286,8 +286,8 @@ static void showScrollBar(void)
 	Bool own = c->scrollBar && !sys;
 
 	WMSetPopUpButtonSelectedItem(pr.side, (sys ? !WMDefaultScrollersOnLeft(pr.scr) : c->scrollBarRight) ? 0 : 1);
-	WMSetPopUpButtonSelectedItem(pr.style, sys ? WMGetDefaultScrollerStyle(pr.scr) == WSMacStyle :
-				     c->scrollStyle && strcmp(c->scrollStyle, "macos") == 0);
+	WMSetPopUpButtonSelectedItem(pr.style, sys ? WMGetDefaultScrollerStyle(pr.scr) == WSModernStyle :
+				     c->scrollStyle && strcmp(c->scrollStyle, "modern") == 0);
 	WMSetPopUpButtonSelectedItem(pr.shown, (sys ? WMDefaultScrollersAlwaysShown(pr.scr) : c->scrollBarPinned) ? 1 : 0);
 	WMSetButtonEnabled(pr.system, c->scrollBar);
 	WMSetPopUpButtonEnabled(pr.side, own);
@@ -372,7 +372,7 @@ static void sideChosen(WMWidget *self, void *data)
 
 static void styleChosen(WMWidget *self, void *data)
 {
-	const char *style = WMGetPopUpButtonSelectedItem((WMPopUpButton *)self) == 1 ? "macos" : "nextstep";
+	const char *style = WMGetPopUpButtonSelectedItem((WMPopUpButton *)self) == 1 ? "modern" : "classic";
 
 	(void)data;
 	setOwned(&pr.cfg->scrollStyle, S_STYLE, style);
@@ -567,7 +567,7 @@ static void makeWindow(void)
 {
 	const char *shapes[] = { _("Block"), _("Underline"), _("Bar") };
 	const char *sides[] = { _("Right"), _("Left") };
-	const char *styles[] = { "NeXTSTEP", "macOS" };
+	const char *styles[] = { _("Classic"), _("Modern") };
 	const char *showings[] = { _("When scrolling, over the text"), _("Always, in its own column") };
 	static const char *const paletteNames[] = {
 		N_("Black (color 0)"), N_("Red (color 1)"), N_("Green (color 2)"), N_("Yellow (color 3)"),
@@ -640,7 +640,7 @@ static void makeWindow(void)
 	help(pr.side, _("The side of the window the scroll bar is on."));
 	inlineLabel(row, _("Style"));
 	pr.style = choice(row, styles, 2, 0, styleChosen);
-	help(pr.style, _("NeXTSTEP: the arrows together at one end. macOS: a thin bar without arrows."));
+	help(pr.style, _("Classic: the arrows together at one end. Modern: a thin bar without arrows."));
 	row = labeledRow(col, _("Show it"), _("Over the text only while scrolling, or always in a column of its own."));
 	pr.shown = choice(row, showings, 2, 0, shownChosen);
 	help(pr.shown, _("Over the text only while scrolling, or always in a column of its own."));

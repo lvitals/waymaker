@@ -8,8 +8,8 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "usage: wterm [options] [-e command [args...]]\n  -geometry COLSxROWS   size in characters, default 100x30 (also -g)\n  -fn FONT              font, e.g. \"Adwaita Mono:pixelsize=15\" or \"monospace:size=11\"\n                        (default: the system monospace font, 15 px)\n  -fg COLOR, -bg COLOR  foreground and background colors\n  -cr COLOR             cursor color\n  -color0..15 COLOR     palette entries\n  -sl LINES             scrollback lines (default 1000)\n  -sb / +sb             show / hide the scroll bar\n  -sr / +sr             scroll bar on the right / left\n  -sp / +sp             scroll bar pinned in its own column / over the text (default)\n  -ss STYLE             scroll bar style: nextstep (default) or macos\n  -si / +si             (do not) scroll to the bottom on output\n  -sk / +sk             (do not) scroll to the bottom on a key press\n  -b PIXELS             internal border width\n  -T, -title TEXT       window title\n  -name NAME            application name\n  -tn TERM              value of TERM (default xterm-256color)\n  -cd DIR               working directory\n  -ls / +ls             (do not) start a login shell\n  -hold / +hold         (do not) keep the window after the program exits\n  -vb / +vb             visual / audible bell\n  -bc / +bc             blinking / steady cursor\n  -e COMMAND [ARGS]     run COMMAND instead of the shell (must be last)\n  -print-config         print every setting as a WTerm configuration file\n  -show FILE...         show the pictures in the terminal this runs in (must be last)\n  -help, -version\n"
-msgstr "uso: wterm [opciones] [-e orden [args...]]\n  -geometry COLSxROWS   tamaño en caracteres, 100x30 por omisión (también -g)\n  -fn FONT              tipo de letra, p. ej. \"Adwaita Mono:pixelsize=15\" o \"monospace:size=11\"\n                        (por omisión: la monoespaciada del sistema, 15 px)\n  -fg COLOR, -bg COLOR  colores del texto y del fondo\n  -cr COLOR             color del cursor\n  -color0..15 COLOR     entradas de la paleta\n  -sl LINES             líneas de historial (1000 por omisión)\n  -sb / +sb             muestra / oculta la barra de desplazamiento\n  -sr / +sr             barra a la derecha / izquierda\n  -sp / +sp             barra fija en su columna / sobre el texto (por omisión)\n  -ss STYLE             estilo de la barra: nextstep (por omisión) o macos\n  -si / +si             (no) desplaza al final con la salida\n  -sk / +sk             (no) desplaza al final al pulsar una tecla\n  -b PIXELS             ancho del borde interno\n  -T, -title TEXT       título de la ventana\n  -name NAME            nombre de la aplicación\n  -tn TERM              valor de TERM (xterm-256color por omisión)\n  -cd DIR               carpeta de trabajo\n  -ls / +ls             (no) inicia un shell de inicio de sesión\n  -hold / +hold         (no) mantiene la ventana al terminar el programa\n  -vb / +vb             timbre visual / sonoro\n  -bc / +bc             cursor parpadeante / fijo\n  -e COMMAND [ARGS]     ejecuta COMMAND en lugar del shell (debe ir al final)\n  -print-config         imprime toda la configuración como un archivo de WTerm\n  -show FILE...         muestra las imágenes en la terminal donde se ejecuta (debe ir al final)\n  -help, -version\n"
+msgid "usage: wterm [options] [-e command [args...]]\n  -geometry COLSxROWS   size in characters, default 100x30 (also -g)\n  -fn FONT              font, e.g. \"Adwaita Mono:pixelsize=15\" or \"monospace:size=11\"\n                        (default: the system monospace font, 15 px)\n  -fg COLOR, -bg COLOR  foreground and background colors\n  -cr COLOR             cursor color\n  -color0..15 COLOR     palette entries\n  -sl LINES             scrollback lines (default 1000)\n  -sb / +sb             show / hide the scroll bar\n  -sr / +sr             scroll bar on the right / left\n  -sp / +sp             scroll bar pinned in its own column / over the text (default)\n  -ss STYLE             scroll bar style: classic (default) or modern\n  -si / +si             (do not) scroll to the bottom on output\n  -sk / +sk             (do not) scroll to the bottom on a key press\n  -b PIXELS             internal border width\n  -T, -title TEXT       window title\n  -name NAME            application name\n  -tn TERM              value of TERM (default xterm-256color)\n  -cd DIR               working directory\n  -ls / +ls             (do not) start a login shell\n  -hold / +hold         (do not) keep the window after the program exits\n  -vb / +vb             visual / audible bell\n  -bc / +bc             blinking / steady cursor\n  -e COMMAND [ARGS]     run COMMAND instead of the shell (must be last)\n  -print-config         print every setting as a WTerm configuration file\n  -show FILE...         show the pictures in the terminal this runs in (must be last)\n  -help, -version\n"
+msgstr "uso: wterm [opciones] [-e orden [args...]]\n  -geometry COLSxROWS   tamaño en caracteres, 100x30 por omisión (también -g)\n  -fn FONT              tipo de letra, p. ej. \"Adwaita Mono:pixelsize=15\" o \"monospace:size=11\"\n                        (por omisión: la monoespaciada del sistema, 15 px)\n  -fg COLOR, -bg COLOR  colores del texto y del fondo\n  -cr COLOR             color del cursor\n  -color0..15 COLOR     entradas de la paleta\n  -sl LINES             líneas de historial (1000 por omisión)\n  -sb / +sb             muestra / oculta la barra de desplazamiento\n  -sr / +sr             barra a la derecha / izquierda\n  -sp / +sp             barra fija en su columna / sobre el texto (por omisión)\n  -ss STYLE             estilo de la barra: classic (por omisión) o modern\n  -si / +si             (no) desplaza al final con la salida\n  -sk / +sk             (no) desplaza al final al pulsar una tecla\n  -b PIXELS             ancho del borde interno\n  -T, -title TEXT       título de la ventana\n  -name NAME            nombre de la aplicación\n  -tn TERM              valor de TERM (xterm-256color por omisión)\n  -cd DIR               carpeta de trabajo\n  -ls / +ls             (no) inicia un shell de inicio de sesión\n  -hold / +hold         (no) mantiene la ventana al terminar el programa\n  -vb / +vb             timbre visual / sonoro\n  -bc / +bc             cursor parpadeante / fijo\n  -e COMMAND [ARGS]     ejecuta COMMAND en lugar del shell (debe ir al final)\n  -print-config         imprime toda la configuración como un archivo de WTerm\n  -show FILE...         muestra las imágenes en la terminal donde se ejecuta (debe ir al final)\n  -help, -version\n"
 
 msgid "wterm: option %s needs an argument\n"
 msgstr "wterm: la opción %s necesita un argumento\n"
@@ -26,8 +26,8 @@ msgstr "wterm: opción desconocida %s\n"
 msgid "wterm: bad geometry %s\n"
 msgstr "wterm: geometría no válida %s\n"
 
-msgid "wterm: -ss takes nextstep or macos\n"
-msgstr "wterm: -ss admite nextstep o macos\n"
+msgid "wterm: -ss takes classic or modern\n"
+msgstr "wterm: -ss admite classic o modern\n"
 
 msgid "wterm: cannot open the display\n"
 msgstr "wterm: no se puede abrir la pantalla\n"
@@ -200,8 +200,8 @@ msgstr "El lado, el estilo y la visualización de la barra siguen los del sistem
 msgid "The side of the window the scroll bar is on."
 msgstr "El lado de la ventana donde está la barra de desplazamiento."
 
-msgid "NeXTSTEP: the arrows together at one end. macOS: a thin bar without arrows."
-msgstr "NeXTSTEP: las flechas juntas en un extremo. macOS: una barra fina sin flechas."
+msgid "Classic: the arrows together at one end. Modern: a thin bar without arrows."
+msgstr "Clásico: las flechas juntas en un extremo. Moderno: una barra fina sin flechas."
 
 msgid "Over the text only while scrolling, or always in a column of its own."
 msgstr "Sobre el texto solo al desplazarse, o siempre en su propia columna."
@@ -292,3 +292,9 @@ msgstr "Opacidad"
 
 msgid "How much the background hides what is behind the window: all of it at 100%; less, it shows through. The text stays solid."
 msgstr "Cuánto oculta el fondo lo que hay detrás de la ventana: todo al 100%; menos, se ve a través. El texto sigue sólido."
+
+msgid "Classic"
+msgstr "Clásico"
+
+msgid "Modern"
+msgstr "Moderno"

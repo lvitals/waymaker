@@ -208,7 +208,7 @@ typedef struct {
 	unsigned width;	/* of the frame */
 	Bool focused, maximized;
 	Bool hover;	/* the pointer is over the buttons */
-	int hoverButton;	/* the one under it (WMDecoButton*): its symbol shows (macOS); None with hover: all */
+	int hoverButton;	/* the one under it (WMDecoButton*): its symbol shows (modern); None with hover: all */
 	int pressed;	/* WMDecoButton* held down */
 	Bool selected;	/* Window Maker's Select: drawn with a light border (FrameSelectedBorderColor) */
 	Bool ownerFocused;	/* the window of the focused dialog (PTitleBack, PTitleColor) */
@@ -220,7 +220,7 @@ int WMDecorationTitleHeight(WMScreen *scr);
 void WMSetDecorationFont(WMScreen *scr, const char *name);	/* WindowTitleFont */
 void WMReloadDecorationStyle(WMScreen *scr);	/* FTitleBack, UTitleBack, FTitleColor, ResizebarBack, TitleJustify */
 int WMDecorationResizeBarHeight(WMScreen *scr);
-/* True when hovering the buttons changes them (the macOS style) */
+/* True when hovering the buttons changes them (the modern style) */
 Bool WMDecorationRepaintsOnHover(WMScreen *scr);
 /* the sides of a frame along the window, outside the bars' width: the bars are drawn that much wider on
  * each side, their outer columns in the color of the sides (FrameBorderColor..., the theme's shadow) */
@@ -251,7 +251,7 @@ void W_SetSessionPowerRoot(const char *root, const char *path, const char *name)
 int WMDecorationTitleArea(WMScreen *scr, const WMDecoration *d, double x, double y);
 int WMDecorationResizeBarArea(WMScreen *scr, const WMDecoration *d, double x);
 /*
- * A layout not saved, for an editor's preview: style "nextstep" or "macos",
+ * A layout not saved, for an editor's preview: style "classic" or "modern",
  * buttons as TitleBarButtons ("close:minimize,maximize"); NULL: as configured;
  * size of the round buttons as TitleBarButtonSize, 0: as configured; the
  * title placed as TitleJustify ("left", "center", "right"), NULL: as configured.

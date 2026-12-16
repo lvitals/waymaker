@@ -10,7 +10,7 @@
 #define DEFAULT_WIDTH 200	/* until it is placed */
 #define DEFAULT_HEIGHT 100
 
-#define OVERLAY_WIDTH WMScrollerOverlayWidth	/* the thinnest NeXTSTEP knob */
+#define OVERLAY_WIDTH WMScrollerOverlayWidth	/* the thinnest classic knob */
 
 const char *WMScrollViewDidScrollNotification = "WMScrollViewDidScrollNotification";
 

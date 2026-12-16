@@ -388,7 +388,7 @@ struct DockWindow {
 	} list;
 };
 
-#define LIST_SCROLLER_WIDTH 14	/* the narrowest a NeXTSTEP scroller keeps its knob */
+#define LIST_SCROLLER_WIDTH 14	/* the narrowest a classic scroller keeps its knob */
 #define LIST_WHEEL_ROWS 3
 
 #define SCROLLER_ROOM 21	/* a WINGs scroller and its line */

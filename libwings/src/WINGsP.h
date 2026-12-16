@@ -263,8 +263,8 @@ typedef struct W_DragState W_DragState;
 
 /* the settings of the window frames (decoration.c) */
 typedef struct {
-	Bool loaded, mac;
-	int macSize;	/* TitleBarButtonSize: the round buttons' */
+	Bool loaded, modern;
+	int modernSize;	/* TitleBarButtonSize: the round buttons' */
 	int left[3], nLeft, right[3], nRight;	/* WMDecoButton* kinds, left to right */
 	int titleHeight;
 	WMFont *font;
@@ -312,7 +312,7 @@ typedef struct W_Screen {
 	int strongQuotes;	/* WMStrongQuotes: which fonts draw " and ' readable (wfont.c) */
 	int scrollerStyle;	/* WMScrollerStyle of new scrollers */
 	struct {
-		Bool soft;	/* InterfaceStyle macos (look.c) */
+		Bool soft;	/* InterfaceStyle modern (look.c) */
 		Bool own;	/* WMSetInterfaceStyle: the program's, the defaults not read */
 		double scale;	/* InterfaceCornerScale */
 	} look;
@@ -641,7 +641,7 @@ typedef enum {
 #define W_IMAGE_RIGHT_GAP 6
 #define W_LINE_PAD 2
 
-#define W_DIMPLE_SIZE 6	/* the dimple of a NeXTSTEP knob or divider */
+#define W_DIMPLE_SIZE 6	/* the dimple of a classic knob or divider */
 #define W_RULER_HEIGHT 40	/* a WMRuler: its scale and its markers */
 #define W_WHEEL_LINES 3	/* a wheel turn scrolls this many lines */
 
@@ -738,7 +738,7 @@ W_View *W_ViewPaintedBy(W_View *view);
 void W_SetViewOverPaintProc(WMView *view, WMViewPaintProc *proc);	/* view.c */
 
 /*
- * The borders of the widgets (look.c): WINGs' reliefs in the NeXTSTEP look
+ * The borders of the widgets (look.c): WINGs' reliefs in the classic look
  * (W_PaintBezel as WMPaintRelief, W_PaintViewBezel as W_PaintViewRelief),
  * rounded by the kind of widget in the soft look. Drawn after what is
  * inside: the corners outside the rounding take the color behind.
@@ -747,7 +747,7 @@ void W_PaintBezel(WMPainter *p, W_View *view, W_BezelKind kind, int x, int y, un
 		  WMReliefType relief);
 void W_PaintViewBezel(WMPainter *p, W_View *view, W_BezelKind kind, int x, int y, unsigned width,
 		      unsigned height, WMReliefType relief);
-int W_BezelRadius(WMScreen *scr, W_BezelKind kind, unsigned width, unsigned height);	/* 0 in the NeXTSTEP look */
+int W_BezelRadius(WMScreen *scr, W_BezelKind kind, unsigned width, unsigned height);	/* 0 in the classic look */
 /* the text of a list's row in that state (not retained) */
 WMColor *W_ListItemTextColor(WMScreen *scr, int state);
 

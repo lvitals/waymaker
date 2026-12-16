@@ -1,8 +1,8 @@
 /*
- * test_look.c -- InterfaceStyle: the NeXTSTEP look kept to the pixel, the
+ * test_look.c -- InterfaceStyle: the classic look kept to the pixel, the
  * soft look (rounded corners) drawn on the same widgets
  *
- * The NeXTSTEP drawings are fixed by a digest of the screen: a change to
+ * The classic drawings are fixed by a digest of the screen: a change to
  * them shows here. WINGS_LOOK_PRINT=1 prints the digests to set them again
  * after a change made on purpose.
  *
@@ -15,7 +15,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-/* the digests of the NeXTSTEP look */
+/* the digests of the classic look */
 #define NEXT_WIDGETS 0xd20b055du
 #define NEXT_FOCUSED 0x6178a3cdu
 #define NEXT_MENU 0xb3151a04u
@@ -193,10 +193,10 @@ static uint32_t digestDecoration(Bool title, Bool focused)
 static uint32_t dockColumn(const char *file);
 static uint32_t osdPicture(const char *file);
 
-/* InterfaceStyle = nextstep: the drawings of WINGs, to the pixel (and NeXTStep in every letter case) */
-static void testNeXTStepKept(void)
+/* InterfaceStyle = classic: the drawings of WINGs, to the pixel (and in every letter case) */
+static void testClassicKept(void)
 {
-	const char *styles[] = { "nextstep", "NeXTSTEP" };
+	const char *styles[] = { "classic", "Classic" };
 	int i;
 
 	setStyle(NULL);
@@ -206,7 +206,7 @@ static void testNeXTStepKept(void)
 
 		setStyle(styles[i]);
 		makeWindow();
-		CHECK(WMGetInterfaceStyle(tScreen) == WISNeXTStep);
+		CHECK(WMGetInterfaceStyle(tScreen) == WISClassic);
 		checkDigest("NEXT_WIDGETS", digestScreen(), NEXT_WIDGETS);
 		W_SetKeyWindow(tScreen, WMWidgetView(win));
 		WMSetFocusToWidget(list);
@@ -327,21 +327,21 @@ static uint32_t dockColumn(const char *file)
 	return sum;
 }
 
-/* InterfaceStyle = macos: rounded corners in the color behind, the radii from one table */
+/* InterfaceStyle = modern: rounded corners in the color behind, the radii from one table */
 static void testSoftLook(void)
 {
 	WMUserDefaults *ud = WMGetStandardUserDefaults();
 	unsigned long back;
 
-	setStyle("macos");
+	setStyle("modern");
 	CHECK(WMGetInterfaceStyle(tScreen) == WISSoft);
-	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSMacStyle);	/* ScrollerStyle unset: as the interface */
+	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSModernStyle);	/* ScrollerStyle unset: as the interface */
 	CHECK_INT(WMInterfaceCornerRadius(tScreen, WICSmall), 4);
 	CHECK_INT(WMInterfaceCornerRadius(tScreen, WICControl), 6);
 	CHECK_INT(WMInterfaceCornerRadius(tScreen, WICWindow), 10);
 	makeWindow();
 	back = tPixel(win, 2, 2);
-	/* the corners of a button, a field, a list: the window's color, where NeXTSTEP has its edges */
+	/* the corners of a button, a field, a list: the window's color, where the classic look has its edges */
 	CHECK(tPixel(button, 0, 0) == back);
 	CHECK(tPixel(button, (int)WMWidgetWidth(button) - 1, (int)WMWidgetHeight(button) - 1) == back);
 	CHECK(tPixel(field, 0, 0) == back);
@@ -350,7 +350,7 @@ static void testSoftLook(void)
 	CHECK(tPixel(button, (int)WMWidgetWidth(button) / 2, 0) != back);
 	CHECK(tPixel(field, (int)WMWidgetWidth(field) / 2, 0) != back);
 	CHECK(digestScreen() != NEXT_WIDGETS);
-	/* the dock: its tiles as in NeXTSTEP, side by side; only the outer corners of its ends rounded */
+	/* the dock: its tiles as in the classic look, side by side; only the outer corners of its ends rounded */
 	CHECK(dockColumn(getenv("WINGS_LOOK_DOCK")) != NEXT_DOCK);
 	CHECK(osdPicture(getenv("WINGS_LOOK_OSD")) != NEXT_OSD);	/* the panels' colors, the level in the accent */
 	{
@@ -470,19 +470,19 @@ static void testSoftLook(void)
 	CHECK_INT(WMInterfaceCornerRadius(tScreen, WICControl), 6);
 	WMRemoveUDObjectForKey(ud, "InterfaceCornerScale");
 
-	/* back to NeXTSTEP: nothing of the soft look left */
-	setStyle("nextstep");
-	CHECK(WMGetInterfaceStyle(tScreen) == WISNeXTStep);
-	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSNeXTStepStyle);
+	/* back to the classic look: nothing of the soft look left */
+	setStyle("classic");
+	CHECK(WMGetInterfaceStyle(tScreen) == WISClassic);
+	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSClassicStyle);
 	CHECK_INT(WMInterfaceCornerRadius(tScreen, WICControl), 0);
 }
 
 int main(void)
 {
 	tOpenScreen();
-	RUN(testNeXTStepKept);
+	RUN(testClassicKept);
 	RUN(testSoftLook);
-	RUN(testNeXTStepKept);	/* the soft look left no trace */
+	RUN(testClassicKept);	/* the soft look left no trace */
 	tCloseScreen();
 	return testsDone();
 }

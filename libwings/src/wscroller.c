@@ -12,15 +12,15 @@
 
 #define SCROLLER_WIDTH 20
 #define BUTTON_SIZE (SCROLLER_WIDTH - 4)
-#define MIN_NEXTSTEP_THICKNESS 14	/* the knob, its relief and the 6x6 dimple */
+#define MIN_CLASSIC_THICKNESS 14	/* the knob, its relief and the 6x6 dimple */
 #define AUTOSCROLL_INITIAL_DELAY 200
 #define AUTOSCROLL_DELAY 40
 #define SLOT_INSET 2	/* the slot inside the black border and its relief */
 #define BUTTONS_LEN (2 * (BUTTON_SIZE + SLOT_INSET))	/* both arrows together at one end */
 #define ARROW_SIZE 9	/* the arrow drawn in a button */
 #define MIN_THICKNESS 4	/* the thinnest a scroller gets */
-#define MAC_KNOB_IDLE 3.0	/* the round knob's radius, at rest */
-#define MAC_KNOB_ACTIVE 4.0	/* under the pointer or dragged */
+#define MODERN_KNOB_IDLE 3.0	/* the round knob's radius, at rest */
+#define MODERN_KNOB_ACTIVE 4.0	/* under the pointer or dragged */
 #define LINE_RADIUS 1.5	/* the thin line an overlay shows over the content */
 #define LINE_MARGIN 2	/* from the edge to it */
 #define DEFAULT_LENGTH 100	/* along, until it is placed */
@@ -55,7 +55,7 @@ typedef struct W_Scroller {
 		unsigned int incrDown:1;
 		unsigned int decrDown:1;
 		unsigned int draggingKnob:1;
-		unsigned int macStyle:1;
+		unsigned int modernStyle:1;
 		unsigned int overlay:1;
 		unsigned int hover:1;
 		unsigned int ownStyle:1;	/* WMSetScrollerStyle: the program's, not the system's */
@@ -67,10 +67,10 @@ int W_GetScrollerWidth(void)
 	return SCROLLER_WIDTH;
 }
 
-/* the macOS style has no arrows, wherever the application put them */
+/* the modern style has no arrows, wherever the application put them */
 static WMScrollArrowPosition arrows(Scroller *sPtr)
 {
-	return sPtr->flags.macStyle || sPtr->flags.overlay ? WSANone : sPtr->flags.arrowsPosition;
+	return sPtr->flags.modernStyle || sPtr->flags.overlay ? WSANone : sPtr->flags.arrowsPosition;
 }
 
 static void fadeTo(Scroller *sPtr, float target);
@@ -299,19 +299,19 @@ void WMSetScrollerColors(WMScroller *sPtr, WMColor *trough, WMColor *knob)
 	W_InvalidateView(sPtr->view);
 }
 
-/* macOS: a flat track and a round knob that darkens under the pointer */
+/* modern: a flat track and a round knob that darkens under the pointer */
 static void paintMacScroller(Scroller *sPtr, WMPainter *p)
 {
 	WMView *view = sPtr->view;
 	int w = (int)view->size.width, h = (int)view->size.height;
 	int length = (sPtr->flags.horizontal ? w : h) - 2 * SLOT_INSET, knobL, knobP;
 	Bool active = sPtr->flags.hover || sPtr->flags.draggingKnob;
-	double r = active ? MAC_KNOB_ACTIVE : MAC_KNOB_IDLE, across;
+	double r = active ? MODERN_KNOB_ACTIVE : MODERN_KNOB_IDLE, across;
 	uint32_t knob = active ? 0xff7f7f7fu : 0xffc1c1c1u;
 	uint32_t track = sPtr->troughColor ? W_ColorToPixel(sPtr->troughColor) : 0xfffafafau;
 	uint32_t edge = 0xffe4e4e4u, hoverTrack = sPtr->troughColor ? track : translucentPixel(0xffdbdbdbu, 0xe0);
 	/* a theme, light or dark, and no colors of the program's: the track in the window's color, the knob
-	 * between it and the text, as macOS draws them in either appearance */
+	 * between it and the text, as the modern look draws them in either appearance */
 	Bool themeColors = themed(view->screen) && sPtr->knobColor == NULL;
 
 	if (themeColors) {
@@ -395,7 +395,7 @@ static void paintScrollerBody(WMView *view, WMPainter *p, void *data)
 	int knobP, knobL;
 	WMSize ds = { W_DIMPLE_SIZE, W_DIMPLE_SIZE };
 
-	if (sPtr->flags.macStyle) {
+	if (sPtr->flags.modernStyle) {
 		paintMacScroller(sPtr, p);
 		return;
 	}
@@ -667,7 +667,7 @@ static void handleActionEvents(WMEvent *event, void *data)
 			sPtr->hideTimer = NULL;
 			fadeTo(sPtr, 1);
 		}
-		if (sPtr->flags.macStyle)
+		if (sPtr->flags.modernStyle)
 			W_InvalidateView(sPtr->view);
 		break;
 
@@ -675,7 +675,7 @@ static void handleActionEvents(WMEvent *event, void *data)
 		sPtr->flags.hover = 0;
 		if (sPtr->flags.overlay && !sPtr->flags.draggingKnob)
 			scheduleHide(sPtr);
-		if (sPtr->flags.macStyle)
+		if (sPtr->flags.modernStyle)
 			W_InvalidateView(sPtr->view);
 		stopTimer(sPtr);
 		sPtr->flags.incrDown = 0;
@@ -899,9 +899,9 @@ void WMSetScrollerFadeTimes(WMScroller *sPtr, int fadeMs, int hideDelayMs)
 
 void WMSetScrollerThickness(WMScroller *sPtr, int pixels)
 {
-	/* the NeXTSTEP knob keeps its shape: its dimple needs 14 pixels */
-	if (!sPtr->flags.macStyle && pixels < MIN_NEXTSTEP_THICKNESS)
-		pixels = MIN_NEXTSTEP_THICKNESS;
+	/* the classic knob keeps its shape: its dimple needs 14 pixels */
+	if (!sPtr->flags.modernStyle && pixels < MIN_CLASSIC_THICKNESS)
+		pixels = MIN_CLASSIC_THICKNESS;
 	if (pixels < MIN_THICKNESS)
 		pixels = MIN_THICKNESS;
 	sPtr->thickness = pixels;
@@ -938,7 +938,7 @@ WMScroller *WMCreateScroller(WMWidget *parent)
 	sPtr->fade = sPtr->fadeTarget = 1;
 	sPtr->fadeTime = WMScrollerFadeTime;
 	sPtr->hideDelay = WMScrollerHideDelay;
-	sPtr->flags.macStyle = W_VIEW(parent)->screen->scrollerStyle == WSMacStyle;
+	sPtr->flags.modernStyle = W_VIEW(parent)->screen->scrollerStyle == WSModernStyle;
 	sPtr->knobProportion = 1.0f;
 	sPtr->flags.hitPart = WSNoPart;
 	WMSetViewPaintProc(sPtr->view, paintScroller, sPtr);
@@ -1009,9 +1009,9 @@ void WMSetScrollerAction(WMScroller *sPtr, WMAction *action, void *clientData)
 
 static void setStyle(Scroller *sPtr, WMScrollerStyle style)
 {
-	sPtr->flags.macStyle = style == WSMacStyle;
-	if (!sPtr->flags.macStyle && sPtr->thickness < MIN_NEXTSTEP_THICKNESS)
-		WMSetScrollerThickness(sPtr, MIN_NEXTSTEP_THICKNESS);
+	sPtr->flags.modernStyle = style == WSModernStyle;
+	if (!sPtr->flags.modernStyle && sPtr->thickness < MIN_CLASSIC_THICKNESS)
+		WMSetScrollerThickness(sPtr, MIN_CLASSIC_THICKNESS);
 	W_InvalidateView(sPtr->view);
 }
 
@@ -1059,7 +1059,7 @@ static void restyle(W_View *view, WMScrollerStyle style)
 	if (view->paintProc == paintScroller && view->paintData) {
 		Scroller *sPtr = view->paintData;
 
-		if (!sPtr->flags.ownStyle && (sPtr->flags.macStyle != 0) != (style == WSMacStyle))
+		if (!sPtr->flags.ownStyle && (sPtr->flags.modernStyle != 0) != (style == WSModernStyle))
 			setStyle(sPtr, style);
 	}
 	if (view->children)
@@ -1080,7 +1080,7 @@ void W_RestyleScrollers(WMScreen *scr)
 
 WMScrollerStyle WMGetScrollerStyle(WMScroller *sPtr)
 {
-	return sPtr->flags.macStyle ? WSMacStyle : WSNeXTStepStyle;
+	return sPtr->flags.modernStyle ? WSModernStyle : WSClassicStyle;
 }
 
 void WMSetDefaultScrollerStyle(WMScreen *scr, WMScrollerStyle style)

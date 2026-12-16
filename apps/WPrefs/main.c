@@ -520,17 +520,17 @@ static const char *const originTitles[] = { N_("The top left corner"), N_("Right
 	N_("Diagonal from the Clip"), N_("Two tiles to the right"), N_("Two tiles down"), NULL };
 
 /* TitleBarStyle: the buttons of the title bars */
-static const char *const titleStyles[] = { "nextstep", "macos", NULL };
-static const char *const titleStyleTitles[] = { N_("Window Maker (square buttons)"), N_("macOS (round colored buttons)"), NULL };
-/* TitleBarButtonSize: the round buttons of the macOS style */
+static const char *const titleStyles[] = { "classic", "modern", NULL };
+static const char *const titleStyleTitles[] = { N_("Classic (square buttons)"), N_("Modern (round colored buttons)"), NULL };
+/* TitleBarButtonSize: the round buttons of the modern style */
 static const char *const titleButtonSizes[] = { "12", "14", "16", "18", "20", NULL };
 static const char *const titleButtonSizeTitles[] = { N_("Small (12 pixels)"), N_("Medium (14 pixels)"),
 	N_("Large (16 pixels)"), N_("Larger, for touch (18 pixels)"), N_("Largest, for touch (20 pixels)"), NULL };
 
 /* InterfaceStyle, InterfaceCornerScale (WMGLOBAL): the look of every program; the style sets the title bars and the scroll bars too */
-static const char *const interfaceStyles[] = { "nextstep", "macos", NULL };
-static const char *const interfaceStyleTitles[] = { N_("NeXTSTEP (square, raised edges)"),
-	N_("macOS (rounded corners, soft borders)"), NULL };
+static const char *const interfaceStyles[] = { "classic", "modern", NULL };
+static const char *const interfaceStyleTitles[] = { N_("Classic (square, raised edges)"),
+	N_("Modern (rounded corners, soft borders)"), NULL };
 static const char *const cornerScales[] = { "0.75", "1", "1.25", "1.5", NULL };
 static const char *const cornerScaleTitles[] = { N_("Smaller"), N_("Usual"), N_("Larger"), N_("Largest"), NULL };
 /* WindowShadow (the soft look) and TranslucentMenus: how much; NO, none */
@@ -540,8 +540,8 @@ static const char *const menuLevels[] = { "NO", "Light", "Medium", "Strong", NUL
 static const char *const menuLevelTitles[] = { N_("Off"), N_("Light"), N_("Medium"), N_("Strong"), NULL };
 
 /* ScrollerStyle, ScrollerPosition, ScrollerVisibility (WMGLOBAL): the scroll bars of every program */
-static const char *const scrollerStyles[] = { "nextstep", "macos", NULL };
-static const char *const scrollerStyleTitles[] = { N_("NeXTSTEP (arrows, a raised knob)"), N_("macOS (no arrows, a round knob)"),
+static const char *const scrollerStyles[] = { "classic", "modern", NULL };
+static const char *const scrollerStyleTitles[] = { N_("Classic (arrows, a raised knob)"), N_("Modern (no arrows, a round knob)"),
 	NULL };
 static const char *const scrollerPositions[] = { "right", "left", NULL };
 static const char *const scrollerPositionTitles[] = { N_("At the right"), N_("At the left"), NULL };
@@ -567,7 +567,7 @@ static const struct {
 	{ "windows", N_("Window Handling"), N_("Window Handling Preferences"), "windows.svg",
 	  N_("Maximizing, snapping and moving windows, and their scroll bars."),
 	  N_("maximize snap tile placement move resize drag edge resistance attraction title bar buttons close "
-	     "minimize macos scroll bar scrollbar scroller nextstep") },
+	     "minimize modern scroll bar scrollbar scroller classic") },
 	{ "focus", N_("Window Focus"), N_("Window Focus Preferences"), "focus.svg",
 	  N_("How windows get the keyboard focus."),
 	  N_("click to focus sloppy follow pointer raise active window") },
@@ -804,13 +804,13 @@ static Option options[] = {
 	  windowMonitorTitles, N_("New windows"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "TitleJustify", N_("Window titles"), "center", CHOICE, titleJustifies, titleJustifyTitles,
 	  N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
-	{ S_WINDOWS, "TitleBarStyle", N_("Buttons"), "macos", CHOICE, titleStyles, titleStyleTitles,
+	{ S_WINDOWS, "TitleBarStyle", N_("Buttons"), "modern", CHOICE, titleStyles, titleStyleTitles,
 	  N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
-	{ S_WINDOWS, "TitleBarButtonSize", N_("Size of the round buttons (macOS)"), "14", CHOICE, titleButtonSizes,
+	{ S_WINDOWS, "TitleBarButtonSize", N_("Size of the round buttons (modern)"), "14", CHOICE, titleButtonSizes,
 	  titleButtonSizeTitles, N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "TitleBarButtons", N_("Drag the buttons to place them at the left or at the right of the title."),
 	  "close:minimize,maximize", CUSTOM, NULL, NULL, N_("Title bar and frame"), NULL, NULL, NULL, NULL, 0 },
-	{ S_WINDOWS, "ScrollerStyle", N_("Style"), "macos", CHOICE, scrollerStyles, scrollerStyleTitles,
+	{ S_WINDOWS, "ScrollerStyle", N_("Style"), "modern", CHOICE, scrollerStyles, scrollerStyleTitles,
 	  N_("Scroll bars"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "ScrollerPosition", N_("Position"), "right", CHOICE, scrollerPositions, scrollerPositionTitles,
 	  N_("Scroll bars"), NULL, NULL, NULL, NULL, 0 },
@@ -902,7 +902,7 @@ static Option options[] = {
 	  SWITCH, NULL, NULL, N_("Sounds"), NULL, NULL, NULL, NULL, 0 },
 	{ S_ICONS, "IconPosition", N_("Open programs (not in a dock) line up from the"), "blh", CHOICE, iconPositions, iconPositionTitles,
 	  N_("Icon yard"), NULL, NULL, NULL, NULL, 0 },
-	{ S_THEMES, "InterfaceStyle", N_("Style of everything (programs, title bars, scroll bars)"), "macos", CHOICE,
+	{ S_THEMES, "InterfaceStyle", N_("Style of everything (programs, title bars, scroll bars)"), "modern", CHOICE,
 	  interfaceStyles, interfaceStyleTitles, N_("Interface"), NULL, NULL, NULL, NULL, 0 },
 	{ S_THEMES, "InterfaceCornerScale", N_("Rounded corners"), "1", CHOICE, cornerScales, cornerScaleTitles,
 	  N_("Interface"), NULL, NULL, NULL, NULL, 0 },
@@ -1583,7 +1583,7 @@ static void loadValues(void)
 			o->saved = strdup(n);
 		}
 	}
-	/* the title bars' and the scroll bars' style not set: they follow InterfaceStyle (macOS when unset) */
+	/* the title bars' and the scroll bars' style not set: they follow InterfaceStyle (modern when unset) */
 	{
 		static const char *const followers[] = { "TitleBarStyle", "ScrollerStyle", NULL };
 		Option *look = optionByKey("InterfaceStyle");
@@ -2729,7 +2729,7 @@ static struct {
 	WMWidget *area;
 	Option *option;
 	int dragging;	/* the WMDecoButton* held, WMDecoButtonNone */
-	int hover;	/* the one under the pointer: its symbol shows (macOS), as on the windows */
+	int hover;	/* the one under the pointer: its symbol shows (modern), as on the windows */
 } tb;
 
 static const char *tbName(int kind)
@@ -2788,7 +2788,7 @@ static const char *tbStyle(void)
 {
 	Option *o = optionByKey("TitleBarStyle");
 
-	return o ? o->value : "nextstep";
+	return o ? o->value : "classic";
 }
 
 static int tbSize(void)
@@ -3445,7 +3445,7 @@ static int frameTitleHeight(WMFont *font)
 #define LOOK_PICTURE_SCALE 0.6	/* the window drawn larger, then made small: a miniature */
 
 static struct {
-	WMButton *card[2];	/* NeXTSTEP, macOS */
+	WMButton *card[2];	/* classic, modern */
 	Option *option;
 } ip;
 
@@ -3567,7 +3567,7 @@ static void lookClicked(WMWidget *w, void *data)
 #define LOOK_COLUMN_W (2 * LOOK_CARD_W + 16)
 static WMBox *addLookCards(int section, int f, WMBox *box)
 {
-	static const char *const names[] = { "NeXTSTEP", "macOS" };
+	static const char *const names[] = { N_("Classic"), N_("Modern") };
 	Option *o = optionByKey("InterfaceStyle");
 	WMBox *row, *col;
 	int i;
@@ -3580,13 +3580,13 @@ static WMBox *addLookCards(int section, int f, WMBox *box)
 	WMAddBoxSpace(row, 0, True);
 	for (i = 0; i < 2; i++) {
 		WMButton *b = WMCreateButton(row, WBTOnOff);
-		WMPixmap *pix = lookPicture(i ? WISSoft : WISNeXTStep);
+		WMPixmap *pix = lookPicture(i ? WISSoft : WISClassic);
 
 		if (pix) {
 			WMSetButtonImage(b, pix);
 			WMReleasePixmap(pix);
 		}
-		WMSetButtonText(b, names[i]);	/* names of the looks, the same in every language */
+		WMSetButtonText(b, _(names[i]));	/* the names of the looks */
 		WMSetButtonImagePosition(b, WIPAbove);
 		WMResizeWidget(b, LOOK_CARD_W, LOOK_CARD_H);
 		WMSetWidgetPreferredSize(b, LOOK_CARD_W, LOOK_CARD_H);
@@ -3822,7 +3822,7 @@ static int layoutOptionFrame(int section, int f, int fw, WMFont *font)
  */
 /* the widths of a page's option rows for the page's width (its box stacks the frames and measures them) */
 /*
- * The size of the round buttons only with the macOS style: its row hidden
+ * The size of the round buttons only with the modern style: its row hidden
  * otherwise (the frame closes up). False when it was not as the style says.
  */
 static Bool titleSizeShown(void)
@@ -3831,11 +3831,11 @@ static Bool titleSizeShown(void)
 
 	for (i = 0; i < NOPTIONS; i++) {
 		if (strcmp(options[i].key, "TitleBarButtonSize") == 0 && optionRows[i]) {
-			Bool mac = strcasecmp(tbStyle(), "macos") == 0, mapped = WMWidgetIsMapped(optionRows[i]);
+			Bool modern = strcasecmp(tbStyle(), "modern") == 0, mapped = WMWidgetIsMapped(optionRows[i]);
 
-			if (mac == mapped)
+			if (modern == mapped)
 				return True;
-			if (mac)
+			if (modern)
 				WMMapWidget(optionRows[i]);
 			else
 				WMUnmapWidget(optionRows[i]);
@@ -4142,7 +4142,7 @@ static void tryPage(WMPainter *p, int x, int y, int w, int h, int scroll)
 	WMColor *base = WMBaseColor(wp.scr), *text = WMTextColor(wp.scr), *gray = WMGrayColor(wp.scr);
 	WMColor *line = tryMix(base, text, 30), *edge = tryMix(gray, text, 35), *head = tryMix(base, text, 55);
 	int k, n = 12, step = 12, period = n * step, off = ((scroll % period) + period) % period;
-	int r = WMInterfaceCornerRadius(wp.scr, WICSmall);	/* a page of the interface: its corners, none in NeXTSTEP */
+	int r = WMInterfaceCornerRadius(wp.scr, WICSmall);	/* a page of the interface: its corners, none in the classic look */
 
 	tryRoundRect(p, edge, x - 1, y - 1, w + 2, h + 2, r ? r + 1 : 0);
 	tryRoundRect(p, base, x, y, w, h, r);

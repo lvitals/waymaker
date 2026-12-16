@@ -93,10 +93,10 @@ TEXT_OBJS = src/text/blocks.o src/text/commands.o src/text/complete.o src/text/c
 TEXT_ALL = $(CORE_OBJS) $(PLATFORM_OBJS) $(LANG_OBJS) $(LANGS) $(TEXT_OBJS)
 
 # the console mode
-CONSOLE_OBJS = src/console/colours.o src/console/dialogs.o src/console/explorer.o \
+CONSOLE_OBJS = src/console/colours.o src/console/dialogs.o src/console/diffview.o src/console/explorer.o \
 	src/console/filterbox.o src/console/findbar.o src/console/finder.o src/console/i18n.o \
 	src/console/main.o src/console/menu.o src/console/menus.o \
-	src/console/picker.o src/console/pickfile.o src/console/screen.o \
+	src/console/picker.o src/console/pickfile.o src/console/popmenu.o src/console/reloadbar.o src/console/screen.o \
 	src/console/start.o src/console/status.o src/console/tabs.o src/console/term.o \
 	src/console/ui.o src/console/uilist.o src/console/view.o \
 	src/console/wordlist.o

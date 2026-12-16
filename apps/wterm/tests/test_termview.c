@@ -315,7 +315,7 @@ static void testUnicodeZoomAndScale(void)
 }
 
 
-/* the scroller column: black when hidden, the NeXTSTEP gray when shown */
+/* the scroller column: black when hidden, the classic gray when shown */
 static Bool scrollerVisible(TermView *tv)
 {
 	return pixelAt(tv, 10, 20) != BLACK;
@@ -514,7 +514,7 @@ static void testSystemScrollBar(void)
 	h0 = WMWidgetHeight(win);
 	CHECK(!WMDefaultScrollersOnLeft(tScreen));
 	CHECK(!WMDefaultScrollersAlwaysShown(tScreen));
-	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSNeXTStepStyle);
+	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSClassicStyle);
 
 	/* the system's: over the text at the right; the terminal's own (pinned at the left) ignored */
 	memset(&cfg, 0, sizeof(cfg));
@@ -532,12 +532,12 @@ static void testSystemScrollBar(void)
 	WMAddNotificationObserver(scrollerNoted, &scrollerNotes, WMScrollerDefaultsDidChangeNotification, tScreen);
 	WMSetUDStringForKey(ud, "left", "ScrollerPosition");
 	WMSetUDStringForKey(ud, "always", "ScrollerVisibility");
-	WMSetUDStringForKey(ud, "macos", "ScrollerStyle");
+	WMSetUDStringForKey(ud, "modern", "ScrollerStyle");
 	WMReloadWidgetTheme(tScreen);
 	CHECK_INT(scrollerNotes, 1);
 	CHECK(WMDefaultScrollersOnLeft(tScreen));
 	CHECK(WMDefaultScrollersAlwaysShown(tScreen));
-	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSMacStyle);
+	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSModernStyle);
 	WMReloadWidgetTheme(tScreen);
 	CHECK_INT(scrollerNotes, 1);	/* nothing changed: no notification */
 	TVApplyConfig(tv, &cfg);

@@ -26,7 +26,7 @@
 #define DEFAULT_WIDTH 250
 #define DEFAULT_HEIGHT 200
 #define SCROLLER_WIDTH 20
-#define OVERLAY_WIDTH 14	/* a scroller over the text: the thinnest NeXTSTEP knob */
+#define OVERLAY_WIDTH 14	/* a scroller over the text: the thinnest classic knob */
 #define RULER_OFFSET 22	/* ruler coordinate of the document's left edge */
 #define DOC_MARGIN 4	/* pixels between the view border and the text */
 #define TOP_MARGIN 2

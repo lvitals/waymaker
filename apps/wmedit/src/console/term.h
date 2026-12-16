@@ -48,6 +48,13 @@ enum {
 #define F_GREY		0x200	/* its text greyed, its background kept (a title of the bar that does not apply) */
 #define F_NEW		0x400	/* the Explorer: a file new to git, in green */
 #define F_MODIFIED	0x800	/* the Explorer: a file git has, modified, in yellow */
+/* a file's changes (Open Changes): a line removed on red, one added on
+ * green; F_PART the part of it that changed, darker; F_MARK the colour
+ * itself, as the text (the signs, the changes in small at the side) */
+#define F_DEL		0x1000
+#define F_ADD		0x2000
+#define F_PART		0x4000
+#define F_MARK		0x8000
 #define STYLE(a)	((a) & 0x1F)
 typedef unsigned short attr_t;	/* the looks of a cell: a style and flags */
 
@@ -81,6 +88,7 @@ typedef long kcode;
 #define K_F2		(K_FIRST + 17)
 #define K_F4		(K_FIRST + 18)
 #define K_F5		(K_FIRST + 19)
+#define K_F7		(K_FIRST + 20)
 #define K_MODS		(K_SHIFT | K_CTRL | K_ALT)
 
 /* the mouse of the last K_MOUSE */

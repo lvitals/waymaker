@@ -158,22 +158,22 @@ static void testDecoration(void)
 	CHECK_INT(WMDecorationResizeBarArea(tScreen, &d, 5), WMDecoAreaResizeLeft);
 	CHECK_INT(WMDecorationResizeBarArea(tScreen, &d, w / 2), WMDecoAreaResize);
 	CHECK_INT(WMDecorationResizeBarArea(tScreen, &d, w - 5), WMDecoAreaResizeRight);
-	/* macOS: the symbol of the button under the pointer only (close: its x at its center) */
+	/* modern: the symbol of the button under the pointer only (close: its x at its center) */
 	{
 		WMPainter *p = WMCreateImagePainter(tScreen, title, w, (unsigned)th, w, 1.0);
 		double size, gap, pad;
 		int cy = th / 2, close, mini;
 
-		WMDecorationButtonMetrics(tScreen, "macos", 0, &size, &gap, &pad);
+		WMDecorationButtonMetrics(tScreen, "modern", 0, &size, &gap, &pad);
 		close = (int)(pad + size / 2);
 		mini = (int)(w - pad - size - gap - size / 2);
 		d.hover = True;
 		d.hoverButton = WMDecoButtonClose;
-		WMPaintDecorationTitlePreview(tScreen, p, 0, 0, &d, "macos", NULL, 0, NULL);
+		WMPaintDecorationTitlePreview(tScreen, p, 0, 0, &d, "modern", NULL, 0, NULL);
 		CHECK(((title[(size_t)cy * w + close] >> 16) & 0xff) < 0x80);	/* the dark x, not the red */
 		CHECK_INT(title[(size_t)cy * w + mini] & 0xffffff, 0xfebc2e);	/* plain yellow: no bar */
 		d.hoverButton = WMDecoButtonMiniaturize;
-		WMPaintDecorationTitlePreview(tScreen, p, 0, 0, &d, "macos", NULL, 0, NULL);
+		WMPaintDecorationTitlePreview(tScreen, p, 0, 0, &d, "modern", NULL, 0, NULL);
 		CHECK_INT(title[(size_t)cy * w + close] & 0xffffff, 0xff5f57);	/* plain red: no x */
 		CHECK(((title[(size_t)cy * w + mini] >> 16) & 0xff) < 0xc0);	/* the dark bar, not the yellow */
 		d.hover = False;

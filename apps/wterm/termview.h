@@ -35,11 +35,11 @@ typedef struct {
 				 * and scrollStyle ignored */
 	Bool scrollBarAutoHide;	/* pinned: shown only when there is scrollback to scroll */
 	Bool scrollBarPinned;	/* takes its own space; otherwise drawn over the text, faded in */
-	int scrollBarWidth;	/* pixels; 0: 14 over the text (10 macos), 20 pinned; nextstep needs 14 */
+	int scrollBarWidth;	/* pixels; 0: 14 over the text (10 modern), 20 pinned; classic needs 14 */
 	int scrollBarFadeTime, scrollBarHideDelay;	/* ms; 0: 150 and 800 */
 	const char *troughColor;	/* behind the knob; NULL: #555555, darker than the knob */
-	const char *scrollColor;	/* the knob; NULL: the NeXTSTEP gray */
-	const char *scrollStyle;	/* "nextstep" or "macos"; NULL: ScrollerStyle default */
+	const char *scrollColor;	/* the knob; NULL: the classic gray */
+	const char *scrollStyle;	/* "classic" or "modern"; NULL: ScrollerStyle default */
 	Bool visualBell, cursorBlink;
 	Bool scrollTtyOutput, scrollTtyKeypress;
 	Bool hold;	/* keep the window after the program exits */

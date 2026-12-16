@@ -135,33 +135,6 @@ draw_goto(void)
 	}
 }
 
-/* the file of the active document changed on the disk (and it has no
- * unsaved changes): Yes reads it again, No keeps the text as it is */
-void
-draw_reload(void)
-{
-	static char line[PATH_MAX_ + 64];
-	const char *msg[1];
-	int r;
-
-	if(docs == 0 || D->path == 0 || buf_dirty(B)) {
-		st.wants_reload = 0;
-		return;
-	}
-	snprintf(line, sizeof line, _("%s was changed by another program. Do you want to reload it?"),
-	    D->name);
-	msg[0] = line;
-	r = msgbox(_("File Changed"), msg, 1, MB_YESNO, S_ALERT);
-	if(r < 0)
-		return;
-	st.wants_reload = 0;
-	ui_again = 1;
-	if(r == 0) {
-		doc_reload(D->path);
-		cursor_visible();
-	}
-}
-
 void
 draw_unsaved(void)
 {

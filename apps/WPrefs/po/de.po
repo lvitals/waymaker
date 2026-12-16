@@ -2560,11 +2560,11 @@ msgstr "Lizenz"
 msgid "Copyright © 2026 Waymaker contributors. Waymaker is free software distributed under the terms of the GNU General Public License, version 3 or later (GPL-3.0-or-later). It comes WITHOUT ANY WARRANTY."
 msgstr "Copyright © 2026 Waymaker-Mitwirkende. Waymaker ist freie Software, verbreitet unter den Bedingungen der GNU General Public License, Version 3 oder später (GPL-3.0-or-later). Es kommt OHNE JEDE GEWÄHRLEISTUNG."
 
-msgid "Window Maker (square buttons)"
-msgstr "Window Maker (eckige Knöpfe)"
+msgid "Classic (square buttons)"
+msgstr "Klassisch (eckige Knöpfe)"
 
-msgid "macOS (round colored buttons)"
-msgstr "macOS (runde farbige Knöpfe)"
+msgid "Modern (round colored buttons)"
+msgstr "Modern (runde farbige Knöpfe)"
 
 msgid "Buttons"
 msgstr "Knöpfe"
@@ -2575,8 +2575,8 @@ msgstr "Ziehen Sie die Knöpfe, um sie links oder rechts vom Titel zu platzieren
 msgid "Window Title"
 msgstr "Fenstertitel"
 
-msgid "Size of the round buttons (macOS)"
-msgstr "Größe der runden Knöpfe (macOS)"
+msgid "Size of the round buttons (modern)"
+msgstr "Größe der runden Knöpfe (modern)"
 
 msgid "Small (12 pixels)"
 msgstr "Klein (12 Pixel)"
@@ -2782,11 +2782,11 @@ msgstr "Position"
 msgid "Show them"
 msgstr "Anzeigen"
 
-msgid "NeXTSTEP (arrows, a raised knob)"
-msgstr "NeXTSTEP (Pfeile, erhabener Regler)"
+msgid "Classic (arrows, a raised knob)"
+msgstr "Klassisch (Pfeile, erhabener Regler)"
 
-msgid "macOS (no arrows, a round knob)"
-msgstr "macOS (keine Pfeile, runder Regler)"
+msgid "Modern (no arrows, a round knob)"
+msgstr "Modern (keine Pfeile, runder Regler)"
 
 msgid "At the right"
 msgstr "Rechts"
@@ -2984,11 +2984,11 @@ msgstr "Gesamtstil (Programme, Titel, Bildlauf)"
 msgid "Rounded corners"
 msgstr "Abgerundete Ecken"
 
-msgid "NeXTSTEP (square, raised edges)"
-msgstr "NeXTSTEP (eckig, erhabene Kanten)"
+msgid "Classic (square, raised edges)"
+msgstr "Klassisch (eckig, erhabene Kanten)"
 
-msgid "macOS (rounded corners, soft borders)"
-msgstr "macOS (abgerundete Ecken, weiche Ränder)"
+msgid "Modern (rounded corners, soft borders)"
+msgstr "Modern (abgerundete Ecken, weiche Ränder)"
 
 msgid "Smaller"
 msgstr "Kleiner"
@@ -3013,3 +3013,9 @@ msgstr "Leicht"
 
 msgid "Strong"
 msgstr "Stark"
+
+msgid "Classic"
+msgstr "Klassisch"
+
+msgid "Modern"
+msgstr "Modern"

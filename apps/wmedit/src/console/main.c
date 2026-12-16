@@ -178,7 +178,7 @@ int
 modal_open(void)
 {
 	return st.wants_close || st.wants_goto || st.picker ||
-	    st.wants_filter || st.wants_reload || st.finder || st.enc_dialog || nerr;
+	    st.wants_filter || st.finder || st.enc_dialog || nerr;
 }
 
 
@@ -187,18 +187,19 @@ draw(kcode key)
 {
 	int sh = st.search == SEARCH_REPLACE ? 3 : st.search == SEARCH_FIND ? 2 : 0, a;
 	int ex = 0, ew = scr_cols, sx1 = -1, sx2 = -1, border = -1, sw, ty;
-	kcode menukey, popkey, xkey;
+	kcode menukey, popkey, xkey, tkey;
+	int rb;
 
 	static char over;	/* a menu or a modal was over the text */
 
 	ui_pass(key);
-	if(!modal_open())
+	if(!modal_open() && !tabs_menu_open())
 		menu_shortcut();
 	if(drawing) {
 		if(over)
 			rows_stale = 1;
 		over = modal_open() || st.menu >= 0 || st.wants_indent || st.wants_enc ||
-		    complete_open() || explorer_over_text() || st.trash || st.overwrite;
+		    complete_open() || explorer_over_text() || tabs_menu_open() || st.trash || st.overwrite;
 		if(over)
 			rows_stale = 1;
 		if(rows_stale)
@@ -226,9 +227,18 @@ draw(kcode key)
 		draw_search(1);
 	if(st.search == SEARCH_HIDDEN)
 		sh = 0;
+	/* File Changed, a row under it */
+	rb = reload_shown();
+	draw_reload(1 + sh);
+	/* a tab's menu has the keys and the mouse (it is over the text) */
+	tkey = 0;
+	if(tabs_menu_open() && ui_key) {
+		tkey = ui_key;
+		ui_key = 0;
+	}
 	/* Intermediate focus-settling passes carry no key and draw nothing:
 	   the editor is not traversed for them. */
-	if(docs && !modal_open() && st.menu < 0)
+	if(docs && !modal_open() && st.menu < 0 && !diffview_shown())
 		complete_key();		/* the list of words has its keys first */
 	/* the Explorer at a side (a column, a border), the text beside it */
 	if(settings_explorer() && (sw = explorer_width()) > 0) {
@@ -245,7 +255,7 @@ draw(kcode key)
 			ew = scr_cols - ex;
 		}
 	}
-	ty = 1 + sh;
+	ty = 1 + sh + rb;
 	/* the Explorer's menu has the mouse first (it is over the text) */
 	xkey = 0;
 	if(explorer_menu_open() && ui_key == K_MOUSE) {
@@ -259,7 +269,10 @@ draw(kcode key)
 		term_mouse.x -= ex;
 		if(docs)	/* the tabs, over it */
 			draw_tabs(0, ty, ew - 1);
-		draw_editor(docs ? ty + 1 : ty, scr_rows - 1 - (docs ? ty + 1 : ty));
+		if(diffview_shown())	/* a file's changes in its place */
+			draw_diff(docs ? ty + 1 : ty, scr_rows - 1 - (docs ? ty + 1 : ty));
+		else
+			draw_editor(docs ? ty + 1 : ty, scr_rows - 1 - (docs ? ty + 1 : ty));
 		term_mouse.x += ex;
 		scr_viewport_end();
 		if((ui_cx != pcx || ui_cy != pcy) && ui_cx >= 0)
@@ -271,6 +284,9 @@ draw(kcode key)
 		ui_key = xkey;
 	if(sx1 >= 0)	/* each pass: its focus kept */
 		draw_explorer(sx1, ty, sx2, scr_rows - 2, border);
+	if(tkey)
+		ui_key = tkey;
+	draw_tabs_menu();
 	if(drawing && docs)
 		draw_tabs_tip(ex);
 	if(drawing && docs)
@@ -289,6 +305,7 @@ draw(kcode key)
 		draw_menus();
 	else if(st.menu >= 0)
 		ui_steal(ID_MENU);	/* keep focus without laying the menu out again */
+	tabs_close_next();	/* a tab's menu closes them one after another */
 	if(st.wants_close)
 		draw_unsaved();
 	if(st.wants_exit)
@@ -301,8 +318,6 @@ draw(kcode key)
 		draw_finder();
 	if(st.enc_dialog)
 		draw_enc_dialog();
-	if(st.wants_reload)
-		draw_reload();
 	if(st.picker)
 		draw_picker();
 	if(st.overwrite)
@@ -318,7 +333,7 @@ draw(kcode key)
 		ui_key = 0;
 		app_action(a);
 	}
-	return ui_end(docs ? ID_EDITOR : ID_NONE);
+	return ui_end(diffview_shown() ? ID_DIFF : docs ? ID_EDITOR : ID_NONE);
 }
 
 int
@@ -361,13 +376,22 @@ main(int argc, char **argv)
 			key = K_NONE;
 			continue;
 		}
-		/* another program changed the file: read again if asked (when
-		   nothing here is unsaved); else said, the changes here kept */
+		/* another program changed the file: asked in a row over the
+		   text, Reload or Keep (when nothing here is unsaved); else
+		   said, the changes here kept */
 		if(!modal_open() && (changed = doc_disk_changed()) != DISK_SAME) {
 			if(changed == DISK_CHANGED)
-				st.wants_reload = 1;
+				reload_ask();
 			key = K_NONE;
 			continue;
+		}
+		/* Open Changes: the file or git's index written, compared again */
+		if(diffview_shown()) {
+			diffview_follow();
+			if(ui_again) {
+				key = K_NONE;
+				continue;
+			}
 		}
 		/* idle: the finder walks and searches a slice at a time */
 		if(finder_busy()) {
@@ -413,7 +437,7 @@ main(int argc, char **argv)
 			key = term_key();
 			if(key == K_MOUSE)
 				scr_pointer(term_mouse.x, term_mouse.y);
-		} while(key == K_MOUSE && term_mouse.kind == M_MOVE && st.menu < 0 &&
+		} while(key == K_MOUSE && term_mouse.kind == M_MOVE && st.menu < 0 && !tabs_menu_open() &&
 		    !explorer_mouse_matters(term_mouse.x, term_mouse.y) &&
 		    !tabs_mouse_matters(term_mouse.x, term_mouse.y) &&
 		    !ui_hover_moved(term_mouse.x, term_mouse.y));

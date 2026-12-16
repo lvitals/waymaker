@@ -289,13 +289,13 @@ typedef enum {
 
 /* look of scrollers; the default comes from the ScrollerStyle user default */
 typedef enum {
-	WSNeXTStepStyle,	/* arrows, stippled slot, raised knob with a dimple */
-	WSMacStyle	/* no arrows, flat track, round knob */
+	WSClassicStyle,	/* arrows, stippled slot, raised knob with a dimple */
+	WSModernStyle	/* no arrows, flat track, round knob */
 } WMScrollerStyle;
 
 /* the look of every widget; the default comes from the InterfaceStyle user default */
 typedef enum {
-	WISNeXTStep,	/* the reliefs of WINGs: square, a light and a dark edge */
+	WISClassic,	/* the reliefs of WINGs: square, a light and a dark edge */
 	WISSoft	/* rounded corners, thin borders, a ring of the accent around the keyboard's focus */
 } WMInterfaceStyle;
 
@@ -1289,7 +1289,7 @@ WMScrollerStyle WMGetScrollerStyle(WMScroller *sPtr);
 void WMSetDefaultScrollerStyle(WMScreen *scr, WMScrollerStyle style);
 /*
  * The scroll bars of every program (WMGLOBAL, set in WPrefs): ScrollerStyle
- * (nextstep, macos), ScrollerPosition (right, left) and ScrollerVisibility
+ * (classic, modern), ScrollerPosition (right, left) and ScrollerVisibility
  * (automatic: over the content, shown while it scrolls or the pointer reaches
  * them; always: in their own column). Lists, scroll views, texts and browsers
  * place theirs so and again when they change; a program that places its own
@@ -1299,7 +1299,7 @@ void WMSetDefaultScrollerStyle(WMScreen *scr, WMScrollerStyle style);
 WMScrollerStyle WMGetDefaultScrollerStyle(WMScreen *scr);
 /*
  * The look of every program (WMGLOBAL, set in WPrefs): InterfaceStyle
- * nextstep (unset: the same) or macos, the soft look; InterfaceCornerScale
+ * classic (unset: the same) or modern, the soft look; InterfaceCornerScale
  * (0.5 to 1.5) makes all its radii larger or smaller. ScrollerStyle and
  * TitleBarStyle left unset follow it. The windows are drawn again when
  * WMReloadWidgetPalette finds it changed, and
@@ -1309,7 +1309,7 @@ WMScrollerStyle WMGetDefaultScrollerStyle(WMScreen *scr);
  */
 WMInterfaceStyle WMGetInterfaceStyle(WMScreen *scr);
 void WMSetInterfaceStyle(WMScreen *scr, WMInterfaceStyle style);
-/* the radius of a kind of corner in logical pixels: 0 in the NeXTSTEP look */
+/* the radius of a kind of corner in logical pixels: 0 in the classic look */
 int WMInterfaceCornerRadius(WMScreen *scr, WMInterfaceCorner corner);
 /* a small window drawn in that look whatever look is in use (a settings page's choice): its title
  * bar, a field, two buttons; width x height at x, y */
@@ -1336,9 +1336,9 @@ void WMSetScrollerFadeTimes(WMScroller *sPtr, int fadeMs, int hideDelayMs);
 void WMSetScrollerShownAsSystem(WMScroller *sPtr, Bool overlay);
 void WMFlashScroller(WMScroller *sPtr);	/* show its line for a moment (the content scrolled) */
 /* width of a vertical scroller, height of a horizontal one (default 20; at least 14 in
- * the NeXTSTEP style, so the knob keeps its shape) */
+ * the classic style, so the knob keeps its shape) */
 void WMSetScrollerThickness(WMScroller *sPtr, int pixels);
-/* trough (slot or track) and knob colors; the NeXTSTEP relief is made from the knob
+/* trough (slot or track) and knob colors; the classic relief is made from the knob
  * color; NULL gives back the WINGs grays */
 void WMSetScrollerColors(WMScroller *sPtr, WMColor *trough, WMColor *knob);
 int W_GetScrollerWidth(void);	/* thickness of scrollers: 20 */

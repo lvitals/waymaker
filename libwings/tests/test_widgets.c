@@ -1617,21 +1617,21 @@ static void testSystemScrollerStyle(void)
 	WMSetScrollViewHasVerticalScroller(view, True);
 	alone = WMCreateScroller(win);
 	own = WMCreateScroller(win);
-	WMSetScrollerStyle(own, WSNeXTStepStyle);
+	WMSetScrollerStyle(own, WSClassicStyle);
 	WMRealizeWidget(win);
 	WMMapSubwidgets(win);
 	WMMapWidget(win);
-	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSNeXTStepStyle);
-	CHECK(WMGetScrollerStyle(alone) == WSNeXTStepStyle);
-	CHECK(WMGetScrollerStyle(WMGetScrollViewVerticalScroller(view)) == WSNeXTStepStyle);
+	CHECK(WMGetDefaultScrollerStyle(tScreen) == WSClassicStyle);
+	CHECK(WMGetScrollerStyle(alone) == WSClassicStyle);
+	CHECK(WMGetScrollerStyle(WMGetScrollViewVerticalScroller(view)) == WSClassicStyle);
 
 	WMAddNotificationObserver(scrollerNoted, &scrollerNotes, WMScrollerDefaultsDidChangeNotification, tScreen);
-	WMSetUDStringForKey(ud, "macos", "ScrollerStyle");
+	WMSetUDStringForKey(ud, "modern", "ScrollerStyle");
 	WMReloadWidgetTheme(tScreen);
 	CHECK_INT(scrollerNotes, 1);
-	CHECK(WMGetScrollerStyle(alone) == WSMacStyle);
-	CHECK(WMGetScrollerStyle(WMGetScrollViewVerticalScroller(view)) == WSMacStyle);	/* inside a widget */
-	CHECK(WMGetScrollerStyle(own) == WSNeXTStepStyle);
+	CHECK(WMGetScrollerStyle(alone) == WSModernStyle);
+	CHECK(WMGetScrollerStyle(WMGetScrollViewVerticalScroller(view)) == WSModernStyle);	/* inside a widget */
+	CHECK(WMGetScrollerStyle(own) == WSClassicStyle);
 	WMReloadWidgetTheme(tScreen);
 	CHECK_INT(scrollerNotes, 1);	/* nothing changed: no notification */
 
@@ -1659,7 +1659,7 @@ static void testSystemScrollerStyle(void)
 	WMRemoveUDObjectForKey(ud, "ScrollerStyle");
 	WMReloadWidgetTheme(tScreen);
 	CHECK_INT(scrollerNotes, 4);
-	CHECK(WMGetScrollerStyle(alone) == WSNeXTStepStyle);
+	CHECK(WMGetScrollerStyle(alone) == WSClassicStyle);
 	WMRemoveNotificationObserver(&scrollerNotes);
 	WMDestroyWidget(win);
 }
@@ -1672,7 +1672,7 @@ static void testOverlayScroller(void)
 	WMResizeWidget(win, 200, 200);
 	s = WMCreateScroller(win);
 	WMSetScrollerOverlay(s, True);
-	WMSetScrollerThickness(s, 10);	/* below the NeXTSTEP minimum */
+	WMSetScrollerThickness(s, 10);	/* below the classic minimum */
 	WMSetScrollerFadeTimes(s, 40, 60);
 	WMResizeWidget(s, 10, 200);
 	WMMoveWidget(s, 186, 0);
@@ -1680,12 +1680,12 @@ static void testOverlayScroller(void)
 	WMRealizeWidget(win);
 	WMMapSubwidgets(win);
 	WMMapWidget(win);
-	/* the NeXTSTEP knob keeps its shape: 14 pixels at least; macOS may be thinner */
+	/* the classic knob keeps its shape: 14 pixels at least; modern may be thinner */
 	CHECK_INT(WMWidgetWidth(s), 14);
-	WMSetScrollerStyle(s, WSMacStyle);
+	WMSetScrollerStyle(s, WSModernStyle);
 	WMSetScrollerThickness(s, 10);
 	CHECK_INT(WMWidgetWidth(s), 10);
-	WMSetScrollerStyle(s, WSNeXTStepStyle);
+	WMSetScrollerStyle(s, WSClassicStyle);
 	CHECK_INT(WMWidgetWidth(s), 14);
 	/* hidden: the window shows through */
 	CHECK_INT(tPixel(s, 0, 0), GRAY);
@@ -1694,7 +1694,7 @@ static void testOverlayScroller(void)
 	waitMs(20);
 	CHECK(tPixel(s, 0, 0) != GRAY && tPixel(s, 0, 0) != BLACK);	/* half way */
 	waitMs(60);
-	CHECK_INT(tPixel(s, 0, 0), BLACK);	/* the NeXTSTEP border, opaque */
+	CHECK_INT(tPixel(s, 0, 0), BLACK);	/* the classic border, opaque */
 	/* its owner laying it out again (a click scrolled): still shown */
 	WMSetScrollerOverlay(s, True);
 	waitMs(5);

@@ -2560,11 +2560,11 @@ msgstr "רישיון"
 msgid "Copyright © 2026 Waymaker contributors. Waymaker is free software distributed under the terms of the GNU General Public License, version 3 or later (GPL-3.0-or-later). It comes WITHOUT ANY WARRANTY."
 msgstr "Copyright © 2026 תורמי Waymaker. Waymaker הוא תוכנה חופשית המופצת לפי תנאי הרישיון הציבורי הכללי של GNU, גרסה 3 או מאוחרת יותר (GPL-3.0-or-later). היא מסופקת ללא כל אחריות."
 
-msgid "Window Maker (square buttons)"
-msgstr "Window Maker (כפתורים מרובעים)"
+msgid "Classic (square buttons)"
+msgstr "קלאסי (כפתורים מרובעים)"
 
-msgid "macOS (round colored buttons)"
-msgstr "macOS (כפתורים עגולים צבעוניים)"
+msgid "Modern (round colored buttons)"
+msgstr "מודרני (כפתורים עגולים צבעוניים)"
 
 msgid "Buttons"
 msgstr "כפתורים"
@@ -2575,8 +2575,8 @@ msgstr "גררו את הכפתורים כדי למקם אותם משמאל או 
 msgid "Window Title"
 msgstr "כותרת החלון"
 
-msgid "Size of the round buttons (macOS)"
-msgstr "גודל הכפתורים העגולים (macOS)"
+msgid "Size of the round buttons (modern)"
+msgstr "גודל הכפתורים העגולים (מודרני)"
 
 msgid "Small (12 pixels)"
 msgstr "קטן (12 פיקסלים)"
@@ -2782,11 +2782,11 @@ msgstr "מיקום"
 msgid "Show them"
 msgstr "הצגה"
 
-msgid "NeXTSTEP (arrows, a raised knob)"
-msgstr "NeXTSTEP (חצים, ידית בולטת)"
+msgid "Classic (arrows, a raised knob)"
+msgstr "קלאסי (חצים, ידית בולטת)"
 
-msgid "macOS (no arrows, a round knob)"
-msgstr "macOS (ללא חצים, ידית עגולה)"
+msgid "Modern (no arrows, a round knob)"
+msgstr "מודרני (ללא חצים, ידית עגולה)"
 
 msgid "At the right"
 msgstr "מימין"
@@ -2984,11 +2984,11 @@ msgstr "סגנון כל התוכניות, פסי הכותרת ופסי הגלי�
 msgid "Rounded corners"
 msgstr "פינות מעוגלות"
 
-msgid "NeXTSTEP (square, raised edges)"
-msgstr "NeXTSTEP (מרובע, שוליים בולטים)"
+msgid "Classic (square, raised edges)"
+msgstr "קלאסי (מרובע, שוליים בולטים)"
 
-msgid "macOS (rounded corners, soft borders)"
-msgstr "macOS (פינות מעוגלות, שוליים רכים)"
+msgid "Modern (rounded corners, soft borders)"
+msgstr "מודרני (פינות מעוגלות, שוליים רכים)"
 
 msgid "Smaller"
 msgstr "קטנות יותר"
@@ -3013,3 +3013,9 @@ msgstr "קל"
 
 msgid "Strong"
 msgstr "חזק"
+
+msgid "Classic"
+msgstr "קלאסי"
+
+msgid "Modern"
+msgstr "מודרני"

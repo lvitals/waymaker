@@ -1,8 +1,8 @@
 /*
- * look.c -- InterfaceStyle: the NeXTSTEP reliefs or the soft look
+ * look.c -- InterfaceStyle: the classic reliefs or the soft look
  *
  * Widgets draw their borders through W_PaintBezel and the focus through
- * W_PaintFocusRect. In the NeXTSTEP look these are WINGs' reliefs, pixel
+ * W_PaintFocusRect. In the classic look these are WINGs' reliefs, pixel
  * for pixel; in the soft look the same rectangles get rounded corners, a
  * thin border and a ring of the accent color, all from one geometry:
  *
@@ -64,8 +64,8 @@ Bool W_LoadLookDefaults(WMScreen *scr)
 
 	if (!scr->look.own) {
 		style = ud ? WMGetUDStringForKey(ud, "InterfaceStyle") : NULL;
-		/* unset: the soft look (macOS); NeXTSTEP's only when it is asked */
-		soft = !(style && strcasecmp(style, "nextstep") == 0);
+		/* unset: the soft look (modern); the classic one only when it is asked */
+		soft = !(style && strcasecmp(style, "classic") == 0);
 	}
 	if (ud && WMGetUDStringForKey(ud, "InterfaceCornerScale"))
 		scale = parseScale(WMGetUDStringForKey(ud, "InterfaceCornerScale"));
@@ -80,7 +80,7 @@ Bool W_LoadLookDefaults(WMScreen *scr)
 
 WMInterfaceStyle WMGetInterfaceStyle(WMScreen *scr)
 {
-	return scr->look.soft ? WISSoft : WISNeXTStep;
+	return scr->look.soft ? WISSoft : WISClassic;
 }
 
 void WMSetInterfaceStyle(WMScreen *scr, WMInterfaceStyle style)
@@ -288,7 +288,7 @@ void WMPaintInterfacePreview(WMScreen *scr, WMPainter *p, int x, int y, int widt
 	d.title = "";
 	d.width = (unsigned)width;
 	d.focused = True;
-	WMPaintDecorationTitlePreview(scr, p, x, y, &d, scr->look.soft ? "macos" : "nextstep", NULL, 0, NULL);
+	WMPaintDecorationTitlePreview(scr, p, x, y, &d, scr->look.soft ? "modern" : "classic", NULL, 0, NULL);
 	th = WMDecorationTitleHeight(scr);
 	/* the window: the face under the bar, rounded at the bottom in the soft look */
 	WMPainterPushClip(p, x, y + th, (unsigned)width, (unsigned)WMAX(height - th, 1));

@@ -10,8 +10,10 @@
  *   Up, Down, PgUp, PgDn, Home, End   choose
  *   Enter, a click   a folder: opened or closed; a file: opened in the
  *           editor, the keys to it
- *   Right   a folder opened (again: to its first)   Left  closed (again:
- *           to the folder it is in)
+ *   Right   a folder opened (again: to its first); a file opened, the keys
+ *           still here   Left  closed (again: to the folder it is in)
+ *   Up above the first found, Left: back to the search
+ *   Ctrl+D  Open Changes: a modified file beside what git keeps of it
  *   Alt+O   Set as Project Folder
  *   F2  Rename   Del  Move to Trash   Shift+Del  Delete Permanently
  *   Ctrl+X  Cut   Ctrl+C  Copy   Ctrl+V  Paste
@@ -64,9 +66,8 @@ static const char *plabel[PROPS_MAX];	/* in the language of the session */
 static char pvalue[PROPS_MAX][PATH_MAX_ + 32];
 static int nprops;
 
-static char cm;			/* the menu is open */
-static int cmx, cmy, cmsel, cm_row;	/* cm_row: of what (-1: the folder shown) */
-static char cm_drag;		/* the button moved, held, since it opened */
+static struct popmenu xm;	/* its menu (the right button, Shift+F10) */
+static int cm_row;		/* what it is of (-1: the folder shown) */
 
 static struct tnode *follow;	/* chosen: stays chosen while more are found */
 
@@ -202,6 +203,20 @@ explorer_toggle(void)
 	ui_again = 1;
 }
 
+/* the active document's file chosen in the tree (a tab's Reveal in
+ * Explorer), the keys to it */
+void
+explorer_reveal(void)
+{
+	if(!settings_explorer())
+		return;
+	edl_set(&query, "");
+	followed[0] = 0;	/* shown again, chosen */
+	stale = 1;
+	ui_steal(ID_X_LIST);
+	ui_again = 1;
+}
+
 void
 explorer_focus(void)
 {
@@ -215,7 +230,7 @@ explorer_close(void)
 	mem_free(xdel);
 	xdel = 0;
 	ask = ASK_NONE;
-	cm = props = 0;
+	xm.open = props = 0;
 	edl_set(&query, "");
 	stale = 1;
 	ui_again = 1;
@@ -240,13 +255,13 @@ explorer_width(void)
 int
 explorer_menu_open(void)
 {
-	return settings_explorer() && cm;
+	return settings_explorer() && xm.open;
 }
 
 int
 explorer_over_text(void)
 {
-	return settings_explorer() && (cm || props || xdel);
+	return settings_explorer() && (xm.open || props || xdel);
 }
 
 /* a move of the mouse that matters to it: over it, onto it or off it */
@@ -347,7 +362,7 @@ do_paste(int r)
 		strcpy(ask_dir, dir);
 		edl_set(&answer, path_last(to));
 		ask = ASK_PASTE;
-		cm = 0;
+		xm.open = 0;
 		ui_steal(ID_X_NAME);
 		return;
 	}
@@ -464,7 +479,7 @@ ask_begin(int k, int r)
 		}
 	}
 	ask = k;
-	cm = 0;
+	xm.open = 0;
 	ui_steal(ID_X_NAME);
 }
 
@@ -635,13 +650,31 @@ show_in_tree(int r)
 	stale = 1;
 }
 
+/* the file of row r opened in the editor (the text, not its changes), the
+ * keys to it; keep: they stay here, to go on choosing */
+static void
+open_file(int r, int keep)
+{
+	char path[PATH_MAX_ + 2];
+
+	if(r < 0 || r >= T.nrows || T.rows[r] == 0 || T.rows[r]->dir)
+		return;
+	tree_path(T.rows[r], path);
+	diffview_hide();
+	if(doc_open(path)) {	/* an error is said */
+		strcpy(followed, path);	/* shown already */
+		if(!keep)
+			ui_steal(ID_EDITOR);
+		cursor_visible();
+	}
+}
+
 /* a row taken (Enter, a click, Open): a folder opened or closed (one
  * found by the search: shown in the tree); a file opened in the editor,
  * the keys to it */
 static void
 activate(int r)
 {
-	char path[PATH_MAX_ + 2];
 	struct tnode *n;
 
 	if(r < 0 || r >= T.nrows || (n = T.rows[r]) == 0)
@@ -653,12 +686,7 @@ activate(int r)
 			toggle(r);
 		return;
 	}
-	tree_path(n, path);
-	if(doc_open(path)) {
-		strcpy(followed, path);
-		ui_steal(ID_EDITOR);
-		cursor_visible();
-	}
+	open_file(r, 0);
 }
 
 /* Collapse All: every folder closed; the one chosen, or the folder of the
@@ -695,15 +723,13 @@ set_project(int r)
 
 /* --- the menu (the right button, Shift+F10) ------------------------------ */
 
-/* as the window's side bar has it: no letters (a letter typed: the next
- * item that starts with it), the shortcuts at the right */
-enum { C_OPEN, C_S0, C_NEWFILE, C_NEWDIR, C_S1, C_CUT, C_COPY, C_PASTE, C_S2, C_COPYPATH, C_COPYREL, C_S3,
-	C_RENAME, C_COPYTO, C_MOVETO, C_TRASH, C_DELETE, C_S4, C_PROJECT, C_REVEAL, C_COLLAPSE, C_HIDDEN,
-	C_IGNORED, C_RIGHT, C_S5, C_PROPS, C_COUNT };
-static const struct {
-	const char *text, *keys;
-} cm_items[C_COUNT] = {
+/* as the window's side bar has it (popmenu.c) */
+enum { C_OPEN, C_CHANGES, C_S0, C_NEWFILE, C_NEWDIR, C_S1, C_CUT, C_COPY, C_PASTE, C_S2, C_COPYPATH,
+	C_COPYREL, C_S3, C_RENAME, C_COPYTO, C_MOVETO, C_TRASH, C_DELETE, C_S4, C_PROJECT, C_REVEAL,
+	C_COLLAPSE, C_HIDDEN, C_IGNORED, C_RIGHT, C_S5, C_PROPS, C_COUNT };
+static const struct popitem cm_items[C_COUNT] = {
 	{ N_("Open"), "Enter" },
+	{ N_("Open Changes"), "Ctrl+D" },
 	{ "-", "" },
 	{ N_("New File..."), "" },
 	{ N_("New Folder..."), "" },
@@ -760,14 +786,19 @@ copy_path(int r, int relative)
 	clip_set(p, (pos_t)strlen(p), 0);
 }
 
+/* a file git has, modified (a new one: nothing to compare) */
+static int
+has_changes(int r)
+{
+	return r >= 0 && r < T.nrows && T.rows[r] && !T.rows[r]->dir && T.rows[r]->vcs == VCS_MODIFIED;
+}
+
 static int
 cm_usable(int i)
 {
 	int thing = cm_row >= 0 && cm_row < T.nrows && T.rows[cm_row];
 
 	switch(i) {
-	case C_S0: case C_S1: case C_S2: case C_S3: case C_S4: case C_S5:
-		return 0;
 	case C_NEWDIR:
 	case C_NEWFILE:
 	case C_COLLAPSE:
@@ -777,6 +808,8 @@ cm_usable(int i)
 	case C_COPYPATH:
 	case C_COPYREL:
 		return 1;
+	case C_CHANGES:
+		return has_changes(cm_row);
 	case C_REVEAL:
 		return docs && D->path && T.root && fs_within(D->path, T.root->name);
 	case C_PASTE:
@@ -789,46 +822,26 @@ cm_usable(int i)
 	return thing;
 }
 
+static struct popmenu xm = { cm_items, C_COUNT, cm_usable, cm_checked, 0, 0, 0, 0, 0 };
+
 static void
 cm_open(int r, int x, int y)
 {
-	cm = 1;
 	cm_row = r;
-	cm_drag = 0;
-	cmx = x;
-	cmy = y;
-	for(cmsel = 0; cmsel < C_COUNT && !cm_usable(cmsel); cmsel++)
-		;
-	ui_again = 1;
+	popmenu_open(&xm, x, y);
 }
 
+/* the changes of row r's file, in place of the text */
 static void
-cm_box(int *x, int *y, int *x2, int *y2, int *kx)
+open_changes(int r)
 {
-	int i, tw = 0, kw = 0, w;
+	char path[PATH_MAX_ + 2];
 
-	for(i = 0; i < C_COUNT; i++) {
-		if(utf8_width(_(cm_items[i].text)) > tw)
-			tw = utf8_width(_(cm_items[i].text));
-		if(utf8_width(cm_items[i].keys) > kw)
-			kw = utf8_width(cm_items[i].keys);
-	}
-	w = 1 + 2 + tw + 3 + kw + 1 + 1;
-	*x = cmx;
-	*y = cmy;
-	if(*x + w > scr_cols)
-		*x = scr_cols - w;
-	if(*y + C_COUNT + 2 > scr_rows)
-		*y = cmy - C_COUNT - 1;
-	if(*y + C_COUNT + 2 > scr_rows)
-		*y = scr_rows - C_COUNT - 2;
-	if(*x < 0)
-		*x = 0;
-	if(*y < 0)
-		*y = 0;
-	*x2 = *x + w - 1;
-	*y2 = *y + C_COUNT + 1;
-	*kx = *x + 1 + 2 + tw + 3;
+	if(!has_changes(r))
+		return;
+	tree_path(T.rows[r], path);
+	if(diffview_show(path))	/* an error is said */
+		strcpy(followed, path);
 }
 
 static void
@@ -836,10 +849,10 @@ cm_do(int i)
 {
 	int r = cm_row;
 
-	cm = 0;
 	ui_again = 1;
 	switch(i) {
 	case C_OPEN: activate(r); break;
+	case C_CHANGES: open_changes(r); break;
 	case C_PROJECT: set_project(r); break;
 	case C_NEWFILE: ask_begin(ASK_NEWFILE, r); break;
 	case C_NEWDIR: ask_begin(ASK_NEWDIR, r); break;
@@ -874,85 +887,6 @@ cm_do(int i)
 		rows_stale = 1;
 		bar_stale = 1;
 		break;
-	}
-}
-
-/* the keys and the mouse, while it is open: all of them its own */
-static void
-cm_input(void)
-{
-	int x, y, x2, y2, kx, i, d;
-	kcode k = ui_key;
-	struct mouse *ms = &term_mouse;
-
-	if(k == 0)
-		return;
-	ui_key = 0;
-	ui_again = 1;
-	cm_box(&x, &y, &x2, &y2, &kx);
-	if(k == K_MOUSE) {
-		i = ms->x > x && ms->x < x2 && ms->y > y && ms->y < y2 ? ms->y - y - 1 : -1;
-		if(ms->kind == M_MOVE || ms->kind == M_DRAG) {
-			cm_drag |= ms->kind == M_DRAG;
-			if(i >= 0 && cm_usable(i))
-				cmsel = i;
-		} else if(ms->kind == M_PRESS) {
-			if(i >= 0 && cm_usable(i))
-				cm_do(i);
-			else if(i < 0 && !(ms->x >= x && ms->x <= x2 && ms->y >= y && ms->y <= y2))
-				cm = 0;	/* elsewhere: it closes */
-		} else if(ms->kind == M_RELEASE && cm_drag && i >= 0 && cm_usable(i))
-			cm_do(i);	/* the button that opened it, dragged onto one */
-		return;
-	}
-	if(k == 27 || k == (K_SHIFT | K_F10)) {
-		cm = 0;
-		return;
-	}
-	if(k == K_UP || k == K_DOWN) {
-		d = k == K_UP ? -1 : 1;
-		for(i = 0; i < C_COUNT; i++) {
-			cmsel = (cmsel + d + C_COUNT) % C_COUNT;
-			if(cm_usable(cmsel))
-				break;
-		}
-		return;
-	}
-	if((k == 13 || k == ' ') && cm_usable(cmsel)) {
-		cm_do(cmsel);
-		return;
-	}
-	if(!(k & (K_CTRL | K_ALT)) && K_CODE(k) > ' ' && K_CODE(k) < 0x80)
-		for(d = 1; d <= C_COUNT; d++) {	/* the next that starts with it */
-			i = (cmsel + d) % C_COUNT;
-			if(cm_usable(i) && (((unsigned char)_(cm_items[i].text)[0]) | 0x20) == (K_CODE(k) | 0x20)) {
-				cmsel = i;
-				return;
-			}
-		}
-}
-
-static void
-cm_draw(void)
-{
-	int x, y, x2, y2, kx, i, a;
-
-	cm_box(&x, &y, &x2, &y2, &kx);
-	scr_fill(x, y, x2, y2, ' ', S_FLOAT);
-	scr_frame(x, y, x2, y2, S_FLOAT);
-	for(i = 0; i < C_COUNT; i++) {
-		if(cm_items[i].text[0] == '-') {
-			scr_put(x, y + 1 + i, G_SEPL, S_FLOAT);
-			scr_fill(x + 1, y + 1 + i, x2 - 1, y + 1 + i, G_H, S_FLOAT);
-			scr_put(x2, y + 1 + i, G_SEPR, S_FLOAT);
-			continue;
-		}
-		a = !cm_usable(i) ? S_FLOAT | F_DIM : i == cmsel ? S_FOCUS : S_FLOAT;
-		scr_fill(x + 1, y + 1 + i, x2 - 1, y + 1 + i, ' ', a);
-		if(cm_checked(i))
-			scr_put(x + 1, y + 1 + i, G_CHECKED, a);
-		scr_text(x + 3, y + 1 + i, _(cm_items[i].text), a, kx - 1);
-		scr_text(x2 - 1 - utf8_width(cm_items[i].keys), y + 1 + i, cm_items[i].keys, a, x2);
 	}
 }
 
@@ -1033,15 +967,16 @@ draw_row(int r, int x1, int y, int x2, int at)
 {
 	char path[PATH_MAX_ + 2];
 	struct tnode *n = T.rows[r];
-	int x;
+	int x, cut = 0;
 
-	if(n && xclip && xcut) {	/* cut: greyed until pasted */
+	if(n && xclip && xcut) {
 		tree_path(n, path);
-		if(strcmp(path, xclip) == 0)
-			at |= F_GREY;
-	else if(n->vcs && STYLE(at) == S_PANEL)	/* what git says of it, but on the row chosen */
-		at |= n->vcs == VCS_UNTRACKED ? F_NEW : F_MODIFIED;
+		cut = strcmp(path, xclip) == 0;
 	}
+	if(cut)
+		at |= F_GREY;	/* cut: greyed until pasted */
+	else if(n && n->vcs && STYLE(at) == S_PANEL)	/* what git says of it, but on the row chosen */
+		at |= n->vcs == VCS_UNTRACKED ? F_NEW : F_MODIFIED;
 	if(n && n->up == 0) {	/* found by the search */
 		draw_hit(n, x1, y, x2, at);
 		return;
@@ -1159,7 +1094,7 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 		lh = 1;
 
 	/* the border: dragged by the mouse (a press on it, moved, let go) */
-	if(ui_key == K_MOUSE && ui_mouse_ok() && !cm && !over) {
+	if(ui_key == K_MOUSE && ui_mouse_ok() && !xm.open && !over) {
 		if(ms->kind == M_PRESS && ms->button == MB_LEFT && ms->x == bx && ms->y >= y1 && ms->y <= y2) {
 			resizing = 1;
 			ui_key = 0;
@@ -1183,8 +1118,9 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 	k = over || modal_open() ? 0 : ui_key;
 	if(k == K_MOUSE)
 		k = 0;
-	if(cm && !over) {
-		cm_input();
+	if(xm.open && !over) {
+		if((i = popmenu_input(&xm)) >= 0)
+			cm_do(i);
 		k = 0;
 	}
 	if(!focus)
@@ -1217,6 +1153,8 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 		collapse_all();
 	else if(!ask && k == (K_ALT | 13))
 		do_props(sel);
+	else if(!ask && inlist && k == (K_CTRL | 'D') && (searching || !rootClosed))
+		open_changes(sel);
 	else if(!ask && k == 27 && searching) {	/* the search emptied first */
 		edl_set(&query, "");
 		stale = 1;
@@ -1240,11 +1178,16 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 		do_clip(sel, 1);
 	else if(inlist && !ask && (k == (K_CTRL | 'V') || (k == K_PASTE && xclip)))
 		do_paste(sel);
+	else if(nav && lf && searching && ((k == K_UP && sel <= 0) || k == K_LEFT))
+		ui_steal(ID_X_NAME);	/* above the first found, or Left: back to the search */
 	else if(nav && (k == K_UP || k == K_DOWN || k == K_PGUP || k == K_PGDN)) {
 		sel += k == K_UP ? -1 : k == K_DOWN ? 1 : k == K_PGUP ? -(lh - 1) : lh - 1;
 		hov = -1;
 	} else if(nav && empty && (k == K_HOME || k == K_END))
 		sel = k == K_HOME ? 0 : T.nrows - 1;
+	else if(nav && k == K_RIGHT && sel < T.nrows && T.rows[sel] && !T.rows[sel]->dir &&
+	    (lf || query.cur == query.len))
+		open_file(sel, 1);	/* a file: opened, the keys still here */
 	else if(nav && searching && k == K_RIGHT && sel < T.nrows && T.rows[sel] &&
 	    (lf || query.cur == query.len))
 		show_in_tree(sel);
@@ -1309,7 +1252,7 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 	if(!searching) {
 		int y = y1 + 2, b;
 
-		if(ui_key == K_MOUSE && ui_mouse_ok() && !cm && !over && ms->y == y && ms->x >= x1 && ms->x <= x2) {
+		if(ui_key == K_MOUSE && ui_mouse_ok() && !xm.open && !over && ms->y == y && ms->x >= x1 && ms->x <= x2) {
 			b = in && tx >= 0 ? tool_at(ms->x) : -1;
 			if(b != tool_hover)
 				ui_again = 1;
@@ -1362,7 +1305,7 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 	if(top < 0)
 		top = 0;
 	lf = ui_focusable(ID_X_LIST, W_LIST, x1, ly, x2);
-	if(ui_key == K_MOUSE && ui_mouse_ok() && !cm && !over) {
+	if(ui_key == K_MOUSE && ui_mouse_ok() && !xm.open && !over) {
 		int inl = ms->x >= x1 && ms->x <= x2 && ms->y >= ly && ms->y < ly + lh;
 
 		i = inl ? top + ms->y - ly : -1;
@@ -1408,8 +1351,8 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 	}
 	if(searching && T.nrows == 0)
 		scr_text(x1 + 1, ly, T.walking ? _("Looking...") : _("Nothing matches"), S_PANEL | F_GREY, x2 + 1);
-	if(cm && !over)
-		cm_draw();
+	if(xm.open && !over)
+		popmenu_draw(&xm);
 	if(props)
 		draw_props();
 	if(xdel)

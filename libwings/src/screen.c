@@ -281,7 +281,7 @@ static Bool loadScrollerDefaults(WMScreen *scr)
 	Bool oldLeft = scr->scrollersLeft, oldAlways = scr->scrollersAlways;
 
 	/* unset: as InterfaceStyle */
-	scr->scrollerStyle = (style && *style ? strcasecmp(style, "macos") == 0 : scr->look.soft) ? WSMacStyle : WSNeXTStepStyle;
+	scr->scrollerStyle = (style && *style ? strcasecmp(style, "modern") == 0 : scr->look.soft) ? WSModernStyle : WSClassicStyle;
 	scr->scrollersLeft = side && strcasecmp(side, "left") == 0;
 	scr->scrollersAlways = shown && strcasecmp(shown, "always") == 0;
 	return scr->scrollerStyle != oldStyle || scr->scrollersLeft != oldLeft || scr->scrollersAlways != oldAlways;

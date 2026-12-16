@@ -2560,11 +2560,11 @@ msgstr "Licencia"
 msgid "Copyright © 2026 Waymaker contributors. Waymaker is free software distributed under the terms of the GNU General Public License, version 3 or later (GPL-3.0-or-later). It comes WITHOUT ANY WARRANTY."
 msgstr "Copyright © 2026 colaboradores de Waymaker. Waymaker es software libre distribuido bajo los términos de la Licencia Pública General de GNU, versión 3 o posterior (GPL-3.0-or-later). Se proporciona SIN NINGUNA GARANTÍA."
 
-msgid "Window Maker (square buttons)"
-msgstr "Window Maker (botones cuadrados)"
+msgid "Classic (square buttons)"
+msgstr "Clásico (botones cuadrados)"
 
-msgid "macOS (round colored buttons)"
-msgstr "macOS (botones redondos de colores)"
+msgid "Modern (round colored buttons)"
+msgstr "Moderno (botones redondos de colores)"
 
 msgid "Buttons"
 msgstr "Botones"
@@ -2575,8 +2575,8 @@ msgstr "Arrastre los botones para colocarlos a la izquierda o a la derecha del t
 msgid "Window Title"
 msgstr "Título de la ventana"
 
-msgid "Size of the round buttons (macOS)"
-msgstr "Tamaño de los botones redondos (macOS)"
+msgid "Size of the round buttons (modern)"
+msgstr "Tamaño de los botones redondos (moderno)"
 
 msgid "Small (12 pixels)"
 msgstr "Pequeño (12 píxeles)"
@@ -2782,11 +2782,11 @@ msgstr "Posición"
 msgid "Show them"
 msgstr "Mostrarlas"
 
-msgid "NeXTSTEP (arrows, a raised knob)"
-msgstr "NeXTSTEP (flechas, botón en relieve)"
+msgid "Classic (arrows, a raised knob)"
+msgstr "Clásico (flechas, botón en relieve)"
 
-msgid "macOS (no arrows, a round knob)"
-msgstr "macOS (sin flechas, botón redondo)"
+msgid "Modern (no arrows, a round knob)"
+msgstr "Moderno (sin flechas, botón redondo)"
 
 msgid "At the right"
 msgstr "A la derecha"
@@ -2984,11 +2984,11 @@ msgstr "Estilo general (programas, títulos, desplazamiento)"
 msgid "Rounded corners"
 msgstr "Esquinas redondeadas"
 
-msgid "NeXTSTEP (square, raised edges)"
-msgstr "NeXTSTEP (cuadrado, bordes en relieve)"
+msgid "Classic (square, raised edges)"
+msgstr "Clásico (cuadrado, bordes en relieve)"
 
-msgid "macOS (rounded corners, soft borders)"
-msgstr "macOS (esquinas redondeadas, bordes suaves)"
+msgid "Modern (rounded corners, soft borders)"
+msgstr "Moderno (esquinas redondeadas, bordes suaves)"
 
 msgid "Smaller"
 msgstr "Más pequeñas"
@@ -3013,3 +3013,9 @@ msgstr "Ligera"
 
 msgid "Strong"
 msgstr "Fuerte"
+
+msgid "Classic"
+msgstr "Clásico"
+
+msgid "Modern"
+msgstr "Moderno"

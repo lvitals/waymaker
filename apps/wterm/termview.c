@@ -355,8 +355,8 @@ static int scrollBarWidth(TermView *tv)
 		return tv->cfg.scrollBarWidth;
 	if (tv->cfg.scrollBarPinned)
 		return SCROLLER_WIDTH;
-	/* over the text: the thinnest NeXTSTEP knob that keeps its shape */
-	return tv->cfg.scrollStyle && strcmp(tv->cfg.scrollStyle, "macos") == 0 ? 10 : 14;
+	/* over the text: the thinnest classic knob that keeps its shape */
+	return tv->cfg.scrollStyle && strcmp(tv->cfg.scrollStyle, "modern") == 0 ? 10 : 14;
 }
 
 static int reservedWidth(TermView *tv)
@@ -3391,7 +3391,7 @@ static void makeScroller(TermView *tv)
 	tv->scroller = WMCreateScroller(tv);
 	WMSetScrollerArrowsPosition(tv->scroller, WSAMinEnd);
 	if (tv->cfg.scrollStyle)
-		WMSetScrollerStyle(tv->scroller, strcmp(tv->cfg.scrollStyle, "macos") == 0 ? WSMacStyle : WSNeXTStepStyle);
+		WMSetScrollerStyle(tv->scroller, strcmp(tv->cfg.scrollStyle, "modern") == 0 ? WSModernStyle : WSClassicStyle);
 	WMSetScrollerAction(tv->scroller, scrollerAction, tv);
 	WMSetScrollerThickness(tv->scroller, scrollBarWidth(tv));
 	/* a dark trough so the knob stands out; both configurable */
@@ -3432,7 +3432,7 @@ static void systemScrollBar(TermView *tv)
 	if (!tv->cfg.scrollBarSystem)
 		return;
 	tv->cfg.scrollBarRight = !WMDefaultScrollersOnLeft(tv->scr);
-	tv->cfg.scrollStyle = WMGetDefaultScrollerStyle(tv->scr) == WSMacStyle ? "macos" : "nextstep";
+	tv->cfg.scrollStyle = WMGetDefaultScrollerStyle(tv->scr) == WSModernStyle ? "modern" : "classic";
 	tv->cfg.scrollBarPinned = WMDefaultScrollersAlwaysShown(tv->scr);
 }
 
@@ -3457,8 +3457,8 @@ void TVApplyConfig(TermView *tv, const TermConfig *cfg)
 	tv->cfg.scrollBarPinned = cfg->scrollBarPinned;
 	tv->cfg.scrollBarAutoHide = cfg->scrollBarAutoHide;
 	tv->cfg.scrollBarWidth = cfg->scrollBarWidth;
-	tv->cfg.scrollStyle = cfg->scrollStyle && strcmp(cfg->scrollStyle, "macos") == 0 ? "macos" :
-		cfg->scrollStyle ? "nextstep" : NULL;
+	tv->cfg.scrollStyle = cfg->scrollStyle && strcmp(cfg->scrollStyle, "modern") == 0 ? "modern" :
+		cfg->scrollStyle ? "classic" : NULL;
 	tv->cfg.scrollBarSystem = cfg->scrollBarSystem;
 	systemScrollBar(tv);
 	scrollerChanged = old.scrollBar != tv->cfg.scrollBar || old.scrollBarPinned != tv->cfg.scrollBarPinned ||
@@ -3512,7 +3512,7 @@ TermView *TVCreate(WMWidget *parent, const TermConfig *cfg)
 	tv->widgetClass = termClass;
 	tv->scr = scr;
 	tv->cfg = *cfg;
-	tv->cfg.scrollStyle = cfg->scrollStyle && strcmp(cfg->scrollStyle, "macos") == 0 ? "macos" : cfg->scrollStyle ? "nextstep" : NULL;
+	tv->cfg.scrollStyle = cfg->scrollStyle && strcmp(cfg->scrollStyle, "modern") == 0 ? "modern" : cfg->scrollStyle ? "classic" : NULL;
 	systemScrollBar(tv);
 	if (tv->cfg.wheelScrollLines <= 0)
 		tv->cfg.wheelScrollLines = 3;

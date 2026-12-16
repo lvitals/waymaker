@@ -432,7 +432,7 @@ static void paintUnderlineTabs(TabView *tPtr, WMPainter *p)
 /*
  * The soft look: the tabs side by side in one rounded strip (the chosen one
  * lighter, raised in its own rounded piece) above a card for the page, at
- * the places of the NeXTSTEP tabs, so pointing at them works the same.
+ * the places of the classic tabs, so pointing at them works the same.
  */
 static void paintSoftTabs(TabView *tPtr, WMPainter *p)
 {

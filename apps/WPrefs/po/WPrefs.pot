@@ -643,10 +643,10 @@ msgstr ""
 msgid "Two tiles down"
 msgstr ""
 
-msgid "Window Maker (square buttons)"
+msgid "Classic (square buttons)"
 msgstr ""
 
-msgid "macOS (round colored buttons)"
+msgid "Modern (round colored buttons)"
 msgstr ""
 
 msgid "Small (12 pixels)"
@@ -664,10 +664,10 @@ msgstr ""
 msgid "Largest, for touch (20 pixels)"
 msgstr ""
 
-msgid "NeXTSTEP (square, raised edges)"
+msgid "Classic (square, raised edges)"
 msgstr ""
 
-msgid "macOS (rounded corners, soft borders)"
+msgid "Modern (rounded corners, soft borders)"
 msgstr ""
 
 msgid "Smaller"
@@ -688,10 +688,10 @@ msgstr ""
 msgid "Strong"
 msgstr ""
 
-msgid "NeXTSTEP (arrows, a raised knob)"
+msgid "Classic (arrows, a raised knob)"
 msgstr ""
 
-msgid "macOS (no arrows, a round knob)"
+msgid "Modern (no arrows, a round knob)"
 msgstr ""
 
 msgid "At the right"
@@ -715,7 +715,7 @@ msgstr ""
 msgid "Maximizing, snapping and moving windows, and their scroll bars."
 msgstr ""
 
-msgid "maximize snap tile placement move resize drag edge resistance attraction title bar buttons close minimize macos scroll bar scrollbar scroller nextstep"
+msgid "maximize snap tile placement move resize drag edge resistance attraction title bar buttons close minimize modern scroll bar scrollbar scroller classic"
 msgstr ""
 
 msgid "Window Focus"
@@ -1156,7 +1156,7 @@ msgstr ""
 msgid "Title bar and frame"
 msgstr ""
 
-msgid "Size of the round buttons (macOS)"
+msgid "Size of the round buttons (modern)"
 msgstr ""
 
 msgid "Drag the buttons to place them at the left or at the right of the title."
@@ -3536,4 +3536,10 @@ msgid "Suspend when inactive for"
 msgstr ""
 
 msgid "WPrefs: no page \"%s\". The pages:\n"
+msgstr ""
+
+msgid "Classic"
+msgstr ""
+
+msgid "Modern"
 msgstr ""

@@ -2560,11 +2560,11 @@ msgstr "ライセンス"
 msgid "Copyright © 2026 Waymaker contributors. Waymaker is free software distributed under the terms of the GNU General Public License, version 3 or later (GPL-3.0-or-later). It comes WITHOUT ANY WARRANTY."
 msgstr "Copyright © 2026 Waymaker 貢献者。Waymaker は GNU General Public License バージョン 3 以降 (GPL-3.0-or-later) の条件の下で配布されるフリーソフトウェアです。いかなる保証もありません。"
 
-msgid "Window Maker (square buttons)"
-msgstr "Window Maker (四角いボタン)"
+msgid "Classic (square buttons)"
+msgstr "クラシック (四角いボタン)"
 
-msgid "macOS (round colored buttons)"
-msgstr "macOS (丸い色付きボタン)"
+msgid "Modern (round colored buttons)"
+msgstr "モダン (丸い色付きボタン)"
 
 msgid "Buttons"
 msgstr "ボタン"
@@ -2575,8 +2575,8 @@ msgstr "ボタンをドラッグして、タイトルの左または右に配置
 msgid "Window Title"
 msgstr "ウィンドウのタイトル"
 
-msgid "Size of the round buttons (macOS)"
-msgstr "丸いボタンの大きさ (macOS)"
+msgid "Size of the round buttons (modern)"
+msgstr "丸いボタンの大きさ (モダン)"
 
 msgid "Small (12 pixels)"
 msgstr "小 (12 ピクセル)"
@@ -2782,11 +2782,11 @@ msgstr "位置"
 msgid "Show them"
 msgstr "表示"
 
-msgid "NeXTSTEP (arrows, a raised knob)"
-msgstr "NeXTSTEP (矢印あり、立体的なつまみ)"
+msgid "Classic (arrows, a raised knob)"
+msgstr "クラシック (矢印あり、立体的なつまみ)"
 
-msgid "macOS (no arrows, a round knob)"
-msgstr "macOS (矢印なし、丸いつまみ)"
+msgid "Modern (no arrows, a round knob)"
+msgstr "モダン (矢印なし、丸いつまみ)"
 
 msgid "At the right"
 msgstr "右"
@@ -2984,11 +2984,11 @@ msgstr "すべてのプログラム、タイトルバー、スクロールバー
 msgid "Rounded corners"
 msgstr "角の丸み"
 
-msgid "NeXTSTEP (square, raised edges)"
-msgstr "NeXTSTEP (角ばった形、浮き出た縁)"
+msgid "Classic (square, raised edges)"
+msgstr "クラシック (角ばった形、浮き出た縁)"
 
-msgid "macOS (rounded corners, soft borders)"
-msgstr "macOS (丸い角、柔らかい縁)"
+msgid "Modern (rounded corners, soft borders)"
+msgstr "モダン (丸い角、柔らかい縁)"
 
 msgid "Smaller"
 msgstr "小さめ"
@@ -3013,3 +3013,9 @@ msgstr "弱"
 
 msgid "Strong"
 msgstr "強"
+
+msgid "Classic"
+msgstr "クラシック"
+
+msgid "Modern"
+msgstr "モダン"

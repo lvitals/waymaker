@@ -236,6 +236,13 @@ style(int at)
 	}
 	if(at & (F_NEW | F_MODIFIED))
 		fg = pal[at & F_NEW ? GREEN : YELLOW];
+	if(at & (F_DEL | F_ADD)) {
+		t = pal[at & F_DEL ? RED : GREEN];
+		if(at & F_MARK)
+			fg = t;
+		else
+			bg = at & F_PART ? colour_blend(t, bg, 2, 5) : colour_blend(t, bg, 1, 6);
+	}
 	if(at & F_GREY)
 		fg = colour_blend(fg, bg, 1, 2);
 	if(at & F_REV) {
@@ -679,6 +686,7 @@ csi(void)
 	case 12: return K_F2 | m;
 	case 13: return K_F3 | m;
 	case 15: return K_F5 | m;
+	case 18: return K_F7 | m;
 	case 21: return K_F10 | m;
 	case 200: return read_paste();
 	case 27:	/* modifyOtherKeys: 27 ; mods ; code */

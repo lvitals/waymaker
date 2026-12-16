@@ -29,9 +29,9 @@ static inline WMScreen *tOpenScreen(void)
 	setenv("XDG_CONFIG_HOME", getenv("WINGS_TEST_CONFIG") ? getenv("WINGS_TEST_CONFIG") : "/nonexistent", 1);
 	setenv("XDG_CONFIG_DIRS", "/nonexistent", 1);
 	WMInitializeApplication("WINGsTest", NULL, NULL);
-	/* the drawings checked are NeXTSTEP's: the soft look (the default when unset) only where a test asks */
+	/* the drawings checked are the classic look's: the soft look (the default when unset) only where a test asks */
 	if (WMGetStandardUserDefaults())
-		WMSetUDStringForKey(WMGetStandardUserDefaults(), "nextstep", "InterfaceStyle");
+		WMSetUDStringForKey(WMGetStandardUserDefaults(), "classic", "InterfaceStyle");
 	tScreen = WMCreateScreen(WMCreateHeadlessBackend(800, 600));
 	WMSetBalloonEnabled(tScreen, False);
 	return tScreen;

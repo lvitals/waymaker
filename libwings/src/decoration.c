@@ -6,9 +6,9 @@
  * server side frames of the Waymaker compositor. Both read the same
  * settings, from WMGLOBAL or the application domain:
  *
- *   TitleBarStyle = nextstep;                 nextstep (wmaker) or macos
+ *   TitleBarStyle = classic;                  classic or modern
  *   TitleBarButtons = "close:minimize,maximize";   left:right
- *   TitleBarButtonSize = 14;                  macos: the round buttons, in pixels
+ *   TitleBarButtonSize = 14;                  modern: the round buttons, in pixels
  *   TitleBarFont = "Sans:bold";  TitleBarFontSize = 14;  TitleBarHeight = 25;
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -29,9 +29,9 @@
 #define MAX_TITLE_FONT 72
 #define TITLE_PAD 6	/* a title bar: at least its line of text and this much */
 #define TITLE_EDGE 4	/* the title clear of the buttons, of the ends */
-#define MAC_BUTTON 14	/* TitleBarButtonSize unset: the round buttons (macOS draws 12) */
-#define MIN_MAC_BUTTON 10
-#define MAX_MAC_BUTTON 32
+#define MODERN_BUTTON 14	/* TitleBarButtonSize unset: the round buttons (12 is common) */
+#define MIN_MODERN_BUTTON 10
+#define MAX_MODERN_BUTTON 32
 
 static int buttonKind(const char *name, size_t len)
 {
@@ -93,11 +93,11 @@ static W_DecoConfig *config(WMScreen *scr)
 	ud = WMGetStandardUserDefaults();
 	style = ud ? WMGetUDStringForKey(ud, "TitleBarStyle") : NULL;
 	layout = ud ? WMGetUDStringForKey(ud, "TitleBarButtons") : NULL;
-	dc->mac = style && *style ? strcasecmp(style, "macos") == 0 : scr->look.soft;	/* unset: as InterfaceStyle */
-	dc->macSize = ud && WMGetUDObjectForKey(ud, "TitleBarButtonSize") ?
-		WMGetUDIntegerForKey(ud, "TitleBarButtonSize") : MAC_BUTTON;
-	if (dc->macSize < MIN_MAC_BUTTON || dc->macSize > MAX_MAC_BUTTON)
-		dc->macSize = MAC_BUTTON;
+	dc->modern = style && *style ? strcasecmp(style, "modern") == 0 : scr->look.soft;	/* unset: as InterfaceStyle */
+	dc->modernSize = ud && WMGetUDObjectForKey(ud, "TitleBarButtonSize") ?
+		WMGetUDIntegerForKey(ud, "TitleBarButtonSize") : MODERN_BUTTON;
+	if (dc->modernSize < MIN_MODERN_BUTTON || dc->modernSize > MAX_MODERN_BUTTON)
+		dc->modernSize = MODERN_BUTTON;
 	parseButtonLayout(dc, layout ? layout : "close:minimize,maximize");
 
 	family = ud ? WMGetUDStringForKey(ud, "TitleBarFont") : NULL;
@@ -163,16 +163,16 @@ int WMDecorationResizeBarHeight(WMScreen *scr)
 
 Bool WMDecorationRepaintsOnHover(WMScreen *scr)
 {
-	return config(scr)->mac;	/* the symbols of the round buttons show under the pointer */
+	return config(scr)->modern;	/* the symbols of the round buttons show under the pointer */
 }
 
 /* --- geometry -------------------------------------------------------------- */
 
 static void buttonMetrics(W_DecoConfig *dc, double *size, double *gap, double *pad)
 {
-	if (dc->mac) {
+	if (dc->modern) {
 		/* large enough for a finger on a touchscreen; smaller in a low bar */
-		*size = dc->titleHeight - 6 < dc->macSize ? dc->titleHeight - 6 : dc->macSize;
+		*size = dc->titleHeight - 6 < dc->modernSize ? dc->titleHeight - 6 : dc->modernSize;
 		*gap = 8;
 		*pad = 9;
 	} else {
@@ -271,7 +271,7 @@ static uint32_t darker(uint32_t rgb)
 		      (rgb & 0xff) * 4 / 5);
 }
 
-/* macOS: red, yellow and green discs; the symbols show while the pointer is over them */
+/* modern: red, yellow and green discs; the symbols show while the pointer is over them */
 static void paintMacButton(const WMDecoration *d, WMPainter *p, int kind, double x, double y, double size)
 {
 	static const uint32_t fill[4] = { 0, 0xfebc2e, 0xff5f57, 0x28c840 };
@@ -312,7 +312,7 @@ static void paintMacButton(const WMDecoration *d, WMPainter *p, int kind, double
 	}
 }
 
-/* NeXTSTEP / Window Maker: raised square buttons with black symbols (the text of the palette) */
+/* classic: raised square buttons with black symbols (the text of the palette) */
 static void paintWMakerButton(WMScreen *scr, WMPainter *p, int kind, int x, int y, int s, Bool pushed, Bool maximized)
 {
 	uint32_t black = W_ColorToPixel(scr->text);	/* the ink of the palette: black, white on a dark one */
@@ -351,11 +351,11 @@ void W_PaintCloseButton(WMScreen *scr, WMPainter *p, int x, int y, int size, Boo
 {
 	W_DecoConfig *dc = config(scr);
 
-	if (dc->mac) {
+	if (dc->modern) {
 		/* the round close button of the title bars, as on a focused window; its symbol while
 		 * pressed (a menu follows no pointer over it); no larger than theirs, centered */
 		WMDecoration d;
-		double s = WMIN(size, dc->macSize);
+		double s = WMIN(size, dc->modernSize);
 
 		memset(&d, 0, sizeof(d));
 		d.focused = True;
@@ -515,7 +515,7 @@ void WMPaintDecorationTitle(WMScreen *scr, const WMDecoration *d, uint32_t *pixe
 	for (kind = WMDecoButtonMiniaturize; kind <= WMDecoButtonMaximize; kind++) {
 		if (!buttonPosition(dc, d, kind, &x, &y))
 			continue;
-		if (dc->mac)
+		if (dc->modern)
 			paintMacButton(d, &p, kind, x, y, size);
 		else
 			paintWMakerButton(scr, &p, kind, (int)x, (int)y, (int)size, d->pressed == kind, d->maximized);
@@ -580,8 +580,8 @@ void WMPaintDecorationResizeBar(WMScreen *scr, const WMDecoration *d, uint32_t *
 /* --- a layout not saved: the preview of an editor ---------------------------- */
 
 typedef struct {
-	Bool mac;
-	int macSize;
+	Bool modern;
+	int modernSize;
 	int left[3], nLeft, right[3], nRight;
 	int justify;
 } SavedLayout;
@@ -591,26 +591,26 @@ static W_DecoConfig *withLayout(WMScreen *scr, const char *style, const char *bu
 {
 	W_DecoConfig *dc = config(scr);
 
-	saved->mac = dc->mac;
-	saved->macSize = dc->macSize;
+	saved->modern = dc->modern;
+	saved->modernSize = dc->modernSize;
 	memcpy(saved->left, dc->left, sizeof(saved->left));
 	memcpy(saved->right, dc->right, sizeof(saved->right));
 	saved->nLeft = dc->nLeft;
 	saved->nRight = dc->nRight;
 	saved->justify = dc->justify;
 	if (style)
-		dc->mac = strcasecmp(style, "macos") == 0;
+		dc->modern = strcasecmp(style, "modern") == 0;
 	if (buttons)
 		parseButtonLayout(dc, buttons);
-	if (size >= MIN_MAC_BUTTON && size <= MAX_MAC_BUTTON)
-		dc->macSize = size;
+	if (size >= MIN_MODERN_BUTTON && size <= MAX_MODERN_BUTTON)
+		dc->modernSize = size;
 	return dc;
 }
 
 static void restoreLayout(W_DecoConfig *dc, const SavedLayout *saved)
 {
-	dc->mac = saved->mac;
-	dc->macSize = saved->macSize;
+	dc->modern = saved->modern;
+	dc->modernSize = saved->modernSize;
 	memcpy(dc->left, saved->left, sizeof(saved->left));
 	memcpy(dc->right, saved->right, sizeof(saved->right));
 	dc->nLeft = saved->nLeft;

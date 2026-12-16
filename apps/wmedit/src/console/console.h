@@ -25,7 +25,8 @@ enum {
 	ID_IND_TYPE, ID_IND_WIDTH, ID_ENC_CONVERT, ID_ENC_REOPEN,
 	ID_OK, ID_YES, ID_NO, ID_CANCEL, ID_GOTO, ID_LIST, ID_G_CLOSE,
 	ID_P_NAME, ID_P_LIST, ID_P_SUGGEST, ID_P_HIDDEN, ID_P_FOLDER, ID_P_NEWDIR, ID_P_TRASH, ID_P_SAVE, ID_P_OPEN, ID_P_CLOSE, ID_FILTER, ID_FINDER,
-	ID_ENC_FIND, ID_ENC_LIST, ID_X_COLLAPSE, ID_X_PROJECT, ID_X_NEWFILE, ID_X_LIST, ID_X_NAME
+	ID_ENC_FIND, ID_ENC_LIST, ID_X_COLLAPSE, ID_X_PROJECT, ID_X_NEWFILE, ID_X_LIST, ID_X_NAME,
+	ID_RB_RELOAD, ID_RB_KEEP, ID_DIFF
 };
 
 enum { SEARCH_HIDDEN, SEARCH_FIND, SEARCH_REPLACE };
@@ -55,7 +56,6 @@ struct state {
 	char enc_dialog;	/* the list of the encodings: ENCD_REOPEN, ENCD_CONVERT */
 	struct edl enc_needle;	/* what it is narrowed to (Find:) */
 	char finder;		/* the project finder: FINDER_FILES, FINDER_TEXT */
-	char wants_reload;	/* the file changed on the disk: read it again? */
 	struct edl gototarget;
 	char goto_invalid;
 
@@ -102,11 +102,53 @@ void preview_file(const char *path, int x1, int y1, int x2, int y2, long *scroll
 void draw_tabs(int x1, int y, int x2);
 void draw_tabs_tip(int x0);	/* the path of the tab under the mouse, over the text */
 int tabs_mouse_matters(int x, int y);
+/* a tab's menu (the right button on it; Shift+F10 in the text: the
+ * active one's), over the text: the keys and the mouse its own */
+int tabs_menu_open(void);
+void draw_tabs_menu(void);
+/* the tabs closed from its menu, one after another (those with changes
+ * asked, as File > Close asks): the next, when nothing is asked */
+void tabs_close_next(void);
+
+/* popmenu.c: a menu that pops up (the Explorer's, a tab's) */
+struct popitem {
+	const char *text;	/* N_(): shown in the language of the session; "-" a line */
+	const char *keys;	/* its shortcut, shown ("" none) */
+};
+struct popmenu {
+	const struct popitem *items;
+	int n;
+	int (*usable)(int i);	/* it applies now */
+	int (*checked)(int i);	/* 0: none has a check */
+	int x, y, sel;		/* where it opened; the item focused */
+	char open, drag;	/* drag: the button held since it opened moved */
+};
+void popmenu_open(struct popmenu *m, int x, int y);
+/* the key of the pass, while it is open: the item chosen (it closes),
+ * -1 none */
+int popmenu_input(struct popmenu *m);
+void popmenu_draw(const struct popmenu *m);
+
+/* reloadbar.c: File Changed, a row over the text with Reload and Keep;
+ * each document asked about on its own, the row the active one's */
+void reload_ask(void);		/* the active document changed on the disk */
+int reload_shown(void);		/* the active one is asked about: the row shown */
+void draw_reload(int y);
+
+/* diffview.c: the Explorer's Open Changes, a file beside what git's
+ * index keeps of it, in place of the text */
+int diffview_show(const char *path);	/* 0: not shown (said why) */
+void diffview_hide(void);
+int diffview_shown(void);
+void draw_diff(int y, int h);
+/* the file and git's index looked at: compared again when they changed */
+void diffview_follow(void);
 
 /* explorer.c: File > Explorer (Ctrl+E), the project's folder in a column
  * at a side of the text (settings_explorer: shown; its side) */
 void explorer_toggle(void);	/* shown (the keys to it) or hidden */
 void explorer_focus(void);
+void explorer_reveal(void);	/* the active document's file chosen in it, the keys to it */
 int explorer_focused(void);
 void explorer_close(void);	/* what it asks, its search, its menu: gone */
 int explorer_width(void);	/* its columns (the border not counted) */
@@ -159,7 +201,6 @@ void draw_overwrite(void);
 void draw_trash(void);
 void draw_exit(void);
 void draw_save(void);
-void draw_reload(void);
 
 /* picker.c */
 void draw_picker(void);

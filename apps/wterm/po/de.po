@@ -8,8 +8,8 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "usage: wterm [options] [-e command [args...]]\n  -geometry COLSxROWS   size in characters, default 100x30 (also -g)\n  -fn FONT              font, e.g. \"Adwaita Mono:pixelsize=15\" or \"monospace:size=11\"\n                        (default: the system monospace font, 15 px)\n  -fg COLOR, -bg COLOR  foreground and background colors\n  -cr COLOR             cursor color\n  -color0..15 COLOR     palette entries\n  -sl LINES             scrollback lines (default 1000)\n  -sb / +sb             show / hide the scroll bar\n  -sr / +sr             scroll bar on the right / left\n  -sp / +sp             scroll bar pinned in its own column / over the text (default)\n  -ss STYLE             scroll bar style: nextstep (default) or macos\n  -si / +si             (do not) scroll to the bottom on output\n  -sk / +sk             (do not) scroll to the bottom on a key press\n  -b PIXELS             internal border width\n  -T, -title TEXT       window title\n  -name NAME            application name\n  -tn TERM              value of TERM (default xterm-256color)\n  -cd DIR               working directory\n  -ls / +ls             (do not) start a login shell\n  -hold / +hold         (do not) keep the window after the program exits\n  -vb / +vb             visual / audible bell\n  -bc / +bc             blinking / steady cursor\n  -e COMMAND [ARGS]     run COMMAND instead of the shell (must be last)\n  -print-config         print every setting as a WTerm configuration file\n  -show FILE...         show the pictures in the terminal this runs in (must be last)\n  -help, -version\n"
-msgstr "Aufruf: wterm [Optionen] [-e Befehl [Args...]]\n  -geometry COLSxROWS   Größe in Zeichen, Standard 100x30 (auch -g)\n  -fn FONT              Schrift, z. B. \"Adwaita Mono:pixelsize=15\" oder \"monospace:size=11\"\n                        (Standard: die Festbreitenschrift des Systems, 15 px)\n  -fg COLOR, -bg COLOR  Vorder- und Hintergrundfarbe\n  -cr COLOR             Cursorfarbe\n  -color0..15 COLOR     Palettenfarben\n  -sl LINES             Zeilen im Verlauf (Standard 1000)\n  -sb / +sb             Bildlaufleiste zeigen / verbergen\n  -sr / +sr             Bildlaufleiste rechts / links\n  -sp / +sp             Leiste in eigener Spalte / über dem Text (Standard)\n  -ss STYLE             Stil der Leiste: nextstep (Standard) oder macos\n  -si / +si             bei Ausgabe (nicht) nach unten rollen\n  -sk / +sk             bei Tastendruck (nicht) nach unten rollen\n  -b PIXELS             Breite des inneren Rands\n  -T, -title TEXT       Fenstertitel\n  -name NAME            Anwendungsname\n  -tn TERM              Wert von TERM (Standard xterm-256color)\n  -cd DIR               Arbeitsverzeichnis\n  -ls / +ls             (keine) Login-Shell starten\n  -hold / +hold         Fenster nach Programmende (nicht) behalten\n  -vb / +vb             sichtbare / hörbare Glocke\n  -bc / +bc             blinkender / fester Cursor\n  -e COMMAND [ARGS]     COMMAND statt der Shell ausführen (muss zuletzt stehen)\n  -print-config         alle Einstellungen als WTerm-Konfigurationsdatei ausgeben\n  -show FILE...         die Bilder im Terminal zeigen, in dem es läuft (muss zuletzt stehen)\n  -help, -version\n"
+msgid "usage: wterm [options] [-e command [args...]]\n  -geometry COLSxROWS   size in characters, default 100x30 (also -g)\n  -fn FONT              font, e.g. \"Adwaita Mono:pixelsize=15\" or \"monospace:size=11\"\n                        (default: the system monospace font, 15 px)\n  -fg COLOR, -bg COLOR  foreground and background colors\n  -cr COLOR             cursor color\n  -color0..15 COLOR     palette entries\n  -sl LINES             scrollback lines (default 1000)\n  -sb / +sb             show / hide the scroll bar\n  -sr / +sr             scroll bar on the right / left\n  -sp / +sp             scroll bar pinned in its own column / over the text (default)\n  -ss STYLE             scroll bar style: classic (default) or modern\n  -si / +si             (do not) scroll to the bottom on output\n  -sk / +sk             (do not) scroll to the bottom on a key press\n  -b PIXELS             internal border width\n  -T, -title TEXT       window title\n  -name NAME            application name\n  -tn TERM              value of TERM (default xterm-256color)\n  -cd DIR               working directory\n  -ls / +ls             (do not) start a login shell\n  -hold / +hold         (do not) keep the window after the program exits\n  -vb / +vb             visual / audible bell\n  -bc / +bc             blinking / steady cursor\n  -e COMMAND [ARGS]     run COMMAND instead of the shell (must be last)\n  -print-config         print every setting as a WTerm configuration file\n  -show FILE...         show the pictures in the terminal this runs in (must be last)\n  -help, -version\n"
+msgstr "Aufruf: wterm [Optionen] [-e Befehl [Args...]]\n  -geometry COLSxROWS   Größe in Zeichen, Standard 100x30 (auch -g)\n  -fn FONT              Schrift, z. B. \"Adwaita Mono:pixelsize=15\" oder \"monospace:size=11\"\n                        (Standard: die Festbreitenschrift des Systems, 15 px)\n  -fg COLOR, -bg COLOR  Vorder- und Hintergrundfarbe\n  -cr COLOR             Cursorfarbe\n  -color0..15 COLOR     Palettenfarben\n  -sl LINES             Zeilen im Verlauf (Standard 1000)\n  -sb / +sb             Bildlaufleiste zeigen / verbergen\n  -sr / +sr             Bildlaufleiste rechts / links\n  -sp / +sp             Leiste in eigener Spalte / über dem Text (Standard)\n  -ss STYLE             Stil der Leiste: classic (Standard) oder modern\n  -si / +si             bei Ausgabe (nicht) nach unten rollen\n  -sk / +sk             bei Tastendruck (nicht) nach unten rollen\n  -b PIXELS             Breite des inneren Rands\n  -T, -title TEXT       Fenstertitel\n  -name NAME            Anwendungsname\n  -tn TERM              Wert von TERM (Standard xterm-256color)\n  -cd DIR               Arbeitsverzeichnis\n  -ls / +ls             (keine) Login-Shell starten\n  -hold / +hold         Fenster nach Programmende (nicht) behalten\n  -vb / +vb             sichtbare / hörbare Glocke\n  -bc / +bc             blinkender / fester Cursor\n  -e COMMAND [ARGS]     COMMAND statt der Shell ausführen (muss zuletzt stehen)\n  -print-config         alle Einstellungen als WTerm-Konfigurationsdatei ausgeben\n  -show FILE...         die Bilder im Terminal zeigen, in dem es läuft (muss zuletzt stehen)\n  -help, -version\n"
 
 msgid "wterm: option %s needs an argument\n"
 msgstr "wterm: Option %s braucht ein Argument\n"
@@ -26,8 +26,8 @@ msgstr "wterm: unbekannte Option %s\n"
 msgid "wterm: bad geometry %s\n"
 msgstr "wterm: ungültige Geometrie %s\n"
 
-msgid "wterm: -ss takes nextstep or macos\n"
-msgstr "wterm: -ss erwartet nextstep oder macos\n"
+msgid "wterm: -ss takes classic or modern\n"
+msgstr "wterm: -ss erwartet classic oder modern\n"
 
 msgid "wterm: cannot open the display\n"
 msgstr "wterm: Anzeige kann nicht geöffnet werden\n"
@@ -200,8 +200,8 @@ msgstr "Seite, Stil und Anzeige der Leiste folgen dem System (in WPrefs eingeste
 msgid "The side of the window the scroll bar is on."
 msgstr "Die Seite des Fensters, an der die Bildlaufleiste ist."
 
-msgid "NeXTSTEP: the arrows together at one end. macOS: a thin bar without arrows."
-msgstr "NeXTSTEP: die Pfeile zusammen an einem Ende. macOS: eine schmale Leiste ohne Pfeile."
+msgid "Classic: the arrows together at one end. Modern: a thin bar without arrows."
+msgstr "Klassisch: die Pfeile zusammen an einem Ende. Modern: eine schmale Leiste ohne Pfeile."
 
 msgid "Over the text only while scrolling, or always in a column of its own."
 msgstr "Nur beim Blättern über dem Text oder immer in einer eigenen Spalte."
@@ -292,3 +292,9 @@ msgstr "Deckkraft"
 
 msgid "How much the background hides what is behind the window: all of it at 100%; less, it shows through. The text stays solid."
 msgstr "Wie sehr der Hintergrund verdeckt, was hinter dem Fenster liegt: bei 100 % ganz; weniger, es scheint durch. Der Text bleibt deckend."
+
+msgid "Classic"
+msgstr "Klassisch"
+
+msgid "Modern"
+msgstr "Modern"

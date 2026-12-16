@@ -155,7 +155,7 @@ static void paint_disc(WMPainter *p, WMColor *c, double cx, double cy, double r)
  */
 /*
  * The soft look: the radius of a tile's outer corners (WMTileRound*), the
- * same at every corner; 0 in NeXTSTEP's look
+ * same at every corner; 0 in the classic look
  */
 static double corner_radius(WMScreen *scr, int size)
 {
@@ -570,7 +570,7 @@ static void paint_running_mark(WMPainter *p, int size, int flags, const Tones *t
 }
 
 /*
- * The soft look: the tiles as in NeXTSTEP, only the outer corners of the
+ * The soft look: the tiles as in the classic look, only the outer corners of the
  * dock's shape (its two ends) rounded, discreetly; transparent outside the
  * curve. The compositor names them: it knows where the tile is among the others.
  */

@@ -1674,7 +1674,7 @@ void W_PaintRoundRectOutline(WMPainter *p, uint32_t color, double x, double y, d
 
 /*
  * The four corners of a rectangle outside its rounding, in `color`: what
- * was painted there (a face, a border of the NeXTSTEP size) gives way to
+ * was painted there (a face, a border of the classic size) gives way to
  * the color behind the shape.
  */
 void W_PaintRoundCorners(WMPainter *p, uint32_t color, double x, double y, double w, double h, double r)

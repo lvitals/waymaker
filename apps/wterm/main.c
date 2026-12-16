@@ -47,7 +47,7 @@ static void usage(FILE *out)
 	      "  -sb / +sb             show / hide the scroll bar\n"
 	      "  -sr / +sr             scroll bar on the right / left\n"
 	      "  -sp / +sp             scroll bar pinned in its own column / over the text (default)\n"
-	      "  -ss STYLE             scroll bar style: nextstep (default) or macos\n"
+	      "  -ss STYLE             scroll bar style: classic (default) or modern\n"
 	      "  -si / +si             (do not) scroll to the bottom on output\n"
 	      "  -sk / +sk             (do not) scroll to the bottom on a key press\n"
 	      "  -b PIXELS             internal border width\n"
@@ -254,14 +254,14 @@ static void printConfig(const TermConfig *cfg, const char *title)
 	printf("  scrollBarPinned = %s;   /* NO: over the text, faded in at the edge; YES: its own column */\n",
 	       cfg->scrollBarPinned ? "YES" : "NO");
 	printf("  troughColor = \"%s\";   /* behind the knob */\n", cfg->troughColor ? cfg->troughColor : "#555555");
-	printf("  /* scrollColor = \"#aeaaae\";  the knob; default: the NeXTSTEP gray */\n");
-	printf("  scrollBarWidth = %d;   /* at least 14 in the nextstep style */\n", cfg->scrollBarWidth > 0 ? cfg->scrollBarWidth :
-	       cfg->scrollBarPinned ? 20 : cfg->scrollStyle && strcmp(cfg->scrollStyle, "macos") == 0 ? 10 : 14);
+	printf("  /* scrollColor = \"#aeaaae\";  the knob; default: the classic gray */\n");
+	printf("  scrollBarWidth = %d;   /* at least 14 in the classic style */\n", cfg->scrollBarWidth > 0 ? cfg->scrollBarWidth :
+	       cfg->scrollBarPinned ? 20 : cfg->scrollStyle && strcmp(cfg->scrollStyle, "modern") == 0 ? 10 : 14);
 	printf("  scrollBarFadeTime = %d;   /* ms */\n", cfg->scrollBarFadeTime > 0 ? cfg->scrollBarFadeTime : 150);
 	printf("  scrollBarHideDelay = %d;  /* ms */\n", cfg->scrollBarHideDelay > 0 ? cfg->scrollBarHideDelay : 800);
 	printf("  scrollBarAutoHide = %s;   /* pinned: only when there is scrollback */\n",
 	       cfg->scrollBarAutoHide ? "YES" : "NO");
-	printf("  scrollStyle = %s;\n", cfg->scrollStyle ? cfg->scrollStyle : "nextstep");
+	printf("  scrollStyle = %s;\n", cfg->scrollStyle ? cfg->scrollStyle : "classic");
 	printf("  scrollTtyOutput = %s;\n  scrollTtyKeypress = %s;\n", cfg->scrollTtyOutput ? "YES" : "NO",
 	       cfg->scrollTtyKeypress ? "YES" : "NO");
 	printf("  wheelScrollLines = %d;\n", cfg->wheelScrollLines > 0 ? cfg->wheelScrollLines : 3);
@@ -278,7 +278,7 @@ static void printConfig(const TermConfig *cfg, const char *title)
 	for (i = 0; i < TV_ACTION_COUNT; i++)
 		printf("  %s = \"%s\";\n", TVActionNames[i], cfg->keys[i] ? cfg->keys[i] : TVDefaultKeys[i]);
 	printf("  /* the title bar, also in WMGLOBAL for every application */\n");
-	printf("  TitleBarStyle = nextstep;\n  TitleBarButtons = \"close:minimize,maximize\";\n");
+	printf("  TitleBarStyle = classic;\n  TitleBarButtons = \"close:minimize,maximize\";\n");
 	printf("  TitleBarFont = \"Sans:bold\";\n  TitleBarFontSize = 14;\n  TitleBarHeight = 25;\n}\n");
 }
 
@@ -382,8 +382,8 @@ static void parseArgs(int argc, char **argv, TermConfig *cfg, const char **title
 			cfg->colors[n] = needArg(argc, argv, i++);
 		} else if (strcmp(o, "ss") == 0) {
 			cfg->scrollStyle = needArg(argc, argv, i++);
-			if (strcmp(cfg->scrollStyle, "macos") != 0 && strcmp(cfg->scrollStyle, "nextstep") != 0) {
-				fprintf(stderr, _("wterm: -ss takes nextstep or macos\n"));
+			if (strcmp(cfg->scrollStyle, "modern") != 0 && strcmp(cfg->scrollStyle, "classic") != 0) {
+				fprintf(stderr, _("wterm: -ss takes classic or modern\n"));
 				exit(2);
 			}
 			cfg->scrollBarSystem = False;
