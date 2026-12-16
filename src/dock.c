@@ -144,6 +144,9 @@ static char *app_of_view(struct wm_view *view)
 	const char *app_id;
 	WMDesktopEntry *entry;
 
+	/* a splash (its type, NoAppIcon): no icon of its own, nor its application's running */
+	if (attributes_no_appicon(view) || (view->xsurface && !xwayland_app_window(view)))
+		return NULL;
 	/* a dialog is its owner's application's, though another client shows it
 	 * (the file chooser of the portal, over the browser that asked for it) */
 	while (view_parent(top))

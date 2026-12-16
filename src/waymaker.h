@@ -191,7 +191,7 @@ struct wm_output {
 };
 
 /* the attributes of a window (attributes.c, Window Maker's WMWindowAttributes) */
-enum { ATTR_NO_TITLEBAR, ATTR_NO_RESIZEBAR, ATTR_NO_BORDER, ATTR_COUNT };
+enum { ATTR_NO_TITLEBAR, ATTR_NO_RESIZEBAR, ATTR_NO_BORDER, ATTR_NO_APPICON, ATTR_COUNT };
 
 struct wm_view {
 	int last_width, last_height;	/* its size at the last commit: grown past the output, moved back inside */
@@ -322,8 +322,10 @@ void view_frame_changed(struct wm_view *view);
 /* attributes.c */
 void attributes_load(struct wm_view *view);	/* read for a window as it opens */
 bool attributes_bare(struct wm_view *view);	/* no title bar, resize bar nor sides: no frame */
+bool attributes_no_appicon(struct wm_view *view);	/* NoAppIcon: no icon of its application in the docks */
 void attributes_set(struct wm_view *view, int which, bool on);	/* for its class, kept */
 bool xwayland_wants_frame(struct wm_view *view);
+bool xwayland_app_window(struct wm_view *view);	/* not a splash, dock, notification...: an application's icon */
 void frame_forget_decorations(struct wm_view *view);
 void frame_update(struct wm_view *view);
 void frame_sides(struct wm_view *view, int height, int rh);

@@ -20,10 +20,11 @@
  * title). Each attribute is taken from the first key that has it.
  *
  * Attributes known: NoTitlebar, NoResizebar, NoBorder (the sides); all
- * three: no frame at all, as a window that asks for none. They are read
- * when a window opens (the file again when it changed); the window
- * menu's Options sets them for the window's class, and the window takes
- * them at once.
+ * three: no frame at all, as a window that asks for none. NoAppIcon: no
+ * icon of its application in the docks for it (a splash under another
+ * app_id than the main window's). They are read when a window opens
+ * (the file again when it changed); the window menu's Options sets the
+ * frame's for the window's class, and the window takes them at once.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -46,7 +47,7 @@ static struct {
 	WMPropList *dict;	/* as read; NULL: none */
 } attr;
 
-static const char *const names[ATTR_COUNT] = { "NoTitlebar", "NoResizebar", "NoBorder" };
+static const char *const names[ATTR_COUNT] = { "NoTitlebar", "NoResizebar", "NoBorder", "NoAppIcon" };
 
 static void file_path(void)
 {
@@ -160,6 +161,13 @@ bool attributes_bare(struct wm_view *view)
 	if (!view->attr_loaded)
 		attributes_load(view);
 	return view->attr[ATTR_NO_TITLEBAR] && view->attr[ATTR_NO_RESIZEBAR] && view->attr[ATTR_NO_BORDER];
+}
+
+bool attributes_no_appicon(struct wm_view *view)
+{
+	if (!view->attr_loaded)
+		attributes_load(view);
+	return view->attr[ATTR_NO_APPICON];
 }
 
 /* an attribute of a class written in the file (the others kept as they are) */

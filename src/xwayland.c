@@ -31,8 +31,8 @@
 #include <wlr/xwayland/xwayland.h>
 #include <xcb/xcb.h>
 
-/* a frame of ours, unless the program asked for none or is no window to frame */
-static bool wants_frame(struct wlr_xwayland_surface *xs)
+/* a splash, a dock, a notification...: no window of an application to frame or give an icon */
+static bool bare_type(struct wlr_xwayland_surface *xs)
 {
 	static const enum wlr_xwayland_net_wm_window_type bare[] = {
 		WLR_XWAYLAND_NET_WM_WINDOW_TYPE_SPLASH, WLR_XWAYLAND_NET_WM_WINDOW_TYPE_DOCK,
@@ -41,12 +41,22 @@ static bool wants_frame(struct wlr_xwayland_surface *xs)
 	};
 	size_t i;
 
-	if (xs->decorations != WLR_XWAYLAND_SURFACE_DECORATIONS_ALL)
-		return false;
 	for (i = 0; i < sizeof(bare) / sizeof(bare[0]); i++)
 		if (wlr_xwayland_surface_has_window_type(xs, bare[i]))
-			return false;
-	return true;
+			return true;
+	return false;
+}
+
+/* a frame of ours, unless the program asked for none or is no window to frame */
+static bool wants_frame(struct wlr_xwayland_surface *xs)
+{
+	return xs->decorations == WLR_XWAYLAND_SURFACE_DECORATIONS_ALL && !bare_type(xs);
+}
+
+/* a window of an application, its icon in the docks */
+bool xwayland_app_window(struct wm_view *view)
+{
+	return !bare_type(view->xsurface);
 }
 
 /* a frame of ours: as the program asks, unless its attributes take it away */
