@@ -15,7 +15,8 @@
  * A window's key, the most precise first, as Window Maker looks them up:
  * "instance.class", "class", "instance", then "*" for all. An X11 window's
  * instance and class are those of its WM_CLASS; a Wayland window has its
- * app_id for a class and its title, as it opens, for an instance (a
+ * app_id for a class and, for an instance, the tag its program gives it
+ * (xdg-toplevel-tag: "splash", "settings"), else its title as it opens (a
  * program's splash and its main window share their app_id but not their
  * title). Each attribute is taken from the first key that has it.
  *
@@ -89,7 +90,8 @@ static void instance_class(struct wm_view *view, const char **instance, const ch
 		*instance = view->xsurface->instance;
 		*klass = view->xsurface->class;
 	} else {
-		*instance = view->toplevel->title;
+		/* what the program calls the window (xdg-toplevel-tag), else its title */
+		*instance = view->tag ? view->tag : view->toplevel->title;
 		*klass = view->toplevel->app_id;
 	}
 	if (*instance && **instance == 0)

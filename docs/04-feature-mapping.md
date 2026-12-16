@@ -15,6 +15,8 @@ Feasibility: ✅ direct · 🟡 needs adaptation · 🔴 needs research or an ow
 | Fullscreen | `actions.c` | `set_fullscreen` + `WMFullscreenLevel` | F2 | ✅ |
 | Omnipresent, always on top/bottom | `winmenu.c` | scene level + per workspace flag | F5 | ✅ |
 | Attribute inspector | `winspector.c` | libwings embedded; key `app_id` or `WM_CLASS` | F5 | ✅ |
+| Per window attributes (`instance.class`) | `WMWindowAttributes` | class `app_id`, instance the `xdg-toplevel-tag-v1` tag, else the title; `WM_CLASS` on XWayland | F5 | ✅ |
+| No appicon for a window (`NoAppIcon`) | `WMWindowAttributes` | attribute; on XWayland also `_NET_WM_WINDOW_TYPE_SPLASH`, `DOCK`, `NOTIFICATION`… | F5 | ✅ |
 | Automatic placement | `placement.c` | same logic; only the geometry calls change | F5 | ✅ |
 | Click / sloppy focus, auto-raise | `event.c` | `wlr_seat` events | F3 | ✅ |
 | Client sets its own position | X: `XMoveWindow` | **does not exist** on Wayland; the compositor decides | — | — |

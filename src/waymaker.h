@@ -115,6 +115,7 @@ struct wm_server {
 	struct wl_listener new_kde_decoration;
 	struct wl_listener request_activate;	/* xdg-activation */
 	struct wl_listener set_toplevel_icon;	/* xdg-toplevel-icon */
+	struct wl_listener set_toplevel_tag;	/* xdg-toplevel-tag: wm_view.tag */
 	struct wlr_keyboard_shortcuts_inhibit_manager_v1 *inhibit;	/* WPrefs capturing a key */
 	struct wl_listener new_inhibitor;
 	struct wl_list views;	/* wm_view.link, front to back */
@@ -211,6 +212,7 @@ struct wm_view {
 	struct wlr_xdg_toplevel_decoration_v1 *decoration;
 	struct wlr_server_decoration *kde_decoration;	/* when the client speaks KDE's protocol instead */
 	bool ssd;	/* the frame is ours */
+	char *tag;	/* xdg-toplevel-tag: what the window is to its program ('settings'), a key of its attributes */
 	bool attr[ATTR_COUNT];	/* WMWindowAttributes (attributes.c): ATTR_* */
 	bool attr_loaded;
 	int frame_width;

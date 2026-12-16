@@ -1261,6 +1261,7 @@ int main(int argc, char **argv)
 	wl_list_remove(&server.new_kde_decoration.link);
 	wl_list_remove(&server.request_activate.link);
 	wl_list_remove(&server.set_toplevel_icon.link);
+	wl_list_remove(&server.set_toplevel_tag.link);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wlr_xcursor_manager_destroy(server.cursor_mgr);
 	wlr_cursor_destroy(server.cursor);

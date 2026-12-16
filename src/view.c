@@ -15,11 +15,13 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <strings.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_xdg_decoration_v1.h>
 #include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
+#include <wlr/types/wlr_xdg_toplevel_tag_v1.h>
 #include <wlr/interfaces/wlr_buffer.h>
 #include <wlr/types/wlr_xdg_dialog_v1.h>
 #include <wlr/util/box.h>
@@ -1727,6 +1729,7 @@ void view_destroyed(struct wm_view *view)
 		wl_event_source_remove(view->shading.timer);
 	winmenu_view_gone(view->server, view);
 	free(view->painted.title);
+	free(view->tag);
 	wlr_scene_node_destroy(&view->scene_tree->node);
 	free(view);
 }
@@ -2086,9 +2089,38 @@ static void set_toplevel_icon(struct wl_listener *listener, void *data)
 	clip_repaint();
 }
 
+/*
+ * xdg-toplevel-tag: the program names what a window is to it ("main window",
+ * "settings", "splash"), untranslated and steady across its runs: the
+ * instance of the window's key in WMWindowAttributes, in place of its title
+ * (attributes.c). Set after the window took its attributes (the tag comes
+ * with the first commit, the decoration may be asked before), they are
+ * taken again: frame, docks.
+ */
+static void set_toplevel_tag(struct wl_listener *listener, void *data)
+{
+	struct wlr_xdg_toplevel_tag_manager_v1_set_tag_event *event = data;
+	struct wm_view *view = view_from_toplevel(event->toplevel);
+	char *tag;
+
+	(void)listener;
+	if (view == NULL || (view->tag && event->tag && strcmp(view->tag, event->tag) == 0))
+		return;
+	tag = event->tag && *event->tag ? strdup(event->tag) : NULL;
+	free(view->tag);
+	view->tag = tag;
+	if (!view->attr_loaded)
+		return;
+	attributes_load(view);
+	view_frame_changed(view);
+	if (view->mapped)
+		dock_refresh(view->server);
+}
+
 void view_activation_init(struct wm_server *server)
 {
 	struct wlr_xdg_toplevel_icon_manager_v1 *icons = wlr_xdg_toplevel_icon_manager_v1_create(server->display, 1);
+	struct wlr_xdg_toplevel_tag_manager_v1 *tags = wlr_xdg_toplevel_tag_manager_v1_create(server->display, 1);
 
 	activation = wlr_xdg_activation_v1_create(server->display);
 	server->request_activate.notify = request_activate;
@@ -2098,6 +2130,11 @@ void view_activation_init(struct wm_server *server)
 		wl_signal_add(&icons->events.set_icon, &server->set_toplevel_icon);
 	} else
 		wl_list_init(&server->set_toplevel_icon.link);	/* removed at the end all the same */
+	if (tags) {
+		server->set_toplevel_tag.notify = set_toplevel_tag;
+		wl_signal_add(&tags->events.set_tag, &server->set_toplevel_tag);
+	} else
+		wl_list_init(&server->set_toplevel_tag.link);
 }
 
 /* a fullscreen window is over lx, ly: the Dock and the Clip under it get no pointer */
