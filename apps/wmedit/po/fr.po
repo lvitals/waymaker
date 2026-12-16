@@ -428,6 +428,9 @@ msgstr "Tout replier"
 msgid "Show Hidden Files"
 msgstr "Afficher les fichiers cachés"
 
+msgid "Show Ignored Files"
+msgstr "Afficher les fichiers ignorés"
+
 msgid "Explorer at the Right"
 msgstr "Explorateur à droite"
 

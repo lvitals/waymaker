@@ -434,6 +434,7 @@ void settings_apply(struct doc *d);
 void settings_toggle(int opt);	/* an option of the active document, kept */
 char *doc_option(struct doc *d, int opt);
 extern char show_hidden;	/* the file panels show hidden files */
+extern char show_ignored;	/* the Explorer shows what .gitignore leaves out */
 void settings_find_changed(void);	/* find's options and show_hidden, kept */
 int settings_font_size(void);	/* of a window: 0, its default */
 const char *settings_font(void);	/* of a window: a file or a family; "" its own */

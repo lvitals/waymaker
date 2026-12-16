@@ -699,7 +699,7 @@ set_project(int r)
  * item that starts with it), the shortcuts at the right */
 enum { C_OPEN, C_S0, C_NEWFILE, C_NEWDIR, C_S1, C_CUT, C_COPY, C_PASTE, C_S2, C_COPYPATH, C_COPYREL, C_S3,
 	C_RENAME, C_COPYTO, C_MOVETO, C_TRASH, C_DELETE, C_S4, C_PROJECT, C_REVEAL, C_COLLAPSE, C_HIDDEN,
-	C_RIGHT, C_S5, C_PROPS, C_COUNT };
+	C_IGNORED, C_RIGHT, C_S5, C_PROPS, C_COUNT };
 static const struct {
 	const char *text, *keys;
 } cm_items[C_COUNT] = {
@@ -725,6 +725,7 @@ static const struct {
 	{ N_("Reveal Active File"), "" },
 	{ N_("Collapse All"), "" },
 	{ N_("Show Hidden Files"), "" },
+	{ N_("Show Ignored Files"), "" },
 	{ N_("Explorer at the Right"), "" },
 	{ "-", "" },
 	{ N_("Properties"), "Alt+Enter" },
@@ -734,7 +735,7 @@ static const struct {
 static int
 cm_checked(int i)
 {
-	return i == C_HIDDEN ? show_hidden != 0 : i == C_RIGHT ? settings_explorer_side() == 1 : 0;
+	return i == C_HIDDEN ? show_hidden != 0 : i == C_IGNORED ? show_ignored != 0 : i == C_RIGHT ? settings_explorer_side() == 1 : 0;
 }
 
 /* Copy Path, Copy Relative Path (from the project's folder): to the
@@ -771,6 +772,7 @@ cm_usable(int i)
 	case C_NEWFILE:
 	case C_COLLAPSE:
 	case C_HIDDEN:
+	case C_IGNORED:
 	case C_RIGHT:
 	case C_COPYPATH:
 	case C_COPYREL:
@@ -859,6 +861,11 @@ cm_do(int i)
 		break;
 	case C_HIDDEN:
 		show_hidden = !show_hidden;
+		settings_find_changed();
+		explorer_changed();
+		break;
+	case C_IGNORED:
+		show_ignored = !show_ignored;
 		settings_find_changed();
 		explorer_changed();
 		break;
@@ -1032,6 +1039,8 @@ draw_row(int r, int x1, int y, int x2, int at)
 		tree_path(n, path);
 		if(strcmp(path, xclip) == 0)
 			at |= F_GREY;
+	else if(n->vcs && STYLE(at) == S_PANEL)	/* what git says of it, but on the row chosen */
+		at |= n->vcs == VCS_UNTRACKED ? F_NEW : F_MODIFIED;
 	}
 	if(n && n->up == 0) {	/* found by the search */
 		draw_hit(n, x1, y, x2, at);
@@ -1044,6 +1053,8 @@ draw_row(int r, int x1, int y, int x2, int at)
 	x = x1 + n->depth * 2;
 	if(x > x2)
 		return;
+	if(n->ignored)	/* what .gitignore leaves out: greyed */
+		at |= F_GREY;
 	if(n->dir)
 		scr_put(x, y, n->open ? G_SCROLLDOWN : G_SCROLLRIGHT, at);
 	x = ui_trunc(x + 2, y, n->name, at, x2);

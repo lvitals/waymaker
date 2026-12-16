@@ -428,6 +428,9 @@ msgstr "Alle einklappen"
 msgid "Show Hidden Files"
 msgstr "Versteckte Dateien anzeigen"
 
+msgid "Show Ignored Files"
+msgstr "Ignorierte Dateien anzeigen"
+
 msgid "Explorer at the Right"
 msgstr "Explorer rechts"
 

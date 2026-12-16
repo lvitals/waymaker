@@ -60,15 +60,17 @@ static const struct {
 	{ "find_whole_word", "Find: Whole Word", -1, &find.wword },
 	{ "find_use_regex", "Find: Use Regex", -1, &find.regex },
 	{ "show_hidden_files", "Open, Save As: Hidden Files", -1, &show_hidden },
+	{ "show_ignored_files", "Explorer: Ignored Files", -1, &show_ignored },
 	{ "expand_tabs", "Tab Inserts Spaces", -1, &expand },
 };
 #define NNAMES	((int)(sizeof names / sizeof names[0]))
 #define JSON_MAX	8192
 
 /* the values, as a new document takes them */
-static char value[NNAMES] = { 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1 };
+static char value[NNAMES] = { 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1 };
 
 char show_hidden;	/* the file panels show the hidden files (.name) */
+char show_ignored = 1;	/* the Explorer shows what .gitignore leaves out, dimmer */
 
 /* option opt (OPT_*) of document d */
 char *
@@ -940,7 +942,7 @@ settings_set_option(int opt, int on)
 	settings_save();
 }
 
-/* an option of Find, or show_hidden, changed in its panel: kept */
+/* an option of Find, show_hidden or show_ignored, changed in its panel: kept */
 void
 settings_find_changed(void)
 {

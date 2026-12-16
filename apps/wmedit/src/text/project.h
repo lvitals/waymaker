@@ -122,18 +122,34 @@ int preview_lang(void);
 pos_t preview_first(pos_t line, int h, long *scroll);
 void preview_forget(void);	/* the file it read, let go */
 
+/* --- vcs.c: what git keeps of a work tree, from its index ----------------
+ *
+ * No git run: its index read (again when it changed), the files compared
+ * with what it keeps of them. */
+enum { VCS_CLEAN, VCS_UNTRACKED, VCS_MODIFIED };	/* the worse, the larger */
+/* the work tree of folder top (ended by a '/', a .git in it): its index
+ * read, 0 if none */
+int vcs_open(const char *top);
+void vcs_pass(void);		/* the files looked at again, when asked of */
+/* a file or a folder of the work tree opened, rel from its folder:
+ * VCS_UNTRACKED when the index has none (of a folder: none under it) */
+int vcs_status(const char *rel, int isdir);
+
 /* --- tree.c: a folder as a tree, and what is done to files ----------------
  *
  * The Explorer of both modes (wmed's, wmedit's side bar).  The folders
  * first, then by name in any case; a folder read when it is opened, read
  * again (tree_reload) with what was open kept open.  The hidden names
- * (.x) only with show_hidden. */
+ * (.x) only with show_hidden; what .gitignore leaves out only with
+ * show_ignored. */
 struct tnode {
 	struct tnode *up, **kid;	/* kid: of a folder read */
 	int nkid, depth;	/* depth: 0 in the root's folder */
 	int idx;		/* found by the search: its index */
 	char dir, open, loaded, kept;
-	char ignored;		/* left out by .gitignore (or in .git): shown dimmer */
+	char excluded;		/* a rule of .gitignore leaves it out (or what it is in) */
+	char ignored;		/* excluded and not tracked by git (or in .git): shown dimmer */
+	char vcs;		/* VCS_*: new, modified (a folder: what is in it) */
 	char name[1];		/* the root, and what a search found: the whole path */
 };
 

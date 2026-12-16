@@ -428,6 +428,9 @@ msgstr "すべて折りたたむ"
 msgid "Show Hidden Files"
 msgstr "隠しファイルを表示"
 
+msgid "Show Ignored Files"
+msgstr "無視されたファイルを表示"
+
 msgid "Explorer at the Right"
 msgstr "エクスプローラーを右に"
 

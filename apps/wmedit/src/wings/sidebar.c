@@ -35,7 +35,7 @@
 enum {
 	SB_OPEN, SB_NEWFILE, SB_NEWFOLDER, SB_CUT, SB_COPY, SB_PASTE, SB_COPYPATH, SB_COPYREL,
 	SB_RENAME, SB_TRASH, SB_DELETE, SB_COPYTO, SB_MOVETO, SB_SETPROJECT, SB_COLLAPSE, SB_REVEAL,
-	SB_HIDDEN, SB_RIGHT, SB_PROPERTIES
+	SB_HIDDEN, SB_IGNORED, SB_RIGHT, SB_PROPERTIES
 };
 
 /* what an input panel asks for */
@@ -312,14 +312,36 @@ static void chevron(WMPainter *p, WMColor *ink, int x, int cy, Bool open)
  * A row as an editor's side bar has it: the project's in bold with its
  * chevron; under it each folder with its chevron, each file with its icon
  * in that place, a level further in each time, lines down from the
- * folders open; what .gitignore leaves out dimmer.  In a search: the icon,
- * the name, the folder it is in.
+ * folders open; what .gitignore leaves out dimmer; what git says of it
+ * in the colours of the editor's palette: new green, modified yellow (a
+ * folder: what is in it).  In a search: the icon, the name, the folder it
+ * is in.
  */
+/* the ink of what git says of a row (VCS_*), as the editor's palette has
+ * green and yellow on a base as light or as dark as the list's: 0 none */
+static WMColor *vcsInk(int vcs, int state)
+{
+	static WMColor *ink[2][2];
+	WMColor *text = WMListItemTextColor(scr, 0);
+	int dark, k;
+
+	if (vcs == VCS_CLEAN || (state & WLDSSelected))
+		return NULL;
+	dark = colour_light((unsigned long)(WMRedComponentOfColor(text) >> 8) << 16 |
+			    (unsigned long)(WMGreenComponentOfColor(text) >> 8) << 8 |
+			    (WMBlueComponentOfColor(text) >> 8));
+	k = vcs == VCS_MODIFIED;
+	if (ink[dark][k] == NULL)
+		ink[dark][k] = EVCreateColour(scr, (dark ? palette_dark : palette_light)[k ? PAL_YELLOW : PAL_GREEN]);
+	return ink[dark][k];
+}
+
 static void drawRow(WMList *l, int index, WMPainter *p, char *text, int state, WMRect *rect)
 {
 	struct tnode *n = nodeAt(index), *a;
 	WMColor *ink = WMListItemTextColor(scr, state);
 	WMColor *dim = WMListItemTextColor(scr, state & WLDSSelected ? state : state | WLDSDisabled);
+	WMColor *git;
 	int h = (int)rect->size.height, fh = (int)WMFontHeight(S.font), cy = rect->pos.y + h / 2;
 	int ty = rect->pos.y + (h - fh) / 2, x = rect->pos.x + LEFT, lvl;
 	const char *name;
@@ -339,6 +361,8 @@ static void drawRow(WMList *l, int index, WMPainter *p, char *text, int state, W
 	if (n == NULL)
 		return;
 	name = nameOf(n);
+	if ((git = vcsInk(n->vcs, state)) != NULL)
+		ink = git;
 	if (S.query[0]) {
 		if ((icon = icons_pixmap(name, n->dir, 0, ICON)) != NULL)
 			WMPaintPixmap(p, icon, x, cy - ICON / 2);
@@ -787,6 +811,11 @@ static void perform(int a, int r)
 		show_hidden = (char)!show_hidden;
 		refreshTo(NULL);
 		break;
+	case SB_IGNORED:
+		show_ignored = (char)!show_ignored;
+		settings_find_changed();
+		refreshTo(NULL);
+		break;
 	case SB_RIGHT:
 		app_set_explorer_side(!settings_explorer_side());
 		break;
@@ -827,6 +856,7 @@ static const struct {
 	{ SB_REVEAL, N_("Reveal Active File"), NULL, NULL },
 	{ SB_COLLAPSE, N_("Collapse All"), NULL, NULL },
 	{ SB_HIDDEN, N_("Show Hidden Files"), NULL, NULL },
+	{ SB_IGNORED, N_("Show Ignored Files"), NULL, NULL },
 	{ SB_RIGHT, N_("Explorer at the Right"), NULL, NULL },
 	{ -1, NULL, NULL, NULL },
 	{ SB_PROPERTIES, N_("Properties"), "Alt+Enter", "document-properties" },
@@ -866,6 +896,9 @@ static void menuFill(WMMenu *m, void *data)
 		case SB_HIDDEN:
 			WMSetMenuItemState(item, show_hidden != 0);
 			break;
+		case SB_IGNORED:
+			WMSetMenuItemState(item, show_ignored != 0);
+			break;
 		case SB_RIGHT:
 			WMSetMenuItemState(item, settings_explorer_side() == 1);
 			break;
@@ -891,6 +924,7 @@ static WMMenu *makeMenu(void)
 		if (menuItems[i].icon)
 			WMSetMenuItemIconName(m, item, menuItems[i].icon);
 	}
+	WMSetMenuShowsIndicators(m, True);	/* the check of Show Hidden Files, Show Ignored Files, at the Right */
 	WMSetMenuFillAction(m, menuFill, NULL);
 	return m;
 }

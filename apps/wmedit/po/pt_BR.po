@@ -428,6 +428,9 @@ msgstr "Recolher tudo"
 msgid "Show Hidden Files"
 msgstr "Mostrar arquivos ocultos"
 
+msgid "Show Ignored Files"
+msgstr "Mostrar arquivos ignorados"
+
 msgid "Explorer at the Right"
 msgstr "Explorador à direita"
 

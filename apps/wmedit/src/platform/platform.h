@@ -34,6 +34,15 @@ void file_unmap(char *p, pos_t size);
  * file makes its lost bytes read as zeros: file_lost says it happened
  * (once) instead of the editor being killed. */
 pos_t file_stamp(const char *name);
+/* what git's index keeps of a file, to see whether it changed (the file
+ * itself, a link not followed): 0 if there is none */
+struct file_stat {
+	pos_t size;
+	unsigned long mtime, mtime_ns;
+	int kind;		/* 1 file, 2 folder, 3 link, 4 another kind */
+	int exec;		/* a file the owner can run */
+};
+int file_stat(const char *name, struct file_stat *st);
 int file_lost(void);
 void file_idle(void);	/* now and then: a file mapped made safe from others */
 

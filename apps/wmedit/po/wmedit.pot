@@ -394,6 +394,9 @@ msgstr ""
 msgid "Show Hidden Files"
 msgstr ""
 
+msgid "Show Ignored Files"
+msgstr ""
+
 msgid "Explorer at the Right"
 msgstr ""
 

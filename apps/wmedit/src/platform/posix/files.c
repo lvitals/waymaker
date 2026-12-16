@@ -147,6 +147,21 @@ file_stamp(const char *name)
 	return (pos_t)h | 1;
 }
 
+int
+file_stat(const char *name, struct file_stat *st)
+{
+	struct stat s;
+
+	if(lstat(name, &s) < 0)
+		return 0;
+	st->size = (pos_t)s.st_size;
+	st->mtime = (unsigned long)s.st_mtime;
+	st->mtime_ns = (unsigned long)MTIME_NSEC(s);
+	st->kind = S_ISREG(s.st_mode) ? 1 : S_ISDIR(s.st_mode) ? 2 : S_ISLNK(s.st_mode) ? 3 : 4;
+	st->exec = (s.st_mode & S_IXUSR) != 0;
+	return 1;
+}
+
 static int
 is_mapped(const struct stat *s)
 {

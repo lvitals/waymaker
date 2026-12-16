@@ -428,6 +428,9 @@ msgstr "כיווץ הכול"
 msgid "Show Hidden Files"
 msgstr "הצגת קבצים מוסתרים"
 
+msgid "Show Ignored Files"
+msgstr "הצגת קבצים מוחרגים"
+
 msgid "Explorer at the Right"
 msgstr "הסייר בצד ימין"
 

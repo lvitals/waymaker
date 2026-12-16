@@ -108,9 +108,42 @@ tree_path(const struct tnode *n, char *out)
 	path_join(out, up, n->name);
 }
 
+/* a folder of the repository (rel from its folder, ended by a '/') not in
+ * its index: new to git only when something in it is not left out (ig:
+ * the rules of the folders it is in; its own, added a while) */
+static int
+untracked_in(struct ignore *ig, const char *repo, const char *rel)
+{
+	size_t used = ig->used;
+	int n = ig->n;
+	char path[PATH_MAX_ + 2], name[PATH_MAX_ + 2], kid[PATH_MAX_ + 2];
+	int isdir, any = 0;
+
+	if(strlen(repo) + strlen(rel) + 1 > sizeof path)
+		return 0;
+	strcpy(path, repo);
+	strcat(path, rel);
+	ignore_folder(ig, repo, rel);
+	if(dir_open(path)) {
+		while(!any && dir_next(name, PATH_MAX_, &isdir)) {
+			if(strcmp(name, ".") == 0 || strcmp(name, "..") == 0 || strcmp(name, ".git") == 0 ||
+			   strlen(rel) + strlen(name) + 1 > sizeof kid)
+				continue;
+			strcpy(kid, rel);
+			strcat(kid, name);
+			any = !ignore_match(ig, kid, isdir);
+		}
+		dir_close();
+	}
+	ig->used = used;	/* its own rules taken off */
+	ig->n = n;
+	return any;
+}
+
 /* the entries of folder n that .gitignore (or .ignore, .git/info/exclude)
  * leave out, from the root's folder down to n's, and .git: marked (a
- * folder's, all that is in it) */
+ * folder's, all that is in it), but those git tracks; what git says of
+ * each (new, modified), and of the folders n is in */
 static void
 mark_ignored(struct tnode *n)
 {
@@ -118,7 +151,7 @@ mark_ignored(struct tnode *n)
 	struct ignore ig;
 	char root[PATH_MAX_ + 2], repo[PATH_MAX_ + 2], rel[PATH_MAX_ + 2], kid[PATH_MAX_ + 2];
 	size_t len, cut;
-	int depth = 0, i;
+	int depth = 0, i, found, worst = VCS_CLEAN;
 
 	for(r = n; r && depth < 256; r = r->up)
 		chain[depth++] = r;
@@ -147,10 +180,13 @@ mark_ignored(struct tnode *n)
 		if(cut > 0)
 			cut--;
 	}
+	found = cut > 0;
 	if(cut == 0)		/* none: the root's own rules */
 		cut = strlen(root) - 1;
 	repo[cut + 1] = 0;
 	strcpy(rel, root + cut + 1);	/* the root from the repository's folder */
+	if(found && !vcs_open(repo))
+		found = 0;
 	ignore_folder(&ig, repo, "");
 	for(i = 0; rel[i]; i++)
 		if(rel[i] == '/') {
@@ -174,10 +210,24 @@ mark_ignored(struct tnode *n)
 			continue;
 		strcpy(kid, rel);
 		strcat(kid, k->name);
-		k->ignored = (char)(n->ignored || strcmp(k->name, ".git") == 0 ||
-				    ignore_match(&ig, kid, k->dir));
+		k->excluded = (char)(n->excluded || strcmp(k->name, ".git") == 0 ||
+				     ignore_match(&ig, kid, k->dir));
+		k->vcs = (char)(found ? vcs_status(kid, k->dir) : VCS_CLEAN);
+		if(k->vcs == VCS_UNTRACKED && k->dir && !k->excluded) {
+			strcat(kid, "/");
+			if(!untracked_in(&ig, repo, kid))
+				k->vcs = VCS_CLEAN;	/* empty, or all of it left out: git does not show it */
+		}
+		k->ignored = (char)(k->excluded && (!found || k->vcs == VCS_UNTRACKED || strcmp(k->name, ".git") == 0));
+		if(k->ignored)
+			k->vcs = VCS_CLEAN;
+		if(k->vcs > worst)
+			worst = k->vcs;
 	}
 	ignore_free(&ig);
+	for(r = n; r && worst > VCS_CLEAN; r = r->up)	/* the folders it is in show it */
+		if(r->vcs < worst)
+			r->vcs = (char)worst;
 }
 
 /* the entries of folder n read (again): the ones it had kept, with what
@@ -226,6 +276,14 @@ tree_load(struct tnode *n)
 	n->kid = kid;
 	n->nkid = nk;
 	mark_ignored(n);
+	if(!show_ignored) {	/* what .gitignore leaves out, not shown */
+		for(i = nk = 0; i < n->nkid; i++)
+			if(n->kid[i]->ignored)
+				node_free(n->kid[i]);
+			else
+				n->kid[nk++] = n->kid[i];
+		n->nkid = nk;
+	}
 }
 
 /* the folders open read again; those closed, when they are opened */
@@ -612,6 +670,8 @@ tree_reload(struct tree *t)
 		return;
 	t->nrows = 0;	/* their nodes may go: none until made again */
 	t->built = -1;
+	vcs_pass();	/* the files looked at again */
+	t->root->vcs = VCS_CLEAN;
 	reload(t->root);
 	if(t->nfound || t->walking)
 		search_free(t);	/* the search: looked for again */

@@ -89,7 +89,7 @@ TEXT_OBJS = src/text/blocks.o src/text/commands.o src/text/complete.o src/text/c
 	src/text/fuzzy.o src/text/highlight.o src/text/jumps.o \
 	src/text/numbers.o src/text/palette.o src/text/preview.o src/text/rows.o \
 	src/text/scan.o src/text/search.o src/text/settings.o src/text/start.o \
-	src/text/tree.o src/text/walk.o
+	src/text/tree.o src/text/vcs.o src/text/walk.o
 TEXT_ALL = $(CORE_OBJS) $(PLATFORM_OBJS) $(LANG_OBJS) $(LANGS) $(TEXT_OBJS)
 
 # the console mode
