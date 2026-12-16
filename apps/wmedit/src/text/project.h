@@ -140,6 +140,8 @@ unsigned char *vcs_blob(const char *rel, size_t *n);
 /* the work tree path is in (a .git in one of its folders): that folder,
  * ended by a '/', in top; 0 if none */
 int vcs_top(const char *path, char *top);
+/* the index of the work tree vcs_open read (to watch it): "" if none */
+const char *vcs_index_path(void);
 /* objects.c: an object of the repository (its folder of objects, ended by
  * a '/'), loose or in a pack: its type (1 commit, 2 tree, 3 blob, 4 tag)
  * and its bytes, malloc'ed; 0 if not found or not read */

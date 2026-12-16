@@ -9,6 +9,10 @@
  * click there goes to them.  No git run: the index and its objects read
  * by the text layer (vcs.c, objects.c), the lines compared by diff.c.
  *
+ * It follows the file as it changes: its folder and git's are watched
+ * (inotify, through libwings), the comparison made again when the file
+ * is written or the index is (git add, a commit), where it was kept.
+ *
  * The keys: the arrows, Page Up and Down, Home and End move; F7 and
  * Alt+Down the next change, Shift+F7 and Alt+Up the one before; Enter
  * (or a double click) the text at that line; Esc closes.
@@ -16,6 +20,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "wmedit.h"
+#include <WINGs/WDesktop.h>	/* WMWatchFolder */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,6 +51,9 @@ static struct {
 	unsigned long lastClick;
 	struct doc *active;	/* the active document when shown: another, closed */
 	Bool dragRuler;
+	struct W_FolderWatch *fileWatch, *indexWatch;	/* the file's folder, git's */
+	char indexName[64];	/* the index's name in its folder */
+	WMHandlerID again;	/* the comparison made again, when idle */
 } S;
 
 /* ------------------------------------------------------------------ */
@@ -219,7 +227,8 @@ static Bool load(void)
 	}
 	if (S.a == NULL)	/* new: all of it added */
 		S.a = calloc(1, 1);
-	S.b = S.doc ? docText(S.doc, &S.bn) : fileText(S.path, &S.bn);
+	/* the document's text when it has changes not saved, else the file's */
+	S.b = S.doc && buf_dirty(DBUF(S.doc)) ? docText(S.doc, &S.bn) : fileText(S.path, &S.bn);
 	if (S.a == NULL || S.b == NULL) {
 		error("The file could not be read: ", S.path);
 		forget();
@@ -684,6 +693,74 @@ static void didResize(void *self, WMNotification *notif)
 }
 
 /* ------------------------------------------------------------------ */
+/* Followed                                                           */
+/* ------------------------------------------------------------------ */
+
+/* the comparison made again, the view where it was */
+static void compareAgain(void *data)
+{
+	int top = S.top, cur = S.cur, left = S.left;
+
+	(void)data;
+	S.again = NULL;
+	if (!S.shown)
+		return;
+	if (!load()) {	/* the file gone, or not to be read: said */
+		diffview_hide();
+		app_update();
+		return;
+	}
+	S.left = left;
+	S.cur = cur < S.d.nrows ? cur : S.d.nrows - 1;
+	if (S.cur < 0)
+		S.cur = 0;
+	scrollTo(top);
+}
+
+static void folderChanged(const char *dir, const char *name, int what, void *data)
+{
+	Bool index = data != NULL;
+
+	(void)dir;
+	if (!S.shown || name == NULL)
+		return;
+	(void)what;
+	if (strcmp(name, index ? S.indexName : path_last(S.path)) != 0)
+		return;
+	if (S.again == NULL)	/* many events of one write: once */
+		S.again = WMAddIdleHandler(compareAgain, NULL);
+}
+
+static void unwatch(void)
+{
+	if (S.fileWatch)
+		WMUnwatchFolder(S.fileWatch);
+	if (S.indexWatch)
+		WMUnwatchFolder(S.indexWatch);
+	S.fileWatch = S.indexWatch = NULL;
+	if (S.again) {
+		WMDeleteIdleHandler(S.again);
+		S.again = NULL;
+	}
+}
+
+/* the file's folder watched, and the folder of git's index */
+static void watch(void)
+{
+	char dir[PATH_MAX_ + 2];
+	const char *index = vcs_index_path();
+
+	unwatch();
+	fs_parent(S.path, dir);
+	S.fileWatch = WMWatchFolder(dir, folderChanged, NULL);
+	if (index[0] && strlen(path_last(index)) < sizeof S.indexName) {
+		strcpy(S.indexName, path_last(index));
+		fs_parent(index, dir);
+		S.indexWatch = WMWatchFolder(dir, folderChanged, S.indexName);
+	}
+}
+
+/* ------------------------------------------------------------------ */
 /* Shown, hidden                                                      */
 /* ------------------------------------------------------------------ */
 
@@ -723,6 +800,7 @@ Bool diffview_show(const char *path)
 	S.top = S.left = S.cur = 0;
 	S.shown = True;
 	S.active = docs;
+	watch();
 	app_show_diff(True);
 	nextChange(1);	/* the first change */
 	if (S.d.nrows > 0 && !S.d.row[S.cur].changed)
@@ -737,6 +815,7 @@ void diffview_hide(void)
 	if (!S.shown)
 		return;
 	S.shown = False;
+	unwatch();
 	forget();
 	app_show_diff(False);
 }
@@ -751,4 +830,11 @@ void diffview_update(void)
 {
 	if (S.shown && docs != S.active)
 		diffview_hide();
+}
+
+/* the lines added and removed shown, for the tests */
+void diffview_counts(int *adds, int *dels)
+{
+	*adds = S.shown ? S.adds : 0;
+	*dels = S.shown ? S.dels : 0;
 }

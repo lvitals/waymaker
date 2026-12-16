@@ -147,6 +147,7 @@ void diffview_hide(void);
 Bool diffview_shown(void);
 void diffview_update(void);	/* another document active: hidden */
 void diffview_apply_settings(void);	/* the font and the colours of the text */
+void diffview_counts(int *adds, int *dels);	/* the lines added and removed, for the tests */
 
 /* prefs.c: File > Preferences, a panel of the window; its controls for the tests */
 void prefs_show(void);

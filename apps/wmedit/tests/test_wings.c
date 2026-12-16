@@ -1346,10 +1346,32 @@ static void testDiff(void)
 	CHECK(!WMWidgetIsMapped(editor));
 	if (getenv("WMEDIT_DIFF_SNAPSHOT"))
 		tSnapshot(tScreen, getenv("WMEDIT_DIFF_SNAPSHOT"));
+	{	/* the file written again: the comparison follows it */
+		int adds, dels, k;
+
+		diffview_counts(&adds, &dels);
+		CHECK_INT(adds, 2);
+		CHECK_INT(dels, 1);
+		writeFile(path, "int a;\nint B;\nint c;\nint d;\nint e;\nint f;\n");
+		for (k = 0; k < 50 && (diffview_counts(&adds, &dels), adds != 3); k++)
+			settle();
+		CHECK_INT(adds, 3);
+		CHECK_INT(dels, 1);
+		/* the index written (as git add does: another file renamed onto it): what it keeps now */
+		snprintf(top, sizeof top, "%s/repo", dir);
+		makeRepo(top, "f.c", "int a;\nint B;\nint c;\nint d;\nint e;\nint f;\n");
+		snprintf(top + strlen(top), sizeof top - strlen(top), "/");
+		for (k = 0; k < 50 && (diffview_counts(&adds, &dels), adds != 0); k++)
+			settle();
+		CHECK_INT(adds, 0);
+		CHECK_INT(dels, 0);
+		CHECK(diffview_shown());
+	}
 	key(WK_Escape, "\x1b", 0);
 	CHECK(!diffview_shown());
 	CHECK(WMWidgetIsMapped(editor));
 	/* Enter: the file opened, at the line chosen (the first change) */
+	writeFile(path, "int a;\nint X;\nint c;\nint d;\nint e;\nint f;\n");
 	CHECK(diffview_show(path));
 	settle();
 	key(WK_Return, "\r", 0);

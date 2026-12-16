@@ -618,3 +618,9 @@ vcs_top(const char *path, char *top)
 	}
 	return 0;
 }
+
+const char *
+vcs_index_path(void)
+{
+	return R.index;
+}
