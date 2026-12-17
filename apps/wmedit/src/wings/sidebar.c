@@ -207,6 +207,9 @@ static void fill(void)
 	tree_rows(&S.T, S.query, 0);
 	sig = signature();
 	if (sig == S.sig && S.listed == S.T.nrows + rowsBefore()) {
+		r = S.sel[0] ? rowOf(S.sel) : -1;	/* the rows the same: the one chosen may not be */
+		if (r >= 0 && r != WMGetListSelectedItemRow(S.list))
+			selectRow(r);
 		WMRedisplayWidget(S.list);
 		return;
 	}

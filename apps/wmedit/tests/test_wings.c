@@ -744,6 +744,31 @@ static void testExplorer(void)
 		tRelease((WMWidget *)bar, tr.pos.x + 12, y, Button1);
 		settle();
 		CHECK(sidebar_row_of(path) > 0);
+		CHECK_INT(WMGetListSelectedItemRow(sidebar_list()), sidebar_row_of(path));
+	}
+	/* another tab, its file in a folder open already: chosen; back: the first */
+	{
+		char other[PATH_MAX_ + 2];
+		WMTabBar *bar = tabs_bar();
+		int y = (int)WMWidgetHeight(bar) / 2, t, i;
+		WMRect tr;
+
+		snprintf(other, sizeof other, "%s/util.h", src);
+		CHECK(doc_open(other));
+		app_update_now();
+		settle();
+		CHECK_INT(WMGetListSelectedItemRow(sidebar_list()), sidebar_row_of(other));
+		for (t = -1, i = 0; i < WMGetTabBarItemCount(bar); i++)
+			if (((struct doc *)WMGetTabBarItemData(bar, i))->path &&
+			    strcmp(((struct doc *)WMGetTabBarItemData(bar, i))->path, path) == 0)
+				t = i;
+		CHECK(t >= 0);
+		tr = WMGetTabBarItemRect(bar, t);
+		tPress((WMWidget *)bar, tr.pos.x + 12, y, Button1);
+		tRelease((WMWidget *)bar, tr.pos.x + 12, y, Button1);
+		settle();
+		CHECK(D->path && strcmp(D->path, path) == 0);
+		CHECK_INT(WMGetListSelectedItemRow(sidebar_list()), sidebar_row_of(path));
 	}
 	tClick(sidebar_tool(3), 11, 11);
 	settle();
