@@ -725,6 +725,26 @@ static void testExplorer(void)
 		tMotion((WMWidget *)sidebar_list(), 40, rowY(1), 0);
 		settle();
 	}
+	snprintf(path, sizeof path, "%s/main.c", src);
+	CHECK(doc_open(path));
+	app_update_now();
+	settle();
+	CHECK(sidebar_row_of(path) > 0);
+	tClick(sidebar_tool(3), 11, 11);
+	settle();
+	CHECK_INT(WMGetListNumberOfRows(sidebar_list()), 5);
+	CHECK(sidebar_row_of(path) < 0);
+	/* a click on the active document's tab: its file shown again */
+	{
+		WMTabBar *bar = tabs_bar();
+		int t = WMGetTabBarSelectedItem(bar), y = (int)WMWidgetHeight(bar) / 2;
+		WMRect tr = WMGetTabBarItemRect(bar, t);
+
+		tPress((WMWidget *)bar, tr.pos.x + 12, y, Button1);
+		tRelease((WMWidget *)bar, tr.pos.x + 12, y, Button1);
+		settle();
+		CHECK(sidebar_row_of(path) > 0);
+	}
 	tClick(sidebar_tool(3), 11, 11);
 	settle();
 	CHECK_INT(WMGetListNumberOfRows(sidebar_list()), 5);

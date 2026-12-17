@@ -338,7 +338,14 @@ static void barButton(WMEvent *e, void *data)
 	int i;
 
 	(void)data;
-	if (e->type != ButtonPress || e->button != Button3 || (i = tabAt(e->x, e->y)) < 0)
+	if (e->type != ButtonPress || (i = tabAt(e->x, e->y)) < 0)
+		return;
+	if (e->button == Button1) {	/* the active one again: its file shown in the Explorer */
+		if (WMGetTabBarItemData(bar, i) == D)
+			sidebar_reveal();
+		return;
+	}
+	if (e->button != Button3)
 		return;
 	menuDoc = WMGetTabBarItemData(bar, i);
 	if (menu == NULL)

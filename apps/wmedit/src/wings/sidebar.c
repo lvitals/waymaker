@@ -698,6 +698,8 @@ static void copyPath(int r, Bool relative)
 /* the active document's file chosen in the tree, its folders opened */
 static void reveal(void)
 {
+	if (S.list == NULL || !settings_explorer() || S.root[0] == 0)
+		return;
 	if (docs == 0 || D->path == NULL || !fs_within(D->path, S.root))
 		return;
 	if (S.query[0]) {
