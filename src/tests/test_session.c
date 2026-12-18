@@ -1230,6 +1230,20 @@ static void testTwoGroups(void)
 		CHECK_INT(cascades, 2);
 		CHECK_INT(sides, 2);
 	}
+	/* ShuffleGroupColorsKey (Alt+Shift+K), twice: the focused window's group (on top) another color
+	 * each time, the other group's as it was, never the same */
+	CHECK_INT(run(FOUR_TERMINALS "key alt+shift+k\nwait 200\necho ---\nwindows\n"
+		      "key alt+shift+k\nwait 200\necho ---\nwindows\n"), 0);
+	for (n = 4; n < 6; n++) {
+		CHECK(field(window_line(n, 0), " color=") > 0);
+		CHECK(field(window_line(n, 2), " color=") > 0);
+		CHECK_INT(field(window_line(n, 0), " color="), field(window_line(n, 1), " color="));
+		CHECK_INT(field(window_line(n, 2), " color="), field(window_line(n, 3), " color="));
+		CHECK(field(window_line(n, 0), " color=") != field(window_line(n, 2), " color="));
+		CHECK(field(window_line(n, 0), " color=") != field(window_line(n - 1, 0), " color="));
+		CHECK(strstr(window_line(n, 0), " focused") != NULL);
+		CHECK_INT(field(window_line(n, 2), " color="), field(window_line(n - 1, 2), " color="));
+	}
 	endPrefs();
 }
 

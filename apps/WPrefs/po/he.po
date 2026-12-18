@@ -3121,3 +3121,6 @@ msgstr "צבע בחירה לכל קבוצה של חלונות נבחרים"
 
 msgid "Rotate the arranged windows (the next one in front of the cascade)"
 msgstr "סבב בין החלונות המסודרים (הבא לפני המדורג)"
+
+msgid "Another selection color for the group of the focused window"
+msgstr "צבע בחירה אחר לקבוצה של החלון הפעיל"

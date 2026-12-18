@@ -18,7 +18,9 @@
  *   the screen; SelectAllKey (Mod+Shift+A): on a window of a group, that
  *   group undone; else those of the screen of no group selected,
  *   or none when all were; ArrangeRotateKey (Mod+Shift+R): each arranged
- *   window to the place of the next, the cascade's front one to the back
+ *   window to the place of the next, the cascade's front one to the back;
+ *   ShuffleGroupColorsKey (Mod+Shift+K): the selection color of the
+ *   focused window's group drawn again, no other group's
  *   (arrange.c); HideOthersKey, MinimizeAllKey,
  *   WindowRelaunchKey; LastWorkspaceKey, MoveToLastWorkspaceKey;
  *   MoveTo12to6HeadKey, MoveTo6to12HeadKey, ScreenSwitchKey;
@@ -257,6 +259,13 @@ static void rotate(struct wm_server *s, struct wm_view *v, int arg)
 {
 	(void)arg;
 	arrange_rotate(s, v);
+}
+
+static void shuffle_colors(struct wm_server *s, struct wm_view *v, int arg)
+{
+	(void)s;
+	(void)arg;
+	arrange_shuffle_colors(v);
 }
 
 /* the outputs in the order they came; the one at a point */
@@ -812,6 +821,7 @@ static const struct {
 	{ "ArrangeStackedKey", "Mod+Shift+H", false, arrange, ARRANGE_STACKED },
 	{ "SelectAllKey", "Mod+Shift+A", false, select_all, 0 },
 	{ "ArrangeRotateKey", "Mod+Shift+R", false, rotate, 0 },
+	{ "ShuffleGroupColorsKey", "Mod+Shift+K", false, shuffle_colors, 0 },
 	{ "HideOthersKey", "None", false, menu_command, 0 },
 	{ "MinimizeAllKey", "None", false, minimize_all, 0 },
 	{ "WindowRelaunchKey", "None", true, relaunch, 0 },

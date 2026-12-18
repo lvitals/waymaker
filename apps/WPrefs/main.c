@@ -1177,6 +1177,7 @@ static Option options[] = {
 	{ S_KEYS, "ArrangeStackedKey", N_("Arrange windows stacked"), "Mod+Shift+H", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "SelectAllKey", N_("Select all windows of the screen"), "Mod+Shift+A", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "ArrangeRotateKey", N_("Rotate the arranged windows (the next one in front of the cascade)"), "Mod+Shift+R", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ShuffleGroupColorsKey", N_("Another selection color for the group of the focused window"), "Mod+Shift+K", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "HideOthersKey", N_("Hide other applications"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "MinimizeAllKey", N_("Miniaturize all windows"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "WindowRelaunchKey", N_("Launch new instance of application"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },

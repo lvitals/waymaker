@@ -1873,6 +1873,9 @@ msgstr ""
 msgid "Rotate the arranged windows (the next one in front of the cascade)"
 msgstr ""
 
+msgid "Another selection color for the group of the focused window"
+msgstr ""
+
 msgid "Hide other applications"
 msgstr ""
 

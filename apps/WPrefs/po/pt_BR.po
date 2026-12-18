@@ -3766,3 +3766,6 @@ msgstr "Uma cor de seleção para cada grupo de janelas selecionadas"
 
 msgid "Rotate the arranged windows (the next one in front of the cascade)"
 msgstr "Girar as janelas organizadas (a próxima à frente da cascata)"
+
+msgid "Another selection color for the group of the focused window"
+msgstr "Outra cor de seleção para o grupo da janela ativa"

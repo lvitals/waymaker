@@ -496,6 +496,7 @@ void arrange_rotate(struct wm_server *server, struct wm_view *focused);
 bool arrange_together(struct wm_view *a, struct wm_view *b);	/* the selection carries them together: one group, or none */
 bool arrange_raise_group(struct wm_view *view);	/* one of a group raised: the whole group in front */
 int arrange_group_color(struct wm_view *view);	/* its group's selection color (WMDecoration.group), 0: none */
+void arrange_shuffle_colors(struct wm_view *focused);	/* ShuffleGroupColorsKey: its group another color, none twice */
 void arrange_grab_begin(struct wm_view *view);	/* the cascade follows a window dragged or resized */
 bool arrange_grabbing(struct wm_view *view);
 void arrange_grab_moved(struct wm_view *view, int dx, int dy);
