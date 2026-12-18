@@ -29,6 +29,11 @@
  * cascade's window in front goes to the back, the one behind it comes
  * forward, focused.
  *
+ * Held with MouseMod, an arrangement stays one: a cascade is dragged and
+ * resized whole; a grid (side by side, stacked) keeps filling its room, the
+ * window carried changing places with the one where it is let go, the
+ * lines between windows moved by resizing one of them.
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "waymaker.h"
@@ -61,7 +66,7 @@ static struct {
 	struct arranged list[MAX_ARRANGED];
 } last;
 
-/* a cascade dragged or resized by one of its windows (arrange_grab_begin) */
+/* an arrangement dragged or resized by one of its windows (arrange_grab_begin) */
 static struct {
 	struct wm_view *leader;	/* the window held; NULL: no cascade follows */
 	struct wm_view *views[MAX_ARRANGED];
@@ -69,6 +74,7 @@ static struct {
 	int count;
 	int width, height;	/* the window size asked last, 0: not resized */
 	struct wm_view *settling;	/* let go after a resize: the others follow its last sizes drawn */
+	struct wlr_box base[MAX_ARRANGED];	/* the grid: each place (last.list's order) when held */
 } grab;
 
 /* a window an arrangement takes: shown here, a window of its own (not a dialog over another) */
@@ -461,9 +467,11 @@ void arrange_grab_begin(struct wm_view *view)
 	grab.settling = NULL;
 	grab.count = 0;
 	grab.width = grab.height = 0;
-	if (last.mode != ARRANGE_CASCADE || recorded(view) == NULL || !still_arranged())
+	if (recorded(view) == NULL || !still_arranged())
 		return;
 	grab.leader = view;
+	for (i = 0; i < last.count; i++)
+		grab.base[i] = last.list[i].cell;
 	for (i = 0; i < last.count; i++) {
 		struct wm_view *v = last.list[i].view;
 
@@ -488,7 +496,7 @@ void arrange_grab_moved(struct wm_view *view, int dx, int dy)
 {
 	int i;
 
-	if (!arrange_grabbing(view))
+	if (!arrange_grabbing(view) || last.mode != ARRANGE_CASCADE)
 		return;
 	for (i = 0; i < grab.count; i++) {
 		struct wm_view *v = grab.views[i];
@@ -496,6 +504,119 @@ void arrange_grab_moved(struct wm_view *view, int dx, int dy)
 		if (view->selected && v->selected)
 			continue;
 		wlr_scene_node_set_position(&v->scene_tree->node, v->scene_tree->node.x + dx, v->scene_tree->node.y + dy);
+	}
+}
+
+/*
+ * The grid held (grid, side by side, stacked): its windows keep filling the
+ * room. MouseMod and the third button move the lines the window held has
+ * with its neighbours, the column or row on each side of them growing or
+ * shrinking with it; MouseMod and the first button carry the window to
+ * another place, the window there coming to its own.
+ */
+#define GRID_MIN 64	/* the narrowest a place of the grid gets */
+
+bool arrange_grid_grab(struct wm_view *view)
+{
+	return arrange_grabbing(view) && last.mode != ARRANGE_CASCADE;
+}
+
+/*
+ * A line between places: `at` the right (bottom) edge of those before it,
+ * those after it from at + gap; moved to `to`, as far as each keeps
+ * GRID_MIN. Vertical lines (x) or horizontal (y).
+ */
+static void move_line(struct wlr_box *cells, int n, bool vertical, int at, int to, int gap)
+{
+	int i;
+
+	for (i = 0; i < n; i++) {
+		int start = vertical ? cells[i].x : cells[i].y, size = vertical ? cells[i].width : cells[i].height;
+
+		if (start + size == at && to < start + GRID_MIN)
+			to = start + GRID_MIN;
+		if (start == at + gap && to + gap > start + size - GRID_MIN)
+			to = start + size - GRID_MIN - gap;
+	}
+	for (i = 0; i < n; i++) {
+		int *start = vertical ? &cells[i].x : &cells[i].y, *size = vertical ? &cells[i].width : &cells[i].height;
+
+		if (*start + *size == at) {
+			*size = to - *start;
+		} else if (*start == at + gap) {
+			*size += *start - (to + gap);
+			*start = to + gap;
+		}
+	}
+}
+
+/* the window held to be at `geo`: its edges dragged move the lines they are on, inside the room */
+static void grid_resized(struct wm_view *view, const struct wlr_box *geo)
+{
+	struct wlr_box cells[MAX_ARRANGED], *b, *area = &last.area;
+	uint32_t edges = view->server->resize_edges;
+	int side = frame_side_width(view), gap = arrange_gap(), n = last.count, me = -1, i;
+
+	for (i = 0; i < n; i++) {
+		cells[i] = grab.base[i];
+		if (last.list[i].view == view)
+			me = i;
+	}
+	if (me < 0)
+		return;
+	b = &grab.base[me];
+	if ((edges & WLR_EDGE_RIGHT) && b->x + b->width < area->x + area->width)
+		move_line(cells, n, true, b->x + b->width, geo->x + geo->width + side, gap);
+	if ((edges & WLR_EDGE_LEFT) && b->x > area->x)
+		move_line(cells, n, true, b->x - gap, geo->x - side - gap, gap);
+	if ((edges & WLR_EDGE_BOTTOM) && b->y + b->height < area->y + area->height)
+		move_line(cells, n, false, b->y + b->height,
+			  geo->y + geo->height + frame_resize_height(view), gap);
+	if ((edges & WLR_EDGE_TOP) && b->y > area->y)
+		move_line(cells, n, false, b->y - gap, geo->y - frame_title_height(view) - gap, gap);
+	for (i = 0; i < n; i++) {
+		struct arranged *a = &last.list[i];
+
+		if (memcmp(&a->cell, &cells[i], sizeof(cells[i])) == 0 && a->view != view)
+			continue;
+		a->cell = cells[i];
+		put(a->view, &a->cell, area, true);
+	}
+}
+
+/* let go of a window of the grid: resized, the places as they are; carried, to the place under the pointer */
+static void grid_end(struct wm_view *view)
+{
+	struct wm_server *s = view->server;
+	int me = -1, to = -1, i;
+
+	for (i = 0; i < last.count; i++) {
+		struct wlr_box *c = &last.list[i].cell;
+
+		if (last.list[i].view == view)
+			me = i;
+		if (s->cursor->x >= c->x && s->cursor->x < c->x + c->width && s->cursor->y >= c->y &&
+		    s->cursor->y < c->y + c->height)
+			to = i;
+	}
+	if (me < 0)
+		return;
+	if (s->grab_mode == CURSOR_MOVE) {
+		if (to >= 0 && to != me) {	/* the two windows change places, the places stay in their order */
+			struct arranged t = last.list[me];
+			struct wlr_box cm = last.list[me].cell, ct = last.list[to].cell;
+
+			last.list[me] = last.list[to];
+			last.list[to] = t;
+			last.list[me].cell = cm;
+			last.list[to].cell = ct;
+			put(last.list[me].view, &cm, &last.area, true);
+		}
+		put(view, &last.list[to >= 0 && to != me ? to : me].cell, &last.area, true);
+	}
+	for (i = 0; i < last.count; i++) {
+		last.list[i].x = last.list[i].view->scene_tree->node.x;
+		last.list[i].y = last.list[i].view->scene_tree->node.y;
 	}
 }
 
@@ -507,6 +628,10 @@ void arrange_grab_resized(struct wm_view *view, const struct wlr_box *geo)
 
 	if (!arrange_grabbing(view))
 		return;
+	if (last.mode != ARRANGE_CASCADE) {
+		grid_resized(view, geo);
+		return;
+	}
 	grab.width = geo->width;
 	grab.height = geo->height;
 	for (i = 0; i < grab.count; i++) {
@@ -548,6 +673,10 @@ void arrange_grab_end(void)
 	grab.leader = NULL;
 	if (leader == NULL || recorded(leader) == NULL)
 		return;
+	if (last.mode != ARRANGE_CASCADE) {
+		grid_end(leader);
+		return;
+	}
 	if (grab.width > 0)
 		grab.settling = leader;
 	record_grab();
@@ -562,7 +691,8 @@ void arrange_leader_drawn(struct wm_view *view)
 {
 	int i;
 
-	if (view == NULL || (view != grab.leader && view != grab.settling) || grab.count == 0)
+	if (view == NULL || (view != grab.leader && view != grab.settling) || grab.count == 0 ||
+	    last.mode != ARRANGE_CASCADE)
 		return;
 	for (i = 0; i < grab.count; i++) {
 		struct wm_view *v = grab.views[i];

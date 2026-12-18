@@ -1128,7 +1128,8 @@ static void process_cursor_move(struct wm_server *server)
 	}
 	/* the edges snap (the workspace beside after a rest there), or flip at once without snapping;
 	 * the workspace map open: neither, the window goes to the workspace it is let go over */
-	if ((!snap_enabled() || moved->selected || arrange_grabbing(moved)) && !workspace_map_active())
+	if ((!snap_enabled() || moved->selected || arrange_grabbing(moved)) && !arrange_grid_grab(moved) &&
+	    !workspace_map_active())
 		input_edge_flip(server);
 	x = (int)(server->cursor->x - server->grab_x);
 	y = (int)(server->cursor->y - server->grab_y);
@@ -1141,8 +1142,8 @@ static void process_cursor_move(struct wm_server *server)
 	dx = x - moved->scene_tree->node.x;
 	dy = y - moved->scene_tree->node.y;
 	wlr_scene_node_set_position(&moved->scene_tree->node, x, y);
-	/* the selected windows go with it (Window Maker's Select) */
-	if (moved->selected)
+	/* the selected windows go with it (Window Maker's Select); a window of a grid alone, to another place */
+	if (moved->selected && !arrange_grid_grab(moved))
 		wl_list_for_each(v, &server->views, link)
 			if (v != moved && v->selected && view_on_screen(v) && !v->maximized && !v->fullscreen)
 				wlr_scene_node_set_position(&v->scene_tree->node, v->scene_tree->node.x + dx,
@@ -1181,7 +1182,8 @@ static void process_cursor_resize(struct wm_server *server)
 
 		/* OpaqueResize off: an outline (moveresize.c) */
 		if (!moveresize_resize(server, view, &want)) {
-			view_resize_to(view, &want);
+			if (!arrange_grid_grab(view))	/* a grid: its lines move, arrange.c sizes its windows */
+				view_resize_to(view, &want);
 			arrange_grab_resized(view, &want);	/* a cascade: every window at that size */
 		}
 	}

@@ -497,6 +497,7 @@ bool arrange_grabbing(struct wm_view *view);
 void arrange_grab_moved(struct wm_view *view, int dx, int dy);
 void arrange_grab_resized(struct wm_view *view, const struct wlr_box *geo);
 void arrange_grab_end(void);
+bool arrange_grid_grab(struct wm_view *view);	/* the grid held: its window alone moves, resized here */
 void arrange_leader_drawn(struct wm_view *view);
 void arrange_view_gone(struct wm_view *view);
 

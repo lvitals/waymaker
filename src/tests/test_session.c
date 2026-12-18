@@ -1016,6 +1016,45 @@ static void testCascadeGroup(void)
 }
 
 /*
+ * Side by side, the two windows held with Alt: the first button carries
+ * the left one over the right, they change places; the third button by the
+ * left one's right edge moves the line between them, the right one
+ * narrower, both still filling the room up to the dock's column.
+ */
+static void testGridGroup(void)
+{
+	CHECK_INT(run(TWO_TERMINALS
+		      "key alt+shift+v\nwait 600\necho ---\nwindows\n"
+		      "move 200 300\nkeydown Alt_L\npress\nmove 220 300\nmove 700 300\nrelease\nkeyup Alt_L\n"
+		      "wait 600\necho ---\nwindows\n"
+		      "move 400 300\nkeydown Alt_L\npress right\nmove 420 300\nmove 600 300\nrelease right\nkeyup Alt_L\n"
+		      "wait 800\necho ---\nwindows\n"), 0);
+	{
+		const char *l2 = window_line(2, 0), *r2 = window_line(2, 1), *l4 = window_line(4, 0), *r4 = window_line(4, 1);
+		const char *t;
+
+		if (field(l2, " fx=") > field(r2, " fx=")) {
+			t = l2;
+			l2 = r2;
+			r2 = t;
+		}
+		/* changed places: the window carried (raised by the click, the first line) at the right
+		 * place, the other at the left one */
+		CHECK_INT(field(window_line(3, 0), " fx="), field(r2, " fx="));
+		CHECK_INT(field(window_line(3, 1), " fx="), field(l2, " fx="));
+		if (field(l4, " fx=") > field(r4, " fx=")) {
+			t = l4;
+			l4 = r4;
+			r4 = t;
+		}
+		/* the line moved 200 pixels right, 2 pixels between them, the room still filled */
+		CHECK(abs(field(l4, " fw=") - (field(l2, " fw=") + 200)) <= 2);
+		CHECK_INT(field(r4, " fx=") - (field(l4, " fx=") + field(l4, " fw=")), 2);
+		CHECK_INT(field(r4, " fx=") + field(r4, " fw="), 960);
+	}
+}
+
+/*
  * FocusMode sloppy: the pointer over the window behind gives it the
  * keyboard without raising it; RaiseDelay raises it after a while.
  */
@@ -1501,6 +1540,7 @@ int main(void)
 	RUN(testMarksAndFocus);
 	RUN(testArrange);
 	RUN(testCascadeGroup);
+	RUN(testGridGroup);
 	RUN(testSloppyFocus);
 	RUN(testWindowHandling);
 	RUN(testHotCorners);
