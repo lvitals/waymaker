@@ -463,3 +463,18 @@ msgstr "%s möchte Benachrichtigungen zeigen"
 
 msgid "You can change it later in the Notifications preferences."
 msgstr "Sie können das später in den Benachrichtigungseinstellungen ändern."
+
+msgid "Arrange Windows"
+msgstr "Fenster anordnen"
+
+msgid "Cascade"
+msgstr "Kaskadieren"
+
+msgid "Grid"
+msgstr "Raster"
+
+msgid "Side by Side"
+msgstr "Nebeneinander"
+
+msgid "Stacked"
+msgstr "Übereinander"

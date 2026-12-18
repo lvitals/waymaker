@@ -38,13 +38,14 @@
 #define ICON_CACHE 64
 
 enum { W_MAXIMIZE, W_MINIATURIZE, W_SHADE, W_FULLSCREEN, W_HIDE, W_HIDE_OTHERS, W_MOVE_RESIZE, W_SELECT,
-       W_MOVE_TO, W_OPTIONS, W_LAUNCH, W_CLOSE, W_KILL, W_COUNT };
+       W_ARRANGE, W_MOVE_TO, W_OPTIONS, W_LAUNCH, W_CLOSE, W_KILL, W_COUNT };
 enum { O_TOP, O_BOTTOM, O_OMNIPRESENT, O_NO_TITLEBAR, O_NO_RESIZEBAR, O_NO_BORDER, O_COUNT };
+enum { A_CASCADE, A_GRID, A_SIDE_BY_SIDE, A_STACKED, A_COUNT };
 
 static struct {
 	struct wm_server *server;
-	WMMenu *menu, *options;	/* the window menu */
-	WMMenuItem *items[W_COUNT], *optionItems[O_COUNT];
+	WMMenu *menu, *options, *arrange;	/* the window menu */
+	WMMenuItem *items[W_COUNT], *optionItems[O_COUNT], *arrangeItems[A_COUNT];
 	struct wm_view *target;	/* the window the menu was opened for */
 	WMMenu *list;	/* the window list */
 	struct wl_event_source *idle;	/* the list rebuilt once the windows settled */
@@ -296,6 +297,20 @@ static void run_option(WMWidget *self, void *data)
 		window_action(self, (void *)optionActions[i]);
 }
 
+/* Arrange Windows: the selected ones, else those of the screen of the window (arrange.c) */
+static void run_arrange(WMWidget *self, void *data)
+{
+	static const enum arrange_mode modes[A_COUNT] = { ARRANGE_CASCADE, ARRANGE_GRID, ARRANGE_SIDE_BY_SIDE,
+							  ARRANGE_STACKED };
+	int i = (int)(intptr_t)data;
+	struct wm_view *v = wm.target;
+
+	(void)self;
+	wm.target = NULL;
+	if (i >= 0 && i < A_COUNT && alive(v))
+		arrange_windows(wm.server, v, modes[i]);
+}
+
 static WMMenuItem *add(WMMenu *menu, const char *title, const char *icon, WMAction *action, int index)
 {
 	WMMenuItem *item = WMAddMenuItem(menu, title, action, (void *)(intptr_t)index);
@@ -308,14 +323,15 @@ static WMMenuItem *add(WMMenu *menu, const char *title, const char *icon, WMActi
 /* the entries of the window menu and of its Options, in English (the language of the session where shown) */
 static const char *const titles[W_COUNT] = {
 	N_("Maximize"), N_("Miniaturize"), N_("Shade"), N_("Fullscreen"), N_("Hide"), N_("Hide Others"),
-	N_("Resize/Move"), N_("Select"), N_("Move To"), N_("Options"), N_("Launch"), N_("Close"), N_("Kill")
+	N_("Resize/Move"), N_("Select"), N_("Arrange Windows"), N_("Move To"), N_("Options"), N_("Launch"), N_("Close"), N_("Kill")
 };
 static const char *const icons[W_COUNT] = {
 	"window-maximize", "window-minimize", "go-up", "view-fullscreen", "view-conceal", NULL, "transform-move",
-	"edit-select-all", "go-next", "preferences-system-windows", "list-add", "window-close", "process-stop"
+	"edit-select-all", "view-grid", "go-next", "preferences-system-windows", "list-add", "window-close", "process-stop"
 };
 static const char *const optionTitles[O_COUNT] = { N_("Keep on Top"), N_("Keep at Bottom"), N_("Omnipresent"),
 	N_("No Title Bar"), N_("No Resize Bar"), N_("No Border") };
+static const char *const arrangeTitles[A_COUNT] = { N_("Cascade"), N_("Grid"), N_("Side by Side"), N_("Stacked") };
 
 static void build_window_menu(WMScreen *scr)
 {
@@ -330,12 +346,15 @@ static void build_window_menu(WMScreen *scr)
 			WMAddMenuSeparator(wm.options);
 		wm.optionItems[i] = add(wm.options, _(optionTitles[i]), NULL, run_option, i);
 	}
+	wm.arrange = WMCreateMenu(scr, NULL);
+	for (i = 0; i < A_COUNT; i++)
+		wm.arrangeItems[i] = add(wm.arrange, _(arrangeTitles[i]), NULL, run_arrange, i);
 	for (i = 0; i < W_COUNT; i++) {
 		if (i == W_MOVE_TO) {
 			wm.items[i] = WMAddMenuItem(wm.menu, _(titles[i]), NULL, NULL);
 			WMSetMenuItemIconName(wm.menu, wm.items[i], icons[i]);
-		} else if (i == W_OPTIONS) {
-			wm.items[i] = WMAddMenuSubmenu(wm.menu, _(titles[i]), wm.options);
+		} else if (i == W_OPTIONS || i == W_ARRANGE) {
+			wm.items[i] = WMAddMenuSubmenu(wm.menu, _(titles[i]), i == W_OPTIONS ? wm.options : wm.arrange);
 			WMSetMenuItemIconName(wm.menu, wm.items[i], icons[i]);
 		} else {
 			wm.items[i] = add(wm.menu, _(titles[i]), icons[i], run_entry, i);
@@ -356,10 +375,13 @@ void winmenu_language_changed(void)
 			WMSetMenuItemTitle(wm.items[i], _(titles[i]));
 		for (i = 0; i < O_COUNT; i++)
 			WMSetMenuItemTitle(wm.optionItems[i], _(optionTitles[i]));
+		for (i = 0; i < A_COUNT; i++)
+			WMSetMenuItemTitle(wm.arrangeItems[i], _(arrangeTitles[i]));
 		if (alive(wm.target))
 			update_window_menu(wm.target);
 		WMMenuChanged(wm.menu);
 		WMMenuChanged(wm.options);
+		WMMenuChanged(wm.arrange);
 	}
 	if (wm.list) {
 		WMSetMenuTitle(wm.list, LIST_TITLE);

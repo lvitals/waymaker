@@ -463,3 +463,18 @@ msgstr "%s が通知の表示を求めています"
 
 msgid "You can change it later in the Notifications preferences."
 msgstr "あとで通知の設定で変更できます。"
+
+msgid "Arrange Windows"
+msgstr "ウィンドウの整列"
+
+msgid "Cascade"
+msgstr "重ねて表示"
+
+msgid "Grid"
+msgstr "グリッド"
+
+msgid "Side by Side"
+msgstr "左右に並べて表示"
+
+msgid "Stacked"
+msgstr "上下に並べて表示"

@@ -394,6 +394,7 @@ void view_minimize(struct wm_view *view);
 void view_restore(struct wm_view *view);
 void view_toggle_fullscreen(struct wm_view *view);
 void view_zone_box(enum snap_zone zone, const struct wlr_box *area, struct wlr_box *out);
+int view_tile_gap(void);
 void view_tile(struct wm_view *view, enum snap_zone zone, const struct wlr_box *area);
 void view_untile(struct wm_view *view);
 void view_toggle_tile(struct wm_view *view, enum snap_zone zone);
@@ -485,6 +486,11 @@ bool shot_pointer(void);
  * on another workspace) through ext-image-copy-capture */
 void shot_view_mapped(struct wm_view *view);
 void shot_view_unmapped(struct wm_view *view);
+
+/* arrange.c -- the windows of a screen put in order together */
+enum arrange_mode { ARRANGE_CASCADE, ARRANGE_GRID, ARRANGE_SIDE_BY_SIDE, ARRANGE_STACKED };
+void arrange_windows(struct wm_server *server, struct wm_view *focused, enum arrange_mode mode);
+void arrange_view_gone(struct wm_view *view);
 
 /* keys.c -- the rest of Window Maker's key shortcuts */
 bool keys_shortcut(struct wm_server *server, struct wm_view *focused, uint32_t mods, xkb_keysym_t sym);

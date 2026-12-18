@@ -1846,6 +1846,18 @@ msgstr ""
 msgid "Center active window"
 msgstr ""
 
+msgid "Arrange windows in a cascade"
+msgstr ""
+
+msgid "Arrange windows in a grid"
+msgstr ""
+
+msgid "Arrange windows side by side"
+msgstr ""
+
+msgid "Arrange windows stacked"
+msgstr ""
+
 msgid "Hide other applications"
 msgstr ""
 

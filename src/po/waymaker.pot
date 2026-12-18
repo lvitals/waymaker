@@ -223,6 +223,21 @@ msgstr ""
 msgid "Hibernate"
 msgstr ""
 
+msgid "Arrange Windows"
+msgstr ""
+
+msgid "Cascade"
+msgstr ""
+
+msgid "Grid"
+msgstr ""
+
+msgid "Side by Side"
+msgstr ""
+
+msgid "Stacked"
+msgstr ""
+
 msgid "The device was disconnected."
 msgstr ""
 

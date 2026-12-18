@@ -1,0 +1,346 @@
+/*
+ * arrange.c -- the windows of a screen put in order together
+ *
+ * Four arrangements, from a key (ArrangeCascadeKey, ArrangeGridKey,
+ * ArrangeSideBySideKey, ArrangeStackedKey), the window menu's Arrange
+ * Windows or the root menu (ARRANGE_CASCADE, ARRANGE_GRID,
+ * ARRANGE_SIDE_BY_SIDE, ARRANGE_STACKED):
+ *
+ *   cascade       one size for all, each a title bar lower and to the right
+ *                 of the one before, the window on top last (in front);
+ *   grid          rows and columns as square as they go, the last row's
+ *                 windows sharing its whole width;
+ *   side by side  one column each, the screen's height;
+ *   stacked       one row each, the screen's width.
+ *
+ * The windows are the selected ones (Select, a rectangle on the workspace)
+ * when there are, else every window of the workspace on the monitor of the
+ * focused window (the pointer's when none). Miniaturized, fullscreen and
+ * dialog windows stay out. The room is the monitor's less the docks and
+ * panels, the space between the windows WindowSnapGap's; a window that
+ * keeps one size (view_fixed_size) is placed, not resized.
+ *
+ * The same arrangement asked again with the windows still where it put
+ * them: each back to its place and size, maximized or tiled as it was.
+ * Another arrangement over the first keeps that way back.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "waymaker.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <wlr/types/wlr_cursor.h>
+#include <wlr/types/wlr_output_layout.h>
+#include <wlr/types/wlr_xdg_shell.h>
+#include <wlr/xwayland/xwayland.h>
+
+#define MAX_ARRANGED 64
+
+/* a window as it was before the first arrangement, and where the last one put it */
+struct arranged {
+	struct wm_view *view;
+	struct wlr_box before;	/* frame position (scene node) and window size, as view->saved */
+	bool maximized, shaded;
+	enum snap_zone tile;
+	int x, y;	/* the scene node's position the arrangement gave */
+};
+
+static struct {
+	enum arrange_mode mode;
+	int count;	/* 0: nothing to bring back */
+	struct arranged list[MAX_ARRANGED];
+} last;
+
+/* a window an arrangement takes: shown here, a window of its own (not a dialog over another) */
+static bool arrangeable(struct wm_view *v)
+{
+	if (!v->mapped || v->minimized || v->fullscreen || !view_on_screen(v))
+		return false;
+	if (v->toplevel && v->toplevel->parent)
+		return false;
+	if (v->xsurface && v->xsurface->parent)
+		return false;
+	return true;
+}
+
+static struct wlr_output *output_of(struct wm_server *s, struct wm_view *v)
+{
+	double x = s->cursor->x, y = s->cursor->y, nx, ny;
+
+	if (v) {
+		struct wlr_box f = view_frame_box(v);
+
+		x = f.x + f.width / 2.0;
+		y = f.y + f.height / 2.0;
+	}
+	wlr_output_layout_closest_point(s->output_layout, NULL, x, y, &nx, &ny);
+	return wlr_output_layout_output_at(s->output_layout, nx, ny);
+}
+
+/* the windows, bottom first, as they are stacked; the number of them */
+static int gather(struct wm_server *s, struct wlr_output *output, struct wm_view **out)
+{
+	struct wm_view *v;
+	bool selection = false;
+	int n = 0;
+
+	wl_list_for_each(v, &s->views, link)
+		if (v->selected && arrangeable(v))
+			selection = true;
+	/* views: the topmost first */
+	wl_list_for_each_reverse(v, &s->views, link) {
+		if (n >= MAX_ARRANGED || !arrangeable(v))
+			continue;
+		if (selection ? !v->selected : output_of(s, v) != output)
+			continue;
+		out[n++] = v;
+	}
+	return n;
+}
+
+static struct arranged *recorded(struct wm_view *v)
+{
+	int i;
+
+	for (i = 0; i < last.count; i++)
+		if (last.list[i].view == v)
+			return &last.list[i];
+	return NULL;
+}
+
+/* every window of the last arrangement still where it put it */
+static bool still_arranged(void)
+{
+	int i;
+
+	if (last.count == 0)
+		return false;
+	for (i = 0; i < last.count; i++) {
+		struct wm_view *v = last.list[i].view;
+
+		if (v == NULL || !arrangeable(v) || v->maximized || v->tile != SNAP_NONE || v->shaded ||
+		    v->scene_tree->node.x != last.list[i].x || v->scene_tree->node.y != last.list[i].y)
+			return false;
+	}
+	return true;
+}
+
+/* each window back to where it was */
+static void bring_back(void)
+{
+	int i;
+
+	for (i = 0; i < last.count; i++) {
+		struct arranged *a = &last.list[i];
+		struct wm_view *v = a->view;
+
+		wlr_scene_node_set_position(&v->scene_tree->node, a->before.x, a->before.y);
+		if (!view_fixed_size(v))
+			view_set_size(v, a->before.width, a->before.height);
+		if (a->maximized) {
+			view_set_maximized(v, true);
+			v->saved = a->before;	/* unmaximized: back here */
+		} else if (a->tile != SNAP_NONE) {
+			view_toggle_tile(v, a->tile);
+			v->saved = a->before;	/* untiled: back here; HMax, VMax and Maximus keep a side of it */
+			view_rearrange(v);
+		}
+		if (a->shaded)
+			view_set_shaded(v, true);
+		frame_update(v);
+	}
+	last.count = 0;
+}
+
+/* the window out of the states an arrangement undoes; what it was, for the way back */
+static void loosen(struct wm_view *v, struct arranged *a, const struct arranged *kept)
+{
+	a->view = v;
+	a->maximized = v->maximized;
+	a->tile = v->tile;
+	a->shaded = v->shaded;
+	if (v->shaded)
+		view_set_shaded(v, false);
+	if (v->maximized)
+		view_set_maximized(v, false);
+	if (v->tile != SNAP_NONE)
+		view_untile(v);
+	/* the place and size it goes back to: the saved ones when it came out of a state */
+	if (a->maximized || a->tile != SNAP_NONE) {
+		a->before = v->saved;
+	} else {
+		a->before = *view_geometry(v);
+		a->before.x = v->scene_tree->node.x;
+		a->before.y = v->scene_tree->node.y;
+	}
+	if (kept) {	/* arranged before, by another arrangement: back to before that one */
+		a->before = kept->before;
+		a->maximized = kept->maximized;
+		a->tile = kept->tile;
+		a->shaded = kept->shaded;
+	}
+}
+
+/* the frame (title bar, sides and resize bar) to a box; one that keeps its size in the middle of it */
+static void put(struct wm_view *v, const struct wlr_box *b, const struct wlr_box *area)
+{
+	int side = frame_side_width(v), x = b->x, y = b->y;
+
+	if (view_fixed_size(v)) {
+		struct wlr_box f = view_frame_box(v);
+
+		x = b->x + (b->width - f.width) / 2;
+		y = b->y + (b->height - f.height) / 2;
+		if (x + f.width > area->x + area->width)
+			x = area->x + area->width - f.width;
+		if (y + f.height > area->y + area->height)
+			y = area->y + area->height - f.height;
+		if (x < area->x)
+			x = area->x;
+		if (y < area->y)
+			y = area->y;
+	} else {
+		int w = b->width - 2 * side, h = b->height - frame_title_height(v) - frame_resize_height(v);
+
+		view_set_size(v, w > 1 ? w : 1, h > 1 ? h : 1);
+	}
+	wlr_scene_node_set_position(&v->scene_tree->node, x + side, y);
+	frame_update(v);
+}
+
+/* one size for all, a title bar apart; runs of them side by side when the screen is short of room */
+static void cascade(struct wm_view **views, int n, const struct wlr_box *area)
+{
+	int step = frame_title_height(views[n - 1]), w = area->width * 3 / 5, h = area->height * 2 / 3;
+	int per, roomx, i;
+
+	if (step < 16)
+		step = 24;
+	per = (area->height - h) / step + 1;
+	if ((area->width - w) / step + 1 < per)
+		per = (area->width - w) / step + 1;
+	if (per > n)
+		per = n;
+	if (per < 1)
+		per = 1;
+	roomx = area->width - w - (per - 1) * step;
+	for (i = 0; i < n; i++) {
+		int run = i / per, j = i % per, shift = roomx > 0 ? (run * 2 * step) % (roomx + 1) : 0;
+		struct wlr_box b = { area->x + j * step + shift, area->y + j * step, w, h };
+
+		put(views[i], &b, area);
+		view_raise(views[i]);	/* the last one on top */
+	}
+}
+
+/* the edges of the cell of a column (row) out of count, the gap between them, none at the sides */
+static void span(int from, int length, int count, int index, int gap, int *start, int *size)
+{
+	int a = from + (int)((long)index * (length + gap) / count);
+	int b = index == count - 1 ? from + length : from + (int)((long)(index + 1) * (length + gap) / count) - gap;
+
+	*start = a;
+	*size = b - a;
+}
+
+static void grid(struct wm_view **views, int n, const struct wlr_box *area, int cols, int rows, int gap)
+{
+	int i;
+
+	for (i = 0; i < n; i++) {
+		int row = i / cols, col = i % cols, inrow = row == rows - 1 ? n - row * cols : cols;
+		struct wlr_box b;
+
+		span(area->x, area->width, inrow, col, gap, &b.x, &b.width);
+		span(area->y, area->height, rows, row, gap, &b.y, &b.height);
+		put(views[i], &b, area);
+	}
+}
+
+/* the grid in the order the windows were opened, as the window list */
+static int by_order(const void *a, const void *b)
+{
+	const struct wm_view *x = *(struct wm_view *const *)a, *y = *(struct wm_view *const *)b;
+
+	return x->order < y->order ? -1 : x->order > y->order;
+}
+
+void arrange_windows(struct wm_server *s, struct wm_view *focused, enum arrange_mode mode)
+{
+	struct wm_view *views[MAX_ARRANGED];
+	struct arranged now[MAX_ARRANGED];
+	struct wlr_output *output;
+	struct wlr_box area;
+	int n, i, cols;
+
+	if (focused && !arrangeable(focused))
+		focused = NULL;
+	if (still_arranged()) {
+		if (mode == last.mode) {
+			bring_back();
+			return;
+		}
+	} else {
+		last.count = 0;
+	}
+	output = output_of(s, focused);
+	if (output == NULL)
+		return;
+	n = gather(s, output, views);
+	if (n == 0)
+		return;
+	/* another window among them: the way back starts from here */
+	for (i = 0; i < n && last.count; i++)
+		if (recorded(views[i]) == NULL)
+			last.count = 0;
+	wlr_output_layout_get_box(s->output_layout, output, &area);
+	dock_usable_area(s, &area);
+	for (i = 0; i < n; i++)
+		loosen(views[i], &now[i], recorded(views[i]));
+	switch (mode) {
+	case ARRANGE_CASCADE:
+		cascade(views, n, &area);
+		break;
+	case ARRANGE_GRID:
+		qsort(views, (size_t)n, sizeof(views[0]), by_order);
+		cols = (int)ceil(sqrt((double)n));
+		grid(views, n, &area, cols, (n + cols - 1) / cols, view_tile_gap());
+		break;
+	case ARRANGE_SIDE_BY_SIDE:
+		qsort(views, (size_t)n, sizeof(views[0]), by_order);
+		grid(views, n, &area, n, 1, view_tile_gap());
+		break;
+	case ARRANGE_STACKED:
+		qsort(views, (size_t)n, sizeof(views[0]), by_order);
+		grid(views, n, &area, 1, n, view_tile_gap());
+		break;
+	}
+	last.mode = mode;
+	last.count = n;
+	for (i = 0; i < n; i++) {
+		struct arranged *a = &last.list[i];
+		int k;
+
+		for (k = 0; k < n && now[k].view != views[i]; k++)
+			;
+		*a = now[k];
+		a->x = views[i]->scene_tree->node.x;
+		a->y = views[i]->scene_tree->node.y;
+	}
+}
+
+/* a window closed: out of the way back */
+void arrange_view_gone(struct wm_view *view)
+{
+	int i;
+
+	for (i = 0; i < last.count; i++)
+		if (last.list[i].view == view) {
+			memmove(&last.list[i], &last.list[i + 1], sizeof(last.list[0]) * (size_t)(last.count - i - 1));
+			last.count--;
+			i--;
+		}
+}

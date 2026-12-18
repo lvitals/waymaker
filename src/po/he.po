@@ -463,3 +463,18 @@ msgstr "%s מבקש להציג התראות"
 
 msgid "You can change it later in the Notifications preferences."
 msgstr "אפשר לשנות זאת בהמשך בהעדפות ההתראות."
+
+msgid "Arrange Windows"
+msgstr "סידור חלונות"
+
+msgid "Cascade"
+msgstr "מדורג"
+
+msgid "Grid"
+msgstr "רשת"
+
+msgid "Side by Side"
+msgstr "זה לצד זה"
+
+msgid "Stacked"
+msgstr "זה מעל זה"

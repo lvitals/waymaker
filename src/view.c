@@ -772,7 +772,7 @@ void view_toggle_fullscreen(struct wm_view *view)
  * Half of it on each side of the line between two zones; none at the
  * edges of the screen.
  */
-static int tile_gap(void)
+int view_tile_gap(void)
 {
 	int gap = defaults_int("WindowSnapGap", 4);
 
@@ -782,7 +782,7 @@ static int tile_gap(void)
 /* the frame box of a zone of an area (the usable box of an output) */
 void view_zone_box(enum snap_zone zone, const struct wlr_box *area, struct wlr_box *out)
 {
-	int gap = tile_gap(), hw = area->width / 2, hh = area->height / 2;
+	int gap = view_tile_gap(), hw = area->width / 2, hh = area->height / 2;
 	int before = gap / 2, after = gap - gap / 2;	/* of the middle line */
 
 	*out = *area;
@@ -1626,6 +1626,7 @@ void view_unmapped(struct wm_view *view)
 	winmenu_view_gone(server, view);
 	workspace_view_gone(view);
 	keys_view_gone(view);
+	arrange_view_gone(view);
 	osk_view_gone(view);
 	moveresize_view_gone(view);
 	balloon_hide(view);

@@ -10,7 +10,9 @@
  *   HMaximizeKey, VMaximizeKey, LHMaximizeKey, RHMaximizeKey,
  *   THMaximizeKey, BHMaximizeKey, TLCMaximizeKey, TRCMaximizeKey,
  *   BLCMaximizeKey, BRCMaximizeKey, MaximusKey, CenterKey (a second press
- *   brings the window back); HideOthersKey, MinimizeAllKey,
+ *   brings the window back); ArrangeCascadeKey, ArrangeGridKey,
+ *   ArrangeSideBySideKey, ArrangeStackedKey (the selected windows, else
+ *   those of the screen: arrange.c); HideOthersKey, MinimizeAllKey,
  *   WindowRelaunchKey; LastWorkspaceKey, MoveToLastWorkspaceKey;
  *   MoveTo12to6HeadKey, MoveTo6to12HeadKey, ScreenSwitchKey;
  *   DockRaiseLowerKey, ClipRaiseLowerKey; WindowShortcut1Key ...
@@ -231,6 +233,11 @@ static void center(struct wm_server *s, struct wm_view *v, int arg)
 	(void)s;
 	(void)arg;
 	view_center(v);
+}
+
+static void arrange(struct wm_server *s, struct wm_view *v, int arg)
+{
+	arrange_windows(s, v, (enum arrange_mode)arg);
 }
 
 /* the outputs in the order they came; the one at a point */
@@ -780,6 +787,10 @@ static const struct {
 	{ "BRCMaximizeKey", "None", true, tile, SNAP_BOTTOM_RIGHT },
 	{ "MaximusKey", "None", true, tile, SNAP_MAXIMUS },
 	{ "CenterKey", "None", true, center, 0 },
+	{ "ArrangeCascadeKey", "None", false, arrange, ARRANGE_CASCADE },
+	{ "ArrangeGridKey", "None", false, arrange, ARRANGE_GRID },
+	{ "ArrangeSideBySideKey", "None", false, arrange, ARRANGE_SIDE_BY_SIDE },
+	{ "ArrangeStackedKey", "None", false, arrange, ARRANGE_STACKED },
 	{ "HideOthersKey", "None", false, menu_command, 0 },
 	{ "MinimizeAllKey", "None", false, minimize_all, 0 },
 	{ "WindowRelaunchKey", "None", true, relaunch, 0 },

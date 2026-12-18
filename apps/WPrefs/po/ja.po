@@ -3094,3 +3094,15 @@ msgstr "バッテリー残量の低下・充電完了、充電器の接続・取
 
 msgid "Little room left on the system disk or in the home folder"
 msgstr "システムディスクまたはホームフォルダーの空き容量不足"
+
+msgid "Arrange windows in a cascade"
+msgstr "ウィンドウを重ねて表示"
+
+msgid "Arrange windows in a grid"
+msgstr "ウィンドウをグリッドに整列"
+
+msgid "Arrange windows side by side"
+msgstr "ウィンドウを左右に並べて表示"
+
+msgid "Arrange windows stacked"
+msgstr "ウィンドウを上下に並べて表示"

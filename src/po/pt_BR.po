@@ -463,3 +463,18 @@ msgstr "%s quer mostrar notificações"
 
 msgid "You can change it later in the Notifications preferences."
 msgstr "Você pode mudar isso depois nas preferências de Notificações."
+
+msgid "Arrange Windows"
+msgstr "Organizar janelas"
+
+msgid "Cascade"
+msgstr "Cascata"
+
+msgid "Grid"
+msgstr "Grade"
+
+msgid "Side by Side"
+msgstr "Lado a lado"
+
+msgid "Stacked"
+msgstr "Empilhadas"

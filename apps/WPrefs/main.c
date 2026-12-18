@@ -1167,6 +1167,10 @@ static Option options[] = {
 	{ S_KEYS, "BRCMaximizeKey", N_("Maximize active window bottom right corner"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "MaximusKey", N_("Maximus: tiled maximization"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "CenterKey", N_("Center active window"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeCascadeKey", N_("Arrange windows in a cascade"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeGridKey", N_("Arrange windows in a grid"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeSideBySideKey", N_("Arrange windows side by side"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeStackedKey", N_("Arrange windows stacked"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "HideOthersKey", N_("Hide other applications"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "MinimizeAllKey", N_("Miniaturize all windows"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "WindowRelaunchKey", N_("Launch new instance of application"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
@@ -13677,7 +13681,7 @@ static int keyGroup(const char *key)
 	if (strcmp(key, "RootMenuKey") == 0 || strcmp(key, "WindowListKey") == 0 || strcmp(key, "WindowMenuKey") == 0)
 		return G_MENUS;
 	if (strstr(key, "Maximiz") || strstr(key, "Maximus") || strstr(key, "Center") || strstr(key, "Head") ||
-	    strstr(key, "MoveResize"))
+	    strstr(key, "MoveResize") || strncmp(key, "Arrange", 7) == 0)
 		return G_PLACE;
 	return G_WINDOWS;
 }
@@ -15540,7 +15544,8 @@ typedef struct MNode {
 } MNode;
 
 static const char *const menuCommands[] = { "EXEC", "SHEXEC", "OPEN_MENU", "OPEN_PLMENU", "APPLICATIONS_MENU",
-					    "WORKSPACE_MENU", "WINDOWS_MENU", "HIDE_OTHERS", "SHOW_ALL", "INFO_PANEL",
+					    "WORKSPACE_MENU", "WINDOWS_MENU", "HIDE_OTHERS", "SHOW_ALL", "ARRANGE_CASCADE",
+					    "ARRANGE_GRID", "ARRANGE_SIDE_BY_SIDE", "ARRANGE_STACKED", "INFO_PANEL",
 					    "LEGAL_PANEL", "RESTART", "EXIT", "SHUTDOWN", "SUSPEND", "HIBERNATE", "REBOOT",
 					    "POWEROFF", "SEPARATOR", NULL };
 

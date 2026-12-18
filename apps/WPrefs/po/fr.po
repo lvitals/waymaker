@@ -3094,3 +3094,15 @@ msgstr "La batterie faible ou chargée, le chargeur branché ou débranché"
 
 msgid "Little room left on the system disk or in the home folder"
 msgstr "Peu d'espace libre sur le disque système ou dans le dossier personnel"
+
+msgid "Arrange windows in a cascade"
+msgstr "Disposer les fenêtres en cascade"
+
+msgid "Arrange windows in a grid"
+msgstr "Disposer les fenêtres en grille"
+
+msgid "Arrange windows side by side"
+msgstr "Disposer les fenêtres côte à côte"
+
+msgid "Arrange windows stacked"
+msgstr "Empiler les fenêtres"

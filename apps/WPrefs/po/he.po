@@ -3094,3 +3094,15 @@ msgstr "הסוללה חלשה או טעונה, המטען חובר או נותק
 
 msgid "Little room left on the system disk or in the home folder"
 msgstr "מעט מקום פנוי בדיסק המערכת או בתיקייה האישית"
+
+msgid "Arrange windows in a cascade"
+msgstr "סידור החלונות במדורג"
+
+msgid "Arrange windows in a grid"
+msgstr "סידור החלונות ברשת"
+
+msgid "Arrange windows side by side"
+msgstr "סידור החלונות זה לצד זה"
+
+msgid "Arrange windows stacked"
+msgstr "סידור החלונות זה מעל זה"

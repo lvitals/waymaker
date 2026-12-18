@@ -8,7 +8,8 @@
  * string, the path of a file with that list), read by libwings
  * (WMCreateMenuFromPropList, wmenufile.c): EXEC, SHEXEC, OPEN_MENU (files,
  * directories, the output of commands), OPEN_PLMENU, WORKSPACE_MENU,
- * WINDOWS_MENU, EXIT, SHUTDOWN, HIDE_OTHERS, SHOW_ALL, ... and SHORTCUT
+ * WINDOWS_MENU, EXIT, SHUTDOWN, HIDE_OTHERS, SHOW_ALL, ARRANGE_CASCADE,
+ * ARRANGE_GRID, ARRANGE_SIDE_BY_SIDE, ARRANGE_STACKED (arrange.c), ... and SHORTCUT
  * keys, which work everywhere as in Window Maker. Without the file, a menu
  * of our own: the applications of the system by category with the icons
  * of the theme, a terminal, the workspaces, the windows, the session. The
@@ -344,6 +345,29 @@ static void exit_session(const char *parameter)
 
 static void build(void);
 
+/* ARRANGE_...: the arrangements of arrange.c, from the focused window */
+static bool run_arrange(const char *command)
+{
+	static const struct {
+		const char *command;
+		enum arrange_mode mode;
+	} modes[] = { { "ARRANGE_CASCADE", ARRANGE_CASCADE }, { "ARRANGE_GRID", ARRANGE_GRID },
+		      { "ARRANGE_SIDE_BY_SIDE", ARRANGE_SIDE_BY_SIDE }, { "ARRANGE_STACKED", ARRANGE_STACKED } };
+	struct wm_view *v, *focused = NULL;
+	size_t i;
+
+	for (i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
+		if (strcmp(command, modes[i].command) != 0)
+			continue;
+		wl_list_for_each(v, &root.server->views, link)
+			if (v->focused && v->mapped)
+				focused = v;
+		arrange_windows(root.server, focused, modes[i].mode);
+		return true;
+	}
+	return false;
+}
+
 static void run(const char *command, const char *parameter, void *data)
 {
 	(void)data;
@@ -362,6 +386,8 @@ static void run(const char *command, const char *parameter, void *data)
 	} else if (strcmp(command, "LEGAL_PANEL") == 0) {
 		legal_panel();
 	} else if (run_power(command)) {
+		/* done */
+	} else if (run_arrange(command)) {
 		/* done */
 	} else if (strcmp(command, "HIDE_OTHERS") == 0) {
 		hide_others();
@@ -422,16 +448,17 @@ static WMMenu *default_menu(WMScreen *scr)
 	 */
 	{
 		/* the titles in the language of the session, quoted for the property list */
-		char t[10][192];
-		const char *titles[10] = { "Waymaker", _("Applications"), _("Terminal"), _("Workspaces"), _("Windows"),
-					   _("Exit"), _("Exit Waymaker"), _("Suspend"), _("Hibernate"), _("Reboot") };
+		char t[15][192];
+		const char *titles[15] = { "Waymaker", _("Applications"), _("Terminal"), _("Workspaces"), _("Windows"),
+					   _("Exit"), _("Exit Waymaker"), _("Suspend"), _("Hibernate"), _("Reboot"),
+					   _("Arrange Windows"), _("Cascade"), _("Grid"), _("Side by Side"), _("Stacked") };
 		char power[192], quoted[512], *terminal = quoted + 1;	/* a command of any length that fits, quoted */
 		int i;
 
 		pl_quote(session_terminal(root.server), quoted, sizeof(quoted));
 		quoted[strlen(quoted) - 1] = 0;
 
-		for (i = 0; i < 10; i++)
+		for (i = 0; i < 15; i++)
 			pl_quote(titles[i], t[i], sizeof(t[i]));
 		pl_quote(_("Power Off"), power, sizeof(power));
 		snprintf(text, sizeof(text),
@@ -440,10 +467,12 @@ static WMMenu *default_menu(WMScreen *scr)
 			 " (%s, ICON, \"utilities-terminal\", EXEC, \"%s\"),"
 			 " (%s, WORKSPACE_MENU),"
 			 " (%s, WINDOWS_MENU),"
+			 " (%s, ICON, \"view-grid\", (%s, ARRANGE_CASCADE), (%s, ARRANGE_GRID),"
+			 "  (%s, ARRANGE_SIDE_BY_SIDE), (%s, ARRANGE_STACKED)),"
 			 " (%s, ICON, \"system-shutdown\","
 			 "  (%s, EXIT)"
 			 "%s%s%s%s%s%s%s%s%s%s%s%s))",
-			 t[0], t[1], t[2], terminal, t[3], t[4], t[5], t[6],
+			 t[0], t[1], t[2], terminal, t[3], t[4], t[10], t[11], t[12], t[13], t[14], t[5], t[6],
 			 WMPowerActionAvailable(WMPowerSuspend) ? ", (" : "", WMPowerActionAvailable(WMPowerSuspend) ? t[7] : "",
 			 WMPowerActionAvailable(WMPowerSuspend) ? ", SUSPEND)" : "",
 			 WMPowerActionAvailable(WMPowerHibernate) ? ", (" : "", WMPowerActionAvailable(WMPowerHibernate) ? t[8] : "",

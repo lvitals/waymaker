@@ -252,13 +252,13 @@ static void testRootMenu(void)
  * on Top, then Miniaturize; the window list (middle button on the
  * workspace) brings the miniaturized window back, unshaded and focused.
  * The front terminal's title is at y 56..80, its menu under it: 23 pixels
- * an entry (15 pixel fonts) (Maximize, Miniaturize, Shade, ..., Options the 10th).
+ * an entry (15 pixel fonts) (Maximize, Miniaturize, Shade, ..., Options the 11th).
  */
 static void testWindowMenuAndList(void)
 {
 	CHECK_INT(run(TWO_TERMINALS
 		      "move 150 68\nclick right\nwait 200\nmove 140 137\nwait 100\nclick\nwait 400\necho ---\nwindows\n"
-		      "move 150 68\nclick right\nwait 200\nmove 140 298\nwait 300\nmove 300 300\nwait 300\nclick\nwait 400\n"
+		      "move 150 68\nclick right\nwait 200\nmove 140 321\nwait 300\nmove 300 321\nwait 300\nclick\nwait 400\n"
 		      "echo ---\nwindows\n"
 		      "move 150 68\nclick right\nwait 200\nmove 140 114\nwait 100\nclick\nwait 400\necho ---\nwindows\n"
 		      "move 600 400\nclick middle\nwait 300\nmove 600 442\nwait 100\nclick\nwait 400\necho ---\nwindows\n"), 0);
@@ -413,11 +413,11 @@ static void testWorkspacesAndKill(void)
 		      "keydown Alt_L\nkey 1\nkeyup Alt_L\nwait 100\n"
 		      "keydown Alt_L\nkeydown Shift_L\nkey 2\nkeyup Shift_L\nkeyup Alt_L\nwait 100\necho ---\nwindows\n"
 		      "keydown Alt_L\nkey 2\nkeyup Alt_L\nwait 100\n"
-		      "move 150 44\nclick right\nwait 200\nmove 140 344\nwait 100\nclick\nwait 500\nkey Escape\nwait 300\n"
+		      "move 150 44\nclick right\nwait 200\nmove 140 367\nwait 100\nclick\nwait 500\nkey Escape\nwait 300\n"
 		      "echo ---\nwindows\n"
 		      "move 150 44\nclick right\nwait 200\nmove 140 206\nwait 100\nclick\nwait 300\n"
 		      "key Right\nkey Right\nkey Down\nkey Return\nwait 100\necho ---\nwindows\n"
-		      "move 150 44\nclick right\nwait 200\nmove 140 344\nwait 100\nclick\nwait 500\nkey Return\nwait 500\n"
+		      "move 150 44\nclick right\nwait 200\nmove 140 367\nwait 100\nclick\nwait 500\nkey Return\nwait 500\n"
 		      "echo ---\nwindows\n"), 0);
 	/* on the second workspace, the first window waits on the first */
 	CHECK(strstr(window_line(1, 0), " ws=1") != NULL);
@@ -891,6 +891,45 @@ static void endPrefs(void)
 	unlink(prefsFile);
 	rmdir(prefsSub);
 	rmdir(prefsDir);
+}
+
+/*
+ * The arrangements (arrange.c): ArrangeSideBySideKey puts the two windows
+ * in two columns, the gap between them, up to the dock's column; pressed
+ * again, they go back. ArrangeCascadeKey puts each a step lower and to the
+ * right of the other.
+ */
+static void testArrange(void)
+{
+	usePrefs("{ ArrangeSideBySideKey = \"Control+Shift+F5\"; ArrangeCascadeKey = \"Control+Shift+F6\"; }\n");
+	CHECK_INT(run(TWO_TERMINALS
+		      "key ctrl+shift+F5\nwait 400\necho ---\nwindows\n"
+		      "key ctrl+shift+F5\nwait 400\necho ---\nwindows\n"
+		      "key ctrl+shift+F6\nwait 400\necho ---\nwindows\n"), 0);
+	endPrefs();
+	{
+		const char *a = window_line(2, 0), *b = window_line(2, 1), *t;
+		int i;
+
+		if (field(a, " fx=") > field(b, " fx=")) {
+			t = a;
+			a = b;
+			b = t;
+		}
+		/* two halves of the room the docks leave up to the dock's column (960), 4 pixels between
+		 * them; the terminal's width a whole number of its cells */
+		CHECK_INT(field(b, " fx=") - field(a, " fx="), (960 - field(a, " fx=") + 4) / 2);
+		CHECK(field(b, " fx=") + field(b, " fw=") <= 960);
+		CHECK_INT(field(a, " y="), field(b, " y="));
+		for (i = 0; i < 2; i++) {	/* back */
+			CHECK_INT(field(window_line(3, i), " x="), field(window_line(1, i), " x="));
+			CHECK_INT(field(window_line(3, i), " y="), field(window_line(1, i), " y="));
+		}
+		a = window_line(4, 0);
+		b = window_line(4, 1);
+		CHECK(field(a, " y=") != field(b, " y="));
+		CHECK_INT(abs(field(a, " fx=") - field(b, " fx=")), abs(field(a, " y=") - field(b, " y=")));
+	}
 }
 
 /*
@@ -1377,6 +1416,7 @@ int main(void)
 	RUN(testCustomShortcut);
 	RUN(testWindowMakerKeys);
 	RUN(testMarksAndFocus);
+	RUN(testArrange);
 	RUN(testSloppyFocus);
 	RUN(testWindowHandling);
 	RUN(testHotCorners);
