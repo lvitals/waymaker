@@ -154,7 +154,7 @@ static void decoration_of(struct wm_view *view, WMDecoration *d)
 	d->hoverButton = view->hover_buttons;
 	d->pressed = view->pressed_button;
 	d->selected = view->selected;
-	if (view->selected && defaults_bool("GroupSelectionColors", true))
+	if (view->selected && defaults_bool("GroupSelectionColors", false))
 		d->group = arrange_group_color(view);	/* each group of arranged windows its own color */
 	if (view_fixed_size(view) && !view->maximized)
 		d->hidden |= 1u << WMDecoButtonMaximize;	/* one size: nothing to maximize */
@@ -987,7 +987,7 @@ struct wlr_buffer *frame_switcher_buffer(struct wm_view **views, int count, int 
 
 			if (i == selected) {
 				/* its outline white; a window of a group of its group's color, as its frame */
-				int group = views[i]->selected && defaults_bool("GroupSelectionColors", true) ?
+				int group = views[i]->selected && defaults_bool("GroupSelectionColors", false) ?
 					arrange_group_color(views[i]) : 0;
 				WMColor *outline = group > 0 ? WMDecorationGroupColor(paintScreen, group) : white;
 

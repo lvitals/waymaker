@@ -57,7 +57,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include <WINGs/WBackend.h>
 
@@ -423,28 +422,14 @@ static int by_order(const void *a, const void *b)
 	return x->order < y->order ? -1 : x->order > y->order;
 }
 
-/* a new starting point for the colors of the groups */
-static int draw_start(void)
-{
-	static unsigned seed;
-
-	if (seed == 0) {
-		struct timespec ts;
-
-		clock_gettime(CLOCK_MONOTONIC, &ts);
-		seed = (unsigned)ts.tv_sec ^ (unsigned)ts.tv_nsec ^ 1u;
-	}
-	return 1 + rand_r(&seed) % 360;
-}
-
 /* a color a group can take: not within 30 degrees of the selection color, its hue no other group's */
-static bool color_free(int color, struct group *g, struct group *upto)
+static bool color_free(int color, struct group *g)
 {
 	int hue = WMDecorationGroupHue(color), i;
 
 	if (hue < 30 || hue > 330)
 		return false;
-	for (i = 0; i < MAX_GROUPS && &groups[i] != upto; i++)
+	for (i = 0; i < MAX_GROUPS; i++)
 		if (&groups[i] != g && groups[i].count > 0 && !groups[i].loose &&
 		    WMDecorationGroupHue(groups[i].color) == hue)
 			return false;
@@ -452,47 +437,36 @@ static bool color_free(int color, struct group *g, struct group *upto)
 }
 
 /*
- * The selection color of a group made: from a starting point drawn at
- * random when no other group is left (each round of groups begins at
- * another color), the first one free, the next groups the golden angle
- * further round (WMDecorationGroupHue); no hue twice, none within 30
+ * The selection color of a group made: always the same sequence, the
+ * first color of it free, each one the golden angle further round from
+ * the one before (WMDecorationGroupHue); no hue twice, none within 30
  * degrees of the selection color itself, the one of the windows selected
  * of no group.
  */
-static int start;
-
 static int free_color(struct group *g)
 {
-	bool alone = true;
-	int k, i;
+	int color;
 
-	for (i = 0; i < MAX_GROUPS; i++)
-		if (&groups[i] != g && groups[i].count > 0 && !groups[i].loose)
-			alone = false;
-	if (alone || start == 0)
-		start = draw_start();
-	for (k = 0;; k++)
-		if (color_free(start + k, g, NULL))
-			return start + k;
+	for (color = 1; !color_free(color, g); color++)
+		;
+	return color;
 }
 
 /*
- * ShuffleGroupColorsKey: the group of the focused window colored again, a
- * color drawn at random, not the one it had nor the hue of another group
- * (those as they are); none within 30 degrees of the selection color.
+ * ShuffleGroupColorsKey: the group of the focused window the next color of
+ * the sequence after its own that no other group has (those as they are).
  */
 void arrange_shuffle_colors(struct wm_view *focused)
 {
 	struct group *g = group_of(focused);
-	int from, hue, i;
+	int color, hue, i;
 
 	if (g == NULL)
 		return;
 	hue = WMDecorationGroupHue(g->color);
-	for (from = draw_start();; from++)
-		if (color_free(from, g, NULL) && WMDecorationGroupHue(from) != hue)
-			break;
-	g->color = from;
+	for (color = g->color + 1; !color_free(color, g) || WMDecorationGroupHue(color) == hue; color++)
+		;
+	g->color = color;
 	for (i = 0; i < g->count; i++)
 		frame_update(g->list[i].view);
 }

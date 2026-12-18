@@ -52,7 +52,7 @@
  *     halves, quarters, the whole screen; snap.c), WindowSnapGap (4: the
  *     pixels between tiled windows, 0 to 64), WindowArrangeGap (2: the
  *     pixels between arranged windows, 0 to 64; arrange.c), GroupSelectionColors
- *     (YES: each group of selected windows arranged together outlined in a
+ *     (NO; YES: each group of selected windows arranged together outlined in a
  *     color of its own, the theme's selection color at another hue; frame.c),
  *     WindowPlacement (cascade;
  *     center, random), ShadeSpeed (fast; ultrafast, medium, slow, ultraslow),

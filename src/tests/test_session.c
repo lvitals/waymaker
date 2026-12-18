@@ -954,8 +954,10 @@ static void testArrange(void)
 		}
 		/* both selected, cascaded as a group: rotated, the window behind in front, at the front's
 		 * place, focused; the front one behind */
-		for (i = 0; i < 2; i++)
+		for (i = 0; i < 2; i++) {
 			CHECK(strstr(window_line(11, i), " selected") != NULL);
+			CHECK_INT(field(window_line(11, i), " color="), 0);	/* GroupSelectionColors NO: the theme's */
+		}
 		CHECK(field(window_line(11, 0), " y=") != field(window_line(11, 1), " y="));
 		CHECK_INT(field(window_line(12, 0), " y="), field(window_line(11, 0), " y="));
 		CHECK_INT(field(window_line(12, 1), " y="), field(window_line(11, 1), " y="));
@@ -1162,7 +1164,7 @@ static void testTwoGroups(void)
 	char script[2048];
 	int i, n, rights = -1;
 
-	usePrefs("{ RaiseKey = \"Alt+Shift+U\"; }\n");
+	usePrefs("{ RaiseKey = \"Alt+Shift+U\"; GroupSelectionColors = YES; }\n");
 	/* which press of FocusNextKey reaches a window of the cascade (under the other group) */
 	CHECK_INT(run(FOUR_TERMINALS "key alt+shift+Right\nwait 100\necho ---\nwindows\n"
 		      "key alt+shift+Right\nwait 100\necho ---\nwindows\n"
@@ -1180,6 +1182,9 @@ static void testTwoGroups(void)
 	CHECK(field(window_line(3, 2), " color=") > 0);
 	CHECK_INT(field(window_line(3, 2), " color="), field(window_line(3, 3), " color="));
 	CHECK(field(window_line(3, 0), " color=") != field(window_line(3, 2), " color="));
+	/* the same sequence every time: the first group made (the cascade) its first color, the next the second */
+	CHECK_INT(field(window_line(3, 2), " color="), 1);
+	CHECK_INT(field(window_line(3, 0), " color="), 2);
 	for (n = 0; n < 4 && rights < 0; n++)
 		for (i = 2; i < 4; i++)
 			if (strstr(window_line(4 + n, i), " focused"))
@@ -1231,7 +1236,7 @@ static void testTwoGroups(void)
 		CHECK_INT(cascades, 2);
 		CHECK_INT(sides, 2);
 	}
-	/* ShuffleGroupColorsKey (Alt+Shift+K), twice: the focused window's group (on top) another color
+	/* ShuffleGroupColorsKey (Alt+Shift+K), twice: the focused window's group (on top) the next color
 	 * each time, the other group's as it was, never the same */
 	CHECK_INT(run(FOUR_TERMINALS "key alt+shift+k\nwait 200\necho ---\nwindows\n"
 		      "key alt+shift+k\nwait 200\necho ---\nwindows\n"), 0);

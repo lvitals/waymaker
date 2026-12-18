@@ -20,7 +20,7 @@
  *   or none when all were; ArrangeRotateKey (Mod+Shift+R): each arranged
  *   window to the place of the next, the cascade's front one to the back;
  *   ShuffleGroupColorsKey (Mod+Shift+K): the selection color of the
- *   focused window's group drawn again, no other group's
+ *   focused window's group the next of the sequence no other group has
  *   (arrange.c); HideOthersKey, MinimizeAllKey,
  *   WindowRelaunchKey; LastWorkspaceKey, MoveToLastWorkspaceKey;
  *   MoveTo12to6HeadKey, MoveTo6to12HeadKey, ScreenSwitchKey;
