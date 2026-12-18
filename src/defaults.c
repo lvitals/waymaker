@@ -26,7 +26,7 @@
  *   WorkspaceMapKey (Mod+W), WindowListEntries (Name; Title, NameAndTitle),
  *   WindowListEntryLength (40),
  *   MiniaturizeKey (Mod+M), HideKey (Mod+H), MaximizeKey, ShadeKey,
- *   CloseWindowKey (Mod+Shift+Q), MoveResizeKey, SelectKey (None),
+ *   CloseWindowKey (Mod+Shift+Q), MoveResizeKey, SelectKey (Mod+Shift+S),
  *   KeyboardLayout, KeyboardVariant, KeyboardModel, KeyboardOptions
  *     (empty: XKB_DEFAULT_LAYOUT... or the system's; XKB names such as
  *     "us,br", "abnt2", "pc105", "grp:alt_shift_toggle"),
@@ -50,7 +50,8 @@
  *     with the file of the recording last, then stops it; src/keys.c),
  *   WindowSnapping (YES: windows dragged to the edges and corners take
  *     halves, quarters, the whole screen; snap.c), WindowSnapGap (4: the
- *     pixels between tiled windows, 0 to 64), WindowPlacement (cascade;
+ *     pixels between tiled windows, 0 to 64), WindowArrangeGap (2: the
+ *     pixels between arranged windows, 0 to 64; arrange.c), WindowPlacement (cascade;
  *     center, random), ShadeSpeed (fast; ultrafast, medium, slow, ultraslow),
  *   ShadeStyle (Roll; Blind: view.c), TitleBarDoubleClick (Maximize; Shade,
  *     FullScreen, None; not set: DbClickFullScreen YES is FullScreen; input.c).

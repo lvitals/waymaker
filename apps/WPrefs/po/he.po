@@ -3106,3 +3106,15 @@ msgstr "סידור החלונות זה לצד זה"
 
 msgid "Arrange windows stacked"
 msgstr "סידור החלונות זה מעל זה"
+
+msgid "Select all windows of the screen"
+msgstr "בחירת כל החלונות במסך"
+
+msgid "Space between arranged windows"
+msgstr "רווח בין חלונות מסודרים"
+
+msgid "Arranging windows"
+msgstr "סידור חלונות"
+
+msgid "Rotate the arranged windows (the next one in front of the cascade)"
+msgstr "סבב בין החלונות המסודרים (הבא לפני המדורג)"

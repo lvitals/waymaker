@@ -439,6 +439,8 @@ void view_begin_interactive(struct wm_view *view, enum cursor_mode mode, uint32_
 		return;
 	if (mode == CURSOR_RESIZE && view->tile != SNAP_NONE)
 		set_tile_state(view, SNAP_NONE);	/* resized by hand: no longer tiled */
+	view_set_arranged(view, false);	/* arranged: by hand from now on */
+	arrange_grab_begin(view);	/* one of a cascade: the others follow */
 	/*
 	 * DragMaximizedWindow: RestoreGeometry (ours, as GNOME: back to its size
 	 * once dragged), Move (moved, still maximized), Unmaximize (moved at its
@@ -772,7 +774,7 @@ void view_toggle_fullscreen(struct wm_view *view)
  * Half of it on each side of the line between two zones; none at the
  * edges of the screen.
  */
-int view_tile_gap(void)
+static int tile_gap(void)
 {
 	int gap = defaults_int("WindowSnapGap", 4);
 
@@ -782,7 +784,7 @@ int view_tile_gap(void)
 /* the frame box of a zone of an area (the usable box of an output) */
 void view_zone_box(enum snap_zone zone, const struct wlr_box *area, struct wlr_box *out)
 {
-	int gap = view_tile_gap(), hw = area->width / 2, hh = area->height / 2;
+	int gap = tile_gap(), hw = area->width / 2, hh = area->height / 2;
 	int before = gap / 2, after = gap - gap / 2;	/* of the middle line */
 
 	*out = *area;
@@ -812,6 +814,18 @@ static void set_tile_state(struct wm_view *view, enum snap_zone zone)
 	/* the tiled states came with version 2 of xdg_wm_base */
 	if (view->toplevel && wl_resource_get_version(view->toplevel->resource) >= 2)
 		wlr_xdg_toplevel_set_tiled(view->toplevel, zone_edges(zone));
+}
+
+/*
+ * Arranged among others (arrange.c): told it is tiled, as a window in a zone
+ * is, so it takes the whole of its part (a terminal does not round it down to
+ * its rows and columns); no zone of its own. Moved or resized by hand: not any
+ * more.
+ */
+void view_set_arranged(struct wm_view *view, bool arranged)
+{
+	if (view->tile == SNAP_NONE && view->toplevel && wl_resource_get_version(view->toplevel->resource) >= 2)
+		wlr_xdg_toplevel_set_tiled(view->toplevel, arranged ? zone_edges(SNAP_LEFT) : WLR_EDGE_NONE);
 }
 
 /*
@@ -1699,8 +1713,10 @@ static void toplevel_commit(struct wl_listener *listener, void *data)
 		bool resizing = (server->grab_mode == CURSOR_RESIZE && server->grabbed_view == view) ||
 				view->rz.following;
 
-		if (view->rz.following)
+		if (view->rz.following) {
 			resize_commit(view);
+			arrange_leader_drawn(view);	/* the cascade it leads, the same step from it */
+		}
 		frame_update(view);
 		/* grown by its program (not by the person's resize), past the output: back inside */
 		if (view->last_width > 0 && (g->width > view->last_width || g->height > view->last_height) &&

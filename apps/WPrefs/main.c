@@ -801,6 +801,8 @@ static Option options[] = {
 	  NULL, NULL, N_("When dragging"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "WindowSnapGap", N_("Space between snapped windows"), "4", CHOICE, snapGaps, snapGapTitles,
 	  N_("When dragging"), NULL, NULL, NULL, NULL, 0 },
+	{ S_WINDOWS, "WindowArrangeGap", N_("Space between arranged windows"), "2", CHOICE, snapGaps, snapGapTitles,
+	  N_("Arranging windows"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "WindowPlacement", N_("Place new windows"), "cascade", CHOICE, placements, placementTitles,
 	  N_("New windows"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "WindowPlaceOrigin", N_("Placing starts at"), "(0, 0)", CHOICE, origins, originTitles, N_("New windows"), NULL,
@@ -1097,7 +1099,7 @@ static Option options[] = {
 	{ S_KEYS, "ShadeKey", N_("Shade active window"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "CloseWindowKey", N_("Close active window"), "Mod+Shift+Q", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "MoveResizeKey", N_("Move/Resize active window"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_KEYS, "SelectKey", N_("Select active window"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "SelectKey", N_("Select active window"), "Mod+Shift+S", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "WorkspaceMapKey", N_("Open the workspace map"), "Mod+W", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "NextWorkspaceKey", N_("Switch to next workspace"), "Mod+Control+Right", KEY, NULL, NULL, NULL, NULL,
 	  NULL, NULL, NULL, 0 },
@@ -1149,8 +1151,8 @@ static Option options[] = {
 	{ S_KEYS, "KeepOnTopKey", N_("Keep active window on top"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "KeepAtBottomKey", N_("Keep active window at bottom"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "OmnipresentKey", N_("Make active window omnipresent"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_KEYS, "FocusNextKey", N_("Focus next window"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_KEYS, "FocusPrevKey", N_("Focus previous window"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "FocusNextKey", N_("Focus next window"), "Mod+Shift+Right", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "FocusPrevKey", N_("Focus previous window"), "Mod+Shift+Left", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "FocusWindowLeftKey", N_("Focus the window to the left"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "FocusWindowRightKey", N_("Focus the window to the right"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "FocusWindowUpKey", N_("Focus the window above"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
@@ -1167,10 +1169,12 @@ static Option options[] = {
 	{ S_KEYS, "BRCMaximizeKey", N_("Maximize active window bottom right corner"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "MaximusKey", N_("Maximus: tiled maximization"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "CenterKey", N_("Center active window"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_KEYS, "ArrangeCascadeKey", N_("Arrange windows in a cascade"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_KEYS, "ArrangeGridKey", N_("Arrange windows in a grid"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_KEYS, "ArrangeSideBySideKey", N_("Arrange windows side by side"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_KEYS, "ArrangeStackedKey", N_("Arrange windows stacked"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeCascadeKey", N_("Arrange windows in a cascade"), "Mod+Shift+C", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeGridKey", N_("Arrange windows in a grid"), "Mod+Shift+G", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeSideBySideKey", N_("Arrange windows side by side"), "Mod+Shift+V", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeStackedKey", N_("Arrange windows stacked"), "Mod+Shift+H", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "SelectAllKey", N_("Select all windows of the screen"), "Mod+Shift+A", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeRotateKey", N_("Rotate the arranged windows (the next one in front of the cascade)"), "Mod+Shift+R", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "HideOthersKey", N_("Hide other applications"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "MinimizeAllKey", N_("Miniaturize all windows"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "WindowRelaunchKey", N_("Launch new instance of application"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
@@ -13681,7 +13685,7 @@ static int keyGroup(const char *key)
 	if (strcmp(key, "RootMenuKey") == 0 || strcmp(key, "WindowListKey") == 0 || strcmp(key, "WindowMenuKey") == 0)
 		return G_MENUS;
 	if (strstr(key, "Maximiz") || strstr(key, "Maximus") || strstr(key, "Center") || strstr(key, "Head") ||
-	    strstr(key, "MoveResize") || strncmp(key, "Arrange", 7) == 0)
+	    strstr(key, "MoveResize") || strncmp(key, "Arrange", 7) == 0 || strcmp(key, "SelectAllKey") == 0)
 		return G_PLACE;
 	return G_WINDOWS;
 }

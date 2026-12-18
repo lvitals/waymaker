@@ -394,11 +394,11 @@ void view_minimize(struct wm_view *view);
 void view_restore(struct wm_view *view);
 void view_toggle_fullscreen(struct wm_view *view);
 void view_zone_box(enum snap_zone zone, const struct wlr_box *area, struct wlr_box *out);
-int view_tile_gap(void);
 void view_tile(struct wm_view *view, enum snap_zone zone, const struct wlr_box *area);
 void view_untile(struct wm_view *view);
 void view_toggle_tile(struct wm_view *view, enum snap_zone zone);
 void view_center(struct wm_view *view);
+void view_set_arranged(struct wm_view *view, bool arranged);	/* arrange.c: tiled to its client, no zone */
 void view_raise(struct wm_view *view);
 void view_lower(struct wm_view *view);
 void view_raise_lower(struct wm_view *view);
@@ -490,6 +490,14 @@ void shot_view_unmapped(struct wm_view *view);
 /* arrange.c -- the windows of a screen put in order together */
 enum arrange_mode { ARRANGE_CASCADE, ARRANGE_GRID, ARRANGE_SIDE_BY_SIDE, ARRANGE_STACKED };
 void arrange_windows(struct wm_server *server, struct wm_view *focused, enum arrange_mode mode);
+void arrange_select_all(struct wm_server *server, struct wm_view *focused);
+void arrange_rotate(struct wm_server *server);
+void arrange_grab_begin(struct wm_view *view);	/* the cascade follows a window dragged or resized */
+bool arrange_grabbing(struct wm_view *view);
+void arrange_grab_moved(struct wm_view *view, int dx, int dy);
+void arrange_grab_resized(struct wm_view *view, const struct wlr_box *geo);
+void arrange_grab_end(void);
+void arrange_leader_drawn(struct wm_view *view);
 void arrange_view_gone(struct wm_view *view);
 
 /* keys.c -- the rest of Window Maker's key shortcuts */

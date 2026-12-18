@@ -13,16 +13,21 @@
  *   side by side  one column each, the screen's height;
  *   stacked       one row each, the screen's width.
  *
- * The windows are the selected ones (Select, a rectangle on the workspace)
- * when there are, else every window of the workspace on the monitor of the
- * focused window (the pointer's when none). Miniaturized, fullscreen and
- * dialog windows stay out. The room is the monitor's less the docks and
- * panels, the space between the windows WindowSnapGap's; a window that
- * keeps one size (view_fixed_size) is placed, not resized.
+ * The windows are the selected ones (Select, SelectKey, a rectangle on the
+ * workspace, SelectAllKey) when there are, else every window of the
+ * workspace on the monitor of the focused window (the pointer's when
+ * none). Miniaturized, fullscreen and dialog windows stay out. The room
+ * is the monitor's less the docks and panels, the space between the
+ * windows WindowArrangeGap (2 pixels; 0 to 64); a window that keeps one
+ * size (view_fixed_size) is placed, not resized.
  *
  * The same arrangement asked again with the windows still where it put
  * them: each back to its place and size, maximized or tiled as it was.
  * Another arrangement over the first keeps that way back.
+ *
+ * ArrangeRotateKey passes each window on to the place of the next: the
+ * cascade's window in front goes to the back, the one behind it comes
+ * forward, focused.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -46,13 +51,25 @@ struct arranged {
 	bool maximized, shaded;
 	enum snap_zone tile;
 	int x, y;	/* the scene node's position the arrangement gave */
+	struct wlr_box cell;	/* the frame box it was given: ArrangeRotateKey passes it on */
 };
 
 static struct {
 	enum arrange_mode mode;
 	int count;	/* 0: nothing to bring back */
+	struct wlr_box area;	/* the room they were arranged in */
 	struct arranged list[MAX_ARRANGED];
 } last;
+
+/* a cascade dragged or resized by one of its windows (arrange_grab_begin) */
+static struct {
+	struct wm_view *leader;	/* the window held; NULL: no cascade follows */
+	struct wm_view *views[MAX_ARRANGED];
+	int dx[MAX_ARRANGED], dy[MAX_ARRANGED];	/* each scene node from the leader's */
+	int count;
+	int width, height;	/* the window size asked last, 0: not resized */
+	struct wm_view *settling;	/* let go after a resize: the others follow its last sizes drawn */
+} grab;
 
 /* a window an arrangement takes: shown here, a window of its own (not a dialog over another) */
 static bool arrangeable(struct wm_view *v)
@@ -137,6 +154,7 @@ static void bring_back(void)
 		struct arranged *a = &last.list[i];
 		struct wm_view *v = a->view;
 
+		view_set_arranged(v, false);
 		wlr_scene_node_set_position(&v->scene_tree->node, a->before.x, a->before.y);
 		if (!view_fixed_size(v))
 			view_set_size(v, a->before.width, a->before.height);
@@ -185,7 +203,7 @@ static void loosen(struct wm_view *v, struct arranged *a, const struct arranged 
 }
 
 /* the frame (title bar, sides and resize bar) to a box; one that keeps its size in the middle of it */
-static void put(struct wm_view *v, const struct wlr_box *b, const struct wlr_box *area)
+static void put(struct wm_view *v, const struct wlr_box *b, const struct wlr_box *area, bool tiled)
 {
 	int side = frame_side_width(v), x = b->x, y = b->y;
 
@@ -205,6 +223,7 @@ static void put(struct wm_view *v, const struct wlr_box *b, const struct wlr_box
 	} else {
 		int w = b->width - 2 * side, h = b->height - frame_title_height(v) - frame_resize_height(v);
 
+		view_set_arranged(v, tiled);	/* the whole cell, not rounded down to rows and columns */
 		view_set_size(v, w > 1 ? w : 1, h > 1 ? h : 1);
 	}
 	wlr_scene_node_set_position(&v->scene_tree->node, x + side, y);
@@ -212,7 +231,7 @@ static void put(struct wm_view *v, const struct wlr_box *b, const struct wlr_box
 }
 
 /* one size for all, a title bar apart; runs of them side by side when the screen is short of room */
-static void cascade(struct wm_view **views, int n, const struct wlr_box *area)
+static void cascade(struct wm_view **views, int n, const struct wlr_box *area, struct wlr_box *cells)
 {
 	int step = frame_title_height(views[n - 1]), w = area->width * 3 / 5, h = area->height * 2 / 3;
 	int per, roomx, i;
@@ -231,7 +250,8 @@ static void cascade(struct wm_view **views, int n, const struct wlr_box *area)
 		int run = i / per, j = i % per, shift = roomx > 0 ? (run * 2 * step) % (roomx + 1) : 0;
 		struct wlr_box b = { area->x + j * step + shift, area->y + j * step, w, h };
 
-		put(views[i], &b, area);
+		cells[i] = b;
+		put(views[i], &b, area, false);
 		view_raise(views[i]);	/* the last one on top */
 	}
 }
@@ -246,7 +266,8 @@ static void span(int from, int length, int count, int index, int gap, int *start
 	*size = b - a;
 }
 
-static void grid(struct wm_view **views, int n, const struct wlr_box *area, int cols, int rows, int gap)
+static void grid(struct wm_view **views, int n, const struct wlr_box *area, int cols, int rows, int gap,
+		 struct wlr_box *cells)
 {
 	int i;
 
@@ -256,8 +277,17 @@ static void grid(struct wm_view **views, int n, const struct wlr_box *area, int 
 
 		span(area->x, area->width, inrow, col, gap, &b.x, &b.width);
 		span(area->y, area->height, rows, row, gap, &b.y, &b.height);
-		put(views[i], &b, area);
+		cells[i] = b;
+		put(views[i], &b, area, true);
 	}
+}
+
+/* WindowArrangeGap: the space between arranged windows, none at the edges of the room */
+static int arrange_gap(void)
+{
+	int gap = defaults_int("WindowArrangeGap", 2);
+
+	return gap < 0 ? 0 : gap > 64 ? 64 : gap;
 }
 
 /* the grid in the order the windows were opened, as the window list */
@@ -272,6 +302,7 @@ void arrange_windows(struct wm_server *s, struct wm_view *focused, enum arrange_
 {
 	struct wm_view *views[MAX_ARRANGED];
 	struct arranged now[MAX_ARRANGED];
+	struct wlr_box cells[MAX_ARRANGED];
 	struct wlr_output *output;
 	struct wlr_box area;
 	int n, i, cols;
@@ -302,24 +333,25 @@ void arrange_windows(struct wm_server *s, struct wm_view *focused, enum arrange_
 		loosen(views[i], &now[i], recorded(views[i]));
 	switch (mode) {
 	case ARRANGE_CASCADE:
-		cascade(views, n, &area);
+		cascade(views, n, &area, cells);
 		break;
 	case ARRANGE_GRID:
 		qsort(views, (size_t)n, sizeof(views[0]), by_order);
 		cols = (int)ceil(sqrt((double)n));
-		grid(views, n, &area, cols, (n + cols - 1) / cols, view_tile_gap());
+		grid(views, n, &area, cols, (n + cols - 1) / cols, arrange_gap(), cells);
 		break;
 	case ARRANGE_SIDE_BY_SIDE:
 		qsort(views, (size_t)n, sizeof(views[0]), by_order);
-		grid(views, n, &area, n, 1, view_tile_gap());
+		grid(views, n, &area, n, 1, arrange_gap(), cells);
 		break;
 	case ARRANGE_STACKED:
 		qsort(views, (size_t)n, sizeof(views[0]), by_order);
-		grid(views, n, &area, 1, n, view_tile_gap());
+		grid(views, n, &area, 1, n, arrange_gap(), cells);
 		break;
 	}
 	last.mode = mode;
 	last.count = n;
+	last.area = area;
 	for (i = 0; i < n; i++) {
 		struct arranged *a = &last.list[i];
 		int k;
@@ -329,6 +361,7 @@ void arrange_windows(struct wm_server *s, struct wm_view *focused, enum arrange_
 		*a = now[k];
 		a->x = views[i]->scene_tree->node.x;
 		a->y = views[i]->scene_tree->node.y;
+		a->cell = cells[i];
 	}
 }
 
@@ -337,10 +370,209 @@ void arrange_view_gone(struct wm_view *view)
 {
 	int i;
 
+	if (grab.leader == view)
+		grab.leader = NULL;
+	if (grab.settling == view)
+		grab.settling = NULL;
+	for (i = 0; i < grab.count; i++)
+		if (grab.views[i] == view) {
+			memmove(&grab.views[i], &grab.views[i + 1], sizeof(grab.views[0]) * (size_t)(grab.count - i - 1));
+			memmove(&grab.dx[i], &grab.dx[i + 1], sizeof(grab.dx[0]) * (size_t)(grab.count - i - 1));
+			memmove(&grab.dy[i], &grab.dy[i + 1], sizeof(grab.dy[0]) * (size_t)(grab.count - i - 1));
+			grab.count--;
+			i--;
+		}
 	for (i = 0; i < last.count; i++)
 		if (last.list[i].view == view) {
 			memmove(&last.list[i], &last.list[i + 1], sizeof(last.list[0]) * (size_t)(last.count - i - 1));
 			last.count--;
 			i--;
 		}
+}
+
+/*
+ * SelectAllKey: every window an arrangement would take on the monitor of
+ * the focused window (the pointer's when none) selected; all of them
+ * selected already: none. The arrangement keys then take them.
+ */
+void arrange_select_all(struct wm_server *s, struct wm_view *focused)
+{
+	struct wlr_output *output = output_of(s, focused && arrangeable(focused) ? focused : NULL);
+	struct wm_view *v;
+	bool all = true;
+
+	if (output == NULL)
+		return;
+	wl_list_for_each(v, &s->views, link)
+		if (arrangeable(v) && output_of(s, v) == output && !v->selected)
+			all = false;
+	wl_list_for_each(v, &s->views, link)
+		if (arrangeable(v) && output_of(s, v) == output && v->selected == all)
+			view_toggle_selected(v);
+}
+
+/*
+ * ArrangeRotateKey: the windows of the last arrangement, still where it put
+ * them, each to the place of the next. In a cascade the window in front
+ * goes to the back, the others one step forward, the new one in front
+ * focused; in the grid, columns and rows, each window to the next cell.
+ */
+void arrange_rotate(struct wm_server *s)
+{
+	struct wlr_box cells[MAX_ARRANGED];
+	struct arranged front;
+	int n = last.count, i;
+
+	(void)s;
+	if (n < 2 || !still_arranged())
+		return;
+	for (i = 0; i < n; i++)
+		cells[i] = last.list[i].cell;
+	front = last.list[n - 1];
+	memmove(&last.list[1], &last.list[0], sizeof(last.list[0]) * (size_t)(n - 1));
+	last.list[0] = front;
+	for (i = 0; i < n; i++) {
+		struct arranged *a = &last.list[i];
+
+		a->cell = cells[i];
+		put(a->view, &a->cell, &last.area, last.mode != ARRANGE_CASCADE);
+		if (last.mode == ARRANGE_CASCADE)
+			view_raise(a->view);	/* back to front, in the order of the steps */
+		a->x = a->view->scene_tree->node.x;
+		a->y = a->view->scene_tree->node.y;
+	}
+	if (last.mode == ARRANGE_CASCADE)
+		view_focus(last.list[n - 1].view, view_surface(last.list[n - 1].view));
+}
+
+/*
+ * A window of the cascade, still as it was arranged, dragged (MouseMod and
+ * the first button, the title bar) or resized (MouseMod and the third
+ * button, the resize bar): the whole cascade goes with it, every window at
+ * the size of the one held, a step apart as before. Let go, the cascade is
+ * where it was left: ArrangeRotateKey and the way back go on from there.
+ */
+void arrange_grab_begin(struct wm_view *view)
+{
+	int i;
+
+	grab.leader = NULL;
+	grab.settling = NULL;
+	grab.count = 0;
+	grab.width = grab.height = 0;
+	if (last.mode != ARRANGE_CASCADE || recorded(view) == NULL || !still_arranged())
+		return;
+	grab.leader = view;
+	for (i = 0; i < last.count; i++) {
+		struct wm_view *v = last.list[i].view;
+
+		if (v == view)
+			continue;
+		grab.views[grab.count] = v;
+		grab.dx[grab.count] = v->scene_tree->node.x - view->scene_tree->node.x;
+		grab.dy[grab.count] = v->scene_tree->node.y - view->scene_tree->node.y;
+		grab.count++;
+	}
+}
+
+/* the window held is the leader of a cascade following it */
+bool arrange_grabbing(struct wm_view *view)
+{
+	return view && view == grab.leader && grab.count > 0 && view->server->grabbed_view == view &&
+	       view->server->grab_mode != CURSOR_PASSTHROUGH;
+}
+
+/* the leader moved by dx, dy: the others too (but those the selection already took) */
+void arrange_grab_moved(struct wm_view *view, int dx, int dy)
+{
+	int i;
+
+	if (!arrange_grabbing(view))
+		return;
+	for (i = 0; i < grab.count; i++) {
+		struct wm_view *v = grab.views[i];
+
+		if (view->selected && v->selected)
+			continue;
+		wlr_scene_node_set_position(&v->scene_tree->node, v->scene_tree->node.x + dx, v->scene_tree->node.y + dy);
+	}
+}
+
+/* the leader to be at `geo` (its window, in the layout): the others at that size, the same step from it */
+void arrange_grab_resized(struct wm_view *view, const struct wlr_box *geo)
+{
+	int x = geo->x, y = geo->y - frame_title_height(view), i;
+	bool sized = geo->width != grab.width || geo->height != grab.height;
+
+	if (!arrange_grabbing(view))
+		return;
+	grab.width = geo->width;
+	grab.height = geo->height;
+	for (i = 0; i < grab.count; i++) {
+		struct wm_view *v = grab.views[i];
+
+		wlr_scene_node_set_position(&v->scene_tree->node, x + grab.dx[i], y + grab.dy[i]);
+		if (sized && !view_fixed_size(v))
+			view_set_size(v, geo->width, geo->height);
+		frame_update(v);
+	}
+}
+
+/* the places of the cascade now, the ones ArrangeRotateKey passes on */
+static void record_grab(void)
+{
+	int i;
+
+	for (i = 0; i < last.count; i++) {
+		struct arranged *a = &last.list[i];
+		struct wm_view *v = a->view;
+		int side = frame_side_width(v);
+
+		a->x = v->scene_tree->node.x;
+		a->y = v->scene_tree->node.y;
+		a->cell.x = a->x - side;
+		a->cell.y = a->y;
+		if (grab.width > 0 && grab.height > 0 && !view_fixed_size(v)) {
+			a->cell.width = grab.width + 2 * side;
+			a->cell.height = grab.height + frame_title_height(v) + frame_resize_height(v);
+		}
+	}
+}
+
+/* let go: the cascade kept where it is now; resized, its window held still drawing its last sizes */
+void arrange_grab_end(void)
+{
+	struct wm_view *leader = grab.leader;
+
+	grab.leader = NULL;
+	if (leader == NULL || recorded(leader) == NULL)
+		return;
+	if (grab.width > 0)
+		grab.settling = leader;
+	record_grab();
+}
+
+/*
+ * The window held drew a size (its program may round it to its rows and
+ * columns, its left or top edge where that puts it): the others the same
+ * step from where it is.
+ */
+void arrange_leader_drawn(struct wm_view *view)
+{
+	int i;
+
+	if (view == NULL || (view != grab.leader && view != grab.settling) || grab.count == 0)
+		return;
+	for (i = 0; i < grab.count; i++) {
+		struct wm_view *v = grab.views[i];
+
+		wlr_scene_node_set_position(&v->scene_tree->node, view->scene_tree->node.x + grab.dx[i],
+					    view->scene_tree->node.y + grab.dy[i]);
+		frame_update(v);
+	}
+	if (view == grab.settling) {
+		record_grab();
+		if (!view->rz.following)
+			grab.settling = NULL;	/* its last size drawn */
+	}
 }

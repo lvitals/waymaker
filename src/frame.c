@@ -204,13 +204,16 @@ static void place_rect(struct wm_view *view, int i, int x, int y, int w, int h, 
  * The sides of the frame, `height` pixels from the top of the title bar, the
  * resize bar `rh` of them: one line of the outline's color on each side of
  * the window, between the bars, whose outer columns are of it too. None
- * without our frame, nor maximized (the window is the screen's edge).
+ * without our frame, nor maximized (the window is the screen's edge). A
+ * selected window's as thick as its bars' outline (WMDecorationSelectedWidth):
+ * the line grows inward, over the window's edge, the frame keeping its size.
  */
 void frame_sides(struct wm_view *view, int height, int rh)
 {
 	bool show = view->ssd && !view->fullscreen && !view->maximized && height > 0 && frame_side_width(view) > 0;
 	int s = frame_side_width(view), w = view->frame_width, th = frame_title_height(view);
 	int down = height - th - rh, i;
+	int in = 0;
 	WMDecoration d;
 	float rgba[4];
 
@@ -222,8 +225,13 @@ void frame_sides(struct wm_view *view, int height, int rh)
 	}
 	decoration_of(view, &d);
 	to_rgba(WMDecorationSideColor(paintScreen, &d), rgba);
-	place_rect(view, 0, -s, th, s, down, rgba);
-	place_rect(view, 1, w, th, s, down, rgba);
+	if (view->selected && WMDecorationSelectedWidth(paintScreen) > s && w > 4 * WMDecorationSelectedWidth(paintScreen))
+		in = WMDecorationSelectedWidth(paintScreen) - s;
+	place_rect(view, 0, -s, th, s + in, down, rgba);
+	place_rect(view, 1, w - in, th, s + in, down, rgba);
+	for (i = 0; i < 2; i++)
+		if (in && view->sides[i])
+			wlr_scene_node_raise_to_top(&view->sides[i]->node);	/* over the window's surfaces */
 }
 
 /*

@@ -368,16 +368,20 @@ void W_PaintCloseButton(WMScreen *scr, WMPainter *p, int x, int y, int size, Boo
 	paintWMakerButton(scr, p, WMDecoButtonClose, x, y, size, pushed, False);
 }
 
+#define SELECTED_WIDTH 3	/* a selected window's outline: seen at a glance among the others */
+
 /*
  * The line around the bars. Under a theme of widget colors none (the theme
  * draws the window; whatever an older style left in FrameBorderColor is not
- * used), the theme's selection color around the selected ones only. Without a theme, Window Maker's FrameBorderColor,
- * FrameFocusedBorderColor and FrameSelectedBorderColor, when the style names
- * them.
+ * used), the theme's selection color around the selected ones only.
+ * Without a theme, Window Maker's FrameBorderColor, FrameFocusedBorderColor
+ * and FrameSelectedBorderColor, when the style names them. A selected
+ * window's, SELECTED_WIDTH pixels thick along the outer edges of the bar.
  */
 static void paintBorder(WMScreen *scr, W_DecoConfig *dc, const WMDecoration *d, WMPainter *p, int h, Bool top)
 {
 	WMColor *c;
+	int width = d->selected ? SELECTED_WIDTH : 1, w = (int)d->width, i;
 
 	if (scr->themed)
 		c = d->selected ? scr->selected : NULL;
@@ -400,11 +404,21 @@ static void paintBorder(WMScreen *scr, W_DecoConfig *dc, const WMDecoration *d, 
 
 		W_ClearRoundCorners(p, 0, y, d->width, h + 2 * r, r);
 		if (c)
-			W_PaintRoundRectOutline(p, W_ColorToPixel(c), 0, y, d->width, h + 2 * r, r, 1);
+			W_PaintRoundRectOutline(p, W_ColorToPixel(c), 0, y, d->width, h + 2 * r, r, width);
 		return;
 	}
-	if (c)
+	if (c == NULL)
+		return;
+	if (width == 1) {
 		WMPaintRect(p, c, 0, 0, d->width, (unsigned)h);
+		return;
+	}
+	for (i = 0; i < width; i++) {
+		WMPaintLine(p, c, i, 0, i, h - 1);
+		WMPaintLine(p, c, w - 1 - i, 0, w - 1 - i, h - 1);
+		WMPaintLine(p, c, 0, top ? i : h - 1 - i, w - 1, top ? i : h - 1 - i);
+	}
+	WMPaintLine(p, c, 0, top ? h - 1 : 0, w - 1, top ? h - 1 : 0);
 }
 
 /*
@@ -419,6 +433,12 @@ int WMDecorationSideWidth(WMScreen *scr)
 {
 	(void)scr;
 	return SIDE_WIDTH;
+}
+
+int WMDecorationSelectedWidth(WMScreen *scr)
+{
+	(void)scr;
+	return SELECTED_WIDTH;
 }
 
 /*

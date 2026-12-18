@@ -175,7 +175,7 @@ static bool bound_key(struct wm_server *server, uint32_t mods, xkb_keysym_t sym)
 		kbdmove_start(focused);
 		return true;
 	}
-	if (defaults_binding(server, "SelectKey", "None", mods, sym)) {
+	if (defaults_binding(server, "SelectKey", "Mod+Shift+S", mods, sym)) {
 		view_toggle_selected(focused);
 		return true;
 	}
@@ -1128,7 +1128,7 @@ static void process_cursor_move(struct wm_server *server)
 	}
 	/* the edges snap (the workspace beside after a rest there), or flip at once without snapping;
 	 * the workspace map open: neither, the window goes to the workspace it is let go over */
-	if ((!snap_enabled() || moved->selected) && !workspace_map_active())
+	if ((!snap_enabled() || moved->selected || arrange_grabbing(moved)) && !workspace_map_active())
 		input_edge_flip(server);
 	x = (int)(server->cursor->x - server->grab_x);
 	y = (int)(server->cursor->y - server->grab_y);
@@ -1147,6 +1147,7 @@ static void process_cursor_move(struct wm_server *server)
 			if (v != moved && v->selected && view_on_screen(v) && !v->maximized && !v->fullscreen)
 				wlr_scene_node_set_position(&v->scene_tree->node, v->scene_tree->node.x + dx,
 							    v->scene_tree->node.y + dy);
+	arrange_grab_moved(moved, dx, dy);	/* a cascade: all of it */
 	move_snap(server);
 }
 
@@ -1179,8 +1180,10 @@ static void process_cursor_resize(struct wm_server *server)
 		struct wlr_box want = { left, top, right - left, bottom - top };
 
 		/* OpaqueResize off: an outline (moveresize.c) */
-		if (!moveresize_resize(server, view, &want))
+		if (!moveresize_resize(server, view, &want)) {
 			view_resize_to(view, &want);
+			arrange_grab_resized(view, &want);	/* a cascade: every window at that size */
+		}
 	}
 }
 
@@ -1762,6 +1765,7 @@ static void cursor_button(struct wl_listener *listener, void *data)
 				view_resize_done(server->grabbed_view);
 				view_set_resizing(server->grabbed_view, false);
 			}
+			arrange_grab_end();
 			server->grab_mode = CURSOR_PASSTHROUGH;
 			server->grabbed_view = NULL;
 			/* the seat counts the button up (no client has the pointer now),

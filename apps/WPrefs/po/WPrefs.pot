@@ -1156,6 +1156,12 @@ msgstr ""
 msgid "Space between snapped windows"
 msgstr ""
 
+msgid "Space between arranged windows"
+msgstr ""
+
+msgid "Arranging windows"
+msgstr ""
+
 msgid "Place new windows"
 msgstr ""
 
@@ -1856,6 +1862,12 @@ msgid "Arrange windows side by side"
 msgstr ""
 
 msgid "Arrange windows stacked"
+msgstr ""
+
+msgid "Select all windows of the screen"
+msgstr ""
+
+msgid "Rotate the arranged windows (the next one in front of the cascade)"
 msgstr ""
 
 msgid "Hide other applications"

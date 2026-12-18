@@ -5,14 +5,20 @@
  * unless Window Maker binds it, a row in WPrefs' Keyboard Shortcuts:
  *
  *   RaiseKey, LowerKey, RaiseLowerKey, KeepOnTopKey, KeepAtBottomKey,
- *   OmnipresentKey; FocusNextKey, FocusPrevKey, FocusWindowLeftKey,
+ *   OmnipresentKey; FocusNextKey (Mod+Shift+Right), FocusPrevKey
+ *   (Mod+Shift+Left): with SelectKey (Mod+Shift+S), Mod and Shift held,
+ *   the windows gone through and picked one by one; FocusWindowLeftKey,
  *   FocusWindowRightKey, FocusWindowUpKey, FocusWindowDownKey;
  *   HMaximizeKey, VMaximizeKey, LHMaximizeKey, RHMaximizeKey,
  *   THMaximizeKey, BHMaximizeKey, TLCMaximizeKey, TRCMaximizeKey,
  *   BLCMaximizeKey, BRCMaximizeKey, MaximusKey, CenterKey (a second press
- *   brings the window back); ArrangeCascadeKey, ArrangeGridKey,
- *   ArrangeSideBySideKey, ArrangeStackedKey (the selected windows, else
- *   those of the screen: arrange.c); HideOthersKey, MinimizeAllKey,
+ *   brings the window back); ArrangeCascadeKey (Mod+Shift+C),
+ *   ArrangeGridKey (Mod+Shift+G), ArrangeSideBySideKey (Mod+Shift+V),
+ *   ArrangeStackedKey (Mod+Shift+H): the selected windows, else those of
+ *   the screen; SelectAllKey (Mod+Shift+A): those of the screen selected,
+ *   or none when all were; ArrangeRotateKey (Mod+Shift+R): each arranged
+ *   window to the place of the next, the cascade's front one to the back
+ *   (arrange.c); HideOthersKey, MinimizeAllKey,
  *   WindowRelaunchKey; LastWorkspaceKey, MoveToLastWorkspaceKey;
  *   MoveTo12to6HeadKey, MoveTo6to12HeadKey, ScreenSwitchKey;
  *   DockRaiseLowerKey, ClipRaiseLowerKey; WindowShortcut1Key ...
@@ -238,6 +244,19 @@ static void center(struct wm_server *s, struct wm_view *v, int arg)
 static void arrange(struct wm_server *s, struct wm_view *v, int arg)
 {
 	arrange_windows(s, v, (enum arrange_mode)arg);
+}
+
+static void select_all(struct wm_server *s, struct wm_view *v, int arg)
+{
+	(void)arg;
+	arrange_select_all(s, v);
+}
+
+static void rotate(struct wm_server *s, struct wm_view *v, int arg)
+{
+	(void)v;
+	(void)arg;
+	arrange_rotate(s);
 }
 
 /* the outputs in the order they came; the one at a point */
@@ -769,8 +788,8 @@ static const struct {
 	{ "KeepOnTopKey", "None", true, keep_level, 1 },
 	{ "KeepAtBottomKey", "None", true, keep_level, -1 },
 	{ "OmnipresentKey", "None", true, omnipresent, 0 },
-	{ "FocusNextKey", "None", false, focus_step, 1 },
-	{ "FocusPrevKey", "None", false, focus_step, -1 },
+	{ "FocusNextKey", "Mod+Shift+Right", false, focus_step, 1 },
+	{ "FocusPrevKey", "Mod+Shift+Left", false, focus_step, -1 },
 	{ "FocusWindowLeftKey", "None", true, focus_direction, 0 },
 	{ "FocusWindowRightKey", "None", true, focus_direction, 1 },
 	{ "FocusWindowUpKey", "None", true, focus_direction, 2 },
@@ -787,10 +806,12 @@ static const struct {
 	{ "BRCMaximizeKey", "None", true, tile, SNAP_BOTTOM_RIGHT },
 	{ "MaximusKey", "None", true, tile, SNAP_MAXIMUS },
 	{ "CenterKey", "None", true, center, 0 },
-	{ "ArrangeCascadeKey", "None", false, arrange, ARRANGE_CASCADE },
-	{ "ArrangeGridKey", "None", false, arrange, ARRANGE_GRID },
-	{ "ArrangeSideBySideKey", "None", false, arrange, ARRANGE_SIDE_BY_SIDE },
-	{ "ArrangeStackedKey", "None", false, arrange, ARRANGE_STACKED },
+	{ "ArrangeCascadeKey", "Mod+Shift+C", false, arrange, ARRANGE_CASCADE },
+	{ "ArrangeGridKey", "Mod+Shift+G", false, arrange, ARRANGE_GRID },
+	{ "ArrangeSideBySideKey", "Mod+Shift+V", false, arrange, ARRANGE_SIDE_BY_SIDE },
+	{ "ArrangeStackedKey", "Mod+Shift+H", false, arrange, ARRANGE_STACKED },
+	{ "SelectAllKey", "Mod+Shift+A", false, select_all, 0 },
+	{ "ArrangeRotateKey", "Mod+Shift+R", false, rotate, 0 },
 	{ "HideOthersKey", "None", false, menu_command, 0 },
 	{ "MinimizeAllKey", "None", false, minimize_all, 0 },
 	{ "WindowRelaunchKey", "None", true, relaunch, 0 },

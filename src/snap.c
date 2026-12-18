@@ -253,7 +253,7 @@ void snap_motion(struct wm_server *server)
 	enum snap_zone zone;
 	int direction;
 
-	if (view == NULL || view->selected || !snap_enabled() || view_fixed_size(view)) {
+	if (view == NULL || view->selected || arrange_grabbing(view) || !snap_enabled() || view_fixed_size(view)) {
 		snap_cancel();
 		return;
 	}
@@ -306,6 +306,7 @@ void snap_resist(struct wm_server *server, double *dx, double *dy)
 	double over = 0;
 
 	if (server->grab_mode != CURSOR_MOVE || server->grabbed_view == NULL || server->grabbed_view->selected ||
+	    arrange_grabbing(server->grabbed_view) ||
 	    server->grab_restore || !snap_enabled() || view_fixed_size(server->grabbed_view)) {
 		pushed = 0;
 		return;

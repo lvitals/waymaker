@@ -894,18 +894,30 @@ static void endPrefs(void)
 }
 
 /*
- * The arrangements (arrange.c): ArrangeSideBySideKey puts the two windows
- * in two columns, the gap between them, up to the dock's column; pressed
- * again, they go back. ArrangeCascadeKey puts each a step lower and to the
- * right of the other.
+ * The arrangements (arrange.c) at their own keys: ArrangeSideBySideKey
+ * (Alt+Shift+V) puts the two windows in two columns, 2 pixels between them,
+ * up to the dock's column; pressed again, they go back. ArrangeCascadeKey
+ * (Alt+Shift+C) puts each a step lower and to the right of the other.
+ * SelectAllKey (Alt+Shift+A) selects both, SelectKey (Alt+Shift+S) leaves
+ * out the focused one, SelectAllKey both again, and once more none;
+ * FocusNextKey (Alt+Shift+Right) focuses the other window, SelectKey
+ * selects it alone; ArrangeRotateKey (Alt+Shift+R) brings the cascade's
+ * window behind to the front.
  */
 static void testArrange(void)
 {
-	usePrefs("{ ArrangeSideBySideKey = \"Control+Shift+F5\"; ArrangeCascadeKey = \"Control+Shift+F6\"; }\n");
+	usePrefs("{ }\n");
 	CHECK_INT(run(TWO_TERMINALS
-		      "key ctrl+shift+F5\nwait 400\necho ---\nwindows\n"
-		      "key ctrl+shift+F5\nwait 400\necho ---\nwindows\n"
-		      "key ctrl+shift+F6\nwait 400\necho ---\nwindows\n"), 0);
+		      "key alt+shift+v\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+v\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+c\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+a\nwait 200\necho ---\nwindows\n"
+		      "key alt+shift+s\nwait 200\necho ---\nwindows\n"
+		      "key alt+shift+a\nwait 200\necho ---\nwindows\n"
+		      "key alt+shift+a\nwait 200\necho ---\nwindows\n"
+		      "key alt+shift+Right\nwait 200\necho ---\nwindows\n"
+		      "key alt+shift+s\nwait 200\necho ---\nwindows\n"
+		      "key alt+shift+r\nwait 400\necho ---\nwindows\n"), 0);
 	endPrefs();
 	{
 		const char *a = window_line(2, 0), *b = window_line(2, 1), *t;
@@ -916,9 +928,9 @@ static void testArrange(void)
 			a = b;
 			b = t;
 		}
-		/* two halves of the room the docks leave up to the dock's column (960), 4 pixels between
+		/* two halves of the room the docks leave up to the dock's column (960), 2 pixels between
 		 * them; the terminal's width a whole number of its cells */
-		CHECK_INT(field(b, " fx=") - field(a, " fx="), (960 - field(a, " fx=") + 4) / 2);
+		CHECK_INT(field(b, " fx=") - field(a, " fx="), (960 - field(a, " fx=") + 2) / 2);
 		CHECK(field(b, " fx=") + field(b, " fw=") <= 960);
 		CHECK_INT(field(a, " y="), field(b, " y="));
 		for (i = 0; i < 2; i++) {	/* back */
@@ -929,6 +941,56 @@ static void testArrange(void)
 		b = window_line(4, 1);
 		CHECK(field(a, " y=") != field(b, " y="));
 		CHECK_INT(abs(field(a, " fx=") - field(b, " fx=")), abs(field(a, " y=") - field(b, " y=")));
+		for (i = 0; i < 2; i++) {
+			CHECK(strstr(window_line(5, i), " selected") != NULL);
+			CHECK((strstr(window_line(6, i), " selected") != NULL) == (strstr(window_line(6, i), " focused") == NULL));
+			CHECK(strstr(window_line(7, i), " selected") != NULL);
+			CHECK(strstr(window_line(8, i), " selected") == NULL);
+			/* the focus to the other window, which alone is selected */
+			CHECK((strstr(window_line(9, i), " focused") != NULL) == (strstr(window_line(8, i), " focused") == NULL));
+			CHECK((strstr(window_line(10, i), " selected") != NULL) == (strstr(window_line(9, i), " focused") != NULL));
+		}
+		/* rotated: the window behind in front, at the front's place, focused; the front one behind */
+		CHECK_INT(field(window_line(11, 0), " y="), field(window_line(10, 0), " y="));
+		CHECK_INT(field(window_line(11, 1), " y="), field(window_line(10, 1), " y="));
+		CHECK(strstr(window_line(11, 0), " focused") != NULL);
+		CHECK((strstr(window_line(11, 1), " selected") != NULL) == (strstr(window_line(10, 0), " selected") != NULL));
+	}
+}
+
+/*
+ * A cascade held by its window in front: Alt and the first button drag it
+ * whole, Alt and the third button resize every window of it to the same
+ * size, a step apart as before; ArrangeRotateKey still turns it afterwards.
+ */
+static void testCascadeGroup(void)
+{
+	CHECK_INT(run(TWO_TERMINALS
+		      "key alt+shift+c\nwait 400\necho ---\nwindows\n"
+		      "move 300 300\nkeydown Alt_L\npress\nmove 320 310\nmove 400 350\nrelease\nkeyup Alt_L\n"
+		      "wait 200\necho ---\nwindows\n"
+		      "move 400 350\nkeydown Alt_L\npress right\nmove 420 370\nmove 500 450\nrelease right\nkeyup Alt_L\n"
+		      "wait 800\necho ---\nwindows\n"
+		      "key alt+shift+r\nwait 400\necho ---\nwindows\n"), 0);
+	{
+		int i, step = field(window_line(2, 1), " y=") - field(window_line(2, 0), " y=");
+
+		CHECK(step != 0);
+		for (i = 0; i < 2; i++) {	/* moved together */
+			CHECK_INT(field(window_line(3, i), " x="), field(window_line(2, i), " x=") + 100);
+			CHECK_INT(field(window_line(3, i), " y="), field(window_line(2, i), " y=") + 50);
+		}
+		/* resized together: one size, the same step */
+		CHECK(field(window_line(4, 0), " w=") != field(window_line(3, 0), " w=") ||
+		      field(window_line(4, 0), " h=") != field(window_line(3, 0), " h="));
+		CHECK_INT(field(window_line(4, 0), " w="), field(window_line(4, 1), " w="));
+		CHECK_INT(field(window_line(4, 0), " h="), field(window_line(4, 1), " h="));
+		CHECK_INT(field(window_line(4, 1), " y=") - field(window_line(4, 0), " y="), step);
+		CHECK_INT(field(window_line(4, 1), " x=") - field(window_line(4, 0), " x="),
+			  field(window_line(3, 1), " x=") - field(window_line(3, 0), " x="));
+		/* still a cascade: turned, the front place the same */
+		CHECK_INT(field(window_line(5, 0), " y="), field(window_line(4, 0), " y="));
+		CHECK_INT(field(window_line(5, 1), " y="), field(window_line(4, 1), " y="));
 	}
 }
 
@@ -1417,6 +1479,7 @@ int main(void)
 	RUN(testWindowMakerKeys);
 	RUN(testMarksAndFocus);
 	RUN(testArrange);
+	RUN(testCascadeGroup);
 	RUN(testSloppyFocus);
 	RUN(testWindowHandling);
 	RUN(testHotCorners);

@@ -3106,3 +3106,15 @@ msgstr "ウィンドウを左右に並べて表示"
 
 msgid "Arrange windows stacked"
 msgstr "ウィンドウを上下に並べて表示"
+
+msgid "Select all windows of the screen"
+msgstr "画面のすべてのウィンドウを選択"
+
+msgid "Space between arranged windows"
+msgstr "整列したウィンドウの間隔"
+
+msgid "Arranging windows"
+msgstr "ウィンドウの整列"
+
+msgid "Rotate the arranged windows (the next one in front of the cascade)"
+msgstr "整列したウィンドウを回す（次のウィンドウを重ねて表示の前面に）"

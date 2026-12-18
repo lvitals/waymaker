@@ -3106,3 +3106,15 @@ msgstr "Disposer les fenêtres côte à côte"
 
 msgid "Arrange windows stacked"
 msgstr "Empiler les fenêtres"
+
+msgid "Select all windows of the screen"
+msgstr "Sélectionner toutes les fenêtres de l’écran"
+
+msgid "Space between arranged windows"
+msgstr "Espace entre les fenêtres disposées"
+
+msgid "Arranging windows"
+msgstr "Disposition des fenêtres"
+
+msgid "Rotate the arranged windows (the next one in front of the cascade)"
+msgstr "Faire tourner les fenêtres disposées (la suivante devant la cascade)"

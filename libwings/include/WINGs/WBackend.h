@@ -226,6 +226,8 @@ Bool WMDecorationRepaintsOnHover(WMScreen *scr);
  * each side, their outer columns in the color of the sides (FrameBorderColor..., the theme's shadow) */
 int WMDecorationSideWidth(WMScreen *scr);
 RColor WMDecorationSideColor(WMScreen *scr, const WMDecoration *d);
+/* the outline of a selected window, thicker: this many pixels, the side's one and the rest inside it */
+int WMDecorationSelectedWidth(WMScreen *scr);
 /* a buffer of width x WMDecorationTitleHeight() logical pixels */
 void WMPaintDecorationTitle(WMScreen *scr, const WMDecoration *d, uint32_t *pixels, unsigned stride,
 			    double scale);

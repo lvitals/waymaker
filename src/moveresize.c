@@ -223,8 +223,8 @@ bool moveresize_move(struct wm_server *server, struct wm_view *view, int x, int 
 	f.x = x - frame_side_width(view);
 	f.y = y;
 	show_info(server, &f, false, 0, 0);
-	if (defaults_bool("OpaqueMove", true) || view->selected)
-		return false;
+	if (defaults_bool("OpaqueMove", true) || view->selected || arrange_grabbing(view))
+		return false;	/* a group moves as it goes */
 	mr.pending = true;
 	mr.view = view;
 	mr.box = f;
@@ -261,6 +261,7 @@ void moveresize_end(struct wm_server *server)
 		} else if (server->grab_mode == CURSOR_RESIZE) {
 			wlr_scene_node_set_position(&view->scene_tree->node, mr.box.x, mr.box.y - frame_title_height(view));
 			view_set_size(view, mr.box.width, mr.box.height);
+			arrange_grab_resized(view, &mr.box);	/* the cascade with it */
 		}
 	}
 	mr.pending = false;

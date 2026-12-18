@@ -3751,3 +3751,15 @@ msgstr "Organizar as janelas lado a lado"
 
 msgid "Arrange windows stacked"
 msgstr "Organizar as janelas empilhadas"
+
+msgid "Select all windows of the screen"
+msgstr "Selecionar todas as janelas da tela"
+
+msgid "Space between arranged windows"
+msgstr "Espaço entre as janelas organizadas"
+
+msgid "Arranging windows"
+msgstr "Ao organizar janelas"
+
+msgid "Rotate the arranged windows (the next one in front of the cascade)"
+msgstr "Girar as janelas organizadas (a próxima à frente da cascata)"

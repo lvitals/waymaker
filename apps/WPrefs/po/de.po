@@ -3106,3 +3106,15 @@ msgstr "Fenster nebeneinander anordnen"
 
 msgid "Arrange windows stacked"
 msgstr "Fenster übereinander anordnen"
+
+msgid "Select all windows of the screen"
+msgstr "Alle Fenster des Bildschirms auswählen"
+
+msgid "Space between arranged windows"
+msgstr "Abstand zwischen angeordneten Fenstern"
+
+msgid "Arranging windows"
+msgstr "Fenster anordnen"
+
+msgid "Rotate the arranged windows (the next one in front of the cascade)"
+msgstr "Angeordnete Fenster rotieren (das nächste vorn in der Kaskade)"
