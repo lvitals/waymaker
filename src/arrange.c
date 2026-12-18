@@ -421,7 +421,8 @@ void arrange_select_all(struct wm_server *s, struct wm_view *focused)
  * ArrangeRotateKey: the windows of the last arrangement, still where it put
  * them, each to the place of the next. In a cascade the window in front
  * goes to the back, the others one step forward, the new one in front
- * focused; in the grid, columns and rows, each window to the next cell.
+ * focused, every window at the size it has; in the grid, columns and
+ * rows, each window to the next cell.
  */
 void arrange_rotate(struct wm_server *s)
 {
@@ -441,9 +442,15 @@ void arrange_rotate(struct wm_server *s)
 		struct arranged *a = &last.list[i];
 
 		a->cell = cells[i];
-		put(a->view, &a->cell, &last.area, last.mode != ARRANGE_CASCADE);
-		if (last.mode == ARRANGE_CASCADE)
+		if (last.mode == ARRANGE_CASCADE) {
+			/* only the places change: every window keeps the size the cascade has now */
+			wlr_scene_node_set_position(&a->view->scene_tree->node, a->cell.x + frame_side_width(a->view),
+						    a->cell.y);
+			frame_update(a->view);
 			view_raise(a->view);	/* back to front, in the order of the steps */
+		} else {
+			put(a->view, &a->cell, &last.area, true);
+		}
 		a->x = a->view->scene_tree->node.x;
 		a->y = a->view->scene_tree->node.y;
 	}
@@ -456,8 +463,8 @@ void arrange_rotate(struct wm_server *s)
  * and the first button or resized with MouseMod and the third: the whole
  * cascade goes with it, every window at the size of the one held, a step
  * apart as before. Let go, the cascade is where it was left:
- * ArrangeRotateKey and the way back go on from there. Held by the title
- * bar or the resize bar (NULL here), the window alone.
+ * ArrangeRotateKey and the way back go on from there. Resized by its
+ * resize bar too; dragged by its title bar (NULL here), the window alone.
  */
 void arrange_grab_begin(struct wm_view *view)
 {

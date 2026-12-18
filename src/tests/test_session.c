@@ -1013,6 +1013,30 @@ static void testCascadeGroup(void)
 		CHECK_INT(field(window_line(2, 1), " x="), bx[1]);
 		CHECK_INT(field(window_line(2, 1), " y="), by[1]);
 	}
+	/* the resize bar of the window in front, 80 pixels down: both windows taller, the step kept;
+	 * ArrangeRotateKey after it leaves their size alone */
+	{
+		char script[512];
+		int step, x, y, h0;
+
+		CHECK_INT(run(TWO_TERMINALS "key alt+shift+c\nwait 400\necho ---\nwindows\n"), 0);
+		step = field(window_line(2, 0), " y=") - field(window_line(2, 1), " y=");
+		x = field(window_line(2, 0), " fx=") + field(window_line(2, 0), " fw=") / 2;
+		y = field(window_line(2, 0), " y=") + step + field(window_line(2, 0), " h=") + 3;
+		h0 = field(window_line(2, 0), " h=");
+		snprintf(script, sizeof(script),
+			 TWO_TERMINALS "key alt+shift+c\nwait 400\n"
+			 "move %d %d\npress\nmove %d %d\nmove %d %d\nrelease\nwait 800\necho ---\nwindows\n"
+			 "key alt+shift+r\nwait 600\necho ---\nwindows\n",
+			 x, y, x, y + 10, x, y + 80);
+		CHECK_INT(run(script), 0);
+		CHECK(field(window_line(2, 0), " h=") > h0 + 40);
+		CHECK_INT(field(window_line(2, 1), " h="), field(window_line(2, 0), " h="));
+		CHECK_INT(field(window_line(2, 0), " y=") - field(window_line(2, 1), " y="), step);
+		CHECK_INT(field(window_line(3, 0), " h="), field(window_line(2, 0), " h="));
+		CHECK_INT(field(window_line(3, 1), " h="), field(window_line(2, 0), " h="));
+		CHECK_INT(field(window_line(3, 0), " w="), field(window_line(2, 0), " w="));
+	}
 }
 
 /*

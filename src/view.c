@@ -440,7 +440,8 @@ void view_begin_interactive(struct wm_view *view, enum cursor_mode mode, uint32_
 	if (mode == CURSOR_RESIZE && view->tile != SNAP_NONE)
 		set_tile_state(view, SNAP_NONE);	/* resized by hand: no longer tiled */
 	view_set_arranged(view, false);	/* arranged: by hand from now on */
-	arrange_grab_begin(NULL);	/* this window alone; MouseMod's drags take its cascade (input.c) */
+	/* resized, by any edge: its arrangement with it; moved, only MouseMod's drag takes it along (input.c) */
+	arrange_grab_begin(mode == CURSOR_RESIZE ? view : NULL);
 	/*
 	 * DragMaximizedWindow: RestoreGeometry (ours, as GNOME: back to its size
 	 * once dragged), Move (moved, still maximized), Unmaximize (moved at its
