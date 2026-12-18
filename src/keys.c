@@ -17,8 +17,9 @@
  *   ArrangeStackedKey (Mod+Shift+H): the selected windows, else those of
  *   the screen; SelectAllKey (Mod+Shift+A): on a window of a group, that
  *   group undone; else those of the screen of no group selected,
- *   or none when all were; ArrangeRotateKey (Mod+Shift+R): each arranged
+ *   or none when all were; ArrangeNextKey (Mod+Shift+greater): each arranged
  *   window to the place of the next, the cascade's front one to the back;
+ *   ArrangePrevKey (Mod+Shift+less): the other way, the back one to the front;
  *   ShuffleGroupColorsKey (Mod+Shift+K): the selection color of the
  *   focused window's group the next of the sequence no other group has
  *   (arrange.c); HideOthersKey, MinimizeAllKey,
@@ -257,8 +258,7 @@ static void select_all(struct wm_server *s, struct wm_view *v, int arg)
 
 static void rotate(struct wm_server *s, struct wm_view *v, int arg)
 {
-	(void)arg;
-	arrange_rotate(s, v);
+	arrange_rotate(s, v, arg != 0);
 }
 
 static void shuffle_colors(struct wm_server *s, struct wm_view *v, int arg)
@@ -820,7 +820,8 @@ static const struct {
 	{ "ArrangeSideBySideKey", "Mod+Shift+V", false, arrange, ARRANGE_SIDE_BY_SIDE },
 	{ "ArrangeStackedKey", "Mod+Shift+H", false, arrange, ARRANGE_STACKED },
 	{ "SelectAllKey", "Mod+Shift+A", false, select_all, 0 },
-	{ "ArrangeRotateKey", "Mod+Shift+R", false, rotate, 0 },
+	{ "ArrangeNextKey", "Mod+Shift+greater", false, rotate, 0 },
+	{ "ArrangePrevKey", "Mod+Shift+less", false, rotate, 1 },
 	{ "ShuffleGroupColorsKey", "Mod+Shift+K", false, shuffle_colors, 0 },
 	{ "HideOthersKey", "None", false, menu_command, 0 },
 	{ "MinimizeAllKey", "None", false, minimize_all, 0 },

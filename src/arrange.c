@@ -35,15 +35,17 @@
  * back. A group moved whole (its selected windows dragged together) stays
  * one.
  *
- * In a group, ArrangeRotateKey passes each window on to the place of the
+ * In a group, ArrangeNextKey passes each window on to the place of the
  * next: the cascade's window in front goes to the back, the one behind it
- * comes forward, focused.
+ * comes forward, focused; ArrangePrevKey the other way, the window at the
+ * back comes to the front.
  *
  * A window of a cascade group maximized maximizes the cascade: the window
  * at the first step fills the room, each one after it reaches from its
  * step to the far corner, smaller and smaller, every title bar still in
- * sight; maximized again, the cascade as it was. ArrangeRotateKey turns it
- * filled too, each window taking the size of its new step.
+ * sight; maximized again, the cascade as it was. ArrangeNextKey and
+ * ArrangePrevKey turn it filled too, each window taking the size of its
+ * new step.
  *
  * A group held with MouseMod stays one: a cascade is dragged and resized
  * whole; a grid (side by side, stacked) keeps filling its room, the window
@@ -75,7 +77,7 @@ struct arranged {
 	bool maximized, shaded;
 	enum snap_zone tile;
 	int x, y;	/* the scene node's position the arrangement gave */
-	struct wlr_box cell;	/* the frame box it was given: ArrangeRotateKey passes it on */
+	struct wlr_box cell;	/* the frame box it was given: ArrangeNextKey and ArrangePrevKey pass it on */
 };
 
 /* windows arranged together: a group of selected ones, or a plain placing (loose) */
@@ -93,7 +95,7 @@ struct group {
 static struct group groups[MAX_GROUPS];
 static bool busy;	/* arranging: each window raised by itself (arrange_raise_group) */
 
-static void turn(struct group *g);
+static void turn(struct group *g, int steps);
 
 /* a group dragged or resized by one of its windows (arrange_grab_begin) */
 static struct {
@@ -209,7 +211,11 @@ static bool group_valid(struct group *g)
 	for (i = 0; i < g->count; i++) {
 		struct arranged *a = &g->list[i];
 		struct wm_view *v = a->view;
-		int dx = v->scene_tree->node.x - a->x, dy = v->scene_tree->node.y - a->y;
+		int px, py, dx, dy;
+
+		view_placed(v, &px, &py);	/* a new size not drawn yet: where it goes */
+		dx = px - a->x;
+		dy = py - a->y;
 
 		if (!arrangeable(v) || v->maximized || v->tile != SNAP_NONE || v->shaded ||
 		    (i > 0 && (dx != sx || dy != sy))) {
@@ -326,7 +332,8 @@ static void loosen(struct wm_view *v, struct arranged *a, const struct arranged 
 	}
 }
 
-/* the frame (title bar, sides and resize bar) to a box; one that keeps its size in the middle of it */
+/* the frame (title bar, sides and resize bar) to a box; one that keeps its size in the middle of it;
+ * a new size: moved when its program has drawn it, place and size at once */
 static void put(struct wm_view *v, const struct wlr_box *b, const struct wlr_box *area, bool tiled)
 {
 	int side = frame_side_width(v), x = b->x, y = b->y;
@@ -348,7 +355,9 @@ static void put(struct wm_view *v, const struct wlr_box *b, const struct wlr_box
 		int w = b->width - 2 * side, h = b->height - frame_title_height(v) - frame_resize_height(v);
 
 		view_set_arranged(v, tiled);	/* the whole cell, not rounded down to rows and columns */
-		view_set_size(v, w > 1 ? w : 1, h > 1 ? h : 1);
+		view_place_sized(v, x + side, y, w > 1 ? w : 1, h > 1 ? h : 1);
+		frame_update(v);
+		return;
 	}
 	wlr_scene_node_set_position(&v->scene_tree->node, x + side, y);
 	frame_update(v);
@@ -546,8 +555,7 @@ static void build(struct wm_server *s, struct group *g, struct wm_view **views, 
 		for (k = 0; k < n && now[k].view != views[i]; k++)
 			;
 		*a = now[k];
-		a->x = views[i]->scene_tree->node.x;
-		a->y = views[i]->scene_tree->node.y;
+		view_placed(views[i], &a->x, &a->y);
 		a->cell = cells[i];
 		frame_update(views[i]);	/* its group's color */
 	}
@@ -619,7 +627,7 @@ void arrange_windows(struct wm_server *s, struct wm_view *focused, enum arrange_
 /*
  * A window of a group raised (clicked, focused, its title bar, its
  * application's tile in the dock): the whole group in front of the other
- * windows. A cascade stays one: turned (as by ArrangeRotateKey) until the
+ * windows. A cascade stays one: turned (as by ArrangeNextKey) until the
  * window is the one in front, the others behind it step by step; in a
  * grid the window on top of the others. False: not one of a group, raised
  * alone.
@@ -633,8 +641,11 @@ bool arrange_raise_group(struct wm_view *view)
 	if (busy || (g = group_of(view)) == NULL || g->count < 2)
 		return false;
 	if (g->mode == ARRANGE_CASCADE) {
-		for (i = 0; i < g->count && g->list[g->count - 1].view != view; i++)
-			turn(g);
+		/* straight to the front: each window to its new step at once, not step by step */
+		for (i = 0; i < g->count && g->list[i].view != view; i++)
+			;
+		if (i < g->count)
+			turn(g, g->count - 1 - i);
 		busy = true;
 		for (i = 0; i < g->count; i++)	/* back to front, in the order of the steps */
 			view_raise(g->list[i].view);
@@ -714,50 +725,61 @@ void arrange_select_all(struct wm_server *s, struct wm_view *focused)
 }
 
 /*
- * ArrangeRotateKey: the windows of the group, each to the place of the
+ * ArrangeNextKey: the windows of the group, each to the place of the
  * next. In a cascade the window in front goes to the back, the others one
  * step forward, the new one in front focused, every window at the size it
  * has; in the grid, columns and rows, each window to the next cell.
+ * ArrangePrevKey (steps -1): the other way, the window at the back to the
+ * front, the others one step back; each window to the cell before. Steps
+ * more than one at once: each window straight to its place, once.
  */
-static void turn(struct group *g)
+static void turn(struct group *g, int steps)
 {
 	struct wlr_box cells[MAX_ARRANGED];
-	struct arranged front;
+	struct arranged was[MAX_ARRANGED];
 	int n = g->count, i;
 
-	for (i = 0; i < n; i++)
+	steps = ((steps % n) + n) % n;
+	if (steps == 0)
+		return;
+	for (i = 0; i < n; i++) {
 		cells[i] = g->list[i].cell;
-	front = g->list[n - 1];
-	memmove(&g->list[1], &g->list[0], sizeof(g->list[0]) * (size_t)(n - 1));
-	g->list[0] = front;
+		was[i] = g->list[i];
+	}
+	for (i = 0; i < n; i++)
+		g->list[i] = was[(i - steps + n) % n];
 	busy = true;
 	for (i = 0; i < n; i++) {
 		struct arranged *a = &g->list[i];
 
 		a->cell = cells[i];
 		if (g->mode == ARRANGE_CASCADE && !g->filled) {
-			/* only the places change: every window keeps the size the cascade has now */
-			wlr_scene_node_set_position(&a->view->scene_tree->node, a->cell.x + frame_side_width(a->view),
-						    a->cell.y);
-			frame_update(a->view);
+			/* only the places change: every window keeps the size the cascade has now (or the one
+			 * it is about to draw: turned again before it did) */
+			struct wm_view *v = a->view;
+			bool drawing = v->rz.following && v->rz.edges == 0;
+
+			view_place_sized(v, a->cell.x + frame_side_width(v), a->cell.y,
+					 drawing ? v->rz.want.width : view_geometry(v)->width,
+					 drawing ? v->rz.want.height : view_geometry(v)->height);
+			frame_update(v);
 		} else {
 			put(a->view, &a->cell, &g->area, true);	/* filled: each window the size of its step */
 		}
 		if (g->mode == ARRANGE_CASCADE)
 			view_raise(a->view);	/* back to front, in the order of the steps */
-		a->x = a->view->scene_tree->node.x;
-		a->y = a->view->scene_tree->node.y;
+		view_placed(a->view, &a->x, &a->y);
 	}
 	busy = false;
 }
 
-void arrange_rotate(struct wm_server *s, struct wm_view *focused)
+void arrange_rotate(struct wm_server *s, struct wm_view *focused, bool back)
 {
 	struct group *g = target_group(s, focused);
 
 	if (g == NULL || g->count < 2)
 		return;
-	turn(g);
+	turn(g, back ? -1 : 1);
 	if (g->mode == ARRANGE_CASCADE)
 		view_focus(g->list[g->count - 1].view, view_surface(g->list[g->count - 1].view));
 }
@@ -800,8 +822,7 @@ bool arrange_toggle_maximized(struct wm_view *view)
 		}
 		put(a->view, &a->cell, &g->area, !g->filled);	/* filled: to the corner, not rounded to rows */
 		view_raise(a->view);
-		a->x = a->view->scene_tree->node.x;
-		a->y = a->view->scene_tree->node.y;
+		view_placed(a->view, &a->x, &a->y);
 	}
 	busy = false;
 	g->filled = !g->filled;
@@ -814,7 +835,7 @@ bool arrange_toggle_maximized(struct wm_view *view)
  * A window of a cascade group dragged with MouseMod and the first button
  * or resized with MouseMod and the third: the whole cascade goes with it,
  * every window at the size of the one held, a step apart as before. Let
- * go, the cascade is where it was left: ArrangeRotateKey and the way back
+ * go, the cascade is where it was left: ArrangeNextKey, ArrangePrevKey and the way back
  * go on from there. Resized by its resize bar too; dragged by its title
  * bar (NULL here), the selection carries it (input.c).
  */
@@ -851,6 +872,12 @@ bool arrange_grabbing(struct wm_view *view)
 {
 	return view && view == grab.leader && grab.g && grab.count > 0 && view->server->grabbed_view == view &&
 	       view->server->grab_mode != CURSOR_PASSTHROUGH;
+}
+
+/* one of a group still as it was arranged: moved, the selection carries the group (input.c) */
+bool arrange_grouped(struct wm_view *view)
+{
+	return group_of(view) != NULL;
 }
 
 /* the leader moved by dx, dy: the others too (but those the selection already took) */
@@ -1009,7 +1036,7 @@ void arrange_grab_resized(struct wm_view *view, const struct wlr_box *geo)
 	}
 }
 
-/* the places of the cascade now, the ones ArrangeRotateKey passes on */
+/* the places of the cascade now, the ones ArrangeNextKey and ArrangePrevKey pass on */
 static void record_grab(void)
 {
 	struct group *g = grab.g;

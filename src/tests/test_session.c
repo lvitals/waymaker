@@ -19,6 +19,8 @@
 #define _POSIX_C_SOURCE 200809L
 #include "../../libwings/tests/test.h"
 
+#include <wraster.h>
+
 #include <dirent.h>
 #include <signal.h>
 #include <stdio.h>
@@ -902,8 +904,8 @@ static void endPrefs(void)
  * out the focused one, SelectAllKey both again, and once more none;
  * FocusNextKey (Alt+Shift+Right) focuses the other window, SelectKey
  * selects it alone; SelectAllKey both again and the cascade key makes
- * them a group: ArrangeRotateKey (Alt+Shift+R) brings the window behind to
- * the front.
+ * them a group: ArrangeNextKey (Alt+Shift+greater) brings the window
+ * behind to the front.
  */
 static void testArrange(void)
 {
@@ -919,7 +921,7 @@ static void testArrange(void)
 		      "key alt+shift+Right\nwait 200\necho ---\nwindows\n"
 		      "key alt+shift+s\nwait 200\necho ---\nwindows\n"
 		      "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
-		      "key alt+shift+r\nwait 400\necho ---\nwindows\n"), 0);
+		      "key alt+shift+greater\nwait 400\necho ---\nwindows\n"), 0);
 	endPrefs();
 	{
 		const char *a = window_line(2, 0), *b = window_line(2, 1), *t;
@@ -966,11 +968,109 @@ static void testArrange(void)
 }
 
 /*
+ * A selected window's sides grow inward, over its edge. The title changed
+ * by its program (a spinner in it) repaints the title bar: the sides stay
+ * over the window, not hidden under it until its next frame.
+ */
+static void testSelectedSidesOverTitle(void)
+{
+	char shotFile[256], script[1024];
+	RImage *img;
+	int fx, y, i;
+
+	snprintf(shotFile, sizeof(shotFile), "/tmp/waymaker-test-sides-%ld.png", (long)getpid());
+	unlink(shotFile);
+	snprintf(script, sizeof(script),
+		 "spawn ../apps/wterm/wterm -bg white -geometry 40x8 -e sh -c 'sleep 1.5; printf \"\\\\033]0;T\\\\007\"; sleep 30'\n"
+		 "wait 900\nkey alt+shift+a\nwait 1500\nscreenshot %s\necho ---\nwindows\n", shotFile);
+	CHECK_INT(run(script), 0);
+	CHECK(strstr(window_line(1, 0), "\"T\"") != NULL);	/* the title changed */
+	CHECK(strstr(window_line(1, 0), " selected") != NULL);
+	fx = field(window_line(1, 0), " fx=");
+	y = field(window_line(1, 0), " y=") + 100;
+	img = RLoadImage(shotFile, 0);
+	CHECK(img != NULL);
+	if (img) {
+		/* the columns inside the frame's side: the outline's, not the white of the terminal */
+		for (i = 1; i <= 2; i++) {
+			RColor c;
+
+			RGetPixel(img, fx + i, y, &c);
+			CHECK(c.red != 255 || c.green != 255 || c.blue != 255);
+		}
+		RReleaseImage(img);
+	}
+	unlink(shotFile);
+}
+
+/*
+ * The cascade filled and turned: each window goes to its new step with the
+ * size of that step at once, when its program has drawn it. Right after the
+ * key, every window is at one of the steps with that step's size (where it
+ * was, or already where it goes), never at a new place with its old size.
+ */
+static void testCascadeFilledTurnWhole(void)
+{
+	int i, k;
+
+	usePrefs("{ MaximizeKey = \"Alt+Shift+M\"; }\n");
+	CHECK_INT(run(TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\n"
+		      "key alt+shift+m\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+greater\necho ---\nwindows\nwait 400\necho ---\nwindows\n"), 0);
+	endPrefs();
+	for (i = 0; i < 2; i++) {
+		const char *now = window_line(3, i);
+		int step = 0;
+
+		for (k = 0; k < 2; k++) {
+			const char *s = window_line(2, k);
+
+			if (field(now, " x=") == field(s, " x=") && field(now, " y=") == field(s, " y=") &&
+			    field(now, " w=") == field(s, " w=") && field(now, " h=") == field(s, " h="))
+				step = 1;
+		}
+		CHECK(step);
+		/* drawn: the steps as before, turned */
+		CHECK_INT(field(window_line(4, i), " x="), field(window_line(2, i), " x="));
+		CHECK_INT(field(window_line(4, i), " w="), field(window_line(2, i), " w="));
+	}
+}
+
+/*
+ * Three windows cascaded as a group: ArrangePrevKey (Alt+Shift+less)
+ * brings the one at the back to the front, the others a step back, each
+ * place where it was; ArrangeNextKey (Alt+Shift+greater) turns them back.
+ */
+static void testCascadePrevNext(void)
+{
+	int i;
+
+	CHECK_INT(run("spawn ../apps/wterm/wterm -T A -geometry 40x8 -e sleep 30\nwait 900\n"
+		      "spawn ../apps/wterm/wterm -T B -geometry 40x8 -e sleep 30\nwait 900\n"
+		      "spawn ../apps/wterm/wterm -T C -geometry 40x8 -e sleep 30\nwait 900\n"
+		      "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+less\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+greater\nwait 400\necho ---\nwindows\n"), 0);
+	for (i = 0; i < 3; i++) {
+		/* each place as it was, the windows turned */
+		CHECK_INT(field(window_line(2, i), " x="), field(window_line(1, i), " x="));
+		CHECK_INT(field(window_line(2, i), " y="), field(window_line(1, i), " y="));
+		/* turned back: as cascaded */
+		CHECK(strncmp(strchr(window_line(3, i), '"'), strchr(window_line(1, i), '"'), 3) == 0);
+	}
+	/* the back one in front, focused; the others a step back */
+	CHECK(strncmp(strchr(window_line(2, 0), '"'), strchr(window_line(1, 2), '"'), 3) == 0);
+	CHECK(strncmp(strchr(window_line(2, 1), '"'), strchr(window_line(1, 0), '"'), 3) == 0);
+	CHECK(strncmp(strchr(window_line(2, 2), '"'), strchr(window_line(1, 1), '"'), 3) == 0);
+	CHECK(strstr(window_line(2, 0), " focused") != NULL);
+}
+
+/*
  * A window of a cascade group (both selected, SelectAllKey) maximized
  * (MaximizeKey, Alt+Shift+M here) maximizes
  * the cascade: the window at the first step fills the room, the one in
  * front reaches from its step to the far corner, smaller, both title bars
- * a step apart as before; neither is maximized alone. ArrangeRotateKey
+ * a step apart as before; neither is maximized alone. ArrangeNextKey
  * turns it filled, each window the size of its new step; maximized again,
  * the cascade as it was; the cascade's key brings both back.
  */
@@ -980,7 +1080,7 @@ static void testCascadeMaximized(void)
 	CHECK_INT(run(TWO_TERMINALS
 		      "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
 		      "key alt+shift+m\nwait 400\necho ---\nwindows\n"
-		      "key alt+shift+r\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+greater\nwait 400\necho ---\nwindows\n"
 		      "key alt+shift+m\nwait 400\necho ---\nwindows\n"
 		      "key alt+shift+c\nwait 400\necho ---\nwindows\n"), 0);
 	endPrefs();
@@ -1035,6 +1135,29 @@ static void testCascadeMaximized(void)
 		CHECK(field(window_line(2, 0), " h=") < field(window_line(2, 1), " h="));
 		CHECK(field(window_line(2, 1), " h=") > field(window_line(1, 1), " h="));
 	}
+	/* filled, a click on the title of the window behind brings it to the front step: each window
+	 * at the place and size of its step, none rounded down to its rows by the click */
+	{
+		char script[512];
+		int i;
+
+		usePrefs("{ MaximizeKey = \"Alt+Shift+M\"; }\n");
+		CHECK_INT(run(TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\n"
+			      "key alt+shift+m\nwait 400\necho ---\nwindows\n"), 0);
+		snprintf(script, sizeof(script),
+			 TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\n"
+			 "key alt+shift+m\nwait 400\necho ---\nwindows\n"
+			 "move %d %d\nclick\nwait 400\necho ---\nwindows\n",
+			 field(window_line(2, 1), " x=") + 60, field(window_line(2, 1), " y=") + 8);
+		CHECK_INT(run(script), 0);
+		endPrefs();
+		for (i = 0; i < 2; i++) {
+			CHECK_INT(field(window_line(3, i), " x="), field(window_line(2, i), " x="));
+			CHECK_INT(field(window_line(3, i), " y="), field(window_line(2, i), " y="));
+			CHECK_INT(field(window_line(3, i), " w="), field(window_line(2, i), " w="));
+			CHECK_INT(field(window_line(3, i), " h="), field(window_line(2, i), " h="));
+		}
+	}
 	/* no group: cascaded with nothing selected, or the selection undone afterwards, the window
 	 * maximized alone, the other where the cascade put it */
 	{
@@ -1061,7 +1184,7 @@ static void testCascadeMaximized(void)
 /*
  * A cascade held by its window in front: Alt and the first button drag it
  * whole, Alt and the third button resize every window of it to the same
- * size, a step apart as before; ArrangeRotateKey still turns it afterwards.
+ * size, a step apart as before; ArrangeNextKey still turns it afterwards.
  * Dragged by the title bar, the window in front goes alone.
  */
 static void testCascadeGroup(void)
@@ -1072,7 +1195,7 @@ static void testCascadeGroup(void)
 		      "wait 200\necho ---\nwindows\n"
 		      "move 400 350\nkeydown Alt_L\npress right\nmove 420 370\nmove 500 450\nrelease right\nkeyup Alt_L\n"
 		      "wait 800\necho ---\nwindows\n"
-		      "key alt+shift+r\nwait 400\necho ---\nwindows\n"), 0);
+		      "key alt+shift+greater\nwait 400\necho ---\nwindows\n"), 0);
 	{
 		int i, step = field(window_line(2, 1), " y=") - field(window_line(2, 0), " y=");
 
@@ -1114,7 +1237,7 @@ static void testCascadeGroup(void)
 		CHECK_INT(field(window_line(2, 1), " y="), by[1]);
 	}
 	/* the resize bar of the window in front, 80 pixels down: both windows taller, the step kept;
-	 * ArrangeRotateKey after it leaves their size alone */
+	 * ArrangeNextKey after it leaves their size alone */
 	{
 		char script[512];
 		int step, x, y, h0;
@@ -1127,7 +1250,7 @@ static void testCascadeGroup(void)
 		snprintf(script, sizeof(script),
 			 TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\n"
 			 "move %d %d\npress\nmove %d %d\nmove %d %d\nrelease\nwait 800\necho ---\nwindows\n"
-			 "key alt+shift+r\nwait 600\necho ---\nwindows\n",
+			 "key alt+shift+greater\nwait 600\necho ---\nwindows\n",
 			 x, y, x, y + 10, x, y + 80);
 		CHECK_INT(run(script), 0);
 		CHECK(field(window_line(2, 0), " h=") > h0 + 40);
@@ -1779,6 +1902,9 @@ int main(void)
 	RUN(testArrange);
 	RUN(testCascadeGroup);
 	RUN(testCascadeMaximized);
+	RUN(testCascadePrevNext);
+	RUN(testCascadeFilledTurnWhole);
+	RUN(testSelectedSidesOverTitle);
 	RUN(testTwoGroups);
 	RUN(testGridGroup);
 	RUN(testSloppyFocus);

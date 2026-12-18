@@ -155,6 +155,7 @@ struct wm_server {
 	struct wlr_box grab_geobox;
 	uint32_t resize_edges;
 	bool grab_restore;	/* a maximized, fullscreen or tiled window: restored once dragged far enough */
+	bool grab_loosen;	/* moved: no longer told it is arranged once it really goes (but one of a group) */
 	double grab_start_x, grab_start_y;
 	uint32_t title_click_time;	/* double clicks on title bars */
 	struct wm_view *title_click_view;
@@ -205,6 +206,7 @@ struct wm_view {
 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_handle;	/* the window to capture (shot.c) */
 	struct wlr_scene_buffer *title, *resizebar;	/* drawn by libwings */
 	struct wlr_scene_rect *sides[2];	/* the frame's sides along the window, outside it: left, right */
+	bool sides_over;	/* selected: the sides grown inward, over the window (frame.c) */
 	struct wlr_scene_tree *shadow;	/* the soft look: under the frame, its pieces around it (WindowShadow) */
 	struct wlr_scene_buffer *shadow_piece[8];
 	int shadow_set;	/* the pieces shown: 0 none, 1 an unfocused window's, 2 the focused one's */
@@ -373,6 +375,9 @@ struct wl_client *view_client(struct wm_view *view);
 void view_set_size(struct wm_view *view, int width, int height);	/* 0, 0: the client picks */
 /* a resize with the pointer: the geometry box wanted, sent once the client drew the last one */
 void view_resize_to(struct wm_view *view, const struct wlr_box *want);
+void view_place_sized(struct wm_view *view, int x, int y, int width, int height);	/* moved once it draws that size */
+void view_placed(struct wm_view *view, int *x, int *y);	/* where it is, or goes once drawn */
+void view_settle_place(struct wm_view *view);	/* the place asked now, its size drawn or not */
 void view_resize_done(struct wm_view *view);	/* the button let go: the last size wanted sent */
 void view_set_activated(struct wm_view *view, bool activated);
 void view_set_resizing(struct wm_view *view, bool resizing);
@@ -492,13 +497,14 @@ void shot_view_unmapped(struct wm_view *view);
 enum arrange_mode { ARRANGE_CASCADE, ARRANGE_GRID, ARRANGE_SIDE_BY_SIDE, ARRANGE_STACKED };
 void arrange_windows(struct wm_server *server, struct wm_view *focused, enum arrange_mode mode);
 void arrange_select_all(struct wm_server *server, struct wm_view *focused);
-void arrange_rotate(struct wm_server *server, struct wm_view *focused);
+void arrange_rotate(struct wm_server *server, struct wm_view *focused, bool back);	/* back: the other way */
 bool arrange_together(struct wm_view *a, struct wm_view *b);	/* the selection carries them together: one group, or none */
 bool arrange_raise_group(struct wm_view *view);	/* one of a group raised: the whole group in front */
 int arrange_group_color(struct wm_view *view);	/* its group's selection color (WMDecoration.group), 0: none */
 void arrange_shuffle_colors(struct wm_view *focused);	/* ShuffleGroupColorsKey: its group another color, none twice */
 void arrange_grab_begin(struct wm_view *view);	/* the cascade follows a window dragged or resized */
 bool arrange_grabbing(struct wm_view *view);
+bool arrange_grouped(struct wm_view *view);	/* one of a group still as it was arranged */
 void arrange_grab_moved(struct wm_view *view, int dx, int dy);
 void arrange_grab_resized(struct wm_view *view, const struct wlr_box *geo);
 void arrange_grab_end(void);

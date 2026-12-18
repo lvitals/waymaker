@@ -202,6 +202,16 @@ static void place_rect(struct wm_view *view, int i, int x, int y, int w, int h, 
 	wlr_scene_node_set_enabled(&view->sides[i]->node, true);
 }
 
+/* a selected window's sides, grown inward: over the window's surfaces (raised again whenever they are) */
+static void frame_sides_over(struct wm_view *view)
+{
+	int i;
+
+	for (i = 0; i < 2; i++)
+		if (view->sides_over && view->sides[i])
+			wlr_scene_node_raise_to_top(&view->sides[i]->node);
+}
+
 /*
  * The sides of the frame, `height` pixels from the top of the title bar, the
  * resize bar `rh` of them: one line of the outline's color on each side of
@@ -220,6 +230,7 @@ void frame_sides(struct wm_view *view, int height, int rh)
 	float rgba[4];
 
 	if (!show) {
+		view->sides_over = false;
 		for (i = 0; i < 2; i++)
 			if (view->sides[i])
 				wlr_scene_node_set_enabled(&view->sides[i]->node, false);
@@ -231,9 +242,8 @@ void frame_sides(struct wm_view *view, int height, int rh)
 		in = WMDecorationSelectedWidth(paintScreen) - s;
 	place_rect(view, 0, -s, th, s + in, down, rgba);
 	place_rect(view, 1, w - in, th, s + in, down, rgba);
-	for (i = 0; i < 2; i++)
-		if (in && view->sides[i])
-			wlr_scene_node_raise_to_top(&view->sides[i]->node);	/* over the window's surfaces */
+	view->sides_over = in > 0;
+	frame_sides_over(view);
 }
 
 /*
@@ -513,6 +523,7 @@ static void frame_layout(struct wm_view *view)
 	}
 	/* the client's popups (menus, lists) open over the title and resize bars, not under them */
 	wlr_scene_node_raise_to_top(&view->content->node);
+	frame_sides_over(view);	/* the title changed (a spinner in it): the selected sides not hidden under the window */
 }
 
 /* (re)draws the frame; a window rolling up or down keeps its place of the animation */

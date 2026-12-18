@@ -1870,7 +1870,10 @@ msgstr ""
 msgid "Select all windows of the screen"
 msgstr ""
 
-msgid "Rotate the arranged windows (the next one in front of the cascade)"
+msgid "Next arranged window (the one behind comes to the front of the cascade)"
+msgstr ""
+
+msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr ""
 
 msgid "Another selection color for the group of the focused window"

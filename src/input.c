@@ -457,6 +457,11 @@ static void keyboard_key(struct wl_listener *listener, void *data)
 		if (nbase > 0 && !kbdmove_active() && !server->switcher.active && (mods & WLR_MODIFIER_SHIFT)) {
 			for (i = 0; i < nbase; i++)
 				handled = handle_keybinding(server, mods, base[i]) || handled;
+			/* none: what Shift makes of it (Mod+Shift+less, typed by Shift and the comma key on
+			 * some keyboards, a key of its own on others) */
+			for (i = 0; !handled && i < nsyms; i++)
+				if (syms[i] != base[0])
+					handled = handle_keybinding(server, mods, syms[i]);
 		} else {
 			/* the media keys when nothing bound them: volume, brightness (mediakeys.c) */
 			for (i = 0; i < nsyms; i++)
@@ -1125,6 +1130,16 @@ static void process_cursor_move(struct wm_server *server)
 			return;
 		server->grab_restore = false;
 		view_drag_restore(moved);
+	}
+	/* really moved: told it is arranged no more, unless its group goes with it (input.c, arrange.c) */
+	if (server->grab_loosen && (server->cursor->x != server->grab_start_x || server->cursor->y != server->grab_start_y)) {
+		server->grab_loosen = false;
+		view_settle_place(moved);	/* a place asked by the click (a cascade turned): there now */
+		wl_list_for_each(v, &server->views, link)
+			if (v != moved && v->selected)
+				view_settle_place(v);	/* the selection carried with it */
+		if (!arrange_grouped(moved))
+			view_set_arranged(moved, false);
 	}
 	/* the edges snap (the workspace beside after a rest there), or flip at once without snapping;
 	 * the workspace map open: neither, the window goes to the workspace it is let go over */

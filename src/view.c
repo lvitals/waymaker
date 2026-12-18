@@ -192,6 +192,57 @@ void view_resize_to(struct wm_view *view, const struct wlr_box *want)
 		view->rz.queued = true;
 }
 
+/*
+ * The frame to x, y (its top left, the title bar's) with the window at a
+ * new size: moved when the client has drawn that size, place and size
+ * together (a cascade turned or filled: no window at its new place with
+ * its old size for a frame). X11 windows and a size it has already: at once.
+ */
+void view_place_sized(struct wm_view *view, int x, int y, int width, int height)
+{
+	const struct wlr_box *g = view_geometry(view);
+
+	if (view->toplevel == NULL) {
+		wlr_scene_node_set_position(&view->scene_tree->node, x, y);
+		view_set_size(view, width, height);
+		return;
+	}
+	if (g->width == width && g->height == height && !view->rz.following) {
+		wlr_scene_node_set_position(&view->scene_tree->node, x, y);	/* its size already: only the place */
+		return;
+	}
+	view->rz.following = true;
+	view->rz.queued = false;
+	view->rz.edges = 0;	/* its top left where asked, whatever size it draws */
+	view->rz.anchor = (struct wlr_box){ x, y + frame_title_height(view), width, height };
+	view->rz.want = view->rz.anchor;
+	view->rz.serial = wlr_xdg_toplevel_set_size(view->toplevel, width, height);
+}
+
+/* a place asked with a new size not drawn yet (view_place_sized): there now, held by the pointer */
+void view_settle_place(struct wm_view *view)
+{
+	if (!view->rz.following || view->rz.edges != 0)
+		return;
+	wlr_scene_node_set_position(&view->scene_tree->node, view->rz.anchor.x,
+				    view->rz.anchor.y - frame_title_height(view));
+	view->rz.following = false;
+	view->rz.queued = false;
+}
+
+/* the frame's place: where it is, or where it goes once its new size is drawn (view_place_sized) */
+void view_placed(struct wm_view *view, int *x, int *y)
+{
+	/* a resize by the pointer drags an edge: edges 0, a place asked */
+	if (view->rz.following && view->rz.edges == 0) {
+		*x = view->rz.anchor.x;
+		*y = view->rz.anchor.y - frame_title_height(view);
+		return;
+	}
+	*x = view->scene_tree->node.x;
+	*y = view->scene_tree->node.y;
+}
+
 void view_resize_done(struct wm_view *view)
 {
 	if (view->toplevel == NULL || !view->rz.following)
@@ -437,7 +488,10 @@ void view_begin_interactive(struct wm_view *view, enum cursor_mode mode, uint32_
 		return;
 	if (mode == CURSOR_RESIZE && view->tile != SNAP_NONE)
 		set_tile_state(view, SNAP_NONE);	/* resized by hand: no longer tiled */
-	view_set_arranged(view, false);	/* arranged: by hand from now on */
+	/* arranged: by hand from now on; moved, once it really goes (a click on the title only raises it) */
+	if (mode == CURSOR_RESIZE)
+		view_set_arranged(view, false);
+	server->grab_loosen = mode == CURSOR_MOVE;
 	/* resized, by any edge: its arrangement with it; moved, only MouseMod's drag takes it along (input.c) */
 	arrange_grab_begin(mode == CURSOR_RESIZE ? view : NULL);
 	/*
@@ -467,9 +521,14 @@ void view_begin_interactive(struct wm_view *view, enum cursor_mode mode, uint32_
 			return;
 		}
 	}
-	/* a resize the client had not drawn yet: this grab places the frame now */
-	view->rz.following = false;
-	view->rz.queued = false;
+	/* a resize the client had not drawn yet: this grab places the frame now; a place asked with
+	 * it (a cascade turned by this click) kept for a move until the pointer really moves */
+	if (mode == CURSOR_RESIZE)
+		view_settle_place(view);
+	if (mode == CURSOR_RESIZE || view->rz.edges != 0) {
+		view->rz.following = false;
+		view->rz.queued = false;
+	}
 	server->grabbed_view = view;
 	server->grab_mode = mode;
 	server->grab_restore = mode == CURSOR_MOVE && (view->maximized || view->fullscreen || view->tile != SNAP_NONE);
@@ -483,8 +542,11 @@ void view_begin_interactive(struct wm_view *view, enum cursor_mode mode, uint32_
 	 */
 	wlr_seat_pointer_notify_clear_focus(server->seat);
 	if (mode == CURSOR_MOVE) {
-		server->grab_x = server->cursor->x - view->scene_tree->node.x;
-		server->grab_y = server->cursor->y - view->scene_tree->node.y;
+		int px, py;
+
+		view_placed(view, &px, &py);	/* from where it goes: its new size drawn or not */
+		server->grab_x = server->cursor->x - px;
+		server->grab_y = server->cursor->y - py;
 	} else {
 		/* the window geometry in the layout: under the title bar */
 		struct wlr_box box = { view->scene_tree->node.x, view->scene_tree->node.y + th, geo->width,

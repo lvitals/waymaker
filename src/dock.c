@@ -3686,7 +3686,17 @@ static void activate(struct tile *t)
 	}
 	/* every window of the application forward, the last used one on top */
 	for (i = n - 1; i >= 0; i--) {
-		view_activate(views[i]);
+		bool later = false;
+		int j;
+
+		/* one of a group: the group comes forward with the last of them activated, once (a
+		 * cascade turned once, not for each of its windows) */
+		if (arrange_grouped(views[i]))
+			for (j = 0; j < i; j++)
+				if (arrange_grouped(views[j]) && arrange_together(views[i], views[j]))
+					later = true;
+		if (!later)
+			view_activate(views[i]);
 	}
 }
 

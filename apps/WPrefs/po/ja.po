@@ -3119,8 +3119,11 @@ msgstr "ウィンドウの整列"
 msgid "A selection color for each group of selected windows"
 msgstr "選択したウィンドウのグループごとに選択色を付ける"
 
-msgid "Rotate the arranged windows (the next one in front of the cascade)"
-msgstr "整列したウィンドウを回す（次のウィンドウを重ねて表示の前面に）"
+msgid "Next arranged window (the one behind comes to the front of the cascade)"
+msgstr "次の整列したウィンドウ（後ろのウィンドウを重ねて表示の前面に）"
+
+msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
+msgstr "前の整列したウィンドウ（最後尾のウィンドウを重ねて表示の前面に）"
 
 msgid "Another selection color for the group of the focused window"
 msgstr "アクティブなウィンドウのグループに別の選択色を付ける"
