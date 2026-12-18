@@ -962,6 +962,7 @@ static void testArrange(void)
  * A cascade held by its window in front: Alt and the first button drag it
  * whole, Alt and the third button resize every window of it to the same
  * size, a step apart as before; ArrangeRotateKey still turns it afterwards.
+ * Dragged by the title bar, the window in front goes alone.
  */
 static void testCascadeGroup(void)
 {
@@ -991,6 +992,26 @@ static void testCascadeGroup(void)
 		/* still a cascade: turned, the front place the same */
 		CHECK_INT(field(window_line(5, 0), " y="), field(window_line(4, 0), " y="));
 		CHECK_INT(field(window_line(5, 1), " y="), field(window_line(4, 1), " y="));
+	}
+	/* the title bar of the window in front: that window alone */
+	{
+		char script[512];
+		int x = field(window_line(2, 0), " x=") + 60, y = field(window_line(2, 0), " y=") + 8, i;
+		int bx[2], by[2];
+
+		for (i = 0; i < 2; i++) {
+			bx[i] = field(window_line(2, i), " x=");
+			by[i] = field(window_line(2, i), " y=");
+		}
+		snprintf(script, sizeof(script),
+			 TWO_TERMINALS "key alt+shift+c\nwait 400\n"
+			 "move %d %d\npress\nmove %d %d\nmove %d %d\nrelease\nwait 200\necho ---\nwindows\n",
+			 x, y, x + 20, y + 10, x + 100, y + 50);
+		CHECK_INT(run(script), 0);
+		CHECK_INT(field(window_line(2, 0), " x="), bx[0] + 100);
+		CHECK_INT(field(window_line(2, 0), " y="), by[0] + 50);
+		CHECK_INT(field(window_line(2, 1), " x="), bx[1]);
+		CHECK_INT(field(window_line(2, 1), " y="), by[1]);
 	}
 }
 

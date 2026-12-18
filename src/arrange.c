@@ -446,11 +446,12 @@ void arrange_rotate(struct wm_server *s)
 }
 
 /*
- * A window of the cascade, still as it was arranged, dragged (MouseMod and
- * the first button, the title bar) or resized (MouseMod and the third
- * button, the resize bar): the whole cascade goes with it, every window at
- * the size of the one held, a step apart as before. Let go, the cascade is
- * where it was left: ArrangeRotateKey and the way back go on from there.
+ * A window of the cascade, still as it was arranged, dragged with MouseMod
+ * and the first button or resized with MouseMod and the third: the whole
+ * cascade goes with it, every window at the size of the one held, a step
+ * apart as before. Let go, the cascade is where it was left:
+ * ArrangeRotateKey and the way back go on from there. Held by the title
+ * bar or the resize bar (NULL here), the window alone.
  */
 void arrange_grab_begin(struct wm_view *view)
 {

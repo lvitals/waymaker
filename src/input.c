@@ -1804,6 +1804,7 @@ static void cursor_button(struct wl_listener *listener, void *data)
 		/* Mod+button 1 moves, Mod+button 3 resizes from the nearest corner */
 		if (event->button == 0x110) {	/* BTN_LEFT */
 			view_begin_interactive(view, CURSOR_MOVE, 0);
+			arrange_grab_begin(view);	/* one of a cascade: all of it */
 			return;
 		}
 		if (event->button == 0x111) {	/* BTN_RIGHT */
@@ -1814,6 +1815,7 @@ static void cursor_button(struct wl_listener *listener, void *data)
 				(server->cursor->y < cy ? WLR_EDGE_TOP : WLR_EDGE_BOTTOM);
 
 			view_begin_interactive(view, CURSOR_RESIZE, edges);
+			arrange_grab_begin(view);	/* one of a cascade: every window at its size */
 			return;
 		}
 	}
