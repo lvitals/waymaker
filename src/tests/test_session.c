@@ -1015,11 +1015,11 @@ static void testCascadeMaximized(void)
 			      (field(window_line(6, i), " x=") == field(window_line(1, 1), " x=") &&
 			       field(window_line(6, i), " y=") == field(window_line(1, 1), " y=")));
 	}
-	/* by the mouse: a double click on the title of the window behind fills the cascade, the
+	/* by the mouse: a double click on the title of the window in front fills the cascade, the
 	 * larger one still behind, the one in front smaller by a step, both title bars in sight */
 	{
 		char script[512];
-		int x = field(window_line(2, 1), " x=") + 60, y = field(window_line(2, 1), " y=") + 8, i;
+		int x = field(window_line(2, 0), " x=") + 60, y = field(window_line(2, 0), " y=") + 8, i;
 		int step = field(window_line(2, 0), " y=") - field(window_line(2, 1), " y=");
 
 		snprintf(script, sizeof(script),
@@ -1142,8 +1142,9 @@ static void testCascadeGroup(void)
  * FocusNextKey) make a cascade, the other two selected are put side by
  * side over it, each group with its own arrangement and selection color.
  * A window of the cascade raised (RaiseKey, Alt+Shift+U here) brings both
- * of its windows in front of the other group's; SelectAllKey on it undoes
- * that group alone.
+ * of its windows in front of the other group's, turned until it is the one
+ * in front; SelectAllKey on it undoes that group alone. The terminal's
+ * tile in the dock brings the groups forward in turn, the cascade still one.
  */
 #define FOUR_TERMINALS \
 	"spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n" \
@@ -1201,6 +1202,33 @@ static void testTwoGroups(void)
 			CHECK(strstr(window_line(5, 2 + i), " selected") != NULL);
 			CHECK(field(window_line(5, 2 + i), " color=") > 0);
 		}
+	}
+	/* the terminal's tile in the dock, clicked again and again: the groups in front in turn, the
+	 * cascade a cascade (the terminal in front of it, the other a step behind), the window on top
+	 * focused */
+	CHECK_INT(run(FOUR_TERMINALS "move 992 288\nclick\nwait 400\necho ---\nwindows\n"
+		      "click\nwait 400\necho ---\nwindows\nclick\nwait 400\necho ---\nwindows\n"
+		      "click\nwait 400\necho ---\nwindows\n"), 0);
+	{
+		int cascades = 0, sides = 0;
+
+		for (n = 4; n < 8; n++) {
+			const char *a = window_line(n, 0), *b = window_line(n, 1);
+
+			CHECK(strstr(a, " focused") != NULL);
+			CHECK_INT(field(a, " color="), field(b, " color="));
+			if (field(a, " y=") == field(b, " y=")) {
+				sides++;
+			} else {
+				cascades++;
+				CHECK(field(a, " y=") > field(b, " y="));	/* in front: the lower step */
+				CHECK_INT(field(a, " w="), field(b, " w="));
+			}
+			if (n > 4)	/* the other group each time */
+				CHECK(field(a, " color=") != field(window_line(n - 1, 0), " color="));
+		}
+		CHECK_INT(cascades, 2);
+		CHECK_INT(sides, 2);
 	}
 	endPrefs();
 }

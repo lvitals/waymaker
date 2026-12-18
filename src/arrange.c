@@ -91,6 +91,8 @@ struct group {
 static struct group groups[MAX_GROUPS];
 static bool busy;	/* arranging: each window raised by itself (arrange_raise_group) */
 
+static void turn(struct group *g);
+
 /* a group dragged or resized by one of its windows (arrange_grab_begin) */
 static struct {
 	struct group *g;
@@ -580,8 +582,10 @@ void arrange_windows(struct wm_server *s, struct wm_view *focused, enum arrange_
 /*
  * A window of a group raised (clicked, focused, its title bar, its
  * application's tile in the dock): the whole group in front of the other
- * windows, in the order it had, the window itself on top. False: not one
- * of a group, raised alone.
+ * windows. A cascade stays one: turned (as by ArrangeRotateKey) until the
+ * window is the one in front, the others behind it step by step; in a
+ * grid the window on top of the others. False: not one of a group, raised
+ * alone.
  */
 bool arrange_raise_group(struct wm_view *view)
 {
@@ -591,6 +595,15 @@ bool arrange_raise_group(struct wm_view *view)
 
 	if (busy || (g = group_of(view)) == NULL || g->count < 2)
 		return false;
+	if (g->mode == ARRANGE_CASCADE) {
+		for (i = 0; i < g->count && g->list[g->count - 1].view != view; i++)
+			turn(g);
+		busy = true;
+		for (i = 0; i < g->count; i++)	/* back to front, in the order of the steps */
+			view_raise(g->list[i].view);
+		busy = false;
+		return true;
+	}
 	busy = true;
 	n = members(view->server, g, views);
 	for (i = 0; i < n; i++)
@@ -669,16 +682,12 @@ void arrange_select_all(struct wm_server *s, struct wm_view *focused)
  * step forward, the new one in front focused, every window at the size it
  * has; in the grid, columns and rows, each window to the next cell.
  */
-void arrange_rotate(struct wm_server *s, struct wm_view *focused)
+static void turn(struct group *g)
 {
 	struct wlr_box cells[MAX_ARRANGED];
 	struct arranged front;
-	struct group *g = target_group(s, focused);
-	int n, i;
+	int n = g->count, i;
 
-	if (g == NULL || g->count < 2)
-		return;
-	n = g->count;
 	for (i = 0; i < n; i++)
 		cells[i] = g->list[i].cell;
 	front = g->list[n - 1];
@@ -703,8 +712,17 @@ void arrange_rotate(struct wm_server *s, struct wm_view *focused)
 		a->y = a->view->scene_tree->node.y;
 	}
 	busy = false;
+}
+
+void arrange_rotate(struct wm_server *s, struct wm_view *focused)
+{
+	struct group *g = target_group(s, focused);
+
+	if (g == NULL || g->count < 2)
+		return;
+	turn(g);
 	if (g->mode == ARRANGE_CASCADE)
-		view_focus(g->list[n - 1].view, view_surface(g->list[n - 1].view));
+		view_focus(g->list[g->count - 1].view, view_surface(g->list[g->count - 1].view));
 }
 
 /*
