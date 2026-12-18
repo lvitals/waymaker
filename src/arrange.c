@@ -705,8 +705,9 @@ void arrange_view_gone(struct wm_view *view)
 }
 
 /*
- * SelectAllKey on a window of a group: that group undone, its windows no
- * longer selected (where they are), the other groups as they were.
+ * SelectAllKey on a window of a group: that group undone, its windows still
+ * selected in the selection color of the theme (where they are), the other
+ * groups as they were; again, none of them selected (as below).
  * Elsewhere: every window an arrangement would take on the monitor of the
  * focused window (the pointer's when none) and of no group selected; all
  * of them selected already: none of them. The windows of the groups stay
@@ -724,8 +725,7 @@ void arrange_select_all(struct wm_server *s, struct wm_view *focused)
 		n = g->count;
 		g->count = 0;	/* no longer a group */
 		for (i = 0; i < n; i++)
-			if (g->list[i].view->selected)
-				view_toggle_selected(g->list[i].view);
+			frame_update(g->list[i].view);	/* the theme's selection color again */
 		return;
 	}
 	output = output_of(s, focused && arrangeable(focused) ? focused : NULL);

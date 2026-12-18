@@ -1143,7 +1143,8 @@ static void testCascadeGroup(void)
  * side over it, each group with its own arrangement and selection color.
  * A window of the cascade raised (RaiseKey, Alt+Shift+U here) brings both
  * of its windows in front of the other group's, turned until it is the one
- * in front; SelectAllKey on it undoes that group alone. The terminal's
+ * in front; SelectAllKey on it undoes that group alone (its windows in
+ * the theme's selection color). The terminal's
  * tile in the dock brings the groups forward in turn, the cascade still one.
  */
 #define FOUR_TERMINALS \
@@ -1194,10 +1195,10 @@ static void testTwoGroups(void)
 		CHECK(field(window_line(4, 0), " y=") != field(window_line(4, 1), " y="));
 		CHECK_INT(field(window_line(4, 0), " w="), field(window_line(4, 1), " w="));
 		CHECK_INT(field(window_line(4, 2), " y="), field(window_line(4, 3), " y="));
-		/* SelectAllKey on it: its group undone, no longer selected nor of a color; the other
-		 * group still selected, of its color */
+		/* SelectAllKey on it: its group undone, still selected in the theme's color (none of its own);
+		 * the other group still selected, of its color */
 		for (i = 0; i < 2; i++) {
-			CHECK(strstr(window_line(5, i), " selected") == NULL);
+			CHECK(strstr(window_line(5, i), " selected") != NULL);
 			CHECK_INT(field(window_line(5, i), " color="), 0);
 			CHECK(strstr(window_line(5, 2 + i), " selected") != NULL);
 			CHECK(field(window_line(5, 2 + i), " color=") > 0);
