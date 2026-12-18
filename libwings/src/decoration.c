@@ -368,6 +368,63 @@ void W_PaintCloseButton(WMScreen *scr, WMPainter *p, int x, int y, int size, Boo
 	paintWMakerButton(scr, p, WMDecoButtonClose, x, y, size, pushed, False);
 }
 
+/*
+ * The selection color of a group of windows (WMDecoration.group): the
+ * selection color itself for none, else its strength and lightness at
+ * another hue, each group the golden angle (137.5 degrees) further round
+ * the circle from the one before, so that any number of groups keep apart
+ * and the first ones are far from each other (blue, then orange, green,
+ * purple...). A gray or white selection color takes a strength first, for
+ * the hues to show. Kept for the next frames: a few at a time.
+ */
+#define GROUP_COLORS 16
+
+static WMColor *groupColor(WMScreen *scr, WMColor *base, int group)
+{
+	static struct {
+		RColor base;
+		int group;
+		WMColor *color;
+	} cache[GROUP_COLORS];
+	static int next;
+	RColor rc, out;
+	RHSVColor hsv;
+	WMColor *c;
+	int i;
+
+	if (base == NULL || group <= 0)
+		return base;
+	rc = WMGetRColorFromColor(base);
+	for (i = 0; i < GROUP_COLORS; i++)
+		if (cache[i].color && cache[i].group == group && cache[i].base.red == rc.red &&
+		    cache[i].base.green == rc.green && cache[i].base.blue == rc.blue)
+			return cache[i].color;
+	RRGBtoHSV(&rc, &hsv);
+	if (hsv.saturation < 96) {
+		hsv.saturation = 160;
+		if (hsv.value < 128)
+			hsv.value = 200;
+	}
+	hsv.hue = (unsigned short)((hsv.hue + (long long)group * 137508 / 1000) % 360);
+	RHSVtoRGB(&hsv, &out);
+	out.alpha = 255;
+	c = WMCreateColorWithRColor(scr, &out);
+	if (cache[next].color)
+		WMReleaseColor(cache[next].color);
+	cache[next].base = rc;
+	cache[next].group = group;
+	cache[next].color = c;
+	next = (next + 1) % GROUP_COLORS;
+	return c;
+}
+
+WMColor *WMDecorationGroupColor(WMScreen *scr, int group)
+{
+	W_DecoConfig *dc = config(scr);
+
+	return groupColor(scr, scr->themed ? scr->selected : dc->border[2] ? dc->border[2] : scr->white, group);
+}
+
 #define SELECTED_WIDTH 3	/* a selected window's outline: seen at a glance among the others */
 
 /*
@@ -384,9 +441,9 @@ static void paintBorder(WMScreen *scr, W_DecoConfig *dc, const WMDecoration *d, 
 	int width = d->selected ? SELECTED_WIDTH : 1, w = (int)d->width, i;
 
 	if (scr->themed)
-		c = d->selected ? scr->selected : NULL;
+		c = d->selected ? groupColor(scr, scr->selected, d->group) : NULL;
 	else
-		c = d->selected && dc->border[2] ? dc->border[2] : d->focused && dc->border[1] ? dc->border[1] :
+		c = d->selected && dc->border[2] ? groupColor(scr, dc->border[2], d->group) : d->focused && dc->border[1] ? dc->border[1] :
 			dc->border[0];
 	if (scr->look.soft) {
 		/*
@@ -452,8 +509,8 @@ static WMColor *sideColor(WMScreen *scr, const WMDecoration *d)
 	W_DecoConfig *dc = config(scr);
 
 	if (scr->themed)
-		return d->selected ? scr->selected : scr->darkGray;
-	return d->selected && dc->border[2] ? dc->border[2] : d->focused && dc->border[1] ? dc->border[1] :
+		return d->selected ? groupColor(scr, scr->selected, d->group) : scr->darkGray;
+	return d->selected && dc->border[2] ? groupColor(scr, dc->border[2], d->group) : d->focused && dc->border[1] ? dc->border[1] :
 		dc->border[0] ? dc->border[0] : scr->black;
 }
 
@@ -562,9 +619,12 @@ void WMPaintDecorationTitle(WMScreen *scr, const WMDecoration *d, uint32_t *pixe
 		RReleaseImage(texture);
 	WMPainterPopClip(&p);
 	if (d->selected && !scr->themed && dc->border[2] == NULL) {
-		/* selected: a white border inside the title bar, as the selected frames of Window Maker */
-		WMPaintRect(&p, scr->white, 0, 0, d->width, (unsigned)th);
-		WMPaintRect(&p, scr->white, 1, 1, d->width - 2, (unsigned)th - 2);
+		/* selected: a white border inside the title bar, as the selected frames of Window Maker (a
+		 * group's: of its color) */
+		WMColor *in = groupColor(scr, scr->white, d->group);
+
+		WMPaintRect(&p, in, 0, 0, d->width, (unsigned)th);
+		WMPaintRect(&p, in, 1, 1, d->width - 2, (unsigned)th - 2);
 	}
 	paintBorder(scr, dc, d, &p, th, True);
 }

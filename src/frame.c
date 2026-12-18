@@ -154,6 +154,8 @@ static void decoration_of(struct wm_view *view, WMDecoration *d)
 	d->hoverButton = view->hover_buttons;
 	d->pressed = view->pressed_button;
 	d->selected = view->selected;
+	if (view->selected && defaults_bool("GroupSelectionColors", true))
+		d->group = arrange_group_color(view);	/* each group of arranged windows its own color */
 	if (view_fixed_size(view) && !view->maximized)
 		d->hidden |= 1u << WMDecoButtonMaximize;	/* one size: nothing to maximize */
 	{
@@ -448,6 +450,7 @@ static void frame_layout(struct wm_view *view)
 	    view->painted.maximized == view->maximized && view->title &&
 	    view->title->node.x == -frame_side_width(view) && view->painted.hover == view->hover_buttons &&
 	    view->painted.pressed == view->pressed_button && view->painted.selected == view->selected &&
+	    view->painted.group == d.group &&
 	    view->painted.fixed == view_fixed_size(view) && view->title &&
 	    strcmp(view->painted.title ? view->painted.title : "", d.title ? d.title : "") == 0) {
 		/* nothing to repaint: only the resize bar follows the height */
@@ -469,6 +472,7 @@ static void frame_layout(struct wm_view *view)
 	view->painted.hover = view->hover_buttons;
 	view->painted.pressed = view->pressed_button;
 	view->painted.selected = view->selected;
+	view->painted.group = d.group;
 	view->painted.fixed = view_fixed_size(view);
 	free(view->painted.title);
 	view->painted.title = d.title ? strdup(d.title) : NULL;
@@ -982,8 +986,13 @@ struct wlr_buffer *frame_switcher_buffer(struct wm_view **views, int count, int 
 			WMPixmap *icon = app_icon(view_app_id(views[i]));
 
 			if (i == selected) {
+				/* its outline white; a window of a group of its group's color, as its frame */
+				int group = views[i]->selected && defaults_bool("GroupSelectionColors", true) ?
+					arrange_group_color(views[i]) : 0;
+				WMColor *outline = group > 0 ? WMDecorationGroupColor(paintScreen, group) : white;
+
 				WMPaintFillRect(p, highlight, cx + 2, cy + 2, SWITCH_CELL - 4, SWITCH_CELL - 4);
-				WMPaintRect(p, white, cx + 2, cy + 2, SWITCH_CELL - 4, SWITCH_CELL - 4);
+				WMPaintRect(p, outline, cx + 2, cy + 2, SWITCH_CELL - 4, SWITCH_CELL - 4);
 			}
 			if (icon) {
 				WMSize s = WMGetPixmapSize(icon);

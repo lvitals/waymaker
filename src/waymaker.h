@@ -246,6 +246,7 @@ struct wm_view {
 	} rz;
 	struct {	/* what the frame buffers show */
 		bool valid, focused, maximized, selected, fixed;
+		int group;	/* the selection color of its group */
 		int width, pressed, hover;
 		char *title;
 	} painted;
@@ -491,7 +492,10 @@ void shot_view_unmapped(struct wm_view *view);
 enum arrange_mode { ARRANGE_CASCADE, ARRANGE_GRID, ARRANGE_SIDE_BY_SIDE, ARRANGE_STACKED };
 void arrange_windows(struct wm_server *server, struct wm_view *focused, enum arrange_mode mode);
 void arrange_select_all(struct wm_server *server, struct wm_view *focused);
-void arrange_rotate(struct wm_server *server);
+void arrange_rotate(struct wm_server *server, struct wm_view *focused);
+bool arrange_together(struct wm_view *a, struct wm_view *b);	/* the selection carries them together: one group, or none */
+bool arrange_raise_group(struct wm_view *view);	/* one of a group raised: the whole group in front */
+int arrange_group_color(struct wm_view *view);	/* its group's selection color (WMDecoration.group), 0: none */
 void arrange_grab_begin(struct wm_view *view);	/* the cascade follows a window dragged or resized */
 bool arrange_grabbing(struct wm_view *view);
 void arrange_grab_moved(struct wm_view *view, int dx, int dy);
@@ -500,6 +504,7 @@ void arrange_grab_end(void);
 bool arrange_grid_grab(struct wm_view *view);	/* the grid held: its window alone moves, resized here */
 void arrange_leader_drawn(struct wm_view *view);
 void arrange_view_gone(struct wm_view *view);
+bool arrange_toggle_maximized(struct wm_view *view);	/* one of a cascade group: the whole cascade fills the room */
 
 /* keys.c -- the rest of Window Maker's key shortcuts */
 bool keys_shortcut(struct wm_server *server, struct wm_view *focused, uint32_t mods, xkb_keysym_t sym);

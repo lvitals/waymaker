@@ -3761,5 +3761,8 @@ msgstr "Espaço entre as janelas organizadas"
 msgid "Arranging windows"
 msgstr "Ao organizar janelas"
 
+msgid "A selection color for each group of selected windows"
+msgstr "Uma cor de seleção para cada grupo de janelas selecionadas"
+
 msgid "Rotate the arranged windows (the next one in front of the cascade)"
 msgstr "Girar as janelas organizadas (a próxima à frente da cascata)"

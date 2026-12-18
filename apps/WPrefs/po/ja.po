@@ -3116,5 +3116,8 @@ msgstr "整列したウィンドウの間隔"
 msgid "Arranging windows"
 msgstr "ウィンドウの整列"
 
+msgid "A selection color for each group of selected windows"
+msgstr "選択したウィンドウのグループごとに選択色を付ける"
+
 msgid "Rotate the arranged windows (the next one in front of the cascade)"
 msgstr "整列したウィンドウを回す（次のウィンドウを重ねて表示の前面に）"

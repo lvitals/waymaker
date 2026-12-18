@@ -241,14 +241,15 @@ static void list_windows(void)
 	wl_list_for_each(view, &script.server->views, link) {
 		struct wlr_box *geo = view_geometry(view), frame = view_frame_box(view);
 
-		/* x, y, w, h: the window's contents; fx, fw: its frame, the sides included */
-		printf("window %d \"%s\" app_id=%s x=%d y=%d w=%d h=%d geo=%d,%d%s%s%s%s%s%s%s%s ws=%d fx=%d fw=%d\n", i++,
+		/* x, y, w, h: the window's contents; fx, fw: its frame, the sides included; color: its group's drawn */
+		printf("window %d \"%s\" app_id=%s x=%d y=%d w=%d h=%d geo=%d,%d%s%s%s%s%s%s%s%s ws=%d fx=%d fw=%d color=%d\n", i++,
 		       view_title(view) ? view_title(view) : "",
 		       view_app_id(view) ? view_app_id(view) : "", view->scene_tree->node.x,
 		       view->scene_tree->node.y, geo->width, geo->height, geo->x, geo->y, view->focused ? " focused" : "",
 		       view->maximized ? " maximized" : "", view->fullscreen ? " fullscreen" : "",
 		       view->minimized ? " minimized" : "", view->shaded ? " shaded" : "",
-		       view->level > 0 ? " ontop" : view->level < 0 ? " atbottom" : "", view->selected ? " selected" : "", view->ssd ? " ssd" : " csd", view->omnipresent ? -1 : view->workspace, frame.x, frame.width);
+		       view->level > 0 ? " ontop" : view->level < 0 ? " atbottom" : "", view->selected ? " selected" : "", view->ssd ? " ssd" : " csd", view->omnipresent ? -1 : view->workspace, frame.x, frame.width,
+		       view->painted.group);
 	}
 	printf("windows %d\n", i);
 	fflush(stdout);

@@ -357,9 +357,7 @@ static void give_focus(struct wm_view *view, bool raise)
 				wlr_scene_node_reparent(&other->scene_tree->node, level_tree(other));
 		if (view->fullscreen)
 			wlr_scene_node_reparent(&view->scene_tree->node, server->fullscreen);
-		wlr_scene_node_raise_to_top(&view->scene_tree->node);
-		wl_list_remove(&view->link);
-		wl_list_insert(&server->views, &view->link);
+		view_raise(view);	/* one of a group: all of it in front */
 	}
 	set_focused(view, true);
 	keyboard = wlr_seat_get_keyboard(seat);
@@ -759,6 +757,8 @@ void view_arrange_omnipresent(struct wm_server *server)
 
 void view_toggle_maximized(struct wm_view *view)
 {
+	if (arrange_toggle_maximized(view))
+		return;	/* one of a cascade: the whole cascade fills the room */
 	set_maximized(view, !view->maximized);
 }
 
@@ -994,6 +994,8 @@ void view_raise(struct wm_view *view)
 {
 	if (view == NULL)
 		return;
+	if (arrange_raise_group(view))
+		return;	/* one of a group: all of it in front */
 	wlr_scene_node_raise_to_top(&view->scene_tree->node);
 	wl_list_remove(&view->link);
 	wl_list_insert(&view->server->views, &view->link);

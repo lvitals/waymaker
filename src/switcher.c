@@ -8,7 +8,8 @@
  *
  *   - a panel in the middle of the output shows the icon of each window's
  *     application (miniaturized windows dimmed) and the title of the one
- *     chosen;
+ *     chosen, its icon outlined in white (a window of a group of selected
+ *     windows: in the group's color, as its frame; arrange.c);
  *   - the chosen window comes forward over the others, which darken
  *     behind it (a miniaturized one shows up for as long as it is chosen);
  *   - the panel and the darkening fade in.

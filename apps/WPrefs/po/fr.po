@@ -3116,5 +3116,8 @@ msgstr "Espace entre les fenêtres disposées"
 msgid "Arranging windows"
 msgstr "Disposition des fenêtres"
 
+msgid "A selection color for each group of selected windows"
+msgstr "Une couleur de sélection pour chaque groupe de fenêtres sélectionnées"
+
 msgid "Rotate the arranged windows (the next one in front of the cascade)"
 msgstr "Faire tourner les fenêtres disposées (la suivante devant la cascade)"

@@ -1162,6 +1162,9 @@ msgstr ""
 msgid "Arranging windows"
 msgstr ""
 
+msgid "A selection color for each group of selected windows"
+msgstr ""
+
 msgid "Place new windows"
 msgstr ""
 

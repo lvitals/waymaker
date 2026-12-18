@@ -211,6 +211,7 @@ typedef struct {
 	int hoverButton;	/* the one under it (WMDecoButton*): its symbol shows (modern); None with hover: all */
 	int pressed;	/* WMDecoButton* held down */
 	Bool selected;	/* Window Maker's Select: drawn with a light border (FrameSelectedBorderColor) */
+	int group;	/* selected, of a group of windows: its own color (0: the selection color; n: the n-th hue from it) */
 	Bool ownerFocused;	/* the window of the focused dialog (PTitleBack, PTitleColor) */
 	unsigned hidden;	/* buttons left out, 1 << WMDecoButton* (a panel's title bar has none) */
 	Bool sides;	/* the frame has sides along the window (WMDecorationSideWidth): the bars' ends of their color */
@@ -228,6 +229,9 @@ int WMDecorationSideWidth(WMScreen *scr);
 RColor WMDecorationSideColor(WMScreen *scr, const WMDecoration *d);
 /* the outline of a selected window, thicker: this many pixels, the side's one and the rest inside it */
 int WMDecorationSelectedWidth(WMScreen *scr);
+/* the outline color of a selected window of a group (WMDecoration.group > 0): the selection color at
+ * another hue, the n-th from it; kept by the library, not to be released */
+WMColor *WMDecorationGroupColor(WMScreen *scr, int group);
 /* a buffer of width x WMDecorationTitleHeight() logical pixels */
 void WMPaintDecorationTitle(WMScreen *scr, const WMDecoration *d, uint32_t *pixels, unsigned stride,
 			    double scale);

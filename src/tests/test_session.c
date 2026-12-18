@@ -901,8 +901,9 @@ static void endPrefs(void)
  * SelectAllKey (Alt+Shift+A) selects both, SelectKey (Alt+Shift+S) leaves
  * out the focused one, SelectAllKey both again, and once more none;
  * FocusNextKey (Alt+Shift+Right) focuses the other window, SelectKey
- * selects it alone; ArrangeRotateKey (Alt+Shift+R) brings the cascade's
- * window behind to the front.
+ * selects it alone; SelectAllKey both again and the cascade key makes
+ * them a group: ArrangeRotateKey (Alt+Shift+R) brings the window behind to
+ * the front.
  */
 static void testArrange(void)
 {
@@ -917,6 +918,7 @@ static void testArrange(void)
 		      "key alt+shift+a\nwait 200\necho ---\nwindows\n"
 		      "key alt+shift+Right\nwait 200\necho ---\nwindows\n"
 		      "key alt+shift+s\nwait 200\necho ---\nwindows\n"
+		      "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
 		      "key alt+shift+r\nwait 400\necho ---\nwindows\n"), 0);
 	endPrefs();
 	{
@@ -950,11 +952,107 @@ static void testArrange(void)
 			CHECK((strstr(window_line(9, i), " focused") != NULL) == (strstr(window_line(8, i), " focused") == NULL));
 			CHECK((strstr(window_line(10, i), " selected") != NULL) == (strstr(window_line(9, i), " focused") != NULL));
 		}
-		/* rotated: the window behind in front, at the front's place, focused; the front one behind */
-		CHECK_INT(field(window_line(11, 0), " y="), field(window_line(10, 0), " y="));
-		CHECK_INT(field(window_line(11, 1), " y="), field(window_line(10, 1), " y="));
-		CHECK(strstr(window_line(11, 0), " focused") != NULL);
-		CHECK((strstr(window_line(11, 1), " selected") != NULL) == (strstr(window_line(10, 0), " selected") != NULL));
+		/* both selected, cascaded as a group: rotated, the window behind in front, at the front's
+		 * place, focused; the front one behind */
+		for (i = 0; i < 2; i++)
+			CHECK(strstr(window_line(11, i), " selected") != NULL);
+		CHECK(field(window_line(11, 0), " y=") != field(window_line(11, 1), " y="));
+		CHECK_INT(field(window_line(12, 0), " y="), field(window_line(11, 0), " y="));
+		CHECK_INT(field(window_line(12, 1), " y="), field(window_line(11, 1), " y="));
+		CHECK(strstr(window_line(12, 0), " focused") != NULL);
+	}
+}
+
+/*
+ * A window of a cascade group (both selected, SelectAllKey) maximized
+ * (MaximizeKey, Alt+Shift+M here) maximizes
+ * the cascade: the window at the first step fills the room, the one in
+ * front reaches from its step to the far corner, smaller, both title bars
+ * a step apart as before; neither is maximized alone. ArrangeRotateKey
+ * turns it filled, each window the size of its new step; maximized again,
+ * the cascade as it was; the cascade's key brings both back.
+ */
+static void testCascadeMaximized(void)
+{
+	usePrefs("{ MaximizeKey = \"Alt+Shift+M\"; }\n");
+	CHECK_INT(run(TWO_TERMINALS
+		      "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+m\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+r\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+m\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+c\nwait 400\necho ---\nwindows\n"), 0);
+	endPrefs();
+	{
+		const char *front = window_line(2, 0), *back = window_line(2, 1);
+		int i;
+
+		/* filled: both larger, the one behind the largest, each at its step */
+		for (i = 0; i < 2; i++) {
+			CHECK(strstr(window_line(3, i), "maximized") == NULL);
+			CHECK_INT(field(window_line(3, i), " x="), field(window_line(2, i), " x="));
+			CHECK_INT(field(window_line(3, i), " y="), field(window_line(2, i), " y="));
+			CHECK(field(window_line(3, i), " w=") > field(window_line(2, i), " w="));
+			CHECK(field(window_line(3, i), " h=") > field(window_line(2, i), " h="));
+		}
+		CHECK(field(window_line(3, 0), " w=") < field(window_line(3, 1), " w="));
+		CHECK(field(window_line(3, 0), " h=") < field(window_line(3, 1), " h="));
+		/* turned filled: each window at its new step with that step's size */
+		for (i = 0; i < 2; i++) {
+			CHECK_INT(field(window_line(4, i), " x="), field(window_line(3, i), " x="));
+			CHECK_INT(field(window_line(4, i), " y="), field(window_line(3, i), " y="));
+			CHECK_INT(field(window_line(4, i), " w="), field(window_line(3, i), " w="));
+			CHECK_INT(field(window_line(4, i), " h="), field(window_line(3, i), " h="));
+		}
+		/* maximized again: the cascade's steps and size */
+		CHECK_INT(field(window_line(5, 0), " y="), field(front, " y="));
+		CHECK_INT(field(window_line(5, 1), " y="), field(back, " y="));
+		CHECK_INT(field(window_line(5, 0), " w="), field(front, " w="));
+		CHECK_INT(field(window_line(5, 1), " w="), field(back, " w="));
+		/* the cascade's key: both back where they were */
+		for (i = 0; i < 2; i++)
+			CHECK((field(window_line(6, i), " x=") == field(window_line(1, 0), " x=") &&
+			       field(window_line(6, i), " y=") == field(window_line(1, 0), " y=")) ||
+			      (field(window_line(6, i), " x=") == field(window_line(1, 1), " x=") &&
+			       field(window_line(6, i), " y=") == field(window_line(1, 1), " y=")));
+	}
+	/* by the mouse: a double click on the title of the window behind fills the cascade, the
+	 * larger one still behind, the one in front smaller by a step, both title bars in sight */
+	{
+		char script[512];
+		int x = field(window_line(2, 1), " x=") + 60, y = field(window_line(2, 1), " y=") + 8, i;
+		int step = field(window_line(2, 0), " y=") - field(window_line(2, 1), " y=");
+
+		snprintf(script, sizeof(script),
+			 TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\n"
+			 "move %d %d\nclick\nwait 60\nclick\nwait 400\necho ---\nwindows\n", x, y);
+		CHECK_INT(run(script), 0);
+		for (i = 0; i < 2; i++)
+			CHECK(strstr(window_line(2, i), "maximized") == NULL);
+		CHECK_INT(field(window_line(2, 0), " y=") - field(window_line(2, 1), " y="), step);
+		CHECK(field(window_line(2, 0), " w=") < field(window_line(2, 1), " w="));
+		CHECK(field(window_line(2, 0), " h=") < field(window_line(2, 1), " h="));
+		CHECK(field(window_line(2, 1), " h=") > field(window_line(1, 1), " h="));
+	}
+	/* no group: cascaded with nothing selected, or the selection undone afterwards, the window
+	 * maximized alone, the other where the cascade put it */
+	{
+		static const char *const scripts[] = {
+			TWO_TERMINALS "key alt+shift+c\nwait 400\necho ---\nwindows\n"
+				      "key alt+shift+m\nwait 400\necho ---\nwindows\n",
+			TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
+				      "key alt+shift+a\nkey alt+shift+m\nwait 400\necho ---\nwindows\n",
+		};
+		int k;
+
+		for (k = 0; k < 2; k++) {
+			usePrefs("{ MaximizeKey = \"Alt+Shift+M\"; }\n");
+			CHECK_INT(run(scripts[k]), 0);
+			endPrefs();
+			CHECK(strstr(window_line(3, 0), "maximized") != NULL);
+			CHECK(strstr(window_line(3, 1), "maximized") == NULL);
+			CHECK_INT(field(window_line(3, 1), " y="), field(window_line(2, 1), " y="));
+			CHECK_INT(field(window_line(3, 1), " w="), field(window_line(2, 1), " w="));
+		}
 	}
 }
 
@@ -967,7 +1065,7 @@ static void testArrange(void)
 static void testCascadeGroup(void)
 {
 	CHECK_INT(run(TWO_TERMINALS
-		      "key alt+shift+c\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
 		      "move 300 300\nkeydown Alt_L\npress\nmove 320 310\nmove 400 350\nrelease\nkeyup Alt_L\n"
 		      "wait 200\necho ---\nwindows\n"
 		      "move 400 350\nkeydown Alt_L\npress right\nmove 420 370\nmove 500 450\nrelease right\nkeyup Alt_L\n"
@@ -1019,13 +1117,13 @@ static void testCascadeGroup(void)
 		char script[512];
 		int step, x, y, h0;
 
-		CHECK_INT(run(TWO_TERMINALS "key alt+shift+c\nwait 400\necho ---\nwindows\n"), 0);
+		CHECK_INT(run(TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"), 0);
 		step = field(window_line(2, 0), " y=") - field(window_line(2, 1), " y=");
 		x = field(window_line(2, 0), " fx=") + field(window_line(2, 0), " fw=") / 2;
 		y = field(window_line(2, 0), " y=") + step + field(window_line(2, 0), " h=") + 3;
 		h0 = field(window_line(2, 0), " h=");
 		snprintf(script, sizeof(script),
-			 TWO_TERMINALS "key alt+shift+c\nwait 400\n"
+			 TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\n"
 			 "move %d %d\npress\nmove %d %d\nmove %d %d\nrelease\nwait 800\necho ---\nwindows\n"
 			 "key alt+shift+r\nwait 600\necho ---\nwindows\n",
 			 x, y, x, y + 10, x, y + 80);
@@ -1040,6 +1138,74 @@ static void testCascadeGroup(void)
 }
 
 /*
+ * Two groups side by side: of four terminals, two selected (SelectKey,
+ * FocusNextKey) make a cascade, the other two selected are put side by
+ * side over it, each group with its own arrangement and selection color.
+ * A window of the cascade raised (RaiseKey, Alt+Shift+U here) brings both
+ * of its windows in front of the other group's; SelectAllKey on it undoes
+ * that group alone.
+ */
+#define FOUR_TERMINALS \
+	"spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n" \
+	"spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\n" \
+	"spawn ../apps/wterm/wterm -geometry 35x7 -e sleep 30\nwait 900\n" \
+	"spawn ../apps/wterm/wterm -geometry 25x5 -e sleep 30\nwait 900\necho ---\nwindows\n" \
+	"key alt+shift+s\nkey alt+shift+Right\nkey alt+shift+s\nkey alt+shift+c\nwait 400\necho ---\nwindows\n" \
+	"key alt+shift+Right\nkey alt+shift+s\nkey alt+shift+Right\nkey alt+shift+s\nkey alt+shift+v\nwait 400\n" \
+	"echo ---\nwindows\n"
+
+static void testTwoGroups(void)
+{
+	static const char *const right = "key alt+shift+Right\n";
+	char script[2048];
+	int i, n, rights = -1;
+
+	usePrefs("{ RaiseKey = \"Alt+Shift+U\"; }\n");
+	/* which press of FocusNextKey reaches a window of the cascade (under the other group) */
+	CHECK_INT(run(FOUR_TERMINALS "key alt+shift+Right\nwait 100\necho ---\nwindows\n"
+		      "key alt+shift+Right\nwait 100\necho ---\nwindows\n"
+		      "key alt+shift+Right\nwait 100\necho ---\nwindows\n"
+		      "key alt+shift+Right\nwait 100\necho ---\nwindows\n"), 0);
+	/* each group its own arrangement: side by side on top, the cascade under it */
+	for (i = 0; i < 4; i++)
+		CHECK(strstr(window_line(3, i), " selected") != NULL);
+	CHECK_INT(field(window_line(3, 0), " y="), field(window_line(3, 1), " y="));
+	CHECK(field(window_line(3, 2), " y=") != field(window_line(3, 3), " y="));
+	CHECK_INT(field(window_line(3, 2), " w="), field(window_line(3, 3), " w="));
+	/* each group its own selection color, the theme's at another hue: two of them, apart */
+	CHECK(field(window_line(3, 0), " color=") > 0);
+	CHECK_INT(field(window_line(3, 0), " color="), field(window_line(3, 1), " color="));
+	CHECK(field(window_line(3, 2), " color=") > 0);
+	CHECK_INT(field(window_line(3, 2), " color="), field(window_line(3, 3), " color="));
+	CHECK(field(window_line(3, 0), " color=") != field(window_line(3, 2), " color="));
+	for (n = 0; n < 4 && rights < 0; n++)
+		for (i = 2; i < 4; i++)
+			if (strstr(window_line(4 + n, i), " focused"))
+				rights = n + 1;
+	CHECK(rights > 0);
+	if (rights > 0) {
+		snprintf(script, sizeof(script), FOUR_TERMINALS "%s%s%s%skey alt+shift+u\nwait 200\necho ---\nwindows\n"
+			 "key alt+shift+a\nwait 200\necho ---\nwindows\n",
+			 right, rights > 1 ? right : "", rights > 2 ? right : "", rights > 3 ? right : "");
+		CHECK_INT(run(script), 0);
+		/* the cascade's two in front, the side by side ones behind them */
+		CHECK(strstr(window_line(4, 0), " focused") != NULL);
+		CHECK(field(window_line(4, 0), " y=") != field(window_line(4, 1), " y="));
+		CHECK_INT(field(window_line(4, 0), " w="), field(window_line(4, 1), " w="));
+		CHECK_INT(field(window_line(4, 2), " y="), field(window_line(4, 3), " y="));
+		/* SelectAllKey on it: its group undone, no longer selected nor of a color; the other
+		 * group still selected, of its color */
+		for (i = 0; i < 2; i++) {
+			CHECK(strstr(window_line(5, i), " selected") == NULL);
+			CHECK_INT(field(window_line(5, i), " color="), 0);
+			CHECK(strstr(window_line(5, 2 + i), " selected") != NULL);
+			CHECK(field(window_line(5, 2 + i), " color=") > 0);
+		}
+	}
+	endPrefs();
+}
+
+/*
  * Side by side, the two windows held with Alt: the first button carries
  * the left one over the right, they change places; the third button by the
  * left one's right edge moves the line between them, the right one
@@ -1048,7 +1214,7 @@ static void testCascadeGroup(void)
 static void testGridGroup(void)
 {
 	CHECK_INT(run(TWO_TERMINALS
-		      "key alt+shift+v\nwait 600\necho ---\nwindows\n"
+		      "key alt+shift+a\nkey alt+shift+v\nwait 600\necho ---\nwindows\n"
 		      "move 200 300\nkeydown Alt_L\npress\nmove 220 300\nmove 700 300\nrelease\nkeyup Alt_L\n"
 		      "wait 600\necho ---\nwindows\n"
 		      "move 400 300\nkeydown Alt_L\npress right\nmove 420 300\nmove 600 300\nrelease right\nkeyup Alt_L\n"
@@ -1564,6 +1730,8 @@ int main(void)
 	RUN(testMarksAndFocus);
 	RUN(testArrange);
 	RUN(testCascadeGroup);
+	RUN(testCascadeMaximized);
+	RUN(testTwoGroups);
 	RUN(testGridGroup);
 	RUN(testSloppyFocus);
 	RUN(testWindowHandling);

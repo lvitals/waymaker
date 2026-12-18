@@ -803,6 +803,8 @@ static Option options[] = {
 	  N_("When dragging"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "WindowArrangeGap", N_("Space between arranged windows"), "2", CHOICE, snapGaps, snapGapTitles,
 	  N_("Arranging windows"), NULL, NULL, NULL, NULL, 0 },
+	{ S_WINDOWS, "GroupSelectionColors", N_("A selection color for each group of selected windows"), "YES", SWITCH,
+	  NULL, NULL, N_("Arranging windows"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "WindowPlacement", N_("Place new windows"), "cascade", CHOICE, placements, placementTitles,
 	  N_("New windows"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "WindowPlaceOrigin", N_("Placing starts at"), "(0, 0)", CHOICE, origins, originTitles, N_("New windows"), NULL,

@@ -1142,10 +1142,12 @@ static void process_cursor_move(struct wm_server *server)
 	dx = x - moved->scene_tree->node.x;
 	dy = y - moved->scene_tree->node.y;
 	wlr_scene_node_set_position(&moved->scene_tree->node, x, y);
-	/* the selected windows go with it (Window Maker's Select); a window of a grid alone, to another place */
+	/* the selected windows go with it (Window Maker's Select), those of its group (or of none) only;
+	 * a window of a grid alone, to another place */
 	if (moved->selected && !arrange_grid_grab(moved))
 		wl_list_for_each(v, &server->views, link)
-			if (v != moved && v->selected && view_on_screen(v) && !v->maximized && !v->fullscreen)
+			if (v != moved && v->selected && view_on_screen(v) && !v->maximized && !v->fullscreen &&
+			    arrange_together(moved, v))
 				wlr_scene_node_set_position(&v->scene_tree->node, v->scene_tree->node.x + dx,
 							    v->scene_tree->node.y + dy);
 	arrange_grab_moved(moved, dx, dy);	/* a cascade: all of it */

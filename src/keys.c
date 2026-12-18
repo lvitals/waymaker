@@ -15,7 +15,8 @@
  *   brings the window back); ArrangeCascadeKey (Mod+Shift+C),
  *   ArrangeGridKey (Mod+Shift+G), ArrangeSideBySideKey (Mod+Shift+V),
  *   ArrangeStackedKey (Mod+Shift+H): the selected windows, else those of
- *   the screen; SelectAllKey (Mod+Shift+A): those of the screen selected,
+ *   the screen; SelectAllKey (Mod+Shift+A): on a window of a group, that
+ *   group undone; else those of the screen of no group selected,
  *   or none when all were; ArrangeRotateKey (Mod+Shift+R): each arranged
  *   window to the place of the next, the cascade's front one to the back
  *   (arrange.c); HideOthersKey, MinimizeAllKey,
@@ -254,9 +255,8 @@ static void select_all(struct wm_server *s, struct wm_view *v, int arg)
 
 static void rotate(struct wm_server *s, struct wm_view *v, int arg)
 {
-	(void)v;
 	(void)arg;
-	arrange_rotate(s);
+	arrange_rotate(s, v);
 }
 
 /* the outputs in the order they came; the one at a point */

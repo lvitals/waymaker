@@ -3116,5 +3116,8 @@ msgstr "Abstand zwischen angeordneten Fenstern"
 msgid "Arranging windows"
 msgstr "Fenster anordnen"
 
+msgid "A selection color for each group of selected windows"
+msgstr "Eine Auswahlfarbe für jede Gruppe ausgewählter Fenster"
+
 msgid "Rotate the arranged windows (the next one in front of the cascade)"
 msgstr "Angeordnete Fenster rotieren (das nächste vorn in der Kaskade)"
