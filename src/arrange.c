@@ -57,6 +57,9 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+
+#include <WINGs/WBackend.h>
 
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_output_layout.h>
@@ -420,12 +423,37 @@ static int by_order(const void *a, const void *b)
 	return x->order < y->order ? -1 : x->order > y->order;
 }
 
-/* the first selection color no other group has: the colors stay few and apart */
+/*
+ * The selection color of a group made: from a starting point drawn at
+ * random when no other group is left (each round of groups begins at
+ * another color), the first one free, the next groups the golden angle
+ * further round (WMDecorationGroupHue); none within 30 degrees of the
+ * selection color itself, the one of the windows selected of no group.
+ */
 static int free_color(struct group *g)
 {
-	int color, i;
+	static unsigned seed;
+	static int start;
+	bool alone = true;
+	int k, i;
 
-	for (color = 1;; color++) {
+	for (i = 0; i < MAX_GROUPS; i++)
+		if (&groups[i] != g && groups[i].count > 0 && !groups[i].loose)
+			alone = false;
+	if (alone || start == 0) {
+		if (seed == 0) {
+			struct timespec ts;
+
+			clock_gettime(CLOCK_MONOTONIC, &ts);
+			seed = (unsigned)ts.tv_sec ^ (unsigned)ts.tv_nsec ^ 1u;
+		}
+		start = 1 + rand_r(&seed) % 360;
+	}
+	for (k = 0;; k++) {
+		int color = start + k, hue = WMDecorationGroupHue(color);
+
+		if (hue < 30 || hue > 330)
+			continue;
 		for (i = 0; i < MAX_GROUPS; i++)
 			if (&groups[i] != g && groups[i].count > 0 && !groups[i].loose && groups[i].color == color)
 				break;

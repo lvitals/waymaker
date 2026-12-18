@@ -232,6 +232,8 @@ int WMDecorationSelectedWidth(WMScreen *scr);
 /* the outline color of a selected window of a group (WMDecoration.group > 0): the selection color at
  * another hue, the n-th from it; kept by the library, not to be released */
 WMColor *WMDecorationGroupColor(WMScreen *scr, int group);
+/* the degrees round the color circle a group's color is from the selection color (0 to 359) */
+int WMDecorationGroupHue(int group);
 /* a buffer of width x WMDecorationTitleHeight() logical pixels */
 void WMPaintDecorationTitle(WMScreen *scr, const WMDecoration *d, uint32_t *pixels, unsigned stride,
 			    double scale);

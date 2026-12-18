@@ -372,12 +372,17 @@ void W_PaintCloseButton(WMScreen *scr, WMPainter *p, int x, int y, int size, Boo
  * The selection color of a group of windows (WMDecoration.group): the
  * selection color itself for none, else its strength and lightness at
  * another hue, each group the golden angle (137.5 degrees) further round
- * the circle from the one before, so that any number of groups keep apart
- * and the first ones are far from each other (blue, then orange, green,
- * purple...). A gray or white selection color takes a strength first, for
+ * the circle from the one before (WMDecorationGroupHue), so that any
+ * number of groups keep apart, the groups next to each other far apart.
+ * A gray or white selection color takes a strength first, for
  * the hues to show. Kept for the next frames: a few at a time.
  */
 #define GROUP_COLORS 16
+
+int WMDecorationGroupHue(int group)
+{
+	return (int)((long long)group * 137508 / 1000 % 360);
+}
 
 static WMColor *groupColor(WMScreen *scr, WMColor *base, int group)
 {
@@ -405,7 +410,7 @@ static WMColor *groupColor(WMScreen *scr, WMColor *base, int group)
 		if (hsv.value < 128)
 			hsv.value = 200;
 	}
-	hsv.hue = (unsigned short)((hsv.hue + (long long)group * 137508 / 1000) % 360);
+	hsv.hue = (unsigned short)((hsv.hue + WMDecorationGroupHue(group)) % 360);
 	RHSVtoRGB(&hsv, &out);
 	out.alpha = 255;
 	c = WMCreateColorWithRColor(scr, &out);
