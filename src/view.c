@@ -817,7 +817,7 @@ static void set_fullscreen(struct wm_view *view, bool want)
 		view->fullscreen = false;
 		if (view->maximized)
 			fill_output(view, true);	/* back to maximized */
-		else
+		else if (!arrange_view_fullscreen(view))	/* one of a group: back to its place in it */
 			restore_geometry(view);
 	}
 	if (view->xsurface)

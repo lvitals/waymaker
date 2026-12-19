@@ -1264,6 +1264,48 @@ static void testArrangeMiniaturized(void)
 }
 
 /*
+ * A window of a cascade group gone fullscreen (a video in a browser) and
+ * back (WindowMenuKey, Fullscreen), clicked meanwhile (the video's controls):
+ * the group is still one, the window back
+ * at its step; the cascade's key brings both back where they were.
+ */
+static void testCascadeFullscreen(void)
+{
+	/* the window menu's Fullscreen; Leave Fullscreen with Shade disabled over it */
+	const char *enter = "key ctrl+Escape\nwait 300\nkey Down\nkey Down\nkey Down\nkey Return\nwait 400\n";
+	const char *leave = "key ctrl+Escape\nwait 300\nkey Down\nkey Down\nkey Return\nwait 400\n";
+	char script[1024];
+
+	snprintf(script, sizeof(script),
+		 TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
+		 "%secho ---\nwindows\nmove 500 400\nclick\nwait 200\n%secho ---\nwindows\n"
+		 "key alt+shift+c\nwait 400\necho ---\nwindows\n", enter, leave);
+	CHECK_INT(run(script), 0);
+	{
+		int i;
+
+		CHECK(strstr(window_line(3, 0), " fullscreen") != NULL);
+		/* back from fullscreen: each window at its step and size, still selected */
+		for (i = 0; i < 2; i++) {
+			const char *was = window_line(2, i), *now = window_line(4, i);
+
+			CHECK(strstr(now, " fullscreen") == NULL);
+			CHECK(strstr(now, " selected") != NULL);
+			CHECK_INT(field(now, " x="), field(was, " x="));
+			CHECK_INT(field(now, " y="), field(was, " y="));
+			CHECK_INT(field(now, " w="), field(was, " w="));
+			CHECK_INT(field(now, " h="), field(was, " h="));
+		}
+		/* still a group: the cascade's key, both back where they were */
+		for (i = 0; i < 2; i++)
+			CHECK((field(window_line(5, i), " x=") == field(window_line(1, 0), " x=") &&
+			       field(window_line(5, i), " y=") == field(window_line(1, 0), " y=")) ||
+			      (field(window_line(5, i), " x=") == field(window_line(1, 1), " x=") &&
+			       field(window_line(5, i), " y=") == field(window_line(1, 1), " y=")));
+	}
+}
+
+/*
  * A window of a cascade group (both selected, SelectAllKey) maximized
  * (MaximizeKey, Alt+Shift+M here) maximizes
  * the cascade: the window in front fills the room, from the first step,
@@ -2325,6 +2367,7 @@ int main(void)
 	RUN(testArrange);
 	RUN(testCascadeGroup);
 	RUN(testCascadeMaximized);
+	RUN(testCascadeFullscreen);
 	RUN(testCascadePrevNext);
 	RUN(testArrangeMiniaturized);
 	RUN(testCascadeFilledTurnWhole);

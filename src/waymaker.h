@@ -525,6 +525,7 @@ bool arrange_grid_grab(struct wm_view *view);	/* the grid held: its window alone
 void arrange_leader_drawn(struct wm_view *view);
 void arrange_view_gone(struct wm_view *view);
 void arrange_view_minimized(struct wm_view *view);	/* miniaturized or back: its group closes up, or makes room */
+bool arrange_view_fullscreen(struct wm_view *view);	/* out of fullscreen: back to its place in its group */
 bool arrange_toggle_maximized(struct wm_view *view);	/* one of a cascade group: the whole cascade fills the room */
 
 /* keys.c -- the rest of Window Maker's key shortcuts */

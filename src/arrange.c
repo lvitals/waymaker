@@ -15,7 +15,8 @@
  *   stacked       one row each, the screen's width.
  *
  * Miniaturized, fullscreen and dialog windows stay out of a new
- * arrangement. A window of a group miniaturized stays of it: the others
+ * arrangement. A window of a group gone fullscreen (a video in a browser)
+ * stays of it, out of its place; out of fullscreen, back to it. A window of a group miniaturized stays of it: the others
  * close up, the arrangement made again for them (slid there); shown again,
  * it comes back to its place in the group's order and they make room for
  * it. A window of a group closed: the others close up too. The room is the
@@ -223,12 +224,14 @@ static void shift_box(struct wlr_box *b, int dx, int dy)
 }
 
 /*
- * A window of a grid maximized by itself: still of the group, out of its
- * place until it is maximized no more, then back to it (arrange_toggle_maximized).
+ * A window of a grid maximized by itself, or one of any group gone
+ * fullscreen: still of the group, out of its place until it is maximized
+ * (fullscreen) no more, then back to it (arrange_toggle_maximized,
+ * arrange_view_fullscreen).
  */
 static bool aside(const struct group *g, const struct wm_view *v)
 {
-	return v->maximized && g->mode != ARRANGE_CASCADE;
+	return v->fullscreen || (v->maximized && g->mode != ARRANGE_CASCADE);
 }
 
 /*
@@ -874,6 +877,32 @@ void arrange_view_minimized(struct wm_view *view)
 	coming = NULL;
 }
 
+/*
+ * A window of a group (a plain placing too) out of fullscreen: back to its
+ * place in it, wherever the group was carried or turned meanwhile. False:
+ * of no group still as it was arranged, its size before restored as any
+ * other's.
+ */
+bool arrange_view_fullscreen(struct wm_view *view)
+{
+	struct group *g = holder(view, true);
+	struct arranged *a;
+	bool valid;
+
+	if (busy || view->fullscreen || view->maximized || g == NULL)
+		return false;
+	coming = view;	/* not where the group put it: not counted */
+	valid = group_valid(g);
+	coming = NULL;
+	if (!valid || (a = recorded(g, view)) == NULL)
+		return false;
+	busy = true;
+	put(view, &a->cell, &g->area, g->mode != ARRANGE_CASCADE || g->filled);
+	view_placed(view, &a->x, &a->y);
+	busy = false;
+	return true;
+}
+
 /* a window closed: out of every way back */
 void arrange_view_gone(struct wm_view *view)
 {
@@ -969,7 +998,9 @@ static void turn(struct group *g, int steps)
 		struct arranged *a = &g->list[at[i]];
 
 		a->cell = cells[i];
-		if (g->mode == ARRANGE_CASCADE && !g->filled) {
+		if (aside(g, a->view)) {
+			;	/* its new place given when it is back in the group */
+		} else if (g->mode == ARRANGE_CASCADE && !g->filled) {
 			/* only the places change: every window keeps the size the cascade has now (or the one
 			 * it is about to draw: turned again before it did) */
 			struct wm_view *v = a->view;
@@ -979,7 +1010,7 @@ static void turn(struct group *g, int steps)
 					 drawing ? v->rz.want.width : view_geometry(v)->width,
 					 drawing ? v->rz.want.height : view_geometry(v)->height, true);
 			frame_update(v);
-		} else if (!aside(g, a->view)) {
+		} else {
 			put(a->view, &a->cell, &g->area, true);	/* filled: each window the size of its step */
 		}
 		if (g->mode == ARRANGE_CASCADE)
@@ -1118,7 +1149,7 @@ static void resize_cascade(struct group *g, int dx, int dy)
 
 		a->cell.width = w;	/* a miniaturized one too: back at the cascade's size */
 		a->cell.height = h;
-		if (a->view->minimized)
+		if (a->view->minimized || aside(g, a->view))
 			continue;
 		put(a->view, &a->cell, &g->area, false);
 		view_placed(a->view, &a->x, &a->y);
@@ -1255,7 +1286,7 @@ bool arrange_toggle_maximized(struct wm_view *view)
 	for (i = 0; i < n; i++) {
 		struct arranged *a = &g->list[i];
 
-		if (a->view->minimized)
+		if (a->view->minimized || aside(g, a->view))
 			continue;	/* its place given when it is shown */
 		put(a->view, &a->cell, &g->area, !g->filled);	/* filled: to the corner, not rounded to rows */
 		view_raise(a->view);
@@ -1295,7 +1326,7 @@ void arrange_grab_begin(struct wm_view *view)
 	for (i = 0; i < g->count; i++) {
 		struct wm_view *v = g->list[i].view;
 
-		if (v == view || v->minimized)
+		if (v == view || v->minimized || aside(g, v))
 			continue;
 		grab.views[grab.count] = v;
 		grab.dx[grab.count] = v->scene_tree->node.x - view->scene_tree->node.x;
@@ -1488,7 +1519,7 @@ static void record_grab(void)
 		struct wm_view *v = a->view;
 		int side = frame_side_width(v);
 
-		if (v->minimized)
+		if (v->minimized || aside(g, v))
 			continue;	/* its place given when it is shown */
 		a->x = v->scene_tree->node.x;
 		a->y = v->scene_tree->node.y;
