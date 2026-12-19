@@ -14,10 +14,26 @@
  * the monitor of the window and goes under the window chosen with Alt+Tab,
  * and the primary monitor takes the Dock.
  *
+ * The tests run side by side, each in a compositor of its own: TEST_JOBS
+ * at once (twice the processors, at most 8, by default; 1: one after the
+ * other, in the order of allTests). A script goes on once the window it
+ * started is shown (waitwindow), not after a fixed time.
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #define _POSIX_C_SOURCE 200809L
 #include "../../libwings/tests/test.h"
+
+/* RUN with the name given (from a table) */
+#define RUN_AS(fn, name) \
+	do { \
+		currentTest = (name); \
+		currentFailed = 0; \
+		testsRun++; \
+		(fn)(); \
+		if (currentFailed) \
+			testsFailed++; \
+	} while (0)
 
 #include <wraster.h>
 
@@ -48,6 +64,29 @@ static const char *configHome = plainHome;
 /* more arguments of the runs (--outputs 2) */
 static const char *extraArgs = "";
 
+/* a directory and all it holds (the runtime directory: the session bus, the compositor's files) */
+static void removeTree(const char *path)
+{
+	DIR *d = opendir(path);
+	struct dirent *e;
+
+	while (d && (e = readdir(d)) != NULL) {
+		char sub[512];
+		struct stat st;
+
+		if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+			continue;
+		snprintf(sub, sizeof(sub), "%s/%s", path, e->d_name);
+		if (lstat(sub, &st) == 0 && S_ISDIR(st.st_mode))
+			removeTree(sub);
+		else
+			unlink(sub);
+	}
+	if (d)
+		closedir(d);
+	rmdir(path);
+}
+
 /* runs a script; its "windows" lines in out[] */
 static int run(const char *script)
 {
@@ -75,7 +114,7 @@ static int run(const char *script)
 			lines++;
 	status = fp ? pclose(fp) : -1;
 	unlink(path);
-	rmdir(rt);
+	removeTree(rt);
 	return status;
 }
 
@@ -131,15 +170,14 @@ static void removePlainHome(void)
 	snprintf(file, sizeof(file), "%s/Waymaker", dir);
 	chmod(dir, 0700);
 	unlink(file);
-	rmdir(dir);
-	rmdir(plainHome);
+	removeTree(plainHome);	/* with what the compositor wrote there */
 }
 
 #define TWO_TERMINALS \
 	"spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\n" \
-	"wait 900\n" \
+	"waitwindow\n" \
 	"spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\n" \
-	"wait 900\n" \
+	"waitwindow\n" \
 	"echo ---\n" \
 	"windows\n"
 
@@ -298,8 +336,8 @@ static void endPrefs(void);
  */
 static void testDockWheel(void)
 {
-	static const char *script = "spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
-		"spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\necho ---\nwindows\n"
+	static const char *script = "spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n"
+		"spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwaitwindow\necho ---\nwindows\n"
 		"move 992 288\nwait 100\nwheel 1\nwait 300\necho ---\nwindows\n"
 		"wheel -1\nwait 300\necho ---\nwindows\n"
 		"wheel 0.25\nwheel 0.25\nwheel 0.25\nwait 300\necho ---\nwindows\n"
@@ -332,8 +370,8 @@ static void testDockWheelParts(void)
 	int w0;
 
 	usePrefs("{ ClipBehaviors = (FloatOnTop); DockWheelCyclesWindows = YES; }\n");
-	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
-		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\necho ---\nwindows\n"
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n"
+		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwaitwindow\necho ---\nwindows\n"
 		      "move 992 288\nwait 100\nwheel 0.5\nwait 300\necho ---\nwindows\n"
 		      "wheel 0.5\nwait 300\necho ---\nwindows\n"
 		      "swipe 30\nwait 300\necho ---\nwindows\nswipe 30\nwait 300\necho ---\nwindows\n"), 0);
@@ -356,10 +394,10 @@ static void testDockWheelWorkspaces(void)
 	int i, w[7], ws[7];
 
 	usePrefs("{ ClipBehaviors = (FloatOnTop); DockWheelCyclesWindows = YES; }\n");
-	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n"
 		      "keydown Alt_L\nkey 2\nkeyup Alt_L\nwait 100\n"
-		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\n"
-		      "spawn ../apps/wterm/wterm -geometry 50x10 -e sleep 30\nwait 900\necho ---\nwindows\n"
+		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwaitwindow\n"
+		      "spawn ../apps/wterm/wterm -geometry 50x10 -e sleep 30\nwaitwindow\necho ---\nwindows\n"
 		      "move 992 288\nwait 100\n"
 		      "wheel 1\nwait 400\necho ---\nwindows\nwheel 1\nwait 400\necho ---\nwindows\n"
 		      "wheel 1\nwait 400\necho ---\nwindows\n"
@@ -409,9 +447,9 @@ static void testDockTouch(void)
  */
 static void testWorkspacesAndKill(void)
 {
-	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n"
 		      "keydown Alt_L\nkey 2\nkeyup Alt_L\nwait 100\n"
-		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\necho ---\nwindows\n"
+		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwaitwindow\necho ---\nwindows\n"
 		      "keydown Alt_L\nkey 1\nkeyup Alt_L\nwait 100\n"
 		      "keydown Alt_L\nkeydown Shift_L\nkey 2\nkeyup Shift_L\nkeyup Alt_L\nwait 100\necho ---\nwindows\n"
 		      "keydown Alt_L\nkey 2\nkeyup Alt_L\nwait 100\n"
@@ -448,7 +486,7 @@ static void testWorkspacesAndKill(void)
  */
 static void testSnap(void)
 {
-	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\necho ---\nwindows\n"
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\necho ---\nwindows\n"
 		      /* 1: the left half */
 		      "move 250 42\npress\nmove 200 100\nmove 0 350\nwait 300\nrelease\nwait 300\necho ---\nwindows\n"
 		      /* 2: out of it */
@@ -573,8 +611,7 @@ static void testClipOnOtherMonitor(void)
 	}
 	unlink(prefs);
 	unlink(state);
-	rmdir(sub);
-	rmdir(dir);
+	removeTree(dir);	/* with what the compositor wrote there */
 }
 
 /*
@@ -584,7 +621,7 @@ static void testClipOnOtherMonitor(void)
 static void testFullscreenOnItsMonitor(void)
 {
 	extraArgs = "--outputs 2";
-	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n"
 		      "move 200 40\npress\nmove 600 200\nmove 1300 200\nrmove 10 0\nwait 300\nrelease\nwait 300\n"
 		      "echo ---\nwindows\n"
 		      "move 1300 200\nclick right\nwait 200\nmove 1290 292\nwait 100\nclick\nwait 400\n"
@@ -639,7 +676,7 @@ static void testPrimaryMonitor(void)
 	writeScript(prefs, "{ ClipBehaviors = (FloatOnTop); Displays = { \"HEADLESS-1\" = { Primary = YES; }; }; }\n");
 	configHome = dir;
 	extraArgs = "--outputs 2";
-	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n"
 		      "move 200 44\nclick\nwait 60\nclick\nwait 400\necho ---\nwindows\n"), 0);
 	configHome = plainHome;
 	extraArgs = "";
@@ -647,8 +684,7 @@ static void testPrimaryMonitor(void)
 	CHECK_INT(field(window_line(1, 0), " x="), 0);
 	CHECK_INT(field(window_line(1, 0), " w="), 1024);
 	unlink(prefs);
-	rmdir(sub);
-	rmdir(dir);
+	removeTree(dir);	/* with what the compositor wrote there */
 }
 
 /*
@@ -752,8 +788,7 @@ static void testSessionScripts(void)
 	unlink(autostart);
 	unlink(exitscript);
 	unlink(ended);
-	rmdir(sub);
-	rmdir(dir);
+	removeTree(dir);	/* with what the compositor wrote there */
 }
 
 /* a CustomShortcuts entry of WPrefs runs its command when its key is pressed */
@@ -781,8 +816,7 @@ static void testCustomShortcut(void)
 	CHECK(access(done, F_OK) == 0);
 	unlink(done);
 	unlink(prefs);
-	rmdir(sub);
-	rmdir(dir);
+	removeTree(dir);	/* with what the compositor wrote there */
 }
 
 /*
@@ -818,7 +852,7 @@ static void testWindowMakerKeys(void)
 		fclose(f);
 	}
 	configHome = dir;
-	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n"
 		      "echo ---\nwindows\n"
 		      "key ctrl+shift+F9\nwait 300\necho ---\nwindows\n"
 		      "key ctrl+shift+F9\nwait 300\necho ---\nwindows\n"
@@ -860,8 +894,7 @@ static void testWindowMakerKeys(void)
 	rmdir(text);
 	unlink(dirs);
 	unlink(prefs);
-	rmdir(sub);
-	rmdir(dir);
+	removeTree(dir);	/* with what the compositor wrote there */
 }
 
 /* the runs after this one read these preferences (a Waymaker file of their own) until endPrefs() */
@@ -891,8 +924,7 @@ static void endPrefs(void)
 	/* the workspaces and the docks of this run: the next one begins without them */
 	snprintf(prefsFile, sizeof(prefsFile), "%s/WMState", prefsSub);
 	unlink(prefsFile);
-	rmdir(prefsSub);
-	rmdir(prefsDir);
+	removeTree(prefsDir);	/* with what else the compositor wrote there */
 }
 
 /* how many workspaces WMState of the preferences in use keeps (each one a dictionary in Workspaces) */
@@ -927,15 +959,15 @@ static int stateWorkspaces(void)
 static void testWorkspaceTidyUp(void)
 {
 	usePrefs("{ ClipBehaviors = (FloatOnTop); }\n");
-	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n"
 		      "key alt+shift+0\nwait 100\nkey alt+9\nwait 100\necho ---\nwindows\n"), 0);
 	CHECK(strstr(window_line(1, 0), " ws=0") != NULL);
 	CHECK_INT(stateWorkspaces(), 3);
 	endPrefs();
 	usePrefs("{ ClipBehaviors = (FloatOnTop); FixedWorkspaces = NO; WorkspaceTidyUpKey = \"Alt+Shift+T\"; }\n");
-	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n"
 		      "key alt+shift+7\nwait 100\n"
-		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\necho ---\nwindows\n"
+		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwaitwindow\necho ---\nwindows\n"
 		      "echo ---\nwindows\n"
 		      "key alt+shift+t\nwait 200\necho ---\nwindows\n"), 0);
 	/* the first on the seventh, the second on the first */
@@ -1164,9 +1196,9 @@ static void testCascadePrevNext(void)
 {
 	int i;
 
-	CHECK_INT(run("spawn ../apps/wterm/wterm -T A -geometry 40x8 -e sleep 30\nwait 900\n"
-		      "spawn ../apps/wterm/wterm -T B -geometry 40x8 -e sleep 30\nwait 900\n"
-		      "spawn ../apps/wterm/wterm -T C -geometry 40x8 -e sleep 30\nwait 900\n"
+	CHECK_INT(run("spawn ../apps/wterm/wterm -T A -geometry 40x8 -e sleep 30\nwaitwindow\n"
+		      "spawn ../apps/wterm/wterm -T B -geometry 40x8 -e sleep 30\nwaitwindow\n"
+		      "spawn ../apps/wterm/wterm -T C -geometry 40x8 -e sleep 30\nwaitwindow\n"
 		      "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
 		      "key alt+shift+Left\nwait 400\necho ---\nwindows\n"
 		      "key alt+shift+Right\nwait 400\necho ---\nwindows\n"), 0);
@@ -1214,9 +1246,9 @@ static void testArrangeMiniaturized(void)
 		int a, b, c, step;
 
 		snprintf(script, sizeof(script),
-			 "spawn ../apps/wterm/wterm -T A -geometry 40x8 -e sleep 30\nwait 900\n"
-			 "spawn ../apps/wterm/wterm -T B -geometry 40x8 -e sleep 30\nwait 900\n"
-			 "spawn ../apps/wterm/wterm -T C -geometry 40x8 -e sleep 30\nwait 900\n"
+			 "spawn ../apps/wterm/wterm -T A -geometry 40x8 -e sleep 30\nwaitwindow\n"
+			 "spawn ../apps/wterm/wterm -T B -geometry 40x8 -e sleep 30\nwaitwindow\n"
+			 "spawn ../apps/wterm/wterm -T C -geometry 40x8 -e sleep 30\nwaitwindow\n"
 			 "key alt+shift+a\nkey alt+shift+%s\nwait 400\necho ---\nwindows\n"
 			 "key alt+m\nwait 600\necho ---\nwindows\n"
 			 "keydown Alt_L\nkey Tab\nkey Tab\nwait 100\nkeyup Alt_L\nwait 800\necho ---\nwindows\n",
@@ -1531,10 +1563,10 @@ static void testCascadeGroup(void)
  * tile in the dock brings the groups forward in turn, the cascade still one.
  */
 #define FOUR_TERMINALS \
-	"spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n" \
-	"spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\n" \
-	"spawn ../apps/wterm/wterm -geometry 35x7 -e sleep 30\nwait 900\n" \
-	"spawn ../apps/wterm/wterm -geometry 25x5 -e sleep 30\nwait 900\necho ---\nwindows\n" \
+	"spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n" \
+	"spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwaitwindow\n" \
+	"spawn ../apps/wterm/wterm -geometry 35x7 -e sleep 30\nwaitwindow\n" \
+	"spawn ../apps/wterm/wterm -geometry 25x5 -e sleep 30\nwaitwindow\necho ---\nwindows\n" \
 	"key alt+shift+s\nkey alt+shift+n\nkey alt+shift+s\nkey alt+shift+c\nwait 400\necho ---\nwindows\n" \
 	"key alt+shift+n\nkey alt+shift+s\nkey alt+shift+n\nkey alt+shift+s\nkey alt+shift+v\nwait 400\n" \
 	"echo ---\nwindows\n"
@@ -1760,7 +1792,7 @@ static void testGridSide(void)
 	int s;
 
 	usePrefs("{ ArrangeAnimationTime = 0; }\n");
-	CHECK_INT(run(TWO_TERMINALS "spawn ../apps/wterm/wterm -geometry 35x7 -e sleep 30\nwait 900\n"
+	CHECK_INT(run(TWO_TERMINALS "spawn ../apps/wterm/wterm -geometry 35x7 -e sleep 30\nwaitwindow\n"
 		      "key alt+shift+a\nkey alt+shift+g\nwait 600\necho ---\nwindows\n"
 		      "key alt+shift+r\nwait 600\necho ---\nwindows\n"
 		      "key alt+shift+r\nwait 600\necho ---\nwindows\n"), 0);
@@ -2065,7 +2097,7 @@ static void testDragToWorkspaceMap(void)
 	/* to the second of two workspaces and back; the map, 1024x700, two cells: the second at
 	 * x 519..699, y about 277..400 */
 	CHECK_INT(run("keydown Alt_L\nkey 2\nkeyup Alt_L\nwait 100\nkeydown Alt_L\nkey 1\nkeyup Alt_L\n"
-		      "spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\necho ---\nwindows\n"
+		      "spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\necho ---\nwindows\n"
 		      "move 250 42\npress\nmove 200 100\nmove 1 1\nmove 0 0\nwait 500\n"
 		      "move 400 300\nmove 600 330\nwait 100\nrelease\nwait 300\necho ---\nwindows\n"
 		      /* the map still open: the window's miniature in the second cell, to the first */
@@ -2087,7 +2119,7 @@ static void testDragToWorkspaceMap(void)
 static void testWorkspaceBorder(void)
 {
 	usePrefs("{ ClipBehaviors = (FloatOnTop); WorkspaceBorder = AllDirections; WorkspaceBorderSize = 20; MaximizeKey = \"Control+Shift+F3\"; }\n");
-	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\nkey ctrl+shift+F3\nwait 300\n"
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\nkey ctrl+shift+F3\nwait 300\n"
 		      "echo ---\nwindows\n"), 0);
 	endPrefs();
 	CHECK(strstr(window_line(1, 0), "maximized") != NULL);
@@ -2103,7 +2135,7 @@ static void testSaveSession(void)
 
 	usePrefs("{ ClipBehaviors = (FloatOnTop); SaveSessionOnExit = YES; }\n");
 	snprintf(path, sizeof(path), "%s/waymaker/session", prefsDir);
-	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"), 0);
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n"), 0);
 	f = fopen(path, "r");
 	CHECK(f != NULL);
 	if (f) {
@@ -2194,8 +2226,7 @@ static void testMarksAndFocus(void)
 		CHECK(strstr(window_line(4, 0), "ontop") != NULL);
 	}
 	unlink(prefs);
-	rmdir(sub);
-	rmdir(dir);
+	removeTree(dir);	/* with what the compositor wrote there */
 }
 
 /* the protocols Waymaker serves, as a client sees them (tests/wlglobals) */
@@ -2246,7 +2277,7 @@ static void testPlacement(void)
 		snprintf(text, sizeof(text), "{ ClipBehaviors = (FloatOnTop); WindowPlacement = %s; }\n", modes[i]);
 		writeScript(file, text);
 		configHome = dir;
-		CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\necho ---\nwindows\n"), 0);
+		CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\necho ---\nwindows\n"), 0);
 		configHome = plainHome;
 		w = window_line(1, 0);
 		x = field(w, " x=");
@@ -2259,8 +2290,7 @@ static void testPlacement(void)
 		CHECK(x >= 0 && x + width <= 960 && y >= 0 && y < 700);
 	}
 	unlink(file);
-	rmdir(sub);
-	rmdir(dir);
+	removeTree(dir);	/* with what the compositor wrote there */
 }
 
 /*
@@ -2314,7 +2344,7 @@ static void testClipKeepsPlace(void)
 		snprintf(text, sizeof(text), "{ WindowPlacement = center; %s }\n", cases[i].prefs);
 		writeScript(prefs, text);
 		configHome = dir;
-		CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\necho ---\nwindows\n"), 0);
+		CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\necho ---\nwindows\n"), 0);
 		configHome = plainHome;
 		w = window_line(1, 0);
 		x = field(w, " x=");
@@ -2330,8 +2360,99 @@ static void testClipKeepsPlace(void)
 	}
 	unlink(prefs);
 	unlink(state);
-	rmdir(sub);
-	rmdir(dir);
+	removeTree(dir);	/* with what the compositor wrote there */
+}
+
+/* every test, in the order they run with TEST_JOBS=1 */
+static const struct {
+	void (*fn)(void);
+	const char *name;
+} allTests[] = {
+	{ testInputMethod, "testInputMethod" },
+	{ testAltTab, "testAltTab" },
+	{ testGreeter, "testGreeter" },
+	{ testModDrag, "testModDrag" },
+	{ testRootMenu, "testRootMenu" },
+	{ testDock, "testDock" },
+	{ testDockWheel, "testDockWheel" },
+	{ testDockWheelParts, "testDockWheelParts" },
+	{ testDockWheelWorkspaces, "testDockWheelWorkspaces" },
+	{ testDockTouch, "testDockTouch" },
+	{ testWindowMenuAndList, "testWindowMenuAndList" },
+	{ testWorkspacesAndKill, "testWorkspacesAndKill" },
+	{ testWorkspaceTidyUp, "testWorkspaceTidyUp" },
+	{ testSnap, "testSnap" },
+	{ testSnapGap, "testSnapGap" },
+	{ testSnapBetweenMonitors, "testSnapBetweenMonitors" },
+	{ testClipOnOtherMonitor, "testClipOnOtherMonitor" },
+	{ testSessionScripts, "testSessionScripts" },
+	{ testCustomShortcut, "testCustomShortcut" },
+	{ testWindowMakerKeys, "testWindowMakerKeys" },
+	{ testMarksAndFocus, "testMarksAndFocus" },
+	{ testArrange, "testArrange" },
+	{ testCascadeGroup, "testCascadeGroup" },
+	{ testCascadeMaximized, "testCascadeMaximized" },
+	{ testCascadeFullscreen, "testCascadeFullscreen" },
+	{ testCascadePrevNext, "testCascadePrevNext" },
+	{ testArrangeMiniaturized, "testArrangeMiniaturized" },
+	{ testCascadeFilledTurnWhole, "testCascadeFilledTurnWhole" },
+	{ testCascadeSlide, "testCascadeSlide" },
+	{ testGroupFollowsDock, "testGroupFollowsDock" },
+	{ testSelectedSidesOverTitle, "testSelectedSidesOverTitle" },
+	{ testTwoGroups, "testTwoGroups" },
+	{ testGridGroup, "testGridGroup" },
+	{ testGridKeys, "testGridKeys" },
+	{ testCascadeResizeKeys, "testCascadeResizeKeys" },
+	{ testGridSide, "testGridSide" },
+	{ testGridMaximized, "testGridMaximized" },
+	{ testGroupAttraction, "testGroupAttraction" },
+	{ testSloppyFocus, "testSloppyFocus" },
+	{ testWindowHandling, "testWindowHandling" },
+	{ testHotCorners, "testHotCorners" },
+	{ testHotCornersMonitors, "testHotCornersMonitors" },
+	{ testDragToWorkspaceMap, "testDragToWorkspaceMap" },
+	{ testWorkspaceBorder, "testWorkspaceBorder" },
+	{ testSaveSession, "testSaveSession" },
+	{ testNestedWindowClosed, "testNestedWindowClosed" },
+	{ testGlobals, "testGlobals" },
+	{ testPlacement, "testPlacement" },
+	{ testClipKeepsPlace, "testClipKeepsPlace" },
+	{ testFullscreenOnItsMonitor, "testFullscreenOnItsMonitor" },
+	{ testFullscreenAltTab, "testFullscreenAltTab" },
+	{ testPrimaryMonitor, "testPrimaryMonitor" },
+	{ testClipboardPaste, "testClipboardPaste" },
+	{ testTerminalMenuEscape, "testTerminalMenuEscape" },
+};
+
+/*
+ * How many tests run at once (TEST_JOBS; else twice the processors, at
+ * most 8): each in a compositor of its own, mostly waiting for it, its
+ * files named by the process running it.
+ */
+static int testJobs(void)
+{
+	const char *env = getenv("TEST_JOBS");
+	long n = env && *env ? atol(env) : 2 * sysconf(_SC_NPROCESSORS_ONLN);
+
+	if (env == NULL || *env == 0)
+		n = n > 8 ? 8 : n;
+	return n < 1 ? 1 : (int)n;
+}
+
+/* a worker: the tests whose numbers it reads, its counts written back at the end */
+static void testWorker(int next, int results)
+{
+	int i, counts[2];
+
+	makePlainHome();
+	while (read(next, &i, sizeof(i)) == (ssize_t)sizeof(i))
+		RUN_AS(allTests[i].fn, allTests[i].name);
+	removePlainHome();
+	counts[0] = testsRun;
+	counts[1] = testsFailed;
+	if (write(results, counts, sizeof(counts)) != (ssize_t)sizeof(counts))
+		_exit(2);
+	_exit(0);
 }
 
 int main(void)
@@ -2342,61 +2463,50 @@ int main(void)
 	}
 	/* the menus at the places the clicks below know: the built-in fonts, whatever is installed */
 	setenv("WINGS_FONTS", "builtin", 1);
-	makePlainHome();
-	RUN(testInputMethod);
-	RUN(testAltTab);
-	RUN(testGreeter);
-	RUN(testModDrag);
-	RUN(testRootMenu);
-	RUN(testDock);
-	RUN(testDockWheel);
-	RUN(testDockWheelParts);
-	RUN(testDockWheelWorkspaces);
-	RUN(testDockTouch);
-	RUN(testWindowMenuAndList);
-	RUN(testWorkspacesAndKill);
-	RUN(testWorkspaceTidyUp);
-	RUN(testSnap);
-	RUN(testSnapGap);
-	RUN(testSnapBetweenMonitors);
-	RUN(testClipOnOtherMonitor);
-	RUN(testSessionScripts);
-	RUN(testCustomShortcut);
-	RUN(testWindowMakerKeys);
-	RUN(testMarksAndFocus);
-	RUN(testArrange);
-	RUN(testCascadeGroup);
-	RUN(testCascadeMaximized);
-	RUN(testCascadeFullscreen);
-	RUN(testCascadePrevNext);
-	RUN(testArrangeMiniaturized);
-	RUN(testCascadeFilledTurnWhole);
-	RUN(testCascadeSlide);
-	RUN(testGroupFollowsDock);
-	RUN(testSelectedSidesOverTitle);
-	RUN(testTwoGroups);
-	RUN(testGridGroup);
-	RUN(testGridKeys);
-	RUN(testCascadeResizeKeys);
-	RUN(testGridSide);
-	RUN(testGridMaximized);
-	RUN(testGroupAttraction);
-	RUN(testSloppyFocus);
-	RUN(testWindowHandling);
-	RUN(testHotCorners);
-	RUN(testHotCornersMonitors);
-	RUN(testDragToWorkspaceMap);
-	RUN(testWorkspaceBorder);
-	RUN(testSaveSession);
-	RUN(testNestedWindowClosed);
-	RUN(testGlobals);
-	RUN(testPlacement);
-	RUN(testClipKeepsPlace);
-	RUN(testFullscreenOnItsMonitor);
-	RUN(testFullscreenAltTab);
-	RUN(testPrimaryMonitor);
-	RUN(testClipboardPaste);
-	RUN(testTerminalMenuEscape);
-	removePlainHome();
+	{
+		int n = (int)(sizeof(allTests) / sizeof(allTests[0])), jobs = testJobs(), next[2], results[2], i;
+
+		if (jobs > n)
+			jobs = n;
+		/* the numbers of the tests in a pipe the workers share: each takes the next one free */
+		if (pipe(next) != 0 || pipe(results) != 0) {
+			perror("pipe");
+			return 1;
+		}
+		for (i = 0; i < n; i++)
+			if (write(next[1], &i, sizeof(i)) != (ssize_t)sizeof(i))
+				return 1;
+		close(next[1]);
+		fflush(stdout);
+		fflush(stderr);
+		for (i = 0; i < jobs; i++) {
+			pid_t pid = fork();
+
+			if (pid == 0) {
+				close(results[0]);
+				testWorker(next[0], results[1]);
+			}
+			if (pid < 0) {
+				perror("fork");
+				return 1;
+			}
+		}
+		close(next[0]);
+		close(results[1]);
+		for (i = 0; i < jobs; i++) {
+			int counts[2];
+
+			if (read(results[0], counts, sizeof(counts)) == (ssize_t)sizeof(counts)) {
+				testsRun += counts[0];
+				testsFailed += counts[1];
+			}
+		}
+		while (wait(NULL) > 0)
+			;
+		if (testsRun != n) {
+			fprintf(stderr, "  tests/test_session.c: %d of %d tests ran\n", testsRun, n);
+			testsFailed++;
+		}
+	}
 	return testsDone();
 }

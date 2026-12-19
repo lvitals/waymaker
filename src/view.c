@@ -2192,6 +2192,22 @@ void view_init(struct wm_server *server)
 /* xdg-activation: what made a token of ours (token->data) a launch from here */
 static struct wlr_xdg_activation_v1 *activation;
 static int launched_here;
+static int launches_pending;	/* tokens of launches from here not handed back yet (nor expired) */
+
+/* a token of a launch from here gone: handed back by the program's window, or expired */
+static void launch_token_destroy(struct wl_listener *listener, void *data)
+{
+	(void)data;
+	wl_list_remove(&listener->link);
+	free(listener);
+	launches_pending--;
+}
+
+/* the programs started from here whose window has not come forward with its token yet */
+int view_launches_pending(void)
+{
+	return launches_pending;
+}
 
 /*
  * A token for a program started from here (the Dock, the menus, the keys):
@@ -2205,6 +2221,15 @@ char *view_launch_token(void)
 	if (activation == NULL || (token = wlr_xdg_activation_token_v1_create(activation)) == NULL)
 		return NULL;
 	token->data = &launched_here;
+	{
+		struct wl_listener *gone = calloc(1, sizeof(*gone));
+
+		if (gone) {
+			gone->notify = launch_token_destroy;
+			wl_signal_add(&token->events.destroy, gone);
+			launches_pending++;
+		}
+	}
 	name = wlr_xdg_activation_token_v1_get_name(token);
 	return name ? strdup(name) : NULL;
 }

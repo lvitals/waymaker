@@ -427,6 +427,7 @@ void view_init(struct wm_server *server);
 void view_activation_init(struct wm_server *server);
 /* an xdg-activation token for a program started from here: new string, NULL when none */
 char *view_launch_token(void);
+int view_launches_pending(void);	/* launches from here whose window has not handed back its token */
 void view_focus(struct wm_view *view, struct wlr_surface *surface);
 void view_focus_in_place(struct wm_view *view);
 /* a menu of another program (xdg_popup grab) closes: the focus or a click goes elsewhere */

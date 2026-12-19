@@ -10,6 +10,9 @@
  *
  *   wait MS                 let time pass (clients draw, animations run)
  *   spawn COMMAND...        run a program inside (sh -c)
+ *   waitwindow [MS]         until the window of the last program spawned is
+ *                           shown and has come forward with its launch token
+ *                           (xdg-activation), at most MS (5000) milliseconds
  *   move X Y                the pointer to layout coordinates
  *   rmove DX DY             the pointer moved by DX, DY, as a mouse does (in steps
  *                           of at most 20 pixels)
@@ -59,6 +62,9 @@ static struct {
 	struct wlr_keyboard keyboard;
 	struct wlr_pointer pointer;
 	uint32_t time;
+	int mapped_at_spawn;	/* the windows mapped when the last program was started */
+	int pending_at_spawn;	/* the launch tokens not handed back then, its own not counted */
+	int window_wait;	/* waitwindow: milliseconds left; 0: not waiting */
 } script;
 
 static const struct wlr_keyboard_impl keyboard_impl = { .name = "waymaker-script-keyboard" };
@@ -255,6 +261,17 @@ static void list_windows(void)
 	fflush(stdout);
 }
 
+static int mapped_windows(void)
+{
+	struct wm_view *view;
+	int n = 0;
+
+	wl_list_for_each(view, &script.server->views, link)
+		if (view->mapped)
+			n++;
+	return n;
+}
+
 /* runs one line; returns the milliseconds to wait before the next */
 static int run_line(char *line)
 {
@@ -282,7 +299,15 @@ static int run_line(char *line)
 
 	if (strcmp(cmd, "wait") == 0)
 		return atoi(arg);
+	if (strcmp(cmd, "waitwindow") == 0) {
+		script.window_wait = *arg ? atoi(arg) : 5000;
+		if (script.window_wait <= 0)
+			script.window_wait = 1;
+		return 0;
+	}
 	if (strcmp(cmd, "spawn") == 0) {
+		script.mapped_at_spawn = mapped_windows();
+		script.pending_at_spawn = view_launches_pending();
 		spawn(arg);
 	} else if (strcmp(cmd, "move") == 0) {
 		double x, y;
@@ -390,8 +415,25 @@ static int run_line(char *line)
 static int step(void *data)
 {
 	(void)data;
-	while (script.next < script.count) {
-		int wait = run_line(script.lines[script.next++]);
+	while (script.next < script.count || script.window_wait > 0) {
+		int wait;
+
+		if (script.window_wait > 0) {
+			/* waitwindow: looked at again every 10 ms, the script's clock going on */
+			if (mapped_windows() > script.mapped_at_spawn &&
+			    view_launches_pending() <= script.pending_at_spawn) {
+				script.window_wait = 0;
+			} else if ((script.window_wait -= 10) <= 0) {
+				fprintf(stderr, "waymaker script: no new window\n");
+				script.window_wait = 0;
+			} else {
+				script.time += 10;
+				wl_event_source_timer_update(script.timer, 10);
+				return 0;
+			}
+			continue;
+		}
+		wait = run_line(script.lines[script.next++]);
 
 		if (wait > 0) {
 			script.time += (uint32_t)wait;	/* the clock of the events too: no double click across a wait */
