@@ -5855,6 +5855,25 @@ bool dock_workspace_has_icons(int n)
 	return false;
 }
 
+/* the workspaces tidied up (workspace.c): each icon stuck to the Workspaces Dock goes with its workspace */
+void dock_workspaces_moved(const int *map, int count)
+{
+	bool moved = false;
+	int i;
+
+	for (i = 0; i < dock.count; i++) {
+		struct tile *t = dock.tiles[i];
+
+		if (t->clipped && t->workspace >= 0 && t->workspace < count && map[t->workspace] >= 0 &&
+		    map[t->workspace] != t->workspace) {
+			t->workspace = map[t->workspace];
+			moved = true;
+		}
+	}
+	if (moved)
+		save();
+}
+
 /* Window Maker's DockRaiseLowerKey */
 void dock_raise_lower(void)
 {

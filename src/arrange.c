@@ -40,10 +40,18 @@
  * back. A group moved whole (its selected windows dragged together) stays
  * one.
  *
- * In a group, ArrangeNextKey passes each window on to the place of the
- * next: the cascade's window in front goes to the back, the one behind it
- * comes forward, focused; ArrangePrevKey the other way, the window at the
- * back comes to the front.
+ * In a group, ArrangeNextKey (Mod+Shift+Right) passes each window on to
+ * the place of the next: the cascade's window in front goes to the back,
+ * the one behind it comes forward, focused; ArrangePrevKey (Mod+Shift+Left)
+ * the other way, the window at the back comes to the front.
+ *
+ * In a grid (side by side, stacked) ArrangeMoveLeftKey, ArrangeMoveRightKey,
+ * ArrangeMoveUpKey and ArrangeMoveDownKey (Mod+Shift and the arrows, before
+ * the keys above) carry the focused window to the place beside it that
+ * way, the window there coming to its own; ArrangeGrowKey (Mod+Shift+plus)
+ * and ArrangeShrinkKey (Mod+Shift+minus) make it larger or smaller, the
+ * lines it shares with its neighbours moved. In a cascade those two make
+ * every window larger or smaller, each at its step.
  *
  * ArrangeGridSideKey: the incomplete row of a grid, its windows larger, to
  * the next side, the same windows in it: from the bottom to the left, the
@@ -82,6 +90,7 @@
 
 #define MAX_ARRANGED 64
 #define MAX_GROUPS 16
+#define GRID_MIN 64	/* the narrowest a place of the grid (a window of a cascade resized) gets */
 
 /* where a grid puts its incomplete row (column): ArrangeGridSideKey passes it on in this order */
 enum grid_side { SIDE_BOTTOM, SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_COUNT };
@@ -115,6 +124,7 @@ static bool sliding;	/* turned: the windows slide to their new places (ArrangeAn
 static struct wm_view *coming;	/* back from miniaturized: its place in the group not given yet */
 
 static void turn(struct group *g, int steps);
+static void move_line(struct wlr_box *cells, int n, bool vertical, int at, int to, int gap);
 
 /* a group dragged or resized by one of its windows (arrange_grab_begin) */
 static struct {
@@ -980,19 +990,199 @@ static void turn(struct group *g, int steps)
 	busy = false;
 }
 
-void arrange_rotate(struct wm_server *s, struct wm_view *focused, bool back)
+/* the group of the focused window; no window focused, that of a selected one. False: none (the
+ * key shared with FocusNextKey, FocusPrevKey: the focus moves instead) */
+bool arrange_rotate(struct wm_server *s, struct wm_view *focused, bool back)
 {
-	struct group *g = target_group(s, focused);
+	struct group *g = focused ? group_of(focused) : target_group(s, NULL);
 	int i;
 
-	if (g == NULL || shown_count(g) < 2)
-		return;
+	if (g == NULL)
+		return false;
+	if (shown_count(g) < 2)
+		return true;
 	turn(g, back ? -1 : 1);
 	if (g->mode != ARRANGE_CASCADE)
-		return;
+		return true;
 	for (i = g->count - 1; i >= 0 && g->list[i].view->minimized; i--)
 		;
 	view_focus(g->list[i].view, view_surface(g->list[i].view));	/* the one in front now */
+	return true;
+}
+
+/* the grid (side by side, stacked) the focused window is in, as it was arranged; NULL: none */
+static struct group *grid_of(struct wm_view *focused)
+{
+	struct group *g = group_of(focused);
+
+	return g && g->mode != ARRANGE_CASCADE ? g : NULL;
+}
+
+/* a window of the grid in its place: shown, not maximized by itself */
+static bool in_place(struct group *g, int i)
+{
+	return !g->list[i].view->minimized && !aside(g, g->list[i].view);
+}
+
+/*
+ * ArrangeMoveLeftKey, ArrangeMoveRightKey, ArrangeMoveUpKey,
+ * ArrangeMoveDownKey: the focused window of a grid (side by side, stacked)
+ * changes places with the one beside it that way (the nearest place whose
+ * middle is that way, straight ahead first), both slid there, the places
+ * staying where they are. False: the focused window of no grid.
+ */
+bool arrange_move(struct wm_server *s, struct wm_view *focused, enum arrange_direction dir)
+{
+	struct group *g = grid_of(focused);
+	struct arranged *me, t;
+	struct wlr_box cm, ct;
+	double fx, fy, best = 0;
+	int k, to = -1, i;
+
+	(void)s;
+	if (g == NULL)
+		return false;
+	me = recorded(g, focused);
+	k = (int)(me - g->list);
+	if (!in_place(g, k))
+		return true;
+	fx = me->cell.x + me->cell.width / 2.0;
+	fy = me->cell.y + me->cell.height / 2.0;
+	for (i = 0; i < g->count; i++) {
+		struct wlr_box *c = &g->list[i].cell;
+		double dx = c->x + c->width / 2.0 - fx, dy = c->y + c->height / 2.0 - fy, along, across, score;
+
+		if (i == k || !in_place(g, i))
+			continue;
+		along = dir == ARRANGE_LEFT ? -dx : dir == ARRANGE_RIGHT ? dx : dir == ARRANGE_UP ? -dy : dy;
+		across = dir == ARRANGE_LEFT || dir == ARRANGE_RIGHT ? dy : dx;
+		if (along <= 0)
+			continue;
+		score = along + 2 * fabs(across);
+		if (to < 0 || score < best) {
+			to = i;
+			best = score;
+		}
+	}
+	if (to < 0)
+		return true;
+	cm = g->list[k].cell;
+	ct = g->list[to].cell;
+	t = g->list[k];
+	g->list[k] = g->list[to];
+	g->list[to] = t;
+	g->list[k].cell = cm;
+	g->list[to].cell = ct;
+	busy = true;
+	sliding = true;
+	put(g->list[k].view, &cm, &g->area, true);
+	put(g->list[to].view, &ct, &g->area, true);
+	sliding = false;
+	busy = false;
+	view_placed(g->list[k].view, &g->list[k].x, &g->list[k].y);
+	view_placed(g->list[to].view, &g->list[to].x, &g->list[to].y);
+	return true;
+}
+
+/*
+ * A cascade larger or smaller by dx, dy: every window the same size still,
+ * each at its step; as large as the step furthest from the corner lets it
+ * be in the room, none smaller than GRID_MIN. Filled, it stays as it is.
+ */
+static void resize_cascade(struct group *g, int dx, int dy)
+{
+	int right = g->area.x + g->area.width, bottom = g->area.y + g->area.height, w = 0, h = 0, i;
+
+	if (g->filled)
+		return;
+	for (i = 0; i < g->count; i++) {
+		struct wlr_box *c = &g->list[i].cell;
+
+		if (g->list[i].view->minimized)
+			continue;
+		if (w == 0) {
+			w = c->width + dx;
+			h = c->height + dy;
+		}
+		if (w > right - c->x)
+			w = right - c->x;
+		if (h > bottom - c->y)
+			h = bottom - c->y;
+	}
+	w = w < GRID_MIN ? GRID_MIN : w;
+	h = h < GRID_MIN ? GRID_MIN : h;
+	busy = true;
+	sliding = true;
+	for (i = 0; i < g->count; i++) {
+		struct arranged *a = &g->list[i];
+
+		a->cell.width = w;	/* a miniaturized one too: back at the cascade's size */
+		a->cell.height = h;
+		if (a->view->minimized)
+			continue;
+		put(a->view, &a->cell, &g->area, false);
+		view_placed(a->view, &a->x, &a->y);
+	}
+	sliding = false;
+	busy = false;
+}
+
+/*
+ * ArrangeGrowKey, ArrangeShrinkKey, a twentieth of the room each time. In
+ * a cascade every window larger or smaller (resize_cascade). In a grid
+ * (side by side, stacked) the focused window, at each of its sides that has
+ * a neighbour, the lines it shares with them moved (the places on the
+ * other side of each line smaller or larger, none narrower than GRID_MIN),
+ * slid there. False: the focused window of no group.
+ */
+bool arrange_resize(struct wm_server *s, struct wm_view *focused, bool grow)
+{
+	struct group *g = group_of(focused);
+	struct wlr_box cells[MAX_ARRANGED], b, *area;
+	int at[MAX_ARRANGED], n = 0, gap = arrange_gap(), dx, dy, i;
+
+	(void)s;
+	if (g == NULL)
+		return false;
+	area = &g->area;
+	dx = (area->width / 20 > 8 ? area->width / 20 : 8) * (grow ? 1 : -1);
+	dy = (area->height / 20 > 8 ? area->height / 20 : 8) * (grow ? 1 : -1);
+	if (g->mode == ARRANGE_CASCADE) {
+		resize_cascade(g, dx, dy);
+		return true;
+	}
+	if (!in_place(g, (int)(recorded(g, focused) - g->list)))
+		return true;
+	b = recorded(g, focused)->cell;
+	for (i = 0; i < g->count; i++)	/* the places of the windows shown: the lines are theirs */
+		if (!g->list[i].view->minimized) {
+			at[n] = i;
+			cells[n++] = g->list[i].cell;
+		}
+	if (b.x + b.width < area->x + area->width)
+		move_line(cells, n, true, b.x + b.width, b.x + b.width + dx, gap);
+	if (b.x > area->x)
+		move_line(cells, n, true, b.x - gap, b.x - gap - dx, gap);
+	if (b.y + b.height < area->y + area->height)
+		move_line(cells, n, false, b.y + b.height, b.y + b.height + dy, gap);
+	if (b.y > area->y)
+		move_line(cells, n, false, b.y - gap, b.y - gap - dy, gap);
+	busy = true;
+	sliding = true;
+	for (i = 0; i < n; i++) {
+		struct arranged *a = &g->list[at[i]];
+
+		if (memcmp(&a->cell, &cells[i], sizeof(cells[i])) == 0)
+			continue;
+		a->cell = cells[i];
+		if (!aside(g, a->view)) {
+			put(a->view, &a->cell, area, true);
+			view_placed(a->view, &a->x, &a->y);
+		}
+	}
+	sliding = false;
+	busy = false;
+	return true;
 }
 
 /*
@@ -1150,7 +1340,6 @@ void arrange_grab_moved(struct wm_view *view, int dx, int dy)
  * shrinking with it; MouseMod and the first button carry the window to
  * another place, the window there coming to its own.
  */
-#define GRID_MIN 64	/* the narrowest a place of the grid gets */
 
 bool arrange_grid_grab(struct wm_view *view)
 {

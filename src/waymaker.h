@@ -505,7 +505,10 @@ void shot_view_unmapped(struct wm_view *view);
 enum arrange_mode { ARRANGE_CASCADE, ARRANGE_GRID, ARRANGE_SIDE_BY_SIDE, ARRANGE_STACKED };
 void arrange_windows(struct wm_server *server, struct wm_view *focused, enum arrange_mode mode);
 void arrange_select_all(struct wm_server *server, struct wm_view *focused);
-void arrange_rotate(struct wm_server *server, struct wm_view *focused, bool back);	/* back: the other way */
+enum arrange_direction { ARRANGE_LEFT, ARRANGE_RIGHT, ARRANGE_UP, ARRANGE_DOWN };
+bool arrange_rotate(struct wm_server *server, struct wm_view *focused, bool back);	/* back: the other way; false: no group */
+bool arrange_move(struct wm_server *server, struct wm_view *focused, enum arrange_direction dir);	/* false: of no grid */
+bool arrange_resize(struct wm_server *server, struct wm_view *focused, bool grow);	/* a cascade whole; false: of no group */
 void arrange_grid_side(struct wm_server *server, struct wm_view *focused);	/* the grid's larger windows to the next side */
 bool arrange_together(struct wm_view *a, struct wm_view *b);	/* the selection carries them together: one group, or none */
 bool arrange_raise_group(struct wm_view *view);	/* one of a group raised: the whole group in front */
@@ -641,6 +644,8 @@ void workspace_language_changed(void);
 struct W_Menu *workspace_move_menu(struct wm_view *view);
 void workspace_view_gone(struct wm_view *view);
 bool workspace_dynamic(void);
+bool workspace_tidy_up(void);	/* the unused ones gone, the used ones closed up: false, nothing to do */
+bool workspace_fixed(void);	/* FixedWorkspaces: only New and Destroy Last change how many */
 void workspace_prune(void);
 void workspace_apply_preferences(void);
 
@@ -1001,6 +1006,7 @@ void dock_usable_area(struct wm_server *server, struct wlr_box *box);
 /* the same as workspace n leaves it (its Workspaces Dock: its icons, its behavior) */
 void dock_usable_area_on(struct wm_server *server, struct wlr_box *box, int workspace);
 bool dock_workspace_has_icons(int n);
+void dock_workspaces_moved(const int *map, int count);	/* tidied up: map[old] the new one, -1 gone */
 
 /* layer.c -- wlr-layer-shell */
 void layer_init(struct wm_server *server);

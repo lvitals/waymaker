@@ -1221,6 +1221,9 @@ msgstr "Abrir nova instância do aplicativo"
 msgid "Switch to last used workspace"
 msgstr "Ir para a última área de trabalho usada"
 
+msgid "Tidy up the workspaces (the unused ones go)"
+msgstr "Organizar as áreas de trabalho (as não usadas somem)"
+
 msgid "Move window to last used workspace"
 msgstr "Mover janela para a última área de trabalho usada"
 
@@ -2716,6 +2719,12 @@ msgstr "Quantas áreas de trabalho e como alternar entre elas."
 msgid "Size and place of the icons of open programs."
 msgstr "Tamanho e posição dos ícones dos programas abertos."
 
+msgid "Fixed number of workspaces (the keys make no new ones)"
+msgstr "Número fixo de áreas de trabalho (as teclas não criam novas)"
+
+msgid "How many workspaces there are; with a fixed number, click to type another."
+msgstr "Quantas áreas de trabalho existem; com número fixo, clique para digitar outro."
+
 msgid "Workspaces (without dynamic ones)"
 msgstr "Áreas de trabalho (sem as dinâmicas)"
 
@@ -3772,6 +3781,24 @@ msgstr "Próxima janela organizada (a de trás vem para a frente da cascata)"
 
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "Janela organizada anterior (a do fundo vem para a frente da cascata)"
+
+msgid "Move the window of the grid to the place on the left"
+msgstr "Mover a janela da grade para o lugar à esquerda"
+
+msgid "Move the window of the grid to the place on the right"
+msgstr "Mover a janela da grade para o lugar à direita"
+
+msgid "Move the window of the grid to the place above"
+msgstr "Mover a janela da grade para o lugar acima"
+
+msgid "Move the window of the grid to the place below"
+msgstr "Mover a janela da grade para o lugar abaixo"
+
+msgid "Enlarge the window of the grid, or every window of the cascade"
+msgstr "Aumentar a janela da grade, ou todas as janelas da cascata"
+
+msgid "Shrink the window of the grid, or every window of the cascade"
+msgstr "Diminuir a janela da grade, ou todas as janelas da cascata"
 
 msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
 msgstr "As janelas maiores da grade para o próximo lado (embaixo, esquerda, topo, direita)"

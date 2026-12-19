@@ -287,6 +287,9 @@ msgstr "ワークスペース %d"
 msgid "New"
 msgstr "新規"
 
+msgid "Tidy Up"
+msgstr "整理"
+
 msgid "Destroy Last"
 msgstr "最後を削除"
 

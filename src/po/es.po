@@ -287,6 +287,9 @@ msgstr "Espacio de trabajo %d"
 msgid "New"
 msgstr "Nuevo"
 
+msgid "Tidy Up"
+msgstr "Ordenar"
+
 msgid "Destroy Last"
 msgstr "Destruir el último"
 

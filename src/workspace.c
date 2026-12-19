@@ -6,9 +6,9 @@
  * exist yet makes it, as Window Maker's wWorkspaceChange(); its name shows
  * a moment in the middle of the screen (WorkspaceNameDisplayPosition).
  * The workspaces menu (WORKSPACE_MENU in the root menu): New, Destroy Last
- * (only when it has no windows), then the workspaces, the current one
- * checked. The window menu's Move To lists them too. Their names and the
- * current one are kept in WMState (Workspaces = ({ Name = ...; }, ...);
+ * (only when it has no windows), Tidy Up (below), then the workspaces, the
+ * current one checked. The window menu's Move To lists them too. Their
+ * names and the current one are kept in WMState (Workspaces = ({ Name = ...; }, ...);
  * Workspace = n), as Window Maker keeps them.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -172,6 +172,25 @@ bool workspace_dynamic(void)
 	return defaults_bool("DynamicWorkspaces", false);
 }
 
+/*
+ * A fixed number of workspaces (FixedWorkspaces, YES by default; never with
+ * dynamic ones): WorkspaceCount of them, 3 unless set. A key, the Clip, a
+ * screen edge or Move To going past the last one makes none; only New and
+ * Destroy Last (the workspaces menu, WPrefs) or WorkspaceCount change how
+ * many there are. Neither fixed nor dynamic: going past the last one makes
+ * workspaces, as Window Maker does, until they are tidied up.
+ */
+bool workspace_fixed(void)
+{
+	return !workspace_dynamic() && defaults_bool("FixedWorkspaces", true);
+}
+
+/* workspace n is there, or made now when the number is not fixed */
+static bool reachable(int n)
+{
+	return n >= 0 && (n < ws.count || (!workspace_fixed() && make(n)));
+}
+
 static bool used(int n, struct wm_view *ignore)
 {
 	struct wm_view *v;
@@ -268,7 +287,7 @@ void workspace_switch(struct wm_server *server, int n)
 {
 	struct wm_view *v;
 
-	if (n < 0 || !make(n))
+	if (!reachable(n))
 		return;
 	if (n != ws.current)
 		sound_play(n > ws.current ? "workspace-right" : "workspace-left");
@@ -299,7 +318,7 @@ void workspace_step(struct wm_server *server, int direction)
 /* the window to another workspace; out of sight unless it is the current one */
 void workspace_move_view(struct wm_view *view, int n)
 {
-	if (n < 0 || !make(n))
+	if (!reachable(n))
 		return;
 	view->workspace = n;
 	view->omnipresent = false;
@@ -321,6 +340,7 @@ void workspace_set_omnipresent(struct wm_view *view, bool omnipresent)
 	changed();
 }
 
+/* New: one more, fixed or not (WorkspaceCount follows, sync_count) */
 static void new_workspace(struct wm_server *server)
 {
 	if (ws.count < MAX_WORKSPACES) {
@@ -350,6 +370,129 @@ static bool destroy_last(struct wm_server *server)
 	return true;
 }
 
+/* --- tidying up ---------------------------------------------------------------- */
+
+/*
+ * Tidy Up (the workspaces menu, WorkspaceTidyUpKey; also when the way of
+ * making them changes: fixed or dynamic turned on). The workspaces they
+ * keep stay where they are: WorkspaceCount of them when the number is fixed, else the first.
+ * Each one after them with something on it (a window, an icon stuck to the
+ * Workspaces Dock) goes, in their order, to the first empty one of those,
+ * else right after them; the empty ones after them go. Nothing on a
+ * workspace is lost: a fixed number too small for what is used stays
+ * larger. Windows on the first and the seventh of ten, not fixed: on the
+ * first and the second, the others gone.
+ *
+ * map[i]: where workspace i goes, -1 gone; the number of workspaces after.
+ */
+static int tidy_plan(int *map)
+{
+	int keep = workspace_fixed() ? defaults_int("WorkspaceCount", DEFAULT_WORKSPACES) : 1;
+	bool taken[MAX_WORKSPACES] = { false };
+	int next, i, k;
+
+	keep = keep < 1 ? 1 : keep > MAX_WORKSPACES ? MAX_WORKSPACES : keep;
+	next = keep;
+	for (i = 0; i < ws.count; i++) {
+		map[i] = i < keep ? i : -1;
+		if (i < keep)
+			taken[i] = used(i, NULL);
+	}
+	for (i = keep; i < ws.count; i++) {
+		if (!used(i, NULL))
+			continue;
+		for (k = 0; k < keep && taken[k]; k++)
+			;
+		map[i] = k < keep ? k : next++;
+		if (k < keep)
+			taken[k] = true;
+	}
+	return next;
+}
+
+/* the plan changes something */
+static bool tidy_needed(const int *map, int count)
+{
+	int i;
+
+	if (count != ws.count)
+		return true;
+	for (i = 0; i < ws.count; i++)
+		if (map[i] != i)
+			return true;
+	return false;
+}
+
+/*
+ * The names go with the workspaces: one given by the user moves with its
+ * windows, to an empty one not named by the user; the others are
+ * "Workspace N" of their new place. The current one stays the one shown;
+ * gone, the one now at its number, else the last.
+ */
+bool workspace_tidy_up(void)
+{
+	char *names[MAX_WORKSPACES] = { NULL };
+	bool renamed[MAX_WORKSPACES] = { false };
+	int map[MAX_WORKSPACES], count, i;
+	struct wm_view *v;
+
+	if (ws.server == NULL || ws.count < 1)
+		return false;
+	count = tidy_plan(map);
+	if (!tidy_needed(map, count))
+		return false;
+	for (i = 0; i < ws.count; i++)
+		if (map[i] == i) {
+			names[i] = ws.names[i];
+			renamed[i] = ws.renamed[i];
+			ws.names[i] = NULL;
+		}
+	for (i = 0; i < ws.count; i++)
+		if (map[i] >= 0 && map[i] != i && ws.renamed[i] && !renamed[map[i]]) {
+			free(names[map[i]]);
+			names[map[i]] = ws.names[i];
+			renamed[map[i]] = true;
+			ws.names[i] = NULL;
+		}
+	for (i = 0; i < ws.count; i++)
+		free(ws.names[i]);
+	for (i = 0; i < count; i++) {
+		if (names[i] == NULL)
+			names[i] = default_name(i);
+		ws.names[i] = names[i];
+		ws.renamed[i] = renamed[i];
+	}
+	for (; i < MAX_WORKSPACES; i++) {
+		ws.names[i] = NULL;
+		ws.renamed[i] = false;
+	}
+	wl_list_for_each(v, &ws.server->views, link) {
+		int to = v->workspace >= 0 && v->workspace < ws.count && map[v->workspace] >= 0 ?
+			map[v->workspace] : 0;	/* none: only an omnipresent one */
+
+		if (to != v->workspace) {
+			v->workspace = to;
+			if (!v->omnipresent)
+				view_rearrange(v);	/* maximized: the room the Workspaces Dock leaves there */
+		}
+	}
+	dock_workspaces_moved(map, ws.count);
+	lastWorkspace = lastWorkspace < ws.count && map[lastWorkspace] >= 0 ? map[lastWorkspace] : 0;
+	if (map[ws.current] >= 0)
+		ws.current = map[ws.current];
+	else if (ws.current >= count)
+		ws.current = count - 1;
+	ws.count = count;
+	wl_list_for_each(v, &ws.server->views, link)
+		view_update_visibility(v);
+	workspace_focus_top(ws.server);
+	changed();
+	workspace_save(ws.server);
+	dock_workspace_shown();
+	clip_workspace_shown();
+	return true;
+}
+
 /* --- menus ------------------------------------------------------------------------ */
 
 static void menu_new(WMWidget *self, void *data)
@@ -364,6 +507,13 @@ static void menu_destroy_last(WMWidget *self, void *data)
 	(void)self;
 	(void)data;
 	destroy_last(ws.server);
+}
+
+static void menu_tidy_up(WMWidget *self, void *data)
+{
+	(void)self;
+	(void)data;
+	workspace_tidy_up();
 }
 
 static void menu_rename(WMWidget *self, void *data)
@@ -423,6 +573,14 @@ void workspace_menu_update(void)
 	item = WMAddMenuItem(ws.menu, _("Destroy Last"), menu_destroy_last, NULL);
 	WMSetMenuItemEnabled(item, ws.count > 1 && !any_window_on(ws.count - 1));
 	WMSetMenuItemIconName(ws.menu, item, "list-remove");
+	item = WMAddMenuItem(ws.menu, _("Tidy Up"), menu_tidy_up, NULL);
+	{
+		int map[MAX_WORKSPACES];
+		int count = tidy_plan(map);
+
+		WMSetMenuItemEnabled(item, tidy_needed(map, count));
+	}
+	WMSetMenuItemIconName(ws.menu, item, "edit-clear");
 	item = WMAddMenuItem(ws.menu, _("Rename..."), menu_rename, NULL);
 	WMSetMenuItemIconName(ws.menu, item, "edit-rename");
 	item = WMAddMenuItem(ws.menu, _("Map"), menu_map, NULL);
@@ -516,7 +674,7 @@ WMMenu *workspace_move_menu(struct wm_view *view)
 		item = WMAddMenuItem(ws.moveTo, ws.names[i], move_to, (void *)(intptr_t)i);
 		WMSetMenuItemState(item, !view->omnipresent && view->workspace == i);
 	}
-	if (ws.count < MAX_WORKSPACES) {
+	if (ws.count < MAX_WORKSPACES && !workspace_fixed()) {
 		char *name = default_name(ws.count);
 
 		item = WMAddMenuItem(ws.moveTo, name, move_to, (void *)(intptr_t)ws.count);
@@ -535,7 +693,7 @@ void workspace_view_gone(struct wm_view *view)
 		changed();
 }
 
-/* DynamicWorkspaces turned on: the empty ones at the end go now */
+/* the empty ones at the end go now */
 void workspace_prune(void)
 {
 	if (prune(NULL))
@@ -601,16 +759,33 @@ static void set_count(int n)
 	workspace_save(ws.server);
 }
 
-/* the preferences read again: DynamicWorkspaces (the empty ones at the end go at once), WorkspaceCount */
+/*
+ * The preferences read again: WorkspaceCount, and the way of making them
+ * (DynamicWorkspaces, FixedWorkspaces) changed to fixed or dynamic: tidied
+ * up at once (dynamic, the empty ones go; fixed, back to WorkspaceCount as
+ * far as what is used lets them).
+ */
+static int waySeen = -1;	/* 0 neither, 1 fixed, 2 dynamic: as read last */
+
 void workspace_apply_preferences(void)
 {
 	int want = defaults_int("WorkspaceCount", 0);
+	int way = workspace_dynamic() ? 2 : workspace_fixed() ? 1 : 0;
+	bool turned = waySeen >= 0 && way != waySeen && way != 0;
 
 	if (ws.server == NULL || ws.count < 1)
 		return;
+	waySeen = way;
 	if (workspace_dynamic()) {
 		countSeen = want;
-		workspace_prune();
+		if (!(turned && workspace_tidy_up()))
+			workspace_prune();
+		return;
+	}
+	if (turned) {
+		countSeen = want;
+		workspace_tidy_up();
+		sync_count();
 		return;
 	}
 	if (countSeen >= 0 && want > 0 && want != countSeen) {
@@ -678,6 +853,7 @@ void workspace_init(struct wm_server *server)
 	if (state)
 		WMReleasePropList(state);
 	countSeen = ws.count;	/* WorkspaceCount set while not running: applied as a change */
+	waySeen = workspace_dynamic() ? 2 : workspace_fixed() ? 1 : 0;
 	if (ws.current != saved || stale)
 		workspace_save(server);
 }
@@ -1369,14 +1545,15 @@ bool workspace_map_window_drop(struct wm_server *server)
 /*
  * The next or the previous workspace as the Clip and the screen edges go
  * there: past the last one a new one when asked (Control on the Clip) or
- * AdvanceToNewWorkspace, around with CycleWorkspaces. The workspace
+ * AdvanceToNewWorkspace, none when their number is fixed; around with
+ * CycleWorkspaces. The workspace
  * reached, -1 when there is none.
  */
 int workspace_neighbour(int direction, bool make)
 {
 	int n = ws.current + direction;
 
-	make = make || defaults_bool("AdvanceToNewWorkspace", false) || workspace_dynamic();
+	make = !workspace_fixed() && (make || defaults_bool("AdvanceToNewWorkspace", false) || workspace_dynamic());
 	if (n >= ws.count)
 		return make && n < MAX_WORKSPACES ? n : defaults_bool("CycleWorkspaces", false) ? 0 : -1;
 	if (n < 0)

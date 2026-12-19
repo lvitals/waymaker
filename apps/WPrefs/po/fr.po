@@ -1221,6 +1221,9 @@ msgstr "Lancer une nouvelle instance de l’application"
 msgid "Switch to last used workspace"
 msgstr "Aller au dernier espace utilisé"
 
+msgid "Tidy up the workspaces (the unused ones go)"
+msgstr "Ranger les espaces de travail (ceux qui ne servent pas disparaissent)"
+
 msgid "Move window to last used workspace"
 msgstr "Déplacer la fenêtre vers le dernier espace utilisé"
 
@@ -2485,6 +2488,12 @@ msgstr "Combien d'espaces de travail et comment en changer."
 msgid "Size and place of the icons of open programs."
 msgstr "Taille et position des icônes des programmes ouverts."
 
+msgid "Fixed number of workspaces (the keys make no new ones)"
+msgstr "Nombre fixe d'espaces de travail (les touches n'en créent pas d'autres)"
+
+msgid "How many workspaces there are; with a fixed number, click to type another."
+msgstr "Combien d'espaces de travail il y a ; avec un nombre fixe, cliquez pour en saisir un autre."
+
 msgid "Workspaces (without dynamic ones)"
 msgstr "Espaces de travail (sans les dynamiques)"
 
@@ -3127,6 +3136,24 @@ msgstr "Fenêtre disposée suivante (celle de derrière passe devant la cascade)
 
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "Fenêtre disposée précédente (celle du fond passe devant la cascade)"
+
+msgid "Move the window of the grid to the place on the left"
+msgstr "Déplacer la fenêtre de la grille à la place de gauche"
+
+msgid "Move the window of the grid to the place on the right"
+msgstr "Déplacer la fenêtre de la grille à la place de droite"
+
+msgid "Move the window of the grid to the place above"
+msgstr "Déplacer la fenêtre de la grille à la place du dessus"
+
+msgid "Move the window of the grid to the place below"
+msgstr "Déplacer la fenêtre de la grille à la place du dessous"
+
+msgid "Enlarge the window of the grid, or every window of the cascade"
+msgstr "Agrandir la fenêtre de la grille, ou toutes les fenêtres de la cascade"
+
+msgid "Shrink the window of the grid, or every window of the cascade"
+msgstr "Réduire la fenêtre de la grille, ou toutes les fenêtres de la cascade"
 
 msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
 msgstr "Les fenêtres plus grandes de la grille au côté suivant (bas, gauche, haut, droite)"

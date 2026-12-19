@@ -1221,6 +1221,9 @@ msgstr "Abrir otra instancia de la aplicación"
 msgid "Switch to last used workspace"
 msgstr "Ir al último espacio usado"
 
+msgid "Tidy up the workspaces (the unused ones go)"
+msgstr "Ordenar los espacios de trabajo (los que no se usan se van)"
+
 msgid "Move window to last used workspace"
 msgstr "Mover ventana al último espacio usado"
 
@@ -2485,6 +2488,12 @@ msgstr "Cuántos espacios de trabajo y cómo cambiar entre ellos."
 msgid "Size and place of the icons of open programs."
 msgstr "Tamaño y posición de los iconos de programas abiertos."
 
+msgid "Fixed number of workspaces (the keys make no new ones)"
+msgstr "Número fijo de espacios de trabajo (las teclas no crean otros)"
+
+msgid "How many workspaces there are; with a fixed number, click to type another."
+msgstr "Cuántos espacios de trabajo hay; con un número fijo, haga clic para escribir otro."
+
 msgid "Workspaces (without dynamic ones)"
 msgstr "Espacios de trabajo (sin los dinámicos)"
 
@@ -3127,6 +3136,24 @@ msgstr "Siguiente ventana organizada (la de detrás pasa al frente de la cascada
 
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "Ventana organizada anterior (la del fondo pasa al frente de la cascada)"
+
+msgid "Move the window of the grid to the place on the left"
+msgstr "Mover la ventana de la cuadrícula al lugar de la izquierda"
+
+msgid "Move the window of the grid to the place on the right"
+msgstr "Mover la ventana de la cuadrícula al lugar de la derecha"
+
+msgid "Move the window of the grid to the place above"
+msgstr "Mover la ventana de la cuadrícula al lugar de arriba"
+
+msgid "Move the window of the grid to the place below"
+msgstr "Mover la ventana de la cuadrícula al lugar de abajo"
+
+msgid "Enlarge the window of the grid, or every window of the cascade"
+msgstr "Agrandar la ventana de la cuadrícula, o todas las ventanas de la cascada"
+
+msgid "Shrink the window of the grid, or every window of the cascade"
+msgstr "Reducir la ventana de la cuadrícula, o todas las ventanas de la cascada"
 
 msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
 msgstr "Las ventanas más grandes de la cuadrícula al siguiente lado (abajo, izquierda, arriba, derecha)"

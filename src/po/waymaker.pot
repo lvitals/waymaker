@@ -460,6 +460,9 @@ msgstr ""
 msgid "New"
 msgstr ""
 
+msgid "Tidy Up"
+msgstr ""
+
 msgid "Destroy Last"
 msgstr ""
 

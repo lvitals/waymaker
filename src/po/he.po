@@ -287,6 +287,9 @@ msgstr "סביבת עבודה %d"
 msgid "New"
 msgstr "חדשה"
 
+msgid "Tidy Up"
+msgstr "סידור"
+
 msgid "Destroy Last"
 msgstr "הריסת האחרונה"
 

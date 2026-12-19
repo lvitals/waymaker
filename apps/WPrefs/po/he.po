@@ -1221,6 +1221,9 @@ msgstr "הפעלת מופע חדש של היישום"
 msgid "Switch to last used workspace"
 msgstr "מעבר לסביבת העבודה האחרונה שבשימוש"
 
+msgid "Tidy up the workspaces (the unused ones go)"
+msgstr "סידור סביבות העבודה (אלו שאינן בשימוש נעלמות)"
+
 msgid "Move window to last used workspace"
 msgstr "העברת החלון לסביבת העבודה האחרונה שבשימוש"
 
@@ -2485,6 +2488,12 @@ msgstr "כמה מרחבי עבודה וכיצד לעבור ביניהם."
 msgid "Size and place of the icons of open programs."
 msgstr "גודל ומיקום הסמלים של תוכניות פתוחות."
 
+msgid "Fixed number of workspaces (the keys make no new ones)"
+msgstr "מספר קבוע של סביבות עבודה (המקשים אינם יוצרים חדשות)"
+
+msgid "How many workspaces there are; with a fixed number, click to type another."
+msgstr "כמה סביבות עבודה יש; במספר קבוע, לחצו כדי להקליד מספר אחר."
+
 msgid "Workspaces (without dynamic ones)"
 msgstr "סביבות עבודה (ללא דינמיות)"
 
@@ -3127,6 +3136,24 @@ msgstr "החלון המסודר הבא (זה שמאחור עובר לחזית ה
 
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "החלון המסודר הקודם (זה שבסוף עובר לחזית המדורג)"
+
+msgid "Move the window of the grid to the place on the left"
+msgstr "הזזת חלון הרשת למקום שמשמאל"
+
+msgid "Move the window of the grid to the place on the right"
+msgstr "הזזת חלון הרשת למקום שמימין"
+
+msgid "Move the window of the grid to the place above"
+msgstr "הזזת חלון הרשת למקום שמעל"
+
+msgid "Move the window of the grid to the place below"
+msgstr "הזזת חלון הרשת למקום שמתחת"
+
+msgid "Enlarge the window of the grid, or every window of the cascade"
+msgstr "הגדלת חלון הרשת, או כל חלונות המפל"
+
+msgid "Shrink the window of the grid, or every window of the cascade"
+msgstr "הקטנת חלון הרשת, או כל חלונות המפל"
 
 msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
 msgstr "החלונות הגדולים של הרשת לצד הבא (למטה, שמאל, למעלה, ימין)"

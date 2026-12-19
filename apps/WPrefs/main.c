@@ -836,6 +836,8 @@ static Option options[] = {
 	  scrollerVisibilityTitles, N_("Scroll bars"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WORKSPACE, "DynamicWorkspaces", N_("Dynamic workspaces (made and removed as needed)"), "NO", SWITCH, NULL, NULL,
 	  N_("Number of workspaces"), NULL, NULL, NULL, NULL, 0 },
+	{ S_WORKSPACE, "FixedWorkspaces", N_("Fixed number of workspaces (the keys make no new ones)"), "YES", SWITCH,
+	  NULL, NULL, N_("Number of workspaces"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WORKSPACE, "WorkspaceCount", N_("Workspaces (without dynamic ones)"), "3", COUNTER, NULL,
 	  NULL, N_("Number of workspaces"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WORKSPACE, "WorkspaceNameDisplayPosition", N_("Position of the workspace name"), "center", CHOICE,
@@ -1164,10 +1166,10 @@ static Option options[] = {
 	{ S_KEYS, "OmnipresentKey", N_("Make active window omnipresent"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "FocusNextKey", N_("Focus next window"), "Mod+Shift+Right", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "FocusPrevKey", N_("Focus previous window"), "Mod+Shift+Left", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_KEYS, "FocusWindowLeftKey", N_("Focus the window to the left"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_KEYS, "FocusWindowRightKey", N_("Focus the window to the right"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_KEYS, "FocusWindowUpKey", N_("Focus the window above"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_KEYS, "FocusWindowDownKey", N_("Focus the window below"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "FocusWindowLeftKey", N_("Focus the window to the left"), "Mod+Left", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "FocusWindowRightKey", N_("Focus the window to the right"), "Mod+Right", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "FocusWindowUpKey", N_("Focus the window above"), "Mod+Up", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "FocusWindowDownKey", N_("Focus the window below"), "Mod+Down", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "HMaximizeKey", N_("Maximize active window horizontally"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "VMaximizeKey", N_("Maximize active window vertically"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "LHMaximizeKey", N_("Maximize active window left half"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
@@ -1185,14 +1187,21 @@ static Option options[] = {
 	{ S_KEYS, "ArrangeSideBySideKey", N_("Arrange windows side by side"), "Mod+Shift+V", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "ArrangeStackedKey", N_("Arrange windows stacked"), "Mod+Shift+H", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "SelectAllKey", N_("Select all windows of the screen"), "Mod+Shift+A", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_KEYS, "ArrangeNextKey", N_("Next arranged window (the one behind comes to the front of the cascade)"), "Mod+Shift+greater", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
-	{ S_KEYS, "ArrangePrevKey", N_("Previous arranged window (the one at the back comes to the front of the cascade)"), "Mod+Shift+less", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeNextKey", N_("Next arranged window (the one behind comes to the front of the cascade)"), "Mod+Shift+Right", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangePrevKey", N_("Previous arranged window (the one at the back comes to the front of the cascade)"), "Mod+Shift+Left", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeMoveLeftKey", N_("Move the window of the grid to the place on the left"), "Mod+Shift+Left", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeMoveRightKey", N_("Move the window of the grid to the place on the right"), "Mod+Shift+Right", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeMoveUpKey", N_("Move the window of the grid to the place above"), "Mod+Shift+Up", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeMoveDownKey", N_("Move the window of the grid to the place below"), "Mod+Shift+Down", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeGrowKey", N_("Enlarge the window of the grid, or every window of the cascade"), "Mod+Shift+plus", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeShrinkKey", N_("Shrink the window of the grid, or every window of the cascade"), "Mod+Shift+minus", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "ArrangeGridSideKey", N_("The larger windows of the grid to the next side (bottom, left, top, right)"), "Mod+Shift+R", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "ShuffleGroupColorsKey", N_("Another selection color for the group of the focused window"), "Mod+Shift+K", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "HideOthersKey", N_("Hide other applications"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "MinimizeAllKey", N_("Miniaturize all windows"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "WindowRelaunchKey", N_("Launch new instance of application"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "LastWorkspaceKey", N_("Switch to last used workspace"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "WorkspaceTidyUpKey", N_("Tidy up the workspaces (the unused ones go)"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "MoveToLastWorkspaceKey", N_("Move window to last used workspace"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "MoveTo12to6HeadKey", N_("Move window to the next monitor"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "MoveTo6to12HeadKey", N_("Move window to the previous monitor"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
@@ -1789,7 +1798,8 @@ static long long fileStamp(const struct stat *st)
  */
 static Bool liveKey(const char *key)
 {
-	return strcmp(key, "DynamicWorkspaces") == 0 || strcmp(key, "WorkspaceCount") == 0 ||
+	return strcmp(key, "DynamicWorkspaces") == 0 || strcmp(key, "FixedWorkspaces") == 0 ||
+		strcmp(key, "WorkspaceCount") == 0 ||
 		/* seen on the screen as they are chosen */
 		strcmp(key, "WindowShadow") == 0 || strcmp(key, "TranslucentMenus") == 0;
 }
@@ -1827,7 +1837,8 @@ static int workspacesNow(void)
 static struct {
 	WMLabel *tile;
 	WMButton *destroy, *add;
-	WMLabel *count;
+	WMTextField *count;	/* the number: typed in when it is fixed (clicked) */
+	Bool editing;
 	long long stateSeen;	/* WMState when the drawing was made: the current workspace, the dynamic ones */
 	int asked;	/* Destroy Last pushed: the count asked for, to tell when the compositor kept more */
 	int pending;	/* the count asked for, shown until WMState has it */
@@ -2074,6 +2085,7 @@ static void showClipBehaviors(void)
 static void showWorkspaceCount(void)
 {
 	Option *dyn = optionByKey("DynamicWorkspaces"), *count = optionByKey("WorkspaceCount");
+	Option *fixed = optionByKey("FixedWorkspaces");
 	int n, now, current;
 	char text[16];
 
@@ -2093,8 +2105,11 @@ static void showWorkspaceCount(void)
 		n = 1;
 	wcnt.shown = n;
 	snprintf(text, sizeof(text), "%d", n);
-	WMSetLabelText(wcnt.count, text);
+	if (!wcnt.editing)
+		WMSetTextFieldText(wcnt.count, text);
 	drawWorkspaceTile(current, n);
+	if (fixed && fixed->widget)	/* dynamic ones are never fixed */
+		WMSetButtonEnabled((WMButton *)fixed->widget, !isYes(dyn->value));
 	WMSetButtonEnabled(wcnt.destroy, !isYes(dyn->value) && n > 1);
 	WMSetButtonEnabled(wcnt.add, !isYes(dyn->value) && n < MAX_WORKSPACE_COUNT);
 }
@@ -2145,18 +2160,17 @@ static void watchWorkspaceTileSoon(void)
 
 static void saveLive(Option *o);
 
-static void workspaceCountClicked(WMWidget *w, void *data)
+/* WorkspaceCount asked to be n: saved at once, the compositor adds or removes workspaces */
+static void askWorkspaceCount(int n)
 {
 	Option *o = optionByKey("WorkspaceCount");
-	int n = (wcnt.shown > 0 ? wcnt.shown : o ? atoi(o->value) : 0) + (int)(intptr_t)data;
 	char text[16];
 
-	(void)w;
 	if (o == NULL || n < 1 || n > MAX_WORKSPACE_COUNT)
 		return;
 	wcnt.pending = n;
 	wcnt.pendingAt = time(NULL);
-	wcnt.asked = (int)(intptr_t)data < 0 ? n : 0;
+	wcnt.asked = wcnt.shown > n ? n : 0;	/* fewer: told when the compositor keeps more */
 	wcnt.askedAt = time(NULL);
 	snprintf(text, sizeof(text), "%d", n);
 	setValue(o, text);
@@ -2164,6 +2178,75 @@ static void workspaceCountClicked(WMWidget *w, void *data)
 	showWorkspaceCount();
 	watchWorkspaceTileSoon();
 }
+
+static void workspaceCountClicked(WMWidget *w, void *data)
+{
+	Option *o = optionByKey("WorkspaceCount");
+
+	(void)w;
+	askWorkspaceCount((wcnt.shown > 0 ? wcnt.shown : o ? atoi(o->value) : 0) + (int)(intptr_t)data);
+}
+
+/*
+ * The number between the buttons: with a fixed number of workspaces one
+ * click on it types a new one in (all of it selected), Return or a click
+ * elsewhere sets it, Escape leaves it as it was; either way the field
+ * gives the keyboard back. Else it only shows how many there are.
+ */
+static Bool countEditable(void)
+{
+	Option *dyn = optionByKey("DynamicWorkspaces"), *fixed = optionByKey("FixedWorkspaces");
+
+	return dyn && fixed && !isYes(dyn->value) && isYes(fixed->value);
+}
+
+/* the field takes the keyboard only while it is being edited (countClicked) */
+static Bool countShouldEdit(WMTextFieldDelegate *self, WMTextField *t)
+{
+	(void)self;
+	(void)t;
+	return wcnt.editing;
+}
+
+static void countClicked(WMEvent *event, void *data)
+{
+	char *text;
+
+	(void)data;
+	if (event->type != ButtonPress || event->button != Button1 || wcnt.editing || !countEditable())
+		return;
+	wcnt.editing = True;
+	WMSetTextFieldEditable(wcnt.count, True);
+	WMSetTextFieldBordered(wcnt.count, True);
+	WMSetFocusToWidget(wcnt.count);
+	text = WMGetTextFieldText(wcnt.count);
+	WMSelectTextFieldRange(wcnt.count, wmkrange(0, text ? (int)strlen(text) : 0));	/* typed over */
+	wfree(text);
+}
+
+static void countEndedEditing(WMTextFieldDelegate *self, WMNotification *n)
+{
+	char *text;
+	int want;
+
+	(void)self;
+	if (!wcnt.editing)
+		return;
+	wcnt.editing = False;	/* first: the focus given back below ends the editing again, ignored */
+	WMSetTextFieldBordered(wcnt.count, False);
+	WMSetTextFieldEditable(wcnt.count, False);
+	text = WMGetTextFieldText(wcnt.count);
+	want = text ? atoi(text) : 0;
+	wfree(text);
+	if ((intptr_t)WMGetNotificationClientData(n) != WMEscapeTextMovement && want != wcnt.shown)
+		askWorkspaceCount(want);	/* out of 1 to the most: as it was */
+	WMSetFocusToWidget(wp.win);	/* no cursor left in it: not being edited */
+	showWorkspaceCount();
+}
+
+static WMTextFieldDelegate countDelegate = {
+	NULL, NULL, NULL, countEndedEditing, countShouldEdit, NULL
+};
 
 /* the row's widgets in a box: the drawing over the buttons, the count between them */
 /*
@@ -2197,8 +2280,14 @@ static WMWidget *createWorkspaceCount(WMWidget *parent)
 	WMSetButtonAction(wcnt.destroy, workspaceCountClicked, (void *)(intptr_t)-1);
 	WMSetBalloonTextForView(_("Removes the last workspace; its windows go to the one before it."),
 				WMWidgetView(wcnt.destroy));
-	wcnt.count = WMCreateLabel(row);
-	WMSetLabelTextAlignment(wcnt.count, WACenter);
+	wcnt.count = WMCreateTextField(row);
+	WMSetTextFieldAlignment(wcnt.count, WACenter);
+	WMSetTextFieldBordered(wcnt.count, False);
+	WMSetTextFieldEditable(wcnt.count, False);
+	WMSetTextFieldDelegate(wcnt.count, &countDelegate);
+	WMCreateEventHandler(WMWidgetView(wcnt.count), ButtonPressMask, countClicked, NULL);
+	WMSetBalloonTextForView(_("How many workspaces there are; with a fixed number, click to type another."),
+				WMWidgetView(wcnt.count));
 	WMSetWidgetPreferredSize(wcnt.count, COUNT_W, 0);
 	wcnt.add = WMCreateButton(row, WBTMomentaryPush);
 	WMSetButtonText(wcnt.add, _("New Workspace"));

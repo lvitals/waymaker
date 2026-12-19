@@ -895,6 +895,59 @@ static void endPrefs(void)
 	rmdir(prefsDir);
 }
 
+/* how many workspaces WMState of the preferences in use keeps (each one a dictionary in Workspaces) */
+static int stateWorkspaces(void)
+{
+	char path[340], text[8192], *p;
+	FILE *f;
+	size_t n;
+	int count = 0;
+
+	snprintf(path, sizeof(path), "%s/WMState", prefsSub);
+	f = fopen(path, "r");
+	if (f == NULL)
+		return -1;
+	n = fread(text, 1, sizeof(text) - 1, f);
+	fclose(f);
+	text[n] = 0;
+	p = strstr(text, "Workspaces");
+	p = p ? strchr(p, '(') : NULL;
+	for (; p && *p && *p != ')'; p++)
+		count += *p == '{';
+	return p ? count : -1;
+}
+
+/*
+ * A fixed number of workspaces (FixedWorkspaces, by default; 3): Mod+Shift+0
+ * and Mod+9 past the last one make none, the window stays. Not fixed:
+ * Mod+Shift+7 makes seven, the window goes to the seventh; a second window
+ * on the first; WorkspaceTidyUpKey (Alt+Shift+T here) closes them up, the
+ * window of the seventh on the second, the others gone; again, nothing to do.
+ */
+static void testWorkspaceTidyUp(void)
+{
+	usePrefs("{ ClipBehaviors = (FloatOnTop); }\n");
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+		      "key alt+shift+0\nwait 100\nkey alt+9\nwait 100\necho ---\nwindows\n"), 0);
+	CHECK(strstr(window_line(1, 0), " ws=0") != NULL);
+	CHECK_INT(stateWorkspaces(), 3);
+	endPrefs();
+	usePrefs("{ ClipBehaviors = (FloatOnTop); FixedWorkspaces = NO; WorkspaceTidyUpKey = \"Alt+Shift+T\"; }\n");
+	CHECK_INT(run("spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwait 900\n"
+		      "key alt+shift+7\nwait 100\n"
+		      "spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\necho ---\nwindows\n"
+		      "echo ---\nwindows\n"
+		      "key alt+shift+t\nwait 200\necho ---\nwindows\n"), 0);
+	/* the first on the seventh, the second on the first */
+	CHECK(strstr(window_line(1, 0), " ws=0") != NULL);
+	CHECK(strstr(window_line(1, 1), " ws=6") != NULL);
+	/* closed up: on the first and the second, two workspaces */
+	CHECK(strstr(window_line(3, 0), " ws=0") != NULL);
+	CHECK(strstr(window_line(3, 1), " ws=1") != NULL);
+	CHECK_INT(stateWorkspaces(), 2);
+	endPrefs();
+}
+
 /*
  * The arrangements (arrange.c) at their own keys: ArrangeSideBySideKey
  * (Alt+Shift+V) puts the two windows in two columns, 2 pixels between them,
@@ -904,7 +957,7 @@ static void endPrefs(void)
  * out the focused one, SelectAllKey both again, and once more none;
  * FocusNextKey (Alt+Shift+Right) focuses the other window, SelectKey
  * selects it alone; SelectAllKey both again and the cascade key makes
- * them a group: ArrangeNextKey (Alt+Shift+greater) brings the window
+ * them a group: ArrangeNextKey (Alt+Shift+Right) brings the window
  * behind to the front.
  */
 static void testArrange(void)
@@ -921,7 +974,7 @@ static void testArrange(void)
 		      "key alt+shift+Right\nwait 200\necho ---\nwindows\n"
 		      "key alt+shift+s\nwait 200\necho ---\nwindows\n"
 		      "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
-		      "key alt+shift+greater\nwait 400\necho ---\nwindows\n"), 0);
+		      "key alt+shift+Right\nwait 400\necho ---\nwindows\n"), 0);
 	endPrefs();
 	{
 		const char *a = window_line(2, 0), *b = window_line(2, 1), *t;
@@ -1017,7 +1070,7 @@ static void testCascadeFilledTurnWhole(void)
 	usePrefs("{ MaximizeKey = \"Alt+Shift+M\"; ArrangeAnimationTime = 0; }\n");
 	CHECK_INT(run(TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\n"
 		      "key alt+shift+m\nwait 400\necho ---\nwindows\n"
-		      "key alt+shift+greater\necho ---\nwindows\nwait 400\necho ---\nwindows\n"), 0);
+		      "key alt+shift+Right\necho ---\nwindows\nwait 400\necho ---\nwindows\n"), 0);
 	endPrefs();
 	for (i = 0; i < 2; i++) {
 		const char *now = window_line(3, i);
@@ -1051,7 +1104,7 @@ static void testCascadeSlide(void)
 	for (k = 0; k < 2; k++) {
 		usePrefs(prefs[k]);
 		CHECK_INT(run(TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
-			      "key alt+shift+greater\nwait 30\necho ---\nwindows\nwait 400\necho ---\nwindows\n"), 0);
+			      "key alt+shift+Right\nwait 30\necho ---\nwindows\nwait 400\necho ---\nwindows\n"), 0);
 		endPrefs();
 		for (i = 0; i < 2; i++) {
 			/* listing 2: the stack turned, window i now where window 1 - i was */
@@ -1103,9 +1156,9 @@ static void testGroupFollowsDock(void)
 }
 
 /*
- * Three windows cascaded as a group: ArrangePrevKey (Alt+Shift+less)
+ * Three windows cascaded as a group: ArrangePrevKey (Alt+Shift+Left)
  * brings the one at the back to the front, the others a step back, each
- * place where it was; ArrangeNextKey (Alt+Shift+greater) turns them back.
+ * place where it was; ArrangeNextKey (Alt+Shift+Right) turns them back.
  */
 static void testCascadePrevNext(void)
 {
@@ -1115,8 +1168,8 @@ static void testCascadePrevNext(void)
 		      "spawn ../apps/wterm/wterm -T B -geometry 40x8 -e sleep 30\nwait 900\n"
 		      "spawn ../apps/wterm/wterm -T C -geometry 40x8 -e sleep 30\nwait 900\n"
 		      "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
-		      "key alt+shift+less\nwait 400\necho ---\nwindows\n"
-		      "key alt+shift+greater\nwait 400\necho ---\nwindows\n"), 0);
+		      "key alt+shift+Left\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+Right\nwait 400\necho ---\nwindows\n"), 0);
 	for (i = 0; i < 3; i++) {
 		/* each place as it was, the windows turned */
 		CHECK_INT(field(window_line(2, i), " x="), field(window_line(1, i), " x="));
@@ -1224,7 +1277,7 @@ static void testCascadeMaximized(void)
 	CHECK_INT(run(TWO_TERMINALS
 		      "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
 		      "key alt+shift+m\nwait 400\necho ---\nwindows\n"
-		      "key alt+shift+greater\nwait 400\necho ---\nwindows\n"
+		      "key alt+shift+Right\nwait 400\necho ---\nwindows\n"
 		      "key alt+shift+m\nwait 400\necho ---\nwindows\n"
 		      "key alt+shift+c\nwait 400\necho ---\nwindows\n"), 0);
 	endPrefs();
@@ -1358,7 +1411,7 @@ static void testCascadeGroup(void)
 		      "wait 200\necho ---\nwindows\n"
 		      "move 400 350\nkeydown Alt_L\npress right\nmove 420 370\nmove 500 450\nrelease right\nkeyup Alt_L\n"
 		      "wait 800\necho ---\nwindows\n"
-		      "key alt+shift+greater\nwait 400\necho ---\nwindows\n"), 0);
+		      "key alt+shift+Right\nwait 400\necho ---\nwindows\n"), 0);
 	{
 		int i, step = field(window_line(2, 1), " y=") - field(window_line(2, 0), " y=");
 
@@ -1413,7 +1466,7 @@ static void testCascadeGroup(void)
 		snprintf(script, sizeof(script),
 			 TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\n"
 			 "move %d %d\npress\nmove %d %d\nmove %d %d\nrelease\nwait 800\necho ---\nwindows\n"
-			 "key alt+shift+greater\nwait 600\necho ---\nwindows\n",
+			 "key alt+shift+Right\nwait 600\necho ---\nwindows\n",
 			 x, y, x, y + 10, x, y + 80);
 		CHECK_INT(run(script), 0);
 		CHECK(field(window_line(2, 0), " h=") > h0 + 40);
@@ -1427,7 +1480,7 @@ static void testCascadeGroup(void)
 
 /*
  * Two groups side by side: of four terminals, two selected (SelectKey,
- * FocusNextKey) make a cascade, the other two selected are put side by
+ * FocusNextKey, Alt+Shift+N here: Alt+Shift+Right turns a group) make a cascade, the other two selected are put side by
  * side over it, each group with its own arrangement and selection color.
  * A window of the cascade raised (RaiseKey, Alt+Shift+U here) brings both
  * of its windows in front of the other group's, turned until it is the one
@@ -1440,22 +1493,22 @@ static void testCascadeGroup(void)
 	"spawn ../apps/wterm/wterm -geometry 30x6 -e sleep 30\nwait 900\n" \
 	"spawn ../apps/wterm/wterm -geometry 35x7 -e sleep 30\nwait 900\n" \
 	"spawn ../apps/wterm/wterm -geometry 25x5 -e sleep 30\nwait 900\necho ---\nwindows\n" \
-	"key alt+shift+s\nkey alt+shift+Right\nkey alt+shift+s\nkey alt+shift+c\nwait 400\necho ---\nwindows\n" \
-	"key alt+shift+Right\nkey alt+shift+s\nkey alt+shift+Right\nkey alt+shift+s\nkey alt+shift+v\nwait 400\n" \
+	"key alt+shift+s\nkey alt+shift+n\nkey alt+shift+s\nkey alt+shift+c\nwait 400\necho ---\nwindows\n" \
+	"key alt+shift+n\nkey alt+shift+s\nkey alt+shift+n\nkey alt+shift+s\nkey alt+shift+v\nwait 400\n" \
 	"echo ---\nwindows\n"
 
 static void testTwoGroups(void)
 {
-	static const char *const right = "key alt+shift+Right\n";
+	static const char *const right = "key alt+shift+n\n";
 	char script[2048];
 	int i, n, rights = -1;
 
-	usePrefs("{ RaiseKey = \"Alt+Shift+U\"; GroupSelectionColors = YES; }\n");
+	usePrefs("{ RaiseKey = \"Alt+Shift+U\"; FocusNextKey = \"Alt+Shift+N\"; GroupSelectionColors = YES; }\n");
 	/* which press of FocusNextKey reaches a window of the cascade (under the other group) */
-	CHECK_INT(run(FOUR_TERMINALS "key alt+shift+Right\nwait 100\necho ---\nwindows\n"
-		      "key alt+shift+Right\nwait 100\necho ---\nwindows\n"
-		      "key alt+shift+Right\nwait 100\necho ---\nwindows\n"
-		      "key alt+shift+Right\nwait 100\necho ---\nwindows\n"), 0);
+	CHECK_INT(run(FOUR_TERMINALS "key alt+shift+n\nwait 100\necho ---\nwindows\n"
+		      "key alt+shift+n\nwait 100\necho ---\nwindows\n"
+		      "key alt+shift+n\nwait 100\necho ---\nwindows\n"
+		      "key alt+shift+n\nwait 100\necho ---\nwindows\n"), 0);
 	/* each group its own arrangement: side by side on top, the cascade under it */
 	for (i = 0; i < 4; i++)
 		CHECK(strstr(window_line(3, i), " selected") != NULL);
@@ -1576,6 +1629,81 @@ static void testGridGroup(void)
 		CHECK_INT(field(r4, " fx=") - (field(l4, " fx=") + field(l4, " fw=")), 2);
 		CHECK_INT(field(r4, " fx=") + field(r4, " fw="), 960);
 	}
+}
+
+/*
+ * Side by side by the keys: the focused window (the second, at the right)
+ * ArrangeMoveLeftKey (Alt+Shift+Left) carries to the left place, the other
+ * coming to the right; ArrangeGrowKey (Alt+Shift+plus) makes it wider, the
+ * other narrower, the room still filled; ArrangeShrinkKey (Alt+Shift+minus)
+ * gives that back; FocusWindowRightKey (Alt+Right) focuses the window at
+ * the right.
+ */
+static void testGridKeys(void)
+{
+	usePrefs("{ ArrangeAnimationTime = 0; }\n");
+	CHECK_INT(run(TWO_TERMINALS
+		      "key alt+shift+a\nkey alt+shift+v\nwait 600\necho ---\nwindows\n"
+		      "key alt+shift+Left\nwait 600\necho ---\nwindows\n"
+		      "key alt+shift+plus\nwait 600\necho ---\nwindows\n"
+		      "key alt+shift+minus\nwait 600\necho ---\nwindows\n"
+		      "key alt+Right\nwait 200\necho ---\nwindows\n"), 0);
+	endPrefs();
+	{
+		const char *f2, *o2, *f, *o;
+		int s, i;
+
+		/* the focused one at the right */
+		f2 = strstr(window_line(2, 0), " focused") ? window_line(2, 0) : window_line(2, 1);
+		o2 = f2 == window_line(2, 0) ? window_line(2, 1) : window_line(2, 0);
+		CHECK(field(f2, " fx=") > field(o2, " fx="));
+		for (s = 3; s <= 5; s++) {
+			f = strstr(window_line(s, 0), " focused") ? window_line(s, 0) : window_line(s, 1);
+			o = f == window_line(s, 0) ? window_line(s, 1) : window_line(s, 0);
+			/* at the left place now, the other at the right one; the room still filled */
+			CHECK_INT(field(f, " fx="), field(o2, " fx="));
+			CHECK_INT(field(o, " fx=") + field(o, " fw="), 960);
+			CHECK_INT(field(o, " fx=") - (field(f, " fx=") + field(f, " fw=")), 2);
+			if (s == 4)	/* wider: a twentieth of the room, give or take the terminal's cells */
+				CHECK(field(f, " fw=") > field(o2, " fw=") + 20);
+			if (s != 4)
+				CHECK(abs(field(f, " fw=") - field(o2, " fw=")) <= 16);
+		}
+		/* the focus to the window at the right */
+		for (i = 0; i < 2; i++)
+			if (strstr(window_line(6, i), " focused"))
+				CHECK(field(window_line(6, i), " fx=") > field(o2, " fx="));
+		CHECK(strstr(window_line(6, 0), " focused") || strstr(window_line(6, 1), " focused"));
+	}
+}
+
+/*
+ * A cascade by the keys: ArrangeGrowKey (Alt+Shift+plus) makes both
+ * windows larger, still of one size, each at its step; ArrangeShrinkKey
+ * (Alt+Shift+minus) gives that back.
+ */
+static void testCascadeResizeKeys(void)
+{
+	int i;
+
+	usePrefs("{ ArrangeAnimationTime = 0; }\n");
+	CHECK_INT(run(TWO_TERMINALS
+		      "key alt+shift+a\nkey alt+shift+c\nwait 600\necho ---\nwindows\n"
+		      "key alt+shift+plus\nwait 600\necho ---\nwindows\n"
+		      "key alt+shift+minus\nwait 600\necho ---\nwindows\n"), 0);
+	endPrefs();
+	for (i = 0; i < 2; i++) {
+		const char *a = window_line(2, i), *b = window_line(3, i), *c = window_line(4, i);
+
+		/* larger by a twentieth of the room, give or take the terminal's cells; at the same step */
+		CHECK(field(b, " w=") > field(a, " w=") + 20);
+		CHECK(field(b, " h=") > field(a, " h=") + 10);
+		CHECK_INT(field(b, " x="), field(a, " x="));
+		CHECK_INT(field(b, " y="), field(a, " y="));
+		CHECK(abs(field(c, " w=") - field(a, " w=")) <= 16);
+		CHECK(abs(field(c, " h=") - field(a, " h=")) <= 24);
+	}
+	CHECK(abs(field(window_line(3, 0), " w=") - field(window_line(3, 1), " w=")) <= 16);
 }
 
 /*
@@ -2185,6 +2313,7 @@ int main(void)
 	RUN(testDockTouch);
 	RUN(testWindowMenuAndList);
 	RUN(testWorkspacesAndKill);
+	RUN(testWorkspaceTidyUp);
 	RUN(testSnap);
 	RUN(testSnapGap);
 	RUN(testSnapBetweenMonitors);
@@ -2204,6 +2333,8 @@ int main(void)
 	RUN(testSelectedSidesOverTitle);
 	RUN(testTwoGroups);
 	RUN(testGridGroup);
+	RUN(testGridKeys);
+	RUN(testCascadeResizeKeys);
 	RUN(testGridSide);
 	RUN(testGridMaximized);
 	RUN(testGroupAttraction);

@@ -1210,6 +1210,12 @@ msgstr ""
 msgid "Number of workspaces"
 msgstr ""
 
+msgid "Fixed number of workspaces (the keys make no new ones)"
+msgstr ""
+
+msgid "How many workspaces there are; with a fixed number, click to type another."
+msgstr ""
+
 msgid "Workspaces (without dynamic ones)"
 msgstr ""
 
@@ -1876,6 +1882,24 @@ msgstr ""
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr ""
 
+msgid "Move the window of the grid to the place on the left"
+msgstr ""
+
+msgid "Move the window of the grid to the place on the right"
+msgstr ""
+
+msgid "Move the window of the grid to the place above"
+msgstr ""
+
+msgid "Move the window of the grid to the place below"
+msgstr ""
+
+msgid "Enlarge the window of the grid, or every window of the cascade"
+msgstr ""
+
+msgid "Shrink the window of the grid, or every window of the cascade"
+msgstr ""
+
 msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
 msgstr ""
 
@@ -1898,6 +1922,9 @@ msgid "Launch new instance of application"
 msgstr ""
 
 msgid "Switch to last used workspace"
+msgstr ""
+
+msgid "Tidy up the workspaces (the unused ones go)"
 msgstr ""
 
 msgid "Move window to last used workspace"

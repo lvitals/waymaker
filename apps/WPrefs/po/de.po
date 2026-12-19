@@ -1221,6 +1221,9 @@ msgstr "Neue Instanz der Anwendung starten"
 msgid "Switch to last used workspace"
 msgstr "Zur zuletzt benutzten Arbeitsfläche"
 
+msgid "Tidy up the workspaces (the unused ones go)"
+msgstr "Arbeitsflächen aufräumen (die ungenutzten entfallen)"
+
 msgid "Move window to last used workspace"
 msgstr "Fenster auf zuletzt benutzte Arbeitsfläche"
 
@@ -2485,6 +2488,12 @@ msgstr "Wie viele Arbeitsflächen und wie man wechselt."
 msgid "Size and place of the icons of open programs."
 msgstr "Größe und Ort der Symbole offener Programme."
 
+msgid "Fixed number of workspaces (the keys make no new ones)"
+msgstr "Feste Anzahl von Arbeitsflächen (die Tasten legen keine neuen an)"
+
+msgid "How many workspaces there are; with a fixed number, click to type another."
+msgstr "Wie viele Arbeitsflächen es gibt; bei fester Anzahl klicken, um eine andere einzugeben."
+
 msgid "Workspaces (without dynamic ones)"
 msgstr "Arbeitsflächen (ohne dynamische)"
 
@@ -3127,6 +3136,24 @@ msgstr "Nächstes angeordnetes Fenster (das dahinter kommt nach vorn in der Kask
 
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "Vorheriges angeordnetes Fenster (das hinterste kommt nach vorn in der Kaskade)"
+
+msgid "Move the window of the grid to the place on the left"
+msgstr "Fenster des Rasters auf den Platz links verschieben"
+
+msgid "Move the window of the grid to the place on the right"
+msgstr "Fenster des Rasters auf den Platz rechts verschieben"
+
+msgid "Move the window of the grid to the place above"
+msgstr "Fenster des Rasters auf den Platz darüber verschieben"
+
+msgid "Move the window of the grid to the place below"
+msgstr "Fenster des Rasters auf den Platz darunter verschieben"
+
+msgid "Enlarge the window of the grid, or every window of the cascade"
+msgstr "Fenster des Rasters vergrößern, oder alle Fenster der Kaskade"
+
+msgid "Shrink the window of the grid, or every window of the cascade"
+msgstr "Fenster des Rasters verkleinern, oder alle Fenster der Kaskade"
 
 msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
 msgstr "Die größeren Fenster des Rasters an die nächste Seite (unten, links, oben, rechts)"

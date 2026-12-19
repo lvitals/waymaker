@@ -7,8 +7,10 @@
  *   RaiseKey, LowerKey, RaiseLowerKey, KeepOnTopKey, KeepAtBottomKey,
  *   OmnipresentKey; FocusNextKey (Mod+Shift+Right), FocusPrevKey
  *   (Mod+Shift+Left): with SelectKey (Mod+Shift+S), Mod and Shift held,
- *   the windows gone through and picked one by one; FocusWindowLeftKey,
- *   FocusWindowRightKey, FocusWindowUpKey, FocusWindowDownKey;
+ *   the windows gone through and picked one by one (the focused window of
+ *   no group: those keys move or turn a group, below); FocusWindowLeftKey
+ *   (Mod+Left), FocusWindowRightKey (Mod+Right), FocusWindowUpKey (Mod+Up),
+ *   FocusWindowDownKey (Mod+Down): the nearest window that way;
  *   HMaximizeKey, VMaximizeKey, LHMaximizeKey, RHMaximizeKey,
  *   THMaximizeKey, BHMaximizeKey, TLCMaximizeKey, TRCMaximizeKey,
  *   BLCMaximizeKey, BRCMaximizeKey, MaximusKey, CenterKey (a second press
@@ -17,15 +19,23 @@
  *   ArrangeStackedKey (Mod+Shift+H): the selected windows, else those of
  *   the screen; SelectAllKey (Mod+Shift+A): on a window of a group, that
  *   group undone; else those of the screen of no group selected,
- *   or none when all were; ArrangeNextKey (Mod+Shift+greater): each arranged
+ *   or none when all were; ArrangeNextKey (Mod+Shift+Right): each arranged
  *   window to the place of the next, the cascade's front one to the back;
- *   ArrangePrevKey (Mod+Shift+less): the other way, the back one to the front;
+ *   ArrangePrevKey (Mod+Shift+Left): the other way, the back one to the front;
+ *   ArrangeMoveLeftKey (Mod+Shift+Left), ArrangeMoveRightKey
+ *   (Mod+Shift+Right), ArrangeMoveUpKey (Mod+Shift+Up), ArrangeMoveDownKey
+ *   (Mod+Shift+Down): the focused window of a grid (side by side, stacked)
+ *   changes places with its neighbour that way, before the keys above;
+ *   ArrangeGrowKey (Mod+Shift+plus), ArrangeShrinkKey (Mod+Shift+minus):
+ *   the focused window of a grid larger or smaller, its neighbours making
+ *   room or taking it; in a cascade every window larger or smaller;
  *   ArrangeGridSideKey (Mod+Shift+R): the larger windows of a grid, its
  *   incomplete row, to the next side: bottom, left, top, right;
  *   ShuffleGroupColorsKey (Mod+Shift+K): the selection color of the
  *   focused window's group the next of the sequence no other group has
  *   (arrange.c); HideOthersKey, MinimizeAllKey,
  *   WindowRelaunchKey; LastWorkspaceKey, MoveToLastWorkspaceKey;
+ *   WorkspaceTidyUpKey (the workspaces menu's Tidy Up, workspace.c);
  *   MoveTo12to6HeadKey, MoveTo6to12HeadKey, ScreenSwitchKey;
  *   DockRaiseLowerKey, ClipRaiseLowerKey; WindowShortcut1Key ...
  *   WindowShortcut10Key; MarkSetKey, MarkUnsetKey, MarkJumpKey,
@@ -258,9 +268,20 @@ static void select_all(struct wm_server *s, struct wm_view *v, int arg)
 	arrange_select_all(s, v);
 }
 
-static void rotate(struct wm_server *s, struct wm_view *v, int arg)
+/* the keys below act on a group only: none, the next action of the same key runs (keys_shortcut) */
+static bool rotate(struct wm_server *s, struct wm_view *v, int arg)
 {
-	arrange_rotate(s, v, arg != 0);
+	return arrange_rotate(s, v, arg != 0);
+}
+
+static bool move_in_grid(struct wm_server *s, struct wm_view *v, int arg)
+{
+	return arrange_move(s, v, (enum arrange_direction)arg);
+}
+
+static bool resize_in_group(struct wm_server *s, struct wm_view *v, int arg)
+{
+	return arrange_resize(s, v, arg > 0);
 }
 
 static void grid_side(struct wm_server *s, struct wm_view *v, int arg)
@@ -349,6 +370,14 @@ static void menu_command(struct wm_server *s, struct wm_view *v, int arg)
 	(void)s;
 	(void)v;
 	rootmenu_run(arg == 0 ? "HIDE_OTHERS" : "EXIT", NULL);
+}
+
+static void tidy_workspaces(struct wm_server *s, struct wm_view *v, int arg)
+{
+	(void)s;
+	(void)v;
+	(void)arg;
+	workspace_tidy_up();
 }
 
 static void minimize_all(struct wm_server *s, struct wm_view *focused, int arg)
@@ -793,6 +822,28 @@ static void record_toggle(struct wm_server *s, struct wm_view *v, int arg)
 
 /* --- the table ------------------------------------------------------------------------------- */
 
+/*
+ * The keys of a group, before the others: each acts only where it applies
+ * (false: the next action of the same key runs). Mod+Shift and an arrow: in
+ * a grid the window moves, in a cascade it turns, else the focus moves
+ * (FocusNextKey, FocusPrevKey).
+ */
+static const struct {
+	const char *key, *fallback;
+	bool window;	/* needs the focused window */
+	bool (*act)(struct wm_server *, struct wm_view *, int);
+	int arg;
+} group_actions[] = {
+	{ "ArrangeMoveLeftKey", "Mod+Shift+Left", true, move_in_grid, ARRANGE_LEFT },
+	{ "ArrangeMoveRightKey", "Mod+Shift+Right", true, move_in_grid, ARRANGE_RIGHT },
+	{ "ArrangeMoveUpKey", "Mod+Shift+Up", true, move_in_grid, ARRANGE_UP },
+	{ "ArrangeMoveDownKey", "Mod+Shift+Down", true, move_in_grid, ARRANGE_DOWN },
+	{ "ArrangeNextKey", "Mod+Shift+Right", false, rotate, 0 },
+	{ "ArrangePrevKey", "Mod+Shift+Left", false, rotate, 1 },
+	{ "ArrangeGrowKey", "Mod+Shift+plus", true, resize_in_group, 1 },
+	{ "ArrangeShrinkKey", "Mod+Shift+minus", true, resize_in_group, -1 },
+};
+
 static const struct {
 	const char *key, *fallback;
 	bool window;	/* needs the focused window */
@@ -807,10 +858,10 @@ static const struct {
 	{ "OmnipresentKey", "None", true, omnipresent, 0 },
 	{ "FocusNextKey", "Mod+Shift+Right", false, focus_step, 1 },
 	{ "FocusPrevKey", "Mod+Shift+Left", false, focus_step, -1 },
-	{ "FocusWindowLeftKey", "None", true, focus_direction, 0 },
-	{ "FocusWindowRightKey", "None", true, focus_direction, 1 },
-	{ "FocusWindowUpKey", "None", true, focus_direction, 2 },
-	{ "FocusWindowDownKey", "None", true, focus_direction, 3 },
+	{ "FocusWindowLeftKey", "Mod+Left", true, focus_direction, 0 },
+	{ "FocusWindowRightKey", "Mod+Right", true, focus_direction, 1 },
+	{ "FocusWindowUpKey", "Mod+Up", true, focus_direction, 2 },
+	{ "FocusWindowDownKey", "Mod+Down", true, focus_direction, 3 },
 	{ "HMaximizeKey", "None", true, tile, SNAP_HMAX },
 	{ "VMaximizeKey", "None", true, tile, SNAP_VMAX },
 	{ "LHMaximizeKey", "None", true, tile, SNAP_LEFT },
@@ -828,14 +879,13 @@ static const struct {
 	{ "ArrangeSideBySideKey", "Mod+Shift+V", false, arrange, ARRANGE_SIDE_BY_SIDE },
 	{ "ArrangeStackedKey", "Mod+Shift+H", false, arrange, ARRANGE_STACKED },
 	{ "SelectAllKey", "Mod+Shift+A", false, select_all, 0 },
-	{ "ArrangeNextKey", "Mod+Shift+greater", false, rotate, 0 },
-	{ "ArrangePrevKey", "Mod+Shift+less", false, rotate, 1 },
 	{ "ArrangeGridSideKey", "Mod+Shift+R", false, grid_side, 0 },
 	{ "ShuffleGroupColorsKey", "Mod+Shift+K", false, shuffle_colors, 0 },
 	{ "HideOthersKey", "None", false, menu_command, 0 },
 	{ "MinimizeAllKey", "None", false, minimize_all, 0 },
 	{ "WindowRelaunchKey", "None", true, relaunch, 0 },
 	{ "LastWorkspaceKey", "None", false, last_workspace, 0 },
+	{ "WorkspaceTidyUpKey", "None", false, tidy_workspaces, 0 },
 	{ "MoveToLastWorkspaceKey", "None", true, last_workspace, 1 },
 	{ "MoveTo12to6HeadKey", "None", true, move_head, 1 },
 	{ "MoveTo6to12HeadKey", "None", true, move_head, -1 },
@@ -869,11 +919,17 @@ static const struct {
 	{ "ScreenRecordKey", "None", false, record_toggle, 0 },
 };
 
-/* true when the key is one of them (and it acted, or had no window to act on) */
+/* true when the key is one of them (and it acted, or had no window to act on); a key several
+ * actions share runs the first that applies */
 bool keys_shortcut(struct wm_server *s, struct wm_view *focused, uint32_t mods, xkb_keysym_t sym)
 {
 	size_t i;
 
+	for (i = 0; i < sizeof(group_actions) / sizeof(group_actions[0]); i++)
+		if ((focused || !group_actions[i].window) &&
+		    defaults_binding(s, group_actions[i].key, group_actions[i].fallback, mods, sym) &&
+		    group_actions[i].act(s, focused, group_actions[i].arg))
+			return true;
 	for (i = 0; i < sizeof(actions) / sizeof(actions[0]); i++) {
 		if (!defaults_binding(s, actions[i].key, actions[i].fallback, mods, sym))
 			continue;

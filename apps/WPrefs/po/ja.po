@@ -1221,6 +1221,9 @@ msgstr "アプリケーションの新しいインスタンスを起動"
 msgid "Switch to last used workspace"
 msgstr "最後に使ったワークスペースへ"
 
+msgid "Tidy up the workspaces (the unused ones go)"
+msgstr "ワークスペースを整理 (使われていないものは消える)"
+
 msgid "Move window to last used workspace"
 msgstr "ウィンドウを最後に使ったワークスペースへ移動"
 
@@ -2485,6 +2488,12 @@ msgstr "ワークスペースの数と切り替え方。"
 msgid "Size and place of the icons of open programs."
 msgstr "開いているプログラムのアイコンのサイズと位置。"
 
+msgid "Fixed number of workspaces (the keys make no new ones)"
+msgstr "ワークスペースの数を固定 (キーで新しく作らない)"
+
+msgid "How many workspaces there are; with a fixed number, click to type another."
+msgstr "ワークスペースの数。固定のときはクリックして別の数を入力します。"
+
 msgid "Workspaces (without dynamic ones)"
 msgstr "ワークスペース (動的でない場合)"
 
@@ -3127,6 +3136,24 @@ msgstr "次の整列したウィンドウ（後ろのウィンドウを重ねて
 
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "前の整列したウィンドウ（最後尾のウィンドウを重ねて表示の前面に）"
+
+msgid "Move the window of the grid to the place on the left"
+msgstr "グリッドのウィンドウを左の位置へ移動"
+
+msgid "Move the window of the grid to the place on the right"
+msgstr "グリッドのウィンドウを右の位置へ移動"
+
+msgid "Move the window of the grid to the place above"
+msgstr "グリッドのウィンドウを上の位置へ移動"
+
+msgid "Move the window of the grid to the place below"
+msgstr "グリッドのウィンドウを下の位置へ移動"
+
+msgid "Enlarge the window of the grid, or every window of the cascade"
+msgstr "グリッドのウィンドウ、またはカスケードのすべてのウィンドウを拡大"
+
+msgid "Shrink the window of the grid, or every window of the cascade"
+msgstr "グリッドのウィンドウ、またはカスケードのすべてのウィンドウを縮小"
 
 msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
 msgstr "グリッドの大きいウィンドウを次の辺へ (下、左、上、右)"
