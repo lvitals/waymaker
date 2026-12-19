@@ -54,6 +54,9 @@
  *     pixels between arranged windows, 0 to 64; arrange.c), GroupSelectionColors
  *     (NO; YES: each group of selected windows arranged together outlined in a
  *     color of its own, the theme's selection color at another hue; frame.c),
+ *     ArrangeAnimationTime (100: the milliseconds the windows of a group take
+ *     to slide to their new places when turned, only their frames moved; 0
+ *     or DisableAnimations: at once; view.c),
  *     WindowPlacement (cascade;
  *     center, random), ShadeSpeed (fast; ultrafast, medium, slow, ultraslow),
  *   ShadeStyle (Roll; Blind: view.c), TitleBarDoubleClick (Maximize; Shade,

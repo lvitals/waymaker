@@ -3125,5 +3125,11 @@ msgstr "החלון המסודר הבא (זה שמאחור עובר לחזית ה
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "החלון המסודר הקודם (זה שבסוף עובר לחזית המדורג)"
 
+msgid "60 ms"
+msgstr "60 מ״ש"
+
+msgid "Windows slide to their new places when switched"
+msgstr "החלונות מחליקים למקומם החדש בעת ההחלפה"
+
 msgid "Another selection color for the group of the focused window"
 msgstr "צבע בחירה אחר לקבוצה של החלון הפעיל"

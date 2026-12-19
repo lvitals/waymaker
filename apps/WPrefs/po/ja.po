@@ -3125,5 +3125,11 @@ msgstr "次の整列したウィンドウ（後ろのウィンドウを重ねて
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "前の整列したウィンドウ（最後尾のウィンドウを重ねて表示の前面に）"
 
+msgid "60 ms"
+msgstr "60 ミリ秒"
+
+msgid "Windows slide to their new places when switched"
+msgstr "切り替え時にウィンドウを新しい位置へ滑らせる"
+
 msgid "Another selection color for the group of the focused window"
 msgstr "アクティブなウィンドウのグループに別の選択色を付ける"

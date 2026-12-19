@@ -246,6 +246,13 @@ struct wm_view {
 		struct wlr_box anchor;	/* the window geometry at the start, in the layout */
 		struct wlr_box want;	/* the size wanted last */
 	} rz;
+	/* sliding to a new place (an arrangement turned, ArrangeAnimationTime): only the frame moves,
+	 * the client draws nothing for it */
+	struct {
+		bool active;
+		int fx, fy, tx, ty;	/* from, to: the scene node's place */
+		struct timespec started;
+	} slide;
 	struct {	/* what the frame buffers show */
 		bool valid, focused, maximized, selected, fixed;
 		int group;	/* the selection color of its group */
@@ -375,7 +382,7 @@ struct wl_client *view_client(struct wm_view *view);
 void view_set_size(struct wm_view *view, int width, int height);	/* 0, 0: the client picks */
 /* a resize with the pointer: the geometry box wanted, sent once the client drew the last one */
 void view_resize_to(struct wm_view *view, const struct wlr_box *want);
-void view_place_sized(struct wm_view *view, int x, int y, int width, int height);	/* moved once it draws that size */
+void view_place_sized(struct wm_view *view, int x, int y, int width, int height, bool slide);	/* moved once it draws that size; slide: there smoothly */
 void view_placed(struct wm_view *view, int *x, int *y);	/* where it is, or goes once drawn */
 void view_settle_place(struct wm_view *view);	/* the place asked now, its size drawn or not */
 void view_resize_done(struct wm_view *view);	/* the button let go: the last size wanted sent */
@@ -505,6 +512,7 @@ void arrange_shuffle_colors(struct wm_view *focused);	/* ShuffleGroupColorsKey: 
 void arrange_grab_begin(struct wm_view *view);	/* the cascade follows a window dragged or resized */
 bool arrange_grabbing(struct wm_view *view);
 bool arrange_grouped(struct wm_view *view);	/* one of a group still as it was arranged */
+void arrange_area_changed(struct wm_server *server);	/* the room changed (Dock, panels): each group fills the new one */
 void arrange_grab_moved(struct wm_view *view, int dx, int dy);
 void arrange_grab_resized(struct wm_view *view, const struct wlr_box *geo);
 void arrange_grab_end(void);

@@ -1008,12 +1008,13 @@ static void testSelectedSidesOverTitle(void)
  * size of that step at once, when its program has drawn it. Right after the
  * key, every window is at one of the steps with that step's size (where it
  * was, or already where it goes), never at a new place with its old size.
+ * ArrangeAnimationTime 0: no sliding between them.
  */
 static void testCascadeFilledTurnWhole(void)
 {
 	int i, k;
 
-	usePrefs("{ MaximizeKey = \"Alt+Shift+M\"; }\n");
+	usePrefs("{ MaximizeKey = \"Alt+Shift+M\"; ArrangeAnimationTime = 0; }\n");
 	CHECK_INT(run(TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\n"
 		      "key alt+shift+m\nwait 400\necho ---\nwindows\n"
 		      "key alt+shift+greater\necho ---\nwindows\nwait 400\necho ---\nwindows\n"), 0);
@@ -1033,6 +1034,71 @@ static void testCascadeFilledTurnWhole(void)
 		/* drawn: the steps as before, turned */
 		CHECK_INT(field(window_line(4, i), " x="), field(window_line(2, i), " x="));
 		CHECK_INT(field(window_line(4, i), " w="), field(window_line(2, i), " w="));
+	}
+}
+
+/*
+ * Turned, the windows of a cascade slide to their new places
+ * (ArrangeAnimationTime, 100 ms by default): a moment after the key each is
+ * between where it was and where it goes, then there. DisableAnimations:
+ * there at once.
+ */
+static void testCascadeSlide(void)
+{
+	static const char *const prefs[] = { "{ }\n", "{ DisableAnimations = YES; }\n" };
+	int k, i;
+
+	for (k = 0; k < 2; k++) {
+		usePrefs(prefs[k]);
+		CHECK_INT(run(TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
+			      "key alt+shift+greater\nwait 30\necho ---\nwindows\nwait 400\necho ---\nwindows\n"), 0);
+		endPrefs();
+		for (i = 0; i < 2; i++) {
+			/* listing 2: the stack turned, window i now where window 1 - i was */
+			int from = field(window_line(2, 1 - i), " y="), to = field(window_line(4, i), " y=");
+			int mid = field(window_line(3, i), " y=");
+
+			CHECK(from != to);
+			if (k == 0)
+				CHECK(mid != from && mid != to && (mid - from) * (to - mid) > 0);	/* on its way */
+			else
+				CHECK_INT(mid, to);	/* at once */
+			CHECK_INT(to, field(window_line(2, i), " y="));	/* the steps as before */
+		}
+	}
+}
+
+/*
+ * The Dock carried from the right edge to the left one: a group side by
+ * side fills the room it leaves, its two halves up to the right edge now;
+ * a filled cascade reaches the new far corner, its steps where they were.
+ */
+static void testGroupFollowsDock(void)
+{
+	static const char *const keys[] = { "key alt+shift+v\nwait 400\n",
+					    "key alt+shift+c\nwait 400\nkey alt+shift+m\nwait 400\n" };
+	char script[1024];
+	int k, i;
+
+	for (k = 0; k < 2; k++) {
+		usePrefs("{ MaximizeKey = \"Alt+Shift+M\"; }\n");
+		snprintf(script, sizeof(script),
+			 TWO_TERMINALS "key alt+shift+a\n%secho ---\nwindows\n"
+			 "move 992 32\npress\nmove 900 40\nmove 500 40\nmove 40 40\nmove 20 40\nrelease\nwait 600\n"
+			 "echo ---\nwindows\n", keys[k]);
+		CHECK_INT(run(script), 0);
+		endPrefs();
+		for (i = 0; i < 2; i++) {
+			const char *was = window_line(2, i), *now = window_line(3, i);
+
+			CHECK(field(now, " w=") > field(was, " w="));	/* the Dock's column theirs */
+			CHECK_INT(field(now, " y="), field(was, " y="));
+			if (k == 1)
+				CHECK_INT(field(now, " x="), field(was, " x="));	/* the steps kept */
+		}
+		/* the room up to the right edge (1024) filled */
+		CHECK(field(window_line(3, 0), " fx=") + field(window_line(3, 0), " fw=") == 1024 ||
+		      field(window_line(3, 1), " fx=") + field(window_line(3, 1), " fw=") == 1024);
 	}
 }
 
@@ -1904,6 +1970,8 @@ int main(void)
 	RUN(testCascadeMaximized);
 	RUN(testCascadePrevNext);
 	RUN(testCascadeFilledTurnWhole);
+	RUN(testCascadeSlide);
+	RUN(testGroupFollowsDock);
 	RUN(testSelectedSidesOverTitle);
 	RUN(testTwoGroups);
 	RUN(testGridGroup);

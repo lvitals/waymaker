@@ -3125,5 +3125,11 @@ msgstr "Nächstes angeordnetes Fenster (das dahinter kommt nach vorn in der Kask
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "Vorheriges angeordnetes Fenster (das hinterste kommt nach vorn in der Kaskade)"
 
+msgid "60 ms"
+msgstr "60 ms"
+
+msgid "Windows slide to their new places when switched"
+msgstr "Fenster gleiten beim Wechsel an ihren neuen Platz"
+
 msgid "Another selection color for the group of the focused window"
 msgstr "Eine andere Auswahlfarbe für die Gruppe des aktiven Fensters"

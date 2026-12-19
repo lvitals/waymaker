@@ -3770,5 +3770,11 @@ msgstr "Próxima janela organizada (a de trás vem para a frente da cascata)"
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "Janela organizada anterior (a do fundo vem para a frente da cascata)"
 
+msgid "60 ms"
+msgstr "60 ms"
+
+msgid "Windows slide to their new places when switched"
+msgstr "Janelas deslizam para os novos lugares ao trocar"
+
 msgid "Another selection color for the group of the focused window"
 msgstr "Outra cor de seleção para o grupo da janela ativa"

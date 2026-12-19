@@ -193,22 +193,96 @@ void view_resize_to(struct wm_view *view, const struct wlr_box *want)
 }
 
 /*
- * The frame to x, y (its top left, the title bar's) with the window at a
- * new size: moved when the client has drawn that size, place and size
- * together (a cascade turned or filled: no window at its new place with
- * its old size for a frame). X11 windows and a size it has already: at once.
+ * Sliding to a new place (ArrangeAnimationTime, 100 ms; 0 or
+ * DisableAnimations: at once): only the scene node moves, eased out, a
+ * frame every SLIDE_FRAME_MS, the client drawing nothing for it. A new size
+ * comes when the client draws it, wherever the frame is on its way.
  */
-void view_place_sized(struct wm_view *view, int x, int y, int width, int height)
+#define SLIDE_FRAME_MS 10
+
+static struct wl_event_source *slide_timer;
+
+static int slide_ms(void)
+{
+	return defaults_bool("DisableAnimations", false) ? 0 : defaults_int("ArrangeAnimationTime", 100);
+}
+
+static int slide_step(void *data)
+{
+	struct wm_server *server = data;
+	struct wm_view *v;
+	struct timespec now;
+	int ms = slide_ms();
+	bool more = false;
+
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	wl_list_for_each(v, &server->views, link) {
+		double t, e;
+
+		if (!v->slide.active)
+			continue;
+		t = ms > 0 ? ((now.tv_sec - v->slide.started.tv_sec) * 1000.0 +
+			      (now.tv_nsec - v->slide.started.tv_nsec) / 1e6) / ms : 1;
+		if (t >= 1) {
+			v->slide.active = false;
+			wlr_scene_node_set_position(&v->scene_tree->node, v->slide.tx, v->slide.ty);
+			continue;
+		}
+		e = WMEaseOut(t);
+		wlr_scene_node_set_position(&v->scene_tree->node, v->slide.fx + (int)((v->slide.tx - v->slide.fx) * e),
+					    v->slide.fy + (int)((v->slide.ty - v->slide.fy) * e));
+		more = true;
+	}
+	if (more)
+		wl_event_source_timer_update(slide_timer, SLIDE_FRAME_MS);
+	return 0;
+}
+
+/* the frame to x, y: slid there (from where it is now, on its way or not), else at once */
+static void place_at(struct wm_view *view, int x, int y, bool slide)
+{
+	struct wlr_scene_node *node = &view->scene_tree->node;
+	int ms = slide ? slide_ms() : 0;
+
+	if (ms <= 0 || !view->mapped || (node->x == x && node->y == y)) {
+		view->slide.active = false;
+		wlr_scene_node_set_position(node, x, y);
+		return;
+	}
+	if (slide_timer == NULL)
+		slide_timer = wl_event_loop_add_timer(wl_display_get_event_loop(view->server->display), slide_step,
+						      view->server);
+	if (slide_timer == NULL) {
+		wlr_scene_node_set_position(node, x, y);
+		return;
+	}
+	view->slide.active = true;
+	view->slide.fx = node->x;
+	view->slide.fy = node->y;
+	view->slide.tx = x;
+	view->slide.ty = y;
+	clock_gettime(CLOCK_MONOTONIC, &view->slide.started);
+	wl_event_source_timer_update(slide_timer, SLIDE_FRAME_MS);
+}
+
+/*
+ * The frame to x, y (its top left, the title bar's) with the window at a
+ * new size: the size when the client has drawn it, the place with it (a
+ * cascade turned or filled: no window at its new place with its old size
+ * for a frame), or slid there meanwhile (slide). X11 windows and a size it
+ * has already: the place at once, or slid.
+ */
+void view_place_sized(struct wm_view *view, int x, int y, int width, int height, bool slide)
 {
 	const struct wlr_box *g = view_geometry(view);
 
 	if (view->toplevel == NULL) {
-		wlr_scene_node_set_position(&view->scene_tree->node, x, y);
+		place_at(view, x, y, slide);
 		view_set_size(view, width, height);
 		return;
 	}
 	if (g->width == width && g->height == height && !view->rz.following) {
-		wlr_scene_node_set_position(&view->scene_tree->node, x, y);	/* its size already: only the place */
+		place_at(view, x, y, slide);	/* its size already: only the place */
 		return;
 	}
 	view->rz.following = true;
@@ -217,11 +291,19 @@ void view_place_sized(struct wm_view *view, int x, int y, int width, int height)
 	view->rz.anchor = (struct wlr_box){ x, y + frame_title_height(view), width, height };
 	view->rz.want = view->rz.anchor;
 	view->rz.serial = wlr_xdg_toplevel_set_size(view->toplevel, width, height);
+	if (slide && slide_ms() > 0 && view->mapped)
+		place_at(view, x, y, true);	/* on its way while the client draws */
+	else
+		view->slide.active = false;	/* there with its size drawn (resize_commit) */
 }
 
-/* a place asked with a new size not drawn yet (view_place_sized): there now, held by the pointer */
+/* a place asked (view_place_sized): there now, held by the pointer, its size drawn or not */
 void view_settle_place(struct wm_view *view)
 {
+	if (view->slide.active) {
+		view->slide.active = false;
+		wlr_scene_node_set_position(&view->scene_tree->node, view->slide.tx, view->slide.ty);
+	}
 	if (!view->rz.following || view->rz.edges != 0)
 		return;
 	wlr_scene_node_set_position(&view->scene_tree->node, view->rz.anchor.x,
@@ -230,13 +312,18 @@ void view_settle_place(struct wm_view *view)
 	view->rz.queued = false;
 }
 
-/* the frame's place: where it is, or where it goes once its new size is drawn (view_place_sized) */
+/* the frame's place: where it is, or where it goes (its new size not drawn yet, or sliding) */
 void view_placed(struct wm_view *view, int *x, int *y)
 {
 	/* a resize by the pointer drags an edge: edges 0, a place asked */
 	if (view->rz.following && view->rz.edges == 0) {
 		*x = view->rz.anchor.x;
 		*y = view->rz.anchor.y - frame_title_height(view);
+		return;
+	}
+	if (view->slide.active) {
+		*x = view->slide.tx;
+		*y = view->slide.ty;
 		return;
 	}
 	*x = view->scene_tree->node.x;
@@ -262,7 +349,9 @@ static void resize_commit(struct wm_view *view)
 	int x = (view->rz.edges & WLR_EDGE_LEFT) ? a->x + a->width - g->width : a->x;
 	int y = (view->rz.edges & WLR_EDGE_TOP) ? a->y + a->height - g->height : a->y;
 
-	wlr_scene_node_set_position(&view->scene_tree->node, x, y - frame_title_height(view));
+	/* a place asked and still sliding there: the slide brings the frame to it */
+	if (!(view->rz.edges == 0 && view->slide.active))
+		wlr_scene_node_set_position(&view->scene_tree->node, x, y - frame_title_height(view));
 	if (!resize_caught_up(view))
 		return;
 	if (view->rz.queued)
@@ -798,13 +887,15 @@ void view_arrange_fullscreen(struct wm_server *server)
 	}
 }
 
-/* the room for maximized windows changed (the dock hides, or not): they fill it again, tiled ones their part */
+/* the room for maximized windows changed (the dock hides, or not): they fill it again, tiled ones their part,
+ * the arranged groups theirs (arrange.c) */
 void view_arrange_maximized(struct wm_server *server)
 {
 	struct wm_view *view;
 
 	wl_list_for_each(view, &server->views, link)
 		view_rearrange(view);
+	arrange_area_changed(server);	/* the arranged groups too, each in the new room */
 }
 
 /* another workspace shown, its Workspaces Dock another place: the windows on every workspace follow */

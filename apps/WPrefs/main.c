@@ -277,6 +277,9 @@ static const char *const dragMaximizedTitles[] = { N_("...restores its unmaximiz
 static const char *const snapGaps[] = { "0", "2", "4", "6", "8", "12", "16", NULL };
 static const char *const snapGapTitles[] = { N_("None"), N_("2 pixels"), N_("4 pixels"), N_("6 pixels"), N_("8 pixels"), N_("12 pixels"),
 	N_("16 pixels"), NULL };
+/* ArrangeAnimationTime: the milliseconds a turned group slides, 0 at once */
+static const char *const arrangeTimes[] = { "0", "60", "100", "150", "250", NULL };
+static const char *const arrangeTimeTitles[] = { N_("Off"), N_("60 ms"), N_("100 ms"), N_("150 ms"), N_("250 ms"), NULL };
 static const char *const listEntries[] = { "Name", "Title", "NameAndTitle", NULL };
 static const char *const listEntryTitles[] = { N_("Application name"), N_("Window title"), N_("Name and title"), NULL };
 static const char *const iconifyStyles[] = { "Zoom", "Twist", "Flip", "random", "None", NULL };
@@ -805,6 +808,8 @@ static Option options[] = {
 	  N_("Arranging windows"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "GroupSelectionColors", N_("A selection color for each group of selected windows"), "NO", SWITCH,
 	  NULL, NULL, N_("Arranging windows"), NULL, NULL, NULL, NULL, 0 },
+	{ S_WINDOWS, "ArrangeAnimationTime", N_("Windows slide to their new places when switched"), "100", CHOICE, arrangeTimes,
+	  arrangeTimeTitles, N_("Arranging windows"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "WindowPlacement", N_("Place new windows"), "cascade", CHOICE, placements, placementTitles,
 	  N_("New windows"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "WindowPlaceOrigin", N_("Placing starts at"), "(0, 0)", CHOICE, origins, originTitles, N_("New windows"), NULL,

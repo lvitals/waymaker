@@ -1876,6 +1876,12 @@ msgstr ""
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr ""
 
+msgid "60 ms"
+msgstr ""
+
+msgid "Windows slide to their new places when switched"
+msgstr ""
+
 msgid "Another selection color for the group of the focused window"
 msgstr ""
 
