@@ -1020,8 +1020,10 @@ static void testTearOff(void)
 	after = WMGetViewScreenPosition(torn->view);
 	CHECK_INT(after.x, before.x + 20);
 	CHECK_INT(after.y, before.y + 10);
-	/* the close button removes it */
+	/* the close button removes it: pushed in while held, closed at the release */
 	sendTo(torn->view, ButtonPress, (int)torn->width - 8, th / 2);
+	CHECK(tornSurface() == torn);
+	sendTo(torn->view, ButtonRelease, (int)torn->width - 8, th / 2);
 	for (i = 0; i < 3; i++)
 		WMProcessEvents(tScreen, 5);	/* idle handlers run when the loop may wait */
 	CHECK(tornSurface() == NULL);
@@ -1058,6 +1060,7 @@ static void testTearOffReleaseLost(void)
 		return;
 	/* no release back on the menu: the copy is closed by its button */
 	sendTo(torn->view, ButtonPress, (int)torn->width - 8, th / 2);
+	sendTo(torn->view, ButtonRelease, (int)torn->width - 8, th / 2);
 	for (i = 0; i < 3; i++)
 		WMProcessEvents(tScreen, 5);
 	CHECK(tornSurface() == NULL);
@@ -1845,14 +1848,14 @@ static void testMenuChanges(void)
 	WMReleasePropList(state);
 	WMDestroyMenu(copy);
 
-	/* a submenu beside its entry: x at the menu's right edge, no overlap */
+	/* a submenu beside its entry: its left side over the menu's right one, one line of the frame between them */
 	WMAddMenuItem(sub, "Leaf", pickAction, NULL);
 	WMAddMenuSubmenu(other, "Open", sub);
 	WMPopUpMenu(other, win, 10, 10);
 	WMFlushScreen(tScreen);
 	motionAt(other, 20, (int)WMGetMenuSize(other).height - 5, MotionNotify);
 	CHECK(WMIsMenuVisible(sub));
-	CHECK_INT(WMGetViewScreenPosition(WMGetMenuView(sub)).x, 10 + (int)WMGetMenuSize(other).width);
+	CHECK_INT(WMGetViewScreenPosition(WMGetMenuView(sub)).x, 10 + (int)WMGetMenuSize(other).width - 1);
 	WMCloseMenu(other);
 	WMDestroyMenu(other);
 	WMDestroyMenu(list);
@@ -2140,11 +2143,11 @@ static void testMenuTwoMonitors(void)
 	WMFlushScreen(tScreen);
 	p = WMGetViewScreenPosition(WMGetMenuView(root));
 	CHECK_INT(p.x, 400 - rw);
-	/* its submenu opens to the left, not onto the right monitor */
+	/* its submenu opens to the left, not onto the right monitor (the sides overlap by a line) */
 	motionAt(root, 20, th + 5, MotionNotify);
 	CHECK(WMIsMenuVisible(sub));
 	sp = WMGetViewScreenPosition(WMGetMenuView(sub));
-	CHECK_INT(sp.x, 400 - rw - sw);
+	CHECK_INT(sp.x, 400 - rw - sw + 1);
 	WMCloseMenu(root);
 	/* asked at a corner on the right monitor: kept on it */
 	WMPopUpMenuFromView(root, NULL, 790, 100);
