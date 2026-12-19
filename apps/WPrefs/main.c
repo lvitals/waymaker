@@ -269,6 +269,10 @@ static const char *const geomDisplayTitles[] = { N_("None"), N_("Center of the s
 	N_("Middle of the window (lines)"), NULL };
 static const char *const resistances[] = { "0", "10", "20", "30", "40", "60", NULL };
 static const char *const resistanceTitles[] = { N_("Off"), N_("10 pixels"), N_("20 pixels"), N_("30 pixels"), N_("40 pixels"), N_("60 pixels"), NULL };
+/* GroupAttraction: how near the selected windows dragged together are pulled to an edge */
+static const char *const groupAttractions[] = { "0", "8", "12", "16", "20", "30", "40", NULL };
+static const char *const groupAttractionTitles[] = { N_("Off"), N_("8 pixels"), N_("12 pixels"), N_("16 pixels"), N_("20 pixels"),
+	N_("30 pixels"), N_("40 pixels"), NULL };
 static const char *const increments[] = { "0", "1", "4", "8", "16", "32", NULL };
 static const char *const incrementTitles[] = { N_("Off"), N_("1 pixel"), N_("4 pixels"), N_("8 pixels"), N_("16 pixels"), N_("32 pixels"), NULL };
 static const char *const dragMaximized[] = { "RestoreGeometry", "Move", "Unmaximize", "NoMove", NULL };
@@ -1183,6 +1187,7 @@ static Option options[] = {
 	{ S_KEYS, "SelectAllKey", N_("Select all windows of the screen"), "Mod+Shift+A", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "ArrangeNextKey", N_("Next arranged window (the one behind comes to the front of the cascade)"), "Mod+Shift+greater", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "ArrangePrevKey", N_("Previous arranged window (the one at the back comes to the front of the cascade)"), "Mod+Shift+less", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
+	{ S_KEYS, "ArrangeGridSideKey", N_("The larger windows of the grid to the next side (bottom, left, top, right)"), "Mod+Shift+R", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "ShuffleGroupColorsKey", N_("Another selection color for the group of the focused window"), "Mod+Shift+K", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "HideOthersKey", N_("Hide other applications"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "MinimizeAllKey", N_("Miniaturize all windows"), "None", KEY, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
@@ -1243,6 +1248,8 @@ static Option options[] = {
 	  N_("Edge Resistance"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "Attraction", N_("Attract to the edges instead of resisting"), "NO", SWITCH, NULL, NULL,
 	  N_("Edge Resistance"), NULL, NULL, NULL, NULL, 0 },
+	{ S_WINDOWS, "GroupAttraction", N_("Pull the selected windows dragged together to the edges"), "16", CHOICE,
+	  groupAttractions, groupAttractionTitles, N_("Edge Resistance"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "ResizeIncrement", N_("Mod+Wheel resizes the window by"), "0", CHOICE, increments, incrementTitles,
 	  N_("Mod+Wheel"), NULL, NULL, NULL, NULL, 0 },
 	{ S_WINDOWS, "DragMaximizedWindow", N_("Dragging a maximized window"), "RestoreGeometry", CHOICE, dragMaximized,

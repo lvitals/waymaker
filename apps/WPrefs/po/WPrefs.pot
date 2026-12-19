@@ -1876,6 +1876,9 @@ msgstr ""
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr ""
 
+msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
+msgstr ""
+
 msgid "60 ms"
 msgstr ""
 
@@ -2036,6 +2039,9 @@ msgid "Edge Resistance"
 msgstr ""
 
 msgid "Attract to the edges instead of resisting"
+msgstr ""
+
+msgid "Pull the selected windows dragged together to the edges"
 msgstr ""
 
 msgid "Mod+Wheel resizes the window by"

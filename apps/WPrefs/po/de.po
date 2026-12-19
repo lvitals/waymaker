@@ -1353,6 +1353,9 @@ msgstr "Randwiderstand"
 msgid "Attract to the edges instead of resisting"
 msgstr "An Ränder anziehen statt widerstehen"
 
+msgid "Pull the selected windows dragged together to the edges"
+msgstr "Zusammen gezogene ausgewählte Fenster an die Kanten heranziehen"
+
 msgid "Mod+Wheel resizes the window by"
 msgstr "Mod+Rad skaliert das Fenster um"
 
@@ -3124,6 +3127,9 @@ msgstr "Nächstes angeordnetes Fenster (das dahinter kommt nach vorn in der Kask
 
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "Vorheriges angeordnetes Fenster (das hinterste kommt nach vorn in der Kaskade)"
+
+msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
+msgstr "Die größeren Fenster des Rasters an die nächste Seite (unten, links, oben, rechts)"
 
 msgid "60 ms"
 msgstr "60 ms"

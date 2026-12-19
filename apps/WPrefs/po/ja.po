@@ -1353,6 +1353,9 @@ msgstr "端の抵抗"
 msgid "Attract to the edges instead of resisting"
 msgstr "抵抗せずに端へ引き寄せる"
 
+msgid "Pull the selected windows dragged together to the edges"
+msgstr "一緒にドラッグした選択ウィンドウを端に引き寄せる"
+
 msgid "Mod+Wheel resizes the window by"
 msgstr "Mod+ホイールでのサイズ変更量"
 
@@ -3124,6 +3127,9 @@ msgstr "次の整列したウィンドウ（後ろのウィンドウを重ねて
 
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "前の整列したウィンドウ（最後尾のウィンドウを重ねて表示の前面に）"
+
+msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
+msgstr "グリッドの大きいウィンドウを次の辺へ (下、左、上、右)"
 
 msgid "60 ms"
 msgstr "60 ミリ秒"

@@ -505,6 +505,7 @@ enum arrange_mode { ARRANGE_CASCADE, ARRANGE_GRID, ARRANGE_SIDE_BY_SIDE, ARRANGE
 void arrange_windows(struct wm_server *server, struct wm_view *focused, enum arrange_mode mode);
 void arrange_select_all(struct wm_server *server, struct wm_view *focused);
 void arrange_rotate(struct wm_server *server, struct wm_view *focused, bool back);	/* back: the other way */
+void arrange_grid_side(struct wm_server *server, struct wm_view *focused);	/* the grid's larger windows to the next side */
 bool arrange_together(struct wm_view *a, struct wm_view *b);	/* the selection carries them together: one group, or none */
 bool arrange_raise_group(struct wm_view *view);	/* one of a group raised: the whole group in front */
 int arrange_group_color(struct wm_view *view);	/* its group's selection color (WMDecoration.group), 0: none */

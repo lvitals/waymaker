@@ -1353,6 +1353,9 @@ msgstr "Resistencia de los bordes"
 msgid "Attract to the edges instead of resisting"
 msgstr "Atraer a los bordes en vez de resistir"
 
+msgid "Pull the selected windows dragged together to the edges"
+msgstr "Atraer a los bordes las ventanas seleccionadas arrastradas juntas"
+
 msgid "Mod+Wheel resizes the window by"
 msgstr "Mod+rueda redimensiona la ventana en"
 
@@ -3124,6 +3127,9 @@ msgstr "Siguiente ventana organizada (la de detrás pasa al frente de la cascada
 
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "Ventana organizada anterior (la del fondo pasa al frente de la cascada)"
+
+msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
+msgstr "Las ventanas más grandes de la cuadrícula al siguiente lado (abajo, izquierda, arriba, derecha)"
 
 msgid "60 ms"
 msgstr "60 ms"

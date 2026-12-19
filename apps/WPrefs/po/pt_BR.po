@@ -1353,6 +1353,9 @@ msgstr "Resistência das bordas"
 msgid "Attract to the edges instead of resisting"
 msgstr "Atrair para as bordas em vez de resistir"
 
+msgid "Pull the selected windows dragged together to the edges"
+msgstr "Atrair às bordas as janelas selecionadas arrastadas juntas"
+
 msgid "Mod+Wheel resizes the window by"
 msgstr "Mod+roda redimensiona a janela em"
 
@@ -3769,6 +3772,9 @@ msgstr "Próxima janela organizada (a de trás vem para a frente da cascata)"
 
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "Janela organizada anterior (a do fundo vem para a frente da cascata)"
+
+msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
+msgstr "As janelas maiores da grade para o próximo lado (embaixo, esquerda, topo, direita)"
 
 msgid "60 ms"
 msgstr "60 ms"

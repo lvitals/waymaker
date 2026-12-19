@@ -1353,6 +1353,9 @@ msgstr "התנגדות קצוות"
 msgid "Attract to the edges instead of resisting"
 msgstr "משיכה אל הקצוות במקום התנגדות"
 
+msgid "Pull the selected windows dragged together to the edges"
+msgstr "משיכת החלונות הנבחרים שנגררים יחד אל הקצוות"
+
 msgid "Mod+Wheel resizes the window by"
 msgstr "Mod+גלגלת משנה את גודל החלון ב־"
 
@@ -3124,6 +3127,9 @@ msgstr "החלון המסודר הבא (זה שמאחור עובר לחזית ה
 
 msgid "Previous arranged window (the one at the back comes to the front of the cascade)"
 msgstr "החלון המסודר הקודם (זה שבסוף עובר לחזית המדורג)"
+
+msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
+msgstr "החלונות הגדולים של הרשת לצד הבא (למטה, שמאל, למעלה, ימין)"
 
 msgid "60 ms"
 msgstr "60 מ״ש"

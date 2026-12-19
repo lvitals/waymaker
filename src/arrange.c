@@ -8,8 +8,9 @@
  *
  *   cascade       one size for all, each a title bar lower and to the right
  *                 of the one before, the window on top last (in front);
- *   grid          rows and columns as square as they go, the last row's
- *                 windows sharing its whole width;
+ *   grid          rows and columns as square as they go, the windows of
+ *                 a row left incomplete sharing its whole width; that row
+ *                 at the bottom (ArrangeGridSideKey passes it on);
  *   side by side  one column each, the screen's height;
  *   stacked       one row each, the screen's width.
  *
@@ -44,12 +45,21 @@
  * comes forward, focused; ArrangePrevKey the other way, the window at the
  * back comes to the front.
  *
+ * ArrangeGridSideKey: the incomplete row of a grid, its windows larger, to
+ * the next side, the same windows in it: from the bottom to the left, the
+ * top, the right, the bottom again (a group, or the windows placed once).
+ *
  * A window of a cascade group maximized maximizes the cascade: the window
  * at the first step fills the room, each one after it reaches from its
  * step to the far corner, smaller and smaller, every title bar still in
  * sight; maximized again, the cascade as it was. ArrangeNextKey and
  * ArrangePrevKey turn it filled too, each window taking the size of its
  * new step.
+ *
+ * A window of a grid group maximized (its title bar double-clicked, its
+ * button, MaximizeKey) fills the room by itself, still of the group;
+ * maximized no more, it goes back to its place in it, wherever the group
+ * was carried meanwhile.
  *
  * A group held with MouseMod stays one: a cascade is dragged and resized
  * whole; a grid (side by side, stacked) keeps filling its room, the window
@@ -74,6 +84,9 @@
 #define MAX_ARRANGED 64
 #define MAX_GROUPS 16
 
+/* where a grid puts its incomplete row (column): ArrangeGridSideKey passes it on in this order */
+enum grid_side { SIDE_BOTTOM, SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_COUNT };
+
 /* a window as it was before the first arrangement, and where the last one put it */
 struct arranged {
 	struct wm_view *view;
@@ -92,6 +105,7 @@ struct group {
 	int color;	/* its selection color, the n-th from the theme's (WMDecoration.group); 0: loose */
 	struct wlr_box area;	/* the room they were arranged in */
 	bool filled;	/* the cascade maximized: each window from its step to the far corner */
+	enum grid_side side;	/* a grid: where its incomplete row is */
 	struct wlr_box steps[MAX_ARRANGED];	/* its places before, the ones it goes back to */
 	struct arranged list[MAX_ARRANGED];
 };
@@ -200,6 +214,15 @@ static void shift_box(struct wlr_box *b, int dx, int dy)
 }
 
 /*
+ * A window of a grid maximized by itself: still of the group, out of its
+ * place until it is maximized no more, then back to it (arrange_toggle_maximized).
+ */
+static bool aside(const struct group *g, const struct wm_view *v)
+{
+	return v->maximized && g->mode != ARRANGE_CASCADE;
+}
+
+/*
  * The group still as it was arranged: the windows no longer selected out
  * of it, the others where it put them (all moved alike: the group carried
  * whole, its places with it). No longer: the slot freed.
@@ -222,7 +245,7 @@ static bool group_valid(struct group *g)
 
 		/* miniaturized (or coming back from it): still of the group, its place given again
 		 * when it is shown (arrange_view_minimized) */
-		if (v->minimized || v == coming)
+		if (v->minimized || v == coming || aside(g, v))
 			continue;
 		view_placed(v, &px, &py);	/* a new size not drawn yet: where it goes */
 		dx = px - a->x;
@@ -410,15 +433,41 @@ static void span(int from, int length, int count, int index, int gap, int *start
 	*size = b - a;
 }
 
-static void grid(int n, const struct wlr_box *area, int cols, int rows, int gap, struct wlr_box *cells)
+/*
+ * Rows of `cols` places; an incomplete one (its windows sharing the whole
+ * width) at the side given: below the full rows, above them, or the rows
+ * turned to columns, the incomplete one at the left or the right sharing
+ * the whole height. Its windows are the last ones at every side, the same
+ * windows larger when the side changes. A grid with no incomplete row
+ * stays in rows.
+ */
+static void grid(int n, const struct wlr_box *area, int cols, int rows, int gap, enum grid_side side,
+		 struct wlr_box *cells)
 {
+	int left = n - (rows - 1) * cols;	/* the places of the incomplete row */
+	bool across = left < cols && (side == SIDE_LEFT || side == SIDE_RIGHT);
+	bool first = left < cols && (side == SIDE_TOP || side == SIDE_LEFT);
 	int i;
 
 	for (i = 0; i < n; i++) {
-		int row = i / cols, col = i % cols, inrow = row == rows - 1 ? n - row * cols : cols;
+		int k = first ? (i + left) % n : i, row, col, inrow;	/* first: the last ones before the rest */
 
-		span(area->x, area->width, inrow, col, gap, &cells[i].x, &cells[i].width);
-		span(area->y, area->height, rows, row, gap, &cells[i].y, &cells[i].height);
+		if (first) {
+			row = k < left ? 0 : 1 + (k - left) / cols;
+			col = k < left ? k : (k - left) % cols;
+			inrow = row == 0 ? left : cols;
+		} else {
+			row = k / cols;
+			col = k % cols;
+			inrow = row == rows - 1 ? left : cols;
+		}
+		if (across) {
+			span(area->y, area->height, inrow, col, gap, &cells[i].y, &cells[i].height);
+			span(area->x, area->width, rows, row, gap, &cells[i].x, &cells[i].width);
+		} else {
+			span(area->x, area->width, inrow, col, gap, &cells[i].x, &cells[i].width);
+			span(area->y, area->height, rows, row, gap, &cells[i].y, &cells[i].height);
+		}
 	}
 }
 
@@ -435,8 +484,8 @@ static int arrange_gap(void)
  * given; a miniaturized one keeps the cell it has, out of the count. The
  * number of windows shown.
  */
-static int lay_out(enum arrange_mode mode, struct wm_view **views, int n, const struct wlr_box *area,
-		   struct wlr_box *cells)
+static int lay_out(enum arrange_mode mode, enum grid_side side, struct wm_view **views, int n,
+		   const struct wlr_box *area, struct wlr_box *cells)
 {
 	struct wm_view *shown[MAX_ARRANGED];
 	struct wlr_box at[MAX_ARRANGED];
@@ -453,13 +502,13 @@ static int lay_out(enum arrange_mode mode, struct wm_view **views, int n, const 
 		break;
 	case ARRANGE_GRID:
 		cols = (int)ceil(sqrt((double)m));
-		grid(m, area, cols, (m + cols - 1) / cols, arrange_gap(), at);
+		grid(m, area, cols, (m + cols - 1) / cols, arrange_gap(), side, at);
 		break;
 	case ARRANGE_SIDE_BY_SIDE:
-		grid(m, area, m, 1, arrange_gap(), at);
+		grid(m, area, m, 1, arrange_gap(), SIDE_BOTTOM, at);
 		break;
 	case ARRANGE_STACKED:
-		grid(m, area, 1, m, arrange_gap(), at);
+		grid(m, area, 1, m, arrange_gap(), SIDE_BOTTOM, at);
 		break;
 	}
 	for (i = 0; i < n; i++)
@@ -477,7 +526,7 @@ static void show_places(struct group *g, struct wm_view **views, const struct wl
 	int i;
 
 	for (i = 0; i < n; i++) {
-		if (views[i]->minimized)
+		if (views[i]->minimized || aside(g, views[i]))
 			continue;
 		sliding = slide && views[i] != still;
 		put(views[i], &cells[i], &g->area, g->mode != ARRANGE_CASCADE || g->filled);
@@ -598,7 +647,9 @@ static void build(struct wm_server *s, struct group *g, struct wm_view **views, 
 	if (mode != ARRANGE_CASCADE)	/* a grid in the order the windows were opened */
 		qsort(views, (size_t)n, sizeof(views[0]), by_order);
 	memset(cells, 0, sizeof(cells));	/* a miniaturized one: its place given when it is shown */
-	lay_out(mode, views, n, &area, cells);
+	if (loose || g->loose || mode != g->mode || g->count == 0)
+		g->side = SIDE_BOTTOM;	/* a new grid: its incomplete row at the bottom */
+	lay_out(mode, g->side, views, n, &area, cells);
 	g->mode = mode;
 	g->filled = false;
 	g->area = area;
@@ -749,7 +800,7 @@ static void reflow(struct group *g, struct wm_view *still)
 		views[i] = g->list[i].view;
 		cells[i] = g->list[i].cell;
 	}
-	if (lay_out(g->mode, views, n, &g->area, cells) == 0)
+	if (lay_out(g->mode, g->side, views, n, &g->area, cells) == 0)
 		return;
 	if (g->mode == ARRANGE_CASCADE && g->filled)
 		for (i = 0; i < n; i++) {
@@ -901,7 +952,7 @@ static void turn(struct group *g, int steps)
 					 drawing ? v->rz.want.width : view_geometry(v)->width,
 					 drawing ? v->rz.want.height : view_geometry(v)->height, true);
 			frame_update(v);
-		} else {
+		} else if (!aside(g, a->view)) {
 			put(a->view, &a->cell, &g->area, true);	/* filled: each window the size of its step */
 		}
 		if (g->mode == ARRANGE_CASCADE)
@@ -928,6 +979,25 @@ void arrange_rotate(struct wm_server *s, struct wm_view *focused, bool back)
 }
 
 /*
+ * ArrangeGridSideKey: the grid of the focused window's group (else of a
+ * selected window, else the windows placed once) its incomplete row at the
+ * next side, the same windows in it, slid there.
+ */
+void arrange_grid_side(struct wm_server *s, struct wm_view *focused)
+{
+	struct group *g = target_group(s, focused);
+	int i;
+
+	for (i = 0; g == NULL && i < MAX_GROUPS; i++)
+		if (groups[i].count > 0 && groups[i].loose && group_valid(&groups[i]))
+			g = &groups[i];
+	if (g == NULL || g->mode != ARRANGE_GRID || shown_count(g) < 3)
+		return;
+	g->side = (g->side + 1) % SIDE_COUNT;
+	reflow(g, NULL);
+}
+
+/*
  * A window of a cascade group maximized (its button, MaximizeKey, the
  * window menu): the whole cascade fills the room of its monitor, the
  * window at the first step all of it, each one after it from its step to
@@ -941,6 +1011,18 @@ bool arrange_toggle_maximized(struct wm_view *view)
 	struct wlr_box area;
 	int n, i, first;
 
+	if (g && g->mode != ARRANGE_CASCADE) {	/* a grid: the window alone, back to its place after */
+		struct arranged *a = recorded(g, view);
+
+		view_set_maximized(view, !view->maximized);
+		if (!view->maximized) {
+			busy = true;
+			put(view, &a->cell, &g->area, true);
+			view_placed(view, &a->x, &a->y);
+			busy = false;
+		}
+		return true;
+	}
 	if (g == NULL || g->mode != ARRANGE_CASCADE || shown_count(g) < 2)
 		return false;
 	n = g->count;
@@ -1350,7 +1432,7 @@ void arrange_area_changed(struct wm_server *s)
 		for (i = 0; i < g->count; i++) {
 			struct arranged *a = &g->list[i];
 
-			if (a->view->minimized)
+			if (a->view->minimized || aside(g, a->view))
 				continue;	/* its place given when it is shown */
 			put(a->view, &a->cell, &g->area, g->mode != ARRANGE_CASCADE || g->filled);
 			view_placed(a->view, &a->x, &a->y);

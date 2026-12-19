@@ -1561,6 +1561,137 @@ static void testGridGroup(void)
 }
 
 /*
+ * Three windows in a grid: the larger one at the bottom; ArrangeGridSideKey
+ * (Alt+Shift+R) once, the incomplete row turned to a column at the left,
+ * one window its whole height, the other two one over the other at the
+ * right; again, at the top, one window the whole width over the other two
+ * side by side.
+ */
+static void testGridSide(void)
+{
+	int s;
+
+	usePrefs("{ ArrangeAnimationTime = 0; }\n");
+	CHECK_INT(run(TWO_TERMINALS "spawn ../apps/wterm/wterm -geometry 35x7 -e sleep 30\nwait 900\n"
+		      "key alt+shift+a\nkey alt+shift+g\nwait 600\necho ---\nwindows\n"
+		      "key alt+shift+r\nwait 600\necho ---\nwindows\n"
+		      "key alt+shift+r\nwait 600\necho ---\nwindows\n"), 0);
+	endPrefs();
+	for (s = 0; s < 3; s++) {
+		int column = s == 1;	/* at the left: heights differ; at the bottom and the top: widths */
+		const char *w[3];
+		int big = -1, i;
+
+		for (i = 0; i < 3; i++)
+			w[i] = window_line(2 + s, i);
+		for (i = 0; i < 3; i++)
+			if (column ? field(w[i], " h=") > field(w[(i + 1) % 3], " h=") + 40
+				   : field(w[i], " fw=") > field(w[(i + 1) % 3], " fw=") + 40)
+				big = i;
+		CHECK(big >= 0);
+		if (big < 0)
+			continue;
+		{
+			const char *a = w[(big + 1) % 3], *b = w[(big + 2) % 3];
+
+			if (s == 0) {	/* at the bottom, the two over it in one row */
+				CHECK(field(w[big], " y=") > field(a, " y="));
+				CHECK_INT(field(a, " y="), field(b, " y="));
+			} else if (s == 1) {	/* at the left, the two at its right in one column */
+				CHECK(field(w[big], " fx=") < field(a, " fx="));
+				CHECK_INT(field(a, " fx="), field(b, " fx="));
+				CHECK(field(a, " y=") != field(b, " y="));
+			} else {	/* at the top, the two under it in one row */
+				CHECK(field(w[big], " y=") < field(a, " y="));
+				CHECK_INT(field(a, " y="), field(b, " y="));
+				CHECK(field(a, " fx=") != field(b, " fx="));
+			}
+		}
+	}
+}
+
+/* the two windows of a listing, left one first */
+static void left_first(int listing, const char **l, const char **r)
+{
+	*l = window_line(listing, 0);
+	*r = window_line(listing, 1);
+	if (field(*l, " fx=") > field(*r, " fx=")) {
+		const char *t = *l;
+
+		*l = *r;
+		*r = t;
+	}
+}
+
+/*
+ * A window of a side by side group maximized (MaximizeKey) fills the room
+ * by itself, the other where it was; maximized no more, both as the group
+ * had them, still of it (its color).
+ */
+static void testGridMaximized(void)
+{
+	const char *l2, *r2, *l4, *r4;
+
+	usePrefs("{ MaximizeKey = \"Alt+Shift+M\"; ArrangeAnimationTime = 0; GroupSelectionColors = YES; }\n");
+	CHECK_INT(run(TWO_TERMINALS "key alt+shift+a\nkey alt+shift+v\nwait 600\necho ---\nwindows\n"
+		      "key alt+shift+m\nwait 600\necho ---\nwindows\n"
+		      "key alt+shift+m\nwait 600\necho ---\nwindows\n"), 0);
+	endPrefs();
+	left_first(2, &l2, &r2);
+	left_first(4, &l4, &r4);
+	/* maximized: the focused one (on top) wider than its place */
+	CHECK(field(window_line(3, 0), " w=") > field(r2, " w=") + 100);
+	CHECK_INT(field(l4, " fx="), field(l2, " fx="));
+	CHECK_INT(field(l4, " fw="), field(l2, " fw="));
+	CHECK_INT(field(r4, " fx="), field(r2, " fx="));
+	CHECK_INT(field(r4, " fw="), field(r2, " fw="));
+	CHECK_INT(field(r4, " y="), field(r2, " y="));
+	CHECK(field(l4, " color=") > 0);
+	CHECK_INT(field(l4, " color="), field(r4, " color="));
+}
+
+/*
+ * The two windows selected, dragged together with Alt until the right edge
+ * of the pair is 10 pixels from the room's (the dock's column at 960):
+ * GroupAttraction (16 by default) pulls them to it; 0, they stay there.
+ */
+static void testGroupAttraction(void)
+{
+	static const char *const prefs[] = { "{ }\n", "{ GroupAttraction = 0; }\n" };
+	char script[1200];
+	int right = 0, px, py, dx, k, i;
+
+	CHECK_INT(run(TWO_TERMINALS), 0);
+	for (i = 0; i < 2; i++) {
+		const char *w = window_line(1, i);
+
+		if (field(w, " fx=") + field(w, " fw=") > right)
+			right = field(w, " fx=") + field(w, " fw=");
+	}
+	px = field(window_line(1, 0), " x=") + 30;	/* inside the window on top */
+	py = field(window_line(1, 0), " y=") + 30;
+	dx = 950 - right;
+	snprintf(script, sizeof(script),
+		 TWO_TERMINALS "key alt+shift+a\nwait 200\nmove %d %d\nkeydown Alt_L\npress\nmove %d %d\n"
+			       "move %d %d\nrelease\nkeyup Alt_L\nwait 400\necho ---\nwindows\n",
+		 px, py, px + 6, py, px + dx, py);
+	for (k = 0; k < 2; k++) {
+		int now = 0;
+
+		usePrefs(prefs[k]);
+		CHECK_INT(run(script), 0);
+		endPrefs();
+		for (i = 0; i < 2; i++) {
+			const char *w = window_line(2, i);
+
+			if (field(w, " fx=") + field(w, " fw=") > now)
+				now = field(w, " fx=") + field(w, " fw=");
+		}
+		CHECK_INT(now, k == 0 ? 960 : 950);
+	}
+}
+
+/*
  * FocusMode sloppy: the pointer over the window behind gives it the
  * keyboard without raising it; RaiseDelay raises it after a while.
  */
@@ -2055,6 +2186,9 @@ int main(void)
 	RUN(testSelectedSidesOverTitle);
 	RUN(testTwoGroups);
 	RUN(testGridGroup);
+	RUN(testGridSide);
+	RUN(testGridMaximized);
+	RUN(testGroupAttraction);
 	RUN(testSloppyFocus);
 	RUN(testWindowHandling);
 	RUN(testHotCorners);

@@ -12,6 +12,9 @@
  *   EdgeResistance (30 pixels; 0 off) and Attraction (NO): a moved window
  *     resists going past the edges of the monitor and of the other
  *     windows, or with Attraction is pulled to them when that near.
+ *   GroupAttraction (16 pixels; 0 off): the selected windows dragged
+ *     together are pulled, as a whole, to the edges of the monitor and of
+ *     the other windows when that near, for them to be joined exactly.
  *   ResizeIncrement (0: off): Mod+wheel over a window makes it that many
  *     pixels larger or smaller.
  *
@@ -185,6 +188,71 @@ static void against(const struct wlr_box *b, bool window, int n, bool attract, c
 	*x = nx;
 	*y = ny;
 }
+/* a window the selection carries along with the one dragged (input.c moves those) */
+static bool carried(struct wm_view *view, struct wm_view *v)
+{
+	return v != view && v->selected && v->mapped && !v->minimized && view_on_screen(v) && !v->maximized &&
+	       !v->fullscreen && arrange_together(view, v);
+}
+
+/*
+ * The selected windows dragged together (a group, or a selection of none):
+ * the box around them all pulled to the edges of the monitor and of the
+ * windows left where they are when nearer than GroupAttraction pixels.
+ * False: the window goes alone.
+ */
+static bool group_attract(struct wm_server *server, struct wm_view *view, int *x, int *y)
+{
+	struct wlr_box f = view_frame_box(view), all = f, out;
+	struct wlr_output *o;
+	struct wm_view *v;
+	int n = defaults_int("GroupAttraction", 16), ax, ay;
+	bool others = false;
+
+	if (!view->selected || arrange_grid_grab(view))
+		return false;
+	wl_list_for_each(v, &server->views, link) {
+		struct wlr_box b;
+		int x2, y2;
+
+		if (!carried(view, v))
+			continue;
+		b = view_frame_box(v);
+		x2 = all.x + all.width > b.x + b.width ? all.x + all.width : b.x + b.width;
+		y2 = all.y + all.height > b.y + b.height ? all.y + all.height : b.y + b.height;
+		all.x = all.x < b.x ? all.x : b.x;
+		all.y = all.y < b.y ? all.y : b.y;
+		all.width = x2 - all.x;
+		all.height = y2 - all.y;
+		others = true;
+	}
+	if (!others)
+		return false;
+	if (n <= 0)
+		return true;	/* nothing pulls them, nor holds them */
+	ax = all.x + (*x - f.x);	/* where the box goes */
+	ay = all.y + (*y - f.y);
+	*x -= ax;
+	*y -= ay;
+	o = wlr_output_layout_output_at(server->output_layout, server->cursor->x, server->cursor->y);
+	if (o) {
+		wlr_output_layout_get_box(server->output_layout, o, &out);
+		dock_usable_area(server, &out);
+		against(&out, false, n, true, &all, &ax, &ay);
+	}
+	wl_list_for_each(v, &server->views, link) {
+		struct wlr_box b;
+
+		if (v == view || carried(view, v) || !v->mapped || v->minimized || !view_on_screen(v))
+			continue;
+		b = view_frame_box(v);
+		against(&b, true, n, true, &all, &ax, &ay);
+	}
+	*x += ax;
+	*y += ay;
+	return true;
+}
+
 void moveresize_resist(struct wm_server *server, struct wm_view *view, int *wx, int *y)
 {
 	int n = defaults_int("EdgeResistance", 30);
@@ -194,6 +262,10 @@ void moveresize_resist(struct wm_server *server, struct wm_view *view, int *wx, 
 	struct wm_view *v;
 	int side = frame_side_width(view), fx = *wx - side, *x = &fx;	/* the frame's left, its side included */
 
+	if (group_attract(server, view, x, y)) {
+		*wx = fx + side;
+		return;
+	}
 	if (n <= 0)
 		return;
 	o = wlr_output_layout_output_at(server->output_layout, server->cursor->x, server->cursor->y);
