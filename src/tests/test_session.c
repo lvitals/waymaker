@@ -1131,6 +1131,85 @@ static void testCascadePrevNext(void)
 	CHECK(strstr(window_line(2, 0), " focused") != NULL);
 }
 
+/* the stacking index of the window titled `title` in a listing; -1: none */
+static int titled(int listing, const char *title)
+{
+	char want[16];
+	int i;
+
+	snprintf(want, sizeof(want), "\"%s\"", title);
+	for (i = 0; i < 3; i++)
+		if (strstr(window_line(listing, i), want))
+			return i;
+	return -1;
+}
+
+/*
+ * Three windows side by side as a group: one miniaturized (MiniaturizeKey,
+ * Alt+M), the other two share the room, half each, still a group; brought
+ * back by the switcher (Alt+Tab twice, the miniaturized one last in it),
+ * the three columns again, each where it was. A cascade the same:
+ * the two left at its first two steps, the third back at its own.
+ */
+static void testArrangeMiniaturized(void)
+{
+	static const char *const keys[] = { "v", "c" };
+	char script[2048];
+	int k, i;
+
+	for (k = 0; k < 2; k++) {
+		int a, b, c, step;
+
+		snprintf(script, sizeof(script),
+			 "spawn ../apps/wterm/wterm -T A -geometry 40x8 -e sleep 30\nwait 900\n"
+			 "spawn ../apps/wterm/wterm -T B -geometry 40x8 -e sleep 30\nwait 900\n"
+			 "spawn ../apps/wterm/wterm -T C -geometry 40x8 -e sleep 30\nwait 900\n"
+			 "key alt+shift+a\nkey alt+shift+%s\nwait 400\necho ---\nwindows\n"
+			 "key alt+m\nwait 600\necho ---\nwindows\n"
+			 "keydown Alt_L\nkey Tab\nkey Tab\nwait 100\nkeyup Alt_L\nwait 800\necho ---\nwindows\n",
+			 keys[k]);
+		CHECK_INT(run(script), 0);
+		c = titled(2, "C");
+		CHECK(strstr(window_line(2, c), " minimized") != NULL);
+		a = titled(2, "A");
+		b = titled(2, "B");
+		for (i = 0; i < 3; i++)	/* still a group: none let go */
+			CHECK(strstr(window_line(2, i), " selected") != NULL);
+		if (k == 0) {
+			/* two columns, half the room each, the first where the first was */
+			CHECK_INT(field(window_line(2, a), " fx="), field(window_line(1, titled(1, "A")), " fx="));
+			CHECK_INT(field(window_line(2, a), " fw="), field(window_line(2, b), " fw="));
+			CHECK(field(window_line(2, a), " fw=") > field(window_line(1, titled(1, "A")), " fw="));
+			CHECK(field(window_line(2, b), " fx=") > field(window_line(2, a), " fx=") + field(window_line(2, a), " fw="));
+		} else {
+			/* the first two steps of the cascade */
+			step = abs(field(window_line(1, 0), " y=") - field(window_line(1, 1), " y="));
+			CHECK(step > 0);
+			CHECK_INT(abs(field(window_line(2, a), " y=") - field(window_line(2, b), " y=")), step);
+			CHECK_INT(field(window_line(2, a), " y=") < field(window_line(2, b), " y=") ?
+				  field(window_line(2, a), " y=") : field(window_line(2, b), " y="),
+				  field(window_line(1, 2), " y="));
+		}
+		/* back: the three where the arrangement put them */
+		for (i = 0; i < 3; i++) {
+			const char *name = i == 0 ? "A" : i == 1 ? "B" : "C";
+			int was = titled(1, name), now = titled(3, name);
+
+			CHECK(strstr(window_line(3, now), " minimized") == NULL);
+			CHECK(strstr(window_line(3, now), " selected") != NULL);
+			if (k == 0) {
+				CHECK_INT(field(window_line(3, now), " fx="), field(window_line(1, was), " fx="));
+				CHECK_INT(field(window_line(3, now), " fw="), field(window_line(1, was), " fw="));
+			}
+		}
+		if (k == 1) {	/* the same steps; C, brought back, in front */
+			for (i = 0; i < 3; i++)
+				CHECK_INT(field(window_line(3, i), " y="), field(window_line(1, i), " y="));
+			CHECK_INT(titled(3, "C"), 0);
+		}
+	}
+}
+
 /*
  * A window of a cascade group (both selected, SelectAllKey) maximized
  * (MaximizeKey, Alt+Shift+M here) maximizes
@@ -1969,6 +2048,7 @@ int main(void)
 	RUN(testCascadeGroup);
 	RUN(testCascadeMaximized);
 	RUN(testCascadePrevNext);
+	RUN(testArrangeMiniaturized);
 	RUN(testCascadeFilledTurnWhole);
 	RUN(testCascadeSlide);
 	RUN(testGroupFollowsDock);

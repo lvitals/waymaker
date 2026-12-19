@@ -13,7 +13,11 @@
  *   side by side  one column each, the screen's height;
  *   stacked       one row each, the screen's width.
  *
- * Miniaturized, fullscreen and dialog windows stay out. The room is the
+ * Miniaturized, fullscreen and dialog windows stay out of a new
+ * arrangement. A window of a group miniaturized stays of it: the others
+ * close up, the arrangement made again for them (slid there); shown again,
+ * it comes back to its place in the group's order and they make room for
+ * it. A window of a group closed: the others close up too. The room is the
  * monitor's less the docks and panels, the space between the windows
  * WindowArrangeGap (2 pixels; 0 to 64); a window that keeps one size
  * (view_fixed_size) is placed, not resized.
@@ -95,6 +99,7 @@ struct group {
 static struct group groups[MAX_GROUPS];
 static bool busy;	/* arranging: each window raised by itself (arrange_raise_group) */
 static bool sliding;	/* turned: the windows slide to their new places (ArrangeAnimationTime) */
+static struct wm_view *coming;	/* back from miniaturized: its place in the group not given yet */
 
 static void turn(struct group *g, int steps);
 
@@ -202,6 +207,7 @@ static void shift_box(struct wlr_box *b, int dx, int dy)
 static bool group_valid(struct group *g)
 {
 	int i, sx = 0, sy = 0;
+	bool first = true;
 
 	if (g == NULL || g->count == 0)
 		return false;
@@ -214,12 +220,16 @@ static bool group_valid(struct group *g)
 		struct wm_view *v = a->view;
 		int px, py, dx, dy;
 
+		/* miniaturized (or coming back from it): still of the group, its place given again
+		 * when it is shown (arrange_view_minimized) */
+		if (v->minimized || v == coming)
+			continue;
 		view_placed(v, &px, &py);	/* a new size not drawn yet: where it goes */
 		dx = px - a->x;
 		dy = py - a->y;
 
 		if (!arrangeable(v) || v->maximized || v->tile != SNAP_NONE || v->shaded ||
-		    (i > 0 && (dx != sx || dy != sy))) {
+		    (!first && (dx != sx || dy != sy))) {
 			int n = g->count, k;
 
 			g->count = 0;
@@ -229,6 +239,7 @@ static bool group_valid(struct group *g)
 		}
 		sx = dx;
 		sy = dy;
+		first = false;
 	}
 	if (g->count == 0)
 		return false;
@@ -364,7 +375,8 @@ static void put(struct wm_view *v, const struct wlr_box *b, const struct wlr_box
 	frame_update(v);
 }
 
-/* one size for all, a title bar apart; runs of them side by side when the screen is short of room */
+/* one size for all, a title bar apart; runs of them side by side when the screen is short of room
+ * (the places only: show_places puts the windows there) */
 static void cascade(struct wm_view **views, int n, const struct wlr_box *area, struct wlr_box *cells)
 {
 	int step = frame_title_height(views[n - 1]), w = area->width * 3 / 5, h = area->height * 2 / 3;
@@ -385,8 +397,6 @@ static void cascade(struct wm_view **views, int n, const struct wlr_box *area, s
 		struct wlr_box b = { area->x + j * step + shift, area->y + j * step, w, h };
 
 		cells[i] = b;
-		put(views[i], &b, area, false);
-		view_raise(views[i]);	/* the last one on top */
 	}
 }
 
@@ -400,19 +410,15 @@ static void span(int from, int length, int count, int index, int gap, int *start
 	*size = b - a;
 }
 
-static void grid(struct wm_view **views, int n, const struct wlr_box *area, int cols, int rows, int gap,
-		 struct wlr_box *cells)
+static void grid(int n, const struct wlr_box *area, int cols, int rows, int gap, struct wlr_box *cells)
 {
 	int i;
 
 	for (i = 0; i < n; i++) {
 		int row = i / cols, col = i % cols, inrow = row == rows - 1 ? n - row * cols : cols;
-		struct wlr_box b;
 
-		span(area->x, area->width, inrow, col, gap, &b.x, &b.width);
-		span(area->y, area->height, rows, row, gap, &b.y, &b.height);
-		cells[i] = b;
-		put(views[i], &b, area, true);
+		span(area->x, area->width, inrow, col, gap, &cells[i].x, &cells[i].width);
+		span(area->y, area->height, rows, row, gap, &cells[i].y, &cells[i].height);
 	}
 }
 
@@ -422,6 +428,73 @@ static int arrange_gap(void)
 	int gap = defaults_int("WindowArrangeGap", 2);
 
 	return gap < 0 ? 0 : gap > 64 ? 64 : gap;
+}
+
+/*
+ * The places of the arrangement `mode` for the windows shown, in the order
+ * given; a miniaturized one keeps the cell it has, out of the count. The
+ * number of windows shown.
+ */
+static int lay_out(enum arrange_mode mode, struct wm_view **views, int n, const struct wlr_box *area,
+		   struct wlr_box *cells)
+{
+	struct wm_view *shown[MAX_ARRANGED];
+	struct wlr_box at[MAX_ARRANGED];
+	int m = 0, k = 0, i, cols;
+
+	for (i = 0; i < n; i++)
+		if (!views[i]->minimized)
+			shown[m++] = views[i];
+	if (m == 0)
+		return 0;
+	switch (mode) {
+	case ARRANGE_CASCADE:
+		cascade(shown, m, area, at);
+		break;
+	case ARRANGE_GRID:
+		cols = (int)ceil(sqrt((double)m));
+		grid(m, area, cols, (m + cols - 1) / cols, arrange_gap(), at);
+		break;
+	case ARRANGE_SIDE_BY_SIDE:
+		grid(m, area, m, 1, arrange_gap(), at);
+		break;
+	case ARRANGE_STACKED:
+		grid(m, area, 1, m, arrange_gap(), at);
+		break;
+	}
+	for (i = 0; i < n; i++)
+		if (!views[i]->minimized)
+			cells[i] = at[k++];
+	return m;
+}
+
+/* each window shown to its cell, raised in the order given (a cascade's last one in front); `still`
+ * put there at once, the others slid when sliding */
+static void show_places(struct group *g, struct wm_view **views, const struct wlr_box *cells, int n,
+			struct wm_view *still)
+{
+	bool slide = sliding;
+	int i;
+
+	for (i = 0; i < n; i++) {
+		if (views[i]->minimized)
+			continue;
+		sliding = slide && views[i] != still;
+		put(views[i], &cells[i], &g->area, g->mode != ARRANGE_CASCADE || g->filled);
+		view_raise(views[i]);
+	}
+	sliding = slide;
+}
+
+/* the windows of the group shown */
+static int shown_count(struct group *g)
+{
+	int n = 0, i;
+
+	for (i = 0; i < g->count; i++)
+		if (!g->list[i].view->minimized)
+			n++;
+	return n;
 }
 
 /* the grid in the order the windows were opened, as the window list */
@@ -501,8 +574,10 @@ static void build(struct wm_server *s, struct group *g, struct wm_view **views, 
 	struct wlr_box area;
 	struct wm_view *at = views[n - 1];
 	int color = !loose && g->count > 0 && !g->loose ? g->color : 0;	/* arranged again: its color kept */
-	int i, cols;
+	int i;
 
+	for (i = n - 1; i >= 0 && at->minimized; i--)
+		at = views[i];	/* the room of a window shown */
 	for (i = 0; i < n; i++)
 		if (views[i] == focused)
 			at = focused;
@@ -520,35 +595,19 @@ static void build(struct wm_server *s, struct group *g, struct wm_view **views, 
 			drop_view(h, views[i]);	/* in this group now */
 		loosen(views[i], &now[i], k);
 	}
-	busy = true;	/* the cascade raises its windows one by one */
-	switch (mode) {
-	case ARRANGE_CASCADE:
-		cascade(views, n, &area, cells);
-		break;
-	case ARRANGE_GRID:
+	if (mode != ARRANGE_CASCADE)	/* a grid in the order the windows were opened */
 		qsort(views, (size_t)n, sizeof(views[0]), by_order);
-		cols = (int)ceil(sqrt((double)n));
-		grid(views, n, &area, cols, (n + cols - 1) / cols, arrange_gap(), cells);
-		break;
-	case ARRANGE_SIDE_BY_SIDE:
-		qsort(views, (size_t)n, sizeof(views[0]), by_order);
-		grid(views, n, &area, n, 1, arrange_gap(), cells);
-		break;
-	case ARRANGE_STACKED:
-		qsort(views, (size_t)n, sizeof(views[0]), by_order);
-		grid(views, n, &area, 1, n, arrange_gap(), cells);
-		break;
-	}
-	if (mode != ARRANGE_CASCADE)	/* the cascade raised them in its order; a grid in front too */
-		for (i = 0; i < n; i++)
-			view_raise(views[i]);
-	busy = false;
+	memset(cells, 0, sizeof(cells));	/* a miniaturized one: its place given when it is shown */
+	lay_out(mode, views, n, &area, cells);
 	g->mode = mode;
+	g->filled = false;
+	g->area = area;
+	busy = true;	/* the cascade raises its windows one by one, the last in front */
+	show_places(g, views, cells, n, NULL);
+	busy = false;
 	g->loose = loose;
 	g->color = loose ? 0 : color ? color : free_color(g);
-	g->filled = false;
 	g->count = n;
-	g->area = area;
 	for (i = 0; i < n; i++) {
 		struct arranged *a = &g->list[i];
 		int k;
@@ -639,24 +698,29 @@ bool arrange_raise_group(struct wm_view *view)
 	struct group *g;
 	int n, i;
 
-	if (busy || (g = group_of(view)) == NULL || g->count < 2)
+	if (busy || view->minimized || (g = group_of(view)) == NULL || shown_count(g) < 2)
 		return false;
 	if (g->mode == ARRANGE_CASCADE) {
-		/* straight to the front: each window to its new step at once, not step by step */
+		int k = 0;
+
+		/* straight to the front: each window to its new step at once, not step by step;
+		 * the steps those of the windows shown */
 		for (i = 0; i < g->count && g->list[i].view != view; i++)
-			;
+			if (!g->list[i].view->minimized)
+				k++;
 		if (i < g->count)
-			turn(g, g->count - 1 - i);
+			turn(g, shown_count(g) - 1 - k);
 		busy = true;
 		for (i = 0; i < g->count; i++)	/* back to front, in the order of the steps */
-			view_raise(g->list[i].view);
+			if (!g->list[i].view->minimized)
+				view_raise(g->list[i].view);
 		busy = false;
 		return true;
 	}
 	busy = true;
 	n = members(view->server, g, views);
 	for (i = 0; i < n; i++)
-		if (views[i] != view)
+		if (views[i] != view && !views[i]->minimized)
 			view_raise(views[i]);
 	view_raise(view);
 	busy = false;
@@ -669,9 +733,73 @@ bool arrange_together(struct wm_view *a, struct wm_view *b)
 	return holder(a, false) == holder(b, false);
 }
 
+/*
+ * A window of the group miniaturized, back or closed: the windows shown
+ * take the arrangement's places among themselves, in their order, slid
+ * there (`still`, the one coming back out of sight, put at once); a filled
+ * cascade fills the room again from its new steps.
+ */
+static void reflow(struct group *g, struct wm_view *still)
+{
+	struct wm_view *views[MAX_ARRANGED];
+	struct wlr_box cells[MAX_ARRANGED];
+	int n = g->count, first = -1, i;
+
+	for (i = 0; i < n; i++) {
+		views[i] = g->list[i].view;
+		cells[i] = g->list[i].cell;
+	}
+	if (lay_out(g->mode, views, n, &g->area, cells) == 0)
+		return;
+	if (g->mode == ARRANGE_CASCADE && g->filled)
+		for (i = 0; i < n; i++) {
+			int dx, dy;
+
+			if (views[i]->minimized)
+				continue;
+			if (first < 0)
+				first = i;
+			g->steps[i] = cells[i];	/* the steps it goes back to */
+			dx = cells[i].x - g->steps[first].x;
+			dy = cells[i].y - g->steps[first].y;
+			cells[i] = (struct wlr_box){ g->area.x + dx, g->area.y + dy, g->area.width - dx,
+						     g->area.height - dy };
+		}
+	busy = true;
+	sliding = true;
+	show_places(g, views, cells, n, still);
+	sliding = false;
+	busy = false;
+	for (i = 0; i < n; i++) {
+		struct arranged *a = &g->list[i];
+
+		a->cell = cells[i];
+		if (!a->view->minimized)
+			view_placed(a->view, &a->x, &a->y);
+	}
+}
+
+/*
+ * A window of a group miniaturized: the others close up, each to a place of
+ * the arrangement made for them; shown again, it comes back to its place in
+ * the group's order and they make room for it.
+ */
+void arrange_view_minimized(struct wm_view *view)
+{
+	struct group *g = holder(view, false);
+
+	if (busy || g == NULL || !view->selected)
+		return;
+	coming = view->minimized ? NULL : view;	/* not where the group was carried meanwhile: not counted */
+	if (group_valid(g) && recorded(g, view))
+		reflow(g, coming);
+	coming = NULL;
+}
+
 /* a window closed: out of every way back */
 void arrange_view_gone(struct wm_view *view)
 {
+	struct group *g = holder(view, false);
 	int i;
 
 	if (grab.leader == view)
@@ -688,6 +816,8 @@ void arrange_view_gone(struct wm_view *view)
 		}
 	for (i = 0; i < MAX_GROUPS; i++)
 		drop_view(&groups[i], view);
+	if (!busy && g && (grab.leader == NULL || g != grab.g) && g->count > 0 && group_valid(g))
+		reflow(g, NULL);	/* the others close up */
 }
 
 /*
@@ -738,21 +868,27 @@ static void turn(struct group *g, int steps)
 {
 	struct wlr_box cells[MAX_ARRANGED];
 	struct arranged was[MAX_ARRANGED];
-	int n = g->count, i;
+	int at[MAX_ARRANGED], n = 0, i;
 
+	/* the windows shown pass on their places; a miniaturized one keeps its own in the list */
+	for (i = 0; i < g->count; i++)
+		if (!g->list[i].view->minimized)
+			at[n++] = i;
+	if (n < 2)
+		return;
 	steps = ((steps % n) + n) % n;
 	if (steps == 0)
 		return;
 	for (i = 0; i < n; i++) {
-		cells[i] = g->list[i].cell;
-		was[i] = g->list[i];
+		cells[i] = g->list[at[i]].cell;
+		was[i] = g->list[at[i]];
 	}
 	for (i = 0; i < n; i++)
-		g->list[i] = was[(i - steps + n) % n];
+		g->list[at[i]] = was[(i - steps + n) % n];
 	busy = true;
 	sliding = true;	/* each window slides to its new place */
 	for (i = 0; i < n; i++) {
-		struct arranged *a = &g->list[i];
+		struct arranged *a = &g->list[at[i]];
 
 		a->cell = cells[i];
 		if (g->mode == ARRANGE_CASCADE && !g->filled) {
@@ -779,12 +915,16 @@ static void turn(struct group *g, int steps)
 void arrange_rotate(struct wm_server *s, struct wm_view *focused, bool back)
 {
 	struct group *g = target_group(s, focused);
+	int i;
 
-	if (g == NULL || g->count < 2)
+	if (g == NULL || shown_count(g) < 2)
 		return;
 	turn(g, back ? -1 : 1);
-	if (g->mode == ARRANGE_CASCADE)
-		view_focus(g->list[g->count - 1].view, view_surface(g->list[g->count - 1].view));
+	if (g->mode != ARRANGE_CASCADE)
+		return;
+	for (i = g->count - 1; i >= 0 && g->list[i].view->minimized; i--)
+		;
+	view_focus(g->list[i].view, view_surface(g->list[i].view));	/* the one in front now */
 }
 
 /*
@@ -799,12 +939,14 @@ bool arrange_toggle_maximized(struct wm_view *view)
 {
 	struct group *g = group_of(view);
 	struct wlr_box area;
-	int n, i;
+	int n, i, first;
 
-	if (g == NULL || g->mode != ARRANGE_CASCADE || g->count < 2)
+	if (g == NULL || g->mode != ARRANGE_CASCADE || shown_count(g) < 2)
 		return false;
 	n = g->count;
-	if (!g->filled && !room_of(view->server, g->list[0].view, &area))
+	for (first = 0; first < n && g->list[first].view->minimized; first++)
+		;	/* the first step shown */
+	if (!g->filled && !room_of(view->server, g->list[first].view, &area))
 		return false;
 	if (!g->filled)
 		g->area = area;
@@ -815,7 +957,7 @@ bool arrange_toggle_maximized(struct wm_view *view)
 		if (g->filled) {
 			a->cell = g->steps[i];
 		} else {
-			int dx = g->list[i].cell.x - g->list[0].cell.x, dy = g->list[i].cell.y - g->list[0].cell.y;
+			int dx = g->list[i].cell.x - g->list[first].cell.x, dy = g->list[i].cell.y - g->list[first].cell.y;
 
 			g->steps[i] = a->cell;
 			a->cell.x = area.x + dx;
@@ -823,6 +965,8 @@ bool arrange_toggle_maximized(struct wm_view *view)
 			a->cell.width = area.width - dx;
 			a->cell.height = area.height - dy;
 		}
+		if (a->view->minimized)
+			continue;	/* its place given when it is shown */
 		put(a->view, &a->cell, &g->area, !g->filled);	/* filled: to the corner, not rounded to rows */
 		view_raise(a->view);
 		view_placed(a->view, &a->x, &a->y);
@@ -861,7 +1005,7 @@ void arrange_grab_begin(struct wm_view *view)
 	for (i = 0; i < g->count; i++) {
 		struct wm_view *v = g->list[i].view;
 
-		if (v == view)
+		if (v == view || v->minimized)
 			continue;
 		grab.views[grab.count] = v;
 		grab.dx[grab.count] = v->scene_tree->node.x - view->scene_tree->node.x;
@@ -948,16 +1092,19 @@ static void grid_resized(struct wm_view *view, const struct wlr_box *geo)
 	struct group *g = grab.g;
 	struct wlr_box cells[MAX_ARRANGED], *b, *area = &g->area;
 	uint32_t edges = view->server->resize_edges;
-	int side = frame_side_width(view), gap = arrange_gap(), n = g->count, me = -1, i;
+	int side = frame_side_width(view), gap = arrange_gap(), at[MAX_ARRANGED], n = 0, me = -1, i;
 
-	for (i = 0; i < n; i++) {
-		cells[i] = grab.base[i];
+	for (i = 0; i < g->count; i++) {	/* the places of the windows shown */
+		if (g->list[i].view->minimized)
+			continue;
 		if (g->list[i].view == view)
-			me = i;
+			me = n;
+		at[n] = i;
+		cells[n++] = grab.base[i];
 	}
 	if (me < 0)
 		return;
-	b = &grab.base[me];
+	b = &grab.base[at[me]];
 	if ((edges & WLR_EDGE_RIGHT) && b->x + b->width < area->x + area->width)
 		move_line(cells, n, true, b->x + b->width, geo->x + geo->width + side, gap);
 	if ((edges & WLR_EDGE_LEFT) && b->x > area->x)
@@ -968,7 +1115,7 @@ static void grid_resized(struct wm_view *view, const struct wlr_box *geo)
 	if ((edges & WLR_EDGE_TOP) && b->y > area->y)
 		move_line(cells, n, false, b->y - gap, geo->y - frame_title_height(view) - gap, gap);
 	for (i = 0; i < n; i++) {
-		struct arranged *a = &g->list[i];
+		struct arranged *a = &g->list[at[i]];
 
 		if (memcmp(&a->cell, &cells[i], sizeof(cells[i])) == 0 && a->view != view)
 			continue;
@@ -989,6 +1136,8 @@ static void grid_end(struct wm_view *view)
 
 		if (g->list[i].view == view)
 			me = i;
+		if (g->list[i].view->minimized)
+			continue;	/* no place of the grid now */
 		if (s->cursor->x >= c->x && s->cursor->x < c->x + c->width && s->cursor->y >= c->y &&
 		    s->cursor->y < c->y + c->height)
 			to = i;
@@ -1050,6 +1199,8 @@ static void record_grab(void)
 		struct wm_view *v = a->view;
 		int side = frame_side_width(v);
 
+		if (v->minimized)
+			continue;	/* its place given when it is shown */
 		a->x = v->scene_tree->node.x;
 		a->y = v->scene_tree->node.y;
 		a->cell.x = a->x - side;
@@ -1199,6 +1350,8 @@ void arrange_area_changed(struct wm_server *s)
 		for (i = 0; i < g->count; i++) {
 			struct arranged *a = &g->list[i];
 
+			if (a->view->minimized)
+				continue;	/* its place given when it is shown */
 			put(a->view, &a->cell, &g->area, g->mode != ARRANGE_CASCADE || g->filled);
 			view_placed(a->view, &a->x, &a->y);
 		}

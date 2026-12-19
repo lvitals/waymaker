@@ -1397,6 +1397,7 @@ void view_minimize(struct wm_view *view)
 	/* to the back of the list; the next window gets the focus */
 	wl_list_remove(&view->link);
 	wl_list_insert(server->views.prev, &view->link);
+	arrange_view_minimized(view);	/* its group: the others close up */
 	workspace_focus_top(server);
 }
 
@@ -1405,11 +1406,22 @@ void view_restore(struct wm_view *view)
 	struct wlr_box icon, to;
 
 	if (view->minimized) {
+		int px, py;
+
 		sound_play("restore");
 		view->minimized = false;
 		if (view->xsurface)
 			xwayland_set_state(view);
+		arrange_view_minimized(view);	/* its group: back to its place, the others make room */
+		/* where it goes: its new place and size, drawn or not */
 		to = view_frame_box(view);
+		view_placed(view, &px, &py);
+		to.x += px - view->scene_tree->node.x;
+		to.y += py - view->scene_tree->node.y;
+		if (view->rz.following && view->rz.edges == 0) {
+			to.width = view->rz.want.width + 2 * frame_side_width(view);
+			to.height = view->rz.want.height + frame_title_height(view) + frame_resize_height(view);
+		}
 		if (view->mapped && view_on_screen(view) && dock_icon_box(view, &icon) &&
 		    effects_iconify(&icon, &to, revealed, view))
 			view->revealing = true;

@@ -1106,6 +1106,8 @@ bool input_edge_flip(struct wm_server *server)
 
 /* how far a maximized, fullscreen or tiled window is dragged before it comes back to its size */
 #define RESTORE_DISTANCE 16
+/* how far the pointer goes, the button held on a title bar, before the window moves: less is a click */
+#define MOVE_DISTANCE 4
 
 /* a window moved: the snapping zones, or the workspace map following it while open */
 static void move_snap(struct wm_server *server)
@@ -1132,7 +1134,13 @@ static void process_cursor_move(struct wm_server *server)
 		view_drag_restore(moved);
 	}
 	/* really moved: told it is arranged no more, unless its group goes with it (input.c, arrange.c) */
-	if (server->grab_loosen && (server->cursor->x != server->grab_start_x || server->cursor->y != server->grab_start_y)) {
+	if (server->grab_loosen) {
+		double ddx = server->cursor->x - server->grab_start_x, ddy = server->cursor->y - server->grab_start_y;
+
+		/* a click, the hand not quite still: nothing moves, the windows a click turned (a
+		 * cascade) still sliding to their places */
+		if (ddx * ddx + ddy * ddy < MOVE_DISTANCE * MOVE_DISTANCE)
+			return;
 		server->grab_loosen = false;
 		view_settle_place(moved);	/* a place asked by the click (a cascade turned): there now */
 		wl_list_for_each(v, &server->views, link)
