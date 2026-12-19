@@ -7,7 +7,8 @@
  * ARRANGE_SIDE_BY_SIDE, ARRANGE_STACKED):
  *
  *   cascade       one size for all, each a title bar lower and to the right
- *                 of the one before, the window on top last (in front);
+ *                 of the one before, the window on top last (in front),
+ *                 the steps filling the room from corner to corner;
  *   grid          rows and columns as square as they go, the windows of
  *                 a row left incomplete sharing its whole width; that row
  *                 at the bottom (ArrangeGridSideKey passes it on);
@@ -410,7 +411,9 @@ static void put(struct wm_view *v, const struct wlr_box *b, const struct wlr_box
 	frame_update(v);
 }
 
-/* one size for all, a title bar apart; runs of them side by side when the screen is short of room
+/* one size for all, a title bar apart, the steps reaching from the room's corner to the far one:
+ * each window as large as its run of steps leaves it; none smaller than 3/5 of the width and 2/3
+ * of the height, runs of them side by side at that size when the screen is short of room
  * (the places only: show_places puts the windows there) */
 static void cascade(struct wm_view **views, int n, const struct wlr_box *area, struct wlr_box *cells)
 {
@@ -422,10 +425,13 @@ static void cascade(struct wm_view **views, int n, const struct wlr_box *area, s
 	per = (area->height - h) / step + 1;
 	if ((area->width - w) / step + 1 < per)
 		per = (area->width - w) / step + 1;
-	if (per > n)
-		per = n;
 	if (per < 1)
 		per = 1;
+	if (per >= n) {	/* one run: it fills the room */
+		per = n;
+		w = area->width - (n - 1) * step;
+		h = area->height - (n - 1) * step;
+	}
 	roomx = area->width - w - (per - 1) * step;
 	for (i = 0; i < n; i++) {
 		int run = i / per, j = i % per, shift = roomx > 0 ? (run * 2 * step) % (roomx + 1) : 0;

@@ -122,7 +122,7 @@ static int run(const char *script)
 static const char *window_line(int listing, int i)
 {
 	int l, seen = 0;
-	char want[16];
+	char want[32];
 
 	snprintf(want, sizeof(want), "window %d ", i);
 	for (l = 0; l < lines; l++) {
@@ -1526,7 +1526,7 @@ static void testCascadeGroup(void)
 		CHECK_INT(field(window_line(2, 1), " x="), bx[1]);
 		CHECK_INT(field(window_line(2, 1), " y="), by[1]);
 	}
-	/* the resize bar of the window in front, 80 pixels down: both windows taller, the step kept;
+	/* the resize bar of the window in front, 80 pixels up: both windows shorter, the step kept;
 	 * ArrangeNextKey after it leaves their size alone */
 	{
 		char script[512];
@@ -1541,9 +1541,9 @@ static void testCascadeGroup(void)
 			 TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\n"
 			 "move %d %d\npress\nmove %d %d\nmove %d %d\nrelease\nwait 800\necho ---\nwindows\n"
 			 "key alt+shift+Right\nwait 600\necho ---\nwindows\n",
-			 x, y, x, y + 10, x, y + 80);
+			 x, y, x, y - 10, x, y - 80);
 		CHECK_INT(run(script), 0);
-		CHECK(field(window_line(2, 0), " h=") > h0 + 40);
+		CHECK(field(window_line(2, 0), " h=") < h0 - 40);
 		CHECK_INT(field(window_line(2, 1), " h="), field(window_line(2, 0), " h="));
 		CHECK_INT(field(window_line(2, 0), " y=") - field(window_line(2, 1), " y="), step);
 		CHECK_INT(field(window_line(3, 0), " h="), field(window_line(2, 0), " h="));
@@ -1752,26 +1752,35 @@ static void testGridKeys(void)
 }
 
 /*
- * A cascade by the keys: ArrangeGrowKey (Alt+Shift+plus) makes both
- * windows larger, still of one size, each at its step; ArrangeShrinkKey
- * (Alt+Shift+minus) gives that back.
+ * A cascade by the keys: cascaded, its steps fill the room, the window at
+ * the last step reaching the far corner; ArrangeShrinkKey (Alt+Shift+minus)
+ * makes both windows smaller, still of one size, each at its step;
+ * ArrangeGrowKey (Alt+Shift+plus) gives that back.
  */
 static void testCascadeResizeKeys(void)
 {
-	int i;
+	int i, right = 0;
 
 	usePrefs("{ ArrangeAnimationTime = 0; }\n");
 	CHECK_INT(run(TWO_TERMINALS
 		      "key alt+shift+a\nkey alt+shift+c\nwait 600\necho ---\nwindows\n"
-		      "key alt+shift+plus\nwait 600\necho ---\nwindows\n"
-		      "key alt+shift+minus\nwait 600\necho ---\nwindows\n"), 0);
+		      "key alt+shift+minus\nwait 600\necho ---\nwindows\n"
+		      "key alt+shift+plus\nwait 600\necho ---\nwindows\n"), 0);
 	endPrefs();
+	for (i = 0; i < 2; i++) {
+		const char *a = window_line(2, i);
+
+		if (field(a, " fx=") + field(a, " fw=") > right)
+			right = field(a, " fx=") + field(a, " fw=");
+	}
+	/* the far corner reached, give or take the terminal's cells */
+	CHECK(right <= 960 && right >= 960 - 24);
 	for (i = 0; i < 2; i++) {
 		const char *a = window_line(2, i), *b = window_line(3, i), *c = window_line(4, i);
 
-		/* larger by a twentieth of the room, give or take the terminal's cells; at the same step */
-		CHECK(field(b, " w=") > field(a, " w=") + 20);
-		CHECK(field(b, " h=") > field(a, " h=") + 10);
+		/* smaller by a twentieth of the room, give or take the terminal's cells; at the same step */
+		CHECK(field(b, " w=") < field(a, " w=") - 20);
+		CHECK(field(b, " h=") < field(a, " h=") - 10);
 		CHECK_INT(field(b, " x="), field(a, " x="));
 		CHECK_INT(field(b, " y="), field(a, " y="));
 		CHECK(abs(field(c, " w=") - field(a, " w=")) <= 16);
