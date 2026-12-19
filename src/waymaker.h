@@ -159,6 +159,7 @@ struct wm_server {
 	double grab_start_x, grab_start_y;
 	uint32_t title_click_time;	/* double clicks on title bars */
 	struct wm_view *title_click_view;
+	double title_click_x, title_click_y;	/* where the first click was: the window it turned may have slid away */
 	struct wm_view *button_view;	/* a frame button is held on it */
 
 	uint32_t modifier;	/* Mod of the key bindings (ModifierKey): WLR_MODIFIER_LOGO, _ALT or _CTRL */

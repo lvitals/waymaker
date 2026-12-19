@@ -1213,9 +1213,8 @@ static void testArrangeMiniaturized(void)
 /*
  * A window of a cascade group (both selected, SelectAllKey) maximized
  * (MaximizeKey, Alt+Shift+M here) maximizes
- * the cascade: the window at the first step fills the room, the one in
- * front reaches from its step to the far corner, smaller, both title bars
- * a step apart as before; neither is maximized alone. ArrangeNextKey
+ * the cascade: the window in front fills the room, from the first step,
+ * the one behind it too; neither is maximized alone. ArrangeNextKey
  * turns it filled, each window the size of its new step; maximized again,
  * the cascade as it was; the cascade's key brings both back.
  */
@@ -1233,16 +1232,16 @@ static void testCascadeMaximized(void)
 		const char *front = window_line(2, 0), *back = window_line(2, 1);
 		int i;
 
-		/* filled: both larger, the one behind the largest, each at its step */
+		/* filled: both larger, at the first step; the one in front the whole room */
 		for (i = 0; i < 2; i++) {
 			CHECK(strstr(window_line(3, i), "maximized") == NULL);
-			CHECK_INT(field(window_line(3, i), " x="), field(window_line(2, i), " x="));
-			CHECK_INT(field(window_line(3, i), " y="), field(window_line(2, i), " y="));
+			CHECK_INT(field(window_line(3, i), " x="), field(window_line(2, 1), " x="));
+			CHECK_INT(field(window_line(3, i), " y="), field(window_line(2, 1), " y="));
 			CHECK(field(window_line(3, i), " w=") > field(window_line(2, i), " w="));
 			CHECK(field(window_line(3, i), " h=") > field(window_line(2, i), " h="));
 		}
-		CHECK(field(window_line(3, 0), " w=") < field(window_line(3, 1), " w="));
-		CHECK(field(window_line(3, 0), " h=") < field(window_line(3, 1), " h="));
+		CHECK_INT(field(window_line(3, 0), " w="), field(window_line(3, 1), " w="));
+		CHECK_INT(field(window_line(3, 0), " h="), field(window_line(3, 1), " h="));
 		/* turned filled: each window at its new step with that step's size */
 		for (i = 0; i < 2; i++) {
 			CHECK_INT(field(window_line(4, i), " x="), field(window_line(3, i), " x="));
@@ -1263,7 +1262,7 @@ static void testCascadeMaximized(void)
 			       field(window_line(6, i), " y=") == field(window_line(1, 1), " y=")));
 	}
 	/* by the mouse: a double click on the title of the window in front fills the cascade, the
-	 * larger one still behind, the one in front smaller by a step, both title bars in sight */
+	 * one in front the whole room */
 	{
 		char script[512];
 		int x = field(window_line(2, 0), " x=") + 60, y = field(window_line(2, 0), " y=") + 8, i;
@@ -1275,10 +1274,29 @@ static void testCascadeMaximized(void)
 		CHECK_INT(run(script), 0);
 		for (i = 0; i < 2; i++)
 			CHECK(strstr(window_line(2, i), "maximized") == NULL);
-		CHECK_INT(field(window_line(2, 0), " y=") - field(window_line(2, 1), " y="), step);
-		CHECK(field(window_line(2, 0), " w=") < field(window_line(2, 1), " w="));
-		CHECK(field(window_line(2, 0), " h=") < field(window_line(2, 1), " h="));
-		CHECK(field(window_line(2, 1), " h=") > field(window_line(1, 1), " h="));
+		CHECK_INT(field(window_line(2, 0), " x="), field(window_line(2, 1), " x="));
+		CHECK_INT(field(window_line(2, 0), " y="), field(window_line(2, 1), " y="));
+		CHECK(field(window_line(2, 0), " w=") >= field(window_line(2, 1), " w="));
+		CHECK(field(window_line(2, 0), " h=") > field(window_line(1, 0), " h="));
+		(void)step;
+	}
+	/* a double click on the title of the window behind: the first click brings it to the front
+	 * (slid away from the pointer), the second fills the cascade, that window the whole room */
+	{
+		char script[512];
+		int x = field(window_line(2, 1), " x=") + 120, y = field(window_line(2, 1), " y=") + 8, i;
+
+		snprintf(script, sizeof(script),
+			 TWO_TERMINALS "key alt+shift+a\nkey alt+shift+c\nwait 400\necho ---\nwindows\n"
+			 "move %d %d\nclick\nwait 60\nclick\nwait 400\necho ---\nwindows\n", x, y);
+		CHECK_INT(run(script), 0);
+		for (i = 0; i < 2; i++)
+			CHECK(strstr(window_line(3, i), "maximized") == NULL);
+		/* the one in front at the first step, larger: the whole room */
+		CHECK_INT(field(window_line(3, 0), " x="), field(window_line(2, 1), " x="));
+		CHECK_INT(field(window_line(3, 0), " y="), field(window_line(2, 1), " y="));
+		CHECK(field(window_line(3, 0), " w=") > field(window_line(2, 0), " w="));
+		CHECK(field(window_line(3, 0), " h=") > field(window_line(2, 0), " h="));
 	}
 	/* filled, a click on the title of the window behind brings it to the front step: each window
 	 * at the place and size of its step, none rounded down to its rows by the click */

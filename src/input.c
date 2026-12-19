@@ -860,6 +860,31 @@ static void title_double_click(struct wm_view *view)
 		view_toggle_maximized(view);
 }
 
+/* how far the pointer goes, the button held on a title bar, before the window moves: less is a click */
+#define MOVE_DISTANCE 4
+
+/*
+ * The second press of a double click on a title bar: the window of the
+ * first, wherever it is now (the first turned its cascade: slid to the
+ * front, another one under the pointer), the pointer still where it was
+ */
+static bool title_second_click(struct wm_server *server, uint32_t button, uint32_t time)
+{
+	struct wm_view *view = server->title_click_view;
+	double dx = server->cursor->x - server->title_click_x, dy = server->cursor->y - server->title_click_y;
+
+	if (view == NULL || button != 0x110)
+		return false;
+	server->title_click_view = NULL;
+	if (time - server->title_click_time >= (uint32_t)defaults_int("DoubleClickTime", 250) ||
+	    dx * dx + dy * dy >= MOVE_DISTANCE * MOVE_DISTANCE || !view->mapped || view->minimized)
+		return false;
+	view_settle_place(view);	/* a place asked by the first click: there now */
+	view_focus(view, view_surface(view));
+	title_double_click(view);
+	return true;
+}
+
 /* a press on a frame: buttons, moving by the title, resizing by the resize bar */
 static void frame_press(struct wm_server *server, struct wm_view *view, uint32_t button, uint32_t time)
 {
@@ -875,13 +900,10 @@ static void frame_press(struct wm_server *server, struct wm_view *view, uint32_t
 		return;
 	switch (area) {
 	case AREA_TITLE:
-		if (server->title_click_view == view && time - server->title_click_time < (uint32_t)defaults_int("DoubleClickTime", 250)) {
-			server->title_click_view = NULL;
-			title_double_click(view);
-			return;
-		}
 		server->title_click_view = view;
 		server->title_click_time = time;
+		server->title_click_x = server->cursor->x;
+		server->title_click_y = server->cursor->y;
 		view_begin_interactive(view, CURSOR_MOVE, 0);
 		break;
 	case AREA_MINI:
@@ -1106,8 +1128,6 @@ bool input_edge_flip(struct wm_server *server)
 
 /* how far a maximized, fullscreen or tiled window is dragged before it comes back to its size */
 #define RESTORE_DISTANCE 16
-/* how far the pointer goes, the button held on a title bar, before the window moves: less is a click */
-#define MOVE_DISTANCE 4
 
 /* a window moved: the snapping zones, or the workspace map following it while open */
 static void move_snap(struct wm_server *server)
@@ -1804,6 +1824,10 @@ static void cursor_button(struct wl_listener *listener, void *data)
 		wlr_seat_pointer_notify_button(server->seat, event->time_msec, event->button, event->state);
 		return;
 	}
+	/* a double click on a title bar: the window of the first click, though another is here now */
+	if (!(mods & server->mouse_modifier) && !server->greeter &&
+	    title_second_click(server, event->button, event->time_msec))
+		return;
 	if (view == NULL && surface == NULL) {
 		struct wm_view *framed = view_frame_at(server, server->cursor->x, server->cursor->y);
 

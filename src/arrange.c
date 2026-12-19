@@ -50,11 +50,10 @@
  * top, the right, the bottom again (a group, or the windows placed once).
  *
  * A window of a cascade group maximized maximizes the cascade: the window
- * at the first step fills the room, each one after it reaches from its
- * step to the far corner, smaller and smaller, every title bar still in
- * sight; maximized again, the cascade as it was. ArrangeNextKey and
- * ArrangePrevKey turn it filled too, each window taking the size of its
- * new step.
+ * in front fills the room, each one behind it reaches from its step to the
+ * far corner, the first step the whole room too; maximized again, the
+ * cascade as it was. ArrangeNextKey and ArrangePrevKey turn it filled
+ * too, each window taking the size of its new step.
  *
  * A window of a grid group maximized (its title bar double-clicked, its
  * button, MaximizeKey) fills the room by itself, still of the group;
@@ -546,6 +545,32 @@ static int shown_count(struct group *g)
 	return n;
 }
 
+/*
+ * A filled cascade from its steps: the window in front (the last step
+ * shown) fills the room, each one behind it reaches from its step to the
+ * far corner (the steps measured from the first shown)
+ */
+static void fill_cells(struct group *g, const struct wlr_box *steps, struct wlr_box *cells)
+{
+	int first = -1, last = -1, i;
+
+	for (i = 0; i < g->count; i++)
+		if (!g->list[i].view->minimized) {
+			if (first < 0)
+				first = i;
+			last = i;
+		}
+	if (first < 0)
+		first = last = 0;
+	for (i = 0; i < g->count; i++) {
+		int dx = steps[i].x - steps[first].x, dy = steps[i].y - steps[first].y;
+
+		if (i == last)
+			dx = dy = 0;
+		cells[i] = (struct wlr_box){ g->area.x + dx, g->area.y + dy, g->area.width - dx, g->area.height - dy };
+	}
+}
+
 /* the grid in the order the windows were opened, as the window list */
 static int by_order(const void *a, const void *b)
 {
@@ -794,7 +819,7 @@ static void reflow(struct group *g, struct wm_view *still)
 {
 	struct wm_view *views[MAX_ARRANGED];
 	struct wlr_box cells[MAX_ARRANGED];
-	int n = g->count, first = -1, i;
+	int n = g->count, i;
 
 	for (i = 0; i < n; i++) {
 		views[i] = g->list[i].view;
@@ -802,20 +827,12 @@ static void reflow(struct group *g, struct wm_view *still)
 	}
 	if (lay_out(g->mode, g->side, views, n, &g->area, cells) == 0)
 		return;
-	if (g->mode == ARRANGE_CASCADE && g->filled)
-		for (i = 0; i < n; i++) {
-			int dx, dy;
-
-			if (views[i]->minimized)
-				continue;
-			if (first < 0)
-				first = i;
-			g->steps[i] = cells[i];	/* the steps it goes back to */
-			dx = cells[i].x - g->steps[first].x;
-			dy = cells[i].y - g->steps[first].y;
-			cells[i] = (struct wlr_box){ g->area.x + dx, g->area.y + dy, g->area.width - dx,
-						     g->area.height - dy };
-		}
+	if (g->mode == ARRANGE_CASCADE && g->filled) {
+		for (i = 0; i < n; i++)
+			if (!views[i]->minimized)
+				g->steps[i] = cells[i];	/* the steps it goes back to */
+		fill_cells(g, g->steps, cells);
+	}
 	busy = true;
 	sliding = true;
 	show_places(g, views, cells, n, still);
@@ -1032,21 +1049,22 @@ bool arrange_toggle_maximized(struct wm_view *view)
 		return false;
 	if (!g->filled)
 		g->area = area;
+	if (g->filled) {
+		for (i = 0; i < n; i++)
+			g->list[i].cell = g->steps[i];
+	} else {
+		struct wlr_box cells[MAX_ARRANGED];
+
+		for (i = 0; i < n; i++)
+			g->steps[i] = g->list[i].cell;
+		fill_cells(g, g->steps, cells);	/* the one in front fills the room */
+		for (i = 0; i < n; i++)
+			g->list[i].cell = cells[i];
+	}
 	busy = true;
 	for (i = 0; i < n; i++) {
 		struct arranged *a = &g->list[i];
 
-		if (g->filled) {
-			a->cell = g->steps[i];
-		} else {
-			int dx = g->list[i].cell.x - g->list[first].cell.x, dy = g->list[i].cell.y - g->list[first].cell.y;
-
-			g->steps[i] = a->cell;
-			a->cell.x = area.x + dx;
-			a->cell.y = area.y + dy;
-			a->cell.width = area.width - dx;
-			a->cell.height = area.height - dy;
-		}
 		if (a->view->minimized)
 			continue;	/* its place given when it is shown */
 		put(a->view, &a->cell, &g->area, !g->filled);	/* filled: to the corner, not rounded to rows */
@@ -1403,18 +1421,14 @@ void arrange_area_changed(struct wm_server *s)
 			for (i = 0; i < g->count; i++)
 				cells[i] = g->filled ? g->steps[i] : g->list[i].cell;
 			refit_cascade(cells, g->count, &from, &to);
-			for (i = 0; i < g->count; i++) {
-				struct wlr_box *c = &g->list[i].cell;
-
-				if (!g->filled) {
-					*c = cells[i];
-					continue;
-				}
-				g->steps[i] = cells[i];	/* the places it goes back to */
-				shift_box(c, to.x - from.x, to.y - from.y);
-				c->width = to.x + to.width - c->x;
-				c->height = to.y + to.height - c->y;
+			if (g->filled) {
+				for (i = 0; i < g->count; i++)
+					g->steps[i] = cells[i];	/* the places it goes back to */
+				g->area = to;
+				fill_cells(g, g->steps, cells);
 			}
+			for (i = 0; i < g->count; i++)
+				g->list[i].cell = cells[i];
 		} else {
 			for (i = 0; i < g->count; i++) {
 				struct wlr_box *c = &g->list[i].cell;
