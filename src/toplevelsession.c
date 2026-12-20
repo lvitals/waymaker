@@ -8,7 +8,11 @@
  * restore_toplevel for one it opens again, before that window's first
  * commit. A window opened again under a name the session knows comes back
  * where it was, at its size, maximized if it was (its restored event
- * before its first configure); one of a group of arranged windows that
+ * before its first configure), and on the workspace it was on (or on
+ * every one) when the program recovers or restores its session; one it
+ * launches anew (reason launch) opens on the current workspace, where it
+ * was launched. A window that opens on another workspace stays out of
+ * sight until that one is shown, without the keyboard (view_mapped); one of a group of arranged windows that
  * its program remakes at once (a title bar of its own turned on or off)
  * takes its place in the group again, selected (arrange.c: the window's
  * session_key).
@@ -18,8 +22,7 @@
  * kept in $XDG_STATE_HOME/waymaker/sessions (a property list), so they
  * last across the program's runs and Waymaker's. Up to MAX_SESSIONS of
  * them, the one used longest ago forgotten for a new one; remove forgets
- * one at once. The workspace of a window is not restored: it opens on the
- * current one.
+ * one at once.
  *
  * The three interfaces are declared here by hand, as wayland-scanner would
  * write them, so the build needs no generator (as iconmgr.c).
@@ -151,6 +154,8 @@ struct entry {
 	bool known;	/* its state taken: it can be restored */
 	struct wlr_box box;	/* the scene node's position and the window's size, as wm_view.saved */
 	bool maximized;
+	int workspace;
+	bool omnipresent;
 	uint64_t key;	/* wm_view.session_key of the windows it names */
 	struct wm_view *view;	/* the window it names now; NULL: none */
 	struct wl_resource *resource;	/* its xdg_toplevel_session_v1; NULL: none */
@@ -162,6 +167,7 @@ struct session {
 	char *id;
 	struct wl_list entries;
 	struct wl_resource *resource;	/* in use; NULL: kept for a later run */
+	uint32_t reason;	/* why it was asked for (REASON_*) */
 	long long used;	/* when it was last asked for (seconds): the oldest forgotten first */
 };
 
@@ -276,6 +282,8 @@ static void take_state(struct entry *e)
 	if (v == NULL || !v->mapped || v->fullscreen)
 		return;	/* fullscreen: the state before it is kept */
 	e->maximized = v->maximized;
+	e->workspace = v->workspace;
+	e->omnipresent = v->omnipresent;
 	if (v->maximized || v->tile != SNAP_NONE) {
 		e->box = v->saved;	/* where it goes back to */
 	} else {
@@ -398,6 +406,8 @@ static void write_sessions(void)
 			put_number(wd, "Width", e->box.width);
 			put_number(wd, "Height", e->box.height);
 			put_string(wd, "Maximized", e->maximized ? "YES" : "NO");
+			put_number(wd, "Workspace", e->workspace);
+			put_string(wd, "Omnipresent", e->omnipresent ? "YES" : "NO");
 			k = WMCreatePLString(e->name);
 			WMPutInPLDictionary(wins, k, wd);
 			WMReleasePropList(k);
@@ -463,6 +473,9 @@ static void read_sessions(void)
 			e->box.height = (int)get_number(wd, "Height");
 			m = get(wd, "Maximized");
 			e->maximized = m && WMIsPLString(m) && strcasecmp(WMGetFromPLString(m), "YES") == 0;
+			e->workspace = (int)get_number(wd, "Workspace");
+			m = get(wd, "Omnipresent");
+			e->omnipresent = m && WMIsPLString(m) && strcasecmp(WMGetFromPLString(m), "YES") == 0;
 			e->known = e->box.width > 0 && e->box.height > 0;
 		}
 		if (names)
@@ -700,6 +713,7 @@ static void manager_get_session(struct wl_client *client, struct wl_resource *re
 		wl_list_insert(&tsm.sessions, &s->link);
 	}
 	s->resource = out;
+	s->reason = reason;
 	s->used = (long long)time(NULL);
 	wl_resource_set_implementation(out, &session_implementation, s, session_resource_destroyed);
 	if (found)
@@ -741,10 +755,10 @@ void toplevelsession_init(struct wm_server *server)
 /*
  * The window's first commit: restored by its program under a name its
  * session knows, its restored event (before the first configure) and its
- * state in `box` (the scene node's position and the window's size) and
- * `maximized`; false: a window as any other.
+ * state in `state`, the workspace with it unless the program was launched
+ * anew; false: a window as any other.
  */
-bool toplevelsession_restore(struct wm_view *view, struct wlr_box *box, bool *maximized)
+bool toplevelsession_restore(struct wm_view *view, struct toplevel_state *state)
 {
 	struct entry *e = entry_of(view);
 
@@ -753,8 +767,12 @@ bool toplevelsession_restore(struct wm_view *view, struct wlr_box *box, bool *ma
 	e->restoring = false;
 	if (e->resource)
 		wl_resource_post_event(e->resource, TOPLEVEL_SESSION_RESTORED);
-	*box = e->box;
-	*maximized = e->maximized;
+	memset(state, 0, sizeof(*state));
+	state->box = e->box;
+	state->maximized = e->maximized;
+	state->with_workspace = e->session->reason != REASON_LAUNCH;
+	state->workspace = e->workspace;
+	state->omnipresent = e->omnipresent;
 	return true;
 }
 

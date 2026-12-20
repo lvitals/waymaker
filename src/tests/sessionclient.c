@@ -2,10 +2,11 @@
  * sessionclient.c -- a window named in an xdg-session-management session,
  * for the tests
  *
- *   sessionclient [-s SESSION] [-n NAME] [-t TITLE] [-r MS] [-q MS] [-x 1]
+ *   sessionclient [-s SESSION] [-R REASON] [-n NAME] [-t TITLE] [-r MS] [-q MS] [-x 1]
  *
  * Asks for the session SESSION (a new one without -s: its identifier
- * printed as "created ID"; "restored" when the compositor had it) and
+ * printed as "created ID"; "restored" when the compositor had it), for
+ * REASON (1 launch, the default; 2 recover; 3 session_restore), and
  * opens a window titled TITLE (S) restored under NAME (main): "toplevel
  * restored" when the compositor knew it. Each configure answered with a
  * buffer of the size asked (300x200 when the compositor leaves it to the
@@ -43,6 +44,7 @@ static uint32_t surface, xdg_surface, toplevel, toplevel_session, buffer;
 static int pending_w, pending_h;
 static const char *title = "S", *name = "main";
 static bool nosession;
+static uint32_t reason = 1;
 
 /* a message being written: its words, the size and opcode put in at the end */
 struct msg {
@@ -334,6 +336,8 @@ int main(int argc, char **argv)
 			remake = atoll(argv[i + 1]);
 		else if (strcmp(argv[i], "-q") == 0)
 			quit = atoll(argv[i + 1]);
+		else if (strcmp(argv[i], "-R") == 0)
+			reason = (uint32_t)atoi(argv[i + 1]);
 		else if (strcmp(argv[i], "-x") == 0)
 			nosession = true;
 	}
@@ -365,7 +369,7 @@ int main(int argc, char **argv)
 		begin(&m, manager);
 		session = next_id++;
 		put_u(&m, session);
-		put_u(&m, 1);	/* launch */
+		put_u(&m, reason);
 		put_s(&m, id);
 		send_msg(&m, 1, -1);	/* get_session */
 	}

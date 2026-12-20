@@ -315,6 +315,22 @@ void workspace_step(struct wm_server *server, int direction)
 	workspace_switch(server, n);
 }
 
+/*
+ * A window being shown (view_mapped) opens on workspace n (made when there
+ * is room for it), or on every one; false: it can not be, it opens on the
+ * current one. Shown or hidden as that workspace is, view_mapped sees.
+ */
+bool workspace_open_on(struct wm_view *view, int n, bool omnipresent)
+{
+	if (!omnipresent && !reachable(n))
+		return false;
+	view->omnipresent = omnipresent;
+	if (!omnipresent)
+		view->workspace = n;
+	changed();
+	return true;
+}
+
 /* the window to another workspace; out of sight unless it is the current one */
 void workspace_move_view(struct wm_view *view, int n)
 {

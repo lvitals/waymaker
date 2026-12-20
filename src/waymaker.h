@@ -196,6 +196,15 @@ struct wm_output {
 /* the attributes of a window (attributes.c, Window Maker's WMWindowAttributes) */
 enum { ATTR_NO_TITLEBAR, ATTR_NO_RESIZEBAR, ATTR_NO_BORDER, ATTR_NO_APPICON, ATTR_COUNT };
 
+/* a window as its session kept it (toplevelsession.c) */
+struct toplevel_state {
+	struct wlr_box box;	/* the scene node's position and the window's size, as wm_view.saved */
+	bool maximized;
+	bool with_workspace;	/* the workspace too: a program recovered or restored, not one launched anew */
+	int workspace;
+	bool omnipresent;	/* on every workspace */
+};
+
 struct wm_view {
 	int last_width, last_height;	/* its size at the last commit: grown past the output, moved back inside */
 	struct wl_list link;
@@ -241,7 +250,8 @@ struct wm_view {
 	bool selected;	/* Window Maker's Select: moved and acted on together */
 	uint64_t session_key;	/* the name its program gave it in a session (toplevelsession.c); 0: none */
 	bool restored_place;	/* restored by its session: shown at restored's place */
-	struct wlr_box restored;
+	bool restored_workspace;	/* restored by its session: shown on restored_state's workspace */
+	struct toplevel_state restored_state;
 	int hover_buttons;	/* the title bar button under the pointer (WMDecoButton*), 0: none */
 	int pressed_button;	/* WMDecoButton* held down */
 	struct {	/* a resize with the pointer (xdg-shell): one configure at a time */
@@ -647,6 +657,7 @@ int workspace_neighbour(int direction, bool make);
 /* sound.c */
 void sound_play(const char *event);
 void workspace_move_view(struct wm_view *view, int n);
+bool workspace_open_on(struct wm_view *view, int n, bool omnipresent);	/* a window being shown */
 void workspace_set_omnipresent(struct wm_view *view, bool omnipresent);
 struct W_Menu *workspace_menu(void);
 void workspace_menu_update(void);
@@ -1053,7 +1064,7 @@ bool dock_drag_carrying(void);
 void iconmgr_init(struct wm_server *server);
 /* toplevelsession.c */
 void toplevelsession_init(struct wm_server *server);
-bool toplevelsession_restore(struct wm_view *view, struct wlr_box *box, bool *maximized);	/* its first commit */
+bool toplevelsession_restore(struct wm_view *view, struct toplevel_state *state);	/* its first commit */
 void toplevelsession_view_unmapped(struct wm_view *view);
 void toplevelsession_view_destroyed(struct wm_view *view);
 void toplevelsession_finish(void);

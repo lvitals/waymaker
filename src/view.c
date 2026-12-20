@@ -1744,13 +1744,21 @@ void view_mapped(struct wm_view *view)
 		}
 	}
 	wl_list_insert(&view->server->views, &view->link);
+	/* restored by its session: on the workspace it was on (one launched anew: on this one) */
+	if (view->restored_workspace) {
+		view->restored_workspace = false;
+		if (workspace_open_on(view, view->restored_state.workspace, view->restored_state.omnipresent) &&
+		    view->maximized)
+			view_rearrange(view);	/* the room the Workspaces Dock leaves there */
+	}
 	/* a window that opened maximized or fullscreen is in place already, one
 	 * the program placed itself where it asked (inside the usable area) */
 	if (!view->maximized && !view->fullscreen) {
 		if (view->move_on_map)
 			place_under_pointer(view);
 		else if (view->restored_place)	/* where its session had it (kept inside below) */
-			wlr_scene_node_set_position(&view->scene_tree->node, view->restored.x, view->restored.y);
+			wlr_scene_node_set_position(&view->scene_tree->node, view->restored_state.box.x,
+						    view->restored_state.box.y);
 		else if (view->x.keep_position)
 			keep_inside(view);
 		else
@@ -1772,34 +1780,46 @@ void view_mapped(struct wm_view *view)
 		send_bounds(view);	/* now on its output */
 	frame_update(view);
 	dock_app_started(view);
-	{
-		/* WindowBirthZoom: it grows from its middle */
-		struct wlr_box box = view_frame_box(view);
-
-		effects_birth(&box);
-	}
-	if (view->server->greeter && view->server->greeter_view == NULL)
-		view->server->greeter_view = view;	/* the login screen's own window comes first */
-	/* AutoFocus (YES): a new window gets the keyboard; else it only comes on top */
-	if (defaults_bool("AutoFocus", true))
-		view_focus(view, view_surface(view));
-	else
-		view_raise(view);
-	/*
-	 * Moved before it was shown: it follows the pointer, until the button
-	 * comes up when it is still held (dragged off), else until a click
-	 */
-	if (view->move_on_map) {
+	if (!view_on_screen(view)) {
+		/*
+		 * On another workspace (restored there by its session, a dialog of
+		 * a window there): out of sight until that workspace is shown, the
+		 * keyboard and the top of the stack left to the windows shown here
+		 */
+		view_update_visibility(view);
 		view->move_on_map = false;
-		if (view->server->grab_mode == CURSOR_PASSTHROUGH && view->server->placing == NULL) {
-			if (view->server->seat->pointer_state.button_count == 0)
-				view->server->placing = view;
-			view_begin_interactive(view, CURSOR_MOVE, 0);
+		if (view->server->placing == view)
+			view->server->placing = NULL;
+	} else {
+		{
+			/* WindowBirthZoom: it grows from its middle */
+			struct wlr_box box = view_frame_box(view);
+
+			effects_birth(&box);
 		}
+		if (view->server->greeter && view->server->greeter_view == NULL)
+			view->server->greeter_view = view;	/* the login screen's own window comes first */
+		/* AutoFocus (YES): a new window gets the keyboard; else it only comes on top */
+		if (defaults_bool("AutoFocus", true))
+			view_focus(view, view_surface(view));
+		else
+			view_raise(view);
+		/*
+		 * Moved before it was shown: it follows the pointer, until the button
+		 * comes up when it is still held (dragged off), else until a click
+		 */
+		if (view->move_on_map) {
+			view->move_on_map = false;
+			if (view->server->grab_mode == CURSOR_PASSTHROUGH && view->server->placing == NULL) {
+				if (view->server->seat->pointer_state.button_count == 0)
+					view->server->placing = view;
+				view_begin_interactive(view, CURSOR_MOVE, 0);
+			}
+		}
+		/* WindowPlacement manual: the window follows the pointer until a click */
+		else if (view->server->placing == view)
+			view_begin_interactive(view, CURSOR_MOVE, 0);
 	}
-	/* WindowPlacement manual: the window follows the pointer until a click */
-	else if (view->server->placing == view)
-		view_begin_interactive(view, CURSOR_MOVE, 0);
 	winmenu_windows_changed(view->server);
 	shot_view_mapped(view);
 	workspace_map_view_shown(view);
@@ -1895,12 +1915,15 @@ static void toplevel_commit(struct wl_listener *listener, void *data)
 	(void)data;
 	if (view->toplevel->base->initial_commit) {
 		/* the first commit gets a configure: the client picks its size */
-		struct wlr_box box = { 0 };
-		bool maximized = false, restored;
+		struct toplevel_state state = { 0 };
+		struct wlr_box box;
+		bool maximized, restored;
 
 		frame_apply_decoration_mode(view);
 		/* opened again under a name its session knows (xdg-session-management): as it was */
-		restored = toplevelsession_restore(view, &box, &maximized);
+		restored = toplevelsession_restore(view, &state);
+		box = state.box;
+		maximized = restored && state.maximized;
 		arrange_view_created(view);	/* its program's window remade: the place it left in a group */
 		/* what the client asked before this commit: GNOME applications that
 		 * were maximized when closed open maximized again */
@@ -1916,7 +1939,8 @@ static void toplevel_commit(struct wl_listener *listener, void *data)
 			wlr_xdg_toplevel_set_size(view->toplevel, 0, 0);
 		}
 		view->restored_place = restored && !view->maximized && !view->fullscreen;
-		view->restored = box;
+		view->restored_workspace = restored && state.with_workspace;
+		view->restored_state = state;
 		send_bounds(view);
 		return;
 	}

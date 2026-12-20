@@ -2371,6 +2371,46 @@ static void testSessionRestore(void)
 }
 
 /*
+ * xdg-session-management and workspaces: a window opened on the second
+ * workspace, its program quit; back on the first, the program restoring
+ * its session (reason session_restore) gets the window on the second one
+ * again, out of sight and without the keyboard (the window shown keeps
+ * it); launched anew (reason launch), the window opens on the current
+ * workspace, at its place, focused.
+ */
+static void testSessionWorkspace(void)
+{
+	char first[256], script[1400];
+
+	snprintf(first, sizeof(first), "/tmp/waymaker-test-session-ws-%ld", (long)getpid());
+	snprintf(script, sizeof(script),
+		 "spawn ../apps/wterm/wterm -T A -geometry 40x8 -e sleep 30\nwaitwindow\n"
+		 "keydown Alt_L\nkey 2\nkeyup Alt_L\nwait 100\n"
+		 "spawn ./tests/sessionclient -t S1 -q 1500 > %s\nwait 800\necho ---\nwindows\nwait 1000\n"
+		 "keydown Alt_L\nkey 1\nkeyup Alt_L\nwait 100\n"
+		 "spawn ./tests/sessionclient -t S2 -R 3 -s $(sed -n 's/^created //p' %s) -q 1500\nwait 800\n"
+		 "echo ---\nwindows\nwait 1000\n"
+		 "spawn ./tests/sessionclient -t S3 -R 1 -s $(sed -n 's/^created //p' %s)\nwait 800\n"
+		 "echo ---\nwindows\n", first, first, first);
+	CHECK_INT(run(script), 0);
+	unlink(first);
+	CHECK(strstr(window_line(1, 0), "\"S1\"") != NULL);
+	CHECK(strstr(window_line(1, 0), " ws=1") != NULL);
+	/* restored: on the second workspace, the first one's window still focused */
+	CHECK(strstr(window_line(2, 0), "\"S2\"") != NULL);
+	CHECK(strstr(window_line(2, 0), " ws=1") != NULL);
+	CHECK(strstr(window_line(2, 0), " focused") == NULL);
+	CHECK(strstr(window_line(2, 1), " focused") != NULL);
+	CHECK_INT(field(window_line(2, 0), " x="), field(window_line(1, 0), " x="));
+	/* launched: here, at its place */
+	CHECK(strstr(window_line(3, 0), "\"S3\"") != NULL);
+	CHECK(strstr(window_line(3, 0), " ws=0") != NULL);
+	CHECK(strstr(window_line(3, 0), " focused") != NULL);
+	CHECK_INT(field(window_line(3, 0), " x="), field(window_line(1, 0), " x="));
+	CHECK_INT(field(window_line(3, 0), " y="), field(window_line(1, 0), " y="));
+}
+
+/*
  * Two windows of the same program in a cascade group, each remade at once
  * by its program (as GTK does when a title bar of its own is turned on or
  * off): each restored under its name in its session takes its place in
@@ -2551,6 +2591,7 @@ static const struct {
 	{ testCascadePrevNext, "testCascadePrevNext" },
 	{ testArrangeMiniaturized, "testArrangeMiniaturized" },
 	{ testSessionRestore, "testSessionRestore" },
+	{ testSessionWorkspace, "testSessionWorkspace" },
 	{ testSessionRemadeInGroup, "testSessionRemadeInGroup" },
 	{ testCascadeFilledTurnWhole, "testCascadeFilledTurnWhole" },
 	{ testCascadeSlide, "testCascadeSlide" },
