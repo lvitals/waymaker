@@ -16,14 +16,11 @@
 static WMScreen *scr;
 static const char *outdir = ".";
 
-static void save(WMWindow *win, const char *name)
+/* the picture, to outdir/name.png */
+static void saveImage(RImage *img, const char *name)
 {
-	WMSurface *s = W_ViewSurface(WMWidgetView(win));
-	RImage *img;
 	char *path = wstrprintf("%s/%s.png", outdir, name);
 
-	WMFlushScreen(scr);
-	img = WMHeadlessSnapshotSurface(s);
 	if (img && RSaveImage(img, path, "PNG"))
 		printf("wrote %s\n", path);
 	else
@@ -31,6 +28,11 @@ static void save(WMWindow *win, const char *name)
 	if (img)
 		RReleaseImage(img);
 	wfree(path);
+}
+
+static void save(WMWindow *win, const char *name)
+{
+	saveImage(WMSnapshotWindow(win), name);
 }
 
 static WMWindow *window(const char *title, unsigned w, unsigned h)
@@ -42,118 +44,68 @@ static WMWindow *window(const char *title, unsigned w, unsigned h)
 	return win;
 }
 
-static void show(WMWindow *win)
-{
-	WMRealizeWidget(win);
-	WMMapSubwidgets(win);
-	WMMapWidget(win);
-}
-
 static void basics(void)
 {
+	static const char *radios[] = { "Click to focus", "Focus follows mouse", "Sloppy" };
+	static const char *places[] = { "Clip", "Dock", "Drawer" };
 	WMWindow *win = window("Basics", 420, 330);
-	WMFrame *f = WMCreateFrame(win);
-	WMLabel *l;
-	WMButton *b;
+	WMBox *content = WMCreateWindowBox(win), *row, *frame, *column;
+	WMButton *b, *first = NULL;
 	WMTextField *t;
 	WMPopUpButton *p;
 	WMSlider *s;
 	WMProgressIndicator *pi;
 	WMColorWell *cw;
+	WMLabel *l;
 	WMColor *c;
 	int i;
-	static const char *radios[] = { "Click to focus", "Focus follows mouse", "Sloppy" };
 
-	WMMoveWidget(f, 10, 10);
-	WMResizeWidget(f, 190, 110);
-	WMSetFrameTitle(f, "Focus Mode");
+	row = WMAddBoxRow(content, False);
+	frame = WMAddBoxFrame(row, "Focus Mode", True);
 	for (i = 0; i < 3; i++) {
-		WMButton *r = WMCreateButton(f, WBTRadio);
-		static WMButton *first;
-
-		WMMoveWidget(r, 10, 22 + i * 26);
-		WMResizeWidget(r, 170, 20);
-		WMSetButtonText(r, radios[i]);
-		if (i == 0)
-			first = r;
-		else
-			WMGroupButtons(first, r);
-		WMSetButtonSelected(r, i == 0);
+		b = WMCreateButtonWithText(frame, WBTRadio, radios[i], NULL, NULL);
+		first = first ? first : b;
+		WMGroupButtons(first, b);
+		WMSetButtonSelected(b, i == 0);
+		WMAddBoxWidget(frame, b, False, True);
 	}
-	WMMapSubwidgets(f);
-
-	f = WMCreateFrame(win);
-	WMMoveWidget(f, 210, 10);
-	WMResizeWidget(f, 200, 110);
-	WMSetFrameTitle(f, "Options");
-	b = WMCreateButton(f, WBTSwitch);
-	WMMoveWidget(b, 10, 22);
-	WMResizeWidget(b, 180, 20);
-	WMSetButtonText(b, "Opaque move");
+	frame = WMAddBoxFrame(row, "Options", True);
+	b = WMCreateButtonWithText(frame, WBTSwitch, "Opaque move", NULL, NULL);
 	WMSetButtonSelected(b, 1);
-	b = WMCreateButton(f, WBTSwitch);
-	WMMoveWidget(b, 10, 48);
-	WMResizeWidget(b, 180, 20);
-	WMSetButtonText(b, "Animations");
-	b = WMCreateButton(f, WBTTriState);
-	WMMoveWidget(b, 10, 74);
-	WMResizeWidget(b, 180, 20);
-	WMSetButtonText(b, "Mixed state");
+	WMAddBoxWidget(frame, b, False, True);
+	WMAddBoxWidget(frame, WMCreateButtonWithText(frame, WBTSwitch, "Animations", NULL, NULL), False, True);
+	b = WMCreateButtonWithText(frame, WBTTriState, "Mixed state", NULL, NULL);
 	WMSetButtonSelected(b, -1);
-	WMMapSubwidgets(f);
+	WMAddBoxWidget(frame, b, False, True);
 
-	l = WMCreateLabel(win);
-	WMMoveWidget(l, 10, 132);
-	WMResizeWidget(l, 60, 20);
-	WMSetLabelText(l, "Name:");
-	t = WMCreateTextField(win);
-	WMMoveWidget(t, 70, 130);
-	WMResizeWidget(t, 200, 22);
+	t = WMCreateTextField(content);
 	WMSetTextFieldText(t, "Waymaker — ação");
-
-	p = WMCreatePopUpButton(win);
-	WMMoveWidget(p, 280, 130);
-	WMResizeWidget(p, 130, 22);
-	WMAddPopUpButtonItem(p, "Clip");
-	WMAddPopUpButtonItem(p, "Dock");
-	WMAddPopUpButtonItem(p, "Drawer");
+	p = WMCreatePopUpButton(content);
+	WMAddPopUpButtonItems(p, places, 3);
 	WMSetPopUpButtonSelectedItem(p, 1);
+	WMAddBoxWidget(WMAddFormRow(content, "Name:", (WMWidget *)t, True), p, False, False);
 
-	s = WMCreateSlider(win);
-	WMMoveWidget(s, 10, 170);
-	WMResizeWidget(s, 260, 16);
+	row = WMAddBoxRow(content, False);
+	column = WMAddBoxColumn(row, True);
+	s = WMCreateSlider(column);
 	WMSetSliderValue(s, 30);
-	pi = WMCreateProgressIndicator(win);
-	WMMoveWidget(pi, 10, 200);
-	WMResizeWidget(pi, 260, 16);
+	WMAddBoxWidget(column, s, False, True);
+	pi = WMCreateProgressIndicator(column);
 	WMSetProgressIndicatorValue(pi, 65);
-
-	cw = WMCreateColorWell(win);
-	WMMoveWidget(cw, 290, 165);
-	WMResizeWidget(cw, 120, 54);
+	WMAddBoxWidget(column, pi, False, True);
+	cw = WMCreateColorWell(row);
 	c = WMCreateNamedColor(scr, "slate blue", True);
 	WMSetColorWellColor(cw, c);
 	WMReleaseColor(c);
+	WMAddBoxWidget(row, cw, False, True);	/* as tall as the slider and the meter */
 
-	l = WMCreateLabel(win);
-	WMMoveWidget(l, 10, 230);
-	WMResizeWidget(l, 400, 46);
+	l = WMCreateLabelWithText(content, "A sunken label that wraps its text over more than one line, "
+				  "drawn with the built-in FreeSans glyphs.");
 	WMSetLabelRelief(l, WRSunken);
 	WMSetLabelWraps(l, True);
-	WMSetLabelText(l, "A sunken label that wraps its text over more than one line, "
-		       "drawn with the built-in FreeSans glyphs.");
-
-	b = WMCreateButton(win, WBTMomentaryPush);
-	WMMoveWidget(b, 230, 292);
-	WMResizeWidget(b, 85, 26);
-	WMSetButtonText(b, "Cancel");
-	b = WMCreateButton(win, WBTMomentaryPush);
-	WMMoveWidget(b, 325, 292);
-	WMResizeWidget(b, 85, 26);
-	WMSetButtonText(b, "OK");
-	WMSetButtonImageDefault(b);
-	WMSetButtonImagePosition(b, WIPRight);
-	show(win);
+	WMAddBoxWidget(content, l, True, True);
+	WMAddDialogButtons(content, "Cancel", NULL, "OK", NULL, NULL);
+	WMShowWindow(win);
 	WMSetFocusToWidget(t);
 	save(win, "basics");
 }
@@ -174,56 +126,50 @@ static void fill(WMBrowserDelegate *self, WMBrowser *b, int column, WMList *list
 
 static void containers(void)
 {
+	static WMBrowserDelegate delegate;
 	WMWindow *win = window("Containers", 520, 380);
-	WMTabView *tv = WMCreateTabView(win);
-	WMFrame *page;
+	WMBox *content = WMCreateWindowBox(win), *page, *row;
+	WMTabView *tv = WMCreateTabView(content);
 	WMBrowser *br;
 	WMList *list;
-	static WMBrowserDelegate delegate;
+	WMScrollView *sv;
+	WMLabel *big;
 	char buf[32];
 	int i;
 
-	WMMoveWidget(tv, 10, 10);
-	WMResizeWidget(tv, 500, 360);
-	page = WMCreateFrame(win);
-	WMSetFrameRelief(page, WRFlat);
-	WMAddTabViewItemWithView(tv, WMWidgetView(page), 1, "Browser");
-	WMAddTabViewItemWithView(tv, WMWidgetView(WMCreateFrame(win)), 2, "Appearance");
-	WMAddTabViewItemWithView(tv, WMWidgetView(WMCreateFrame(win)), 3, "Keyboard");
+	page = WMAddTabViewPage(tv, 1, "Browser");
+	WMAddTabViewPage(tv, 2, "Appearance");
+	WMAddTabViewPage(tv, 3, "Keyboard");
+	WMAddBoxWidget(content, tv, True, True);
 
 	br = WMCreateBrowser(page);
-	WMMoveWidget(br, 8, 8);
-	WMResizeWidget(br, 480, 180);
 	delegate.createRowsForColumn = fill;
 	WMSetBrowserDelegate(br, &delegate);
 	WMLoadBrowserColumnZero(br);
 	WMSetBrowserPath(br, "/Documents/Library");
+	WMSetWidgetPreferredSize(br, 400, 170);
+	WMAddBoxWidget(page, br, True, True);
 
-	list = WMCreateList(page);
-	WMMoveWidget(list, 8, 196);
-	WMResizeWidget(list, 230, 130);
+	row = WMAddBoxRow(page, True);
+	WMSetBoxHomogeneous(row, True);
+	list = WMCreateList(row);
 	for (i = 0; i < 30; i++) {
 		snprintf(buf, sizeof(buf), "Workspace %d", i + 1);
 		WMAddListItem(list, buf);
 	}
 	WMSelectListItem(list, 2);
+	WMAddBoxWidget(row, list, True, True);
 
-	{
-		WMScrollView *sv = WMCreateScrollView(page);
-		WMLabel *big = WMCreateLabel(page);
-
-		WMMoveWidget(sv, 250, 196);
-		WMResizeWidget(sv, 238, 130);
-		WMSetScrollViewHasVerticalScroller(sv, True);
-		WMSetScrollViewHasHorizontalScroller(sv, True);
-		WMResizeWidget(big, 500, 400);
-		WMSetLabelWraps(big, True);
-		WMSetLabelText(big, "A scroll view holds this large label. Its scrollers show how much "
-			       "of the content is visible.");
-		WMSetScrollViewContentView(sv, WMWidgetView(big));
-	}
-	WMMapSubwidgets(page);
-	show(win);
+	sv = WMCreateScrollView(row);
+	WMSetScrollViewHasVerticalScroller(sv, True);
+	WMSetScrollViewHasHorizontalScroller(sv, True);
+	big = WMCreateLabelWithText(row, "A scroll view holds this large label. Its scrollers show how much "
+				    "of the content is visible.");
+	WMResizeWidget(big, 500, 400);
+	WMSetLabelWraps(big, True);
+	WMSetScrollViewContentView(sv, WMWidgetView(big));
+	WMAddBoxWidget(row, sv, True, True);
+	WMShowWindow(win);
 	save(win, "containers");
 }
 
@@ -247,7 +193,7 @@ static void text(void)
 			   "fonts and colors per block and can hold images and widgets.");
 	WMAppendTextStream(t, "Tabs\tline\tup\tat\tstops.");
 	WMSelectTextRange(t, wmkrange(0, 0));
-	show(win);
+	WMShowWindow(win);
 	save(win, "text");
 	WMReleaseFont(bold);
 	WMReleaseColor(red);
@@ -256,18 +202,10 @@ static void text(void)
 /* the icon chooser runs its own loop: drawn from inside it, then closed with Escape */
 static void snapIconChooser(void *data)
 {
-	RImage *img;
 	WMEvent ev;
-	char *path = wstrprintf("%s/iconpanel.png", outdir);
 
 	(void)data;
-	WMFlushScreen(scr);
-	img = WMHeadlessSnapshotScreen(WMScreenBackend(scr));
-	if (img && RSaveImage(img, path, "PNG"))
-		printf("wrote %s\n", path);
-	if (img)
-		RReleaseImage(img);
-	wfree(path);
+	saveImage(WMSnapshotScreen(scr), "iconpanel");
 	memset(&ev, 0, sizeof(ev));
 	ev.type = KeyPress;
 	ev.keysym = WK_Escape;
@@ -291,25 +229,24 @@ static void askProperties(void *data)
 	WMAddTimerHandler(10, snapProperties, NULL);
 }
 
+/* the open panel closed once the Properties are: an Escape queued with theirs reached them, not it */
+static void closeOpenPanel(void *data)
+{
+	(void)data;
+	WMFilePanelCancel(WMGetOpenPanel(scr));
+}
+
 static void snapProperties(void *data)
 {
-	RImage *img;
 	WMEvent ev;
-	char *path = wstrprintf("%s/properties.png", outdir);
 
 	(void)data;
-	WMFlushScreen(scr);
-	img = WMHeadlessSnapshotScreen(WMScreenBackend(scr));
-	if (img && RSaveImage(img, path, "PNG"))
-		printf("wrote %s\n", path);
-	if (img)
-		RReleaseImage(img);
-	wfree(path);
+	saveImage(WMSnapshotScreen(scr), "properties");
 	memset(&ev, 0, sizeof(ev));
 	ev.type = KeyPress;
 	ev.keysym = WK_Escape;
 	WMHeadlessQueueEvent(WMScreenBackend(scr), &ev);	/* closes the Properties */
-	WMHeadlessQueueEvent(WMScreenBackend(scr), &ev);	/* and the panel under them */
+	WMAddTimerHandler(10, closeOpenPanel, NULL);	/* then the panel under them, out of their loop */
 }
 
 static void panels(void)

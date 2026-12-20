@@ -8,7 +8,6 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <WINGs/WINGs.h>
-#include <WINGs/WBackend.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -77,31 +76,20 @@ static void SetMyWidgetText(MyWidget *mPtr, const char *text)
 	WMRedisplayView(mPtr->view);
 }
 
-static void quit(WMWidget *self, void *data)
-{
-	(void)self;
-	(void)data;
-	exit(0);
-}
-
 int main(int argc, char **argv)
 {
 	WMScreen *scr;
 	WMWindow *win;
 	MyWidget *thing;
 	WMColor *back;
-	const char *snap = NULL;
 
 	WMInitializeApplication("Test", &argc, argv);
-	if (argc > 2 && strcmp(argv[1], "-snapshot") == 0)
-		snap = argv[2];
-	scr = snap ? WMCreateScreen(WMCreateHeadlessBackend(320, 200)) : WMOpenScreen(NULL);
-	if (scr == NULL)
-		exit(1);
+	if ((scr = WMOpenApplicationScreen(&argc, argv)) == NULL)
+		return 1;
 	win = WMCreateWindow(scr, "test");
 	WMResizeWidget(win, 150, 50);
 	WMSetWindowTitle(win, "My Widget");
-	WMSetWindowCloseAction(win, quit, NULL);
+	WMSetWindowCloseAction(win, WMQuitAction, NULL);
 	thing = CreateMyWidget(win);
 	SetMyWidgetText(thing, "The Test");
 	back = WMCreateNamedColor(scr, "dark slate gray", True);
@@ -109,19 +97,5 @@ int main(int argc, char **argv)
 	WMReleaseColor(back);
 	/* the widget follows the window, 10 pixels inside it */
 	WMSetViewExpandsToParent(thing->view, 10, 10, 10, 10);
-	WMRealizeWidget(win);
-	WMMapSubwidgets(win);
-	WMMapWidget(win);
-	if (snap) {
-		RImage *img;
-
-		WMFlushScreen(scr);
-		img = WMHeadlessSnapshotSurface(W_ViewSurface(WMWidgetView(win)));
-		if (img == NULL || !RSaveImage(img, snap, "PNG"))
-			return 1;
-		RReleaseImage(img);
-		return 0;
-	}
-	WMScreenMainLoop(scr);
-	return 0;
+	return WMRunWindow(win);
 }

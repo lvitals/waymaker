@@ -21,13 +21,12 @@
  * or closing the window asks before losing them. Without a file it starts
  * with a short document. The window resizes and zooms.
  *
- *   textview [FILE]                   on Wayland
- *   textview -snapshot PNG [FILE]     the window, rendered to a PNG
+ *   textview [FILE]                         on Wayland
+ *   textview -snapshot PNG [WxH] [FILE]     the window, rendered to a PNG
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <WINGs/WINGs.h>
-#include <WINGs/WBackend.h>
 
 #include <errno.h>
 #include <stdio.h>
@@ -36,10 +35,10 @@
 
 #define WIN_W 760
 #define WIN_H 380
-#define BAR_H 34
 
 static WMScreen *scr;
 static WMWindow *win;
+static WMBox *bar;
 static WMText *text;
 static WMButton *openB, *save, *saveAs, *ruler, *editable, *mono, *fontB, *bold, *italic, *red;
 static WMPopUpButton *align;
@@ -213,21 +212,6 @@ static void fileAction(WMWidget *self, void *data)
 		saveAsFile();
 }
 
-static void layout(void)
-{
-	WMSize size = WMGetViewSize(WMWidgetView(win));
-
-	WMMoveWidget(text, 0, BAR_H);
-	WMResizeWidget(text, size.width, size.height > BAR_H ? size.height - BAR_H : 1);
-}
-
-static void resized(void *self, WMNotification *notif)
-{
-	(void)self;
-	(void)notif;
-	layout();
-}
-
 static Bool textChanged(WMTextDelegate *self, WMNotification *notif)
 {
 	(void)self;
@@ -324,15 +308,11 @@ static void quit(WMWidget *self, void *data)
 		exit(0);
 }
 
-static WMButton *barButton(WMButtonType type, int *x, unsigned w, const char *label, WMAction *action)
+static WMButton *barButton(WMButtonType type, const char *label, WMAction *action)
 {
-	WMButton *b = WMCreateButton(win, type);
+	WMButton *b = WMCreateButtonWithText(bar, type, label, action, NULL);
 
-	WMMoveWidget(b, *x, 6);
-	WMResizeWidget(b, w, 22);
-	WMSetButtonText(b, label);
-	WMSetButtonAction(b, action, NULL);
-	*x += (int)w + 4;
+	WMAddBoxWidget(bar, b, False, False);
 	return b;
 }
 
@@ -360,63 +340,58 @@ static void demo(void)
 
 int main(int argc, char **argv)
 {
+	static const char *alignments[] = { "Left", "Center", "Right", "Justified" };
 	static WMTextDelegate delegate;
-	const char *snap = NULL;
-	int x = 8, i = 1;
+	WMBox *content;
 
 	WMInitializeApplication("TextView", &argc, argv);
-	if (argc > 2 && strcmp(argv[1], "-snapshot") == 0) {
-		snap = argv[2];
-		i = 3;
-	}
-	if (i < argc)
-		fileName = wstrdup(argv[i++]);
-	if (i < argc) {
-		fprintf(stderr, "usage: %s [-snapshot PNG] [FILE]\n", argv[0]);
+	if ((scr = WMOpenApplicationScreen(&argc, argv)) == NULL)
+		return 1;
+	if (argc > 2) {
+		fprintf(stderr, "usage: %s [-snapshot PNG [WxH]] [FILE]\n", argv[0]);
 		return 1;
 	}
-	scr = snap ? WMCreateScreen(WMCreateHeadlessBackend(WIN_W, WIN_H)) : WMOpenScreen(NULL);
-	if (scr == NULL)
-		return 1;
+	if (argc == 2)
+		fileName = wstrdup(argv[1]);
 
 	win = WMCreateWindow(scr, "textview");
 	WMSetWindowCloseAction(win, quit, NULL);
 	WMResizeWidget(win, WIN_W, WIN_H);
-	WMSetWindowMinSize(win, 720, 200);
+	content = WMCreateColumnBox(win);	/* the bar over the text, the text to the edges */
+	WMSetBoxSpacing(content, 0);
+	WMSetWindowLayout(win, content);
 
-	openB = barButton(WBTMomentaryPush, &x, 60, "Open...", fileAction);
+	bar = WMAddBoxRow(content, False);
+	WMSetBoxBorderWidth(bar, 6);
+	WMSetBoxSpacing(bar, WMSmallSpacing);
+	openB = barButton(WBTMomentaryPush, "Open...", fileAction);
 	WMSetButtonKeyEquivalent(openB, 'o', ControlMask);
-	save = barButton(WBTMomentaryPush, &x, 46, "Save", fileAction);
+	save = barButton(WBTMomentaryPush, "Save", fileAction);
 	WMSetButtonKeyEquivalent(save, 's', ControlMask);
-	saveAs = barButton(WBTMomentaryPush, &x, 70, "Save As...", fileAction);
-	x += 8;
-	ruler = barButton(WBTSwitch, &x, 60, "Ruler", toggled);
+	saveAs = barButton(WBTMomentaryPush, "Save As...", fileAction);
+	WMAddBoxSpace(bar, WMSmallSpacing, False);
+	ruler = barButton(WBTSwitch, "Ruler", toggled);
 	WMSetButtonSelected(ruler, 1);
-	editable = barButton(WBTSwitch, &x, 76, "Editable", toggled);
+	editable = barButton(WBTSwitch, "Editable", toggled);
 	WMSetButtonSelected(editable, 1);
-	mono = barButton(WBTSwitch, &x, 60, "Mono", toggled);
-	align = WMCreatePopUpButton(win);
-	WMMoveWidget(align, x, 6);
-	WMResizeWidget(align, 90, 22);
-	WMAddPopUpButtonItem(align, "Left");
-	WMAddPopUpButtonItem(align, "Center");
-	WMAddPopUpButtonItem(align, "Right");
-	WMAddPopUpButtonItem(align, "Justified");
+	mono = barButton(WBTSwitch, "Mono", toggled);
+	align = WMCreatePopUpButton(bar);
+	WMAddPopUpButtonItems(align, alignments, 4);
 	WMSetPopUpButtonSelectedItem(align, 0);
 	WMSetPopUpButtonAction(align, alignChanged, NULL);
-	x += 98;
-	fontB = barButton(WBTMomentaryPush, &x, 60, "Font...", showFontPanel);
+	WMAddBoxWidget(bar, align, False, False);
+	fontB = barButton(WBTMomentaryPush, "Font...", showFontPanel);
 	WMSetButtonKeyEquivalent(fontB, 't', ControlMask);
-	bold = barButton(WBTMomentaryPush, &x, 46, "Bold", styleSelection);
-	italic = barButton(WBTMomentaryPush, &x, 46, "Italic", styleSelection);
-	red = barButton(WBTMomentaryPush, &x, 40, "Red", styleSelection);
+	bold = barButton(WBTMomentaryPush, "Bold", styleSelection);
+	italic = barButton(WBTMomentaryPush, "Italic", styleSelection);
+	red = barButton(WBTMomentaryPush, "Red", styleSelection);
 
-	text = WMCreateText(win);
+	text = WMCreateText(content);
 	WMSetTextHasVerticalScroller(text, True);
 	WMSetTextHasRuler(text, True);
 	WMShowTextRuler(text, True);
 	WMSetTextEditable(text, True);
-	layout();
+	WMAddBoxWidget(content, text, True, True);
 	if (fileName) {
 		char *content = readFile(fileName);
 
@@ -434,27 +409,6 @@ int main(int argc, char **argv)
 	setModified(False);
 	delegate.didChange = textChanged;
 	WMSetTextDelegate(text, &delegate);
-
-	WMSetViewNotifySizeChanges(WMWidgetView(win), True);
-	WMAddNotificationObserver(resized, NULL, WMViewSizeDidChangeNotification, WMWidgetView(win));
-	WMAddNotificationObserver(resized, NULL, WMWindowZoomDidChangeNotification, win);
-
-	WMRealizeWidget(win);
-	WMMapSubwidgets(win);
-	WMMapWidget(win);
 	WMSetFocusToWidget(text);
-	if (snap) {
-		RImage *img;
-
-		WMFlushScreen(scr);
-		img = WMHeadlessSnapshotSurface(W_ViewSurface(WMWidgetView(win)));
-		if (img == NULL || !RSaveImage(img, snap, "PNG")) {
-			fprintf(stderr, "%s: could not write %s\n", argv[0], snap);
-			return 1;
-		}
-		RReleaseImage(img);
-		return 0;
-	}
-	WMScreenMainLoop(scr);
-	return 0;
+	return WMRunWindow(win);
 }

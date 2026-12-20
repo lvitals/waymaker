@@ -16,6 +16,7 @@ void W_FlushASAPNotificationQueue(void);
 void W_FlushIdleNotificationQueue(void);
 Bool W_HaveIdleNotifications(void);
 void W_ReleaseNotificationCenter(void);
+void W_RemoveObservationsOfObject(void *object);
 
 /* handlers.c */
 void W_ReleaseHandlers(void);

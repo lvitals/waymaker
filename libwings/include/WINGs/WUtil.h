@@ -339,6 +339,8 @@ void WMDeleteTimerWithClientData(void *cdata);
 void WMDeleteTimerHandler(WMHandlerID handlerID);
 WMHandlerID WMAddIdleHandler(WMCallback *callback, void *cdata);
 void WMDeleteIdleHandler(WMHandlerID handlerID);
+/* every idle handler with this client data, as WMDeleteTimerWithClientData */
+void WMDeleteIdleWithClientData(void *cdata);
 WMHandlerID WMAddInputHandler(int fd, int condition, WMInputProc *proc, void *clientData);
 void WMDeleteInputHandler(WMHandlerID handlerID);
 

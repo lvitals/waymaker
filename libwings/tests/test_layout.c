@@ -357,6 +357,216 @@ static void testHiddenLaidOutWhenShown(void)
 	WMDestroyWidget(win);
 }
 
+/* --- the parts most windows are made of ---------------------------------- */
+
+static void testHomogeneousGrid(void)
+{
+	static const char *texts[] = { "1", "Long label", "3", "4", "5" };
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win);
+	WMWidget *keys[5];
+	WMSize a, s;
+	WMPoint p0, p4;
+	int i;
+
+	for (i = 0; i < 5; i++)
+		keys[i] = WMCreateButtonWithText(content, WBTMomentaryPush, texts[i], NULL, NULL);
+	WMAddBoxGrid(content, keys, 5, 2, True);
+	WMResizeWidget(win, 300, 300);
+	WMRealizeWidget(win);
+	WMMapWidget(win);
+	WMRelayoutWindow(win);
+	/* every key as large as the others, the long label's included */
+	a = sizeOf(keys[0]);
+	for (i = 1; i < 5; i++) {
+		s = sizeOf(keys[i]);
+		CHECK_INT(s.width, a.width);
+		CHECK_INT(s.height, a.height);
+	}
+	CHECK((int)a.width >= textWidth("Long label"));
+	/* the last row alone: its key under the first column */
+	p0 = tPos(keys[0]);
+	p4 = tPos(keys[4]);
+	CHECK_INT(p4.x, p0.x);
+	CHECK(p4.y > p0.y);
+	/* the room shared: larger, they grow alike */
+	WMResizeWidget(win, 500, 400);
+	CHECK(sizeOf(keys[0]).width > a.width);
+	CHECK_INT(sizeOf(keys[1]).width, sizeOf(keys[0]).width);
+	WMDestroyWidget(win);
+}
+
+static void testFormLabelsLinedUp(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win);
+	WMTextField *a = WMCreateTextField(content), *b = WMCreateTextField(content);
+	WMBox *ra, *rb;
+
+	ra = WMAddFormRow(content, "N", (WMWidget *)a, True);
+	rb = WMAddFormRow(content, "A longer label", (WMWidget *)b, True);
+	(void)ra;
+	(void)rb;
+	WMResizeWidget(win, 400, 200);
+	WMRealizeWidget(win);
+	WMMapWidget(win);
+	WMRelayoutWindow(win);
+	/* the fields start at the same place, after the widest label */
+	CHECK_INT(tPos(a).x, tPos(b).x);
+	CHECK(tPos(a).x >= textWidth("A longer label"));
+	/* and they expand to the right */
+	CHECK_INT(tPos(a).x + (int)sizeOf(a).width, tPos(b).x + (int)sizeOf(b).width);
+	WMDestroyWidget(win);
+}
+
+static void testFrameAndDialogButtons(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win), *frame, *row;
+	WMButton *sw, *cancel, *ok;
+	WMSize need;
+
+	frame = WMAddBoxFrame(content, "Options", False);
+	sw = WMCreateButtonWithText(frame, WBTSwitch, "An option", NULL, NULL);
+	WMAddBoxWidget(frame, sw, False, True);
+	row = WMAddDialogButtons(content, "Cancel", NULL, "OK", NULL, NULL);
+	WMRealizeWidget(win);
+	WMMapWidget(win);
+	WMRelayoutWindow(win);
+	/* the switch inside the frame, under its title */
+	CHECK(tPos(sw).y > (int)WMFontHeight(WMDefaultSystemFont(tScreen)));
+	need = WMGetWidgetPreferredSize(WMWidgetView(frame)->parent->self);
+	CHECK((int)need.width > (int)WMGetWidgetPreferredSize(sw).width);
+	/* the two buttons, as wide as each other, OK last at the right */
+	CHECK_INT(WMGetArrayItemCount(WMWidgetView(row)->children), 3);	/* the spring and two */
+	cancel = ((W_View *)WMGetFromArray(WMWidgetView(row)->children, 1))->self;
+	ok = ((W_View *)WMGetFromArray(WMWidgetView(row)->children, 2))->self;
+	CHECK_INT(sizeOf(cancel).width, sizeOf(ok).width);
+	CHECK((int)sizeOf(ok).width >= WMMinButtonWidth);
+	CHECK(tPos(ok).x > tPos(cancel).x);
+	WMDestroyWidget(win);
+}
+
+static int resizes;
+
+static void countResize(WMWidget *self, void *data)
+{
+	(void)self;
+	(void)data;
+	resizes++;
+}
+
+static void testResizeAction(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+
+	WMResizeWidget(win, 200, 100);
+	WMRealizeWidget(win);
+	WMMapWidget(win);
+	resizes = 0;
+	WMSetWidgetResizeAction(win, countResize, NULL);
+	WMResizeWidget(win, 300, 150);
+	CHECK_INT(resizes, 1);
+	WMResizeWidget(win, 300, 150);	/* the same size: nothing */
+	CHECK_INT(resizes, 1);
+	WMSetWindowZoom(win, 2.0);	/* another zoom: told too */
+	CHECK(resizes >= 2);
+	WMDestroyWidget(win);
+}
+
+static int changes;
+
+static void countChange(WMWidget *self, void *data)
+{
+	(void)data;
+	CHECK(self != NULL);
+	changes++;
+}
+
+static void testTextFieldAction(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMTextField *t = WMCreateTextField(win);
+
+	WMResizeWidget(t, 200, 22);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	WMSetFocusToWidget(t);
+	changes = 0;
+	WMSetTextFieldAction(t, countChange, NULL);
+	tType(win, "ab");
+	CHECK_INT(changes, 2);
+	WMDestroyWidget(win);
+}
+
+/* -snapshot FILE WxH taken out of the arguments; the window drawn to FILE at that size */
+static void testApplicationSnapshot(void)
+{
+	char file[] = "tests/snapshot.png";
+	char *argv[] = { "prog", "first", "-snapshot", file, "300x200", "last", NULL };
+	int argc = 6;
+	WMScreen *scr = WMOpenApplicationScreen(&argc, argv);
+	WMWindow *win;
+	RImage *img;
+
+	CHECK(scr != NULL);
+	CHECK_INT(argc, 3);
+	CHECK_STR(argv[1], "first");
+	CHECK_STR(argv[2], "last");
+	CHECK(argv[3] == NULL);
+	CHECK_STR(WMGetScreenSnapshotFile(scr), file);
+	win = WMCreateWindow(scr, "t");
+	WMAddBoxWidget(WMCreateWindowBox(win), WMCreateLabelWithText(win, "Hello"), False, False);
+	CHECK_INT(WMRunWindow(win), 0);
+	img = RLoadImage(file, 0);
+	CHECK(img != NULL);
+	if (img) {
+		CHECK_INT(img->width, 300);
+		CHECK_INT(img->height, 200);
+		RReleaseImage(img);
+	}
+	unlink(file);
+	WMDestroyScreen(scr);
+}
+
+static void testIndicatorsMeasure(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMProgressIndicator *pi = WMCreateProgressIndicator(win);
+	WMColorWell *cw = WMCreateColorWell(win);
+	WMScrollView *sv = WMCreateScrollView(win);
+	WMText *text = WMCreateText(win);
+	WMFont *font = WMDefaultSystemFont(tScreen);	/* retained */
+	WMSize p, q;
+
+	/* the named metrics, whatever size they were given to be placed by hand */
+	WMResizeWidget(pi, 300, 40);
+	p = WMGetWidgetPreferredSize(pi);
+	CHECK_INT(p.width, WMProgressLength);
+	CHECK_INT(p.height, WMProgressThickness);
+	p = WMGetWidgetPreferredSize(cw);
+	CHECK_INT(p.width, WMColorWellWidth);
+	CHECK_INT(p.height, WMColorWellHeight);
+	/* rows and lines of the font; a scroller beside the content (not over it) adds its width */
+	p = WMGetWidgetPreferredSize(sv);
+	CHECK((int)p.width >= WMLettersWidth(font, WMListLetters));
+	CHECK((int)p.height >= WMListVisibleRows * (int)WMFontHeight(font));
+	WMSetScrollViewHasVerticalScroller(sv, True);
+	q = WMGetWidgetPreferredSize(sv);
+	CHECK(q.width >= p.width);
+	p = WMGetWidgetPreferredSize(text);
+	CHECK((int)p.width >= WMLettersWidth(font, WMWrapMeasureLetters));
+	CHECK((int)p.height >= WMTextVisibleLines * (int)WMFontHeight(font));
+	WMShowTextRuler(text, True);
+	CHECK(WMGetWidgetPreferredSize(text).height > p.height);
+	/* a size of one's own still wins */
+	WMSetWidgetPreferredSize(pi, 80, 10);
+	CHECK_INT(WMGetWidgetPreferredSize(pi).width, 80);
+	WMReleaseFont(font);
+	WMDestroyWidget(win);
+}
+
 int main(void)
 {
 	tOpenScreen();
@@ -373,6 +583,13 @@ int main(void)
 	RUN(testRowAndFrameHeightForWidth);
 	RUN(testHiddenTakesNoRoom);
 	RUN(testHiddenLaidOutWhenShown);
+	RUN(testHomogeneousGrid);
+	RUN(testFormLabelsLinedUp);
+	RUN(testFrameAndDialogButtons);
+	RUN(testResizeAction);
+	RUN(testTextFieldAction);
+	RUN(testApplicationSnapshot);
+	RUN(testIndicatorsMeasure);
 	tCloseScreen();
 	return testsDone();
 }

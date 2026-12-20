@@ -921,6 +921,92 @@ static void testDeadKeys(void)
 	CHECK_INT(W_XkbCompose(&st, 'o'), 0xf4);	/* ô */
 }
 
+/* --- what is left for later about a widget dies with it ---------------------- */
+
+static int lateCalls;
+static WMLabel *victim;
+
+static void lateCall(void *data)
+{
+	(void)data;
+	lateCalls++;
+}
+
+static void lateObserver(void *self, WMNotification *notif)
+{
+	(void)self;
+	(void)notif;
+	lateCalls++;
+}
+
+/* the first of two timers due together destroys the widget the second one is about */
+static void destroyVictim(void *data)
+{
+	(void)data;
+	WMDestroyWidget(victim);
+	victim = NULL;
+}
+
+/* an idle handler that destroys the widget the next one, in the same batch, is about */
+static void destroyVictimIdle(void *data)
+{
+	destroyVictim(data);
+}
+
+static WMHandlerID secondTimer;
+
+static void deleteSecond(void *data)
+{
+	(void)data;
+	WMDeleteTimerHandler(secondTimer);
+}
+
+static void testWidgetLeftovers(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMLabel *l = WMCreateLabel(win);
+	int i;
+
+	/* timers, idle work, observers and observations of a widget destroyed: never called */
+	lateCalls = 0;
+	WMAddTimerHandler(1, lateCall, l);
+	WMAddIdleHandler(lateCall, l);
+	WMAddNotificationObserver(lateObserver, l, "TestLeftover", NULL);
+	WMAddNotificationObserver(lateObserver, NULL, "TestLeftover", l);
+	WMDestroyWidget(l);
+	WMPostNotificationName("TestLeftover", l, NULL);
+	for (i = 0; i < 5; i++)
+		WMProcessEvents(tScreen, 5);
+	CHECK_INT(lateCalls, 0);
+
+	/* two timers due at once: the second, about the widget the first destroys, does not run */
+	victim = WMCreateLabel(win);
+	WMAddTimerHandler(0, destroyVictim, NULL);
+	WMAddTimerHandler(0, lateCall, victim);
+	for (i = 0; i < 3; i++)
+		WMProcessEvents(tScreen, 5);
+	CHECK(victim == NULL);
+	CHECK_INT(lateCalls, 0);
+
+	/* the same for two idle handlers of one batch */
+	victim = WMCreateLabel(win);
+	WMAddIdleHandler(destroyVictimIdle, NULL);
+	WMAddIdleHandler(lateCall, victim);
+	for (i = 0; i < 3; i++)
+		WMProcessEvents(tScreen, 5);
+	CHECK(victim == NULL);
+	CHECK_INT(lateCalls, 0);
+
+	/* a timer deleted by the one before it in the same round: not run */
+	secondTimer = NULL;
+	WMAddTimerHandler(0, deleteSecond, NULL);
+	secondTimer = WMAddTimerHandler(0, lateCall, NULL);
+	for (i = 0; i < 3; i++)
+		WMProcessEvents(tScreen, 5);
+	CHECK_INT(lateCalls, 0);
+	WMDestroyWidget(win);
+}
+
 int main(void)
 {
 	{
@@ -947,6 +1033,7 @@ int main(void)
 	RUN(testLines);
 	RUN(testSessionPower);
 	RUN(testDeadKeys);
+	RUN(testWidgetLeftovers);
 	tCloseScreen();
 	{
 		char *sub = wstrprintf("%s/waymaker", getenv("WINGS_TEST_CONFIG"));

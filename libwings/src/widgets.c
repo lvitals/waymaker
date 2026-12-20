@@ -117,6 +117,12 @@ void WMUnmapSubwidgets(WMWidget *w)
 	W_UnmapSubviews(W_VIEW(w));
 }
 
+void WMSetWidgetResizeAction(WMWidget *w, WMAction *action, void *clientData)
+{
+	W_VIEW(w)->resizeAction = action;
+	W_VIEW(w)->resizeData = clientData;
+}
+
 void WMRealizeWidget(WMWidget *w)
 {
 	W_RealizeView(W_VIEW(w));

@@ -202,6 +202,8 @@ typedef struct W_View {
 
 	int expandTop, expandLeft, expandRight, expandBottom;
 	WMSize preferred;	/* WMSetWidgetPreferredSize: 0 measured from the content */
+	WMAction *resizeAction;	/* WMSetWidgetResizeAction */
+	void *resizeData;
 	unsigned char fade;	/* WMSetViewOpacity: 255 - its opacity (0: opaque, as made) */
 
 	/*
@@ -295,6 +297,8 @@ typedef struct W_Screen {
 	WMColor *secondaryText;	/* text that reads as a caption, between the text and the face */
 	WMColor *mark;	/* what marks a choice (checks, the focus of rows): black (classic), a light gray on a dark theme, a dark gray on a light one */
 	WMHandlerID paletteWatch;
+	char *snapshotFile;	/* WMOpenApplicationScreen: -snapshot FILE, drawn off screen */
+	unsigned snapshotWidth, snapshotHeight;	/* its WxH; 0: the window's own size */
 	char *paletteKey;	/* what the palette was made from, to skip a repaint when unchanged */
 	Bool themed;	/* the palette comes from a theme, not NeXT's */
 	Bool highContrast;	/* WMSetHighContrast: black and white */
@@ -657,6 +661,10 @@ WMSize W_TabBarPreferredSize(WMWidget *bar);
 WMSize W_TabViewPreferredSize(WMWidget *tabView);	/* its largest page under its tabs */
 Bool W_TabViewMeasures(WMWidget *tabView);	/* each of its pages measures itself */
 WMSize W_ListPreferredSize(WMWidget *list);
+WMSize W_ProgressIndicatorPreferredSize(WMWidget *indicator);
+WMSize W_ColorWellPreferredSize(WMWidget *well);
+WMSize W_ScrollViewPreferredSize(WMWidget *scrollView);	/* a few rows of text, its scrollers and edge */
+WMSize W_TextPreferredSize(WMWidget *text);	/* a few lines at a comfortable measure, its ruler and scrollers */
 WMSize W_BoxPreferredSize(WMWidget *box);
 /* the height at this width of what wraps (a label's text); -1: the preferred one */
 int W_LabelHeightForWidth(WMWidget *label, int width);

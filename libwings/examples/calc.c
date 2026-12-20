@@ -30,7 +30,6 @@
  */
 #define _POSIX_C_SOURCE 200809L
 #include <WINGs/WINGs.h>
-#include <WINGs/WBackend.h>
 
 #include <ctype.h>
 #include <math.h>
@@ -736,52 +735,46 @@ static const Key financial[] = {
 	{ "M" S_MINUS, NULL, A_MMINUS }, { "(", "(", 0 }, { ")", ")", 0 }, { "x\xca\xb8", "^", 0 },
 };
 
-/* a grid of keys in a page, placed by layoutKeys() */
+/* the keys of a page: a grid of 4 columns that shares the room the page gives it */
 #define MAX_KEYS 20
 typedef struct KeyGrid {
 	WMButton *buttons[MAX_KEYS];
-	int count, cols;
+	int count;
 } KeyGrid;
 
 static KeyGrid basicPad, sciKeys, sciPad, finKeys, finPad;
 
-static void makeKeys(KeyGrid *grid, WMFrame *page, const Key *keys, int count, int cols)
+static void makeKeys(KeyGrid *grid, WMBox *box, const Key *keys, int count)
 {
 	int i;
 
 	grid->count = count < MAX_KEYS ? count : MAX_KEYS;
-	grid->cols = cols;
 	for (i = 0; i < grid->count; i++) {
 		WMButton *b;
 
 		if (keys[i].action == A_DEG || keys[i].action == A_BGN) {
 			/* degrees or radians, end or beginning: a button that stays in */
-			b = WMCreateButton(page, WBTPushOnPushOff);
-			WMSetButtonText(b, keys[i].action == A_DEG ? "Deg" : "END");
+			b = WMCreateButtonWithText(box, WBTPushOnPushOff, keys[i].action == A_DEG ? "Deg" : "END",
+						   keyPressed, (void *)&keys[i]);
 			WMSetButtonAltText(b, keys[i].action == A_DEG ? "Rad" : "BGN");
 			if (keys[i].action == A_DEG)
 				degButton = b;
 			else
 				bgnButton = b;
 		} else {
-			b = WMCreateButton(page, WBTMomentaryPush);
-			WMSetButtonText(b, keys[i].label);
+			b = WMCreateButtonWithText(box, WBTMomentaryPush, keys[i].label, keyPressed, (void *)&keys[i]);
 		}
-		WMSetButtonAction(b, keyPressed, (void *)&keys[i]);
 		grid->buttons[i] = b;
 	}
+	WMAddBoxGrid(box, (WMWidget **)grid->buttons, grid->count, 4, True);
 }
 
-static void layoutKeys(KeyGrid *grid, int x, int y, int w, int h, WMFont *font)
+static void setKeysFont(KeyGrid *grid, WMFont *font)
 {
-	int rows = (grid->count + grid->cols - 1) / grid->cols, gap = 4, i;
-	int kw = (w - gap * (grid->cols - 1)) / grid->cols, kh = (h - gap * (rows - 1)) / rows;
+	int i;
 
-	for (i = 0; i < grid->count; i++) {
+	for (i = 0; i < grid->count; i++)
 		WMSetButtonFont(grid->buttons[i], font);
-		WMMoveWidget(grid->buttons[i], x + (i % grid->cols) * (kw + gap), y + (i / grid->cols) * (kh + gap));
-		WMResizeWidget(grid->buttons[i], (unsigned)WMAX(1, kw), (unsigned)WMAX(1, kh));
-	}
 }
 
 /* --- the keyboard --------------------------------------------------------- */
@@ -814,26 +807,22 @@ static void keyHandler(WMEvent *ev, void *data)
 
 /* --- the window ----------------------------------------------------------- */
 
-static void quit(WMWidget *w, void *data)
+/* a page of the tab view: its box (horizontal: its two grids side by side, half the page each) */
+static WMBox *makePage(int id, const char *label, Bool horizontal)
 {
-	(void)w;
-	(void)data;
-	exit(0);
+	WMBox *box = WMAddTabViewPage(tabs, id, label);
+
+	WMSetBoxHorizontal(box, horizontal);
+	WMSetBoxHomogeneous(box, horizontal);
+	WMSetBoxSpacing(box, WMLargeSpacing);
+	return box;
 }
 
-static WMFrame *makePage(int id, const char *label)
+/* the three pages side by side */
+static int snapshot(void)
 {
-	WMFrame *page = WMCreateFrame(win);
-
-	WMSetFrameRelief(page, WRFlat);
-	WMAddTabViewItemWithView(tabs, WMWidgetView(page), id, label);
-	return page;
-}
-
-static void snapshot(const char *file)
-{
-	RImage *shots[3], *all;
-	int i, x = 0;
+	RImage *shots[3];
+	int i;
 
 	/* 12 x 3 = 36: something on the display */
 	insert("12");
@@ -855,24 +844,9 @@ static void snapshot(const char *file)
 			financialKey(A_REG + F_PMT);
 		}
 		WMSelectTabViewItemAtIndex(tabs, i);
-		WMFlushScreen(scr);
-		shots[i] = WMHeadlessSnapshotScreen(WMScreenBackend(scr));
+		shots[i] = WMSnapshotWindow(win);
 	}
-	all = RCreateImage(WIN_W * 3 + 20, WIN_H, False);
-	if (all) {
-		RColor bg = { 0x50, 0x50, 0x60, 255 };
-
-		RClearImage(all, &bg);
-		for (i = 0; i < 3; i++) {
-			if (shots[i]) {
-				RCombineArea(all, shots[i], 0, 0, WIN_W, WIN_H, x, 0);
-				RReleaseImage(shots[i]);
-			}
-			x += WIN_W + 10;
-		}
-		RSaveImage(all, file, "PNG");
-		RReleaseImage(all);
-	}
+	return WMSaveScreenSnapshot(scr, shots, 3) ? 0 : 1;
 }
 
 /* the window follows its size: the keys share the room, the fonts grow with it */
@@ -892,7 +866,7 @@ static void setFont(WMFont **font, Bool bold, int size)
 static void layout(void)
 {
 	WMSize size = WMGetViewSize(WMWidgetView(win));
-	int w = (int)size.width, h = (int)size.height, dh, pw, ph, regH;
+	int w = (int)size.width, h = (int)size.height, dh;
 	double s = WMIN((double)w / WIN_W, (double)h / WIN_H);
 
 	if (s < 1)
@@ -905,6 +879,11 @@ static void layout(void)
 		WMSetLabelFont(exprLabel, exprFont);
 		WMSetLabelFont(valueLabel, bigFont);
 		WMSetLabelFont(regLabel, exprFont);
+		setKeysFont(&basicPad, bigFont);
+		setKeysFont(&sciKeys, keyFont);
+		setKeysFont(&sciPad, keyFont);
+		setKeysFont(&finKeys, keyFont);
+		setKeysFont(&finPad, keyFont);
 	}
 	dh = (int)(DISPLAY_H * s + 0.5);
 	WMMoveWidget(display, 10, 10);
@@ -914,44 +893,29 @@ static void layout(void)
 	WMMoveWidget(valueLabel, 4, 4 + (int)(24 * s));
 	WMResizeWidget(valueLabel, (unsigned)(w - 28), (unsigned)(dh - 8 - (int)(24 * s)));
 
+	/* the pages: their boxes share the room among the keys */
 	WMMoveWidget(tabs, 10, dh + 20);
 	WMResizeWidget(tabs, (unsigned)(w - 20), (unsigned)(h - dh - 30));
-	pw = w - 20;
-	ph = h - dh - 30 - 34;
-	layoutKeys(&basicPad, 10, 10, pw - 20, ph - 20, bigFont);
-	layoutKeys(&sciKeys, 8, 10, pw / 2 - 14, ph - 20, keyFont);
-	layoutKeys(&sciPad, pw / 2 + 2, 10, pw / 2 - 12, ph - 20, keyFont);
-	/* the registers over the financial keys and the keypad */
-	regH = (int)(20 * s + 0.5);
-	WMMoveWidget(regLabel, 8, 6);
-	WMResizeWidget(regLabel, (unsigned)(pw - 16), (unsigned)regH);
-	layoutKeys(&finKeys, 8, regH + 12, pw / 2 - 14, ph - regH - 22, keyFont);
-	layoutKeys(&finPad, pw / 2 + 2, regH + 12, pw / 2 - 12, ph - regH - 22, keyFont);
 }
 
-static void resized(void *self, WMNotification *notif)
+static void resized(WMWidget *self, void *data)
 {
 	(void)self;
-	(void)notif;
+	(void)data;
 	layout();
 }
 
 int main(int argc, char **argv)
 {
-	WMFrame *basic, *sci, *fin;
+	WMBox *basic, *sci, *fin, *finRow;
 	WMColor *base;
-	const char *snap = NULL;
 
 	WMInitializeApplication("Calculator", &argc, argv);
-	if (argc > 2 && strcmp(argv[1], "-snapshot") == 0)
-		snap = argv[2];
-	scr = snap ? WMCreateScreen(WMCreateHeadlessBackend(WIN_W, WIN_H)) : WMOpenScreen(NULL);
-	if (scr == NULL)
+	if ((scr = WMOpenApplicationScreen(&argc, argv)) == NULL)
 		return 1;
-
 	win = WMCreateWindow(scr, "calc");
 	WMSetWindowTitle(win, "Calculator");
-	WMSetWindowCloseAction(win, quit, NULL);
+	WMSetWindowCloseAction(win, WMQuitAction, NULL);
 	WMResizeWidget(win, WIN_W, WIN_H);
 	WMSetWindowMinSize(win, WIN_W, WIN_H);
 
@@ -967,37 +931,32 @@ int main(int argc, char **argv)
 	WMSetWidgetBackgroundColor(valueLabel, base);
 	WMSetLabelTextAlignment(valueLabel, WARight);
 	WMReleaseColor(base);
+	WMMapSubwidgets(display);
 
 	tabs = WMCreateTabView(win);
-	basic = makePage(1, "Basic");
-	sci = makePage(2, "Scientific");
-	fin = makePage(3, "Financial");
-	makeKeys(&basicPad, basic, keypad, (int)(sizeof(keypad) / sizeof(keypad[0])), 4);
-	makeKeys(&sciKeys, sci, scientific, (int)(sizeof(scientific) / sizeof(scientific[0])), 4);
-	makeKeys(&sciPad, sci, keypad, (int)(sizeof(keypad) / sizeof(keypad[0])), 4);
+	basic = makePage(1, "Basic", True);
+	sci = makePage(2, "Scientific", True);
+	fin = makePage(3, "Financial", False);
+	makeKeys(&basicPad, basic, keypad, (int)(sizeof(keypad) / sizeof(keypad[0])));
+	makeKeys(&sciKeys, sci, scientific, (int)(sizeof(scientific) / sizeof(scientific[0])));
+	makeKeys(&sciPad, sci, keypad, (int)(sizeof(keypad) / sizeof(keypad[0])));
+	/* the registers over the financial keys and the keypad */
 	regLabel = WMCreateLabel(fin);
 	WMSetLabelTextAlignment(regLabel, WACenter);
-	makeKeys(&finKeys, fin, financial, (int)(sizeof(financial) / sizeof(financial[0])), 4);
-	makeKeys(&finPad, fin, keypad, (int)(sizeof(keypad) / sizeof(keypad[0])), 4);
+	WMAddBoxWidget(fin, regLabel, False, True);
+	finRow = WMAddBoxRow(fin, True);
+	WMSetBoxSpacing(finRow, WMLargeSpacing);
+	WMSetBoxHomogeneous(finRow, True);
+	makeKeys(&finKeys, finRow, financial, (int)(sizeof(financial) / sizeof(financial[0])));
+	makeKeys(&finPad, finRow, keypad, (int)(sizeof(keypad) / sizeof(keypad[0])));
 	layout();
 	showRegisters();
-	WMSetViewNotifySizeChanges(WMWidgetView(win), True);
-	WMAddNotificationObserver(resized, NULL, WMViewSizeDidChangeNotification, WMWidgetView(win));
-	WMAddNotificationObserver(resized, NULL, WMWindowZoomDidChangeNotification, win);
+	WMSetWidgetResizeAction(win, resized, NULL);	/* resized or zoomed */
 
 	WMCreateEventHandler(WMWidgetView(win), KeyPressMask, keyHandler, NULL);
 	showDisplay();
-	WMRealizeWidget(win);
-	WMMapSubwidgets(display);
-	WMMapSubwidgets(basic);
-	WMMapSubwidgets(sci);
-	WMMapSubwidgets(fin);
-	WMMapSubwidgets(win);
-	WMMapWidget(win);
-	if (snap) {
-		snapshot(snap);
-		return 0;
-	}
-	WMScreenMainLoop(scr);
-	return 0;
+	if (WMGetScreenSnapshotFile(scr) == NULL)
+		return WMRunWindow(win);
+	WMShowWindow(win);
+	return snapshot();
 }

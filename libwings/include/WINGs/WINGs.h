@@ -35,6 +35,36 @@ extern "C" {
 
 #define WINGS_H_VERSION 20261114
 
+/*
+ * Who owns what is handed back
+ *
+ * Strings. A char * from a WMGet... is borrowed: the widget's own text,
+ * good until it is changed or the widget destroyed; copy it to keep it.
+ * The ones marked "new string" (or malloc'ed) are the caller's, to give
+ * back with wfree: those read out of an editable text (WMGetTextFieldText,
+ * WMGetTextStream), made up when asked (WMGetBrowserPath,
+ * WMGetColorRGBDescription) and the answers of the panels (WMRunInputPanel,
+ * WMGetFilePanelFileName, WMGetFontPanelFontName). A string handed in is
+ * copied, unless said otherwise.
+ *
+ * Fonts, colors, pixmaps. Counted references: a WMCreate..., WMCopy... or
+ * WM...OfSize is the caller's, to give back with WMRelease...; a WMGet...
+ * of a widget (WMGetLabelFont, WMGetColorWellColor) is borrowed, WMRetain...
+ * it to keep it. Retained, to be released, like a create: the screen's
+ * defaults, WMDefaultSystemFont, WMDefaultBoldSystemFont and the named
+ * colors (WMBlackColor, WMTextColor...), and what is marked "retained".
+ * A widget given one retains it: release yours once it is set.
+ *
+ * Arrays and property lists: the caller's when marked "new" (with what
+ * is in them as said: "new strings" are the caller's too, WMFreeArray
+ * frees them); borrowed otherwise. Widgets are the parent's: destroying
+ * a window destroys what is in it.
+ *
+ * What is left for later about a widget, timers and idle handlers with
+ * it (or its view) as client data, observers it is and observations of
+ * it, goes with it when it is destroyed.
+ */
+
 /* ------------------------------------------------------------------ */
 /* Events                                                             */
 /* ------------------------------------------------------------------ */
@@ -670,6 +700,37 @@ void WMBell(WMScreen *scr);
 
 void WMScreenMainLoop(WMScreen *scr);
 void WMBreakMainLoop(WMScreen *scr);
+
+/*
+ * A program in a few lines:
+ *
+ *   WMInitializeApplication("App", &argc, argv);
+ *   scr = WMOpenApplicationScreen(&argc, argv);
+ *   win = WMCreateWindow(scr, "app");  ...its widgets...
+ *   return WMRunWindow(win);
+ *
+ * With -snapshot FILE [WxH] among its arguments (taken out of them) the
+ * screen is drawn off screen, without a display, and WMRunWindow writes the
+ * window to FILE (PNG; at WxH when given) instead of running: the pictures
+ * of the documentation and of the tests.
+ */
+WMScreen *WMOpenApplicationScreen(int *argc, char **argv);	/* NULL: no display */
+/* the FILE of -snapshot; NULL when the program runs on a display */
+const char *WMGetScreenSnapshotFile(WMScreen *scr);
+/* a window not shown yet realized (measured: as large as its content needs; for -snapshot WxH,
+ * that size) and shown with its widgets */
+void WMShowWindow(WMWindow *win);
+/* WMShowWindow, then the main loop until WMBreakMainLoop (0), or, for -snapshot, the window
+ * written to its file (0; 1 if it could not be) */
+int WMRunWindow(WMWindow *win);
+/* the window as drawn now (repainted first); the whole screen without a display (else NULL) */
+RImage *WMSnapshotWindow(WMWindow *win);
+RImage *WMSnapshotScreen(WMScreen *scr);
+/* the images side by side (one: itself) written to the -snapshot file, then released;
+ * an image NULL is left out. True if written */
+Bool WMSaveScreenSnapshot(WMScreen *scr, RImage **images, int count);
+/* a WMAction: the main loop ends (the close button of the program's window, its Quit) */
+void WMQuitAction(WMWidget *self, void *clientData);
 void WMRunModalLoop(WMScreen *scr, WMView *view);
 void WMBreakModalLoop(WMScreen *scr);
 /* One iteration: dispatch backend events, timers, idle work, repaint. */
@@ -761,8 +822,8 @@ WMFontStyle WMGetFontStyle(WMFont *font);
 void WMGetScaleBaseFromSystemFont(WMScreen *scr, int *alphabetWidth, int *fontHeight);
 void WMSetWidgetDefaultFont(WMScreen *scr, WMFont *font);
 void WMSetWidgetDefaultBoldFont(WMScreen *scr, WMFont *font);
-WMFont *WMDefaultSystemFont(WMScreen *scr);
-WMFont *WMDefaultBoldSystemFont(WMScreen *scr);
+WMFont *WMDefaultSystemFont(WMScreen *scr);	/* retained, release it */
+WMFont *WMDefaultBoldSystemFont(WMScreen *scr);	/* retained, release it */
 WMFont *WMSystemFontOfSize(WMScreen *scr, int size);
 WMFont *WMBoldSystemFontOfSize(WMScreen *scr, int size);
 WMFont *WMMonospaceFontOfSize(WMScreen *scr, int size);
@@ -793,7 +854,8 @@ WMArray *WMGetAvailableFontSizes(const char *family, WMFontStyle style);	/* int 
 
 /* the tones of the reliefs: shadow, dark edge, face, light edge (NeXT's, or of the theme).
  * WMWhiteColor and WMBlackColor are white and black, as in WINGs, whatever the theme;
- * WMLightEdgeColor and WMShadowColor are the edges of the theme (white and black without one) */
+ * WMLightEdgeColor and WMShadowColor are the edges of the theme (white and black without one).
+ * All of these named colors are retained: release them */
 WMColor *WMDarkGrayColor(WMScreen *scr);
 WMColor *WMGrayColor(WMScreen *scr);
 WMColor *WMBlackColor(WMScreen *scr);
@@ -1009,6 +1071,9 @@ void WMSetViewHandlesZoomKeys(WMView *view, Bool flag);	/* Ctrl + - 0 go to the 
 void WMSetViewHandlesWheel(WMView *view, Bool flag);
 void WMSetViewTransparent(WMView *view, Bool flag);	/* no background fill */
 void WMSetViewNotifySizeChanges(WMView *view, Bool flag);
+/* called each time the widget gets another size (a window: or another zoom), what is in it laid out
+ * already: the widgets a program places itself follow it */
+void WMSetWidgetResizeAction(WMWidget *w, WMAction *action, void *clientData);
 void WMSetViewExpandsToParent(WMView *view, int topOffs, int leftOffs, int rightOffs,
 			      int bottomOffs);
 WMSize WMGetViewSize(WMView *view);
@@ -1182,6 +1247,7 @@ void WMSetFrameTitleColor(WMFrame *fPtr, WMColor *color);
 char *WMGetFrameTitle(WMFrame *fPtr);
 
 WMLabel *WMCreateLabel(WMWidget *parent);
+WMLabel *WMCreateLabelWithText(WMWidget *parent, const char *text);
 void WMSetLabelWraps(WMLabel *lPtr, Bool flag);
 /* how tall its text is in a label that wide, in as many lines as its wrapping takes */
 unsigned WMGetLabelTextHeight(WMLabel *lPtr, unsigned width);
@@ -1203,6 +1269,9 @@ char *WMGetLabelSelectedText(WMLabel *lPtr);	/* new string, NULL when nothing is
 void WMSelectLabelText(WMLabel *lPtr, WMRange range);
 
 WMButton *WMCreateButton(WMWidget *parent, WMButtonType type);
+/* the button, its text and what pushing it does (action NULL: nothing) */
+WMButton *WMCreateButtonWithText(WMWidget *parent, WMButtonType type, const char *text, WMAction *action,
+				 void *clientData);
 WMButton *WMCreateCustomButton(WMWidget *parent, int behaviourMask);
 void WMSetButtonAction(WMButton *bPtr, WMAction *action, void *clientData);
 void WMSetButtonImageDefault(WMButton *bPtr);
@@ -1270,6 +1339,8 @@ unsigned WMGetTextFieldCursorPosition(WMTextField *tPtr);
 void WMSetTextFieldNextTextField(WMTextField *tPtr, WMTextField *next);
 void WMSetTextFieldPrevTextField(WMTextField *tPtr, WMTextField *prev);
 void WMSetTextFieldDelegate(WMTextField *tPtr, WMTextFieldDelegate *delegate);
+/* called each time its text is changed in it (typed, pasted, cut; not WMSetTextFieldText) */
+void WMSetTextFieldAction(WMTextField *tPtr, WMAction *action, void *clientData);
 WMTextFieldDelegate *WMGetTextFieldDelegate(WMTextField *tPtr);
 
 /* ------------------------------------------------------------------ */
@@ -1385,7 +1456,7 @@ void WMSetListUserDrawItemHeight(WMList *lPtr, unsigned short height);
  * selection included, as the list paints its own rows: the proc draws only
  * what is in the row. The text in that state (WLDSSelected, WLDSDisabled):
  */
-WMColor *WMListItemTextColor(WMScreen *scr, int state);
+WMColor *WMListItemTextColor(WMScreen *scr, int state);	/* retained, release it */
 /* without the sunken border, the items from edge to edge (a sidebar) */
 void WMSetListFlat(WMList *lPtr, Bool flag);
 /* the first row kept at the top while the others scroll under it (a heading) */
@@ -1437,6 +1508,7 @@ WMListItem *WMInsertBrowserItem(WMBrowser *bPtr, int column, int row, const char
 				Bool isBranch);
 void WMSortBrowserColumn(WMBrowser *bPtr, int column);
 void WMSortBrowserColumnWithComparer(WMBrowser *bPtr, int column, WMCompareDataProc *func);
+/* NULL when all of it was found, else where in path (not a copy) the part not found starts */
 char *WMSetBrowserPath(WMBrowser *bPtr, char *path);
 char *WMGetBrowserPath(WMBrowser *bPtr);	/* new string */
 char *WMGetBrowserPathToColumn(WMBrowser *bPtr, int column);	/* new string */
@@ -1556,7 +1628,7 @@ WMView *WMGetMenuView(WMMenu *menu);	/* its popup, NULL until first shown */
  * title does (Window Maker's tear-off); x, y: screen position */
 WMMenu *WMTearOffMenu(WMMenu *menu, int x, int y);
 /* the torn off menus, as Window Maker saves them in WMState ('Menus'), and back */
-WMPropList *WMGetTornOffMenusState(void);
+WMPropList *WMGetTornOffMenusState(void);	/* new array */
 void WMRestoreTornOffMenus(WMMenu *root, WMPropList *state);
 /* opened from the keyboard: the first entry selected */
 void WMPopUpMenuForKeyboard(WMMenu *menu, WMView *owner, int x, int y);
@@ -1739,7 +1811,7 @@ WMPixmap *WMCreateScalableIconPixmap(WMScreen *scr, const char *name, int size);
 WMPixmap *WMCreateSymbolicIconPixmap(WMScreen *scr, const char *name, int size);
 
 /* Window Maker's textures (solid, gradients, multi and interwoven gradients, images) */
-RImage *WMRenderTexture(WMPropList *texture, unsigned width, unsigned height);
+RImage *WMRenderTexture(WMPropList *texture, unsigned width, unsigned height);	/* new image */
 /* the image a texture shows ((fpixmap, "file", c), (thgradient, "file", ...)): its name as written; NULL: none */
 const char *WMTextureImageName(WMPropList *texture);
 /* where an image of a texture is (~ and $VAR, PixmapPath, the themes' folders): new string, NULL: nowhere */
@@ -1761,6 +1833,7 @@ Bool WMGetMenuItemHasSubmenu(WMMenuItem *item);
 
 WMPopUpButton *WMCreatePopUpButton(WMWidget *parent);
 void WMSetPopUpButtonAction(WMPopUpButton *sPtr, WMAction *action, void *clientData);
+void WMAddPopUpButtonItems(WMPopUpButton *bPtr, const char *const *titles, int count);
 void WMSetPopUpButtonPullsDown(WMPopUpButton *bPtr, Bool flag);
 WMMenuItem *WMAddPopUpButtonItem(WMPopUpButton *bPtr, const char *title);
 WMMenuItem *WMInsertPopUpButtonItem(WMPopUpButton *bPtr, int index, const char *title);
@@ -1797,6 +1870,7 @@ int WMGetSliderMaxValue(WMSlider *slider);
 int WMGetSliderValue(WMSlider *slider);
 void WMSetSliderMinValue(WMSlider *slider, int value);
 void WMSetSliderMaxValue(WMSlider *slider, int value);
+void WMSetSliderRange(WMSlider *slider, int minValue, int maxValue);
 void WMSetSliderValue(WMSlider *slider, int value);
 void WMSetSliderContinuous(WMSlider *slider, Bool flag);
 void WMSetSliderAction(WMSlider *slider, WMAction *action, void *data);
@@ -1872,6 +1946,8 @@ void WMInsertItemInTabView(WMTabView *tPtr, int index, WMTabViewItem *item);
 void WMRemoveTabViewItem(WMTabView *tPtr, WMTabViewItem *item);
 WMTabViewItem *WMAddTabViewItemWithView(WMTabView *tPtr, WMView *view, int identifier,
 					const char *label);
+/* a page whose content is a column (WMPanelMargin around it), returned: the tab view measures it */
+WMBox *WMAddTabViewPage(WMTabView *tPtr, int identifier, const char *label);
 WMTabViewItem *WMTabViewItemAtPoint(WMTabView *tPtr, int x, int y);
 void WMSelectFirstTabViewItem(WMTabView *tPtr);
 void WMSelectLastTabViewItem(WMTabView *tPtr);
@@ -1951,6 +2027,11 @@ int WMLettersWidth(WMFont *font, int letters);
 #define WMListVisibleRows 5	/* a list asks for this many rows */
 #define WMSliderLength 140	/* a slider asks for this much along it */
 #define WMSliderThickness 18	/* and this much across */
+#define WMProgressLength 140	/* a progress indicator asks for this much along it */
+#define WMProgressThickness 16	/* and this much across */
+#define WMColorWellWidth 60	/* a color well asks for this much */
+#define WMColorWellHeight 30
+#define WMTextVisibleLines 6	/* a text view asks for room for this many lines, WMWrapMeasureLetters wide */
 #define WMPanelIconSize 64	/* the icon of an alert or a generic panel */
 #define WMPanelTitlePixels 24	/* the bold title of a panel */
 
@@ -1971,6 +2052,31 @@ void WMAddBoxSpace(WMBox *box, int size, Bool expand);
 /* a view to draw in (WMSetViewPaintProc on WMWidgetView of it) that boxes lay out: its size by
  * WMSetWidgetPreferredSize */
 WMWidget *WMCreateDrawingArea(WMWidget *parent);
+/* every widget of the box as large as the largest, the room shared alike (the keys of a keypad) */
+void WMSetBoxHomogeneous(WMBox *box, Bool flag);
+
+/*
+ * The parts most windows are made of, each one call: a row of a column, a
+ * titled group, a row of a form, a grid, the buttons that close a dialog.
+ * What they make are ordinary boxes, frames, labels and buttons.
+ */
+/* a row across the column; expand: it takes the height left */
+WMBox *WMAddBoxRow(WMBox *column, Bool expand);
+/* a column in the row, as tall as the row; expand: it takes the width left */
+WMBox *WMAddBoxColumn(WMBox *row, Bool expand);
+/* a frame with this title across the box (expand: it takes the room left) and the column inside it,
+ * returned (WMPanelMargin around it) */
+WMBox *WMAddBoxFrame(WMBox *box, const char *title, Bool expand);
+/* a row of a form: the label, at the right of its room and as wide as the widest label of the
+ * column's form rows, and the widget (expand: it takes the width left). The row, for more after it */
+WMBox *WMAddFormRow(WMBox *column, const char *label, WMWidget *widget, Bool expand);
+/* the widgets in rows of `columns`, all of the same size, sharing the room the grid gets (expand:
+ * the room left). The grid: a column of rows */
+WMBox *WMAddBoxGrid(WMBox *box, WMWidget **widgets, int count, int columns, Bool expand);
+/* the buttons that close a dialog at the bottom right, as wide as each other: cancel (Escape) and ok
+ * (Return, the look of the default button), either one NULL for none. The row */
+WMBox *WMAddDialogButtons(WMBox *column, const char *cancel, WMAction *cancelAction, const char *ok,
+			  WMAction *okAction, void *clientData);
 
 /* ------------------------------------------------------------------ */
 /* Ruler and text                                                     */
@@ -2118,6 +2224,7 @@ int WMRunAlertPanel(WMScreen *app, WMWindow *owner, const char *title, const cha
 int WMRunAlertPanelWithIconName(WMScreen *app, WMWindow *owner, const char *iconName, const char *title,
 				const char *msg, const char *defaultButton, const char *alternateButton,
 				const char *otherButton);
+/* the text typed: new string, NULL if cancelled */
 char *WMRunInputPanel(WMScreen *app, WMWindow *owner, const char *title, const char *msg,
 		      const char *defaultText, const char *okButton, const char *cancelButton);
 WMAlertPanel *WMCreateAlertPanel(WMScreen *app, WMWindow *owner, const char *title,

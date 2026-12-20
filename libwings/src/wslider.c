@@ -394,6 +394,12 @@ void WMSetSliderMaxValue(WMSlider *sPtr, int value)
 	W_InvalidateView(sPtr->view);
 }
 
+void WMSetSliderRange(WMSlider *sPtr, int minValue, int maxValue)
+{
+	WMSetSliderMinValue(sPtr, minValue);
+	WMSetSliderMaxValue(sPtr, maxValue);
+}
+
 void WMSetSliderValue(WMSlider *sPtr, int value)
 {
 	setValue(sPtr, value, False);

@@ -410,6 +410,17 @@ WMButton *WMCreateButton(WMWidget *parent, WMButtonType type)
 	return bPtr;
 }
 
+WMButton *WMCreateButtonWithText(WMWidget *parent, WMButtonType type, const char *text, WMAction *action,
+				 void *clientData)
+{
+	WMButton *b = WMCreateButton(parent, type);
+
+	WMSetButtonText(b, text);
+	if (action)
+		WMSetButtonAction(b, action, clientData);
+	return b;
+}
+
 static void updateDisabledImage(Button *bPtr)
 {
 	WMReleasePixmap(bPtr->dimage);

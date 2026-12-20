@@ -275,6 +275,21 @@ WMScrollView *WMCreateScrollView(WMWidget *parent)
 	return sPtr;
 }
 
+WMSize W_ScrollViewPreferredSize(WMWidget *w)
+{
+	ScrollView *sPtr = (ScrollView *)w;
+	WMFont *font = sPtr->view->screen->normalFont;
+	int edge = sPtr->flags.relief == WRFlat ? 0 : 2;	/* the relief: a line each side (reorganize) */
+	int bar = sPtr->flags.overlay ? 0 : SCROLLER_WIDTH + 1;
+	WMSize size;
+
+	/* what it holds scrolls: as much of it as a list shows */
+	size.width = (unsigned)(WMLettersWidth(font, WMListLetters) + edge + (sPtr->flags.hasVScroller ? bar : 0));
+	size.height = (unsigned)(WMListVisibleRows * (int)WMFontHeight(font) + edge +
+				 (sPtr->flags.hasHScroller ? bar : 0));
+	return size;
+}
+
 void WMResizeScrollViewContent(WMScrollView *sPtr, unsigned int width, unsigned int height)
 {
 	/* resizes the scroll view so that its viewport gets this size */

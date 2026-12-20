@@ -15,13 +15,12 @@
  *   0  1:1         f  fit          r R  rotate right or left    h  mirror
  *   a double click on the image switches between fit and 1:1
  *
- *   imageview [FILE|FOLDER]                 on Wayland (default: the current folder)
- *   imageview -snapshot PNG [FILE|FOLDER]   the window, rendered to a PNG
+ *   imageview [FILE|FOLDER]                       on Wayland (default: the current folder)
+ *   imageview -snapshot PNG [WxH] [FILE|FOLDER]   the window, rendered to a PNG
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <WINGs/WINGs.h>
-#include <WINGs/WBackend.h>
 
 #include <dirent.h>
 #include <math.h>
@@ -56,7 +55,7 @@ static WMButton *openB, *prevB, *nextB, *fitB, *outB, *oneB, *inB, *leftB, *righ
 static WMColor *backColor, *textColor;
 static WMFont *uiFont;		/* the words of the bar, the list, the status and the messages */
 static WMFont *symbolFont;	/* the arrows and signs of the bar, a little larger */
-static int barH, statusH;	/* from the font */
+static WMBox *bar;
 
 static char *folder;	/* the folder listed */
 static char **files;	/* its images, sorted */
@@ -664,21 +663,6 @@ static void canvasEvents(WMEvent *ev, void *data)
 
 /* --- the window ----------------------------------------------------------- */
 
-static void layout(void)
-{
-	WMSize size = WMGetViewSize(WMWidgetView(win));
-	int w = (int)size.width, h = (int)size.height;
-
-	WMMoveWidget(list, 8, barH);
-	WMResizeWidget(list, LIST_W, (unsigned)(h - barH - statusH - 14));
-	WMMoveWidget(scroll, LIST_W + 16, barH);
-	WMResizeWidget(scroll, (unsigned)(w - LIST_W - 24), (unsigned)(h - barH - statusH - 14));
-	WMMoveWidget(status, 8, h - statusH - 6);
-	WMResizeWidget(status, (unsigned)(w - 16), (unsigned)statusH);
-	layoutCanvas();
-	showStatus();
-}
-
 static void smoothAgain(void *data)
 {
 	(void)data;
@@ -687,22 +671,17 @@ static void smoothAgain(void *data)
 	WMRedisplayView(canvas.view);
 }
 
-static void resized(void *self, WMNotification *notif)
+/* the image's room changed (the window resized or zoomed): scaled fast now, smoothly once it rests */
+static void resized(WMWidget *self, void *data)
 {
 	(void)self;
-	(void)notif;
+	(void)data;
 	quick = True;
 	if (smoothTimer)
 		WMDeleteTimerHandler(smoothTimer);
 	smoothTimer = WMAddTimerHandler(SMOOTH_DELAY, smoothAgain, NULL);
-	layout();
-}
-
-static void quit(WMWidget *w, void *data)
-{
-	(void)w;
-	(void)data;
-	exit(0);
+	layoutCanvas();
+	showStatus();
 }
 
 /* the list rows in the larger font */
@@ -718,111 +697,91 @@ static void paintRow(WMList *l, int index, WMPainter *p, char *text, int state, 
 	WMReleaseColor(ink);
 }
 
-/* a button of the bar, as wide as its label needs */
-static WMButton *barButton(WMButtonType type, int *x, const char *label)
+/* a button of the bar, as wide as its label needs; the arrows and signs a little larger */
+static WMButton *barButton(WMButtonType type, const char *label)
 {
-	WMButton *b = WMCreateButton(win, type);
+	WMButton *b = WMCreateButtonWithText(bar, type, label, buttonPushed, NULL);
 	Bool symbol = (unsigned char)label[0] >= 0x80 || strcmp(label, "+") == 0;
-	WMFont *font = symbol ? symbolFont : uiFont;
-	int h = barH - 12;
-	int w = WMWidthOfString(font, label, (int)strlen(label)) + (type == WBTSwitch ? h + 8 : 20);
 
-	WMSetButtonFont(b, font);
-	WMMoveWidget(b, *x, 6);
-	WMResizeWidget(b, (unsigned)WMAX(w, h + 6), (unsigned)h);
-	WMSetButtonText(b, label);
-	WMSetButtonAction(b, buttonPushed, NULL);
-	*x += WMAX(w, h + 6) + 4;
+	WMSetButtonFont(b, symbol ? symbolFont : uiFont);
+	WMAddBoxWidget(bar, b, False, False);
 	return b;
 }
 
 int main(int argc, char **argv)
 {
-	const char *snap = NULL, *path = ".";
-	int x = 8, i = 1;
+	const char *path = ".";
+	WMBox *content, *row;
 
 	WMInitializeApplication("ImageView", &argc, argv);
-	if (argc > 2 && strcmp(argv[1], "-snapshot") == 0) {
-		snap = argv[2];
-		i = 3;
-	}
-	if (i < argc)
-		path = argv[i++];
-	if (i < argc) {
-		fprintf(stderr, "usage: %s [-snapshot PNG] [FILE|FOLDER]\n", argv[0]);
+	if ((scr = WMOpenApplicationScreen(&argc, argv)) == NULL)
+		return 1;
+	if (argc > 2) {
+		fprintf(stderr, "usage: %s [-snapshot PNG [WxH]] [FILE|FOLDER]\n", argv[0]);
 		return 1;
 	}
-	scr = snap ? WMCreateScreen(WMCreateHeadlessBackend(WIN_W, WIN_H)) : WMOpenScreen(NULL);
-	if (scr == NULL)
-		return 1;
+	if (argc == 2)
+		path = argv[1];
 	backColor = WMCreateRGBColor(scr, 0x2e00, 0x2e00, 0x3400, True);
 	textColor = WMCreateRGBColor(scr, 0xc000, 0xc000, 0xc800, True);
-	uiFont = WMSystemFontOfSize(scr, WMFontPixelSize(WMDefaultSystemFont(scr)) + FONT_EXTRA);
+	{
+		WMFont *system = WMDefaultSystemFont(scr);	/* retained */
+
+		uiFont = WMSystemFontOfSize(scr, WMFontPixelSize(system) + FONT_EXTRA);
+		WMReleaseFont(system);
+	}
 	symbolFont = WMSystemFontOfSize(scr, WMFontPixelSize(uiFont) + 3);
-	barH = (int)WMFontHeight(uiFont) + 22;
-	statusH = (int)WMFontHeight(uiFont) + 8;
 
 	win = WMCreateWindow(scr, "imageview");
-	WMSetWindowCloseAction(win, quit, NULL);
+	WMSetWindowCloseAction(win, WMQuitAction, NULL);
 	WMResizeWidget(win, WIN_W, WIN_H);
+	content = WMCreateColumnBox(win);	/* the bar, the list and the image, the status */
+	WMSetBoxBorderWidth(content, WMDefaultSpacing);
+	WMSetWindowLayout(win, content);
 
-	openB = barButton(WBTMomentaryPush, &x, "Open...");
-	x += 8;
-	prevB = barButton(WBTMomentaryPush, &x, "\xe2\x97\x80");
-	nextB = barButton(WBTMomentaryPush, &x, "\xe2\x96\xb6");
-	x += 8;
-	fitB = barButton(WBTSwitch, &x, "Fit");
+	bar = WMAddBoxRow(content, False);
+	WMSetBoxSpacing(bar, WMSmallSpacing);
+	openB = barButton(WBTMomentaryPush, "Open...");
+	WMAddBoxSpace(bar, WMSmallSpacing, False);
+	prevB = barButton(WBTMomentaryPush, "\xe2\x97\x80");
+	nextB = barButton(WBTMomentaryPush, "\xe2\x96\xb6");
+	WMAddBoxSpace(bar, WMSmallSpacing, False);
+	fitB = barButton(WBTSwitch, "Fit");
 	WMSetButtonSelected(fitB, True);
-	outB = barButton(WBTMomentaryPush, &x, "\xe2\x88\x92");
-	oneB = barButton(WBTMomentaryPush, &x, "1:1");
-	inB = barButton(WBTMomentaryPush, &x, "+");
-	x += 8;
-	leftB = barButton(WBTMomentaryPush, &x, "\xe2\x86\xba");
-	rightB = barButton(WBTMomentaryPush, &x, "\xe2\x86\xbb");
-	flipB = barButton(WBTMomentaryPush, &x, "Mirror");
-	WMSetWindowMinSize(win, (unsigned)WMAX(x + 4, LIST_W + 240), (unsigned)(barH + statusH + 200));
+	outB = barButton(WBTMomentaryPush, "\xe2\x88\x92");
+	oneB = barButton(WBTMomentaryPush, "1:1");
+	inB = barButton(WBTMomentaryPush, "+");
+	WMAddBoxSpace(bar, WMSmallSpacing, False);
+	leftB = barButton(WBTMomentaryPush, "\xe2\x86\xba");
+	rightB = barButton(WBTMomentaryPush, "\xe2\x86\xbb");
+	flipB = barButton(WBTMomentaryPush, "Mirror");
 
-	list = WMCreateList(win);
+	row = WMAddBoxRow(content, True);
+	list = WMCreateList(row);
 	WMSetListUserDrawProc(list, paintRow);
 	WMSetListUserDrawItemHeight(list, (unsigned short)(WMFontHeight(uiFont) + 6));
 	WMSetListAction(list, listClicked, NULL);
+	WMSetWidgetPreferredSize(list, LIST_W, 0);	/* the names of the files: the height its rows ask for */
+	WMAddBoxWidget(row, list, False, True);
 
-	scroll = WMCreateScrollView(win);
+	scroll = WMCreateScrollView(row);
 	WMSetScrollViewRelief(scroll, WRSunken);
+	WMAddBoxWidget(row, scroll, True, True);
 	canvas.widgetClass = W_RegisterUserWidget();
 	canvas.view = WMCreateView(WMWidgetView(scroll), &canvas);
 	WMSetViewPaintProc(canvas.view, paintCanvas, NULL);
 	WMCreateEventHandler(canvas.view, ButtonPressMask | ButtonMotionMask, canvasEvents, NULL);
 	WMSetScrollViewContentView(scroll, canvas.view);
 	measureScrollView();
+	WMSetWidgetResizeAction(scroll, resized, NULL);
 
-	status = WMCreateLabel(win);
+	status = WMCreateLabel(content);
 	WMSetLabelRelief(status, WRSunken);
 	WMSetLabelFont(status, uiFont);
+	WMAddBoxWidget(content, status, False, True);
 
-	layout();
 	openPath(path);
-	WMSetViewNotifySizeChanges(WMWidgetView(win), True);
-	WMAddNotificationObserver(resized, NULL, WMViewSizeDidChangeNotification, WMWidgetView(win));
-	WMAddNotificationObserver(resized, NULL, WMWindowZoomDidChangeNotification, win);
 	nextHook = WMHookEventHandler(hook);
-
-	WMRealizeWidget(win);
-	WMMapSubwidgets(win);
-	WMMapWidget(win);
 	WMSetFocusToWidget(list);
-	if (snap) {
-		RImage *img;
-
-		WMFlushScreen(scr);
-		img = WMHeadlessSnapshotSurface(W_ViewSurface(WMWidgetView(win)));
-		if (img == NULL || !RSaveImage(img, snap, "PNG")) {
-			fprintf(stderr, "%s: could not write %s\n", argv[0], snap);
-			return 1;
-		}
-		RReleaseImage(img);
-		return 0;
-	}
-	WMScreenMainLoop(scr);
-	return 0;
+	return WMRunWindow(win);
 }

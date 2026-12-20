@@ -598,6 +598,7 @@ void WMDestroyScreen(WMScreen *scr)
 	}
 	W_ReleaseDrag(scr);
 	W_ReleaseBalloons(scr);
+	wfree(scr->snapshotFile);
 	{
 		int i;
 
@@ -807,6 +808,152 @@ void WMScreenMainLoop(WMScreen *scr)
 void WMBreakMainLoop(WMScreen *scr)
 {
 	scr->mainLoop = False;
+}
+
+void WMQuitAction(WMWidget *self, void *clientData)
+{
+	(void)clientData;
+	WMBreakMainLoop(WMWidgetScreen(self));
+}
+
+/* --- a program: its screen, its window run or drawn to a file --------------- */
+
+/* "640x480": True, the two numbers set */
+static Bool parseSize(const char *s, unsigned *w, unsigned *h)
+{
+	char *end;
+	unsigned long a, b;
+
+	if (s == NULL || *s < '0' || *s > '9')
+		return False;
+	a = strtoul(s, &end, 10);
+	if (*end != 'x' || end[1] < '0' || end[1] > '9')
+		return False;
+	b = strtoul(end + 1, &end, 10);
+	if (*end || a == 0 || b == 0 || a > 32768 || b > 32768)
+		return False;
+	*w = (unsigned)a;
+	*h = (unsigned)b;
+	return True;
+}
+
+WMScreen *WMOpenApplicationScreen(int *argc, char **argv)
+{
+	const char *file = NULL;
+	unsigned w = 0, h = 0;
+	WMScreen *scr;
+	int i, k, taken;
+
+	for (i = 1; argc && argv && i < *argc; i++) {
+		if (strcmp(argv[i], "-snapshot") != 0 || i + 1 >= *argc)
+			continue;
+		file = argv[i + 1];
+		taken = 2 + (i + 2 < *argc && parseSize(argv[i + 2], &w, &h));
+		for (k = i; k + taken <= *argc; k++)
+			argv[k] = argv[k + taken];
+		*argc -= taken;
+		break;
+	}
+	if (file == NULL)
+		return WMOpenScreen(NULL);
+	/* room for the largest window asked for: the windows are drawn alone, the screen only for menus */
+	scr = WMCreateScreen(WMCreateHeadlessBackend(WMAX(1280, w), WMAX(1024, h)));
+	if (scr) {
+		scr->snapshotFile = wstrdup(file);
+		scr->snapshotWidth = w;
+		scr->snapshotHeight = h;
+	}
+	return scr;
+}
+
+const char *WMGetScreenSnapshotFile(WMScreen *scr)
+{
+	return scr ? scr->snapshotFile : NULL;
+}
+
+RImage *WMSnapshotWindow(WMWindow *win)
+{
+	W_View *view = W_VIEW(win);
+
+	if (view->surface == NULL)
+		return NULL;
+	WMFlushScreen(view->screen);
+	return WMHeadlessSnapshotSurface(view->surface);
+}
+
+RImage *WMSnapshotScreen(WMScreen *scr)
+{
+	if (scr->backend->ops->name == NULL || strcmp(scr->backend->ops->name, "headless") != 0)
+		return NULL;	/* a real display: its pixels are the compositor's */
+	WMFlushScreen(scr);
+	return WMHeadlessSnapshotScreen(scr->backend);
+}
+
+#define SNAPSHOT_GAP 10	/* between the images of one snapshot */
+
+Bool WMSaveScreenSnapshot(WMScreen *scr, RImage **images, int count)
+{
+	RColor gap = { 0x50, 0x50, 0x60, 255 };
+	RImage *all = NULL;
+	int i, n = 0, width = 0, height = 0, x = 0;
+	Bool ok = False;
+
+	for (i = 0; i < count; i++)
+		if (images[i]) {
+			width += (n++ ? SNAPSHOT_GAP : 0) + (int)images[i]->width;
+			height = WMAX(height, (int)images[i]->height);
+		}
+	if (n == 1) {
+		for (i = 0; images[i] == NULL; i++)
+			;
+		all = images[i];
+		images[i] = NULL;
+	} else if (n > 1 && (all = RCreateImage((unsigned)width, (unsigned)height, False)) != NULL) {
+		RClearImage(all, &gap);
+		for (i = 0; i < count; i++)
+			if (images[i]) {
+				RCombineArea(all, images[i], 0, 0, images[i]->width, images[i]->height, x, 0);
+				x += (int)images[i]->width + SNAPSHOT_GAP;
+			}
+	}
+	if (all && scr->snapshotFile)
+		ok = RSaveImage(all, scr->snapshotFile, "PNG");
+	if (!ok)
+		werror("could not write %s", scr->snapshotFile ? scr->snapshotFile : "the snapshot");
+	if (all)
+		RReleaseImage(all);
+	for (i = 0; i < count; i++)
+		if (images[i])
+			RReleaseImage(images[i]);
+	return ok;
+}
+
+void WMShowWindow(WMWindow *win)
+{
+	W_View *view = W_VIEW(win);
+	WMScreen *scr = view->screen;
+
+	if (view->flags.mapped)
+		return;
+	WMRealizeWidget(win);	/* measured: as large as its content needs */
+	if (scr->snapshotWidth)
+		WMResizeWidget(win, scr->snapshotWidth, scr->snapshotHeight);	/* never below that */
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+}
+
+int WMRunWindow(WMWindow *win)
+{
+	WMScreen *scr = W_VIEW(win)->screen;
+	RImage *img;
+
+	WMShowWindow(win);
+	if (scr->snapshotFile == NULL) {
+		WMScreenMainLoop(scr);
+		return 0;
+	}
+	img = WMSnapshotWindow(win);
+	return WMSaveScreenSnapshot(scr, &img, 1) ? 0 : 1;
 }
 
 void WMRunModalLoop(WMScreen *scr, WMView *view)

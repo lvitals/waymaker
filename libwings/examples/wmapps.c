@@ -13,14 +13,13 @@
  * submenus under the pointer, the title tears it off, the keyboard moves
  * in it. The button opens it as from the keyboard, its first entry chosen.
  *
- *   wmapps                 on Wayland
- *   wmapps -snapshot FILE  renders the open menu and a submenu to a PNG
+ *   wmapps                    on Wayland
+ *   wmapps -snapshot FILE [N] renders the open menu and its Nth category (0, the first) to a PNG
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #define _POSIX_C_SOURCE 200809L
 #include <WINGs/WINGs.h>
-#include <WINGs/WBackend.h>
 #include <WINGs/WDesktop.h>
 
 #include <signal.h>
@@ -31,14 +30,6 @@
 
 static WMMenu *rootMenu;
 static WMButton *button;
-static WMLabel *hint;
-
-static void quit(WMWidget *w, void *data)
-{
-	(void)w;
-	(void)data;
-	exit(0);
-}
 
 /* a command line through the shell, detached from us */
 static void spawn(const char *line)
@@ -130,20 +121,9 @@ static void rightClick(WMEvent *ev, void *data)
 	}
 }
 
-/* the button and its hint stay in the middle of the window */
-static void layout(void *self, WMNotification *notif)
-{
-	WMSize size = WMGetViewSize(WMWidgetView(self));
-	int x = ((int)size.width - 220) / 2, y = ((int)size.height - 50) / 2;
-
-	(void)notif;
-	WMMoveWidget(button, x, y);
-	WMMoveWidget(hint, x, y + 32);
-}
-
 static int snapCategory;	/* -snapshot FILE N: the Nth category opened (0, the first) */
 
-static void snapshot(WMScreen *scr, const char *file)
+static int snapshot(WMScreen *scr)
 {
 	RImage *img;
 	WMEvent ev;
@@ -170,53 +150,43 @@ static void snapshot(WMScreen *scr, const char *file)
 		WMHandleEvent(&ev);
 		WMFlushScreen(scr);
 	}
-	img = WMHeadlessSnapshotScreen(WMScreenBackend(scr));
-	if (img) {
-		RSaveImage(img, file, "PNG");
-		RReleaseImage(img);
-	}
+	img = WMSnapshotScreen(scr);
+	return WMSaveScreenSnapshot(scr, &img, 1) ? 0 : 1;
 }
 
 int main(int argc, char **argv)
 {
 	WMScreen *scr;
 	WMWindow *win;
-	const char *snap = NULL;
+	WMBox *content;
+	WMLabel *hint;
+	int status = 0;
 
 	signal(SIGCHLD, SIG_IGN);	/* the launched programs are not ours to wait for */
 	WMInitializeApplication("WMApps", &argc, argv);
-	if (argc > 3)
-		snapCategory = atoi(argv[3]);
-	if (argc > 2 && strcmp(argv[1], "-snapshot") == 0)
-		snap = argv[2];
-	scr = snap ? WMCreateScreen(WMCreateHeadlessBackend(900, 700)) : WMOpenScreen(NULL);
-	if (scr == NULL)
+	if ((scr = WMOpenApplicationScreen(&argc, argv)) == NULL)
 		return 1;
+	if (argc > 1)
+		snapCategory = atoi(argv[1]);
 	win = WMCreateWindow(scr, "wmapps");
 	WMSetWindowTitle(win, "Root Menu");
-	WMSetWindowCloseAction(win, quit, NULL);
-	WMResizeWidget(win, 240, 70);
-	button = WMCreateButton(win, WBTMomentaryPush);
-	WMSetButtonText(button, "Menu");
-	WMResizeWidget(button, 220, 24);
-	WMSetButtonAction(button, showMenu, NULL);
-	hint = WMCreateLabel(win);
-	WMSetLabelText(hint, "or a right click here");
+	WMSetWindowCloseAction(win, WMQuitAction, NULL);
+	content = WMCreateWindowBox(win);
+	/* the button and its hint in the middle of the window */
+	WMAddBoxSpace(content, 0, True);
+	button = WMCreateButtonWithText(content, WBTMomentaryPush, "Menu", showMenu, NULL);
+	WMAddBoxWidget(content, button, False, True);
+	hint = WMCreateLabelWithText(content, "or a right click here");
 	WMSetLabelTextAlignment(hint, WACenter);
-	WMResizeWidget(hint, 220, 18);
-	layout(win, NULL);
-	WMSetViewNotifySizeChanges(WMWidgetView(win), True);
-	WMAddNotificationObserver(layout, win, WMViewSizeDidChangeNotification, WMWidgetView(win));
+	WMAddBoxWidget(content, hint, False, True);
+	WMAddBoxSpace(content, 0, True);
 	WMCreateEventHandler(WMWidgetView(win), ButtonPressMask, rightClick, NULL);
 	rootMenu = buildRootMenu(scr);
-	WMRealizeWidget(win);
-	WMMapSubwidgets(win);
-	WMMapWidget(win);
-	if (snap) {
-		snapshot(scr, snap);
-		WMDestroyMenu(rootMenu);
-		return 0;
-	}
-	WMScreenMainLoop(scr);
-	return 0;
+	WMFitWindow(win);	/* as small as the button and its hint */
+	if (WMGetScreenSnapshotFile(scr) == NULL)
+		return WMRunWindow(win);
+	WMShowWindow(win);
+	status = snapshot(scr);
+	WMDestroyMenu(rootMenu);
+	return status;
 }

@@ -759,6 +759,14 @@ void WMSetPopUpButtonAction(WMPopUpButton *bPtr, WMAction *action, void *clientD
 	bPtr->clientData = clientData;
 }
 
+void WMAddPopUpButtonItems(WMPopUpButton *bPtr, const char *const *titles, int count)
+{
+	int i;
+
+	for (i = 0; i < count; i++)
+		WMAddPopUpButtonItem(bPtr, titles[i]);
+}
+
 void WMSetPopUpButtonPullsDown(WMPopUpButton *bPtr, Bool flag)
 {
 	bPtr->flags.pullsDown = flag ? 1 : 0;

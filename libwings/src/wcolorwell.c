@@ -205,6 +205,16 @@ WMColorWell *WMCreateColorWell(WMWidget *parent)
 	return cPtr;
 }
 
+WMSize W_ColorWellPreferredSize(WMWidget *w)
+{
+	WMSize size;
+
+	(void)w;
+	size.width = WMColorWellWidth;
+	size.height = WMColorWellHeight;
+	return size;
+}
+
 void WMSetColorWellColor(WMColorWell *cPtr, WMColor *color)
 {
 	WMRetainColor(color);

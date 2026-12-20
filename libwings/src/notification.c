@@ -156,6 +156,22 @@ void WMRemoveNotificationObserverWithName(void *observer, const char *name, void
 	purgeRemoved();
 }
 
+/* what watched this object, which is going away: nothing of its address is told to them again */
+void W_RemoveObservationsOfObject(void *object)
+{
+	int i;
+
+	if (observers == NULL || object == NULL)
+		return;
+	for (i = 0; i < WMGetArrayItemCount(observers); i++) {
+		Observer *o = WMGetFromArray(observers, i);
+
+		if (o->object == object)
+			o->removed = True;
+	}
+	purgeRemoved();
+}
+
 void WMPostNotificationName(const char *name, void *object, void *clientData)
 {
 	WMNotification *n = WMCreateNotification(name, object, clientData);

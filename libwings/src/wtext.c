@@ -1949,6 +1949,21 @@ WMText *WMCreateTextForDocumentType(WMWidget *parent, WMAction *parser, WMAction
 	return tPtr;
 }
 
+WMSize W_TextPreferredSize(WMWidget *w)
+{
+	Text *tPtr = (Text *)w;
+	WMFont *font = tPtr->dFont ? tPtr->dFont : tPtr->view->screen->normalFont;
+	int edge = tPtr->relief == WRFlat ? 0 : 2 * TEXT_EDGE;
+	WMSize size;
+
+	size.width = (unsigned)(WMLettersWidth(font, WMWrapMeasureLetters) + edge +
+				(tPtr->vScroller ? SCROLLER_WIDTH + 1 : 0));
+	size.height = (unsigned)(WMTextVisibleLines * (int)WMFontHeight(font) + edge +
+				 (tPtr->hScroller ? SCROLLER_WIDTH + 1 : 0) +
+				 (tPtr->flags.rulerShown ? W_RULER_HEIGHT : 0));
+	return size;
+}
+
 void WMSetTextDelegate(WMText *tPtr, WMTextDelegate *delegate)
 {
 	tPtr->delegate = delegate;

@@ -42,6 +42,8 @@ typedef struct W_TextField {
 	WMFont *font;
 	char *placeholder;	/* shown dimmed while the field is empty (a hint: "Search") */
 	WMTextFieldDelegate *delegate;
+	WMAction *action;	/* WMSetTextFieldAction: each change */
+	void *clientData;
 	WMHandlerID timerID;	/* cursor blink */
 	struct W_TextField *nextField;
 	struct W_TextField *prevField;
@@ -82,6 +84,8 @@ static void notify(TextField *tPtr, const char *name, intptr_t movement)
 		else if (name == WMTextDidEndEditingNotification && tPtr->delegate->didEndEditing)
 			tPtr->delegate->didEndEditing(tPtr->delegate, notif);
 	}
+	if (name == WMTextDidChangeNotification && tPtr->action)
+		tPtr->action(tPtr, tPtr->clientData);
 	WMPostNotification(notif);
 	WMReleaseNotification(notif);
 }
@@ -1199,6 +1203,12 @@ WMFont *WMGetTextFieldFont(WMTextField *tPtr)
 void WMSetTextFieldDelegate(WMTextField *tPtr, WMTextFieldDelegate *delegate)
 {
 	tPtr->delegate = delegate;
+}
+
+void WMSetTextFieldAction(WMTextField *tPtr, WMAction *action, void *clientData)
+{
+	tPtr->action = action;
+	tPtr->clientData = clientData;
 }
 
 WMTextFieldDelegate *WMGetTextFieldDelegate(WMTextField *tPtr)

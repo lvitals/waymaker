@@ -32,7 +32,7 @@ Tested with gcc 15 and clang, `-std=c99 -Wall -Wextra -Wpedantic`, no warnings.
 | core | `WINGs/WINGs.h` | screen, views, event dispatch (crossing events, implicit grabs, focus, Tab cycling, responder chain), modal loops, software painter, fonts, colors, pixmaps, balloons, selections, drag and drop |
 | widgets | `WINGs/WINGs.h` | window/panel, frame, label, button (all types), text field, scroller, list, pop up button and menu items, box, progress indicator, slider, color well, scroll view, split view, tab view, browser, ruler, text |
 | panels | `WINGs/WINGs.h` | alert, input and generic panels; open/save panel; font panel; color panel (wheel, gray, RGB, CMYK, HSB, palette, color list, screen picker, opacity) |
-| backends | `WINGs/WBackend.h` | the backend interface, the headless backend and the Wayland client backend (wire protocol, `wl_shm`, `xdg-shell`, seat with an XKB keymap parser and dead keys as the Compose file of X and GNOME: on the international and Brazilian layouts `"` + space types `"`, `"` twice `¨`, `"T` types `"T`, `'e` types `é`; clipboard and primary selection) |
+| backends | `WINGs/WBackend.h` | the backend interface, the headless backend and the Wayland client backend (wire protocol, `wl_shm`, `xdg-shell`, seat with an XKB keymap parser and dead keys as the usual Compose sequences: on the international and Brazilian layouts `"` + space types `"`, `"` twice `¨`, `"T` types `"T`, `'e` types `é`; clipboard and primary selection; input methods through `text-input-v3`, the text being composed shown in text fields) |
 | dockapps | `WINGs/WDockApp.h`, `WINGs/WCanvas.h`, `WINGs/WCmdRun.h` | the host a dockapp runs in (a tile of the Dock through `zwlmaker_icon_manager_v1`, else a small window; repaint, timer, pointer, buttons, windows of its own), an anti-aliased canvas without cairo, programs of the system run without a shell |
 | the system's settings | `WINGs/WAudio.h`, `WINGs/WNetConf.h`, `WINGs/WNetPanel.h`, `WINGs/WBtConf.h`, `WINGs/WBtPanel.h`, `WINGs/WPowerSupply.h`, `WINGs/WCmdJob.h`, `WINGs/WDockApps.h` | the sound (pactl), the network (nmcli) and Bluetooth (bluetoothctl) read and changed, their settings in a window of their own or in a frame of another program (WPrefs' pages), the batteries of `/sys`, a program run in the background; the dockapps of Waymaker and what this computer has for them (a battery, an adapter, a sound server), so only what can work is offered |
 | the screen | `WINGs/WCapture.h`, `WINGs/WWaymaker.h`, `WINGs/WScreenMap.h` | the pixels of the monitors and of a window alone (wlr-screencopy, ext-image-copy-capture; once, or as a stream for a program's own poll loop), what a program asks Waymaker (the windows, the monitor under the pointer, an area dragged); the monitors drawn as they are placed with what they show and their windows on them, the one chosen lit (`WMScreenMap`), and the panel that asks which monitor or window to share (`WMRunSourceChooser`) — wmshot and wmcast use them |
@@ -77,6 +77,51 @@ WMAddBoxWidget(row, label, False, False);    /* its own size */
 WMAddBoxWidget(row, field, True, True);      /* the room left */
 WMAddBoxWidget(content, row, False, True);   /* the row across the window */
 WMAddBoxSpace(content, 0, True);             /* the buttons at the bottom */
+```
+
+The parts most windows are made of are one call each, and make ordinary
+boxes, frames, labels and buttons: `WMAddBoxRow` / `WMAddBoxColumn` (a box
+added to another), `WMAddBoxFrame` (a titled frame and the column inside
+it), `WMAddFormRow` (a label and its widget, the labels of a column as
+wide as the widest), `WMAddBoxGrid` (widgets of the same size in rows: a
+keypad; `WMSetBoxHomogeneous` for any box), `WMAddDialogButtons` (Cancel
+with Escape and OK with Return at the bottom right, as wide as each other)
+and `WMAddTabViewPage` (a page of a tab view filled by a column). The
+widgets have constructors that take what they show
+(`WMCreateButtonWithText`, `WMCreateLabelWithText`, `WMAddPopUpButtonItems`,
+`WMSetSliderRange`) and actions instead of delegates for the common case
+(`WMSetTextFieldAction`: each change of the text). What a program places
+itself follows the size of what holds it with `WMSetWidgetResizeAction`
+(a window: its zoom too).
+
+**A program.** `WMOpenApplicationScreen(&argc, argv)` opens the screen,
+and `WMRunWindow(win)` shows the window and runs the main loop until
+`WMBreakMainLoop` (`WMQuitAction` is the action for a close button or a
+Quit). With `-snapshot FILE [WxH]` among the arguments the same program
+draws off screen and writes the window to a PNG instead of running: the
+pictures of the documentation and of the tests, with no code of its own.
+`WMSnapshotWindow`, `WMSnapshotScreen` and `WMSaveScreenSnapshot` (images
+side by side) are there for a picture made of several states (`calc`,
+`containers`, `wmapps`).
+
+```c
+int main(int argc, char **argv)
+{
+	WMScreen *scr;
+	WMWindow *win;
+	WMBox *content;
+
+	WMInitializeApplication("Hello", &argc, argv);
+	if ((scr = WMOpenApplicationScreen(&argc, argv)) == NULL)
+		return 1;
+	win = WMCreateWindow(scr, "hello");
+	WMSetWindowCloseAction(win, WMQuitAction, NULL);
+	content = WMCreateWindowBox(win);
+	WMAddFormRow(content, "Name", (WMWidget *)WMCreateTextField(content), True);
+	WMAddBoxSpace(content, 0, True);
+	WMAddDialogButtons(content, "Cancel", WMQuitAction, "OK", WMQuitAction, NULL);
+	return WMRunWindow(win);
+}
 ```
 
 **Zoom.** Every window and panel zooms with Ctrl + / Ctrl - / Ctrl 0
@@ -304,12 +349,28 @@ tile's logo (`WMCreateDockLogoPixmap()`).
 the layout: `WMGetWidgetPreferredSize`, `WMSetWidgetPreferredSize`,
 `WMCreateRowBox`, `WMCreateColumnBox`, `WMAddBoxWidget`, `WMAddBoxSpace`,
 `WMSetBoxSpacing`, `WMSetWindowLayout`, `WMCreateWindowBox`, `WMRelayoutWindow`,
-`WMGetWidgetHeightForWidth`, `WMRelayoutBox`, `WMCreateDrawingArea`, `WMLettersWidth` and the named metrics (`WMDefaultSpacing`, `WMControlPadding`, `WMFieldLetters`, ...).
+`WMGetWidgetHeightForWidth`, `WMRelayoutBox`, `WMCreateDrawingArea`, `WMLettersWidth` and the named metrics (`WMDefaultSpacing`, `WMControlPadding`, `WMFieldLetters`, ...);
+the parts of a window: `WMAddBoxRow`, `WMAddBoxColumn`, `WMAddBoxFrame`, `WMAddFormRow`, `WMAddBoxGrid`,
+`WMSetBoxHomogeneous`, `WMAddDialogButtons`, `WMAddTabViewPage`, `WMSetWidgetResizeAction`; a program:
+`WMOpenApplicationScreen`, `WMShowWindow`, `WMRunWindow`, `WMQuitAction`, `WMSnapshotWindow`, `WMSaveScreenSnapshot`.
+
+**Who owns what** is said once at the top of `WINGs/WINGs.h`: a string
+from a `WMGet...` is borrowed unless marked *new string* (then `wfree`
+it); fonts, colors and pixmaps are counted, the caller's from a create,
+a copy, a `...OfSize`, the screen's defaults and the named colors
+(`WMDefaultSystemFont`, `WMTextColor`, released with `WMRelease...`),
+borrowed from a widget's `WMGet...`. Timers and idle handlers with a
+widget as client data, and observers about it, go away when it is
+destroyed. Progress indicators, color wells, scroll views and texts
+measure themselves too (`WMProgressLength`, `WMColorWellWidth`,
+`WMTextVisibleLines`...), as sliders, lists and fields do.
 
 ## Not here yet
 
 - drag and drop between applications on the client backend (roadmap F4b);
-- input method preedit (`text-input-v3`) and fractional scaling on Wayland;
+- fractional scaling on Wayland (only whole buffer scales);
+- the text being composed by an input method is shown in text fields, not
+  yet in `WMText`;
 - `WAJustified` text is laid out flush left;
 - the color panel's screen picker needs a backend with `grabScreenColor`
   (the headless one has it; on Wayland it maps to screencopy).

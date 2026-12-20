@@ -13,11 +13,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <WINGs/WINGs.h>
-#include <WINGs/WBackend.h>
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <unistd.h>
 
 #include "logo.h"
@@ -45,38 +43,18 @@ static void usage(void)
 	exit(3);
 }
 
-static void snapshot(WMScreen *scr, const char *file, const char *title, const char *msg,
-		     const char *def, const char *alt, const char *oth)
-{
-	WMAlertPanel *panel = WMCreateAlertPanel(scr, NULL, title, msg, def, alt, oth);
-	RImage *img;
-
-	WMMapWidget(panel->win);
-	WMFlushScreen(scr);
-	img = WMHeadlessSnapshotSurface(W_ViewSurface(WMWidgetView(panel->win)));
-	if (img == NULL || !RSaveImage(img, file, "PNG"))
-		fprintf(stderr, "%s: could not write %s\n", ProgName, file);
-	if (img)
-		RReleaseImage(img);
-	WMDestroyAlertPanel(panel);
-}
-
 int main(int argc, char **argv)
 {
 	WMScreen *scr;
 	RImage *logo;
 	const char *title = "Quit", *msg = "Close all windows and leave the session?";
 	const char *def = "Quit", *alt = "Cancel", *oth = NULL;
-	const char *snap = NULL;
 	int ch, result;
 
 	WMInitializeApplication("WMAlert", &argc, argv);
 	ProgName = argv[0];
-	if (argc > 2 && strcmp(argv[1], "-snapshot") == 0) {
-		snap = argv[2];
-		argv += 2;
-		argc -= 2;
-	}
+	if ((scr = WMOpenApplicationScreen(&argc, argv)) == NULL)
+		return 3;
 	while ((ch = getopt(argc, argv, "t:m:d:a:o:h")) != -1)
 		switch (ch) {
 		case 't':
@@ -100,17 +78,12 @@ int main(int argc, char **argv)
 	if (optind < argc)
 		usage();
 
-	scr = snap ? WMCreateScreen(WMCreateHeadlessBackend(640, 480)) : WMOpenScreen(NULL);
-	if (scr == NULL)
-		return 3;
 	logo = createLogoImage(48);
 	WMSetApplicationIconImage(scr, logo);
 	RReleaseImage(logo);
 
-	if (snap) {
-		snapshot(scr, snap, title, msg, def, alt, oth);
-		return 0;
-	}
+	if (WMGetScreenSnapshotFile(scr))
+		return WMRunWindow(WMCreateAlertPanel(scr, NULL, title, msg, def, alt, oth)->win);
 	result = WMRunAlertPanel(scr, NULL, title, msg, def, alt, oth);
 	switch (result) {
 	case WAPRDefault:

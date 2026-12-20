@@ -216,6 +216,15 @@ static void updateHints(_Window *win)
 }
 
 static void relayout(_Window *win);
+
+/* another zoom: told to the observers and to the window's resize action (a zoom at its smallest size
+ * changes no size) */
+static void postZoomed(_Window *win)
+{
+	WMPostNotificationName(WMWindowZoomDidChangeNotification, win, NULL);
+	if (win->view->resizeAction)
+		win->view->resizeAction(win, win->view->resizeData);
+}
 static void takeSurfaceSize(_Window *win, unsigned sw, unsigned sh);
 static void willResize(W_ViewDelegate *self, WMView *view, unsigned *width, unsigned *height);
 
@@ -540,7 +549,7 @@ static void takeSurfaceSize(_Window *win, unsigned sw, unsigned sh)
 		W_UpdateTopLevelSurfaceSize(view);
 	if (zoomed) {
 		updateHints(win);
-		WMPostNotificationName(WMWindowZoomDidChangeNotification, win, NULL);
+		postZoomed(win);
 	}
 }
 
@@ -597,7 +606,7 @@ void WMSetWindowZoom(WMWindow *win, double zoom)
 			W_UpdateTopLevelSurfaceSize(view);
 	}
 	updateHints(win);
-	WMPostNotificationName(WMWindowZoomDidChangeNotification, win, NULL);
+	postZoomed(win);
 }
 
 double WMGetWindowZoom(WMWindow *win)
@@ -781,7 +790,7 @@ static void handleEvents(WMEvent *event, void *data)
 					W_UpdateTopLevelSurfaceSize(win->view);
 				if (zoomed) {
 					updateHints(win);
-					WMPostNotificationName(WMWindowZoomDidChangeNotification, win, NULL);
+					postZoomed(win);
 				}
 			}
 		}

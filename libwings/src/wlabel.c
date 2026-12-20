@@ -96,6 +96,14 @@ WMLabel *WMCreateLabel(WMWidget *parent)
 	return lPtr;
 }
 
+WMLabel *WMCreateLabelWithText(WMWidget *parent, const char *text)
+{
+	WMLabel *l = WMCreateLabel(parent);
+
+	WMSetLabelText(l, text);
+	return l;
+}
+
 void WMSetLabelWraps(WMLabel *lPtr, Bool flag)
 {
 	lPtr->noWrap = !flag;

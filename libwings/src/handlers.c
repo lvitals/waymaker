@@ -33,7 +33,17 @@ typedef struct InputHandler {
 } InputHandler;
 
 static TimerHandler *timerList = NULL;	/* sorted by `when` */
+/* the timers due, being run (W_CheckTimerHandlers): one deleted meanwhile (its widget destroyed by
+ * the one before) is taken out of here and never runs */
+static TimerHandler *dueList = NULL;
 static WMArray *idleHandlers = NULL;
+/* the idle handlers being run, innermost first (a modal loop inside one runs the next ones): one
+ * deleted meanwhile is marked, its callback NULL, and skipped */
+typedef struct IdleBatch {
+	WMArray *handlers;
+	struct IdleBatch *outer;
+} IdleBatch;
+static IdleBatch *runningIdle = NULL;
 static WMArray *inputHandlers = NULL;
 
 #define INPUT_POLL_MS 30	/* input handlers' descriptors, for a loop that does not watch them */
@@ -99,10 +109,8 @@ WMHandlerID WMAddPersistentTimerHandler(int milliseconds, WMCallback *callback, 
 	return addTimer(milliseconds, milliseconds > 0 ? milliseconds : 1, callback, cdata);
 }
 
-static Bool unlinkTimer(TimerHandler *target)
+static Bool unlinkFrom(TimerHandler **link, TimerHandler *target)
 {
-	TimerHandler **link = &timerList;
-
 	while (*link) {
 		if (*link == target) {
 			*link = target->next;
@@ -111,6 +119,26 @@ static Bool unlinkTimer(TimerHandler *target)
 		link = &(*link)->next;
 	}
 	return False;
+}
+
+/* waiting or due: deleted either way */
+static Bool unlinkTimer(TimerHandler *target)
+{
+	return unlinkFrom(&timerList, target) || unlinkFrom(&dueList, target);
+}
+
+static void deleteWithData(TimerHandler **link, void *cdata)
+{
+	while (*link) {
+		TimerHandler *h = *link;
+
+		if (h->clientData == cdata) {
+			*link = h->next;
+			wfree(h);
+		} else {
+			link = &h->next;
+		}
+	}
 }
 
 void WMDeleteTimerHandler(WMHandlerID handlerID)
@@ -123,18 +151,8 @@ void WMDeleteTimerHandler(WMHandlerID handlerID)
 
 void WMDeleteTimerWithClientData(void *cdata)
 {
-	TimerHandler **link = &timerList;
-
-	while (*link) {
-		TimerHandler *h = *link;
-
-		if (h->clientData == cdata) {
-			*link = h->next;
-			wfree(h);
-		} else {
-			link = &h->next;
-		}
-	}
+	deleteWithData(&timerList, cdata);
+	deleteWithData(&dueList, cdata);
 }
 
 Bool W_HaveTimerHandlers(void)
@@ -159,8 +177,10 @@ Bool W_CheckTimerHandlers(void)
 	long now = wgetmilliseconds();
 	Bool ran = False;
 	/* timers enqueued while running (persistent ones too) wait for the next call */
-	TimerHandler *due = NULL, **tail = &due;
+	TimerHandler **tail = &dueList;
 
+	while (*tail)
+		tail = &(*tail)->next;	/* a call inside a callback (a modal loop): after the outer ones */
 	while (timerList && timerList->when <= now) {
 		TimerHandler *h = timerList;
 
@@ -169,10 +189,10 @@ Bool W_CheckTimerHandlers(void)
 		*tail = h;
 		tail = &h->next;
 	}
-	while (due) {
-		TimerHandler *h = due;
+	while (dueList) {
+		TimerHandler *h = dueList;
 
-		due = h->next;
+		dueList = h->next;
 		h->next = NULL;
 		if (h->interval > 0) {
 			/* re-arm first so the callback may delete it */
@@ -205,17 +225,49 @@ WMHandlerID WMAddIdleHandler(WMCallback *callback, void *cdata)
 	return handler;
 }
 
+/* the handlers of the batches running that match (this one, or all with cdata): never called */
+static void markRunningIdle(IdleHandler *handler, void *cdata)
+{
+	IdleBatch *b;
+	IdleHandler *h;
+	WMArrayIterator iter;
+
+	for (b = runningIdle; b; b = b->outer)
+		WM_ITERATE_ARRAY(b->handlers, h, iter)
+			if (handler ? h == handler : h->clientData == cdata)
+				h->callback = NULL;
+}
+
 void WMDeleteIdleHandler(WMHandlerID handlerID)
 {
-	if (idleHandlers && handlerID)
+	if (handlerID == NULL)
+		return;
+	markRunningIdle(handlerID, NULL);
+	if (idleHandlers)
 		WMRemoveFromArray(idleHandlers, handlerID);
+}
+
+void WMDeleteIdleWithClientData(void *cdata)
+{
+	int i = 0;
+
+	markRunningIdle(NULL, cdata);
+	while (idleHandlers && i < WMGetArrayItemCount(idleHandlers)) {
+		IdleHandler *h = WMGetFromArray(idleHandlers, i);
+
+		if (h->clientData == cdata)
+			WMDeleteFromArray(idleHandlers, i);
+		else
+			i++;
+	}
 }
 
 Bool W_CheckIdleHandlers(void)
 {
 	WMArray *handlers;
 	IdleHandler *h;
-	WMArrayIterator iter;
+	IdleBatch batch;
+	int i;
 	Bool hadNotifications = W_HaveIdleNotifications();
 
 	W_FlushIdleNotificationQueue();
@@ -226,9 +278,15 @@ Bool W_CheckIdleHandlers(void)
 	/* idle handlers run once: take the current list, new ones wait */
 	handlers = idleHandlers;
 	idleHandlers = WMCreateArrayWithDestructor(4, wfree);
-	WM_ITERATE_ARRAY(handlers, h, iter) {
-		h->callback(h->clientData);
+	batch.handlers = handlers;
+	batch.outer = runningIdle;
+	runningIdle = &batch;
+	for (i = 0; i < WMGetArrayItemCount(handlers); i++) {
+		h = WMGetFromArray(handlers, i);
+		if (h->callback)
+			h->callback(h->clientData);
 	}
+	runningIdle = batch.outer;
 	WMFreeArray(handlers);
 	return True;
 }

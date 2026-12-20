@@ -853,6 +853,18 @@ WMTabViewItem *WMAddTabViewItemWithView(WMTabView *tPtr, WMView *view, int ident
 	return item;
 }
 
+WMBox *WMAddTabViewPage(WMTabView *tPtr, int identifier, const char *label)
+{
+	WMFrame *page = WMCreateFrame(tPtr);
+	WMBox *column = WMCreateColumnBox(page);
+
+	WMSetFrameRelief(page, WRFlat);
+	WMSetViewExpandsToParent(WMWidgetView(column), WMPanelMargin, WMPanelMargin, WMPanelMargin, WMPanelMargin);
+	WMMapWidget(column);
+	WMAddTabViewItemWithView(tPtr, WMWidgetView(page), identifier, label);
+	return column;
+}
+
 WMTabViewItem *WMTabViewItemAtPoint(WMTabView *tPtr, int x, int y)
 {
 	int i = tabAt(tPtr, x, y);

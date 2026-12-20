@@ -156,6 +156,21 @@ static WMButton *panelButton(WMScreen *scr, WMWidget *parent, const char *text, 
 	return b;
 }
 
+WMBox *WMAddDialogButtons(WMBox *column, const char *cancel, WMAction *cancelAction, const char *ok,
+			  WMAction *okAction, void *clientData)
+{
+	WMScreen *scr = WMWidgetScreen(column);
+	WMButton *buttons[2];
+
+	buttons[0] = panelButton(scr, (WMWidget *)column, cancel, False, cancelAction, clientData);
+	buttons[1] = panelButton(scr, (WMWidget *)column, ok, True, okAction, clientData);
+	if (buttons[0])
+		WMSetButtonKeyEquivalent(buttons[0], WK_Escape, 0);
+	if (buttons[1])
+		WMSetButtonKeyEquivalent(buttons[1], WK_Return, 0);
+	return createButtonRow(column, buttons, 2);
+}
+
 /* ------------------------------------------------------------------ */
 /* Alert panel                                                        */
 /* ------------------------------------------------------------------ */

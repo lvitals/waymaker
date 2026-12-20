@@ -126,6 +126,16 @@ WMProgressIndicator *WMCreateProgressIndicator(WMWidget *parent)
 	return pPtr;
 }
 
+WMSize W_ProgressIndicatorPreferredSize(WMWidget *w)
+{
+	WMSize size;
+
+	(void)w;
+	size.width = WMProgressLength;
+	size.height = WMProgressThickness;
+	return size;
+}
+
 void WMSetProgressIndicatorMinValue(WMProgressIndicator *pPtr, int value)
 {
 	pPtr->minValue = value;

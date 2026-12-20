@@ -39,6 +39,8 @@ typedef struct W_Box {
 	short borderWidth;
 	short spacing;	/* between two subviews */
 	unsigned int horizontal:1;
+	unsigned int homogeneous:1;	/* WMSetBoxHomogeneous: every subview as large as the largest */
+	WMArray *formLabels;	/* WMAddFormRow: the labels of its rows, as wide as the widest (retained views) */
 } Box;
 
 /*
@@ -84,7 +86,7 @@ static int itemAlong(Box *box, SubviewItem *s)
  */
 static int *measure(Box *box, int count, int across, int *totalFixed, int *expandCount)
 {
-	int *sizes = wmalloc(sizeof(int) * (size_t)count), i, visible = 0;
+	int *sizes = wmalloc(sizeof(int) * (size_t)count), i, visible = 0, largest = 0;
 
 	*totalFixed = 0;
 	*expandCount = 0;
@@ -100,6 +102,15 @@ static int *measure(Box *box, int count, int across, int *totalFixed, int *expan
 		if (!box->horizontal && across > 0 && s->fill && s->minSize == WMBoxNaturalSize && s->view->self &&
 		    W_WidgetMeasures(s->view->self) && (h = W_PreferredHeightForWidth(s->view->self, across)) >= 0)
 			sizes[i] = h;
+		largest = WMAX(largest, sizes[i]);
+	}
+	for (i = 0; i < count; i++) {
+		SubviewItem *s = WMGetFromArray(box->subviews, i);
+
+		if (!itemShown(s))
+			continue;
+		if (box->homogeneous)
+			sizes[i] = largest;
 		*totalFixed += sizes[i] + s->space;
 		if (s->expand)
 			(*expandCount)++;
@@ -143,12 +154,40 @@ static void placeItem(Box *box, SubviewItem *s, int pos, int size, int w, int h)
 	}
 }
 
+/* a homogeneous box: the room, past the spaces between them, shared alike by what shows */
+static int *shareAlike(Box *box, int *sizes, int count, int total, int totalFixed)
+{
+	int i, shown = 0, gaps = totalFixed, each, rest;
+
+	for (i = 0; i < count; i++) {
+		SubviewItem *s = WMGetFromArray(box->subviews, i);
+
+		if (itemShown(s)) {
+			gaps -= sizes[i];
+			shown++;
+		}
+	}
+	if (shown == 0)
+		return sizes;
+	each = (total - gaps) / shown;
+	rest = (total - gaps) % shown;
+	for (i = 0; i < count; i++) {
+		SubviewItem *s = WMGetFromArray(box->subviews, i);
+
+		if (itemShown(s))
+			sizes[i] = WMAX(1, each + (rest-- > 0 ? 1 : 0));
+	}
+	return sizes;
+}
+
 /* the sizes along the box for `total` (the room inside it): measured, the rest to the ones that expand */
 static int *distribute(Box *box, int count, int total, int across)
 {
 	int i, expandCount, totalFixed, extra;
 	int *sizes = measure(box, count, across, &totalFixed, &expandCount);
 
+	if (box->homogeneous)
+		return shareAlike(box, sizes, count, total, totalFixed);
 	extra = total - totalFixed;
 	/* hand out the extra space; capped items give back what they cannot use */
 	while (extra > 0 && expandCount > 0) {
@@ -214,6 +253,25 @@ static int *distribute(Box *box, int count, int total, int across)
 	return sizes;
 }
 
+/* the labels of the form rows as wide as the widest of them, measured again (their texts, their font) */
+static void alignFormLabels(Box *box)
+{
+	W_View *v;
+	WMArrayIterator iter;
+	unsigned widest = 0;
+
+	if (box->formLabels == NULL)
+		return;
+	WM_ITERATE_ARRAY(box->formLabels, v, iter) {
+		if (v->flags.dead)
+			continue;
+		v->preferred.width = 0;
+		widest = WMAX(widest, WMGetWidgetPreferredSize(v->self).width);
+	}
+	WM_ITERATE_ARRAY(box->formLabels, v, iter)
+		v->preferred.width = widest;
+}
+
 static void rearrange(Box *box)
 {
 	int count = WMGetArrayItemCount(box->subviews), i;
@@ -222,6 +280,7 @@ static void rearrange(Box *box)
 
 	if (count == 0)
 		return;
+	alignFormLabels(box);
 	w = (int)box->view->size.width - 2 * box->borderWidth;
 	h = (int)box->view->size.height - 2 * box->borderWidth;
 	total = box->horizontal ? w : h;
@@ -288,9 +347,10 @@ void W_RelayoutBox(WMWidget *w)
 WMSize W_BoxPreferredSize(WMWidget *w)
 {
 	Box *box = (Box *)w;
-	int count = WMGetArrayItemCount(box->subviews), i, along = 0, cross = 0, shown = 0;
+	int count = WMGetArrayItemCount(box->subviews), i, along = 0, cross = 0, shown = 0, largest = 0;
 	WMSize size;
 
+	alignFormLabels(box);
 	for (i = 0; i < count; i++) {
 		SubviewItem *s = WMGetFromArray(box->subviews, i);
 		WMSize p;
@@ -302,10 +362,20 @@ WMSize W_BoxPreferredSize(WMWidget *w)
 		c = (int)(box->horizontal ? p.height : p.width);
 		shown++;
 		along += itemAlong(box, s) + s->space;
+		largest = WMAX(largest, itemAlong(box, s));
 		if (s->minSize != WMBoxNaturalSize && !s->spacer)
 			/* a size given: kept across when it does not fill, else it takes what there is */
 			c = s->fill ? 0 : (int)(box->horizontal ? s->view->size.height : s->view->size.width);
 		cross = WMAX(cross, c);
+	}
+	if (box->homogeneous) {
+		/* each as large as the largest: the spaces after them kept */
+		for (along = 0, i = 0; i < count; i++) {
+			SubviewItem *s = WMGetFromArray(box->subviews, i);
+
+			if (itemShown(s))
+				along += largest + s->space;
+		}
 	}
 	if (shown > 1)
 		along += box->spacing * (shown - 1);
@@ -329,6 +399,7 @@ int W_BoxHeightForWidth(WMWidget *w, int width)
 
 	if (count == 0)
 		return 2 * box->borderWidth;
+	alignFormLabels(box);
 	if (inner < 1)
 		inner = 1;
 	if (!box->horizontal) {
@@ -370,6 +441,7 @@ static void handleEvents(WMEvent *event, void *data)
 
 	if (event->type == DestroyNotify) {
 		WMFreeArray(box->subviews);
+		WMFreeArray(box->formLabels);
 		wfree(box);
 	}
 }
@@ -513,4 +585,86 @@ void WMSetBoxHorizontal(WMBox *box, Bool flag)
 {
 	box->horizontal = flag ? 1 : 0;
 	rearrange(box);
+}
+
+void WMSetBoxHomogeneous(WMBox *box, Bool flag)
+{
+	box->homogeneous = flag ? 1 : 0;
+	rearrange(box);
+}
+
+/* --- the parts most windows are made of ---------------------------------- */
+
+WMBox *WMAddBoxRow(WMBox *column, Bool expand)
+{
+	WMBox *row = WMCreateRowBox(column);
+
+	WMAddBoxWidget(column, row, expand, True);
+	return row;
+}
+
+WMBox *WMAddBoxColumn(WMBox *row, Bool expand)
+{
+	WMBox *column = WMCreateColumnBox(row);
+
+	WMAddBoxWidget(row, column, expand, True);
+	return column;
+}
+
+WMBox *WMAddBoxFrame(WMBox *box, const char *title, Bool expand)
+{
+	WMFrame *frame = WMCreateFrame(box);
+	WMBox *column = WMCreateColumnBox(frame);
+	/* the title cuts the top of the relief: the rows start under it */
+	int top = title && *title ? (int)WMFontHeight(box->view->screen->normalFont) + WMSmallSpacing : WMPanelMargin;
+
+	WMSetFrameTitle(frame, title);
+	WMSetViewExpandsToParent(WMWidgetView(column), top, WMPanelMargin, WMPanelMargin, WMPanelMargin);
+	WMMapWidget(column);
+	WMAddBoxWidget(box, frame, expand, True);
+	return column;
+}
+
+static void releaseView(void *view)
+{
+	W_ReleaseView(view);
+}
+
+WMBox *WMAddFormRow(WMBox *column, const char *label, WMWidget *widget, Bool expand)
+{
+	WMBox *row = WMCreateRowBox(column);
+	WMLabel *l = WMCreateLabelWithText(row, label);
+
+	WMSetLabelTextAlignment(l, WARight);
+	WMAddBoxWidget(row, l, False, False);
+	WMAddBoxWidget(row, widget, expand, expand);
+	if (column->formLabels == NULL)
+		column->formLabels = WMCreateArrayWithDestructor(4, releaseView);
+	WMAddToArray(column->formLabels, W_RetainView(W_VIEW(l)));
+	WMAddBoxWidget(column, row, False, True);
+	return row;
+}
+
+WMBox *WMAddBoxGrid(WMBox *box, WMWidget **widgets, int count, int columns, Bool expand)
+{
+	WMBox *grid = WMCreateColumnBox(box);
+	int i, j;
+
+	WMSetBoxSpacing(grid, WMSmallSpacing);
+	WMSetBoxHomogeneous(grid, True);
+	for (i = 0; columns > 0 && i < count; i += columns) {
+		WMBox *row = WMCreateRowBox(grid);
+
+		WMSetBoxSpacing(row, WMSmallSpacing);
+		WMSetBoxHomogeneous(row, True);
+		for (j = 0; j < columns; j++) {
+			if (i + j < count)
+				WMAddBoxWidget(row, widgets[i + j], True, True);
+			else
+				WMAddBoxSpace(row, 0, True);	/* the last row: its cells under the others */
+		}
+		WMAddBoxWidget(grid, row, True, True);
+	}
+	WMAddBoxWidget(box, grid, expand, True);
+	return grid;
 }

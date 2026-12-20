@@ -513,6 +513,7 @@ void W_UnmapSubviews(W_View *view)
 void W_DestroyView(W_View *view)
 {
 	WMEvent ev;
+	void *self = view->self;	/* freed by its DestroyNotify handler: only its address is used after */
 
 	if (view->flags.destroying)
 		return;
@@ -539,7 +540,17 @@ void W_DestroyView(W_View *view)
 	W_ViewDestroyed(view);	/* focus, grabs, pointer */
 	W_DragViewDestroyed(view);
 	W_SelectionViewDestroyed(view);
+	/*
+	 * What was left for later about the view or its widget never comes: its timers and idle
+	 * work, the observers it registered and the observations of it (what a program forgot to
+	 * remove would otherwise run with a widget freed, or hear of another made at its address).
+	 */
 	WMDeleteTimerWithClientData(view);
+	WMDeleteIdleWithClientData(view);
+	if (self) {
+		WMDeleteTimerWithClientData(self);
+		WMDeleteIdleWithClientData(self);
+	}
 
 	memset(&ev, 0, sizeof(ev));
 	ev.type = DestroyNotify;
@@ -548,6 +559,11 @@ void W_DestroyView(W_View *view)
 	ev.time = W_CurrentTime();
 	W_CallEventHandlers(view, &ev);
 	WMRemoveNotificationObserver(view);
+	W_RemoveObservationsOfObject(view);
+	if (self) {
+		WMRemoveNotificationObserver(self);
+		W_RemoveObservationsOfObject(self);
+	}
 
 	if (view->parent) {
 		WMRemoveFromArray(view->parent->children, view);
@@ -655,6 +671,8 @@ void W_ResizeView(W_View *view, unsigned width, unsigned height)
 		view->delegate->didResize(view->delegate, view);
 	if (view->flags.notifySizeChanged)
 		WMPostNotificationName(WMViewSizeDidChangeNotification, view, NULL);
+	if (view->resizeAction)
+		view->resizeAction(view->self, view->resizeData);
 }
 
 void W_RaiseView(W_View *view)

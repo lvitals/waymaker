@@ -8,19 +8,17 @@
  * the whole window only at the largest zoom; the window keeps its size. The numbers take the largest size that
  * fits their tile, measured with the font in use. The title counts the moves.
  *
- *   puzzle                  on Wayland
- *   puzzle -snapshot FILE   the window, rendered to a PNG
+ *   puzzle                        on Wayland
+ *   puzzle -snapshot FILE [WxH]   the window, rendered to a PNG
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <WINGs/WINGs.h>
-#include <WINGs/WBackend.h>
 
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 #define MAX_SIZE (10 * 10)
 
@@ -230,32 +228,22 @@ static void buttonClick(WMWidget *w, void *ptr)
 	}
 }
 
-static void resizeObserver(void *self, WMNotification *notif)
-{
-	(void)self;
-	(void)notif;
-	LayoutTiles();
-}
-
-static void quit(WMWidget *self, void *data)
+/* resized or zoomed (a zoom at the minimum size changes no size) */
+static void resized(WMWidget *self, void *data)
 {
 	(void)self;
 	(void)data;
-	exit(0);
+	LayoutTiles();
 }
 
 int main(int argc, char **argv)
 {
 	WMScreen *scr;
-	const char *snap = NULL;
 	int x, y, i;
 
 	WMInitializeApplication("Puzzle", &argc, argv);
-	if (argc > 2 && strcmp(argv[1], "-snapshot") == 0)
-		snap = argv[2];
-	scr = snap ? WMCreateScreen(WMCreateHeadlessBackend(WIN_SIZE, WIN_SIZE)) : WMOpenScreen(NULL);
-	if (scr == NULL)
-		exit(1);
+	if ((scr = WMOpenApplicationScreen(&argc, argv)) == NULL)
+		return 1;
 
 	win = WMCreateWindow(scr, "puzzle");
 	WMResizeWidget(win, WIN_SIZE, WIN_SIZE);
@@ -266,11 +254,8 @@ int main(int argc, char **argv)
 		WMSetWidgetBackgroundColor(win, board);
 		WMReleaseColor(board);
 	}
-	WMSetWindowCloseAction(win, quit, NULL);
-	WMSetViewNotifySizeChanges(WMWidgetView(win), True);
-	WMAddNotificationObserver(resizeObserver, NULL, WMViewSizeDidChangeNotification, WMWidgetView(win));
-	/* a zoom at the minimum size changes no view size */
-	WMAddNotificationObserver(resizeObserver, NULL, WMWindowZoomDidChangeNotification, win);
+	WMSetWindowCloseAction(win, WMQuitAction, NULL);
+	WMSetWidgetResizeAction(win, resized, NULL);
 
 	for (i = y = 0; y < Size && i < Size * Size - 1; y++) {
 		for (x = 0; x < Size && i < Size * Size - 1; x++) {
@@ -296,21 +281,7 @@ int main(int argc, char **argv)
 			i++;
 		}
 	}
-	WMMapSubwidgets(win);
-	WMMapWidget(win);
-	WMRealizeWidget(win);
 	ResetGame();
 	LayoutTiles();
-	if (snap) {
-		RImage *img;
-
-		WMFlushScreen(scr);
-		img = WMHeadlessSnapshotSurface(W_ViewSurface(WMWidgetView(win)));
-		if (img == NULL || !RSaveImage(img, snap, "PNG"))
-			return 1;
-		RReleaseImage(img);
-		return 0;
-	}
-	WMScreenMainLoop(scr);
-	return 0;
+	return WMRunWindow(win);
 }

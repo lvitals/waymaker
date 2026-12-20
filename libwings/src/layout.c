@@ -4,7 +4,9 @@
  * Labels and buttons from their text in their font and their image,
  * tab views from their largest page under the row of tabs,
  * pop-up buttons from their longest item, text fields from their font,
- * boxes from what they hold. A widget given a size of its own
+ * sliders, progress indicators and color wells from the named metrics,
+ * scroll views and texts from rows and lines of their font, boxes from
+ * what they hold. A widget given a size of its own
  * (WMSetWidgetPreferredSize) keeps it; one this does not know keeps the
  * size it has. WMBox lays out with these sizes (WMAddBoxWidget) and a
  * window with a layout never gets smaller than its box needs
@@ -37,6 +39,10 @@ Bool W_WidgetMeasures(WMWidget *w)
 	case WC_Slider:
 	case WC_List:
 	case WC_Box:
+	case WC_ProgressIndicator:
+	case WC_ColorWell:
+	case WC_ScrollView:
+	case WC_Text:
 	case WC_MenuBar:
 	case WC_TabBar:
 		return True;
@@ -83,6 +89,18 @@ WMSize WMGetWidgetPreferredSize(WMWidget *w)
 		break;
 	case WC_List:
 		size = W_ListPreferredSize(w);
+		break;
+	case WC_ProgressIndicator:
+		size = W_ProgressIndicatorPreferredSize(w);
+		break;
+	case WC_ColorWell:
+		size = W_ColorWellPreferredSize(w);
+		break;
+	case WC_ScrollView:
+		size = W_ScrollViewPreferredSize(w);
+		break;
+	case WC_Text:
+		size = W_TextPreferredSize(w);
 		break;
 	case WC_Box:
 		size = W_BoxPreferredSize(w);

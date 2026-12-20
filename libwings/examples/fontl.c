@@ -6,18 +6,15 @@
  * code in decimal, hex, octal and UTF-8, and paging through Unicode. The
  * grid and the preview grow with the window.
  *
- *   fontl                  on Wayland
- *   fontl -snapshot FILE   the window, rendered to a PNG
+ *   fontl                        on Wayland
+ *   fontl -snapshot FILE [WxH]   the window, rendered to a PNG
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <WINGs/WINGs.h>
-#include <WINGs/WBackend.h>
 
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
 #define CELL 30			/* smallest size of a character button */
 #define GRID_X 34		/* left of the grid: room for the row headers */
@@ -103,20 +100,12 @@ static void pageClick(WMWidget *self, void *data)
 	showPage();
 }
 
-static void quit(WMWidget *self, void *data)
+static WMLabel *header(WMFont *font, const char *text, WMAlignment alignment)
 {
-	(void)self;
-	(void)data;
-	exit(0);
-}
-
-static WMLabel *header(WMWindow *win, WMFont *font, const char *text)
-{
-	WMLabel *l = WMCreateLabel(win);
+	WMLabel *l = WMCreateLabelWithText(win, text);
 
 	WMSetLabelFont(l, font);
-	WMSetLabelTextAlignment(l, WACenter);
-	WMSetLabelText(l, text);
+	WMSetLabelTextAlignment(l, alignment);
 	return l;
 }
 
@@ -171,10 +160,10 @@ static void layout(void)
 	WMResizeWidget(info, (unsigned)sideW, 120);
 }
 
-static void resized(void *self, WMNotification *notif)
+static void resized(WMWidget *self, void *data)
 {
 	(void)self;
-	(void)notif;
+	(void)data;
 	layout();
 }
 
@@ -182,15 +171,12 @@ int main(int argc, char **argv)
 {
 	WMButton *b;
 	WMFont *headFont, *monoFont;
-	const char *snap = NULL;
+	WMColor *white;
 	int i;
 
 	WMInitializeApplication("FontView", &argc, argv);
-	if (argc > 2 && strcmp(argv[1], "-snapshot") == 0)
-		snap = argv[2];
-	scr = snap ? WMCreateScreen(WMCreateHeadlessBackend(WIN_W, WIN_H)) : WMOpenScreen(NULL);
-	if (scr == NULL)
-		exit(1);
+	if ((scr = WMOpenApplicationScreen(&argc, argv)) == NULL)
+		return 1;
 	headFont = WMBoldSystemFontOfSize(scr, 11);
 	monoFont = WMCreateFont(scr, "Mono:pixelsize=13");
 	if (monoFont == NULL)
@@ -200,29 +186,24 @@ int main(int argc, char **argv)
 	WMResizeWidget(win, WIN_W, WIN_H);
 	WMSetWindowMinSize(win, WIN_W, WIN_H);
 	WMSetWindowTitle(win, "Font Chars");
-	WMSetWindowCloseAction(win, quit, NULL);
+	WMSetWindowCloseAction(win, WMQuitAction, NULL);
 
 	/* page bar: < U+0000 - U+00FF > */
-	b = prevButton = WMCreateButton(win, WBTMomentaryPush);
-	WMResizeWidget(b, 30, 24);
-	WMSetButtonText(b, "\xe2\x97\x80");
-	WMSetButtonAction(b, pageClick, (void *)(intptr_t)-1);
+	prevButton = WMCreateButtonWithText(win, WBTMomentaryPush, "\xe2\x97\x80", pageClick, (void *)(intptr_t)-1);
+	WMResizeWidget(prevButton, 30, 24);
 	pageLabel = WMCreateLabel(win);
 	WMSetLabelTextAlignment(pageLabel, WACenter);
 	WMSetLabelRelief(pageLabel, WRSunken);
-	b = nextButton = WMCreateButton(win, WBTMomentaryPush);
-	WMResizeWidget(b, 30, 24);
-	WMSetButtonText(b, "\xe2\x96\xb6");
-	WMSetButtonAction(b, pageClick, (void *)(intptr_t)1);
+	nextButton = WMCreateButtonWithText(win, WBTMomentaryPush, "\xe2\x96\xb6", pageClick, (void *)(intptr_t)1);
+	WMResizeWidget(nextButton, 30, 24);
 
 	/* column headers 0..F, row headers */
 	for (i = 0; i < 16; i++) {
 		char s[4];
 
 		snprintf(s, sizeof(s), "%X", (unsigned)i);
-		colHeads[i] = header(win, headFont, s);
-		rowHeads[i] = header(win, headFont, "");
-		WMSetLabelTextAlignment(rowHeads[i], WARight);
+		colHeads[i] = header(headFont, s, WACenter);
+		rowHeads[i] = header(headFont, "", WARight);
 	}
 
 	for (i = 0; i < 256; i++) {
@@ -238,12 +219,9 @@ int main(int argc, char **argv)
 	preview = WMCreateLabel(win);
 	WMSetLabelTextAlignment(preview, WACenter);
 	WMSetLabelRelief(preview, WRSunken);
-	{
-		WMColor *white = WMWhiteColor(scr);
-
-		WMSetWidgetBackgroundColor(preview, white);
-		WMReleaseColor(white);
-	}
+	white = WMWhiteColor(scr);
+	WMSetWidgetBackgroundColor(preview, white);
+	WMReleaseColor(white);
 	info = WMCreateLabel(win);
 	WMSetLabelFont(info, monoFont);
 	WMSetLabelWraps(info, True);
@@ -251,26 +229,7 @@ int main(int argc, char **argv)
 	layout();
 	WMSetButtonFont(prevButton, cellFont);
 	WMSetButtonFont(nextButton, cellFont);
-	WMSetViewNotifySizeChanges(WMWidgetView(win), True);
-	WMAddNotificationObserver(resized, NULL, WMViewSizeDidChangeNotification, WMWidgetView(win));
-	WMAddNotificationObserver(resized, NULL, WMWindowZoomDidChangeNotification, win);
-
+	WMSetWidgetResizeAction(win, resized, NULL);	/* resized or zoomed */
 	showPage();
-	WMRealizeWidget(win);
-	WMMapSubwidgets(win);
-	WMMapWidget(win);
-	if (snap) {
-		RImage *img;
-
-		WMFlushScreen(scr);
-		img = WMHeadlessSnapshotSurface(W_ViewSurface(WMWidgetView(win)));
-		if (img == NULL || !RSaveImage(img, snap, "PNG")) {
-			fprintf(stderr, "%s: could not write %s\n", argv[0], snap);
-			return 1;
-		}
-		RReleaseImage(img);
-		return 0;
-	}
-	WMScreenMainLoop(scr);
-	return 0;
+	return WMRunWindow(win);
 }
