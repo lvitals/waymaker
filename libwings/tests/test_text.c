@@ -86,10 +86,25 @@ static void testEditing(void)
 	CHECK_STR(s, "Hellowrld");
 	wfree(s);
 
+	/* by what a reader takes for a character: an e and its combining accent, an emoji joined by ZWJ */
+	tKey(win, WK_End, NULL, ControlMask);
+	tType(win, "e\xcc\x81\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb!");
+	tKey(win, WK_Left, NULL, 0);
+	tKey(win, WK_Left, NULL, 0);
+	CHECK_INT(WMGetTextInsertionPoint(text), 12);
+	tKey(win, WK_BackSpace, NULL, 0);
+	s = stream();
+	CHECK_STR(s, "Hellowrld\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb!");
+	wfree(s);
+	tKey(win, WK_Delete, NULL, 0);
+	s = stream();
+	CHECK_STR(s, "Hellowrld!");
+	wfree(s);
+
 	/* select all and replace */
 	tKey(win, 'a', "a", ControlMask);
 	s = WMGetTextSelectedStream(text);
-	CHECK_STR(s, "Hellowrld");
+	CHECK_STR(s, "Hellowrld!");
 	wfree(s);
 	tType(win, "new");
 	s = stream();

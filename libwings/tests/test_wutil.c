@@ -189,6 +189,33 @@ static void testStrings(void)
 	CHECK_INT(wutf8_encode(0x20ac, enc), 3);
 	CHECK(memcmp(enc, "\xe2\x82\xac", 3) == 0);
 	CHECK_INT(wutf8_prev("a\xc3\xa7", 3), 2);
+	/* grapheme clusters: e + combining acute, a flag, an emoji joined by ZWJ, a Hangul
+	 * syllable of jamo, a Devanagari conjunct, CR LF, and plain letters around */
+	{
+		static const char *const clusters[] = {
+			"e\xcc\x81", "\xf0\x9f\x87\xa7\xf0\x9f\x87\xb7",
+			"\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb", "\xe1\x84\x80\xe1\x85\xa1\xe1\x86\xa8",
+			"\xe0\xa4\x95\xe0\xa5\x8d\xe0\xa4\xb7", "\r\n", "a", "\xc3\xa7"
+		};
+		char all[128] = "";
+		size_t at = 0, len;
+		int i, n = (int)(sizeof(clusters) / sizeof(clusters[0]));
+
+		for (i = 0; i < n; i++)
+			strcat(all, clusters[i]);
+		len = strlen(all);
+		for (i = 0; i < n; i++) {
+			CHECK_INT(wutf8_next_grapheme(all + at, len - at), (int)strlen(clusters[i]));
+			at += strlen(clusters[i]);
+		}
+		for (i = n - 1; i >= 0; i--) {
+			CHECK_INT(wutf8_prev_grapheme(all, at), (int)strlen(clusters[i]));
+			at -= strlen(clusters[i]);
+		}
+		/* two flags are two clusters: the indicators pair up from the start */
+		CHECK_INT(wutf8_next_grapheme("\xf0\x9f\x87\xa7\xf0\x9f\x87\xb7\xf0\x9f\x87\xb5\xf0\x9f\x87\xb9", 16), 8);
+		CHECK_INT(wutf8_prev_grapheme("\xf0\x9f\x87\xa7\xf0\x9f\x87\xb7\xf0\x9f\x87\xb5\xf0\x9f\x87\xb9", 16), 8);
+	}
 	CHECK_INT(wutf8_decode("\xc0\xaf", 2, &cp), 2);	/* overlong */
 	CHECK_INT(cp, 0xFFFD);
 }

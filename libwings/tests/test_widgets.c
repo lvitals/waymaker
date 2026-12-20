@@ -464,6 +464,22 @@ static void testTextField(void)
 	CHECK_STR(s, "Ol, mundo");
 	wfree(s);
 
+	/* and by what a reader takes for a character: an e with a combining accent, a flag */
+	WMSetTextFieldText(t, "ae\xcc\x81\xf0\x9f\x87\xa7\xf0\x9f\x87\xb7z");
+	tKey(win, WK_Home, NULL, 0);
+	tKey(win, WK_Right, NULL, 0);
+	tKey(win, WK_Right, NULL, 0);
+	CHECK_INT(WMGetTextFieldCursorPosition(t), 4);
+	tKey(win, WK_Right, NULL, 0);
+	CHECK_INT(WMGetTextFieldCursorPosition(t), 12);
+	tKey(win, WK_BackSpace, NULL, 0);	/* the whole flag */
+	tKey(win, WK_Left, NULL, 0);
+	tKey(win, WK_Delete, NULL, 0);	/* the e and its accent */
+	s = WMGetTextFieldText(t);
+	CHECK_STR(s, "az");
+	wfree(s);
+	WMSetTextFieldText(t, "Ol, mundo");
+
 	/* selection with Shift, replace by typing */
 	tKey(win, WK_End, NULL, 0);
 	tKey(win, WK_Left, NULL, ShiftMask | ControlMask);

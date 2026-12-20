@@ -295,7 +295,7 @@ static void keyboardPage(WMBox *page)
 	WMSetLabelWraps(hint, True);
 	WMSetLabelTextAlignment(hint, WALeft);
 	/* as wide as the field over it, as tall as it wraps there */
-	WMSetWidgetPreferredSize(hint, (unsigned)WMLettersWidth(WMGetLabelFont(hint), WMFieldLetters), 0);
+	WMSetWidgetPreferredSize(hint, WMGetWidgetPreferredSize(keyField).width, 0);
 	WMAddBoxWidget(column, hint, False, True);
 }
 

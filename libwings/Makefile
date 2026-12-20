@@ -10,6 +10,8 @@
 #   make fonts NOTODIR=... ADWAITADIR=... CJKDIR=...  regenerate data/fonts (Waymaker Sans, Mono, Sans CJK, Sans Hebrew)
 #   make rgbtable RGB_H=.../WINGs/rgb.h               regenerate src/rgbtable.c
 #   make bidiclass BIDI_CLASSES=.../DerivedBidiClass.txt   regenerate src/bidiclass.c (Unicode's extracted UCD)
+#   make graphemeclass UCD=.../ucd   regenerate src/graphemeclass.c (auxiliary/, emoji/ and DerivedCoreProperties.txt)
+#   make shapingclass UCD=.../ucd    regenerate src/shapingclass.c (extracted/DerivedJoiningType.txt, Scripts.txt...)
 #   make webpdata RFC6386=.../rfc6386.txt RFC9649=.../rfc9649.txt   regenerate src/webpdata.c (the WebP decoders' tables)
 #   make brotlidata RFC7932=.../rfc7932.txt   regenerate src/brotlidata.c (the Brotli decoder's tables)
 #   make pot             po/libwings.pot from the texts marked _() and N_()
@@ -43,7 +45,7 @@ SOVERSION = 0
 
 UTIL_OBJS = src/memory.o src/string.o src/error.o src/findfile.o src/array.o \
 	src/hashtable.o src/data.o src/notification.o src/handlers.o \
-	src/proplist.o src/userdefaults.o src/i18n.o src/catalog.o
+	src/proplist.o src/userdefaults.o src/i18n.o src/catalog.o src/grapheme.o src/graphemeclass.o
 
 # the languages with translations: po/<language>.po (Waymaker's other components the same)
 LANGUAGES = de es fr he ja pt_BR
@@ -54,7 +56,7 @@ RASTER_OBJS = src/flate.o src/crypto.o src/raster.o src/gradient.o src/transform
 	src/gif.o src/bmp.o src/tiff.o \
 	src/jxl.o src/convert.o src/xml.o src/path.o src/svg.o src/load.o src/rgbtable.o
 
-CORE_OBJS = src/fontdata.o src/effects.o src/docktile.o src/fontraster.o src/otfont.o src/type1.o src/fontnames.o src/fontdb.o src/bidi.o src/bidiclass.o src/desktop.o src/userdirs.o src/defaultterminal.o src/iconwatch.o src/mime.o src/desktopsessions.o src/desktopcolors.o src/xdgmenu.o src/sessionpower.o src/dbus.o src/vkeyboard.o src/wkeyboardview.o src/accessibility.o src/accounts.o src/accountchange.o src/icontheme.o src/sysimages.o src/vectoricons.o src/scalableicons.o src/wcolor.o src/wfont.o \
+CORE_OBJS = src/fontdata.o src/effects.o src/docktile.o src/fontraster.o src/otfont.o src/type1.o src/fontnames.o src/fontdb.o src/bidi.o src/bidiclass.o src/shape.o src/shapingclass.o src/otlayout.o src/desktop.o src/userdirs.o src/defaultterminal.o src/iconwatch.o src/mime.o src/desktopsessions.o src/desktopcolors.o src/xdgmenu.o src/sessionpower.o src/dbus.o src/vkeyboard.o src/wkeyboardview.o src/accessibility.o src/accounts.o src/accountchange.o src/icontheme.o src/sysimages.o src/vectoricons.o src/scalableicons.o src/wcolor.o src/wfont.o \
 	src/wpixmap.o src/painter.o src/view.o src/event.o src/touch.o src/screen.o \
 	src/headless.o src/widgets.o src/selection.o src/balloon.o \
 	src/dragdrop.o src/wlwire.o src/wayland.o src/xkbmap.o src/keysymtab.o
@@ -82,12 +84,12 @@ PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
 	include/WINGs/WCanvas.h include/WINGs/WSegment.h include/WINGs/WDockLook.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h include/WINGs/WAudio.h include/WINGs/WCmdJob.h include/WINGs/WNetConf.h include/WINGs/WNetPanel.h \
 	include/WINGs/WBtConf.h include/WINGs/WBtPanel.h include/WINGs/WPowerSupply.h include/WINGs/WDockApps.h include/WINGs/WBacklight.h include/WINGs/WScreenMap.h include/WINGs/WCapture.h include/WINGs/WWaymaker.h include/WINGs/WClipboard.h include/wraster.h $(FORMAT_HEADERS)
 PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/type1.h src/WINGsP.h src/fontdata.h \
-	src/sysimages.h src/bidi.h src/wlwire.h src/xkbmap.h
+	src/sysimages.h src/bidi.h src/grapheme.h src/shape.h src/wlwire.h src/xkbmap.h
 
 TESTS = tests/test_wutil tests/test_proplist tests/test_raster tests/test_crypto tests/test_core \
-	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_path tests/test_docklook tests/test_look
+	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_path tests/test_docklook tests/test_look tests/test_shape
 TEST_OBJS = tests/test_wutil.o tests/test_proplist.o tests/test_raster.o tests/test_crypto.o tests/test_core.o \
-	tests/test_widgets.o tests/test_text.o tests/test_panels.o tests/test_fonts.o tests/test_desktop.o tests/test_effects.o tests/test_dock.o tests/test_canvas.o tests/test_vkeyboard.o tests/test_touch.o tests/test_bidi.o tests/test_language.o tests/test_layout.o tests/test_access.o tests/test_accounts.o tests/test_mime.o tests/test_secrets.o tests/test_dbus.o tests/test_path.o tests/test_docklook.o tests/test_look.o
+	tests/test_widgets.o tests/test_text.o tests/test_panels.o tests/test_fonts.o tests/test_desktop.o tests/test_effects.o tests/test_dock.o tests/test_canvas.o tests/test_vkeyboard.o tests/test_touch.o tests/test_bidi.o tests/test_language.o tests/test_layout.o tests/test_access.o tests/test_accounts.o tests/test_mime.o tests/test_secrets.o tests/test_dbus.o tests/test_path.o tests/test_docklook.o tests/test_look.o tests/test_shape.o
 
 EXAMPLES = examples/gallery examples/colorpick examples/fontl examples/puzzle \
 	examples/wmquery examples/wmfile examples/mywidget examples/wmapps examples/calc \
@@ -172,6 +174,9 @@ tests/test_path: tests/test_path.o libwings.a
 
 tests/test_fonts: tests/test_fonts.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_fonts.o libwings.a $(LIBS)
+
+tests/test_shape: tests/test_shape.o libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_shape.o libwings.a $(LIBS)
 
 tests/test_panels: tests/test_panels.o libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_panels.o libwings.a $(LIBS)
@@ -283,7 +288,7 @@ gallery: examples/gallery
 
 # --- tools ---------------------------------------------------------------
 
-tools: tools/genfont tools/genrgb tools/genbidi tools/genkeysyms tools/genwebp tools/genbrotli tools/mkfonts tools/po2c tools/compdb
+tools: tools/genfont tools/genrgb tools/genbidi tools/gengrapheme tools/genshaping tools/genkeysyms tools/genwebp tools/genbrotli tools/mkfonts tools/po2c tools/compdb
 
 tools/genfont: tools/genfont.c
 	$(CC) $(CFLAGS) -o $@ tools/genfont.c -lm
@@ -291,6 +296,10 @@ tools/genrgb: tools/genrgb.c
 	$(CC) $(CFLAGS) -o $@ tools/genrgb.c
 tools/genbidi: tools/genbidi.c
 	$(CC) $(CFLAGS) -o $@ tools/genbidi.c
+tools/gengrapheme: tools/gengrapheme.c
+	$(CC) $(CFLAGS) -o $@ tools/gengrapheme.c
+tools/genshaping: tools/genshaping.c
+	$(CC) $(CFLAGS) -o $@ tools/genshaping.c
 tools/genwebp: tools/genwebp.c
 	$(CC) $(CFLAGS) -o $@ tools/genwebp.c
 tools/genbrotli: tools/genbrotli.c
@@ -326,6 +335,14 @@ fonts: tools/mkfonts
 
 bidiclass: tools/genbidi
 	tools/genbidi $(BIDI_CLASSES) > src/bidiclass.c.new && mv src/bidiclass.c.new src/bidiclass.c
+
+graphemeclass: tools/gengrapheme
+	tools/gengrapheme $(UCD)/auxiliary/GraphemeBreakProperty.txt $(UCD)/emoji/emoji-data.txt \
+		$(UCD)/DerivedCoreProperties.txt > src/graphemeclass.c.new && mv src/graphemeclass.c.new src/graphemeclass.c
+
+shapingclass: tools/genshaping
+	tools/genshaping $(UCD)/extracted/DerivedJoiningType.txt $(UCD)/Scripts.txt $(UCD)/PropertyValueAliases.txt \
+		$(UCD)/DerivedCoreProperties.txt > src/shapingclass.c.new && mv src/shapingclass.c.new src/shapingclass.c
 
 # the tables of the WebP decoders (src/webpdata.c) from the texts of RFC 6386 and RFC 9649 (www.rfc-editor.org)
 webpdata: tools/genwebp
@@ -408,8 +425,8 @@ uninstall:
 
 clean:
 	rm -f libwings.a libwings.so libwings.so.$(SOVERSION) libwings.so.$(VERSION) $(OBJS) \
-		$(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genkeysyms tools/mkfonts tools/po2c tools/compdb src/catalog.c \
+		$(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genbidi tools/gengrapheme tools/genshaping tools/genkeysyms tools/mkfonts tools/po2c tools/compdb src/catalog.c \
 		$(EXAMPLES) $(EXAMPLE_OBJS) tests/*.png
 	rm -rf tests/accounts.tmp tests/sessions.tmp
 
-.PHONY: all test check check-exports keysyms tools fontdata rgbtable bidiclass webpdata brotlidata fonts pot install install-so uninstall clean examples FORCE
+.PHONY: all test check check-exports keysyms tools fontdata rgbtable bidiclass graphemeclass shapingclass webpdata brotlidata fonts pot install install-so uninstall clean examples FORCE

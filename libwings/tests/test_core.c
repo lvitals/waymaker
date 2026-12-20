@@ -777,6 +777,47 @@ static void testPalette(void)
 	WMDestroyWidget(win);
 }
 
+/* a fractional scale (wp_fractional_scale_v1): the surface's pixels at the device size, rounded,
+ * what is in it where its units fall */
+static void testFractionalScale(void)
+{
+	WMWindow *w = WMCreateWindow(tScreen, "scaled");
+	WMFrame *f;
+	WMColor *red = WMCreateRGBColor(tScreen, 0xffff, 0, 0, True);
+	WMSurface *s;
+	RImage *img;
+
+	WMResizeWidget(w, 101, 51);
+	f = WMCreateFrame(w);
+	WMSetFrameRelief(f, WRFlat);
+	WMMoveWidget(f, 10, 10);
+	WMResizeWidget(f, 20, 20);
+	WMSetWidgetBackgroundColor(f, red);
+	WMReleaseColor(red);
+	WMRealizeWidget(w);
+	WMMapSubwidgets(w);
+	WMMapWidget(w);
+	WMHeadlessSetScale(WMScreenBackend(tScreen), 1.5);
+	s = W_ViewSurface(WMWidgetView(w));
+	CHECK_INT(s->pixelWidth, 152);	/* 151.5 */
+	CHECK_INT(s->pixelHeight, 77);	/* 76.5 */
+	img = WMSnapshotWindow(w);
+	CHECK(img != NULL);
+	if (img) {
+		int bpp = img->format == RRGBAFormat ? 4 : 3;
+
+		CHECK_INT(img->width, 152);
+		/* the frame from unit 10 to 30: device pixels 15 to 45 */
+		CHECK_INT(img->data[(16 * img->width + 16) * bpp], 0xff);
+		CHECK_INT(img->data[(44 * img->width + 44) * bpp], 0xff);
+		CHECK(img->data[(13 * img->width + 13) * bpp + 1] != 0);	/* the window's face, not red */
+		CHECK(img->data[(46 * img->width + 46) * bpp + 1] != 0);
+		RReleaseImage(img);
+	}
+	WMHeadlessSetScale(WMScreenBackend(tScreen), 1.0);
+	WMDestroyWidget(w);
+}
+
 /* a picture at the device's resolution lands one to one, at any scale */
 static void testDeviceARGB(void)
 {
@@ -1030,6 +1071,7 @@ int main(void)
 	RUN(testBalloonPlacement);
 	RUN(testPalette);
 	RUN(testDeviceARGB);
+	RUN(testFractionalScale);
 	RUN(testLines);
 	RUN(testSessionPower);
 	RUN(testDeadKeys);

@@ -5,6 +5,7 @@
  */
 #include "WINGsP.h"
 #include "bidi.h"
+#include "shape.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -333,6 +334,23 @@ const char *WMGetFontFamily(WMFont *font)
 	return font->family;
 }
 
+struct W_FileGlyph {
+	unsigned serial, index;	/* the font file's serial (0: empty), the glyph's index in it */
+	int flags;
+	W_Glyph *glyph;
+};
+
+static void freeFileGlyphs(WMFont *font)
+{
+	unsigned i;
+
+	for (i = 0; i < font->fileGlyphCap; i++)
+		W_FreeGlyph(font->fileGlyphs[i].glyph);
+	wfree(font->fileGlyphs);
+	font->fileGlyphs = NULL;
+	font->fileGlyphCap = font->fileGlyphCount = 0;
+}
+
 WMFont *WMRetainFont(WMFont *font)
 {
 	if (font)
@@ -351,6 +369,8 @@ void WMReleaseFont(WMFont *font)
 	for (i = 0; i < font->glyphCap; i++)
 		W_FreeGlyph(font->glyphs[i]);
 	wfree(font->glyphs);
+	freeFileGlyphs(font);
+	W_FreeShapeCache(font->shapeCache);
 	wfree(font->name);
 	wfree(font);
 }
@@ -533,6 +553,74 @@ static W_Glyph *makeGlyph(WMFont *font, unsigned int cp)
 	return NULL;
 }
 
+W_FontFile *W_FontSourceFor(WMFont *font, unsigned int cp, unsigned *glyph)
+{
+	W_FontFile *other;
+
+	*glyph = 0;
+	if (font->file) {
+		if ((*glyph = W_FontFileGlyphIndex(font->file, cp)) != 0)
+			return font->file;
+	} else if (findOutline(font->face, cp)) {
+		return NULL;
+	} else {
+		const W_FaceData *face = findFace(strcmp(font->face->family, "mono") == 0 ? "sans" : "mono",
+						  font->face->style);
+
+		if (face && findOutline(face, cp))
+			return NULL;
+	}
+	if (cp >= 0x20 && (other = W_FallbackFont(cp, font->mono, glyph)) != NULL)
+		return other;
+	*glyph = 0;
+	return NULL;
+}
+
+static unsigned fileGlyphSlot(WMFont *font, unsigned serial, unsigned index, int flags)
+{
+	unsigned i = ((serial * 31u + index) * 2654435761u ^ (unsigned)flags) & (font->fileGlyphCap - 1);
+
+	while (font->fileGlyphs[i].serial &&
+	       (font->fileGlyphs[i].serial != serial || font->fileGlyphs[i].index != index ||
+		font->fileGlyphs[i].flags != flags))
+		i = (i + 1) & (font->fileGlyphCap - 1);
+	return i;
+}
+
+const W_Glyph *W_FontFileGlyph(WMFont *font, W_FontFile *file, unsigned index, unsigned int cp)
+{
+	unsigned serial = W_FontFileSerial(file), i;
+	int flags = cp ? markFlags(font, cp) : 0;
+	W_Glyph *g;
+
+	if (font->fileGlyphCap) {
+		i = fileGlyphSlot(font, serial, index, flags);
+		if (font->fileGlyphs[i].serial)
+			return font->fileGlyphs[i].glyph;
+	}
+	g = fileGlyph(file, index, font->pixelSize, flags);
+	if (g == NULL)
+		return NULL;
+	if ((font->fileGlyphCount + 1) * 4 > font->fileGlyphCap * 3) {
+		struct W_FileGlyph *old = font->fileGlyphs;
+		unsigned oldCap = font->fileGlyphCap, j;
+
+		font->fileGlyphCap = oldCap ? oldCap * 2 : 256;
+		font->fileGlyphs = wmalloc(sizeof(struct W_FileGlyph) * font->fileGlyphCap);
+		for (j = 0; j < oldCap; j++)
+			if (old[j].serial)
+				font->fileGlyphs[fileGlyphSlot(font, old[j].serial, old[j].index, old[j].flags)] = old[j];
+		wfree(old);
+	}
+	i = fileGlyphSlot(font, serial, index, flags);
+	font->fileGlyphs[i].serial = serial;
+	font->fileGlyphs[i].index = index;
+	font->fileGlyphs[i].flags = flags;
+	font->fileGlyphs[i].glyph = g;
+	font->fileGlyphCount++;
+	return g;
+}
+
 const W_Glyph *W_FontGlyph(WMFont *font, unsigned int cp)
 {
 	W_Glyph *g;
@@ -596,27 +684,9 @@ Bool WMFontHasGlyph(WMFont *font, unsigned int codepoint)
 
 int WMWidthOfString(WMFont *font, const char *text, int length)
 {
-	int width = 0, i = 0;
-
 	if (text == NULL || font == NULL)
 		return 0;
-	if (length < 0)
-		length = (int)strlen(text);
-	while (i < length) {
-		unsigned int cp;
-		const W_Glyph *g;
-		int n = wutf8_decode(text + i, (size_t)(length - i), &cp);
-
-		if (n <= 0)
-			break;
-		if (cp == '\t')
-			cp = ' ';
-		g = W_IsBidiControl(cp) ? NULL : W_FontGlyph(font, cp);	/* LRM, RLE...: not drawn */
-		if (g)
-			width += g->advance;
-		i += n;
-	}
-	return width;
+	return W_ShapedWidth(font, text, length);	/* as drawn: shaped, the controls of direction left out */
 }
 
 void WMGetScaleBaseFromSystemFont(WMScreen *scr, int *alphabetWidth, int *fontHeight)
@@ -802,6 +872,8 @@ static void transplant(WMFont *dst, WMFont *src)
 	for (i = 0; i < dst->glyphCap; i++)
 		W_FreeGlyph(dst->glyphs[i]);
 	wfree(dst->glyphs);
+	freeFileGlyphs(dst);
+	W_FreeShapeCache(dst->shapeCache);
 	wfree(dst->family);
 	wfree(dst->name);
 	WMReleaseFont(dst->scaled);
@@ -817,6 +889,10 @@ static void transplant(WMFont *dst, WMFont *src)
 	dst->glyphs = src->glyphs;
 	dst->glyphCap = src->glyphCap;
 	dst->glyphCount = src->glyphCount;
+	dst->fileGlyphs = src->fileGlyphs;
+	dst->fileGlyphCap = src->fileGlyphCap;
+	dst->fileGlyphCount = src->fileGlyphCount;
+	dst->shapeCache = src->shapeCache;	/* its glyphs are the ones moved */
 	dst->scaled = NULL;
 	dst->scaledFor = 0;
 	WMReleaseFont(src->scaled);

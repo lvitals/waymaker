@@ -3,10 +3,11 @@
  *
  * Text is kept and edited in logical order, the order it is typed and
  * read; Hebrew and Arabic are drawn from right to left, the digits and
- * Latin words inside them from left to right. W_PaintGlyphs draws a line
- * through W_BidiLayout when W_BidiNeeded says it holds such letters, so
- * every label, button, menu and title follows; the text field places its
- * caret and selection with W_BidiCaretX and W_BidiOffsetAtX.
+ * Latin words inside them from left to right. A line is shaped (shape.c)
+ * in the levels and the order W_BidiLayout gives when W_BidiNeeded says it
+ * holds such letters, so every label, button, menu and title follows; the
+ * text field places its caret and selection with W_BidiCaretX and
+ * W_BidiOffsetAtX (shape.c).
  *
  * What is done: the paragraph level (P2, P3), the explicit embeddings,
  * overrides and isolates (X1-X9), the weak types (W1-W7), the neutral
@@ -521,72 +522,4 @@ void W_BidiFree(W_BidiLine *line)
 	wfree(line->bytes);
 	wfree(line->level);
 	memset(line, 0, sizeof(*line));
-}
-
-static int advanceOf(WMFont *font, unsigned cp)
-{
-	const W_Glyph *g;
-
-	if (cp == '\t')
-		cp = ' ';
-	g = W_FontGlyph(font, cp);
-	return g ? g->advance : 0;
-}
-
-int W_BidiCaretX(WMFont *font, const char *text, int length, int pos)
-{
-	W_BidiLine line;
-	int k, x = 0, found = -1, at = 0, after = -1;
-
-	if (text == NULL || font == NULL)
-		return 0;
-	if (length < 0)
-		length = (int)strlen(text);
-	if (!W_BidiNeeded(text, length))
-		return WMWidthOfString(font, text, pos < length ? pos : length);
-	W_BidiLayout(text, length, -1, &line);
-	for (k = 0; k < line.count; k++) {
-		int w = advanceOf(font, line.cp[k]);
-
-		/* the caret follows the letter before it: at its end in its direction */
-		if (line.offset[k] + line.bytes[k] == pos)
-			found = (line.level[k] & 1) ? x : x + w;
-		if (line.offset[k] == pos)
-			after = (line.level[k] & 1) ? x + w : x;
-		at = x += w;
-	}
-	if (found < 0)
-		found = after >= 0 ? after : (line.baseLevel ? 0 : at);
-	if (line.count == 0)
-		found = 0;
-	W_BidiFree(&line);
-	return found;
-}
-
-int W_BidiOffsetAtX(WMFont *font, const char *text, int length, int x)
-{
-	W_BidiLine line;
-	int k, pen = 0, best;
-
-	if (text == NULL || font == NULL)
-		return 0;
-	if (length < 0)
-		length = (int)strlen(text);
-	W_BidiLayout(text, length, -1, &line);
-	best = line.count == 0 ? 0 : -1;
-	for (k = 0; k < line.count && best < 0; k++) {
-		int w = advanceOf(font, line.cp[k]);
-		Bool rtl = line.level[k] & 1, leftHalf = x < pen + w / 2;
-
-		if (x < pen + w || k == line.count - 1) {
-			if (x >= pen + w)	/* past the last one */
-				leftHalf = False;
-			if (x < 0 && k == 0)
-				leftHalf = True;
-			best = leftHalf == !rtl ? line.offset[k] : line.offset[k] + line.bytes[k];
-		}
-		pen += w;
-	}
-	W_BidiFree(&line);
-	return best < 0 ? length : best;
 }

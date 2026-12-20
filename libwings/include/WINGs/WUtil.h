@@ -97,6 +97,11 @@ int wutf8_decode(const char *s, size_t len, unsigned int *codepoint);
 int wutf8_encode(unsigned int codepoint, char out[4]);
 int wutf8_next(const char *s, size_t len);	/* bytes in the char at s */
 int wutf8_prev(const char *s, size_t pos);	/* bytes in the char before pos */
+/* the same for what a reader takes for one character (a grapheme cluster, Unicode UAX #29): an
+ * e and its combining accent, a flag, an emoji joined by ZWJ, a Hangul syllable, an Indic conjunct.
+ * s is at a boundary; for the one before pos, pos is */
+int wutf8_next_grapheme(const char *s, size_t len);
+int wutf8_prev_grapheme(const char *s, size_t pos);
 size_t wutf8_length(const char *s);	/* number of code points */
 /* the text as valid UTF-8: what is not (a byte of a picture, half a character) as U+FFFD; new string */
 char *wutf8_valid(const char *s);

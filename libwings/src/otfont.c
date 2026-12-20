@@ -23,6 +23,7 @@
 #include "WINGsP.h"
 #include <WINGs/WFontFile.h>
 #include "type1.h"
+#include "shape.h"
 
 #include <fcntl.h>
 #include <limits.h>
@@ -104,6 +105,10 @@ struct W_FontFile {
 	double width;		/* the advance the last charstring gave */
 	/* color bitmaps */
 	size_t cblc, cbdt, cblcLen, cbdtLen;
+	/* text layout (GSUB, GDEF; 0: none) and what otlayout.c keeps of them */
+	size_t gsub, gsubLen, gpos, gposLen, gdef, gdefLen;
+	void *layoutCache;
+	unsigned serial;	/* this font among all opened, never reused: what glyph caches know it by */
 	/* variations (fvar, avar, gvar, HVAR; 0: none) and the instance's normalized coordinates (NULL: the default) */
 	size_t fvar, avar, gvar, hvar;
 	int axisCount;
@@ -118,6 +123,13 @@ struct W_FontFile {
 	int depth;
 	Bool bad;
 };
+
+static unsigned nextSerial(void)
+{
+	static unsigned serial;
+
+	return ++serial;
+}
 
 /* --- bounds checked reading ------------------------------------------- */
 
@@ -690,6 +702,8 @@ W_FontFile *W_FontFileInstance(W_FontFile *f, const W_FontAxisValue *values, int
 	v->owned = NULL;
 	v->path = NULL;
 	v->pathLen = v->pathCap = 0;
+	v->layoutCache = NULL;
+	v->serial = nextSerial();
 	v->coords = wmalloc(sizeof(double) * (size_t)n);
 	for (int i = 0; i < n; i++) {
 		double value = axes[i].def, c = 0;
@@ -2095,6 +2109,9 @@ static Bool openSfnt(W_FontFile *f, int faceIndex, Bool embedded)
 	f->gvar = findTable(&f->b, dir, "gvar", NULL);
 	f->hvar = findTable(&f->b, dir, "HVAR", NULL);
 	f->axisCount = f->fvar && u16(&f->b, f->fvar + 10) >= 16 ? (int)u16(&f->b, f->fvar + 8) : 0;
+	f->gsub = findTable(&f->b, dir, "GSUB", &f->gsubLen);
+	f->gdef = findTable(&f->b, dir, "GDEF", &f->gdefLen);
+	f->gpos = findTable(&f->b, dir, "GPOS", &f->gposLen);
 	f->cblc = findTable(&f->b, dir, "CBLC", &f->cblcLen);
 	f->cbdt = findTable(&f->b, dir, "CBDT", &f->cbdtLen);
 	if (!(f->cblc && f->cbdt))
@@ -2127,6 +2144,7 @@ W_FontFile *W_OpenFontFile(const char *path, int faceIndex)
 	if (map == MAP_FAILED)
 		return NULL;
 	f = wmalloc(sizeof(W_FontFile));
+	f->serial = nextSerial();
 	f->map = map;
 	f->mapSize = (size_t)st.st_size;
 	f->b.data = map;
@@ -2148,6 +2166,7 @@ static W_FontFile *openType1(const unsigned char *data, size_t size)
 	if (type1 == NULL)
 		return NULL;
 	f = wmalloc(sizeof(W_FontFile));
+	f->serial = nextSerial();
 	f->type1 = type1;
 	f->unitsPerEm = W_Type1UnitsPerEm(type1);
 	f->numGlyphs = W_Type1GlyphCount(type1);
@@ -2173,6 +2192,7 @@ W_FontFile *W_OpenFontData(const unsigned char *data, size_t size, int faceIndex
 	if (W_IsType1Font(data, size))
 		return faceIndex == 0 ? openType1(data, size) : NULL;
 	f = wmalloc(sizeof(W_FontFile));
+	f->serial = nextSerial();
 	f->owned = wmalloc(size);
 	memcpy(f->owned, data, size);
 	f->b.data = f->owned;
@@ -2195,10 +2215,39 @@ void W_CloseFontFile(W_FontFile *f)
 	if (f->map)
 		munmap(f->map, f->mapSize);
 	W_CloseType1Font(f->type1);
+	W_FreeLayoutCache(f->layoutCache);
 	wfree(f->owned);
 	wfree(f->coords);
 	wfree(f->path);
 	wfree(f);
+}
+
+const unsigned char *W_FontFileTable(W_FontFile *f, const char *tag, size_t *length)
+{
+	size_t off = 0, len = 0;
+
+	if (strcmp(tag, "GSUB") == 0) {
+		off = f->gsub;
+		len = f->gsubLen;
+	} else if (strcmp(tag, "GPOS") == 0) {
+		off = f->gpos;
+		len = f->gposLen;
+	} else if (strcmp(tag, "GDEF") == 0) {
+		off = f->gdef;
+		len = f->gdefLen;
+	}
+	*length = off ? len : 0;
+	return off ? f->b.data + off : NULL;
+}
+
+void **W_FontFileLayoutCache(W_FontFile *f)
+{
+	return &f->layoutCache;
+}
+
+unsigned W_FontFileSerial(W_FontFile *f)
+{
+	return f->serial;
 }
 
 int W_FontFileUnitsPerEm(W_FontFile *f)

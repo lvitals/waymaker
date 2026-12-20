@@ -98,6 +98,9 @@ struct W_Font {
 	/* rasterized glyphs, open addressing by code point */
 	W_Glyph **glyphs;
 	unsigned glyphCap, glyphCount;
+	struct W_FileGlyph *fileGlyphs;	/* the glyphs by their index in a font file (W_FontFileGlyph): shaped text */
+	unsigned fileGlyphCap, fileGlyphCount;
+	struct W_ShapeCache *shapeCache;	/* the lines shaped last (shape.c) */
 	struct W_Font *scaled;	/* the same font for the last painter scale */
 	double scaledFor;
 };
@@ -869,6 +872,11 @@ void W_ReleaseFonts(WMScreen *scr);
 Bool W_RefreshFonts(WMScreen *scr);	/* the fonts chosen or the language changed: True when made again */
 void W_ReleaseDecorations(WMScreen *scr);
 const W_Glyph *W_FontGlyph(WMFont *font, unsigned int codepoint);
+/* the installed font that draws codepoint in this one (its own, or the one it falls back to), the glyph's
+ * index in it; NULL when a built-in face or the replacement character does (W_FontGlyph) */
+struct W_FontFile *W_FontSourceFor(WMFont *font, unsigned int codepoint, unsigned *glyph);
+/* a glyph of a font file at this font's size; codepoint: the character it is cmap's glyph of, 0 none */
+const W_Glyph *W_FontFileGlyph(WMFont *font, struct W_FontFile *file, unsigned glyph, unsigned int codepoint);
 /* rasterizes a glyph outline of `face` at `pixelSize` (fontraster.c) */
 /* W_RASTER_STRONG_MARK: a quote mark, its strokes made readable at text sizes (fontraster.c) */
 #define W_RASTER_STRONG_MARK 1

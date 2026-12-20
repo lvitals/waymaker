@@ -18,6 +18,7 @@ tests/test_bidi
 tests/test_canvas
 tests/test_docklook
 tests/test_look
+tests/test_shape
 tests/test_language
 tests/test_layout
 tests/test_touch
@@ -55,6 +56,8 @@ examples/layout
 tools/genfont
 tools/genrgb
 tools/genbidi
+tools/gengrapheme
+tools/genshaping
 tools/genkeysyms
 tools/mkfonts
 tools/po2c

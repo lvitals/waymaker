@@ -9,6 +9,7 @@
  */
 #include "WINGsP.h"
 #include "bidi.h"
+#include "shape.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -860,38 +861,23 @@ void W_PaintGlyphs(WMPainter *p, WMFont *font, uint32_t color, int x, int baseli
 		   const char *text, int length)
 {
 	WMFont *f = W_ScaledFont(font, p->scale);
-	int i = 0, pen = W_PainterDevice(p, x + p->ox), base = W_PainterDevice(p, baseline + p->oy);
+	int i, pen = W_PainterDevice(p, x + p->ox), base = W_PainterDevice(p, baseline + p->oy);
 	int cx0, cy0, cx1, cy1;
-	W_BidiLine line;
-	Bool bidi = W_BidiNeeded(text, length);
+	W_ShapedLine line;
 
-	/* Hebrew, Arabic: in the order they are read, drawn from right to left (bidi.c) */
-	if (bidi)
-		W_BidiLayout(text, length, -1, &line);
+	/* shaped (ligatures, the forms of Arabic letters) and in the order drawn (shape.c) */
+	W_ShapeLine(f, text, length, &line);
 	deviceRect(p, p->clip, &cx0, &cy0, &cx1, &cy1);
-	while (bidi ? i < line.count : i < length) {
-		unsigned int cp;
-		const W_Glyph *g;
+	for (i = 0; i < line.count; i++) {
+		const W_Glyph *g = line.glyphs[i].glyph;
 
-		if (bidi) {
-			cp = line.cp[i++];
-		} else {
-			int n = wutf8_decode(text + i, (size_t)(length - i), &cp);
-
-			if (n <= 0)
-				break;
-			i += n;
-			if (W_IsBidiControl(cp))
-				continue;
-		}
-		if (cp == '\t')
-			cp = ' ';
-		g = W_FontGlyph(f, cp);
 		if (g == NULL)
 			continue;
 		if (g->width > 0 && g->height > 0) {
 			const unsigned char *alpha = g->alpha;
-			int gx = pen + g->xOffset, gy = base + g->yOffset, row, col;
+			int gx = pen + line.glyphs[i].x + line.glyphs[i].xOffset + g->xOffset;
+			int gy = base - line.glyphs[i].yOffset + g->yOffset;
+			int row, col;
 
 			for (row = 0; row < g->height; row++) {
 				int sy = gy + row;
@@ -919,10 +905,8 @@ void W_PaintGlyphs(WMPainter *p, WMFont *font, uint32_t color, int x, int baseli
 				}
 			}
 		}
-		pen += g->advance;
 	}
-	if (bidi)
-		W_BidiFree(&line);
+	W_FreeShapedLine(&line);
 }
 
 void WMPaintString(WMPainter *p, WMFont *font, WMColor *color, int x, int y,

@@ -728,14 +728,14 @@ static void layoutParagraph(Text *tPtr, int firstBlock, int lastBlock, int *y, i
 				w = measure(tPtr, tb, m, tok->off, tok->len, x);
 		}
 		if (!tb->graphic && !tok->space && x + w > limit) {
-			/* a word longer than the line: break it between characters */
+			/* a word longer than the line: break it between characters (grapheme clusters) */
 			int off = tok->off, end = tok->off + tok->len;
 
 			while (off < end) {
 				int n = 0, cw = 0;
 
 				while (off + n < end) {
-					int step = wutf8_next(tb->text + off + n, (size_t)(end - off - n));
+					int step = wutf8_next_grapheme(tb->text + off + n, (size_t)(end - off - n));
 					int nw = WMWidthOfString(tb->font, tb->text + off, n + step);
 
 					if (x + nw > limit && n > 0)
@@ -976,7 +976,7 @@ static int pointToPosition(Text *tPtr, int x, int y)
 			int n = 0;
 
 			while (n < f->len) {
-				int step = wutf8_next(tb->text + f->off + n, (size_t)(f->len - n));
+				int step = wutf8_next_grapheme(tb->text + f->off + n, (size_t)(f->len - n));
 				int a = fragOffsetX(tPtr, f, n), b = fragOffsetX(tPtr, f, n + step);
 
 				if (x < f->x + (a + b) / 2)
@@ -1331,6 +1331,8 @@ static void copySelection(Text *tPtr)
 /* Keyboard and mouse                                                 */
 /* ------------------------------------------------------------------ */
 
+/* the characters as a reader sees them (grapheme clusters), each block's text apart: a change
+ * of font or color is a boundary */
 static int prevPos(Text *tPtr, int pos)
 {
 	int bi, off;
@@ -1341,13 +1343,13 @@ static int prevPos(Text *tPtr, int pos)
 	locate(tPtr, pos, &bi, &off);
 	tb = blockAt(tPtr, bi);
 	if (off > 0)
-		return tb->graphic ? pos - off : pos - wutf8_prev(tb->text, (size_t)off);
+		return tb->graphic ? pos - off : pos - wutf8_prev_grapheme(tb->text, (size_t)off);
 	if (tb->first || bi == 0)
 		return pos - 1;	/* the paragraph break */
 	pb = blockAt(tPtr, bi - 1);
 	if (pb->graphic)
 		return pos - OBJECT_LEN;
-	return pb->used > 0 ? pos - wutf8_prev(pb->text, (size_t)pb->used) : pos - 1;
+	return pb->used > 0 ? pos - wutf8_prev_grapheme(pb->text, (size_t)pb->used) : pos - 1;
 }
 
 static int nextPos(Text *tPtr, int pos)
@@ -1361,7 +1363,7 @@ static int nextPos(Text *tPtr, int pos)
 	tb = blockAt(tPtr, bi);
 	if (off < blockLen(tb))
 		return tb->graphic ? pos + OBJECT_LEN - off :
-			pos + wutf8_next(tb->text + off, (size_t)(tb->used - off));
+			pos + wutf8_next_grapheme(tb->text + off, (size_t)(tb->used - off));
 	if (bi + 1 >= nBlocks(tPtr))
 		return total;
 	nb = blockAt(tPtr, bi + 1);
@@ -1369,7 +1371,7 @@ static int nextPos(Text *tPtr, int pos)
 		return pos + 1;	/* the paragraph break */
 	if (nb->graphic)
 		return pos + OBJECT_LEN;
-	return nb->used > 0 ? pos + wutf8_next(nb->text, (size_t)nb->used) : pos + 1;
+	return nb->used > 0 ? pos + wutf8_next_grapheme(nb->text, (size_t)nb->used) : pos + 1;
 }
 
 static Bool isWordChar(Text *tPtr, int pos)

@@ -173,8 +173,35 @@ The index of the font directories is kept in
 `$XDG_CACHE_HOME/waymaker/fonts` (about 50 ms for 2 400 faces, then only
 stat calls). A glyph missing in a font comes from the other built-in
 family, then from an installed font that has it (Noto CJK for Chinese,
-Japanese, Korean...). Text is UTF-8; no color emoji (bitmap fonts), no
-complex shaping or bidi.
+Japanese, Korean...), chosen per grapheme cluster so that a mark stays in
+the font of its letter. Text is UTF-8; color emoji come from bitmap fonts
+(CBDT).
+
+**Shaping** (`src/shape.c`, `src/otlayout.c`, no HarfBuzz). A line is cut
+into runs of one bidirectional level (`src/bidi.c`, UAX #9), one script
+(Unicode's Script property, the common and inherited characters taking
+the script around them) and one font file; each run goes through the
+font's GSUB (every lookup type: single, multiple, alternate, ligature,
+contextual and chained in their three formats, extension, reverse
+chained; lookup flags and GDEF classes) with the features shapers turn
+on by default (`ccmp`, `locl`, `rlig`, `rclt`, `calt`, `liga`, `clig`),
+the letters of joining scripts (Arabic, Syriac, N'Ko, Mongolian...)
+first given their forms (`isol`, `fina`, `medi`, `init`) by Unicode's
+joining rules; then GPOS puts the marks on their bases, ligatures and
+marks (`mark`, `mkmk`, `abvm`, `blwm`), the points of Arabic and Hebrew
+and accents made of glyphs of their own. Flags of regional indicators
+and emoji joined by ZWJ become the font's single glyphs. A shaped glyph
+keeps the bytes it stands for: the caret stops at the grapheme clusters
+inside a ligature, its width shared among them. The tables of the
+properties are made from the Unicode Character Database by
+`tools/genshaping` and `tools/gengrapheme` (`make shapingclass`,
+`make graphemeclass`).
+
+**Grapheme clusters** (`src/grapheme.c`, UAX #29, all of its rules): the
+cursor of text fields and texts moves over what a reader takes for one
+character, and Backspace and Delete take one away: an e and its
+combining accent, a flag, an emoji of several, a Hangul syllable of
+jamo, an Indic conjunct (`wutf8_next_grapheme`, `wutf8_prev_grapheme`).
 
 The fonts of the widgets come from `WMGLOBAL`:
 
@@ -368,9 +395,11 @@ measure themselves too (`WMProgressLength`, `WMColorWellWidth`,
 ## Not here yet
 
 - drag and drop between applications on the client backend (roadmap F4b);
-- fractional scaling on Wayland (only whole buffer scales);
 - the text being composed by an input method is shown in text fields, not
   yet in `WMText`;
+- of GPOS, kerning (pair adjustments) and cursive attachment (Nastaliq);
+  the reordering of Indic and other syllabic scripts (their conjuncts
+  come out as the font's default features make them);
 - `WAJustified` text is laid out flush left;
 - the color panel's screen picker needs a backend with `grabScreenColor`
   (the headless one has it; on Wayland it maps to screencopy).

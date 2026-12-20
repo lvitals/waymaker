@@ -12,6 +12,8 @@
  */
 #include "WINGsP.h"
 #include "bidi.h"
+#include "grapheme.h"
+#include "shape.h"
 
 #include <ctype.h>
 #include <stdint.h>
@@ -184,18 +186,20 @@ static int textAreaWidth(TextField *tPtr)
 		iconSlot(tPtr, WTFIconStart) - iconSlot(tPtr, WTFIconEnd);
 }
 
+/* the characters as a reader sees them (grapheme clusters): what the cursor moves over and the
+ * keys delete, a letter with its accents, a flag, an emoji of several */
 static int nextChar(TextField *tPtr, int pos)
 {
 	if (pos >= tPtr->textLen)
 		return tPtr->textLen;
-	return pos + wutf8_next(tPtr->text + pos, (size_t)(tPtr->textLen - pos));
+	return pos + wutf8_next_grapheme(tPtr->text + pos, (size_t)(tPtr->textLen - pos));
 }
 
 static int prevChar(TextField *tPtr, int pos)
 {
 	if (pos <= 0)
 		return 0;
-	return pos - wutf8_prev(tPtr->text, (size_t)pos);
+	return pos - wutf8_prev_grapheme(tPtr->text, (size_t)pos);
 }
 
 static Bool isWordByte(char c)
@@ -245,10 +249,11 @@ static Bool bidiShown(TextField *tPtr)
 	return !tPtr->flags.secure && W_BidiNeeded(tPtr->text + tPtr->viewPosition, tPtr->textLen - tPtr->viewPosition);
 }
 
-/* where the caret at byte pos is, from the text origin */
+/* where the caret at byte pos is, from the text origin: in the text as shaped and drawn (shape.c),
+ * inside a ligature at its part */
 static int caretX(TextField *tPtr, int pos)
 {
-	if (bidiShown(tPtr))
+	if (!tPtr->flags.secure)
 		return W_BidiCaretX(tPtr->font, tPtr->text + tPtr->viewPosition, tPtr->textLen - tPtr->viewPosition,
 				    pos - tPtr->viewPosition);
 	return widthUpTo(tPtr, tPtr->viewPosition, pos);
@@ -283,8 +288,9 @@ static int positionAtX(TextField *tPtr, int x)
 {
 	int pos = tPtr->viewPosition, px = textStartX(tPtr);
 
-	if (bidiShown(tPtr))
-		return pos + W_BidiOffsetAtX(tPtr->font, tPtr->text + pos, tPtr->textLen - pos, x - px);
+	if (!tPtr->flags.secure)	/* a caret of the text as drawn, at a cluster's start */
+		return W_GraphemeStart(tPtr->text, tPtr->textLen,
+				       pos + W_BidiOffsetAtX(tPtr->font, tPtr->text + pos, tPtr->textLen - pos, x - px));
 	while (pos < tPtr->textLen) {
 		int next = nextChar(tPtr, pos), w = widthUpTo(tPtr, pos, next);
 
@@ -492,23 +498,22 @@ static void paintTextField(WMView *view, WMPainter *p, void *data)
 						 (unsigned short)((scr->base->blue * 3u + scr->selected->blue * 2u) / 5u), True);
 
 			if (bidiShown(tPtr)) {
-				/* in visual order the selected letters may lie apart: each one marked */
-				W_BidiLine line;
-				int k, pen = tx;
+				/* in visual order the selected letters may lie apart: each glyph of them marked */
+				W_ShapedLine line;
+				int k;
 
-				W_BidiLayout(tPtr->text + tPtr->viewPosition, tPtr->textLen - tPtr->viewPosition, -1, &line);
+				W_ShapeLine(tPtr->font, tPtr->text + tPtr->viewPosition, tPtr->textLen - tPtr->viewPosition, &line);
 				for (k = 0; k < line.count; k++) {
-					int off = tPtr->viewPosition + line.offset[k];
-					int w = widthUpTo(tPtr, off, off + line.bytes[k]);
+					const W_ShapedGlyph *g = &line.glyphs[k];
+					int off = tPtr->viewPosition + g->offset;
 
-					if (off >= start && off < end)
-						WMPaintFillRect(p, sel, pen, ty, (unsigned)w, (unsigned)fh);
-					pen += w;
+					if (off < end && off + g->length > start)
+						WMPaintFillRect(p, sel, tx + g->x, ty, (unsigned)g->advance, (unsigned)fh);
 				}
-				W_BidiFree(&line);
+				W_FreeShapedLine(&line);
 			} else {
-				sx = tx + widthUpTo(tPtr, tPtr->viewPosition, start);
-				ex = tx + widthUpTo(tPtr, tPtr->viewPosition, end);
+				sx = tx + caretX(tPtr, start);
+				ex = tx + caretX(tPtr, end);
 				WMPaintFillRect(p, sel, sx, ty, (unsigned)(ex - sx), (unsigned)fh);
 			}
 			WMReleaseColor(sel);
