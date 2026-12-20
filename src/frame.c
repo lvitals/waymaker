@@ -207,7 +207,7 @@ static void frame_sides_over(struct wm_view *view)
 {
 	int i;
 
-	for (i = 0; i < 2; i++)
+	for (i = 0; i < 3; i++)
 		if (view->sides_over && view->sides[i])
 			wlr_scene_node_raise_to_top(&view->sides[i]->node);
 }
@@ -219,16 +219,31 @@ static void frame_sides_over(struct wm_view *view)
  * without our frame, nor maximized (the window is the screen's edge). A
  * selected window's as thick as its bars' outline (WMDecorationSelectedWidth):
  * the line grows inward, over the window's edge, the frame keeping its size.
+ * A selected maximized window's outline inside it, along its sides and its
+ * bottom (it has no resize bar), under the outline of its title bar.
  */
 void frame_sides(struct wm_view *view, int height, int rh)
 {
-	bool show = view->ssd && !view->fullscreen && !view->maximized && height > 0 && frame_side_width(view) > 0;
-	int s = frame_side_width(view), w = view->frame_width, th = frame_title_height(view);
+	bool framed = view->ssd && !view->fullscreen && height > 0;
+	bool show = framed && !view->maximized && frame_side_width(view) > 0;
+	int s = frame_side_width(view), w = view->frame_width, th = frame_title_height(view), sel = WMDecorationSelectedWidth(paintScreen);
 	int down = height - th - rh, i;
 	int in = 0;
 	WMDecoration d;
 	float rgba[4];
 
+	if (framed && view->maximized && view->selected && w > 4 * sel && down > 2 * sel) {
+		decoration_of(view, &d);
+		to_rgba(WMDecorationSideColor(paintScreen, &d), rgba);
+		place_rect(view, 0, 0, th, sel, down, rgba);
+		place_rect(view, 1, w - sel, th, sel, down, rgba);
+		place_rect(view, 2, 0, height - sel, w, sel, rgba);
+		view->sides_over = true;
+		frame_sides_over(view);
+		return;
+	}
+	if (view->sides[2])
+		wlr_scene_node_set_enabled(&view->sides[2]->node, false);
 	if (!show) {
 		view->sides_over = false;
 		for (i = 0; i < 2; i++)
@@ -238,8 +253,8 @@ void frame_sides(struct wm_view *view, int height, int rh)
 	}
 	decoration_of(view, &d);
 	to_rgba(WMDecorationSideColor(paintScreen, &d), rgba);
-	if (view->selected && WMDecorationSelectedWidth(paintScreen) > s && w > 4 * WMDecorationSelectedWidth(paintScreen))
-		in = WMDecorationSelectedWidth(paintScreen) - s;
+	if (view->selected && sel > s && w > 4 * sel)
+		in = sel - s;
 	place_rect(view, 0, -s, th, s + in, down, rgba);
 	place_rect(view, 1, w - in, th, s + in, down, rgba);
 	view->sides_over = in > 0;

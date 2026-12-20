@@ -1102,6 +1102,59 @@ static void testSelectedSidesOverTitle(void)
 }
 
 /*
+ * A maximized window selected (SelectAllKey, with another one not
+ * maximized): it has no sides nor resize bar, its outline is drawn inside
+ * it, along its left and right edges and its bottom, the title bar's
+ * outline above. Unselected again: the terminal's own white there.
+ */
+static void testSelectedMaximizedOutline(void)
+{
+	char shotFile[2][256], script[2048];
+	int k;
+
+	for (k = 0; k < 2; k++) {
+		snprintf(shotFile[k], sizeof(shotFile[k]), "/tmp/waymaker-test-maxsel-%ld-%d.png", (long)getpid(), k);
+		unlink(shotFile[k]);
+	}
+	usePrefs("{ MaximizeKey = \"Alt+Shift+M\"; }\n");
+	snprintf(script, sizeof(script),
+		 "spawn ../apps/wterm/wterm -bg white -geometry 40x8 -e sleep 30\nwait 600\n"
+		 "spawn ../apps/wterm/wterm -bg white -geometry 40x8 -e sleep 30\nwait 600\n"
+		 "key alt+shift+m\nwait 600\nkey alt+shift+a\nwait 400\nscreenshot %s\necho ---\nwindows\n"
+		 "key alt+shift+a\nwait 400\nscreenshot %s\necho ---\nwindows\n", shotFile[0], shotFile[1]);
+	CHECK_INT(run(script), 0);
+	endPrefs();
+	for (k = 0; k < 2; k++) {
+		const char *m = strstr(window_line(1 + k, 0), " maximized") ? window_line(1 + k, 0) : window_line(1 + k, 1);
+		int fx = field(m, " fx="), fw = field(m, " fw="), y = field(m, " y="), fh = field(m, " fh=");
+		RImage *img = RLoadImage(shotFile[k], 0);
+		int i;
+
+		CHECK(strstr(m, " maximized") != NULL);
+		CHECK((strstr(window_line(1 + k, 0), " selected") != NULL) == (k == 0));
+		CHECK((strstr(window_line(1 + k, 1), " selected") != NULL) == (k == 0));
+		CHECK(img != NULL);
+		if (img == NULL)
+			continue;
+		for (i = 0; i < 3; i++) {
+			int at[3][2] = { { fx + i, y + fh / 2 }, { fx + fw - 1 - i, y + fh / 2 }, { fx + fw / 2, y + fh - 1 - i } };
+			int e;
+
+			for (e = 0; e < 3; e++) {
+				RColor c;
+				int white;
+
+				RGetPixel(img, at[e][0], at[e][1], &c);
+				white = c.red == 255 && c.green == 255 && c.blue == 255;
+				CHECK(white == (k == 1));	/* selected: the outline's color, not the terminal's white */
+			}
+		}
+		RReleaseImage(img);
+		unlink(shotFile[k]);
+	}
+}
+
+/*
  * The cascade filled and turned: each window goes to its new step with the
  * size of that step at once, when its program has drawn it. Right after the
  * key, every window is at one of the steps with that step's size (where it
@@ -2411,6 +2464,7 @@ static const struct {
 	{ testCascadeSlide, "testCascadeSlide" },
 	{ testGroupFollowsDock, "testGroupFollowsDock" },
 	{ testSelectedSidesOverTitle, "testSelectedSidesOverTitle" },
+	{ testSelectedMaximizedOutline, "testSelectedMaximizedOutline" },
 	{ testTwoGroups, "testTwoGroups" },
 	{ testGridGroup, "testGridGroup" },
 	{ testGridKeys, "testGridKeys" },

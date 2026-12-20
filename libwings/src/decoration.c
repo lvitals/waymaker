@@ -455,19 +455,22 @@ static void paintBorder(WMScreen *scr, W_DecoConfig *dc, const WMDecoration *d, 
 		 * The soft look: the outer corners of the frame rounded, the top ones
 		 * on the title bar, the bottom ones on the resize bar; the border along
 		 * them. The shape reaches past the bar on the window's side.
-		 * Maximized: square against the screen's edges, no outline.
+		 * Maximized: square against the screen's edges, no outline but a
+		 * selected window's (square, as below).
 		 */
 		double r, y;
 
-		if (d->maximized)
+		if (d->maximized && !d->selected)
 			return;
 		r = WMIN(WMInterfaceCornerRadius(scr, WICWindow), h);
 		y = top ? 0 : -2 * r;
 
-		W_ClearRoundCorners(p, 0, y, d->width, h + 2 * r, r);
-		if (c)
-			W_PaintRoundRectOutline(p, W_ColorToPixel(c), 0, y, d->width, h + 2 * r, r, width);
-		return;
+		if (!d->maximized) {
+			W_ClearRoundCorners(p, 0, y, d->width, h + 2 * r, r);
+			if (c)
+				W_PaintRoundRectOutline(p, W_ColorToPixel(c), 0, y, d->width, h + 2 * r, r, width);
+			return;
+		}
 	}
 	if (c == NULL)
 		return;
