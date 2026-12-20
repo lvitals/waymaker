@@ -327,6 +327,7 @@ static void testDock(void)
 
 static void usePrefs(const char *text);
 static void endPrefs(void);
+static void read_text(const char *file, char *text, size_t size);
 
 /*
  * DockWheelCyclesWindows: two terminals, the wheel over the terminal's tile
@@ -2215,6 +2216,37 @@ static void testSaveSession(void)
 }
 
 /*
+ * The Exit panel's "Save the session" (ExitKey): checked and confirmed,
+ * the applications that run are written down there and SaveSessionOnExit
+ * kept on; the next run opens them again and the panel starts checked:
+ * unchecked and confirmed, the session is forgotten and the choice kept off.
+ */
+static void testExitSaveSession(void)
+{
+	char path[400], text[512];
+	/* the switch's text at the left of the panel (the built-in fonts), Return the panel's Exit */
+	static const char *leave = "key alt+shift+e\nwait 600\nmove 400 423\nclick\nwait 200\nkey Return\nwait 1000\n";
+	char script[512];
+
+	usePrefs("{ ClipBehaviors = (FloatOnTop); ExitKey = \"Mod+Shift+E\"; }\n");
+	snprintf(path, sizeof(path), "%s/waymaker/session", prefsDir);
+	snprintf(script, sizeof(script), "spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n%s", leave);
+	CHECK_INT(run(script), 0);
+	read_text(path, text, sizeof(text));
+	CHECK(strstr(text, "wterm") != NULL);
+	read_text(prefsFile, text, sizeof(text));
+	CHECK(strstr(text, "SaveSessionOnExit = YES") != NULL);
+	/* opened again; the switch checked: a click unchecks it */
+	snprintf(script, sizeof(script), "wait 1500\necho ---\nwindows\n%s", leave);
+	CHECK_INT(run(script), 0);
+	CHECK(strstr(window_line(1, 0), "app_id=wterm") != NULL);
+	CHECK(access(path, F_OK) != 0);
+	read_text(prefsFile, text, sizeof(text));
+	CHECK(strstr(text, "SaveSessionOnExit = NO") != NULL);
+	endPrefs();
+}
+
+/*
  * Waymaker nested in Waymaker: its window closed with the X of its title
  * bar (moved from under the Clip first), it quits instead of running on
  * with nothing on the screen.
@@ -2411,6 +2443,39 @@ static void testSessionWorkspace(void)
 }
 
 /*
+ * xdg-session-management: a window miniaturized (Alt+M) when its program
+ * quit comes back miniaturized, out of sight, the window shown keeping
+ * the keyboard; brought back (Alt+Tab), at its place.
+ */
+static void testSessionMinimized(void)
+{
+	char first[256], script[1024];
+
+	snprintf(first, sizeof(first), "/tmp/waymaker-test-session-min-%ld", (long)getpid());
+	snprintf(script, sizeof(script),
+		 "spawn ../apps/wterm/wterm -T A -geometry 40x8 -e sleep 30\nwaitwindow\n"
+		 "spawn ./tests/sessionclient -t S1 -q 1500 > %s\nwait 600\nkey alt+m\nwait 300\n"
+		 "echo ---\nwindows\nwait 1000\n"
+		 "spawn ./tests/sessionclient -t S2 -s $(sed -n 's/^created //p' %s)\nwait 800\n"
+		 "echo ---\nwindows\n"
+		 "keydown Alt_L\nkey Tab\nwait 100\nkeyup Alt_L\nwait 800\necho ---\nwindows\n", first, first);
+	CHECK_INT(run(script), 0);
+	unlink(first);
+	CHECK(strstr(window_line(1, 1), "\"S1\"") != NULL);
+	CHECK(strstr(window_line(1, 1), " minimized") != NULL);
+	/* restored miniaturized: A keeps the keyboard */
+	CHECK(strstr(window_line(2, 1), "\"S2\"") != NULL);
+	CHECK(strstr(window_line(2, 1), " minimized") != NULL);
+	CHECK(strstr(window_line(2, 0), " focused") != NULL);
+	/* brought back where it was */
+	CHECK(strstr(window_line(3, 0), "\"S2\"") != NULL);
+	CHECK(strstr(window_line(3, 0), " minimized") == NULL);
+	CHECK(strstr(window_line(3, 0), " focused") != NULL);
+	CHECK_INT(field(window_line(3, 0), " x="), field(window_line(1, 1), " x="));
+	CHECK_INT(field(window_line(3, 0), " y="), field(window_line(1, 1), " y="));
+}
+
+/*
  * Two windows of the same program in a cascade group, each remade at once
  * by its program (as GTK does when a title bar of its own is turned on or
  * off): each restored under its name in its session takes its place in
@@ -2592,6 +2657,8 @@ static const struct {
 	{ testArrangeMiniaturized, "testArrangeMiniaturized" },
 	{ testSessionRestore, "testSessionRestore" },
 	{ testSessionWorkspace, "testSessionWorkspace" },
+	{ testSessionMinimized, "testSessionMinimized" },
+	{ testExitSaveSession, "testExitSaveSession" },
 	{ testSessionRemadeInGroup, "testSessionRemadeInGroup" },
 	{ testCascadeFilledTurnWhole, "testCascadeFilledTurnWhole" },
 	{ testCascadeSlide, "testCascadeSlide" },

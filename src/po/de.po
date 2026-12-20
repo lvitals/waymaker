@@ -179,6 +179,9 @@ msgstr "Den Rechner ausschalten?\nUngespeicherte Arbeit in offenen Fenstern geht
 msgid "Power Off"
 msgstr "Ausschalten"
 
+msgid "Save the session"
+msgstr "Sitzung speichern"
+
 msgid "Reboot the computer?\nUnsaved work in open windows is lost."
 msgstr "Den Rechner neu starten?\nUngespeicherte Arbeit in offenen Fenstern geht verloren."
 

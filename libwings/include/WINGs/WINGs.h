@@ -2082,6 +2082,7 @@ typedef struct WMAlertPanel {
 	short result;	/* button that was pushed */
 	void (*done)(struct WMAlertPanel *panel, int result, void *data);	/* WMShowAlertPanel */
 	void *doneData;
+	WMButton *swBtn;	/* its switch over the buttons (WMAddAlertPanelSwitch); NULL: none */
 } WMAlertPanel;
 
 typedef struct WMInputPanel {
@@ -2139,11 +2140,16 @@ void WMDestroyAlertPanel(WMAlertPanel *panel);
  * where it is painted (WMCreateScalableIconPixmap): sharp at any scale; the application's icon
  * stays when there is none (False) */
 Bool WMSetAlertPanelIconName(WMAlertPanel *panel, const char *name);
+/* a switch (a check box) between the message and the buttons, checked or not: what it is when a
+ * button is pushed read in done (WMGetButtonSelected(panel->swBtn)); shown already or not, the
+ * panel as tall as it needs then. One per panel: again, the same switch */
+WMButton *WMAddAlertPanelSwitch(WMAlertPanel *panel, const char *text, Bool selected);
 /* the same for an input panel: the icon at the left of its title (the application's, until set) */
 Bool WMSetInputPanelIconName(WMInputPanel *panel, const char *name);
 /* without a modal loop (a compositor cannot stop for it): shown, and when a button is
- * pushed (Return the default one, Escape the other) done gets the result (WAPR*)
- * and the panel is destroyed after it */
+ * pushed (Return the default one, Escape the other, else the alternate) done gets the
+ * result (WAPR*) and the panel is destroyed after it. Cancel goes where Escape is: the
+ * other button of a panel with three (Save, Don't Save, Cancel), the alternate of one with two */
 WMAlertPanel *WMShowAlertPanel(WMScreen *app, WMWindow *owner, const char *title, const char *msg,
 			       const char *defaultButton, const char *alternateButton, const char *otherButton,
 			       void (*done)(WMAlertPanel *panel, int result, void *data), void *data);

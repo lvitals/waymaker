@@ -1750,6 +1750,13 @@ void view_mapped(struct wm_view *view)
 		if (workspace_open_on(view, view->restored_state.workspace, view->restored_state.omnipresent) &&
 		    view->maximized)
 			view_rearrange(view);	/* the room the Workspaces Dock leaves there */
+		/* miniaturized: its icon at once, out of sight, at the back of the list (view_minimize
+		 * without the way to its icon: never shown) */
+		if (view->restored_state.minimized) {
+			view->minimized = true;
+			wl_list_remove(&view->link);
+			wl_list_insert(view->server->views.prev, &view->link);
+		}
 	}
 	/* a window that opened maximized or fullscreen is in place already, one
 	 * the program placed itself where it asked (inside the usable area) */
@@ -1783,8 +1790,9 @@ void view_mapped(struct wm_view *view)
 	if (!view_on_screen(view)) {
 		/*
 		 * On another workspace (restored there by its session, a dialog of
-		 * a window there): out of sight until that workspace is shown, the
-		 * keyboard and the top of the stack left to the windows shown here
+		 * a window there) or miniaturized (restored so): out of sight until
+		 * it is shown, the keyboard and the top of the stack left to the
+		 * windows shown here
 		 */
 		view_update_visibility(view);
 		view->move_on_map = false;

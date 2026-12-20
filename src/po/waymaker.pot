@@ -184,6 +184,9 @@ msgstr ""
 msgid "Power Off"
 msgstr ""
 
+msgid "Save the session"
+msgstr ""
+
 msgid "Power off the computer?\nUnsaved work in open windows is lost."
 msgstr ""
 

@@ -1209,8 +1209,7 @@ int main(int argc, char **argv)
 	if (server.greeter_pid > 0)
 		kill(server.greeter_pid, SIGTERM);	/* ended from outside: the login screen with us */
 	if (!restarting && !server.greeter) {
-		if (defaults_bool("SaveSessionOnExit", false))
-			session_save(&server);	/* before exitscript closes anything */
+		session_save_on_exit(&server);	/* before exitscript closes anything */
 		exitscript(server.display);
 		sound_play("exit");
 	}

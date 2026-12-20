@@ -3489,11 +3489,12 @@ static void openChecked(const char *why, int kind, void *data)
 	msg = wstrprintf(_("%s can not be reached.\n\n%s.\n\nDisconnecting loses what was not sent to it yet. Forget also "
 			   "takes it, and its password, off the servers remembered."), label ? label : uri, why);
 	answer = WMRunAlertPanelWithIconName(WMWidgetScreen(panel->win), panel->win, "network-server-unreachable",
-					     _("Server not reached"), msg, _("Disconnect"), _("Cancel"), _("Forget"));
+					     _("Server not reached"), msg, _("Disconnect"), _("Forget"), _("Cancel"));
 	wfree(msg);
-	if ((answer == WAPRDefault || answer == WAPROther) && livePanel(panel)) {
+	/* Cancel the other button, the one Escape pushes: never Forget */
+	if ((answer == WAPRDefault || answer == WAPRAlternate) && livePanel(panel)) {
 		disconnectServer(panel, mount, True);
-		if (answer == WAPROther) {
+		if (answer == WAPRAlternate) {
 			W_SecretForget(uri, NULL, NULL);
 			rememberServer(uri, NULL, False);
 		}

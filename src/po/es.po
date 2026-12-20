@@ -179,6 +179,9 @@ msgstr "¿Apagar el equipo?\nSe perderá el trabajo sin guardar de las ventanas 
 msgid "Power Off"
 msgstr "Apagar"
 
+msgid "Save the session"
+msgstr "Guardar la sesión"
+
 msgid "Reboot the computer?\nUnsaved work in open windows is lost."
 msgstr "¿Reiniciar el equipo?\nSe perderá el trabajo sin guardar de las ventanas abiertas."
 

@@ -290,6 +290,21 @@ Bool WMSetAlertPanelIconName(WMAlertPanel *panel, const char *name)
 	return panel != NULL && setIconNamed(panel->win, panel->iLbl, name);
 }
 
+WMButton *WMAddAlertPanelSwitch(WMAlertPanel *panel, const char *text, Bool selected)
+{
+	if (panel == NULL || text == NULL || panel->swBtn)
+		return panel ? panel->swBtn : NULL;
+	/* the row of buttons taken out and put back under it: the switch between the message and them */
+	WMRemoveBoxSubview(panel->vbox, WMWidgetView(panel->hbox));
+	panel->swBtn = WMCreateButton(panel->vbox, WBTSwitch);
+	WMSetButtonText(panel->swBtn, text);
+	WMSetButtonSelected(panel->swBtn, selected ? 1 : 0);
+	WMAddBoxWidget(panel->vbox, panel->swBtn, False, False);
+	WMAddBoxWidget(panel->vbox, panel->hbox, False, True);
+	WMFitWindow(panel->win);
+	return panel->swBtn;
+}
+
 Bool WMSetInputPanelIconName(WMInputPanel *panel, const char *name)
 {
 	return panel != NULL && setIconNamed(panel->win, panel->iLbl, name);

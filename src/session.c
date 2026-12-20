@@ -10,6 +10,13 @@
  *
  *   SaveSessionOnExit (NO): saved when Waymaker quits.
  *   The root menu's SAVE_SESSION saves it now, CLEAR_SESSION forgets it.
+ *   The panels that ask before leaving (Exit, Power Off, Reboot, from the
+ *   root menu or the power button) have a "Save the session" switch, as
+ *   SaveSessionOnExit is: confirmed, the session is saved then, before any
+ *   program is closed (a computer powering off ends them as Waymaker
+ *   quits), and the choice is kept in SaveSessionOnExit. Unchecked where
+ *   it was on, the session saved on leaving before is forgotten: nothing
+ *   opens again.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -67,6 +74,36 @@ void session_save(struct wm_server *server)
 		wlr_log(WLR_ERROR, "session: %s not written", path);
 	WMReleasePropList(list);
 	wfree(path);
+}
+
+static bool decided;	/* leaving asked in a panel: the session saved (or not) there */
+
+/* the switch of a panel that asks before leaving, as SaveSessionOnExit is */
+void session_leave_switch(WMAlertPanel *panel)
+{
+	WMAddAlertPanelSwitch(panel, _("Save the session"), defaults_bool("SaveSessionOnExit", false));
+}
+
+/* that panel confirmed: the session saved now, or not, as its switch says; the choice kept */
+void session_leaving(struct wm_server *server, WMAlertPanel *panel)
+{
+	bool was = defaults_bool("SaveSessionOnExit", false);
+	bool save = panel && panel->swBtn ? WMGetButtonSelected(panel->swBtn) == 1 : was;
+
+	decided = true;
+	if (save)
+		session_save(server);
+	else if (was)
+		session_clear();	/* the one saved on leaving before: not opened again */
+	if (save != was)
+		defaults_set("SaveSessionOnExit", save ? "YES" : "NO");
+}
+
+/* Waymaker quits: SaveSessionOnExit, unless a panel decided it already (the programs going by now) */
+void session_save_on_exit(struct wm_server *server)
+{
+	if (!decided && defaults_bool("SaveSessionOnExit", false))
+		session_save(server);
 }
 
 void session_clear(void)

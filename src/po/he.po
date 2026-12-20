@@ -179,6 +179,9 @@ msgstr "לכבות את המחשב?\nעבודה שלא נשמרה בחלונות
 msgid "Power Off"
 msgstr "כיבוי"
 
+msgid "Save the session"
+msgstr "שמירת ההפעלה"
+
 msgid "Reboot the computer?\nUnsaved work in open windows is lost."
 msgstr "להפעיל מחדש את המחשב?\nעבודה שלא נשמרה בחלונות הפתוחים תאבד."
 

@@ -123,14 +123,17 @@ static void run_power(WMPowerAction a)
 		wlr_log(WLR_INFO, "power button: this system cannot do it");
 }
 
+/* the panel answered: Power Off, Reboot (the alternate button when it has one: data), or Cancel */
 static void asked(WMAlertPanel *panel, int result, void *data)
 {
-	(void)panel;
-	(void)data;
+	bool reboot = data != NULL && result == WAPRAlternate;
+
 	pk.asking = false;
+	if (result == WAPRDefault || reboot)
+		session_leaving(pk.server, panel);	/* before the system ends the programs */
 	if (result == WAPRDefault)
 		run_power(WMPowerOff);
-	else if (result == WAPROther)
+	else if (reboot)
 		run_power(WMPowerReboot);
 }
 
@@ -149,17 +152,26 @@ bool powerkey_press(struct wm_server *server, xkb_keysym_t sym)
 		return false;
 	pk.held = true;
 	switch (a) {
-	case ACT_INTERACTIVE:
+	case ACT_INTERACTIVE: {
+		WMAlertPanel *panel;
+		bool reboot;
+
 		if (pk.asking)
 			break;
 		pk.asking = true;
-		WMSetAlertPanelIconName(WMShowAlertPanel(frame_screen(), NULL, _("Power Off"),
-							 _("Power off the computer?\nUnsaved work in open windows is lost."),
-							 _("Power Off"), _("Cancel"),
-							 WMPowerActionAvailable(WMPowerReboot) ? _("Reboot") : NULL, asked, NULL),
-					"system-shutdown");
+		pk.server = server;
+		/* Cancel where Escape is: the other button, Reboot the alternate (without Reboot, Cancel
+		 * the alternate) */
+		reboot = WMPowerActionAvailable(WMPowerReboot);
+		panel = WMShowAlertPanel(frame_screen(), NULL, _("Power Off"),
+					 _("Power off the computer?\nUnsaved work in open windows is lost."), _("Power Off"),
+					 reboot ? _("Reboot") : _("Cancel"), reboot ? _("Cancel") : NULL, asked,
+					 reboot ? &pk : NULL);
+		WMSetAlertPanelIconName(panel, "system-shutdown");
+		session_leave_switch(panel);
 		embed_run();
 		break;
+	}
 	case ACT_SUSPEND:
 		run_power(WMPowerSuspend);
 		break;

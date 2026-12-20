@@ -179,6 +179,9 @@ msgstr "Éteindre l’ordinateur ?\nLe travail non enregistré des fenêtres ouv
 msgid "Power Off"
 msgstr "Éteindre"
 
+msgid "Save the session"
+msgstr "Enregistrer la session"
+
 msgid "Reboot the computer?\nUnsaved work in open windows is lost."
 msgstr "Redémarrer l’ordinateur ?\nLe travail non enregistré des fenêtres ouvertes sera perdu."
 

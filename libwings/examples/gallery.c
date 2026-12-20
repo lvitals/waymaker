@@ -329,7 +329,7 @@ static void panels(void)
 	alert = WMCreateAlertPanel(scr, NULL, "Restore System Configuration",
 				   "Every change made to the applications menu, by WPrefs, alacarte or menulibre, "
 				   "is undone, and the menu comes back as the system ships it.",
-				   "Restore", "Cancel", "Show the Changes");
+				   "Restore", "Show the Changes", "Cancel");
 	WMMapWidget(alert->win);
 	save(alert->win, "alert-long");
 	WMDestroyAlertPanel(alert);

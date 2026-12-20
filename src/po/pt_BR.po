@@ -179,6 +179,9 @@ msgstr "Desligar o computador?\nO trabalho não salvo nas janelas abertas será 
 msgid "Power Off"
 msgstr "Desligar"
 
+msgid "Save the session"
+msgstr "Salvar a sessão"
+
 msgid "Reboot the computer?\nUnsaved work in open windows is lost."
 msgstr "Reiniciar o computador?\nO trabalho não salvo nas janelas abertas será perdido."
 

@@ -1038,6 +1038,10 @@ bool arrange_view_mapped(struct wm_view *view)
 			v = &vacant[i];
 	if (v == NULL && (v = vacancy_for(view)) == NULL)
 		return false;
+	if (view->minimized) {	/* restored miniaturized: not shown, no place of a group */
+		vacancy_close(v, false);
+		return false;
+	}
 	g = v->g;
 	if (busy || g->count == 0 || g->mode != v->mode || !group_valid(g) || g->count >= MAX_ARRANGED) {
 		vacancy_close(v, false);

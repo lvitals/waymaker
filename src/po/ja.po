@@ -179,6 +179,9 @@ msgstr "コンピューターの電源を切りますか?\n開いているウィ
 msgid "Power Off"
 msgstr "電源を切る"
 
+msgid "Save the session"
+msgstr "セッションを保存"
+
 msgid "Reboot the computer?\nUnsaved work in open windows is lost."
 msgstr "コンピューターを再起動しますか?\n開いているウィンドウの未保存の作業は失われます。"
 

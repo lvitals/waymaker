@@ -290,9 +290,10 @@ static void power_confirmed(WMAlertPanel *panel, int result, void *data)
 {
 	const char *command = WMPowerActionCommand((WMPowerAction)(intptr_t)data);
 
-	(void)panel;
-	if (result == WAPRDefault && command)
+	if (result == WAPRDefault && command) {
+		session_leaving(root.server, panel);	/* before the system ends the programs */
 		spawn(command);
+	}
 }
 
 /* true when command is one of them; power off and reboot ask first */
@@ -311,6 +312,7 @@ static bool run_power(const char *command)
 							       (void *)(intptr_t)powers[i].action);
 
 			WMSetAlertPanelIconName(panel, powers[i].action == WMPowerReboot ? "system-reboot" : "system-shutdown");
+			session_leave_switch(panel);
 			embed_run();
 		} else {
 			spawn(WMPowerActionCommand(powers[i].action));
@@ -324,10 +326,11 @@ static bool run_power(const char *command)
 
 static void exit_confirmed(WMAlertPanel *panel, int result, void *data)
 {
-	(void)panel;
 	(void)data;
-	if (result == WAPRDefault)
+	if (result == WAPRDefault) {
+		session_leaving(root.server, panel);
 		session_logout(root.server);
+	}
 }
 
 static void exit_session(const char *parameter)
@@ -336,10 +339,12 @@ static void exit_session(const char *parameter)
 		session_logout(root.server);
 		return;
 	}
-	WMSetAlertPanelIconName(WMShowAlertPanel(frame_screen(), NULL, _("Exit"),
-						 _("Exit Waymaker?\nUnsaved work in open windows is lost."), _("Exit"),
-						 _("Cancel"), NULL, exit_confirmed, NULL),
-				"system-log-out");
+	WMAlertPanel *panel = WMShowAlertPanel(frame_screen(), NULL, _("Exit"),
+					       _("Exit Waymaker?\nUnsaved work in open windows is lost."), _("Exit"),
+					       _("Cancel"), NULL, exit_confirmed, NULL);
+
+	WMSetAlertPanelIconName(panel, "system-log-out");
+	session_leave_switch(panel);
 	embed_run();
 }
 

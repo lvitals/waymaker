@@ -202,6 +202,7 @@ struct toplevel_state {
 	bool maximized;
 	int workspace;
 	bool omnipresent;	/* on every workspace */
+	bool minimized;	/* miniaturized: to its icon at once */
 };
 
 struct wm_view {
@@ -571,6 +572,10 @@ void hotcorners_resist(struct wm_server *server, double *dx, double *dy);
 /* session.c -- SaveSessionOnExit, SAVE_SESSION, CLEAR_SESSION */
 void session_save(struct wm_server *server);
 void session_clear(void);
+struct WMAlertPanel;
+void session_leave_switch(struct WMAlertPanel *panel);	/* "Save the session" in a panel asking before leaving */
+void session_leaving(struct wm_server *server, struct WMAlertPanel *panel);	/* that panel confirmed */
+void session_save_on_exit(struct wm_server *server);
 void session_restore(void);
 
 /* defaults.c: the Waymaker domain (WPrefs) */

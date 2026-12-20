@@ -14071,7 +14071,7 @@ static void keyConflictDone(WMAlertPanel *panel, int result, void *data)
 		return;
 	if (result == WAPRDefault)
 		setShortcutKey(kc.other, "None");
-	else if ((result == WAPRAlternate || result == WAPRError) && kc.previous)	/* Cancel, or the panel closed */
+	else if ((result == WAPROther || result == WAPRError) && kc.previous)	/* Cancel (Escape), or the panel closed */
 		setShortcutKey(kc.self, kc.previous);
 	kc.self = kc.other = NO_SHORTCUT;
 	free(kc.previous);
@@ -14100,8 +14100,8 @@ static void assignKey(const char *text)
 	msg = wstrprintf(_("%s is already the key of \"%s\". Take it from that one (it is left without a key), "
 			   "keep it on both (only one of them runs), or put back %s?"),
 			 text, shortcutName(other), kc.previous && *kc.previous ? kc.previous : "None");
-	actionIcon(WMShowAlertPanel(wp.scr, wp.win, _("Key already in use"), msg, _("Take It"), _("Cancel"), _("Keep Both"),
-			 keyConflictDone, NULL), "shortcuts-alert.svg");
+	actionIcon(WMShowAlertPanel(wp.scr, wp.win, _("Key already in use"), msg, _("Take It"), _("Keep Both"), _("Cancel"),
+			 keyConflictDone, NULL), "shortcuts-alert.svg");	/* Cancel the other button: Escape's */
 	wfree(msg);
 }
 

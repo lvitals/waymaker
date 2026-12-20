@@ -9,7 +9,8 @@
  * commit. A window opened again under a name the session knows comes back
  * where it was, at its size, maximized if it was (its restored event
  * before its first configure), and on the workspace it was on (or on
- * every one), whatever the reason the program gave for its session. A
+ * every one), miniaturized if it was, whatever the reason the program
+ * gave for its session. A
  * window that opens on another workspace stays out of
  * sight until that one is shown, without the keyboard (view_mapped); one of a group of arranged windows that
  * its program remakes at once (a title bar of its own turned on or off)
@@ -155,6 +156,7 @@ struct entry {
 	bool maximized;
 	int workspace;
 	bool omnipresent;
+	bool minimized;
 	uint64_t key;	/* wm_view.session_key of the windows it names */
 	struct wm_view *view;	/* the window it names now; NULL: none */
 	struct wl_resource *resource;	/* its xdg_toplevel_session_v1; NULL: none */
@@ -282,6 +284,7 @@ static void take_state(struct entry *e)
 	e->maximized = v->maximized;
 	e->workspace = v->workspace;
 	e->omnipresent = v->omnipresent;
+	e->minimized = v->minimized;
 	if (v->maximized || v->tile != SNAP_NONE) {
 		e->box = v->saved;	/* where it goes back to */
 	} else {
@@ -406,6 +409,7 @@ static void write_sessions(void)
 			put_string(wd, "Maximized", e->maximized ? "YES" : "NO");
 			put_number(wd, "Workspace", e->workspace);
 			put_string(wd, "Omnipresent", e->omnipresent ? "YES" : "NO");
+			put_string(wd, "Miniaturized", e->minimized ? "YES" : "NO");
 			k = WMCreatePLString(e->name);
 			WMPutInPLDictionary(wins, k, wd);
 			WMReleasePropList(k);
@@ -474,6 +478,8 @@ static void read_sessions(void)
 			e->workspace = (int)get_number(wd, "Workspace");
 			m = get(wd, "Omnipresent");
 			e->omnipresent = m && WMIsPLString(m) && strcasecmp(WMGetFromPLString(m), "YES") == 0;
+			m = get(wd, "Miniaturized");
+			e->minimized = m && WMIsPLString(m) && strcasecmp(WMGetFromPLString(m), "YES") == 0;
 			e->known = e->box.width > 0 && e->box.height > 0;
 		}
 		if (names)
@@ -768,6 +774,7 @@ bool toplevelsession_restore(struct wm_view *view, struct toplevel_state *state)
 	state->maximized = e->maximized;
 	state->workspace = e->workspace;
 	state->omnipresent = e->omnipresent;
+	state->minimized = e->minimized;
 	return true;
 }
 
