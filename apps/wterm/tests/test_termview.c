@@ -433,6 +433,44 @@ static void testHoverReports(void)
 	WMDestroyWidget(win);
 }
 
+static void rightButton(int type, unsigned state, int x, int y)
+{
+	WMEvent ev;
+
+	memset(&ev, 0, sizeof(ev));
+	ev.type = type;
+	ev.window = WMWidgetView(win);
+	ev.x = x;
+	ev.y = y;
+	ev.button = Button3;
+	ev.state = state;
+	WMHandleEvent(&ev);
+	WMProcessEvents(tScreen, 0);
+}
+
+static void testShiftRightReported(void)
+{
+	/* a program that takes the mouse: Shift with the right button is its
+	 * own (its menu changes with Shift), told with Shift's bit */
+	char *cmd[] = { "/bin/sh", "-c",
+		"stty raw -echo; printf '\\033[?1000h\\033[?1006h'; head -c 18 | od -An -c | tr -d '\\n' | tr -s ' '",
+		NULL };
+	TermView *tv = start(cmd, 60, 4);
+	int cw, ch, i;
+
+	CHECK(tv != NULL);
+	if (tv == NULL)
+		return;
+	for (i = 0; i < 30; i++)
+		WMProcessEvents(tScreen, 10);
+	CHECK_INT(vt_mouse_mode(TVTerminal(tv)), VT_MOUSE_NORMAL);
+	TVCellSize(tv, &cw, &ch);
+	rightButton(ButtonPress, ShiftMask, 22 + 2 * cw + 1, 2 + ch + 1);
+	rightButton(ButtonRelease, ShiftMask | Button3Mask, 22 + 2 * cw + 1, 2 + ch + 1);
+	CHECK(waitFor(tv, 0, " 033 [ < 6 ; 3 ; 2 M 033 [ < 6 ; 3 ; 2 m"));
+	WMDestroyWidget(win);
+}
+
 static void testPasteImage(void)
 {
 	char *cmd[] = { "/bin/sh", "-c",
@@ -1142,6 +1180,7 @@ int main(void)
 	RUN(testShowPictures);
 	RUN(testPasteImage);
 	RUN(testHoverReports);
+	RUN(testShiftRightReported);
 	RUN(testScrollback);
 	RUN(testUnicodeZoomAndScale);
 	RUN(testScrollerAutoHide);

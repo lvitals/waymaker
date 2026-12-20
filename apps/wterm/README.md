@@ -139,7 +139,7 @@ The title bar buttons are shared by every libwings application; see
 | Action | Binding |
 |---|---|
 | select | drag with button 1; double click: word; triple click: line |
-| menu: Open Link and Copy Link (on a link), Copy (with text selected), Paste, Select All, Select Command Output (on one), New Window, Preferences... | button 3 (Shift+button 3 when a program takes the mouse) |
+| menu: Open Link and Copy Link (on a link), Copy (with text selected), Paste, Select All, Select Command Output (on one), New Window, Preferences... | button 3 (Ctrl+Shift+button 3 when a program takes the mouse: Shift+button 3 is the program's) |
 | extend the selection | Shift+button 1, Shift+button 3 |
 | select all | Ctrl+Shift+A, or the menu |
 | find in the scrollback and the screen | Ctrl+Shift+F: the bar at the top right; typed: found up from the rows in sight; Return or Previous: older, Next: newer; Escape closes |

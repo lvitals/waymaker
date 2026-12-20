@@ -2126,7 +2126,16 @@ static void handleMouse(WMEvent *ev, void *data)
 {
 	TermView *tv = data;
 	int row, col, mode = vt_mouse_mode(tv->vt);
-	Bool report = mode != VT_MOUSE_NONE && !(ev->state & ShiftMask);
+	/*
+	 * Shift with the right button (without Ctrl) is the program's when it
+	 * takes the mouse: its menus may change with Shift held. Shift with
+	 * the others is the terminal's (selecting, Ctrl+Shift: a link, the
+	 * menu).
+	 */
+	Bool shiftRight = (ev->state & (ShiftMask | ControlMask)) == ShiftMask &&
+		(ev->type == MotionNotify ? (ev->state & (Button1Mask | Button2Mask | Button3Mask)) == Button3Mask :
+		 ev->button == Button3);
+	Bool report = mode != VT_MOUSE_NONE && (!(ev->state & ShiftMask) || shiftRight);
 
 	cellAt(tv, ev->x, ev->y, &row, &col);
 	if (ev->type == LeaveNotify) {
@@ -2208,7 +2217,7 @@ static void handleMouse(WMEvent *ev, void *data)
 			redrawAll(tv);
 		} else if (ev->button == Button3 && !((ev->state & ShiftMask) && tv->hasSelection &&
 						       mode == VT_MOUSE_NONE)) {
-			/* the menu (with Shift too when the program takes the mouse) */
+			/* the menu (with Ctrl+Shift when the program takes the mouse) */
 			showMenu(tv, ev->x, ev->y);
 		} else if (ev->button == Button3) {
 			/* Shift: the selection extended to here, as rxvt-unicode's right button */
