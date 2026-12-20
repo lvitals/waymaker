@@ -496,6 +496,7 @@ static void new_toplevel_source(struct wl_listener *listener, void *data)
 		copy_rect_node(root, v->sides[0]);
 		copy_rect_node(root, v->sides[1]);
 		copy_rect_node(root, v->sides[2]);
+		copy_rect_node(root, v->sides[3]);
 	}
 	if (!v->shaded)
 		copy_buffer_node(root, v->resizebar);

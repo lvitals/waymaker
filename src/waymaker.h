@@ -206,8 +206,9 @@ struct wm_view {
 	struct wlr_scene_tree *content;	/* the client's surfaces, under the title bar */
 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_handle;	/* the window to capture (shot.c) */
 	struct wlr_scene_buffer *title, *resizebar;	/* drawn by libwings */
-	struct wlr_scene_rect *sides[3];	/* the frame's sides along the window, outside it: left, right; a
-					 * selected maximized window's bottom too (inside it) */
+	struct wlr_scene_rect *sides[4];	/* the frame's sides along the window, outside it: left, right; a
+					 * selected maximized window's bottom too (inside it); a selected
+					 * window drawing its own frame: its outline inside it, the top too */
 	bool sides_over;	/* selected: the sides grown inward, over the window (frame.c) */
 	struct wlr_scene_tree *shadow;	/* the soft look: under the frame, its pieces around it (WindowShadow) */
 	struct wlr_scene_buffer *shadow_piece[8];

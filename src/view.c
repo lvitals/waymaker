@@ -270,8 +270,26 @@ static void place_at(struct wm_view *view, int x, int y, bool slide)
  * new size: the size when the client has drawn it, the place with it (a
  * cascade turned or filled: no window at its new place with its old size
  * for a frame), or slid there meanwhile (slide). X11 windows and a size it
- * has already: the place at once, or slid.
+ * has already: the place at once, or slid. A window covered by others
+ * there at once too: on no output, it gets no frame callback, and its
+ * program waits for one before it draws the new size.
  */
+static void any_buffer_shown(struct wlr_scene_buffer *buffer, int sx, int sy, void *data)
+{
+	(void)sx;
+	(void)sy;
+	if (buffer->primary_output)
+		*(bool *)data = true;
+}
+
+static bool view_shown(struct wm_view *view)
+{
+	bool shown = false;
+
+	wlr_scene_node_for_each_buffer(&view->content->node, any_buffer_shown, &shown);
+	return shown;
+}
+
 void view_place_sized(struct wm_view *view, int x, int y, int width, int height, bool slide)
 {
 	const struct wlr_box *g = view_geometry(view);
@@ -293,6 +311,8 @@ void view_place_sized(struct wm_view *view, int x, int y, int width, int height,
 	view->rz.serial = wlr_xdg_toplevel_set_size(view->toplevel, width, height);
 	if (slide && slide_ms() > 0 && view->mapped)
 		place_at(view, x, y, true);	/* on its way while the client draws */
+	else if (!view_shown(view))
+		place_at(view, x, y, false);	/* covered: shown there, it gets the frame it waits for */
 	else
 		view->slide.active = false;	/* there with its size drawn (resize_commit) */
 }
@@ -528,6 +548,14 @@ struct wm_view *view_hit(struct wm_server *server, double lx, double ly, struct 
 
 	if (framed)
 		*framed = NULL;
+	if (node && node->type == WLR_SCENE_NODE_RECT) {
+		/* a selected window's outline over its edges (in its frame's tree, the only trees with
+		 * data): the click is the window's under it */
+		tree = node->parent;
+		view = tree ? tree->node.data : NULL;
+		if (view && view->sides_over && view->content)
+			node = wlr_scene_node_at(&view->content->node, lx, ly, sx, sy);
+	}
 	if (node == NULL || node->type != WLR_SCENE_NODE_BUFFER)
 		return NULL;
 	tree = node->parent;

@@ -207,7 +207,7 @@ static void frame_sides_over(struct wm_view *view)
 {
 	int i;
 
-	for (i = 0; i < 3; i++)
+	for (i = 0; i < 4; i++)
 		if (view->sides_over && view->sides[i])
 			wlr_scene_node_raise_to_top(&view->sides[i]->node);
 }
@@ -242,8 +242,9 @@ void frame_sides(struct wm_view *view, int height, int rh)
 		frame_sides_over(view);
 		return;
 	}
-	if (view->sides[2])
-		wlr_scene_node_set_enabled(&view->sides[2]->node, false);
+	for (i = 2; i < 4; i++)
+		if (view->sides[i])
+			wlr_scene_node_set_enabled(&view->sides[i]->node, false);
 	if (!show) {
 		view->sides_over = false;
 		for (i = 0; i < 2; i++)
@@ -258,6 +259,36 @@ void frame_sides(struct wm_view *view, int height, int rh)
 	place_rect(view, 0, -s, th, s + in, down, rgba);
 	place_rect(view, 1, w - in, th, s + in, down, rgba);
 	view->sides_over = in > 0;
+	frame_sides_over(view);
+}
+
+/*
+ * A selected window that draws its own frame (or none): the outline of
+ * the selection inside the window geometry, over its edges, as thick as
+ * a framed window's (WMDecorationSelectedWidth). Not selected, fullscreen
+ * or too small for it: none.
+ */
+static void frame_outline_inside(struct wm_view *view)
+{
+	const struct wlr_box *geo = view_geometry(view);
+	int sel = WMDecorationSelectedWidth(paintScreen), w = geo->width, h = geo->height, i;
+	WMDecoration d;
+	float rgba[4];
+
+	if (!view->selected || view->fullscreen || view->shaded || sel <= 0 || w <= 4 * sel || h <= 4 * sel) {
+		view->sides_over = false;
+		for (i = 0; i < 4; i++)
+			if (view->sides[i])
+				wlr_scene_node_set_enabled(&view->sides[i]->node, false);
+		return;
+	}
+	decoration_of(view, &d);
+	to_rgba(WMDecorationSideColor(paintScreen, &d), rgba);
+	place_rect(view, 0, 0, 0, sel, h, rgba);
+	place_rect(view, 1, w - sel, 0, sel, h, rgba);
+	place_rect(view, 2, 0, h - sel, w, sel, rgba);
+	place_rect(view, 3, 0, 0, w, sel, rgba);
+	view->sides_over = true;
 	frame_sides_over(view);
 }
 
@@ -461,7 +492,7 @@ static void frame_layout(struct wm_view *view)
 		     -frame_side_width(view), 0, geo->width + 2 * frame_side_width(view),
 		     th + (view->shaded ? 0 : geo->height) + rh);
 	if (!view->ssd || view->fullscreen) {
-		frame_sides(view, 0, 0);
+		frame_outline_inside(view);
 		if (view->title)
 			wlr_scene_node_set_enabled(&view->title->node, false);
 		if (view->resizebar)
