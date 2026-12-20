@@ -413,6 +413,12 @@ msgstr "Mover a..."
 msgid "Set as Project Folder"
 msgstr "Establecer como carpeta del proyecto"
 
+msgid "Open Terminal Here"
+msgstr "Abrir terminal aquí"
+
+msgid "The terminal could not be started"
+msgstr "No se pudo iniciar el terminal"
+
 msgid "Reveal Active File"
 msgstr "Mostrar el archivo activo"
 

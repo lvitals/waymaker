@@ -12,9 +12,38 @@ is_line(const struct popmenu *m, int i)
 }
 
 static int
+shown(const struct popmenu *m, int i)
+{
+	return !m->shown || m->shown(i);
+}
+
+static int
 usable(const struct popmenu *m, int i)
 {
-	return !is_line(m, i) && m->usable(i);
+	return shown(m, i) && !is_line(m, i) && m->usable(i);
+}
+
+/* the rows shown */
+static int
+rows(const struct popmenu *m)
+{
+	int i, n = 0;
+
+	for(i = 0; i < m->n; i++)
+		n += shown(m, i);
+	return n;
+}
+
+/* the item of row r, -1 none */
+static int
+item_at(const struct popmenu *m, int r)
+{
+	int i;
+
+	for(i = 0; i < m->n; i++)
+		if(shown(m, i) && r-- == 0)
+			return i;
+	return -1;
 }
 
 /* the next item that can be chosen from i (dir 1 or -1, around): i if none */
@@ -47,9 +76,9 @@ popmenu_open(struct popmenu *m, int x, int y)
 static void
 box(const struct popmenu *m, int *x, int *y, int *x2, int *y2)
 {
-	int i, tw = 0, kw = 0, w;
+	int i, tw = 0, kw = 0, w, n = rows(m);
 
-	for(i = 0; i < m->n; i++) {
+	for(i = 0; i < m->n; i++) {	/* those not shown too: as wide always */
 		if(utf8_width(_(m->items[i].text)) > tw)
 			tw = utf8_width(_(m->items[i].text));
 		if(utf8_width(m->items[i].keys) > kw)
@@ -60,16 +89,16 @@ box(const struct popmenu *m, int *x, int *y, int *x2, int *y2)
 	*y = m->y;
 	if(*x + w > scr_cols)
 		*x = scr_cols - w;
-	if(*y + m->n + 2 > scr_rows)
-		*y = m->y - m->n - 1;
-	if(*y + m->n + 2 > scr_rows)
-		*y = scr_rows - m->n - 2;
+	if(*y + n + 2 > scr_rows)
+		*y = m->y - n - 1;
+	if(*y + n + 2 > scr_rows)
+		*y = scr_rows - n - 2;
 	if(*x < 0)
 		*x = 0;
 	if(*y < 0)
 		*y = 0;
 	*x2 = *x + w - 1;
-	*y2 = *y + m->n + 1;
+	*y2 = *y + n + 1;
 }
 
 int
@@ -86,7 +115,7 @@ popmenu_input(struct popmenu *m)
 	box(m, &x, &y, &x2, &y2);
 	i = -1;
 	if(k == K_MOUSE) {
-		d = ms->x > x && ms->x < x2 && ms->y > y && ms->y < y2 ? ms->y - y - 1 : -1;
+		d = ms->x > x && ms->x < x2 && ms->y > y && ms->y < y2 ? item_at(m, ms->y - y - 1) : -1;
 		if(ms->kind == M_MOVE || ms->kind == M_DRAG) {
 			m->drag |= ms->kind == M_DRAG;
 			if(d >= 0 && usable(m, d))
@@ -125,7 +154,7 @@ popmenu_input(struct popmenu *m)
 void
 popmenu_draw(const struct popmenu *m)
 {
-	int x, y, x2, y2, i, a;
+	int x, y, x2, y2, i, a, r = 0, ry;
 
 	if(!m->open)
 		return;
@@ -133,17 +162,20 @@ popmenu_draw(const struct popmenu *m)
 	scr_fill(x, y, x2, y2, ' ', S_FLOAT);
 	scr_frame(x, y, x2, y2, S_FLOAT);
 	for(i = 0; i < m->n; i++) {
+		if(!shown(m, i))
+			continue;
+		ry = y + 1 + r++;	/* its row */
 		if(is_line(m, i)) {
-			scr_put(x, y + 1 + i, G_SEPL, S_FLOAT);
-			scr_fill(x + 1, y + 1 + i, x2 - 1, y + 1 + i, G_H, S_FLOAT);
-			scr_put(x2, y + 1 + i, G_SEPR, S_FLOAT);
+			scr_put(x, ry, G_SEPL, S_FLOAT);
+			scr_fill(x + 1, ry, x2 - 1, ry, G_H, S_FLOAT);
+			scr_put(x2, ry, G_SEPR, S_FLOAT);
 			continue;
 		}
 		a = !usable(m, i) ? S_FLOAT | F_DIM : i == m->sel ? S_FOCUS : S_FLOAT;
-		scr_fill(x + 1, y + 1 + i, x2 - 1, y + 1 + i, ' ', a);
+		scr_fill(x + 1, ry, x2 - 1, ry, ' ', a);
 		if(m->checked && m->checked(i))
-			scr_put(x + 1, y + 1 + i, G_CHECKED, a);
-		scr_text(x + 3, y + 1 + i, _(m->items[i].text), a, x2 - 1 - utf8_width(m->items[i].keys));
-		scr_text(x2 - 1 - utf8_width(m->items[i].keys), y + 1 + i, m->items[i].keys, a, x2);
+			scr_put(x + 1, ry, G_CHECKED, a);
+		scr_text(x + 3, ry, _(m->items[i].text), a, x2 - 1 - utf8_width(m->items[i].keys));
+		scr_text(x2 - 1 - utf8_width(m->items[i].keys), ry, m->items[i].keys, a, x2);
 	}
 }

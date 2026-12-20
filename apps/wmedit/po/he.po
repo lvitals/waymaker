@@ -413,6 +413,12 @@ msgstr "העברה אל..."
 msgid "Set as Project Folder"
 msgstr "הגדרה כתיקיית הפרויקט"
 
+msgid "Open Terminal Here"
+msgstr "פתיחת מסוף כאן"
+
+msgid "The terminal could not be started"
+msgstr "לא ניתן היה להפעיל את המסוף"
+
 msgid "Reveal Active File"
 msgstr "הצגת הקובץ הפעיל"
 

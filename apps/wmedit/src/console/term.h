@@ -101,9 +101,10 @@ struct mouse {
 	kcode mods;
 };
 extern struct mouse term_mouse;
-/* Shift is held now: a window knows it (a press or a release of Shift
- * alone brings a K_NONE, to be drawn again); a terminal tells it only
- * with the mouse (its last event) */
+/* Shift is held now: a window knows it, a terminal of the kitty keyboard
+ * protocol too (a press or a release of Shift alone brings a K_NONE, to
+ * be drawn again); another terminal tells it only with the mouse (its
+ * last event) */
 int term_shift(void);
 /* Alt is held now: told only by a terminal of the kitty keyboard protocol
  * (a press or a release of Alt alone brings a K_NONE, to be drawn again) */
@@ -131,6 +132,11 @@ void term_title(const char *name, int dirty);
 const char *term_paste(size_t *n);
 /* the clipboard of the terminal (OSC 52): what was copied */
 void term_clipboard(const char *s, size_t n);
+
+/* the person's shell in dir, in place of the editor: the terminal its
+ * own until it ends (exit), then the editor's again, drawn whole (a
+ * K_RESIZE comes); 0 if it could not be started */
+int term_shell(const char *dir);
 
 /* the colours: the terminal's palette (THEME_SYSTEM), or a theme's */
 void term_set_theme(int theme);

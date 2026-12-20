@@ -413,6 +413,12 @@ msgstr "移動先..."
 msgid "Set as Project Folder"
 msgstr "プロジェクトフォルダに設定"
 
+msgid "Open Terminal Here"
+msgstr "ここで端末を開く"
+
+msgid "The terminal could not be started"
+msgstr "端末を起動できませんでした"
+
 msgid "Reveal Active File"
 msgstr "アクティブなファイルを表示"
 

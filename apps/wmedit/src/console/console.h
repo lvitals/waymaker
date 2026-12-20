@@ -122,6 +122,8 @@ struct popmenu {
 	int (*checked)(int i);	/* 0: none has a check */
 	int x, y, sel;		/* where it opened; the item focused */
 	char open, drag;	/* drag: the button held since it opened moved */
+	int (*shown)(int i);	/* 0: none hidden; else 0 for an item not shown
+				   now (as wide as with all of them) */
 };
 void popmenu_open(struct popmenu *m, int x, int y);
 /* the key of the pass, while it is open: the item chosen (it closes),

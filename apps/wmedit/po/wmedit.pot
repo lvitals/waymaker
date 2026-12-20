@@ -367,6 +367,9 @@ msgstr ""
 msgid "Move"
 msgstr ""
 
+msgid "The terminal could not be started"
+msgstr ""
+
 msgid "Open"
 msgstr ""
 
@@ -398,6 +401,9 @@ msgid "Move To..."
 msgstr ""
 
 msgid "Set as Project Folder"
+msgstr ""
+
+msgid "Open Terminal Here"
 msgstr ""
 
 msgid "Reveal Active File"

@@ -490,13 +490,20 @@ static int rowY(int r)
 	return (r - WMGetListPosition(sidebar_list())) * h + h / 2;
 }
 
-/* the menu of row r (the right button), item title chosen */
-static void rowMenu(int r, const char *title)
+/* the menu of row r opened by the right button, with state held (Shift) */
+static void rowMenuOpen(int r, unsigned state)
+{
+	tMotion(sidebar_list(), 40, rowY(r), state);
+	tSend(sidebar_list(), ButtonPress, 40, rowY(r), Button3, state);
+	settle();
+}
+
+/* the menu of row r (the right button, state held), item title chosen */
+static void rowMenuWith(int r, const char *title, unsigned state)
 {
 	WMMenuItem *item;
 
-	tPress(sidebar_list(), 40, rowY(r), Button3);
-	settle();
+	rowMenuOpen(r, state);
 	CHECK(WMIsMenuVisible(sidebar_menu()));
 	item = itemTitled(sidebar_menu(), title);
 	CHECK(item != NULL);
@@ -504,6 +511,11 @@ static void rowMenu(int r, const char *title)
 		choose(item);
 	WMCloseMenu(sidebar_menu());
 	settle();
+}
+
+static void rowMenu(int r, const char *title)
+{
+	rowMenuWith(r, title, 0);
 }
 
 /* the input panel the side bar opened: text in it, OK */
@@ -626,18 +638,32 @@ static void testExplorer(void)
 	snprintf(path, sizeof path, "%s/renamed.c", src);
 	CHECK(exists(path));
 	CHECK(docs && D->path && strcmp(D->path, path) == 0);
+	/* the menu: Move to Trash, Delete Permanently in its place only while
+	 * Shift is held; Open Terminal Here in both */
+	rowMenuOpen(sidebar_row_of(path), 0);
+	CHECK(itemTitled(sidebar_menu(), "Move to Trash") != NULL);
+	CHECK(itemTitled(sidebar_menu(), "Delete Permanently") == NULL);
+	CHECK(itemTitled(sidebar_menu(), "Open Terminal Here") != NULL);
+	WMCloseMenu(sidebar_menu());
+	settle();
+	rowMenuOpen(sidebar_row_of(path), ShiftMask);
+	CHECK(itemTitled(sidebar_menu(), "Move to Trash") == NULL);
+	CHECK(itemTitled(sidebar_menu(), "Delete Permanently") != NULL);
+	CHECK(itemTitled(sidebar_menu(), "Open Terminal Here") != NULL);
+	WMCloseMenu(sidebar_menu());
+	settle();
 	/* open with changes not saved: not deleted; saved: Delete Permanently,
 	 * once asked, and its tab closed */
 	tType(NULL, "x");
 	settle();
-	rowMenu(sidebar_row_of(path), "Delete Permanently");
+	rowMenuWith(sidebar_row_of(path), "Delete Permanently", ShiftMask);
 	CHECK(sidebar_alert() == NULL);
 	CHECK(exists(path));
 	while (nerr)
 		error_drop();
 	CHECK(doc_save(path));
 	app_update_now();
-	rowMenu(sidebar_row_of(path), "Delete Permanently");
+	rowMenuWith(sidebar_row_of(path), "Delete Permanently", ShiftMask);
 	CHECK(sidebar_alert() != NULL);
 	if (sidebar_alert())
 		tClick(sidebar_alert()->defBtn, 4, 4);

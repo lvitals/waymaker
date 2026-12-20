@@ -16,6 +16,8 @@
  *   Ctrl+D  Open Changes: a modified file beside what git keeps of it
  *   Alt+O   Set as Project Folder
  *   F2  Rename   Del  Move to Trash   Shift+Del  Delete Permanently
+ *           (in the menu: Delete Permanently in place of Move to Trash
+ *           while Shift is held)
  *   Ctrl+X  Cut   Ctrl+C  Copy   Ctrl+V  Paste
  *   Alt+Enter  Properties    F5  Read again    Alt+H  Hidden
  *   Alt+C   Collapse All
@@ -68,6 +70,10 @@ static int nprops;
 
 static struct popmenu xm;	/* its menu (the right button, Shift+F10) */
 static int cm_row;		/* what it is of (-1: the folder shown) */
+static char cm_forever;		/* Shift held: Delete Permanently in place of
+				   Move to Trash */
+static char cm_shift_up;	/* opened by Shift+F10: Shift followed once
+				   it is let go */
 
 static struct tnode *follow;	/* chosen: stays chosen while more are found */
 
@@ -732,7 +738,7 @@ set_project(int r)
 
 /* as the window's side bar has it (popmenu.c) */
 enum { C_OPEN, C_CHANGES, C_S0, C_NEWFILE, C_NEWDIR, C_S1, C_CUT, C_COPY, C_PASTE, C_S2, C_COPYPATH,
-	C_COPYREL, C_S3, C_RENAME, C_COPYTO, C_MOVETO, C_TRASH, C_DELETE, C_S4, C_PROJECT, C_REVEAL,
+	C_COPYREL, C_S3, C_RENAME, C_COPYTO, C_MOVETO, C_TRASH, C_DELETE, C_S4, C_PROJECT, C_TERMINAL, C_REVEAL,
 	C_COLLAPSE, C_HIDDEN, C_IGNORED, C_RIGHT, C_S5, C_PROPS, C_COUNT };
 static const struct popitem cm_items[C_COUNT] = {
 	{ N_("Open"), "Enter" },
@@ -755,6 +761,7 @@ static const struct popitem cm_items[C_COUNT] = {
 	{ N_("Delete Permanently"), "Shift+Del" },
 	{ "-", "" },
 	{ N_("Set as Project Folder"), "" },
+	{ N_("Open Terminal Here"), "" },
 	{ N_("Reveal Active File"), "" },
 	{ N_("Collapse All"), "" },
 	{ N_("Show Hidden Files"), "" },
@@ -814,6 +821,7 @@ cm_usable(int i)
 	case C_RIGHT:
 	case C_COPYPATH:
 	case C_COPYREL:
+	case C_TERMINAL:	/* the folder of the row, or the one shown */
 		return 1;
 	case C_CHANGES:
 		return has_changes(cm_row);
@@ -829,13 +837,57 @@ cm_usable(int i)
 	return thing;
 }
 
-static struct popmenu xm = { cm_items, C_COUNT, cm_usable, cm_checked, 0, 0, 0, 0, 0 };
+/* Move to Trash, or Delete Permanently in its place while Shift is held
+ * (as Shift+Del): not chosen by a slip */
+static int
+cm_shown(int i)
+{
+	return i == C_TRASH ? !cm_forever : i == C_DELETE ? cm_forever : 1;
+}
 
+static struct popmenu xm = { cm_items, C_COUNT, cm_usable, cm_checked, 0, 0, 0, 0, 0, cm_shown };
+
+/* Shift held or not (pressed or let go while it is open): the one shown
+ * of the two, the focus on it if it was on the other */
 static void
-cm_open(int r, int x, int y)
+cm_shift(int held)
+{
+	held = held != 0;
+	if(cm_shift_up) {	/* the Shift of Shift+F10: not for the menu */
+		if(held)
+			return;
+		cm_shift_up = 0;
+	}
+	if(held == cm_forever)
+		return;
+	cm_forever = (char)held;
+	if(xm.sel == (held ? C_TRASH : C_DELETE))
+		xm.sel = held ? C_DELETE : C_TRASH;
+	ui_again = 1;
+}
+
+/* the menu of row r at x, y; shift: Shift held as it opens (by the
+ * mouse; -1: by Shift+F10, Shift followed once it is let go) */
+static void
+cm_open(int r, int x, int y, int shift)
 {
 	cm_row = r;
+	cm_forever = shift > 0;
+	cm_shift_up = shift < 0;
 	popmenu_open(&xm, x, y);
+}
+
+/* Open Terminal Here: the person's shell in the folder of row r, in
+ * place of the editor; exit in it, back here */
+static void
+open_terminal(int r)
+{
+	char dir[PATH_MAX_ + 2];
+
+	row_folder(r, dir);
+	if(!term_shell(dir))
+		error(_("The terminal could not be started"), 0);
+	scr_redraw();	/* the screen was the shell's: all of it sent again */
 }
 
 /* the changes of row r's file, in place of the text */
@@ -861,6 +913,7 @@ cm_do(int i)
 	case C_OPEN: activate(r); break;
 	case C_CHANGES: open_changes(r); break;
 	case C_PROJECT: set_project(r); break;
+	case C_TERMINAL: open_terminal(r); break;
 	case C_NEWFILE: ask_begin(ASK_NEWFILE, r); break;
 	case C_NEWDIR: ask_begin(ASK_NEWDIR, r); break;
 	case C_CUT: do_clip(r, 1); break;
@@ -1126,6 +1179,7 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 	if(k == K_MOUSE)
 		k = 0;
 	if(xm.open && !over) {
+		cm_shift(term_shift());	/* each pass: Shift alone comes as K_NONE */
 		if((i = popmenu_input(&xm)) >= 0)
 			cm_do(i);
 		k = 0;
@@ -1173,7 +1227,7 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 		set_project(sel < T.nrows && T.rows[sel] && T.rows[sel]->dir ? sel : -1);
 	else if(!ask && k == (K_SHIFT | K_F10)) {
 		cm_open(T.nrows && !rootClosed ? sel : -1, x1 + 4 + (sel < T.nrows && T.rows[sel] ?
-		    T.rows[sel]->depth * 2 : 0), ly + sel - top + 1);
+		    T.rows[sel]->depth * 2 : 0), ly + sel - top + 1, -1);
 	} else if(!ask && k == K_F2 && inlist)
 		ask_begin(ASK_RENAME, sel);
 	else if(empty && !ask && k == K_DEL)
@@ -1277,7 +1331,7 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 				ui_key = 0;
 			} else if(ms->kind == M_PRESS && ms->button == MB_RIGHT) {
 				ui_steal(ID_X_LIST);
-				cm_open(-1, ms->x, ms->y);
+				cm_open(-1, ms->x, ms->y, term_shift());
 				ui_key = 0;
 			}
 		} else if(ui_key == K_MOUSE && ms->y != y && tool_hover >= 0) {
@@ -1336,7 +1390,7 @@ draw_explorer(int x1, int y1, int x2, int y2, int bx)
 			if(i >= 0)
 				sel = i;
 			ui_steal(ID_X_LIST);
-			cm_open(i, ms->x, ms->y);	/* on no row: the project's folder */
+			cm_open(i, ms->x, ms->y, term_shift());	/* on no row: the project's folder */
 			ui_key = 0;
 		} else if(inl && ms->kind == M_PRESS && ms->button == MB_LEFT) {
 			if(i >= 0) {

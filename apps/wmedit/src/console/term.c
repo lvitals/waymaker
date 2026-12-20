@@ -10,7 +10,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <pwd.h>
 #include <sys/ioctl.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
@@ -26,6 +29,20 @@ static char out[16384];
 static int nout, curat = -1, isopen;
 static int pointer = -1;	/* the shape asked last (term_pointer); -1: none */
 static volatile sig_atomic_t resized;
+/* Shift is held: told by the kitty keyboard protocol (the press and the
+ * release of Shift alone, the modifiers of a key) and by the mouse (its
+ * events) */
+static char shiftdown;
+static int title_dirty = -1;	/* the title sent last: dirty (-1 none) */
+
+/* the screen taken: the alternate screen, the mouse (all its moves, the
+   focus, SGR), bracketed paste, the keys of modifyOtherKeys and the kitty
+   keyboard protocol (1 Esc, Alt and Ctrl told apart, 2 the keys let go,
+   8 all keys so, the modifiers too, 16 their text: Alt held is known; a
+   terminal without them ignores them), cleared */
+static const char enter_seq[] = "\033[?1049h\033[?1003;1004;1006;2004h\033[>4;1m\033[>27u\033[H\033[2J";
+/* and given back: the terminal's own looks, cursor and title */
+static const char leave_seq[] = "\033[0m\033[0 q\033[?25h\033]0;\a\033[<u\033[>4;0m\033[?1003;1004;1006;2004l\033[?1049l";
 
 
 static void
@@ -166,21 +183,29 @@ term_size(int *cols, int *rows)
 	return 1;
 }
 
-int
-term_open(int *cols, int *rows)
+/* the keys raw: each byte as it comes, nothing echoed nor turned into a
+ * signal */
+static void
+raw(void)
 {
-	struct termios t;
-	struct sigaction sa;
+	struct termios t = saved;
 
-	if(!isatty(0) || !isatty(1) || tcgetattr(0, &saved) < 0)
-		return 0;
-	t = saved;
 	t.c_iflag &= ~(IXON | ICRNL | INLCR | ISTRIP | BRKINT);
 	t.c_oflag &= ~OPOST;
 	t.c_lflag &= ~(ICANON | ECHO | ISIG | IEXTEN);
 	t.c_cc[VMIN] = 1;
 	t.c_cc[VTIME] = 0;
 	tcsetattr(0, TCSAFLUSH, &t);
+}
+
+int
+term_open(int *cols, int *rows)
+{
+	struct sigaction sa;
+
+	if(!isatty(0) || !isatty(1) || tcgetattr(0, &saved) < 0)
+		return 0;
+	raw();
 	memset(&sa, 0, sizeof sa);
 	sa.sa_handler = onwinch;
 	sigaction(SIGWINCH, &sa, 0);
@@ -189,10 +214,7 @@ term_open(int *cols, int *rows)
 	colours_system();	/* the terminal's, for the System theme */
 	colours_styles();
 	term_size(cols, rows);
-	/* the kitty keyboard protocol asked for (1 Esc, Alt and Ctrl told
-	   apart, 2 the keys let go, 8 all keys so, the modifiers too, 16 their
-	   text): Alt held is known; a terminal without it ignores it */
-	emits("\033[?1049h\033[?1003;1004;1006;2004h\033[>4;1m\033[>27u\033[H\033[2J");
+	emits(enter_seq);
 	pointer = -1;
 	return 1;
 }
@@ -215,7 +237,7 @@ term_close(void)
 		return;
 	if(pointer >= 0)	/* the terminal's own again */
 		emits("\033]22;\033\\");
-	emits("\033[0m\033[0 q\033[?25h\033]0;\a\033[<u\033[>4;0m\033[?1003;1004;1006;2004l\033[?1049l");
+	emits(leave_seq);
 	term_flush();
 	tcsetattr(0, TCSAFLUSH, &saved);
 	isopen = 0;
@@ -380,7 +402,7 @@ term_cursor(int x, int y, int visible, int bar)
 int
 term_shift(void)
 {
-	return (term_mouse.mods & K_SHIFT) != 0;	/* only the mouse tells it */
+	return shiftdown;
 }
 
 void
@@ -394,15 +416,14 @@ void
 term_title(const char *name, int dirty)
 {
 	static char last[64];
-	static int lastdirty = -1;
 	char b[128];
 	const char *p;
 	int n = 0;
 
-	if(strncmp(last, name, sizeof last - 1) == 0 && dirty == lastdirty)
+	if(strncmp(last, name, sizeof last - 1) == 0 && dirty == title_dirty)
 		return;
 	strncpy(last, name, sizeof last - 1);
-	lastdirty = dirty;
+	title_dirty = dirty;
 	emits("\033]0;");
 	if(dirty)
 		emits("\xe2\x97\x8f ");		/* ● */
@@ -552,6 +573,7 @@ mouse(int b, int x, int y, int up)
 	term_mouse.x = x - 1;
 	term_mouse.y = y - 1;
 	term_mouse.mods = (b & 4 ? K_SHIFT : 0) | (b & 8 ? K_ALT : 0) | (b & 16 ? K_CTRL : 0);
+	shiftdown = (b & 4) != 0;
 	term_mouse.clicks = 1;
 	term_mouse.button = b & 3;	/* 3: none (a move) */
 	if(b & 64) {
@@ -594,6 +616,8 @@ term_alt(void)
  * and last of its modifier keys */
 #define KITTY_ALT_L	57443
 #define KITTY_ALT_R	57449
+#define KITTY_SHIFT_L	57441
+#define KITTY_SHIFT_R	57447
 #define KITTY_MOD_FIRST	57441
 #define KITTY_MOD_LAST	57452
 #define KITTY_CAPS	57358
@@ -642,8 +666,9 @@ csi(void)
 		return K_NONE;	/* an answer to a question */
 	ev = sub[1] ? sub[1] : 1;	/* 1 pressed, 2 repeated, 3 let go */
 	m = mods(p[1]);
-	if(c == 'O') {	/* the terminal's window lost the keyboard: Alt let go */
+	if(c == 'O') {	/* the terminal's window lost the keyboard: Alt, Shift let go */
 		altdown = 0;
+		shiftdown = 0;
 		return K_NONE;
 	}
 	if(c == 'u') {
@@ -651,8 +676,14 @@ csi(void)
 			altdown = ev != 3;
 			return K_NONE;	/* drawn again: the menu bar shows its letters */
 		}
-		if(np >= 2)
+		if(p[0] == KITTY_SHIFT_L || p[0] == KITTY_SHIFT_R) {
+			shiftdown = ev != 3;
+			return K_NONE;	/* drawn again: a menu shows what Shift changes */
+		}
+		if(np >= 2) {
 			altdown = (m & K_ALT) != 0;
+			shiftdown = (m & K_SHIFT) != 0;
+		}
 		if(ev == 3 || p[0] == KITTY_CAPS || (p[0] >= KITTY_MOD_FIRST && p[0] <= KITTY_MOD_LAST))
 			return 0;
 		switch(p[0]) {
@@ -812,4 +843,83 @@ term_key(void)
 	while((k = key()) == 0)	/* a key let go: the next */
 		;
 	return k;
+}
+
+/* --- a shell ------------------------------------------------------------- */
+
+/* the person's shell: $SHELL, else the one of the accounts' database */
+static const char *
+shell(void)
+{
+	const char *sh = getenv("SHELL");
+	struct passwd *pw;
+
+	if(sh && *sh)
+		return sh;
+	if((pw = getpwuid(getuid())) != 0 && pw->pw_shell && *pw->pw_shell)
+		return pw->pw_shell;
+	return "/bin/sh";
+}
+
+int
+term_shell(const char *dir)
+{
+	static const int sigs[] = { SIGINT, SIGQUIT, SIGTSTP, SIGTTIN, SIGTTOU, SIGPIPE, SIGWINCH };
+	struct sigaction ign, old;
+	const char *sh = shell();
+	long max, fd;
+	pid_t pid, r;
+	size_t i;
+	int status;
+
+	if(!isopen)
+		return 0;
+	memset(&ign, 0, sizeof ign);
+	ign.sa_handler = SIG_IGN;
+	sigaction(SIGTTOU, &ign, &old);	/* the terminal given and taken back */
+	emits(leave_seq);
+	term_flush();
+	tcsetattr(0, TCSAFLUSH, &saved);
+	if((pid = fork()) == 0) {
+		struct sigaction dfl;
+
+		setpgid(0, 0);	/* its own group, in the foreground: Ctrl+C is its own */
+		tcsetpgrp(0, getpgrp());	/* SIGTTOU still ignored */
+		memset(&dfl, 0, sizeof dfl);
+		dfl.sa_handler = SIG_DFL;
+		for(i = 0; i < sizeof sigs / sizeof sigs[0]; i++)
+			sigaction(sigs[i], &dfl, 0);
+		max = sysconf(_SC_OPEN_MAX);	/* the editor's files are not its */
+		if(max < 0 || max > 65536)
+			max = 65536;
+		for(fd = 3; fd < max; fd++)
+			close((int)fd);
+		if(chdir(dir) == 0)
+			execl(sh, sh, (char *)0);
+		_exit(127);
+	}
+	if(pid > 0) {
+		setpgid(pid, pid);	/* as the child does: whichever comes first */
+		tcsetpgrp(0, pid);
+		do
+			r = waitpid(pid, &status, 0);
+		while(r < 0 && errno == EINTR);
+		tcsetpgrp(0, getpgrp());	/* the keys the editor's again */
+	}
+	sigaction(SIGTTOU, &old, 0);
+	/* the screen taken again: drawn whole, its size asked (it may have
+	   changed while the shell ran), what was typed for the shell dropped */
+	raw();
+	inpos = inlen = 0;
+	emits(enter_seq);
+	if(pointer >= 0)
+		emits(pointer ? "\033]22;text\033\\" : "\033]22;default\033\\");
+	term_flush();
+	curat = -1;
+	cur_on = 0;
+	cur_bar = 0;
+	cur_x = cur_y = -1;
+	title_dirty = -1;
+	resized = 1;
+	return pid > 0;
 }

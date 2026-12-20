@@ -391,7 +391,7 @@ tm_usable(int i)
 	return 1;
 }
 
-static struct popmenu tm = { tm_items, TM_COUNT, tm_usable, 0, 0, 0, 0, 0, 0 };
+static struct popmenu tm = { tm_items, TM_COUNT, tm_usable, 0, 0, 0, 0, 0, 0, 0 };
 
 /* the menu of tab i, its corner at x, y */
 static void

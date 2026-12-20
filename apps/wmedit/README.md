@@ -59,7 +59,10 @@ wmed main.c                 # in the terminal
   (Alt+/, on every core), docked at the top of the window; the Explorer
   (Ctrl+E), a side bar with the project's tree, what `.gitignore` leaves out
   dimmer, a search, and what is done to files (new, rename, cut, copy,
-  paste, Trash, delete, properties).
+  paste, Trash, delete, properties; in its menu Delete Permanently takes
+  the place of Move to Trash while Shift is held), and Open Terminal Here:
+  in `wmedit` the terminal of the desktop, in `wmed` the shell in place of
+  the editor, back to it on `exit`.
 - The documents in tabs; the right button on one: Close, Close Others,
   Close to the Right, Close Saved, Close All (those with changes asked one
   by one), Copy Path, Copy Relative Path, Copy File Name, Reveal in

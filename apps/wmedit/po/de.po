@@ -413,6 +413,12 @@ msgstr "Verschieben nach..."
 msgid "Set as Project Folder"
 msgstr "Als Projektordner festlegen"
 
+msgid "Open Terminal Here"
+msgstr "Terminal hier öffnen"
+
+msgid "The terminal could not be started"
+msgstr "Das Terminal konnte nicht gestartet werden"
+
 msgid "Reveal Active File"
 msgstr "Aktive Datei zeigen"
 

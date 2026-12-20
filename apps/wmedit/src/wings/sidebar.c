@@ -15,6 +15,7 @@
  */
 #include "wmedit.h"
 #include "../core/path.h"
+#include <WINGs/WDesktop.h>	/* WMLaunchTerminal */
 #include "../platform/platform.h"
 
 #include <math.h>
@@ -35,7 +36,7 @@
 enum {
 	SB_OPEN, SB_CHANGES, SB_NEWFILE, SB_NEWFOLDER, SB_CUT, SB_COPY, SB_PASTE, SB_COPYPATH, SB_COPYREL,
 	SB_RENAME, SB_TRASH, SB_DELETE, SB_COPYTO, SB_MOVETO, SB_SETPROJECT, SB_COLLAPSE, SB_REVEAL,
-	SB_HIDDEN, SB_IGNORED, SB_RIGHT, SB_PROPERTIES
+	SB_HIDDEN, SB_IGNORED, SB_RIGHT, SB_PROPERTIES, SB_TERMINAL
 };
 
 /* what an input panel asks for */
@@ -836,6 +837,11 @@ static void perform(int a, int r)
 	case SB_PROPERTIES:
 		showProperties(r);
 		break;
+	case SB_TERMINAL:	/* the terminal of the person's defaults, in the folder */
+		rowFolder(r, path);
+		if (WMLaunchTerminal(path) < 0)
+			error(_("The terminal could not be started"), path);
+		break;
 	}
 	app_update();
 }
@@ -868,6 +874,7 @@ static const struct {
 	{ SB_DELETE, N_("Delete Permanently"), "Shift+Del", "edit-delete" },
 	{ -1, NULL, NULL, NULL },
 	{ SB_SETPROJECT, N_("Set as Project Folder"), NULL, "folder-open" },
+	{ SB_TERMINAL, N_("Open Terminal Here"), NULL, "utilities-terminal" },
 	{ SB_REVEAL, N_("Reveal Active File"), NULL, NULL },
 	{ SB_COLLAPSE, N_("Collapse All"), NULL, NULL },
 	{ SB_HIDDEN, N_("Show Hidden Files"), NULL, NULL },
@@ -883,20 +890,35 @@ static void menuChosen(WMWidget *w, void *data)
 	perform((int)(intptr_t)data, S.menuRow);
 }
 
-/* as it opens: what needs a row, Paste without a file to paste, the checks */
+/*
+ * Made as it opens, and again as Shift is pressed or let go while it is
+ * open: Move to Trash, Delete Permanently in its place while Shift is
+ * held (as Shift+Del), not chosen by a slip; what needs a row, Paste
+ * without a file to paste, the checks.
+ */
 static void menuFill(WMMenu *m, void *data)
 {
-	int i, n = WMGetMenuItemCount(m);
 	Bool row = nodeAt(S.menuRow) != NULL;
+	int forever = (WMGetMenuModifiers(m) & ShiftMask) != 0;
+	size_t i;
 
 	(void)data;
-	for (i = 0; i < n; i++) {
-		WMMenuItem *item = WMGetMenuItemAt(m, i);
-		int a;
+	WMRemoveAllMenuItems(m);
+	for (i = 0; i < sizeof menuItems / sizeof menuItems[0]; i++) {
+		WMMenuItem *item;
+		int a = menuItems[i].action;
 
-		if (WMMenuItemIsSeparator(item))
+		if (a < 0) {
+			WMAddMenuSeparator(m);
 			continue;
-		a = (int)(intptr_t)WMGetMenuItemData(item);
+		}
+		if (a == (forever ? SB_TRASH : SB_DELETE))
+			continue;
+		item = WMAddMenuItem(m, _(menuItems[i].title), menuChosen, (void *)(intptr_t)a);
+		if (menuItems[i].keys)
+			WMSetMenuItemShortcut(item, menuItems[i].keys);
+		if (menuItems[i].icon)
+			WMSetMenuItemIconName(m, item, menuItems[i].icon);
 		switch (a) {
 		case SB_OPEN: case SB_CUT: case SB_COPY: case SB_RENAME: case SB_TRASH: case SB_DELETE:
 		case SB_COPYTO: case SB_MOVETO:
@@ -927,32 +949,21 @@ static void menuFill(WMMenu *m, void *data)
 static WMMenu *makeMenu(void)
 {
 	WMMenu *m = WMCreateMenu(scr, NULL);
-	size_t i;
 
-	for (i = 0; i < sizeof menuItems / sizeof menuItems[0]; i++) {
-		WMMenuItem *item;
-
-		if (menuItems[i].action < 0) {
-			WMAddMenuSeparator(m);
-			continue;
-		}
-		item = WMAddMenuItem(m, _(menuItems[i].title), menuChosen, (void *)(intptr_t)menuItems[i].action);
-		if (menuItems[i].keys)
-			WMSetMenuItemShortcut(item, menuItems[i].keys);
-		if (menuItems[i].icon)
-			WMSetMenuItemIconName(m, item, menuItems[i].icon);
-	}
 	WMSetMenuShowsIndicators(m, True);	/* the check of Show Hidden Files, Show Ignored Files, at the Right */
 	WMSetMenuFillAction(m, menuFill, NULL);
+	WMSetMenuRefillsOnModifiers(m, True);	/* Shift: Move to Trash and Delete Permanently trade places */
 	return m;
 }
 
-/* the menu of row r (-1: the project's folder), at x, y of the screen */
-static void popUpMenu(int r, int x, int y)
+/* the menu of row r (-1: the project's folder), at x, y of the screen;
+ * shift: Shift held as it opens */
+static void popUpMenu(int r, int x, int y, Bool shift)
 {
 	S.menuRow = r;
 	if (r >= 0)
 		selectRow(r);
+	WMSetMenuModifiers(S.menu, shift ? ShiftMask : 0);
 	WMPopUpMenuFromView(S.menu, WMWidgetView(S.list), x, y);
 }
 
@@ -971,7 +982,7 @@ static void listButton(WMEvent *e, void *data)
 {
 	(void)data;
 	if (e->type == ButtonPress && e->button == Button3)
-		popUpMenu(WMGetListRowAtY(S.list, e->y), e->x_root, e->y_root);
+		popUpMenu(WMGetListRowAtY(S.list, e->y), e->x_root, e->y_root, (e->state & ShiftMask) != 0);
 }
 
 /* the row chosen by a key (none chosen: the first); above the first in
@@ -1121,7 +1132,7 @@ int sidebar_key(WMEvent *e)
 			double z = WMGetWindowZoom(win);
 			int top = WMGetListPosition(S.list), h = WMGetListItemHeight(S.list);
 
-			popUpMenu(r, at.x + (int)(24 * z), at.y + (int)(((r < 0 ? 0 : r - top) + 1) * h * z));
+			popUpMenu(r, at.x + (int)(24 * z), at.y + (int)(((r < 0 ? 0 : r - top) + 1) * h * z), False);
 		}
 		return 1;
 	}
