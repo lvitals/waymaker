@@ -67,7 +67,7 @@ Feasibility: ✅ direct · 🟡 needs adaptation · 🔴 needs research or an ow
 
 | Feature | On Wayland | Phase | Feas. |
 |---|---|---|---|
-| Save/restore session (`WMState`) | dock/clip/workspaces yes; open windows through `xdg-session-management-v1` (staging): place, size, maximized and workspace (recovered or restored, not launched anew) of each window its program restores by name, kept in `$XDG_STATE_HOME/waymaker/sessions`; a window remade at once keeps its place in an arranged group | F6/F10 | ✅ |
+| Save/restore session (`WMState`) | dock/clip/workspaces yes; open windows through `xdg-session-management-v1` (staging): place, size, maximized and workspace of each window its program restores by name, kept in `$XDG_STATE_HOME/waymaker/sessions`; a window remade at once keeps its place in an arranged group | F6/F10 | ✅ |
 | `autostart`, `exitscript` | in `$XDG_CONFIG_HOME/waymaker` | F9 | ✅ |
 | Several monitors (heads) | `wlr_output_layout` + `wlr-output-management` | F8 | ✅ |
 | Screen lock | `ext-session-lock-v1` | F8 | ✅ |

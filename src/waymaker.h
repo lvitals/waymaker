@@ -200,7 +200,6 @@ enum { ATTR_NO_TITLEBAR, ATTR_NO_RESIZEBAR, ATTR_NO_BORDER, ATTR_NO_APPICON, ATT
 struct toplevel_state {
 	struct wlr_box box;	/* the scene node's position and the window's size, as wm_view.saved */
 	bool maximized;
-	bool with_workspace;	/* the workspace too: a program recovered or restored, not one launched anew */
 	int workspace;
 	bool omnipresent;	/* on every workspace */
 };

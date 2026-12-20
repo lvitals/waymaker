@@ -1744,7 +1744,7 @@ void view_mapped(struct wm_view *view)
 		}
 	}
 	wl_list_insert(&view->server->views, &view->link);
-	/* restored by its session: on the workspace it was on (one launched anew: on this one) */
+	/* restored by its session: on the workspace it was on */
 	if (view->restored_workspace) {
 		view->restored_workspace = false;
 		if (workspace_open_on(view, view->restored_state.workspace, view->restored_state.omnipresent) &&
@@ -1939,7 +1939,7 @@ static void toplevel_commit(struct wl_listener *listener, void *data)
 			wlr_xdg_toplevel_set_size(view->toplevel, 0, 0);
 		}
 		view->restored_place = restored && !view->maximized && !view->fullscreen;
-		view->restored_workspace = restored && state.with_workspace;
+		view->restored_workspace = restored;
 		view->restored_state = state;
 		send_bounds(view);
 		return;

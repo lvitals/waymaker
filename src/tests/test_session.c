@@ -2373,10 +2373,9 @@ static void testSessionRestore(void)
 /*
  * xdg-session-management and workspaces: a window opened on the second
  * workspace, its program quit; back on the first, the program restoring
- * its session (reason session_restore) gets the window on the second one
- * again, out of sight and without the keyboard (the window shown keeps
- * it); launched anew (reason launch), the window opens on the current
- * workspace, at its place, focused.
+ * its session gets the window on the second one again, out of sight and
+ * without the keyboard (the window shown keeps it), launched anew (reason
+ * launch) as recovered or restored (session_restore).
  */
 static void testSessionWorkspace(void)
 {
@@ -2402,10 +2401,11 @@ static void testSessionWorkspace(void)
 	CHECK(strstr(window_line(2, 0), " focused") == NULL);
 	CHECK(strstr(window_line(2, 1), " focused") != NULL);
 	CHECK_INT(field(window_line(2, 0), " x="), field(window_line(1, 0), " x="));
-	/* launched: here, at its place */
+	/* launched anew: there too */
 	CHECK(strstr(window_line(3, 0), "\"S3\"") != NULL);
-	CHECK(strstr(window_line(3, 0), " ws=0") != NULL);
-	CHECK(strstr(window_line(3, 0), " focused") != NULL);
+	CHECK(strstr(window_line(3, 0), " ws=1") != NULL);
+	CHECK(strstr(window_line(3, 0), " focused") == NULL);
+	CHECK(strstr(window_line(3, 1), " focused") != NULL);
 	CHECK_INT(field(window_line(3, 0), " x="), field(window_line(1, 0), " x="));
 	CHECK_INT(field(window_line(3, 0), " y="), field(window_line(1, 0), " y="));
 }

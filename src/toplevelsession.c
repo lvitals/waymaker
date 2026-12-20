@@ -9,9 +9,8 @@
  * commit. A window opened again under a name the session knows comes back
  * where it was, at its size, maximized if it was (its restored event
  * before its first configure), and on the workspace it was on (or on
- * every one) when the program recovers or restores its session; one it
- * launches anew (reason launch) opens on the current workspace, where it
- * was launched. A window that opens on another workspace stays out of
+ * every one), whatever the reason the program gave for its session. A
+ * window that opens on another workspace stays out of
  * sight until that one is shown, without the keyboard (view_mapped); one of a group of arranged windows that
  * its program remakes at once (a title bar of its own turned on or off)
  * takes its place in the group again, selected (arrange.c: the window's
@@ -167,7 +166,6 @@ struct session {
 	char *id;
 	struct wl_list entries;
 	struct wl_resource *resource;	/* in use; NULL: kept for a later run */
-	uint32_t reason;	/* why it was asked for (REASON_*) */
 	long long used;	/* when it was last asked for (seconds): the oldest forgotten first */
 };
 
@@ -713,7 +711,6 @@ static void manager_get_session(struct wl_client *client, struct wl_resource *re
 		wl_list_insert(&tsm.sessions, &s->link);
 	}
 	s->resource = out;
-	s->reason = reason;
 	s->used = (long long)time(NULL);
 	wl_resource_set_implementation(out, &session_implementation, s, session_resource_destroyed);
 	if (found)
@@ -755,8 +752,7 @@ void toplevelsession_init(struct wm_server *server)
 /*
  * The window's first commit: restored by its program under a name its
  * session knows, its restored event (before the first configure) and its
- * state in `state`, the workspace with it unless the program was launched
- * anew; false: a window as any other.
+ * state in `state`; false: a window as any other.
  */
 bool toplevelsession_restore(struct wm_view *view, struct toplevel_state *state)
 {
@@ -770,7 +766,6 @@ bool toplevelsession_restore(struct wm_view *view, struct toplevel_state *state)
 	memset(state, 0, sizeof(*state));
 	state->box = e->box;
 	state->maximized = e->maximized;
-	state->with_workspace = e->session->reason != REASON_LAUNCH;
 	state->workspace = e->workspace;
 	state->omnipresent = e->omnipresent;
 	return true;
