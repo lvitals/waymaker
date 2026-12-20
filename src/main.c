@@ -1100,6 +1100,7 @@ int main(int argc, char **argv)
 	shake_init(&server);	/* the pointer enlarged by shaking it (after the preferences) */
 	reopen_init(&server);
 	iconmgr_init(&server);
+	toplevelsession_init(&server);	/* xdg-session-management: the windows of a program as it left them */
 	iconmgr_pointer_init(&server);
 	clip_init(&server);
 	if (server.greeter) {
@@ -1221,6 +1222,7 @@ int main(int argc, char **argv)
 		rootmenu_save(&server);
 		workspace_save(&server);
 	}
+	toplevelsession_finish();	/* the windows' states written, before their programs go */
 	wl_display_destroy_clients(server.display);
 	end_sessions();
 	if (bus > 0)

@@ -20,7 +20,9 @@
  * stays of it, out of its place; out of fullscreen, back to it. A window of a group miniaturized stays of it: the others
  * close up, the arrangement made again for them (slid there); shown again,
  * it comes back to its place in the group's order and they make room for
- * it. A window of a group closed: the others close up too. The room is the
+ * it. A window of a group closed: the others close up too, a moment later
+ * while its program goes on (a window it remakes, its own title bar turned
+ * on or off, takes the same place, selected still). The room is the
  * monitor's less the docks and panels, the space between the windows
  * WindowArrangeGap (2 pixels; 0 to 64); a window that keeps one size
  * (view_fixed_size) is placed, not resized.
@@ -885,11 +887,197 @@ bool arrange_view_fullscreen(struct wm_view *view)
 	return true;
 }
 
+/*
+ * A window of a group its program took away while it goes on running: its
+ * place kept for a moment, the others where they are. A program that
+ * remakes its window (a browser whose own title bar is turned on or off:
+ * GTK hides the window, makes it anew and shows it) opens the new one at
+ * once, and it takes the place, selected, of the group still: the window
+ * its program restores with the same name of its session
+ * (xdg-session-management, toplevelsession.c: view->session_key); one of a
+ * program without a session, the toplevel of the same client with the
+ * same app_id. None by then, or the program gone: the others close up
+ * (reflow).
+ */
+#define VACANCY_MS 1000	/* from the window gone to the new one's first commit, and to its showing */
+#define MAX_VACANT 8
+
+struct vacancy {
+	struct group *g;	/* NULL: a free slot */
+	enum arrange_mode mode;	/* the group's when the window went */
+	int index;	/* its place in g->list */
+	struct arranged a;	/* a.view NULL */
+	struct wlr_box step;
+	uint64_t key;	/* the window's in its session; 0: of none, matched by client and app_id */
+	struct wl_client *client;
+	char *app_id;
+	struct wm_view *view;	/* the new window that came for it, not shown yet */
+	struct wl_event_source *timer;
+	struct wl_listener client_gone;
+};
+
+static struct vacancy vacant[MAX_VACANT];
+
+/* the place no longer kept; the others close up (none came for it: `filled` false) */
+static void vacancy_close(struct vacancy *v, bool filled)
+{
+	struct group *g = v->g;
+
+	if (g == NULL)
+		return;
+	v->g = NULL;
+	v->view = NULL;
+	wl_event_source_remove(v->timer);
+	v->timer = NULL;
+	wl_list_remove(&v->client_gone.link);
+	free(v->app_id);
+	v->app_id = NULL;
+	if (!filled && !busy && g->count > 0 && (grab.leader == NULL || g != grab.g) && group_valid(g))
+		reflow(g, NULL);
+}
+
+static int vacancy_expired(void *data)
+{
+	vacancy_close(data, false);
+	return 0;
+}
+
+static void vacancy_client_gone(struct wl_listener *listener, void *data)
+{
+	struct vacancy *v = wl_container_of(listener, v, client_gone);
+
+	(void)data;
+	vacancy_close(v, false);
+}
+
+/* the place a window comes for: the one of its name in its session, else (of none) one its
+ * program left with the same app_id */
+static struct vacancy *vacancy_for(struct wm_view *view)
+{
+	const char *id;
+	int i;
+
+	if (view->toplevel == NULL || view->toplevel->parent)
+		return NULL;
+	for (i = 0; i < MAX_VACANT; i++) {
+		struct vacancy *v = &vacant[i];
+
+		if (v->g == NULL || v->view || v->client != view_client(view))
+			continue;
+		if (view->session_key || v->key) {
+			if (view->session_key == v->key)
+				return v;
+			continue;
+		}
+		id = view->toplevel->app_id;
+		if (v->app_id ? id && strcmp(id, v->app_id) == 0 : id == NULL)
+			return v;
+	}
+	return NULL;
+}
+
+/* the window just gone from g (its place `index`, as recorded `a`, its step): its place kept;
+ * false: it can not be (the others close up) */
+static bool vacancy_open(struct group *g, struct wm_view *view, int index, const struct arranged *a,
+			 const struct wlr_box *step)
+{
+	struct wl_client *client = view_client(view);
+	struct vacancy *v = NULL;
+	int i;
+
+	if (view->toplevel == NULL || client == NULL || g->count < 1)
+		return false;
+	for (i = 0; i < MAX_VACANT && v == NULL; i++)
+		if (vacant[i].g == NULL)
+			v = &vacant[i];
+	if (v == NULL) {	/* all kept: the first given up */
+		v = &vacant[0];
+		vacancy_close(v, false);
+	}
+	v->timer = wl_event_loop_add_timer(wl_display_get_event_loop(view->server->display), vacancy_expired, v);
+	if (v->timer == NULL)
+		return false;
+	v->g = g;
+	v->mode = g->mode;
+	v->index = index;
+	v->a = *a;
+	v->a.view = NULL;
+	v->step = *step;
+	v->key = view->session_key;
+	v->client = client;
+	v->app_id = view->toplevel->app_id ? strdup(view->toplevel->app_id) : NULL;
+	v->view = NULL;
+	v->client_gone.notify = vacancy_client_gone;
+	wl_client_add_destroy_listener(client, &v->client_gone);
+	wl_event_source_timer_update(v->timer, VACANCY_MS);
+	return true;
+}
+
+/* a new window's first commit: the one a place is kept for, waited for until it is shown */
+void arrange_view_created(struct wm_view *view)
+{
+	struct vacancy *v = vacancy_for(view);
+
+	if (v) {
+		v->view = view;
+		wl_event_source_timer_update(v->timer, VACANCY_MS);
+	}
+}
+
+/* a window shown: the one a place was kept for (or the same, shown again) to it, still selected;
+ * true: it is there */
+bool arrange_view_mapped(struct wm_view *view)
+{
+	struct vacancy *v = NULL;
+	struct arranged *a;
+	struct group *g;
+	int i;
+
+	for (i = 0; i < MAX_VACANT && v == NULL; i++)
+		if (vacant[i].g && vacant[i].view == view)
+			v = &vacant[i];
+	if (v == NULL && (v = vacancy_for(view)) == NULL)
+		return false;
+	g = v->g;
+	if (busy || g->count == 0 || g->mode != v->mode || !group_valid(g) || g->count >= MAX_ARRANGED) {
+		vacancy_close(v, false);
+		return false;
+	}
+	i = v->index < g->count ? v->index : g->count;
+	memmove(&g->list[i + 1], &g->list[i], sizeof(g->list[0]) * (size_t)(g->count - i));
+	memmove(&g->steps[i + 1], &g->steps[i], sizeof(g->steps[0]) * (size_t)(g->count - i));
+	g->count++;
+	a = &g->list[i];
+	*a = v->a;
+	a->view = view;
+	g->steps[i] = v->step;
+	view->selected = true;
+	busy = true;
+	put(view, &a->cell, &g->area, g->mode != ARRANGE_CASCADE || g->filled);
+	busy = false;
+	view_placed(view, &a->x, &a->y);
+	vacancy_close(v, true);
+	return true;
+}
+
+/* a window let go by its client before it was shown */
+void arrange_view_destroyed(struct wm_view *view)
+{
+	int i;
+
+	for (i = 0; i < MAX_VACANT; i++)
+		if (vacant[i].g && vacant[i].view == view)
+			vacancy_close(&vacant[i], false);
+}
+
 /* a window closed: out of every way back */
 void arrange_view_gone(struct wm_view *view)
 {
 	struct group *g = holder(view);
-	int i;
+	struct arranged gone;
+	struct wlr_box step;
+	bool kept = false;
+	int index = -1, i;
 
 	if (grab.leader == view)
 		grab.leader = NULL;
@@ -903,9 +1091,19 @@ void arrange_view_gone(struct wm_view *view)
 			grab.count--;
 			i--;
 		}
+	arrange_view_destroyed(view);	/* the one that came for a place gone too */
+	if (g && recorded(g, view)) {
+		index = (int)(recorded(g, view) - g->list);
+		gone = *recorded(g, view);
+		step = g->steps[index];
+	}
 	for (i = 0; i < MAX_GROUPS; i++)
 		drop_view(&groups[i], view);
-	if (!busy && g && (grab.leader == NULL || g != grab.g) && g->count > 0 && group_valid(g))
+	/* its place kept for the window its program opens again (vacancy_open): no reflow yet */
+	if (index >= 0 && !busy && view->selected && !view->minimized && !aside(g, view) &&
+	    (grab.leader == NULL || g != grab.g) && g->count > 0 && group_valid(g))
+		kept = vacancy_open(g, view, index, &gone, &step);
+	if (!kept && !busy && g && (grab.leader == NULL || g != grab.g) && g->count > 0 && group_valid(g))
 		reflow(g, NULL);	/* the others close up */
 }
 

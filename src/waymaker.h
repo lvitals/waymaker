@@ -239,6 +239,9 @@ struct wm_view {
 	int workspace;	/* where it shows */
 	bool omnipresent;	/* on every workspace */
 	bool selected;	/* Window Maker's Select: moved and acted on together */
+	uint64_t session_key;	/* the name its program gave it in a session (toplevelsession.c); 0: none */
+	bool restored_place;	/* restored by its session: shown at restored's place */
+	struct wlr_box restored;
 	int hover_buttons;	/* the title bar button under the pointer (WMDecoButton*), 0: none */
 	int pressed_button;	/* WMDecoButton* held down */
 	struct {	/* a resize with the pointer (xdg-shell): one configure at a time */
@@ -527,6 +530,9 @@ void arrange_grab_end(void);
 bool arrange_grid_grab(struct wm_view *view);	/* the grid held: its window alone moves, resized here */
 void arrange_leader_drawn(struct wm_view *view);
 void arrange_view_gone(struct wm_view *view);
+void arrange_view_created(struct wm_view *view);	/* its first commit: the place its program's last window left waits for it */
+bool arrange_view_mapped(struct wm_view *view);	/* shown: to that place in the group; false: placed as any other */
+void arrange_view_destroyed(struct wm_view *view);
 void arrange_view_minimized(struct wm_view *view);	/* miniaturized or back: its group closes up, or makes room */
 bool arrange_view_fullscreen(struct wm_view *view);	/* out of fullscreen: back to its place in its group */
 bool arrange_toggle_maximized(struct wm_view *view);	/* one of a cascade group: the whole cascade fills the room */
@@ -1045,6 +1051,12 @@ void reopen_forget_tile(struct tile *tile);
 bool dock_content_at(double lx, double ly, struct wlr_surface **surface, double *sx, double *sy);
 bool dock_drag_carrying(void);
 void iconmgr_init(struct wm_server *server);
+/* toplevelsession.c */
+void toplevelsession_init(struct wm_server *server);
+bool toplevelsession_restore(struct wm_view *view, struct wlr_box *box, bool *maximized);	/* its first commit */
+void toplevelsession_view_unmapped(struct wm_view *view);
+void toplevelsession_view_destroyed(struct wm_view *view);
+void toplevelsession_finish(void);
 int iconmgr_content_size(void);
 void iconmgr_forget_tile(struct icon *icon);
 void iconmgr_close(struct icon *icon);

@@ -104,8 +104,8 @@ static int run(const char *script)
 	fclose(fp);
 	/* the default settings, English and a runtime directory of our own: nothing of the user's session */
 	snprintf(cmd, sizeof(cmd),
-		 "LC_ALL=C PATH=../apps/wterm:$PATH XDG_CONFIG_HOME=%s XDG_RUNTIME_DIR=%s ./waymaker --size 1024x700 %s --script %s 2>/dev/null",
-		 configHome, rt, extraArgs, path);
+		 "LC_ALL=C PATH=../apps/wterm:$PATH XDG_CONFIG_HOME=%s XDG_STATE_HOME=%s XDG_RUNTIME_DIR=%s ./waymaker --size 1024x700 %s --script %s 2>/dev/null",
+		 configHome, configHome, rt, extraArgs, path);
 	fp = popen(cmd, "r");
 	lines = 0;
 	while (fp && lines < MAX_LINES && fgets(out[lines], sizeof(out[0]), fp))
@@ -2320,6 +2320,96 @@ static void testGlobals(void)
 	CHECK(strstr(text, "ext_image_copy_capture_manager_v1 ") != NULL);
 	CHECK(strstr(text, "zxdg_output_manager_v1 ") != NULL);
 	CHECK(strstr(text, "zwp_keyboard_shortcuts_inhibit_manager_v1 ") != NULL);
+	CHECK(strstr(text, "xdg_session_manager_v1 ") != NULL);
+}
+
+/* a file a client of the tests wrote, in text (empty when there is none) */
+static void read_text(const char *file, char *text, size_t size)
+{
+	FILE *f = fopen(file, "r");
+	size_t n = 0;
+
+	if (f) {
+		n = fread(text, 1, size - 1, f);
+		fclose(f);
+	}
+	text[n] = 0;
+}
+
+/*
+ * xdg-session-management: a window moved, its program quit; run again with
+ * the identifier of its session (tests/sessionclient), the window restored
+ * under the same name comes back where it was, told so (its restored event).
+ */
+static void testSessionRestore(void)
+{
+	char first[256], second[256], script[1024], text[512];
+
+	snprintf(first, sizeof(first), "/tmp/waymaker-test-session-%ld-1", (long)getpid());
+	snprintf(second, sizeof(second), "/tmp/waymaker-test-session-%ld-2", (long)getpid());
+	snprintf(script, sizeof(script),
+		 "spawn ./tests/sessionclient -t S1 -q 2500 > %s\nwait 800\n"
+		 "move 150 100\nkeydown Alt_L\npress\nrmove 200 150\nrelease\nkeyup Alt_L\nwait 300\n"
+		 "echo ---\nwindows\nwait 2000\n"
+		 "spawn ./tests/sessionclient -t S2 -s $(sed -n 's/^created //p' %s) > %s\nwait 800\n"
+		 "echo ---\nwindows\n", first, first, second);
+	CHECK_INT(run(script), 0);
+	read_text(first, text, sizeof(text));
+	CHECK(strncmp(text, "created ", 8) == 0);
+	read_text(second, text, sizeof(text));
+	CHECK(strstr(text, "restored\n") == text);	/* the session */
+	CHECK(strstr(text, "toplevel restored") != NULL);	/* the window */
+	unlink(first);
+	unlink(second);
+	CHECK(strstr(window_line(1, 0), "\"S1\"") != NULL);
+	CHECK(strstr(window_line(2, 0), "\"S2\"") != NULL);
+	CHECK(field(window_line(1, 0), " x=") > 200);	/* moved from where it opened */
+	CHECK_INT(field(window_line(2, 0), " x="), field(window_line(1, 0), " x="));
+	CHECK_INT(field(window_line(2, 0), " y="), field(window_line(1, 0), " y="));
+	CHECK_INT(field(window_line(2, 0), " w="), field(window_line(1, 0), " w="));
+	CHECK_INT(field(window_line(2, 0), " h="), field(window_line(1, 0), " h="));
+}
+
+/*
+ * Two windows of the same program in a cascade group, each remade at once
+ * by its program (as GTK does when a title bar of its own is turned on or
+ * off): each restored under its name in its session takes its place in
+ * the group again, selected, the four steps as they were. A window of no
+ * session remade: the same, by the client and the app_id.
+ */
+static void testSessionRemadeInGroup(void)
+{
+	static const char *const flags[] = { "", "-x 1" };
+	char script[1024];
+	int k, i, j;
+
+	for (k = 0; k < 2; k++) {
+		snprintf(script, sizeof(script),
+			 "spawn ../apps/wterm/wterm -T A -geometry 40x8 -e sleep 30\nwaitwindow\n"
+			 "spawn ./tests/sessionclient -t S1 -r 3000 %s\nwait 600\n"
+			 "spawn ./tests/sessionclient -t S2 -r %s %s\nwait 600\n"
+			 "spawn ../apps/wterm/wterm -T C -geometry 40x8 -e sleep 30\nwaitwindow\n"
+			 "key alt+shift+a\nkey alt+shift+c\nwait 500\necho ---\nwindows\n"
+			 "wait 3500\necho ---\nwindows\n",
+			 flags[k], k == 0 ? "3000" : "2400", flags[k]);
+		CHECK_INT(run(script), 0);
+		for (i = 0; i < 4; i++) {
+			int same = 0;
+
+			CHECK(strstr(window_line(2, i), " selected") != NULL);
+			for (j = 0; j < 4; j++)	/* the same steps, whichever window is at each */
+				if (field(window_line(2, i), " y=") == field(window_line(1, j), " y=") ||
+				    field(window_line(2, i), " y=") == field(window_line(1, j), " y=") - 1 ||
+				    field(window_line(2, i), " y=") == field(window_line(1, j), " y=") + 1)
+					same = 1;
+			CHECK(same);
+		}
+		for (j = 0, i = 0; i < 4; i++)	/* both remade windows among them */
+			if (strstr(window_line(2, i), "\"S1\"") || strstr(window_line(2, i), "\"S2\""))
+				j++;
+		CHECK_INT(j, 2);
+		CHECK(window_line(2, 4)[0] == 0);	/* no fifth window */
+	}
 }
 
 /* WindowPlacement: center puts a new window in the middle of the usable area, random anywhere inside it */
@@ -2460,6 +2550,8 @@ static const struct {
 	{ testCascadeFullscreen, "testCascadeFullscreen" },
 	{ testCascadePrevNext, "testCascadePrevNext" },
 	{ testArrangeMiniaturized, "testArrangeMiniaturized" },
+	{ testSessionRestore, "testSessionRestore" },
+	{ testSessionRemadeInGroup, "testSessionRemadeInGroup" },
 	{ testCascadeFilledTurnWhole, "testCascadeFilledTurnWhole" },
 	{ testCascadeSlide, "testCascadeSlide" },
 	{ testGroupFollowsDock, "testGroupFollowsDock" },

@@ -1749,11 +1749,14 @@ void view_mapped(struct wm_view *view)
 	if (!view->maximized && !view->fullscreen) {
 		if (view->move_on_map)
 			place_under_pointer(view);
+		else if (view->restored_place)	/* where its session had it (kept inside below) */
+			wlr_scene_node_set_position(&view->scene_tree->node, view->restored.x, view->restored.y);
 		else if (view->x.keep_position)
 			keep_inside(view);
 		else
 			place(view);
 	}
+	view->restored_place = false;
 	/* its application's icon comes now: the icon yard's line, if it makes one, kept free */
 	dock_refresh(view->server);
 	/* one that opened maximized fills its room again: sized before it was shown, its title
@@ -1762,6 +1765,7 @@ void view_mapped(struct wm_view *view)
 		view_rearrange(view);
 	else if (!view->fullscreen && !view->move_on_map && view->server->placing != view)
 		keep_inside(view);
+	arrange_view_mapped(view);	/* its program's window remade: back to the place it left in a group */
 	if (view->xsurface)
 		xwayland_configure(view);
 	else
@@ -1813,6 +1817,7 @@ void view_unmapped(struct wm_view *view)
 {
 	struct wm_server *server = view->server;
 
+	toplevelsession_view_unmapped(view);	/* its state kept by its session, as it is still shown */
 	sound_play("close");
 	view->mapped = false;
 	workspace_map_view_gone(view);	/* carried in the workspace map */
@@ -1890,15 +1895,28 @@ static void toplevel_commit(struct wl_listener *listener, void *data)
 	(void)data;
 	if (view->toplevel->base->initial_commit) {
 		/* the first commit gets a configure: the client picks its size */
+		struct wlr_box box = { 0 };
+		bool maximized = false, restored;
+
 		frame_apply_decoration_mode(view);
+		/* opened again under a name its session knows (xdg-session-management): as it was */
+		restored = toplevelsession_restore(view, &box, &maximized);
+		arrange_view_created(view);	/* its program's window remade: the place it left in a group */
 		/* what the client asked before this commit: GNOME applications that
 		 * were maximized when closed open maximized again */
-		if (view->toplevel->requested.fullscreen)
+		if (view->toplevel->requested.fullscreen) {
 			set_fullscreen(view, true);
-		else if (view->toplevel->requested.maximized)
+		} else if (view->toplevel->requested.maximized || maximized) {
 			set_maximized(view, true);
-		else
+			if (restored)
+				view->saved = box;	/* unmaximized: back where it was */
+		} else if (restored) {
+			wlr_xdg_toplevel_set_size(view->toplevel, box.width, box.height);
+		} else {
 			wlr_xdg_toplevel_set_size(view->toplevel, 0, 0);
+		}
+		view->restored_place = restored && !view->maximized && !view->fullscreen;
+		view->restored = box;
 		send_bounds(view);
 		return;
 	}
@@ -1937,6 +1955,8 @@ static void toplevel_set_title(struct wl_listener *listener, void *data)
 /* what is left of a window once its client let it go */
 void view_destroyed(struct wm_view *view)
 {
+	arrange_view_destroyed(view);
+	toplevelsession_view_destroyed(view);
 	effects_forget(view);
 	if (view->shading.timer)
 		wl_event_source_remove(view->shading.timer);

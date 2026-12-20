@@ -39,7 +39,7 @@ WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
 CPPFLAGS_ALL = -D_POSIX_C_SOURCE=200809L -I. -I$(WINGS)/include $(WLR_CFLAGS) $(CPPFLAGS)
 
-OBJS = main.o newuser.o output.o view.o input.o frame.o script.o nested.o switcher.o embed.o rootmenu.o winmenu.o workspace.o defaults.o kbdmove.o selection.o background.o prefs.o clip.o sound.o dock.o hider.o snap.o constraint.o iconmgr.o reopen.o layer.o effects.o shake.o keys.o arrange.o moveresize.o hotcorners.o balloons.o session.o touch.o osk.o imrelay.o catalog.o osd.o mediakeys.o powerkey.o idle.o lid.o screensaver.o notify.o filemanager.o shot.o sysevents.o sysbus.o xwayland.o attributes.o
+OBJS = main.o newuser.o output.o view.o input.o frame.o script.o nested.o switcher.o embed.o rootmenu.o winmenu.o workspace.o defaults.o kbdmove.o selection.o background.o prefs.o clip.o sound.o dock.o hider.o snap.o constraint.o iconmgr.o reopen.o layer.o effects.o shake.o keys.o arrange.o moveresize.o hotcorners.o balloons.o session.o touch.o osk.o imrelay.o catalog.o osd.o mediakeys.o powerkey.o idle.o lid.o screensaver.o notify.o filemanager.o shot.o sysevents.o sysbus.o xwayland.o attributes.o toplevelsession.o
 
 # the translations (po/<language>.po), a table made by libwings' po2c
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
@@ -92,7 +92,10 @@ tests/wlglobals: tests/wlglobals.c
 tests/imclient: tests/imclient.c
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ tests/imclient.c
 
-check: FORCE waymaker tests/test_frames tests/test_session tests/wlglobals tests/imclient
+tests/sessionclient: tests/sessionclient.c
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ tests/sessionclient.c
+
+check: FORCE waymaker tests/test_frames tests/test_session tests/wlglobals tests/imclient tests/sessionclient
 	./tests/test_frames
 	./tests/test_session
 
@@ -127,6 +130,6 @@ uninstall:
 	else rm -f $(DESTDIR)$(SYSCONFDIR)/xdg/menus/waymaker-applications.menu; fi
 
 clean:
-	rm -f waymaker $(OBJS) catalog.c tests/test_frames tests/test_frames.o tests/test_session tests/test_session.o tests/wlglobals tests/imclient
+	rm -f waymaker $(OBJS) catalog.c tests/test_frames tests/test_frames.o tests/test_session tests/test_session.o tests/wlglobals tests/imclient tests/sessionclient
 
 .PHONY: all test check pot install uninstall clean FORCE
