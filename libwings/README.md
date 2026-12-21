@@ -82,6 +82,15 @@ WMAddBoxWidget(content, row, False, True);   /* the row across the window */
 WMAddBoxSpace(content, 0, True);             /* the buttons at the bottom */
 ```
 
+What a widget takes in a box is the widget's own, for its width and its
+height: `WMSetLayoutExpand` (the room left), `WMSetLayoutAlign` (fill,
+start, center, end), `WMSetLayoutSize` (given instead of measured) and `WMSetLayoutMaxSize`
+(`WMLayoutNatural`: measured), `WMSetLayoutSpaceAfter`. A box reads them
+along and across itself; `WMAddBoxChild` adds a widget with the ones it
+has, `WMAddBoxWidget(box, w, expand, fill)` sets them for that box. Changed
+later, the box lays out again at once; a box turned (`WMSetBoxHorizontal`)
+keeps what each widget takes along it and across it.
+
 The parts most windows are made of are one call each, and make ordinary
 boxes, frames, labels and buttons: `WMAddBoxRow` / `WMAddBoxColumn` (a box
 added to another), `WMAddBoxFrame` (a titled frame and the column inside

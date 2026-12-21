@@ -153,6 +153,19 @@ typedef struct W_EventHandler {
 	void *clientData;
 } W_EventHandler;
 
+/* where its container puts it (WMSetLayout..., the box reads them along and across itself) */
+typedef struct W_LayoutParams {
+	int size[2];	/* [0] the width, [1] the height: its size there when sized, instead of measured */
+	int maxSize[2];	/* the most it grows to when it expands; 0: no limit */
+	int space;	/* room after it, along its box */
+	WMSize given;	/* one that does not measure itself: its size when added to its box */
+	unsigned char align[2];	/* WMLayoutAlign */
+	unsigned int expand:2;	/* bit 0: the room left in width, bit 1: in height */
+	unsigned int sized:2;	/* bit 0, bit 1: size given there; else measured */
+	unsigned int end:1;	/* packed from the far end of its box */
+	unsigned int spacer:1;	/* WMAddBoxSpace: an empty gap */
+} W_LayoutParams;
+
 typedef struct W_View {
 	WMScreen *screen;
 	WMWidget *self;	/* the widget that owns the view */
@@ -165,6 +178,7 @@ typedef struct W_View {
 	WMArray *eventHandlers;
 	W_ViewDelegate *delegate;
 	const WMMeasureProcs *measure;	/* how its widget measures itself (layout.c); NULL: it does not */
+	W_LayoutParams layout;	/* where its container puts it */
 	struct W_View *nextResponder;
 
 	WMColor *backColor;
@@ -659,6 +673,7 @@ int W_PreferredHeightForWidth(WMWidget *w, int width);
 Bool W_WidgetMeasures(WMWidget *w);	/* False: its size is the one it was given */
 void W_RelayoutBox(WMWidget *box);	/* again, even at the same size (texts changed) */
 void W_RelayoutBoxesIn(W_View *view);	/* the boxes under a view, however deep; the hidden ones when they show */
+void W_BoxChildChanged(W_View *view);	/* shown, hidden or its layout parameters changed: its boxes again */
 uint32_t W_RGBAToPixel(unsigned r, unsigned g, unsigned b, unsigned a);
 void W_PaintTextAndImage(WMPainter *p, WMView *view, int wrap, WMColor *textColor,
 			 WMFont *font, WMReliefType relief, W_BezelKind kind, const char *text,

@@ -1994,7 +1994,48 @@ void WMAddBoxSubviewAtEnd(WMBox *bPtr, WMView *view, Bool expand, Bool fill, int
 void WMRemoveBoxSubview(WMBox *bPtr, WMView *view);
 /* a subview already in the box: expand or not, and its size along it (WMBoxNaturalSize: measured) */
 void WMSetBoxSubviewSize(WMBox *bPtr, WMView *view, Bool expand, int size);
-void WMSetBoxHorizontal(WMBox *box, Bool flag);
+void WMSetBoxHorizontal(WMBox *box, Bool flag);	/* its widgets keep what they take along it and across it */
+
+/*
+ * Where a container puts a widget, kept by the widget, for its width and its
+ * height. A box reads them along itself (the width in a row, the height in
+ * a column) and across it:
+ *
+ *   size     along: what it takes before the room left is shared. Natural
+ *            (WMLayoutNatural, the default): measured from what it shows at
+ *            each layout; given (WMSetLayoutSize): that size. Across: its
+ *            size when it does not fill.
+ *   expand   along: it takes a share of the room left, up to its max; when
+ *            there is less room than the sizes add up to, the ones that
+ *            expand give it back in proportion to their size (the others
+ *            keep theirs). Across: no effect in a box.
+ *   max      along: the most an expanding widget grows to; 0 no limit.
+ *   align    across: Fill takes the whole box; Start, Center, End its own
+ *            size there; Default centered in a row, at the start of a column.
+ *   space    room after it, along its box.
+ *
+ * WMAddBoxChild adds a widget with the parameters it has;
+ * WMAddBoxWidget(box, w, expand, fill) sets them for that box first. A box
+ * turned (WMSetBoxHorizontal) swaps them, so what was along stays along.
+ */
+typedef enum WMLayoutAlign {
+	WMLayoutAlignDefault,	/* as its container puts it: across a row centered, across a column at its start */
+	WMLayoutAlignFill,	/* the whole room */
+	WMLayoutAlignStart,	/* its own size, at the left or the top */
+	WMLayoutAlignCenter,
+	WMLayoutAlignEnd
+} WMLayoutAlign;
+
+#define WMLayoutNatural (-1)	/* a size measured from what the widget shows */
+
+void WMSetLayoutExpand(WMWidget *w, Bool horizontal, Bool vertical);
+void WMSetLayoutAlign(WMWidget *w, WMLayoutAlign horizontal, WMLayoutAlign vertical);
+void WMSetLayoutSize(WMWidget *w, int width, int height);	/* WMLayoutNatural: measured */
+void WMSetLayoutMaxSize(WMWidget *w, int width, int height);	/* 0: no limit */
+void WMSetLayoutSpaceAfter(WMWidget *w, int space);
+/* the widget at the end of the box, with the parameters it has (made elsewhere: moved into it) */
+void WMAddBoxChild(WMBox *box, WMWidget *widget);
+void WMAddBoxChildAtEnd(WMBox *box, WMWidget *widget);	/* packed from the far end */
 
 /*
  * Responsive windows. Every widget knows the size it needs for what it

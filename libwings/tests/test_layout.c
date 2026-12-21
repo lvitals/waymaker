@@ -99,6 +99,55 @@ static void testOwnMeasureProcs(void)
 	WMDestroyWidget(win);
 }
 
+/* what a widget takes in a box is the widget's own: set before or after it is added, read along
+ * and across the box, kept when the box turns */
+static WMPoint posIn(WMWidget *w)
+{
+	return WMGetViewPosition(WMWidgetView(w));
+}
+
+static void testLayoutParams(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win), *row = WMAddBoxRow(content, False);
+	WMButton *a = WMCreateButtonWithText(row, WBTMomentaryPush, "A", NULL, NULL);
+	WMButton *b = WMCreateButtonWithText(row, WBTMomentaryPush, "B", NULL, NULL);
+	WMButton *c = WMCreateButtonWithText(row, WBTMomentaryPush, "C", NULL, NULL);
+	int rowW, rowH;
+
+	WMSetLayoutExpand(b, True, False);
+	WMAddBoxChild(row, a);
+	WMAddBoxChild(row, b);
+	WMAddBoxChildAtEnd(row, c);
+	WMResizeWidget(win, 400, 200);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);	/* the window's box shown: what changes in it is laid out at once */
+	WMMapWidget(win);
+	rowW = (int)sizeOf(row).width;
+	/* b takes the room left, c at the far end */
+	CHECK_INT(posIn(c).x + (int)sizeOf(c).width, rowW);
+	CHECK_INT((int)sizeOf(b).width, rowW - (int)sizeOf(a).width - (int)sizeOf(c).width - 2 * WMDefaultSpacing);
+	/* changed once in the box: laid out again at once */
+	WMSetLayoutMaxSize(b, 100, 0);
+	CHECK_INT(sizeOf(b).width, 100);
+	/* c taller: the row with it; across it a in its own height at the bottom, b filling it */
+	WMSetLayoutSize(c, WMLayoutNatural, 60);
+	rowH = (int)sizeOf(row).height;
+	CHECK_INT(rowH, 60);
+	CHECK_INT(sizeOf(c).height, 60);
+	WMSetLayoutAlign(a, WMLayoutAlignDefault, WMLayoutAlignEnd);
+	WMSetLayoutAlign(b, WMLayoutAlignDefault, WMLayoutAlignFill);
+	CHECK(sizeOf(a).height < 60);
+	CHECK_INT(posIn(a).y + (int)sizeOf(a).height, rowH);
+	CHECK_INT(sizeOf(b).height, 60);
+	/* turned into a column: what was along it stays along it, what was across stays across */
+	WMSetBoxHorizontal(row, False);
+	CHECK_INT(sizeOf(c).width, 60);
+	CHECK_INT(sizeOf(b).width, sizeOf(row).width);	/* it filled the row across: the column now */
+	CHECK_INT(posIn(a).x + (int)sizeOf(a).width, (int)sizeOf(row).width);
+	WMDestroyWidget(win);
+}
+
 static void testPopUpTakesItsLongestItem(void)
 {
 	WMWindow *win = WMCreateWindow(tScreen, "t");
@@ -613,6 +662,7 @@ int main(void)
 	RUN(testButtonFitsItsText);
 	RUN(testOwnSize);
 	RUN(testOwnMeasureProcs);
+	RUN(testLayoutParams);
 	RUN(testPopUpTakesItsLongestItem);
 	RUN(testRow);
 	RUN(testWindowMinimum);

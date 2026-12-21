@@ -405,14 +405,14 @@ static W_View *hiddenView(W_View *view)
 }
 
 /*
- * A widget of a box shown or hidden: the box closes up or makes room (a
- * hidden one takes none). The box's own size may change with it, so the
+ * A widget of a box shown or hidden, or its layout parameters changed: the
+ * box closes up or makes room (a hidden one takes none). The box's own size may change with it, so the
  * outermost of the boxes holding it is laid out again, and the ones in it.
  * In what is hidden (a page not shown, a tab not chosen, one being made)
  * nothing is seen of it: the boxes are laid out when it shows, once, not
  * at each widget added to them.
  */
-static void boxChildShown(W_View *view)
+void W_BoxChildChanged(W_View *view)
 {
 	W_View *top = view->parent, *hidden;
 
@@ -464,7 +464,7 @@ void W_MapView(W_View *view)
 	view->flags.mapped = 1;
 	W_InvalidateView(view);
 	W_SendSyntheticEvent(view, MapNotify);
-	boxChildShown(view);
+	W_BoxChildChanged(view);
 	layoutWhenShown(view);
 }
 
@@ -483,7 +483,7 @@ void W_UnmapView(W_View *view)
 		if (view->parent)
 			W_InvalidateView(view->parent);
 		W_SendSyntheticEvent(view, UnmapNotify);
-		boxChildShown(view);
+		W_BoxChildChanged(view);
 	}
 }
 
