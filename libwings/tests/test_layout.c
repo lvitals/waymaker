@@ -699,6 +699,71 @@ static void testFormLabelsLinedUp(void)
 	WMDestroyWidget(win);
 }
 
+/* the label of a form row: the first thing made in it */
+static WMLabel *formLabel(WMBox *row)
+{
+	return (WMLabel *)((W_View *)WMGetFromArray(W_VIEW(row)->children, 0))->self;
+}
+
+/*
+ * The form's contract, its criteria: one column for every label (a long
+ * one, an empty one), fields of their own widths, a row that takes more
+ * after its field, another row between, a resize and a label made longer
+ * keep them lined up.
+ */
+static void testFormContract(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win), *ra, *rc, *between;
+	WMTextField *a = WMCreateTextField(content), *b = WMCreateTextField(content);
+	WMPopUpButton *kind = WMCreatePopUpButton(content), *more = WMCreatePopUpButton(content);
+	WMButton *sw = WMCreateButtonWithText(content, WBTSwitch, "Remember", NULL, NULL);
+	int x, wa, wb;
+
+	WMAddPopUpButtonItem(kind, "One");
+	WMAddPopUpButtonItem(more, "Another");
+	ra = WMAddFormRow(content, "N", (WMWidget *)a, True);
+	WMAddBoxWidget(ra, more, False, False);	/* a second widget in its content column */
+	between = WMAddBoxRow(content, False);	/* not a form row: the labels lined up across it */
+	WMAddBoxWidget(between, WMCreateLabelWithText(between, "Between"), False, False);
+	rc = WMAddFormRow(content, "A much longer label", (WMWidget *)kind, False);
+	WMAddFormRow(content, "", (WMWidget *)sw, False);	/* an incomplete row: no label */
+	WMAddFormRow(content, "Bee", (WMWidget *)b, True);
+	WMResizeWidget(win, 420, 220);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	WMFlushScreen(tScreen);
+
+	x = tPos(a).x;
+	CHECK(x >= textWidth("A much longer label"));
+	CHECK_INT(tPos(kind).x, x);
+	CHECK_INT(tPos(sw).x, x);
+	CHECK_INT(tPos(b).x, x);
+	/* their own widths: the ones that do not expand as wide as they need, the second widget after the field */
+	CHECK_INT(sizeOf(kind).width, WMGetWidgetPreferredSize(kind).width);
+	CHECK(tPos(more).x >= tPos(a).x + (int)sizeOf(a).width);
+	CHECK(sizeOf(b).width > sizeOf(a).width);	/* a shares its row with the pop-up */
+	/* wider: still lined up, the ones that expand take the room, the others keep their width */
+	wa = (int)sizeOf(a).width;
+	wb = (int)sizeOf(b).width;
+	WMResizeWidget(win, 620, 220);
+	WMFlushScreen(tScreen);
+	CHECK_INT(tPos(a).x, x);
+	CHECK_INT(tPos(b).x, x);
+	CHECK_INT((int)sizeOf(a).width, wa + 200);
+	CHECK_INT((int)sizeOf(b).width, wb + 200);
+	CHECK_INT(sizeOf(kind).width, WMGetWidgetPreferredSize(kind).width);
+	/* a label longer (another language): every field moves after it at the flush */
+	WMSetLabelText(formLabel(rc), "A label much, much longer than before");
+	WMFlushScreen(tScreen);
+	CHECK(tPos(a).x >= textWidth("A label much, much longer than before"));
+	CHECK_INT(tPos(kind).x, tPos(a).x);
+	CHECK_INT(tPos(sw).x, tPos(a).x);
+	CHECK_INT(tPos(b).x, tPos(a).x);
+	WMDestroyWidget(win);
+}
+
 static void testFrameAndDialogButtons(void)
 {
 	WMWindow *win = WMCreateWindow(tScreen, "t");
@@ -871,6 +936,7 @@ int main(void)
 	RUN(testHiddenLaidOutWhenShown);
 	RUN(testHomogeneousGrid);
 	RUN(testFormLabelsLinedUp);
+	RUN(testFormContract);
 	RUN(testFrameAndDialogButtons);
 	RUN(testResizeAction);
 	RUN(testTextFieldAction);

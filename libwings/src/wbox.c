@@ -313,23 +313,28 @@ static int *distribute(Box *box, int count, int total, int across)
 	return sizes;
 }
 
-/* the labels of the form rows as wide as the widest of them, measured again (their texts, their font) */
+/*
+ * The labels of the form rows as wide as the widest of them: a size given to
+ * each in its row (its layout parameters), what a label measures left as its
+ * own, so a text made longer is seen (W_InvalidateLayout) and lines them up
+ * again
+ */
 static void alignFormLabels(Box *box)
 {
 	W_View *v;
 	WMArrayIterator iter;
-	unsigned widest = 0;
+	int widest = 0;
 
 	if (box->formLabels == NULL)
 		return;
-	WM_ITERATE_ARRAY(box->formLabels, v, iter) {
-		if (v->flags.dead)
-			continue;
-		v->preferred.width = 0;
-		widest = WMAX(widest, WMGetWidgetPreferredSize(v->self).width);
-	}
 	WM_ITERATE_ARRAY(box->formLabels, v, iter)
-		v->preferred.width = widest;
+		if (!v->flags.dead)
+			widest = WMAX(widest, (int)WMGetWidgetPreferredSize(v->self).width);
+	WM_ITERATE_ARRAY(box->formLabels, v, iter) {
+		v->layout.sized |= 1u;	/* along its row (horizontal: axis 0) */
+		v->layout.size[0] = widest;
+		v->layout.align[1] = WMLayoutAlignCenter;	/* in the middle of the row, as a label measured there is */
+	}
 }
 
 /* what the grid manager is told of a grid box */
