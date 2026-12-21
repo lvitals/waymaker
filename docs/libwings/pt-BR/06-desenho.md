@@ -124,8 +124,8 @@ atualizar o que ele criou a partir dos valores antigos:
 | Notificação | Faça |
 |---|---|
 | `WMPaletteDidChangeNotification` | recrie cores e pixmaps desenhados nas cores antigas |
-| `WMSystemFontsDidChangeNotification` | recrie fontes próprias; `WMRelayoutWindow` |
-| `WMLanguageDidChangeNotification` | defina os textos de novo (`_()`); `WMRelayoutWindow` |
+| `WMSystemFontsDidChangeNotification` | recrie fontes próprias (o layout acompanha sozinho) |
+| `WMLanguageDidChangeNotification` | defina os textos de novo (`_()`; o layout acompanha sozinho) |
 
 `WMReloadWidgetPalette(scr)` lê o `WMGLOBAL` de novo na hora;
 `WMReloadWidgetTheme(scr)` só cores e fontes.

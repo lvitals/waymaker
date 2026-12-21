@@ -25,7 +25,6 @@
 #define ICON 16
 
 static WMTabBar *bar;
-static WMBox *pane;	/* the column it is in, over the text */
 static WMMenu *menu;	/* a tab's, the right button's */
 static struct doc *menuDoc;	/* the tab it was opened on */
 static WMArray *closing;	/* the documents still to close, one after another */
@@ -360,7 +359,6 @@ WMMenu *tabs_menu(void)
 
 WMWidget *tabs_create(WMBox *parent)
 {
-	pane = parent;
 	bar = WMCreateTabBar(parent);
 	WMSetTabBarAction(bar, picked, NULL);
 	WMSetTabBarCloseAction(bar, closeAsked, NULL);
@@ -406,7 +404,6 @@ void tabs_update(void)
 		if (ndocs > 0)
 			WMMapWidget(bar);
 		else
-			WMUnmapWidget(bar);
-		WMRelayoutBox(pane);
+			WMUnmapWidget(bar);	/* the text below takes its room back: the column rearranged with it */
 	}
 }

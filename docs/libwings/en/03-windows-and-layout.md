@@ -99,17 +99,91 @@ WMAddBoxWidget(row, ok, False, False);
 WMAddBoxWidget(content, row, False, True);
 ```
 
-### Lining up the labels of a form
+### Forms and the parts of a window
 
-Labels of different lengths are made as wide as the widest:
+The parts most windows are made of are one call each, and make ordinary
+boxes, frames, labels and buttons:
 
 ```c
-unsigned widest = 0;
-for (i = 0; i < n; i++)
-	widest = WMAX(widest, WMGetWidgetPreferredSize(labels[i]).width);
-for (i = 0; i < n; i++)
-	WMSetWidgetPreferredSize(labels[i], widest, 0);   /* 0: height measured */
+WMBox *WMAddBoxRow(WMBox *column, Bool expand);        /* a row added to a column */
+WMBox *WMAddBoxColumn(WMBox *row, Bool expand);        /* a column added to a row */
+WMBox *WMAddBoxFrame(WMBox *box, const char *title, Bool expand);   /* a titled frame, the column in it */
+WMBox *WMAddFormRow(WMBox *column, const char *label, WMWidget *widget, Bool expand);
+WMBox *WMAddBoxGrid(WMBox *box, WMWidget **widgets, int count, int columns, Bool expand);
+WMBox *WMAddDialogButtons(WMBox *column, const char *cancel, WMAction *cancelAction,
+			  const char *ok, WMAction *okAction, void *clientData);
 ```
+
+`WMAddFormRow` puts a label before its widget; the labels of a column's
+form rows are as wide as the widest, and line up again when one of them
+gets a longer text (another language). `WMAddDialogButtons` makes Cancel
+(Escape) and OK (Return) at the bottom right, as wide as each other.
+
+```c
+content = WMCreateWindowBox(win);
+WMAddFormRow(content, _("Name"), (WMWidget *)name, True);
+WMAddFormRow(content, _("Folder"), (WMWidget *)folder, True);
+WMAddBoxSpace(content, 0, True);
+WMAddDialogButtons(content, _("Cancel"), cancel, _("Create"), create, app);
+```
+
+### Lining up widgets that are not in one form
+
+Widgets in different rows, even in different frames, are made as wide as
+the widest of them by joining them:
+
+```c
+void WMSetLayoutSameWidth(WMWidget *w, WMWidget *as);   /* NULL: on its own again */
+
+WMSetLayoutSameWidth(colorName, textureName);   /* a column of names across two frames */
+WMSetLayoutSameWidth(fontName, textureName);
+```
+
+Each one of a group keeps measuring its own text; the group follows when
+one of them changes, and a widget destroyed leaves it. There is nothing to
+free: the group lasts while one of its widgets does.
+
+### What a widget takes in its box
+
+What a widget takes in a box belongs to the widget, for its width and its
+height; `WMAddBoxWidget(box, w, expand, fill)` sets the usual ones, and
+these say the rest:
+
+```c
+void WMSetLayoutExpand(WMWidget *w, Bool horizontal, Bool vertical);   /* the room left */
+void WMSetLayoutAlign(WMWidget *w, WMLayoutAlign horizontal, WMLayoutAlign vertical);
+void WMSetLayoutSize(WMWidget *w, int width, int height);      /* WMLayoutNatural: measured */
+void WMSetLayoutMaxSize(WMWidget *w, int width, int height);   /* 0: no limit */
+void WMSetLayoutSpaceAfter(WMWidget *w, int space);
+void WMAddBoxChild(WMBox *box, WMWidget *widget);              /* added with the ones it has */
+```
+
+- **Natural size**: what the widget measures from what it shows
+  (`WMGetWidgetPreferredSize`). `WMSetLayoutSize` gives a size on one side
+  instead (the other `WMLayoutNatural`).
+- **Expand**: it takes a share of the room left along its box, never more
+  than its maximum (what it cannot use goes to the others). With less room
+  than they need, the ones that expand give it back first.
+- **Align**: `WMLayoutAlignFill` (the whole room), `Start`, `Center`, `End`;
+  `WMLayoutAlignDefault` is centered across a row, at the start across a
+  column.
+
+A box turned with `WMSetBoxHorizontal` keeps what each widget takes along
+it and across it. A widget moved to another box leaves the one it was in.
+
+### Grids
+
+```c
+WMBox *WMCreateGridBox(WMWidget *parent, int columns);
+void WMSetLayoutCell(WMWidget *w, int column, int row, int columnSpan, int rowSpan);
+```
+
+A grid box puts its widgets in the next free cell, row by row, or in the
+one given with `WMSetLayoutCell` (spanning columns and rows). A column is
+as wide as its widest widget, a row as tall as its tallest; the room left
+goes to the columns and rows of the widgets that expand that way. It is an
+ordinary `WMBox`: the same calls add to it, and `WMSetBoxHomogeneous`
+makes every cell alike (a keypad, which `WMAddBoxGrid` makes in one call).
 
 ### Sizes
 
@@ -169,22 +243,48 @@ WMSetWidgetPreferredSize(ok, (unsigned)WMAX(WMMinButtonWidth, (int)WMGetButtonPr
 
 ### When the content changes
 
-The window measures its content when it is realized and when told:
+Nothing needs to be called. Changing a text, a font, an image or the items
+of a widget (a list's rows too), showing or hiding a widget, or changing
+what it takes in its box, lays the window out again by itself: once,
+before the next paint, and only when what is needed changed. A window
+grows when its content needs more room; one larger than it needs is left
+as it is. In a page, a tab or a frame of a size of its own, only the boxes
+in it are laid out again.
 
 ```c
-void WMRelayoutWindow(WMWindow *win);   /* measured again: the minimum, the size if smaller */
-void WMRelayoutBox(WMBox *box);         /* one box and the boxes in it */
+void WMRelayoutWindow(WMWindow *win);   /* at once, for code that reads the sizes right after */
+void WMRelayoutBox(WMBox *box);         /* at once: one box and the boxes in it */
 void WMFitWindow(WMWindow *win);        /* the window at its content's size, smaller too */
 ```
 
-Call `WMRelayoutWindow` after changing texts that change sizes (a label that
-wraps, the items of a pop-up button, a widget shown or hidden). A window
-only grows by itself; `WMFitWindow` makes it exactly as large as the
-content, smaller too — before showing a reused dialog with a shorter text.
+Call `WMRelayoutWindow` or `WMRelayoutBox` only when the code reads sizes
+right after (placing something by hand from a box's size). `WMFitWindow`
+makes the window exactly as large as the content, smaller too — before
+showing a reused dialog with a shorter text.
 
 Hidden widgets (`WMUnmapWidget`) take no room: showing or hiding a part of a
-dialog (an error line, an advanced section) is mapping and unmapping it and
-calling `WMRelayoutWindow`.
+dialog (an error line, an advanced section) is mapping and unmapping it.
+
+### A widget that measures itself
+
+A widget of one's own (a drawing area showing something whose size
+depends on what it shows) tells the boxes its size with measure procs:
+
+```c
+typedef struct WMMeasureProcs {
+	Bool (*measures)(WMWidget *w);              /* NULL: always; False now: the size it was given */
+	WMSize (*preferredSize)(WMWidget *w);       /* the size it needs for what it shows */
+	int (*heightForWidth)(WMWidget *w, int width);   /* NULL, or -1: as tall at any width */
+} WMMeasureProcs;
+
+void WMSetWidgetMeasureProcs(WMWidget *w, const WMMeasureProcs *procs);   /* procs: a static table */
+```
+
+When what it shows changes, `WMSetWidgetPreferredSize(w, 0, 0)` (both
+sides measured) tells the layout, which measures it again before the next
+paint; every widget of libwings is made this way. A widget without measure
+procs keeps the size it was added with, or the one given with
+`WMSetWidgetPreferredSize`.
 
 ### Laying out by hand
 
@@ -264,7 +364,9 @@ or `WMPaintDeviceARGB` with `WMPainterDeviceScale` so they stay sharp
   `WMSetButtonImageDefault` (Return), the cancel one with
   `WMSetButtonKeyEquivalent(cancel, WK_Escape, 0)`.
 - A close action (`WMSetWindowCloseAction`).
-- `WMRelayoutWindow` after texts change; observe
-  `WMLanguageDidChangeNotification` and `WMSystemFontsDidChangeNotification`
-  when the window lives long.
+- Labels of a form with `WMAddFormRow`, columns across frames with
+  `WMSetLayoutSameWidth`; no widths computed by hand.
+- No `WMRelayoutWindow` after texts change: the layout follows by itself.
+  A window that lives long observes `WMLanguageDidChangeNotification` and
+  `WMSystemFontsDidChangeNotification` to set its texts and fonts again.
 - Tested at zoom 200% and with a long translation: nothing cut.

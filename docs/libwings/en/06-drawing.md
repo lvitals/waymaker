@@ -123,8 +123,8 @@ what it made from the old values:
 | Notification | Do |
 |---|---|
 | `WMPaletteDidChangeNotification` | make again colors and pixmaps drawn in the old colors |
-| `WMSystemFontsDidChangeNotification` | make again fonts of one's own; `WMRelayoutWindow` |
-| `WMLanguageDidChangeNotification` | set the texts again (`_()`); `WMRelayoutWindow` |
+| `WMSystemFontsDidChangeNotification` | make again fonts of one's own (the layout follows by itself) |
+| `WMLanguageDidChangeNotification` | set the texts again (`_()`; the layout follows by itself) |
 
 `WMReloadWidgetPalette(scr)` reads `WMGLOBAL` again at once;
 `WMReloadWidgetTheme(scr)` only colors and fonts.

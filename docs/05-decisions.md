@@ -146,6 +146,19 @@ know; the design, the structures and the code are Waymaker's own: the
 compositor on wlroots 0.20 (structs with their functions, explicit destroy
 functions, wlroots listeners), libwings and the programs of `apps/`.
 
+### ADR-19: libwings lays out with containers; internals must simplify the API
+Windows are built from containers (boxes, grids) that share one measuring
+protocol; what a child takes belongs to the child, and a change lays out
+again by invalidation at the flush, not by calls of the program. The rule
+for every new internal abstraction: it must make the public API simpler to
+use. When a form, a list or a panel would need more concepts than before,
+the abstraction is revised before it is kept: the implementation is
+unified, not necessarily the public calls (`WMAddFormRow` stays, built on a
+same-width group). Abstractions wait for a real case: no generic item model,
+no flow box, no hard minimum until one asks for it; lists keep the
+program's data as the model and are made again with an update that keeps
+the selection by identity (`docs/03-libwings.md`, 2.6).
+
 ## Open questions (close in F0)
 
 **Q3 — XWayland: native `wlr_xwayland` or xwayland-satellite?**

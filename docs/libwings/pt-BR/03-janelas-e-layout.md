@@ -101,17 +101,94 @@ WMAddBoxWidget(row, ok, False, False);
 WMAddBoxWidget(content, row, False, True);
 ```
 
-### Alinhando os rótulos de um formulário
+### Formulários e as partes de uma janela
 
-Rótulos de comprimentos diferentes ficam da largura do mais largo:
+As partes de que a maioria das janelas é feita são uma chamada cada, e
+criam caixas, frames, rótulos e botões comuns:
 
 ```c
-unsigned widest = 0;
-for (i = 0; i < n; i++)
-	widest = WMAX(widest, WMGetWidgetPreferredSize(labels[i]).width);
-for (i = 0; i < n; i++)
-	WMSetWidgetPreferredSize(labels[i], widest, 0);   /* 0: height measured */
+WMBox *WMAddBoxRow(WMBox *column, Bool expand);        /* a row added to a column */
+WMBox *WMAddBoxColumn(WMBox *row, Bool expand);        /* a column added to a row */
+WMBox *WMAddBoxFrame(WMBox *box, const char *title, Bool expand);   /* a titled frame, the column in it */
+WMBox *WMAddFormRow(WMBox *column, const char *label, WMWidget *widget, Bool expand);
+WMBox *WMAddBoxGrid(WMBox *box, WMWidget **widgets, int count, int columns, Bool expand);
+WMBox *WMAddDialogButtons(WMBox *column, const char *cancel, WMAction *cancelAction,
+			  const char *ok, WMAction *okAction, void *clientData);
 ```
+
+`WMAddFormRow` põe um rótulo antes do seu widget; os rótulos das linhas de
+formulário de uma coluna ficam da largura do mais largo, e se alinham de
+novo quando um deles ganha um texto mais longo (outro idioma).
+`WMAddDialogButtons` cria Cancelar (Escape) e OK (Return) embaixo à
+direita, da mesma largura.
+
+```c
+content = WMCreateWindowBox(win);
+WMAddFormRow(content, _("Name"), (WMWidget *)name, True);
+WMAddFormRow(content, _("Folder"), (WMWidget *)folder, True);
+WMAddBoxSpace(content, 0, True);
+WMAddDialogButtons(content, _("Cancel"), cancel, _("Create"), create, app);
+```
+
+### Alinhando widgets que não estão num formulário
+
+Widgets em linhas diferentes, até em frames diferentes, ficam da largura do
+mais largo deles quando são juntados:
+
+```c
+void WMSetLayoutSameWidth(WMWidget *w, WMWidget *as);   /* NULL: on its own again */
+
+WMSetLayoutSameWidth(colorName, textureName);   /* a column of names across two frames */
+WMSetLayoutSameWidth(fontName, textureName);
+```
+
+Cada um do grupo continua medindo o próprio texto; o grupo acompanha
+quando um deles muda, e um widget destruído sai dele. Não há nada a
+liberar: o grupo dura enquanto durar um dos seus widgets.
+
+### O que um widget ocupa na sua caixa
+
+O que um widget ocupa numa caixa é do próprio widget, na largura e na
+altura; `WMAddBoxWidget(box, w, expand, fill)` define os usuais, e estas
+dizem o resto:
+
+```c
+void WMSetLayoutExpand(WMWidget *w, Bool horizontal, Bool vertical);   /* the room left */
+void WMSetLayoutAlign(WMWidget *w, WMLayoutAlign horizontal, WMLayoutAlign vertical);
+void WMSetLayoutSize(WMWidget *w, int width, int height);      /* WMLayoutNatural: measured */
+void WMSetLayoutMaxSize(WMWidget *w, int width, int height);   /* 0: no limit */
+void WMSetLayoutSpaceAfter(WMWidget *w, int space);
+void WMAddBoxChild(WMBox *box, WMWidget *widget);              /* added with the ones it has */
+```
+
+- **Tamanho natural**: o que o widget mede a partir do que mostra
+  (`WMGetWidgetPreferredSize`). `WMSetLayoutSize` dá um tamanho num lado no
+  lugar dele (o outro `WMLayoutNatural`).
+- **Expand**: ele fica com uma parte do espaço que sobra ao longo da caixa,
+  nunca mais que o seu máximo (o que ele não usa vai para os outros). Com
+  menos espaço do que precisam, os que expandem devolvem primeiro.
+- **Alinhamento**: `WMLayoutAlignFill` (o espaço inteiro), `Start`,
+  `Center`, `End`; `WMLayoutAlignDefault` é centralizado através de uma
+  linha, no início através de uma coluna.
+
+Uma caixa virada com `WMSetBoxHorizontal` mantém o que cada widget ocupa ao
+longo dela e através dela. Um widget movido para outra caixa sai da que
+estava.
+
+### Grades
+
+```c
+WMBox *WMCreateGridBox(WMWidget *parent, int columns);
+void WMSetLayoutCell(WMWidget *w, int column, int row, int columnSpan, int rowSpan);
+```
+
+Uma caixa em grade põe os widgets na próxima célula livre, linha a linha,
+ou na dada com `WMSetLayoutCell` (abrangendo colunas e linhas). Uma coluna
+tem a largura do seu widget mais largo, uma linha a altura do mais alto; o
+espaço que sobra vai para as colunas e linhas dos widgets que expandem
+naquela direção. É um `WMBox` comum: as mesmas chamadas adicionam a ela, e
+`WMSetBoxHomogeneous` deixa todas as células iguais (um teclado numérico,
+que `WMAddBoxGrid` cria numa chamada).
 
 ### Tamanhos
 
@@ -171,23 +248,50 @@ WMSetWidgetPreferredSize(ok, (unsigned)WMAX(WMMinButtonWidth, (int)WMGetButtonPr
 
 ### Quando o conteúdo muda
 
-A janela mede o conteúdo ao ser realizada e quando mandam:
+Não é preciso chamar nada. Mudar um texto, uma fonte, uma imagem ou os
+itens de um widget (as linhas de uma lista também), exibir ou esconder um
+widget, ou mudar o que ele ocupa na caixa, refaz o layout da janela
+sozinho: uma vez, antes da próxima pintura, e só quando o necessário mudou.
+Uma janela cresce quando o conteúdo precisa de mais espaço; uma maior do que
+precisa fica como está. Numa página, numa aba ou num frame de tamanho
+próprio, só as caixas dentro dele são refeitas.
 
 ```c
-void WMRelayoutWindow(WMWindow *win);   /* measured again: the minimum, the size if smaller */
-void WMRelayoutBox(WMBox *box);         /* one box and the boxes in it */
+void WMRelayoutWindow(WMWindow *win);   /* at once, for code that reads the sizes right after */
+void WMRelayoutBox(WMBox *box);         /* at once: one box and the boxes in it */
 void WMFitWindow(WMWindow *win);        /* the window at its content's size, smaller too */
 ```
 
-Chame `WMRelayoutWindow` depois de mudar textos que mudam tamanhos (um
-rótulo com quebra, os itens de um botão pop-up, um widget exibido ou
-escondido). Uma janela só cresce sozinha; `WMFitWindow` a deixa exatamente
-do tamanho do conteúdo, menor também — antes de exibir de novo um diálogo
-reaproveitado com um texto mais curto.
+Chame `WMRelayoutWindow` ou `WMRelayoutBox` só quando o código lê tamanhos
+logo depois (posicionar algo à mão a partir do tamanho de uma caixa).
+`WMFitWindow` deixa a janela exatamente do tamanho do conteúdo, menor
+também — antes de exibir de novo um diálogo reaproveitado com um texto mais
+curto.
 
 Widgets escondidos (`WMUnmapWidget`) não ocupam espaço: exibir ou esconder
 uma parte de um diálogo (uma linha de erro, uma seção avançada) é mapeá-la ou
-desmapeá-la e chamar `WMRelayoutWindow`.
+desmapeá-la.
+
+### Um widget que se mede
+
+Um widget próprio (uma área de desenho que mostra algo cujo tamanho depende
+do que mostra) informa o seu tamanho às caixas com procedimentos de medida:
+
+```c
+typedef struct WMMeasureProcs {
+	Bool (*measures)(WMWidget *w);              /* NULL: always; False now: the size it was given */
+	WMSize (*preferredSize)(WMWidget *w);       /* the size it needs for what it shows */
+	int (*heightForWidth)(WMWidget *w, int width);   /* NULL, or -1: as tall at any width */
+} WMMeasureProcs;
+
+void WMSetWidgetMeasureProcs(WMWidget *w, const WMMeasureProcs *procs);   /* procs: a static table */
+```
+
+Quando o que ele mostra muda, `WMSetWidgetPreferredSize(w, 0, 0)` (os dois
+lados medidos) avisa o layout, que o mede de novo antes da próxima pintura;
+cada widget da libwings é feito assim. Um widget sem procedimentos de
+medida fica com o tamanho com que foi adicionado, ou com o dado por
+`WMSetWidgetPreferredSize`.
 
 ### Layout à mão
 
@@ -269,7 +373,10 @@ para imagens que ele mesmo gera: use `WMCreatePixmapWithRenderer`,
   `WMSetButtonImageDefault` (Return), o de cancelar com
   `WMSetButtonKeyEquivalent(cancel, WK_Escape, 0)`.
 - Uma ação de fechar (`WMSetWindowCloseAction`).
-- `WMRelayoutWindow` depois que textos mudam; observar
+- Rótulos de formulário com `WMAddFormRow`, colunas entre frames com
+  `WMSetLayoutSameWidth`; nenhuma largura calculada à mão.
+- Nada de `WMRelayoutWindow` depois que textos mudam: o layout acompanha
+  sozinho. Uma janela que vive muito tempo observa
   `WMLanguageDidChangeNotification` e `WMSystemFontsDidChangeNotification`
-  quando a janela vive muito tempo.
+  para definir de novo os textos e as fontes.
 - Testada com zoom de 200% e com uma tradução longa: nada cortado.

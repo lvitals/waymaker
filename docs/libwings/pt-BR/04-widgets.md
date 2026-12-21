@@ -181,7 +181,28 @@ WMAddBoxWidget(content, list, True, True);
 | `WMSetListPosition`, `WMSetListBottomPosition`, `WMGetListPosition`, `WMGetListRowAtY`, `WMGetListItemHeight` | rolagem |
 | `WMSetListUserDrawProc`, `WMSetListUserDrawItemHeight`, `WMListItemTextColor` | linhas desenhadas pelo programa |
 | `WMSetListFlat` | sem borda, linhas de ponta a ponta (uma barra lateral) |
-| `WMSetListReorderable(lista, proc, data, allowInto)` | linhas movidas arrastando |
+| `WMBeginListUpdate`, `WMEndListUpdate`, `WMSetListItemKey(item, chave)` | refeita a partir dos dados do programa, mantendo a seleção e a rolagem |
+
+Uma lista refeita a partir dos dados do programa (uma atualização, uma
+mudança percebida) mantém o que estava escolhido e onde estava rolada.
+Entre `WMBeginListUpdate` e `WMEndListUpdate` ela é limpa e preenchida como
+de costume; no fim as linhas escolhidas antes são escolhidas de novo onde
+estão agora, reconhecidas pela chave quando têm uma, senão pelo
+`clientData`, senão pelo texto. Uma `WMListSelectionDidChangeNotification` é
+publicada, só se a seleção mudou. O array do próprio programa continua sendo
+o modelo:
+
+```c
+WMBeginListUpdate(list);
+WMClearList(list);
+for (i = 0; i < n; i++)
+	WMSetListItemKey(WMAddListItem(list, net[i].name), net[i].uuid);   /* the name may change */
+WMEndListUpdate(list);
+```
+
+Uma chave, quando definida, decide sozinha: uma linha cuja chave sumiu não é
+substituída por outra com o mesmo texto.
+
 
 Linhas desenhadas pelo programa recebem o fundo (e a seleção) já pintados; o
 procedimento desenha o conteúdo:

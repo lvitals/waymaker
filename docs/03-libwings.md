@@ -184,11 +184,44 @@ corner. libwings still accepts coordinates (`WMMoveWidget`,
 - a widget added with `WMAddBoxWidget` and hidden since (unmapped) takes no
   room: the box closes up, and makes room again when it shows (a program's
   row in Sound, the frame of what is chosen in the menu editor);
-- a box laid out again (`WMRelayoutBox`) lays out every box under it, inside
-  frames too;
 - a drawing of one's own (`WMCreateDrawingArea`: a view with a paint
   procedure and its events) is a widget a box lays out like any other; the
-  color wheel, the file list's column titles are made so.
+  color wheel, the file list's column titles are made so; one that measures
+  what it shows gives its view `WMMeasureProcs` (`WMSetWidgetMeasureProcs`),
+  as every widget of libwings does.
+
+Containers, not coordinates. The layout is one protocol and a few
+managers that share it:
+
+- **measuring** (`src/layout.c`): a widget answers its preferred size and,
+  when it wraps, its height for a width; a parent that measures from its
+  children asks them, one of a size of its own does not;
+- **what a child takes** belongs to the child (`W_LayoutParams` in its view):
+  expand, alignment, a size given on one side, a maximum, the space after
+  it, its cell in a grid (`WMSetLayout...`); a box reads them along and
+  across itself, so a box turned keeps them, and a child moved to another
+  box takes them along;
+- **the managers**: the box (a row or a column, `src/wbox.c`) and the grid
+  (`src/layoutgrid.c`, behind `WMCreateGridBox`, an ordinary `WMBox`);
+  `WMAddFormRow` and `WMAddBoxGrid` are made of them. Widgets joined with
+  `WMSetLayoutSameWidth` are as wide as the widest wherever they are (the
+  labels of a form are one such group);
+- **laying out again by invalidation**: a setter that changes what a widget
+  needs (a text, a font, items, rows, showing or hiding) only queues it; at
+  the flush, before the paint, each queued widget is measured again and,
+  when what it needs changed, the layout climbs while the parent measures
+  from its children: to the window (which grows if it needs more room), or
+  only to the boxes in a page, a tab or a frame of a size of its own. A
+  layout running queues nothing more, so there are no cycles; laying out
+  and painting are invalidated apart. `WMRelayoutWindow` and
+  `WMRelayoutBox` lay out at once, for code that reads sizes right after.
+
+Lists keep the program's data as the model: `WMBeginListUpdate` and
+`WMEndListUpdate` around clearing and filling a list keep the selection
+(by `WMSetListItemKey`, else `clientData`, else text) and the scroll, and
+post one selection notification only when the selection changed. No
+generic item model was added: no list in the project shows the same data
+in two views kept in step by hand.
 
 No magic numbers: the sizes a layout uses have names. `WINGs.h` holds the
 metrics every window shares: the spacings (`WMTightSpacing` 2,

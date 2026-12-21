@@ -499,7 +499,7 @@ void app_show_diff(Bool shown)
 		WMMapWidget(editor);
 		WMSetFocusToView(EVView(editor));
 	}
-	WMRelayoutBox(pane);
+	/* the one shown in the other's place: the column rearranged as they are mapped */
 }
 
 /* ------------------------------------------------------------------ */

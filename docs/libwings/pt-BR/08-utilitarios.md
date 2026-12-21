@@ -262,7 +262,7 @@ WMAddCatalogs(MyAppCatalogs);
 O idioma é o `Language` do `WMGLOBAL`, senão o do locale (`LC_ALL`,
 `LC_MESSAGES`, `LANG`). Quando a pessoa o muda, a tela publica
 `WMLanguageDidChangeNotification`: uma janela que vive muito tempo define os
-textos de novo e chama `WMRelayoutWindow`.
+textos de novo, e o layout acompanha sozinho.
 
 ```c
 static void languageChanged(void *observer, WMNotification *n)
@@ -270,8 +270,7 @@ static void languageChanged(void *observer, WMNotification *n)
 	App *app = observer;
 
 	WMSetWindowTitle(app->win, _("Hello"));
-	WMSetButtonText(app->ok, _("Say Hello"));
-	WMRelayoutWindow(app->win);
+	WMSetButtonText(app->ok, _("Say Hello"));   /* a longer text: the window laid out again */
 }
 WMAddNotificationObserver(languageChanged, app, WMLanguageDidChangeNotification, NULL);
 ```

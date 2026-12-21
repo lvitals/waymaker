@@ -181,7 +181,27 @@ WMAddBoxWidget(content, list, True, True);
 | `WMSetListPosition`, `WMSetListBottomPosition`, `WMGetListPosition`, `WMGetListRowAtY`, `WMGetListItemHeight` | scrolling |
 | `WMSetListUserDrawProc`, `WMSetListUserDrawItemHeight`, `WMListItemTextColor` | rows drawn by the program |
 | `WMSetListFlat` | no border, rows edge to edge (a sidebar) |
-| `WMSetListReorderable(list, proc, data, allowInto)` | rows moved by dragging |
+| `WMBeginListUpdate`, `WMEndListUpdate`, `WMSetListItemKey(item, key)` | made again from the program's data, the selection and the scroll kept |
+
+A list made again from the program's data (a refresh, a change seen) keeps
+what was chosen and where it was scrolled. Between `WMBeginListUpdate` and
+`WMEndListUpdate` it is cleared and filled as usual; at the end the rows
+chosen before are chosen again where they are now, known by their key when
+they have one, else by their `clientData`, else by their text. One
+`WMListSelectionDidChangeNotification` is posted, only if the selection
+changed. The program's own array stays the model:
+
+```c
+WMBeginListUpdate(list);
+WMClearList(list);
+for (i = 0; i < n; i++)
+	WMSetListItemKey(WMAddListItem(list, net[i].name), net[i].uuid);   /* the name may change */
+WMEndListUpdate(list);
+```
+
+A key, when set, decides alone: a row whose key is gone is not replaced by
+another with the same text.
+
 
 Rows drawn by the program get their background (and the selection) already
 painted; the procedure draws the content:
