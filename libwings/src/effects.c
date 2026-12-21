@@ -27,6 +27,7 @@
 #define TURN 0.5f	/* MINIATURIZE_ANIMATION_TWIST_T, _F: half a turn */
 
 #define KAB_PRECISION 4
+#define KAB_ONE (1 << KAB_PRECISION)	/* a pixel in fixed point: multiplied by, as a negative value cannot be shifted */
 #define BOUNCE_HZ 25
 #define BOUNCE_HEIGHT 24
 #define BOUNCE_LENGTH 0.3
@@ -332,7 +333,7 @@ static WMKaboomPiece *add_piece(WMKaboom *kaboom, int x, int y, int srcX, int sr
 	p->srcX = srcX;
 	p->srcY = srcY;
 	p->srcSize = p->size = size;
-	p->x = (x + srcX) << KAB_PRECISION;
+	p->x = (x + srcX) * KAB_ONE;
 	p->y = y + srcY;
 	p->vx = p->vy = 0;
 	p->alpha = 255;
@@ -370,7 +371,7 @@ void WMKaboomStartStyle(WMKaboom *kaboom, int x, int y, int iconSize, WMKaboomSt
 			p->life = ZOOM_FRAMES;
 		} else if (style == WMKaboomFall) {
 			/* a little hop, a little to one side */
-			p->vx = ((int)(next_random(seed) % 5) - 2) << KAB_PRECISION;
+			p->vx = ((int)(next_random(seed) % 5) - 2) * KAB_ONE;
 			p->vy = -6;
 		}
 		kaboom->live = 1;
@@ -393,7 +394,7 @@ void WMKaboomStartStyle(WMKaboom *kaboom, int x, int y, int iconSize, WMKaboomSt
 			p = add_piece(kaboom, x, y, i * WMKABOOM_PIECE, j * WMKABOOM_PIECE, WMKABOOM_PIECE);
 			if (style == WMKaboomSpread) {
 				/* SPREAD_ICON (Window Maker 0.20): a few pixels a frame each way at first */
-				p->vx = ((int)(next_random(seed) % 7) - 3) << KAB_PRECISION;
+				p->vx = ((int)(next_random(seed) % 7) - 3) * KAB_ONE;
 				p->vy = (int)(next_random(seed) % 7) - 3;
 			} else {
 				p->vx = (int)(next_random(seed) % (1 << (KAB_PRECISION + 3))) - (1 << (KAB_PRECISION + 3)) / 2;
@@ -428,7 +429,7 @@ static Bool step_in_place(WMKaboom *kaboom, WMKaboomPiece *p)
 		size = kaboom->iconSize * --p->life / ZOOM_FRAMES;
 		if (size <= 0)
 			return True;
-		p->x = (p->vx - size / 2) << KAB_PRECISION;
+		p->x = (p->vx - size / 2) * KAB_ONE;
 		p->y = p->vy - size / 2;
 		p->size = size;
 		return False;

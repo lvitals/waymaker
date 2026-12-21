@@ -16,25 +16,40 @@ static WMSize sizeOf(WMWidget *w)
 	return WMGetViewSize(WMWidgetView(w));
 }
 
+/* the system font is handed retained: released after it is read */
 static int textWidth(const char *text)
 {
 	WMFont *font = WMDefaultSystemFont(tScreen);
+	int width = WMWidthOfString(font, text, (int)strlen(text));
 
-	return WMWidthOfString(font, text, (int)strlen(text));
+	WMReleaseFont(font);
+	return width;
+}
+
+static int systemFontHeight(void)
+{
+	WMFont *font = WMDefaultSystemFont(tScreen);
+	int height = (int)WMFontHeight(font);
+
+	WMReleaseFont(font);
+	return height;
 }
 
 static void testButtonFitsItsText(void)
 {
 	WMWindow *win = WMCreateWindow(tScreen, "t");
 	WMButton *b = WMCreateButton(win, WBTMomentaryPush), *sw = WMCreateButton(win, WBTSwitch);
+	WMPixmap *arrow;
 	WMSize p, q;
 
 	WMSetButtonText(b, "Take Screenshot");
 	p = WMGetWidgetPreferredSize(b);
 	CHECK((int)p.width >= textWidth("Take Screenshot") + 11);	/* the inset of the painter: one line */
-	CHECK((int)p.height >= (int)WMFontHeight(WMDefaultSystemFont(tScreen)));
+	CHECK((int)p.height >= systemFontHeight());
 	/* an image beside the text: more room */
-	WMSetButtonImage(b, WMGetSystemPixmap(tScreen, WSIReturnArrow));
+	arrow = WMGetSystemPixmap(tScreen, WSIReturnArrow);	/* retained: the button keeps its own */
+	WMSetButtonImage(b, arrow);
+	WMReleasePixmap(arrow);
 	WMSetButtonImagePosition(b, WIPRight);
 	q = WMGetWidgetPreferredSize(b);
 	CHECK(q.width > p.width);
@@ -55,7 +70,7 @@ static void testOwnSize(void)
 	WMSetWidgetPreferredSize(l, 200, 0);	/* the width given, the height measured */
 	p = WMGetWidgetPreferredSize(l);
 	CHECK_INT(p.width, 200);
-	CHECK((int)p.height >= (int)WMFontHeight(WMDefaultSystemFont(tScreen)));
+	CHECK((int)p.height >= systemFontHeight());
 	WMDestroyWidget(win);
 }
 
@@ -887,7 +902,7 @@ static void testFrameAndDialogButtons(void)
 	WMMapWidget(win);
 	WMRelayoutWindow(win);
 	/* the switch inside the frame, under its title */
-	CHECK(tPos(sw).y > (int)WMFontHeight(WMDefaultSystemFont(tScreen)));
+	CHECK(tPos(sw).y > systemFontHeight());
 	need = WMGetWidgetPreferredSize(WMWidgetView(frame)->parent->self);
 	CHECK((int)need.width > (int)WMGetWidgetPreferredSize(sw).width);
 	/* the two buttons, as wide as each other, OK last at the right */

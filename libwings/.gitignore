@@ -62,6 +62,7 @@ tools/genkeysyms
 tools/mkfonts
 tools/po2c
 tools/compdb
+tools/checkexports
 
 # made from po/*.po
 src/catalog.c

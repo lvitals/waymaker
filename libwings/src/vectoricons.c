@@ -515,11 +515,11 @@ static void setDraw(WMPixmap *pix, void (*draw)(WMPainter *, int, int, void *), 
 
 void W_InstallVectorIcons(WMScreen *scr)
 {
-	static Icon wheel = { shadeWheel, 24, 24, { NULL } }, gray = { shadeGray, 40, 24, { NULL } }, rgbI = { shadeRGB, 40, 24, { NULL } };
-	static Icon cmyk = { shadeCMYK, 40, 24, { NULL } }, hsb = { shadeHSB, 40, 24, { NULL } };
-	static Icon palette = { shadePalette, 40, 24, { NULL } }, list = { shadeColorList, 40, 24, { NULL } };
-	static Icon magnify = { shadeMagnify, 40, 32, { NULL } };
-	static Icon home = { shadeHome, 24, 24, { NULL } }, createDir = { shadeCreateDir, 24, 24, { NULL } }, trash = { shadeTrash, 24, 24, { NULL } };
+	static Icon wheel = { .shade = shadeWheel, .width = 24, .height = 24 }, gray = { .shade = shadeGray, .width = 40, .height = 24 }, rgbI = { .shade = shadeRGB, .width = 40, .height = 24 };
+	static Icon cmyk = { .shade = shadeCMYK, .width = 40, .height = 24 }, hsb = { .shade = shadeHSB, .width = 40, .height = 24 };
+	static Icon palette = { .shade = shadePalette, .width = 40, .height = 24 }, list = { .shade = shadeColorList, .width = 40, .height = 24 };
+	static Icon magnify = { .shade = shadeMagnify, .width = 40, .height = 32 };
+	static Icon home = { .shade = shadeHome, .width = 24, .height = 24 }, createDir = { .shade = shadeCreateDir, .width = 24, .height = 24 }, trash = { .shade = shadeTrash, .width = 24, .height = 24 };
 
 	setDraw(scr->wheelIcon, drawIcon, &wheel);
 	setDraw(scr->grayIcon, drawIcon, &gray);
@@ -535,9 +535,9 @@ void W_InstallVectorIcons(WMScreen *scr)
 	setDraw(scr->altCreateDirIcon, drawIcon, &createDir);
 	setDraw(scr->trashcanIcon, drawIcon, &trash);
 	setDraw(scr->altTrashcanIcon, drawIcon, &trash);
-	static Switch checkOff = { False, MARK_NONE, 16, { NULL } }, checkOn = { False, MARK_CHECK, 16, { NULL } };
-	static Switch radioOff = { True, MARK_NONE, 15, { NULL } }, radioOn = { True, MARK_DOT, 15, { NULL } };
-	static Switch triOff = { False, MARK_NONE, 15, { NULL } }, triOn = { False, MARK_CHECK, 15, { NULL } }, triMixed = { False, MARK_DASH, 15, { NULL } };
+	static Switch checkOff = { .round = False, .mark = MARK_NONE, .size = 16 }, checkOn = { .round = False, .mark = MARK_CHECK, .size = 16 };
+	static Switch radioOff = { .round = True, .mark = MARK_NONE, .size = 15 }, radioOn = { .round = True, .mark = MARK_DOT, .size = 15 };
+	static Switch triOff = { .round = False, .mark = MARK_NONE, .size = 15 }, triOn = { .round = False, .mark = MARK_CHECK, .size = 15 }, triMixed = { .round = False, .mark = MARK_DASH, .size = 15 };
 
 	setDraw(scr->sysImages[W_SYSIMG_CHECK_OFF], drawSwitch, &checkOff);
 	setDraw(scr->sysImages[W_SYSIMG_CHECK_ON], drawSwitch, &checkOn);

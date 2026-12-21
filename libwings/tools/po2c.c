@@ -289,7 +289,10 @@ static void extract(Catalog *c, const char *path)
 	const char *p;
 
 	file = path;
-	if (f == NULL || fseek(f, 0, SEEK_END) != 0 || (size = ftell(f)) < 0 || fseek(f, 0, SEEK_SET) != 0)
+	if (f == NULL || fseek(f, 0, SEEK_END) != 0)
+		die("cannot be read");
+	size = ftell(f);
+	if (size < 0 || fseek(f, 0, SEEK_SET) != 0)
 		die("cannot be read");
 	src = malloc((size_t)size + 1);
 	if (src == NULL || fread(src, 1, (size_t)size, f) != (size_t)size)

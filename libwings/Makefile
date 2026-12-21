@@ -222,20 +222,16 @@ check: $(TESTS) check-exports
 
 # libwings.so exports what its public headers declare, and all of it: the names inside
 # (W_ of WINGsP.h and the others) hidden, and no public function hidden because the file
-# that defines it does not see its declaration. The headers' names are read after the
-# preprocessor (their comments name internals too)
-check-exports: libwings.so libwings.a
-	@for h in $(PUBLIC_HEADERS); do echo "#include \"$$h\""; done | \
-		$(CC) -E -P $(CPPFLAGS_ALL) -I. - | grep -o '[A-Za-z_][A-Za-z0-9_]*' | sort -u > .public-names
-	@nm -D --defined-only libwings.so.$(VERSION) | awk '{ print $$3 }' | sort -u > .exported-names
-	@nm --defined-only libwings.a 2>/dev/null | awk '$$2 ~ /^[TDBR]$$/ { print $$3 }' | sort -u > .defined-names
-	@if comm -23 .exported-names .public-names | grep .; then \
-		rm -f .public-names .exported-names .defined-names; \
-		echo "libwings.so exports names no public header declares"; exit 1; fi
-	@if comm -12 .public-names .defined-names | comm -23 - .exported-names | grep .; then \
-		rm -f .public-names .exported-names .defined-names; \
-		echo "libwings.so hides a public name: its file does not include the header that declares it"; exit 1; fi
-	@rm -f .public-names .exported-names .defined-names
+# that defines it does not see its declaration (tools/checkexports, which reads the ELF
+# symbols itself). The headers' names are read after the preprocessor
+check-exports: libwings.so libwings.a tools/checkexports
+	@tools/checkexports -i .public.c $(PUBLIC_HEADERS)
+	@$(CC) -E -P $(CPPFLAGS_ALL) -I. .public.c -o .public.i
+	@tools/checkexports .public.i libwings.so.$(VERSION) libwings.a; \
+		status=$$?; rm -f .public.c .public.i; exit $$status
+
+tools/checkexports: tools/checkexports.c
+	$(CC) $(CFLAGS) -o $@ tools/checkexports.c
 
 # --- examples -----------------------------------------------------------
 
@@ -288,7 +284,7 @@ gallery: examples/gallery
 
 # --- tools ---------------------------------------------------------------
 
-tools: tools/genfont tools/genrgb tools/genbidi tools/gengrapheme tools/genshaping tools/genkeysyms tools/genwebp tools/genbrotli tools/mkfonts tools/po2c tools/compdb
+tools: tools/genfont tools/genrgb tools/genbidi tools/gengrapheme tools/genshaping tools/genkeysyms tools/genwebp tools/genbrotli tools/mkfonts tools/po2c tools/compdb tools/checkexports
 
 tools/genfont: tools/genfont.c
 	$(CC) $(CFLAGS) -o $@ tools/genfont.c -lm
@@ -425,7 +421,7 @@ uninstall:
 
 clean:
 	rm -f libwings.a libwings.so libwings.so.$(SOVERSION) libwings.so.$(VERSION) $(OBJS) \
-		$(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genbidi tools/gengrapheme tools/genshaping tools/genkeysyms tools/mkfonts tools/po2c tools/compdb src/catalog.c \
+		$(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genbidi tools/gengrapheme tools/genshaping tools/genkeysyms tools/mkfonts tools/po2c tools/compdb tools/checkexports src/catalog.c \
 		$(EXAMPLES) $(EXAMPLE_OBJS) tests/*.png
 	rm -rf tests/accounts.tmp tests/sessions.tmp
 
