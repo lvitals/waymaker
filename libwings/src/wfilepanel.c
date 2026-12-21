@@ -10147,7 +10147,6 @@ static void netTell(WMFilePanel *panel, const char *text, Bool wrong)
 {
 	WMScreen *scr = WMWidgetScreen(panel->win);
 	char *line = wstrdup(text), *p;
-	unsigned width = WMWidgetWidth(panel->netStatus), h;
 	WMColor *face = scr->base;
 	/* red that reads on the face: darker on a light one, lighter on a dark one */
 	Bool dark = (face->red * 3u + face->green * 6u + face->blue) / 10u < 0x8000u;
@@ -10161,12 +10160,10 @@ static void netTell(WMFilePanel *panel, const char *text, Bool wrong)
 	if (red)
 		WMReleaseColor(red);
 	WMSetLabelText(panel->netStatus, line);
+	/* a line or as many as it needs at the page's width; nothing to say, still its line (the page does not jump) */
+	WMSetLayoutSize(panel->netStatus, WMLayoutNatural,
+			*line ? WMLayoutNatural : (int)WMFontHeight(panelFont(scr)) + 2 * WMTightSpacing);
 	wfree(line);
-	/* a line or as many as it needs */
-	h = (unsigned)WMFontHeight(panelFont(scr)) + 2 * WMTightSpacing;
-	if (width > 1)
-		h = WMAX(h, WMGetLabelTextHeight(panel->netStatus, width));
-	WMSetWidgetPreferredSize(panel->netStatus, 1, h);	/* the page laid out at the flush */
 }
 
 static void netSay(WMFilePanel *panel, const char *text)
@@ -11585,7 +11582,6 @@ static void makeNetPage(WMFilePanel *panel)
 	panel->netStatus = WMCreateLabel(page);
 	WMSetLabelFont(panel->netStatus, font);
 	WMSetLabelWraps(panel->netStatus, True);
-	WMSetWidgetPreferredSize(panel->netStatus, 1, (unsigned)WMFontHeight(font) + 2 * WMTightSpacing);
 	WMAddBoxWidget(page, panel->netStatus, False, True);
 
 	/* the server: its kind, its name, its port; the gear, Connect */
@@ -13134,6 +13130,19 @@ static WMButton *iconButton(WMWidget *parent, WMPixmap *image, WMPixmap *alt, in
  * the list or grid under the list's column titles. Called when the body
  * changes size, and when the view changes (a column more, the titles shown).
  */
+/* the list's column titles: a line of the panel's font with its padding (shown for the list only), measured
+ * each time the body is (another font: another height) */
+static WMSize headerPreferred(WMWidget *w)
+{
+	WMSize size;
+
+	size.width = 1;
+	size.height = (unsigned)WMFontHeight(panelFont(WMWidgetScreen(w))) + HEADER_PAD;
+	return size;
+}
+
+static const WMMeasureProcs headerMeasure = { NULL, headerPreferred, NULL };
+
 static void layout(WMFilePanel *panel)
 {
 	WMSize size = WMGetViewSize(WMWidgetView(panel->body));
@@ -13144,11 +13153,6 @@ static void layout(WMFilePanel *panel)
 	columns = WMAX(1, WMIN(panel->visibleColumns, (int)size.width / COLUMN_MIN));
 	if (columns != WMGetBrowserMaxVisibleColumns(panel->browser))
 		WMSetBrowserMaxVisibleColumns(panel->browser, columns);
-	/* the list's column titles: a line of the panel's font with its padding (shown for the list only) */
-	WMSetWidgetPreferredSize(panel->headerArea, 1,
-				 (unsigned)WMFontHeight(panelFont(WMWidgetScreen(panel->win))) + HEADER_PAD);
-	WMSetWidgetPreferredSize(panel->gridScroll, BODY_MIN_W, BODY_MIN_H);
-	WMSetWidgetPreferredSize(panel->browser, BODY_MIN_W, BODY_MIN_H);
 	WMRelayoutBox(panel->bodyBox);
 	if (panel->flags.grid)
 		layoutGrid(panel);
@@ -13455,6 +13459,7 @@ static WMFilePanel *makePanel(WMScreen *scr, const char *name, const char *title
 	WMMapWidget(panel->bodyBox);
 	panel->headerArea = WMCreateDrawingArea((WMWidget *)panel->bodyBox);
 	panel->header = WMWidgetView(panel->headerArea);
+	WMSetWidgetMeasureProcs(panel->headerArea, &headerMeasure);
 	WMSetViewPaintProc(panel->header, paintHeader, panel);
 	WMCreateEventHandler(panel->header, ButtonPressMask | PointerMotionMask | EnterWindowMask | LeaveWindowMask,
 			     headerEvents, panel);
@@ -13476,6 +13481,8 @@ static WMFilePanel *makePanel(WMScreen *scr, const char *name, const char *title
 		panel->colW[COL_MODIFIED] = WMWidthOfString(font, "0000-00-00 00:00", 16) + 2 * CELL_PAD + SORT_ARROW;
 	}
 	WMAddBoxWidget(panel->bodyBox, panel->headerArea, False, True);
+	WMSetWidgetPreferredSize(panel->gridScroll, BODY_MIN_W, BODY_MIN_H);
+	WMSetWidgetPreferredSize(panel->browser, BODY_MIN_W, BODY_MIN_H);
 	WMAddBoxWidget(panel->bodyBox, panel->gridScroll, True, True);
 	WMAddBoxWidget(panel->bodyBox, panel->browser, True, True);
 	panel->dragGrip = -1;
@@ -14015,7 +14022,6 @@ void WMSetFilePanelOKButtonText(WMFilePanel *panel, const char *text)
 {
 	WMSetButtonText(panel->okButton, text && *text ? text : _("OK"));
 	fitButton(panel, panel->okButton);
-	layout(panel);
 }
 
 void WMFilePanelCancel(WMFilePanel *panel)
