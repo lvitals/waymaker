@@ -148,6 +148,83 @@ static void testLayoutParams(void)
 	WMDestroyWidget(win);
 }
 
+/* a grid: cells in order, a column as wide as its widest, the room left to the column that
+ * expands, a widget spanning columns, one in the cell it was given */
+static void testGrid(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win), *grid = WMCreateGridBox(content, 2);
+	WMLabel *k1 = WMCreateLabelWithText(grid, "Name"), *k2 = WMCreateLabelWithText(grid, "A longer key");
+	WMTextField *v1 = WMCreateTextField(grid), *v2 = WMCreateTextField(grid);
+	WMButton *wide = WMCreateButtonWithText(grid, WBTMomentaryPush, "Across both", NULL, NULL);
+	WMButton *corner = WMCreateButtonWithText(grid, WBTMomentaryPush, "X", NULL, NULL);
+	int col1;
+
+	WMAddBoxChild(grid, k1);
+	WMSetLayoutExpand(v1, True, False);
+	WMSetLayoutAlign(v1, WMLayoutAlignFill, WMLayoutAlignDefault);
+	WMAddBoxChild(grid, v1);
+	WMAddBoxChild(grid, k2);
+	WMSetLayoutAlign(v2, WMLayoutAlignFill, WMLayoutAlignDefault);
+	WMAddBoxChild(grid, v2);
+	WMSetLayoutCell(wide, 0, 2, 2, 1);
+	WMSetLayoutAlign(wide, WMLayoutAlignFill, WMLayoutAlignFill);
+	WMAddBoxChild(grid, wide);
+	WMSetLayoutCell(corner, 1, 4, 1, 1);
+	WMAddBoxChild(grid, corner);
+	WMAddBoxWidget(content, grid, True, True);
+	WMResizeWidget(win, 500, 300);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	WMRelayoutWindow(win);
+	/* the keys in the first column, the fields after the widest key, lined up */
+	CHECK_INT(posIn(k1).x, 0);
+	CHECK_INT(posIn(k2).x, 0);
+	col1 = posIn(v1).x;
+	CHECK_INT(posIn(v2).x, col1);
+	CHECK(col1 >= textWidth("A longer key"));
+	/* the second column takes the room left (v1 expands), both fields fill it */
+	CHECK_INT(col1 + (int)sizeOf(v1).width, (int)sizeOf(grid).width);
+	CHECK_INT(sizeOf(v2).width, sizeOf(v1).width);
+	/* a key at its own size, centered up and down in its row */
+	CHECK((int)sizeOf(k1).width < col1);
+	CHECK_INT(posIn(k1).y + (int)sizeOf(k1).height / 2, posIn(v1).y + (int)sizeOf(v1).height / 2);
+	/* the button across both columns, under the rows */
+	CHECK_INT(posIn(wide).x, 0);
+	CHECK_INT(sizeOf(wide).width, sizeOf(grid).width);
+	CHECK(posIn(wide).y > posIn(v2).y);
+	/* the one given row 4: row 3 empty takes no room, it is in the second column */
+	CHECK_INT(posIn(corner).x, col1);
+	CHECK_INT(posIn(corner).y, posIn(wide).y + (int)sizeOf(wide).height + WMDefaultSpacing);
+	/* the grid measures itself: wide enough for its keys and fields */
+	CHECK((int)WMGetWidgetPreferredSize(grid).width >= textWidth("A longer key") + (int)WMGetWidgetPreferredSize(v1).width);
+	WMDestroyWidget(win);
+}
+
+/* a widget moved to another box is no longer laid out by the one it left */
+static void testReparentLeavesBox(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win), *a = WMAddBoxRow(content, False), *b = WMAddBoxRow(content, False);
+	WMButton *one = WMCreateButtonWithText(a, WBTMomentaryPush, "One", NULL, NULL);
+	WMButton *two = WMCreateButtonWithText(a, WBTMomentaryPush, "Two", NULL, NULL);
+	unsigned before;
+
+	WMAddBoxWidget(a, one, False, False);
+	WMAddBoxWidget(a, two, False, False);
+	WMResizeWidget(win, 400, 200);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	before = WMGetWidgetPreferredSize(a).width;
+	WMAddBoxWidget(b, one, False, False);
+	CHECK(WMGetWidgetPreferredSize(a).width < before);
+	CHECK_INT(posIn(two).x, 0);	/* it closed up */
+	CHECK_INT(posIn(one).x, 0);	/* the first of the other row */
+	WMDestroyWidget(win);
+}
+
 static void testPopUpTakesItsLongestItem(void)
 {
 	WMWindow *win = WMCreateWindow(tScreen, "t");
@@ -663,6 +740,8 @@ int main(void)
 	RUN(testOwnSize);
 	RUN(testOwnMeasureProcs);
 	RUN(testLayoutParams);
+	RUN(testGrid);
+	RUN(testReparentLeavesBox);
 	RUN(testPopUpTakesItsLongestItem);
 	RUN(testRow);
 	RUN(testWindowMinimum);

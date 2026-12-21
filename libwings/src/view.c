@@ -709,6 +709,8 @@ void W_ReparentView(W_View *view, W_View *newParent, int x, int y)
 		wwarning("invalid reparent of a view");
 		return;
 	}
+	if (view->parent && view->parent != newParent && isLiveBox(view->parent))
+		W_BoxForgetView(view->parent->self, view);	/* moved out of its box: no longer laid out there */
 	if (view->parent) {
 		if (view->flags.mapped)
 			W_InvalidateView(view->parent);

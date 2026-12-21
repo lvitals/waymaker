@@ -2038,6 +2038,19 @@ void WMAddBoxChild(WMBox *box, WMWidget *widget);
 void WMAddBoxChildAtEnd(WMBox *box, WMWidget *widget);	/* packed from the far end */
 
 /*
+ * A grid box: its widgets in rows of `columns` cells, each in the next free
+ * one or in the one given (WMSetLayoutCell), spanning columns and rows. A
+ * column as wide as its widest widget, a row as tall as its tallest; the
+ * room left to the columns and rows of the widgets that expand that way
+ * (WMSetLayoutExpand); WMSetBoxHomogeneous: every cell alike. In its cell a
+ * widget fills it or takes its own size (WMSetLayoutAlign; by default at the
+ * left, centered up and down). WMAddBoxWidget(grid, w, expand, fill): both
+ * ways.
+ */
+WMBox *WMCreateGridBox(WMWidget *parent, int columns);	/* WMDefaultSpacing between cells */
+void WMSetLayoutCell(WMWidget *w, int column, int row, int columnSpan, int rowSpan);
+
+/*
  * Responsive windows. Every widget knows the size it needs for what it
  * shows (its text in its font, its image, its items); boxes add theirs up.
  * A window made of boxes follows its size, and never gets smaller than its

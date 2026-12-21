@@ -80,6 +80,23 @@ int W_PreferredHeightForWidth(WMWidget *w, int width)
 	return m->heightForWidth(w, width);
 }
 
+/*
+ * What a child of a box or a grid needs: its widget measured; one that
+ * cannot measure itself (a frame, a drawing area) keeps the size it had when
+ * added, never the one its container gave it (else a window made larger could
+ * not shrink back); a gap nothing.
+ */
+WMSize W_LayoutChildPreferred(W_View *view)
+{
+	WMSize none = { 0, 0 };
+
+	if (view->layout.spacer)
+		return none;
+	if (view->self && W_WidgetMeasures(view->self))
+		return WMGetWidgetPreferredSize(view->self);
+	return view->layout.given;
+}
+
 unsigned WMGetWidgetHeightForWidth(WMWidget *w, unsigned width)
 {
 	int h = W_WidgetMeasures(w) ? W_PreferredHeightForWidth(w, (int)width) : -1;

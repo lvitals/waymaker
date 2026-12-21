@@ -9,6 +9,8 @@
  * (respecting their most); widgets added "at end" are packed from the far
  * side.
  *
+ * A grid box hands its widgets to the grid manager (layoutgrid.c).
+ *
  * A widget whose size along is not given (WMAddBoxWidget) is measured each
  * time the box lays out: the size it needs for what it shows
  * (WMGetWidgetPreferredSize), so a longer text, another language or a
@@ -36,6 +38,7 @@ typedef struct W_Box {
 	short spacing;	/* between two subviews */
 	unsigned int horizontal:1;
 	unsigned int homogeneous:1;	/* WMSetBoxHomogeneous: every subview as large as the largest */
+	int columns;	/* a grid box (WMCreateGridBox): its columns, laid out by layoutgrid.c; 0 a row or a column */
 	WMArray *formLabels;	/* WMAddFormRow: the labels of its rows, as wide as the widest (retained views) */
 } Box;
 
@@ -92,20 +95,9 @@ static void forgetDead(Box *box)
 	}
 }
 
-/*
- * What a subview needs: its widget measured; one that cannot measure
- * itself (a frame, a drawing area) keeps the size it had when added, never
- * the one the box gave it (else a window made larger could not shrink back).
- */
 static WMSize itemPreferred(W_View *v)
 {
-	WMSize none = { 0, 0 };
-
-	if (v->layout.spacer)
-		return none;
-	if (v->self && W_WidgetMeasures(v->self))
-		return WMGetWidgetPreferredSize(v->self);
-	return v->layout.given;
+	return W_LayoutChildPreferred(v);
 }
 
 /*
@@ -340,6 +332,18 @@ static void alignFormLabels(Box *box)
 		v->preferred.width = widest;
 }
 
+/* what the grid manager is told of a grid box */
+static W_GridSpec gridSpec(Box *box)
+{
+	W_GridSpec spec;
+
+	spec.columns = box->columns;
+	spec.border = box->borderWidth;
+	spec.spacing = box->spacing;
+	spec.homogeneous = box->homogeneous;
+	return spec;
+}
+
 static void rearrange(Box *box)
 {
 	int count, i;
@@ -347,6 +351,12 @@ static void rearrange(Box *box)
 	int *sizes;
 
 	forgetDead(box);
+	if (box->columns > 0) {
+		W_GridSpec spec = gridSpec(box);
+
+		W_GridArrange(box->view, box->subviews, &spec);
+		return;
+	}
 	if ((count = WMGetArrayItemCount(box->subviews)) == 0)
 		return;
 	alignFormLabels(box);
@@ -420,6 +430,11 @@ static WMSize preferredSize(WMWidget *w)
 	WMSize size;
 
 	forgetDead(box);
+	if (box->columns > 0) {
+		W_GridSpec spec = gridSpec(box);
+
+		return W_GridPreferredSize(box->subviews, &spec);
+	}
 	count = WMGetArrayItemCount(box->subviews);
 	alignFormLabels(box);
 	for (i = 0; i < count; i++) {
@@ -469,6 +484,11 @@ static int heightForWidth(WMWidget *w, int width)
 	int *sizes;
 
 	forgetDead(box);
+	if (box->columns > 0) {
+		W_GridSpec spec = gridSpec(box);
+
+		return W_GridHeightForWidth(box->subviews, &spec, width);
+	}
 	if ((count = WMGetArrayItemCount(box->subviews)) == 0)
 		return 2 * box->borderWidth;
 	alignFormLabels(box);
@@ -551,6 +571,15 @@ WMBox *WMCreateColumnBox(WMWidget *parent)
 	return box;
 }
 
+WMBox *WMCreateGridBox(WMWidget *parent, int columns)
+{
+	WMBox *box = WMCreateBox(parent);
+
+	box->spacing = WMDefaultSpacing;
+	box->columns = WMAX(1, columns);
+	return box;
+}
+
 /* the view at the end of the box with the parameters it has, laid out */
 static void addView(Box *box, W_View *view, Bool end)
 {
@@ -566,6 +595,16 @@ static void setBoxParams(Box *box, W_View *view, Bool expand, Bool fill, int min
 	W_LayoutParams *lp = &view->layout;
 	int a = ALONG(box), c = ACROSS(box);
 
+	if (box->columns > 0) {
+		/* a grid: both ways; its size measured, a gap an empty cell */
+		lp->expand = expand ? 3u : 0;
+		lp->align[0] = lp->align[1] = fill ? WMLayoutAlignFill : WMLayoutAlignDefault;
+		lp->sized = 0;
+		lp->maxSize[0] = lp->maxSize[1] = 0;
+		lp->space = 0;
+		lp->spacer = 0;
+		return;
+	}
 	lp->expand = expand ? 1u << a : 0;
 	lp->align[a] = WMLayoutAlignDefault;
 	lp->align[c] = fill ? WMLayoutAlignFill : WMLayoutAlignDefault;
@@ -650,6 +689,22 @@ static int findView(Box *box, W_View *view)
 	return WM_NOTFOUND;
 }
 
+/* moved to another parent (W_ReparentView): no longer one of the box's; the box, and the ones holding it, again */
+void W_BoxForgetView(WMWidget *w, W_View *view)
+{
+	Box *box = (Box *)w;
+	int i, found = 0;
+
+	while ((i = findView(box, view)) != WM_NOTFOUND) {
+		WMDeleteFromArray(box->subviews, i);
+		found = 1;
+	}
+	if (!found)
+		return;
+	rearrange(box);
+	W_BoxChildChanged(box->view);
+}
+
 void WMRemoveBoxSubview(WMBox *bPtr, WMView *view)
 {
 	int i;
@@ -705,6 +760,8 @@ void WMSetBoxHorizontal(WMBox *box, Bool flag)
 	W_View *v;
 	WMArrayIterator iter;
 
+	if (box->columns > 0)
+		return;	/* a grid has no direction */
 	if ((flag ? 1 : 0) != box->horizontal) {
 		WM_ITERATE_ARRAY(box->subviews, v, iter)
 			swapAxes(v);
@@ -758,6 +815,18 @@ void WMSetLayoutSpaceAfter(WMWidget *w, int space)
 	W_BoxChildChanged(W_VIEW(w));
 }
 
+void WMSetLayoutCell(WMWidget *w, int column, int row, int columnSpan, int rowSpan)
+{
+	W_LayoutParams *lp = &W_VIEW(w)->layout;
+
+	lp->cellSet = column >= 0 && row >= 0;
+	lp->cell[0] = (short)WMAX(0, column);
+	lp->cell[1] = (short)WMAX(0, row);
+	lp->span[0] = (short)WMAX(1, columnSpan);
+	lp->span[1] = (short)WMAX(1, rowSpan);
+	W_BoxChildChanged(W_VIEW(w));
+}
+
 /* --- the parts most windows are made of ---------------------------------- */
 
 WMBox *WMAddBoxRow(WMBox *column, Bool expand)
@@ -807,24 +876,13 @@ WMBox *WMAddFormRow(WMBox *column, const char *label, WMWidget *widget, Bool exp
 
 WMBox *WMAddBoxGrid(WMBox *box, WMWidget **widgets, int count, int columns, Bool expand)
 {
-	WMBox *grid = WMCreateColumnBox(box);
-	int i, j;
+	WMBox *grid = WMCreateGridBox(box, columns);
+	int i;
 
 	WMSetBoxSpacing(grid, WMSmallSpacing);
 	WMSetBoxHomogeneous(grid, True);
-	for (i = 0; columns > 0 && i < count; i += columns) {
-		WMBox *row = WMCreateRowBox(grid);
-
-		WMSetBoxSpacing(row, WMSmallSpacing);
-		WMSetBoxHomogeneous(row, True);
-		for (j = 0; j < columns; j++) {
-			if (i + j < count)
-				WMAddBoxWidget(row, widgets[i + j], True, True);
-			else
-				WMAddBoxSpace(row, 0, True);	/* the last row: its cells under the others */
-		}
-		WMAddBoxWidget(grid, row, True, True);
-	}
+	for (i = 0; i < count; i++)
+		WMAddBoxWidget(grid, widgets[i], True, True);
 	WMAddBoxWidget(box, grid, expand, True);
 	return grid;
 }

@@ -90,6 +90,12 @@ along and across itself; `WMAddBoxChild` adds a widget with the ones it
 has, `WMAddBoxWidget(box, w, expand, fill)` sets them for that box. Changed
 later, the box lays out again at once; a box turned (`WMSetBoxHorizontal`)
 keeps what each widget takes along it and across it.
+A grid box (`WMCreateGridBox(parent, columns)`) puts its widgets in the next
+free cell row by row, or in the one given with `WMSetLayoutCell` (spanning
+columns and rows); a column is as wide as its widest widget, a row as tall
+as its tallest, the room left goes to the columns and rows of the widgets
+that expand that way. It is an ordinary `WMBox`: the same calls add to it.
+A widget moved to another box leaves the one it was in.
 
 The parts most windows are made of are one call each, and make ordinary
 boxes, frames, labels and buttons: `WMAddBoxRow` / `WMAddBoxColumn` (a box

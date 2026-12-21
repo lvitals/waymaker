@@ -164,6 +164,9 @@ typedef struct W_LayoutParams {
 	unsigned int sized:2;	/* bit 0, bit 1: size given there; else measured */
 	unsigned int end:1;	/* packed from the far end of its box */
 	unsigned int spacer:1;	/* WMAddBoxSpace: an empty gap */
+	unsigned int cellSet:1;	/* WMSetLayoutCell: its cell in a grid given; else the next free one */
+	short cell[2];	/* in a grid: its column and its row */
+	short span[2];	/* the columns and the rows it covers (0: one) */
 } W_LayoutParams;
 
 typedef struct W_View {
@@ -674,6 +677,21 @@ Bool W_WidgetMeasures(WMWidget *w);	/* False: its size is the one it was given *
 void W_RelayoutBox(WMWidget *box);	/* again, even at the same size (texts changed) */
 void W_RelayoutBoxesIn(W_View *view);	/* the boxes under a view, however deep; the hidden ones when they show */
 void W_BoxChildChanged(W_View *view);	/* shown, hidden or its layout parameters changed: its boxes again */
+void W_BoxForgetView(WMWidget *box, W_View *view);	/* out of the box (moved to another parent), the box laid out again */
+
+/* a grid (layoutgrid.c): the layout manager of a grid box, knowing only the views it places */
+typedef struct W_GridSpec {
+	int columns;
+	int border;	/* around the cells */
+	int spacing;	/* between two columns, two rows */
+	Bool homogeneous;	/* every column as wide as the widest, every row as tall as the tallest */
+} W_GridSpec;
+
+WMSize W_GridPreferredSize(WMArray *children, const W_GridSpec *spec);
+int W_GridHeightForWidth(WMArray *children, const W_GridSpec *spec, int width);
+void W_GridArrange(W_View *container, WMArray *children, const W_GridSpec *spec);
+/* what a child of a box or a grid needs: measured, or its size when added (one that does not measure itself) */
+WMSize W_LayoutChildPreferred(W_View *view);
 uint32_t W_RGBAToPixel(unsigned r, unsigned g, unsigned b, unsigned a);
 void W_PaintTextAndImage(WMPainter *p, WMView *view, int wrap, WMColor *textColor,
 			 WMFont *font, WMReliefType relief, W_BezelKind kind, const char *text,
