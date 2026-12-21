@@ -370,10 +370,12 @@ Bool WMGetWindowBounds(WMWindow *win, unsigned *width, unsigned *height);
 
 static void relayout(_Window *win)
 {
-	WMSize need = WMGetWidgetPreferredSize(win->layout), cur = win->view->size;
+	WMSize need, cur = win->view->size;
 	unsigned w, h;
 
+	/* one pass: what it needs measured once, for its minimum and for its box */
 	W_BeginLayout(win->view->screen);
+	need = WMGetWidgetPreferredSize(win->layout);
 	win->minSize.width = WMAX(win->userMinSize.width, need.width);
 	win->minSize.height = WMAX(win->userMinSize.height, need.height);
 	if (win->flags.fixedSize && !win->flags.constrained) {
@@ -412,6 +414,7 @@ static void relayout(_Window *win)
 		WMResizeWidget(win, w, h);
 	}
 	W_RelayoutBox(win->layout);
+	win->view->flags.layoutPending = 0;	/* what was waiting for it to show: laid out now */
 	updateHints(win);
 	W_EndLayout(win->view->screen);
 }
@@ -475,6 +478,8 @@ void WMFitWindow(WMWindow *win)
 
 	if (win->layout == NULL)
 		return;
+	/* one pass: its box measured once, for the size and for the layout at it */
+	W_BeginLayout(win->view->screen);
 	need = WMGetWidgetPreferredSize(win->layout);
 	h = W_WidgetMeasures(win->layout) ? W_PreferredHeightForWidth(win->layout, (int)need.width) : -1;
 	/* the minimum first: the old one (more shown then) would keep it from getting smaller (willResize) */
@@ -482,6 +487,7 @@ void WMFitWindow(WMWindow *win)
 	win->minSize.height = WMAX(h >= 0 ? (unsigned)h : need.height, win->userMinSize.height);
 	WMResizeWidget(win, win->minSize.width, win->minSize.height);
 	relayout(win);
+	W_EndLayout(win->view->screen);
 }
 
 WMBox *WMCreateWindowBox(WMWindow *win)

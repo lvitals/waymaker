@@ -1747,7 +1747,6 @@ static void showPanel(Bool shown)
 		WMMapWidget(ed.toolbar);
 	else
 		WMUnmapWidget(ed.toolbar);
-	WMRelayoutWindow(ed.win);
 	WMRedisplayView(ed.image.view);
 }
 

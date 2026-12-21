@@ -1083,9 +1083,7 @@ static void finish(W_FileJob *job)
 		WMDestroyWidget(jobsWin);
 		jobsWin = NULL;
 		jobsBox = NULL;
-	} else if (jobsWin) {
-		WMRelayoutWindow(jobsWin);
-	}
+	}	/* a row gone: its box closes up, and the window follows, at the flush */
 	if (!job->cancelled && wgetmilliseconds() - job->startMs - job->pausedMs >= NOTIFY_MS)
 		notifyEnded(job);
 	if (job->done)
@@ -1549,8 +1547,6 @@ static void showJobs(WMScreen *scr)
 		}
 		updateRow(job, added);
 	}
-	if (added) {
-		WMRelayoutWindow(jobsWin);
-		WMMapWidget(jobsWin);
-	}
+	if (added)
+		WMMapWidget(jobsWin);	/* laid out when it shows; shown already, at the flush */
 }

@@ -83,21 +83,15 @@ static WMSize measureOwn(W_View *view)
 }
 
 /*
- * Phase 1, from the leaves up: what is in a view that measures from what it
- * holds first, then the view, its procs reading what they measured. Each
- * view once a pass.
+ * Phase 1, from the leaves up: the view measured by its procs, which ask for
+ * what they read of the widgets in it (a box its widgets, a frame its box;
+ * a scroll view nothing of what it scrolls), each measured there. Each view
+ * once a pass.
  */
 static void measureTree(W_View *view)
 {
-	W_View *child;
-	WMArrayIterator iter;
-
 	if (measuredNow(view))
 		return;
-	if (readsChildren(view))
-		WM_ITERATE_ARRAY(view->children, child, iter)
-			if (!child->flags.topLevel && !child->flags.dead && !child->flags.destroying)
-				measureTree(child);
 	/* its own (one side given: its height at that width, phase 2) */
 	view->measuredPass = view->screen->layoutPass;
 	view->atWidth = -1;
@@ -428,24 +422,82 @@ static void schedule(W_View *v, WMArray *tops, WMArray *roots)
 	}
 }
 
+void W_QueueArrange(W_View *root)
+{
+	WMScreen *scr = root->screen;
+
+	if (root->flags.arrangeQueued || root->flags.dead || root->flags.destroying)
+		return;
+	if (scr->arrangeQueue == NULL)
+		scr->arrangeQueue = WMCreateArrayWithDestructor(8, releaseQueued);
+	root->flags.arrangeQueued = 1;
+	WMAddToArray(scr->arrangeQueue, W_RetainView(root));
+}
+
+/* the boxes changed since the last flush, each outermost one once (one laid out with another: done) */
+static void runArranges(WMScreen *scr)
+{
+	WMArray *queue = scr->arrangeQueue;
+	W_View *v;
+	WMArrayIterator iter;
+
+	scr->arrangeQueue = NULL;
+	WM_ITERATE_ARRAY(queue, v, iter)
+		if (v->flags.arrangeQueued) {
+			v->flags.arrangeQueued = 0;
+			W_RelayoutBoxRoot(v);
+		}
+	WMFreeArray(queue);
+}
+
+/*
+ * A size about to be read outside a pass: the boxes changed since the last
+ * flush laid out, and a window being made (not shown yet) laid out at the
+ * size it has, as they will be when it shows. A window's own size still
+ * follows at the flush (W_RunLayout).
+ */
+void W_SettleLayout(W_View *view)
+{
+	WMScreen *scr = view->screen;
+	W_View *top;
+
+	if (scr->layoutDepth > 0)
+		return;
+	top = W_TopLevelOfView(view);
+	if (scr->arrangeQueue == NULL && !(top && top->flags.layoutPending && !top->flags.mapped))
+		return;
+	W_BeginLayout(scr);
+	while (scr->arrangeQueue)
+		runArranges(scr);
+	if (top && top->flags.layoutPending && !top->flags.mapped) {
+		top->flags.layoutPending = 0;
+		W_RelayoutBoxesIn(top);
+	}
+	W_EndLayout(scr);
+}
+
 void W_RunLayout(WMScreen *scr)
 {
 	WMArray *queue = scr->layoutQueue, *tops, *roots;
 	W_View *v, *top;
 	WMArrayIterator iter;
-
 	WMSize *was;
 	int i = 0;
 
-	if (queue == NULL || WMGetArrayItemCount(queue) == 0)
+	if ((queue == NULL || WMGetArrayItemCount(queue) == 0) && scr->arrangeQueue == NULL)
 		return;
 	scr->layoutQueue = NULL;
+	if (queue == NULL)
+		queue = WMCreateArray(1);
 	/* one pass; what each needed taken before any is measured (measuring a box measures what is in it) */
 	W_BeginLayout(scr);
-	was = wmalloc(sizeof(WMSize) * (size_t)WMGetArrayItemCount(queue));
+	was = wmalloc(sizeof(WMSize) * (size_t)(WMGetArrayItemCount(queue) + 1));
 	WM_ITERATE_ARRAY(queue, v, iter)
 		was[i++] = v->natural;
 	i = 0;
+	/* the boxes changed since the last flush first: then whether their windows need another size */
+	while (scr->arrangeQueue)
+		runArranges(scr);
 	tops = WMCreateArray(4);
 	roots = WMCreateArrayWithDestructor(4, releaseQueued);
 	WM_ITERATE_ARRAY(queue, v, iter) {

@@ -155,11 +155,13 @@ void *WMGetHangedData(WMWidget *widget)
 
 unsigned int WMWidgetWidth(WMWidget *w)
 {
+	W_SettleLayout(W_VIEW(w));
 	return W_VIEW(w)->size.width;
 }
 
 unsigned int WMWidgetHeight(WMWidget *w)
 {
+	W_SettleLayout(W_VIEW(w));
 	return W_VIEW(w)->size.height;
 }
 

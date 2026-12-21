@@ -213,8 +213,26 @@ managers that share it:
   from its children: to the window (which grows if it needs more room), or
   only to the boxes in a page, a tab or a frame of a size of its own. A
   layout running queues nothing more, so there are no cycles; laying out
-  and painting are invalidated apart. `WMRelayoutWindow` and
-  `WMRelayoutBox` lay out at once, for code that reads sizes right after.
+  and painting are invalidated apart. What a box holds or how it lays it
+  out (a widget added, removed, destroyed, its parameters) goes through one
+  entry, `W_BoxChanged`: the outermost box is laid out once at the flush,
+  or when what holds it shows (a window being made, a page not chosen);
+  reading a size (`WMGetViewSize`, `WMWidgetWidth`...) lays out first what
+  is pending for it. `WMRelayoutWindow` and `WMRelayoutBox` lay out at
+  once, for code that needs the window's new size or minimum right after;
+- **one pass in three phases**: measure (each widget's size, from the
+  leaves up: a box adds up what its widgets measured), width to height
+  (each given its width, how tall it is there) and arrange (each placed
+  from what the two found). A pass starts at the outermost layout call and
+  each widget is measured once in it, so a layout costs the same at any
+  depth of boxes, and a width group finds its widest once; what a widget
+  changes during the pass is measured again in it. What a pass measured is
+  read only in that pass: a widget whose content changes without telling
+  anyone (a text field being typed in) is measured again in the next one,
+  as before. Widgets that hold a state from their sizes keep one that does
+  not depend on the sizes they went through (a split view keeps the part of
+  each pane; a tab row shows the leftmost tabs that keep the selected one in
+  sight).
 
 Lists keep the program's data as the model: `WMBeginListUpdate` and
 `WMEndListUpdate` around clearing and filling a list keep the selection

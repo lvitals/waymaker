@@ -251,16 +251,29 @@ grows when its content needs more room; one larger than it needs is left
 as it is. In a page, a tab or a frame of a size of its own, only the boxes
 in it are laid out again.
 
+Adding widgets to a box, removing or destroying them, or changing how a box
+lays them out costs nothing at each call: the box is laid out once, at the
+next flush, however many changes came before; in what is not shown yet (a
+window being made, a page not chosen) once, when it shows. Reading a size
+(`WMGetViewSize`, `WMGetViewPosition`, `WMWidgetWidth`, `WMWidgetHeight`)
+lays out first what is pending for it, so code that places something from
+a box's size reads the right one. The window's own size follows at the
+flush.
+
+Each layout is one pass: every widget is measured once in it, its size and
+then its height at the width it gets, however deeply its boxes nest.
+
 ```c
-void WMRelayoutWindow(WMWindow *win);   /* at once, for code that reads the sizes right after */
+void WMRelayoutWindow(WMWindow *win);   /* at once: the window's size and minimum too */
 void WMRelayoutBox(WMBox *box);         /* at once: one box and the boxes in it */
 void WMFitWindow(WMWindow *win);        /* the window at its content's size, smaller too */
 ```
 
-Call `WMRelayoutWindow` or `WMRelayoutBox` only when the code reads sizes
-right after (placing something by hand from a box's size). `WMFitWindow`
-makes the window exactly as large as the content, smaller too — before
-showing a reused dialog with a shorter text.
+Call `WMRelayoutWindow` only when the code needs the window's new size or
+minimum right after (a window that grows for a part added, and then
+places something from it). `WMFitWindow` makes the window exactly as large
+as the content, smaller too — before showing a reused dialog with a
+shorter text.
 
 Hidden widgets (`WMUnmapWidget`) take no room: showing or hiding a part of a
 dialog (an error line, an advanced section) is mapping and unmapping it.
@@ -282,7 +295,11 @@ void WMSetWidgetMeasureProcs(WMWidget *w, const WMMeasureProcs *procs);   /* pro
 
 When what it shows changes, `WMSetWidgetPreferredSize(w, 0, 0)` (both
 sides measured) tells the layout, which measures it again before the next
-paint; every widget of libwings is made this way. A widget without measure
+paint; every widget of libwings is made this way. The procs are asked once
+in each layout pass (`preferredSize` for its size, `heightForWidth` at the
+width it gets); a widget that holds others reads them with
+`WMGetWidgetPreferredSize` and `WMGetWidgetHeightForWidth`, which during a
+pass answer what the pass measured. A widget without measure
 procs keeps the size it was added with, or the one given with
 `WMSetWidgetPreferredSize`.
 

@@ -230,13 +230,17 @@ static void recalcTabWidth(TabView *tPtr)
 	}
 
 	if (countVisibleTabs(tPtr, 0, underlined(tPtr) ? 0 : SIDE_MARGIN) < n) {
+		int sel = WMAX(0, WMIN(tPtr->selectedItem, n - 1)), first = 0;
+
 		tPtr->flags.dontFitAll = 1;
-		setFirstVisible(tPtr, WMIN(tPtr->firstVisible, n - 1));
-		/* grown: take back the tabs on the left that fit again */
-		while (tPtr->firstVisible > 0 &&
-		       countVisibleTabs(tPtr, tPtr->firstVisible - 1, scrollRoom(tPtr)) >= n - tPtr->firstVisible + 1)
-			setFirstVisible(tPtr, tPtr->firstVisible - 1);
-		scrollToTab(tPtr, tPtr->selectedItem);
+		/*
+		 * From the left as far as the selected one stays in sight: what
+		 * shows follows from the width it has now, not from the widths
+		 * it had before
+		 */
+		while (first < sel && first + countVisibleTabs(tPtr, first, scrollRoom(tPtr)) <= sel)
+			first++;
+		setFirstVisible(tPtr, first);
 	} else {
 		tPtr->flags.dontFitAll = 0;
 		tPtr->firstVisible = 0;

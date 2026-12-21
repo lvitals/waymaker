@@ -1105,6 +1105,7 @@ static WMWindow *nestedWindow(int depth, WMWidget **leaves, int count)
 	for (i = 0; i < count; i++)
 		leaves[i] = countingLeaf(box);
 	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
 	WMMapWidget(win);
 	WMFlushScreen(tScreen);
 	return win;
@@ -1148,6 +1149,7 @@ static void testBuiltInOnePass(void)
 	for (i = 0; i < BUILT_LEAVES; i++)
 		countingLeaf(box);
 	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
 	WMMapWidget(win);
 	WMFlushScreen(tScreen);
 	CHECK(countedPreferred <= MEASURES_PER_LEAF * BUILT_LEAVES);
@@ -1174,6 +1176,7 @@ static void testSameWidthGroupLinear(void)
 			first = a;
 	}
 	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
 	WMMapWidget(win);
 	WMFlushScreen(tScreen);
 	countedPreferred = countedHeights = 0;
@@ -1181,6 +1184,64 @@ static void testSameWidthGroupLinear(void)
 	WMRelayoutWindow(win);
 	CHECK(countedPreferred <= MEASURES_PER_LEAF * GROUP_LEAVES);
 	CHECK(countedHeights <= MEASURES_PER_LEAF * GROUP_LEAVES);
+	WMDestroyWidget(win);
+}
+
+/*
+ * What a widget shows follows from the size it has, not from the sizes it
+ * went through: a split view made narrow and then wide again shares its
+ * length as it did (each pane its part, not what its least left it)
+ */
+static void testSplitKeepsItsShares(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win);
+	WMSplitView *split = WMCreateSplitView(content);
+	WMWidget *a = WMCreateDrawingArea(split), *b = WMCreateDrawingArea(split);
+	int wa, wb;
+
+	WMSetSplitViewVertical(split, True);
+	WMAddSplitViewSubview(split, WMWidgetView(a));
+	WMAddSplitViewSubview(split, WMWidgetView(b));
+	WMSetWidgetPreferredSize(split, 200, 100);
+	WMAddBoxWidget(content, split, True, True);
+	WMRealizeWidget(win);
+	WMMapWidget(win);
+	WMFlushScreen(tScreen);
+	WMResizeWidget(win, 30, 30);	/* narrower than the panes' least */
+	WMFlushScreen(tScreen);
+	WMResizeWidget(win, 600, 300);
+	WMFlushScreen(tScreen);
+	wa = (int)sizeOf(a).width;
+	wb = (int)sizeOf(b).width;
+	CHECK(wa > 100 && wb > 100);
+	CHECK(wa - wb <= 1 && wb - wa <= 1);	/* an equal share each, as when they were added */
+	WMDestroyWidget(win);
+}
+
+/* a widget of a box destroyed, not hidden first (its view destroyed): the box closes up at the flush */
+static void testDestroyedClosesUp(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win);
+	WMLabel *a = WMCreateLabelWithText(content, "first");
+	WMLabel *b = WMCreateLabelWithText(content, "second");
+	WMLabel *c = WMCreateLabelWithText(content, "third");
+	int before;
+
+	WMAddBoxWidget(content, a, False, False);
+	WMAddBoxWidget(content, b, False, False);
+	WMAddBoxWidget(content, c, False, False);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	WMFlushScreen(tScreen);
+	before = WMGetViewPosition(WMWidgetView(c)).y;
+	WMDestroyView(WMWidgetView(b));
+	WMFlushScreen(tScreen);
+	CHECK(WMGetViewPosition(WMWidgetView(c)).y < before);
+	CHECK_INT(WMGetViewPosition(WMWidgetView(c)).y,
+		  WMGetViewPosition(WMWidgetView(a)).y + (int)sizeOf(a).height + WMDefaultSpacing);
 	WMDestroyWidget(win);
 }
 
@@ -1220,6 +1281,8 @@ int main(void)
 	RUN(testMeasuredOncePerPass);
 	RUN(testBuiltInOnePass);
 	RUN(testSameWidthGroupLinear);
+	RUN(testSplitKeepsItsShares);
+	RUN(testDestroyedClosesUp);
 	tCloseScreen();
 	return testsDone();
 }

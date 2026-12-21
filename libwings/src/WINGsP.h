@@ -276,6 +276,7 @@ typedef struct W_View {
 		unsigned int layoutPending:1;	/* hidden when its boxes were to be laid out: they are, when it shows */
 		unsigned int layoutQueued:1;	/* in the screen's layout queue */
 		unsigned int layoutForced:1;	/* laid out at the flush whatever it measures (its WMSetLayoutSameWidth group lost one) */
+		unsigned int arrangeQueued:1;	/* a box in the screen's arrange queue (W_BoxChanged): laid out at the flush */
 	} flags;
 } W_View;
 
@@ -373,6 +374,7 @@ typedef struct W_Screen {
 	WMArray *layoutQueue;	/* views whose size may have changed (W_InvalidateLayout), retained; checked once per flush */
 	int layoutDepth;	/* a layout running: what it changes is its answer, not a reason for another */
 	unsigned layoutPass;	/* the pass running (W_BeginLayout at depth 0 starts the next): what it measured is its own */
+	WMArray *arrangeQueue;	/* boxes changed outside a pass (W_BoxChanged), retained: laid out once at the flush */
 
 	WMView *pointerWindow;	/* top level under the pointer */
 	WMView *pointerView;	/* deepest view under the pointer */
@@ -693,6 +695,9 @@ void W_RelayoutBoxesIn(W_View *view);	/* the boxes under a view, however deep; t
 void W_BoxChildChanged(W_View *view);	/* shown, hidden or its layout parameters changed: its boxes again */
 void W_RelayoutBoxRoot(W_View *root);	/* in a holder that does not measure from it: its boxes again (or when it shows) */
 void W_BoxForgetView(WMWidget *box, W_View *view);	/* out of the box (moved to another parent), the box laid out again */
+void W_BoxChanged(W_View *box);	/* what it holds or how changed: laid out at the flush, or when it shows */
+void W_SettleLayout(W_View *view);	/* a size about to be read: what is pending for it laid out first */
+void W_QueueArrange(W_View *root);	/* the outermost box of a change: laid out at the flush (layout.c) */
 
 /*
  * Layout by invalidation (layout.c). A setter that may change what a widget

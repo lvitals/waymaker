@@ -878,6 +878,7 @@ RImage *WMSnapshotWindow(WMWindow *win)
 
 	if (view->surface == NULL)
 		return NULL;
+	W_SettleLayout(view);	/* drawn without being shown: laid out as it would show */
 	WMFlushScreen(view->screen);
 	return WMHeadlessSnapshotSurface(view->surface);
 }

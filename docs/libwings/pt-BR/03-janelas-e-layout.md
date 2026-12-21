@@ -256,17 +256,30 @@ Uma janela cresce quando o conteúdo precisa de mais espaço; uma maior do que
 precisa fica como está. Numa página, numa aba ou num frame de tamanho
 próprio, só as caixas dentro dele são refeitas.
 
+Acrescentar widgets a uma caixa, removê-los ou destruí-los, ou mudar como a
+caixa os arranja não custa nada a cada chamada: a caixa é arranjada uma vez,
+no próximo flush, por mais mudanças que venham antes; no que ainda não
+aparece (uma janela sendo montada, uma página não escolhida), uma vez,
+quando aparece. Ler um tamanho (`WMGetViewSize`, `WMGetViewPosition`,
+`WMWidgetWidth`, `WMWidgetHeight`) arranja antes o que está pendente para
+ele, então o código que posiciona algo pelo tamanho de uma caixa lê o
+tamanho certo. O tamanho da própria janela acompanha no flush.
+
+Cada layout é um passe: cada widget é medido uma vez nele, o seu tamanho e
+depois a sua altura na largura que recebe, por mais fundo que as caixas se
+aninhem.
+
 ```c
-void WMRelayoutWindow(WMWindow *win);   /* at once, for code that reads the sizes right after */
+void WMRelayoutWindow(WMWindow *win);   /* at once: the window's size and minimum too */
 void WMRelayoutBox(WMBox *box);         /* at once: one box and the boxes in it */
 void WMFitWindow(WMWindow *win);        /* the window at its content's size, smaller too */
 ```
 
-Chame `WMRelayoutWindow` ou `WMRelayoutBox` só quando o código lê tamanhos
-logo depois (posicionar algo à mão a partir do tamanho de uma caixa).
-`WMFitWindow` deixa a janela exatamente do tamanho do conteúdo, menor
-também — antes de exibir de novo um diálogo reaproveitado com um texto mais
-curto.
+Chame `WMRelayoutWindow` só quando o código precisa do novo tamanho ou do
+novo mínimo da janela logo depois (uma janela que cresce para uma parte
+acrescentada e depois posiciona algo a partir dela). `WMFitWindow` deixa a
+janela exatamente do tamanho do conteúdo, menor também — antes de exibir de
+novo um diálogo reaproveitado com um texto mais curto.
 
 Widgets escondidos (`WMUnmapWidget`) não ocupam espaço: exibir ou esconder
 uma parte de um diálogo (uma linha de erro, uma seção avançada) é mapeá-la ou
@@ -289,7 +302,11 @@ void WMSetWidgetMeasureProcs(WMWidget *w, const WMMeasureProcs *procs);   /* pro
 
 Quando o que ele mostra muda, `WMSetWidgetPreferredSize(w, 0, 0)` (os dois
 lados medidos) avisa o layout, que o mede de novo antes da próxima pintura;
-cada widget da libwings é feito assim. Um widget sem procedimentos de
+cada widget da libwings é feito assim. Os procedimentos são chamados uma vez
+em cada passe de layout (`preferredSize` para o tamanho, `heightForWidth`
+na largura que ele recebe); um widget que segura outros os lê com
+`WMGetWidgetPreferredSize` e `WMGetWidgetHeightForWidth`, que durante um
+passe respondem o que o passe mediu. Um widget sem procedimentos de
 medida fica com o tamanho com que foi adicionado, ou com o dado por
 `WMSetWidgetPreferredSize`.
 

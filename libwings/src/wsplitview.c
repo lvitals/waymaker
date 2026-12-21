@@ -21,6 +21,7 @@ typedef struct {
 	int minSize, maxSize;
 	int size;
 	int pos;
+	double share;	/* its part of the length (of the sum of all): kept as the split view is resized */
 } SubviewItem;
 
 typedef struct W_SplitView {
@@ -81,10 +82,26 @@ static void applyLayout(SplitView *sPtr)
 	W_InvalidateView(sPtr->view);
 }
 
-/* distributes the available length proportionally to the current sizes */
+/* the parts of the length from the sizes they have now (a divider dragged, a size set) */
+static void takeShares(SplitView *sPtr)
+{
+	int count = WMGetArrayItemCount(sPtr->subviews), i;
+
+	for (i = 0; i < count; i++) {
+		SubviewItem *s = WMGetFromArray(sPtr->subviews, i);
+
+		s->share = s->size > 0 ? s->size : 0;
+	}
+}
+
+/*
+ * The length shared by the parts each one has: the sizes it went through
+ * before (a narrow one, its subviews held at their least) change nothing
+ */
 static void distribute(SplitView *sPtr)
 {
-	int count = WMGetArrayItemCount(sPtr->subviews), i, total = 0, avail, used = 0;
+	int count = WMGetArrayItemCount(sPtr->subviews), i, avail, used = 0;
+	double total = 0;
 
 	if (count == 0)
 		return;
@@ -92,7 +109,7 @@ static void distribute(SplitView *sPtr)
 	for (i = 0; i < count; i++) {
 		SubviewItem *s = WMGetFromArray(sPtr->subviews, i);
 
-		total += s->size > 0 ? s->size : 0;
+		total += s->share;
 	}
 	for (i = 0; i < count; i++) {
 		SubviewItem *s = WMGetFromArray(sPtr->subviews, i);
@@ -102,7 +119,7 @@ static void distribute(SplitView *sPtr)
 		if (i == count - 1)
 			size = avail - used;
 		else if (total > 0)
-			size = (int)((long)avail * (s->size > 0 ? s->size : 0) / total);
+			size = (int)((double)avail * s->share / total);
 		else
 			size = avail / count;
 		if (size < minSize)
@@ -175,6 +192,7 @@ static void moveDivider(SplitView *sPtr, int index, int newPos)
 	WMPostNotificationName(WMSplitViewWillResizeSubviewsNotification, sPtr, NULL);
 	a->size = newA;
 	b->size = total - newA;
+	takeShares(sPtr);
 	applyLayout(sPtr);
 	WMPostNotificationName(WMSplitViewDidResizeSubviewsNotification, sPtr, NULL);
 }
@@ -278,6 +296,15 @@ void WMAddSplitViewSubview(WMSplitView *sPtr, WMView *subview)
 	s->view = subview;
 	/* a new subview gets an equal share */
 	s->size = count > 0 ? (extent(sPtr) - count * thickness(sPtr)) / (count + 1) : extent(sPtr);
+	s->share = 1;
+	if (count > 0) {
+		double sum = 0;
+		int i;
+
+		for (i = 0; i < count; i++)
+			sum += ((SubviewItem *)WMGetFromArray(sPtr->subviews, i))->share;
+		s->share = sum > 0 ? sum / count : 1;
+	}
 	if (subview->parent != sPtr->view)
 		W_ReparentView(subview, sPtr->view, 0, 0);
 	WMAddToArray(sPtr->subviews, s);
@@ -308,7 +335,7 @@ void WMAdjustSplitViewSubviews(WMSplitView *sPtr)
 
 	/* equal sizes */
 	for (i = 0; i < count; i++)
-		((SubviewItem *)WMGetFromArray(sPtr->subviews, i))->size = 1;
+		((SubviewItem *)WMGetFromArray(sPtr->subviews, i))->share = 1;
 	distribute(sPtr);
 }
 
@@ -360,6 +387,7 @@ void WMSetSplitViewSubviewSize(WMSplitView *sPtr, int index, int size)
 			o->size = 1;
 		used += o->size;
 	}
+	takeShares(sPtr);
 	applyLayout(sPtr);
 }
 

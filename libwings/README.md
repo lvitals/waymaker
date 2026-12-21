@@ -69,8 +69,14 @@ window out again by itself, once, before the next paint, and only when
 what is needed changed (a setter only queues it); a window larger than it
 needs is left as it is. In a page, a tab or a frame of its own size, only
 the boxes in it are laid out again. What a layout changes meanwhile, a
-text cut to fit, asks for no other. `WMRelayoutWindow` lays out at once,
-only for code that reads the sizes right after. A size of one's own, for a
+text cut to fit, asks for no other. Widgets added to a box, removed or
+destroyed are laid out once at the flush however many came before, or
+when what holds them shows (a window being made); reading a size
+(`WMGetViewSize`, `WMWidgetWidth`...) lays out first what is pending for it.
+Each layout is one pass in three phases (measure from the leaves up, width
+to height, arrange): every widget measured once, however deep its boxes.
+`WMRelayoutWindow` lays out at once, only for code that needs the window's
+new size or minimum right after. A size of one's own, for a
 drawing area or to line up a column of labels: `WMSetWidgetPreferredSize`.
 A widget of one's own that measures what it shows (a size that follows
 its content, a height that follows its width) gives

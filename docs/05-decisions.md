@@ -159,6 +159,22 @@ no flow box, no hard minimum until one asks for it; lists keep the
 program's data as the model and are made again with an update that keeps
 the selection by identity (`docs/03-libwings.md`, 2.6).
 
+### ADR-20: libwings lays out in passes, not with a cache
+A layout measured a widget again at each level of boxes holding it (a box
+asked each widget its size, then its children laid out asked again): the
+cost grew about eight times per level, 193 ms for a form seven boxes deep,
+and building a window laid out each box again at each widget added. The
+fix is the order of the work, not a cache over it: a layout is one pass in
+three phases (measure from the leaves up, width to height, arrange), each
+widget measured once in it; what a pass measured is read only in that pass,
+so a widget whose content changes silently is measured again in the next
+one, as before. Changes to a box go through one entry and are laid out once
+at the flush, or when what holds them shows; reading a size lays out first
+what is pending for it, and a window's own size still follows at the flush.
+No public call changed. Widgets that kept a state from the sizes they went
+through (a split view's panes, a tab row's scroll) now keep one that does
+not depend on them (`docs/03-libwings.md`, 2.6).
+
 ## Open questions (close in F0)
 
 **Q3 — XWayland: native `wlr_xwayland` or xwayland-satellite?**

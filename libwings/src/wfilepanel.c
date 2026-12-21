@@ -14291,7 +14291,6 @@ void WMSetFilePanelSplit(WMFilePanel *panel, Bool split)
 		}
 		WMSetBoxSubviewSize(main->panes, WMWidgetView(main->content), True, WMBoxNaturalSize);
 		WMSetWindowMinSize(main->win, MIN_WIDTH, MIN_HEIGHT);
-		WMRelayoutWindow(main->win);
 		layout(main);
 		focusFiles(main);
 	}

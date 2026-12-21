@@ -11,14 +11,18 @@
  *
  * A grid box hands its widgets to the grid manager (layoutgrid.c).
  *
- * A widget whose size along is not given (WMAddBoxWidget) is measured each
- * time the box lays out: the size it needs for what it shows
+ * A widget whose size along is not given (WMAddBoxWidget) is measured in
+ * each layout pass (layout.c): the size it needs for what it shows
  * (WMGetWidgetPreferredSize), so a longer text, another language or a
- * larger font never cuts it. Across the box it takes that size unless it
- * fills: centered in a row, at the start of a column, unless its alignment
- * says otherwise. The box has a size it needs too: the sum of its widgets,
- * so boxes nest and a window knows its minimum (WMSetWindowLayout,
- * layout.c).
+ * larger font never cuts it. The box reads what the pass found: the sizes
+ * of its widgets (phase 1) for its own; their heights at the widths it
+ * gives them (phase 2), widths first, in a column the width inside it, in
+ * a row the widths shared from their sizes; then it places them from those
+ * (phase 3), measuring nothing again. Across the box it takes that size
+ * unless it fills: centered in a row, at the start of a column, unless its
+ * alignment says otherwise. The box has a size it needs too: the sum of
+ * its widgets, so boxes nest and a window knows its minimum
+ * (WMSetWindowLayout, layout.c).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -90,7 +94,7 @@ static void forgetDead(Box *box)
 	for (i = WMGetArrayItemCount(box->subviews) - 1; i >= 0; i--) {
 		W_View *v = WMGetFromArray(box->subviews, i);
 
-		if (v->flags.dead)
+		if (v->flags.dead || v->flags.destroying)
 			WMDeleteFromArray(box->subviews, i);
 	}
 }
@@ -409,6 +413,7 @@ void W_RelayoutBox(WMWidget *w)
 	Box *box = (Box *)w;
 
 	box->view->flags.layoutPending = 0;
+	box->view->flags.arrangeQueued = 0;
 	rearrange(box);
 	W_RelayoutBoxesIn(box->view);
 }
@@ -428,14 +433,15 @@ static WMSize preferredSize(WMWidget *w)
 	count = WMGetArrayItemCount(box->subviews);
 	for (i = 0; i < count; i++) {
 		W_View *v = WMGetFromArray(box->subviews, i);
-		int across;
+		int across, a;
 
 		if (!itemShown(box, v))
 			continue;
 		across = (int)axisOf(itemPreferred(v), c);
+		a = itemAlong(box, v);
 		shown++;
-		along += itemAlong(box, v) + v->layout.space;
-		largest = WMAX(largest, itemAlong(box, v));
+		along += a + v->layout.space;
+		largest = WMAX(largest, a);
 		if (sizedOn(v, c))
 			across = fillsAcross(box, v) ? 0 : v->layout.size[c];
 		else if (!measuredAlong(box, v) && !v->layout.spacer)
@@ -574,7 +580,7 @@ static void addView(Box *box, W_View *view, Bool end)
 	view->layout.end = end ? 1 : 0;
 	view->layout.given = view->size;
 	WMAddToArray(box->subviews, W_RetainView(view));
-	rearrange(box);
+	W_BoxChanged(box->view);
 }
 
 /* the parameters of the old calls, along the box and across it */
@@ -689,8 +695,7 @@ void W_BoxForgetView(WMWidget *w, W_View *view)
 	}
 	if (!found)
 		return;
-	rearrange(box);
-	W_BoxChildChanged(box->view);
+	W_BoxChanged(box->view);
 }
 
 void WMRemoveBoxSubview(WMBox *bPtr, WMView *view)
@@ -699,7 +704,7 @@ void WMRemoveBoxSubview(WMBox *bPtr, WMView *view)
 
 	while ((i = findView(bPtr, view)) != WM_NOTFOUND)
 		WMDeleteFromArray(bPtr->subviews, i);
-	rearrange(bPtr);
+	W_BoxChanged(bPtr->view);
 }
 
 /* a subview already in the box: whether it takes the room left, and its size along the box
@@ -720,13 +725,13 @@ void WMSetBoxSubviewSize(WMBox *bPtr, WMView *view, Bool expand, int size)
 void WMSetBoxBorderWidth(WMBox *box, unsigned width)
 {
 	box->borderWidth = (short)width;
-	rearrange(box);
+	W_BoxChanged(box->view);
 }
 
 void WMSetBoxSpacing(WMBox *box, unsigned spacing)
 {
 	box->spacing = (short)spacing;
-	rearrange(box);
+	W_BoxChanged(box->view);
 }
 
 /* the box turned: what each widget takes along it and across it stays, so their axes trade places */
@@ -755,14 +760,13 @@ void WMSetBoxHorizontal(WMBox *box, Bool flag)
 			swapAxes(v);
 		box->horizontal = flag ? 1 : 0;
 	}
-	rearrange(box);
-	W_BoxChildChanged(box->view);	/* its own size changed: the boxes holding it */
+	W_BoxChanged(box->view);	/* its own size changed too: the boxes holding it with it */
 }
 
 void WMSetBoxHomogeneous(WMBox *box, Bool flag)
 {
 	box->homogeneous = flag ? 1 : 0;
-	rearrange(box);
+	W_BoxChanged(box->view);
 }
 
 /* --- the layout parameters of a widget, read by the box that holds it ----------------------------- */

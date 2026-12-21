@@ -393,7 +393,10 @@ static Bool isLiveBox(W_View *v)
 	return v && v->self && !v->flags.dead && !v->flags.destroying && W_CLASS(v->self) == WC_Box;
 }
 
-/* the outermost view hidden, itself or one holding it (up to its window): NULL when it shows */
+/*
+ * The outermost view hidden, itself or one holding it, its window too (one
+ * being made, not shown yet): NULL when it shows
+ */
 static W_View *hiddenView(W_View *view)
 {
 	W_View *hidden = NULL;
@@ -401,33 +404,49 @@ static W_View *hiddenView(W_View *view)
 	for (; view && !view->flags.topLevel; view = view->parent)
 		if (!view->flags.mapped)
 			hidden = view;
+	if (view && !view->flags.mapped)
+		hidden = view;
 	return hidden;
 }
 
 /*
- * A widget of a box shown or hidden, or its layout parameters changed: the
- * box closes up or makes room (a hidden one takes none). The box's own size
- * may change with it, so the outermost of the boxes holding it is laid out
- * again, and the ones in it; and, at the next flush, its window, when that
+ * What a box holds changed (a widget added, removed, shown or hidden, its
+ * layout parameters) or how it lays them out: the box closes up or makes
+ * room (a hidden one takes none). The box's own size may change with it, so
+ * the outermost of the boxes holding it is laid out again, and the ones in
+ * it, once at the next flush however many changes came before (a size read
+ * meanwhile lays it out first, W_SettleLayout); and its window, when that
  * box needs another size now (W_InvalidateLayout).
- * In what is hidden (a page not shown, a tab not chosen, one being made)
- * nothing is seen of it: the boxes are laid out when it shows, once, not
- * at each widget added to them.
+ * In what is hidden (a page not shown, a tab not chosen, a window being
+ * made) nothing is seen of it: the boxes are laid out when it shows, once,
+ * not at each widget added to them. During a pass (what the layout itself
+ * changes) at once, as the pass goes on.
  */
-void W_BoxChildChanged(W_View *view)
+void W_BoxChanged(W_View *box)
 {
-	W_View *top = view->parent, *hidden;
+	W_View *top = box, *hidden;
 
-	if (view->flags.destroying || !isLiveBox(top))
+	if (!isLiveBox(box))
 		return;
-	if ((hidden = hiddenView(top)) != NULL) {
+	W_ForgetMeasure(box);
+	if ((hidden = hiddenView(box)) != NULL) {
 		hidden->flags.layoutPending = 1;
 		return;
 	}
 	while (isLiveBox(top->parent))
 		top = top->parent;
-	W_RelayoutBox(top->self);
+	if (box->screen->layoutDepth > 0)
+		W_RelayoutBox(top->self);
+	else
+		W_QueueArrange(top);
 	W_InvalidateLayout(top);
+}
+
+/* a widget of a box shown or hidden, or its layout parameters changed */
+void W_BoxChildChanged(W_View *view)
+{
+	if (!view->flags.destroying)
+		W_BoxChanged(view->parent);
 }
 
 /* a view whose holder does not measure from it (a page, a tab, a frame of its own size): its boxes again, or
@@ -480,6 +499,11 @@ void W_MapView(W_View *view)
 		view->screen->backend->ops->mapSurface(view->screen->backend, view->surface, True);
 		W_InvalidateView(view);
 		W_TopLevelMapped(view);
+		/* what was laid out while it was being made or hidden (a window without a layout of its own) */
+		if (view->flags.layoutPending) {
+			view->flags.layoutPending = 0;
+			W_RelayoutBoxesIn(view);
+		}
 		return;
 	}
 	view->flags.mapped = 1;
@@ -540,12 +564,23 @@ void W_DestroyView(W_View *view)
 		return;
 	view->flags.destroying = 1;
 	W_RetainView(view);
+	/* one of a box gone: the box closes up at the flush (it leaves the box there, forgetDead) */
+	if (!view->flags.topLevel)
+		W_BoxChanged(view->parent);
 	if (view->flags.layoutQueued && view->screen->layoutQueue) {
 		view->flags.layoutQueued = 0;	/* gone: nothing of it to lay out */
 		WMRemoveFromArray(view->screen->layoutQueue, view);
 		if (WMGetArrayItemCount(view->screen->layoutQueue) == 0) {	/* nothing left to lay out: no queue */
 			WMFreeArray(view->screen->layoutQueue);
 			view->screen->layoutQueue = NULL;
+		}
+	}
+	if (view->flags.arrangeQueued && view->screen->arrangeQueue) {
+		view->flags.arrangeQueued = 0;	/* gone: nothing of it to arrange */
+		WMRemoveFromArray(view->screen->arrangeQueue, view);
+		if (WMGetArrayItemCount(view->screen->arrangeQueue) == 0) {
+			WMFreeArray(view->screen->arrangeQueue);
+			view->screen->arrangeQueue = NULL;
 		}
 	}
 	W_LeaveSameWidth(view);	/* the others of its group as wide as the widest of them, not of it */
@@ -939,20 +974,27 @@ void WMSetViewExpandsToParent(WMView *view, int topOffs, int leftOffs, int right
 	}
 }
 
+/* read by the program: what is pending laid out first (W_SettleLayout) */
 WMSize WMGetViewSize(WMView *view)
 {
+	W_SettleLayout(view);
 	return view->size;
 }
 
 WMPoint WMGetViewPosition(WMView *view)
 {
+	W_SettleLayout(view);
 	return view->pos;
 }
 
 WMPoint WMGetViewScreenPosition(WMView *view)
 {
-	W_View *top = W_TopLevelOfView(view);
-	WMPoint p = W_ViewPositionInTopLevel(view);
+	W_View *top;
+	WMPoint p;
+
+	W_SettleLayout(view);
+	top = W_TopLevelOfView(view);
+	p = W_ViewPositionInTopLevel(view);
 
 	if (top) {
 		double z = W_ViewZoom(top);

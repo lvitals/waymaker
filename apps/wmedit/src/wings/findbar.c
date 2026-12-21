@@ -191,8 +191,7 @@ void findbar_show(Bool replace)
 
 void findbar_hide(void)
 {
-	WMUnmapWidget(bar);
-	WMRelayoutWindow(win);	/* now: the editor's new height is read at once (app_update_now) */
+	WMUnmapWidget(bar);	/* the editor's new height read at once (app_update_now): laid out as it is read */
 	WMSetFocusToView(EVView(editor));
 	app_update_now();
 }
