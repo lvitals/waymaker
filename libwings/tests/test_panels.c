@@ -2295,6 +2295,24 @@ static void colorAction(void *panel, void *data)
 }
 
 /* the wheel of the color panel: the largest square view in it; its center, in the window */
+/* the side of the wheel: the largest square view in the window */
+static int wheelSide(WMWindow *w)
+{
+	WMView *top = WMWidgetView(w);
+	WMSize size = WMGetViewSize(top);
+	int x, y, best = 0;
+
+	for (y = 0; y < (int)size.height; y += 8)
+		for (x = 0; x < (int)size.width; x += 8) {
+			WMView *v = WMViewAtPoint(top, x, y);
+			WMSize vs = WMGetViewSize(v);
+
+			if (v != top && vs.width == vs.height && (int)vs.width > best)
+				best = (int)vs.width;
+		}
+	return best;
+}
+
 static WMPoint wheelCenter(WMWindow *w)
 {
 	WMView *top = WMWidgetView(w), *best = NULL;
@@ -2389,6 +2407,21 @@ static void testColorPanel(void)
 		got = WMGetColorPanelColor(cp);
 		CHECK((WMRedComponentOfColor(got) >> 8) > 0xe0);
 		CHECK((WMGreenComponentOfColor(got) >> 8) < 0x80);
+	}
+
+	/* the window larger: the wheel as large as its area lets it at the flush, still a square */
+	{
+		WMWindow *w = WMGetColorPanelWindow(cp);
+		WMSize was = WMGetViewSize(WMWidgetView(w));
+		int side = wheelSide(w);
+
+		WMResizeWidget(w, was.width + 120, was.height + 120);
+		WMFlushScreen(tScreen);
+		CHECK(side >= 100);
+		CHECK(wheelSide(w) > side);
+		WMResizeWidget(w, was.width, was.height);
+		WMFlushScreen(tScreen);
+		CHECK_INT(wheelSide(w), side);
 	}
 
 	/* a color well follows the panel while active */

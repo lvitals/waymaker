@@ -248,6 +248,31 @@ static void cutToFit(WMWidget *w, void *data)
 	WMSetLabelText((WMLabel *)w, text);
 }
 
+/* in a parent given its size (or one that places its children itself): a child's change measures nothing */
+static void testFixedParentIgnoresChildren(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win);
+	WMWidget *fixed = WMCreateDrawingArea(content);
+	WMWidget *probe = WMCreateDrawingArea(fixed);
+	int measured;
+
+	WMSetWidgetPreferredSize(fixed, 120, 80);
+	WMAddBoxWidget(content, fixed, False, False);
+	WMSetWidgetMeasureProcs(probe, &probeProcs);
+	WMResizeWidget(win, 200, 150);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	WMFlushScreen(tScreen);
+	measured = probeMeasured;
+	W_InvalidateLayout(WMWidgetView(probe));
+	CHECK(!WMWidgetView(probe)->flags.layoutQueued);
+	WMFlushScreen(tScreen);
+	CHECK_INT(probeMeasured, measured);
+	WMDestroyWidget(win);
+}
+
 /*
  * A part hidden or shown: its window laid out again at the flush, no
  * WMRelayoutWindow. One of one size follows it both ways; another only grows
@@ -923,6 +948,7 @@ int main(void)
 	RUN(testReparentLeavesBox);
 	RUN(testLayoutByInvalidation);
 	RUN(testShownGrowsWindow);
+	RUN(testFixedParentIgnoresChildren);
 	RUN(testPopUpTakesItsLongestItem);
 	RUN(testRow);
 	RUN(testWindowMinimum);

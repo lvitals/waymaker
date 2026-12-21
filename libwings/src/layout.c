@@ -161,6 +161,21 @@ static Bool inWindow(W_View *v)
 	return v->parent && v->parent->self && W_CLASS(v->parent->self) == WC_Window;
 }
 
+/*
+ * What a parent measures comes from the widgets in it (a box, a frame it
+ * fills): not one given its size (WMSetWidgetPreferredSize), nor one that
+ * places what is in it itself (a browser's columns), whose children's sizes
+ * move nothing.
+ */
+static Bool readsChildren(W_View *parent)
+{
+	const WMMeasureProcs *m = parent->measure;
+
+	if (parent->preferred.width && parent->preferred.height)
+		return False;
+	return m && m->preferredSize && (m->measures == NULL || m->measures(parent->self));
+}
+
 void W_InvalidateLayout(W_View *view)
 {
 	WMScreen *scr = view->screen;
@@ -168,8 +183,8 @@ void W_InvalidateLayout(W_View *view)
 
 	if (scr->layoutDepth > 0 || view->flags.layoutQueued || view->flags.dead || view->flags.destroying)
 		return;
-	/* only what something holding it measures from (a box, a frame it fills) or its window moves anything */
-	if (parent == NULL || parent->self == NULL || (!W_WidgetMeasures(parent->self) && !inWindow(view)))
+	/* only what something holding it measures from (readsChildren) or its window moves anything */
+	if (parent == NULL || parent->self == NULL || (!readsChildren(parent) && !inWindow(view)))
 		return;
 	if (scr->layoutQueue == NULL)
 		scr->layoutQueue = WMCreateArrayWithDestructor(8, releaseQueued);

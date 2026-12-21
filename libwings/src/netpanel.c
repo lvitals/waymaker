@@ -993,13 +993,10 @@ static void advanced(WMWidget *self, void *data)
 
 /* --- the window ------------------------------------------------------------------ */
 
-static WMButton *button(WMWidget *parent, const char *text, int x, int y, int w, WMAction *action)
+static WMButton *button(WMWidget *parent, const char *text, WMAction *action)
 {
 	WMButton *b = WMCreateButton(parent, WBTMomentaryPush);
 
-	(void)x;
-	(void)y;
-	(void)w;
 	WMSetButtonText(b, text);
 	/* 84 at least, wider when its text needs it (another language) */
 	WMSetWidgetPreferredSize(b, (unsigned)WMAX(WMMinButtonWidth, (int)WMGetButtonPreferredWidth(b)), BUTTON_H);
@@ -1007,12 +1004,10 @@ static WMButton *button(WMWidget *parent, const char *text, int x, int y, int w,
 	return b;
 }
 
-static WMList *list(WMWidget *parent, int x, int y, int w, int h, WMListDrawProc *draw, WMAction *dbl)
+static WMList *list(WMWidget *parent, WMListDrawProc *draw, WMAction *dbl)
 {
 	WMList *l = WMCreateList(parent);
 
-	WMMoveWidget(l, x, y);
-	WMResizeWidget(l, (unsigned)w, (unsigned)h);
 	WMSetListUserDrawProc(l, draw);
 	WMSetListUserDrawItemHeight(l, ROW_H);
 	WMSetListAction(l, selection_changed, NULL);
@@ -1020,12 +1015,10 @@ static WMList *list(WMWidget *parent, int x, int y, int w, int h, WMListDrawProc
 	return l;
 }
 
-static WMLabel *label(WMWidget *parent, int x, int y, int w, int h, WMFont *font)
+static WMLabel *label(WMWidget *parent, WMFont *font)
 {
 	WMLabel *l = WMCreateLabel(parent);
 
-	WMMoveWidget(l, x, y);
-	WMResizeWidget(l, (unsigned)w, (unsigned)h);
 	WMSetLabelWraps(l, True);
 	WMSetLabelTextAlignment(l, WALeft);
 	if (font)
@@ -1131,11 +1124,11 @@ static void details_create(struct details *dt, WMWidget *parent, WMBox *into)
 	for (i = 0; i < DETAIL_ROWS; i++) {
 		WMBox *row = WMCreateRowBox(rows);
 
-		dt->key[i] = label((WMWidget *)row, 0, 0, 1, 1, np.bold);
+		dt->key[i] = label((WMWidget *)row, np.bold);
 		WMSetLabelWraps(dt->key[i], False);
 		WMSetWidgetPreferredSize(dt->key[i], (unsigned)detailKeyW, DETAIL_ROW_H);
 		WMAddBoxWidget(row, dt->key[i], False, False);
-		dt->value[i] = label((WMWidget *)row, 0, 0, 1, 1, np.font);
+		dt->value[i] = label((WMWidget *)row, np.font);
 		WMSetLabelWraps(dt->value[i], False);
 		WMSetWidgetPreferredSize(dt->value[i], (unsigned)WMLettersWidth(np.font, STATE_LETTERS), DETAIL_ROW_H);
 		WMAddBoxWidget(row, dt->value[i], True, False);
@@ -1269,19 +1262,19 @@ static void create_contents(void)
 	WMSetButtonText(np.radio, _("Wi-Fi"));
 	WMSetButtonAction(np.radio, radio_toggle, NULL);
 	WMAddBoxWidget(row, np.radio, False, False);
-	np.wifiState = label(f, 0, 0, 1, 1, np.bold);
+	np.wifiState = label(f, np.bold);
 	WMSetLabelTextAlignment(np.wifiState, WARight);
 	WMSetWidgetPreferredSize(np.wifiState, (unsigned)WMLettersWidth(np.font, STATE_LETTERS), 0);
 	WMAddBoxWidget(row, np.wifiState, True, True);
 	WMAddBoxWidget(box, row, False, True);
-	np.wifiList = list(f, 0, 0, 1, 1, draw_wifi, wifi_connect);
+	np.wifiList = list(f, draw_wifi, wifi_connect);
 	WMSetWidgetPreferredSize(np.wifiList, (unsigned)WMLettersWidth(np.font, WMListLetters), listHeight);
 	WMAddBoxWidget(box, np.wifiList, np.win != NULL, True);
-	np.wConnect = button(f, _("Connect"), 0, 0, 1, wifi_connect);
-	np.wDisconnect = button(f, _("Disconnect"), 0, 0, 1, wifi_disconnect);
-	np.wForget = button(f, _("Forget"), 0, 0, 1, wifi_forget);
-	np.wHidden = button(f, _("Hidden..."), 0, 0, 1, wifi_hidden);
-	np.wRescan = button(f, _("Rescan"), 0, 0, 1, wifi_rescan);
+	np.wConnect = button(f, _("Connect"), wifi_connect);
+	np.wDisconnect = button(f, _("Disconnect"), wifi_disconnect);
+	np.wForget = button(f, _("Forget"), wifi_forget);
+	np.wHidden = button(f, _("Hidden..."), wifi_hidden);
+	np.wRescan = button(f, _("Rescan"), wifi_rescan);
 	{
 		WMButton *const left[] = { np.wConnect, np.wDisconnect, np.wForget, np.wHidden };
 
@@ -1297,18 +1290,18 @@ static void create_contents(void)
 	/* wired: the devices, connected or not, their addresses */
 	f = page(_("Ethernet"), NETPANEL_WIRED);
 	box = np.pageBox[NETPANEL_WIRED];
-	np.wiredList = list(f, 0, 0, 1, 1, draw_wired, wired_connect);
+	np.wiredList = list(f, draw_wired, wired_connect);
 	WMSetWidgetPreferredSize(np.wiredList, (unsigned)WMLettersWidth(np.font, WMListLetters),
 				 np.win ? WIRED_LIST_H : WMConnectionListHeight);
 	WMAddBoxWidget(box, np.wiredList, False, True);
-	np.eConnect = button(f, _("Connect"), 0, 0, 1, wired_connect);
-	np.eDisconnect = button(f, _("Disconnect"), 0, 0, 1, wired_disconnect);
+	np.eConnect = button(f, _("Connect"), wired_connect);
+	np.eDisconnect = button(f, _("Disconnect"), wired_disconnect);
 	{
 		WMButton *const left[] = { np.eConnect, np.eDisconnect };
 
 		button_row(box, left, 2, NULL);
 	}
-	np.wiredInfo = label(f, 0, 0, 1, 1, np.font);
+	np.wiredInfo = label(f, np.font);
 	WMSetWidgetPreferredSize(np.wiredInfo, (unsigned)WMLettersWidth(np.font, INFO_LETTERS), 0);
 	WMAddBoxWidget(box, np.wiredInfo, False, True);
 	details_create(&np.wiredDetails, (WMWidget *)f, box);
@@ -1316,34 +1309,34 @@ static void create_contents(void)
 	/* VPN: NetworkManager's VPNs and WireGuard */
 	f = page("VPN", NETPANEL_VPN);
 	box = np.pageBox[NETPANEL_VPN];
-	np.vpnList = list(f, 0, 0, 1, 1, draw_vpn, vpn_connect);
+	np.vpnList = list(f, draw_vpn, vpn_connect);
 	WMSetWidgetPreferredSize(np.vpnList, (unsigned)WMLettersWidth(np.font, WMListLetters), listHeight);
 	WMAddBoxWidget(box, np.vpnList, np.win != NULL, True);
-	np.vConnect = button(f, _("Connect"), 0, 0, 1, vpn_connect);
-	np.vDisconnect = button(f, _("Disconnect"), 0, 0, 1, vpn_disconnect);
-	np.vImport = button(f, _("Import..."), 0, 0, 1, vpn_import);
-	np.vRemove = button(f, _("Remove"), 0, 0, 1, vpn_remove);
+	np.vConnect = button(f, _("Connect"), vpn_connect);
+	np.vDisconnect = button(f, _("Disconnect"), vpn_disconnect);
+	np.vImport = button(f, _("Import..."), vpn_import);
+	np.vRemove = button(f, _("Remove"), vpn_remove);
 	{
 		WMButton *const left[] = { np.vConnect, np.vDisconnect, np.vImport, np.vRemove };
 
 		button_row(box, left, (int)(sizeof(left) / sizeof(left[0])), NULL);
 	}
-	np.vpnInfo = label(f, 0, 0, 1, 1, np.small);
+	np.vpnInfo = label(f, np.small);
 	WMSetWidgetPreferredSize(np.vpnInfo, (unsigned)WMLettersWidth(np.font, INFO_LETTERS), 0);
 	WMAddBoxWidget(box, np.vpnInfo, False, True);
 
 	/* below: what happens, the connection editor, close */
 	bottom = WMCreateRowBox(np.hostBox);
 	WMSetBoxSpacing(bottom, WMDefaultSpacing);
-	np.status = label((WMWidget *)bottom, 0, 0, 1, 1, np.small);
+	np.status = label((WMWidget *)bottom, np.small);
 	WMSetWidgetPreferredSize(np.status, (unsigned)WMLettersWidth(np.font, INFO_LETTERS), 0);
 	WMAddBoxWidget(bottom, np.status, True, True);
-	np.advanced = button((WMWidget *)bottom, _("Advanced..."), 0, 0, 1, advanced);
+	np.advanced = button((WMWidget *)bottom, _("Advanced..."), advanced);
 	WMSetWidgetPreferredSize(np.advanced, (unsigned)WMAX(WMMinButtonWidth, (int)WMGetButtonPreferredWidth(np.advanced)), BUTTON_H);
 	WMSetBalloonTextForView(_("Every setting of every connection (nm-connection-editor)"),
 				WMWidgetView(np.advanced));
 	WMAddBoxWidget(bottom, np.advanced, False, False);
-	np.close = np.win ? button((WMWidget *)bottom, _("Close"), 0, 0, 1, close_window) : NULL;
+	np.close = np.win ? button((WMWidget *)bottom, _("Close"), close_window) : NULL;
 	if (np.close)
 		WMAddBoxWidget(bottom, np.close, False, False);
 	WMAddBoxWidget(np.hostBox, bottom, False, True);

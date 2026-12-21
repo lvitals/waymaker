@@ -850,9 +850,7 @@ static void setTexts(WMColorPanel *panel)
 	WMSetButtonText(panel->paletteLoadButton, _("Load Image..."));
 	WMSetBalloonTextForView(_("Brightness"), WMWidgetView(panel->wheelBrightnessSlider));
 	WMSetLabelText(panel->alphaLabel, _("Opacity"));
-	measureModes(panel);
-	WMRelayoutWindow(panel->win);
-	placeWheel(panel);
+	measureModes(panel);	/* the window laid out at the flush; the wheel follows its area (wheelResized) */
 }
 
 static void languageChanged(void *self, WMNotification *n)
@@ -897,7 +895,9 @@ static void measureModes(WMColorPanel *panel)
 
 /*
  * The wheel, the one thing drawn at a place of its own: a square as large
- * as the mode area allows, centered, its brightness slider beside it.
+ * as the mode area allows, centered, its brightness slider beside it. Each
+ * time the layout gives its box another size (wheelResized), whatever the
+ * cause: a resize, another language, a larger font.
  */
 static void placeWheel(WMColorPanel *panel)
 {
@@ -915,12 +915,17 @@ static void placeWheel(WMColorPanel *panel)
 	}
 }
 
+static void wheelResized(WMWidget *w, void *data)
+{
+	(void)w;
+	placeWheel(data);
+}
+
 static void panelResized(void *self, WMNotification *notif)
 {
 	WMColorPanel *panel = self;
 
 	(void)notif;
-	placeWheel(panel);
 	updateControls(panel);	/* the slider gradients at their new sizes */
 }
 
@@ -1090,6 +1095,7 @@ WMColorPanel *WMGetColorPanel(WMScreen *scr)
 	WMSetBoxSpacing(panel->wheelBox, 0);
 	WMSetViewExpandsToParent(WMWidgetView(panel->wheelBox), 0, 0, 0, 0);
 	WMMapWidget(panel->wheelBox);
+	WMSetWidgetResizeAction(panel->wheelBox, wheelResized, panel);
 	WMAddBoxSpace(panel->wheelBox, 0, True);
 	panel->wheelArea = WMCreateDrawingArea((WMWidget *)panel->wheelBox);
 	panel->wheelView = WMWidgetView(panel->wheelArea);
@@ -1128,9 +1134,7 @@ WMColorPanel *WMGetColorPanel(WMScreen *scr)
 	WMAddBoxWidget(row, panel->alphaField, False, False);
 	WMAddBoxWidget(col, row, False, True);
 
-	panel->wheelSize = 0;	/* rendered by the first placement */
-	WMRelayoutWindow(panel->win);
-	placeWheel(panel);
+	panel->wheelSize = 0;	/* rendered by the first placement, when the window is laid out */
 	WMSetViewNotifySizeChanges(WMWidgetView(panel->win), True);
 	WMAddNotificationObserver(panelResized, panel, WMViewSizeDidChangeNotification, WMWidgetView(panel->win));
 	WMAddNotificationObserver(languageChanged, panel, WMLanguageDidChangeNotification, NULL);
