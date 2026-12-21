@@ -6153,6 +6153,27 @@ static void showTextures(void)
 	showColor();
 }
 
+/*
+ * A column of widgets (names in rows, buttons): each as wide as the widest of
+ * them, at least `least`, never past `most` (0: no limit), the page's rule
+ * for a column that must leave room beside it. Returns that width.
+ */
+static unsigned columnWidth(WMWidget *const *w, int n, unsigned least, unsigned most)
+{
+	unsigned width = least;
+	int i;
+
+	for (i = 0; i < n; i++) {
+		WMSetWidgetPreferredSize(w[i], 0, 0);	/* measured again: its text may be another */
+		width = WMAX(width, WMGetWidgetPreferredSize(w[i]).width);
+	}
+	if (most > 0)
+		width = WMIN(width, most);
+	for (i = 0; i < n; i++)
+		WMSetWidgetPreferredSize(w[i], width, 0);
+	return width;
+}
+
 static WMLabel *texLabel(WMFrame *f, const char *text)
 {
 	WMLabel *l = WMCreateLabel(f);
@@ -6282,18 +6303,12 @@ static void createTextures(void)
 /* the names lined up, the frames as wide as the page, one under the other */
 static void relayoutTextures(void)
 {
-	unsigned lw = 100;
+	unsigned lw;
 	int i;
 
 	if (wp.nframes[S_TEXTURES] < 3 || texBoxes[0] == NULL)
 		return;
-	for (i = 0; i < ntexNames; i++) {
-		WMSetWidgetPreferredSize(texNames[i], 0, 0);
-		lw = WMAX(lw, WMGetWidgetPreferredSize(texNames[i]).width);
-	}
-	lw = WMIN(lw, (unsigned)wp.pw / 3);
-	for (i = 0; i < ntexNames; i++)
-		WMSetWidgetPreferredSize(texNames[i], lw, 0);
+	lw = columnWidth((WMWidget *const *)texNames, ntexNames, 100, (unsigned)wp.pw / 3);
 	{
 		/* the lists as wide as their choices, never past the frame */
 		WMPopUpButton *const pops[] = { tx.element, tx.type, tx.colorElement, tx.menuStyle };
@@ -12252,38 +12267,22 @@ static void createPower(void)
  */
 static void relayoutPower(void)
 {
-	int fw = wp.pw, k, cx = 170;
-	unsigned lx = 120;
+	WMWidget *col[NMODES + POWER_MAX_BATTERIES];
+	int k, n = 0;
 
 	if (!pw.created)
 		return;
 	for (k = 0; k < 2; k++)
-		if (pw.light[k]) {
-			WMSetWidgetPreferredSize(pw.lightL[k], 0, 0);
-			lx = WMAX(lx, WMGetWidgetPreferredSize(pw.lightL[k]).width);
-		}
-	for (k = 0; k < 2; k++)
 		if (pw.light[k])
-			WMSetWidgetPreferredSize(pw.lightL[k], WMIN(lx, (unsigned)fw / 2), 0);
-	{
-		/* the names' column as wide as the widest name (a radio's box before it) */
-		int need = 0;
-
-		for (k = 0; k < NMODES && pw.mode; k++) {
-			WMSetWidgetPreferredSize(pw.modes[k], 0, 0);
-			need = WMAX(need, (int)WMGetWidgetPreferredSize(pw.modes[k]).width);
-		}
-		for (k = 0; k < pw.nbat; k++) {
-			WMSetWidgetPreferredSize(pw.batName[k], 0, 0);
-			need = WMAX(need, (int)WMGetWidgetPreferredSize(pw.batName[k]).width);
-		}
-		if (need > cx)
-			cx = need < fw / 2 ? need : fw / 2;
-		for (k = 0; k < NMODES && pw.mode; k++)
-			WMSetWidgetPreferredSize(pw.modes[k], (unsigned)cx, 0);
-		for (k = 0; k < pw.nbat; k++)
-			WMSetWidgetPreferredSize(pw.batName[k], (unsigned)cx, 0);
-	}
+			col[n++] = pw.lightL[k];
+	columnWidth(col, n, 120, (unsigned)wp.pw / 2);
+	/* the names' column (a radio's box before a mode) */
+	n = 0;
+	for (k = 0; k < NMODES && pw.mode; k++)
+		col[n++] = pw.modes[k];
+	for (k = 0; k < pw.nbat; k++)
+		col[n++] = pw.batName[k];
+	columnWidth(col, n, 170, (unsigned)wp.pw / 2);
 }
 
 /* --- Dockapps: those installed, those running, those this computer can run ---------- */
@@ -13573,7 +13572,6 @@ static WMBox *daBox;
 static void relayoutDockApps(void)
 {
 	int h = (int)WMWidgetHeight(wp.win) - HEADER_H - tabsHeight() - BAR_H - 8;
-	unsigned bw;
 
 	if (!da.created)
 		return;
@@ -13597,11 +13595,11 @@ static void relayoutDockApps(void)
 		WMAddBoxWidget(pageBox[S_DOCKAPPS], daBox, True, True);	/* the list as tall as the page */
 	}
 	/* Start and Stop alike, as wide as the wider text (100 at least) */
-	WMSetWidgetPreferredSize(da.start, 0, 0);
-	WMSetWidgetPreferredSize(da.stop, 0, 0);
-	bw = WMAX(100, WMAX(WMGetWidgetPreferredSize(da.start).width, WMGetWidgetPreferredSize(da.stop).width));
-	WMSetWidgetPreferredSize(da.start, bw, 0);
-	WMSetWidgetPreferredSize(da.stop, bw, 0);
+	{
+		WMWidget *const both[] = { da.start, da.stop };
+
+		columnWidth(both, 2, 100, 0);
+	}
 	(void)h;
 }
 
@@ -13615,27 +13613,18 @@ static void relayoutKeyboard(void)
 {
 	WMLabel *const names[] = { kb.modelL, kb.switcherL, kb.composeL };
 	WMWidget *const col[] = { (WMWidget *)kb.removeB, (WMWidget *)kb.upB, (WMWidget *)kb.addB };
-	unsigned bw = 110, lx = 0;
-	int i, fw = wp.pw;
+	unsigned bw;
+	int fw = wp.pw;
 
 	if (kb.mine == NULL || kb.box == NULL)
 		return;
-	for (i = 0; i < 3; i++) {
-		WMSetWidgetPreferredSize(col[i], 0, 0);
-		bw = WMAX(bw, WMGetWidgetPreferredSize(col[i]).width);
-	}
-	if (bw < 180)
+	bw = columnWidth(col, 3, 110, 0);
+	if (bw < 180) {
 		bw = fw - 30 > 600 ? 210 : fw - 30 > 440 ? 170 : bw;	/* the variant's choice under them */
-	for (i = 0; i < 3; i++)
-		WMSetWidgetPreferredSize(col[i], bw, 0);
-	WMSetWidgetPreferredSize(kb.variantPop, bw, 0);
-	for (i = 0; i < 3; i++) {
-		WMSetWidgetPreferredSize(names[i], 0, 0);
-		lx = WMAX(lx, WMGetWidgetPreferredSize(names[i]).width);
+		columnWidth(col, 3, bw, bw);
 	}
-	lx = WMIN(lx, (unsigned)(fw - 30) / 2);
-	for (i = 0; i < 3; i++)
-		WMSetWidgetPreferredSize(names[i], lx, 0);
+	WMSetWidgetPreferredSize(kb.variantPop, bw, 0);
+	columnWidth((WMWidget *const *)names, 3, 0, (unsigned)(fw - 30) / 2);
 }
 
 /* --- Keyboard Shortcuts --------------------------------------------------------- */
@@ -17060,11 +17049,11 @@ static void relayoutMenuEditor(void)
 			medWrap[i] = -1;
 	}
 	/* the frames as wide as they need (236 at least); their names lined up by themselves (formLine) */
-	WMSetWidgetPreferredSize(med.frame, 0, 0);
-	WMSetWidgetPreferredSize(am.frame, 0, 0);
-	fw = WMAX(236, WMAX(WMGetWidgetPreferredSize(med.frame).width, WMGetWidgetPreferredSize(am.frame).width));
-	WMSetWidgetPreferredSize(med.frame, fw, 0);
-	WMSetWidgetPreferredSize(am.frame, fw, 0);
+	{
+		WMWidget *const frames[] = { med.frame, am.frame };
+
+		fw = columnWidth(frames, 2, 236, 0);
+	}
 	narrow = pw < 290 + 12 + (int)fw;	/* the frame beside the menus while they and their buttons have room */
 	lw = narrow ? pw : pw - (int)fw - 12;
 	for (i = 0, rows = 0, x = 0; i < 7; i++) {
@@ -20237,22 +20226,10 @@ static void relayoutDisplays(void)
 	for (k = 0; k < sizeof(names) / sizeof(names[0]); k++)
 		WMSetWidgetPreferredSize(names[k], 120, 0);
 	/* the controls as wide as the widest choice up to 380, a name's room left */
-	cw = 240;
-	for (k = 0; k < sizeof(controls) / sizeof(controls[0]); k++) {
-		WMSetWidgetPreferredSize(controls[k], 0, 0);
-		cw = WMAX(cw, (int)WMGetWidgetPreferredSize(controls[k]).width);
-	}
-	cw = WMIN(cw, WMIN(380, fw - 10 - 120));
-	for (k = 0; k < sizeof(controls) / sizeof(controls[0]); k++)
-		WMSetWidgetPreferredSize(controls[k], (unsigned)cw, 0);
-	sw = (cw - 4 * (NSCALES - 1)) / NSCALES;
-	for (i = 0; i < NSCALES; i++) {
-		/* at least as wide as its text ("100 %" on one line) */
-		WMSetWidgetPreferredSize(dp.scales[i], 0, 0);
-		sw = WMAX(sw, (int)WMGetWidgetPreferredSize(dp.scales[i]).width);
-	}
-	for (i = 0; i < NSCALES; i++)
-		WMSetWidgetPreferredSize(dp.scales[i], (unsigned)sw, 0);
+	cw = (int)columnWidth(controls, sizeof(controls) / sizeof(controls[0]), 240,
+			      (unsigned)WMAX(1, WMIN(380, fw - 10 - 120)));
+	/* the scales alike, each at least as wide as its text ("100 %" on one line) */
+	sw = (int)columnWidth((WMWidget *const *)dp.scales, NSCALES, (unsigned)WMAX(0, (cw - 4 * (NSCALES - 1)) / NSCALES), 0);
 	{
 		/* the scales beside their name when they fit, else under it across the frame */
 		int need = NSCALES * sw + 4 * (NSCALES - 1);
