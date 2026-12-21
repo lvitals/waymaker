@@ -893,48 +893,41 @@ static void update_buttons(void)
 	WMSetButtonEnabled(np.vRemove, up && vc && !busy);
 }
 
-/* the lists again, the same row chosen as before (by its name) */
+/*
+ * The lists again, the same row chosen as before and the same scroll: a
+ * network and a device known by their names (WMBeginListUpdate); a VPN by its
+ * uuid, as two of them may have one name.
+ */
 static void fill_lists(void)
 {
-	char wifiKey[128] = "", wiredKey[32] = "", vpnKey[40] = "";
-	const NetAP *ap = selected_ap();
-	const NetDevice *ed = selected_wired();
+	char vpnKey[40] = "";
+	Bool wiredChosen = selected_wired() != NULL;
 	const NetConn *vc = selected_vpn();
 	int i, row;
 
-	if (ap)
-		copy(wifiKey, sizeof(wifiKey), ap->ssid);
-	if (ed)
-		copy(wiredKey, sizeof(wiredKey), ed->name);
 	if (vc)
 		copy(vpnKey, sizeof(vpnKey), vc->uuid);
 	np.shown = np.st;
 	np.haveShown = 1;
 
+	WMBeginListUpdate(np.wifiList);
 	WMClearList(np.wifiList);
-	row = -1;
-	for (i = 0; i < np.shown.nap; i++) {
+	for (i = 0; i < np.shown.nap; i++)
 		WMAddListItem(np.wifiList, np.shown.ap[i].ssid);
-		if (strcmp(np.shown.ap[i].ssid, wifiKey) == 0)
-			row = i;
-	}
-	if (row >= 0)
-		WMSelectListItem(np.wifiList, row);
+	WMEndListUpdate(np.wifiList);
 
+	WMBeginListUpdate(np.wiredList);
 	WMClearList(np.wiredList);
 	np.nwired = 0;
-	row = -1;
 	for (i = 0; i < np.shown.ndev; i++) {
 		if (strcmp(np.shown.dev[i].type, "ethernet") != 0)
 			continue;
-		np.wiredDev[np.nwired] = i;
+		np.wiredDev[np.nwired++] = i;
 		WMAddListItem(np.wiredList, np.shown.dev[i].name);
-		if (strcmp(np.shown.dev[i].name, wiredKey) == 0 || (wiredKey[0] == 0 && row < 0))
-			row = np.nwired;	/* the first one, when none was chosen */
-		np.nwired++;
 	}
-	if (row >= 0)
-		WMSelectListItem(np.wiredList, row);
+	WMEndListUpdate(np.wiredList);
+	if (!wiredChosen && np.nwired > 0)
+		WMSelectListItem(np.wiredList, 0);	/* the first one, when none was chosen */
 
 	WMClearList(np.vpnList);
 	np.nvpn = 0;

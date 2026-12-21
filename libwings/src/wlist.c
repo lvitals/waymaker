@@ -63,6 +63,12 @@ typedef struct W_List {
 	void *reorderData;
 	int dragFrom, dragStartY, dragTo;
 
+	/* WMBeginListUpdate .. WMEndListUpdate: what was chosen and where it was scrolled, restored at the end */
+	int updating;	/* nested updates */
+	WMArray *kept;	/* KeptItem*: the identities of the rows chosen when it began */
+	int keptScroll;
+	unsigned int keptTouched:1;	/* the program chose during the update: its choice stands */
+
 	char typeahead[64];
 	int typeaheadLen;
 	WMHandlerID typeaheadID;
@@ -404,6 +410,8 @@ static void makeRowVisible(List *lPtr, int row)
 
 static void selectionChanged(List *lPtr)
 {
+	if (lPtr->updating)
+		return;	/* told once, when the update ends (WMEndListUpdate) */
 	redisplay(lPtr);
 	WMPostNotificationName(WMListSelectionDidChangeNotification, lPtr, NULL);
 }
@@ -426,6 +434,8 @@ void WMSelectListItem(WMList *lPtr, int row)
 {
 	WMListItem *item;
 
+	if (lPtr->updating)
+		lPtr->keptTouched = 1;	/* chosen by the program: its choice stands */
 	if (row >= WMGetArrayItemCount(lPtr->items))
 		return;
 	if (row < 0) {
@@ -456,6 +466,8 @@ void WMUnselectListItem(WMList *lPtr, int row)
 {
 	WMListItem *item = WMGetFromArray(lPtr->items, row);
 
+	if (lPtr->updating)
+		lPtr->keptTouched = 1;	/* chosen by the program: its choice stands */
 	if (item == NULL || !item->selected)
 		return;
 	if (!lPtr->flags.allowEmptySelection && WMGetArrayItemCount(lPtr->selectedItems) <= 1)
@@ -479,6 +491,8 @@ void WMSelectListItemsInRange(WMList *lPtr, WMRange range)
 {
 	int position = range.position, k = 1, notify = 0, total;
 
+	if (lPtr->updating)
+		lPtr->keptTouched = 1;	/* chosen by the program: its choice stands */
 	if (!lPtr->flags.allowMultipleSelection)
 		return;
 	if (range.count == 0)
@@ -506,6 +520,8 @@ void WMSetListSelectionToRange(WMList *lPtr, WMRange range)
 {
 	int position = range.position, k = 1, total = WMGetArrayItemCount(lPtr->items);
 
+	if (lPtr->updating)
+		lPtr->keptTouched = 1;	/* chosen by the program: its choice stands */
 	if (!lPtr->flags.allowMultipleSelection)
 		return;
 	if (range.count == 0) {
@@ -534,6 +550,8 @@ void WMSelectAllListItems(WMList *lPtr)
 	WMListItem *item;
 	WMArrayIterator iter;
 
+	if (lPtr->updating)
+		lPtr->keptTouched = 1;	/* chosen by the program: its choice stands */
 	if (!lPtr->flags.allowMultipleSelection)
 		return;
 	WMEmptyArray(lPtr->selectedItems);
@@ -550,6 +568,8 @@ void WMUnselectAllListItems(WMList *lPtr)
 {
 	WMListItem *keep = NULL;
 
+	if (lPtr->updating)
+		lPtr->keptTouched = 1;	/* chosen by the program: its choice stands */
 	if (!lPtr->flags.allowEmptySelection && WMGetArrayItemCount(lPtr->selectedItems) > 0)
 		keep = WMGetFromArray(lPtr->selectedItems, 0);
 	unselectAll(lPtr, keep);
@@ -603,7 +623,114 @@ void WMClearList(WMList *lPtr)
 	lPtr->topOffset = 0;
 	lPtr->lastClicked = -1;
 	updateScroller(lPtr);
-	if (hadSelection)
+	if (hadSelection && !lPtr->updating)
+		WMPostNotificationName(WMListSelectionDidChangeNotification, lPtr, NULL);
+}
+
+/* --- an update: the rows made again from the program's data, what was chosen kept --------------- */
+
+typedef struct KeptItem {
+	char *text;
+	void *clientData;
+} KeptItem;
+
+static void freeKept(void *data)
+{
+	KeptItem *k = data;
+
+	wfree(k->text);
+	wfree(k);
+}
+
+/* the same row: its data when it had some and a row has it still, else its text */
+static int findKept(List *lPtr, KeptItem *k, char *taken)
+{
+	int i, n = WMGetArrayItemCount(lPtr->items);
+
+	if (k->clientData) {
+		for (i = 0; i < n; i++) {
+			WMListItem *item = WMGetFromArray(lPtr->items, i);
+
+			if (!taken[i] && item->clientData == k->clientData)
+				return i;
+		}
+	}
+	for (i = 0; i < n; i++) {
+		WMListItem *item = WMGetFromArray(lPtr->items, i);
+
+		if (!taken[i] && strcmp(item->text, k->text) == 0)
+			return i;
+	}
+	return -1;
+}
+
+void WMBeginListUpdate(WMList *lPtr)
+{
+	WMListItem *item;
+	WMArrayIterator iter;
+
+	if (lPtr->updating++ > 0)
+		return;
+	lPtr->kept = WMCreateArrayWithDestructor(4, freeKept);
+	WM_ITERATE_ARRAY(lPtr->selectedItems, item, iter) {
+		KeptItem *k = wmalloc(sizeof(KeptItem));
+
+		k->text = wstrdup(item->text);
+		k->clientData = item->clientData;
+		WMAddToArray(lPtr->kept, k);
+	}
+	lPtr->keptScroll = scrollPos(lPtr);
+	lPtr->keptTouched = 0;
+}
+
+void WMEndListUpdate(WMList *lPtr)
+{
+	int n = WMGetArrayItemCount(lPtr->items), row, changed;
+	char *taken;
+	KeptItem *k;
+	WMListItem *item;
+	WMArrayIterator iter;
+
+	if (lPtr->updating == 0 || --lPtr->updating > 0)
+		return;
+	taken = wmalloc((size_t)WMAX(1, n));
+	if (!lPtr->keptTouched) {
+		/* the rows chosen before, where they are now; the ones gone are no longer chosen */
+		unselectAll(lPtr, NULL);
+		WM_ITERATE_ARRAY(lPtr->kept, k, iter) {
+			if ((row = findKept(lPtr, k, taken)) < 0)
+				continue;
+			taken[row] = 1;
+			item = WMGetFromArray(lPtr->items, row);
+			if (item->disabled)
+				continue;
+			item->selected = 1;
+			WMAddToArray(lPtr->selectedItems, item);
+			lPtr->lastClicked = row;
+			if (!lPtr->flags.allowMultipleSelection)
+				break;
+		}
+		memset(taken, 0, (size_t)WMAX(1, n));
+	}
+	/* told only when what is chosen is not what was: the same rows (by identity), as many */
+	changed = WMGetArrayItemCount(lPtr->selectedItems) != WMGetArrayItemCount(lPtr->kept);
+	WM_ITERATE_ARRAY(lPtr->kept, k, iter) {
+		if (changed)
+			break;
+		if ((row = findKept(lPtr, k, taken)) < 0 || !((WMListItem *)WMGetFromArray(lPtr->items, row))->selected)
+			changed = 1;
+		else
+			taken[row] = 1;
+	}
+	wfree(taken);
+	WMFreeArray(lPtr->kept);
+	lPtr->kept = NULL;
+	if (lPtr->lastClicked >= n)
+		lPtr->lastClicked = -1;
+	setScrollPos(lPtr, lPtr->keptScroll);	/* where it was, as far as the rows go now */
+	updateScroller(lPtr);
+	redisplay(lPtr);
+	if (changed)
 		WMPostNotificationName(WMListSelectionDidChangeNotification, lPtr, NULL);
 }
 
@@ -1193,6 +1320,8 @@ static void handleEvents(WMEvent *event, void *data)
 		WMRemoveNotificationObserver(lPtr);
 		WMFreeArray(lPtr->selectedItems);
 		WMFreeArray(lPtr->items);
+		if (lPtr->kept)
+			WMFreeArray(lPtr->kept);
 		wfree(lPtr);
 	}
 }

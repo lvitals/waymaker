@@ -1494,6 +1494,25 @@ int WMGetListSelectedItemRow(WMList *lPtr);
 void WMSetListAction(WMList *lPtr, WMAction *action, void *clientData);
 void WMSetListDoubleAction(WMList *lPtr, WMAction *action, void *clientData);
 void WMClearList(WMList *lPtr);
+/*
+ * The rows made again from the program's data, the list kept as it was:
+ *
+ *   WMBeginListUpdate(list);
+ *   WMClearList(list);
+ *   for (...) WMAddListItem(list, ...)->clientData = ...;
+ *   WMEndListUpdate(list);
+ *
+ * At the end the rows chosen before are chosen again where they are now,
+ * known by their clientData when they had one and a row has it still, else
+ * by their text (each one once); the ones gone are no longer chosen. What
+ * the program selects during the update stands instead. The list stays
+ * scrolled where it was. Nothing is told during the update: at the end one
+ * WMListSelectionDidChangeNotification, the list whole by then, and only if
+ * what is chosen changed. The texts are the list's copies; clientData stays
+ * the program's. Updates nest.
+ */
+void WMBeginListUpdate(WMList *lPtr);
+void WMEndListUpdate(WMList *lPtr);
 int WMGetListNumberOfRows(WMList *lPtr);
 void WMSetListPosition(WMList *lPtr, int row);
 void WMSetListBottomPosition(WMList *lPtr, int row);

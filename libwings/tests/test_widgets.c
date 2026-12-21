@@ -315,6 +315,103 @@ static void testListStickyFirstRow(void)
 	closeWindow();
 }
 
+/* the rows made again from the data: what was chosen kept by identity, the scroll kept, told once
+ * and only when the selection changed */
+static int selectionNotices;
+
+static void countSelection(void *observer, WMNotification *n)
+{
+	(void)observer;
+	(void)n;
+	selectionNotices++;
+}
+
+static void refill(WMList *l, const char *const *texts, int count, void **data)
+{
+	int i;
+
+	WMBeginListUpdate(l);
+	WMClearList(l);
+	for (i = 0; i < count; i++)
+		WMAddListItem(l, texts[i])->clientData = data ? data[i] : NULL;
+	WMEndListUpdate(l);
+}
+
+static void testListUpdate(void)
+{
+	static const char *const abcd[] = { "a", "b", "c", "d" }, *const dcb[] = { "d", "c", "b" };
+	static const char *const ab[] = { "a", "b" }, *const renamed[] = { "x", "y" };
+	static int one, two;
+	void *keys[] = { &one, &two };
+	WMList *l;
+	char buf[32];
+	int i;
+
+	newWindow(300, 300);
+	l = WMCreateList(win);
+	WMResizeWidget(l, 150, 100);
+	WMAddNotificationObserver(countSelection, &selectionNotices, WMListSelectionDidChangeNotification, l);
+	showWindow();
+
+	/* the row chosen found where it is now, no notice: the selection is the same */
+	refill(l, abcd, 4, NULL);
+	WMSelectListItem(l, 2);
+	selectionNotices = 0;
+	refill(l, dcb, 3, NULL);
+	CHECK_INT(WMGetListSelectedItemRow(l), 1);
+	CHECK(strcmp(WMGetListSelectedItem(l)->text, "c") == 0);
+	CHECK_INT(selectionNotices, 0);
+	/* gone: no longer chosen, told once */
+	refill(l, ab, 2, NULL);
+	CHECK_INT(WMGetListSelectedItemRow(l), -1);
+	CHECK_INT(selectionNotices, 1);
+	/* known by its data when it has some: renamed, still the one chosen */
+	refill(l, ab, 2, keys);
+	WMSelectListItem(l, 1);
+	selectionNotices = 0;
+	refill(l, renamed, 2, keys);
+	CHECK(strcmp(WMGetListSelectedItem(l)->text, "y") == 0);
+	CHECK_INT(selectionNotices, 0);
+	/* what the program chooses during the update stands */
+	WMBeginListUpdate(l);
+	WMClearList(l);
+	WMAddListItem(l, "x");
+	WMAddListItem(l, "y");
+	WMSelectListItem(l, 0);
+	CHECK_INT(selectionNotices, 0);	/* nothing told during it */
+	WMEndListUpdate(l);
+	CHECK_INT(WMGetListSelectedItemRow(l), 0);
+	CHECK_INT(selectionNotices, 1);
+	/* several chosen, all kept */
+	WMSetListAllowMultipleSelection(l, True);
+	refill(l, abcd, 4, NULL);
+	WMSelectListItem(l, 0);
+	WMSelectListItem(l, 3);
+	refill(l, dcb, 3, NULL);
+	CHECK_INT(WMGetArrayItemCount(WMGetListSelectedItems(l)), 1);	/* a is gone, d kept */
+	CHECK(strcmp(WMGetListSelectedItem(l)->text, "d") == 0);
+	WMSetListAllowMultipleSelection(l, False);
+	/* scrolled down: kept where it was */
+	WMBeginListUpdate(l);
+	WMClearList(l);
+	for (i = 0; i < 40; i++) {
+		snprintf(buf, sizeof(buf), "row %02d", i);
+		WMAddListItem(l, buf);
+	}
+	WMEndListUpdate(l);
+	WMSetListPosition(l, 10);
+	WMBeginListUpdate(l);
+	WMClearList(l);
+	for (i = 0; i < 40; i++) {
+		snprintf(buf, sizeof(buf), "row %02d", i);
+		WMAddListItem(l, buf);
+	}
+	WMEndListUpdate(l);
+	CHECK_INT(WMGetListPosition(l), 10);
+	WMRemoveNotificationObserver(&selectionNotices);
+	WMDestroyWidget(win);
+}
+
 static void testList(void)
 {
 	WMList *l;
@@ -2030,6 +2127,7 @@ int main(void)
 	RUN(testScroller);
 	RUN(testModernScrollerHeld);
 	RUN(testList);
+	RUN(testListUpdate);
 	RUN(testListUserDrawnBackground);
 	RUN(testListReorder);
 	RUN(testListStickyFirstRow);
