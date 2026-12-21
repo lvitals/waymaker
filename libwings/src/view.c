@@ -430,6 +430,24 @@ void W_BoxChildChanged(W_View *view)
 	W_InvalidateLayout(top);
 }
 
+/* a view whose holder does not measure from it (a page, a tab, a frame of its own size): its boxes again, or
+ * when it shows */
+void W_RelayoutBoxRoot(W_View *root)
+{
+	W_View *hidden;
+
+	if (root->flags.dead || root->flags.destroying)
+		return;
+	if ((hidden = hiddenView(root)) != NULL) {
+		hidden->flags.layoutPending = 1;
+		return;
+	}
+	if (isLiveBox(root))
+		W_RelayoutBox(root->self);
+	else
+		W_RelayoutBoxesIn(root);
+}
+
 /* a view shown: what was laid out while it was hidden is laid out now */
 static void layoutWhenShown(W_View *view)
 {

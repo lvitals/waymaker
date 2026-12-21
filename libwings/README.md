@@ -67,9 +67,10 @@ of cutting them. Changing a text, a font, an image or the items of a
 widget (a list's rows too), or showing or hiding a part of a box, lays its
 window out again by itself, once, before the next paint, and only when
 what is needed changed (a setter only queues it); a window larger than it
-needs is left as it is. What a layout changes meanwhile, a text cut to
-fit, asks for no other. `WMRelayoutWindow` lays out at once, only for
-code that reads the sizes right after. A size of one's own, for a
+needs is left as it is. In a page, a tab or a frame of its own size, only
+the boxes in it are laid out again. What a layout changes meanwhile, a
+text cut to fit, asks for no other. `WMRelayoutWindow` lays out at once,
+only for code that reads the sizes right after. A size of one's own, for a
 drawing area or to line up a column of labels: `WMSetWidgetPreferredSize`.
 A widget of one's own that measures what it shows (a size that follows
 its content, a height that follows its width) gives

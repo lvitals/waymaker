@@ -223,7 +223,7 @@ static void relayoutTop(W_View *top)
 
 void W_RunLayout(WMScreen *scr)
 {
-	WMArray *queue = scr->layoutQueue, *tops;
+	WMArray *queue = scr->layoutQueue, *tops, *roots;
 	W_View *v, *top;
 	WMArrayIterator iter;
 
@@ -231,15 +231,29 @@ void W_RunLayout(WMScreen *scr)
 		return;
 	scr->layoutQueue = NULL;
 	tops = WMCreateArray(4);
+	roots = WMCreateArrayWithDestructor(4, releaseQueued);
 	WM_ITERATE_ARRAY(queue, v, iter) {
+		W_View *root = v;
+
 		v->flags.layoutQueued = 0;
 		if (v->flags.dead || v->flags.destroying || !needsChanged(v))
 			continue;
-		if ((top = W_TopLevelOfView(v)) != NULL && WMGetFirstInArray(tops, top) == WM_NOTFOUND)
+		/* up to its window through what measures from what it holds; or, held by what does not (a page, a
+		 * tab, a frame of its own size), only what is in that */
+		while (!inWindow(root) && root->parent && root->parent->self && readsChildren(root->parent))
+			root = root->parent;
+		if (!inWindow(root) && root->parent && !root->flags.topLevel) {
+			if (WMGetFirstInArray(roots, root) == WM_NOTFOUND)
+				WMAddToArray(roots, W_RetainView(root));
+		} else if ((top = W_TopLevelOfView(v)) != NULL && WMGetFirstInArray(tops, top) == WM_NOTFOUND) {
 			WMAddToArray(tops, top);
+		}
 	}
 	WMFreeArray(queue);
 	WM_ITERATE_ARRAY(tops, top, iter)
 		relayoutTop(top);
+	WM_ITERATE_ARRAY(roots, v, iter)
+		W_RelayoutBoxRoot(v);
 	WMFreeArray(tops);
+	WMFreeArray(roots);
 }

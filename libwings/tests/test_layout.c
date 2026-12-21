@@ -248,6 +248,36 @@ static void cutToFit(WMWidget *w, void *data)
 	WMSetLabelText((WMLabel *)w, text);
 }
 
+/* a box in a holder of its own size (a page): a text made longer in it laid out at the flush, no WMRelayoutBox */
+static void testBoxInFixedHolder(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win), *page;
+	WMWidget *fixed = WMCreateDrawingArea(content);
+	WMLabel *l;
+	unsigned before;
+
+	WMSetWidgetPreferredSize(fixed, 300, 100);
+	WMAddBoxWidget(content, fixed, False, False);
+	page = WMCreateColumnBox(fixed);
+	WMSetViewExpandsToParent(WMWidgetView(page), 0, 0, 0, 0);
+	l = WMCreateLabelWithText(page, "Short");
+	WMAddBoxWidget(page, l, False, False);
+	WMMapWidget(l);
+	WMMapWidget(page);
+	WMResizeWidget(win, 400, 200);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	WMFlushScreen(tScreen);
+	before = sizeOf(l).width;
+	WMSetLabelText(l, "A text much longer than it was");
+	WMFlushScreen(tScreen);
+	CHECK(sizeOf(l).width > before);
+	CHECK_INT(sizeOf(l).width, WMGetWidgetPreferredSize(l).width);
+	WMDestroyWidget(win);
+}
+
 /* in a parent given its size (or one that places its children itself): a child's change measures nothing */
 static void testFixedParentIgnoresChildren(void)
 {
@@ -949,6 +979,7 @@ int main(void)
 	RUN(testLayoutByInvalidation);
 	RUN(testShownGrowsWindow);
 	RUN(testFixedParentIgnoresChildren);
+	RUN(testBoxInFixedHolder);
 	RUN(testPopUpTakesItsLongestItem);
 	RUN(testRow);
 	RUN(testWindowMinimum);

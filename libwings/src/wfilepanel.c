@@ -10166,8 +10166,7 @@ static void netTell(WMFilePanel *panel, const char *text, Bool wrong)
 	h = (unsigned)WMFontHeight(panelFont(scr)) + 2 * WMTightSpacing;
 	if (width > 1)
 		h = WMAX(h, WMGetLabelTextHeight(panel->netStatus, width));
-	WMSetWidgetPreferredSize(panel->netStatus, 1, h);
-	WMRelayoutBox(panel->netPage);
+	WMSetWidgetPreferredSize(panel->netStatus, 1, h);	/* the page laid out at the flush */
 }
 
 static void netSay(WMFilePanel *panel, const char *text)
@@ -10302,7 +10301,6 @@ static void netShowSettings(WMFilePanel *panel, Bool shown)
 	else
 		WMUnmapWidget(panel->netSettings);
 	WMSetButtonSelected(panel->netSettingsButton, shown);
-	WMRelayoutBox(panel->netPage);
 }
 
 /* r as it is said: user@server, the gateways. New */
@@ -10692,8 +10690,6 @@ static void netShowKind(WMFilePanel *panel)
 		WMSetWidgetPreferredSize(panel->netType, (unsigned)(WMWidthOfString(scr->normalFont, _(netKinds[kind].title), -1) +
 								    2 * WMControlPadding + TOOL_BUTTON), 0);
 	}
-	WMRelayoutBox(panel->netSettings);
-	WMRelayoutBox(panel->netPage);
 }
 
 /*
@@ -12433,7 +12429,6 @@ static void setPlacesWidth(WMFilePanel *panel, int w)
 	panel->placesW = w;
 	WMSetWidgetPreferredSize(panel->placesArea, (unsigned)w, BODY_MIN_H);
 	WMSetBoxSubviewSize(panel->mainRow, WMWidgetView(panel->placesArea), False, WMBoxNaturalSize);
-	WMRelayoutBox(panel->mainRow);
 	layout(panel);
 }
 
@@ -12484,7 +12479,6 @@ static void setPlacesShown(WMFilePanel *panel, Bool shown, Bool remember)
 	WMSetWidgetPreferredSize(panel->placesArea, (unsigned)panel->placesW, BODY_MIN_H);
 	WMSetBoxSubviewSize(panel->mainRow, v, False, WMBoxNaturalSize);
 	WMSetBoxSubviewSize(panel->mainRow, WMWidgetView(panel->placesDivider), False, WMBoxNaturalSize);
-	WMRelayoutBox(panel->mainRow);
 	layout(panel);
 	if (remember && panel->flags.manager) {
 		WMPropList *dk = WMCreatePLString(VIEWS_DEFAULT), *d = WMGetFromPLDictionary(views(), dk);
@@ -12707,7 +12701,6 @@ static void setPreviewShown(WMFilePanel *panel, Bool shown, Bool remember)
 	wfree(panel->previewPath);
 	panel->previewPath = NULL;
 	WMSetBoxSubviewSize(panel->mainRow, v, False, WMBoxNaturalSize);
-	WMRelayoutBox(panel->mainRow);
 	layout(panel);
 	if (shown) {
 		/* not "the same as before": shown again now */

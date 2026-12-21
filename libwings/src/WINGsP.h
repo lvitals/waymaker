@@ -681,6 +681,7 @@ Bool W_WidgetMeasures(WMWidget *w);	/* False: its size is the one it was given *
 void W_RelayoutBox(WMWidget *box);	/* again, even at the same size (texts changed) */
 void W_RelayoutBoxesIn(W_View *view);	/* the boxes under a view, however deep; the hidden ones when they show */
 void W_BoxChildChanged(W_View *view);	/* shown, hidden or its layout parameters changed: its boxes again */
+void W_RelayoutBoxRoot(W_View *root);	/* in a holder that does not measure from it: its boxes again (or when it shows) */
 void W_BoxForgetView(WMWidget *box, W_View *view);	/* out of the box (moved to another parent), the box laid out again */
 
 /*
