@@ -160,6 +160,7 @@ static void releaseItem(void *data)
 	WMListItem *item = data;
 
 	wfree(item->text);
+	wfree(item->key);
 	wfree(item);
 }
 
@@ -631,6 +632,7 @@ void WMClearList(WMList *lPtr)
 
 typedef struct KeptItem {
 	char *text;
+	char *key;
 	void *clientData;
 } KeptItem;
 
@@ -639,14 +641,24 @@ static void freeKept(void *data)
 	KeptItem *k = data;
 
 	wfree(k->text);
+	wfree(k->key);
 	wfree(k);
 }
 
-/* the same row: its data when it had some and a row has it still, else its text */
+/* the same row: its key when it had one (that alone), else its data when a row has it still, else its text */
 static int findKept(List *lPtr, KeptItem *k, char *taken)
 {
 	int i, n = WMGetArrayItemCount(lPtr->items);
 
+	if (k->key) {
+		for (i = 0; i < n; i++) {
+			WMListItem *item = WMGetFromArray(lPtr->items, i);
+
+			if (!taken[i] && item->key && strcmp(item->key, k->key) == 0)
+				return i;
+		}
+		return -1;
+	}
 	if (k->clientData) {
 		for (i = 0; i < n; i++) {
 			WMListItem *item = WMGetFromArray(lPtr->items, i);
@@ -664,6 +676,12 @@ static int findKept(List *lPtr, KeptItem *k, char *taken)
 	return -1;
 }
 
+void WMSetListItemKey(WMListItem *item, const char *key)
+{
+	wfree(item->key);
+	item->key = key ? wstrdup(key) : NULL;
+}
+
 void WMBeginListUpdate(WMList *lPtr)
 {
 	WMListItem *item;
@@ -676,6 +694,7 @@ void WMBeginListUpdate(WMList *lPtr)
 		KeptItem *k = wmalloc(sizeof(KeptItem));
 
 		k->text = wstrdup(item->text);
+		k->key = item->key ? wstrdup(item->key) : NULL;
 		k->clientData = item->clientData;
 		WMAddToArray(lPtr->kept, k);
 	}

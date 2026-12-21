@@ -76,25 +76,24 @@ static void updateSample(WMFontPanel *panel)
 	wfree(name);
 }
 
+/* the typefaces of the family chosen, the one chosen kept when this family has it (its style), else the first */
 static void fillTypefaces(WMFontPanel *panel)
 {
 	WMListItem *fam = WMGetListSelectedItem(panel->famLs);
-	int keep = selectedStyle(panel), style, row = 0;
+	int style;
 
+	WMBeginListUpdate(panel->typLs);
 	WMClearList(panel->typLs);
 	for (style = 0; style < STYLE_COUNT; style++) {
 		WMArray *sizes = WMGetAvailableFontSizes(fam ? fam->text : "Sans", (WMFontStyle)style);
 
-		if (WMGetArrayItemCount(sizes) > 0) {
-			WMListItem *item = WMAddListItem(panel->typLs, _(styleNames[style]));
-
-			item->clientData = (void *)(intptr_t)style;
-			if (style == keep)
-				row = WMGetListNumberOfRows(panel->typLs) - 1;
-		}
+		if (WMGetArrayItemCount(sizes) > 0)
+			WMAddListItem(panel->typLs, _(styleNames[style]))->clientData = (void *)(intptr_t)style;
 		WMFreeArray(sizes);
 	}
-	WMSelectListItem(panel->typLs, row);
+	WMEndListUpdate(panel->typLs);
+	if (WMGetListSelectedItemRow(panel->typLs) < 0)
+		WMSelectListItem(panel->typLs, 0);
 }
 
 /* the texts of the panel in the language of the session: made, and when it changes */

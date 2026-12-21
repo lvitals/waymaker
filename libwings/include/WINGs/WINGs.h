@@ -528,6 +528,7 @@ typedef void WMAction2(void *self, void *clientData);
 typedef struct WMListItem {
 	char *text;
 	void *clientData;
+	char *key;	/* WMSetListItemKey: who it is when its text is not (an update finds it by this) */
 	unsigned int uflags:16;	/* for the application */
 	unsigned int selected:1;
 	unsigned int disabled:1;
@@ -1503,8 +1504,9 @@ void WMClearList(WMList *lPtr);
  *   WMEndListUpdate(list);
  *
  * At the end the rows chosen before are chosen again where they are now,
- * known by their clientData when they had one and a row has it still, else
- * by their text (each one once); the ones gone are no longer chosen. What
+ * known by their key (WMSetListItemKey) when they had one, else by their
+ * clientData when they had one and a row has it still, else by their text
+ * (each one once); the ones gone are no longer chosen. What
  * the program selects during the update stands instead. The list stays
  * scrolled where it was. Nothing is told during the update: at the end one
  * WMListSelectionDidChangeNotification, the list whole by then, and only if
@@ -1513,6 +1515,9 @@ void WMClearList(WMList *lPtr);
  */
 void WMBeginListUpdate(WMList *lPtr);
 void WMEndListUpdate(WMList *lPtr);
+/* who the row is, when its text may change or be shared (a uuid, an address): an update finds it by this
+ * alone. Copied; WMSetListItemKey(WMAddListItem(list, name), uuid) */
+void WMSetListItemKey(WMListItem *item, const char *key);
 int WMGetListNumberOfRows(WMList *lPtr);
 void WMSetListPosition(WMList *lPtr, int row);
 void WMSetListBottomPosition(WMList *lPtr, int row);

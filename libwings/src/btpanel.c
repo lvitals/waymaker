@@ -1101,28 +1101,23 @@ static void update_buttons(void)
 	WMSetButtonText(bp.search, btpanel_searching() ? _("Stop") : _("Search"));
 }
 
+/* the list again, the device chosen kept (known by its address) and the scroll */
 static void fill_list(void)
 {
-	char key[20] = "";
-	const BtDevice *d = selected();
-	int i, row = -1;
+	Bool chosen = selected() != NULL;
+	int i;
 
-	if (d)
-		copy(key, sizeof(key), d->addr);
 	bp.shown = bp.st;
 	bp.haveShown = 1;
+	WMBeginListUpdate(bp.list);
 	WMClearList(bp.list);
-	for (i = 0; i < bp.shown.ndev; i++) {
-		WMAddListItem(bp.list, bp.shown.dev[i].name);
-		if (strcmp(bp.shown.dev[i].addr, key) == 0)
-			row = i;
-	}
-	/* the one selected went to another address (paired under its own): selected there */
-	for (i = 0; i < bp.shown.ndev && row < 0 && key[0] && strcmp(key, bp.addr) != 0; i++)
+	for (i = 0; i < bp.shown.ndev; i++)
+		WMSetListItemKey(WMAddListItem(bp.list, bp.shown.dev[i].name), bp.shown.dev[i].addr);
+	WMEndListUpdate(bp.list);
+	/* the one chosen went to another address (paired under its own): chosen there */
+	for (i = 0; i < bp.shown.ndev && chosen && WMGetListSelectedItemRow(bp.list) < 0; i++)
 		if (strcmp(bp.shown.dev[i].addr, bp.addr) == 0)
-			row = i;
-	if (row >= 0)
-		WMSelectListItem(bp.list, row);
+			WMSelectListItem(bp.list, i);
 }
 
 static void refresh(void)

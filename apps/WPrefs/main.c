@@ -3450,18 +3450,14 @@ static void notifyAppSelected(WMWidget *w, void *data)
 	WMSetButtonEnabled(na.remove, row >= 0 && row < na.n);
 }
 
-/* the list as the value says */
+/* the list as the value says, the program chosen kept (known by its id) */
 static void showNotifyApps(void)
 {
 	WMPropList *apps, *keys;
-	char *selected = NULL;
-	int i, row;
+	int i;
 
 	if (na.list == NULL || na.option == NULL)
 		return;
-	row = WMGetListSelectedItemRow(na.list);
-	if (row >= 0 && row < na.n)
-		selected = wstrdup(na.keys[row]);
 	naFree();
 	apps = WMCreatePropListFromDescription(*na.option->value ? na.option->value : "{}");
 	keys = apps && WMIsPLDictionary(apps) ? WMGetPLDictionaryKeys(apps) : NULL;
@@ -3473,21 +3469,17 @@ static void showNotifyApps(void)
 	for (i = 0; i < na.n; i++)
 		na.keys[i] = wstrdup(WMGetFromPLString(WMGetFromPLArray(keys, i)));
 	qsort(na.keys, (size_t)na.n, sizeof(na.keys[0]), naCompare);
+	WMBeginListUpdate(na.list);
 	WMClearList(na.list);
-	row = -1;
 	for (i = 0; i < na.n; i++) {
 		WMPropList *k = WMCreatePLString(na.keys[i]), *v = WMGetFromPLDictionary(apps, k);
 		WMDesktopEntry *e = WMFindApplication(na.keys[i]);
 
 		na.allowed[i] = v && WMIsPLString(v) && strcasecmp(WMGetFromPLString(v), "YES") == 0;
-		WMAddListItem(na.list, e ? WMDesktopEntryName(e) : na.keys[i]);
-		if (selected && strcmp(selected, na.keys[i]) == 0)
-			row = i;
+		WMSetListItemKey(WMAddListItem(na.list, e ? WMDesktopEntryName(e) : na.keys[i]), na.keys[i]);
 		WMReleasePropList(k);
 	}
-	if (row >= 0)
-		WMSelectListItem(na.list, row);
-	wfree(selected);
+	WMEndListUpdate(na.list);
 	if (keys)
 		WMReleasePropList(keys);
 	if (apps)
@@ -12554,23 +12546,20 @@ static void daUpdateButtons(void)
 	WMSetLabelText(da.info, text);
 }
 
+/* the list again, the dock app chosen kept (known by its command) */
 static void daFill(void)
 {
-	DockAppRow *sel = daSelected();
-	char key[256];
-	int i, row = -1;
+	int i;
 
-	snprintf(key, sizeof(key), "%s", sel ? sel->command : "");
+	WMBeginListUpdate(da.list);
 	WMClearList(da.list);
 	for (i = 0; i < da.n; i++) {
 		const WMDockAppInfo *info = da.rows[i].info;
+		const char *name = info ? info->external ? info->title : _(info->title) : da.rows[i].program;
 
-		WMAddListItem(da.list, info ? info->external ? info->title : _(info->title) : da.rows[i].program);
-		if (strcmp(da.rows[i].command, key) == 0)
-			row = i;
+		WMSetListItemKey(WMAddListItem(da.list, name), da.rows[i].command);
 	}
-	if (row >= 0)
-		WMSelectListItem(da.list, row);
+	WMEndListUpdate(da.list);
 	daUpdateButtons();
 }
 

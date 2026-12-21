@@ -105,8 +105,9 @@ A widget moved to another box leaves the one it was in.
 A list made again from the program's data keeps what was chosen and
 where it was scrolled: between `WMBeginListUpdate` and `WMEndListUpdate`
 it is cleared and filled as usual, and at the end the rows chosen before
-are chosen again where they are now (known by their `clientData`, else
-their text); one `WMListSelectionDidChangeNotification` is posted, only if
+are chosen again where they are now (known by their key, set with
+`WMSetListItemKey` when the text is not who the row is, else their
+`clientData`, else their text); one `WMListSelectionDidChangeNotification` is posted, only if
 the selection changed. The program's own arrays stay the model.
 
 The parts most windows are made of are one call each, and make ordinary

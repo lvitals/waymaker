@@ -894,19 +894,15 @@ static void update_buttons(void)
 }
 
 /*
- * The lists again, the same row chosen as before and the same scroll: a
- * network and a device known by their names (WMBeginListUpdate); a VPN by its
- * uuid, as two of them may have one name.
+ * The lists again, the same row chosen as before and the same scroll
+ * (WMBeginListUpdate): a network and a device known by their names, a VPN by
+ * its uuid (two of them may have one name).
  */
 static void fill_lists(void)
 {
-	char vpnKey[40] = "";
 	Bool wiredChosen = selected_wired() != NULL;
-	const NetConn *vc = selected_vpn();
-	int i, row;
+	int i;
 
-	if (vc)
-		copy(vpnKey, sizeof(vpnKey), vc->uuid);
 	np.shown = np.st;
 	np.haveShown = 1;
 
@@ -929,20 +925,16 @@ static void fill_lists(void)
 	if (!wiredChosen && np.nwired > 0)
 		WMSelectListItem(np.wiredList, 0);	/* the first one, when none was chosen */
 
+	WMBeginListUpdate(np.vpnList);
 	WMClearList(np.vpnList);
 	np.nvpn = 0;
-	row = -1;
 	for (i = 0; i < np.shown.nconn; i++) {
 		if (np.shown.conn[i].kind != NET_CONN_VPN)
 			continue;
-		np.vpnConn[np.nvpn] = i;
-		WMAddListItem(np.vpnList, np.shown.conn[i].name);
-		if (strcmp(np.shown.conn[i].uuid, vpnKey) == 0)
-			row = np.nvpn;
-		np.nvpn++;
+		np.vpnConn[np.nvpn++] = i;
+		WMSetListItemKey(WMAddListItem(np.vpnList, np.shown.conn[i].name), np.shown.conn[i].uuid);
 	}
-	if (row >= 0)
-		WMSelectListItem(np.vpnList, row);
+	WMEndListUpdate(np.vpnList);
 }
 
 static void refresh(void)

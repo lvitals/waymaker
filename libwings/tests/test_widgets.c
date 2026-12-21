@@ -382,6 +382,27 @@ static void testListUpdate(void)
 	WMEndListUpdate(l);
 	CHECK_INT(WMGetListSelectedItemRow(l), 0);
 	CHECK_INT(selectionNotices, 1);
+	/* known by its key alone: two of one name told apart; gone, its name does not stand for it */
+	WMBeginListUpdate(l);
+	WMClearList(l);
+	WMSetListItemKey(WMAddListItem(l, "vpn"), "u1");
+	WMSetListItemKey(WMAddListItem(l, "vpn"), "u2");
+	WMEndListUpdate(l);
+	WMSelectListItem(l, 1);
+	selectionNotices = 0;
+	WMBeginListUpdate(l);
+	WMClearList(l);
+	WMSetListItemKey(WMAddListItem(l, "vpn"), "u2");
+	WMSetListItemKey(WMAddListItem(l, "vpn"), "u1");
+	WMEndListUpdate(l);
+	CHECK_INT(WMGetListSelectedItemRow(l), 0);
+	CHECK_INT(selectionNotices, 0);
+	WMBeginListUpdate(l);
+	WMClearList(l);
+	WMSetListItemKey(WMAddListItem(l, "vpn"), "u3");
+	WMEndListUpdate(l);
+	CHECK_INT(WMGetListSelectedItemRow(l), -1);
+	CHECK_INT(selectionNotices, 1);
 	/* several chosen, all kept */
 	WMSetListAllowMultipleSelection(l, True);
 	refill(l, abcd, 4, NULL);
