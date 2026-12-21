@@ -86,7 +86,6 @@ void reloadbar_update(void)
 			WMMapWidget(bar);
 		else
 			WMUnmapWidget(bar);
-		WMRelayoutWindow(win);
 	}
 }
 

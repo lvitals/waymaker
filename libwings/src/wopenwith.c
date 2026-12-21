@@ -362,7 +362,6 @@ Bool WMRunOpenWithPanel(WMScreen *scr, WMWindow *owner, WMArray *paths)
 
 	WMSetWindowCloseAction(ow.win, cancel, &ow);
 	WMCreateEventHandler(WMWidgetView(ow.win), KeyPressMask, keys, &ow);
-	WMRelayoutWindow(ow.win);
 	WMRealizeWidget(ow.win);
 	WMMapSubwidgets(ow.win);
 	WMMapWidget(ow.win);

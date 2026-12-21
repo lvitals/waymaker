@@ -592,6 +592,7 @@ WMListItem *WMInsertListItem(WMList *lPtr, int row, const char *text)
 	if (lPtr->lastClicked >= row)
 		lPtr->lastClicked++;
 	updateScroller(lPtr);
+	W_InvalidateLayout(lPtr->view);	/* as wide as its longest text: measured again at the flush */
 	return item;
 }
 
@@ -612,6 +613,7 @@ void WMRemoveListItem(WMList *lPtr, int row)
 	else if (lPtr->lastClicked > row)
 		lPtr->lastClicked--;
 	updateScroller(lPtr);
+	W_InvalidateLayout(lPtr->view);
 }
 
 void WMClearList(WMList *lPtr)
@@ -624,6 +626,7 @@ void WMClearList(WMList *lPtr)
 	lPtr->topOffset = 0;
 	lPtr->lastClicked = -1;
 	updateScroller(lPtr);
+	W_InvalidateLayout(lPtr->view);
 	if (hadSelection && !lPtr->updating)
 		WMPostNotificationName(WMListSelectionDidChangeNotification, lPtr, NULL);
 }
@@ -828,6 +831,7 @@ void WMSetListUserDrawItemHeight(WMList *lPtr, unsigned short height)
 	lPtr->flags.userItemHeight = 1;
 	lPtr->itemHeight = height > 0 ? height : 1;
 	updateGeometry(lPtr);
+	W_InvalidateLayout(lPtr->view);	/* its rows as many, taller or lower */
 }
 
 int WMGetListItemHeight(WMList *lPtr)

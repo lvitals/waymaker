@@ -1312,7 +1312,6 @@ void panel_field_set(Panel *p, WMLabel *field, const char *value)
 		WMSetBoxSubviewSize((WMBox *)WMWidgetOfView(WMGetViewParent(card)), card, False, WMBoxNaturalSize);
 	if (p->tabs)
 		WMSetBoxSubviewSize(p->top, WMWidgetView(p->tabs), True, WMBoxNaturalSize);
-	WMRelayoutWindow(p->win);
 }
 
 WMTextField *panel_entry(Panel *p, const char *label, const char *value, Bool secure)

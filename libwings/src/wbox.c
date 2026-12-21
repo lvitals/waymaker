@@ -736,7 +736,7 @@ void WMSetBoxSubviewSize(WMBox *bPtr, WMView *view, Bool expand, int size)
 	lp->expand = expand ? lp->expand | a : lp->expand & ~a;
 	lp->sized = size != WMBoxNaturalSize ? lp->sized | a : lp->sized & ~a;
 	lp->size[ALONG(bPtr)] = size != WMBoxNaturalSize ? size : 0;
-	rearrange(bPtr);
+	W_BoxChildChanged(view);	/* as the WMSetLayout setters: the boxes, then the window when it needs another size */
 }
 
 void WMSetBoxBorderWidth(WMBox *box, unsigned width)

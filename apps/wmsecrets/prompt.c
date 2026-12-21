@@ -68,7 +68,6 @@ static void tell(const char *text, Bool error)
 		WMMapWidget(p.info);
 	else
 		WMUnmapWidget(p.info);
-	WMRelayoutWindow(p.win);	/* its line as tall as the text now */
 }
 
 /* Unlock: the password given (the new one: the same typed twice, not empty) */

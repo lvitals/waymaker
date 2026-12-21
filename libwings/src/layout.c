@@ -155,6 +155,12 @@ void W_EndLayout(WMScreen *scr)
 	scr->layoutDepth--;
 }
 
+/* held by its window itself (what the window lays out) */
+static Bool inWindow(W_View *v)
+{
+	return v->parent && v->parent->self && W_CLASS(v->parent->self) == WC_Window;
+}
+
 void W_InvalidateLayout(W_View *view)
 {
 	WMScreen *scr = view->screen;
@@ -162,8 +168,8 @@ void W_InvalidateLayout(W_View *view)
 
 	if (scr->layoutDepth > 0 || view->flags.layoutQueued || view->flags.dead || view->flags.destroying)
 		return;
-	/* only what something holding it measures from (a box, a frame it fills) moves anything */
-	if (parent == NULL || parent->self == NULL || !W_WidgetMeasures(parent->self))
+	/* only what something holding it measures from (a box, a frame it fills) or its window moves anything */
+	if (parent == NULL || parent->self == NULL || (!W_WidgetMeasures(parent->self) && !inWindow(view)))
 		return;
 	if (scr->layoutQueue == NULL)
 		scr->layoutQueue = WMCreateArrayWithDestructor(8, releaseQueued);
@@ -171,7 +177,11 @@ void W_InvalidateLayout(W_View *view)
 	WMAddToArray(scr->layoutQueue, W_RetainView(view));
 }
 
-/* what it needs is no longer what it was measured at: its size, or its height at its width */
+/*
+ * What it needs is no longer what it was measured at: its size, or its height
+ * at its width. Held by its window, only more height than it has: a window
+ * larger than it needs is not one to lay out again.
+ */
 static Bool needsChanged(W_View *v)
 {
 	WMSize was = v->lastPreferred, now;
@@ -183,6 +193,8 @@ static Bool needsChanged(W_View *v)
 	if (now.width != was.width || now.height != was.height)
 		return True;
 	h = W_PreferredHeightForWidth(v->self, (int)v->size.width);
+	if (inWindow(v))
+		return h > (int)v->size.height;
 	return h >= 0 && h != (int)v->size.height;
 }
 

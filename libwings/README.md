@@ -64,14 +64,15 @@ spring that pushes what follows to the far end. The window follows its
 size and never gets smaller than its content (`WMSetWindowLayout`): a
 longer text, another language or a larger font move the widgets instead
 of cutting them. Changing a text, a font, an image or the items of a
-widget lays its window out again by itself, once, before the next paint,
-and only when what the widget needs changed (a setter only queues it);
-what a layout changes meanwhile, a text cut to fit, asks for no other.
-`WMRelayoutWindow` lays out at once, for code that reads the sizes right
-after. A size of one's
-own, for a drawing area or to line up a column of labels:
-`WMSetWidgetPreferredSize`. A widget of one's own that measures what it shows
-(a size that follows its content, a height that follows its width) gives
+widget (a list's rows too), or showing or hiding a part of a box, lays its
+window out again by itself, once, before the next paint, and only when
+what is needed changed (a setter only queues it); a window larger than it
+needs is left as it is. What a layout changes meanwhile, a text cut to
+fit, asks for no other. `WMRelayoutWindow` lays out at once, only for
+code that reads the sizes right after. A size of one's own, for a
+drawing area or to line up a column of labels: `WMSetWidgetPreferredSize`.
+A widget of one's own that measures what it shows (a size that follows
+its content, a height that follows its width) gives
 its view `WMMeasureProcs` with `WMSetWidgetMeasureProcs`, as each widget of
 libwings does when it is made. Texts that wrap are as tall as they need at the
 width they get (a label, a switch, a row, a titled frame filled by a box).

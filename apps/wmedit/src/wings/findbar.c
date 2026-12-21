@@ -186,14 +186,13 @@ void findbar_show(Bool replace)
 	else
 		WMUnmapWidget(replaceRow);
 	WMMapWidget(bar);
-	WMRelayoutWindow(win);
 	WMSetFocusToWidget(replace && find.needle[0] ? replacement : needle);
 }
 
 void findbar_hide(void)
 {
 	WMUnmapWidget(bar);
-	WMRelayoutWindow(win);
+	WMRelayoutWindow(win);	/* now: the editor's new height is read at once (app_update_now) */
 	WMSetFocusToView(EVView(editor));
 	app_update_now();
 }

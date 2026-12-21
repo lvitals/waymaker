@@ -406,8 +406,10 @@ static W_View *hiddenView(W_View *view)
 
 /*
  * A widget of a box shown or hidden, or its layout parameters changed: the
- * box closes up or makes room (a hidden one takes none). The box's own size may change with it, so the
- * outermost of the boxes holding it is laid out again, and the ones in it.
+ * box closes up or makes room (a hidden one takes none). The box's own size
+ * may change with it, so the outermost of the boxes holding it is laid out
+ * again, and the ones in it; and, at the next flush, its window, when that
+ * box needs another size now (W_InvalidateLayout).
  * In what is hidden (a page not shown, a tab not chosen, one being made)
  * nothing is seen of it: the boxes are laid out when it shows, once, not
  * at each widget added to them.
@@ -425,6 +427,7 @@ void W_BoxChildChanged(W_View *view)
 	while (isLiveBox(top->parent))
 		top = top->parent;
 	W_RelayoutBox(top->self);
+	W_InvalidateLayout(top);
 }
 
 /* a view shown: what was laid out while it was hidden is laid out now */

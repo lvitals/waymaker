@@ -248,6 +248,52 @@ static void cutToFit(WMWidget *w, void *data)
 	WMSetLabelText((WMLabel *)w, text);
 }
 
+/*
+ * A part hidden or shown: its window laid out again at the flush, no
+ * WMRelayoutWindow. One of one size follows it both ways; another only grows
+ * (larger than it needs, nothing is laid out again).
+ */
+static void testShownGrowsWindow(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win);
+	WMLabel *top = WMCreateLabelWithText(content, "Always here");
+	WMLabel *extra = WMCreateLabelWithText(content, "Shown when asked");
+	WMWidget *probe = WMCreateDrawingArea(content);
+	unsigned full;
+	int measured;
+
+	WMSetWidgetPreferredSize(extra, 80, 300);	/* taller than the window is without it */
+	WMSetWidgetMeasureProcs(probe, &probeProcs);
+	WMAddBoxWidget(content, top, False, False);
+	WMAddBoxWidget(content, extra, False, False);
+	WMAddBoxWidget(content, probe, False, False);
+	WMSetWindowFixedSize(win, True);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	WMFlushScreen(tScreen);
+	full = sizeOf(win).height;
+	CHECK(full >= 300);
+	WMUnmapWidget(extra);
+	CHECK_INT(sizeOf(win).height, full);	/* only queued */
+	WMFlushScreen(tScreen);
+	CHECK(sizeOf(win).height + 300 <= full);
+	WMMapWidget(extra);
+	WMFlushScreen(tScreen);
+	CHECK_INT(sizeOf(win).height, full);
+	/* not of one size: hidden, it keeps its size, laid out once */
+	WMSetWindowFixedSize(win, False);
+	WMFlushScreen(tScreen);
+	WMUnmapWidget(extra);
+	WMFlushScreen(tScreen);
+	CHECK_INT(sizeOf(win).height, full);
+	measured = probeMeasured;
+	WMFlushScreen(tScreen);
+	CHECK_INT(probeMeasured, measured);
+	WMDestroyWidget(win);
+}
+
 static void testLayoutByInvalidation(void)
 {
 	WMWindow *win = WMCreateWindow(tScreen, "t");
@@ -811,6 +857,7 @@ int main(void)
 	RUN(testGrid);
 	RUN(testReparentLeavesBox);
 	RUN(testLayoutByInvalidation);
+	RUN(testShownGrowsWindow);
 	RUN(testPopUpTakesItsLongestItem);
 	RUN(testRow);
 	RUN(testWindowMinimum);

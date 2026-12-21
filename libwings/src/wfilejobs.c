@@ -1407,10 +1407,7 @@ static void updateRow(W_FileJob *job, Bool now)
 		wfree(left);
 		wfree(extra);
 	}
-	WMSetLabelText(job->statusLabel, status);
-	/* longer than its place: the window made wide enough (nothing cut) */
-	if (jobsWin && WMWidthOfString(job->scr->normalFont, status, (int)strlen(status)) > (int)WMWidgetWidth(job->statusLabel))
-		WMRelayoutWindow(jobsWin);
+	WMSetLabelText(job->statusLabel, status);	/* longer than its place: the window grows at the flush */
 	wfree(status);
 	/* the file being done: its name, its middle given up when it is long */
 	path = job->waiting ? NULL : currentPath(job);

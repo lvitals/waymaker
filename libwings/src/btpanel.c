@@ -701,7 +701,6 @@ static void code_show(const char *path, const char *name, const char *code, int 
 	}
 	WMSetLabelText(kc.msg, msg);
 	code_hint();
-	WMRelayoutWindow(kc.win);	/* the words of this device measured: as tall as they wrap */
 	WMRedisplayView(kc.digits);
 	WMRaiseWidget(kc.win);
 }

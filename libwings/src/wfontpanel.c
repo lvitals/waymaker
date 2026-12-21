@@ -388,7 +388,6 @@ void WMSetFontPanelFont(WMFontPanel *panel, const char *fontName)
 	fillSizes(panel);
 	WMSetTextFieldFont(panel->sampleT, font);
 	WMReleaseFont(font);
-	WMRelayoutWindow(panel->win);	/* the typefaces and sizes of this family: their columns measured */
 }
 
 WMFont *WMGetFontPanelFont(WMFontPanel *panel)

@@ -8882,8 +8882,6 @@ static void passwordChange(WMWidget *w, void *data)
 	} else {
 		WMSetLabelText(us.pwInfo, error);
 	}
-	if (us.pwWin)
-		WMRelayoutWindow(us.pwWin);
 	if (cur)
 		memset(cur, 0, strlen(cur));
 	if (pw)
@@ -9290,10 +9288,8 @@ static void addCheck(void)
 	WMSetButtonEnabled(us.addOk, ok);
 	if (!missing)
 		missing = "";
-	if (strcmp(missing, WMGetLabelText(us.addInfo) ? WMGetLabelText(us.addInfo) : "") != 0) {
-		WMSetLabelText(us.addInfo, missing);	/* the window fits another text, not each key */
-		WMRelayoutWindow(us.addWin);
-	}
+	if (strcmp(missing, WMGetLabelText(us.addInfo) ? WMGetLabelText(us.addInfo) : "") != 0)
+		WMSetLabelText(us.addInfo, missing);
 	if (pw)
 		memset(pw, 0, strlen(pw));
 	if (again)
@@ -9428,7 +9424,6 @@ static void addConfirm(WMWidget *w, void *data)
 	} else {
 		WMSetLabelText(us.addInfo, *error ? error : _("The account was not made."));
 	}
-	WMRelayoutWindow(us.addWin);
 	if (pw)
 		memset(pw, 0, strlen(pw));
 	if (again)
@@ -10955,7 +10950,6 @@ static char *dfaEscaped(const char *text)
 static void dfaEditSay(const char *text)
 {
 	WMSetLabelText(dfa.editInfo, text);
-	WMRelayoutWindow(dfa.editWin);
 }
 
 static void dfaEditCancel(WMWidget *w, void *data)

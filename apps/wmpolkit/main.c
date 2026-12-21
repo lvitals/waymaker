@@ -231,7 +231,6 @@ static void setInfo(const char *text, Bool error)
 		WMMapWidget(a.info);
 	else
 		WMUnmapWidget(a.info);
-	WMRelayoutWindow(a.win);
 	if (WMGetScreenReader(a.scr) && text && *text)
 		WMSpeak(text, False);
 }
@@ -250,7 +249,6 @@ static void helperLine(char *line)
 		WMSetWidgetAccessibleName(a.field, text);
 		a.asking = True;
 		WMSetFocusToWidget(a.field);
-		WMRelayoutWindow(a.win);
 	} else if (strncmp(line, ERROR_MSG, strlen(ERROR_MSG)) == 0) {
 		setInfo(line + strlen(ERROR_MSG), True);
 	} else if (strncmp(line, TEXT_INFO, strlen(TEXT_INFO)) == 0) {
@@ -640,8 +638,6 @@ static void showWho(void)
 	if (account && i >= 0)
 		WMSetLabelText(a.whoName, WMGetPopUpButtonItem(a.who, i));
 	WMFreeUserAccount(account);
-	if (a.win)
-		WMRelayoutWindow(a.win);
 }
 
 static void begin(WMDBusMessage *msg, WMPropList *args)
