@@ -1020,6 +1020,170 @@ static void testIndicatorsMeasure(void)
 	WMDestroyWidget(win);
 }
 
+/*
+ * The cost of a layout: each widget measured a fixed number of times per
+ * pass, however deep its boxes, however many widgets were added or joined
+ * one width group (leaves that count what they are asked).
+ */
+static long countedPreferred, countedHeights;
+
+static WMSize countingPreferred(WMWidget *w)
+{
+	(void)w;
+	countedPreferred++;
+	return wmksize(30, 20);
+}
+
+static int countingHeightForWidth(WMWidget *w, int width)
+{
+	(void)w;
+	(void)width;
+	countedHeights++;
+	return 20;
+}
+
+static const WMMeasureProcs countingProcs = { NULL, countingPreferred, countingHeightForWidth };
+
+#define COUNTED_LEAVES 10
+#define MEASURES_PER_LEAF 3	/* per pass: what it is (the natural size) and its height at its width, with room */
+
+static WMWidget *countingLeaf(WMBox *box)
+{
+	WMWidget *a = WMCreateDrawingArea(box);
+
+	WMSetWidgetMeasureProcs(a, &countingProcs);
+	WMAddBoxWidget(box, a, False, True);
+	return a;
+}
+
+/* a tab view in the box, one page of a column box: the column */
+static WMBox *addTabPage(WMBox *box)
+{
+	WMTabView *tabs = WMCreateTabView(box);
+	WMTabViewItem *item = WMCreateTabViewItemWithIdentifier(1);
+	WMBox *page = WMCreateColumnBox(tabs);
+
+	WMSetTabViewItemView(item, WMWidgetView(page));
+	WMSetTabViewItemLabel(item, "page");
+	WMAddItemInTabView(tabs, item);
+	WMAddBoxWidget(box, tabs, True, True);
+	return page;
+}
+
+/*
+ * Containers `depth` deep, the leaves in the innermost: rows, columns,
+ * frames, tab pages and a grid in turn; the window shown
+ */
+static WMWindow *nestedWindow(int depth, WMWidget **leaves, int count)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *box = WMCreateWindowBox(win);
+	int i;
+
+	for (i = 0; i < depth; i++) {
+		switch (i % 4) {
+		case 0:
+			box = WMAddBoxRow(box, True);
+			break;
+		case 1:
+			box = WMAddBoxColumn(box, True);
+			break;
+		case 2:
+			box = WMAddBoxFrame(box, "frame", True);
+			break;
+		default:
+			box = addTabPage(box);
+			break;
+		}
+	}
+	if (depth > 1) {
+		WMBox *grid = WMCreateGridBox(box, 2);
+
+		WMAddBoxWidget(box, grid, True, True);
+		box = grid;
+	}
+	for (i = 0; i < count; i++)
+		leaves[i] = countingLeaf(box);
+	WMRealizeWidget(win);
+	WMMapWidget(win);
+	WMFlushScreen(tScreen);
+	return win;
+}
+
+static void testMeasuredOncePerPass(void)
+{
+	static const int depths[] = { 1, 8 };
+	WMWidget *leaves[COUNTED_LEAVES];
+	size_t d;
+
+	for (d = 0; d < sizeof(depths) / sizeof(depths[0]); d++) {
+		WMWindow *win = nestedWindow(depths[d], leaves, COUNTED_LEAVES);
+
+		/* the window made larger */
+		countedPreferred = countedHeights = 0;
+		WMResizeWidget(win, 700, 500);
+		WMRelayoutWindow(win);
+		CHECK(countedPreferred <= MEASURES_PER_LEAF * COUNTED_LEAVES);
+		CHECK(countedHeights <= MEASURES_PER_LEAF * COUNTED_LEAVES);
+		/* one leaf needs another size: laid out at the flush */
+		countedPreferred = countedHeights = 0;
+		WMSetWidgetPreferredSize(leaves[0], 0, 0);
+		WMFlushScreen(tScreen);
+		CHECK(countedPreferred <= MEASURES_PER_LEAF * COUNTED_LEAVES);
+		CHECK(countedHeights <= MEASURES_PER_LEAF * COUNTED_LEAVES);
+		WMDestroyWidget(win);
+	}
+}
+
+#define BUILT_LEAVES 200
+
+static void testBuiltInOnePass(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *box = WMCreateWindowBox(win);
+	int i;
+
+	/* made while hidden: laid out when it shows, not at each widget added */
+	countedPreferred = countedHeights = 0;
+	for (i = 0; i < BUILT_LEAVES; i++)
+		countingLeaf(box);
+	WMRealizeWidget(win);
+	WMMapWidget(win);
+	WMFlushScreen(tScreen);
+	CHECK(countedPreferred <= MEASURES_PER_LEAF * BUILT_LEAVES);
+	CHECK(countedHeights <= MEASURES_PER_LEAF * BUILT_LEAVES);
+	WMDestroyWidget(win);
+}
+
+#define GROUP_LEAVES 100
+
+static void testSameWidthGroupLinear(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *box = WMCreateWindowBox(win);
+	WMWidget *first = NULL;
+	int i;
+
+	for (i = 0; i < GROUP_LEAVES; i++) {
+		WMBox *row = WMAddBoxRow(box, False);
+		WMWidget *a = countingLeaf(row);
+
+		if (first)
+			WMSetLayoutSameWidth(a, first);
+		else
+			first = a;
+	}
+	WMRealizeWidget(win);
+	WMMapWidget(win);
+	WMFlushScreen(tScreen);
+	countedPreferred = countedHeights = 0;
+	WMResizeWidget(win, 700, 4000);
+	WMRelayoutWindow(win);
+	CHECK(countedPreferred <= MEASURES_PER_LEAF * GROUP_LEAVES);
+	CHECK(countedHeights <= MEASURES_PER_LEAF * GROUP_LEAVES);
+	WMDestroyWidget(win);
+}
+
 int main(void)
 {
 	tOpenScreen();
@@ -1053,6 +1217,9 @@ int main(void)
 	RUN(testTextFieldAction);
 	RUN(testApplicationSnapshot);
 	RUN(testIndicatorsMeasure);
+	RUN(testMeasuredOncePerPass);
+	RUN(testBuiltInOnePass);
+	RUN(testSameWidthGroupLinear);
 	tCloseScreen();
 	return testsDone();
 }

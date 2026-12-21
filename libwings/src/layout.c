@@ -16,6 +16,13 @@
  */
 #include "WINGsP.h"
 
+/* the views as wide as the widest of them (WMSetLayoutSameWidth): held by each, gone with the last */
+typedef struct W_SameWidth {
+	WMArray *views;	/* not retained: each leaves when it is destroyed */
+	unsigned pass;	/* the pass that found the widest (0: none) */
+	unsigned width;	/* the widest of them in that pass */
+} W_SameWidth;
+
 int WMLettersWidth(WMFont *font, int letters)
 {
 	return letters * WMWidthOfString(font, "n", 1);
@@ -39,21 +46,32 @@ Bool W_WidgetMeasures(WMWidget *w)
 	return m->measures == NULL || m->measures(w);
 }
 
-WMSize WMGetWidgetPreferredSize(WMWidget *w)
+/* --- a layout pass: measure, width to height, arrange ---------------------------------------------- */
+
+static Bool readsChildren(W_View *parent);
+static int heightAt(W_View *view, int width);
+
+/* the views of one pass: measured, and given a width, by this pass */
+static Bool measuredNow(W_View *view)
 {
-	W_View *view = W_VIEW(w);
+	return view->screen->layoutDepth > 0 && view->measuredPass == view->screen->layoutPass;
+}
+
+/* what the widget needs, from its procs; one side given, the other measured at it */
+static WMSize measureOwn(W_View *view)
+{
 	const WMMeasureProcs *m = view->measure;
 	WMSize size = view->size;
 
 	if (view->preferred.width && view->preferred.height)
-		return view->lastPreferred = view->preferred;
+		return view->preferred;
 	if (m && m->preferredSize)
-		size = m->preferredSize(w);	/* else the size it was given */
+		size = m->preferredSize(view->self);	/* else the size it was given */
 	/* one side given, the other measured: a text that wraps as tall as it is at the width given */
 	if (view->preferred.width) {
 		size.width = view->preferred.width;
 		if (!view->preferred.height) {
-			int h = W_PreferredHeightForWidth(w, (int)size.width);
+			int h = heightAt(view, (int)size.width);
 
 			if (h >= 0)
 				size.height = (unsigned)h;
@@ -61,7 +79,62 @@ WMSize WMGetWidgetPreferredSize(WMWidget *w)
 	}
 	if (view->preferred.height)
 		size.height = view->preferred.height;
-	view->lastPreferred = size;
+	return size;
+}
+
+/*
+ * Phase 1, from the leaves up: what is in a view that measures from what it
+ * holds first, then the view, its procs reading what they measured. Each
+ * view once a pass.
+ */
+static void measureTree(W_View *view)
+{
+	W_View *child;
+	WMArrayIterator iter;
+
+	if (measuredNow(view))
+		return;
+	if (readsChildren(view))
+		WM_ITERATE_ARRAY(view->children, child, iter)
+			if (!child->flags.topLevel && !child->flags.dead && !child->flags.destroying)
+				measureTree(child);
+	/* its own (one side given: its height at that width, phase 2) */
+	view->measuredPass = view->screen->layoutPass;
+	view->atWidth = -1;
+	view->natural = measureOwn(view);
+}
+
+/*
+ * Phase 2: how tall at the width it gets, a box giving each of its widgets
+ * its width first (its procs). Once a pass for each width it is given.
+ */
+static int heightAt(W_View *view, int width)
+{
+	const WMMeasureProcs *m = view->measure;
+
+	if (view->preferred.height || m == NULL || m->heightForWidth == NULL)
+		return -1;
+	if (measuredNow(view) && view->atWidth == width)
+		return view->atHeight;
+	measureTree(view);
+	view->atHeight = m->heightForWidth(view->self, width);
+	view->atWidth = width;
+	return view->atHeight;
+}
+
+WMSize WMGetWidgetPreferredSize(WMWidget *w)
+{
+	W_View *view = W_VIEW(w);
+	WMSize size;
+
+	W_BeginLayout(view->screen);
+	if (W_WidgetMeasures(w)) {
+		measureTree(view);
+		size = view->natural;
+	} else {
+		size = measureOwn(view);	/* the size it keeps (no procs): what it has now */
+	}
+	W_EndLayout(view->screen);
 	return size;
 }
 
@@ -75,11 +148,38 @@ void WMSetWidgetPreferredSize(WMWidget *w, unsigned width, unsigned height)
 int W_PreferredHeightForWidth(WMWidget *w, int width)
 {
 	W_View *view = W_VIEW(w);
-	const WMMeasureProcs *m = view->measure;
+	int h;
 
-	if (view->preferred.height || m == NULL || m->heightForWidth == NULL)
+	if (view->preferred.height || view->measure == NULL || view->measure->heightForWidth == NULL)
 		return -1;
-	return m->heightForWidth(w, width);
+	W_BeginLayout(view->screen);
+	h = heightAt(view, width);
+	W_EndLayout(view->screen);
+	return h;
+}
+
+/*
+ * Changed while a pass runs (a widget shown, a text set by an action the
+ * layout called): measured again in it, and what holds it, and the boxes of
+ * the others of its width group. Outside a pass the next one measures all.
+ */
+void W_ForgetMeasure(W_View *view)
+{
+	W_View *v;
+
+	if (view->screen->layoutDepth == 0)
+		return;
+	for (v = view; v; v = v->flags.topLevel ? NULL : v->parent)
+		v->measuredPass = 0;
+	if (view->layout.same) {
+		WMArrayIterator iter;
+		W_View *m;
+
+		view->layout.same->pass = 0;
+		WM_ITERATE_ARRAY(view->layout.same->views, m, iter)
+			for (v = m->parent; v; v = v->flags.topLevel ? NULL : v->parent)
+				v->measuredPass = 0;
+	}
 }
 
 /*
@@ -99,22 +199,28 @@ static WMSize ownPreferred(W_View *view)
 	return view->layout.given;
 }
 
-/* the views as wide as the widest of them (WMSetLayoutSameWidth): held by each, gone with the last */
-typedef struct W_SameWidth {
-	WMArray *views;	/* not retained: each leaves when it is destroyed */
-} W_SameWidth;
-
 WMSize W_LayoutChildPreferred(W_View *view)
 {
 	WMSize size = ownPreferred(view);
-	W_View *v;
-	WMArrayIterator iter;
+	W_SameWidth *same = view->layout.same;
+	WMScreen *scr = view->screen;
 
-	if (view->layout.same == NULL)
+	if (same == NULL)
 		return size;
-	WM_ITERATE_ARRAY(view->layout.same->views, v, iter)
-		if (v != view && !v->flags.dead && !v->flags.destroying)
-			size.width = WMAX(size.width, ownPreferred(v).width);
+	/* the widest once a pass for the whole group, wherever its members are */
+	W_BeginLayout(scr);
+	if (same->pass != scr->layoutPass) {
+		W_View *v;
+		WMArrayIterator iter;
+
+		same->width = 0;
+		WM_ITERATE_ARRAY(same->views, v, iter)
+			if (!v->flags.dead && !v->flags.destroying)
+				same->width = WMAX(same->width, ownPreferred(v).width);
+		same->pass = scr->layoutPass;
+	}
+	size.width = WMAX(size.width, same->width);
+	W_EndLayout(scr);
 	return size;
 }
 
@@ -224,9 +330,11 @@ static void releaseQueued(void *view)
 	W_ReleaseView(view);
 }
 
+/* a pass starts at depth 0: nothing it reads was measured by another */
 void W_BeginLayout(WMScreen *scr)
 {
-	scr->layoutDepth++;
+	if (scr->layoutDepth++ == 0 && ++scr->layoutPass == 0)
+		scr->layoutPass = 1;	/* 0 is "measured by none" */
 }
 
 void W_EndLayout(WMScreen *scr)
@@ -260,6 +368,7 @@ void W_InvalidateLayout(W_View *view)
 	WMScreen *scr = view->screen;
 	W_View *parent = view->parent;
 
+	W_ForgetMeasure(view);
 	if (scr->layoutDepth > 0 || view->flags.layoutQueued || view->flags.dead || view->flags.destroying)
 		return;
 	/* only what something holding it measures from (readsChildren) or its window moves anything */
@@ -276,9 +385,9 @@ void W_InvalidateLayout(W_View *view)
  * at its width. Held by its window, only more height than it has: a window
  * larger than it needs is not one to lay out again.
  */
-static Bool needsChanged(W_View *v)
+static Bool needsChanged(W_View *v, WMSize was)
 {
-	WMSize was = v->lastPreferred, now;
+	WMSize now;
 	int h;
 
 	if (v->self == NULL || !W_WidgetMeasures(v->self))
@@ -325,14 +434,25 @@ void W_RunLayout(WMScreen *scr)
 	W_View *v, *top;
 	WMArrayIterator iter;
 
+	WMSize *was;
+	int i = 0;
+
 	if (queue == NULL || WMGetArrayItemCount(queue) == 0)
 		return;
 	scr->layoutQueue = NULL;
+	/* one pass; what each needed taken before any is measured (measuring a box measures what is in it) */
+	W_BeginLayout(scr);
+	was = wmalloc(sizeof(WMSize) * (size_t)WMGetArrayItemCount(queue));
+	WM_ITERATE_ARRAY(queue, v, iter)
+		was[i++] = v->natural;
+	i = 0;
 	tops = WMCreateArray(4);
 	roots = WMCreateArrayWithDestructor(4, releaseQueued);
 	WM_ITERATE_ARRAY(queue, v, iter) {
+		WMSize before = was[i++];
+
 		v->flags.layoutQueued = 0;
-		if (v->flags.dead || v->flags.destroying || (!v->flags.layoutForced && !needsChanged(v))) {
+		if (v->flags.dead || v->flags.destroying || (!v->flags.layoutForced && !needsChanged(v, before))) {
 			v->flags.layoutForced = 0;
 			continue;
 		}
@@ -350,10 +470,12 @@ void W_RunLayout(WMScreen *scr)
 		}
 	}
 	WMFreeArray(queue);
+	wfree(was);
 	WM_ITERATE_ARRAY(tops, top, iter)
 		relayoutTop(top);
 	WM_ITERATE_ARRAY(roots, v, iter)
 		W_RelayoutBoxRoot(v);
 	WMFreeArray(tops);
 	WMFreeArray(roots);
+	W_EndLayout(scr);
 }

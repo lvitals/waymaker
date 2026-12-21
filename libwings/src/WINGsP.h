@@ -183,7 +183,14 @@ typedef struct W_View {
 	W_ViewDelegate *delegate;
 	const WMMeasureProcs *measure;	/* how its widget measures itself (layout.c); NULL: it does not */
 	W_LayoutParams layout;	/* where its container puts it */
-	WMSize lastPreferred;	/* what it measured last (WMGetWidgetPreferredSize): changed, its window again */
+	/*
+	 * What the layout pass found (layout.c): phase 1, the size it needs
+	 * (kept to the next pass: changed then, its window again); phase 2, its
+	 * height at the width it gets. Read only in the pass that wrote them.
+	 */
+	WMSize natural;
+	unsigned measuredPass;	/* the pass that measured it (0: none) */
+	int atWidth, atHeight;	/* phase 2 of that pass: its height at that width (-1: as tall at any); atWidth -1: none */
 	struct W_View *nextResponder;
 
 	WMColor *backColor;
@@ -365,6 +372,7 @@ typedef struct W_Screen {
 	WMArray *topLevels;	/* WMView*, creation order */
 	WMArray *layoutQueue;	/* views whose size may have changed (W_InvalidateLayout), retained; checked once per flush */
 	int layoutDepth;	/* a layout running: what it changes is its answer, not a reason for another */
+	unsigned layoutPass;	/* the pass running (W_BeginLayout at depth 0 starts the next): what it measured is its own */
 
 	WMView *pointerWindow;	/* top level under the pointer */
 	WMView *pointerView;	/* deepest view under the pointer */
@@ -694,11 +702,19 @@ void W_BoxForgetView(WMWidget *box, W_View *view);	/* out of the box (moved to a
  * the windows of the ones whose size changed, once each. While a layout
  * runs (W_BeginLayout) invalidations are ignored: what a layout changes
  * (a text cut to fit) answers it and asks for no other, so nothing cycles.
+ *
+ * A layout is one pass in three phases, each widget visited once in each:
+ * measure (the size each needs, from the leaves up: a box adds up what its
+ * widgets measured), width to height (each given its width, how tall it is
+ * there) and arrange (each placed from what the two found, nothing measured
+ * again). W_BeginLayout at depth 0 starts a pass; what a widget changes
+ * during it (W_ForgetMeasure) is measured again in the same pass.
  */
 void W_InvalidateLayout(W_View *view);
 void W_RunLayout(WMScreen *scr);
 void W_BeginLayout(WMScreen *scr);
 void W_EndLayout(WMScreen *scr);
+void W_ForgetMeasure(W_View *view);	/* changed during a pass: it and what holds it measured again */
 
 /* a grid (layoutgrid.c): the layout manager of a grid box, knowing only the views it places */
 typedef struct W_GridSpec {
