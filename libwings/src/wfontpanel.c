@@ -110,7 +110,6 @@ static void setTexts(WMFontPanel *panel)
 	WMSetLabelText(panel->sizL, _("Size"));
 	WMSetButtonText(panel->revertB, _("Revert"));
 	WMSetButtonText(panel->setB, _("Set"));
-	WMRelayoutWindow(panel->win);	/* the texts of another language measured again */
 }
 
 static void sampleTyped(void *self, WMNotification *n)

@@ -46,7 +46,7 @@ WMSize WMGetWidgetPreferredSize(WMWidget *w)
 	WMSize size = view->size;
 
 	if (view->preferred.width && view->preferred.height)
-		return view->preferred;
+		return view->lastPreferred = view->preferred;
 	if (m && m->preferredSize)
 		size = m->preferredSize(w);	/* else the size it was given */
 	/* one side given, the other measured: a text that wraps as tall as it is at the width given */
@@ -61,6 +61,7 @@ WMSize WMGetWidgetPreferredSize(WMWidget *w)
 	}
 	if (view->preferred.height)
 		size.height = view->preferred.height;
+	view->lastPreferred = size;
 	return size;
 }
 
@@ -68,6 +69,7 @@ void WMSetWidgetPreferredSize(WMWidget *w, unsigned width, unsigned height)
 {
 	W_VIEW(w)->preferred.width = width;
 	W_VIEW(w)->preferred.height = height;
+	W_InvalidateLayout(W_VIEW(w));
 }
 
 int W_PreferredHeightForWidth(WMWidget *w, int width)
@@ -134,4 +136,83 @@ WMWidget *WMCreateDrawingArea(WMWidget *parent)
 	a->view->self = a;
 	WMCreateEventHandler(a->view, StructureNotifyMask, drawingAreaEvents, a);
 	return a;
+}
+
+/* --- layout by invalidation: queued, checked once per flush, laid out where a size changed ------- */
+
+static void releaseQueued(void *view)
+{
+	W_ReleaseView(view);
+}
+
+void W_BeginLayout(WMScreen *scr)
+{
+	scr->layoutDepth++;
+}
+
+void W_EndLayout(WMScreen *scr)
+{
+	scr->layoutDepth--;
+}
+
+void W_InvalidateLayout(W_View *view)
+{
+	WMScreen *scr = view->screen;
+	W_View *parent = view->parent;
+
+	if (scr->layoutDepth > 0 || view->flags.layoutQueued || view->flags.dead || view->flags.destroying)
+		return;
+	/* only what something holding it measures from (a box, a frame it fills) moves anything */
+	if (parent == NULL || parent->self == NULL || !W_WidgetMeasures(parent->self))
+		return;
+	if (scr->layoutQueue == NULL)
+		scr->layoutQueue = WMCreateArrayWithDestructor(8, releaseQueued);
+	view->flags.layoutQueued = 1;
+	WMAddToArray(scr->layoutQueue, W_RetainView(view));
+}
+
+/* what it needs is no longer what it was measured at: its size, or its height at its width */
+static Bool needsChanged(W_View *v)
+{
+	WMSize was = v->lastPreferred, now;
+	int h;
+
+	if (v->self == NULL || !W_WidgetMeasures(v->self))
+		return False;
+	now = WMGetWidgetPreferredSize(v->self);
+	if (now.width != was.width || now.height != was.height)
+		return True;
+	h = W_PreferredHeightForWidth(v->self, (int)v->size.width);
+	return h >= 0 && h != (int)v->size.height;
+}
+
+static void relayoutTop(W_View *top)
+{
+	if (top->self && W_CLASS(top->self) == WC_Window)
+		WMRelayoutWindow((WMWindow *)top->self);
+	else
+		W_RelayoutBoxesIn(top);
+}
+
+void W_RunLayout(WMScreen *scr)
+{
+	WMArray *queue = scr->layoutQueue, *tops;
+	W_View *v, *top;
+	WMArrayIterator iter;
+
+	if (queue == NULL || WMGetArrayItemCount(queue) == 0)
+		return;
+	scr->layoutQueue = NULL;
+	tops = WMCreateArray(4);
+	WM_ITERATE_ARRAY(queue, v, iter) {
+		v->flags.layoutQueued = 0;
+		if (v->flags.dead || v->flags.destroying || !needsChanged(v))
+			continue;
+		if ((top = W_TopLevelOfView(v)) != NULL && WMGetFirstInArray(tops, top) == WM_NOTFOUND)
+			WMAddToArray(tops, top);
+	}
+	WMFreeArray(queue);
+	WM_ITERATE_ARRAY(tops, top, iter)
+		relayoutTop(top);
+	WMFreeArray(tops);
 }

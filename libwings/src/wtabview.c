@@ -791,6 +791,7 @@ void WMSetTabViewFont(WMTabView *tPtr, WMFont *font)
 	tPtr->boldFont = boldOf(tPtr->view->screen, font);
 	tPtr->tabHeight = tabHeightFor(tPtr);
 	rearrange(tPtr);
+	W_InvalidateLayout(tPtr->view);
 }
 
 void WMSetDefaultTabViewType(WMScreen *scr, WMTabViewType type)
@@ -825,6 +826,7 @@ void WMInsertItemInTabView(WMTabView *tPtr, int index, WMTabViewItem *item)
 		W_UnmapView(item->view);
 	if (tPtr->delegate && tPtr->delegate->didChangeNumberOfItems)
 		tPtr->delegate->didChangeNumberOfItems(tPtr->delegate, tPtr);
+	W_InvalidateLayout(tPtr->view);
 }
 
 void WMRemoveTabViewItem(WMTabView *tPtr, WMTabViewItem *item)
@@ -847,6 +849,7 @@ void WMRemoveTabViewItem(WMTabView *tPtr, WMTabViewItem *item)
 	rearrange(tPtr);
 	if (tPtr->delegate && tPtr->delegate->didChangeNumberOfItems)
 		tPtr->delegate->didChangeNumberOfItems(tPtr->delegate, tPtr);
+	W_InvalidateLayout(tPtr->view);
 }
 
 WMTabViewItem *WMAddTabViewItemWithView(WMTabView *tPtr, WMView *view, int identifier,
@@ -987,8 +990,10 @@ void WMSetTabViewItemLabel(WMTabViewItem *item, const char *label)
 {
 	wfree(item->label);
 	item->label = label ? wstrdup(label) : NULL;
-	if (item->tabView)
+	if (item->tabView) {
 		rearrange(item->tabView);
+		W_InvalidateLayout(item->tabView->view);
+	}
 }
 
 char *WMGetTabViewItemLabel(WMTabViewItem *item)

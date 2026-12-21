@@ -478,6 +478,7 @@ void WMSetTabBarFont(WMTabBar *bar, WMFont *font)
 	layoutItems(bar);
 	W_ResizeView(bar->view, bar->view->size.width, barHeight(bar));
 	W_InvalidateView(bar->view);
+	W_InvalidateLayout(bar->view);
 }
 
 int WMInsertTabBarItem(WMTabBar *bar, int index, const char *title)
@@ -498,6 +499,7 @@ int WMInsertTabBarItem(WMTabBar *bar, int index, const char *title)
 		bar->selected++;
 	layoutItems(bar);
 	W_InvalidateView(bar->view);
+	W_InvalidateLayout(bar->view);
 	return index;
 }
 
@@ -524,6 +526,7 @@ void WMRemoveTabBarItem(WMTabBar *bar, int index)
 	setTip(bar, -1);
 	layoutItems(bar);
 	W_InvalidateView(bar->view);
+	W_InvalidateLayout(bar->view);
 }
 
 void WMRemoveAllTabBarItems(WMTabBar *bar)
@@ -531,6 +534,7 @@ void WMRemoveAllTabBarItems(WMTabBar *bar)
 	while (bar->count > 0)
 		WMRemoveTabBarItem(bar, bar->count - 1);
 	bar->scroll = 0;
+	W_InvalidateLayout(bar->view);
 }
 
 void WMMoveTabBarItem(WMTabBar *bar, int from, int to)
@@ -570,6 +574,7 @@ void WMSetTabBarItemTitle(WMTabBar *bar, int index, const char *title)
 	it->title = wstrdup(title ? title : "");
 	layoutItems(bar);
 	W_InvalidateView(bar->view);
+	W_InvalidateLayout(bar->view);
 }
 
 const char *WMGetTabBarItemTitle(WMTabBar *bar, int index)
@@ -593,6 +598,7 @@ void WMSetTabBarItemDetail(WMTabBar *bar, int index, const char *detail)
 	it->detail = detail ? wstrdup(detail) : NULL;
 	layoutItems(bar);
 	W_InvalidateView(bar->view);
+	W_InvalidateLayout(bar->view);
 }
 
 const char *WMGetTabBarItemDetail(WMTabBar *bar, int index)
@@ -641,6 +647,7 @@ void WMSetTabBarItemImage(WMTabBar *bar, int index, WMPixmap *image)
 		WMReleasePixmap(it->icon);
 	it->icon = image;
 	W_InvalidateView(bar->view);
+	W_InvalidateLayout(bar->view);
 }
 
 void WMSetTabBarItemModified(WMTabBar *bar, int index, Bool flag)

@@ -270,6 +270,7 @@ void WMAddMenuBarMenu(WMMenuBar *bar, const char *title, WMMenu *menu)
 	WMAddToArray(bar->items, it);
 	layoutItems(bar);
 	W_InvalidateView(bar->view);
+	W_InvalidateLayout(bar->view);
 }
 
 int WMGetMenuBarMenuCount(WMMenuBar *bar)

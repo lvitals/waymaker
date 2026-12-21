@@ -63,7 +63,12 @@ longest item, a box from what it holds). `WMAddBoxSpace(box, 0, True)` is a
 spring that pushes what follows to the far end. The window follows its
 size and never gets smaller than its content (`WMSetWindowLayout`): a
 longer text, another language or a larger font move the widgets instead
-of cutting them; `WMRelayoutWindow` after changing texts. A size of one's
+of cutting them. Changing a text, a font, an image or the items of a
+widget lays its window out again by itself, once, before the next paint,
+and only when what the widget needs changed (a setter only queues it);
+what a layout changes meanwhile, a text cut to fit, asks for no other.
+`WMRelayoutWindow` lays out at once, for code that reads the sizes right
+after. A size of one's
 own, for a drawing area or to line up a column of labels:
 `WMSetWidgetPreferredSize`. A widget of one's own that measures what it shows
 (a size that follows its content, a height that follows its width) gives

@@ -373,6 +373,7 @@ static void relayout(_Window *win)
 	WMSize need = WMGetWidgetPreferredSize(win->layout), cur = win->view->size;
 	unsigned w, h;
 
+	W_BeginLayout(win->view->screen);
 	win->minSize.width = WMAX(win->userMinSize.width, need.width);
 	win->minSize.height = WMAX(win->userMinSize.height, need.height);
 	if (win->flags.fixedSize && !win->flags.constrained) {
@@ -412,6 +413,7 @@ static void relayout(_Window *win)
 	}
 	W_RelayoutBox(win->layout);
 	updateHints(win);
+	W_EndLayout(win->view->screen);
 }
 
 static void fontsChanged(void *self, WMNotification *notif)

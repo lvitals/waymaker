@@ -182,6 +182,7 @@ typedef struct W_View {
 	W_ViewDelegate *delegate;
 	const WMMeasureProcs *measure;	/* how its widget measures itself (layout.c); NULL: it does not */
 	W_LayoutParams layout;	/* where its container puts it */
+	WMSize lastPreferred;	/* what it measured last (WMGetWidgetPreferredSize): changed, its window again */
 	struct W_View *nextResponder;
 
 	WMColor *backColor;
@@ -265,6 +266,7 @@ typedef struct W_View {
 		unsigned int zoomResizes:1;	/* top level: zooming grows the window instead of the content reflowing */
 		unsigned int refusesKeyboard:1;	/* top level: never the key window (WMSetWindowRefusesKeyboard) */
 		unsigned int layoutPending:1;	/* hidden when its boxes were to be laid out: they are, when it shows */
+		unsigned int layoutQueued:1;	/* in the screen's layout queue */
 	} flags;
 } W_View;
 
@@ -359,6 +361,8 @@ typedef struct W_Screen {
 	WMPixmap *applicationIconPixmap;
 
 	WMArray *topLevels;	/* WMView*, creation order */
+	WMArray *layoutQueue;	/* views whose size may have changed (W_InvalidateLayout), retained; checked once per flush */
+	int layoutDepth;	/* a layout running: what it changes is its answer, not a reason for another */
 
 	WMView *pointerWindow;	/* top level under the pointer */
 	WMView *pointerView;	/* deepest view under the pointer */
@@ -678,6 +682,20 @@ void W_RelayoutBox(WMWidget *box);	/* again, even at the same size (texts change
 void W_RelayoutBoxesIn(W_View *view);	/* the boxes under a view, however deep; the hidden ones when they show */
 void W_BoxChildChanged(W_View *view);	/* shown, hidden or its layout parameters changed: its boxes again */
 void W_BoxForgetView(WMWidget *box, W_View *view);	/* out of the box (moved to another parent), the box laid out again */
+
+/*
+ * Layout by invalidation (layout.c). A setter that may change what a widget
+ * needs (a text, a font, an image) calls W_InvalidateLayout: the view is
+ * only queued. Once per loop iteration, before anything is painted
+ * (WMFlushScreen), W_RunLayout measures each queued view again and lays out
+ * the windows of the ones whose size changed, once each. While a layout
+ * runs (W_BeginLayout) invalidations are ignored: what a layout changes
+ * (a text cut to fit) answers it and asks for no other, so nothing cycles.
+ */
+void W_InvalidateLayout(W_View *view);
+void W_RunLayout(WMScreen *scr);
+void W_BeginLayout(WMScreen *scr);
+void W_EndLayout(WMScreen *scr);
 
 /* a grid (layoutgrid.c): the layout manager of a grid box, knowing only the views it places */
 typedef struct W_GridSpec {

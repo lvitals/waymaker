@@ -344,19 +344,29 @@ static W_GridSpec gridSpec(Box *box)
 	return spec;
 }
 
+static void arrangeLinear(Box *box);
+
+/* laid out: what its widgets change meanwhile (a text cut to fit) asks for no other layout */
 static void rearrange(Box *box)
+{
+	forgetDead(box);
+	W_BeginLayout(box->view->screen);
+	if (box->columns > 0) {
+		W_GridSpec spec = gridSpec(box);
+
+		W_GridArrange(box->view, box->subviews, &spec);
+	} else {
+		arrangeLinear(box);
+	}
+	W_EndLayout(box->view->screen);
+}
+
+static void arrangeLinear(Box *box)
 {
 	int count, i;
 	int total, pos, w, h;
 	int *sizes;
 
-	forgetDead(box);
-	if (box->columns > 0) {
-		W_GridSpec spec = gridSpec(box);
-
-		W_GridArrange(box->view, box->subviews, &spec);
-		return;
-	}
 	if ((count = WMGetArrayItemCount(box->subviews)) == 0)
 		return;
 	alignFormLabels(box);

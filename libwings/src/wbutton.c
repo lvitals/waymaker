@@ -459,6 +459,7 @@ void WMSetButtonImage(WMButton *bPtr, WMPixmap *image)
 	bPtr->image = image;
 	updateDisabledImage(bPtr);
 	redisplay(bPtr);
+	W_InvalidateLayout(bPtr->view);
 }
 
 void WMSetButtonAltImage(WMButton *bPtr, WMPixmap *image)
@@ -467,12 +468,14 @@ void WMSetButtonAltImage(WMButton *bPtr, WMPixmap *image)
 	WMReleasePixmap(bPtr->altImage);
 	bPtr->altImage = image;
 	redisplay(bPtr);
+	W_InvalidateLayout(bPtr->view);
 }
 
 void WMSetButtonImagePosition(WMButton *bPtr, WMImagePosition position)
 {
 	bPtr->flags.imagePosition = position;
 	redisplay(bPtr);
+	W_InvalidateLayout(bPtr->view);
 }
 
 void WMSetButtonFont(WMButton *bPtr, WMFont *font)
@@ -481,6 +484,7 @@ void WMSetButtonFont(WMButton *bPtr, WMFont *font)
 	WMReleaseFont(bPtr->font);
 	bPtr->font = font;
 	redisplay(bPtr);
+	W_InvalidateLayout(bPtr->view);
 }
 
 /* the widest line of a caption */
@@ -539,6 +543,7 @@ void WMSetButtonText(WMButton *bPtr, const char *text)
 	wfree(bPtr->caption);
 	bPtr->caption = text ? wstrdup(text) : NULL;
 	redisplay(bPtr);
+	W_InvalidateLayout(bPtr->view);
 }
 
 char *WMGetButtonText(WMButton *bPtr)
@@ -551,6 +556,7 @@ void WMSetButtonAltText(WMButton *bPtr, const char *text)
 	wfree(bPtr->altCaption);
 	bPtr->altCaption = text ? wstrdup(text) : NULL;
 	redisplay(bPtr);
+	W_InvalidateLayout(bPtr->view);
 }
 
 void WMSetButtonTextColor(WMButton *bPtr, WMColor *color)

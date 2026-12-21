@@ -113,6 +113,7 @@ void WMSetLabelWraps(WMLabel *lPtr, Bool flag)
 {
 	lPtr->noWrap = !flag;
 	W_InvalidateView(lPtr->view);
+	W_InvalidateLayout(lPtr->view);
 }
 
 void WMSetLabelImage(WMLabel *lPtr, WMPixmap *image)
@@ -121,6 +122,7 @@ void WMSetLabelImage(WMLabel *lPtr, WMPixmap *image)
 	WMReleasePixmap(lPtr->image);
 	lPtr->image = image;
 	W_InvalidateView(lPtr->view);
+	W_InvalidateLayout(lPtr->view);
 }
 
 WMPixmap *WMGetLabelImage(WMLabel *lPtr)
@@ -137,6 +139,7 @@ void WMSetLabelImagePosition(WMLabel *lPtr, WMImagePosition position)
 {
 	lPtr->imagePosition = position;
 	W_InvalidateView(lPtr->view);
+	W_InvalidateLayout(lPtr->view);
 }
 
 void WMSetLabelTextAlignment(WMLabel *lPtr, WMAlignment alignment)
@@ -149,6 +152,7 @@ void WMSetLabelRelief(WMLabel *lPtr, WMReliefType relief)
 {
 	lPtr->relief = relief;
 	W_InvalidateView(lPtr->view);
+	W_InvalidateLayout(lPtr->view);
 }
 
 void WMSetLabelText(WMLabel *lPtr, const char *text)
@@ -160,6 +164,7 @@ void WMSetLabelText(WMLabel *lPtr, const char *text)
 	wfree(lPtr->caption);
 	lPtr->caption = text ? wstrdup(text) : NULL;
 	W_InvalidateView(lPtr->view);
+	W_InvalidateLayout(lPtr->view);
 }
 
 WMFont *WMGetLabelFont(WMLabel *lPtr)
@@ -173,6 +178,7 @@ void WMSetLabelFont(WMLabel *lPtr, WMFont *font)
 	WMReleaseFont(lPtr->font);
 	lPtr->font = font;
 	W_InvalidateView(lPtr->view);
+	W_InvalidateLayout(lPtr->view);
 }
 
 void WMSetLabelTextColor(WMLabel *lPtr, WMColor *color)

@@ -1079,6 +1079,7 @@ void WMSetTextFieldBordered(WMTextField *tPtr, Bool bordered)
 {
 	tPtr->flags.bordered = bordered ? 1 : 0;
 	redisplay(tPtr);
+	W_InvalidateLayout(tPtr->view);
 }
 
 void WMSetTextFieldBeveled(WMTextField *tPtr, Bool flag)
@@ -1149,6 +1150,7 @@ void WMSetTextFieldIcon(WMTextField *tPtr, WMTextFieldIconPosition where, WMPixm
 		tPtr->pressedIcon = -1;
 	ensureCursorVisible(tPtr);
 	redisplay(tPtr);
+	W_InvalidateLayout(tPtr->view);
 }
 
 WMRange WMGetTextFieldSelectedRange(WMTextField *tPtr)
@@ -1202,6 +1204,7 @@ void WMSetTextFieldFont(WMTextField *tPtr, WMFont *font)
 	tPtr->font = font;
 	ensureCursorVisible(tPtr);
 	redisplay(tPtr);
+	W_InvalidateLayout(tPtr->view);
 }
 
 WMFont *WMGetTextFieldFont(WMTextField *tPtr)

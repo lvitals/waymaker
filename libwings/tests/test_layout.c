@@ -225,6 +225,74 @@ static void testReparentLeavesBox(void)
 	WMDestroyWidget(win);
 }
 
+/* layout by invalidation: a setter only queues; the flush lays out where a size changed, once,
+ * and what a layout changes asks for no other */
+static int probeMeasured;
+
+static WMSize probePreferred(WMWidget *w)
+{
+	(void)w;
+	probeMeasured++;
+	return wmksize(20, 20);
+}
+
+static const WMMeasureProcs probeProcs = { NULL, probePreferred, NULL };
+
+static void cutToFit(WMWidget *w, void *data)
+{
+	char text[64];
+	int letters = (int)WMGetViewSize(WMWidgetView(w)).width / 8;
+
+	(void)data;
+	snprintf(text, sizeof(text), "%.*s", WMIN(letters, 60), "a text cut to the width it gets, again and again");
+	WMSetLabelText((WMLabel *)w, text);
+}
+
+static void testLayoutByInvalidation(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win), *row = WMAddBoxRow(content, False);
+	WMLabel *l = WMCreateLabelWithText(row, "Short");
+	WMLabel *cut = WMCreateLabelWithText(content, "x");
+	WMWidget *probe = WMCreateDrawingArea(row);
+	unsigned before;
+	int measured;
+
+	WMSetWidgetMeasureProcs(probe, &probeProcs);
+	WMAddBoxWidget(row, l, False, False);
+	WMAddBoxWidget(row, probe, False, False);
+	WMAddBoxWidget(content, cut, False, True);
+	WMResizeWidget(win, 200, 150);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	WMFlushScreen(tScreen);
+	before = sizeOf(l).width;
+	/* a longer text: laid out at the flush, no WMRelayoutWindow; the window grows to hold it */
+	WMSetLabelText(l, "A much, much longer text than it had before it");
+	CHECK_INT(sizeOf(l).width, before);	/* only queued */
+	WMFlushScreen(tScreen);
+	CHECK(sizeOf(l).width > before);
+	CHECK_INT(sizeOf(l).width, WMGetWidgetPreferredSize(l).width);
+	CHECK(sizeOf(win).width >= (unsigned)textWidth("A much, much longer text than it had before it"));
+	/* a text of the same size: nothing laid out again */
+	measured = probeMeasured;
+	WMSetLabelText(l, "A much, much longer text than it had before ti");
+	CHECK_INT(WMGetWidgetPreferredSize(l).width, sizeOf(l).width);	/* the same letters */
+	probeMeasured = measured;
+	WMFlushScreen(tScreen);
+	CHECK_INT(probeMeasured, measured);
+	/* a label that cuts its text to the width it gets: laid out, then nothing more */
+	WMSetWidgetResizeAction(cut, cutToFit, NULL);
+	WMResizeWidget(win, 420, 150);
+	WMFlushScreen(tScreen);
+	measured = probeMeasured;
+	WMFlushScreen(tScreen);
+	WMFlushScreen(tScreen);
+	CHECK_INT(probeMeasured, measured);
+	WMDestroyWidget(win);
+}
+
 static void testPopUpTakesItsLongestItem(void)
 {
 	WMWindow *win = WMCreateWindow(tScreen, "t");
@@ -742,6 +810,7 @@ int main(void)
 	RUN(testLayoutParams);
 	RUN(testGrid);
 	RUN(testReparentLeavesBox);
+	RUN(testLayoutByInvalidation);
 	RUN(testPopUpTakesItsLongestItem);
 	RUN(testRow);
 	RUN(testWindowMinimum);

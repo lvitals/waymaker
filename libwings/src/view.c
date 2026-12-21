@@ -519,6 +519,10 @@ void W_DestroyView(W_View *view)
 		return;
 	view->flags.destroying = 1;
 	W_RetainView(view);
+	if (view->flags.layoutQueued && view->screen->layoutQueue) {
+		view->flags.layoutQueued = 0;	/* gone: nothing of it to lay out */
+		WMRemoveFromArray(view->screen->layoutQueue, view);
+	}
 
 	/* children first (front to back keeps sibling order irrelevant) */
 	while (WMGetArrayItemCount(view->children) > 0) {

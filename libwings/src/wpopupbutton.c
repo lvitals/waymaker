@@ -769,6 +769,7 @@ void WMAddPopUpButtonItems(WMPopUpButton *bPtr, const char *const *titles, int c
 
 	for (i = 0; i < count; i++)
 		WMAddPopUpButtonItem(bPtr, titles[i]);
+	W_InvalidateLayout(bPtr->view);
 }
 
 void WMSetPopUpButtonPullsDown(WMPopUpButton *bPtr, Bool flag)
@@ -795,6 +796,7 @@ WMMenuItem *WMInsertPopUpButtonItem(WMPopUpButton *bPtr, int index, const char *
 	if (bPtr->selectedItemIndex >= index)
 		bPtr->selectedItemIndex++;
 	W_InvalidateView(bPtr->view);
+	W_InvalidateLayout(bPtr->view);
 	return item;
 }
 
@@ -808,6 +810,7 @@ void WMRemovePopUpButtonItem(WMPopUpButton *bPtr, int index)
 	else if (bPtr->selectedItemIndex > index)
 		bPtr->selectedItemIndex--;
 	W_InvalidateView(bPtr->view);
+	W_InvalidateLayout(bPtr->view);
 }
 
 void WMSetPopUpButtonItemEnabled(WMPopUpButton *bPtr, int index, Bool flag)
@@ -843,6 +846,7 @@ void WMSetPopUpButtonText(WMPopUpButton *bPtr, const char *text)
 	wfree(bPtr->caption);
 	bPtr->caption = text ? wstrdup(text) : NULL;
 	W_InvalidateView(bPtr->view);
+	W_InvalidateLayout(bPtr->view);
 }
 
 char *WMGetPopUpButtonItem(WMPopUpButton *bPtr, int index)

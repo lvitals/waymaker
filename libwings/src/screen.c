@@ -751,6 +751,7 @@ void WMFlushScreen(WMScreen *scr)
 
 	if (scr == NULL)
 		return;
+	W_RunLayout(scr);	/* the sizes first: what moves is painted where it goes */
 	WM_ITERATE_ARRAY(scr->topLevels, top, iter) {
 		W_FlushTopLevel(top);
 	}
