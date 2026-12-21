@@ -65,7 +65,10 @@ size and never gets smaller than its content (`WMSetWindowLayout`): a
 longer text, another language or a larger font move the widgets instead
 of cutting them; `WMRelayoutWindow` after changing texts. A size of one's
 own, for a drawing area or to line up a column of labels:
-`WMSetWidgetPreferredSize`. Texts that wrap are as tall as they need at the
+`WMSetWidgetPreferredSize`. A widget of one's own that measures what it shows
+(a size that follows its content, a height that follows its width) gives
+its view `WMMeasureProcs` with `WMSetWidgetMeasureProcs`, as each widget of
+libwings does when it is made. Texts that wrap are as tall as they need at the
 width they get (a label, a switch, a row, a titled frame filled by a box).
 The alert, input, font, color and file panels are built this way. `examples/layout.c` is the window to start
 from; `tests/test_layout.c` holds the rules.

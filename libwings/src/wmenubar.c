@@ -13,6 +13,9 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static const WMMeasureProcs measureProcs = { NULL, preferredSize, NULL };
+
 #include <ctype.h>
 
 #define PAD_X	9	/* around a title, at each side */
@@ -231,6 +234,7 @@ WMMenuBar *WMCreateMenuBar(WMWidget *parent)
 	bar->widgetClass = WC_MenuBar;
 	bar->view = W_CreateView(W_VIEW(parent));
 	bar->view->self = bar;
+	bar->view->measure = &measureProcs;
 	bar->items = WMCreateArrayWithDestructor(4, freeItem);
 	bar->open = -1;
 	bar->hover = -1;
@@ -347,7 +351,7 @@ Bool WMMenuBarHandleKey(WMMenuBar *bar, WMEvent *event)
 	return False;
 }
 
-WMSize W_MenuBarPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	MenuBar *bar = (MenuBar *)w;
 	BarItem *last = itemAt(bar, WMGetArrayItemCount(bar->items) - 1);

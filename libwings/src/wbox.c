@@ -18,6 +18,10 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static int heightForWidth(WMWidget *w, int width);
+static const WMMeasureProcs measureProcs = { NULL, preferredSize, heightForWidth };
+
 #define DEFAULT_SIZE 40	/* until it is laid out */
 
 typedef struct {
@@ -344,7 +348,7 @@ void W_RelayoutBox(WMWidget *w)
 	W_RelayoutBoxesIn(box->view);
 }
 
-WMSize W_BoxPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	Box *box = (Box *)w;
 	int count = WMGetArrayItemCount(box->subviews), i, along = 0, cross = 0, shown = 0, largest = 0;
@@ -391,7 +395,7 @@ WMSize W_BoxPreferredSize(WMWidget *w)
  * up its rows at that width; a row gives each its width as it would lay
  * them out, and is as tall as the tallest of them at its width.
  */
-int W_BoxHeightForWidth(WMWidget *w, int width)
+static int heightForWidth(WMWidget *w, int width)
 {
 	Box *box = (Box *)w;
 	int count = WMGetArrayItemCount(box->subviews), inner = width - 2 * box->borderWidth, i, h = 0, t, f;
@@ -453,6 +457,7 @@ WMBox *WMCreateBox(WMWidget *parent)
 	box->widgetClass = WC_Box;
 	box->view = W_CreateView(W_VIEW(parent));
 	box->view->self = box;
+	box->view->measure = &measureProcs;
 	box->view->delegate = &boxDelegate;
 	box->subviews = WMCreateArrayWithDestructor(4, wfree);
 	WMCreateEventHandler(box->view, StructureNotifyMask, handleEvents, box);

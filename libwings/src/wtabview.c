@@ -11,6 +11,11 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static int heightForWidth(WMWidget *w, int width);
+static Bool measuresItself(WMWidget *w);
+static const WMMeasureProcs measureProcs = { measuresItself, preferredSize, heightForWidth };
+
 /*
  * Geometry of a tab, left to right: a slanted side of TAB_SLANT pixels,
  * TAB_PADDING of room, the label, TAB_PADDING, the other slanted side.
@@ -692,6 +697,7 @@ WMTabView *WMCreateTabView(WMWidget *parent)
 	tPtr->widgetClass = WC_TabView;
 	tPtr->view = W_CreateView(W_VIEW(parent));
 	tPtr->view->self = tPtr;
+	tPtr->view->measure = &measureProcs;
 	tPtr->view->delegate = &tabDelegate;
 	tPtr->items = WMCreateArray(8);
 	tPtr->selectedItem = -1;
@@ -1038,7 +1044,7 @@ static int tabsWidth(TabView *tPtr)
 	return hasTabs(tPtr) ? total + 2 * (underlined(tPtr) ? 0 : SIDE_MARGIN) + overlap(tPtr) : 0;
 }
 
-WMSize W_TabViewPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	TabView *tPtr = (TabView *)w;
 	int i, b = pageBorder(tPtr), width = 0, height = 0;
@@ -1059,7 +1065,7 @@ WMSize W_TabViewPreferredSize(WMWidget *w)
 }
 
 /* at this width the pages wrap their texts: as tall as the tallest of them */
-int W_TabViewHeightForWidth(WMWidget *w, int width)
+static int heightForWidth(WMWidget *w, int width)
 {
 	TabView *tPtr = (TabView *)w;
 	int i, b = pageBorder(tPtr), inner = width - 3 * b, height = 0;
@@ -1077,7 +1083,7 @@ int W_TabViewHeightForWidth(WMWidget *w, int width)
 }
 
 /* it measures itself when each of its pages does (boxes...); else it keeps the size it was given */
-Bool W_TabViewMeasures(WMWidget *w)
+static Bool measuresItself(WMWidget *w)
 {
 	TabView *tPtr = (TabView *)w;
 	int i;

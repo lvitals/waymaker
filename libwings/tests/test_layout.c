@@ -9,7 +9,7 @@
 #include "WINGsP.h"
 
 /* the height the switch needs at its width */
-#define W_ButtonHeightForWidthForTest(b) W_ButtonHeightForWidth((b), (int)WMGetViewSize(WMWidgetView(b)).width)
+#define W_ButtonHeightForWidthForTest(b) W_PreferredHeightForWidth((b), (int)WMGetViewSize(WMWidgetView(b)).width)
 
 static WMSize sizeOf(WMWidget *w)
 {
@@ -56,6 +56,46 @@ static void testOwnSize(void)
 	p = WMGetWidgetPreferredSize(l);
 	CHECK_INT(p.width, 200);
 	CHECK((int)p.height >= (int)WMFontHeight(WMDefaultSystemFont(tScreen)));
+	WMDestroyWidget(win);
+}
+
+/* a widget of a program measures itself through procs of its own: as wide as it is tall, wider
+ * than it is tall at a narrow width, and laid out by a box at that size */
+static WMSize squarePreferred(WMWidget *w)
+{
+	(void)w;
+	return wmksize(30, 30);
+}
+
+static int squareHeightForWidth(WMWidget *w, int width)
+{
+	(void)w;
+	return 900 / (width > 0 ? width : 1);
+}
+
+static const WMMeasureProcs squareProcs = { NULL, squarePreferred, squareHeightForWidth };
+
+static void testOwnMeasureProcs(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win);
+	WMWidget *area = WMCreateDrawingArea(content), *plain = WMCreateDrawingArea(content);
+
+	CHECK(!W_WidgetMeasures(area));
+	WMSetWidgetMeasureProcs(area, &squareProcs);
+	CHECK(W_WidgetMeasures(area));
+	CHECK_INT(WMGetWidgetPreferredSize(area).width, 30);
+	CHECK_INT(WMGetWidgetHeightForWidth(area, 10), 90);
+	WMSetWidgetPreferredSize(area, 15, 0);	/* one side given: the other at that width */
+	CHECK_INT(WMGetWidgetPreferredSize(area).height, 60);
+	WMSetWidgetPreferredSize(area, 0, 0);
+	WMAddBoxWidget(content, area, False, False);
+	WMAddBoxWidget(content, plain, False, False);
+	WMResizeWidget(win, 300, 200);
+	WMRealizeWidget(win);
+	WMMapWidget(win);
+	CHECK_INT(sizeOf(area).height, 30);
+	CHECK(!W_WidgetMeasures(plain));
 	WMDestroyWidget(win);
 }
 
@@ -572,6 +612,7 @@ int main(void)
 	tOpenScreen();
 	RUN(testButtonFitsItsText);
 	RUN(testOwnSize);
+	RUN(testOwnMeasureProcs);
 	RUN(testPopUpTakesItsLongestItem);
 	RUN(testRow);
 	RUN(testWindowMinimum);

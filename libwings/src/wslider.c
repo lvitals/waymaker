@@ -5,6 +5,9 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static const WMMeasureProcs measureProcs = { NULL, preferredSize, NULL };
+
 #define GRIP_MIN_KNOB 10	/* a knob this thick or more shows its grip lines */
 #define KEY_STEPS 20	/* the arrow keys move a twentieth of the range */
 #define DEFAULT_MAX 100
@@ -348,6 +351,7 @@ WMSlider *WMCreateSlider(WMWidget *parent)
 	sPtr->widgetClass = WC_Slider;
 	sPtr->view = W_CreateView(W_VIEW(parent));
 	sPtr->view->self = sPtr;
+	sPtr->view->measure = &measureProcs;
 	sPtr->view->delegate = &sliderDelegate;
 	sPtr->view->flags.acceptsFocus = 1;
 	sPtr->minValue = 0;
@@ -449,7 +453,7 @@ void WMSetSliderImage(WMSlider *sPtr, WMPixmap *pixmap)
 	W_InvalidateView(sPtr->view);
 }
 
-WMSize W_SliderPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	Slider *sPtr = (Slider *)w;
 	WMSize size;

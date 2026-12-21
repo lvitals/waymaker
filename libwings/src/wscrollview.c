@@ -5,6 +5,9 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static const WMMeasureProcs measureProcs = { NULL, preferredSize, NULL };
+
 #define SCROLLER_WIDTH 20
 #define DEFAULT_LINE_SCROLL 4	/* pixels, until the content says its line */
 #define DEFAULT_WIDTH 200	/* until it is placed */
@@ -255,6 +258,7 @@ WMScrollView *WMCreateScrollView(WMWidget *parent)
 	sPtr->widgetClass = WC_ScrollView;
 	sPtr->view = W_CreateView(W_VIEW(parent));
 	sPtr->view->self = sPtr;
+	sPtr->view->measure = &measureProcs;
 	sPtr->view->delegate = &scrollViewDelegate;
 	sPtr->viewport = W_CreateView(sPtr->view);
 	sPtr->viewport->flags.handlesWheel = 1;
@@ -275,7 +279,7 @@ WMScrollView *WMCreateScrollView(WMWidget *parent)
 	return sPtr;
 }
 
-WMSize W_ScrollViewPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	ScrollView *sPtr = (ScrollView *)w;
 	WMFont *font = sPtr->view->screen->normalFont;

@@ -1094,6 +1094,21 @@ WMView *WMViewAtPoint(WMView *topLevel, int x, int y);	/* deepest mapped view */
 /* registers a widget class for custom widgets (returns the class id) */
 int W_RegisterUserWidget(void);
 
+/*
+ * How a widget measures itself for the boxes that lay it out: each widget
+ * of libwings sets its own when it is made, one of a program sets it with
+ * WMSetWidgetMeasureProcs. A widget without them keeps the size it was
+ * given (WMSetWidgetPreferredSize).
+ */
+typedef struct WMMeasureProcs {
+	Bool (*measures)(WMWidget *w);	/* NULL: always; False now: the size it was given */
+	WMSize (*preferredSize)(WMWidget *w);	/* the size it needs for what it shows */
+	int (*heightForWidth)(WMWidget *w, int width);	/* NULL, or -1: as tall at any width */
+} WMMeasureProcs;
+
+/* procs stay the caller's (a static table) */
+void WMSetWidgetMeasureProcs(WMWidget *w, const WMMeasureProcs *procs);
+
 /* ------------------------------------------------------------------ */
 /* Balloons (tooltips)                                                */
 /* ------------------------------------------------------------------ */

@@ -5,6 +5,11 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static int heightForWidth(WMWidget *w, int width);
+static Bool measuresItself(WMWidget *w);
+static const WMMeasureProcs measureProcs = { measuresItself, preferredSize, heightForWidth };
+
 typedef struct W_Frame {
 	W_Class widgetClass;
 	W_View *view;
@@ -110,6 +115,7 @@ WMFrame *WMCreateFrame(WMWidget *parent)
 	fPtr->widgetClass = WC_Frame;
 	fPtr->view = W_CreateView(W_VIEW(parent));
 	fPtr->view->self = fPtr;
+	fPtr->view->measure = &measureProcs;
 	fPtr->relief = DEFAULT_RELIEF;
 	fPtr->titlePosition = DEFAULT_TITLE_POSITION;
 	WMSetViewPaintProc(fPtr->view, paintFrame, fPtr);
@@ -152,4 +158,53 @@ void WMSetFrameTitleColor(WMFrame *fPtr, WMColor *color)
 	WMReleaseColor(fPtr->textColor);
 	fPtr->textColor = color;
 	W_InvalidateView(fPtr->view);
+}
+
+/* --- what it needs (layout.c): a frame filled by a box, the box and its edges ------------------ */
+
+/* the one view inside it that fills it and measures itself (a box): its content */
+static W_View *content(W_View *frame)
+{
+	W_View *child, *found = NULL;
+	WMArrayIterator iter;
+
+	WM_ITERATE_ARRAY(frame->children, child, iter) {
+		if (!child->flags.expandsToParent || child->self == NULL || !W_WidgetMeasures(child->self))
+			continue;
+		if (found)
+			return NULL;
+		found = child;
+	}
+	return found;
+}
+
+static Bool measuresItself(WMWidget *w)
+{
+	return content(W_VIEW(w)) != NULL;
+}
+
+static WMSize preferredSize(WMWidget *w)
+{
+	W_View *c = content(W_VIEW(w));
+	WMSize size;
+
+	if (c == NULL)
+		return W_VIEW(w)->size;
+	size = WMGetWidgetPreferredSize(c->self);
+	size.width += (unsigned)(c->expandLeft + c->expandRight);
+	size.height += (unsigned)(c->expandTop + c->expandBottom);
+	return size;
+}
+
+static int heightForWidth(WMWidget *w, int width)
+{
+	W_View *c = content(W_VIEW(w));
+	int h;
+
+	if (c == NULL)
+		return -1;
+	h = W_PreferredHeightForWidth(c->self, width - c->expandLeft - c->expandRight);
+	if (h < 0)
+		h = (int)WMGetWidgetPreferredSize(c->self).height;
+	return h + c->expandTop + c->expandBottom;
 }

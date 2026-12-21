@@ -9,6 +9,9 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static const WMMeasureProcs measureProcs = { NULL, preferredSize, NULL };
+
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -176,6 +179,7 @@ WMColorWell *WMCreateColorWell(WMWidget *parent)
 	cPtr->widgetClass = WC_ColorWell;
 	cPtr->view = W_CreateView(W_VIEW(parent));
 	cPtr->view->self = cPtr;
+	cPtr->view->measure = &measureProcs;
 	cPtr->view->delegate = &wellDelegate;
 	cPtr->colorView = W_CreateView(cPtr->view);
 	cPtr->colorView->flags.transparent = 0;
@@ -205,7 +209,7 @@ WMColorWell *WMCreateColorWell(WMWidget *parent)
 	return cPtr;
 }
 
-WMSize W_ColorWellPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	WMSize size;
 

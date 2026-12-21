@@ -14,6 +14,10 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static int heightForWidth(WMWidget *w, int width);
+static const WMMeasureProcs measureProcs = { NULL, preferredSize, heightForWidth };
+
 typedef struct W_Button {
 	W_Class widgetClass;
 	W_View *view;
@@ -324,6 +328,7 @@ WMButton *WMCreateCustomButton(WMWidget *parent, int behaviourMask)
 	bPtr->widgetClass = WC_Button;
 	bPtr->view = W_CreateView(W_VIEW(parent));
 	bPtr->view->self = bPtr;
+	bPtr->view->measure = &measureProcs;
 
 	bPtr->flags.springLoaded = (behaviourMask & WBBSpringLoadedMask) != 0;
 	bPtr->flags.pushIn = (behaviourMask & WBBPushInMask) != 0;
@@ -746,7 +751,7 @@ Bool W_HandleButtonKeyEquivalent(W_View *top, WMEvent *event)
 }
 
 /* a push button: WMGetButtonPreferredWidth and a line of text; a switch or a radio: its mark and its text */
-WMSize W_ButtonPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	Button *bPtr = (Button *)w;
 	WMFont *font = bPtr->font ? bPtr->font : bPtr->view->screen->normalFont;
@@ -767,7 +772,7 @@ WMSize W_ButtonPreferredSize(WMWidget *w)
 			iw + (iw ? W_IMAGE_GAP : 0) + WMIN(text, measure) + 2 * W_TEXT_INSET;
 		height = WMAX(fh, ih) + 2 * W_LINE_PAD;
 		if (text > measure && bPtr->caption)
-			height = WMAX(height, W_ButtonHeightForWidth(bPtr, width));
+			height = WMAX(height, heightForWidth(bPtr, width));
 	} else {
 		width = (int)WMGetButtonPreferredWidth(bPtr);
 		height = WMAX(fh + WMControlPadding, ih + 2 * W_TEXT_INSET);
@@ -780,7 +785,7 @@ WMSize W_ButtonPreferredSize(WMWidget *w)
 }
 
 /* a switch or a radio whose text wraps beside its mark: how tall at this width; -1 for others */
-int W_ButtonHeightForWidth(WMWidget *w, int width)
+static int heightForWidth(WMWidget *w, int width)
 {
 	Button *bPtr = (Button *)w;
 	WMFont *font = bPtr->font ? bPtr->font : bPtr->view->screen->normalFont;

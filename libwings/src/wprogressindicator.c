@@ -5,6 +5,9 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static const WMMeasureProcs measureProcs = { NULL, preferredSize, NULL };
+
 #define METER_INSET 2	/* the meter inside its sunken edge */
 #define TICK_EVERY 5.0	/* a tick each so many percent */
 #define TICK_LONG 6	/* every other one long */
@@ -119,6 +122,7 @@ WMProgressIndicator *WMCreateProgressIndicator(WMWidget *parent)
 	pPtr->widgetClass = WC_ProgressIndicator;
 	pPtr->view = W_CreateView(W_VIEW(parent));
 	pPtr->view->self = pPtr;
+	pPtr->view->measure = &measureProcs;
 	pPtr->maxValue = 100;
 	WMSetViewPaintProc(pPtr->view, paintProgressIndicator, pPtr);
 	WMCreateEventHandler(pPtr->view, StructureNotifyMask, handleEvents, pPtr);
@@ -126,7 +130,7 @@ WMProgressIndicator *WMCreateProgressIndicator(WMWidget *parent)
 	return pPtr;
 }
 
-WMSize W_ProgressIndicatorPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	WMSize size;
 

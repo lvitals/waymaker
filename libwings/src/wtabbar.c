@@ -20,6 +20,9 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static const WMMeasureProcs measureProcs = { NULL, preferredSize, NULL };
+
 #include <stdlib.h>
 
 #define PAD_L	10	/* before the icon */
@@ -454,6 +457,7 @@ WMTabBar *WMCreateTabBar(WMWidget *parent)
 	bar->widgetClass = WC_TabBar;
 	bar->view = W_CreateView(W_VIEW(parent));
 	bar->view->self = bar;
+	bar->view->measure = &measureProcs;
 	bar->view->delegate = &tabBarDelegate;
 	bar->selected = bar->hover = bar->pressed = bar->dragging = -1;
 	WMSetViewPaintProc(bar->view, paintBar, bar);
@@ -728,7 +732,7 @@ WMRect WMGetTabBarItemRect(WMTabBar *bar, int index)
 	return r;
 }
 
-WMSize W_TabBarPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	TabBar *bar = (TabBar *)w;
 	WMSize size;

@@ -19,6 +19,9 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static const WMMeasureProcs measureProcs = { NULL, preferredSize, NULL };
+
 #include <math.h>
 
 #define DEFAULT_WIDTH 60
@@ -356,7 +359,7 @@ static void openMenu(PopUpButton *bPtr)
 	int count = itemCount(bPtr), h = (int)bPtr->view->size.height, sh, total, row, rows;
 	WMPoint pos = WMGetViewScreenPosition(bPtr->view);
 	WMScreen *scr = bPtr->view->screen;
-	unsigned width = WMAX(bPtr->view->size.width, W_PopUpButtonPreferredSize(bPtr).width);
+	unsigned width = WMAX(bPtr->view->size.width, preferredSize(bPtr).width);
 	WMRect area;
 	int y, spanTop, spanBottom;
 
@@ -728,6 +731,7 @@ WMPopUpButton *WMCreatePopUpButton(WMWidget *parent)
 	bPtr->widgetClass = WC_PopUpButton;
 	bPtr->view = W_CreateView(W_VIEW(parent));
 	bPtr->view->self = bPtr;
+	bPtr->view->measure = &measureProcs;
 	bPtr->view->flags.acceptsFocus = 1;
 	bPtr->caption = wstrdup("");
 	bPtr->flags.enabled = 1;
@@ -910,7 +914,7 @@ Bool WMIsPopUpButtonMenuVisible(WMPopUpButton *bPtr)
 }
 
 /* the widest of its items (and its caption) beside the indicator */
-WMSize W_PopUpButtonPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	PopUpButton *bPtr = (PopUpButton *)w;
 	WMScreen *scr = bPtr->view->screen;

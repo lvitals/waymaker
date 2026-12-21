@@ -15,6 +15,9 @@
 #include "grapheme.h"
 #include "shape.h"
 
+static WMSize preferredSize(WMWidget *w);
+static const WMMeasureProcs measureProcs = { NULL, preferredSize, NULL };
+
 #include <ctype.h>
 #include <stdint.h>
 
@@ -995,6 +998,7 @@ WMTextField *WMCreateTextField(WMWidget *parent)
 	tPtr->widgetClass = WC_TextField;
 	tPtr->view = W_CreateView(W_VIEW(parent));
 	tPtr->view->self = tPtr;
+	tPtr->view->measure = &measureProcs;
 	tPtr->view->delegate = &textFieldDelegate;
 	tPtr->view->flags.acceptsFocus = 1;
 	tPtr->view->flags.handlesTab = 1;
@@ -1222,7 +1226,7 @@ WMTextFieldDelegate *WMGetTextFieldDelegate(WMTextField *tPtr)
 }
 
 /* room for about twenty letters; a field usually expands with its row */
-WMSize W_TextFieldPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	TextField *tPtr = (TextField *)w;
 	WMFont *font = tPtr->font ? tPtr->font : tPtr->view->screen->normalFont;

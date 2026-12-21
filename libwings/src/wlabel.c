@@ -5,6 +5,10 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static int heightForWidth(WMWidget *w, int width);
+static const WMMeasureProcs measureProcs = { NULL, preferredSize, heightForWidth };
+
 typedef struct W_Label {
 	W_Class widgetClass;
 	W_View *view;
@@ -85,6 +89,7 @@ WMLabel *WMCreateLabel(WMWidget *parent)
 	lPtr->widgetClass = WC_Label;
 	lPtr->view = W_CreateView(W_VIEW(parent));
 	lPtr->view->self = lPtr;
+	lPtr->view->measure = &measureProcs;
 	lPtr->textColor = NULL;	/* the palette's text, or what reads on a color of its own */
 	lPtr->alignment = WALeft;
 	lPtr->relief = WRFlat;
@@ -379,7 +384,7 @@ void WMSelectLabelText(WMLabel *lPtr, WMRange range)
 }
 
 /* the text on its lines and the image beside it, inside the relief (W_PaintTextAndImage) */
-WMSize W_LabelPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	Label *lPtr = (Label *)w;
 	WMFont *font = lPtr->font ? lPtr->font : lPtr->view->screen->normalFont;
@@ -434,7 +439,7 @@ WMSize W_LabelPreferredSize(WMWidget *w)
 }
 
 /* a text that wraps, laid in a column of this width: how tall; -1 when it does not wrap */
-int W_LabelHeightForWidth(WMWidget *w, int width)
+static int heightForWidth(WMWidget *w, int width)
 {
 	Label *lPtr = (Label *)w;
 	WMFont *font = lPtr->font ? lPtr->font : lPtr->view->screen->normalFont;

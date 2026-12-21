@@ -164,6 +164,7 @@ typedef struct W_View {
 
 	WMArray *eventHandlers;
 	W_ViewDelegate *delegate;
+	const WMMeasureProcs *measure;	/* how its widget measures itself (layout.c); NULL: it does not */
 	struct W_View *nextResponder;
 
 	WMColor *backColor;
@@ -653,27 +654,7 @@ typedef enum {
 #define W_WHEEL_LINES 3	/* a wheel turn scrolls this many lines */
 
 
-/* --- layout (layout.c): the size each widget needs for what it shows --- */
-WMSize W_LabelPreferredSize(WMWidget *label);
-WMSize W_ButtonPreferredSize(WMWidget *button);
-WMSize W_PopUpButtonPreferredSize(WMWidget *button);
-WMSize W_TextFieldPreferredSize(WMWidget *field);
-WMSize W_SliderPreferredSize(WMWidget *slider);
-WMSize W_MenuBarPreferredSize(WMWidget *bar);
-WMSize W_TabBarPreferredSize(WMWidget *bar);
-WMSize W_TabViewPreferredSize(WMWidget *tabView);	/* its largest page under its tabs */
-Bool W_TabViewMeasures(WMWidget *tabView);	/* each of its pages measures itself */
-WMSize W_ListPreferredSize(WMWidget *list);
-WMSize W_ProgressIndicatorPreferredSize(WMWidget *indicator);
-WMSize W_ColorWellPreferredSize(WMWidget *well);
-WMSize W_ScrollViewPreferredSize(WMWidget *scrollView);	/* a few rows of text, its scrollers and edge */
-WMSize W_TextPreferredSize(WMWidget *text);	/* a few lines at a comfortable measure, its ruler and scrollers */
-WMSize W_BoxPreferredSize(WMWidget *box);
-/* the height at this width of what wraps (a label's text); -1: the preferred one */
-int W_LabelHeightForWidth(WMWidget *label, int width);
-int W_ButtonHeightForWidth(WMWidget *button, int width);
-int W_BoxHeightForWidth(WMWidget *box, int width);
-int W_TabViewHeightForWidth(WMWidget *tabView, int width);
+/* --- layout (layout.c): the size each widget needs, through the WMMeasureProcs of its view --- */
 int W_PreferredHeightForWidth(WMWidget *w, int width);
 Bool W_WidgetMeasures(WMWidget *w);	/* False: its size is the one it was given */
 void W_RelayoutBox(WMWidget *box);	/* again, even at the same size (texts changed) */

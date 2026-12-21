@@ -19,6 +19,9 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static const WMMeasureProcs measureProcs = { NULL, preferredSize, NULL };
+
 #include <ctype.h>
 #include <stdint.h>
 #include <strings.h>
@@ -1910,6 +1913,7 @@ WMText *WMCreateTextForDocumentType(WMWidget *parent, WMAction *parser, WMAction
 	tPtr->widgetClass = WC_Text;
 	tPtr->view = W_CreateView(W_VIEW(parent));
 	tPtr->view->self = tPtr;
+	tPtr->view->measure = &measureProcs;
 	tPtr->view->delegate = &textDelegate;
 	tPtr->view->flags.acceptsFocus = 1;
 	tPtr->view->flags.handlesTab = 1;
@@ -1951,7 +1955,7 @@ WMText *WMCreateTextForDocumentType(WMWidget *parent, WMAction *parser, WMAction
 	return tPtr;
 }
 
-WMSize W_TextPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	Text *tPtr = (Text *)w;
 	WMFont *font = tPtr->dFont ? tPtr->dFont : tPtr->view->screen->normalFont;

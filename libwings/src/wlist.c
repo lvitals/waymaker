@@ -13,6 +13,9 @@
  */
 #include "WINGsP.h"
 
+static WMSize preferredSize(WMWidget *w);
+static const WMMeasureProcs measureProcs = { NULL, preferredSize, NULL };
+
 #include <ctype.h>
 #include <stdlib.h>
 #include <strings.h>
@@ -1223,6 +1226,7 @@ WMList *WMCreateList(WMWidget *parent)
 	lPtr->view->scrollBy = touchScroll;
 	lPtr->view->scrollData = lPtr;
 	lPtr->view->self = lPtr;
+	lPtr->view->measure = &measureProcs;
 	lPtr->view->delegate = &listDelegate;
 	lPtr->view->flags.acceptsFocus = 1;
 	lPtr->flags.focusHighlight = 1;
@@ -1272,7 +1276,7 @@ Bool WMIsListFirstRowStuck(WMList *lPtr)
 
 /* its longest item (up to about twenty letters, then it scrolls sideways no more: it cuts) beside its
  * scroller, five rows tall: a list usually expands with its column */
-WMSize W_ListPreferredSize(WMWidget *w)
+static WMSize preferredSize(WMWidget *w)
 {
 	List *lPtr = (List *)w;
 	WMFont *font = lPtr->view->screen->normalFont;
