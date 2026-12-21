@@ -543,7 +543,12 @@ void W_DestroyView(W_View *view)
 	if (view->flags.layoutQueued && view->screen->layoutQueue) {
 		view->flags.layoutQueued = 0;	/* gone: nothing of it to lay out */
 		WMRemoveFromArray(view->screen->layoutQueue, view);
+		if (WMGetArrayItemCount(view->screen->layoutQueue) == 0) {	/* nothing left to lay out: no queue */
+			WMFreeArray(view->screen->layoutQueue);
+			view->screen->layoutQueue = NULL;
+		}
 	}
+	W_LeaveSameWidth(view);	/* the others of its group as wide as the widest of them, not of it */
 
 	/* children first (front to back keeps sibling order irrelevant) */
 	while (WMGetArrayItemCount(view->children) > 0) {

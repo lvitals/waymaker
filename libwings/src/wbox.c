@@ -39,7 +39,7 @@ typedef struct W_Box {
 	unsigned int horizontal:1;
 	unsigned int homogeneous:1;	/* WMSetBoxHomogeneous: every subview as large as the largest */
 	int columns;	/* a grid box (WMCreateGridBox): its columns, laid out by layoutgrid.c; 0 a row or a column */
-	WMArray *formLabels;	/* WMAddFormRow: the labels of its rows, as wide as the widest (retained views) */
+	WMArray *formLabels;	/* WMAddFormRow: the labels of its rows (retained), one WMSetLayoutSameWidth group */
 } Box;
 
 /* the axis along the box and the one across it, as indexes of W_LayoutParams */
@@ -313,30 +313,6 @@ static int *distribute(Box *box, int count, int total, int across)
 	return sizes;
 }
 
-/*
- * The labels of the form rows as wide as the widest of them: a size given to
- * each in its row (its layout parameters), what a label measures left as its
- * own, so a text made longer is seen (W_InvalidateLayout) and lines them up
- * again
- */
-static void alignFormLabels(Box *box)
-{
-	W_View *v;
-	WMArrayIterator iter;
-	int widest = 0;
-
-	if (box->formLabels == NULL)
-		return;
-	WM_ITERATE_ARRAY(box->formLabels, v, iter)
-		if (!v->flags.dead)
-			widest = WMAX(widest, (int)WMGetWidgetPreferredSize(v->self).width);
-	WM_ITERATE_ARRAY(box->formLabels, v, iter) {
-		v->layout.sized |= 1u;	/* along its row (horizontal: axis 0) */
-		v->layout.size[0] = widest;
-		v->layout.align[1] = WMLayoutAlignCenter;	/* in the middle of the row, as a label measured there is */
-	}
-}
-
 /* what the grid manager is told of a grid box */
 static W_GridSpec gridSpec(Box *box)
 {
@@ -374,7 +350,6 @@ static void arrangeLinear(Box *box)
 
 	if ((count = WMGetArrayItemCount(box->subviews)) == 0)
 		return;
-	alignFormLabels(box);
 	w = (int)box->view->size.width - 2 * box->borderWidth;
 	h = (int)box->view->size.height - 2 * box->borderWidth;
 	total = box->horizontal ? w : h;
@@ -451,7 +426,6 @@ static WMSize preferredSize(WMWidget *w)
 		return W_GridPreferredSize(box->subviews, &spec);
 	}
 	count = WMGetArrayItemCount(box->subviews);
-	alignFormLabels(box);
 	for (i = 0; i < count; i++) {
 		W_View *v = WMGetFromArray(box->subviews, i);
 		int across;
@@ -506,7 +480,6 @@ static int heightForWidth(WMWidget *w, int width)
 	}
 	if ((count = WMGetArrayItemCount(box->subviews)) == 0)
 		return 2 * box->borderWidth;
-	alignFormLabels(box);
 	if (inner < 1)
 		inner = 1;
 	if (!box->horizontal) {
@@ -884,6 +857,17 @@ WMBox *WMAddFormRow(WMBox *column, const char *label, WMWidget *widget, Bool exp
 	WMAddBoxWidget(row, widget, expand, expand);
 	if (column->formLabels == NULL)
 		column->formLabels = WMCreateArrayWithDestructor(4, releaseView);
+	{
+		/* as wide as the widest label of the column's form rows: joined to one of them still there */
+		W_View *v;
+		WMArrayIterator iter;
+
+		WM_ITERATE_ARRAY(column->formLabels, v, iter)
+			if (!v->flags.dead && !v->flags.destroying) {
+				WMSetLayoutSameWidth(l, v->self);
+				break;
+			}
+	}
 	WMAddToArray(column->formLabels, W_RetainView(W_VIEW(l)));
 	WMAddBoxWidget(column, row, False, True);
 	return row;

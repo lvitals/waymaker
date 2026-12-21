@@ -248,6 +248,59 @@ static void cutToFit(WMWidget *w, void *data)
 	WMSetLabelText((WMLabel *)w, text);
 }
 
+/* a column of names across two frames, each in a page of its own size: as wide as the widest, followed when one
+ * changes, narrower when it is destroyed, one left on its own with NULL */
+static void testSameWidth(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateWindowBox(win), *page, *other, *top, *bottom;
+	WMWidget *fixed = WMCreateDrawingArea(content), *fixed2 = WMCreateDrawingArea(content);
+	WMLabel *a, *b, *c;
+
+	WMSetWidgetPreferredSize(fixed, 420, 120);
+	WMSetWidgetPreferredSize(fixed2, 420, 120);
+	WMAddBoxWidget(content, fixed, False, False);
+	WMAddBoxWidget(content, fixed2, False, False);
+	page = WMCreateColumnBox(fixed);
+	WMSetViewExpandsToParent(WMWidgetView(page), 0, 0, 0, 0);
+	other = WMCreateColumnBox(fixed2);
+	WMSetViewExpandsToParent(WMWidgetView(other), 0, 0, 0, 0);
+	top = WMAddBoxFrame(page, "One", False);
+	bottom = WMAddBoxFrame(other, "Two", False);
+	a = WMCreateLabelWithText(top, "A");
+	b = WMCreateLabelWithText(bottom, "A longer name");
+	c = WMCreateLabelWithText(bottom, "C");
+	WMAddBoxWidget(top, a, False, False);
+	WMAddBoxWidget(bottom, b, False, False);
+	WMAddBoxWidget(bottom, c, False, False);
+	WMSetLayoutSameWidth(b, a);
+	WMSetLayoutSameWidth(c, a);
+	WMMapWidget(page);
+	WMMapWidget(other);
+	WMResizeWidget(win, 500, 300);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	WMFlushScreen(tScreen);
+	CHECK_INT(sizeOf(a).width, WMGetWidgetPreferredSize(b).width);
+	CHECK_INT(sizeOf(c).width, sizeOf(b).width);
+	/* one longer, in another frame: all of them at the flush */
+	WMSetLabelText(c, "The longest name of the three");
+	WMFlushScreen(tScreen);
+	CHECK_INT(sizeOf(a).width, WMGetWidgetPreferredSize(c).width);
+	CHECK_INT(sizeOf(b).width, sizeOf(a).width);
+	/* destroyed: the others as wide as the widest of them */
+	WMDestroyWidget(c);
+	WMFlushScreen(tScreen);
+	CHECK_INT(sizeOf(a).width, WMGetWidgetPreferredSize(b).width);
+	/* on its own again: its own width */
+	WMSetLayoutSameWidth(a, NULL);
+	WMFlushScreen(tScreen);
+	CHECK_INT(sizeOf(a).width, WMGetWidgetPreferredSize(a).width);
+	CHECK_INT(sizeOf(b).width, WMGetWidgetPreferredSize(b).width);
+	WMDestroyWidget(win);
+}
+
 /* a box in a holder of its own size (a page): a text made longer in it laid out at the flush, no WMRelayoutBox */
 static void testBoxInFixedHolder(void)
 {
@@ -980,6 +1033,7 @@ int main(void)
 	RUN(testShownGrowsWindow);
 	RUN(testFixedParentIgnoresChildren);
 	RUN(testBoxInFixedHolder);
+	RUN(testSameWidth);
 	RUN(testPopUpTakesItsLongestItem);
 	RUN(testRow);
 	RUN(testWindowMinimum);

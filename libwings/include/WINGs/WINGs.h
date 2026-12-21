@@ -2057,6 +2057,13 @@ void WMSetLayoutAlign(WMWidget *w, WMLayoutAlign horizontal, WMLayoutAlign verti
 void WMSetLayoutSize(WMWidget *w, int width, int height);	/* WMLayoutNatural: measured */
 void WMSetLayoutMaxSize(WMWidget *w, int width, int height);	/* 0: no limit */
 void WMSetLayoutSpaceAfter(WMWidget *w, int space);
+/*
+ * The widget as wide as `as` and the ones joined to it: each as wide as the
+ * widest of them, wherever they are (a column of names across frames), and
+ * again when one of them changes. NULL: on its own again. The group lasts
+ * while one of them does; one destroyed leaves it.
+ */
+void WMSetLayoutSameWidth(WMWidget *w, WMWidget *as);
 /* the widget at the end of the box, with the parameters it has (made elsewhere: moved into it) */
 void WMAddBoxChild(WMBox *box, WMWidget *widget);
 void WMAddBoxChildAtEnd(WMBox *box, WMWidget *widget);	/* packed from the far end */

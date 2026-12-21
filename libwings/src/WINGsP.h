@@ -167,6 +167,7 @@ typedef struct W_LayoutParams {
 	unsigned int cellSet:1;	/* WMSetLayoutCell: its cell in a grid given; else the next free one */
 	short cell[2];	/* in a grid: its column and its row */
 	short span[2];	/* the columns and the rows it covers (0: one) */
+	struct W_SameWidth *same;	/* WMSetLayoutSameWidth: the ones as wide as the widest of them; NULL: none */
 } W_LayoutParams;
 
 typedef struct W_View {
@@ -267,6 +268,7 @@ typedef struct W_View {
 		unsigned int refusesKeyboard:1;	/* top level: never the key window (WMSetWindowRefusesKeyboard) */
 		unsigned int layoutPending:1;	/* hidden when its boxes were to be laid out: they are, when it shows */
 		unsigned int layoutQueued:1;	/* in the screen's layout queue */
+		unsigned int layoutForced:1;	/* laid out at the flush whatever it measures (its WMSetLayoutSameWidth group lost one) */
 	} flags;
 } W_View;
 
@@ -711,6 +713,7 @@ int W_GridHeightForWidth(WMArray *children, const W_GridSpec *spec, int width);
 void W_GridArrange(W_View *container, WMArray *children, const W_GridSpec *spec);
 /* what a child of a box or a grid needs: measured, or its size when added (one that does not measure itself) */
 WMSize W_LayoutChildPreferred(W_View *view);
+void W_LeaveSameWidth(W_View *view);	/* out of its WMSetLayoutSameWidth group (destroyed) */
 uint32_t W_RGBAToPixel(unsigned r, unsigned g, unsigned b, unsigned a);
 void W_PaintTextAndImage(WMPainter *p, WMView *view, int wrap, WMColor *textColor,
 			 WMFont *font, WMReliefType relief, W_BezelKind kind, const char *text,

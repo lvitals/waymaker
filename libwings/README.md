@@ -97,6 +97,9 @@ along and across itself; `WMAddBoxChild` adds a widget with the ones it
 has, `WMAddBoxWidget(box, w, expand, fill)` sets them for that box. Changed
 later, the box lays out again at once; a box turned (`WMSetBoxHorizontal`)
 keeps what each widget takes along it and across it.
+Widgets joined with `WMSetLayoutSameWidth(w, as)` are as wide as the widest
+of them wherever they are (a column of names across frames), again when
+one of them changes; a form's labels are one such group.
 A grid box (`WMCreateGridBox(parent, columns)`) puts its widgets in the next
 free cell row by row, or in the one given with `WMSetLayoutCell` (spanning
 columns and rows); a column is as wide as its widest widget, a row as tall

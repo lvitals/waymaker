@@ -88,7 +88,7 @@ int W_PreferredHeightForWidth(WMWidget *w, int width)
  * added, never the one its container gave it (else a window made larger could
  * not shrink back); a gap nothing.
  */
-WMSize W_LayoutChildPreferred(W_View *view)
+static WMSize ownPreferred(W_View *view)
 {
 	WMSize none = { 0, 0 };
 
@@ -97,6 +97,85 @@ WMSize W_LayoutChildPreferred(W_View *view)
 	if (view->self && W_WidgetMeasures(view->self))
 		return WMGetWidgetPreferredSize(view->self);
 	return view->layout.given;
+}
+
+/* the views as wide as the widest of them (WMSetLayoutSameWidth): held by each, gone with the last */
+typedef struct W_SameWidth {
+	WMArray *views;	/* not retained: each leaves when it is destroyed */
+} W_SameWidth;
+
+WMSize W_LayoutChildPreferred(W_View *view)
+{
+	WMSize size = ownPreferred(view);
+	W_View *v;
+	WMArrayIterator iter;
+
+	if (view->layout.same == NULL)
+		return size;
+	WM_ITERATE_ARRAY(view->layout.same->views, v, iter)
+		if (v != view && !v->flags.dead && !v->flags.destroying)
+			size.width = WMAX(size.width, ownPreferred(v).width);
+	return size;
+}
+
+/* the boxes of each one of its group again: its width may be another */
+static void sameWidthChanged(W_SameWidth *same)
+{
+	W_View *v;
+	WMArrayIterator iter;
+
+	if (same == NULL)
+		return;
+	WM_ITERATE_ARRAY(same->views, v, iter)
+		if (!v->flags.dead && !v->flags.destroying)
+			W_BoxChildChanged(v);
+}
+
+void W_LeaveSameWidth(W_View *view)
+{
+	W_SameWidth *same = view->layout.same;
+
+	if (same == NULL)
+		return;
+	view->layout.same = NULL;
+	WMRemoveFromArray(same->views, view);
+	if (WMGetArrayItemCount(same->views) == 0) {
+		WMFreeArray(same->views);
+		wfree(same);
+	} else {
+		/* the others as wide as the widest of them at the flush: one of them laid out there whatever it
+		 * measures, and with it the whole group (W_RunLayout) */
+		W_View *other = WMGetFromArray(same->views, 0);
+
+		other->flags.layoutForced = 1;
+		W_InvalidateLayout(other);
+	}
+}
+
+void WMSetLayoutSameWidth(WMWidget *w, WMWidget *as)
+{
+	W_View *view = W_VIEW(w), *with = as ? W_VIEW(as) : NULL;
+	W_SameWidth *left = view->layout.same;
+
+	if (with == view || (with && with->layout.same && with->layout.same == left))
+		return;
+	/* the ones it leaves: as wide as the widest of the others now (the group gone with its last one) */
+	if (left && WMGetArrayItemCount(left->views) == 1)
+		left = NULL;
+	W_LeaveSameWidth(view);
+	sameWidthChanged(left);
+	if (with) {
+		if (with->layout.same == NULL) {
+			with->layout.same = wmalloc(sizeof(W_SameWidth));
+			with->layout.same->views = WMCreateArray(4);
+			WMAddToArray(with->layout.same->views, with);
+		}
+		view->layout.same = with->layout.same;
+		WMAddToArray(view->layout.same->views, view);
+		sameWidthChanged(view->layout.same);
+	} else {
+		W_BoxChildChanged(view);
+	}
 }
 
 unsigned WMGetWidgetHeightForWidth(WMWidget *w, unsigned width)
@@ -221,6 +300,25 @@ static void relayoutTop(W_View *top)
 		W_RelayoutBoxesIn(top);
 }
 
+/*
+ * What a changed view lays out again: up to its window through what measures
+ * from what it holds; or, held by what does not (a page, a tab, a frame of
+ * its own size), only what is in that
+ */
+static void schedule(W_View *v, WMArray *tops, WMArray *roots)
+{
+	W_View *root = v, *top;
+
+	while (!inWindow(root) && root->parent && root->parent->self && readsChildren(root->parent))
+		root = root->parent;
+	if (!inWindow(root) && root->parent && !root->flags.topLevel) {
+		if (WMGetFirstInArray(roots, root) == WM_NOTFOUND)
+			WMAddToArray(roots, W_RetainView(root));
+	} else if ((top = W_TopLevelOfView(v)) != NULL && WMGetFirstInArray(tops, top) == WM_NOTFOUND) {
+		WMAddToArray(tops, top);
+	}
+}
+
 void W_RunLayout(WMScreen *scr)
 {
 	WMArray *queue = scr->layoutQueue, *tops, *roots;
@@ -233,20 +331,22 @@ void W_RunLayout(WMScreen *scr)
 	tops = WMCreateArray(4);
 	roots = WMCreateArrayWithDestructor(4, releaseQueued);
 	WM_ITERATE_ARRAY(queue, v, iter) {
-		W_View *root = v;
-
 		v->flags.layoutQueued = 0;
-		if (v->flags.dead || v->flags.destroying || !needsChanged(v))
+		if (v->flags.dead || v->flags.destroying || (!v->flags.layoutForced && !needsChanged(v))) {
+			v->flags.layoutForced = 0;
 			continue;
-		/* up to its window through what measures from what it holds; or, held by what does not (a page, a
-		 * tab, a frame of its own size), only what is in that */
-		while (!inWindow(root) && root->parent && root->parent->self && readsChildren(root->parent))
-			root = root->parent;
-		if (!inWindow(root) && root->parent && !root->flags.topLevel) {
-			if (WMGetFirstInArray(roots, root) == WM_NOTFOUND)
-				WMAddToArray(roots, W_RetainView(root));
-		} else if ((top = W_TopLevelOfView(v)) != NULL && WMGetFirstInArray(tops, top) == WM_NOTFOUND) {
-			WMAddToArray(tops, top);
+		}
+		v->flags.layoutForced = 0;
+		if (v->layout.same) {
+			W_View *m;
+			WMArrayIterator mi;
+
+			/* the others of its group too, wherever they are */
+			WM_ITERATE_ARRAY(v->layout.same->views, m, mi)
+				if (!m->flags.dead && !m->flags.destroying)
+					schedule(m, tops, roots);
+		} else {
+			schedule(v, tops, roots);
 		}
 	}
 	WMFreeArray(queue);

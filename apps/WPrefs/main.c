@@ -1691,7 +1691,7 @@ static void showSliderValue(Option *o);
 static void showPaths(void);
 static void showKeyboard(void);
 static void showTextures(void);
-static WMButton *smallButton(WMWidget *parent, const char *text, int x, int y, int w, WMAction *action);
+static WMButton *smallButton(WMWidget *parent, const char *text, WMAction *action);
 static Option *optionByKey(const char *key);
 static void showBack(void);
 static void showDisplays(void);
@@ -5913,7 +5913,7 @@ static void createPaths(void)
 		WMSetWidgetPreferredSize(pe->list, 160, 96);
 		WMAddBoxWidget(row, pe->list, True, True);
 		col = WMCreateColumnBox(row);
-		pe->remove = smallButton((WMWidget *)col, _("Remove"), 0, 0, 70, removePath);
+		pe->remove = smallButton((WMWidget *)col, _("Remove"), removePath);
 		WMSetButtonAction(pe->remove, removePath, pe);
 		WMSetWidgetPreferredSize(pe->remove, (unsigned)WMAX(70, (int)WMGetWidgetPreferredSize(pe->remove).width), 0);
 		WMAddBoxWidget(col, pe->remove, False, True);
@@ -5923,7 +5923,7 @@ static void createPaths(void)
 		pe->field = WMCreateTextField(row);
 		WMSetWidgetPreferredSize(pe->field, 160, 0);
 		WMAddBoxWidget(row, pe->field, True, True);
-		pe->add = smallButton((WMWidget *)row, _("Add"), 0, 0, 70, addPath);
+		pe->add = smallButton((WMWidget *)row, _("Add"), addPath);
 		WMSetButtonAction(pe->add, addPath, pe);
 		/* as wide as Remove, the column lined up */
 		WMSetWidgetPreferredSize(pe->add, WMGetWidgetPreferredSize(pe->remove).width, 0);
@@ -6153,37 +6153,31 @@ static void showTextures(void)
 	showColor();
 }
 
-static WMLabel *texLabel(WMFrame *f, const char *text, int x, int y, int w)
+static WMLabel *texLabel(WMFrame *f, const char *text)
 {
 	WMLabel *l = WMCreateLabel(f);
 
 	WMSetLabelText(l, text);
-	WMResizeWidget(l, (unsigned)w, 20);
-	WMMoveWidget(l, x, y);
 	return l;
 }
 
-static WMPopUpButton *texPopUp(WMFrame *f, const char *const *titles, int x, int y, int w, WMAction *action, void *data)
+static WMPopUpButton *texPopUp(WMFrame *f, const char *const *titles, int w, WMAction *action, void *data)
 {
 	WMPopUpButton *p = WMCreatePopUpButton(f);
 	int i;
 
 	for (i = 0; titles[i]; i++)
 		WMAddPopUpButtonItem(p, _(titles[i]));
-	WMResizeWidget(p, (unsigned)w, 22);
-	WMMoveWidget(p, x, y);
-	/* at least as wide as it was made, wider when its longest choice needs it */
+	/* at least w wide, wider when its longest choice needs it */
 	WMSetWidgetPreferredSize(p, (unsigned)WMAX(w, (int)WMGetWidgetPreferredSize(p).width), 0);
 	WMSetPopUpButtonAction(p, action, data);
 	return p;
 }
 
-static WMColorWell *texWell(WMFrame *f, int x, int y, WMAction *action)
+static WMColorWell *texWell(WMFrame *f, WMAction *action)
 {
 	WMColorWell *c = WMCreateColorWell(f);
 
-	WMResizeWidget(c, 60, 32);
-	WMMoveWidget(c, x, y);
 	WMSetWidgetPreferredSize(c, 60, 32);
 	WMSetColorWellAction(c, action, NULL);
 	return c;
@@ -6202,7 +6196,7 @@ static WMBox *texBoxes[3];
 static WMBox *texRow(WMBox *box, WMFrame *f, const char *name, ...)
 {
 	WMBox *row = WMCreateRowBox(box);
-	WMLabel *l = texLabel(f, name ? name : "", 0, 0, 100);
+	WMLabel *l = texLabel(f, name ? name : "");
 	WMWidget *w;
 	va_list ap;
 
@@ -6236,17 +6230,17 @@ static void createTextures(void)
 	f = WMCreateFrame(panel);
 	WMSetFrameTitle(f, _("Textures"));
 	texBoxes[0] = frameBox(f, 8);
-	tx.element = texPopUp(f, textureTitles, 0, 0, 300, chooserChanged, NULL);
+	tx.element = texPopUp(f, textureTitles, 300, chooserChanged, NULL);
 	texRow(texBoxes[0], f, _("Element"), tx.element, NULL);
-	tx.type = texPopUp(f, textureTypeTitles, 0, 0, 200, textureEdited, NULL);
+	tx.type = texPopUp(f, textureTypeTitles, 200, textureEdited, NULL);
 	texRow(texBoxes[0], f, _("Texture"), tx.type, NULL);
-	tx.c1 = texWell(f, 0, 0, textureEdited);
-	tx.c2 = texWell(f, 0, 0, textureEdited);
+	tx.c1 = texWell(f, textureEdited);
+	tx.c2 = texWell(f, textureEdited);
 	texRow(texBoxes[0], f, _("Colors"), tx.c1, tx.c2, NULL);
 	tx.image = WMCreateTextField(f);
 	WMSetWidgetPreferredSize(tx.image, 160, 0);
 	WMAddNotificationObserver(textureImageEdited, NULL, WMTextDidEndEditingNotification, tx.image);
-	browse = smallButton((WMWidget *)f, _("Browse..."), 0, 0, 90, browseTextureImage);
+	browse = smallButton((WMWidget *)f, _("Browse..."), browseTextureImage);
 	row = texRow(texBoxes[0], f, _("Image"), NULL);
 	/* the field taking the room, Browse after it */
 	WMAddBoxWidget(row, tx.image, True, True);
@@ -6255,7 +6249,7 @@ static void createTextures(void)
 	WMSetLabelRelief(tx.preview, WRSunken);
 	WMSetLabelImagePosition(tx.preview, WIPImageOnly);
 	WMSetWidgetPreferredSize(tx.preview, 244, 40);
-	tx.other = texLabel(f, "", 0, 0, 140);
+	tx.other = texLabel(f, "");
 	WMSetLabelWraps(tx.other, True);
 	WMSetWidgetPreferredSize(tx.other, 120, 0);
 	row = texRow(texBoxes[0], f, NULL, tx.preview, NULL);
@@ -6265,10 +6259,10 @@ static void createTextures(void)
 	f = WMCreateFrame(panel);
 	WMSetFrameTitle(f, _("Colors"));
 	texBoxes[1] = frameBox(f, 8);
-	tx.colorElement = texPopUp(f, colorTitles, 0, 0, 300, chooserChanged, NULL);
+	tx.colorElement = texPopUp(f, colorTitles, 300, chooserChanged, NULL);
 	texRow(texBoxes[1], f, _("Element"), tx.colorElement, NULL);
-	tx.color = texWell(f, 0, 0, colorEdited);
-	tx.themeColor = smallButton((WMWidget *)f, _("The theme's"), 0, 0, 110, colorToTheme);
+	tx.color = texWell(f, colorEdited);
+	tx.themeColor = smallButton((WMWidget *)f, _("The theme's"), colorToTheme);
 	texRow(texBoxes[1], f, NULL, tx.color, tx.themeColor, NULL);
 	wp.frames[S_TEXTURES][wp.nframes[S_TEXTURES]++] = f;
 
@@ -6276,7 +6270,7 @@ static void createTextures(void)
 	WMSetFrameTitle(f, _("Options"));
 	texBoxes[2] = frameBox(f, 8);
 	tx.menuStyle = texPopUp(f, (const char *const[]){ N_("Each entry its texture"), N_("One texture for all"),
-							  N_("Flat"), NULL }, 0, 0, 160, styleOptionChanged, "MenuStyle");
+							  N_("Flat"), NULL }, 160, styleOptionChanged, "MenuStyle");
 	texRow(texBoxes[2], f, _("Menus"), tx.menuStyle, NULL);
 	wp.frames[S_TEXTURES][wp.nframes[S_TEXTURES]++] = f;
 	WMSetPopUpButtonSelectedItem(tx.element, 0);
@@ -6619,7 +6613,7 @@ static void modelChosen(WMWidget *w, void *data)
 		setValue(optionByKey("KeyboardModel"), row == 0 ? "" : kb.models[row - 1].name);
 }
 
-static WMPopUpButton *optionPopUp(WMFrame *f, const char *prefix, int x, int y)
+static WMPopUpButton *optionPopUp(WMFrame *f, const char *prefix)
 {
 	WMPopUpButton *p = WMCreatePopUpButton(f);
 	int i;
@@ -6628,8 +6622,6 @@ static WMPopUpButton *optionPopUp(WMFrame *f, const char *prefix, int x, int y)
 	for (i = 0; i < kb.noptions; i++)
 		if (strncmp(kb.options[i].name, prefix, strlen(prefix)) == 0)
 			WMAddPopUpButtonItem(p, kb.options[i].desc);
-	WMResizeWidget(p, 300, 22);
-	WMMoveWidget(p, x, y);
 	WMSetPopUpButtonAction(p, keyboardOptionChosen, NULL);
 	return p;
 }
@@ -6693,13 +6685,11 @@ static void showKeyboard(void)
 	listMine(kb.nchosen > 0 ? 0 : -1);
 }
 
-static WMLabel *kbLabel(WMFrame *f, const char *text, int x, int y, int w)
+static WMLabel *kbLabel(WMFrame *f, const char *text)
 {
 	WMLabel *l = WMCreateLabel(f);
 
 	WMSetLabelText(l, text);
-	WMResizeWidget(l, (unsigned)w, 20);
-	WMMoveWidget(l, x, y);
 	return l;
 }
 
@@ -6735,7 +6725,7 @@ static void createKeyboard(void)
 	loadXkb();
 	f = wp.frames[S_KEYBOARD][0];
 	kb.box = frameBox(f, 6);
-	kb.mineL = kbLabel(f, _("Your layouts (the first one at the start)"), 0, 0, 300);
+	kb.mineL = kbLabel(f, _("Your layouts (the first one at the start)"));
 	WMAddBoxWidget(kb.box, kb.mineL, False, True);
 	row = WMCreateRowBox(kb.box);
 	WMSetBoxSpacing(row, 10);
@@ -6745,11 +6735,11 @@ static void createKeyboard(void)
 	WMAddBoxWidget(row, kb.mine, True, True);
 	col = kb.buttons = WMCreateColumnBox(row);
 	WMSetBoxSpacing(col, 4);
-	kb.removeB = smallButton((WMWidget *)col, _("Remove"), 0, 0, 90, removeLayout);
+	kb.removeB = smallButton((WMWidget *)col, _("Remove"), removeLayout);
 	WMAddBoxWidget(col, kb.removeB, False, True);
-	kb.upB = smallButton((WMWidget *)col, _("Move Up"), 0, 0, 90, raiseLayout);
+	kb.upB = smallButton((WMWidget *)col, _("Move Up"), raiseLayout);
 	WMAddBoxWidget(col, kb.upB, False, True);
-	kb.variantL = kbLabel(f, _("Variant"), 0, 0, 80);
+	kb.variantL = kbLabel(f, _("Variant"));
 	WMAddBoxWidget(col, kb.variantL, False, True);
 	kb.variantPop = WMCreatePopUpButton(col);
 	WMSetPopUpButtonAction(kb.variantPop, variantChosen, NULL);
@@ -6757,7 +6747,7 @@ static void createKeyboard(void)
 	WMAddBoxWidget(row, col, False, True);
 	WMAddBoxWidget(kb.box, row, False, True);
 
-	kb.allL = kbLabel(f, _("Add a layout"), 0, 0, 200);
+	kb.allL = kbLabel(f, _("Add a layout"));
 	WMAddBoxWidget(kb.box, kb.allL, False, True);
 	row = WMCreateRowBox(kb.box);
 	WMSetBoxSpacing(row, 10);
@@ -6772,24 +6762,24 @@ static void createKeyboard(void)
 	WMSetWidgetPreferredSize(kb.all, 160, 120);
 	WMAddBoxWidget(row, kb.all, True, True);
 	col = WMCreateColumnBox(row);
-	kb.addB = smallButton((WMWidget *)col, _("Add"), 0, 0, 90, addLayout);
+	kb.addB = smallButton((WMWidget *)col, _("Add"), addLayout);
 	WMAddBoxWidget(col, kb.addB, False, True);
 	WMAddBoxWidget(row, col, False, True);
 	WMAddBoxWidget(kb.box, row, False, True);
 
 	WMAddBoxSpace(kb.box, 4, False);
-	kb.modelL = kbLabel(f, _("Model"), 0, 0, 140);
+	kb.modelL = kbLabel(f, _("Model"));
 	kb.model = WMCreatePopUpButton(f);
 	WMAddPopUpButtonItem(kb.model, _("The system's"));
 	for (i = 0; i < kb.nmodels; i++)
 		WMAddPopUpButtonItem(kb.model, kb.models[i].desc);
 	WMSetPopUpButtonAction(kb.model, modelChosen, NULL);
 	kbRow(kb.box, kb.modelL, (WMWidget *)kb.model);
-	kb.switcherL = kbLabel(f, _("Switch layouts with"), 0, 0, 140);
-	kb.switcher = optionPopUp(f, "grp:", 0, 0);
+	kb.switcherL = kbLabel(f, _("Switch layouts with"));
+	kb.switcher = optionPopUp(f, "grp:");
 	kbRow(kb.box, kb.switcherL, (WMWidget *)kb.switcher);
-	kb.composeL = kbLabel(f, _("Compose key"), 0, 0, 140);
-	kb.compose = optionPopUp(f, "compose:", 0, 0);
+	kb.composeL = kbLabel(f, _("Compose key"));
+	kb.compose = optionPopUp(f, "compose:");
 	kbRow(kb.box, kb.composeL, (WMWidget *)kb.compose);
 	relayoutKeyboard();
 	showKeyboard();
@@ -6811,7 +6801,6 @@ static void createKeyboard(void)
 #define SOUND_SPEAKER_ICON 32
 #define SOUND_APP_ICON 24
 #define SOUND_ROW 30
-#define SOUND_LABEL_W 150
 #define SOUND_TOUCHED_MS 700	/* a slider moved: what the server says waits that long */
 #define SOUND_APPLY_MS 40	/* a slider moving: its value sent that often */
 
@@ -8019,7 +8008,6 @@ static WMLabel *soundLabel(WMFrame *f, const char *text, WMAlignment align)
 
 	WMSetLabelText(l, text);
 	WMSetLabelTextAlignment(l, align);
-	WMResizeWidget(l, SOUND_LABEL_W, 22);
 	return l;
 }
 
@@ -13678,7 +13666,7 @@ static struct {
 } cs;
 
 static Option *optionByKey(const char *key);
-static WMButton *smallButton(WMWidget *parent, const char *text, int x, int y, int w, WMAction *action);
+static WMButton *smallButton(WMWidget *parent, const char *text, WMAction *action);
 
 static Option *customOption(void)
 {
@@ -14408,9 +14396,9 @@ static void createKeys(void)
 
 	row = WMCreateRowBox(left);
 	WMSetBoxSpacing(row, 6);
-	cs.add = smallButton((WMWidget *)row, _("Add"), 0, 0, 70, addCustom);
+	cs.add = smallButton((WMWidget *)row, _("Add"), addCustom);
 	WMAddBoxWidget(row, cs.add, False, False);
-	cs.remove = smallButton((WMWidget *)row, _("Remove"), 0, 0, 70, removeCustom);
+	cs.remove = smallButton((WMWidget *)row, _("Remove"), removeCustom);
 	WMAddBoxWidget(row, cs.remove, False, False);
 	WMAddBoxWidget(left, row, False, True);
 	WMAddBoxWidget(keysBox, left, True, True);
@@ -15587,12 +15575,10 @@ static void showBack(void)
 /*
  * The forms of the menu editor's frames (the entry, the application): rows
  * in the frame's box (formBox), their names in a column as wide as the
- * widest (formNames, lined up by relayoutMenuEditor).
+ * widest (WMSetLayoutSameWidth, joined to the first one made).
  */
-#define FORM_NAMES 24
 static WMBox *formBox, *formRow;	/* the box being filled; the last row made */
-static WMLabel *formNames[FORM_NAMES];
-static int nformNames;
+static WMLabel *formFirst;	/* the first name made: the others as wide as the widest with it */
 
 static WMBox *formLine(WMLabel *name, WMWidget *w, Bool expand)
 {
@@ -15601,8 +15587,10 @@ static WMBox *formLine(WMLabel *name, WMWidget *w, Bool expand)
 	WMSetBoxSpacing(row, 8);
 	if (name) {
 		WMAddBoxWidget(row, name, False, False);
-		if (nformNames < FORM_NAMES)
-			formNames[nformNames++] = name;
+		if (formFirst)
+			WMSetLayoutSameWidth(name, formFirst);
+		else
+			formFirst = name;
 	}
 	if (w)
 		WMAddBoxWidget(row, w, expand, expand);
@@ -15612,7 +15600,6 @@ static WMBox *formLine(WMLabel *name, WMWidget *w, Bool expand)
 }
 
 static WMBox *medFormBox, *amFormBox;
-static int medNames;	/* the names of both frames in formNames */
 
 static void iconWellCreate(IconWell *w, WMFrame *frame, int y, void (*changed)(void))
 {
@@ -16180,13 +16167,11 @@ static void saveMenu(void)
 	med.changed = False;
 }
 
-static WMButton *smallButton(WMWidget *parent, const char *text, int x, int y, int w, WMAction *action)
+static WMButton *smallButton(WMWidget *parent, const char *text, WMAction *action)
 {
 	WMButton *b = WMCreateButton(parent, WBTMomentaryPush);
 
 	WMSetButtonText(b, text);
-	WMResizeWidget(b, (unsigned)w, 24);
-	WMMoveWidget(b, x, y);
 	WMSetButtonAction(b, action, NULL);
 	return b;
 }
@@ -17052,7 +17037,7 @@ static void medBuildButtons(const int *rowOf)
 static void relayoutMenuEditor(void)
 {
 	int pw = wp.pw, ph = wp.ph - tabsHeight(), lw, i, x, rows, rowOf[7];
-	unsigned lx = 70, fw;
+	unsigned fw;
 	Bool narrow, changed = False;
 
 	if (med.list == NULL)
@@ -17074,13 +17059,7 @@ static void relayoutMenuEditor(void)
 		for (i = 0; i < 7; i++)
 			medWrap[i] = -1;
 	}
-	/* the names of the frames lined up, the frames as wide as they need (236 at least) */
-	for (i = 0; i < medNames; i++) {
-		WMSetWidgetPreferredSize(formNames[i], 0, 0);
-		lx = WMAX(lx, WMGetWidgetPreferredSize(formNames[i]).width);
-	}
-	for (i = 0; i < medNames; i++)
-		WMSetWidgetPreferredSize(formNames[i], lx, 0);
+	/* the frames as wide as they need (236 at least); their names lined up by themselves (formLine) */
 	WMSetWidgetPreferredSize(med.frame, 0, 0);
 	WMSetWidgetPreferredSize(am.frame, 0, 0);
 	fw = WMAX(236, WMAX(WMGetWidgetPreferredSize(med.frame).width, WMGetWidgetPreferredSize(am.frame).width));
@@ -17139,7 +17118,7 @@ static void createMenuEditor(void)
 	frame = WMCreateFrame(panel);
 	WMSetFrameTitle(frame, _("Entry"));
 	med.frame = frame;
-	nformNames = 0;
+	formFirst = NULL;
 	formBox = medFormBox = frameBox(frame, 6);
 	med.show = appSwitch(frame, _("Show in the menu"), 20, entryShowToggled);
 	med.title = editField(frame, _("Title"), 46);
@@ -17160,7 +17139,6 @@ static void createMenuEditor(void)
 	WMSetWidgetPreferredSize(l, 160, 0);
 	WMAddBoxWidget(formBox, l, False, True);
 	createAppsFrame(panel);
-	medNames = nformNames;	/* the names of both frames lined up alike */
 	WMMapSubwidgets(panel);
 	if (!wp.rebuilding || med.root == NULL)	/* made again: the menu being edited stays */
 		loadMenu();
@@ -20128,7 +20106,6 @@ static WMLabel *rowLabel(WMFrame *panel, const char *text)
 
 	WMSetLabelText(l, text);
 	WMSetLabelTextAlignment(l, WALeft);	/* as the names on the other pages */
-	WMResizeWidget(l, 150, 22);
 	return l;
 }
 
