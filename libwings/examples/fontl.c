@@ -1,10 +1,10 @@
 /*
  * fontl.c -- font lister: the characters of the system font, 256 at a time
  *
- * Port of WINGs/Examples/fontl.c (Alfredo K. Kojima), with a 16x16 grid
- * labelled by hex digits, a large preview of the chosen character with its
- * code in decimal, hex, octal and UTF-8, and paging through Unicode. The
- * grid and the preview grow with the window.
+ * A 16x16 grid labelled by hex digits, a large preview of the chosen
+ * character with its code in decimal, hex, octal and UTF-8, and paging
+ * through Unicode. The window is made of boxes: the grid and the preview
+ * share the room there is, and their characters grow with them.
  *
  *   fontl                        on Wayland
  *   fontl -snapshot FILE [WxH]   the window, rendered to a PNG
@@ -16,21 +16,15 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#define CELL 30			/* smallest size of a character button */
-#define GRID_X 34		/* left of the grid: room for the row headers */
-#define GRID_Y 56		/* top of the grid: page bar and column headers */
-#define SIDE_X (GRID_X + 16 * CELL + 16)
-#define SIDE_W 190
-#define WIN_W (SIDE_X + SIDE_W + 12)
-#define WIN_H (GRID_Y + 16 * CELL + 12)
 #define LAST_PAGE 0x2ff		/* up to U+2FFFF */
+#define PREVIEW_CELLS 7		/* the preview asks for the room of so many cells a side */
 
 static WMScreen *scr;
-static WMWindow *win;
-static WMButton *cells[256], *prevButton, *nextButton;
-static WMLabel *rowHeads[16], *colHeads[16];
-static WMFont *cellFont, *bigFont;
-static WMLabel *pageLabel, *preview, *info;
+static WMButton *cells[256];
+static WMLabel *rowHeads[16];
+static WMLabel *pageLabel, *preview;
+static WMLabel *codeValue, *decimalValue, *hexValue, *octalValue, *utf8Value;
+static int textSize, cellSize;	/* the system font in pixels, and the smallest cell for it */
 static unsigned page = 0;	/* first code point of the page, divided by 256 */
 static int current = 'A';	/* selected cell in the page */
 
@@ -39,23 +33,38 @@ static int printable(unsigned c)
 	return c >= 0x20 && c != 0x7f && !(c >= 0x80 && c < 0xa0) && !(c >= 0xd800 && c < 0xe000);
 }
 
+/* the character in UTF-8, empty for a control; its length */
+static int encode(unsigned c, char glyph[8])
+{
+	int n = printable(c) ? wutf8_encode(c, glyph) : 0;
+
+	glyph[n] = 0;
+	return n;
+}
+
+static void setValue(WMLabel *label, const char *format, unsigned value)
+{
+	char buf[32];
+
+	snprintf(buf, sizeof(buf), format, value);
+	WMSetLabelText(label, buf);
+}
+
 static void showInfo(void)
 {
 	unsigned c = page * 256 + (unsigned)current;
-	char glyph[8], buf[256], utf8[32];
-	int n, i, len = 0;
+	char glyph[8], utf8[32] = "(control)";
+	int n = encode(c, glyph), i, len = 0;
 
-	n = printable(c) ? wutf8_encode(c, glyph) : 0;
-	glyph[n] = 0;
 	WMSetLabelText(preview, glyph);
 	for (i = 0; i < n; i++)
 		len += snprintf(utf8 + len, sizeof(utf8) - (size_t)len, "%s%02X", i ? " " : "",
 				(unsigned char)glyph[i]);
-	if (n == 0)
-		snprintf(utf8, sizeof(utf8), "(control)");
-	snprintf(buf, sizeof(buf), "U+%04X\n\nDecimal  %u\nHex      0x%X\nOctal    0%o\nUTF-8    %s", c, c,
-		 c, c, utf8);
-	WMSetLabelText(info, buf);
+	setValue(codeValue, "U+%04X", c);
+	setValue(decimalValue, "%u", c);
+	setValue(hexValue, "0x%X", c);
+	setValue(octalValue, "0%o", c);
+	WMSetLabelText(utf8Value, utf8);
 }
 
 static void showPage(void)
@@ -65,26 +74,19 @@ static void showPage(void)
 
 	snprintf(buf, sizeof(buf), "U+%04X \xe2\x80\x93 U+%04X", page * 256, page * 256 + 255);
 	WMSetLabelText(pageLabel, buf);
-	for (i = 0; i < 16; i++) {
-		snprintf(buf, sizeof(buf), "%X", page * 16 + (unsigned)i);
-		WMSetLabelText(rowHeads[i], buf);
-	}
+	for (i = 0; i < 16; i++)
+		setValue(rowHeads[i], "%X", page * 16 + (unsigned)i);
 	for (i = 0; i < 256; i++) {
-		unsigned c = page * 256 + (unsigned)i;
-		char s[8];
-		int n = printable(c) ? wutf8_encode(c, s) : 0;
-
-		s[n] = 0;
-		WMSetButtonText(cells[i], s);
+		encode(page * 256 + (unsigned)i, buf);
+		WMSetButtonText(cells[i], buf);
 	}
-	WMSetButtonSelected(cells[current], True);
 	showInfo();
 }
 
 static void cellClick(WMWidget *self, void *data)
 {
-	(void)data;
-	current = (int)(intptr_t)WMGetHangedData(self);
+	(void)self;
+	current = (int)(intptr_t)data;
 	showInfo();
 }
 
@@ -97,139 +99,160 @@ static void pageClick(WMWidget *self, void *data)
 		page--;
 	else if (delta > 0 && page < LAST_PAGE)
 		page++;
+	else
+		return;
 	showPage();
 }
 
-static WMLabel *header(WMFont *font, const char *text, WMAlignment alignment)
+/* the cells are all alike: the first one tells the size of their characters */
+static void cellResized(WMWidget *self, void *data)
 {
-	WMLabel *l = WMCreateLabelWithText(win, text);
+	static int shown;
+	int side = (int)WMIN(WMWidgetWidth(self), WMWidgetHeight(self));
+	int size = WMAX(textSize, textSize * side / cellSize), i;
+	WMFont *font;
+
+	(void)data;
+	if (size == shown)
+		return;
+	shown = size;
+	font = WMSystemFontOfSize(scr, size);
+	for (i = 0; i < 256; i++)
+		WMSetButtonFont(cells[i], font);
+	WMReleaseFont(font);
+}
+
+static void previewResized(WMWidget *self, void *data)
+{
+	int side = (int)WMIN(WMWidgetWidth(self), WMWidgetHeight(self));
+	WMFont *font = WMSystemFontOfSize(scr, WMAX(textSize, side * 5 / 8));
+
+	(void)data;
+	WMSetLabelFont(preview, font);
+	WMReleaseFont(font);
+}
+
+/* < U+0000 - U+00FF > */
+static void pageBar(WMBox *column)
+{
+	WMBox *row = WMAddBoxRow(column, False);
+
+	WMAddBoxWidget(row, WMCreateButtonWithText(row, WBTMomentaryPush, "\xe2\x97\x80", pageClick,
+						   (void *)(intptr_t)-1), False, True);
+	pageLabel = WMCreateLabel(row);
+	WMSetLabelTextAlignment(pageLabel, WACenter);
+	WMSetLabelRelief(pageLabel, WRSunken);
+	WMAddBoxWidget(row, pageLabel, True, True);
+	WMAddBoxWidget(row, WMCreateButtonWithText(row, WBTMomentaryPush, "\xe2\x96\xb6", pageClick,
+						   (void *)(intptr_t)1), False, True);
+}
+
+static WMLabel *header(WMBox *grid, WMFont *font, WMAlignment alignment, int column, int row)
+{
+	WMLabel *l = WMCreateLabel(grid);
 
 	WMSetLabelFont(l, font);
 	WMSetLabelTextAlignment(l, alignment);
+	WMSetLayoutCell(l, column, row, 1, 1);
+	WMSetLayoutAlign(l, WMLayoutAlignFill, WMLayoutAlignFill);
+	WMAddBoxChild(grid, l);
 	return l;
 }
 
-static void setFont(WMFont **font, WMFont *f)
+/* the characters, under the column headers 0..F and beside the row headers */
+static void characterGrid(WMBox *column)
 {
-	if (*font)
-		WMReleaseFont(*font);
-	*font = f;
-}
+	WMBox *grid = WMCreateGridBox(column, 17);
+	WMFont *font = WMBoldSystemFontOfSize(scr, textSize - 1);
+	int i;
 
-/* the cells take the largest size that fits, the side panel the width left;
- * the characters grow with their cells */
-static void layout(void)
-{
-	static int fontCell;
-	WMSize size = WMGetViewSize(WMWidgetView(win));
-	int w = (int)size.width, h = (int)size.height;
-	int cell = WMIN((w - GRID_X - 16 - SIDE_W - 12) / 16, (h - GRID_Y - 12) / 16);
-	int sideX, sideW, previewH, i;
-
-	if (cell < CELL)
-		cell = CELL;
-	sideX = GRID_X + 16 * cell + 16;
-	sideW = WMAX(SIDE_W, w - sideX - 12);
-	previewH = WMAX(150, WMIN(sideW, 16 * cell - 130));
-	if (cell != fontCell) {
-		fontCell = cell;
-		setFont(&cellFont, WMSystemFontOfSize(scr, 16 * cell / CELL));
-		for (i = 0; i < 256; i++)
-			WMSetButtonFont(cells[i], cellFont);
-	}
-	setFont(&bigFont, WMSystemFontOfSize(scr, previewH * 96 / 150));
-	WMSetLabelFont(preview, bigFont);
-
-	WMMoveWidget(prevButton, GRID_X, 8);
-	WMMoveWidget(pageLabel, GRID_X + 36, 8);
-	WMResizeWidget(pageLabel, (unsigned)(16 * cell - 72), 24);
-	WMMoveWidget(nextButton, GRID_X + 16 * cell - 30, 8);
+	WMSetBoxSpacing(grid, 0);
 	for (i = 0; i < 16; i++) {
-		WMMoveWidget(colHeads[i], GRID_X + i * cell, GRID_Y - 20);
-		WMResizeWidget(colHeads[i], (unsigned)cell, 20);
-		WMMoveWidget(rowHeads[i], 0, GRID_Y + i * cell);
-		WMResizeWidget(rowHeads[i], GRID_X - 2, (unsigned)cell);
+		setValue(header(grid, font, WACenter, i + 1, 0), "%X", (unsigned)i);
+		rowHeads[i] = header(grid, font, WARight, 0, i + 1);
+		/* as wide on every page: up to four digits */
+		WMSetLayoutSize(rowHeads[i], WMLettersWidth(font, 5), WMLayoutNatural);
 	}
+	WMReleaseFont(font);
+
 	for (i = 0; i < 256; i++) {
-		WMMoveWidget(cells[i], GRID_X + (i % 16) * cell, GRID_Y + (i / 16) * cell);
-		WMResizeWidget(cells[i], (unsigned)cell, (unsigned)cell);
+		WMButton *b = WMCreateCustomButton(grid, WBBStateLightMask | WBBStatePushMask);
+
+		WMSetButtonAction(b, cellClick, (void *)(intptr_t)i);
+		if (i > 0)
+			WMGroupButtons(cells[0], b);
+		/* a given size: the cells stay alike whatever characters they show */
+		WMSetLayoutSize(b, cellSize, cellSize);
+		WMSetLayoutCell(b, i % 16 + 1, i / 16 + 1, 1, 1);
+		WMSetLayoutExpand(b, True, True);
+		WMSetLayoutAlign(b, WMLayoutAlignFill, WMLayoutAlignFill);
+		WMAddBoxChild(grid, b);
+		cells[i] = b;
 	}
-	WMMoveWidget(preview, sideX, GRID_Y);
-	WMResizeWidget(preview, (unsigned)sideW, (unsigned)previewH);
-	WMMoveWidget(info, sideX, GRID_Y + previewH + 10);
-	WMResizeWidget(info, (unsigned)sideW, 120);
+	WMSetButtonSelected(cells[current], True);
+	WMSetWidgetResizeAction(cells[0], cellResized, NULL);
+	WMAddBoxWidget(column, grid, True, True);
 }
 
-static void resized(WMWidget *self, void *data)
+static WMLabel *infoRow(WMBox *column, const char *name, WMFont *font)
 {
-	(void)self;
-	(void)data;
-	layout();
+	WMLabel *value = WMCreateLabel(column);
+
+	WMSetLabelFont(value, font);
+	/* the longest value, four bytes of UTF-8: the column keeps its width */
+	WMSetLayoutSize(value, WMLettersWidth(font, 12), WMLayoutNatural);
+	WMAddFormRow(column, name, (WMWidget *)value, True);
+	return value;
+}
+
+/* the selected character, large, and its codes */
+static void characterInfo(WMBox *column)
+{
+	WMFont *mono = WMMonospaceFontOfSize(scr, textSize);
+	WMColor *white = WMWhiteColor(scr);
+
+	preview = WMCreateLabel(column);
+	WMSetLabelTextAlignment(preview, WACenter);
+	WMSetLabelRelief(preview, WRSunken);
+	WMSetWidgetBackgroundColor(preview, white);
+	WMReleaseColor(white);
+	WMAddBoxWidget(column, preview, True, True);
+	WMSetWidgetPreferredSize(preview, (unsigned)(PREVIEW_CELLS * cellSize), (unsigned)(PREVIEW_CELLS * cellSize));
+	WMSetWidgetResizeAction(preview, previewResized, NULL);
+
+	codeValue = infoRow(column, "Unicode", mono);
+	decimalValue = infoRow(column, "Decimal", mono);
+	hexValue = infoRow(column, "Hex", mono);
+	octalValue = infoRow(column, "Octal", mono);
+	utf8Value = infoRow(column, "UTF-8", mono);
+	WMReleaseFont(mono);
 }
 
 int main(int argc, char **argv)
 {
-	WMButton *b;
-	WMFont *headFont, *monoFont;
-	WMColor *white;
-	int i;
+	WMWindow *win;
+	WMBox *row, *column;
+	WMFont *font;
 
 	WMInitializeApplication("FontView", &argc, argv);
 	if ((scr = WMOpenApplicationScreen(&argc, argv)) == NULL)
 		return 1;
-	headFont = WMBoldSystemFontOfSize(scr, 11);
-	monoFont = WMCreateFont(scr, "Mono:pixelsize=13");
-	if (monoFont == NULL)
-		monoFont = WMSystemFontOfSize(scr, 13);
+	font = WMDefaultSystemFont(scr);
+	textSize = WMFontPixelSize(font);
+	cellSize = (int)WMFontHeight(font) + WMControlPadding;
+	WMReleaseFont(font);
 
 	win = WMCreateWindow(scr, "main");
-	WMResizeWidget(win, WIN_W, WIN_H);
-	WMSetWindowMinSize(win, WIN_W, WIN_H);
 	WMSetWindowTitle(win, "Font Chars");
 	WMSetWindowCloseAction(win, WMQuitAction, NULL);
 
-	/* page bar: < U+0000 - U+00FF > */
-	prevButton = WMCreateButtonWithText(win, WBTMomentaryPush, "\xe2\x97\x80", pageClick, (void *)(intptr_t)-1);
-	WMResizeWidget(prevButton, 30, 24);
-	pageLabel = WMCreateLabel(win);
-	WMSetLabelTextAlignment(pageLabel, WACenter);
-	WMSetLabelRelief(pageLabel, WRSunken);
-	nextButton = WMCreateButtonWithText(win, WBTMomentaryPush, "\xe2\x96\xb6", pageClick, (void *)(intptr_t)1);
-	WMResizeWidget(nextButton, 30, 24);
+	row = WMAddBoxRow(WMCreateWindowBox(win), True);
+	WMSetBoxSpacing(row, WMLargeSpacing);
+	column = WMAddBoxColumn(row, True);
+	pageBar(column);
+	characterGrid(column);
+	characterInfo(WMAddBoxColumn(row, True));
 
-	/* column headers 0..F, row headers */
-	for (i = 0; i < 16; i++) {
-		char s[4];
-
-		snprintf(s, sizeof(s), "%X", (unsigned)i);
-		colHeads[i] = header(headFont, s, WACenter);
-		rowHeads[i] = header(headFont, "", WARight);
-	}
-
-	for (i = 0; i < 256; i++) {
-		b = WMCreateCustomButton(win, WBBStateLightMask | WBBStatePushMask);
-		WMSetButtonAction(b, cellClick, NULL);
-		WMHangData(b, (void *)(intptr_t)i);
-		if (i > 0)
-			WMGroupButtons(cells[0], b);
-		cells[i] = b;
-	}
-
-	/* the selected character, large, and its codes */
-	preview = WMCreateLabel(win);
-	WMSetLabelTextAlignment(preview, WACenter);
-	WMSetLabelRelief(preview, WRSunken);
-	white = WMWhiteColor(scr);
-	WMSetWidgetBackgroundColor(preview, white);
-	WMReleaseColor(white);
-	info = WMCreateLabel(win);
-	WMSetLabelFont(info, monoFont);
-	WMSetLabelWraps(info, True);
-
-	layout();
-	WMSetButtonFont(prevButton, cellFont);
-	WMSetButtonFont(nextButton, cellFont);
-	WMSetWidgetResizeAction(win, resized, NULL);	/* resized or zoomed */
 	showPage();
 	return WMRunWindow(win);
 }
