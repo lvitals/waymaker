@@ -13,6 +13,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "WINGsP.h"
+#include "bidi.h"
 
 static WMSize preferredSize(WMWidget *w);
 static int heightForWidth(WMWidget *w, int width);
@@ -191,6 +192,62 @@ static void autoRepeat(void *data)
 	bPtr->timer = WMAddTimerHandler((int)(bPtr->periodicInterval * 1000), autoRepeat, bPtr);
 }
 
+/* the widest line of a caption */
+static int captionWidth(WMFont *font, const char *text)
+{
+	int widest = 0;
+
+	while (text && *text) {
+		const char *end = strchr(text, '\n');
+		int n = end ? (int)(end - text) : (int)strlen(text);
+
+		widest = WMAX(widest, WMWidthOfString(font, text, n));
+		text = end ? end + 1 : NULL;
+	}
+	return widest;
+}
+
+/*
+ * What a click acts on. A push button: all of it. A switch or a radio: its
+ * mark and its text, as W_PaintTextAndImage lays them; the rest of a view
+ * stretched across its row is empty, a click there is not on the switch.
+ */
+static Bool contentAt(Button *bPtr, int x, int y)
+{
+	WMFont *font = bPtr->font ? bPtr->font : bPtr->view->screen->normalFont;
+	int vw = (int)bPtr->view->size.width, vh = (int)bPtr->view->size.height;
+	int left = 0, inner, text, textH = 0, h;
+	const char *caption = bPtr->caption;
+
+	if (x < 0 || y < 0 || x >= vw || y >= vh)
+		return False;
+	if ((bPtr->flags.type != WBTSwitch && bPtr->flags.type != WBTRadio && bPtr->flags.type != WBTTriState) ||
+	    bPtr->flags.bordered || bPtr->flags.alignment != WALeft || bPtr->flags.imagePosition != WIPLeft ||
+	    bPtr->image == NULL)
+		return True;
+	if (bPtr->flags.selected && bPtr->altCaption)
+		caption = bPtr->altCaption;
+	left = bPtr->image->image->width + W_IMAGE_GAP;
+	inner = vw - left - 2 * W_TEXT_INSET;
+	h = bPtr->image->image->height;
+	if (caption && *caption && inner > 0) {
+		textH = WMGetTextHeight(font, caption, inner, True);
+		h = WMAX(h, textH);
+	}
+	h += 2 * W_LINE_PAD;
+	if (y < (vh - h) / 2 || y >= (vh + h + 1) / 2)
+		return False;
+	if (x < left)
+		return True;
+	if (textH == 0)
+		return False;
+	text = WMIN(captionWidth(font, caption), inner) + 2 * W_TEXT_INSET;
+	/* written from right to left: at the right of the view (WMPaintText) */
+	if (W_BidiParagraphLevel(caption, (int)strlen(caption)) == 1)
+		return x >= vw - text;
+	return x < left + text;
+}
+
 static void handleActionEvents(WMEvent *event, void *data)
 {
 	Button *bPtr = data;
@@ -223,7 +280,7 @@ static void handleActionEvents(WMEvent *event, void *data)
 		break;
 
 	case ButtonPress:
-		if (event->button == Button1) {
+		if (event->button == Button1 && contentAt(bPtr, event->x, event->y)) {
 			static const unsigned int nextState[3] = { 1, 2, 0 };
 
 			bPtr->flags.prevSelected = bPtr->flags.selected;
@@ -485,21 +542,6 @@ void WMSetButtonFont(WMButton *bPtr, WMFont *font)
 	bPtr->font = font;
 	redisplay(bPtr);
 	W_InvalidateLayout(bPtr->view);
-}
-
-/* the widest line of a caption */
-static int captionWidth(WMFont *font, const char *text)
-{
-	int widest = 0;
-
-	while (text && *text) {
-		const char *end = strchr(text, '\n');
-		int n = end ? (int)(end - text) : (int)strlen(text);
-
-		widest = WMAX(widest, WMWidthOfString(font, text, n));
-		text = end ? end + 1 : NULL;
-	}
-	return widest;
 }
 
 /*

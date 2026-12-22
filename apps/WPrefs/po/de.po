@@ -2494,8 +2494,8 @@ msgstr "Größe und Ort der Symbole offener Programme."
 msgid "Fixed number of workspaces (the keys make no new ones)"
 msgstr "Feste Anzahl von Arbeitsflächen (die Tasten legen keine neuen an)"
 
-msgid "How many workspaces there are; with a fixed number, click to type another."
-msgstr "Wie viele Arbeitsflächen es gibt; bei fester Anzahl klicken, um eine andere einzugeben."
+msgid "How many workspaces there are; without dynamic ones, click to type another."
+msgstr "Wie viele Arbeitsflächen es gibt; ohne dynamische klicken, um eine andere einzugeben."
 
 msgid "Workspaces (without dynamic ones)"
 msgstr "Arbeitsflächen (ohne dynamische)"

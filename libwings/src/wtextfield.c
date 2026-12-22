@@ -464,7 +464,8 @@ static void paintTextField(WMView *view, WMPainter *p, void *data)
 	int dlen, start, end, vpos;
 	char *dtext;
 
-	WMPaintFillRect(p, scr->base, border, border, (unsigned)(w - 2 * border),
+	/* the palette's base, or the color it was given (WMSetWidgetBackgroundColor) */
+	WMPaintFillRect(p, view->backColor ? view->backColor : scr->base, border, border, (unsigned)(w - 2 * border),
 			(unsigned)(h - 2 * border));
 	{
 		/* the text between the icons */

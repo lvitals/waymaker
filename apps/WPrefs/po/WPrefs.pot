@@ -2356,7 +2356,7 @@ msgstr ""
 msgid "Removes the last workspace; its windows go to the one before it."
 msgstr ""
 
-msgid "How many workspaces there are; with a fixed number, click to type another."
+msgid "How many workspaces there are; without dynamic ones, click to type another."
 msgstr ""
 
 msgid "New Workspace"

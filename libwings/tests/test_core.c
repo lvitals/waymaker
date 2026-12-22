@@ -337,6 +337,19 @@ static void testButtons(void)
 	CHECK_INT(WMGetButtonSelected(sw), 1);
 	CHECK(tPixel(sw, 8, 8) != before || tCountNot(sw, GRAY) > 0);
 
+	/* stretched across its row: the mark and the text are clicked, the empty rest is not */
+	WMSetButtonText(sw, "On");
+	WMResizeWidget(sw, 250, 40);
+	tClick(sw, 200, 20);
+	CHECK_INT(WMGetButtonSelected(sw), 1);
+	tClick(sw, 5, 1);
+	CHECK_INT(WMGetButtonSelected(sw), 1);
+	tClick(sw, 30, 20);	/* the text */
+	CHECK_INT(WMGetButtonSelected(sw), 0);
+	tClick(sw, 5, 20);	/* the mark */
+	CHECK_INT(WMGetButtonSelected(sw), 1);
+	WMResizeWidget(sw, 100, 20);
+
 	tClick(r1, 5, 5);
 	CHECK_INT(WMGetButtonSelected(r1), 1);
 	tClick(r2, 5, 5);

@@ -2494,8 +2494,8 @@ msgstr "開いているプログラムのアイコンのサイズと位置。"
 msgid "Fixed number of workspaces (the keys make no new ones)"
 msgstr "ワークスペースの数を固定 (キーで新しく作らない)"
 
-msgid "How many workspaces there are; with a fixed number, click to type another."
-msgstr "ワークスペースの数。固定のときはクリックして別の数を入力します。"
+msgid "How many workspaces there are; without dynamic ones, click to type another."
+msgstr "ワークスペースの数。動的でないときはクリックして別の数を入力します。"
 
 msgid "Workspaces (without dynamic ones)"
 msgstr "ワークスペース (動的でない場合)"

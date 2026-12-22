@@ -1839,7 +1839,7 @@ static struct {
 	WMLabel *tile;
 	WMButton *destroy, *add;
 	WMTextField *count;	/* the number: typed in when it is fixed (clicked) */
-	Bool editing;
+	Bool editing, hover;
 	long long stateSeen;	/* WMState when the drawing was made: the current workspace, the dynamic ones */
 	int asked;	/* Destroy Last pushed: the count asked for, to tell when the compositor kept more */
 	int pending;	/* the count asked for, shown until WMState has it */
@@ -2083,6 +2083,9 @@ static void showClipBehaviors(void)
 		WMSetPopUpButtonSelectedItem((WMPopUpButton *)shown->widget, choiceIndex(shown));
 }
 
+static Bool countEditable(void);
+static void countLook(void);
+
 static void showWorkspaceCount(void)
 {
 	Option *dyn = optionByKey("DynamicWorkspaces"), *count = optionByKey("WorkspaceCount");
@@ -2108,6 +2111,7 @@ static void showWorkspaceCount(void)
 	snprintf(text, sizeof(text), "%d", n);
 	if (!wcnt.editing)
 		WMSetTextFieldText(wcnt.count, text);
+	countLook();
 	drawWorkspaceTile(current, n);
 	if (fixed && fixed->widget)	/* dynamic ones are never fixed */
 		WMSetButtonEnabled((WMButton *)fixed->widget, !isYes(dyn->value));
@@ -2189,16 +2193,35 @@ static void workspaceCountClicked(WMWidget *w, void *data)
 }
 
 /*
- * The number between the buttons: with a fixed number of workspaces one
- * click on it types a new one in (all of it selected), Return or a click
- * elsewhere sets it, Escape leaves it as it was; either way the field
- * gives the keyboard back. Else it only shows how many there are.
+ * The number between the buttons: without dynamic workspaces, as the
+ * buttons, one click on it types a new one in (all of it selected), Return
+ * or a click elsewhere sets it, Escape leaves it as it was; either way the
+ * field gives the keyboard back. Else it only shows how many there are.
  */
 static Bool countEditable(void)
 {
-	Option *dyn = optionByKey("DynamicWorkspaces"), *fixed = optionByKey("FixedWorkspaces");
+	Option *dyn = optionByKey("DynamicWorkspaces");
 
-	return dyn && fixed && !isYes(dyn->value) && isYes(fixed->value);
+	return dyn && !isYes(dyn->value);
+}
+
+/* on the page's own color; an edge around it under the pointer (it can be typed in), a field while it is */
+static void countLook(void)
+{
+	Bool can = countEditable();
+	WMColor *back = wcnt.editing ? WMBaseColor(wp.scr) : WMGrayColor(wp.scr);
+
+	WMSetWidgetBackgroundColor(wcnt.count, back);
+	WMReleaseColor(back);
+	WMSetTextFieldEditable(wcnt.count, can || wcnt.editing);
+	WMSetTextFieldBordered(wcnt.count, wcnt.editing || (wcnt.hover && can));
+}
+
+static void countCrossing(WMEvent *event, void *data)
+{
+	(void)data;
+	wcnt.hover = event->type == EnterNotify;
+	countLook();
 }
 
 /* the field takes the keyboard only while it is being edited (countClicked) */
@@ -2209,6 +2232,17 @@ static Bool countShouldEdit(WMTextFieldDelegate *self, WMTextField *t)
 	return wcnt.editing;
 }
 
+/* the keyboard came to it: clicked (countClicked), or reached with Tab */
+static void countBeganEditing(WMTextFieldDelegate *self, WMNotification *n)
+{
+	(void)self;
+	(void)n;
+	if (!countEditable())
+		return;
+	wcnt.editing = True;
+	countLook();
+}
+
 static void countClicked(WMEvent *event, void *data)
 {
 	char *text;
@@ -2216,9 +2250,6 @@ static void countClicked(WMEvent *event, void *data)
 	(void)data;
 	if (event->type != ButtonPress || event->button != Button1 || wcnt.editing || !countEditable())
 		return;
-	wcnt.editing = True;
-	WMSetTextFieldEditable(wcnt.count, True);
-	WMSetTextFieldBordered(wcnt.count, True);
 	WMSetFocusToWidget(wcnt.count);
 	text = WMGetTextFieldText(wcnt.count);
 	WMSelectTextFieldRange(wcnt.count, wmkrange(0, text ? (int)strlen(text) : 0));	/* typed over */
@@ -2234,8 +2265,6 @@ static void countEndedEditing(WMTextFieldDelegate *self, WMNotification *n)
 	if (!wcnt.editing)
 		return;
 	wcnt.editing = False;	/* first: the focus given back below ends the editing again, ignored */
-	WMSetTextFieldBordered(wcnt.count, False);
-	WMSetTextFieldEditable(wcnt.count, False);
 	text = WMGetTextFieldText(wcnt.count);
 	want = text ? atoi(text) : 0;
 	wfree(text);
@@ -2246,7 +2275,7 @@ static void countEndedEditing(WMTextFieldDelegate *self, WMNotification *n)
 }
 
 static WMTextFieldDelegate countDelegate = {
-	NULL, NULL, NULL, countEndedEditing, countShouldEdit, NULL
+	NULL, countBeganEditing, NULL, countEndedEditing, countShouldEdit, NULL
 };
 
 /* the row's widgets in a box: the drawing over the buttons, the count between them */
@@ -2283,11 +2312,12 @@ static WMWidget *createWorkspaceCount(WMWidget *parent)
 				WMWidgetView(wcnt.destroy));
 	wcnt.count = WMCreateTextField(row);
 	WMSetTextFieldAlignment(wcnt.count, WACenter);
-	WMSetTextFieldBordered(wcnt.count, False);
-	WMSetTextFieldEditable(wcnt.count, False);
+	wcnt.editing = wcnt.hover = False;
+	countLook();
 	WMSetTextFieldDelegate(wcnt.count, &countDelegate);
 	WMCreateEventHandler(WMWidgetView(wcnt.count), ButtonPressMask, countClicked, NULL);
-	WMSetBalloonTextForView(_("How many workspaces there are; with a fixed number, click to type another."),
+	WMCreateEventHandler(WMWidgetView(wcnt.count), EnterWindowMask | LeaveWindowMask, countCrossing, NULL);
+	WMSetBalloonTextForView(_("How many workspaces there are; without dynamic ones, click to type another."),
 				WMWidgetView(wcnt.count));
 	WMSetWidgetPreferredSize(wcnt.count, COUNT_W, 0);
 	wcnt.add = WMCreateButton(row, WBTMomentaryPush);
