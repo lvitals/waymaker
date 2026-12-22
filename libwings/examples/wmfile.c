@@ -1,7 +1,7 @@
 /*
  * wmfile.c -- pops up a Window Maker style file panel and prints the file
  *
- * Port of WINGs/Tests/wmfile.c (Len Trigg, Franck Wolff).
+ * Inspired by Window Maker's (Len Trigg, Franck Wolff).
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <WINGs/WINGs.h>

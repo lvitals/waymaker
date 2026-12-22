@@ -176,11 +176,13 @@ static void containers(void)
 static void text(void)
 {
 	WMWindow *win = window("Text", 460, 300);
-	WMText *t = WMCreateText(win);
+	WMBox *content = WMCreateColumnBox(win);	/* the text to the edges */
+	WMText *t = WMCreateText(content);
 	WMFont *bold = WMBoldSystemFontOfSize(scr, 16);
 	WMColor *red = WMCreateNamedColor(scr, "firebrick", True);
 
-	WMResizeWidget(t, 460, 300);
+	WMSetWindowLayout(win, content);
+	WMAddBoxWidget(content, t, True, True);
 	WMSetTextHasVerticalScroller(t, True);
 	WMSetTextHasRuler(t, True);
 	WMShowTextRuler(t, True);
@@ -274,15 +276,16 @@ static void panels(void)
 		WMInputPanel *in = WMCreateInputPanel(scr, NULL, "Rename", "The new name of the workspace:",
 						      "Workspace 1", "Rename", "Cancel");
 		WMGenericPanel *gen = WMCreateGenericPanel(scr, NULL, "Options", "Apply", "Cancel");
-		WMButton *sw = WMCreateButton(gen->content, WBTSwitch);
+		WMBox *options = WMCreateColumnBox(gen->content);
 
 		WMMapWidget(in->win);
 		save(in->win, "input");
 		WMDestroyInputPanel(in);
-		WMSetButtonText(sw, "An option of the caller");
-		WMResizeWidget(sw, 220, 22);
-		WMMoveWidget(sw, 10, 10);
-		WMMapWidget(sw);
+		WMSetViewExpandsToParent(WMWidgetView(options), WMPanelMargin, WMPanelMargin, WMPanelMargin,
+					 WMPanelMargin);
+		WMAddBoxWidget(options, WMCreateButtonWithText(options, WBTSwitch, "An option of the caller",
+							       NULL, NULL), False, True);
+		WMMapWidget(options);
 		WMMapWidget(gen->win);
 		save(gen->win, "generic");
 		WMDestroyGenericPanel(gen);

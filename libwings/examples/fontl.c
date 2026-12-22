@@ -1,7 +1,7 @@
 /*
  * fontl.c -- font lister: the characters of the system font, 256 at a time
  *
- * A 16x16 grid labelled by hex digits, a large preview of the chosen
+ * Inspired by Window Maker's (Alfredo K. Kojima). A 16x16 grid labelled by hex digits, a large preview of the chosen
  * character with its code in decimal, hex, octal and UTF-8, and paging
  * through Unicode. The window is made of boxes: the grid and the preview
  * share the room there is, and their characters grow with them.

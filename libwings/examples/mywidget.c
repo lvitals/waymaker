@@ -1,9 +1,10 @@
 /*
  * mywidget.c -- how to write a widget of your own
  *
- * Port of WINGs/Tests/mywidget.c and testmywidget.c. Only the public API
- * is used: a widget is a struct that starts with an int class id and the
- * WMView; the view gets a paint procedure and event handlers.
+ * Only the public API is used: a widget is a struct that starts with an
+ * int class id and the WMView; the view gets a paint procedure and event
+ * handlers. It tells the size its text needs, so boxes lay it out as any
+ * other widget.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -71,8 +72,14 @@ static MyWidget *CreateMyWidget(WMWidget *parent)
 
 static void SetMyWidgetText(MyWidget *mPtr, const char *text)
 {
+	WMFont *font = WMDefaultSystemFont(WMWidgetScreen(mPtr));
+
 	free(mPtr->text);
 	mPtr->text = wstrdup(text);
+	/* the room it asks a box for: the text on one line, clear of the relief */
+	WMSetWidgetPreferredSize(mPtr, (unsigned)WMWidthOfString(font, text, -1) + 2 * WMButtonTextMargin,
+				 WMFontHeight(font) + WMControlPadding);
+	WMReleaseFont(font);
 	WMRedisplayView(mPtr->view);
 }
 
@@ -80,6 +87,7 @@ int main(int argc, char **argv)
 {
 	WMScreen *scr;
 	WMWindow *win;
+	WMBox *content;
 	MyWidget *thing;
 	WMColor *back;
 
@@ -90,12 +98,12 @@ int main(int argc, char **argv)
 	WMResizeWidget(win, 150, 50);
 	WMSetWindowTitle(win, "My Widget");
 	WMSetWindowCloseAction(win, WMQuitAction, NULL);
-	thing = CreateMyWidget(win);
+	content = WMCreateWindowBox(win);
+	thing = CreateMyWidget(content);
 	SetMyWidgetText(thing, "The Test");
 	back = WMCreateNamedColor(scr, "dark slate gray", True);
 	WMSetWidgetBackgroundColor(thing, back);
 	WMReleaseColor(back);
-	/* the widget follows the window, 10 pixels inside it */
-	WMSetViewExpandsToParent(thing->view, 10, 10, 10, 10);
+	WMAddBoxWidget(content, thing, True, True);	/* it follows the window */
 	return WMRunWindow(win);
 }

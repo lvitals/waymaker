@@ -1,7 +1,7 @@
 /*
  * colorpick.c -- the color panel on its own; prints the colors picked
  *
- * Port of WINGs/Examples/colorpick.c.
+ * Inspired by Window Maker's.
  *
  *   colorpick                  on Wayland
  *   colorpick -snapshot FILE   the panel, rendered to a PNG

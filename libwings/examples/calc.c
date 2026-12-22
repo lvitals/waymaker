@@ -47,6 +47,8 @@
 #define WIN_W 470
 #define WIN_H 440
 #define DISPLAY_H 74
+#define KEY_W 40		/* the smallest key: they grow with the window, whatever their font */
+#define KEY_H 30
 #define MAX_EXPR 256
 
 /* the signs as shown; the parser reads them and their ASCII forms */
@@ -764,6 +766,7 @@ static void makeKeys(KeyGrid *grid, WMBox *box, const Key *keys, int count)
 		} else {
 			b = WMCreateButtonWithText(box, WBTMomentaryPush, keys[i].label, keyPressed, (void *)&keys[i]);
 		}
+		WMSetWidgetPreferredSize(b, KEY_W, KEY_H);
 		grid->buttons[i] = b;
 	}
 	WMAddBoxGrid(box, (WMWidget **)grid->buttons, grid->count, 4, True);
@@ -863,52 +866,72 @@ static void setFont(WMFont **font, Bool bold, int size)
 	*font = f;
 }
 
-static void layout(void)
-{
-	WMSize size = WMGetViewSize(WMWidgetView(win));
-	int w = (int)size.width, h = (int)size.height, dh;
-	double s = WMIN((double)w / WIN_W, (double)h / WIN_H);
-
-	if (s < 1)
-		s = 1;
-	if ((int)(s * 100 + 0.5) != fontScale) {
-		fontScale = (int)(s * 100 + 0.5);
-		setFont(&keyFont, False, (int)(15 * s + 0.5));
-		setFont(&bigFont, True, (int)(28 * s + 0.5));
-		setFont(&exprFont, False, (int)(14 * s + 0.5));
-		WMSetLabelFont(exprLabel, exprFont);
-		WMSetLabelFont(valueLabel, bigFont);
-		WMSetLabelFont(regLabel, exprFont);
-		setKeysFont(&basicPad, bigFont);
-		setKeysFont(&sciKeys, keyFont);
-		setKeysFont(&sciPad, keyFont);
-		setKeysFont(&finKeys, keyFont);
-		setKeysFont(&finPad, keyFont);
-	}
-	dh = (int)(DISPLAY_H * s + 0.5);
-	WMMoveWidget(display, 10, 10);
-	WMResizeWidget(display, (unsigned)(w - 20), (unsigned)dh);
-	WMMoveWidget(exprLabel, 4, 4);
-	WMResizeWidget(exprLabel, (unsigned)(w - 28), (unsigned)(22 * s));
-	WMMoveWidget(valueLabel, 4, 4 + (int)(24 * s));
-	WMResizeWidget(valueLabel, (unsigned)(w - 28), (unsigned)(dh - 8 - (int)(24 * s)));
-
-	/* the pages: their boxes share the room among the keys */
-	WMMoveWidget(tabs, 10, dh + 20);
-	WMResizeWidget(tabs, (unsigned)(w - 20), (unsigned)(h - dh - 30));
-}
-
+/* the fonts and the display grow with the window; the boxes do the rest */
 static void resized(WMWidget *self, void *data)
 {
+	WMSize size = WMGetViewSize(WMWidgetView(win));
+	double s = WMAX(1.0, WMIN((double)size.width / WIN_W, (double)size.height / WIN_H));
+	int height = (int)(DISPLAY_H * s + 0.5);
+
 	(void)self;
 	(void)data;
-	layout();
+	if ((int)(s * 100 + 0.5) == fontScale)
+		return;
+	fontScale = (int)(s * 100 + 0.5);
+	setFont(&keyFont, False, (int)(15 * s + 0.5));
+	setFont(&bigFont, True, (int)(28 * s + 0.5));
+	setFont(&exprFont, False, (int)(14 * s + 0.5));
+	WMSetLabelFont(exprLabel, exprFont);
+	WMSetLabelFont(valueLabel, bigFont);
+	WMSetLabelFont(regLabel, exprFont);
+	setKeysFont(&basicPad, bigFont);
+	setKeysFont(&sciKeys, keyFont);
+	setKeysFont(&sciPad, keyFont);
+	setKeysFont(&finKeys, keyFont);
+	setKeysFont(&finPad, keyFont);
+	/* in a larger window the display grows too, up to its share */
+	WMSetLayoutExpand(display, False, height > DISPLAY_H);
+	WMSetLayoutMaxSize(display, 0, height);
+}
+
+/* a line of text that changes as one types: it takes the width there is, never asks for its own */
+static WMLabel *textLine(WMBox *column, WMAlignment alignment, Bool expand)
+{
+	WMLabel *l = WMCreateLabel(column);
+
+	WMSetLabelTextAlignment(l, alignment);
+	WMSetWidgetPreferredSize(l, 1, 0);
+	WMAddBoxWidget(column, l, expand, True);
+	return l;
+}
+
+/* the display: the expression above its value, in the color of text fields */
+static void makeDisplay(WMBox *content)
+{
+	WMColor *base = WMBaseColor(scr);
+	WMBox *lines;
+
+	display = WMCreateFrame(content);
+	WMSetFrameRelief(display, WRSunken);
+	lines = WMCreateColumnBox(display);
+	WMSetBoxSpacing(lines, 0);
+	WMSetViewExpandsToParent(WMWidgetView(lines), WMSmallSpacing, WMSmallSpacing, WMSmallSpacing, WMSmallSpacing);
+	WMMapWidget(lines);
+	exprLabel = textLine(lines, WARight, False);
+	valueLabel = textLine(lines, WARight, True);
+	WMSetWidgetBackgroundColor(display, base);
+	WMSetWidgetBackgroundColor(lines, base);
+	WMSetWidgetBackgroundColor(exprLabel, base);
+	WMSetWidgetBackgroundColor(valueLabel, base);
+	WMReleaseColor(base);
+	/* at least DISPLAY_H; resized lets it grow */
+	WMSetWidgetPreferredSize(display, 0, DISPLAY_H);
+	WMAddBoxWidget(content, display, False, True);
 }
 
 int main(int argc, char **argv)
 {
-	WMBox *basic, *sci, *fin, *finRow;
-	WMColor *base;
+	WMBox *content, *basic, *sci, *fin, *finRow;
 
 	WMInitializeApplication("Calculator", &argc, argv);
 	if ((scr = WMOpenApplicationScreen(&argc, argv)) == NULL)
@@ -919,21 +942,10 @@ int main(int argc, char **argv)
 	WMResizeWidget(win, WIN_W, WIN_H);
 	WMSetWindowMinSize(win, WIN_W, WIN_H);
 
-	/* the display: the expression above its value, in the color of text fields */
-	base = WMBaseColor(scr);
-	display = WMCreateFrame(win);
-	WMSetFrameRelief(display, WRSunken);
-	WMSetWidgetBackgroundColor(display, base);
-	exprLabel = WMCreateLabel(display);
-	WMSetWidgetBackgroundColor(exprLabel, base);
-	WMSetLabelTextAlignment(exprLabel, WARight);
-	valueLabel = WMCreateLabel(display);
-	WMSetWidgetBackgroundColor(valueLabel, base);
-	WMSetLabelTextAlignment(valueLabel, WARight);
-	WMReleaseColor(base);
-	WMMapSubwidgets(display);
-
-	tabs = WMCreateTabView(win);
+	content = WMCreateWindowBox(win);
+	makeDisplay(content);
+	tabs = WMCreateTabView(content);
+	WMAddBoxWidget(content, tabs, True, True);
 	basic = makePage(1, "Basic", True);
 	sci = makePage(2, "Scientific", True);
 	fin = makePage(3, "Financial", False);
@@ -941,15 +953,13 @@ int main(int argc, char **argv)
 	makeKeys(&sciKeys, sci, scientific, (int)(sizeof(scientific) / sizeof(scientific[0])));
 	makeKeys(&sciPad, sci, keypad, (int)(sizeof(keypad) / sizeof(keypad[0])));
 	/* the registers over the financial keys and the keypad */
-	regLabel = WMCreateLabel(fin);
-	WMSetLabelTextAlignment(regLabel, WACenter);
-	WMAddBoxWidget(fin, regLabel, False, True);
+	regLabel = textLine(fin, WACenter, False);
 	finRow = WMAddBoxRow(fin, True);
 	WMSetBoxSpacing(finRow, WMLargeSpacing);
 	WMSetBoxHomogeneous(finRow, True);
 	makeKeys(&finKeys, finRow, financial, (int)(sizeof(financial) / sizeof(financial[0])));
 	makeKeys(&finPad, finRow, keypad, (int)(sizeof(keypad) / sizeof(keypad[0])));
-	layout();
+	resized(win, NULL);
 	showRegisters();
 	WMSetWidgetResizeAction(win, resized, NULL);	/* resized or zoomed */
 

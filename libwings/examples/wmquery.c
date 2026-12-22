@@ -1,7 +1,7 @@
 /*
  * wmquery.c -- pops up a Window Maker style input panel and prints the answer
  *
- * Port of WINGs/Tests/wmquery.c (Len Trigg).
+ * Inspired by Window Maker's (Len Trigg).
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <WINGs/WINGs.h>

@@ -1,12 +1,13 @@
 /*
  * puzzle.c -- the 15 puzzle
  *
- * Port of WINGs/Examples/puzzle.c. The board follows the window: centered,
- * it takes 75% of its shorter side at the default zoom, at any size and
+ * Inspired by Window Maker's. The board follows the window: centered, it
+ * takes 75% of its shorter side at the default zoom, at any size and
  * maximized. Every step of Ctrl + / Ctrl - (the toolkit zoom, 50% to 400%)
  * makes that share larger or smaller, tiles and numbers together, reaching
- * the whole window only at the largest zoom; the window keeps its size. The numbers take the largest size that
- * fits their tile, measured with the font in use. The title counts the moves.
+ * the whole window only at the largest zoom; the window keeps its size.
+ * The numbers take the largest size that fits their tile, measured with the
+ * font in use. The title counts the moves.
  *
  *   puzzle                        on Wayland
  *   puzzle -snapshot FILE [WxH]   the window, rendered to a PNG
@@ -123,38 +124,22 @@ static void LayoutTiles(void)
 	}
 }
 
+/* the tile into the empty place, when that is beside it */
 static Bool SlideButton(int button)
 {
-	int x = 0, y = 0, done = 0;
+	int i, from = 0, to = 0;
 
-	for (y = 0; y < Size; y++) {
-		for (x = 0; x < Size; x++)
-			if (MAP(x, y) == button) {
-				done = 1;
-				break;
-			}
-		if (done)
-			break;
+	for (i = 0; i < Size * Size; i++) {
+		if (Map[i] == button)
+			from = i;
+		else if (Map[i] < 0)
+			to = i;
 	}
-	if (x > 0 && MAP(x - 1, y) < 0) {
-		MAP(x, y) = -1;
-		MoveButton(button, x - 1, y);
-		MAP(x - 1, y) = (signed char)button;
-	} else if (x < Size - 1 && MAP(x + 1, y) < 0) {
-		MAP(x, y) = -1;
-		MoveButton(button, x + 1, y);
-		MAP(x + 1, y) = (signed char)button;
-	} else if (y > 0 && MAP(x, y - 1) < 0) {
-		MAP(x, y) = -1;
-		MoveButton(button, x, y - 1);
-		MAP(x, y - 1) = (signed char)button;
-	} else if (y < Size - 1 && MAP(x, y + 1) < 0) {
-		MAP(x, y) = -1;
-		MoveButton(button, x, y + 1);
-		MAP(x, y + 1) = (signed char)button;
-	} else {
+	if (abs(from % Size - to % Size) + abs(from / Size - to / Size) != 1)
 		return False;
-	}
+	Map[to] = (signed char)button;
+	Map[from] = -1;
+	MoveButton(button, to % Size, to / Size);
 	return True;
 }
 
