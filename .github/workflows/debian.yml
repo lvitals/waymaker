@@ -19,8 +19,9 @@ jobs:
     timeout-minutes: 30
     container:
       image: debian:forky  # the first with wlroots 0.20
+      # --init: the programs that ended are taken in, else a test finds them still there;
       # the windows of the tests, side by side, are more than the 64 MB a container is given
-      options: --shm-size=1g
+      options: --init --shm-size=1g
     steps:
       - name: Install the dependencies
         run: |
