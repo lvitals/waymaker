@@ -588,8 +588,10 @@ static void testExplorer(void)
 	CHECK(strcmp(icons_name("LICENSE", 0, 0), "files/license") == 0);
 	CHECK(strcmp(icons_name("notes", 0, 0), "files/file") == 0);
 	CHECK(strcmp(icons_name("src", 1, 1), "files/folder-open") == 0);
-	CHECK(icons_pixmap("main.c", 0, 0, 16) != NULL);
-	CHECK(icons_pixmap("archive.tar.zst", 0, 0, 16) != NULL);
+	if (access("/proc/self/exe", F_OK) == 0) {	/* how the tree's icons are found, not installed */
+		CHECK(icons_pixmap("main.c", 0, 0, 16) != NULL);
+		CHECK(icons_pixmap("archive.tar.zst", 0, 0, 16) != NULL);
+	}
 
 	/* a click on the folder: opened, its files under it; on a file: opened in the editor */
 	tClick(sidebar_list(), 40, rowY(1));

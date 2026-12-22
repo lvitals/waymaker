@@ -30,6 +30,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #define _DEFAULT_SOURCE	/* syscall: the pidfd of a dockapp, its end told (Linux) */
+#define __BSD_VISIBLE 1	/* _SC_NPROCESSORS_ONLN: the BSDs hide it from POSIX programs */
 #include <WINGs/WINGs.h>
 #include <WINGs/WBackend.h>
 #include <WINGs/WDesktop.h>

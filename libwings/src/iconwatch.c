@@ -13,7 +13,7 @@
 #include "WINGsP.h"
 #include <WINGs/WDesktop.h>
 
-#ifdef __linux__
+#ifdef W_HAVE_INOTIFY
 #include <fcntl.h>
 #include <sys/inotify.h>
 #include <unistd.h>

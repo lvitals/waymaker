@@ -19,7 +19,7 @@
 CC = cc
 CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
 LDFLAGS = -pthread
-LIBS = -lm
+LIBS = -lpthread -lm
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 $(CPPFLAGS)
 PREFIX = /usr/local
 BINDIR = $(PREFIX)/bin

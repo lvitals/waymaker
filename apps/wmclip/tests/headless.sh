@@ -123,7 +123,7 @@ check "primary: pasted" "soon \"pasted 'selected text' -p\""
 check "primary: the clipboard untouched" "pasted 'served by wmclip'"
 $clip copy -p another
 check "primary: the newer copy" "soon \"pasted another -p\""
-check "primary: the older wmclip gone" "soon \"[ \\\$(pgrep -fc '^$clip copy -p') -eq 1 ]\""
+check "primary: the older wmclip gone" "soon \"[ \\\$(pgrep -f '^$clip copy -p' | wc -l) -eq 1 ]\""
 
 # watch: the command run now and at each change, what is on it on its input
 $clip watch sh -c 'cat >>"$0"; echo "|$CLIPBOARD_STATE" >>"$0"' "$work/watched" &

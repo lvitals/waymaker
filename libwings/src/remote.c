@@ -13,6 +13,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#define __BSD_VISIBLE 1	/* SOCK_CLOEXEC, SOCK_NONBLOCK, IP_MULTICAST_TTL: the BSDs hide them from POSIX programs */
 #include "WINGsP.h"
 #include <WINGs/WDesktop.h>
 

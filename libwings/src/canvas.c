@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#define __BSD_VISIBLE 1	/* MAP_ANONYMOUS: the BSDs hide it from POSIX programs */
 #include <WINGs/WCanvas.h>
 
 #include <math.h>

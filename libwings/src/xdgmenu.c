@@ -1197,7 +1197,7 @@ static unsigned long stampOf(const char *path)
 
 	if (stat(path, &st) != 0)
 		return 1;
-	return (unsigned long)st.st_mtime * 31u + (unsigned long)st.st_size + (unsigned long)st.st_ino * 7u;
+	return (unsigned long)st.st_mtime * 31u + (unsigned long)st.st_mtim.tv_nsec + (unsigned long)st.st_size + (unsigned long)st.st_ino * 7u;
 }
 
 unsigned long WMApplicationsMenuStamp(void)

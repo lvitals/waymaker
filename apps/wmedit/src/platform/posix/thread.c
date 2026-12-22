@@ -1,6 +1,7 @@
 /* Threads, POSIX (pthreads): what the search of a project's text runs
  * on, one on each core (platform.h). */
 #define _XOPEN_SOURCE 700
+#define __BSD_VISIBLE 1	/* _SC_NPROCESSORS_ONLN: the BSDs hide it from POSIX programs */
 #include <errno.h>
 #include <pthread.h>
 #include <stdlib.h>

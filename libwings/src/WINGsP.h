@@ -612,6 +612,11 @@ int W_FileJobCount(void);
 void W_FileJobsFinish(void);	/* every job to its end now (tests) */
 Bool W_FileJobAnswer(int answer, Bool forAll);	/* the question of the job waiting answered (tests) */
 
+/* the systems with inotify: Linux, FreeBSD since 15 */
+#if defined(__linux__) || (defined(__FreeBSD__) && __FreeBSD__ >= 15)
+#define W_HAVE_INOTIFY 1
+#endif
+
 /* the changes of a folder as they happen (wfilewatch.c: inotify where there is one) */
 enum { W_FOLDER_ADDED = WMFolderAdded, W_FOLDER_REMOVED = WMFolderRemoved, W_FOLDER_CHANGED = WMFolderChanged,
        W_FOLDER_GONE = WMFolderGone };

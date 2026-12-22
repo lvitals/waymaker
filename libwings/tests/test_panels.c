@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#define __BSD_VISIBLE 1	/* INADDR_LOOPBACK: the BSDs hide it from POSIX programs */
 #include "testui.h"
 #include "WINGsP.h"
 

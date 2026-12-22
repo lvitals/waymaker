@@ -21,6 +21,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #define _POSIX_C_SOURCE 200809L
+#define __BSD_VISIBLE 1	/* CMSG_SPACE, CMSG_LEN: the BSDs hide them from POSIX programs */
 
 #include <fcntl.h>
 #include <poll.h>

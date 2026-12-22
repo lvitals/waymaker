@@ -1,0 +1,45 @@
+name: FreeBSD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      # GitHub has no FreeBSD runner: a virtual machine on the Linux one
+      - name: Build and test
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "15.2"
+          copyback: false
+          prepare: pkg install -y wlroots020 libsodium dbus shared-mime-info
+          # wmpowerd lets root through without asking polkit: its test needs a common user
+          # -j goes to the parts alone: with it, this make runs a whole recipe in one shell, each
+          # cd of the top Makefile after the other
+          run: |
+            set -e
+            pw useradd tester -m
+            cp -R . /home/tester/waymaker
+            chown -R tester /home/tester/waymaker
+            install -d -m 700 -o tester /tmp/tester-runtime
+            cat > /home/tester/make.sh <<'EOF'
+            cd /home/tester/waymaker
+            exec make "$@" CPPFLAGS=-I/usr/local/include LDFLAGS=-L/usr/local/lib \
+              WLR_CFLAGS="-DWLR_USE_UNSTABLE -I/usr/local/include/wlroots-0.20 -I/usr/local/include -I/usr/local/include/pixman-1 -I/usr/local/include/libdrm"
+            EOF
+            su tester -c "sh /home/tester/make.sh MAKE='make -j$(sysctl -n hw.ncpu)'"
+            su tester -c "XDG_RUNTIME_DIR=/tmp/tester-runtime sh /home/tester/make.sh test"

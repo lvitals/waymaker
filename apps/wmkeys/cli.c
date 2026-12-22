@@ -62,6 +62,7 @@
  */
 #define _DEFAULT_SOURCE
 #define _XOPEN_SOURCE 700
+#define __BSD_VISIBLE 1	/* SOCK_CLOEXEC, IFF_UP: the BSDs hide them from POSIX programs */
 #include "gui.h"
 
 #include <stdio.h>

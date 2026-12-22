@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #define _POSIX_C_SOURCE 200809L
+#define __BSD_VISIBLE 1	/* _SC_NPROCESSORS_ONLN: the BSDs hide it from POSIX programs */
 #include "../../libwings/tests/test.h"
 
 /* RUN with the name given (from a table) */
@@ -2215,6 +2216,23 @@ static void testSaveSession(void)
 	endPrefs();
 }
 
+/* an entry of the wterm of this tree, in the preferences' folder made the user's data: the
+ * session opens again what has one, and Waymaker may not be installed */
+static void useTerminalEntry(void)
+{
+	char path[400], cwd[256];
+	FILE *f;
+
+	snprintf(path, sizeof(path), "%s/applications", prefsDir);
+	mkdir(path, 0700);
+	snprintf(path, sizeof(path), "%s/applications/wterm.desktop", prefsDir);
+	if (getcwd(cwd, sizeof(cwd)) == NULL || (f = fopen(path, "w")) == NULL)
+		return;
+	fprintf(f, "[Desktop Entry]\nType=Application\nName=WTerm\nExec=\"%s/../apps/wterm/wterm\"\n", cwd);
+	fclose(f);
+	setenv("XDG_DATA_HOME", prefsDir, 1);
+}
+
 /*
  * The Exit panel's "Save the session" (ExitKey): checked and confirmed,
  * the applications that run are written down there and SaveSessionOnExit
@@ -2226,9 +2244,10 @@ static void testExitSaveSession(void)
 	char path[400], text[512];
 	/* the switch's text at the left of the panel (the built-in fonts), Return the panel's Exit */
 	static const char *leave = "key alt+shift+e\nwait 600\nmove 400 423\nclick\nwait 200\nkey Return\nwait 1000\n";
-	char script[512];
+	char script[512], *dataHome = getenv("XDG_DATA_HOME") ? strdup(getenv("XDG_DATA_HOME")) : NULL;
 
 	usePrefs("{ ClipBehaviors = (FloatOnTop); ExitKey = \"Mod+Shift+E\"; }\n");
+	useTerminalEntry();
 	snprintf(path, sizeof(path), "%s/waymaker/session", prefsDir);
 	snprintf(script, sizeof(script), "spawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n%s", leave);
 	CHECK_INT(run(script), 0);
@@ -2243,6 +2262,11 @@ static void testExitSaveSession(void)
 	CHECK(access(path, F_OK) != 0);
 	read_text(prefsFile, text, sizeof(text));
 	CHECK(strstr(text, "SaveSessionOnExit = NO") != NULL);
+	if (dataHome)
+		setenv("XDG_DATA_HOME", dataHome, 1);
+	else
+		unsetenv("XDG_DATA_HOME");
+	free(dataHome);
 	endPrefs();
 }
 

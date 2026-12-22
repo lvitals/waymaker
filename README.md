@@ -1,5 +1,9 @@
 # Waymaker
 
+[![Arch Linux](https://github.com/lvitals/waymaker/actions/workflows/arch.yml/badge.svg?branch=main)](https://github.com/lvitals/waymaker/actions/workflows/arch.yml)
+[![Debian](https://github.com/lvitals/waymaker/actions/workflows/debian.yml/badge.svg?branch=main)](https://github.com/lvitals/waymaker/actions/workflows/debian.yml)
+[![FreeBSD](https://github.com/lvitals/waymaker/actions/workflows/freebsd.yml/badge.svg?branch=main)](https://github.com/lvitals/waymaker/actions/workflows/freebsd.yml)
+
 **Waymaker** is a window manager for **Wayland**, an independent system
 **written from scratch in C99**: a **stacking** (floating) compositor
 inspired by Window Maker's way of working — dock, clip, appicons,
@@ -213,6 +217,18 @@ toolkit, [apps/wterm/README.md](apps/wterm/README.md) for the terminal,
 [apps/wmedit/README.md](apps/wmedit/README.md) for the text editor (`wmedit`
 in a window, `wmed` in a terminal: running it, what it does, its settings)
 and [apps/wmshot/README.md](apps/wmshot/README.md) for the screenshots.
+
+## Tests
+
+Each push to `main` and each pull request builds everything and runs `make
+test` on Arch Linux, on Debian (forky, the first release with wlroots 0.20)
+and on FreeBSD 15.2, in a virtual machine; the badges at the top show how
+`main` is doing. The packages each system needs are in its workflow, in
+[.github/workflows](.github/workflows).
+
+To run the tests, use a common user (wmpowerd lets root through without
+asking polkit, which its test checks) with `XDG_RUNTIME_DIR` set, as any
+session has it.
 
 ## Documents
 

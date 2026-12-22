@@ -180,7 +180,7 @@ static long rssAnonKB(void)
 
 /* a window's pixels go back to the system when its canvas goes, every time
  * (from the heap, the second 1080p canvas stayed: the mmap threshold rises
- * to the largest block freed) */
+ * to the largest block freed); measured where the system has Linux's /proc */
 static void testCanvasReturnsPixels(void)
 {
 	long before = rssAnonKB();
@@ -191,10 +191,10 @@ static void testCanvasReturnsPixels(void)
 
 		CHECK(cv != NULL);
 		canvas_fill_rect(cv, 0, 0, 1920, 1080, 0xff00ff00u);
-		CHECK(rssAnonKB() - before > 7000);
+		CHECK(before < 0 || rssAnonKB() - before > 7000);
 		CHECK_INT(cv->pixels[1920 * 1080 - 1], 0xff00ff00u);
 		canvas_destroy(cv);
-		CHECK(rssAnonKB() - before < 1024);
+		CHECK(before < 0 || rssAnonKB() - before < 1024);
 	}
 }
 

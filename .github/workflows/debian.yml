@@ -1,0 +1,47 @@
+name: Debian
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: debian:forky  # the first with wlroots 0.20
+      # the windows of the tests, side by side, are more than the 64 MB a container is given
+      options: --shm-size=1g
+    steps:
+      - name: Install the dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git gcc \
+            libc6-dev make procps shared-mime-info dbus-daemon \
+            libwlroots-0.20-dev libwayland-dev libpixman-1-dev \
+            libxkbcommon-dev libinput-dev libdrm-dev libxcb1-dev \
+            libsodium-dev libssl-dev libpam0g-dev
+
+      - uses: actions/checkout@v7
+
+      # wmpowerd lets root through without asking polkit: its test needs a common user
+      - name: Give the tree to a common user
+        run: |
+          useradd -m tester
+          chown -R tester .
+          install -d -m 700 -o tester /run/user/tester
+
+      - name: Build
+        run: su tester -c 'make -j"$(nproc)"'
+
+      - name: Test
+        run: su tester -c 'XDG_RUNTIME_DIR=/run/user/tester make test'

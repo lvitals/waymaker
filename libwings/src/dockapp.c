@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#define _XOPEN_SOURCE 700	/* gettimeofday */
 #include <WINGs/WDockApp.h>
 #include "WINGsP.h"	/* W_SetScrollerShown */
 

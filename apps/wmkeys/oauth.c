@@ -25,6 +25,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #define _XOPEN_SOURCE 700
+#define __BSD_VISIBLE 1	/* INADDR_LOOPBACK: the BSDs hide it from POSIX programs */
 #include "broker.h"
 
 #include <arpa/inet.h>

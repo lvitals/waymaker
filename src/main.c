@@ -15,6 +15,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #define _DEFAULT_SOURCE	/* syscall() */
+#define __BSD_VISIBLE 1	/* syscall: the BSDs hide it from POSIX programs */
 #include "waymaker.h"
 
 #include <dirent.h>

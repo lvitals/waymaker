@@ -3,6 +3,7 @@
  * mouse (SGR), bracketed paste, OSC 52 for the clipboard and OSC 0 for the
  * title. */
 #define _XOPEN_SOURCE 700
+#define __BSD_VISIBLE 1	/* SIGWINCH and the window size: the BSDs hide them from POSIX programs */
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>

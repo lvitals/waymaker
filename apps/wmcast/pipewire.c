@@ -34,6 +34,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #define _GNU_SOURCE
+#define __BSD_VISIBLE 1	/* SOCK_CLOEXEC, CMSG_SPACE, MSG_DONTWAIT: the BSDs hide them from POSIX programs */
 #include "pipewire.h"
 
 #include <errno.h>

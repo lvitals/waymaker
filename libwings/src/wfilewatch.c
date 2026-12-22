@@ -14,7 +14,7 @@
 
 #include <WINGs/WDesktop.h>	/* WMWatchFolder, WMUnwatchFolder: exported */
 
-#ifdef __linux__
+#ifdef W_HAVE_INOTIFY
 #include <fcntl.h>
 #include <sys/inotify.h>
 #include <unistd.h>
@@ -27,7 +27,7 @@ struct W_FolderWatch {
 	void *data;
 };
 
-#ifdef __linux__
+#ifdef W_HAVE_INOTIFY
 
 static int notifyFd = -1;
 static WMHandlerID notifyHandler;

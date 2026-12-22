@@ -11,7 +11,8 @@
  * declaration. The symbols are read from the ELF files themselves (the dynamic symbols of
  * the library, the global ones of each object of the archive). Names reserved to the
  * compiler (__, or _ and a capital: a sanitizer's, for one) belong to no header and are
- * left out of what the library exports.
+ * left out of what the library exports; so are _init and _fini, which the start files of
+ * some systems (FreeBSD) put in every shared library.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -239,7 +240,8 @@ static void readLibrary(const char *path, Names *exported)
 	for (i = 0; i < exported->count; i++) {
 		const char *s = exported->names[i];
 
-		if (s[0] == '_' && (s[1] == '_' || (s[1] >= 'A' && s[1] <= 'Z')))
+		if ((s[0] == '_' && (s[1] == '_' || (s[1] >= 'A' && s[1] <= 'Z'))) ||
+		    strcmp(s, "_init") == 0 || strcmp(s, "_fini") == 0)
 			free(exported->names[i]);
 		else
 			exported->names[kept++] = exported->names[i];

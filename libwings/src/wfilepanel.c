@@ -24,6 +24,7 @@
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE
 #endif
+#define _XOPEN_SOURCE 700	/* S_IFREG and the others */
 #include "WINGsP.h"
 #include <WINGs/WDesktop.h>
 

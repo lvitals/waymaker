@@ -17,6 +17,7 @@
 #define _GNU_SOURCE	/* struct ucred, SO_PEERCRED */
 #else
 #define _XOPEN_SOURCE 700
+#define __BSD_VISIBLE 1	/* SOCK_CLOEXEC, getpeereid: the BSDs hide them from POSIX programs */
 #endif
 #include "wmsecrets.h"
 
