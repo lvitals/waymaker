@@ -185,6 +185,29 @@ goes to the columns and rows of the widgets that expand that way. It is an
 ordinary `WMBox`: the same calls add to it, and `WMSetBoxHomogeneous`
 makes every cell alike (a keypad, which `WMAddBoxGrid` makes in one call).
 
+### Rows that wrap
+
+```c
+WMBox *WMCreateWrapBox(WMWidget *parent);
+```
+
+A row whose widgets go on in the next line when they do not fit, as the
+words of a text, again at each width: buttons whose texts are translated,
+the pictures of a gallery. Each line is a row: as tall as its tallest
+widget, the ones that expand sharing what is left of it. Added to a column
+with fill, it gets the height it needs at the column's width.
+
+```c
+WMBox *gallery = WMCreateWrapBox(column);
+
+WMSetBoxHomogeneous(gallery, True);              /* all alike, in columns: as many as fit */
+WMAddBoxWidget(gallery, picture, True, False);   /* expanding: from edge to edge */
+WMAddBoxWidget(column, gallery, False, True);
+```
+
+A line with room left is in the middle when its first widget asks:
+`WMSetLayoutAlign(w, WMLayoutAlignCenter, WMLayoutAlignDefault)`.
+
 ### Sizes
 
 | Function | Purpose |

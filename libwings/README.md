@@ -111,6 +111,10 @@ free cell row by row, or in the one given with `WMSetLayoutCell` (spanning
 columns and rows); a column is as wide as its widest widget, a row as tall
 as its tallest, the room left goes to the columns and rows of the widgets
 that expand that way. It is an ordinary `WMBox`: the same calls add to it.
+A wrap box (`WMCreateWrapBox`) is a row whose widgets go on in the next line
+when they do not fit, again at each width (a gallery, translated buttons).
+What floats over the others (a mark in a corner, a panel in the middle)
+keeps its place with `WMSetViewAlignsInParent`.
 A widget moved to another box leaves the one it was in.
 
 A list made again from the program's data keeps what was chosen and

@@ -202,7 +202,8 @@ managers that share it:
   across itself, so a box turned keeps them, and a child moved to another
   box takes them along;
 - **the managers**: the box (a row or a column, `src/wbox.c`) and the grid
-  (`src/layoutgrid.c`, behind `WMCreateGridBox`, an ordinary `WMBox`);
+  (`src/layoutgrid.c`, behind `WMCreateGridBox`, an ordinary `WMBox`); a row
+  may wrap (`WMCreateWrapBox`): broken into lines, each laid out as a row;
   `WMAddFormRow` and `WMAddBoxGrid` are made of them. Widgets joined with
   `WMSetLayoutSameWidth` are as wide as the widest wherever they are (the
   labels of a form are one such group);

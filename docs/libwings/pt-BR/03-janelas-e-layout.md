@@ -190,6 +190,29 @@ naquela direção. É um `WMBox` comum: as mesmas chamadas adicionam a ela, e
 `WMSetBoxHomogeneous` deixa todas as células iguais (um teclado numérico,
 que `WMAddBoxGrid` cria numa chamada).
 
+### Linhas que quebram
+
+```c
+WMBox *WMCreateWrapBox(WMWidget *parent);
+```
+
+Uma linha cujos widgets continuam na linha seguinte quando não cabem, como
+as palavras de um texto, de novo a cada largura: botões com textos
+traduzidos, as fotos de uma galeria. Cada linha tem a altura do seu widget
+mais alto, e os que expandem dividem o que sobra dela. Adicionada a uma
+coluna com fill, recebe a altura de que precisa na largura da coluna.
+
+```c
+WMBox *gallery = WMCreateWrapBox(column);
+
+WMSetBoxHomogeneous(gallery, True);              /* todas iguais, em colunas: quantas couberem */
+WMAddBoxWidget(gallery, picture, True, False);   /* expandindo: de borda a borda */
+WMAddBoxWidget(column, gallery, False, True);
+```
+
+Uma linha com espaço sobrando fica no meio quando o seu primeiro widget
+pede: `WMSetLayoutAlign(w, WMLayoutAlignCenter, WMLayoutAlignDefault)`.
+
 ### Tamanhos
 
 | Função | Para quê |

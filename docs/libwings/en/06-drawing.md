@@ -75,6 +75,7 @@ view functions:
 | `WMSetViewTransparent` | no background fill: what is under shows |
 | `WMSetViewHandlesTab`, `WMSetViewHandlesZoomKeys`, `WMSetViewHandlesWheel` | keys and wheel kept by the view |
 | `WMSetViewExpandsToParent` | follow the parent's size with margins |
+| `WMSetViewAlignsInParent` | stay at a side, a corner or the middle of the parent, at its own size (a mark over a picture) |
 | `WMGetViewSize`, `WMGetViewPosition`, `WMGetViewScreenPosition` | geometry |
 | `WMGetViewParent`, `WMGetViewTopLevel`, `WMViewAtPoint` | navigation |
 | `W_RegisterUserWidget()` | a widget class id for a widget type of the program |

@@ -256,6 +256,140 @@ static void testGrid(void)
 	WMDestroyWidget(win);
 }
 
+/* a box that wraps in a column, its widgets drawing areas 50 x 20 */
+static WMBox *wrapOf(WMWidget **w, int count, WMBox *content, Bool expand)
+{
+	WMBox *wrap = WMCreateWrapBox(content);
+	int i;
+
+	WMSetBoxSpacing(wrap, 10);
+	for (i = 0; i < count; i++) {
+		w[i] = WMCreateDrawingArea(wrap);
+		WMSetWidgetPreferredSize(w[i], 50, 20);
+		WMAddBoxWidget(wrap, w[i], expand, False);
+	}
+	WMAddBoxWidget(content, wrap, False, True);
+	return wrap;
+}
+
+static void setWidth(WMWindow *win, WMBox *content, unsigned width)
+{
+	WMResizeWidget(win, 1000, 400);
+	WMResizeWidget(content, width, 400);
+	WMRelayoutBox(content);
+}
+
+static void testWrap(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateColumnBox(win), *wrap;
+	WMWidget *w[5], *after = WMCreateDrawingArea(content);
+
+	wrap = wrapOf(w, 5, content, False);
+	WMSetWidgetPreferredSize(after, 10, 10);
+	WMAddBoxWidget(content, after, False, False);
+	WMRealizeWidget(win);
+	WMMapWidget(content);
+	WMMapWidget(win);
+	/* 3 of 50 and their spaces: 170 just fits; one less does not */
+	setWidth(win, content, 170);
+	CHECK_INT(posIn(w[2]).x, 120);
+	CHECK_INT(posIn(w[2]).y, 0);
+	CHECK_INT(posIn(w[3]).x, 0);
+	CHECK_INT(posIn(w[3]).y, 30);
+	CHECK_INT(sizeOf(wrap).height, 50);
+	CHECK_INT(posIn(after).y, 50 + WMDefaultSpacing);	/* what follows under all the lines */
+	setWidth(win, content, 169);
+	CHECK_INT(posIn(w[2]).y, 30);
+	CHECK_INT(sizeOf(wrap).height, 80);
+	CHECK_INT(WMGetWidgetHeightForWidth(wrap, 1000), 20);
+	/* narrower than a widget: one a line, inside the box */
+	setWidth(win, content, 40);
+	CHECK_INT(sizeOf(w[1]).width, 40);
+	CHECK_INT(posIn(w[1]).y, 30);
+	/* one hidden: no hole; one taller: its line only */
+	setWidth(win, content, 170);
+	WMUnmapWidget(w[1]);
+	WMSetWidgetPreferredSize(w[0], 50, 40);
+	setWidth(win, content, 170);
+	CHECK_INT(posIn(w[2]).x, 60);
+	CHECK_INT(posIn(w[2]).y, 10);	/* centered in its line */
+	CHECK_INT(posIn(w[4]).y, 50);
+	/* the last line in the middle */
+	WMSetLayoutAlign(w[4], WMLayoutAlignCenter, WMLayoutAlignDefault);
+	setWidth(win, content, 170);
+	CHECK_INT(posIn(w[4]).x, 60);
+	/* one that expands takes what is left of its line */
+	WMSetLayoutExpand(w[3], True, False);
+	setWidth(win, content, 190);
+	CHECK_INT(sizeOf(w[3]).width, 70);
+	/* one destroyed: the others close up */
+	WMDestroyWidget(w[0]);
+	WMRelayoutBox(content);
+	CHECK_INT(posIn(w[2]).x, 0);
+	WMDestroyWidget(win);
+}
+
+/* all alike in columns; expanding, they share the width, still alike */
+static void testWrapHomogeneous(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMBox *content = WMCreateColumnBox(win), *wrap;
+	WMWidget *w[5];
+	int i;
+
+	wrap = wrapOf(w, 5, content, False);
+	WMSetBoxHomogeneous(wrap, True);
+	WMSetWidgetPreferredSize(w[1], 60, 30);
+	WMRealizeWidget(win);
+	WMMapWidget(content);
+	WMMapWidget(win);
+	setWidth(win, content, 215);	/* 3 columns of 60 */
+	for (i = 0; i < 5; i++) {
+		CHECK_INT(sizeOf(w[i]).width, 60);
+		CHECK_INT(posIn(w[i]).x, i % 3 * 70);
+	}
+	CHECK_INT(sizeOf(wrap).height, 70);
+	for (i = 0; i < 5; i++)
+		WMSetLayoutExpand(w[i], True, False);
+	setWidth(win, content, 216);
+	for (i = 0; i < 5; i++)
+		CHECK_INT(sizeOf(w[i]).width, 65);	/* (216 - 20) / 3, one pixel between the columns */
+	CHECK_INT(posIn(w[0]).x, 0);
+	CHECK_INT(posIn(w[2]).x + 65, 216);
+	WMDestroyWidget(win);
+}
+
+/* a widget over the others, in its place as it or its parent gets another size */
+static void testAlignsInParent(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "t");
+	WMFrame *frame = WMCreateFrame(win);
+	WMWidget *mark = WMCreateDrawingArea(frame);
+
+	WMResizeWidget(frame, 200, 100);
+	WMResizeWidget(mark, 20, 10);
+	WMSetViewAlignsInParent(WMWidgetView(mark), WMLayoutAlignEnd, WMLayoutAlignEnd, 0, 0, 5, 7);
+	CHECK_INT(posIn(mark).x, 175);
+	CHECK_INT(posIn(mark).y, 83);
+	WMResizeWidget(frame, 300, 200);
+	CHECK_INT(posIn(mark).x, 275);
+	WMResizeWidget(mark, 40, 10);
+	CHECK_INT(posIn(mark).x, 255);
+	CHECK_INT(posIn(mark).y, 183);
+	/* in the middle of what the offsets leave; larger than it: from its start */
+	WMSetViewAlignsInParent(WMWidgetView(mark), WMLayoutAlignCenter, WMLayoutAlignCenter, 100, 0, 0, 0);
+	CHECK_INT(posIn(mark).x, 130);
+	CHECK_INT(posIn(mark).y, 145);
+	WMResizeWidget(mark, 40, 150);
+	CHECK_INT(posIn(mark).y, 100);
+	CHECK_INT(sizeOf(mark).height, 150);
+	/* the whole room instead */
+	WMSetViewExpandsToParent(WMWidgetView(mark), 1, 1, 1, 1);
+	CHECK_INT(sizeOf(mark).width, 298);
+	WMDestroyWidget(win);
+}
+
 /* a widget moved to another box is no longer laid out by the one it left */
 static void testReparentLeavesBox(void)
 {
@@ -1308,6 +1442,9 @@ int main(void)
 	RUN(testLayoutParams);
 	RUN(testMaxGivesBack);
 	RUN(testGrid);
+	RUN(testWrap);
+	RUN(testWrapHomogeneous);
+	RUN(testAlignsInParent);
 	RUN(testReparentLeavesBox);
 	RUN(testLayoutByInvalidation);
 	RUN(testShownGrowsWindow);

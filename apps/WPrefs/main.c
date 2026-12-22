@@ -8654,7 +8654,7 @@ static struct {
 	int ngallery;
 	Bool galleryRead;	/* the pictures read: when the page first shows (decoding them is slow) */
 	WMButton *chooseFile, *noPicture;
-	WMWidget *galleryGrid;	/* the pictures, in rows as wide as the page */
+	WMBox *galleryGrid;	/* the pictures, in rows as wide as the page */
 	WMWidget *othersStrip;	/* the tiles, drawn in rows as wide as the page */
 	int tileW, tileLines, tileCols;	/* each tile: its width, the lines of its name; the tiles of a row */
 	Bool placed;	/* laid out with the page: what changes is laid out again */
@@ -9043,27 +9043,10 @@ static void relayoutOthers(int width)
 	WMReleaseFont(font);
 }
 
-/* the pictures in rows from edge to edge, as many in each as fit */
-static void relayoutGallery(int width)
-{
-	int least = GALLERY_SIZE + 8 + GALLERY_GAP, cols = WMAX(1, (width + GALLERY_GAP) / least);
-	int size = WMAX(1, WMIN((width + GALLERY_GAP) / cols - GALLERY_GAP, width)), rows, i;
-
-	for (i = 0; i < us.ngallery; i++) {
-		int c = i % cols, x = cols > 1 ? c * (width - size) / (cols - 1) : 0;
-
-		WMMoveWidget(us.gallery[i], x, i / cols * (size + GALLERY_GAP));
-		WMResizeWidget(us.gallery[i], (unsigned)size, (unsigned)size);
-	}
-	rows = (us.ngallery + cols - 1) / cols;
-	WMSetWidgetPreferredSize(us.galleryGrid, 1, (unsigned)WMAX(1, rows * (size + GALLERY_GAP) - GALLERY_GAP));
-}
-
 static void relayoutUsers(void)
 {
 	int width = WMAX(1, wp.pw - USERS_FRAME_PAD);
 
-	relayoutGallery(width);
 	relayoutOthers(width);
 	us.placed = True;
 }
@@ -9628,6 +9611,23 @@ static int byName(const void *a, const void *b)
 	return strcmp(*(char *const *)a, *(char *const *)b);
 }
 
+/* a picture of the gallery: at least so large, and square at the width its row gives it */
+static WMSize gallerySize(WMWidget *w)
+{
+	WMSize size = { GALLERY_SIZE + 8, GALLERY_SIZE + 8 };
+
+	(void)w;
+	return size;
+}
+
+static int galleryHeight(WMWidget *w, int width)
+{
+	(void)w;
+	return width;
+}
+
+static const WMMeasureProcs galleryMeasure = { NULL, gallerySize, galleryHeight };
+
 /* a picture of the gallery, as a button (False: not an image) */
 static Bool addGalleryPicture(char *path)
 {
@@ -9637,13 +9637,15 @@ static Bool addGalleryPicture(char *path)
 	if (pix == NULL)
 		return False;
 	us.galleryFiles[us.ngallery] = path;
-	us.gallery[us.ngallery] = WMCreateButton(us.pictureF, WBTMomentaryPush);
+	us.gallery[us.ngallery] = WMCreateButton(us.galleryGrid, WBTMomentaryPush);
+	WMSetWidgetMeasureProcs(us.gallery[us.ngallery], &galleryMeasure);
 	WMSetButtonImage(us.gallery[us.ngallery], pix);
 	WMSetButtonImagePosition(us.gallery[us.ngallery], WIPImageOnly);
 	WMReleasePixmap(pix);
 	WMSetButtonTag(us.gallery[us.ngallery], us.ngallery);
 	WMSetButtonAction(us.gallery[us.ngallery], galleryClicked, NULL);
 	WMSetWidgetAccessibleName(us.gallery[us.ngallery], strrchr(path, '/') + 1);
+	WMAddBoxWidget(us.galleryGrid, us.gallery[us.ngallery], True, False);
 	us.ngallery++;
 	return True;
 }
@@ -9699,15 +9701,10 @@ static void readGallery(void)
 /* the gallery's pictures read and shown, the first time the page shows: not at every opening of WPrefs */
 static void showGallery(void)
 {
-	int i;
-
 	if (us.galleryRead || us.galleryGrid == NULL)
 		return;
 	us.galleryRead = True;
 	readGallery();
-	for (i = 0; i < us.ngallery; i++)
-		WMReparentWidget(us.gallery[i], us.galleryGrid, 0, 0);
-	WMMapSubwidgets(us.galleryGrid);
 	if (us.ngallery > 0)
 		WMMapWidget(us.galleryGrid);	/* laid out with the page (showSection) */
 }
@@ -9776,7 +9773,9 @@ static void createUsers(void)
 	us.pictureF = WMCreateFrame(panel);
 	WMSetFrameTitle(us.pictureF, _("Picture"));
 	box = frameBox(us.pictureF, 6);
-	us.galleryGrid = WMCreateDrawingArea(box);
+	us.galleryGrid = WMCreateWrapBox(box);
+	WMSetBoxSpacing(us.galleryGrid, GALLERY_GAP);
+	WMSetBoxHomogeneous(us.galleryGrid, True);	/* from edge to edge, as many in each row as fit */
 	WMAddBoxWidget(box, us.galleryGrid, False, True);
 	WMUnmapWidget(us.galleryGrid);	/* its pictures read when the page shows (showGallery) */
 	row = WMCreateRowBox(box);
@@ -9911,14 +9910,12 @@ static const char *const dockMainActionTitles[] = { N_("Runs a command"), N_("Op
 
 static struct {
 	WMFrame *frame;
-	WMWidget *grid;	/* the logos, in rows as wide as the page */
+	WMBox *grid;	/* the logos, in rows as wide as the page */
 	WMButton *logos[MAX_LOGOS];
 	char *files[MAX_LOGOS];	/* NULL: Waymaker's own */
 	Bool own[MAX_LOGOS];	/* added by the user: can be removed */
 	int nlogos;
-	int cell, cols;	/* each logo square, as many in a row */
 	Bool read;	/* the logos read: when the page first shows */
-	Bool placed;	/* laid out with the page: what changes is laid out again */
 	char *userDir;	/* where those added are copied */
 	struct W_FolderWatch *watch;
 	WMButton *add, *remove;
@@ -9985,48 +9982,20 @@ static void dkLogoClicked(WMWidget *w, void *data)
 		showDockMain();
 }
 
-/* where logo i is in the grid */
-static void dkLogoAt(int i, int *x, int *y)
-{
-	*x = LOGO_RING + i % dk.cols * (dk.cell + LOGO_GAP);
-	*y = LOGO_RING + i / dk.cols * (dk.cell + LOGO_GAP);
-}
-
-/* the logos in rows, as many in each as the page holds */
-static void relayoutDockMain(void)
-{
-	int width = WMAX(1, wp.pw - USERS_FRAME_PAD), rows, i;
-
-	if (dk.grid == NULL)
-		return;
-	dk.cell = LOGO_SIZE + 8;
-	dk.cols = WMAX(1, (width - 2 * LOGO_RING + LOGO_GAP) / (dk.cell + LOGO_GAP));
-	for (i = 0; i < dk.nlogos; i++) {
-		int x, y;
-
-		dkLogoAt(i, &x, &y);
-		WMMoveWidget(dk.logos[i], x, y);
-		WMResizeWidget(dk.logos[i], (unsigned)dk.cell, (unsigned)dk.cell);
-	}
-	rows = WMAX(1, (dk.nlogos + dk.cols - 1) / dk.cols);
-	WMSetWidgetPreferredSize(dk.grid, 1, (unsigned)(rows * (dk.cell + LOGO_GAP) - LOGO_GAP + 2 * LOGO_RING));
-	dk.placed = True;
-	WMRedisplayWidget(dk.grid);
-}
-
 /* the logo chosen: a line around it, its picture as it is (no other background) */
 static void paintDockLogos(WMView *view, WMPainter *p, void *data)
 {
 	int sel = dkSelected(), x, y, s, t = LOGO_LINE;
+	WMPoint at;
 
 	(void)view;
 	(void)data;
-	if (sel < 0 || dk.cell <= 0)
+	if (sel < 0)
 		return;
-	dkLogoAt(sel, &x, &y);
-	x -= LOGO_RING;
-	y -= LOGO_RING;
-	s = dk.cell + 2 * LOGO_RING;
+	at = WMGetViewPosition(WMWidgetView(dk.logos[sel]));
+	x = at.x - LOGO_RING;
+	y = at.y - LOGO_RING;
+	s = (int)WMWidgetWidth(dk.logos[sel]) + 2 * LOGO_RING;
 	WMPaintFillRect(p, WMSelectedColor(wp.scr), x, y, (unsigned)s, (unsigned)t);
 	WMPaintFillRect(p, WMSelectedColor(wp.scr), x, y + s - t, (unsigned)s, (unsigned)t);
 	WMPaintFillRect(p, WMSelectedColor(wp.scr), x, y, (unsigned)t, (unsigned)s);
@@ -10050,8 +10019,9 @@ static Bool dkAddLogo(char *path, Bool own)
 	WMSetButtonTag(b, dk.nlogos);
 	WMSetButtonAction(b, dkLogoClicked, NULL);
 	WMSetWidgetAccessibleName(b, slash ? slash + 1 : "Waymaker");
+	WMSetWidgetPreferredSize(b, LOGO_SIZE + 8, LOGO_SIZE + 8);
+	WMAddBoxWidget(dk.grid, b, False, False);
 	WMRealizeWidget(b);
-	WMMapWidget(b);
 	dk.logos[dk.nlogos] = b;
 	dk.files[dk.nlogos] = path;
 	dk.own[dk.nlogos] = own;
@@ -10109,10 +10079,7 @@ static void dkReadLogos(void)
 	dkReadFolder(installed, False);
 	if (dk.userDir)
 		dkReadFolder(dk.userDir, True);
-	relayoutDockMain();
 	showDockMain();
-	if (dk.placed)
-		relayout();	/* the frame as tall as its rows */
 }
 
 static void dkFolderChanged(const char *dir, const char *name, int what, void *data)
@@ -10125,6 +10092,7 @@ static void dkFolderChanged(const char *dir, const char *name, int what, void *d
 		dk.watch = NULL;
 	}
 	dkReadLogos();
+	relayout();	/* the frame as tall as its rows */
 }
 
 /* the gallery read and shown, the first time the page shows: not at every opening of WPrefs */
@@ -10214,6 +10182,7 @@ static void dkAddImage(WMWidget *w, void *data)
 	dkSetLogo(copy);	/* the one added is chosen */
 	wfree(copy);
 	dkReadLogos();	/* shown now, not only when the folder tells */
+	relayout();
 }
 
 /* the logo chosen, one the user added: its file goes, Waymaker's own shown again */
@@ -10231,6 +10200,7 @@ static void dkRemoveImage(WMWidget *w, void *data)
 	}
 	dkSetLogo(NULL);
 	dkReadLogos();
+	relayout();
 }
 
 static void dkActionChosen(WMWidget *w, void *data)
@@ -10290,7 +10260,9 @@ static void createDockMain(void)
 	box = frameBox(dk.frame, WMDefaultSpacing);
 
 	/* the logos: a click chooses one */
-	dk.grid = WMCreateDrawingArea(box);
+	dk.grid = WMCreateWrapBox(box);	/* in rows, room for the line around each */
+	WMSetBoxBorderWidth(dk.grid, LOGO_RING);
+	WMSetBoxSpacing(dk.grid, LOGO_GAP);
 	WMSetViewPaintProc(WMWidgetView(dk.grid), paintDockLogos, NULL);
 	WMAddBoxWidget(box, dk.grid, False, True);
 
@@ -14500,8 +14472,7 @@ static void saveOne(Option *o);
 #define MAX_WORKERS 4
 
 static int byStyleNamePlain(const void *a, const void *b);
-static void relayoutAppearance(void);
-static int apCols;	/* the pictures in rows of this many */
+static void showInGrid(WMButton *b);
 
 typedef struct {
 	char *name;
@@ -15154,14 +15125,13 @@ static void thumbCrossing(WMEvent *event, void *data)
 	}
 }
 
-/* a mark over a picture's button, in one of its bottom corners; not shown yet. Over the button, not beside
- * others: placed by hand, no box has it */
+/* a mark over a picture's button, in one of its bottom corners; not shown yet */
 static WMWidget *cornerMark(WMButton *b, Bool atRight, void (*paint)(WMView *, WMPainter *, void *), const char *balloon)
 {
 	WMWidget *mark = WMCreateDrawingArea((WMWidget *)b);
 
 	WMResizeWidget(mark, REMOVE_SIZE, REMOVE_SIZE);
-	WMMoveWidget(mark, atRight ? THUMB_W + 6 - REMOVE_SIZE - 5 : 5, THUMB_H + 6 - REMOVE_SIZE - 5);
+	WMSetViewAlignsInParent(WMWidgetView(mark), atRight ? WMLayoutAlignEnd : WMLayoutAlignStart, WMLayoutAlignEnd, 5, 5, 5, 5);
 	WMSetViewTransparent(WMWidgetView(mark), True);	/* the disc only, the picture around it */
 	WMSetViewPaintProc(WMWidgetView(mark), paint, NULL);
 	if (balloon)
@@ -15203,9 +15173,8 @@ static void showAddedPicture(const char *file)
 	if (ap.count == before)
 		return;	/* there already, or too many */
 	makeWallpaperButton(before);
-	WMMapWidget(ap.walls[before].button);
-	apCols = 0;	/* the grid made again with it */
-	relayoutAppearance();
+	showInGrid(ap.walls[before].button);
+	relayout();	/* the page as tall as its rows */
 	loadThumbnails();
 }
 
@@ -15229,10 +15198,8 @@ static void pictureRemoveAnswered(WMAlertPanel *panel, int result, void *data)
 	unlink(w->light);
 	w->removed = True;
 	if (w->button) {
-		WMUnmapWidget(w->button);
-		apCols = 0;	/* the grid made again without it */
-		relayoutAppearance();
 		WMDestroyWidget(w->button);
+		relayout();	/* the page as tall as its rows */
 	}
 	w->button = NULL;
 	w->remove = NULL;
@@ -15366,7 +15333,14 @@ static WMButton *styleCard(WMWidget *parent, const char *title, Bool dark)
 	return b;
 }
 
-static WMBox *apStyleBox, *apBackBox, *apGrid;
+static WMBox *apStyleBox;
+static WMBox *apGrid;	/* No picture, then the pictures: in rows of as many as fit, each row in the middle */
+
+static void showInGrid(WMButton *b)
+{
+	WMAddBoxWidget(apGrid, b, False, False);
+	WMSetLayoutAlign(b, WMLayoutAlignCenter, WMLayoutAlignDefault);
+}
 
 /* Style, light or dark: on the page of the themes, its two cards in the middle */
 static void createStyle(void)
@@ -15442,80 +15416,26 @@ static void createAppearance(void)
 	markChosen();
 	/* Background: the controls in the middle, the pictures in rows */
 	{
-		WMBox *row;
+		WMBox *box = frameBox(ap.backF, 12), *row = WMCreateRowBox(box);
 
-		apBackBox = frameBox(ap.backF, 12);
-		row = WMCreateRowBox(apBackBox);
 		WMSetBoxSpacing(row, 8);
 		WMAddBoxSpace(row, 0, True);
 		WMAddBoxWidget(row, ap.colorL, False, False);
 		WMSetWidgetPreferredSize(ap.color, BACK_WELL_W, 30);
 		WMAddBoxWidget(row, ap.color, False, False);
 		WMAddBoxWidget(row, ap.fill, False, False);
+		WMSetWidgetPreferredSize(ap.add, (unsigned)ap.addW, 0);
 		WMAddBoxWidget(row, ap.add, False, False);
 		WMAddBoxSpace(row, 0, True);
-		WMAddBoxWidget(apBackBox, row, False, True);
-		apCols = 0;
-	}
-}
-
-/*
- * The page in two titled frames, as the other pages: Style, its two cards
- * centered; Background, its controls (color, fill, Add Picture) centered on
- * a row, then the pictures in as many columns as the width takes, the grid
- * centered.
- */
-/* the pictures in rows of cols, the rows made again when cols changes (the pictures kept) */
-static void apBuildGrid(int cols)
-{
-	WMBox *row = NULL;
-	int i, n = 0, shown = 1;	/* No picture, first */
-
-	if (apGrid) {
-		WMReparentWidget(ap.none, ap.backF, 0, 0);
-		/* every button out of the old rows, a picture being taken away too (destroyed after) */
+		WMAddBoxWidget(box, row, False, True);
+		apGrid = WMCreateWrapBox(box);
+		WMSetBoxSpacing(apGrid, 12);
+		showInGrid(ap.none);
 		for (i = 0; i < ap.count; i++)
-			if (ap.walls[i].button)
-				WMReparentWidget(ap.walls[i].button, ap.backF, 0, 0);
-		WMRemoveBoxSubview(apBackBox, WMWidgetView(apGrid));
-		WMDestroyWidget(apGrid);
+			if (ap.walls[i].button && !ap.walls[i].removed)
+				showInGrid(ap.walls[i].button);
+		WMAddBoxWidget(box, apGrid, False, True);
 	}
-	for (i = 0; i < ap.count; i++)
-		if (ap.walls[i].button && !ap.walls[i].removed)
-			shown++;
-	apGrid = WMCreateColumnBox(apBackBox);
-	WMSetBoxSpacing(apGrid, 12);
-	for (i = -1; i < ap.count; i++) {
-		if (i >= 0 && (ap.walls[i].button == NULL || ap.walls[i].removed))
-			continue;
-		if (n % cols == 0) {
-			row = WMCreateRowBox(apGrid);
-			WMSetBoxSpacing(row, 12);
-			WMAddBoxSpace(row, 0, True);
-			WMAddBoxWidget(apGrid, row, False, True);
-		}
-		WMAddBoxWidget(row, i < 0 ? ap.none : ap.walls[i].button, False, False);
-		n++;
-		if (n % cols == 0 || n == shown)
-			WMAddBoxSpace(row, 0, True);
-	}
-	WMAddBoxWidget(apBackBox, apGrid, False, True);
-	apCols = cols;
-}
-
-/* the style's cards and the background's controls centered, the pictures in as many columns as fit */
-static void relayoutAppearance(void)
-{
-	int cell = THUMB_W + 6 + 12, cols, fw = wp.pw;
-
-	if (ap.light == NULL || apBackBox == NULL)
-		return;
-	cols = (fw - 30 + 12) / cell;
-	if (cols < 1)
-		cols = 1;
-	if (cols != apCols)
-		apBuildGrid(cols);
-	WMSetWidgetPreferredSize(ap.add, (unsigned)ap.addW, 0);
 }
 
 static void showBack(void)
@@ -16978,42 +16898,15 @@ static void editorButton(WMWidget *w, void *data)
  * The menus taking the page, the buttons under them on as many rows as
  * they need (their texts are translated), the frame of what is chosen
  * beside them (under them when the page is narrow): one box that turns
- * from a row into a column; the buttons' rows made again when they wrap
- * otherwise (the buttons kept).
+ * from a row into a column.
  */
-static WMBox *medBox, *medLeft, *medButtonRows, *medRight;
-static int medWrap[7];	/* the row of each button as the rows were made */
-
-static void medBuildButtons(const int *rowOf)
-{
-	WMBox *row = NULL;
-	int i;
-
-	if (medButtonRows) {
-		for (i = 0; i < 7; i++)
-			WMReparentWidget(med.buttons[i], wp.panels[S_MENUEDIT], 0, 0);
-		WMRemoveBoxSubview(medLeft, WMWidgetView(medButtonRows));
-		WMDestroyWidget(medButtonRows);
-	}
-	medButtonRows = WMCreateColumnBox(medLeft);
-	WMSetBoxSpacing(medButtonRows, 4);
-	for (i = 0; i < 7; i++) {
-		if (i == 0 || rowOf[i] != rowOf[i - 1]) {
-			row = WMCreateRowBox(medButtonRows);
-			WMSetBoxSpacing(row, 4);
-			WMAddBoxWidget(medButtonRows, row, False, True);
-		}
-		WMAddBoxWidget(row, med.buttons[i], False, False);
-		medWrap[i] = rowOf[i];
-	}
-	WMAddBoxWidget(medLeft, medButtonRows, False, True);
-}
+static WMBox *medBox, *medLeft, *medButtons, *medRight;
 
 static void relayoutMenuEditor(void)
 {
-	int pw = wp.pw, ph = wp.ph - tabsHeight(), lw, i, x, rows, rowOf[7];
+	int pw = wp.pw, ph = wp.ph - tabsHeight(), lw, i, buttonsH;
 	unsigned fw;
-	Bool narrow, changed = False;
+	Bool narrow;
 
 	if (med.list == NULL)
 		return;
@@ -17025,14 +16918,20 @@ static void relayoutMenuEditor(void)
 		WMSetBoxSpacing(medLeft, 6);
 		WMSetWidgetPreferredSize(med.list, 200, 200);
 		WMAddBoxWidget(medLeft, med.list, True, True);
+		medButtons = WMCreateWrapBox(medLeft);
+		WMSetBoxSpacing(medButtons, WMSmallSpacing);
+		for (i = 0; i < 7; i++) {
+			if (i == 4 || i == 5)
+				WMSetWidgetPreferredSize(med.buttons[i], 26, 0);	/* the arrows */
+			WMAddBoxWidget(medButtons, med.buttons[i], False, False);
+		}
+		WMAddBoxWidget(medLeft, medButtons, False, True);
 		WMAddBoxWidget(medBox, medLeft, True, True);
 		medRight = WMCreateColumnBox(medBox);
 		WMAddBoxWidget(medRight, med.frame, False, True);
 		WMAddBoxWidget(medRight, am.frame, False, True);
 		WMAddBoxWidget(medBox, medRight, False, True);
 		WMAddBoxWidget(pageBox[S_MENUEDIT], medBox, True, True);	/* the menus as tall as the page */
-		for (i = 0; i < 7; i++)
-			medWrap[i] = -1;
 	}
 	/* the frames as wide as they need (236 at least); their names lined up by themselves (formLine) */
 	{
@@ -17042,25 +16941,10 @@ static void relayoutMenuEditor(void)
 	}
 	narrow = pw < 290 + 12 + (int)fw;	/* the frame beside the menus while they and their buttons have room */
 	lw = narrow ? pw : pw - (int)fw - 12;
-	for (i = 0, rows = 0, x = 0; i < 7; i++) {
-		int bw;
-
-		WMSetWidgetPreferredSize(med.buttons[i], 0, 0);
-		bw = i == 4 || i == 5 ? 26 : (int)WMGetWidgetPreferredSize(med.buttons[i]).width;
-		WMSetWidgetPreferredSize(med.buttons[i], (unsigned)bw, 0);
-		if (x > 0 && x + bw > lw) {
-			rows++;
-			x = 0;
-		}
-		rowOf[i] = rows;
-		changed |= rowOf[i] != medWrap[i];
-		x += bw + 4;
-	}
-	if (changed)
-		medBuildButtons(rowOf);
+	buttonsH = (int)WMGetWidgetHeightForWidth(medButtons, (unsigned)lw) + 6;	/* with the space over them */
 	WMSetBoxHorizontal(medBox, !narrow);
 	/* narrow: the menus 360 at most, the frame under them, the page scrolling */
-	WMSetWidgetPreferredSize(med.list, 200, (unsigned)(narrow ? WMIN(360, WMAX(200, ph - 16 - (rows + 1) * 28 - 6)) : 200));
+	WMSetWidgetPreferredSize(med.list, 200, (unsigned)(narrow ? WMIN(360, WMAX(200, ph - 16 - buttonsH)) : 200));
 	showFrames();
 }
 
@@ -21411,7 +21295,6 @@ static WMButton *command(const char *title, WMAction *action)
 static void relayoutKeys(void);
 static void relayoutMenuEditor(void);
 static void relayoutThemes(void);
-static void relayoutAppearance(void);
 static void relayoutDisplays(void);
 
 /*
@@ -21550,14 +21433,12 @@ static void relayout(void)
 	relayoutMenuEditor();
 	relayoutThemes();
 	relayoutDisplays();
-	relayoutAppearance();
 	relayoutTextures();
 	relayoutAbout();
 	relayoutKeyboard();
 	relayoutSound();	/* after the options: its frames over theirs */
 	relayoutPower();
 	relayoutUsers();
-	relayoutDockMain();
 	dfa.placed = True;
 	relayoutDockApps();
 	/*
@@ -21883,9 +21764,8 @@ static void forgetPageBoxes(void)
 	memset(dpRows, 0, sizeof(dpRows));
 	abBox = abCreditsBox = abSystemBox = abLicenseBox = NULL;
 	thBox = daBox = NULL;
-	medBox = medLeft = medButtonRows = medRight = NULL;
+	medBox = medLeft = medButtons = medRight = NULL;
 	apGrid = NULL;
-	apCols = 0;
 	hcw.box = hcw.outer = NULL;
 	hcw.wide = -1;
 	keysBox = NULL;

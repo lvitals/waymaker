@@ -1320,14 +1320,11 @@ static void fadeTheme(WMPropList *theme)
 	animationStart(&themeAnim, THEME_FADE_MS, themeStep, themeDone);
 }
 
-/* a panel in the middle of what is between the bar and bottom, lower by what it has still to rise */
-static void placePanel(WMFrame *panel, int bottom, int rise)
+/* a panel in the middle of what the bar and the keyboard (keyboardH of it) leave, lower by what it has still to rise */
+static void placePanel(WMFrame *panel, int keyboardH, int rise)
 {
-	int top = (int)g.barH + (bottom - (int)g.barH - (int)WMWidgetHeight(panel)) / 2;
-
-	if (top < (int)g.barH + WMDefaultMargin)
-		top = (int)g.barH + WMDefaultMargin;
-	WMMoveWidget(panel, (int)(WMWidgetWidth(g.win) - g.panelW) / 2, top + rise);
+	WMSetViewAlignsInParent(WMWidgetView(panel), WMLayoutAlignCenter, WMLayoutAlignCenter,
+				(int)g.barH + WMDefaultMargin + rise, 0, 0, keyboardH + WMDefaultMargin - rise);
 }
 
 /*
@@ -1337,19 +1334,17 @@ static void placePanel(WMFrame *panel, int bottom, int rise)
  */
 static void place(void)
 {
-	unsigned w = WMWidgetWidth(g.win), h = WMWidgetHeight(g.win);
-	int bottom = (int)h;
+	int up = 0;
 
 	if (WMWidgetIsMapped(g.keyboard)) {
-		int up = (int)(g.kbH * g.keyboardT + 0.5);
-
-		WMMoveWidget(g.keyboard, (int)(w - g.kbW) / 2, (int)h - up);
-		bottom -= up;
+		up = (int)(g.kbH * g.keyboardT + 0.5);
+		WMSetViewAlignsInParent(WMWidgetView(g.keyboard), WMLayoutAlignCenter, WMLayoutAlignEnd, 0, 0, 0,
+					up - (int)g.kbH);
 	}
 	if (g.leaving)
-		placePanel(g.leaving, bottom, 0);
+		placePanel(g.leaving, up, 0);
 	if (g.current)
-		placePanel(g.current, bottom, (int)((1 - g.panelT) * PANEL_RISE + 0.5));
+		placePanel(g.current, up, (int)((1 - g.panelT) * PANEL_RISE + 0.5));
 }
 
 static void panelStep(double t)

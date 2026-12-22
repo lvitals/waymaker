@@ -9,7 +9,9 @@
  * (respecting their most); widgets added "at end" are packed from the far
  * side.
  *
- * A grid box hands its widgets to the grid manager (layoutgrid.c).
+ * A box that wraps (WMCreateWrapBox) is a row broken into lines, each laid
+ * out as a row is; a grid box hands its widgets to the grid manager
+ * (layoutgrid.c).
  *
  * A widget whose size along is not given (WMAddBoxWidget) is measured in
  * each layout pass (layout.c): the size it needs for what it shows
@@ -42,6 +44,7 @@ typedef struct W_Box {
 	short spacing;	/* between two subviews */
 	unsigned int horizontal:1;
 	unsigned int homogeneous:1;	/* WMSetBoxHomogeneous: every subview as large as the largest */
+	unsigned int wraps:1;	/* WMCreateWrapBox: a row that goes on in the next line (layLines) */
 	int columns;	/* a grid box (WMCreateGridBox): its columns, laid out by layoutgrid.c; 0 a row or a column */
 	WMArray *formLabels;	/* WMAddFormRow: the labels of its rows (retained), one WMSetLayoutSameWidth group */
 } Box;
@@ -130,17 +133,18 @@ static int itemHeightAt(Box *box, W_View *v, int width)
 }
 
 /*
- * The sizes along the box, the spacing counted in the trailing spaces. In
+ * The sizes along the box of `count` widgets from `first` (all of them, or a
+ * line of a box that wraps), the spacing counted in the trailing spaces. In
  * a column of width `across` (> 0), a text that wraps across it is as tall
  * as it needs at that width: wider, fewer lines.
  */
-static int *measure(Box *box, int count, int across, int *totalFixed)
+static int *measure(Box *box, int first, int count, int across, int *totalFixed)
 {
 	int *sizes = wmalloc(sizeof(int) * (size_t)count), i, visible = 0, largest = 0;
 
 	*totalFixed = 0;
 	for (i = 0; i < count; i++) {
-		W_View *v = WMGetFromArray(box->subviews, i);
+		W_View *v = WMGetFromArray(box->subviews, first + i);
 		int h;
 
 		if (!itemShown(box, v)) {
@@ -153,7 +157,7 @@ static int *measure(Box *box, int count, int across, int *totalFixed)
 		largest = WMAX(largest, sizes[i]);
 	}
 	for (i = 0; i < count; i++) {
-		W_View *v = WMGetFromArray(box->subviews, i);
+		W_View *v = WMGetFromArray(box->subviews, first + i);
 
 		if (!itemShown(box, v))
 			continue;
@@ -185,11 +189,12 @@ static unsigned wantAcross(Box *box, W_View *v, unsigned along)
 	return axisOf(itemPreferred(v), c);
 }
 
-static void placeItem(Box *box, W_View *v, int pos, int size, int w, int h)
+/* v in its line: at pos along the box, size there; the line at crossStart, w or h across */
+static void placeItem(Box *box, W_View *v, int pos, int size, int crossStart, int w, int h)
 {
 	unsigned room = (unsigned)WMAX(1, box->horizontal ? h : w), cross = room;
 	unsigned along = (unsigned)WMAX(1, size);
-	int crossPos = box->borderWidth, align = v->layout.align[ACROSS(box)];
+	int crossPos = crossStart, align = v->layout.align[ACROSS(box)];
 
 	if (align != WMLayoutAlignFill) {
 		unsigned want = wantAcross(box, v, along);
@@ -215,12 +220,12 @@ static void placeItem(Box *box, W_View *v, int pos, int size, int w, int h)
 }
 
 /* a homogeneous box: the room, past the spaces between them, shared alike by what shows */
-static int *shareAlike(Box *box, int *sizes, int count, int total, int totalFixed)
+static int *shareAlike(Box *box, int first, int *sizes, int count, int total, int totalFixed)
 {
 	int i, shown = 0, gaps = totalFixed, each, rest;
 
 	for (i = 0; i < count; i++) {
-		W_View *v = WMGetFromArray(box->subviews, i);
+		W_View *v = WMGetFromArray(box->subviews, first + i);
 
 		if (itemShown(box, v)) {
 			gaps -= sizes[i];
@@ -232,7 +237,7 @@ static int *shareAlike(Box *box, int *sizes, int count, int total, int totalFixe
 	each = (total - gaps) / shown;
 	rest = (total - gaps) % shown;
 	for (i = 0; i < count; i++) {
-		W_View *v = WMGetFromArray(box->subviews, i);
+		W_View *v = WMGetFromArray(box->subviews, first + i);
 
 		if (itemShown(box, v))
 			sizes[i] = WMAX(1, each + (rest-- > 0 ? 1 : 0));
@@ -248,32 +253,32 @@ static Bool canGrow(Box *box, W_View *v, int size)
 	return expandsAlong(box, v) && itemShown(box, v) && (most == 0 || size < most);
 }
 
-static int countGrowing(Box *box, const int *sizes, int count)
+static int countGrowing(Box *box, int first, const int *sizes, int count)
 {
 	int i, n = 0;
 
 	for (i = 0; i < count; i++)
-		if (canGrow(box, WMGetFromArray(box->subviews, i), sizes[i]))
+		if (canGrow(box, WMGetFromArray(box->subviews, first + i), sizes[i]))
 			n++;
 	return n;
 }
 
 /* the sizes along the box for `total` (the room inside it): measured, the rest to the ones that expand */
-static int *distribute(Box *box, int count, int total, int across)
+static int *distribute(Box *box, int first, int count, int total, int across)
 {
 	int i, growing, totalFixed, extra;
-	int *sizes = measure(box, count, across, &totalFixed);
+	int *sizes = measure(box, first, count, across, &totalFixed);
 
 	if (box->homogeneous)
-		return shareAlike(box, sizes, count, total, totalFixed);
+		return shareAlike(box, first, sizes, count, total, totalFixed);
 	extra = total - totalFixed;
 	/* hand out the extra space; capped items give back what they cannot use */
-	while (extra > 0 && (growing = countGrowing(box, sizes, count)) > 0) {
+	while (extra > 0 && (growing = countGrowing(box, first, sizes, count)) > 0) {
 		int share = extra / growing, rest = extra % growing;
 		Bool capped = False;
 
 		for (i = 0; i < count; i++) {
-			W_View *v = WMGetFromArray(box->subviews, i);
+			W_View *v = WMGetFromArray(box->subviews, first + i);
 			int want, most = maxAlong(box, v);
 
 			if (!canGrow(box, v, sizes[i]))
@@ -298,7 +303,7 @@ static int *distribute(Box *box, int count, int total, int across)
 		int flexible = 0;
 
 		for (i = 0; i < count; i++) {
-			W_View *v = WMGetFromArray(box->subviews, i);
+			W_View *v = WMGetFromArray(box->subviews, first + i);
 
 			if (expandsAlong(box, v) && itemShown(box, v))
 				flexible += sizes[i];
@@ -307,7 +312,7 @@ static int *distribute(Box *box, int count, int total, int across)
 			int deficit = WMIN(-extra, flexible - 1), taken = 0, last = -1;
 
 			for (i = 0; i < count; i++) {
-				W_View *v = WMGetFromArray(box->subviews, i);
+				W_View *v = WMGetFromArray(box->subviews, first + i);
 				int cut;
 
 				if (!expandsAlong(box, v) || !itemShown(box, v) || sizes[i] <= 0)
@@ -322,6 +327,150 @@ static int *distribute(Box *box, int count, int total, int across)
 		}
 	}
 	return sizes;
+}
+
+/* the tallest of the `count` widgets of a row from `first`, each at its width */
+static int lineHeight(Box *box, int first, int count, const int *sizes)
+{
+	int i, h = 0;
+
+	for (i = 0; i < count; i++) {
+		W_View *v = WMGetFromArray(box->subviews, first + i);
+		int ih, r;
+
+		if (v->layout.spacer || !itemShown(box, v))
+			continue;
+		if (sizedOn(v, 1))
+			ih = fillsAcross(box, v) ? 0 : v->layout.size[1];
+		else if (!measuredAlong(box, v))
+			ih = fillsAcross(box, v) ? 0 : (int)v->size.height;
+		else if ((r = itemHeightAt(box, v, sizes[i])) >= 0)
+			ih = r;
+		else
+			ih = (int)itemPreferred(v).height;
+		h = WMAX(h, ih);
+	}
+	return h;
+}
+
+/* --- a box that wraps --------------------------------------------------------------------------- */
+
+/* what the line's first widget asks (WMSetLayoutAlign): the line at the left, in the middle (an odd
+ * pixel before it, as two springs around it share it), at the right */
+static int lineStart(W_View *v, int room)
+{
+	if (room > 0 && v->layout.align[0] == WMLayoutAlignCenter)
+		return (room + 1) / 2;
+	return room > 0 && v->layout.align[0] == WMLayoutAlignEnd ? room : 0;
+}
+
+static void placeLine(Box *box, int first, int count, const int *sizes, int room, int y, int height)
+{
+	int i, pos = box->borderWidth;
+	Bool started = False;
+
+	for (i = 0; i < count; i++) {
+		W_View *v = WMGetFromArray(box->subviews, first + i);
+
+		if (!itemShown(box, v))
+			continue;
+		if (!started)
+			pos += lineStart(v, room);
+		started = True;
+		placeItem(box, v, pos, sizes[i], y, 0, height);
+		pos += sizes[i] + v->layout.space + box->spacing;
+	}
+}
+
+/*
+ * Every widget as large as the largest, in columns: as many as the width
+ * takes. The ones of a box where one expands share the whole width, all
+ * still alike: the pixels left over go between the columns.
+ */
+static int layCells(Box *box, int inner, Bool place)
+{
+	int count = WMGetArrayItemCount(box->subviews), i, shown = 0, cell = 1, height = 0, columns, across;
+	int spacing = box->spacing;
+	Bool expand = False;
+
+	for (i = 0; i < count; i++) {
+		W_View *v = WMGetFromArray(box->subviews, i);
+
+		if (!itemShown(box, v))
+			continue;
+		shown++;
+		cell = WMAX(cell, itemAlong(box, v));
+		expand = expand || expandsAlong(box, v);
+	}
+	if (shown == 0)
+		return 0;
+	columns = WMAX(1, (inner + spacing) / WMAX(1, cell + spacing));
+	if (expand)
+		cell = (inner + spacing) / columns - spacing;
+	cell = WMAX(1, WMIN(cell, inner));
+	for (i = 0; i < count; i++)
+		height = WMAX(height, lineHeight(box, i, 1, &cell));
+	across = expand && columns > 1 ? inner - cell : (columns - 1) * (cell + spacing);
+	for (shown = 0, i = 0; i < count; i++) {
+		W_View *v = WMGetFromArray(box->subviews, i);
+		int column = shown % columns;
+
+		if (!itemShown(box, v))
+			continue;
+		if (place)
+			placeItem(box, v, box->borderWidth + (columns > 1 ? column * across / (columns - 1) : 0), cell,
+				  box->borderWidth + shown / columns * (height + spacing), 0, height);
+		shown++;
+	}
+	return (shown + columns - 1) / columns * (height + spacing) - spacing;
+}
+
+/*
+ * The widgets in lines of the inner width, each going on in the next line
+ * when it does not fit in this one: how tall they are together. place: and
+ * put there. Each line is a row: its widgets that expand share what is left
+ * of it.
+ */
+static int layLines(Box *box, int inner, Bool place)
+{
+	int count = WMGetArrayItemCount(box->subviews), first, next, i, unused, y = 0, *wants;
+
+	if (box->homogeneous)
+		return layCells(box, inner, place);
+	wants = measure(box, 0, count, 0, &unused);
+	for (first = 0; first < count; first = next) {
+		int used = 0, taken, shown = 0, height, *sizes;
+
+		for (next = first; next < count; next++) {
+			W_View *v = WMGetFromArray(box->subviews, next);
+
+			if (!itemShown(box, v))
+				continue;
+			if (shown > 0 && used + wants[next] > inner)
+				break;
+			used += wants[next] + v->layout.space + box->spacing;
+			shown++;
+		}
+		if (shown == 0)
+			break;
+		sizes = distribute(box, first, next - first, inner, 0);
+		taken = box->spacing * (shown - 1);
+		for (i = 0; i < next - first; i++) {
+			W_View *v = WMGetFromArray(box->subviews, first + i);
+
+			if (!itemShown(box, v))
+				continue;
+			sizes[i] = WMIN(sizes[i], inner);	/* one wider than the box: as wide as it */
+			taken += sizes[i] + v->layout.space;
+		}
+		height = lineHeight(box, first, next - first, sizes);
+		if (place)
+			placeLine(box, first, next - first, sizes, inner - taken, box->borderWidth + y, height);
+		wfree(sizes);
+		y += height + box->spacing;
+	}
+	wfree(wants);
+	return WMAX(0, y - box->spacing);
 }
 
 /* what the grid manager is told of a grid box */
@@ -362,9 +511,13 @@ static void arrangeLinear(Box *box)
 	if ((count = WMGetArrayItemCount(box->subviews)) == 0)
 		return;
 	w = (int)box->view->size.width - 2 * box->borderWidth;
+	if (box->wraps) {
+		layLines(box, WMAX(1, w), True);
+		return;
+	}
 	h = (int)box->view->size.height - 2 * box->borderWidth;
 	total = box->horizontal ? w : h;
-	sizes = distribute(box, count, total, box->horizontal ? 0 : w);
+	sizes = distribute(box, 0, count, total, box->horizontal ? 0 : w);
 
 	pos = box->borderWidth;
 	for (i = 0; i < count; i++) {
@@ -372,7 +525,7 @@ static void arrangeLinear(Box *box)
 
 		if (v->layout.end || !itemShown(box, v))
 			continue;
-		placeItem(box, v, pos, sizes[i], w, h);
+		placeItem(box, v, pos, sizes[i], box->borderWidth, w, h);
 		pos += sizes[i] + v->layout.space + box->spacing;
 	}
 	/* items packed at the end, in the order they were added */
@@ -383,7 +536,7 @@ static void arrangeLinear(Box *box)
 		if (!v->layout.end || !itemShown(box, v))
 			continue;
 		pos -= sizes[i];
-		placeItem(box, v, pos, sizes[i], w, h);
+		placeItem(box, v, pos, sizes[i], box->borderWidth, w, h);
 		pos -= v->layout.space + box->spacing;
 	}
 	wfree(sizes);
@@ -467,6 +620,15 @@ static WMSize preferredSize(WMWidget *w)
 	}
 	if (shown > 1)
 		along += box->spacing * (shown - 1);
+	if (box->wraps) {
+		/* as a text that wraps: up to its comfortable measure in one line, else in lines that wide */
+		int measured = WMAX(largest, WMLettersWidth(box->view->screen->normalFont, WMWrapMeasureLetters));
+
+		if (along > measured) {
+			along = measured;
+			cross = layLines(box, along, False);
+		}
+	}
 	along += 2 * box->borderWidth;
 	cross += 2 * box->borderWidth;
 	size.width = (unsigned)WMAX(1, box->horizontal ? along : cross);
@@ -482,7 +644,7 @@ static WMSize preferredSize(WMWidget *w)
 static int heightForWidth(WMWidget *w, int width)
 {
 	Box *box = (Box *)w;
-	int count, inner = width - 2 * box->borderWidth, i, h = 0, t;
+	int count, inner = width - 2 * box->borderWidth, h, t;
 	int *sizes;
 
 	forgetDead(box);
@@ -495,28 +657,15 @@ static int heightForWidth(WMWidget *w, int width)
 		return 2 * box->borderWidth;
 	if (inner < 1)
 		inner = 1;
+	if (box->wraps)
+		return layLines(box, inner, False) + 2 * box->borderWidth;
 	if (!box->horizontal) {
-		sizes = measure(box, count, inner, &t);
+		sizes = measure(box, 0, count, inner, &t);
 		wfree(sizes);
 		return t + 2 * box->borderWidth;
 	}
-	sizes = distribute(box, count, inner, 0);
-	for (i = 0; i < count; i++) {
-		W_View *v = WMGetFromArray(box->subviews, i);
-		int ih, r;
-
-		if (v->layout.spacer || !itemShown(box, v))
-			continue;
-		if (sizedOn(v, 1))
-			ih = fillsAcross(box, v) ? 0 : v->layout.size[1];
-		else if (!measuredAlong(box, v))
-			ih = fillsAcross(box, v) ? 0 : (int)v->size.height;
-		else if ((r = itemHeightAt(box, v, sizes[i])) >= 0)
-			ih = r;
-		else
-			ih = (int)itemPreferred(v).height;
-		h = WMAX(h, ih);
-	}
+	sizes = distribute(box, 0, count, inner, 0);
+	h = lineHeight(box, 0, count, sizes);
 	wfree(sizes);
 	return h + 2 * box->borderWidth;
 }
@@ -578,6 +727,14 @@ WMBox *WMCreateGridBox(WMWidget *parent, int columns)
 
 	box->spacing = WMDefaultSpacing;
 	box->columns = WMAX(1, columns);
+	return box;
+}
+
+WMBox *WMCreateWrapBox(WMWidget *parent)
+{
+	WMBox *box = WMCreateRowBox(parent);
+
+	box->wraps = 1;
 	return box;
 }
 
@@ -760,8 +917,8 @@ void WMSetBoxHorizontal(WMBox *box, Bool flag)
 	W_View *v;
 	WMArrayIterator iter;
 
-	if (box->columns > 0)
-		return;	/* a grid has no direction */
+	if (box->columns > 0 || box->wraps)
+		return;	/* a grid has no direction, lines are rows */
 	if ((flag ? 1 : 0) != box->horizontal) {
 		WM_ITERATE_ARRAY(box->subviews, v, iter)
 			swapAxes(v);

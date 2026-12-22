@@ -665,19 +665,38 @@ void W_DestroyView(W_View *view)
 
 /* --- geometry ---------------------------------------------------------- */
 
-static void adjustExpandingChildren(W_View *view)
+/* where a view of this size goes in the room between the offsets; one larger than it: at its start */
+static int alignedAt(int align, int start, int room, int size)
+{
+	if (size < room && align == WMLayoutAlignCenter)
+		return start + (room - size) / 2;
+	return size < room && align == WMLayoutAlignEnd ? start + room - size : start;
+}
+
+/* a view that follows its parent (WMSetViewExpandsToParent, WMSetViewAlignsInParent) put where it goes in it */
+static void followParent(W_View *view)
+{
+	WMSize parent = view->parent->size;
+	int w = (int)parent.width - view->expandLeft - view->expandRight;
+	int h = (int)parent.height - view->expandTop - view->expandBottom;
+
+	if (view->flags.expandsToParent) {
+		W_MoveView(view, view->expandLeft, view->expandTop);
+		W_ResizeView(view, (unsigned)WMAX(w, 1), (unsigned)WMAX(h, 1));
+	} else {
+		W_MoveView(view, alignedAt(view->alignInParent[0], view->expandLeft, w, (int)view->size.width),
+			   alignedAt(view->alignInParent[1], view->expandTop, h, (int)view->size.height));
+	}
+}
+
+static void adjustFollowingChildren(W_View *view)
 {
 	W_View *child;
 	WMArrayIterator iter;
 
 	WM_ITERATE_ARRAY(view->children, child, iter) {
-		if (child->flags.expandsToParent) {
-			int w = (int)view->size.width - child->expandLeft - child->expandRight;
-			int h = (int)view->size.height - child->expandTop - child->expandBottom;
-
-			W_MoveView(child, child->expandLeft, child->expandTop);
-			W_ResizeView(child, (unsigned)WMAX(w, 1), (unsigned)WMAX(h, 1));
-		}
+		if (child->flags.expandsToParent || child->flags.alignsInParent)
+			followParent(child);
 	}
 }
 
@@ -730,7 +749,9 @@ void W_ResizeView(W_View *view, unsigned width, unsigned height)
 	if (view->flags.topLevel && view->surface)
 		W_UpdateTopLevelSurfaceSize(view);
 	W_InvalidateView(view);
-	adjustExpandingChildren(view);
+	if (view->flags.alignsInParent && view->parent)
+		followParent(view);	/* another size: in its place again */
+	adjustFollowingChildren(view);
 
 	if (view->delegate && view->delegate->didResize)
 		view->delegate->didResize(view->delegate, view);
@@ -957,21 +978,32 @@ void WMSetViewNotifySizeChanges(WMView *view, Bool flag)
 	view->flags.notifySizeChanged = flag ? 1 : 0;
 }
 
+static void setOffsets(W_View *view, int top, int left, int right, int bottom)
+{
+	view->expandTop = top;
+	view->expandLeft = left;
+	view->expandRight = right;
+	view->expandBottom = bottom;
+	if (view->parent)
+		followParent(view);
+}
+
 void WMSetViewExpandsToParent(WMView *view, int topOffs, int leftOffs, int rightOffs,
 			      int bottomOffs)
 {
-	W_View *parent = view->parent;
-
 	view->flags.expandsToParent = 1;
-	view->expandTop = topOffs;
-	view->expandLeft = leftOffs;
-	view->expandRight = rightOffs;
-	view->expandBottom = bottomOffs;
-	if (parent) {
-		W_MoveView(view, leftOffs, topOffs);
-		W_ResizeView(view, (unsigned)WMAX(1, (int)parent->size.width - leftOffs - rightOffs),
-			     (unsigned)WMAX(1, (int)parent->size.height - topOffs - bottomOffs));
-	}
+	view->flags.alignsInParent = 0;
+	setOffsets(view, topOffs, leftOffs, rightOffs, bottomOffs);
+}
+
+void WMSetViewAlignsInParent(WMView *view, WMLayoutAlign horizontal, WMLayoutAlign vertical, int topOffs,
+			     int leftOffs, int rightOffs, int bottomOffs)
+{
+	view->flags.expandsToParent = 0;
+	view->flags.alignsInParent = 1;
+	view->alignInParent[0] = (unsigned char)horizontal;
+	view->alignInParent[1] = (unsigned char)vertical;
+	setOffsets(view, topOffs, leftOffs, rightOffs, bottomOffs);
 }
 
 /* read by the program: what is pending laid out first (W_SettleLayout) */

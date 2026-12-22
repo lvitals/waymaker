@@ -2085,6 +2085,28 @@ WMBox *WMCreateGridBox(WMWidget *parent, int columns);	/* WMDefaultSpacing betwe
 void WMSetLayoutCell(WMWidget *w, int column, int row, int columnSpan, int rowSpan);
 
 /*
+ * A row box that wraps: a widget that does not fit in the line goes on in
+ * the next one, as the words of a text, again at each width it gets (the
+ * pictures of a gallery, buttons whose texts are translated). Each line is a
+ * row, as tall as its tallest, WMSetBoxSpacing between two widgets and two
+ * lines. WMSetBoxHomogeneous: every widget as large as the largest, in
+ * columns, as many as fit; when they expand, sharing the whole width. A line
+ * with room left is in the middle, or at the right, when its first widget
+ * asks (WMSetLayoutAlign, WMLayoutAlignCenter). Added to its column with
+ * fill, the column gives it the height it needs at its width.
+ */
+WMBox *WMCreateWrapBox(WMWidget *parent);	/* WMDefaultSpacing */
+
+/*
+ * What no box lays out, over the others in its parent (a mark in the corner
+ * of a picture, a panel in the middle of a window): where it goes in the
+ * room the offsets leave, at its own size, again when it or its parent gets
+ * another size. WMSetViewExpandsToParent, for one that takes the whole room.
+ */
+void WMSetViewAlignsInParent(WMView *view, WMLayoutAlign horizontal, WMLayoutAlign vertical, int topOffs,
+			     int leftOffs, int rightOffs, int bottomOffs);
+
+/*
  * Responsive windows. Every widget knows the size it needs for what it
  * shows (its text in its font, its image, its items); boxes add theirs up.
  * A window made of boxes follows its size, and never gets smaller than its

@@ -240,8 +240,8 @@ static void layout(void)
 	least = h - (rows - 1) * rowH;
 	if (h > wh - top - PAD)	/* a low window: fewer rows, one at least */
 		h = wh - top - PAD > least ? wh - top - PAD : least;
-	WMMoveWidget(f.frame, (ww - w) / 2, top);
 	WMResizeWidget(f.frame, (unsigned)w, (unsigned)h);
+	WMSetViewAlignsInParent(WMWidgetView(f.frame), WMLayoutAlignCenter, WMLayoutAlignStart, top, 0, 0, 0);
 	WMRelayoutBox(f.box);
 	WMRaiseWidget(f.frame);
 }

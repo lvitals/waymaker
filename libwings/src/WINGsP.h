@@ -230,7 +230,8 @@ typedef struct W_View {
 	void *hangedData;
 	WMCursorShape cursor;
 
-	int expandTop, expandLeft, expandRight, expandBottom;
+	int expandTop, expandLeft, expandRight, expandBottom;	/* from its parent's sides (expandsToParent, alignsInParent) */
+	unsigned char alignInParent[2];	/* WMLayoutAlign, across and down */
 	WMSize preferred;	/* WMSetWidgetPreferredSize: 0 measured from the content */
 	WMAction *resizeAction;	/* WMSetWidgetResizeAction */
 	void *resizeData;
@@ -265,6 +266,7 @@ typedef struct W_View {
 		unsigned int wheelSideways:1;	/* only sideways */
 		unsigned int notifySizeChanged:1;
 		unsigned int expandsToParent:1;
+		unsigned int alignsInParent:1;
 		unsigned int destroying:1;
 		unsigned int dead:1;
 		unsigned int draggable:1;

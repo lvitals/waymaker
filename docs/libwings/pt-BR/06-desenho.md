@@ -75,6 +75,7 @@ Outras funções de view:
 | `WMSetViewTransparent` | sem preencher o fundo: o que está embaixo aparece |
 | `WMSetViewHandlesTab`, `WMSetViewHandlesZoomKeys`, `WMSetViewHandlesWheel` | teclas e roda do mouse ficam com a view |
 | `WMSetViewExpandsToParent` | acompanhar o tamanho do pai com margens |
+| `WMSetViewAlignsInParent` | ficar num lado, num canto ou no meio do pai, no seu próprio tamanho (uma marca sobre uma imagem) |
 | `WMGetViewSize`, `WMGetViewPosition`, `WMGetViewScreenPosition` | geometria |
 | `WMGetViewParent`, `WMGetViewTopLevel`, `WMViewAtPoint` | navegação |
 | `W_RegisterUserWidget()` | um id de classe para um tipo de widget do programa |
