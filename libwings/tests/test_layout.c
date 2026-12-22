@@ -165,6 +165,45 @@ static void testLayoutParams(void)
 
 /* a grid: cells in order, a column as wide as its widest, the room left to the column that
  * expands, a widget spanning columns, one in the cell it was given */
+/* what a widget at its largest cannot take goes to the others that expand, wherever it is */
+static void testMaxGivesBack(void)
+{
+	int first;
+
+	for (first = 0; first < 2; first++) {
+		WMWindow *win = WMCreateWindow(tScreen, "t");
+		WMBox *row = WMCreateRowBox(win);
+		WMLabel *full = WMCreateLabel(row), *some = WMCreateLabel(row), *open = WMCreateLabel(row);
+
+		WMSetBoxSpacing(row, 0);
+		if (first)
+			WMAddBoxWidget(row, open, True, True);
+		WMAddBoxWidget(row, full, True, True);
+		WMAddBoxWidget(row, some, True, True);
+		if (!first)
+			WMAddBoxWidget(row, open, True, True);
+		WMSetLayoutSize(full, 50, WMLayoutNatural);
+		WMSetLayoutMaxSize(full, 50, 0);	/* there from the start */
+		WMSetLayoutSize(some, 50, WMLayoutNatural);
+		WMSetLayoutSize(open, 50, WMLayoutNatural);
+		WMResizeWidget(row, 400, 30);
+		WMRelayoutBox(row);
+		CHECK_INT(sizeOf(full).width, 50);
+		CHECK_INT(sizeOf(some).width, 175);
+		CHECK_INT(sizeOf(open).width, 175);
+		WMSetLayoutMaxSize(some, 70, 0);	/* reached on the way */
+		WMRelayoutBox(row);
+		CHECK_INT(sizeOf(full).width, 50);
+		CHECK_INT(sizeOf(some).width, 70);
+		CHECK_INT(sizeOf(open).width, 280);
+		/* all at their largest: the room left stays empty */
+		WMSetLayoutMaxSize(open, 60, 0);
+		WMRelayoutBox(row);
+		CHECK_INT(sizeOf(open).width, 60);
+		WMDestroyWidget(win);
+	}
+}
+
 static void testGrid(void)
 {
 	WMWindow *win = WMCreateWindow(tScreen, "t");
@@ -1267,6 +1306,7 @@ int main(void)
 	RUN(testOwnSize);
 	RUN(testOwnMeasureProcs);
 	RUN(testLayoutParams);
+	RUN(testMaxGivesBack);
 	RUN(testGrid);
 	RUN(testReparentLeavesBox);
 	RUN(testLayoutByInvalidation);

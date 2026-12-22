@@ -134,12 +134,11 @@ static int itemHeightAt(Box *box, W_View *v, int width)
  * a column of width `across` (> 0), a text that wraps across it is as tall
  * as it needs at that width: wider, fewer lines.
  */
-static int *measure(Box *box, int count, int across, int *totalFixed, int *expandCount)
+static int *measure(Box *box, int count, int across, int *totalFixed)
 {
 	int *sizes = wmalloc(sizeof(int) * (size_t)count), i, visible = 0, largest = 0;
 
 	*totalFixed = 0;
-	*expandCount = 0;
 	for (i = 0; i < count; i++) {
 		W_View *v = WMGetFromArray(box->subviews, i);
 		int h;
@@ -161,8 +160,6 @@ static int *measure(Box *box, int count, int across, int *totalFixed, int *expan
 		if (box->homogeneous)
 			sizes[i] = largest;
 		*totalFixed += sizes[i] + v->layout.space;
-		if (expandsAlong(box, v))
-			(*expandCount)++;
 		visible++;
 	}
 	if (visible > 1)
@@ -243,44 +240,54 @@ static int *shareAlike(Box *box, int *sizes, int count, int total, int totalFixe
 	return sizes;
 }
 
+/* it expands along the box and is not at its largest yet */
+static Bool canGrow(Box *box, W_View *v, int size)
+{
+	int most = maxAlong(box, v);
+
+	return expandsAlong(box, v) && itemShown(box, v) && (most == 0 || size < most);
+}
+
+static int countGrowing(Box *box, const int *sizes, int count)
+{
+	int i, n = 0;
+
+	for (i = 0; i < count; i++)
+		if (canGrow(box, WMGetFromArray(box->subviews, i), sizes[i]))
+			n++;
+	return n;
+}
+
 /* the sizes along the box for `total` (the room inside it): measured, the rest to the ones that expand */
 static int *distribute(Box *box, int count, int total, int across)
 {
-	int i, expandCount, totalFixed, extra;
-	int *sizes = measure(box, count, across, &totalFixed, &expandCount);
+	int i, growing, totalFixed, extra;
+	int *sizes = measure(box, count, across, &totalFixed);
 
 	if (box->homogeneous)
 		return shareAlike(box, sizes, count, total, totalFixed);
 	extra = total - totalFixed;
 	/* hand out the extra space; capped items give back what they cannot use */
-	while (extra > 0 && expandCount > 0) {
-		int share = extra / expandCount, rest = extra % expandCount, gave = 0, capped = 0;
+	while (extra > 0 && (growing = countGrowing(box, sizes, count)) > 0) {
+		int share = extra / growing, rest = extra % growing;
+		Bool capped = False;
 
 		for (i = 0; i < count; i++) {
 			W_View *v = WMGetFromArray(box->subviews, i);
 			int want, most = maxAlong(box, v);
 
-			if (!expandsAlong(box, v) || !itemShown(box, v) || (most > 0 && sizes[i] >= most))
+			if (!canGrow(box, v, sizes[i]))
 				continue;
 			want = share + (rest-- > 0 ? 1 : 0);
 			if (most > 0 && sizes[i] + want > most) {
 				want = most - sizes[i];
-				capped = 1;
+				capped = True;
 			}
 			sizes[i] += want;
-			gave += want;
+			extra -= want;
 		}
-		extra -= gave;
-		if (!capped || gave == 0)
+		if (!capped)
 			break;
-		expandCount = 0;
-		for (i = 0; i < count; i++) {
-			W_View *v = WMGetFromArray(box->subviews, i);
-			int most = maxAlong(box, v);
-
-			if (expandsAlong(box, v) && itemShown(box, v) && (most == 0 || sizes[i] < most))
-				expandCount++;
-		}
 	}
 	/*
 	 * Less room than they would like: the ones that expand give it back,
@@ -475,7 +482,7 @@ static WMSize preferredSize(WMWidget *w)
 static int heightForWidth(WMWidget *w, int width)
 {
 	Box *box = (Box *)w;
-	int count, inner = width - 2 * box->borderWidth, i, h = 0, t, f;
+	int count, inner = width - 2 * box->borderWidth, i, h = 0, t;
 	int *sizes;
 
 	forgetDead(box);
@@ -489,7 +496,7 @@ static int heightForWidth(WMWidget *w, int width)
 	if (inner < 1)
 		inner = 1;
 	if (!box->horizontal) {
-		sizes = measure(box, count, inner, &t, &f);
+		sizes = measure(box, count, inner, &t);
 		wfree(sizes);
 		return t + 2 * box->borderWidth;
 	}

@@ -871,7 +871,6 @@ static void resized(WMWidget *self, void *data)
 {
 	WMSize size = WMGetViewSize(WMWidgetView(win));
 	double s = WMAX(1.0, WMIN((double)size.width / WIN_W, (double)size.height / WIN_H));
-	int height = (int)(DISPLAY_H * s + 0.5);
 
 	(void)self;
 	(void)data;
@@ -890,8 +889,7 @@ static void resized(WMWidget *self, void *data)
 	setKeysFont(&finKeys, keyFont);
 	setKeysFont(&finPad, keyFont);
 	/* in a larger window the display grows too, up to its share */
-	WMSetLayoutExpand(display, False, height > DISPLAY_H);
-	WMSetLayoutMaxSize(display, 0, height);
+	WMSetLayoutMaxSize(display, 0, (int)(DISPLAY_H * s + 0.5));
 }
 
 /* a line of text that changes as one types: it takes the width there is, never asks for its own */
@@ -924,9 +922,9 @@ static void makeDisplay(WMBox *content)
 	WMSetWidgetBackgroundColor(exprLabel, base);
 	WMSetWidgetBackgroundColor(valueLabel, base);
 	WMReleaseColor(base);
-	/* at least DISPLAY_H; resized lets it grow */
+	/* at least DISPLAY_H; resized tells how far it grows */
 	WMSetWidgetPreferredSize(display, 0, DISPLAY_H);
-	WMAddBoxWidget(content, display, False, True);
+	WMAddBoxWidget(content, display, True, True);
 }
 
 int main(int argc, char **argv)
