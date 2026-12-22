@@ -845,6 +845,8 @@ struct hider {
 	struct wm_server *server;
 	int behavior;
 	bool raised;	/* auto raise: over the windows now */
+	bool over;	/* auto raise: a fullscreen window left for another is on its monitor: over it */
+	const char *monitor;	/* the connector of the monitor it is on (the dock's own buffer) */
 	bool lowered;	/* put under the windows by DockRaiseLowerKey, ClipRaiseLowerKey */
 	const char *raiseKey, *lowerKey;	/* auto raise: the delays (the Clip's ClipAutoraiseDelay...), NULL: at once, 400 ms */
 	bool raising;	/* the raise delay running */

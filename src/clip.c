@@ -1400,6 +1400,7 @@ void clip_init(struct wm_server *server)
 	clip.joinOpacity = 1.0f;
 	clip.moveTimer = wl_event_loop_add_timer(wl_display_get_event_loop(server->display), move_now, NULL);
 	hider_init(&clip.hider, server, hider_changed, hider_moved, menu_open, covered);
+	clip.hider.monitor = clip.monitor;
 	clip.hider.raiseKey = "ClipAutoraiseDelay";	/* 600 ms */
 	clip.hider.lowerKey = "ClipAutolowerDelay";	/* 1000 ms */
 	clip.collapseWant = -1;

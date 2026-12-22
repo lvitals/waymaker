@@ -3465,6 +3465,7 @@ void dock_init(struct wm_server *server)
 	scroll.animTimer = wl_event_loop_add_timer(loop, marks_anim_step, NULL);
 	hider_init(&dock.hider, server, hider_changed, dock_place_tiles, dock_busy, dock_covered);
 	hider_init(&dock.runHider, server, hider_changed, dock_place_tiles, dock_busy, run_covered);
+	dock.hider.monitor = dock.runHider.monitor = dock.monitor;
 	dock_output_changed(server);
 	dock_apply_behavior();
 }

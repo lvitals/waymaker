@@ -191,9 +191,9 @@ static void output_frame(struct wl_listener *listener, void *data)
 	struct timespec now;
 
 	(void)data;
+	hiders_scene_changed();	/* a window over a dock's place, or gone from it */
 	dock_mirror_sync();	/* the copies of the Dock on the other monitors (DockMonitor = Every) */
 	xwayland_sync(output->server);	/* X windows where their frames went */
-	hiders_scene_changed();	/* DodgeWindows: a window over a dock's place, or gone from it */
 	if (!output_commit_unchanged(output, scene_output))
 		wlr_scene_output_commit(scene_output, NULL);
 	clock_gettime(CLOCK_MONOTONIC, &now);

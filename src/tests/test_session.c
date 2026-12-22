@@ -661,6 +661,55 @@ static void testFullscreenAltTab(void)
 	CHECK(strstr(window_line(4, 0), " focused") != NULL);
 }
 
+/* the middle of the Workspaces Dock's tile (at the top left corner) in two screenshots: the same */
+static int sameClip(const char *one, const char *other)
+{
+	RImage *a = RLoadImage(one, 0), *b = RLoadImage(other, 0);
+	int x, y, same = a != NULL && b != NULL;
+
+	for (y = 8; same && y < 56; y++)
+		for (x = 8; same && x < 56; x++) {
+			RColor p, q;
+
+			same = RGetPixel(a, x, y, &p) && RGetPixel(b, x, y, &q) &&
+				p.red == q.red && p.green == q.green && p.blue == q.blue;
+		}
+	if (a)
+		RReleaseImage(a);
+	if (b)
+		RReleaseImage(b);
+	return same;
+}
+
+/*
+ * The Workspaces Dock raised and lowered under the pointer (AutoRaiseLower):
+ * under a fullscreen window in use, and seen again once that window is left
+ * for another, though it still fills the screen behind it.
+ */
+static void testFullscreenLeftClip(void)
+{
+	char script[2048], shot[3][64];
+	int i;
+
+	for (i = 0; i < 3; i++)
+		snprintf(shot[i], sizeof(shot[i]), "/tmp/waymaker-test-clip%d-%ld.png", i, (long)getpid());
+	usePrefs("{ ClipBehaviors = (AutoRaiseLower); DbClickFullScreen = YES; }\n");
+	snprintf(script, sizeof(script), TWO_TERMINALS
+		 "move 600 600\nwait 300\nscreenshot %s\n"
+		 "move 200 68\nclick\nwait 60\nclick\nwait 500\nscreenshot %s\necho ---\nwindows\n"
+		 "keydown Alt_L\nkey Tab\nwait 100\nkeyup Alt_L\nwait 500\nscreenshot %s\necho ---\nwindows\n",
+		 shot[0], shot[1], shot[2]);
+	CHECK_INT(run(script), 0);
+	endPrefs();
+	CHECK(strstr(window_line(2, 0), " fullscreen") != NULL);
+	CHECK(!sameClip(shot[0], shot[1]));
+	CHECK(strstr(window_line(3, 0), " fullscreen") == NULL);
+	CHECK(strstr(window_line(3, 1), " fullscreen") != NULL);
+	CHECK(sameClip(shot[0], shot[2]));
+	for (i = 0; i < 3; i++)
+		unlink(shot[i]);
+}
+
 /*
  * The primary monitor (Displays: Primary = YES) takes the Dock: maximized
  * on the other one, a window has the whole width. Off screen, HEADLESS-1
@@ -2709,6 +2758,7 @@ static const struct {
 	{ testClipKeepsPlace, "testClipKeepsPlace" },
 	{ testFullscreenOnItsMonitor, "testFullscreenOnItsMonitor" },
 	{ testFullscreenAltTab, "testFullscreenAltTab" },
+	{ testFullscreenLeftClip, "testFullscreenLeftClip" },
 	{ testPrimaryMonitor, "testPrimaryMonitor" },
 	{ testClipboardPaste, "testClipboardPaste" },
 	{ testTerminalMenuEscape, "testTerminalMenuEscape" },

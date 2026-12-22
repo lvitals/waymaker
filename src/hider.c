@@ -6,7 +6,8 @@
  * docks do:
  *
  *   OnTop           over the windows, always shown
- *   AutoRaiseLower  under the windows, raised while the pointer is over it
+ *   AutoRaiseLower  under the windows, raised while the pointer is over it, or
+ *                   while a fullscreen window left for another is behind them
  *   AutoHide        out of the screen, in when the pointer rests at the edge
  *   DodgeWindows    shown unless a window covers its place (a maximized or
  *                   full screen one, or any that goes over it); then out of
@@ -267,9 +268,37 @@ static int watch(void *data)
 }
 
 /*
+ * A fullscreen window no longer in use (another one on its monitor has the
+ * focus: view.c, give_focus) is back among the windows, still as large as
+ * the monitor: it would cover a dock under them whole, for as long as it
+ * stays there. The windows in use leave a dock its place; this one cannot.
+ */
+static bool fullscreen_left_on(struct wm_server *server, const char *monitor)
+{
+	struct wm_view *v;
+
+	wl_list_for_each(v, &server->views, link) {
+		struct wlr_scene_node *node = &v->scene_tree->node;
+		struct wlr_box *geo;
+		struct wlr_output *o;
+
+		if (!v->fullscreen || !v->mapped || v->minimized || !node->enabled ||
+		    node->parent == server->fullscreen || node->parent == server->windows_bottom)
+			continue;
+		geo = view_geometry(v);
+		o = wlr_output_layout_output_at(server->output_layout, node->x + geo->width / 2.0,
+						node->y + geo->height / 2.0);
+		if (o && strcmp(o->name, monitor) == 0)
+			return true;
+	}
+	return false;
+}
+
+/*
  * The scene drew something new (output.c, at a frame): a window may have
  * come over a dodging dock's place or left it. Nothing changes on the
- * screen, nothing to look at: no time spent while all is still.
+ * screen, nothing to look at: no time spent while all is still. A dock
+ * under the windows goes over a fullscreen one left in this same frame.
  */
 void hiders_scene_changed(void)
 {
@@ -278,6 +307,14 @@ void hiders_scene_changed(void)
 	for (i = 0; i < nhiders; i++) {
 		struct hider *h = hiders[i];
 
+		if (h->behavior == DOCK_AUTO_RAISE && h->monitor) {
+			bool over = fullscreen_left_on(h->server, h->monitor);
+
+			if (over != h->over) {
+				h->over = over;
+				h->changed();
+			}
+		}
 		if (h->behavior == DOCK_DODGE && !h->coverPending) {
 			h->coverPending = true;
 			wl_event_source_timer_update(h->coverTimer, COVER_MS);
@@ -419,7 +456,7 @@ void hider_motion(struct hider *h, bool atEdge, bool overPlace, bool inside, boo
 
 bool hider_lowered(const struct hider *h)
 {
-	return (h->behavior == DOCK_AUTO_RAISE && !h->raised) || (h->behavior != DOCK_AUTO_RAISE && h->lowered);
+	return (h->behavior == DOCK_AUTO_RAISE && !h->raised && !h->over) || (h->behavior != DOCK_AUTO_RAISE && h->lowered);
 }
 
 /* out of sight (or going), waiting for the pointer */
