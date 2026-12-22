@@ -748,6 +748,13 @@ WMFont *WMMonospaceFontOfSize(WMScreen *scr, int size)
 	return fontOfSize(scr, "Mono", "", size);
 }
 
+#define LARGE_EXTRA 5		/* pixels over the system font */
+
+WMFont *WMDefaultLargeSystemFont(WMScreen *scr)
+{
+	return WMSystemFontOfSize(scr, scr->normalFont->pixelSize + LARGE_EXTRA);
+}
+
 static int compareNames(const void *a, const void *b)
 {
 	return strcasecmp(*(const char *const *)a, *(const char *const *)b);

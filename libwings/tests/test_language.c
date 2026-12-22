@@ -51,6 +51,8 @@ static void testSwitch(void)
 {
 	WMFont *system = WMDefaultSystemFont(tScreen);
 	WMFont *sans = WMSystemFontOfSize(tScreen, 20);
+	WMFont *large = WMDefaultLargeSystemFont(tScreen);
+	int larger = WMFontPixelSize(large) - WMFontPixelSize(system);
 	WMLabel *label;
 	WMWindow *win = WMCreateWindow(tScreen, "lang");
 
@@ -65,6 +67,9 @@ static void testSwitch(void)
 	WMReloadWidgetPalette(tScreen);
 	CHECK_INT(languageChanges, 0);
 	CHECK_INT(fontChanges, 0);
+	CHECK(larger > 0);
+	CHECK_STR(WMGetFontFamily(large), WMGetFontFamily(system));
+	WMReleaseFont(large);
 
 	/* WPrefs saves Hebrew */
 	writeGlobal("{ Language = he; }\n");
@@ -86,6 +91,9 @@ static void testSwitch(void)
 	CHECK_STR(_("Cancel"), "Cancelar");
 	CHECK_INT(WMFontPixelSize(system), 16);
 	CHECK_INT(WMFontPixelSize(sans), 20);	/* asked for by size: stays */
+	large = WMDefaultLargeSystemFont(tScreen);	/* asked for again: over the new size */
+	CHECK_INT(WMFontPixelSize(large), 16 + larger);
+	WMReleaseFont(large);
 
 	/* back to the system's */
 	writeGlobal("{ }\n");

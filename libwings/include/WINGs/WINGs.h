@@ -51,7 +51,7 @@ extern "C" {
  * WM...OfSize is the caller's, to give back with WMRelease...; a WMGet...
  * of a widget (WMGetLabelFont, WMGetColorWellColor) is borrowed, WMRetain...
  * it to keep it. Retained, to be released, like a create: the screen's
- * defaults, WMDefaultSystemFont, WMDefaultBoldSystemFont and the named
+ * defaults, WMDefaultSystemFont and its Bold and Large ones, and the named
  * colors (WMBlackColor, WMTextColor...), and what is marked "retained".
  * A widget given one retains it: release yours once it is set.
  *
@@ -825,6 +825,9 @@ void WMSetWidgetDefaultFont(WMScreen *scr, WMFont *font);
 void WMSetWidgetDefaultBoldFont(WMScreen *scr, WMFont *font);
 WMFont *WMDefaultSystemFont(WMScreen *scr);	/* retained, release it */
 WMFont *WMDefaultBoldSystemFont(WMScreen *scr);	/* retained, release it */
+/* the system font larger, for names and lists read at a glance (the file panel's text); retained,
+ * release it. Asked for again after WMSystemFontsDidChangeNotification: of the size chosen then */
+WMFont *WMDefaultLargeSystemFont(WMScreen *scr);
 WMFont *WMSystemFontOfSize(WMScreen *scr, int size);
 WMFont *WMBoldSystemFontOfSize(WMScreen *scr, int size);
 WMFont *WMMonospaceFontOfSize(WMScreen *scr, int size);

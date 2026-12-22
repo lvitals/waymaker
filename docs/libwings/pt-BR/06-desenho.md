@@ -151,6 +151,7 @@ falta numa fonte é buscado em outra; o texto é UTF-8.
 | Função | Para quê |
 |---|---|
 | `WMDefaultSystemFont`, `WMDefaultBoldSystemFont` | as fontes dos widgets |
+| `WMDefaultLargeSystemFont` | a fonte do sistema maior, a do texto do painel de arquivos: nomes e listas lidos de relance |
 | `WMCopyFontWithStyle(scr, f, WFBold)`, `WMCopyFontWithSize` | a mesma família em outro estilo ou tamanho |
 | `WMGetFontFamily`, `WMGetFontName`, `WMFontPixelSize`, `WMGetFontStyle` | o que ela é |
 | `WMFontHeight`, `WMFontAscent` | altura da linha, linha de base |

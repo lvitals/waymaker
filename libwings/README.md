@@ -411,7 +411,7 @@ tile's logo (`WMCreateDockLogoPixmap()`).
 ## Notable functions
 
 `WMSetFocusToView`, `WMSetButtonKeyEquivalent`, `WMProcessEvents`,
-`WMFlushScreen`, `WMMonospaceFontOfSize`, `WMGetAvailableFontFamilies/Sizes`,
+`WMFlushScreen`, `WMMonospaceFontOfSize`, `WMDefaultLargeSystemFont`, `WMGetAvailableFontFamilies/Sizes`,
 `WMSelectTextRange` and friends for `WMText`, `WMFilePanelConfirm/Cancel`,
 `WMGet*PanelWindow`, `WMOpenScreen`, `WMSetViewHandlesTab`, `WMRedisplayViewRect`,
 `WMPainterGetClip`, `WMGetDesktopColors`, `WMLightEdgeColor`, `WMShadowColor`;

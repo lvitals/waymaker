@@ -53,7 +53,6 @@
 #define BODY_MIN_W 300		/* the files' place: the least it shrinks to */
 #define BODY_MIN_H 70
 #define ROW_MIN_HEIGHT 20
-#define FONT_EXTRA 5		/* the panel text is this much larger than the system font */
 #define ICON_SIZE 16
 #define VIEW_BUTTON 28		/* the list and grid buttons */
 #define VIEW_ICON 16
@@ -683,7 +682,7 @@ static const char *typeText(const char *type)
 static WMFont *panelFont(WMScreen *scr)
 {
 	if (scr->filePanelFont == NULL)
-		scr->filePanelFont = WMSystemFontOfSize(scr, scr->normalFont->pixelSize + FONT_EXTRA);
+		scr->filePanelFont = WMDefaultLargeSystemFont(scr);
 	return scr->filePanelFont ? scr->filePanelFont : scr->normalFont;
 }
 
@@ -11447,7 +11446,7 @@ static WMLabel *netTitle(WMBox *box, const char *text)
 {
 	WMScreen *scr = WMWidgetScreen(box);
 	WMLabel *l = WMCreateLabel(box);
-	WMFont *bold = WMBoldSystemFontOfSize(scr, scr->normalFont->pixelSize + FONT_EXTRA);
+	WMFont *bold = WMBoldSystemFontOfSize(scr, WMFontPixelSize(panelFont(scr)));
 
 	WMSetLabelFont(l, bold ? bold : panelFont(scr));
 	if (bold)
@@ -13430,7 +13429,7 @@ static WMFilePanel *makePanel(WMScreen *scr, const char *name, const char *title
 	WMSetBrowserAction(panel->browser, browserClick, panel);
 	WMSetBrowserDoubleAction(panel->browser, browserDoubleClick, panel);
 	{
-		WMFont *bold = WMBoldSystemFontOfSize(scr, scr->normalFont->pixelSize + FONT_EXTRA);
+		WMFont *bold = WMBoldSystemFontOfSize(scr, WMFontPixelSize(panelFont(scr)));
 
 		WMSetBrowserTitleFont(panel->browser, bold);
 		if (bold)

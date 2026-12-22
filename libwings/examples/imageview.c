@@ -33,7 +33,6 @@
 
 #define WIN_W 860		/* the window as it opens: room for the image; its content sets the smallest */
 #define WIN_H 600
-#define FONT_EXTRA 5	/* the text is this much larger than the system font, like the file panel's */
 #define MIN_ZOOM 0.02		/* 2% to 3200% */
 #define MAX_ZOOM 32.0
 #define CACHE_PIXELS (12 * 1024 * 1024)	/* larger views are scaled per repaint, only what shows */
@@ -723,12 +722,7 @@ int main(int argc, char **argv)
 		path = argv[1];
 	backColor = WMCreateRGBColor(scr, 0x2e00, 0x2e00, 0x3400, True);
 	textColor = WMCreateRGBColor(scr, 0xc000, 0xc000, 0xc800, True);
-	{
-		WMFont *system = WMDefaultSystemFont(scr);	/* retained */
-
-		uiFont = WMSystemFontOfSize(scr, WMFontPixelSize(system) + FONT_EXTRA);
-		WMReleaseFont(system);
-	}
+	uiFont = WMDefaultLargeSystemFont(scr);
 	symbolFont = WMSystemFontOfSize(scr, WMFontPixelSize(uiFont) + 3);
 
 	win = WMCreateWindow(scr, "imageview");

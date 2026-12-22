@@ -150,6 +150,7 @@ from another; text is UTF-8.
 | Function | Purpose |
 |---|---|
 | `WMDefaultSystemFont`, `WMDefaultBoldSystemFont` | the widgets' fonts |
+| `WMDefaultLargeSystemFont` | the system font larger, the file panel's text: names and lists read at a glance |
 | `WMCopyFontWithStyle(scr, f, WFBold)`, `WMCopyFontWithSize` | the same family in another style or size |
 | `WMGetFontFamily`, `WMGetFontName`, `WMFontPixelSize`, `WMGetFontStyle` | what it is |
 | `WMFontHeight`, `WMFontAscent` | line height, baseline |
