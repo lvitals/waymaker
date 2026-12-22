@@ -65,12 +65,12 @@ WIDGET_OBJS = src/wwindow.o src/wframe.o src/decoration.o src/wlabel.o src/wbutt
 	src/wlist.o src/wtextfield.o src/wmenuitem.o src/wpopupbutton.o src/wmenu.o src/wmenueditor.o src/wmenufile.o src/texture.o src/wbox.o \
 	src/wprogressindicator.o src/wslider.o src/wmenubar.o src/wtabbar.o src/wcolorwell.o src/wscrollview.o \
 	src/wsplitview.o src/wtabview.o src/wbrowser.o src/wruler.o src/wtext.o src/layout.o src/layoutgrid.o \
-	src/wosd.o src/wpanel.o src/wfilepanel.o src/wopenwith.o src/wfileops.o src/wfilewatch.o src/wfilejobs.o src/thumbnails.o src/devices.o src/remote.o src/secrets.o src/wfontpanel.o src/wcolorpanel.o src/wiconpanel.o \
+	src/wosd.o src/wpanel.o src/wfilepanel.o src/wopenwith.o src/wfileops.o src/wfilewatch.o src/filewatch.o src/wfilejobs.o src/thumbnails.o src/devices.o src/remote.o src/secrets.o src/wfontpanel.o src/wcolorpanel.o src/wiconpanel.o \
 	src/wscreenmap.o src/look.o
 
 # the dockapp API: a canvas to draw on, the host a dockapp runs in, programs run without a shell
 DOCKAPP_OBJS = src/canvas.o src/segment.o src/docklook.o src/dockapp.o src/cmdrun.o src/audio.o src/cmdjob.o src/netconf.o src/netpanel.o \
-	src/btconf.o src/btpanel.o src/power.o src/dockapps.o src/backlight.o src/capture.o src/clipboard.o src/waymakerask.o
+	src/btconf.o src/btpanel.o src/servicewatch.o src/power.o src/dockapps.o src/backlight.o src/capture.o src/clipboard.o src/waymakerask.o
 
 OBJS = $(UTIL_OBJS) $(RASTER_OBJS) $(CORE_OBJS) $(WIDGET_OBJS) $(DOCKAPP_OBJS)
 
@@ -84,7 +84,7 @@ PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
 	include/WINGs/WCanvas.h include/WINGs/WSegment.h include/WINGs/WDockLook.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h include/WINGs/WAudio.h include/WINGs/WCmdJob.h include/WINGs/WNetConf.h include/WINGs/WNetPanel.h \
 	include/WINGs/WBtConf.h include/WINGs/WBtPanel.h include/WINGs/WPowerSupply.h include/WINGs/WDockApps.h include/WINGs/WBacklight.h include/WINGs/WScreenMap.h include/WINGs/WCapture.h include/WINGs/WWaymaker.h include/WINGs/WClipboard.h include/wraster.h $(FORMAT_HEADERS)
 PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/type1.h src/WINGsP.h src/fontdata.h \
-	src/sysimages.h src/bidi.h src/grapheme.h src/shape.h src/wlwire.h src/xkbmap.h
+	src/sysimages.h src/bidi.h src/grapheme.h src/shape.h src/wlwire.h src/xkbmap.h src/servicewatch.h
 
 TESTS = tests/test_wutil tests/test_proplist tests/test_raster tests/test_crypto tests/test_core \
 	tests/test_widgets tests/test_text tests/test_panels tests/test_fonts tests/test_desktop tests/test_effects tests/test_dock tests/test_canvas tests/test_vkeyboard tests/test_touch tests/test_bidi tests/test_language tests/test_layout tests/test_access tests/test_accounts tests/test_mime tests/test_secrets tests/test_dbus tests/test_path tests/test_docklook tests/test_look tests/test_shape

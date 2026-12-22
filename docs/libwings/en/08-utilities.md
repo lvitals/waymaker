@@ -180,7 +180,8 @@ WMSaveUserDefaults(ud);                                   /* written now */
 | `WMGetDefaultsFromPath(path)` | another file |
 | `WMGetUDObjectForKey`, `WMSetUDObjectForKey`, `WMRemoveUDObjectForKey`, `WMGetUDKeys` | any property list value |
 | `WMGetUDStringForKey`, `WMGetUDIntegerForKey`, `WMGetUDFloatForKey`, `WMGetUDBoolForKey` and the `Set` ones | typed values |
-| `WMSaveUserDefaults`, `WMSynchronizeUserDefaults`, `WMEnableUDPeriodicSynchronization` | writing and reading again |
+| `WMSaveUserDefaults`, `WMSynchronizeUserDefaults` | writing and reading again |
+| `WMEnableUDPeriodicSynchronization(ud, True)` | both by themselves: read when another program writes the file, saved after a value is set |
 | `WMGetUDSearchList`, `WMSetUDSearchList` | the domains read, in order |
 | `WMSetUDGlobalOverrides` | a dictionary read over `WMGLOBAL` (a preview of a theme) |
 | `WMReleaseUserDefaults` | for `WMGetDefaultsFromPath` |

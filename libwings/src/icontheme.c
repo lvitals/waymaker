@@ -386,16 +386,26 @@ static char *lookupWithParents(const char *themeName, const char *name, int size
 }
 
 /* gtk-icon-theme-name of GTK, or Theme in [Icons] of KDE */
+static const struct {
+	const char *file, *group, *key;
+} sources[] = {
+	{ "gtk-4.0/settings.ini", "Settings", "gtk-icon-theme-name" },
+	{ "gtk-3.0/settings.ini", "Settings", "gtk-icon-theme-name" },
+	{ "kdeglobals", "Icons", "Theme" },
+};
+
+/* the files desktopTheme reads, added to paths: what to follow */
+void W_AddIconThemeSources(WMArray *paths)
+{
+	size_t i;
+
+	for (i = 0; i < sizeof(sources) / sizeof(sources[0]); i++)
+		WMAddToArray(paths, wxdguserdir(WXDGConfig, sources[i].file));
+}
+
 static char *desktopTheme(void)
 {
 	char *base = wxdguserdir(WXDGConfig, NULL);
-	static const struct {
-		const char *file, *group, *key;
-	} sources[] = {
-		{ "gtk-4.0/settings.ini", "Settings", "gtk-icon-theme-name" },
-		{ "gtk-3.0/settings.ini", "Settings", "gtk-icon-theme-name" },
-		{ "kdeglobals", "Icons", "Theme" },
-	};
 	char *theme = NULL;
 	size_t i;
 

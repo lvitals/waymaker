@@ -6,7 +6,7 @@
  * connections and the VPNs (NetworkManager's plugins and WireGuard).
  * nmcli is run without a shell; its terse output (-t: fields split by ':',
  * a ':' or '\' inside a field escaped with '\') is read here, so the tests
- * check it against samples. No library: libnm and D-Bus stay out.
+ * check it against samples. No library: libnm stays out (D-Bus only tells when to read again).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */

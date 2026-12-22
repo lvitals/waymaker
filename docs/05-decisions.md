@@ -133,8 +133,9 @@ way.
 The tree builds with any POSIX `make` (GNU make, bmake, BSD make, smake) and
 any C99 compiler, using POSIX.1-2008 interfaces. Where a newer POSIX
 interface is needed (`tcsetwinsize`, `CMSG_SPACE` of POSIX.1-2024) the code
-carries a fallback. Linux-only interfaces (inotify, epoll, memfd,
-signalfd) are not used; file changes are found by `stat` polling. Targets:
+carries a fallback. Linux-only interfaces (epoll, memfd, signalfd) are not
+used, except inotify where the system has it: changes of files come as
+events, and only elsewhere are found by `stat` polling. Targets:
 Linux (glibc, musl), FreeBSD, OpenBSD, NetBSD, DragonFly BSD.
 
 ### ADR-18: an independent system, written from scratch (closes Q1)

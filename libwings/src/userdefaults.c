@@ -20,6 +20,8 @@
 
 const char *WMUserDefaultsDidChangeNotification = "WMUserDefaultsDidChangeNotification";
 
+#define SAVE_MS 1000	/* a slider dragged sets many values: saved together */
+
 typedef struct W_UserDefaults {
 	WMPropList *defaults;	/* domain name -> dictionary */
 	WMPropList *appDomain;	/* the writable domain */
@@ -31,7 +33,8 @@ typedef struct W_UserDefaults {
 	long long stamps[4];	/* of the other domains of the search list (WMGLOBAL) */
 	Bool dirty;
 	Bool dontSync;
-	WMHandlerID syncTimer;
+	W_FilesWatch *watch;	/* WMEnableUDPeriodicSynchronization: its files on disk */
+	WMHandlerID saveTimer;	/* values set since, about to be saved */
 	struct W_UserDefaults *next;
 } UserDefaults;
 
@@ -155,9 +158,25 @@ static void resolveSearchList(UserDefaults *db)
 	db->appDomain = WMGetFromPLArray(db->searchListArray, 0);
 }
 
-static void periodicSync(void *data)
+static void synchronize(void *data)
 {
 	WMSynchronizeUserDefaults(data);
+}
+
+static void saveValues(void *data)
+{
+	UserDefaults *db = data;
+
+	db->saveTimer = NULL;
+	WMSynchronizeUserDefaults(db);
+}
+
+/* a value was set: saved by itself, with those set right after, when the database is kept synchronized */
+static void valuesChanged(UserDefaults *db)
+{
+	db->dirty = True;
+	if (db->watch && db->saveTimer == NULL)
+		db->saveTimer = WMAddTimerHandler(SAVE_MS, saveValues, db);
 }
 
 WMUserDefaults *WMGetStandardUserDefaults(void)
@@ -292,13 +311,24 @@ void WMSynchronizeUserDefaults(WMUserDefaults *db)
 	wfree(path);
 }
 
+/* its files followed: read again when another program writes them, saved after a value is set */
 void WMEnableUDPeriodicSynchronization(WMUserDefaults *db, Bool enable)
 {
-	if (enable && db->syncTimer == NULL) {
-		db->syncTimer = WMAddPersistentTimerHandler(5000, periodicSync, db);
-	} else if (!enable && db->syncTimer) {
-		WMDeleteTimerHandler(db->syncTimer);
-		db->syncTimer = NULL;
+	if (enable && db->watch == NULL) {
+		WMArray *paths = WMCreateArrayWithDestructor(2, wfree);
+		int i;
+
+		for (i = 0; i < (db->path ? 1 : WMGetPropListItemCount(db->searchList)); i++)
+			WMAddToArray(paths, domainPath(db, WMGetFromPLString(WMGetFromPLArray(db->searchList, i))));
+		db->watch = W_WatchFiles(paths, synchronize, db);
+		WMFreeArray(paths);
+		WMSynchronizeUserDefaults(db);	/* what changed before */
+	} else if (!enable && db->watch) {
+		W_UnwatchFiles(db->watch);
+		db->watch = NULL;
+		if (db->saveTimer)
+			WMDeleteTimerHandler(db->saveTimer);
+		db->saveTimer = NULL;
 	}
 }
 
@@ -322,7 +352,7 @@ void WMSetUDObjectForKey(WMUserDefaults *db, WMPropList *object, const char *def
 {
 	WMPropList *key = WMCreatePLString(defaultName);
 
-	db->dirty = True;
+	valuesChanged(db);
 	WMPutInPLDictionary(db->appDomain, key, object);
 	WMReleasePropList(key);
 }
@@ -331,7 +361,7 @@ void WMRemoveUDObjectForKey(WMUserDefaults *db, const char *defaultName)
 {
 	WMPropList *key = WMCreatePLString(defaultName);
 
-	db->dirty = True;
+	valuesChanged(db);
 	WMRemoveFromPLDictionary(db->appDomain, key);
 	WMReleasePropList(key);
 }
@@ -409,6 +439,10 @@ void WMSetUDSearchList(WMUserDefaults *db, WMPropList *list)
 	WMReleasePropList(db->searchList);
 	db->searchList = list;
 	resolveSearchList(db);
+	if (db->watch) {	/* other files */
+		WMEnableUDPeriodicSynchronization(db, False);
+		WMEnableUDPeriodicSynchronization(db, True);
+	}
 }
 
 /*
@@ -437,8 +471,7 @@ void WMReleaseUserDefaults(WMUserDefaults *db)
 		link = &(*link)->next;
 	if (*link)
 		*link = db->next;
-	if (db->syncTimer)
-		WMDeleteTimerHandler(db->syncTimer);
+	WMEnableUDPeriodicSynchronization(db, False);
 	WMReleasePropList(db->defaults);
 	WMReleasePropList(db->searchList);
 	WMReleasePropList(db->searchListArray);

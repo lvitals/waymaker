@@ -181,7 +181,8 @@ WMSaveUserDefaults(ud);                                   /* written now */
 | `WMGetDefaultsFromPath(caminho)` | outro arquivo |
 | `WMGetUDObjectForKey`, `WMSetUDObjectForKey`, `WMRemoveUDObjectForKey`, `WMGetUDKeys` | qualquer valor de property list |
 | `WMGetUDStringForKey`, `WMGetUDIntegerForKey`, `WMGetUDFloatForKey`, `WMGetUDBoolForKey` e os `Set` | valores com tipo |
-| `WMSaveUserDefaults`, `WMSynchronizeUserDefaults`, `WMEnableUDPeriodicSynchronization` | gravar e ler de novo |
+| `WMSaveUserDefaults`, `WMSynchronizeUserDefaults` | gravar e ler de novo |
+| `WMEnableUDPeriodicSynchronization(ud, True)` | os dois sozinhos: lido quando outro programa grava o arquivo, gravado depois que um valor é definido |
 | `WMGetUDSearchList`, `WMSetUDSearchList` | os domínios lidos, em ordem |
 | `WMSetUDGlobalOverrides` | um dicionário lido sobre o `WMGLOBAL` (a prévia de um tema) |
 | `WMReleaseUserDefaults` | para `WMGetDefaultsFromPath` |

@@ -5,7 +5,7 @@
  * devices, searching) and the devices (paired, trusted, connected, their
  * kind and battery). bluetoothctl is run without a shell (cmdrun.c); its
  * text is read here, so the tests check it against samples. No library:
- * libbluetooth and D-Bus stay out.
+ * libbluetooth stays out (D-Bus only tells when to read again).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */

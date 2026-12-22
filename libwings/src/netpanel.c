@@ -25,6 +25,7 @@
 #include "WINGs/WNetPanel.h"
 #include "WINGs/WNetConf.h"
 #include "WINGs/WCmdJob.h"
+#include "servicewatch.h"
 #include <WINGs/WCmdRun.h>
 
 #include <errno.h>
@@ -42,8 +43,7 @@
 #define WIN_H 444
 #define ROW_H 30
 #define BUTTON_H 26
-#define REFRESH_MS 4000
-#define AFTER_SCAN_MS 3500	/* a scan asked: the networks it found come a moment later */
+#define REST_MS 4000	/* NetworkManager read again when it says something changed, no sooner than this after the last time */
 
 /*
  * The addresses of a device, one per row, the names in a column and the
@@ -102,7 +102,7 @@ static struct {
 
 	NetState st, shown;	/* read now, and what the lists show */
 	int haveShown;
-	WMHandlerID timer, scanTimer;
+	W_ServiceWatch *watch;	/* NetworkManager, while the panel is shown */
 
 	/* the nmcli running in the background (one at a time) */
 	struct {
@@ -485,21 +485,11 @@ static void wifi_hidden(WMWidget *self, void *data)
 			 _("Cancel"), hidden_name_done, NULL);
 }
 
-static void after_scan(void *data)
-{
-	(void)data;
-	np.scanTimer = NULL;
-	refresh();
-}
-
 static void scan_done(int status, char *out, void *data)
 {
 	simple_done(status, out, data);
-	if (status == 0) {
-		set_status("%s", _("Looking for networks..."));
-		if (np.scanTimer == NULL)
-			np.scanTimer = WMAddTimerHandler(AFTER_SCAN_MS, after_scan, NULL);
-	}
+	if (status == 0)
+		set_status("%s", _("Looking for networks..."));	/* NetworkManager tells when they come */
 }
 
 static void wifi_rescan(WMWidget *self, void *data)
@@ -956,11 +946,21 @@ static void refresh(void)
 	update_buttons();
 }
 
-static void tick(void *data)
+static void service_changed(void *data)
 {
 	(void)data;
-	if (np.job.pid == 0)
+	if (np.job.pid == 0)	/* else read when the job ends */
 		refresh();
+}
+
+static void follow_service(int on)
+{
+	if (!on) {
+		W_UnwatchService(np.watch);
+		np.watch = NULL;
+	} else if (np.watch == NULL) {
+		np.watch = W_WatchService("org.freedesktop.NetworkManager", REST_MS, service_changed, NULL);
+	}
 }
 
 static void selection_changed(WMWidget *self, void *data)
@@ -977,10 +977,7 @@ static void close_window(WMWidget *self, void *data)
 	(void)data;
 	if (np.quitOnClose)
 		exit(EXIT_SUCCESS);
-	if (np.timer) {
-		WMDeleteTimerHandler(np.timer);
-		np.timer = NULL;
-	}
+	follow_service(0);
 	WMUnmapWidget(np.win);
 }
 
@@ -1430,6 +1427,7 @@ void netpanel_show(WMScreen *scr, int tab, int quit_on_close)
 	np.quitOnClose = quit_on_close;
 	if (np.win == NULL)
 		create_window();
+	follow_service(1);	/* before the first look: nothing missed between */
 	refresh();
 	select_tab(tab);
 	/* the networks in reach now, looked for when the settings open */
@@ -1438,8 +1436,6 @@ void netpanel_show(WMScreen *scr, int tab, int quit_on_close)
 	np.scanned = 1;
 	WMMapWidget(np.win);
 	WMRaiseWidget(np.win);
-	if (np.timer == NULL)
-		np.timer = WMAddPersistentTimerHandler(REFRESH_MS, tick, NULL);
 }
 
 /* one window at a time: a second waynetwork --settings leaves (launched twice) */
@@ -1520,19 +1516,15 @@ void netpanel_active(int on)
 	if (np.host == NULL || np.win)
 		return;
 	if (!on) {
-		if (np.timer) {
-			WMDeleteTimerHandler(np.timer);
-			np.timer = NULL;
-		}
+		follow_service(0);
 		return;
 	}
+	follow_service(1);	/* before the first look: nothing missed between */
 	refresh();
 	if (!np.scanned && np.st.wifiEnabled && wifi_device() && np.job.pid == 0) {
 		wifi_rescan(NULL, NULL);
 		np.scanned = 1;
 	}
-	if (np.timer == NULL)
-		np.timer = WMAddPersistentTimerHandler(REFRESH_MS, tick, NULL);
 }
 
 void netpanel_release(void)
@@ -1540,10 +1532,6 @@ void netpanel_release(void)
 	if (np.win)
 		return;
 	netpanel_active(0);
-	if (np.scanTimer) {
-		WMDeleteTimerHandler(np.scanTimer);
-		np.scanTimer = NULL;
-	}
 	np.host = NULL;
 	np.tabs = NULL;
 	np.status = NULL;

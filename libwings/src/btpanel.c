@@ -16,6 +16,7 @@
 #include "WINGs/WBtPanel.h"
 #include "WINGs/WBtConf.h"
 #include "WINGs/WCmdJob.h"
+#include "servicewatch.h"
 #include <WINGs/WCmdRun.h>
 
 #include <errno.h>
@@ -33,7 +34,7 @@
 #define WIN_H 444
 #define ROW_H 34
 #define BUTTON_H 26
-#define REFRESH_MS 3000
+#define REST_MS 3000	/* BlueZ read again when it says something changed, no sooner than this after the last time */
 #define SEARCH_SECONDS "20"	/* a search for devices lasts that long */
 /*
  * bluetoothctl --timeout runs until the end of it even when the command was answered
@@ -61,10 +62,12 @@ static struct {
 
 	BtState st, shown;
 	int haveShown;
-	WMHandlerID timer;
+	W_ServiceWatch *watch;	/* BlueZ, while the panel is shown */
 	WMHandlerID jobLimit;	/* ends the job that hangs */
 	int jobTimedOut;
 	pid_t searchPid;	/* bluetoothctl scan on, while it searches */
+	int searchFd;	/* a pipe it holds: its end is the search's */
+	WMHandlerID searchInput;
 
 	char what[160];	/* what the job running does */
 	char addr[20], name[128];	/* the device it is about */
@@ -234,19 +237,29 @@ static void visible_toggle(WMWidget *self, void *data)
 
 int btpanel_searching(void)
 {
-	if (bp.searchPid > 0 && waitpid(bp.searchPid, NULL, WNOHANG) != 0)
-		bp.searchPid = 0;	/* it ended (its timeout) */
 	return bp.searchPid > 0;
 }
 
 static void stop_search(void)
 {
-	if (btpanel_searching()) {
-		kill(bp.searchPid, SIGTERM);
-		while (waitpid(bp.searchPid, NULL, 0) < 0 && errno == EINTR)
-			;
-	}
+	if (!btpanel_searching())
+		return;
+	kill(bp.searchPid, SIGTERM);
+	while (waitpid(bp.searchPid, NULL, 0) < 0 && errno == EINTR)
+		;
+	WMDeleteInputHandler(bp.searchInput);
+	close(bp.searchFd);
 	bp.searchPid = 0;
+}
+
+/* bluetoothctl left (its timeout, or it could not search), and its end of the pipe closed */
+static void search_ended(int fd, int mask, void *data)
+{
+	(void)fd;
+	(void)mask;
+	(void)data;
+	stop_search();
+	refresh();
 }
 
 /*
@@ -257,6 +270,7 @@ static void stop_search(void)
 static void search(WMWidget *self, void *data)
 {
 	pid_t pid;
+	int fd[2];
 
 	(void)self;
 	(void)data;
@@ -266,6 +280,9 @@ static void search(WMWidget *self, void *data)
 		update_buttons();
 		return;
 	}
+	if (pipe(fd) != 0)
+		return;
+	fcntl(fd[0], F_SETFD, FD_CLOEXEC);
 	pid = fork();
 	if (pid == 0) {
 		int null = open("/dev/null", O_RDWR);
@@ -279,9 +296,14 @@ static void search(WMWidget *self, void *data)
 		execlp("bluetoothctl", "bluetoothctl", "--timeout", SEARCH_SECONDS, "scan", "on", (char *)NULL);
 		_exit(127);
 	}
+	close(fd[1]);
 	if (pid > 0) {
 		bp.searchPid = pid;
+		bp.searchFd = fd[0];
+		bp.searchInput = WMAddInputHandler(fd[0], WIReadMask, search_ended, NULL);
 		set_status("%s", _("Searching for devices..."));
+	} else {
+		close(fd[0]);
 	}
 	update_buttons();
 }
@@ -1133,10 +1155,20 @@ static void refresh(void)
 	update_buttons();
 }
 
-static void tick(void *data)
+static void service_changed(void *data)
 {
 	(void)data;
 	refresh();	/* also while a job runs: what a search finds comes in */
+}
+
+static void follow_service(int on)
+{
+	if (!on) {
+		W_UnwatchService(bp.watch);
+		bp.watch = NULL;
+	} else if (bp.watch == NULL) {
+		bp.watch = W_WatchService("org.bluez", REST_MS, service_changed, NULL);
+	}
 }
 
 static void selection_changed(WMWidget *self, void *data)
@@ -1155,10 +1187,7 @@ static void close_window(WMWidget *self, void *data)
 	agent_stop();
 	if (bp.quitOnClose)
 		exit(EXIT_SUCCESS);
-	if (bp.timer) {
-		WMDeleteTimerHandler(bp.timer);
-		bp.timer = NULL;
-	}
+	follow_service(0);
 	WMUnmapWidget(bp.win);
 }
 
@@ -1375,12 +1404,11 @@ void btpanel_show(WMScreen *scr, int quit_on_close)
 	bp.quitOnClose = quit_on_close;
 	if (bp.win == NULL)
 		create_window();
+	follow_service(1);	/* before the first look: nothing missed between */
 	refresh();
 	agent_start();
 	WMMapWidget(bp.win);
 	WMRaiseWidget(bp.win);
-	if (bp.timer == NULL)
-		bp.timer = WMAddPersistentTimerHandler(REFRESH_MS, tick, NULL);
 }
 
 /* one window at a time: a second waybluetooth --settings leaves */
@@ -1449,16 +1477,12 @@ void btpanel_active(int on)
 	if (!on) {
 		stop_search();
 		agent_stop();
-		if (bp.timer) {
-			WMDeleteTimerHandler(bp.timer);
-			bp.timer = NULL;
-		}
+		follow_service(0);
 		return;
 	}
+	follow_service(1);	/* before the first look: nothing missed between */
 	refresh();
 	agent_start();
-	if (bp.timer == NULL)
-		bp.timer = WMAddPersistentTimerHandler(REFRESH_MS, tick, NULL);
 }
 
 void btpanel_release(void)

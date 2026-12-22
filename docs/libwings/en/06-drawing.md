@@ -116,9 +116,9 @@ Also: `WMCreateColorWithRColor`, `WMGetRColorFromColor`, `WMSetColorAlpha`,
 ### Theme changes
 
 The person can change the theme, the fonts or the language while the program
-runs (WPrefs writes `WMGLOBAL`; Wayland programs read it again every two
-seconds). libwings repaints its widgets by itself; the program must update
-what it made from the old values:
+runs (WPrefs writes `WMGLOBAL`; Wayland programs read it again when it
+changes, told by the system). libwings repaints its widgets by itself; the
+program must update what it made from the old values:
 
 | Notification | Do |
 |---|---|

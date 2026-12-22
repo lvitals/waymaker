@@ -117,8 +117,8 @@ quando não reconhece o nome.
 ### Mudanças de tema
 
 A pessoa pode mudar o tema, as fontes ou o idioma com o programa aberto (o
-WPrefs grava o `WMGLOBAL`; programas Wayland o leem de novo a cada dois
-segundos). A libwings repinta seus widgets sozinha; o programa precisa
+WPrefs grava o `WMGLOBAL`; programas Wayland o leem de novo quando ele muda,
+avisados pelo sistema). A libwings repinta seus widgets sozinha; o programa precisa
 atualizar o que ele criou a partir dos valores antigos:
 
 | Notificação | Faça |

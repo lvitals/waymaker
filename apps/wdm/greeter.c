@@ -211,6 +211,7 @@ static struct {
 
 	/* the list */
 	WMFrame *listPanel;
+	WMBox *barBox;	/* the bar's: what is at its left, the clock, what is at its right */
 	WMBox *listBox;
 	WMLabel *logo, *title, *banner, *timedLabel;
 	WMList *list;
@@ -1450,26 +1451,17 @@ static void sameWidth(WMWidget *a, WMWidget *b, unsigned min)
 
 static unsigned batteryWidth(void);
 
-/* a widget of the bar: inside its relief, as tall as the others, at x; the x after it */
-static int barItem(WMWidget *w, int x, unsigned width, unsigned height)
-{
-	WMResizeWidget(w, width, height);
-	WMMoveWidget(w, x, BAR_INSET);
-	return x + (int)width + WMSmallSpacing;
-}
-
 static void relayout(void)
 {
 	unsigned w, h, barH, inner, lineH, panelW;
 	WMFont *font = WMDefaultSystemFont(g.scr), *clockFont = WMGetLabelFont(g.clock);
-	WMSize s;
-	int x;
+	WMButton *const icons[] = { g.sessionBtn, g.languageBtn, g.a11yBtn, g.keyboardBtn, g.powerBtn };
+	size_t i;
 
 	if (g.win == NULL || g.listPanel == NULL || g.authPanel == NULL || g.powerPanel == NULL || g.keyboard == NULL)
 		return;	/* still being made */
 	w = WMWidgetWidth(g.win);
 	h = WMWidgetHeight(g.win);
-	WMResizeWidget(g.back, w, h);
 	/* the bar: its tallest line (the clock's, an icon) and a control's padding, its widgets inside its relief */
 	lineH = WMFontHeight(font);
 	if (clockFont && WMFontHeight(clockFont) > lineH)
@@ -1478,21 +1470,12 @@ static void relayout(void)
 		lineH = ICON_SIZE;
 	inner = lineH + WMControlPadding / 2;
 	barH = inner + 2 * BAR_INSET;
-	WMMoveWidget(g.bar, 0, 0);
-	WMResizeWidget(g.bar, w, barH);
-	x = barItem(g.sessionBtn, WMDefaultSpacing, inner, inner);
-	x = barItem(g.languageBtn, x, inner, inner);
-	x = barItem(g.a11yBtn, x + WMDefaultSpacing, inner, inner);
-	x = barItem(g.keyboardBtn, x, inner, inner);
-	s = WMGetWidgetPreferredSize(g.layoutPop);
-	barItem(g.layoutPop, x, s.width, inner);
-	x = (int)w - (int)inner - WMDefaultSpacing;
-	barItem(g.powerBtn, x, inner, inner);
+	for (i = 0; i < sizeof(icons) / sizeof(icons[0]); i++)
+		WMSetWidgetPreferredSize(icons[i], inner, inner);	/* square */
 	if (WMWidgetIsMapped(g.battery))
-		barItem(g.battery, x - WMLargeSpacing - (int)batteryWidth(), batteryWidth(), inner);
-	s = WMGetWidgetPreferredSize(g.clock);
-	s.width += 2 * WMDefaultSpacing;
-	barItem(g.clock, (int)(w - s.width) / 2, s.width, inner);
+		WMSetWidgetPreferredSize(g.battery, batteryWidth(), inner);
+	WMResizeWidget(g.bar, w, barH);
+	WMRelayoutBox(g.barBox);
 
 	/* the keyboard at the bottom (as far up as it slid), the panels in the middle of what is left */
 	if (WMWidgetIsMapped(g.keyboard)) {
@@ -2853,12 +2836,25 @@ static char *bannerText(void)
 
 static void makeBar(void)
 {
+	WMBox *left, *right;
 	int i, k;
 
 	g.bar = WMCreateFrame(g.back);
 	WMSetFrameRelief(g.bar, WRRaised);
+	/* its two sides as wide as each other: the clock between them in the middle of the screen */
+	g.barBox = WMCreateRowBox(g.bar);
+	WMSetViewExpandsToParent(WMWidgetView(g.barBox), BAR_INSET, WMDefaultSpacing, WMDefaultSpacing, BAR_INSET);
+	left = WMCreateRowBox(g.barBox);
+	WMSetBoxSpacing(left, WMSmallSpacing);
+	g.clock = WMCreateLabel(g.barBox);
+	right = WMCreateRowBox(g.barBox);
+	WMSetBoxSpacing(right, WMSmallSpacing);
+	WMSetLayoutSameWidth(right, left);
+	WMAddBoxWidget(g.barBox, left, False, True);
+	WMAddBoxWidget(g.barBox, g.clock, True, True);
+	WMAddBoxWidget(g.barBox, right, False, True);
 	/* the session and the language to log in with, at the left: icons, their menus marking the one chosen */
-	g.sessionBtn = iconButton(g.bar, "user-desktop-symbolic", openSession);
+	g.sessionBtn = iconButton(left, "user-desktop-symbolic", openSession);
 	g.sessionMenu = WMCreateMenu(g.scr, _("Session"));
 	WMSetMenuShowsIndicators(g.sessionMenu, True);
 	for (k = 0; k < WMGetArrayItemCount(g.sessions); k++)
@@ -2866,16 +2862,16 @@ static void makeBar(void)
 			      (void *)(intptr_t)k);
 	if (WMGetArrayItemCount(g.sessions) < 2)
 		WMSetButtonEnabled(g.sessionBtn, False);	/* nothing else to choose */
-	g.languageBtn = iconButton(g.bar, "preferences-desktop-locale-symbolic", openLanguage);
+	g.languageBtn = iconButton(left, "preferences-desktop-locale-symbolic", openLanguage);
 	g.languageMenu = WMCreateMenu(g.scr, _("Language"));
 	WMSetMenuShowsIndicators(g.languageMenu, True);
 	WMAddMenuItem(g.languageMenu, _("Language of the system"), languageChosen, (void *)(intptr_t)0);
 	for (k = 0; k < g.nlanguages; k++)
 		WMAddMenuItem(g.languageMenu, g.languages[k], languageChosen, (void *)(intptr_t)(k + 1));
 	g.session = -1;
-	g.a11yBtn = iconButton(g.bar, "preferences-desktop-accessibility-symbolic", openA11y);
-	g.keyboardBtn = iconButton(g.bar, "input-keyboard-symbolic", toggleKeyboard);
-	g.layoutPop = WMCreatePopUpButton(g.bar);
+	g.a11yBtn = iconButton(left, "preferences-desktop-accessibility-symbolic", openA11y);
+	g.keyboardBtn = iconButton(left, "input-keyboard-symbolic", toggleKeyboard);
+	g.layoutPop = WMCreatePopUpButton(left);
 	for (k = 0; k < g.nlayouts; k++) {
 		char *title = layoutTitle(k);
 
@@ -2884,12 +2880,24 @@ static void makeBar(void)
 	}
 	WMSetPopUpButtonSelectedItem(g.layoutPop, 0);
 	WMSetPopUpButtonAction(g.layoutPop, layoutChanged, NULL);
-	g.clock = WMCreateLabel(g.bar);
 	WMSetLabelFont(g.clock, WMBoldSystemFontOfSize(g.scr, CLOCK_PIXELS));
 	WMSetLabelTextAlignment(g.clock, WACenter);
-	g.battery = WMCreateDrawingArea(g.bar);
+	g.battery = WMCreateDrawingArea(right);
 	WMSetViewPaintProc(WMWidgetView(g.battery), paintBattery, NULL);
-	g.powerBtn = iconButton(g.bar, "system-shutdown-symbolic", openPower);
+	g.powerBtn = iconButton(right, "system-shutdown-symbolic", openPower);
+	WMAddBoxWidget(left, g.sessionBtn, False, True);
+	WMAddBoxWidget(left, g.languageBtn, False, True);
+	WMAddBoxSpace(left, WMSmallSpacing, False);
+	WMAddBoxWidget(left, g.a11yBtn, False, True);
+	WMAddBoxWidget(left, g.keyboardBtn, False, True);
+	WMAddBoxWidget(left, g.layoutPop, False, True);
+	WMAddBoxSpace(right, 0, True);
+	WMAddBoxWidget(right, g.battery, False, True);
+	WMAddBoxSpace(right, WMSmallSpacing, False);
+	WMAddBoxWidget(right, g.powerBtn, False, True);
+	WMMapSubwidgets(left);
+	WMMapSubwidgets(right);
+	WMMapSubwidgets(g.barBox);
 
 	g.powerMenu = WMCreateMenu(g.scr, NULL);
 	for (i = 0; i < NPOWERS; i++) {

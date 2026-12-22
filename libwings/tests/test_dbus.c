@@ -14,6 +14,7 @@
 #include "test.h"
 
 #include <WINGs/WINGs.h>
+#include "servicewatch.h"
 
 #include <fcntl.h>
 #include <limits.h>
@@ -145,6 +146,56 @@ static void testNotInherited(void)
 	WMDBusClose(bus);
 }
 
+static void countOne(void *data)
+{
+	(*(int *)data)++;
+}
+
+/* events handled for ms */
+static void handleFor(int ms)
+{
+	long end = wgetmilliseconds() + ms;
+
+	while (wgetmilliseconds() < end)
+		WHandleEvents(20);
+}
+
+/* a service followed: it starts, it signals (many at once: told once), it is left in peace after, it leaves */
+static void testServiceFollowed(void)
+{
+	WMDBus *service, *stranger = WMDBusOpenSession();
+	W_ServiceWatch *w;
+	int told = 0, i;
+
+	setenv("DBUS_SYSTEM_BUS_ADDRESS", address, 1);
+	w = W_WatchService(NAME, 600, countOne, &told);
+	CHECK(w != NULL && stranger != NULL);
+	if (w == NULL || stranger == NULL)
+		return;
+	handleFor(300);
+	CHECK_INT(told, 0);	/* nothing of the service yet */
+	service = WMDBusOpenSession();
+	CHECK(WMDBusRequestName(service, NAME));
+	handleFor(400);
+	CHECK_INT(told, 1);
+	for (i = 0; i < 100; i++)
+		WMDBusSignal(service, "/org/wings/Test", NAME, "Changed", "", NULL);
+	handleFor(250);
+	CHECK_INT(told, 1);	/* too soon after the last */
+	handleFor(500);
+	CHECK_INT(told, 2);
+	handleFor(700);
+	CHECK_INT(told, 2);	/* and quiet when nothing changes */
+	WMDBusSignal(stranger, "/org/wings/Test", NAME, "Changed", "", NULL);
+	handleFor(300);
+	CHECK_INT(told, 2);	/* of another program */
+	WMDBusClose(service);
+	handleFor(400);
+	CHECK_INT(told, 3);
+	W_UnwatchService(w);
+	WMDBusClose(stranger);
+}
+
 int main(void)
 {
 	if (system("command -v dbus-daemon >/dev/null 2>&1") != 0) {
@@ -157,6 +208,7 @@ int main(void)
 	}
 	RUN(testBigMessage);
 	RUN(testNotInherited);
+	RUN(testServiceFollowed);
 	if (busPid > 0) {
 		kill(busPid, SIGTERM);
 		waitpid(busPid, NULL, 0);

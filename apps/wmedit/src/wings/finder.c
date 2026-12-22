@@ -31,6 +31,7 @@
 
 static struct {
 	WMFrame *frame;
+	WMBox *box;	/* its parts, one under the other: the query with the count, the results, the lines */
 	WMTextField *query;
 	WMList *list;
 	WMLabel *count;
@@ -213,9 +214,9 @@ static void layout(void)
 {
 	int ww = (int)WMWidgetWidth(win), wh = (int)WMWidgetHeight(win);
 	int top = (int)WMWidgetHeight(menus_bar()) + PAD;
-	int w = ww * 3 / 5, fieldH = (int)WMWidgetHeight(f.query), rowH = WMGetListItemHeight(f.list);
+	int w = ww * 3 / 5, rowH = WMGetListItemHeight(f.list);
 	int rows = f.listed < 1 ? 1 : f.listed > ROWS ? ROWS : f.listed;
-	int countW, listH = rows * rowH + 4, previewH = 0, ch = 0, cw, h, y;
+	int countW, h, least;
 	char *text = WMGetLabelText(f.count);
 
 	if (w < 520)
@@ -227,31 +228,21 @@ static void layout(void)
 	countW = text && *text ? WMWidthOfString(f.font, text, (int)strlen(text)) + 2 * PAD : 0;
 	if (countW > w / 2)
 		countW = w / 2;
+	WMSetWidgetPreferredSize(f.count, (unsigned)(countW > 0 ? countW : 1), 0);
+	WMSetWidgetPreferredSize(f.list, 0, (unsigned)(rows * rowH + 4));
 	if (f.preview) {
+		int cw, ch;
+
 		EVCellSize(editor, &cw, &ch);
-		previewH = PREVIEW_LINES * ch;
+		WMSetLayoutSize(f.preview, WMLayoutNatural, PREVIEW_LINES * ch);
 	}
-	h = PAD + fieldH + PAD + listH + (f.preview ? PAD + previewH : 0) + PAD;
-	if (h > wh - top - PAD) {	/* a low window: fewer rows */
-		listH -= h - (wh - top - PAD);
-		if (listH < rowH + 4)
-			listH = rowH + 4;
-		h = PAD + fieldH + PAD + listH + (f.preview ? PAD + previewH : 0) + PAD;
-	}
+	h = (int)WMGetWidgetHeightForWidth(f.box, (unsigned)w);
+	least = h - (rows - 1) * rowH;
+	if (h > wh - top - PAD)	/* a low window: fewer rows, one at least */
+		h = wh - top - PAD > least ? wh - top - PAD : least;
 	WMMoveWidget(f.frame, (ww - w) / 2, top);
 	WMResizeWidget(f.frame, (unsigned)w, (unsigned)h);
-	WMMoveWidget(f.query, PAD, PAD);
-	WMResizeWidget(f.query, (unsigned)(w - 2 * PAD - countW), (unsigned)fieldH);
-	WMMoveWidget(f.count, w - PAD - countW, PAD);
-	WMResizeWidget(f.count, (unsigned)(countW > 0 ? countW : 1), (unsigned)fieldH);
-	y = PAD + fieldH + PAD;
-	WMMoveWidget(f.list, PAD, y);
-	WMResizeWidget(f.list, (unsigned)(w - 2 * PAD), (unsigned)listH);
-	if (f.preview) {
-		y += listH + PAD;
-		WMMoveWidget(f.preview, PAD, y);
-		WMResizeWidget(f.preview, (unsigned)(w - 2 * PAD), (unsigned)previewH);
-	}
+	WMRelayoutBox(f.box);
 	WMRaiseWidget(f.frame);
 }
 
@@ -413,6 +404,7 @@ static void listDouble(WMWidget *w, void *data)
 void finder_show(int mode)
 {
 	struct palette pal;
+	WMBox *row;
 	int fh;
 
 	if (f.frame && !f.closing && f.mode == mode) {	/* asked again: closed, as a switch */
@@ -425,29 +417,41 @@ void finder_show(int mode)
 	fh = (int)WMFontHeight(f.font);
 	f.frame = WMCreateFrame(win);
 	WMSetFrameRelief(f.frame, WRRaised);
-	f.query = WMCreateTextField(f.frame);
+	f.box = WMCreateColumnBox(f.frame);
+	WMSetViewExpandsToParent(WMWidgetView(f.box), 0, 0, 0, 0);
+	WMSetBoxBorderWidth(f.box, PAD);
+	WMSetBoxSpacing(f.box, PAD);
+	row = WMAddBoxRow(f.box, False);
+	WMSetBoxSpacing(row, 0);
+	f.query = WMCreateTextField(row);
+	WMAddBoxWidget(row, f.query, True, True);
 	WMSetTextFieldPlaceholder(f.query, mode == FINDER_FILES ? _("Search files by name") :
 				  mode == FINDER_DOCS ? _("Search the open files by name") :
 				  _("Search the text of the project (a regular expression)"));
 	WMSetTextFieldDelegate(f.query, &delegate);
 	WMCreateEventHandler(WMWidgetView(f.query), KeyPressMask, queryKey, NULL);
-	f.count = WMCreateLabel(f.frame);
+	f.count = WMCreateLabel(row);
+	WMAddBoxWidget(row, f.count, False, True);
 	WMSetLabelTextAlignment(f.count, WARight);
 	WMSetLabelTextColor(f.count, WMSecondaryTextColor(scr));
-	f.list = WMCreateList(f.frame);
+	f.list = WMCreateList(f.box);
+	WMAddBoxWidget(f.box, f.list, True, True);
 	WMSetListFlat(f.list, True);
 	WMSetListUserDrawProc(f.list, drawRow);
 	WMSetListUserDrawItemHeight(f.list, (unsigned short)((fh > ICON ? fh : ICON) + 6));
 	WMSetListAction(f.list, listClicked, NULL);
 	WMSetListDoubleAction(f.list, listDouble, NULL);
 	if (mode == FINDER_TEXT) {
-		f.preview = PVCreate(f.frame);
+		f.preview = PVCreate(f.box);
+		WMAddBoxWidget(f.box, f.preview, False, True);
 		PVSetFont(f.preview, EVFont(editor));
 		app_palette(&pal);
 		PVSetPalette(f.preview, &pal);
 	}
 	layout();
 	WMRealizeWidget(f.frame);
+	WMMapSubwidgets(row);
+	WMMapSubwidgets(f.box);
 	WMMapSubwidgets(f.frame);
 	WMMapWidget(f.frame);
 	WMSetViewNotifySizeChanges(WMWidgetView(win), True);	/* resized, zoomed: laid out again */

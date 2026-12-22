@@ -46,7 +46,7 @@ WMScreen *W_DefaultScreen(void)
 #define HIGH_CONTRAST_DIM 0.4f	/* high contrast: dimmed text, between the ink and the face */
 
 static WMDesktopColors desktopColors;
-static Bool useDesktopColors;
+static Bool useDesktopColors, followDesktopColors;
 
 static Bool paletteColor(WMUserDefaults *ud, const char *key, RColor *c)
 {
@@ -78,9 +78,9 @@ static void readDesktopColors(WMUserDefaults *ud)
 {
 	const char *v = ud ? WMGetUDStringForKey(ud, "WidgetColors") : NULL;
 
-	useDesktopColors = v && (strcasecmp(v, "gtk") == 0 || strcasecmp(v, "qt") == 0 ||
-				 strcasecmp(v, "desktop") == 0 || strcasecmp(v, "auto") == 0) &&
-			   WMGetDesktopColors(v, &desktopColors);
+	followDesktopColors = v && (strcasecmp(v, "gtk") == 0 || strcasecmp(v, "qt") == 0 ||
+				    strcasecmp(v, "desktop") == 0 || strcasecmp(v, "auto") == 0);
+	useDesktopColors = followDesktopColors && WMGetDesktopColors(v, &desktopColors);
 }
 
 static RColor mixRGB(RColor a, RColor b, float t)
@@ -290,6 +290,8 @@ static Bool loadScrollerDefaults(WMScreen *scr)
 /* icons on the disk watched (Wayland programs), what they changed waiting to be drawn */
 static WMHandlerID iconsTimer, iconsHandler;
 
+static void watchLook(WMScreen *scr);
+
 static void reloadLook(WMScreen *scr, Bool withLanguage)
 {
 	WMUserDefaults *ud = WMGetStandardUserDefaults();
@@ -309,6 +311,8 @@ static void reloadLook(WMScreen *scr, Bool withLanguage)
 		WMPostNotificationName(WMInterfaceStyleDidChangeNotification, scr, NULL);
 	}
 	colors = loadPalette(scr);
+	if (scr->lookWatch)
+		watchLook(scr);	/* another theme, other files */
 	/* another icon theme (a dark palette's dark icons): the icons made again as for new colors */
 	if (W_ReloadIconThemeName()) {
 		colors = True;
@@ -395,10 +399,49 @@ static void iconsChanged(int fd, int mask, void *data)
 	iconsTimer = WMAddTimerHandler(WM_ICONS_SETTLE_MS, iconsSettled, data);
 }
 
-/* running programs follow a theme, fonts or a language chosen in WPrefs: WMGLOBAL looked at every 2 s */
-static void watchPalette(void *data)
+/* running programs follow a theme, fonts or a language chosen in WPrefs, and the desktop's theme */
+
+static void lookChanged(void *data)
 {
 	WMReloadWidgetPalette(data);
+}
+
+static Bool samePaths(WMArray *a, WMArray *b)
+{
+	int i, n = (int)WMGetArrayItemCount(a);
+
+	if (n != (int)WMGetArrayItemCount(b))
+		return False;
+	for (i = 0; i < n; i++)
+		if (strcmp(WMGetFromArray(a, i), WMGetFromArray(b, i)) != 0)
+			return False;
+	return True;
+}
+
+/* the files the look was read from watched: WMGLOBAL, and those of the desktop's theme that it asks for */
+static void watchLook(WMScreen *scr)
+{
+	WMArray *files = WMCreateArrayWithDestructor(8, wfree);
+	WMUserDefaults *ud = WMGetStandardUserDefaults();
+
+	WMAddToArray(files, wdefaultspathfordomain("WMGLOBAL"));
+	if (ud == NULL || WMGetUDStringForKey(ud, "IconTheme") == NULL)
+		W_AddIconThemeSources(files);
+	if (followDesktopColors) {
+		const char *path;
+		WMArrayIterator iter;
+
+		WM_ITERATE_ARRAY(W_DesktopColorsSources(), path, iter)
+			WMAddToArray(files, wstrdup(path));
+	}
+	if (scr->lookFiles && samePaths(files, scr->lookFiles)) {
+		WMFreeArray(files);
+		return;
+	}
+	W_UnwatchFiles(scr->lookWatch);
+	WMFreeArray(scr->lookFiles);
+	scr->lookFiles = files;
+	scr->lookWatch = W_WatchFiles(files, lookChanged, scr);
 }
 
 /* --- application ------------------------------------------------------- */
@@ -536,8 +579,8 @@ WMScreen *WMCreateScreen(WMBackend *backend)
 	/* the colors of WINGs/widgets.c, or of the theme */
 	loadPalette(scr);
 	if (backend->ops->name && strcmp(backend->ops->name, "wayland") == 0)
-		scr->paletteWatch = WMAddPersistentTimerHandler(2000, watchPalette, scr);
-	if (scr->paletteWatch && iconsHandler == NULL) {
+		watchLook(scr);
+	if (scr->lookWatch && iconsHandler == NULL) {
 		int fd = WMWatchIconFolders();
 
 		if (fd >= 0)
@@ -634,8 +677,8 @@ void WMDestroyScreen(WMScreen *scr)
 	if (scr->menuFont)
 		WMReleaseFont(scr->menuFont);
 	wfree(scr->paletteKey);
-	if (scr->paletteWatch)
-		WMDeleteTimerHandler(scr->paletteWatch);
+	W_UnwatchFiles(scr->lookWatch);
+	WMFreeArray(scr->lookFiles);
 	WMFreeArray(scr->topLevels);
 	if (scr->backend) {
 		scr->backend->screen = NULL;

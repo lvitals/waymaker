@@ -329,7 +329,8 @@ typedef struct W_Screen {
 	WMColor *separator;	/* thin lines between parts of a window and under underlined tabs */
 	WMColor *secondaryText;	/* text that reads as a caption, between the text and the face */
 	WMColor *mark;	/* what marks a choice (checks, the focus of rows): black (classic), a light gray on a dark theme, a dark gray on a light one */
-	WMHandlerID paletteWatch;
+	W_FilesWatch *lookWatch;	/* the files its look comes from (Wayland) */
+	WMArray *lookFiles;	/* their paths, as watched */
 	char *snapshotFile;	/* WMOpenApplicationScreen: -snapshot FILE, drawn off screen */
 	unsigned snapshotWidth, snapshotHeight;	/* its WxH; 0: the window's own size */
 	char *paletteKey;	/* what the palette was made from, to skip a repaint when unchanged */
@@ -908,6 +909,8 @@ Bool W_TextFieldIsSecure(WMTextField *tPtr);
 WMButtonType W_ButtonType(WMButton *bPtr);
 Bool W_ReloadGlobalDefaults(WMUserDefaults *db);	/* WMGLOBAL read again if changed on disk */
 void W_ReleaseSystemPixmaps(WMScreen *scr);
+void W_AddIconThemeSources(WMArray *paths);	/* the desktop's settings its name comes from, when WMGLOBAL has none */
+WMArray *W_DesktopColorsSources(void);	/* the files WMGetDesktopColors read last; NULL before */
 Bool W_ReloadIconThemeName(void);	/* the icon theme read again: True when it is another */
 void W_ReleaseFileIcons(WMScreen *scr);	/* the file panel's icons made again at their next paint */
 WMPixmap *W_SysPixmap(WMScreen *scr, int which);	/* not retained */

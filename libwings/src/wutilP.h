@@ -22,6 +22,11 @@ void W_RemoveObservationsOfObject(void *object);
 void W_ReleaseHandlers(void);
 void W_WakeEventLoop(void);	/* work for the loop of another's (WMSetEventLoopWakeup) */
 
+/* filewatch.c: files followed; changed once for those that change together */
+typedef struct W_FilesWatch W_FilesWatch;
+W_FilesWatch *W_WatchFiles(WMArray *paths, void (*changed)(void *data), void *data);
+void W_UnwatchFiles(W_FilesWatch *watch);
+
 /* error.c */
 void W_VMessage(int level, const char *prefix, const char *fmt, va_list ap);
 

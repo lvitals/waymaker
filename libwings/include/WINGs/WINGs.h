@@ -886,7 +886,7 @@ WMColor *WMSidebarColor(WMScreen *scr);
  * (object: the screen), for the program to set its texts and sizes again; other colors
  * WMPaletteDidChangeNotification, for the icons drawn in the old ones (whose ink is
  * that of the text: WMCreatePixmapFromIconName) to be made again; then the
- * windows are repainted. Programs on Wayland do it by themselves every 2 s.
+ * windows are repainted. Programs on Wayland do it by themselves when the file changes.
  */
 void WMReloadWidgetPalette(WMScreen *scr);
 /* the icons read from the disk again, as for new colors (WMPaletteDidChangeNotification) */

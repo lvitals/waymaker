@@ -4149,7 +4149,6 @@ static WMBox *addLookCards(int section, int f, WMBox *box)
 		}
 		WMSetButtonText(b, _(names[i]));	/* the names of the looks */
 		WMSetButtonImagePosition(b, WIPAbove);
-		WMResizeWidget(b, LOOK_CARD_W, LOOK_CARD_H);
 		WMSetWidgetPreferredSize(b, LOOK_CARD_W, LOOK_CARD_H);
 		WMSetButtonAction(b, lookClicked, (void *)(intptr_t)i);
 		if (i > 0)
@@ -13263,6 +13262,7 @@ static WMBox *lkGallery(int gallery, const char *title)
 	lk.page[gallery] = WMCreateFrame(lk.win);
 	WMSetFrameRelief(lk.page[gallery], WRFlat);
 	lk.column[gallery] = box = WMCreateColumnBox(lk.page[gallery]);
+	WMSetViewExpandsToParent(WMWidgetView(box), WMDefaultMargin, WMDefaultMargin, WMDefaultMargin, WMDefaultMargin);
 	WMMapWidget(box);
 	area = WMCreateDrawingArea(box);
 	lk.perRow[gallery] = WMIN(LOOK_PER_ROW, lkCards(gallery));
@@ -13299,8 +13299,6 @@ static void lkLayoutGallery(int gallery)
 	colW = WMAX(colW, (int)need.width);
 	colH = WMAX((int)WMGetWidgetHeightForWidth(lk.column[gallery], (unsigned)colW), (int)need.height);
 	WMResizeWidget(lk.page[gallery], (unsigned)(colW + 2 * m), (unsigned)(colH + 2 * m));
-	WMMoveWidget(lk.column[gallery], m, m);
-	WMResizeWidget(lk.column[gallery], (unsigned)colW, (unsigned)colH);
 	WMRelayoutBox(lk.column[gallery]);
 }
 
@@ -15156,6 +15154,22 @@ static void thumbCrossing(WMEvent *event, void *data)
 	}
 }
 
+/* a mark over a picture's button, in one of its bottom corners; not shown yet. Over the button, not beside
+ * others: placed by hand, no box has it */
+static WMWidget *cornerMark(WMButton *b, Bool atRight, void (*paint)(WMView *, WMPainter *, void *), const char *balloon)
+{
+	WMWidget *mark = WMCreateDrawingArea((WMWidget *)b);
+
+	WMResizeWidget(mark, REMOVE_SIZE, REMOVE_SIZE);
+	WMMoveWidget(mark, atRight ? THUMB_W + 6 - REMOVE_SIZE - 5 : 5, THUMB_H + 6 - REMOVE_SIZE - 5);
+	WMSetViewTransparent(WMWidgetView(mark), True);	/* the disc only, the picture around it */
+	WMSetViewPaintProc(WMWidgetView(mark), paint, NULL);
+	if (balloon)
+		WMSetBalloonTextForView(balloon, WMWidgetView(mark));
+	WMUnmapWidget(mark);
+	return mark;
+}
+
 /* the button of a picture, with its remove mark when it was added here */
 static void makeWallpaperButton(int i)
 {
@@ -15164,32 +15178,20 @@ static void makeWallpaperButton(int i)
 
 	/* pressed in: the picture of the background */
 	WMSetButtonImagePosition(b, WIPImageOnly);
-	WMResizeWidget(b, THUMB_W + 6, THUMB_H + 6);
 	WMSetButtonAction(b, wallpaperClicked, (void *)(intptr_t)i);
 	WMSetBalloonTextForView(w->name, WMWidgetView(b));
 	WMSetWidgetPreferredSize(b, THUMB_W + 6, THUMB_H + 6);
 	w->button = b;
 	w->remove = NULL;
 	/* the chosen one's mark, in the bottom left corner (markChosen shows it) */
-	w->check = WMCreateDrawingArea((WMWidget *)b);
-	WMResizeWidget(w->check, REMOVE_SIZE, REMOVE_SIZE);
-	WMMoveWidget(w->check, 5, THUMB_H + 6 - REMOVE_SIZE - 5);
-	WMSetViewTransparent(WMWidgetView(w->check), True);
-	WMSetViewPaintProc(WMWidgetView(w->check), paintCheck, NULL);
-	WMSetBalloonTextForView(_("The picture of the background"), WMWidgetView(w->check));
-	WMUnmapWidget(w->check);
+	w->check = cornerMark(b, False, paintCheck, _("The picture of the background"));
 	if (!isRemovable(w))
 		return;
-	w->remove = WMCreateDrawingArea((WMWidget *)b);
-	WMResizeWidget(w->remove, REMOVE_SIZE, REMOVE_SIZE);
-	WMMoveWidget(w->remove, THUMB_W + 6 - REMOVE_SIZE - 5, THUMB_H + 6 - REMOVE_SIZE - 5);
-	WMSetViewTransparent(WMWidgetView(w->remove), True);	/* the disc only, the picture around it */
-	WMSetViewPaintProc(WMWidgetView(w->remove), paintRemove, NULL);
+	/* shown while the pointer is over the picture */
+	w->remove = cornerMark(b, True, paintRemove, _("Remove this picture"));
 	WMCreateEventHandler(WMWidgetView(w->remove), ButtonPressMask | ButtonReleaseMask, removeEvent,
 			     (void *)(intptr_t)i);
-	WMSetBalloonTextForView(_("Remove this picture"), WMWidgetView(w->remove));
 	WMCreateEventHandler(WMWidgetView(b), EnterWindowMask | LeaveWindowMask, thumbCrossing, (void *)(intptr_t)i);
-	WMUnmapWidget(w->remove);	/* shown while the pointer is over the picture */
 }
 
 /* a picture just added: its button with the others, its thumbnail made */
@@ -15359,7 +15361,7 @@ static WMButton *styleCard(WMWidget *parent, const char *title, Bool dark)
 	}
 	WMSetButtonText(b, title);
 	WMSetButtonImagePosition(b, WIPAbove);
-	WMResizeWidget(b, 170, 120);
+	WMSetWidgetPreferredSize(b, 170, 120);
 	WMSetButtonAction(b, styleClicked, (void *)(intptr_t)dark);
 	return b;
 }
@@ -15381,8 +15383,6 @@ static void createStyle(void)
 	row = WMCreateRowBox(apStyleBox);
 	WMSetBoxSpacing(row, 0);	/* 16 between the cards only: none at the edges */
 	WMAddBoxSpace(row, 0, True);
-	WMSetWidgetPreferredSize(ap.light, WMWidgetWidth(ap.light), WMWidgetHeight(ap.light));
-	WMSetWidgetPreferredSize(ap.dark, WMWidgetWidth(ap.dark), WMWidgetHeight(ap.dark));
 	WMAddBoxWidget(row, ap.light, False, False);
 	WMAddBoxSpace(row, 16, False);
 	WMAddBoxWidget(row, ap.dark, False, False);
@@ -15410,18 +15410,14 @@ static void createAppearance(void)
 			ap.addW = 120;
 		WMReleaseFont(font);
 	}
-	WMResizeWidget(ap.add, ap.addW, 26);
 	WMSetButtonAction(ap.add, addPicture, NULL);
 	ap.fill = WMCreatePopUpButton(ap.backF);
 	for (k = 0; fillTitles[k]; k++)
 		WMAddPopUpButtonItem(ap.fill, _(fillTitles[k]));
-	WMResizeWidget(ap.fill, 110, 26);
 	WMSetPopUpButtonAction(ap.fill, fillChanged, NULL);
 	ap.colorL = WMCreateLabel(ap.backF);
 	WMSetLabelText(ap.colorL, _("Color"));
-	WMResizeWidget(ap.colorL, 44, 22);
 	ap.color = WMCreateColorWell(ap.backF);
-	WMResizeWidget(ap.color, BACK_WELL_W, 30);
 	WMSetColorWellAction(ap.color, backColorChanged, NULL);
 	WMSetBalloonTextForView(_("The color of the background around the picture, or the whole of it without one: "
 				  "click to choose it."), WMWidgetView(ap.color));
@@ -15429,16 +15425,10 @@ static void createAppearance(void)
 	ap.none = WMCreateButton(ap.backF, WBTOnOff);
 	WMSetButtonText(ap.none, _("No picture"));
 	WMSetButtonImagePosition(ap.none, WIPAbove);
-	WMResizeWidget(ap.none, THUMB_W + 6, THUMB_H + 6);
 	WMSetWidgetPreferredSize(ap.none, THUMB_W + 6, THUMB_H + 6);
 	WMSetButtonAction(ap.none, noneClicked, NULL);
 	WMSetBalloonTextForView(_("No picture: the color alone"), WMWidgetView(ap.none));
-	ap.noneCheck = WMCreateDrawingArea((WMWidget *)ap.none);
-	WMResizeWidget(ap.noneCheck, REMOVE_SIZE, REMOVE_SIZE);
-	WMMoveWidget(ap.noneCheck, 5, THUMB_H + 6 - REMOVE_SIZE - 5);
-	WMSetViewTransparent(WMWidgetView(ap.noneCheck), True);
-	WMSetViewPaintProc(WMWidgetView(ap.noneCheck), paintCheck, NULL);
-	WMUnmapWidget(ap.noneCheck);
+	ap.noneCheck = cornerMark(ap.none, False, paintCheck, NULL);
 
 	findWallpapers();
 	for (i = 0; i < ap.count; i++)
@@ -15635,7 +15625,6 @@ static struct {
 	Bool filling;
 	char path[1024];
 	WMButton *buttons[7];	/* New Entry, New Submenu, Separator, Remove, up, down, Restore Applications */
-	int buttonW[7];	/* as wide as their text in the language of the session */
 	WMFrame *frame;
 } med;
 
@@ -16866,8 +16855,6 @@ static WMButton *appSwitch(WMFrame *frame, const char *text, int y, WMAction *ac
 	return b;
 }
 
-#define APP_FRAME_H 354
-#define ENTRY_FRAME_H 280
 
 /* the frame of an item of the applications menu (where the root menu's Entry frame is) */
 static void createAppsFrame(WMFrame *panel)
@@ -16878,7 +16865,6 @@ static void createAppsFrame(WMFrame *panel)
 	frame = WMCreateFrame(panel);
 	WMSetFrameTitle(frame, _("Application"));
 	am.frame = frame;
-	WMResizeWidget(frame, 236, APP_FRAME_H);
 	formBox = amFormBox = frameBox(frame, 6);
 	am.show = appSwitch(frame, _("Show in the menu"), 20, appShowToggled);
 	am.name = appField(frame, _("Name"), 46, 150);
@@ -17084,7 +17070,6 @@ static void createMenuEditor(void)
 	static const char *const titles[] = { N_("New Entry"), N_("New Submenu"), N_("Separator"), N_("Remove"),
 					      "\xe2\x86\x91", "\xe2\x86\x93", N_("Restore Applications") };
 	WMFrame *panel = wp.panels[S_MENUEDIT], *frame;
-	WMFont *font = WMDefaultSystemFont(wp.scr);
 	WMLabel *l;
 	int k;
 
@@ -17097,12 +17082,8 @@ static void createMenuEditor(void)
 	for (k = 0; k < 7; k++) {
 		med.buttons[k] = WMCreateButton(panel, WBTMomentaryPush);
 		WMSetButtonText(med.buttons[k], _(titles[k]));
-		/* one line, as wide as the text and a margin each side; the arrows square */
-		med.buttonW[k] = k == 4 || k == 5 ? 26 : WMWidthOfString(font, _(titles[k]), (int)strlen(_(titles[k]))) + 20;
-		WMResizeWidget(med.buttons[k], (unsigned)med.buttonW[k], 24);
 		WMSetButtonAction(med.buttons[k], editorButton, (void *)(intptr_t)k);
 	}
-	WMReleaseFont(font);
 
 	frame = WMCreateFrame(panel);
 	WMSetFrameTitle(frame, _("Entry"));
@@ -19069,10 +19050,8 @@ static void createThemes(void)
 	th.preview = WMCreateLabel(panel);
 	WMSetLabelImagePosition(th.preview, WIPImageOnly);
 	WMSetLabelRelief(th.preview, WRSunken);
-	WMResizeWidget(th.preview, 334, 194);
 	th.load = WMCreateButton(panel, WBTMomentaryPush);
 	WMSetButtonText(th.load, _("Apply"));
-	WMResizeWidget(th.load, 100, 30);
 	WMSetButtonAction(th.load, loadStyle, NULL);
 	th.iconsLabel = WMCreateLabel(panel);
 	WMSetLabelText(th.iconsLabel, _("Icons"));
@@ -21708,7 +21687,6 @@ static void createChrome(void)
 	WMSetWidgetPreferredSize(wp.sidebar, 100, 100);
 	WMAddBoxWidget(chrome.side, wp.sidebar, True, True);
 	WMAddBoxWidget(chrome.box, chrome.side, False, True);
-	WMResizeWidget(wp.sideLine, 1, 1);
 	WMMapWidget(wp.sideLine);
 	WMReparentWidget(wp.sideLine, chrome.box, 0, 0);
 	WMAddBoxSubview(chrome.box, WMWidgetView(wp.sideLine), False, True, 1, 1, 0);

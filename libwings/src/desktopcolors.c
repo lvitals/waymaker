@@ -33,12 +33,56 @@
 
 /* --- small helpers ------------------------------------------------------ */
 
+/* the files the colors were last read from, and those that would come before them: what to follow */
+static WMArray *sources;
+
+static void noteSource(const char *path)
+{
+	const char *have;
+	WMArrayIterator iter;
+
+	if (sources == NULL || path == NULL)
+		return;
+	WM_ITERATE_ARRAY(sources, have, iter)
+		if (strcmp(have, path) == 0)
+			return;
+	WMAddToArray(sources, wstrdup(path));
+}
+
+WMArray *W_DesktopColorsSources(void)
+{
+	return sources;
+}
+
+static Bool isThere(const char *path)
+{
+	noteSource(path);
+	return access(path, R_OK) == 0;
+}
+
+static WMKeyFile *readKeyFile(const char *path)
+{
+	noteSource(path);
+	return WMReadKeyFile(path);
+}
+
+/* rel in the user's folder of kind, or else the system's (a new string; NULL: in none) */
+static char *findFile(WXDGKind kind, const char *rel)
+{
+	char *own = wxdguserdir(kind, rel);
+
+	noteSource(own);	/* made later, it comes first */
+	wfree(own);
+	return wxdgfindfile(kind, rel);
+}
+
 static char *slurp(const char *path, size_t *len)
 {
 	FILE *f = path ? fopen(path, "rb") : NULL;
 	char *buf = NULL;
 	size_t cap = 0, n = 0;
 
+	noteSource(path);
 	if (f == NULL)
 		return NULL;
 	for (;;) {
@@ -496,7 +540,7 @@ static Bool gtkColors(WMDesktopColors *dc)
 	/* the theme and whether the dark variant is asked for */
 	for (i = 0; i < 2; i++) {
 		char *path = wstrprintf("%s/gtk-%s/settings.ini", cfg, i == 0 ? "4.0" : "3.0");
-		WMKeyFile *kf = WMReadKeyFile(path);
+		WMKeyFile *kf = readKeyFile(path);
 
 		wfree(path);
 		if (kf) {
@@ -552,13 +596,13 @@ static Bool gtkColors(WMDesktopColors *dc)
 			if (home) {
 				char *p = wstrprintf("%s/%s/%s", home, theme, sheets[s]);
 
-				if (access(p, R_OK) == 0)
+				if (isThere(p))
 					path = p;
 				else
 					wfree(p);
 			}
 			if (path == NULL)
-				path = wxdgfindfile(WXDGData, rel);
+				path = findFile(WXDGData, rel);
 			wfree(rel);
 			if (path) {
 				cssRead(&cs, path, 0);
@@ -661,7 +705,7 @@ static Bool kdeScheme(WMKeyFile *kf, WMDesktopColors *dc)
 /* qt5ct/qt6ct: active_colors in the order of QPalette::ColorRole */
 static Bool qtctScheme(const char *path, WMDesktopColors *dc)
 {
-	WMKeyFile *kf = WMReadKeyFile(path);
+	WMKeyFile *kf = readKeyFile(path);
 	const char *v = kf ? WMKeyFileString(kf, "ColorScheme", "active_colors") : NULL;
 	char *list, *p, *next;
 	RColor roles[22];
@@ -698,7 +742,7 @@ static Bool qtctScheme(const char *path, WMDesktopColors *dc)
 static Bool kvantumScheme(const char *cfg, WMDesktopColors *dc)
 {
 	char *path = wstrprintf("%s/Kvantum/kvantum.kvconfig", cfg), *theme, *file = NULL;
-	WMKeyFile *kf = WMReadKeyFile(path);
+	WMKeyFile *kf = readKeyFile(path);
 	const char *v = kf ? WMKeyFileString(kf, "General", "theme") : NULL;
 	Bool ok = False;
 
@@ -721,16 +765,16 @@ static Bool kvantumScheme(const char *cfg, WMDesktopColors *dc)
 			if (dirs[d] == NULL)
 				continue;
 			file = wstrprintf("%s/Kvantum/%s/%s.kvconfig", cfg, dirs[d], theme);
-			if (access(file, R_OK) == 0)
+			if (isThere(file))
 				break;
 			wfree(file);
 			rel = wstrprintf("Kvantum/%s/%s.kvconfig", dirs[d], theme);
-			file = wxdgfindfile(WXDGData, rel);
+			file = findFile(WXDGData, rel);
 			wfree(rel);
 		}
 		wfree(base);
 	}
-	kf = file ? WMReadKeyFile(file) : NULL;
+	kf = file ? readKeyFile(file) : NULL;
 	if (kf && kfColor(kf, "GeneralColors", "window.color", dc->window)) {
 		if (!kfColor(kf, "GeneralColors", "window.text.color", dc->windowText))
 			kfColor(kf, "GeneralColors", "text.color", dc->windowText);
@@ -760,7 +804,7 @@ static Bool qtColors(WMDesktopColors *dc)
 		const char *tool = strstr(qpa, "qt6ct") ? "qt6ct" : "qt5ct";
 
 		path = wstrprintf("%s/%s/%s.conf", cfg, tool, tool);
-		kf = WMReadKeyFile(path);
+		kf = readKeyFile(path);
 		wfree(path);
 		if (kf) {
 			const char *st = WMKeyFileString(kf, "Appearance", "style");
@@ -783,8 +827,8 @@ static Bool qtColors(WMDesktopColors *dc)
 
 	/* KDE's color scheme */
 	if (!ok) {
-		path = wxdgfindfile(WXDGConfig, "kdeglobals");
-		kf = path ? WMReadKeyFile(path) : NULL;
+		path = findFile(WXDGConfig, "kdeglobals");
+		kf = path ? readKeyFile(path) : NULL;
 		wfree(path);
 		if (kf && kdeScheme(kf, dc)) {
 			const char *name = WMKeyFileString(kf, "General", "ColorScheme");
@@ -796,8 +840,8 @@ static Bool qtColors(WMDesktopColors *dc)
 
 			if (name && *name) {
 				char *rel = wstrprintf("color-schemes/%s.colors", name);
-				char *file = wxdgfindfile(WXDGData, rel);
-				WMKeyFile *scheme = file ? WMReadKeyFile(file) : NULL;
+				char *file = findFile(WXDGData, rel);
+				WMKeyFile *scheme = file ? readKeyFile(file) : NULL;
 
 				if (scheme && kdeScheme(scheme, dc)) {
 					snprintf(dc->source, sizeof(dc->source), "kde:%s", name);
@@ -850,6 +894,8 @@ Bool WMGetDesktopColors(const char *toolkit, WMDesktopColors *colors)
 	if (colors == NULL)
 		return False;
 	memset(colors, 0, sizeof(*colors));
+	WMFreeArray(sources);
+	sources = WMCreateArrayWithDestructor(8, wfree);
 	if (toolkit == NULL || strcasecmp(toolkit, "desktop") == 0 || strcasecmp(toolkit, "auto") == 0)
 		toolkit = WMDesktopToolkit();
 	if (strcasecmp(toolkit, "gtk") == 0)

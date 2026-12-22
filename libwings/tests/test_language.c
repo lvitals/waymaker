@@ -2,7 +2,7 @@
  * test_language.c -- another language chosen in WPrefs while programs run
  *
  * WMGLOBAL is written in a directory of the test's own; the screen reads
- * it again (WMReloadWidgetPalette, as its watch does every 2 s), posts
+ * it again (WMReloadWidgetPalette, as its watch does when the file changes), posts
  * WMLanguageDidChangeNotification, and the fonts are made again in the
  * objects the widgets hold.
  *
@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include "testui.h"
+#include "WINGsP.h"
 
 static char dir[256];
 static int languageChanges, fontChanges;
@@ -109,7 +110,7 @@ static void testSwitch(void)
 
 /*
  * A login screen: the language chosen on it stays when WMGLOBAL is read
- * again (its watch, every 2 s); another person's theme worn over its own
+ * again (its watch); another person's theme worn over its own
  * WMGLOBAL (WMSetUDGlobalOverrides), no file written, the language kept.
  */
 static void testChosenAndOverrides(void)
@@ -192,6 +193,165 @@ static void testTextureImage(void)
 	unlink(path);
 }
 
+static void countNotification(void *observer, WMNotification *n)
+{
+	(void)n;
+	(*(int *)observer)++;
+}
+
+/* the events read until done, or half a second goes by: True when done */
+static Bool waitFor(const int *count, int atLeast)
+{
+	int i;
+
+	for (i = 0; i < 25 && *count < atLeast; i++)
+		WHandleEvents(20);
+	return *count >= atLeast;
+}
+
+static void countOne(void *data)
+{
+	(*(int *)data)++;
+}
+
+static void writeFile(const char *path, const char *contents)
+{
+	FILE *f = fopen(path, "w");
+
+	if (f) {
+		fputs(contents, f);
+		fclose(f);
+	}
+}
+
+/* a file followed by its name: before its folder is there, renamed into place, behind a link, removed */
+static void testFilesFollowed(void)
+{
+	char path[512], other[512], target[512];
+	WMArray *paths = WMCreateArray(1);
+	W_FilesWatch *w;
+	int told = 0, before;
+
+	snprintf(path, sizeof(path), "%s/made/later/file", dir);
+	WMAddToArray(paths, path);
+	w = W_WatchFiles(paths, countOne, &told);
+	WMFreeArray(paths);
+
+	snprintf(other, sizeof(other), "%s/made", dir);
+	mkdir(other, 0700);
+	snprintf(other, sizeof(other), "%s/made/later", dir);
+	mkdir(other, 0700);
+	CHECK(waitFor(&told, 1));
+	before = told;
+	snprintf(other, sizeof(other), "%s/made/later/file.tmp", dir);
+	writeFile(other, "a");
+	CHECK(!waitFor(&told, before + 1));	/* another file of the folder */
+	CHECK(rename(other, path) == 0);
+	CHECK(waitFor(&told, before + 1));
+
+	/* a link now: what it leads to is followed */
+	snprintf(target, sizeof(target), "%s/target", dir);
+	writeFile(target, "b");
+	unlink(path);
+	CHECK(symlink(target, path) == 0);
+	CHECK(waitFor(&told, before + 2));
+	before = told;
+	writeFile(target, "c");
+	CHECK(waitFor(&told, before + 1));
+	before = told;
+
+	/* the folder goes, and comes again */
+	unlink(path);
+	snprintf(other, sizeof(other), "%s/made/later", dir);
+	rmdir(other);
+	CHECK(waitFor(&told, before + 1));
+	waitFor(&told, before + 50);
+	before = told;
+	mkdir(other, 0700);
+	writeFile(path, "d");
+	CHECK(waitFor(&told, before + 1));
+	W_UnwatchFiles(w);
+}
+
+/* a program on Wayland follows WMGLOBAL, and the files of the desktop's theme when it asks for its colors */
+static void testLookFollowed(void)
+{
+	WMBackend *backend = WMCreateHeadlessBackend(320, 200);
+	const WMBackendOps *ops = backend->ops;
+	WMBackendOps wayland = *ops;
+	WMScreen *scr;
+	char path[512];
+	int palettes = 0;
+
+	wayland.name = "wayland";
+	backend->ops = &wayland;
+	languageChanges = 0;
+	writeGlobal("{ }\n");
+	scr = WMCreateScreen(backend);
+	WMAddNotificationObserver(languageChanged, NULL, WMLanguageDidChangeNotification, scr);
+	WMAddNotificationObserver(countNotification, &palettes, WMPaletteDidChangeNotification, scr);
+	writeGlobal("{ Language = he; }\n");
+	CHECK(waitFor(&languageChanges, 1));
+	CHECK_STR(WMGetLanguage(), "he");
+
+	writeGlobal("{ WidgetColors = gtk; }\n");
+	CHECK(waitFor(&palettes, 1));
+	palettes = 0;
+	snprintf(path, sizeof(path), "%s/gtk-4.0", dir);
+	mkdir(path, 0700);
+	snprintf(path, sizeof(path), "%s/gtk-4.0/gtk.css", dir);
+	writeFile(path, "@define-color window_bg_color #112233;\n");
+	CHECK(waitFor(&palettes, 1));
+	CHECK_INT(scr->gray->red, 0x11 * 257);
+
+	/* no more asked for: its files let go */
+	palettes = 0;
+	writeGlobal("{ }\n");
+	CHECK(waitFor(&palettes, 1));
+	palettes = 0;
+	writeFile(path, "@define-color window_bg_color #332211;\n");
+	CHECK(!waitFor(&palettes, 1));
+
+	WMRemoveNotificationObserver(NULL);
+	WMRemoveNotificationObserver(&palettes);
+	WMDestroyScreen(scr);
+}
+
+/* WMEnableUDPeriodicSynchronization: another program's values read, those set here saved */
+static void testDefaultsFollowed(void)
+{
+	char path[512];
+	WMUserDefaults *db;
+	WMPropList *saved, *key;
+	int changes = 0, i;
+
+	snprintf(path, sizeof(path), "%s/followed", dir);
+	writeFile(path, "{ A = 1; }\n");
+	db = WMGetDefaultsFromPath(path);
+	WMAddNotificationObserver(countNotification, &changes, WMUserDefaultsDidChangeNotification, db);
+	WMEnableUDPeriodicSynchronization(db, True);
+	writeFile(path, "{ A = 2; }\n");
+	CHECK(waitFor(&changes, 1));
+	CHECK_INT(WMGetUDIntegerForKey(db, "A"), 2);
+
+	WMSetUDIntegerForKey(db, 3, "B");
+	for (i = 0; i < 80; i++)
+		WHandleEvents(20);
+	saved = WMReadPropListFromFile(path);
+	key = WMCreatePLString("B");
+	CHECK(saved != NULL && WMGetFromPLDictionary(saved, key) != NULL);
+	CHECK_INT(changes, 1);	/* its own save is no change */
+	WMReleasePropList(key);
+	if (saved)
+		WMReleasePropList(saved);
+
+	WMEnableUDPeriodicSynchronization(db, False);
+	writeFile(path, "{ A = 4; }\n");
+	CHECK(!waitFor(&changes, 2));
+	WMRemoveNotificationObserver(&changes);
+	WMReleaseUserDefaults(db);
+}
+
 int main(void)
 {
 	char path[512];
@@ -210,6 +370,9 @@ int main(void)
 	RUN(testSwitch);
 	RUN(testChosenAndOverrides);
 	RUN(testTextureImage);
+	RUN(testFilesFollowed);
+	RUN(testLookFollowed);
+	RUN(testDefaultsFollowed);
 	tCloseScreen();
 	snprintf(path, sizeof(path), "rm -rf '%s'", dir);
 	if (system(path) != 0)
