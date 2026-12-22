@@ -1915,6 +1915,9 @@ msgstr "Sombre"
 msgid "Background"
 msgstr "Fond"
 
+msgid "Wallpaper"
+msgstr "Fond d’écran"
+
 msgid "Add Picture..."
 msgstr "Ajouter une image..."
 

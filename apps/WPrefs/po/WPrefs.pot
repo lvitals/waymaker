@@ -388,16 +388,19 @@ msgstr ""
 msgid "60 pixels"
 msgstr ""
 
+msgid "8 pixels"
+msgstr ""
+
+msgid "12 pixels"
+msgstr ""
+
+msgid "16 pixels"
+msgstr ""
+
 msgid "1 pixel"
 msgstr ""
 
 msgid "4 pixels"
-msgstr ""
-
-msgid "8 pixels"
-msgstr ""
-
-msgid "16 pixels"
 msgstr ""
 
 msgid "32 pixels"
@@ -421,7 +424,16 @@ msgstr ""
 msgid "6 pixels"
 msgstr ""
 
-msgid "12 pixels"
+msgid "60 ms"
+msgstr ""
+
+msgid "100 ms"
+msgstr ""
+
+msgid "150 ms"
+msgstr ""
+
+msgid "250 ms"
 msgstr ""
 
 msgid "Application name"
@@ -440,12 +452,6 @@ msgid "Twist (turning)"
 msgstr ""
 
 msgid "Flip (tilting over)"
-msgstr ""
-
-msgid "100 ms"
-msgstr ""
-
-msgid "250 ms"
 msgstr ""
 
 msgid "500 ms"
@@ -533,9 +539,6 @@ msgid "Traditional: the other way, as a mouse wheel"
 msgstr ""
 
 msgid "At once (no hold)"
-msgstr ""
-
-msgid "150 ms"
 msgstr ""
 
 msgid "As the system (LANG)"
@@ -1105,7 +1108,7 @@ msgstr ""
 msgid "notifications notify banner popup message alert do not disturb quiet mute silence sound content applications system events network wifi wired ethernet vpn bluetooth battery charger power low disk monitor connected disconnected"
 msgstr ""
 
-msgid "Background"
+msgid "Wallpaper"
 msgstr ""
 
 msgid "Style and Themes"
@@ -1165,6 +1168,9 @@ msgstr ""
 msgid "A selection color for each group of selected windows"
 msgstr ""
 
+msgid "Windows slide to their new places when switched"
+msgstr ""
+
 msgid "Place new windows"
 msgstr ""
 
@@ -1211,9 +1217,6 @@ msgid "Number of workspaces"
 msgstr ""
 
 msgid "Fixed number of workspaces (the keys make no new ones)"
-msgstr ""
-
-msgid "How many workspaces there are; with a fixed number, click to type another."
 msgstr ""
 
 msgid "Workspaces (without dynamic ones)"
@@ -1903,12 +1906,6 @@ msgstr ""
 msgid "The larger windows of the grid to the next side (bottom, left, top, right)"
 msgstr ""
 
-msgid "60 ms"
-msgstr ""
-
-msgid "Windows slide to their new places when switched"
-msgstr ""
-
 msgid "Another selection color for the group of the focused window"
 msgstr ""
 
@@ -2357,6 +2354,9 @@ msgid "Destroy Last"
 msgstr ""
 
 msgid "Removes the last workspace; its windows go to the one before it."
+msgstr ""
+
+msgid "How many workspaces there are; with a fixed number, click to type another."
 msgstr ""
 
 msgid "New Workspace"
@@ -3290,6 +3290,9 @@ msgid "A dockapp kept in the docks (%s)"
 msgstr ""
 
 msgid "Lit"
+msgstr ""
+
+msgid "Background"
 msgstr ""
 
 msgid "Second"

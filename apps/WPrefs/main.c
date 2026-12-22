@@ -718,7 +718,7 @@ static struct {
 	const char *tabTitles[MAX_TABS];
 } pageGroups[] = {
 	{ N_("Appearance"), S_APPEARANCE, NULL, 5, { S_APPEARANCE, S_THEMES, S_TEXTURES, S_FONTS, S_CONFIG },
-	  { N_("Background"), N_("Style and Themes"), N_("Textures and Colors"), N_("Fonts"), N_("Effects") } },
+	  { N_("Wallpaper"), N_("Style and Themes"), N_("Textures and Colors"), N_("Fonts"), N_("Effects") } },
 	{ N_("Desktop"), S_WORKSPACE, NULL, 5, { S_WORKSPACE, S_DOCK, S_ICONS, S_HOTCORNERS, S_DOCKAPPS },
 	  { N_("Behavior"), N_("Dock"), N_("Icons"), N_("Hot Corners"), N_("Dockapps") } },
 	{ N_("Menus"), S_MENU, NULL, 2, { S_MENU, S_MENUEDIT }, { N_("Behavior"), N_("Applications Menu") } },
@@ -15372,7 +15372,7 @@ static void createAppearance(void)
 
 	ap.option = optionByKey("WorkspaceBack");
 	ap.backF = WMCreateFrame(panel);
-	WMSetFrameTitle(ap.backF, _("Background"));
+	WMSetFrameTitle(ap.backF, _("Wallpaper"));
 
 	ap.add = WMCreateButton(ap.backF, WBTMomentaryPush);
 	WMSetButtonText(ap.add, _("Add Picture..."));

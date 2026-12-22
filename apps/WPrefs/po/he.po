@@ -1915,6 +1915,9 @@ msgstr "כהה"
 msgid "Background"
 msgstr "רקע"
 
+msgid "Wallpaper"
+msgstr "תמונת רקע"
+
 msgid "Add Picture..."
 msgstr "הוספת תמונה..."
 

@@ -1915,6 +1915,9 @@ msgstr "Dunkel"
 msgid "Background"
 msgstr "Hintergrund"
 
+msgid "Wallpaper"
+msgstr "Hintergrundbild"
+
 msgid "Add Picture..."
 msgstr "Bild hinzufügen..."
 

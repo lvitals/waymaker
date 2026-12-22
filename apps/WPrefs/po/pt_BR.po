@@ -1915,6 +1915,9 @@ msgstr "Escuro"
 msgid "Background"
 msgstr "Fundo"
 
+msgid "Wallpaper"
+msgstr "Papel de Parede"
+
 msgid "Add Picture..."
 msgstr "Adicionar imagem..."
 

@@ -1915,6 +1915,9 @@ msgstr "ダーク"
 msgid "Background"
 msgstr "背景"
 
+msgid "Wallpaper"
+msgstr "壁紙"
+
 msgid "Add Picture..."
 msgstr "画像を追加..."
 
