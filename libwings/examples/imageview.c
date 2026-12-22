@@ -31,11 +31,10 @@
 #include <strings.h>
 #include <sys/stat.h>
 
-#define WIN_W 860
+#define WIN_W 860		/* the window as it opens: room for the image; its content sets the smallest */
 #define WIN_H 600
-#define LIST_W 240
 #define FONT_EXTRA 5	/* the text is this much larger than the system font, like the file panel's */
-#define MIN_ZOOM 0.02
+#define MIN_ZOOM 0.02		/* 2% to 3200% */
 #define MAX_ZOOM 32.0
 #define CACHE_PIXELS (12 * 1024 * 1024)	/* larger views are scaled per repaint, only what shows */
 
@@ -761,7 +760,8 @@ int main(int argc, char **argv)
 	WMSetListUserDrawProc(list, paintRow);
 	WMSetListUserDrawItemHeight(list, (unsigned short)(WMFontHeight(uiFont) + 6));
 	WMSetListAction(list, listClicked, NULL);
-	WMSetWidgetPreferredSize(list, LIST_W, 0);	/* the names of the files: the height its rows ask for */
+	/* wide enough for the names of files, the height its rows ask for */
+	WMSetWidgetPreferredSize(list, (unsigned)WMLettersWidth(uiFont, WMListLetters), 0);
 	WMAddBoxWidget(row, list, False, True);
 
 	scroll = WMCreateScrollView(row);
