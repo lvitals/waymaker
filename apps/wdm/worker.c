@@ -124,6 +124,31 @@ static const char *envGet(Env *env, const char *name)
 	return NULL;
 }
 
+#ifdef HAVE_LOGIN_CAP
+/*
+ * The language of the login class (login.conf lang=, charset=), as
+ * login(1) gives it: setusercontext sets the environment of wdm's own
+ * process, not the session's. Without it no LANG, the C locale: the
+ * shell takes the UTF-8 of a ç typed for two Meta keys. The language
+ * chosen on the login screen, or PAM's, comes over it.
+ */
+static void loginClassLanguage(Env *env, const struct passwd *pw)
+{
+	login_cap_t *lc = login_getpwclass(pw);
+	const char *lang, *charset;
+
+	if (lc == NULL)
+		return;
+	lang = login_getcapstr(lc, "lang", NULL, NULL);
+	charset = login_getcapstr(lc, "charset", NULL, NULL);
+	if (lang && *lang && envGet(env, "LANG") == NULL)
+		envSet(env, "LANG", lang);
+	if (charset && *charset && envGet(env, "MM_CHARSET") == NULL)
+		envSet(env, "MM_CHARSET", charset);
+	login_close(lc);
+}
+#endif
+
 static void fail(const char *what)
 {
 	wdm_log("session: %s: %s", what, strerror(errno));
@@ -335,6 +360,9 @@ void wdm_exec_session(const WDMLaunch *l, WDMAuth *auth)
 		}
 		free(pamEnv);
 	}
+#ifdef HAVE_LOGIN_CAP
+	loginClassLanguage(&env, pw);
+#endif
 	/* the runtime directory: logind's or pam_xdg's, else made here as they make it */
 	if (envGet(&env, "XDG_RUNTIME_DIR") == NULL) {
 		char *dir = runtimeDir(pw);

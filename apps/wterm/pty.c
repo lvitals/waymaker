@@ -13,6 +13,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <langinfo.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -81,6 +82,10 @@ int pty_spawn(char *const argv[], const char *termName, const char *cwd, Bool lo
 		setenv("COLORTERM", "truecolor", 1);
 		unsetenv("COLUMNS");
 		unsetenv("LINES");
+		/* the terminal speaks UTF-8: in a locale of other characters (none set, C) the shell
+		 * takes the bytes of a ç for Meta keys, so the characters are UTF-8 ones */
+		if (strcmp(nl_langinfo(CODESET), "UTF-8") != 0 && (getenv("LC_ALL") == NULL || !*getenv("LC_ALL")))
+			setenv("LC_CTYPE", "C.UTF-8", 1);
 		if (cwd && chdir(cwd) != 0)
 			perror(cwd);
 		if (argv && argv[0]) {
