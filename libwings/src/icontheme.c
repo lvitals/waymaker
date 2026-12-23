@@ -4,7 +4,8 @@
  * Themes live in ~/.icons, $XDG_DATA_HOME/icons and $XDG_DATA_DIRS/icons;
  * index.theme lists their directories (size, scale, Fixed, Scalable or
  * Threshold) and the themes they inherit from. An icon is looked up in
- * the theme, then its parents, then hicolor, then /usr/share/pixmaps, at
+ * the theme, then its parents, then hicolor, then the pixmaps of the data
+ * folders (/pixmaps, /usr/share/pixmaps), at
  * the exact size when there is one, else the closest. Directory listings
  * are read once and kept, so a lookup costs a few hash probes.
  *
@@ -90,10 +91,15 @@ static void initBases(void)
 	baseDirs = WMCreateArrayWithDestructor(8, wfree);
 	themes = WMCreateHashTable(WMStringPointerHashCallbacks);
 	listings = WMCreateHashTable(WMStringPointerHashCallbacks);
-	/* the Icon Theme Specification's: $HOME/.icons, the icons of the data folders, /usr/share/pixmaps */
+	/* the Icon Theme Specification's: $HOME/.icons, the icons of the data folders, /usr/share/pixmaps;
+	 * and the pixmaps of every data folder, the packages' prefix among them (/usr/local on the BSDs) */
 	if (home && *home)
 		addBase(home, "/.icons");
 	dirs = wxdgsearchpath(WXDGData, "icons");
+	for (i = 0; i < (int)WMGetArrayItemCount(dirs); i++)
+		addBase(WMGetFromArray(dirs, i), "");
+	WMFreeArray(dirs);
+	dirs = wxdgsearchpath(WXDGData, "pixmaps");
 	for (i = 0; i < (int)WMGetArrayItemCount(dirs); i++)
 		addBase(WMGetFromArray(dirs, i), "");
 	WMFreeArray(dirs);
@@ -885,7 +891,7 @@ WMArray *WMListIconNames(const char *context)
 			}
 		}
 	}
-	/* unthemed: the files at the root of the base directories, /usr/share/pixmaps */
+	/* unthemed: the files at the root of the base directories, the pixmaps folders */
 	for (b = 0; (context == NULL || pixmaps) && b < WMGetArrayItemCount(baseDirs); b++)
 		namesIn(WMGetFromArray(baseDirs, b), set, out);
 	WMFreeHashTable(set);	/* the names belong to out */

@@ -38,6 +38,7 @@
 #endif
 
 static int use_oss(void);
+static void oss_choose(int serverAnswered);
 static int oss_read(AudioState *s);
 static int oss_set_volume(AudioKind kind, const char *name, int percent, int balance);
 static int oss_set_mute(AudioKind kind, const char *name, int mute);
@@ -587,11 +588,16 @@ int audio_read(AudioState *s, int withStreams)
 	static const char *const recording[] = { "-f", "json", "list", "source-outputs", NULL };
 	char *i, *a = NULL, *b = NULL, *c = NULL, *d = NULL;
 
+	i = pactl_read(info);
 #ifdef HAVE_OSS
-	if (use_oss())
+	/* a sound server that answers (PulseAudio, PipeWire's pulse), else OSS: chosen at each reading */
+	oss_choose(i != NULL);
+	if (use_oss()) {
+		free(i);
 		return oss_read(s);
+	}
 #endif
-	if ((i = pactl_read(info)) != NULL) {
+	if (i != NULL) {
 		a = pactl_read(sinks);
 		b = pactl_read(sources);
 		if (withStreams) {
@@ -957,10 +963,21 @@ void audio_meter_stop(void)
 
 static int oss_active = -1;
 
+/* the changes go where the last reading came from; before any, to OSS when no sound server answers */
+static void oss_choose(int serverAnswered)
+{
+	oss_active = !serverAnswered && access(OSS_SNDSTAT, R_OK) == 0;
+}
+
 static int use_oss(void)
 {
-	if (oss_active < 0)
-		oss_active = !cmd_have("pactl") && access(OSS_SNDSTAT, R_OK) == 0;
+	if (oss_active < 0) {
+		static const char *const info[] = { "info", NULL };
+		char *answer = cmd_have("pactl") ? pactl_read(info) : NULL;
+
+		oss_choose(answer != NULL);
+		free(answer);
+	}
 	return oss_active;
 }
 

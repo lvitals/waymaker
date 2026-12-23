@@ -191,14 +191,17 @@ static double dots_lift(WMScreen *scr, int size)
 	return cr > 0 ? 3 * m : 0;
 }
 
-static void paint_dots(WMPainter *p, int size, int count, const Tones *k, WMColor *accent)
+#define PRESS_SHIFT 1	/* pressed: the icon and its marks a pixel down and right, sunk in as Window Maker's */
+
+/* shift: pressed, the dots go down and right with the icon (PRESS_SHIFT) */
+static void paint_dots(WMPainter *p, int size, int count, const Tones *k, WMColor *accent, int shift)
 {
-	double m = size / 64.0, r = 1.5 * m, y = size - 4.5 * m;	/* in the strip under the icon, clear of it */
+	double m = size / 64.0, r = 1.5 * m, y = size - 4.5 * m + shift;	/* in the strip under the icon, clear of it */
 	int i;
 
 	y -= dots_lift(p->screen, size);	/* the soft look: off a rounded corner */
 	for (i = 0; i < count; i++) {
-		double x = (5.5 + 5.0 * i) * m;
+		double x = (5.5 + 5.0 * i) * m + shift;
 
 		if (accent) {
 			paint_disc(p, accent, x, y, r + 0.3 * m);
@@ -557,14 +560,15 @@ static void paint_outline(WMPainter *p, int size, int flags, WMColor *ink)
 }
 
 static void paint_running_mark(WMPainter *p, int size, int flags, const Tones *tones, WMColor *accent, WMColor *ink,
-			       Bool outline)
+			       Bool outline, int shift)
 {
 	int h = size >= 96 ? 4 : 3, w = (10 * size + 32) / 64, y = WMIN(size - 5 * size / 64, size - 2 - h);
 
 	if (flags & WMTileRunningDot)
-		paint_dots(p, size, 1, tones, accent);
+		paint_dots(p, size, 1, tones, accent, shift);
 	if (flags & WMTileRunningMark)
-		WMPaintFillRect(p, ink, (size - w) / 2, y, (unsigned)w, (unsigned)h);
+		WMPaintFillRect(p, ink, (size - w) / 2 + shift, y + shift, (unsigned)w, (unsigned)h);
+	/* the line around it follows the tile's edge, which does not move */
 	if (outline)
 		paint_outline(p, size, flags, ink);
 }
@@ -694,6 +698,7 @@ void WMPaintDockTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, W
 		int longH = size >= 96 ? 3 : 2, longW = (28 * size + 32) / 64;
 		int longY = WMIN(size - 5 * size / 64, size - 3 - longH);
 		int glow = running ? mark_glow() : 0;
+		int shift = (flags & WMTilePressed) ? PRESS_SHIFT : 0;
 
 		/* the glow of a running application's mark, its contour drawn alone first, behind the icon */
 		if (glow > 0) {
@@ -704,7 +709,7 @@ void WMPaintDockTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, W
 									      (unsigned)size, 1.0) : NULL;
 
 			if (lp) {
-				paint_running_mark(lp, size, flags, &tones, accent, ink, outline);
+				paint_running_mark(lp, size, flags, &tones, accent, ink, outline, shift);
 				WMDestroyPainter(lp);
 				for (i = 0; i < n; i++)
 					mask[i] = (float)(layer[i] >> 24) / 255.0f;
@@ -715,11 +720,10 @@ void WMPaintDockTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, W
 		}
 		if (icon) {
 			WMSize s = WMGetPixmapSize(icon);
-			int off = (flags & WMTilePressed) ? 1 : 0;
 			/* a mark under it (dots, a line): the icon a little higher, a gap between them */
 			int lift = (flags & (WMTileNotRunning | WMTileRunningDot | WMTileRunningMark | WMTileNotRunningLine)) ?
 				2 * size / 64 : 0;
-			int x = (size - (int)s.width) / 2 + off, y = (size - (int)s.height) / 2 + off - lift;
+			int x = (size - (int)s.width) / 2 + shift, y = (size - (int)s.height) / 2 + shift - lift;
 			float opacity = (flags & WMTileDimmed) ? 0.5f : 1.0f;
 
 			if (flags & WMTileOutline)
@@ -729,10 +733,11 @@ void WMPaintDockTile(WMScreen *scr, uint32_t *pixels, int size, size_t stride, W
 			WMPainterSetOpacity(p, 1.0f);
 		}
 		if (flags & WMTileNotRunning)
-			paint_dots(p, size, 3, &tones, NULL);
+			paint_dots(p, size, 3, &tones, NULL, shift);
 		if (flags & WMTileNotRunningLine)
-			WMPaintFillRect(p, tones.dotDark, (size - longW) / 2, longY, (unsigned)longW, (unsigned)longH);
-		paint_running_mark(p, size, flags, &tones, accent, ink, outline);
+			WMPaintFillRect(p, tones.dotDark, (size - longW) / 2 + shift, longY + shift, (unsigned)longW,
+					(unsigned)longH);
+		paint_running_mark(p, size, flags, &tones, accent, ink, outline, shift);
 		if (accent)
 			WMReleaseColor(accent);
 	}
