@@ -1602,6 +1602,8 @@ static void setValue(Option *o, const char *value)
 
 static void showFont(Option *o);
 static void showDockMain(void);
+static void readDefaults(void);
+static void saveOne(Option *o);
 static void tryOptionChanged(const Option *o);
 static void soundOptionChanged(void);
 static Option *optionByKey(const char *key);
@@ -9926,8 +9928,9 @@ static void iconWellMake(IconWell *w, WMWidget *parent, void (*changed)(void))
  * removed. That folder is watched: what is put there or taken away shows.
  * DockMainAction: its click runs DockMainCommand (at first About of WPrefs)
  * or opens the main menu beside it, as waymaker --root-menu does there (the
- * field shows that command then). Saved with the page; the compositor
- * applies them as it reads them.
+ * field shows that command then). The logo is saved as it is chosen, the
+ * click and its command with the page; the compositor applies them as it
+ * reads them.
  */
 #define DOCK_MAIN_COMMAND "WPrefs about"	/* what its click runs unless another command is given */
 #define DOCK_MAIN_MENU_COMMAND "waymaker --root-menu"	/* what its click does when it opens the main menu */
@@ -9991,7 +9994,7 @@ static void showDockMain(void)
 		       _("WPrefs about: who made Waymaker, its version, the computer."));
 }
 
-/* the logo chosen (NULL: Waymaker's own) */
+/* the logo chosen (NULL: Waymaker's own): saved at once, the Dock shows it */
 static void dkSetLogo(const char *file)
 {
 	Option *o = optionByKey("DockMainIcon");
@@ -9999,6 +10002,8 @@ static void dkSetLogo(const char *file)
 	if (o == NULL)
 		return;
 	setValue(o, file ? file : "");
+	readDefaults();
+	saveOne(o);
 	showDockMain();
 }
 
@@ -14493,7 +14498,6 @@ static void createKeys(void)
 }
 
 static void save(WMWidget *w, void *data);
-static void saveOne(Option *o);
 
 /* --- Appearance: the style and the background ---------------------------------------- */
 
@@ -17053,7 +17057,6 @@ typedef struct {
 static struct {
 	WMList *list;
 	WMLabel *preview;
-	WMButton *load;
 	WMPopUpButton *icons;	/* the themes of icons installed */
 	WMLabel *iconsLabel;
 	WMArray *iconIds;	/* of the items after the first */
@@ -18560,14 +18563,13 @@ static Bool themeIsDark(const Theme *t, WMPropList *style)
 
 static const char *shownIcons(void);
 
-static void loadStyle(WMWidget *w, void *data)
+/* the theme of the row chosen applied and saved */
+static void loadStyle(void)
 {
 	int theme = themeOfRow(WMGetListSelectedItemRow(th.list));
 	WMPropList *style = styleOf(theme);
 	Bool dark;
 
-	(void)w;
-	(void)data;
 	if (style == NULL)
 		return;
 	dark = themeIsDark(&th.themes[theme], style);
@@ -18687,7 +18689,10 @@ static void drawThemeRow(WMList *list, int row, WMPainter *p, char *text, int st
 	WMReleaseFont(font);
 }
 
-/* a heading chosen (a click on it): the theme next to it, the way the choice went */
+/*
+ * A theme chosen: applied and saved at once (the one in use stays as it is).
+ * A heading chosen: the theme next to it, the way the choice went.
+ */
 static void themeClicked(WMWidget *w, void *data)
 {
 	int row = WMGetListSelectedItemRow(th.list);
@@ -18703,6 +18708,8 @@ static void themeClicked(WMWidget *w, void *data)
 	th.lastRow = row;
 	showStyle(w, data);
 	showThemeIcons();
+	if (themeOfRow(row) >= 0 && themeOfRow(row) != themeInUse())
+		loadStyle();
 }
 
 /* the icons of a theme: what its .style or its index.theme says, else the theme of icons of its family; new, NULL: none */
@@ -18777,11 +18784,12 @@ static void selectIcons(const char *id)
 	WMSetPopUpButtonSelectedItem(th.icons, at);
 }
 
-/* the icons of the theme of the row chosen: those in use when it is the theme in use (or has none of its own) */
+/* the icons of the theme of the row chosen: those in use when it is the theme in use (or has none of its own); Automatic
+ * stays so, it follows the theme */
 static void showThemeIcons(void)
 {
 	int theme = themeOfRow(WMGetListSelectedItemRow(th.list));
-	char *icons = theme >= 0 && theme != themeInUse() ? iconsOfTheme(theme) : NULL;
+	char *icons = theme >= 0 && theme != themeInUse() && chosenIcons() ? iconsOfTheme(theme) : NULL;
 
 	selectIcons(icons ? icons : chosenIcons());
 	wfree(icons);
@@ -18882,7 +18890,7 @@ static void chooseIcons(const char *id, int theme)
 	wfree(given);
 }
 
-/* applied at once: the theme of the row stays to be applied */
+/* applied at once, with the theme in use */
 static void iconThemeChosen(WMWidget *w, void *data)
 {
 	(void)w;
@@ -18961,13 +18969,9 @@ static void createThemes(void)
 	WMSetListUserDrawProc(th.list, drawThemeRow);
 	WMSetListUserDrawItemHeight(th.list, 28);
 	WMSetListAction(th.list, themeClicked, NULL);
-	WMSetListDoubleAction(th.list, loadStyle, NULL);
 	th.preview = WMCreateLabel(panel);
 	WMSetLabelImagePosition(th.preview, WIPImageOnly);
 	WMSetLabelRelief(th.preview, WRSunken);
-	th.load = WMCreateButton(panel, WBTMomentaryPush);
-	WMSetButtonText(th.load, _("Apply"));
-	WMSetButtonAction(th.load, loadStyle, NULL);
 	th.iconsLabel = WMCreateLabel(panel);
 	WMSetLabelText(th.iconsLabel, _("Icons"));
 	th.icons = WMCreatePopUpButton(panel);
@@ -18982,8 +18986,7 @@ static void createThemes(void)
 /* the list at the left, the preview at its right; in a narrow column one under the other */
 /*
  * The list and, beside it (under it when the page is narrow), the preview
- * with Apply under it at the right: one box that turns from a row to a
- * column.
+ * with the icons under it: one box that turns from a row to a column.
  */
 static WMBox *thBox, *thLookBox;	/* the themes; under them Style and Interface side by side */
 
@@ -19010,10 +19013,6 @@ static void relayoutThemes(void)
 		WMAddBoxSpace(row, 0, True);
 		WMAddBoxWidget(side, row, False, True);
 		row = WMCreateRowBox(side);
-		WMAddBoxSpace(row, 0, True);
-		WMAddBoxWidget(row, th.load, False, False);
-		WMAddBoxWidget(side, row, False, True);
-		row = WMCreateRowBox(side);
 		WMAddBoxWidget(row, th.iconsLabel, False, False);
 		WMAddBoxWidget(row, th.icons, True, True);
 		WMAddBoxWidget(side, row, False, True);
@@ -19030,7 +19029,6 @@ static void relayoutThemes(void)
 		}
 		WMAddBoxWidget(pageBox[S_THEMES], thLookBox, False, True);
 	}
-	WMSetWidgetPreferredSize(th.load, (unsigned)WMAX(100, (int)WMGetButtonPreferredWidth(th.load)), 30);
 	narrow = wp.pw < 200 + 12 + pvw;
 	WMSetBoxHorizontal(thBox, !narrow);
 	/* Style and Interface side by side when both have the room of their cards */
