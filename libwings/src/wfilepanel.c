@@ -9022,8 +9022,6 @@ static void updateStatus(WMFilePanel *panel)
 		name = before = NULL;
 		text = wstrprintf(_("Opening %s\xe2\x80\xa6"), baseName(panel->openDir));
 	}
-	WMSetLabelTextColor(panel->statusLabel, panel->openDir ? WMWidgetScreen(panel->win)->text :
-			    WMWidgetScreen(panel->win)->disabledText);
 	wfree(panel->statusBefore);
 	wfree(panel->statusName);
 	wfree(panel->statusAfter);
@@ -13613,7 +13611,7 @@ static WMFilePanel *makePanel(WMScreen *scr, const char *name, const char *title
 	WMSetBoxSpacing(row, WMSmallSpacing);
 	panel->statusLabel = WMCreateLabel(row);
 	WMSetLabelFont(panel->statusLabel, scr->normalFont);
-	WMSetLabelTextColor(panel->statusLabel, scr->disabledText);
+	WMSetLabelTextColor(panel->statusLabel, scr->text);
 	/* a line of text and little more: the status takes no room from the files */
 	WMSetWidgetPreferredSize(panel->statusLabel, 1, (unsigned)WMFontHeight(scr->normalFont) + 2 * WMTightSpacing);
 	WMAddBoxWidget(row, panel->statusLabel, True, True);
