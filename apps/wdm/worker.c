@@ -6,8 +6,9 @@
  *   - a session of its own (setsid), the virtual terminal its controlling
  *     terminal; core dumps off (the memory of a login holds secrets);
  *   - an environment made anew, nothing of the daemon's: HOME, USER,
- *     LOGNAME, SHELL, PATH (DefaultPath), what PAM gives (XDG_RUNTIME_DIR
- *     of pam_systemd...), XDG_SESSION_TYPE, XDG_SESSION_CLASS,
+ *     LOGNAME, SHELL, PATH (the login class's on the BSDs, else
+ *     DefaultPath), what PAM gives (XDG_RUNTIME_DIR of pam_systemd...),
+ *     XDG_SESSION_TYPE, XDG_SESSION_CLASS,
  *     XDG_SESSION_DESKTOP, XDG_CURRENT_DESKTOP, DESKTOP_SESSION, XDG_SEAT,
  *     XDG_VTNR, LANG, XKB_DEFAULT_LAYOUT;
  *   - the person's groups, group and user, checked: no way back to root;
@@ -126,19 +127,44 @@ static const char *envGet(Env *env, const char *name)
 
 #ifdef HAVE_LOGIN_CAP
 /*
- * The language of the login class (login.conf lang=, charset=), as
+ * What the login class sets (login.conf path=, lang=, charset=), as
  * login(1) gives it: setusercontext sets the environment of wdm's own
- * process, not the session's. Without it no LANG, the C locale: the
- * shell takes the UTF-8 of a ç typed for two Meta keys. The language
- * chosen on the login screen, or PAM's, comes over it.
+ * process, not the session's. Without its path no /sbin nor /usr/sbin
+ * (ifconfig, wpa_cli, apm); without its language no LANG, the C locale:
+ * the shell takes the UTF-8 of a ç typed for two Meta keys. The language
+ * chosen on the login screen, or PAM's, comes over it; its path over
+ * DefaultPath.
  */
-static void loginClassLanguage(Env *env, const struct passwd *pw)
+static void loginClassEnvironment(Env *env, const struct passwd *pw)
 {
 	login_cap_t *lc = login_getpwclass(pw);
-	const char *lang, *charset;
+	const char *path, *lang, *charset, *current;
 
 	if (lc == NULL)
 		return;
+	path = login_getpath(lc, "path", NULL);
+	current = envGet(env, "PATH");
+	if (path && *path && (current == NULL || strcmp(current, wdm_string("DefaultPath")) == 0)) {
+		/* "~/bin": in the person's home, as setusercontext makes it */
+		size_t home = strlen(pw->pw_dir), size = 1, i;
+		char *full, *w;
+
+		for (i = 0; path[i]; i++)
+			size += path[i] == '~' ? home : 1;
+		if ((full = wmalloc(size)) != NULL) {
+			for (w = full, i = 0; path[i]; i++) {
+				if (path[i] == '~' && (i == 0 || path[i - 1] == ':')) {
+					memcpy(w, pw->pw_dir, home);
+					w += home;
+				} else {
+					*w++ = path[i];
+				}
+			}
+			*w = 0;
+			envSet(env, "PATH", full);
+			wfree(full);
+		}
+	}
 	lang = login_getcapstr(lc, "lang", NULL, NULL);
 	charset = login_getcapstr(lc, "charset", NULL, NULL);
 	if (lang && *lang && envGet(env, "LANG") == NULL)
@@ -361,7 +387,7 @@ void wdm_exec_session(const WDMLaunch *l, WDMAuth *auth)
 		free(pamEnv);
 	}
 #ifdef HAVE_LOGIN_CAP
-	loginClassLanguage(&env, pw);
+	loginClassEnvironment(&env, pw);
 #endif
 	/* the runtime directory: logind's or pam_xdg's, else made here as they make it */
 	if (envGet(&env, "XDG_RUNTIME_DIR") == NULL) {

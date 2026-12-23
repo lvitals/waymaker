@@ -1,10 +1,17 @@
 /*
- * audio.c -- the sound of the system through pactl (WAudio.h)
+ * audio.c -- the sound of the system through pactl (WAudio.h); on FreeBSD
+ * without a sound server, OSS's mixers and virtual_oss
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #define _XOPEN_SOURCE 700	/* posix_openpt, grantpt, unlockpt, ptsname: pactl subscribe on a terminal */
+#ifdef __FreeBSD__
+#undef _XOPEN_SOURCE	/* sysctl's and OSS's types are BSD's, hidden under POSIX alone */
+#undef _POSIX_C_SOURCE
+#define HAVE_OSS 1
+#endif
 #include "WINGs/WAudio.h"
+#include "WINGs/WCmdRun.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -17,6 +24,26 @@
 #include <sys/wait.h>
 #include <termios.h>
 #include <unistd.h>
+#ifdef HAVE_OSS
+#include <sys/ioctl.h>
+#include <sys/sysctl.h>
+#include <sys/user.h>
+#include <sys/soundcard.h>
+#include <paths.h>
+#if defined(__has_include)
+#if __has_include(<virtual_oss.h>)
+#include <virtual_oss.h>	/* its control device: FreeBSD's base since 15, a port before */
+#define HAVE_VIRTUAL_OSS 1
+#endif
+#endif
+
+static int use_oss(void);
+static int oss_read(AudioState *s);
+static int oss_set_volume(AudioKind kind, const char *name, int percent, int balance);
+static int oss_set_mute(AudioKind kind, const char *name, int mute);
+static int oss_set_default(AudioKind kind, const char *name);
+static int oss_meter_start(const char *source, pid_t *child);
+#endif
 
 /* --- JSON, as much as pactl writes ----------------------------------------- */
 
@@ -558,9 +585,13 @@ int audio_read(AudioState *s, int withStreams)
 	static const char *const sources[] = { "-f", "json", "list", "sources", NULL };
 	static const char *const playing[] = { "-f", "json", "list", "sink-inputs", NULL };
 	static const char *const recording[] = { "-f", "json", "list", "source-outputs", NULL };
-	char *i = pactl_read(info), *a = NULL, *b = NULL, *c = NULL, *d = NULL;
+	char *i, *a = NULL, *b = NULL, *c = NULL, *d = NULL;
 
-	if (i) {
+#ifdef HAVE_OSS
+	if (use_oss())
+		return oss_read(s);
+#endif
+	if ((i = pactl_read(info)) != NULL) {
 		a = pactl_read(sinks);
 		b = pactl_read(sources);
 		if (withStreams) {
@@ -580,8 +611,15 @@ int audio_read(AudioState *s, int withStreams)
 int audio_read_cards(AudioState *s)
 {
 	static const char *const cards[] = { "-f", "json", "list", "cards", NULL };
-	char *c = pactl_read(cards);
+	char *c;
 
+#ifdef HAVE_OSS
+	if (use_oss()) {
+		s->ncards = 0;	/* OSS has no profiles to choose */
+		return 1;
+	}
+#endif
+	c = pactl_read(cards);
 	audio_parse_cards(s, c);
 	free(c);
 	return c != NULL;
@@ -589,6 +627,10 @@ int audio_read_cards(AudioState *s)
 
 int audio_set_volume(AudioKind kind, const char *name, int percent)
 {
+#ifdef HAVE_OSS
+	if (use_oss())
+		return oss_set_volume(kind, name, percent, 0);
+#endif
 	char v[16];
 	const char *args[] = { kind == AUDIO_OUTPUT ? "set-sink-volume" : "set-source-volume", name, v, NULL };
 
@@ -598,6 +640,10 @@ int audio_set_volume(AudioKind kind, const char *name, int percent)
 
 int audio_set_mute(AudioKind kind, const char *name, int mute)
 {
+#ifdef HAVE_OSS
+	if (use_oss())
+		return oss_set_mute(kind, name, mute != 0);
+#endif
 	const char *args[] = { kind == AUDIO_OUTPUT ? "set-sink-mute" : "set-source-mute", name, mute ? "1" : "0", NULL };
 
 	return pactl_run(args);
@@ -605,6 +651,10 @@ int audio_set_mute(AudioKind kind, const char *name, int mute)
 
 int audio_set_profile(const char *card, const char *profile)
 {
+#ifdef HAVE_OSS
+	if (use_oss())
+		return 0;	/* none */
+#endif
 	const char *args[] = { "set-card-profile", card, profile, NULL };
 
 	return pactl_run(args);
@@ -612,6 +662,10 @@ int audio_set_profile(const char *card, const char *profile)
 
 int audio_set_volume_balance(AudioKind kind, const AudioDevice *d, int percent, int balance)
 {
+#ifdef HAVE_OSS
+	if (use_oss())
+		return oss_set_volume(kind, d->name, percent, balance);
+#endif
 	char volumes[12][12];
 	const char *args[16];
 	int n = audio_channel_volumes(d->channelMap, percent > 150 ? 150 : percent, balance, volumes, 12), i;
@@ -628,6 +682,10 @@ int audio_set_volume_balance(AudioKind kind, const AudioDevice *d, int percent, 
 
 int audio_toggle_mute(AudioKind kind, const char *name)
 {
+#ifdef HAVE_OSS
+	if (use_oss())
+		return oss_set_mute(kind, name, -1);
+#endif
 	const char *args[] = { kind == AUDIO_OUTPUT ? "set-sink-mute" : "set-source-mute", name, "toggle", NULL };
 
 	return pactl_run(args);
@@ -635,6 +693,10 @@ int audio_toggle_mute(AudioKind kind, const char *name)
 
 int audio_set_default(AudioKind kind, const char *name)
 {
+#ifdef HAVE_OSS
+	if (use_oss())
+		return oss_set_default(kind, name);
+#endif
 	const char *args[] = { kind == AUDIO_OUTPUT ? "set-default-sink" : "set-default-source", name, NULL };
 
 	return pactl_run(args);
@@ -642,6 +704,10 @@ int audio_set_default(AudioKind kind, const char *name)
 
 int audio_set_stream_volume(AudioKind kind, int index, int percent)
 {
+#ifdef HAVE_OSS
+	if (use_oss())
+		return 0;	/* OSS knows no programs */
+#endif
 	char i[16], v[16];
 	const char *args[] = { kind == AUDIO_OUTPUT ? "set-sink-input-volume" : "set-source-output-volume", i, v, NULL };
 
@@ -652,6 +718,10 @@ int audio_set_stream_volume(AudioKind kind, int index, int percent)
 
 int audio_toggle_stream_mute(AudioKind kind, int index)
 {
+#ifdef HAVE_OSS
+	if (use_oss())
+		return 0;
+#endif
 	char i[16];
 	const char *args[] = { kind == AUDIO_OUTPUT ? "set-sink-input-mute" : "set-source-output-mute", i, "toggle",
 		NULL };
@@ -662,6 +732,10 @@ int audio_toggle_stream_mute(AudioKind kind, int index)
 
 int audio_move_stream(AudioKind kind, int index, int deviceIndex)
 {
+#ifdef HAVE_OSS
+	if (use_oss())
+		return 0;
+#endif
 	char i[16], d[16];
 	const char *args[] = { kind == AUDIO_OUTPUT ? "move-sink-input" : "move-source-output", i, d, NULL };
 
@@ -683,6 +757,10 @@ static size_t subscriberLen;
  */
 int audio_subscribe(void)
 {
+#ifdef HAVE_OSS
+	if (use_oss())
+		return -1;	/* nothing tells: read again now and then */
+#endif
 	char *argv[] = { "pactl", "subscribe", NULL };
 	const char *slave;
 	int master;
@@ -800,6 +878,10 @@ int audio_meter_start(const char *source)
 	audio_meter_stop();
 	if (source == NULL || *source == 0)
 		return -1;
+#ifdef HAVE_OSS
+	if (use_oss())
+		return meterFd = oss_meter_start(source, &meter);
+#endif
 	snprintf(device, sizeof(device), "--device=%s", source);
 	if (pipe(fd) != 0)
 		return -1;
@@ -855,3 +937,358 @@ void audio_meter_stop(void)
 	meter = -1;
 	meterFd = -1;
 }
+
+/* --- FreeBSD without a sound server: OSS, its mixers and virtual_oss ------------ */
+
+#ifdef HAVE_OSS
+/*
+ * Every pcm device of sndstat is an output (play) and an input (rec), as
+ * it can; the volume, the balance and the mute are its mixer's (vol for
+ * the output; rec, else igain or mic, for the input). The default is the
+ * device virtual_oss(8) plays to and records from when it runs (programs
+ * play to its dsp), asked of and changed through its control device; else
+ * the system's, hw.snd.default_unit. No programs playing, no cards: OSS
+ * has neither.
+ */
+#define OSS_SNDSTAT _PATH_DEV "sndstat"
+#define OSS_DSP _PATH_DEV "dsp"
+#define OSS_MIXER _PATH_DEV "mixer"
+#define OSS_PCM "pcm"	/* sndstat's name of a device: pcm0 is dsp0 and mixer0 */
+
+static int oss_active = -1;
+
+static int use_oss(void)
+{
+	if (oss_active < 0)
+		oss_active = !cmd_have("pactl") && access(OSS_SNDSTAT, R_OK) == 0;
+	return oss_active;
+}
+
+/* the unit of "pcm3" or of its device ("/dev/dsp3"), -1 none */
+static int oss_unit(const char *name)
+{
+	const char *p = name;
+
+	if (strncmp(p, OSS_PCM, strlen(OSS_PCM)) == 0)
+		p += strlen(OSS_PCM);
+	else if (strncmp(p, OSS_DSP, strlen(OSS_DSP)) == 0)
+		p += strlen(OSS_DSP);
+	else
+		return -1;
+	return isdigit((unsigned char)*p) ? atoi(p) : -1;
+}
+
+/* virtual_oss running: its control device (open), its dsp, the units it plays to and records from */
+typedef struct {
+	int ctl;
+	char dsp[64];
+	int play, rec;
+} VirtualOss;
+
+static void voss_close(VirtualOss *v)
+{
+	if (v->ctl >= 0)
+		close(v->ctl);
+	v->ctl = -1;
+}
+
+#ifdef HAVE_VIRTUAL_OSS
+/* the devices of an instance as it was started: -t its control device, -d its dsp, named under /dev */
+static int voss_devices(pid_t pid, char *ctl, size_t ctlSize, char *dsp, size_t dspSize)
+{
+	int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_ARGS, (int)pid };
+	char args[1024], *a, *end;
+	size_t len = sizeof(args) - 1;
+
+	ctl[0] = dsp[0] = 0;
+	if (sysctl(mib, 4, args, &len, NULL, 0) != 0)
+		return 0;
+	args[len] = 0;
+	/* one after the other, each ended by a NUL */
+	for (a = args, end = args + len; a < end; a += strlen(a) + 1) {
+		const char *next = a + strlen(a) + 1;
+
+		if (next >= end)
+			break;
+		if (strcmp(a, "-t") == 0 && ctl[0] == 0)
+			snprintf(ctl, ctlSize, "%s%s", next[0] == '/' ? "" : _PATH_DEV, next);
+		else if (strcmp(a, "-d") == 0 && dsp[0] == 0)
+			snprintf(dsp, dspSize, "%s%s", next[0] == '/' ? "" : _PATH_DEV, next);
+	}
+	return ctl[0] != 0;
+}
+
+static int voss_find(VirtualOss *v)
+{
+	int mib[3] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC }, n, i;
+	size_t len = 0;
+	struct kinfo_proc *procs;
+
+	v->ctl = v->play = v->rec = -1;
+	v->dsp[0] = 0;
+	if (sysctl(mib, 3, NULL, &len, NULL, 0) != 0 || (procs = malloc(len += len / 8)) == NULL)
+		return 0;
+	if (sysctl(mib, 3, procs, &len, NULL, 0) != 0)
+		len = 0;
+	n = (int)(len / sizeof(*procs));
+	for (i = 0; i < n && v->ctl < 0; i++) {
+		char ctl[64];
+		struct virtual_oss_system_info info;
+		int version = 0;
+
+		if (strcmp(procs[i].ki_comm, "virtual_oss") != 0 ||
+		    !voss_devices(procs[i].ki_pid, ctl, sizeof(ctl), v->dsp, sizeof(v->dsp)))
+			continue;
+		if ((v->ctl = open(ctl, O_RDWR | O_CLOEXEC)) < 0)
+			continue;
+		memset(&info, 0, sizeof(info));
+		if (ioctl(v->ctl, VIRTUAL_OSS_GET_VERSION, &version) != 0 || version != VIRTUAL_OSS_VERSION ||
+		    ioctl(v->ctl, VIRTUAL_OSS_GET_SYSTEM_INFO, &info) != 0) {
+			voss_close(v);
+			continue;
+		}
+		/* what it sends to (tx) and takes from (rx) */
+		v->play = oss_unit(info.tx_device_name);
+		v->rec = oss_unit(info.rx_device_name);
+	}
+	free(procs);
+	return v->ctl >= 0;
+}
+
+/* the device it plays to (-P) or records from (-R), as virtual_oss_cmd tells it */
+static int voss_use(VirtualOss *v, AudioKind kind, int unit)
+{
+	char options[VIRTUAL_OSS_OPTIONS_MAX];
+
+	snprintf(options, sizeof(options), "%s %s%d", kind == AUDIO_OUTPUT ? "-P" : "-R", OSS_DSP, unit);
+	return ioctl(v->ctl, VIRTUAL_OSS_ADD_OPTIONS, options) == 0;
+}
+#else
+static int voss_find(VirtualOss *v)
+{
+	v->ctl = v->play = v->rec = -1;
+	v->dsp[0] = 0;
+	return 0;
+}
+
+static int voss_use(VirtualOss *v, AudioKind kind, int unit)
+{
+	(void)v;
+	(void)kind;
+	(void)unit;
+	return 0;
+}
+#endif
+
+/* the mixer's level of a channel: left and right in percent; 0 when it has none */
+static int oss_level(int fd, int dev, int *left, int *right)
+{
+	int mask = 0, v = 0;
+
+	if (ioctl(fd, SOUND_MIXER_READ_DEVMASK, &mask) != 0 || !(mask & (1 << dev)) ||
+	    ioctl(fd, MIXER_READ(dev), &v) != 0)
+		return 0;
+	*left = v & 0x7f;
+	*right = (v >> 8) & 0x7f;
+	return 1;
+}
+
+/* the channel of a kind on that mixer: the output's volume, the input's recording level */
+static int oss_channel(int fd, AudioKind kind)
+{
+	static const int out[] = { SOUND_MIXER_VOLUME, SOUND_MIXER_PCM, -1 };
+	static const int in[] = { SOUND_MIXER_RECLEV, SOUND_MIXER_IGAIN, SOUND_MIXER_MIC, -1 };
+	const int *c = kind == AUDIO_OUTPUT ? out : in;
+	int mask = 0;
+
+	if (ioctl(fd, SOUND_MIXER_READ_DEVMASK, &mask) != 0)
+		return -1;
+	for (; *c >= 0; c++)
+		if (mask & (1 << *c))
+			return *c;
+	return -1;
+}
+
+static int oss_mixer(int unit)
+{
+	char path[32];
+
+	snprintf(path, sizeof(path), "%s%d", OSS_MIXER, unit);
+	return open(path, O_RDWR | O_CLOEXEC);
+}
+
+static void oss_device(AudioDevice *d, int unit, const char *desc, AudioKind kind, int isDefault)
+{
+	int fd = oss_mixer(unit), dev, l = 0, r = 0, muted = 0;
+
+	memset(d, 0, sizeof(*d));
+	d->index = unit;
+	snprintf(d->name, sizeof(d->name), "%s%d", OSS_PCM, unit);
+	snprintf(d->desc, sizeof(d->desc), "%s", desc);
+	snprintf(d->channelMap, sizeof(d->channelMap), "front-left,front-right");	/* a mixer's left and right */
+	d->card = -1;
+	d->isDefault = isDefault;
+	if (fd < 0)
+		return;
+	if ((dev = oss_channel(fd, kind)) >= 0 && oss_level(fd, dev, &l, &r)) {
+		d->volume = l > r ? l : r;
+		/* the quieter side lowered: as audio_channel_volumes makes it */
+		d->balance = l == r || d->volume == 0 ? 0 : l < r ? 100 - l * 100 / r : -(100 - r * 100 / l);
+		if (ioctl(fd, SOUND_MIXER_READ_MUTE, &muted) == 0)
+			d->mute = (muted & (1 << dev)) != 0;
+	}
+	close(fd);
+}
+
+static int oss_read(AudioState *s)
+{
+	FILE *f = fopen(OSS_SNDSTAT, "r");
+	char line[256];
+	VirtualOss v;
+	int defUnit = -1, play, rec, i;
+	size_t len = sizeof(defUnit);
+
+	memset(s, 0, sizeof(*s));
+	if (f == NULL)
+		return 0;
+	if (sysctlbyname("hw.snd.default_unit", &defUnit, &len, NULL, 0) != 0)
+		defUnit = -1;
+	play = rec = defUnit;
+	if (voss_find(&v)) {
+		play = v.play;
+		rec = v.rec;
+		voss_close(&v);
+	}
+	while (fgets(line, sizeof(line), f)) {
+		/* "pcm0: <Conexant CX20585 (Right Analog)> (play/rec) default"; virtual_oss's own are not pcm */
+		char desc[160], *lt = strchr(line, '<'), *gt = strrchr(line, '>');
+		int unit = oss_unit(line);
+
+		if (unit < 0 || lt == NULL || gt == NULL || gt < lt)
+			continue;
+		snprintf(desc, sizeof(desc), "%.*s", (int)(gt - lt - 1), lt + 1);
+		if (strstr(gt, "play") && s->nsinks < AUDIO_MAX_DEVICES)
+			oss_device(&s->sinks[s->nsinks++], unit, desc, AUDIO_OUTPUT, unit == play);
+		if (strstr(gt, "rec") && s->nsources < AUDIO_MAX_DEVICES)
+			oss_device(&s->sources[s->nsources++], unit, desc, AUDIO_INPUT, unit == rec);
+	}
+	fclose(f);
+	for (i = 0; i < s->nsinks; i++)
+		if (s->sinks[i].isDefault)
+			snprintf(s->defSink, sizeof(s->defSink), "%s", s->sinks[i].name);
+	for (i = 0; i < s->nsources; i++)
+		if (s->sources[i].isDefault)
+			snprintf(s->defSource, sizeof(s->defSource), "%s", s->sources[i].name);
+	s->ok = s->nsinks + s->nsources > 0;
+	return s->ok;
+}
+
+/* the left and right of a device's channel set; 0 when they could not be */
+static int oss_write(AudioKind kind, const char *name, int left, int right)
+{
+	int fd = oss_mixer(oss_unit(name)), dev, v, ok;
+
+	if (fd < 0)
+		return 0;
+	left = left < 0 ? 0 : left > 100 ? 100 : left;
+	right = right < 0 ? 0 : right > 100 ? 100 : right;
+	v = left | right << 8;
+	ok = (dev = oss_channel(fd, kind)) >= 0 && ioctl(fd, MIXER_WRITE(dev), &v) == 0;
+	close(fd);
+	return ok;
+}
+
+static int oss_set_volume(AudioKind kind, const char *name, int percent, int balance)
+{
+	int l = percent, r = percent;
+
+	if (balance > 0)
+		l = percent * (100 - balance) / 100;
+	else if (balance < 0)
+		r = percent * (100 + balance) / 100;
+	return oss_write(kind, name, l, r);
+}
+
+/* mute 1, unmute 0, toggle -1 */
+static int oss_set_mute(AudioKind kind, const char *name, int mute)
+{
+	int fd = oss_mixer(oss_unit(name)), dev, mask = 0, ok = 0;
+
+	if (fd < 0)
+		return 0;
+	if ((dev = oss_channel(fd, kind)) >= 0 && ioctl(fd, SOUND_MIXER_READ_MUTE, &mask) == 0) {
+		if (mute < 0)
+			mute = !(mask & (1 << dev));
+		mask = mute ? mask | (1 << dev) : mask & ~(1 << dev);
+		ok = ioctl(fd, SOUND_MIXER_WRITE_MUTE, &mask) == 0;
+	}
+	close(fd);
+	return ok;
+}
+
+/* where programs play and record: virtual_oss's device, else the system's (root's to change) */
+static int oss_set_default(AudioKind kind, const char *name)
+{
+	VirtualOss v;
+	int unit = oss_unit(name), ok;
+
+	if (unit < 0)
+		return 0;
+	if (voss_find(&v)) {
+		ok = voss_use(&v, kind, unit);
+		voss_close(&v);
+		return ok;
+	}
+	return sysctlbyname("hw.snd.default_unit", NULL, NULL, &unit, sizeof(unit)) == 0;
+}
+
+/*
+ * The level of an input: a child records it (8 bit, one channel, 8000 a
+ * second, as parec does) from the device, or from virtual_oss's dsp when
+ * that records from it, and writes it on a pipe.
+ */
+#define METER_RATE 8000
+#define METER_FRAGMENTS 4	/* of 2^METER_FRAGMENT_SHIFT bytes: a reading every 16 ms */
+#define METER_FRAGMENT_SHIFT 7
+
+static int oss_meter_start(const char *source, pid_t *child)
+{
+	VirtualOss v;
+	int unit = oss_unit(source), fd[2];
+	char dev[64];
+
+	if (unit < 0 || pipe(fd) != 0)
+		return -1;
+	snprintf(dev, sizeof(dev), "%s%d", OSS_DSP, unit);
+	if (voss_find(&v)) {
+		if (v.rec == unit && v.dsp[0])
+			snprintf(dev, sizeof(dev), "%s", v.dsp);	/* the device is virtual_oss's */
+		voss_close(&v);
+	}
+	*child = fork();
+	if (*child < 0) {
+		close(fd[0]);
+		close(fd[1]);
+		return -1;
+	}
+	if (*child == 0) {
+		int in = open(dev, O_RDONLY), fmt = AFMT_U8, channels = 1, rate = METER_RATE;
+		int frag = METER_FRAGMENTS << 16 | METER_FRAGMENT_SHIFT;
+		unsigned char buf[1 << METER_FRAGMENT_SHIFT];
+		ssize_t n;
+
+		close(fd[0]);
+		if (in < 0 || ioctl(in, SNDCTL_DSP_SETFRAGMENT, &frag) < 0 || ioctl(in, SNDCTL_DSP_SETFMT, &fmt) < 0 ||
+		    fmt != AFMT_U8 || ioctl(in, SNDCTL_DSP_CHANNELS, &channels) < 0 || ioctl(in, SNDCTL_DSP_SPEED, &rate) < 0)
+			_exit(1);
+		while ((n = read(in, buf, sizeof(buf))) > 0)
+			if (write(fd[1], buf, (size_t)n) != n)
+				break;
+		_exit(0);
+	}
+	close(fd[1]);
+	fcntl(fd[0], F_SETFL, fcntl(fd[0], F_GETFL) | O_NONBLOCK);
+	fcntl(fd[0], F_SETFD, FD_CLOEXEC);
+	return fd[0];
+}
+#endif

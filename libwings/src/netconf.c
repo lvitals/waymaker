@@ -365,29 +365,6 @@ void netconf_read_details(NetDetails *d, const char *iface)
 
 /* --- wpa_supplicant, ifconfig, netstat ---------------------------------------- */
 
-/* the system's own programs (/sbin, /usr/sbin): not in every PATH of a session */
-static const char *system_program(const char *name, char *buf, size_t size)
-{
-	static const char *const dirs[] = { "/sbin", "/usr/sbin", "/usr/bin", "/bin", "/usr/local/sbin" };
-	size_t i;
-
-	if (cmd_have(name))
-		return name;
-	for (i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
-		snprintf(buf, size, "%s/%s", dirs[i], name);
-		if (access(buf, X_OK) == 0)
-			return buf;
-	}
-	return name;
-}
-
-static char *run_system(const char *name, const char *const *args, int *status)
-{
-	char buf[256];
-
-	return cmd_run(system_program(name, buf, sizeof(buf)), args, 0, status);
-}
-
 /* the device of a name, added (of type) when missing; NULL when there is no room */
 static NetDevice *device_named(NetState *s, const char *name, const char *type)
 {
@@ -912,7 +889,7 @@ char *netconf_wpa_run(const char *iface, const char *const *args, int *status)
 	for (i = 0; args[i] && n < (int)(sizeof(argv) / sizeof(argv[0])) - 1; i++)
 		argv[n++] = args[i];
 	argv[n] = NULL;
-	out = run_system("wpa_cli", argv, status);
+	out = cmd_run("wpa_cli", argv, 0, status);
 	/* it says FAIL (and exits 0); a socket it may not use: "Failed to connect" */
 	if (out && *status == 0 && (strncmp(out, "FAIL", 4) == 0 || strstr(out, "Failed to connect")))
 		*status = 1;
@@ -1118,7 +1095,7 @@ static int wpa_read(NetState *s)
 	s->backend = NET_BACKEND_WPA;
 	s->networking = 1;
 	{
-		char *ifs = run_system("ifconfig", ifconfig, &st);
+		char *ifs = cmd_run("ifconfig", ifconfig, 0, &st);
 
 		if (ifs && st == 0)
 			netconf_parse_ifconfig(s, ifs);
@@ -1135,7 +1112,7 @@ static int wpa_read(NetState *s)
 	{
 		const char *list[] = { iface, "list", "scan", NULL };
 
-		if ((out = run_system("ifconfig", list, &st)) != NULL && st == 0)
+		if ((out = cmd_run("ifconfig", list, 0, &st)) != NULL && st == 0)
 			netconf_parse_ifconfig_scan(s, bssid, out);
 		free(out);
 	}
@@ -1178,14 +1155,14 @@ static void wpa_read_details(NetDetails *d, const char *iface)
 	static const char *const ifconfig[] = { "-a", NULL };
 	static const char *const netstat[] = { "-rn", "-f", "inet", NULL };
 	int st;
-	char *out = run_system("ifconfig", ifconfig, &st);
+	char *out = cmd_run("ifconfig", ifconfig, 0, &st);
 	FILE *f;
 
 	memset(d, 0, sizeof(*d));
 	if (out && st == 0)
 		netconf_parse_ifconfig_details(d, iface, out);
 	free(out);
-	if ((out = run_system("netstat", netstat, &st)) != NULL && st == 0)
+	if ((out = cmd_run("netstat", netstat, 0, &st)) != NULL && st == 0)
 		netconf_parse_gateway(d, iface, out);
 	free(out);
 	if ((f = fopen("/etc/resolv.conf", "r")) != NULL) {

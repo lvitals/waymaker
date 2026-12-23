@@ -28,7 +28,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 #ifdef HAVE_ACPI_SYSCTL
 #include <sys/types.h>
 #include <sys/sysctl.h>
@@ -138,9 +137,7 @@ static int apm_number(const char *option)
 {
 	const char *args[] = { option, NULL };
 	int status = 1, v = -1;
-	/* in /usr/sbin, not in every PATH of a session */
-	const char *apm = cmd_have("apm") || access("/usr/sbin/apm", X_OK) != 0 ? "apm" : "/usr/sbin/apm";
-	char *out = cmd_run(apm, args, 0, &status);
+	char *out = cmd_run("apm", args, 0, &status);
 
 	if (out && status == 0 && sscanf(out, "%d", &v) != 1)
 		v = -1;

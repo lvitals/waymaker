@@ -461,6 +461,15 @@ Bool WMHasSoundServerClient(void)
 	return hasProgram("pactl");
 }
 
+Bool WMHasSoundSettings(void)
+{
+#ifdef __FreeBSD__
+	if (!*sysroot && access("/dev/sndstat", R_OK) == 0)
+		return True;	/* OSS: the mixers themselves */
+#endif
+	return WMHasSoundServerClient();
+}
+
 Bool WMHasNetworkManagerClient(void)
 {
 	return hasProgram("nmcli");
@@ -505,7 +514,7 @@ WMDockAppState WMDockAppCheck(const WMDockAppInfo *app, const char **why)
 			missing = N_("This computer has no battery");
 		break;
 	case WMNeedSoundServer:
-		if (!WMHasSoundServerClient())
+		if (!WMHasSoundSettings())
 			missing = N_("Needs pactl (PulseAudio or PipeWire)");
 		break;
 	case WMNeedBluetooth:

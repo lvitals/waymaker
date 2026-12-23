@@ -254,6 +254,27 @@ static void testZoomFits(void)
 	}
 }
 
+#ifdef __FreeBSD__
+/* FreeBSD without a sound server: the pcm devices and their mixers (OSS), one default of each kind */
+static void testOss(void)
+{
+	static AudioState s;
+	int i, defaults = 0;
+
+	if (!audio_read(&s, 1))
+		return;	/* no sound card, or pactl (PulseAudio) answers instead */
+	CHECK(s.nsinks + s.nsources > 0 && s.nplays == 0 && s.nrecs == 0);
+	for (i = 0; i < s.nsinks; i++) {
+		CHECK(s.sinks[i].volume >= 0 && s.sinks[i].volume <= 100);
+		CHECK(s.sinks[i].balance >= -100 && s.sinks[i].balance <= 100);
+		defaults += s.sinks[i].isDefault;
+	}
+	CHECK(defaults <= 1);
+	CHECK(defaults == 0 || audio_default(&s, AUDIO_OUTPUT) != NULL);
+	CHECK(audio_read_cards(&s) && s.ncards == 0);
+}
+#endif
+
 int main(void)
 {
 	RUN(testParse);
@@ -263,5 +284,8 @@ int main(void)
 	RUN(testEventShown);
 	RUN(testPictures);
 	RUN(testZoomFits);
+#ifdef __FreeBSD__
+	RUN(testOss);
+#endif
 	return testsDone();
 }

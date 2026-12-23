@@ -105,6 +105,7 @@ Bool WMHasLid(void);	/* a laptop's lid that tells when it closes */
 Bool WMIsWritableDisk(const char *path);
 Bool WMHasWritableDisk(void);
 Bool WMHasSoundServerClient(void);	/* pactl */
+Bool WMHasSoundSettings(void);	/* pactl, or OSS's mixers on FreeBSD (audio.c) */
 Bool WMHasNetworkManagerClient(void);	/* nmcli */
 Bool WMHasNetworkSettings(void);	/* nmcli, or wpa_supplicant's control socket (the BSDs) */
 Bool WMHasPowerProfiles(void);	/* a power profiles service answers on the system bus (WMReadPowerProfiles) */

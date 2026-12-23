@@ -6850,6 +6850,7 @@ static void createKeyboard(void)
 #define SOUND_ROW 30
 #define SOUND_TOUCHED_MS 700	/* a slider moved: what the server says waits that long */
 #define SOUND_APPLY_MS 40	/* a slider moving: its value sent that often */
+#define SOUND_POLL_MS 1000	/* nothing tells of changes (OSS): read again so often while shown */
 
 typedef struct {
 	WMFrame *frame;
@@ -6887,6 +6888,7 @@ static struct {
 	long touched;
 	int subFd;
 	WMHandlerID subHandler, meterHandler, refreshTimer, applyTimer;
+	WMHandlerID pollTimer;	/* nothing tells of changes (OSS): read again now and then */
 	char meterSource[160];
 	int meterShown;
 } snd = { .subFd = -1 };
@@ -7328,6 +7330,16 @@ static void soundEvent(int fd, int mask, void *data)
 		soundRefreshSoon();
 }
 
+static void soundRefresh(void);
+
+/* without pactl subscribe: what changed elsewhere (the Dock's wheel), read every second; not while a slider moves */
+static void soundPoll(void *data)
+{
+	(void)data;
+	if (snd.applyTimer == NULL)
+		soundRefresh();
+}
+
 static void soundRefresh(void)
 {
 	if (!snd.created)
@@ -7378,12 +7390,17 @@ static void soundShown(Bool shown)
 	if (!shown) {
 		soundMeterStop();
 		soundSubscribeStop();
+		if (snd.pollTimer)
+			WMDeleteTimerHandler(snd.pollTimer);
+		snd.pollTimer = NULL;
 		return;
 	}
 	if (!wp.headless && !snd.noPactl) {
 		snd.subFd = audio_subscribe();
 		if (snd.subFd >= 0)
 			snd.subHandler = WMAddInputHandler(snd.subFd, WIReadMask, soundEvent, NULL);
+		else if (snd.pollTimer == NULL)
+			snd.pollTimer = WMAddPersistentTimerHandler(SOUND_POLL_MS, soundPoll, NULL);
 	}
 	soundRefresh();
 }
@@ -8201,7 +8218,7 @@ static void createSound(void)
 	snd.created = True;
 	snd.shown = False;
 	snd.napps = 0;
-	snd.noPactl = !WMHasSoundServerClient();
+	snd.noPactl = !WMHasSoundSettings();
 	soundFill();
 }
 
