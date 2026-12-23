@@ -125,12 +125,15 @@ static void tones_release(Tones *k)
  * and 14, 6 pixels above the bottom; three for a docked application that
  * does not run, the first one alone (as its HIDDENDOT) for one that runs.
  */
-/* a round dot, its edge smoothed: each pixel as much of it as the disc covers (5x5 samples) */
-static void paint_disc(WMPainter *p, WMColor *c, double cx, double cy, double r)
+/*
+ * a round dot, its edge smoothed: each pixel as much of it as the disc covers (5x5 samples);
+ * nothing at or under the line `below` (the tile's relief)
+ */
+static void paint_disc(WMPainter *p, WMColor *c, double cx, double cy, double r, int below)
 {
 	int x, y, sx, sy;
 
-	for (y = (int)floor(cy - r); y <= (int)ceil(cy + r); y++)
+	for (y = (int)floor(cy - r); y <= (int)ceil(cy + r) && y < below; y++)
 		for (x = (int)floor(cx - r); x <= (int)ceil(cx + r); x++) {
 			int in = 0;
 
@@ -193,7 +196,8 @@ static double dots_lift(WMScreen *scr, int size)
 
 #define PRESS_SHIFT 1	/* pressed: the icon and its marks a pixel down and right, sunk in as Window Maker's */
 
-/* shift: pressed, the dots go down and right with the icon (PRESS_SHIFT) */
+/* shift: pressed, the dots go down and right with the icon (PRESS_SHIFT); their engraving kept off the
+ * tile's 2 pixel relief under them, which does not move */
 static void paint_dots(WMPainter *p, int size, int count, const Tones *k, WMColor *accent, int shift)
 {
 	double m = size / 64.0, r = 1.5 * m, y = size - 4.5 * m + shift;	/* in the strip under the icon, clear of it */
@@ -204,11 +208,11 @@ static void paint_dots(WMPainter *p, int size, int count, const Tones *k, WMColo
 		double x = (5.5 + 5.0 * i) * m + shift;
 
 		if (accent) {
-			paint_disc(p, accent, x, y, r + 0.3 * m);
+			paint_disc(p, accent, x, y, r + 0.3 * m, size - 2);
 			continue;
 		}
-		paint_disc(p, k->dotLight, x + 0.6 * m, y + 0.6 * m, r);
-		paint_disc(p, k->dotDark, x, y, r);
+		paint_disc(p, k->dotLight, x + 0.6 * m, y + 0.6 * m, r, size - 2);
+		paint_disc(p, k->dotDark, x, y, r, size - 2);
 	}
 }
 
@@ -567,7 +571,8 @@ static void paint_running_mark(WMPainter *p, int size, int flags, const Tones *t
 	if (flags & WMTileRunningDot)
 		paint_dots(p, size, 1, tones, accent, shift);
 	if (flags & WMTileRunningMark)
-		WMPaintFillRect(p, ink, (size - w) / 2 + shift, y + shift, (unsigned)w, (unsigned)h);
+		WMPaintFillRect(p, ink, (size - w) / 2 + shift, y + shift, (unsigned)w,
+				(unsigned)WMIN(h, size - 2 - (y + shift)));	/* off the relief under it */
 	/* the line around it follows the tile's edge, which does not move */
 	if (outline)
 		paint_outline(p, size, flags, ink);

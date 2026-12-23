@@ -21,7 +21,7 @@
 #define NEXT_MENU 0xb3151a04u
 #define NEXT_TITLE 0xa7764b09u
 #define NEXT_RESIZEBAR 0x23553b9du
-#define NEXT_DOCK 0x0d77868eu
+#define NEXT_DOCK 0x0e31d26eu
 #define NEXT_OSD 0x6511bb7du
 
 /* the window that has the keyboard (event.c) */
