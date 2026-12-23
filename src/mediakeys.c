@@ -14,12 +14,16 @@
  * Held, they repeat at the keyboard's rate. Each change shows the on-screen
  * display (osd.c).
  *
- * The sound is the system's through pactl (PulseAudio or PipeWire), as the
- * dockapp wayaudio does: nothing is linked. The screen is the backlight
- * the firmware gives (else the platform's, else the GPU's), the keyboard
- * the LED whose function is kbd_backlight; written in /sys when the user
- * may, else through systemd-logind (busctl ... SetBrightness), which lets
- * the user of the session do it.
+ * FreeBSD: a ThinkPad's Fn+Home and Fn+End reach no keyboard there; acpi_ibm
+ * tells devd(8) (notify 0x10 and 0x11, with dev.acpi_ibm.0.events=1), and
+ * they are read from its socket as the brightness keys.
+ *
+ * The sound is the system's as the dockapp wayaudio reads it (WAudio.h):
+ * pactl (PulseAudio or PipeWire), else OSS on the BSDs; nothing is linked.
+ * The screen is the backlight the firmware gives (else the platform's, else
+ * the GPU's), the keyboard the LED whose function is kbd_backlight; written
+ * in /sys when the user may, else through systemd-logind (busctl ...
+ * SetBrightness), which lets the user of the session do it.
  *
  * Those programs run in a child process, one job after the other, so the
  * compositor never waits for them.
@@ -36,11 +40,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __FreeBSD__
+#include <sys/socket.h>
+#include <sys/un.h>
+#endif
 #include <sys/wait.h>
 #include <unistd.h>
 #include <wlr/types/wlr_keyboard.h>
 #include <wlr/util/log.h>
 
+#include <WINGs/WAudio.h>
 #include <WINGs/WCmdRun.h>
 #include <WINGs/WBacklight.h>
 
@@ -78,44 +87,16 @@ static struct {
 	size_t len;
 } jobs = { .fd = -1 };
 
-/* the first percentage of pactl's "Volume: front-left: 32768 /  50% / -18.06 dB, ..." */
-static int parse_percent(const char *text)
+/* the default output's (AUDIO_OUTPUT) or input's volume and mute now; false: no sound to read */
+static bool sound_now(AudioKind kind, AudioDevice *out)
 {
-	const char *pct = text ? strchr(text, '%') : NULL;
-	const char *q = pct;
+	static AudioState s;	/* large: not on the stack */
+	const AudioDevice *d;
 
-	if (pct == NULL)
-		return -1;
-	while (q > text && q[-1] >= '0' && q[-1] <= '9')
-		q--;
-	return q == pct ? -1 : atoi(q);
-}
-
-static int pactl_volume(const char *what, const char *target)
-{
-	const char *args[] = { what, target, NULL };
-	char *out = cmd_run("pactl", args, 0, NULL);
-	int v = parse_percent(out);
-
-	free(out);
-	return v;
-}
-
-static bool pactl_muted(const char *what, const char *target)
-{
-	const char *args[] = { what, target, NULL };
-	char *out = cmd_run("pactl", args, 0, NULL);
-	bool muted = out && strstr(out, "yes");
-
-	free(out);
-	return muted;
-}
-
-static void pactl(const char *what, const char *target, const char *value)
-{
-	const char *args[] = { what, target, value, NULL };
-
-	free(cmd_run("pactl", args, 0, NULL));
+	if (!audio_read(&s, 0) || (d = audio_default(&s, kind)) == NULL)
+		return false;
+	*out = *d;
+	return true;
 }
 
 /* in the child: does the job, writes "percent muted" for the display */
@@ -123,12 +104,13 @@ static void job_child(const struct job *job, int fd)
 {
 	char line[64] = "";
 	int v, now;
+	AudioDevice d;
 
 	switch (job->kind) {
 	case JOB_VOLUME:
-		now = v = pactl_volume("get-sink-volume", "@DEFAULT_SINK@");
-		if (v < 0)
+		if (!sound_now(AUDIO_OUTPUT, &d))
 			break;
+		now = v = d.volume;
 		/* to the next multiple of the step, then by steps */
 		if (job->steps > 0)
 			v = (v / VOLUME_STEP + job->steps) * VOLUME_STEP;
@@ -138,27 +120,23 @@ static void job_child(const struct job *job, int fd)
 		if (job->steps > 0 && v > job->loudest)
 			v = now > job->loudest ? now : job->loudest;
 		v = v < 0 ? 0 : v;
-		{
-			char value[16];
-
-			snprintf(value, sizeof(value), "%d%%", v);
-			pactl("set-sink-volume", "@DEFAULT_SINK@", value);
-		}
+		audio_set_volume(AUDIO_OUTPUT, d.name, v);
 		/* changing the volume unmutes */
-		if (v > 0)
-			pactl("set-sink-mute", "@DEFAULT_SINK@", "0");
-		snprintf(line, sizeof(line), "%d %d\n", v, pactl_muted("get-sink-mute", "@DEFAULT_SINK@"));
+		if (v > 0 && d.mute && audio_set_mute(AUDIO_OUTPUT, d.name, 0))
+			d.mute = 0;
+		snprintf(line, sizeof(line), "%d %d\n", v, d.mute);
 		break;
 	case JOB_MUTE:
-		pactl("set-sink-mute", "@DEFAULT_SINK@", "toggle");
-		snprintf(line, sizeof(line), "%d %d\n", pactl_volume("get-sink-volume", "@DEFAULT_SINK@"),
-			 pactl_muted("get-sink-mute", "@DEFAULT_SINK@"));
+	case JOB_MIC_MUTE: {
+		AudioKind kind = job->kind == JOB_MUTE ? AUDIO_OUTPUT : AUDIO_INPUT;
+
+		if (!sound_now(kind, &d))
+			break;
+		audio_toggle_mute(kind, d.name);
+		if (sound_now(kind, &d))
+			snprintf(line, sizeof(line), "%d %d\n", d.volume, d.mute);
 		break;
-	case JOB_MIC_MUTE:
-		pactl("set-source-mute", "@DEFAULT_SOURCE@", "toggle");
-		snprintf(line, sizeof(line), "%d %d\n", pactl_volume("get-source-volume", "@DEFAULT_SOURCE@"),
-			 pactl_muted("get-source-mute", "@DEFAULT_SOURCE@"));
-		break;
+	}
 	case JOB_BRIGHTNESS: {
 		char value[16];
 		const char *args[] = { "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto",
@@ -493,7 +471,8 @@ static bool act(enum action a)
 	case VOLUME_DOWN:
 	case VOLUME_MUTE:
 	case MIC_MUTE:
-		if (!cmd_have("pactl"))
+		/* no sound server, no OSS (/dev/sndstat): the key goes to the client */
+		if (!cmd_have("pactl") && access("/dev/sndstat", R_OK) != 0)
 			return false;
 		job.kind = a == VOLUME_MUTE ? JOB_MUTE : a == MIC_MUTE ? JOB_MIC_MUTE : JOB_VOLUME;
 		job.steps = a == VOLUME_UP ? 1 : -1;
@@ -559,10 +538,92 @@ static int repeat_tick(void *data)
 	return 0;
 }
 
+#ifdef __FreeBSD__
+/* --- FreeBSD: a ThinkPad's brightness keys through devd(8) ------------------------- */
+
+#define DEVD_SOCKET "/var/run/devd.seqpacket.pipe"
+#define DEVD_RETRY 10000	/* ms: devd restarted, or not yet running */
+
+static struct {
+	int fd;
+	struct wl_event_source *source, *retry;
+} devd = { .fd = -1 };
+
+static void devd_open(void);
+
+/* "!system=ACPI subsystem=IBM type=\_SB_.PCI0.LPC_.EC__.HKEY notify=0x10": Fn+Home, 0x11 Fn+End */
+static void devd_event(const char *line)
+{
+	const char *n;
+
+	if (strncmp(line, "!system=ACPI ", 13) != 0 || strstr(line, " subsystem=IBM ") == NULL ||
+	    (n = strstr(line, " notify=")) == NULL)
+		return;
+	switch (strtol(n + 8, NULL, 0)) {
+	case 0x10: act(SCREEN_UP); break;
+	case 0x11: act(SCREEN_DOWN); break;
+	default: break;
+	}
+}
+
+static int devd_readable(int fd, uint32_t mask, void *data)
+{
+	char buf[1024];
+	ssize_t n;
+
+	(void)data;
+	while ((n = recv(fd, buf, sizeof(buf) - 1, 0)) > 0) {
+		buf[n] = 0;
+		devd_event(buf);
+	}
+	if ((mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR)) || n == 0) {
+		/* devd went away: again later */
+		wl_event_source_remove(devd.source);
+		devd.source = NULL;
+		close(devd.fd);
+		devd.fd = -1;
+		if (devd.retry)
+			wl_event_source_timer_update(devd.retry, DEVD_RETRY);
+	}
+	return 0;
+}
+
+static int devd_retry(void *data)
+{
+	(void)data;
+	devd_open();
+	return 0;
+}
+
+static void devd_open(void)
+{
+	struct wl_event_loop *loop = wl_display_get_event_loop(jobs.server->display);
+	struct sockaddr_un addr = { .sun_family = AF_UNIX };
+	int fd = socket(AF_UNIX, SOCK_SEQPACKET, 0);
+
+	if (devd.retry == NULL)
+		devd.retry = wl_event_loop_add_timer(loop, devd_retry, NULL);
+	snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", DEVD_SOCKET);
+	if (fd >= 0 && fcntl(fd, F_SETFD, FD_CLOEXEC) == 0 && fcntl(fd, F_SETFL, O_NONBLOCK) == 0 &&
+	    connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0 &&
+	    (devd.source = wl_event_loop_add_fd(loop, fd, WL_EVENT_READABLE, devd_readable, NULL)) != NULL) {
+		devd.fd = fd;
+		return;
+	}
+	if (fd >= 0)
+		close(fd);
+	if (devd.retry)
+		wl_event_source_timer_update(devd.retry, DEVD_RETRY);
+}
+#endif
+
 /* the server the jobs and the OSD belong to: before any key, idle.c dims the screen through here */
 void mediakeys_init(struct wm_server *server)
 {
 	jobs.server = server;
+#ifdef __FreeBSD__
+	devd_open();	/* a ThinkPad's brightness keys */
+#endif
 }
 
 bool mediakeys_press(struct wm_server *server, struct wlr_keyboard *kb, uint32_t keycode, xkb_keysym_t sym)

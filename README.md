@@ -89,6 +89,15 @@ sudo pw groupmod video -m wdm,$USER
 sudo service dbus start; sudo service seatd start; sudo service wdm start
 ```
 
+On a ThinkPad, Fn+Home and Fn+End (the brightness) reach no keyboard on
+FreeBSD: `acpi_ibm` tells devd, and the compositor reads them there.
+
+```
+sudo sysrc kld_list+=acpi_ibm
+sudo sh -c 'echo dev.acpi_ibm.0.events=1 >> /etc/sysctl.conf'
+sudo kldload acpi_ibm; sudo sysctl dev.acpi_ibm.0.events=1
+```
+
 Without systemd there is no session bus at login: Waymaker starts one of its
 own, shared by every program of the session.
 
@@ -175,8 +184,10 @@ At run time three dockapps call programs of the system, when they are
 there (nothing is linked): `wayaudio` runs `pactl` (PulseAudio or
 PipeWire), the Network Settings of `waynetwork` run `nmcli`
 (NetworkManager) and `waybluetooth` runs `bluetoothctl` (BlueZ); the
-compositor's media keys run `pactl` for the volume and, when /sys is not
-writable by the user, `busctl` (systemd-logind) for the brightness; see
+compositor's media keys run `pactl` for the volume (OSS on the BSDs
+without a sound server) and, when /sys is not writable by the user,
+`busctl` (systemd-logind) for the brightness (`backlight` on FreeBSD,
+`wsconsctl` on OpenBSD and NetBSD); see
 [apps/dockapps/README.md](apps/dockapps/README.md#runtime-dependencies). WPrefs' Power Mode
 talks to the power profiles service on the system bus, Waymaker's
 `wmpowerd`; see [Power mode](#power-mode).
