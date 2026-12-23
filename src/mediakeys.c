@@ -445,17 +445,24 @@ void mediakeys_screen_restore(void)
 
 /*
  * Without /sys (the BSDs): the system's own programs set it (backlight(8),
- * wsconsctl(8): WBacklight.h), in percent; false when none answers.
+ * wsconsctl(8): WBacklight.h), in percent; false when none answers. The
+ * system takes the nearest of the hardware's levels and tells that one:
+ * asked 55, it may tell 54, and 54 a step up is 55 again, the light never
+ * brighter. What was asked last stands for it while the light reads less
+ * than a step off it.
  */
 static bool program_light_step(WMLightKind kind, int direction, int step, bool keep_lit, enum wm_osd_kind osd)
 {
-	int pct = WMLightGet(kind), want;
+	static int asked[2] = { -1, -1 };	/* [screen, keyboard] */
+	int pct = WMLightGet(kind), want, *last = &asked[kind == WMLightScreen ? 0 : 1];
 
 	if (pct < 0)
 		return false;
+	if (*last >= 0 && abs(pct - *last) < step)
+		pct = *last;
 	want = direction > 0 ? (pct / step + 1) * step : ((pct + step - 1) / step - 1) * step;
 	want = want < (keep_lit ? 1 : 0) ? (keep_lit ? 1 : 0) : want > 100 ? 100 : want;
-	WMLightSet(kind, want);
+	*last = WMLightSet(kind, want) ? want : -1;
 	osd_show(jobs.server, osd, want, false);
 	return true;
 }

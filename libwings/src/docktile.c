@@ -597,31 +597,57 @@ static WMColor *toward_face(WMScreen *scr, const Tones *k, WMColor *c, double t)
 /*
  * The curve follows the tile's border: its two outer lines (a light tile's
  * rim and white edge, or the relief's lines) taken from the middle of the
- * straight edge, the top's at the top corners, the bottom's at the bottom ones
+ * straight edges; at a corner, the top's or the bottom's on the half of the
+ * curve nearer it, the side's on the other half, as the relief's lines meet
+ * there (pressed, the bottom's light lines no longer go up the dark left side)
  */
+#define ROUND_SIDE_MAX 64	/* the corner's square, at most (a radius of 6 / 64 of a 256 pixel tile: 26) */
+
 static void round_outer_corners(WMPainter *p, uint32_t *pixels, size_t stride, int size, int flags)
 {
 	static const int corner[4] = { WMTileRoundTopLeft, WMTileRoundTopRight, WMTileRoundBottomLeft,
 				       WMTileRoundBottomRight };
 	double r = corner_radius(p->screen, size);
-	int side = (int)r + 2, i, k;
-	uint32_t line[2][2];	/* [top, bottom][outer, inner] */
+	int side = (int)r + 2, i, k, x, y;
+	uint32_t line[2][2], edge[2][2];	/* [top, bottom] or [left, right], [outer, inner] */
+	uint32_t base[ROUND_SIDE_MAX * ROUND_SIDE_MAX], beside[ROUND_SIDE_MAX * ROUND_SIDE_MAX];
 	size_t row = stride / 4;
 
-	if (r < 2 || size < 8)
+	if (r < 2 || size < 8 || side > ROUND_SIDE_MAX)
 		return;
 	for (k = 0; k < 2; k++) {
 		line[0][k] = pixels[(size_t)k * row + (size_t)(size / 2)];
 		line[1][k] = pixels[(size_t)(size - 1 - k) * row + (size_t)(size / 2)];
+		edge[0][k] = pixels[(size_t)(size / 2) * row + (size_t)k];
+		edge[1][k] = pixels[(size_t)(size / 2) * row + (size_t)(size - 1 - k)];
 	}
 	for (i = 0; i < 4; i++) {
+		int x0 = (i & 1) ? size - side : 0, y0 = (i & 2) ? size - side : 0;
+
 		if (!(flags & corner[i]))
 			continue;
-		WMPainterPushClip(p, (i & 1) ? size - side : 0, (i & 2) ? size - side : 0, (unsigned)side, (unsigned)side);
+		WMPainterPushClip(p, x0, y0, (unsigned)side, (unsigned)side);
 		W_ClearRoundCorners(p, 0, 0, size, size, r);
+		for (y = 0; y < side; y++)
+			memcpy(base + y * side, pixels + (size_t)(y0 + y) * row + (size_t)x0, (size_t)side * 4);
+		/* the side's lines, kept aside; then the top's or the bottom's over the corner as it was */
+		W_PaintRoundRectOutline(p, edge[i & 1][1], 1, 1, size - 2, size - 2, r - 1, 1);
+		W_PaintRoundRectOutline(p, edge[i & 1][0], 0, 0, size, size, r, 1);
+		for (y = 0; y < side; y++) {
+			memcpy(beside + y * side, pixels + (size_t)(y0 + y) * row + (size_t)x0, (size_t)side * 4);
+			memcpy(pixels + (size_t)(y0 + y) * row + (size_t)x0, base + y * side, (size_t)side * 4);
+		}
 		W_PaintRoundRectOutline(p, line[i >> 1][1], 1, 1, size - 2, size - 2, r - 1, 1);
 		W_PaintRoundRectOutline(p, line[i >> 1][0], 0, 0, size, size, r, 1);
 		WMPainterPopClip(p);
+		/* nearer the side than the top or the bottom edge: the side's */
+		for (y = 0; y < side; y++)
+			for (x = 0; x < side; x++) {
+				int dx = (i & 1) ? side - 1 - x : x, dy = (i & 2) ? side - 1 - y : y;
+
+				if (dx < dy)
+					pixels[(size_t)(y0 + y) * row + (size_t)(x0 + x)] = beside[y * side + x];
+			}
 	}
 }
 
