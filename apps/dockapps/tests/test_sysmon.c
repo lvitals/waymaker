@@ -408,6 +408,37 @@ static void testProgramSignal(void)
 	CHECK(waitpid(child, &status, 0) == child && WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL);
 }
 
+#ifdef __FreeBSD__
+/* the system itself on FreeBSD: sysctl, getifaddrs, the processes (no /proc there) */
+static void testFreeBSD(void)
+{
+	static SysCpu c;
+	static SysMem m;
+	static SysNet n;
+	static SysProcs p;
+	int i, self = 0;
+
+	CHECK(sys_cpu_read(&c, ""));
+	CHECK(sys_cpu_read(&c, ""));
+	CHECK(c.ncpu > 0 && c.ncpu <= SYS_MAX_CPUS);
+	CHECK(c.total >= 0 && c.total <= 100);
+	CHECK(c.uptime > 0 && c.tasks > 0 && c.model[0]);
+	CHECK(sys_mem_read(&m, ""));
+	CHECK(m.total > 0 && m.used <= m.total && m.available <= m.total && m.swapFree <= m.swapTotal);
+	CHECK(sys_net_read(&n, "", sys_now()));
+	for (i = 0; i < n.n; i++)
+		CHECK(strncmp(n.ifs[i].name, "lo", 2) != 0);	/* the loopback left out */
+	CHECK(sys_procs_read(&p, "", sys_now(), 1));
+	CHECK(p.processes > 0 && p.memTotal == m.total);
+	/* this test among them, by its own name */
+	for (i = 0; i < p.n; i++)
+		self |= strcmp(p.progs[i].name, "test_sysmon") == 0;
+	CHECK(self);
+	CHECK(sys_procs_signal("", "test_sysmon", 0) >= 1);
+	sys_procs_free(&p);
+}
+#endif
+
 int main(void)
 {
 	snprintf(root, sizeof(root), "/tmp/test-sysmon-XXXXXX");
@@ -423,6 +454,9 @@ int main(void)
 	RUN(testPictures);
 	RUN(testTilesProportional);
 	RUN(testProgramList);
+#ifdef __FreeBSD__
+	RUN(testFreeBSD);
+#endif
 	RUN(testProgramChoose);
 	RUN(testProgramSignal);
 	nftw(root, drop, 16, FTW_DEPTH | FTW_PHYS);

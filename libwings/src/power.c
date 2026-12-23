@@ -1,6 +1,7 @@
 /*
  * power.c -- batteries and power adapters in /sys/class/power_supply (Linux),
- * else as apm(8) tells them (the BSDs: FreeBSD, OpenBSD, NetBSD)
+ * else as ACPI tells them through sysctl (FreeBSD, DragonFly), else as apm(8)
+ * tells them (OpenBSD, NetBSD)
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -15,6 +16,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #define _XOPEN_SOURCE 700	/* lockf, as the dockapps built it */
+#if defined(__FreeBSD__) || defined(__DragonFly__)
+#undef _XOPEN_SOURCE	/* sysctl's types are BSD's, hidden under POSIX alone */
+#define HAVE_ACPI_SYSCTL 1
+#endif
 #include "WINGs/WPowerSupply.h"
 #include "WINGs/WCmdRun.h"
 
@@ -23,6 +28,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#ifdef HAVE_ACPI_SYSCTL
+#include <sys/types.h>
+#include <sys/sysctl.h>
+#endif
 
 #define PATH_LEN 512
 #define VALUE_LEN 64
@@ -128,7 +138,9 @@ static int apm_number(const char *option)
 {
 	const char *args[] = { option, NULL };
 	int status = 1, v = -1;
-	char *out = cmd_run("apm", args, 0, &status);
+	/* in /usr/sbin, not in every PATH of a session */
+	const char *apm = cmd_have("apm") || access("/usr/sbin/apm", X_OK) != 0 ? "apm" : "/usr/sbin/apm";
+	char *out = cmd_run(apm, args, 0, &status);
 
 	if (out && status == 0 && sscanf(out, "%d", &v) != 1)
 		v = -1;
@@ -180,6 +192,76 @@ static void apm_read(PowerSupply *ps)
 	bat->remaining_min = minutes > 0 && bat->status == BATTERY_DISCHARGING ? minutes : -1;
 }
 
+/* --- FreeBSD, DragonFly: ACPI through sysctl (acpi_battery(4)) --------------- */
+
+#ifdef HAVE_ACPI_SYSCTL
+#define ACPI_STATE_DISCHARGING 0x1	/* hw.acpi.battery.state, as acpiio.h has them */
+#define ACPI_STATE_CHARGING 0x2
+#define ACPI_STATE_ABSENT 0x7
+
+static int acpi_number(const char *name, int fallback)
+{
+	int v;
+	size_t len = sizeof(v);
+
+	return sysctlbyname(name, &v, &len, NULL, 0) == 0 && len == sizeof(v) ? v : fallback;
+}
+
+/* all the batteries as one (the kernel adds them up), and the mains power; NULL: no battery */
+PowerSupply *power_supply_create_acpi(void)
+{
+	PowerSupply *ps;
+
+	if (acpi_number("hw.acpi.battery.units", 0) <= 0 ||
+	    acpi_number("hw.acpi.battery.state", ACPI_STATE_ABSENT) == ACPI_STATE_ABSENT)
+		return NULL;
+	ps = calloc(1, sizeof(*ps));
+	if (ps == NULL)
+		return NULL;
+	ps->batteries = calloc(1, sizeof(*ps->batteries));
+	ps->adapters = calloc(1, sizeof(*ps->adapters));
+	if (ps->batteries == NULL || ps->adapters == NULL) {
+		power_supply_destroy(ps);
+		return NULL;
+	}
+	ps->batteries[0].name = str_dup("acpi");	/* path NULL: read through sysctl */
+	ps->batteries[0].capacity = UINT64_MAX;
+	ps->batteries[0].remaining_min = -1;
+	ps->nbatteries = 1;
+	ps->adapters[0].name = str_dup("acpi");
+	ps->nadapters = 1;
+	return ps;
+}
+
+static void acpi_read(PowerSupply *ps)
+{
+	int life = acpi_number("hw.acpi.battery.life", -1), state = acpi_number("hw.acpi.battery.state", -1);
+	int ac = acpi_number("hw.acpi.acline", -1), minutes = acpi_number("hw.acpi.battery.time", -1);
+	Battery *bat = &ps->batteries[0];
+
+	ps->adapters[0].status = ac == 1 ? ADAPTER_ONLINE : ac == 0 ? ADAPTER_OFFLINE : ADAPTER_UNKNOWN;
+	bat->capacity = life >= 0 && life <= 100 ? (uint64_t)life : UINT64_MAX;
+	if (state < 0 || state == ACPI_STATE_ABSENT)
+		bat->status = BATTERY_UNKNOWN;
+	else if (state & ACPI_STATE_CHARGING)
+		bat->status = BATTERY_CHARGING;
+	else if (state & ACPI_STATE_DISCHARGING)
+		bat->status = BATTERY_DISCHARGING;
+	else if (ac == 1)
+		/* on mains power and neither: full, or held short of it (a charge threshold) */
+		bat->status = life >= 100 ? BATTERY_FULL : BATTERY_NOT_CHARGING;
+	else
+		bat->status = BATTERY_UNKNOWN;
+	/* the kernel's estimate (the minutes left while it discharges) */
+	bat->remaining_min = minutes > 0 && bat->status == BATTERY_DISCHARGING ? minutes : -1;
+}
+#else
+PowerSupply *power_supply_create_acpi(void)
+{
+	return NULL;
+}
+#endif
+
 PowerSupply *power_supply_create(const char *dir)
 {
 	PowerSupply *ps;
@@ -187,9 +269,13 @@ PowerSupply *power_supply_create(const char *dir)
 	struct dirent *ent;
 
 	d = opendir(dir);
-	if (d == NULL)
-		/* no /sys (the BSDs): what apm knows, for the system's own directory */
-		return strcmp(dir, POWER_SUPPLY_DIR) == 0 ? power_supply_create_apm() : NULL;
+	if (d == NULL) {
+		/* no /sys (the BSDs), for the system's own directory: what ACPI tells (FreeBSD), else apm */
+		if (strcmp(dir, POWER_SUPPLY_DIR) != 0)
+			return NULL;
+		ps = power_supply_create_acpi();
+		return ps ? ps : power_supply_create_apm();
+	}
 	ps = calloc(1, sizeof(*ps));
 	if (ps == NULL) {
 		closedir(d);
@@ -331,6 +417,12 @@ void power_supply_read(PowerSupply *ps)
 	size_t i;
 
 	if (ps->nbatteries == 1 && ps->batteries[0].path == NULL) {
+#ifdef HAVE_ACPI_SYSCTL
+		if (strcmp(ps->batteries[0].name, "acpi") == 0) {
+			acpi_read(ps);
+			return;
+		}
+#endif
 		apm_read(ps);
 		return;
 	}

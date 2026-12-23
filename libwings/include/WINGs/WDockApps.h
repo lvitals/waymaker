@@ -43,7 +43,7 @@
 
 typedef enum {
 	WMNeedNothing,
-	WMNeedProc,	/* Linux's /proc (the processor, the memory, the network) */
+	WMNeedProc,	/* the processor, the memory, the network: Linux's /proc, FreeBSD's sysctl */
 	WMNeedBattery,
 	WMNeedSoundServer,	/* pactl */
 	WMNeedBluetooth	/* bluetoothctl and an adapter */

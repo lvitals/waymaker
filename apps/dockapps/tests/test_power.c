@@ -312,6 +312,23 @@ static void testApm(void)
 	rmdir(bin);
 }
 
+/* FreeBSD: ACPI through sysctl, when the computer has a battery (a desktop has none) */
+static void testAcpi(void)
+{
+	PowerSupply *ps = power_supply_create_acpi();
+
+#if !defined(__FreeBSD__) && !defined(__DragonFly__)
+	CHECK(ps == NULL);
+#endif
+	if (ps == NULL)
+		return;
+	CHECK(ps->nbatteries == 1 && ps->nadapters == 1 && ps->batteries[0].path == NULL);
+	power_supply_read(ps);
+	CHECK(ps->batteries[0].capacity <= 100);
+	CHECK(ps->batteries[0].status != BATTERY_DISCHARGING || power_supply_status(ps) != ADAPTER_ONLINE);
+	power_supply_destroy(ps);
+}
+
 int main(void)
 {
 	snprintf(root, sizeof(root), "test_power.XXXXXX");
@@ -327,6 +344,7 @@ int main(void)
 	RUN(testDerivedStatus);
 	RUN(testFirmwareQuirks);
 	RUN(testApm);
+	RUN(testAcpi);
 	RUN(testSmoothedRate);
 	RUN(testNoBattery);
 	cleanup();

@@ -1,9 +1,14 @@
 /*
- * sysmon.c -- CPU, memory, network and programs, from /proc and /sys
+ * sysmon.c -- CPU, memory, network and programs, from /proc and /sys;
+ * on FreeBSD from sysctl, getifaddrs, net80211 and the routing socket
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #define _DEFAULT_SOURCE	/* getifaddrs (BSD, Linux) next to POSIX */
+#if defined(__FreeBSD__)
+#undef _XOPEN_SOURCE	/* sysctl's types (u_int, kinfo_proc) are BSD's, hidden under POSIX alone */
+#define SYS_FREEBSD 1
+#endif
 #include "sysmon.h"
 
 #include <ctype.h>
@@ -27,6 +32,33 @@
 #include <linux/netlink.h>
 #include <linux/genetlink.h>
 #include <linux/nl80211.h>
+#endif
+#ifdef SYS_FREEBSD
+#include <sys/types.h>
+#include <sys/ioctl.h>
+#include <sys/param.h>
+#include <sys/sysctl.h>
+#include <sys/resource.h>
+#include <sys/user.h>
+#include <sys/proc.h>
+#include <sys/file.h>
+#include <sys/socketvar.h>
+#include <net/if.h>
+#include <net/if_dl.h>
+#include <net/route.h>
+#include <net80211/ieee80211_ioctl.h>
+#include <netinet/in_pcb.h>
+#include <netinet/tcp_fsm.h>
+#include <netinet/tcp_var.h>
+#include <vm/vm_param.h>
+
+static int bsd_cpu_read(SysCpu *c);
+static int bsd_mem_read(SysMem *m);
+static int bsd_net_read(SysNet *n, double now);
+static int bsd_procs_read(SysProcs *p, double now, int sockets);
+static int bsd_procs_signal(const char *name, int sig);
+/* the system itself (no tree of samples): read from the kernel */
+#define LIVE(root) ((root) == NULL || *(root) == 0)
 #endif
 
 static FILE *open_at(const char *root, const char *path)
@@ -150,6 +182,13 @@ int sys_cpu_read(SysCpu *c, const char *root)
 	char line[512], path[128];
 	int max = -1, i;
 
+#ifdef SYS_FREEBSD
+	if (LIVE(root)) {
+		if (fp)
+			fclose(fp);
+		return bsd_cpu_read(c);
+	}
+#endif
 	if (fp == NULL)
 		return 0;
 	while (fgets(line, sizeof(line), fp)) {
@@ -219,6 +258,13 @@ int sys_mem_read(SysMem *m, const char *root)
 	char line[256], key[64];
 	unsigned long long v, reclaimable = 0;
 
+#ifdef SYS_FREEBSD
+	if (LIVE(root)) {
+		if (fp)
+			fclose(fp);
+		return bsd_mem_read(m);
+	}
+#endif
 	if (fp == NULL)
 		return 0;
 	m->total = m->free = m->available = m->buffers = m->cached = m->shmem = 0;
@@ -492,6 +538,13 @@ int sys_net_read(SysNet *n, const char *root, double now)
 	double dt = n->last > 0 ? now - n->last : 0;
 	int i;
 
+#ifdef SYS_FREEBSD
+	if (LIVE(root)) {
+		if (fp)
+			fclose(fp);
+		return bsd_net_read(n, now);
+	}
+#endif
 	if (fp == NULL)
 		return 0;
 	for (i = 0; i < n->n; i++)
@@ -770,6 +823,10 @@ int sys_procs_read(SysProcs *p, const char *root, double now, int sockets)
 	Sock *socks = NULL;
 	int nsocks = 0;
 
+#ifdef SYS_FREEBSD
+	if (LIVE(root))
+		return bsd_procs_read(p, now, sockets);
+#endif
 	if (p->hz == 0) {
 		p->hz = sysconf(_SC_CLK_TCK);
 		p->pageKb = sysconf(_SC_PAGESIZE) / 1024;
@@ -892,6 +949,10 @@ int sys_procs_signal(const char *root, const char *name, int sig)
 	int reached = 0, err = ESRCH;
 	DIR *d;
 
+#ifdef SYS_FREEBSD
+	if (LIVE(root))
+		return bsd_procs_signal(name, sig);
+#endif
 	snprintf(dir, sizeof(dir), "%s/proc", root);
 	d = opendir(dir);
 	if (d == NULL)
@@ -953,3 +1014,571 @@ void sys_format_uptime(char *buf, size_t size, double seconds)
 	else
 		snprintf(buf, size, "%02ld:%02ld:%02ld", s / 3600, s / 60 % 60, s % 60);
 }
+
+/* --- FreeBSD: sysctl, getifaddrs, the routing socket --------------------- */
+
+#ifdef SYS_FREEBSD
+/* a number of sysctl (int, long or a 64-bit one, as it is); fallback when there is none */
+static long long bsd_number(const char *name, long long fallback)
+{
+	unsigned char buf[8];
+	size_t len = sizeof(buf);
+
+	if (sysctlbyname(name, buf, &len, NULL, 0) != 0)
+		return fallback;
+	if (len == sizeof(int)) {
+		int v;
+
+		memcpy(&v, buf, sizeof(v));
+		return v;
+	}
+	if (len == sizeof(long long)) {
+		long long v;
+
+		memcpy(&v, buf, sizeof(v));
+		return v;
+	}
+	return fallback;
+}
+
+/* the use of a CPU (or of all of them, index SYS_MAX_CPUS) since the last read */
+static void bsd_cpu_use(SysCpu *c, int index, unsigned long long total, unsigned long long idle)
+{
+	if (c->primed && total > c->prevTotal[index]) {
+		unsigned long long dt = total - c->prevTotal[index], di = idle - c->prevIdle[index];
+		double use = 100.0 * (double)(dt - (di < dt ? di : dt)) / (double)dt;
+
+		if (index == SYS_MAX_CPUS)
+			c->total = use;
+		else
+			c->core[index] = use;
+	}
+	c->prevTotal[index] = total;
+	c->prevIdle[index] = idle;
+}
+
+/* the processes (not their threads); NULL when they cannot be read */
+static struct kinfo_proc *bsd_processes(int *n)
+{
+	int mib[3] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC }, tries;
+	struct kinfo_proc *list = NULL;
+
+	*n = 0;
+	/* more of them may start between asking the size and reading them: room to spare, asked again */
+	for (tries = 0; tries < 4; tries++) {
+		size_t len = 0;
+
+		if (sysctl(mib, 3, NULL, &len, NULL, 0) != 0)
+			return NULL;
+		len += len / 8 + sizeof(*list) * 16;
+		free(list);
+		if ((list = malloc(len)) == NULL)
+			return NULL;
+		if (sysctl(mib, 3, list, &len, NULL, 0) == 0) {
+			*n = (int)(len / sizeof(*list));
+			return list;
+		}
+		if (errno != ENOMEM)
+			break;
+	}
+	free(list);
+	return NULL;
+}
+
+/* a temperature of sysctl in tenths of a kelvin ("IK"), in degrees Celsius; -1: none */
+static int bsd_celsius(const char *name)
+{
+	long long dk = bsd_number(name, -1);
+
+	return dk > 2731 ? (int)((dk - 2731 + 5) / 10) : -1;
+}
+
+static int bsd_cpu_read(SysCpu *c)
+{
+	long times[SYS_MAX_CPUS * CPUSTATES];
+	size_t len = sizeof(times);
+	unsigned long long all = 0, allIdle = 0;
+	int ncpu, i, k, n;
+	char name[64];
+	struct kinfo_proc *procs;
+	struct timespec up;
+
+	if (sysctlbyname("kern.cp_times", times, &len, NULL, 0) != 0)
+		return 0;
+	ncpu = (int)(len / (sizeof(long) * CPUSTATES));
+	for (i = 0; i < ncpu; i++) {
+		unsigned long long total = 0, idle = (unsigned long long)times[i * CPUSTATES + CP_IDLE];
+
+		for (k = 0; k < CPUSTATES; k++)
+			total += (unsigned long long)times[i * CPUSTATES + k];
+		bsd_cpu_use(c, i, total, idle);
+		all += total;
+		allIdle += idle;
+	}
+	bsd_cpu_use(c, SYS_MAX_CPUS, all, allIdle);
+	c->ncpu = ncpu;
+	if (c->primed)
+		push(c->history, c->total);
+	c->primed = 1;
+	/* the clock: of each CPU when it says, else of the first (one for the package) */
+	for (i = 0; i < ncpu; i++) {
+		snprintf(name, sizeof(name), "dev.cpu.%d.freq", i);
+		c->mhz[i] = (int)bsd_number(name, i ? c->mhz[0] : 0);
+	}
+	if (getloadavg(c->load, 3) != 3)
+		c->load[0] = c->load[1] = c->load[2] = 0;
+	c->running = c->tasks = 0;
+	if ((procs = bsd_processes(&n)) != NULL) {
+		for (i = 0; i < n; i++) {
+			if (procs[i].ki_flag & P_SYSTEM)
+				continue;	/* the kernel's */
+			c->tasks++;
+			c->running += procs[i].ki_stat == SRUN;
+		}
+		free(procs);
+	}
+	if (clock_gettime(CLOCK_UPTIME, &up) == 0)
+		c->uptime = (double)up.tv_sec + up.tv_nsec / 1e9;
+	/* coretemp(4)'s, amdtemp(4)'s, else ACPI's zone */
+	if ((c->temp = bsd_celsius("dev.cpu.0.temperature")) < 0)
+		c->temp = bsd_celsius("hw.acpi.thermal.tz0.temperature");
+	if (c->model[0] == 0) {
+		char model[128], *r, *w;
+
+		len = sizeof(model);
+		if (sysctlbyname("hw.model", model, &len, NULL, 0) == 0) {
+			model[sizeof(model) - 1] = 0;
+			/* "Intel(R) Core(TM) i5 CPU       M 520  @ 2.40GHz": one space between */
+			for (r = w = model; *r; r++)
+				if (*r != ' ' || (w > model && w[-1] != ' '))
+					*w++ = *r;
+			while (w > model && w[-1] == ' ')
+				w--;
+			*w = 0;
+			snprintf(c->model, sizeof(c->model), "%s", model);
+		}
+	}
+	return 1;
+}
+
+static int bsd_mem_read(SysMem *m)
+{
+	unsigned long long kb = (unsigned long long)getpagesize() / 1024, arc, arcMin;
+	long long pages = bsd_number("vm.stats.vm.v_page_count", -1);
+	int mib[16], i;
+	size_t miblen = sizeof(mib) / sizeof(mib[0]) - 1;
+
+	if (pages <= 0)
+		return 0;
+	m->total = (unsigned long long)pages * kb;
+	m->free = (unsigned long long)bsd_number("vm.stats.vm.v_free_count", 0) * kb;
+	m->buffers = (unsigned long long)bsd_number("vfs.bufspace", 0) / 1024;
+	/* the inactive pages and ZFS's cache (ARC) are given back when programs want them */
+	m->cached = (unsigned long long)(bsd_number("vm.stats.vm.v_inactive_count", 0) +
+					 bsd_number("vm.stats.vm.v_laundry_count", 0)) * kb;
+	arc = (unsigned long long)bsd_number("kstat.zfs.misc.arcstats.size", 0) / 1024;
+	arcMin = (unsigned long long)bsd_number("kstat.zfs.misc.arcstats.c_min", 0) / 1024;
+	m->cached += arc;
+	m->shmem = 0;
+	m->available = m->free + m->cached - (arc > arcMin ? arcMin : arc);
+	if (m->available > m->total)
+		m->available = m->total;
+	m->used = m->total - m->available;
+	/* each swap device: vm.swap_info.N */
+	m->swapTotal = m->swapFree = 0;
+	if (sysctlnametomib("vm.swap_info", mib, &miblen) == 0)
+		for (i = 0;; i++) {
+			struct xswdev xsw;
+			size_t len = sizeof(xsw);
+
+			mib[miblen] = i;
+			if (sysctl(mib, (u_int)miblen + 1, &xsw, &len, NULL, 0) != 0)
+				break;
+			m->swapTotal += (unsigned long long)xsw.xsw_nblks * kb;
+			m->swapFree += (unsigned long long)(xsw.xsw_nblks - xsw.xsw_used) * kb;
+		}
+	push(m->history, m->total ? 100.0 * (double)m->used / (double)m->total : 0);
+	return 1;
+}
+
+/* a Wi-Fi interface (net80211): its network's name and the signal of its access point */
+static void bsd_wireless(SysNetIf *nif)
+{
+	struct ieee80211req ir;
+	unsigned char bssid[IEEE80211_ADDR_LEN];
+	char ssid[IEEE80211_NWID_LEN + 1];
+	union {
+		struct ieee80211req_sta_req req;
+		unsigned char space[sizeof(struct ieee80211req_sta_req) + 512];
+	} sta;
+	int s = socket(AF_INET, SOCK_DGRAM, 0);
+
+	nif->wireless = 0;
+	nif->ssid[0] = 0;
+	nif->quality = -1;
+	if (s < 0)
+		return;
+	memset(&ir, 0, sizeof(ir));
+	snprintf(ir.i_name, sizeof(ir.i_name), "%s", nif->name);
+	ir.i_type = IEEE80211_IOC_SSID;
+	ir.i_data = ssid;
+	ir.i_len = sizeof(ssid) - 1;
+	if (ioctl(s, SIOCG80211, &ir) == 0) {
+		nif->wireless = 1;
+		ssid[ir.i_len >= 0 && ir.i_len < (int)sizeof(ssid) ? ir.i_len : 0] = 0;
+		snprintf(nif->ssid, sizeof(nif->ssid), "%s", ssid);
+	}
+	/* the access point it is on: its station, and the signal it is heard with */
+	ir.i_type = IEEE80211_IOC_BSSID;
+	ir.i_data = bssid;
+	ir.i_len = sizeof(bssid);
+	if (nif->wireless && nif->ssid[0] && ioctl(s, SIOCG80211, &ir) == 0) {
+		memset(&sta, 0, sizeof(sta));
+		memcpy(sta.req.is_u.macaddr, bssid, sizeof(bssid));
+		ir.i_type = IEEE80211_IOC_STA_INFO;
+		ir.i_data = &sta;
+		ir.i_len = sizeof(sta);
+		if (ioctl(s, SIOCG80211, &ir) == 0 && ir.i_len >= (int)sizeof(struct ieee80211req_sta_info)) {
+			/* in halves of a dB over the noise, as ifconfig list sta: -100 dBm nothing, -50 dBm all */
+			int dbm = sta.req.info[0].isi_noise + sta.req.info[0].isi_rssi / 2, q = 2 * (dbm + 100);
+
+			nif->quality = q < 0 ? 0 : q > 100 ? 100 : q;
+		}
+	}
+	close(s);
+}
+
+/* the interface of the default route (IPv4), asked of the routing socket; "" none */
+static void bsd_default_route(char *out, size_t size)
+{
+	struct {
+		struct rt_msghdr h;
+		unsigned char space[512];
+	} m;
+	struct sockaddr_in *dst, *mask;
+	struct sockaddr_dl *ifp;
+	unsigned char *p;
+	pid_t pid = getpid();
+	ssize_t got;
+	int s, a;
+
+	out[0] = 0;
+	if ((s = socket(PF_ROUTE, SOCK_RAW, AF_INET)) < 0)
+		return;
+	memset(&m, 0, sizeof(m));
+	dst = (struct sockaddr_in *)(void *)m.space;
+	mask = dst + 1;
+	ifp = (struct sockaddr_dl *)(void *)(mask + 1);
+	dst->sin_len = mask->sin_len = sizeof(*dst);
+	dst->sin_family = mask->sin_family = AF_INET;
+	ifp->sdl_len = sizeof(*ifp);
+	ifp->sdl_family = AF_LINK;
+	m.h.rtm_msglen = (u_short)(sizeof(m.h) + 2 * sizeof(*dst) + sizeof(*ifp));
+	m.h.rtm_version = RTM_VERSION;
+	m.h.rtm_type = RTM_GET;
+	m.h.rtm_addrs = RTA_DST | RTA_NETMASK | RTA_IFP;
+	m.h.rtm_seq = 1;
+	if (write(s, &m, m.h.rtm_msglen) < 0) {
+		close(s);
+		return;	/* no default route */
+	}
+	do
+		got = read(s, &m, sizeof(m));
+	while (got > 0 && (m.h.rtm_seq != 1 || m.h.rtm_pid != pid || m.h.rtm_type != RTM_GET));
+	close(s);
+	if (got <= 0 || m.h.rtm_errno)
+		return;
+	/* the addresses one after the other, in the order of their bits, each rounded to a long */
+	p = m.space;
+	for (a = 1; a < RTA_IFA && p < (unsigned char *)&m + got; a <<= 1) {
+		struct sockaddr *sa = (struct sockaddr *)(void *)p;
+
+		if (!(m.h.rtm_addrs & a))
+			continue;
+		if (a == RTA_IFP && sa->sa_family == AF_LINK) {
+			struct sockaddr_dl *dl = (struct sockaddr_dl *)(void *)sa;
+
+			if (dl->sdl_nlen > 0 && (size_t)dl->sdl_nlen < size) {
+				memcpy(out, dl->sdl_data, dl->sdl_nlen);
+				out[dl->sdl_nlen] = 0;
+			}
+			return;
+		}
+		p += sa->sa_len ? (sa->sa_len + sizeof(long) - 1) & ~(sizeof(long) - 1) : sizeof(long);
+	}
+}
+
+static int bsd_net_read(SysNet *n, double now)
+{
+	struct ifaddrs *list, *a;
+	double dt = n->last > 0 ? now - n->last : 0;
+	int i;
+
+	if (getifaddrs(&list) != 0)
+		return 0;
+	for (i = 0; i < n->n; i++)
+		n->ifs[i].seen = 0;
+	n->rxRate = n->txRate = 0;
+	/* AF_LINK: an interface's own entry, with its counters (if_data) */
+	for (a = list; a; a = a->ifa_next) {
+		const struct if_data *d = a->ifa_data;
+		SysNetIf *nif;
+
+		if (a->ifa_addr == NULL || a->ifa_addr->sa_family != AF_LINK || d == NULL || (a->ifa_flags & IFF_LOOPBACK))
+			continue;
+		if ((nif = net_find(n, a->ifa_name)) == NULL)
+			continue;
+		nif->seen = 1;
+		if (dt > 0 && d->ifi_ibytes >= nif->rx && d->ifi_obytes >= nif->tx && (nif->rx || nif->tx)) {
+			nif->rxRate = (double)(d->ifi_ibytes - nif->rx) / dt;
+			nif->txRate = (double)(d->ifi_obytes - nif->tx) / dt;
+		} else {
+			nif->rxRate = nif->txRate = 0;
+		}
+		nif->rx = d->ifi_ibytes;
+		nif->tx = d->ifi_obytes;
+		if (dt > 0) {
+			push(nif->rxHistory, nif->rxRate);
+			push(nif->txHistory, nif->txRate);
+		}
+		n->rxRate += nif->rxRate;
+		n->txRate += nif->txRate;
+		/* as Linux's operstate: down when turned off or without its link */
+		snprintf(nif->state, sizeof(nif->state), "%s", !(a->ifa_flags & IFF_UP) ? "down" :
+			 d->ifi_link_state == LINK_STATE_UP ? "up" : d->ifi_link_state == LINK_STATE_DOWN ? "down" : "unknown");
+		nif->speed = d->ifi_link_state == LINK_STATE_UP ? (int)(d->ifi_baudrate / 1000000) : 0;
+	}
+	freeifaddrs(list);
+	for (i = 0; i < n->n;)
+		if (!n->ifs[i].seen) {
+			memmove(&n->ifs[i], &n->ifs[i + 1], sizeof(n->ifs[0]) * (size_t)(n->n - i - 1));
+			n->n--;
+		} else {
+			bsd_wireless(&n->ifs[i]);
+			i++;
+		}
+	bsd_default_route(n->route, sizeof(n->route));
+	net_live(n);
+	n->last = now;
+	return 1;
+}
+
+/* the sockets of TCP (connected, listening) and UDP, known by their kernel address */
+static int bsd_pcblist(const char *name, int tcp, Sock **s, int *n, int *cap)
+{
+	size_t len = 0;
+	char *buf, *p;
+	const struct xinpgen *head;
+
+	if (sysctlbyname(name, NULL, &len, NULL, 0) != 0 || (buf = malloc(len += len / 8)) == NULL)
+		return 0;
+	if (sysctlbyname(name, buf, &len, NULL, 0) != 0) {
+		free(buf);
+		return 0;
+	}
+	head = (const struct xinpgen *)(void *)buf;
+	/* the head, its entries (each says its length), the head again at the end */
+	for (p = buf + head->xig_len; p + sizeof(struct xinpgen) < buf + len;) {
+		const struct xinpcb *inp;
+		unsigned long so;
+		char kind;
+		size_t step;
+
+		if (tcp) {
+			const struct xtcpcb *t = (const struct xtcpcb *)(void *)p;
+
+			if ((step = t->xt_len) == 0)
+				break;
+			inp = &t->xt_inp;
+			if (t->t_state != TCPS_ESTABLISHED && t->t_state != TCPS_LISTEN) {
+				p += step;
+				continue;	/* only connected and listening ones, as on Linux */
+			}
+			kind = t->t_state == TCPS_LISTEN ? 'l' : 't';
+		} else {
+			inp = (const struct xinpcb *)(void *)p;
+			if ((step = inp->xi_len) == 0)
+				break;
+			kind = 'u';
+		}
+		so = (unsigned long)inp->xi_socket.xso_so;
+		if (*n == *cap) {
+			Sock *t = realloc(*s, sizeof(**s) * (size_t)(*cap = *cap ? *cap * 2 : 256));
+
+			if (t == NULL)
+				break;
+			*s = t;
+		}
+		(*s)[*n].inode = so;
+		(*s)[(*n)++].kind = kind;
+		p += step;
+	}
+	free(buf);
+	return 1;
+}
+
+/* the open files of every process: those that are sockets, by process */
+static struct xfile *bsd_files(int *n)
+{
+	int mib[2] = { CTL_KERN, KERN_FILE };
+	size_t len = 0;
+	struct xfile *f;
+
+	*n = 0;
+	if (sysctl(mib, 2, NULL, &len, NULL, 0) != 0 || (f = malloc(len += len / 8)) == NULL)
+		return NULL;
+	if (sysctl(mib, 2, f, &len, NULL, 0) != 0) {
+		free(f);
+		return NULL;
+	}
+	*n = (int)(len / sizeof(*f));
+	return f;
+}
+
+/* the program of a process: its command's base name (kern.proc.args), else the kernel's name for it */
+static void bsd_program_name(const struct kinfo_proc *k, char *out, size_t size)
+{
+	int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_ARGS, k->ki_pid };
+	char args[256], *s, *base;
+	size_t len = sizeof(args) - 1;
+
+	if (sysctl(mib, 4, args, &len, NULL, 0) != 0)
+		len = 0;
+	args[len] = 0;
+	/* the first word, up to a NUL or a space (programs that rewrite their arguments) */
+	for (s = args; *s && *s != ' '; s++)
+		;
+	*s = 0;
+	if (s > args && s[-1] == ':')
+		*--s = 0;	/* "sshd: user [priv]": a title it gave itself */
+	base = strrchr(args, '/');
+	base = base ? base + 1 : args;
+	snprintf(out, size, "%.31s", *base ? base : k->ki_comm);
+}
+
+static int by_file_pid(const void *a, const void *b)
+{
+	pid_t x = ((const struct xfile *)a)->xf_pid, y = ((const struct xfile *)b)->xf_pid;
+
+	return x < y ? -1 : x > y;
+}
+
+static int bsd_procs_read(SysProcs *p, double now, int sockets)
+{
+	struct kinfo_proc *procs;
+	struct SysTicks *ticks = NULL;
+	struct xfile *files = NULL;
+	Sock *socks = NULL;
+	int n, i, nticks = 0, nfiles = 0, nsocks = 0, cap = 0;
+	double dt = p->last > 0 ? now - p->last : 0;
+	SysMem m;
+
+	/* the time a process ran: in microseconds */
+	p->hz = 1000000;
+	p->pageKb = getpagesize() / 1024;
+	if ((procs = bsd_processes(&n)) == NULL)
+		return 0;
+	if (sockets) {
+		bsd_pcblist("net.inet.tcp.pcblist", 1, &socks, &nsocks, &cap);
+		bsd_pcblist("net.inet.udp.pcblist", 0, &socks, &nsocks, &cap);
+		if (nsocks)
+			qsort(socks, (size_t)nsocks, sizeof(*socks), by_inode);
+		if ((files = bsd_files(&nfiles)) != NULL)
+			qsort(files, (size_t)nfiles, sizeof(*files), by_file_pid);
+	}
+	p->n = 0;
+	p->processes = 0;
+	memset(&m, 0, sizeof(m));
+	if (bsd_mem_read(&m))
+		p->memTotal = m.total;
+	ticks = malloc(sizeof(*ticks) * (size_t)(n ? n : 1));
+	for (i = 0; i < n; i++) {
+		const struct kinfo_proc *k = &procs[i];
+		struct SysTicks key, *was;
+		unsigned long long t = (unsigned long long)k->ki_runtime;
+		char name[64];
+		SysProg *g;
+
+		if (k->ki_flag & P_SYSTEM)
+			continue;	/* the kernel's */
+		p->processes++;
+		if (ticks) {
+			ticks[nticks].pid = k->ki_pid;
+			ticks[nticks++].ticks = t;
+		}
+		bsd_program_name(k, name, sizeof(name));
+		if ((g = prog_find(p, name)) == NULL)
+			continue;
+		if (g->count++ == 0 || k->ki_pid < g->pid)
+			g->pid = k->ki_pid;
+		g->rss += (unsigned long long)k->ki_rssize * (unsigned long long)p->pageKb;
+		if (dt > 0) {
+			key.pid = k->ki_pid;
+			was = p->prev ? bsearch(&key, p->prev, (size_t)p->nprev, sizeof(*p->prev), by_pid) : NULL;
+			if (!was || t >= was->ticks)
+				g->cpu += 100.0 * (double)(t - (was ? was->ticks : 0)) / ((double)p->hz * dt);
+		}
+		if (files && nsocks) {
+			struct xfile fkey, *f;
+
+			fkey.xf_pid = k->ki_pid;
+			if ((f = bsearch(&fkey, files, (size_t)nfiles, sizeof(*files), by_file_pid)) == NULL)
+				continue;
+			while (f > files && f[-1].xf_pid == k->ki_pid)
+				f--;
+			for (; f < files + nfiles && f->xf_pid == k->ki_pid; f++) {
+				Sock skey, *hit;
+
+				if (f->xf_type != DTYPE_SOCKET)
+					continue;
+				skey.inode = (unsigned long)f->xf_data;
+				if ((hit = bsearch(&skey, socks, (size_t)nsocks, sizeof(*socks), by_inode)) == NULL)
+					continue;
+				if (hit->kind == 't')
+					g->tcp++;
+				else if (hit->kind == 'l')
+					g->listen++;
+				else
+					g->udp++;
+			}
+		}
+	}
+	free(procs);
+	free(files);
+	free(socks);
+	if (nticks)
+		qsort(ticks, (size_t)nticks, sizeof(*ticks), by_pid);
+	free(p->prev);
+	p->prev = ticks;
+	p->nprev = nticks;
+	p->last = now;
+	return 1;
+}
+
+static int bsd_procs_signal(const char *name, int sig)
+{
+	struct kinfo_proc *procs;
+	int n, i, reached = 0, err = ESRCH;
+
+	if ((procs = bsd_processes(&n)) == NULL)
+		return -1;
+	for (i = 0; i < n; i++) {
+		char prog[64];
+
+		if (procs[i].ki_flag & P_SYSTEM)
+			continue;
+		/* named as bsd_procs_read names them */
+		bsd_program_name(&procs[i], prog, sizeof(prog));
+		if (strcmp(prog, name) != 0)
+			continue;
+		if (kill(procs[i].ki_pid, sig) == 0)
+			reached++;
+		else if (errno != ESRCH)
+			err = errno;
+	}
+	free(procs);
+	if (reached == 0)
+		errno = err;
+	return reached ? reached : -1;
+}
+#endif

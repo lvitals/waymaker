@@ -1,6 +1,6 @@
 /*
  * WPowerSupply.h -- batteries and power adapters, as Linux shows them in
- * /sys/class/power_supply, else as apm(8) tells them (the BSDs)
+ * /sys/class/power_supply, else as ACPI's sysctl (FreeBSD) or apm(8) tells them (the BSDs)
  *
  * The directory is a parameter so the tests can build one of their own.
  *
@@ -72,10 +72,12 @@ typedef struct {
 } PowerSupply;
 
 /* the batteries and adapters in dir (POWER_SUPPLY_DIR); NULL if unreadable. Where the system has no
- * POWER_SUPPLY_DIR (the BSDs), what apm(8) tells: power_supply_create_apm */
+ * POWER_SUPPLY_DIR (the BSDs), what ACPI or apm(8) tells: power_supply_create_acpi, _apm */
 PowerSupply *power_supply_create(const char *dir);
 /* the battery and the mains power as apm -l -a -b -m tell them, NULL: no apm or no battery */
 PowerSupply *power_supply_create_apm(void);
+/* the same as ACPI tells it through sysctl (FreeBSD, DragonFly: hw.acpi.battery), NULL: none or not there */
+PowerSupply *power_supply_create_acpi(void);
 void power_supply_destroy(PowerSupply *ps);
 /* reads their state again */
 void power_supply_read(PowerSupply *ps);

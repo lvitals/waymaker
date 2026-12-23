@@ -364,8 +364,8 @@ Bool WMHasBattery(void)
 
 	snprintf(dir, sizeof(dir), "%s/sys/class/power_supply", sysroot);
 	if ((d = opendir(dir)) == NULL) {
-		/* no /sys (the BSDs): apm says whether there is one */
-		PowerSupply *ps = *sysroot ? NULL : power_supply_create_apm();
+		/* no /sys (the BSDs): ACPI (FreeBSD) or apm says whether there is one */
+		PowerSupply *ps = *sysroot ? NULL : power_supply_create(POWER_SUPPLY_DIR);
 
 		found = ps && ps->nbatteries > 0;
 		if (ps)
@@ -493,6 +493,10 @@ WMDockAppState WMDockAppCheck(const WMDockAppInfo *app, const char **why)
 	}
 	switch (app->need) {
 	case WMNeedProc:
+#ifdef __FreeBSD__
+		if (!*sysroot)
+			break;	/* the dockapps read sysctl there (sysmon.c), no /proc */
+#endif
 		if (!exists("/proc/stat") || !exists("/proc/meminfo") || !exists("/proc/net/dev"))
 			missing = N_("Needs Linux's /proc (not read on this system yet)");
 		break;
