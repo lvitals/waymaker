@@ -19,6 +19,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #if defined(__linux__)
@@ -172,4 +173,19 @@ int wdm_vt_active(void)
 #else
 	return -1;
 #endif
+}
+
+/*
+ * logind (or elogind) lets a compositor take a terminal not shown while
+ * another keeps the one shown: the login screen stays until the session
+ * draws. seatd (the BSDs, Linux without logind) has one active compositor
+ * per seat, bound to the terminal shown when it connects: another is
+ * refused ("seat is VT-bound and has an active client") until that one is
+ * switched away from. There, the next terminal is shown first.
+ */
+int wdm_vt_shared(void)
+{
+	struct stat st;
+
+	return stat("/run/systemd/seats", &st) == 0 && S_ISDIR(st.st_mode);
 }

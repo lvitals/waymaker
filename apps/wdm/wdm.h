@@ -247,6 +247,7 @@ void wdm_vt_activate(int vt);	/* shown, waited for */
 void wdm_vt_switch(int vt);	/* shown, not waited for */
 int wdm_vt_controlled(int vt);	/* a compositor or an X server has it (VT_PROCESS) */
 int wdm_vt_active(void);
+int wdm_vt_shared(void);	/* logind: two compositors on the seat at once; seatd: one, bound to the terminal shown */
 
 /* --- logging --------------------------------------------------------------------- */
 

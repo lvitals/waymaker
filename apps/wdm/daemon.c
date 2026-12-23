@@ -453,6 +453,11 @@ static void startGreeter(Display *dp)
 	}
 	dp->stopping = 0;
 	dp->deferredBegin = 0;
+	/* seatd: the session's compositor lets go of the seat first, the login screen's terminal shown now */
+	if (dp->showLater && !d.nested && dp->vt > 0 && !wdm_vt_shared()) {
+		dp->showLater = 0;
+		wdm_vt_activate(dp->vt);
+	}
 	/* each person's background, theme and keyboard as their desktop has them now (nested: yours) */
 	wdm_share_all_with_greeter();
 	pid = fork();
@@ -701,8 +706,8 @@ static void runWorker(Display *dp, int fd, const char *service, const char *user
 				 * Waymaker alone starts hidden and is shown once it has the
 				 * terminal (handoffStep), the login screen's picture until.
 				 */
-				if (l.readyFd < 0 && sessionVt != dp->vt)
-					wdm_vt_activate(sessionVt);
+				if ((l.readyFd < 0 || !wdm_vt_shared()) && sessionVt != dp->vt)
+					wdm_vt_activate(sessionVt);	/* seatd: the login screen's compositor lets go of the seat first */
 				pid = fork();
 				if (pid == 0) {
 					if (ready[0] >= 0)
