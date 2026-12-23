@@ -71,9 +71,26 @@ none of them on Linux):
 The bus' `system.d` is the one its own `system.conf` names: `/etc/dbus-1`
 on Linux and OpenBSD, `/usr/local/etc/dbus-1` with the ports of FreeBSD and
 DragonFly, `/usr/pkg/etc/dbus-1` with pkgsrc. On FreeBSD and DragonFly, wdm's
-rc.d script goes in `PREFIX/etc/rc.d`, which rc reads only when it is in
-`local_startup` (`/usr/local/etc/rc.d` is, by default): `make install` says
-so when it is not.
+rc.d script goes in `/etc/rc.d` with `PREFIX=/usr`, else in `PREFIX/etc/rc.d`,
+which rc reads only when it is in `local_startup` (`/usr/local/etc/rc.d` is,
+by default): `make install` says so when it is not.
+
+**FreeBSD.** Install in one `PREFIX` only: the rc.d script of another one
+(`/usr/local/etc/rc.d/wdm` beside `/etc/rc.d/wdm`) starts its own, older wdm;
+`sudo make uninstall PREFIX=/usr/local` removes it. wdm needs seatd and the
+system bus, the user `wdm` and the people who log in in the group `video`
+(seatd's), and the graphics driver loaded:
+
+```
+sudo pkg install seatd dbus
+sudo sysrc wdm_enable=YES seatd_enable=YES dbus_enable=YES
+sudo sysrc kld_list+=i915kms            # or amdgpu, radeonkms: drm-kmod's driver for the card
+sudo pw groupmod video -m wdm,$USER
+sudo service dbus start; sudo service seatd start; sudo service wdm start
+```
+
+Without systemd there is no session bus at login: Waymaker starts one of its
+own, shared by every program of the session.
 
 The PAM files and `WDM` are the administrator's: `make install` does not
 write over them, and `make uninstall` leaves them. The others are shared by

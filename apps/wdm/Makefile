@@ -209,17 +209,23 @@ install-user-linux:
 		useradd -r -d /var/lib/wdm -s /sbin/nologin -c "$(GREETER_COMMENT)" $(GREETER_USER); \
 		for g in video seat; do getent group $$g >/dev/null && usermod -a -G $$g $(GREETER_USER); done; true; fi
 
-# FreeBSD and DragonFly: rc.d of the packages' prefix; seatd's group video.
-# rc starts only the scripts of local_startup's directories (/usr/local/etc/rc.d by default)
+# FreeBSD and DragonFly: rc.d of the packages' prefix, /etc/rc.d for PREFIX=/usr
+# (rc reads /etc/rc.d and local_startup's directories, /usr/local/etc/rc.d by
+# default: never /usr/etc/rc.d); seatd's group video.
+# Another installation's script (the other prefix) would start its own wdm: said.
 install-freebsd: install-pam-openpam
-	mkdir -p $(DESTDIR)$(PREFIX)/etc/rc.d
-	sed -e 's|@SBINDIR@|$(SBINDIR)|g' data/rc.d/freebsd > $(DESTDIR)$(PREFIX)/etc/rc.d/wdm
-	chmod 755 $(DESTDIR)$(PREFIX)/etc/rc.d/wdm
-	@if [ -z "$(DESTDIR)" ] && command -v sysrc >/dev/null 2>&1; then \
+	@rcdir=$(PREFIX)/etc/rc.d; [ "$(PREFIX)" != /usr ] || rcdir=$(SYSCONFDIR)/rc.d; \
+	set -x; mkdir -p $(DESTDIR)$$rcdir; \
+	sed -e 's|@SBINDIR@|$(SBINDIR)|g' data/rc.d/freebsd > $(DESTDIR)$$rcdir/wdm; \
+	chmod 755 $(DESTDIR)$$rcdir/wdm; set +x; \
+	if [ -z "$(DESTDIR)" ] && [ "$$rcdir" != $(SYSCONFDIR)/rc.d ] && command -v sysrc >/dev/null 2>&1; then \
 		case " `sysrc -n local_startup 2>/dev/null` " in \
-		*" $(PREFIX)/etc/rc.d "*) ;; \
-		*) echo "wdm: rc does not read $(PREFIX)/etc/rc.d: sysrc local_startup+=\" $(PREFIX)/etc/rc.d\"" ;; \
-		esac; fi
+		*" $$rcdir "*) ;; \
+		*) echo "wdm: rc does not read $$rcdir: sysrc local_startup+=\" $$rcdir\"" ;; \
+		esac; fi; \
+	[ -n "$(DESTDIR)" ] || for f in $(SYSCONFDIR)/rc.d/wdm /usr/local/etc/rc.d/wdm; do \
+		[ "$$f" = "$$rcdir/wdm" ] || [ ! -f "$$f" ] || \
+		echo "wdm: $$f starts another installation's wdm too: make uninstall PREFIX=<its prefix>"; done
 	if [ -z "$(DESTDIR)" ] && [ "`id -u`" = 0 ] && ! id $(GREETER_USER) >/dev/null 2>&1; then \
 		pw useradd $(GREETER_USER) -d /var/db/wdm -s /usr/sbin/nologin -c "$(GREETER_COMMENT)"; \
 		pw groupshow video >/dev/null 2>&1 && pw groupmod video -m $(GREETER_USER); true; fi

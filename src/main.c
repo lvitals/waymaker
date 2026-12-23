@@ -477,6 +477,24 @@ static pid_t start_session_bus(void)
 }
 
 /*
+ * The session's bus already there: the environment's, or the user's bus of
+ * systemd ($XDG_RUNTIME_DIR/bus). Without one (FreeBSD, Linux without
+ * systemd) each program would start a bus of its own (dbus-launch
+ * --autolaunch) with its own services: a keyring for each, its unlock
+ * asked once per program.
+ */
+static bool session_bus_present(void)
+{
+	const char *env = getenv("DBUS_SESSION_BUS_ADDRESS"), *run = getenv("XDG_RUNTIME_DIR");
+	char path[1024];
+
+	if (env && *env)
+		return true;
+	return run && *run && snprintf(path, sizeof(path), "%s/bus", run) < (int)sizeof(path) &&
+	       access(path, F_OK) == 0;
+}
+
+/*
  * Waymaker as the session (not nested): the services the session's bus
  * and systemd start (the portals: the file chooser a browser opens to send
  * a file, screenshots...) are told this display and this desktop, as a
@@ -1164,6 +1182,8 @@ int main(int argc, char **argv)
 	unsetenv("GDK_BACKEND");
 	if ((server.nested || server.screenshot || script) && !shared_bus)
 		bus = start_session_bus();
+	else if (!server.nested && !server.screenshot && !script && !server.greeter && !session_bus_present())
+		bus = start_session_bus();	/* none given to the session: ours, shared by everything inside */
 	else if (!server.nested && !server.screenshot && !script && !server.greeter)
 		share_environment();	/* the session's own bus: its services see this desktop */
 	if (bus > 0) {

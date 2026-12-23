@@ -131,7 +131,7 @@ system. Then the service is enabled as each system does it:
 | Linux, systemd | `lib/systemd/system/wdm.service`, `lib/sysusers.d/wdm.conf` | `systemctl disable display-manager; systemctl enable wdm` |
 | Linux, OpenRC (Alpine, Gentoo, Artix) | `/etc/init.d/wdm` | `rc-update add wdm default` |
 | Linux, runit (Void) | `/etc/sv/wdm/run` | `ln -s /etc/sv/wdm /var/service/` |
-| FreeBSD, DragonFly | `$PREFIX/etc/rc.d/wdm` | `sysrc wdm_enable=YES seatd_enable=YES dbus_enable=YES` |
+| FreeBSD, DragonFly | `$PREFIX/etc/rc.d/wdm` (`/etc/rc.d/wdm` for `PREFIX=/usr`) | `sysrc wdm_enable=YES seatd_enable=YES dbus_enable=YES` |
 | NetBSD | `/etc/rc.d/wdm` | `wdm=YES` in `/etc/rc.conf` |
 | OpenBSD | `/etc/rc.d/wdm` | `rcctl enable wdm` |
 
