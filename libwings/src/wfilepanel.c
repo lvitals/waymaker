@@ -75,7 +75,7 @@
 #define GRID_SEL_INSET 3	/* the tint of a cell chosen in the grid */
 #define GRID_SEL_RADIUS 10
 #define GRID_NAME_GAP 4		/* between a cell's icon and its name */
-#define GRID_NAME_LINES 2	/* the name: at most so many lines */
+#define GRID_NAME_LINES 3	/* the name: at most so many lines */
 #define GRID_BOTTOM 8		/* under the name */
 #define SORT_ARROW 8		/* the arrow of the column sorted by (shown with the pointer over the title) */
 #define SORT_ARROW_GAP 6	/* between the title and it */
@@ -146,7 +146,7 @@ static const int listZooms[] = { 16, 20, 22, 24, 32, 40, 48 };
 
 /* a line of cells of the list or the grid, and a group's title over its lines */
 typedef struct {
-	int first, count, y;	/* its entries (in their order) and its top */
+	int first, count, y, h;	/* its entries (in their order), its top and its height (the grid: that of its longest name) */
 } ViewLine;
 
 typedef struct {
@@ -239,7 +239,7 @@ struct W_FilePanel {
 	WMHandlerID statHandler;	/* the sizes and dates of the folder viewed being read */
 	Bool changedRead;	/* the column view: read again then */
 	int gridSelected;	/* -1: none */
-	int gridColumns, gridCellW, gridCellH;
+	int gridColumns, gridCellW, gridCellH;	/* a cell; its height with a name of the most lines */
 	WMButton *backButton, *forwardButton;
 	char *trail;	/* the deepest folder opened on the way of the one viewed: where forward goes */
 	char *pathTyped;	/* the location bar: what was typed, without the completion */
@@ -260,6 +260,7 @@ struct W_FilePanel {
 	WMButton *menuButton;	/* the menu of the view: zoom, sort, groups, hidden files */
 	WMMenu *viewMenu;
 	WMLabel *statusLabel;	/* what the folder has, what is chosen */
+	char *statusBefore, *statusName, *statusAfter;	/* its text: the name is cut in its middle to leave room for the others */
 	const void *dropTarget;	/* the entry (a folder) of the view a drag is over: shown so */
 	WMArray *dropPaths;	/* dropped on the panel: what, where, and where the menu asking opens */
 	char *dropDir;
@@ -767,6 +768,7 @@ static void paintRoundRect(WMPainter *p, uint32_t color, int x, int y, int w, in
 static WMFilePanel *panelOfList(WMView *view, int *column);
 static char *directoryOfColumn(WMBrowser *bPtr, int column);
 static char *joinPath(const char *dir, const char *name);
+static void paintName(WMPainter *p, WMFont *font, WMColor *color, int x, int y, int w, const char *name);
 
 static void paintFileItem(WMList *lPtr, int index, WMPainter *p, char *text, int state, WMRect *rect)
 {
@@ -823,8 +825,8 @@ static void paintFileItem(WMList *lPtr, int index, WMPainter *p, char *text, int
 		char *shown = displayName(text);
 
 		WMPainterPushClip(p, tx, y, (unsigned)WMAX(1, width), (unsigned)h);
-		WMPaintString(p, panelFont(scr), W_ListItemTextColor(scr, state),
-			      tx, y + (h - (int)WMFontHeight(panelFont(scr))) / 2, shown, -1);
+		paintName(p, panelFont(scr), W_ListItemTextColor(scr, state),
+			  tx, y + (h - (int)WMFontHeight(panelFont(scr))) / 2, width, shown);
 		WMPainterPopClip(p);
 		wfree(shown);
 	}
@@ -2500,6 +2502,8 @@ static void layoutHeader(WMFilePanel *panel)
 	W_InvalidateView(panel->header);
 }
 
+static int lineHeight(WMFilePanel *panel, int first, int count);
+
 /*
  * The entries in lines of cells for the width of the view (one per line
  * in the list), under the title of their group when they are grouped; the
@@ -2557,7 +2561,8 @@ static void layoutGrid(WMFilePanel *panel)
 			panel->lines[panel->lineCount].count = WMIN(cols, end - k);
 			panel->lines[panel->lineCount].y = y;
 			panel->lineCount++;
-			y += panel->gridCellH;
+			panel->lines[panel->lineCount - 1].h = lineHeight(panel, k, WMIN(cols, end - k));
+			y += panel->lines[panel->lineCount - 1].h;
 		}
 		i = end;
 	}
@@ -2576,7 +2581,7 @@ static int lineAtOrAfter(WMFilePanel *panel, int y)
 	while (lo < hi) {
 		int mid = (lo + hi) / 2;
 
-		if (panel->lines[mid].y + panel->gridCellH <= y)
+		if (panel->lines[mid].y + panel->lines[mid].h <= y)
 			lo = mid + 1;
 		else
 			hi = mid;
@@ -2649,40 +2654,94 @@ static void paintElided(WMPainter *p, WMFont *font, WMColor *color, int x, int y
 	}
 }
 
-/* a name under its icon: on one line, else broken on two, the second cut with an ellipsis */
-static void paintGridName(WMPainter *p, WMFont *font, WMColor *color, int x, int y, int w, const char *name)
+/* a name on one line at most w wide: its middle cut when longer, its ending kept */
+static void paintName(WMPainter *p, WMFont *font, WMColor *color, int x, int y, int w, const char *name)
 {
-	int len = (int)strlen(name), first, i, lh = (int)WMFontHeight(font);
-	const char *rest;
-	int restLen;
+	char *line;
 
-	if (WMWidthOfString(font, name, len) <= w) {
-		paintCentered(p, font, color, x, y, w, name, len);
+	if (w <= 0)
 		return;
-	}
-	first = fittingBytes(font, name, len, w);
-	if (first == 0)
-		first = 1;
-	/* rather after a space, a dash, a dot or an underscore past the middle */
-	for (i = first; i > first / 2; i--)
-		if (strchr(" -_.", name[i - 1])) {
-			first = i;
+	line = W_ElidedMiddle(font, name, w);
+	WMPaintString(p, font, color, x, y, line, (int)strlen(line));
+	wfree(line);
+}
+
+/*
+ * The bytes of name on its next line, at most w wide: up to the last space
+ * or dash that fits, else as much as fits (a long word is broken)
+ */
+static int nameLineBytes(WMFont *font, const char *name, int len, int w)
+{
+	int fit = fittingBytes(font, name, len, w), i;
+
+	if (fit == len)
+		return len;
+	if (fit == 0)
+		return WMAX(1, wutf8_next_grapheme(name, (size_t)len));
+	if (name[fit] == ' ')
+		return fit;
+	for (i = fit; i > 0; i--)
+		if (name[i - 1] == ' ' || name[i - 1] == '-')
+			return i;
+	return fit;
+}
+
+/*
+ * A name under its icon, on up to GRID_NAME_LINES lines, the last one with
+ * its middle cut when the rest is longer: the ending is always seen. The
+ * number of lines; p NULL: only counted
+ */
+static int paintGridName(WMPainter *p, WMFont *font, WMColor *color, int x, int y, int w, const char *name)
+{
+	int lh = (int)WMFontHeight(font), lines = 0;
+
+	do {
+		int len = (int)strlen(name);
+
+		if (++lines == GRID_NAME_LINES) {
+			if (p) {
+				char *last = W_ElidedMiddle(font, name, w);
+
+				paintCentered(p, font, color, x, y, w, last, (int)strlen(last));
+				wfree(last);
+			}
 			break;
 		}
-	paintCentered(p, font, color, x, y, w, name, first);
-	rest = name + first;
-	restLen = len - first;
-	if (WMWidthOfString(font, rest, restLen) <= w) {
-		paintCentered(p, font, color, x, y + lh, w, rest, restLen);
-	} else {
-		int cut = fittingBytes(font, rest, restLen, w - WMWidthOfString(font, ellipsis, 3));
-		char *line = wmalloc((size_t)cut + 4);
+		len = nameLineBytes(font, name, len, w);
+		if (p) {
+			int shown = len;
 
-		memcpy(line, rest, (size_t)cut);
-		memcpy(line + cut, ellipsis, 4);
-		paintCentered(p, font, color, x, y + lh, w, line, cut + 3);
-		wfree(line);
-	}
+			while (shown > 0 && name[shown - 1] == ' ')
+				shown--;
+			paintCentered(p, font, color, x, y, w, name, shown);
+		}
+		name += len;
+		while (*name == ' ')
+			name++;
+		y += lh;
+	} while (*name);
+	return lines;
+}
+
+/* the height of an entry's cell of the grid that it takes: less than the cell when its name has fewer lines */
+static int entryHeight(WMFilePanel *panel, FileEntry *e)
+{
+	WMFont *font = panelFont(WMWidgetScreen(panel->win));
+	int lines = paintGridName(NULL, font, NULL, 0, 0, panel->gridCellW - 2 * CELL_INSET, e->shown);
+
+	return panel->gridCellH - (GRID_NAME_LINES - lines) * (int)WMFontHeight(font);
+}
+
+/* the height of a line of the view: a row's, or that of the tallest of its cells */
+static int lineHeight(WMFilePanel *panel, int first, int count)
+{
+	int i, h = 0;
+
+	if (panel->flags.rows)
+		return panel->gridCellH;
+	for (i = first; i < first + count && h < panel->gridCellH; i++)
+		h = WMAX(h, entryHeight(panel, entryAt(panel, i)));
+	return h;
 }
 
 /* 1.2 kB, 3.4 MB...; under a thousand, in bytes */
@@ -2906,7 +2965,7 @@ static void paintRow(WMFilePanel *panel, WMView *view, WMPainter *p, uint32_t ti
 				    CELL_PAD + (icon - (int)ps.width) / 2, y + (rh - (int)ps.height) / 2);
 	}
 	paintEmblems(panel, p, e, CELL_PAD, y + (rh - icon) / 2, icon);
-	paintElided(p, font, text, CELL_PAD + icon + ICON_GAP, ty, nameW - (CELL_PAD + icon + ICON_GAP) - CELL_PAD, e->shown);
+	paintName(p, font, text, CELL_PAD + icon + ICON_GAP, ty, nameW - (CELL_PAD + icon + ICON_GAP) - CELL_PAD, e->shown);
 	if (e->isDir) {
 		/* counted between the events, not while painting: a slow disk does not stop the window */
 		if (e->items == ITEMS_UNKNOWN) {
@@ -2938,7 +2997,7 @@ static void paintCell(WMFilePanel *panel, WMView *view, WMPainter *p, uint32_t t
 
 	if (e->marked || e == panel->dropTarget)
 		paintRoundRect(p, e == panel->dropTarget ? dropTint(view->screen) : tint, x + GRID_SEL_INSET, y + GRID_SEL_INSET,
-			       cw - 2 * GRID_SEL_INSET, ch - 2 * GRID_SEL_INSET, GRID_SEL_RADIUS);
+			       cw - 2 * GRID_SEL_INSET, entryHeight(panel, e) - 2 * GRID_SEL_INSET, GRID_SEL_RADIUS);
 	if (pix) {
 		WMSize s = WMGetPixmapSize(pix);
 
@@ -3398,9 +3457,9 @@ static void showGridEntry(WMFilePanel *panel, int index)
 			y = panel->groups[g].y;
 	if (y - pad < vis.pos.y)
 		WMScrollViewScrollPoint(panel->gridScroll, wmkpoint(0, WMAX(0, y - pad)));
-	else if (panel->lines[l].y + panel->gridCellH > vis.pos.y + (int)vis.size.height)
+	else if (panel->lines[l].y + panel->lines[l].h > vis.pos.y + (int)vis.size.height)
 		WMScrollViewScrollPoint(panel->gridScroll,
-					wmkpoint(0, panel->lines[l].y + panel->gridCellH + pad - (int)vis.size.height));
+					wmkpoint(0, panel->lines[l].y + panel->lines[l].h + pad - (int)vis.size.height));
 }
 
 /* the entry `lines` lines above (negative) or below cur, in its column or the last of a shorter line */
@@ -3681,8 +3740,8 @@ static void gridKey(WMFilePanel *panel, WMEvent *event)
 {
 	int n = entryCount(panel);
 	int cur = panel->gridSelected, next = -2;
-	int rowsInSight = WMAX(1, (int)WMGetScrollViewVisibleRect(panel->gridScroll).size.height /
-			       WMAX(1, panel->gridCellH));
+	WMRect vis = WMGetScrollViewVisibleRect(panel->gridScroll);
+	int rowsInSight = WMAX(1, lineAtOrAfter(panel, vis.pos.y + (int)vis.size.height) - lineAtOrAfter(panel, vis.pos.y));
 	Bool shift = (event->state & ShiftMask) != 0;
 
 	if ((event->state & ControlMask) && !(event->state & (Mod1Mask | Mod4Mask)) &&
@@ -3793,7 +3852,7 @@ static int entryHitAt(WMFilePanel *panel, int x, int y)
 		int tw = WMIN(WMWidthOfString(font, e->shown, (int)strlen(e->shown)), panel->gridCellW - 2 * CELL_INSET);
 
 		if (x >= cx + (panel->gridCellW - tw) / 2 && x < cx + (panel->gridCellW + tw) / 2 &&
-		    y >= line->y + GRID_PAD + icon && y < line->y + panel->gridCellH - GRID_BOTTOM / 2)
+		    y >= line->y + GRID_PAD + icon && y < line->y + entryHeight(panel, e) - GRID_BOTTOM / 2)
 			return i;
 	}
 	return -1;
@@ -3814,7 +3873,7 @@ static void markBand(WMFilePanel *panel)
 
 		for (k = 0; k < line->count; k++) {
 			/* a row of the list: all of it; a cell of the grid: its icon and its name, not the room around */
-			int cx0 = 0, cx1 = (int)panel->gridView->size.width, cy0 = line->y, cy1 = line->y + panel->gridCellH;
+			int cx0 = 0, cx1 = (int)panel->gridView->size.width, cy0 = line->y, cy1 = line->y + line->h;
 
 			if (!panel->flags.rows) {
 				FileEntry *e = entryAt(panel, line->first + k);
@@ -3826,7 +3885,7 @@ static void markBand(WMFilePanel *panel)
 				cx0 = cx + (panel->gridCellW - wide) / 2;
 				cx1 = cx0 + wide;
 				cy0 = line->y + GRID_PAD;
-				cy1 = line->y + panel->gridCellH - GRID_BOTTOM;
+				cy1 = line->y + entryHeight(panel, e) - GRID_BOTTOM;
 			}
 
 			if (x1 >= cx0 && x0 < cx1 && y1 >= cy0 && y0 < cy1) {
@@ -8791,10 +8850,10 @@ static char *freeText(const char *path)
 	return text;
 }
 
-/* one entry: its name, what it is, its size (a folder: its items) and when it changed: new */
-static char *entryDetails(const char *name, const char *type, Bool isDir, long items, off_t size, time_t mtime)
+/* one entry, after its name: what it is, its size (a folder: its items) and when it changed: new */
+static char *entryDetails(const char *type, Bool isDir, long items, off_t size, time_t mtime)
 {
-	char when[32], *amount, *shown = displayName(name), *text;
+	char when[32], *amount, *text;
 	struct tm tm;
 
 	when[0] = 0;
@@ -8804,20 +8863,41 @@ static char *entryDetails(const char *name, const char *type, Bool isDir, long i
 		amount = items < 0 ? wstrdup("") : countText((int)items, N_("1 item"), N_("%d items"));
 	else
 		amount = shortSize((double)size);
-	text = wstrprintf("%s \xe2\x80\x94 %s%s%s%s%s", shown, typeText(isDir ? "inode/directory" : type),
+	text = wstrprintf(" \xe2\x80\x94 %s%s%s%s%s", typeText(isDir ? "inode/directory" : type),
 			  *amount ? ", " : "", amount, *when ? ", " : "", when);
 	wfree(amount);
-	wfree(shown);
 	return text;
 }
 
 static char *virtualStatus(WMFilePanel *panel);
 static void updatePreview(WMFilePanel *panel);
 
+/* the status in the width it has: a long name gives up its middle, what is said of it stays in sight */
+static void showStatus(WMFilePanel *panel)
+{
+	const char *before = panel->statusBefore ? panel->statusBefore : "", *after = panel->statusAfter ? panel->statusAfter : "";
+	WMFont *font = WMWidgetScreen(panel->win)->normalFont;
+	char *name, *text;
+
+	name = panel->statusName ? W_ElidedMiddle(font, panel->statusName, (int)WMWidgetWidth(panel->statusLabel) - 2 * W_TEXT_INSET -
+						  WMWidthOfString(font, before, (int)strlen(before)) -
+						  WMWidthOfString(font, after, (int)strlen(after))) : wstrdup("");
+	text = wstrprintf("%s%s%s", before, name, after);
+	WMSetLabelText(panel->statusLabel, text);
+	wfree(text);
+	wfree(name);
+}
+
+static void statusResized(void *self, WMNotification *notif)
+{
+	(void)notif;
+	showStatus(self);
+}
+
 /* the folder viewed and what is chosen in it, at the bottom */
 static void updateStatus(WMFilePanel *panel)
 {
-	char *text = NULL;
+	char *text = NULL, *name = NULL, *before = NULL;	/* the name of the one chosen, before text; what is said before both */
 
 	if (panel->statusLabel == NULL)
 		return;
@@ -8854,7 +8934,8 @@ static void updateStatus(WMFilePanel *panel)
 				}
 				wfree(path);
 			}
-			text = entryDetails(one->name, entryType(panel, one), one->isDir, one->items, one->size, one->mtime);
+			text = entryDetails(entryType(panel, one), one->isDir, one->items, one->size, one->mtime);
+			name = displayName(one->name);
 			{
 				/* in the Trash: where it was and when it was moved there */
 				char *path = joinPath(panel->gridDir, one->name), *from = trashedText(path);
@@ -8897,8 +8978,10 @@ static void updateStatus(WMFilePanel *panel)
 			char *path = joinPath(dir, item->text);
 			struct stat st;
 
-			if (stat(path, &st) == 0)
-				text = entryDetails(item->text, typeOfFile(path), False, -1, st.st_size, st.st_mtime);
+			if (stat(path, &st) == 0) {
+				text = entryDetails(typeOfFile(path), False, -1, st.st_size, st.st_mtime);
+				name = displayName(item->text);
+			}
 			wfree(path);
 		}
 		if (text == NULL)
@@ -8914,32 +8997,40 @@ static void updateStatus(WMFilePanel *panel)
 	if (panel->networkShown) {
 		/* no folder shown: the servers only */
 		wfree(text);
-		text = NULL;
+		wfree(name);
+		text = name = NULL;
 	}
 	if (panel->flags.grid && panel->virtualTitle) {
-		char *what = virtualStatus(panel), *more = wstrprintf("%s%s%s", what, text && *text ? " \xe2\x80\x94 " : "", text ? text : "");
+		char *what = virtualStatus(panel);
 
+		before = wstrprintf("%s%s", what, text && *text ? " \xe2\x80\x94 " : "");
 		wfree(what);
-		wfree(text);
-		text = more;
 	}
 	if (panel->flags.grid && panel->filter) {
 		/* narrowed by what was typed: said first */
 		char *shown = wstrprintf(_("Names with \xe2\x80\x9c%s\xe2\x80\x9d (Escape: all)"), panel->filter);
-		char *more = wstrprintf("%s%s%s", shown, text && *text ? " \xe2\x80\x94 " : "", text ? text : "");
+		char *more = wstrprintf("%s%s%s", shown, before || (text && *text) ? " \xe2\x80\x94 " : "", before ? before : "");
 
 		wfree(shown);
-		wfree(text);
-		text = more;
+		wfree(before);
+		before = more;
 	}
 	if (panel->openDir) {
 		wfree(text);
+		wfree(name);
+		wfree(before);
+		name = before = NULL;
 		text = wstrprintf(_("Opening %s\xe2\x80\xa6"), baseName(panel->openDir));
 	}
 	WMSetLabelTextColor(panel->statusLabel, panel->openDir ? WMWidgetScreen(panel->win)->text :
 			    WMWidgetScreen(panel->win)->disabledText);
-	WMSetLabelText(panel->statusLabel, text ? text : "");
-	wfree(text);
+	wfree(panel->statusBefore);
+	wfree(panel->statusName);
+	wfree(panel->statusAfter);
+	panel->statusBefore = before;
+	panel->statusName = name;
+	panel->statusAfter = text;
+	showStatus(panel);
 	updatePreview(panel);
 }
 
@@ -13526,6 +13617,8 @@ static WMFilePanel *makePanel(WMScreen *scr, const char *name, const char *title
 	/* a line of text and little more: the status takes no room from the files */
 	WMSetWidgetPreferredSize(panel->statusLabel, 1, (unsigned)WMFontHeight(scr->normalFont) + 2 * WMTightSpacing);
 	WMAddBoxWidget(row, panel->statusLabel, True, True);
+	WMSetViewNotifySizeChanges(WMWidgetView(panel->statusLabel), True);
+	WMAddNotificationObserver(statusResized, panel, WMViewSizeDidChangeNotification, WMWidgetView(panel->statusLabel));
 	panel->zoomSlider = WMCreateSlider(row);
 	WMSetSliderMinValue(panel->zoomSlider, 0);
 	WMSetSliderContinuous(panel->zoomSlider, True);
@@ -13663,6 +13756,9 @@ void WMFreeFilePanel(WMFilePanel *panel)
 	wfree(panel->filter);
 	wfree(panel->browserPath);
 	wfree(panel->pathShown);
+	wfree(panel->statusBefore);
+	wfree(panel->statusName);
+	wfree(panel->statusAfter);
 	leaveVirtual(panel);
 	wfree(panel->previewPath);
 	wfree(panel->previewText);

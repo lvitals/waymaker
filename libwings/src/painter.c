@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "WINGsP.h"
+#include "grapheme.h"
 #include "bidi.h"
 #include "shape.h"
 
@@ -1036,6 +1037,33 @@ void WMPaintText(WMPainter *p, WMFont *font, WMColor *color, int x, int y, int w
 		ptr += count;
 		length -= count;
 	}
+}
+
+char *W_ElidedMiddle(WMFont *font, const char *text, int width)
+{
+	static const char ellipsis[] = "\xe2\x80\xa6";
+	int len = (int)strlen(text), lo = 0, hi = len - 1;
+	char *best;
+
+	if (WMWidthOfString(font, text, len) <= width)
+		return wstrdup(text);
+	best = wstrdup(ellipsis);
+	/* the most bytes kept that fit, half at each side, whole characters */
+	while (lo < hi) {
+		int keep = (lo + hi + 1) / 2;
+		int head = W_GraphemeStart(text, len, keep / 2), tail = W_GraphemeStart(text, len, len - (keep - keep / 2));
+		char *out = wstrprintf("%.*s%s%s", head, text, ellipsis, text + tail);
+
+		if (WMWidthOfString(font, out, (int)strlen(out)) <= width) {
+			wfree(best);
+			best = out;
+			lo = keep;
+		} else {
+			wfree(out);
+			hi = keep - 1;
+		}
+	}
+	return best;
 }
 
 void W_PaintTextAndImage(WMPainter *p, WMView *view, int wrap, WMColor *textColor,

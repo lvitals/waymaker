@@ -1325,31 +1325,6 @@ static const char *currentPath(W_FileJob *job)
 	return NULL;
 }
 
-/* text at most width wide: its middle given up for "…" when it is wider (a file's name keeps its start and its ending). New */
-static char *elidedMiddle(WMFont *font, const char *text, int width)
-{
-	static const char ellipsis[] = "\xe2\x80\xa6";
-	int len = (int)strlen(text), keep;
-
-	if (width <= 0 || WMWidthOfString(font, text, len) <= width)
-		return wstrdup(text);
-	for (keep = len - 1; keep > 1; keep--) {
-		int head = keep / 2, tail = keep - head;
-		char *out;
-
-		/* whole characters: not inside a UTF-8 sequence */
-		while (head > 0 && ((unsigned char)text[head] & 0xc0) == 0x80)
-			head--;
-		while (tail > 0 && ((unsigned char)text[len - tail] & 0xc0) == 0x80)
-			tail--;
-		out = wstrprintf("%.*s%s%s", head, text, ellipsis, text + len - tail);
-		if (WMWidthOfString(font, out, (int)strlen(out)) <= width)
-			return out;
-		wfree(out);
-	}
-	return wstrdup(ellipsis);
-}
-
 /* the speed (bytes a second), measured over SPEED_MS and smoothed with the last measure */
 static void measureSpeed(W_FileJob *job, long t)
 {
@@ -1411,7 +1386,7 @@ static void updateRow(W_FileJob *job, Bool now)
 	path = job->waiting ? NULL : currentPath(job);
 	if (path) {
 		const char *slash = strrchr(path, '/');
-		char *name = elidedMiddle(job->scr->normalFont, slash && slash[1] ? slash + 1 : path,
+		char *name = W_ElidedMiddle(job->scr->normalFont, slash && slash[1] ? slash + 1 : path,
 					  (int)WMWidgetWidth(job->fileLabel));
 
 		WMSetLabelText(job->fileLabel, name);

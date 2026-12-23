@@ -2467,6 +2467,43 @@ static void testIconChooser(void)
 	CHECK(s == NULL);
 }
 
+/* a name wider than its place: its middle cut, its start and its ending kept, no character broken */
+static void testElidedMiddle(void)
+{
+	WMFont *font = tScreen->normalFont;
+	const char *name = "relat\xc3\xb3rio_\xc3\xa7\xc3\xa3\xc3\xa7\xc3\xa3\xc3\xa7\xc3\xa3_2026_final.csv";
+	int whole = WMWidthOfString(font, name, -1), w;
+	char *s = W_ElidedMiddle(font, name, whole);
+
+	CHECK_STR(s, name);
+	wfree(s);
+	for (w = whole - 1; w > whole / 3; w--) {
+		const char *cut;
+		size_t i, tail;
+
+		s = W_ElidedMiddle(font, name, w);
+		CHECK(WMWidthOfString(font, s, -1) <= w);
+		cut = strstr(s, "\xe2\x80\xa6");
+		CHECK(cut != NULL);
+		if (cut) {
+			tail = strlen(cut + 3);
+			CHECK(strncmp(s, name, (size_t)(cut - s)) == 0 && cut > s);
+			CHECK(strcmp(name + strlen(name) - tail, cut + 3) == 0 && tail >= 4);
+		}
+		for (i = 0; s[i];) {
+			unsigned cp;
+			int n = wutf8_decode(s + i, strlen(s + i), &cp);
+
+			CHECK(cp != 0xFFFD);
+			i += (size_t)WMAX(1, n);
+		}
+		wfree(s);
+	}
+	s = W_ElidedMiddle(font, name, 0);
+	CHECK_STR(s, "\xe2\x80\xa6");
+	wfree(s);
+}
+
 int main(void)
 {
 	/* the views of the folders in a directory of the test's own, not the person's */
@@ -2480,6 +2517,7 @@ int main(void)
 	RUN(testInputPanel);
 	RUN(testGenericPanel);
 	RUN(testFilePanel);
+	RUN(testElidedMiddle);
 	RUN(testFileOperations);
 	RUN(testClipboard);
 	RUN(testViewStays);

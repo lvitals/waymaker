@@ -588,6 +588,10 @@ void W_SecretStore(const char *uri, const char *label, const char *secret, W_Sec
 void W_SecretForget(const char *uri, W_SecretDone *done, void *data);
 void W_SecretsCancel(void *data);
 
+/* text at most width wide, new: its middle given up for an ellipsis when it is wider (a file's name keeps its
+ * start and its ending) */
+char *W_ElidedMiddle(WMFont *font, const char *text, int width);
+
 /* copy, move, Trash, delete and commands in the background (wfilejobs.c) */
 enum { W_JOB_COPY, W_JOB_MOVE, W_JOB_TRASH, W_JOB_DELETE, W_JOB_COMMAND };
 enum { W_JOB_ACT_MOVE, W_JOB_ACT_TRASH, W_JOB_ACT_CREATE };	/* what a job did: a to b, a trashed (b its place there), a made */
