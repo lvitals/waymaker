@@ -16,6 +16,7 @@
 #endif
 #include "wdm.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <sys/ioctl.h>
@@ -131,19 +132,28 @@ int wdm_vt_controlled(int vt)
 #endif
 }
 
+/*
+ * FreeBSD refuses to show a terminal nobody has open (EINVAL): the session's,
+ * free until its program opens it, is held open until it is shown.
+ */
 void wdm_vt_activate(int vt)
 {
 #ifdef HAVE_VT
-	int fd = console();
+	int fd = console(), held = wdm_vt_open(vt);
 
 	if (fd < 0 || vt <= 0) {
 		if (fd >= 0)
 			close(fd);
+		if (held >= 0)
+			close(held);
 		return;
 	}
 	if (ioctl(fd, VT_ACTIVATE, vt) == 0)
-		ioctl(fd, VT_WAITACTIVE, vt);
+		while (ioctl(fd, VT_WAITACTIVE, vt) < 0 && errno == EINTR)
+			;
 	close(fd);
+	if (held >= 0)
+		close(held);
 #else
 	(void)vt;
 #endif
