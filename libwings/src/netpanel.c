@@ -44,6 +44,8 @@
 #define ROW_H 30
 #define BUTTON_H 26
 #define REST_MS 4000	/* NetworkManager read again when it says something changed, no sooner than this after the last time */
+#define WPA_POLL_MS 2000	/* wpa_supplicant tells nobody but its own clients: read again this often while shown */
+#define WPA_WAIT_POLLS 15	/* a connection it goes on with: so many readings to get there */
 
 /*
  * The addresses of a device, one per row, the names in a column and the
@@ -115,6 +117,13 @@ static struct {
 	/* what a password asked for is for */
 	char pendingSsid[128], pendingUuid[40], pendingName[128];
 	int pendingHidden;
+	char pendingSecurity[48];
+
+	/* wpa_supplicant: read again while shown; the network it was asked to join, watched */
+	WMHandlerID pollTimer;
+	int following;
+	char wpaId[16];
+	int wpaWait;
 } np;
 
 static void refresh(void);
@@ -135,6 +144,12 @@ static void set_status(const char *fmt, const char *arg)
 	snprintf(text, sizeof(text), fmt, arg ? arg : "");
 	if (np.status)
 		WMSetLabelText(np.status, text);
+}
+
+/* wpa_supplicant, not NetworkManager: its socket answers at once, what it does after is read again */
+static int wpa(void)
+{
+	return np.st.backend == NET_BACKEND_WPA;
 }
 
 /* nmcli's message, for people: its first line, without "Error: " */
@@ -276,11 +291,98 @@ static void connected_done(int status, char *out, void *data)
 	set_status(_("Could not connect: %s"), why);
 }
 
+/*
+ * wpa_supplicant joins a network: the saved one uuid (its id), else a new one
+ * of ssid. It answers at once and goes on by itself: whether it got there,
+ * or turned the network off for a wrong password, the readings tell
+ * (wpa_watch).
+ */
+static void stuck_status(void)
+{
+	const NetDevice *dev = wifi_device();
+
+	set_status(_("wpa_supplicant cannot look for networks (its scan is stuck): it joins no other until "
+		     "restarted, as root: service netif restart %s"), dev ? dev->name : "wlan0");
+}
+
+static void wpa_join(const char *ssid, const char *uuid, const char *password, int hidden)
+{
+	const NetDevice *dev = wifi_device();
+	char why[200];
+	int r;
+
+	/* stuck, it would leave the network it is on and find no other: the one there is kept */
+	if (np.st.scanStuck && dev && strcmp(dev->state, "connected") == 0) {
+		stuck_status();
+		return;
+	}
+	if (ssid != np.pendingName)
+		copy(np.pendingName, sizeof(np.pendingName), ssid);
+	np.pendingSsid[0] = 0;	/* asked once: a wrong one is said, not asked again at once */
+	copy(np.wpaId, sizeof(np.wpaId), uuid ? uuid : "");
+	r = netconf_wpa_connect(dev ? dev->name : "", np.wpaId, sizeof(np.wpaId), np.pendingName, np.pendingSecurity,
+				password, hidden, why, sizeof(why));
+	np.wpaWait = 0;
+	if (r == 0) {
+		set_status(_("Could not connect: %s"), _(why));
+		refresh();
+		return;
+	}
+	np.wpaWait = WPA_WAIT_POLLS;
+	refresh();
+	if (r == 2)
+		set_status(_("Connecting to %s (not kept: wpa_supplicant.conf needs update_config=1)"), np.pendingName);
+	else
+		set_status(_("Connecting to %s"), np.pendingName);
+}
+
+/* after a reading: the network wpa_supplicant was asked to join, there or given up on */
+static void wpa_watch(void)
+{
+	const NetDevice *dev = wifi_device();
+	int i;
+
+	if (np.wpaWait <= 0 || !wpa())
+		return;
+	for (i = 0; i < np.st.nconn; i++) {
+		const NetConn *c = &np.st.conn[i];
+
+		if (strcmp(c->uuid, np.wpaId) != 0)
+			continue;
+		if (c->active && dev && strcmp(dev->state, "connected") == 0) {
+			np.wpaWait = 0;
+			set_status(_("Connected to %s"), np.pendingName);
+			return;
+		}
+		if (c->failed) {
+			/* turned off for a while: the password was wrong (or the network did not answer) */
+			np.wpaWait = 0;
+			set_status(_("%s asks for its password"), np.pendingName);
+			ask_wifi_password(np.pendingName, np.wpaId, 0);
+			return;
+		}
+	}
+	if (--np.wpaWait == 0) {
+		if (np.st.scanStuck)
+			stuck_status();
+		else
+			set_status(_("Could not connect: %s"), _("the network did not answer"));
+	}
+}
+
 static void connect_with_password(const char *ssid, const char *uuid, const char *password, int hidden)
 {
 	const NetDevice *dev = wifi_device();
 	const char *args[16];
 	int n = 0;
+
+	if (wpa()) {
+		/* a hidden one: its kind of key is not known, a password says WPA */
+		if (hidden)
+			copy(np.pendingSecurity, sizeof(np.pendingSecurity), password && *password ? "WPA2" : "");
+		wpa_join(ssid, uuid, password, hidden);
+		return;
+	}
 
 	/* ssid may be np.pendingSsid, emptied below: nmcli was given "" for the name
 	 * ("No network with SSID '' found") */
@@ -353,8 +455,12 @@ static void ask_wifi_password(const char *ssid, const char *uuid, int hidden)
 		 ssid);
 	panel = WMShowInputPanel(np.scr, np.owner, _("Wi-Fi Network Authentication"), msg, "", _("Connect"), _("Cancel"),
 				 password_done, NULL);
-	if (panel)
+	if (panel) {
 		WMSetTextFieldSecure(panel->text, True);
+		/* the waves and the padlock (the Waymaker icons have it) */
+		(void)(WMSetInputPanelIconName(panel, "network-wireless-encrypted") ||
+		       WMSetInputPanelIconName(panel, "dialog-password"));
+	}
 }
 
 static void advanced_answer(WMAlertPanel *panel, int result, void *data)
@@ -377,7 +483,12 @@ static void wifi_connect(WMWidget *self, void *data)
 	copy(np.pendingSsid, sizeof(np.pendingSsid), ap->ssid);
 	copy(np.pendingName, sizeof(np.pendingName), ap->ssid);
 	copy(np.pendingUuid, sizeof(np.pendingUuid), ap->saved ? ap->uuid : "");
+	copy(np.pendingSecurity, sizeof(np.pendingSecurity), ap->security);
 	np.pendingHidden = 0;
+	if (wpa() && (ap->saved || ap->security[0] == 0)) {
+		wpa_join(ap->ssid, ap->saved ? ap->uuid : "", NULL, 0);
+		return;
+	}
 	if (ap->saved) {
 		const char *args[] = { "connection", "up", "uuid", ap->uuid, dev ? "ifname" : NULL, dev ? dev->name : NULL,
 				       NULL };
@@ -388,6 +499,8 @@ static void wifi_connect(WMWidget *self, void *data)
 	if (netconf_is_enterprise(ap->security)) {
 		/* a user name, a certificate: the connection editor asks them */
 		WMSetAlertPanelIconName(WMShowAlertPanel(np.scr, np.owner, _("Enterprise Network"),
+							 wpa() ? _("This network needs a user name and a certificate (WPA 802.1X). "
+							 "Set it up in wpa_supplicant's file, /etc/wpa_supplicant.conf.") :
 							 _("This network needs a user name and a certificate (WPA 802.1X). "
 							 "Set it up in the connection editor."),
 							 cmd_have("nm-connection-editor") ? _("Open Editor") : _("OK"),
@@ -426,8 +539,18 @@ static void wifi_disconnect(WMWidget *self, void *data)
 
 	(void)self;
 	(void)data;
-	if (dev)
+	if (dev && wpa()) {
+		char why[200];
+
+		np.wpaWait = 0;
+		if (netconf_wpa_command(dev->name, "disconnect", why, sizeof(why)))
+			set_status("%s", _("Done"));
+		else
+			set_status(_("It did not work: %s"), _(why));
+		refresh();
+	} else if (dev) {
 		job_start(_("Disconnecting %s"), dev->connection, args, simple_done);
+	}
 }
 
 static void forget_answer(WMAlertPanel *panel, int result, void *data)
@@ -436,8 +559,20 @@ static void forget_answer(WMAlertPanel *panel, int result, void *data)
 
 	(void)panel;
 	(void)data;
-	if (result == WAPRDefault && np.pendingUuid[0])
-		job_start(_("Forgetting %s"), np.pendingName, args, simple_done);
+	if (result != WAPRDefault || np.pendingUuid[0] == 0)
+		return;
+	if (wpa()) {
+		const NetDevice *dev = wifi_device();
+		char why[200];
+
+		if (netconf_wpa_forget(dev ? dev->name : "", np.pendingUuid, why, sizeof(why)))
+			set_status("%s", _("Done"));
+		else
+			set_status(_("It did not work: %s"), _(why));
+		refresh();
+		return;
+	}
+	job_start(_("Forgetting %s"), np.pendingName, args, simple_done);
 }
 
 static void wifi_forget(WMWidget *self, void *data)
@@ -473,16 +608,20 @@ static void hidden_name_done(WMInputPanel *panel, const char *text, void *data)
 	np.pendingHidden = 1;
 	snprintf(msg, sizeof(msg), _("The password of \"%s\" (empty for an open network)."), text);
 	pw = WMShowInputPanel(np.scr, np.owner, _("Hidden Network"), msg, "", _("Connect"), _("Cancel"), password_done, NULL);
-	if (pw)
+	if (pw) {
 		WMSetTextFieldSecure(pw->text, True);
+		(void)(WMSetInputPanelIconName(pw, "network-wireless-encrypted") ||
+		       WMSetInputPanelIconName(pw, "dialog-password"));
+	}
 }
 
 static void wifi_hidden(WMWidget *self, void *data)
 {
 	(void)self;
 	(void)data;
-	WMShowInputPanel(np.scr, np.owner, _("Hidden Network"), _("The name (SSID) of the hidden network:"), "", _("Next"),
-			 _("Cancel"), hidden_name_done, NULL);
+	WMSetInputPanelIconName(WMShowInputPanel(np.scr, np.owner, _("Hidden Network"),
+						 _("The name (SSID) of the hidden network:"), "", _("Next"), _("Cancel"),
+						 hidden_name_done, NULL), "network-wireless");
 }
 
 static void scan_done(int status, char *out, void *data)
@@ -498,6 +637,17 @@ static void wifi_rescan(WMWidget *self, void *data)
 
 	(void)self;
 	(void)data;
+	if (wpa()) {
+		const NetDevice *dev = wifi_device();
+		char why[200];
+
+		/* what it finds comes in the next readings */
+		if (dev && netconf_wpa_command(dev->name, "scan", why, sizeof(why)))
+			set_status("%s", _("Looking for networks..."));
+		else if (dev)
+			set_status(_("It did not work: %s"), _(why));
+		return;
+	}
 	job_start(_("%sScanning"), "", args, scan_done);
 }
 
@@ -573,8 +723,12 @@ static void vpn_done(int status, char *out, void *data)
 		snprintf(msg, sizeof(msg), _("The VPN \"%s\" asks for its password."), np.pendingName);
 		panel = WMShowInputPanel(np.scr, np.owner, _("VPN Authentication"), msg, "", _("Connect"), _("Cancel"),
 					 vpn_password_done, NULL);
-		if (panel)
+		if (panel) {
 			WMSetTextFieldSecure(panel->text, True);
+			/* the shield and the padlock */
+			(void)(WMSetInputPanelIconName(panel, "network-vpn") ||
+			       WMSetInputPanelIconName(panel, "dialog-password"));
+		}
 		return;
 	}
 	error_text(why, sizeof(why), out);
@@ -846,7 +1000,8 @@ static void show_wired_info(void)
 {
 	const NetDevice *d = selected_wired();
 
-	WMSetLabelText(np.wiredInfo, d == NULL && np.nwired == 0 ? _("No wired adapter") : "");
+	WMSetLabelText(np.wiredInfo, d == NULL && np.nwired == 0 ? _("No wired adapter") :
+		       wpa() ? _("The wired connections are the system's to set up (/etc/rc.conf).") : "");
 	details_show(&np.wiredDetails, d ? d->name : NULL);
 }
 
@@ -862,25 +1017,32 @@ static void update_buttons(void)
 	const NetAP *ap = selected_ap();
 	const NetDevice *wd = wifi_device(), *ed = selected_wired();
 	const NetConn *vc = selected_vpn();
-	int up = np.st.nmRunning, busy = np.job.pid != 0;
+	int up = np.st.backend != NET_BACKEND_NONE, busy = np.job.pid != 0;
 	int wifiOn = up && np.st.wifiEnabled && wd;
+	/* without NetworkManager the radio and the wired devices are the system's (rc.conf, root) */
+	int nm = np.st.backend == NET_BACKEND_NM;
+	static int editor = -1;
+
+	if (editor < 0)
+		editor = cmd_have("nm-connection-editor");
 
 	if (np.host == NULL)
 		return;	/* the page it was in is gone */
 
-	WMSetButtonEnabled(np.radio, up && wd && !busy);
+	WMSetButtonEnabled(np.radio, nm && wd && !busy);
 	WMSetButtonEnabled(np.wConnect, wifiOn && ap && !ap->inUse && !busy);
 	WMSetButtonEnabled(np.wDisconnect, wifiOn && strncmp(wd->state, "connected", 9) == 0 && !busy);
 	WMSetButtonEnabled(np.wForget, up && ap && ap->saved && !busy);
 	WMSetButtonEnabled(np.wHidden, wifiOn && !busy);
 	WMSetButtonEnabled(np.wRescan, wifiOn && !busy);
-	WMSetButtonEnabled(np.eConnect, up && ed && strncmp(ed->state, "connected", 9) != 0 &&
+	WMSetButtonEnabled(np.eConnect, nm && ed && strncmp(ed->state, "connected", 9) != 0 &&
 			   strcmp(ed->state, "unavailable") != 0 && !busy);
-	WMSetButtonEnabled(np.eDisconnect, up && ed && strncmp(ed->state, "connected", 9) == 0 && !busy);
+	WMSetButtonEnabled(np.eDisconnect, nm && ed && strncmp(ed->state, "connected", 9) == 0 && !busy);
 	WMSetButtonEnabled(np.vConnect, up && vc && !vc->active && !busy);
 	WMSetButtonEnabled(np.vDisconnect, up && vc && vc->active && !busy);
 	WMSetButtonEnabled(np.vImport, up && !busy);
 	WMSetButtonEnabled(np.vRemove, up && vc && !busy);
+	WMSetButtonEnabled(np.advanced, nm && editor);
 }
 
 /*
@@ -927,6 +1089,8 @@ static void fill_lists(void)
 	WMEndListUpdate(np.vpnList);
 }
 
+static void poll_tick(void *data);
+
 static void refresh(void)
 {
 	if (np.host == NULL)
@@ -939,11 +1103,37 @@ static void refresh(void)
 	show_wifi_info();
 	show_wired_info();
 	show_vpn_info();
-	if (!np.st.nmRunning)
-		set_status("%s", _("NetworkManager is not running (nmcli did not answer)"));
-	else if (!np.st.networking)
+	if (np.st.backend == NET_BACKEND_NONE) {
+		char iface[32];
+
+		if (netconf_wpa_iface(iface, sizeof(iface)))
+			set_status("%s", _("wpa_supplicant does not answer: its control socket is not this user's to use "
+					   "(ctrl_interface_group)"));
+		else
+#ifdef __linux__
+			set_status("%s", _("NetworkManager is not running (nmcli did not answer)"));
+#else
+			set_status("%s", _("wpa_supplicant is not running (no Wi-Fi set up in /etc/rc.conf)"));
+#endif
+	} else if (!np.st.networking) {
 		set_status("%s", _("Networking is turned off"));
+	} else if (wpa() && np.st.scanStuck && np.wpaWait == 0 && wifi_device() &&
+		   strcmp(wifi_device()->state, "connected") != 0) {
+		stuck_status();
+	}
 	update_buttons();
+	wpa_watch();
+	/* wpa_supplicant: read again while shown */
+	if (np.following && wpa() && np.pollTimer == NULL)
+		np.pollTimer = WMAddTimerHandler(WPA_POLL_MS, poll_tick, NULL);
+}
+
+static void poll_tick(void *data)
+{
+	(void)data;
+	np.pollTimer = NULL;
+	if (np.following && np.job.pid == 0)
+		refresh();
 }
 
 static void service_changed(void *data)
@@ -955,9 +1145,13 @@ static void service_changed(void *data)
 
 static void follow_service(int on)
 {
+	np.following = on;
 	if (!on) {
 		W_UnwatchService(np.watch);
 		np.watch = NULL;
+		if (np.pollTimer)
+			WMDeleteTimerHandler(np.pollTimer);
+		np.pollTimer = NULL;
 	} else if (np.watch == NULL) {
 		np.watch = W_WatchService("org.freedesktop.NetworkManager", REST_MS, service_changed, NULL);
 	}

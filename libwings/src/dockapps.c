@@ -8,6 +8,7 @@
 #include "WINGs/WDesktop.h"
 #include "WINGs/WCmdRun.h"
 #include "WINGs/WPowerSupply.h"
+#include "WINGs/WNetConf.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -463,6 +464,13 @@ Bool WMHasSoundServerClient(void)
 Bool WMHasNetworkManagerClient(void)
 {
 	return hasProgram("nmcli");
+}
+
+Bool WMHasNetworkSettings(void)
+{
+	char iface[32];
+
+	return hasProgram("nmcli") || (!*sysroot && netconf_wpa_iface(iface, sizeof(iface)));
 }
 
 Bool WMHasPowerProfiles(void)

@@ -427,6 +427,13 @@ static void alert_answered(WMAlertPanel *panel, int result, void *data)
 
 static void device_picture(WMAlertPanel *panel, const char *icon);
 
+/* the same on a question to type the answer of */
+static void input_picture(WMInputPanel *panel, const char *icon)
+{
+	if (!(icon && *icon && WMSetInputPanelIconName(panel, icon)))
+		WMSetInputPanelIconName(panel, "bluetooth");
+}
+
 /* asked about the device: its picture on the question, as on the others about it */
 static void ask(const char *title, const char *msg, const char *yes, const char *no, const char *icon)
 {
@@ -770,10 +777,12 @@ static void agent_call(WMDBusMessage *call)
 		snprintf(msg, sizeof(msg), _("Type the PIN code of \"%s\" (often 0000 or 1234):"), name);
 		bp.questionInput = WMShowInputPanel(bp.scr, bp.owner, _("Pair Device"), msg, "", _("Pair"), _("Cancel"),
 						    pin_typed, NULL);
+		input_picture(bp.questionInput, device_icon(arg_string(args, 0)));
 	} else if (strcmp(member, "RequestPasskey") == 0) {
 		snprintf(msg, sizeof(msg), _("Type the number \"%s\" shows:"), name);
 		bp.questionInput = WMShowInputPanel(bp.scr, bp.owner, _("Pair Device"), msg, "", _("Pair"), _("Cancel"),
 						    passkey_typed, NULL);
+		input_picture(bp.questionInput, device_icon(arg_string(args, 0)));
 	} else if (strcmp(member, "DisplayPasskey") == 0 || strcmp(member, "DisplayPinCode") == 0) {
 		/* a keyboard: the number typed on it, then Enter; told again at each key typed */
 		char code[16];

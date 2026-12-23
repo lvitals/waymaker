@@ -2178,3 +2178,39 @@ msgstr "テーマ（ライト）"
 
 msgid "Theme, dark"
 msgstr "テーマ（ダーク）"
+
+msgid "Connecting to %s (not kept: wpa_supplicant.conf needs update_config=1)"
+msgstr "%s に接続中 (保存されません: wpa_supplicant.conf に update_config=1 が必要です)"
+
+msgid "the network did not answer"
+msgstr "ネットワークが応答しませんでした"
+
+msgid "This network needs a user name and a certificate (WPA 802.1X). Set it up in wpa_supplicant's file, /etc/wpa_supplicant.conf."
+msgstr "このネットワークにはユーザー名と証明書 (WPA 802.1X) が必要です。wpa_supplicant のファイル /etc/wpa_supplicant.conf で設定してください。"
+
+msgid "The wired connections are the system's to set up (/etc/rc.conf)."
+msgstr "有線接続はシステムで設定します (/etc/rc.conf)。"
+
+msgid "wpa_supplicant does not answer: its control socket is not this user's to use (ctrl_interface_group)"
+msgstr "wpa_supplicant が応答しません: このユーザーはその制御ソケットを使えません (ctrl_interface_group)"
+
+msgid "wpa_supplicant is not running (no Wi-Fi set up in /etc/rc.conf)"
+msgstr "wpa_supplicant が動いていません (/etc/rc.conf に Wi-Fi の設定がありません)"
+
+msgid "wpa_cli did not run"
+msgstr "wpa_cli を実行できませんでした"
+
+msgid "wpa_supplicant's control socket is not this user's to use"
+msgstr "このユーザーは wpa_supplicant の制御ソケットを使えません"
+
+msgid "wpa_supplicant refused it"
+msgstr "wpa_supplicant が拒否しました"
+
+msgid "wpa_supplicant did not add it"
+msgstr "wpa_supplicant が追加しませんでした"
+
+msgid "wpa_supplicant does not take that password (8 to 63 characters)"
+msgstr "wpa_supplicant はそのパスワードを受け付けません (8〜63 文字)"
+
+msgid "wpa_supplicant cannot look for networks (its scan is stuck): it joins no other until restarted, as root: service netif restart %s"
+msgstr "wpa_supplicant がネットワークを探せません (スキャンが止まっています): 再起動するまで他には接続しません。root で: service netif restart %s"

@@ -745,7 +745,7 @@ static void pruneSections(Bool askSystem)
 {
 	int g, i, n, k;
 
-	sectionHidden[S_NETWORK] = sectionHidden[S_WIRED] = sectionHidden[S_VPN] = !WMHasNetworkManagerClient();
+	sectionHidden[S_NETWORK] = sectionHidden[S_WIRED] = sectionHidden[S_VPN] = !WMHasNetworkSettings();
 	/* the network tabs of the adapters there are (a snapshot asks nothing: all of them) */
 	if (!sectionHidden[S_NETWORK] && askSystem) {
 		sectionHidden[S_NETWORK] = !netpanel_has(NETPANEL_WIFI);

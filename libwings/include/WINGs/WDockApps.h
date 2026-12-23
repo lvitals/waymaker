@@ -106,6 +106,7 @@ Bool WMIsWritableDisk(const char *path);
 Bool WMHasWritableDisk(void);
 Bool WMHasSoundServerClient(void);	/* pactl */
 Bool WMHasNetworkManagerClient(void);	/* nmcli */
+Bool WMHasNetworkSettings(void);	/* nmcli, or wpa_supplicant's control socket (the BSDs) */
 Bool WMHasPowerProfiles(void);	/* a power profiles service answers on the system bus (WMReadPowerProfiles) */
 
 /* tests: a directory standing for / and the PATH (NULL: the system's) */

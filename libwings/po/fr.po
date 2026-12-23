@@ -2178,3 +2178,39 @@ msgstr "Thème, clair"
 
 msgid "Theme, dark"
 msgstr "Thème, sombre"
+
+msgid "Connecting to %s (not kept: wpa_supplicant.conf needs update_config=1)"
+msgstr "Connexion à %s (non conservée : wpa_supplicant.conf doit contenir update_config=1)"
+
+msgid "the network did not answer"
+msgstr "le réseau n’a pas répondu"
+
+msgid "This network needs a user name and a certificate (WPA 802.1X). Set it up in wpa_supplicant's file, /etc/wpa_supplicant.conf."
+msgstr "Ce réseau demande un nom d’utilisateur et un certificat (WPA 802.1X). Configurez-le dans le fichier de wpa_supplicant, /etc/wpa_supplicant.conf."
+
+msgid "The wired connections are the system's to set up (/etc/rc.conf)."
+msgstr "Les connexions filaires sont configurées par le système (/etc/rc.conf)."
+
+msgid "wpa_supplicant does not answer: its control socket is not this user's to use (ctrl_interface_group)"
+msgstr "wpa_supplicant ne répond pas : cet utilisateur ne peut pas utiliser son socket de contrôle (ctrl_interface_group)"
+
+msgid "wpa_supplicant is not running (no Wi-Fi set up in /etc/rc.conf)"
+msgstr "wpa_supplicant ne tourne pas (aucun Wi-Fi configuré dans /etc/rc.conf)"
+
+msgid "wpa_cli did not run"
+msgstr "wpa_cli n’a pas pu être lancé"
+
+msgid "wpa_supplicant's control socket is not this user's to use"
+msgstr "cet utilisateur ne peut pas utiliser le socket de contrôle de wpa_supplicant"
+
+msgid "wpa_supplicant refused it"
+msgstr "wpa_supplicant a refusé"
+
+msgid "wpa_supplicant did not add it"
+msgstr "wpa_supplicant ne l’a pas ajouté"
+
+msgid "wpa_supplicant does not take that password (8 to 63 characters)"
+msgstr "wpa_supplicant n’accepte pas ce mot de passe (8 à 63 caractères)"
+
+msgid "wpa_supplicant cannot look for networks (its scan is stuck): it joins no other until restarted, as root: service netif restart %s"
+msgstr "wpa_supplicant ne peut pas chercher de réseaux (sa recherche est bloquée) : il n’en rejoint aucun autre avant d’être redémarré, en root : service netif restart %s"

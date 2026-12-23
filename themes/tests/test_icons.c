@@ -64,7 +64,7 @@ int main(int argc, char **argv)
 		static const char *const asked[] = { "system-log-out", "system-shutdown", "system-suspend",
 						     "system-hibernate", "system-reboot", "document-revert",
 						     "list-remove-user", "image-remove", "wdm-avatar-unknown",
-						     "network-wireless-forget", "network-vpn-remove", "document-error",
+						     "network-wireless-forget", "network-vpn-remove", "network-wireless-encrypted", "network-vpn", "document-error",
 						     "view-reveal-symbolic", "wmshot-crop-symbolic" };
 
 		WMSetIconThemeName("hicolor");
