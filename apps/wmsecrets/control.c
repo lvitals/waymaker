@@ -33,6 +33,7 @@
 #include <unistd.h>
 
 #define IO_TIMEOUT_MS 5000
+#define ANSWER_TIMEOUT_MS 60000	/* the login's daemon may still be making the key (Argon2id) */
 #define MAX_TALK 8192
 
 /* the variables of the session given to the daemon: nothing else is taken */
@@ -95,11 +96,11 @@ int control_listen(void)
 	return fd;
 }
 
-static Bool waitFor(int fd, short what)
+static Bool waitFor(int fd, short what, int ms)
 {
 	struct pollfd pf = { fd, what, 0 };
 
-	return poll(&pf, 1, IO_TIMEOUT_MS) > 0;
+	return poll(&pf, 1, ms) > 0;
 }
 
 static Bool writeAll(int fd, const char *s, size_t n)
@@ -107,7 +108,7 @@ static Bool writeAll(int fd, const char *s, size_t n)
 	while (n > 0) {
 		ssize_t w;
 
-		if (!waitFor(fd, POLLOUT))
+		if (!waitFor(fd, POLLOUT, IO_TIMEOUT_MS))
 			return False;
 		w = write(fd, s, n);
 		if (w < 0) {
@@ -121,8 +122,8 @@ static Bool writeAll(int fd, const char *s, size_t n)
 	return True;
 }
 
-/* what the other side wrote, up to an empty line (or its end): new, NULL on a timeout */
-static char *readTalk(int fd)
+/* what the other side wrote, up to an empty line (or its end), each part waited for ms at most: new, NULL on a timeout */
+static char *readTalk(int fd, int ms)
 {
 	char *buf = wmalloc(MAX_TALK + 1);
 	size_t have = 0;
@@ -130,7 +131,7 @@ static char *readTalk(int fd)
 	while (have < MAX_TALK) {
 		ssize_t n;
 
-		if (!waitFor(fd, POLLIN))
+		if (!waitFor(fd, POLLIN, ms))
 			break;
 		n = read(fd, buf + have, MAX_TALK - have);
 		if (n < 0 && errno == EINTR)
@@ -198,7 +199,7 @@ Bool control_handoff(void)
 	wfree(talk);
 	ok = writeAll(fd, more, strlen(more));
 	wfree(more);
-	answer = ok ? readTalk(fd) : NULL;
+	answer = ok ? readTalk(fd, ANSWER_TIMEOUT_MS) : NULL;
 	close(fd);
 	ok = answer && strncmp(answer, "OK", 2) == 0;
 	wfree(answer);
@@ -212,7 +213,7 @@ int control_accept(int listener)
 
 	if (fd < 0)
 		return -1;
-	if (!samePerson(fd) || (talk = readTalk(fd)) == NULL) {
+	if (!samePerson(fd) || (talk = readTalk(fd, IO_TIMEOUT_MS)) == NULL) {
 		close(fd);
 		return -1;
 	}

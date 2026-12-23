@@ -149,6 +149,18 @@ static int runLogin(void)
 		fprintf(stderr, "wmsecrets: --login: no password on the input\n");
 		return 1;
 	}
+	/*
+	 * Listening before wdm goes on: the session's wmsecrets may start while
+	 * the key is still being made (Argon2id takes seconds on a slow
+	 * computer); it then waits in the socket's queue for its answer,
+	 * instead of finding no daemon and serving a locked keyring itself.
+	 */
+	m.listener = control_listen();
+	if (m.listener < 0) {
+		fprintf(stderr, "wmsecrets: no control socket (XDG_RUNTIME_DIR?)\n");
+		sodium_free(password);
+		return 1;
+	}
 	/* wdm goes on at once: the daemon is a process of its own */
 	pid = fork();
 	if (pid < 0) {
@@ -168,11 +180,6 @@ static int runLogin(void)
 		if (r != STORE_WRONG)
 			fprintf(stderr, "wmsecrets: the keyring %s can not be read\n", m.store->path);
 		m.login = password;
-	}
-	m.listener = control_listen();
-	if (m.listener < 0) {
-		fprintf(stderr, "wmsecrets: no control socket (XDG_RUNTIME_DIR?)\n");
-		return 1;
 	}
 	m.listenInput = WMAddInputHandler(m.listener, WIReadMask, sessionCame, NULL);
 	m.waitTimer = WMAddTimerHandler(SESSION_WAIT_MS, noSession, NULL);

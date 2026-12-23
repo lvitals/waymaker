@@ -6391,7 +6391,7 @@ static void addXkb(XkbItem **items, int *n, const char *name, const char *desc, 
 	(*n)++;
 }
 
-/* /usr/share/X11/xkb/rules/evdev.lst: "! model", "! layout", "! variant", "! option" and "  name  description" */
+/* XKB_ROOT/rules/evdev.lst (xkeyboard-config's, found by the Makefile): "! model", "! layout", "! variant", "! option" and "  name  description" */
 static void loadXkb(void)
 {
 	const char *root = getenv("XKB_CONFIG_ROOT");
@@ -6401,7 +6401,7 @@ static void loadXkb(void)
 
 	if (kb.layouts)
 		return;
-	snprintf(path, sizeof(path), "%s/rules/evdev.lst", root && *root ? root : "/usr/share/X11/xkb");
+	snprintf(path, sizeof(path), "%s/rules/evdev.lst", root && *root ? root : XKB_ROOT);
 	f = fopen(path, "r");
 	while (f && fgets(line, sizeof(line), f)) {
 		char *p = line, *name, *desc, *end;

@@ -39,11 +39,16 @@ ICONS = icons/windows.svg icons/focus.svg icons/workspaces.svg icons/hot-corners
 	icons/users-alert.svg icons/users-password.svg icons/workspaces-alert.svg icons/shortcuts-alert.svg \
 	icons/applications-menu-alert.svg icons/applications-menu-remove.svg icons/display-choose.svg \
 	icons/speaker.svg icons/speaker-playing.svg
+# the layouts, models and options offered (xkeyboard-config's rules): in the
+# packages' prefix, /usr on Linux, /usr/local on FreeBSD, DragonFly and OpenBSD,
+# /usr/pkg on NetBSD (make XKB_ROOT=/opt/share/X11/xkb for another one);
+# XKB_CONFIG_ROOT at run time still changes it, as for xkbcommon
+XKB_ROOT = $$(case "$$(uname -s)" in (FreeBSD|DragonFly|OpenBSD) echo /usr/local ;; (NetBSD) echo /usr/pkg ;; (*) echo /usr ;; esac)/share/X11/xkb
 VERSION = 0.1
 
 CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -DWPREFS_DATADIR='"$(DATADIR)/WPrefs"' \
 	-DWDM_CONFIG_PROGRAM='"$(PREFIX)/libexec/wdm-config"' \
-	-DWAYMAKER_VERSION='"$(VERSION)"' $(CPPFLAGS)
+	-DWAYMAKER_VERSION='"$(VERSION)"' -DXKB_ROOT="\"$(XKB_ROOT)\"" $(CPPFLAGS)
 
 OBJS = main.o catalog.o
 
@@ -78,7 +83,7 @@ main.o: dirs.stamp
 # the paths compiled in, as this make has them: changed (make, then make install
 # with another PREFIX), what has them is compiled again
 dirs.stamp: FORCE
-	@echo '$(DATADIR) $(PREFIX) $(VERSION)' > dirs.stamp.new; \
+	@echo "$(DATADIR) $(PREFIX) $(VERSION) $(XKB_ROOT)" > dirs.stamp.new; \
 	if cmp -s dirs.stamp.new dirs.stamp; then rm -f dirs.stamp.new; else mv -f dirs.stamp.new dirs.stamp; fi
 
 .c.o:
