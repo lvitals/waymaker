@@ -21549,6 +21549,8 @@ static void buildPageBox(int i)
 		WMAddBoxWidget(box, us.accountF, False, True);
 		WMAddBoxWidget(box, us.pictureF, False, True);
 	}
+	if (i == S_DOCK && dk.frame)
+		WMAddBoxWidget(box, dk.frame, False, True);	/* the main tile first, as in the dock */
 	if (i == S_KEYS && keysBox)
 		WMAddBoxWidget(box, keysBox, True, True);	/* the list as tall as the page */
 	for (f = 0; f < wp.nframes[i]; f++) {
@@ -21569,8 +21571,6 @@ static void buildPageBox(int i)
 		WMAddBoxWidget(box, us.othersF, False, True);
 	if (i == S_DEFAULTAPPS)
 		WMAddBoxWidget(box, dfa.frame, False, True);
-	if (i == S_DOCK && dk.frame)
-		WMAddBoxWidget(box, dk.frame, False, True);
 	WMReleaseFont(font);
 }
 
