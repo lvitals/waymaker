@@ -27,6 +27,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -274,6 +275,9 @@ Bool WMChangeOwnPassword(const char *current, const char *password, char *error,
 		slave = open(ptsname(master), O_RDWR);
 		if (slave < 0)
 			_exit(127);
+#ifdef TIOCSCTTY
+		ioctl(slave, TIOCSCTTY, 0);	/* its controlling terminal on the BSDs too */
+#endif
 		/* the passwords typed are not written back */
 		if (tcgetattr(slave, &t) == 0) {
 			t.c_lflag &= ~(tcflag_t)ECHO;

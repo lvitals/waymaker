@@ -2,8 +2,8 @@
  * pty.c -- pseudo terminal and the child process
  *
  * posix_openpt / grantpt / unlockpt / ptsname, then fork: the child
- * starts a session, opens the slave (which becomes its controlling
- * terminal) and execs the command. The window size is set with the
+ * starts a session, opens the slave, makes it its controlling terminal
+ * (TIOCSCTTY) and execs the command. The window size is set with the
  * TIOCSWINSZ ioctl, the interface every Unix terminal uses (standardized
  * as tcsetwinsize() in POSIX.1-2024).
  *
@@ -53,9 +53,14 @@ int pty_spawn(char *const argv[], const char *termName, const char *cwd, Bool lo
 		char *argv0;
 
 		setsid();
-		slave = open(slaveName, O_RDWR);	/* the controlling terminal from now on */
+		slave = open(slaveName, O_RDWR);
 		if (slave < 0)
 			_exit(127);
+#ifdef TIOCSCTTY
+		/* the controlling terminal from now on: Linux makes it so at the open,
+		 * the BSDs only by this ioctl (without it sudo and ssh find no /dev/tty) */
+		ioctl(slave, TIOCSCTTY, 0);
+#endif
 		close(master);
 		if (tcgetattr(slave, &t) == 0) {
 			/* sane defaults; ERASE is DEL as rxvt-unicode sends it */
