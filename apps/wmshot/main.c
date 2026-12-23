@@ -1038,7 +1038,7 @@ static int recordRequest(Request *req)
 	case MODE_PANEL:
 		i = req->arg ? shot_find_output(req->arg) : pointerMonitor();
 		if (i < 0) {
-			fprintf(stderr, _("wmshot: no monitor of that name (wmshot --list-outputs)\n"));
+			fprintf(stderr, "%s", _("wmshot: no monitor of that name (wmshot --list-outputs)\n"));
 			return 1;
 		}
 		box = shot_output(i)->logical;
@@ -1047,7 +1047,7 @@ static int recordRequest(Request *req)
 		break;
 	case MODE_GEOMETRY:
 		if (!shot_parse_geometry(req->arg, &box)) {
-			fprintf(stderr, _("wmshot: the geometry is 'X,Y WxH'\n"));
+			fprintf(stderr, "%s", _("wmshot: the geometry is 'X,Y WxH'\n"));
 			return 1;
 		}
 		break;
@@ -1066,7 +1066,7 @@ static int recordRequest(Request *req)
 		identifier = req->identifier;
 		break;
 	default:
-		fprintf(stderr, _("wmshot: nothing to record\n"));
+		fprintf(stderr, "%s", _("wmshot: nothing to record\n"));
 		return 1;
 	}
 	if (r == WM_ASK_CANCELLED)
@@ -1185,7 +1185,7 @@ int main(int argc, char **argv)
 		} else if (isOption(a, "-q", "--quality") && next) {
 			config.quality = atoi(argv[++i]);
 			if (config.quality < 1 || config.quality > 100) {
-				fprintf(stderr, _("wmshot: the quality is from 1 to 100\n"));
+				fprintf(stderr, "%s", _("wmshot: the quality is from 1 to 100\n"));
 				return 1;
 			}
 		} else if (isOption(a, "-R", "--record") && next) {
@@ -1193,7 +1193,7 @@ int main(int argc, char **argv)
 		} else if (strcmp(a, "--fps") == 0 && next) {
 			recordFps = atoi(argv[++i]);
 			if (recordFps < 1 || recordFps > 240) {
-				fprintf(stderr, _("wmshot: --fps is from 1 to 240\n"));
+				fprintf(stderr, "%s", _("wmshot: --fps is from 1 to 240\n"));
 				return 1;
 			}
 		} else if (strcmp(a, "--duration") == 0 && next) {
@@ -1320,7 +1320,7 @@ int main(int argc, char **argv)
 
 	scr = WMOpenScreen(NULL);
 	if (scr == NULL) {
-		fprintf(stderr, _("wmshot: no Wayland display to open a window on\n"));
+		fprintf(stderr, "%s", _("wmshot: no Wayland display to open a window on\n"));
 		return img ? finishWithoutEditor(img) : 1;
 	}
 	if (img && pinOnly)

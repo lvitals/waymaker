@@ -24,7 +24,10 @@ LIBS = -lm
 # TLS for the providers (https.c): OpenSSL, as pkg-config openssl names it
 OPENSSL_LIBS = -lssl -lcrypto -lpthread
 # the key of a backup from its passphrase, and its cipher (Arch: libsodium); the broker alone
-SODIUM_LIBS = -lsodium
+# (the system's on Linux, the packages' on the BSDs: /usr/local, NetBSD's /usr/pkg)
+SODIUM_PREFIX = $$(case "$$(uname -s)" in (FreeBSD|DragonFly|OpenBSD) echo /usr/local ;; (NetBSD) echo /usr/pkg ;; esac)
+SODIUM_CFLAGS = $$(p=$(SODIUM_PREFIX); [ -z "$$p" ] || echo -I$$p/include)
+SODIUM_LIBS = $$(p=$(SODIUM_PREFIX); [ -z "$$p" ] || echo -L$$p/lib -Wl,-rpath,$$p/lib) -lsodium
 PREFIX = /usr/local
 LIBEXECDIR = $(PREFIX)/libexec
 DATADIR = $(PREFIX)/share/wmkeys
@@ -34,7 +37,7 @@ LIBDIR = $(PREFIX)/lib
 WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
 WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
-CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I. $(CPPFLAGS)
+CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I. $(SODIUM_CFLAGS) $(CPPFLAGS)
 DATA_FLAGS = -DWMKEYS_DATADIR='"$(DATADIR)"'
 
 OBJS = main.o view.o gui.o cli.o tools.o ssh.o pgp.o keyservers.o project.o proto.o catalog.o

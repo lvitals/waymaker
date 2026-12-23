@@ -383,7 +383,7 @@ static void parseArgs(int argc, char **argv, TermConfig *cfg, const char **title
 		} else if (strcmp(o, "ss") == 0) {
 			cfg->scrollStyle = needArg(argc, argv, i++);
 			if (strcmp(cfg->scrollStyle, "modern") != 0 && strcmp(cfg->scrollStyle, "classic") != 0) {
-				fprintf(stderr, _("wterm: -ss takes classic or modern\n"));
+				fprintf(stderr, "%s", _("wterm: -ss takes classic or modern\n"));
 				exit(2);
 			}
 			cfg->scrollBarSystem = False;

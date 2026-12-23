@@ -12453,6 +12453,7 @@ static void daUnwatchAll(void)
 static void daUpdateButtons(void);
 static void daWatch(DockAppRow *r);
 
+#ifdef SYS_pidfd_open
 /* a dockapp running ended: shown stopped, or running still when another of it runs */
 static void daEnded(int fd, int mask, void *data)
 {
@@ -12473,6 +12474,7 @@ static void daEnded(int fd, int mask, void *data)
 		return;
 	}
 }
+#endif
 
 /* its end told by the kernel (a pidfd); where there is none it is seen at the next focus or showing */
 static void daWatch(DockAppRow *r)

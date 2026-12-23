@@ -16,7 +16,15 @@
 #include <drm_fourcc.h>
 #include <xf86drm.h>
 #include <xf86drmMode.h>
+/* it declares again the typedef of xf86drmMode.h: allowed from C11, a warning of clang in C99 */
+#ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wtypedef-redefinition"
+#endif
 #include <wlr/backend/drm.h>
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
 #include <wlr/backend/multi.h>
 
 #ifndef MIN

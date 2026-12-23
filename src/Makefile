@@ -2,12 +2,14 @@
 #
 # Plain POSIX make. The compositor is the one part with external libraries
 # (wlroots 0.20, wayland-server, xkbcommon: ADR-10); their flags are make
-# variables, no pkg-config call, so any prefix works:
+# variables, no pkg-config call, so any prefix works (by default /usr on Linux,
+# /usr/local on FreeBSD, DragonFly and OpenBSD, /usr/pkg on NetBSD):
 #
 #   make
-#   make WLR_CFLAGS="-DWLR_USE_UNSTABLE -I/usr/local/include/wlroots-0.20 -I/usr/local/include \
-#        -I/usr/local/include/pixman-1" WLR_LIBS="-L/usr/local/lib -lwlroots-0.20 -lpixman-1 \
-#        -lwayland-server -lxkbcommon"                                 (the BSDs)
+#   make WLR_PREFIX=/opt/wlroots                                       (another prefix)
+#   make WLR_CFLAGS="-DWLR_USE_UNSTABLE -I/opt/include/wlroots-0.20 -I/opt/include \
+#        -I/opt/include/pixman-1" WLR_LIBS="-L/opt/lib -lwlroots-0.20 -lpixman-1 \
+#        -lwayland-server -lxkbcommon"                                 (every flag by hand)
 #   make pot      po/waymaker.pot from the texts marked _() and N_()
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -26,9 +28,12 @@ DATADIR = $(PREFIX)/share
 SYSCONFDIR = /etc
 # the other installations that share the files of SYSCONFDIR (uninstall keeps them for those)
 OTHER_PREFIXES = /usr /usr/local
-WLR_CFLAGS = -DWLR_USE_UNSTABLE -I/usr/include/wlroots-0.20 -I/usr/include/pixman-1 \
-	-I/usr/include/libdrm
-WLR_LIBS = -lwlroots-0.20 -lpixman-1 -lwayland-server -lwayland-client -lxkbcommon -linput -ldrm -lxcb
+# where the libraries are: /usr on Linux, the packages' prefix on the BSDs (/usr/local, NetBSD's /usr/pkg)
+WLR_PREFIX = $$(case "$$(uname -s)" in (FreeBSD|DragonFly|OpenBSD) echo /usr/local ;; (NetBSD) echo /usr/pkg ;; (*) echo /usr ;; esac)
+WLR_CFLAGS = -DWLR_USE_UNSTABLE $$(p=$(WLR_PREFIX); echo -I$$p/include/wlroots-0.20 -I$$p/include/pixman-1 \
+	-I$$p/include/libdrm; [ $$p = /usr ] || echo -I$$p/include)
+WLR_LIBS = $$(p=$(WLR_PREFIX); [ $$p = /usr ] || echo -L$$p/lib -Wl,-rpath,$$p/lib) \
+	-lwlroots-0.20 -lpixman-1 -lwayland-server -lwayland-client -lxkbcommon -linput -ldrm -lxcb
 # the libwings tree, given by the top Makefile (or: make WINGS=/path/to/libwings)
 WINGS =
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):

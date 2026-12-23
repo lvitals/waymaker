@@ -106,7 +106,7 @@ int main(int argc, char **argv)
 		if (strcmp(argv[i], "--settings") == 0)
 			return btpanel_main(argc, argv);
 		if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
-			printf(_("Usage: waybluetooth [--settings]\n"
+			printf("%s", _("Usage: waybluetooth [--settings]\n"
 			       "Bluetooth in the Dock: the rune (dim when off, amber while searching), the\n"
 			       "device shown, its battery or the state; the wheel goes from one device\n"
 			       "connected to the next. A click opens the Bluetooth Settings (on/off,\n"

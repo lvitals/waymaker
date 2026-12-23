@@ -790,7 +790,7 @@ static void testBackup(void)
 	/* a byte changed: not opened (the passphrase "not right", then refused) */
 	{
 		int fd = open(file, O_RDWR);
-		unsigned char c;
+		unsigned char c = 0;
 
 		CHECK(fd >= 0 && pread(fd, &c, 1, 100) == 1);
 		c ^= 1;

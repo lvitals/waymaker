@@ -19,7 +19,11 @@
 CC = cc
 CFLAGS = -std=c99 -O2 -g -Wall -Wextra -Wpedantic
 LDFLAGS =
-LIBS = -lsodium -lm
+# libsodium: the system's on Linux, the packages' on the BSDs (/usr/local, NetBSD's /usr/pkg)
+SODIUM_PREFIX = $$(case "$$(uname -s)" in (FreeBSD|DragonFly|OpenBSD) echo /usr/local ;; (NetBSD) echo /usr/pkg ;; esac)
+SODIUM_CFLAGS = $$(p=$(SODIUM_PREFIX); [ -z "$$p" ] || echo -I$$p/include)
+SODIUM_LIBS = $$(p=$(SODIUM_PREFIX); [ -z "$$p" ] || echo -L$$p/lib -Wl,-rpath,$$p/lib) -lsodium
+LIBS = $(SODIUM_LIBS) -lm
 PREFIX = /usr/local
 # the session starts it from /etc/xdg/autostart, whatever PREFIX is
 SYSCONFDIR = /etc
@@ -33,7 +37,7 @@ LIBDIR = $(PREFIX)/lib
 WINGS_LINK = -L$(WINGS) -lwings -Wl,-rpath,`cd $(WINGS) && pwd`
 WINGS_LINK_INSTALLED = -L$(WINGS) -lwings -Wl,-rpath,$(LIBDIR)
 
-CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I$(WINGS)/src -I$(WINGS)/tests $(CPPFLAGS)
+CPPFLAGS_ALL = -D_XOPEN_SOURCE=700 -I$(WINGS)/include -I$(WINGS)/src -I$(WINGS)/tests $(SODIUM_CFLAGS) $(CPPFLAGS)
 
 OBJS = main.o store.o service.o prompt.o control.o dh.o helper.o catalog.o
 # where the keyring's helper is (wmkeys-broker, of apps/wmkeys): the only program given sealed items
