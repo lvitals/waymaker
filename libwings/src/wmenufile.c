@@ -126,6 +126,9 @@ static const char *commandIcon(const char *command)
 		{ "LEGAL_PANEL", "text-x-generic" }, { "SHOW_ALL", "view-restore" }, { "HIDE_OTHERS", "view-conceal" },
 		{ "REFRESH", "view-refresh" }, { "POWEROFF", "system-shutdown" }, { "REBOOT", "system-reboot" },
 		{ "SUSPEND", "system-suspend" }, { "HIBERNATE", "system-hibernate" },
+		{ "ARRANGE_CASCADE", "window-arrange-cascade" }, { "ARRANGE_GRID", "window-arrange-grid" },
+		{ "ARRANGE_SIDE_BY_SIDE", "window-arrange-side-by-side" }, { "ARRANGE_STACKED", "window-arrange-stacked" },
+		{ "ARRANGE_MENU", "view-grid" },
 	};
 	size_t i;
 

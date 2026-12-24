@@ -13,7 +13,8 @@
  *     XDG_VTNR, LANG, XKB_DEFAULT_LAYOUT;
  *   - the person's groups, group and user, checked: no way back to root;
  *   - stdout and stderr to ~/.cache/wdm-session.log (as X's
- *     .xsession-errors);
+ *     .xsession-errors), the last session's kept as wdm-session.log.old:
+ *     a session that failed and was logged in again still tells why;
  *   - the command through the person's login shell (their profile read),
  *     inside dbus-run-session when there is no session bus already
  *     (systemd's user bus is one); an X session through xinit, with an
@@ -252,9 +253,12 @@ static void closeOthers(int first)
 static void sessionLog(const struct passwd *pw)
 {
 	char *dir = wstrprintf("%s/.cache", pw->pw_dir), *path = wstrprintf("%s/%s", pw->pw_dir, SESSION_LOG);
+	char *old = wstrprintf("%s.old", path);
 	int fd;
 
 	mkdir(dir, CACHE_MODE);
+	rename(path, old);	/* as the person: the session before, kept (a link is moved, not followed) */
+	wfree(old);
 	fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, LOG_MODE);
 	if (fd < 0)
 		fd = open("/dev/null", O_WRONLY | O_CLOEXEC);

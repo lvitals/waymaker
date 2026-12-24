@@ -241,6 +241,24 @@ msgstr ""
 msgid "Stacked"
 msgstr ""
 
+msgid "Add to Group"
+msgstr ""
+
+msgid "Remove from Group"
+msgstr ""
+
+msgid "Groups"
+msgstr ""
+
+msgid "Group %d: %s"
+msgstr ""
+
+msgid "Select All"
+msgstr ""
+
+msgid "Deselect All"
+msgstr ""
+
 msgid "The device was disconnected."
 msgstr ""
 

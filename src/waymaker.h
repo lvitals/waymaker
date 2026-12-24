@@ -521,6 +521,23 @@ void shot_view_unmapped(struct wm_view *view);
 enum arrange_mode { ARRANGE_CASCADE, ARRANGE_GRID, ARRANGE_SIDE_BY_SIDE, ARRANGE_STACKED };
 void arrange_windows(struct wm_server *server, struct wm_view *focused, enum arrange_mode mode);
 void arrange_select_all(struct wm_server *server, struct wm_view *focused);
+/* the groups as the menus show them (winmenu.c): as many as there are */
+struct arrange_group {
+	int id;	/* for arrange_choose_group, its number in the menus (id + 1) */
+	enum arrange_mode mode;
+	int color;	/* its selection color (WMDecorationGroupColor) */
+	int count;	/* its windows */
+	bool current;	/* the one windows are added to */
+};
+int arrange_groups(struct wm_server *server, struct wm_view *focused, struct arrange_group *out, int max);	/* how many */
+void arrange_choose_group(struct wm_server *server, int id);	/* windows added to it now; its front window focused */
+int arrange_current_group(struct wm_server *server, struct wm_view *focused);	/* its id; -1: no group */
+bool arrange_can_add(struct wm_server *server, struct wm_view *view);	/* a current group it is not in */
+bool arrange_add(struct wm_server *server, struct wm_view *view);	/* into the current group, selected */
+bool arrange_remove(struct wm_view *view);	/* out of its group, deselected, back where it was */
+bool arrange_can_remove(struct wm_view *view);	/* of a group, or selected for the next one */
+bool arrange_screen_selected(struct wm_server *server, struct wm_view *focused);	/* its monitor's windows of no group */
+void arrange_select_screen(struct wm_server *server, struct wm_view *focused, bool select);
 enum arrange_direction { ARRANGE_LEFT, ARRANGE_RIGHT, ARRANGE_UP, ARRANGE_DOWN };
 bool arrange_rotate(struct wm_server *server, struct wm_view *focused, bool back);	/* back: the other way; false: no group */
 bool arrange_move(struct wm_server *server, struct wm_view *focused, enum arrange_direction dir);	/* false: of no grid */
@@ -813,6 +830,7 @@ void winmenu_view_gone(struct wm_server *server, struct wm_view *view);
 void winlist_restore(struct wm_server *server);
 void winmenu_kill(struct wm_view *view);
 struct W_Menu *winlist_menu(void);
+struct W_Menu *arrange_menu(void);	/* ARRANGE_MENU of the root menu: Arrange Windows for the focused window */
 
 /* newuser.c */
 void newuser_init(void);

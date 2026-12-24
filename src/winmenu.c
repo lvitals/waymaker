@@ -33,6 +33,7 @@
 
 #include <WINGs/WINGs.h>
 #include <WINGs/WDesktop.h>
+#include <WINGs/WBackend.h>	/* WMDecorationGroupColor: a group's color */
 
 #define LIST_TITLE _("Window List")
 #define ICON_CACHE 64
@@ -40,12 +41,17 @@
 enum { W_MAXIMIZE, W_MINIATURIZE, W_SHADE, W_FULLSCREEN, W_HIDE, W_HIDE_OTHERS, W_MOVE_RESIZE, W_SELECT,
        W_ARRANGE, W_MOVE_TO, W_OPTIONS, W_LAUNCH, W_CLOSE, W_KILL, W_COUNT };
 enum { O_TOP, O_BOTTOM, O_OMNIPRESENT, O_NO_TITLEBAR, O_NO_RESIZEBAR, O_NO_BORDER, O_COUNT };
-enum { A_CASCADE, A_GRID, A_SIDE_BY_SIDE, A_STACKED, A_COUNT };
+/* Arrange Windows: the arrangements (in the order of enum arrange_mode), then the group's entries */
+enum { A_CASCADE, A_GRID, A_SIDE_BY_SIDE, A_STACKED, A_COUNT, A_SELECT = A_COUNT, A_SELECT_ALL, A_ADD, A_REMOVE };
 
 static struct {
 	struct wm_server *server;
-	WMMenu *menu, *options, *arrange;	/* the window menu */
-	WMMenuItem *items[W_COUNT], *optionItems[O_COUNT], *arrangeItems[A_COUNT];
+	WMMenu *menu, *options;	/* the window menu */
+	WMMenuItem *items[W_COUNT], *optionItems[O_COUNT];
+	/* Arrange Windows: the window menu's ([0], for its window) and the root menu's ([1], the focused one) */
+	struct {
+		WMMenu *menu, *groups;
+	} arrange[2];
 	struct wm_view *target;	/* the window the menu was opened for */
 	WMMenu *list;	/* the window list */
 	struct wl_event_source *idle;	/* the list rebuilt once the windows settled */
@@ -297,20 +303,6 @@ static void run_option(WMWidget *self, void *data)
 		window_action(self, (void *)optionActions[i]);
 }
 
-/* Arrange Windows: the selected ones, else those of the screen of the window (arrange.c) */
-static void run_arrange(WMWidget *self, void *data)
-{
-	static const enum arrange_mode modes[A_COUNT] = { ARRANGE_CASCADE, ARRANGE_GRID, ARRANGE_SIDE_BY_SIDE,
-							  ARRANGE_STACKED };
-	int i = (int)(intptr_t)data;
-	struct wm_view *v = wm.target;
-
-	(void)self;
-	wm.target = NULL;
-	if (i >= 0 && i < A_COUNT && alive(v))
-		arrange_windows(wm.server, v, modes[i]);
-}
-
 static WMMenuItem *add(WMMenu *menu, const char *title, const char *icon, WMAction *action, int index)
 {
 	WMMenuItem *item = WMAddMenuItem(menu, title, action, (void *)(intptr_t)index);
@@ -332,6 +324,210 @@ static const char *const icons[W_COUNT] = {
 static const char *const optionTitles[O_COUNT] = { N_("Keep on Top"), N_("Keep at Bottom"), N_("Omnipresent"),
 	N_("No Title Bar"), N_("No Resize Bar"), N_("No Border") };
 static const char *const arrangeTitles[A_COUNT] = { N_("Cascade"), N_("Grid"), N_("Side by Side"), N_("Stacked") };
+static const char *const arrangeIcons[A_COUNT] = { "window-arrange-cascade", "window-arrange-grid",
+						   "window-arrange-side-by-side", "window-arrange-stacked" };
+
+/* --- Arrange Windows: the window menu's and the root menu's (arrange.c) ------------------- */
+
+#define ARRANGE_TITLE _("Windows")	/* the root menu's: the window list and the arrangements together */
+#define SWATCH 16	/* a group's color in its entry: a square this large, as the menus' icons */
+
+/* the data of an entry: what it does (or the group it picks) and the menu it is in, [1] the root menu's */
+#define ENTRY(what, root) ((void *)(intptr_t)((what) * 2 + (root)))
+
+static struct wm_view *focused_view(void)
+{
+	struct wm_view *v;
+
+	wl_list_for_each(v, &wm.server->views, link)
+		if (v->focused && v->mapped)
+			return v;
+	return NULL;
+}
+
+/* the window an entry acts on: the root menu's the focused one, the window menu's its own */
+static struct wm_view *arrange_target(bool root)
+{
+	struct wm_view *v = wm.target;
+
+	if (root)
+		return focused_view();
+	wm.target = NULL;
+	return alive(v) ? v : NULL;
+}
+
+/* what was done shows in the root menu's torn off, once the menu that ran it is done (refill) */
+static void arrange_changed(void)
+{
+	winmenu_windows_changed(wm.server);
+	embed_run();
+}
+
+static void run_arrange(WMWidget *self, void *data)
+{
+	static const enum arrange_mode modes[A_COUNT] = { ARRANGE_CASCADE, ARRANGE_GRID, ARRANGE_SIDE_BY_SIDE,
+							  ARRANGE_STACKED };
+	int d = (int)(intptr_t)data, what = d / 2;
+	bool root = d % 2;
+	struct wm_view *v = arrange_target(root);
+
+	(void)self;
+	if (what < A_COUNT && (root || v))	/* the selected windows (the focused window's group) */
+		arrange_windows(wm.server, v, modes[what]);
+	else if (what == A_ADD && v)
+		arrange_add(wm.server, v);
+	else if (what == A_REMOVE && v)
+		arrange_remove(v);
+	else if (what == A_SELECT && v && v->selected)
+		arrange_remove(v);	/* out of its group too, back where it was */
+	else if (what == A_SELECT && v)
+		view_toggle_selected(v);	/* marked: of the group the next arrangement makes */
+	else if (what == A_SELECT_ALL)
+		arrange_select_screen(wm.server, v, !arrange_screen_selected(wm.server, v));
+	arrange_changed();
+}
+
+static void pick_group(WMWidget *self, void *data)
+{
+	int d = (int)(intptr_t)data;
+
+	(void)self;
+	if (d % 2 == 0)
+		wm.target = NULL;
+	arrange_choose_group(wm.server, d / 2);
+	arrange_changed();
+}
+
+/* a group's color as its entry's icon: a square, its edge darker, as the windows' outline shows it */
+static WMPixmap *group_swatch(int color)
+{
+	WMScreen *scr = frame_screen();
+	RColor c = WMGetRColorFromColor(WMDecorationGroupColor(scr, color));
+	RImage *img = RCreateImage(SWATCH, SWATCH, True);
+	WMPixmap *pix;
+	int x, y;
+
+	if (img == NULL)
+		return NULL;
+	for (y = 0; y < SWATCH; y++)
+		for (x = 0; x < SWATCH; x++) {
+			unsigned char *p = img->data + (y * SWATCH + x) * 4;
+			bool in = x >= 2 && x < SWATCH - 2 && y >= 2 && y < SWATCH - 2;
+			bool edge = in && (x == 2 || y == 2 || x == SWATCH - 3 || y == SWATCH - 3);
+
+			p[0] = edge ? c.red * 3 / 5 : c.red;
+			p[1] = edge ? c.green * 3 / 5 : c.green;
+			p[2] = edge ? c.blue * 3 / 5 : c.blue;
+			p[3] = in ? 255 : 0;
+		}
+	pix = WMCreatePixmapFromRImage(scr, img, 0);
+	RReleaseImage(img);
+	return pix;
+}
+
+/* each group: its color, its number and arrangement, its windows at the right; the current one checked */
+static void fill_groups(int root, const struct arrange_group *list, int n)
+{
+	WMMenu *groups = wm.arrange[root].groups;
+	int i;
+
+	WMRemoveAllMenuItems(groups);
+	for (i = 0; i < n; i++) {
+		char title[192], count[16];
+		WMMenuItem *item;
+		WMPixmap *pix;
+
+		snprintf(title, sizeof(title), _("Group %d: %s"), list[i].id + 1, _(arrangeTitles[list[i].mode]));
+		item = WMAddMenuItem(groups, title, pick_group, ENTRY(list[i].id, root));
+		if ((pix = group_swatch(list[i].color)) != NULL) {
+			WMSetMenuItemPixmap(item, pix);
+			WMReleasePixmap(pix);
+		}
+		WMSetMenuItemState(item, list[i].current);
+		snprintf(count, sizeof(count), "%d", list[i].count);
+		WMSetMenuItemShortcut(item, count);
+	}
+	WMMenuChanged(groups);
+}
+
+/*
+ * The arrangements, each with its icon; Select (the window marked for a
+ * group, or no longer) and Select All (the monitor's windows of no group);
+ * Add to Group (the window into the current one, or marked for the next
+ * when there is none yet), Remove from Group (out of its own, deselected);
+ * Groups, only while there are groups: picking one makes it the current one.
+ */
+static WMMenu *window_list(void);
+
+static void fill_arrange(int root, struct wm_view *v)
+{
+	WMMenu *menu = wm.arrange[root].menu;
+	struct arrange_group *list = NULL;
+	WMMenuItem *item;
+	int i, n;
+
+	WMRemoveAllMenuItems(menu);
+	if (root) {
+		/* the root menu's Windows: the window list first, a menu of its own (only the list) */
+		item = WMAddMenuItem(menu, LIST_TITLE, NULL, NULL);
+		WMSetMenuItemSubmenu(item, window_list());	/* shared: not destroyed with the entry */
+		WMSetMenuItemIconName(menu, item, "view-list-symbolic");
+		WMAddMenuSeparator(menu);
+	}
+	for (i = 0; i < A_COUNT; i++)
+		add(menu, _(arrangeTitles[i]), arrangeIcons[i], run_arrange, i * 2 + root);
+	WMAddMenuSeparator(menu);
+	item = add(menu, v && v->selected ? _("Deselect") : _("Select"), "edit-select-all", run_arrange,
+		   A_SELECT * 2 + root);
+	WMSetMenuItemEnabled(item, v != NULL);
+	item = add(menu, arrange_screen_selected(wm.server, v) ? _("Deselect All") : _("Select All"),
+		   "edit-select-all", run_arrange, A_SELECT_ALL * 2 + root);
+	WMSetMenuItemEnabled(item, root || v != NULL);
+	WMAddMenuSeparator(menu);
+	item = add(menu, _("Add to Group"), "window-group-add", run_arrange, A_ADD * 2 + root);
+	WMSetMenuItemEnabled(item, arrange_can_add(wm.server, v));
+	item = add(menu, _("Remove from Group"), "window-group-remove", run_arrange, A_REMOVE * 2 + root);
+	WMSetMenuItemEnabled(item, arrange_can_remove(v));
+	n = arrange_groups(wm.server, v, NULL, 0);
+	if (n > 0 && (list = calloc((size_t)n, sizeof(*list))) != NULL) {
+		n = arrange_groups(wm.server, v, list, n);
+		fill_groups(root, list, n);
+		/* shared, not the entry's: removed with it, not destroyed */
+		item = WMAddMenuItem(menu, _("Groups"), NULL, NULL);
+		WMSetMenuItemSubmenu(item, wm.arrange[root].groups);
+		WMSetMenuItemIconName(menu, item, "window-groups");
+	}
+	free(list);
+	WMMenuChanged(menu);
+}
+
+static void create_arrange(int root)
+{
+	WMScreen *scr = frame_screen();
+
+	/* the window menu's has no title, as the menu it is in; the root menu's is torn off by its */
+	wm.arrange[root].menu = WMCreateMenu(scr, root ? ARRANGE_TITLE : NULL);
+	wm.arrange[root].groups = WMCreateMenu(scr, root ? _("Groups") : NULL);
+	WMSetMenuShowsIndicators(wm.arrange[root].groups, True);
+}
+
+static void fill_root_arrange(WMMenu *menu, void *data)
+{
+	(void)menu;
+	(void)data;
+	fill_arrange(1, focused_view());
+}
+
+/* ARRANGE_MENU of the root menu: the same entries, for the focused window */
+WMMenu *arrange_menu(void)
+{
+	if (wm.arrange[1].menu == NULL) {
+		create_arrange(1);
+		WMSetMenuFillAction(wm.arrange[1].menu, fill_root_arrange, NULL);
+		fill_arrange(1, focused_view());
+	}
+	return wm.arrange[1].menu;
+}
 
 static void build_window_menu(WMScreen *scr)
 {
@@ -346,15 +542,13 @@ static void build_window_menu(WMScreen *scr)
 			WMAddMenuSeparator(wm.options);
 		wm.optionItems[i] = add(wm.options, _(optionTitles[i]), NULL, run_option, i);
 	}
-	wm.arrange = WMCreateMenu(scr, NULL);
-	for (i = 0; i < A_COUNT; i++)
-		wm.arrangeItems[i] = add(wm.arrange, _(arrangeTitles[i]), NULL, run_arrange, i);
+	create_arrange(0);	/* its entries made for the window, when the menu opens (update_window_menu) */
 	for (i = 0; i < W_COUNT; i++) {
 		if (i == W_MOVE_TO) {
 			wm.items[i] = WMAddMenuItem(wm.menu, _(titles[i]), NULL, NULL);
 			WMSetMenuItemIconName(wm.menu, wm.items[i], icons[i]);
 		} else if (i == W_OPTIONS || i == W_ARRANGE) {
-			wm.items[i] = WMAddMenuSubmenu(wm.menu, _(titles[i]), i == W_OPTIONS ? wm.options : wm.arrange);
+			wm.items[i] = WMAddMenuSubmenu(wm.menu, _(titles[i]), i == W_OPTIONS ? wm.options : wm.arrange[0].menu);
 			WMSetMenuItemIconName(wm.menu, wm.items[i], icons[i]);
 		} else {
 			wm.items[i] = add(wm.menu, _(titles[i]), icons[i], run_entry, i);
@@ -375,13 +569,15 @@ void winmenu_language_changed(void)
 			WMSetMenuItemTitle(wm.items[i], _(titles[i]));
 		for (i = 0; i < O_COUNT; i++)
 			WMSetMenuItemTitle(wm.optionItems[i], _(optionTitles[i]));
-		for (i = 0; i < A_COUNT; i++)
-			WMSetMenuItemTitle(wm.arrangeItems[i], _(arrangeTitles[i]));
 		if (alive(wm.target))
 			update_window_menu(wm.target);
 		WMMenuChanged(wm.menu);
 		WMMenuChanged(wm.options);
-		WMMenuChanged(wm.arrange);
+	}
+	if (wm.arrange[1].menu) {
+		WMSetMenuTitle(wm.arrange[1].menu, ARRANGE_TITLE);
+		WMSetMenuTitle(wm.arrange[1].groups, _("Groups"));
+		fill_arrange(1, focused_view());
 	}
 	if (wm.list) {
 		WMSetMenuTitle(wm.list, LIST_TITLE);
@@ -429,6 +625,7 @@ static void update_window_menu(struct wm_view *v)
 	/* the workspaces, shared with workspace.c, made for this window */
 	WMSetMenuItemSubmenu(wm.items[W_MOVE_TO], workspace_move_menu(v));
 	WMSetMenuItemEnabled(wm.items[W_MOVE_TO], !v->omnipresent);
+	fill_arrange(0, v);	/* the arrangements, and its group's entries for it */
 	WMMenuChanged(wm.menu);
 	WMMenuChanged(wm.options);
 }
@@ -655,17 +852,20 @@ static void refill(void *data)
 {
 	(void)data;
 	wm.idle = NULL;
-	if (wm.list) {
+	if (wm.list)
 		fill_list();
+	/* the root menu's Arrange Windows, torn off: its entries for the window focused now (not while it is in use) */
+	if (wm.arrange[1].menu && !WMIsMenuVisible(wm.arrange[1].menu))
+		fill_arrange(1, focused_view());
+	if (wm.list || wm.arrange[1].menu)
 		embed_run();
-	}
 }
 
-/* a window came, went, was retitled, focused or miniaturized: the list follows, once */
+/* a window came, went, was retitled, focused or miniaturized: the list (and Arrange Windows) follows, once */
 void winmenu_windows_changed(struct wm_server *server)
 {
 	wm.server = server;
-	if (wm.list && wm.idle == NULL)
+	if ((wm.list || wm.arrange[1].menu) && wm.idle == NULL)
 		wm.idle = wl_event_loop_add_idle(wl_display_get_event_loop(server->display), refill, NULL);
 }
 

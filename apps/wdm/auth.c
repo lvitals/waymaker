@@ -17,8 +17,13 @@
 #endif
 #include "wdm.h"
 
+#include <errno.h>
+#include <fcntl.h>
+#include <pwd.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #if defined(__OpenBSD__)
 
@@ -333,9 +338,77 @@ WDMAuth *wdm_auth_begin(const char *service, const char *user, const char *tty, 
 	return auth;
 }
 
+/* sudo run as we are, its input `input` (NULL: none), its output nowhere; its exit status, -1: not run */
+static int runSudo(const char *const *args, const char *input)
+{
+	int in[2], status;
+	pid_t pid;
+
+	if (pipe(in) < 0)
+		return -1;
+	pid = fork();
+	if (pid == 0) {
+		int null = open("/dev/null", O_RDWR);
+
+		dup2(in[0], STDIN_FILENO);
+		if (null >= 0) {
+			dup2(null, STDOUT_FILENO);
+			dup2(null, STDERR_FILENO);
+		}
+		close(in[0]);
+		close(in[1]);
+		execvp("sudo", (char *const *)args);
+		_exit(127);
+	}
+	close(in[0]);
+	if (pid < 0) {
+		close(in[1]);
+		return -1;
+	}
+	if (input && write(in[1], input, strlen(input)) >= 0)
+		(void)!write(in[1], "\n", 1);
+	close(in[1]);
+	while (waitpid(pid, &status, 0) < 0)
+		if (errno != EINTR)
+			return -1;
+	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+/*
+ * wdm --nested runs as you, and the BSDs' pam_unix reads the password's
+ * hash only as root (getpwnam gives "*" to anyone else; Linux-PAM asks its
+ * setuid unix_chkpwd): the password you typed would never be right. There
+ * it is checked by sudo, which asks your own password: true when sudo took
+ * it. Not when sudo lets you in without one (NOPASSWD): any password would do.
+ */
+static int nestedPasswordOk(WDMAuth *auth)
+{
+	static const char *const reset[] = { "sudo", "-k", NULL };
+	static const char *const without[] = { "sudo", "-n", "-v", NULL };
+	static const char *const with[] = { "sudo", "-S", "-p", "", "-v", NULL };
+	struct passwd *pw = getuid() != 0 ? getpwuid(getuid()) : NULL;
+	const char *user = wdm_auth_user(auth);
+	int ok;
+
+	if (pw == NULL || auth->typed == NULL || user == NULL || strcmp(user, pw->pw_name) != 0 ||
+	    (pw->pw_passwd && strlen(pw->pw_passwd) > 1))
+		return 0;	/* root, another account, or a hash PAM could read */
+	runSudo(reset, NULL);
+	if (runSudo(without, NULL) == 0) {
+		wdm_log("nested: sudo needs no password here, it cannot check yours");
+		runSudo(reset, NULL);
+		return 0;
+	}
+	ok = runSudo(with, auth->typed) == 0;
+	runSudo(reset, NULL);	/* nothing left that sudo would let in without asking */
+	return ok;
+}
+
 int wdm_auth_check(WDMAuth *auth, const char **error)
 {
 	auth->status = pam.authenticate(auth->handle, 0);
+	if (auth->status == PAM_AUTH_ERR && nestedPasswordOk(auth))
+		auth->status = PAM_SUCCESS;
 	if (auth->status == PAM_SUCCESS) {
 		auth->status = pam.acct_mgmt(auth->handle, 0);
 		/* the password expired: a new one, in the same conversation */

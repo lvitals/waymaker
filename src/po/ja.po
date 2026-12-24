@@ -484,3 +484,21 @@ msgstr "左右に並べて表示"
 
 msgid "Stacked"
 msgstr "上下に並べて表示"
+
+msgid "Add to Group"
+msgstr "グループに追加"
+
+msgid "Remove from Group"
+msgstr "グループから外す"
+
+msgid "Groups"
+msgstr "グループ"
+
+msgid "Group %d: %s"
+msgstr "グループ %d: %s"
+
+msgid "Select All"
+msgstr "すべて選択"
+
+msgid "Deselect All"
+msgstr "すべて選択解除"

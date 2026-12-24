@@ -34,6 +34,8 @@ WLR_CFLAGS = -DWLR_USE_UNSTABLE $$(p=$(WLR_PREFIX); echo -I$$p/include/wlroots-0
 	-I$$p/include/libdrm; [ $$p = /usr ] || echo -I$$p/include)
 WLR_LIBS = $$(p=$(WLR_PREFIX); [ $$p = /usr ] || echo -L$$p/lib -Wl,-rpath,$$p/lib) \
 	-lwlroots-0.20 -lpixman-1 -lwayland-server -lwayland-client -lxkbcommon -linput -ldrm -lxcb
+# backtrace(3) for the crash report (main.c): in the C library of glibc, libexecinfo on the BSDs
+EXECINFO_LIBS = $$(case "$$(uname -s)" in (FreeBSD|DragonFly|OpenBSD|NetBSD) echo -lexecinfo ;; esac)
 # the libwings tree, given by the top Makefile (or: make WINGS=/path/to/libwings)
 WINGS =
 # the programs link libwings.so (one copy in memory for them all; the tests libwings.a):
@@ -52,7 +54,7 @@ PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 all: FORCE waymaker
 
 waymaker: $(OBJS) $(WINGS)/libwings.so
-	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(WLR_LIBS) -lm
+	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(WINGS_LINK) $(WLR_LIBS) $(EXECINFO_LIBS) -lm
 
 $(WINGS)/libwings.a: FORCE
 	cd $(WINGS) && $(MAKE)
@@ -113,7 +115,7 @@ install: FORCE waymaker
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(DATADIR)/wayland-sessions \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps
 	rm -f $(DESTDIR)$(PREFIX)/bin/waymaker
-	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/waymaker $(OBJS) $(WINGS_LINK_INSTALLED) $(WLR_LIBS) -lm
+	$(CC) $(LDFLAGS) -o $(DESTDIR)$(PREFIX)/bin/waymaker $(OBJS) $(WINGS_LINK_INSTALLED) $(WLR_LIBS) $(EXECINFO_LIBS) -lm
 	cp waymaker.desktop $(DESTDIR)$(DATADIR)/wayland-sessions/
 	cp data/icons/hicolor/scalable/apps/waymaker.svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/
 	mkdir -p $(DESTDIR)$(DATADIR)/waymaker/Backgrounds

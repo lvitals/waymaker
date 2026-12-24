@@ -45,6 +45,9 @@ msgstr "Nome de usuário:"
 msgid "Authentication failure"
 msgstr "Falha de autenticação"
 
+msgid "Authentication error"
+msgstr "Erro de autenticação"
+
 msgid "Caps Lock is on."
 msgstr "Caps Lock está ativado."
 

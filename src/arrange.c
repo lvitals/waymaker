@@ -92,8 +92,8 @@
 #include <wlr/xwayland/xwayland.h>
 
 #define MAX_ARRANGED 64
-#define MAX_GROUPS 16
 #define GRID_MIN 64	/* the narrowest a place of the grid (a window of a cascade resized) gets */
+#define COLOR_TRIES 4096	/* colors looked at for a hue no other group has (there are 300) */
 
 /* where a grid puts its incomplete row (column): ArrangeGridSideKey passes it on in this order */
 enum grid_side { SIDE_BOTTOM, SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_COUNT };
@@ -120,12 +120,16 @@ struct group {
 	struct arranged list[MAX_ARRANGED];
 };
 
-static struct group groups[MAX_GROUPS];
+/* as many groups as are made: each allocated once and kept (pointers to it stay good), its slot used again */
+static struct group **groups;
+static int ngroups;
 static bool busy;	/* arranging: each window raised by itself (arrange_raise_group) */
 static bool sliding;	/* turned: the windows slide to their new places (ArrangeAnimationTime) */
 static struct wm_view *coming;	/* back from miniaturized: its place in the group not given yet */
+static struct group *chosen;	/* the group windows are added to: the last made or picked (arrange_choose_group) */
 
 static void turn(struct group *g, int steps);
+static void reflow(struct group *g, struct wm_view *still);
 static void move_line(struct wlr_box *cells, int n, bool vertical, int at, int to, int gap);
 
 /* a group dragged or resized by one of its windows (arrange_grab_begin) */
@@ -193,9 +197,9 @@ static struct group *holder(struct wm_view *v)
 {
 	int i;
 
-	for (i = 0; v && i < MAX_GROUPS; i++)
-		if (groups[i].count > 0 && recorded(&groups[i], v))
-			return &groups[i];
+	for (i = 0; v && i < ngroups; i++)
+		if (groups[i]->count > 0 && recorded(groups[i], v))
+			return groups[i];
 	return NULL;
 }
 
@@ -312,14 +316,24 @@ static struct group *target_group(struct wm_server *s, struct wm_view *focused)
 	return NULL;
 }
 
+/* a group no longer one, else a new one; NULL: no memory for it */
 static struct group *free_slot(void)
 {
+	struct group **more, *g;
 	int i;
 
-	for (i = 0; i < MAX_GROUPS; i++)
-		if (groups[i].count == 0)
-			return &groups[i];
-	return &groups[0];	/* all taken: the first one makes room */
+	for (i = 0; i < ngroups; i++)
+		if (groups[i]->count == 0)
+			return groups[i];
+	if ((g = calloc(1, sizeof(*g))) == NULL)
+		return NULL;
+	if ((more = realloc(groups, sizeof(*groups) * (size_t)(ngroups + 1))) == NULL) {
+		free(g);
+		return NULL;
+	}
+	groups = more;
+	groups[ngroups++] = g;
+	return g;
 }
 
 /* each window back to where it was; the group no longer one */
@@ -604,9 +618,9 @@ static bool color_free(int color, struct group *g)
 
 	if (hue < 30 || hue > 330)
 		return false;
-	for (i = 0; i < MAX_GROUPS; i++)
-		if (&groups[i] != g && groups[i].count > 0 &&
-		    WMDecorationGroupHue(groups[i].color) == hue)
+	for (i = 0; i < ngroups; i++)
+		if (groups[i] != g && groups[i]->count > 0 &&
+		    WMDecorationGroupHue(groups[i]->color) == hue)
 			return false;
 	return true;
 }
@@ -618,13 +632,22 @@ static bool color_free(int color, struct group *g)
  * degrees of the selection color itself, the one of the windows selected
  * of no group.
  */
+/* the first color from `from` free and not of hue `not` (-1: any); more groups than hues: one taken already */
+static int next_color(int from, struct group *g, int not)
+{
+	int color, hue;
+
+	for (color = from; color < from + COLOR_TRIES; color++)
+		if (color_free(color, g) && WMDecorationGroupHue(color) != not)
+			return color;
+	for (color = from;; color++)
+		if ((hue = WMDecorationGroupHue(color)) >= 30 && hue <= 330 && hue != not)
+			return color;
+}
+
 static int free_color(struct group *g)
 {
-	int color;
-
-	for (color = 1; !color_free(color, g); color++)
-		;
-	return color;
+	return next_color(1, g, -1);
 }
 
 /*
@@ -634,14 +657,11 @@ static int free_color(struct group *g)
 void arrange_shuffle_colors(struct wm_view *focused)
 {
 	struct group *g = group_of(focused);
-	int color, hue, i;
+	int i;
 
 	if (g == NULL)
 		return;
-	hue = WMDecorationGroupHue(g->color);
-	for (color = g->color + 1; !color_free(color, g) || WMDecorationGroupHue(color) == hue; color++)
-		;
-	g->color = color;
+	g->color = next_color(g->color + 1, g, WMDecorationGroupHue(g->color));
 	for (i = 0; i < g->count; i++)
 		frame_update(g->list[i].view);
 }
@@ -700,6 +720,7 @@ static void build(struct wm_server *s, struct group *g, struct wm_view **views, 
 	show_places(g, views, cells, n, NULL);
 	busy = false;
 	g->color = color ? color : free_color(g);
+	chosen = g;	/* the windows added next go to it */
 	g->count = n;
 	for (i = 0; i < n; i++) {
 		struct arranged *a = &g->list[i];
@@ -740,7 +761,8 @@ void arrange_windows(struct wm_server *s, struct wm_view *focused, enum arrange_
 			views[n++] = v;
 	g = group_of(focused);
 	if (g == NULL && n > 0) {
-		build(s, free_slot(), views, n, focused, mode);
+		if ((g = free_slot()) != NULL)
+			build(s, g, views, n, focused, mode);
 		return;
 	}
 	if (g == NULL)
@@ -755,6 +777,172 @@ void arrange_windows(struct wm_server *s, struct wm_view *focused, enum arrange_
 		return;
 	}
 	/* nothing selected: no arrangement, the windows float where they are */
+}
+
+/* --- the groups from the menus (winmenu.c) ---------------------------------------- */
+
+/* the group windows are added to: the one picked or made last, else the focused window's, else any */
+static struct group *current(struct wm_server *s, struct wm_view *focused)
+{
+	struct group *g;
+
+	if (chosen && chosen->count > 0 && group_valid(chosen))
+		return chosen;
+	chosen = NULL;
+	if ((g = group_of(focused)) != NULL)
+		return g;
+	return target_group(s, NULL);
+}
+
+int arrange_groups(struct wm_server *s, struct wm_view *focused, struct arrange_group *out, int max)
+{
+	struct group *now = current(s, focused);
+	int i, n = 0;
+
+	for (i = 0; i < ngroups; i++) {
+		struct group *g = groups[i];
+
+		if (g->count == 0 || !group_valid(g))
+			continue;
+		if (out && n < max) {
+			out[n].id = i;
+			out[n].mode = g->mode;
+			out[n].color = g->color;
+			out[n].count = g->count;
+			out[n].current = g == now;
+		}
+		n++;
+	}
+	return n;	/* all of them: more than max, the first max given */
+}
+
+/* the group picked in a menu: the windows added next go to it, its front window focused, the group with it */
+void arrange_choose_group(struct wm_server *s, int id)
+{
+	struct wm_view *views[MAX_ARRANGED], *front = NULL;
+	struct group *g;
+	int n, i;
+
+	if (id < 0 || id >= ngroups || (g = groups[id])->count == 0 || !group_valid(g))
+		return;
+	chosen = g;
+	n = members(s, g, views);
+	if (g->mode == ARRANGE_CASCADE) {
+		/* the cascade's window in front: the last of its steps shown */
+		for (i = g->count - 1; i >= 0 && front == NULL; i--)
+			if (!g->list[i].view->minimized)
+				front = g->list[i].view;
+	}
+	for (i = n - 1; i >= 0 && front == NULL; i--)	/* a grid: the window on top of the others */
+		if (!views[i]->minimized)
+			front = views[i];
+	if (front == NULL && n > 0)
+		front = views[n - 1];
+	if (front)
+		view_activate(front);	/* raised, its group in front with it (arrange_raise_group) */
+}
+
+int arrange_current_group(struct wm_server *s, struct wm_view *focused)
+{
+	struct group *g = current(s, focused);
+	int i;
+
+	for (i = 0; g && i < ngroups; i++)
+		if (groups[i] == g)
+			return i;
+	return -1;
+}
+
+bool arrange_can_add(struct wm_server *s, struct wm_view *view)
+{
+	struct group *g;
+
+	if (view == NULL || !arrangeable(view))
+		return false;
+	if ((g = current(s, view)) == NULL)
+		return !view->selected;	/* no group yet: marked for the one the next arrangement makes */
+	return !recorded(g, view) && g->count < MAX_ARRANGED;
+}
+
+bool arrange_can_remove(struct wm_view *view)
+{
+	return view && (group_of(view) != NULL || view->selected);
+}
+
+/*
+ * The window into the current group (arrange_current_group), selected: the
+ * group arranged again as it is (its arrangement, its color), the new
+ * window in front of a cascade, in its order in a grid; out of the group
+ * it was in.
+ */
+bool arrange_add(struct wm_server *s, struct wm_view *view)
+{
+	struct wm_view *views[MAX_ARRANGED], *at;
+	struct group *g, *old;
+	int n;
+
+	if (!arrange_can_add(s, view))
+		return false;
+	if (current(s, view) == NULL) {
+		view_toggle_selected(view);	/* selected: of the group the next arrangement makes */
+		return true;
+	}
+	g = current(s, view);
+	old = group_of(view);
+	n = members(s, g, views);
+	at = n > 0 ? views[n - 1] : view;	/* the group stays on its monitor */
+	views[n++] = view;	/* on top: the front of a cascade */
+	if (!view->selected)
+		view_toggle_selected(view);
+	build(s, g, views, n, at, g->mode);
+	if (old && old != g && old->count > 0 && group_valid(old))
+		reflow(old, NULL);	/* the group it left closes up */
+	view_activate(view);
+	return true;
+}
+
+/*
+ * The window out of its group, no longer selected: back where it was before
+ * it was arranged (maximized or tiled as it was), the others closing up.
+ */
+bool arrange_remove(struct wm_view *view)
+{
+	struct group *g = group_of(view);
+	struct arranged a;
+
+	if (g == NULL) {
+		/* only marked (selected, of no group yet): no longer */
+		if (view == NULL || !view->selected)
+			return false;
+		view_toggle_selected(view);
+		return true;
+	}
+	a = *recorded(g, view);
+	drop_view(g, view);	/* of no group now: what follows is the window's alone */
+	if (view->selected)
+		view_toggle_selected(view);
+	view_set_arranged(view, false);
+	if (!view->minimized && !view->fullscreen) {
+		if (view->maximized)
+			view_set_maximized(view, false);
+		wlr_scene_node_set_position(&view->scene_tree->node, a.before.x, a.before.y);
+		if (!view_fixed_size(view))
+			view_set_size(view, a.before.width, a.before.height);
+		if (a.maximized) {
+			view_set_maximized(view, true);
+			view->saved = a.before;
+		} else if (a.tile != SNAP_NONE) {
+			view_toggle_tile(view, a.tile);
+			view->saved = a.before;
+			view_rearrange(view);
+		}
+		if (a.shaded)
+			view_set_shaded(view, true);
+	}
+	frame_update(view);
+	if (g->count > 0 && group_valid(g))
+		reflow(g, NULL);	/* the others take the places among themselves */
+	return true;
 }
 
 /*
@@ -1101,8 +1289,8 @@ void arrange_view_gone(struct wm_view *view)
 		gone = *recorded(g, view);
 		step = g->steps[index];
 	}
-	for (i = 0; i < MAX_GROUPS; i++)
-		drop_view(&groups[i], view);
+	for (i = 0; i < ngroups; i++)
+		drop_view(groups[i], view);
 	/* its place kept for the window its program opens again (vacancy_open): no reflow yet */
 	if (index >= 0 && !busy && view->selected && !view->minimized && !aside(g, view) &&
 	    (grab.leader == NULL || g != grab.g) && g->count > 0 && group_valid(g))
@@ -1123,9 +1311,6 @@ void arrange_view_gone(struct wm_view *view)
 void arrange_select_all(struct wm_server *s, struct wm_view *focused)
 {
 	struct group *g = group_of(focused);
-	struct wlr_output *output;
-	struct wm_view *v;
-	bool all = true;
 	int n, i;
 
 	if (g) {
@@ -1135,14 +1320,35 @@ void arrange_select_all(struct wm_server *s, struct wm_view *focused)
 			frame_update(g->list[i].view);	/* the theme's selection color again */
 		return;
 	}
-	output = output_of(s, focused && arrangeable(focused) ? focused : NULL);
+	arrange_select_screen(s, focused, !arrange_screen_selected(s, focused));
+}
+
+/* the windows of no group on the monitor of focused (else of the pointer): all of them selected? */
+bool arrange_screen_selected(struct wm_server *s, struct wm_view *focused)
+{
+	struct wlr_output *output = output_of(s, focused && arrangeable(focused) ? focused : NULL);
+	struct wm_view *v;
+	bool any = false;
+
+	wl_list_for_each(v, &s->views, link)
+		if (output && arrangeable(v) && output_of(s, v) == output && group_of(v) == NULL) {
+			if (!v->selected)
+				return false;
+			any = true;
+		}
+	return any;
+}
+
+/* those windows all selected (select) or none: the groups as they are */
+void arrange_select_screen(struct wm_server *s, struct wm_view *focused, bool select)
+{
+	struct wlr_output *output = output_of(s, focused && arrangeable(focused) ? focused : NULL);
+	struct wm_view *v;
+
 	if (output == NULL)
 		return;
 	wl_list_for_each(v, &s->views, link)
-		if (arrangeable(v) && output_of(s, v) == output && group_of(v) == NULL && !v->selected)
-			all = false;
-	wl_list_for_each(v, &s->views, link)
-		if (arrangeable(v) && output_of(s, v) == output && group_of(v) == NULL && v->selected == all)
+		if (arrangeable(v) && output_of(s, v) == output && group_of(v) == NULL && v->selected != select)
 			view_toggle_selected(v);
 }
 
@@ -1797,8 +2003,8 @@ void arrange_area_changed(struct wm_server *s)
 
 	if (busy)
 		return;
-	for (k = 0; k < MAX_GROUPS; k++) {
-		struct group *g = &groups[k];
+	for (k = 0; k < ngroups; k++) {
+		struct group *g = groups[k];
 		struct wlr_box from, to;
 		struct wlr_output *output;
 		double nx, ny;

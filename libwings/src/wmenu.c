@@ -190,6 +190,9 @@ static void measureMenu(WMMenu *m, int *width, int *height)
 	if (m->hasIcons && m->itemH < m->iconSize + ICON_PAD)
 		m->itemH = m->iconSize + ICON_PAD;
 	w = m->title ? WMWidthOfString(m->titleFont, m->title, -1) + 2 * PAD + TITLE_EXTRA : 0;
+	/* torn off: its close button at the right of the title too, never over its text */
+	if (m->title && m->torn)
+		w += m->titleH - 2 * CLOSE_INSET + CLOSE_EDGE;
 	h = m->titleH;
 	for (i = 0; i < WMGetArrayItemCount(m->items); i++) {
 		WMMenuItem *it = WMGetFromArray(m->items, i);

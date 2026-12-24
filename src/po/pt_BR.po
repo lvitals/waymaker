@@ -484,3 +484,21 @@ msgstr "Lado a lado"
 
 msgid "Stacked"
 msgstr "Empilhadas"
+
+msgid "Add to Group"
+msgstr "Adicionar ao grupo"
+
+msgid "Remove from Group"
+msgstr "Remover do grupo"
+
+msgid "Groups"
+msgstr "Agrupamentos"
+
+msgid "Group %d: %s"
+msgstr "Grupo %d: %s"
+
+msgid "Select All"
+msgstr "Selecionar todas"
+
+msgid "Deselect All"
+msgstr "Desmarcar todas"

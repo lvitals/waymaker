@@ -484,3 +484,21 @@ msgstr "זה לצד זה"
 
 msgid "Stacked"
 msgstr "זה מעל זה"
+
+msgid "Add to Group"
+msgstr "הוספה לקבוצה"
+
+msgid "Remove from Group"
+msgstr "הסרה מהקבוצה"
+
+msgid "Groups"
+msgstr "קבוצות"
+
+msgid "Group %d: %s"
+msgstr "קבוצה %d: %s"
+
+msgid "Select All"
+msgstr "בחירת הכול"
+
+msgid "Deselect All"
+msgstr "ביטול בחירת הכול"

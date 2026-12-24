@@ -15,11 +15,18 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #define _DEFAULT_SOURCE	/* syscall() */
+#if defined(__linux__)
+#define _GNU_SOURCE	/* dladdr, REG_RIP: the crash report */
+#endif
 #define __BSD_VISIBLE 1	/* syscall: the BSDs hide it from POSIX programs */
 #include "waymaker.h"
 
 #include <dirent.h>
+#include <dlfcn.h>
+#include <link.h>	/* dl_iterate_phdr: the code the crash report looks for on the stack */
 #include <signal.h>
+#include <stdint.h>
+#include <ucontext.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,6 +35,12 @@
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#if defined(__has_include)
+#if __has_include(<execinfo.h>)
+#include <execinfo.h>	/* glibc's, the BSDs' libexecinfo: where a crash happened */
+#define HAVE_BACKTRACE 1
+#endif
+#endif
 #include <wlr/types/wlr_ext_image_capture_source_v1.h>
 #include <wlr/types/wlr_ext_image_copy_capture_v1.h>
 #include <wlr/types/wlr_data_device.h>
@@ -124,6 +137,140 @@ static int control(int sig, const char *what)
 	}
 	printf("waymaker: %s (pid %ld)\n", what, pid);
 	return 0;
+}
+
+/*
+ * A crash: where it happened written to the log (stderr: wdm's
+ * ~/.cache/wdm-session.log), then the signal ends us as it would have.
+ * A session has no core dump (wdm turns them off), so this is all there
+ * is to read afterwards: the instruction that failed, then the return
+ * addresses found on the stack, each in its function and library (no
+ * unwinder gets past the signal's frame on every system: FreeBSD's stops
+ * there). Read with addr2line -f -e waymaker where only an offset is given.
+ */
+#define CRASH_STACK_WORDS 2048	/* 16 KiB of the stack looked at */
+#define CRASH_FRAMES 40
+#define CRASH_CODE 64	/* code segments known */
+
+static struct {
+	uintptr_t from, to;
+} crashCode[CRASH_CODE];
+static int crashCodeCount;
+
+static bool crash_is_code(uintptr_t a)
+{
+	int i;
+
+	for (i = 0; i < crashCodeCount; i++)
+		if (a >= crashCode[i].from && a < crashCode[i].to)
+			return true;
+	return false;
+}
+
+static void crash_say(const char *s)
+{
+	if (write(STDERR_FILENO, s, strlen(s)) < 0)
+		return;
+}
+
+static void crash_where(uintptr_t a)
+{
+#ifdef HAVE_BACKTRACE
+	void *p = (void *)a;
+
+	backtrace_symbols_fd(&p, 1, STDERR_FILENO);	/* function, offset, library */
+#else
+	char line[64];
+
+	snprintf(line, sizeof(line), "%p\n", (void *)a);
+	crash_say(line);
+#endif
+}
+
+static void crashed(int sig, siginfo_t *info, void *context)
+{
+	ucontext_t *uc = context;
+	uintptr_t pc = 0, sp = 0;
+	char line[128];
+	int i, n = 0;
+
+	(void)uc;
+#if defined(__FreeBSD__) && defined(__x86_64__)
+	pc = (uintptr_t)uc->uc_mcontext.mc_rip;
+	sp = (uintptr_t)uc->uc_mcontext.mc_rsp;
+#elif defined(__FreeBSD__) && defined(__aarch64__)
+	pc = (uintptr_t)uc->uc_mcontext.mc_gpregs.gp_elr;
+	sp = (uintptr_t)uc->uc_mcontext.mc_gpregs.gp_sp;
+#elif defined(__linux__) && defined(__x86_64__)
+	pc = (uintptr_t)uc->uc_mcontext.gregs[REG_RIP];
+	sp = (uintptr_t)uc->uc_mcontext.gregs[REG_RSP];
+#elif defined(__linux__) && defined(__aarch64__)
+	pc = (uintptr_t)uc->uc_mcontext.pc;
+	sp = (uintptr_t)uc->uc_mcontext.sp;
+#endif
+	snprintf(line, sizeof(line), "waymaker: crashed, signal %d at %p (address %p)\n", sig, (void *)pc,
+		 info ? info->si_addr : NULL);
+	crash_say(line);
+	if (pc)
+		crash_where(pc);
+	if (sp) {
+		/* each word that points into code: the calls that led there (a few older ones left too) */
+		crash_say("waymaker: on the stack:\n");
+		for (i = 0; i < CRASH_STACK_WORDS && n < CRASH_FRAMES; i++) {
+			uintptr_t w = ((const uintptr_t *)sp)[i];
+
+			if (crash_is_code(w)) {
+				crash_where(w);
+				n++;
+			}
+		}
+	}
+	raise(sig);	/* SA_RESETHAND: its default action now */
+}
+
+/* the code of the program and of its libraries, known before any crash (dl_iterate_phdr is not for a handler) */
+static int crash_note_code(struct dl_phdr_info *info, size_t size, void *data)
+{
+	int i;
+
+	(void)size;
+	(void)data;
+	for (i = 0; i < info->dlpi_phnum && crashCodeCount < CRASH_CODE; i++) {
+		const ElfW(Phdr) *ph = &info->dlpi_phdr[i];
+
+		if (ph->p_type == PT_LOAD && (ph->p_flags & PF_X)) {
+			crashCode[crashCodeCount].from = (uintptr_t)info->dlpi_addr + ph->p_vaddr;
+			crashCode[crashCodeCount].to = crashCode[crashCodeCount].from + ph->p_memsz;
+			crashCodeCount++;
+		}
+	}
+	return 0;
+}
+
+static void report_crashes(void)
+{
+	static const int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT };
+	struct sigaction sa;
+	size_t i;
+
+	dl_iterate_phdr(crash_note_code, NULL);
+	memset(&sa, 0, sizeof(sa));
+#ifdef sa_sigaction
+	sa.sa_sigaction = crashed;
+#else
+	sa.__sigaction_u.__sa_sigaction = crashed;	/* the BSDs name it so only for XSI programs */
+#endif
+	sa.sa_flags = SA_SIGINFO | SA_RESETHAND | SA_NODEFER;
+	sigemptyset(&sa.sa_mask);
+#ifdef HAVE_BACKTRACE
+	{
+		void *first = (void *)report_crashes;
+
+		backtrace_symbols_fd(&first, 0, STDERR_FILENO);	/* what it loads loaded now, not inside the handler */
+	}
+#endif
+	for (i = 0; i < sizeof(sigs) / sizeof(sigs[0]); i++)
+		sigaction(sigs[i], &sa, NULL);
 }
 
 static int reload_signal(int signal, void *data)
@@ -951,6 +1098,7 @@ int main(int argc, char **argv)
 		}
 	}
 	wlr_log_init(debug ? WLR_DEBUG : WLR_INFO, NULL);
+	report_crashes();
 	server.greeter = greeter != NULL;
 	if (server.greeter)
 		defaults_greeter();	/* before anything reads a preference */

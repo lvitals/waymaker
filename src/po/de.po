@@ -484,3 +484,21 @@ msgstr "Nebeneinander"
 
 msgid "Stacked"
 msgstr "Übereinander"
+
+msgid "Add to Group"
+msgstr "Zur Gruppe hinzufügen"
+
+msgid "Remove from Group"
+msgstr "Aus der Gruppe entfernen"
+
+msgid "Groups"
+msgstr "Gruppen"
+
+msgid "Group %d: %s"
+msgstr "Gruppe %d: %s"
+
+msgid "Select All"
+msgstr "Alle auswählen"
+
+msgid "Deselect All"
+msgstr "Auswahl aufheben"
