@@ -1292,6 +1292,9 @@ int main(int argc, char **argv)
 	toplevelsession_init(&server);	/* xdg-session-management: the windows of a program as it left them */
 	iconmgr_pointer_init(&server);
 	clip_init(&server);
+	/* the backend's start may already give the pointer and the keys (libinput): what they ask is there */
+	notify_init(&server);
+	shot_init(&server);
 	if (server.greeter) {
 		/* nothing of a desktop shows under the login screen, whatever is left of them */
 		wlr_scene_node_set_enabled(&server.dock->node, false);
@@ -1362,8 +1365,8 @@ int main(int argc, char **argv)
 		setenv("GTK_A11Y", "none", 1);
 	}
 	screensaver_init(&server);	/* the players asking the screen on through D-Bus: on the bus decided above */
-	notify_init(&server);	/* the notifications of the programs, on the same bus */
-	shot_init(&server);	/* wmshot's areas and windows, on the same bus */
+	notify_bus_init();	/* the notifications of the programs, on the same bus */
+	shot_bus_init();	/* wmshot's areas and windows, on the same bus */
 	if (!server.greeter && !server.screenshot && !(server.nested && shared_bus))
 		filemanager_init(&server);	/* "show in folder" by wmfiles when nothing else serves it */
 	sysevents_init(&server);	/* the battery, the charger, the disks: told by notify.c */

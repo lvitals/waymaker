@@ -500,7 +500,10 @@ bool rootmenu_custom_shortcut(struct wm_server *server, uint32_t mods, xkb_keysy
 void rootmenu_run(const char *command, const char *parameter);
 
 /* shot.c -- what a screenshot program asks (wmshot): areas, windows, on the session bus */
+/* its state, before the backend starts (the pointer and the keys ask it from the first event);
+ * then the bus, once the session's is decided */
 void shot_init(struct wm_server *server);
+void shot_bus_init(void);
 void shot_finish(void);
 bool shot_choosing(void);
 bool shot_key(xkb_keysym_t sym);
@@ -724,7 +727,9 @@ struct wlr_buffer *frame_notification_buffer(const char *app, const char *summar
 					     int *height);
 void filemanager_init(struct wm_server *server);
 void filemanager_finish(void);
+/* as shot.c: the notes before the backend starts (a click asks them), the bus after */
 void notify_init(struct wm_server *server);
+void notify_bus_init(void);
 void notify_finish(void);
 /* sound: a name of the Sound Theme Specification (power-plug...), NULL: the one of every card */
 void notify_system(enum wm_note_kind kind, enum wm_note_urgency urgency, const char *icon, const char *summary,

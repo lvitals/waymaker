@@ -138,6 +138,21 @@ static void testInputPanel(void)
 	queueKey(WK_Escape, NULL);
 	s = WMRunInputPanel(tScreen, NULL, "Name", "Enter a name", "default", "OK", "Cancel");
 	CHECK(s == NULL);
+
+	/* a password: discs, the eye at the end of the field; taken back, a plain field again */
+	{
+		WMInputPanel *panel = WMCreateInputPanel(tScreen, NULL, "Wi-Fi", "The password", "", "Connect",
+							 "Cancel");
+
+		CHECK(!W_TextFieldIsSecure(panel->text));
+		WMSetInputPanelSecret(panel, True);
+		CHECK(panel->secret && !panel->revealed);
+		CHECK(W_TextFieldIsSecure(panel->text));
+		WMSetInputPanelSecret(panel, False);
+		CHECK(!panel->secret);
+		CHECK(!W_TextFieldIsSecure(panel->text));
+		WMDestroyInputPanel(panel);
+	}
 }
 
 static void testGenericPanel(void)

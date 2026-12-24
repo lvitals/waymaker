@@ -1124,6 +1124,10 @@ void notify_init(struct wm_server *server)
 	nt.server = server;
 	wl_list_init(&nt.notes);
 	wl_list_init(&nt.asks);
+}
+
+void notify_bus_init(void)
+{
 	if (!connect_bus())
 		wlr_log(WLR_INFO, "notify: no session bus, only the system's events show");
 }

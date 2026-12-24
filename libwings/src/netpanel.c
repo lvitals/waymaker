@@ -124,6 +124,7 @@ static struct {
 	int following;
 	char wpaId[16];
 	int wpaWait;
+	int wpaUnsaved;	/* that network not kept in wpa_supplicant.conf (no update_config=1): said once it is on */
 } np;
 
 static void refresh(void);
@@ -329,6 +330,7 @@ static void wpa_join(const char *ssid, const char *uuid, const char *password, i
 		return;
 	}
 	np.wpaWait = WPA_WAIT_POLLS;
+	np.wpaUnsaved = r == 2;
 	refresh();
 	if (r == 2)
 		set_status(_("Connecting to %s (not kept: wpa_supplicant.conf needs update_config=1)"), np.pendingName);
@@ -351,7 +353,12 @@ static void wpa_watch(void)
 			continue;
 		if (c->active && dev && strcmp(dev->state, "connected") == 0) {
 			np.wpaWait = 0;
-			set_status(_("Connected to %s"), np.pendingName);
+			/* on it, but gone at the next start of wpa_supplicant: not said only while connecting */
+			if (np.wpaUnsaved)
+				set_status(_("Connected to %s (not kept: wpa_supplicant.conf needs update_config=1)"),
+					   np.pendingName);
+			else
+				set_status(_("Connected to %s"), np.pendingName);
 			return;
 		}
 		if (c->failed) {
@@ -456,7 +463,7 @@ static void ask_wifi_password(const char *ssid, const char *uuid, int hidden)
 	panel = WMShowInputPanel(np.scr, np.owner, _("Wi-Fi Network Authentication"), msg, "", _("Connect"), _("Cancel"),
 				 password_done, NULL);
 	if (panel) {
-		WMSetTextFieldSecure(panel->text, True);
+		WMSetInputPanelSecret(panel, True);
 		/* the waves and the padlock (the Waymaker icons have it) */
 		(void)(WMSetInputPanelIconName(panel, "network-wireless-encrypted") ||
 		       WMSetInputPanelIconName(panel, "dialog-password"));
@@ -609,7 +616,7 @@ static void hidden_name_done(WMInputPanel *panel, const char *text, void *data)
 	snprintf(msg, sizeof(msg), _("The password of \"%s\" (empty for an open network)."), text);
 	pw = WMShowInputPanel(np.scr, np.owner, _("Hidden Network"), msg, "", _("Connect"), _("Cancel"), password_done, NULL);
 	if (pw) {
-		WMSetTextFieldSecure(pw->text, True);
+		WMSetInputPanelSecret(pw, True);
 		(void)(WMSetInputPanelIconName(pw, "network-wireless-encrypted") ||
 		       WMSetInputPanelIconName(pw, "dialog-password"));
 	}
@@ -724,7 +731,7 @@ static void vpn_done(int status, char *out, void *data)
 		panel = WMShowInputPanel(np.scr, np.owner, _("VPN Authentication"), msg, "", _("Connect"), _("Cancel"),
 					 vpn_password_done, NULL);
 		if (panel) {
-			WMSetTextFieldSecure(panel->text, True);
+			WMSetInputPanelSecret(panel, True);
 			/* the shield and the padlock */
 			(void)(WMSetInputPanelIconName(panel, "network-vpn") ||
 			       WMSetInputPanelIconName(panel, "dialog-password"));

@@ -1279,10 +1279,15 @@ static int readable(int fd, uint32_t mask, void *data)
 
 void shot_init(struct wm_server *server)
 {
-	WMPropList *rule, *args;
-
 	shot.server = server;
 	toplevels_init(server);
+}
+
+void shot_bus_init(void)
+{
+	struct wm_server *server = shot.server;
+	WMPropList *rule, *args;
+
 	shot.bus = WMDBusOpenSession();
 	if (shot.bus == NULL) {
 		wlr_log(WLR_INFO, "screenshot: no session bus, wmshot captures only whole monitors");

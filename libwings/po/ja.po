@@ -2182,6 +2182,9 @@ msgstr "テーマ（ダーク）"
 msgid "Connecting to %s (not kept: wpa_supplicant.conf needs update_config=1)"
 msgstr "%s に接続中 (保存されません: wpa_supplicant.conf に update_config=1 が必要です)"
 
+msgid "Connected to %s (not kept: wpa_supplicant.conf needs update_config=1)"
+msgstr "%s に接続しました (保存されません: wpa_supplicant.conf に update_config=1 が必要です)"
+
 msgid "the network did not answer"
 msgstr "ネットワークが応答しませんでした"
 

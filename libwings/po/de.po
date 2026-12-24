@@ -2182,6 +2182,9 @@ msgstr "Thema, dunkel"
 msgid "Connecting to %s (not kept: wpa_supplicant.conf needs update_config=1)"
 msgstr "Verbinde mit %s (nicht behalten: wpa_supplicant.conf braucht update_config=1)"
 
+msgid "Connected to %s (not kept: wpa_supplicant.conf needs update_config=1)"
+msgstr "Verbunden mit %s (nicht behalten: wpa_supplicant.conf braucht update_config=1)"
+
 msgid "the network did not answer"
 msgstr "das Netzwerk hat nicht geantwortet"
 

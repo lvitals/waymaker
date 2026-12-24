@@ -2182,6 +2182,9 @@ msgstr "Tema, oscuro"
 msgid "Connecting to %s (not kept: wpa_supplicant.conf needs update_config=1)"
 msgstr "Conectando a %s (no se guarda: wpa_supplicant.conf necesita update_config=1)"
 
+msgid "Connected to %s (not kept: wpa_supplicant.conf needs update_config=1)"
+msgstr "Conectado a %s (no se guarda: wpa_supplicant.conf necesita update_config=1)"
+
 msgid "the network did not answer"
 msgstr "la red no respondió"
 

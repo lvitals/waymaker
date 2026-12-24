@@ -2161,6 +2161,9 @@ msgstr ""
 msgid "Connecting to %s (not kept: wpa_supplicant.conf needs update_config=1)"
 msgstr ""
 
+msgid "Connected to %s (not kept: wpa_supplicant.conf needs update_config=1)"
+msgstr ""
+
 msgid "the network did not answer"
 msgstr ""
 

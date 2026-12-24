@@ -2182,6 +2182,9 @@ msgstr "ערכת נושא, כהה"
 msgid "Connecting to %s (not kept: wpa_supplicant.conf needs update_config=1)"
 msgstr "מתחבר אל %s (לא נשמר: wpa_supplicant.conf צריך update_config=1)"
 
+msgid "Connected to %s (not kept: wpa_supplicant.conf needs update_config=1)"
+msgstr "מחובר אל %s (לא נשמר: wpa_supplicant.conf צריך update_config=1)"
+
 msgid "the network did not answer"
 msgstr "הרשת לא ענתה"
 

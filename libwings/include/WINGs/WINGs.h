@@ -2327,6 +2327,8 @@ typedef struct WMInputPanel {
 	void (*done)(struct WMInputPanel *panel, const char *text, void *data);	/* WMShowInputPanel */
 	void *doneData;
 	WMLabel *iLbl;	/* its icon, at the left of the title */
+	Bool secret;	/* WMSetInputPanelSecret: a password, the eye at the end of the field */
+	Bool revealed;	/* that eye open: the password shown as typed */
 } WMInputPanel;
 
 typedef struct WMGenericPanel {
@@ -2378,6 +2380,9 @@ Bool WMSetAlertPanelIconName(WMAlertPanel *panel, const char *name);
 WMButton *WMAddAlertPanelSwitch(WMAlertPanel *panel, const char *text, Bool selected);
 /* the same for an input panel: the icon at the left of its title (the application's, until set) */
 Bool WMSetInputPanelIconName(WMInputPanel *panel, const char *name);
+/* a password asked: the field shows discs, and the eye at its end shows what is typed
+ * (a click on it again hides it); False: a plain field, without the eye */
+void WMSetInputPanelSecret(WMInputPanel *panel, Bool flag);
 /* without a modal loop (a compositor cannot stop for it): shown, and when a button is
  * pushed (Return the default one, Escape the other, else the alternate) done gets the
  * result (WAPR*) and the panel is destroyed after it. Cancel goes where Escape is: the

@@ -325,6 +325,49 @@ Bool WMSetInputPanelIconName(WMInputPanel *panel, const char *name)
 	return panel != NULL && setIconNamed(panel->win, panel->iLbl, name);
 }
 
+#define INPUT_EYE_SIZE 16	/* the eye at the end of a password */
+
+static void inputEyeClicked(WMWidget *w, void *data);
+
+/*
+ * The eye at the end of the password, as the file panel's: open, a click shows
+ * what is typed; struck through, a click hides it again. A symbolic icon, in
+ * the ink of the field's text (light and dark themes), sharp at any zoom.
+ */
+static void inputShowEye(WMInputPanel *panel)
+{
+	WMPixmap *eye = panel->secret ?
+		WMCreateSymbolicIconPixmap(WMWidgetScreen(panel->win),
+					   panel->revealed ? "view-conceal-symbolic" : "view-reveal-symbolic",
+					   INPUT_EYE_SIZE) : NULL;
+
+	WMSetTextFieldIcon(panel->text, WTFIconEnd, eye, eye ? inputEyeClicked : NULL, panel);
+	if (eye)
+		WMReleasePixmap(eye);
+	WMSetTextFieldSecure(panel->text, panel->secret && !panel->revealed);
+	WMSetBalloonTextForView(!panel->secret ? NULL : panel->revealed ? _("Hide the password") :
+				_("Show the password"), WMWidgetView(panel->text));
+}
+
+static void inputEyeClicked(WMWidget *w, void *data)
+{
+	WMInputPanel *panel = data;
+
+	(void)w;
+	panel->revealed = !panel->revealed;
+	inputShowEye(panel);
+	WMSetFocusToWidget(panel->text);
+}
+
+void WMSetInputPanelSecret(WMInputPanel *panel, Bool flag)
+{
+	if (panel == NULL)
+		return;
+	panel->secret = flag ? True : False;
+	panel->revealed = False;	/* shown only when asked, each time */
+	inputShowEye(panel);
+}
+
 void WMDestroyAlertPanel(WMAlertPanel *panel)
 {
 	WMUnmapWidget(panel->win);
