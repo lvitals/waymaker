@@ -1442,8 +1442,12 @@ int main(int argc, char **argv)
 	wlr_allocator_destroy(server.allocator);
 	wlr_renderer_destroy(server.renderer);
 	if (server.backend) {
+		/* NULL first: the outputs destroyed with it see it gone, as when it went on its own */
+		struct wlr_backend *backend = server.backend;
+
 		wl_list_remove(&server.backend_destroy.link);
-		wlr_backend_destroy(server.backend);
+		server.backend = NULL;
+		wlr_backend_destroy(backend);
 	}
 	wl_display_destroy(server.display);
 	if (pidPath[0])

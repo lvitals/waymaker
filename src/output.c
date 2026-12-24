@@ -282,11 +282,17 @@ static void output_destroy(struct wl_listener *listener, void *data)
 	wl_list_remove(&output->link);
 	if (last_primary == output)
 		last_primary = NULL;
-	/* the lid closed and the other monitor unplugged: the panel back in the layout, dark */
-	if (lid_closed && !output_is_panel(output->wlr_output))
+	/*
+	 * The backend gone first (the session ended at logout, the host of a
+	 * nested one closed): its outputs go after it, nothing to lay out or
+	 * ask the DRM about any more, Waymaker is quitting. Otherwise, the lid
+	 * closed and the other monitor unplugged: the panel back in the layout, dark
+	 */
+	if (output->server->backend && lid_closed && !output_is_panel(output->wlr_output))
 		apply_config(output->server);
 	layer_output_changed(output->server);
-	displays_write_state(output->server);
+	if (output->server->backend)
+		displays_write_state(output->server);
 	order_globals(output->server);
 	notify_output_removed(output->wlr_output);
 	/*
@@ -984,6 +990,8 @@ static int display_connectors(struct wm_server *server)
 {
 	int n = -1;
 
+	if (server->backend == NULL)
+		return n;
 	if (wlr_backend_is_multi(server->backend))
 		wlr_multi_for_each_backend(server->backend, count_connectors, &n);
 	else
