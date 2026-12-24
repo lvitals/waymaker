@@ -101,6 +101,7 @@ struct wm_server {
 	struct wl_list outputs;	/* wm_output.link */
 	struct wl_listener new_output;
 	struct wl_listener backend_destroy;	/* nested: the host desktop went away */
+	struct wl_listener session_destroy;	/* the seat lost (seatd hung up): the session gone */
 
 	struct wlr_compositor *compositor;
 	struct wlr_xdg_shell *xdg_shell;

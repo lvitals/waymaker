@@ -41,6 +41,7 @@
 #define HAVE_BACKTRACE 1
 #endif
 #endif
+#include <wlr/backend/session.h>
 #include <wlr/types/wlr_ext_image_capture_source_v1.h>
 #include <wlr/types/wlr_ext_image_copy_capture_v1.h>
 #include <wlr/types/wlr_data_device.h>
@@ -860,6 +861,23 @@ static void backend_destroyed(struct wl_listener *listener, void *data)
 	wl_display_terminate(server->display);
 }
 
+/*
+ * The seat lost: seatd hung up (it ended, the logout took the seat back)
+ * and wlroots destroyed the session on its own, the DRM and libinput
+ * backends with it. The session is ours (wlr_backend_autocreate hands it
+ * over): every listener of it gone first, as wlroots asserts, then quit.
+ */
+static void session_destroyed(struct wl_listener *listener, void *data)
+{
+	struct wm_server *server = wl_container_of(listener, server, session_destroy);
+
+	(void)data;
+	wl_list_remove(&server->session_destroy.link);
+	output_finish();	/* its listener of the terminal shown */
+	server->session = NULL;
+	wl_display_terminate(server->display);
+}
+
 static void usage(FILE *out)
 {
 	fputs("usage: waymaker [options]\n"
@@ -1158,6 +1176,10 @@ int main(int argc, char **argv)
 	}
 	server.backend_destroy.notify = backend_destroyed;
 	wl_signal_add(&server.backend->events.destroy, &server.backend_destroy);
+	if (server.session) {
+		server.session_destroy.notify = session_destroyed;
+		wl_signal_add(&server.session->events.destroy, &server.session_destroy);
+	}
 	server.renderer = wlr_renderer_autocreate(server.backend);
 	if (server.renderer == NULL) {
 		wlr_log(WLR_ERROR, "no renderer");
@@ -1448,6 +1470,12 @@ int main(int argc, char **argv)
 		wl_list_remove(&server.backend_destroy.link);
 		server.backend = NULL;
 		wlr_backend_destroy(backend);
+	}
+	/* ours, not the backend's: after it (its devices closed), before the display (its event loop) */
+	if (server.session) {
+		wl_list_remove(&server.session_destroy.link);
+		wlr_session_destroy(server.session);
+		server.session = NULL;
 	}
 	wl_display_destroy(server.display);
 	if (pidPath[0])
