@@ -17,11 +17,14 @@ speaks that interface work without TLP or power-profiles-daemon.
 - **holds**: a program may hold performance or power-saver while it needs
   it (the power saver wins over performance); the person choosing a
   profile lets them go, and so does the program leaving the bus;
-- **who may change it**: root, else whom polkit allows, the person of the
-  active session (`org.waymaker.powerprofiles.switch-profile`,
+- **who may change it**: root and the `operator` group (who may shut the
+  computer down and suspend it on the BSDs, where no session tracker tells
+  polkit who is at the seat: `pw groupmod operator -m USER` on FreeBSD),
+  else whom polkit allows, the person of the active session
+  (`org.waymaker.powerprofiles.switch-profile`,
   `org.waymaker.powerprofiles.hold-profile`); polkit is asked without
   waiting, so the service keeps answering while its agent asks for a
-  password. Without polkit, root alone;
+  password. Without polkit, root and the operator group alone;
 - the person's profile and `BatteryAware` kept in `/var/lib/wmpowerd/state`
   (a property list) and put back when it starts;
 - on battery (UPower's `OnBattery`) the balanced profile saves more, unless
@@ -41,10 +44,12 @@ than by its name:
 | `hwpstate_intel` | FreeBSD | each processor's `dev.hwpstate_intel.N.epp`: 0, 50, 75 on battery, 100 |
 | `perfpolicy` | OpenBSD | `hw.perfpolicy`: `high`, `auto`, `manual` with `hw.setperf=0` |
 | `est`, `powernow`, `cpu` | NetBSD | `machdep.*.frequency.target`: the highest for balanced, the lowest for the power saver (no performance) |
+| `cpufreq` | FreeBSD | without `hwpstate_intel` (est, hwpstate_amd, acpi_perf): `dev.cpu.0.freq`, which sets every processor, the highest of `dev.cpu.0.freq_levels` for balanced, the lowest for the power saver (no performance) |
 | `placeholder` | any | where the firmware has no profiles: balanced and power-saver offered, nothing changed, so the programs still know what the person asked for |
 
 Linux's `/sys` is read and written as files, the BSDs' `sysctl(8)` run as
-a program; nothing is linked, and the bus is libwings' own D-Bus. DragonFly
+a program by its path (`/sbin/sysctl`: the bus starts the service with no
+`PATH`); nothing is linked, and the bus is libwings' own D-Bus. DragonFly
 BSD has the placeholder alone, and its `powerd(8)` follows the load.
 
 ## Install

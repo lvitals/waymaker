@@ -12,6 +12,7 @@
 #endif
 #include "WINGs/WAudio.h"
 #include "WINGs/WCmdRun.h"
+#include "WINGs/WUtil.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -1489,7 +1490,7 @@ static int oss_set_mute(AudioKind kind, const char *name, int mute)
 }
 
 /* where programs play and record: virtual_oss's device, else the system's (root's to change) */
-static int oss_set_default(AudioKind kind, const char *name)
+static int oss_use_default(AudioKind kind, const char *name)
 {
 	VirtualOss v;
 	int unit = oss_unit(name), ok;
@@ -1502,6 +1503,135 @@ static int oss_set_default(AudioKind kind, const char *name)
 		return ok;
 	}
 	return sysctlbyname("hw.snd.default_unit", NULL, NULL, &unit, sizeof(unit)) == 0;
+}
+
+/*
+ * The user's choice of each kind, kept: virtual_oss starts again on the
+ * system's device (hw.snd.default_unit) and forgets what it was told, a
+ * sound server would remember it itself. A property list of the user's
+ * state, each kind its device and the device's description, the unit
+ * being another one's when a card comes or goes:
+ *
+ *   { Output = { Device = pcm1; Description = "Conexant CX20585 (Internal Analog)"; }; Input = ...; }
+ */
+#define OSS_CHOICE_FILE "libwings/sound-devices"
+#define OSS_CHOICE_DEVICE "Device"
+#define OSS_CHOICE_DESCRIPTION "Description"
+
+static const char *oss_choice_key(AudioKind kind)
+{
+	return kind == AUDIO_OUTPUT ? "Output" : "Input";
+}
+
+static WMPropList *pl_get(WMPropList *dict, const char *key)
+{
+	WMPropList *k = WMCreatePLString(key), *v;
+
+	v = dict && WMIsPLDictionary(dict) ? WMGetFromPLDictionary(dict, k) : NULL;
+	WMReleasePropList(k);
+	return v;
+}
+
+static const char *pl_string(WMPropList *dict, const char *key)
+{
+	WMPropList *v = pl_get(dict, key);
+
+	return v && WMIsPLString(v) ? WMGetFromPLString(v) : NULL;
+}
+
+static void pl_put(WMPropList *dict, const char *key, WMPropList *value)
+{
+	WMPropList *k = WMCreatePLString(key);
+
+	WMPutInPLDictionary(dict, k, value);
+	WMReleasePropList(k);
+	WMReleasePropList(value);
+}
+
+static void oss_remember(AudioKind kind, const AudioDevice *d)
+{
+	char *path = wxdguserdir(WXDGState, OSS_CHOICE_FILE), *slash = strrchr(path, '/');
+	WMPropList *all = WMReadPropListFromFile(path), *choice;
+
+	if (all == NULL || !WMIsPLDictionary(all)) {
+		if (all)
+			WMReleasePropList(all);
+		all = WMCreatePLDictionary(NULL, NULL);
+	}
+	choice = WMCreatePLDictionary(NULL, NULL);
+	pl_put(choice, OSS_CHOICE_DEVICE, WMCreatePLString(d->name));
+	pl_put(choice, OSS_CHOICE_DESCRIPTION, WMCreatePLString(d->desc));
+	pl_put(all, oss_choice_key(kind), choice);
+	*slash = 0;
+	wmkdirhier(path);
+	*slash = '/';
+	if (!WMWritePropListToFile(all, path))
+		wwarning("sound: could not write %s", path);
+	WMReleasePropList(all);
+	wfree(path);
+}
+
+/* the device of the kind by its name, NULL: none */
+static const AudioDevice *oss_device_named(const AudioState *s, AudioKind kind, const char *name)
+{
+	const AudioDevice *d = kind == AUDIO_OUTPUT ? s->sinks : s->sources;
+	int i, n = kind == AUDIO_OUTPUT ? s->nsinks : s->nsources;
+
+	for (i = 0; name && i < n; i++)
+		if (strcmp(d[i].name, name) == 0)
+			return &d[i];
+	return NULL;
+}
+
+/* the device chosen: its unit while it is still the same card, else the first of that description */
+static const AudioDevice *oss_device_chosen(const AudioState *s, AudioKind kind, WMPropList *choice)
+{
+	const char *name = pl_string(choice, OSS_CHOICE_DEVICE), *desc = pl_string(choice, OSS_CHOICE_DESCRIPTION);
+	const AudioDevice *d = oss_device_named(s, kind, name), *all = kind == AUDIO_OUTPUT ? s->sinks : s->sources;
+	int i, n = kind == AUDIO_OUTPUT ? s->nsinks : s->nsources;
+
+	if (desc == NULL)
+		return NULL;
+	if (d && strcmp(d->desc, desc) == 0)
+		return d;
+	for (i = 0; i < n; i++)
+		if (strcmp(all[i].desc, desc) == 0)
+			return &all[i];
+	return NULL;
+}
+
+static int oss_set_default(AudioKind kind, const char *name)
+{
+	static AudioState s;	/* large: not on the stack */
+	const AudioDevice *d;
+
+	if (!oss_use_default(kind, name))
+		return 0;
+	if (oss_read(&s) && (d = oss_device_named(&s, kind, name)) != NULL)
+		oss_remember(kind, d);
+	return 1;
+}
+
+static void oss_restore_defaults(void)
+{
+	static AudioState s;
+	char *path = wxdguserdir(WXDGState, OSS_CHOICE_FILE);
+	WMPropList *all = WMReadPropListFromFile(path);
+	AudioKind kinds[] = { AUDIO_OUTPUT, AUDIO_INPUT };
+	size_t i;
+
+	wfree(path);
+	if (all == NULL)
+		return;
+	if (oss_read(&s)) {
+		for (i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
+			const AudioDevice *d = oss_device_chosen(&s, kinds[i], pl_get(all, oss_choice_key(kinds[i])));
+
+			if (d && !d->isDefault)
+				oss_use_default(kinds[i], d->name);
+		}
+	}
+	WMReleasePropList(all);
 }
 
 /*
@@ -1554,6 +1684,14 @@ static int oss_meter_start(const char *source, pid_t *child)
 	return fd[0];
 }
 #endif
+
+void audio_restore_defaults(void)
+{
+#ifdef HAVE_OSS
+	if (use_oss())
+		oss_restore_defaults();
+#endif
+}
 
 /* where the sound goes: OSS itself (FreeBSD without a sound server), else a sound server through pactl */
 int audio_uses_oss(void)

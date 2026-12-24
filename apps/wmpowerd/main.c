@@ -15,11 +15,12 @@
  * SetActionEnabled; signal ProfileReleased; PropertiesChanged as each
  * changes. Introspectable and Peer too.
  *
- * Who may change it: root, else whom polkit allows (the person of the
- * active session: org.waymaker.powerprofiles.switch-profile and
- * hold-profile), asked without waiting so the service keeps answering
- * while polkit's agent asks for a password. Without polkit (a BSD that has
- * none) root alone. The person's profile and BatteryAware are kept in the
+ * Who may change it: root and the operator group (as with shutdown(8) and
+ * the ACPI device on the BSDs, where no session tracker tells polkit who
+ * is at the seat), else whom polkit allows (the person of the active
+ * session: org.waymaker.powerprofiles.switch-profile and hold-profile),
+ * asked without waiting so the service keeps answering while polkit's
+ * agent asks for a password. The person's profile and BatteryAware are kept in the
  * state directory and put back when the service starts. On battery
  * (UPower's OnBattery) the balanced profile saves more, unless
  * BatteryAware is off.
@@ -32,7 +33,9 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <grp.h>
 #include <poll.h>
+#include <pwd.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -85,6 +88,7 @@
 #define ERROR_FAILED "org.freedesktop.DBus.Error.Failed"
 
 #define ROOT_UID 0
+#define OPERATOR_GROUP "operator"	/* its members may change the profile without polkit */
 #define PL_YES "YES"
 #define PL_NO "NO"
 #define DRIVER_MULTIPLE "multiple"	/* the deprecated Driver of a profile both drivers give */
@@ -167,6 +171,7 @@ static struct {
 	unsigned upowerOwnerSerial, onBatterySerial;
 	Request *requests;
 	const char *stateDir;
+	const char *operatorGroup;	/* who may without polkit, besides root */
 	int signalPipe[2];
 } d = { .signalPipe = { -1, -1 } };
 
@@ -570,6 +575,23 @@ static void finish(Request *r, Bool allowed)
 	freeRequest(r);
 }
 
+/* the user is of the operator group, as their own group or as a member */
+static Bool isOperator(unsigned uid)
+{
+	const struct passwd *pw = getpwuid((uid_t)uid);
+	const struct group *gr = getgrnam(d.operatorGroup);
+	char *const *member;
+
+	if (pw == NULL || gr == NULL)
+		return False;
+	if (pw->pw_gid == gr->gr_gid)
+		return True;
+	for (member = gr->gr_mem; *member; member++)
+		if (strcmp(*member, pw->pw_name) == 0)
+			return True;
+	return False;
+}
+
 /* polkit asked whether the caller may: ask the person through the agent when the caller lets us */
 static Bool askPolkit(Request *r)
 {
@@ -599,12 +621,12 @@ static void requestReply(Request *r, WMDBusMessage *reply)
 	unsigned uid;
 
 	if (r->stage == STAGE_USER) {
-		if (args && parseUnsigned(argString(args, 0), &uid) && uid == ROOT_UID)
+		if (args && parseUnsigned(argString(args, 0), &uid) && (uid == ROOT_UID || isOperator(uid)))
 			finish(r, True);
 		else if (args == NULL || !askPolkit(r))
 			finish(r, False);
 	} else {
-		/* (bba{ss}): authorized, challenged, details; an error: no polkit, root alone */
+		/* (bba{ss}): authorized, challenged, details; an error: no polkit, refused */
 		WMPropList *result = args && WMGetPropListItemCount(args) > 0 ? WMGetFromPLArray(args, 0) : NULL;
 
 		finish(r, result && WMIsPLArray(result) && isYes(argString(result, 0)));
@@ -1138,13 +1160,14 @@ static Bool serve(void)
 
 static void usage(FILE *out)
 {
-	fprintf(out, "Usage: %s [--state-dir DIR] [--root DIR]\n"
+	fprintf(out, "Usage: %s [--state-dir DIR] [--group GROUP] [--root DIR]\n"
 		     "The power profiles of the computer on the system bus (power-profiles-daemon's interface).\n\n"
 		     "  --state-dir DIR   where the profile is kept between starts (%s)\n"
+		     "  --group GROUP     whose members may change it without polkit (%s)\n"
 		     "  --root DIR        a directory standing for / when /sys is read and written (tests)\n"
 		     "  --help            this text\n"
 		     "  --version         the version\n",
-		PROGRAM, WMPOWERD_STATE_DIR);
+		PROGRAM, WMPOWERD_STATE_DIR, OPERATOR_GROUP);
 }
 
 int main(int argc, char **argv)
@@ -1153,6 +1176,7 @@ int main(int argc, char **argv)
 	Bool ok;
 
 	d.stateDir = WMPOWERD_STATE_DIR;
+	d.operatorGroup = OPERATOR_GROUP;
 	for (i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "--help") == 0) {
 			usage(stdout);
@@ -1162,6 +1186,8 @@ int main(int argc, char **argv)
 			return EXIT_SUCCESS;
 		} else if (strcmp(argv[i], "--state-dir") == 0 && i + 1 < argc) {
 			d.stateDir = argv[++i];
+		} else if (strcmp(argv[i], "--group") == 0 && i + 1 < argc) {
+			d.operatorGroup = argv[++i];
 		} else if (strcmp(argv[i], "--root") == 0 && i + 1 < argc) {
 			hardware_set_root(argv[++i]);
 		} else {

@@ -16,6 +16,7 @@
 #include "test.h"
 
 #include <errno.h>
+#include <grp.h>
 #include <limits.h>
 #include <poll.h>
 #include <signal.h>
@@ -225,13 +226,25 @@ static Bool startBus(void)
 	return stat(socket, &st) == 0;
 }
 
-static void startService(void)
+/* a group of no one: polkit asked, whatever groups the one running the tests is in */
+#define NOBODY_GROUP "wmpowerd-test-none"
+
+/* group: whose members may without polkit */
+static void startService(const char *group)
 {
 	char root[PATH_MAX], state[PATH_MAX];
-	char *argv[] = { "./wmpowerd", "--root", root, "--state-dir", state, NULL };
+	char *argv[] = { "./wmpowerd", "--root", root, "--state-dir", state, "--group", (char *)group, NULL };
 
 	if (inWork(root, sizeof(root), "/root") && inWork(state, sizeof(state), "/state"))
 		servicePid = spawn(argv);
+}
+
+/* the group of the one running the tests: they are of it as the operator group's members are */
+static const char *ownGroup(void)
+{
+	const struct group *gr = getgrgid(getgid());
+
+	return gr ? gr->gr_name : NOBODY_GROUP;
 }
 
 /* --- the bus, as the programs and as polkit ------------------------------------------------- */
@@ -473,7 +486,7 @@ static void testService(void)
 {
 	WMDBus *bus, *other;
 	unsigned cookie;
-	int status = -1;
+	int status = -1, asked;
 
 	CHECK(startBus());
 	setenv("DBUS_SESSION_BUS_ADDRESS", address, 1);
@@ -485,7 +498,7 @@ static void testService(void)
 	listen(bus);
 
 	/* started: the person's profile, balanced the first time, put on the computer */
-	startService();
+	startService(NOBODY_GROUP);
 	CHECK(serviceUp(bus));
 	CHECK_STR(activeProfile(bus), "balanced");
 	CHECK_STR(sysValue(GOVERNOR), "schedutil");
@@ -571,10 +584,17 @@ static void testService(void)
 	stop(&servicePid, &status);
 	CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
 	put(GOVERNOR, "powersave");
-	startService();
+	startService(ownGroup());
 	CHECK(serviceUp(bus));
 	CHECK_STR(activeProfile(bus), "performance");
 	CHECK_STR(sysValue(GOVERNOR), "performance");
+
+	/* a member of the operator group: allowed, polkit not asked even where it would refuse */
+	seen.allow = False;
+	asked = seen.asked;
+	CHECK_STR(setProfile(bus, "power-saver"), "");
+	CHECK_INT(seen.asked, asked);
+	CHECK_STR(sysValue(GOVERNOR), "conservative");
 
 	WMDBusClose(bus);
 }

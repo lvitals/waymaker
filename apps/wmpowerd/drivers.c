@@ -17,11 +17,15 @@
  *     hwpstate_intel             FreeBSD's EPP of each processor, 0 to 100
  *     perfpolicy                 OpenBSD's hw.perfpolicy (and hw.setperf)
  *     est, powernow, cpu         NetBSD's frequency of the processors
+ *     cpufreq                    FreeBSD's frequency of the processors where
+ *                                there is no EPP (est, hwpstate_amd, acpi_perf)
  *
  * Where the firmware has no profiles the placeholder stands for it: it
  * offers balanced and power-saver and changes nothing, so the programs
  * still know what the person asked for. Nothing is linked: /sys is read
- * and written as files, sysctl(8) run as a program (WCmdRun.h).
+ * and written as files, sysctl(8) run as a program (WCmdRun.h) by its
+ * path: the bus starts the service without a PATH, and sysctl(8) is in
+ * /sbin, which the default one leaves out.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -68,8 +72,10 @@ enum {
 /* OpenBSD's hw.setperf: the processors' speed in percent, the lowest for the power saver */
 #define SETPERF_LOWEST 0
 
+#define SYSCTL_PROGRAM "/sbin/sysctl"
+
 static const char *root = "";
-static const char *sysctlProgram = "sysctl";
+static const char *sysctlProgram = SYSCTL_PROGRAM;
 
 void hardware_set_root(const char *dir)
 {
@@ -78,7 +84,7 @@ void hardware_set_root(const char *dir)
 
 void hardware_set_sysctl(const char *program)
 {
-	sysctlProgram = program ? program : "sysctl";
+	sysctlProgram = program ? program : SYSCTL_PROGRAM;
 }
 
 int profile_of_name(const char *name)
@@ -584,35 +590,36 @@ static Bool perfpolicyApply(const Driver *driver, WMPowerProfile profile, Bool o
 
 static const DriverOps perfpolicyOps = { perfpolicyProbe, perfpolicyApply };
 
-/* --- NetBSD: the frequency of the processors ------------------------------------------ */
+/* --- the frequency of the processors: NetBSD's, FreeBSD's cpufreq(4) ------------------ */
 
 /*
- * The node of the processors' frequency, by the driver that gives it
- * (Enhanced SpeedStep, PowerNow!, the generic one): its "available" the
- * frequencies it takes (MHz, by spaces), its "target" the one asked.
- * Without a governor there is no balanced speed: balanced is the highest
- * (as the computer starts), the power saver the lowest.
+ * The nodes of the processors' frequency, by the driver that gives them:
+ * the frequencies it takes (MHz, by spaces; FreeBSD's each followed by
+ * "/" and its power) and the one asked. NetBSD's Enhanced SpeedStep,
+ * PowerNow!, its generic one; FreeBSD's cpufreq(4), whose first processor
+ * sets them all, over whichever driver it has (est, hwpstate_amd,
+ * acpi_perf). Without a governor there is no balanced speed: balanced is
+ * the highest (as the computer starts), the power saver the lowest.
  */
-static const char *const frequencyNodes[] = { "machdep.est.frequency", "machdep.powernow.frequency",
-					      "machdep.cpu.frequency" };
+static const struct {
+	const char *name, *available, *target;
+} frequencySources[] = {
+	{ "est", "machdep.est.frequency.available", "machdep.est.frequency.target" },
+	{ "powernow", "machdep.powernow.frequency.available", "machdep.powernow.frequency.target" },
+	{ "cpu", "machdep.cpu.frequency.available", "machdep.cpu.frequency.target" },
+	{ "cpufreq", "dev.cpu.0.freq_levels", "dev.cpu.0.freq" },
+};
 
-#define FREQUENCY_AVAILABLE "available"
-#define FREQUENCY_TARGET "target"
-
-static void frequencyName(char *name, size_t size, const char *node, const char *leaf)
-{
-	snprintf(name, size, "%s.%s", node, leaf);
-}
+#define FREQUENCY_SOURCES (sizeof(frequencySources) / sizeof(frequencySources[0]))
 
 /* the lowest and the highest of the frequencies a node lists; False: none */
-static Bool frequencyRange(const char *node, long *lowest, long *highest)
+static Bool frequencyRange(const char *available, long *lowest, long *highest)
 {
-	char name[DRIVER_NODE_SIZE + VALUE_SIZE], list[TEXT_SIZE];
+	char list[TEXT_SIZE];
 	const char *p;
 	Bool any = False;
 
-	frequencyName(name, sizeof(name), node, FREQUENCY_AVAILABLE);
-	if (!sysctlGet(name, list, sizeof(list)))
+	if (!sysctlGet(available, list, sizeof(list)))
 		return False;
 	for (p = list; *p;) {
 		char *end;
@@ -625,7 +632,7 @@ static Bool frequencyRange(const char *node, long *lowest, long *highest)
 		if (!any || f > *highest)
 			*highest = f;
 		any = True;
-		p = end;
+		p = end + strcspn(end, " \t");	/* past the level's power, if it has one */
 	}
 	return any;
 }
@@ -635,15 +642,11 @@ static unsigned frequencyProbe(Driver *driver)
 	size_t i;
 	long lowest, highest;
 
-	for (i = 0; i < sizeof(frequencyNodes) / sizeof(frequencyNodes[0]); i++) {
-		const char *node = frequencyNodes[i], *driverName = strchr(node, '.') + 1;
-
-		if (!frequencyRange(node, &lowest, &highest))
+	for (i = 0; i < FREQUENCY_SOURCES; i++) {
+		if (!frequencyRange(frequencySources[i].available, &lowest, &highest))
 			continue;
-		snprintf(driver->node, sizeof(driver->node), "%s", node);
-		/* the node's middle word: "est", "powernow", "cpu" */
-		snprintf(driver->name, sizeof(driver->name), "%.*s", (int)(strchr(driverName, '.') - driverName),
-			 driverName);
+		snprintf(driver->name, sizeof(driver->name), "%s", frequencySources[i].name);
+		snprintf(driver->node, sizeof(driver->node), "%s", frequencySources[i].target);
 		return PROFILES_ALWAYS;
 	}
 	return 0;
@@ -651,15 +654,18 @@ static unsigned frequencyProbe(Driver *driver)
 
 static Bool frequencyApply(const Driver *driver, WMPowerProfile profile, Bool onBattery)
 {
-	char name[DRIVER_NODE_SIZE + VALUE_SIZE], value[VALUE_SIZE];
+	char value[VALUE_SIZE];
 	long lowest, highest;
+	size_t i;
 
 	(void)onBattery;
-	if (!frequencyRange(driver->node, &lowest, &highest))
+	for (i = 0; i < FREQUENCY_SOURCES; i++)
+		if (strcmp(driver->node, frequencySources[i].target) == 0)
+			break;
+	if (i == FREQUENCY_SOURCES || !frequencyRange(frequencySources[i].available, &lowest, &highest))
 		return False;
-	frequencyName(name, sizeof(name), driver->node, FREQUENCY_TARGET);
 	snprintf(value, sizeof(value), "%ld", profile == WMPowerProfileSaver ? lowest : highest);
-	return sysctlSet(name, value);
+	return sysctlSet(driver->node, value);
 }
 
 static const DriverOps frequencyOps = { frequencyProbe, frequencyApply };

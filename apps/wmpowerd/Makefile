@@ -126,7 +126,7 @@ install: FORCE wmpowerd
 		done; \
 	done
 	mkdir -p $(DESTDIR)$(LIBEXECDIR) $(DESTDIR)$(DATADIR)/dbus-1/system-services \
-		$(DESTDIR)$(DATADIR)/polkit-1/actions $(DESTDIR)$(SYSTEMDDIR)
+		$(DESTDIR)$(DATADIR)/polkit-1/actions $(DESTDIR)$(SYSTEMDDIR) $(DESTDIR)$(STATEDIR)
 	rm -f $(DESTDIR)$(LIBEXECDIR)/wmpowerd
 	cp wmpowerd $(DESTDIR)$(LIBEXECDIR)/wmpowerd
 	chmod 755 $(DESTDIR)$(LIBEXECDIR)/wmpowerd

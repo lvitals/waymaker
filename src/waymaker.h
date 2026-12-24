@@ -760,6 +760,7 @@ bool output_is_panel(struct wlr_output *w);
 void output_lid(struct wm_server *server, bool closed);
 bool output_lid_closed(void);
 void mediakeys_init(struct wm_server *server);
+void mediakeys_sound_restore(void);	/* the session's start: the sound devices chosen last */
 int mediakeys_screen_percent(void);
 void mediakeys_screen_set_percent(int percent);
 bool mediakeys_screen_keep(void);	/* idle.c: the light before dimming kept, exactly */

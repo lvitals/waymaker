@@ -35,7 +35,7 @@ typedef struct {
 
 struct Driver {
 	char name[DRIVER_NAME_SIZE];	/* as power-profiles-daemon names its own: "intel_pstate", "platform_profile"... */
-	char node[DRIVER_NODE_SIZE];	/* the sysctl node it found ("machdep.est.frequency"), "" for /sys */
+	char node[DRIVER_NODE_SIZE];	/* the sysctl node it writes ("dev.cpu.0.freq"), "" for /sys */
 	unsigned profiles;	/* PROFILE_BIT of those it gives; 0: none found */
 	const DriverOps *ops;
 };

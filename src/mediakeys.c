@@ -25,6 +25,10 @@
  * in /sys when the user may, else through systemd-logind (busctl ...
  * SetBrightness), which lets the user of the session do it.
  *
+ * At the session's start, the output and input the user chose last are
+ * put back where the system forgets them (OSS: virtual_oss starts on the
+ * system's device).
+ *
  * Those programs run in a child process, one job after the other, so the
  * compositor never waits for them.
  *
@@ -65,7 +69,7 @@ enum action {
 
 /* --- the jobs of the child process ------------------------------------------ */
 
-enum job_kind { JOB_VOLUME, JOB_MUTE, JOB_MIC_MUTE, JOB_BRIGHTNESS };
+enum job_kind { JOB_VOLUME, JOB_MUTE, JOB_MIC_MUTE, JOB_BRIGHTNESS, JOB_SOUND_DEVICES };
 
 struct job {
 	enum job_kind kind;
@@ -137,6 +141,9 @@ static void job_child(const struct job *job, int fd)
 			snprintf(line, sizeof(line), "%d %d\n", d.volume, d.mute);
 		break;
 	}
+	case JOB_SOUND_DEVICES:
+		audio_restore_defaults();
+		break;
 	case JOB_BRIGHTNESS: {
 		char value[16];
 		const char *args[] = { "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto",
@@ -631,6 +638,14 @@ void mediakeys_init(struct wm_server *server)
 #ifdef __FreeBSD__
 	devd_open();	/* a ThinkPad's brightness keys */
 #endif
+}
+
+/* the session's start: the sound devices the user chose last, where the system forgets them (OSS) */
+void mediakeys_sound_restore(void)
+{
+	struct job job = { .kind = JOB_SOUND_DEVICES };
+
+	job_add(&job);
 }
 
 bool mediakeys_press(struct wm_server *server, struct wlr_keyboard *kb, uint32_t keycode, xkb_keysym_t sym)

@@ -1365,6 +1365,8 @@ int main(int argc, char **argv)
 			spawn(startup[i]);
 		userFolders = !server.nested && !server.screenshot && !script;
 		user_folders_check();
+		if (!server.nested && !server.screenshot && !script)
+			mediakeys_sound_restore();
 		dock_autolaunch();
 		session_restore();	/* the applications of the saved session */
 		script_start(&server);

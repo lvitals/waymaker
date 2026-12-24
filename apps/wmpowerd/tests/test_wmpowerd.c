@@ -323,13 +323,44 @@ static void testFrequency(void)
 	sysctlPut("machdep.est.frequency.target", "2400");
 	hardware_probe(&hw);
 	CHECK_STR(hw.cpu.name, "est");
-	CHECK_STR(hw.cpu.node, "machdep.est.frequency");
+	CHECK_STR(hw.cpu.node, "machdep.est.frequency.target");
 	CHECK_INT((int)hw.cpu.profiles, (int)PROFILES_ALWAYS);
 	CHECK_INT((int)hardware_offered(&hw), (int)PROFILES_ALWAYS);
 	CHECK(hardware_apply(&hw, WMPowerProfileSaver, False));
 	CHECK_STR(sysctlGet("machdep.est.frequency.target"), "800");
 	CHECK(hardware_apply(&hw, WMPowerProfileBalanced, False));
 	CHECK_STR(sysctlGet("machdep.est.frequency.target"), "2400");
+}
+
+/* FreeBSD's cpufreq(4) without an EPP: its levels each with their power, the first processor's */
+static void testCpufreq(void)
+{
+	Hardware hw;
+
+	fresh();
+	sysctlPut("dev.cpu.0.freq_levels", "2401/35000 2400/35000 1600/18000 800/9000");
+	sysctlPut("dev.cpu.0.freq", "2401");
+	hardware_probe(&hw);
+	CHECK_STR(hw.cpu.name, "cpufreq");
+	CHECK_STR(hw.cpu.node, "dev.cpu.0.freq");
+	CHECK_INT((int)hw.cpu.profiles, (int)PROFILES_ALWAYS);
+	CHECK(hardware_apply(&hw, WMPowerProfileSaver, False));
+	CHECK_STR(sysctlGet("dev.cpu.0.freq"), "800");
+	CHECK(hardware_apply(&hw, WMPowerProfileBalanced, False));
+	CHECK_STR(sysctlGet("dev.cpu.0.freq"), "2401");
+}
+
+/* hwpstate_intel before cpufreq(4), which lists the processors' levels beside it */
+static void testHwpstateFirst(void)
+{
+	Hardware hw;
+
+	fresh();
+	sysctlPut("dev.hwpstate_intel.0.epp", "50");
+	sysctlPut("dev.cpu.0.freq_levels", "2400/-1");
+	sysctlPut("dev.cpu.0.freq", "2400");
+	hardware_probe(&hw);
+	CHECK_STR(hw.cpu.name, "hwpstate_intel");
 }
 
 /* /sys first: a Linux with a sysctl(8) answering does not take the BSDs' drivers */
@@ -434,6 +465,8 @@ int main(void)
 	RUN(testHwpstate);
 	RUN(testPerfpolicy);
 	RUN(testFrequency);
+	RUN(testCpufreq);
+	RUN(testHwpstateFirst);
 	RUN(testOrder);
 	RUN(testRefused);
 	RUN(testChoice);

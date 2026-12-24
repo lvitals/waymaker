@@ -165,6 +165,13 @@ void audio_meter_stop(void);
  */
 int audio_uses_oss(void);
 int audio_play_test(const char *device, const char *speaker, const char *file);
+/*
+ * OSS keeps no choice: the output and input audio_set_default last made
+ * are kept in the user's state and put back here, at the session's start
+ * (virtual_oss starts on the system's device). A sound server keeps them
+ * itself: nothing done.
+ */
+void audio_restore_defaults(void);
 
 #if defined(__GNUC__)
 #pragma GCC visibility pop
