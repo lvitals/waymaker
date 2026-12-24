@@ -500,7 +500,7 @@ void netconf_parse_ifconfig_details(NetDetails *d, const char *iface, char *text
 
 	memset(d, 0, sizeof(*d));
 	while ((line = next_line(&text)) != NULL) {
-		char a[64], b[64], value[96];
+		char a[64], b[64], value[sizeof(a) + sizeof(b)];
 
 		if (*line != ' ' && *line != '\t') {
 			mine = strncmp(line, iface, n) == 0 && line[n] == ':';
