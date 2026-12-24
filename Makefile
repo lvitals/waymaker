@@ -53,6 +53,7 @@ PASS = WINGS="$$top/libwings" TOP="$$top"
 
 all:
 	cd libwings && $(MAKE) all examples
+	$(IN) cd themes && $(MAKE) $(PASS)
 	$(IN) cd apps/wterm && $(MAKE) $(PASS)
 	$(IN) cd apps/WPrefs && $(MAKE) $(PASS)
 	$(IN) cd apps/dockapps && $(MAKE) $(PASS)

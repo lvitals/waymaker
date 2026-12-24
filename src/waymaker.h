@@ -630,6 +630,7 @@ bool input_edge_flip(struct wm_server *server);
 void input_set_cursor(struct wm_server *server, const char *name);	/* by name, only when another */
 const char *input_cursor_name(void);	/* NULL: the client's own image */
 bool input_cursor_hidden(void);	/* by its client */
+struct wlr_surface *input_client_cursor(int32_t *x, int32_t *y);	/* the client's own image, its hot spot */
 void input_restore_cursor(struct wm_server *server);	/* the image asked, at its size */
 void input_apply_cursor_theme(struct wm_server *server);	/* CursorTheme, CursorSize */
 

@@ -18,6 +18,7 @@
  */
 #include "WINGsP.h"
 #include <WINGs/WDesktop.h>
+#include <WINGs/WCursors.h>
 #include "wlwire.h"
 #include "xkbmap.h"
 
@@ -165,6 +166,8 @@ typedef struct WaylandBackend {
 	WMCursorShape cursor;
 	uint32_t cursorSurface;
 	ShmBuffer cursorBuffer;
+	WMCursorShape cursorDrawn;	/* the shape in cursorBuffer (no cursor-shape protocol): -1 none yet */
+	int cursorHotX, cursorHotY;
 
 	/* touch: the fingers down, on the content (TouchBegin... to the toolkit) or on our frame */
 #define MAX_TOUCHES 10
@@ -1309,32 +1312,70 @@ static uint32_t cursorShape(WMCursorShape c)
 	}
 }
 
-/* a plain arrow for compositors without cursor-shape */
-static void ensureCursorImage(WaylandBackend *wb)
+/* the CSS name of a shape: its drawing in libwings (WCursors.h) */
+static const char *cursorName(WMCursorShape c)
 {
-	static const char *arrow[] = {
-		"X           ", "XX          ", "X.X         ", "X..X        ", "X...X       ",
-		"X....X      ", "X.....X     ", "X......X    ", "X.......X   ", "X........X  ",
-		"X.....XXXXX ", "X..X..X     ", "X.X X..X    ", "XX  X..X    ", "X    X..X   ",
-		"     X..X   ", "      XX    "
-	};
-	unsigned x, y;
+	switch (c) {
+	case WCText: return "text";
+	case WCPointer: return "pointer";
+	case WCMove: return "move";
+	case WCResizeH: return "ew-resize";
+	case WCResizeV: return "ns-resize";
+	case WCWait: return "wait";
+	case WCCrosshair: return "crosshair";
+	case WCNotAllowed: return "not-allowed";
+	default: return "default";
+	}
+}
 
-	if (wb->cursorSurface)
-		return;
-	if (!createBuffer(wb, &wb->cursorBuffer, 12, 17))
-		return;
-	for (y = 0; y < 17; y++)
-		for (x = 0; x < 12; x++) {
-			uint32_t px = arrow[y][x] == 'X' ? 0xff000000u : arrow[y][x] == '.' ? 0xffffffffu : 0;
+/*
+ * Without cursor-shape the pointer is ours to draw: libwings' cursor of the
+ * shape, at the size the session asks (XCURSOR_SIZE, 24), on a surface of
+ * its own. The new image is shown before the
+ * old buffer goes.
+ */
+static void ensureCursorImage(WaylandBackend *wb, WMCursorShape c)
+{
+	const char *env = getenv("XCURSOR_SIZE");
+	const char *theme = getenv("XCURSOR_THEME");
+	int size = env && atoi(env) >= 8 && atoi(env) <= 256 ? atoi(env) : 24, hx = 0, hy = 0, p;
+	int dark = theme && strcmp(theme, "Waymaker-Dark") == 0;	/* the dark themes' cursors */
+	ShmBuffer old = wb->cursorBuffer, fresh;
+	RImage *img;
 
-			memcpy(wb->cursorBuffer.data + ((size_t)y * 12 + x) * 4, &px, 4);
-		}
-	wb->cursorSurface = wl_conn_new_id(wb->conn, NULL, NULL);
-	wl_conn_send(wb->conn, wb->compositor, 0, "n", wb->cursorSurface);
+	if (wb->cursorBuffer.buffer && wb->cursorDrawn == c)
+		return;
+	img = WMRenderCursor(cursorName(c), size, 0, dark, &hx, &hy);
+	if (img == NULL)
+		return;
+	memset(&fresh, 0, sizeof(fresh));
+	if (!createBuffer(wb, &fresh, (unsigned)img->width, (unsigned)img->height)) {
+		RReleaseImage(img);
+		return;
+	}
+	for (p = 0; p < img->width * img->height; p++) {
+		const unsigned char *s = img->data + (size_t)p * 4;
+		unsigned a = s[3];
+		/* premultiplied ARGB8888 */
+		uint32_t px = (uint32_t)a << 24 | (uint32_t)(s[0] * a / 255) << 16 | (uint32_t)(s[1] * a / 255) << 8 |
+			      (uint32_t)(s[2] * a / 255);
+
+		memcpy(fresh.data + (size_t)p * 4, &px, 4);
+	}
+	if (wb->cursorSurface == 0) {
+		wb->cursorSurface = wl_conn_new_id(wb->conn, NULL, NULL);
+		wl_conn_send(wb->conn, wb->compositor, 0, "n", wb->cursorSurface);
+	}
+	wb->cursorBuffer = fresh;
+	wb->cursorDrawn = c;
+	wb->cursorHotX = hx;
+	wb->cursorHotY = hy;
 	wl_conn_send(wb->conn, wb->cursorSurface, 1, "oii", wb->cursorBuffer.buffer, 0, 0);
-	wl_conn_send(wb->conn, wb->cursorSurface, 2, "iiii", 0, 0, 12, 17);
+	wl_conn_send(wb->conn, wb->cursorSurface, 2, "iiii", 0, 0, img->width, img->height);
 	wl_conn_send(wb->conn, wb->cursorSurface, 6, "");
+	RReleaseImage(img);
+	if (old.buffer)
+		destroyBuffer(wb, &old);
 }
 
 static void applyCursor(WaylandBackend *wb, WMCursorShape c)
@@ -1344,9 +1385,10 @@ static void applyCursor(WaylandBackend *wb, WMCursorShape c)
 	if (wb->cursorShapeDevice) {
 		wl_conn_send(wb->conn, wb->cursorShapeDevice, 1, "uu", wb->pointerSerial, cursorShape(c));
 	} else {
-		ensureCursorImage(wb);
+		ensureCursorImage(wb, c);
 		if (wb->cursorSurface)
-			wl_conn_send(wb->conn, wb->pointer, 0, "uoii", wb->pointerSerial, wb->cursorSurface, 0, 0);
+			wl_conn_send(wb->conn, wb->pointer, 0, "uoii", wb->pointerSerial, wb->cursorSurface,
+				     wb->cursorHotX, wb->cursorHotY);
 	}
 	wl_conn_flush(wb->conn);
 }

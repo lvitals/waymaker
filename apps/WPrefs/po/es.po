@@ -2948,8 +2948,8 @@ msgstr "Tema del cursor"
 msgid "Cursor size"
 msgstr "Tamaño del cursor"
 
-msgid "Default of the system"
-msgstr "Predeterminado del sistema"
+msgid "Waymaker, light or dark with the look"
+msgstr "Waymaker, claro u oscuro según la apariencia"
 
 msgid "Usual (24)"
 msgstr "Normal (24)"

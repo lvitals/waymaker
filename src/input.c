@@ -984,6 +984,16 @@ const char *input_cursor_name(void)
 	return cursorName[0] ? cursorName : NULL;
 }
 
+/* the client's own image and its hot spot; NULL: a named image, or hidden */
+struct wlr_surface *input_client_cursor(int32_t *x, int32_t *y)
+{
+	if (cursorName[0] || clientCursor.surface == NULL)
+		return NULL;
+	*x = clientCursor.x;
+	*y = clientCursor.y;
+	return clientCursor.surface;
+}
+
 /* its client hid it */
 bool input_cursor_hidden(void)
 {
@@ -1002,17 +1012,73 @@ void input_restore_cursor(struct wm_server *server)
 }
 
 /*
- * CursorTheme (empty: the system's default theme) and CursorSize (24): the
- * images of the pointer. Another one loaded at once: the pointer shown with
- * it before the old one goes (the cursor keeps the manager it was set
- * from), the shaken pointer and the X11 programs' with it too. The programs
- * started from now on are told in XCURSOR_THEME and XCURSOR_SIZE, as
- * libXcursor and libwayland-cursor read them.
+ * Where the cursor themes are looked for (XCURSOR_PATH, as libXcursor,
+ * libwayland-cursor and wlroots read it), when the session gives none:
+ * the icons of the XDG data directories, as the icon themes (make run's
+ * share/ first, the Waymaker cursors there), then libXcursor's own places.
+ */
+static void cursor_path(void)
+{
+	static const char *const usual[] = { "~/.icons", "/usr/share/icons", "/usr/share/pixmaps", "/usr/local/share/icons" };
+	const char *home = getenv("HOME"), *dataHome = getenv("XDG_DATA_HOME"), *dirs = getenv("XDG_DATA_DIRS");
+	char path[4096] = "", list[2048], *dir, *save = NULL;
+	size_t i, len;
+
+	if (getenv("XCURSOR_PATH"))
+		return;
+	if (dataHome && *dataHome)
+		snprintf(path, sizeof(path), "%s/icons", dataHome);
+	else if (home)
+		snprintf(path, sizeof(path), "%s/.local/share/icons", home);
+	snprintf(list, sizeof(list), "%s", dirs && *dirs ? dirs : "/usr/local/share:/usr/share");
+	for (dir = strtok_r(list, ":", &save); dir; dir = strtok_r(NULL, ":", &save)) {
+		len = strlen(path);
+		snprintf(path + len, sizeof(path) - len, "%s%s/icons", len ? ":" : "", dir);
+	}
+	for (i = 0; i < sizeof(usual) / sizeof(usual[0]); i++)
+		if (strstr(path, usual[i]) == NULL) {
+			len = strlen(path);
+			snprintf(path + len, sizeof(path) - len, ":%s", usual[i]);
+		}
+	setenv("XCURSOR_PATH", path, 1);
+}
+
+/* the Waymaker cursors installed (libwings' drawings, themes/Makefile), light or dark: the default theme then */
+static bool waymaker_cursors(const char *theme)
+{
+	char list[4096], *dir, *save = NULL, file[4200];
+
+	snprintf(list, sizeof(list), "%s", getenv("XCURSOR_PATH") ? getenv("XCURSOR_PATH") : "");
+	for (dir = strtok_r(list, ":", &save); dir; dir = strtok_r(NULL, ":", &save)) {
+		snprintf(file, sizeof(file), "%s/%s/cursors/default", dir, theme);
+		if (access(file, R_OK) == 0)
+			return true;
+	}
+	return false;
+}
+
+/*
+ * CursorTheme (empty: Waymaker's own cursors, the dark ones with a dark
+ * look (ColorScheme), else the system's default
+ * theme) and CursorSize (24): the images of the pointer. Another one
+ * loaded at once: the pointer shown with it before the old one goes (the
+ * cursor keeps the manager it was set from), the shaken pointer and the
+ * X11 programs' with it too. The programs started from now on are told in
+ * XCURSOR_THEME and XCURSOR_SIZE, as libXcursor and libwayland-cursor read
+ * them.
  */
 void input_apply_cursor_theme(struct wm_server *server)
 {
 	const char *theme = defaults_string("CursorTheme", "");
 	int size = defaults_int("CursorSize", 24);
+
+	cursor_path();
+	/* the default follows the light or dark look (ColorScheme): the dark themes' cursors are dark */
+	if (*theme == 0 && strcmp(defaults_string("ColorScheme", "light"), "dark") == 0 &&
+	    waymaker_cursors("Waymaker-Dark"))
+		theme = "Waymaker-Dark";
+	else if (*theme == 0 && waymaker_cursors("Waymaker"))
+		theme = "Waymaker";
 	struct wlr_xcursor_manager *old = server->cursor_mgr, *mgr;
 	char text[16];
 

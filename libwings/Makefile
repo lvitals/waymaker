@@ -56,7 +56,7 @@ RASTER_OBJS = src/flate.o src/crypto.o src/raster.o src/gradient.o src/transform
 	src/gif.o src/bmp.o src/tiff.o \
 	src/jxl.o src/convert.o src/xml.o src/path.o src/svg.o src/load.o src/rgbtable.o
 
-CORE_OBJS = src/fontdata.o src/effects.o src/docktile.o src/fontraster.o src/otfont.o src/type1.o src/fontnames.o src/fontdb.o src/bidi.o src/bidiclass.o src/shape.o src/shapingclass.o src/otlayout.o src/desktop.o src/userdirs.o src/defaultterminal.o src/iconwatch.o src/mime.o src/desktopsessions.o src/desktopcolors.o src/xdgmenu.o src/sessionpower.o src/dbus.o src/vkeyboard.o src/wkeyboardview.o src/accessibility.o src/accounts.o src/accountchange.o src/icontheme.o src/sysimages.o src/vectoricons.o src/scalableicons.o src/wcolor.o src/wfont.o \
+CORE_OBJS = src/fontdata.o src/effects.o src/docktile.o src/fontraster.o src/otfont.o src/type1.o src/fontnames.o src/fontdb.o src/bidi.o src/bidiclass.o src/shape.o src/shapingclass.o src/otlayout.o src/desktop.o src/userdirs.o src/defaultterminal.o src/iconwatch.o src/mime.o src/desktopsessions.o src/desktopcolors.o src/xdgmenu.o src/sessionpower.o src/dbus.o src/vkeyboard.o src/wkeyboardview.o src/accessibility.o src/accounts.o src/accountchange.o src/icontheme.o src/cursors.o src/sysimages.o src/vectoricons.o src/scalableicons.o src/wcolor.o src/wfont.o \
 	src/wpixmap.o src/painter.o src/view.o src/event.o src/touch.o src/screen.o \
 	src/headless.o src/widgets.o src/selection.o src/balloon.o \
 	src/dragdrop.o src/wlwire.o src/wayland.o src/xkbmap.o src/keysymtab.o
@@ -82,7 +82,7 @@ FORMAT_HEADERS = include/WINGs/WCompress.h include/WINGs/WPath.h include/WINGs/W
 PUBLIC_HEADERS = include/WINGs/WUtil.h include/WINGs/WINGs.h \
 	include/WINGs/WBackend.h include/WINGs/WDesktop.h include/WINGs/WEffects.h include/WINGs/WDock.h include/WINGs/WVirtualKeyboard.h include/WINGs/WAccessibility.h include/WINGs/WAccounts.h include/WINGs/WSecrets.h \
 	include/WINGs/WCanvas.h include/WINGs/WSegment.h include/WINGs/WDockLook.h include/WINGs/WDockApp.h include/WINGs/WCmdRun.h include/WINGs/WAudio.h include/WINGs/WCmdJob.h include/WINGs/WNetConf.h include/WINGs/WNetPanel.h \
-	include/WINGs/WBtConf.h include/WINGs/WBtPanel.h include/WINGs/WPowerSupply.h include/WINGs/WDockApps.h include/WINGs/WBacklight.h include/WINGs/WScreenMap.h include/WINGs/WCapture.h include/WINGs/WWaymaker.h include/WINGs/WClipboard.h include/wraster.h $(FORMAT_HEADERS)
+	include/WINGs/WBtConf.h include/WINGs/WBtPanel.h include/WINGs/WPowerSupply.h include/WINGs/WDockApps.h include/WINGs/WBacklight.h include/WINGs/WScreenMap.h include/WINGs/WCapture.h include/WINGs/WWaymaker.h include/WINGs/WClipboard.h include/WINGs/WCursors.h include/wraster.h $(FORMAT_HEADERS)
 PRIVATE_HEADERS = src/wutilP.h src/rasterP.h src/type1.h src/WINGsP.h src/fontdata.h \
 	src/sysimages.h src/bidi.h src/grapheme.h src/shape.h src/wlwire.h src/xkbmap.h src/servicewatch.h
 
@@ -124,6 +124,10 @@ FORCE:
 # the translations of libwings, a table made from the .po files (tools/po2c)
 src/catalog.c: tools/po2c $(PO_FILES)
 	tools/po2c W_LibwingsCatalogs $@ $(PO_FILES)
+
+# the cursors of Waymaker as an Xcursor theme (the themes Makefile runs it)
+tools/mkcursors: tools/mkcursors.c libwings.a
+	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -o $@ tools/mkcursors.c libwings.a $(LIBS)
 
 tools/po2c: tools/po2c.c
 	$(CC) $(CFLAGS) -o $@ tools/po2c.c
@@ -421,7 +425,7 @@ uninstall:
 
 clean:
 	rm -f libwings.a libwings.so libwings.so.$(SOVERSION) libwings.so.$(VERSION) $(OBJS) \
-		$(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genbidi tools/gengrapheme tools/genshaping tools/genkeysyms tools/mkfonts tools/po2c tools/compdb tools/checkexports src/catalog.c \
+		$(TESTS) $(TEST_OBJS) tests/fakepasswd tools/genfont tools/genrgb tools/genbidi tools/gengrapheme tools/genshaping tools/genkeysyms tools/mkfonts tools/mkcursors tools/po2c tools/compdb tools/checkexports src/catalog.c \
 		$(EXAMPLES) $(EXAMPLE_OBJS) tests/*.png
 	rm -rf tests/accounts.tmp tests/sessions.tmp
 

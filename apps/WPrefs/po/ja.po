@@ -2948,8 +2948,8 @@ msgstr "カーソルのテーマ"
 msgid "Cursor size"
 msgstr "カーソルの大きさ"
 
-msgid "Default of the system"
-msgstr "システムの既定"
+msgid "Waymaker, light or dark with the look"
+msgstr "Waymaker（外観に合わせてライトまたはダーク）"
 
 msgid "Usual (24)"
 msgstr "標準 (24)"

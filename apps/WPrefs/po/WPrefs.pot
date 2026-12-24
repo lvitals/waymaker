@@ -616,7 +616,7 @@ msgstr ""
 msgid "freedesktop"
 msgstr ""
 
-msgid "Default of the system"
+msgid "Waymaker, light or dark with the look"
 msgstr ""
 
 msgid "Usual (24)"

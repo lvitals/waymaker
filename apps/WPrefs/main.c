@@ -456,11 +456,12 @@ static void findSoundThemes(void)
 /*
  * CursorTheme: the cursor themes installed (icons/NAME/cursors where
  * libXcursor looks: $XDG_DATA_HOME/icons, ~/.icons, $XDG_DATA_DIRS/icons),
- * by the Name of their index.theme; the first, empty: the system's default.
+ * by the Name of their index.theme; the first, empty: Waymaker's own, light
+ * or dark as the look is (the system's default when they are not installed).
  */
 #define MAX_CURSOR_THEMES 64
 static const char *cursorChoices[MAX_CURSOR_THEMES + 1] = { "", NULL };
-static const char *cursorTitles[MAX_CURSOR_THEMES + 1] = { N_("Default of the system"), NULL };
+static const char *cursorTitles[MAX_CURSOR_THEMES + 1] = { N_("Waymaker, light or dark with the look"), NULL };
 
 static void addCursorThemes(const char *base)
 {

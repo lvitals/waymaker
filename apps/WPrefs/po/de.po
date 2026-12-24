@@ -2948,8 +2948,8 @@ msgstr "Zeigerthema"
 msgid "Cursor size"
 msgstr "Zeigergröße"
 
-msgid "Default of the system"
-msgstr "Systemstandard"
+msgid "Waymaker, light or dark with the look"
+msgstr "Waymaker, hell oder dunkel wie das Aussehen"
 
 msgid "Usual (24)"
 msgstr "Normal (24)"

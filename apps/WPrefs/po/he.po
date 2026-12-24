@@ -2948,8 +2948,8 @@ msgstr "ערכת סמן"
 msgid "Cursor size"
 msgstr "גודל הסמן"
 
-msgid "Default of the system"
-msgstr "ברירת המחדל של המערכת"
+msgid "Waymaker, light or dark with the look"
+msgstr "Waymaker, בהיר או כהה לפי המראה"
 
 msgid "Usual (24)"
 msgstr "רגיל (24)"

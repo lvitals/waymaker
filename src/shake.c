@@ -30,6 +30,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <time.h>
+#include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_seat.h>
@@ -131,17 +132,28 @@ bool shake_magnified(void)
 
 /*
  * The pointer at its scale now, the image `name` (NULL: the client's own,
- * shown as the default one); false when it is at its size, nothing done.
+ * its own picture made larger: the same pointer, not another); false when
+ * it is at its size, nothing done.
  */
 bool shake_show(struct wm_server *server, const char *name)
 {
 	struct wlr_xcursor_manager *mgr = server->cursor_mgr;
 	struct wlr_xcursor *big, *usual;
 	struct wlr_xcursor_image *img, *ref;
+	struct wlr_surface *own;
+	int32_t hx = 0, hy = 0;
 	float scale;
 
 	if (name == NULL && input_cursor_hidden())
 		return false;
+	if (name == NULL && shake_magnified() && (own = input_client_cursor(&hx, &hy)) != NULL && own->buffer) {
+		/* its buffer drawn sh.size times as large, its hot spot with it */
+		int32_t bufferScale = own->current.scale > 0 ? own->current.scale : 1;
+
+		wlr_cursor_set_buffer(server->cursor, &own->buffer->base, (int32_t)lround(hx * sh.size),
+				      (int32_t)lround(hy * sh.size), (float)(bufferScale / sh.size));
+		return true;
+	}
 	if (!shake_magnified() || !load_theme() || !wlr_xcursor_manager_load(mgr, 1))
 		return false;
 	big = find(sh.theme, name);

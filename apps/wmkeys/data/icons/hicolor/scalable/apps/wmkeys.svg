@@ -1,40 +1,55 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- wmkeys: a key on a keyring's tag, the passwords and keys of the session.
+<!-- wmkeys: a password and the key that keeps it, the passwords and keys of the session.
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
   <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#5e6b7c"/>
-      <stop offset="1" stop-color="#3d4654"/>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#62d0ff"/>
+      <stop offset="0.55" stop-color="#3a8cf0"/>
+      <stop offset="1" stop-color="#6a4fe0"/>
     </linearGradient>
     <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
-      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.04"/>
-      <stop offset="1" stop-color="#000000" stop-opacity="0.12"/>
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.1"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e6eefb"/>
     </linearGradient>
     <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f9f06b"/>
-      <stop offset="0.55" stop-color="#f6d32d"/>
-      <stop offset="1" stop-color="#e5a50a"/>
+      <stop offset="0" stop-color="#fff3a0"/>
+      <stop offset="0.45" stop-color="#ffd23c"/>
+      <stop offset="1" stop-color="#f39c12"/>
     </linearGradient>
-    <linearGradient id="ring" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#deddda"/>
-      <stop offset="1" stop-color="#9a9996"/>
-    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="0.9"/>
+    </filter>
   </defs>
   <!-- the tile -->
-  <rect x="3" y="3" width="42" height="42" rx="9" fill="url(#tile)"/>
-  <rect x="3" y="3" width="42" height="42" rx="9" fill="url(#sheen)"/>
-  <rect x="3.5" y="3.5" width="41" height="41" rx="8.5" fill="none" stroke="#000000" stroke-opacity="0.25"/>
-  <!-- the ring the key hangs on -->
-  <circle cx="35" cy="13" r="7.4" fill="none" stroke="url(#ring)" stroke-width="2.2"/>
-  <!-- the key: its bow, its shaft, its teeth -->
-  <g transform="translate(-3 3) rotate(45 24 24)">
-    <path d="M24 9.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15zm0 4.2a3.3 3.3 0 1 0 0 6.6a3.3 3.3 0 1 0 0-6.6z"
-          fill="url(#gold)" stroke="#986a44" stroke-width="0.9" fill-rule="evenodd"/>
-    <path d="M22.2 24.2h3.6v15.3h-3.6z" fill="url(#gold)" stroke="#986a44" stroke-width="0.9"/>
-    <path d="M25.8 31.2h3.8v2.4h-3.8zM25.8 35.6h2.8v2.4h-2.8z" fill="url(#gold)" stroke="#986a44" stroke-width="0.9"/>
+  <rect x="3" y="3" width="42" height="42" rx="10" fill="url(#tile)"/>
+  <rect x="3" y="3" width="42" height="42" rx="10" fill="url(#sheen)"/>
+  <rect x="3.5" y="3.5" width="41" height="41" rx="9.5" fill="none" stroke="#1a3d8f" stroke-opacity="0.35"/>
+  <!-- the password: a field of dots -->
+  <rect x="7.5" y="10.5" width="27" height="12" rx="3.2" fill="#0b2a6b" opacity="0.3" filter="url(#soft)"/>
+  <rect x="7" y="9.5" width="27" height="12" rx="3.2" fill="url(#card)" stroke="#2457b8" stroke-opacity="0.45" stroke-width="0.8"/>
+  <circle cx="12.4" cy="15.5" r="1.9" fill="#3a8cf0"/>
+  <circle cx="18" cy="15.5" r="1.9" fill="#6a4fe0"/>
+  <circle cx="23.6" cy="15.5" r="1.9" fill="#e5398f"/>
+  <rect x="28" y="12.6" width="1.4" height="5.8" rx="0.7" fill="#2457b8"/>
+  <!-- the key in front: its shadow, its bow, its shaft and teeth, a shine -->
+  <g transform="translate(32 27.5) rotate(40) scale(0.92)">
+    <g transform="translate(0.8 1.4)" opacity="0.35" filter="url(#soft)" fill="#0b1f4d">
+      <circle r="7.6"/>
+      <rect x="-2.1" y="6" width="4.2" height="17" rx="1"/>
+      <rect x="2" y="14.5" width="4" height="2.8" rx="0.6"/>
+      <rect x="2" y="19" width="3" height="2.8" rx="0.6"/>
+    </g>
+    <path d="M0 -7.6a7.6 7.6 0 1 1 0 15.2a7.6 7.6 0 1 1 0-15.2zm0 4.6a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"
+          fill="url(#gold)" stroke="#a65d00" stroke-width="0.9" fill-rule="evenodd"/>
+    <path d="M-2.1 6.6H2.1V14.5H6V17.3H2.1V19H5V21.8H2.1V23C2.1 23.6 1.6 24 1 24H-1C-1.6 24 -2.1 23.6 -2.1 23Z"
+          fill="url(#gold)" stroke="#a65d00" stroke-width="0.9" stroke-linejoin="round"/>
+    <path d="M-5.2 -2.6a6 6 0 0 1 4.2 -3.6" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M-0.9 8V21.5" stroke="#ffffff" stroke-opacity="0.55" stroke-width="0.9" stroke-linecap="round"/>
   </g>
-  <!-- the ring over the bow again, through its hole -->
-  <path d="M27.7 14.5a7.4 7.4 0 0 0 1.6 5.2" fill="none" stroke="url(#ring)" stroke-width="2.2"/>
 </svg>

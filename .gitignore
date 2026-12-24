@@ -100,3 +100,8 @@ dirs.stamp.new
 # the compilation database of the editors (make compile_commands)
 compile_commands.json
 compile_commands.json.new
+
+# the cursors, written by libwings/tools/mkcursors (themes/Makefile)
+themes/share/icons/Waymaker/cursors/
+themes/share/icons/Waymaker-Dark/cursors/
+libwings/tools/mkcursors

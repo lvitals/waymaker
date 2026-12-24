@@ -6,7 +6,10 @@
 #   share/waymaker/DesktopThemes    looks of other desktops, offered where those are installed
 #   share/themes, share/color-schemes   the colors of Waymaker for GTK and Qt programs
 #
-# Nothing to build: share/ is what is installed, as it is, and what make run
+# One thing built: share/icons/Waymaker/cursors and Waymaker-Dark/cursors (a
+# dark body, a light edge: for the dark themes), the cursors libwings draws
+# (cursors.c) written as an Xcursor theme by its tools/mkcursors. The rest of
+# share/ is what is installed, as it is, and what make run
 # (the top Makefile) puts first in XDG_DATA_DIRS.
 #
 #   make check      every icon listed by its theme drawn by libwings
@@ -28,7 +31,19 @@ WINGS =
 ICONS = $(DESTDIR)$(DATADIR)/icons
 OWN = $(DESTDIR)$(DATADIR)/waymaker
 
-all: FORCE
+CURSORS = share/icons/Waymaker/cursors
+DARK_CURSORS = share/icons/Waymaker-Dark/cursors
+
+all: FORCE cursors
+
+# written again when libwings' drawings changed (cursors.c, in libwings.a)
+cursors: FORCE
+	cd $(WINGS) && $(MAKE) libwings.a tools/mkcursors
+	@if [ ! -f $(CURSORS)/default ] || [ ! -f $(DARK_CURSORS)/default ] || [ $(WINGS)/src/cursors.c -nt $(CURSORS)/default ] || \
+	    [ $(WINGS)/tools/mkcursors -nt $(CURSORS)/default ]; then \
+		echo "$(WINGS)/tools/mkcursors $(CURSORS)"; rm -rf $(CURSORS) $(DARK_CURSORS); \
+		$(WINGS)/tools/mkcursors $(CURSORS) && $(WINGS)/tools/mkcursors -dark $(DARK_CURSORS); \
+	fi
 
 tests/test_icons: tests/test_icons.c $(WINGS)/libwings.a
 	$(CC) $(CFLAGS) -D_XOPEN_SOURCE=700 -I$(WINGS)/include -o $@ tests/test_icons.c $(WINGS)/libwings.a -lm
@@ -44,7 +59,7 @@ test: check
 check: FORCE tests/test_icons
 	./tests/test_icons share
 
-install: FORCE
+install: FORCE cursors
 	mkdir -p $(ICONS) $(OWN) $(DESTDIR)$(DATADIR)/themes $(DESTDIR)$(DATADIR)/color-schemes
 	# replaced whole: an icon taken out of the collection goes
 	rm -rf $(ICONS)/Waymaker $(ICONS)/Waymaker-Dark $(OWN)/Themes $(OWN)/Styles $(OWN)/DesktopThemes
@@ -62,5 +77,6 @@ uninstall:
 
 clean:
 	rm -f tests/test_icons
+	rm -rf $(CURSORS) $(DARK_CURSORS)
 
-.PHONY: all test check install uninstall clean FORCE
+.PHONY: all cursors test check install uninstall clean FORCE
