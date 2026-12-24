@@ -155,6 +155,16 @@ int audio_event_shown(const char *line);
 int audio_meter_start(const char *source);
 int audio_meter_level(const unsigned char *samples, size_t n);
 void audio_meter_stop(void);
+/*
+ * OSS (FreeBSD without a sound server): audio_uses_oss is true; a test
+ * sound played here on one speaker of the output device ("front-left",
+ * "front-right", NULL both): the file (through ffmpeg when there is one),
+ * else a tone. It returns once played; 0 where it cannot (a sound server:
+ * paplay or pw-play play it). The programs read there have no volume of
+ * their own: theirs is their device's, changed there.
+ */
+int audio_uses_oss(void);
+int audio_play_test(const char *device, const char *speaker, const char *file);
 
 #if defined(__GNUC__)
 #pragma GCC visibility pop

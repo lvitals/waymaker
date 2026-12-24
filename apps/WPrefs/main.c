@@ -7871,6 +7871,8 @@ static void soundTestRun(const char *only)
 {
 	char files[SOUND_SPEAKERS][1024], speakers[SOUND_SPEAKERS][40], device[200];
 	int fds[2], n = 0, i;
+	/* OSS (FreeBSD without a sound server): played here, a tone where the sound theme has no voice */
+	Bool oss = !cmd_have("paplay") && !cmd_have("pw-play") && audio_uses_oss();
 	pid_t pid;
 
 	soundTestStop();
@@ -7881,8 +7883,14 @@ static void soundTestRun(const char *only)
 			continue;
 		/* mono: the front center's voice */
 		snprintf(name, sizeof(name), "audio-channel-%s", strcmp(tst.map[i], "mono") == 0 ? "front-center" : tst.map[i]);
-		if (strcmp(tst.map[i], "lfe") != 0 && soundFile(name, files[n], sizeof(files[n])))
-			snprintf(speakers[n++], sizeof(speakers[0]), "%s", tst.map[i]);
+		if (strcmp(tst.map[i], "lfe") == 0)
+			continue;
+		if (!soundFile(name, files[n], sizeof(files[n]))) {
+			if (!oss)
+				continue;
+			files[n][0] = 0;	/* a tone on that speaker */
+		}
+		snprintf(speakers[n++], sizeof(speakers[0]), "%s", tst.map[i]);
 	}
 	if (n == 0 && only == NULL && soundFile("audio-test-signal", files[0], sizeof(files[0])))
 		speakers[n++][0] = 0;
@@ -7916,6 +7924,8 @@ static void soundTestRun(const char *only)
 				snprintf(props, sizeof(props),
 					 "{ \"application.name\": \"%s\", \"media.name\": \"%s\", \"waymaker.speaker\": \"%s\" }",
 					 _("Speaker test"), where, speakers[i]);
+				if (oss)
+					_exit(audio_play_test(tst.device, speakers[i], files[i][0] ? files[i] : NULL) ? 0 : 1);
 				if (pa)
 					execlp("paplay", "paplay", device, client, stream, "--property=media.role=test", speaker,
 					       files[i], (char *)NULL);

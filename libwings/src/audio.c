@@ -14,6 +14,7 @@
 #include "WINGs/WCmdRun.h"
 
 #include <ctype.h>
+#include <math.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -40,6 +41,8 @@
 static int use_oss(void);
 static void oss_choose(int serverAnswered);
 static int oss_read(AudioState *s);
+static void oss_streams(AudioState *s);
+static int oss_stream_device(AudioKind kind, int pid, int percent, int toggleMute);
 static int oss_set_volume(AudioKind kind, const char *name, int percent, int balance);
 static int oss_set_mute(AudioKind kind, const char *name, int mute);
 static int oss_set_default(AudioKind kind, const char *name);
@@ -594,7 +597,9 @@ int audio_read(AudioState *s, int withStreams)
 	oss_choose(i != NULL);
 	if (use_oss()) {
 		free(i);
-		return oss_read(s);
+		if (oss_read(s) && withStreams)
+			oss_streams(s);
+		return s->ok;
 	}
 #endif
 	if (i != NULL) {
@@ -712,7 +717,7 @@ int audio_set_stream_volume(AudioKind kind, int index, int percent)
 {
 #ifdef HAVE_OSS
 	if (use_oss())
-		return 0;	/* OSS knows no programs */
+		return oss_stream_device(kind, index, percent, 0);	/* none of its own: its device's */
 #endif
 	char i[16], v[16];
 	const char *args[] = { kind == AUDIO_OUTPUT ? "set-sink-input-volume" : "set-source-output-volume", i, v, NULL };
@@ -726,7 +731,7 @@ int audio_toggle_stream_mute(AudioKind kind, int index)
 {
 #ifdef HAVE_OSS
 	if (use_oss())
-		return 0;
+		return oss_stream_device(kind, index, -1, 1);
 #endif
 	char i[16];
 	const char *args[] = { kind == AUDIO_OUTPUT ? "set-sink-input-mute" : "set-source-output-mute", i, "toggle",
@@ -1200,6 +1205,246 @@ static int oss_read(AudioState *s)
 	return s->ok;
 }
 
+/*
+ * The programs playing and recording: your processes that have a sound
+ * device open (virtual_oss's dsp, or a pcm's), writing (playing) or only
+ * reading (recording). OSS gives none of them a volume of its own
+ * (virtual_oss mixes them as one): the volume and mute of each are its
+ * device's, and changed there (audio_set_stream_volume, _toggle_stream_mute).
+ * WPrefs' own children (the level of the input) are not listed.
+ */
+#define OSS_MAX_FILES (1 << 20)	/* the descriptors of a process read at most */
+
+static int oss_open_sound(pid_t pid, int *writing, int *unit)
+{
+	int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_FILEDESC, (int)pid }, found = 0;
+	size_t len = 0;
+	char *buf, *p;
+
+	if (sysctl(mib, 4, NULL, &len, NULL, 0) != 0 || len == 0 || len > OSS_MAX_FILES ||
+	    (buf = malloc(len += len / 4)) == NULL)
+		return 0;
+	if (sysctl(mib, 4, buf, &len, NULL, 0) != 0)
+		len = 0;
+	for (p = buf; p + sizeof(int) <= buf + len;) {
+		const struct kinfo_file *kf = (const struct kinfo_file *)(void *)p;
+		const char *name = kf->kf_path;
+
+		if (kf->kf_structsize <= 0)
+			break;
+		/* /dev/dsp, /dev/dsp3: not virtual_oss's loopback (dsp.loop) nor its control device */
+		if (kf->kf_type == KF_TYPE_VNODE && strncmp(name, OSS_DSP, strlen(OSS_DSP)) == 0 &&
+		    (name[strlen(OSS_DSP)] == 0 || isdigit((unsigned char)name[strlen(OSS_DSP)]))) {
+			if (!found || (kf->kf_flags & KF_FLAG_WRITE))
+				*writing = (kf->kf_flags & KF_FLAG_WRITE) != 0;
+			*unit = oss_unit(name);
+			found = 1;
+		}
+		p += kf->kf_structsize;
+	}
+	free(buf);
+	return found;
+}
+
+static void oss_streams(AudioState *s)
+{
+	int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_UID, (int)getuid() }, n, i, k;
+	size_t len = 0;
+	struct kinfo_proc *procs;
+	pid_t self = getpid();
+
+	if (sysctl(mib, 4, NULL, &len, NULL, 0) != 0 || (procs = malloc(len += len / 8)) == NULL)
+		return;
+	if (sysctl(mib, 4, procs, &len, NULL, 0) != 0)
+		len = 0;
+	n = (int)(len / sizeof(*procs));
+	for (i = 0; i < n; i++) {
+		int writing = 0, unit = -1, device = -1;
+		AudioStream *st;
+
+		if (procs[i].ki_pid == self || procs[i].ki_ppid == self ||
+		    !oss_open_sound(procs[i].ki_pid, &writing, &unit))
+			continue;
+		if (writing ? s->nplays >= AUDIO_MAX_STREAMS : s->nrecs >= AUDIO_MAX_STREAMS)
+			continue;
+		st = writing ? &s->plays[s->nplays++] : &s->recs[s->nrecs++];
+		memset(st, 0, sizeof(*st));
+		st->index = (int)procs[i].ki_pid;
+		snprintf(st->app, sizeof(st->app), "%s", procs[i].ki_comm);
+		snprintf(st->binary, sizeof(st->binary), "%s", procs[i].ki_comm);
+		/* virtual_oss's dsp: the device it plays to (records from); its volume and mute the program's */
+		for (k = 0; k < (writing ? s->nsinks : s->nsources); k++) {
+			const AudioDevice *d = writing ? &s->sinks[k] : &s->sources[k];
+
+			if (unit >= 0 ? d->index == unit : d->isDefault) {
+				device = d->index;
+				st->volume = d->volume;
+				st->mute = d->mute;
+			}
+		}
+		st->device = device;
+	}
+	free(procs);
+}
+
+/* a program's volume (percent >= 0) or mute (toggled): its device's, the only one OSS has; 0 when none */
+static int oss_stream_device(AudioKind kind, int pid, int percent, int toggleMute)
+{
+	int writing = 0, unit = -1;
+	char name[16];
+
+	if (pid <= 0 || !oss_open_sound((pid_t)pid, &writing, &unit))
+		return 0;
+	if (unit < 0) {
+		/* virtual_oss's dsp: the device it plays to or records from, else the system's */
+		VirtualOss v;
+		size_t len = sizeof(unit);
+
+		if (voss_find(&v)) {
+			unit = kind == AUDIO_OUTPUT ? v.play : v.rec;
+			voss_close(&v);
+		}
+		if (unit < 0 && sysctlbyname("hw.snd.default_unit", &unit, &len, NULL, 0) != 0)
+			return 0;
+	}
+	snprintf(name, sizeof(name), "%s%d", OSS_PCM, unit);
+	if (toggleMute)
+		return oss_set_mute(kind, name, -1);
+	{
+		AudioDevice d;
+
+		oss_device(&d, unit, "", kind, 0);	/* its balance kept */
+		return oss_set_volume(kind, name, percent > 100 ? 100 : percent, d.balance);
+	}
+}
+
+/*
+ * A test sound on one speaker of an output, played here (OSS has no player
+ * of its own): the file as ffmpeg decodes it, a WAV of 16 bit samples read
+ * here, else a tone of a second; on the speaker's side alone (front-left,
+ * rear-left... the left one), both for any other. To virtual_oss's dsp when
+ * it plays to that device, else to the device itself. 0: it could not.
+ */
+#define TEST_RATE 48000
+#define TEST_TONE_HZ 660
+#define TEST_TONE_MS 220	/* three beeps this long, as long apart */
+
+static int test_side(const char *speaker)
+{
+	if (speaker == NULL)
+		return 0;
+	if (strstr(speaker, "left"))
+		return -1;
+	if (strstr(speaker, "right"))
+		return 1;
+	return 0;
+}
+
+/* mono samples of the file through ffmpeg, as a pipe; -1: none */
+static int test_decoder(const char *file, pid_t *child)
+{
+	int fd[2];
+
+	if (file == NULL || *file == 0 || !cmd_have("ffmpeg") || pipe(fd) != 0)
+		return -1;
+	*child = fork();
+	if (*child == 0) {
+		int null = open("/dev/null", O_RDWR);
+
+		dup2(fd[1], STDOUT_FILENO);
+		if (null >= 0) {
+			dup2(null, STDIN_FILENO);
+			dup2(null, STDERR_FILENO);
+		}
+		close(fd[0]);
+		close(fd[1]);
+		execlp("ffmpeg", "ffmpeg", "-nostdin", "-loglevel", "quiet", "-i", file, "-f", "s16le", "-ac", "1", "-ar",
+		       "48000", "-", (char *)NULL);
+		_exit(127);
+	}
+	close(fd[1]);
+	if (*child < 0) {
+		close(fd[0]);
+		return -1;
+	}
+	return fd[0];
+}
+
+int audio_play_test(const char *device, const char *speaker, const char *file)
+{
+	VirtualOss v;
+	char dev[64];
+	int unit = oss_unit(device ? device : ""), out, fmt = AFMT_S16_LE, channels = 2, rate = TEST_RATE, side, in;
+	pid_t decoder = -1;
+	short mono[1024], stereo[2048];
+	ssize_t n;
+	int ok = 1, i;
+
+	if (!use_oss() || unit < 0)
+		return 0;
+	snprintf(dev, sizeof(dev), "%s%d", OSS_DSP, unit);
+	if (voss_find(&v)) {
+		if (v.play == unit && v.dsp[0])
+			snprintf(dev, sizeof(dev), "%s", v.dsp);	/* the device is virtual_oss's */
+		voss_close(&v);
+	}
+	out = open(dev, O_WRONLY | O_CLOEXEC);
+	if (out < 0)
+		return 0;
+	if (ioctl(out, SNDCTL_DSP_SETFMT, &fmt) < 0 || fmt != AFMT_S16_LE || ioctl(out, SNDCTL_DSP_CHANNELS, &channels) < 0 ||
+	    channels != 2 || ioctl(out, SNDCTL_DSP_SPEED, &rate) < 0) {
+		close(out);
+		return 0;
+	}
+	side = test_side(speaker);
+	in = test_decoder(file, &decoder);
+	if (in >= 0) {
+		while ((n = read(in, mono, sizeof(mono))) > 0) {
+			int frames = (int)(n / (ssize_t)sizeof(short));
+
+			for (i = 0; i < frames; i++) {
+				stereo[2 * i] = side > 0 ? 0 : mono[i];
+				stereo[2 * i + 1] = side < 0 ? 0 : mono[i];
+			}
+			if (write(out, stereo, (size_t)frames * 2 * sizeof(short)) < 0) {
+				ok = 0;
+				break;
+			}
+		}
+		close(in);
+		while (waitpid(decoder, &i, 0) < 0 && errno == EINTR)
+			;
+		if (!WIFEXITED(i) || WEXITSTATUS(i) != 0)
+			in = -1;	/* not decoded: the tone */
+	}
+	if (in < 0) {
+		long t, total = (long)TEST_RATE * TEST_TONE_MS * 6 / 1000, beep = (long)TEST_RATE * TEST_TONE_MS / 1000;
+		long ramp = TEST_RATE / 200;	/* 5 ms in and out: no click */
+
+		for (t = 0; t < total && ok;) {
+			int frames = 0;
+
+			for (; frames < 1024 && t < total; frames++, t++) {
+				long at = t % (2 * beep);
+				double a = 0;
+
+				if (at < beep) {
+					double env = at < ramp ? (double)at / ramp : at > beep - ramp ? (double)(beep - at) / ramp : 1;
+
+					a = 0.3 * env * sin(2 * 3.14159265358979 * TEST_TONE_HZ * (double)t / TEST_RATE);
+				}
+				stereo[2 * frames] = side > 0 ? 0 : (short)(a * 32767);
+				stereo[2 * frames + 1] = side < 0 ? 0 : (short)(a * 32767);
+			}
+			if (write(out, stereo, (size_t)frames * 2 * sizeof(short)) < 0)
+				ok = 0;
+		}
+	}
+	ioctl(out, SNDCTL_DSP_SYNC, NULL);	/* played to its end before the next speaker */
+	close(out);
+	return ok;
+}
+
 /* the left and right of a device's channel set; 0 when they could not be */
 static int oss_write(AudioKind kind, const char *name, int left, int right)
 {
@@ -1307,5 +1552,25 @@ static int oss_meter_start(const char *source, pid_t *child)
 	fcntl(fd[0], F_SETFL, fcntl(fd[0], F_GETFL) | O_NONBLOCK);
 	fcntl(fd[0], F_SETFD, FD_CLOEXEC);
 	return fd[0];
+}
+#endif
+
+/* where the sound goes: OSS itself (FreeBSD without a sound server), else a sound server through pactl */
+int audio_uses_oss(void)
+{
+#ifdef HAVE_OSS
+	return use_oss();
+#else
+	return 0;
+#endif
+}
+
+#ifndef HAVE_OSS
+int audio_play_test(const char *device, const char *speaker, const char *file)
+{
+	(void)device;
+	(void)speaker;
+	(void)file;
+	return 0;	/* paplay and pw-play play through the server */
 }
 #endif
