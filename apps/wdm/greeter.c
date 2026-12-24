@@ -2260,18 +2260,19 @@ static void readBattery(void *data)
 	relayout();
 }
 
+/*
+ * Done by the daemon, as root: the greeter's own user may not (on the BSDs
+ * shutdown(8) is for root and the operator group, and /sbin is not in its
+ * PATH); the daemon checks it against the settings itself.
+ */
 static void runPower(WMPowerAction action)
 {
-	const char *command = WMPowerActionCommand(action);
-	pid_t pid;
+	static const char *const names[] = WDM_POWER_NAMES;
 
-	if (command == NULL || g.mode != MODE_DAEMON)
+	if ((unsigned)action >= sizeof(names) / sizeof(names[0]) || !WMPowerActionAvailable(action) ||
+	    g.mode != MODE_DAEMON)
 		return;
-	pid = fork();
-	if (pid == 0) {
-		execl("/bin/sh", "sh", "-c", command, (char *)NULL);
-		_exit(127);
-	}
+	sendMessage(WDM_MSG_POWER, names[action], NULL);
 }
 
 /*

@@ -332,7 +332,7 @@ static void testFrequency(void)
 	CHECK_STR(sysctlGet("machdep.est.frequency.target"), "2400");
 }
 
-/* FreeBSD's cpufreq(4) without an EPP: its levels each with their power, the first processor's */
+/* FreeBSD's cpufreq(4) without an EPP: its levels each with their power, the first processor's; the turbo one for performance */
 static void testCpufreq(void)
 {
 	Hardware hw;
@@ -343,11 +343,22 @@ static void testCpufreq(void)
 	hardware_probe(&hw);
 	CHECK_STR(hw.cpu.name, "cpufreq");
 	CHECK_STR(hw.cpu.node, "dev.cpu.0.freq");
-	CHECK_INT((int)hw.cpu.profiles, (int)PROFILES_ALWAYS);
+	CHECK_INT((int)hw.cpu.profiles, (int)(PROFILES_ALWAYS | PROFILE_BIT(WMPowerProfilePerformance)));
 	CHECK(hardware_apply(&hw, WMPowerProfileSaver, False));
 	CHECK_STR(sysctlGet("dev.cpu.0.freq"), "800");
 	CHECK(hardware_apply(&hw, WMPowerProfileBalanced, False));
+	CHECK_STR(sysctlGet("dev.cpu.0.freq"), "2400");
+	CHECK(hardware_apply(&hw, WMPowerProfilePerformance, False));
 	CHECK_STR(sysctlGet("dev.cpu.0.freq"), "2401");
+
+	/* without a turbo level, in any order: no performance, balanced the highest */
+	fresh();
+	sysctlPut("dev.cpu.0.freq_levels", "800/9000 2400/35000 1600/18000");
+	sysctlPut("dev.cpu.0.freq", "800");
+	hardware_probe(&hw);
+	CHECK_INT((int)hw.cpu.profiles, (int)PROFILES_ALWAYS);
+	CHECK(hardware_apply(&hw, WMPowerProfileBalanced, False));
+	CHECK_STR(sysctlGet("dev.cpu.0.freq"), "2400");
 }
 
 /* hwpstate_intel before cpufreq(4), which lists the processors' levels beside it */

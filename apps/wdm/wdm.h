@@ -157,6 +157,7 @@ void wdm_unescape(char *s);
 #define WDM_MSG_CANCEL "CANCEL"	/* greeter */
 #define WDM_MSG_START "START"	/* greeter: session language layout */
 #define WDM_MSG_TIMED "TIMED"	/* greeter: user session language layout */
+#define WDM_MSG_POWER "POWER"	/* greeter: one of WDM_POWER_NAMES, done by the daemon */
 #define WDM_MSG_PROMPT "PROMPT"	/* worker: text (what is typed shows) */
 #define WDM_MSG_SECRET "SECRET"	/* worker: text (what is typed is hidden) */
 #define WDM_MSG_INFO "INFO"	/* worker: text */
@@ -169,6 +170,9 @@ void wdm_unescape(char *s);
 #define WDM_MSG_LOGOUT "LOGOUT"	/* worker: the session is leaving: the login screen made ready, then shown */
 #define WDM_READY_FD_ENV "WDM_READY_FD"	/* a Waymaker session: written to once it is on the screen */
 #define WDM_MSG_SWITCH "SWITCH"	/* wdm --switch: a new login screen */
+
+/* the power actions of WDM_MSG_POWER, in the order of WMPowerAction */
+#define WDM_POWER_NAMES { "poweroff", "reboot", "suspend", "hibernate" }
 
 /* --- PAM, opened at run time (auth.c) ---------------------------------------------- */
 

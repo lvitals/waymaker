@@ -982,6 +982,61 @@ static const char *nestedService(void)
 	return ours ? WDM_SERVICE_PASSWORD : NESTED_SERVICE_FALLBACK;
 }
 
+/* the system's programs: the daemon's PATH may be the one a service manager gives, without /sbin */
+#define POWER_PATH "/sbin:/usr/sbin:/bin:/usr/bin:/usr/local/sbin:/usr/local/bin"
+
+/* a session running on another display than dp: not to be ended from a login screen */
+static int otherSessionRunning(const Display *dp)
+{
+	int i;
+
+	for (i = 0; i < MAX_DISPLAYS; i++) {
+		const Display *o = &d.displays[i];
+
+		if (o != dp && o->used && o->sessionRunning)
+			return 1;
+	}
+	return 0;
+}
+
+/*
+ * A power action asked at the login screen, done as root: the greeter's
+ * user may not. Never nested (the computer is not the login screen's
+ * there); powering off and restarting not when the settings say so, nor
+ * while someone else's session runs on another display.
+ */
+static void powerAsked(const Display *dp, const char *name)
+{
+	static const char *const names[] = WDM_POWER_NAMES;
+	const char *command;
+	size_t a;
+	pid_t pid;
+
+	for (a = 0; a < sizeof(names) / sizeof(names[0]) && strcmp(names[a], name) != 0; a++)
+		;
+	if (a == sizeof(names) / sizeof(names[0]) || d.nested)
+		return;
+	if ((a == WMPowerOff || a == WMPowerReboot) && (wdm_bool("DisableRestartButtons") || otherSessionRunning(dp))) {
+		wdm_log("%s refused: %s", name,
+			wdm_bool("DisableRestartButtons") ? "DisableRestartButtons" : "another session runs");
+		return;
+	}
+	if ((command = WMPowerActionCommand((WMPowerAction)a)) == NULL) {
+		wdm_log("%s: not available on this system", name);
+		return;
+	}
+	wdm_log("%s asked at the login screen: %s", name, command);
+	pid = fork();
+	if (pid < 0) {
+		wdm_log("%s: fork: %s", name, strerror(errno));
+	} else if (pid == 0) {
+		signal(SIGCHLD, SIG_DFL);
+		setenv("PATH", POWER_PATH, 1);
+		execl("/bin/sh", "sh", "-c", command, (char *)NULL);
+		_exit(127);
+	}
+}
+
 static void greeterLine(Display *dp, char **f, int n)
 {
 	if (strcmp(f[0], WDM_MSG_BEGIN) == 0 && n >= 3) {
@@ -1039,6 +1094,8 @@ static void greeterLine(Display *dp, char **f, int n)
 		copyText(dp->language, sizeof(dp->language), f[3]);
 		copyText(dp->layout, sizeof(dp->layout), f[4]);
 		dp->autoStart = 1;
+	} else if (strcmp(f[0], WDM_MSG_POWER) == 0 && n >= 2) {
+		powerAsked(dp, f[1]);
 	}
 }
 

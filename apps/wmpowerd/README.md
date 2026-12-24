@@ -43,8 +43,8 @@ than by its name:
 | `platform_profile` | Linux | the firmware's profile (`/sys/firmware/acpi/platform_profile`): `performance`, `balanced`, `low-power` else `quiet` else `cool` |
 | `hwpstate_intel` | FreeBSD | each processor's `dev.hwpstate_intel.N.epp`: 0, 50, 75 on battery, 100 |
 | `perfpolicy` | OpenBSD | `hw.perfpolicy`: `high`, `auto`, `manual` with `hw.setperf=0` |
-| `est`, `powernow`, `cpu` | NetBSD | `machdep.*.frequency.target`: the highest for balanced, the lowest for the power saver (no performance) |
-| `cpufreq` | FreeBSD | without `hwpstate_intel` (est, hwpstate_amd, acpi_perf): `dev.cpu.0.freq`, which sets every processor, the highest of `dev.cpu.0.freq_levels` for balanced, the lowest for the power saver (no performance) |
+| `est`, `powernow`, `cpu` | NetBSD | `machdep.*.frequency.target`: the lowest for the power saver; the highest for balanced, or, where the highest is the turbo level (1 MHz over the nominal one), the turbo level for performance and the nominal one for balanced (no performance without it) |
+| `cpufreq` | FreeBSD | without `hwpstate_intel` (est, hwpstate_amd, acpi_perf): `dev.cpu.0.freq`, which sets every processor, the levels of `dev.cpu.0.freq_levels` as for NetBSD: the turbo one for performance where there is one, the nominal highest for balanced, the lowest for the power saver |
 | `placeholder` | any | where the firmware has no profiles: balanced and power-saver offered, nothing changed, so the programs still know what the person asked for |
 
 Linux's `/sys` is read and written as files, the BSDs' `sysctl(8)` run as

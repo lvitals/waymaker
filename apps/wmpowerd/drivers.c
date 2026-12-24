@@ -599,7 +599,10 @@ static const DriverOps perfpolicyOps = { perfpolicyProbe, perfpolicyApply };
  * PowerNow!, its generic one; FreeBSD's cpufreq(4), whose first processor
  * sets them all, over whichever driver it has (est, hwpstate_amd,
  * acpi_perf). Without a governor there is no balanced speed: balanced is
- * the highest (as the computer starts), the power saver the lowest.
+ * the highest (as the computer starts), the power saver the lowest. Where
+ * the highest is the turbo one (listed 1 MHz over the nominal speed, as
+ * ACPI gives it), performance is offered: the turbo one, balanced the
+ * nominal speed.
  */
 static const struct {
 	const char *name, *available, *target;
@@ -611,13 +614,20 @@ static const struct {
 };
 
 #define FREQUENCY_SOURCES (sizeof(frequencySources) / sizeof(frequencySources[0]))
+#define TURBO_STEP 1	/* MHz: the turbo level over the nominal one */
+
+typedef struct {
+	long lowest, highest;
+	long nominal;	/* the highest without the turbo one; the highest when there is none */
+} FrequencyRange;
 
 /* the lowest and the highest of the frequencies a node lists; False: none */
-static Bool frequencyRange(const char *available, long *lowest, long *highest)
+static Bool frequencyRange(const char *available, FrequencyRange *r)
 {
 	char list[TEXT_SIZE];
 	const char *p;
 	Bool any = False;
+	long second = -1;
 
 	if (!sysctlGet(available, list, sizeof(list)))
 		return False;
@@ -627,27 +637,34 @@ static Bool frequencyRange(const char *available, long *lowest, long *highest)
 
 		if (end == p)
 			break;
-		if (!any || f < *lowest)
-			*lowest = f;
-		if (!any || f > *highest)
-			*highest = f;
+		if (!any || f < r->lowest)
+			r->lowest = f;
+		if (!any || f > r->highest) {
+			if (any)
+				second = r->highest;
+			r->highest = f;
+		} else if (f < r->highest && f > second) {
+			second = f;
+		}
 		any = True;
 		p = end + strcspn(end, " \t");	/* past the level's power, if it has one */
 	}
+	if (any)
+		r->nominal = second >= 0 && r->highest - second == TURBO_STEP ? second : r->highest;
 	return any;
 }
 
 static unsigned frequencyProbe(Driver *driver)
 {
 	size_t i;
-	long lowest, highest;
+	FrequencyRange r;
 
 	for (i = 0; i < FREQUENCY_SOURCES; i++) {
-		if (!frequencyRange(frequencySources[i].available, &lowest, &highest))
+		if (!frequencyRange(frequencySources[i].available, &r))
 			continue;
 		snprintf(driver->name, sizeof(driver->name), "%s", frequencySources[i].name);
 		snprintf(driver->node, sizeof(driver->node), "%s", frequencySources[i].target);
-		return PROFILES_ALWAYS;
+		return PROFILES_ALWAYS | (r.nominal != r.highest ? PROFILE_BIT(WMPowerProfilePerformance) : 0);
 	}
 	return 0;
 }
@@ -655,16 +672,28 @@ static unsigned frequencyProbe(Driver *driver)
 static Bool frequencyApply(const Driver *driver, WMPowerProfile profile, Bool onBattery)
 {
 	char value[VALUE_SIZE];
-	long lowest, highest;
+	FrequencyRange r;
 	size_t i;
+	long f;
 
 	(void)onBattery;
 	for (i = 0; i < FREQUENCY_SOURCES; i++)
 		if (strcmp(driver->node, frequencySources[i].target) == 0)
 			break;
-	if (i == FREQUENCY_SOURCES || !frequencyRange(frequencySources[i].available, &lowest, &highest))
+	if (i == FREQUENCY_SOURCES || !frequencyRange(frequencySources[i].available, &r))
 		return False;
-	snprintf(value, sizeof(value), "%ld", profile == WMPowerProfileSaver ? lowest : highest);
+	switch (profile) {
+	case WMPowerProfilePerformance:
+		f = r.highest;
+		break;
+	case WMPowerProfileSaver:
+		f = r.lowest;
+		break;
+	default:
+		f = r.nominal;
+		break;
+	}
+	snprintf(value, sizeof(value), "%ld", f);
 	return sysctlSet(driver->node, value);
 }
 
