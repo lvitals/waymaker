@@ -6,7 +6,9 @@
  * extends, dragging extends (multiple selection) or follows (single), the
  * list auto-scrolls while dragging past its edges, and typing jumps to
  * the first item with the typed prefix. Reorderable, rows are dragged to
- * another place (WMSetListReorderable). Its first row can stay at the
+ * another place (WMSetListReorderable), what the row shows under the
+ * pointer; only into the rows the program says (WMSetListDropProcs),
+ * resting on one it opens. Its first row can stay at the
  * top while the others scroll under it (WMSetListFirstRowSticky).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -33,6 +35,10 @@ static const WMMeasureProcs measureProcs = { NULL, preferredSize, NULL };
 #define DROP_MARK_H 6	/* with a tick this tall at its start */
 #define PAGE_FRACTION 3	/* a wheel turn, Page keys while dragging: a third of what shows */
 #define DRAG_THRESHOLD 5	/* a press moved this far: a drag */
+#define SPRING_DELAY 600	/* ms resting on the row it would go into: the program opens it */
+#define GHOST_SHIFT 14	/* the copy carried: this far right of the pointer */
+#define GHOST_GAP 6	/* and this far below it */
+#define GHOST_OPACITY 0.95f
 
 const char *WMListDidScrollNotification = "WMListDidScrollNotification";
 const char *WMListSelectionDidChangeNotification = "WMListSelectionDidChangeNotification";
@@ -62,6 +68,13 @@ typedef struct W_List {
 	WMListReorderProc *reorder;	/* rows dragged to another place */
 	void *reorderData;
 	int dragFrom, dragStartY, dragTo;
+	int dragX, dragY;	/* where the pointer was last, in the list */
+	W_View *ghost;	/* the copy of the row carried under the pointer */
+	WMCursorShape wasCursor;
+	WMListDropTargetProc *dropTarget;	/* only into rows: the program says which */
+	WMListSpringProc *spring;	/* resting on a row: the program opens it */
+	WMHandlerID springID;
+	int springRow;
 
 	/* WMBeginListUpdate .. WMEndListUpdate: what was chosen and where it was scrolled, restored at the end */
 	int updating;	/* nested updates */
@@ -88,6 +101,7 @@ typedef struct W_List {
 		unsigned int dragArmed:1;	/* pressed on a row: a drag if it moves */
 		unsigned int dragging:1;
 		unsigned int dragInto:1;	/* dragTo is a row to go into, not a gap */
+		unsigned int dragEnded:1;	/* the program ended it, the button still down: its release no click */
 		unsigned int sticky:1;	/* the first row kept at the top, the others scrolled under it */
 	} flags;
 } List;
@@ -179,6 +193,8 @@ static void paintItem(List *lPtr, WMPainter *p, int i, int y, int x0, int width,
 {
 	WMScreen *scr = lPtr->view->screen;
 	WMListItem *item = WMGetFromArray(lPtr->items, i);
+	/* the row dragged: not lit (its copy carried is it) */
+	Bool selected = item->selected && !(lPtr->flags.dragging && i == lPtr->dragFrom);
 
 	if (lPtr->flags.userDrawn) {
 		WMRect rect;
@@ -187,28 +203,47 @@ static void paintItem(List *lPtr, WMPainter *p, int i, int y, int x0, int width,
 		rect = wmkrect(x0, y, (unsigned)width, (unsigned)lPtr->itemHeight);
 		if (item->disabled)
 			state |= WLDSDisabled;
-		if (item->selected)
+		if (selected)
 			state |= WLDSSelected;
 		if (item->isBranch)
 			state |= WLDSIsBranch;
 		if (focused && i == lPtr->lastClicked)
 			state |= WLDSFocused;
 		WMPainterPushClip(p, x0, y, (unsigned)width, (unsigned)lPtr->itemHeight);
-		paintRowBack(lPtr, p, item->selected, x0, y, width, lPtr->itemHeight);
+		paintRowBack(lPtr, p, selected, x0, y, width, lPtr->itemHeight);
 		if (lPtr->draw)
 			lPtr->draw(lPtr, i, p, item->text, state, &rect);
 		WMPainterPopClip(p);
 	} else {
 		WMPainterPushClip(p, x0, y, (unsigned)width, (unsigned)lPtr->itemHeight);
-		paintRowBack(lPtr, p, item->selected, x0, y, width, lPtr->itemHeight);
+		paintRowBack(lPtr, p, selected, x0, y, width, lPtr->itemHeight);
 		WMPaintString(p, scr->normalFont,
-			      W_ListItemTextColor(scr, (item->disabled ? WLDSDisabled : 0) | (item->selected ? WLDSSelected : 0)),
+			      W_ListItemTextColor(scr, (item->disabled ? WLDSDisabled : 0) | (selected ? WLDSSelected : 0)),
 			      x0 + W_TEXT_INSET + (insetSelection(lPtr) || scr->look.soft ? LIT_INSET_X : 0), y, item->text,
 			      (int)strlen(item->text));
 		WMPainterPopClip(p);
 	}
 	if (focused && i == lPtr->lastClicked)
 		W_PaintFocusRect(p, x0, y, (unsigned)width, (unsigned)lPtr->itemHeight);
+}
+
+/* where row i is drawn: the first one at the top while it stays over the others */
+static int rowTop(List *lPtr, int i)
+{
+	int top = lPtr->flags.flat ? 0 : TOP_INSET;
+
+	if (i == 0 && stuck(lPtr))
+		return top;
+	return top + (i - lPtr->topItem) * lPtr->itemHeight - lPtr->topOffset;
+}
+
+/* a color at an opacity, premultiplied (as the painter blends it) */
+static uint32_t translucent(WMColor *c, unsigned a)
+{
+	uint32_t px = W_ColorToPixel(c);
+	unsigned r = ((px >> 16) & 0xff) * a / 255, g = ((px >> 8) & 0xff) * a / 255, b = (px & 0xff) * a / 255;
+
+	return (uint32_t)a << 24 | r << 16 | g << 8 | b;
 }
 
 static void paintList(WMView *view, WMPainter *p, void *data)
@@ -237,12 +272,26 @@ static void paintList(WMView *view, WMPainter *p, void *data)
 		paintItem(lPtr, p, 0, y, x0, width, focused);
 		WMPaintFillRect(p, WMSeparatorColor(scr), x0, y + lPtr->itemHeight - 1, (unsigned)width, 1);
 	}
-	/* a row dragged: the gap it would go to, or the row it would go into */
+	/* a row dragged: its place faded (the copy carried is it), the gap it
+	 * would go to, or the row it would go into, lit */
+	if (lPtr->flags.dragging && lPtr->dragFrom >= 0 && lPtr->dragFrom < count)
+		W_PaintBlendRect(p, x0, rowTop(lPtr, lPtr->dragFrom), (unsigned)width, (unsigned)lPtr->itemHeight,
+				 translucent(view->backColor, 150));
 	if (lPtr->flags.dragging && lPtr->dragTo >= 0) {
-		int top = lPtr->flags.flat ? 0 : TOP_INSET;
-		int y = top + (lPtr->dragTo - lPtr->topItem) * lPtr->itemHeight - lPtr->topOffset;
+		int y = lPtr->dragTo < count ? rowTop(lPtr, lPtr->dragTo) :
+			(lPtr->flags.flat ? 0 : TOP_INSET) + (lPtr->dragTo - lPtr->topItem) * lPtr->itemHeight - lPtr->topOffset;
 
-		if (lPtr->flags.dragInto) {
+		if (lPtr->flags.dragInto && lPtr->dropTarget) {
+			/* a folder of a tree: lit softly, as a selection inset in its row */
+			WMColor *c = WMCreateRGBAColor(scr, WMRedComponentOfColor(scr->selected),
+						       WMGreenComponentOfColor(scr->selected),
+						       WMBlueComponentOfColor(scr->selected), 0x6000, False);
+
+			WMPaintRoundRect(p, c, x0 + LIT_INSET_X, y + LIT_INSET_Y, WMAX(1, width - 2 * LIT_INSET_X),
+					 WMAX(1, lPtr->itemHeight - 2 * LIT_INSET_Y), WMInterfaceCornerRadius(scr, WICSmall));
+			WMReleaseColor(c);
+		} else if (lPtr->flags.dragInto) {
+			W_PaintBlendRect(p, x0, y, (unsigned)width, (unsigned)lPtr->itemHeight, translucent(scr->selected, 70));
 			WMPaintFillRect(p, scr->text, x0, y, (unsigned)width, 2);
 			WMPaintFillRect(p, scr->text, x0, y + lPtr->itemHeight - 2, (unsigned)width, 2);
 			WMPaintFillRect(p, scr->text, x0, y, DROP_MARK_W, (unsigned)lPtr->itemHeight);
@@ -1128,13 +1177,27 @@ void WMSetListReorderable(WMList *lPtr, WMListReorderProc *proc, void *data, Boo
 	lPtr->flags.allowInto = allowInto ? 1 : 0;
 }
 
-/* where a row dragged to y would go: a gap (before row dragTo) or into a row */
+void WMSetListDropProcs(WMList *lPtr, WMListDropTargetProc *target, WMListSpringProc *spring)
+{
+	lPtr->dropTarget = target;
+	lPtr->spring = spring;
+}
+
+/* where a row dragged to y would go: a gap (before row dragTo) or into a
+ * row; only into rows, the one the program says (-1: none) */
 static void dragTarget(List *lPtr, int y)
 {
 	int count = WMGetArrayItemCount(lPtr->items), top = lPtr->flags.flat ? 0 : TOP_INSET, h = lPtr->itemHeight;
 	int row, frac;
 
 	lPtr->flags.dragInto = 0;
+	if (lPtr->dropTarget) {
+		lPtr->dragTo = lPtr->dropTarget(lPtr, lPtr->dragFrom, getItemIndexAt(lPtr, y), lPtr->reorderData);
+		if (lPtr->dragTo >= count)
+			lPtr->dragTo = -1;
+		lPtr->flags.dragInto = lPtr->dragTo >= 0;
+		return;
+	}
 	if (y < top) {
 		lPtr->dragTo = lPtr->topItem;
 		return;
@@ -1153,8 +1216,127 @@ static void dragTarget(List *lPtr, int y)
 	lPtr->dragTo = frac < h / 2 ? row : row + 1;
 }
 
+/* the copy carried: what the row shows (an icon, a name) as the list
+ * draws it, with no background, no selection, no frame */
+static void paintGhost(WMView *view, WMPainter *p, void *data)
+{
+	List *lPtr = data;
+	WMScreen *scr = view->screen;
+	WMListItem *item;
+	int w = (int)view->size.width, h = (int)view->size.height;
+
+	if (lPtr->dragFrom < 0 || lPtr->dragFrom >= WMGetArrayItemCount(lPtr->items))
+		return;
+	item = WMGetFromArray(lPtr->items, lPtr->dragFrom);
+	if (lPtr->flags.userDrawn) {
+		WMRect rect = wmkrect(0, 0, (unsigned)w, (unsigned)h);
+		int state = item->uflags | (item->disabled ? WLDSDisabled : 0) | (item->isBranch ? WLDSIsBranch : 0);
+
+		if (lPtr->draw)
+			lPtr->draw(lPtr, lPtr->dragFrom, p, item->text, (state & ~WLDSSelected) | WLDSDragged, &rect);
+	} else {
+		WMPaintOutlinedString(p, scr->normalFont, W_ListItemTextColor(scr, item->disabled ? WLDSDisabled : 0),
+				      lPtr->view->backColor, 1, 0, item->text, (int)strlen(item->text));
+	}
+}
+
+/* the copy below and right of the pointer (over it at the bottom): the
+ * row it is over seen, lit; the pointer saying whether it can go there */
+static void moveGhost(List *lPtr)
+{
+	int height = (int)lPtr->view->size.height, h = lPtr->itemHeight, y = lPtr->dragY + GHOST_GAP;
+
+	W_SetViewCursor(lPtr->view, lPtr->dragTo >= 0 ? WCMove : WCNotAllowed);
+	if (lPtr->ghost == NULL)
+		return;
+	if (y > height - h)
+		y = lPtr->dragY - GHOST_GAP - h;
+	y = y < 0 ? 0 : y > height - h ? height - h : y;
+	W_MoveView(lPtr->ghost, WMAX(lPtr->dragX, 0) + GHOST_SHIFT, y);
+	W_RaiseView(lPtr->ghost);	/* over the other widgets on the list */
+	W_InvalidateView(lPtr->ghost);
+}
+
+static void startGhost(List *lPtr)
+{
+	int width = (int)lPtr->view->size.width;
+
+	lPtr->wasCursor = lPtr->view->cursor;
+	lPtr->ghost = W_CreateView(lPtr->view);
+	lPtr->ghost->flags.ignoreMouse = 1;
+	W_ResizeView(lPtr->ghost, (unsigned)WMAX(width, 1), (unsigned)lPtr->itemHeight);
+	WMSetViewTransparent(lPtr->ghost, True);	/* the rows under it seen around the name */
+	WMSetViewPaintProc(lPtr->ghost, paintGhost, lPtr);
+	WMSetViewOpacity(lPtr->ghost, GHOST_OPACITY);
+	W_MapView(lPtr->ghost);
+}
+
+static void stopSpring(List *lPtr)
+{
+	if (lPtr->springID) {
+		WMDeleteTimerHandler(lPtr->springID);
+		lPtr->springID = NULL;
+	}
+	lPtr->springRow = -1;
+}
+
+/* the drag over, with no drop: the copy gone, the pointer as it was */
+static void endDrag(List *lPtr)
+{
+	stopSpring(lPtr);
+	if (lPtr->ghost) {
+		W_DestroyView(lPtr->ghost);
+		lPtr->ghost = NULL;
+	}
+	if (lPtr->flags.dragging)
+		W_SetViewCursor(lPtr->view, lPtr->wasCursor);
+	lPtr->flags.dragArmed = lPtr->flags.dragging = lPtr->flags.dragInto = 0;
+	lPtr->dragTo = -1;
+}
+
+static void dragMoved(List *lPtr);
+
+/* rested on the row it would go into: opened by the program, the rows
+ * maybe listed again (the one dragged where it is now) */
+static void springFired(void *data)
+{
+	List *lPtr = data;
+	int row = lPtr->springRow, from;
+
+	lPtr->springID = NULL;
+	if (!lPtr->flags.dragging || lPtr->spring == NULL)
+		return;
+	from = lPtr->spring(lPtr, lPtr->dragFrom, row, lPtr->reorderData);
+	if (from < 0 || from >= WMGetArrayItemCount(lPtr->items)) {
+		endDrag(lPtr);
+		lPtr->flags.dragEnded = 1;
+		redisplay(lPtr);
+		return;
+	}
+	lPtr->dragFrom = from;
+	dragMoved(lPtr);
+	lPtr->springRow = row;	/* opened: not again until it rests on another */
+}
+
+/* the target again where the pointer is, the spring set to the row it would go into */
+static void dragMoved(List *lPtr)
+{
+	int height = (int)lPtr->view->size.height, y = lPtr->dragY;
+
+	dragTarget(lPtr, y < 0 ? 0 : y >= height ? height - 1 : y);
+	if (!lPtr->flags.dragInto)
+		stopSpring(lPtr);
+	else if (lPtr->spring && lPtr->dragTo != lPtr->springRow) {
+		stopSpring(lPtr);
+		lPtr->springRow = lPtr->dragTo;
+		lPtr->springID = WMAddTimerHandler(SPRING_DELAY, springFired, lPtr);
+	}
+	moveGhost(lPtr);
+	redisplay(lPtr);
+}
+
 /* the motion of a pressed row: a drag once it moved a few pixels; true while dragging */
-static Bool dragMotion(List *lPtr, int y)
+static Bool dragMotion(List *lPtr, int x, int y)
 {
 	int height = (int)lPtr->view->size.height;
 
@@ -1165,14 +1347,16 @@ static Bool dragMotion(List *lPtr, int y)
 			return False;
 		lPtr->flags.dragging = 1;
 		stopSelectTimer(lPtr);
+		startGhost(lPtr);
 	}
 	/* past an edge: the list scrolls a row */
 	if (y < 0)
 		scrollByAmount(lPtr, -1);
 	else if (y >= height)
 		scrollByAmount(lPtr, 1);
-	dragTarget(lPtr, y < 0 ? 0 : y >= height ? height - 1 : y);
-	redisplay(lPtr);
+	lPtr->dragX = x;
+	lPtr->dragY = y;
+	dragMoved(lPtr);
 	return True;
 }
 
@@ -1182,8 +1366,11 @@ static Bool dragRelease(List *lPtr)
 	Bool was = lPtr->flags.dragging, into = lPtr->flags.dragInto;
 	int from = lPtr->dragFrom, to = lPtr->dragTo;
 
-	lPtr->flags.dragArmed = lPtr->flags.dragging = lPtr->flags.dragInto = 0;
-	lPtr->dragTo = -1;
+	endDrag(lPtr);
+	if (lPtr->flags.dragEnded) {
+		lPtr->flags.dragEnded = 0;
+		return True;
+	}
 	if (!was)
 		return False;
 	redisplay(lPtr);
@@ -1271,7 +1458,7 @@ static void handleActionEvents(WMEvent *event, void *data)
 		break;
 
 	case MotionNotify:
-		if (dragMotion(lPtr, event->y))
+		if (dragMotion(lPtr, event->x, event->y))
 			break;
 		if (lPtr->selectID && event->y > 0 && event->y < height)
 			stopSelectTimer(lPtr);
@@ -1338,6 +1525,8 @@ static void handleEvents(WMEvent *event, void *data)
 
 	if (event->type == DestroyNotify) {
 		stopSelectTimer(lPtr);
+		stopSpring(lPtr);
+		lPtr->ghost = NULL;	/* a child: destroyed with the list */
 		if (lPtr->typeaheadID)
 			WMDeleteTimerHandler(lPtr->typeaheadID);
 		WMRemoveNotificationObserver(lPtr);
@@ -1385,6 +1574,7 @@ WMList *WMCreateList(WMWidget *parent)
 	lPtr->lastClicked = -1;
 	lPtr->prevItem = -1;
 	lPtr->dragTo = -1;
+	lPtr->springRow = -1;
 	lPtr->itemHeight = (int)WMFontHeight(scr->normalFont) + 1;
 	lPtr->items = WMCreateArrayWithDestructor(4, releaseItem);
 	lPtr->selectedItems = WMCreateArray(4);

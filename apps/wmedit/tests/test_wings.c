@@ -686,6 +686,66 @@ static void testExplorer(void)
 	CHECK(exists(path));
 	CHECK(sidebar_row_of(path) > 0);
 
+	/* a file dragged to a folder: moved into it, not opened; dragged
+	 * below the last row: back in the project's folder */
+	snprintf(path, sizeof path, "%s/README.md", proj);
+	r = sidebar_row_of(path);
+	CHECK(r > 1);
+	tDrag(sidebar_list(), 40, rowY(r), 40, rowY(1));
+	settle();
+	CHECK(!exists(path));
+	snprintf(path, sizeof path, "%s/README.md", src);
+	CHECK(exists(path));
+	CHECK(!docs || !D->path || strcmp(D->path, path) != 0);
+	r = sidebar_row_of(path);
+	CHECK(r > 1);
+	tDrag(sidebar_list(), 40, rowY(r), 40, (int)WMWidgetHeight(sidebar_list()) - 2);
+	settle();
+	CHECK(!exists(path));
+	snprintf(path, sizeof path, "%s/README.md", proj);
+	CHECK(exists(path));
+	/* resting on a folder closed while dragging: opened, and its folder
+	 * can be dropped on */
+	{
+		char deep[PATH_MAX_ + 2], inner[PATH_MAX_ + 2];
+		int y, i;
+
+		snprintf(deep, sizeof deep, "%s/deep", src);
+		snprintf(inner, sizeof inner, "%s/inner", deep);
+		mkdir(deep, 0700);
+		mkdir(inner, 0700);
+		sidebar_check();
+		settle();
+		CHECK(sidebar_row_of(deep) > 0);
+		CHECK(sidebar_row_of(inner) < 0);
+		snprintf(path, sizeof path, "%s/Makefile", proj);
+		r = sidebar_row_of(path);
+		tPress(sidebar_list(), 40, rowY(r), Button1);
+		for (i = 1, y = rowY(r); i <= 8; i++)
+			tMotion(sidebar_list(), 40, y + (rowY(sidebar_row_of(deep)) - y) * i / 8, Button1Mask);
+		for (i = 0; i < 10; i++)
+			settle();
+		CHECK(sidebar_row_of(inner) > 0);
+		CHECK(exists(path));
+		if (getenv("WMEDIT_DRAG_SNAPSHOT"))
+			tSnapshot(tScreen, getenv("WMEDIT_DRAG_SNAPSHOT"));
+		tMotion(sidebar_list(), 40, rowY(sidebar_row_of(inner)), Button1Mask);
+		tRelease(sidebar_list(), 40, rowY(sidebar_row_of(inner)), Button1);
+		settle();
+		CHECK(!exists(path));
+		snprintf(path, sizeof path, "%s/Makefile", inner);
+		CHECK(exists(path));
+		CHECK(!docs || !D->path || strcmp(D->path, path) != 0);
+		/* as it was, for what follows */
+		snprintf(deep, sizeof deep, "%s/Makefile", proj);
+		CHECK(rename(path, deep) == 0);
+		CHECK(rmdir(inner) == 0);
+		snprintf(inner, sizeof inner, "%s/deep", src);
+		CHECK(rmdir(inner) == 0);
+		sidebar_check();
+		settle();
+	}
+
 	/* the buttons on the project's row: shown while the pointer is over the
 	 * Explorer; Collapse closes the folders, New Folder makes one where the
 	 * row chosen is, Refresh shows what another program made */

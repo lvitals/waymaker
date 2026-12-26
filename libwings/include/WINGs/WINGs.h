@@ -541,7 +541,8 @@ enum {
 	WLDSSelected = (1 << 16),
 	WLDSDisabled = (1 << 17),
 	WLDSFocused = (1 << 18),
-	WLDSIsBranch = (1 << 19)
+	WLDSIsBranch = (1 << 19),
+	WLDSDragged = (1 << 20)	/* the copy carried under the pointer: what the row shows, at rect's start */
 };
 
 typedef void WMListDrawProc(WMList *lPtr, int index, WMPainter *painter, char *text,
@@ -991,6 +992,9 @@ void WMPaintDeviceARGB(WMPainter *p, const uint32_t *pixels, unsigned width, uns
 		       unsigned stride, int x, int y);
 void WMPaintString(WMPainter *p, WMFont *font, WMColor *color, int x, int y,
 		   const char *text, int length);	/* y = top of the text line */
+/* with a thin outline around its letters (over pictures, over other text) */
+void WMPaintOutlinedString(WMPainter *p, WMFont *font, WMColor *color, WMColor *outline, int x, int y,
+			   const char *text, int length);
 void WMPaintImageString(WMPainter *p, WMFont *font, WMColor *color, WMColor *background,
 			int x, int y, const char *text, int length);
 void WMPaintText(WMPainter *p, WMFont *font, WMColor *color, int x, int y, int width,
@@ -1491,6 +1495,17 @@ Bool WMIsListFirstRowStuck(WMList *lPtr);
  */
 typedef void WMListReorderProc(WMList *lPtr, int from, int to, Bool into, void *data);
 void WMSetListReorderable(WMList *lPtr, WMListReorderProc *proc, void *data, Bool allowInto);
+/*
+ * Dragged rows only into rows (a tree's folders): target(list, from, row,
+ * data) says the row the one dragged would go into with the pointer over
+ * row (-1: past the last), -1 none. Resting on that row a moment,
+ * spring(list, from, it, data) (a folder opened): it says where the one
+ * dragged is now, the rows listed again, -1 the drag ended. The data of
+ * WMSetListReorderable; either may be NULL.
+ */
+typedef int WMListDropTargetProc(WMList *lPtr, int from, int row, void *data);
+typedef int WMListSpringProc(WMList *lPtr, int from, int row, void *data);
+void WMSetListDropProcs(WMList *lPtr, WMListDropTargetProc *target, WMListSpringProc *spring);
 int WMGetListItemHeight(WMList *lPtr);
 WMArray *WMGetListSelectedItems(WMList *lPtr);
 WMListItem *WMGetListSelectedItem(WMList *lPtr);

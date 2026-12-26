@@ -4,7 +4,9 @@
  * same code): the folders first, opened by a click, a file opened in the
  * editor; a search of the names under the project's folder; the actions
  * of wmed's Explorer in its menu (the right button, the Menu key) and on
- * its keys; each file with its icon (icons.c).  At the left or the right,
+ * its keys; a row dragged to a folder moved into it (a copy of it under
+ * the pointer, the folder lit, a folder closed opened by resting on it);
+ * each file with its icon (icons.c).  At the left or the right,
  * as wide as it was dragged (the settings keep both).  On the project's
  * row, at its right, shown while the pointer is over the Explorer, the
  * buttons of an editor's side bar: New File, New Folder, Refresh,
@@ -367,6 +369,15 @@ static void drawRow(WMList *l, int index, WMPainter *p, char *text, int state, W
 	name = nameOf(n);
 	if ((git = vcsInk(n->vcs, state)) != NULL)
 		ink = git;
+	if (state & WLDSDragged) {	/* carried under the pointer: its icon and its name, no more */
+		x = rect->pos.x;
+		if ((icon = icons_pixmap(name, n->dir, 0, ICON)) != NULL)
+			WMPaintPixmap(p, icon, x, cy - ICON / 2);
+		/* outlined in the list's colour: read over the names it passes */
+		WMPaintOutlinedString(p, S.font, n->ignored ? dim : ink, WMGetWidgetBackgroundColor(S.list),
+				      x + ICON + GAP, ty, name, (int)strlen(name));
+		return;
+	}
 	if (S.query[0]) {
 		if ((icon = icons_pixmap(name, n->dir, 0, ICON)) != NULL)
 			WMPaintPixmap(p, icon, x, cy - ICON / 2);
@@ -978,6 +989,70 @@ static void listClicked(WMWidget *w, void *data)
 	activate(WMGetListSelectedItemRow(S.list));
 }
 
+/* the folder a row dragged would go into, over row (-1: past the last):
+ * a folder's row, a file's folder; -1 none (where it is already, in itself) */
+static int dropTarget(WMList *l, int from, int row, void *data)
+{
+	char path[PATH_MAX_ + 2], dir[PATH_MAX_ + 2], up[PATH_MAX_ + 2];
+
+	(void)l;
+	(void)data;
+	if (nodeAt(from) == NULL)	/* the project's row */
+		return -1;
+	rowPath(from, path);
+	if ((row < 0 || row < rowsBefore()) && !S.query[0])
+		strcpy(dir, S.root);
+	else if (nodeAt(row) == NULL)
+		return -1;
+	else
+		rowFolder(row, dir);
+	fs_parent(path, up);
+	if (fs_within(dir, path) || strcmp(dir, up) == 0)
+		return -1;
+	return rowOf(dir);
+}
+
+/* resting on a folder closed while a row is dragged: opened, to go on into
+ * the folders in it; where the one dragged is now */
+static int dropSpring(WMList *l, int from, int row, void *data)
+{
+	struct tnode *n = nodeAt(row);
+	char path[PATH_MAX_ + 2];
+
+	(void)l;
+	(void)data;
+	rowPath(from, path);
+	strcpy(S.sel, path);	/* the one dragged stays chosen */
+	if (row == 0 && !S.query[0] && S.rootClosed) {
+		S.rootClosed = False;
+		fill();
+	} else if (n && n->dir && !n->open && !S.query[0]) {
+		tree_set_open(n, 1);
+		fill();
+	}
+	return rowOf(path);
+}
+
+/* a row dragged to a folder (dropTarget's): moved into it */
+static void rowDragged(WMList *l, int from, int to, Bool into, void *data)
+{
+	char path[PATH_MAX_ + 2], dir[PATH_MAX_ + 2], dst[PATH_MAX_ + 2], done[PATH_MAX_ + 2];
+
+	(void)l;
+	(void)data;
+	if (!into || nodeAt(from) == NULL)
+		return;
+	rowPath(from, path);
+	rowPath(to, dir);
+	path_join(dst, dir, path_last(path));
+	path_normalize(dst);
+	if (strcmp(dst, path) == 0)
+		return;	/* where it is */
+	if (fs_transfer(path, dst, 1, done))
+		refreshTo(done);
+	app_update();
+}
+
 static void listButton(WMEvent *e, void *data)
 {
 	(void)data;
@@ -1459,6 +1534,8 @@ WMWidget *sidebar_create(WMWidget *parent)
 	WMSetListUserDrawProc(S.list, drawRow);
 	WMSetListUserDrawItemHeight(S.list, (unsigned short)((fh > ICON ? fh : ICON) + 6));
 	WMSetListAction(S.list, listClicked, NULL);
+	WMSetListReorderable(S.list, rowDragged, NULL, True);	/* a file dragged to a folder: moved there */
+	WMSetListDropProcs(S.list, dropTarget, dropSpring);
 	WMCreateEventHandler(WMWidgetView(S.list), ButtonPressMask, listButton, NULL);
 	WMAddBoxWidget(S.box, S.list, True, True);
 	WMMapSubwidgets(S.box);

@@ -920,6 +920,25 @@ void WMPaintString(WMPainter *p, WMFont *font, WMColor *color, int x, int y,
 	W_PaintGlyphs(p, font, W_ColorToPixel(color), x, y + font->ascent, text, length);
 }
 
+/* a pixel's ring of outline around each letter: the text read over anything */
+void WMPaintOutlinedString(WMPainter *p, WMFont *font, WMColor *color, WMColor *outline, int x, int y,
+			   const char *text, int length)
+{
+	static const signed char ring[8][2] = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 },
+						{ 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } };
+	uint32_t px;
+	int i;
+
+	if (text == NULL || font == NULL)
+		return;
+	if (length < 0)
+		length = (int)strlen(text);
+	px = W_ColorToPixel(outline);
+	for (i = 0; i < 8; i++)
+		W_PaintGlyphs(p, font, px, x + ring[i][0], y + ring[i][1] + font->ascent, text, length);
+	W_PaintGlyphs(p, font, W_ColorToPixel(color), x, y + font->ascent, text, length);
+}
+
 void WMPaintImageString(WMPainter *p, WMFont *font, WMColor *color, WMColor *background,
 			int x, int y, const char *text, int length)
 {
