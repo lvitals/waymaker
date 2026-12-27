@@ -7873,7 +7873,7 @@ static void soundTestRun(const char *only)
 	char files[SOUND_SPEAKERS][1024], speakers[SOUND_SPEAKERS][40], device[200];
 	int fds[2], n = 0, i;
 	/* OSS (FreeBSD without a sound server): played here, a tone where the sound theme has no voice */
-	Bool oss = !cmd_have("paplay") && !cmd_have("pw-play") && audio_uses_oss();
+	Bool oss = audio_uses_oss();
 	pid_t pid;
 
 	soundTestStop();
