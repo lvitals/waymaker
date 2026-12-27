@@ -140,6 +140,71 @@ static RImage *solid(RColor c, unsigned w, unsigned h)
 	return img;
 }
 
+/*
+ * Where to cut a filled picture along one axis, from 0 (keep its start) to
+ * 1 (keep its end): what stands out of its main color keeps its margins in
+ * proportion, so a subject in a corner stays in the corner whatever the
+ * shape of the screen; nothing standing out (or all of it) is cut evenly
+ */
+static double fillAnchor(RImage *img, int vertical)
+{
+	enum { BINS = 256 };
+	int bpp = img->format == RRGBAFormat ? 4 : 3;
+	int len = vertical ? img->height : img->width, across = vertical ? img->width : img->height;
+	int step = (len > across ? len : across) / BINS + 1, n = (len + step - 1) / step, i, j, lo, hi;
+	double prof[BINS + 1], mean[3] = { 0, 0, 0 }, base = -1, top = 0, count = 0;
+
+	if (n > BINS + 1)
+		n = BINS + 1;
+	/* the main color: the mean of the whole */
+	for (i = 0; i < img->height; i += step)
+		for (j = 0; j < img->width; j += step) {
+			const unsigned char *p = img->data + ((size_t)i * img->width + j) * bpp;
+
+			mean[0] += p[0];
+			mean[1] += p[1];
+			mean[2] += p[2];
+			count++;
+		}
+	if (count == 0)
+		return 0.5;
+	mean[0] /= count;
+	mean[1] /= count;
+	mean[2] /= count;
+	/* how much of each line across stands out of it */
+	for (i = 0; i < n; i++) {
+		prof[i] = 0;
+		for (j = 0; j < across; j += step) {
+			int x = vertical ? j : i * step, y = vertical ? i * step : j;
+			const unsigned char *p = img->data + ((size_t)y * img->width + x) * bpp;
+			double d = (p[0] > mean[0] ? p[0] - mean[0] : mean[0] - p[0]) +
+				   (p[1] > mean[1] ? p[1] - mean[1] : mean[1] - p[1]) +
+				   (p[2] > mean[2] ? p[2] - mean[2] : mean[2] - p[2]);
+
+			if (d > 60)
+				prof[i]++;
+		}
+	}
+	/* what all lines share (a band across the whole) is not the subject */
+	for (i = 0; i < n; i++)
+		if (base < 0 || prof[i] < base)
+			base = prof[i];
+	for (i = 0; i < n; i++) {
+		prof[i] -= base;
+		if (prof[i] > top)
+			top = prof[i];
+	}
+	if (top < 2)
+		return 0.5;
+	for (lo = 0; lo < n && prof[lo] < top / 10; lo++)
+		;
+	for (hi = n - 1; hi > lo && prof[hi] < top / 10; hi--)
+		;
+	if (lo + (n - 1 - hi) == 0)
+		return 0.5;
+	return (double)lo / (lo + (n - 1 - hi));
+}
+
 RImage *WMRenderTexture(WMPropList *texture, unsigned w, unsigned h)
 {
 	RColor gray = { 0xae, 0xaa, 0xae, 255 }, black = { 0, 0, 0, 255 };
@@ -223,15 +288,20 @@ RImage *WMRenderTexture(WMPropList *texture, unsigned w, unsigned h)
 			break;
 		case 'f':
 		case 'F': {
-			/* filled, its proportions kept: what passes the edges is cut (GNOME's zoom) */
+			/* filled, its proportions kept: what passes the edges is cut, around what stands out */
 			double sx = (double)w / file->width, sy = (double)h / file->height, s = sx > sy ? sx : sy;
 			unsigned fw = (unsigned)(file->width * s + 0.5), fh = (unsigned)(file->height * s + 0.5);
 			RImage *scaled = RSmoothScaleImage(file, fw < w ? w : fw, fh < h ? h : fh);
 
 			if (scaled) {
 				img = RCreateImage(w, h, 0);
-				if (img)
-					RCopyArea(img, scaled, (int)(scaled->width - w) / 2, (int)(scaled->height - h) / 2, w, h, 0, 0);
+				if (img) {
+					int dx = (int)(scaled->width - w), dy = (int)(scaled->height - h);
+
+					dx = dx > 0 ? (int)(dx * fillAnchor(scaled, 0) + 0.5) : 0;
+					dy = dy > 0 ? (int)(dy * fillAnchor(scaled, 1) + 0.5) : 0;
+					RCopyArea(img, scaled, dx, dy, w, h, 0, 0);
+				}
 				RReleaseImage(scaled);
 			}
 			break;

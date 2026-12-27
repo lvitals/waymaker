@@ -7,7 +7,7 @@
  *   (dgradient, from, to)               dgradient diagonal (and the others
  *                                       of texture.c in libwings)
  *   (fpixmap, "/file.jpg", color)       an image filling the output, cut
- *                                       at its edges (GNOME's Zoom),
+ *                                       around what stands out in it,
  *   (spixmap, "/file.png", color)       scaled to it (Stretch),
  *   (cpixmap, "/file.png", color)       centered on the color,
  *   (tpixmap, "/file.png", color)       tiled, or
@@ -136,7 +136,8 @@ static uint64_t fnv(uint64_t h, const void *data, size_t n)
 static void cache_file(WMPropList *def, int w, int h, char *out, size_t size)
 {
 	char dir[900], *desc = WMGetPropListDescription(def, False);
-	uint64_t hash = fnv(0xcbf29ce484222325ULL, desc, strlen(desc));
+	/* the 2: a filled picture is cut around its subject now, not at its middle */
+	uint64_t hash = fnv(0xcbf29ce484222325ULL ^ 2, desc, strlen(desc));
 	const char *file = WMIsPLArray(def) ? item(def, 1) : NULL;
 	struct stat st;
 
