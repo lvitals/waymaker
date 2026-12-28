@@ -118,6 +118,42 @@ const NetDevice *netconf_device_of_type(const NetState *s, const char *type);
 const char *netconf_state_text(const NetDevice *d);
 
 /*
+ * A saved connection's settings, those Edit changes: it connects by itself,
+ * its IPv4 addresses. The lists are ", " between.
+ */
+typedef struct NetProfile {
+	int autoconnect;
+	char method[24];	/* ipv4.method: auto, manual; disabled, shared, link-local */
+	char address[256];	/* 192.168.0.10/24 */
+	char gateway[48];
+	char dns[256];
+	char keyMgmt[24];	/* the Wi-Fi key: "wpa-psk", "sae" (a password); "wpa-eap"...; "" open, wired */
+} NetProfile;
+
+/* nmcli -t -e no -f connection.autoconnect,ipv4... connection show uuid UUID */
+void netconf_parse_profile(NetProfile *p, char *text);
+/* 1 when NetworkManager told them */
+int netconf_read_profile(NetProfile *p, const char *uuid);
+/*
+ * A list of IPv4 addresses as typed (commas or spaces between) into out,
+ * ", " between; with_prefix: each with its mask ("/24"). How many there
+ * are, -1 when one of them is not an address (or has no mask).
+ */
+int netconf_ipv4_list(char *out, size_t size, const char *text, int with_prefix);
+/*
+ * The nmcli arguments that make was into now, only what changed (nothing
+ * else of the connection is touched); they point into now and uuid. How
+ * many, 0 when nothing changed. NET_PROFILE_ARGS is room for all.
+ */
+#define NET_PROFILE_ARGS 20
+int netconf_profile_args(const char **args, const char *uuid, const NetProfile *was, const NetProfile *now);
+/* a password NetworkManager can take for that kind of key: NULL, or why not */
+const char *netconf_password_problem(const char *keyMgmt, const char *password);
+/* the password of a saved Wi-Fi network, given to nmcli on its standard input (its arguments
+ * are for everyone to read). 0 when NetworkManager did not keep it */
+int netconf_set_wifi_password(const char *uuid, const char *password);
+
+/*
  * Runs nmcli with args (no shell); its output (stdout, and stderr with
  * want_err) in a new string, NULL when it could not run. *status gets
  * its exit status (127: no nmcli).

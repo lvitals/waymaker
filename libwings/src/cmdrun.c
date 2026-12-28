@@ -15,6 +15,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#define INPUT_MAX 4096	/* what any pipe holds without a reader */
+
 void cmd_child_env(void)
 {
 	unsetenv("LANGUAGE");
@@ -23,9 +25,15 @@ void cmd_child_env(void)
 
 char *cmd_run(const char *program, const char *const *args, int want_err, int *status)
 {
+	return cmd_run_input(program, args, NULL, want_err, status);
+}
+
+char *cmd_run_input(const char *program, const char *const *args, const char *input, int want_err, int *status)
+{
 	char *argv[40], *buf = NULL;
 	size_t len = 0, cap = 0;
-	int fd[2], st = 0, i;
+	int fd[2], in[2] = { -1, -1 }, st = 0, i;
+	size_t inputLen = input ? strlen(input) : 0;
 	pid_t pid;
 
 	if (status)
@@ -34,10 +42,27 @@ char *cmd_run(const char *program, const char *const *args, int want_err, int *s
 	for (i = 0; args && args[i] && i < 38; i++)
 		argv[i + 1] = (char *)args[i];
 	argv[i + 1] = NULL;
+	if (inputLen >= INPUT_MAX)
+		return NULL;
 	if (pipe(fd) != 0)
 		return NULL;
+	/* written before the program runs: it fits in the pipe, and our end to read it is
+	 * open still (no SIGPIPE when the program is not there) */
+	if (input && (pipe(in) != 0 || write(in[1], input, inputLen) != (ssize_t)inputLen)) {
+		if (in[0] >= 0) {
+			close(in[0]);
+			close(in[1]);
+		}
+		close(fd[0]);
+		close(fd[1]);
+		return NULL;
+	}
+	if (input)
+		close(in[1]);
 	pid = fork();
 	if (pid < 0) {
+		if (input)
+			close(in[0]);
 		close(fd[0]);
 		close(fd[1]);
 		return NULL;
@@ -47,8 +72,12 @@ char *cmd_run(const char *program, const char *const *args, int want_err, int *s
 
 		dup2(fd[1], 1);
 		dup2(want_err ? fd[1] : null, 2);
-		if (null >= 0)
+		if (input) {
+			dup2(in[0], 0);
+			close(in[0]);
+		} else if (null >= 0) {
 			dup2(null, 0);
+		}
 		close(fd[0]);
 		close(fd[1]);
 		cmd_child_env();
@@ -56,6 +85,8 @@ char *cmd_run(const char *program, const char *const *args, int want_err, int *s
 		_exit(127);
 	}
 	close(fd[1]);
+	if (input)
+		close(in[0]);
 	for (;;) {
 		ssize_t r;
 

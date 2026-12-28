@@ -153,6 +153,7 @@ char *out = cmd_run("nmcli", args, 0, &status);    /* no shell; English messages
 | Função | Para quê |
 |---|---|
 | `cmd_run(programa, args, comErro, &status)` | executa e devolve a saída (bloqueia: só comandos curtos) |
+| `cmd_run_input(programa, args, entrada, comErro, &status)` | o mesmo, com `entrada` na entrada padrão: uma senha nunca vai nos argumentos, que qualquer usuário pode ler |
 | `cmd_have(programa)` | encontrado no `PATH` |
 | `cmd_launch(programa, arg)` | iniciado por conta própria, sem esperar |
 | `cmd_strip_escapes(texto)` | sequências de escape de terminal removidas |
@@ -186,7 +187,9 @@ descritor para observar), `audio_subscribe_stop`; o nível de uma entrada:
 `netconf_read(&estado)` lê o rádio Wi-Fi, os dispositivos, as redes ao
 alcance e as conexões salvas (`NetState`); `netconf_read_details`,
 `netconf_device_of_type`, `netconf_state_text`, `netconf_is_enterprise`,
-`netconf_run`. As **Configurações de Rede** como janela ou dentro de uma
+`netconf_run`. `netconf_read_profile` e `netconf_profile_args` leem e mudam
+uma conexão salva (conectar sozinha, endereço IPv4 fixo, DNS);
+`netconf_set_wifi_password`, a senha dela. As **Configurações de Rede** como janela ou dentro de uma
 página de outro programa:
 
 ```c

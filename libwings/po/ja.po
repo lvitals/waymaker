@@ -2217,3 +2217,69 @@ msgstr "wpa_supplicant はそのパスワードを受け付けません (8〜63 
 
 msgid "wpa_supplicant cannot look for networks (its scan is stuck): it joins no other until restarted, as root: service netif restart %s"
 msgstr "wpa_supplicant がネットワークを探せません (スキャンが止まっています): 再起動するまで他には接続しません。root で: service netif restart %s"
+
+msgid "The password has a character that cannot be used."
+msgstr "パスワードに使用できない文字が含まれています。"
+
+msgid "The password cannot begin or end with a space here."
+msgstr "ここではパスワードの先頭と末尾に空白は使えません。"
+
+msgid "The password is too long."
+msgstr "パスワードが長すぎます。"
+
+msgid "The password has 8 to 63 characters."
+msgstr "パスワードは 8～63 文字です。"
+
+msgid "NetworkManager did not keep it"
+msgstr "NetworkManager が保存しませんでした"
+
+msgid "NetworkManager did not keep the password."
+msgstr "NetworkManager がパスワードを保存しませんでした。"
+
+msgid "Saved, but not in use until it connects again: %s"
+msgstr "保存しましたが、次に接続するまで使われません: %s"
+
+msgid "Applying the settings of %s"
+msgstr "%s の設定を適用しています"
+
+msgid "Saved: the password is used the next time it connects"
+msgstr "保存しました: パスワードは次の接続から使われます"
+
+msgid "Wait: another change is being made."
+msgstr "お待ちください: 別の変更を行っています。"
+
+msgid "Type the address with its mask, as 192.168.0.10/24."
+msgstr "アドレスをマスク付きで入力してください (例: 192.168.0.10/24)。"
+
+msgid "The gateway is one address, as 192.168.0.1."
+msgstr "ゲートウェイは 1 つのアドレスです (例: 192.168.0.1)。"
+
+msgid "The DNS servers are addresses, as 1.1.1.1, 8.8.8.8."
+msgstr "DNS サーバーはアドレスで指定します (例: 1.1.1.1, 8.8.8.8)。"
+
+msgid "Saving %s"
+msgstr "%s を保存しています"
+
+msgid "Could not read the settings of %s"
+msgstr "%s の設定を読み取れませんでした"
+
+msgid "Settings of %s"
+msgstr "%s の設定"
+
+msgid "Connect automatically"
+msgstr "自動的に接続"
+
+msgid "New password"
+msgstr "新しいパスワード"
+
+msgid "Not changed"
+msgstr "変更なし"
+
+msgid "Automatic (DHCP)"
+msgstr "自動 (DHCP)"
+
+msgid "Fixed address"
+msgstr "固定アドレス"
+
+msgid "From the network"
+msgstr "ネットワークから取得"

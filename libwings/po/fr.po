@@ -2217,3 +2217,69 @@ msgstr "wpa_supplicant n’accepte pas ce mot de passe (8 à 63 caractères)"
 
 msgid "wpa_supplicant cannot look for networks (its scan is stuck): it joins no other until restarted, as root: service netif restart %s"
 msgstr "wpa_supplicant ne peut pas chercher de réseaux (sa recherche est bloquée) : il n’en rejoint aucun autre avant d’être redémarré, en root : service netif restart %s"
+
+msgid "The password has a character that cannot be used."
+msgstr "Le mot de passe contient un caractère qui ne peut pas être utilisé."
+
+msgid "The password cannot begin or end with a space here."
+msgstr "Ici, le mot de passe ne peut ni commencer ni finir par une espace."
+
+msgid "The password is too long."
+msgstr "Le mot de passe est trop long."
+
+msgid "The password has 8 to 63 characters."
+msgstr "Le mot de passe compte de 8 à 63 caractères."
+
+msgid "NetworkManager did not keep it"
+msgstr "NetworkManager ne l'a pas enregistré"
+
+msgid "NetworkManager did not keep the password."
+msgstr "NetworkManager n'a pas enregistré le mot de passe."
+
+msgid "Saved, but not in use until it connects again: %s"
+msgstr "Enregistré, mais utilisé seulement à la prochaine connexion : %s"
+
+msgid "Applying the settings of %s"
+msgstr "Application des réglages de %s"
+
+msgid "Saved: the password is used the next time it connects"
+msgstr "Enregistré : le mot de passe servira à la prochaine connexion"
+
+msgid "Wait: another change is being made."
+msgstr "Patientez : une autre modification est en cours."
+
+msgid "Type the address with its mask, as 192.168.0.10/24."
+msgstr "Saisissez l'adresse avec son masque, comme 192.168.0.10/24."
+
+msgid "The gateway is one address, as 192.168.0.1."
+msgstr "La passerelle est une seule adresse, comme 192.168.0.1."
+
+msgid "The DNS servers are addresses, as 1.1.1.1, 8.8.8.8."
+msgstr "Les serveurs DNS sont des adresses, comme 1.1.1.1, 8.8.8.8."
+
+msgid "Saving %s"
+msgstr "Enregistrement de %s"
+
+msgid "Could not read the settings of %s"
+msgstr "Impossible de lire les réglages de %s"
+
+msgid "Settings of %s"
+msgstr "Réglages de %s"
+
+msgid "Connect automatically"
+msgstr "Se connecter automatiquement"
+
+msgid "New password"
+msgstr "Nouveau mot de passe"
+
+msgid "Not changed"
+msgstr "Inchangé"
+
+msgid "Automatic (DHCP)"
+msgstr "Automatique (DHCP)"
+
+msgid "Fixed address"
+msgstr "Adresse fixe"
+
+msgid "From the network"
+msgstr "Du réseau"

@@ -4,9 +4,10 @@
  * WINGs widgets over NetworkManager: the Wi-Fi radio, the networks in
  * reach (connect, with a password when they ask one; disconnect; forget;
  * a hidden network; rescan), the wired devices (connect, disconnect, their
- * addresses), the VPNs (connect, disconnect, import an OpenVPN or WireGuard
- * file, remove) and nm-connection-editor for the rest (802.1X, static
- * addresses). Everything goes through nmcli (netconf.c), in the
+ * addresses), the settings of a saved network or wired connection (connect
+ * by itself, a fixed IPv4 address, DNS, a new Wi-Fi password), the VPNs (connect, disconnect, import an OpenVPN or WireGuard
+ * file, remove) and nm-connection-editor for the rest (802.1X, IPv6,
+ * routes). Everything goes through nmcli (netconf.c), in the
  * background: nothing waits for a connection to come up.
  *
  * In a window of its own (waynetwork --settings), or inside a frame of

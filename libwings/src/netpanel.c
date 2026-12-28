@@ -80,14 +80,14 @@ static struct {
 	WMButton *radio;
 	WMLabel *wifiState;
 	WMList *wifiList;
-	WMButton *wConnect, *wDisconnect, *wForget, *wHidden, *wRescan;
+	WMButton *wConnect, *wDisconnect, *wForget, *wHidden, *wEdit, *wRescan;
 	struct details wifiDetails;
 
 	/* wired */
 	WMList *wiredList;
 	WMLabel *wiredInfo;	/* "No wired adapter" */
 	struct details wiredDetails;
-	WMButton *eConnect, *eDisconnect;
+	WMButton *eConnect, *eDisconnect, *eEdit;
 	int wiredDev[NET_MAX_DEVICES];	/* the device of each row */
 	int nwired;
 
@@ -126,6 +126,19 @@ static struct {
 	int wpaWait;
 	int wpaUnsaved;	/* that network not kept in wpa_supplicant.conf (no update_config=1): said once it is on */
 } np;
+
+/* Edit: the settings of a saved connection, in a panel over the window */
+static struct {
+	WMWindow *win;	/* NULL when closed */
+	WMButton *autoconnect;
+	WMPopUpButton *method;
+	WMTextField *address, *gateway, *dns, *password;	/* password NULL without one to change */
+	WMLabel *info;
+	char uuid[40], name[128];
+	NetProfile was, now;
+	char newPassword[132];	/* until the rest is saved */
+	int ipChanged;
+} ed;
 
 static void refresh(void);
 static void update_buttons(void);
@@ -399,18 +412,14 @@ static void connect_with_password(const char *ssid, const char *uuid, const char
 	np.pendingSsid[0] = 0;	/* asked once: a wrong one is said, not asked again at once */
 	if (uuid && *uuid) {
 		/* saved: its password changed, kept in the connection (it is not asked again) */
-		const char *modify[] = { "connection", "modify", "uuid", uuid, "802-11-wireless-security.psk", password,
-					 NULL };
-		int status;
-		char *out = netconf_run(modify, 1, &status), why[200];
+		const char *problem = netconf_password_problem(strstr(np.pendingSecurity, "WPA3") ? "sae" : "wpa-psk",
+							       password ? password : "");
 
-		if (status != 0) {
-			error_text(why, sizeof(why), out);
-			set_status(_("Could not save the password: %s"), why);
-			free(out);
+		if (problem || !netconf_set_wifi_password(uuid, password)) {
+			set_status(_("Could not save the password: %s"),
+				   problem ? _(problem) : _("NetworkManager did not keep it"));
 			return;
 		}
-		free(out);
 		args[n++] = "connection";
 		args[n++] = "up";
 		args[n++] = "uuid";
@@ -691,6 +700,279 @@ static void wired_disconnect(WMWidget *self, void *data)
 	(void)data;
 	if (d)
 		job_start(_("Disconnecting %s"), d->name, args, simple_done);
+}
+
+/* --- the settings of a saved connection ------------------------------------------ */
+
+enum { METHOD_AUTO, METHOD_MANUAL, METHOD_OTHER };	/* the items of the pop-up button */
+
+/* the saved connection of a wired device: the one on it, else the only one there is */
+static const NetConn *wired_conn(const NetDevice *d)
+{
+	const NetConn *only = NULL;
+	int i, n = 0;
+
+	if (d == NULL)
+		return NULL;
+	for (i = 0; i < np.shown.nconn; i++) {
+		const NetConn *c = &np.shown.conn[i];
+
+		if (c->kind != NET_CONN_ETHERNET)
+			continue;
+		if (c->active && strcmp(c->device, d->name) == 0)
+			return c;
+		if (!c->active) {
+			only = c;
+			n++;
+		}
+	}
+	return n == 1 ? only : NULL;
+}
+
+static void edit_close(void *data)
+{
+	(void)data;
+	memset(ed.newPassword, 0, sizeof(ed.newPassword));
+	if (ed.win)
+		WMDestroyWidget(ed.win);
+	ed.win = NULL;
+}
+
+/* from a button of the panel itself: closed once its action is over */
+static void edit_cancel(WMWidget *self, void *data)
+{
+	(void)self;
+	(void)data;
+	WMAddTimerHandler(0, edit_close, NULL);
+}
+
+static void edit_info(const char *text)
+{
+	if (ed.win == NULL) {
+		set_status("%s", text);
+		return;
+	}
+	WMSetLabelText(ed.info, text);
+	WMRelayoutWindow(ed.win);
+}
+
+/* the fixed addresses are typed only when they are fixed */
+static void edit_method_changed(WMWidget *self, void *data)
+{
+	int manual = WMGetPopUpButtonSelectedItem(ed.method) == METHOD_MANUAL;
+
+	(void)self;
+	(void)data;
+	WMSetTextFieldEditable(ed.address, manual);
+	WMSetTextFieldEditable(ed.gateway, manual);
+}
+
+static void edit_applied(int status, char *out, void *data)
+{
+	char why[200];
+
+	(void)data;
+	if (status == 0) {
+		set_status("%s", _("Done"));
+		return;
+	}
+	error_text(why, sizeof(why), out);
+	set_status(_("Saved, but not in use until it connects again: %s"), why);
+}
+
+/* the settings are saved: the password, then in use at once when the connection is on */
+static void edit_saved(void)
+{
+	const char *device = NULL;
+	int i, password = ed.newPassword[0] != 0;
+
+	if (password && !netconf_set_wifi_password(ed.uuid, ed.newPassword)) {
+		memset(ed.newPassword, 0, sizeof(ed.newPassword));
+		ed.was = ed.now;	/* the rest is saved already */
+		edit_info(_("NetworkManager did not keep the password."));
+		return;
+	}
+	memset(ed.newPassword, 0, sizeof(ed.newPassword));
+	WMAddTimerHandler(0, edit_close, NULL);	/* its Save button may be what called */
+	for (i = 0; i < np.st.nconn; i++)
+		if (np.st.conn[i].active && strcmp(np.st.conn[i].uuid, ed.uuid) == 0)
+			device = np.st.conn[i].device;
+	if (device && *device && ed.ipChanged) {
+		/* in place, without leaving the network; a new password needs it joined again */
+		const char *reapply[] = { "device", "reapply", device, NULL };
+		const char *up[] = { "connection", "up", "uuid", ed.uuid, NULL };
+
+		job_start(_("Applying the settings of %s"), ed.name, password ? up : reapply, edit_applied);
+		return;
+	}
+	set_status(device && password ? _("Saved: the password is used the next time it connects") : _("Done"), NULL);
+}
+
+static void edit_modified(int status, char *out, void *data)
+{
+	char why[200], text[260];
+
+	(void)data;
+	if (status == 0) {
+		edit_saved();
+		return;
+	}
+	memset(ed.newPassword, 0, sizeof(ed.newPassword));
+	error_text(why, sizeof(why), out);
+	snprintf(text, sizeof(text), _("It did not work: %s"), why);
+	edit_info(text);
+}
+
+/* a list field into out: as it was when nobody touched it (it may have what is not typed here) */
+static int edit_list(WMTextField *field, char *out, size_t size, const char *was, int with_prefix)
+{
+	char *text = WMGetTextFieldText(field);
+	int n = 1;
+
+	if (text && strcmp(text, was) == 0)
+		copy(out, size, was);
+	else
+		n = netconf_ipv4_list(out, size, text, with_prefix);
+	wfree(text);
+	return n;
+}
+
+static void edit_save(WMWidget *self, void *data)
+{
+	const char *args[NET_PROFILE_ARGS];
+	const char *problem = NULL;
+	int method = WMGetPopUpButtonSelectedItem(ed.method);
+
+	(void)self;
+	(void)data;
+	if (cmdjob_busy()) {
+		edit_info(_("Wait: another change is being made."));
+		return;
+	}
+	ed.now = ed.was;
+	ed.now.autoconnect = WMGetButtonSelected(ed.autoconnect) == 1;
+	if (method != METHOD_OTHER)
+		copy(ed.now.method, sizeof(ed.now.method), method == METHOD_MANUAL ? "manual" : "auto");
+	if (method == METHOD_MANUAL) {
+		if (edit_list(ed.address, ed.now.address, sizeof(ed.now.address), ed.was.address, 1) < 1 ||
+		    ed.now.address[0] == 0)
+			problem = _("Type the address with its mask, as 192.168.0.10/24.");
+		else if (edit_list(ed.gateway, ed.now.gateway, sizeof(ed.now.gateway), ed.was.gateway, 0) < 0 ||
+			 strchr(ed.now.gateway, ','))
+			problem = _("The gateway is one address, as 192.168.0.1.");
+	}
+	if (problem == NULL && edit_list(ed.dns, ed.now.dns, sizeof(ed.now.dns), ed.was.dns, 0) < 0)
+		problem = _("The DNS servers are addresses, as 1.1.1.1, 8.8.8.8.");
+	if (problem == NULL && ed.password) {
+		char *text = WMGetTextFieldText(ed.password);
+
+		if (text && *text) {
+			const char *why = netconf_password_problem(ed.was.keyMgmt, text);
+
+			if (why)
+				problem = _(why);
+			else
+				copy(ed.newPassword, sizeof(ed.newPassword), text);
+		}
+		if (text)
+			memset(text, 0, strlen(text));
+		wfree(text);
+	}
+	if (problem) {
+		edit_info(problem);
+		return;
+	}
+	ed.ipChanged = strcmp(ed.was.method, ed.now.method) != 0 || strcmp(ed.was.address, ed.now.address) != 0 ||
+		       strcmp(ed.was.gateway, ed.now.gateway) != 0 || strcmp(ed.was.dns, ed.now.dns) != 0;
+	if (netconf_profile_args(args, ed.uuid, &ed.was, &ed.now) == 0)
+		edit_saved();	/* the password alone, or nothing */
+	else if (!job_start(_("Saving %s"), ed.name, args, edit_modified))
+		memset(ed.newPassword, 0, sizeof(ed.newPassword));
+}
+
+static WMTextField *edit_field(WMBox *box, const char *name, const char *text)
+{
+	WMTextField *f = WMCreateTextField(box);
+
+	WMSetTextFieldText(f, text);
+	WMAddFormRow(box, name, f, True);
+	return f;
+}
+
+static void edit_open(const char *uuid, const char *name)
+{
+	WMBox *box;
+	char title[200];
+	int method;
+
+	edit_close(NULL);
+	memset(&ed, 0, sizeof(ed));
+	copy(ed.uuid, sizeof(ed.uuid), uuid);
+	copy(ed.name, sizeof(ed.name), name);
+	if (!netconf_read_profile(&ed.was, uuid)) {
+		set_status(_("Could not read the settings of %s"), name);
+		return;
+	}
+	ed.win = WMCreatePanelForWindow(np.owner, "connectionSettings");
+	snprintf(title, sizeof(title), _("Settings of %s"), name);
+	WMSetWindowTitle(ed.win, title);
+	box = WMCreateWindowBox(ed.win);
+	ed.autoconnect = WMCreateButton(box, WBTSwitch);
+	WMSetButtonText(ed.autoconnect, _("Connect automatically"));
+	WMSetButtonSelected(ed.autoconnect, ed.was.autoconnect);
+	WMAddBoxWidget(box, ed.autoconnect, False, True);
+	/* only a network with a password of its own (not open, WEP or 802.1X) */
+	if (strcmp(ed.was.keyMgmt, "wpa-psk") == 0 || strcmp(ed.was.keyMgmt, "sae") == 0) {
+		ed.password = edit_field(box, _("New password"), "");
+		WMSetTextFieldSecure(ed.password, True);
+		WMSetTextFieldPlaceholder(ed.password, _("Not changed"));
+	}
+	ed.method = WMCreatePopUpButton(box);
+	WMAddPopUpButtonItem(ed.method, _("Automatic (DHCP)"));
+	WMAddPopUpButtonItem(ed.method, _("Fixed address"));
+	method = strcmp(ed.was.method, "manual") == 0 ? METHOD_MANUAL :
+		strcmp(ed.was.method, "auto") == 0 ? METHOD_AUTO : METHOD_OTHER;
+	if (method == METHOD_OTHER)	/* shared, disabled: kept, by NetworkManager's name */
+		WMAddPopUpButtonItem(ed.method, ed.was.method);
+	WMSetPopUpButtonSelectedItem(ed.method, method);
+	WMSetPopUpButtonAction(ed.method, edit_method_changed, NULL);
+	WMAddFormRow(box, "IPv4", ed.method, True);
+	ed.address = edit_field(box, _("IPv4 address"), ed.was.address);
+	WMSetTextFieldPlaceholder(ed.address, "192.168.0.10/24");
+	ed.gateway = edit_field(box, _("Gateway"), ed.was.gateway);
+	ed.dns = edit_field(box, _("DNS"), ed.was.dns);
+	WMSetTextFieldPlaceholder(ed.dns, _("From the network"));
+	WMSetTextFieldNextTextField(ed.address, ed.gateway);
+	WMSetTextFieldNextTextField(ed.gateway, ed.dns);
+	ed.info = WMCreateLabel(box);
+	WMSetLabelWraps(ed.info, True);
+	WMAddBoxWidget(box, ed.info, False, True);
+	WMAddDialogButtons(box, _("Cancel"), edit_cancel, _("Save"), edit_save, NULL);
+	WMSetWindowCloseAction(ed.win, edit_cancel, NULL);
+	edit_method_changed(NULL, NULL);
+	WMRealizeWidget(ed.win);
+	WMMapSubwidgets(ed.win);
+	WMMapWidget(ed.win);
+}
+
+static void wifi_edit(WMWidget *self, void *data)
+{
+	const NetAP *ap = selected_ap();
+
+	(void)self;
+	(void)data;
+	if (ap && ap->saved)
+		edit_open(ap->uuid, ap->ssid);
+}
+
+static void wired_edit(WMWidget *self, void *data)
+{
+	const NetConn *c = wired_conn(selected_wired());
+
+	(void)self;
+	(void)data;
+	if (c)
+		edit_open(c->uuid, c->name);
 }
 
 /* --- VPN ----------------------------------------------------------------------- */
@@ -1022,7 +1304,7 @@ static void show_vpn_info(void)
 static void update_buttons(void)
 {
 	const NetAP *ap = selected_ap();
-	const NetDevice *wd = wifi_device(), *ed = selected_wired();
+	const NetDevice *wd = wifi_device(), *wired = selected_wired();
 	const NetConn *vc = selected_vpn();
 	int up = np.st.backend != NET_BACKEND_NONE, busy = np.job.pid != 0;
 	int wifiOn = up && np.st.wifiEnabled && wd;
@@ -1042,9 +1324,11 @@ static void update_buttons(void)
 	WMSetButtonEnabled(np.wForget, up && ap && ap->saved && !busy);
 	WMSetButtonEnabled(np.wHidden, wifiOn && !busy);
 	WMSetButtonEnabled(np.wRescan, wifiOn && !busy);
-	WMSetButtonEnabled(np.eConnect, nm && ed && strncmp(ed->state, "connected", 9) != 0 &&
-			   strcmp(ed->state, "unavailable") != 0 && !busy);
-	WMSetButtonEnabled(np.eDisconnect, nm && ed && strncmp(ed->state, "connected", 9) == 0 && !busy);
+	WMSetButtonEnabled(np.wEdit, nm && ap && ap->saved && !busy);
+	WMSetButtonEnabled(np.eEdit, nm && wired_conn(wired) != NULL && !busy);
+	WMSetButtonEnabled(np.eConnect, nm && wired && strncmp(wired->state, "connected", 9) != 0 &&
+			   strcmp(wired->state, "unavailable") != 0 && !busy);
+	WMSetButtonEnabled(np.eDisconnect, nm && wired && strncmp(wired->state, "connected", 9) == 0 && !busy);
 	WMSetButtonEnabled(np.vConnect, up && vc && !vc->active && !busy);
 	WMSetButtonEnabled(np.vDisconnect, up && vc && vc->active && !busy);
 	WMSetButtonEnabled(np.vImport, up && !busy);
@@ -1345,7 +1629,7 @@ static void details_create(struct details *dt, WMWidget *parent, WMBox *into)
  * its bottom right corner.
  */
 /* the boxes at the host's size; the Ethernet devices a third of the page or so */
-static WMBox *wifiButtons, *wifiRescanRow;	/* the Wi-Fi buttons; Rescan's own row when narrow */
+static WMBox *wifiButtons, *wifiRescanRow;	/* the Wi-Fi buttons; Edit's and Rescan's own row when narrow */
 static int rescanAlone;
 
 static void relayout(void)
@@ -1358,8 +1642,8 @@ static void relayout(void)
 		WMSetWidgetPreferredSize(np.wiredList, (unsigned)WMLettersWidth(np.font, WMListLetters),
 					 (unsigned)WMAX(WIRED_LIST_H, H / 3));
 	{
-		/* Rescan beside the others while the five fit, under them at the right when not */
-		WMButton *const all[] = { np.wConnect, np.wDisconnect, np.wForget, np.wHidden, np.wRescan };
+		/* Edit and Rescan beside the others while the six fit, under them at the right when not */
+		WMButton *const all[] = { np.wConnect, np.wDisconnect, np.wForget, np.wHidden, np.wEdit, np.wRescan };
 		int i, n = (int)(sizeof(all) / sizeof(all[0]));
 		int need = (n - 1) * WMCompactSpacing + 2 * WMDefaultSpacing + 2 * PAGE_INSET;
 		int alone;
@@ -1368,7 +1652,9 @@ static void relayout(void)
 			need += (int)WMGetWidgetPreferredSize(all[i]).width;
 		alone = need > (int)WMWidgetWidth(np.host) - (np.win ? 2 * WMPanelMargin : 0);
 		if (alone != rescanAlone) {
+			WMRemoveBoxSubview(alone ? wifiButtons : wifiRescanRow, WMWidgetView(np.wEdit));
 			WMRemoveBoxSubview(alone ? wifiButtons : wifiRescanRow, WMWidgetView(np.wRescan));
+			WMAddBoxWidget(alone ? wifiRescanRow : wifiButtons, np.wEdit, False, False);
 			WMAddBoxWidget(alone ? wifiRescanRow : wifiButtons, np.wRescan, False, False);
 			rescanAlone = alone;
 		}
@@ -1472,13 +1758,16 @@ static void create_contents(void)
 	np.wDisconnect = button(f, _("Disconnect"), wifi_disconnect);
 	np.wForget = button(f, _("Forget"), wifi_forget);
 	np.wHidden = button(f, _("Hidden..."), wifi_hidden);
+	np.wEdit = button(f, _("Edit..."), wifi_edit);
 	np.wRescan = button(f, _("Rescan"), wifi_rescan);
 	{
 		WMButton *const left[] = { np.wConnect, np.wDisconnect, np.wForget, np.wHidden };
 
-		wifiButtons = button_row(box, left, (int)(sizeof(left) / sizeof(left[0])), np.wRescan);
-		/* Rescan's own row, at the right, when the five do not fit side by side (relayout) */
+		wifiButtons = button_row(box, left, (int)(sizeof(left) / sizeof(left[0])), np.wEdit);
+		WMAddBoxWidget(wifiButtons, np.wRescan, False, False);
+		/* a row of their own, at the right, when the six do not fit side by side (relayout) */
 		wifiRescanRow = WMCreateRowBox(box);
+		WMSetBoxSpacing(wifiRescanRow, WMCompactSpacing);
 		WMAddBoxSpace(wifiRescanRow, 0, True);
 		WMAddBoxWidget(box, wifiRescanRow, False, True);
 		rescanAlone = 0;
@@ -1494,10 +1783,11 @@ static void create_contents(void)
 	WMAddBoxWidget(box, np.wiredList, False, True);
 	np.eConnect = button(f, _("Connect"), wired_connect);
 	np.eDisconnect = button(f, _("Disconnect"), wired_disconnect);
+	np.eEdit = button(f, _("Edit..."), wired_edit);
 	{
-		WMButton *const left[] = { np.eConnect, np.eDisconnect };
+		WMButton *const left[] = { np.eConnect, np.eDisconnect, np.eEdit };
 
-		button_row(box, left, 2, NULL);
+		button_row(box, left, 3, NULL);
 	}
 	np.wiredInfo = label(f, np.font);
 	WMSetWidgetPreferredSize(np.wiredInfo, (unsigned)WMLettersWidth(np.font, INFO_LETTERS), 0);
@@ -1733,6 +2023,7 @@ void netpanel_release(void)
 	if (np.win)
 		return;
 	netpanel_active(0);
+	edit_close(NULL);
 	np.host = NULL;
 	np.tabs = NULL;
 	np.status = NULL;

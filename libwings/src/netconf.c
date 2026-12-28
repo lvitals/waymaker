@@ -9,14 +9,17 @@
 #include <WINGs/WCmdRun.h>
 #include <WINGs/WUtil.h>
 
+#include <arpa/inet.h>
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <netinet/in.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -251,6 +254,136 @@ void netconf_parse_details(NetDetails *d, char *text)
 	}
 }
 
+void netconf_parse_profile(NetProfile *p, char *text)
+{
+	char *line;
+
+	memset(p, 0, sizeof(*p));
+	while ((line = next_line(&text)) != NULL) {
+		char *value = strchr(line, ':');
+
+		if (value == NULL)
+			continue;
+		*value++ = 0;
+		if (strcmp(value, "--") == 0)
+			continue;
+		if (strcmp(line, "connection.autoconnect") == 0)
+			p->autoconnect = strcmp(value, "yes") == 0;
+		else if (strcmp(line, "ipv4.method") == 0)
+			copy(p->method, sizeof(p->method), value);
+		else if (strcmp(line, "ipv4.addresses") == 0 || strcmp(line, "ipv4.dns") == 0) {
+			char *out = line[5] == 'a' ? p->address : p->dns;
+			size_t size = line[5] == 'a' ? sizeof(p->address) : sizeof(p->dns);
+			char *item;
+
+			for (item = strtok(value, ", "); item; item = strtok(NULL, ", "))
+				append(out, size, item);
+		} else if (strcmp(line, "ipv4.gateway") == 0)
+			copy(p->gateway, sizeof(p->gateway), value);
+		else if (strcmp(line, "802-11-wireless-security.key-mgmt") == 0)
+			copy(p->keyMgmt, sizeof(p->keyMgmt), value);
+	}
+}
+
+int netconf_ipv4_list(char *out, size_t size, const char *text, int with_prefix)
+{
+	const char *p = text ? text : "";
+	int n = 0;
+
+	*out = 0;
+	for (;;) {
+		char item[32], *mask;
+		struct in_addr a;
+		size_t len;
+
+		p += strspn(p, ", ;\t");
+		if (*p == 0)
+			return n;
+		len = strcspn(p, ", ;\t");
+		if (len >= sizeof(item) || strlen(out) + len + 3 > size)
+			return -1;
+		memcpy(item, p, len);
+		item[len] = 0;
+		p += len;
+		mask = strchr(item, '/');
+		if ((mask != NULL) != (with_prefix != 0))
+			return -1;
+		if (mask) {
+			*mask++ = 0;
+			if (strlen(mask) < 1 || strlen(mask) > 2 || strspn(mask, "0123456789") != strlen(mask) ||
+			    atoi(mask) < 1 || atoi(mask) > 32)
+				return -1;
+		}
+		if (inet_pton(AF_INET, item, &a) != 1)
+			return -1;
+		if (mask)
+			mask[-1] = '/';
+		append(out, size, item);
+		n++;
+	}
+}
+
+int netconf_profile_args(const char **args, const char *uuid, const NetProfile *was, const NetProfile *now)
+{
+	int n = 0, manual = strcmp(now->method, "manual") == 0, methodChanged = strcmp(was->method, now->method) != 0;
+	const char *address = was->address, *gateway = was->gateway;
+
+	/* another kind of addresses: the fixed ones go; one that stays keeps what it has */
+	if (manual) {
+		address = now->address;
+		gateway = now->gateway;
+	} else if (methodChanged) {
+		address = gateway = "";
+	}
+	args[n++] = "connection";
+	args[n++] = "modify";
+	args[n++] = "uuid";
+	args[n++] = uuid;
+	if (was->autoconnect != now->autoconnect) {
+		args[n++] = "connection.autoconnect";
+		args[n++] = now->autoconnect ? "yes" : "no";
+	}
+	if (methodChanged) {
+		args[n++] = "ipv4.method";
+		args[n++] = now->method;
+	}
+	if (strcmp(was->address, address) != 0) {
+		args[n++] = "ipv4.addresses";
+		args[n++] = address;
+	}
+	if (strcmp(was->gateway, gateway) != 0) {
+		args[n++] = "ipv4.gateway";
+		args[n++] = gateway;
+	}
+	if (strcmp(was->dns, now->dns) != 0) {
+		args[n++] = "ipv4.dns";
+		args[n++] = now->dns;
+		/* those typed are used, not the router's beside them */
+		args[n++] = "ipv4.ignore-auto-dns";
+		args[n++] = now->dns[0] ? "yes" : "no";
+	}
+	args[n] = NULL;
+	return n > 4 ? n : 0;
+}
+
+const char *netconf_password_problem(const char *keyMgmt, const char *password)
+{
+	size_t n = strlen(password), i;
+
+	/* nmcli's editor reads a line and takes the spaces around it off: a control character
+	 * would be another command, a space at an end lost */
+	for (i = 0; i < n; i++)
+		if ((unsigned char)password[i] < 32 || password[i] == 127)
+			return N_("The password has a character that cannot be used.");
+	if (n && (password[0] == ' ' || password[n - 1] == ' '))
+		return N_("The password cannot begin or end with a space here.");
+	if (strcmp(keyMgmt, "sae") == 0)	/* WPA3 takes any length */
+		return n >= 1 && n <= 128 ? NULL : N_("The password is too long.");
+	if (n == 64 && strspn(password, "0123456789abcdefABCDEF") == 64)
+		return NULL;	/* the key itself */
+	return n >= 8 && n <= 63 ? NULL : N_("The password has 8 to 63 characters.");
+}
+
 int netconf_is_enterprise(const char *security)
 {
 	return security && strstr(security, "802.1X") != NULL;
@@ -306,6 +439,46 @@ static int wpa_read(NetState *s);
 static void wpa_read_details(NetDetails *d, const char *iface);
 /* the one that answered last: the details asked of it */
 static NetBackend lastBackend;
+
+int netconf_read_profile(NetProfile *p, const char *uuid)
+{
+	const char *args[] = { "-t", "-e", "no", "-f", "connection.autoconnect,ipv4.method,ipv4.addresses,ipv4.gateway,"
+			       "ipv4.dns,802-11-wireless-security.key-mgmt", "connection", "show", "uuid", uuid, NULL };
+	int status;
+	char *out = netconf_run(args, 0, &status);
+	int ok = out && status == 0;
+
+	memset(p, 0, sizeof(*p));
+	if (ok)
+		netconf_parse_profile(p, out);
+	free(out);
+	return ok && p->method[0];
+}
+
+int netconf_set_wifi_password(const char *uuid, const char *password)
+{
+	const char *args[] = { "connection", "edit", "uuid", uuid, NULL };
+	char input[512], *out;
+	int status, n, ok;
+
+	/* the caller's netconf_password_problem says more; a line of its own never */
+	if (strpbrk(password, "\r\n"))
+		return 0;
+	/* flags 0: kept by NetworkManager, as the networks nmcli connects to */
+	n = snprintf(input, sizeof(input), "set 802-11-wireless-security.psk-flags 0\n"
+		     "set 802-11-wireless-security.psk %s\nsave persistent\nquit\n", password);
+	if (n < 0 || (size_t)n >= sizeof(input))
+		return 0;
+	out = cmd_run_input("nmcli", args, input, 1, &status);
+	memset(input, 0, sizeof(input));
+	/* it ends with 0 even when it could not save; its output repeats what it read, the
+	 * password too: looked at, never shown */
+	ok = out && status == 0 && strstr(out, "successfully updated") != NULL;
+	if (out)
+		memset(out, 0, strlen(out));
+	free(out);
+	return ok;
+}
 
 /* runs it and hands its output to parse, when it worked */
 static int read_with(NetState *s, const char *const *args, void (*parse)(NetState *, char *))

@@ -152,6 +152,7 @@ char *out = cmd_run("nmcli", args, 0, &status);    /* no shell; English messages
 | Function | Purpose |
 |---|---|
 | `cmd_run(program, args, wantErr, &status)` | runs and returns the output (blocks: short commands only) |
+| `cmd_run_input(program, args, input, wantErr, &status)` | the same, `input` on its standard input: a password never goes among the arguments, which every user can read |
 | `cmd_have(program)` | found in `PATH` |
 | `cmd_launch(program, arg)` | started on its own, not waited for |
 | `cmd_strip_escapes(text)` | terminal escapes removed |
@@ -185,7 +186,9 @@ descriptor to watch), `audio_subscribe_stop`; the level of an input:
 `netconf_read(&state)` reads the Wi-Fi radio, the devices, the networks in
 reach and the saved connections (`NetState`); `netconf_read_details`,
 `netconf_device_of_type`, `netconf_state_text`, `netconf_is_enterprise`,
-`netconf_run`. The **Network Settings** as a window or inside a page of
+`netconf_run`. `netconf_read_profile` and `netconf_profile_args` read and change
+a saved connection (connects by itself, fixed IPv4 address, DNS);
+`netconf_set_wifi_password` its password. The **Network Settings** as a window or inside a page of
 another program:
 
 ```c

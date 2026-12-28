@@ -2217,3 +2217,69 @@ msgstr "wpa_supplicant אינו מקבל סיסמה זו (8 עד 63 תווים)"
 
 msgid "wpa_supplicant cannot look for networks (its scan is stuck): it joins no other until restarted, as root: service netif restart %s"
 msgstr "wpa_supplicant אינו יכול לחפש רשתות (החיפוש שלו נתקע): לא יתחבר לאחרת עד שיופעל מחדש, כ־root: service netif restart %s"
+
+msgid "The password has a character that cannot be used."
+msgstr "הסיסמה מכילה תו שלא ניתן להשתמש בו."
+
+msgid "The password cannot begin or end with a space here."
+msgstr "כאן הסיסמה אינה יכולה להתחיל או להסתיים ברווח."
+
+msgid "The password is too long."
+msgstr "הסיסמה ארוכה מדי."
+
+msgid "The password has 8 to 63 characters."
+msgstr "הסיסמה היא באורך 8 עד 63 תווים."
+
+msgid "NetworkManager did not keep it"
+msgstr "NetworkManager לא שמר אותה"
+
+msgid "NetworkManager did not keep the password."
+msgstr "NetworkManager לא שמר את הסיסמה."
+
+msgid "Saved, but not in use until it connects again: %s"
+msgstr "נשמר, אך ייכנס לשימוש רק בחיבור הבא: %s"
+
+msgid "Applying the settings of %s"
+msgstr "מחיל את ההגדרות של %s"
+
+msgid "Saved: the password is used the next time it connects"
+msgstr "נשמר: הסיסמה תשמש בחיבור הבא"
+
+msgid "Wait: another change is being made."
+msgstr "המתינו: שינוי אחר מתבצע."
+
+msgid "Type the address with its mask, as 192.168.0.10/24."
+msgstr "הקלידו את הכתובת עם המסכה שלה, למשל 192.168.0.10/24."
+
+msgid "The gateway is one address, as 192.168.0.1."
+msgstr "השער הוא כתובת אחת, למשל 192.168.0.1."
+
+msgid "The DNS servers are addresses, as 1.1.1.1, 8.8.8.8."
+msgstr "שרתי ה-DNS הם כתובות, למשל 1.1.1.1, 8.8.8.8."
+
+msgid "Saving %s"
+msgstr "שומר את %s"
+
+msgid "Could not read the settings of %s"
+msgstr "לא ניתן לקרוא את ההגדרות של %s"
+
+msgid "Settings of %s"
+msgstr "ההגדרות של %s"
+
+msgid "Connect automatically"
+msgstr "התחברות אוטומטית"
+
+msgid "New password"
+msgstr "סיסמה חדשה"
+
+msgid "Not changed"
+msgstr "ללא שינוי"
+
+msgid "Automatic (DHCP)"
+msgstr "אוטומטי (DHCP)"
+
+msgid "Fixed address"
+msgstr "כתובת קבועה"
+
+msgid "From the network"
+msgstr "מהרשת"

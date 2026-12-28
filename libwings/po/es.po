@@ -2217,3 +2217,69 @@ msgstr "wpa_supplicant no acepta esa contraseña (de 8 a 63 caracteres)"
 
 msgid "wpa_supplicant cannot look for networks (its scan is stuck): it joins no other until restarted, as root: service netif restart %s"
 msgstr "wpa_supplicant no puede buscar redes (su búsqueda se atascó): no se une a ninguna otra hasta reiniciarlo, como root: service netif restart %s"
+
+msgid "The password has a character that cannot be used."
+msgstr "La contraseña tiene un carácter que no se puede usar."
+
+msgid "The password cannot begin or end with a space here."
+msgstr "Aquí la contraseña no puede empezar ni terminar con un espacio."
+
+msgid "The password is too long."
+msgstr "La contraseña es demasiado larga."
+
+msgid "The password has 8 to 63 characters."
+msgstr "La contraseña tiene de 8 a 63 caracteres."
+
+msgid "NetworkManager did not keep it"
+msgstr "NetworkManager no la guardó"
+
+msgid "NetworkManager did not keep the password."
+msgstr "NetworkManager no guardó la contraseña."
+
+msgid "Saved, but not in use until it connects again: %s"
+msgstr "Guardado, pero no se usará hasta que se conecte de nuevo: %s"
+
+msgid "Applying the settings of %s"
+msgstr "Aplicando la configuración de %s"
+
+msgid "Saved: the password is used the next time it connects"
+msgstr "Guardado: la contraseña se usará en la próxima conexión"
+
+msgid "Wait: another change is being made."
+msgstr "Espere: se está haciendo otro cambio."
+
+msgid "Type the address with its mask, as 192.168.0.10/24."
+msgstr "Escriba la dirección con su máscara, como 192.168.0.10/24."
+
+msgid "The gateway is one address, as 192.168.0.1."
+msgstr "La puerta de enlace es una sola dirección, como 192.168.0.1."
+
+msgid "The DNS servers are addresses, as 1.1.1.1, 8.8.8.8."
+msgstr "Los servidores DNS son direcciones, como 1.1.1.1, 8.8.8.8."
+
+msgid "Saving %s"
+msgstr "Guardando %s"
+
+msgid "Could not read the settings of %s"
+msgstr "No se pudo leer la configuración de %s"
+
+msgid "Settings of %s"
+msgstr "Configuración de %s"
+
+msgid "Connect automatically"
+msgstr "Conectar automáticamente"
+
+msgid "New password"
+msgstr "Nueva contraseña"
+
+msgid "Not changed"
+msgstr "Sin cambios"
+
+msgid "Automatic (DHCP)"
+msgstr "Automático (DHCP)"
+
+msgid "Fixed address"
+msgstr "Dirección fija"
+
+msgid "From the network"
+msgstr "De la red"

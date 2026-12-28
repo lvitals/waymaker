@@ -23,6 +23,9 @@
  * *status gets its exit status (127: not found).
  */
 char *cmd_run(const char *program, const char *const *args, int want_err, int *status);
+/* the same, input its standard input: what must not be among the arguments, which every user
+ * of the computer can read (a password). Up to 4095 bytes; NULL: none */
+char *cmd_run_input(const char *program, const char *const *args, const char *input, int want_err, int *status);
 /* in the child before exec: English messages, UTF-8 kept */
 void cmd_child_env(void);
 /* the program is found in PATH */

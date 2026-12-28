@@ -3,9 +3,11 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#include <WINGs/WCmdRun.h>
 #include <WINGs/WNetConf.h>
 #include "test.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 static NetState s;
@@ -311,8 +313,95 @@ static void testWpaWorks(void)
 	CHECK(!netconf_parse_wpa_works(none));
 }
 
+static void testProfile(void)
+{
+	char text[] = "connection.autoconnect:yes\nipv4.method:manual\nipv4.addresses:192.168.0.10/24, 10.0.0.2/8\n"
+		"ipv4.gateway:192.168.0.1\nipv4.dns:1.1.1.1,8.8.8.8\n802-11-wireless-security.key-mgmt:wpa-psk\n";
+	NetProfile was, now;
+	const char *args[NET_PROFILE_ARGS];
+
+	netconf_parse_profile(&was, text);
+	CHECK(was.autoconnect);
+	CHECK(strcmp(was.method, "manual") == 0);
+	CHECK(strcmp(was.address, "192.168.0.10/24, 10.0.0.2/8") == 0);
+	CHECK(strcmp(was.gateway, "192.168.0.1") == 0);
+	CHECK(strcmp(was.dns, "1.1.1.1, 8.8.8.8") == 0);
+	CHECK(strcmp(was.keyMgmt, "wpa-psk") == 0);
+
+	now = was;
+	CHECK_INT(netconf_profile_args(args, "u", &was, &now), 0);
+	now.autoconnect = 0;	/* only that */
+	CHECK_INT(netconf_profile_args(args, "u", &was, &now), 6);
+	CHECK(strcmp(args[3], "u") == 0);
+	CHECK(strcmp(args[4], "connection.autoconnect") == 0 && strcmp(args[5], "no") == 0);
+	CHECK(args[6] == NULL);
+	/* automatic: the fixed addresses go, the name servers of the network come back */
+	strcpy(now.method, "auto");
+	now.dns[0] = 0;
+	CHECK_INT(netconf_profile_args(args, "u", &was, &now), 16);
+	CHECK(strcmp(args[8], "ipv4.addresses") == 0 && args[9][0] == 0);
+	CHECK(strcmp(args[10], "ipv4.gateway") == 0 && args[11][0] == 0);
+	CHECK(strcmp(args[14], "ipv4.ignore-auto-dns") == 0 && strcmp(args[15], "no") == 0);
+	/* automatic with an address of its own beside: left alone */
+	strcpy(was.method, "auto");
+	now = was;
+	now.address[0] = 0;
+	CHECK_INT(netconf_profile_args(args, "u", &was, &now), 0);
+}
+
+static void testIpv4List(void)
+{
+	char out[64];
+
+	CHECK_INT(netconf_ipv4_list(out, sizeof(out), " 1.1.1.1  8.8.8.8,9.9.9.9 ", 0), 3);
+	CHECK(strcmp(out, "1.1.1.1, 8.8.8.8, 9.9.9.9") == 0);
+	CHECK_INT(netconf_ipv4_list(out, sizeof(out), "", 0), 0);
+	CHECK_INT(netconf_ipv4_list(out, sizeof(out), "192.168.0.10/24", 1), 1);
+	CHECK(strcmp(out, "192.168.0.10/24") == 0);
+	CHECK_INT(netconf_ipv4_list(out, sizeof(out), "192.168.0.10", 1), -1);	/* no mask */
+	CHECK_INT(netconf_ipv4_list(out, sizeof(out), "192.168.0.10/33", 1), -1);
+	CHECK_INT(netconf_ipv4_list(out, sizeof(out), "192.168.0.10/", 1), -1);
+	CHECK_INT(netconf_ipv4_list(out, sizeof(out), "192.168.0.300", 0), -1);
+	CHECK_INT(netconf_ipv4_list(out, sizeof(out), "1.1.1.1/8", 0), -1);
+	CHECK_INT(netconf_ipv4_list(out, 12, "1.1.1.1 8.8.8.8", 0), -1);	/* no room */
+}
+
+static void testPassword(void)
+{
+	CHECK(netconf_password_problem("wpa-psk", "12345678") == NULL);
+	CHECK(netconf_password_problem("wpa-psk", "1234567") != NULL);
+	CHECK(netconf_password_problem("wpa-psk", "a, b;c:d#\\\"") == NULL);
+	CHECK(netconf_password_problem("sae", "abc") == NULL);
+	CHECK(netconf_password_problem("sae", "") != NULL);
+	/* another command for nmcli, and what it would not keep as typed */
+	CHECK(netconf_password_problem("wpa-psk", "12345678\nremove connection") != NULL);
+	CHECK(netconf_password_problem("wpa-psk", "1234\t5678") != NULL);
+	CHECK(netconf_password_problem("wpa-psk", " 12345678") != NULL);
+	CHECK(netconf_password_problem("wpa-psk", "12345678 ") != NULL);
+}
+
+static void testRunInput(void)
+{
+	static char big[5000];
+	int status = -1;
+	char *out = cmd_run_input("cat", NULL, "a\nb", 0, &status);
+
+	CHECK_INT(status, 0);
+	CHECK(out && strcmp(out, "a\nb") == 0);
+	free(out);
+	out = cmd_run_input("waymaker-no-such-program", NULL, "x", 0, &status);	/* no SIGPIPE */
+	CHECK_INT(status, 127);
+	free(out);
+	memset(big, 'x', sizeof(big) - 1);
+	CHECK(cmd_run_input("cat", NULL, big, 0, &status) == NULL);
+}
+
 int main(void)
 {
+	RUN(testProfile);
+	RUN(testIpv4List);
+	RUN(testPassword);
+	RUN(testRunInput);
 	RUN(testSplit);
 	RUN(testGeneralAndDevices);
 	RUN(testWifiAndSaved);

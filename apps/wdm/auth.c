@@ -380,6 +380,8 @@ static int runSudo(const char *const *args, const char *input)
  * setuid unix_chkpwd): the password you typed would never be right. There
  * it is checked by sudo, which asks your own password: true when sudo took
  * it. Not when sudo lets you in without one (NOPASSWD): any password would do.
+ * Never on Linux: PAM's answer is right there, and each sudo refused counts for
+ * pam_faillock (one wrong password locked the account).
  */
 static int nestedPasswordOk(WDMAuth *auth)
 {
@@ -391,8 +393,8 @@ static int nestedPasswordOk(WDMAuth *auth)
 	int ok;
 
 	if (pw == NULL || auth->typed == NULL || user == NULL || strcmp(user, pw->pw_name) != 0 ||
-	    (pw->pw_passwd && strlen(pw->pw_passwd) > 1))
-		return 0;	/* root, another account, or a hash PAM could read */
+	    pw->pw_passwd == NULL || strcmp(pw->pw_passwd, "*") != 0)
+		return 0;	/* root, another account, or a hash PAM could read ("x": Linux) */
 	runSudo(reset, NULL);
 	if (runSudo(without, NULL) == 0) {
 		wdm_log("nested: sudo needs no password here, it cannot check yours");
