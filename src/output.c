@@ -268,6 +268,17 @@ static void output_request_state(struct wl_listener *listener, void *data)
 	displays_write_state(output->server);
 }
 
+/* monitors there are, none of them in the layout: all turned off by Displays */
+static bool none_placed(struct wm_server *server)
+{
+	struct wm_output *o;
+
+	wl_list_for_each(o, &server->outputs, link)
+		if (wlr_output_layout_get(server->output_layout, o->wlr_output))
+			return false;
+	return !wl_list_empty(&server->outputs);
+}
+
 static void output_destroy(struct wl_listener *listener, void *data)
 {
 	struct wm_output *output = wl_container_of(listener, output, destroy);
@@ -286,9 +297,11 @@ static void output_destroy(struct wl_listener *listener, void *data)
 	 * The backend gone first (the session ended at logout, the host of a
 	 * nested one closed): its outputs go after it, nothing to lay out or
 	 * ask the DRM about any more, Waymaker is quitting. Otherwise, the lid
-	 * closed and the other monitor unplugged: the panel back in the layout, dark
+	 * closed and the other monitor unplugged: the panel back in the layout,
+	 * dark; the last one used unplugged: one that Displays turns off comes on
 	 */
-	if (output->server->backend && lid_closed && !output_is_panel(output->wlr_output))
+	if (output->server->backend &&
+	    ((lid_closed && !output_is_panel(output->wlr_output)) || none_placed(output->server)))
 		apply_config(output->server);
 	layer_output_changed(output->server);
 	if (output->server->backend)
@@ -1218,16 +1231,21 @@ static void apply_config(struct wm_server *server)
 		o->lid_off = under_lid;
 		wlr_output_state_init(&state);
 		if (!want_on || dark) {
+			/* never turned on since the start it is in the layout all the same: no dock or window goes there */
+			if (!want_on && wlr_output_layout_get(server->output_layout, w)) {
+				wlr_output_layout_remove(server->output_layout, w);
+				changed = true;
+			}
 			if (w->enabled) {
-				if (!want_on)
-					wlr_output_layout_remove(server->output_layout, w);
 				wlr_output_state_set_enabled(&state, false);
 				commit = true;
 			}
 		} else {
 			if (!w->enabled) {
 				wlr_output_state_set_enabled(&state, true);
-				if (cfg == NULL && wlr_output_preferred_mode(w))
+				/* no mode known for it (off since the start): its preferred one */
+				if ((cfg == NULL || (w->current_mode == NULL && find_mode(w, cfg_string(cfg, "Mode")) == NULL)) &&
+				    wlr_output_preferred_mode(w))
 					wlr_output_state_set_mode(&state, wlr_output_preferred_mode(w));
 				o->blanked = false;
 				commit = true;

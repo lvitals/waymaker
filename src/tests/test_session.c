@@ -739,6 +739,36 @@ static void testPrimaryMonitor(void)
 }
 
 /*
+ * A monitor Displays turns off, off already when the session starts (the
+ * monitors held until their background is made): not in the layout, a
+ * window goes to the other one though the pointer is sent there.
+ */
+static void testMonitorOffAtStart(void)
+{
+	char dir[256], sub[300], prefs[320];
+
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-off-%ld", (long)getpid());
+	snprintf(sub, sizeof(sub), "%s/waymaker", dir);
+	snprintf(prefs, sizeof(prefs), "%s/Waymaker", sub);
+	mkdir(dir, 0700);
+	mkdir(sub, 0700);
+	writeScript(prefs, "{ ClipBehaviors = (FloatOnTop); Displays = { \"HEADLESS-1\" = { Enabled = NO; X = 1024; Y = 0; }; "
+		    "\"HEADLESS-2\" = { Enabled = YES; Primary = YES; X = 0; Y = 0; }; }; }\n");
+	configHome = dir;
+	extraArgs = "--outputs 2";
+	setenv("WAYMAKER_TEST_HOLD", "1", 1);
+	CHECK_INT(run("wait 500\nmove 1500 300\nspawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n"
+		      "echo ---\nwindows\n"), 0);
+	unsetenv("WAYMAKER_TEST_HOLD");
+	configHome = plainHome;
+	extraArgs = "";
+	CHECK(field(window_line(1, 0), " x=") >= 0);
+	CHECK(field(window_line(1, 0), " x=") + field(window_line(1, 0), " w=") <= 1024);
+	unlink(prefs);
+	removeTree(dir);	/* with what the compositor wrote there */
+}
+
+/*
  * The clipboard between two terminals: Ctrl+Shift+A selects the scrollback
  * and the screen, Ctrl+Shift+C copies, Ctrl+Shift+V pastes in the other
  * one, whose program answers each line with twice as much output. A long
@@ -2760,6 +2790,7 @@ static const struct {
 	{ testFullscreenAltTab, "testFullscreenAltTab" },
 	{ testFullscreenLeftClip, "testFullscreenLeftClip" },
 	{ testPrimaryMonitor, "testPrimaryMonitor" },
+	{ testMonitorOffAtStart, "testMonitorOffAtStart" },
 	{ testClipboardPaste, "testClipboardPaste" },
 	{ testTerminalMenuEscape, "testTerminalMenuEscape" },
 };

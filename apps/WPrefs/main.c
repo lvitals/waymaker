@@ -19330,6 +19330,7 @@ static void ensurePrimary(void)
 }
 
 static WMPropList *displaysValue(void);
+static void modeOf(const char *mode, int *w, int *h, int *r);
 
 static void loadMonitors(void)
 {
@@ -19360,6 +19361,9 @@ static void loadMonitors(void)
 		m->x = plInt(d, "X");
 		m->y = plInt(d, "Y");
 		m->preferred = (s = plString(d, "Preferred")) ? strdup(s) : NULL;
+		/* off since the start, no mode yet: the one it would come on with */
+		if ((m->w <= 0 || m->h <= 0) && m->preferred)
+			modeOf(m->preferred, &m->w, &m->h, &m->refresh);
 		key = WMCreatePLString("Modes");
 		modes = WMGetFromPLDictionary(d, key);
 		WMReleasePropList(key);
@@ -20938,6 +20942,9 @@ static void save(WMWidget *w, void *data)
 			storeOption(&options[i]);
 	writeDefaults();
 	saveMenu();
+	/* the monitors as arranged, not applied yet: as Apply does, asking to keep them */
+	if (dp.changed)
+		applyDisplays(NULL, NULL);
 	/* to the applications too, once the compositor and the libwings programs have them */
 	if (cursor)
 		syncCursor();
