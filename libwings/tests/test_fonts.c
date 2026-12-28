@@ -17,6 +17,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#define EMOJI "data/fonts/WaymakerEmoji.ttf"
+
 static char dir[256];
 
 static const char *const files[] = {
@@ -46,6 +48,13 @@ static void setup(void)
 			continue;
 		snprintf(link, sizeof(link), "%s/fonts/%s", dir, strrchr(files[i], '/') + 1);
 		have[i] = symlink(files[i], link) == 0;
+	}
+	if (getcwd(path, sizeof(path) - sizeof(EMOJI) - 1)) {
+		char link[512];
+
+		strcat(path, "/" EMOJI);
+		snprintf(link, sizeof(link), "%s/fonts/WaymakerEmoji.ttf", dir);
+		CHECK(symlink(path, link) == 0);
 	}
 	setenv("XDG_DATA_HOME", dir, 1);
 	setenv("XDG_DATA_DIRS", "/nonexistent", 1);
@@ -139,6 +148,44 @@ static void testCFFAndFallback(void)
 	/* an unknown family is the built-in one */
 	f = WMCreateFont(tScreen, "No Such Family:pixelsize=12");
 	CHECK_STR(WMGetFontFamily(f), "Sans");
+	WMReleaseFont(f);
+}
+
+/* the pixels of text drawn in color: neither gray nor black */
+static int colored(WMFont *font, const char *text)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "emoji");
+	WMLabel *label;
+	int x, y, n = 0;
+
+	WMResizeWidget(win, 200, 60);
+	label = WMCreateLabel(win);
+	WMResizeWidget(label, 200, 60);
+	WMSetLabelFont(label, font);
+	WMSetLabelText(label, text);
+	WMRealizeWidget(win);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	for (y = 0; y < 60; y++)
+		for (x = 0; x < 200; x++) {
+			unsigned long p = tPixel(label, x, y);
+			int r = (int)((p >> 16) & 0xff), g = (int)((p >> 8) & 0xff), b = (int)(p & 0xff);
+
+			n += abs(r - g) > 60 || abs(g - b) > 60;
+		}
+	WMDestroyWidget(win);
+	return n;
+}
+
+/* Waymaker Emoji supplies the emoji, in color */
+static void testEmoji(void)
+{
+	WMFont *f = WMCreateFont(tScreen, "Sans:pixelsize=20");
+
+	CHECK(WMFontHasGlyph(f, 0x1F534));
+	CHECK(colored(f, "\xf0\x9f\x94\xb4") > 100);	/* U+1F534, a red circle */
+	CHECK(colored(f, "\xe2\x9d\xa4\xef\xb8\x8f") > 100);	/* a heart, asked for as an emoji */
+	CHECK_INT(colored(f, "Title 123 #*"), 0);	/* the emoji font has digits too: not taken */
 	WMReleaseFont(f);
 }
 
@@ -346,6 +393,7 @@ int main(void)
 	tOpenScreen();
 	RUN(testTrueType);
 	RUN(testCFFAndFallback);
+	RUN(testEmoji);
 	RUN(testCache);
 	RUN(testStrongQuotes);
 	RUN(testNoCoverageLeak);

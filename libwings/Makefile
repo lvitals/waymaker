@@ -7,7 +7,7 @@
 #   make examples        build the example programs of the widgets
 #   make tools           build the maintainer tools (font and color generators)
 #   make fontdata FONTDIR=/usr/share/fonts/gnu-free   regenerate src/fontdata.c
-#   make fonts NOTODIR=... ADWAITADIR=... CJKDIR=...  regenerate data/fonts (Waymaker Sans, Mono, Sans CJK, Sans Hebrew)
+#   make fonts NOTODIR=... ADWAITADIR=... CJKDIR=...  regenerate data/fonts (Waymaker Sans, Mono, Sans CJK, Sans Hebrew, Emoji)
 #   make rgbtable RGB_H=.../WINGs/rgb.h               regenerate src/rgbtable.c
 #   make bidiclass BIDI_CLASSES=.../DerivedBidiClass.txt   regenerate src/bidiclass.c (Unicode's extracted UCD)
 #   make graphemeclass UCD=.../ucd   regenerate src/graphemeclass.c (auxiliary/, emoji/ and DerivedCoreProperties.txt)
@@ -315,7 +315,8 @@ tools/mkfonts: tools/mkfonts.c
 	$(CC) $(CFLAGS) -o $@ tools/mkfonts.c -lm
 
 # the fonts of Waymaker (data/fonts): Noto Sans, Adwaita Mono, Noto Sans CJK JP (its SubsetOTF,
-# github.com/notofonts/noto-cjk) and Noto Sans Hebrew (github.com/notofonts/hebrew) under their names
+# github.com/notofonts/noto-cjk), Noto Sans Hebrew (github.com/notofonts/hebrew) and Noto Color Emoji
+# (its CBDT build, github.com/googlefonts/noto-emoji) under their names
 NOTODIR = /usr/share/fonts/noto
 ADWAITADIR = /usr/share/fonts/Adwaita
 CJKDIR = /usr/share/fonts/noto-cjk
@@ -332,6 +333,8 @@ fonts: tools/mkfonts
 		tools/mkfonts $(NOTODIR)/NotoSansHebrew-$$s.ttf data/fonts/WaymakerSansHebrew-$$s.ttf \
 			"Noto Sans Hebrew" "Waymaker Sans Hebrew" NotoSansHebrew WaymakerSansHebrew || exit 1; \
 	done
+	tools/mkfonts $(NOTODIR)/NotoColorEmoji.ttf data/fonts/WaymakerEmoji.ttf \
+		"Noto Color Emoji" "Waymaker Emoji" NotoColorEmoji WaymakerEmoji
 
 bidiclass: tools/genbidi
 	tools/genbidi $(BIDI_CLASSES) > src/bidiclass.c.new && mv src/bidiclass.c.new src/bidiclass.c

@@ -443,10 +443,55 @@ void W_ResetFallbackFonts(void)
 }
 
 /*
- * An installed face with a glyph for cp: first the one that last had a
- * glyph from the same 256 code point block, then the families of the
- * language of the session, then well known fallback families, then any
- * regular face.
+ * Shown as an emoji without U+FE0F after it: in the BMP, Unicode's
+ * Emoji_Presentation (emoji-data.txt); from U+1F000 on, whatever the emoji
+ * font has.
+ */
+static Bool isEmojiByDefault(unsigned cp)
+{
+	static const unsigned short ranges[][2] = {
+		{ 0x231A, 0x231B }, { 0x23E9, 0x23EC }, { 0x23F0, 0x23F0 }, { 0x23F3, 0x23F3 }, { 0x25FD, 0x25FE },
+		{ 0x2614, 0x2615 }, { 0x2648, 0x2653 }, { 0x267F, 0x267F }, { 0x2693, 0x2693 }, { 0x26A1, 0x26A1 },
+		{ 0x26AA, 0x26AB }, { 0x26BD, 0x26BE }, { 0x26C4, 0x26C5 }, { 0x26CE, 0x26CE }, { 0x26D4, 0x26D4 },
+		{ 0x26EA, 0x26EA }, { 0x26F2, 0x26F3 }, { 0x26F5, 0x26F5 }, { 0x26FA, 0x26FA }, { 0x26FD, 0x26FD },
+		{ 0x2705, 0x2705 }, { 0x270A, 0x270B }, { 0x2728, 0x2728 }, { 0x274C, 0x274C }, { 0x274E, 0x274E },
+		{ 0x2753, 0x2755 }, { 0x2757, 0x2757 }, { 0x2795, 0x2797 }, { 0x27B0, 0x27B0 }, { 0x27BF, 0x27BF },
+		{ 0x2B1B, 0x2B1C }, { 0x2B50, 0x2B50 }, { 0x2B55, 0x2B55 },
+	};
+	size_t i;
+
+	if (cp >= 0x1F000)
+		return cp < 0x20000;
+	for (i = 0; i < sizeof(ranges) / sizeof(ranges[0]) && cp >= ranges[i][0]; i++)
+		if (cp <= ranges[i][1])
+			return True;
+	return False;
+}
+
+W_FontFile *W_EmojiFont(unsigned cp, unsigned *glyph)
+{
+	static const char *const families[] = { "Waymaker Emoji", "Noto Color Emoji", "Twemoji", NULL };
+	static W_FontFile *emoji;
+	static Bool looked = False;
+	unsigned g;
+
+	if (!looked) {
+		const char *family = W_PreferredSystemFamily(families);
+
+		looked = True;
+		emoji = family ? W_FindSystemFont(family, 0, NULL, NULL) : NULL;
+	}
+	if (emoji == NULL || (g = W_FontFileGlyphIndex(emoji, cp)) == 0)
+		return NULL;
+	*glyph = g;
+	return emoji;
+}
+
+/*
+ * An installed face with a glyph for cp: for an emoji the emoji font, else
+ * first the one that last had a glyph from the same 256 code point block,
+ * then the families of the language of the session, then well known
+ * fallback families, then any regular face.
  */
 W_FontFile *W_FallbackFont(unsigned cp, Bool mono, unsigned *glyph)
 {
@@ -457,7 +502,7 @@ W_FontFile *W_FallbackFont(unsigned cp, Bool mono, unsigned *glyph)
 	static const char *const common[] = {
 		"Waymaker Sans CJK", "Waymaker Sans Hebrew", "Noto Sans Mono CJK SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Zen Hei",
 		"Droid Sans Fallback", "Noto Sans", "DejaVu Sans", "Noto Sans Symbols", "Noto Sans Symbols 2",
-		"Noto Sans Math", "Noto Emoji", "Symbola", "Noto Color Emoji", "Twemoji", NULL
+		"Noto Sans Math", "Noto Emoji", "Symbola", "Waymaker Emoji", "Noto Color Emoji", "Twemoji", NULL
 	};
 	WMArray *all;
 	W_FontFile *f;
@@ -467,6 +512,8 @@ W_FontFile *W_FallbackFont(unsigned cp, Bool mono, unsigned *glyph)
 
 	if (cp > 0x10FFFF || isMissing(cp, False))
 		return NULL;
+	if (isEmojiByDefault(cp) && (f = W_EmojiFont(cp, glyph)) != NULL)
+		return f;
 	all = allEntries();
 	if (blockFont[cp >> 8] && (int)blockFont[cp >> 8] <= WMGetArrayItemCount(all) &&
 	    tryEntry(WMGetFromArray(all, blockFont[cp >> 8] - 1), cp, &f, glyph))

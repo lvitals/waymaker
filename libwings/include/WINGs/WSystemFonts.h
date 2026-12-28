@@ -34,6 +34,8 @@ const char *W_PreferredSystemFamily(const char *const *families);
  * Owned by the font database, as W_FindSystemFont's.
  */
 W_FontFile *W_FallbackFont(unsigned codepoint, Bool mono, unsigned *glyph);
+/* the installed emoji font (Waymaker Emoji first) when it has a glyph for codepoint, else NULL */
+W_FontFile *W_EmojiFont(unsigned codepoint, unsigned *glyph);
 /* the installed family of the system's monospace font (mono) or interface font; NULL: none installed */
 const char *W_SystemFamilyForGeneric(Bool mono);
 /* the installed families, each once: a new array of the database's strings, freed by the caller */

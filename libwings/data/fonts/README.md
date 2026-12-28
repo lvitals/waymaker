@@ -15,6 +15,7 @@ back to these.
 | Waymaker Mono | `WaymakerMono-*.ttf` | Adwaita Mono 34.8.0 (GNOME's, built from Iosevka) | Copyright 2015-2026, Renzhi Li (aka. Belleve Invis, belleve@typeof.net); Copyright 2025, Jamie Gravendeel; Copyright 2025, Florian Müllner |
 | Waymaker Sans CJK | `WaymakerSansCJK-*.otf` | Noto Sans CJK JP 2.004, its Japanese subset (`Sans/SubsetOTF/JP` of github.com/notofonts/noto-cjk) | Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source' |
 | Waymaker Sans Hebrew | `WaymakerSansHebrew-*.ttf` | Noto Sans Hebrew 3.001 (github.com/notofonts/hebrew) | Copyright 2024 The Noto Project Authors (https://github.com/notofonts/hebrew) |
+| Waymaker Emoji | `WaymakerEmoji.ttf` | Noto Color Emoji 2.057, its CBDT build (github.com/googlefonts/noto-emoji) | Copyright 2022 Google Inc. |
 
 **Waymaker Sans CJK** carries the kana, the kanji and the CJK punctuation
 that Waymaker Sans and Mono lack: libwings takes it first for any
@@ -29,12 +30,19 @@ cantillation marks, drawn to go with Waymaker Sans (both are Noto): the
 Hebrew texts of the session (Language `he`) read in it the same way, from
 right to left (bidi.c). Regular and bold.
 
+**Waymaker Emoji** carries the emoji, in color (PNG bitmaps, 109 pixels an
+em, which libwings scales): window titles, menus and terminals show them
+without another font installed. libwings takes it first for the characters
+Unicode shows as emoji by default and for those followed by U+FE0F
+(`W_EmojiFont`, fontdb.c); the others (a plain heart, a check mark) stay
+in the text fonts that have them. One face, for every style.
+
 Waymaker Sans and Mono: regular, bold, italic and bold italic each. They are the original fonts
 under another family name: `tools/mkfonts` (C99) renames the family in
 the name table, leaves out the trademark notice of the old name and the
 digital signature, and computes the checksums again; the outlines are
 unchanged. `make fonts NOTODIR=... ADWAITADIR=... CJKDIR=...` makes them again
-from Noto Sans, Adwaita Mono, Noto Sans JP and Noto Sans Hebrew, byte for byte.
+from Noto Sans, Adwaita Mono, Noto Sans JP, Noto Sans Hebrew and Noto Color Emoji, byte for byte.
 
 **Waymaker Mono** also carries the icons of Waymaker's terminal programs
 (wmed's Explorer: New File, New Folder, Refresh, Collapse Folders), added
@@ -45,8 +53,8 @@ even code point from U+100000 and its right half at the next. They are drawn in 
 symbolic icons of the Waymaker icon theme; the other glyphs are not
 touched.
 
-Both are licensed under the SIL Open Font License, Version 1.1
-([OFL.txt](OFL.txt)), which reserves neither original name: they may be
+All are licensed under the SIL Open Font License, Version 1.1
+([OFL.txt](OFL.txt)), which reserves none of the original names: they may be
 used, studied, modified and redistributed with any software, as long as
 they keep this license and are not sold by themselves.
 

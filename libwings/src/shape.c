@@ -206,8 +206,13 @@ static void chooseSources(WMFont *font, const char *text, int length, Char *ch, 
 
 	while (i < n) {
 		int end = ch[i].off + wutf8_next_grapheme(text + ch[i].off, (size_t)(length - ch[i].off));
-		W_FontFile *file = W_FontSourceFor(font, ch[i].cp, &ch[i].glyph);
+		W_FontFile *file = NULL;
 
+		/* followed by U+FE0F it is asked for as an emoji, also where the font has it as text */
+		if (i + 1 < n && ch[i + 1].cp == 0xFE0F && ch[i + 1].off < end)
+			file = W_EmojiFont(ch[i].cp, &ch[i].glyph);
+		if (file == NULL)
+			file = W_FontSourceFor(font, ch[i].cp, &ch[i].glyph);
 		ch[i].file = file;
 		for (i++; i < n && ch[i].off < end; i++) {
 			unsigned g = file ? W_FontFileGlyphIndex(file, ch[i].cp) : 0;

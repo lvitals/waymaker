@@ -221,7 +221,7 @@ stat calls). A glyph missing in a font comes from the other built-in
 family, then from an installed font that has it (Noto CJK for Chinese,
 Japanese, Korean...), chosen per grapheme cluster so that a mark stays in
 the font of its letter. Text is UTF-8; color emoji come from bitmap fonts
-(CBDT).
+(CBDT), Waymaker Emoji first.
 
 **Shaping** (`src/shape.c`, `src/otlayout.c`, no HarfBuzz). A line is cut
 into runs of one bidirectional level (`src/bidi.c`, UAX #9), one script
@@ -454,7 +454,7 @@ measure themselves too (`WMProgressLength`, `WMColorWellWidth`,
 
 ```
 include/          public headers (WUtil.h, WINGs.h, WBackend.h, WDockApp.h, wraster.h...)
-data/fonts/       Waymaker Sans and Waymaker Mono, with their license (tools/mkfonts.c)
+data/fonts/       Waymaker Sans, Mono, Sans CJK, Sans Hebrew and Emoji, with their license (tools/mkfonts.c)
 src/              the library
 data/             Images.xpm and defaultIcon.xpm, compiled in
 tests/            unit tests (test.h, testui.h helpers)
