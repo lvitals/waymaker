@@ -7478,10 +7478,12 @@ static Bool formatInstalled(int i)
 
 /*
  * How an archive (by its MIME type, shared-mime-info's) is taken apart: a
- * tar (whatever compresses it, tar knows), a zip, one file compressed;
- * 0 when it is none
+ * tar (whatever compresses it, tar knows), a zip, one file compressed, a
+ * 7z or a rar (libarchive's bsdtar, for a zip too when there is no unzip).
+ * UNPACK_NONE when it is no archive (tool is NULL) or the program for it
+ * (tool) is not installed
  */
-enum { UNPACK_NONE, UNPACK_TAR, UNPACK_ZIP, UNPACK_ONE };
+enum { UNPACK_NONE, UNPACK_TAR, UNPACK_ZIP, UNPACK_ONE, UNPACK_BSDTAR };
 
 static int unpackKind(const char *path, const char **tool)
 {
@@ -7505,7 +7507,13 @@ static int unpackKind(const char *path, const char **tool)
 	}
 	if (WMMimeTypeIsA(type, "application/zip")) {
 		*tool = "unzip";
-		return inPath("unzip") ? UNPACK_ZIP : UNPACK_NONE;
+		if (inPath("unzip"))
+			return UNPACK_ZIP;
+		return inPath("bsdtar") ? UNPACK_BSDTAR : UNPACK_NONE;
+	}
+	if (WMMimeTypeIsA(type, "application/x-7z-compressed") || WMMimeTypeIsA(type, "application/vnd.rar")) {
+		*tool = "bsdtar";
+		return inPath("bsdtar") ? UNPACK_BSDTAR : UNPACK_NONE;
 	}
 	for (i = 0; i < sizeof(single) / sizeof(single[0]); i++)
 		if (WMMimeTypeIsA(type, single[i].type)) {
@@ -7569,6 +7577,10 @@ static void extractChosen(WMFilePanel *panel)
 			char *argv[] = { "tar", "-xf", path, "-C", folder, NULL };
 
 			commandJob(panel, argv, dir, _("Extract"), folder);
+		} else if (how == UNPACK_BSDTAR) {
+			char *argv[] = { "bsdtar", "-xf", path, "-C", folder, NULL };
+
+			commandJob(panel, argv, dir, _("Extract"), folder);
 		} else {
 			char *argv[] = { "unzip", "-q", path, "-d", folder, NULL };
 
@@ -7582,7 +7594,7 @@ static void extractChosen(WMFilePanel *panel)
 	WMFreeArray(paths);
 }
 
-/* are all the items chosen archives (Extract Here offered) */
+/* are all the items chosen archives (Extract Here offered: without the program for one, it says so) */
 static Bool chosenAreArchives(WMFilePanel *panel)
 {
 	WMArray *paths = chosenPaths(panel);
@@ -7591,9 +7603,11 @@ static Bool chosenAreArchives(WMFilePanel *panel)
 	Bool all = WMGetArrayItemCount(paths) > 0;
 
 	WM_ITERATE_ARRAY(paths, path, iter) {
-		const char *tool;
+		const char *tool = NULL;
 
-		if (isDirectory(path) || unpackKind(path, &tool) == UNPACK_NONE)
+		if (!isDirectory(path))
+			unpackKind(path, &tool);
+		if (tool == NULL)
 			all = False;
 	}
 	WMFreeArray(paths);
