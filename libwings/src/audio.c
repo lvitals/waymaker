@@ -937,6 +937,38 @@ int audio_meter_level(const unsigned char *samples, size_t n)
 	return peak >= 128 ? 100 : peak * 100 / 128;
 }
 
+#define METER_BLOCK (AUDIO_METER_RATE / 100)	/* 10 ms */
+#define METER_RISE 0.10		/* seconds: up quickly */
+#define METER_FALL 0.60		/* down slowly */
+#define METER_STILL 2		/* percent: less than that is no change */
+
+int audio_meter_follow(AudioMeter *m, const unsigned char *samples, size_t n)
+{
+	int level = 0;
+
+	while (n > 0) {
+		size_t count = n < METER_BLOCK ? n : METER_BLOCK, i;
+		double sum = 0, power, t;
+
+		for (i = 0; i < count; i++) {
+			double v = (samples[i] - 128) / 128.0;
+
+			sum += v * v;
+		}
+		power = 2 * sum / (double)count;	/* a tone as loud as can be: 1 */
+		t = power > m->power ? METER_RISE : METER_FALL;
+		m->power += (power - m->power) * (1 - exp(-(double)count / AUDIO_METER_RATE / t));
+		samples += count;
+		n -= count;
+	}
+	if (m->power > 0)
+		level = (int)((10 * log10(m->power) / AUDIO_METER_RANGE + 1) * 100 + 0.5);
+	level = level < 0 ? 0 : level > 100 ? 100 : level;
+	if (level == 0 || level == 100 || abs(level - m->shown) >= METER_STILL)
+		m->shown = level;
+	return m->shown;
+}
+
 void audio_meter_stop(void)
 {
 	if (meter > 0) {

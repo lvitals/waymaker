@@ -1247,6 +1247,9 @@ msgstr "ごみ箱の %d 個の項目は完全に削除されます。"
 msgid "Can not empty %s: %s"
 msgstr "%s を空にできません: %s"
 
+msgid "switch"
+msgstr "スイッチ"
+
 msgid "check box"
 msgstr "チェックボックス"
 

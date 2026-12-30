@@ -3274,7 +3274,7 @@ static void ocrRowText(int i)
 	item->text = name ? wstrprintf("%s (%s)", name, ocr.codes[i]) : wstrdup(ocr.codes[i]);
 }
 
-/* a row: the switch's own box (as a WBTSwitch draws it), checked or not, and the language */
+/* a row: a check box (as a WBTSwitch draws it; several chosen in a list: not switches), checked or not, and the language */
 static void drawOcrRow(WMList *list, int index, WMPainter *p, char *text, int state, WMRect *rect)
 {
 	WMScreen *scr = WMWidgetScreen(list);
@@ -3298,7 +3298,7 @@ static void drawOcrRow(WMList *list, int index, WMPainter *p, char *text, int st
 	WMReleaseColor(ink);
 }
 
-/* the rows as tall as the switch's box or the text, whichever is taller */
+/* the rows as tall as the check box or the text, whichever is taller */
 static unsigned ocrRowHeight(void)
 {
 	WMPixmap *box = WMGetSystemPixmap(wp.scr, WSISwitchOff);
@@ -3636,17 +3636,14 @@ static void addNotifyKindRow(WMBox *into, Option *o, int k)
 	WMBox *row = WMCreateRowBox(card), *col;
 	WMLabel *icon, *title, *detail;
 	WMFont *bold = WMDefaultBoldSystemFont(wp.scr);
-	WMPixmap *pix, *box;
+	WMPixmap *pix;
 
 	WMSetViewExpandsToParent(WMWidgetView(row), NOTIFY_CARD_PAD, 12, 12, NOTIFY_CARD_PAD);
 	WMSetBoxSpacing(row, 12);
-	/* the switch its box alone: its name is the title beside the icon */
+	/* the switch alone, as wide as it measures itself: its name is the title beside the icon */
 	WMReparentWidget(o->widget, row, 0, 0);
 	WMSetButtonText((WMButton *)o->widget, "");
-	box = WMGetSystemPixmap(wp.scr, WSISwitchOff);
-	WMSetWidgetPreferredSize(o->widget, box ? WMGetPixmapSize(box).width + 4 : 22, 0);
-	if (box)
-		WMReleasePixmap(box);
+	WMSetButtonImagePosition((WMButton *)o->widget, WIPImageOnly);
 	WMAddBoxWidget(row, o->widget, False, True);
 	icon = WMCreateLabel(row);
 	WMSetLabelImagePosition(icon, WIPImageOnly);
@@ -3777,7 +3774,7 @@ static void layoutSection(int section)
 		switch (o->kind) {
 		case SWITCH:
 		case NOT_SWITCH: {
-			WMButton *b = WMCreateButton(frame, WBTSwitch);
+			WMButton *b = WMCreateButton(frame, WBTSlideSwitch);
 
 			WMSetButtonText(b, _(o->label));
 			WMSetButtonAction(b, switchChanged, o);
@@ -6891,7 +6888,7 @@ static struct {
 	WMHandlerID subHandler, meterHandler, refreshTimer, applyTimer;
 	WMHandlerID pollTimer;	/* nothing tells of changes (OSS): read again now and then */
 	char meterSource[160];
-	int meterShown;
+	AudioMeter meter;
 } snd = { .subFd = -1 };
 
 static Bool soundOverAmplified(void)
@@ -7244,7 +7241,7 @@ static void soundMeterStop(void)
 	}
 	audio_meter_stop();
 	snd.meterSource[0] = 0;
-	snd.meterShown = 0;
+	memset(&snd.meter, 0, sizeof(snd.meter));
 	if (snd.in.level)
 		WMSetProgressIndicatorValue(snd.in.level, 0);
 }
@@ -7258,17 +7255,14 @@ static void soundMeterRead(int fd, int mask, void *data)
 	(void)mask;
 	(void)data;
 	while ((n = read(fd, buf, sizeof(buf))) > 0)
-		level = audio_meter_level(buf, (size_t)n);
+		level = audio_meter_follow(&snd.meter, buf, (size_t)n);
 	if (n == 0) {
 		/* parec ended: the input went away */
 		soundMeterStop();
 		return;
 	}
-	if (level < 0)
-		return;
-	/* up at once, down slowly, as a meter's needle */
-	snd.meterShown = level > snd.meterShown ? level : snd.meterShown * 3 / 4;
-	WMSetProgressIndicatorValue(snd.in.level, snd.meterShown);
+	if (level >= 0 && level != WMGetProgressIndicatorValue(snd.in.level))
+		WMSetProgressIndicatorValue(snd.in.level, level);
 }
 
 static void soundMeterFollow(void)
@@ -8131,7 +8125,7 @@ static void soundCreateSide(SoundSide *side, AudioKind kind)
 	side->volL = soundLabel(f, _("Volume"), WALeft);
 	side->vol = soundSlider(f, 0, 100, soundVolumeMoved, side);
 	side->volV = soundLabel(f, "", WARight);
-	b = WMCreateButton(f, WBTSwitch);
+	b = WMCreateButton(f, WBTSlideSwitch);
 	WMSetButtonText(b, _("Mute"));
 	WMSetButtonAction(b, soundMuteClicked, side);
 	side->mute = b;
@@ -8210,7 +8204,7 @@ static void createSound(void)
 		snd.app[i].vol = soundSlider(snd.apps, 0, 100, soundAppMoved, (void *)(intptr_t)i);
 		snd.app[i].value = WMCreateLabel(snd.apps);
 		WMSetLabelTextAlignment(snd.app[i].value, WARight);
-		snd.app[i].mute = WMCreateButton(snd.apps, WBTSwitch);
+		snd.app[i].mute = WMCreateButton(snd.apps, WBTSlideSwitch);
 		WMSetButtonText(snd.app[i].mute, _("Mute"));
 		WMSetButtonAction(snd.app[i].mute, soundAppMute, (void *)(intptr_t)i);
 		WMSetWidgetPreferredSize(snd.app[i].vol, 80, 16);
@@ -9559,10 +9553,10 @@ static void openUserPanel(const WMUserAccount *a)
 			WMAddNotificationObserver(addNameChanged, NULL, WMTextDidChangeNotification, us.addName);
 			WMAddNotificationObserver(addNameChanged, NULL, WMTextDidChangeNotification, us.addLogin);
 		}
-		us.addAdmin = WMCreateButton(box, WBTSwitch);
+		us.addAdmin = WMCreateButton(box, WBTSlideSwitch);
 		WMSetButtonText(us.addAdmin, _("Administrator (may change the system)"));
 		WMAddBoxWidget(box, us.addAdmin, False, True);
-		us.addLater = WMCreateButton(box, WBTSwitch);
+		us.addLater = WMCreateButton(box, WBTSlideSwitch);
 		WMSetButtonText(us.addLater, _("The password chosen at the first login"));
 		WMSetButtonAction(us.addLater, addLaterChanged, NULL);
 		WMAddBoxWidget(box, us.addLater, False, True);
@@ -16830,7 +16824,7 @@ static WMTextField *appField(WMFrame *frame, const char *text, int y, int w)
 
 static WMButton *appSwitch(WMFrame *frame, const char *text, int y, WMAction *action)
 {
-	WMButton *b = WMCreateButton(frame, WBTSwitch);
+	WMButton *b = WMCreateButton(frame, WBTSlideSwitch);
 
 	(void)y;
 	WMSetButtonText(b, text);
@@ -20046,10 +20040,10 @@ static void createDisplays(void)
 	dp.monitorL = rowLabel(panel, _("Display"));
 	dp.monitor = WMCreatePopUpButton(panel);
 	WMSetPopUpButtonAction(dp.monitor, monitorChosen, NULL);
-	dp.use = WMCreateButton(panel, WBTSwitch);
+	dp.use = WMCreateButton(panel, WBTSlideSwitch);
 	WMSetButtonText(dp.use, _("Use this display"));
 	WMSetButtonAction(dp.use, useChanged, NULL);
-	dp.primary = WMCreateButton(panel, WBTSwitch);
+	dp.primary = WMCreateButton(panel, WBTSlideSwitch);
 	WMSetButtonText(dp.primary, _("Primary display (the Dock, fullscreen games)"));
 	WMSetButtonAction(dp.primary, primaryChanged, NULL);
 	dp.orientL = rowLabel(panel, _("Orientation"));

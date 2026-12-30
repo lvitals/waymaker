@@ -1247,6 +1247,9 @@ msgstr "%d הפריטים שבאשפה יימחקו לצמיתות."
 msgid "Can not empty %s: %s"
 msgstr "לא ניתן לרוקן את %s: %s"
 
+msgid "switch"
+msgstr "מתג"
+
 msgid "check box"
 msgstr "תיבת סימון"
 

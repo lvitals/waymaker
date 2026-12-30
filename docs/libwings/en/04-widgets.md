@@ -54,7 +54,8 @@ Types (`WMButtonType`):
 |---|---|
 | `WBTMomentaryPush` | a push button |
 | `WBTPushOnPushOff`, `WBTToggle`, `WBTOnOff` | stays pressed until pressed again |
-| `WBTSwitch` | a check box with its text |
+| `WBTSwitch` | a check box with its text: an option of a dialog, items of a set |
+| `WBTSlideSwitch` | a switch (the knob that slides) with its text: a setting that takes effect at once; wider than the check box |
 | `WBTRadio` | a radio button (group them with `WMGroupButtons`) |
 | `WBTTriState` | a check box with a mixed state (`WMSetButtonSelected(b, -1)`) |
 | `WBTMomentaryChange`, `WBTMomentaryLight` | change their image or light while pressed |

@@ -806,8 +806,8 @@ void preferences_show(void)
 	names[n + 1] = NULL;
 	prefs->publish = panel_choice(prefs->panel, _("Publish keys to"), names, chosen, publishChosen, NULL);
 	wfree(names);
-	panel_check(prefs->panel, _("Automatically retrieve keys from key servers"), ks.retrieve, retrieveChosen, NULL);
-	panel_check(prefs->panel, _("Automatically synchronize modified keys with key servers"), autoSync(), syncChosen, NULL);
+	panel_switch(prefs->panel, _("Automatically retrieve keys from key servers"), ks.retrieve, retrieveChosen, NULL);
+	panel_switch(prefs->panel, _("Automatically synchronize modified keys with key servers"), autoSync(), syncChosen, NULL);
 	panel_on_close(prefs->panel, prefsClosed, prefs);
 	panel_show(prefs->panel);
 }

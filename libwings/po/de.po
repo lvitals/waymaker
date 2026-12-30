@@ -1247,6 +1247,9 @@ msgstr "Die %d Objekte im Papierkorb werden endgültig gelöscht."
 msgid "Can not empty %s: %s"
 msgstr "%s kann nicht geleert werden: %s"
 
+msgid "switch"
+msgstr "Schalter"
+
 msgid "check box"
 msgstr "Kontrollkästchen"
 

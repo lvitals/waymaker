@@ -151,7 +151,19 @@ int audio_event_shown(const char *line);
  * a second, named "Peak detect" so that mixers leave it out); its output
  * to read, -1 when it cannot start. audio_meter_level: the loudest of
  * those samples in percent. audio_meter_stop ends it.
+ *
+ * audio_meter_follow: the level to show, in percent of a scale of decibels
+ * (AUDIO_METER_RANGE of them): the loudness of the samples since the last
+ * call evened out in time, so that it follows a voice without trembling.
+ * The AudioMeter starts zeroed.
  */
+#define AUDIO_METER_RATE 8000	/* samples a second */
+#define AUDIO_METER_RANGE 42.0	/* 8 bits hold no less */
+typedef struct AudioMeter {
+	double power;	/* the mean square, 1: the loudest tone */
+	int shown;
+} AudioMeter;
+int audio_meter_follow(AudioMeter *m, const unsigned char *samples, size_t n);
 int audio_meter_start(const char *source);
 int audio_meter_level(const unsigned char *samples, size_t n);
 void audio_meter_stop(void);

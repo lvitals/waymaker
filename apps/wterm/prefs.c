@@ -339,7 +339,7 @@ static void switched(WMWidget *self, void *data)
 /* a switch: at the left edge under the title of its section, or after a row's control */
 static WMButton *toggle(WMBox *box, const char *text, const char *key, Bool value, const char *balloon)
 {
-	WMButton *b = WMCreateButton(box, WBTSwitch);
+	WMButton *b = WMCreateButton(box, WBTSlideSwitch);
 
 	help(b, balloon);
 	WMSetButtonText(b, text);

@@ -462,6 +462,82 @@ static void drawSwitch(WMPainter *p, int x, int y, void *data)
 			    (opaque(ink.field1) * 7919u) ^ (ink.soft ? 0x5a5a5a5au : 0u));
 }
 
+/* --- the sliding switch -------------------------------------------------- */
+
+#define SLIDE_W 30
+#define SLIDE_H 16
+
+typedef struct {
+	Bool on, dimmed;
+	W_ShaderCache cache;
+} Slide;
+
+typedef struct {
+	Bool on, soft;	/* soft: a pill and a round knob, else square ones */
+	Rgb track0, track1, border, knob0, knob1, knobEdge;
+} SlideInk;
+
+/* how far outside (inside: negative) a rectangle of that half size and corner, around 0,0 */
+static double roundRectDistance(double px, double py, double halfW, double halfH, double r)
+{
+	double qx = fabs(px) - halfW + r, qy = fabs(py) - halfH + r;
+	double ox = WMAX(qx, 0), oy = WMAX(qy, 0);
+
+	return sqrt(ox * ox + oy * oy) + WMIN(WMAX(qx, qy), 0) - r;
+}
+
+/* the track, the knob at its right when on */
+static uint32_t shadeSlide(double u, double v, void *data)
+{
+	const SlideInk *ink = data;
+	double px = u - SLIDE_W / 2.0, py = v - SLIDE_H / 2.0, t = (v - 1) / (SLIDE_H - 2);
+	double d = roundRectDistance(px, py, 14, 7, ink->soft ? 7 : 2.5), k;
+
+	if (d > 0)
+		return CLEAR;
+	k = roundRectDistance(px - (ink->on ? 7 : -7), py, 5.5, 5.5, ink->soft ? 5.5 : 1.5);
+	if (k <= 0)
+		return k > -0.8 ? opaque(ink->knobEdge) : opaque(mix(ink->knob0, ink->knob1, t));
+	return d > -1.0 ? opaque(ink->border) : opaque(mix(ink->track0, ink->track1, t));
+}
+
+static void drawSlide(WMPainter *p, int x, int y, void *data)
+{
+	Slide *look = data;
+	WMScreen *scr = p->screen;
+	SlideInk ink;
+	Rgb base = rgb(scr ? W_ColorToPixel(scr->base) : 0xffffffffu);
+	Rgb text = rgb(scr ? W_ColorToPixel(scr->text) : 0xff000000u);
+	Rgb face = rgb(scr ? W_ColorToPixel(scr->gray) : 0xffaeaaaeu), track;
+
+	ink.on = look->on;
+	ink.soft = scr && scr->look.soft;
+	if (!look->on)
+		track = mix(base, text, 0.25);
+	else if (scr && (ink.soft || !WMIsColorEqualToColor(scr->control, scr->gray)))
+		track = rgb(W_ColorToPixel(scr->accent));
+	else	/* the classic palette has no accent: WINGs' dark gray, as the progress indicator */
+		track = mix(face, rgb(scr ? W_ColorToPixel(scr->darkGray) : 0xff515551u), 0.85);
+	ink.track0 = look->on ? mix(track, WHITE, 0.12) : mix(track, BLACK, 0.06);
+	ink.track1 = track;
+	ink.border = look->on ? mix(track, BLACK, 0.2) : mix(base, text, 0.4);
+	ink.knob0 = WHITE;
+	ink.knob1 = mix(WHITE, BLACK, 0.08);
+	ink.knobEdge = mix(track, BLACK, 0.25);
+	if (look->dimmed) {
+		/* toward the face under it: still on or off, not to be moved */
+		ink.track0 = mix(ink.track0, face, 0.6);
+		ink.track1 = mix(ink.track1, face, 0.6);
+		ink.border = mix(ink.border, face, 0.6);
+		ink.knob0 = mix(ink.knob0, face, 0.5);
+		ink.knob1 = mix(ink.knob1, face, 0.5);
+		ink.knobEdge = mix(ink.knobEdge, face, 0.6);
+	}
+	W_PaintCachedShader(p, x, y, SLIDE_W, SLIDE_H, shadeSlide, &ink, &look->cache,
+			    opaque(ink.track1) ^ (opaque(ink.border) * 31u) ^ (opaque(ink.knob0) * 1009u) ^
+			    (ink.soft ? 0x5a5a5a5au : 0u));
+}
+
 void W_PaintBranchArrow(WMPainter *p, WMColor *color, int x, int y)
 {
 	uint32_t c = W_ColorToPixel(color);
@@ -546,6 +622,13 @@ void W_InstallVectorIcons(WMScreen *scr)
 	setDraw(scr->sysImages[W_SYSIMG_TRISTATE_OFF], drawSwitch, &triOff);
 	setDraw(scr->sysImages[W_SYSIMG_TRISTATE_ON], drawSwitch, &triOn);
 	setDraw(scr->sysImages[W_SYSIMG_TRISTATE_TRI], drawSwitch, &triMixed);
+	static Slide slideOff = { .on = False }, slideOn = { .on = True };
+	static Slide slideOffDim = { .on = False, .dimmed = True }, slideOnDim = { .on = True, .dimmed = True };
+
+	setDraw(scr->sysImages[W_SYSIMG_SLIDE_OFF], drawSlide, &slideOff);
+	setDraw(scr->sysImages[W_SYSIMG_SLIDE_ON], drawSlide, &slideOn);
+	setDraw(scr->sysImages[W_SYSIMG_SLIDE_OFF_DIM], drawSlide, &slideOffDim);
+	setDraw(scr->sysImages[W_SYSIMG_SLIDE_ON_DIM], drawSlide, &slideOnDim);
 	setDraw(scr->sysImages[W_SYSIMG_BUTTON_ARROW], drawReturnArrow, scr);
 	setDraw(scr->sysImages[W_SYSIMG_BUTTON_ARROW_PUSHED], drawReturnArrow, scr);
 }

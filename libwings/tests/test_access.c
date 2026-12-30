@@ -180,6 +180,20 @@ static void testDescribe(void)
 	s = WMDescribeWidget(sw);
 	CHECK_STR(s, "Large Text, check box, checked");
 	wfree(s);
+	sw = WMCreateButton(win, WBTSlideSwitch);
+	WMSetButtonText(sw, "Bluetooth");
+	s = WMDescribeWidget(sw);
+	CHECK_STR(s, "Bluetooth, switch, off");
+	wfree(s);
+	/* its knob, then its text clicked; past them nothing */
+	WMResizeWidget(sw, 400, 20);
+	WMMapWidget(sw);
+	tClick(sw, 5, 10);
+	CHECK_INT(WMGetButtonSelected(sw), 1);
+	tClick(sw, 40, 10);
+	CHECK_INT(WMGetButtonSelected(sw), 0);
+	tClick(sw, 390, 10);
+	CHECK_INT(WMGetButtonSelected(sw), 0);
 	/* the focus said aloud, through the program set */
 	W_SetSpeechProgram("true");
 	CHECK(WMSpeechAvailable());

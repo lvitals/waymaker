@@ -114,6 +114,7 @@ WMBox *panel_box(Panel *p);	/* its column: a widget of one's own added in it */
 WMButton *panel_button(WMBox *row, const char *text, WMAction *action, void *data);
 WMMenuItem *panel_action(Panel *p, const char *title, WMAction *action, void *data);	/* in its menu button; title NULL: a separator */
 WMButton *panel_check(Panel *p, const char *label, Bool on, WMAction *action, void *data);
+WMButton *panel_switch(Panel *p, const char *label, Bool on, WMAction *action, void *data);
 /* a check with an arrow: the checks under it (panel_leaf) shown or hidden; open: shown at first */
 typedef struct PanelBranch PanelBranch;
 WMButton *panel_branch(Panel *p, const char *label, Bool on, Bool open, WMAction *action, void *data, PanelBranch **branch);

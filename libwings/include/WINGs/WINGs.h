@@ -303,12 +303,13 @@ typedef enum {
 	WBTMomentaryPush = 0,
 	WBTPushOnPushOff = 1,
 	WBTToggle = 2,
-	WBTSwitch = 3,
+	WBTSwitch = 3,	/* a check box */
 	WBTRadio = 4,
 	WBTMomentaryChange = 5,
 	WBTOnOff = 6,
 	WBTMomentaryLight = 7,
-	WBTTriState = 8
+	WBTTriState = 8,
+	WBTSlideSwitch = 9	/* a switch: a knob that slides, for a setting that is on or off at once */
 } WMButtonType;
 
 typedef enum {

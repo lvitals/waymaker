@@ -1247,6 +1247,9 @@ msgstr "Les %d éléments de la corbeille seront supprimés définitivement."
 msgid "Can not empty %s: %s"
 msgstr "Impossible de vider %s : %s"
 
+msgid "switch"
+msgstr "interrupteur"
+
 msgid "check box"
 msgstr "case à cocher"
 

@@ -161,37 +161,6 @@ static int itemAtPoint(TabBar *bar, int x, int y, Bool *onClose)
 	return -1;
 }
 
-/* s in w at most, ended by an ellipsis when it is longer: its width */
-static int paintFitting(WMPainter *p, WMFont *font, WMColor *color, int x, int y, int w, const char *s)
-{
-	static const char ellipsis[] = "\xe2\x80\xa6";
-	int len = (int)strlen(s), fit = 0, i = 0, ew;
-	char *line;
-
-	if (w <= 0 || len == 0)
-		return 0;
-	if (WMWidthOfString(font, s, len) <= w) {
-		WMPaintString(p, font, color, x, y, s, len);
-		return WMWidthOfString(font, s, len);
-	}
-	ew = WMWidthOfString(font, ellipsis, 3);
-	while (i < len) {
-		unsigned cp;
-		int n = wutf8_decode(s + i, (size_t)(len - i), &cp);
-
-		if (n <= 0 || WMWidthOfString(font, s, i + n) > w - ew)
-			break;
-		i += n;
-		fit = i;
-	}
-	line = wmalloc((size_t)fit + 4);
-	memcpy(line, s, (size_t)fit);
-	memcpy(line + fit, ellipsis, 4);
-	WMPaintString(p, font, color, x, y, line, fit + 3);
-	wfree(line);
-	return WMWidthOfString(font, s, fit) + ew;
-}
-
 /* a colour over the face, a little of the text's in it (the pointer over a tab, its close button) */
 static WMColor *tint(WMScreen *scr, unsigned short alpha)
 {
@@ -231,9 +200,9 @@ static void paintItem(TabBar *bar, WMPainter *p, int i, int x)
 
 		WMPaintPixmap(p, it->icon, x + PAD_L + (ICON - (int)s.width) / 2, (h - (int)s.height) / 2);
 	}
-	used = paintFitting(p, font, ink, tx, ty, tw, it->title);
+	used = W_PaintFittingString(p, font, ink, tx, ty, tw, it->title);
 	if (it->detail && *it->detail && used + GAP < tw)
-		paintFitting(p, font, dim, tx + used + GAP, ty, tw - used - GAP, it->detail);
+		W_PaintFittingString(p, font, dim, tx + used + GAP, ty, tw - used - GAP, it->detail);
 	/* the close button: on the one selected and under the pointer; a dot
 	 * on a changed one, the button when the pointer is over it */
 	if (selected || over || it->modified) {

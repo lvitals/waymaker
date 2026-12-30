@@ -1541,14 +1541,14 @@ WMMenuItem *panel_action(Panel *p, const char *title, WMAction *action, void *da
 	return WMAddMenuItem(p->menu, title, action, data);
 }
 
-WMButton *panel_check(Panel *p, const char *label, Bool on, WMAction *action, void *data)
+static WMButton *toggleRow(Panel *p, WMButtonType type, const char *label, Bool on, WMAction *action, void *data)
 {
 	WMBox *card = cardOf(p), *row = WMCreateRowBox(card);
 	WMButton *b;
 
 	panel_plain(row);
 	panel_indent(p, row);
-	b = WMCreateButton(row, WBTSwitch);
+	b = WMCreateButton(row, type);
 	panel_plain(b);
 	WMSetButtonText(b, label);
 	WMSetButtonSelected(b, on);
@@ -1557,6 +1557,17 @@ WMButton *panel_check(Panel *p, const char *label, Bool on, WMAction *action, vo
 	WMMapSubwidgets(row);
 	WMAddBoxWidget(card, row, False, True);
 	return b;
+}
+
+WMButton *panel_check(Panel *p, const char *label, Bool on, WMAction *action, void *data)
+{
+	return toggleRow(p, WBTSwitch, label, on, action, data);
+}
+
+/* a setting that takes effect as it is clicked */
+WMButton *panel_switch(Panel *p, const char *label, Bool on, WMAction *action, void *data)
+{
+	return toggleRow(p, WBTSlideSwitch, label, on, action, data);
 }
 
 /* --- a branch: a check with an arrow, the checks under it shown or hidden by the arrow ------------- */

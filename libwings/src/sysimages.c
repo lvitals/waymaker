@@ -353,6 +353,48 @@ static const char *const CHECK_MARK[] = {
 };
 
 
+/* the sliding switch (WBTSlideSwitch): the pill, its knob at the left (off) or at the right (on) */
+#define SLIDE_SWITCH_WIDTH 	30
+#define SLIDE_SWITCH_HEIGHT 	16
+
+static const char *const SLIDE_SWITCH_OFF[] = {
+	"==============================",
+	"=====####################=====",
+	"====######..............##====",
+	"===###    ##..............#===",
+	"==##        #..............#==",
+	"=###        #..............##=",
+	"=##          #..............#=",
+	"=##          #..............#=",
+	"=##          #..............#=",
+	"=##          #..............#=",
+	"=###        #..............##=",
+	"==##        #..............#==",
+	"===###    ##..............#===",
+	"====######..............##====",
+	"=====####################=====",
+	"=============================="
+};
+
+static const char *const SLIDE_SWITCH_ON[] = {
+	"==============================",
+	"=====%%%%%%%%%%%%%%%%%%%%=====",
+	"====%%%%%%%%%%%%%%%%%%%%%%====",
+	"===%%%%%%%%%%%%%%%%%    %%%===",
+	"==%%%%%%%%%%%%%%%%        %%==",
+	"=%%%%%%%%%%%%%%%%%        %%%=",
+	"=%%%%%%%%%%%%%%%%          %%=",
+	"=%%%%%%%%%%%%%%%%          %%=",
+	"=%%%%%%%%%%%%%%%%          %%=",
+	"=%%%%%%%%%%%%%%%%          %%=",
+	"=%%%%%%%%%%%%%%%%%        %%%=",
+	"==%%%%%%%%%%%%%%%%        %%==",
+	"===%%%%%%%%%%%%%%%%%    %%%===",
+	"====%%%%%%%%%%%%%%%%%%%%%%====",
+	"=====%%%%%%%%%%%%%%%%%%%%=====",
+	"=============================="
+};
+
 #include "../data/Images.xpm"
 #include "../data/defaultIcon.xpm"
 
@@ -379,7 +421,11 @@ const W_SysImage W_SysImages[W_SYSIMG_COUNT] = {
 	IMG(HI_SCROLLER_ARROW_RIGHT, SCROLLER_ARROW_RIGHT_WIDTH, SCROLLER_ARROW_RIGHT_HEIGHT, 1),
 	IMG(POPUP_INDICATOR, POPUP_INDICATOR_WIDTH, POPUP_INDICATOR_HEIGHT, 1),
 	IMG(PULLDOWN_INDICATOR, PULLDOWN_INDICATOR_WIDTH, PULLDOWN_INDICATOR_HEIGHT, 1),
-	IMG(CHECK_MARK, CHECK_MARK_WIDTH, CHECK_MARK_HEIGHT, 1)
+	IMG(CHECK_MARK, CHECK_MARK_WIDTH, CHECK_MARK_HEIGHT, 1),
+	IMG(SLIDE_SWITCH_OFF, SLIDE_SWITCH_WIDTH, SLIDE_SWITCH_HEIGHT, 1),
+	IMG(SLIDE_SWITCH_ON, SLIDE_SWITCH_WIDTH, SLIDE_SWITCH_HEIGHT, 1),
+	IMG(SLIDE_SWITCH_OFF, SLIDE_SWITCH_WIDTH, SLIDE_SWITCH_HEIGHT, 1),
+	IMG(SLIDE_SWITCH_ON, SLIDE_SWITCH_WIDTH, SLIDE_SWITCH_HEIGHT, 1)
 };
 
 char **W_ImagesXPM(void)

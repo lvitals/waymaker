@@ -1278,7 +1278,7 @@ static void create_contents(void)
 	WMMapWidget(bp.box);
 
 	row = WMCreateRowBox(bp.box);
-	bp.power = WMCreateButton(bp.host, WBTSwitch);
+	bp.power = WMCreateButton(bp.host, WBTSlideSwitch);
 	WMSetButtonText(bp.power, _("Bluetooth"));
 	WMSetButtonAction(bp.power, power_toggle, NULL);
 	WMAddBoxWidget(row, bp.power, False, False);
@@ -1287,7 +1287,7 @@ static void create_contents(void)
 	WMSetWidgetPreferredSize(bp.state, (unsigned)WMLettersWidth(bp.font, STATE_LETTERS), 0);
 	WMAddBoxWidget(row, bp.state, True, True);
 	WMAddBoxWidget(bp.box, row, False, True);
-	bp.visible = WMCreateButton(bp.host, WBTSwitch);
+	bp.visible = WMCreateButton(bp.host, WBTSlideSwitch);
 	WMSetButtonText(bp.visible, _("Visible"));
 	WMSetButtonAction(bp.visible, visible_toggle, NULL);
 	WMSetBalloonTextForView(_("Other devices can find this computer while it is on"), WMWidgetView(bp.visible));

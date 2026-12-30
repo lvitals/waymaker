@@ -1247,6 +1247,9 @@ msgstr "Los %d elementos de la papelera se eliminarán definitivamente."
 msgid "Can not empty %s: %s"
 msgstr "No se puede vaciar %s: %s"
 
+msgid "switch"
+msgstr "interruptor"
+
 msgid "check box"
 msgstr "casilla de verificación"
 

@@ -115,6 +115,13 @@ static void paintButton(WMView *view, WMPainter *p, void *data)
 			offset = 1;
 		}
 	}
+	/* a disabled switch: dimmed, on or off as it is (unless given pictures of its own) */
+	if (!bPtr->flags.enabled && bPtr->flags.dimsWhenDisabled) {
+		if (image == W_SysPixmap(scr, W_SYSIMG_SLIDE_OFF))
+			image = W_SysPixmap(scr, W_SYSIMG_SLIDE_OFF_DIM);
+		else if (image == W_SysPixmap(scr, W_SYSIMG_SLIDE_ON))
+			image = W_SysPixmap(scr, W_SYSIMG_SLIDE_ON_DIM);
+	}
 	if (bPtr->flags.pushed) {
 		if (bPtr->flags.pushIn) {
 			relief = WRPushed;
@@ -221,7 +228,8 @@ static Bool contentAt(Button *bPtr, int x, int y)
 
 	if (x < 0 || y < 0 || x >= vw || y >= vh)
 		return False;
-	if ((bPtr->flags.type != WBTSwitch && bPtr->flags.type != WBTRadio && bPtr->flags.type != WBTTriState) ||
+	if ((bPtr->flags.type != WBTSwitch && bPtr->flags.type != WBTRadio && bPtr->flags.type != WBTTriState &&
+	     bPtr->flags.type != WBTSlideSwitch) ||
 	    bPtr->flags.bordered || bPtr->flags.alignment != WALeft || bPtr->flags.imagePosition != WIPLeft ||
 	    bPtr->image == NULL)
 		return True;
@@ -437,6 +445,12 @@ WMButton *WMCreateButton(WMWidget *parent, WMButtonType type)
 		bPtr->image = WMRetainPixmap(W_SysPixmap(scr, W_SYSIMG_CHECK_OFF));
 		bPtr->altImage = WMRetainPixmap(W_SysPixmap(scr, W_SYSIMG_CHECK_ON));
 		break;
+	case WBTSlideSwitch:
+		bPtr = WMCreateCustomButton(parent, WBBStateChangeMask);
+		bPtr->flags.bordered = 0;
+		bPtr->image = WMRetainPixmap(W_SysPixmap(scr, W_SYSIMG_SLIDE_OFF));
+		bPtr->altImage = WMRetainPixmap(W_SysPixmap(scr, W_SYSIMG_SLIDE_ON));
+		break;
 	case WBTRadio:
 		bPtr = WMCreateCustomButton(parent, WBBStateChangeMask);
 		bPtr->flags.bordered = 0;
@@ -463,7 +477,7 @@ WMButton *WMCreateButton(WMWidget *parent, WMButtonType type)
 		WMSetButtonText(bPtr, "Radio");
 		bPtr->flags.alignment = WALeft;
 		bPtr->flags.imagePosition = WIPLeft;
-	} else if (type == WBTSwitch || type == WBTTriState) {
+	} else if (type == WBTSwitch || type == WBTTriState || type == WBTSlideSwitch) {
 		W_ResizeView(bPtr->view, DEFAULT_SWITCH_WIDTH, DEFAULT_SWITCH_HEIGHT);
 		WMSetButtonText(bPtr, "Switch");
 		bPtr->flags.alignment = WALeft;

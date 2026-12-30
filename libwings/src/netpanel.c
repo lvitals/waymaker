@@ -959,7 +959,7 @@ static void edit_open(const char *uuid, const char *name)
 	snprintf(title, sizeof(title), _("Settings of %s"), name);
 	WMSetWindowTitle(ed.win, title);
 	box = WMCreateWindowBox(ed.win);
-	ed.autoconnect = WMCreateButton(box, WBTSwitch);
+	ed.autoconnect = WMCreateButton(box, WBTSlideSwitch);
 	WMSetButtonText(ed.autoconnect, _("Connect automatically"));
 	WMSetButtonSelected(ed.autoconnect, ed.was.autoconnect);
 	WMAddBoxWidget(box, ed.autoconnect, False, True);
@@ -1784,7 +1784,7 @@ static void create_contents(void)
 	f = page(_("Wi-Fi"), NETPANEL_WIFI);
 	box = np.pageBox[NETPANEL_WIFI];
 	row = WMCreateRowBox(box);
-	np.radio = WMCreateButton(f, WBTSwitch);
+	np.radio = WMCreateButton(f, WBTSlideSwitch);
 	WMSetButtonText(np.radio, _("Wi-Fi"));
 	WMSetButtonAction(np.radio, radio_toggle, NULL);
 	WMAddBoxWidget(row, np.radio, False, False);

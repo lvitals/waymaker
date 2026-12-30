@@ -120,13 +120,18 @@ static void paintPopUpButton(WMView *view, WMPainter *p, void *data)
 	if (room)
 		paintItemImage(p, WMGetFromArray(bPtr->items, bPtr->selectedItemIndex), TEXT_LEAD, 0, h);
 	if (caption) {
-		/* left of the indicator: a caption written from right to left ends beside it */
+		WMColor *ink = bPtr->flags.enabled ? scr->text : scr->disabledText;
+		int textW = w - TEXT_LEAD - room - TEXT_TO_INDICATOR - (int)is.width - INDICATOR_EDGE;
+		int textY = (h - (int)WMFontHeight(scr->normalFont)) / 2;
+
+		/* left of the indicator, cut with an ellipsis when it is wider: a caption written from right to left ends beside it */
 		WMPainterPushClip(p, 2 * W_RELIEF_LEAD, 2 * W_RELIEF_LEAD, (unsigned)(w - 4 * W_RELIEF_LEAD),
 				  (unsigned)(h - 4 * W_RELIEF_LEAD));
-		WMPaintText(p, scr->normalFont, bPtr->flags.enabled ? scr->text : scr->disabledText, TEXT_LEAD + room,
-			    (h - (int)WMFontHeight(scr->normalFont)) / 2,
-			    w - TEXT_LEAD - room - TEXT_TO_INDICATOR - (int)is.width - INDICATOR_EDGE, WALeft, False,
-			    caption, (int)strlen(caption));
+		if (WMWidthOfString(scr->normalFont, caption, (int)strlen(caption)) > textW)
+			W_PaintFittingString(p, scr->normalFont, ink, TEXT_LEAD + room, textY, textW, caption);
+		else
+			WMPaintText(p, scr->normalFont, ink, TEXT_LEAD + room, textY, textW, WALeft, False, caption,
+				    (int)strlen(caption));
 		WMPainterPopClip(p);
 	}
 	if (scr->look.soft) {

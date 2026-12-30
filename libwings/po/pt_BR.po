@@ -1028,6 +1028,9 @@ msgstr "Incluir o ponteiro"
 msgid "Share"
 msgstr "Compartilhar"
 
+msgid "switch"
+msgstr "interruptor"
+
 msgid "check box"
 msgstr "caixa de seleção"
 

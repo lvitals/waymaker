@@ -215,12 +215,13 @@ static void paintItem(List *lPtr, WMPainter *p, int i, int y, int x0, int width,
 			lPtr->draw(lPtr, i, p, item->text, state, &rect);
 		WMPainterPopClip(p);
 	} else {
+		int lead = W_TEXT_INSET + (insetSelection(lPtr) || scr->look.soft ? LIT_INSET_X : 0);
+
 		WMPainterPushClip(p, x0, y, (unsigned)width, (unsigned)lPtr->itemHeight);
 		paintRowBack(lPtr, p, selected, x0, y, width, lPtr->itemHeight);
-		WMPaintString(p, scr->normalFont,
-			      W_ListItemTextColor(scr, (item->disabled ? WLDSDisabled : 0) | (selected ? WLDSSelected : 0)),
-			      x0 + W_TEXT_INSET + (insetSelection(lPtr) || scr->look.soft ? LIT_INSET_X : 0), y, item->text,
-			      (int)strlen(item->text));
+		W_PaintFittingString(p, scr->normalFont,
+				     W_ListItemTextColor(scr, (item->disabled ? WLDSDisabled : 0) | (selected ? WLDSSelected : 0)),
+				     x0 + lead, y, width - 2 * lead, item->text);
 		WMPainterPopClip(p);
 	}
 	if (focused && i == lPtr->lastClicked)

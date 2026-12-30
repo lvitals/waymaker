@@ -143,6 +143,40 @@ static void testBalanceAndLevel(void)
 	CHECK_INT(audio_meter_level(loud + 2, 1), 56);
 }
 
+/* the level shown: still under a steady noise, whatever its peaks; up quickly, down slowly */
+static void testMeter(void)
+{
+	AudioMeter m = { 0, 0 };
+	unsigned char buf[240];
+	unsigned seed = 1;
+	int i, k, level = 0, low = 100, high = 0;
+
+	memset(buf, 128, sizeof(buf));
+	CHECK_INT(audio_meter_follow(&m, buf, sizeof(buf)), 0);
+	for (k = 0; k < 100; k++) {
+		/* every other 30 ms twice as loud */
+		for (i = 0; i < (int)sizeof(buf); i++) {
+			seed = seed * 1103515245u + 12345u;
+			buf[i] = (unsigned char)(128 + ((int)(seed >> 16 & 63) - 32) * (k % 2 + 1));
+		}
+		level = audio_meter_follow(&m, buf, sizeof(buf));
+		if (k > 30) {
+			low = level < low ? level : low;
+			high = level > high ? level : high;
+		}
+	}
+	CHECK(low > 50 && high < 100 && high - low <= 8);
+	memset(buf, 128, sizeof(buf));
+	CHECK(audio_meter_follow(&m, buf, sizeof(buf)) >= level - 5);
+	for (k = 0; k < 300; k++)
+		level = audio_meter_follow(&m, buf, sizeof(buf));
+	CHECK_INT(level, 0);
+	memset(buf, 255, sizeof(buf));
+	for (k = 0; k < 10; k++)
+		level = audio_meter_follow(&m, buf, sizeof(buf));
+	CHECK_INT(level, 100);
+}
+
 static void testAscii(void)
 {
 	char b[32];
@@ -280,6 +314,7 @@ int main(void)
 	RUN(testParse);
 	RUN(testCards);
 	RUN(testBalanceAndLevel);
+	RUN(testMeter);
 	RUN(testAscii);
 	RUN(testEventShown);
 	RUN(testPictures);

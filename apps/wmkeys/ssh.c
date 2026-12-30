@@ -819,7 +819,7 @@ static void sshOpen(Place *p, int i)
 	WMMapSubwidgets(row);
 
 	panel_tab(kp->panel, _("Remote Access"));
-	kp->remote = panel_check(kp->panel, _("Allow access remotely with this key"), authorized(k), remoteChosen, kp);
+	kp->remote = panel_switch(kp->panel, _("Allow access remotely with this key"), authorized(k), remoteChosen, kp);
 	if (k->path) {
 		row = panel_row(kp->panel);
 		{

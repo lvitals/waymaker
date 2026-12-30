@@ -1058,6 +1058,36 @@ void WMPaintText(WMPainter *p, WMFont *font, WMColor *color, int x, int y, int w
 	}
 }
 
+int W_PaintFittingString(WMPainter *p, WMFont *font, WMColor *color, int x, int y, int w, const char *s)
+{
+	static const char ellipsis[] = "\xe2\x80\xa6";
+	int len = (int)strlen(s), fit = 0, i = 0, ew;
+	char *line;
+
+	if (w <= 0 || len == 0)
+		return 0;
+	if (WMWidthOfString(font, s, len) <= w) {
+		WMPaintString(p, font, color, x, y, s, len);
+		return WMWidthOfString(font, s, len);
+	}
+	ew = WMWidthOfString(font, ellipsis, 3);
+	while (i < len) {
+		unsigned cp;
+		int n = wutf8_decode(s + i, (size_t)(len - i), &cp);
+
+		if (n <= 0 || WMWidthOfString(font, s, i + n) > w - ew)
+			break;
+		i += n;
+		fit = i;
+	}
+	line = wmalloc((size_t)fit + 4);
+	memcpy(line, s, (size_t)fit);
+	memcpy(line + fit, ellipsis, 4);
+	WMPaintString(p, font, color, x, y, line, fit + 3);
+	wfree(line);
+	return WMWidthOfString(font, s, fit) + ew;
+}
+
 char *W_ElidedMiddle(WMFont *font, const char *text, int width)
 {
 	static const char ellipsis[] = "\xe2\x80\xa6";

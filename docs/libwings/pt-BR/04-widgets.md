@@ -54,7 +54,8 @@ Tipos (`WMButtonType`):
 |---|---|
 | `WBTMomentaryPush` | um botão de apertar |
 | `WBTPushOnPushOff`, `WBTToggle`, `WBTOnOff` | fica apertado até ser apertado de novo |
-| `WBTSwitch` | uma caixa de seleção com o texto |
+| `WBTSwitch` | uma caixa de seleção com o texto: uma opção de um diálogo, itens de um conjunto |
+| `WBTSlideSwitch` | um interruptor (o botão que desliza) com o texto: um ajuste que vale na hora; mais largo que a caixa |
 | `WBTRadio` | um botão de opção (agrupe com `WMGroupButtons`) |
 | `WBTTriState` | uma caixa de seleção com estado misto (`WMSetButtonSelected(b, -1)`) |
 | `WBTMomentaryChange`, `WBTMomentaryLight` | mudam a imagem ou acendem enquanto apertados |

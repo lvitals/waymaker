@@ -10,6 +10,15 @@ msgstr ""
 msgid "not checked"
 msgstr ""
 
+msgid "switch"
+msgstr ""
+
+msgid "on"
+msgstr ""
+
+msgid "off"
+msgstr ""
+
 msgid "radio button"
 msgstr ""
 
@@ -20,12 +29,6 @@ msgid "not selected"
 msgstr ""
 
 msgid "toggle button"
-msgstr ""
-
-msgid "on"
-msgstr ""
-
-msgid "off"
 msgstr ""
 
 msgid "button"
@@ -92,36 +95,6 @@ msgid "Type a password."
 msgstr ""
 
 msgid "The password could not be set (no crypt)."
-msgstr ""
-
-msgid "No error"
-msgstr ""
-
-msgid "The file cannot be opened"
-msgstr ""
-
-msgid "Not an archive of a known format"
-msgstr ""
-
-msgid "The archive is damaged"
-msgstr ""
-
-msgid "The archive uses a compression or encryption that cannot be read"
-msgstr ""
-
-msgid "The entry is too large"
-msgstr ""
-
-msgid "Not enough memory"
-msgstr ""
-
-msgid "The archive cannot be written"
-msgstr ""
-
-msgid "Invalid argument"
-msgstr ""
-
-msgid "Unknown error"
 msgstr ""
 
 msgid "Headset"
@@ -499,13 +472,22 @@ msgstr ""
 msgid "UDisks2 could not be asked"
 msgstr ""
 
-msgid "Comic book (ZIP)"
+msgid "Dial and time"
 msgstr ""
 
-msgid "Comic book (tar)"
+msgid "Dial"
 msgstr ""
 
-msgid "Comic book (7z)"
+msgid "Clean dial"
+msgstr ""
+
+msgid "Time"
+msgstr ""
+
+msgid "Time with seconds"
+msgstr ""
+
+msgid "Time and date"
 msgstr ""
 
 msgid "Clock"
@@ -580,43 +562,67 @@ msgstr ""
 msgid "This computer has no Bluetooth adapter"
 msgstr ""
 
-msgid "The file is not a document of a known format"
+msgid "Cyan"
 msgstr ""
 
-msgid "The document is damaged"
+msgid "Amber"
 msgstr ""
 
-msgid "The document uses something that cannot be read yet"
+msgid "Red LED"
 msgstr ""
 
-msgid "This format cannot do that"
+msgid "Phosphor"
 msgstr ""
 
-msgid "The document cannot be written"
+msgid "Ice"
 msgstr ""
 
-msgid "Title"
+msgid "Violet"
 msgstr ""
 
-msgid "Author"
+msgid "Graphite"
 msgstr ""
 
-msgid "Subject"
+msgid "LCD"
 msgstr ""
 
-msgid "Keywords"
+msgid "Paper"
 msgstr ""
 
-msgid "Publisher"
+msgid "Theme"
 msgstr ""
 
-msgid "Language"
+msgid "Theme, light"
 msgstr ""
 
-msgid "Date"
+msgid "Theme, dark"
 msgstr ""
 
-msgid "Created with"
+msgid "Segments"
+msgstr ""
+
+msgid "Dot matrix"
+msgstr ""
+
+msgid "System font"
+msgstr ""
+
+msgid "Fine"
+msgstr ""
+
+msgid "Your own"
+msgstr ""
+
+msgid "The password has a character that cannot be used."
+msgstr ""
+
+msgid "The password cannot begin or end with a space here."
+msgstr ""
+
+msgid "The password is too long."
+msgstr ""
+
+msgid "The password has 8 to 63 characters."
 msgstr ""
 
 msgid "Disconnected"
@@ -646,13 +652,55 @@ msgstr ""
 msgid "Cable unplugged"
 msgstr ""
 
+msgid "wpa_cli did not run"
+msgstr ""
+
+msgid "wpa_supplicant's control socket is not this user's to use"
+msgstr ""
+
+msgid "wpa_supplicant refused it"
+msgstr ""
+
+msgid "wpa_supplicant did not add it"
+msgstr ""
+
+msgid "wpa_supplicant does not take that password (8 to 63 characters)"
+msgstr ""
+
 msgid "it did not work"
+msgstr ""
+
+msgid "\"%s\" did not finish connecting. The access point may have stopped answering (restarting it helps), or its password may have changed."
+msgstr ""
+
+msgid "the network did not answer"
+msgstr ""
+
+msgid "Wi-Fi Network"
+msgstr ""
+
+msgid "Try Again"
+msgstr ""
+
+msgid "Change Password..."
 msgstr ""
 
 msgid "%s asks for its password"
 msgstr ""
 
+msgid "wpa_supplicant cannot look for networks (its scan is stuck): it joins no other until restarted, as root: service netif restart %s"
+msgstr ""
+
+msgid "Connecting to %s (not kept: wpa_supplicant.conf needs update_config=1)"
+msgstr ""
+
+msgid "Connected to %s (not kept: wpa_supplicant.conf needs update_config=1)"
+msgstr ""
+
 msgid "Could not save the password: %s"
+msgstr ""
+
+msgid "NetworkManager did not keep it"
 msgstr ""
 
 msgid "Cancelled"
@@ -665,6 +713,9 @@ msgid "Wi-Fi Network Authentication"
 msgstr ""
 
 msgid "Enterprise Network"
+msgstr ""
+
+msgid "This network needs a user name and a certificate (WPA 802.1X). Set it up in wpa_supplicant's file, /etc/wpa_supplicant.conf."
 msgstr ""
 
 msgid "This network needs a user name and a certificate (WPA 802.1X). Set it up in the connection editor."
@@ -712,6 +763,69 @@ msgstr ""
 msgid "Connecting %s"
 msgstr ""
 
+msgid "Saved, but not in use until it connects again: %s"
+msgstr ""
+
+msgid "NetworkManager did not keep the password."
+msgstr ""
+
+msgid "Applying the settings of %s"
+msgstr ""
+
+msgid "Saved: the password is used the next time it connects"
+msgstr ""
+
+msgid "Wait: another change is being made."
+msgstr ""
+
+msgid "Type the address with its mask, as 192.168.0.10/24."
+msgstr ""
+
+msgid "The gateway is one address, as 192.168.0.1."
+msgstr ""
+
+msgid "The DNS servers are addresses, as 1.1.1.1, 8.8.8.8."
+msgstr ""
+
+msgid "Saving %s"
+msgstr ""
+
+msgid "Could not read the settings of %s"
+msgstr ""
+
+msgid "Settings of %s"
+msgstr ""
+
+msgid "Connect automatically"
+msgstr ""
+
+msgid "New password"
+msgstr ""
+
+msgid "Not changed"
+msgstr ""
+
+msgid "Automatic (DHCP)"
+msgstr ""
+
+msgid "Fixed address"
+msgstr ""
+
+msgid "IPv4 address"
+msgstr ""
+
+msgid "Gateway"
+msgstr ""
+
+msgid "DNS"
+msgstr ""
+
+msgid "From the network"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
 msgid "Could not keep the password for nmcli"
 msgstr ""
 
@@ -742,15 +856,6 @@ msgstr ""
 msgid "Open"
 msgstr ""
 
-msgid "IPv4 address"
-msgstr ""
-
-msgid "Gateway"
-msgstr ""
-
-msgid "DNS"
-msgstr ""
-
 msgid "IPv6 address"
 msgstr ""
 
@@ -769,10 +874,19 @@ msgstr ""
 msgid "No wired adapter"
 msgstr ""
 
+msgid "The wired connections are the system's to set up (/etc/rc.conf)."
+msgstr ""
+
 msgid "No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or make one in Advanced."
 msgstr ""
 
+msgid "wpa_supplicant does not answer: its control socket is not this user's to use (ctrl_interface_group)"
+msgstr ""
+
 msgid "NetworkManager is not running (nmcli did not answer)"
+msgstr ""
+
+msgid "wpa_supplicant is not running (no Wi-Fi set up in /etc/rc.conf)"
 msgstr ""
 
 msgid "Networking is turned off"
@@ -785,6 +899,9 @@ msgid "Wi-Fi"
 msgstr ""
 
 msgid "Hidden..."
+msgstr ""
+
+msgid "Edit..."
 msgstr ""
 
 msgid "Rescan"
@@ -838,28 +955,31 @@ msgstr ""
 msgid "No server has this name"
 msgstr ""
 
+msgid "The keyring gave nothing"
+msgstr ""
+
 msgid "The keyring does not answer"
 msgstr ""
 
 msgid "The keyring could not be asked"
 msgstr ""
 
-msgid "No keyring serves the session (wmsecrets)"
+msgid "The keyring has no default collection"
+msgstr ""
+
+msgid "This keyring does not change its password from here"
 msgstr ""
 
 msgid "The keyring refused it"
-msgstr ""
-
-msgid "The keyring gave nothing"
-msgstr ""
-
-msgid "The keyring has no default collection to keep it in"
 msgstr ""
 
 msgid "The session bus is gone"
 msgstr ""
 
 msgid "There is no session bus"
+msgstr ""
+
+msgid "No keyring serves the session (wmsecrets)"
 msgstr ""
 
 msgid "Desktop"
@@ -914,9 +1034,6 @@ msgid "Green"
 msgstr ""
 
 msgid "Blue"
-msgstr ""
-
-msgid "Cyan"
 msgstr ""
 
 msgid "Magenta"
@@ -1003,6 +1120,9 @@ msgstr ""
 msgid "Can not copy %s: %s"
 msgstr ""
 
+msgid "Can not delete %s: %s"
+msgstr ""
+
 msgid "It is not a file nor a folder"
 msgstr ""
 
@@ -1010,9 +1130,6 @@ msgid "Can not move %s: %s"
 msgstr ""
 
 msgid "Can not move %s to the Trash: %s"
-msgstr ""
-
-msgid "Can not delete %s: %s"
 msgstr ""
 
 msgid "A folder can not go into itself"
@@ -1361,9 +1478,6 @@ msgid "The %d items in the Trash will be deleted for good."
 msgstr ""
 
 msgid "Empty Trash"
-msgstr ""
-
-msgid "Can not empty %s: %s"
 msgstr ""
 
 msgid "Move to Trash"
@@ -1771,16 +1885,10 @@ msgstr ""
 msgid "Not edited: nothing was changed"
 msgstr ""
 
-msgid "Save"
-msgstr ""
-
 msgid "This server is connected: disconnect it to change more than its name"
 msgstr ""
 
 msgid "%s was saved"
-msgstr ""
-
-msgid "Edit..."
 msgstr ""
 
 msgid "Remembered"
@@ -1915,9 +2023,6 @@ msgstr ""
 msgid "Home (Alt+Home)"
 msgstr ""
 
-msgid "New Folder (Ctrl+Shift+N)"
-msgstr ""
-
 msgid "Delete everything in the Trash for good"
 msgstr ""
 
@@ -1928,6 +2033,9 @@ msgid "Icon size (Ctrl+wheel)"
 msgstr ""
 
 msgid "Split: two folders side by side, files dragged between them (F3)"
+msgstr ""
+
+msgid "New Folder (Ctrl+Shift+N)"
 msgstr ""
 
 msgid "Back: the folder above (Alt+Left)"
@@ -2044,6 +2152,15 @@ msgstr ""
 msgid "Run Program"
 msgstr ""
 
+msgid "The program of %s could not be started."
+msgstr ""
+
+msgid "No program opens %s."
+msgstr ""
+
+msgid "Open Link"
+msgstr ""
+
 msgid "Share the Screen"
 msgstr ""
 
@@ -2063,214 +2180,4 @@ msgid "Include the pointer"
 msgstr ""
 
 msgid "Share"
-msgstr ""
-
-msgid "Open Link"
-msgstr ""
-
-msgid "No program opens %s."
-msgstr ""
-
-msgid "The program of %s could not be started."
-msgstr ""
-
-msgid "Insert Page"
-msgstr ""
-
-msgid "Remove Page"
-msgstr ""
-
-msgid "Move Page"
-msgstr ""
-
-msgid "Turn Page"
-msgstr ""
-
-msgid "Change Properties"
-msgstr ""
-
-msgid "Turn Pages"
-msgstr ""
-
-msgid "Dial and time"
-msgstr ""
-
-msgid "Dial"
-msgstr ""
-
-msgid "Clean dial"
-msgstr ""
-
-msgid "Time"
-msgstr ""
-
-msgid "Time with seconds"
-msgstr ""
-
-msgid "Time and date"
-msgstr ""
-
-msgid "Amber"
-msgstr ""
-
-msgid "Red LED"
-msgstr ""
-
-msgid "Phosphor"
-msgstr ""
-
-msgid "Ice"
-msgstr ""
-
-msgid "Violet"
-msgstr ""
-
-msgid "Graphite"
-msgstr ""
-
-msgid "LCD"
-msgstr ""
-
-msgid "Paper"
-msgstr ""
-
-msgid "Theme"
-msgstr ""
-
-msgid "Segments"
-msgstr ""
-
-msgid "Dot matrix"
-msgstr ""
-
-msgid "System font"
-msgstr ""
-
-msgid "Fine"
-msgstr ""
-
-msgid "Your own"
-msgstr ""
-
-msgid "Theme, light"
-msgstr ""
-
-msgid "Theme, dark"
-msgstr ""
-
-msgid "Connecting to %s (not kept: wpa_supplicant.conf needs update_config=1)"
-msgstr ""
-
-msgid "Connected to %s (not kept: wpa_supplicant.conf needs update_config=1)"
-msgstr ""
-
-msgid "the network did not answer"
-msgstr ""
-
-msgid "This network needs a user name and a certificate (WPA 802.1X). Set it up in wpa_supplicant's file, /etc/wpa_supplicant.conf."
-msgstr ""
-
-msgid "The wired connections are the system's to set up (/etc/rc.conf)."
-msgstr ""
-
-msgid "wpa_supplicant does not answer: its control socket is not this user's to use (ctrl_interface_group)"
-msgstr ""
-
-msgid "wpa_supplicant is not running (no Wi-Fi set up in /etc/rc.conf)"
-msgstr ""
-
-msgid "wpa_cli did not run"
-msgstr ""
-
-msgid "wpa_supplicant's control socket is not this user's to use"
-msgstr ""
-
-msgid "wpa_supplicant refused it"
-msgstr ""
-
-msgid "wpa_supplicant did not add it"
-msgstr ""
-
-msgid "wpa_supplicant does not take that password (8 to 63 characters)"
-msgstr ""
-
-msgid "wpa_supplicant cannot look for networks (its scan is stuck): it joins no other until restarted, as root: service netif restart %s"
-msgstr ""
-
-msgid "The password has a character that cannot be used."
-msgstr ""
-
-msgid "The password cannot begin or end with a space here."
-msgstr ""
-
-msgid "The password is too long."
-msgstr ""
-
-msgid "The password has 8 to 63 characters."
-msgstr ""
-
-msgid "NetworkManager did not keep it"
-msgstr ""
-
-msgid "NetworkManager did not keep the password."
-msgstr ""
-
-msgid "Saved, but not in use until it connects again: %s"
-msgstr ""
-
-msgid "Applying the settings of %s"
-msgstr ""
-
-msgid "Saved: the password is used the next time it connects"
-msgstr ""
-
-msgid "Wait: another change is being made."
-msgstr ""
-
-msgid "Type the address with its mask, as 192.168.0.10/24."
-msgstr ""
-
-msgid "The gateway is one address, as 192.168.0.1."
-msgstr ""
-
-msgid "The DNS servers are addresses, as 1.1.1.1, 8.8.8.8."
-msgstr ""
-
-msgid "Saving %s"
-msgstr ""
-
-msgid "Could not read the settings of %s"
-msgstr ""
-
-msgid "Settings of %s"
-msgstr ""
-
-msgid "Connect automatically"
-msgstr ""
-
-msgid "New password"
-msgstr ""
-
-msgid "Not changed"
-msgstr ""
-
-msgid "Automatic (DHCP)"
-msgstr ""
-
-msgid "Fixed address"
-msgstr ""
-
-msgid "From the network"
-msgstr ""
-
-msgid "\"%s\" did not finish connecting. The access point may have stopped answering (restarting it helps), or its password may have changed."
-msgstr ""
-
-msgid "Wi-Fi Network"
-msgstr ""
-
-msgid "Try Again"
-msgstr ""
-
-msgid "Change Password..."
 msgstr ""

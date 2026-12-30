@@ -272,7 +272,7 @@ static WMPopUpButton *choice(WMBox *row, const char *const *items, int count, WM
 
 static WMButton *toggle(WMBox *box, const char *text, WMAction *action, void *data)
 {
-	WMButton *b = WMCreateButton(box, WBTSwitch);
+	WMButton *b = WMCreateButton(box, WBTSlideSwitch);
 
 	WMSetButtonText(b, text);
 	WMSetButtonAction(b, action, data);

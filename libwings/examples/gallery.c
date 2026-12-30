@@ -74,6 +74,9 @@ static void basics(void)
 	WMSetButtonSelected(b, 1);
 	WMAddBoxWidget(frame, b, False, True);
 	WMAddBoxWidget(frame, WMCreateButtonWithText(frame, WBTSwitch, "Animations", NULL, NULL), False, True);
+	b = WMCreateButtonWithText(frame, WBTSlideSwitch, "Bluetooth", NULL, NULL);
+	WMSetButtonSelected(b, True);
+	WMAddBoxWidget(frame, b, False, True);
 	b = WMCreateButtonWithText(frame, WBTTriState, "Mixed state", NULL, NULL);
 	WMSetButtonSelected(b, -1);
 	WMAddBoxWidget(frame, b, False, True);

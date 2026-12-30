@@ -531,6 +531,9 @@ static char *describeView(W_View *view)
 		if (type == WBTSwitch || type == WBTTriState) {
 			append(&out, _("check box"));
 			append(&out, WMGetButtonSelected(b) ? _("checked") : _("not checked"));
+		} else if (type == WBTSlideSwitch) {
+			append(&out, _("switch"));
+			append(&out, WMGetButtonSelected(b) ? _("on") : _("off"));
 		} else if (type == WBTRadio) {
 			append(&out, _("radio button"));
 			append(&out, WMGetButtonSelected(b) ? _("selected") : _("not selected"));
