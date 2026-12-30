@@ -21,6 +21,8 @@
  * the preferences say (TouchpadSwipe3Horizontal...: SwitchWorkspaces,
  * SwitchWindows, WorkspaceMap, ApplicationsMenu, WindowList, None); with
  * None the program under the pointer gets them (pointer-gestures).
+ * A swipe of two fingers is a scroll a Synaptics touchpad on PS/2 miscounted
+ * (input_swipe2_scroll): it scrolls.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -41,6 +43,8 @@
 
 #define MAX_POINTS 10
 #define SWIPE_STEP 120	/* a swipe's travel that is one workspace, one window */
+#define SWIPE2_START 2.0	/* how far a miscounted swipe goes before it scrolls, up and down or sideways */
+#define SWIPE2_OTHER 5.0	/* what it goes at once the other way to scroll that way too (libinput's) */
 #define TAP_SLOP 10.0	/* layout pixels a finger moves and is no longer a tap */
 #define TAP_TIME 500	/* ms a finger stays down and is no longer a tap (a long press) */
 #define PRESS_WAIT 150	/* ms the first finger waits for a second before it presses */
@@ -88,6 +92,12 @@ static struct {
 	int fingers;
 	bool ours, done;
 	double dx, dy, scale;
+	/* a swipe of two fingers that is a scroll miscounted (dx, dy: until it starts) */
+	struct {
+		double factor;	/* 0: none */
+		bool natural;
+		bool vertical, horizontal;	/* the ways it scrolls */
+	} swipe2;
 } touch = { .emulating = -1 };
 
 bool touch_is_pointer(struct wlr_pointer *pointer)
@@ -144,18 +154,24 @@ static int press_waited(void *data)
 
 /* --- two fingers scrolling ------------------------------------------------------------ */
 
-static void axis(enum wl_pointer_axis orientation, double delta, uint32_t time)
+static void axis_of(struct wlr_pointer *pointer, bool natural, enum wl_pointer_axis orientation, double delta,
+		    uint32_t time)
 {
 	struct wlr_pointer_axis_event event = { 0 };
 
-	event.pointer = &touch.pointer;
+	event.pointer = pointer;
 	event.time_msec = time;
 	event.source = WL_POINTER_AXIS_SOURCE_FINGER;
 	event.orientation = orientation;
-	event.relative_direction = touch.scroll.natural ? WL_POINTER_AXIS_RELATIVE_DIRECTION_INVERTED :
+	event.relative_direction = natural ? WL_POINTER_AXIS_RELATIVE_DIRECTION_INVERTED :
 		WL_POINTER_AXIS_RELATIVE_DIRECTION_IDENTICAL;
 	event.delta = delta;
-	wl_signal_emit_mutable(&touch.pointer.events.axis, &event);
+	wl_signal_emit_mutable(&pointer->events.axis, &event);
+}
+
+static void axis(enum wl_pointer_axis orientation, double delta, uint32_t time)
+{
+	axis_of(&touch.pointer, touch.scroll.natural, orientation, delta, time);
 }
 
 static int point_of(int id);
@@ -493,6 +509,42 @@ static bool swipe_is_ours(int fingers)
 	return false;
 }
 
+static void swipe2_update(struct wlr_pointer_swipe_update_event *event)
+{
+	double s = touch.swipe2.natural ? -1.0 : 1.0;
+	double dx = event->dx * touch.swipe2.factor, dy = event->dy * touch.swipe2.factor;
+
+	if (!touch.swipe2.vertical && !touch.swipe2.horizontal) {
+		dx = touch.dx += dx;
+		dy = touch.dy += dy;
+		if (hypot(dx, dy) < SWIPE2_START)
+			return;
+		touch.swipe2.vertical = fabs(dy) >= fabs(dx);
+		touch.swipe2.horizontal = !touch.swipe2.vertical;
+	} else if (fabs(dx) >= SWIPE2_OTHER && fabs(dx) > fabs(dy)) {
+		touch.swipe2.horizontal = true;
+	} else if (fabs(dy) >= SWIPE2_OTHER && fabs(dy) > fabs(dx)) {
+		touch.swipe2.vertical = true;
+	}
+	if (touch.swipe2.vertical && dy != 0)
+		axis_of(event->pointer, touch.swipe2.natural, WL_POINTER_AXIS_VERTICAL_SCROLL, s * dy, event->time_msec);
+	if (touch.swipe2.horizontal && dx != 0)
+		axis_of(event->pointer, touch.swipe2.natural, WL_POINTER_AXIS_HORIZONTAL_SCROLL, s * dx, event->time_msec);
+	wl_signal_emit_mutable(&event->pointer->events.frame, event->pointer);
+}
+
+/* the fingers up: the scrolling stops, the ways it went */
+static void swipe2_end(struct wlr_pointer_swipe_end_event *event)
+{
+	if (touch.swipe2.vertical)
+		axis_of(event->pointer, touch.swipe2.natural, WL_POINTER_AXIS_VERTICAL_SCROLL, 0, event->time_msec);
+	if (touch.swipe2.horizontal)
+		axis_of(event->pointer, touch.swipe2.natural, WL_POINTER_AXIS_HORIZONTAL_SCROLL, 0, event->time_msec);
+	if (touch.swipe2.vertical || touch.swipe2.horizontal)
+		wl_signal_emit_mutable(&event->pointer->events.frame, event->pointer);
+	touch.swipe2.factor = 0;
+}
+
 static void swipe_begin(struct wl_listener *listener, void *data)
 {
 	struct wlr_pointer_swipe_begin_event *event = data;
@@ -502,6 +554,11 @@ static void swipe_begin(struct wl_listener *listener, void *data)
 	touch.fingers = (int)event->fingers;
 	touch.dx = touch.dy = 0;
 	touch.done = false;
+	touch.ours = false;
+	touch.swipe2.vertical = touch.swipe2.horizontal = false;
+	touch.swipe2.factor = touch.fingers == 2 ? input_swipe2_scroll(event->pointer, &touch.swipe2.natural) : 0;
+	if (touch.swipe2.factor > 0)
+		return;
 	touch.ours = swipe_is_ours(touch.fingers);
 	if (!touch.ours)
 		wlr_pointer_gestures_v1_send_swipe_begin(touch.gestures, touch.server->seat, event->time_msec,
@@ -513,6 +570,10 @@ static void swipe_update(struct wl_listener *listener, void *data)
 	struct wlr_pointer_swipe_update_event *event = data;
 
 	(void)listener;
+	if (touch.swipe2.factor > 0) {
+		swipe2_update(event);
+		return;
+	}
 	if (!touch.ours) {
 		wlr_pointer_gestures_v1_send_swipe_update(touch.gestures, touch.server->seat, event->time_msec,
 							  event->dx, event->dy);
@@ -544,6 +605,10 @@ static void swipe_end(struct wl_listener *listener, void *data)
 	struct wlr_pointer_swipe_end_event *event = data;
 
 	(void)listener;
+	if (touch.swipe2.factor > 0) {
+		swipe2_end(event);
+		return;
+	}
 	if (!touch.ours) {
 		wlr_pointer_gestures_v1_send_swipe_end(touch.gestures, touch.server->seat, event->time_msec,
 						       event->cancelled);

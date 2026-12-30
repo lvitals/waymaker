@@ -23,6 +23,7 @@
 #include "waymaker.h"
 
 #include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -679,6 +680,36 @@ static double speed_of(const char *key)
 static bool is_touchpad(struct libinput_device *li)
 {
 	return libinput_device_config_tap_get_finger_count(li) > 0;
+}
+
+/*
+ * A Synaptics touchpad on PS/2 may count three fingers for a moment when two
+ * go down: libinput takes them for a swipe and stays with it, now of two
+ * fingers (it starts none with two on purpose), and nothing scrolls. What a
+ * swipe of two of this pointer is multiplied by to be the scrolling it was
+ * meant to be; 0: it is not one of these, or two fingers do not scroll.
+ * TouchpadSpeed changes the swipes and not the scrolling: taken out, with the
+ * factors of libinput (filter-touchpad.c, filter-touchpad-flat.c).
+ */
+double input_swipe2_scroll(struct wlr_pointer *pointer, bool *natural)
+{
+	struct libinput_device *li;
+	double speed, factor;
+
+	if (!wlr_input_device_is_libinput(&pointer->base) ||
+	    (li = wlr_libinput_get_device_handle(&pointer->base)) == NULL)
+		return 0;
+	/* PS/2's vendor 2, psmouse's PSMOUSE_SYNAPTICS */
+	if (libinput_device_get_id_vendor(li) != 0x0002 || libinput_device_get_id_product(li) != 0x0007 ||
+	    !is_touchpad(li) || libinput_device_config_scroll_get_method(li) != LIBINPUT_CONFIG_SCROLL_2FG)
+		return 0;
+	*natural = libinput_device_config_scroll_get_natural_scroll_enabled(li);
+	speed = libinput_device_config_accel_get_speed(li);
+	if (libinput_device_config_accel_get_profile(li) == LIBINPUT_CONFIG_ACCEL_PROFILE_FLAT)
+		factor = fmax(0.005, 1.0 + speed);
+	else
+		factor = pow(speed + 1.0, 2.38) * 0.95 + 0.05;
+	return 1.0 / factor;
 }
 
 static void apply_pointer(struct wlr_input_device *device)
