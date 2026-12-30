@@ -2283,3 +2283,15 @@ msgstr "Adresse fixe"
 
 msgid "From the network"
 msgstr "Du réseau"
+
+msgid "\"%s\" did not finish connecting. The access point may have stopped answering (restarting it helps), or its password may have changed."
+msgstr "La connexion à \"%s\" n'a pas abouti. Le point d'accès a peut-être cessé de répondre (le redémarrer aide) ou son mot de passe a peut-être changé."
+
+msgid "Wi-Fi Network"
+msgstr "Réseau Wi-Fi"
+
+msgid "Try Again"
+msgstr "Réessayer"
+
+msgid "Change Password..."
+msgstr "Changer le mot de passe..."

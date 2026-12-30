@@ -2283,3 +2283,15 @@ msgstr "固定アドレス"
 
 msgid "From the network"
 msgstr "ネットワークから取得"
+
+msgid "\"%s\" did not finish connecting. The access point may have stopped answering (restarting it helps), or its password may have changed."
+msgstr "\"%s\" への接続が完了しませんでした。アクセスポイントが応答しなくなったか（再起動すると直ることがあります）、パスワードが変更された可能性があります。"
+
+msgid "Wi-Fi Network"
+msgstr "Wi-Fi ネットワーク"
+
+msgid "Try Again"
+msgstr "再試行"
+
+msgid "Change Password..."
+msgstr "パスワードを変更..."

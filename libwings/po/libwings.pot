@@ -2262,3 +2262,15 @@ msgstr ""
 
 msgid "From the network"
 msgstr ""
+
+msgid "\"%s\" did not finish connecting. The access point may have stopped answering (restarting it helps), or its password may have changed."
+msgstr ""
+
+msgid "Wi-Fi Network"
+msgstr ""
+
+msgid "Try Again"
+msgstr ""
+
+msgid "Change Password..."
+msgstr ""

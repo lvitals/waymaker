@@ -148,7 +148,8 @@ static void update_tabs(void);
 
 static void copy(char *dst, size_t size, const char *src)
 {
-	snprintf(dst, size, "%s", src ? src : "");
+	if (dst != src)	/* what is pending asked again: snprintf may not copy onto itself */
+		snprintf(dst, size, "%s", src ? src : "");
 }
 
 static void set_status(const char *fmt, const char *arg)
@@ -285,6 +286,36 @@ static int write_secrets(const char *line)
 /* --- Wi-Fi ------------------------------------------------------------------- */
 
 static void ask_wifi_password(const char *ssid, const char *uuid, int hidden);
+static void saved_connect(void);
+
+static void unanswered_answer(WMAlertPanel *panel, int result, void *data)
+{
+	(void)panel;
+	(void)data;
+	if (result == WAPRDefault)
+		saved_connect();
+	else if (result == WAPROther)
+		ask_wifi_password(np.pendingName, np.pendingUuid, np.pendingHidden);
+}
+
+/*
+ * A saved network that did not get there. NetworkManager says "Secrets were
+ * required" whenever the keys were not agreed on, for a wrong password as for
+ * an access point that let us in and then said nothing (after a suspend, a
+ * router of its own stuck): the password kept may well be right, so another
+ * one is asked only when the person says so.
+ */
+static void saved_unanswered(void)
+{
+	char msg[400];
+
+	snprintf(msg, sizeof(msg), _("\"%s\" did not finish connecting. The access point may have stopped answering "
+				     "(restarting it helps), or its password may have changed."), np.pendingName);
+	set_status(_("Could not connect: %s"), _("the network did not answer"));
+	WMSetAlertPanelIconName(WMShowAlertPanel(np.scr, np.owner, _("Wi-Fi Network"), msg, _("Try Again"), _("Cancel"),
+						 _("Change Password..."), unanswered_answer, NULL),
+				"network-wireless-encrypted");
+}
 
 static void connected_done(int status, char *out, void *data)
 {
@@ -295,7 +326,11 @@ static void connected_done(int status, char *out, void *data)
 		set_status(_("Connected to %s"), np.pendingName);
 		return;
 	}
-	/* a saved network whose password changed, or a new one that wants it */
+	if (needs_secrets(out) && np.pendingSsid[0] && np.pendingUuid[0]) {
+		saved_unanswered();
+		return;
+	}
+	/* a new network that wants its password */
 	if (needs_secrets(out) && np.pendingSsid[0]) {
 		set_status(_("%s asks for its password"), np.pendingSsid);
 		ask_wifi_password(np.pendingSsid, np.pendingUuid, np.pendingHidden);
@@ -487,6 +522,16 @@ static void advanced_answer(WMAlertPanel *panel, int result, void *data)
 		launch("nm-connection-editor");
 }
 
+/* the saved network np.pendingUuid, with what NetworkManager keeps of it */
+static void saved_connect(void)
+{
+	const NetDevice *dev = wifi_device();
+	const char *args[] = { "connection", "up", "uuid", np.pendingUuid, dev ? "ifname" : NULL, dev ? dev->name : NULL,
+			       NULL };
+
+	job_start(_("Connecting to %s"), np.pendingName, args, connected_done);
+}
+
 static void wifi_connect(WMWidget *self, void *data)
 {
 	const NetAP *ap = selected_ap();
@@ -506,10 +551,7 @@ static void wifi_connect(WMWidget *self, void *data)
 		return;
 	}
 	if (ap->saved) {
-		const char *args[] = { "connection", "up", "uuid", ap->uuid, dev ? "ifname" : NULL, dev ? dev->name : NULL,
-				       NULL };
-
-		job_start(_("Connecting to %s"), ap->ssid, args, connected_done);
+		saved_connect();
 		return;
 	}
 	if (netconf_is_enterprise(ap->security)) {

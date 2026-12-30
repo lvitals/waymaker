@@ -2283,3 +2283,15 @@ msgstr "Feste Adresse"
 
 msgid "From the network"
 msgstr "Vom Netzwerk"
+
+msgid "\"%s\" did not finish connecting. The access point may have stopped answering (restarting it helps), or its password may have changed."
+msgstr "Die Verbindung mit \"%s\" kam nicht zustande. Der Zugangspunkt antwortet vielleicht nicht mehr (ein Neustart hilft), oder sein Passwort wurde geändert."
+
+msgid "Wi-Fi Network"
+msgstr "WLAN-Netzwerk"
+
+msgid "Try Again"
+msgstr "Erneut versuchen"
+
+msgid "Change Password..."
+msgstr "Passwort ändern..."

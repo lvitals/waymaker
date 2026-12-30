@@ -2361,3 +2361,15 @@ msgstr "Endereço fixo"
 
 msgid "From the network"
 msgstr "Da rede"
+
+msgid "\"%s\" did not finish connecting. The access point may have stopped answering (restarting it helps), or its password may have changed."
+msgstr "\"%s\" não terminou de conectar. O ponto de acesso pode ter parado de responder (reiniciá-lo ajuda) ou a senha pode ter mudado."
+
+msgid "Wi-Fi Network"
+msgstr "Rede Wi-Fi"
+
+msgid "Try Again"
+msgstr "Tentar de novo"
+
+msgid "Change Password..."
+msgstr "Alterar senha..."

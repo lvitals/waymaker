@@ -2283,3 +2283,15 @@ msgstr "כתובת קבועה"
 
 msgid "From the network"
 msgstr "מהרשת"
+
+msgid "\"%s\" did not finish connecting. The access point may have stopped answering (restarting it helps), or its password may have changed."
+msgstr "ההתחברות אל \"%s\" לא הושלמה. ייתכן שנקודת הגישה הפסיקה להגיב (הפעלה מחדש שלה עוזרת), או שהסיסמה שלה השתנתה."
+
+msgid "Wi-Fi Network"
+msgstr "רשת Wi-Fi"
+
+msgid "Try Again"
+msgstr "ניסיון חוזר"
+
+msgid "Change Password..."
+msgstr "שינוי סיסמה..."
