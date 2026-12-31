@@ -1703,6 +1703,12 @@ msgstr "マウント解除"
 msgid "Mount"
 msgstr "マウント"
 
+msgid "Mount Read-Only"
+msgstr "読み取り専用でマウント"
+
+msgid "The device could not be mounted: %s\n\nMounted read-only, its files may still be opened and copied, but not changed."
+msgstr "デバイスをマウントできませんでした: %s\n\n読み取り専用でマウントすると、ファイルを開いたりコピーしたりできる場合がありますが、変更はできません。"
+
 msgid "Eject"
 msgstr "取り出す"
 

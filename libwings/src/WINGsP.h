@@ -504,11 +504,18 @@ typedef struct {
 	Bool removable, ejectable, canPowerOff;
 } W_Device;
 typedef void W_DevicesChanged(void *data);
-typedef void W_DeviceDone(const char *mountPoint, const char *error, void *data);	/* error NULL: done */
+typedef struct {
+	const char *object;	/* the file system (the drive: eject, power off) asked about */
+	const char *mountPoint;	/* mounted: where; NULL otherwise */
+	const char *error;	/* NULL: done */
+	Bool mountFailed;	/* the mount was tried and failed (not refused, cancelled, nor already mounted) */
+	Bool readOnly;	/* the mount was asked read-only */
+} W_DeviceAnswer;
+typedef void W_DeviceDone(const W_DeviceAnswer *answer, void *data);
 void W_DevicesWatch(W_DevicesChanged *proc, void *data);
 WMArray *W_Devices(void);	/* W_Device*, NULL: none */
 WMArray *W_DevicesFromObjects(WMPropList *objects);	/* GetManagedObjects' answer read (tests) */
-void W_DeviceMount(W_Device *d, W_DeviceDone *done, void *data);
+void W_DeviceMount(W_Device *d, Bool readOnly, W_DeviceDone *done, void *data);
 void W_DeviceUnmount(W_Device *d, W_DeviceDone *done, void *data);
 void W_DeviceEject(W_Device *d, W_DeviceDone *done, void *data);
 void W_DevicePowerOff(W_Device *d, W_DeviceDone *done, void *data);

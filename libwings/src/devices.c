@@ -22,6 +22,7 @@
 #define IFACE_FS UDISKS ".Filesystem"
 #define IFACE_BLOCK UDISKS ".Block"
 #define IFACE_DRIVE UDISKS ".Drive"
+#define ERROR_FAILED UDISKS ".Error.Failed"
 
 static WMDBus *bus;
 static WMHandlerID input;
@@ -34,10 +35,19 @@ typedef struct {
 	unsigned serial;
 	W_DeviceDone *done;
 	void *data;
-	int what;	/* 0 mount, 1 the rest */
+	char *object;
+	Bool mount, readOnly;
 } Pending;
 
 static WMArray *pending;	/* Pending* */
+
+static void freePending(void *data)
+{
+	Pending *p = data;
+
+	wfree(p->object);
+	wfree(p);
+}
 
 static void freeDevice(void *data)
 {
@@ -232,18 +242,29 @@ static void answer(WMDBusMessage *m)
 
 		if (p->serial == serial) {
 			WMPropList *args = WMDBusMessageArguments(m);
-			const char *error = NULL, *path = NULL;
+			W_DeviceAnswer a = { NULL, NULL, NULL, False, False };
+			W_DeviceDone *done = p->done;
+			void *data = p->data;
+			char *object = wstrdup(p->object);
 			WMPropList *first = args && WMGetPropListItemCount(args) > 0 ? WMGetFromPLArray(args, 0) : NULL;
 
-			if (WMDBusMessageIsError(m))
-				error = first && WMIsPLString(first) ? WMGetFromPLString(first) : _("It was refused");
-			else if (p->what == 0 && first && WMIsPLString(first))
-				path = WMGetFromPLString(first);	/* Mount: where */
-			if (p->done)
-				p->done(path, error, p->data);
+			a.object = object;
+			a.readOnly = p->readOnly;
+			if (WMDBusMessageIsError(m)) {
+				const char *name = WMDBusMessageErrorName(m);
+
+				a.error = first && WMIsPLString(first) ? WMGetFromPLString(first) : _("It was refused");
+				a.mountFailed = p->mount && name && strcmp(name, ERROR_FAILED) == 0;
+			} else if (p->mount && first && WMIsPLString(first)) {
+				a.mountPoint = WMGetFromPLString(first);	/* Mount: where */
+			}
+			/* off the list first: done may ask the person, and other answers come meanwhile */
+			WMDeleteFromArray(pending, i);
+			if (done)
+				done(&a, data);
 			if (args)
 				WMReleasePropList(args);
-			WMDeleteFromArray(pending, i);
+			wfree(object);
 			return;
 		}
 	}
@@ -341,58 +362,75 @@ WMArray *W_Devices(void)
 	return devices && WMGetArrayItemCount(devices) > 0 ? devices : NULL;
 }
 
-/* a call of UDisks2 on the object (an options argument a{sv}, empty), done told its answer */
-static void ask(const char *object, const char *iface, const char *member, int what, W_DeviceDone *done, void *data)
+static void notAsked(const char *object, const char *error, W_DeviceDone *done, void *data)
+{
+	W_DeviceAnswer a = { object, NULL, error, False, False };
+
+	if (done)
+		done(&a, data);
+}
+
+/* a call of UDisks2 on the object, done told its answer; mountOptions: a Mount's options, NULL without */
+static void ask(const char *object, const char *iface, const char *member, const char *mountOptions, W_DeviceDone *done,
+		void *data)
 {
 	WMPropList *opts, *args;
 	Pending *p;
 	unsigned serial;
 
 	if (bus == NULL) {
-		if (done)
-			done(NULL, _("There is no system bus"), data);
+		notAsked(object, _("There is no system bus"), done, data);
 		return;
 	}
 	opts = WMCreatePLDictionary(NULL, NULL);
+	if (mountOptions) {
+		WMPropList *k = WMCreatePLString("options"), *v = WMCreatePLString(mountOptions);
+
+		WMPutInPLDictionary(opts, k, v);
+		WMReleasePropList(k);
+		WMReleasePropList(v);
+	}
 	args = WMCreatePLArray(opts, NULL);
 	serial = WMDBusCallInteractive(bus, UDISKS, object, iface, member, "a{sv}", args);
 	WMReleasePropList(args);
 	WMReleasePropList(opts);
 	if (serial == 0) {
-		if (done)
-			done(NULL, _("UDisks2 could not be asked"), data);
+		notAsked(object, _("UDisks2 could not be asked"), done, data);
 		return;
 	}
 	if (pending == NULL)
-		pending = WMCreateArrayWithDestructor(4, wfree);
+		pending = WMCreateArrayWithDestructor(4, freePending);
 	p = wmalloc(sizeof(Pending));
 	p->serial = serial;
 	p->done = done;
 	p->data = data;
-	p->what = what;
+	p->object = wstrdup(object);
+	p->mount = strcmp(member, "Mount") == 0;
+	p->readOnly = mountOptions != NULL;
 	WMAddToArray(pending, p);
 }
 
-void W_DeviceMount(W_Device *d, W_DeviceDone *done, void *data)
+/* readOnly: nothing written to it, which a file system in a bad state may still allow */
+void W_DeviceMount(W_Device *d, Bool readOnly, W_DeviceDone *done, void *data)
 {
-	ask(d->object, IFACE_FS, "Mount", 0, done, data);
+	ask(d->object, IFACE_FS, "Mount", readOnly ? "ro" : NULL, done, data);
 }
 
 void W_DeviceUnmount(W_Device *d, W_DeviceDone *done, void *data)
 {
-	ask(d->object, IFACE_FS, "Unmount", 1, done, data);
+	ask(d->object, IFACE_FS, "Unmount", NULL, done, data);
 }
 
 void W_DeviceEject(W_Device *d, W_DeviceDone *done, void *data)
 {
 	if (d->drive)
-		ask(d->drive, IFACE_DRIVE, "Eject", 1, done, data);
+		ask(d->drive, IFACE_DRIVE, "Eject", NULL, done, data);
 }
 
 void W_DevicePowerOff(W_Device *d, W_DeviceDone *done, void *data)
 {
 	if (d->drive)
-		ask(d->drive, IFACE_DRIVE, "PowerOff", 1, done, data);
+		ask(d->drive, IFACE_DRIVE, "PowerOff", NULL, done, data);
 }
 
 /* the asks of data forgotten (its window closed) */

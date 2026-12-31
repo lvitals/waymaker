@@ -1703,6 +1703,12 @@ msgstr "ניתוק עיגון"
 msgid "Mount"
 msgstr "עיגון"
 
+msgid "Mount Read-Only"
+msgstr "עיגון לקריאה בלבד"
+
+msgid "The device could not be mounted: %s\n\nMounted read-only, its files may still be opened and copied, but not changed."
+msgstr "לא ניתן היה לעגן את ההתקן: %s\n\nבעיגון לקריאה בלבד ייתכן שעדיין אפשר לפתוח ולהעתיק את הקבצים שבו, אך לא לשנות אותם."
+
 msgid "Eject"
 msgstr "שליפה"
 

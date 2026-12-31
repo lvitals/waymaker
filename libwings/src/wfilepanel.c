@@ -9551,27 +9551,42 @@ static void deviceError(WMFilePanel *panel, const char *what, const char *error)
 		errorAlert(panel, what, "", error);
 }
 
-/* mounted: its folder shown */
-static void deviceMounted(const char *mountPoint, const char *error, void *data)
+/* mounted: its folder shown; one that would not mount may still be read */
+static void deviceMounted(const W_DeviceAnswer *answer, void *data)
 {
 	WMFilePanel *panel = livePanel(data);
+	char *msg;
+	int choice;
+	W_Device *d;
 
 	if (panel == NULL)
 		return;
-	if (error)
-		deviceError(panel, _("Can not mount the device%s: %s"), error);
-	else if (mountPoint)
-		WMSetFilePanelDirectory(panel, mountPoint);
+	if (answer->error == NULL) {
+		if (answer->mountPoint)
+			WMSetFilePanelDirectory(panel, answer->mountPoint);
+		return;
+	}
+	if (!answer->mountFailed || answer->readOnly) {
+		deviceError(panel, _("Can not mount the device%s: %s"), answer->error);
+		return;
+	}
+	msg = wstrprintf(_("The device could not be mounted: %s\n\nMounted read-only, its files may still be opened and "
+			   "copied, but not changed."), answer->error);
+	choice = WMRunAlertPanelWithIconName(WMWidgetScreen(panel->win), panel->win, "document-error", _("Error"), msg,
+					     _("Mount Read-Only"), _("Cancel"), NULL);
+	wfree(msg);
+	/* the window may have closed and the device gone meanwhile */
+	if (choice == WAPRDefault && livePanel(panel) && (d = deviceOf(answer->object)) != NULL)
+		W_DeviceMount(d, True, deviceMounted, panel);
 }
 
 /* unmounted (ejected, powered off): a window in it goes to the home */
-static void deviceGone(const char *mountPoint, const char *error, void *data)
+static void deviceGone(const W_DeviceAnswer *answer, void *data)
 {
 	WMFilePanel *panel = livePanel(data);
 
-	(void)mountPoint;
-	if (panel && error)
-		deviceError(panel, _("Can not do it to the device%s: %s"), error);
+	if (panel && answer->error)
+		deviceError(panel, _("Can not do it to the device%s: %s"), answer->error);
 }
 
 static W_Device *menuDevice(WMFilePanel *panel)
@@ -9606,7 +9621,16 @@ static void deviceMountEntry(WMWidget *w, void *data)
 
 	(void)w;
 	if (d)
-		W_DeviceMount(d, deviceMounted, data);
+		W_DeviceMount(d, False, deviceMounted, data);
+}
+
+static void deviceMountReadOnly(WMWidget *w, void *data)
+{
+	W_Device *d = menuDevice(data);
+
+	(void)w;
+	if (d)
+		W_DeviceMount(d, True, deviceMounted, data);
 }
 
 static void deviceUnmount(WMWidget *w, void *data)
@@ -12331,7 +12355,7 @@ static void placesEvents(WMEvent *event, void *data)
 		W_Device *d = deviceOf(panel->places[i].device);
 
 		if (d)
-			W_DeviceMount(d, deviceMounted, panel);
+			W_DeviceMount(d, False, deviceMounted, panel);
 	} else if (event->button == Button1) {
 		char *path = wstrdup(panel->places[i].path);
 
@@ -12380,6 +12404,8 @@ static void placesEvents(WMEvent *event, void *data)
 			WMSetMenuItemIconName(panel->placesMenu, item, "media-eject");
 		} else {
 			item = WMAddMenuItem(panel->placesMenu, _("Mount"), deviceMountEntry, panel);
+			WMSetMenuItemIconName(panel->placesMenu, item, "drive-harddisk");
+			item = WMAddMenuItem(panel->placesMenu, _("Mount Read-Only"), deviceMountReadOnly, panel);
 			WMSetMenuItemIconName(panel->placesMenu, item, "drive-harddisk");
 		}
 		if (d->ejectable) {

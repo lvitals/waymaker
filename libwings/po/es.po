@@ -1703,6 +1703,12 @@ msgstr "Desmontar"
 msgid "Mount"
 msgstr "Montar"
 
+msgid "Mount Read-Only"
+msgstr "Montar en solo lectura"
+
+msgid "The device could not be mounted: %s\n\nMounted read-only, its files may still be opened and copied, but not changed."
+msgstr "No se pudo montar el dispositivo: %s\n\nMontado en solo lectura, quizá aún se puedan abrir y copiar sus archivos, pero no modificarlos."
+
 msgid "Eject"
 msgstr "Expulsar"
 

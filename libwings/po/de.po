@@ -1703,6 +1703,12 @@ msgstr "Aushängen"
 msgid "Mount"
 msgstr "Einhängen"
 
+msgid "Mount Read-Only"
+msgstr "Schreibgeschützt einhängen"
+
+msgid "The device could not be mounted: %s\n\nMounted read-only, its files may still be opened and copied, but not changed."
+msgstr "Das Gerät konnte nicht eingehängt werden: %s\n\nSchreibgeschützt eingehängt lassen sich seine Dateien vielleicht noch öffnen und kopieren, aber nicht ändern."
+
 msgid "Eject"
 msgstr "Auswerfen"
 

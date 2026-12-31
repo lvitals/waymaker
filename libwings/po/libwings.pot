@@ -1732,6 +1732,12 @@ msgstr ""
 msgid "Can not mount the device%s: %s"
 msgstr ""
 
+msgid "The device could not be mounted: %s\n\nMounted read-only, its files may still be opened and copied, but not changed."
+msgstr ""
+
+msgid "Mount Read-Only"
+msgstr ""
+
 msgid "Can not do it to the device%s: %s"
 msgstr ""
 
