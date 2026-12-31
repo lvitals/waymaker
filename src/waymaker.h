@@ -185,7 +185,7 @@ struct wm_output {
 	struct wlr_box usable;	/* the box without the panels' exclusive zones (layer.c) */
 	struct wlr_box placed;	/* where it was when the windows were last placed on it (output.c); empty: nowhere */
 	struct wl_global *seen_global;	/* its wl_output global when last looked (output.c) */
-	unsigned global_seq;	/* the order its global was made in: the primary one first */
+	unsigned global_seq;	/* the look that found it (track_globals): the primary one's the first */
 	bool blanked;	/* turned off by idle.c, on again at the next touch of a key */
 	bool lid_off;	/* the laptop's panel under its closed lid (lid.c, output.c) */
 	bool unset;	/* never turned on: the session was not shown yet (started on another terminal) */

@@ -400,6 +400,14 @@ static void add_panel_modes(struct wlr_output *w)
 	}
 }
 
+/* the tests, off screen: the monitors as they come on a real one, "lit" after a login screen, "dark" at boot */
+static bool test_hold(const char *how)
+{
+	const char *v = getenv("WAYMAKER_TEST_HOLD");
+
+	return v && strcmp(v, how) == 0;
+}
+
 static void server_new_output(struct wl_listener *listener, void *data)
 {
 	struct wm_server *server = wl_container_of(listener, server, new_output);
@@ -425,8 +433,8 @@ static void server_new_output(struct wl_listener *listener, void *data)
 	/* at the start: on once the background is made (output_startup_done), never a screen without it */
 	if (!holding)
 		on = wlr_output_commit_state(wlr_output, &state);
-	else if (getenv("WAYMAKER_TEST_HOLD") && strcmp(getenv("WAYMAKER_TEST_HOLD"), "lit") == 0)
-		wlr_output_commit_state(wlr_output, &state);	/* (tests: lit already, as the login screen leaves them) */
+	else if (test_hold("lit"))
+		wlr_output_commit_state(wlr_output, &state);	/* as the login screen leaves them */
 	wlr_output_state_finish(&state);
 
 	output = calloc(1, sizeof(*output));
@@ -447,6 +455,8 @@ static void server_new_output(struct wl_listener *listener, void *data)
 	wl_list_insert(&server->outputs, &output->link);
 
 	l_output = wlr_output_layout_add_auto(server->output_layout, wlr_output);
+	if (holding && test_hold("dark"))
+		wlr_output_destroy_global(wlr_output);	/* no mode yet: wlroots announces it once it is on */
 	scene_output = wlr_scene_output_create(server->scene, wlr_output);
 	wlr_scene_output_layout_add_output(server->scene_layout, l_output, scene_output);
 	if (!holding)
@@ -1173,25 +1183,31 @@ struct wm_output *output_primary(struct wm_server *server)
 	return first;
 }
 
-/* the wl_output globals made again by wlroots (a monitor turned on): later than the others */
+/*
+ * The wl_output globals made since the last look (wlroots makes one once
+ * its monitor has a mode: at boot, dark until then, all of them as they
+ * come on together): later than the ones there were. Several at once have
+ * the same number: which was made first is not known here.
+ */
 static unsigned global_counter;
 
 static void track_globals(struct wm_server *server)
 {
 	struct wm_output *o;
 
-	wl_list_for_each_reverse(o, &server->outputs, link)
+	global_counter++;
+	wl_list_for_each(o, &server->outputs, link)
 		if (o->wlr_output->global != o->seen_global) {
 			o->seen_global = o->wlr_output->global;
-			o->global_seq = ++global_counter;
+			o->global_seq = global_counter;
 		}
 }
 
 /*
  * Clients learn the monitors in the order of their globals and take the
  * first as the primary one: the globals of the others are made again after
- * it. Only when the primary is not first already (a client bound to them
- * sees them leave and come back).
+ * it. Only when the primary is not surely first already (a client bound to
+ * them sees them leave and come back).
  */
 static void order_globals(struct wm_server *server)
 {
@@ -1202,7 +1218,7 @@ static void order_globals(struct wm_server *server)
 	if (p == NULL || p->wlr_output->global == NULL)
 		return;
 	wl_list_for_each(o, &server->outputs, link)
-		if (o != p && o->wlr_output->global && o->global_seq < p->global_seq)
+		if (o != p && o->wlr_output->global && o->global_seq <= p->global_seq)
 			behind = true;
 	if (!behind)
 		return;
@@ -1840,6 +1856,7 @@ static bool output_manager_configure(struct wm_server *server, struct wlr_output
 	}
 	outputs_changed(server);
 	displays_write_state(server);
+	order_globals(server);	/* one turned on: announced after the primary, or before it when it is the primary */
 	return true;
 }
 

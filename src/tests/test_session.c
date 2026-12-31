@@ -2552,6 +2552,60 @@ static int loginAt(int listing)
 }
 
 /*
+ * The login on the primary monitor from the start, whichever of the two it
+ * is, at the left or at the right, the monitors dark until then (at boot:
+ * announced all at once as they come on) or lit (after a session). The
+ * other one with the background alone.
+ */
+static void testLoginMonitorAtStart(void)
+{
+	static const char *const holds[] = { "dark", "lit" };
+	const char *saved = extraArgs;
+	char dir[128], args[900], file[200], text[300];
+	int i;
+
+	if (access("../apps/wdm/wdm-greeter", X_OK) != 0)
+		return;	/* not built */
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-start-%ld", (long)getpid());
+	for (i = 0; i < 8; i++) {
+		int first = i & 1, right = (i >> 1) & 1, x = right ? 1024 : 0, k, other = -1;
+		pid_t pid;
+
+		mkdir(dir, 0700);
+		snprintf(file, sizeof(file), "%s/WDM", dir);
+		writeScript(file, "{ LoginMonitor = Primary; }\n");
+		snprintf(file, sizeof(file), "%s/passwd", dir);
+		writeScript(file, "ana:x:1000:1000:Ana Souza:/home/ana:/bin/bash\n");
+		snprintf(file, sizeof(file), "%s/socket", dir);
+		pid = silentDaemon(file);
+		CHECK(pid > 0);
+		snprintf(text, sizeof(text), "{ \"HEADLESS-%d\" = { X = %d; Y = 0; Primary = YES; }; \"HEADLESS-%d\" = { X = %d; Y = 0; }; }\n",
+			 first ? 1 : 2, x, first ? 2 : 1, 1024 - x);
+		snprintf(file, sizeof(file), "%s/displays", dir);
+		writeScript(file, text);
+		setenv("WAYMAKER_DISPLAYS", file, 1);
+		setenv("WAYMAKER_TEST_HOLD", holds[i >> 2], 1);
+		snprintf(args, sizeof(args), "--outputs 2 --greeter 'env WDM_SOCKET=%s/socket WDM_CONFIG=%s/WDM WDM_STATE=%s "
+			 "WDM_PASSWD=%s/passwd XDG_CACHE_HOME=%s ../apps/wdm/wdm-greeter'", dir, dir, dir, dir, dir);
+		extraArgs = args;
+		CHECK_INT(run("wait 1200\necho ---\nwindows\n"), 0);
+		extraArgs = saved;
+		unsetenv("WAYMAKER_TEST_HOLD");
+		unsetenv("WAYMAKER_DISPLAYS");
+		CHECK_INT(loginAt(1), x);
+		for (k = 0; k < 2; k++)
+			if (strstr(window_line(1, k), "\"wdm-background\""))
+				other = field(window_line(1, k), " x=");
+		CHECK_INT(other, 1024 - x);
+		if (pid > 0) {
+			kill(pid, SIGTERM);
+			waitpid(pid, NULL, 0);
+		}
+		removeTree(dir);
+	}
+}
+
+/*
  * The login screen (wdm-greeter) and its monitors: the primary one, at the
  * left, plugged in after it came up: the login goes there. The pointer on
  * the other one, back and there again: with LoginMonitor = Pointer the
@@ -3187,6 +3241,7 @@ static const struct {
 	{ testAltTab, "testAltTab" },
 	{ testGreeter, "testGreeter" },
 	{ testLoginMonitor, "testLoginMonitor" },
+	{ testLoginMonitorAtStart, "testLoginMonitorAtStart" },
 	{ testBackgroundAtStart, "testBackgroundAtStart" },
 	{ testModDrag, "testModDrag" },
 	{ testRootMenu, "testRootMenu" },
