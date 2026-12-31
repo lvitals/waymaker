@@ -169,6 +169,8 @@ int main(void)
 		printf("tests/test_frames.c: waymaker or wterm not built, skipped\n");
 		return 0;
 	}
+	/* the pictures of the backgrounds: not among the user's, nor in their place */
+	setenv("XDG_CACHE_HOME", "/nonexistent", 1);
 	RUN(testFramedWindow);
 	RUN(testWindowAttributes);
 	return testsDone();

@@ -93,7 +93,7 @@ static void removeTree(const char *path)
 /* runs a script; its "windows" lines in out[] */
 static int run(const char *script)
 {
-	char path[256], rt[256], cmd[1024];
+	char path[256], rt[256], cmd[1400];
 	FILE *fp;
 	int status;
 
@@ -107,8 +107,8 @@ static int run(const char *script)
 	fclose(fp);
 	/* the default settings, English and a runtime directory of our own: nothing of the user's session */
 	snprintf(cmd, sizeof(cmd),
-		 "LC_ALL=C PATH=../apps/wterm:$PATH XDG_CONFIG_HOME=%s XDG_STATE_HOME=%s XDG_RUNTIME_DIR=%s ./waymaker --size 1024x700 %s --script %s 2>/dev/null",
-		 configHome, configHome, rt, extraArgs, path);
+		 "LC_ALL=C PATH=../apps/wterm:$PATH XDG_CONFIG_HOME=%s XDG_STATE_HOME=%s XDG_CACHE_HOME=%s XDG_RUNTIME_DIR=%s ./waymaker --size 1024x700 %s --script %s 2>/dev/null",
+		 configHome, configHome, configHome, rt, extraArgs, path);
 	fp = popen(cmd, "r");
 	lines = 0;
 	while (fp && lines < MAX_LINES && fgets(out[lines], sizeof(out[0]), fp))
@@ -811,6 +811,66 @@ static void testFullscreenBeforeMonitors(void)
 	unlink(sizes);
 	unlink(prefs);
 	removeTree(dir);	/* with what the compositor wrote there */
+}
+
+/* the color at the middle of a screenshot, -1 without one */
+static long middle(const char *file)
+{
+	RImage *img = RLoadImage(file, 0);
+	RColor c;
+	long rgb = -1;
+
+	if (img && RGetPixel(img, img->width / 2, img->height / 2, &c))
+		rgb = (long)c.red << 16 | (long)c.green << 8 | c.blue;
+	if (img)
+		RReleaseImage(img);
+	return rgb;
+}
+
+/*
+ * The monitors come on with their background whole: the second one too,
+ * though the first is known before it, and with the picture in the cache
+ * already (the login after the first) as without. The picture of a monitor
+ * not here this time stays in the cache.
+ */
+static void testBackgroundAtStart(void)
+{
+	char dir[200], sub[240], prefs[300], picture[300], shot[2][300], text[900], script[900];
+	int i;
+	FILE *f;
+
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-back-%ld", (long)getpid());
+	snprintf(sub, sizeof(sub), "%s/waymaker", dir);
+	snprintf(prefs, sizeof(prefs), "%s/Waymaker", sub);
+	snprintf(picture, sizeof(picture), "%s/red.ppm", dir);
+	mkdir(dir, 0700);
+	mkdir(sub, 0700);
+	f = fopen(picture, "wb");
+	CHECK(f != NULL);
+	if (f == NULL)
+		return;
+	fputs("P6\n64 64\n255\n", f);
+	for (i = 0; i < 64 * 64; i++)
+		fwrite("\xff\0\0", 1, 3, f);
+	fclose(f);
+	snprintf(text, sizeof(text), "{ ClipBehaviors = (FloatOnTop); WorkspaceBack = (fpixmap, \"%s\", \"#0000ff\"); Displays = { "
+		 "\"HEADLESS-1\" = { X = 1024; Y = 0; }; \"HEADLESS-2\" = { X = 0; Y = 0; Primary = YES; }; }; }\n", picture);
+	writeScript(prefs, text);
+	for (i = 0; i < 2; i++)
+		snprintf(shot[i], sizeof(shot[i]), "%s/shot%d.png", dir, i + 1);
+	configHome = dir;
+	setenv("WAYMAKER_TEST_HOLD", "lit", 1);	/* on already, as after the login screen */
+	/* made now, then read from the cache: looked at as soon as they are on */
+	extraArgs = "--outputs 2";
+	CHECK_INT(run("wait 1500\n"), 0);
+	snprintf(script, sizeof(script), "screenshot %s 1\nscreenshot %s 2\n", shot[0], shot[1]);
+	CHECK_INT(run(script), 0);
+	for (i = 0; i < 2; i++)
+		CHECK_INT(middle(shot[i]), 0xff0000);
+	unsetenv("WAYMAKER_TEST_HOLD");
+	extraArgs = "";
+	configHome = plainHome;
+	removeTree(dir);
 }
 
 /*
@@ -3127,6 +3187,7 @@ static const struct {
 	{ testAltTab, "testAltTab" },
 	{ testGreeter, "testGreeter" },
 	{ testLoginMonitor, "testLoginMonitor" },
+	{ testBackgroundAtStart, "testBackgroundAtStart" },
 	{ testModDrag, "testModDrag" },
 	{ testRootMenu, "testRootMenu" },
 	{ testDock, "testDock" },

@@ -54,7 +54,7 @@ png_size() {
 mkdir -p "$work/config/waymaker" "$work/runtime" "$work/pictures"
 chmod 700 "$work/runtime"
 echo "{ Notify = NO; SaveDirectory = \"$work/pictures\"; }" > "$work/config/waymaker/WMShot"
-export XDG_CONFIG_HOME="$work/config" XDG_RUNTIME_DIR="$work/runtime"
+export XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" XDG_RUNTIME_DIR="$work/runtime"
 unset WAYLAND_DISPLAY DISPLAY
 
 (cd "$top/src" && WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_HEADLESS_OUTPUTS=1 exec ./waymaker >"$work/waymaker.log" 2>&1) &

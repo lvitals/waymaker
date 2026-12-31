@@ -179,21 +179,22 @@ static void render_job(WMPropList *def)
 		if (img)
 			RReleaseImage(img);
 	}
-	/* the cache keeps what is shown now, nothing of the backgrounds before */
+	/*
+	 * The cache keeps this background, at the sizes of the monitors not
+	 * here now too (unplugged, back tomorrow); nothing of the ones before
+	 */
 	{
+		const char *name = strrchr(back.jobFiles[0], '/') + 1;
+		size_t texture = strlen(CACHE_PREFIX) + 16;	/* the prefix and the hash (cache_file) */
 		DIR *d = opendir(dir);
 		struct dirent *e;
 
 		while (d && (e = readdir(d)) != NULL) {
 			char path[1200];
-			bool keep = false;
-
 			if (strncmp(e->d_name, CACHE_PREFIX, strlen(CACHE_PREFIX)) != 0)
 				continue;
 			snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
-			for (i = 0; i < back.jobCount && !keep; i++)
-				keep = strcmp(path, back.jobFiles[i]) == 0;
-			if (!keep && strstr(e->d_name, ".part") == NULL)
+			if (strncmp(e->d_name, name, texture) != 0 && strstr(e->d_name, ".part") == NULL)
 				unlink(path);
 		}
 		if (d)
@@ -250,10 +251,25 @@ static int fade_step(void *data)
 	return 0;
 }
 
-/* what was shown fades out under what comes (nothing: the color); at once the first time, or without animations */
+/* a monitor on: somebody sees the change (at the start they wait for their background) */
+static bool seen(void)
+{
+	struct wm_output *output;
+
+	wl_list_for_each(output, &back.server->outputs, link)
+		if (!output->unset && output->wlr_output->enabled)
+			return true;
+	return false;
+}
+
+/*
+ * What was shown fades out under what comes (nothing: the color); at once
+ * the first time, without animations, or with no monitor on yet: their
+ * first frame has the whole picture, not the start of a fade
+ */
 static void fade_in(void)
 {
-	if (!back.shown || defaults_bool("DisableAnimations", false) || (back.count == 0 && back.oldCount == 0)) {
+	if (!back.shown || !seen() || defaults_bool("DisableAnimations", false) || (back.count == 0 && back.oldCount == 0)) {
 		fade_end();
 		return;
 	}

@@ -425,6 +425,8 @@ static void server_new_output(struct wl_listener *listener, void *data)
 	/* at the start: on once the background is made (output_startup_done), never a screen without it */
 	if (!holding)
 		on = wlr_output_commit_state(wlr_output, &state);
+	else if (getenv("WAYMAKER_TEST_HOLD") && strcmp(getenv("WAYMAKER_TEST_HOLD"), "lit") == 0)
+		wlr_output_commit_state(wlr_output, &state);	/* (tests: lit already, as the login screen leaves them) */
 	wlr_output_state_finish(&state);
 
 	output = calloc(1, sizeof(*output));
@@ -1705,7 +1707,13 @@ static void apply_config(struct wm_server *server)
 static void outputs_changed(struct wm_server *server)
 {
 	follow_monitors(server);	/* first: the maximized ones and the groups are arranged where they are */
-	update_background(server);
+	/*
+	 * Held: once, when all are known. After the login screen the monitors
+	 * come lit already, and the first one is the primary until the next is
+	 * known: its background alone would be made, the others' a change later
+	 */
+	if (!holding)
+		update_background(server);
 	embed_output_changed();
 	layer_output_changed(server);	/* the room the panels leave, before the docks look at it */
 	dock_output_changed(server);
