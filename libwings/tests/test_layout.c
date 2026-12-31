@@ -1433,9 +1433,89 @@ static void testDestroyedClosesUp(void)
 	WMDestroyWidget(win);
 }
 
+#define FADE_W 120
+#define FADE_H 60
+
+static void paintFaded(WMView *top, WMView *fading, float opacity, double scale, uint32_t *px)
+{
+	WMPainter p;
+	unsigned w = W_ScaledLength(FADE_W, scale), h = W_ScaledLength(FADE_H, scale), i;
+
+	for (i = 0; i < w * h; i++)
+		px[i] = 0xff405060u;
+	WMSetViewOpacity(fading, opacity);
+	W_InitPainterForScaledImage(&p, tScreen, px, FADE_W, FADE_H, w, scale);
+	W_PaintViewTree(top, &p);
+}
+
+/*
+ * A panel fading is one picture: halfway, each pixel is halfway between
+ * the panel not there and there, also where its widgets lie over one
+ * another (not each of them half transparent, those under it showing).
+ */
+static void testViewOpacity(void)
+{
+	static const double scales[] = { 1.0, 1.5, 2.0 };
+	WMWindow *win = WMCreateWindow(tScreen, "fade");
+	WMColor *back = WMCreateRGBColor(tScreen, 0x4000, 0x5000, 0x9000, True);
+	WMFrame *panel, *inner;
+	WMButton *button;
+	size_t size = 4 * FADE_W * FADE_H, i;
+	uint32_t *gone = wmalloc(size * 4), *half = wmalloc(size * 4), *whole = wmalloc(size * 4);
+	unsigned k, c;
+
+	WMResizeWidget(win, FADE_W, FADE_H);
+	WMSetWidgetBackgroundColor(win, back);
+	panel = WMCreateFrame(win);
+	WMResizeWidget(panel, 100, 50);
+	WMMoveWidget(panel, 10, 5);
+	WMSetFrameRelief(panel, WRRaised);
+	inner = WMCreateFrame(panel);
+	WMResizeWidget(inner, 80, 36);
+	WMMoveWidget(inner, 10, 7);
+	button = WMCreateButton(inner, WBTMomentaryPush);
+	WMResizeWidget(button, 60, 24);
+	WMMoveWidget(button, 10, 6);
+	WMSetButtonText(button, "OK");
+	WMRealizeWidget(win);
+	WMMapSubwidgets(inner);
+	WMMapSubwidgets(panel);
+	WMMapSubwidgets(win);
+	WMMapWidget(win);
+	for (k = 0; k < sizeof(scales) / sizeof(scales[0]); k++) {
+		int wrong = 0, changed = 0;
+
+		memset(gone, 0, size * 4);
+		memset(half, 0, size * 4);
+		memset(whole, 0, size * 4);
+		paintFaded(WMWidgetView(win), WMWidgetView(panel), 0, scales[k], gone);
+		paintFaded(WMWidgetView(win), WMWidgetView(panel), 0.5f, scales[k], half);
+		paintFaded(WMWidgetView(win), WMWidgetView(panel), 1, scales[k], whole);
+		for (i = 0; i < size; i++) {
+			changed += gone[i] != whole[i];
+			for (c = 0; c < 32; c += 8) {
+				int a = (int)(gone[i] >> c & 0xff), b = (int)(whole[i] >> c & 0xff), h = (int)(half[i] >> c & 0xff);
+
+				if (abs(2 * h - a - b) > 3) {
+					wrong++;
+					break;
+				}
+			}
+		}
+		CHECK(changed > 1000);
+		CHECK_INT(wrong, 0);
+	}
+	wfree(gone);
+	wfree(half);
+	wfree(whole);
+	WMReleaseColor(back);
+	WMDestroyWidget(win);
+}
+
 int main(void)
 {
 	tOpenScreen();
+	RUN(testViewOpacity);
 	RUN(testButtonFitsItsText);
 	RUN(testOwnSize);
 	RUN(testOwnMeasureProcs);

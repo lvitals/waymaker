@@ -94,6 +94,7 @@
 #define MONITORS_SETTLE_MS 100	/* a monitor plugged in is several changes in a row: placed once after them */
 #define OTHERS_LATE_MS 2000	/* the other monitors' backgrounds at the latest after this */
 #define PANEL_FADE_MS 240	/* the list and the password: one fades into the other */
+#define LEAVE_FADE_MS 300	/* signed in: the panel and the bar fade out */
 #define BACK_FADE_MS 450	/* another person's background: it fades in over the one before */
 #define THEME_FADE_MS 360	/* another person's theme: the panels fade out, and in again in its colors */
 #define PANEL_RISE 18	/* the panel coming rises this much as it appears */
@@ -1149,9 +1150,10 @@ typedef struct {
 	WMHandlerID timer;
 	void (*step)(double t);	/* t: 0 ... 1, eased */
 	void (*done)(void);
+	double (*ease)(double t);	/* NULL: easeOut */
 } Animation;
 
-static Animation panelAnim, keyboardAnim, leaveAnim;
+static Animation panelAnim, keyboardAnim;
 
 static long nowMs(void)
 {
@@ -1167,6 +1169,14 @@ static double easeOut(double t)
 	return 1 - (1 - t) * (1 - t) * (1 - t);
 }
 
+/* slow at both ends: a fade seen to begin and to end */
+static double easeBoth(double t)
+{
+	return t * t * (3 - 2 * t);
+}
+
+static Animation leaveAnim = { .ease = easeBoth };
+
 static void animationTick(void *data)
 {
 	Animation *a = data;
@@ -1175,7 +1185,7 @@ static void animationTick(void *data)
 	a->timer = NULL;
 	if (t >= 1)
 		t = 1;
-	a->step(easeOut(t));
+	a->step(a->ease ? a->ease(t) : easeOut(t));
 	if (t >= 1) {
 		if (a->done)
 			a->done();
@@ -2024,17 +2034,25 @@ static void leaveStep(double t)
 		WMSetViewOpacity(WMWidgetView(g.current), (float)(1 - t));
 }
 
+static void startSession(void)
+{
+	sendMessage(WDM_MSG_START, selectedSession(), selectedLanguage(), selectedLayout(), NULL);
+}
+
 static void leaveDone(void)
 {
 	WMUnmapWidget(g.bar);
 	if (g.current)
 		WMUnmapWidget(g.current);
+	startSession();
 }
 
 /*
  * Signed in: the panel and the bar fade out, the background alone stays
  * (the person's desktop picture) until the session shows its own, on the
- * terminal the daemon gave it; then the daemon ends us.
+ * terminal the daemon gave it; then the daemon ends us. The session is
+ * asked for once they are gone: with some seat managers its terminal is
+ * shown at once, and the fade would stop halfway on the screen.
  */
 static void leaveForSession(void)
 {
@@ -2042,7 +2060,7 @@ static void leaveForSession(void)
 	animationFinish(&backAnim);
 	animationFinish(&panelAnim);
 	showKeyboard(False);
-	animationStart(&leaveAnim, PANEL_FADE_MS, leaveStep, leaveDone);
+	animationStart(&leaveAnim, LEAVE_FADE_MS, leaveStep, leaveDone);
 }
 
 /* --- what the daemon says ---------------------------------------------------------------- */
@@ -2070,9 +2088,10 @@ static void handleLine(char **f, int n)
 		g.starting = True;
 		setWaiting(True);
 		setMessage(_("Starting the session\xe2\x80\xa6"), False);
-		sendMessage(WDM_MSG_START, selectedSession(), selectedLanguage(), selectedLayout(), NULL);
 		if (g.mode != MODE_SNAPSHOT)
 			leaveForSession();
+		else
+			startSession();
 	} else if (strcmp(f[0], WDM_MSG_FAILED) == 0) {
 		/* PAM's words in English (its generic failure: ours), in the language chosen when known */
 		const char *why = n >= 2 && *f[1] && strcmp(f[1], "Authentication failure") != 0 ? pamText(f[1])

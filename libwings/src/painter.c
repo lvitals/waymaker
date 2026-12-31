@@ -211,6 +211,60 @@ static void fillPixel(WMPainter *p, int x, int y, unsigned w, unsigned h, uint32
 	fillDevice(p, intersect(p->clip, wmkrect(x + p->ox, y + p->oy, w, h)), px, False);
 }
 
+/* a of 255 parts of px and the rest of under, each channel */
+static inline uint32_t mixParts(uint32_t under, uint32_t px, unsigned a)
+{
+	uint32_t rb = (px & 0xff00ff) * a + (under & 0xff00ff) * (255 - a) + 0x800080;
+	uint32_t ag = ((px >> 8) & 0xff00ff) * a + ((under >> 8) & 0xff00ff) * (255 - a) + 0x800080;
+
+	rb = ((rb + ((rb >> 8) & 0xff00ff)) >> 8) & 0xff00ff;
+	ag = (ag + ((ag >> 8) & 0xff00ff)) & 0xff00ff00;
+	return ag | rb;
+}
+
+struct W_Group {
+	int x0, y0, x1, y1;	/* device pixels */
+	uint32_t under[];
+};
+
+W_Group *W_BeginGroup(WMPainter *p)
+{
+	int x0, y0, x1, y1, y;
+	size_t w;
+	W_Group *g;
+
+	deviceRect(p, p->clip, &x0, &y0, &x1, &y1);
+	if (x1 <= x0 || y1 <= y0)
+		return NULL;
+	w = (size_t)(x1 - x0);
+	g = wmalloc(sizeof(*g) + w * (size_t)(y1 - y0) * sizeof(uint32_t));
+	g->x0 = x0;
+	g->y0 = y0;
+	g->x1 = x1;
+	g->y1 = y1;
+	for (y = y0; y < y1; y++)
+		memcpy(g->under + (size_t)(y - y0) * w, p->pixels + (size_t)y * p->stride + x0, w * sizeof(uint32_t));
+	return g;
+}
+
+void W_EndGroup(WMPainter *p, W_Group *g, unsigned opacity)
+{
+	const uint32_t *under;
+	int x, y;
+
+	if (g == NULL)
+		return;
+	under = g->under;
+	for (y = g->y0; y < g->y1; y++) {
+		uint32_t *row = p->pixels + (size_t)y * p->stride;
+
+		for (x = g->x0; x < g->x1; x++, under++)
+			if (row[x] != *under)
+				row[x] = mixParts(*under, row[x], opacity);
+	}
+	wfree(g);
+}
+
 void W_PaintSetRect(WMPainter *p, int x, int y, unsigned width, unsigned height, uint32_t pixel)
 {
 	fillDevice(p, intersect(p->clip, wmkrect(x + p->ox, y + p->oy, width, height)), pixel, True);

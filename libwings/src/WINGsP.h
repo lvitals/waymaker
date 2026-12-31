@@ -437,6 +437,14 @@ void W_InitPainterForScaledImage(WMPainter *p, WMScreen *scr, uint32_t *pixels, 
 				 unsigned height, unsigned stride, double scale);
 /* device pixel of a logical coordinate */
 int W_PainterDevice(const WMPainter *p, int v);
+/*
+ * What is painted between the two, in the clip, at an opacity (0-255) as
+ * one picture: painted whole over what is there, then mixed with it. Each
+ * thing at that opacity by itself would show those under it through.
+ */
+typedef struct W_Group W_Group;
+W_Group *W_BeginGroup(WMPainter *p);
+void W_EndGroup(WMPainter *p, W_Group *group, unsigned opacity);
 /* replaces (no blending) the pixels of a logical rectangle */
 void W_PaintSetRect(WMPainter *p, int x, int y, unsigned width, unsigned height, uint32_t pixel);
 /* blends a pixel (premultiplied ARGB) over a logical rectangle, with the painter opacity */

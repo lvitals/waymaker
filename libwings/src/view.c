@@ -227,18 +227,17 @@ void W_PaintViewTree(W_View *view, WMPainter *p)
 	W_View *child;
 	WMArrayIterator iter;
 
-	unsigned opacity = p->opacity;
+	W_RoundCorners *corners = NULL;
+	W_Group *group = NULL;
 
 	if (!view->flags.mapped || view->fade == 255)
 		return;
-	/* a view fading (WMSetViewOpacity): it and what it holds, at its opacity within its parent's */
-	if (view->fade)
-		p->opacity = p->opacity * (255u - view->fade) / 255u;
-
-	W_RoundCorners *corners = NULL;
 
 	WMPainterPushClip(p, 0, 0, view->size.width, view->size.height);
 	if (p->clip.size.width > 0 && p->clip.size.height > 0) {
+		/* fading (WMSetViewOpacity): it and all it holds as one picture */
+		if (view->fade)
+			group = W_BeginGroup(p);
 		/* the soft look, a rounded view inside another: what is behind kept for its corners (square
 		 * against its parent's edge, as a bar along it) */
 		if (view->roundKind && view->parent && view->screen->look.soft && view->pos.x > 0 && view->pos.y > 0 &&
@@ -277,9 +276,9 @@ void W_PaintViewTree(W_View *view, WMPainter *p)
 		if (view->overPaintProc)
 			view->overPaintProc(view, p, view->paintData);
 		W_RestoreRoundCorners(p, corners);
+		W_EndGroup(p, group, 255u - view->fade);
 	}
 	WMPainterPopClip(p);
-	p->opacity = opacity;
 }
 
 void W_FlushTopLevel(W_View *top)
