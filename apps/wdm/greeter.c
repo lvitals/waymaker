@@ -91,6 +91,7 @@
 #define CHOICE_LETTERS 14	/* Cancel and Sign In: at least this wide */
 #define EYE_SIZE 16	/* the eye at the end of the password */
 #define FRAME_MS 16	/* a frame of the animations */
+#define MONITORS_SETTLE_MS 100	/* a monitor plugged in is several changes in a row: placed once after them */
 #define OTHERS_LATE_MS 2000	/* the other monitors' backgrounds at the latest after this */
 #define PANEL_FADE_MS 240	/* the list and the password: one fades into the other */
 #define BACK_FADE_MS 450	/* another person's background: it fades in over the one before */
@@ -244,6 +245,7 @@ static struct {
 	Bool keyboardShown, touched;
 	Bool othersPending;	/* the other monitors' backgrounds: made once the login window has the keyboard */
 	WMHandlerID othersTimer;
+	WMHandlerID monitorsTimer;	/* the monitors changed: the windows placed again soon */
 	/* the other monitors' windows (the background alone) and where they are; the login's monitor */
 #define MAX_OTHERS 16
 	WMWindow *others[MAX_OTHERS];
@@ -2574,8 +2576,12 @@ static void loginFollows(WMEvent *event)
 {
 	int i, out;
 
-	if (event->type != EnterNotify && event->type != MotionNotify && event->type != TouchBegin &&
-	    event->type != ButtonPress)
+	/*
+	 * Coming in, never moving or clicking there: once they swapped places
+	 * the pointer's events go on to the background it came into until the
+	 * compositor looks again, and the login would swap back
+	 */
+	if (event->type != EnterNotify && event->type != TouchBegin)
 		return;
 	if (g.win == NULL || g.nothers == 0 || g.mode != MODE_DAEMON || !followPointer())
 		return;
@@ -3234,7 +3240,7 @@ static void makeOtherScreens(void)
 		g.othersTimer = NULL;
 	}
 
-	for (i = 2; i <= WMScreenOutputCount(g.scr) && g.nothers < MAX_OTHERS; i++) {
+	for (i = g.nothers + 2; i <= WMScreenOutputCount(g.scr) && g.nothers < MAX_OTHERS; i++) {
 		WMWindow *w = WMCreateWindowWithStyle(g.scr, "wdm-background", WMBorderlessWindowMask);
 		WMFrame *f;
 
@@ -3251,6 +3257,55 @@ static void makeOtherScreens(void)
 		WMMapSubwidgets(w);
 		WMMapWidget(w);
 	}
+}
+
+/* the last of the other monitors' backgrounds goes */
+static void dropOtherScreen(void)
+{
+	Back *b = &g.backs[--g.nbacks];
+
+	WMDestroyWidget(g.others[--g.nothers]);
+	if (b->now)
+		WMReleasePixmap(b->now);
+	if (b->before)
+		WMReleasePixmap(b->before);
+	memset(b, 0, sizeof(*b));
+}
+
+/*
+ * A monitor plugged in, unplugged or turned on after the login screen came
+ * up (one behind a USB-C dock comes seconds later), or the primary one now
+ * listed first: the login on the primary monitor, a background on each of
+ * the others. With LoginMonitor = Pointer the pointer takes it from there.
+ */
+static void placeScreens(void *data)
+{
+	int i, count = WMScreenOutputCount(g.scr);
+
+	(void)data;
+	g.monitorsTimer = NULL;
+	while (g.nothers > 0 && g.nothers > count - 1)
+		dropOtherScreen();
+	g.loginOutput = 1;
+	WMSetWindowFullscreenOutput(g.win, 1);
+	for (i = 0; i < g.nothers; i++) {
+		g.otherOutput[i] = i + 2;
+		WMSetWindowFullscreenOutput(g.others[i], i + 2);
+	}
+	/* still waiting for the login's window (othersPending): made then, for the monitors there are */
+	if (!g.othersPending && g.nothers < count - 1) {
+		g.othersPending = True;
+		makeOtherScreens();
+	}
+}
+
+static void monitorsChanged(void *observer, WMNotification *notification)
+{
+	(void)observer;
+	(void)notification;
+	if (g.monitorsTimer)
+		WMDeleteTimerHandler(g.monitorsTimer);
+	g.monitorsTimer = WMAddTimerHandler(MONITORS_SETTLE_MS, placeScreens, NULL);
 }
 
 int main(int argc, char **argv)
@@ -3313,6 +3368,8 @@ int main(int argc, char **argv)
 	g.previousHook = WMHookEventHandler(hook);
 	fullscreen = g.mode == MODE_DAEMON;
 	makeScreen(fullscreen);
+	if (fullscreen)
+		WMAddNotificationObserver(monitorsChanged, NULL, WMScreenOutputsDidChangeNotification, g.scr);
 	/*
 	 * The other monitors once the login window is shown and has the
 	 * keyboard: made with it, one of them could be shown first and keep the

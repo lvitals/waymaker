@@ -145,6 +145,9 @@ msgstr ""
 msgid "The primary one"
 msgstr ""
 
+msgid "The one the pointer goes to"
+msgstr ""
+
 msgid "All (goes where the pointer rests)"
 msgstr ""
 
@@ -2350,6 +2353,9 @@ msgstr ""
 msgid "Sign in as you when the computer starts, without a password (asks an administrator)"
 msgstr ""
 
+msgid "Monitor of the login screen, for everyone (asks an administrator)"
+msgstr ""
+
 msgid "Custom shortcuts"
 msgstr ""
 
@@ -3254,6 +3260,12 @@ msgid "The login manager (wdm) is not installed: there is no automatic login."
 msgstr ""
 
 msgid "The automatic login was not changed: it needs an administrator's password."
+msgstr ""
+
+msgid "The login manager (wdm) is not installed: there is no login screen to change."
+msgstr ""
+
+msgid "The monitor of the login screen was not changed: it needs an administrator's password."
 msgstr ""
 
 msgid "Brightness"

@@ -61,6 +61,7 @@ typedef struct WMSurface {
 	Bool fullscreen;	/* asked for the whole output, without a frame */
 	int boundsWidth, boundsHeight;	/* the most the compositor has room for (configure_bounds); 0: not said */
 	int fullscreenOutput;	/* the output of a fullscreen surface, from 1; 0: the compositor chooses */
+	unsigned fullscreenAsked;	/* one more each time a program asks for that output: asked of the compositor again */
 	char *foreignParent;	/* a window of another client this one is the dialog of (an xdg-foreign handle) */
 	Bool titled, closable;	/* windows: a title bar (WMTitledWindowMask), a close button in it (WMClosableWindowMask) */
 	Bool fixedSize;	/* windows: one size (WMSetWindowFixedSize), its smallest and largest the same; not maximized */

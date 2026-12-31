@@ -690,6 +690,9 @@ unsigned int WMScreenWidth(WMScreen *scr);
 unsigned int WMScreenHeight(WMScreen *scr);
 /* the monitors a fullscreen window can be put on (1 when the backend cannot tell) */
 int WMScreenOutputCount(WMScreen *scr);
+/* one was plugged in or unplugged, or their order is another (object: the screen): the numbers of
+ * WMSetWindowFullscreenOutput may be other monitors now. Several in a row for one change */
+extern const char *WMScreenOutputsDidChangeNotification;
 /* the box of the monitor at a point (the nearest one when outside them all): the whole
  * screen when the backend cannot tell */
 WMRect WMGetScreenAreaAt(WMScreen *scr, int x, int y);

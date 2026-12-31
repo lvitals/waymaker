@@ -641,6 +641,7 @@ void output_finish(void);
 bool output_coming(struct wm_output *o, struct wlr_box *box);	/* about to come on (its first frame being made): its box */	/* before the backend and its session are destroyed */	/* Exit: under wdm the login screen shown first, then we end */	/* the backend started: the monitors on with their background */	/* the monitors not on yet: where and how large they will be */
 void output_background_ready(struct wm_server *server);	/* background.c: the pictures are there */
 void input_apply_mouse(struct wm_server *server);
+void input_pointer_refresh(struct wm_server *server);	/* the windows moved under a pointer that did not */
 double input_swipe2_scroll(struct wlr_pointer *pointer, bool *natural);	/* 0: a swipe of two is no scrolling */
 void input_apply_keyboard(struct wm_server *server);
 bool input_edge_flip(struct wm_server *server);

@@ -95,6 +95,7 @@ void WMSetWindowFullscreenOutput(WMWindow *win, int output)
 	if (win->view->surface) {
 		win->view->surface->fullscreen = True;
 		win->view->surface->fullscreenOutput = output;
+		win->view->surface->fullscreenAsked++;	/* the same number can be another monitor now */
 		W_UpdateTopLevelHints(win->view);
 	}
 }

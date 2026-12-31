@@ -1523,6 +1523,15 @@ static void process_cursor_motion(struct wm_server *server, uint32_t time)
 	}
 }
 
+/* what is under the pointer is another surface though it did not move: that one gets it now */
+void input_pointer_refresh(struct wm_server *server)
+{
+	struct timespec now;
+
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	process_cursor_motion(server, (uint32_t)(now.tv_sec * 1000 + now.tv_nsec / 1000000));
+}
+
 static void cursor_motion(struct wl_listener *listener, void *data)
 {
 	struct wm_server *server = wl_container_of(listener, server, cursor_motion);

@@ -31,6 +31,7 @@
  *                           coming back from another virtual terminal: the
  *                           seat without a keyboard for a moment)
  *   unplug NAME             the monitor of that connector (HEADLESS-1) unplugged
+ *   plug [WxH]              another monitor plugged in (the next HEADLESS-N)
  *   screenshot FILE [N]     the first output (or the Nth) as PNG
  *   windows                 one line per window on stdout: stacking order,
  *                           title, app_id, frame position, size, state
@@ -51,6 +52,8 @@
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/interfaces/wlr_pointer.h>
 #include <wlr/interfaces/wlr_output.h>
+#include <wlr/backend/headless.h>
+#include <wlr/backend/multi.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/util/log.h>
 
@@ -274,6 +277,19 @@ static int mapped_windows(void)
 	return n;
 }
 
+/* plug: the size of the monitor to come */
+struct plug {
+	unsigned width, height;
+};
+
+static void plug_output(struct wlr_backend *backend, void *data)
+{
+	const struct plug *p = data;
+
+	if (wlr_backend_is_headless(backend))
+		wlr_headless_add_output(backend, p->width, p->height);
+}
+
 /* runs one line; returns the milliseconds to wait before the next */
 static int run_line(char *line)
 {
@@ -409,6 +425,14 @@ static int run_line(char *line)
 				wlr_output_destroy(o->wlr_output);
 				break;
 			}
+	} else if (strcmp(cmd, "plug") == 0) {
+		unsigned w = 1024, h = 700;
+
+		sscanf(arg, "%ux%u", &w, &h);
+		if (wlr_backend_is_multi(script.server->backend))
+			wlr_multi_for_each_backend(script.server->backend, plug_output, &(struct plug){ w, h });
+		else
+			plug_output(script.server->backend, &(struct plug){ w, h });
 	} else if (strcmp(cmd, "windows") == 0) {
 		list_windows();
 	} else if (strcmp(cmd, "echo") == 0) {

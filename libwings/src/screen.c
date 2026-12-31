@@ -266,6 +266,7 @@ static Bool loadPalette(WMScreen *scr)
 
 const char *WMLanguageDidChangeNotification = "WMLanguageDidChangeNotification";
 const char *WMSystemFontsDidChangeNotification = "WMSystemFontsDidChangeNotification";
+const char *WMScreenOutputsDidChangeNotification = "WMScreenOutputsDidChangeNotification";
 const char *WMPaletteDidChangeNotification = "WMPaletteDidChangeNotification";
 const char *WMApplicationIconDidChangeNotification = "WMApplicationIconDidChangeNotification";
 const char *WMScrollerDefaultsDidChangeNotification = "WMScrollerDefaultsDidChangeNotification";

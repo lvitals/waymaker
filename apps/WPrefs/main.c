@@ -190,12 +190,16 @@ static const char *const undockStyleTitles[] = { N_("Explode (the pieces fall)")
 #define MAX_SESSION_CHOICES 64
 static const char *userSessions[MAX_SESSION_CHOICES + 1] = { "", NULL };
 static const char *userSessionTitles[MAX_SESSION_CHOICES + 1] = { N_("The last one used"), NULL };
+/* LoginMonitor of the login screen (the system's WDM) */
+static const char *loginMonitors[] = { "Primary", "Pointer", NULL };
+static const char *loginMonitorTitles[] = { N_("The primary one"), N_("The one the pointer goes to"), NULL };
 
 #ifndef WDM_CONFIG_PROGRAM
 #define WDM_CONFIG_PROGRAM "/usr/local/libexec/wdm-config"
 #endif
 #define WDMUSER_PREFIX "WDMUser."	/* the person's settings of the login screen: the domain WDMUser */
 #define AUTOLOGIN_KEY "WDMUser.AutomaticLogin"	/* the system's, changed through pkexec wdm-config */
+#define LOGINMONITOR_KEY "WDMUser.LoginMonitor"	/* the system's too: the monitor of the login screen's bar and login */
 
 #define MAX_MONITOR_CHOICES 16
 static const char *monitorChoices[MAX_MONITOR_CHOICES + 1] = { "", "All", NULL };
@@ -1457,6 +1461,8 @@ static Option options[] = {
 	  N_("Signing In"), NULL, NULL, NULL, NULL, 0 },
 	{ S_USERS, AUTOLOGIN_KEY, N_("Sign in as you when the computer starts, without a password (asks an administrator)"),
 	  "NO", SWITCH, NULL, NULL, N_("Signing In"), NULL, NULL, NULL, NULL, 0 },
+	{ S_USERS, LOGINMONITOR_KEY, N_("Monitor of the login screen, for everyone (asks an administrator)"),
+	  "Primary", CHOICE, loginMonitors, loginMonitorTitles, N_("Signing In"), NULL, NULL, NULL, NULL, 0 },
 	{ S_KEYS, "CustomShortcuts", N_("Custom shortcuts"), "()", PLIST, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 };
 
@@ -1554,6 +1560,31 @@ static WMUserDefaults *dbFor(const char *key)
 	return isShotKey(key) ? wp.shot : isUserKey(key) ? wp.user : isGlobalKey(key) ? wp.global : wp.db;
 }
 
+/* the options of the system's WDM: read from its file, written by an administrator only (pkexec wdm-config) */
+static Bool isSystemLoginKey(const char *key)
+{
+	return strcmp(key, AUTOLOGIN_KEY) == 0 || strcmp(key, LOGINMONITOR_KEY) == 0;
+}
+
+/* LoginMonitor of the system's WDM: the bar and the login of the login screen */
+static const char *systemLoginMonitor(void)
+{
+	char *path = wglobaldefaultspathfordomain("WDM");
+	WMPropList *pl = path ? WMReadPropListFromFile(path) : NULL, *key, *v;
+	Bool pointer = False;
+
+	wfree(path);
+	if (pl && WMIsPLDictionary(pl)) {
+		key = WMCreatePLString("LoginMonitor");
+		v = WMGetFromPLDictionary(pl, key);
+		WMReleasePropList(key);
+		pointer = v && WMIsPLString(v) && strcasecmp(WMGetFromPLString(v), "Pointer") == 0;
+	}
+	if (pl)
+		WMReleasePropList(pl);
+	return pointer ? "Pointer" : "Primary";
+}
+
 /* the login screen's settings (the system's WDM) sign this person in when the computer starts */
 static Bool automaticLoginIsMine(void)
 {
@@ -1642,6 +1673,11 @@ static void loadValues(void)
 
 		if (o) {
 			setValue(o, automaticLoginIsMine() ? "YES" : "NO");
+			free(o->saved);
+			o->saved = strdup(o->value);
+		}
+		if ((o = optionByKey(LOGINMONITOR_KEY)) != NULL) {
+			setValue(o, systemLoginMonitor());
 			free(o->saved);
 			o->saved = strdup(o->value);
 		}
@@ -2556,7 +2592,7 @@ static void defaultsChanged(void *observer, WMNotification *n)
 		Option *o = &options[i];
 		const char *v;
 
-		if (liveKey(o->key) || pageOnlyKey(o->key) || strcmp(o->key, AUTOLOGIN_KEY) == 0 ||
+		if (liveKey(o->key) || pageOnlyKey(o->key) || isSystemLoginKey(o->key) ||
 		    strcmp(o->value, o->saved) != 0 || (v = stored(o->key)) == NULL || strcmp(v, o->value) == 0)
 			continue;
 		setValue(o, v);
@@ -12256,8 +12292,8 @@ static void defaultAppsStop(void)
 	dfa.editShown = False;
 }
 
-/* the automatic login asked of an administrator (pkexec wdm-config, polkit's agent): True when done */
-static Bool applyAutomaticLogin(Bool on)
+/* a setting of the login screen asked of an administrator (pkexec wdm-config, polkit's agent): True when done */
+static Bool changeLoginScreen(const char *option, const char *value, const char *missing, const char *refused)
 {
 	pid_t pid;
 	int status = 0;
@@ -12265,21 +12301,51 @@ static Bool applyAutomaticLogin(Bool on)
 	if (wp.headless)
 		return True;
 	if (access(WDM_CONFIG_PROGRAM, X_OK) != 0) {
-		usersAlert(_("Users"), _("The login manager (wdm) is not installed: there is no automatic login."));
+		usersAlert(_("Users"), missing);
 		return False;
 	}
 	pid = fork();
 	if (pid == 0) {
-		execlp("pkexec", "pkexec", WDM_CONFIG_PROGRAM, "--autologin", on ? "on" : "off", (char *)NULL);
+		execlp("pkexec", "pkexec", WDM_CONFIG_PROGRAM, option, value, (char *)NULL);
 		_exit(127);
 	}
 	while (pid > 0 && waitpid(pid, &status, 0) < 0)
 		;
 	if (pid < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-		usersAlert(_("Users"), _("The automatic login was not changed: it needs an administrator's password."));
+		usersAlert(_("Users"), refused);
 		return False;
 	}
 	return True;
+}
+
+static Bool applyAutomaticLogin(const char *value)
+{
+	return changeLoginScreen("--autologin", isYes(value) ? "on" : "off",
+				 _("The login manager (wdm) is not installed: there is no automatic login."),
+				 _("The automatic login was not changed: it needs an administrator's password."));
+}
+
+static Bool applyLoginMonitor(const char *value)
+{
+	return changeLoginScreen("--login-monitor", value,
+				 _("The login manager (wdm) is not installed: there is no login screen to change."),
+				 _("The monitor of the login screen was not changed: it needs an administrator's password."));
+}
+
+/* saved when an administrator lets it, else shown as it was */
+static void saveSystemLogin(const char *key, Bool (*apply)(const char *value))
+{
+	Option *o = optionByKey(key);
+
+	if (o == NULL || strcmp(o->value, o->saved) == 0)
+		return;
+	if (apply(o->value)) {
+		free(o->saved);
+		o->saved = strdup(o->value);
+	} else {
+		setValue(o, o->saved);
+		showValues(S_USERS);
+	}
 }
 
 static void createPower(void)
@@ -21137,25 +21203,16 @@ static void save(WMWidget *w, void *data)
 	int i;
 	Bool cursor, fonts;
 
-	Option *autologin = optionByKey(AUTOLOGIN_KEY);
-
 	(void)w;
 	(void)data;
-	/* the automatic login is the system's: asked of an administrator, kept as it was when refused */
-	if (autologin && strcmp(autologin->value, autologin->saved) != 0) {
-		if (applyAutomaticLogin(isYes(autologin->value))) {
-			free(autologin->saved);
-			autologin->saved = strdup(autologin->value);
-		} else {
-			setValue(autologin, autologin->saved);
-			showValues(S_USERS);
-		}
-	}
+	/* the login screen's are the system's: asked of an administrator, kept as they were when refused */
+	saveSystemLogin(AUTOLOGIN_KEY, applyAutomaticLogin);
+	saveSystemLogin(LOGINMONITOR_KEY, applyLoginMonitor);
 	readDefaults();
 	cursor = changed("CursorTheme") || changed("CursorSize");
 	fonts = changed("SystemFont") || changed("MonospaceFont");
 	for (i = 0; i < NOPTIONS; i++)
-		if (&options[i] != autologin)
+		if (!isSystemLoginKey(options[i].key))
 			storeOption(&options[i]);
 	writeDefaults();
 	saveMenu();
@@ -21266,7 +21323,7 @@ static void defaultPage(WMWidget *w, void *data)
 		char *value;
 
 		if (o->section != wp.current || liveKey(o->key) || pageOnlyKey(o->key) ||
-		    strcmp(o->key, AUTOLOGIN_KEY) == 0)
+		    isSystemLoginKey(o->key))
 			continue;
 		value = themeDefault(style, o);
 		setValue(o, value);

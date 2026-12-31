@@ -43,7 +43,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -879,6 +881,18 @@ static void testMonitorUnplugged(void)
 		      "move 200 44\npress\nrmove 200 200\nrelease\nwait 200\necho ---\nwindows\n"), 0);
 	CHECK(field(window_line(1, 0), " x=") >= 0 && field(window_line(1, 0), " x=") < 1024);
 	CHECK_INT(field(window_line(2, 0), " x="), field(window_line(1, 0), " x=") + 200);
+	/*
+	 * The one left smaller: a window all but its title bar under its bottom
+	 * edge lands where only the one unplugged was, seen on no other (wlroots
+	 * aborted: the window entered a monitor being destroyed)
+	 */
+	writeScript(prefs, "{ ClipBehaviors = (FloatOnTop); Displays = { \"HEADLESS-1\" = { X = 0; Y = 0; Primary = YES; }; "
+		    "\"HEADLESS-2\" = { X = 1024; Y = 0; Scale = 2; }; }; }\n");
+	CHECK_INT(run("move 1200 100\nspawn ../apps/wterm/wterm -geometry 30x5 -e sleep 30\nwaitwindow\n"
+		      "move 1200 38\npress\nrmove 0 100\nrmove 0 100\nrmove 0 100\nrmove 0 6\nrelease\nwait 200\n"
+		      "echo ---\nwindows\nunplug HEADLESS-1\nwait 400\necho ---\nwindows\n"), 0);
+	CHECK(field(window_line(1, 0), " y=") > 320);
+	CHECK_INT(field(window_line(2, 0), " x="), field(window_line(1, 0), " x=") - 1024);
 	extraArgs = "--outputs 3";
 	writeScript(prefs, "{ ClipBehaviors = (FloatOnTop); Displays = { \"HEADLESS-1\" = { X = 0; Y = 0; Primary = YES; }; "
 		    "\"HEADLESS-2\" = { X = 1024; Y = 0; }; \"HEADLESS-3\" = { X = 2048; Y = 0; }; }; }\n");
@@ -2439,6 +2453,103 @@ static void testGreeter(void)
 	extraArgs = saved;
 }
 
+/* a login manager that says nothing: the login screen connects to it and shows */
+static pid_t silentDaemon(const char *path)
+{
+	struct sockaddr_un addr;
+	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+	pid_t pid;
+
+	if (strlen(path) >= sizeof(addr.sun_path))
+		return -1;
+	memset(&addr, 0, sizeof(addr));
+	addr.sun_family = AF_UNIX;
+	memcpy(addr.sun_path, path, strlen(path));
+	unlink(path);
+	if (fd < 0 || bind(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0 || listen(fd, 1) != 0)
+		return -1;
+	pid = fork();
+	if (pid == 0) {
+		int c = accept(fd, NULL, NULL);
+
+		(void)c;
+		sleep(60);
+		_exit(0);
+	}
+	close(fd);
+	return pid;
+}
+
+/* where the login is: its window's x in a listing; -1: not there */
+static int loginAt(int listing)
+{
+	int i;
+
+	for (i = 0; i < 4; i++)
+		if (strstr(window_line(listing, i), "\"Login\""))
+			return field(window_line(listing, i), " x=");
+	return -1;
+}
+
+/*
+ * The login screen (wdm-greeter) and its monitors: the primary one, at the
+ * left, plugged in after it came up: the login goes there. The pointer on
+ * the other one, back and there again: with LoginMonitor = Pointer the
+ * login follows it, with Primary it stays. The primary one unplugged: on the
+ * one left. A background on the other monitor always.
+ */
+static void testLoginMonitor(void)
+{
+	static const char *const settings[] = { "Primary", "Pointer" };
+	const char *saved = extraArgs;
+	char dir[128], args[900], file[200], text[200];
+	int i;
+
+	if (access("../apps/wdm/wdm-greeter", X_OK) != 0)
+		return;	/* not built */
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-login-%ld", (long)getpid());
+	for (i = 0; i < 2; i++) {
+		pid_t pid;
+
+		mkdir(dir, 0700);
+		snprintf(file, sizeof(file), "%s/WDM", dir);
+		snprintf(text, sizeof(text), "{ LoginMonitor = %s; }\n", settings[i]);
+		writeScript(file, text);
+		snprintf(file, sizeof(file), "%s/passwd", dir);
+		writeScript(file, "ana:x:1000:1000:Ana Souza:/home/ana:/bin/bash\n");
+		snprintf(file, sizeof(file), "%s/displays", dir);
+		writeScript(file, "{ \"HEADLESS-1\" = { X = 1024; Y = 0; }; \"HEADLESS-2\" = { X = 0; Y = 0; Primary = YES; }; }\n");
+		snprintf(file, sizeof(file), "%s/socket", dir);
+		pid = silentDaemon(file);
+		CHECK(pid > 0);
+		setenv("WAYMAKER_TEST_HOLD", "1", 1);
+		snprintf(file, sizeof(file), "%s/displays", dir);
+		setenv("WAYMAKER_DISPLAYS", file, 1);
+		snprintf(args, sizeof(args), "--greeter 'env WDM_SOCKET=%s/socket WDM_CONFIG=%s/WDM WDM_STATE=%s WDM_PASSWD=%s/passwd "
+			 "XDG_CACHE_HOME=%s ../apps/wdm/wdm-greeter'", dir, dir, dir, dir, dir);
+		extraArgs = args;
+		CHECK_INT(run("wait 1500\necho ---\nwindows\nplug\nwait 1500\necho ---\nwindows\n"
+			      "move 1500 300\nwait 600\necho ---\nwindows\nmove 500 300\nwait 600\necho ---\nwindows\n"
+			      "move 1500 300\nwait 600\necho ---\nwindows\nunplug HEADLESS-2\nwait 600\necho ---\nwindows\n"), 0);
+		extraArgs = saved;
+		unsetenv("WAYMAKER_TEST_HOLD");
+		unsetenv("WAYMAKER_DISPLAYS");
+		CHECK_INT(loginAt(1), 0);
+		CHECK_INT(loginAt(2), 0);
+		CHECK(strstr(window_line(2, 1), " x=1024 ") != NULL);	/* the background, on the one that is not primary */
+		CHECK_INT(loginAt(3), i == 0 ? 0 : 1024);
+		CHECK_INT(loginAt(4), 0);
+		CHECK_INT(loginAt(5), i == 0 ? 0 : 1024);
+		CHECK_INT(loginAt(6), 0);
+		CHECK(*window_line(6, 1) == 0);
+		if (pid > 0) {
+			kill(pid, SIGTERM);
+			waitpid(pid, NULL, 0);
+		}
+		removeTree(dir);
+	}
+}
+
 static void testHotCorners(void)
 {
 	char text[700], done[300];
@@ -3015,6 +3126,7 @@ static const struct {
 	{ testInputMethod, "testInputMethod" },
 	{ testAltTab, "testAltTab" },
 	{ testGreeter, "testGreeter" },
+	{ testLoginMonitor, "testLoginMonitor" },
 	{ testModDrag, "testModDrag" },
 	{ testRootMenu, "testRootMenu" },
 	{ testDock, "testDock" },

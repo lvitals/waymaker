@@ -305,6 +305,13 @@ static void output_destroy(struct wl_listener *listener, void *data)
 		 * close up, the docks and the windows it had go to them
 		 */
 		leaving = output;
+		/*
+		 * Out of the scene first of all. The others moving over the place
+		 * it had, a surface would enter it while it is being destroyed;
+		 * one seen nowhere else then never leaves it (wlroots keeps the
+		 * outputs of a surface shown on none), and wlroots aborts
+		 */
+		wlr_scene_output_destroy(wlr_scene_get_scene_output(output->server->scene, output->wlr_output));
 		wlr_output_layout_remove(output->server->output_layout, output->wlr_output);
 		if ((lid_closed && !output_is_panel(output->wlr_output)) || none_placed(output->server))
 			apply_config(output->server);

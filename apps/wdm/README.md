@@ -18,7 +18,7 @@ sudo make install PREFIX=/usr
 |---|---|---|
 | `wdm` | root (`wdm.service`) | the login screen on `FirstVT`, one worker per attempt (PAM), the session started on that terminal, the login screen again after the logout; `wdm --switch` opens another on a free terminal |
 | `wdm-greeter` | the user `wdm`, in a session of its own (logind class `greeter`), under a compositor | the login screen: it asks and tells, never decides |
-| `wdm-config` | root, through `pkexec` | a person's automatic login turned on or off (WPrefs › System › Users) |
+| `wdm-config` | root, through `pkexec` | a person's automatic login turned on or off, the monitor of the login (WPrefs › System › Users) |
 
 The login screen's compositor is Waymaker itself (`waymaker --greeter`):
 the login screen its one program, fullscreen on every monitor; no Dock, no
@@ -62,7 +62,8 @@ until the logout.
 - the bar and the login on the primary monitor (`LoginMonitor = Primary`,
   the default), or on the monitor the pointer (or a finger) goes to,
   whatever the monitors' places, two or four, side by side or one over the
-  other (`LoginMonitor = Pointer`);
+  other (`LoginMonitor = Pointer`); WPrefs › System › Users chooses. A
+  monitor plugged in or out meanwhile: the login goes to the primary one;
 - the banner, the logo, the computer's name, the clock, the battery (only
   when the computer has one: its level, charging or not), the
   power menu (unless `DisableRestartButtons`): suspend, hibernate, restart

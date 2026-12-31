@@ -1,13 +1,16 @@
 /*
- * wdm-config -- a person's automatic login, turned on or off by them
+ * wdm-config -- the settings of the login screen WPrefs changes
  *
  *   pkexec wdm-config --autologin on | off
+ *   pkexec wdm-config --login-monitor Primary | Pointer
  *
  * WPrefs › System › Users runs it through pkexec: polkit asks an
  * administrator's password (org.waymaker.wdm.autologin). The person is the
  * one who ran pkexec (PKEXEC_UID), never a name given on the command line:
  * "on" makes them the one signed in when the computer starts, "off" turns
- * it off only when they are that one. The other settings of the system's
+ * it off only when they are that one. --login-monitor (an action of its
+ * own, org.waymaker.wdm.loginmonitor) is everyone's: the monitor with the
+ * bar and the login (LoginMonitor). The other settings of the system's
  * file are kept as they are; it is written whole and at once, readable by
  * all (the login screen reads it).
  *
@@ -20,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -53,13 +57,19 @@ int main(int argc, char **argv)
 	WMPropList *settings;
 	char *dir, *slash, *end;
 	long uid;
-	int on;
+	const char *monitor = NULL;	/* --login-monitor: as the settings write it */
+	int on = 0;
 
-	if (argc != 3 || strcmp(argv[1], "--autologin") != 0 || (strcmp(argv[2], "on") != 0 && strcmp(argv[2], "off") != 0)) {
-		fprintf(stderr, "usage: pkexec wdm-config --autologin on|off\n");
+	if (argc == 3 && strcmp(argv[1], "--login-monitor") == 0)
+		monitor = strcasecmp(argv[2], "Primary") == 0 ? "Primary" : strcasecmp(argv[2], "Pointer") == 0 ? "Pointer" : NULL;
+	else if (argc == 3 && strcmp(argv[1], "--autologin") == 0)
+		on = strcmp(argv[2], "on") == 0 ? 1 : strcmp(argv[2], "off") == 0 ? 0 : -1;
+	else
+		on = -1;
+	if (on < 0 || (monitor == NULL && argc == 3 && strcmp(argv[1], "--login-monitor") == 0)) {
+		fprintf(stderr, "usage: pkexec wdm-config --autologin on|off | --login-monitor Primary|Pointer\n");
 		return 2;
 	}
-	on = strcmp(argv[2], "on") == 0;
 	if (geteuid() != 0) {
 		fprintf(stderr, "wdm-config: only root changes the login screen's settings\n");
 		return 1;
@@ -80,7 +90,9 @@ int main(int argc, char **argv)
 	if (settings == NULL)
 		settings = WMCreatePLDictionary(NULL, NULL);
 	wdm_config_load();
-	if (on) {
+	if (monitor) {
+		put(settings, "LoginMonitor", monitor);
+	} else if (on) {
 		put(settings, "AutomaticLoginEnable", "YES");
 		put(settings, "AutomaticLogin", pw->pw_name);
 	} else if (strcmp(wdm_string("AutomaticLogin"), pw->pw_name) == 0) {

@@ -2155,8 +2155,9 @@ static void toplevel_request_fullscreen(struct wl_listener *listener, void *data
 		wlr_output_layout_get_box(view->server->output_layout, view->toplevel->requested.fullscreen_output, &b);
 		if (!wlr_box_empty(&b)) {
 			wlr_scene_node_set_position(&view->scene_tree->node, b.x, b.y);
-			fill_output(view, false);
+			view_set_size(view, b.width, b.height);	/* that monitor's, whatever its size on the one before */
 			frame_update(view);
+			input_pointer_refresh(view->server);	/* the login came under it: it gets it, not the background gone */
 		}
 		wlr_xdg_surface_schedule_configure(view->toplevel->base);
 		return;

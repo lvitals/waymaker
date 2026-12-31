@@ -14,5 +14,19 @@
       <allow_active>auth_admin_keep</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/wdm-config</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--autologin</annotate>
+  </action>
+  <action id="org.waymaker.wdm.loginmonitor">
+    <description>Choose the monitor of the login screen</description>
+    <description xml:lang="pt_BR">Escolher o monitor da tela de login</description>
+    <message>Authentication is required to change the monitor of the login screen</message>
+    <message xml:lang="pt_BR">É necessária autenticação para mudar o monitor da tela de login</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/wdm-config</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--login-monitor</annotate>
   </action>
 </policyconfig>

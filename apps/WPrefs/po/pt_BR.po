@@ -3058,6 +3058,12 @@ msgstr "Entrada"
 msgid "Sign in as you when the computer starts, without a password (asks an administrator)"
 msgstr "Entrar como você quando o computador iniciar, sem senha (pede a um administrador)"
 
+msgid "Monitor of the login screen, for everyone (asks an administrator)"
+msgstr "Monitor da tela de login, para todos (pede a um administrador)"
+
+msgid "The one the pointer goes to"
+msgstr "O monitor para onde o cursor vai"
+
 msgid "Picture"
 msgstr "Foto"
 
@@ -3174,6 +3180,12 @@ msgstr "O gerenciador de login (wdm) não está instalado: não há login autom�
 
 msgid "The automatic login was not changed: it needs an administrator's password."
 msgstr "O login automático não foi alterado: é preciso a senha de um administrador."
+
+msgid "The login manager (wdm) is not installed: there is no login screen to change."
+msgstr "O gerenciador de login (wdm) não está instalado: não há tela de login para alterar."
+
+msgid "The monitor of the login screen was not changed: it needs an administrator's password."
+msgstr "O monitor da tela de login não foi alterado: é preciso a senha de um administrador."
 
 msgid "The account was made, but its picture was not set."
 msgstr "A conta foi criada, mas a foto não foi definida."

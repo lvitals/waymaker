@@ -93,7 +93,7 @@ typedef struct WSurf {
 	int originX, originY;	/* a popup: where its parent's window geometry is, in our root coordinates */
 	int placedX, placedY;	/* a popup: where the compositor last put it (its configure), our root coordinates */
 	Bool placed;
-	int sentOutput;	/* the monitor its set_fullscreen named (1, 2...; 0 any) */
+	unsigned sentAsked;	/* the fullscreenAsked its last set_fullscreen answered */
 } WSurf;
 
 typedef struct {
@@ -1004,7 +1004,7 @@ static void createRole(WSurf *ws)
 				wb->outputs[s->fullscreenOutput - 1].id : 0u;
 
 			wl_conn_send(wb->conn, ws->xdgToplevel, 11, "o", out);
-			ws->sentOutput = s->fullscreenOutput;
+			ws->sentAsked = s->fullscreenAsked;
 		}
 	} else {
 		/* menus and balloons: popups placed relative to their owner */
@@ -1274,12 +1274,12 @@ static void wbUpdateInfo(WMBackend *b, WMSurface *s)
 	(void)b;
 	setHints(ws);
 	/* fullscreen on another monitor now (WMSetWindowFullscreenOutput once shown) */
-	if (ws->xdgToplevel && s->fullscreen && s->fullscreenOutput != ws->sentOutput) {
+	if (ws->xdgToplevel && s->fullscreen && s->fullscreenAsked != ws->sentAsked) {
 		uint32_t out = s->fullscreenOutput > 0 && s->fullscreenOutput <= wb->nOutputs ?
 			wb->outputs[s->fullscreenOutput - 1].id : 0u;
 
 		wl_conn_send(wb->conn, ws->xdgToplevel, 11, "o", out);
-		ws->sentOutput = s->fullscreenOutput;
+		ws->sentAsked = s->fullscreenAsked;
 	}
 	if (ws->frame && ws->configured)
 		commitSurface(ws);
@@ -2916,6 +2916,7 @@ static void registryHandler(void *data, uint32_t id, unsigned opcode, WLArgs *ar
 			if (wb->outputs[i].name == name) {
 				memmove(&wb->outputs[i], &wb->outputs[i + 1], sizeof(wb->outputs[0]) * (size_t)(wb->nOutputs - i - 1));
 				wb->nOutputs--;
+				WMPostNotificationName(WMScreenOutputsDidChangeNotification, wb->base.screen, NULL);
 				break;
 			}
 		return;
@@ -2955,6 +2956,8 @@ static void registryHandler(void *data, uint32_t id, unsigned opcode, WLArgs *ar
 			wb->outputs[wb->nOutputs].id = o;
 			wb->outputs[wb->nOutputs].name = name;
 			wb->nOutputs++;
+			if (wb->base.screen)	/* not the ones there from the start */
+				WMPostNotificationName(WMScreenOutputsDidChangeNotification, wb->base.screen, NULL);
 		}
 	}
 	else if (strcmp(iface, "wl_data_device_manager") == 0)
