@@ -9370,6 +9370,7 @@ struct Place {
 	Bool bookmark;
 	Bool recent;	/* the recent files: no folder */
 	char *device;	/* a device's UDisks2 object (its path "" when not mounted) */
+	Bool noDisks;	/* in place of the devices: UDisks2 is missing */
 	char *server;	/* a remembered server's address (its path where it is mounted, "" when not) */
 	Bool connect;	/* the Network page */
 	Bool freeShown;	/* its free space at the right */
@@ -9502,6 +9503,7 @@ static void addPlace(WMFilePanel *panel, char *label, char *path, const char *ic
 	p->bookmark = bookmark;
 	p->recent = False;
 	p->device = NULL;
+	p->noDisks = False;
 	p->server = NULL;
 	p->connect = False;
 	p->freeShown = False;
@@ -9541,14 +9543,37 @@ static W_Device *deviceOf(const char *object)
 /* the devices changed (one came, went, was mounted): every sidebar again */
 static void devicesChanged(void *data)
 {
+	static Bool missing;
+	int i;
+
 	(void)data;
 	rebuildAllPlaces();
+	/* UDisks2 came: no status line says it is missing */
+	for (i = 0; missing && W_DevicesMissing() == NULL && allPanels && i < (int)WMGetArrayItemCount(allPanels); i++)
+		updateStatus(WMGetFromArray(allPanels, i));
+	missing = W_DevicesMissing() != NULL;
 }
 
 static void deviceError(WMFilePanel *panel, const char *what, const char *error)
 {
 	if (panel && error)
 		errorAlert(panel, what, "", error);
+}
+
+/* asked again from the sidebar: still without UDisks2, said in the status line until it has something else to say */
+static void disksAsked(const W_DeviceAnswer *answer, void *data)
+{
+	WMFilePanel *panel = livePanel(data);
+
+	if (panel == NULL || answer->error == NULL)
+		return;
+	wwarning("file panel: UDisks2: %s", answer->error);
+	wfree(panel->statusBefore);
+	wfree(panel->statusName);
+	wfree(panel->statusAfter);
+	panel->statusBefore = wstrdup(_("UDisks2 is missing: install the udisks2 package to see the disks"));
+	panel->statusName = panel->statusAfter = NULL;
+	showStatus(panel);
 }
 
 /* mounted: its folder shown; one that would not mount may still be read */
@@ -11993,6 +12018,11 @@ static void buildPlaces(WMFilePanel *panel)
 			pl->device = wstrdup(d->object);
 			pl->freeShown = d->mountPoint != NULL;
 		}
+		if (W_DevicesMissing()) {
+			addPlace(panel, wstrdup(_("Devices")), NULL, NULL, False);
+			addPlace(panel, wstrdup(_("UDisks2 is missing")), wstrdup(""), "dialog-warning", False);
+			panel->places[panel->placeCount - 1].noDisks = True;
+		}
 	}
 	addNetworkPlaces(panel);
 	if ((f = fopen(path, "r")) != NULL) {
@@ -12332,7 +12362,10 @@ static void placesEvents(WMEvent *event, void *data)
 	i = placeAt(panel, event->y);
 	if (i < 0 || panel->places[i].path == NULL)
 		return;
-	if (event->button == Button1 && panel->places[i].recent) {
+	if (panel->places[i].noDisks) {
+		if (event->button == Button1)
+			W_DevicesAskAgain(disksAsked, panel);
+	} else if (event->button == Button1 && panel->places[i].recent) {
 		showRecent(panel);
 		focusFiles(panel);
 	} else if (event->button == Button1 && panel->places[i].connect) {

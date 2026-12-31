@@ -9,6 +9,7 @@
  * Followed as they come and go (InterfacesAdded, InterfacesRemoved,
  * PropertiesChanged), read between the events. Mount, unmount, eject and
  * power off asked of UDisks2, which may ask the person first (polkit).
+ * Without UDisks2 (not installed) no disk is known: W_DevicesMissing says so.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -40,6 +41,11 @@ typedef struct {
 } Pending;
 
 static WMArray *pending;	/* Pending* */
+
+static unsigned listSerial;	/* the GetManagedObjects not answered yet; 0: none */
+static char *missing;	/* why UDisks2 did not list the disks; NULL: it did, or has not answered yet */
+static W_DeviceDone *listDone;	/* told the answer of W_DevicesAskAgain */
+static void *listData;
 
 static void freePending(void *data)
 {
@@ -232,6 +238,39 @@ static void changed(const char *path, WMPropList *args)
 	WMReleasePropList(keys);
 }
 
+static void askList(void)
+{
+	listSerial = WMDBusCall(bus, UDISKS, UDISKS_PATH, "org.freedesktop.DBus.ObjectManager", "GetManagedObjects", "", NULL);
+}
+
+/* GetManagedObjects' answer: the disks, or why there are none (UDisks2 not installed) */
+static void listed(WMDBusMessage *m)
+{
+	WMPropList *args = WMDBusMessageArguments(m);
+	WMPropList *first = args && WMGetPropListItemCount(args) > 0 ? WMGetFromPLArray(args, 0) : NULL;
+	W_DeviceAnswer a = { UDISKS_PATH, NULL, NULL, False, False };
+	W_DeviceDone *done = listDone;
+	char *error = NULL;
+
+	listSerial = 0;
+	listDone = NULL;
+	if (WMDBusMessageIsError(m)) {
+		error = wstrdup(first && WMIsPLString(first) ? WMGetFromPLString(first) : _("It was refused"));
+	} else if (first && WMIsPLDictionary(first)) {
+		WMReleasePropList(objects);
+		objects = WMRetainPropList(first);
+	}
+	if (args)
+		WMReleasePropList(args);
+	wfree(missing);
+	missing = error ? wstrdup(error) : NULL;
+	rebuild();
+	a.error = error;
+	if (done)
+		done(&a, listData);
+	wfree(error);
+}
+
 static void answer(WMDBusMessage *m)
 {
 	unsigned serial = WMDBusMessageReplySerial(m);
@@ -307,24 +346,21 @@ static void readable(int fd, int mask, void *data)
 			} else if (args && strcmp(member, "PropertiesChanged") == 0 && WMDBusMessagePath(m)) {
 				changed(WMDBusMessagePath(m), args);
 				rebuild();
+			} else if (args && strcmp(member, "NameOwnerChanged") == 0 && missing && listSerial == 0) {
+				/* UDisks2 came (installed meanwhile), or went */
+				WMPropList *owner = WMGetPropListItemCount(args) == 3 ? WMGetFromPLArray(args, 2) : NULL;
+
+				if (owner && WMIsPLString(owner) && *WMGetFromPLString(owner))
+					askList();
 			}
 			if (args)
 				WMReleasePropList(args);
 		} else if (WMDBusMessageReplySerial(m)) {
 			/* GetManagedObjects' answer, or one of a mount, an unmount... */
-			if (!WMDBusMessageIsError(m) && strcmp(WMDBusMessageSignature(m) ? WMDBusMessageSignature(m) : "", "a{oa{sa{sv}}}") == 0) {
-				WMPropList *args = WMDBusMessageArguments(m);
-
-				if (args && WMGetPropListItemCount(args) == 1) {
-					WMReleasePropList(objects);
-					objects = WMRetainPropList(WMGetFromPLArray(args, 0));
-					rebuild();
-				}
-				if (args)
-					WMReleasePropList(args);
-			} else {
+			if (WMDBusMessageReplySerial(m) == listSerial)
+				listed(m);
+			else
 				answer(m);
-			}
 		}
 		WMDBusFreeMessage(m);
 	} while (bus && WMDBusQueued(bus));
@@ -352,7 +388,8 @@ void W_DevicesWatch(W_DevicesChanged *proc, void *data)
 	objects = WMCreatePLDictionary(NULL, NULL);
 	match("type='signal',sender='" UDISKS "',interface='org.freedesktop.DBus.ObjectManager'");
 	match("type='signal',sender='" UDISKS "',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'");
-	WMDBusCall(bus, UDISKS, UDISKS_PATH, "org.freedesktop.DBus.ObjectManager", "GetManagedObjects", "", NULL);
+	match("type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',arg0='" UDISKS "'");
+	askList();
 	input = WMAddInputHandler(WMDBusFD(bus), WIReadMask, readable, NULL);
 }
 
@@ -360,6 +397,12 @@ void W_DevicesWatch(W_DevicesChanged *proc, void *data)
 WMArray *W_Devices(void)
 {
 	return devices && WMGetArrayItemCount(devices) > 0 ? devices : NULL;
+}
+
+/* why no disk can be known (UDisks2 not installed); NULL: they are, or it has not answered yet */
+const char *W_DevicesMissing(void)
+{
+	return missing;
 }
 
 static void notAsked(const char *object, const char *error, W_DeviceDone *done, void *data)
@@ -410,6 +453,23 @@ static void ask(const char *object, const char *iface, const char *member, const
 	WMAddToArray(pending, p);
 }
 
+/* the disks asked for again after W_DevicesMissing: done told whether UDisks2 answers now */
+void W_DevicesAskAgain(W_DeviceDone *done, void *data)
+{
+	if (bus == NULL) {
+		notAsked(UDISKS_PATH, _("There is no system bus"), done, data);
+		return;
+	}
+	listDone = done;
+	listData = data;
+	if (listSerial == 0)
+		askList();
+	if (listSerial == 0) {
+		listDone = NULL;
+		notAsked(UDISKS_PATH, _("UDisks2 could not be asked"), done, data);
+	}
+}
+
 /* readOnly: nothing written to it, which a file system in a bad state may still allow */
 void W_DeviceMount(W_Device *d, Bool readOnly, W_DeviceDone *done, void *data)
 {
@@ -444,6 +504,8 @@ void W_DevicesForget(void *data)
 		if (p->data == data)
 			p->done = NULL;
 	}
+	if (listData == data)
+		listDone = NULL;
 	if (changedData == data) {
 		changedProc = NULL;
 		changedData = NULL;

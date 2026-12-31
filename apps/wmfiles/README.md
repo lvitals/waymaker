@@ -74,7 +74,8 @@ folder to the names that hold it; Ctrl+F searches the folder and those
 inside it (by name, `type:`, `size:`, `after:`, `before:`, `content:`),
 the results shown as they come. The places also have the recent files,
 the disks UDisks2 knows (mounted with a click, Unmount, Eject, Power Off,
-their free space) and the network: servers mounted by sshfs or rclone
+their free space; without the udisks2 package the sidebar says it is
+missing) and the network: servers mounted by sshfs or rclone
 (SFTP, SMB, WebDAV, FTP), the password asked and never written. The
 Network place shows, in the window, the servers remembered and those the
 local network announces (multicast DNS), and at the bottom one line to

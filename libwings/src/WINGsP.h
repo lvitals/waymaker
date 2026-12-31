@@ -514,6 +514,8 @@ typedef struct {
 typedef void W_DeviceDone(const W_DeviceAnswer *answer, void *data);
 void W_DevicesWatch(W_DevicesChanged *proc, void *data);
 WMArray *W_Devices(void);	/* W_Device*, NULL: none */
+const char *W_DevicesMissing(void);	/* why no disk can be known (no UDisks2); NULL: they are */
+void W_DevicesAskAgain(W_DeviceDone *done, void *data);
 WMArray *W_DevicesFromObjects(WMPropList *objects);	/* GetManagedObjects' answer read (tests) */
 void W_DeviceMount(W_Device *d, Bool readOnly, W_DeviceDone *done, void *data);
 void W_DeviceUnmount(W_Device *d, W_DeviceDone *done, void *data);

@@ -1403,6 +1403,12 @@ msgstr "Fue rechazado"
 msgid "There is no system bus"
 msgstr "No hay bus del sistema"
 
+msgid "UDisks2 is missing"
+msgstr "Falta UDisks2"
+
+msgid "UDisks2 is missing: install the udisks2 package to see the disks"
+msgstr "Falta UDisks2: instale el paquete udisks2 para ver los discos"
+
 msgid "UDisks2 could not be asked"
 msgstr "No se pudo consultar a UDisks2"
 

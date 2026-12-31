@@ -11,6 +11,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#include "WINGsP.h"
 #include "test.h"
 
 #include <WINGs/WINGs.h>
@@ -196,6 +197,50 @@ static void testServiceFollowed(void)
 	WMDBusClose(stranger);
 }
 
+static void devicesTold(const W_DeviceAnswer *answer, void *data)
+{
+	*(int *)data = answer->error ? 1 : 2;
+}
+
+/* no UDisks2 on the bus: said missing, asked again when told to; it comes: its disks are asked for */
+static void testDisksMissing(void)
+{
+	WMDBus *service;
+	WMDBusMessage *call;
+	WMPropList *none, *args;
+	int told = 0, answered = 0;
+
+	setenv("DBUS_SYSTEM_BUS_ADDRESS", address, 1);
+	W_DevicesWatch(countOne, &told);
+	CHECK(W_DevicesMissing() == NULL);	/* not answered yet */
+	handleFor(300);
+	CHECK(W_DevicesMissing() != NULL && W_Devices() == NULL);
+	CHECK_INT(told, 1);
+	W_DevicesAskAgain(devicesTold, &answered);
+	handleFor(300);
+	CHECK_INT(answered, 1);
+	CHECK(W_DevicesMissing() != NULL);
+	service = WMDBusOpenSession();
+	CHECK(service && WMDBusRequestName(service, "org.freedesktop.UDisks2"));
+	if (service == NULL)
+		return;
+	handleFor(300);
+	call = nextCall(service);
+	CHECK(call != NULL);
+	if (call) {
+		none = WMCreatePLDictionary(NULL, NULL);
+		args = WMCreatePLArray(none, NULL);
+		WMDBusReply(service, call, "a{oa{sa{sv}}}", args);
+		WMReleasePropList(args);
+		WMReleasePropList(none);
+		WMDBusFreeMessage(call);
+	}
+	handleFor(300);
+	CHECK(W_DevicesMissing() == NULL && W_Devices() == NULL);	/* there, with no disk */
+	W_DevicesForget(&told);
+	WMDBusClose(service);
+}
+
 int main(void)
 {
 	if (system("command -v dbus-daemon >/dev/null 2>&1") != 0) {
@@ -209,6 +254,7 @@ int main(void)
 	RUN(testBigMessage);
 	RUN(testNotInherited);
 	RUN(testServiceFollowed);
+	RUN(testDisksMissing);
 	if (busPid > 0) {
 		kill(busPid, SIGTERM);
 		waitpid(busPid, NULL, 0);

@@ -1729,6 +1729,9 @@ msgstr ""
 msgid "Opening %s…"
 msgstr ""
 
+msgid "UDisks2 is missing: install the udisks2 package to see the disks"
+msgstr ""
+
 msgid "Can not mount the device%s: %s"
 msgstr ""
 
@@ -1967,6 +1970,9 @@ msgid "Trash"
 msgstr ""
 
 msgid "File System"
+msgstr ""
+
+msgid "UDisks2 is missing"
 msgstr ""
 
 msgid "Bookmarks"
