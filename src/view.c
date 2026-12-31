@@ -1707,7 +1707,7 @@ static void place(struct wm_view *view)
 		x = box.x + 32 + (server->cascade % 10) * step;
 		/* beside the Clip at the top left corner, not under it */
 		if (clip_at(box.x + 1, box.y + 1))
-			x += TILE_SIZE;
+			x += clip_tile_size();
 		y = box.y + 32 + (server->cascade % 10) * step;
 		server->cascade++;
 	}

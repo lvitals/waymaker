@@ -1561,30 +1561,40 @@ struct wlr_buffer *frame_buffer_from_pixels(const uint32_t *pixels, int width, i
  * the buffers they go in.
  */
 static WMPixmap *logo;
+static int logoSize;
 
 /* the main tile: the "waymaker" icon, or the GNUstep logo of Window Maker */
-static WMPixmap *main_logo(void)
+static WMPixmap *main_logo(int size)
 {
+	if (logo && logoSize != size) {
+		WMReleasePixmap(logo);	/* the Dock on a monitor with another size */
+		logo = NULL;
+	}
 	if (logo == NULL)
-		logo = WMCreateDockLogoPixmap(paintScreen, WMDockIconSize(TILE_SIZE));
+		logo = WMCreateDockLogoPixmap(paintScreen, WMDockIconSize(size));
+	logoSize = size;
 	return logo;
 }
 
 /* the logo of the main tile as the icon of our panels (Kill's confirmation) */
 void frame_set_app_icon(void)
 {
-	if (main_logo())
-		WMSetApplicationIconPixmap(paintScreen, main_logo());
+	WMPixmap *pix = main_logo(dock_tile_size());
+
+	if (pix)
+		WMSetApplicationIconPixmap(paintScreen, pix);
 }
-#define TILE_CACHE 64
+#define TILE_CACHE 192	/* the docks may have two sizes, and others on other monitors */
 
 static struct {
 	char *name;
+	int size;
 	WMPixmap *pixmap;
 } tileIcons[TILE_CACHE];
+static int tileIconNext;	/* all taken: the one that goes next */
 
-/* IconSize changed, or the colors of the palette (the ink of the icons): the icons are loaded again */
-void frame_tiles_resized(void)
+/* the colors of the palette changed (the ink of the icons): the icons are loaded again */
+void frame_tiles_forget(void)
 {
 	int i;
 
@@ -1611,7 +1621,7 @@ void frame_palette_changed(void)
 {
 	int i;
 
-	frame_tiles_resized();
+	frame_tiles_forget();
 	for (i = 0; i < ICON_CACHE && iconCache[i].key; i++) {
 		free(iconCache[i].key);
 		if (iconCache[i].pixmap)
@@ -1621,15 +1631,15 @@ void frame_palette_changed(void)
 	}
 }
 
-static WMPixmap *tile_icon(const char *name)
+static WMPixmap *tile_icon(const char *name, int tile)
 {
-	int i, size = WMDockIconSize(TILE_SIZE);
+	int i, size = WMDockIconSize(tile);
 	WMPixmap *pix;
 
 	if (name == NULL || *name == 0)
 		name = "application-x-executable";
 	for (i = 0; i < TILE_CACHE && tileIcons[i].name; i++)
-		if (strcmp(tileIcons[i].name, name) == 0)
+		if (tileIcons[i].size == size && strcmp(tileIcons[i].name, name) == 0)
 			return tileIcons[i].pixmap;
 	/* an app_id without a .desktop file: the icon its program gave, else the theme's of that name */
 	pix = WMFindApplication(name) ? NULL : frame_client_icon(name, size);
@@ -1637,17 +1647,23 @@ static WMPixmap *tile_icon(const char *name)
 		pix = WMCreatePixmapFromIconName(paintScreen, name, size);
 	if (pix == NULL)
 		pix = WMCreatePixmapFromIconName(paintScreen, "application-x-executable", size);
-	if (i < TILE_CACHE) {
-		tileIcons[i].name = strdup(name);
-		tileIcons[i].pixmap = pix;
+	if (i == TILE_CACHE) {
+		i = tileIconNext;
+		tileIconNext = (tileIconNext + 1) % TILE_CACHE;
+		free(tileIcons[i].name);
+		if (tileIcons[i].pixmap)
+			WMReleasePixmap(tileIcons[i].pixmap);
 	}
+	tileIcons[i].name = strdup(name);
+	tileIcons[i].size = size;
+	tileIcons[i].pixmap = pix;
 	return pix;
 }
 
 /* the Clip (ClipIcon, ClipTitleColor, ClipTitleFont, ShowClipTitle) */
-struct wlr_buffer *frame_clip_buffer(int current, int count, const char *name, int pushed, int flags)
+struct wlr_buffer *frame_clip_buffer(int current, int count, const char *name, int pushed, int flags, int size)
 {
-	struct pixel_buffer *pb = pixbuf_create(TILE_SIZE, TILE_SIZE);
+	struct pixel_buffer *pb = pixbuf_create(size, size);
 	WMClipTile clip;
 
 	if (pb == NULL)
@@ -1664,23 +1680,23 @@ struct wlr_buffer *frame_clip_buffer(int current, int count, const char *name, i
 	clip.font = frame_defaults_font("ClipTitleFont", 10);
 	clip.flags = flags & (TILE_HOVER | TILE_PRESSED | TILE_ROUND_TOP_LEFT | TILE_ROUND_TOP_RIGHT | TILE_ROUND_BOTTOM_LEFT |
 			      TILE_ROUND_BOTTOM_RIGHT);
-	WMPaintClipTile(paintScreen, pb->data, TILE_SIZE, pb->stride, &clip);
+	WMPaintClipTile(paintScreen, pb->data, size, pb->stride, &clip);
 	if (clip.font)
 		WMReleaseFont(clip.font);
 	return &pb->base;
 }
 
 /* a tile of the dock or an appicon: its icon, or the main tile's logo (icon NULL) */
-struct wlr_buffer *frame_tile_buffer(const char *icon, int flags)
+struct wlr_buffer *frame_tile_buffer(const char *icon, int flags, int size)
 {
-	struct pixel_buffer *pb = pixbuf_create(TILE_SIZE, TILE_SIZE);
-	WMPixmap *pix = (flags & TILE_NO_ICON) ? NULL : icon ? tile_icon(icon) : main_logo();
+	struct pixel_buffer *pb = pixbuf_create(size, size);
+	WMPixmap *pix = (flags & TILE_NO_ICON) ? NULL : icon ? tile_icon(icon, size) : main_logo(size);
 
 	if (pb == NULL)
 		return NULL;
 	if (!defaults_bool("IconOutline", true))
 		flags &= ~TILE_OUTLINE;
-	WMPaintDockTile(paintScreen, pb->data, TILE_SIZE, pb->stride, pix, flags & ~TILE_NO_ICON);
+	WMPaintDockTile(paintScreen, pb->data, size, pb->stride, pix, flags & ~TILE_NO_ICON);
 	return &pb->base;
 }
 

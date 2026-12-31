@@ -924,6 +924,46 @@ static void testMonitorsMoved(void)
 }
 
 /*
+ * The size of the docks' icons by monitor (MonitorIconSizes): a maximized
+ * window leaves the Dock's column, as wide as its tiles. The Dock's monitor
+ * unplugged, it takes the size it has on the other one; none said for it
+ * there, the Workspaces Dock's when that one is there; else IconSize.
+ */
+static void testIconSizeByMonitor(void)
+{
+	static const struct {
+		const char *prefs;
+		int before, after;
+	} runs[] = {
+		{ "IconSize = 48; MonitorIconSizes = { \"HEADLESS-1\" = { Dock = 96; Clip = 32; }; \"HEADLESS-2\" = { Dock = 40; Clip = 80; }; }; ", 96, 40 },
+		{ "IconSize = 48; ClipMonitor = \"HEADLESS-2\"; MonitorIconSizes = { \"HEADLESS-1\" = { Dock = 96; }; \"HEADLESS-2\" = { Clip = 80; }; }; ", 96, 80 },
+		{ "IconSize = 48; DisableClip = YES; MonitorIconSizes = { \"HEADLESS-1\" = { Dock = 96; }; \"HEADLESS-2\" = { Clip = 80; }; }; ", 96, 48 },
+		{ "MonitorIconSizes = { \"HEADLESS-2\" = { Dock = 1000; }; }; ", 64, 256 },
+	};
+	int i;
+
+	for (i = 0; i < (int)(sizeof(runs) / sizeof(runs[0])); i++) {
+		char dir[256], prefs[320], text[1024], name[32];
+
+		snprintf(name, sizeof(name), "iconsize%d", i);
+		snprintf(text, sizeof(text), "{ ClipBehaviors = (FloatOnTop); " TWO_MONITORS "%s}\n", runs[i].prefs);
+		prefsHome(name, dir, sizeof(dir), prefs, sizeof(prefs), text);
+		configHome = dir;
+		extraArgs = "--outputs 2";
+		/* maximized by a double click on its title bar, wherever it was put */
+		CHECK_INT(run("move 300 300\nspawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\nwait 200\n"
+			      "move 200 44\nclick\nwait 60\nclick\nwait 400\necho ---\nwindows\n"
+			      "unplug HEADLESS-1\nwait 500\necho ---\nwindows\n"), 0);
+		CHECK_INT(field(window_line(1, 0), " w="), 1024 - runs[i].before);
+		CHECK_INT(field(window_line(2, 0), " w="), 1024 - runs[i].after);
+		configHome = plainHome;
+		extraArgs = "";
+		unlink(prefs);
+		removeTree(dir);	/* with what the compositor wrote there */
+	}
+}
+
+/*
  * The clipboard between two terminals: Ctrl+Shift+A selects the scrollback
  * and the screen, Ctrl+Shift+C copies, Ctrl+Shift+V pastes in the other
  * one, whose program answers each line with twice as much output. A long
@@ -2950,6 +2990,7 @@ static const struct {
 	{ testMonitorOffAtStart, "testMonitorOffAtStart" },
 	{ testMonitorUnplugged, "testMonitorUnplugged" },
 	{ testMonitorsMoved, "testMonitorsMoved" },
+	{ testIconSizeByMonitor, "testIconSizeByMonitor" },
 	{ testClipboardPaste, "testClipboardPaste" },
 	{ testTerminalMenuEscape, "testTerminalMenuEscape" },
 };

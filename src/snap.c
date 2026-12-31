@@ -96,13 +96,13 @@ static enum snap_zone zone_at(struct wm_server *server, struct wlr_box *area)
 	near_right = cx >= out.x + out.width - corner;
 	/* the Dock or the Clip against an edge: its icons are that edge, the pointer over one of
 	 * them touches it (the window is not pushed under them to reach the screen's edge) */
-	if (dock_tile_at(cx, cy) || clip_at(cx, cy)) {
-		int t = TILE_SIZE;
+	{
+		int t = dock_tile_size_at(cx, cy);	/* 0: over none */
 
-		left |= cx < out.x + t;
-		right |= cx >= out.x + out.width - t;
-		top |= cy < out.y + t;
-		bottom |= cy >= out.y + out.height - t;
+		left |= t && cx < out.x + t;
+		right |= t && cx >= out.x + out.width - t;
+		top |= t && cy < out.y + t;
+		bottom |= t && cy >= out.y + out.height - t;
 	}
 	*area = out;
 	dock_usable_area(server, area);

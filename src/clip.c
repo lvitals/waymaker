@@ -44,6 +44,7 @@
 #include <WINGs/WBackend.h>
 
 #define CLIP_BUTTON_SIZE 23
+#define TILE_SIZE (clip_tile_size())
 #define DRAG_DISTANCE 4
 
 enum { CLIP_IDLE, CLIP_FORWARD, CLIP_REWIND };
@@ -79,7 +80,13 @@ static struct {
 	bool autoCollapse;	/* Window Maker's Autocollapse: its icons hidden while the pointer is away */
 	int collapseWant;	/* 1 collapsing, 0 expanding after their delay, -1 nothing pending */
 	struct wl_event_source *collapseTimer;
-} clip;
+	int size;	/* its tiles', apart from the Dock, as its monitor has it (clip_measure) */
+} clip = { .size = 64 };
+
+int clip_tile_size(void)
+{
+	return clip.joined ? dock_tile_size() : clip.size;
+}
 
 static long now_ms(void)
 {
@@ -87,6 +94,28 @@ static long now_ms(void)
 
 	clock_gettime(CLOCK_MONOTONIC, &ts);
 	return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
+
+/* carried, its tile got another size: taken at the same point of it */
+static void scale_hold(int from, int to)
+{
+	if (clip.taken && from > 0) {
+		clip.dx = clip.dx * to / from;
+		clip.dy = clip.dy * to / from;
+	}
+}
+
+/* its size on the monitor it is on now; true when it is another one */
+static bool measure(void)
+{
+	int size = tile_size_on(clip.monitor, true), was = clip.size;
+
+	if (size == was)
+		return false;
+	clip.size = size;
+	if (!clip.joined)
+		scale_hold(was, size);
+	return !clip.joined;
 }
 
 /* Window Maker's getClipButton: which corner, from the tile's top left */
@@ -354,6 +383,12 @@ bool clip_enabled(void)
 	return clip.server && enabled();
 }
 
+/* apart from the Dock, on that monitor */
+bool clip_on_monitor(const char *connector)
+{
+	return clip_enabled() && strcmp(clip.monitor, connector) == 0;
+}
+
 /* its place with its icons (for what covers it) */
 static void place_box(struct wlr_box *box)
 {
@@ -389,14 +424,15 @@ static void place(void)
  */
 static struct {
 	bool valid;
-	int current, count, pushed, hover;
+	int current, count, pushed, hover, size;
 	char *name;
+	unsigned paints;
 } drawn;
 
 static bool drawn_as(int current, int count, const char *name, int pushed, int hover)
 {
 	return drawn.valid && drawn.current == current && drawn.count == count && drawn.pushed == pushed &&
-		drawn.hover == hover && (drawn.name && name ? strcmp(drawn.name, name) == 0 : drawn.name == name);
+		drawn.hover == hover && drawn.size == TILE_SIZE && (drawn.name && name ? strcmp(drawn.name, name) == 0 : drawn.name == name);
 }
 
 void clip_update(void)
@@ -418,7 +454,7 @@ void clip_update(void)
 		place();
 		return;
 	}
-	buffer = frame_clip_buffer(current, count, name, pushed, hover);
+	buffer = frame_clip_buffer(current, count, name, pushed, hover, TILE_SIZE);
 	if (buffer == NULL)
 		return;
 	free(drawn.name);
@@ -428,6 +464,8 @@ void clip_update(void)
 	drawn.count = count;
 	drawn.pushed = pushed;
 	drawn.hover = hover;
+	drawn.size = TILE_SIZE;
+	drawn.paints++;
 	if (clip.node == NULL)
 		clip.node = wlr_scene_buffer_create(clip.server->dock, buffer);
 	else
@@ -436,7 +474,17 @@ void clip_update(void)
 	place();
 }
 
-/* drawn again whatever it was drawn for: the colors, the tile size, its preferences changed */
+struct wlr_buffer *clip_copy_buffer(int size)
+{
+	return frame_clip_buffer(drawn.current, drawn.count, drawn.name, drawn.pushed, drawn.hover, size);
+}
+
+unsigned clip_paints(void)
+{
+	return drawn.paints;
+}
+
+/* drawn again whatever it was drawn for: the colors, its preferences changed */
 void clip_repaint(void)
 {
 	drawn.valid = false;
@@ -537,6 +585,7 @@ static void align_along(void)
 
 static void keep_inside(void)
 {
+	measure();
 	align_along();
 	if (clip.px > clip.area.width - TILE_SIZE)
 		clip.px = clip.area.width - TILE_SIZE;
@@ -556,6 +605,15 @@ static void keep_inside(void)
 	else if (clip.edge == EDGE_BOTTOM)
 		clip.py = clip.area.height - TILE_SIZE;
 	set_distance();
+}
+
+/* the docks laid out (dock.c): its size as the preferences and its monitor have it now */
+void clip_measure(void)
+{
+	if (clip.server && measure()) {
+		keep_inside();
+		clip_update();
+	}
 }
 
 /* --- WMState: Clip = { Position = "x,y"; Collapsed = YES; Applications = (...) } ----- */
@@ -870,6 +928,7 @@ bool clip_motion(double lx, double ly)
 				if (name && strcmp(name, clip.monitor) != 0 &&
 				    monitor_box(clip.server, name, &box, clip.monitor, sizeof(clip.monitor)))
 					clip.area = box;	/* onto another monitor */
+				measure();
 			}
 			clip.px = (int)lx - clip.dx - clip.area.x;
 			clip.py = (int)ly - clip.dy - clip.area.y;
@@ -1238,13 +1297,16 @@ bool clip_axis(struct wm_server *server, double delta)
  */
 void clip_join(bool joined, int edge, int x, int y, int offx, int offy, const struct wlr_box *area, float opacity)
 {
+	int was = clip_tile_size();
+
 	clip.joined = joined;
 	clip.joinOpacity = opacity;
 	if (joined) {
-		if (area && memcmp(area, &clip.area, sizeof(*area)) != 0) {
+		if (area) {
+			/* the Dock's monitor (looked at each time: another one may have taken the place of one unplugged) */
 			const char *name = clip.server ? monitor_at(clip.server, area->x + 1, area->y + 1, NULL) : NULL;
 
-			clip.area = *area;	/* the Dock's monitor */
+			clip.area = *area;
 			if (name)
 				snprintf(clip.monitor, sizeof(clip.monitor), "%s", name);
 		}
@@ -1254,6 +1316,11 @@ void clip_join(bool joined, int edge, int x, int y, int offx, int offy, const st
 		clip.joinOffX = offx;
 		clip.joinOffY = offy;
 	} else {
+		clip.size = tile_size_on(clip.monitor, true);	/* its own size again */
+		if (clip.size != was) {
+			scale_hold(was, clip.size);
+			keep_inside();
+		}
 		set_distance();
 		hider_show(&clip.hider);	/* apart again: shown, until the pointer leaves */
 	}
@@ -1281,11 +1348,13 @@ void clip_join_move(int offx, int offy, float opacity)
 	place();
 }
 
-/* apart from the Dock: one tile in from the side, free */
+/* apart from the Dock: one tile in from the side (the larger of the two docks'), free */
 void clip_step_inside(int edge)
 {
-	clip.px += edge == EDGE_LEFT ? TILE_SIZE : edge == EDGE_RIGHT ? -TILE_SIZE : 0;
-	clip.py += edge == EDGE_TOP ? TILE_SIZE : edge == EDGE_BOTTOM ? -TILE_SIZE : 0;
+	int step = TILE_SIZE > dock_tile_size() ? TILE_SIZE : dock_tile_size();
+
+	clip.px += edge == EDGE_LEFT ? step : edge == EDGE_RIGHT ? -step : 0;
+	clip.py += edge == EDGE_TOP ? step : edge == EDGE_BOTTOM ? -step : 0;
 	clip.edge = EDGE_NONE;
 	keep_inside();
 	save();
@@ -1426,13 +1495,13 @@ struct wlr_scene_buffer *clip_joined_node(void)
 /* a line in the theme's accent around the place it will take: seen under the Workspaces Dock carried */
 static void paint_ring(WMScreen *scr, uint32_t *pixels, size_t stride, void *data)
 {
-	WMPainter *p = WMCreateImagePainter(scr, pixels, TILE_SIZE, TILE_SIZE, (unsigned)(stride / 4), 1.0);
+	int size = *(const int *)data;
+	WMPainter *p = WMCreateImagePainter(scr, pixels, size, size, (unsigned)(stride / 4), 1.0);
 
-	(void)data;
 	if (p == NULL)
 		return;
-	WMPaintRoundRectOutline(p, WMAccentColor(scr), 0, 0, TILE_SIZE, TILE_SIZE,
-				WMInterfaceCornerRadius(scr, WICControl) * TILE_SIZE / 64.0, 3);
+	WMPaintRoundRectOutline(p, WMAccentColor(scr), 0, 0, size, size,
+				WMInterfaceCornerRadius(scr, WICControl) * size / 64.0, 3);
 	WMDestroyPainter(p);
 }
 
@@ -1444,6 +1513,8 @@ static void paint_ring(WMScreen *scr, uint32_t *pixels, size_t stride, void *dat
  */
 void clip_show_ghost(bool show, int x, int y)
 {
+	int size = dock_tile_size();	/* the cell's */
+
 	if (!show || clip.node == NULL || clip.node->buffer == NULL) {
 		if (clip.ghost) {
 			wlr_scene_node_destroy(&clip.ghost->node);
@@ -1460,10 +1531,11 @@ void clip_show_ghost(bool show, int x, int y)
 		if (clip.ghost == NULL)
 			return;
 		wlr_scene_buffer_set_opacity(clip.ghost, 0.45f);
+		wlr_scene_buffer_set_dest_size(clip.ghost, size, size);
 		wlr_scene_node_place_above(&clip.ghost->node, &clip.node->node);	/* seen over it, held near */
 	}
 	if (clip.ghostRing == NULL) {
-		struct wlr_buffer *ring = frame_paint_buffer(TILE_SIZE, TILE_SIZE, paint_ring, NULL);
+		struct wlr_buffer *ring = frame_paint_buffer(size, size, paint_ring, &size);
 
 		if (ring) {
 			clip.ghostRing = wlr_scene_buffer_create(clip.node->node.parent, ring);

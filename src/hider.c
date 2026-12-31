@@ -333,7 +333,7 @@ void hider_init(struct hider *h, struct wm_server *server, void (*changed)(void)
 	h->moved = moved;
 	h->busy = busy;
 	h->covered = covered;
-	h->distance = TILE_SIZE;
+	h->distance = dock_tile_size();	/* until its dock says */
 	h->behavior = -1;
 	h->slideTimer = wl_event_loop_add_timer(loop, slide, h);
 	h->revealTimer = wl_event_loop_add_timer(loop, reveal, h);

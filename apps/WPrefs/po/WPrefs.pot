@@ -1348,10 +1348,25 @@ msgstr ""
 msgid "New windows grow from their middle"
 msgstr ""
 
+msgid "Default size (monitors without their own)"
+msgstr ""
+
 msgid "Size of the icons"
 msgstr ""
 
-msgid "Icon yard"
+msgid "On the monitor"
+msgstr ""
+
+msgid "Use the default size on this monitor"
+msgstr ""
+
+msgid "Applications dock and icon yard"
+msgstr ""
+
+msgid "Workspaces dock (joined to the other: as large as it)"
+msgstr ""
+
+msgid "Size of the icons on each monitor"
 msgstr ""
 
 msgid "No sounds"
@@ -1367,6 +1382,9 @@ msgid "Over-amplification: the volume up to 150% (the sound may distort)"
 msgstr ""
 
 msgid "Open programs (not in a dock) line up from the"
+msgstr ""
+
+msgid "Icon yard"
 msgstr ""
 
 msgid "Style of everything (programs, title bars, scroll bars)"
@@ -3419,9 +3437,6 @@ msgid "Remove the picture \"%s\" from the backgrounds?"
 msgstr ""
 
 msgid "Remove Picture"
-msgstr ""
-
-msgid "Add Picture"
 msgstr ""
 
 msgid "Dark"

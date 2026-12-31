@@ -800,6 +800,24 @@ msgstr "Novas janelas crescem a partir do centro"
 msgid "Size of the icons"
 msgstr "Tamanho dos ícones"
 
+msgid "Default size (monitors without their own)"
+msgstr "Tamanho padrão (monitores sem tamanho próprio)"
+
+msgid "On the monitor"
+msgstr "No monitor"
+
+msgid "Use the default size on this monitor"
+msgstr "Usar o tamanho padrão neste monitor"
+
+msgid "Applications dock and icon yard"
+msgstr "Dock de aplicativos e pátio de ícones"
+
+msgid "Workspaces dock (joined to the other: as large as it)"
+msgstr "Dock de áreas de trabalho (unida à outra: do tamanho dela)"
+
+msgid "Size of the icons on each monitor"
+msgstr "Tamanho dos ícones em cada monitor"
+
 msgid "Icon yard"
 msgstr "Pátio de ícones"
 

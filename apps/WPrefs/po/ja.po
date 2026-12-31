@@ -800,6 +800,24 @@ msgstr "新しいウィンドウを中央から広げる"
 msgid "Size of the icons"
 msgstr "アイコンのサイズ"
 
+msgid "Default size (monitors without their own)"
+msgstr "既定のサイズ (個別の設定がないモニター)"
+
+msgid "On the monitor"
+msgstr "対象のモニター"
+
+msgid "Use the default size on this monitor"
+msgstr "このモニターで既定のサイズを使う"
+
+msgid "Applications dock and icon yard"
+msgstr "アプリケーションドックとアイコン置き場"
+
+msgid "Workspaces dock (joined to the other: as large as it)"
+msgstr "ワークスペースドック (結合時はもう一方と同じ大きさ)"
+
+msgid "Size of the icons on each monitor"
+msgstr "モニターごとのアイコンのサイズ"
+
 msgid "Icon yard"
 msgstr "アイコン置き場"
 

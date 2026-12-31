@@ -1282,7 +1282,6 @@ int main(int argc, char **argv)
 	mediakeys_init(&server);	/* the brightness jobs, before idle.c dims the screen */
 	idle_init(&server);	/* the screen off and the computer suspended when nobody uses it */
 	lid_apply(&server);	/* the lid: ours or the system's */
-	tile_size_update();
 	dock_init(&server);
 	preferences_init(&server);
 	effects_init(&server);

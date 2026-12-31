@@ -800,6 +800,24 @@ msgstr "חלונות חדשים גדלים מהמרכז שלהם"
 msgid "Size of the icons"
 msgstr "גודל הסמלים"
 
+msgid "Default size (monitors without their own)"
+msgstr "גודל ברירת המחדל (צגים ללא גודל משלהם)"
+
+msgid "On the monitor"
+msgstr "בצג"
+
+msgid "Use the default size on this monitor"
+msgstr "שימוש בגודל ברירת המחדל בצג זה"
+
+msgid "Applications dock and icon yard"
+msgstr "מעגן היישומים וחצר הסמלים"
+
+msgid "Workspaces dock (joined to the other: as large as it)"
+msgstr "מעגן סביבות העבודה (מחובר לשני: בגודל שלו)"
+
+msgid "Size of the icons on each monitor"
+msgstr "גודל הסמלים בכל צג"
+
 msgid "Icon yard"
 msgstr "חצר הסמלים"
 

@@ -204,6 +204,9 @@ static const char *monitorTitles[MAX_MONITOR_CHOICES + 1] = { N_("The primary on
 static const char *dockMonitorChoices[MAX_MONITOR_CHOICES + 1] = { "", "All", "Every", NULL };
 static const char *dockMonitorTitles[MAX_MONITOR_CHOICES + 1] = { N_("The primary one"), N_("All (goes where the pointer rests)"),
 	N_("Every one (shown on each)"), NULL };
+/* IconSizeMonitor (the page's own): the monitor whose sizes are shown, one of those there are */
+static const char *iconMonitorChoices[MAX_MONITOR_CHOICES + 1] = { NULL };
+static const char *iconMonitorTitles[MAX_MONITOR_CHOICES + 1] = { NULL };
 /* NewWindowMonitor: where new windows open; an application of the Dock may have its own (its tile's menu) */
 static const char *windowMonitorChoices[MAX_MONITOR_CHOICES + 1] = { "Pointer", "Primary", NULL };
 static const char *windowMonitorTitles[MAX_MONITOR_CHOICES + 1] = { N_("Where the pointer is"), N_("The primary one"), NULL };
@@ -915,8 +918,23 @@ static Option options[] = {
 	  iconifyStyleTitles, N_("Animations"), NULL, NULL, NULL, NULL, 0 },
 	{ S_CONFIG, "WindowBirthZoom", N_("New windows grow from their middle"), "NO", SWITCH, NULL, NULL, N_("Animations"),
 	  NULL, NULL, NULL, NULL, 0 },
-	{ S_ICONS, "IconSize", N_("Size of the icons"), "64", SLIDER, NULL, NULL, N_("Icon yard"), NULL, NULL,
-	  NULL, NULL, 0 },
+	/*
+	 * The size of the docks' icons on each monitor (MonitorIconSizes, by the
+	 * monitor's identity), IconSize on those without one: the monitor, and what
+	 * it has; MonitorIconSizes itself has no row (no frame).
+	 */
+	{ S_ICONS, "IconSize", N_("Default size (monitors without their own)"), "64", SLIDER, NULL, NULL,
+	  N_("Size of the icons"), NULL, NULL, NULL, NULL, 0 },
+	{ S_ICONS, "IconSizeMonitor", N_("On the monitor"), "", CHOICE, iconMonitorChoices, iconMonitorTitles,
+	  N_("Size of the icons"), NULL, NULL, NULL, NULL, 0 },
+	{ S_ICONS, "IconSizeDefaultShown", N_("Use the default size on this monitor"), "YES", SWITCH, NULL, NULL,
+	  N_("Size of the icons"), NULL, NULL, NULL, NULL, 0 },
+	{ S_ICONS, "DockIconSizeShown", N_("Applications dock and icon yard"), "64", SLIDER, NULL, NULL,
+	  N_("Size of the icons"), NULL, NULL, NULL, NULL, 0 },
+	{ S_ICONS, "ClipIconSizeShown", N_("Workspaces dock (joined to the other: as large as it)"), "64", SLIDER, NULL, NULL,
+	  N_("Size of the icons"), NULL, NULL, NULL, NULL, 0 },
+	{ S_ICONS, "MonitorIconSizes", N_("Size of the icons on each monitor"), "", PLIST, NULL, NULL, NULL, NULL, NULL, NULL,
+	  NULL, 0 },
 	{ S_SOUND, "DisableSound", N_("No sounds"), "YES", SWITCH, NULL, NULL, N_("Sounds"), NULL, NULL, NULL, NULL, 0 },
 	{ S_SOUND, "SoundTheme", N_("Sound theme"), "freedesktop", CHOICE, soundChoices, soundTitles, N_("Sounds"), NULL, NULL,
 	  NULL, NULL, 0 },
@@ -1702,6 +1720,8 @@ static void showDisplays(void);
 static void fillMonitorChoices(void);
 static void showWorkspaceCount(void);
 static void showClipBehaviors(void);
+static void showIconSizes(void);
+static void showSliderValue(Option *o);
 static void hotCornersRedraw(void);
 static void relayoutHotCorners(void);
 
@@ -1776,6 +1796,8 @@ static void showValues(int section)
 		showClipBehaviors();
 		showDockMain();
 	}
+	if (section == S_ICONS)
+		showIconSizes();
 	if (section == S_THEMES)
 		showLookCards();
 	if (section == S_DEFAULTAPPS)
@@ -1906,7 +1928,129 @@ static void drawWorkspaceTile(int current, int count)
  */
 static Bool pageOnlyKey(const char *key)
 {
-	return strcmp(key, "ClipBehaviorWorkspace") == 0 || strcmp(key, "ClipBehaviorShown") == 0;
+	return strcmp(key, "ClipBehaviorWorkspace") == 0 || strcmp(key, "ClipBehaviorShown") == 0 ||
+		strcmp(key, "IconSizeMonitor") == 0 || strcmp(key, "IconSizeDefaultShown") == 0 ||
+		strcmp(key, "DockIconSizeShown") == 0 || strcmp(key, "ClipIconSizeShown") == 0;
+}
+
+/* a value of the page's own: nothing to save or revert */
+static void setPageValue(Option *o, const char *value)
+{
+	setValue(o, value);
+	free(o->saved);
+	o->saved = strdup(o->value);
+}
+
+/*
+ * --- the size of the docks' icons on each monitor (MonitorIconSizes) ----------------------
+ * MonitorIconSizes = { "Dell U2720Q 123" = { Dock = 96; Clip = 64; }; }: by the
+ * monitor's identity, as the compositor reads it (dock.c); a monitor not in
+ * it has IconSize. The page shows one monitor at a time (IconSizeMonitor)
+ * and its sizes; those rows are only the page's, never saved.
+ */
+static WMPropList *monitorIconSizes(void)
+{
+	Option *o = optionByKey("MonitorIconSizes");
+	WMPropList *all = o && *o->value ? WMCreatePropListFromDescription(o->value) : NULL;
+
+	if (all && !WMIsPLDictionary(all)) {
+		WMReleasePropList(all);
+		all = NULL;
+	}
+	return all;
+}
+
+/* what an entry says for a dock (Dock, Clip), 0: nothing */
+static int iconSizeIn(WMPropList *entry, const char *dock)
+{
+	WMPropList *k, *v;
+	int size;
+
+	if (entry == NULL || !WMIsPLDictionary(entry))
+		return 0;
+	k = WMCreatePLString(dock);
+	v = WMGetFromPLDictionary(entry, k);
+	WMReleasePropList(k);
+	size = v && WMIsPLString(v) ? atoi(WMGetFromPLString(v)) : 0;
+	return size <= 0 ? 0 : size < 24 ? 24 : size > 256 ? 256 : size;
+}
+
+/* the rows of the monitor chosen: what it has, or the default */
+static void showIconSizes(void)
+{
+	Option *mon = optionByKey("IconSizeMonitor"), *def = optionByKey("IconSizeDefaultShown");
+	Option *dock = optionByKey("DockIconSizeShown"), *clip = optionByKey("ClipIconSizeShown");
+	WMPropList *all, *k, *entry = NULL;
+	Bool there;
+	int d, c;
+	char text[16];
+
+	if (mon == NULL || def == NULL || dock == NULL || clip == NULL)
+		return;
+	there = *mon->value != 0;
+	all = monitorIconSizes();
+	if (all && there) {
+		k = WMCreatePLString(mon->value);
+		entry = WMGetFromPLDictionary(all, k);
+		WMReleasePropList(k);
+	}
+	d = iconSizeIn(entry, "Dock");
+	c = iconSizeIn(entry, "Clip");
+	setPageValue(def, d || c ? "NO" : "YES");
+	/* one alone said: the other dock takes it there too */
+	snprintf(text, sizeof(text), "%d", d ? d : c ? c : atoi(optionByKey("IconSize")->value));
+	setPageValue(dock, text);
+	snprintf(text, sizeof(text), "%d", c ? c : d ? d : atoi(optionByKey("IconSize")->value));
+	setPageValue(clip, text);
+	if (all)
+		WMReleasePropList(all);
+	if (def->widget) {
+		WMSetButtonSelected((WMButton *)def->widget, isYes(def->value));
+		WMSetButtonEnabled((WMButton *)def->widget, there);
+	}
+	showSliderValue(dock);
+	showSliderValue(clip);
+}
+
+/* the rows changed: MonitorIconSizes with this monitor's sizes, or without it (the default) */
+static void setIconSizes(Bool own)
+{
+	Option *o = optionByKey("MonitorIconSizes"), *mon = optionByKey("IconSizeMonitor");
+	WMPropList *all, *k, *v, *entry;
+	static const char *const names[2] = { "Dock", "Clip" };
+	static const char *const keys[2] = { "DockIconSizeShown", "ClipIconSizeShown" };
+	char *d;
+	int i;
+
+	if (o == NULL || mon == NULL)
+		return;
+	if (*mon->value) {
+		all = monitorIconSizes();
+		if (all == NULL)
+			all = WMCreatePLDictionary(NULL, NULL);
+		k = WMCreatePLString(mon->value);
+		if (own) {
+			entry = WMCreatePLDictionary(NULL, NULL);
+			for (i = 0; i < 2; i++) {
+				WMPropList *n = WMCreatePLString(names[i]);
+
+				v = WMCreatePLString(optionByKey(keys[i])->value);
+				WMPutInPLDictionary(entry, n, v);
+				WMReleasePropList(n);
+				WMReleasePropList(v);
+			}
+			WMPutInPLDictionary(all, k, entry);
+			WMReleasePropList(entry);
+		} else {
+			WMRemoveFromPLDictionary(all, k);
+		}
+		WMReleasePropList(k);
+		d = WMGetPropListDescription(all, False);
+		setValue(o, d);
+		wfree(d);
+		WMReleasePropList(all);
+	}
+	showIconSizes();
 }
 
 /* ClipBehaviors as the page has it now (saved or not), NULL when not set; released by the caller */
@@ -2496,6 +2640,10 @@ static void switchChanged(WMWidget *w, void *data)
 	Bool on = WMGetButtonSelected((WMButton *)w) != 0;
 
 	setValue(o, (o->kind == NOT_SWITCH ? !on : on) ? "YES" : "NO");
+	if (strcmp(o->key, "IconSizeDefaultShown") == 0) {
+		setIconSizes(!on);
+		return;
+	}
 	tryOptionChanged(o);
 	if (strcmp(o->key, "DynamicWorkspaces") == 0 && !isYes(o->value) && workspacesNow() > 0) {
 		/* no more dynamic ones: the count is what there is now, not the one chosen before */
@@ -2540,6 +2688,8 @@ static void choiceChanged(WMWidget *w, void *data)
 	}
 	if (strcmp(o->key, "ClipBehaviorWorkspace") == 0)
 		showClipBehaviors();
+	if (strcmp(o->key, "IconSizeMonitor") == 0)
+		showIconSizes();
 	if (strcmp(o->key, "TitleBarStyle") == 0 || strcmp(o->key, "TitleBarButtonSize") == 0 ||
 	    strcmp(o->key, "TitleJustify") == 0)
 		showTitleButtons();
@@ -2718,6 +2868,8 @@ static const struct {
 	{ "DockHideDelay", 0, 2000, 50, 1, "ms" },
 	{ "DockMarkGlow", 0, 100, 5, 1, "%" },
 	{ "IconSize", 24, 256, 8, 1, N_("pixels") },
+	{ "DockIconSizeShown", 24, 256, 8, 1, N_("pixels") },
+	{ "ClipIconSizeShown", 24, 256, 8, 1, N_("pixels") },
 	{ "DoubleClickTime", 100, 1000, 25, 1, "ms" },
 	{ "MouseSpeed", 0, 40, 1, 10, "" },
 	{ "ShakeCursorSize", 15, 60, 5, 10, "" },
@@ -2734,7 +2886,7 @@ static const struct {
 static struct {
 	const void *option;
 	WMLabel *label;
-} sliderValues[24];
+} sliderValues[32];
 static int nsliderValues;
 
 static WMLabel *sliderValueLabel(const void *o)
@@ -2796,6 +2948,10 @@ static void sliderChanged(WMWidget *w, void *data)
 		snprintf(text, sizeof(text), "%d", v);
 	setValue(o, text);
 	showSliderValue(o);
+	if (strcmp(o->key, "DockIconSizeShown") == 0 || strcmp(o->key, "ClipIconSizeShown") == 0)
+		setIconSizes(True);
+	else if (strcmp(o->key, "IconSize") == 0)
+		showIconSizes();	/* the monitors with the default */
 }
 
 static void numberChanged(void *observer, WMNotification *n)
@@ -19311,11 +19467,39 @@ static void fillMonitorChoices(void)
 	fillMonitorList(dockMonitorChoices, dockMonitorTitles, 3, "DockMonitor", list);
 	fillMonitorList(monitorChoices, monitorTitles, 2, "ClipMonitor", list);
 	fillMonitorList(windowMonitorChoices, windowMonitorTitles, 2, "NewWindowMonitor", list);
+	fillMonitorList(iconMonitorChoices, iconMonitorTitles, 0, "IconSizeMonitor", list);
+	{
+		/* the one chosen unplugged (or none chosen yet): the primary one; no Waymaker to ask: none */
+		Option *o = optionByKey("IconSizeMonitor");
+		const char *first = iconMonitorChoices[0];
+		int i, k;
+
+		for (k = 0; list && WMIsPLArray(list) && k < WMGetPropListItemCount(list); k++) {
+			WMPropList *d = WMGetFromPLArray(list, k);
+			const char *primary = WMIsPLDictionary(d) ? plString(d, "Primary") : NULL, *id;
+
+			if (primary == NULL || !isYes(primary))
+				continue;
+			id = plString(d, "Id");
+			if (id == NULL || *id == 0)
+				id = plString(d, "Name");
+			for (i = 0; id && iconMonitorChoices[i]; i++)
+				if (strcmp(iconMonitorChoices[i], id) == 0)
+					first = iconMonitorChoices[i];
+		}
+
+		for (i = 0; iconMonitorChoices[i] && strcmp(iconMonitorChoices[i], o->value) != 0; i++)
+			;
+		if (iconMonitorChoices[i] == NULL)
+			setPageValue(o, first ? first : "");
+	}
 	if (list)
 		WMReleasePropList(list);
 	refillMonitorPopUp("DockMonitor");
 	refillMonitorPopUp("ClipMonitor");
 	refillMonitorPopUp("NewWindowMonitor");
+	refillMonitorPopUp("IconSizeMonitor");
+	showIconSizes();
 }
 
 /* a monitor plugged in or out (the compositor wrote waymaker-displays again): the lists follow */

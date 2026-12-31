@@ -77,6 +77,8 @@ struct tile {
 	bool sunk;	/* pressed: drawn sunk in (the main tile, until its click is done) */
 	struct timespec launched;
 	int painted;	/* flags of the buffer shown; -1: none */
+	int paintedSize;	/* and its size */
+	unsigned paints;	/* how many times painted (its copies on the other monitors follow) */
 	struct wlr_scene_buffer *node;
 	/* a dockapp (zwlmaker_icon_manager_v1, iconmgr.c): its surface on the tile */
 	bool dockapp;
@@ -618,30 +620,102 @@ static void load(void)
 
 /* --- the tiles on the screen ---------------------------------------------------- */
 
-static int tileSize = 64;
+/*
+ * The size of the tiles: each monitor may have its own for each dock
+ * (MonitorIconSizes, by the monitor's identity as Displays names it):
+ *
+ *   MonitorIconSizes = { "Dell U2720Q 123" = { Dock = 96; Clip = 64; }; };
+ *
+ * A dock that comes to a monitor (dragged, the one it was on unplugged)
+ * takes the size it has there; none said for it, the one said there for the
+ * other dock when that one is on it; else IconSize. Joined, the Workspaces
+ * Dock is one of the Dock's cells, as large as the others. The icon yard is
+ * as the Dock, on its monitor.
+ */
+static int dockSize = 64;
+#define TILE_SIZE dockSize	/* in this file: the Dock's and the yard's; grid_size() for either dock */
 
-int tile_size(void)
+static bool joined(void);
+static void layout(void);
+
+static int clamp_size(int size)
 {
-	return tileSize;
+	return size < 24 ? 24 : size > 256 ? 256 : size;
 }
 
-/* IconSize changed: every tile painted again at the new size, the places too */
+/* what MonitorIconSizes says for that dock on a monitor, 0: nothing */
+static int size_said(const char *connector, bool clip)
+{
+	WMPropList *all = defaults_get("MonitorIconSizes"), *entry, *v;
+	char id[256];
+	int size;
+
+	if (dock.server == NULL || *connector == 0)
+		return 0;
+	monitor_identity(dock.server, connector, id, sizeof(id));
+	entry = get(all, id);
+	if (entry == NULL)
+		entry = get(all, connector);
+	v = get(entry, clip ? "Clip" : "Dock");
+	size = v && WMIsPLString(v) ? atoi(WMGetFromPLString(v)) : 0;
+	return size > 0 ? clamp_size(size) : 0;
+}
+
+/* that dock is on the monitor (DockMonitor = Every: the Dock, or its copy, on all) */
+static bool dock_is_on(const char *connector, bool clip)
+{
+	if (clip && !joined())
+		return clip_on_monitor(connector);
+	return !dock_disabled() && (dock_every() || strcmp(dock.monitor, connector) == 0);
+}
+
+int tile_size_on(const char *connector, bool clip)
+{
+	int size = size_said(connector, clip);
+
+	if (size == 0 && dock_is_on(connector, !clip))
+		size = size_said(connector, !clip);
+	return size > 0 ? size : clamp_size(defaults_int("IconSize", 64));
+}
+
+int dock_tile_size(void)
+{
+	return dockSize;
+}
+
+int dock_size_of_tile(const struct tile *t)
+{
+	return t && t->clipped ? clip_tile_size() : dockSize;
+}
+
+/* the docks as large as the monitors they are on have them */
+static void measure(void)
+{
+	int size = dockSize;
+
+	if (dock.server == NULL || dock.monitor[0] == 0)
+		return;
+	if (!clip_carried())	/* (the Dock does not change while the Workspaces Dock goes by) */
+		size = tile_size_on(dock.monitor, false);
+	if (size != dockSize) {
+		if (dock.taking) {
+			/* carried: taken at the same point of its main tile */
+			dock.takeDx = dock.takeDx * size / dockSize;
+			dock.takeDy = dock.takeDy * size / dockSize;
+		}
+		dockSize = size;
+	}
+	clip_measure();
+}
+
+/* IconSize or MonitorIconSizes read again: the docks placed again at their sizes */
 void tile_size_update(void)
 {
-	int size = defaults_int("IconSize", 64), i;
-
-	if (size < 24)
-		size = 24;
-	if (size > 256)
-		size = 256;
-	if (size == tileSize)
+	if (dock.server == NULL)
 		return;
-	tileSize = size;
-	frame_tiles_resized();
-	for (i = 0; i < dock.count; i++)
-		dock.tiles[i]->painted = -1;
-	clip_repaint();
-	iconmgr_resize_all();
+	layout();
+	if (dock_every())
+		view_arrange_maximized(dock.server);	/* the copies' sizes on the other monitors */
 }
 
 static struct tile *tile_of_view(struct wm_view *view);
@@ -699,15 +773,15 @@ static int tile_flags(struct tile *t)
 
 static void paint(struct tile *t)
 {
-	int flags = tile_flags(t);
+	int flags = tile_flags(t), size = dock_size_of_tile(t);
 	struct wlr_buffer *buffer;
 
 	/* a running dockapp draws its own picture on the bare tile */
 	if (t->content)
 		flags |= TILE_NO_ICON;
-	if (t->node && t->painted == flags)
+	if (t->node && t->painted == flags && t->paintedSize == size)
 		return;
-	buffer = frame_tile_buffer(t->content ? "" : tile_icon_of(t), flags);
+	buffer = frame_tile_buffer(t->content ? "" : tile_icon_of(t), flags, size);
 	if (buffer == NULL)
 		return;
 	if (t->node == NULL) {
@@ -718,6 +792,8 @@ static void paint(struct tile *t)
 	}
 	wlr_buffer_drop(buffer);
 	t->painted = flags;
+	t->paintedSize = size;
+	t->paints++;
 }
 
 /*
@@ -741,7 +817,7 @@ static void follow(struct tile *t)
 		return;
 	n = &t->node->node;
 	c = &t->content->node;
-	off = (TILE_SIZE - iconmgr_content_size()) / 2;
+	off = (dock_size_of_tile(t) - iconmgr_content_size(dock_size_of_tile(t))) / 2;
 	if (c->parent != n->parent)
 		wlr_scene_node_reparent(c, n->parent);
 	wlr_scene_node_place_above(c, n);
@@ -775,6 +851,12 @@ static bool vertical(void)
 static bool joined(void)
 {
 	return dock.joined && clip_enabled();
+}
+
+/* the size of the tiles of that dock's grid */
+static int grid_size(int g)
+{
+	return g == 0 || joined() ? dockSize : clip_tile_size();	/* 0: G_DOCK */
 }
 
 /* the Dock on the screen: not disabled, not gone into the Workspaces Dock joined to it */
@@ -953,31 +1035,31 @@ static int clamp_int(int v, int lo, int hi)
 }
 
 /*
- * Where the main tile of the Dock is when shown, on a monitor of that area:
+ * Where the main tile of the Dock is when shown, on a monitor of that area, its tiles of that size:
  * free, where it was put (dock.px, dock.py); fixed to a side, against it, at
  * the start, the center or the end of that side (its icons along the side
  * counted) or where it was dragged along it. Always on the screen.
  */
-static void dock_home_on(const struct wlr_box *a, int *x, int *y)
+static void dock_home_on(const struct wlr_box *a, int size, int *x, int *y)
 {
 	int x0, y0, x1, y1, px = dock.px, py = dock.py, lo, hi, along, length, cells;
 	bool v = vertical();
 
 	dock_cells(&x0, &y0, &x1, &y1);
 	length = v ? a->height : a->width;
-	cells = length / TILE_SIZE > 1 ? length / TILE_SIZE : 1;
+	cells = length / size > 1 ? length / size : 1;
 	lo = clamp_int(v ? y0 : x0, -(cells - 1), 0);
 	hi = clamp_int(v ? y1 : x1, 0, cells - 1);
 	if (dock.edge != EDGE_NONE) {
 		switch (dock.align) {
 		case ALIGN_START:
-			along = -lo * TILE_SIZE;
+			along = -lo * size;
 			break;
 		case ALIGN_CENTER:
-			along = (length - TILE_SIZE * (hi - lo + 1)) / 2 - lo * TILE_SIZE;
+			along = (length - size * (hi - lo + 1)) / 2 - lo * size;
 			break;
 		case ALIGN_END:
-			along = length - TILE_SIZE * (hi + 1);
+			along = length - size * (hi + 1);
 			break;
 		default:
 			/* where it was put: its main tile there, its icons turned to show (ArrangeDockIcons) */
@@ -986,19 +1068,19 @@ static void dock_home_on(const struct wlr_box *a, int *x, int *y)
 		}
 		if (v) {
 			py = along;
-			px = dock.edge == EDGE_LEFT ? 0 : a->width - TILE_SIZE;
+			px = dock.edge == EDGE_LEFT ? 0 : a->width - size;
 		} else {
 			px = along;
-			py = dock.edge == EDGE_TOP ? 0 : a->height - TILE_SIZE;
+			py = dock.edge == EDGE_TOP ? 0 : a->height - size;
 		}
 	}
-	*x = a->x + clamp_int(px, 0, a->width - TILE_SIZE);
-	*y = a->y + clamp_int(py, 0, a->height - TILE_SIZE);
+	*x = a->x + clamp_int(px, 0, a->width - size);
+	*y = a->y + clamp_int(py, 0, a->height - size);
 }
 
 static void dock_home(int *x, int *y)
 {
-	dock_home_on(&dock.area, x, y);
+	dock_home_on(&dock.area, TILE_SIZE, x, y);
 }
 
 /* where the dock's own tile is when shown */
@@ -1019,6 +1101,12 @@ static void grid_area(int g, struct wlr_box *box)
 		clip_monitor_area(box);
 }
 
+/* a tile of size a at x, y and one of size b at ox, oy cover each other */
+static bool tiles_meet(int x, int y, int a, int ox, int oy, int b)
+{
+	return x < ox + b && ox < x + a && y < oy + b && oy < y + a;
+}
+
 /*
  * A tile at x, y would be over the other dock (than g): its own tile or one
  * of the cells its icons are kept in (not scrolled: what a dock's room is
@@ -1026,7 +1114,7 @@ static void grid_area(int g, struct wlr_box *box)
  */
 static bool other_dock_at(int g, int x, int y)
 {
-	int o = g == G_DOCK ? G_CLIP : G_DOCK, hx, hy, i;
+	int o = g == G_DOCK ? G_CLIP : G_DOCK, hx, hy, i, size = grid_size(g), other = grid_size(o);
 
 	if (o == G_DOCK ? !dock_on() : !clip_enabled())
 		return false;
@@ -1036,7 +1124,7 @@ static bool other_dock_at(int g, int x, int y)
 	if (o == G_DOCK && dock.taking && dock.takeMoved)
 		return false;	/* the Dock carried, as well */
 	grid_home(o, &hx, &hy);
-	if (abs(x - hx) < TILE_SIZE && abs(y - hy) < TILE_SIZE)
+	if (tiles_meet(x, y, size, hx, hy, other))
 		return true;
 	if (!grid_shown(o))
 		return false;
@@ -1045,7 +1133,7 @@ static bool other_dock_at(int g, int x, int y)
 
 		if (t == dock.carried || !t->placed || !in_grid(o, t))
 			continue;
-		if (abs(x - (hx + TILE_SIZE * t->cx)) < TILE_SIZE && abs(y - (hy + TILE_SIZE * t->cy)) < TILE_SIZE)
+		if (tiles_meet(x, y, size, hx + other * t->cx, hy + other * t->cy, other))
 			return true;
 	}
 	return false;
@@ -1054,15 +1142,15 @@ static bool other_dock_at(int g, int x, int y)
 /* the cell is on the screen where the dock is shown */
 static bool cell_on_screen(int g, int cx, int cy)
 {
-	int hx, hy, x, y;
+	int hx, hy, x, y, size = grid_size(g);
 	struct wlr_box area;
 
 	grid_area(g, &area);
 	grid_home(g, &hx, &hy);
-	x = hx + TILE_SIZE * cx;
-	y = hy + TILE_SIZE * cy;
-	return x >= area.x && y >= area.y && x + TILE_SIZE <= area.x + area.width &&
-		y + TILE_SIZE <= area.y + area.height;
+	x = hx + size * cx;
+	y = hy + size * cy;
+	return x >= area.x && y >= area.y && x + size <= area.x + area.width &&
+		y + size <= area.y + area.height;
 }
 
 static int arm_of(int cx, int cy);
@@ -1110,7 +1198,7 @@ static bool cell_of_other(int g, int cx, int cy)
 	if (g == G_DOCK && joined())
 		return join_line_at(cx, cy);
 	grid_home(g, &hx, &hy);
-	return other_dock_at(g, hx + TILE_SIZE * cx, hy + TILE_SIZE * cy);
+	return other_dock_at(g, hx + grid_size(g) * cx, hy + grid_size(g) * cy);
 }
 
 /* beside the dock's tile or beside an icon stuck to it, on any of the four sides */
@@ -1517,7 +1605,7 @@ static bool cell_taken(int cells[][2], int n, int cx, int cy)
  */
 static int outer_corners(int g, int cx, int cy)
 {
-	int cells[MAX_DOCK_CELLS][2], n, x, y, corners = 0;
+	int cells[MAX_DOCK_CELLS][2], n, x, y, corners = 0, size = grid_size(g);
 	bool l, r, t, b;
 	struct wlr_box a;
 
@@ -1537,13 +1625,13 @@ static int outer_corners(int g, int cx, int cy)
 		clip_home(&x, &y);
 		clip_monitor_area(&a);
 	}
-	x += TILE_SIZE * cx;
-	y += TILE_SIZE * cy;
+	x += size * cx;
+	y += size * cy;
 	/* a side is closed by a tile beside it or by the screen's edge */
 	l = cell_taken(cells, n, cx - 1, cy) || x <= a.x;
-	r = cell_taken(cells, n, cx + 1, cy) || x + TILE_SIZE >= a.x + a.width;
+	r = cell_taken(cells, n, cx + 1, cy) || x + size >= a.x + a.width;
 	t = cell_taken(cells, n, cx, cy - 1) || y <= a.y;
-	b = cell_taken(cells, n, cx, cy + 1) || y + TILE_SIZE >= a.y + a.height;
+	b = cell_taken(cells, n, cx, cy + 1) || y + size >= a.y + a.height;
 	if (!l && !t)
 		corners |= TILE_ROUND_TOP_LEFT;
 	if (!r && !t)
@@ -1624,21 +1712,21 @@ static bool in_place(double lx, double ly)
 	return lx >= box.x && lx < box.x + box.width && ly >= box.y && ly < box.y + box.height;
 }
 
-/* a tile at x, y would cover that dock: its own tile or one of its icons shown */
+/* an appicon at x, y would cover that dock: its own tile or one of its icons shown */
 static bool grid_covers(int g, int x, int y)
 {
-	int i, hx, hy, vx, vy;
+	int i, hx, hy, vx, vy, size = grid_size(g);
 
 	if (g == G_DOCK ? dock.server == NULL || dock_disabled() : !clip_enabled())
 		return false;
 	grid_home(g, &hx, &hy);
-	if (abs(x - hx) < TILE_SIZE && abs(y - hy) < TILE_SIZE)
+	if (tiles_meet(x, y, TILE_SIZE, hx, hy, size))
 		return true;
 	for (i = 0; i < dock.count && grid_shown(g); i++) {
 		struct tile *t = dock.tiles[i];
 
 		if (in_grid(g, t) && t->placed && grid_view(g, t->cx, t->cy, &vx, &vy) &&
-		    abs(x - (hx + TILE_SIZE * vx)) < TILE_SIZE && abs(y - (hy + TILE_SIZE * vy)) < TILE_SIZE)
+		    tiles_meet(x, y, TILE_SIZE, hx + size * vx, hy + size * vy, size))
 			return true;
 	}
 	return false;
@@ -2133,6 +2221,7 @@ static void layout(void)
 		dock.yardFade = edge_shared(dock.server, &dock.area, yard_edge());
 	}
 
+	measure();	/* first: every place is counted in tiles */
 	yard_distance();	/* the icon yard hides as far as it is deep */
 	place_joined(false);	/* where the Workspaces Dock is joined: its icons' cells are measured from there */
 
@@ -2212,6 +2301,7 @@ static void layout(void)
 	if (!(dock.taking && dock.takeMoved))
 		clip_update();	/* the Workspaces Dock's corners follow the tiles beside it */
 	follow_all();
+	iconmgr_resize_all();	/* the dockapps whose tiles are larger or smaller now */
 	update_marks();
 	if (gliding && dock.glideTimer)
 		wl_event_source_timer_update(dock.glideTimer, 16);
@@ -2444,13 +2534,13 @@ static bool same_box(const struct wlr_box *a, const struct wlr_box *b)
 	return a->x == b->x && a->y == b->y && a->width == b->width && a->height == b->height;
 }
 
-/* DockMonitor = Every: box is a whole monitor, which shows the Dock or its copy */
-static bool shows_dock_copy(const struct wlr_box *box)
+/* DockMonitor = Every: box is a whole monitor, which shows the Dock or its copy: its connector (else NULL) */
+static const char *shows_dock_copy(const struct wlr_box *box)
 {
 	struct wm_output *o;
 
 	if (!dock_every())
-		return false;
+		return NULL;
 	wl_list_for_each(o, &dock.server->outputs, link) {
 		struct wlr_box b;
 
@@ -2458,9 +2548,9 @@ static bool shows_dock_copy(const struct wlr_box *box)
 			continue;
 		wlr_output_layout_get_box(dock.server->output_layout, o->wlr_output, &b);
 		if (same_box(box, &b))
-			return true;
+			return o->wlr_output->name;
 	}
-	return false;
+	return NULL;
 }
 
 /*
@@ -2479,7 +2569,7 @@ static bool shows_dock_copy(const struct wlr_box *box)
 static void clip_insets(int n, int ins[4])
 {
 	struct wlr_box a;
-	int hx, hy, px, py, e;
+	int hx, hy, px, py, e, size = grid_size(G_CLIP);
 	bool always;
 
 	memset(ins, 0, 4 * sizeof(int));
@@ -2494,21 +2584,21 @@ static void clip_insets(int n, int ins[4])
 	py = hy - a.y;
 	for (e = EDGE_LEFT; e <= EDGE_BOTTOM; e++) {
 		bool along = e == EDGE_TOP || e == EDGE_BOTTOM;	/* the line goes in x */
-		bool at = e == EDGE_LEFT ? px <= 0 : e == EDGE_RIGHT ? px + TILE_SIZE >= a.width :
-			e == EDGE_TOP ? py <= 0 : py + TILE_SIZE >= a.height;
+		bool at = e == EDGE_LEFT ? px <= 0 : e == EDGE_RIGHT ? px + size >= a.width :
+			e == EDGE_TOP ? py <= 0 : py + size >= a.height;
 
 		if (!at)
 			continue;
 		/* a neighbour on its line along that side: the line goes on from there */
 		if (always || (!clip_collapsed() && clip_tile_at_cell_on(n, along ? 1 : 0, along ? 0 : 1, NULL)) ||
 		    (!clip_collapsed() && clip_tile_at_cell_on(n, along ? -1 : 0, along ? 0 : -1, NULL)))
-			ins[e] = TILE_SIZE;
+			ins[e] = size;
 	}
 	if (!joined() && !ins[EDGE_LEFT] && !ins[EDGE_RIGHT] && !ins[EDGE_TOP] && !ins[EDGE_BOTTOM]) {
 		int e0 = clip_edge();	/* no line: the side it is fixed to */
 
 		if (e0 >= EDGE_LEFT && e0 <= EDGE_BOTTOM)
-			ins[e0] = TILE_SIZE;
+			ins[e0] = size;
 	}
 }
 
@@ -2551,6 +2641,7 @@ static void dock_area_cut(struct wlr_box *box, int workspace)
 {
 	int ins[4] = { 0, 0, 0, 0 }, clip[4], own[4];
 	struct wlr_box a;
+	const char *copy;
 	bool onDock;
 	int e;
 
@@ -2561,8 +2652,11 @@ static void dock_area_cut(struct wlr_box *box, int workspace)
 		/* NoWindowOverDock: the dock's line stays free (our default; Window Maker's is NO);
 		 * a dock that hides leaves it to the windows */
 		/* (DockMonitor = Every: on every monitor, the Dock or its copy) */
-		if (onDock || shows_dock_copy(box)) {
+		if (onDock || (copy = shows_dock_copy(box)) != NULL) {
 			dock_insets(own);
+			for (e = EDGE_LEFT; !onDock && e <= EDGE_BOTTOM; e++)
+				if (own[e])
+					own[e] = tile_size_on(copy, false);	/* as large as it is there */
 			memcpy(ins, own, sizeof(ins));
 		}
 		/* the Workspaces Dock fixed to a side, with the icons stuck to it, too */
@@ -3520,6 +3614,13 @@ bool dock_tile_at(double lx, double ly)
 	return dock.server && tile_at(lx, ly) != NULL;
 }
 
+int dock_tile_size_at(double lx, double ly)
+{
+	struct tile *t = dock.server ? tile_at(lx, ly) : NULL;
+
+	return t ? dock_size_of_tile(t) : clip_at(lx, ly) ? clip_tile_size() : 0;
+}
+
 /*
  * waymaker --root-menu (the command of the main tile can be it): the main
  * menu beside the main tile when the pointer is on it, as the tile's click
@@ -3539,9 +3640,10 @@ void dock_root_menu(struct wm_server *server)
 /* AppIconBalloons: the application's name over its icon; HelpBalloons: what the main tile does */
 static void tile_balloon(struct tile *t)
 {
-	struct wlr_box box = { 0, 0, TILE_SIZE, TILE_SIZE };
+	struct wlr_box box = { 0, 0, 0, 0 };
 	const char *text = NULL;
 
+	box.width = box.height = dock_size_of_tile(t);
 	if (t == NULL || t->node == NULL || !wlr_scene_node_coords(&t->node->node, &box.x, &box.y)) {
 		balloon_hide(NULL);
 		return;
@@ -3943,7 +4045,7 @@ static void menu_settings(WMWidget *self, void *data)
  * tile; at the pointer when the tile is not on the screen */
 static void popup_beside(struct tile *t, int x, int y)
 {
-	struct wlr_box box = { 0, 0, TILE_SIZE, TILE_SIZE };
+	struct wlr_box box = { 0, 0, dock_size_of_tile(t), dock_size_of_tile(t) };
 	int edge = t->main || t->docked ? dock.edge : t->clipped ? clip_edge() : yard_edge();
 
 	if (t->node) {
@@ -4175,7 +4277,8 @@ static int kaboom_step(void *data)
 /* the icon flies apart in pieces from (x, y), as Window Maker removes a docked icon (UndockAnimation: how) */
 static void kaboom(struct tile *t, int x, int y)
 {
-	struct wlr_buffer *buffer = frame_tile_buffer(tile_icon_of(t), tile_flags(t) & ~(TILE_HOVER | TILE_PRESSED));
+	int size = t->paintedSize > 0 ? t->paintedSize : dock_size_of_tile(t);	/* as it was in the dock it left */
+	struct wlr_buffer *buffer = frame_tile_buffer(tile_icon_of(t), tile_flags(t) & ~(TILE_HOVER | TILE_PRESSED), size);
 	void *data;
 	uint32_t format;
 	size_t stride;
@@ -4194,14 +4297,14 @@ static void kaboom(struct tile *t, int x, int y)
 		}
 	if (fxSeed == 1)
 		fxSeed = (unsigned)time(NULL);
-	WMKaboomStartStyle(&blast, x, y, TILE_SIZE, WMKaboomStyleFromName(defaults_string("UndockAnimation", "Explode")),
+	WMKaboomStartStyle(&blast, x, y, size, WMKaboomStyleFromName(defaults_string("UndockAnimation", "Explode")),
 			   &fxSeed);
 	if (blast.style == WMKaboomTwist) {
 		/* the icon kept: each frame draws it turned (show_piece) */
 		int row;
 
 		free(twistIcon);
-		twistSize = TILE_SIZE;
+		twistSize = size;
 		twistIcon = buffer->width >= twistSize && buffer->height >= twistSize ?
 				    malloc((size_t)twistSize * (size_t)twistSize * 4) : NULL;
 		for (row = 0; twistIcon && row < twistSize; row++)
@@ -4286,7 +4389,7 @@ bool dock_icon_box(struct wm_view *view, struct wlr_box *box)
 		return false;	/* a parent hidden */
 	box->x = x;
 	box->y = y;
-	box->width = box->height = TILE_SIZE;
+	box->width = box->height = dock_size_of_tile(t);
 	return true;
 }
 
@@ -4304,7 +4407,7 @@ static void bounce_tile(struct tile *t)
 	layout_place(t, &x, &y);
 	icon.pos.x = x;
 	icon.pos.y = y;
-	icon.size.width = icon.size.height = (unsigned)TILE_SIZE;
+	icon.size.width = icon.size.height = (unsigned)dock_size_of_tile(t);
 	screen.pos.x = dock.area.x;
 	screen.pos.y = dock.area.y;
 	screen.size.width = (unsigned)dock.area.width;
@@ -4352,15 +4455,16 @@ bool dock_app_urgent(struct wm_view *view)
  */
 static int grid_cell_at(int g, int tx, int ty, int *pdx, int *pdy)
 {
-	int ox, oy, cx, cy;
+	int ox, oy, cx, cy, size = grid_size(g);
 	struct tile *t = drag.tile;
+	double half = dock_size_of_tile(t) / 2.0;	/* its middle: the tile may be larger or smaller than the cells */
 
 	*pdx = *pdy = 0;
 	if (t == NULL || t->main || !grid_shown(g))
 		return -1;
 	grid_cell_pos(g, 0, 0, &ox, &oy);
-	cx = (int)floor((double)(tx - ox) / TILE_SIZE + 0.5);
-	cy = (int)floor((double)(ty - oy) / TILE_SIZE + 0.5);
+	cx = (int)floor((tx + half - ox) / size);
+	cy = (int)floor((ty + half - oy) / size);
 	if (cx == 0 && cy == 0)
 		return -1;
 	{
@@ -4434,7 +4538,8 @@ static void show_ghost(int g, int cell, int pdx, int pdy)
 	}
 	if (cell < 0)
 		return;
-	buffer = frame_tile_buffer(drag.tile->icon, TILE_DIMMED | (drag.tile->dockapp || drag.tile->main ? 0 : TILE_OUTLINE));
+	buffer = frame_tile_buffer(drag.tile->icon, TILE_DIMMED | (drag.tile->dockapp || drag.tile->main ? 0 : TILE_OUTLINE),
+				   grid_size(g));
 	if (buffer == NULL)
 		return;
 	drag.ghost = wlr_scene_buffer_create(dock.server->dock, buffer);
@@ -4738,8 +4843,8 @@ bool dock_button(struct wm_server *server, uint32_t button)
 		drag.grid = drag.cell = -1;
 		drag.startX = x;
 		drag.startY = y;
-		drag.dx = t->node ? x - t->node->node.x : TILE_SIZE / 2;
-		drag.dy = t->node ? y - t->node->node.y : TILE_SIZE / 2;
+		drag.dx = t->node ? x - t->node->node.x : dock_size_of_tile(t) / 2;
+		drag.dy = t->node ? y - t->node->node.y : dock_size_of_tile(t) / 2;
 		touch_hold_begin(&drag.hold);
 		break;
 	case 0x112:	/* BTN_MIDDLE: another instance */
@@ -4862,8 +4967,8 @@ static void carry_scroll(int x, int y)
 		if (drag.tile == NULL || !drag.moved || drag.tile->main || !grid_shown(g))
 			continue;
 		grid_cell_pos(g, 0, 0, &ox, &oy);
-		vx = (int)floor((double)(x - ox) / TILE_SIZE);
-		vy = (int)floor((double)(y - oy) / TILE_SIZE);
+		vx = (int)floor((double)(x - ox) / grid_size(g));
+		vy = (int)floor((double)(y - oy) / grid_size(g));
 		a = arm_of(vx, vy);
 		if (a < 0)
 			continue;
@@ -4946,6 +5051,7 @@ static void mark_set(int k, bool on, int tx, int ty, int dx, int dy, float opaci
 {
 	struct wlr_scene_tree *m = scroll.marks[k];
 	int key = (dx + 1) * 3 + (dy + 1) + 10 * (int)(opacity * 100.0f), x = tx, y = ty;
+	int size = grid_size(k / 8);	/* eight marks for each dock */
 
 	if (!on || opacity <= 0.0f || parent == NULL) {
 		if (m)
@@ -4974,11 +5080,11 @@ static void mark_set(int k, bool on, int tx, int ty, int dx, int dy, float opaci
 	if (m->node.parent != parent)
 		wlr_scene_node_reparent(&m->node, parent);
 	if (dy != 0) {
-		x = tx + (TILE_SIZE - MARK_BASE) / 2;
-		y = dy > 0 ? ty + TILE_SIZE - MARK_RELIEF - MARK_HEIGHT - 1 : ty + MARK_RELIEF + 1;
+		x = tx + (size - MARK_BASE) / 2;
+		y = dy > 0 ? ty + size - MARK_RELIEF - MARK_HEIGHT - 1 : ty + MARK_RELIEF + 1;
 	} else {
-		x = dx > 0 ? tx + TILE_SIZE - MARK_RELIEF - MARK_HEIGHT - 1 : tx + MARK_RELIEF + 1;
-		y = ty + (TILE_SIZE - MARK_BASE) / 2;
+		x = dx > 0 ? tx + size - MARK_RELIEF - MARK_HEIGHT - 1 : tx + MARK_RELIEF + 1;
+		y = ty + (size - MARK_BASE) / 2;
 	}
 	wlr_scene_node_set_position(&m->node, x + slide * dx, y + slide * dy);
 	wlr_scene_node_raise_to_top(&m->node);
@@ -5274,13 +5380,14 @@ void dock_repaint_all(void)
 static bool clip_join_cell(int *cx, int *cy)
 {
 	int hx, hy, mx, my;
+	double half = grid_size(G_CLIP) / 2.0;	/* its middle: it may be larger or smaller than the Dock's cells */
 
 	if (!clip_enabled() || dock.server == NULL || dock_disabled() || wlr_box_empty(&dock.area))
 		return false;	/* (its monitor not known yet) */
 	clip_home(&hx, &hy);
 	dock_home(&mx, &my);
-	*cx = (int)floor((double)(hx - mx) / TILE_SIZE + 0.5);
-	*cy = (int)floor((double)(hy - my) / TILE_SIZE + 0.5);
+	*cx = (int)floor((hx + half - mx) / TILE_SIZE);
+	*cy = (int)floor((hy + half - my) / TILE_SIZE);
 	if (abs(*cx) > MAX_CELL || abs(*cy) > MAX_CELL)
 		return false;
 	if (*cx == 0 && *cy == 0) {
@@ -5633,8 +5740,8 @@ static void tile_home(struct tile *t, int *x, int *y)
 
 		grid_view(g, t->cx, t->cy, &vx, &vy);
 		grid_home(g, x, y);
-		*x += TILE_SIZE * vx;
-		*y += TILE_SIZE * vy;
+		*x += grid_size(g) * vx;
+		*y += grid_size(g) * vy;
 	} else {
 		yard_slot(yard, x, y);
 	}
@@ -5647,7 +5754,7 @@ static int tile_boxes(struct wlr_box *boxes, int max)
 
 	if (clip_enabled() && !(joined() && dock.allHidden) && n < max) {
 		clip_home(&boxes[n].x, &boxes[n].y);
-		boxes[n].width = boxes[n].height = TILE_SIZE;
+		boxes[n].width = boxes[n].height = grid_size(G_CLIP);
 		n++;
 	}
 	for (i = 0; i < dock.count && n < max; i++) {
@@ -5656,7 +5763,7 @@ static int tile_boxes(struct wlr_box *boxes, int max)
 		if (!tile_shown(t))
 			continue;
 		tile_home(t, &boxes[n].x, &boxes[n].y);
-		boxes[n].width = boxes[n].height = TILE_SIZE;
+		boxes[n].width = boxes[n].height = dock_size_of_tile(t);
 		n++;
 	}
 	return n;
@@ -5672,7 +5779,7 @@ bool dock_clip_covered(void)
 	if (dock.server == NULL)
 		return false;
 	clip_home(&box.x, &box.y);
-	box.width = box.height = TILE_SIZE;
+	box.width = box.height = grid_size(G_CLIP);
 	if (hider_window_over(dock.server, &box))
 		return true;
 	for (i = 0; i < dock.count && !clip_collapsed(); i++) {
@@ -5747,16 +5854,16 @@ bool dock_place_near_owner(struct wm_view *view, const struct wlr_box *out, int 
 
 	for (i = 0; dock.server && i < dock.count; i++) {
 		struct tile *t = dock.tiles[i];
-		int tx, ty, room[4], order[4], s, k, n, best = -1, bx = 0, by = 0;
+		int size = dock_size_of_tile(t), tx, ty, room[4], order[4], s, k, n, best = -1, bx = 0, by = 0;
 		long bestScore = 0;
 
 		if (!t->dockapp || t->client == NULL || t->node == NULL || !iconmgr_owns(t->client, surface))
 			continue;
 		tile_home(t, &tx, &ty);
 		n = tile_boxes(boxes, MAX_TILES + 1);
-		room[RIGHT_OF] = out->x + out->width - (tx + TILE_SIZE);
+		room[RIGHT_OF] = out->x + out->width - (tx + size);
 		room[LEFT_OF] = tx - out->x;
-		room[BELOW] = out->y + out->height - (ty + TILE_SIZE);
+		room[BELOW] = out->y + out->height - (ty + size);
 		room[ABOVE] = ty - out->y;
 		/* the side away from the nearest edge first, then the roomier ones */
 		for (s = 0; s < 4; s++)
@@ -5794,9 +5901,9 @@ bool dock_place_near_owner(struct wm_view *view, const struct wlr_box *out, int 
 			int side = order[s], ix, iy, fixed[MAX_TILES + 2], slide[2 * MAX_TILES + 8], nf = 0, ns = 0, a, b;
 			bool across = side == BELOW || side == ABOVE;	/* slid along x */
 
-			ix = side == RIGHT_OF ? tx + TILE_SIZE + gap : side == LEFT_OF ? tx - fw - gap :
-				tx + TILE_SIZE / 2 - fw / 2;
-			iy = side == BELOW ? ty + TILE_SIZE + gap : side == ABOVE ? ty - fh - gap : ty;
+			ix = side == RIGHT_OF ? tx + size + gap : side == LEFT_OF ? tx - fw - gap :
+				tx + size / 2 - fw / 2;
+			iy = side == BELOW ? ty + size + gap : side == ABOVE ? ty - fh - gap : ty;
 			if (s == 0) {
 				bx = ix;	/* nothing clear: the first side, as before */
 				by = iy;
@@ -5814,7 +5921,7 @@ bool dock_place_near_owner(struct wm_view *view, const struct wlr_box *out, int 
 			/* along it: lined up with the tile, centred, or just past a tile */
 			slide[ns++] = across ? ix : iy;
 			slide[ns++] = across ? tx : ty;
-			slide[ns++] = across ? tx + TILE_SIZE - fw : ty + TILE_SIZE - fh;
+			slide[ns++] = across ? tx + size - fw : ty + size - fh;
 			slide[ns++] = across ? out->x : out->y;
 			slide[ns++] = across ? out->x + out->width - fw : out->y + out->height - fh;
 			for (k = 0; k < n; k++) {
@@ -5915,12 +6022,15 @@ static struct mirror {
 	char name[64];
 	struct wlr_scene_tree *over[2];	/* a copy over the Dock's level, and over the icons' (lowered) */
 	struct wlr_scene_buffer *nodes[MIRROR_NODES];
+	/* the monitor's tiles of another size: each drawn for it (not stretched), for that painting of its tile */
+	struct { const void *of; unsigned paints; int size; } own[MIRROR_NODES];
 } mirrors[MIRROR_MONITORS];
 static int nmirrors;
 static bool mirrorRedraw;	/* a dockapp drew: its copies too */
 
 static struct wlr_scene_buffer *sources[MIRROR_NODES];
 static bool sourceContent[MIRROR_NODES];
+static struct tile *sourceTile[MIRROR_NODES];	/* the picture of a tile; NULL: a dockapp's, the Workspaces Dock's */
 static int nsources;
 
 bool dock_every(void)
@@ -5940,6 +6050,7 @@ static void add_source(struct wlr_scene_buffer *buffer, int sx, int sy, void *da
 	(void)sy;
 	if (nsources < MIRROR_NODES) {
 		sourceContent[nsources] = data != NULL;
+		sourceTile[nsources] = NULL;
 		sources[nsources++] = buffer;
 	}
 }
@@ -5957,8 +6068,11 @@ static void collect_sources(void)
 
 		if (!(t->docked || t->main || (t->clipped && clipNode)))
 			continue;
-		if (t->node)
+		if (t->node) {
 			add_source(t->node, 0, 0, NULL);
+			if (nsources > 0 && sources[nsources - 1] == t->node)
+				sourceTile[nsources - 1] = t;
+		}
 		if (t->content)
 			wlr_scene_node_for_each_buffer(&t->content->node, add_source, t);
 	}
@@ -5985,12 +6099,55 @@ static int level_of(struct wlr_scene_buffer *b)
 	return 0;
 }
 
-/* a node of the copy shows source s moved by dx, dy; only what changed is set */
-static void mirror_node(struct mirror *m, int i, struct wlr_scene_buffer *s, int dx, int dy)
+/*
+ * Where a copy goes: the Dock's main tile at fromX, fromY is at toX, toY on
+ * that monitor, its tiles (dockSize) as large as that monitor has them
+ */
+struct mirror_place {
+	int fromX, fromY, toX, toY, size;
+};
+
+/* a length of the Dock as the copy has it */
+static int mirrored(const struct mirror_place *p, int n)
+{
+	return p->size == dockSize ? n : (int)floor((double)n * p->size / dockSize + 0.5);
+}
+
+/*
+ * On a monitor with another size, a tile (or the Workspaces Dock joined)
+ * drawn at that size, once for each painting of it; false: a dockapp's
+ * picture, or not to be drawn: the Dock's own, stretched.
+ */
+static bool mirror_own(struct mirror *m, int i, struct wlr_scene_buffer *n, int size)
+{
+	struct tile *t = sourceTile[i];
+	const void *of = t ? (const void *)t : (const void *)sources[i];
+	unsigned paints = t ? t->paints : clip_paints();
+	struct wlr_buffer *b;
+
+	if (size == dockSize || sourceContent[i] || (t && t->painted < 0)) {
+		m->own[i].of = NULL;
+		return false;
+	}
+	if (n->buffer && m->own[i].of == of && m->own[i].paints == paints && m->own[i].size == size)
+		return true;
+	b = t ? frame_tile_buffer(t->content ? "" : tile_icon_of(t), t->painted, size) : clip_copy_buffer(size);
+	if (b == NULL)
+		return false;
+	wlr_scene_buffer_set_buffer(n, b);
+	wlr_buffer_drop(b);
+	m->own[i].of = of;
+	m->own[i].paints = paints;
+	m->own[i].size = size;
+	return true;
+}
+
+/* a node of the copy shows source s where p says; only what changed is set */
+static void mirror_node(struct mirror *m, int i, struct wlr_scene_buffer *s, const struct mirror_place *p)
 {
 	struct wlr_scene_tree *level = m->over[level_of(s)];
 	struct wlr_scene_buffer *n = m->nodes[i];
-	int x, y;
+	int x, y, w = s->dst_width, h = s->dst_height;
 	bool on = wlr_scene_node_coords(&s->node, &x, &y) && s->buffer;
 
 	if (n == NULL) {
@@ -6013,10 +6170,20 @@ static void mirror_node(struct mirror *m, int i, struct wlr_scene_buffer *s, int
 	if (i > 0 && m->nodes[i - 1] && m->nodes[i - 1]->node.parent == level &&
 	    n->node.link.prev != &m->nodes[i - 1]->node.link)
 		wlr_scene_node_place_above(&n->node, &m->nodes[i - 1]->node);
-	if (n->buffer != s->buffer || (mirrorRedraw && sourceContent[i]))
+	if (!mirror_own(m, i, n, p->size) && (n->buffer != s->buffer || (mirrorRedraw && sourceContent[i])))
 		wlr_scene_buffer_set_buffer(n, s->buffer);
-	if (n->dst_width != s->dst_width || n->dst_height != s->dst_height)
-		wlr_scene_buffer_set_dest_size(n, s->dst_width, s->dst_height);
+	if (p->size != dockSize) {
+		if (w == 0 || h == 0) {	/* as large as its picture */
+			w = s->transform & WL_OUTPUT_TRANSFORM_90 ? s->buffer->height : s->buffer->width;
+			h = s->transform & WL_OUTPUT_TRANSFORM_90 ? s->buffer->width : s->buffer->height;
+		}
+		w = mirrored(p, w);
+		h = mirrored(p, h);
+	}
+	if (n->dst_width != w || n->dst_height != h)
+		wlr_scene_buffer_set_dest_size(n, w, h);
+	x = p->toX + mirrored(p, x - p->fromX);
+	y = p->toY + mirrored(p, y - p->fromY);
 	if (memcmp(&n->src_box, &s->src_box, sizeof(s->src_box)) != 0)
 		wlr_scene_buffer_set_source_box(n, &s->src_box);
 	if (n->transform != s->transform)
@@ -6025,8 +6192,8 @@ static void mirror_node(struct mirror *m, int i, struct wlr_scene_buffer *s, int
 		wlr_scene_buffer_set_opacity(n, s->opacity);
 	if (n->filter_mode != s->filter_mode)
 		wlr_scene_buffer_set_filter_mode(n, s->filter_mode);
-	if (n->node.x != x + dx || n->node.y != y + dy)
-		wlr_scene_node_set_position(&n->node, x + dx, y + dy);
+	if (n->node.x != x || n->node.y != y)
+		wlr_scene_node_set_position(&n->node, x, y);
 	if (!n->node.enabled)
 		wlr_scene_node_set_enabled(&n->node, true);
 }
@@ -6035,17 +6202,17 @@ static void mirror_node(struct mirror *m, int i, struct wlr_scene_buffer *s, int
 void dock_mirror_sync(void)
 {
 	struct wm_output *o;
-	int k = 0, i, j, mx, my;
+	struct mirror_place p;
+	int k = 0, i, j;
 
 	if (dock.server == NULL || (nmirrors == 0 && !dock_every()))
 		return;
 	if (dock_every() && !dock_disabled()) {
 		collect_sources();
-		dock_home(&mx, &my);
+		dock_home(&p.fromX, &p.fromY);
 		wl_list_for_each_reverse(o, &dock.server->outputs, link) {
 			struct wlr_output *w = o->wlr_output;
 			struct wlr_box area;
-			int tx, ty;
 			struct mirror *m;
 
 			if (k >= MIRROR_MONITORS || !w->enabled || strcmp(w->name, dock.monitor) == 0)
@@ -6069,9 +6236,10 @@ void dock_mirror_sync(void)
 				wlr_scene_node_place_above(&m->over[0]->node, &dock.server->dock->node);
 				wlr_scene_node_place_above(&m->over[1]->node, &dock.server->icons->node);
 			}
-			dock_home_on(&area, &tx, &ty);	/* where the Dock would be on that monitor */
+			p.size = tile_size_on(w->name, false);
+			dock_home_on(&area, p.size, &p.toX, &p.toY);	/* where the Dock would be on that monitor */
 			for (i = 0; i < nsources; i++)
-				mirror_node(m, i, sources[i], tx - mx, ty - my);
+				mirror_node(m, i, sources[i], &p);
 			for (j = nsources; j < MIRROR_NODES; j++)
 				if (m->nodes[j] && m->nodes[j]->node.enabled) {
 					wlr_scene_node_set_enabled(&m->nodes[j]->node, false);

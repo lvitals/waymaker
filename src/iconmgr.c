@@ -99,14 +99,20 @@ static struct {
 
 /* the content of a tile: all of it but its bevel (60 for a 64 pixel tile), as big as
  * the Workspaces Dock's own picture; 56 looked smaller than the Clip */
-int iconmgr_content_size(void)
+int iconmgr_content_size(int tile)
 {
-	return TILE_SIZE * 60 / 64;
+	return tile * 60 / 64;
+}
+
+/* what the icon's tile gives it, in its dock on its monitor */
+static int size_wanted(const struct icon *icon)
+{
+	return iconmgr_content_size(dock_size_of_tile(icon->tile));
 }
 
 static void send_configure(struct icon *icon)
 {
-	icon->size = iconmgr_content_size();
+	icon->size = size_wanted(icon);
 	icon->serial = wl_display_next_serial(iconmgr.server->display);
 	wl_resource_post_event(icon->resource, ICON_CONFIGURE, icon->size, icon->size, icon->serial);
 }
@@ -377,15 +383,15 @@ void iconmgr_close(struct icon *icon)
 	wl_client_destroy(icon->client);
 }
 
-/* IconSize changed: every dockapp is told its new size */
+/* the tiles may have another size (another monitor, another dock): each dockapp whose does is told */
 void iconmgr_resize_all(void)
 {
 	struct icon *icon;
 
 	if (iconmgr.icons.next == NULL)
-		return;	/* IconSize read at start, before iconmgr_init: no dockapp yet */
+		return;	/* the docks laid out at start, before iconmgr_init: no dockapp yet */
 	wl_list_for_each(icon, &iconmgr.icons, link)
-		if (icon->surface && icon->size != iconmgr_content_size())
+		if (icon->surface && icon->size > 0 && icon->size != size_wanted(icon))	/* (0: not told any yet) */
 			send_configure(icon);
 }
 

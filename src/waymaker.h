@@ -378,14 +378,14 @@ struct wlr_buffer *frame_switcher_buffer(struct wm_view **views, int count, int 
 struct W_Screen *frame_screen(void);
 struct wlr_buffer *frame_buffer_new(int width, int height, uint32_t **pixels, size_t *stride);
 struct wlr_buffer *frame_buffer_from_pixels(const uint32_t *pixels, int width, int height, size_t stride);
-struct wlr_buffer *frame_tile_buffer(const char *icon, int flags);
+struct wlr_buffer *frame_tile_buffer(const char *icon, int flags, int size);
 /* a picture drawn by libwings: width x height, painted by paint (the virtual keyboard) */
 struct W_Screen;
 struct wlr_buffer *frame_paint_buffer(int width, int height,
 				      void (*paint)(struct W_Screen *scr, uint32_t *pixels, size_t stride, void *data),
 				      void *data);
-struct wlr_buffer *frame_clip_buffer(int current, int count, const char *name, int pushed, int flags);
-void frame_tiles_resized(void);
+struct wlr_buffer *frame_clip_buffer(int current, int count, const char *name, int pushed, int flags, int size);
+void frame_tiles_forget(void);
 void frame_palette_changed(void);
 struct RImage;
 struct W_Pixmap;
@@ -861,9 +861,18 @@ void user_folders_check(void);
 
 /* dock.c */
 char *shell_quote(const char *s);
-int tile_size(void);
+struct tile;
+/* the size of the tiles, each dock as its monitor has it (MonitorIconSizes; else IconSize, 64 as Window Maker) */
+int dock_tile_size(void);	/* the Dock's and the icon yard's now */
+int clip_tile_size(void);	/* the Workspaces Dock's now (joined, the Dock's) */
+int dock_size_of_tile(const struct tile *t);
+int dock_tile_size_at(double lx, double ly);	/* of the tile of any dock there, 0: none */
+int tile_size_on(const char *connector, bool clip);	/* what a dock has on that monitor */
+bool clip_on_monitor(const char *connector);
+void clip_measure(void);
+struct wlr_buffer *clip_copy_buffer(int size);	/* its picture as shown now, at another size */
+unsigned clip_paints(void);	/* how many times it was drawn: another number, another picture */
 void tile_size_update(void);
-#define TILE_SIZE (tile_size())	/* IconSize of the preferences, 64 as Window Maker */
 /* how a tile shows: libwings' WMTile* flags of WDock.h (same values), and TILE_NO_ICON of ours */
 enum { TILE_HOVER = 1, TILE_PRESSED = 2, TILE_NOT_RUNNING = 4, TILE_RUNNING_MARK = 8, TILE_DIMMED = 16, TILE_RUNNING_DOT = 32,
        TILE_NO_ICON = 64, TILE_OUTLINE = 128 /* a dark line around the icon (IconOutline) */,
@@ -1087,7 +1096,6 @@ bool dock_motion(struct wm_server *server, double lx, double ly);
 bool dock_tile_at(double lx, double ly);	/* a tile shown under the pointer */
 void dock_root_menu(struct wm_server *server);	/* waymaker --root-menu */
 /* dockapps: zwlmaker_icon_manager_v1 (iconmgr.c), their surfaces on tiles of the Dock */
-struct tile;
 struct icon;
 struct tile *dock_dockapp_attach(const char *name, const char *command, struct icon *client);
 void dock_dockapp_content(struct tile *t, struct wlr_scene_tree *content);
@@ -1113,7 +1121,7 @@ bool toplevelsession_restore(struct wm_view *view, struct toplevel_state *state)
 void toplevelsession_view_unmapped(struct wm_view *view);
 void toplevelsession_view_destroyed(struct wm_view *view);
 void toplevelsession_finish(void);
-int iconmgr_content_size(void);
+int iconmgr_content_size(int tile);	/* of a dockapp's picture on a tile of that size */
 void iconmgr_forget_tile(struct icon *icon);
 void iconmgr_close(struct icon *icon);
 void iconmgr_resize_all(void);
