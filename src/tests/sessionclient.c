@@ -2,7 +2,7 @@
  * sessionclient.c -- a window named in an xdg-session-management session,
  * for the tests
  *
- *   sessionclient [-s SESSION] [-R REASON] [-n NAME] [-t TITLE] [-r MS] [-q MS] [-x 1]
+ *   sessionclient [-s SESSION] [-R REASON] [-n NAME] [-t TITLE] [-r MS] [-q MS] [-x 1] [-f MS]
  *
  * Asks for the session SESSION (a new one without -s: its identifier
  * printed as "created ID"; "restored" when the compositor had it), for
@@ -14,7 +14,9 @@
  * program does to change its title bar: the window and its surface
  * destroyed, a new one restored under the same name at once. With -q it
  * quits after MS milliseconds (else it runs until it is ended). With -x
- * the window is in no session (a program without the protocol). A client
+ * the window is in no session (a program without the protocol). With -f
+ * the window is fullscreen, its first picture drawn only after MS
+ * milliseconds, at the size of the first configure. A client
  * on the wire protocol (no libwayland-client), as wlglobals.c; every line
  * printed is flushed at once.
  *
@@ -46,6 +48,7 @@ static int pending_w, pending_h;
 static const char *title = "S", *name = "main";
 static bool nosession;
 static uint32_t reason = 1;
+static int slow = -1;	/* -f: fullscreen, the first picture that late */
 
 /* a message being written: its words, the size and opcode put in at the end */
 struct msg {
@@ -198,6 +201,11 @@ static void open_window(void)
 	begin(&m, toplevel);
 	put_s(&m, "sessionclient");
 	send_msg(&m, 3, -1);	/* xdg_toplevel.set_app_id */
+	if (slow >= 0) {
+		begin(&m, toplevel);
+		put_u(&m, 0);
+		send_msg(&m, 11, -1);	/* xdg_toplevel.set_fullscreen */
+	}
 	if (nosession) {
 		simple(surface, 6, false);	/* wl_surface.commit */
 		return;
@@ -313,6 +321,10 @@ static int event(void)
 		begin(&m, xdg_surface);
 		put_u(&m, body[0]);
 		send_msg(&m, 4, -1);	/* ack_configure */
+		if (slow > 0) {
+			poll(NULL, 0, slow);
+			slow = 0;
+		}
 		draw(pending_w > 0 ? pending_w : 300, pending_h > 0 ? pending_h : 200);
 	}
 	return 0;
@@ -341,6 +353,8 @@ int main(int argc, char **argv)
 			reason = (uint32_t)atoi(argv[i + 1]);
 		else if (strcmp(argv[i], "-x") == 0)
 			nosession = true;
+		else if (strcmp(argv[i], "-f") == 0)
+			slow = atoi(argv[i + 1]);
 	}
 	if (dir == NULL || display == NULL)
 		return 1;

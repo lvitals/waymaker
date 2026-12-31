@@ -15223,18 +15223,17 @@ static void makeWallpaperButton(int i)
 	WMCreateEventHandler(WMWidgetView(b), EnterWindowMask | LeaveWindowMask, thumbCrossing, (void *)(intptr_t)i);
 }
 
-/* a picture just added: its button with the others, its thumbnail made */
-static void showAddedPicture(const char *file)
+/* a picture just added: its button with the others; False: there already, or too many */
+static Bool showAddedPicture(const char *file)
 {
 	int before = ap.count;
 
 	addWallpaper(NULL, file, NULL);
 	if (ap.count == before)
-		return;	/* there already, or too many */
+		return False;
 	makeWallpaperButton(before);
 	showInGrid(ap.walls[before].button);
-	relayout();	/* the page as tall as its rows */
-	loadThumbnails();
+	return True;
 }
 
 /* a picture added here taken away: its file, its thumbnail, its button; the background, if it was, a color */
@@ -15281,34 +15280,61 @@ static void removeWallpaper(int i)
 	wfree(msg);
 }
 
+/* a copy of the picture kept with the user's: its path (new string), NULL when it could not be copied */
+static char *keepPicture(const char *file)
+{
+	char *dir = userBackgrounds(), *dest = wstrprintf("%s%s", dir, strrchr(file, '/') ? strrchr(file, '/') + 1 : file);
+	char *from = wshellquote(file), *to = wshellquote(dest), *cmd = wstrprintf("cp -f -- %s %s", from, to);
+
+	wmkdirhier(dir);
+	if (system(cmd) != 0) {
+		wfree(dest);
+		dest = NULL;
+	}
+	wfree(cmd);
+	wfree(to);
+	wfree(from);
+	wfree(dir);
+	return dest;
+}
+
+/* one picture or several at once (Shift or Control clicks): all kept, the first one the background */
 static void addPicture(WMWidget *w, void *data)
 {
 	WMOpenPanel *panel = WMGetOpenPanel(wp.scr);
-	char *file;
+	WMArray *files = NULL;
+	Bool shown = False, chosen = False;
+	int i;
 
 	(void)w;
 	(void)data;
-	if (WMRunModalFilePanelForDirectory((WMFilePanel *)panel, wp.win, getenv("HOME"), _("Add Picture"), NULL)) {
-		file = WMGetFilePanelFileName((WMFilePanel *)panel);
-		if (file) {
-			/* kept with the user's pictures */
-			char *dir = wstrprintf("%s/.local/share/backgrounds", getenv("HOME") ? getenv("HOME") : ".");
-			char *dest = wstrprintf("%s/%s", dir, strrchr(file, '/') ? strrchr(file, '/') + 1 : file);
-			char *cmd;
-			int rc;
+	WMSetFilePanelAllowsMultipleSelection(panel, True);
+	if (WMRunModalFilePanelForDirectory(panel, wp.win, getenv("HOME"), NULL, NULL))
+		files = WMGetFilePanelFileNames(panel);
+	WMSetFilePanelAllowsMultipleSelection(panel, False);	/* the panel is shared: one file for the others */
+	if (files == NULL)
+		return;
+	for (i = 0; i < WMGetArrayItemCount(files); i++) {
+		const char *file = WMGetFromArray(files, i);
+		struct stat st;
+		char *dest;
 
-			mkdir(dir, 0755);
-			cmd = wstrprintf("cp -f '%s' '%s'", file, dest);
-			rc = system(cmd);
-			if (rc == 0)
-				showAddedPicture(dest);
-			setBackground(rc == 0 ? dest : file);
+		if (file == NULL || stat(file, &st) != 0 || !S_ISREG(st.st_mode))
+			continue;	/* a folder among them */
+		dest = keepPicture(file);
+		if (dest && showAddedPicture(dest))
+			shown = True;
+		if (!chosen) {
+			chosen = True;
+			setBackground(dest ? dest : file);
 			saveOne(ap.option);
-			wfree(cmd);
-			wfree(dest);
-			wfree(dir);
-			free(file);
 		}
+		wfree(dest);
+	}
+	WMFreeArray(files);	/* its strings with it */
+	if (shown) {
+		relayout();	/* the page as tall as its rows */
+		loadThumbnails();
 	}
 }
 

@@ -739,6 +739,35 @@ static void testPrimaryMonitor(void)
 }
 
 /*
+ * A fullscreen window slow to draw (the login screen, a new background):
+ * the monitor changes after it was told its size and before it is shown.
+ * It fills the monitor as it is now.
+ */
+static void testFullscreenSlowToDraw(void)
+{
+	char dir[256], sub[300], prefs[320], script[1024];
+
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-slow-%ld", (long)getpid());
+	snprintf(sub, sizeof(sub), "%s/waymaker", dir);
+	snprintf(prefs, sizeof(prefs), "%s/Waymaker", sub);
+	mkdir(dir, 0700);
+	mkdir(sub, 0700);
+	writeScript(prefs, "{ ClipBehaviors = (FloatOnTop); }\n");
+	configHome = dir;
+	snprintf(script, sizeof(script),
+		 "spawn ./tests/sessionclient -x 1 -f 2000\nwait 700\n"
+		 "spawn echo '{ ClipBehaviors = (FloatOnTop); Displays = { \"HEADLESS-1\" = { Scale = 2; }; }; }' > %s\n"
+		 "wait 2500\necho ---\nwindows\n", prefs);
+	CHECK_INT(run(script), 0);
+	configHome = plainHome;
+	CHECK(strstr(window_line(1, 0), " fullscreen") != NULL);
+	CHECK_INT(field(window_line(1, 0), " w="), 512);
+	CHECK_INT(field(window_line(1, 0), " h="), 350);
+	unlink(prefs);
+	removeTree(dir);	/* with what the compositor wrote there */
+}
+
+/*
  * A monitor Displays turns off, off already when the session starts (the
  * monitors held until their background is made): not in the layout, a
  * window goes to the other one though the pointer is sent there.
@@ -2790,6 +2819,7 @@ static const struct {
 	{ testFullscreenAltTab, "testFullscreenAltTab" },
 	{ testFullscreenLeftClip, "testFullscreenLeftClip" },
 	{ testPrimaryMonitor, "testPrimaryMonitor" },
+	{ testFullscreenSlowToDraw, "testFullscreenSlowToDraw" },
 	{ testMonitorOffAtStart, "testMonitorOffAtStart" },
 	{ testClipboardPaste, "testClipboardPaste" },
 	{ testTerminalMenuEscape, "testTerminalMenuEscape" },
