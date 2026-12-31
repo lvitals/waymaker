@@ -202,6 +202,129 @@ static void devicesTold(const W_DeviceAnswer *answer, void *data)
 	*(int *)data = answer->error ? 1 : 2;
 }
 
+/*
+ * UDisks2's package removed while its daemon runs: the bus refuses the mount
+ * (its policy is gone), and the disks it listed are known no more
+ */
+static void testDisksRemoved(WMDBus *service)
+{
+	static const char disk[] = "{\"/disk\" = {\"org.freedesktop.UDisks2.Block\" = {IdLabel = USB;};"
+				   "\"org.freedesktop.UDisks2.Filesystem\" = {IdLabel = USB;};};}";
+	WMPropList *objects = WMCreatePropListFromDescription(disk), *args = WMCreatePLArray(objects, NULL);
+	WMDBusMessage *call;
+	int answered = 0;
+
+	W_DevicesAskAgain(devicesTold, &answered);
+	call = nextCall(service);
+	CHECK(call != NULL);
+	if (call) {
+		WMDBusReply(service, call, "a{oa{sa{sv}}}", args);
+		WMDBusFreeMessage(call);
+	}
+	WMReleasePropList(args);
+	WMReleasePropList(objects);
+	handleFor(300);
+	CHECK_INT(answered, 2);
+	CHECK(W_Devices() != NULL);
+	if (W_Devices() == NULL)
+		return;
+	answered = 0;
+	W_DeviceMount(WMGetFromArray(W_Devices(), 0), False, devicesTold, &answered);
+	call = nextCall(service);
+	CHECK(call != NULL);
+	if (call) {
+		WMDBusReplyError(service, call, "org.freedesktop.DBus.Error.AccessDenied", "Sender is not authorized to send message");
+		WMDBusFreeMessage(call);
+	}
+	handleFor(300);
+	CHECK_INT(answered, 1);
+	CHECK(W_DevicesMissing() != NULL && W_Devices() == NULL);
+}
+
+static void writeFile(const char *root, const char *name, const char *text)
+{
+	char *path = wstrprintf("%s/%s", root, name), *slash = strrchr(path, '/');
+	FILE *f;
+
+	*slash = 0;
+	wmkdirhier(path);
+	*slash = '/';
+	f = fopen(path, "w");
+	CHECK(f != NULL);
+	if (f) {
+		fputs(text, f);
+		fclose(f);
+	}
+	wfree(path);
+}
+
+/* a disk as the kernel and udev tell it: where in /sys, its number, udev's lines */
+static void writeDisk(const char *root, const char *sys, const char *number, const char *udev)
+{
+	char *name = wstrprintf("%s/partition", sys), *link = wstrprintf("%s/sys/dev/block/%s", root, number);
+	char *target = wstrprintf("%s/%s", root, sys), *dir = wstrprintf("%s/sys/dev/block", root);
+
+	writeFile(root, name, "1\n");
+	wfree(name);
+	name = wstrprintf("%s/size", sys);
+	writeFile(root, name, "31250000\n");
+	wfree(name);
+	wmkdirhier(dir);
+	CHECK(symlink(target, link) == 0);
+	name = wstrprintf("run/udev/data/b%s", number);
+	writeFile(root, name, udev);
+	wfree(name);
+	wfree(link);
+	wfree(target);
+	wfree(dir);
+}
+
+/* without UDisks2 the disks are udev's: named, where they are mounted, those of the system left out */
+static void testDisksOfUdev(void)
+{
+	static const char fs[] = "E:ID_FS_USAGE=filesystem\n";
+	static char root[PATH_MAX];
+	WMArray *list;
+	W_Device *d;
+
+	snprintf(root, sizeof(root), "%s/system", work);
+	writeDisk(root, "sys/devices/pci/usb5/block/sda/sda1", "8:1", "E:ID_FS_LABEL_ENC=My\\x20Disk\nE:ID_FS_USAGE=filesystem\n");
+	writeDisk(root, "sys/devices/pci/usb5/block/sda/sda2", "8:2", fs);
+	writeDisk(root, "sys/devices/pci/usb5/block/sda/sda3", "8:3", "E:ID_FS_USAGE=other\n");
+	writeDisk(root, "sys/devices/pci/nvme/block/nvme0n1/nvme0n1p2", "259:2", fs);	/* inside the computer */
+	writeDisk(root, "sys/devices/pci/usb6/block/sdb/sdb1", "8:17", fs);	/* the system started from it */
+	writeFile(root, "proc/self/mountinfo",
+		  "60 1 0:33 / / rw shared:1 - btrfs /dev/sdb1 rw\n61 60 8:2 / /mnt/a\\040b rw shared:2 - ext4 /dev/sda2 rw\n");
+	W_DevicesSystemRoot(root);
+	W_DevicesAskAgain(NULL, NULL);
+	handleFor(300);
+	CHECK(W_DevicesMissing() != NULL && !W_DevicesUnknown());
+	list = W_Devices();
+	CHECK_INT(list ? (int)WMGetArrayItemCount(list) : 0, 2);
+	if (list && WMGetArrayItemCount(list) == 2) {
+		d = WMGetFromArray(list, 0);
+		CHECK_STR(d->label, "My Disk");
+		CHECK_STR(d->object, "/org/freedesktop/UDisks2/block_devices/sda1");
+		CHECK(d->mountPoint == NULL);
+		d = WMGetFromArray(list, 1);
+		CHECK(strstr(d->label, "16 GB") != NULL);	/* no name: its size, in the language of the tests */
+		CHECK(d->mountPoint && strcmp(d->mountPoint, "/mnt/a b") == 0);
+	}
+#ifdef W_HAVE_INOTIFY
+	{
+		/* one unplugged: seen */
+		char *gone = wstrprintf("%s/run/udev/data/b8:1", root);
+
+		CHECK(unlink(gone) == 0);
+		wfree(gone);
+		handleFor(600);
+		list = W_Devices();
+		CHECK_INT(list ? (int)WMGetArrayItemCount(list) : 0, 1);
+	}
+#endif
+	W_DevicesSystemRoot("/nonexistent");
+}
+
 /* no UDisks2 on the bus: said missing, asked again when told to; it comes: its disks are asked for */
 static void testDisksMissing(void)
 {
@@ -211,6 +334,7 @@ static void testDisksMissing(void)
 	int told = 0, answered = 0;
 
 	setenv("DBUS_SYSTEM_BUS_ADDRESS", address, 1);
+	W_DevicesSystemRoot("/nonexistent");	/* no udev */
 	W_DevicesWatch(countOne, &told);
 	CHECK(W_DevicesMissing() == NULL);	/* not answered yet */
 	handleFor(300);
@@ -219,7 +343,8 @@ static void testDisksMissing(void)
 	W_DevicesAskAgain(devicesTold, &answered);
 	handleFor(300);
 	CHECK_INT(answered, 1);
-	CHECK(W_DevicesMissing() != NULL);
+	CHECK(W_DevicesMissing() != NULL && W_DevicesUnknown());
+	testDisksOfUdev();
 	service = WMDBusOpenSession();
 	CHECK(service && WMDBusRequestName(service, "org.freedesktop.UDisks2"));
 	if (service == NULL)
@@ -237,6 +362,7 @@ static void testDisksMissing(void)
 	}
 	handleFor(300);
 	CHECK(W_DevicesMissing() == NULL && W_Devices() == NULL);	/* there, with no disk */
+	testDisksRemoved(service);
 	W_DevicesForget(&told);
 	WMDBusClose(service);
 }

@@ -495,7 +495,7 @@ void W_ThumbnailsFinish(void);	/* every one asked made now (tests) */
 char *W_MD5Hex(const char *text);
 char **W_SplitExecLine(const char *exec);	/* desktop.c */
 
-/* the drives and their file systems, from UDisks2 (devices.c) */
+/* the drives and their file systems, from UDisks2, or read of udev without it (devices.c) */
 typedef struct {
 	char *object, *drive;	/* UDisks2's objects: the file system, its drive (NULL: none) */
 	char *label, *icon;
@@ -514,7 +514,9 @@ typedef struct {
 typedef void W_DeviceDone(const W_DeviceAnswer *answer, void *data);
 void W_DevicesWatch(W_DevicesChanged *proc, void *data);
 WMArray *W_Devices(void);	/* W_Device*, NULL: none */
-const char *W_DevicesMissing(void);	/* why no disk can be known (no UDisks2); NULL: they are */
+const char *W_DevicesMissing(void);	/* why UDisks2 does not answer (not installed): no disk can be mounted; NULL: it does */
+Bool W_DevicesUnknown(void);	/* without UDisks2, nor udev to name the disks */
+void W_DevicesSystemRoot(const char *root);	/* /run, /sys and /proc read under it (tests) */
 void W_DevicesAskAgain(W_DeviceDone *done, void *data);
 WMArray *W_DevicesFromObjects(WMPropList *objects);	/* GetManagedObjects' answer read (tests) */
 void W_DeviceMount(W_Device *d, Bool readOnly, W_DeviceDone *done, void *data);

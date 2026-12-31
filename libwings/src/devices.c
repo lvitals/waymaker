@@ -9,12 +9,18 @@
  * Followed as they come and go (InterfacesAdded, InterfacesRemoved,
  * PropertiesChanged), read between the events. Mount, unmount, eject and
  * power off asked of UDisks2, which may ask the person first (polkit).
- * Without UDisks2 (not installed) no disk is known: W_DevicesMissing says so.
+ * Without UDisks2 (not installed) W_DevicesMissing says so, and the disks are
+ * those udev knows (its files in /run/udev/data, which everyone reads): their
+ * names are shown, what is mounted by other means is gone into, but nothing
+ * is mounted here. They are named as UDisks2 names them, so that one chosen
+ * is the same when it comes.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#define _XOPEN_SOURCE 700	/* realpath */
 #include "WINGsP.h"
 
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -23,7 +29,12 @@
 #define IFACE_FS UDISKS ".Filesystem"
 #define IFACE_BLOCK UDISKS ".Block"
 #define IFACE_DRIVE UDISKS ".Drive"
+#define UDEV_SETTLE_MS 200
 #define ERROR_FAILED UDISKS ".Error.Failed"
+/* the bus's own, not UDisks2's: it is not there, or its package is gone and with it the policy to
+ * talk to it (its daemon may still run) */
+#define ERROR_UNKNOWN "org.freedesktop.DBus.Error.ServiceUnknown"
+#define ERROR_DENIED "org.freedesktop.DBus.Error.AccessDenied"
 
 static WMDBus *bus;
 static WMHandlerID input;
@@ -44,6 +55,10 @@ static WMArray *pending;	/* Pending* */
 
 static unsigned listSerial;	/* the GetManagedObjects not answered yet; 0: none */
 static char *missing;	/* why UDisks2 did not list the disks; NULL: it did, or has not answered yet */
+static Bool unknown;	/* missing, and udev does not tell the disks either */
+static const char *systemRoot = "";	/* before /run, /sys and /proc: the tests' */
+static W_FolderWatch *udevWatch;	/* missing: the disks that come and go */
+static WMHandlerID udevTimer;
 static W_DeviceDone *listDone;	/* told the answer of W_DevicesAskAgain */
 static void *listData;
 
@@ -181,11 +196,220 @@ WMArray *W_DevicesFromObjects(WMPropList *objs)
 	return list;
 }
 
+/* --- the disks without UDisks2 ------------------------------------------------------------ */
+
+#define BLOCK_PATH UDISKS_PATH "/block_devices/"
+
+void W_DevicesSystemRoot(const char *root)
+{
+	systemRoot = root;
+}
+
+/* \x20 (udev) and \040 (mountinfo) read, in place */
+static void unescape(char *s)
+{
+	char *to = s;
+
+	while (*s) {
+		int base = s[0] == '\\' && s[1] == 'x' ? 16 : 8, skip = base == 16 ? 2 : 1, len = base == 16 ? 2 : 3;
+		char digits[4] = "", *end;
+		long c;
+
+		if (*s == '\\') {
+			snprintf(digits, sizeof(digits), "%.*s", len, s + skip);
+			c = strtol(digits, &end, base);
+			if (end == digits + len && c > 0 && c < 256) {
+				*to++ = (char)c;
+				s += skip + len;
+				continue;
+			}
+		}
+		*to++ = *s++;
+	}
+	*to = 0;
+}
+
+/* the first line of a file, new; NULL: none */
+static char *firstLine(const char *dir, const char *name)
+{
+	char *path = wstrprintf("%s/%s", dir, name), line[256];
+	FILE *f = fopen(path, "r");
+	char *text = NULL;
+
+	wfree(path);
+	if (f == NULL)
+		return NULL;
+	if (fgets(line, sizeof(line), f)) {
+		line[strcspn(line, "\n")] = 0;
+		text = wstrdup(line);
+	}
+	fclose(f);
+	return text;
+}
+
+/* where a disk is mounted (by its number, or its name: btrfs has numbers of its own), new; system: it holds the system */
+static char *mountOf(const char *number, const char *name, Bool *system)
+{
+	static const char *const ours[] = { "/", "/boot", "/boot/efi", "/efi", "/usr", "/var", "/home" };
+	char *path = wstrprintf("%s/proc/self/mountinfo", systemRoot), *found = NULL, *node = wstrprintf("/dev/%s", name);
+	char line[8192];
+	FILE *f = fopen(path, "r");
+
+	*system = False;
+	wfree(path);
+	while (f && fgets(line, sizeof(line), f)) {
+		char num[32], where[4096], source[1024] = "", *rest = strstr(line, " - ");
+		size_t i;
+
+		if (sscanf(line, "%*s %*s %31s %*s %4095s", num, where) != 2)
+			continue;
+		if (rest)
+			sscanf(rest, " - %*s %1023s", source);
+		if (strcmp(num, number) != 0 && strcmp(source, node) != 0)
+			continue;
+		unescape(where);
+		for (i = 0; i < sizeof(ours) / sizeof(ours[0]); i++)
+			if (strcmp(where, ours[i]) == 0)
+				*system = True;
+		if (found == NULL)
+			found = wstrdup(where);
+	}
+	if (f)
+		fclose(f);
+	wfree(node);
+	return found;
+}
+
+/* a disk of udev's (its file b8:1); NULL: no file system, or one of the system */
+static W_Device *systemDevice(const char *data, const char *number)
+{
+	char *path = wstrprintf("%s/b%s", data, number), *label = NULL, *link, *dir, *text;
+	char line[1024];
+	FILE *f = fopen(path, "r");
+	Bool fs = False, hidden = False, removable, outside, system;
+	W_Device *d = NULL;
+
+	wfree(path);
+	if (f == NULL)
+		return NULL;
+	while (fgets(line, sizeof(line), f)) {
+		line[strcspn(line, "\n")] = 0;
+		if (strcmp(line, "E:ID_FS_USAGE=filesystem") == 0) {
+			fs = True;
+		} else if (strcmp(line, "E:UDISKS_IGNORE=1") == 0) {
+			hidden = True;
+		} else if (strncmp(line, "E:ID_FS_LABEL_ENC=", 18) == 0) {
+			wfree(label);
+			label = wstrdup(line + 18);
+			unescape(label);
+		}
+	}
+	fclose(f);
+	link = wstrprintf("%s/sys/dev/block/%s", systemRoot, number);
+	dir = fs && !hidden ? realpath(link, NULL) : NULL;
+	wfree(link);
+	if (dir) {
+		const char *name = strrchr(dir, '/') + 1;
+		char *disk = wstrdup(dir), *where;
+
+		/* a partition: its disk's folder is the one above */
+		if ((text = firstLine(dir, "partition")) != NULL)
+			*strrchr(disk, '/') = 0;
+		wfree(text);
+		text = firstLine(disk, "removable");
+		removable = text && strcmp(text, "1") == 0;
+		wfree(text);
+		/* as UDisks2 tells the disks of the system: neither removable nor plugged in from outside */
+		outside = strstr(dir, "/usb") != NULL;
+		where = mountOf(number, name, &system);
+		if ((removable || outside) && !system) {
+			d = wmalloc(sizeof(W_Device));
+			d->object = wstrconcat(BLOCK_PATH, name);
+			text = firstLine(dir, "size");	/* in sectors of 512 bytes, whatever the disk's */
+			d->size = text ? strtoull(text, NULL, 10) * 512 : 0;
+			wfree(text);
+			d->label = label && *label ? wstrdup(label) : sizeLabel(d->size);
+			d->removable = True;
+			d->icon = wstrdup("drive-removable-media");
+			d->mountPoint = where;
+			where = NULL;
+		}
+		wfree(where);
+		wfree(disk);
+		free(dir);
+	}
+	wfree(label);
+	return d;
+}
+
+static int byObject(const void *a, const void *b)
+{
+	return strcmp((*(W_Device *const *)a)->object, (*(W_Device *const *)b)->object);
+}
+
+/* the disks udev knows, a new array; NULL: no udev */
+static WMArray *systemDevices(void)
+{
+	char *data = wstrprintf("%s/run/udev/data", systemRoot);
+	DIR *dir = opendir(data);
+	struct dirent *e;
+	WMArray *list = NULL;
+
+	if (dir) {
+		list = WMCreateArrayWithDestructor(4, freeDevice);
+		while ((e = readdir(dir)) != NULL) {
+			W_Device *d = e->d_name[0] == 'b' ? systemDevice(data, e->d_name + 1) : NULL;
+
+			if (d)
+				WMAddToArray(list, d);
+		}
+		closedir(dir);
+		WMSortArray(list, byObject);
+	}
+	wfree(data);
+	return list;
+}
+
+static void rebuild(void);
+
+static void udevSettled(void *data)
+{
+	(void)data;
+	udevTimer = NULL;
+	if (missing)
+		rebuild();
+}
+
+/* udev wrote of a disk: read once it has written of all of them */
+static void udevChanged(const char *dir, const char *name, int what, void *data)
+{
+	(void)dir;
+	(void)what;
+	(void)data;
+	if (name && name[0] == 'b' && udevTimer == NULL)
+		udevTimer = WMAddTimerHandler(UDEV_SETTLE_MS, udevSettled, NULL);
+}
+
+static void watchUdev(Bool watch)
+{
+	if (watch && udevWatch == NULL) {
+		char *data = wstrprintf("%s/run/udev/data", systemRoot);
+
+		udevWatch = W_WatchFolder(data, udevChanged, NULL);
+		wfree(data);
+	} else if (!watch && udevWatch) {
+		W_UnwatchFolder(udevWatch);
+		udevWatch = NULL;
+	}
+}
+
 static void rebuild(void)
 {
 	if (devices)
 		WMFreeArray(devices);
-	devices = W_DevicesFromObjects(objects);
+	devices = missing ? systemDevices() : W_DevicesFromObjects(objects);
+	unknown = missing && devices == NULL;
+	watchUdev(missing != NULL);
 	if (changedProc)
 		changedProc(changedData);
 }
@@ -271,6 +495,16 @@ static void listed(WMDBusMessage *m)
 	wfree(error);
 }
 
+/* UDisks2 went since it listed the disks (removed): those udev knows, from now on */
+static void wentMissing(const char *error)
+{
+	WMReleasePropList(objects);
+	objects = WMCreatePLDictionary(NULL, NULL);
+	wfree(missing);
+	missing = wstrdup(error);
+	rebuild();
+}
+
 static void answer(WMDBusMessage *m)
 {
 	unsigned serial = WMDBusMessageReplySerial(m);
@@ -286,6 +520,7 @@ static void answer(WMDBusMessage *m)
 			void *data = p->data;
 			char *object = wstrdup(p->object);
 			WMPropList *first = args && WMGetPropListItemCount(args) > 0 ? WMGetFromPLArray(args, 0) : NULL;
+			Bool went = False;
 
 			a.object = object;
 			a.readOnly = p->readOnly;
@@ -294,11 +529,18 @@ static void answer(WMDBusMessage *m)
 
 				a.error = first && WMIsPLString(first) ? WMGetFromPLString(first) : _("It was refused");
 				a.mountFailed = p->mount && name && strcmp(name, ERROR_FAILED) == 0;
+				went = name && (strcmp(name, ERROR_UNKNOWN) == 0 || strcmp(name, ERROR_DENIED) == 0);
 			} else if (p->mount && first && WMIsPLString(first)) {
 				a.mountPoint = WMGetFromPLString(first);	/* Mount: where */
 			}
 			/* off the list first: done may ask the person, and other answers come meanwhile */
 			WMDeleteFromArray(pending, i);
+			if (went) {
+				wentMissing(a.error);
+				a.error = _("UDisks2 is missing: install the udisks2 package to mount the disks");
+			} else if (missing && !WMDBusMessageIsError(m) && listSerial == 0) {
+				askList();	/* it is back */
+			}
 			if (done)
 				done(&a, data);
 			if (args)
@@ -399,10 +641,16 @@ WMArray *W_Devices(void)
 	return devices && WMGetArrayItemCount(devices) > 0 ? devices : NULL;
 }
 
-/* why no disk can be known (UDisks2 not installed); NULL: they are, or it has not answered yet */
+/* why UDisks2 does not answer (not installed); NULL: it does, or has not yet */
 const char *W_DevicesMissing(void)
 {
 	return missing;
+}
+
+/* UDisks2 is missing and no udev names the disks: there may be some all the same */
+Bool W_DevicesUnknown(void)
+{
+	return unknown;
 }
 
 static void notAsked(const char *object, const char *error, W_DeviceDone *done, void *data)

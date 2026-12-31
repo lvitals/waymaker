@@ -212,6 +212,8 @@ struct W_FilePanel {
 	WMHandlerID netSearchTimer;
 	struct W_RemoteProbe *netProbe;	/* the server looked for before connecting */
 	char *netProbeURI;
+	char *chosenDevice;	/* the disk of the places clicked, not mounted (yet): chosen there, NULL: none */
+	char *chosenAt;	/* what was viewed and chosen then: something else is, the disk no longer */
 	char *openingServer;	/* the server of the places being opened: chosen there until the Network page is left */
 	struct Search *search;	/* the search going on (NULL: none, or done) */
 	unsigned searchMode:1;	/* the location bar takes what to look for */
@@ -1056,6 +1058,7 @@ static ReadFolder readFolders[READ_CACHE];
 static void freshFromServer(WMFilePanel *panel, const char *dir);
 static void typesLater(WMFilePanel *panel);
 static void goTo(WMFilePanel *panel, const char *path, const char *chosen);
+static void forgetDevice(WMFilePanel *panel);
 static Bool hasListing(WMFilePanel *panel, const char *dir);
 static void reloadListed(WMFilePanel *panel);
 static void stopOpening(WMFilePanel *panel);
@@ -3948,6 +3951,11 @@ static void gridEvents(WMEvent *event, void *data)
 	WMFilePanel *panel = data;
 	int index;
 
+	if (event->type == ButtonPress && panel->chosenDevice) {
+		/* back to the files: no disk of the places chosen */
+		forgetDevice(panel);
+		updateStatus(panel);
+	}
 	if (event->type == KeyPress) {
 		gridKey(panel, event);
 		return;
@@ -8884,6 +8892,8 @@ static char *entryDetails(const char *type, Bool isDir, long items, off_t size, 
 }
 
 static char *virtualStatus(WMFilePanel *panel);
+static W_Device *deviceOf(const char *object);
+static char *viewedNow(WMFilePanel *panel);
 static void updatePreview(WMFilePanel *panel);
 
 /* the status in the width it has: a long name gives up its middle, what is said of it stays in sight */
@@ -9035,6 +9045,21 @@ static void updateStatus(WMFilePanel *panel)
 		wfree(before);
 		name = before = NULL;
 		text = wstrprintf(_("Opening %s\xe2\x80\xa6"), baseName(panel->openDir));
+	}
+	if (panel->chosenDevice) {
+		char *now = viewedNow(panel);
+
+		if (deviceOf(panel->chosenDevice) == NULL || strcmp(now, panel->chosenAt) != 0) {
+			forgetDevice(panel);
+		} else if (W_DevicesMissing()) {
+			/* a disk chosen that nothing can mount: what to install, while it is */
+			wfree(text);
+			wfree(name);
+			wfree(before);
+			name = before = NULL;
+			text = wstrdup(_("UDisks2 is missing: install the udisks2 package to mount the disks"));
+		}
+		wfree(now);
 	}
 	wfree(panel->statusBefore);
 	wfree(panel->statusName);
@@ -9370,7 +9395,7 @@ struct Place {
 	Bool bookmark;
 	Bool recent;	/* the recent files: no folder */
 	char *device;	/* a device's UDisks2 object (its path "" when not mounted) */
-	Bool noDisks;	/* in place of the devices: UDisks2 is missing */
+	Bool noDisks;	/* in place of the devices: UDisks2 is missing, and nothing else names them */
 	char *server;	/* a remembered server's address (its path where it is mounted, "" when not) */
 	Bool connect;	/* the Network page */
 	Bool freeShown;	/* its free space at the right */
@@ -9540,6 +9565,44 @@ static W_Device *deviceOf(const char *object)
 	return NULL;
 }
 
+/* what is viewed and chosen in the panel, to know when it is no longer the same: new */
+static char *viewedNow(WMFilePanel *panel)
+{
+	char *dir, *text;
+	int i, marked = 0;
+
+	if (!panel->flags.grid)
+		return WMGetBrowserPath(panel->browser);
+	dir = viewDirectory(panel);
+	for (i = 0; i < entryCount(panel); i++)
+		marked += entryAt(panel, i)->marked != 0;
+	text = wstrprintf("%d %d %s", marked, marked ? panel->gridSelected : -1, dir);
+	wfree(dir);
+	return text;
+}
+
+/* no disk chosen in the places any more (the status line is the caller's) */
+static void forgetDevice(WMFilePanel *panel)
+{
+	if (panel->chosenDevice == NULL)
+		return;
+	wfree(panel->chosenDevice);
+	wfree(panel->chosenAt);
+	panel->chosenDevice = panel->chosenAt = NULL;
+	if (panel->placesArea)
+		W_InvalidateView(WMWidgetView(panel->placesArea));
+}
+
+static void chooseDevice(WMFilePanel *panel, const char *object)
+{
+	char *chosen = wstrdup(object);
+
+	forgetDevice(panel);
+	panel->chosenDevice = chosen;
+	panel->chosenAt = viewedNow(panel);
+	W_InvalidateView(WMWidgetView(panel->placesArea));
+}
+
 /* the devices changed (one came, went, was mounted): every sidebar again */
 static void devicesChanged(void *data)
 {
@@ -9549,18 +9612,40 @@ static void devicesChanged(void *data)
 	(void)data;
 	rebuildAllPlaces();
 	/* UDisks2 came: no status line says it is missing */
-	for (i = 0; missing && W_DevicesMissing() == NULL && allPanels && i < (int)WMGetArrayItemCount(allPanels); i++)
-		updateStatus(WMGetFromArray(allPanels, i));
+	for (i = 0; allPanels && i < (int)WMGetArrayItemCount(allPanels); i++) {
+		WMFilePanel *panel = WMGetFromArray(allPanels, i);
+		Bool came = missing && W_DevicesMissing() == NULL;
+
+		if (came)
+			forgetDevice(panel);
+		/* the disk chosen may be the one that went */
+		if (came || panel->chosenDevice)
+			updateStatus(panel);
+	}
 	missing = W_DevicesMissing() != NULL;
 }
 
-static void deviceError(WMFilePanel *panel, const char *what, const char *error)
+/*
+ * UDisks2 is missing: said in the status line, whatever was asked of the
+ * disk, which is chosen in the places meanwhile (not known there: until the
+ * line has something else to say)
+ */
+static void sayMissing(WMFilePanel *panel, const char *object)
 {
-	if (panel && error)
-		errorAlert(panel, what, "", error);
+	if (deviceOf(object)) {
+		chooseDevice(panel, object);
+		updateStatus(panel);
+		return;
+	}
+	wfree(panel->statusBefore);
+	wfree(panel->statusName);
+	wfree(panel->statusAfter);
+	panel->statusBefore = wstrdup(_("UDisks2 is missing: install the udisks2 package to mount the disks"));
+	panel->statusName = panel->statusAfter = NULL;
+	showStatus(panel);
 }
 
-/* asked again from the sidebar: still without UDisks2, said in the status line until it has something else to say */
+/* asked again from the sidebar: still without UDisks2 */
 static void disksAsked(const W_DeviceAnswer *answer, void *data)
 {
 	WMFilePanel *panel = livePanel(data);
@@ -9568,12 +9653,7 @@ static void disksAsked(const W_DeviceAnswer *answer, void *data)
 	if (panel == NULL || answer->error == NULL)
 		return;
 	wwarning("file panel: UDisks2: %s", answer->error);
-	wfree(panel->statusBefore);
-	wfree(panel->statusName);
-	wfree(panel->statusAfter);
-	panel->statusBefore = wstrdup(_("UDisks2 is missing: install the udisks2 package to see the disks"));
-	panel->statusName = panel->statusAfter = NULL;
-	showStatus(panel);
+	sayMissing(panel, answer->object);
 }
 
 /* mounted: its folder shown; one that would not mount may still be read */
@@ -9586,13 +9666,25 @@ static void deviceMounted(const W_DeviceAnswer *answer, void *data)
 
 	if (panel == NULL)
 		return;
+	if (answer->error && W_DevicesMissing()) {
+		d = deviceOf(answer->object);
+		if (d && d->mountPoint) {
+			/* mounted meanwhile by other means */
+			forgetDevice(panel);
+			WMSetFilePanelDirectory(panel, d->mountPoint);
+		} else {
+			sayMissing(panel, answer->object);
+		}
+		return;
+	}
+	forgetDevice(panel);
 	if (answer->error == NULL) {
 		if (answer->mountPoint)
 			WMSetFilePanelDirectory(panel, answer->mountPoint);
 		return;
 	}
 	if (!answer->mountFailed || answer->readOnly) {
-		deviceError(panel, _("Can not mount the device%s: %s"), answer->error);
+		errorAlert(panel, _("Can not mount the device%s: %s"), "", answer->error);
 		return;
 	}
 	msg = wstrprintf(_("The device could not be mounted: %s\n\nMounted read-only, its files may still be opened and "
@@ -9610,8 +9702,12 @@ static void deviceGone(const W_DeviceAnswer *answer, void *data)
 {
 	WMFilePanel *panel = livePanel(data);
 
-	if (panel && answer->error)
-		deviceError(panel, _("Can not do it to the device%s: %s"), answer->error);
+	if (panel == NULL || answer->error == NULL)
+		return;
+	if (W_DevicesMissing())
+		sayMissing(panel, answer->object);
+	else
+		errorAlert(panel, _("Can not do it to the device%s: %s"), "", answer->error);
 }
 
 static W_Device *menuDevice(WMFilePanel *panel)
@@ -12003,7 +12099,7 @@ static void buildPlaces(WMFilePanel *panel)
 	addPlace(panel, wstrdup(_("File System")), wstrdup("/"), "drive-harddisk", False);
 	panel->places[panel->placeCount - 1].freeShown = True;
 	{
-		/* the drives and their file systems (UDisks2): mounted or not */
+		/* the drives and their file systems (UDisks2, or udev without it): mounted or not */
 		WMArray *devices = W_Devices();
 		int k;
 
@@ -12018,7 +12114,7 @@ static void buildPlaces(WMFilePanel *panel)
 			pl->device = wstrdup(d->object);
 			pl->freeShown = d->mountPoint != NULL;
 		}
-		if (W_DevicesMissing()) {
+		if (W_DevicesUnknown()) {
 			addPlace(panel, wstrdup(_("Devices")), NULL, NULL, False);
 			addPlace(panel, wstrdup(_("UDisks2 is missing")), wstrdup(""), "dialog-warning", False);
 			panel->places[panel->placeCount - 1].noDisks = True;
@@ -12130,7 +12226,8 @@ static void paintPlaces(WMView *view, WMPainter *p, void *data)
 
 			if (i == panel->placeTarget)
 				paintRoundRect(p, dropTint(scr), SEL_INSET_X, y + SEL_INSET_Y, w - 2 * SEL_INSET_X, h - 2 * SEL_INSET_Y, SEL_RADIUS);
-			else if (panel->openingServer ? pl->server && strcmp(pl->server, panel->openingServer) == 0 :
+			else if (panel->chosenDevice ? pl->device && strcmp(pl->device, panel->chosenDevice) == 0 :
+				 panel->openingServer ? pl->server && strcmp(pl->server, panel->openingServer) == 0 :
 				 panel->virtualPaths ? (pl->recent && panel->virtualRecent) || (pl->connect && panel->networkShown) :
 				 strcmp(pl->path, current) == 0)
 				paintRoundRect(p, selectionTint(scr, scr->sidebar ? scr->sidebar : view->backColor), SEL_INSET_X,
@@ -12362,6 +12459,11 @@ static void placesEvents(WMEvent *event, void *data)
 	i = placeAt(panel, event->y);
 	if (i < 0 || panel->places[i].path == NULL)
 		return;
+	if (event->button == Button1 && panel->chosenDevice) {
+		/* another place chosen, or the same again */
+		forgetDevice(panel);
+		updateStatus(panel);
+	}
 	if (panel->places[i].noDisks) {
 		if (event->button == Button1)
 			W_DevicesAskAgain(disksAsked, panel);
@@ -12387,8 +12489,10 @@ static void placesEvents(WMEvent *event, void *data)
 		/* not mounted: mounted (UDisks2 may ask the person first), then gone into */
 		W_Device *d = deviceOf(panel->places[i].device);
 
-		if (d)
+		if (d) {
+			chooseDevice(panel, d->object);
 			W_DeviceMount(d, False, deviceMounted, panel);
+		}
 	} else if (event->button == Button1) {
 		char *path = wstrdup(panel->places[i].path);
 
@@ -13822,6 +13926,8 @@ void WMFreeFilePanel(WMFilePanel *panel)
 	}
 	W_ThumbnailsForget(panel);
 	W_DevicesForget(panel);
+	wfree(panel->chosenDevice);
+	wfree(panel->chosenAt);
 	if (panel->tabs)
 		WMFreeArray(panel->tabs);
 	wfree(panel->filter);

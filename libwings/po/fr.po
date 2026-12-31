@@ -1406,8 +1406,8 @@ msgstr "Il n’y a pas de bus système"
 msgid "UDisks2 is missing"
 msgstr "UDisks2 est absent"
 
-msgid "UDisks2 is missing: install the udisks2 package to see the disks"
-msgstr "UDisks2 est absent : installez le paquet udisks2 pour voir les disques"
+msgid "UDisks2 is missing: install the udisks2 package to mount the disks"
+msgstr "UDisks2 est absent : installez le paquet udisks2 pour monter les disques"
 
 msgid "UDisks2 could not be asked"
 msgstr "UDisks2 n’a pas pu être interrogé"

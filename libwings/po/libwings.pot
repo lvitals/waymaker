@@ -1729,7 +1729,7 @@ msgstr ""
 msgid "Opening %s…"
 msgstr ""
 
-msgid "UDisks2 is missing: install the udisks2 package to see the disks"
+msgid "UDisks2 is missing: install the udisks2 package to mount the disks"
 msgstr ""
 
 msgid "Can not mount the device%s: %s"

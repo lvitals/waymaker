@@ -1406,8 +1406,8 @@ msgstr "システムバスがありません"
 msgid "UDisks2 is missing"
 msgstr "UDisks2 がありません"
 
-msgid "UDisks2 is missing: install the udisks2 package to see the disks"
-msgstr "UDisks2 がありません: ディスクを表示するには udisks2 パッケージをインストールしてください"
+msgid "UDisks2 is missing: install the udisks2 package to mount the disks"
+msgstr "UDisks2 がありません: ディスクをマウントするには udisks2 パッケージをインストールしてください"
 
 msgid "UDisks2 could not be asked"
 msgstr "UDisks2 に問い合わせできませんでした"
