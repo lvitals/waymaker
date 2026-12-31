@@ -1003,6 +1003,12 @@ void notify_system(enum wm_note_kind kind, enum wm_note_urgency urgency, const c
 				    note_time(urgency == NOTE_LOW ? 4000 : -1, urgency == NOTE_CRITICAL), true, sound, 0);
 }
 
+bool notify_shown(enum wm_note_kind kind)
+{
+	return nt.server && (int)kind < NOTE_KINDS && !(nt.bus && !nt.owned) && nt.sys[kind].id != 0 &&
+	       note_find(nt.sys[kind].id) != NULL;
+}
+
 /* what an event said is not true any more: its card goes */
 void notify_withdraw(enum wm_note_kind kind)
 {

@@ -9,7 +9,8 @@
  *     plugged in. The batteries of the computer only, not those of the
  *     mouse or the headphones.
  *   the mains power: the charger plugged in or out (with the charge, and
- *     the time left on the battery when it is known).
+ *     the time left on the battery when it is known: a few seconds after,
+ *     once the battery says what is drawn from it).
  *
  *   Both read again when they change: the kernel says so (its uevents of
  *     the power_supply class, on Linux), and so does UPower on the system
@@ -45,6 +46,7 @@
 #include <WINGs/WPowerSupply.h>
 #include <WINGs/WDockApps.h>
 
+#define TIME_LEFT_MS 3000	/* unplugged: the battery discharging and its rate settled */
 #define DISK_POLL_MS (10 * 60 * 1000)
 #define DISK_FIRST_MS 60000	/* the first look, once the session has settled */
 #define QUIET_SECONDS 5	/* the monitors found at the start are not news */
@@ -55,7 +57,7 @@ enum { LEVEL_OK, LEVEL_LOW, LEVEL_CRITICAL };
 static struct {
 	struct wm_server *server;
 	PowerSupply *ps;
-	struct wl_event_source *ueventSource, *diskTimer;
+	struct wl_event_source *ueventSource, *diskTimer, *timeLeft;
 	int uevent;	/* the kernel's uevents, -1: none */
 	bool read;	/* the battery read once: what changes after that is news */
 	bool onBattery, charged;
@@ -74,7 +76,7 @@ static int battery_percent(int *minutes)
 	uint64_t now = 0, full = 0, sum = 0;
 	size_t i, known = 0;
 
-	*minutes = se.ps->nbatteries == 1 ? se.ps->batteries[0].remaining_min : -1;
+	*minutes = power_supply_minutes_left(se.ps);
 	for (i = 0; i < se.ps->nbatteries; i++) {
 		const Battery *b = &se.ps->batteries[i];
 
@@ -138,6 +140,25 @@ static const char *battery_icon(int percent, bool charging)
 	return percent <= 30 ? "battery-low" : "battery-good";
 }
 
+/* unplugged a moment ago: the time left, known by now, added to the card still showing */
+static int time_left(void *data)
+{
+	int minutes, percent;
+	char text[160];
+
+	(void)data;
+	if (se.ps == NULL || !se.onBattery || !notify_shown(NOTE_POWER))
+		return 0;
+	se.ps->batteries[0].rate_avg = 0;	/* not what was read as the charger went */
+	power_supply_read(se.ps);
+	percent = battery_percent(&minutes);
+	if (!on_battery() || percent < 0 || minutes <= 0)
+		return 0;
+	charge_text(text, sizeof(text), percent, minutes, true);
+	notify_system(NOTE_POWER, NOTE_LOW, battery_icon(percent, false), _("Running on battery"), text, "");
+	return 0;
+}
+
 static void battery_check(void)
 {
 	int minutes, percent, low = defaults_int("BatteryLowLevel", 10);
@@ -155,7 +176,10 @@ static void battery_check(void)
 						     percent <= low ? LEVEL_LOW : LEVEL_OK;
 	/* the charger plugged in or out */
 	if (se.read && battery != se.onBattery) {
-		charge_text(text, sizeof(text), percent, minutes, battery);
+		/* the time left not yet: the rate is still the charger's (time_left) */
+		charge_text(text, sizeof(text), percent, minutes, false);
+		if (se.timeLeft)
+			wl_event_source_timer_update(se.timeLeft, battery ? TIME_LEFT_MS : 0);
 		if (battery)
 			notify_system(NOTE_POWER, NOTE_LOW, battery_icon(percent, false), _("Running on battery"), text,
 				      "power-unplug");
@@ -366,6 +390,7 @@ void sysevents_init(struct wm_server *server)
 		}
 		if (se.ps) {
 			uevent_open(loop);
+			se.timeLeft = wl_event_loop_add_timer(loop, time_left, NULL);
 			battery_check();	/* low already at the start: said now */
 		}
 	}
@@ -386,6 +411,9 @@ void sysevents_finish(void)
 	if (se.diskTimer)
 		wl_event_source_remove(se.diskTimer);
 	se.diskTimer = NULL;
+	if (se.timeLeft)
+		wl_event_source_remove(se.timeLeft);
+	se.timeLeft = NULL;
 	if (se.ps)
 		power_supply_destroy(se.ps);
 	se.ps = NULL;

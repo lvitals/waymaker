@@ -220,7 +220,8 @@ for (size_t i = 0; i < ps->nbatteries; i++)
 power_supply_destroy(ps);
 ```
 
-`power_supply_status` (on mains or not), `battery_status_parse`; without
+`power_supply_status` (on mains or not), `power_supply_minutes_left` (until
+empty, only while it discharges), `battery_status_parse`; without
 `/sys` (the BSDs) `power_supply_create_apm`.
 
 `WMLightGet(WMLightScreen)`, `WMLightSet(WMLightKeyboard, 50)`,

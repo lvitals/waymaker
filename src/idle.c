@@ -22,7 +22,7 @@
  * the computer only not be suspended (org.freedesktop.PowerManagement):
  * the screen still dims and turns off then. Other programs (a screen
  * locker) are told when the session is idle (ext-idle-notify). Inside
- * another desktop its own does all this. The batteries are /sys's on Linux, apm's on the
+ * another desktop its own does all this, and without a seat (headless) nobody. The batteries are /sys's on Linux, apm's on the
  * BSDs (WPowerSupply.h); suspending is the system's own command (WINGs'
  * WMPowerActionCommand: systemctl, loginctl, zzz, apm...).
  *
@@ -345,8 +345,12 @@ void idle_init(struct wm_server *server)
 		idle.new_inhibitor.notify = new_inhibitor;
 		wl_signal_add(&idle.inhibit->events.new_inhibitor, &idle.new_inhibitor);
 	}
-	/* inside another desktop its own blanks and suspends */
-	if (server->nested)
+	/*
+	 * Inside another desktop its own blanks and suspends. Without a seat
+	 * (headless: the tests) neither: the computer is somebody else's, and
+	 * its backlight, its power profile and suspending are the real ones.
+	 */
+	if (server->nested || server->session == NULL)
 		return;
 	idle.active = true;
 	idle.last = now_ms();

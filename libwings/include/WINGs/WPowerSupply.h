@@ -82,6 +82,9 @@ void power_supply_destroy(PowerSupply *ps);
 /* reads their state again */
 void power_supply_read(PowerSupply *ps);
 AdapterStatus power_supply_status(const PowerSupply *ps);
+/* minutes until the computer's only battery is empty; -1: unknown, several, or not discharging
+ * (just unplugged it may say Charging a while: its time is still the one until full) */
+int power_supply_minutes_left(const PowerSupply *ps);
 
 BatteryStatus battery_status_parse(const char *s);
 

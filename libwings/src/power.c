@@ -455,3 +455,10 @@ AdapterStatus power_supply_status(const PowerSupply *ps)
 			status = ps->adapters[i].status;
 	return status;
 }
+
+int power_supply_minutes_left(const PowerSupply *ps)
+{
+	if (ps->nbatteries != 1 || ps->batteries[0].status != BATTERY_DISCHARGING)
+		return -1;
+	return ps->batteries[0].remaining_min;
+}

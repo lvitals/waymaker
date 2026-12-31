@@ -67,7 +67,7 @@ chmod 700 "$work/runtime"
 export XDG_CONFIG_HOME="$work/config" XDG_RUNTIME_DIR="$work/runtime"
 unset WAYLAND_DISPLAY DISPLAY
 
-(cd "$top/src" && WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_HEADLESS_OUTPUTS=1 ./waymaker >"$work/waymaker.log" 2>&1) &
+(cd "$top/src" && WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_HEADLESS_OUTPUTS=1 exec ./waymaker >"$work/waymaker.log" 2>&1) &
 wm=$!
 i=0
 while ! grep -q "WAYLAND_DISPLAY=" "$work/waymaker.log" 2>/dev/null && [ $i -lt 100 ]; do

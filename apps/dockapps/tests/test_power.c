@@ -254,6 +254,34 @@ static void testSmoothedRate(void)
 	power_supply_destroy(ps);
 }
 
+/* unplugged at 98%: the battery says Charging a moment more, and its minute is the one until full */
+static void testMinutesLeft(void)
+{
+	PowerSupply *ps;
+
+	drop("BAT1", "type");	/* the second battery of the tests before: no battery without it */
+	put("BAT0", "capacity", "98");
+	put("BAT0", "status", "Charging");
+	put("BAT0", "energy_now", "36700000");
+	put("BAT0", "energy_full", "37470000");
+	put("BAT0", "power_now", "30000000");
+	put("AC", "online", "0");
+	ps = power_supply_create(root);
+	CHECK(ps != NULL);
+	if (ps == NULL)
+		return;
+	power_supply_read(ps);
+	CHECK_INT(ps->nbatteries, 1);
+	CHECK_INT(ps->batteries[0].remaining_min, 1);
+	CHECK_INT(power_supply_minutes_left(ps), -1);
+	/* it discharges: the time until empty */
+	put("BAT0", "status", "Discharging");
+	put("BAT0", "power_now", "14680000");
+	power_supply_read(ps);
+	CHECK_INT(power_supply_minutes_left(ps), 150);
+	power_supply_destroy(ps);
+}
+
 static void testNoBattery(void)
 {
 	PowerSupply ps;
@@ -346,6 +374,7 @@ int main(void)
 	RUN(testApm);
 	RUN(testAcpi);
 	RUN(testSmoothedRate);
+	RUN(testMinutesLeft);
 	RUN(testNoBattery);
 	cleanup();
 	return testsDone();
