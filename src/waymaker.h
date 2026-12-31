@@ -622,6 +622,7 @@ void preferences_init(struct wm_server *server);
 void preferences_apply(struct wm_server *server);
 void background_apply(struct wm_server *server);
 bool background_ready(void);	/* the pictures made: nothing being made */
+bool output_planned_box(struct wm_server *server, struct wlr_output *wanted, struct wlr_box *box);	/* no monitor on yet: where a fullscreen window will be */
 void output_plan(struct wm_server *server);
 void output_startup_done(struct wm_server *server);
 void session_logout(struct wm_server *server);

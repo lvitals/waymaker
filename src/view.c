@@ -841,6 +841,15 @@ static void set_fullscreen(struct wm_view *view, bool want)
 				wlr_scene_node_set_position(&view->scene_tree->node, b.x, b.y);
 		}
 		fill_output(view, false);
+		if (!view->mapped && view->toplevel) {
+			/* the monitors not on yet: as large as its own will be, from its first picture */
+			struct wlr_box b;
+
+			if (output_planned_box(view->server, view->toplevel->requested.fullscreen_output, &b)) {
+				wlr_scene_node_set_position(&view->scene_tree->node, b.x, b.y);
+				view_set_size(view, b.width, b.height);
+			}
+		}
 	} else {
 		view->fullscreen = false;
 		if (view->maximized)
@@ -884,13 +893,16 @@ void view_rearrange(struct wm_view *view)
 
 /*
  * A fullscreen window fills its monitor: under the login screen the one its
- * window asked for, elsewhere the one it is on. False: no monitor placed yet.
+ * window asked for, elsewhere the one it is on; none on yet: as it will be
+ * (output_planned_box). False: no monitor placed.
  */
 static bool fullscreen_box(struct wm_view *view, struct wlr_box *b)
 {
 	struct wm_server *server = view->server;
 	struct wlr_output *head = NULL;
 
+	if (output_planned_box(server, view->toplevel ? view->toplevel->requested.fullscreen_output : NULL, b))
+		return true;
 	if (server->greeter && view->toplevel && view->toplevel->requested.fullscreen_output &&
 	    wlr_output_layout_get(server->output_layout, view->toplevel->requested.fullscreen_output))
 		head = view->toplevel->requested.fullscreen_output;

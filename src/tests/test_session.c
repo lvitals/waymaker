@@ -768,6 +768,50 @@ static void testFullscreenSlowToDraw(void)
 }
 
 /*
+ * A fullscreen window opened while the monitors wait for their background
+ * (the login screen; here a picture that never ends to be read, a FIFO,
+ * until it is let go): told the size its monitor will have at once, and
+ * never another.
+ */
+static void testFullscreenBeforeMonitors(void)
+{
+	char dir[256], sub[300], prefs[320], fifo[320], sizes[320], text[512], script[1600];
+	const char *p;
+	int n = 0;
+
+	snprintf(dir, sizeof(dir), "/tmp/waymaker-test-early-%ld", (long)getpid());
+	snprintf(sub, sizeof(sub), "%s/waymaker", dir);
+	snprintf(prefs, sizeof(prefs), "%s/Waymaker", sub);
+	snprintf(fifo, sizeof(fifo), "%s/back.png", dir);
+	snprintf(sizes, sizeof(sizes), "%s/sizes", dir);
+	mkdir(dir, 0700);
+	mkdir(sub, 0700);
+	CHECK_INT(mkfifo(fifo, 0600), 0);
+	snprintf(text, sizeof(text), "{ ClipBehaviors = (FloatOnTop); WorkspaceBack = (fpixmap, \"%s\", black); }\n", fifo);
+	writeScript(prefs, text);
+	configHome = dir;
+	setenv("WAYMAKER_TEST_HOLD", "1", 1);
+	snprintf(script, sizeof(script),
+		 "spawn ./tests/sessionclient -x 1 -f 0 > %s\nwait 1000\n"
+		 "spawn for i in 1 2 3 4 5 6; do timeout 0.2 sh -c ': > %s'; done\n"
+		 "wait 2000\necho ---\nwindows\n", sizes, fifo);
+	CHECK_INT(run(script), 0);
+	unsetenv("WAYMAKER_TEST_HOLD");
+	configHome = plainHome;
+	read_text(sizes, text, sizeof(text));
+	CHECK(strncmp(text, "size 1024x700\n", 14) == 0);
+	for (p = text; (p = strstr(p, "size ")) != NULL; p++, n++)
+		CHECK(strncmp(p, "size 1024x700\n", 14) == 0);
+	CHECK(n >= 2);	/* told again once the monitor is on */
+	CHECK_INT(field(window_line(1, 0), " w="), 1024);
+	CHECK_INT(field(window_line(1, 0), " h="), 700);
+	unlink(fifo);
+	unlink(sizes);
+	unlink(prefs);
+	removeTree(dir);	/* with what the compositor wrote there */
+}
+
+/*
  * A monitor Displays turns off, off already when the session starts (the
  * monitors held until their background is made): not in the layout, a
  * window goes to the other one though the pointer is sent there.
@@ -2819,6 +2863,7 @@ static const struct {
 	{ testFullscreenAltTab, "testFullscreenAltTab" },
 	{ testFullscreenLeftClip, "testFullscreenLeftClip" },
 	{ testPrimaryMonitor, "testPrimaryMonitor" },
+	{ testFullscreenBeforeMonitors, "testFullscreenBeforeMonitors" },
 	{ testFullscreenSlowToDraw, "testFullscreenSlowToDraw" },
 	{ testMonitorOffAtStart, "testMonitorOffAtStart" },
 	{ testClipboardPaste, "testClipboardPaste" },

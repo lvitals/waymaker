@@ -233,7 +233,7 @@ static bool coming;	/* turn_on_unset: the monitors about to come on count as on,
 /* a monitor about to come on, the Dock and the Clip placed for it: its place and size then */
 bool output_coming(struct wm_output *o, struct wlr_box *box)
 {
-	if (!coming || !o->unset || o->planned_mode == NULL)
+	if (!coming || !o->unset || wlr_box_empty(&o->planned))
 		return false;
 	if (box)
 		*box = o->planned;
@@ -553,9 +553,9 @@ void output_plan(struct wm_server *server)
 			mode = find_mode(w, cfg_string(cfg, "Mode"));
 			if (mode == NULL)
 				mode = wlr_output_preferred_mode(w);
-			if (mode == NULL)
+			if (mode == NULL && (server->output_width <= 0 || server->output_height <= 0))
 				continue;
-			{
+			if (mode) {
 				/* the one on the screen when it is this one: no new signal */
 				struct wlr_output_mode *now = screen_mode(w);
 
@@ -572,13 +572,43 @@ void output_plan(struct wm_server *server)
 				sc = (float)atof(scale);
 			o->planned_mode = mode;
 			o->planned_scale = sc;
-			o->planned.width = (int)(mode->width / sc + 0.5);
-			o->planned.height = (int)(mode->height / sc + 0.5);
+			/* no modes (off screen): the size of --size */
+			o->planned.width = (int)((mode ? mode->width : server->output_width) / sc + 0.5);
+			o->planned.height = (int)((mode ? mode->height : server->output_height) / sc + 0.5);
 			o->planned.x = pass == 0 ? atoi(x) : right;
 			o->planned.y = pass == 0 ? atoi(y) : 0;
 			if (o->planned.x + o->planned.width > right)
 				right = o->planned.x + o->planned.width;
 		}
+}
+
+/*
+ * Where a fullscreen window made before the monitors are on will be (the
+ * login screen, started meanwhile): the monitor it asks for, else the first
+ * one planned. Told so at once, its first picture has the right size.
+ */
+bool output_planned_box(struct wm_server *server, struct wlr_output *wanted, struct wlr_box *box)
+{
+	struct wm_output *o;
+	bool found = false, planned = false;
+
+	wl_list_for_each(o, &server->outputs, link) {
+		if (!o->unset && o->wlr_output->enabled)
+			return false;	/* one is on: the window goes by the layout */
+		planned |= o->unset && !wlr_box_empty(&o->planned);
+	}
+	if (!planned)
+		output_plan(server);	/* on a terminal not shown yet: not planned so far */
+	wl_list_for_each_reverse(o, &server->outputs, link) {
+		if (!o->unset || wlr_box_empty(&o->planned))
+			continue;
+		if (!found || o->wlr_output == wanted)
+			*box = o->planned;
+		found = true;
+		if (wanted == NULL || o->wlr_output == wanted)
+			break;
+	}
+	return found;
 }
 
 /*
@@ -597,7 +627,7 @@ static void turn_on_unset(struct wm_server *server)
 	output_plan(server);
 	/* placed first, the color under everything as large as they all will be: the first frames whole */
 	wl_list_for_each(o, &server->outputs, link)
-		if (o->unset && o->planned_mode) {
+		if (o->unset && !wlr_box_empty(&o->planned)) {
 			wlr_output_layout_add(server->output_layout, o->wlr_output, o->planned.x, o->planned.y);
 			if (wlr_box_empty(&all)) {
 				all = o->planned;
@@ -643,14 +673,17 @@ static void turn_on_unset(struct wm_server *server)
 				continue;
 			o->unset = false;
 			any = true;
-			if (o->planned_mode == NULL || n >= MAX_OUTPUTS_ON)
+			if (wlr_box_empty(&o->planned) || n >= MAX_OUTPUTS_ON)
 				continue;	/* off (Displays): apply_config sees to it */
 			states[n].output = w;
 			kept = kept && o->planned_kept;
 			state = &states[n].base;
 			wlr_output_state_init(state);
 			wlr_output_state_set_enabled(state, true);
-			wlr_output_state_set_mode(state, o->planned_mode);
+			if (o->planned_mode)
+				wlr_output_state_set_mode(state, o->planned_mode);
+			else
+				wlr_output_state_set_custom_mode(state, server->output_width, server->output_height, 0);
 			if (o->planned_scale != w->scale)
 				wlr_output_state_set_scale(state, o->planned_scale);
 			so = wlr_scene_get_scene_output(server->scene, w);

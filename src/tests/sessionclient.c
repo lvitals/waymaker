@@ -16,7 +16,8 @@
  * quits after MS milliseconds (else it runs until it is ended). With -x
  * the window is in no session (a program without the protocol). With -f
  * the window is fullscreen, its first picture drawn only after MS
- * milliseconds, at the size of the first configure. A client
+ * milliseconds, at the size of the first configure; each size it is told
+ * printed ("size WxH"). A client
  * on the wire protocol (no libwayland-client), as wlglobals.c; every line
  * printed is flushed at once.
  *
@@ -49,6 +50,7 @@ static const char *title = "S", *name = "main";
 static bool nosession;
 static uint32_t reason = 1;
 static int slow = -1;	/* -f: fullscreen, the first picture that late */
+static bool fullscreen;	/* -f: each size drawn printed */
 
 /* a message being written: its words, the size and opcode put in at the end */
 struct msg {
@@ -325,6 +327,10 @@ static int event(void)
 			poll(NULL, 0, slow);
 			slow = 0;
 		}
+		if (fullscreen) {
+			printf("size %dx%d\n", pending_w, pending_h);
+			fflush(stdout);
+		}
 		draw(pending_w > 0 ? pending_w : 300, pending_h > 0 ? pending_h : 200);
 	}
 	return 0;
@@ -354,7 +360,7 @@ int main(int argc, char **argv)
 		else if (strcmp(argv[i], "-x") == 0)
 			nosession = true;
 		else if (strcmp(argv[i], "-f") == 0)
-			slow = atoi(argv[i + 1]);
+			slow = atoi(argv[i + 1]), fullscreen = true;
 	}
 	if (dir == NULL || display == NULL)
 		return 1;
