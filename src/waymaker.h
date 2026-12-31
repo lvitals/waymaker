@@ -183,6 +183,7 @@ struct wm_output {
 	struct wl_listener commit;
 	struct wlr_buffer *shown;	/* the picture on the screen, drawn by the renderer: sent again when nothing changed */
 	struct wlr_box usable;	/* the box without the panels' exclusive zones (layer.c) */
+	struct wlr_box placed;	/* where it was when the windows were last placed on it (output.c); empty: nowhere */
 	struct wl_global *seen_global;	/* its wl_output global when last looked (output.c) */
 	unsigned global_seq;	/* the order its global was made in: the primary one first */
 	bool blanked;	/* turned off by idle.c, on again at the next touch of a key */
@@ -232,6 +233,14 @@ struct wm_view {
 	bool attr_loaded;
 	int frame_width;
 	struct wlr_box saved;	/* frame position and window size before maximizing */
+	struct {	/* sent to another monitor as its own went away: back once that one is (output.c) */
+		char output[256];	/* its own monitor's identity; empty: on it */
+		char on[256];	/* the monitor it was sent to; empty: there was none */
+		int x, y;	/* its place in its own monitor */
+		int width, height;	/* the window's size there */
+		struct wlr_box saved;	/* as saved, from the monitor's corner */
+	} home;
+	bool refit;	/* on another monitor or one resized: to be brought whole into it (output.c) */
 	bool maximized, fullscreen, minimized, focused, mapped;
 	bool shaded;	/* only the title bar */
 	bool move_on_map;	/* asked to be moved before it was shown (a torn off menu): under the pointer */
@@ -400,6 +409,7 @@ void view_set_size(struct wm_view *view, int width, int height);	/* 0, 0: the cl
 /* a resize with the pointer: the geometry box wanted, sent once the client drew the last one */
 void view_resize_to(struct wm_view *view, const struct wlr_box *want);
 void view_place_sized(struct wm_view *view, int x, int y, int width, int height, bool slide);	/* moved once it draws that size; slide: there smoothly */
+void view_shift(struct wm_view *view, int dx, int dy);	/* its monitor moved in the layout: it with it */
 void view_placed(struct wm_view *view, int *x, int *y);	/* where it is, or goes once drawn */
 void view_settle_place(struct wm_view *view);	/* the place asked now, its size drawn or not */
 void view_resize_done(struct wm_view *view);	/* the button let go: the last size wanted sent */
@@ -554,6 +564,7 @@ void arrange_shuffle_colors(struct wm_view *focused);	/* ShuffleGroupColorsKey: 
 void arrange_grab_begin(struct wm_view *view);	/* the cascade follows a window dragged or resized */
 bool arrange_grabbing(struct wm_view *view);
 bool arrange_grouped(struct wm_view *view);	/* one of a group still as it was arranged */
+bool arrange_group_area(struct wm_view *view, struct wlr_box *area);	/* the room its group was arranged in; false: in none */
 void arrange_area_changed(struct wm_server *server);	/* the room changed (Dock, panels): each group fills the new one */
 void arrange_grab_moved(struct wm_view *view, int dx, int dy);
 void arrange_grab_resized(struct wm_view *view, const struct wlr_box *geo);

@@ -30,6 +30,7 @@
  *   replug                  the keyboard unplugged and plugged in again (as
  *                           coming back from another virtual terminal: the
  *                           seat without a keyboard for a moment)
+ *   unplug NAME             the monitor of that connector (HEADLESS-1) unplugged
  *   screenshot FILE [N]     the first output (or the Nth) as PNG
  *   windows                 one line per window on stdout: stacking order,
  *                           title, app_id, frame position, size, state
@@ -49,6 +50,7 @@
 #include <strings.h>
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/interfaces/wlr_pointer.h>
+#include <wlr/interfaces/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/util/log.h>
 
@@ -399,6 +401,14 @@ static int run_line(char *line)
 		wlr_keyboard_finish(&script.keyboard);
 		wlr_keyboard_init(&script.keyboard, &keyboard_impl, "waymaker-script-keyboard");
 		input_add_device(script.server, &script.keyboard.base);
+	} else if (strcmp(cmd, "unplug") == 0) {
+		struct wm_output *o;
+
+		wl_list_for_each(o, &script.server->outputs, link)
+			if (strcmp(o->wlr_output->name, arg) == 0) {
+				wlr_output_destroy(o->wlr_output);
+				break;
+			}
 	} else if (strcmp(cmd, "windows") == 0) {
 		list_windows();
 	} else if (strcmp(cmd, "echo") == 0) {

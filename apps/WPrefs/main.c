@@ -19970,6 +19970,8 @@ static void storeDisplays(WMPropList *value)
 static void reloadSoon(void *data)
 {
 	(void)data;
+	if (dp.changed || dp.drag >= 0)
+		return;	/* changed again meanwhile: not taken back */
 	loadMonitors();
 	showMonitor();
 }
@@ -20007,9 +20009,36 @@ static void keepTick(void *data)
 	dp.keepTimer = WMAddTimerHandler(1000, keepTick, NULL);
 }
 
+/* only the places of the monitors, or the primary one, changed: every picture stays on, nothing to ask */
+static Bool sameSignals(WMPropList *a, WMPropList *b)
+{
+	static const char *const keys[] = { "Enabled", "Mode", "Scale", "Transform" };
+	size_t k;
+	int i;
+
+	if (a == NULL || b == NULL)
+		return False;
+	for (i = 0; i < dp.n; i++) {
+		WMPropList *id = WMCreatePLString(dp.m[i].id);
+		WMPropList *da = WMGetFromPLDictionary(a, id), *db = WMGetFromPLDictionary(b, id);
+
+		WMReleasePropList(id);
+		if (da == NULL || db == NULL)
+			return False;
+		for (k = 0; k < sizeof(keys) / sizeof(keys[0]); k++) {
+			const char *va = plString(da, keys[k]), *vb = plString(db, keys[k]);
+
+			if (va == NULL || vb == NULL || strcmp(va, vb) != 0)
+				return False;
+		}
+	}
+	return True;
+}
+
 static void applyDisplays(WMWidget *w, void *data)
 {
 	WMPropList *now, *old;
+	Bool ask;
 	char msg[128];
 
 	(void)w;
@@ -20020,11 +20049,12 @@ static void applyDisplays(WMWidget *w, void *data)
 	old = dp.shown ? dp.shown : WMGetUDObjectForKey(wp.db, "Displays");
 	dp.previous = old ? WMRetainPropList(old) : NULL;
 	now = displaysValue();
+	ask = !sameSignals(dp.shown, now);
 	storeDisplays(now);
 	WMReleasePropList(now);
 	dp.changed = False;
 	WMSetButtonEnabled(dp.apply, False);
-	if (wp.headless) {
+	if (wp.headless || !ask) {
 		keepDone(NULL, WAPRDefault, NULL);
 		return;
 	}

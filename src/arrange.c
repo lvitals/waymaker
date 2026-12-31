@@ -1989,6 +1989,16 @@ static void refit_cascade(struct wlr_box *cells, int n, const struct wlr_box *fr
 		cells[i].height = cells[i].height - over > GRID_MIN ? cells[i].height - over : GRID_MIN;
 }
 
+bool arrange_group_area(struct wm_view *view, struct wlr_box *area)
+{
+	struct group *g = holder(view);
+
+	if (g == NULL || g->count < 2 || !group_valid(g) || recorded(g, view) == NULL)
+		return false;
+	*area = g->area;
+	return true;
+}
+
 /*
  * The room of the screen changed (the Dock moved to another side or edge, a
  * panel came or went, the gaps): each group still as it was arranged fills

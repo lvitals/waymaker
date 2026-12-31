@@ -333,6 +333,19 @@ void view_settle_place(struct wm_view *view)
 }
 
 /* the frame's place: where it is, or where it goes (its new size not drawn yet, or sliding) */
+void view_shift(struct wm_view *view, int dx, int dy)
+{
+	struct wlr_scene_node *node = &view->scene_tree->node;
+
+	wlr_scene_node_set_position(node, node->x + dx, node->y + dy);
+	view->slide.fx += dx;
+	view->slide.fy += dy;
+	view->slide.tx += dx;
+	view->slide.ty += dy;
+	view->rz.anchor.x += dx;
+	view->rz.anchor.y += dy;
+}
+
 void view_placed(struct wm_view *view, int *x, int *y)
 {
 	/* a resize by the pointer drags an edge: edges 0, a place asked */

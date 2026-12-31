@@ -36,6 +36,7 @@
 #include <wlr/render/swapchain.h>
 #include <wlr/render/wlr_texture.h>
 #include <wlr/types/wlr_buffer.h>
+#include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/util/box.h>
 #include <wlr/types/wlr_output_management_v1.h>
@@ -224,6 +225,8 @@ static void update_background(struct wm_server *server);
 static void displays_write_state(struct wm_server *server);
 static void apply_config(struct wm_server *server);
 static void outputs_changed(struct wm_server *server);
+static bool close_gaps(struct wm_server *server);
+static struct wm_output *leaving;
 static WMPropList *cfg_get(WMPropList *dict, const char *key);
 static const char *cfg_string(WMPropList *dict, const char *key);
 static struct wlr_output_mode *find_mode(struct wlr_output *w, const char *text);
@@ -259,12 +262,8 @@ static void output_request_state(struct wl_listener *listener, void *data)
 	const struct wlr_output_event_request_state *event = data;
 
 	wlr_output_commit_state(output->wlr_output, event->state);
-	/* the nested window resized: the background, the dock, the menus follow */
-	update_background(output->server);
-	embed_output_changed();
-	dock_output_changed(output->server);
-	clip_output_changed(output->server);
-	layer_output_changed(output->server);
+	/* the nested window resized: the background, the dock, the menus, the windows follow */
+	outputs_changed(output->server);
 	displays_write_state(output->server);
 }
 
@@ -300,12 +299,22 @@ static void output_destroy(struct wl_listener *listener, void *data)
 	 * closed and the other monitor unplugged: the panel back in the layout,
 	 * dark; the last one used unplugged: one that Displays turns off comes on
 	 */
-	if (output->server->backend &&
-	    ((lid_closed && !output_is_panel(output->wlr_output)) || none_placed(output->server)))
-		apply_config(output->server);
-	layer_output_changed(output->server);
-	if (output->server->backend)
+	if (output->server->backend) {
+		/*
+		 * Out of the layout now, not once wlroots gets to it: the others
+		 * close up, the docks and the windows it had go to them
+		 */
+		leaving = output;
+		wlr_output_layout_remove(output->server->output_layout, output->wlr_output);
+		if ((lid_closed && !output_is_panel(output->wlr_output)) || none_placed(output->server))
+			apply_config(output->server);
+		close_gaps(output->server);
+		outputs_changed(output->server);
+		leaving = NULL;
 		displays_write_state(output->server);
+	} else {
+		layer_output_changed(output->server);
+	}
 	order_globals(output->server);
 	notify_output_removed(output->wlr_output);
 	/*
@@ -439,6 +448,8 @@ static void server_new_output(struct wl_listener *listener, void *data)
 	layer_output_changed(server);
 	nested_add_output(wlr_output);
 	apply_config(server);	/* as the preferences place it */
+	if (!holding)
+		outputs_changed(server);	/* the windows it had, back on it */
 	notify_output_added(wlr_output);
 	wlr_log(WLR_INFO, "output %s: %dx%d", wlr_output->name, wlr_output->width, wlr_output->height);
 }
@@ -1196,7 +1207,347 @@ static void order_globals(struct wm_server *server)
 	wlr_log(WLR_INFO, "output %s: primary, announced first", p->wlr_output->name);
 }
 
-/* windows left on a monitor that went away (or moved): onto the primary one */
+/* --- the windows follow their monitors ------------------------------------------------- */
+
+static struct wm_output *leaving;	/* unplugged, on its way out: no longer one of server->outputs */
+
+/* its box in the layout; false: not there */
+static bool placed_now(struct wm_server *server, struct wm_output *o, struct wlr_box *box)
+{
+	if (o == leaving || o->unset || wlr_output_layout_get(server->output_layout, o->wlr_output) == NULL)
+		return false;
+	wlr_output_layout_get_box(server->output_layout, o->wlr_output, box);
+	return !wlr_box_empty(box);
+}
+
+static struct wm_output *output_with_id(struct wm_server *server, const char *id)
+{
+	struct wm_output *o;
+	struct wlr_box b;
+	char now[256];
+
+	wl_list_for_each(o, &server->outputs, link) {
+		output_id(o->wlr_output, now, sizeof(now));
+		if (strcmp(now, id) == 0 && placed_now(server, o, &b))
+			return o;
+	}
+	return NULL;
+}
+
+/* the monitor that had most of a box, as they were placed before */
+static struct wm_output *was_on(struct wm_server *server, const struct wlr_box *box)
+{
+	struct wm_output *o, *best = NULL;
+	struct wlr_box cut;
+	long most = 0;
+
+	wl_list_for_each(o, &server->outputs, link)
+		if (wlr_box_intersection(&cut, &o->placed, box) && (long)cut.width * cut.height > most) {
+			most = (long)cut.width * cut.height;
+			best = o;
+		}
+	if (leaving && wlr_box_intersection(&cut, &leaving->placed, box) && (long)cut.width * cut.height > most)
+		best = leaving;
+	return best;
+}
+
+/* a box moved whole into another; one too large, its top left corner there */
+static void bring_into(const struct wlr_box *in, struct wlr_box *b)
+{
+	b->x = MAX(in->x, MIN(b->x, in->x + in->width - b->width));
+	b->y = MAX(in->y, MIN(b->y, in->y + in->height - b->height));
+}
+
+/* where a window goes: decided for all of them before any moves (a group is looked at whole) */
+struct follow {
+	struct wm_view *view;
+	int dx, dy;
+	struct wlr_box saved;
+	int width, height;	/* back on its own monitor: its size there; 0: as it is */
+};
+
+static bool follow_view(struct wm_server *server, struct wm_view *v, struct follow *f)
+{
+	struct wlr_box frame = view_frame_box(v), area, to_box, from_box = { 0 };
+	bool grouped = arrange_group_area(v, &area), back = false;
+	bool filling = v->maximized || v->fullscreen || v->tile != SNAP_NONE;
+	struct wm_output *from = was_on(server, grouped ? &area : &frame), *to = NULL;
+	const struct wlr_box *geo = view_geometry(v);
+	int nx = v->scene_tree->node.x, ny = v->scene_tree->node.y, x, y;
+	char id[256] = "";
+
+	f->view = v;
+	f->saved = v->saved;
+	f->width = f->height = 0;
+	x = nx;
+	y = ny;
+	if (from) {
+		from_box = from->placed;
+		output_id(from->wlr_output, id, sizeof(id));
+	}
+	/* carried since to yet another monitor: that one is its own now */
+	if (v->home.output[0] && v->home.on[0] && from && strcmp(id, v->home.on) != 0)
+		v->home.output[0] = 0;
+	if (v->home.output[0] && (to = output_with_id(server, v->home.output)) != NULL) {
+		back = true;
+	} else if (v->home.output[0] && v->home.on[0] == 0) {
+		/* there was no monitor at all: the place it had, on this one */
+		to = output_primary(server);
+		if (to == NULL || !placed_now(server, to, &to_box))
+			return false;
+	} else if (from && placed_now(server, from, &to_box)) {
+		to = from;
+	} else if (from) {
+		to = output_primary(server);
+		if (to && !placed_now(server, to, &to_box))
+			to = NULL;
+		if (v->home.output[0] == 0) {
+			snprintf(v->home.output, sizeof(v->home.output), "%s", id);
+			v->home.x = nx - from_box.x;
+			v->home.y = ny - from_box.y;
+			v->home.width = geo->width;
+			v->home.height = geo->height;
+			v->home.saved = v->saved;
+			v->home.saved.x -= from_box.x;
+			v->home.saved.y -= from_box.y;
+		}
+		v->home.on[0] = 0;
+		if (to == NULL)
+			return false;
+	}
+	if (to == NULL)
+		return false;	/* on no monitor: rescue_views */
+	placed_now(server, to, &to_box);
+	if (to == from) {
+		x += to_box.x - from_box.x;
+		y += to_box.y - from_box.y;
+		f->saved.x += to_box.x - from_box.x;
+		f->saved.y += to_box.y - from_box.y;
+		if (to_box.width == from_box.width && to_box.height == from_box.height) {
+			f->dx = x - nx;
+			f->dy = y - ny;
+			return f->dx || f->dy;
+		}
+	} else if (!grouped && v->home.output[0] && (back || from == NULL)) {
+		x = to_box.x + v->home.x;
+		y = to_box.y + v->home.y;
+		f->saved = v->home.saved;
+		f->saved.x += to_box.x;
+		f->saved.y += to_box.y;
+		if (back && !filling) {
+			f->width = v->home.width;
+			f->height = v->home.height;
+		}
+	} else {
+		x += to_box.x - from_box.x;
+		y += to_box.y - from_box.y;
+		f->saved.x += to_box.x - from_box.x;
+		f->saved.y += to_box.y - from_box.y;
+	}
+	if (back)
+		v->home.output[0] = v->home.on[0] = 0;
+	else if (to != from)
+		output_id(to->wlr_output, v->home.on, sizeof(v->home.on));
+	if (grouped) {
+		/* all its windows alike: the group stays one, and fills the room here (arrange_area_changed) */
+		struct wlr_box middle = { area.x + area.width / 2 + x - nx, area.y + area.height / 2 + y - ny, 1, 1 }, in = middle;
+
+		bring_into(&to_box, &in);
+		x += in.x - middle.x;
+		y += in.y - middle.y;
+	} else if (!back) {
+		int side = nx - frame.x;
+
+		frame.x = x - side;
+		frame.y = y;
+		bring_into(&to_box, &frame);
+		x = frame.x + side;
+		y = frame.y;
+		v->refit = !filling;
+	}
+	if (!back && f->saved.width > 0 && f->saved.height > 0) {
+		f->saved.width = MIN(f->saved.width, to_box.width);
+		f->saved.height = MIN(f->saved.height, to_box.height);
+		bring_into(&to_box, &f->saved);
+	}
+	f->dx = x - nx;
+	f->dy = y - ny;
+	return true;
+}
+
+/*
+ * The monitors moved in the layout, came or went: each window stays where
+ * it was in its monitor. One whose monitor went away goes to the primary
+ * one, at the same place in it (inside it, when that is smaller), and back
+ * to its own when it returns. The pointer too stays on its monitor.
+ */
+static void follow_monitors(struct wm_server *server)
+{
+	struct wlr_box at = { (int)floor(server->cursor->x), (int)floor(server->cursor->y), 1, 1 }, to_box;
+	struct wm_output *o, *on = was_on(server, &at), *to = on;
+	struct follow *all;
+	struct wm_view *v;
+	int n = 0, i;
+
+	wl_list_for_each(v, &server->views, link)
+		n++;
+	all = calloc((size_t)n + 1, sizeof(*all));
+	n = 0;
+	wl_list_for_each(v, &server->views, link)
+		if (all && v->mapped && !v->x.unmanaged && follow_view(server, v, &all[n]))
+			n++;
+	for (i = 0; all && i < n; i++) {
+		view_shift(all[i].view, all[i].dx, all[i].dy);
+		all[i].view->saved = all[i].saved;
+		if (all[i].width > 0 && all[i].height > 0 && !view_fixed_size(all[i].view))
+			view_set_size(all[i].view, all[i].width, all[i].height);
+	}
+	free(all);
+	if (on && !placed_now(server, on, &to_box)) {
+		to = output_primary(server);
+		if (to && !placed_now(server, to, &to_box))
+			to = NULL;
+	}
+	if (on && to) {
+		double x = server->cursor->x - on->placed.x + to_box.x, y = server->cursor->y - on->placed.y + to_box.y;
+
+		x = MAX(to_box.x, MIN(x, to_box.x + to_box.width - 1));
+		y = MAX(to_box.y, MIN(y, to_box.y + to_box.height - 1));
+		if (x != server->cursor->x || y != server->cursor->y) {
+			/* a button held on a client: the place of its surface moved as much */
+			server->implicit_x += x - server->cursor->x;
+			server->implicit_y += y - server->cursor->y;
+			wlr_cursor_warp_closest(server->cursor, NULL, x, y);
+		}
+	}
+	wl_list_for_each(o, &server->outputs, link)
+		if (!placed_now(server, o, &o->placed))
+			memset(&o->placed, 0, sizeof(o->placed));
+}
+
+/* the docks and panels placed: the windows sent to another monitor whole in the room they leave, smaller when they must */
+static void refit_views(struct wm_server *server)
+{
+	struct wm_view *v;
+
+	wl_list_for_each(v, &server->views, link) {
+		struct wlr_box f, room;
+		struct wlr_output *w;
+		const struct wlr_box *geo;
+		int width, height, x, y;
+
+		if (!v->refit)
+			continue;
+		v->refit = false;
+		f = view_frame_box(v);
+		w = wlr_output_layout_output_at(server->output_layout, v->scene_tree->node.x + 1, v->scene_tree->node.y + 1);
+		if (w == NULL)
+			continue;
+		wlr_output_layout_get_box(server->output_layout, w, &room);
+		dock_usable_area_on(server, &room, v->omnipresent ? workspace_current() : v->workspace);
+		geo = view_geometry(v);
+		width = geo->width - MAX(0, f.width - room.width);
+		height = geo->height - (v->shaded ? 0 : MAX(0, f.height - room.height));
+		if ((width != geo->width || height != geo->height) && width > 0 && height > 0 && !view_fixed_size(v)) {
+			f.width -= geo->width - width;
+			f.height -= geo->height - height;
+			view_set_size(v, width, height);
+		}
+		x = f.x;
+		y = f.y;
+		bring_into(&room, &f);
+		if (f.x != x || f.y != y)
+			view_shift(v, f.x - x, f.y - y);
+	}
+}
+
+/*
+ * The monitors there are side by side, from 0,0: one between two others
+ * gone (or placed by Displays beside one not plugged in), the ones past it
+ * come next to the rest. The pointer reaches them all. True when one moved.
+ */
+static bool close_gaps(struct wm_server *server)
+{
+	struct { struct wm_output *o; struct wlr_box b, was; bool in; } m[32];
+	struct wm_output *o;
+	int n = 0, i, j, done, minX = 0, minY = 0;
+	bool moved = false;
+
+	wl_list_for_each_reverse(o, &server->outputs, link)
+		if (n < 32 && placed_now(server, o, &m[n].b)) {
+			m[n].o = o;
+			m[n].was = m[n].b;
+			m[n].in = false;
+			n++;
+		}
+	if (n == 0)
+		return false;
+	/* from the one nearest the corner on, each time the nearest one left */
+	for (i = 1, j = 0; i < n; i++)
+		if (m[i].b.x + m[i].b.y < m[j].b.x + m[j].b.y)
+			j = i;
+	m[j].in = true;
+	for (done = 1; done < n; done++) {
+		int best = -1, dx = 0, dy = 0;
+		long least = 0;
+
+		for (i = 0; i < n; i++)
+			for (j = 0; j < n; j++) {
+				const struct wlr_box *a = &m[i].b, *b = &m[j].b;
+				int gx, gy;
+				long d;
+
+				if (!m[i].in || m[j].in)
+					continue;
+				/* the space between them (negative: from b back to a) */
+				gx = b->x >= a->x + a->width ? b->x - a->x - a->width :
+					a->x >= b->x + b->width ? b->x + b->width - a->x : 0;
+				gy = b->y >= a->y + a->height ? b->y - a->y - a->height :
+					a->y >= b->y + b->height ? b->y + b->height - a->y : 0;
+				/* past a corner: beside it, their tops level */
+				if ((b->x >= a->x + a->width || a->x >= b->x + b->width) &&
+				    (b->y >= a->y + a->height || a->y >= b->y + b->height))
+					gy = b->y - a->y;
+				d = labs(gx) + labs(gy);
+				if (best < 0 || d < least) {
+					best = j;
+					least = d;
+					dx = gx;
+					dy = gy;
+				}
+			}
+		m[best].b.x -= dx;
+		m[best].b.y -= dy;
+		if (dx || dy) {
+			struct wlr_box cut;
+			int right = 0;
+			bool over = false;
+
+			for (i = 0; i < n; i++)
+				if (m[i].in) {
+					over |= wlr_box_intersection(&cut, &m[i].b, &m[best].b);
+					if (i == 0 || m[i].b.x + m[i].b.width > right)
+						right = m[i].b.x + m[i].b.width;
+				}
+			if (over)	/* no room for it there: after them all */
+				m[best].b.x = right;
+		}
+		m[best].in = true;
+	}
+	for (i = 0; i < n; i++) {
+		minX = i == 0 ? m[i].b.x : MIN(minX, m[i].b.x);
+		minY = i == 0 ? m[i].b.y : MIN(minY, m[i].b.y);
+	}
+	for (i = 0; i < n; i++)
+		if (m[i].b.x - minX != m[i].was.x || m[i].b.y - minY != m[i].was.y)
+			moved = true;
+	/* all of them given their place: one left to wlroots would move with the others */
+	for (i = 0; moved && i < n; i++)
+		wlr_output_layout_add(server->output_layout, m[i].o->wlr_output, m[i].b.x - minX, m[i].b.y - minY);
+	return moved;
+}
+
+/* windows on no monitor all the same: onto the primary one */
 static void rescue_views(struct wm_server *server)
 {
 	struct wm_output *primary = output_primary(server);
@@ -1314,7 +1665,8 @@ static void apply_config(struct wm_server *server)
 			struct wlr_output_layout_output *lo = wlr_output_layout_get(server->output_layout, w);
 			int px = x ? atoi(x) : lo ? lo->x : 0, py = y ? atoi(y) : lo ? lo->y : 0;
 
-			if (lo == NULL || lo->x != px || lo->y != py || commit) {
+			/* placed by wlroots so far, though there already: from now on by Displays, or it goes after the others */
+			if (lo == NULL || lo->x != px || lo->y != py || (x && y && lo->auto_configured) || commit) {
 				struct wlr_scene_output *so = wlr_scene_get_scene_output(server->scene, w);
 
 				/* back from under the lid without a place of its own: after the others */
@@ -1330,6 +1682,7 @@ static void apply_config(struct wm_server *server)
 			}
 		}
 	}
+	changed |= close_gaps(server);
 	/* another primary monitor: the Dock on "the first monitor" goes there */
 	if (output_primary(server) != last_primary) {
 		last_primary = output_primary(server);
@@ -1344,11 +1697,14 @@ static void apply_config(struct wm_server *server)
 /* the monitors changed: the background, the docks, the panels and the windows follow */
 static void outputs_changed(struct wm_server *server)
 {
+	follow_monitors(server);	/* first: the maximized ones and the groups are arranged where they are */
 	update_background(server);
 	embed_output_changed();
+	layer_output_changed(server);	/* the room the panels leave, before the docks look at it */
 	dock_output_changed(server);
 	clip_output_changed(server);
-	layer_output_changed(server);
+	view_arrange_maximized(server);
+	refit_views(server);
 	rescue_views(server);
 	view_arrange_fullscreen(server);
 }

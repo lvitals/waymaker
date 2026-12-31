@@ -841,6 +841,88 @@ static void testMonitorOffAtStart(void)
 	removeTree(dir);	/* with what the compositor wrote there */
 }
 
+/* the preferences of a run of its own directory: prefs its path, home the directory */
+static void prefsHome(const char *name, char *home, size_t hsize, char *prefs, size_t psize, const char *text)
+{
+	char sub[300];
+
+	snprintf(home, hsize, "/tmp/waymaker-test-%s-%ld", name, (long)getpid());
+	snprintf(sub, sizeof(sub), "%s/waymaker", home);
+	snprintf(prefs, psize, "%s/Waymaker", sub);
+	mkdir(home, 0700);
+	mkdir(sub, 0700);
+	writeScript(prefs, text);
+}
+
+#define TWO_MONITORS "Displays = { \"HEADLESS-1\" = { X = 0; Y = 0; Primary = YES; }; " \
+	"\"HEADLESS-2\" = { X = 1024; Y = 0; }; }; "
+
+/*
+ * A monitor unplugged: its window at the same place of the one left; the
+ * primary one unplugged, the Dock on the other, its tiles clicked there
+ * (WPrefs' opens it). Of three, the middle one gone: the last beside the first.
+ */
+static void testMonitorUnplugged(void)
+{
+	char dir[256], prefs[320];
+
+	prefsHome("unplug", dir, sizeof(dir), prefs, sizeof(prefs), "{ ClipBehaviors = (FloatOnTop); " TWO_MONITORS "}\n");
+	configHome = dir;
+	extraArgs = "--outputs 2";
+	CHECK_INT(run("move 1500 300\nspawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\necho ---\nwindows\n"
+		      "unplug HEADLESS-2\nwait 400\necho ---\nwindows\n"), 0);
+	CHECK(field(window_line(1, 0), " x=") >= 1024);
+	CHECK_INT(field(window_line(2, 0), " x="), field(window_line(1, 0), " x=") - 1024);
+	CHECK_INT(field(window_line(2, 0), " y="), field(window_line(1, 0), " y="));
+	CHECK_INT(run("move 1500 300\nspawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\n"
+		      "unplug HEADLESS-1\nwait 400\nmove 992 286\nclick\nwait 300\necho ---\nwindows\n"
+		      "move 200 44\npress\nrmove 200 200\nrelease\nwait 200\necho ---\nwindows\n"), 0);
+	CHECK(field(window_line(1, 0), " x=") >= 0 && field(window_line(1, 0), " x=") < 1024);
+	CHECK_INT(field(window_line(2, 0), " x="), field(window_line(1, 0), " x=") + 200);
+	extraArgs = "--outputs 3";
+	writeScript(prefs, "{ ClipBehaviors = (FloatOnTop); Displays = { \"HEADLESS-1\" = { X = 0; Y = 0; Primary = YES; }; "
+		    "\"HEADLESS-2\" = { X = 1024; Y = 0; }; \"HEADLESS-3\" = { X = 2048; Y = 0; }; }; }\n");
+	CHECK_INT(run("move 2500 300\nspawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\necho ---\nwindows\n"
+		      "unplug HEADLESS-2\nwait 400\necho ---\nwindows\n"), 0);
+	CHECK(field(window_line(1, 0), " x=") >= 2048);
+	CHECK_INT(field(window_line(2, 0), " x="), field(window_line(1, 0), " x=") - 1024);
+	configHome = plainHome;
+	extraArgs = "";
+	unlink(prefs);
+	removeTree(dir);	/* with what the compositor wrote there */
+}
+
+/*
+ * The monitors change places, and one goes off and on again: the window
+ * stays on its monitor, and comes back to it.
+ */
+static void testMonitorsMoved(void)
+{
+	char dir[256], prefs[320], script[2048];
+
+	prefsHome("moved", dir, sizeof(dir), prefs, sizeof(prefs), "{ ClipBehaviors = (FloatOnTop); " TWO_MONITORS "}\n");
+	configHome = dir;
+	extraArgs = "--outputs 2";
+	snprintf(script, sizeof(script),
+		 "move 1500 300\nspawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\necho ---\nwindows\n"
+		 "spawn echo '{ ClipBehaviors = (FloatOnTop); Displays = { \"HEADLESS-1\" = { X = 1024; Y = 300; Primary = YES; }; "
+		 "\"HEADLESS-2\" = { X = 0; Y = 0; }; }; }' > %s\nwait 1500\necho ---\nwindows\n"
+		 "spawn echo '{ ClipBehaviors = (FloatOnTop); Displays = { \"HEADLESS-1\" = { X = 0; Y = 0; Primary = YES; }; "
+		 "\"HEADLESS-2\" = { Enabled = NO; }; }; }' > %s\nwait 1500\necho ---\nwindows\n"
+		 "spawn echo '{ ClipBehaviors = (FloatOnTop); " TWO_MONITORS "}' > %s\nwait 1500\necho ---\nwindows\n",
+		 prefs, prefs, prefs);
+	CHECK_INT(run(script), 0);
+	CHECK(field(window_line(1, 0), " x=") >= 1024);
+	CHECK_INT(field(window_line(2, 0), " x="), field(window_line(1, 0), " x=") - 1024);
+	CHECK_INT(field(window_line(3, 0), " x="), field(window_line(1, 0), " x=") - 1024);
+	CHECK_INT(field(window_line(4, 0), " x="), field(window_line(1, 0), " x="));
+	CHECK_INT(field(window_line(4, 0), " y="), field(window_line(1, 0), " y="));
+	configHome = plainHome;
+	extraArgs = "";
+	unlink(prefs);
+	removeTree(dir);	/* with what the compositor wrote there */
+}
+
 /*
  * The clipboard between two terminals: Ctrl+Shift+A selects the scrollback
  * and the screen, Ctrl+Shift+C copies, Ctrl+Shift+V pastes in the other
@@ -2866,6 +2948,8 @@ static const struct {
 	{ testFullscreenBeforeMonitors, "testFullscreenBeforeMonitors" },
 	{ testFullscreenSlowToDraw, "testFullscreenSlowToDraw" },
 	{ testMonitorOffAtStart, "testMonitorOffAtStart" },
+	{ testMonitorUnplugged, "testMonitorUnplugged" },
+	{ testMonitorsMoved, "testMonitorsMoved" },
 	{ testClipboardPaste, "testClipboardPaste" },
 	{ testTerminalMenuEscape, "testTerminalMenuEscape" },
 };
