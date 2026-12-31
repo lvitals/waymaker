@@ -296,6 +296,33 @@ static void testGrows(void)
 	CHECK(muteWidth(&s, AUDIO_WINDOW_WIDTH * 2, h * 2) > base * 1.9);
 }
 
+/* the zoom is the text's: the graph keeps about its share of the window */
+static void testZoomKeepsGraph(void)
+{
+	static const unsigned sizes[][2] = { { 615, 1045 }, { AUDIO_WINDOW_WIDTH, 812 }, { 1366, 768 } };
+	static AudioState s;
+	static AudioHits hits;
+	static AudioWave wave;
+	size_t i;
+	int j;
+
+	audio_parse(&s, info, sinks, sources, playing, recording);
+	for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+		Canvas *cv = canvas_create(sizes[i][0], sizes[i][1]);
+		double zooms[4] = { 1, 0.5, 0.75, 0 }, x, y, w, h[4];
+
+		zooms[3] = audioface_max_zoom(&s, sizes[i][0], sizes[i][1]);
+		for (j = 0; j < 4; j++) {
+			cv->zoom = zooms[j];
+			audioface_window(cv, &s, &wave, WAVE_SPECTRUM, &hits);
+			CHECK(audioface_wave_rect(&x, &y, &w, &h[j]));
+			CHECK(h[j] < 0.42 * sizes[i][1] && h[j] > 0.07 * sizes[i][1]);
+			CHECK(h[j] < h[0] * 1.1 && h[j] > h[0] * 0.4);
+		}
+		canvas_destroy(cv);
+	}
+}
+
 /* the sound drawn: a tone lights its band, silence brings all of it down and then nothing moves */
 static void testWave(void)
 {
@@ -396,6 +423,7 @@ int main(void)
 	RUN(testPictures);
 	RUN(testZoomFits);
 	RUN(testGrows);
+	RUN(testZoomKeepsGraph);
 	RUN(testWave);
 #ifdef __FreeBSD__
 	RUN(testOss);

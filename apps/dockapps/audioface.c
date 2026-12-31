@@ -181,7 +181,8 @@ void audioface_tile(Canvas *cv, const AudioState *s)
  * each row (the name, then its controls), or, where the window is narrow and
  * tall, two (the name over its bar, as wide as the panel): the one that
  * makes the text larger. The height left over goes to the rows, their bars
- * thicker, and to the graph of the sound.
+ * thicker, and to the graph of the sound. The zoom is the text's: the rows,
+ * the bars and the graph keep their share of the window.
  */
 typedef struct {
 	double width, minWidth;	/* what a row needs, and zoomed in */
@@ -197,7 +198,9 @@ static const Arrangement arrangements[2] = {
 };
 
 static struct {
-	double k, w;
+	double k, w;	/* k: the scale of the text, with the zoom */
+	double fit;	/* the scale without the zoom: the blocks of the bars and of the graph */
+	double f;	/* the scale of the frames: the text's when that is larger, else as without the zoom */
 	int two;	/* a row in two lines */
 	double margin, gap, row, head, wave;
 	SegmentParam body, big;
@@ -215,6 +218,8 @@ static struct {
 #define SECTION_BOTTOM 6
 #define BASE_WAVE 112	/* the panel of the graph */
 #define MIN_WAVE 56
+#define MIN_WAVE_SHARE 0.16	/* of the window, zoomed in */
+#define MAX_WAVE_SHARE 0.32	/* of a tall window */
 #define WAVE_TOP 25
 #define WAVE_BOTTOM 8
 #define MIN_SCALE 0.5
@@ -240,9 +245,12 @@ unsigned audioface_height(const AudioState *s)
 /* the largest scale of an arrangement in w x h; tight: with the least room it can do with */
 static double scale_of(const Arrangement *a, const AudioState *s, double w, double h, int tight)
 {
-	double kw = w / (tight ? a->minWidth : a->width);
-	double kh = h / (fixed_height(s) + row_count(s) * (tight ? a->minRow : a->row) + (tight ? MIN_WAVE : BASE_WAVE));
+	double kw = w / (tight ? a->minWidth : a->width), kh;
 
+	if (tight)
+		kh = h * (1 - MIN_WAVE_SHARE) / (fixed_height(s) + row_count(s) * a->minRow);
+	else
+		kh = h / (fixed_height(s) + row_count(s) * a->row + BASE_WAVE);
 	return kw < kh ? kw : kh;
 }
 
@@ -263,11 +271,14 @@ double audioface_max_zoom(const AudioState *s, double full_w, double full_h)
 /* the scale from the window around the canvas and its zoom; then the room left over shared */
 static void layout(const Canvas *cv, const AudioState *s)
 {
-	double fw = canvas_frame_width(cv), fh = canvas_frame_height(cv), zoom = canvas_zoom(cv), left, part, right;
+	double fw = canvas_frame_width(cv), fh = canvas_frame_height(cv), zoom = canvas_zoom(cv), left, part, right, row, wave;
 	const Arrangement *a;
 	int n = row_count(s);
 
-	L.k = best_scale(s, fw, fh, 0) * (zoom > 0 ? zoom : 1);
+	L.fit = best_scale(s, fw, fh, 0);
+	if (L.fit < MIN_SCALE)
+		L.fit = MIN_SCALE;
+	L.k = L.fit * (zoom > 0 ? zoom : 1);
 	if (L.k < MIN_SCALE)
 		L.k = MIN_SCALE;
 	L.two = scale_of(&arrangements[1], s, fw, fh, 0) > scale_of(&arrangements[0], s, fw, fh, 0);
@@ -278,32 +289,37 @@ static void layout(const Canvas *cv, const AudioState *s)
 	a = &arrangements[L.two];
 
 	L.w = cv->width;
-	L.margin = BASE_MARGIN * L.k;
-	L.gap = BASE_GAP * L.k;
-	L.head = BASE_HEAD * L.k;
-	/* what is over the least: the rows theirs first, the graph its, then half and half
-	 * while the rows are not half as tall again */
-	L.row = a->minRow * L.k;
-	L.wave = MIN_WAVE * L.k;
-	left = cv->height - fixed_height(s) * L.k - n * L.row - L.wave;
+	L.f = L.k > L.fit ? L.k : L.fit;
+	L.margin = BASE_MARGIN * L.f;
+	L.gap = BASE_GAP * L.f;
+	L.head = BASE_HEAD * L.f;
+	/* without the zoom: what is over goes half to the rows, while they are not half as tall
+	 * again, half to the graph, up to its share; then to the rows */
+	row = a->row * L.fit;
+	wave = BASE_WAVE * L.fit;
+	left = cv->height - fixed_height(s) * L.fit - n * row - wave;
 	if (left > 0) {
-		part = n * (a->row - a->minRow) * L.k;
-		part = part > left ? left : part;
-		left -= part;
-		if (n > 0)
-			L.row += part / n;
-		part = (BASE_WAVE - MIN_WAVE) * L.k;
-		part = part > left ? left : part;
-		L.wave += part;
-		left -= part;
-		part = n * a->row * 0.5 * L.k;
+		part = n * a->row * 0.5 * L.fit;
 		part = part > left / 2 ? left / 2 : part;
+		if (n > 0 && wave + left - part > MAX_WAVE_SHARE * cv->height)
+			part = wave + left - MAX_WAVE_SHARE * cv->height;
+		part = part > left ? left : part;
 		if (n > 0)
-			L.row += part / n;
-		L.wave += left - part;
-	} else {
-		L.wave += left;	/* no room: the graph smaller, then none */
+			row += part / n;
+		wave += left - part;
 	}
+	/* the bars: thicker in taller rows */
+	L.barH = 10 * L.fit + (row - a->row * L.fit) * 0.4;
+	L.barH = L.barH > 18 * L.fit ? 18 * L.fit : L.barH;
+	/* zoomed in, the frames around the text take more: both give it by the same part, the rows
+	 * no shorter than their text */
+	left = cv->height - fixed_height(s) * L.f;
+	part = left / (n * row + wave);
+	L.row = row * part;
+	if (L.row < a->minRow * L.k)
+		L.row = a->minRow * L.k;
+	L.wave = left - n * L.row;
+	L.barH *= part < 1 ? L.row / row : 1;
 
 	L.body = segment_param_scaled(&segment_param_7x10, L.k);
 	L.big = segment_param_scaled(&segment_param_8x12, L.k);
@@ -311,8 +327,6 @@ static void layout(const Canvas *cv, const AudioState *s)
 	L.bigAdv = 9.0 * L.k;
 	L.muteW = 16 * L.k;
 	L.pctW = 4 * L.adv;
-	L.barH = 10 * L.k + (L.row > a->row * L.k ? (L.row - a->row * L.k) * 0.4 : 0);
-	L.barH = L.barH > 18 * L.k ? 18 * L.k : L.barH;
 	right = L.w - L.margin - 8 * L.k;
 	if (L.two) {
 		L.barX = L.margin + 8 * L.k + L.muteW + 8 * L.k;
@@ -427,15 +441,35 @@ static double baseline(double y)
 	return y + text_height() / 2;
 }
 
-/* the middles of the name and of the bar in the row whose middle is y */
-static double name_line(double y)
+/*
+ * The middles of the name and of the bar in the row whose middle is y, and
+ * where one gives way to the other; in two lines both together in the middle
+ * of the row, however tall it is.
+ */
+static double name_gap(void)
 {
-	return L.two ? y - L.row * 0.24 : y;
+	double bar = L.barH > 16 * L.k ? L.barH : 16 * L.k, gap = (L.row - text_height() - bar) * 0.4;
+
+	return gap > 6 * L.k ? 6 * L.k : gap;
 }
 
 static double bar_line(double y)
 {
-	return L.two ? y + L.row * 0.22 : y;
+	return L.two ? y + (text_height() + name_gap()) / 2 : y;
+}
+
+static double name_line(double y)
+{
+	double bar = L.barH > 16 * L.k ? L.barH : 16 * L.k;
+
+	return L.two ? y - (bar + name_gap()) / 2 : y;
+}
+
+static double split(double y)
+{
+	double bar = L.barH > 16 * L.k ? L.barH : 16 * L.k;
+
+	return bar_line(y) - (bar + name_gap()) / 2;
 }
 
 /* the mute box, the bar and the percentage of a row; its middle at y */
@@ -443,7 +477,7 @@ static void controls(Canvas *cv, AudioHits *hits, AudioKind dir, int stream, int
 {
 	double right = L.w - L.margin - 8 * L.k, by = bar_line(y);
 	double mx = L.barX - (L.two ? 8 : 10) * L.k - L.muteW;
-	double top = L.two ? y : y - L.row / 2, h = L.two ? L.row / 2 : L.row;
+	double top = L.two ? split(y) : y - L.row / 2, h = y + L.row / 2 - top;
 	char pct[16];
 
 	if (look_segments()) {
@@ -462,7 +496,7 @@ static void controls(Canvas *cv, AudioHits *hits, AudioKind dir, int stream, int
 			canvas_line(cv, mx + 3 * L.k, by + 6 * L.k, mx + L.muteW - 3 * L.k, by - 6 * L.k, 1.4 * L.k, RED);
 	}
 	add(hits, AUDIO_HIT_MUTE, dir, stream, item, mx, top, L.muteW, h);
-	volume_bar(cv, L.barX, floor(by - L.barH / 2 + 0.5), L.barW, floor(L.barH + 0.5), L.k, volume, mute);
+	volume_bar(cv, L.barX, floor(by - L.barH / 2 + 0.5), L.barW, floor(L.barH + 0.5), L.fit, volume, mute);
 	add(hits, AUDIO_HIT_VOLUME, dir, stream, item, L.barX, top, L.barW, h);
 	snprintf(pct, sizeof(pct), "%d%%", volume);
 	mon_text_aligned(cv, &L.body, right - L.adv * (double)strlen(pct), baseline(name_line(y)), L.adv, 1,
@@ -472,7 +506,7 @@ static void controls(Canvas *cv, AudioHits *hits, AudioKind dir, int stream, int
 /* the rows of a section, or the line that says there are none */
 static double rows_height(int n)
 {
-	return n > 0 ? n * L.row : BASE_EMPTY * L.k;
+	return n > 0 ? n * L.row : BASE_EMPTY * L.f;
 }
 
 /* a section's panel, its title and a line from it to the edge; where its rows start */
@@ -480,14 +514,14 @@ static double heading(Canvas *cv, double y, int n, const char *text)
 {
 	double x = L.margin + 8 * L.k, end;
 
-	frame(cv, y, (SECTION_TOP + SECTION_BOTTOM) * L.k + rows_height(n));
-	mon_text(cv, &L.body, x, y + 16 * L.k, L.adv, soft(), text);
+	frame(cv, y, (SECTION_TOP + SECTION_BOTTOM) * L.f + rows_height(n));
+	mon_text(cv, &L.body, x, baseline(y + 11 * L.f), L.adv, soft(), text);
 	end = x + L.adv * ((double)strlen(text) + 0.5);
-	canvas_fill_rect(cv, end, floor(y + 11 * L.k), L.w - L.margin - 8 * L.k - end, 1,
+	canvas_fill_rect(cv, end, floor(y + 11 * L.f), L.w - L.margin - 8 * L.k - end, 1,
 			 look_mix(CLOCK_COLOR_BACKGROUND, CLOCK_COLOR_LED, 0.14));
 	if (n == 0)
-		mon_text(cv, &L.body, x, baseline(y + (SECTION_TOP + BASE_EMPTY / 2) * L.k), L.adv, DIM, _("NONE"));
-	return y + SECTION_TOP * L.k;
+		mon_text(cv, &L.body, x, baseline(y + (SECTION_TOP + BASE_EMPTY / 2) * L.f), L.adv, DIM, _("NONE"));
+	return y + SECTION_TOP * L.f;
 }
 
 static double device_section(Canvas *cv, AudioHits *hits, double y, const AudioDevice *d, int n, AudioKind dir,
@@ -515,12 +549,12 @@ static double device_section(Canvas *cv, AudioHits *hits, double y, const AudioD
 		}
 		cut(name, sizeof(name), d[i].desc, (int)(L.nameRoom / L.adv));
 		add(hits, AUDIO_HIT_DEFAULT, dir, 0, i, x - 2, my - L.row / 2, 18 * L.k + L.adv * (double)strlen(name),
-		    L.two ? L.row / 2 : L.row);
+		    L.two ? split(my) - my + L.row / 2 : L.row);
 		mon_text(cv, &L.body, x + 18 * L.k, baseline(ny), L.adv,
 			 d[i].isDefault || !look_segments() ? CLOCK_COLOR_LED : soft(), name);
 		controls(cv, hits, dir, 0, i, my, d[i].volume, d[i].mute);
 	}
-	return y + rows_height(n) + SECTION_BOTTOM * L.k + L.gap;
+	return y + rows_height(n) + SECTION_BOTTOM * L.f + L.gap;
 }
 
 /* the short name of the device a program goes to */
@@ -566,10 +600,10 @@ static double stream_section(Canvas *cv, AudioHits *hits, double y, const AudioS
 		mon_text(cv, &L.body, devx + L.adv * 1.7, baseline(ny), L.adv, soft(), dev);
 		if (nd > 1)
 			add(hits, AUDIO_HIT_MOVE, dir, 1, i, devx - 2, my - L.row / 2, L.adv * (1.7 + (double)strlen(dev)),
-			    L.two ? L.row / 2 : L.row);
+			    L.two ? split(my) - my + L.row / 2 : L.row);
 		controls(cv, hits, dir, 1, i, my, st[i].volume, st[i].mute);
 	}
-	return y + rows_height(n) + SECTION_BOTTOM * L.k + L.gap;
+	return y + rows_height(n) + SECTION_BOTTOM * L.f + L.gap;
 }
 
 /* --- the graph of the sound -------------------------------------------------------- */
@@ -604,18 +638,18 @@ void audioface_wave(Canvas *cv, const AudioState *s, const AudioWave *wave, Wave
 	if (L.plotW <= 0 || L.plotH <= 0)
 		return;
 	canvas_fill_rect(cv, L.plotX, L.plotY, L.plotW, L.plotH, CLOCK_COLOR_BACKGROUND);
-	audiowave_draw(cv, wave, style, L.plotX, L.plotY, L.plotW, L.plotH, L.k, out && out->mute);
+	audiowave_draw(cv, wave, style, L.plotX, L.plotY, L.plotW, L.plotH, L.fit, out && out->mute);
 }
 
 static void wave_section(Canvas *cv, AudioHits *hits, double y, const AudioState *s, const AudioWave *wave,
 			 WaveStyle style)
 {
-	double x = L.margin + 8 * L.k, right = L.w - L.margin - 8 * L.k, box = 16 * L.k, by = y + 5 * L.k;
+	double x = L.margin + 8 * L.k, right = L.w - L.margin - 8 * L.k, box = 16 * L.k, by = y + 13 * L.f - box / 2;
 	double next = right - box, prev = next - 4 * L.k - box, text = baseline(by + box / 2);
 	char name[64];
 
 	L.plotW = L.plotH = 0;
-	if (L.wave < (WAVE_TOP + WAVE_BOTTOM + 8) * L.k)
+	if (L.wave < (WAVE_TOP + WAVE_BOTTOM + 8) * L.f)
 		return;
 	frame(cv, y, L.wave);
 	mon_text(cv, &L.body, x, text, L.adv, soft(), _("WAVES"));
@@ -628,9 +662,9 @@ static void wave_section(Canvas *cv, AudioHits *hits, double y, const AudioState
 	add(hits, AUDIO_HIT_WAVE, AUDIO_OUTPUT, 0, 0, L.margin, y, L.w - 2 * L.margin, L.wave);
 	/* whole pixels: it is drawn alone, over itself */
 	L.plotX = ceil(x);
-	L.plotY = ceil(y + WAVE_TOP * L.k);
+	L.plotY = ceil(y + WAVE_TOP * L.f);
 	L.plotW = floor(right) - L.plotX;
-	L.plotH = floor(y + L.wave - WAVE_BOTTOM * L.k) - L.plotY;
+	L.plotH = floor(y + L.wave - WAVE_BOTTOM * L.f) - L.plotY;
 	audioface_wave(cv, s, wave, style);
 }
 
@@ -643,8 +677,8 @@ void audioface_window(Canvas *cv, const AudioState *s, const AudioWave *wave, Wa
 	hits->n = 0;
 	canvas_clear(cv, WINDOW_BACK);
 	frame(cv, y, L.head);
-	speaker(cv, L.margin + 8 * L.k, y + 9 * L.k, 1.2 * L.k, look_select());
-	mon_text(cv, &L.big, L.margin + 26 * L.k, y + 21 * L.k, L.bigAdv, CLOCK_COLOR_LED,
+	speaker(cv, L.margin + 8 * L.k, y + L.head / 2 - 6 * L.k, 1.2 * L.k, look_select());
+	mon_text(cv, &L.big, L.margin + 26 * L.k, y + L.head / 2 + 6 * L.k, L.bigAdv, CLOCK_COLOR_LED,
 		 s->ok ? _("AUDIO MIXER") : _("NO SOUND SERVER"));
 	y += L.head + L.gap;
 	y = device_section(cv, hits, y, s->sinks, s->nsinks, AUDIO_OUTPUT, _("OUTPUT"));

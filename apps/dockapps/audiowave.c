@@ -20,6 +20,7 @@
 #define TILT_DB 3.0	/* an octave: music has less in its highs, shown level */
 #define RISE 0.03	/* seconds: up at once */
 #define FALL 0.22	/* down slower */
+#define SPECTRUM_ROWS 28	/* the most blocks of a column */
 #define PEAK_HOLD 0.5
 #define PEAK_FALL 0.7	/* of the height, a second */
 
@@ -241,10 +242,15 @@ typedef struct {
 static void draw_spectrum(Canvas *cv, const AudioWave *w, double x, double y, double width, double height, double k,
 			  const Inks *ink)
 {
-	double pitch = whole(9 * k), gap = whole(2 * k), step = whole(4 * k), block = step - whole(k);
-	int n = columns(width, &pitch, WAVE_BANDS), rows = (int)(height / step), i, r;
+	double pitch = whole(9 * k), gap = whole(2 * k), step = whole(4 * k), block;
+	int n = columns(width, &pitch, WAVE_BANDS), rows, i, r;
 	double left = floor(x + (width - (n * pitch - gap)) / 2), bottom = floor(y + height);
 
+	/* a tall graph has larger blocks, not many more */
+	if (height / step > SPECTRUM_ROWS)
+		step = ceil(height / SPECTRUM_ROWS);
+	rows = (int)(height / step);
+	block = step - (step > 4 * k ? gap : whole(k));
 	if (block < 1)
 		block = 1;
 	for (i = 0; i < n; i++) {
