@@ -95,6 +95,7 @@ struct W_Menu {
 	struct W_Menu *owner;	/* the menu it was added to (and that destroys it) */
 	W_View *ownerTop;	/* the window it belongs to */
 	Bool torn;	/* torn off: kept on the screen, with a close button */
+	Bool closeHover;	/* the pointer over that button: its symbol shows (the round ones) */
 	Bool closePushed;	/* that button drawn pushed in: pressed, the pointer over it */
 	char *path;	/* torn off: the titles of the menus down to the one it copies, \n separated */
 	Bool pressTitle, moving;	/* the title is being dragged */
@@ -420,7 +421,7 @@ static void paintMenu(WMView *view, WMPainter *p, void *data)
 			/* the close button of a torn off menu */
 			int s = m->titleH - 2 * CLOSE_INSET, bx = w - s - CLOSE_EDGE, by = CLOSE_INSET;
 			/* drawn as the close button of the title bars */
-			W_PaintCloseButton(scr, p, bx, by, s, m->closePushed);
+			W_PaintCloseButton(scr, p, bx, by, s, m->closeHover, m->closePushed);
 		}
 	}
 	/* where the entries' texts are, from their icons to the end of the longest: their color read there,
@@ -1010,16 +1011,36 @@ static void closeButton(WMMenu *m, int *x, int *y, int *size)
 }
 
 static WMMenu *closeHeld;	/* the torn off menu whose close button is held down */
+static WMMenu *closeOver;	/* the one with the pointer over its close button */
 
-/* the pointer at rx, ry of the screen over the close button of closeHeld */
-static Bool overCloseButton(WMMenu *m, int rx, int ry)
+/* the torn off menu with the point rx, ry of the screen over its close button; NULL: none of m's chain */
+static WMMenu *closeButtonAt(WMMenu *m, int rx, int ry)
 {
 	int x, y, bx, by, bs;
+	WMMenu *t = menuAtRoot(m, rx, ry, &x, &y);
 
-	if (menuAtRoot(m, rx, ry, &x, &y) != closeHeld)
-		return False;
-	closeButton(closeHeld, &bx, &by, &bs);
-	return x >= bx && x < bx + bs && y >= by && y < by + bs;
+	if (t == NULL || !t->torn || !t->title)
+		return NULL;
+	closeButton(t, &bx, &by, &bs);
+	return x >= bx && x < bx + bs && y >= by && y < by + bs ? t : NULL;
+}
+
+/* the pointer now over the close button of m (NULL: over none): its symbol shows, as in the title bars */
+static void hoverCloseButton(WMMenu *m)
+{
+	WMMenu *was = closeOver;
+
+	if (m == was)
+		return;
+	closeOver = m;
+	if (was)
+		was->closeHover = False;
+	if (m)
+		m->closeHover = True;
+	if (was && was->view && WMDecorationRepaintsOnHover(was->screen))
+		W_InvalidateView(was->view);
+	if (m && WMDecorationRepaintsOnHover(m->screen))
+		W_InvalidateView(m->view);
 }
 
 /* drawn pushed in or out, as the pointer goes over the held button or off it */
@@ -1459,9 +1480,13 @@ static void handleMenuEvents(WMEvent *ev, void *data)
 		return;
 	}
 	switch (ev->type) {
+	case LeaveNotify:
+		hoverCloseButton(NULL);
+		break;
 	case MotionNotify:
+		hoverCloseButton(m->moving || m->tearing || m->pressTitle ? NULL : closeButtonAt(m, ev->x_root, ev->y_root));
 		if (closeHeld) {
-			pushCloseButton(overCloseButton(m, ev->x_root, ev->y_root));
+			pushCloseButton(closeOver == closeHeld);
 			break;
 		}
 		if (m->tearing) {	/* the copy follows the pointer */
@@ -1573,7 +1598,7 @@ static void handleMenuEvents(WMEvent *ev, void *data)
 	case ButtonRelease:
 		if (closeHeld) {
 			WMMenu *t = closeHeld;
-			Bool over = overCloseButton(m, ev->x_root, ev->y_root);
+			Bool over = closeButtonAt(m, ev->x_root, ev->y_root) == t;
 
 			pushCloseButton(False);
 			closeHeld = NULL;
@@ -1831,6 +1856,8 @@ void WMDestroyMenu(WMMenu *m)
 		m->parent->openSub = NULL;
 	if (closeHeld == m)
 		closeHeld = NULL;
+	if (closeOver == m)
+		closeOver = NULL;
 	/* the menu it was torn from may still point at it as the copy being dragged */
 	if (m->source && m->source->tearing == m)
 		m->source->tearing = NULL;
@@ -2169,7 +2196,7 @@ static void ensureView(WMMenu *m)
 	W_RetainView(m->view);
 	WMSetViewPaintProc(m->view, paintMenu, m);
 	WMCreateEventHandler(m->view, PointerMotionMask | ButtonMotionMask | ButtonPressMask |
-			     ButtonReleaseMask | KeyPressMask | KeyReleaseMask, handleMenuEvents, m);
+			     ButtonReleaseMask | LeaveWindowMask | KeyPressMask | KeyReleaseMask, handleMenuEvents, m);
 	WMSetViewAcceptsFocus(m->view, True);
 	m->view->scrollBy = scrollMenuBy;
 	m->view->scrollData = m;

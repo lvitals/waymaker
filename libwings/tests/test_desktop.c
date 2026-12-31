@@ -1020,6 +1020,28 @@ static void testTearOff(void)
 	after = WMGetViewScreenPosition(torn->view);
 	CHECK_INT(after.x, before.x + 20);
 	CHECK_INT(after.y, before.y + 10);
+	/* the round close button: its x shows with the pointer over it, not beside it nor once it left */
+	{
+		WMUserDefaults *ud = WMGetStandardUserDefaults();
+		int size = th - 6, cx = (int)torn->width - 4 - size / 2, cy = 3 + size / 2;
+		uint32_t plain;
+
+		WMSetUDStringForKey(ud, "modern", "TitleBarStyle");
+		WMReloadDecorationStyle(tScreen);
+		WMRedisplayView(torn->view);
+		sendTo(torn->view, MotionNotify, 10, 4);
+		plain = WMHeadlessPixel(torn, cx, cy);
+		sendTo(torn->view, MotionNotify, cx, cy);
+		CHECK(WMHeadlessPixel(torn, cx, cy) != plain);
+		sendTo(torn->view, MotionNotify, 10, 4);
+		CHECK_INT(WMHeadlessPixel(torn, cx, cy), plain);
+		sendTo(torn->view, MotionNotify, cx, cy);
+		CHECK(WMHeadlessPixel(torn, cx, cy) != plain);
+		sendTo(torn->view, LeaveNotify, -5, cy);
+		CHECK_INT(WMHeadlessPixel(torn, cx, cy), plain);
+		WMRemoveUDObjectForKey(ud, "TitleBarStyle");
+		WMReloadDecorationStyle(tScreen);
+	}
 	/* the close button removes it: pushed in while held, closed at the release */
 	sendTo(torn->view, ButtonPress, (int)torn->width - 8, th / 2);
 	CHECK(tornSurface() == torn);

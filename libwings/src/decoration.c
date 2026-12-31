@@ -347,19 +347,19 @@ static void paintWMakerButton(WMScreen *scr, WMPainter *p, int kind, int x, int 
 }
 
 /* the close button of the title bars, elsewhere (a torn off menu): the same drawing */
-void W_PaintCloseButton(WMScreen *scr, WMPainter *p, int x, int y, int size, Bool pushed)
+void W_PaintCloseButton(WMScreen *scr, WMPainter *p, int x, int y, int size, Bool hover, Bool pushed)
 {
 	W_DecoConfig *dc = config(scr);
 
 	if (dc->modern) {
 		/* the round close button of the title bars, as on a focused window; its symbol while
-		 * pressed (a menu follows no pointer over it); no larger than theirs, centered */
+		 * the pointer is over it; no larger than theirs, centered */
 		WMDecoration d;
 		double s = WMIN(size, dc->modernSize);
 
 		memset(&d, 0, sizeof(d));
 		d.focused = True;
-		d.hover = pushed;
+		d.hover = hover || pushed;
 		d.hoverButton = WMDecoButtonClose;
 		d.pressed = pushed ? WMDecoButtonClose : WMDecoButtonNone;
 		paintMacButton(&d, p, WMDecoButtonClose, x + (size - s) / 2, y + (size - s) / 2, s);
