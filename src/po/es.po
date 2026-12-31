@@ -119,6 +119,12 @@ msgstr "Donde está el puntero"
 msgid "Free"
 msgstr "Libre"
 
+msgid "Size on This Monitor"
+msgstr "Tamaño en este monitor"
+
+msgid "Default (%d)"
+msgstr "Predeterminado (%d)"
+
 msgid "Position"
 msgstr "Posición"
 

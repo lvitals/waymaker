@@ -809,11 +809,8 @@ msgstr "בצג"
 msgid "Use the default size on this monitor"
 msgstr "שימוש בגודל ברירת המחדל בצג זה"
 
-msgid "Applications dock and icon yard"
-msgstr "מעגן היישומים וחצר הסמלים"
-
-msgid "Workspaces dock (joined to the other: as large as it)"
-msgstr "מעגן סביבות העבודה (מחובר לשני: בגודל שלו)"
+msgid "Size of the docks on this monitor"
+msgstr "גודל המעגנים בצג זה"
 
 msgid "Size of the icons on each monitor"
 msgstr "גודל הסמלים בכל צג"

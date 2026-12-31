@@ -119,6 +119,12 @@ msgstr "Wo der Zeiger ist"
 msgid "Free"
 msgstr "Frei"
 
+msgid "Size on This Monitor"
+msgstr "Größe auf diesem Bildschirm"
+
+msgid "Default (%d)"
+msgstr "Standard (%d)"
+
 msgid "Position"
 msgstr "Position"
 

@@ -809,11 +809,8 @@ msgstr "Sur l’écran"
 msgid "Use the default size on this monitor"
 msgstr "Utiliser la taille par défaut sur cet écran"
 
-msgid "Applications dock and icon yard"
-msgstr "Dock des applications et zone des icônes"
-
-msgid "Workspaces dock (joined to the other: as large as it)"
-msgstr "Dock des espaces de travail (joint à l’autre : de sa taille)"
+msgid "Size of the docks on this monitor"
+msgstr "Taille des docks sur cet écran"
 
 msgid "Size of the icons on each monitor"
 msgstr "Taille des icônes sur chaque écran"

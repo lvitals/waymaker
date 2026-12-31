@@ -926,8 +926,8 @@ static void testMonitorsMoved(void)
 /*
  * The size of the docks' icons by monitor (MonitorIconSizes): a maximized
  * window leaves the Dock's column, as wide as its tiles. The Dock's monitor
- * unplugged, it takes the size it has on the other one; none said for it
- * there, the Workspaces Dock's when that one is there; else IconSize.
+ * unplugged, it takes the size of the other one; none said for it: IconSize.
+ * An entry with a size for each dock, as it was once: the Dock's, else the other.
  */
 static void testIconSizeByMonitor(void)
 {
@@ -935,10 +935,10 @@ static void testIconSizeByMonitor(void)
 		const char *prefs;
 		int before, after;
 	} runs[] = {
-		{ "IconSize = 48; MonitorIconSizes = { \"HEADLESS-1\" = { Dock = 96; Clip = 32; }; \"HEADLESS-2\" = { Dock = 40; Clip = 80; }; }; ", 96, 40 },
-		{ "IconSize = 48; ClipMonitor = \"HEADLESS-2\"; MonitorIconSizes = { \"HEADLESS-1\" = { Dock = 96; }; \"HEADLESS-2\" = { Clip = 80; }; }; ", 96, 80 },
-		{ "IconSize = 48; DisableClip = YES; MonitorIconSizes = { \"HEADLESS-1\" = { Dock = 96; }; \"HEADLESS-2\" = { Clip = 80; }; }; ", 96, 48 },
-		{ "MonitorIconSizes = { \"HEADLESS-2\" = { Dock = 1000; }; }; ", 64, 256 },
+		{ "IconSize = 48; MonitorIconSizes = { \"HEADLESS-1\" = 96; \"HEADLESS-2\" = 40; }; ", 96, 40 },
+		{ "IconSize = 48; MonitorIconSizes = { \"HEADLESS-1\" = 96; }; ", 96, 48 },
+		{ "IconSize = 48; MonitorIconSizes = { \"HEADLESS-1\" = { Dock = 96; Clip = 32; }; \"HEADLESS-2\" = { Clip = 80; }; }; ", 96, 80 },
+		{ "MonitorIconSizes = { \"HEADLESS-2\" = 1000; }; ", 64, 256 },
 	};
 	int i;
 
@@ -956,6 +956,38 @@ static void testIconSizeByMonitor(void)
 			      "unplug HEADLESS-1\nwait 500\necho ---\nwindows\n"), 0);
 		CHECK_INT(field(window_line(1, 0), " w="), 1024 - runs[i].before);
 		CHECK_INT(field(window_line(2, 0), " w="), 1024 - runs[i].after);
+		configHome = plainHome;
+		extraArgs = "";
+		unlink(prefs);
+		removeTree(dir);	/* with what the compositor wrote there */
+	}
+}
+
+/*
+ * The Dock dragged to a monitor with another size: a window maximized there
+ * leaves a column as wide as the tiles of that monitor, put down at once
+ * (its size still changing) or held there a while.
+ */
+static void testDockDraggedTakesSize(void)
+{
+	int i;
+
+	for (i = 0; i < 2; i++) {
+		char dir[256], prefs[320], name[32], script[1024];
+
+		snprintf(name, sizeof(name), "docksize%d", i);
+		prefsHome(name, dir, sizeof(dir), prefs, sizeof(prefs), "{ ClipBehaviors = (FloatOnTop); " TWO_MONITORS
+			  "MonitorIconSizes = { \"HEADLESS-1\" = 96; \"HEADLESS-2\" = 40; }; }\n");
+		configHome = dir;
+		extraArgs = "--outputs 2";
+		snprintf(script, sizeof(script),
+			 "move 1400 300\nspawn ../apps/wterm/wterm -geometry 40x8 -e sleep 30\nwaitwindow\nwait 200\n"
+			 "move 1300 44\nclick\nwait 60\nclick\nwait 400\necho ---\nwindows\n"
+			 "move 976 48\npress\nmove 900 60\nmove 1100 60\nmove 1600 40\nmove 2040 20\nwait %d\nrelease\n"
+			 "wait 600\necho ---\nwindows\n", i ? 600 : 1);
+		CHECK_INT(run(script), 0);
+		CHECK_INT(field(window_line(1, 0), " w="), 1024);
+		CHECK_INT(field(window_line(2, 0), " w="), 1024 - 40);
 		configHome = plainHome;
 		extraArgs = "";
 		unlink(prefs);
@@ -2991,6 +3023,7 @@ static const struct {
 	{ testMonitorUnplugged, "testMonitorUnplugged" },
 	{ testMonitorsMoved, "testMonitorsMoved" },
 	{ testIconSizeByMonitor, "testIconSizeByMonitor" },
+	{ testDockDraggedTakesSize, "testDockDraggedTakesSize" },
 	{ testClipboardPaste, "testClipboardPaste" },
 	{ testTerminalMenuEscape, "testTerminalMenuEscape" },
 };

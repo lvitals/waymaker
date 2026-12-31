@@ -119,6 +119,12 @@ msgstr "היכן שהסמן נמצא"
 msgid "Free"
 msgstr "חופשי"
 
+msgid "Size on This Monitor"
+msgstr "גודל בצג זה"
+
+msgid "Default (%d)"
+msgstr "ברירת מחדל (%d)"
+
 msgid "Position"
 msgstr "מיקום"
 

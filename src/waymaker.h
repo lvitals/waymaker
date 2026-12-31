@@ -862,13 +862,29 @@ void user_folders_check(void);
 /* dock.c */
 char *shell_quote(const char *s);
 struct tile;
-/* the size of the tiles, each dock as its monitor has it (MonitorIconSizes; else IconSize, 64 as Window Maker) */
+/* the size of the tiles, as the monitor each dock is on has it (MonitorIconSizes; else IconSize, 64 as Window Maker) */
 int dock_tile_size(void);	/* the Dock's and the icon yard's now */
 int clip_tile_size(void);	/* the Workspaces Dock's now (joined, the Dock's) */
 int dock_size_of_tile(const struct tile *t);
 int dock_tile_size_at(double lx, double ly);	/* of the tile of any dock there, 0: none */
-int tile_size_on(const char *connector, bool clip);	/* what a dock has on that monitor */
-bool clip_on_monitor(const char *connector);
+/*
+ * A dock carried onto a monitor with another size: its tiles grow or shrink to
+ * it in SIZE_GLIDE_MS, their pictures only scaled, and are painted at the new
+ * size at the end.
+ */
+#define SIZE_GLIDE_MS 220
+struct size_glide {
+	bool on;
+	int from, to;
+	int holdX, holdY;	/* where the pointer took its tile, at the size it started from */
+	long start;	/* ms */
+};
+void size_glide_begin(struct size_glide *g, int from, int to, int holdX, int holdY);
+int size_glide_step(struct size_glide *g, int *holdX, int *holdY);	/* the size now; over: g->on false */
+bool clip_resizing(void);
+bool dock_resizing(void);
+bool dock_paint_stale(void);	/* one tile still painted at another size painted again; false: none left */
+int tile_size_on(const char *connector);	/* of the docks on that monitor */
 void clip_measure(void);
 struct wlr_buffer *clip_copy_buffer(int size);	/* its picture as shown now, at another size */
 unsigned clip_paints(void);	/* how many times it was drawn: another number, another picture */
@@ -967,6 +983,7 @@ void dock_mark_menu(struct W_Menu *menu, bool (*mark)(struct W_MenuItem *item));
 int clip_edge(void);
 void clip_set_edge(int edge);
 void clip_set_place(int place);	/* 0 start, 1 center, 2 end of its side */
+const char *clip_monitor(void);	/* the connector of the monitor it is on */
 int clip_place(void);	/* -1: free, or where it was put along its side */
 void clip_join(bool joined, int edge, int x, int y, int offx, int offy, const struct wlr_box *area, float opacity);
 void clip_join_move(int offx, int offy, float opacity);

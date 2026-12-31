@@ -112,6 +112,12 @@ msgstr ""
 msgid "Free"
 msgstr ""
 
+msgid "Size on This Monitor"
+msgstr ""
+
+msgid "Default (%d)"
+msgstr ""
+
 msgid "Position"
 msgstr ""
 

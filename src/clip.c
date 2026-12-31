@@ -105,11 +105,58 @@ static void scale_hold(int from, int to)
 	}
 }
 
+static struct size_glide glideSize;	/* carried onto a monitor with another size */
+static struct wl_event_source *glideSizeTimer;
+static double carryX, carryY;	/* where the pointer has it */
+
+bool clip_resizing(void)
+{
+	return glideSize.on;
+}
+
+/* a frame of it; then its picture and its icons painted at the new size, one each time */
+static int glide_size_step(void *data)
+{
+	(void)data;
+	if (clip.server == NULL || !clip.taken || !clip.moved) {
+		glideSize.on = false;	/* put down: laid out and painted there */
+		return 0;
+	}
+	if (glideSize.on) {
+		clip.size = size_glide_step(&glideSize, &clip.dx, &clip.dy);
+		clip_motion(carryX, carryY);
+		if (!glideSize.on)
+			clip_update();
+	} else if (dock_paint_stale()) {
+		dock_place_tiles();
+	} else {
+		iconmgr_resize_all();	/* the dockapps on its tiles */
+		return 0;
+	}
+	wl_event_source_timer_update(glideSizeTimer, 16);
+	return 0;
+}
+
 /* its size on the monitor it is on now; true when it is another one */
 static bool measure(void)
 {
-	int size = tile_size_on(clip.monitor, true), was = clip.size;
+	int size = tile_size_on(clip.monitor), was = clip.size;
 
+	if (clip.taken && clip.moved && !clip.joined && !defaults_bool("DisableAnimations", false)) {
+		if (size != (glideSize.on ? glideSize.to : clip.size)) {
+			if (glideSizeTimer == NULL)
+				glideSizeTimer = wl_event_loop_add_timer(wl_display_get_event_loop(clip.server->display),
+									 glide_size_step, NULL);
+			if (glideSizeTimer) {
+				size_glide_begin(&glideSize, clip.size, size, clip.dx, clip.dy);
+				wl_event_source_timer_update(glideSizeTimer, 16);
+			}
+		}
+		if (glideSize.on)
+			return false;	/* glide_size_step takes it there */
+	} else {
+		glideSize.on = false;
+	}
 	if (size == was)
 		return false;
 	clip.size = size;
@@ -383,12 +430,6 @@ bool clip_enabled(void)
 	return clip.server && enabled();
 }
 
-/* apart from the Dock, on that monitor */
-bool clip_on_monitor(const char *connector)
-{
-	return clip_enabled() && strcmp(clip.monitor, connector) == 0;
-}
-
 /* its place with its icons (for what covers it) */
 static void place_box(struct wlr_box *box)
 {
@@ -415,6 +456,12 @@ static void place(void)
 	wlr_scene_node_reparent(&clip.node->node, clip_lowered() ? clip.server->icons : clip.server->dock);
 	clip_origin(&x, &y);
 	wlr_scene_node_set_position(&clip.node->node, x, y);
+	{
+		/* growing or shrinking to another size: the picture scaled */
+		int size = clip.node->buffer && clip.node->buffer->width != TILE_SIZE ? TILE_SIZE : 0;
+
+		wlr_scene_buffer_set_dest_size(clip.node, size, size);
+	}
 }
 
 /*
@@ -432,7 +479,7 @@ static struct {
 static bool drawn_as(int current, int count, const char *name, int pushed, int hover)
 {
 	return drawn.valid && drawn.current == current && drawn.count == count && drawn.pushed == pushed &&
-		drawn.hover == hover && drawn.size == TILE_SIZE && (drawn.name && name ? strcmp(drawn.name, name) == 0 : drawn.name == name);
+		drawn.hover == hover && (drawn.size == TILE_SIZE || (clip.joined ? dock_resizing() : clip_resizing())) && (drawn.name && name ? strcmp(drawn.name, name) == 0 : drawn.name == name);
 }
 
 void clip_update(void)
@@ -928,6 +975,8 @@ bool clip_motion(double lx, double ly)
 				if (name && strcmp(name, clip.monitor) != 0 &&
 				    monitor_box(clip.server, name, &box, clip.monitor, sizeof(clip.monitor)))
 					clip.area = box;	/* onto another monitor */
+				carryX = lx;
+				carryY = ly;
 				measure();
 			}
 			clip.px = (int)lx - clip.dx - clip.area.x;
@@ -1213,6 +1262,12 @@ bool clip_button(struct wm_server *server, uint32_t button, bool pressed)
 		int corner;
 
 		if (clip.taken) {
+			if (clip.moved && glideSize.on) {
+				/* put down before it had its new size: it has it now, still under the pointer */
+				glideSize.start -= SIZE_GLIDE_MS;
+				clip.size = size_glide_step(&glideSize, &clip.dx, &clip.dy);
+				clip_motion(carryX, carryY);
+			}
 			clip.taken = false;
 			if (clip.hold.cancelled) {
 				clip_show_ghost(false, 0, 0);
@@ -1316,7 +1371,7 @@ void clip_join(bool joined, int edge, int x, int y, int offx, int offy, const st
 		clip.joinOffX = offx;
 		clip.joinOffY = offy;
 	} else {
-		clip.size = tile_size_on(clip.monitor, true);	/* its own size again */
+		clip.size = tile_size_on(clip.monitor);	/* its own size again */
 		if (clip.size != was) {
 			scale_hold(was, clip.size);
 			keep_inside();
@@ -1393,6 +1448,12 @@ void clip_set_place(int place)
 }
 
 /* that place along its side, -1: where it was put, or free */
+/* the connector of the monitor it is on (joined, the Dock's) */
+const char *clip_monitor(void)
+{
+	return clip.monitor;
+}
+
 int clip_place(void)
 {
 	return clip.edge == EDGE_NONE || clip.align == ALONG_FREE ? -1 : clip.align - ALONG_START;

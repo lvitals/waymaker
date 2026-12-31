@@ -119,6 +119,12 @@ msgstr "ポインターのある場所"
 msgid "Free"
 msgstr "自由"
 
+msgid "Size on This Monitor"
+msgstr "このモニターでのサイズ"
+
+msgid "Default (%d)"
+msgstr "既定 (%d)"
+
 msgid "Position"
 msgstr "位置"
 

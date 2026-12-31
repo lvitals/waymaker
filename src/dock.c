@@ -114,6 +114,7 @@ static struct {
 	bool collapsed;	/* its icons hidden (a double click on the main tile) */
 	bool taking, takeMoved;	/* the main tile pressed: maybe the dock moved */
 	int takeEdge;	/* the side it was on when pressed: the windows make room once it is put down on another */
+	char takeMonitor[64];	/* and the monitor */
 	struct touch_hold takeHold;	/* pressed with a finger: held before it moves */
 	int takeX, takeY, takeDx, takeDy;
 	long lastMainClick;	/* ms */
@@ -621,60 +622,130 @@ static void load(void)
 /* --- the tiles on the screen ---------------------------------------------------- */
 
 /*
- * The size of the tiles: each monitor may have its own for each dock
+ * The size of the tiles: each monitor may have its own, for every dock on it
  * (MonitorIconSizes, by the monitor's identity as Displays names it):
  *
- *   MonitorIconSizes = { "Dell U2720Q 123" = { Dock = 96; Clip = 64; }; };
+ *   MonitorIconSizes = { "Dell U2720Q 123" = 96; };
  *
  * A dock that comes to a monitor (dragged, the one it was on unplugged)
- * takes the size it has there; none said for it, the one said there for the
- * other dock when that one is on it; else IconSize. Joined, the Workspaces
- * Dock is one of the Dock's cells, as large as the others. The icon yard is
- * as the Dock, on its monitor.
+ * takes the size of that monitor; none said for it: IconSize. The icon yard
+ * is as the Dock, on its monitor.
  */
 static int dockSize = 64;
 #define TILE_SIZE dockSize	/* in this file: the Dock's and the yard's; grid_size() for either dock */
 
 static bool joined(void);
 static void layout(void);
+static bool animations(void);
+static void paint(struct tile *t);
+static struct size_glide glideSize;	/* the Dock carried onto a monitor with another size */
+static struct wl_event_source *glideSizeTimer;
+static double carryX, carryY;	/* where the pointer has it */
+
+static long glide_ms(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
+
+void size_glide_begin(struct size_glide *g, int from, int to, int holdX, int holdY)
+{
+	g->on = true;
+	g->from = from;
+	g->to = to;
+	g->holdX = holdX;
+	g->holdY = holdY;
+	g->start = glide_ms();
+}
+
+int size_glide_step(struct size_glide *g, int *holdX, int *holdY)
+{
+	double left = 1.0 - (double)(glide_ms() - g->start) / SIZE_GLIDE_MS;
+	int size = g->to;
+
+	if (g->on && left > 0.0)
+		size = g->to - (int)lround((g->to - g->from) * left * left * left);	/* slower as it arrives */
+	else
+		g->on = false;
+	*holdX = g->holdX * size / g->from;
+	*holdY = g->holdY * size / g->from;
+	return size;
+}
+
+bool dock_resizing(void)
+{
+	return glideSize.on;
+}
+
+/* its size is on its way to another one: its picture is scaled meanwhile */
+static bool tile_resizing(const struct tile *t)
+{
+	return t->clipped && !joined() ? clip_resizing() : glideSize.on;
+}
+
+bool dock_paint_stale(void)
+{
+	int i;
+
+	for (i = 0; i < dock.count; i++) {
+		struct tile *t = dock.tiles[i];
+
+		if (t->node && t->node->node.enabled && !tile_resizing(t) && t->paintedSize != dock_size_of_tile(t)) {
+			paint(t);
+			return true;
+		}
+	}
+	return false;
+}
+
+/* a frame of it; then the tiles painted at the new size, one each time: the pointer never waits for them all */
+static int glide_size_step(void *data)
+{
+	(void)data;
+	if (dock.server == NULL || !dock.taking || !dock.takeMoved) {
+		glideSize.on = false;	/* put down: laid out and painted there */
+		return 0;
+	}
+	if (glideSize.on) {
+		dockSize = size_glide_step(&glideSize, &dock.takeDx, &dock.takeDy);
+		dock_motion(dock.server, carryX, carryY);
+	} else if (!dock_paint_stale()) {
+		return 0;
+	}
+	wl_event_source_timer_update(glideSizeTimer, 16);
+	return 0;
+}
 
 static int clamp_size(int size)
 {
 	return size < 24 ? 24 : size > 256 ? 256 : size;
 }
 
-/* what MonitorIconSizes says for that dock on a monitor, 0: nothing */
-static int size_said(const char *connector, bool clip)
+/* what MonitorIconSizes says for a monitor, 0: nothing */
+static int size_said(const char *connector)
 {
-	WMPropList *all = defaults_get("MonitorIconSizes"), *entry, *v;
+	WMPropList *all = defaults_get("MonitorIconSizes"), *v;
 	char id[256];
 	int size;
 
 	if (dock.server == NULL || *connector == 0)
 		return 0;
 	monitor_identity(dock.server, connector, id, sizeof(id));
-	entry = get(all, id);
-	if (entry == NULL)
-		entry = get(all, connector);
-	v = get(entry, clip ? "Clip" : "Dock");
+	v = get(all, id);
+	if (v == NULL)
+		v = get(all, connector);
+	if (v && WMIsPLDictionary(v))	/* as it was once, a size for each dock: { Dock = 96; Clip = 64; } */
+		v = get(v, "Dock") ? get(v, "Dock") : get(v, "Clip");
 	size = v && WMIsPLString(v) ? atoi(WMGetFromPLString(v)) : 0;
 	return size > 0 ? clamp_size(size) : 0;
 }
 
-/* that dock is on the monitor (DockMonitor = Every: the Dock, or its copy, on all) */
-static bool dock_is_on(const char *connector, bool clip)
+int tile_size_on(const char *connector)
 {
-	if (clip && !joined())
-		return clip_on_monitor(connector);
-	return !dock_disabled() && (dock_every() || strcmp(dock.monitor, connector) == 0);
-}
+	int size = size_said(connector);
 
-int tile_size_on(const char *connector, bool clip)
-{
-	int size = size_said(connector, clip);
-
-	if (size == 0 && dock_is_on(connector, !clip))
-		size = size_said(connector, !clip);
 	return size > 0 ? size : clamp_size(defaults_int("IconSize", 64));
 }
 
@@ -696,7 +767,22 @@ static void measure(void)
 	if (dock.server == NULL || dock.monitor[0] == 0)
 		return;
 	if (!clip_carried())	/* (the Dock does not change while the Workspaces Dock goes by) */
-		size = tile_size_on(dock.monitor, false);
+		size = tile_size_on(dock.monitor);
+	if (dock.taking && dock.takeMoved && animations()) {
+		if (size != (glideSize.on ? glideSize.to : dockSize)) {
+			if (glideSizeTimer == NULL)
+				glideSizeTimer = wl_event_loop_add_timer(wl_display_get_event_loop(dock.server->display),
+									 glide_size_step, NULL);
+			if (glideSizeTimer) {
+				size_glide_begin(&glideSize, dockSize, size, dock.takeDx, dock.takeDy);
+				wl_event_source_timer_update(glideSizeTimer, 16);
+			}
+		}
+		if (glideSize.on)
+			size = dockSize;	/* glide_size_step takes it there */
+	} else {
+		glideSize.on = false;
+	}
 	if (size != dockSize) {
 		if (dock.taking) {
 			/* carried: taken at the same point of its main tile */
@@ -771,6 +857,16 @@ static int tile_flags(struct tile *t)
 	return flags;
 }
 
+/* its picture as large as its tile is now, whatever size it was painted at */
+static void scale_tile(struct tile *t)
+{
+	int size = dock_size_of_tile(t);
+
+	if (size == t->paintedSize)
+		size = 0;	/* the picture's own */
+	wlr_scene_buffer_set_dest_size(t->node, size, size);
+}
+
 static void paint(struct tile *t)
 {
 	int flags = tile_flags(t), size = dock_size_of_tile(t);
@@ -779,6 +875,8 @@ static void paint(struct tile *t)
 	/* a running dockapp draws its own picture on the bare tile */
 	if (t->content)
 		flags |= TILE_NO_ICON;
+	if (t->node && t->paintedSize > 0 && tile_resizing(t))
+		size = t->paintedSize;	/* scaled until it has its new size (scale_tile) */
 	if (t->node && t->painted == flags && t->paintedSize == size)
 		return;
 	buffer = frame_tile_buffer(t->content ? "" : tile_icon_of(t), flags, size);
@@ -794,6 +892,7 @@ static void paint(struct tile *t)
 	t->painted = flags;
 	t->paintedSize = size;
 	t->paints++;
+	scale_tile(t);
 }
 
 /*
@@ -806,6 +905,27 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy, 
 	(void)sx;
 	(void)sy;
 	wlr_scene_buffer_set_opacity(buffer, *(float *)data);
+}
+
+/* a dockapp's surface as large as its tile while that grows or shrinks: it is told its new size at the end */
+static void scale_content(struct wlr_scene_buffer *buffer, int sx, int sy, void *data)
+{
+	struct wlr_scene_surface *s = wlr_scene_surface_try_from_buffer(buffer);
+	const struct tile *t = data;
+	int w, h;
+
+	(void)sx;
+	(void)sy;
+	if (s == NULL || t->paintedSize <= 0)
+		return;
+	w = s->surface->current.width;
+	h = s->surface->current.height;
+	if (tile_resizing(t)) {
+		w = w * dock_size_of_tile(t) / t->paintedSize;
+		h = h * dock_size_of_tile(t) / t->paintedSize;
+	}
+	if (w > 0 && h > 0)
+		wlr_scene_buffer_set_dest_size(buffer, w, h);
 }
 
 static void follow(struct tile *t)
@@ -824,6 +944,7 @@ static void follow(struct tile *t)
 	wlr_scene_node_set_position(c, n->x + off, n->y + off);
 	wlr_scene_node_set_enabled(c, n->enabled);
 	wlr_scene_node_for_each_buffer(c, set_buffer_opacity, &t->node->opacity);
+	wlr_scene_node_for_each_buffer(c, scale_content, t);
 }
 
 static void follow_all(void)
@@ -2136,6 +2257,7 @@ static bool place_tile(struct tile *t, bool clipShown)
 		shown = false;	/* scrolled out of sight */
 	if (t->node == NULL)
 		return false;
+	scale_tile(t);
 	wlr_scene_node_set_enabled(&t->node->node, shown || moving(t));
 	if (!shown || moving(t))
 		return false;	/* hidden, carried by the pointer, or sliding: placed meanwhile */
@@ -2301,7 +2423,8 @@ static void layout(void)
 	if (!(dock.taking && dock.takeMoved))
 		clip_update();	/* the Workspaces Dock's corners follow the tiles beside it */
 	follow_all();
-	iconmgr_resize_all();	/* the dockapps whose tiles are larger or smaller now */
+	if (!glideSize.on && !clip_resizing())
+		iconmgr_resize_all();	/* the dockapps whose tiles are larger or smaller now */
 	update_marks();
 	if (gliding && dock.glideTimer)
 		wl_event_source_timer_update(dock.glideTimer, 16);
@@ -2656,7 +2779,7 @@ static void dock_area_cut(struct wlr_box *box, int workspace)
 			dock_insets(own);
 			for (e = EDGE_LEFT; !onDock && e <= EDGE_BOTTOM; e++)
 				if (own[e])
-					own[e] = tile_size_on(copy, false);	/* as large as it is there */
+					own[e] = tile_size_on(copy);	/* as large as it is there */
 			memcpy(ins, own, sizeof(ins));
 		}
 		/* the Workspaces Dock fixed to a side, with the icons stuck to it, too */
@@ -3227,6 +3350,64 @@ static void add_monitor_items(WMMenu *menu, bool clip)
 }
 
 /*
+ * Size on This Monitor ▸ Default (IconSize), then the sizes: of every dock on
+ * the monitor this one is on (MonitorIconSizes), as WPrefs' page of the icons.
+ */
+#define MENU_CLIP_SIZE 1000
+
+static void choose_size(WMWidget *self, void *data)
+{
+	int v = (int)(intptr_t)data, size = v % MENU_CLIP_SIZE;
+	const char *connector = v >= MENU_CLIP_SIZE ? clip_monitor() : dock.monitor;
+	WMPropList *all = defaults_get("MonitorIconSizes"), *k, *n;
+	char id[256], text[16];
+
+	(void)self;
+	if (*connector == 0)
+		return;
+	all = all && WMIsPLDictionary(all) ? WMDeepCopyPropList(all) : WMCreatePLDictionary(NULL, NULL);
+	monitor_identity(dock.server, connector, id, sizeof(id));
+	k = WMCreatePLString(connector);	/* said by its connector: by its identity from now on */
+	WMRemoveFromPLDictionary(all, k);
+	WMReleasePropList(k);
+	k = WMCreatePLString(id);
+	if (size > 0) {
+		snprintf(text, sizeof(text), "%d", size);
+		n = WMCreatePLString(text);
+		WMPutInPLDictionary(all, k, n);
+		WMReleasePropList(n);
+	} else {
+		WMRemoveFromPLDictionary(all, k);
+	}
+	WMReleasePropList(k);
+	defaults_set_plist("MonitorIconSizes", all);
+	WMReleasePropList(all);
+}
+
+static void add_size_items(WMMenu *menu, bool clip)
+{
+	static const int sizes[] = { 24, 32, 40, 48, 56, 64, 72, 80, 96, 112, 128, 160, 192, 256 };
+	WMMenu *sub = WMCreateMenu(WMGetMenuScreen(menu), _("Size on This Monitor"));
+	int i, base = clip ? MENU_CLIP_SIZE : 0, now = size_said(clip ? clip_monitor() : dock.monitor), last = 0;
+	char title[80];
+
+	WMSetMenuShowsIndicators(sub, True);
+	snprintf(title, sizeof(title), _("Default (%d)"), clamp_size(defaults_int("IconSize", 64)));
+	dock_mark_item(WMAddMenuItem(sub, title, choose_size, (void *)(intptr_t)base));
+	WMAddMenuSeparator(sub);
+	for (i = 0; i < (int)(sizeof(sizes) / sizeof(sizes[0])); i++) {
+		if (now > last && now < sizes[i]) {	/* one of the preferences, between these */
+			snprintf(title, sizeof(title), "%d", now);
+			dock_mark_item(WMAddMenuItem(sub, title, choose_size, (void *)(intptr_t)(base + now)));
+		}
+		snprintf(title, sizeof(title), "%d", sizes[i]);
+		dock_mark_item(WMAddMenuItem(sub, title, choose_size, (void *)(intptr_t)(base + sizes[i])));
+		last = sizes[i];
+	}
+	WMAddMenuSubmenu(menu, _("Size on This Monitor"), sub);
+}
+
+/*
  * New Windows On ▸ where new windows open: Where the Pointer Is, Primary
  * Monitor, then each monitor. On the Dock's menu it sets NewWindowMonitor
  * for all; on an application's tile its own Monitor, with As the
@@ -3331,6 +3512,7 @@ void dock_add_position_items(struct W_Menu *menu, bool clip)
 	WMAddMenuSeparator(sub);
 	add_monitor_items(sub, clip);
 	WMAddMenuSubmenu(menu, _("Position"), sub);
+	add_size_items(menu, clip);
 }
 
 /*
@@ -3407,6 +3589,8 @@ bool dock_mark_item(WMMenuItem *item)
 		} else {
 			state = side == v;
 		}
+	} else if (action == choose_size) {
+		state = size_said(v >= MENU_CLIP_SIZE ? clip_monitor() : dock.monitor) == v % MENU_CLIP_SIZE;
 	} else if (action == choose_monitor) {
 		bool clip = v >= 1000;
 		const char *now = defaults_string(clip ? "ClipMonitor" : "DockMonitor", "");
@@ -3681,8 +3865,15 @@ bool dock_motion(struct wm_server *server, double lx, double ly)
 			const char *name = monitor_at(dock.server, lx, ly, NULL);
 			int e, near;
 
-			if (name && strcmp(name, dock.monitor) != 0)
-				dock_go_to(name);	/* onto another monitor */
+			struct wlr_box box;
+
+			/* onto another monitor: only its place there and its size; the windows make room when it is put down */
+			if (name && strcmp(name, dock.monitor) != 0 &&
+			    monitor_box(dock.server, name, &box, dock.monitor, sizeof(dock.monitor)))
+				dock.area = box;
+			carryX = lx;
+			carryY = ly;
+			measure();
 			dock.px = (int)lx - dock.takeDx - dock.area.x;
 			dock.py = (int)ly - dock.takeDy - dock.area.y;
 			dock.align = ALIGN_FREE;	/* where it is dropped */
@@ -4704,6 +4895,12 @@ void dock_drag_release(struct wm_server *server)
 	dock.pushDx = dock.pushDy = 0;
 
 	if (dock.taking) {
+		if (dock.takeMoved && glideSize.on) {
+			/* put down before it had its new size: it has it now, still under the pointer */
+			glideSize.start -= SIZE_GLIDE_MS;
+			dockSize = size_glide_step(&glideSize, &dock.takeDx, &dock.takeDy);
+			dock_motion(server, carryX, carryY);
+		}
 		dock.taking = false;
 		if (dock.takeHold.cancelled) {
 			main_sunk(false);
@@ -4713,7 +4910,7 @@ void dock_drag_release(struct wm_server *server)
 			/* carried, the windows did not follow it: they make room where it is put down */
 			main_sunk(false);
 			layout();
-			if (dock.edge != dock.takeEdge)
+			if (dock.edge != dock.takeEdge || strcmp(dock.monitor, dock.takeMonitor) != 0)
 				view_arrange_maximized(server);
 			save();
 			remember_monitor();
@@ -4827,6 +5024,7 @@ bool dock_button(struct wm_server *server, uint32_t button)
 			dock.taking = true;
 			dock.takeMoved = false;
 			dock.takeEdge = dock.edge;
+			snprintf(dock.takeMonitor, sizeof(dock.takeMonitor), "%s", dock.monitor);
 			dock.takeX = x;
 			dock.takeY = y;
 			dock.takeDx = t->node ? x - t->node->node.x : TILE_SIZE / 2;
@@ -6236,7 +6434,7 @@ void dock_mirror_sync(void)
 				wlr_scene_node_place_above(&m->over[0]->node, &dock.server->dock->node);
 				wlr_scene_node_place_above(&m->over[1]->node, &dock.server->icons->node);
 			}
-			p.size = tile_size_on(w->name, false);
+			p.size = tile_size_on(w->name);
 			dock_home_on(&area, p.size, &p.toX, &p.toY);	/* where the Dock would be on that monitor */
 			for (i = 0; i < nsources; i++)
 				mirror_node(m, i, sources[i], &p);

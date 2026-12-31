@@ -1360,10 +1360,7 @@ msgstr ""
 msgid "Use the default size on this monitor"
 msgstr ""
 
-msgid "Applications dock and icon yard"
-msgstr ""
-
-msgid "Workspaces dock (joined to the other: as large as it)"
+msgid "Size of the docks on this monitor"
 msgstr ""
 
 msgid "Size of the icons on each monitor"
