@@ -53,7 +53,7 @@ WMPopUpMenuAtPoint(menu, WMWidgetView(win), event->x_root, event->y_root);
 | `WMSetMenuFillAction(menu, preencher, data)` | chamada toda vez antes de o menu aparecer: monte as entradas nessa hora (uma lista de janelas abertas) |
 | `WMSetMenuModifiers`, `WMSetMenuRefillsOnModifiers` | entradas que mudam enquanto Shift está apertado |
 | `WMSetMenuCloseAction` | avisada quando ele fecha |
-| `WMTearOffMenu`, `WMIsMenuTornOff`, `WMGetTornOffCopy`, `WMSetMenuTearOffAction` | cópias destacadas |
+| `WMTearOffMenu`, `WMIsMenuTornOff`, `WMGetTornOffCopy`, `WMSetMenuTearOffAction` | cópias destacadas, quantas quiser do mesmo menu |
 | `WMGetTornOffMenusState`, `WMRestoreTornOffMenus` | salvá-las e restaurá-las |
 | `WMSetMenusTearOffInside(scr, True)` | menus destacados mantidos dentro da única janela do programa (um quiosque, uma tela de login) |
 | `WMSetMenuFonts`, `WMSetMenuDefaultFonts`, `WMSetMenuIconSize` | aparência (por padrão, o estilo de menus da sessão) |

@@ -53,7 +53,7 @@ WMPopUpMenuAtPoint(menu, WMWidgetView(win), event->x_root, event->y_root);
 | `WMSetMenuFillAction(menu, fill, data)` | called each time before the menu shows: make the entries then (a list of open windows) |
 | `WMSetMenuModifiers`, `WMSetMenuRefillsOnModifiers` | entries that change while Shift is held |
 | `WMSetMenuCloseAction` | told when it closes |
-| `WMTearOffMenu`, `WMIsMenuTornOff`, `WMGetTornOffCopy`, `WMSetMenuTearOffAction` | torn off copies |
+| `WMTearOffMenu`, `WMIsMenuTornOff`, `WMGetTornOffCopy`, `WMSetMenuTearOffAction` | torn off copies, as many of a menu as wanted |
 | `WMGetTornOffMenusState`, `WMRestoreTornOffMenus` | save and restore them |
 | `WMSetMenusTearOffInside(scr, True)` | torn off menus kept inside the program's one window (a kiosk, a login screen) |
 | `WMSetMenuFonts`, `WMSetMenuDefaultFonts`, `WMSetMenuIconSize` | look (by default the session's menu style) |

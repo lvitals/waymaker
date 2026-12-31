@@ -47,6 +47,7 @@ static struct {
 	struct wl_event_source *idle;	/* libwings woke us: a run as soon as the loop is idle */
 	int running;	/* embed_run deep (it is called again from what libwings runs) */
 	struct embed_surface *pointer_over;	/* for crossing events */
+	bool uncovered;	/* that one went from under the pointer: what is there now is told (embed_run) */
 	struct embed_surface *pressed;	/* implicit grab: a button went down on it */
 	struct embed_surface *moving;	/* beginMove: follows the pointer until the release */
 	bool moving_title;	/* by a title bar of ours: libwings never saw the press */
@@ -237,8 +238,10 @@ static void eDestroySurface(WMBackend *b, WMSurface *s)
 	(void)b;
 	if (es == NULL)
 		return;
-	if (embed.pointer_over == es)
+	if (embed.pointer_over == es) {
 		embed.pointer_over = NULL;
+		embed.uncovered = true;
+	}
 	if (embed.pressed == es)
 		embed.pressed = NULL;
 	if (embed.moving == es)
@@ -335,6 +338,9 @@ static void eMapSurface(WMBackend *b, WMSurface *s, Bool mapped)
 		if (es->title)
 			wlr_scene_node_raise_to_top(&es->title->node);
 		wlr_scene_buffer_set_opacity(es->node, menu_opacity(es));
+	} else if (embed.pointer_over == es) {
+		embed.pointer_over = NULL;
+		embed.uncovered = true;
 	}
 	wlr_scene_node_set_enabled(&es->node->node, mapped);
 	if (es->title)
@@ -458,12 +464,18 @@ static const WMBackendOps embedOps = {
 };
 
 /* timers, idle handlers, pending repaints of libwings */
+static void uncover(void);
+
 void embed_run(void)
 {
 	if (embed.screen == NULL)
 		return;
 	embed.running++;
 	WMProcessEvents(embed.screen, 0);
+	if (embed.uncovered && embed.running == 1) {
+		uncover();
+		WMProcessEvents(embed.screen, 0);
+	}
 	if (--embed.running == 0)
 		tick_update();
 }
@@ -634,6 +646,28 @@ static unsigned button_of(uint32_t code)
 	default:
 		return 0;
 	}
+}
+
+/*
+ * A surface closed with the pointer over it (a submenu, its menu under
+ * it): the one there now has the pointer, and hears when it leaves.
+ */
+static void uncover(void)
+{
+	struct embed_surface *es;
+	struct timespec now;
+
+	embed.uncovered = false;
+	if (embed.pointer_over || embed.moving || embed.pressed)
+		return;
+	es = grabbing();
+	if (es == NULL)
+		es = surface_at(embed.server->cursor->x, embed.server->cursor->y);
+	if (es == NULL)
+		return;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	embed.pointer_over = es;
+	send(es, EnterNotify, 0, (uint32_t)(now.tv_sec * 1000 + now.tv_nsec / 1000000));
 }
 
 /*

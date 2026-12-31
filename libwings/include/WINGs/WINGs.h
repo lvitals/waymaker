@@ -1649,17 +1649,18 @@ void WMAddMenuSeparator(WMMenu *menu);
  * Torn off menus kept over the window they belong to (a login screen, a
  * kiosk: one window on the whole screen): the program places them and
  * moves them as their title is dragged, the same on any compositor,
- * instead of windows of their own that the compositor places.
+ * instead of windows of their own that the compositor places. A menu has
+ * one copy torn off at most there: tearing it again keeps that one.
  */
 void WMSetMenusTearOffInside(WMScreen *scr, Bool flag);
 /*
- * A menu has one copy torn off at most (as in Window Maker): tearing it
- * again keeps the one on the screen. The action is told when its copy is
- * torn off (torn True) and when that copy is closed (False): the button
- * that opens the menu, say, unusable meanwhile.
+ * A menu can be torn off again and again, each time another copy. The
+ * action is told when a copy is torn off (torn True) and when the last one
+ * is closed (False): the button that opens the menu, say, unusable
+ * meanwhile.
  */
 void WMSetMenuTearOffAction(WMMenu *menu, void (*action)(WMMenu *menu, Bool torn, void *data), void *data);
-WMMenu *WMGetTornOffCopy(WMMenu *menu);	/* NULL: none on the screen */
+WMMenu *WMGetTornOffCopy(WMMenu *menu);	/* the first of them; NULL: none on the screen */
 int WMGetMenuItemCount(WMMenu *menu);
 WMMenuItem *WMGetMenuItemAt(WMMenu *menu, int index);
 void WMRemoveMenuItemAt(WMMenu *menu, int index);	/* its submenu too, when the menu owns it */

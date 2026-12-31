@@ -1266,6 +1266,150 @@ out:
 }
 
 /*
+ * A menu torn off keeps its size, whatever makes it wide (its title, the
+ * keys at the right, a width held); torn off again it is another copy, all
+ * of them saved and restored, those there already not made twice.
+ */
+static int tornCount(void)
+{
+	WMPropList *state = WMGetTornOffMenusState();
+	int n = WMGetPropListItemCount(state);
+
+	WMReleasePropList(state);
+	return n;
+}
+
+static void testTearOffAgain(void)
+{
+	static const char *const entries[][2] = { { "A", NULL }, { "Some longer entry", "Super+Shift+Return" } };
+	WMWindow *win = WMCreateWindow(tScreen, "again");
+	WMMenu *menu, *sub, *deep, *c1, *c2, *c3;
+	WMPropList *state;
+	WMSize s0, s1;
+	int i;
+
+	WMResizeWidget(win, 100, 100);
+	WMRealizeWidget(win);
+	WMMapWidget(win);
+	for (i = 0; i < 2; i++) {
+		WMMenuItem *it;
+
+		menu = WMCreateMenu(tScreen, "A title wider than its entry");
+		it = WMAddMenuItem(menu, entries[i][0], NULL, NULL);
+		if (entries[i][1])
+			WMSetMenuItemShortcut(it, entries[i][1]);
+		WMPopUpMenu(menu, win, 100, 100);
+		s0 = WMGetViewSize(WMGetMenuView(menu));
+		c1 = WMTearOffMenu(menu, 100, 100);
+		s1 = WMGetViewSize(WMGetMenuView(c1));
+		CHECK_INT(s1.width, s0.width);
+		CHECK_INT(s1.height, s0.height);
+		WMDestroyMenu(menu);	/* its copies too */
+		CHECK_INT(tornCount(), 0);
+	}
+	menu = WMCreateMenu(tScreen, "Root");
+	sub = WMCreateMenu(tScreen, "Sub");
+	deep = WMCreateMenu(tScreen, "Deep");
+	WMAddMenuItem(deep, "Leaf", NULL, NULL);
+	WMAddMenuSubmenu(sub, "Deep", deep);
+	WMAddMenuSubmenu(menu, "Sub", sub);
+	WMSetMenuTearOffAction(sub, toldTorn, NULL);
+	tornTold = 0;
+	WMPopUpMenu(menu, win, 300, 200);
+	motionAt(menu, 40, (int)WMGetViewSize(WMGetMenuView(menu)).height - 8, MotionNotify);
+	CHECK(WMIsMenuVisible(sub));
+	c1 = WMTearOffMenu(sub, 10, 10);
+	WMPopUpMenu(menu, win, 300, 200);
+	motionAt(menu, 40, (int)WMGetViewSize(WMGetMenuView(menu)).height - 8, MotionNotify);
+	CHECK(WMIsMenuVisible(sub));
+	c2 = WMTearOffMenu(sub, 200, 10);
+	CHECK(c1 != c2);
+	CHECK(WMIsMenuVisible(c1) && WMIsMenuVisible(c2));
+	/* one more from the submenu of a copy */
+	motionAt(c2, 40, (int)WMGetViewSize(WMGetMenuView(c2)).height - 8, MotionNotify);
+	CHECK(WMIsMenuVisible(deep));
+	c3 = WMTearOffMenu(deep, 400, 10);
+	CHECK(c3 != c1 && c3 != c2);
+	CHECK_INT(tornCount(), 3);
+	/* saved: all there, none made twice */
+	state = WMGetTornOffMenusState();
+	WMRestoreTornOffMenus(menu, state);
+	CHECK_INT(tornCount(), 3);
+	/* one closed: that one alone comes back; the action hears of the last one only */
+	CHECK_INT(tornTold, 2);
+	WMDestroyMenu(c1);
+	CHECK_INT(tornTold, 2);
+	CHECK(WMIsMenuVisible(c2));
+	WMRestoreTornOffMenus(menu, state);
+	CHECK_INT(tornCount(), 3);
+	WMDestroyMenu(c2);
+	WMDestroyMenu(c3);
+	while (WMGetTornOffCopy(sub))
+		WMDestroyMenu(WMGetTornOffCopy(sub));
+	CHECK_INT(tornTold, 2);	/* three torn off, the last one gone told once */
+	CHECK_INT(tornCount(), 0);
+	/* all of them back after a restart */
+	WMRestoreTornOffMenus(menu, state);
+	CHECK_INT(tornCount(), 3);
+	WMReleasePropList(state);
+	WMDestroyMenu(menu);
+	CHECK_INT(tornCount(), 0);
+	WMDestroyWidget(win);
+}
+
+/*
+ * A menu torn off has no entry lit once the pointer left it; with a submenu
+ * open its entry stays lit, until a click elsewhere closes that.
+ */
+static void testTornUnselected(void)
+{
+	WMWindow *win = WMCreateWindow(tScreen, "unselected");
+	WMMenu *menu = WMCreateMenu(tScreen, "Root"), *sub = WMCreateMenu(tScreen, "Sub"), *copy;
+	WMView *v;
+	WMSurface *s;
+	uint32_t plain, lit, plainSub;
+	int w, h, one, two;
+
+	WMResizeWidget(win, 100, 100);
+	WMRealizeWidget(win);
+	WMMapWidget(win);
+	WMAddMenuItem(menu, "One", NULL, NULL);
+	WMAddMenuItem(sub, "Leaf", NULL, NULL);
+	WMAddMenuSubmenu(menu, "Sub", sub);
+	WMPopUpMenu(menu, win, 300, 200);
+	copy = WMTearOffMenu(menu, 300, 200);
+	WMFlushScreen(tScreen);
+	v = WMGetMenuView(copy);
+	s = tornSurface();
+	CHECK(s != NULL);
+	if (s == NULL)
+		return;
+	w = (int)WMGetViewSize(v).width;
+	h = (int)WMGetViewSize(v).height;
+	two = h - 8;
+	one = two - (h - 8) / 3;
+	plain = WMHeadlessPixel(s, w / 2, one);
+	plainSub = WMHeadlessPixel(s, w / 2, two);
+	sendTo(v, MotionNotify, w / 2, one);
+	lit = WMHeadlessPixel(s, w / 2, one);
+	CHECK(lit != plain);
+	sendTo(v, LeaveNotify, -20, one);
+	CHECK_INT(WMHeadlessPixel(s, w / 2, one), plain);
+	/* the submenu open: its entry lit though the pointer is not on it */
+	sendTo(v, MotionNotify, w / 2, two);
+	CHECK(WMIsMenuVisible(sub));
+	sendTo(v, LeaveNotify, -20, two);
+	CHECK(WMIsMenuVisible(sub));
+	CHECK_INT(WMHeadlessPixel(s, w / 2, two), lit);
+	sendTo(WMGetMenuView(sub), ButtonPress, -250, -150);
+	CHECK(!WMIsMenuVisible(sub));
+	CHECK(WMIsMenuVisible(copy));
+	CHECK_INT(WMHeadlessPixel(s, w / 2, two), plainSub);
+	WMDestroyMenu(menu);
+	WMDestroyWidget(win);
+}
+
+/*
  * A window zoomed (a login screen's large text): its menus drawn at its
  * zoom, the entry under the pointer the one chosen, the title dragged with
  * the pointer, torn off inside the window or not.
@@ -3343,6 +3487,8 @@ int main(void)
 	RUN(testMenuEditor);
 	RUN(testTearOff);
 	RUN(testTearOffReleaseLost);
+	RUN(testTearOffAgain);
+	RUN(testTornUnselected);
 	RUN(testTornMenuMovesSubmenus);
 	RUN(testMenusTearOffInside);
 	RUN(testMenuZoomed);

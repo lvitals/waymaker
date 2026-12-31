@@ -97,6 +97,7 @@ struct W_Menu {
 	Bool torn;	/* torn off: kept on the screen, with a close button */
 	Bool closeHover;	/* the pointer over that button: its symbol shows (the round ones) */
 	Bool closePushed;	/* that button drawn pushed in: pressed, the pointer over it */
+	Bool kept;	/* torn off, on the screen before WMRestoreTornOffMenus() */
 	char *path;	/* torn off: the titles of the menus down to the one it copies, \n separated */
 	Bool pressTitle, moving;	/* the title is being dragged */
 	int grabX, grabY;	/* where in the menu the title was taken */
@@ -191,8 +192,9 @@ static void measureMenu(WMMenu *m, int *width, int *height)
 	if (m->hasIcons && m->itemH < m->iconSize + ICON_PAD)
 		m->itemH = m->iconSize + ICON_PAD;
 	w = m->title ? WMWidthOfString(m->titleFont, m->title, -1) + 2 * PAD + TITLE_EXTRA : 0;
-	/* torn off: its close button at the right of the title too, never over its text */
-	if (m->title && m->torn)
+	/* the close button it has once torn off, at the right of the title, never over its text: room for
+	 * it from the start, the menu keeps its size as it is torn off */
+	if (m->title)
 		w += m->titleH - 2 * CLOSE_INSET + CLOSE_EDGE;
 	h = m->titleH;
 	for (i = 0; i < WMGetArrayItemCount(m->items); i++) {
@@ -666,6 +668,8 @@ static WMMenu *rootOf(WMMenu *m)
 	return m;
 }
 
+static void unselectTorn(WMMenu *m);
+
 void WMCloseMenu(WMMenu *menu)
 {
 	WMMenu *root = rootOf(menu);
@@ -675,6 +679,7 @@ void WMCloseMenu(WMMenu *menu)
 		if (root->openSub)
 			closeChain(root->openSub);
 		root->openSub = NULL;
+		unselectTorn(root);
 		return;
 	}
 
@@ -689,6 +694,21 @@ static struct {
 	int index, step;
 	WMHandlerID timer;
 } blink;
+
+/*
+ * A torn off menu, always on the screen, has no entry lit once neither the
+ * pointer nor the keyboard is on it: but the one of a submenu open (or
+ * the one just chosen, blinking).
+ */
+static void unselectTorn(WMMenu *m)
+{
+	if (!m->torn || m->openSub || m->highlighted < 0 || blink.menu == m)
+		return;
+	stopTimers(m);
+	m->highlighted = -1;
+	m->armed = False;
+	W_InvalidateView(m->view);
+}
 
 static void run(WMMenu *m, int index);
 
@@ -1067,6 +1087,9 @@ static void copyItems(WMMenu *c, WMMenu *m)
 		}
 		n = WMAddMenuItem(c, WMGetMenuItemTitle(it), WMGetMenuItemAction(it), WMGetMenuItemData(it));
 		W_CopyMenuItemIcon(n, it);
+		WMSetMenuItemShortcut(n, WMGetMenuItemShortcut(it));
+		WMSetMenuItemShortcutModifierMask(n, WMGetMenuItemShortcutModifierMask(it));
+		WMSetMenuItemMnemonic(n, WMGetMenuItemMnemonic(it));
 		WMSetMenuItemEnabled(n, WMGetMenuItemEnabled(it));
 		WMSetMenuItemRepresentedObject(n, WMGetMenuItemRepresentedObject(it));
 		WMSetMenuItemState(n, WMGetMenuItemState(it));
@@ -1084,6 +1107,7 @@ static WMMenu *cloneMenu(WMMenu *m)
 
 	WMSetMenuFonts(c, m->titleFont, m->font);
 	c->iconSize = m->iconSize;
+	c->minWidth = m->minWidth;	/* as wide as the one it was */
 	copyItems(c, m);
 	return c;
 }
@@ -1126,6 +1150,13 @@ static char *menuPath(WMMenu *m)
 		wfree(path);
 		path = p;
 	}
+	/* opened from a copy: after where that one is */
+	if (path && m && m->torn && m->path && *m->path) {
+		char *p = wstrprintf("%s\n%s", m->path, path);
+
+		wfree(path);
+		path = p;
+	}
 	return path ? path : wstrdup("");
 }
 
@@ -1144,7 +1175,7 @@ static const char *originTitle(WMMenu *m)
 	return NULL;
 }
 
-/* the copy of m torn off and on the screen, NULL: none */
+/* a copy of m torn off and on the screen (the first of them), NULL: none */
 static WMMenu *tornCopyOf(WMMenu *m)
 {
 	int i;
@@ -1160,9 +1191,9 @@ static WMMenu *tornCopyOf(WMMenu *m)
 
 static WMMenu *tearOffAt(WMMenu *m, int x, int y, Bool drag, const char *path)
 {
-	WMMenu *c = tornCopyOf(m), *root = rootOf(m);
+	WMMenu *c = m->screen->menusInside ? tornCopyOf(m) : NULL, *root = rootOf(m);
 
-	/* one copy of a menu on the screen, as Window Maker's: the one there already stays */
+	/* as many copies as wanted; kept inside a window (a login screen), one: the one there already stays */
 	if (c) {
 		m->pressTitle = False;
 		if (m->shown)
@@ -1332,6 +1363,8 @@ static WMPropList *plGet(WMPropList *d, const char *key)
 	return v;
 }
 
+/* one of the copies on the screen before the restoring is that menu: found once each, two of them stand
+ * for two saved ones */
 static Bool alreadyTorn(const char *rootTitle, const char *path)
 {
 	int i;
@@ -1339,9 +1372,11 @@ static Bool alreadyTorn(const char *rootTitle, const char *path)
 	for (i = 0; tornMenus && i < WMGetArrayItemCount(tornMenus); i++) {
 		WMMenu *c = WMGetFromArray(tornMenus, i);
 
-		if (strcmp(c->rootTitle ? c->rootTitle : "", rootTitle ? rootTitle : "") == 0 &&
-		    strcmp(c->path ? c->path : "", path) == 0)
+		if (c->kept && strcmp(c->rootTitle ? c->rootTitle : "", rootTitle ? rootTitle : "") == 0 &&
+		    strcmp(c->path ? c->path : "", path) == 0) {
+			c->kept = False;
 			return True;
+		}
 	}
 	return False;
 }
@@ -1352,6 +1387,8 @@ void WMRestoreTornOffMenus(WMMenu *root, WMPropList *state)
 
 	if (state == NULL || !WMIsPLArray(state))
 		return;
+	for (i = 0; tornMenus && i < WMGetArrayItemCount(tornMenus); i++)
+		((WMMenu *)WMGetFromArray(tornMenus, i))->kept = True;
 	for (i = 0; i < WMGetPropListItemCount(state); i++) {
 		WMPropList *d = WMGetFromPLArray(state, i), *path = plGet(d, "Path"), *pos = plGet(d, "Position");
 		WMPropList *shaded = plGet(d, "Shaded");
@@ -1383,8 +1420,11 @@ void WMRestoreTornOffMenus(WMMenu *root, WMPropList *state)
 					break;
 				}
 			}
-			if (found)
+			if (found) {
 				fillMenu(found);	/* an OPEN_MENU: its entries now */
+				if (tornCopyOf(found))
+					WMMenuChanged(found);	/* the copies there share its submenus */
+			}
 			m = found;
 			p = joined ? wstrprintf("%s\n%s", joined, WMGetFromPLString(t)) : wstrdup(WMGetFromPLString(t));
 			wfree(joined);
@@ -1482,6 +1522,10 @@ static void handleMenuEvents(WMEvent *ev, void *data)
 	switch (ev->type) {
 	case LeaveNotify:
 		hoverCloseButton(NULL);
+		unselectTorn(m);
+		break;
+	case FocusOut:
+		unselectTorn(m);
 		break;
 	case MotionNotify:
 		hoverCloseButton(m->moving || m->tearing || m->pressTitle ? NULL : closeButtonAt(m, ev->x_root, ev->y_root));
@@ -1861,14 +1905,11 @@ void WMDestroyMenu(WMMenu *m)
 	/* the menu it was torn from may still point at it as the copy being dragged */
 	if (m->source && m->source->tearing == m)
 		m->source->tearing = NULL;
-	/* that one told its copy is gone (its button may open it again) */
-	if (m->source && m->source->tearAction) {
-		if (tornMenus)
-			WMRemoveFromArray(tornMenus, m);
-		m->source->tearAction(m->source, False, m->source->tearData);
-	}
 	if (tornMenus)
 		WMRemoveFromArray(tornMenus, m);
+	/* that one told its last copy is gone (its button may open it again) */
+	if (m->source && m->source->tearAction && tornCopyOf(m->source) == NULL)
+		m->source->tearAction(m->source, False, m->source->tearData);
 	/* the torn off copies of it go with it; the others forget it as a submenu */
 	for (i = 0; tornMenus && i < WMGetArrayItemCount(tornMenus); i++) {
 		WMMenu *c = WMGetFromArray(tornMenus, i);
@@ -2196,7 +2237,7 @@ static void ensureView(WMMenu *m)
 	W_RetainView(m->view);
 	WMSetViewPaintProc(m->view, paintMenu, m);
 	WMCreateEventHandler(m->view, PointerMotionMask | ButtonMotionMask | ButtonPressMask |
-			     ButtonReleaseMask | LeaveWindowMask | KeyPressMask | KeyReleaseMask, handleMenuEvents, m);
+			     ButtonReleaseMask | LeaveWindowMask | FocusChangeMask | KeyPressMask | KeyReleaseMask, handleMenuEvents, m);
 	WMSetViewAcceptsFocus(m->view, True);
 	m->view->scrollBy = scrollMenuBy;
 	m->view->scrollData = m;
