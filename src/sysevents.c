@@ -46,7 +46,11 @@
 #include <WINGs/WPowerSupply.h>
 #include <WINGs/WDockApps.h>
 
-#define TIME_LEFT_MS 3000	/* unplugged: the battery discharging and its rate settled */
+/* unplugged: the time left looked for from TIME_LEFT_MS, when the charger's rate is gone, each
+ * TIME_LEFT_AGAIN_MS; some batteries say 0 W for 5 to 10 seconds. Given up after TIME_LEFT_TRIES */
+#define TIME_LEFT_MS 3000
+#define TIME_LEFT_AGAIN_MS 1000
+#define TIME_LEFT_TRIES 13
 #define DISK_POLL_MS (10 * 60 * 1000)
 #define DISK_FIRST_MS 60000	/* the first look, once the session has settled */
 #define QUIET_SECONDS 5	/* the monitors found at the start are not news */
@@ -58,6 +62,7 @@ static struct {
 	struct wm_server *server;
 	PowerSupply *ps;
 	struct wl_event_source *ueventSource, *diskTimer, *timeLeft;
+	int timeLeftTries;
 	int uevent;	/* the kernel's uevents, -1: none */
 	bool read;	/* the battery read once: what changes after that is news */
 	bool onBattery, charged;
@@ -140,7 +145,7 @@ static const char *battery_icon(int percent, bool charging)
 	return percent <= 30 ? "battery-low" : "battery-good";
 }
 
-/* unplugged a moment ago: the time left, known by now, added to the card still showing */
+/* unplugged a moment ago: the time left, once it is known, added to the card still showing */
 static int time_left(void *data)
 {
 	int minutes, percent;
@@ -152,8 +157,13 @@ static int time_left(void *data)
 	se.ps->batteries[0].rate_avg = 0;	/* not what was read as the charger went */
 	power_supply_read(se.ps);
 	percent = battery_percent(&minutes);
-	if (!on_battery() || percent < 0 || minutes <= 0)
+	if (!on_battery() || percent < 0)
 		return 0;
+	if (minutes <= 0) {
+		if (++se.timeLeftTries < TIME_LEFT_TRIES)
+			wl_event_source_timer_update(se.timeLeft, TIME_LEFT_AGAIN_MS);
+		return 0;
+	}
 	charge_text(text, sizeof(text), percent, minutes, true);
 	notify_system(NOTE_POWER, NOTE_LOW, battery_icon(percent, false), _("Running on battery"), text, "");
 	return 0;
@@ -180,10 +190,14 @@ static void battery_check(void)
 		charge_text(text, sizeof(text), percent, minutes, false);
 		if (se.timeLeft)
 			wl_event_source_timer_update(se.timeLeft, battery ? TIME_LEFT_MS : 0);
-		if (battery)
+		se.timeLeftTries = 0;
+		if (battery) {
 			notify_system(NOTE_POWER, NOTE_LOW, battery_icon(percent, false), _("Running on battery"), text,
 				      "power-unplug");
-		else {
+			/* up until the time left comes (of the only battery: of several it never does) */
+			if (se.timeLeft && se.ps->nbatteries == 1)
+				notify_keep(NOTE_POWER, TIME_LEFT_MS + TIME_LEFT_TRIES * TIME_LEFT_AGAIN_MS);
+		} else {
 			notify_withdraw(NOTE_BATTERY);
 			notify_system(NOTE_POWER, NOTE_LOW, battery_icon(percent, true), _("Charger connected"),
 				      text, "power-plug");

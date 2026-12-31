@@ -749,6 +749,7 @@ void notify_finish(void);
 void notify_system(enum wm_note_kind kind, enum wm_note_urgency urgency, const char *icon, const char *summary,
 		   const char *body, const char *sound);
 void notify_withdraw(enum wm_note_kind kind);
+void notify_keep(enum wm_note_kind kind, int ms);	/* its card up that long from now, more to say in it */
 bool notify_shown(enum wm_note_kind kind);	/* its card still there (another daemon's: not known, no) */
 bool notify_button(struct wm_server *server, uint32_t button, bool pressed);
 void notify_outputs_changed(void);

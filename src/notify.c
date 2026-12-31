@@ -1009,6 +1009,14 @@ bool notify_shown(enum wm_note_kind kind)
 	       note_find(nt.sys[kind].id) != NULL;
 }
 
+void notify_keep(enum wm_note_kind kind, int ms)
+{
+	struct note *n = notify_shown(kind) ? note_find(nt.sys[kind].id) : NULL;
+
+	if (n && n->timer && !n->critical)
+		wl_event_source_timer_update(n->timer, ms);
+}
+
 /* what an event said is not true any more: its card goes */
 void notify_withdraw(enum wm_note_kind kind)
 {
