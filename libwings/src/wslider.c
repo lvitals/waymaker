@@ -14,8 +14,11 @@ static const WMMeasureProcs measureProcs = { NULL, preferredSize, NULL };
 #define DEFAULT_KNOB 20
 #define DEFAULT_LENGTH 100	/* until it is placed */
 #define DEFAULT_THICKNESS 16
+#define DETENT_HOLD 5	/* the pointer this near the detent, pixels: the knob stays on it */
+#define DETENT_REACH 15	/* and caught up with the pointer this far from it */
 
 #include <math.h>
+#include <stdlib.h>
 
 typedef struct W_Slider {
 	W_Class widgetClass;
@@ -24,6 +27,7 @@ typedef struct W_Slider {
 	int minValue, maxValue, value;
 	int knobThickness;
 	int tickMarks;	/* marks along the track; 0: none */
+	int detent;	/* the value the knob holds at (flags.hasDetent) */
 	WMAction *action;
 	void *clientData;
 	WMPixmap *backPixmap;
@@ -31,6 +35,7 @@ typedef struct W_Slider {
 		unsigned int continuous:1;
 		unsigned int vertical:1;
 		unsigned int dragging:1;
+		unsigned int hasDetent:1;
 		unsigned int ticksOnly:1;	/* the values of the marks only */
 	} flags;
 } Slider;
@@ -193,6 +198,16 @@ static void paintSlider(WMView *view, WMPainter *p, void *data)
 				WMPaintFillRect(p, ink, c, h - 1 - mark, 1, (unsigned)mark);
 		}
 	}
+	if (sPtr->flags.hasDetent) {
+		/* across the track but its edges, fainter than the tick marks */
+		int c = knobPos(sPtr, sPtr->detent) + 1 + sPtr->knobThickness / 2;
+		uint32_t ink = mixPixel(W_ColorToPixel(scr->gray), W_ColorToPixel(scr->text), 0.45);
+
+		if (sPtr->flags.vertical)
+			W_PaintRoundRect(p, ink, ink, 4, c, w - 8, 1, 0);
+		else
+			W_PaintRoundRect(p, ink, ink, c, 4, 1, h - 8, 0);
+	}
 	pos = knobPos(sPtr, sPtr->value) + 1;
 	if (sPtr->flags.vertical)
 		paintKnob(sPtr, p, 1, pos);
@@ -226,6 +241,26 @@ static int getSliderPart(Slider *sPtr, int x, int y)
 }
 
 /*
+ * A light resistance at the detent: the knob stays on it while the pointer is
+ * near, then goes faster than the pointer until it is under it again (it never
+ * jumps: no value is skipped).
+ */
+static int holdAtDetent(Slider *sPtr, int at)
+{
+	int from, d;
+
+	if (!sPtr->flags.hasDetent)
+		return at;
+	from = knobPos(sPtr, sPtr->detent);
+	d = at - from;
+	if (abs(d) <= DETENT_HOLD)
+		return from;
+	if (abs(d) >= DETENT_REACH)
+		return at;
+	return from + (d > 0 ? 1 : -1) * (abs(d) - DETENT_HOLD) * DETENT_REACH / (DETENT_REACH - DETENT_HOLD);
+}
+
+/*
  * The value under the pointer, the middle of the knob on it: the nearest
  * (rounded, not cut down: a value is reached as soon as the pointer is
  * nearer to it than to the one before, not only once past it).
@@ -243,6 +278,9 @@ static int valueForMousePoint(Slider *sPtr, int x, int y)
 		span = (int)size.width - 2 - sPtr->knobThickness;
 		at = x - 1 - sPtr->knobThickness / 2;
 	}
+	at = holdAtDetent(sPtr, at);
+	if (sPtr->flags.hasDetent && at == knobPos(sPtr, sPtr->detent))
+		return sPtr->detent;	/* itself, not the value a pixel rounds to */
 	f = span > 0 ? (double)at * (sPtr->maxValue - sPtr->minValue) / span : 0;
 	return W_CLAMP((int)lround(f) + sPtr->minValue, sPtr->minValue, sPtr->maxValue);
 }
@@ -442,6 +480,22 @@ void WMSetSliderAllowsTickMarkValuesOnly(WMSlider *sPtr, Bool flag)
 {
 	sPtr->flags.ticksOnly = flag ? 1 : 0;
 	sPtr->value = snapToTick(sPtr, sPtr->value);
+	W_InvalidateView(sPtr->view);
+}
+
+void WMSetSliderDetent(WMSlider *sPtr, int value)
+{
+	value = W_CLAMP(value, sPtr->minValue, sPtr->maxValue);
+	if (sPtr->flags.hasDetent && sPtr->detent == value)
+		return;
+	sPtr->flags.hasDetent = 1;
+	sPtr->detent = value;
+	W_InvalidateView(sPtr->view);
+}
+
+void WMRemoveSliderDetent(WMSlider *sPtr)
+{
+	sPtr->flags.hasDetent = 0;
 	W_InvalidateView(sPtr->view);
 }
 

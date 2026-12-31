@@ -1348,16 +1348,10 @@ msgstr ""
 msgid "New windows grow from their middle"
 msgstr ""
 
-msgid "Default size (monitors without their own)"
-msgstr ""
-
 msgid "Size of the icons"
 msgstr ""
 
 msgid "On the monitor"
-msgstr ""
-
-msgid "Use the default size on this monitor"
 msgstr ""
 
 msgid "Size of the docks on this monitor"

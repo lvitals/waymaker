@@ -1944,6 +1944,14 @@ void WMSetSliderImage(WMSlider *sPtr, WMPixmap *pixmap);
 void WMSetSliderNumberOfTickMarks(WMSlider *sPtr, int count);
 int WMGetSliderNumberOfTickMarks(WMSlider *sPtr);
 void WMSetSliderAllowsTickMarkValuesOnly(WMSlider *sPtr, Bool flag);
+/*
+ * A value that stands out (the default one): a faint mark on the track, and a
+ * knob dragged over it holds there for a few pixels before it goes on. Every
+ * other value is still reached.
+ */
+#define WM_SLIDER_DETENT 1
+void WMSetSliderDetent(WMSlider *sPtr, int value);
+void WMRemoveSliderDetent(WMSlider *sPtr);
 
 WMColorWell *WMCreateColorWell(WMWidget *parent);
 void WMSetColorWellColor(WMColorWell *cPtr, WMColor *color);

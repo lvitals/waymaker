@@ -1073,6 +1073,50 @@ static void otherClicked(WMWidget *w, void *data)
 	otherClicks++;
 }
 
+/*
+ * A detent at 50 (one pixel a value): the knob holds there while the pointer
+ * is near, every value around is still reached, and it is marked on the track.
+ */
+static void testSliderDetent(void)
+{
+	WMSlider *s;
+	int x, mid = 1 + 10 + 50, last, skipped = 0;
+	uint32_t onMark, offMark;
+
+	newWindow(300, 100);
+	s = WMCreateSlider(win);
+	WMMoveWidget(s, 10, 10);
+	WMResizeWidget(s, 122, 16);	/* 100 pixels of travel */
+	WMSetSliderRange(s, 0, 100);
+	WMSetSliderDetent(s, 50);
+	WMSetSliderValue(s, 0);
+	showWindow();
+	onMark = tPixel(win, 10 + mid, 18);
+	offMark = tPixel(win, 10 + mid + 20, 18);
+	CHECK(onMark != offMark);
+
+	tPress(s, 11, 8, Button1);
+	for (x = 11, last = 0; x <= 111; x++) {
+		tMotion(s, x, 8, Button1Mask);
+		if (WMGetSliderValue(s) > last + 2 || WMGetSliderValue(s) < last)
+			skipped++;
+		last = WMGetSliderValue(s);
+		if (x >= mid - 5 && x <= mid + 5)
+			CHECK_INT(last, 50);
+		else
+			CHECK(last != 50);
+	}
+	CHECK_INT(skipped, 0);
+	CHECK_INT(last, 100);
+	tMotion(s, mid + 20, 8, Button1Mask);
+	CHECK_INT(WMGetSliderValue(s), 70);	/* away from it, under the pointer */
+	WMRemoveSliderDetent(s);
+	tMotion(s, mid + 3, 8, Button1Mask);
+	CHECK_INT(WMGetSliderValue(s), 53);
+	tRelease(s, mid + 3, 8, Button1);
+	closeWindow();
+}
+
 static void testSliderReleaseLost(void)
 {
 	WMSlider *s;
@@ -2160,6 +2204,7 @@ int main(void)
 	RUN(testBox);
 	RUN(testSliderAndProgress);
 	RUN(testSliderTickMarks);
+	RUN(testSliderDetent);
 	RUN(testSliderReleaseLost);
 	RUN(testColorWell);
 	RUN(testScrollView);

@@ -303,6 +303,10 @@ Também `WMGetSliderValue`, `WMGetSliderMinValue`, `WMGetSliderMaxValue`,
 `WMSetSliderKnobThickness`, `WMSetSliderImage`. Um slider é vertical quando é
 mais alto que largo.
 
+`WMSetSliderDetent(s, 64)` marca um valor de destaque (o padrão): um traço
+discreto no trilho, onde o botão arrastado resiste por alguns pixels.
+`WMRemoveSliderDetent` o retira.
+
 ```c
 WMProgressIndicator *p = WMCreateProgressIndicator(row);
 WMSetProgressIndicatorMinValue(p, 0);

@@ -800,14 +800,8 @@ msgstr "חלונות חדשים גדלים מהמרכז שלהם"
 msgid "Size of the icons"
 msgstr "גודל הסמלים"
 
-msgid "Default size (monitors without their own)"
-msgstr "גודל ברירת המחדל (צגים ללא גודל משלהם)"
-
 msgid "On the monitor"
 msgstr "בצג"
-
-msgid "Use the default size on this monitor"
-msgstr "שימוש בגודל ברירת המחדל בצג זה"
 
 msgid "Size of the docks on this monitor"
 msgstr "גודל המעגנים בצג זה"

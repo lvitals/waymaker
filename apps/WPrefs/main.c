@@ -920,14 +920,12 @@ static Option options[] = {
 	  NULL, NULL, NULL, NULL, 0 },
 	/*
 	 * The size of the docks' icons on each monitor (MonitorIconSizes, by the
-	 * monitor's identity), IconSize on those without one: the monitor, and what
-	 * it has; MonitorIconSizes itself has no row (no frame).
+	 * monitor's identity): the monitor, and what it has. On the mark of its
+	 * slider it is the default, IconSize, which the monitors without one of
+	 * their own have. MonitorIconSizes and IconSize have no row (no frame).
 	 */
-	{ S_ICONS, "IconSize", N_("Default size (monitors without their own)"), "64", SLIDER, NULL, NULL,
-	  N_("Size of the icons"), NULL, NULL, NULL, NULL, 0 },
+	{ S_ICONS, "IconSize", N_("Size of the icons"), "64", PLIST, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 },
 	{ S_ICONS, "IconSizeMonitor", N_("On the monitor"), "", CHOICE, iconMonitorChoices, iconMonitorTitles,
-	  N_("Size of the icons"), NULL, NULL, NULL, NULL, 0 },
-	{ S_ICONS, "IconSizeDefaultShown", N_("Use the default size on this monitor"), "YES", SWITCH, NULL, NULL,
 	  N_("Size of the icons"), NULL, NULL, NULL, NULL, 0 },
 	{ S_ICONS, "MonitorIconSizeShown", N_("Size of the docks on this monitor"), "64", SLIDER, NULL, NULL,
 	  N_("Size of the icons"), NULL, NULL, NULL, NULL, 0 },
@@ -1927,8 +1925,7 @@ static void drawWorkspaceTile(int current, int count)
 static Bool pageOnlyKey(const char *key)
 {
 	return strcmp(key, "ClipBehaviorWorkspace") == 0 || strcmp(key, "ClipBehaviorShown") == 0 ||
-		strcmp(key, "IconSizeMonitor") == 0 || strcmp(key, "IconSizeDefaultShown") == 0 ||
-		strcmp(key, "MonitorIconSizeShown") == 0;
+		strcmp(key, "IconSizeMonitor") == 0 || strcmp(key, "MonitorIconSizeShown") == 0;
 }
 
 /* a value of the page's own: nothing to save or revert */
@@ -1975,16 +1972,23 @@ static int iconSizeIn(WMPropList *entry)
 	return size <= 0 ? 0 : size < 24 ? 24 : size > 256 ? 256 : size;
 }
 
-/* the rows of the monitor chosen: what it has, or the default */
+/* the size of the monitors without one of their own: the mark on the slider */
+static int defaultIconSize(void)
+{
+	int size = atoi(optionByKey("IconSize")->value);
+
+	return size < 24 ? 24 : size > 256 ? 256 : size;	/* as the compositor reads it */
+}
+
+/* the row of the monitor chosen: the size it has, or the default */
 static void showIconSizes(void)
 {
-	Option *mon = optionByKey("IconSizeMonitor"), *def = optionByKey("IconSizeDefaultShown");
-	Option *shown = optionByKey("MonitorIconSizeShown");
+	Option *mon = optionByKey("IconSizeMonitor"), *shown = optionByKey("MonitorIconSizeShown");
 	WMPropList *all, *k;
 	int size = 0;
 	char text[16];
 
-	if (mon == NULL || def == NULL || shown == NULL)
+	if (mon == NULL || shown == NULL)
 		return;
 	all = monitorIconSizes();
 	if (all && *mon->value) {
@@ -1994,43 +1998,48 @@ static void showIconSizes(void)
 	}
 	if (all)
 		WMReleasePropList(all);
-	setPageValue(def, size ? "NO" : "YES");
-	snprintf(text, sizeof(text), "%d", size ? size : atoi(optionByKey("IconSize")->value));
+	snprintf(text, sizeof(text), "%d", size ? size : defaultIconSize());
 	setPageValue(shown, text);
-	if (def->widget) {
-		WMSetButtonSelected((WMButton *)def->widget, isYes(def->value));
-		WMSetButtonEnabled((WMButton *)def->widget, *mon->value != 0);
+	if (shown->widget) {
+		if (*mon->value)
+			WMSetSliderDetent((WMSlider *)shown->widget, defaultIconSize());
+		else
+			WMRemoveSliderDetent((WMSlider *)shown->widget);	/* it is the default that it sets */
 	}
 	showSliderValue(shown);
 }
 
-/* the rows changed: MonitorIconSizes with this monitor's size, or without it (the default) */
-static void setIconSize(Bool own)
+/*
+ * The slider moved: MonitorIconSizes with this monitor's size, or without it
+ * on the default. No monitor known (no Waymaker running): the default itself.
+ */
+static void setIconSize(void)
 {
 	Option *o = optionByKey("MonitorIconSizes"), *mon = optionByKey("IconSizeMonitor");
+	const char *size = optionByKey("MonitorIconSizeShown")->value;
 	WMPropList *all, *k, *v;
 	char *d;
 
-	if (o == NULL || mon == NULL)
+	if (*mon->value == 0) {
+		setValue(optionByKey("IconSize"), size);
 		return;
-	if (*mon->value) {
-		all = monitorIconSizes();
-		if (all == NULL)
-			all = WMCreatePLDictionary(NULL, NULL);
-		k = WMCreatePLString(mon->value);
-		if (own) {
-			v = WMCreatePLString(optionByKey("MonitorIconSizeShown")->value);
-			WMPutInPLDictionary(all, k, v);
-			WMReleasePropList(v);
-		} else {
-			WMRemoveFromPLDictionary(all, k);
-		}
-		WMReleasePropList(k);
-		d = WMGetPropListDescription(all, False);
-		setValue(o, d);
-		wfree(d);
-		WMReleasePropList(all);
 	}
+	all = monitorIconSizes();
+	if (all == NULL)
+		all = WMCreatePLDictionary(NULL, NULL);
+	k = WMCreatePLString(mon->value);
+	if (atoi(size) != defaultIconSize()) {
+		v = WMCreatePLString(size);
+		WMPutInPLDictionary(all, k, v);
+		WMReleasePropList(v);
+	} else {
+		WMRemoveFromPLDictionary(all, k);
+	}
+	WMReleasePropList(k);
+	d = WMGetPropListDescription(all, False);
+	setValue(o, d);
+	wfree(d);
+	WMReleasePropList(all);
 	showIconSizes();
 }
 
@@ -2621,10 +2630,6 @@ static void switchChanged(WMWidget *w, void *data)
 	Bool on = WMGetButtonSelected((WMButton *)w) != 0;
 
 	setValue(o, (o->kind == NOT_SWITCH ? !on : on) ? "YES" : "NO");
-	if (strcmp(o->key, "IconSizeDefaultShown") == 0) {
-		setIconSize(!on);
-		return;
-	}
 	tryOptionChanged(o);
 	if (strcmp(o->key, "DynamicWorkspaces") == 0 && !isYes(o->value) && workspacesNow() > 0) {
 		/* no more dynamic ones: the count is what there is now, not the one chosen before */
@@ -2848,7 +2853,6 @@ static const struct {
 	{ "DockRevealDelay", 0, 2000, 50, 1, "ms" },
 	{ "DockHideDelay", 0, 2000, 50, 1, "ms" },
 	{ "DockMarkGlow", 0, 100, 5, 1, "%" },
-	{ "IconSize", 24, 256, 8, 1, N_("pixels") },
 	{ "MonitorIconSizeShown", 24, 256, 8, 1, N_("pixels") },
 	{ "DoubleClickTime", 100, 1000, 25, 1, "ms" },
 	{ "MouseSpeed", 0, 40, 1, 10, "" },
@@ -2919,9 +2923,10 @@ static void sliderChanged(WMWidget *w, void *data)
 
 	if (s < 0)
 		return;
-	/* on its steps */
-	v = sliderSpecs[s].min + ((v - sliderSpecs[s].min + sliderSpecs[s].step / 2) / sliderSpecs[s].step) *
-		sliderSpecs[s].step;
+	/* on its steps (the default size may be between two) */
+	if (strcmp(o->key, "MonitorIconSizeShown") != 0 || v != defaultIconSize())
+		v = sliderSpecs[s].min + ((v - sliderSpecs[s].min + sliderSpecs[s].step / 2) / sliderSpecs[s].step) *
+			sliderSpecs[s].step;
 	if (sliderSpecs[s].scale > 1)
 		snprintf(text, sizeof(text), "%.1f", (double)v / sliderSpecs[s].scale);
 	else
@@ -2929,9 +2934,7 @@ static void sliderChanged(WMWidget *w, void *data)
 	setValue(o, text);
 	showSliderValue(o);
 	if (strcmp(o->key, "MonitorIconSizeShown") == 0)
-		setIconSize(True);
-	else if (strcmp(o->key, "IconSize") == 0)
-		showIconSizes();	/* the monitors with the default */
+		setIconSize();
 }
 
 static void numberChanged(void *observer, WMNotification *n)

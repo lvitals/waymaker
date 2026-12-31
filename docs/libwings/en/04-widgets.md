@@ -301,6 +301,10 @@ Also `WMGetSliderValue`, `WMGetSliderMinValue`, `WMGetSliderMaxValue`,
 `WMSetSliderKnobThickness`, `WMSetSliderImage`. A slider is vertical when
 it is taller than wide.
 
+`WMSetSliderDetent(s, 64)` marks a value that stands out (the default): a faint
+line on the track, where a knob dragged over it holds for a few pixels.
+`WMRemoveSliderDetent` takes it away.
+
 ```c
 WMProgressIndicator *p = WMCreateProgressIndicator(row);
 WMSetProgressIndicatorMinValue(p, 0);
