@@ -3178,3 +3178,630 @@ msgstr "החלונות מחליקים למקומם החדש בעת ההחלפה"
 
 msgid "Another selection color for the group of the focused window"
 msgstr "צבע בחירה אחר לקבוצה של החלון הפעיל"
+
+msgid "Monitor of the login screen, for everyone (asks an administrator)"
+msgstr "הצג של מסך הכניסה, לכולם (דורש מנהל מערכת)"
+
+msgid "The one the pointer goes to"
+msgstr "הצג שאליו עובר הסמן"
+
+msgid "The login manager (wdm) is not installed: there is no login screen to change."
+msgstr "מנהל הכניסה (wdm) אינו מותקן: אין מסך כניסה לשנות."
+
+msgid "The monitor of the login screen was not changed: it needs an administrator's password."
+msgstr "הצג של מסך הכניסה לא שונה: נדרשת סיסמה של מנהל מערכת."
+
+msgid "PNG"
+msgstr "PNG"
+
+msgid "JPEG"
+msgstr "JPEG"
+
+msgid "PPM"
+msgstr "PPM"
+
+msgid "Brush"
+msgstr "מברשת"
+
+msgid "Text"
+msgstr "טקסט"
+
+msgid "Rectangle"
+msgstr "מלבן"
+
+msgid "Ellipse"
+msgstr "אליפסה"
+
+msgid "Arrow"
+msgstr "חץ"
+
+msgid "Line"
+msgstr "קו"
+
+msgid "Blur"
+msgstr "טשטוש"
+
+msgid "Crop"
+msgstr "חיתוך"
+
+msgid "Highlighter"
+msgstr "מדגיש"
+
+msgid "Numbered step"
+msgstr "שלב ממוספר"
+
+msgid "Pixelate"
+msgstr "פיקסול"
+
+msgid "The last one used"
+msgstr "האחרונה שהייתה בשימוש"
+
+msgid "maximize snap tile placement move resize drag edge resistance attraction title bar buttons close minimize modern scroll bar scrollbar scroller classic"
+msgstr "הגדלה הצמדה ריצוף מיקום הזזה שינוי גודל גרירה קצה התנגדות משיכה פס כותרת כפתורים סגירה מזעור מודרני פס גלילה קלאסי"
+
+msgid "click to focus sloppy follow pointer raise active window"
+msgstr "לחיצה מיקוד מעקב סמן העלאה חלון פעיל"
+
+msgid "virtual desktops workspace map border name number count how many add remove dynamic"
+msgstr "שולחנות עבודה וירטואליים סביבות עבודה מפה גבול שם מספר כמות כמה הוספה הסרה דינמי"
+
+msgid "corner edge pointer action screen"
+msgstr "פינה קצה סמן פעולה מסך"
+
+msgid "window list submenu scroll vi keys root menu"
+msgstr "רשימת חלונות תפריט משנה גלילה vi מקשים תפריט ראשי"
+
+msgid "edit menu entries launcher items applications root menu editor"
+msgstr "עריכה תפריט רשומות משגר פריטים יישומים תפריט ראשי עורך"
+
+msgid "clip autohide launcher running indicator monitor icon logo command shortcut waymaker"
+msgstr "clip הסתרה אוטומטית משגר פועל מחוון צג סמל לוגו פקודה קיצור דרך waymaker"
+
+msgid "Icons"
+msgstr "סמלים"
+
+msgid "appicon icon yard size position single click launch"
+msgstr "סמל יישום סמל אזור גודל מיקום לחיצה אחת הפעלה"
+
+msgid "monitor screen resolution refresh rate scale orientation rotate primary arrange hidpi"
+msgstr "צג מסך רזולוציה קצב רענון קנה מידה כיוון סיבוב ראשי סידור hidpi"
+
+msgid "background wallpaper picture color fill zoom stretch center tile"
+msgstr "רקע טפט תמונה צבע מילוי זום מתיחה מרכז ריצוף"
+
+msgid "title bar gradient texture color menu icon background frame border justify"
+msgstr "פס כותרת מעבר צבע טקסטורה צבע תפריט סמל רקע מסגרת גבול יישור"
+
+msgid "style dark light theme gtk kde colors look accent interface rounded corners shadow menu translucency"
+msgstr "סגנון כהה בהיר ערכת נושא gtk kde צבעים מראה הדגשה ממשק פינות מעוגלות צל תפריט שקיפות"
+
+msgid "font text size typeface monospace bold title"
+msgstr "גופן טקסט גודל רוחב קבוע מודגש כותרת"
+
+msgid "pointer speed acceleration double click left handed wheel scroll buttons move resize modifier shake find cursor bigger"
+msgstr "סמן מהירות האצה לחיצה כפולה שמאלי גלגלת גלילה כפתורים הזזה שינוי גודל מקש צירוף ניעור מציאה סמן גדול יותר"
+
+msgid "trackpad tap click gesture swipe pinch fingers scroll natural"
+msgstr "משטח מגע הקשה לחיצה מחווה החלקה צביטה אצבעות גלילה טבעית"
+
+msgid "touch tablet fingers on-screen virtual keyboard osk tap hold"
+msgstr "מגע טאבלט אצבעות מקלדת על המסך וירטואלית osk הקשה החזקה"
+
+msgid "layout input source xkb compose key repeat delay rate variant model"
+msgstr "פריסה קלט מקור xkb compose מקש חזרה השהיה קצב גרסה דגם"
+
+msgid "Effects"
+msgstr "אפקטים"
+
+msgid "Effects Preferences"
+msgstr "העדפות אפקטים"
+
+msgid "animation zoom shade superfluous balloon tooltip bounce urgent speed"
+msgstr "הנפשה זום גלילת חלון מיותר בועה תיאור קפיצה דחוף מהירות"
+
+msgid "Keyboard Shortcuts"
+msgstr "קיצורי מקלדת"
+
+msgid "keys hotkeys bindings accelerators custom command capture mod modifier super alt"
+msgstr "מקשים קיצורים צירופים מותאם אישית פקודה לכידה mod מקש צירוף super alt"
+
+msgid "Search Paths"
+msgstr "נתיבי חיפוש"
+
+msgid "directories folders icon pixmap path"
+msgstr "ספריות תיקיות סמל תמונה נתיב"
+
+msgid "Region and Language"
+msgstr "אזור ושפה"
+
+msgid "language locale translation country idiom"
+msgstr "שפה אזור תרגום מדינה"
+
+msgid "Sound"
+msgstr "צליל"
+
+msgid "Sound Preferences"
+msgstr "העדפות צליל"
+
+msgid "About"
+msgstr "אודות"
+
+msgid "About Waymaker"
+msgstr "אודות Waymaker"
+
+msgid "version system information credits license authors computer memory processor"
+msgstr "גרסה מערכת מידע תודות רישיון מחברים מחשב זיכרון מעבד"
+
+msgid "Screenshots"
+msgstr "צילומי מסך"
+
+msgid "Screenshot Preferences"
+msgstr "העדפות צילומי מסך"
+
+msgid "screenshot capture print screen wmshot picture save folder format jpeg png editor draw annotate share upload ocr text record"
+msgstr "צילום מסך לכידה הדפסת מסך wmshot תמונה שמירה תיקייה תבנית jpeg png עורך ציור הערות שיתוף העלאה ocr טקסט הקלטה"
+
+msgid "Users"
+msgstr "משתמשים"
+
+msgid "user account picture avatar photo face name password login screen session automatic sign in add new remove delete administrator people"
+msgstr "משתמש חשבון תמונה אווטאר צילום פנים שם סיסמה מסך כניסה הפעלה אוטומטית הוספה חדש הסרה מחיקה מנהל מערכת אנשים"
+
+msgid "The icon of the main tile"
+msgstr "הסמל של האריח הראשי"
+
+msgid "A click on the main tile"
+msgstr "לחיצה על האריח הראשי"
+
+msgid "The command of the main tile"
+msgstr "הפקודה של האריח הראשי"
+
+msgid "Record the screen (the file comes last)"
+msgstr "הקלטת המסך (הקובץ בא בסוף)"
+
+msgid "Folder"
+msgstr "תיקייה"
+
+msgid "Saving"
+msgstr "שמירה"
+
+msgid "File name (strftime)"
+msgstr "שם הקובץ (strftime)"
+
+msgid "Format"
+msgstr "תבנית"
+
+msgid "JPEG quality"
+msgstr "איכות JPEG"
+
+msgid "Say so when a picture is saved (with Open, Edit, Show in Folder)"
+msgstr "הודעה כאשר תמונה נשמרת (עם פתיחה, עריכה, הצגה בתיקייה)"
+
+msgid "Save when the editor is closed"
+msgstr "שמירה עם סגירת העורך"
+
+msgid "Close the editor once saved or copied"
+msgstr "סגירת העורך אחרי שמירה או העתקה"
+
+msgid "The pointer in the picture"
+msgstr "הסמן בתמונה"
+
+msgid "Capturing"
+msgstr "צילום"
+
+msgid "A part dragged keeps its handles until Return takes it"
+msgstr "חלק שסומן שומר על הידיות שלו עד שמקש Enter מצלם אותו"
+
+msgid "The tool at first"
+msgstr "הכלי בהתחלה"
+
+msgid "The editor"
+msgstr "העורך"
+
+msgid "The font of the texts"
+msgstr "הגופן של הטקסטים"
+
+msgid "Texts edged in a contrasting color"
+msgstr "טקסטים עם שוליים בצבע מנוגד"
+
+msgid "Filled rectangles and ellipses"
+msgstr "מלבנים ואליפסות מלאים"
+
+msgid "Translucent paints"
+msgstr "צבעים שקופים למחצה"
+
+msgid "How see-through"
+msgstr "מידת השקיפות"
+
+msgid "Your color"
+msgstr "הצבע שלך"
+
+msgid "The rows of buttons (Ctrl+B)"
+msgstr "שורות הכפתורים (Ctrl+B)"
+
+msgid "Share with (%f: the file)"
+msgstr "שיתוף באמצעות (%f: הקובץ)"
+
+msgid "Sharing and text"
+msgstr "שיתוף וטקסט"
+
+msgid "Languages of the text read: check one or more (none checked: English)"
+msgstr "שפות הטקסט הנקרא: יש לסמן אחת או יותר (ללא סימון: אנגלית)"
+
+msgid "Session at login"
+msgstr "הפעלה בכניסה"
+
+msgid "Signing In"
+msgstr "כניסה"
+
+msgid "Sign in as you when the computer starts, without a password (asks an administrator)"
+msgstr "כניסה בשמך כשהמחשב עולה, ללא סיסמה (דורש מנהל מערכת)"
+
+msgid "Select"
+msgstr "בחירה"
+
+msgid "Screenshots Folder"
+msgstr "תיקיית צילומי המסך"
+
+msgid "English"
+msgstr "אנגלית"
+
+msgid "Portuguese"
+msgstr "פורטוגזית"
+
+msgid "Spanish"
+msgstr "ספרדית"
+
+msgid "French"
+msgstr "צרפתית"
+
+msgid "German"
+msgstr "גרמנית"
+
+msgid "Italian"
+msgstr "איטלקית"
+
+msgid "Dutch"
+msgstr "הולנדית"
+
+msgid "Polish"
+msgstr "פולנית"
+
+msgid "Russian"
+msgstr "רוסית"
+
+msgid "Ukrainian"
+msgstr "אוקראינית"
+
+msgid "Turkish"
+msgstr "טורקית"
+
+msgid "Greek"
+msgstr "יוונית"
+
+msgid "Hebrew"
+msgstr "עברית"
+
+msgid "Arabic"
+msgstr "ערבית"
+
+msgid "Hindi"
+msgstr "הינדי"
+
+msgid "Japanese"
+msgstr "יפנית"
+
+msgid "Korean"
+msgstr "קוריאנית"
+
+msgid "Chinese (simplified)"
+msgstr "סינית (מפושטת)"
+
+msgid "Chinese (traditional)"
+msgstr "סינית (מסורתית)"
+
+msgid "Orientation and script"
+msgstr "כיוון וכתב"
+
+msgid "Math equations"
+msgstr "משוואות מתמטיות"
+
+msgid "Choose..."
+msgstr "בחירה..."
+
+msgid "Click to choose the color in the color panel."
+msgstr "יש ללחוץ כדי לבחור את הצבע בלוח הצבעים."
+
+msgid "%d fingers on the screen"
+msgstr "%d אצבעות על המסך"
+
+msgid "A finger on the screen"
+msgstr "אצבע אחת על המסך"
+
+msgid "Two fingers scrolling"
+msgstr "גלילה בשתי אצבעות"
+
+msgid "Dragging"
+msgstr "גרירה"
+
+msgid "Held: the right button (a menu)"
+msgstr "החזקה: הכפתור הימני (תפריט)"
+
+msgid "Wheel tilted left"
+msgstr "הגלגלת מוטה שמאלה"
+
+msgid "Wheel tilted right"
+msgstr "הגלגלת מוטה ימינה"
+
+msgid "One finger: the left button"
+msgstr "אצבע אחת: הכפתור השמאלי"
+
+msgid "Two fingers: the right button"
+msgstr "שתי אצבעות: הכפתור הימני"
+
+msgid "Three fingers: the middle button"
+msgstr "שלוש אצבעות: הכפתור האמצעי"
+
+msgid "Click the buttons, double click the target, turn the wheel."
+msgstr "יש ללחוץ על הכפתורים, ללחוץ פעמיים על המטרה ולסובב את הגלגלת."
+
+msgid "Tap with one, two or three fingers, double tap the target, scroll with two."
+msgstr "יש להקיש באצבע אחת, בשתיים או בשלוש, להקיש פעמיים על המטרה ולגלול בשתיים."
+
+msgid "Touch the tablet with your fingers: tap, double tap the target, hold, drag the page."
+msgstr "יש לגעת בטאבלט באצבעות: להקיש, להקיש פעמיים על המטרה, להחזיק, לגרור את הדף."
+
+msgid "Touch here to type"
+msgstr "יש לגעת כאן כדי להקליד"
+
+msgid "Picture"
+msgstr "תמונה"
+
+msgid "That picture could not be read or saved."
+msgstr "לא ניתן היה לקרוא או לשמור את התמונה הזאת."
+
+msgid "Your Picture"
+msgstr "התמונה שלך"
+
+msgid "The name was not changed."
+msgstr "השם לא שונה."
+
+msgid "Type the new password."
+msgstr "יש להקליד את הסיסמה החדשה."
+
+msgid "The new passwords are not the same."
+msgstr "הסיסמאות החדשות אינן זהות."
+
+msgid "Password"
+msgstr "סיסמה"
+
+msgid "Your password was changed."
+msgstr "הסיסמה שלך שונתה."
+
+msgid "Change Password"
+msgstr "שינוי סיסמה"
+
+msgid "Current password"
+msgstr "סיסמה נוכחית"
+
+msgid "New password"
+msgstr "סיסמה חדשה"
+
+msgid "The new password again"
+msgstr "הסיסמה החדשה שוב"
+
+msgid "Change"
+msgstr "שינוי"
+
+msgid "A login name: small letters, digits, _ and -, a letter first."
+msgstr "שם כניסה: אותיות קטנות, ספרות, _ ו-, אות בהתחלה."
+
+msgid "Type a password, or let it be chosen at the first login."
+msgstr "יש להקליד סיסמה, או לאפשר לבחור אותה בכניסה הראשונה."
+
+msgid "Type the password again."
+msgstr "יש להקליד שוב את הסיסמה."
+
+msgid "The passwords are not the same."
+msgstr "הסיסמאות אינן זהות."
+
+msgid "That account is not there any more."
+msgstr "החשבון הזה כבר לא קיים."
+
+msgid "The account was not changed."
+msgstr "החשבון לא שונה."
+
+msgid "The account was made, but its picture was not set."
+msgstr "החשבון נוצר, אבל התמונה שלו לא נקבעה."
+
+msgid "The account was not made."
+msgstr "החשבון לא נוצר."
+
+msgid "Add User"
+msgstr "הוספת משתמש"
+
+msgid "Full name"
+msgstr "שם מלא"
+
+msgid "Login name"
+msgstr "שם כניסה"
+
+msgid "Choose a Picture File..."
+msgstr "בחירת קובץ תמונה..."
+
+msgid "No Picture"
+msgstr "ללא תמונה"
+
+msgid "Administrator (may change the system)"
+msgstr "מנהל מערכת (יכול לשנות את המערכת)"
+
+msgid "The password chosen at the first login"
+msgstr "הסיסמה נבחרת בכניסה הראשונה"
+
+msgid "The password again"
+msgstr "הסיסמה שוב"
+
+msgid "Edit User"
+msgstr "עריכת משתמש"
+
+msgid "Login name (kept)"
+msgstr "שם כניסה (נשמר)"
+
+msgid "New password (empty: the password is kept)"
+msgstr "סיסמה חדשה (ריק: הסיסמה נשמרת)"
+
+msgid "Remove User"
+msgstr "הסרת משתמש"
+
+msgid "The account was not removed."
+msgstr "החשבון לא הוסר."
+
+msgid "Remove the account of %s (%s)? Its files can be deleted with it, or kept in %s."
+msgstr "להסיר את החשבון של %s (%s)? אפשר למחוק איתו את הקבצים שלו, או לשמור אותם ב־%s."
+
+msgid "Delete Files"
+msgstr "מחיקת הקבצים"
+
+msgid "Keep Files"
+msgstr "שמירת הקבצים"
+
+msgid "Your Account"
+msgstr "החשבון שלך"
+
+msgid "Change Name"
+msgstr "שינוי שם"
+
+msgid "Login name: %s"
+msgstr "שם כניסה: %s"
+
+msgid "Change Password..."
+msgstr "שינוי סיסמה..."
+
+msgid "Other People"
+msgstr "אנשים אחרים"
+
+msgid "No one else has an account on this computer."
+msgstr "לאף אחד אחר אין חשבון במחשב הזה."
+
+msgid "Add User..."
+msgstr "הוספת משתמש..."
+
+msgid "Edit User..."
+msgstr "עריכת משתמש..."
+
+msgid "Remove User..."
+msgstr "הסרת משתמש..."
+
+msgid "Runs a command"
+msgstr "מפעיל פקודה"
+
+msgid "Opens the main menu"
+msgstr "פותח את התפריט הראשי"
+
+msgid "A double click still hides the docked icons."
+msgstr "לחיצה כפולה עדיין מסתירה את הסמלים המעוגנים."
+
+msgid "WPrefs about: who made Waymaker, its version, the computer."
+msgstr "WPrefs about: מי יצר את Waymaker, הגרסה שלו, המחשב."
+
+msgid "Main Tile"
+msgstr "אריח ראשי"
+
+msgid "Add an Image"
+msgstr "הוספת תמונה"
+
+msgid "That image could not be read."
+msgstr "לא ניתן היה לקרוא את התמונה הזאת."
+
+msgid "That image could not be copied."
+msgstr "לא ניתן היה להעתיק את התמונה הזאת."
+
+msgid "That image could not be removed."
+msgstr "לא ניתן היה להסיר את התמונה הזאת."
+
+msgid "Add an Image..."
+msgstr "הוספת תמונה..."
+
+msgid "A click"
+msgstr "לחיצה"
+
+msgid "The login manager (wdm) is not installed: there is no automatic login."
+msgstr "מנהל הכניסה (wdm) אינו מותקן: אין כניסה אוטומטית."
+
+msgid "The automatic login was not changed: it needs an administrator's password."
+msgstr "הכניסה האוטומטית לא שונתה: נדרשת סיסמה של מנהל מערכת."
+
+msgid "Command (custom and capture shortcuts)"
+msgstr "פקודה (קיצורים מותאמים אישית וקיצורי צילום)"
+
+msgid "Capture, then press the key (Waymaker's own keys too). Mod is the key chosen at the top (Alt when not chosen). None: no key. Default puts back the key it came with. A sign before a shortcut: another has its key too. Add makes a shortcut of your own: a command, or one of Waymaker's actions. A capture key runs its Command: wmshot, builtin (the compositor's own capture) or another program."
+msgstr "לכידה, ואז יש ללחוץ על המקש (גם המקשים של Waymaker עצמו). Mod הוא המקש שנבחר למעלה (Alt אם לא נבחר). ללא: אין מקש. ברירת מחדל מחזירה את המקש המקורי. סימן לפני קיצור: גם לקיצור אחר יש אותו מקש. הוספה יוצרת קיצור משלך: פקודה, או אחת הפעולות של Waymaker. מקש צילום מפעיל את הפקודה שלו: wmshot, builtin (הצילום של המרכיב עצמו) או תוכנית אחרת."
+
+msgid "A desktop environment for Wayland, in the spirit of Window Maker"
+msgstr "סביבת שולחן עבודה ל־Wayland, ברוח Window Maker"
+
+msgid "Version %s"
+msgstr "גרסה %s"
+
+msgid "Credits"
+msgstr "תודות"
+
+msgid "Created by"
+msgstr "נוצר על ידי"
+
+msgid "After Window Maker, by"
+msgstr "בעקבות Window Maker, מאת"
+
+msgid "Alfredo K. Kojima, Dan Pascu and the Window Maker team"
+msgstr "Alfredo K. Kojima, Dan Pascu וצוות Window Maker"
+
+msgid "Widget toolkit"
+msgstr "ספריית פקדים"
+
+msgid "libwings, made for Waymaker"
+msgstr "libwings, נוצרה עבור Waymaker"
+
+msgid "This Computer"
+msgstr "המחשב הזה"
+
+msgid "Operating system"
+msgstr "מערכת הפעלה"
+
+msgid "Kernel"
+msgstr "ליבה"
+
+msgid "Processor"
+msgstr "מעבד"
+
+msgid "Memory"
+msgstr "זיכרון"
+
+msgid "Graphics"
+msgstr "גרפיקה"
+
+msgid "Disk"
+msgstr "דיסק"
+
+msgid "Wayland (Waymaker %s)"
+msgstr "Wayland (Waymaker %s)"
+
+msgid "Windowing system"
+msgstr "מערכת חלונות"
+
+msgid "No results"
+msgstr "אין תוצאות"
+
+msgid "Search"
+msgstr "חיפוש"
+
+msgid "Type what you are looking for: a page, an option, a word of it."
+msgstr "יש להקליד את מה שמחפשים: דף, אפשרות, מילה מתוכה."
+
+msgid "The command that opens this page: in a terminal, a key shortcut, a menu or the dock."
+msgstr "הפקודה שפותחת את הדף הזה: במסוף, בקיצור מקלדת, בתפריט או ב־Dock."
+
+msgid "Usage: WPrefs [PAGE]\n       WPrefs --section PAGE\n       WPrefs --list\n       WPrefs --find WORDS\nOpens the preferences of Waymaker on PAGE; when they are open already, they show PAGE.\n\nPages:\n"
+msgstr "שימוש: WPrefs [PAGE]\n       WPrefs --section PAGE\n       WPrefs --list\n       WPrefs --find WORDS\nפותח את ההעדפות של Waymaker בדף PAGE; אם הן כבר פתוחות, הן מציגות את PAGE.\n\nדפים:\n"
+
+msgid "WPrefs: no page \"%s\". The pages:\n"
+msgstr "WPrefs: אין דף \"%s\". הדפים:\n"

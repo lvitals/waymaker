@@ -5,8 +5,18 @@
   <vendor>Waymaker</vendor>
   <action id="org.waymaker.wdm.autologin">
     <description>Sign in automatically when the computer starts</description>
+    <description xml:lang="de">Beim Start des Computers automatisch anmelden</description>
+    <description xml:lang="es">Iniciar sesión automáticamente al arrancar el equipo</description>
+    <description xml:lang="fr">Ouvrir la session automatiquement au démarrage de l’ordinateur</description>
+    <description xml:lang="he">כניסה אוטומטית כשהמחשב עולה</description>
+    <description xml:lang="ja">コンピューターの起動時に自動的にログインする</description>
     <description xml:lang="pt_BR">Entrar automaticamente quando o computador iniciar</description>
     <message>Authentication is required to sign in automatically when the computer starts</message>
+    <message xml:lang="de">Zur automatischen Anmeldung beim Start des Computers ist eine Authentifizierung erforderlich</message>
+    <message xml:lang="es">Se requiere autenticación para iniciar sesión automáticamente al arrancar el equipo</message>
+    <message xml:lang="fr">Une authentification est requise pour ouvrir la session automatiquement au démarrage de l’ordinateur</message>
+    <message xml:lang="he">נדרש אימות כדי להיכנס אוטומטית כשהמחשב עולה</message>
+    <message xml:lang="ja">コンピューターの起動時に自動的にログインするには認証が必要です</message>
     <message xml:lang="pt_BR">É necessária autenticação para entrar automaticamente quando o computador iniciar</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
@@ -18,8 +28,18 @@
   </action>
   <action id="org.waymaker.wdm.loginmonitor">
     <description>Choose the monitor of the login screen</description>
+    <description xml:lang="de">Den Bildschirm der Anmeldung wählen</description>
+    <description xml:lang="es">Elegir el monitor de la pantalla de inicio de sesión</description>
+    <description xml:lang="fr">Choisir l’écran de la connexion</description>
+    <description xml:lang="he">בחירת הצג של מסך הכניסה</description>
+    <description xml:lang="ja">ログイン画面のモニターを選択する</description>
     <description xml:lang="pt_BR">Escolher o monitor da tela de login</description>
     <message>Authentication is required to change the monitor of the login screen</message>
+    <message xml:lang="de">Zum Ändern des Bildschirms der Anmeldung ist eine Authentifizierung erforderlich</message>
+    <message xml:lang="es">Se requiere autenticación para cambiar el monitor de la pantalla de inicio de sesión</message>
+    <message xml:lang="fr">Une authentification est requise pour changer l’écran de la connexion</message>
+    <message xml:lang="he">נדרש אימות כדי לשנות את הצג של מסך הכניסה</message>
+    <message xml:lang="ja">ログイン画面のモニターを変更するには認証が必要です</message>
     <message xml:lang="pt_BR">É necessária autenticação para mudar o monitor da tela de login</message>
     <defaults>
       <allow_any>auth_admin</allow_any>

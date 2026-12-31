@@ -3835,3 +3835,6 @@ msgstr "Janelas deslizam para os novos lugares ao trocar"
 
 msgid "Another selection color for the group of the focused window"
 msgstr "Outra cor de seleção para o grupo da janela ativa"
+
+msgid "A login name: small letters, digits, _ and -, a letter first."
+msgstr "Nome de login: letras minúsculas, dígitos, _ e -, começando por uma letra."

@@ -3178,3 +3178,630 @@ msgstr "切り替え時にウィンドウを新しい位置へ滑らせる"
 
 msgid "Another selection color for the group of the focused window"
 msgstr "アクティブなウィンドウのグループに別の選択色を付ける"
+
+msgid "Monitor of the login screen, for everyone (asks an administrator)"
+msgstr "ログイン画面のモニター（全員に適用、管理者の認証が必要）"
+
+msgid "The one the pointer goes to"
+msgstr "ポインターの移動先のモニター"
+
+msgid "The login manager (wdm) is not installed: there is no login screen to change."
+msgstr "ログインマネージャー (wdm) がインストールされていないため、変更するログイン画面がありません。"
+
+msgid "The monitor of the login screen was not changed: it needs an administrator's password."
+msgstr "ログイン画面のモニターは変更されませんでした。管理者のパスワードが必要です。"
+
+msgid "PNG"
+msgstr "PNG"
+
+msgid "JPEG"
+msgstr "JPEG"
+
+msgid "PPM"
+msgstr "PPM"
+
+msgid "Brush"
+msgstr "ブラシ"
+
+msgid "Text"
+msgstr "テキスト"
+
+msgid "Rectangle"
+msgstr "四角形"
+
+msgid "Ellipse"
+msgstr "楕円"
+
+msgid "Arrow"
+msgstr "矢印"
+
+msgid "Line"
+msgstr "直線"
+
+msgid "Blur"
+msgstr "ぼかし"
+
+msgid "Crop"
+msgstr "切り抜き"
+
+msgid "Highlighter"
+msgstr "蛍光ペン"
+
+msgid "Numbered step"
+msgstr "番号付きの手順"
+
+msgid "Pixelate"
+msgstr "モザイク"
+
+msgid "The last one used"
+msgstr "最後に使用したもの"
+
+msgid "maximize snap tile placement move resize drag edge resistance attraction title bar buttons close minimize modern scroll bar scrollbar scroller classic"
+msgstr "最大化 スナップ タイル 配置 移動 サイズ変更 ドラッグ 端 抵抗 吸着 タイトルバー ボタン 閉じる 最小化 モダン スクロールバー クラシック"
+
+msgid "click to focus sloppy follow pointer raise active window"
+msgstr "クリック フォーカス 追従 ポインター 前面 アクティブ ウィンドウ"
+
+msgid "virtual desktops workspace map border name number count how many add remove dynamic"
+msgstr "仮想デスクトップ ワークスペース マップ 境界 名前 番号 数 いくつ 追加 削除 動的"
+
+msgid "corner edge pointer action screen"
+msgstr "隅 端 ポインター アクション 画面"
+
+msgid "window list submenu scroll vi keys root menu"
+msgstr "ウィンドウ一覧 サブメニュー スクロール vi キー ルートメニュー"
+
+msgid "edit menu entries launcher items applications root menu editor"
+msgstr "メニュー 編集 項目 ランチャー アプリケーション ルートメニュー エディター"
+
+msgid "clip autohide launcher running indicator monitor icon logo command shortcut waymaker"
+msgstr "clip クリップ 自動的に隠す ランチャー 実行中 インジケーター モニター アイコン ロゴ コマンド ショートカット waymaker"
+
+msgid "Icons"
+msgstr "アイコン"
+
+msgid "appicon icon yard size position single click launch"
+msgstr "アプリケーションアイコン アイコン 置き場 サイズ 位置 シングルクリック 起動"
+
+msgid "monitor screen resolution refresh rate scale orientation rotate primary arrange hidpi"
+msgstr "モニター 画面 解像度 リフレッシュレート 拡大率 向き 回転 プライマリ 配置 hidpi"
+
+msgid "background wallpaper picture color fill zoom stretch center tile"
+msgstr "背景 壁紙 画像 色 塗りつぶし ズーム 引き伸ばし 中央 タイル"
+
+msgid "title bar gradient texture color menu icon background frame border justify"
+msgstr "タイトルバー グラデーション テクスチャ 色 メニュー アイコン 背景 枠 境界 揃え"
+
+msgid "style dark light theme gtk kde colors look accent interface rounded corners shadow menu translucency"
+msgstr "スタイル ダーク ライト テーマ gtk kde 色 外観 アクセント インターフェース 角丸 影 メニュー 半透明"
+
+msgid "font text size typeface monospace bold title"
+msgstr "フォント 文字 サイズ 書体 等幅 太字 タイトル"
+
+msgid "pointer speed acceleration double click left handed wheel scroll buttons move resize modifier shake find cursor bigger"
+msgstr "ポインター 速度 加速 ダブルクリック 左利き ホイール スクロール ボタン 移動 サイズ変更 修飾キー 振る 見つける カーソル 大きく"
+
+msgid "trackpad tap click gesture swipe pinch fingers scroll natural"
+msgstr "タッチパッド トラックパッド タップ クリック ジェスチャー スワイプ ピンチ 指 スクロール ナチュラル"
+
+msgid "touch tablet fingers on-screen virtual keyboard osk tap hold"
+msgstr "タッチ タブレット 指 スクリーンキーボード 仮想キーボード osk タップ 長押し"
+
+msgid "layout input source xkb compose key repeat delay rate variant model"
+msgstr "配列 レイアウト 入力 ソース xkb compose キー リピート 遅延 速度 バリアント モデル"
+
+msgid "Effects"
+msgstr "効果"
+
+msgid "Effects Preferences"
+msgstr "効果の設定"
+
+msgid "animation zoom shade superfluous balloon tooltip bounce urgent speed"
+msgstr "アニメーション ズーム 巻き上げ 装飾 吹き出し ツールチップ バウンド 緊急 速度"
+
+msgid "Keyboard Shortcuts"
+msgstr "キーボードショートカット"
+
+msgid "keys hotkeys bindings accelerators custom command capture mod modifier super alt"
+msgstr "キー ホットキー ショートカット 割り当て カスタム コマンド キャプチャ mod 修飾キー super alt"
+
+msgid "Search Paths"
+msgstr "検索パス"
+
+msgid "directories folders icon pixmap path"
+msgstr "ディレクトリ フォルダ アイコン 画像 パス"
+
+msgid "Region and Language"
+msgstr "地域と言語"
+
+msgid "language locale translation country idiom"
+msgstr "言語 ロケール 翻訳 国 地域"
+
+msgid "Sound"
+msgstr "サウンド"
+
+msgid "Sound Preferences"
+msgstr "サウンドの設定"
+
+msgid "About"
+msgstr "情報"
+
+msgid "About Waymaker"
+msgstr "Waymaker について"
+
+msgid "version system information credits license authors computer memory processor"
+msgstr "バージョン システム 情報 クレジット ライセンス 作者 コンピューター メモリー プロセッサー"
+
+msgid "Screenshots"
+msgstr "スクリーンショット"
+
+msgid "Screenshot Preferences"
+msgstr "スクリーンショットの設定"
+
+msgid "screenshot capture print screen wmshot picture save folder format jpeg png editor draw annotate share upload ocr text record"
+msgstr "スクリーンショット キャプチャ 画面 印刷 wmshot 画像 保存 フォルダ 形式 jpeg png エディター 描画 注釈 共有 アップロード ocr テキスト 録画"
+
+msgid "Users"
+msgstr "ユーザー"
+
+msgid "user account picture avatar photo face name password login screen session automatic sign in add new remove delete administrator people"
+msgstr "ユーザー アカウント 画像 アバター 写真 顔 名前 パスワード ログイン画面 セッション 自動ログイン 追加 新規 削除 管理者 人"
+
+msgid "The icon of the main tile"
+msgstr "メインタイルのアイコン"
+
+msgid "A click on the main tile"
+msgstr "メインタイルのクリック"
+
+msgid "The command of the main tile"
+msgstr "メインタイルのコマンド"
+
+msgid "Record the screen (the file comes last)"
+msgstr "画面を録画 (ファイルは最後に付きます)"
+
+msgid "Folder"
+msgstr "フォルダ"
+
+msgid "Saving"
+msgstr "保存"
+
+msgid "File name (strftime)"
+msgstr "ファイル名 (strftime)"
+
+msgid "Format"
+msgstr "形式"
+
+msgid "JPEG quality"
+msgstr "JPEG の品質"
+
+msgid "Say so when a picture is saved (with Open, Edit, Show in Folder)"
+msgstr "画像を保存したら通知する (開く、編集、フォルダに表示付き)"
+
+msgid "Save when the editor is closed"
+msgstr "エディターを閉じるときに保存"
+
+msgid "Close the editor once saved or copied"
+msgstr "保存またはコピーしたらエディターを閉じる"
+
+msgid "The pointer in the picture"
+msgstr "画像にポインターを含める"
+
+msgid "Capturing"
+msgstr "キャプチャ"
+
+msgid "A part dragged keeps its handles until Return takes it"
+msgstr "ドラッグした範囲は Return で確定するまでハンドルを残す"
+
+msgid "The tool at first"
+msgstr "最初のツール"
+
+msgid "The editor"
+msgstr "エディター"
+
+msgid "The font of the texts"
+msgstr "テキストのフォント"
+
+msgid "Texts edged in a contrasting color"
+msgstr "テキストを対照的な色で縁取る"
+
+msgid "Filled rectangles and ellipses"
+msgstr "四角形と楕円を塗りつぶす"
+
+msgid "Translucent paints"
+msgstr "半透明の色"
+
+msgid "How see-through"
+msgstr "透明度"
+
+msgid "Your color"
+msgstr "自分の色"
+
+msgid "The rows of buttons (Ctrl+B)"
+msgstr "ボタンの列 (Ctrl+B)"
+
+msgid "Share with (%f: the file)"
+msgstr "共有に使うコマンド (%f: ファイル)"
+
+msgid "Sharing and text"
+msgstr "共有とテキスト"
+
+msgid "Languages of the text read: check one or more (none checked: English)"
+msgstr "読み取るテキストの言語: 1 つ以上選択 (選択なし: 英語)"
+
+msgid "Session at login"
+msgstr "ログイン時のセッション"
+
+msgid "Signing In"
+msgstr "ログイン"
+
+msgid "Sign in as you when the computer starts, without a password (asks an administrator)"
+msgstr "コンピューターの起動時にパスワードなしで自分としてログイン (管理者の認証が必要)"
+
+msgid "Select"
+msgstr "選択"
+
+msgid "Screenshots Folder"
+msgstr "スクリーンショットのフォルダ"
+
+msgid "English"
+msgstr "英語"
+
+msgid "Portuguese"
+msgstr "ポルトガル語"
+
+msgid "Spanish"
+msgstr "スペイン語"
+
+msgid "French"
+msgstr "フランス語"
+
+msgid "German"
+msgstr "ドイツ語"
+
+msgid "Italian"
+msgstr "イタリア語"
+
+msgid "Dutch"
+msgstr "オランダ語"
+
+msgid "Polish"
+msgstr "ポーランド語"
+
+msgid "Russian"
+msgstr "ロシア語"
+
+msgid "Ukrainian"
+msgstr "ウクライナ語"
+
+msgid "Turkish"
+msgstr "トルコ語"
+
+msgid "Greek"
+msgstr "ギリシャ語"
+
+msgid "Hebrew"
+msgstr "ヘブライ語"
+
+msgid "Arabic"
+msgstr "アラビア語"
+
+msgid "Hindi"
+msgstr "ヒンディー語"
+
+msgid "Japanese"
+msgstr "日本語"
+
+msgid "Korean"
+msgstr "韓国語"
+
+msgid "Chinese (simplified)"
+msgstr "中国語 (簡体字)"
+
+msgid "Chinese (traditional)"
+msgstr "中国語 (繁体字)"
+
+msgid "Orientation and script"
+msgstr "向きと文字体系"
+
+msgid "Math equations"
+msgstr "数式"
+
+msgid "Choose..."
+msgstr "選択..."
+
+msgid "Click to choose the color in the color panel."
+msgstr "クリックしてカラーパネルで色を選びます。"
+
+msgid "%d fingers on the screen"
+msgstr "画面上に %d 本の指"
+
+msgid "A finger on the screen"
+msgstr "画面上に 1 本の指"
+
+msgid "Two fingers scrolling"
+msgstr "2 本指でスクロール中"
+
+msgid "Dragging"
+msgstr "ドラッグ中"
+
+msgid "Held: the right button (a menu)"
+msgstr "長押し: 右ボタン (メニュー)"
+
+msgid "Wheel tilted left"
+msgstr "ホイールを左に傾けました"
+
+msgid "Wheel tilted right"
+msgstr "ホイールを右に傾けました"
+
+msgid "One finger: the left button"
+msgstr "1 本指: 左ボタン"
+
+msgid "Two fingers: the right button"
+msgstr "2 本指: 右ボタン"
+
+msgid "Three fingers: the middle button"
+msgstr "3 本指: 中央ボタン"
+
+msgid "Click the buttons, double click the target, turn the wheel."
+msgstr "ボタンをクリックし、的をダブルクリックし、ホイールを回してください。"
+
+msgid "Tap with one, two or three fingers, double tap the target, scroll with two."
+msgstr "1 本、2 本、3 本の指でタップし、的をダブルタップし、2 本指でスクロールしてください。"
+
+msgid "Touch the tablet with your fingers: tap, double tap the target, hold, drag the page."
+msgstr "指でタブレットに触れてください: タップ、的をダブルタップ、長押し、ページをドラッグ。"
+
+msgid "Touch here to type"
+msgstr "ここに触れて入力"
+
+msgid "Picture"
+msgstr "画像"
+
+msgid "That picture could not be read or saved."
+msgstr "その画像を読み込みまたは保存できませんでした。"
+
+msgid "Your Picture"
+msgstr "自分の画像"
+
+msgid "The name was not changed."
+msgstr "名前は変更されませんでした。"
+
+msgid "Type the new password."
+msgstr "新しいパスワードを入力してください。"
+
+msgid "The new passwords are not the same."
+msgstr "新しいパスワードが一致しません。"
+
+msgid "Password"
+msgstr "パスワード"
+
+msgid "Your password was changed."
+msgstr "パスワードを変更しました。"
+
+msgid "Change Password"
+msgstr "パスワードを変更"
+
+msgid "Current password"
+msgstr "現在のパスワード"
+
+msgid "New password"
+msgstr "新しいパスワード"
+
+msgid "The new password again"
+msgstr "新しいパスワード (確認)"
+
+msgid "Change"
+msgstr "変更"
+
+msgid "A login name: small letters, digits, _ and -, a letter first."
+msgstr "ログイン名: 小文字、数字、_ と -、先頭は英字。"
+
+msgid "Type a password, or let it be chosen at the first login."
+msgstr "パスワードを入力するか、初回ログイン時に決めるようにしてください。"
+
+msgid "Type the password again."
+msgstr "パスワードをもう一度入力してください。"
+
+msgid "The passwords are not the same."
+msgstr "パスワードが一致しません。"
+
+msgid "That account is not there any more."
+msgstr "そのアカウントはもう存在しません。"
+
+msgid "The account was not changed."
+msgstr "アカウントは変更されませんでした。"
+
+msgid "The account was made, but its picture was not set."
+msgstr "アカウントは作成されましたが、画像は設定されませんでした。"
+
+msgid "The account was not made."
+msgstr "アカウントは作成されませんでした。"
+
+msgid "Add User"
+msgstr "ユーザーを追加"
+
+msgid "Full name"
+msgstr "氏名"
+
+msgid "Login name"
+msgstr "ログイン名"
+
+msgid "Choose a Picture File..."
+msgstr "画像ファイルを選択..."
+
+msgid "No Picture"
+msgstr "画像なし"
+
+msgid "Administrator (may change the system)"
+msgstr "管理者 (システムを変更できます)"
+
+msgid "The password chosen at the first login"
+msgstr "パスワードは初回ログイン時に決める"
+
+msgid "The password again"
+msgstr "パスワード (確認)"
+
+msgid "Edit User"
+msgstr "ユーザーを編集"
+
+msgid "Login name (kept)"
+msgstr "ログイン名 (変更されません)"
+
+msgid "New password (empty: the password is kept)"
+msgstr "新しいパスワード (空欄: 変更しない)"
+
+msgid "Remove User"
+msgstr "ユーザーを削除"
+
+msgid "The account was not removed."
+msgstr "アカウントは削除されませんでした。"
+
+msgid "Remove the account of %s (%s)? Its files can be deleted with it, or kept in %s."
+msgstr "%s (%s) のアカウントを削除しますか? ファイルは一緒に削除するか、%s に残すことができます。"
+
+msgid "Delete Files"
+msgstr "ファイルを削除"
+
+msgid "Keep Files"
+msgstr "ファイルを残す"
+
+msgid "Your Account"
+msgstr "自分のアカウント"
+
+msgid "Change Name"
+msgstr "名前を変更"
+
+msgid "Login name: %s"
+msgstr "ログイン名: %s"
+
+msgid "Change Password..."
+msgstr "パスワードを変更..."
+
+msgid "Other People"
+msgstr "他のユーザー"
+
+msgid "No one else has an account on this computer."
+msgstr "このコンピューターに他のアカウントはありません。"
+
+msgid "Add User..."
+msgstr "ユーザーを追加..."
+
+msgid "Edit User..."
+msgstr "ユーザーを編集..."
+
+msgid "Remove User..."
+msgstr "ユーザーを削除..."
+
+msgid "Runs a command"
+msgstr "コマンドを実行"
+
+msgid "Opens the main menu"
+msgstr "メインメニューを開く"
+
+msgid "A double click still hides the docked icons."
+msgstr "ダブルクリックでは今までどおりドックのアイコンが隠れます。"
+
+msgid "WPrefs about: who made Waymaker, its version, the computer."
+msgstr "WPrefs about: Waymaker の作者、バージョン、コンピューター。"
+
+msgid "Main Tile"
+msgstr "メインタイル"
+
+msgid "Add an Image"
+msgstr "画像を追加"
+
+msgid "That image could not be read."
+msgstr "その画像を読み込めませんでした。"
+
+msgid "That image could not be copied."
+msgstr "その画像をコピーできませんでした。"
+
+msgid "That image could not be removed."
+msgstr "その画像を削除できませんでした。"
+
+msgid "Add an Image..."
+msgstr "画像を追加..."
+
+msgid "A click"
+msgstr "クリック"
+
+msgid "The login manager (wdm) is not installed: there is no automatic login."
+msgstr "ログインマネージャー (wdm) がインストールされていないため、自動ログインはありません。"
+
+msgid "The automatic login was not changed: it needs an administrator's password."
+msgstr "自動ログインは変更されませんでした。管理者のパスワードが必要です。"
+
+msgid "Command (custom and capture shortcuts)"
+msgstr "コマンド (カスタムとキャプチャのショートカット)"
+
+msgid "Capture, then press the key (Waymaker's own keys too). Mod is the key chosen at the top (Alt when not chosen). None: no key. Default puts back the key it came with. A sign before a shortcut: another has its key too. Add makes a shortcut of your own: a command, or one of Waymaker's actions. A capture key runs its Command: wmshot, builtin (the compositor's own capture) or another program."
+msgstr "「キャプチャ」の後にキーを押します (Waymaker 自身のキーも可)。Mod は上で選んだキーです (未選択なら Alt)。「なし」: キーなし。「既定」は元のキーに戻します。ショートカットの前の印: 別のものも同じキーを使っています。「追加」で独自のショートカットを作成します: コマンド、または Waymaker のアクション。キャプチャのキーはそのコマンドを実行します: wmshot、builtin (コンポジター自身のキャプチャ)、または別のプログラム。"
+
+msgid "A desktop environment for Wayland, in the spirit of Window Maker"
+msgstr "Window Maker の精神を受け継ぐ Wayland 用デスクトップ環境"
+
+msgid "Version %s"
+msgstr "バージョン %s"
+
+msgid "Credits"
+msgstr "クレジット"
+
+msgid "Created by"
+msgstr "作者"
+
+msgid "After Window Maker, by"
+msgstr "Window Maker に基づく。その作者:"
+
+msgid "Alfredo K. Kojima, Dan Pascu and the Window Maker team"
+msgstr "Alfredo K. Kojima、Dan Pascu と Window Maker チーム"
+
+msgid "Widget toolkit"
+msgstr "ウィジェットツールキット"
+
+msgid "libwings, made for Waymaker"
+msgstr "libwings (Waymaker のために作成)"
+
+msgid "This Computer"
+msgstr "このコンピューター"
+
+msgid "Operating system"
+msgstr "オペレーティングシステム"
+
+msgid "Kernel"
+msgstr "カーネル"
+
+msgid "Processor"
+msgstr "プロセッサー"
+
+msgid "Memory"
+msgstr "メモリー"
+
+msgid "Graphics"
+msgstr "グラフィックス"
+
+msgid "Disk"
+msgstr "ディスク"
+
+msgid "Wayland (Waymaker %s)"
+msgstr "Wayland (Waymaker %s)"
+
+msgid "Windowing system"
+msgstr "ウィンドウシステム"
+
+msgid "No results"
+msgstr "結果なし"
+
+msgid "Search"
+msgstr "検索"
+
+msgid "Type what you are looking for: a page, an option, a word of it."
+msgstr "探しているものを入力してください: ページ、オプション、その中の単語。"
+
+msgid "The command that opens this page: in a terminal, a key shortcut, a menu or the dock."
+msgstr "このページを開くコマンド: 端末、キーボードショートカット、メニュー、ドックで使えます。"
+
+msgid "Usage: WPrefs [PAGE]\n       WPrefs --section PAGE\n       WPrefs --list\n       WPrefs --find WORDS\nOpens the preferences of Waymaker on PAGE; when they are open already, they show PAGE.\n\nPages:\n"
+msgstr "使い方: WPrefs [PAGE]\n       WPrefs --section PAGE\n       WPrefs --list\n       WPrefs --find WORDS\nWaymaker の設定を PAGE で開きます。すでに開いている場合は PAGE を表示します。\n\nページ:\n"
+
+msgid "WPrefs: no page \"%s\". The pages:\n"
+msgstr "WPrefs: ページ \"%s\" はありません。ページ一覧:\n"

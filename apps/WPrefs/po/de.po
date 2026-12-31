@@ -3178,3 +3178,630 @@ msgstr "Fenster gleiten beim Wechsel an ihren neuen Platz"
 
 msgid "Another selection color for the group of the focused window"
 msgstr "Eine andere Auswahlfarbe für die Gruppe des aktiven Fensters"
+
+msgid "Monitor of the login screen, for everyone (asks an administrator)"
+msgstr "Bildschirm der Anmeldung, für alle (fragt einen Administrator)"
+
+msgid "The one the pointer goes to"
+msgstr "Der, auf den der Zeiger geht"
+
+msgid "The login manager (wdm) is not installed: there is no login screen to change."
+msgstr "Der Anmeldemanager (wdm) ist nicht installiert: Es gibt keinen Anmeldebildschirm zu ändern."
+
+msgid "The monitor of the login screen was not changed: it needs an administrator's password."
+msgstr "Der Bildschirm der Anmeldung wurde nicht geändert: Dafür ist das Passwort eines Administrators nötig."
+
+msgid "PNG"
+msgstr "PNG"
+
+msgid "JPEG"
+msgstr "JPEG"
+
+msgid "PPM"
+msgstr "PPM"
+
+msgid "Brush"
+msgstr "Pinsel"
+
+msgid "Text"
+msgstr "Text"
+
+msgid "Rectangle"
+msgstr "Rechteck"
+
+msgid "Ellipse"
+msgstr "Ellipse"
+
+msgid "Arrow"
+msgstr "Pfeil"
+
+msgid "Line"
+msgstr "Linie"
+
+msgid "Blur"
+msgstr "Weichzeichnen"
+
+msgid "Crop"
+msgstr "Zuschneiden"
+
+msgid "Highlighter"
+msgstr "Textmarker"
+
+msgid "Numbered step"
+msgstr "Nummerierter Schritt"
+
+msgid "Pixelate"
+msgstr "Verpixeln"
+
+msgid "The last one used"
+msgstr "Die zuletzt benutzte"
+
+msgid "maximize snap tile placement move resize drag edge resistance attraction title bar buttons close minimize modern scroll bar scrollbar scroller classic"
+msgstr "maximieren einrasten kacheln platzieren verschieben größe ziehen kante widerstand anziehung titelleiste knöpfe schließen minimieren modern bildlaufleiste klassisch"
+
+msgid "click to focus sloppy follow pointer raise active window"
+msgstr "klicken fokus sloppy folgen zeiger anheben aktives fenster"
+
+msgid "virtual desktops workspace map border name number count how many add remove dynamic"
+msgstr "virtuelle arbeitsflächen übersicht rand name nummer anzahl wie viele hinzufügen entfernen dynamisch"
+
+msgid "corner edge pointer action screen"
+msgstr "ecke rand zeiger aktion bildschirm"
+
+msgid "window list submenu scroll vi keys root menu"
+msgstr "fensterliste untermenü bildlauf vi tasten hauptmenü"
+
+msgid "edit menu entries launcher items applications root menu editor"
+msgstr "menü bearbeiten einträge starter elemente anwendungen hauptmenü editor"
+
+msgid "clip autohide launcher running indicator monitor icon logo command shortcut waymaker"
+msgstr "clip automatisch ausblenden starter läuft anzeige bildschirm symbol logo befehl verknüpfung waymaker"
+
+msgid "Icons"
+msgstr "Symbole"
+
+msgid "appicon icon yard size position single click launch"
+msgstr "anwendungssymbol symbol ablage größe position einfacher klick start"
+
+msgid "monitor screen resolution refresh rate scale orientation rotate primary arrange hidpi"
+msgstr "monitor bildschirm auflösung bildwiederholrate skalierung ausrichtung drehen haupt anordnen hidpi"
+
+msgid "background wallpaper picture color fill zoom stretch center tile"
+msgstr "hintergrund hintergrundbild bild farbe füllen zoom strecken zentrieren kacheln"
+
+msgid "title bar gradient texture color menu icon background frame border justify"
+msgstr "titelleiste verlauf textur farbe menü symbol hintergrund rahmen rand ausrichtung"
+
+msgid "style dark light theme gtk kde colors look accent interface rounded corners shadow menu translucency"
+msgstr "stil dunkel hell thema gtk kde farben aussehen akzent oberfläche runde ecken schatten menü transparenz"
+
+msgid "font text size typeface monospace bold title"
+msgstr "schriftart text größe schrift festbreite fett titel"
+
+msgid "pointer speed acceleration double click left handed wheel scroll buttons move resize modifier shake find cursor bigger"
+msgstr "zeiger geschwindigkeit beschleunigung doppelklick linkshänder rad bildlauf tasten verschieben größe modifikator schütteln finden mauszeiger größer"
+
+msgid "trackpad tap click gesture swipe pinch fingers scroll natural"
+msgstr "touchpad tippen klick geste wischen kneifen finger bildlauf natürlich"
+
+msgid "touch tablet fingers on-screen virtual keyboard osk tap hold"
+msgstr "berührung tablet finger bildschirmtastatur virtuelle tastatur tippen halten"
+
+msgid "layout input source xkb compose key repeat delay rate variant model"
+msgstr "layout eingabe quelle xkb compose taste wiederholung verzögerung rate variante modell"
+
+msgid "Effects"
+msgstr "Effekte"
+
+msgid "Effects Preferences"
+msgstr "Einstellungen der Effekte"
+
+msgid "animation zoom shade superfluous balloon tooltip bounce urgent speed"
+msgstr "animation zoom einrollen überflüssig sprechblase hinweis hüpfen dringend geschwindigkeit"
+
+msgid "Keyboard Shortcuts"
+msgstr "Tastenkürzel"
+
+msgid "keys hotkeys bindings accelerators custom command capture mod modifier super alt"
+msgstr "tasten tastenkürzel belegungen eigene befehl aufnehmen mod modifikator super alt"
+
+msgid "Search Paths"
+msgstr "Suchpfade"
+
+msgid "directories folders icon pixmap path"
+msgstr "verzeichnisse ordner symbol bild pfad"
+
+msgid "Region and Language"
+msgstr "Region und Sprache"
+
+msgid "language locale translation country idiom"
+msgstr "sprache locale übersetzung land gebietsschema"
+
+msgid "Sound"
+msgstr "Ton"
+
+msgid "Sound Preferences"
+msgstr "Ton-Einstellungen"
+
+msgid "About"
+msgstr "Über"
+
+msgid "About Waymaker"
+msgstr "Über Waymaker"
+
+msgid "version system information credits license authors computer memory processor"
+msgstr "version system information mitwirkende lizenz autoren computer speicher prozessor"
+
+msgid "Screenshots"
+msgstr "Bildschirmfotos"
+
+msgid "Screenshot Preferences"
+msgstr "Einstellungen für Bildschirmfotos"
+
+msgid "screenshot capture print screen wmshot picture save folder format jpeg png editor draw annotate share upload ocr text record"
+msgstr "bildschirmfoto screenshot aufnehmen drucken bildschirm wmshot bild speichern ordner format jpeg png editor zeichnen beschriften teilen hochladen ocr text aufzeichnen"
+
+msgid "Users"
+msgstr "Benutzer"
+
+msgid "user account picture avatar photo face name password login screen session automatic sign in add new remove delete administrator people"
+msgstr "benutzer konto bild avatar foto gesicht name passwort anmeldebildschirm sitzung automatisch anmelden hinzufügen neu entfernen löschen administrator personen"
+
+msgid "The icon of the main tile"
+msgstr "Das Symbol der Hauptkachel"
+
+msgid "A click on the main tile"
+msgstr "Ein Klick auf die Hauptkachel"
+
+msgid "The command of the main tile"
+msgstr "Der Befehl der Hauptkachel"
+
+msgid "Record the screen (the file comes last)"
+msgstr "Den Bildschirm aufzeichnen (die Datei steht am Ende)"
+
+msgid "Folder"
+msgstr "Ordner"
+
+msgid "Saving"
+msgstr "Speichern"
+
+msgid "File name (strftime)"
+msgstr "Dateiname (strftime)"
+
+msgid "Format"
+msgstr "Format"
+
+msgid "JPEG quality"
+msgstr "JPEG-Qualität"
+
+msgid "Say so when a picture is saved (with Open, Edit, Show in Folder)"
+msgstr "Melden, wenn ein Bild gespeichert wurde (mit Öffnen, Bearbeiten, Im Ordner zeigen)"
+
+msgid "Save when the editor is closed"
+msgstr "Beim Schließen des Editors speichern"
+
+msgid "Close the editor once saved or copied"
+msgstr "Den Editor nach dem Speichern oder Kopieren schließen"
+
+msgid "The pointer in the picture"
+msgstr "Der Zeiger im Bild"
+
+msgid "Capturing"
+msgstr "Aufnahme"
+
+msgid "A part dragged keeps its handles until Return takes it"
+msgstr "Ein aufgezogener Bereich behält seine Griffe, bis die Eingabetaste ihn übernimmt"
+
+msgid "The tool at first"
+msgstr "Das Werkzeug zu Beginn"
+
+msgid "The editor"
+msgstr "Der Editor"
+
+msgid "The font of the texts"
+msgstr "Die Schriftart der Texte"
+
+msgid "Texts edged in a contrasting color"
+msgstr "Texte mit Rand in einer Kontrastfarbe"
+
+msgid "Filled rectangles and ellipses"
+msgstr "Gefüllte Rechtecke und Ellipsen"
+
+msgid "Translucent paints"
+msgstr "Durchscheinende Farben"
+
+msgid "How see-through"
+msgstr "Wie durchsichtig"
+
+msgid "Your color"
+msgstr "Ihre Farbe"
+
+msgid "The rows of buttons (Ctrl+B)"
+msgstr "Die Knopfreihen (Strg+B)"
+
+msgid "Share with (%f: the file)"
+msgstr "Teilen mit (%f: die Datei)"
+
+msgid "Sharing and text"
+msgstr "Teilen und Text"
+
+msgid "Languages of the text read: check one or more (none checked: English)"
+msgstr "Sprachen des gelesenen Textes: eine oder mehrere ankreuzen (keine: Englisch)"
+
+msgid "Session at login"
+msgstr "Sitzung bei der Anmeldung"
+
+msgid "Signing In"
+msgstr "Anmeldung"
+
+msgid "Sign in as you when the computer starts, without a password (asks an administrator)"
+msgstr "Sie beim Start des Computers ohne Passwort anmelden (fragt einen Administrator)"
+
+msgid "Select"
+msgstr "Auswählen"
+
+msgid "Screenshots Folder"
+msgstr "Ordner für Bildschirmfotos"
+
+msgid "English"
+msgstr "Englisch"
+
+msgid "Portuguese"
+msgstr "Portugiesisch"
+
+msgid "Spanish"
+msgstr "Spanisch"
+
+msgid "French"
+msgstr "Französisch"
+
+msgid "German"
+msgstr "Deutsch"
+
+msgid "Italian"
+msgstr "Italienisch"
+
+msgid "Dutch"
+msgstr "Niederländisch"
+
+msgid "Polish"
+msgstr "Polnisch"
+
+msgid "Russian"
+msgstr "Russisch"
+
+msgid "Ukrainian"
+msgstr "Ukrainisch"
+
+msgid "Turkish"
+msgstr "Türkisch"
+
+msgid "Greek"
+msgstr "Griechisch"
+
+msgid "Hebrew"
+msgstr "Hebräisch"
+
+msgid "Arabic"
+msgstr "Arabisch"
+
+msgid "Hindi"
+msgstr "Hindi"
+
+msgid "Japanese"
+msgstr "Japanisch"
+
+msgid "Korean"
+msgstr "Koreanisch"
+
+msgid "Chinese (simplified)"
+msgstr "Chinesisch (vereinfacht)"
+
+msgid "Chinese (traditional)"
+msgstr "Chinesisch (traditionell)"
+
+msgid "Orientation and script"
+msgstr "Ausrichtung und Schrift"
+
+msgid "Math equations"
+msgstr "Mathematische Formeln"
+
+msgid "Choose..."
+msgstr "Auswählen..."
+
+msgid "Click to choose the color in the color panel."
+msgstr "Klicken, um die Farbe in der Farbauswahl zu wählen."
+
+msgid "%d fingers on the screen"
+msgstr "%d Finger auf dem Bildschirm"
+
+msgid "A finger on the screen"
+msgstr "Ein Finger auf dem Bildschirm"
+
+msgid "Two fingers scrolling"
+msgstr "Bildlauf mit zwei Fingern"
+
+msgid "Dragging"
+msgstr "Ziehen"
+
+msgid "Held: the right button (a menu)"
+msgstr "Gehalten: die rechte Taste (ein Menü)"
+
+msgid "Wheel tilted left"
+msgstr "Rad nach links gekippt"
+
+msgid "Wheel tilted right"
+msgstr "Rad nach rechts gekippt"
+
+msgid "One finger: the left button"
+msgstr "Ein Finger: die linke Taste"
+
+msgid "Two fingers: the right button"
+msgstr "Zwei Finger: die rechte Taste"
+
+msgid "Three fingers: the middle button"
+msgstr "Drei Finger: die mittlere Taste"
+
+msgid "Click the buttons, double click the target, turn the wheel."
+msgstr "Klicken Sie die Tasten, doppelklicken Sie das Ziel, drehen Sie das Rad."
+
+msgid "Tap with one, two or three fingers, double tap the target, scroll with two."
+msgstr "Tippen Sie mit einem, zwei oder drei Fingern, doppeltippen Sie das Ziel, blättern Sie mit zweien."
+
+msgid "Touch the tablet with your fingers: tap, double tap the target, hold, drag the page."
+msgstr "Berühren Sie das Tablet mit den Fingern: tippen, das Ziel doppeltippen, halten, die Seite ziehen."
+
+msgid "Touch here to type"
+msgstr "Zum Schreiben hier berühren"
+
+msgid "Picture"
+msgstr "Bild"
+
+msgid "That picture could not be read or saved."
+msgstr "Dieses Bild konnte nicht gelesen oder gespeichert werden."
+
+msgid "Your Picture"
+msgstr "Ihr Bild"
+
+msgid "The name was not changed."
+msgstr "Der Name wurde nicht geändert."
+
+msgid "Type the new password."
+msgstr "Geben Sie das neue Passwort ein."
+
+msgid "The new passwords are not the same."
+msgstr "Die neuen Passwörter stimmen nicht überein."
+
+msgid "Password"
+msgstr "Passwort"
+
+msgid "Your password was changed."
+msgstr "Ihr Passwort wurde geändert."
+
+msgid "Change Password"
+msgstr "Passwort ändern"
+
+msgid "Current password"
+msgstr "Aktuelles Passwort"
+
+msgid "New password"
+msgstr "Neues Passwort"
+
+msgid "The new password again"
+msgstr "Das neue Passwort noch einmal"
+
+msgid "Change"
+msgstr "Ändern"
+
+msgid "A login name: small letters, digits, _ and -, a letter first."
+msgstr "Ein Anmeldename: Kleinbuchstaben, Ziffern, _ und -, zuerst ein Buchstabe."
+
+msgid "Type a password, or let it be chosen at the first login."
+msgstr "Geben Sie ein Passwort ein, oder lassen Sie es bei der ersten Anmeldung wählen."
+
+msgid "Type the password again."
+msgstr "Geben Sie das Passwort noch einmal ein."
+
+msgid "The passwords are not the same."
+msgstr "Die Passwörter stimmen nicht überein."
+
+msgid "That account is not there any more."
+msgstr "Dieses Konto gibt es nicht mehr."
+
+msgid "The account was not changed."
+msgstr "Das Konto wurde nicht geändert."
+
+msgid "The account was made, but its picture was not set."
+msgstr "Das Konto wurde angelegt, aber sein Bild nicht gesetzt."
+
+msgid "The account was not made."
+msgstr "Das Konto wurde nicht angelegt."
+
+msgid "Add User"
+msgstr "Benutzer hinzufügen"
+
+msgid "Full name"
+msgstr "Vollständiger Name"
+
+msgid "Login name"
+msgstr "Anmeldename"
+
+msgid "Choose a Picture File..."
+msgstr "Bilddatei auswählen..."
+
+msgid "No Picture"
+msgstr "Kein Bild"
+
+msgid "Administrator (may change the system)"
+msgstr "Administrator (darf das System ändern)"
+
+msgid "The password chosen at the first login"
+msgstr "Das Passwort wird bei der ersten Anmeldung gewählt"
+
+msgid "The password again"
+msgstr "Das Passwort noch einmal"
+
+msgid "Edit User"
+msgstr "Benutzer bearbeiten"
+
+msgid "Login name (kept)"
+msgstr "Anmeldename (bleibt)"
+
+msgid "New password (empty: the password is kept)"
+msgstr "Neues Passwort (leer: das Passwort bleibt)"
+
+msgid "Remove User"
+msgstr "Benutzer entfernen"
+
+msgid "The account was not removed."
+msgstr "Das Konto wurde nicht entfernt."
+
+msgid "Remove the account of %s (%s)? Its files can be deleted with it, or kept in %s."
+msgstr "Das Konto von %s (%s) entfernen? Seine Dateien können mit gelöscht oder in %s behalten werden."
+
+msgid "Delete Files"
+msgstr "Dateien löschen"
+
+msgid "Keep Files"
+msgstr "Dateien behalten"
+
+msgid "Your Account"
+msgstr "Ihr Konto"
+
+msgid "Change Name"
+msgstr "Namen ändern"
+
+msgid "Login name: %s"
+msgstr "Anmeldename: %s"
+
+msgid "Change Password..."
+msgstr "Passwort ändern..."
+
+msgid "Other People"
+msgstr "Andere Personen"
+
+msgid "No one else has an account on this computer."
+msgstr "Niemand sonst hat ein Konto auf diesem Computer."
+
+msgid "Add User..."
+msgstr "Benutzer hinzufügen..."
+
+msgid "Edit User..."
+msgstr "Benutzer bearbeiten..."
+
+msgid "Remove User..."
+msgstr "Benutzer entfernen..."
+
+msgid "Runs a command"
+msgstr "Führt einen Befehl aus"
+
+msgid "Opens the main menu"
+msgstr "Öffnet das Hauptmenü"
+
+msgid "A double click still hides the docked icons."
+msgstr "Ein Doppelklick blendet die Symbole im Dock weiterhin aus."
+
+msgid "WPrefs about: who made Waymaker, its version, the computer."
+msgstr "WPrefs about: wer Waymaker gemacht hat, seine Version, der Computer."
+
+msgid "Main Tile"
+msgstr "Hauptkachel"
+
+msgid "Add an Image"
+msgstr "Ein Bild hinzufügen"
+
+msgid "That image could not be read."
+msgstr "Dieses Bild konnte nicht gelesen werden."
+
+msgid "That image could not be copied."
+msgstr "Dieses Bild konnte nicht kopiert werden."
+
+msgid "That image could not be removed."
+msgstr "Dieses Bild konnte nicht entfernt werden."
+
+msgid "Add an Image..."
+msgstr "Ein Bild hinzufügen..."
+
+msgid "A click"
+msgstr "Ein Klick"
+
+msgid "The login manager (wdm) is not installed: there is no automatic login."
+msgstr "Der Anmeldemanager (wdm) ist nicht installiert: Es gibt keine automatische Anmeldung."
+
+msgid "The automatic login was not changed: it needs an administrator's password."
+msgstr "Die automatische Anmeldung wurde nicht geändert: Dafür ist das Passwort eines Administrators nötig."
+
+msgid "Command (custom and capture shortcuts)"
+msgstr "Befehl (eigene Kürzel und Aufnahmekürzel)"
+
+msgid "Capture, then press the key (Waymaker's own keys too). Mod is the key chosen at the top (Alt when not chosen). None: no key. Default puts back the key it came with. A sign before a shortcut: another has its key too. Add makes a shortcut of your own: a command, or one of Waymaker's actions. A capture key runs its Command: wmshot, builtin (the compositor's own capture) or another program."
+msgstr "Aufnehmen, dann die Taste drücken (auch Waymakers eigene). Mod ist die oben gewählte Taste (Alt, wenn keine gewählt ist). Keine: keine Taste. Standard stellt die ursprüngliche Taste wieder her. Ein Zeichen vor einem Kürzel: ein anderes hat dieselbe Taste. Hinzufügen erstellt ein eigenes Kürzel: ein Befehl oder eine Aktion von Waymaker. Eine Aufnahmetaste führt ihren Befehl aus: wmshot, builtin (die Aufnahme des Compositors) oder ein anderes Programm."
+
+msgid "A desktop environment for Wayland, in the spirit of Window Maker"
+msgstr "Eine Desktop-Umgebung für Wayland, im Geist von Window Maker"
+
+msgid "Version %s"
+msgstr "Version %s"
+
+msgid "Credits"
+msgstr "Mitwirkende"
+
+msgid "Created by"
+msgstr "Erstellt von"
+
+msgid "After Window Maker, by"
+msgstr "Nach Window Maker, von"
+
+msgid "Alfredo K. Kojima, Dan Pascu and the Window Maker team"
+msgstr "Alfredo K. Kojima, Dan Pascu und dem Window-Maker-Team"
+
+msgid "Widget toolkit"
+msgstr "Widget-Bibliothek"
+
+msgid "libwings, made for Waymaker"
+msgstr "libwings, für Waymaker gemacht"
+
+msgid "This Computer"
+msgstr "Dieser Computer"
+
+msgid "Operating system"
+msgstr "Betriebssystem"
+
+msgid "Kernel"
+msgstr "Kernel"
+
+msgid "Processor"
+msgstr "Prozessor"
+
+msgid "Memory"
+msgstr "Speicher"
+
+msgid "Graphics"
+msgstr "Grafik"
+
+msgid "Disk"
+msgstr "Festplatte"
+
+msgid "Wayland (Waymaker %s)"
+msgstr "Wayland (Waymaker %s)"
+
+msgid "Windowing system"
+msgstr "Fenstersystem"
+
+msgid "No results"
+msgstr "Keine Ergebnisse"
+
+msgid "Search"
+msgstr "Suchen"
+
+msgid "Type what you are looking for: a page, an option, a word of it."
+msgstr "Geben Sie ein, was Sie suchen: eine Seite, eine Option, ein Wort daraus."
+
+msgid "The command that opens this page: in a terminal, a key shortcut, a menu or the dock."
+msgstr "Der Befehl, der diese Seite öffnet: in einem Terminal, einem Tastenkürzel, einem Menü oder dem Dock."
+
+msgid "Usage: WPrefs [PAGE]\n       WPrefs --section PAGE\n       WPrefs --list\n       WPrefs --find WORDS\nOpens the preferences of Waymaker on PAGE; when they are open already, they show PAGE.\n\nPages:\n"
+msgstr "Aufruf: WPrefs [SEITE]\n       WPrefs --section SEITE\n       WPrefs --list\n       WPrefs --find WÖRTER\nÖffnet die Einstellungen von Waymaker auf SEITE; sind sie schon offen, zeigen sie SEITE.\n\nSeiten:\n"
+
+msgid "WPrefs: no page \"%s\". The pages:\n"
+msgstr "WPrefs: keine Seite „%s“. Die Seiten:\n"
