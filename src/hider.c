@@ -538,6 +538,50 @@ int edge_distance(const struct wlr_box *area, int edge, double x, double y)
 	}
 }
 
+/*
+ * The side a dock carried is fixed to: within snap of its tile (at px, py of
+ * the area), the nearest one its icons are already along (axis 1: a column,
+ * -1: a row, 0: neither), else the nearest of the others; EDGE_NONE: free.
+ */
+int edge_carried(const struct wlr_box *area, int px, int py, int size, int axis, int snap)
+{
+	int e, best = EDGE_NONE, near = 0;
+	bool bestAlong = false;
+
+	for (e = EDGE_LEFT; e <= EDGE_BOTTOM; e++) {
+		bool side = e == EDGE_LEFT || e == EDGE_RIGHT, along = axis != 0 && side == (axis > 0);
+		int d = edge_distance(area, e, area->x + px + (e == EDGE_RIGHT ? size : 0),
+				      area->y + py + (e == EDGE_BOTTOM ? size : 0));
+
+		if (d >= snap || (bestAlong && !along))
+			continue;
+		if (best == EDGE_NONE || (along && !bestAlong) || d < near) {
+			best = e;
+			near = d;
+			bestAlong = along;
+		}
+	}
+	return best;
+}
+
+/*
+ * A dock carried, its tile kept at x, y of its monitor but held by the pointer
+ * at rawX, rawY: how far from its place it is drawn. Against a side with
+ * another monitor beyond it, it goes over under the pointer, half on each;
+ * against an outer side it stays at it.
+ */
+void carry_offset(struct wm_server *server, const struct wlr_box *area, int size, int x, int y, int rawX, int rawY,
+		  double lx, double ly, int *offX, int *offY)
+{
+	*offX = *offY = 0;
+	if ((x == 0 && monitor_at(server, area->x - 1, ly, NULL)) ||
+	    (x == area->width - size && monitor_at(server, area->x + area->width + 1, ly, NULL)))
+		*offX = rawX - x;
+	if ((y == 0 && monitor_at(server, lx, area->y - 1, NULL)) ||
+	    (y == area->height - size && monitor_at(server, lx, area->y + area->height + 1, NULL)))
+		*offY = rawY - y;
+}
+
 /* the pointer at that side, within [from, to) along it */
 bool edge_touched(const struct wlr_box *area, int edge, double x, double y, int from, int to)
 {

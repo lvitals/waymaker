@@ -959,6 +959,10 @@ int edge_from_name(const char *name, int fallback);
 int edge_away(int edge);	/* the side of a tile its menu opens on, toward the inside */
 int edge_nearest(const struct wlr_box *area, double x, double y);
 int edge_distance(const struct wlr_box *area, int edge, double x, double y);
+int edge_carried(const struct wlr_box *area, int px, int py, int size, int axis, int snap);
+void carry_offset(struct wm_server *server, const struct wlr_box *area, int size, int x, int y, int rawX, int rawY,
+		  double lx, double ly, int *offX, int *offY);
+int dock_line_axis(bool clip);	/* a dock's icons: 1 in a column, -1 in a row, 0 neither */
 bool edge_touched(const struct wlr_box *area, int edge, double x, double y, int from, int to);
 bool edge_shared(struct wm_server *server, const struct wlr_box *area, int edge);
 bool monitor_box(struct wm_server *server, const char *name, struct wlr_box *box, char *found, size_t size);
@@ -992,7 +996,7 @@ void clip_step_inside(int edge);
 bool clip_set_collapsed(bool collapsed);
 float clip_opacity(void);
 void dock_clip_unjoin(void);
-void dock_clip_dropped(void);
+void dock_clip_dropped(bool sameMonitor);
 void dock_toggle_all_hidden(void);
 void dock_join(bool joined);
 void dock_check_join(void);
@@ -1154,6 +1158,7 @@ bool dock_held(void);	/* being moved, or a tile of it dragged: it does not hide 
 bool clip_held(void);
 bool dock_carried(void);	/* the Dock carried by its main tile */
 bool clip_carried(void);	/* the Workspaces Dock carried */
+bool clip_moving(void);	/* carried, and already on its way */
 bool dock_icon_box(struct wm_view *view, struct wlr_box *box);	/* its application's tile on the screen */
 void dock_app_started(struct wm_view *view);	/* the first window of an application: its icon bounces */
 bool dock_app_urgent(struct wm_view *view);	/* a window asks for attention: its icon bounces */

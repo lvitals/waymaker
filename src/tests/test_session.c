@@ -996,6 +996,60 @@ static void testDockDraggedTakesSize(void)
 }
 
 /*
+ * The Workspaces Dock carried to another monitor, its icons in a column longer
+ * than that monitor has room for (or in a row): a column still, or a row,
+ * free or against the top; to the top of its own monitor, a row.
+ */
+static void testClipKeepsItsLine(void)
+{
+	static const struct {
+		const char *icons, *drop, *want, *edge;
+	} cases[] = {
+		{ "0,", "1400 200", "\"0,8\"", "Edge = None" },
+		{ "0,", "1400 20", "\"0,8\"", "Edge = Top" },
+		{ "", "1400 200", "\"8,0\"", "Edge = None" },
+		{ "0,", "400 20", "\"8,0\"", "Edge = Top" },
+	};
+	int i, k;
+
+	for (i = 0; i < (int)(sizeof(cases) / sizeof(cases[0])); i++) {
+		char dir[256], prefs[320], state[320], text[4096], name[32];
+		const char *clip;
+		size_t n;
+		FILE *f;
+
+		snprintf(name, sizeof(name), "clipline%d", i);
+		prefsHome(name, dir, sizeof(dir), prefs, sizeof(prefs), "{ ClipBehaviors = (OnTop); ClipMonitor = \"HEADLESS-1\"; "
+			  TWO_MONITORS "MonitorIconSizes = { \"HEADLESS-1\" = 48; \"HEADLESS-2\" = 80; }; }\n");
+		snprintf(state, sizeof(state), "%s/waymaker/WMState", dir);
+		n = (size_t)snprintf(text, sizeof(text), "{ Clip = { Position = \"300,100\"; Edge = None; Collapsed = NO; Applications = (");
+		for (k = 1; k <= 8; k++)
+			n += (size_t)snprintf(text + n, sizeof(text) - n, "%s{ Name = i%d; Command = true; Workspace = 0; Position = \"%s%d%s\"; }",
+					      k > 1 ? ", " : "", k, cases[i].icons, k, *cases[i].icons ? "" : ",0");
+		snprintf(text + n, sizeof(text) - n, "); }; }\n");
+		writeScript(state, text);
+		configHome = dir;
+		extraArgs = "--outputs 2";
+		snprintf(text, sizeof(text), "wait 300\nmove 324 124\npress\nmove 500 140\nmove 1015 140\n%s"
+			 "move %s\nwait 300\nrelease\nwait 300\n", i < 3 ? "move 1035 140\n" : "", cases[i].drop);
+		CHECK_INT(run(text), 0);
+		configHome = plainHome;
+		extraArgs = "";
+		n = 0;
+		if ((f = fopen(state, "r")) != NULL) {
+			n = fread(text, 1, sizeof(text) - 1, f);
+			fclose(f);
+		}
+		text[n] = 0;
+		clip = strstr(text, "Clip = {");
+		CHECK(clip != NULL);
+		CHECK(clip && strstr(clip, cases[i].want) != NULL);
+		CHECK(clip && strstr(clip, cases[i].edge) != NULL);
+		removeTree(dir);	/* with what the compositor wrote there */
+	}
+}
+
+/*
  * The clipboard between two terminals: Ctrl+Shift+A selects the scrollback
  * and the screen, Ctrl+Shift+C copies, Ctrl+Shift+V pastes in the other
  * one, whose program answers each line with twice as much output. A long
@@ -3024,6 +3078,7 @@ static const struct {
 	{ testMonitorsMoved, "testMonitorsMoved" },
 	{ testIconSizeByMonitor, "testIconSizeByMonitor" },
 	{ testDockDraggedTakesSize, "testDockDraggedTakesSize" },
+	{ testClipKeepsItsLine, "testClipKeepsItsLine" },
 	{ testClipboardPaste, "testClipboardPaste" },
 	{ testTerminalMenuEscape, "testTerminalMenuEscape" },
 };

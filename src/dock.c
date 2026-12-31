@@ -88,6 +88,7 @@ struct tile {
 	char monitor[128];
 	struct icon *client;	/* the program's icon while it runs */
 	struct wlr_scene_tree *content;	/* its surface, kept over the tile (follow) */
+	int contentWidth, contentTile;	/* its width as it last drew itself, and the size of the tile it did for */
 	bool bouncing;	/* its application started: it jumps off its edge (Window Maker's wAppBounce) */
 	WMBounce bounce;
 	int bounceDx, bounceDy;
@@ -117,6 +118,7 @@ static struct {
 	char takeMonitor[64];	/* and the monitor */
 	struct touch_hold takeHold;	/* pressed with a finger: held before it moves */
 	int takeX, takeY, takeDx, takeDy;
+	int carryOffX, carryOffY;	/* carried: over the side to the next monitor (carry_offset) */
 	long lastMainClick;	/* ms */
 	struct wl_event_source *clickTimer;	/* the main tile's single click, unless a double one */
 	struct tile *carried;	/* being dragged: the others make room for it */
@@ -907,7 +909,20 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy, 
 	wlr_scene_buffer_set_opacity(buffer, *(float *)data);
 }
 
-/* a dockapp's surface as large as its tile while that grows or shrinks: it is told its new size at the end */
+/* the first of a dockapp's surfaces: its own */
+static void content_width(struct wlr_scene_buffer *buffer, int sx, int sy, void *data)
+{
+	struct wlr_scene_surface *s = wlr_scene_surface_try_from_buffer(buffer);
+	int *w = data;
+
+	(void)sx;
+	(void)sy;
+	if (s && *w == 0)
+		*w = s->surface->current.width;
+}
+
+/* a dockapp's surface as large as its tile while that grows or shrinks, and until the dockapp,
+ * told its new size at the end, has drawn itself at it */
 static void scale_content(struct wlr_scene_buffer *buffer, int sx, int sy, void *data)
 {
 	struct wlr_scene_surface *s = wlr_scene_surface_try_from_buffer(buffer);
@@ -920,9 +935,9 @@ static void scale_content(struct wlr_scene_buffer *buffer, int sx, int sy, void 
 		return;
 	w = s->surface->current.width;
 	h = s->surface->current.height;
-	if (tile_resizing(t)) {
-		w = w * dock_size_of_tile(t) / t->paintedSize;
-		h = h * dock_size_of_tile(t) / t->paintedSize;
+	if (t->contentTile > 0 && t->contentTile != dock_size_of_tile(t)) {
+		w = w * dock_size_of_tile(t) / t->contentTile;
+		h = h * dock_size_of_tile(t) / t->contentTile;
 	}
 	if (w > 0 && h > 0)
 		wlr_scene_buffer_set_dest_size(buffer, w, h);
@@ -931,7 +946,7 @@ static void scale_content(struct wlr_scene_buffer *buffer, int sx, int sy, void 
 static void follow(struct tile *t)
 {
 	struct wlr_scene_node *n, *c;
-	int off;
+	int off, width = 0;
 
 	if (t->content == NULL || t->node == NULL)
 		return;
@@ -944,6 +959,12 @@ static void follow(struct tile *t)
 	wlr_scene_node_set_position(c, n->x + off, n->y + off);
 	wlr_scene_node_set_enabled(c, n->enabled);
 	wlr_scene_node_for_each_buffer(c, set_buffer_opacity, &t->node->opacity);
+	wlr_scene_node_for_each_buffer(c, content_width, &width);
+	if (width != t->contentWidth || t->contentTile == 0) {
+		/* it drew itself at another size: the one its tile has (growing or shrinking: had) */
+		t->contentWidth = width;
+		t->contentTile = tile_resizing(t) && t->paintedSize > 0 ? t->paintedSize : dock_size_of_tile(t);
+	}
 	wlr_scene_node_for_each_buffer(c, scale_content, t);
 }
 
@@ -962,6 +983,8 @@ static int run_count(void);
 static int yard_edge(void);
 static bool yard_over_windows(void);
 static void yard_distance(void);
+
+static bool carrying(int g);
 
 /* its icons in a column down a side (or free), else in a row along the top or the bottom */
 static bool vertical(void)
@@ -1242,7 +1265,7 @@ static bool other_dock_at(int g, int x, int y)
 	/* the Workspaces Dock carried takes no cell: it goes over the Dock, joined if put down there */
 	if (o == G_CLIP && clip_carried())
 		return false;
-	if (o == G_DOCK && dock.taking && dock.takeMoved)
+	if (carrying(g) || carrying(G_DOCK))
 		return false;	/* the Dock carried, as well */
 	grid_home(o, &hx, &hy);
 	if (tiles_meet(x, y, size, hx, hy, other))
@@ -1320,6 +1343,16 @@ static bool cell_of_other(int g, int cx, int cy)
 		return join_line_at(cx, cy);
 	grid_home(g, &hx, &hy);
 	return other_dock_at(g, hx + grid_size(g) * cx, hy + grid_size(g) * cy);
+}
+
+/*
+ * That dock carried by the pointer: it goes as one piece, its icons as they
+ * are around its tile (over the other dock, from one monitor to the next, out
+ * of the screen), and settles where it is put down (smart_arrange).
+ */
+static bool carrying(int g)
+{
+	return g == G_DOCK ? dock.taking && dock.takeMoved : clip_moving();
 }
 
 /* beside the dock's tile or beside an icon stuck to it, on any of the four sides */
@@ -1401,8 +1434,11 @@ static int arm_scroll_max(int g, int arm)
 
 static int arm_scrolled(int g, int arm)
 {
-	int m = arm_scroll_max(g, arm);
+	int m;
 
+	if (carrying(g))
+		return scroll.arm[g][arm];	/* as it was taken */
+	m = arm_scroll_max(g, arm);
 	if (scroll.arm[g][arm] > m)
 		scroll.arm[g][arm] = m;
 	if (scroll.arm[g][arm] < 0)
@@ -1424,12 +1460,14 @@ static bool grid_view(int g, int cx, int cy, int *vx, int *vy)
 
 		return grid_view(G_DOCK, dock.joinCx + cx, dock.joinCy + cy, &dvx, &dvy);
 	}
-	if (arm < 0 || arm_scroll_max(g, arm) == 0)
+	if (arm < 0 || (!carrying(g) && arm_scroll_max(g, arm) == 0))
 		return true;
 	s = arm_scrolled(g, arm);
 	*vx = cx - s * armDir[arm][0];
 	*vy = cy - s * armDir[arm][1];
 	d = arm_distance(arm, *vx, *vy);
+	if (carrying(g))
+		return d >= 1;	/* one piece: what is out of the screen is cut there */
 	return d >= 1 && d <= arm_room(g, arm) && cell_on_screen(g, *vx, *vy);
 }
 
@@ -1637,6 +1675,11 @@ static void dock_origin(int *x, int *y)
 	int off = dock.fade ? 0 : dock.hider.offset, other;
 
 	dock_home(x, y);
+	if (carrying(G_DOCK)) {
+		*x += dock.carryOffX;
+		*y += dock.carryOffY;
+		return;
+	}
 	if (off == 0)
 		return;
 	other = corner_edge();
@@ -2075,11 +2118,13 @@ static bool compact_lines(int g)
 }
 
 /*
- * ArrangeDockIcons (YES): a dock moved where some of its icons would be off
+ * ArrangeDockIcons (YES): a dock put down where some of its icons would be off
  * the screen or under the other dock (its icons into the edge it was put
  * against, a column down from the bottom), its icons turn to where they all
- * show, as it moves: mirrored or turned a quarter (the eight ways of the grid
- * around the dock's tile), the way that shows the most of them; fixed to a
+ * show (not while it is carried: carrying): mirrored or turned a quarter (the
+ * eight ways of the grid around the dock's tile), the way that shows the most
+ * of them. Free, a column stays a column and a row a row, too long for the
+ * monitor it scrolls: a quarter only when some could not be reached. Fixed to a
  * side, along it whatever the size of the icons (a line longer than the side
  * scrolls), after the main tile (a column down a side, a row rightward along
  * the top or the bottom). As
@@ -2088,6 +2133,8 @@ static bool compact_lines(int g)
  * Joined, the Workspaces Dock is one of the Dock's cells, and turns with
  * them; its own icons then turn around it, never over the Dock's.
  */
+static bool settling[2];	/* that dock (G_DOCK, G_CLIP) put down just now on the monitor it was
+			 * taken from: along the side it is fixed to (onto another one, a column or a row as it was) */
 static bool forceArrange;	/* joined just now: arranged, whatever ArrangeDockIcons says */
 
 /* the items of a dock's grid that turn: its icons, and the Workspaces Dock joined to the Dock */
@@ -2191,7 +2238,7 @@ static bool smart_arrange(int g)
 	struct arrange_score bestScore, score;
 	struct wlr_box area;
 
-	if (!grid_shown(g) || (g == G_CLIP && !clip_enabled()))
+	if (!grid_shown(g) || carrying(g) || (g == G_CLIP && !clip_enabled()))
 		return false;
 	grid_area(g, &area);
 	if (wlr_box_empty(&area))
@@ -2200,16 +2247,18 @@ static bool smart_arrange(int g)
 	if (n == 0)
 		return false;
 	arrange_score(g, cells, n, &bestScore);
-	/* all at hand (free: all on the screen): as they are, but for the dock moved (fixed to a
+	/* all at hand (free: all on the screen): as they are, but for the dock put down (fixed to a
 	 * side, in reading order along it) */
 	if (edge == EDGE_NONE ? bestScore.shown == n :
-	    bestScore.reach == n && !(g == G_DOCK ? dock.taking && dock.takeMoved : clip_carried()))
+	    bestScore.reach == n && !settling[g])
 		return false;
 	for (i = 0; i < n; i++) {
 		from[i][0] = *cells[i][0];
 		from[i][1] = *cells[i][1];
 	}
 	for (w = 1; w < 8; w++) {
+		if (w == 4 && edge == EDGE_NONE && bestScore.reach == n)
+			break;	/* free: its icons stay in a column, or in a row */
 		arrange_apply(cells, (const int (*)[2])from, n, w);
 		arrange_score(g, cells, n, &score);
 		if (arrange_better(edge, &score, &bestScore)) {
@@ -2219,6 +2268,16 @@ static bool smart_arrange(int g)
 	}
 	arrange_apply(cells, (const int (*)[2])from, n, best);
 	return best != 0;
+}
+
+/* most of a dock's icons on its tile's column (1) or row (-1), 0: as many on each, or none */
+int dock_line_axis(bool clip)
+{
+	int *cells[MAX_TILES + 1][2], n = arrange_cells(clip ? G_CLIP : G_DOCK, cells, MAX_TILES + 1), i, d = 0;
+
+	for (i = 0; i < n; i++)
+		d += (*cells[i][0] == 0) - (*cells[i][1] == 0);
+	return d > 0 ? 1 : d < 0 ? -1 : 0;
 }
 
 /* the docks' icons arranged now (ArrangeDockIcons, or joined just now) */
@@ -3863,7 +3922,7 @@ bool dock_motion(struct wm_server *server, double lx, double ly)
 		}
 		if (dock.takeMoved) {
 			const char *name = monitor_at(dock.server, lx, ly, NULL);
-			int e, near;
+			int e, rawX, rawY, hx, hy;
 
 			struct wlr_box box;
 
@@ -3877,18 +3936,12 @@ bool dock_motion(struct wm_server *server, double lx, double ly)
 			dock.px = (int)lx - dock.takeDx - dock.area.x;
 			dock.py = (int)ly - dock.takeDy - dock.area.y;
 			dock.align = ALIGN_FREE;	/* where it is dropped */
-			dock.edge = EDGE_NONE;	/* the windows make room when it is put down */
-			for (e = EDGE_LEFT, near = SNAP; e <= EDGE_BOTTOM; e++) {
-				int d = edge_distance(&dock.area, e, dock.area.x + dock.px + (e == EDGE_RIGHT ? TILE_SIZE : 0),
-						      dock.area.y + dock.py + (e == EDGE_BOTTOM ? TILE_SIZE : 0));
-
-				if (d < near) {	/* the nearest side */
-					dock.edge = e;
-					near = d;
-				}
-			}
-			/* its main tile under the pointer all along (its icons turn round it to show,
-			 * ArrangeDockIcons); fixed to a side and near a corner of it, right in that corner */
+			rawX = dock.px;
+			rawY = dock.py;
+			/* the windows make room when it is put down */
+			dock.edge = edge_carried(&dock.area, dock.px, dock.py, TILE_SIZE, dock_line_axis(false), SNAP);
+			/* its main tile under the pointer all along, its icons as they are around
+			 * it; fixed to a side and near a corner of it, right in that corner */
 			for (e = EDGE_LEFT; dock.edge != EDGE_NONE && e <= EDGE_BOTTOM; e++) {
 				if ((e == EDGE_LEFT || e == EDGE_RIGHT) == (dock.edge == EDGE_LEFT || dock.edge == EDGE_RIGHT))
 					continue;
@@ -3898,6 +3951,9 @@ bool dock_motion(struct wm_server *server, double lx, double ly)
 						e == EDGE_LEFT || e == EDGE_TOP ? 0 :
 						e == EDGE_RIGHT ? dock.area.width - TILE_SIZE : dock.area.height - TILE_SIZE;
 			}
+			dock_place(&hx, &hy);
+			carry_offset(dock.server, &dock.area, TILE_SIZE, hx, hy, rawX, rawY, lx, ly,
+				     &dock.carryOffX, &dock.carryOffY);
 			layout();
 		}
 		return true;
@@ -4909,7 +4965,9 @@ void dock_drag_release(struct wm_server *server)
 		if (dock.takeMoved) {
 			/* carried, the windows did not follow it: they make room where it is put down */
 			main_sunk(false);
+			settling[G_DOCK] = strcmp(dock.monitor, dock.takeMonitor) == 0;
 			layout();
+			settling[G_DOCK] = false;
 			if (dock.edge != dock.takeEdge || strcmp(dock.monitor, dock.takeMonitor) != 0)
 				view_arrange_maximized(server);
 			save();
@@ -5376,7 +5434,7 @@ static void update_marks(void)
 	going[0] = mark_anim(0, &anim[0], &slide[0]) && scroll.left[0];
 	going[1] = mark_anim(1, &anim[1], &slide[1]) && scroll.left[1];
 	for (g = G_DOCK; g <= G_CLIP; g++) {
-		bool shown = dock.server && grid_shown(g) &&
+		bool shown = dock.server && grid_shown(g) && !carrying(g) &&
 			(g == G_DOCK ? faded(&dock.hider, dock.fade) : clip_opacity()) > 0.0f &&
 			(!hoverOnly || scroll.over[g] || going[g] || dock_dragging());
 		float o = (g == G_DOCK ? faded(&dock.hider, dock.fade) : clip_opacity()) * anim[g];
@@ -5742,7 +5800,7 @@ void dock_clip_unjoin(void)
 static void clip_room_closed(void);
 
 /* the Workspaces Dock put down: joined in that cell if beside the Dock, apart elsewhere */
-void dock_clip_dropped(void)
+void dock_clip_dropped(bool sameMonitor)
 {
 	int cx, cy;
 	bool j = clip_join_cell(&cx, &cy);
@@ -5753,7 +5811,9 @@ void dock_clip_dropped(void)
 		dock.joinCy = cy;
 	}
 	dock.joined = !j;	/* so set_joined saves and places either way */
+	settling[G_CLIP] = sameMonitor;
 	set_joined(j);
+	settling[G_CLIP] = false;
 }
 
 /* from the menus: joined at the head of the Dock; apart, a step away from it, its own again */
@@ -5846,6 +5906,7 @@ struct tile *dock_dockapp_attach(const char *name, const char *command, struct i
 void dock_dockapp_content(struct tile *t, struct wlr_scene_tree *content)
 {
 	t->content = content;
+	t->contentWidth = t->contentTile = 0;
 	t->painted = -1;
 	layout();
 }
@@ -6466,8 +6527,8 @@ void dock_every_follow(double lx, double ly)
 }
 
 /*
- * The Workspaces Dock carried (clip.c): its icons turn as it goes
- * (ArrangeDockIcons), and go with it; laid out when it is put down.
+ * The Workspaces Dock carried (clip.c): its icons go with it as they are
+ * around it; laid out when it is put down.
  */
 void dock_clip_moving(void)
 {
@@ -6476,8 +6537,6 @@ void dock_clip_moving(void)
 
 	if (dock.server == NULL)
 		return;
-	if (arranging())
-		smart_arrange(G_CLIP);
 	/* beside the Dock: its icons in the cell it would join in make room, as for an icon */
 	/* (and the place it will take there shown, dimmed) */
 	if (!drag.tile && (near = clip_join_cell(&cx, &cy))) {

@@ -70,6 +70,8 @@ static struct {
 	bool taken, moved;	/* pressed away from the corners: maybe moved */
 	struct touch_hold hold;	/* pressed with a finger: held before it moves */
 	int startX, startY, dx, dy;
+	char takeMonitor[64];	/* the monitor it was taken from */
+	int carryOffX, carryOffY;	/* carried: over the side to the next monitor (carry_offset) */
 	long lastClick;	/* ms: a second click soon after is a double click */
 	WMMenu *menu;
 	struct hider hider;
@@ -365,6 +367,11 @@ void clip_origin(int *x, int *y)
 		*y += clip.joinOffY;
 		return;
 	}
+	if (clip_moving()) {
+		*x += clip.carryOffX;
+		*y += clip.carryOffY;
+		return;
+	}
 	if (off == 0)
 		return;
 	{
@@ -562,6 +569,12 @@ bool clip_held(void)
 bool clip_carried(void)
 {
 	return clip.taken;
+}
+
+/* carried, and already on its way */
+bool clip_moving(void)
+{
+	return clip.taken && clip.moved;
 }
 
 static bool menu_open(void)
@@ -964,7 +977,7 @@ bool clip_motion(double lx, double ly)
 		    touch_hold_drag(&clip.hold, (int)lx - clip.startX, (int)ly - clip.startY))
 			clip.moved = true;
 		if (clip.moved) {
-			int e;
+			int rawX, rawY;
 
 			if (clip.joined)
 				dock_clip_unjoin();	/* off the Dock while carried: joined again if dropped on it */
@@ -981,21 +994,18 @@ bool clip_motion(double lx, double ly)
 			}
 			clip.px = (int)lx - clip.dx - clip.area.x;
 			clip.py = (int)ly - clip.dy - clip.area.y;
+			rawX = clip.px;
+			rawY = clip.py;
 			/* near a side: fixed to it, where it is put along it; away from all: free */
 			clip.align = ALONG_FREE;
-			clip.edge = EDGE_NONE;
-			for (e = EDGE_LEFT; e <= EDGE_BOTTOM; e++) {
-				double ex = clip.area.x + clip.px + (e == EDGE_RIGHT ? TILE_SIZE : 0);
-				double ey = clip.area.y + clip.py + (e == EDGE_BOTTOM ? TILE_SIZE : 0);
-
-				if (edge_distance(&clip.area, e, ex, ey) < SNAP)
-					clip.edge = clip.edge == EDGE_NONE ? e : clip.edge;
-			}
+			clip.edge = edge_carried(&clip.area, clip.px, clip.py, TILE_SIZE, dock_line_axis(true), SNAP);
 			keep_inside();
+			carry_offset(clip.server, &clip.area, TILE_SIZE, clip.px, clip.py, rawX, rawY, lx, ly,
+				     &clip.carryOffX, &clip.carryOffY);
 			/* only moved while carried, it and the icons stuck to it: laid out (the place the
 			 * windows leave) when put down */
 			place();
-			dock_clip_moving();	/* its icons turn as it goes (ArrangeDockIcons) */
+			dock_clip_moving();	/* its icons as they are around it, all the way */
 		}
 		return true;
 	}
@@ -1275,7 +1285,7 @@ bool clip_button(struct wm_server *server, uint32_t button, bool pressed)
 			}
 			if (clip.moved) {
 				save();
-				dock_clip_dropped();	/* on the Dock's line: joined to it */
+				dock_clip_dropped(strcmp(clip.monitor, clip.takeMonitor) == 0);	/* on the Dock's line: joined to it */
 				if (!clip.joined)
 					remember_monitor();
 			} else {
@@ -1321,6 +1331,7 @@ bool clip_button(struct wm_server *server, uint32_t button, bool pressed)
 		} else {
 			clip.taken = true;
 			clip.moved = false;
+			snprintf(clip.takeMonitor, sizeof(clip.takeMonitor), "%s", clip.monitor);
 			clip.startX = x;
 			clip.startY = y;
 			clip.dx = x - cx;
