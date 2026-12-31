@@ -7,6 +7,7 @@
 #include <WINGs/WDockApp.h>
 #include "WINGsP.h"	/* W_SetScrollerShown */
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -380,6 +381,7 @@ struct DockWindow {
 	 * a new size or zoom. Otherwise a paint (a configure of the compositor, the
 	 * focus) shows the canvas as it is: a maximized 4K window costs a full draw */
 	int dirty;
+	int partial;	/* only the part of dockwindow_redraw_rect changed (dirty not set) */
 	/* dockwindow_set_list: its panel in pixels of the canvas, its rows, its scroller */
 	struct {
 		WMScroller *scroller;
@@ -482,9 +484,12 @@ static void window_paint(WMView *view, WMPainter *p, void *data)
 	w->canvas->zoom = zoom;
 	w->canvas->frameWidth = frameWidth;
 	w->canvas->frameHeight = frameHeight;
-	if (w->dirty) {
+	if (w->dirty)
+		w->partial = 0;
+	if (w->dirty || w->partial) {
 		w->spec->draw(w, w->canvas, w->spec->data);	/* it paints all of it: no clearing first */
 		w->dirty = 0;
+		w->partial = 0;
 	}
 	if (w->spec->fullscreen)
 		WMPaintARGB(p, w->canvas->pixels, cw, ch, cw, 0, 0);
@@ -763,6 +768,23 @@ void dockwindow_redraw(DockWindow *w)
 	layout_window(w);	/* what it shows may need more room now, or less */
 	w->dirty = 1;
 	WMRedisplayView(w->view);
+}
+
+void dockwindow_redraw_rect(DockWindow *w, double x, double y, double width, double height)
+{
+	double k = w->scale > 0 ? w->scale : 1.0;
+	int x0 = (int)floor(x / k), y0 = (int)floor(y / k);
+	int x1 = (int)ceil((x + width) / k), y1 = (int)ceil((y + height) / k);
+
+	if (x1 <= x0 || y1 <= y0)
+		return;
+	w->partial = 1;
+	WMRedisplayViewRect(w->view, x0, y0, (unsigned)(x1 - x0), (unsigned)(y1 - y0));
+}
+
+int dockwindow_partial(DockWindow *w)
+{
+	return w->partial && !w->dirty;
 }
 
 static void windowLanguageChanged(void *observer, WMNotification *n)

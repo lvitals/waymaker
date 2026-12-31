@@ -9,6 +9,7 @@
 #include "../audioface.h"
 #include "../clockface.h"
 #include "test.h"
+#include <math.h>
 
 static const char info[] = "{\"server_name\":\"PulseAudio (on PipeWire 1.6.11)\","
 	"\"default_sink_name\":\"usb.out\",\"default_source_name\":\"usb.in\"}";
@@ -222,6 +223,7 @@ static void testPictures(void)
 {
 	static AudioState s;
 	static AudioHits hits;
+	static AudioWave wave;
 	Canvas *tile = canvas_create(56, 56), *win;
 	const AudioHit *h;
 	int i, found = 0;
@@ -239,7 +241,7 @@ static void testPictures(void)
 	CHECK(bright(tile, 2, 37, 54, 54) > 20);	/* 100% */
 
 	win = canvas_create(AUDIO_WINDOW_WIDTH, audioface_height(&s));
-	audioface_window(win, &s, &hits);
+	audioface_window(win, &s, &wave, WAVE_SPECTRUM, &hits);
 	CHECK(hits.n > 10);
 	/* every bar, mute box and dot can be found again where it was drawn */
 	for (i = 0; i < hits.n; i++) {
@@ -262,12 +264,86 @@ static void testPictures(void)
 	canvas_destroy(tile);
 }
 
+/* the mute box of the first output: as wide as the layout's scale makes it */
+static double muteWidth(const AudioState *s, unsigned w, unsigned h)
+{
+	static AudioHits hits;
+	static AudioWave wave;
+	Canvas *cv = canvas_create(w, h);
+	double width = 0;
+	int i;
+
+	audioface_window(cv, s, &wave, WAVE_SPECTRUM, &hits);
+	for (i = 0; i < hits.n && width == 0; i++)
+		if (hits.hit[i].kind == AUDIO_HIT_MUTE)
+			width = hits.hit[i].w;
+	canvas_destroy(cv);
+	return width;
+}
+
+/* a taller window has larger text and controls, not only more space between the rows */
+static void testGrows(void)
+{
+	static AudioState s;
+	unsigned h;
+	double base;
+
+	audio_parse(&s, info, sinks, sources, playing, recording);
+	h = audioface_height(&s);
+	base = muteWidth(&s, AUDIO_WINDOW_WIDTH, h);
+	CHECK(base > 15.9 && base < 16.1);
+	CHECK(muteWidth(&s, AUDIO_WINDOW_WIDTH, h * 2) > base * 1.4);
+	CHECK(muteWidth(&s, AUDIO_WINDOW_WIDTH * 2, h * 2) > base * 1.9);
+}
+
+/* the sound drawn: a tone lights its band, silence brings all of it down and then nothing moves */
+static void testWave(void)
+{
+	static AudioWave w;
+	static short tone[AUDIO_WAVE_RATE / 10];
+	const int n = AUDIO_WAVE_RATE / 10;
+	Canvas *cv = canvas_create(300, 100);
+	int i, best = 0, style, frames = 0;
+
+	for (i = 0; i < n; i++)
+		tone[i] = (short)(16000 * sin(2 * 3.14159265358979 * 1000 * i / AUDIO_WAVE_RATE));
+	for (i = 0; i < 10; i++) {
+		audiowave_feed(&w, tone, (size_t)n);
+		CHECK(audiowave_step(&w, 0.1));
+	}
+	for (i = 0; i < WAVE_BANDS; i++)
+		if (w.band[i] > w.band[best])
+			best = i;
+	/* 1000 Hz from 50 to 11000: 0.555 of the way */
+	CHECK(best >= 34 && best <= 36);
+	CHECK(w.band[best] > 0.8 && w.band[5] < 0.2 && w.band[WAVE_BANDS - 1] < 0.2);
+	for (style = 0; style < WAVE_COUNT; style++) {
+		CHECK(audiowave_by_key(audiowave_key((WaveStyle)style)) == (WaveStyle)style);
+		canvas_clear(cv, 0xff000000u);
+		audiowave_draw(cv, &w, (WaveStyle)style, 10, 10, 280, 80, 1, 0);
+		CHECK(bright(cv, 10, 10, 290, 90) > 50);
+		/* nothing out of its rectangle */
+		CHECK(bright(cv, 0, 0, 300, 10) == 0 && bright(cv, 0, 90, 300, 100) == 0);
+		CHECK(bright(cv, 0, 0, 10, 100) == 0 && bright(cv, 290, 0, 300, 100) == 0);
+	}
+	CHECK(audiowave_by_key(NULL) == WAVE_SPECTRUM && audiowave_by_key("nope") == WAVE_SPECTRUM);
+	do
+		audiowave_silence(&w, AUDIO_WAVE_RATE / 30);
+	while (audiowave_step(&w, 1 / 30.0) && ++frames < 1000);
+	CHECK(frames > 30 && frames < 300);
+	CHECK(w.band[best] == 0 && w.peak[best] == 0);
+	audiowave_feed(&w, tone, (size_t)n);
+	CHECK(audiowave_step(&w, 0.1));
+	canvas_destroy(cv);
+}
+
 /* Ctrl + up to its largest: the text larger, every row and control still in the window (never scrolled) */
 static void testZoomFits(void)
 {
 	static AudioState s;
 	static AudioHits hits;
-	static const unsigned sizes[][2] = { { AUDIO_WINDOW_WIDTH, 0 }, { 1366, 768 }, { 3840, 2160 } };
+	static AudioWave wave;
+	static const unsigned sizes[][2] = { { AUDIO_WINDOW_WIDTH, 0 }, { AUDIO_WINDOW_WIDTH, 812 }, { 600, 1400 }, { 1366, 768 }, { 3840, 2160 } };
 	size_t i;
 	int j;
 
@@ -279,7 +355,7 @@ static void testZoomFits(void)
 
 		CHECK(max >= 1.0);
 		cv->zoom = max;
-		audioface_window(cv, &s, &hits);
+		audioface_window(cv, &s, &wave, WAVE_SPECTRUM, &hits);
 		CHECK(hits.n > 10);
 		for (j = 0; j < hits.n; j++)
 			CHECK(hits.hit[j].x >= 0 && hits.hit[j].x + hits.hit[j].w <= w + 0.5 &&
@@ -319,6 +395,8 @@ int main(void)
 	RUN(testEventShown);
 	RUN(testPictures);
 	RUN(testZoomFits);
+	RUN(testGrows);
+	RUN(testWave);
 #ifdef __FreeBSD__
 	RUN(testOss);
 #endif

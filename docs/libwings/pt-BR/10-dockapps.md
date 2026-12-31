@@ -95,7 +95,8 @@ dockwindow_show(w);
 `content_size` (uma imagem maior que a janela rola), `max_zoom`,
 `list_scroll`. Funções: `dockwindow_create`, `dockwindow_create_on_output`,
 `dockwindow_show`, `dockwindow_hide`, `dockwindow_destroy`,
-`dockwindow_visible`, `dockwindow_redraw`, `dockwindow_size`,
+`dockwindow_visible`, `dockwindow_redraw`, `dockwindow_redraw_rect` e
+`dockwindow_partial` (uma animação: só uma parte redesenhada), `dockwindow_size`,
 `dockwindow_zoom`, `dockwindow_set_list`, `dockwindow_list_room`,
 `dockwindow_set_selection`.
 

@@ -880,21 +880,16 @@ void audio_subscribe_stop(void)
 static pid_t meter = -1;
 static int meterFd = -1;
 
-int audio_meter_start(const char *source)
+/* parec of a source, one channel: its output to read, -1 when it cannot start */
+static int record(const char *source, const char *format, int rate)
 {
-	char device[200];
-	char *argv[] = { "parec", "--raw", "--format=u8", "--channels=1", "--rate=8000", "--latency-msec=30",
+	char device[240], rateArg[32];
+	char *argv[] = { "parec", "--raw", (char *)format, "--channels=1", rateArg, "--latency-msec=30",
 			 "--stream-name=Peak detect", device, NULL };
 	int fd[2];
 
-	audio_meter_stop();
-	if (source == NULL || *source == 0)
-		return -1;
-#ifdef HAVE_OSS
-	if (use_oss())
-		return meterFd = oss_meter_start(source, &meter);
-#endif
 	snprintf(device, sizeof(device), "--device=%s", source);
+	snprintf(rateArg, sizeof(rateArg), "--rate=%d", rate);
 	if (pipe(fd) != 0)
 		return -1;
 	meter = fork();
@@ -920,6 +915,33 @@ int audio_meter_start(const char *source)
 	fcntl(fd[0], F_SETFD, FD_CLOEXEC);
 	meterFd = fd[0];
 	return meterFd;
+}
+
+int audio_meter_start(const char *source)
+{
+	audio_meter_stop();
+	if (source == NULL || *source == 0)
+		return -1;
+#ifdef HAVE_OSS
+	if (use_oss())
+		return meterFd = oss_meter_start(source, &meter);
+#endif
+	return record(source, "--format=u8", AUDIO_METER_RATE);
+}
+
+int audio_wave_start(const char *sink)
+{
+	char monitorName[200];
+
+	audio_meter_stop();
+	if (sink == NULL || *sink == 0)
+		return -1;
+#ifdef HAVE_OSS
+	if (use_oss())
+		return -1;	/* OSS has no monitor of an output */
+#endif
+	snprintf(monitorName, sizeof(monitorName), "%s.monitor", sink);
+	return record(monitorName, "--format=s16ne", AUDIO_WAVE_RATE);
 }
 
 /* unsigned 8 bit: silence is 128 */

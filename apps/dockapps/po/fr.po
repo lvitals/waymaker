@@ -29,6 +29,24 @@ msgstr "LECTURE"
 msgid "RECORDING"
 msgstr "ENREGISTREMENT"
 
+msgid "WAVES"
+msgstr "ONDES"
+
+msgid "SPECTRUM"
+msgstr "SPECTRE"
+
+msgid "OSCILLOSCOPE"
+msgstr "OSCILLOSCOPE"
+
+msgid "WAVE"
+msgstr "ONDE"
+
+msgid "MIRROR"
+msgstr "MIROIR"
+
+msgid "CURVE"
+msgstr "COURBE"
+
 msgid "Headset"
 msgstr "Casque-micro"
 

@@ -179,7 +179,8 @@ programs playing and recording (`AudioStream`), the cards and their profiles
 `audio_move_stream`, `audio_set_profile`, `audio_set_volume_balance`,
 `audio_channel_volumes`; changes as they happen: `audio_subscribe` (a
 descriptor to watch), `audio_subscribe_stop`; the level of an input:
-`audio_meter_start`, `audio_meter_level`, `audio_meter_stop`.
+`audio_meter_start`, `audio_meter_level`, `audio_meter_stop`; what
+an output plays, to draw it: `audio_wave_start`.
 
 ## Network — `WNetConf.h`, `WNetPanel.h`
 

@@ -168,6 +168,15 @@ int audio_meter_start(const char *source);
 int audio_meter_level(const unsigned char *samples, size_t n);
 void audio_meter_stop(void);
 /*
+ * What an output plays, to draw it: its monitor recorded by parec as the
+ * level of an input is (signed 16 bit of this computer, one channel,
+ * AUDIO_WAVE_RATE a second); its output to read, without waiting, -1 when it
+ * cannot start (OSS has no monitor). One recording at a time: it ends a
+ * meter's, and audio_meter_stop ends it.
+ */
+#define AUDIO_WAVE_RATE 24000
+int audio_wave_start(const char *sink);
+/*
  * OSS (FreeBSD without a sound server): audio_uses_oss is true; a test
  * sound played here on one speaker of the output device ("front-left",
  * "front-right", NULL both): the file (through ffmpeg when there is one),

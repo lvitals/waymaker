@@ -15,7 +15,7 @@ libbase, libwayland, xkbcommon or cmake.
 | `waybattery` | `wlmbattery` | charge, charging or not, time left (averaged), mains power (AC when full on mains), in wayclock's seven segment display; a click shows the time left in the large digits, negative until empty (kept as ShowTime in `~/.config/waymaker/WayBattery`) |
 | `waycalendar` | new | the weekday, the day large and the month, in large heavy segments (the year in the month); a click opens the month (ISO weeks, Sundays in amber, today lit), `<< < > >>`, the arrow keys, Page Up/Down and the wheel go through months and years, Home back to today; names from the locale (`--monday`) |
 | `waymatrix` | `wmMatrix` 0.2, `cmatrix` | cmatrix's rain of "The Matrix" in wayclock's fourteen segment glyphs; slower in the Dock; a double click fills the screen (a discreet "ESC TO EXIT"), Escape freezes it with "SYSTEM FAILURE" and closes; `-a`, `-k` as cmatrix's, `-c`/`-cr` commands, `-sml`/`-med`/`-lrg` |
-| `wayaudio` | new | the default output and input volume beside a speaker and a microphone, the output in large digits (MUTE in red); the wheel turns it up and down, the middle button mutes, a click opens the mixer: every output and input (a dot makes it the default), mute, volume (a click on the bar sets it, the wheel turns it), every program playing or recording with its volume, mute and device (a click moves it to the next). Through `pactl` (PulseAudio or PipeWire), `pactl subscribe` for changes |
+| `wayaudio` | new | the default output and input volume beside a speaker and a microphone, the output in large digits (MUTE in red); the wheel turns it up and down, the middle button mutes, a click opens the mixer: every output and input (a dot makes it the default), mute, volume (a click on the bar sets it, the wheel turns it), every program playing or recording with its volume, mute and device (a click moves it to the next); below, the sound of the default output as it plays (spectrum, oscilloscope, wave, mirror, curve: the wheel or the arrows change it). Through `pactl` (PulseAudio or PipeWire), `pactl subscribe` for changes, `parec` for the graph (only while the mixer is open) |
 | `waybluetooth` | new | the Bluetooth rune (dim when off, amber while searching), the device connected and its battery, or the state (ON, OFF, LINK), in wayclock's segments; the middle button turns Bluetooth on or off; a click (or `waybluetooth --settings`, alone) opens the **Bluetooth Settings**, as GNOME's: on/off, visible under its name, the devices (connected first, their kind and battery), Search (20 s), Set Up (pair, trust, connect), Connect, Disconnect, Remove. Through `bluetoothctl` |
 
 ## Looks
@@ -49,7 +49,7 @@ self-contained. Three of them run a program of the system, without a shell, for 
 
 | Program | Needs | Package (Arch / Debian) | Without it |
 |---|---|---|---|
-| `wayaudio` | `pactl`, with PulseAudio or PipeWire's `pipewire-pulse` running | `libpulse` / `pulseaudio-utils` | no devices: the tile shows no volume |
+| `wayaudio` | `pactl` (and `parec`), with PulseAudio or PipeWire's `pipewire-pulse` running | `libpulse` / `pulseaudio-utils` | no devices: the tile shows no volume |
 | `waynetwork` (Network Settings) | `nmcli`, with NetworkManager running | `networkmanager` / `network-manager` | the settings say NetworkManager is not running; the graph and the monitor window still work (they read `/proc` and `/sys`) |
 | `waynetwork` (Advanced...) | `nm-connection-editor`, optional | `nm-connection-editor` / `network-manager-gnome` | the Advanced button is disabled |
 | `waynetwork` (Import... of an `.ovpn`) | NetworkManager's OpenVPN plugin, optional | `networkmanager-openvpn` / `network-manager-openvpn` | only WireGuard `.conf` files import |
@@ -82,6 +82,7 @@ dockapp's own.
 | `look.h` | the colors of the displays, from the look chosen for each dockapp (`WDockLook.h` of libwings) |
 | `sysmon.c`, `monface.c`, `monapp.c` | `/proc` and `/sys` readers (CPU, memory, network, programs), the monitors' tiles and windows, their host |
 | `audioface.c` | wayaudio's tile and mixer (the sound itself: `WAudio.h` of libwings, pactl's JSON read, its commands run without a shell) |
+| `audiowave.c` | the graphs of the sound playing in wayaudio's mixer: the samples, their spectrum, the five drawings |
 | `batterytext.c`, `batteryface.c` | the picture of waybattery |
 
 What WPrefs shows too is in libwings, shared: nmcli's and bluetoothctl's output read and the Network and Bluetooth Settings (`WNetConf.h`, `WNetPanel.h`, `WBtConf.h`, `WBtPanel.h`: a window of their own here, a page in WPrefs), `/sys/class/power_supply` (`WPowerSupply.h`), a program run in the background (`WCmdJob.h`), the sound (`WAudio.h`) and the list of these dockapps with what each needs (`WDockApps.h`: the Dock does not start one this computer cannot run, WPrefs › Desktop › Dockapps starts and stops them).

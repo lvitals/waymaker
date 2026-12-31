@@ -29,6 +29,24 @@ msgstr "WIEDERGABE"
 msgid "RECORDING"
 msgstr "AUFNAHME"
 
+msgid "WAVES"
+msgstr "WELLEN"
+
+msgid "SPECTRUM"
+msgstr "SPEKTRUM"
+
+msgid "OSCILLOSCOPE"
+msgstr "OSZILLOSKOP"
+
+msgid "WAVE"
+msgstr "WELLE"
+
+msgid "MIRROR"
+msgstr "SPIEGEL"
+
+msgid "CURVE"
+msgstr "KURVE"
+
 msgid "Headset"
 msgstr "Headset"
 

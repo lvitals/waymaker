@@ -29,6 +29,24 @@ msgstr "REPRODUCIENDO"
 msgid "RECORDING"
 msgstr "GRABANDO"
 
+msgid "WAVES"
+msgstr "ONDAS"
+
+msgid "SPECTRUM"
+msgstr "ESPECTRO"
+
+msgid "OSCILLOSCOPE"
+msgstr "OSCILOSCOPIO"
+
+msgid "WAVE"
+msgstr "ONDA"
+
+msgid "MIRROR"
+msgstr "ESPEJO"
+
+msgid "CURVE"
+msgstr "CURVA"
+
 msgid "Headset"
 msgstr "Auriculares con micrófono"
 

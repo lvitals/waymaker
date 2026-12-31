@@ -22,6 +22,24 @@ msgstr ""
 msgid "RECORDING"
 msgstr ""
 
+msgid "WAVES"
+msgstr ""
+
+msgid "SPECTRUM"
+msgstr ""
+
+msgid "OSCILLOSCOPE"
+msgstr ""
+
+msgid "WAVE"
+msgstr ""
+
+msgid "MIRROR"
+msgstr ""
+
+msgid "CURVE"
+msgstr ""
+
 msgid "Headset"
 msgstr ""
 

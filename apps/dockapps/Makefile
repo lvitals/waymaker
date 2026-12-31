@@ -38,7 +38,7 @@ DRAW_OBJS = clockface.o eyes.o catalog.o
 PO_FILES = po/de.po po/es.po po/fr.po po/he.po po/ja.po po/pt_BR.po
 
 HEADERS = look.h clockface.h eyes.h \
-	batterytext.h batteryface.h calface.h matrixrain.h sysmon.h monface.h monapp.h audioface.h
+	batterytext.h batteryface.h calface.h matrixrain.h sysmon.h monface.h monapp.h audioface.h audiowave.h
 
 TESTS = tests/test_canvas tests/test_sysmon tests/test_power tests/test_calendar tests/test_audio tests/test_netconf tests/test_btconf
 
@@ -75,7 +75,7 @@ WAYBLUETOOTH_OBJS = waybluetooth.o monface.o sysmon.o $(DRAW_OBJS)
 waybluetooth: $(WAYBLUETOOTH_OBJS) $(WINGS)/libwings.so
 	$(CC) $(LDFLAGS) -o $@ $(WAYBLUETOOTH_OBJS) $(WINGS_LINK) $(LIBS)
 
-WAYAUDIO_OBJS = wayaudio.o audioface.o monface.o sysmon.o $(DRAW_OBJS)
+WAYAUDIO_OBJS = wayaudio.o audioface.o audiowave.o monface.o sysmon.o $(DRAW_OBJS)
 wayaudio: $(WAYAUDIO_OBJS) $(WINGS)/libwings.so
 	$(CC) $(LDFLAGS) -o $@ $(WAYAUDIO_OBJS) $(WINGS_LINK) $(LIBS)
 
@@ -112,12 +112,12 @@ pot: FORCE $(WINGS)/tools/po2c
 .c.o:
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -c -o $@ $<
 
-clockface.o eyes.o monapp.o monface.o sysmon.o audioface.o wayaudio.o waybluetooth.o batterytext.o batteryface.o calface.o matrixrain.o \
+clockface.o eyes.o monapp.o monface.o sysmon.o audioface.o audiowave.o wayaudio.o waybluetooth.o batterytext.o batteryface.o calface.o matrixrain.o \
 wayclock.o wayeyes.o waycpugraph.o waymemgraph.o waynetwork.o waybattery.o waycalendar.o \
 waymatrix.o: $(HEADERS) $(WINGS)/include/WINGs/WDockLook.h $(WINGS)/include/WINGs/WDockApp.h
 
 # the state of the sound read into their own structures: rebuilt when it changes
-audioface.o wayaudio.o tests/test_audio.o: $(WINGS)/include/WINGs/WAudio.h
+audioface.o audiowave.o wayaudio.o tests/test_audio.o: $(WINGS)/include/WINGs/WAudio.h
 
 # --- tests ---------------------------------------------------------------
 
@@ -133,8 +133,8 @@ tests/test_sysmon: tests/test_sysmon.o sysmon.o monface.o $(DRAW_OBJS) $(WINGS)/
 tests/test_calendar: tests/test_calendar.o calface.o matrixrain.o $(DRAW_OBJS) $(WINGS)/libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_calendar.o calface.o matrixrain.o $(DRAW_OBJS) $(WINGS)/libwings.a $(LIBS)
 
-tests/test_audio: tests/test_audio.o audioface.o monface.o sysmon.o $(DRAW_OBJS) $(WINGS)/libwings.a
-	$(CC) $(LDFLAGS) -o $@ tests/test_audio.o audioface.o monface.o sysmon.o $(DRAW_OBJS) $(WINGS)/libwings.a $(LIBS)
+tests/test_audio: tests/test_audio.o audioface.o audiowave.o monface.o sysmon.o $(DRAW_OBJS) $(WINGS)/libwings.a
+	$(CC) $(LDFLAGS) -o $@ tests/test_audio.o audioface.o audiowave.o monface.o sysmon.o $(DRAW_OBJS) $(WINGS)/libwings.a $(LIBS)
 
 tests/test_btconf: tests/test_btconf.o $(WINGS)/libwings.a
 	$(CC) $(LDFLAGS) -o $@ tests/test_btconf.o $(WINGS)/libwings.a $(LIBS)

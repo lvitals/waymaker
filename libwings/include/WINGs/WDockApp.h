@@ -135,6 +135,14 @@ void dockwindow_hide(DockWindow *w);
 void dockwindow_destroy(DockWindow *w);
 int dockwindow_visible(DockWindow *w);
 void dockwindow_redraw(DockWindow *w);
+/*
+ * only a part of the picture changed (an animation), in pixels of the canvas:
+ * draw is called with dockwindow_partial() true and the picture as it was
+ * left, to draw that part alone. When all of it is to be drawn (also a new
+ * size, a zoom) dockwindow_partial() is false
+ */
+void dockwindow_redraw_rect(DockWindow *w, double x, double y, double width, double height);
+int dockwindow_partial(DockWindow *w);
 /* its size now */
 void dockwindow_size(DockWindow *w, unsigned *width, unsigned *height);
 /* the zoom of its content (Ctrl + / Ctrl - / Ctrl 0), as canvas_zoom() of its canvas: no more than max_zoom */

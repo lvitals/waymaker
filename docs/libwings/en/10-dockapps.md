@@ -96,6 +96,7 @@ dockwindow_show(w);
 `list_scroll`. Functions: `dockwindow_create`,
 `dockwindow_create_on_output`, `dockwindow_show`, `dockwindow_hide`,
 `dockwindow_destroy`, `dockwindow_visible`, `dockwindow_redraw`,
+`dockwindow_redraw_rect` and `dockwindow_partial` (an animation: only a part drawn again),
 `dockwindow_size`, `dockwindow_zoom`, `dockwindow_set_list`,
 `dockwindow_list_room`, `dockwindow_set_selection`.
 

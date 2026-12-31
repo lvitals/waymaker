@@ -180,7 +180,8 @@ programas tocando e gravando (`AudioStream`), as placas e seus perfis
 `audio_move_stream`, `audio_set_profile`, `audio_set_volume_balance`,
 `audio_channel_volumes`; mudanças conforme acontecem: `audio_subscribe` (um
 descritor para observar), `audio_subscribe_stop`; o nível de uma entrada:
-`audio_meter_start`, `audio_meter_level`, `audio_meter_stop`.
+`audio_meter_start`, `audio_meter_level`, `audio_meter_stop`; o que
+uma saída toca, para desenhar: `audio_wave_start`.
 
 ## Rede — `WNetConf.h`, `WNetPanel.h`
 
